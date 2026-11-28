@@ -2249,7 +2249,9 @@ void FirstPersonView::findMirrors()
 			// The mirror line runs through the middle of the box; keeping it doubled (low +
 			// high) keeps it a whole number: a voxel at w mirrors to sum - w.
 			mirror.sum[axis] = voxelLow[axis] + voxelHigh[axis];
-			mirror.ownCraft = ownCraft;
+			// (a craft's size: a mod may build bits of its maps from a craft's data, X-Com Files a café's walls and shop fronts in
+			// groups of a few tiles, never a hull to mirror; the smallest craft has some twenty tiles, the Skyranger a hundred)
+			mirror.ownCraft = ownCraft && craftTiles.size() >= 8;
 
 			// Does it mirror? Yes if at least 70% of its solid voxels have a solid twin across
 			// the middle.

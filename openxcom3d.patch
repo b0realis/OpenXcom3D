@@ -73613,10 +73613,10 @@ index 000000000..8b53bd4a8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..49f642329
+index 000000000..62c34900d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2242 @@
+@@ -0,0 +1,2243 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -75048,6 +75048,7 @@ index 000000000..49f642329
 +	/// read the view's state, and write only what belongs to the pieces it took.
 +	void runOnAllThreads(void (FirstPersonView::*job)());
 +	void isoKeysBands(); // (isoKeysFromCard's work, on the view's threads)
++	static void recolorCoveredJoints(VoxelModel &model, const Surface *sprite, int yOffset, int runsOn); // (see findUfos: a hull's joints as the map shows them)
 +	void gpuDropPendingRead(); // (a 3DIso frame started on the card, forgotten unread: see startCardFrame)
 +	std::vector<Uint8> _isoKeysObjectSlot; // (isoKeysFromCard: each tile's object's slot, and the frame's constants for isoKeysBands)
 +	float _isoKeysFloorBack = 0.0f;
@@ -93557,10 +93558,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..37ecb1567
+index 000000000..cb492958f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,6774 @@
+@@ -0,0 +1,6776 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -95812,7 +95813,9 @@ index 000000000..37ecb1567
 +			// The mirror line runs through the middle of the box; keeping it doubled (low +
 +			// high) keeps it a whole number: a voxel at w mirrors to sum - w.
 +			mirror.sum[axis] = voxelLow[axis] + voxelHigh[axis];
-+			mirror.ownCraft = ownCraft;
++			// (a craft's size: a mod may build bits of its maps from a craft's data, X-Com Files a café's walls and shop fronts in
++			// groups of a few tiles, never a hull to mirror; the smallest craft has some twenty tiles, the Skyranger a hundred)
++			mirror.ownCraft = ownCraft && craftTiles.size() >= 8;
 +
 +			// Does it mirror? Yes if at least 70% of its solid voxels have a solid twin across
 +			// the middle.
@@ -100337,10 +100340,10 @@ index 000000000..37ecb1567
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewUfo.cpp b/src/FirstPerson/FirstPersonViewUfo.cpp
 new file mode 100644
-index 000000000..9da0f2795
+index 000000000..1d5370121
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewUfo.cpp
-@@ -0,0 +1,1275 @@
+@@ -0,0 +1,1346 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -100593,6 +100596,47 @@ index 000000000..9da0f2795
 + * around the UFO), which tiles each UFO's light reaches and how brightly. Their light colours
 + * are picked later, once the palette is known (see chooseUfoColors).
 + */
++/**
++ * The joints of a hull that runs on in the same part (see findUfos). On the map the next tile in front (east or south) is
++ * drawn over this one's edge, so the art's pixels it covers never show, and the artist's paint on them needn't fit: often a
++ * light line, the inside's colour, which on the voxels became a light dash across the hull at every joint. A voxel near
++ * such a joint (its four rows) whose pixel the next part's art covers takes the colour of the nearest voxel inward whose
++ * pixel shows, as long as the hull is solid on the way.
++ * @param model The part's steady model.
++ * @param sprite Its art (the first frame).
++ * @param yOffset How much higher the map draws it (see buildModel).
++ * @param runsOn 1: the part runs on to the east, 2: to the south (both: 3).
++ */
++void FirstPersonView::recolorCoveredJoints(VoxelModel &model, const Surface *sprite, int yOffset, int runsOn)
++{
++	const int width = sprite->getWidth(), height = sprite->getHeight();
++	auto drawn = [&](int spriteX, int spriteY) { return spriteX >= 0 && spriteY >= 0 && spriteX < width && spriteY < height && sprite->getPixel(spriteX, spriteY) != 0; };
++	// (the next tile south draws its pixel (x, y) at (x - 16, y + 8) of this one's art; east at (x + 16, y + 8))
++	auto coveredAcross = [&](int x, int y, int z) -> int
++	{
++		const int spriteX = 16 + x - y, spriteY = 24 + (x + y) / 2 - z + yOffset;
++		if ((runsOn & 2) && y >= 12 && drawn(spriteX + 16, spriteY - 8)) return 2;
++		if ((runsOn & 1) && x >= 12 && drawn(spriteX - 16, spriteY - 8)) return 1;
++		return 0;
++	};
++	Uint8 colors[24][16][16];
++	std::memcpy(colors, model.color, sizeof(colors));
++	for (int z = 0; z < 24; ++z)
++		for (int y = 0; y < 16; ++y)
++			for (int x = 0; x < 16; ++x)
++			{
++				if (!colors[z][y][x]) continue;
++				const int across = coveredAcross(x, y, z);
++				if (!across) continue;
++				for (int inward = 1; inward < 16; ++inward)
++				{
++					const int innerX = across == 1 ? x - inward : x, innerY = across == 2 ? y - inward : y;
++					if (innerX < 0 || innerY < 0 || !colors[z][innerY][innerX]) break;
++					if (!coveredAcross(innerX, innerY, z)) { model.color[z][y][x] = colors[z][innerY][innerX]; break; }
++				}
++			}
++}
++
 +void FirstPersonView::findUfos()
 +{
 +	// Start afresh: no UFOs, and (for the view that owns the models) no steady models.
@@ -100620,6 +100664,33 @@ index 000000000..9da0f2795
 +	{
 +		const float noOutward[2] = { 0.0f, 0.0f };
 +		int craftModelCount = 0;
++		// (which parts of our own craft on this map run on into the same part of it, east (1) or south (2): a hull's length.
++		// Only the craft's own tiles, by findMirrors: a mod's craft may share its data sets with buildings)
++		std::map<const MapData*, int> runsOn;
++		const int mapSizeX = _save->getMapSizeX(), mapSizeY = _save->getMapSizeY(), mapSizeZ = _save->getMapSizeZ();
++		auto ownCraftOf = [&](int x, int y, int z) -> int
++		{
++			const size_t index = ((size_t)z * mapSizeY + y) * mapSizeX + x;
++			if (index >= _mirrorOfTile.size() || _mirrorOfTile[index] < 0) return -1;
++			return _mirrors[_mirrorOfTile[index]].ownCraft ? _mirrorOfTile[index] : -1;
++		};
++		for (int z = 0; z < mapSizeZ; ++z)
++			for (int y = 0; y < mapSizeY; ++y)
++				for (int x = 0; x < mapSizeX; ++x)
++				{
++					const int craft = ownCraftOf(x, y, z);
++					const Tile *tile = craft >= 0 ? _save->getTile(Position(x, y, z)) : nullptr;
++					if (!tile) continue;
++					const Tile *east = x + 1 < mapSizeX && ownCraftOf(x + 1, y, z) == craft ? _save->getTile(Position(x + 1, y, z)) : nullptr;
++					const Tile *south = y + 1 < mapSizeY && ownCraftOf(x, y + 1, z) == craft ? _save->getTile(Position(x, y + 1, z)) : nullptr;
++					for (int part = 0; part < 4; ++part)
++					{
++						const MapData *mapData = tile->getMapData((TilePart)part);
++						if (!mapData) continue;
++						if (east && east->getMapData((TilePart)part) == mapData) runsOn[mapData] |= 1;
++						if (south && south->getMapData((TilePart)part) == mapData) runsOn[mapData] |= 2;
++					}
++				}
 +		for (MapDataSet *dataSet : *_save->getMapDataSets())
 +		{
 +			if (!_craftDataSets.count(dataSet->getName())) continue;
@@ -100635,6 +100706,9 @@ index 000000000..9da0f2795
 +					for (int y = 0; y < Position::TileXY && !anyLight; ++y) anyLight = craftModel.lit[z][y] != 0;
 +				if (!craftModel.model.empty && !anyLight && !modelsAnimate(mapData) && turnedFrom(mapData) < 0)
 +				{
++					const auto runs = runsOn.find(mapData);
++					const Surface *sprite = mapData->getDataset()->getSurfaceset() ? mapData->getDataset()->getSurfaceset()->getFrame(mapData->getSprite(0)) : nullptr;
++					if (runs != runsOn.end() && sprite) recolorCoveredJoints(craftModel.model, sprite, mapData->getYOffset(), runs->second);
 +					// (the joints between a hull's tiles: the art's edge pixels, which the map's next tile hides, gave the two
 +					// outer rows of voxels a lighter or darker shade of the hull's colour, a bar at every joint; there they take
 +					// the colour two rows in, when it is the same colour a few shades off. Markings in other colours stay.)
