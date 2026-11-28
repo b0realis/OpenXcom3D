@@ -218,6 +218,7 @@ void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 	preloadModels();
 	findMirrors();
 	findUfos();
+	buildCraftCopies(); // (after the crafts' steady models)
 	findLifts();
 	// (OPENXCOM3D_ANIMATION_CHECK=file: a developer's list of every animated record and how it shows; see checkAnimatedParts.)
 	static const char *const animationCheck = getenv("OPENXCOM3D_ANIMATION_CHECK");

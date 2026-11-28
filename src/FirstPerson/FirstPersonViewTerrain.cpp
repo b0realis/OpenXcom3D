@@ -2249,6 +2249,7 @@ void FirstPersonView::findMirrors()
 			// The mirror line runs through the middle of the box; keeping it doubled (low +
 			// high) keeps it a whole number: a voxel at w mirrors to sum - w.
 			mirror.sum[axis] = voxelLow[axis] + voxelHigh[axis];
+			mirror.ownCraft = ownCraft;
 
 			// Does it mirror? Yes if at least 70% of its solid voxels have a solid twin across
 			// the middle.
@@ -2306,6 +2307,219 @@ void FirstPersonView::findMirrors()
 	{
 		Log(LOG_INFO) << "OpenXcom3D: crafts/UFOs mapped in " << SDL_GetTicks() - startTick << " ms";
 	}
+}
+
+/**
+ * Our own crafts' hidden halves (the owner: "could we improve it by just using symmetry copy at the center?"): a craft the iso
+ * art shows only from the east and the south has, on its west or north half, shapes the art never drew (the Skyranger's west
+ * flank is a thin shell seen from inside); that half is drawn as the mirror image of the half the art shows, part by part,
+ * tile for tile across the craft's mirror line, in the 3D view and in 3DIso alike. Only where the line runs on the tiles' grid
+ * (a tile's edge or middle: the middle tile stays as it is), and only for parts that hold still (no door, nothing animated):
+ * a tile with one of those keeps its own parts. The game's own shapes (shots, sight) are untouched: this is what is drawn.
+ * Mirrored across x, a tile shows its twin's floor, north wall and object mirrored, and its twin's west wall, which mirrors
+ * onto its east edge, in its object; its own west wall is its west neighbour's twin's (that one's east edge). Across y the same
+ * with north and west swapped. Runs once per battle, after findMirrors and findUfos (the crafts' steady models).
+ */
+void FirstPersonView::buildCraftCopies()
+{
+	_craftCopies.clear();
+	_craftFlipped.clear();
+	_craftMerged.clear();
+	_craftCopyModels.clear();
+	if (!_save || _mirrors.empty() || _mirrorOfTile.empty()) return;
+	// (a view that borrows another's models, the cameras' and 3DIso's, borrows its copies too: the same tiles, the same models)
+	const FirstPersonView *sharedWith = _sharedModelsOwner;
+	if (sharedWith && sharedWith->_save == _save && !sharedWith->_craftCopies.empty())
+	{
+		_craftCopies = sharedWith->_craftCopies;
+		return;
+	}
+	const int mapSizeX = _save->getMapSizeX(), mapSizeY = _save->getMapSizeY(), tileCount = _save->getMapSizeXYZ();
+	// (the model a part shows when it holds still: its steady model, else its first frame; none for a part that moves)
+	auto stillModel = [&](const MapData *mapData, bool &moves) -> const VoxelModel* {
+		if (!mapData) return nullptr;
+		if (mapData->isDoor() || mapData->isUFODoor()) { moves = true; return nullptr; }
+		const Frames &frames = getFrames(mapData);
+		if (frames.steadyAlways && frames.steady) return frames.steady;
+		if (frames.animated) { moves = true; return nullptr; }
+		return getModel(mapData, frames.sprite[0], false);
+	};
+	int copied = 0;
+	for (int index = 0; index < tileCount; ++index)
+	{
+		const int craftId = _mirrorOfTile[index];
+		if (craftId < 0) continue;
+		const Mirror &mirror = _mirrors[craftId];
+		if (!mirror.ownCraft) continue;
+		const int axis = mirror.symmetric[0] ? 0 : mirror.symmetric[1] ? 1 : -1;
+		if (axis < 0 || mirror.sum[axis] % 16 != 15) continue; // (the line not on the grid)
+		int position[3] = { index % mapSizeX, (index / mapSizeX) % mapSizeY, index / (mapSizeX * mapSizeY) };
+		const int across = (mirror.sum[axis] - 15) / 16, twinAlong = across - position[axis];
+		if (position[axis] >= twinAlong) continue; // (the shown half, and a middle tile)
+		position[axis] = twinAlong;
+		if (position[0] < 0 || position[1] < 0 || position[0] >= mapSizeX || position[1] >= mapSizeY) continue;
+		const int twin = (position[2] * mapSizeY + position[1]) * mapSizeX + position[0];
+		if (_mirrorOfTile[twin] != craftId) continue;
+		const Tile *tile = _save->getTile(index), *twinTile = _save->getTile(twin);
+		if (!tile || !twinTile) continue;
+		CraftCopy copy;
+		copy.twin = twin;
+		bool moves = false;
+		const VoxelModel *twinModels[4] = {};
+		for (int part = 0; part < 4; ++part)
+		{
+			copy.own[part] = tile->getMapData((TilePart)part);
+			copy.twinParts[part] = twinTile->getMapData((TilePart)part);
+			twinModels[part] = stillModel(copy.twinParts[part], moves);
+			bool ownMoves = false;
+			stillModel(copy.own[part], ownMoves);
+			moves = moves || ownMoves;
+		}
+		if (moves) continue;
+		// (the wall along the mirror line's direction stays a wall of its kind; the other lands on the far edge: in the object)
+		const int keptWall = axis == 0 ? O_NORTHWALL : O_WESTWALL, crossedWall = axis == 0 ? O_WESTWALL : O_NORTHWALL;
+		copy.part[O_FLOOR] = craftFlipped(twinModels[O_FLOOR], axis);
+		copy.part[keptWall] = craftFlipped(twinModels[keptWall], axis);
+		copy.part[crossedWall] = nullptr;
+		copy.part[O_OBJECT] = craftMerged(craftFlipped(twinModels[O_OBJECT], axis), craftFlipped(twinModels[crossedWall], axis));
+		_craftCopies[index] = copy;
+		++copied;
+	}
+	if (copied)
+	{
+		Log(LOG_INFO) << "OpenXcom3D: our craft's hidden half drawn as its shown half's mirror image: " << copied << " tiles";
+	}
+}
+
+/**
+ * A model mirrored along an axis (see buildCraftCopies): its voxels, glass and open faces, its view from above and from the
+ * side the art shows; made once per model and axis.
+ */
+const FirstPersonView::VoxelModel *FirstPersonView::craftFlipped(const VoxelModel *model, int axis)
+{
+	if (!model || model->empty) return nullptr;
+	const auto known = _craftFlipped.find({ model, axis });
+	if (known != _craftFlipped.end()) return known->second;
+	_craftCopyModels.emplace_back();
+	FlippedModel &made = _craftCopyModels.back();
+	VoxelModel &flipped = made.model;
+	flipped = *model;
+	auto reversed = [](Uint16 bits) { Uint16 out = 0; for (int bit = 0; bit < 16; ++bit) if (bits & (1 << bit)) out |= (Uint16)(1 << (15 - bit)); return out; };
+	for (int z = 0; z < 24; ++z)
+		for (int y = 0; y < 16; ++y)
+			for (int x = 0; x < 16; ++x)
+				flipped.color[z][y][x] = axis == 0 ? model->color[z][y][15 - x] : model->color[z][15 - y][x];
+	for (int z = 0; z < 24; ++z)
+		for (int y = 0; y < 16; ++y)
+		{
+			flipped.glass[z][y] = axis == 0 ? reversed(model->glass[z][y]) : model->glass[z][15 - y];
+			flipped.lookOnly[z][y] = axis == 0 ? reversed(model->lookOnly[z][y]) : model->lookOnly[z][15 - y];
+			flipped.clear[z][y] = axis == 0 ? reversed(model->clear[z][y]) : model->clear[z][15 - y];
+		}
+	flipped.min[axis] = (Uint8)(15 - model->max[axis]);
+	flipped.max[axis] = (Uint8)(15 - model->min[axis]);
+	for (int y = 0; y < 16; ++y)
+		for (int x = 0; x < 16; ++x) flipped.plan[y][x] = axis == 0 ? model->plan[y][15 - x] : model->plan[15 - y][x];
+	// (the side the art shows across the axis: now the side that was hidden, as the flipped voxels show it; the other side
+	// as it was, mirrored)
+	for (int z = 0; z < 24; ++z)
+		for (int along = 0; along < 16; ++along)
+		{
+			if (axis == 0)
+			{
+				Uint8 seen = 0;
+				for (int x = 15; x >= 0 && !seen; --x) seen = flipped.color[z][along][x];
+				flipped.east[z][along] = seen;
+				flipped.south[z][along] = model->south[z][15 - along];
+			}
+			else
+			{
+				Uint8 seen = 0;
+				for (int y = 15; y >= 0 && !seen; --y) seen = flipped.color[z][y][along];
+				flipped.south[z][along] = seen;
+				flipped.east[z][along] = model->east[z][15 - along];
+			}
+		}
+	if (model->glowCount) flipped.glow[axis] = 15.0f - model->glow[axis];
+	if (model->exposed)
+	{
+		// (open faces, a bit each: +x -x +y -y +z -z; across the axis the two swap)
+		made.exposed.resize(24 * 16 * 16);
+		const int shift = axis * 2;
+		for (int z = 0; z < 24; ++z)
+			for (int y = 0; y < 16; ++y)
+				for (int x = 0; x < 16; ++x)
+				{
+					const Uint8 faces = axis == 0 ? model->exposed[z][y][15 - x] : model->exposed[z][15 - y][x];
+					const Uint8 pair = (Uint8)((faces >> shift) & 3);
+					made.exposed[(z * 16 + y) * 16 + x] = (Uint8)((faces & ~(3 << shift)) | (((pair & 1) << 1 | (pair >> 1)) << shift));
+				}
+		flipped.exposed = reinterpret_cast<const Uint8 (*)[16][16]>(made.exposed.data());
+	}
+	if (model->lit)
+	{
+		made.lit.resize(24 * 16);
+		for (int z = 0; z < 24; ++z)
+			for (int y = 0; y < 16; ++y) made.lit[z * 16 + y] = axis == 0 ? reversed(model->lit[z][y]) : model->lit[z][15 - y];
+		flipped.lit = reinterpret_cast<const Uint16 (*)[16]>(made.lit.data());
+	}
+	flipped.frameOf = nullptr;
+	flipped.ghost = model->ghost ? craftFlipped(model->ghost, axis) : nullptr;
+	_craftFlipped[{ model, axis }] = &flipped;
+	return &flipped;
+}
+
+/**
+ * Two models in one (see buildCraftCopies: a twin's wall that lands in the object's place): the first's voxels, and the
+ * second's where the first has none; the open faces worked out again where either had them.
+ */
+const FirstPersonView::VoxelModel *FirstPersonView::craftMerged(const VoxelModel *first, const VoxelModel *second)
+{
+	if (!second) return first;
+	if (!first) return second;
+	const auto known = _craftMerged.find({ first, second });
+	if (known != _craftMerged.end()) return known->second;
+	_craftCopyModels.emplace_back();
+	FlippedModel &made = _craftCopyModels.back();
+	VoxelModel &merged = made.model;
+	merged = *first;
+	for (int z = 0; z < 24; ++z)
+		for (int y = 0; y < 16; ++y)
+		{
+			for (int x = 0; x < 16; ++x)
+				if (!merged.color[z][y][x]) merged.color[z][y][x] = second->color[z][y][x];
+			merged.glass[z][y] |= second->glass[z][y];
+			merged.lookOnly[z][y] |= second->lookOnly[z][y];
+			merged.clear[z][y] |= second->clear[z][y];
+			if (!merged.east[z][y]) merged.east[z][y] = second->east[z][y];
+			if (!merged.south[z][y]) merged.south[z][y] = second->south[z][y];
+		}
+	for (int y = 0; y < 16; ++y)
+		for (int x = 0; x < 16; ++x)
+			if (!merged.plan[y][x]) merged.plan[y][x] = second->plan[y][x];
+	for (int axis = 0; axis < 3; ++axis)
+	{
+		merged.min[axis] = std::min(first->min[axis], second->min[axis]);
+		merged.max[axis] = std::max(first->max[axis], second->max[axis]);
+	}
+	merged.empty = false;
+	if (first->exposed || second->exposed)
+	{
+		made.exposed.assign(24 * 16 * 16, 0);
+		auto solid = [&](int x, int y, int z) { return x >= 0 && y >= 0 && z >= 0 && x < 16 && y < 16 && z < 24 && merged.color[z][y][x] != 0; };
+		for (int z = 0; z < 24; ++z)
+			for (int y = 0; y < 16; ++y)
+				for (int x = 0; x < 16; ++x)
+				{
+					if (!merged.color[z][y][x]) continue;
+					made.exposed[(z * 16 + y) * 16 + x] = (Uint8)((!solid(x + 1, y, z) ? 1 : 0) | (!solid(x - 1, y, z) ? 2 : 0) | (!solid(x, y + 1, z) ? 4 : 0)
+						| (!solid(x, y - 1, z) ? 8 : 0) | (!solid(x, y, z + 1) ? 16 : 0) | (!solid(x, y, z - 1) ? 32 : 0));
+				}
+		merged.exposed = reinterpret_cast<const Uint8 (*)[16][16]>(made.exposed.data());
+	}
+	merged.frameOf = nullptr;
+	_craftMerged[{ first, second }] = &merged;
+	return &merged;
 }
 
 /**
@@ -5129,6 +5343,51 @@ void FirstPersonView::snapshotTile(int index, Tile *tile, bool trackWalls)
 			{
 				tileView.min[axis] = std::min(tileView.min[axis], grown->min[axis]);
 				tileView.max[axis] = std::max(tileView.max[axis], grown->max[axis]);
+			}
+		}
+	}
+
+	// Our craft's hidden half: the shown half's mirror image (see buildCraftCopies), while the tile and its twin stand as built
+	// and no part of the tile is left out (the camera inside it); watched every frame for that.
+	if (!_craftCopies.empty())
+	{
+		const auto found = _craftCopies.find(index);
+		if (found != _craftCopies.end())
+		{
+			restless = true;
+			const CraftCopy &copy = found->second;
+			const Tile *twinTile = _save->getTile(copy.twin);
+			bool holds = twinTile != nullptr && _leftOutParts.empty() && _ghostedParts.empty() && (int)index != _hiddenFloor;
+			for (int part = 0; part < 4 && holds; ++part)
+			{
+				holds = tile->getMapData((TilePart)part) == copy.own[part] && twinTile->getMapData((TilePart)part) == copy.twinParts[part];
+			}
+			if (holds)
+			{
+				tileView.empty = true;
+				tileView.emissive = 0;
+				for (int axis = 0; axis < 3; ++axis)
+				{
+					tileView.min[axis] = 255;
+					tileView.max[axis] = 0;
+				}
+				for (int part = 0; part < 4; ++part)
+				{
+					const VoxelModel *model = copy.part[part];
+					tileView.part[part] = model && !model->empty ? model : nullptr;
+					tileView.next[part] = nullptr;
+					if (!tileView.part[part]) continue;
+					tileView.empty = false;
+					for (const VoxelModel *grown : { model, model->ghost })
+					{
+						if (!grown) continue;
+						for (int axis = 0; axis < 3; ++axis)
+						{
+							tileView.min[axis] = std::min(tileView.min[axis], grown->min[axis]);
+							tileView.max[axis] = std::max(tileView.max[axis], grown->max[axis]);
+						}
+					}
+				}
 			}
 		}
 	}

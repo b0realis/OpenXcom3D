@@ -1191,12 +1191,31 @@ private:
 		int lo[3], size[3];           // the craft's voxels: first world voxel and extent per axis
 		int sum[2];                   // mirror line across x and across y (twice its world coordinate)
 		bool symmetric[2];            // the craft's shape mirrors across x / across y
+		bool ownCraft = false;        // one of X-COM's own crafts (not a UFO): its hidden half is the shown half's mirror image (see buildCraftCopies)
 		std::vector<int> start[2];    // per voxel row along x / y: where its surfaces begin in pos
 		std::vector<Sint16> pos[2];   // voxels on those rows whose east / south face is open, in order
 		std::vector<Sint16> outer[2]; // per row: the craft's first voxel from the west / north, -1 none
 	};
 	std::vector<Mirror> _mirrors;      // the crafts and UFOs on the map
 	std::vector<Sint16> _mirrorOfTile; // per tile: its craft in _mirrors, -1 none
+	// Our own craft's hidden half (the side the iso art never shows: its west or north half) drawn as the mirror image of the
+	// half the art shows, shapes and colours (the owner: "using symmetry copy at the center"; the Skyranger's hidden flank is a
+	// thin shell): per tile of that half, the parts it shows instead, while it and its twin still stand as the map was built.
+	struct CraftCopy
+	{
+		const MapData *own[4];          // the tile's parts as built (the copy holds while they stand)
+		int twin;                       // the tile across the mirror line, whose parts it shows mirrored
+		const MapData *twinParts[4];    // ... and that tile's parts as built
+		const VoxelModel *part[4];      // what it shows: floor, west wall, north wall, object (null: none)
+	};
+	std::unordered_map<int, CraftCopy> _craftCopies;    // by tile index
+	struct FlippedModel { VoxelModel model; std::vector<Uint8> exposed; std::vector<Uint16> lit; };
+	std::deque<FlippedModel> _craftCopyModels;         // the copies' models (kept where they are: the card knows a model by its place)
+	std::map<std::pair<const VoxelModel*, int>, const VoxelModel*> _craftFlipped; // a model mirrored along an axis
+	std::map<std::pair<const VoxelModel*, const VoxelModel*>, const VoxelModel*> _craftMerged; // two models in one
+	void buildCraftCopies();
+	const VoxelModel *craftFlipped(const VoxelModel *model, int axis);
+	const VoxelModel *craftMerged(const VoxelModel *first, const VoxelModel *second);
 	// setting "Wall paint" (GitHub issue #111): a wall face the iso art never shows (a west wall's west face, a north
 	// wall's north face) that takes the paint of the side it faces, from another wall's face the art shows (see findWallPaints)
 	struct WallPaint
