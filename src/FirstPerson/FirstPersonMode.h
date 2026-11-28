@@ -1362,6 +1362,7 @@ private:
 	// them (see drawIsoTurnIcons), whether they show, and the quarters clicked for updateIsoView (- left, + right)
 	TextButton *_btnIsoTurnLeft = nullptr, *_btnIsoTurnRight = nullptr;
 	Surface *_isoTurnIcons[2] = {};
+	Surface *_isoArtIcon = nullptr; // (the art button's axis cross, drawn over it: see drawIsoTurnIcons)
 	bool _isoTurnButtonsShown = false;
 	int _isoTurnClicks = 0;
 	void drawIsoTurnIcons();

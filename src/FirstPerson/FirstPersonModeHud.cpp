@@ -2441,6 +2441,7 @@ void FirstPersonMode::updateTopBar(BattleUnit *selected)
 	// (3DIso research: ART after INV on the map while 3DIso shows, see updateIsoView)
 	const bool artShown = !active && iso3DOn() && _isoView->getVisible();
 	_btnIsoArt->setVisible(artShown);
+	_isoArtIcon->setVisible(artShown);
 	// (and FREE after it, where the free camera can be had: with the extra "turn")
 	const bool freeShown = artShown && _isoExtrasOn && (_isoExtras & FirstPersonView::IsoExtraTurn);
 	_btnIsoFree->setVisible(freeShown);

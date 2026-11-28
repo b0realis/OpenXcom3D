@@ -550,9 +550,14 @@ void FirstPersonMode::createTopBar()
 	_btnEndTurn = makeButton(width - 1 - EndTurnW, EndTurnW, _state->tr("STR_FPS_BUTTON_END_TURN"));
 	_btnHud->setGroup(&_hudButtonGroup);
 	// (3DIso research: our 3D art or the original art, on the map while 3DIso shows; pressed: the original)
-	_btnIsoArt = makeButton(InventoryButtonX, ToolButtonW, "A/R"); // (art or reset, see toggleIsoArt)
+	_btnIsoArt = makeButton(InventoryButtonX, ToolButtonW, ""); // (art or reset, see toggleIsoArt; an axis cross over it, the owner's choice over "A/R")
 	_btnIsoArt->setGroup(&_isoArtButtonGroup);
 	_btnIsoArt->setVisible(false);
+	_isoArtIcon = new Surface(ToolButtonW - 2, BarH - 2, InventoryButtonX + 1, BarY + 1);
+	_state->add(_isoArtIcon);
+	_isoArtIcon->setVisible(false);
+	_ownSurfaces.insert(_isoArtIcon);
+	_topBarSurfaces.insert(_isoArtIcon);
 	// (3DIso research: the free camera, after ART; pressed while it's on; and its marks under the bar's left, see updateIsoFreeMarks)
 	_btnIsoFree = makeButton(InventoryButtonX + ToolButtonW + 1, ToolButtonW, "FREE");
 	_btnIsoFree->setGroup(&_isoFreeButtonGroup);
@@ -4771,6 +4776,39 @@ void FirstPersonMode::drawIsoTurnIcons()
 		if (const Element *element = rule->getElement("button")) base = (Uint8)element->color2;
 	}
 	const Uint8 fill = base, edge = (Uint8)std::min(255, (int)base + 2);
+	auto paint = [&](Surface *icon, const std::function<bool(double, double)> &inside) {
+		icon->clear();
+		icon->lock();
+		for (int y = 0; y < icon->getHeight(); ++y)
+			for (int x = 0; x < icon->getWidth(); ++x)
+			{
+				int covered = 0;
+				for (int sub = 0; sub < 16; ++sub) covered += inside(x + (sub % 4 + 0.5) / 4.0, y + (sub / 4 + 0.5) / 4.0) ? 1 : 0;
+				const double share = covered / 16.0;
+				if (share >= 0.5) icon->setPixel(x, y, fill);
+				else if (share >= 0.2) icon->setPixel(x, y, edge);
+			}
+		icon->unlock();
+	};
+	// The art button's axis cross (the owner's choice: "the classic orientation sign"): three axes from a corner, up, down to
+	// the left and down to the right as the map's are, each ending in a dot.
+	if (_isoArtIcon)
+	{
+		const double originX = _isoArtIcon->getWidth() / 2.0, originY = _isoArtIcon->getHeight() / 2.0 + 1.1;
+		const double ends[3][2] = { { 0.0, -4.4 }, { -5.6, 2.6 }, { 5.6, 2.6 } };
+		paint(_isoArtIcon, [&](double x, double y) {
+			for (const auto &end : ends)
+			{
+				const double ex = originX + end[0], ey = originY + end[1];
+				const double dx = ex - originX, dy = ey - originY, length2 = dx * dx + dy * dy;
+				const double t = std::clamp(((x - originX) * dx + (y - originY) * dy) / length2, 0.0, 1.0);
+				const double px = originX + dx * t - x, py = originY + dy * t - y;
+				if (px * px + py * py <= 0.62 * 0.62) return true;
+				if ((x - ex) * (x - ex) + (y - ey) * (y - ey) <= 1.05 * 1.05) return true;
+			}
+			return false;
+		});
+	}
 	// (the right one: half a circle over the top, from the left round to the right, its head there pointing down; the left
 	// one mirrored: big enough to read on a button twelve pixels high)
 	const double radius = 3.6, half = 0.7;
