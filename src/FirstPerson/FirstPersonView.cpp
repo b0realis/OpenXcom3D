@@ -714,6 +714,36 @@ int FirstPersonView::soundAngle(const Position &tile) const
  * green squares over the picture, or the last picture held a moment.
  * Without a battle or a camera unit, the surface is just cleared.
  */
+/**
+ * 3DIso on the card: the frame's preparation (as draw has it first) and its rays sent to the card, not waited for: the card
+ * draws them while the CPU draws the map's overlays and the HUD, and the draw after takes the picture (the owner's choice: "The
+ * graphics card starts its frame before the CPU draws the map overlay and the HUD"). The same picture as drawn in one go.
+ * Nothing if the view isn't to be drawn, or not on the card.
+ */
+bool FirstPersonView::startCardFrame()
+{
+	static const bool gpuShadow = getenv("OPENXCOM3D_GPU_SHADOW") != nullptr;
+	static const bool isoCpuChecks = getenv("OXC3D_ISO3D_RAYS") != nullptr || (getenv("OXC3D_ISO3D_PROBE") && *getenv("OXC3D_ISO3D_PROBE"));
+	if (!_iso || !_redraw || !_save || _frameBegun || _cardStarted || gpuShadow || Options::fpsRenderer != 1
+		|| !(_isoVoxelShare >= 1.0f || (_isoCardArt.wanted && !isoCpuChecks)))
+	{
+		return false;
+	}
+	beginFrame();
+	prepareIsoSmoothArt();
+	prepareIsoTileArt();
+	if (_isoExtras & IsoExtraTrueColour)
+	{
+		_isoFull.assign((size_t)getWidth() * getHeight(), 0u);
+		_isoPainted.assign((size_t)getWidth() * getHeight(), 0);
+	}
+	_frameBegun = true;
+	_cardStart = true;
+	castAllRays(); // (its card part sends the rays, see gpuCastAllRays; without the card, nothing: the draw casts them)
+	_cardStart = false;
+	return _cardStarted;
+}
+
 void FirstPersonView::draw()
 {
 	// Nothing to look through yet: a blank surface.
@@ -773,17 +803,22 @@ void FirstPersonView::draw()
 		isoSums[part] += std::chrono::duration<double, std::milli>(now - isoClock).count();
 		isoClock = now;
 	};
-	beginFrame();
-	isoLap(0);
-	if (_iso) prepareIsoSmoothArt();
-	if (_iso) prepareIsoTileArt();
-	isoLap(1);
-	if (_iso && (_isoExtras & IsoExtraTrueColour))
+	// (3DIso started on the card ahead, see startCardFrame: its preparation is done, and its full colours are being read into)
+	if (!_frameBegun)
 	{
-		// (extra "true colour": the painter keeps its pixels' full colours, see renderRows; the rest shows the palette's)
-		_isoFull.assign((size_t)getWidth() * getHeight(), 0u);
-		_isoPainted.assign((size_t)getWidth() * getHeight(), 0);
+		beginFrame();
+		isoLap(0);
+		if (_iso) prepareIsoSmoothArt();
+		if (_iso) prepareIsoTileArt();
+		isoLap(1);
+		if (_iso && (_isoExtras & IsoExtraTrueColour))
+		{
+			// (extra "true colour": the painter keeps its pixels' full colours, see renderRows; the rest shows the palette's)
+			_isoFull.assign((size_t)getWidth() * getHeight(), 0u);
+			_isoPainted.assign((size_t)getWidth() * getHeight(), 0);
+		}
 	}
+	_frameBegun = false;
 	drawPass();
 	isoLap(2);
 	if (!_iso || (_isoExtras & IsoExtraFacing)) drawFacing();

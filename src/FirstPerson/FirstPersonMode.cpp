@@ -3651,16 +3651,22 @@ bool FirstPersonMode::blit()
 	const bool isoPresented = isoShown && _isoView->getWidth() == pictureWidth && _isoView->getHeight() == pictureHeight
 		&& (!isoMapSized || _isoView->isoFullColours());
 	if (isoPresented) SDL_FillRect(screen, nullptr, FirstPerson::presentKey(screen));
+	// 3DIso on the card: its rays sent first, the card drawing them while the map's overlays and the HUD are drawn here (the
+	// owner's choice), the picture taken after: at the display's size after the HUD and our overlays (it is laid in under them
+	// when the frame is shown), at the map's in its place (the HUD goes over it). The same picture as drawn in one go.
+	// (OXC3D_ISO3D_NOAHEAD: drawn in one go, as before, for comparing)
+	static const bool noAhead = getenv("OXC3D_ISO3D_NOAHEAD") && *getenv("OXC3D_ISO3D_NOAHEAD");
+	const bool isoAhead = !noAhead && (isoPresented || isoMapSized) && _isoView->startCardFrame();
 	for (Surface *surface : _state->_surfaces)
 	{
 		if (surface == _isoView)
 		{
-			if (isoPresented)
+			if (isoPresented && !isoAhead)
 			{
 				_isoView->drawIfAsked();
 				FirstPerson::presentView(_isoView, _isoView->isoFullColours());
 			}
-			else if (isoMapSized) surface->blit(screen);
+			else if (isoMapSized && !isoPresented) surface->blit(screen);
 			continue;
 		}
 		if (_isoHudSlide > 0.0 && !_ownSurfaces.count(surface) && surface != _state->_map && !full3D)
@@ -3686,6 +3692,11 @@ bool FirstPersonMode::blit()
 	// Our overlays (see drawOverlays). VR mode with the shell drawing the eyes: the HUD's own
 	// picture too, for its quad layer.
 	drawOverlays(screen, false, composing);
+	if (isoAhead && isoPresented)
+	{
+		_isoView->drawIfAsked();
+		FirstPerson::presentView(_isoView, _isoView->isoFullColours());
+	}
 	if (shellDrawsEyes)
 	{
 		vrComposeHud();

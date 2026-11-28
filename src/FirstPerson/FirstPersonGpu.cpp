@@ -1006,6 +1006,12 @@ struct FirstPersonGpu::State
 	bool buildResolve();
 	bool buildUpscale();
 	bool draw(const Frame &frame, const Output &output, Timing *timing);
+	bool readBack(const Output &output, int blockColumns, int blockRows, int pixelSize, int width, int height, Timing *timing);
+	// (a frame cast with Output::deferRead: what readBack needs of it when finishRays asks; read early if anything is about to
+	// draw into its pictures, see readPendingAt; done and ok: read, and how that went)
+	struct PendingRead { bool on = false, done = false, ok = false; Output output; int blockColumns = 0, blockRows = 0, pixelSize = 1, width = 0, height = 0; } pendingRead;
+	void readPending(Timing *timing);
+	void readPendingAt(int width, int height) { if (pendingRead.on && pendingRead.blockColumns == width && pendingRead.blockRows == height) readPending(nullptr); }
 
 	// The units and effects (see drawEffects): their program, their buffers (the primitives, the sprites' bytes, the
 	// bins) with a texture each, the see-through tables as a picture, and the pictures they are drawn into, by size.
@@ -2113,6 +2119,9 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 		&& !output.perRay && frame.eyeFocal <= 0.0f;
 	const int rayColumnsCast = scaled ? std::max(1, (int)std::lround(fullColumns / frame.rayScale)) : fullColumns;
 	const int rayRowsCast = scaled ? std::max(1, (int)std::lround(fullRows / frame.rayScale)) : fullRows;
+	// (a 3DIso frame started ahead and not read back yet whose pictures this one draws into: read first)
+	readPendingAt(fullColumns, fullRows);
+	readPendingAt(rayColumnsCast, rayRowsCast);
 	Frame rays = frame; // (the frame as the rays' program has it: the view as large as the rays' grid)
 	if (scaled)
 	{
@@ -2405,13 +2414,25 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 
 	// The picture, back to the view: straight into its buffers with a ray a pixel; else a ray each
 	// first, then spread over their blocks of pixels as the CPU's rays fill theirs.
-	const bool blocks = frame.pixelSize > 1 && !output.perRay;
 	rayColumns = blockColumns;
 	rayRows = blockRows;
 	rayPixelSize = frame.pixelSize;
-	if (output.keep == 1)
+	if (output.keep == 1 || output.deferRead)
 	{
-		// (The effects come next, on the card: see drawEffects, which reads the finished pictures back.)
+		// (The effects come next, on the card: see drawEffects, which reads the finished pictures back. Or the frame's
+		// pictures are read back later, by finishRays: the card sets to it now, the CPU goes on meanwhile.)
+		if (output.deferRead)
+		{
+			pendingRead.on = true;
+			pendingRead.done = false;
+			pendingRead.output = output;
+			pendingRead.blockColumns = blockColumns;
+			pendingRead.blockRows = blockRows;
+			pendingRead.pixelSize = frame.pixelSize;
+			pendingRead.width = frame.width;
+			pendingRead.height = frame.height;
+			Gl::Flush();
+		}
 		const Gl::Enum error = Gl::GetError();
 		if (error != Gl::NoError)
 		{
@@ -2420,6 +2441,17 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 		}
 		return true;
 	}
+	return readBack(output, blockColumns, blockRows, frame.pixelSize, frame.width, frame.height, timing);
+}
+
+/**
+ * The rays' pictures, just drawn into the targets bound (blockColumns x blockRows), back to the view: straight into its
+ * buffers with a ray a pixel, else a ray each first, then spread over their blocks of pixels.
+ */
+bool FirstPersonGpu::State::readBack(const Output &output, int blockColumns, int blockRows, int pixelSize, int width, int height, Timing *timing)
+{
+	auto start = std::chrono::steady_clock::now();
+	const bool blocks = pixelSize > 1 && !output.perRay;
 	if (blocks)
 	{
 		blockColors.resize((size_t)blockColumns * blockRows);
@@ -2445,14 +2477,14 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 	}
 	if (blocks)
 	{
-		for (int pixelY = 0; pixelY < frame.height; ++pixelY)
+		for (int pixelY = 0; pixelY < height; ++pixelY)
 		{
-			const size_t blockRow = (size_t)(pixelY / frame.pixelSize) * blockColumns;
-			Uint8 *colorRow = output.color + (size_t)pixelY * output.colorPitch, *glowRow = output.glow + (size_t)pixelY * frame.width;
-			float *depthRow = output.depth + (size_t)pixelY * frame.width;
-			for (int pixelX = 0; pixelX < frame.width; ++pixelX)
+			const size_t blockRow = (size_t)(pixelY / pixelSize) * blockColumns;
+			Uint8 *colorRow = output.color + (size_t)pixelY * output.colorPitch, *glowRow = output.glow + (size_t)pixelY * width;
+			float *depthRow = output.depth + (size_t)pixelY * width;
+			for (int pixelX = 0; pixelX < width; ++pixelX)
 			{
-				const size_t block = blockRow + pixelX / frame.pixelSize;
+				const size_t block = blockRow + pixelX / pixelSize;
 				colorRow[pixelX] = blockColors[block];
 				depthRow[pixelX] = blockDepths[block];
 				glowRow[pixelX] = blockGlow[block];
@@ -3717,6 +3749,7 @@ bool FirstPersonGpu::State::drawEffects(const Effects &effects, const Output &ou
 {
 	auto start = std::chrono::steady_clock::now();
 	stages.picture(effects.width, effects.height, false);
+	readPendingAt(rayColumns, rayRows); // (its pictures are the rays' just drawn: a 3DIso frame started ahead at that size read first)
 	stages.holds((size_t)effects.primCount, effects.bins.size() > (size_t)effects.binColumns * effects.binRows + 1 ? effects.bins.size() - ((size_t)effects.binColumns * effects.binRows + 1) : 0);
 	stages.begin(StageEffectsSent);
 	if (!effectsProgram.id && !buildEffects())
@@ -4109,6 +4142,43 @@ void FirstPersonGpu::forgetModels()
 		state.lastSolid.clear();
 		state.modelsChanged = state.solidsChanged = true;
 	});
+}
+
+/**
+ * A frame cast with Output::deferRead read back (see finishRays), its pictures bound again first: another view may have
+ * drawn on the card meanwhile (a camera's).
+ */
+void FirstPersonGpu::State::readPending(Timing *timing)
+{
+	if (!pendingRead.on) return;
+	pendingRead.on = false;
+	pendingRead.done = true;
+	pendingRead.ok = false;
+	const auto found = targets.find({ pendingRead.blockColumns, pendingRead.blockRows, 0 });
+	if (found == targets.end() || !found->second.framebuffer) return;
+	Gl::BindFramebuffer(Gl::FRAMEBUFFER, found->second.framebuffer);
+	pendingRead.ok = readBack(pendingRead.output, pendingRead.blockColumns, pendingRead.blockRows, pendingRead.pixelSize, pendingRead.width, pendingRead.height, timing);
+}
+
+bool FirstPersonGpu::finishRays(Timing *timing)
+{
+	State &state = *_state;
+	if (state.failed || (!state.pendingRead.on && !state.pendingRead.done))
+	{
+		return false;
+	}
+	bool read = false;
+	state.run([&] {
+		state.readPending(timing); // (read already if something was to draw into its pictures meanwhile)
+		read = state.pendingRead.done && state.pendingRead.ok;
+		state.pendingRead.done = false;
+	});
+	if (!read)
+	{
+		state.failed = true;
+		Log(LOG_WARNING) << "OpenXcom3D GPU: the graphics card failed: the CPU draws from now on";
+	}
+	return read;
 }
 
 bool FirstPersonGpu::castRays(const Frame &frame, const Output &output, Timing *timing)

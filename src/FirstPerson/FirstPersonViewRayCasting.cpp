@@ -2409,11 +2409,12 @@ void FirstPersonView::renderRows()
 void FirstPersonView::castAllRays()
 {
 	// The flares' light for this frame, which every ray hitting near a flare needs (the same for
-	// every thread).
-	prepareFlareLights();
+	// every thread). (A 3DIso frame started on the card ahead has them already: see startCardFrame.)
+	const bool started = _cardStarted;
+	if (!started) prepareFlareLights();
 	// 3DIso's coloured lights (extra "coloured light"), the fires nearest the view's middle; and the palette's nearest colours.
-	_isoLightCount = 0;
-	if (_iso && (_isoExtras & IsoExtraColouredLight) && _map)
+	if (!started) _isoLightCount = 0;
+	if (!started && _iso && (_isoExtras & IsoExtraColouredLight) && _map)
 	{
 		const double from[3] = { _isoMiddle[0], _isoMiddle[1], _isoViewLevel * 24.0 };
 		gatherColouredLights(_isoLights, _isoLightCount, 16, from);
@@ -2443,7 +2444,7 @@ void FirstPersonView::castAllRays()
 	static const bool gpuShadow = getenv("OPENXCOM3D_GPU_SHADOW") != nullptr;
 	// (OPENXCOM3D_RAY_TIME: the log gets the rays' time, averaged over 120 frames of the main view, whoever cast them.)
 	static const bool rayTime = getenv("OPENXCOM3D_RAY_TIME") != nullptr;
-	const auto started = std::chrono::steady_clock::now();
+	const auto startedAt = std::chrono::steady_clock::now();
 	_hasTrueColor = false; // (set again by the card when it gives the frame's picture in full colour too)
 	_hasCardPicture = false;
 	_gpuPresenting = 0;
@@ -2451,6 +2452,10 @@ void FirstPersonView::castAllRays()
 	// (3DIso: the original art's painter on the card too, see IsoCardArt; OXC3D_ISO3D_RAYS and _PROBE, the research's checks, on the CPU)
 	static const bool isoCpuChecks = getenv("OXC3D_ISO3D_RAYS") != nullptr || (getenv("OXC3D_ISO3D_PROBE") && *getenv("OXC3D_ISO3D_PROBE"));
 	const bool onCard = !gpuShadow && Options::fpsRenderer == 1 && (!_iso || _isoVoxelShare >= 1.0f || (_isoCardArt.wanted && !isoCpuChecks)) && gpuCastAllRays();
+	if (_cardStart)
+	{
+		return; // (starting a 3DIso frame ahead: the card's part only, see startCardFrame)
+	}
 	if (!onCard)
 	{
 		runOnAllThreads(&FirstPersonView::renderRows);
@@ -2459,7 +2464,7 @@ void FirstPersonView::castAllRays()
 	{
 		static double sum = 0.0;
 		static int frames = 0;
-		sum += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+		sum += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - startedAt).count();
 		if (++frames == 120)
 		{
 			Log(LOG_INFO) << "OpenXcom3D: the " << getWidth() << "x" << getHeight() << " view's rays take " << sum / frames << " ms on the " << (onCard ? "GPU" : "CPU");
@@ -2473,7 +2478,7 @@ void FirstPersonView::castAllRays()
 	}
 	if (gpuShadow)
 	{
-		gpuShadowRays(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
+		gpuShadowRays(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - startedAt).count());
 	}
 }
 

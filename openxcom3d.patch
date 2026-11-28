@@ -30436,10 +30436,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..bfd8fbcdd
+index 000000000..3bdbc9e7d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,4309 @@
+@@ -0,0 +1,4379 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -31448,6 +31448,12 @@ index 000000000..bfd8fbcdd
 +	bool buildResolve();
 +	bool buildUpscale();
 +	bool draw(const Frame &frame, const Output &output, Timing *timing);
++	bool readBack(const Output &output, int blockColumns, int blockRows, int pixelSize, int width, int height, Timing *timing);
++	// (a frame cast with Output::deferRead: what readBack needs of it when finishRays asks; read early if anything is about to
++	// draw into its pictures, see readPendingAt; done and ok: read, and how that went)
++	struct PendingRead { bool on = false, done = false, ok = false; Output output; int blockColumns = 0, blockRows = 0, pixelSize = 1, width = 0, height = 0; } pendingRead;
++	void readPending(Timing *timing);
++	void readPendingAt(int width, int height) { if (pendingRead.on && pendingRead.blockColumns == width && pendingRead.blockRows == height) readPending(nullptr); }
 +
 +	// The units and effects (see drawEffects): their program, their buffers (the primitives, the sprites' bytes, the
 +	// bins) with a texture each, the see-through tables as a picture, and the pictures they are drawn into, by size.
@@ -32555,6 +32561,9 @@ index 000000000..bfd8fbcdd
 +		&& !output.perRay && frame.eyeFocal <= 0.0f;
 +	const int rayColumnsCast = scaled ? std::max(1, (int)std::lround(fullColumns / frame.rayScale)) : fullColumns;
 +	const int rayRowsCast = scaled ? std::max(1, (int)std::lround(fullRows / frame.rayScale)) : fullRows;
++	// (a 3DIso frame started ahead and not read back yet whose pictures this one draws into: read first)
++	readPendingAt(fullColumns, fullRows);
++	readPendingAt(rayColumnsCast, rayRowsCast);
 +	Frame rays = frame; // (the frame as the rays' program has it: the view as large as the rays' grid)
 +	if (scaled)
 +	{
@@ -32847,13 +32856,25 @@ index 000000000..bfd8fbcdd
 +
 +	// The picture, back to the view: straight into its buffers with a ray a pixel; else a ray each
 +	// first, then spread over their blocks of pixels as the CPU's rays fill theirs.
-+	const bool blocks = frame.pixelSize > 1 && !output.perRay;
 +	rayColumns = blockColumns;
 +	rayRows = blockRows;
 +	rayPixelSize = frame.pixelSize;
-+	if (output.keep == 1)
++	if (output.keep == 1 || output.deferRead)
 +	{
-+		// (The effects come next, on the card: see drawEffects, which reads the finished pictures back.)
++		// (The effects come next, on the card: see drawEffects, which reads the finished pictures back. Or the frame's
++		// pictures are read back later, by finishRays: the card sets to it now, the CPU goes on meanwhile.)
++		if (output.deferRead)
++		{
++			pendingRead.on = true;
++			pendingRead.done = false;
++			pendingRead.output = output;
++			pendingRead.blockColumns = blockColumns;
++			pendingRead.blockRows = blockRows;
++			pendingRead.pixelSize = frame.pixelSize;
++			pendingRead.width = frame.width;
++			pendingRead.height = frame.height;
++			Gl::Flush();
++		}
 +		const Gl::Enum error = Gl::GetError();
 +		if (error != Gl::NoError)
 +		{
@@ -32862,6 +32883,17 @@ index 000000000..bfd8fbcdd
 +		}
 +		return true;
 +	}
++	return readBack(output, blockColumns, blockRows, frame.pixelSize, frame.width, frame.height, timing);
++}
++
++/**
++ * The rays' pictures, just drawn into the targets bound (blockColumns x blockRows), back to the view: straight into its
++ * buffers with a ray a pixel, else a ray each first, then spread over their blocks of pixels.
++ */
++bool FirstPersonGpu::State::readBack(const Output &output, int blockColumns, int blockRows, int pixelSize, int width, int height, Timing *timing)
++{
++	auto start = std::chrono::steady_clock::now();
++	const bool blocks = pixelSize > 1 && !output.perRay;
 +	if (blocks)
 +	{
 +		blockColors.resize((size_t)blockColumns * blockRows);
@@ -32887,14 +32919,14 @@ index 000000000..bfd8fbcdd
 +	}
 +	if (blocks)
 +	{
-+		for (int pixelY = 0; pixelY < frame.height; ++pixelY)
++		for (int pixelY = 0; pixelY < height; ++pixelY)
 +		{
-+			const size_t blockRow = (size_t)(pixelY / frame.pixelSize) * blockColumns;
-+			Uint8 *colorRow = output.color + (size_t)pixelY * output.colorPitch, *glowRow = output.glow + (size_t)pixelY * frame.width;
-+			float *depthRow = output.depth + (size_t)pixelY * frame.width;
-+			for (int pixelX = 0; pixelX < frame.width; ++pixelX)
++			const size_t blockRow = (size_t)(pixelY / pixelSize) * blockColumns;
++			Uint8 *colorRow = output.color + (size_t)pixelY * output.colorPitch, *glowRow = output.glow + (size_t)pixelY * width;
++			float *depthRow = output.depth + (size_t)pixelY * width;
++			for (int pixelX = 0; pixelX < width; ++pixelX)
 +			{
-+				const size_t block = blockRow + pixelX / frame.pixelSize;
++				const size_t block = blockRow + pixelX / pixelSize;
 +				colorRow[pixelX] = blockColors[block];
 +				depthRow[pixelX] = blockDepths[block];
 +				glowRow[pixelX] = blockGlow[block];
@@ -34159,6 +34191,7 @@ index 000000000..bfd8fbcdd
 +{
 +	auto start = std::chrono::steady_clock::now();
 +	stages.picture(effects.width, effects.height, false);
++	readPendingAt(rayColumns, rayRows); // (its pictures are the rays' just drawn: a 3DIso frame started ahead at that size read first)
 +	stages.holds((size_t)effects.primCount, effects.bins.size() > (size_t)effects.binColumns * effects.binRows + 1 ? effects.bins.size() - ((size_t)effects.binColumns * effects.binRows + 1) : 0);
 +	stages.begin(StageEffectsSent);
 +	if (!effectsProgram.id && !buildEffects())
@@ -34553,6 +34586,43 @@ index 000000000..bfd8fbcdd
 +	});
 +}
 +
++/**
++ * A frame cast with Output::deferRead read back (see finishRays), its pictures bound again first: another view may have
++ * drawn on the card meanwhile (a camera's).
++ */
++void FirstPersonGpu::State::readPending(Timing *timing)
++{
++	if (!pendingRead.on) return;
++	pendingRead.on = false;
++	pendingRead.done = true;
++	pendingRead.ok = false;
++	const auto found = targets.find({ pendingRead.blockColumns, pendingRead.blockRows, 0 });
++	if (found == targets.end() || !found->second.framebuffer) return;
++	Gl::BindFramebuffer(Gl::FRAMEBUFFER, found->second.framebuffer);
++	pendingRead.ok = readBack(pendingRead.output, pendingRead.blockColumns, pendingRead.blockRows, pendingRead.pixelSize, pendingRead.width, pendingRead.height, timing);
++}
++
++bool FirstPersonGpu::finishRays(Timing *timing)
++{
++	State &state = *_state;
++	if (state.failed || (!state.pendingRead.on && !state.pendingRead.done))
++	{
++		return false;
++	}
++	bool read = false;
++	state.run([&] {
++		state.readPending(timing); // (read already if something was to draw into its pictures meanwhile)
++		read = state.pendingRead.done && state.pendingRead.ok;
++		state.pendingRead.done = false;
++	});
++	if (!read)
++	{
++		state.failed = true;
++		Log(LOG_WARNING) << "OpenXcom3D GPU: the graphics card failed: the CPU draws from now on";
++	}
++	return read;
++}
++
 +bool FirstPersonGpu::castRays(const Frame &frame, const Output &output, Timing *timing)
 +{
 +	State &state = *_state;
@@ -34751,10 +34821,10 @@ index 000000000..bfd8fbcdd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..241ae12f7
+index 000000000..653c0e75b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
-@@ -0,0 +1,364 @@
+@@ -0,0 +1,367 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -34937,6 +35007,7 @@ index 000000000..241ae12f7
 +		bool perRay;         // the buffers hold a ray each (the blocks' columns x rows), not a pixel each: nothing is spread over blocks
 +		int keep = 0;        // 1: nothing is read back, the pictures stay on the card for drawEffects, which fills these buffers when it is done; 2: read back as ever, and kept for it too (its check against the CPU's passes)
 +		Uint32 *isoResults = nullptr; // 3DIso (research), in place of results: a number a pixel, what its picture needs of them (see ISO_RESULTS in the shader)
++		bool deferRead = false;  // the card set to it, not waited for: the pictures are read back by finishRays (3DIso: its frame started before the CPU's map and HUD, see FirstPersonView::startCardFrame)
 +	};
 +	/// The frame's units and effects for the card: what the CPU's passes after the rays would draw, as primitives in
 +	/// their drawing order (see FirstPersonViewGpuEffects.cpp, which records them, and EffectsSource, which draws them).
@@ -35086,6 +35157,8 @@ index 000000000..241ae12f7
 +	/// @param timing If not null, the card is waited for after each step and the times are noted (slower).
 +	/// @return False if the card failed (the caller keeps to the CPU).
 +	bool castRays(const Frame &frame, const Output &output, Timing *timing);
++	/// The pictures of a frame cast with Output::deferRead, read back now (the card waited for, if it isn't done).
++	bool finishRays(Timing *timing);
 +	/// Draws the frame's units and effects over the rays' pictures kept on the card (castRays with Output::keep), and
 +	/// reads the finished pictures back into the view's buffers.
 +	/// @return False if the card failed (the caller keeps to the CPU from now on).
@@ -41121,10 +41194,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..db62ff8a0
+index 000000000..fd1cdbb3d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5070 @@
+@@ -0,0 +1,5081 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -44778,16 +44851,22 @@ index 000000000..db62ff8a0
 +	const bool isoPresented = isoShown && _isoView->getWidth() == pictureWidth && _isoView->getHeight() == pictureHeight
 +		&& (!isoMapSized || _isoView->isoFullColours());
 +	if (isoPresented) SDL_FillRect(screen, nullptr, FirstPerson::presentKey(screen));
++	// 3DIso on the card: its rays sent first, the card drawing them while the map's overlays and the HUD are drawn here (the
++	// owner's choice), the picture taken after: at the display's size after the HUD and our overlays (it is laid in under them
++	// when the frame is shown), at the map's in its place (the HUD goes over it). The same picture as drawn in one go.
++	// (OXC3D_ISO3D_NOAHEAD: drawn in one go, as before, for comparing)
++	static const bool noAhead = getenv("OXC3D_ISO3D_NOAHEAD") && *getenv("OXC3D_ISO3D_NOAHEAD");
++	const bool isoAhead = !noAhead && (isoPresented || isoMapSized) && _isoView->startCardFrame();
 +	for (Surface *surface : _state->_surfaces)
 +	{
 +		if (surface == _isoView)
 +		{
-+			if (isoPresented)
++			if (isoPresented && !isoAhead)
 +			{
 +				_isoView->drawIfAsked();
 +				FirstPerson::presentView(_isoView, _isoView->isoFullColours());
 +			}
-+			else if (isoMapSized) surface->blit(screen);
++			else if (isoMapSized && !isoPresented) surface->blit(screen);
 +			continue;
 +		}
 +		if (_isoHudSlide > 0.0 && !_ownSurfaces.count(surface) && surface != _state->_map && !full3D)
@@ -44813,6 +44892,11 @@ index 000000000..db62ff8a0
 +	// Our overlays (see drawOverlays). VR mode with the shell drawing the eyes: the HUD's own
 +	// picture too, for its quad layer.
 +	drawOverlays(screen, false, composing);
++	if (isoAhead && isoPresented)
++	{
++		_isoView->drawIfAsked();
++		FirstPerson::presentView(_isoView, _isoView->isoFullColours());
++	}
 +	if (shellDrawsEyes)
 +	{
 +		vrComposeHud();
@@ -71463,10 +71547,10 @@ index 000000000..d43f8ffe8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..c0dda59da
+index 000000000..7682913e7
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,1690 @@
+@@ -0,0 +1,1725 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -72183,6 +72267,36 @@ index 000000000..c0dda59da
 + * green squares over the picture, or the last picture held a moment.
 + * Without a battle or a camera unit, the surface is just cleared.
 + */
++/**
++ * 3DIso on the card: the frame's preparation (as draw has it first) and its rays sent to the card, not waited for: the card
++ * draws them while the CPU draws the map's overlays and the HUD, and the draw after takes the picture (the owner's choice: "The
++ * graphics card starts its frame before the CPU draws the map overlay and the HUD"). The same picture as drawn in one go.
++ * Nothing if the view isn't to be drawn, or not on the card.
++ */
++bool FirstPersonView::startCardFrame()
++{
++	static const bool gpuShadow = getenv("OPENXCOM3D_GPU_SHADOW") != nullptr;
++	static const bool isoCpuChecks = getenv("OXC3D_ISO3D_RAYS") != nullptr || (getenv("OXC3D_ISO3D_PROBE") && *getenv("OXC3D_ISO3D_PROBE"));
++	if (!_iso || !_redraw || !_save || _frameBegun || _cardStarted || gpuShadow || Options::fpsRenderer != 1
++		|| !(_isoVoxelShare >= 1.0f || (_isoCardArt.wanted && !isoCpuChecks)))
++	{
++		return false;
++	}
++	beginFrame();
++	prepareIsoSmoothArt();
++	prepareIsoTileArt();
++	if (_isoExtras & IsoExtraTrueColour)
++	{
++		_isoFull.assign((size_t)getWidth() * getHeight(), 0u);
++		_isoPainted.assign((size_t)getWidth() * getHeight(), 0);
++	}
++	_frameBegun = true;
++	_cardStart = true;
++	castAllRays(); // (its card part sends the rays, see gpuCastAllRays; without the card, nothing: the draw casts them)
++	_cardStart = false;
++	return _cardStarted;
++}
++
 +void FirstPersonView::draw()
 +{
 +	// Nothing to look through yet: a blank surface.
@@ -72242,17 +72356,22 @@ index 000000000..c0dda59da
 +		isoSums[part] += std::chrono::duration<double, std::milli>(now - isoClock).count();
 +		isoClock = now;
 +	};
-+	beginFrame();
-+	isoLap(0);
-+	if (_iso) prepareIsoSmoothArt();
-+	if (_iso) prepareIsoTileArt();
-+	isoLap(1);
-+	if (_iso && (_isoExtras & IsoExtraTrueColour))
++	// (3DIso started on the card ahead, see startCardFrame: its preparation is done, and its full colours are being read into)
++	if (!_frameBegun)
 +	{
-+		// (extra "true colour": the painter keeps its pixels' full colours, see renderRows; the rest shows the palette's)
-+		_isoFull.assign((size_t)getWidth() * getHeight(), 0u);
-+		_isoPainted.assign((size_t)getWidth() * getHeight(), 0);
++		beginFrame();
++		isoLap(0);
++		if (_iso) prepareIsoSmoothArt();
++		if (_iso) prepareIsoTileArt();
++		isoLap(1);
++		if (_iso && (_isoExtras & IsoExtraTrueColour))
++		{
++			// (extra "true colour": the painter keeps its pixels' full colours, see renderRows; the rest shows the palette's)
++			_isoFull.assign((size_t)getWidth() * getHeight(), 0u);
++			_isoPainted.assign((size_t)getWidth() * getHeight(), 0);
++		}
 +	}
++	_frameBegun = false;
 +	drawPass();
 +	isoLap(2);
 +	if (!_iso || (_isoExtras & IsoExtraFacing)) drawFacing();
@@ -73159,10 +73278,10 @@ index 000000000..c0dda59da
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..120c94a11
+index 000000000..5df1cbf8c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2208 @@
+@@ -0,0 +1,2216 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -73517,6 +73636,10 @@ index 000000000..120c94a11
 +	/// Draws the view now if anything asked for it since it was last drawn, as blit does first;
 +	/// for drawing it straight onto the screen magnified (see FirstPersonMode::blit).
 +	void drawIfAsked() { if (_redraw) draw(); }
++	/// 3DIso on the card: this frame's preparation done and its rays sent to the card now, not waited for; the draw that
++	/// follows (drawIfAsked) takes the picture from there. The CPU's map and HUD are drawn meanwhile (see FirstPersonMode::blit).
++	/// @return Whether the rays are on their way (else the draw does all as ever).
++	bool startCardFrame();
 +	/// Whether the view is shown at all (visible and not hidden), as blit has it.
 +	bool shown() const { return getVisible() && !_hidden; }
 +	/// Asks for the world in full colour too (setting "True colour"): the mode, for the view it lays into the display itself.
@@ -73977,6 +74100,10 @@ index 000000000..120c94a11
 +
 +private:
 +	static inline std::function<void()> _primeProgress; // (see setPrimeProgress)
++	// (startCardFrame: the frame being started; its preparation done; its rays sent and not read back yet; what was timed of
++	// the sending, for the setting "Render scale" on Auto and the card's timing in the log)
++	bool _cardStart = false, _frameBegun = false, _cardStarted = false, _cardIsoFull = false;
++	double _cardSendMs = 0.0, _cardUpload = 0.0, _cardDraw = 0.0;
 +	// =====================================================================================
 +	// The battle, the camera and the frame (FirstPersonView.cpp)
 +	// =====================================================================================
@@ -77366,10 +77493,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..c0a7eb417
+index 000000000..2c37cbe2b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1051 @@
+@@ -0,0 +1,1091 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -78015,7 +78142,37 @@ index 000000000..c0a7eb417
 +	FirstPersonGpu *gpu = sharedGpu(true);
 +	if (!gpu)
 +	{
++		_cardStarted = false;
 +		return false;
++	}
++	static const bool timed = getenv("OPENXCOM3D_GPU_TIMING") != nullptr;
++	if (_cardStarted)
++	{
++		// A 3DIso frame started ahead (see startCardFrame): its pictures back now, the card done with them meanwhile, or
++		// waited for. (Render scale on Auto: the card's part as the CPU felt it, the sending and this wait.)
++		_cardStarted = false;
++		FirstPersonGpu::Timing timing;
++		const auto readBegan = std::chrono::steady_clock::now();
++		if (!gpu->finishRays(timed ? &timing : nullptr))
++		{
++			return false;
++		}
++		noteDrawTime(_cardSendMs + std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - readBegan).count());
++		if (timed && getWidth() >= 320)
++		{
++			static double upload = 0.0, draw = 0.0, read = 0.0, sent = 0.0;
++			static int frames = 0;
++			upload += _cardUpload; draw += _cardDraw; read += timing.read; sent += _cardSendMs;
++			if (++frames == 60)
++			{
++				Log(LOG_INFO) << "OpenXcom3D GPU: the " << getWidth() << "x" << getHeight() << " view, started ahead: sending " << upload / frames << " ms, drawing " << draw / frames
++					<< " ms, reading back " << read / frames << " ms (of it while the CPU waited: " << sent / frames << " ms to send, the rest on the reading back)";
++				upload = draw = read = sent = 0.0;
++				frames = 0;
++			}
++		}
++		isoKeysFromCard(_cardIsoFull);
++		return true;
 +	}
 +	FirstPersonGpu::Frame frame;
 +	FirstPersonViewGpuAccess::fillFrame(*this, frame, 1);
@@ -78046,8 +78203,9 @@ index 000000000..c0a7eb417
 +	output.trueColor = isoFull ? _isoFull.data() : fullColor ? _trueColor.data() : nullptr;
 +	// (OPENXCOM3D_GPU_TIMING: where the card's time goes, in the log every 60 frames: sending, drawing, reading back.
 +	// The card is waited for after each step, so the frame is slower than it is without.)
-+	static const bool timed = getenv("OPENXCOM3D_GPU_TIMING") != nullptr;
 +	FirstPersonGpu::Timing timing;
++	// (3DIso started ahead, see startCardFrame: the rays sent, their pictures read back by the draw after)
++	output.deferRead = _cardStart && isoFrame;
 +	// Each kind of frame the settings can ask for is drawn once before the first frame that is shown: with a coloured
 +	// light, with light in the air, with both. A driver finishes a program the first time something is drawn with
 +	// it (Apple's takes a second or more over each), and the game would stand still at the first shot, the first
@@ -78095,6 +78253,15 @@ index 000000000..c0a7eb417
 +	if (!gpu->castRays(frame, output, timed ? &timing : nullptr))
 +	{
 +		return false;
++	}
++	if (output.deferRead)
++	{
++		_cardStarted = true;
++		_cardIsoFull = isoFull;
++		_cardSendMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - castBegan).count();
++		_cardUpload = timing.upload;
++		_cardDraw = timing.draw;
++		return true;
 +	}
 +	if (isoFrame || _isoTurned) noteDrawTime(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - castBegan).count());
 +	if (timed && getWidth() >= 320)
@@ -79495,10 +79662,10 @@ index 000000000..a059f8951
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..3a1e14bde
+index 000000000..45ff2a134
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2594 @@
+@@ -0,0 +1,2599 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -81910,11 +82077,12 @@ index 000000000..3a1e14bde
 +void FirstPersonView::castAllRays()
 +{
 +	// The flares' light for this frame, which every ray hitting near a flare needs (the same for
-+	// every thread).
-+	prepareFlareLights();
++	// every thread). (A 3DIso frame started on the card ahead has them already: see startCardFrame.)
++	const bool started = _cardStarted;
++	if (!started) prepareFlareLights();
 +	// 3DIso's coloured lights (extra "coloured light"), the fires nearest the view's middle; and the palette's nearest colours.
-+	_isoLightCount = 0;
-+	if (_iso && (_isoExtras & IsoExtraColouredLight) && _map)
++	if (!started) _isoLightCount = 0;
++	if (!started && _iso && (_isoExtras & IsoExtraColouredLight) && _map)
 +	{
 +		const double from[3] = { _isoMiddle[0], _isoMiddle[1], _isoViewLevel * 24.0 };
 +		gatherColouredLights(_isoLights, _isoLightCount, 16, from);
@@ -81944,7 +82112,7 @@ index 000000000..3a1e14bde
 +	static const bool gpuShadow = getenv("OPENXCOM3D_GPU_SHADOW") != nullptr;
 +	// (OPENXCOM3D_RAY_TIME: the log gets the rays' time, averaged over 120 frames of the main view, whoever cast them.)
 +	static const bool rayTime = getenv("OPENXCOM3D_RAY_TIME") != nullptr;
-+	const auto started = std::chrono::steady_clock::now();
++	const auto startedAt = std::chrono::steady_clock::now();
 +	_hasTrueColor = false; // (set again by the card when it gives the frame's picture in full colour too)
 +	_hasCardPicture = false;
 +	_gpuPresenting = 0;
@@ -81952,6 +82120,10 @@ index 000000000..3a1e14bde
 +	// (3DIso: the original art's painter on the card too, see IsoCardArt; OXC3D_ISO3D_RAYS and _PROBE, the research's checks, on the CPU)
 +	static const bool isoCpuChecks = getenv("OXC3D_ISO3D_RAYS") != nullptr || (getenv("OXC3D_ISO3D_PROBE") && *getenv("OXC3D_ISO3D_PROBE"));
 +	const bool onCard = !gpuShadow && Options::fpsRenderer == 1 && (!_iso || _isoVoxelShare >= 1.0f || (_isoCardArt.wanted && !isoCpuChecks)) && gpuCastAllRays();
++	if (_cardStart)
++	{
++		return; // (starting a 3DIso frame ahead: the card's part only, see startCardFrame)
++	}
 +	if (!onCard)
 +	{
 +		runOnAllThreads(&FirstPersonView::renderRows);
@@ -81960,7 +82132,7 @@ index 000000000..3a1e14bde
 +	{
 +		static double sum = 0.0;
 +		static int frames = 0;
-+		sum += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
++		sum += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - startedAt).count();
 +		if (++frames == 120)
 +		{
 +			Log(LOG_INFO) << "OpenXcom3D: the " << getWidth() << "x" << getHeight() << " view's rays take " << sum / frames << " ms on the " << (onCard ? "GPU" : "CPU");
@@ -81974,7 +82146,7 @@ index 000000000..3a1e14bde
 +	}
 +	if (gpuShadow)
 +	{
-+		gpuShadowRays(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
++		gpuShadowRays(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - startedAt).count());
 +	}
 +}
 +

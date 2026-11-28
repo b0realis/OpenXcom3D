@@ -643,7 +643,37 @@ bool FirstPersonView::gpuCastAllRays()
 	FirstPersonGpu *gpu = sharedGpu(true);
 	if (!gpu)
 	{
+		_cardStarted = false;
 		return false;
+	}
+	static const bool timed = getenv("OPENXCOM3D_GPU_TIMING") != nullptr;
+	if (_cardStarted)
+	{
+		// A 3DIso frame started ahead (see startCardFrame): its pictures back now, the card done with them meanwhile, or
+		// waited for. (Render scale on Auto: the card's part as the CPU felt it, the sending and this wait.)
+		_cardStarted = false;
+		FirstPersonGpu::Timing timing;
+		const auto readBegan = std::chrono::steady_clock::now();
+		if (!gpu->finishRays(timed ? &timing : nullptr))
+		{
+			return false;
+		}
+		noteDrawTime(_cardSendMs + std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - readBegan).count());
+		if (timed && getWidth() >= 320)
+		{
+			static double upload = 0.0, draw = 0.0, read = 0.0, sent = 0.0;
+			static int frames = 0;
+			upload += _cardUpload; draw += _cardDraw; read += timing.read; sent += _cardSendMs;
+			if (++frames == 60)
+			{
+				Log(LOG_INFO) << "OpenXcom3D GPU: the " << getWidth() << "x" << getHeight() << " view, started ahead: sending " << upload / frames << " ms, drawing " << draw / frames
+					<< " ms, reading back " << read / frames << " ms (of it while the CPU waited: " << sent / frames << " ms to send, the rest on the reading back)";
+				upload = draw = read = sent = 0.0;
+				frames = 0;
+			}
+		}
+		isoKeysFromCard(_cardIsoFull);
+		return true;
 	}
 	FirstPersonGpu::Frame frame;
 	FirstPersonViewGpuAccess::fillFrame(*this, frame, 1);
@@ -674,8 +704,9 @@ bool FirstPersonView::gpuCastAllRays()
 	output.trueColor = isoFull ? _isoFull.data() : fullColor ? _trueColor.data() : nullptr;
 	// (OPENXCOM3D_GPU_TIMING: where the card's time goes, in the log every 60 frames: sending, drawing, reading back.
 	// The card is waited for after each step, so the frame is slower than it is without.)
-	static const bool timed = getenv("OPENXCOM3D_GPU_TIMING") != nullptr;
 	FirstPersonGpu::Timing timing;
+	// (3DIso started ahead, see startCardFrame: the rays sent, their pictures read back by the draw after)
+	output.deferRead = _cardStart && isoFrame;
 	// Each kind of frame the settings can ask for is drawn once before the first frame that is shown: with a coloured
 	// light, with light in the air, with both. A driver finishes a program the first time something is drawn with
 	// it (Apple's takes a second or more over each), and the game would stand still at the first shot, the first
@@ -723,6 +754,15 @@ bool FirstPersonView::gpuCastAllRays()
 	if (!gpu->castRays(frame, output, timed ? &timing : nullptr))
 	{
 		return false;
+	}
+	if (output.deferRead)
+	{
+		_cardStarted = true;
+		_cardIsoFull = isoFull;
+		_cardSendMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - castBegan).count();
+		_cardUpload = timing.upload;
+		_cardDraw = timing.draw;
+		return true;
 	}
 	if (isoFrame || _isoTurned) noteDrawTime(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - castBegan).count());
 	if (timed && getWidth() >= 320)

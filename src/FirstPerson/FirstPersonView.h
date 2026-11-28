@@ -352,6 +352,10 @@ public:
 	/// Draws the view now if anything asked for it since it was last drawn, as blit does first;
 	/// for drawing it straight onto the screen magnified (see FirstPersonMode::blit).
 	void drawIfAsked() { if (_redraw) draw(); }
+	/// 3DIso on the card: this frame's preparation done and its rays sent to the card now, not waited for; the draw that
+	/// follows (drawIfAsked) takes the picture from there. The CPU's map and HUD are drawn meanwhile (see FirstPersonMode::blit).
+	/// @return Whether the rays are on their way (else the draw does all as ever).
+	bool startCardFrame();
 	/// Whether the view is shown at all (visible and not hidden), as blit has it.
 	bool shown() const { return getVisible() && !_hidden; }
 	/// Asks for the world in full colour too (setting "True colour"): the mode, for the view it lays into the display itself.
@@ -812,6 +816,10 @@ public:
 
 private:
 	static inline std::function<void()> _primeProgress; // (see setPrimeProgress)
+	// (startCardFrame: the frame being started; its preparation done; its rays sent and not read back yet; what was timed of
+	// the sending, for the setting "Render scale" on Auto and the card's timing in the log)
+	bool _cardStart = false, _frameBegun = false, _cardStarted = false, _cardIsoFull = false;
+	double _cardSendMs = 0.0, _cardUpload = 0.0, _cardDraw = 0.0;
 	// =====================================================================================
 	// The battle, the camera and the frame (FirstPersonView.cpp)
 	// =====================================================================================

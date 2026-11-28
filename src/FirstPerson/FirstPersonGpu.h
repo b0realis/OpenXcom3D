@@ -180,6 +180,7 @@ public:
 		bool perRay;         // the buffers hold a ray each (the blocks' columns x rows), not a pixel each: nothing is spread over blocks
 		int keep = 0;        // 1: nothing is read back, the pictures stay on the card for drawEffects, which fills these buffers when it is done; 2: read back as ever, and kept for it too (its check against the CPU's passes)
 		Uint32 *isoResults = nullptr; // 3DIso (research), in place of results: a number a pixel, what its picture needs of them (see ISO_RESULTS in the shader)
+		bool deferRead = false;  // the card set to it, not waited for: the pictures are read back by finishRays (3DIso: its frame started before the CPU's map and HUD, see FirstPersonView::startCardFrame)
 	};
 	/// The frame's units and effects for the card: what the CPU's passes after the rays would draw, as primitives in
 	/// their drawing order (see FirstPersonViewGpuEffects.cpp, which records them, and EffectsSource, which draws them).
@@ -329,6 +330,8 @@ public:
 	/// @param timing If not null, the card is waited for after each step and the times are noted (slower).
 	/// @return False if the card failed (the caller keeps to the CPU).
 	bool castRays(const Frame &frame, const Output &output, Timing *timing);
+	/// The pictures of a frame cast with Output::deferRead, read back now (the card waited for, if it isn't done).
+	bool finishRays(Timing *timing);
 	/// Draws the frame's units and effects over the rays' pictures kept on the card (castRays with Output::keep), and
 	/// reads the finished pictures back into the view's buffers.
 	/// @return False if the card failed (the caller keeps to the CPU from now on).
