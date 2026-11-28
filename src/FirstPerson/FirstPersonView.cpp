@@ -50,6 +50,7 @@
  * the colour wash over the whole screen.
  */
 #include "FirstPersonView.h"
+#include "FirstPersonDamageNumbers.h" // (the next waypoint's number on the blaster's cursor, see drawIsoCursorSign)
 #include "../Battlescape/Map.h"
 #include "../Savegame/Tile.h"
 #include <chrono>
@@ -1789,6 +1790,24 @@ void FirstPersonView::drawIsoCursorSign(int cursorType, const Position &selected
 		segment(left, right, colour, bold + 1);
 		segment(left, tip, colour, bold + 1);
 		segment(right, tip, colour, bold + 1);
+		// (the number this waypoint takes, the next after those placed, over the pin's top, bobbing with it, as the placed
+		// ones' numbers are drawn: see drawIsoLayer; the owner: "it should have numbers also")
+		const std::vector<Position> *placed = _map->getWaypoints();
+		const Font *font = _game->getMod()->getFont("FONT_SMALL");
+		double screenX, screenY, depth;
+		const double above[3] = { shaftTop[0], shaftTop[1], shaftTop[2] + 4.0 * size };
+		if (font && projectToScreen(above, screenX, screenY, depth))
+		{
+			const Uint32 now = SDL_GetTicks();
+			FirstPerson::DamageNumber label = {};
+			label.health = (placed ? (int)placed->size() : 0) + 1;
+			label.start = now;
+			FirstPerson::DamageNumberColors colors = {};
+			colors.health = colour;
+			colors.outline = 15;
+			const int textScale = std::max(1, (int)std::lround(std::max(1.0, _isoZoomTotal)));
+			FirstPerson::drawDamageNumber(this, font, label, (int)std::lround(screenX), (int)std::lround(screenY), textScale, now, colors);
+		}
 		break;
 	}
 	default:
