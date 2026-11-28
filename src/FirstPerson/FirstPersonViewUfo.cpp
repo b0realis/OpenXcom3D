@@ -251,26 +251,44 @@ void FirstPersonView::collectUfoDataSets()
  * are picked later, once the palette is known (see chooseUfoColors).
  */
 /**
- * The joints of a hull that runs on in the same part (see findUfos). On the map the next tile in front (east or south) is
- * drawn over this one's edge, so the art's pixels it covers never show, and the artist's paint on them needn't fit: often a
- * light line, the inside's colour, which on the voxels became a light dash across the hull at every joint. A voxel near
- * such a joint (its four rows) whose pixel the next part's art covers takes the colour of the nearest voxel inward whose
- * pixel shows, as long as the hull is solid on the way.
+ * The joints of our craft's hull (see findUfos). On the map the craft's next tile in front (east or south) is drawn over this
+ * one's edge, so the art's pixels it covers never show, and the artist's paint on them needn't fit: often a light line, the
+ * inside's colours, which on the voxels became a light dash across the hull at every joint. A voxel near such a joint (its
+ * four rows) whose pixel a part of the next tile covers takes the colour of the nearest voxel inward whose pixel shows, as
+ * long as the hull is solid on the way.
  * @param model The part's steady model.
- * @param sprite Its art (the first frame).
- * @param yOffset How much higher the map draws it (see buildModel).
- * @param runsOn 1: the part runs on to the east, 2: to the south (both: 3).
+ * @param mapData The part.
+ * @param nextParts The parts of the craft's tiles next to it on this map: east [0] and south [1].
  */
-void FirstPersonView::recolorCoveredJoints(VoxelModel &model, const Surface *sprite, int yOffset, int runsOn)
+void FirstPersonView::recolorCoveredJoints(VoxelModel &model, const MapData *mapData, const std::array<std::set<const MapData*>, 2> &nextParts)
 {
-	const int width = sprite->getWidth(), height = sprite->getHeight();
-	auto drawn = [&](int spriteX, int spriteY) { return spriteX >= 0 && spriteY >= 0 && spriteX < width && spriteY < height && sprite->getPixel(spriteX, spriteY) != 0; };
-	// (the next tile south draws its pixel (x, y) at (x - 16, y + 8) of this one's art; east at (x + 16, y + 8))
+	// (each next part's first frame, and how much lower than this part the map draws it)
+	struct Next { const Surface *sprite; int lower; };
+	std::vector<Next> nexts[2];
+	for (int side = 0; side < 2; ++side)
+		for (const MapData *next : nextParts[side])
+		{
+			SurfaceSet *surfaceSet = next->getDataset() ? next->getDataset()->getSurfaceset() : nullptr;
+			const Surface *sprite = surfaceSet ? surfaceSet->getFrame(next->getSprite(0)) : nullptr;
+			if (sprite) nexts[side].push_back({ sprite, mapData->getYOffset() - next->getYOffset() });
+		}
+	if (nexts[0].empty() && nexts[1].empty()) return;
+	// (the next tile east draws its pixel (x, y) at (x + 16, y + 8) of this one's art, south at (x - 16, y + 8))
+	auto coveredBy = [&](int side, int spriteX, int spriteY)
+	{
+		for (const Next &next : nexts[side])
+		{
+			const int nextX = spriteX + (side == 0 ? -16 : 16), nextY = spriteY - 8 - next.lower;
+			if (nextX >= 0 && nextY >= 0 && nextX < next.sprite->getWidth() && nextY < next.sprite->getHeight() && next.sprite->getPixel(nextX, nextY)) return true;
+		}
+		return false;
+	};
+	const int yOffset = mapData->getYOffset();
 	auto coveredAcross = [&](int x, int y, int z) -> int
 	{
 		const int spriteX = 16 + x - y, spriteY = 24 + (x + y) / 2 - z + yOffset;
-		if ((runsOn & 2) && y >= 12 && drawn(spriteX + 16, spriteY - 8)) return 2;
-		if ((runsOn & 1) && x >= 12 && drawn(spriteX - 16, spriteY - 8)) return 1;
+		if (y >= 12 && coveredBy(1, spriteX, spriteY)) return 2;
+		if (x >= 12 && coveredBy(0, spriteX, spriteY)) return 1;
 		return 0;
 	};
 	Uint8 colors[24][16][16];
@@ -318,9 +336,10 @@ void FirstPersonView::findUfos()
 	{
 		const float noOutward[2] = { 0.0f, 0.0f };
 		int craftModelCount = 0;
-		// (which parts of our own craft on this map run on into the same part of it, east (1) or south (2): a hull's length.
-		// Only the craft's own tiles, by findMirrors: a mod's craft may share its data sets with buildings)
-		std::map<const MapData*, int> runsOn;
+		// (for each part of our own craft on this map, the parts of the craft's next tiles, east [0] and south [1], drawn over
+		// its edge on the map: a hull's joints. Only the craft's own tiles, by findMirrors: a mod's craft may share its data sets
+		// with buildings)
+		std::map<const MapData*, std::array<std::set<const MapData*>, 2>> nextParts;
 		const int mapSizeX = _save->getMapSizeX(), mapSizeY = _save->getMapSizeY(), mapSizeZ = _save->getMapSizeZ();
 		auto ownCraftOf = [&](int x, int y, int z) -> int
 		{
@@ -341,8 +360,14 @@ void FirstPersonView::findUfos()
 					{
 						const MapData *mapData = tile->getMapData((TilePart)part);
 						if (!mapData) continue;
-						if (east && east->getMapData((TilePart)part) == mapData) runsOn[mapData] |= 1;
-						if (south && south->getMapData((TilePart)part) == mapData) runsOn[mapData] |= 2;
+						// (the next tile's walls and object of the craft's own data: its floor, drawn after this part too, only covers the
+						// foot of it, by the drawing order, and the grass round a craft is no part of its hull)
+						auto hullPart = [this](const MapData *next) { return next && next->getDataset() && _craftDataSets.count(next->getDataset()->getName()); };
+						for (int nextPart = O_WESTWALL; nextPart < 4; ++nextPart)
+						{
+							if (east && hullPart(east->getMapData((TilePart)nextPart))) nextParts[mapData][0].insert(east->getMapData((TilePart)nextPart));
+							if (south && hullPart(south->getMapData((TilePart)nextPart))) nextParts[mapData][1].insert(south->getMapData((TilePart)nextPart));
+						}
 					}
 				}
 		for (MapDataSet *dataSet : *_save->getMapDataSets())
@@ -360,9 +385,8 @@ void FirstPersonView::findUfos()
 					for (int y = 0; y < Position::TileXY && !anyLight; ++y) anyLight = craftModel.lit[z][y] != 0;
 				if (!craftModel.model.empty && !anyLight && !modelsAnimate(mapData) && turnedFrom(mapData) < 0)
 				{
-					const auto runs = runsOn.find(mapData);
-					const Surface *sprite = mapData->getDataset()->getSurfaceset() ? mapData->getDataset()->getSurfaceset()->getFrame(mapData->getSprite(0)) : nullptr;
-					if (runs != runsOn.end() && sprite) recolorCoveredJoints(craftModel.model, sprite, mapData->getYOffset(), runs->second);
+					const auto next = nextParts.find(mapData);
+					if (next != nextParts.end()) recolorCoveredJoints(craftModel.model, mapData, next->second);
 					// (the joints between a hull's tiles: the art's edge pixels, which the map's next tile hides, gave the two
 					// outer rows of voxels a lighter or darker shade of the hull's colour, a bar at every joint; there they take
 					// the colour two rows in, when it is the same colour a few shades off. Markings in other colours stay.)

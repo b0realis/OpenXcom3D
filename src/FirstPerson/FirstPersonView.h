@@ -1429,7 +1429,7 @@ private:
 	/// read the view's state, and write only what belongs to the pieces it took.
 	void runOnAllThreads(void (FirstPersonView::*job)());
 	void isoKeysBands(); // (isoKeysFromCard's work, on the view's threads)
-	static void recolorCoveredJoints(VoxelModel &model, const Surface *sprite, int yOffset, int runsOn); // (see findUfos: a hull's joints as the map shows them)
+	static void recolorCoveredJoints(VoxelModel &model, const MapData *mapData, const std::array<std::set<const MapData*>, 2> &nextParts); // (see findUfos: a hull's joints as the map shows them)
 	void gpuDropPendingRead(); // (a 3DIso frame started on the card, forgotten unread: see startCardFrame)
 	std::vector<Uint8> _isoKeysObjectSlot; // (isoKeysFromCard: each tile's object's slot, and the frame's constants for isoKeysBands)
 	float _isoKeysFloorBack = 0.0f;
