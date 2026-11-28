@@ -916,6 +916,7 @@ private:
 	/// 3DIso: the map's cursor, its own sprites at the map's slant (see Map::drawTerrain); turned, a box in their colours.
 	void drawIsoCursor();
 	void drawIsoCursorFrame(const Surface *frame, const double floorMiddle[3]);
+	void drawIsoCursorSign(int cursorType, const Position &selected, int cursorSize, int level, float floor, bool unitSeen); // (cursorType: the map's CursorType)
 	std::vector<Uint32> _isoOverlayKeys;                // ...the map's order of the overlay's pixel laid on each pixel (0: none), for drawIsoMapSmoke
 	Uint8 isoShaded(Uint8 color, int shade) const;
 	/// 3DIso: whether the map draws what a ray met black, as the squad hasn't found it (see Map::drawTerrain, getWallShade).

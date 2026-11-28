@@ -1524,13 +1524,23 @@ void FirstPersonView::drawIsoMapSprite(const Surface *frame, int originX, int or
  */
 void FirstPersonView::drawIsoCursor()
 {
-	const CursorType cursor = _map->getCursorType();
+	// (OXC3D_ISO3D_CURSOR=aim|throw|psi|waypoint[,2]: the cursor built in 3D drawn as that kind, and size, whatever the map's
+	// is, for a test's pictures of each sign; the map's own cursor and its action untouched)
+	static const char *cursorAsked = getenv("OXC3D_ISO3D_CURSOR");
+	CursorType cursor = _map->getCursorType();
+	int askedSize = 0;
+	if (cursorAsked && *cursorAsked && cursor != CT_NONE)
+	{
+		const std::string asked = cursorAsked;
+		cursor = asked.rfind("throw", 0) == 0 ? CT_THROW : asked.rfind("psi", 0) == 0 ? CT_PSI : asked.rfind("waypoint", 0) == 0 ? CT_WAYPOINT : CT_AIM;
+		askedSize = asked.find(",2") != std::string::npos ? 2 : 1;
+	}
 	BattlescapeState *state = _save->getBattleState();
 	SurfaceSet *frames = _game->getMod()->getSurfaceSet("CURSOR.PCK");
 	if (cursor == CT_NONE || (state && state->getMouseOverIcons()) || !frames) return;
 	Position selected;
 	_map->getSelectorPosition(&selected);
-	const int sizeX = _save->getMapSizeX(), sizeY = _save->getMapSizeY(), cursorSize = std::max(1, _map->getCursorSize());
+	const int sizeX = _save->getMapSizeX(), sizeY = _save->getMapSizeY(), cursorSize = askedSize ? askedSize : std::max(1, _map->getCursorSize());
 	const int level = _map->getCamera()->getViewLevel(); // (the map's view level: with all levels shown, not the top)
 	const int animFrame = _map->getAnimFrame(), halfAnimFrame = (animFrame / 2) % 4, halfAnimFrameRest = animFrame % 2;
 	// (the cursor built in 3D blinks slower, the owner: "blinks too fast": a big box swapping yellow and red ten times a second
@@ -1554,6 +1564,8 @@ void FirstPersonView::drawIsoCursor()
 	// (the original's own sprites where the picture is the original art at the map's slant: exact; our 3D art, turned or
 	// tilted: built in 3D, see below; the owner's word)
 	const bool spritesExact = _iso && _isoVoxelShare < 0.5f;
+	float areaFloor = 1e9f;
+	bool areaSeen = false, areaFound = false;
 	for (int dy = 0; dy < cursorSize; ++dy)
 		for (int dx = 0; dx < cursorSize; ++dx)
 		{
@@ -1628,54 +1640,159 @@ void FirstPersonView::drawIsoCursor()
 						line(from, to, shaded(step - 1));
 					}
 				}
-				if (cursor == CT_AIM)
-				{
-					// Aiming: a target inside the box (the owner: "draw a target inside from bolder lines that adapts more
-					// beautifully to 3D"; the original's crosshairs as a picture standing up looked strange turned): the
-					// original's crosshairs' shape, a ring and four spokes pointing in, thick outside and thinner in, in bolder
-					// lines than the box's, in the box's middle, always facing the camera however it is turned and tilted (in
-					// the plane of its right and up), over everything as the original's are. On a unit seen, yellow, the spokes
-					// going in and out by the cursor's steps (as the original's frames do); else red and still.
-					const float centre[3] = { x0 + 7.0f, y0 + 7.0f, (z0 + z1) * 0.5f };
-					float across[3], upward[3]; // (the camera's right and up as world steps: z is ZScale times taller in its frame)
-					for (int axis = 0; axis < 3; ++axis)
-					{
-						across[axis] = (float)(_right[axis] / (axis == 2 ? ZScale : 1.0));
-						upward[axis] = (float)(_up[axis] / (axis == 2 ? ZScale : 1.0));
-					}
-					auto at = [&](float rightward, float up, float *point) {
-						for (int axis = 0; axis < 3; ++axis) point[axis] = centre[axis] + across[axis] * rightward + upward[axis] * up;
-					};
-					const int bold = thickness + 1;
-					const Uint8 ringColour = shaded(-1), spokeColour = shaded(-2);
-					constexpr int RingSegments = 40;
-					constexpr float RingRadius = 6.0f, SpokeOut = 8.0f;
-					static const float spokeIn[4] = { 1.5f, 2.6f, 3.7f, 2.6f };
-					const float inner = unitSeen ? spokeIn[slowCrosshair] : 2.6f;
-					for (int segment = 0; segment < RingSegments; ++segment)
-					{
-						const float a = segment * 2.0f * (float)Pi / RingSegments, b = (segment + 1) * 2.0f * (float)Pi / RingSegments;
-						float from[3], to[3];
-						at(RingRadius * std::cos(a), RingRadius * std::sin(a), from);
-						at(RingRadius * std::cos(b), RingRadius * std::sin(b), to);
-						drawLine3D(from, to, ringColour, bold, 1.0f, 0.0f, 0, 1 << 30, false, true);
-					}
-					for (int spoke = 0; spoke < 4; ++spoke)
-					{
-						const float alongX = spoke == 0 ? 1.0f : spoke == 2 ? -1.0f : 0.0f, alongY = spoke == 1 ? 1.0f : spoke == 3 ? -1.0f : 0.0f;
-						const float halfway = (SpokeOut + inner) * 0.5f;
-						float out[3], mid[3], in[3];
-						at(alongX * SpokeOut, alongY * SpokeOut, out);
-						at(alongX * halfway, alongY * halfway, mid);
-						at(alongX * inner, alongY * inner, in);
-						drawLine3D(out, mid, spokeColour, bold + 1, 1.0f, 0.0f, 0, 1 << 30, false, true);
-						drawLine3D(mid, in, spokeColour, bold, 1.0f, 0.0f, 0, 1 << 30, false, true);
-					}
-				}
-				const double middle[3] = { x0 + 8.0, y0 + 8.0, floor };
-				if (mark >= 0) drawIsoCursorFrame(frames->getFrame(mark), middle);
+				// (the cursor's level: its floor, lowest of its tiles', and whether a unit seen stands there, for its sign below)
+				areaFloor = std::min(areaFloor, z0);
+				areaSeen = areaSeen || unitSeen;
+				areaFound = true;
 			}
 		}
+	if (!spritesExact && areaFound && cursor != CT_NONE && cursor != CT_NORMAL) drawIsoCursorSign(cursor, selected, cursorSize, level, areaFloor, areaSeen);
+}
+
+/**
+ * 3DIso's cursor built in 3D (see drawIsoCursor): its sign inside the box, once over all its tiles (a big unit's four), in bold
+ * lines that face the camera however it is turned and tilted (the owner: "a 3D rotation agnostic and friendly cursor"), each
+ * the original's in shape and colour, stepping at the cursor's 0.4 s (see drawIsoCursor): aiming, the crosshairs' ring and
+ * spokes (on a unit seen, yellow, the spokes going in and out; else red and still); throwing, the throw's dots falling into the
+ * tile along their arc onto a ring on its floor; psi, a head with its waves going out either side; the blaster's waypoint, a
+ * pin coming down onto a ring on the floor, bobbing.
+ */
+void FirstPersonView::drawIsoCursorSign(int cursorType, const Position &selected, int cursorSize, int level, float floor, bool unitSeen)
+{
+	const CursorType cursor = (CursorType)cursorType;
+	SurfaceSet *frames = _game->getMod()->getSurfaceSet("CURSOR.PCK");
+	if (!frames) return;
+	const int slowStep = _map->getAnimFrame() / 4;
+	const float size = (float)std::max(1, cursorSize);
+	const float top = level * 24.0f + 24.0f;
+	const float middleX = selected.x * 16.0f + 8.0f * size, middleY = selected.y * 16.0f + 8.0f * size;
+	// (the camera's right and up as world steps: z is ZScale times taller in its frame)
+	float across[3], upward[3];
+	for (int axis = 0; axis < 3; ++axis)
+	{
+		across[axis] = (float)(_right[axis] / (axis == 2 ? ZScale : 1.0));
+		upward[axis] = (float)(_up[axis] / (axis == 2 ? ZScale : 1.0));
+	}
+	// (a point from a place, so far right and up on the camera's plane)
+	auto at = [&](const float *from, float rightward, float up, float *point) {
+		for (int axis = 0; axis < 3; ++axis) point[axis] = from[axis] + across[axis] * rightward + upward[axis] * up;
+	};
+	const int thickness = std::max(1, (int)std::lround(_isoZoomTotal)), bold = thickness + 1;
+	auto segment = [&](const float *from, const float *to, Uint8 colour, int width) { drawLine3D(from, to, colour, width, 1.0f, 0.0f, 0, 1 << 30, false, true); };
+	// (a ring in the camera's plane round a place, or on the floor, flat)
+	auto ring = [&](const float *centre, float radius, Uint8 colour, int width, bool flat, float fromAngle = 0.0f, float toAngle = 2.0f * (float)Pi) {
+		const int segments = std::max(8, (int)(40 * (toAngle - fromAngle) / (2.0f * (float)Pi)));
+		for (int piece = 0; piece < segments; ++piece)
+		{
+			const float a = fromAngle + (toAngle - fromAngle) * piece / segments, b = fromAngle + (toAngle - fromAngle) * (piece + 1) / segments;
+			float p[3], q[3];
+			if (flat)
+			{
+				p[0] = centre[0] + radius * std::cos(a); p[1] = centre[1] + radius * std::sin(a); p[2] = centre[2];
+				q[0] = centre[0] + radius * std::cos(b); q[1] = centre[1] + radius * std::sin(b); q[2] = centre[2];
+			}
+			else
+			{
+				at(centre, radius * std::cos(a), radius * std::sin(a), p);
+				at(centre, radius * std::cos(b), radius * std::sin(b), q);
+			}
+			segment(p, q, colour, width);
+		}
+	};
+	// (a frame's own colour, the one most of its pixels have, and that colour's steps brighter or darker in its group)
+	auto colourOf = [&](int frameNumber) {
+		const Surface *frame = frames->getFrame(frameNumber);
+		if (!frame) return (Uint8)0;
+		int counts[256] = {};
+		const SurfaceRaw<const Uint8> raw(frame);
+		for (int y = 0; y < raw.getHeight(); ++y)
+			for (int x = 0; x < raw.getWidth(); ++x) ++counts[raw.getBuffer()[y * raw.getPitch() + x]];
+		int best = 1;
+		for (int index = 1; index < 256; ++index) if (counts[index] > counts[best]) best = index;
+		return (Uint8)best;
+	};
+	auto shaded = [](Uint8 colour, int step) { return (Uint8)((colour & 0xF0) | std::clamp((int)(colour & 15) + step, 0, 15)); };
+	const float centre[3] = { middleX, middleY, (floor + top) * 0.5f };
+	const float onFloor[3] = { middleX, middleY, floor + 0.3f };
+	switch (cursor)
+	{
+	case CT_AIM:
+	{
+		// (the crosshairs: its ring and four spokes pointing in, thick outside and thinner in)
+		const Uint8 colour = colourOf(unitSeen ? 7 + slowStep % 4 : 6), ringColour = shaded(colour, -1), spokeColour = shaded(colour, -2);
+		static const float spokeIn[4] = { 1.5f, 2.6f, 3.7f, 2.6f };
+		const float ringRadius = 6.0f * size, spokeOut = 8.0f * size, inner = (unitSeen ? spokeIn[slowStep % 4] : 2.6f) * size;
+		ring(centre, ringRadius, ringColour, bold, false);
+		for (int spoke = 0; spoke < 4; ++spoke)
+		{
+			const float alongX = spoke == 0 ? 1.0f : spoke == 2 ? -1.0f : 0.0f, alongY = spoke == 1 ? 1.0f : spoke == 3 ? -1.0f : 0.0f;
+			const float halfway = (spokeOut + inner) * 0.5f;
+			float out[3], mid[3], in[3];
+			at(centre, alongX * spokeOut, alongY * spokeOut, out);
+			at(centre, alongX * halfway, alongY * halfway, mid);
+			at(centre, alongX * inner, alongY * inner, in);
+			segment(out, mid, spokeColour, bold + 1);
+			segment(mid, in, spokeColour, bold);
+		}
+		break;
+	}
+	case CT_THROW:
+	{
+		// (the throw: dots along an arc from up on the left, lobbed up and falling into the tile's middle, moving along it
+		// a quarter of a dot's gap a step; a ring on the floor where it lands)
+		const Uint8 colour = shaded(colourOf(15), -1);
+		ring(onFloor, 3.0f * size, colour, bold, true);
+		auto arcAt = [&](float share, float *point) {
+			const float height = 16.0f * size * (1.0f - share) * (0.5f + 1.5f * share); // (from 8 up to 10 and a half, then down)
+			for (int axis = 0; axis < 3; ++axis) point[axis] = onFloor[axis] + across[axis] * (-12.0f * size * (1.0f - share));
+			point[2] += height;
+		};
+		constexpr int Dots = 8;
+		for (int dot = 0; dot < Dots; ++dot)
+		{
+			const float share = std::min(1.0f, (dot + (slowStep % 4) / 4.0f) / Dots);
+			float p[3], q[3];
+			arcAt(share, p);
+			arcAt(std::min(1.0f, share + 0.02f), q);
+			segment(p, q, colour, bold + 1);
+		}
+		break;
+	}
+	case CT_PSI:
+	{
+		// (psi: a head, and its waves going out either side: one, two, three, by the cursor's steps)
+		const Uint8 colour = colourOf(11), headColour = shaded(colour, -1), waveColour = shaded(colour, -2);
+		ring(centre, 2.2f * size, headColour, bold, false);
+		const int waves = 1 + slowStep % 3;
+		for (int wave = 1; wave <= waves; ++wave)
+		{
+			const float radius = (2.2f + 1.9f * wave) * size;
+			ring(centre, radius, waveColour, bold, false, -0.6f, 0.6f);
+			ring(centre, radius, waveColour, bold, false, (float)Pi - 0.6f, (float)Pi + 0.6f);
+		}
+		break;
+	}
+	case CT_WAYPOINT:
+	{
+		// (the blaster's waypoint: a pin coming straight down onto a ring on the floor, its head over the ring, bobbing)
+		const Uint8 colour = shaded(colourOf(13), -1);
+		ring(onFloor, 3.0f * size, colour, bold, true);
+		static const float bobs[4] = { 0.0f, 1.2f, 2.4f, 1.2f };
+		const float bob = bobs[slowStep % 4] * size;
+		const float tip[3] = { middleX, middleY, floor + 0.6f + bob };
+		const float shaftTop[3] = { middleX, middleY, top + 4.0f * size + bob }, shaftFoot[3] = { middleX, middleY, tip[2] + 3.4f * size };
+		segment(shaftTop, shaftFoot, colour, bold);
+		float left[3], right[3];
+		at(shaftFoot, -2.2f * size, 0.0f, left);
+		at(shaftFoot, 2.2f * size, 0.0f, right);
+		segment(left, right, colour, bold + 1);
+		segment(left, tip, colour, bold + 1);
+		segment(right, tip, colour, bold + 1);
+		break;
+	}
+	default:
+		break;
+	}
 }
 
 /**
