@@ -2937,6 +2937,16 @@ bool FirstPersonMode::handle(Action *action)
 	const SDL_Event &event = *action->getDetails();
 	const bool active = isActive();
 
+	// The menu key (Escape): the game's menu, always (the owner: "Escape should always go to menu!"): in full 3D, mouse look
+	// on, in 3DIso's flight or free camera too, where the map's Options button (hidden, or the pointer hidden) never heard it.
+	// In a craft's preview it ends the preview, as the map has it. (The Live command feed has its own: see feedKey.)
+	if (event.type == SDL_KEYDOWN && event.key.keysym.sym == Options::keyBattleOptions && Options::keyBattleOptions != SDLK_UNKNOWN && !feedShown())
+	{
+		if (_save->isPreview()) _state->btnEndTurnClick(action);
+		else _state->btnHelpClick(action);
+		return true;
+	}
+
 	// 3DIso's flight (research): a moment between the map and the soldier's eyes, which the battle waits out. Only the 3D key
 	// and button (they turn it back) and 3DIso's own switch work; no other key, click or wheel reaches the map or the battle.
 	if (_isoFlight.on)
@@ -4190,8 +4200,8 @@ void FirstPersonMode::updateIsoView()
 		const bool cameraKeys = _isoMode == 1 && !isActive() && !_isoFlight.on;
 		if (cameraKeys && _isoShot.phase == 0) // (the shot camera has the zoom while it follows a shot)
 		{
-			if (held(Options::keyFpsIsoZoomIn) || held(SDLK_KP_PLUS)) _isoZoomTarget = std::min(4.0, _isoZoomTarget * std::pow(2.0, seconds * 1.5));
-			if (held(Options::keyFpsIsoZoomOut) || held(SDLK_KP_MINUS)) _isoZoomTarget = std::max(isoMinZoom(), _isoZoomTarget / std::pow(2.0, seconds * 1.5));
+			if (held(Options::keyFpsIsoZoomIn)) _isoZoomTarget = std::min(4.0, _isoZoomTarget * std::pow(2.0, seconds * 1.5));
+			if (held(Options::keyFpsIsoZoomOut)) _isoZoomTarget = std::max(isoMinZoom(), _isoZoomTarget / std::pow(2.0, seconds * 1.5));
 		}
 		// (the reset key: back to the map's own side, slant and size)
 		if (_isoResetAsked && cameraKeys && _isoShot.phase == 0)

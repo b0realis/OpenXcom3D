@@ -403,7 +403,7 @@ en-US:
   STR_FPS_VOXEL_UNITS: "Voxel units"
   STR_FPS_VOXEL_UNITS_DESC: "Units as 3D bodies of little cubes made from their sprites. Hit as a whole body only with Realistic hitboxes. {ALT}Takes a few seconds."
   STR_FPS_ISO: "3DIso"
-  STR_FPS_ISO_DESC: "The isometric map drawn by the 3D renderer, with a smooth camera: zoom + -, turn [ ], tilt ; ' and a free camera on /."
+  STR_FPS_ISO_DESC: "The isometric map drawn by the 3D renderer. FREE on the top bar: a free camera; A/R: the art, or back to the map's view."
   STR_FPS_ISO_ART: "3DIso art"
   STR_FPS_ISO_ART_DESC: "3D: the 3D view's terrain and light. Original: the map's own art, pixel for pixel. The A/R button and F11 switch."
   STR_FPS_ISO_ART_3D: "3D"

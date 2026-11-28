@@ -124,7 +124,7 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..5730ceee3
+index 000000000..11b2a5533
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
 @@ -0,0 +1,842 @@
@@ -533,7 +533,7 @@ index 000000000..5730ceee3
 +  STR_FPS_VOXEL_UNITS: "Voxel units"
 +  STR_FPS_VOXEL_UNITS_DESC: "Units as 3D bodies of little cubes made from their sprites. Hit as a whole body only with Realistic hitboxes. {ALT}Takes a few seconds."
 +  STR_FPS_ISO: "3DIso"
-+  STR_FPS_ISO_DESC: "The isometric map drawn by the 3D renderer, with a smooth camera: zoom + -, turn [ ], tilt ; ' and a free camera on /."
++  STR_FPS_ISO_DESC: "The isometric map drawn by the 3D renderer. FREE on the top bar: a free camera; A/R: the art, or back to the map's view."
 +  STR_FPS_ISO_ART: "3DIso art"
 +  STR_FPS_ISO_ART_DESC: "3D: the 3D view's terrain and light. Original: the map's own art, pixel for pixel. The A/R button and F11 switch."
 +  STR_FPS_ISO_ART_3D: "3D"
@@ -972,7 +972,7 @@ index 000000000..5730ceee3
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..99e413589
+index 000000000..0aa9d56cb
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
 @@ -0,0 +1,842 @@
@@ -1381,7 +1381,7 @@ index 000000000..99e413589
 +  STR_FPS_VOXEL_UNITS: "Voxel units"
 +  STR_FPS_VOXEL_UNITS_DESC: "Units as 3D bodies of little cubes made from their sprites. Hit as a whole body only with Realistic hitboxes. {ALT}Takes a few seconds."
 +  STR_FPS_ISO: "3DIso"
-+  STR_FPS_ISO_DESC: "The isometric map drawn by the 3D renderer, with a smooth camera: zoom + -, turn [ ], tilt ; ' and a free camera on /."
++  STR_FPS_ISO_DESC: "The isometric map drawn by the 3D renderer. FREE on the top bar: a free camera; A/R: the art, or back to the map's view."
 +  STR_FPS_ISO_ART: "3DIso art"
 +  STR_FPS_ISO_ART_DESC: "3D: the 3D view's terrain and light. Original: the map's own art, pixel for pixel. The A/R button and F11 switch."
 +  STR_FPS_ISO_ART_3D: "3D"
@@ -25652,10 +25652,10 @@ index 000000000..bff3b6898
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..151f1ec88
+index 000000000..eb9f5d57b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,2619 @@
+@@ -0,0 +1,2632 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -26158,6 +26158,19 @@ index 000000000..151f1ec88
 +	{
 +		Options::fpsMapWheelLevels = true;
 +		Options::fpsKeyDefaults = 2;
++	}
++	// 3DIso's keys have none by default but its art's F11 (the owner: "Unbind all buttons in 3DIso by default except F11"):
++	// a profile from before, with the first defaults, has them taken away once; a key the player gave one stays.
++	if (Options::fpsKeyDefaults < 3)
++	{
++		const std::pair<SDLKey*, SDLKey> firstDefaults[] = { { &Options::keyFpsIsoZoomIn, SDLK_EQUALS }, { &Options::keyFpsIsoZoomOut, SDLK_MINUS },
++			{ &Options::keyFpsIsoTurnLeft, SDLK_LEFTBRACKET }, { &Options::keyFpsIsoTurnRight, SDLK_RIGHTBRACKET },
++			{ &Options::keyFpsIsoTiltFlatter, SDLK_SEMICOLON }, { &Options::keyFpsIsoTiltSteeper, SDLK_QUOTE }, { &Options::keyFpsIsoFree, SDLK_SLASH } };
++		for (const auto &key : firstDefaults)
++		{
++			if (*key.first == key.second) *key.first = SDLK_UNKNOWN;
++		}
++		Options::fpsKeyDefaults = 3;
 +	}
 +	// (both on one key, by the player's hand: it is the switch's, in the 3D view too)
 +	if (Options::keyBattleFirstPerson2 != SDLK_UNKNOWN && Options::keyBattleFirstPerson2 == Options::keyFpsModeAuto)
@@ -27549,14 +27562,14 @@ index 000000000..151f1ec88
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoToggle", &keyFpsIsoToggle, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TOGGLE", category));
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoArt", &keyFpsIsoArt, SDLK_F11, "STR_FPS_KEY_ISO_ART", category));
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoEffects", &keyFpsIsoEffects, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_EFFECTS", category));
-+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoZoomIn", &keyFpsIsoZoomIn, SDLK_EQUALS, "STR_FPS_KEY_ISO_ZOOM_IN", category));
-+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoZoomOut", &keyFpsIsoZoomOut, SDLK_MINUS, "STR_FPS_KEY_ISO_ZOOM_OUT", category));
-+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTurnLeft", &keyFpsIsoTurnLeft, SDLK_LEFTBRACKET, "STR_FPS_KEY_ISO_TURN_LEFT", category));
-+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTurnRight", &keyFpsIsoTurnRight, SDLK_RIGHTBRACKET, "STR_FPS_KEY_ISO_TURN_RIGHT", category));
-+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTiltFlatter", &keyFpsIsoTiltFlatter, SDLK_SEMICOLON, "STR_FPS_KEY_ISO_TILT_FLATTER", category));
-+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTiltSteeper", &keyFpsIsoTiltSteeper, SDLK_QUOTE, "STR_FPS_KEY_ISO_TILT_STEEPER", category));
++	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoZoomIn", &keyFpsIsoZoomIn, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_ZOOM_IN", category));
++	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoZoomOut", &keyFpsIsoZoomOut, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_ZOOM_OUT", category));
++	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTurnLeft", &keyFpsIsoTurnLeft, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TURN_LEFT", category));
++	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTurnRight", &keyFpsIsoTurnRight, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TURN_RIGHT", category));
++	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTiltFlatter", &keyFpsIsoTiltFlatter, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TILT_FLATTER", category));
++	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTiltSteeper", &keyFpsIsoTiltSteeper, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TILT_STEEPER", category));
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoReset", &keyFpsIsoReset, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_RESET", category));
-+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoFree", &keyFpsIsoFree, SDLK_SLASH, "STR_FPS_KEY_ISO_FREE", category));
++	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoFree", &keyFpsIsoFree, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_FREE", category));
 +	// A tank's turret switch (a player's report: turning the view turned the whole tank, at its full
 +	// cost; the TURRET button on the top bar too): no key until the player gives it one.
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsTurret", &keyFpsTurret, SDLK_UNKNOWN, "STR_FPS_KEY_TURRET", category));
@@ -41212,10 +41225,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..5d1a141b4
+index 000000000..0c13c714b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5082 @@
+@@ -0,0 +1,5092 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -44155,6 +44168,16 @@ index 000000000..5d1a141b4
 +	const SDL_Event &event = *action->getDetails();
 +	const bool active = isActive();
 +
++	// The menu key (Escape): the game's menu, always (the owner: "Escape should always go to menu!"): in full 3D, mouse look
++	// on, in 3DIso's flight or free camera too, where the map's Options button (hidden, or the pointer hidden) never heard it.
++	// In a craft's preview it ends the preview, as the map has it. (The Live command feed has its own: see feedKey.)
++	if (event.type == SDL_KEYDOWN && event.key.keysym.sym == Options::keyBattleOptions && Options::keyBattleOptions != SDLK_UNKNOWN && !feedShown())
++	{
++		if (_save->isPreview()) _state->btnEndTurnClick(action);
++		else _state->btnHelpClick(action);
++		return true;
++	}
++
 +	// 3DIso's flight (research): a moment between the map and the soldier's eyes, which the battle waits out. Only the 3D key
 +	// and button (they turn it back) and 3DIso's own switch work; no other key, click or wheel reaches the map or the battle.
 +	if (_isoFlight.on)
@@ -45408,8 +45431,8 @@ index 000000000..5d1a141b4
 +		const bool cameraKeys = _isoMode == 1 && !isActive() && !_isoFlight.on;
 +		if (cameraKeys && _isoShot.phase == 0) // (the shot camera has the zoom while it follows a shot)
 +		{
-+			if (held(Options::keyFpsIsoZoomIn) || held(SDLK_KP_PLUS)) _isoZoomTarget = std::min(4.0, _isoZoomTarget * std::pow(2.0, seconds * 1.5));
-+			if (held(Options::keyFpsIsoZoomOut) || held(SDLK_KP_MINUS)) _isoZoomTarget = std::max(isoMinZoom(), _isoZoomTarget / std::pow(2.0, seconds * 1.5));
++			if (held(Options::keyFpsIsoZoomIn)) _isoZoomTarget = std::min(4.0, _isoZoomTarget * std::pow(2.0, seconds * 1.5));
++			if (held(Options::keyFpsIsoZoomOut)) _isoZoomTarget = std::max(isoMinZoom(), _isoZoomTarget / std::pow(2.0, seconds * 1.5));
 +		}
 +		// (the reset key: back to the map's own side, slant and size)
 +		if (_isoResetAsked && cameraKeys && _isoShot.phase == 0)

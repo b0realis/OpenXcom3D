@@ -501,6 +501,19 @@ void settleOptions()
 		Options::fpsMapWheelLevels = true;
 		Options::fpsKeyDefaults = 2;
 	}
+	// 3DIso's keys have none by default but its art's F11 (the owner: "Unbind all buttons in 3DIso by default except F11"):
+	// a profile from before, with the first defaults, has them taken away once; a key the player gave one stays.
+	if (Options::fpsKeyDefaults < 3)
+	{
+		const std::pair<SDLKey*, SDLKey> firstDefaults[] = { { &Options::keyFpsIsoZoomIn, SDLK_EQUALS }, { &Options::keyFpsIsoZoomOut, SDLK_MINUS },
+			{ &Options::keyFpsIsoTurnLeft, SDLK_LEFTBRACKET }, { &Options::keyFpsIsoTurnRight, SDLK_RIGHTBRACKET },
+			{ &Options::keyFpsIsoTiltFlatter, SDLK_SEMICOLON }, { &Options::keyFpsIsoTiltSteeper, SDLK_QUOTE }, { &Options::keyFpsIsoFree, SDLK_SLASH } };
+		for (const auto &key : firstDefaults)
+		{
+			if (*key.first == key.second) *key.first = SDLK_UNKNOWN;
+		}
+		Options::fpsKeyDefaults = 3;
+	}
 	// (both on one key, by the player's hand: it is the switch's, in the 3D view too)
 	if (Options::keyBattleFirstPerson2 != SDLK_UNKNOWN && Options::keyBattleFirstPerson2 == Options::keyFpsModeAuto)
 	{
@@ -1891,14 +1904,14 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoToggle", &keyFpsIsoToggle, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TOGGLE", category));
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoArt", &keyFpsIsoArt, SDLK_F11, "STR_FPS_KEY_ISO_ART", category));
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoEffects", &keyFpsIsoEffects, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_EFFECTS", category));
-	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoZoomIn", &keyFpsIsoZoomIn, SDLK_EQUALS, "STR_FPS_KEY_ISO_ZOOM_IN", category));
-	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoZoomOut", &keyFpsIsoZoomOut, SDLK_MINUS, "STR_FPS_KEY_ISO_ZOOM_OUT", category));
-	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTurnLeft", &keyFpsIsoTurnLeft, SDLK_LEFTBRACKET, "STR_FPS_KEY_ISO_TURN_LEFT", category));
-	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTurnRight", &keyFpsIsoTurnRight, SDLK_RIGHTBRACKET, "STR_FPS_KEY_ISO_TURN_RIGHT", category));
-	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTiltFlatter", &keyFpsIsoTiltFlatter, SDLK_SEMICOLON, "STR_FPS_KEY_ISO_TILT_FLATTER", category));
-	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTiltSteeper", &keyFpsIsoTiltSteeper, SDLK_QUOTE, "STR_FPS_KEY_ISO_TILT_STEEPER", category));
+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoZoomIn", &keyFpsIsoZoomIn, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_ZOOM_IN", category));
+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoZoomOut", &keyFpsIsoZoomOut, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_ZOOM_OUT", category));
+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTurnLeft", &keyFpsIsoTurnLeft, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TURN_LEFT", category));
+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTurnRight", &keyFpsIsoTurnRight, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TURN_RIGHT", category));
+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTiltFlatter", &keyFpsIsoTiltFlatter, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TILT_FLATTER", category));
+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTiltSteeper", &keyFpsIsoTiltSteeper, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TILT_STEEPER", category));
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoReset", &keyFpsIsoReset, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_RESET", category));
-	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoFree", &keyFpsIsoFree, SDLK_SLASH, "STR_FPS_KEY_ISO_FREE", category));
+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoFree", &keyFpsIsoFree, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_FREE", category));
 	// A tank's turret switch (a player's report: turning the view turned the whole tank, at its full
 	// cost; the TURRET button on the top bar too): no key until the player gives it one.
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsTurret", &keyFpsTurret, SDLK_UNKNOWN, "STR_FPS_KEY_TURRET", category));
