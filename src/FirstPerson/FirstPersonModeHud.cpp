@@ -2211,7 +2211,8 @@ void FirstPersonMode::layoutTopBar()
 	// Previous's leftmost place: after INV, wherever INV stands (in HUD's place on the map, see
 	// updateTopBar).
 	const int squadX = SquadX - (InventoryButtonX - (_isoArtButtonShown ? InventoryButtonX : _btnInventory->getX())) // (3DIso's ART stands in INV's 3D place)
-		+ (_isoFreeButtonShown ? ToolButtonW + 1 : 0); // (and FREE after it)
+		+ (_isoFreeButtonShown ? ToolButtonW + 1 : 0) // (and FREE after it)
+		+ (_isoTurnButtonsShown ? 2 * (IsoTurnButtonW + 1) : 0); // (and the two quarter turns)
 	const int squadLeft = squadX + PrevNextW + 1;
 	int freeRight = 0;
 	for (int pass = 0; pass < 2; ++pass)
@@ -2443,6 +2444,12 @@ void FirstPersonMode::updateTopBar(BattleUnit *selected)
 	// (and FREE after it, where the free camera can be had: with the extra "turn")
 	const bool freeShown = artShown && _isoExtrasOn && (_isoExtras & FirstPersonView::IsoExtraTurn);
 	_btnIsoFree->setVisible(freeShown);
+	// (and the two quarter turns after it, where it shows)
+	for (int side = 0; side < 2; ++side)
+	{
+		(side == 0 ? _btnIsoTurnLeft : _btnIsoTurnRight)->setVisible(freeShown);
+		_isoTurnIcons[side]->setVisible(freeShown);
+	}
 	updateIsoFreeMarks(); // (3DIso research: the free camera's marks)
 	TextButton *artGroup = _isoArt3D == 0 ? _btnIsoArt : nullptr;
 	if (artGroup != _isoArtButtonGroup)
@@ -2456,11 +2463,13 @@ void FirstPersonMode::updateTopBar(BattleUnit *selected)
 		_isoFreeButtonGroup = freeGroup;
 		_btnIsoFree->invalidate();
 	}
-	if (_btnInventory->getX() != inventoryX || artShown != _isoArtButtonShown || freeShown != _isoFreeButtonShown)
+	if (_btnInventory->getX() != inventoryX || artShown != _isoArtButtonShown || freeShown != _isoFreeButtonShown || freeShown != _isoTurnButtonsShown)
 	{
 		_btnInventory->setX(inventoryX);
 		_isoArtButtonShown = artShown;
 		_isoFreeButtonShown = freeShown;
+		_isoTurnButtonsShown = freeShown;
+		if (freeShown) drawIsoTurnIcons(); // (in the palette of now)
 		layoutTopBar();
 	}
 	TextButton *hudGroup = _classicHud ? _btnHud : nullptr;
@@ -2495,7 +2504,7 @@ TextButton *FirstPersonMode::buttonAt(double x, double y) const
 			&& y >= button->getY() && y < button->getY() + button->getHeight();
 	};
 	// The fixed buttons first, then the squad buttons.
-	for (TextButton *button : { _btnView, _btnHud, _btnInventory, _btnIsoArt, _btnIsoFree, _btnEndTurn, _btnFly, _btnLight, _btnNight, _btnSpecial, _btnTurret, _btnPrev, _btnNext })
+	for (TextButton *button : { _btnView, _btnHud, _btnInventory, _btnIsoArt, _btnIsoFree, _btnIsoTurnLeft, _btnIsoTurnRight, _btnEndTurn, _btnFly, _btnLight, _btnNight, _btnSpecial, _btnTurret, _btnPrev, _btnNext })
 	{
 		if (inside(button)) return button;
 	}
@@ -2532,6 +2541,10 @@ void FirstPersonMode::buttonClicked(TextButton *button, Action *action)
 	else if (button == _btnIsoFree)
 	{
 		setIsoFree(!_isoFree); // (3DIso research: the free camera)
+	}
+	else if (button == _btnIsoTurnLeft || button == _btnIsoTurnRight)
+	{
+		_isoTurnClicks += button == _btnIsoTurnLeft ? -1 : 1; // (3DIso: a quarter, smoothly: see updateIsoView)
 	}
 	else if (button == _btnInventory)
 	{

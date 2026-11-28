@@ -1358,6 +1358,13 @@ private:
 	Uint32 _isoFreeWheelTick = 0;        // when the wheel last zoomed (its mark lit a moment)
 	TextButton *_btnIsoFree = nullptr, *_isoFreeButtonGroup = nullptr; // the top bar's FREE button (pressed: the free camera on)
 	bool _isoFreeButtonShown = false;
+	// 3DIso: the top bar's two buttons after FREE that turn it a quarter, smoothly (the owner's word), their arrows drawn over
+	// them (see drawIsoTurnIcons), whether they show, and the quarters clicked for updateIsoView (- left, + right)
+	TextButton *_btnIsoTurnLeft = nullptr, *_btnIsoTurnRight = nullptr;
+	Surface *_isoTurnIcons[2] = {};
+	bool _isoTurnButtonsShown = false;
+	int _isoTurnClicks = 0;
+	void drawIsoTurnIcons();
 	double _isoTurnEased = 0.0, _isoTiltEased = 0.0; // the turn and tilt targets the easing set off for (see updateIsoView)
 	void setIsoFree(bool on);
 	bool handleIsoFreeCamera(Action *action);

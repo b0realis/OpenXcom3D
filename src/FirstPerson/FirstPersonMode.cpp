@@ -557,6 +557,19 @@ void FirstPersonMode::createTopBar()
 	_btnIsoFree = makeButton(InventoryButtonX + ToolButtonW + 1, ToolButtonW, "FREE");
 	_btnIsoFree->setGroup(&_isoFreeButtonGroup);
 	_btnIsoFree->setVisible(false);
+	// (3DIso: the two quarter turns after FREE, their arrows over them)
+	for (int side = 0; side < 2; ++side)
+	{
+		TextButton *&button = side == 0 ? _btnIsoTurnLeft : _btnIsoTurnRight;
+		button = makeButton(InventoryButtonX + 2 * (ToolButtonW + 1) + side * (IsoTurnButtonW + 1), IsoTurnButtonW, "");
+		button->setVisible(false);
+		_isoTurnIcons[side] = new Surface(IsoTurnButtonW - 2, BarH - 2, button->getX() + 1, BarY + 1);
+		_state->add(_isoTurnIcons[side]);
+		_isoTurnIcons[side]->setVisible(false);
+		_ownSurfaces.insert(_isoTurnIcons[side]);
+		_topBarSurfaces.insert(_isoTurnIcons[side]);
+	}
+	drawIsoTurnIcons();
 	_isoFreeMarks = new Surface(IsoFreeMarksWidth, IsoFreeMarkSize, 1, BarY + BarH + 2);
 	_state->add(_isoFreeMarks);
 	_isoFreeMarks->setVisible(false);
@@ -3367,7 +3380,7 @@ bool FirstPersonMode::handleFreeCursor(Action *action, bool active)
 		if (event.type == SDL_MOUSEBUTTONUP)
 		{
 			for (TextButton *button : _btnSquad) handleOnCanvas(button, action);
-			for (TextButton *button : { _btnView, _btnHud, _btnInventory, _btnIsoArt, _btnIsoFree, _btnEndTurn, _btnFly, _btnLight, _btnNight, _btnSpecial, _btnTurret, _btnPrev, _btnNext })
+			for (TextButton *button : { _btnView, _btnHud, _btnInventory, _btnIsoArt, _btnIsoFree, _btnIsoTurnLeft, _btnIsoTurnRight, _btnEndTurn, _btnFly, _btnLight, _btnNight, _btnSpecial, _btnTurret, _btnPrev, _btnNext })
 			{
 				handleOnCanvas(button, action);
 			}
@@ -4302,6 +4315,9 @@ void FirstPersonMode::updateIsoView()
 			if (turnLeft) _isoTurnTarget -= 90.0;
 			if (turnRight) _isoTurnTarget += 90.0;
 		}
+		// (the top bar's quarter turns, as the keys': smoothly, see below; clicked while it turns, on from where it is bound)
+		if (turning && cameraKeys) _isoTurnTarget += 90.0 * _isoTurnClicks;
+		_isoTurnClicks = 0;
 		if (!turnExtra)
 		{
 			// (the extra off: back to the map's own side the short way, and its slant)
@@ -4739,6 +4755,53 @@ bool FirstPersonMode::handleIsoFreeCamera(Action *action)
 		return true;
 	}
 	return false;
+}
+
+/**
+ * 3DIso: the arrows over the top bar's two quarter turn buttons (after FREE): a three-quarter circle with its head, turning
+ * left (anticlockwise) and right (clockwise), drawn smooth in the bar's colour (as the free camera's marks are).
+ */
+void FirstPersonMode::drawIsoTurnIcons()
+{
+	if (!_isoTurnIcons[0]) return;
+	// (the colour of the buttons' labels: the interface's text colour for them, as State::add gave it)
+	Uint8 base = _btnIsoFree->getColor();
+	if (RuleInterface *rule = _game->getMod()->getInterface("firstPerson", false))
+	{
+		if (const Element *element = rule->getElement("button")) base = (Uint8)element->color2;
+	}
+	const Uint8 fill = base, edge = (Uint8)std::min(255, (int)base + 2);
+	// (the right one: half a circle over the top, from the left round to the right, its head there pointing down; the left
+	// one mirrored: big enough to read on a button twelve pixels high)
+	const double radius = 3.6, half = 0.7;
+	for (int side = 0; side < 2; ++side)
+	{
+		Surface *icon = _isoTurnIcons[side];
+		const int width = icon->getWidth(), height = icon->getHeight();
+		const double centreX = width / 2.0 - 0.6, centreY = height / 2.0 + 1.2;
+		const double footX = centreX + radius, footY = centreY;
+		const double ax = footX - 2.2, ay = footY, bx = footX + 2.2, by = footY, tx = footX, ty = footY + 2.7;
+		auto sideOf = [](double px, double py, double qx, double qy, double rx, double ry) { return (qx - px) * (ry - py) - (qy - py) * (rx - px); };
+		auto inside = [&](double x, double y) {
+			if (side == 0) x = width - x; // (anticlockwise: mirrored)
+			const double dx = x - centreX, dy = y - centreY, distance = std::sqrt(dx * dx + dy * dy);
+			if (dy <= 0.0 && std::abs(distance - radius) <= half) return true; // (the top half)
+			const double s1 = sideOf(ax, ay, bx, by, x, y), s2 = sideOf(bx, by, tx, ty, x, y), s3 = sideOf(tx, ty, ax, ay, x, y);
+			return (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0);
+		};
+		icon->clear();
+		icon->lock();
+		for (int y = 0; y < height; ++y)
+			for (int x = 0; x < width; ++x)
+			{
+				int covered = 0;
+				for (int sub = 0; sub < 16; ++sub) covered += inside(x + (sub % 4 + 0.5) / 4.0, y + (sub / 4 + 0.5) / 4.0) ? 1 : 0;
+				const double share = covered / 16.0;
+				if (share >= 0.5) icon->setPixel(x, y, fill);
+				else if (share >= 0.2) icon->setPixel(x, y, edge);
+			}
+		icon->unlock();
+	}
 }
 
 /**

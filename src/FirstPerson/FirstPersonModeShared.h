@@ -92,6 +92,7 @@ const int IsoFreeMarkSize = 17, IsoFreeMarksWidth = IsoFreeMarkSize * 3 + 4; // 
 const int SquadX = 72;
 const int EndTurnW = 30;
 const int PrevNextW = 10;
+const int IsoTurnButtonW = 14; // 3DIso: the top bar's two turn buttons after FREE (see FirstPersonMode::drawIsoTurnIcons)
 /// Squad buttons shown at once (more scroll; more on a screen with room for them at their full
 /// width, see layoutTopBar), the least width of one and the full width.
 const int SquadWindow = 10, SquadMinW = 13, SquadFullW = 18;

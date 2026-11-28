@@ -41225,10 +41225,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..0c13c714b
+index 000000000..689533682
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5092 @@
+@@ -0,0 +1,5155 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -41788,6 +41788,19 @@ index 000000000..0c13c714b
 +	_btnIsoFree = makeButton(InventoryButtonX + ToolButtonW + 1, ToolButtonW, "FREE");
 +	_btnIsoFree->setGroup(&_isoFreeButtonGroup);
 +	_btnIsoFree->setVisible(false);
++	// (3DIso: the two quarter turns after FREE, their arrows over them)
++	for (int side = 0; side < 2; ++side)
++	{
++		TextButton *&button = side == 0 ? _btnIsoTurnLeft : _btnIsoTurnRight;
++		button = makeButton(InventoryButtonX + 2 * (ToolButtonW + 1) + side * (IsoTurnButtonW + 1), IsoTurnButtonW, "");
++		button->setVisible(false);
++		_isoTurnIcons[side] = new Surface(IsoTurnButtonW - 2, BarH - 2, button->getX() + 1, BarY + 1);
++		_state->add(_isoTurnIcons[side]);
++		_isoTurnIcons[side]->setVisible(false);
++		_ownSurfaces.insert(_isoTurnIcons[side]);
++		_topBarSurfaces.insert(_isoTurnIcons[side]);
++	}
++	drawIsoTurnIcons();
 +	_isoFreeMarks = new Surface(IsoFreeMarksWidth, IsoFreeMarkSize, 1, BarY + BarH + 2);
 +	_state->add(_isoFreeMarks);
 +	_isoFreeMarks->setVisible(false);
@@ -44598,7 +44611,7 @@ index 000000000..0c13c714b
 +		if (event.type == SDL_MOUSEBUTTONUP)
 +		{
 +			for (TextButton *button : _btnSquad) handleOnCanvas(button, action);
-+			for (TextButton *button : { _btnView, _btnHud, _btnInventory, _btnIsoArt, _btnIsoFree, _btnEndTurn, _btnFly, _btnLight, _btnNight, _btnSpecial, _btnTurret, _btnPrev, _btnNext })
++			for (TextButton *button : { _btnView, _btnHud, _btnInventory, _btnIsoArt, _btnIsoFree, _btnIsoTurnLeft, _btnIsoTurnRight, _btnEndTurn, _btnFly, _btnLight, _btnNight, _btnSpecial, _btnTurret, _btnPrev, _btnNext })
 +			{
 +				handleOnCanvas(button, action);
 +			}
@@ -45533,6 +45546,9 @@ index 000000000..0c13c714b
 +			if (turnLeft) _isoTurnTarget -= 90.0;
 +			if (turnRight) _isoTurnTarget += 90.0;
 +		}
++		// (the top bar's quarter turns, as the keys': smoothly, see below; clicked while it turns, on from where it is bound)
++		if (turning && cameraKeys) _isoTurnTarget += 90.0 * _isoTurnClicks;
++		_isoTurnClicks = 0;
 +		if (!turnExtra)
 +		{
 +			// (the extra off: back to the map's own side the short way, and its slant)
@@ -45973,6 +45989,53 @@ index 000000000..0c13c714b
 +}
 +
 +/**
++ * 3DIso: the arrows over the top bar's two quarter turn buttons (after FREE): a three-quarter circle with its head, turning
++ * left (anticlockwise) and right (clockwise), drawn smooth in the bar's colour (as the free camera's marks are).
++ */
++void FirstPersonMode::drawIsoTurnIcons()
++{
++	if (!_isoTurnIcons[0]) return;
++	// (the colour of the buttons' labels: the interface's text colour for them, as State::add gave it)
++	Uint8 base = _btnIsoFree->getColor();
++	if (RuleInterface *rule = _game->getMod()->getInterface("firstPerson", false))
++	{
++		if (const Element *element = rule->getElement("button")) base = (Uint8)element->color2;
++	}
++	const Uint8 fill = base, edge = (Uint8)std::min(255, (int)base + 2);
++	// (the right one: half a circle over the top, from the left round to the right, its head there pointing down; the left
++	// one mirrored: big enough to read on a button twelve pixels high)
++	const double radius = 3.6, half = 0.7;
++	for (int side = 0; side < 2; ++side)
++	{
++		Surface *icon = _isoTurnIcons[side];
++		const int width = icon->getWidth(), height = icon->getHeight();
++		const double centreX = width / 2.0 - 0.6, centreY = height / 2.0 + 1.2;
++		const double footX = centreX + radius, footY = centreY;
++		const double ax = footX - 2.2, ay = footY, bx = footX + 2.2, by = footY, tx = footX, ty = footY + 2.7;
++		auto sideOf = [](double px, double py, double qx, double qy, double rx, double ry) { return (qx - px) * (ry - py) - (qy - py) * (rx - px); };
++		auto inside = [&](double x, double y) {
++			if (side == 0) x = width - x; // (anticlockwise: mirrored)
++			const double dx = x - centreX, dy = y - centreY, distance = std::sqrt(dx * dx + dy * dy);
++			if (dy <= 0.0 && std::abs(distance - radius) <= half) return true; // (the top half)
++			const double s1 = sideOf(ax, ay, bx, by, x, y), s2 = sideOf(bx, by, tx, ty, x, y), s3 = sideOf(tx, ty, ax, ay, x, y);
++			return (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0);
++		};
++		icon->clear();
++		icon->lock();
++		for (int y = 0; y < height; ++y)
++			for (int x = 0; x < width; ++x)
++			{
++				int covered = 0;
++				for (int sub = 0; sub < 16; ++sub) covered += inside(x + (sub % 4 + 0.5) / 4.0, y + (sub / 4 + 0.5) / 4.0) ? 1 : 0;
++				const double share = covered / 16.0;
++				if (share >= 0.5) icon->setPixel(x, y, fill);
++				else if (share >= 0.2) icon->setPixel(x, y, edge);
++			}
++		icon->unlock();
++	}
++}
++
++/**
 + * The free camera's marks under the top bar's left, or under the map camera's window while it shows (research): what each
 + * mouse control does, drawn smooth on 17 pixels (15 and an outline): a
 + * four-way arrow (the middle button dragged moves the view), a turning arrow (the right button turns and tilts it), a
@@ -46323,10 +46386,10 @@ index 000000000..0c13c714b
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..6c408bbbd
+index 000000000..5e8f8e720
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1784 @@
+@@ -0,0 +1,1791 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -47687,6 +47750,13 @@ index 000000000..6c408bbbd
 +	Uint32 _isoFreeWheelTick = 0;        // when the wheel last zoomed (its mark lit a moment)
 +	TextButton *_btnIsoFree = nullptr, *_isoFreeButtonGroup = nullptr; // the top bar's FREE button (pressed: the free camera on)
 +	bool _isoFreeButtonShown = false;
++	// 3DIso: the top bar's two buttons after FREE that turn it a quarter, smoothly (the owner's word), their arrows drawn over
++	// them (see drawIsoTurnIcons), whether they show, and the quarters clicked for updateIsoView (- left, + right)
++	TextButton *_btnIsoTurnLeft = nullptr, *_btnIsoTurnRight = nullptr;
++	Surface *_isoTurnIcons[2] = {};
++	bool _isoTurnButtonsShown = false;
++	int _isoTurnClicks = 0;
++	void drawIsoTurnIcons();
 +	double _isoTurnEased = 0.0, _isoTiltEased = 0.0; // the turn and tilt targets the easing set off for (see updateIsoView)
 +	void setIsoFree(bool on);
 +	bool handleIsoFreeCamera(Action *action);
@@ -51992,10 +52062,10 @@ index 000000000..0404f182f
 +}
 diff --git a/src/FirstPerson/FirstPersonModeHud.cpp b/src/FirstPerson/FirstPersonModeHud.cpp
 new file mode 100644
-index 000000000..e2b2e7dd9
+index 000000000..6150ab879
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeHud.cpp
-@@ -0,0 +1,2872 @@
+@@ -0,0 +1,2885 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -54209,7 +54279,8 @@ index 000000000..e2b2e7dd9
 +	// Previous's leftmost place: after INV, wherever INV stands (in HUD's place on the map, see
 +	// updateTopBar).
 +	const int squadX = SquadX - (InventoryButtonX - (_isoArtButtonShown ? InventoryButtonX : _btnInventory->getX())) // (3DIso's ART stands in INV's 3D place)
-+		+ (_isoFreeButtonShown ? ToolButtonW + 1 : 0); // (and FREE after it)
++		+ (_isoFreeButtonShown ? ToolButtonW + 1 : 0) // (and FREE after it)
++		+ (_isoTurnButtonsShown ? 2 * (IsoTurnButtonW + 1) : 0); // (and the two quarter turns)
 +	const int squadLeft = squadX + PrevNextW + 1;
 +	int freeRight = 0;
 +	for (int pass = 0; pass < 2; ++pass)
@@ -54441,6 +54512,12 @@ index 000000000..e2b2e7dd9
 +	// (and FREE after it, where the free camera can be had: with the extra "turn")
 +	const bool freeShown = artShown && _isoExtrasOn && (_isoExtras & FirstPersonView::IsoExtraTurn);
 +	_btnIsoFree->setVisible(freeShown);
++	// (and the two quarter turns after it, where it shows)
++	for (int side = 0; side < 2; ++side)
++	{
++		(side == 0 ? _btnIsoTurnLeft : _btnIsoTurnRight)->setVisible(freeShown);
++		_isoTurnIcons[side]->setVisible(freeShown);
++	}
 +	updateIsoFreeMarks(); // (3DIso research: the free camera's marks)
 +	TextButton *artGroup = _isoArt3D == 0 ? _btnIsoArt : nullptr;
 +	if (artGroup != _isoArtButtonGroup)
@@ -54454,11 +54531,13 @@ index 000000000..e2b2e7dd9
 +		_isoFreeButtonGroup = freeGroup;
 +		_btnIsoFree->invalidate();
 +	}
-+	if (_btnInventory->getX() != inventoryX || artShown != _isoArtButtonShown || freeShown != _isoFreeButtonShown)
++	if (_btnInventory->getX() != inventoryX || artShown != _isoArtButtonShown || freeShown != _isoFreeButtonShown || freeShown != _isoTurnButtonsShown)
 +	{
 +		_btnInventory->setX(inventoryX);
 +		_isoArtButtonShown = artShown;
 +		_isoFreeButtonShown = freeShown;
++		_isoTurnButtonsShown = freeShown;
++		if (freeShown) drawIsoTurnIcons(); // (in the palette of now)
 +		layoutTopBar();
 +	}
 +	TextButton *hudGroup = _classicHud ? _btnHud : nullptr;
@@ -54493,7 +54572,7 @@ index 000000000..e2b2e7dd9
 +			&& y >= button->getY() && y < button->getY() + button->getHeight();
 +	};
 +	// The fixed buttons first, then the squad buttons.
-+	for (TextButton *button : { _btnView, _btnHud, _btnInventory, _btnIsoArt, _btnIsoFree, _btnEndTurn, _btnFly, _btnLight, _btnNight, _btnSpecial, _btnTurret, _btnPrev, _btnNext })
++	for (TextButton *button : { _btnView, _btnHud, _btnInventory, _btnIsoArt, _btnIsoFree, _btnIsoTurnLeft, _btnIsoTurnRight, _btnEndTurn, _btnFly, _btnLight, _btnNight, _btnSpecial, _btnTurret, _btnPrev, _btnNext })
 +	{
 +		if (inside(button)) return button;
 +	}
@@ -54530,6 +54609,10 @@ index 000000000..e2b2e7dd9
 +	else if (button == _btnIsoFree)
 +	{
 +		setIsoFree(!_isoFree); // (3DIso research: the free camera)
++	}
++	else if (button == _btnIsoTurnLeft || button == _btnIsoTurnRight)
++	{
++		_isoTurnClicks += button == _btnIsoTurnLeft ? -1 : 1; // (3DIso: a quarter, smoothly: see updateIsoView)
 +	}
 +	else if (button == _btnInventory)
 +	{
@@ -57761,10 +57844,10 @@ index 000000000..5e6ac3f2a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShared.h b/src/FirstPerson/FirstPersonModeShared.h
 new file mode 100644
-index 000000000..6b7d6a36a
+index 000000000..8648370fe
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShared.h
-@@ -0,0 +1,582 @@
+@@ -0,0 +1,583 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -57859,6 +57942,7 @@ index 000000000..6b7d6a36a
 +const int SquadX = 72;
 +const int EndTurnW = 30;
 +const int PrevNextW = 10;
++const int IsoTurnButtonW = 14; // 3DIso: the top bar's two turn buttons after FREE (see FirstPersonMode::drawIsoTurnIcons)
 +/// Squad buttons shown at once (more scroll; more on a screen with room for them at their full
 +/// width, see layoutTopBar), the least width of one and the full width.
 +const int SquadWindow = 10, SquadMinW = 13, SquadFullW = 18;
