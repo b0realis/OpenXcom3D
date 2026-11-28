@@ -91,7 +91,7 @@ public:
 		const std::vector<Uint32> *isoArtTiles = nullptr;  // this frame's table
 		Uint32 isoArtGeneration = 0;              // the store's number: another, and it is sent again whole
 		int isoMapWhole[2] = {};                  // the map's pixel (less its offset) at the middle of the view's first: whole pixels near the view's middle,
-		float isoMapPart[2] = {}, isoMapStep = 1.0f; // ... the rest, and a view pixel in map pixels
+		float isoMapPart[2] = {}, isoMapStep = 1.0f, isoMapStepY = 1.0f; // ... the rest, and a view pixel in map pixels across and down
 		int isoMapOffset[2] = {};                 // the map's offset (whole pixels)
 		int isoViewLevel = 0, isoLowLevel = 0;    // the levels shown
 		int isoNightVision = 0;                   // the map's night vision colour (0: off)
@@ -332,6 +332,8 @@ public:
 	bool castRays(const Frame &frame, const Output &output, Timing *timing);
 	/// The pictures of a frame cast with Output::deferRead, read back now (the card waited for, if it isn't done).
 	bool finishRays(Timing *timing);
+	/// A frame cast with Output::deferRead forgotten, unread: its view is going, or starting another.
+	void dropPendingRead();
 	/// Draws the frame's units and effects over the rays' pictures kept on the card (castRays with Output::keep), and
 	/// reads the finished pictures back into the view's buffers.
 	/// @return False if the card failed (the caller keeps to the CPU from now on).

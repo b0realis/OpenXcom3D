@@ -2960,6 +2960,9 @@ bool FirstPersonMode::handle(Action *action)
 	// In a craft's preview it ends the preview, as the map has it. (The Live command feed has its own: see feedKey.)
 	if (event.type == SDL_KEYDOWN && event.key.keysym.sym == Options::keyBattleOptions && Options::keyBattleOptions != SDLK_UNKNOWN && !feedShown())
 	{
+		// (not while the battle is busy, the soldier's own walk, shot or psi under way, as the map has it: its pointer hidden
+		// then, its buttons never hear a key; the key is swallowed)
+		if (_state->_battleGame && _state->_battleGame->isBusy()) return true;
 		if (_save->isPreview()) _state->btnEndTurnClick(action);
 		else _state->btnHelpClick(action);
 		return true;
@@ -3583,11 +3586,12 @@ bool FirstPersonMode::blit()
 				flipSum += FirstPerson::lastFlipTime();
 				if (++frames == 120)
 				{
-					const SDL_Surface *display = SDL_GetVideoSurface();
 					// (SDL's video driver too: x11, wayland, ... a slow flip may be the desktop's way of showing the window)
 #if SDL_VERSION_ATLEAST(2, 0, 0)
+					const SDL_Surface *display = game->getScreen()->getSurface();
 					const char *videoDriver = SDL_GetCurrentVideoDriver();
 #else
+					const SDL_Surface *display = SDL_GetVideoSurface();
 					char videoName[64] = {};
 					const char *videoDriver = SDL_VideoDriverName(videoName, (int)sizeof(videoName));
 #endif

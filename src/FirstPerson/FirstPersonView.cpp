@@ -122,6 +122,8 @@ FirstPersonView::FirstPersonView(Game *game, int width, int height, int x, int y
  */
 FirstPersonView::~FirstPersonView()
 {
+	// (a 3DIso frame started on the card and not read back: its pictures would be read into this view's buffers)
+	if (_cardStarted) gpuDropPendingRead();
 	// The scratch surfaces sprites are drawn through.
 	delete _spriteBuffer;
 	for (Surface *frame : _composedFrames) delete frame;
@@ -726,7 +728,16 @@ bool FirstPersonView::startCardFrame()
 {
 	static const bool gpuShadow = getenv("OPENXCOM3D_GPU_SHADOW") != nullptr;
 	static const bool isoCpuChecks = getenv("OXC3D_ISO3D_RAYS") != nullptr || (getenv("OXC3D_ISO3D_PROBE") && *getenv("OXC3D_ISO3D_PROBE"));
-	if (!_iso || !_redraw || !_save || _frameBegun || _cardStarted || gpuShadow || Options::fpsRenderer != 1
+	// (one started and never drawn, the view hidden meanwhile: forgotten, its picture never shown)
+	if (_cardStarted || _frameBegun)
+	{
+		if (_cardStarted)
+		{
+			gpuDropPendingRead();
+		}
+		_cardStarted = _frameBegun = false;
+	}
+	if (!_iso || !_redraw || !_save || !_visible || _hidden || gpuShadow || Options::fpsRenderer != 1
 		|| !(_isoVoxelShare >= 1.0f || (_isoCardArt.wanted && !isoCpuChecks)))
 	{
 		return false;

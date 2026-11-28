@@ -420,7 +420,7 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 			frame.isoMapWhole[axis] = (int)std::floor(middle[axis]);
 			frame.isoMapPart[axis] = (float)(first[axis] - frame.isoMapWhole[axis]);
 		}
-		frame.isoMapStep = (float)(1.0 / view._isoZoomTotal);
+		frame.isoMapStep = frame.isoMapStepY = (float)(1.0 / view._isoZoomTotal);
 		frame.isoViewLevel = view._isoViewLevel;
 		frame.isoLowLevel = view._isoLowLevel;
 		frame.isoNightVision = view._map->getNightVisionColor();
@@ -438,36 +438,51 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
  */
 void FirstPersonView::isoKeysFromCard(bool fullColor)
 {
-	const Uint32 *results = _isoCardResults.data();
 	const size_t pixels = (size_t)getWidth() * getHeight();
 	if (_isoKeys.size() != pixels || _isoMarkDepth.size() != pixels || _isoCardResults.size() != pixels) return;
 	if (fullColor) _isoPainted.resize(pixels);
 	// (each tile's object: behind the units or in front of them, see isoKeyOf; found once a frame)
 	const int tiles = _save->getMapSizeXYZ();
-	static std::vector<Uint8> objectSlot;
-	objectSlot.resize(tiles);
-	for (int tile = 0; tile < tiles; ++tile) objectSlot[tile] = (Uint8)(isoKeyOf(tile, O_OBJECT) & 15);
-	static const Uint8 partSlot[8] = { 0, 4, 6, 0, 0, 0, 0, 6 }; // (floor, west wall, north wall; 3: the object's own; 7: a door swinging, a wall)
+	_isoKeysObjectSlot.resize(tiles);
+	for (int tile = 0; tile < tiles; ++tile) _isoKeysObjectSlot[tile] = (Uint8)(isoKeyOf(tile, O_OBJECT) & 15);
 	// (the art's floor lies 20 voxels in front of its depth, see paintIso: along the parallel rays that's 20 over their length
 	// in the voxel grid)
 	const double rayLength = std::sqrt(_forward[0] * _forward[0] + _forward[1] * _forward[1] + (_forward[2] / ZScale) * (_forward[2] / ZScale));
-	const float floorBack = (float)(20.0 / rayLength);
-	for (int y = 0; y < getHeight(); ++y)
+	_isoKeysFloorBack = (float)(20.0 / rayLength);
+	_isoKeysFullColor = fullColor;
+	// (the pixels in bands on all the view's threads: a picture the display's size is two million of them)
+	runOnAllThreads(&FirstPersonView::isoKeysBands);
+}
+
+/**
+ * isoKeysFromCard's work on one thread: each pixel's map order key and the depth its marks are tested at, from the card's
+ * packed findings, band by band as the threads take them (see runOnAllThreads).
+ */
+void FirstPersonView::isoKeysBands()
+{
+	const Uint32 *results = _isoCardResults.data();
+	const int width = getWidth(), height = getHeight(), tiles = _save->getMapSizeXYZ();
+	static const Uint8 partSlot[8] = { 0, 4, 6, 0, 0, 0, 0, 6 }; // (floor, west wall, north wall; 3: the object's own; 7: a door swinging, a wall)
+	const int bandCount = (height + BandRows - 1) / BandRows;
+	for (int band = _rayWorkers.nextPiece++; band < bandCount; band = _rayWorkers.nextPiece++)
 	{
-		const Uint8 *row = getRaw(0, y);
-		for (int x = 0; x < getWidth(); ++x)
+		for (int y = band * BandRows; y < std::min(height, (band + 1) * BandRows); ++y)
 		{
-			const size_t at = (size_t)y * getWidth() + x;
-			// (packed on the card, ISO_RESULTS: the tile | the part << 26 | met << 29 | the art's floor << 30 | no marks << 31)
-			const Uint32 result = results[at], tile = result & 0x3FFFFFFu, part = (result >> 26) & 7;
-			Uint32 key = 0;
-			if ((result & (1u << 29)) && row[x] && (int)tile < tiles)
+			const Uint8 *row = getRaw(0, y);
+			for (int x = 0; x < width; ++x)
 			{
-				key = tile * 16 + (part == O_OBJECT ? objectSlot[tile] : partSlot[part]);
+				const size_t at = (size_t)y * width + x;
+				// (packed on the card, ISO_RESULTS: the tile | the part << 26 | met << 29 | the art's floor << 30 | no marks << 31)
+				const Uint32 result = results[at], tile = result & 0x3FFFFFFu, part = (result >> 26) & 7;
+				Uint32 key = 0;
+				if ((result & (1u << 29)) && row[x] && (int)tile < tiles)
+				{
+					key = tile * 16 + (part == O_OBJECT ? _isoKeysObjectSlot[tile] : partSlot[part]);
+				}
+				_isoKeys[at] = key;
+				_isoMarkDepth[at] = !key || (result & (1u << 31)) ? Infinity : (result & (1u << 30)) ? _depthBuffer[at] - _isoKeysFloorBack : _depthBuffer[at];
+				if (_isoKeysFullColor) _isoPainted[at] = row[x];
 			}
-			_isoKeys[at] = key;
-			_isoMarkDepth[at] = !key || (result & (1u << 31)) ? Infinity : (result & (1u << 30)) ? _depthBuffer[at] - floorBack : _depthBuffer[at];
-			if (fullColor) _isoPainted[at] = row[x];
 		}
 	}
 }
@@ -527,6 +542,11 @@ bool FirstPersonView::gpuOpening()
 	}
 	bool opened = false;
 	return !sharedGpu(true, &opened) && !opened;
+}
+
+void FirstPersonView::gpuDropPendingRead()
+{
+	if (FirstPersonGpu *gpu = sharedGpu(false)) gpu->dropPendingRead();
 }
 
 void FirstPersonView::gpuForgetModels()
@@ -658,6 +678,7 @@ bool FirstPersonView::gpuCastAllRays()
 		{
 			return false;
 		}
+		_gpuCastRays = true; // (draw() set it back as it began: this frame's rays are the card's, see noteDrawTime)
 		noteDrawTime(_cardSendMs + std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - readBegan).count());
 		if (timed && getWidth() >= 320)
 		{

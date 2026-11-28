@@ -2326,25 +2326,26 @@ void FirstPersonView::buildCraftCopies()
 	_craftFlipped.clear();
 	_craftMerged.clear();
 	_craftCopyModels.clear();
-	if (!_save || _mirrors.empty() || _mirrorOfTile.empty()) return;
-	// (a view that borrows another's models, the cameras' and 3DIso's, borrows its copies too: the same tiles, the same models)
-	const FirstPersonView *sharedWith = _sharedModelsOwner;
-	if (sharedWith && sharedWith->_save == _save && !sharedWith->_craftCopies.empty())
-	{
-		_craftCopies = sharedWith->_craftCopies;
-		return;
-	}
+	// (OXC3D_NOCRAFTCOPY: none, the craft as the art has it, for comparing)
+	static const bool noCopies = getenv("OXC3D_NOCRAFTCOPY") && *getenv("OXC3D_NOCRAFTCOPY");
+	if (!_save || _mirrors.empty() || _mirrorOfTile.empty() || noCopies) return;
+	// (each view its own copies, also one that borrows another's models: those are read here only, and the 3D view the others
+	// borrow from is made anew when the display changes, taking its store with it)
 	const int mapSizeX = _save->getMapSizeX(), mapSizeY = _save->getMapSizeY(), tileCount = _save->getMapSizeXYZ();
 	// (the model a part shows when it holds still: its steady model, else its first frame; none for a part that moves)
+	const bool ufoLightsOn = Options::fpsUfoLights && !_ufos.empty();
+	_craftCopiesUfoLights = ufoLightsOn;
 	auto stillModel = [&](const MapData *mapData, bool &moves) -> const VoxelModel* {
 		if (!mapData) return nullptr;
 		if (mapData->isDoor() || mapData->isUFODoor()) { moves = true; return nullptr; }
 		const Frames &frames = getFrames(mapData);
-		if (frames.steadyAlways && frames.steady) return frames.steady;
+		// (as snapshotTile chooses: a steady model where it always shows, or with the UFO lights option and a UFO in the battle)
+		if (frames.steady && (frames.steadyAlways || ufoLightsOn)) return frames.steady;
 		if (frames.animated) { moves = true; return nullptr; }
 		return getModel(mapData, frames.sprite[0], false);
 	};
 	int copied = 0;
+	std::unordered_map<int, const VoxelModel*> mirroredWalls; // (each copy's twin's crossing wall, flipped: see below)
 	for (int index = 0; index < tileCount; ++index)
 	{
 		const int craftId = _mirrorOfTile[index];
@@ -2380,10 +2381,25 @@ void FirstPersonView::buildCraftCopies()
 		const int keptWall = axis == 0 ? O_NORTHWALL : O_WESTWALL, crossedWall = axis == 0 ? O_WESTWALL : O_NORTHWALL;
 		copy.part[O_FLOOR] = craftFlipped(twinModels[O_FLOOR], axis);
 		copy.part[keptWall] = craftFlipped(twinModels[keptWall], axis);
-		copy.part[crossedWall] = nullptr;
-		copy.part[O_OBJECT] = craftMerged(craftFlipped(twinModels[O_OBJECT], axis), craftFlipped(twinModels[crossedWall], axis));
+		copy.part[O_OBJECT] = craftFlipped(twinModels[O_OBJECT], axis);
+		mirroredWalls[index] = craftFlipped(twinModels[crossedWall], axis);
 		_craftCopies[index] = copy;
 		++copied;
+	}
+	// The crossing walls, edge by edge: the twin's crossing wall, mirrored, lands on this tile's far edge, which is the next tile's
+	// near edge. An edge gets the mirrored wall only between two copies; where the tile on its other side isn't one (the shown
+	// half, the middle tile, a door, something moving, beyond the craft) that tile's own wall stands there as it was.
+	for (auto &entry : _craftCopies)
+	{
+		const int index = entry.first;
+		const Mirror &mirror = _mirrors[_mirrorOfTile[index]];
+		const int axis = mirror.symmetric[0] ? 0 : 1, crossedWall = axis == 0 ? O_WESTWALL : O_NORTHWALL;
+		const int step = axis == 0 ? 1 : mapSizeX; // (the next tile along the axis: the copies' twins lie that way, inside the map)
+		const bool afterCopied = _craftCopies.count(index + step) != 0;
+		const bool beforeCopied = (axis == 0 ? index % mapSizeX : (index / mapSizeX) % mapSizeY) > 0 && _craftCopies.count(index - step);
+		if (afterCopied) entry.second.part[O_OBJECT] = craftMerged(entry.second.part[O_OBJECT], mirroredWalls[index]);
+		bool moves = false;
+		entry.second.part[crossedWall] = beforeCopied ? nullptr : stillModel(entry.second.own[crossedWall], moves);
 	}
 	if (copied)
 	{
@@ -2440,7 +2456,7 @@ const FirstPersonView::VoxelModel *FirstPersonView::craftFlipped(const VoxelMode
 				flipped.east[z][along] = model->east[z][15 - along];
 			}
 		}
-	if (model->glowCount) flipped.glow[axis] = 15.0f - model->glow[axis];
+	if (model->glowCount) flipped.glow[axis] = 16.0f - model->glow[axis]; // (an average of voxels' middles, x + 0.5)
 	if (model->exposed)
 	{
 		// (open faces, a bit each: +x -x +y -y +z -z; across the axis the two swap)
@@ -2506,7 +2522,7 @@ const FirstPersonView::VoxelModel *FirstPersonView::craftMerged(const VoxelModel
 	if (first->exposed || second->exposed)
 	{
 		made.exposed.assign(24 * 16 * 16, 0);
-		auto solid = [&](int x, int y, int z) { return x >= 0 && y >= 0 && z >= 0 && x < 16 && y < 16 && z < 24 && merged.color[z][y][x] != 0; };
+		auto solid = [&](int x, int y, int z) { return x < 0 || y < 0 || z < 0 || x > 15 || y > 15 || z > 23 || merged.color[z][y][x] != 0; }; // (past the tile's edge: closed, as buildUfoModel has it)
 		for (int z = 0; z < 24; ++z)
 			for (int y = 0; y < 16; ++y)
 				for (int x = 0; x < 16; ++x)
@@ -5027,6 +5043,9 @@ void FirstPersonView::shareCache(FirstPersonView *owner)
 	_wallPaintOf.clear();
 	for (auto &memo : _tileMemos) memo = TileMemo{ {}, nullptr, {}, nullptr };
 	for (auto &memos : _partMemos) memos = std::array<PartMemo, 4>();
+	// (the craft copies keep some of the old owner's models, the walls left as they were: made anew from the new owner's; none
+	// yet in a view still being made, setSavedBattleGame makes them)
+	buildCraftCopies();
 }
 
 /**
@@ -5357,7 +5376,8 @@ void FirstPersonView::snapshotTile(int index, Tile *tile, bool trackWalls)
 			restless = true;
 			const CraftCopy &copy = found->second;
 			const Tile *twinTile = _save->getTile(copy.twin);
-			bool holds = twinTile != nullptr && _leftOutParts.empty() && _ghostedParts.empty() && (int)index != _hiddenFloor;
+			bool holds = twinTile != nullptr && _leftOutParts.empty() && _ghostedParts.empty() && (int)index != _hiddenFloor
+				&& _ufoLightsOn == _craftCopiesUfoLights; // (the UFO lights option switched since: the parts show other models)
 			for (int part = 0; part < 4 && holds; ++part)
 			{
 				holds = tile->getMapData((TilePart)part) == copy.own[part] && twinTile->getMapData((TilePart)part) == copy.twinParts[part];

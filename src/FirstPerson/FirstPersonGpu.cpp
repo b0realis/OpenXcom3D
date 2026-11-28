@@ -1009,7 +1009,7 @@ struct FirstPersonGpu::State
 	bool readBack(const Output &output, int blockColumns, int blockRows, int pixelSize, int width, int height, Timing *timing);
 	// (a frame cast with Output::deferRead: what readBack needs of it when finishRays asks; read early if anything is about to
 	// draw into its pictures, see readPendingAt; done and ok: read, and how that went)
-	struct PendingRead { bool on = false, done = false, ok = false; Output output; int blockColumns = 0, blockRows = 0, pixelSize = 1, width = 0, height = 0; } pendingRead;
+	struct PendingRead { bool on = false, done = false, ok = false, lost = false; Output output; int blockColumns = 0, blockRows = 0, pixelSize = 1, width = 0, height = 0; } pendingRead;
 	void readPending(Timing *timing);
 	void readPendingAt(int width, int height) { if (pendingRead.on && pendingRead.blockColumns == width && pendingRead.blockRows == height) readPending(nullptr); }
 
@@ -1809,7 +1809,7 @@ void FirstPersonGpu::State::setScene(const Frame &frame)
 	Gl::Uniform1f(location("uIsoVoxelShare"), frame.isoVoxelShare);
 	Gl::Uniform2i(location("uIsoMapWhole"), frame.isoMapWhole[0], frame.isoMapWhole[1]);
 	Gl::Uniform2f(location("uIsoMapPart"), frame.isoMapPart[0], frame.isoMapPart[1]);
-	Gl::Uniform1f(location("uIsoMapStep"), frame.isoMapStep);
+	Gl::Uniform2f(location("uIsoMapStep"), frame.isoMapStep, frame.isoMapStepY);
 	Gl::Uniform2i(location("uIsoMapOffset"), frame.isoMapOffset[0], frame.isoMapOffset[1]);
 	Gl::Uniform1i(location("uIsoViewLevel"), frame.isoViewLevel);
 	Gl::Uniform1i(location("uIsoLowLevel"), frame.isoLowLevel);
@@ -1920,6 +1920,7 @@ bool FirstPersonGpu::State::setTargets(int width, int height, int results, int l
 {
 	if (targets.size() > 80 && layer == 0 && !keepTargets)
 	{
+		readPending(nullptr); // (a 3DIso frame started ahead: read before its pictures go)
 		for (auto &entry : targets)
 		{
 			freeTargets(entry.second);
@@ -2133,8 +2134,9 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 			// view pixels as it spans)
 			const float acrossEach = (float)fullColumns / rayColumnsCast, downEach = (float)fullRows / rayRowsCast;
 			rays.isoMapPart[0] += (0.5f * acrossEach - 0.5f) * frame.isoMapStep;
-			rays.isoMapPart[1] += (0.5f * downEach - 0.5f) * frame.isoMapStep;
+			rays.isoMapPart[1] += (0.5f * downEach - 0.5f) * frame.isoMapStepY;
 			rays.isoMapStep = frame.isoMapStep * acrossEach;
+			rays.isoMapStepY = frame.isoMapStepY * downEach; // (the grid's rounding makes the two steps differ a little)
 		}
 	}
 	// More than the shader takes at once (doors swinging, UFOs with their own light, models: a part's
@@ -4154,8 +4156,13 @@ void FirstPersonGpu::State::readPending(Timing *timing)
 	pendingRead.on = false;
 	pendingRead.done = true;
 	pendingRead.ok = false;
+	pendingRead.lost = false;
 	const auto found = targets.find({ pendingRead.blockColumns, pendingRead.blockRows, 0 });
-	if (found == targets.end() || !found->second.framebuffer) return;
+	if (found == targets.end() || !found->second.framebuffer)
+	{
+		pendingRead.lost = true; // (its pictures gone: the frame is drawn again, on the CPU; the card is fine)
+		return;
+	}
 	Gl::BindFramebuffer(Gl::FRAMEBUFFER, found->second.framebuffer);
 	pendingRead.ok = readBack(pendingRead.output, pendingRead.blockColumns, pendingRead.blockRows, pendingRead.pixelSize, pendingRead.width, pendingRead.height, timing);
 }
@@ -4167,18 +4174,26 @@ bool FirstPersonGpu::finishRays(Timing *timing)
 	{
 		return false;
 	}
-	bool read = false;
+	bool read = false, lost = false;
 	state.run([&] {
 		state.readPending(timing); // (read already if something was to draw into its pictures meanwhile)
 		read = state.pendingRead.done && state.pendingRead.ok;
+		lost = state.pendingRead.lost;
 		state.pendingRead.done = false;
+		state.pendingRead.lost = false;
 	});
-	if (!read)
+	if (!read && !lost)
 	{
 		state.failed = true;
 		Log(LOG_WARNING) << "OpenXcom3D GPU: the graphics card failed: the CPU draws from now on";
 	}
 	return read;
+}
+
+void FirstPersonGpu::dropPendingRead()
+{
+	State &state = *_state;
+	state.pendingRead.on = state.pendingRead.done = state.pendingRead.lost = false;
 }
 
 bool FirstPersonGpu::castRays(const Frame &frame, const Output &output, Timing *timing)

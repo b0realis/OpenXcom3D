@@ -103,7 +103,7 @@ uniform int uIsoTilesAt;
 uniform float uIsoVoxelShare;      // our 3D art's share of the pixels (dithered)
 uniform ivec2 uIsoMapWhole;        // the map's pixel, less the map's offset, at the middle of the view's first pixel: whole pixels near the view's middle
 uniform vec2 uIsoMapPart;          // ... and the rest (kept small: single precision holds it to a fraction of a pixel)
-uniform float uIsoMapStep;         // ... and a view pixel in map pixels
+uniform vec2 uIsoMapStep;          // ... and a view pixel in map pixels, across and down
 uniform ivec2 uIsoMapOffset;       // the map's offset (whole pixels)
 uniform int uIsoViewLevel, uIsoLowLevel; // the levels shown
 uniform int uIsoNightVision;       // the map's night vision colour (0: off)

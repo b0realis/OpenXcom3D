@@ -1209,6 +1209,7 @@ private:
 		const VoxelModel *part[4];      // what it shows: floor, west wall, north wall, object (null: none)
 	};
 	std::unordered_map<int, CraftCopy> _craftCopies;    // by tile index
+	bool _craftCopiesUfoLights = false;                // the UFO lights as they were when the copies were made (see buildCraftCopies)
 	struct FlippedModel { VoxelModel model; std::vector<Uint8> exposed; std::vector<Uint16> lit; };
 	std::deque<FlippedModel> _craftCopyModels;         // the copies' models (kept where they are: the card knows a model by its place)
 	std::map<std::pair<const VoxelModel*, int>, const VoxelModel*> _craftFlipped; // a model mirrored along an axis
@@ -1427,6 +1428,11 @@ private:
 	/// are done. The job takes its pieces from _rayWorkers.nextPiece until none are left; it may
 	/// read the view's state, and write only what belongs to the pieces it took.
 	void runOnAllThreads(void (FirstPersonView::*job)());
+	void isoKeysBands(); // (isoKeysFromCard's work, on the view's threads)
+	void gpuDropPendingRead(); // (a 3DIso frame started on the card, forgotten unread: see startCardFrame)
+	std::vector<Uint8> _isoKeysObjectSlot; // (isoKeysFromCard: each tile's object's slot, and the frame's constants for isoKeysBands)
+	float _isoKeysFloorBack = 0.0f;
+	bool _isoKeysFullColor = false;
 	/// Rows of pixels in a band, for the jobs that work on the view in bands (see runOnAllThreads).
 	static constexpr int BandRows = 8;
 
