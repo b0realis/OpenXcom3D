@@ -365,7 +365,7 @@ en-US:
   STR_FPS_KEY_ISO_TOGGLE: "3DIso or map"
   STR_FPS_KEY_ISO_TOGGLE_DESC: "3DIso (setting 3DIso on): the map drawn by the 3D renderer, or the game's own map."
   STR_FPS_KEY_ISO_ART: "3DIso: art or reset"
-  STR_FPS_KEY_ISO_ART_DESC: "3DIso: 3D or original art. Turned, tilted or free: back to the map's view, original art. The A/R button too."
+  STR_FPS_KEY_ISO_ART_DESC: "3DIso: 3D or original art. Turned, tilted or free: back to the map's view, in the art it left. The A/R button too."
   STR_FPS_KEY_ISO_EFFECTS: "3DIso: 3D effects"
   STR_FPS_KEY_ISO_EFFECTS_DESC: "3DIso: the 3D effects on and off for a moment (setting 3DIso 3D effects)."
   STR_FPS_KEY_ISO_ZOOM_IN: "3DIso: zoom in"

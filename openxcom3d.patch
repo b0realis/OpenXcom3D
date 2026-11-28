@@ -124,7 +124,7 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..5e0bdf910
+index 000000000..625559e1b
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
 @@ -0,0 +1,833 @@
@@ -495,7 +495,7 @@ index 000000000..5e0bdf910
 +  STR_FPS_KEY_ISO_TOGGLE: "3DIso or map"
 +  STR_FPS_KEY_ISO_TOGGLE_DESC: "3DIso (setting 3DIso on): the map drawn by the 3D renderer, or the game's own map."
 +  STR_FPS_KEY_ISO_ART: "3DIso: art or reset"
-+  STR_FPS_KEY_ISO_ART_DESC: "3DIso: 3D or original art. Turned, tilted or free: back to the map's view, original art. The A/R button too."
++  STR_FPS_KEY_ISO_ART_DESC: "3DIso: 3D or original art. Turned, tilted or free: back to the map's view, in the art it left. The A/R button too."
 +  STR_FPS_KEY_ISO_EFFECTS: "3DIso: 3D effects"
 +  STR_FPS_KEY_ISO_EFFECTS_DESC: "3DIso: the 3D effects on and off for a moment (setting 3DIso 3D effects)."
 +  STR_FPS_KEY_ISO_ZOOM_IN: "3DIso: zoom in"
@@ -963,7 +963,7 @@ index 000000000..5e0bdf910
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..c1273ce58
+index 000000000..2a7ba5853
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
 @@ -0,0 +1,833 @@
@@ -1334,7 +1334,7 @@ index 000000000..c1273ce58
 +  STR_FPS_KEY_ISO_TOGGLE: "3DIso or map"
 +  STR_FPS_KEY_ISO_TOGGLE_DESC: "3DIso (setting 3DIso on): the map drawn by the 3D renderer, or the game's own map."
 +  STR_FPS_KEY_ISO_ART: "3DIso: art or reset"
-+  STR_FPS_KEY_ISO_ART_DESC: "3DIso: 3D or original art. Turned, tilted or free: back to the map's view, original art. The A/R button too."
++  STR_FPS_KEY_ISO_ART_DESC: "3DIso: 3D or original art. Turned, tilted or free: back to the map's view, in the art it left. The A/R button too."
 +  STR_FPS_KEY_ISO_EFFECTS: "3DIso: 3D effects"
 +  STR_FPS_KEY_ISO_EFFECTS_DESC: "3DIso: the 3D effects on and off for a moment (setting 3DIso 3D effects)."
 +  STR_FPS_KEY_ISO_ZOOM_IN: "3DIso: zoom in"
@@ -41194,10 +41194,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..fd1cdbb3d
+index 000000000..5d1a141b4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5081 @@
+@@ -0,0 +1,5082 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -45756,8 +45756,10 @@ index 000000000..fd1cdbb3d
 +void FirstPersonMode::toggleIsoArt()
 +{
 +	// A/R (the top bar's button, the key "3DIso: art"): turned, tilted or the free camera on, back to the map's own side, slant
-+	// and size, smoothly, onto the original art: a reset (the owner's word). On the map's own side and slant: our 3D art or the
-+	// original, the other one.
++	// and size, smoothly, in the art it was left in (a turned view shows our 3D art whichever is chosen: back on the slant the
++	// chosen one shows again): a reset. On the map's own side and slant: our 3D art or the original, the other one. (The
++	// owner's word, as a toggle: "if the view was rotated from iso graphic it returns the view to iso graphic. If the view was
++	// rotated from 3D graphic it resets the view on 3D graphic".)
 +	const bool posed = _isoFree || std::abs(_isoTurnTarget - std::round(_isoTurnTarget / 360.0) * 360.0) > 1e-6 || std::abs(_isoTiltTarget) > 1e-6
 +		|| std::abs(_isoTurnNow - std::round(_isoTurnNow / 360.0) * 360.0) > 0.5 || std::abs(_isoTiltNow) > 0.5;
 +	if (posed)
@@ -45766,7 +45768,6 @@ index 000000000..fd1cdbb3d
 +		_isoZoomTarget = 1.0;
 +		_isoTurnTarget = std::round(_isoTurnNow / 360.0) * 360.0; // (the nearest whole turn: the short way round)
 +		_isoTiltTarget = 0.0;
-+		_isoArt3D = 0;
 +	}
 +	else _isoArt3D = _isoArt3D == 0 ? 1 : 0;
 +	// (remembered in the setting "3DIso art", unless a test asked for one)

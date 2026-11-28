@@ -4556,8 +4556,10 @@ static const double IsoFarBack = 524288.0;
 void FirstPersonMode::toggleIsoArt()
 {
 	// A/R (the top bar's button, the key "3DIso: art"): turned, tilted or the free camera on, back to the map's own side, slant
-	// and size, smoothly, onto the original art: a reset (the owner's word). On the map's own side and slant: our 3D art or the
-	// original, the other one.
+	// and size, smoothly, in the art it was left in (a turned view shows our 3D art whichever is chosen: back on the slant the
+	// chosen one shows again): a reset. On the map's own side and slant: our 3D art or the original, the other one. (The
+	// owner's word, as a toggle: "if the view was rotated from iso graphic it returns the view to iso graphic. If the view was
+	// rotated from 3D graphic it resets the view on 3D graphic".)
 	const bool posed = _isoFree || std::abs(_isoTurnTarget - std::round(_isoTurnTarget / 360.0) * 360.0) > 1e-6 || std::abs(_isoTiltTarget) > 1e-6
 		|| std::abs(_isoTurnNow - std::round(_isoTurnNow / 360.0) * 360.0) > 0.5 || std::abs(_isoTiltNow) > 0.5;
 	if (posed)
@@ -4566,7 +4568,6 @@ void FirstPersonMode::toggleIsoArt()
 		_isoZoomTarget = 1.0;
 		_isoTurnTarget = std::round(_isoTurnNow / 360.0) * 360.0; // (the nearest whole turn: the short way round)
 		_isoTiltTarget = 0.0;
-		_isoArt3D = 0;
 	}
 	else _isoArt3D = _isoArt3D == 0 ? 1 : 0;
 	// (remembered in the setting "3DIso art", unless a test asked for one)
