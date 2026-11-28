@@ -124,10 +124,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..625559e1b
+index 000000000..5730ceee3
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,833 @@
+@@ -0,0 +1,842 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -513,7 +513,16 @@ index 000000000..625559e1b
 +  STR_FPS_KEY_ISO_RESET: "3DIso: reset view"
 +  STR_FPS_KEY_ISO_RESET_DESC: "3DIso: back to the map's own side, slant and size, smoothly."
 +  STR_FPS_KEY_ISO_FREE: "3DIso: free camera"
-+  STR_FPS_KEY_ISO_FREE_DESC: "Experimental, or FREE on the top bar: right drag turns and tilts 3DIso, middle drag moves it, the wheel zooms. Again: the map's view."
++  STR_FPS_KEY_ISO_FREE_DESC: "Free camera on or off (also FREE on the top bar): right drag turns and tilts, middle drag moves, the wheel zooms."
++  STR_FPS_ISO_MOUSE_TURN: "3DIso: free camera turn, tilt"
++  STR_FPS_ISO_MOUSE_TURN_DESC: "Hold the right button and drag over the map: the view turns (left, right) and tilts (up, down)."
++  STR_FPS_ISO_MOUSE_MOVE: "3DIso: free camera move"
++  STR_FPS_ISO_MOUSE_MOVE_DESC: "Hold the middle button and drag over the map: the view moves with the mouse."
++  STR_FPS_ISO_MOUSE_ZOOM: "3DIso: free camera zoom"
++  STR_FPS_ISO_MOUSE_ZOOM_DESC: "The wheel over the map: zoom in and out at the mouse."
++  STR_FPS_ISO_MOUSE_RIGHT_DRAG: "Right drag"
++  STR_FPS_ISO_MOUSE_MIDDLE_DRAG: "Mid drag"
++  STR_FPS_ISO_MOUSE_WHEEL: "Wheel"
 +  STR_FPS_PSI_HINT: "Pick the creature on the map"
 +  STR_FPS_VIEW_MODEL: "Weapon in hand"
 +  STR_FPS_VIEW_MODEL_DESC: "Shows the weapon in the soldier's hands (not with the classic HUD)."
@@ -963,10 +972,10 @@ index 000000000..625559e1b
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..2a7ba5853
+index 000000000..99e413589
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,833 @@
+@@ -0,0 +1,842 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1352,7 +1361,16 @@ index 000000000..2a7ba5853
 +  STR_FPS_KEY_ISO_RESET: "3DIso: reset view"
 +  STR_FPS_KEY_ISO_RESET_DESC: "3DIso: back to the map's own side, slant and size, smoothly."
 +  STR_FPS_KEY_ISO_FREE: "3DIso: free camera"
-+  STR_FPS_KEY_ISO_FREE_DESC: "Experimental, or FREE on the top bar: right drag turns and tilts 3DIso, middle drag moves it, the wheel zooms. Again: the map's view."
++  STR_FPS_KEY_ISO_FREE_DESC: "Free camera on or off (also FREE on the top bar): right drag turns and tilts, middle drag moves, the wheel zooms."
++  STR_FPS_ISO_MOUSE_TURN: "3DIso: free camera turn, tilt"
++  STR_FPS_ISO_MOUSE_TURN_DESC: "Hold the right button and drag over the map: the view turns (left, right) and tilts (up, down)."
++  STR_FPS_ISO_MOUSE_MOVE: "3DIso: free camera move"
++  STR_FPS_ISO_MOUSE_MOVE_DESC: "Hold the middle button and drag over the map: the view moves with the mouse."
++  STR_FPS_ISO_MOUSE_ZOOM: "3DIso: free camera zoom"
++  STR_FPS_ISO_MOUSE_ZOOM_DESC: "The wheel over the map: zoom in and out at the mouse."
++  STR_FPS_ISO_MOUSE_RIGHT_DRAG: "Right drag"
++  STR_FPS_ISO_MOUSE_MIDDLE_DRAG: "Mid drag"
++  STR_FPS_ISO_MOUSE_WHEEL: "Wheel"
 +  STR_FPS_PSI_HINT: "Pick the creature on the map"
 +  STR_FPS_VIEW_MODEL: "Weapon in hand"
 +  STR_FPS_VIEW_MODEL_DESC: "Shows the weapon in the soldier's hands (not with the classic HUD)."
@@ -117110,10 +117128,10 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..681dd440b
+index 000000000..2d8004a12
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
-@@ -0,0 +1,1388 @@
+@@ -0,0 +1,1420 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -117898,6 +117916,19 @@ index 000000000..681dd440b
 + * work in 3D. Which option each row shows is noted (see getEntry). Any key waiting to be rebound
 + * is forgotten.
 + */
++namespace
++{
++/// 3DIso's free camera's mouse controls, under 3DIso's keys (the owner's word): what each does, information only, as the
++/// mouse's buttons are no keys to choose; each row's name, its control and its description (the name with _DESC). A row's
++/// mark in _rowOptions is -2 less its number here (see OptionsFirstPersonState::updateList).
++const char *const IsoMouseRows[][2] = {
++	{ "STR_FPS_ISO_MOUSE_TURN", "STR_FPS_ISO_MOUSE_RIGHT_DRAG" },
++	{ "STR_FPS_ISO_MOUSE_MOVE", "STR_FPS_ISO_MOUSE_MIDDLE_DRAG" },
++	{ "STR_FPS_ISO_MOUSE_ZOOM", "STR_FPS_ISO_MOUSE_WHEEL" },
++};
++const int IsoMouseRowCount = (int)(sizeof(IsoMouseRows) / sizeof(IsoMouseRows[0]));
++}
++
 +void OptionsFirstPersonState::updateList()
 +{
 +	_lstOptions->clearList();
@@ -117908,9 +117939,20 @@ index 000000000..681dd440b
 +	std::vector<std::pair<size_t, std::string>> keyHeadings = { { _ownKeys, "STR_FPS_GAME_KEYS" } }, none;
 +	if (_isoKeys < _ownKeys) keyHeadings.insert(keyHeadings.begin(), { _isoKeys, "STR_FPS_SECTION_ISO" });
 +	const std::vector<std::pair<size_t, std::string>> &headings = _owner == _btnAdvanced ? _settingHeadings : _owner == _btnControlsList ? keyHeadings : none;
++	// (the free camera's mouse after 3DIso's keys, in the headings' colour: shown, not chosen; see IsoMouseRows)
++	auto isoMouseRows = [&]() {
++		if (_owner != _btnControlsList || _isoKeys >= _ownKeys) return;
++		for (int mouseRow = 0; mouseRow < IsoMouseRowCount; ++mouseRow)
++		{
++			_lstOptions->addRow(2, tr(IsoMouseRows[mouseRow][0]).c_str(), tr(IsoMouseRows[mouseRow][1]).c_str());
++			_lstOptions->setCellColor(_lstOptions->getLastRowIndex(), 1, _lstOptions->getSecondaryColor());
++			_rowOptions.push_back(-2 - mouseRow);
++		}
++	};
 +	for (size_t optionIndex = 0; optionIndex < shown.size(); ++optionIndex)
 +	{
 +		const OptionInfo &option = shown[optionIndex];
++		if (optionIndex == _ownKeys) isoMouseRows();
 +		// A heading over the options from here on.
 +		for (const auto &heading : headings)
 +		{
@@ -117925,6 +117967,7 @@ index 000000000..681dd440b
 +		_lstOptions->addRow(2, label(option).c_str(), valueText(option).c_str());
 +		_rowOptions.push_back((int)optionIndex);
 +	}
++	if (shown.size() == _ownKeys) isoMouseRows(); // (no game keys after them)
 +	// (OPENXCOM3D_OPTION_ROWS=file: the rows just listed are written there, a line each: the option's id, or "-" for
 +	// a heading, and the line of the list the row starts on (a long name takes two). For the tests, which find a
 +	// setting's row by its id whatever the order and the wording: tools/testing/optid.py.)
@@ -118457,6 +118500,13 @@ index 000000000..681dd440b
 +	bool isKey = false;
 +	const OptionInfo *option = getEntry(_lstOptions->getSelectedRow(), &isKey);
 +	std::string tooltip;
++	// (a row of the free camera's mouse: its own description, see IsoMouseRows)
++	const int hoveredRow = (int)_lstOptions->getSelectedRow();
++	const int mouseRow = hoveredRow >= 0 && hoveredRow < (int)_rowOptions.size() ? -2 - _rowOptions[hoveredRow] : -1;
++	if (!option && mouseRow >= 0 && mouseRow < IsoMouseRowCount)
++	{
++		tooltip = tr(std::string(IsoMouseRows[mouseRow][0]) + "_DESC");
++	}
 +	if (option)
 +	{
 +		const std::string gameKeyLabel = gameKeyName(option->id());

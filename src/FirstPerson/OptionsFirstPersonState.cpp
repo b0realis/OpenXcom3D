@@ -782,6 +782,19 @@ std::string OptionsFirstPersonState::valueText(const OptionInfo &option) const
  * work in 3D. Which option each row shows is noted (see getEntry). Any key waiting to be rebound
  * is forgotten.
  */
+namespace
+{
+/// 3DIso's free camera's mouse controls, under 3DIso's keys (the owner's word): what each does, information only, as the
+/// mouse's buttons are no keys to choose; each row's name, its control and its description (the name with _DESC). A row's
+/// mark in _rowOptions is -2 less its number here (see OptionsFirstPersonState::updateList).
+const char *const IsoMouseRows[][2] = {
+	{ "STR_FPS_ISO_MOUSE_TURN", "STR_FPS_ISO_MOUSE_RIGHT_DRAG" },
+	{ "STR_FPS_ISO_MOUSE_MOVE", "STR_FPS_ISO_MOUSE_MIDDLE_DRAG" },
+	{ "STR_FPS_ISO_MOUSE_ZOOM", "STR_FPS_ISO_MOUSE_WHEEL" },
+};
+const int IsoMouseRowCount = (int)(sizeof(IsoMouseRows) / sizeof(IsoMouseRows[0]));
+}
+
 void OptionsFirstPersonState::updateList()
 {
 	_lstOptions->clearList();
@@ -792,9 +805,20 @@ void OptionsFirstPersonState::updateList()
 	std::vector<std::pair<size_t, std::string>> keyHeadings = { { _ownKeys, "STR_FPS_GAME_KEYS" } }, none;
 	if (_isoKeys < _ownKeys) keyHeadings.insert(keyHeadings.begin(), { _isoKeys, "STR_FPS_SECTION_ISO" });
 	const std::vector<std::pair<size_t, std::string>> &headings = _owner == _btnAdvanced ? _settingHeadings : _owner == _btnControlsList ? keyHeadings : none;
+	// (the free camera's mouse after 3DIso's keys, in the headings' colour: shown, not chosen; see IsoMouseRows)
+	auto isoMouseRows = [&]() {
+		if (_owner != _btnControlsList || _isoKeys >= _ownKeys) return;
+		for (int mouseRow = 0; mouseRow < IsoMouseRowCount; ++mouseRow)
+		{
+			_lstOptions->addRow(2, tr(IsoMouseRows[mouseRow][0]).c_str(), tr(IsoMouseRows[mouseRow][1]).c_str());
+			_lstOptions->setCellColor(_lstOptions->getLastRowIndex(), 1, _lstOptions->getSecondaryColor());
+			_rowOptions.push_back(-2 - mouseRow);
+		}
+	};
 	for (size_t optionIndex = 0; optionIndex < shown.size(); ++optionIndex)
 	{
 		const OptionInfo &option = shown[optionIndex];
+		if (optionIndex == _ownKeys) isoMouseRows();
 		// A heading over the options from here on.
 		for (const auto &heading : headings)
 		{
@@ -809,6 +833,7 @@ void OptionsFirstPersonState::updateList()
 		_lstOptions->addRow(2, label(option).c_str(), valueText(option).c_str());
 		_rowOptions.push_back((int)optionIndex);
 	}
+	if (shown.size() == _ownKeys) isoMouseRows(); // (no game keys after them)
 	// (OPENXCOM3D_OPTION_ROWS=file: the rows just listed are written there, a line each: the option's id, or "-" for
 	// a heading, and the line of the list the row starts on (a long name takes two). For the tests, which find a
 	// setting's row by its id whatever the order and the wording: tools/testing/optid.py.)
@@ -1341,6 +1366,13 @@ void OptionsFirstPersonState::lstOptionsMouseOver(Action *)
 	bool isKey = false;
 	const OptionInfo *option = getEntry(_lstOptions->getSelectedRow(), &isKey);
 	std::string tooltip;
+	// (a row of the free camera's mouse: its own description, see IsoMouseRows)
+	const int hoveredRow = (int)_lstOptions->getSelectedRow();
+	const int mouseRow = hoveredRow >= 0 && hoveredRow < (int)_rowOptions.size() ? -2 - _rowOptions[hoveredRow] : -1;
+	if (!option && mouseRow >= 0 && mouseRow < IsoMouseRowCount)
+	{
+		tooltip = tr(std::string(IsoMouseRows[mouseRow][0]) + "_DESC");
+	}
 	if (option)
 	{
 		const std::string gameKeyLabel = gameKeyName(option->id());
