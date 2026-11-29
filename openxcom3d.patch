@@ -24916,7 +24916,7 @@ index 57d80d5af..b64d9dabb 100644
  	static void stop();
  	/// Plays the sound repeatedly.
 diff --git a/src/Engine/State.cpp b/src/Engine/State.cpp
-index fb85c53..fac934a 100644
+index fb85c53..4dd99de 100644
 --- a/src/Engine/State.cpp
 +++ b/src/Engine/State.cpp
 @@ -167,6 +167,14 @@ void State::preAdd(Surface *surface)
@@ -24927,7 +24927,7 @@ index fb85c53..fac934a 100644
 +{
 +	for (auto surface : _surfaces)
 +		if (auto text = dynamic_cast<TextEdit*>(surface))
-+			if (text->getVisible() && text->isFocused()) return text;
++			if (text->acceptsControllerInput()) return text;
 +	return nullptr;
 +}
 +
@@ -29952,10 +29952,10 @@ index 000000000..64df06a0f
 +}
 diff --git a/src/FirstPerson/FirstPersonController.cpp b/src/FirstPerson/FirstPersonController.cpp
 new file mode 100644
-index 0000000..58c4d8a
+index 0000000..8930af9
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonController.cpp
-@@ -0,0 +1,271 @@
+@@ -0,0 +1,278 @@
 +#include <SDL.h>
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
 +// GPL-3.0-or-later. SDL2 GameController input, also in the SDL 1.2 engine.
@@ -30132,6 +30132,13 @@ index 0000000..58c4d8a
 +void controllerPhysicalEvent(const SDL_Event &event)
 +{
 +    if (event.type == SDL_KEYDOWN || event.type == SDL_MOUSEBUTTONDOWN) usingPad = false;
++    // Game::run may stop calling controllerFrame completely while paused in the background.
++    // Clear here too, so returning with a stick/trigger held still requires a neutral pad.
++    if (event.type == SDL_ACTIVEEVENT && !event.active.gain &&
++        (event.active.state & (SDL_APPINPUTFOCUS | SDL_APPACTIVE)))
++    {
++        analog.fill(0); heldButtons.fill(false); armed = usingPad = false;
++    }
 +}
 +
 +void controllerFrame(Game *game, State *state)
@@ -30211,7 +30218,7 @@ index 0000000..58c4d8a
 +    else if (pressed(PadX) && capture) tap(game, state, Options::keyBattleReload);
 +    else if (pressed(PadB)) tap(game, state, capture ? Options::keyBattleKneel : SDLK_ESCAPE);
 +    else if (pressed(PadL3) && capture) tap(game, state, Options::keyFpsJump);
-+    else if (pressed(PadLB) && battle) tap(game, state, Options::keyBattlePrevUnit);
++    else if (pressed(PadLB) && battle) static_cast<BattlescapeState*>(state)->btnPrevSoldierClick(nullptr); // OXCE leaves its keyboard binding empty by default.
 +    else if (pressed(PadRB) && battle) tap(game, state, Options::keyBattleNextUnit);
 +    else if (pressed(PadUp) && battle) tap(game, state, capture ? Options::keyFpsUp : Options::keyBattleLevelUp);
 +    else if (pressed(PadDown) && battle) tap(game, state, capture ? Options::keyFpsDown : Options::keyBattleLevelDown);
@@ -121707,14 +121714,15 @@ index 8d2201e..8e4ec33 100644
  {
  	_value = Unicode::convUtf8ToUtf32(text);
 diff --git a/src/Interface/TextEdit.h b/src/Interface/TextEdit.h
-index 1cef662..1b2d69b 100644
+index 1cef662..f9e7d57 100644
 --- a/src/Interface/TextEdit.h
 +++ b/src/Interface/TextEdit.h
-@@ -79,6 +79,9 @@ public:
+@@ -79,6 +79,10 @@ public:
  	void setAlign(TextHAlign align);
  	/// Sets the text edit's vertical alignment.
  	void setVerticalAlign(TextVAlign valign);
 +	TextEditConstraint getConstraint() const { return _textEditConstraint; }
++	bool acceptsControllerInput() const { return _visible && !_hidden && _isFocused; }
 +	/// Validates a keyboard draft against this field; optionally applies it and notifies its owner.
 +	bool acceptControllerText(const std::string &text, bool apply);
  	/// Sets the text edit constraint.

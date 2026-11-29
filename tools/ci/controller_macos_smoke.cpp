@@ -67,10 +67,13 @@ int main(int argc,char **argv){try{
  axis(joy,4,-32768);axis(joy,5,-32768);tick();tick();
  button(joy,PadA,1);tick();require(state->clicks==1,"A sends one click");tick();require(state->clicks==1,"held A does not repeat clicks");button(joy,PadA,0);tick();
  state->capture=true;axis(joy,0,24000);tick();require(controllerAxis(0)==0,"mode transition suppresses held stick");axis(joy,0,0);tick();axis(joy,0,24000);tick();require(controllerAxis(0)>.5,"left stick supplies analog movement");
+ SDL_Event lost={};lost.type=SDL_ACTIVEEVENT;lost.active.state=SDL_APPINPUTFOCUS;lost.active.gain=0;controllerPhysicalEvent(lost);require(controllerAxis(0)==0,"focus-loss event clears input even while game is paused");tick();require(controllerAxis(0)==0,"returning focus waits for a neutral pad");axis(joy,0,0);tick();axis(joy,0,24000);tick();
  Options::fpsController=false;tick();require(controllerAxis(0)==0,"disabling gamepads clears movement");Options::fpsController=true;tick();require(controllerAxis(0)==0,"reenabling waits for neutral");axis(joy,0,0);tick();
- state->capture=false;tick();tick();state->field->setFocus(true);button(joy,PadA,1);tick();
+ state->capture=false;tick();tick();state->field->setFocus(true);state->field->setHidden(true);require(!state->getFocusedTextEdit(),"hidden text field cannot open keyboard");state->field->setHidden(false);button(joy,PadA,1);tick();
  auto keyboard=dynamic_cast<ControllerKeyboardState*>(top());require(keyboard,"focused text opens controller keyboard");initTop();button(joy,PadA,0);tick();tick();
  game.getScreen()->clear();keyboard->blit();game.getScreen()->flip();game.getScreen()->screenshot("keyboard.png");
+ auto pressPad=[&](int b){button(joy,b,1);tick();button(joy,b,0);tick();};
+ pressPad(PadDown);require(keyboard->*member(Selected{})==10,"D-pad selects next keyboard row");pressPad(PadY);pressPad(PadA);require((keyboard->*member(Edit{}))->getText()=="AquanautQ","Shift types an uppercase letter");pressPad(PadX);require((keyboard->*member(Edit{}))->getText()=="Aquanaut","erase removes draft character");pressPad(PadY);pressPad(PadUp);
  button(joy,PadA,1);tick();button(joy,PadA,0);tick();require((keyboard->*member(Edit{}))->getText()=="Aquanaut1","keyboard inserts selected character");
  button(joy,PadStart,1);tick();require(top()==state&&state->field->getText()=="Aquanaut1"&&state->changes==1&&state->entered==1&&state->returned==1,"Done applies once through the field callback");initTop();button(joy,PadStart,0);tick();tick();
  state->field->setFocus(true);button(joy,PadA,1);tick();keyboard=dynamic_cast<ControllerKeyboardState*>(top());require(keyboard,"keyboard can reopen");initTop();button(joy,PadA,0);tick();tick();
@@ -88,7 +91,7 @@ int main(int argc,char **argv){try{
  auto *bs=new BattlescapeState;game.setState(bs);battle->setBattleState(bs);initTop();
  auto *mode=bs->*member(Mode{});
  device=attach(1,6,15,0);joy=open(device);axis(joy,4,-32768);axis(joy,5,-32768);
- tick();tick();bs->think();const double oldTurn=mode->*member(Turn{});button(joy,PadLeft,1);tick();bs->think();
+ tick();tick();bs->think();auto selectedUnit=battle->getSelectedUnit();button(joy,PadLB,1);tick();bs->think();require(battle->getSelectedUnit()!=selectedUnit,"left shoulder selects previous soldier without a keyboard binding");button(joy,PadLB,0);tick();bs->think();const double oldTurn=mode->*member(Turn{});button(joy,PadLeft,1);tick();bs->think();
  require(mode->*member(Turn{})==oldTurn+90,"3DIso D-pad matches left HUD arrow");button(joy,PadLeft,0);tick();bs->think();
  button(joy,PadBack,1);tick();bs->think();require(mode->isActive(),"Back switches actual battle into first person");button(joy,PadBack,0);tick();tick();
  button(joy,PadR3,1);tick();bs->think();require(!bs->wantsMouseCapture(),"R3 releases first-person pointer");button(joy,PadR3,0);tick();tick();

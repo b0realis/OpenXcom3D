@@ -26,7 +26,7 @@ Xbox names are followed by their PS4 equivalents. Position is the same on both c
 | D-pad up/down | View level above/below in battle; fine pointer movement in menus | Climb / descend |
 | D-pad left/right | Rotate 3DIso like its HUD arrows; fine pointer movement in menus | Left/right hand action menu |
 
-In a first-person popup the sticks control the pointer again. Use the pointer to reach the remaining HUD commands, including end turn, minimap, fire modes, 3DIso FREE camera and view reset. Common shortcuts follow your configured keyboard bindings; clearing a binding also disables its controller shortcut. Rotation and analog movement/look are direct camera inputs.
+In a first-person popup the sticks control the pointer again. Use the pointer to reach the remaining HUD commands, including end turn, minimap, fire modes, 3DIso FREE camera and view reset. Most shortcuts follow your configured keyboard bindings; clearing a binding also disables its controller shortcut. Rotation and analog movement/look are direct camera inputs.
 
 **Options → 3D VIEW** has a Controller support switch in Basic. Advanced → Controller also has a radial deadzone (18% by default), pointer speed, look speed and a separate invert-look option. Pointer speed scales with the game's UI, including Retina and Display-resolution 3DIso.
 

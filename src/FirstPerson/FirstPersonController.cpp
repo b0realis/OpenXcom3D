@@ -174,6 +174,13 @@ void closeControllers()
 void controllerPhysicalEvent(const SDL_Event &event)
 {
     if (event.type == SDL_KEYDOWN || event.type == SDL_MOUSEBUTTONDOWN) usingPad = false;
+    // Game::run may stop calling controllerFrame completely while paused in the background.
+    // Clear here too, so returning with a stick/trigger held still requires a neutral pad.
+    if (event.type == SDL_ACTIVEEVENT && !event.active.gain &&
+        (event.active.state & (SDL_APPINPUTFOCUS | SDL_APPACTIVE)))
+    {
+        analog.fill(0); heldButtons.fill(false); armed = usingPad = false;
+    }
 }
 
 void controllerFrame(Game *game, State *state)
@@ -253,7 +260,7 @@ void controllerFrame(Game *game, State *state)
     else if (pressed(PadX) && capture) tap(game, state, Options::keyBattleReload);
     else if (pressed(PadB)) tap(game, state, capture ? Options::keyBattleKneel : SDLK_ESCAPE);
     else if (pressed(PadL3) && capture) tap(game, state, Options::keyFpsJump);
-    else if (pressed(PadLB) && battle) tap(game, state, Options::keyBattlePrevUnit);
+    else if (pressed(PadLB) && battle) static_cast<BattlescapeState*>(state)->btnPrevSoldierClick(nullptr); // OXCE leaves its keyboard binding empty by default.
     else if (pressed(PadRB) && battle) tap(game, state, Options::keyBattleNextUnit);
     else if (pressed(PadUp) && battle) tap(game, state, capture ? Options::keyFpsUp : Options::keyBattleLevelUp);
     else if (pressed(PadDown) && battle) tap(game, state, capture ? Options::keyFpsDown : Options::keyBattleLevelDown);
