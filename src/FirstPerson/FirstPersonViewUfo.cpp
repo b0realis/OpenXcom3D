@@ -303,19 +303,21 @@ void FirstPersonView::recolorCoveredJoints(VoxelModel &model, const MapData *map
 }
 
 /**
- * Our own craft's parts carved to what the art shows of them (the owner: "Pointy nose of the sky-ranger?"). A part's voxel
- * shapes are blocks, and the art draws the craft's real outline over them: the Skyranger's nose tapered and rounded, its
- * blocks a box. Each part is seen two ways: from the map's own side, its art as drawn, and across the craft's mirror line,
- * where the hidden half's art is the shown half seen from the other side (south-west for the Skyranger), a craft being its
- * own mirror image (see buildCraftCopies). A voxel goes where either way sees the ground through it: where its pixel, on the
- * map's picture of the craft, is drawn by nothing of the craft or only by parts drawn before it (behind it). Where a part
- * drawn after it covers the pixel nothing is known, and the voxel stays (the hull's joints, a cockpit behind the nose). From
- * the map's own angle the craft then shows its art as ever, the copied half too, which no longer sticks out past the art's
- * outline. Where the two disagree (a line of voxels whose pixel the part's own art draws, every one of them seen through
- * across the line: the art isn't quite symmetric), the part keeps that line, and its mirror image in the copied half loses
- * it: each half then shows its own art. A part used anywhere on the map off our craft keeps its blocks; one used on several
- * tiles of it loses what every use sees through. Floors and plates stay as they are. Only the look changes: the game's
- * shots and sight use its voxel shapes.
+ * Our own craft's nose carved to what the art shows of it (the owner: "Pointy nose of the sky-ranger?"; then, with the whole
+ * craft carved its inside was lost: "Keep the previous version just with the new nose!"). A part's voxel shapes are blocks,
+ * and the art draws the craft's real outline over them: the Skyranger's nose tapered and rounded, its blocks a box. The nose
+ * is the craft's end past its inside that closes the inside (see below); only its parts are carved, the rest stays as ever.
+ * Each part is seen two ways: from the map's own side, its art as drawn, and across the craft's mirror line, where the hidden
+ * half's art is the shown half seen from the other side (south-west for the Skyranger), a craft being its own mirror image
+ * (see buildCraftCopies). A voxel goes where either way sees the ground through it: where its pixel, on the map's picture of
+ * the craft, is drawn by nothing of the craft or only by parts drawn before it (behind it). Where a part drawn after it
+ * covers the pixel nothing is known, and the voxel stays (the hull's joints, a cockpit behind the nose). From the map's own
+ * angle the craft then shows its art as ever, the copied half too, which no longer sticks out past the art's outline. Where
+ * the two disagree (a line of voxels whose pixel the part's own art draws, every one of them seen through across the line:
+ * the art isn't quite symmetric), the part keeps that line, and its mirror image in the copied half loses it: each half then
+ * shows its own art. A part used anywhere on the map off our craft's nose keeps its blocks; one used on several tiles of the
+ * nose loses what every use sees through. Floors and plates stay as they are. Only the look changes: the game's shots and
+ * sight use its voxel shapes.
  * @return Per part that loses voxels (and keeps some): which ones go, at (z * 16 + y) * 16 + x [0], and which ones its
  *         mirror image in the copied half loses [1] (left empty when the same).
  */
@@ -323,7 +325,9 @@ std::unordered_map<const MapData*, std::array<std::vector<bool>, 2>> FirstPerson
 {
 	std::unordered_map<const MapData*, std::array<std::vector<bool>, 2>> carves;
 	const int mapSizeX = _save->getMapSizeX(), mapSizeY = _save->getMapSizeY(), tileCount = _save->getMapSizeXYZ();
-	if (_mirrors.empty() || (int)_mirrorOfTile.size() < tileCount) return carves;
+	// (OXC3D_NOCRAFTCARVE: none, the craft's blocks as they were, for comparing)
+	static const bool noCarves = getenv("OXC3D_NOCRAFTCARVE") && *getenv("OXC3D_NOCRAFTCARVE");
+	if (noCarves || _mirrors.empty() || (int)_mirrorOfTile.size() < tileCount) return carves;
 	auto craftPart = [this](const MapData *part) { return part && part->getDataset() && _craftDataSets.count(part->getDataset()->getName()); };
 	auto artOf = [](const MapData *part) -> Surface* {
 		SurfaceSet *art = part->getDataset()->getSurfaceset();
@@ -350,6 +354,42 @@ std::unordered_map<const MapData*, std::array<std::vector<bool>, 2>> FirstPerson
 		{
 			if (_mirrorOfTile[index] == craftId) tiles.push_back(index);
 		}
+		// The mirror line, where the craft's copied half is drawn (see buildCraftCopies): on the tiles' grid.
+		const int axis = mirror.symmetric[0] ? 0 : mirror.symmetric[1] ? 1 : -1;
+		const bool mirrored = axis >= 0 && mirror.sum[axis] % 16 == 15;
+		// Its nose (the owner: "Keep the previous version just with the new nose!"): its tiles past the end of its inside (its
+		// own floors with nothing standing on them: the troop bay) along its length, at the end that closes the inside; the
+		// other end is its way out (the Skyranger's ramp). Only the nose is carved: the rest keeps its blocks as ever.
+		const int along = mirrored ? 1 - axis : (mirror.size[0] >= mirror.size[1] ? 0 : 1);
+		auto alongOf = [&](int index) { return along == 0 ? index % mapSizeX : (index / mapSizeX) % mapSizeY; };
+		int insideLow = INT_MAX, insideHigh = INT_MIN;
+		std::vector<int> insideTiles;
+		for (const int index : tiles)
+		{
+			const Tile *tile = _save->getTile(index);
+			if (!craftPart(tile->getMapData(O_FLOOR)) || tile->getMapData(O_OBJECT)) continue;
+			insideLow = std::min(insideLow, alongOf(index));
+			insideHigh = std::max(insideHigh, alongOf(index));
+			insideTiles.push_back(index);
+		}
+		auto closedPast = [&](int step) // (how many of the inside's tiles have a thing of the craft standing just past its end that way)
+		{
+			int closed = 0;
+			for (const int index : insideTiles)
+			{
+				if (alongOf(index) != (step > 0 ? insideHigh : insideLow)) continue;
+				const int next = index + step * (along == 0 ? 1 : mapSizeX);
+				const int nextAlong = alongOf(index) + step;
+				if (nextAlong < 0 || nextAlong >= (along == 0 ? mapSizeX : mapSizeY) || _mirrorOfTile[next] != craftId) continue;
+				closed += _save->getTile(next)->getMapData(O_OBJECT) ? 1 : 0;
+			}
+			return closed;
+		};
+		const int closedLow = insideTiles.empty() ? 0 : closedPast(-1), closedHigh = insideTiles.empty() ? 0 : closedPast(1);
+		auto inNose = [&](int index)
+		{
+			return closedHigh > closedLow ? alongOf(index) > insideHigh : closedLow > closedHigh ? alongOf(index) < insideLow : false;
+		};
 		// Where a tile goes on the map's picture: its sprite's top left corner when its part lies level (yOffset 0).
 		auto screenOf = [&](int index, int &screenX, int &screenY)
 		{
@@ -402,18 +442,17 @@ std::unordered_map<const MapData*, std::array<std::vector<bool>, 2>> FirstPerson
 			}
 			return true;
 		};
-		// The mirror line, where the craft's copied half is drawn (see buildCraftCopies): on the tiles' grid.
-		const int axis = mirror.symmetric[0] ? 0 : mirror.symmetric[1] ? 1 : -1;
-		const bool mirrored = axis >= 0 && mirror.sum[axis] % 16 == 15;
 		for (const int index : tiles)
 		{
 			const Tile *tile = _save->getTile(index);
 			const int tileX = index % mapSizeX, tileY = (index / mapSizeX) % mapSizeY, tileZ = index / (mapSizeX * mapSizeY);
+			const bool nose = inNose(index);
 			for (int part = 0; part < 4; ++part)
 			{
 				const MapData *mapData = tile->getMapData((TilePart)part);
 				if (!craftPart(mapData) || mapData->isDoor() || mapData->isUFODoor()) continue;
 				auto &partSeen = seen[mapData];
+				if (!nose) partSeen.first = -1; // (a part used off the nose keeps its blocks)
 				if (partSeen.first < 0) continue;
 				const VoxelModel *model = getModel(mapData, getFrames(mapData).sprite[0], false);
 				if (model->empty || model->max[2] <= 3) continue;
@@ -523,7 +562,7 @@ void FirstPersonView::findUfos()
 
 	// X-COM's own craft: their parts get steady models too (no lights), so a craft's stepped hull is shaded by the direction of
 	// the surface round each voxel, as a UFO's, instead of in stripes, whatever the UFO lights option (see
-	// Frames::steadyAlways), carved to what the art shows of them (see craftCarves). Doors keep their own models (they swing),
+	// Frames::steadyAlways), the nose carved to what the art shows of it (see craftCarves). Doors keep their own models (they swing),
 	// and a part that animates or has lights plays its frames as anywhere else.
 	if (!_sharedModelsOwner && !_craftDataSets.empty())
 	{
@@ -615,7 +654,7 @@ void FirstPersonView::findUfos()
 		}
 		if (craftModelCount)
 		{
-			Log(LOG_INFO) << "OpenXcom3D: " << craftModelCount << " steady craft models, " << carves.size() << " carved to their art";
+			Log(LOG_INFO) << "OpenXcom3D: " << craftModelCount << " steady craft models, " << carves.size() << " of the nose carved to their art";
 		}
 	}
 
