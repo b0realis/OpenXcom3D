@@ -654,6 +654,19 @@ void FirstPersonView::noteDrawTime(double milliseconds)
 }
 
 /**
+ * Where a 3DIso frame's pictures are read back into (see startCardFrame): the view's picture, depth buffer, glow mask, the
+ * card's findings for the map's keys and the picture in full colour; and the view's size. A frame started on the card is read
+ * back only into the buffers it was started with: one the view has made anew meanwhile (a new size) never gets it.
+ */
+std::array<uintptr_t, 7> FirstPersonView::cardBuffers() const
+{
+	const size_t pixels = (size_t)getWidth() * getHeight();
+	return { (uintptr_t)const_cast<FirstPersonView*>(this)->getRaw(0, 0), (uintptr_t)_depthBuffer.data(), (uintptr_t)_glowMask.data(),
+		_isoCardResults.size() == pixels ? (uintptr_t)_isoCardResults.data() : 0, _isoFull.size() == pixels ? (uintptr_t)_isoFull.data() : 0,
+		(uintptr_t)getWidth(), (uintptr_t)getHeight() };
+}
+
+/**
  * Casts this frame's rays on the graphics card (setting "Renderer": GPU), into the view's own
  * picture, depth buffer and glow mask.
  * @return False where the card can't be had or failed: the caller casts them on the CPU.
@@ -667,6 +680,12 @@ bool FirstPersonView::gpuCastAllRays()
 		return false;
 	}
 	static const bool timed = getenv("OPENXCOM3D_GPU_TIMING") != nullptr;
+	if (_cardStarted && cardBuffers() != _cardBuffers)
+	{
+		// (started into buffers the view has made anew since, a frame or more ago: forgotten, this frame cast in one go below)
+		gpu->dropPendingRead();
+		_cardStarted = false;
+	}
 	if (_cardStarted)
 	{
 		// A 3DIso frame started ahead (see startCardFrame): its pictures back now, the card done with them meanwhile, or
@@ -779,6 +798,7 @@ bool FirstPersonView::gpuCastAllRays()
 	if (output.deferRead)
 	{
 		_cardStarted = true;
+		_cardBuffers = cardBuffers();
 		_cardIsoFull = isoFull;
 		_cardSendMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - castBegan).count();
 		_cardUpload = timing.upload;

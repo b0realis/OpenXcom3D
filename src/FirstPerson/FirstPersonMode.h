@@ -1324,6 +1324,8 @@ private:
 	void updateMapCamera();
 	/// 3DIso (research, env OXC3D_ISO3D): the isometric map drawn by the 3D view, in the map's place (see updateIsoView).
 	FirstPersonView *_isoView = nullptr;
+	bool _isoPipelined = false;             // its picture last frame was its frame started on the card ahead, at this size: one frame on from now (see blit)
+	int _isoPipeSize[2] = { 0, 0 };
 	double _isoZoom = 1.0, _isoZoomTarget = 1.0; // 3DIso's zoom (extra "display"), and where it's going
 	Uint32 _isoZoomTick = 0;
 	double _isoTurnNow = 0.0, _isoTurnTarget = 0.0, _isoTurnFrom = 0.0; // 3DIso turned (extra "turn"), degrees: now, where it's going, where it set off

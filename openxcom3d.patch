@@ -41242,10 +41242,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..f7ba44881
+index 000000000..fadb4fe57
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5197 @@
+@@ -0,0 +1,5227 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -44934,9 +44934,32 @@ index 000000000..f7ba44881
 +	// 3DIso on the card: its rays sent first, the card drawing them while the map's overlays and the HUD are drawn here (the
 +	// owner's choice), the picture taken after: at the display's size after the HUD and our overlays (it is laid in under them
 +	// when the frame is shown), at the map's in its place (the HUD goes over it). The same picture as drawn in one go.
-+	// (OXC3D_ISO3D_NOAHEAD: drawn in one go, as before, for comparing)
++	// One frame on (the owner: "Go on with both!", the card's frame while the CPU shows the last): the picture shown is the
++	// frame started on the card in the screen's last frame, drawn since (see updateIsoView, or just below when no game step
++	// came between), and this frame's goes to the card meanwhile, through the flip and the next game step: the card's
++	// drawing no longer waited for. The world shows a frame late, the map's overlays with it (drawn with that frame's), the
++	// HUD and the mouse as ever. The first frame (or the first at a new size) is drawn as before.
++	// (OXC3D_ISO3D_NOAHEAD: drawn in one go, as before, for comparing; OXC3D_ISO3D_NOPIPE: started ahead, taken in the same frame)
 +	static const bool noAhead = getenv("OXC3D_ISO3D_NOAHEAD") && *getenv("OXC3D_ISO3D_NOAHEAD");
++	static const bool noPipe = getenv("OXC3D_ISO3D_NOPIPE") && *getenv("OXC3D_ISO3D_NOPIPE");
++	if (_isoView && _isoView->cardFramePending()) _isoView->finishCardFrame();
++	const bool isoPipelined = !noPipe && _isoPipelined && _isoView && _isoPipeSize[0] == _isoView->getWidth() && _isoPipeSize[1] == _isoView->getHeight();
++	if (!noAhead && (isoPresented || isoMapSized))
++	{
++		// (the other views on the card drawn first, the map camera's: drawn after the frame is sent, they'd wait for it)
++		for (FirstPersonView *other : { _mapCamera, _soldierCam, _preview })
++		{
++			if (other && other->shown()) other->drawIfAsked();
++		}
++	}
 +	const bool isoAhead = !noAhead && (isoPresented || isoMapSized) && _isoView->startCardFrame();
++	const bool isoShowLast = isoAhead && isoPipelined;
++	_isoPipelined = isoAhead;
++	if (isoAhead)
++	{
++		_isoPipeSize[0] = _isoView->getWidth();
++		_isoPipeSize[1] = _isoView->getHeight();
++	}
 +	for (Surface *surface : _state->_surfaces)
 +	{
 +		if (surface == _isoView)
@@ -44946,7 +44969,11 @@ index 000000000..f7ba44881
 +				_isoView->drawIfAsked();
 +				FirstPerson::presentView(_isoView, _isoView->isoFullColours());
 +			}
-+			else if (isoMapSized && !isoPresented) surface->blit(screen);
++			else if (isoMapSized && !isoPresented)
++			{
++				if (isoShowLast) _isoView->blitPicture(screen);
++				else surface->blit(screen);
++			}
 +			continue;
 +		}
 +		if (_isoHudSlide > 0.0 && !_ownSurfaces.count(surface) && surface != _state->_map && !full3D)
@@ -44974,7 +45001,7 @@ index 000000000..f7ba44881
 +	drawOverlays(screen, false, composing);
 +	if (isoAhead && isoPresented)
 +	{
-+		_isoView->drawIfAsked();
++		if (!isoShowLast) _isoView->drawIfAsked();
 +		FirstPerson::presentView(_isoView, _isoView->isoFullColours());
 +	}
 +	if (shellDrawsEyes)
@@ -45328,6 +45355,9 @@ index 000000000..f7ba44881
 + */
 +void FirstPersonMode::updateIsoView()
 +{
++	// (a 3DIso frame the card has drawn since the screen's last frame, see blit: drawn now, with the camera it was started with,
++	// before the camera moves on; the screen's next frame shows it)
++	if (_isoView && _isoView->cardFramePending()) _isoView->finishCardFrame();
 +	static const char *startMode = getenv("OXC3D_ISO3D");
 +	static const char *dumpFolder = getenv("OXC3D_ISO3D_DUMP");
 +	// (the setting "3DIso", or a test's OXC3D_ISO3D: its starting mode, 1 3DIso, 0 the map; the key "3DIso or map" switches)
@@ -46445,10 +46475,10 @@ index 000000000..f7ba44881
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..4b640c554
+index 000000000..fc0a76303
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1792 @@
+@@ -0,0 +1,1794 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -47775,6 +47805,8 @@ index 000000000..4b640c554
 +	void updateMapCamera();
 +	/// 3DIso (research, env OXC3D_ISO3D): the isometric map drawn by the 3D view, in the map's place (see updateIsoView).
 +	FirstPersonView *_isoView = nullptr;
++	bool _isoPipelined = false;             // its picture last frame was its frame started on the card ahead, at this size: one frame on from now (see blit)
++	int _isoPipeSize[2] = { 0, 0 };
 +	double _isoZoom = 1.0, _isoZoomTarget = 1.0; // 3DIso's zoom (extra "display"), and where it's going
 +	Uint32 _isoZoomTick = 0;
 +	double _isoTurnNow = 0.0, _isoTurnTarget = 0.0, _isoTurnFrom = 0.0; // 3DIso turned (extra "turn"), degrees: now, where it's going, where it set off
@@ -71734,10 +71766,10 @@ index 000000000..d43f8ffe8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..8b53bd4a8
+index 000000000..476b7631b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,1873 @@
+@@ -0,0 +1,1875 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -72654,6 +72686,8 @@ index 000000000..8b53bd4a8
 +				if (_isoFull[at] && row[x] != _isoPainted[at]) _isoFull[at] = 0;
 +			}
 +		}
++		// (finished: the screen's, until the next is; the next frame's go into the other, see isoFullColours)
++		_isoFullShown.swap(_isoFull);
 +	}
 +	isoLap(6); // (the background, the full colour's check, the extras' icons)
 +	if (isoTime && (_iso || _isoTurned) && ++isoFrames == 120)
@@ -73613,10 +73647,10 @@ index 000000000..8b53bd4a8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..b244c49e4
+index 000000000..ba8147998
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2249 @@
+@@ -0,0 +1,2259 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -73975,6 +74009,13 @@ index 000000000..b244c49e4
 +	/// follows (drawIfAsked) takes the picture from there. The CPU's map and HUD are drawn meanwhile (see FirstPersonMode::blit).
 +	/// @return Whether the rays are on their way (else the draw does all as ever).
 +	bool startCardFrame();
++	/// A 3DIso frame started on the card (startCardFrame) and not drawn yet.
++	bool cardFramePending() const { return _cardStarted; }
++	/// One frame on (see FirstPersonMode::blit): a 3DIso frame started on the card drawn now, with the camera it was started
++	/// with, its picture shown by the screen's next frame; what asked for a draw since still asks.
++	void finishCardFrame() { if (!_cardStarted) return; const bool asked = _redraw; draw(); _redraw = asked; }
++	/// The picture as it was drawn last onto a surface, not drawn anew (a 3DIso frame on its way on the card meanwhile).
++	void blitPicture(SDL_Surface *surface) { const bool asked = _redraw; _redraw = false; blit(surface); _redraw = asked; }
 +	/// Whether the view is shown at all (visible and not hidden), as blit has it.
 +	bool shown() const { return getVisible() && !_hidden; }
 +	/// Asks for the world in full colour too (setting "True colour"): the mode, for the view it lays into the display itself.
@@ -74127,7 +74168,7 @@ index 000000000..b244c49e4
 +	double isoViewX(double mapX) const { return getWidth() / 2.0 + (mapX - _isoShift[0] - isoMapWidth() / 2.0) * _isoZoomTotal; }
 +	double isoViewY(double mapY) const { return getHeight() / 2.0 + (mapY - _isoShift[1] - isoMapHeight() / 2.0) * _isoZoomTotal; }
 +	/// 3DIso's picture in full colour (extra "true colour"): a pixel's colour 0x00RRGGBB, 0 where the palette's is shown; null: none.
-+	const Uint32 *isoFullColours() const { return _iso && (_isoExtras & IsoExtraTrueColour) && _isoFull.size() == (size_t)getWidth() * getHeight() ? _isoFull.data() : nullptr; }
++	const Uint32 *isoFullColours() const { return _iso && (_isoExtras & IsoExtraTrueColour) && _isoFullShown.size() == (size_t)getWidth() * getHeight() ? _isoFullShown.data() : nullptr; }
 +	double isoZoom() const { return _isoZoomTotal; }
 +	/// 3DIso: its art drawn smooth (zoomed in, "Smooth sprites"): the map's items, smoke and fire are drawn here smooth too,
 +	/// not taken blocky from the map's overlay (with the 3D effects they're the 3D view's anyway).
@@ -74439,6 +74480,8 @@ index 000000000..b244c49e4
 +	// the sending, for the setting "Render scale" on Auto and the card's timing in the log)
 +	bool _cardStart = false, _frameBegun = false, _cardStarted = false, _cardIsoFull = false;
 +	double _cardSendMs = 0.0, _cardUpload = 0.0, _cardDraw = 0.0;
++	std::array<uintptr_t, 7> _cardBuffers = {}; // (where its pictures are read back into, as they were when it was started: the picture, depth, glow, the map's keys, full colour; the view's size)
++	std::array<uintptr_t, 7> cardBuffers() const; // (... and as they are now)
 +	// =====================================================================================
 +	// The battle, the camera and the frame (FirstPersonView.cpp)
 +	// =====================================================================================
@@ -74492,7 +74535,8 @@ index 000000000..b244c49e4
 +	int _isoLightCount = 0;
 +	std::vector<Uint8> _isoNearest;                     // ...the palette's colour nearest each colour (32 steps a channel), for the coloured light in the palette
 +	Uint32 _isoNearestOf = 0;                           // ...the palette it was made for (a sum of its colours)
-+	std::vector<Uint32> _isoFull;                       // ...its picture in full colour (see isoFullColours)
++	std::vector<Uint32> _isoFull;                       // ...its picture in full colour, as drawn (see isoFullColours)
++	std::vector<Uint32> _isoFullShown;                  // ...and as drawn last, finished, for the screen (the next frame's on its way on the card meanwhile)
 +	std::vector<Uint8> _isoPainted;                     // ...the colour the painter gave each pixel (one drawn over shows in the palette)
 +	int _isoMapSize[2] = { 0, 0 };                      // ...the map's canvas size (0: the view's own), see setIsoScale
 +	double _isoZoomTotal = 1.0;                         // ...view pixels to a map pixel
@@ -77861,10 +77905,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..36582cb4a
+index 000000000..c592662a3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1112 @@
+@@ -0,0 +1,1132 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -78521,6 +78565,19 @@ index 000000000..36582cb4a
 +}
 +
 +/**
++ * Where a 3DIso frame's pictures are read back into (see startCardFrame): the view's picture, depth buffer, glow mask, the
++ * card's findings for the map's keys and the picture in full colour; and the view's size. A frame started on the card is read
++ * back only into the buffers it was started with: one the view has made anew meanwhile (a new size) never gets it.
++ */
++std::array<uintptr_t, 7> FirstPersonView::cardBuffers() const
++{
++	const size_t pixels = (size_t)getWidth() * getHeight();
++	return { (uintptr_t)const_cast<FirstPersonView*>(this)->getRaw(0, 0), (uintptr_t)_depthBuffer.data(), (uintptr_t)_glowMask.data(),
++		_isoCardResults.size() == pixels ? (uintptr_t)_isoCardResults.data() : 0, _isoFull.size() == pixels ? (uintptr_t)_isoFull.data() : 0,
++		(uintptr_t)getWidth(), (uintptr_t)getHeight() };
++}
++
++/**
 + * Casts this frame's rays on the graphics card (setting "Renderer": GPU), into the view's own
 + * picture, depth buffer and glow mask.
 + * @return False where the card can't be had or failed: the caller casts them on the CPU.
@@ -78534,6 +78591,12 @@ index 000000000..36582cb4a
 +		return false;
 +	}
 +	static const bool timed = getenv("OPENXCOM3D_GPU_TIMING") != nullptr;
++	if (_cardStarted && cardBuffers() != _cardBuffers)
++	{
++		// (started into buffers the view has made anew since, a frame or more ago: forgotten, this frame cast in one go below)
++		gpu->dropPendingRead();
++		_cardStarted = false;
++	}
 +	if (_cardStarted)
 +	{
 +		// A 3DIso frame started ahead (see startCardFrame): its pictures back now, the card done with them meanwhile, or
@@ -78646,6 +78709,7 @@ index 000000000..36582cb4a
 +	if (output.deferRead)
 +	{
 +		_cardStarted = true;
++		_cardBuffers = cardBuffers();
 +		_cardIsoFull = isoFull;
 +		_cardSendMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - castBegan).count();
 +		_cardUpload = timing.upload;

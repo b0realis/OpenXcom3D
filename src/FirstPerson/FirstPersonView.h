@@ -356,6 +356,13 @@ public:
 	/// follows (drawIfAsked) takes the picture from there. The CPU's map and HUD are drawn meanwhile (see FirstPersonMode::blit).
 	/// @return Whether the rays are on their way (else the draw does all as ever).
 	bool startCardFrame();
+	/// A 3DIso frame started on the card (startCardFrame) and not drawn yet.
+	bool cardFramePending() const { return _cardStarted; }
+	/// One frame on (see FirstPersonMode::blit): a 3DIso frame started on the card drawn now, with the camera it was started
+	/// with, its picture shown by the screen's next frame; what asked for a draw since still asks.
+	void finishCardFrame() { if (!_cardStarted) return; const bool asked = _redraw; draw(); _redraw = asked; }
+	/// The picture as it was drawn last onto a surface, not drawn anew (a 3DIso frame on its way on the card meanwhile).
+	void blitPicture(SDL_Surface *surface) { const bool asked = _redraw; _redraw = false; blit(surface); _redraw = asked; }
 	/// Whether the view is shown at all (visible and not hidden), as blit has it.
 	bool shown() const { return getVisible() && !_hidden; }
 	/// Asks for the world in full colour too (setting "True colour"): the mode, for the view it lays into the display itself.
@@ -508,7 +515,7 @@ public:
 	double isoViewX(double mapX) const { return getWidth() / 2.0 + (mapX - _isoShift[0] - isoMapWidth() / 2.0) * _isoZoomTotal; }
 	double isoViewY(double mapY) const { return getHeight() / 2.0 + (mapY - _isoShift[1] - isoMapHeight() / 2.0) * _isoZoomTotal; }
 	/// 3DIso's picture in full colour (extra "true colour"): a pixel's colour 0x00RRGGBB, 0 where the palette's is shown; null: none.
-	const Uint32 *isoFullColours() const { return _iso && (_isoExtras & IsoExtraTrueColour) && _isoFull.size() == (size_t)getWidth() * getHeight() ? _isoFull.data() : nullptr; }
+	const Uint32 *isoFullColours() const { return _iso && (_isoExtras & IsoExtraTrueColour) && _isoFullShown.size() == (size_t)getWidth() * getHeight() ? _isoFullShown.data() : nullptr; }
 	double isoZoom() const { return _isoZoomTotal; }
 	/// 3DIso: its art drawn smooth (zoomed in, "Smooth sprites"): the map's items, smoke and fire are drawn here smooth too,
 	/// not taken blocky from the map's overlay (with the 3D effects they're the 3D view's anyway).
@@ -820,6 +827,8 @@ private:
 	// the sending, for the setting "Render scale" on Auto and the card's timing in the log)
 	bool _cardStart = false, _frameBegun = false, _cardStarted = false, _cardIsoFull = false;
 	double _cardSendMs = 0.0, _cardUpload = 0.0, _cardDraw = 0.0;
+	std::array<uintptr_t, 7> _cardBuffers = {}; // (where its pictures are read back into, as they were when it was started: the picture, depth, glow, the map's keys, full colour; the view's size)
+	std::array<uintptr_t, 7> cardBuffers() const; // (... and as they are now)
 	// =====================================================================================
 	// The battle, the camera and the frame (FirstPersonView.cpp)
 	// =====================================================================================
@@ -873,7 +882,8 @@ private:
 	int _isoLightCount = 0;
 	std::vector<Uint8> _isoNearest;                     // ...the palette's colour nearest each colour (32 steps a channel), for the coloured light in the palette
 	Uint32 _isoNearestOf = 0;                           // ...the palette it was made for (a sum of its colours)
-	std::vector<Uint32> _isoFull;                       // ...its picture in full colour (see isoFullColours)
+	std::vector<Uint32> _isoFull;                       // ...its picture in full colour, as drawn (see isoFullColours)
+	std::vector<Uint32> _isoFullShown;                  // ...and as drawn last, finished, for the screen (the next frame's on its way on the card meanwhile)
 	std::vector<Uint8> _isoPainted;                     // ...the colour the painter gave each pixel (one drawn over shows in the palette)
 	int _isoMapSize[2] = { 0, 0 };                      // ...the map's canvas size (0: the view's own), see setIsoScale
 	double _isoZoomTotal = 1.0;                         // ...view pixels to a map pixel

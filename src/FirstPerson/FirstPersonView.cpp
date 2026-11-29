@@ -914,6 +914,8 @@ void FirstPersonView::draw()
 				if (_isoFull[at] && row[x] != _isoPainted[at]) _isoFull[at] = 0;
 			}
 		}
+		// (finished: the screen's, until the next is; the next frame's go into the other, see isoFullColours)
+		_isoFullShown.swap(_isoFull);
 	}
 	isoLap(6); // (the background, the full colour's check, the extras' icons)
 	if (isoTime && (_iso || _isoTurned) && ++isoFrames == 120)

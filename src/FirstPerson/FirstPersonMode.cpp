@@ -3686,9 +3686,32 @@ bool FirstPersonMode::blit()
 	// 3DIso on the card: its rays sent first, the card drawing them while the map's overlays and the HUD are drawn here (the
 	// owner's choice), the picture taken after: at the display's size after the HUD and our overlays (it is laid in under them
 	// when the frame is shown), at the map's in its place (the HUD goes over it). The same picture as drawn in one go.
-	// (OXC3D_ISO3D_NOAHEAD: drawn in one go, as before, for comparing)
+	// One frame on (the owner: "Go on with both!", the card's frame while the CPU shows the last): the picture shown is the
+	// frame started on the card in the screen's last frame, drawn since (see updateIsoView, or just below when no game step
+	// came between), and this frame's goes to the card meanwhile, through the flip and the next game step: the card's
+	// drawing no longer waited for. The world shows a frame late, the map's overlays with it (drawn with that frame's), the
+	// HUD and the mouse as ever. The first frame (or the first at a new size) is drawn as before.
+	// (OXC3D_ISO3D_NOAHEAD: drawn in one go, as before, for comparing; OXC3D_ISO3D_NOPIPE: started ahead, taken in the same frame)
 	static const bool noAhead = getenv("OXC3D_ISO3D_NOAHEAD") && *getenv("OXC3D_ISO3D_NOAHEAD");
+	static const bool noPipe = getenv("OXC3D_ISO3D_NOPIPE") && *getenv("OXC3D_ISO3D_NOPIPE");
+	if (_isoView && _isoView->cardFramePending()) _isoView->finishCardFrame();
+	const bool isoPipelined = !noPipe && _isoPipelined && _isoView && _isoPipeSize[0] == _isoView->getWidth() && _isoPipeSize[1] == _isoView->getHeight();
+	if (!noAhead && (isoPresented || isoMapSized))
+	{
+		// (the other views on the card drawn first, the map camera's: drawn after the frame is sent, they'd wait for it)
+		for (FirstPersonView *other : { _mapCamera, _soldierCam, _preview })
+		{
+			if (other && other->shown()) other->drawIfAsked();
+		}
+	}
 	const bool isoAhead = !noAhead && (isoPresented || isoMapSized) && _isoView->startCardFrame();
+	const bool isoShowLast = isoAhead && isoPipelined;
+	_isoPipelined = isoAhead;
+	if (isoAhead)
+	{
+		_isoPipeSize[0] = _isoView->getWidth();
+		_isoPipeSize[1] = _isoView->getHeight();
+	}
 	for (Surface *surface : _state->_surfaces)
 	{
 		if (surface == _isoView)
@@ -3698,7 +3721,11 @@ bool FirstPersonMode::blit()
 				_isoView->drawIfAsked();
 				FirstPerson::presentView(_isoView, _isoView->isoFullColours());
 			}
-			else if (isoMapSized && !isoPresented) surface->blit(screen);
+			else if (isoMapSized && !isoPresented)
+			{
+				if (isoShowLast) _isoView->blitPicture(screen);
+				else surface->blit(screen);
+			}
 			continue;
 		}
 		if (_isoHudSlide > 0.0 && !_ownSurfaces.count(surface) && surface != _state->_map && !full3D)
@@ -3726,7 +3753,7 @@ bool FirstPersonMode::blit()
 	drawOverlays(screen, false, composing);
 	if (isoAhead && isoPresented)
 	{
-		_isoView->drawIfAsked();
+		if (!isoShowLast) _isoView->drawIfAsked();
 		FirstPerson::presentView(_isoView, _isoView->isoFullColours());
 	}
 	if (shellDrawsEyes)
@@ -4080,6 +4107,9 @@ namespace OpenXcom
  */
 void FirstPersonMode::updateIsoView()
 {
+	// (a 3DIso frame the card has drawn since the screen's last frame, see blit: drawn now, with the camera it was started with,
+	// before the camera moves on; the screen's next frame shows it)
+	if (_isoView && _isoView->cardFramePending()) _isoView->finishCardFrame();
 	static const char *startMode = getenv("OXC3D_ISO3D");
 	static const char *dumpFolder = getenv("OXC3D_ISO3D_DUMP");
 	// (the setting "3DIso", or a test's OXC3D_ISO3D: its starting mode, 1 3DIso, 0 the map; the key "3DIso or map" switches)
