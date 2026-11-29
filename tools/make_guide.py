@@ -8,6 +8,7 @@ The page asks no other site for anything. Its pictures are in pages/img/guide/ (
 only for its own features).
 usage: python3 tools/make_guide.py   (updates pages/play.html)"""
 import os
+from html import escape
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMG = 'img/guide/'
@@ -275,6 +276,27 @@ HUD_MARKS = [
     (7, 66, 84, 'The weapon in hand', 'Built in 3D from its inventory picture, its barrel on the line to the crosshair; your shots leave its muzzle.'),
     (8, 92, 61, 'The enemies in sight', 'A button for each, in a column at the right, and a numbered marker above its head. Their colours show visibility and the Enemy markers setting: click the button, or press 1 to 0, to turn to it.'),
 ]
+# Full 1280x800 battle capture. Each pin is (label x/y, pointer x/y), in screenshot pixels.
+# Repeating 15 identifies both hand panels; 16 and 17 sit below the image to leave the HUD legible.
+ISO_HUD_MARKS = [
+    (1, [(24, 50, 24, 26)], '3D', 'Enter the selected soldier\'s first-person view. F8 or V returns to 3DIso; the 3DIso flight setting controls the transition.'),
+    (2, [(70, 50, 70, 26)], 'INV', 'Open the selected soldier\'s inventory.'),
+    (3, [(116, 50, 116, 26)], 'Axis button: reset / art', 'From a rotated, tilted or free-camera view, return to the original angle, tilt and zoom. At that angle, switch between 3D and original art for this battle. F11 does the same.'),
+    (4, [(162, 50, 162, 26)], 'FREE', 'Toggle the free camera. While on, right-drag to turn and tilt, middle-drag to pan, and use the wheel to zoom. Turning it off restores the original angle, tilt and zoom.'),
+    (5, [(214, 50, 214, 26)], 'Curved arrows', 'Rotate the view a quarter turn in either direction. They move the camera without spending time units.'),
+    (6, [(640, 50, 640, 26)], 'Squad bar', 'Click a numbered soldier button to select them; the arrows at either end select the previous or next soldier. Hover for a soldier card, or right-click a soldier button for their camera.'),
+    (7, [(1232, 160, 1232, 126)], 'Compass', 'Shows the camera\'s orientation and the selected soldier\'s facing. With Compass enabled, it appears when the 3DIso view is rotated or tilted.'),
+    (8, [(448, 658, 448, 690)], 'Move the unit up / down', '<b>Upper / lower:</b> move the selected unit one level up / down when its movement rules allow it, such as swimming, flying or using a grav lift. These are unit actions and can cost time units.'),
+    (9, [(512, 658, 512, 690)], 'View the level above / below', '<b>Upper / lower:</b> change the map level being viewed. This moves the view, not the soldier.'),
+    (10, [(576, 658, 576, 690)], 'Minimap / kneel', '<b>Upper:</b> open the minimap. <b>Lower:</b> kneel or stand, paying the normal time-unit cost.'),
+    (11, [(640, 658, 640, 690)], 'Inventory / centre', '<b>Upper:</b> open inventory, like INV at the top. <b>Lower:</b> centre the view on the selected unit.'),
+    (12, [(704, 658, 704, 690)], 'Next unit / mark done', '<b>Upper:</b> select the next unit; right-click for the previous one. <b>Lower:</b> mark the current unit as done and select another, skipping the marked unit in normal cycling. Right-click the lower button to undo the last such selection.'),
+    (13, [(768, 658, 768, 690)], 'Links or layers / options', '<b>Upper:</b> open OXCE\'s extended links menu, or toggle the multi-level map view when that menu is disabled in options. <b>Lower (?):</b> open the pause/options menu, also available with Esc.'),
+    (14, [(832, 658, 832, 690)], 'End turn / abort', '<b>Upper:</b> end your turn. <b>Lower:</b> open the abort-mission screen.'),
+    (15, [(368, 658, 368, 694), (912, 658, 912, 694)], 'Left and right hand', 'Left-click a hand to choose a weapon or item action. The numbers show ammunition or charges. Right-click toggles that hand\'s reaction-fire selection; its marker is separate from akimbo.'),
+    (16, [(470, 827, 470, 800)], 'Time-unit reserves', 'The four small buttons reserve no TU, a snap shot, an aimed shot or an auto shot. The kneeling icon also reserves TU for kneeling. Right-click the narrow control to their left to expend all remaining TU.'),
+    (17, [(704, 827, 704, 800)], 'Soldier and stats', 'Rank, name, time units, energy, health and morale. Click the panel for detailed unit stats; right-click to change the name display.'),
+]
 CROSSHAIRS = [('Snap', 'An open cross'), ('Aimed', 'A scope ring'), ('Auto', 'Brackets, a dot per round'), ('Throw', 'An arc onto a ring'),
               ('Launch', 'A diamond'), ('Melee', 'Claw marks'), ('Psi', 'Rings spreading out'), ('Use, prime', 'A box'),
               ('A hit', 'White ticks on the diagonals'), ('A kill', 'Longer red ticks'), ('No harm', 'A small blue shield, lower left'),
@@ -454,6 +476,7 @@ ISO3D = '''<section id="3diso" class="sec gutter"><div class="col">
   <tr><td class="k">Wheel, with FREE</td><td>Zoom at the pointer. Outside FREE, use <kbd>Ctrl</kbd> + wheel to zoom.</td></tr>
 </tbody></table></div>
 <p><b>F11 is the only 3DIso-specific key assigned by default.</b> In Controls you can bind <i>3DIso or map</i>, effects, zoom, turn, tilt, reset and free camera. Holding Shift with a bound turn key tilts instead: left makes the view flatter, right steeper. The map/3DIso binding switches the tactical renderer; F8 and V switch into first person.</p>
+<!-- 3diso:hud-tour -->
 <h3>Original art, 3D art and the cursor</h3>
 <p><b>3DIso art sets the starting choice for new battles.</b> F11 and the axis button affect only the current battle. Opening options or changing resolution during that battle keeps its current art choice.</p>
 <p>Original art is available at the original camera angle. When you rotate or tilt, the view uses the 3D representation; resetting restores the art you chose. With 3D art the selection cursor uses fine lines at the view's resolution at every angle, including the original one. With original art at the original angle, it keeps the classic pixel cursor.</p>
@@ -534,6 +557,31 @@ def size(name):
         return 1280, 800
 
 
+def iso_hud_tour():
+    """Number the real gameplay screenshot with HTML pins, keeping its pixels untouched."""
+    out = ['''<h3 id="3diso-screen">The 3DIso screen, button by button</h3>
+<p>A full TFTD battle with the view rotated. The same controls work in UFO and mods; their artwork and optional buttons can differ. The gold circles are guide labels: click a number for its explanation.</p>
+<figure class="tour iso-hud-tour">
+<div class="iso-hud-scroll"><div class="iso-hud-frame"><div class="marks">
+<a href="img/guide/3diso-hud-tftd.png" aria-label="Open the unmarked 3DIso screenshot at full resolution"><img src="img/guide/3diso-hud-tftd.png" width="1280" height="800" loading="lazy" decoding="async" alt="A full 3DIso TFTD battle: the 3D, inventory, axis, FREE, rotation and squad buttons across the top, compass at upper right, and the classic weapons, movement, turn and soldier-stat controls along the bottom."></a>
+<svg class="iso-hud-pointers" viewBox="0 0 1280 800" aria-hidden="true" focusable="false">''']
+    for _, pins, _, _ in ISO_HUD_MARKS:
+        for x, y, to_x, to_y in pins:
+            out.append('<line x1="%d" y1="%d" x2="%d" y2="%d" />' % (x, y, to_x, to_y))
+    out.append('</svg>')
+    for n, pins, title, _ in ISO_HUD_MARKS:
+        for x, y, _, _ in pins:
+            out.append('<a class="mark" href="#3diso-control-%d" style="left:%.3f%%;top:%.3f%%" aria-label="%s">%d</a>' %
+                       (n, x / 1280 * 100, y / 800 * 100, escape('%d: %s' % (n, title), quote=True), n))
+    out.append('''</div></div></div>
+<figcaption>Pairs in the bottom toolbar are described upper button first, lower button second. On a narrow screen, scroll the picture sideways; click the picture for the unmarked full-size capture.</figcaption>
+</figure><ol class="legend iso-hud-legend">''')
+    for n, _, title, text in ISO_HUD_MARKS:
+        out.append('<li id="3diso-control-%d"><b>%s.</b> %s</li>' % (n, escape(title), text))
+    out.append('</ol><p>Enemy-sighting buttons and special actions appear when relevant; none are shown in this capture.</p>')
+    return '\n'.join(out)
+
+
 def sections():
     """The guide's sections, as HTML, for between the page's guide markers."""
     out = []
@@ -552,7 +600,7 @@ def sections():
 </ol>
 </div></section>''')
     w(STYLES)
-    w(ISO3D)
+    w(ISO3D.replace('<!-- 3diso:hud-tour -->', iso_hud_tour()))
     # keys
     w('<section id="keys" class="sec gutter"><div class="col">\n<h2>Keys</h2>\n<p class="intro">The defaults: every one can be rebound in <b>Options &rarr; 3D VIEW &rarr; Controls</b> (click its row, press the new key; a right click clears it).</p>')
     for group, rows in KEYS:
@@ -702,6 +750,15 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 .shots figure.wide { grid-column: 1 / -1; }
 .shots figure { margin: 0; }
 .iso-shots img { image-rendering: auto; } /* Keep Display-resolution captures smooth when scaled down. */
+.iso-hud-scroll { overflow-x: auto; }
+.iso-hud-frame { min-width: 46rem; padding: 0.25rem 0.25rem 2.1rem; }
+.iso-hud-tour img { width: 100%; image-rendering: auto; }
+.iso-hud-pointers { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.iso-hud-pointers line { stroke: var(--gold); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.iso-hud-tour .mark { width: 1.35rem; height: 1.35rem; font-size: 0.72rem; text-decoration: none; box-shadow: 0 0 0 2px #02060d; }
+.iso-hud-tour .mark:hover, .iso-hud-tour .mark:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.iso-hud-legend li { scroll-margin-top: 7rem; padding: 0.25rem; }
+.iso-hud-legend li:target { background: var(--surface); outline: 1px solid var(--gold); }
 .feature p { max-width: 50rem; margin: 0 0 0.6rem; }
 .meta span { display: inline-block; min-width: 7.5rem; font: 700 0.74rem/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--cyan); }
 /* ---------- the gallery ---------- */
