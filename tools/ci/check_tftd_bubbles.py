@@ -38,7 +38,7 @@ enum { BT_FIREARM, TRAIL_BEAM, TRAIL_PLASMA, TRAIL_PLAIN };
 constexpr float TrajectorySkip=4;
 struct RuleItem {
  int bubbles=0; bool flying=false; int muzzleBubbles=0; bool muzzleGasJet=false;
- RuleItem(int n=0,bool f=false):bubbles(n),flying(f),muzzleBubbles(n),muzzleGasJet(n==54){}
+ RuleItem(int n=0,bool f=false):bubbles(n),flying(f),muzzleBubbles(n),muzzleGasJet(n==162){}
  int getPower()const{return 44;} const RuleItem *getType()const{return this;}
 };
 struct Table { const RuleItem *getItemLook(const RuleItem *w)const{return w;} };
@@ -103,12 +103,12 @@ struct Mode {
 };
 void require(bool b,const char *message){if(!b)throw std::runtime_error(message);}
 int main(){try {
- RuleItem cannon(54); SavedBattleGame depthCheck;
+ RuleItem cannon(162); SavedBattleGame depthCheck;
  for(int depth:{0,1,2,3}) { depthCheck.depth=depth; require(gasMuzzle(&depthCheck,&cannon)==(depth>0),"Gas kick has wrong depth routing"); }
  require(!gasMuzzle(nullptr,&cannon)&&!gasMuzzle(&depthCheck,nullptr),"Gas kick accepts missing save/weapon");
  cannon.muzzleBubbles=0;require(!gasMuzzle(&depthCheck,&cannon),"Disabled bubbles kept gas kick");
- cannon.muzzleBubbles=54;cannon.muzzleGasJet=false;require(!gasMuzzle(&depthCheck,&cannon),"Disabled gas jet kept gas kick");
- for(int count:{0,18,54}) for(bool flying:{false,true}) {
+ cannon.muzzleBubbles=162;cannon.muzzleGasJet=false;require(!gasMuzzle(&depthCheck,&cannon),"Disabled gas jet kept gas kick");
+ for(int count:{0,18,162}) for(bool flying:{false,true}) {
   Projectile shot;shot.weapon.rules={count,flying}; Item ammo;
   for(bool own:{false,true}) for(bool muzzle:{false,true}) for(bool flash:{false,true}) {
    Options::fpsMuzzleFlash=flash; View v; v.visible(&shot,own,muzzle,&ammo);
@@ -117,20 +117,20 @@ int main(){try {
    if(count)require(v._particles.fire==0&&v._particles.smoke==0,"Bubble shot also emitted muzzle fire/smoke");
    else require(v._particles.fire==(flash&&!(own&&muzzle)?12:0),"Ordinary flash changed");
    require((v._recoilKick>0)==own,"Visible shot recoil changed");
-   const float kick=own?(2.0f*(flying?0.3f:1.0f)+(count==54?1.5f:0.0f)):0;
+   const float kick=own?(2.0f*(flying?0.3f:1.0f)+(count==162?1.5f:0.0f)):0;
    require(std::abs(v._recoilKick-kick)<0.001f,"Visible gas pressure kick missing or given to another shooter");
-   require(std::abs(v.shake-(own?(0.25f+0.1f*(flying?0.3f:1.0f)+(count==54?0.3f:0.0f)):0))<0.001f,"Visible gas shake wrong");
+   require(std::abs(v.shake-(own?(0.25f+0.1f*(flying?0.3f:1.0f)+(count==162?0.3f:0.0f)):0))<0.001f,"Visible gas shake wrong");
   }
   View p;p.paired(&shot);
   require(p.bubbleCalls==1 && p.bubbles==count && p._recoilKick>0,"Dual wield emission/recoil failed");
-  require(std::abs(p._recoilKick-(44.0f/30*(flying?0.3f:1.0f)+(count==54?1.5f:0.0f)))<0.001f,"Dual-wield gas pressure kick differs");
-  require(std::abs(p.shake-(count==54?0.65f:0.0f))<0.001f,"Dual-wield gas shake differs");
+  require(std::abs(p._recoilKick-(44.0f/30*(flying?0.3f:1.0f)+(count==162?1.5f:0.0f)))<0.001f,"Dual-wield gas pressure kick differs");
+  require(std::abs(p.shake-(count==162?0.65f:0.0f))<0.001f,"Dual-wield gas shake differs");
   require((p._muzzleFlashTick!=0)==(!count&&!flying),"Dual wield has wrong room light");
   for(bool off:{false,true}) for(bool paired:{false,true}) {
    View v; Shot landed{{},shot.weapon.getRules(),ammo.getRules(),paired};v.fast(landed,off);
    require(v.bubbleCalls==1&&v.bubbles==count&&v._recoilKick>0,"Fast shot emission/recoil failed");
    require((v._muzzleFlashTick!=0)==(!count&&!flying),"Fast shot has wrong room light");
-   const float kick=(paired?44.0f/30:2.0f)*(flying?0.3f:1.0f)+(count==54?1.5f:0.0f);
+   const float kick=(paired?44.0f/30:2.0f)*(flying?0.3f:1.0f)+(count==162?1.5f:0.0f);
    require(std::abs(v._recoilKick-kick)<0.001f,"Fast gas pressure kick differs from visible shot");
    v._recoilKick=5.9f;v.fast(landed,off);require(v._recoilKick<=6.0f,"Repeated shots exceed recoil cap");
    require((off?v._partnerShotTick:v._ownShotTick)==1000,"Fast shot failed to signal held weapon");

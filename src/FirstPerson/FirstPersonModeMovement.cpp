@@ -315,7 +315,7 @@ bool FirstPersonMode::landingSafe(BattleUnit *unit, const Position &ahead) const
 /**
  * Would a step off a ledge land the soldier inside something (GitHub issue #266)? The soldier falls straight down from
  * the tile ahead to the first with a floor (the game's own fall, see landingSafe): there a unit the game counts as in
- * the way of a walk (as Pathfinding::isBlocked has it: one they see, or of their own side), or an object that is a solid
+ * the way of a walk (as Pathfinding::isBlocked has it: one they see, or of their own side), or an impassable solid
  * block (a big wall "block": rock, a crate filling its tile). The game's walk order never ends in either
  * (Pathfinding::calculate); a fall into one stuck the faller in the block, or landed on the unit and knocked it out.
  * @param unit The soldier.
@@ -351,7 +351,11 @@ bool FirstPersonMode::landingInside(BattleUnit *unit, const Position &ahead) con
 		return true;
 	}
 	const MapData *object = landingTile->getMapData(O_OBJECT);
-	return object && object->getBigWall() == Pathfinding::BLOCK;
+	// The block flag describes the shape, not whether it can be walked over. TFTD's Triton
+	// wings use it for their raised, walkable slopes; rejecting them here allowed climbing
+	// onto the roof but blocked the very same path back down. Keep rejecting impassable blocks.
+	return object && object->getBigWall() == Pathfinding::BLOCK
+		&& object->getTUCost(MT_WALK) >= Pathfinding::INVALID_MOVE_COST;
 }
 
 /**

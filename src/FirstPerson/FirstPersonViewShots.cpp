@@ -2304,6 +2304,7 @@ bool FirstPersonView::spawnMuzzleBubbles(const RuleItem *weapon, const float ori
 	// A local frame round the muzzle makes the gas collar spread across the shot, including
 	// when aimed up or down. A brief pressure ring, the fast core and a slower rising wake
 	// have separate speeds and lifetimes, so the discharge punches out and then clears the aim.
+	// The broad wake leaves a dense, longer-lived gas cloud rising behind the fast jet.
 	float forward[3] = { direction[0] / length, direction[1] / length, direction[2] / length };
 	float across[3] = {}, up[3] = {};
 	if (gasJet)
@@ -2327,8 +2328,8 @@ bool FirstPersonView::spawnMuzzleBubbles(const RuleItem *weapon, const float ori
 		const float speed = gasJet ? (collar ? _particles.random(20, 30) : core ? _particles.random(90, 140) : _particles.random(18, 32)) : _particles.random(12, 24);
 		const float ahead = gasJet ? _particles.random(0.5f, 2.0f) : _particles.random(0.3f, 1.2f);
 		const float angle = collar ? ringPhase + (i / 3) * (2 * Pi / ringCount) : gasJet ? _particles.random(0, 2 * Pi) : 0;
-		const float spread = gasJet ? (collar ? _particles.random(36, 48) : core ? _particles.random(4, 9) : _particles.random(10, 18)) : 0;
-		const float radius = gasJet ? (collar ? 0.9f : 0.25f) : 0;
+		const float spread = gasJet ? (collar ? _particles.random(36, 48) : core ? _particles.random(4, 9) : _particles.random(10, 26)) : 0;
+		const float radius = gasJet ? (collar ? 0.9f : core ? 0.25f : _particles.random(0.5f, 1.5f)) : 0;
 		for (int axis = 0; axis < 3; ++axis)
 		{
 			const float radial = across[axis] * std::cos(angle) + up[axis] * std::sin(angle);
@@ -2337,10 +2338,10 @@ bool FirstPersonView::spawnMuzzleBubbles(const RuleItem *weapon, const float ori
 		}
 		bubble.vel[2] += _particles.random(3, 6);
 		bubble.age = 0;
-		bubble.life = gasJet ? (collar ? _particles.random(0.22f, 0.38f) : core ? _particles.random(0.4f, 0.65f) : _particles.random(0.75f, 1.1f)) : _particles.random(0.45f, 0.8f);
+		bubble.life = gasJet ? (collar ? _particles.random(0.22f, 0.38f) : core ? _particles.random(0.4f, 0.65f) : _particles.random(0.9f, 1.4f)) : _particles.random(0.45f, 0.8f);
 		bubble.gravity = gasJet ? -24 : -14; bubble.drag = gasJet ? (core ? 4.0f : 2.8f) : 2.2f;
 		bubble.color = _colors.bubble;
-		bubble.size = (Uint8)(gasJet ? (collar ? _particles.random(6, 9.99f) : core ? _particles.random(4, 7.99f) : _particles.random(2, 5.99f)) : _particles.random(2, 4.99f));
+		bubble.size = (Uint8)(gasJet ? (collar ? _particles.random(6, 9.99f) : core ? _particles.random(4, 7.99f) : _particles.random(4, 8.99f)) : _particles.random(2, 4.99f));
 		bubble.kind = P::BUBBLE; bubble.group = P::EFFECT;
 		_particles.add(bubble);
 	}

@@ -399,7 +399,7 @@ public:
 					if (!held.empty()) look.held = held == "plate" ? HELD_PLATE : held == "cushion" ? HELD_CUSHION : HELD_AUTO;
 					if (!shot.empty()) look.shot = shot == "object" ? SHOT_OBJECT : shot == "powder" ? SHOT_POWDER : SHOT_AUTO;
 					if (bowSaid) look.bow = bow ? BOW_YES : BOW_NO;
-					if (bubblesSaid) look.muzzleBubbles = std::clamp(muzzleBubbles, 0, 64);
+					if (bubblesSaid) look.muzzleBubbles = std::clamp(muzzleBubbles, 0, 192);
 					if (gasJetSaid) look.muzzleGasJet = muzzleGasJet;
 					if (!underside.empty()) look.underside = underside == "left" ? 1 : underside == "right" ? 2 : underside == "top" ? 3 : underside == "bottom" ? 4 : 0;
 				}

@@ -270,11 +270,12 @@ void FirstPersonView::updateColors()
 	mix(skyRgb.dayHorizon, skyRgb.nightHorizon, _colors.night, horizon);
 	mix(skyRgb.dayZenith, skyRgb.nightZenith, _colors.night, zenith);
 	// TFTD's water belongs to the mission's depth palette, just like its terrain. Choose a
-	// water colour in the shallow palette, then follow that same entry at the current depth.
+	// water colour in the shallow palette, then follow that same entry at the deeper depths.
+	// Depth 1 keeps the original SeaSky gradient and haze exactly.
 	// Searching each depth for the same teal RGB undid much of the original depth tint. Use
 	// one anchor and a dimmer horizon so the gradient stays coherent even where the deepest
 	// palette turns some of the shallow palette's dark colour ramps completely black.
-	if (_colors.underwater && _save->getDepth() > 0)
+	if (_colors.underwater && _save->getDepth() > 1)
 	{
 		const Mod *mod = _save->getMod();
 		Palette *shallow = mod->getPalette("BACKUP_PAL_BATTLESCAPE_1", false);
