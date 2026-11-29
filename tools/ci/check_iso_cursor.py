@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Check production cursor routing, colours and pulse without original artwork.
+
+Extracts the real cursor and colour helpers; substitutes the map, sprites and draw
+calls. Native rasterization and GPU presentation are covered by check_iso_display.py.
+"""
+from pathlib import Path
+import os
+import shlex
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[2]
+source = (root / "src/FirstPerson/FirstPersonView.cpp").read_text()
+
+
+def method(signature):
+    start = source.index(signature)
+    end = source.index("{", start) + 1
+    depth = 1
+    while depth:
+        depth += (source[end] == "{") - (source[end] == "}")
+        end += 1
+    return source[start:end] + "\n"
+
+
+program = r'''
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <vector>
+using Uint8=unsigned char; using Uint32=unsigned;
+constexpr double Pi=3.14159265358979323846;
+constexpr int FACTION_PLAYER=0, GroundTop=2;
+enum CursorType { CT_NONE, CT_NORMAL, CT_AIM, CT_THROW, CT_PSI, CT_WAYPOINT };
+struct SDL_Color { Uint8 r=0,g=0,b=0; };
+Uint32 ticks=0; Uint32 SDL_GetTicks(){return ticks;}
+namespace Options { bool oxceShowBurningAsWounded=true; }
+struct Element { int color=0; };
+struct RuleInterface {
+ std::map<std::string,Element> elements;
+ const Element *getElementOptional(const char *id)const{auto i=elements.find(id);return i==elements.end()?nullptr:&i->second;}
+};
+struct BattleUnit {
+ int faction=0,health=40,stun=0,wounds=0,fire=0;
+ bool out=false,indicators=true,visible=true;
+ int getFaction()const{return faction;} bool isOut()const{return out;}
+ bool indicatorsAreEnabled()const{return indicators;} int getHealth()const{return health;}
+ int getStunlevel()const{return stun;} int getFatalWounds()const{return wounds;}
+ int getFire()const{return fire;} bool getVisible()const{return visible;}
+};
+struct Position {int x=0,y=0,z=0;Position()=default;Position(int a,int b,int c):x(a),y(b),z(c){} };
+struct Surface {int id;Uint8 pixel;};
+template<class T> struct SurfaceRaw {
+ const Surface *s; explicit SurfaceRaw(const Surface *p):s(p){}
+ int getWidth()const{return 1;}int getHeight()const{return 1;}int getPitch()const{return 1;}
+ const Uint8 *getBuffer()const{return &s->pixel;}
+};
+struct SurfaceSet {
+ Surface frames[17];SurfaceSet(){for(int i=0;i<17;++i)frames[i]={i,Uint8(i==2||i==5?157:i==1||i==4?144:9)};}
+ Surface *getFrame(int n){return n>=0&&n<17?&frames[n]:nullptr;}
+};
+struct Mod {
+ SurfaceSet frames;RuleInterface hud;
+ SurfaceSet *getSurfaceSet(const char*){return &frames;}
+ const RuleInterface *getInterface(const char*,bool){return &hud;}
+};
+struct Game {Mod mod;Mod *getMod(){return &mod;}};
+struct Camera {int level=0;int getViewLevel(){return level;}};
+struct Map {
+ CursorType cursor=CT_NORMAL;Camera camera;int size=1,anim=0;Position selected{1,1,0};
+ CursorType getCursorType(){return cursor;}void getSelectorPosition(Position *p){*p=selected;}
+ int getCursorSize(){return size;}int getAnimFrame(){return anim;}Camera *getCamera(){return &camera;}
+};
+struct BattlescapeState {bool over=false;bool getMouseOverIcons(){return over;}};
+struct Tile {BattleUnit *unit=nullptr;int terrain=0;BattleUnit *getUnit(){return unit;}int getTerrainLevel(){return terrain;}};
+struct Save {
+ Tile tiles[32];BattlescapeState state;bool debug=false;
+ int getMapSizeX(){return 4;}int getMapSizeY(){return 4;}int getMapSizeZ(){return 2;}
+ bool getDebugMode(){return debug;}BattlescapeState *getBattleState(){return &state;}
+ Tile *getTile(Position p){return &tiles[(p.z*4+p.y)*4+p.x];}
+};
+struct FirstPersonView {
+ Map *_map;Save *_save;Game *_game;
+ bool _iso=true;float _isoVoxelShare=0,_isoZoomTotal=1;int _isoLowLevel=0;
+ double _isoOffset[2]={0,0};struct {Uint8 hitbox[1]={40};} _colors;
+ SDL_Color palette[256];
+ struct Sprite {int frame;Uint8 tint;};struct Line {float a[3],b[3];Uint8 colour;int width;};
+ std::vector<Sprite> sprites;std::vector<Line> lines;int signs=0;
+ FirstPersonView(Map *m,Save *s,Game *g):_map(m),_save(s),_game(g){}
+ SDL_Color *getPalette(){return palette;}
+ void drawIsoCursor();
+ void drawIsoMapSprite(const Surface *s,int,int,Uint32,int,bool,bool,Uint8 tint=0){sprites.push_back({s->id,tint});}
+ void drawLine3D(const float *a,const float *b,Uint8 c,int w,float,float,int,int,bool,bool){
+  Line l{{a[0],a[1],a[2]},{b[0],b[1],b[2]},c,w};lines.push_back(l);
+ }
+ void drawIsoCursorSign(CursorType,Position,int,int,float,bool){++signs;}
+ void clear(){sprites.clear();lines.clear();signs=0;}
+};
+void require(bool value,const char *why){if(!value)throw std::runtime_error(why);}
+'''
+for signature in ("static Uint8 isoFriendlyCursorColour(",
+                  "static Uint8 isoCursorPulseColour(",
+                  "void FirstPersonView::drawIsoCursor("):
+    program += method(signature)
+program += r'''
+int main(){try{
+ Map map;Save save;Game game;FirstPersonView view(&map,&save,&game);BattleUnit unit;
+ auto &hud=game.mod.hud;
+ view.palette[9]={255,27,27};view.palette[8]={0,0,0};
+ for(int warningBase:{134,246}){
+  hud.elements["woundedUnits"].color=warningBase;
+  hud.elements["passingOutUnits"].color=warningBase==134?198:158;
+  unit={};require(isoFriendlyCursorColour(&unit,&hud,40)==40,"Healthy ally not green");
+  unit.wounds=1;require(isoFriendlyCursorColour(&unit,&hud,40)==warningBase,"Wound did not use game HUD colour");
+  unit.stun=30;require(isoFriendlyCursorColour(&unit,&hud,40)==hud.elements["passingOutUnits"].color,"75% stun did not take priority");
+  unit.stun=29;require(isoFriendlyCursorColour(&unit,&hud,40)==warningBase,"Stun threshold too low");
+  unit.wounds=0;unit.fire=1;require(isoFriendlyCursorColour(&unit,&hud,40)==warningBase,"Burning warning ignored");
+  Options::oxceShowBurningAsWounded=false;require(isoFriendlyCursorColour(&unit,&hud,40)==40,"Burning option ignored");
+  Options::oxceShowBurningAsWounded=true;unit.indicators=false;
+  require(isoFriendlyCursorColour(&unit,&hud,40)==40,"Disabled warning indicators still active");
+  unit.indicators=true;require(isoFriendlyCursorColour(&unit,nullptr,40)==40,"Missing HUD fallback failed");
+  unit.faction=1;require(!isoFriendlyCursorColour(&unit,&hud,40),"Hostile got friendly colour");
+  unit.faction=0;unit.out=true;require(!isoFriendlyCursorColour(&unit,&hud,40),"Out unit got standing-unit cursor");
+ }
+ // Deliberately non-contiguous shades: neighbouring indices cannot safely be used as brightness.
+ for(int i=0;i<3;++i){
+  const int channel=i;SDL_Color p[256]={};
+  Uint8 *full=&p[210].r,*mid=&p[65].r,*dim=&p[132].r;
+  full[channel]=250;mid[channel]=175;dim[channel]=100;
+  require(isoCursorPulseColour(p,210,0)==210,"Pulse peak lost its colour");
+  require(isoCursorPulseColour(p,210,375)==65,"Pulse midpoint not 70% brightness");
+  require(isoCursorPulseColour(p,210,750)==132,"Pulse trough not 40% brightness");
+  require(isoCursorPulseColour(p,210,1500)==210,"Pulse period not 1.5 seconds");
+  for(Uint32 t=0;t<1500;t+=15){auto c=p[isoCursorPulseColour(p,210,t)];require(c.r||c.g||c.b,"Pulse disappeared into black");}
+ }
+ view.palette[40]={90,230,110};unit={};
+ auto draw=[&](){view.clear();view.drawIsoCursor();};
+ for(bool art:{false,true}){
+  view._isoVoxelShare=art?0:1;view._iso=true;draw();
+  require(view.lines.empty()&&view.sprites.size()==2,"Classic angle changed shape with art style");
+  require(view.sprites[0].frame==0&&view.sprites[1].frame==3,"Empty cursor differs from classic frames");
+  require(!view.sprites[0].tint&&!view.sprites[1].tint,"Empty cursor colour altered");
+  view._iso=false;draw();require(view.lines.size()==24,"Wireframe missing edges");
+  for(auto l:view.lines)require(l.colour==9,"Red cuboid has a black/different-colour edge");
+  save.getTile(map.selected)->terrain=-12;draw();
+  float bottom=1e9f,top=-1e9f;
+  for(auto l:view.lines){bottom=std::min({bottom,l.a[2],l.b[2]});top=std::max({top,l.a[2],l.b[2]});}
+  require(top-bottom==25,"Slope changed cursor height");save.getTile(map.selected)->terrain=0;
+  for(bool original:{false,true}){
+   view._iso=original;save.getTile(map.selected)->unit=&unit;draw();
+   for(auto s:view.sprites)require(s.tint==40,"Friendly classic cursor not tinted");
+   for(auto l:view.lines)require(l.colour==40,"Friendly rotated cursor not tinted");
+   unit.visible=false;draw();
+   for(auto s:view.sprites)require(!s.tint,"Hidden ally leaked through cursor");
+   for(auto l:view.lines)require(l.colour==9,"Hidden ally leaked through wireframe");unit.visible=true;
+   for(auto action:{CT_AIM,CT_THROW,CT_PSI,CT_WAYPOINT}){
+    map.cursor=action;draw();
+    for(auto s:view.sprites)require(!s.tint,"Action cursor replaced with friendly tint");
+    require(original?view.sprites.size()>=2:view.signs==1,"Action symbol disappeared");
+   }
+   map.cursor=CT_NORMAL;save.getTile(map.selected)->unit=nullptr;
+  }
+ }
+ view._iso=false;map.size=2;draw();require(view.lines.size()==96,"Large-unit cursor lost its 2x2 footprint");
+ map.size=1;map.camera.level=1;draw();
+ bool lower=false;for(auto l:view.lines){require(l.colour==9||l.colour==157,"Lower-level cursor shade corrupted");lower|=l.colour==157;}
+ require(lower,"Lower-level cursor missing");
+ map.cursor=CT_NONE;draw();require(view.lines.empty()&&view.sprites.empty(),"Disabled cursor rendered");
+ map.cursor=CT_NORMAL;save.state.over=true;draw();require(view.lines.empty()&&view.sprites.empty(),"Cursor rendered over HUD");
+ std::cout<<"ISO_CURSOR_OK: classic shape in both art styles; red edges; HUD status/visibility; 1.5s pulse; actions; slopes; 2x2 and lower levels\n";
+}catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}}
+'''
+with tempfile.TemporaryDirectory(prefix="ox3d-iso-cursor-") as temp:
+    cpp, binary = Path(temp) / "test.cpp", Path(temp) / "test"
+    cpp.write_text(program)
+    subprocess.run([*shlex.split(os.environ.get("CXX", "c++")), "-std=c++17",
+                    "-fsanitize=undefined", "-fno-sanitize-recover=undefined",
+                    str(cpp), "-o", str(binary)], check=True)
+    env = dict(os.environ)
+    env.pop("OXC3D_ISO3D_CURSOR", None)
+    subprocess.run([str(binary)], env=env, check=True)

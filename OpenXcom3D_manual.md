@@ -328,6 +328,12 @@ A key that can't do its job just now says why on the game's warning line: armor 
 | Reserve TUs (F1 … F4, J), spend all TUs (Delete) | Time units kept for a shot or kneeling | The same (in 3D, J is the next fire mode: the kneel reserve is its classic HUD button); walking in 3D keeps the reserve |
 | Inventory, options, end turn, abort, the soldier's name and bars, special, skills | Their screens and menus | The same |
 
+### Selection in 3DIso
+
+At the original camera angle, the selection cursor uses the classic outline in both art styles. Rotating or tilting the camera turns it into a wireframe with the same tile footprint and height. Empty tiles have a red outline, including the top edges.
+
+Hovering over a visible, standing friendly unit makes the normal selection cursor pulse gently once every 1.5 seconds, staying visible throughout. Healthy units use the friendly hitbox green; wounded units use the HUD's wound colour, and units with stun at least 75% of their health use its passing-out colour. Passing out takes priority when both apply. These warnings follow the unit's indicator setting and the option to treat burning as wounded, using the current game's HUD palette. Aiming, throwing, psi and waypoint cursors keep their action symbols and colours.
+
 ### Akimbo on the map
 
 On the isometric map a soldier with a gun in each hand can fire both too: hold **Ctrl+Shift** and click either hand's weapon. Each click steps the pair on: **both at once** (a mini target in each hand's box), **in turn** (two in each), and off. A shot fired on the map then fires both guns as akimbo does in 3D: pick the mode from the clicked gun's menu as usual, and the other gun fires its mode of the same kind (snap with snap, auto with auto), else its first, both 20% less accurate, for the more expensive gun's shot and a tenth (the other gun fires only if the time units are there for its share). An aimed shot fires alone, as in 3D. It works with akimbo off (the mark is the choice; with akimbo *One-hand* a two-handed gun doesn't pair up, and a gun that blocks both hands, the game's red 2, never does) and is kept with the soldier in the save; it goes once a gun leaves a hand. The soldier's **reaction shots** follow the mark too, in either view: both guns fire. **Y** in 3D sets the selected soldier's mark along with akimbo there (in turn, or both at once with *Akimbo volley*; cleared when akimbo goes off), and the *Akimbo style* key changes it with the style. Shots in 3D keep their own akimbo (the settings and the style key).

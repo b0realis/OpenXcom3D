@@ -76,6 +76,7 @@
 #include "../Engine/SurfaceSet.h"
 #include "../Engine/Game.h"
 #include "../Mod/Mod.h"
+#include "../Mod/RuleInterface.h"
 #include "../Savegame/BattleUnit.h"
 #include "../Battlescape/BattlescapeState.h"
 #include "../Battlescape/Camera.h"
@@ -1590,7 +1591,7 @@ void FirstPersonView::drawIsoMapSmoke()
 			}
 }
 
-void FirstPersonView::drawIsoMapSprite(const Surface *frame, int originX, int originY, Uint32 key, int shade, bool mapShaded, bool overlayCounts)
+void FirstPersonView::drawIsoMapSprite(const Surface *frame, int originX, int originY, Uint32 key, int shade, bool mapShaded, bool overlayCounts, Uint8 tint)
 {
 	if (!frame) return;
 	const bool overlay = overlayCounts && _isoOverlayKeys.size() == (size_t)getWidth() * getHeight();
@@ -1617,19 +1618,51 @@ void FirstPersonView::drawIsoMapSprite(const Surface *frame, int originX, int or
 				color = ((const Uint8*)big->pixels)[std::min(big->h - 1, (int)(spriteY * factor)) * big->pitch + std::min(big->w - 1, (int)(spriteX * factor))];
 			}
 			else color = plain.getBuffer()[(int)spriteY * plain.getPitch() + (int)spriteX];
-			if (color) row[viewX] = mapShaded ? isoShaded(color, shade) : color;
+			if (color) row[viewX] = tint ? tint : mapShaded ? isoShaded(color, shade) : color;
 		}
 	}
+}
+
+/** The friendly selection colour, using the HUD's warning rules and this game's interface palette. */
+static Uint8 isoFriendlyCursorColour(const BattleUnit *unit, const RuleInterface *hudInterface, Uint8 normal)
+{
+	if (!unit || unit->getFaction() != FACTION_PLAYER || unit->isOut()) return 0;
+	const char *warning = nullptr;
+	if (unit->indicatorsAreEnabled())
+	{
+		// When both apply, the imminent loss of consciousness takes priority over wounds.
+		if (unit->getHealth() > 0 && unit->getStunlevel() * 100 / unit->getHealth() >= 75) warning = "passingOutUnits";
+		else if (unit->getFatalWounds() > 0 || (Options::oxceShowBurningAsWounded && unit->getFire() > 0)) warning = "woundedUnits";
+	}
+	const Element *element = warning && hudInterface ? hudInterface->getElementOptional(warning) : nullptr;
+	return element && element->color > 0 && element->color < 256 ? (Uint8)element->color : normal;
+}
+
+/** A 1.5-second brightness pulse, 40% to 100%, mapped by RGB rather than palette-index arithmetic. */
+static Uint8 isoCursorPulseColour(const SDL_Color *palette, Uint8 colour, Uint32 now)
+{
+	const float brightness = 0.7f + 0.3f * (float)std::cos((now % 1500) / 1500.0 * 2.0 * Pi);
+	const SDL_Color &base = palette[colour];
+	Uint8 best = colour;
+	float distance = 1e9f;
+	for (int index = 1; index < 256; ++index)
+	{
+		const SDL_Color &candidate = palette[index];
+		if (!(candidate.r || candidate.g || candidate.b)) continue;
+		const float r = candidate.r - base.r * brightness, g = candidate.g - base.g * brightness, b = candidate.b - base.b * brightness;
+		const float error = r * r * 0.3f + g * g * 0.59f + b * b * 0.11f;
+		if (error < distance) { distance = error; best = (Uint8)index; }
+	}
+	return best;
 }
 
 /**
  * 3DIso's own cursor (extra "layer", the map's left out of its overlay): as the map draws it (Map::drawTerrain), on each of its
  * tiles (a big unit's cursor covers two each way): on the view level its back (behind the tile's unit) and its front (in front),
- * a red box, over a unit seen yellow and red by turns; aiming, red crosshairs, over a unit seen yellow ones turning; throwing,
+ * a red box, over a friendly a slow pulse in its status colour, other units yellow and red by turns; aiming, red crosshairs; throwing,
  * psi and the waypoints their own mark over the box; on the levels under it a blue box. (The accuracy's number is the map's,
- * in its overlay.) Where the picture is the original art at the map's slant: the map's own sprites (CURSOR.PCK), at the
- * view's pixels, exact. In our 3D art, turned or tilted: the original built in 3D, a box in those sprites' colours by the
- * same turns and their crosshairs and marks standing up in the world (the owner: "that cursor is for classic iso art").
+ * in its overlay.) At the original camera angle both art styles use the classic cursor sprites (CURSOR.PCK). Turned or
+ * tilted, the same tile footprint and upright height become a wireframe, with the action signs facing the camera.
  */
 void FirstPersonView::drawIsoCursor()
 {
@@ -1656,23 +1689,22 @@ void FirstPersonView::drawIsoCursor()
 	// reads as a flicker. Its steps at the original's slowest, the marks' 0.4 s: the box's colours and the crosshairs'
 	// frames. The original's own sprites keep the map's pace.)
 	const int slowStep = animFrame / 4, slowCrosshair = slowStep % 4, slowBoxRest = slowStep % 2;
+	const Uint32 now = SDL_GetTicks();
+	const RuleInterface *hudInterface = _game->getMod()->getInterface("battlescape", false);
 	// (a frame's own colour: the one most of its pixels have, for the box turned)
 	auto colourOf = [](const Surface *frame) {
-		static std::unordered_map<const Surface*, Uint8> known;
-		auto found = known.find(frame);
-		if (found != known.end()) return found->second;
 		int counts[256] = {};
 		const SurfaceRaw<const Uint8> raw(frame);
 		for (int y = 0; y < raw.getHeight(); ++y)
 			for (int x = 0; x < raw.getWidth(); ++x) ++counts[raw.getBuffer()[y * raw.getPitch() + x]];
 		int best = 1;
 		for (int index = 1; index < 256; ++index) if (counts[index] > counts[best]) best = index;
-		return known[frame] = (Uint8)best;
+		return (Uint8)best;
 	};
 	const bool artFloors = _isoVoxelShare < 0.5f;
-	// (the original's own sprites where the picture is the original art at the map's slant: exact; our 3D art, turned or
-	// tilted: built in 3D, see below; the owner's word)
-	const bool spritesExact = _iso && _isoVoxelShare < 0.5f;
+	// At the classic angle the cursor keeps its exact proportions in either art style.
+	// The tile keys already order it behind/in front of terrain and units in both styles.
+	const bool spritesExact = _iso;
 	float areaFloor = 1e9f;
 	bool areaSeen = false, areaFound = false;
 	for (int dy = 0; dy < cursorSize; ++dy)
@@ -1686,9 +1718,11 @@ void FirstPersonView::drawIsoCursor()
 				if (!tile) continue;
 				const BattleUnit *unit = tile->getUnit();
 				const bool unitSeen = z == level && unit && (unit->getVisible() || _save->getDebugMode());
+				const Uint8 friendlyBase = unitSeen && cursor == CT_NORMAL ? isoFriendlyCursorColour(unit, hudInterface, _colors.hitbox[0]) : 0;
+				const Uint8 friendlyColour = friendlyBase ? isoCursorPulseColour(getPalette(), friendlyBase, now) : 0;
 				int back, front;
 				if (z < level) { back = 2; front = 5; } // (blue box)
-				else if (cursor != CT_AIM) { back = unitSeen ? halfAnimFrameRest : 0; front = unitSeen ? 3 + halfAnimFrameRest : 3; }
+				else if (cursor != CT_AIM) { back = unitSeen && !friendlyColour ? halfAnimFrameRest : 0; front = unitSeen && !friendlyColour ? 3 + halfAnimFrameRest : 3; }
 				else back = front = unitSeen ? 7 + halfAnimFrame : 6;
 				const int index = (z * sizeY + y) * sizeX + x;
 				static const int marks[6] = { 0, 0, 0, 11, 13, 15 };
@@ -1696,22 +1730,21 @@ void FirstPersonView::drawIsoCursor()
 				if (spritesExact)
 				{
 					const int originX = x * 16 - y * 16 + (int)_isoOffset[0], originY = x * 8 + y * 8 - z * 24 + (int)_isoOffset[1];
-					drawIsoMapSprite(frames->getFrame(back), originX, originY, (Uint32)index * 16 + 2, 0, false, false);
-					drawIsoMapSprite(frames->getFrame(front), originX, originY, (Uint32)index * 16 + 14, 0, false, false);
+					drawIsoMapSprite(frames->getFrame(back), originX, originY, (Uint32)index * 16 + 2, 0, false, false, friendlyColour);
+					drawIsoMapSprite(frames->getFrame(front), originX, originY, (Uint32)index * 16 + 14, 0, false, false, friendlyColour);
 					// (throwing, psi and the blaster's waypoints: their mark over it, turning slowly)
 					if (mark >= 0) drawIsoMapSprite(frames->getFrame(mark), originX, originY, (Uint32)index * 16 + 14, 0, false, false);
 					continue;
 				}
-				// The original's cursor built in 3D: its box round the tile (aiming, only its floor), the lines as thick as the
-				// sprite's, in its colour shading down from the top as the sprite's edges do (the unit's yellow and red by turns);
-				// the crosshairs and the marks the original's own frames, standing up in the world from the tile's middle.
+				// A wireframe in the sprite's actual colour. Palette entries need not be a shade ramp:
+				// TFTD's red is 9, but 8 is black, so "brightening" the top by subtracting one made it black.
 				const Surface *colourFrame = frames->getFrame(z < level ? 2 : cursor == CT_AIM ? (unitSeen ? 7 + slowCrosshair : 6) : unitSeen ? slowBoxRest : 0);
 				if (!colourFrame) continue;
-				const Uint8 colour = colourOf(colourFrame), group = colour & 0xF0, shade = colour & 15;
-				auto shaded = [&](int step) { return (Uint8)(group | std::clamp((int)shade + step, 0, 15)); };
+				const Uint8 colour = friendlyColour ? friendlyColour : colourOf(colourFrame);
 				const float floor = z * 24.0f + (artFloors ? 0.0f : (float)GroundTop) - tile->getTerrainLevel() + 0.5f;
-				// (a voxel inside the tile each side, as the sprite's box is)
-				const float x0 = x * 16.0f + 1.0f, y0 = y * 16.0f + 1.0f, z0 = floor - 0.5f, x1 = x0 + 14.0f, y1 = y0 + 14.0f, z1 = z * 24.0f + 24.0f;
+				// The classic box is inset from the tile, with 25-pixel uprights. Keep that height
+				// above the local floor on slopes too, rather than clipping it at the level ceiling.
+				const float x0 = x * 16.0f + 1.0f, y0 = y * 16.0f + 1.0f, z0 = floor - 0.5f, x1 = x0 + 14.0f, y1 = y0 + 14.0f, z1 = z0 + 25.0f;
 				const float corners[8][3] = { { x0, y0, z0 }, { x1, y0, z0 }, { x1, y1, z0 }, { x0, y1, z0 }, { x0, y0, z1 }, { x1, y0, z1 }, { x1, y1, z1 }, { x0, y1, z1 } };
 				const int thickness = std::max(1, (int)std::lround(_isoZoomTotal));
 				if (z < level)
@@ -1737,17 +1770,11 @@ void FirstPersonView::drawIsoCursor()
 					drawLine3D(from, to, lineColour, thickness, 0.35f, 0.0f, 0, 1 << 30, false, true);
 					drawLine3D(from, to, lineColour, thickness, 1.0f, 0.0f, 0, 1 << 30, false, false);
 				};
-				for (int edge = 0; edge < 4; ++edge) line(corners[edge], corners[(edge + 1) % 4], shaded(1)); // (the floor)
-				for (int edge = 0; edge < 4; ++edge) line(corners[4 + edge], corners[4 + (edge + 1) % 4], shaded(-1)); // (the top)
 				for (int edge = 0; edge < 4; ++edge)
 				{
-					// (the uprights, darker down: in four steps)
-					for (int step = 0; step < 4; ++step)
-					{
-						const float from[3] = { corners[4 + edge][0], corners[4 + edge][1], z1 + (z0 - z1) * step / 4.0f };
-						const float to[3] = { corners[4 + edge][0], corners[4 + edge][1], z1 + (z0 - z1) * (step + 1) / 4.0f };
-						line(from, to, shaded(step - 1));
-					}
+					line(corners[edge], corners[(edge + 1) % 4], colour);
+					line(corners[4 + edge], corners[4 + (edge + 1) % 4], colour);
+					line(corners[4 + edge], corners[edge], colour);
 				}
 				// (the cursor's level: its floor, lowest of its tiles', and whether a unit seen stands there, for its sign below)
 				areaFloor = std::min(areaFloor, z0);
