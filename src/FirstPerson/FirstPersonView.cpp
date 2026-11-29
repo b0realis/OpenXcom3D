@@ -1661,8 +1661,8 @@ static Uint8 isoCursorPulseColour(const SDL_Color *palette, Uint8 colour, Uint32
  * tiles (a big unit's cursor covers two each way): on the view level its back (behind the tile's unit) and its front (in front),
  * a red box, over a friendly a slow pulse in its status colour, other units yellow and red by turns; aiming, red crosshairs; throwing,
  * psi and the waypoints their own mark over the box; on the levels under it a blue box. (The accuracy's number is the map's,
- * in its overlay.) At the original camera angle both art styles use the classic cursor sprites (CURSOR.PCK). Turned or
- * tilted, the same tile footprint and upright height become a wireframe, with the action signs facing the camera.
+ * in its overlay.) Original art at the original camera angle uses the classic cursor sprites (CURSOR.PCK). In 3D art,
+ * or turned or tilted, a wireframe keeps their tile footprint and upright height, with action signs facing the camera.
  */
 void FirstPersonView::drawIsoCursor()
 {
@@ -1702,9 +1702,9 @@ void FirstPersonView::drawIsoCursor()
 		return (Uint8)best;
 	};
 	const bool artFloors = _isoVoxelShare < 0.5f;
-	// At the classic angle the cursor keeps its exact proportions in either art style.
-	// The tile keys already order it behind/in front of terrain and units in both styles.
-	const bool spritesExact = _iso;
+	// Original art keeps the classic pixel cursor. In 3D art the wireframe is drawn at the view's
+	// resolution at every angle, so returning to the original angle never magnifies a low-res sprite.
+	const bool spritesExact = _iso && artFloors;
 	float areaFloor = 1e9f;
 	bool areaSeen = false, areaFound = false;
 	for (int dy = 0; dy < cursorSize; ++dy)

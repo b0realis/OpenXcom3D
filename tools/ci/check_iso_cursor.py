@@ -142,9 +142,17 @@ int main(){try{
  auto draw=[&](){view.clear();view.drawIsoCursor();};
  for(bool art:{false,true}){
   view._isoVoxelShare=art?0:1;view._iso=true;draw();
-  require(view.lines.empty()&&view.sprites.size()==2,"Classic angle changed shape with art style");
-  require(view.sprites[0].frame==0&&view.sprites[1].frame==3,"Empty cursor differs from classic frames");
-  require(!view.sprites[0].tint&&!view.sprites[1].tint,"Empty cursor colour altered");
+  if(art){
+   require(view.lines.empty()&&view.sprites.size()==2,"Original art lost its classic pixel cursor");
+   require(view.sprites[0].frame==0&&view.sprites[1].frame==3,"Empty cursor differs from classic frames");
+   require(!view.sprites[0].tint&&!view.sprites[1].tint,"Empty cursor colour altered");
+  }else{
+   require(view.sprites.empty()&&view.lines.size()==24,"3D art uses a low-resolution sprite at the original angle");
+   for(auto l:view.lines)require(l.colour==9,"Original-angle wireframe has a black/different-colour edge");
+   view._isoZoomTotal=3;draw();
+   for(auto l:view.lines)require(l.width==3,"Display-resolution cursor did not scale its native lines");
+   view._isoZoomTotal=1;
+  }
   view._iso=false;draw();require(view.lines.size()==24,"Wireframe missing edges");
   for(auto l:view.lines)require(l.colour==9,"Red cuboid has a black/different-colour edge");
   save.getTile(map.selected)->terrain=-12;draw();
@@ -161,7 +169,7 @@ int main(){try{
    for(auto action:{CT_AIM,CT_THROW,CT_PSI,CT_WAYPOINT}){
     map.cursor=action;draw();
     for(auto s:view.sprites)require(!s.tint,"Action cursor replaced with friendly tint");
-    require(original?view.sprites.size()>=2:view.signs==1,"Action symbol disappeared");
+    require(original&&art?view.sprites.size()>=2:view.signs==1,"Action symbol disappeared");
    }
    map.cursor=CT_NORMAL;save.getTile(map.selected)->unit=nullptr;
   }
@@ -172,7 +180,7 @@ int main(){try{
  require(lower,"Lower-level cursor missing");
  map.cursor=CT_NONE;draw();require(view.lines.empty()&&view.sprites.empty(),"Disabled cursor rendered");
  map.cursor=CT_NORMAL;save.state.over=true;draw();require(view.lines.empty()&&view.sprites.empty(),"Cursor rendered over HUD");
- std::cout<<"ISO_CURSOR_OK: classic shape in both art styles; red edges; HUD status/visibility; 1.5s pulse; actions; slopes; 2x2 and lower levels\n";
+ std::cout<<"ISO_CURSOR_OK: native wireframe in 3D art at every angle; classic pixels in original art; red edges; HUD status/visibility; 1.5s pulse; actions; slopes; 2x2 and lower levels\n";
 }catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}}
 '''
 with tempfile.TemporaryDirectory(prefix="ox3d-iso-cursor-") as temp:

@@ -330,7 +330,7 @@ A key that can't do its job just now says why on the game's warning line: armor 
 
 ### Selection in 3DIso
 
-At the original camera angle, the selection cursor uses the classic outline in both art styles. Rotating or tilting the camera turns it into a wireframe with the same tile footprint and height. Empty tiles have a red outline, including the top edges.
+With 3D art, the selection cursor is a wireframe drawn at the view's resolution at every angle, including the original isometric angle. Its footprint and height follow the classic cursor. With original art at the original angle, it uses the classic pixel cursor; rotating or tilting the camera uses the wireframe. Empty tiles have a red outline, including the top edges.
 
 Hovering over a visible, standing friendly unit makes the normal selection cursor pulse gently once every 1.5 seconds, staying visible throughout. Healthy units use the friendly hitbox green; wounded units use the HUD's wound colour, and units with stun at least 75% of their health use its passing-out colour. Passing out takes priority when both apply. These warnings follow the unit's indicator setting and the option to treat burning as wounded, using the current game's HUD palette. Aiming, throwing, psi and waypoint cursors keep their action symbols and colours.
 
