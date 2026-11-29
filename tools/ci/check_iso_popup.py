@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Exercise production 3DIso blit routing with counted rendering services.
+
+No game assets are needed. The GPU stand-in records submissions and completed
+pictures; check_iso_display.py separately tests real GPU/display composition.
+"""
+from pathlib import Path
+import os
+import shlex
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[2]
+source = (root / "src/FirstPerson/FirstPersonMode.cpp").read_text()
+start = source.index("\tconst bool isoShown =", source.index("bool FirstPersonMode::blit()"))
+end = source.index("\n\tif (shellDrawsEyes)", start)
+blit = source[start:end]
+view = (root / "src/FirstPerson/FirstPersonView.h").read_text()
+
+def inline_method(name):
+    line = next(line.strip() for line in view.splitlines() if line.strip().startswith("void " + name + "("))
+    assert "{" in line and line.endswith("}"), name
+    return line
+
+program = r'''
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+#include <stdexcept>
+#include <unordered_set>
+#include <vector>
+struct SDL_Surface {};
+void SDL_FillRect(SDL_Surface*, void*, int) {}
+namespace Options { const int baseYResolution = 180; }
+struct Surface {
+    int width=320, height=180, y=0, draws=0, blits=0, picture=0;
+    bool _redraw=true, visible=true;
+    virtual ~Surface() = default;
+    int getWidth() const { return width; } int getHeight() const { return height; }
+    int getY() const { return y; } void setY(int value) { y=value; }
+    bool getVisible() const { return visible; }
+    virtual void draw() { _redraw=false; ++draws; ++picture; }
+    void blit(SDL_Surface*) { if(visible) { if(_redraw) draw(); ++blits; } }
+};
+struct FirstPersonView : Surface {
+    bool gpu=true, full=true, _cardStarted=false;
+    int starts=0;
+    bool shown() const { return visible; }
+    bool cardFramePending() const { return _cardStarted; }
+    bool startCardFrame() {
+        if(!gpu || !visible || !_redraw) return false;
+        ++starts; _cardStarted=true; return true;
+    }
+    void draw() override { Surface::draw(); _cardStarted=false; }
+    const int *isoFullColours() const { return full ? &picture : nullptr; }
+''' + inline_method("drawIfAsked") + "\n" + inline_method("finishCardFrame") + "\n" + inline_method("blitPicture") + r'''
+};
+struct Screen {
+    int width=1920, height=1080;
+    void getPictureArea(int &x,int &y,int &w,int &h) { x=y=0; w=width; h=height; }
+};
+struct State {
+    Surface map, hud, warning, debug;
+    Surface *_map=&map, *_warning=&warning, *_txtDebug=&debug;
+    std::vector<Surface*> _surfaces;
+};
+struct Game {
+    Screen screen; State *top=nullptr;
+    bool isState(State *state) const { return state==top; }
+    Screen *getScreen() { return &screen; }
+};
+namespace FirstPerson {
+    const Surface *presented=nullptr; int lastPicture=-1;
+    int presentKey(SDL_Surface*) { return 0; }
+    void presentView(const Surface *view,const int*) { presented=view; lastPicture=view->picture; }
+}
+struct Mode {
+    Game *_game; State *_state; FirstPersonView *_isoView;
+    FirstPersonView *_mapCamera=nullptr, *_soldierCam=nullptr, *_preview=nullptr;
+    bool _isoPipelined=false; int _isoPipeSize[2]={}; double _isoHudSlide=0;
+    std::unordered_set<Surface*> _ownSurfaces;
+    void drawOverlays(SDL_Surface*,bool,bool) {}
+    void blit() {
+        SDL_Surface output; SDL_Surface *screen=&output;
+        const bool full3D=false, composing=false;
+''' + blit + r'''
+    }
+};
+void require(bool condition,const char *message) { if(!condition) throw std::runtime_error(message); }
+void check(bool display,bool sameSize,bool gpu,bool pendingAtPopup) {
+    Game game; State battle, popup, nested; FirstPersonView iso;
+    if(sameSize) { game.screen.width=320; game.screen.height=180; }
+    iso.width=display?game.screen.width:320; iso.height=display?game.screen.height:180;
+    iso.gpu=gpu; iso.full=display;
+    Mode mode{&game,&battle,&iso}; mode._ownSurfaces.insert(&iso);
+    battle._surfaces={&battle.map,&iso,&battle.hud};
+    game.top=&battle;
+    for(int frame=0;frame<(pendingAtPopup?3:1);++frame) { iso._redraw=true; mode.blit(); }
+    const bool pipeline=gpu && !getenv("OXC3D_ISO3D_NOAHEAD") && !getenv("OXC3D_ISO3D_NOPIPE");
+    require(iso.cardFramePending()==(pipeline&&pendingAtPopup),"Unexpected warm-up pipeline state");
+    game.top=&popup;
+    int submitted=iso.starts, drawn=iso.draws;
+    mode.blit();
+    require(iso.starts==submitted,"Popup submitted another 3DIso world frame");
+    require(!iso.cardFramePending() && !mode._isoPipelined,"Popup retained an in-flight world frame");
+    require(iso.draws-drawn<=2,"Popup did not settle the pending picture");
+    const int frozen=iso.picture;
+    drawn=iso.draws;
+    int hudBlits=battle.hud.blits;
+    for(int frame=0;frame<60;++frame) {
+        game.top=frame%2?&nested:&popup;
+        FirstPerson::presented=nullptr;
+        mode.blit();
+        require(iso.starts==submitted && iso.draws==drawn,"Paused world was rendered again");
+        if(display) require(FirstPerson::presented==&iso && FirstPerson::lastPicture==frozen,
+                            "Cached display picture was lost beneath the popup");
+    }
+    require(battle.hud.blits==hudBlits+60,"Popup hid the battlescape HUD");
+    // A legitimate invalidation while paused must refresh once, then remain cached.
+    if(display) { iso.width=game.screen.width=1280; iso.height=game.screen.height=720; }
+    iso._redraw=true; mode.blit();
+    require(iso.starts==submitted && iso.draws==drawn+1,"Paused invalidation was lost or submitted asynchronously");
+    mode.blit(); require(iso.draws==drawn+1,"Paused invalidation kept redrawing");
+    game.top=&battle; iso._redraw=true; mode.blit();
+    require(iso.picture>frozen && !iso.cardFramePending(),"Resume did not present a fresh first frame");
+    iso._redraw=true; mode.blit();
+    require(iso.cardFramePending()==pipeline,"Resume did not restore the normal pipeline");
+}
+int main() { try {
+    for(bool display:{true,false}) for(bool sameSize:{false,true})
+        for(bool gpu:{true,false}) for(bool pending:{true,false}) check(display,sameSize,gpu,pending);
+    std::cout<<"ISO_POPUP_OK: 16 cases; popup entry, 60 cached frames, nested dialogs, invalidation/resize, resume; map/display sizes, CPU/GPU\n";
+} catch(const std::exception &error) { std::cerr<<error.what()<<"\n"; return 1; } }
+'''
+with tempfile.TemporaryDirectory(prefix="iso-popup-") as folder:
+    folder = Path(folder)
+    cpp, binary = folder / "test.cpp", folder / "test"
+    cpp.write_text(program)
+    subprocess.run([*shlex.split(os.environ.get("CXX", "c++")), "-std=c++17", "-O2", str(cpp), "-o", str(binary)], check=True)
+    for setting in (None, "OXC3D_ISO3D_NOPIPE", "OXC3D_ISO3D_NOAHEAD"):
+        env = {key: value for key, value in os.environ.items() if key not in ("OXC3D_ISO3D_NOPIPE", "OXC3D_ISO3D_NOAHEAD")}
+        if setting:
+            env[setting] = "1"
+        print("Mode:", setting or "normal pipeline", flush=True)
+        subprocess.run([str(binary)], env=env, check=True)

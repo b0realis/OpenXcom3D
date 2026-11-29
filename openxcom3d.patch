@@ -41299,10 +41299,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 0000000..4463bfc
+index 0000000..8f47af9
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5242 @@
+@@ -0,0 +1,5247 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -45010,7 +45010,12 @@ index 0000000..4463bfc
 +	static const bool noPipe = getenv("OXC3D_ISO3D_NOPIPE") && *getenv("OXC3D_ISO3D_NOPIPE");
 +	if (_isoView && _isoView->cardFramePending()) _isoView->finishCardFrame();
 +	const bool isoPipelined = !noPipe && _isoPipelined && _isoView && _isoPipeSize[0] == _isoView->getWidth() && _isoPipeSize[1] == _isoView->getHeight();
-+	if (!noAhead && (isoPresented || isoMapSized))
++	// A popup pauses battlescape updates but still blits the battle underneath. Finishing a queued frame preserves
++	// its redraw request, so starting another here would render the paused world on every popup frame. At Display
++	// resolution this also slows the popup's animation. Finish the pending frame above, then let the ordinary blit
++	// consume any redraw once and reuse that picture until the battle resumes (or the view is invalidated again).
++	const bool isoCanStart = !noAhead && _game->isState(_state) && (isoPresented || isoMapSized);
++	if (isoCanStart)
 +	{
 +		// (the other views on the card drawn first, the map camera's: drawn after the frame is sent, they'd wait for it)
 +		for (FirstPersonView *other : { _mapCamera, _soldierCam, _preview })
@@ -45018,7 +45023,7 @@ index 0000000..4463bfc
 +			if (other && other->shown()) other->drawIfAsked();
 +		}
 +	}
-+	const bool isoAhead = !noAhead && (isoPresented || isoMapSized) && _isoView->startCardFrame();
++	const bool isoAhead = isoCanStart && _isoView->startCardFrame();
 +	const bool isoShowLast = isoAhead && isoPipelined;
 +	_isoPipelined = isoAhead;
 +	if (isoAhead)
