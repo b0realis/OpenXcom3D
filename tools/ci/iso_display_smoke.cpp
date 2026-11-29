@@ -362,17 +362,22 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 		require(particles.all().size() == (size_t)view.muzzleBubbleCount(weapon), "Wrong muzzle particle count");
 		float speed = 0, spread = 0;
 		bool largeBubble = false;
+		bool pressureRing = false, fastCore = false, risingWake = false;
 		for (const auto &p : particles.all())
 		{
 			require(p.kind == FirstPersonParticles::BUBBLE && p.group == FirstPersonParticles::EFFECT
 				&& p.color == 64 && p.vel[0] > 0 && p.gravity < 0,
 				"Muzzle burst contains fire/smoke or does not travel forward and rise");
 			speed += p.vel[0]; spread += p.vel[1] * p.vel[1]; largeBubble = largeBubble || p.size > 4;
+			pressureRing = pressureRing || (p.life < 0.4f && std::hypot(p.vel[1], p.vel[2]) > 30 && p.size >= 6);
+			fastCore = fastCore || p.vel[0] > 80;
+			risingWake = risingWake || p.life > 0.7f;
 		}
 		speed /= particles.all().size(); spread /= particles.all().size();
 		if (weapon == &harpoon) { harpoonSpeed = speed; harpoonSpread = spread; require(!largeBubble, "Harpoon gained cannon bubbles"); }
-		else require(speed > harpoonSpeed * 1.8f && spread > harpoonSpread * 2 && largeBubble,
-			"Gas cannon lost its faster, broader discharge and larger bubbles");
+		else require(speed > harpoonSpeed * 1.8f && spread > harpoonSpread * 2 && largeBubble
+			&& pressureRing && fastCore && risingWake,
+			"Gas cannon lost its brief pressure ring, fast core or rising wake");
 		const auto first = particles.all().front(); particles.update(0.1f);
 		require(particles.all().front().pos[0] > first.pos[0], "Bubble physics failed to advance");
 		view.setIsoScale(320, 180, (double)view.getWidth() / 320);
@@ -394,6 +399,9 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 			for (int y=0;y<view.getHeight();++y) for (int x=0;x<view.getWidth();++x) if (view.getPixel(x,y)) ++shown;
 			require(shown > 0, "Muzzle bubbles disappeared in first person or rotated 3DIso");
 		}
+		particles.update(0.32f);
+		if (weapon == &cannon) require(!particles.all().empty() && particles.all().size() < (size_t)view.muzzleBubbleCount(weapon),
+			"Pressure ring did not clear ahead of the rising wake");
 		particles.update(1.2f); require(particles.all().empty(), "Muzzle bubbles did not expire");
 	}
 	for (const auto &aim : { std::array<float,3>{0,50,0}, {0,0,50}, {0,0,-50}, {0,0,0} })
@@ -434,7 +442,7 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 	Options::fpsParticles = oldParticles; Options::fpsMuzzleFlash = oldFlash;
 	view.*member(_save{}) = nullptr;
 	std::cout << "TFTD_MUZZLE_BUBBLES_OK: " << view.getWidth() << "x" << view.getHeight()
-		<< "; shipped 18/54 rules; cannon gas jet/spread/size; vertical aim; real emission/physics; first person and 5 isometric poses; options; land; Dart unchanged\n";
+		<< "; shipped 18/54 rules; cannon pressure ring/core/wake; vertical aim; real emission/physics; first person and 5 isometric poses; options; land; Dart unchanged\n";
 }
 
 static void checkObliterationParticles(FirstPersonView &view)

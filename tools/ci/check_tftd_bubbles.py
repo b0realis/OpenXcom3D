@@ -24,6 +24,8 @@ main = between(shots, "\t\tconst RuleItem *weaponRules = projectile->getWeapon()
 partner = between(shots, "\t\t\tconst bool flying = flyingShot(_partnerShotAmmo", "\n\t\t}\n\t\t_lastPartnerShot")
 fast = between(shots, "\tconst Uint32 now = SDL_GetTicks();\n\t(fromOffHand ? _partnerShotTick", "\n}\n")
 
+gas = between(shots, "static bool gasMuzzle(", "\n\n/**")
+
 program = r'''
 #include <algorithm>
 #include <cmath>
@@ -34,7 +36,16 @@ Uint32 SDL_GetTicks(){return 1000;}
 namespace Options { bool fpsMuzzleFlash=true; }
 enum { BT_FIREARM, TRAIL_BEAM, TRAIL_PLASMA, TRAIL_PLAIN };
 constexpr float TrajectorySkip=4;
-struct RuleItem { int bubbles=0; bool flying=false; int getPower()const{return 44;} };
+struct RuleItem {
+ int bubbles=0; bool flying=false; int muzzleBubbles=0; bool muzzleGasJet=false;
+ RuleItem(int n=0,bool f=false):bubbles(n),flying(f),muzzleBubbles(n),muzzleGasJet(n==54){}
+ int getPower()const{return 44;} const RuleItem *getType()const{return this;}
+};
+struct Table { const RuleItem *getItemLook(const RuleItem *w)const{return w;} };
+struct Mod { Table getFirstPerson()const{return {};} };
+struct SavedBattleGame { int depth=1; Mod mod; int getDepth()const{return depth;} const Mod *getMod()const{return &mod;} };
+''' + gas + r'''
+
 struct Item { RuleItem rules; const RuleItem *getRules()const{return &rules;} };
 struct Projectile { Item weapon; Item *getWeapon(){return &weapon;} };
 struct Position { float x=40,y=8,z=12; };
@@ -50,6 +61,7 @@ struct Particles {
  void burst(const float*,int n,int,int,const Uint8*,int,int,int,float,int,float,float,float,int){smoke+=n;}
 };
 struct View {
+ SavedBattleGame saved; SavedBattleGame *_save=&saved;
  int bubbleCalls=0,bubbles=0; float _recoilKick=0,shake=0;
  Uint32 _muzzleFlashTick=0,_ownShotTick=0,_partnerShotTick=1000;
  const RuleItem *_ownShotAmmo=nullptr,*_partnerShotAmmo=nullptr;
@@ -62,7 +74,7 @@ struct View {
  bool spawnMuzzleBubbles(const RuleItem *w,const float*,const float*){
    ++bubbleCalls; bubbles+=muzzleBubbleCount(w);return muzzleBubbleCount(w)>0;
  }
- void addShake(float v){shake=v;}
+ void addShake(float v){shake=std::max(shake,v);}
  Uint32 getOwnShotTick(){return 1000;} Uint32 getPartnerShotTick(){return 1000;}
  const RuleItem *getOwnShotAmmo(){return _ownShotAmmo;}
  const RuleItem *getPartnerShotAmmo(){return _partnerShotAmmo;}
@@ -91,6 +103,11 @@ struct Mode {
 };
 void require(bool b,const char *message){if(!b)throw std::runtime_error(message);}
 int main(){try {
+ RuleItem cannon(54); SavedBattleGame depthCheck;
+ for(int depth:{0,1,2,3}) { depthCheck.depth=depth; require(gasMuzzle(&depthCheck,&cannon)==(depth>0),"Gas kick has wrong depth routing"); }
+ require(!gasMuzzle(nullptr,&cannon)&&!gasMuzzle(&depthCheck,nullptr),"Gas kick accepts missing save/weapon");
+ cannon.muzzleBubbles=0;require(!gasMuzzle(&depthCheck,&cannon),"Disabled bubbles kept gas kick");
+ cannon.muzzleBubbles=54;cannon.muzzleGasJet=false;require(!gasMuzzle(&depthCheck,&cannon),"Disabled gas jet kept gas kick");
  for(int count:{0,18,54}) for(bool flying:{false,true}) {
   Projectile shot;shot.weapon.rules={count,flying}; Item ammo;
   for(bool own:{false,true}) for(bool muzzle:{false,true}) for(bool flash:{false,true}) {
@@ -100,14 +117,22 @@ int main(){try {
    if(count)require(v._particles.fire==0&&v._particles.smoke==0,"Bubble shot also emitted muzzle fire/smoke");
    else require(v._particles.fire==(flash&&!(own&&muzzle)?12:0),"Ordinary flash changed");
    require((v._recoilKick>0)==own,"Visible shot recoil changed");
+   const float kick=own?(2.0f*(flying?0.3f:1.0f)+(count==54?1.5f:0.0f)):0;
+   require(std::abs(v._recoilKick-kick)<0.001f,"Visible gas pressure kick missing or given to another shooter");
+   require(std::abs(v.shake-(own?(0.25f+0.1f*(flying?0.3f:1.0f)+(count==54?0.3f:0.0f)):0))<0.001f,"Visible gas shake wrong");
   }
   View p;p.paired(&shot);
   require(p.bubbleCalls==1 && p.bubbles==count && p._recoilKick>0,"Dual wield emission/recoil failed");
+  require(std::abs(p._recoilKick-(44.0f/30*(flying?0.3f:1.0f)+(count==54?1.5f:0.0f)))<0.001f,"Dual-wield gas pressure kick differs");
+  require(std::abs(p.shake-(count==54?0.65f:0.0f))<0.001f,"Dual-wield gas shake differs");
   require((p._muzzleFlashTick!=0)==(!count&&!flying),"Dual wield has wrong room light");
   for(bool off:{false,true}) for(bool paired:{false,true}) {
    View v; Shot landed{{},shot.weapon.getRules(),ammo.getRules(),paired};v.fast(landed,off);
    require(v.bubbleCalls==1&&v.bubbles==count&&v._recoilKick>0,"Fast shot emission/recoil failed");
    require((v._muzzleFlashTick!=0)==(!count&&!flying),"Fast shot has wrong room light");
+   const float kick=(paired?44.0f/30:2.0f)*(flying?0.3f:1.0f)+(count==54?1.5f:0.0f);
+   require(std::abs(v._recoilKick-kick)<0.001f,"Fast gas pressure kick differs from visible shot");
+   v._recoilKick=5.9f;v.fast(landed,off);require(v._recoilKick<=6.0f,"Repeated shots exceed recoil cap");
    require((off?v._partnerShotTick:v._ownShotTick)==1000,"Fast shot failed to signal held weapon");
   }
   View v;Mode m{&v};m.held(&shot.weapon,&shot.weapon);

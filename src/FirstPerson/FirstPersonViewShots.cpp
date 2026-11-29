@@ -81,6 +81,14 @@
 namespace OpenXcom
 {
 
+/// A pressurized underwater muzzle: the same rule selects its plume and its firing kick.
+static bool gasMuzzle(const SavedBattleGame *save, const RuleItem *weapon)
+{
+	if (!save || save->getDepth() <= 0 || !weapon) return false;
+	const auto *look = save->getMod()->getFirstPerson().getItemLook(weapon->getType());
+	return look && look->muzzleBubbles > 0 && look->muzzleGasJet;
+}
+
 /**
  * The voxel model of an item's kind (see FirstPersonVoxelModel.h): its inventory picture (from
  * BIGOBS.PCK, as the inventory and the weapon in hand show it) given volume, made the first time
@@ -1669,7 +1677,9 @@ void FirstPersonView::spawnPartnerEffects()
 			}
 			if (_particlesOn)
 			{
-				_recoilKick = std::min(_recoilKick + std::clamp(power / 30.0f, 0.5f, 2.5f) * (flying ? 0.3f : 1.0f), 6.0f);
+				const float gasKick = gasMuzzle(_save, weaponRules) ? 1.5f : 0.0f;
+				_recoilKick = std::min(_recoilKick + std::clamp(power / 30.0f, 0.5f, 2.5f) * (flying ? 0.3f : 1.0f) + gasKick, 6.0f);
+				if (gasKick) addShake(0.65f);
 			}
 		}
 		_lastPartnerShot = partner;
@@ -2181,15 +2191,17 @@ void FirstPersonView::ownRoundLeft(const LandedShot &shot, Trail trail, float fr
 		_muzzleFlashTick = now;
 	}
 	const float power = shot.ammo ? (float)shot.ammo->getPower() : 30.0f;
+	const float gasKick = gasMuzzle(_save, shot.weapon) ? 1.5f : 0.0f;
 	if (shot.partner)
 	{
-		_recoilKick = std::min(_recoilKick + std::clamp(power / 30.0f, 0.5f, 2.5f) * (flying ? 0.3f : 1.0f), 6.0f);
+		_recoilKick = std::min(_recoilKick + std::clamp(power / 30.0f, 0.5f, 2.5f) * (flying ? 0.3f : 1.0f) + gasKick, 6.0f);
+		if (gasKick) addShake(0.65f);
 	}
 	else
 	{
 		const float weight = trail == TRAIL_BEAM ? 0.35f : flying ? 0.3f : trail == TRAIL_PLASMA ? 0.7f : 1.0f;
-		_recoilKick = std::min(_recoilKick + std::clamp(power / 22.0f, 0.8f, 3.5f) * weight, 6.0f);
-		addShake(0.25f + 0.1f * weight);
+		_recoilKick = std::min(_recoilKick + std::clamp(power / 22.0f, 0.8f, 3.5f) * weight + gasKick, 6.0f);
+		addShake(0.25f + 0.1f * weight + gasKick * 0.2f);
 	}
 }
 
@@ -2288,10 +2300,10 @@ bool FirstPersonView::spawnMuzzleBubbles(const RuleItem *weapon, const float ori
 	if (!Options::fpsMuzzleFlash || !_particlesOn || Options::fpsParticles == 0) return true;
 	using P = FirstPersonParticles;
 	const float length = std::max(1.0f, std::sqrt(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]));
-	const auto *look = _save->getMod()->getFirstPerson().getItemLook(weapon->getType());
-	const bool gasJet = look && look->muzzleGasJet;
+	const bool gasJet = gasMuzzle(_save, weapon);
 	// A local frame round the muzzle makes the gas collar spread across the shot, including
-	// when aimed up or down. Most bubbles form the fast jet; a third form its expanding cuff.
+	// when aimed up or down. A brief pressure ring, the fast core and a slower rising wake
+	// have separate speeds and lifetimes, so the discharge punches out and then clears the aim.
 	float forward[3] = { direction[0] / length, direction[1] / length, direction[2] / length };
 	float across[3] = {}, up[3] = {};
 	if (gasJet)
@@ -2305,15 +2317,18 @@ bool FirstPersonView::spawnMuzzleBubbles(const RuleItem *weapon, const float ori
 		up[1] = forward[2] * across[0] - forward[0] * across[2];
 		up[2] = forward[0] * across[1] - forward[1] * across[0];
 	}
+	const float ringPhase = gasJet ? _particles.random(0, 2 * Pi) : 0;
+	const int ringCount = (count + 2) / 3;
 	for (int i = 0; i < count; ++i)
 	{
 		P::Particle bubble;
 		const bool collar = gasJet && i % 3 == 0;
-		const float speed = gasJet ? (collar ? _particles.random(10, 22) : _particles.random(42, 72)) : _particles.random(12, 24);
+		const bool core = gasJet && i % 3 == 1;
+		const float speed = gasJet ? (collar ? _particles.random(20, 30) : core ? _particles.random(90, 140) : _particles.random(18, 32)) : _particles.random(12, 24);
 		const float ahead = gasJet ? _particles.random(0.5f, 2.0f) : _particles.random(0.3f, 1.2f);
-		const float angle = gasJet ? _particles.random(0, 2 * Pi) : 0;
-		const float spread = gasJet ? (collar ? _particles.random(12, 22) : _particles.random(3, 8)) : 0;
-		const float radius = gasJet ? (collar ? 0.7f : 0.25f) : 0;
+		const float angle = collar ? ringPhase + (i / 3) * (2 * Pi / ringCount) : gasJet ? _particles.random(0, 2 * Pi) : 0;
+		const float spread = gasJet ? (collar ? _particles.random(36, 48) : core ? _particles.random(4, 9) : _particles.random(10, 18)) : 0;
+		const float radius = gasJet ? (collar ? 0.9f : 0.25f) : 0;
 		for (int axis = 0; axis < 3; ++axis)
 		{
 			const float radial = across[axis] * std::cos(angle) + up[axis] * std::sin(angle);
@@ -2321,9 +2336,11 @@ bool FirstPersonView::spawnMuzzleBubbles(const RuleItem *weapon, const float ori
 			bubble.vel[axis] = forward[axis] * speed + radial * spread + _particles.random(-3, 3);
 		}
 		bubble.vel[2] += _particles.random(3, 6);
-		bubble.age = 0; bubble.life = gasJet ? _particles.random(0.7f, 1.1f) : _particles.random(0.45f, 0.8f);
-		bubble.gravity = gasJet ? -20 : -14; bubble.drag = gasJet ? 2.6f : 2.2f;
-		bubble.color = _colors.bubble; bubble.size = (Uint8)(gasJet ? _particles.random(3, 7.99f) : _particles.random(2, 4.99f));
+		bubble.age = 0;
+		bubble.life = gasJet ? (collar ? _particles.random(0.22f, 0.38f) : core ? _particles.random(0.4f, 0.65f) : _particles.random(0.75f, 1.1f)) : _particles.random(0.45f, 0.8f);
+		bubble.gravity = gasJet ? -24 : -14; bubble.drag = gasJet ? (core ? 4.0f : 2.8f) : 2.2f;
+		bubble.color = _colors.bubble;
+		bubble.size = (Uint8)(gasJet ? (collar ? _particles.random(6, 9.99f) : core ? _particles.random(4, 7.99f) : _particles.random(2, 5.99f)) : _particles.random(2, 4.99f));
 		bubble.kind = P::BUBBLE; bubble.group = P::EFFECT;
 		_particles.add(bubble);
 	}
@@ -2432,8 +2449,9 @@ void FirstPersonView::beginShot(Projectile *projectile)
 		{
 			const float power = ammo ? (float)ammo->getRules()->getPower() : 30.0f;
 			const float weight = _shotTrail == TRAIL_BEAM ? 0.35f : flying ? 0.3f : _shotTrail == TRAIL_PLASMA ? 0.7f : 1.0f;
-			_recoilKick = std::min(_recoilKick + std::clamp(power / 22.0f, 0.8f, 3.5f) * weight, 6.0f);
-			addShake(0.25f + 0.1f * weight);
+			const float gasKick = gasMuzzle(_save, weaponRules) ? 1.5f : 0.0f;
+			_recoilKick = std::min(_recoilKick + std::clamp(power / 22.0f, 0.8f, 3.5f) * weight + gasKick, 6.0f);
+			addShake(0.25f + 0.1f * weight + gasKick * 0.2f);
 		}
 		// The direction the shot leaves in (from the start of its path to where it is now).
 		float direction[3] = { (float)(current.x - firedFrom.x), (float)(current.y - firedFrom.y), (float)(current.z - firedFrom.z) };
