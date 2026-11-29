@@ -477,6 +477,21 @@ void FirstPersonView::keepPicture()
 	lock();
 	for (int y = 0; y < getHeight(); ++y) std::copy(getRaw(0, y), getRaw(0, y) + getWidth(), _keptPicture.begin() + (size_t)y * getWidth());
 	unlock();
+	// The palette surface alone may contain only CPU overlays. Keep the displayed frame,
+	// resolving its palette pixels too, so the flight can dissolve from a complete picture.
+	const Uint32 *full = isoFullColours();
+	_keptFullPicture.clear();
+	if (full)
+	{
+		const SDL_Color *palette = getPalette();
+		_keptFullPicture.resize(_keptPicture.size());
+		for (size_t at = 0; at < _keptPicture.size(); ++at)
+		{
+			const SDL_Color &color = palette[_keptPicture[at]];
+			_keptFullPicture[at] = full[at] ? full[at] | 0xFF000000u
+				: 0xFF000000u | (Uint32)color.r << 16 | (Uint32)color.g << 8 | color.b;
+		}
+	}
 }
 
 void FirstPersonView::setIsoCamera(double mapOffsetX, double mapOffsetY, int viewLevel, int lowLevel, int highLevel)
@@ -923,6 +938,7 @@ void FirstPersonView::draw()
 	unlock();
 	if (_gpuPresenting) gpuPresent(isoBackground); // (the frame put together on the card: see FirstPersonViewGpuEffects.cpp)
 	finishIsoTurnedColours();
+	finishFlightDissolve();
 #ifdef __ANDROID__
 	reportFrameTime(drawStart);
 #endif
@@ -945,14 +961,14 @@ void FirstPersonView::fillIsoBackground(Uint8 background)
 }
 
 /**
- * A turned 3DIso view uses the 3D renderer. With its compositor off (OPENXCOM3D_GPU_PRESENT=0 or =check), its full
+ * A turned 3DIso view or its flight uses the 3D renderer. With its compositor off (OPENXCOM3D_GPU_PRESENT=0 or =check), its full
  * colours and palette picture come back separately: combine them by the same rule as the soldier's view, preserving
  * units, marks and light on smoke. With no full-colour frame (CPU rendering, or the card unavailable), forget the
  * previous angle's colours so only the current palette picture shows. The card's finished picture needs no copy.
  */
 void FirstPersonView::finishIsoTurnedColours()
 {
-	if (!_isoTurned) return;
+	if (!_isoTurned && !_flight) return;
 	_isoFullShown.clear();
 	if (!(_isoExtras & IsoExtraTrueColour) || _hasCardPicture || !_hasTrueColor) return;
 	const SDL_Color *palette = getPalette();
@@ -975,6 +991,37 @@ void FirstPersonView::finishIsoTurnedColours()
 			}
 		}
 	}
+}
+
+/**
+ * The flight's palette dissolve is already drawn; its finished colours must make the same
+ * choice. Doing this after composition preserves the saved frame's light and opaque black,
+ * whether the live world stayed on the GPU or came back as separate colour/palette buffers.
+ */
+void FirstPersonView::finishFlightDissolve()
+{
+	const size_t pixels = (size_t)getWidth() * getHeight();
+	if (!_flight || _isoTurned || _flightShown3D >= 1.0f || _keptPicture.size() != pixels
+		|| !(_isoExtras & IsoExtraTrueColour)) return;
+	std::vector<Uint32> *shown = nullptr;
+	if (_hasCardPicture && _cardPicture.size() == pixels) shown = &_cardPicture;
+	else if (_isoFullShown.size() == pixels || _keptFullPicture.size() == pixels)
+	{
+		if (_isoFullShown.size() != pixels) _isoFullShown.assign(pixels, 0u);
+		shown = &_isoFullShown;
+	}
+	if (!shown) return; // (both frames are palette-only: the existing surface dissolve is sufficient)
+	const SDL_Color *palette = getPalette();
+	const bool keptFull = _keptFullPicture.size() == pixels;
+	for (int y = 0; y < getHeight(); ++y)
+		for (int x = 0; x < getWidth(); ++x)
+		{
+			if (dither(x, y) < _flightShown3D) continue;
+			const size_t at = (size_t)y * getWidth() + x;
+			const SDL_Color &color = palette[_keptPicture[at]];
+			(*shown)[at] = keptFull ? _keptFullPicture[at]
+				: 0xFF000000u | (Uint32)color.r << 16 | (Uint32)color.g << 8 | color.b;
+		}
 }
 
 bool FirstPersonView::isoTileAt(double viewX, double viewY, int level, int &tileX, int &tileY) const

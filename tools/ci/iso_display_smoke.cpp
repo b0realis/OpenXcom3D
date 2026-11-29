@@ -107,6 +107,14 @@ struct MarkerSpots { friend auto member(MarkerSpots); };
 template struct AutoAccess<MarkerSpots, &FirstPersonView::_markerSpots>;
 struct DrawMarkers { friend auto member(DrawMarkers); };
 template struct AutoAccess<DrawMarkers, &FirstPersonView::drawMarkers>;
+struct FlightDissolve { friend auto member(FlightDissolve); };
+template struct AutoAccess<FlightDissolve, &FirstPersonView::finishFlightDissolve>;
+struct Eye { friend auto member(Eye); };
+template struct AutoAccess<Eye, &FirstPersonView::_eye>;
+struct HalfFov { friend auto member(HalfFov); };
+template struct AutoAccess<HalfFov, &FirstPersonView::_halfFovTangent>;
+struct IsoCentre { friend auto member(IsoCentre); };
+template struct AutoAccess<IsoCentre, &FirstPersonView::_isoCentre>;
 template<class R, class C, class First, class... Rest> First firstArgument(R (C::*)(First, Rest...));
 
 
@@ -440,6 +448,16 @@ struct FirstPersonViewGpuAccess {
 };
 }
 
+static void flightFromIso(FirstPersonView &view, double distanceShare=1)
+{
+	double eye[3];
+	const auto &centre=view.*member(IsoCentre{}), &from=view.*member(Eye{});
+	for(int axis=0;axis<3;++axis)eye[axis]=centre[axis]+(from[axis]-centre[axis])*distanceShare;
+	view.setFlightCamera(eye,view.getYawDegrees(),view.getPitchDegrees(),(view.*member(HalfFov{}))/distanceShare,24,nullptr,1);
+	view.setMaxDistance(128); // The real flight restores the soldier's range, unlike the far iso camera.
+	view.setFlightDistanceShare(0);
+}
+
 // A synthetic voxel body goes through the same recording and drawing as a real unit.
 // The surrounding fixture supplies real terrain rays and the view's production camera.
 static void checkIsoVoxelBodies(FirstPersonView &view, FirstPersonGpu *gpu)
@@ -460,12 +478,13 @@ static void checkIsoVoxelBodies(FirstPersonView &view, FirstPersonGpu *gpu)
 	output.color = terrain.data(); output.colorPitch = width; output.depth = depth.data();
 	output.glow = glow.data(); output.keep = 2;
 	int combinations = 0;
-	for (bool art : { false, true })
+	for (bool flying : {false,true}) for (bool art : { false, true })
 		for (double turn : { 37.0, 0.0, 90.0, 180.0, 270.0 })
 			for (double tilt : { 0.0, -15.0, 25.0 })
 			{
 				view.setIsoVoxelArt(art); view.setIsoTurn(turn); view.setIsoTilt(tilt);
 				view.setIsoCamera(144, 34, 0, 0, 0);
+				if(flying)flightFromIso(view);
 				FirstPersonGpu::Frame frame{};
 				FirstPersonViewGpuAccess::fillFrame(view, frame, 1);
 				frame.rayScale = 1; frame.samples = 1;
@@ -482,7 +501,7 @@ static void checkIsoVoxelBodies(FirstPersonView &view, FirstPersonGpu *gpu)
 						if (view.getPixel(x, y) == 200) ++shown;
 					if ((shown > 0) == hidden)
 						std::cout << "ISO_VOXEL_FAILURE: " << width << "x" << height << "; turn " << turn << "; tilt " << tilt
-							<< "; art " << art << "; hidden " << hidden << "; camera reach " << frame.maxDistance << "; shown " << shown << std::endl;
+							<< "; art " << art << "; flight " << flying << "; hidden " << hidden << "; camera reach " << frame.maxDistance << "; shown " << shown << std::endl;
 					require((shown > 0) != hidden, hidden ? "GPU voxel body shows through terrain" : "GPU voxel body disappears on 3DIso rotation");
 					// Render the same model through the CPU path, with the same terrain depths.
 					view.*member(_depthBuffer{}) = depth;
@@ -500,37 +519,41 @@ static void checkIsoVoxelBodies(FirstPersonView &view, FirstPersonGpu *gpu)
 			}
 	// Closely overlapping bodies must retain their depth order at the distant camera,
 	// regardless of submission order (changing LESS to LEQUAL would hide the original bug).
-	view.setIsoTurn(37); view.setIsoTilt(0); view.setIsoCamera(144, 34, 0, 0, 0);
-	FirstPersonGpu::Frame frame{};
-	FirstPersonViewGpuAccess::fillFrame(view, frame, 1);
-	require(gpu->castRays(frame, output, nullptr), "Overlapping-body terrain failed");
-	VoxelUnitModel front, back;
-	for (VoxelUnitModel *cube : { &front, &back })
+	for (bool flying : {false,true})
 	{
-		cube->right = { 0 }; cube->ahead = { 0 }; cube->up = { 0 };
-		cube->part = { VoxelUnitModel::Torso };
-		cube->colours.assign(16, cube == &front ? 200 : 208);
-	}
-	const double nearFeet[3] = { 32, 32, 8 };
-	double farFeet[3];
-	for (int axis = 0; axis < 3; ++axis) farFeet[axis] = nearFeet[axis] + frame.forward[axis] * 0.5 / (axis == 2 ? ZScale : 1.0);
-	double x, y, z;
-	require((view.*member(ProjectPoint{}))(nearFeet, x, y, z), "Overlapping bodies outside view");
-	for (bool reverse : { false, true })
-	{
-		(view.*member(BeginGpuEffects{}))();
-		for (int order = 0; order < 2; ++order)
+		view.setIsoTurn(37); view.setIsoTilt(0); view.setIsoCamera(144, 34, 0, 0, 0);
+		if(flying)flightFromIso(view);
+		FirstPersonGpu::Frame frame{};
+		FirstPersonViewGpuAccess::fillFrame(view, frame, 1);
+		require(gpu->castRays(frame, output, nullptr), "Overlapping-body terrain failed");
+		VoxelUnitModel front, back;
+		for (VoxelUnitModel *cube : { &front, &back })
 		{
-			const bool nearer = (order == 0) != reverse;
-			(view.*member(RecordVoxel{}))(nearer ? front : back, -1, 0, 3, false, nearer ? nearFeet : farFeet,
-				-1e9, 0, 1.0, nullptr, 0.0, true, nullptr, nullptr, 1.0, 1e9);
+			cube->right = { 0 }; cube->ahead = { 0 }; cube->up = { 0 };
+			cube->part = { VoxelUnitModel::Torso };
+			cube->colours.assign(16, cube == &front ? 200 : 208);
 		}
-		(view.*member(ReplayDrawList{}))();
-		require((view.*member(DrawGpuEffects{}))(), "Overlapping-body effects failed");
-		require(view.getPixel((int)std::floor(x), (int)std::floor(y)) == 200, "Far voxel body covered nearer body");
+		const double nearFeet[3] = { 32, 32, 8 };
+		double farFeet[3];
+		for (int axis = 0; axis < 3; ++axis) farFeet[axis] = nearFeet[axis] + frame.forward[axis] * 0.5 / (axis == 2 ? ZScale : 1.0);
+		double x, y, z;
+		require((view.*member(ProjectPoint{}))(nearFeet, x, y, z), "Overlapping bodies outside view");
+		for (bool reverse : { false, true })
+		{
+			(view.*member(BeginGpuEffects{}))();
+			for (int order = 0; order < 2; ++order)
+			{
+				const bool nearer = (order == 0) != reverse;
+				(view.*member(RecordVoxel{}))(nearer ? front : back, -1, 0, 3, false, nearer ? nearFeet : farFeet,
+					-1e9, 0, 1.0, nullptr, 0.0, true, nullptr, nullptr, 1.0, 1e9);
+			}
+			(view.*member(ReplayDrawList{}))();
+			require((view.*member(DrawGpuEffects{}))(), "Overlapping-body effects failed");
+			require(view.getPixel((int)std::floor(x), (int)std::floor(y)) == 200, "Far voxel body covered nearer body");
+		}
 	}
 	std::cout << "ISO_VOXEL_ROTATION_OK: " << width << "x" << height << "; " << combinations
-		<< " rotation/tilt/art combinations; real voxel recording, GPU and CPU drawing, terrain occlusion, depth order at 0.5 voxel separation" << std::endl;
+		<< " rotation/tilt/art/flight combinations; real voxel recording, GPU and CPU drawing, terrain occlusion, depth order at 0.5 voxel separation" << std::endl;
 }
 
 // Render terrain on the actual GPU, then run the view's background pass and compositor.
@@ -591,13 +614,14 @@ static void checkGpuBackground(FirstPersonView &view)
 	effects.width = width; effects.height = height; effects.bytes = &bytes;
 	effects.binColumns = (width + 31) / 32; effects.binRows = (height + 31) / 32;
 	effects.bins.assign(effects.binColumns * effects.binRows + 1, 0);
-	for (int scene = 0; scene < 4; ++scene)
+	for (int scene = 0; scene < 8; ++scene)
 	{
 		// Both games use a nonzero background index: UFO black, TFTD dark blue.
 		palette[15].b = scene % 2 ? 40 : 0;
 		view.setPalette(palette); colors.paletteHash = 100 + scene;
 		view.setIsoTurn(15 + scene * 70); view.setIsoTilt(scene % 2 ? -10 : 25);
 		view.setIsoCamera(144 + scene * 2, 34 - scene * 2, 0, 0, 0);
+		if(scene>=4)flightFromIso(view,std::pow(0.1,scene-4));
 		FirstPersonGpu::Frame frame{};
 		FirstPersonViewGpuAccess::fillFrame(view, frame, 1);
 		frame.rayScale = 1; frame.samples = 1;
@@ -636,7 +660,57 @@ static void checkGpuBackground(FirstPersonView &view)
 	checkIsoVoxelBodies(view, gpu);
 	view.*member(_save{}) = nullptr;
 	tiles.clear(); (view.*member(TileFlags{})).clear(); lights.clear();
-	std::cout << "ISO_GPU_BACKGROUND_OK: " << width << "x" << height << "; four moving/tilted poses; UFO/TFTD backgrounds; GPU world, CPU fallback and cursor" << std::endl;
+	std::cout << "ISO_GPU_BACKGROUND_OK: " << width << "x" << height << "; four moving/tilted poses and four flight distances; UFO/TFTD backgrounds; GPU world, CPU fallback and cursor" << std::endl;
+}
+
+static void checkFlightDissolve(FirstPersonView &view, SDL_Surface *display)
+{
+	const int width=view.getWidth(),height=view.getHeight();const size_t count=(size_t)width*height;
+	SDL_Color palette[256]={};palette[96].r=20;palette[96].g=30;palette[96].b=40;
+	palette[200].r=250;palette[200].g=80;palette[200].b=20;view.setPalette(palette);
+	view.setIsoExtras(FirstPersonView::IsoExtraDisplay|FirstPersonView::IsoExtraTrueColour);
+	const double eye[3]={32,32,40};const Uint32 live=0xff334455u;
+	for(int saved=0;saved<3;++saved)
+	{
+		// GPU snapshot, original-art painter snapshot, and palette-only snapshot.
+		view.setIsoTurn(saved==0?37:0);view.setIsoTilt(0);view.setIsoCamera(144,34,0,0,0);
+		SDL_FillRect(view.getSurface(),nullptr,96);
+		view.*member(_hasCardPicture{})=saved==0;
+		view.*member(_cardPicture{})=std::vector<Uint32>(count,0xff91a2b3u);
+		(view.*member(_cardPicture{}))[0]=0xff000000u; // Black is an opaque saved pixel.
+		view.*member(_isoFullShown{})=saved==1?std::vector<Uint32>(count,0xff8192a3u):std::vector<Uint32>();
+		if(saved==1)(view.*member(_isoFullShown{}))[0]=0; // Painter's palette fallback.
+		std::vector<Uint32> kept(count,saved==0?0xff91a2b3u:saved==1?0xff8192a3u:0xff141e28u);
+		kept[0]=saved==0?0xff000000u:0xff141e28u;
+		view.keepPicture();
+		for(bool gpu:{true,false})for(float share:{0.0f,0.25f,0.5f,0.75f,1.0f,0.75f,0.5f,0.25f,0.0f})
+		{
+			view.setFlightCamera(eye,45,-35,0.7,48,nullptr,share);
+			view.*member(_hasCardPicture{})=gpu;view.*member(_hasTrueColor{})=!gpu;
+			view.*member(_hasLightShafts{})=false;
+			view.*member(_cardPicture{})=std::vector<Uint32>(count,live);
+			view.*member(_trueColor{})=std::vector<Uint32>(count,live);
+			view.*member(_rayColors{})=std::vector<Uint8>(count,96);
+			view.*member(_ownColours{})=std::vector<Uint8>(count,0);
+			view.*member(_unitVeil{})=std::vector<Uint8>(count,255);
+			SDL_FillRect(view.getSurface(),nullptr,gpu?0:96);
+			(view.*member(FinishColours{}))();(view.*member(FlightDissolve{}))();
+			const Uint32 *full=view.isoFullColours();require(full,"Flight lost its finished dissolve");
+			SDL_FillRect(display,nullptr,FirstPerson::presentKey(display));
+			*(Uint32*)display->pixels=SDL_MapRGB(display->format,250,80,20);
+			FirstPerson::presentView(&view,full);FirstPerson::presentAtFlip(display,0,0,width,height);
+			for(int y=0;y<height;++y)for(int x=0;x<width;++x)
+			{
+				const size_t at=(size_t)y*width+x;const Uint32 expected=dither(x,y)>=share?kept[at]:live;
+				require(full[at]==expected,"Flight dissolve lost saved/live colours, opaque black, or direction reversal");
+				const Uint32 *row=(const Uint32*)((const Uint8*)display->pixels+y*display->pitch);
+				require(row[x]==(at==0?0xfa5014u:expected&0xffffffu),"Flight dissolve presentation lost world/HUD");
+			}
+		}
+	}
+	view.setIsoDissolve(1);view.*member(_hasCardPicture{})=false;view.*member(_hasTrueColor{})=false;
+	(view.*member(FinishColours{}))();require(!view.isoFullColours(),"Flight fallback kept stale colours");
+	std::cout<<"ISO_FLIGHT_DISSOLVE_OK: "<<width<<"x"<<height<<"; both directions/reversal; GPU/CPU live frames; GPU/painter/palette snapshots; full colour/black/HUD\n";
 }
 
 int main(int argc, char **argv)
@@ -678,10 +752,15 @@ int main(int argc, char **argv)
 				view.setIsoTurn(15.0 + frame * 25.0);
 				view.setIsoTilt(frame == 0 ? 0.0 : -10.0);
 				view.setIsoCamera(100 + frame * 5, 60 - frame * 3, 0, 0, 0);
+				if (frame % 2)
+				{
+					const double eye[3] = {32, 32, 40};
+					view.setFlightCamera(eye, 45 + frame * 10, -35, 0.7, 48, nullptr, 1);
+				}
 				SDL_FillRect(view.getSurface(), nullptr, 0); // The GPU path leaves only CPU overlays here.
 				for (size_t i = 0; i < picture.size(); ++i) picture[i] = 0xFF000000u | (Uint32)(0x123456 + frame * 0x10203 + i % 255);
 				const Uint32 *full = view.isoFullColours();
-				require(full == picture.data(), "Turned 3DIso discarded its finished GPU picture (black screen)");
+				require(full == picture.data(), "3DIso rotation/flight discarded its finished GPU picture (black screen)");
 				SDL_FillRect(display, nullptr, FirstPerson::presentKey(display));
 				// A HUD pixel is drawn after the world; presentation must leave it alone.
 				const Uint32 hud = SDL_MapRGB(display->format, 250, 80, 20);
@@ -729,6 +808,7 @@ int main(int argc, char **argv)
 			require(view.isoFullColours() && view.isoFullColours()[0] == 0x123456u, "Returning to the map angle lost its finished colours");
 			view.setIsoExtras(FirstPersonView::IsoExtraDisplay);
 			require(view.isoFullColours() == nullptr, "True colour off still returned full colours");
+			checkFlightDissolve(view,display);
 			SDL_FreeSurface(display);
 			std::cout << "ISO_DISPLAY_OK: " << width << "x" << height << "; moving/tilted camera, GPU colours, HUD, CPU fallback, map angle\n";
 		}

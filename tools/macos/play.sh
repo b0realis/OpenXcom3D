@@ -5,11 +5,19 @@
 # and the starting options the first time. The first time, it also links the original games'
 # data into the profile: a UFO or TFTD folder there, next to the app or in the home folder, or
 # X-COM: UFO Defense and Terror From The Deep from a Steam library or a GOG app.
+# --game selects one of ufo, tftd, xcom-files or xpiratez (the package's .command scripts).
 # Extra arguments are passed on, e.g.  .../openxcom3d -load mysave.sav
 CONTENTS="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$(dirname "$CONTENTS")"
 NEXT_TO="$(dirname "$APP")"
-PROFILE="$HOME/Library/Application Support/OpenXcom3D"
+PROFILE="${OPENXCOM3D_PROFILE:-$HOME/Library/Application Support/OpenXcom3D}"
+GAME=""
+if [ "${1:-}" = --game ]; then
+	GAME="${2:-}"
+	case "$GAME" in ufo|tftd|xcom-files|xpiratez) shift 2 ;;
+		*) echo "Choose --game ufo, tftd, xcom-files or xpiratez." >&2; exit 1 ;;
+	esac
+fi
 
 # Says something the player must know: on the terminal, and in a window when there's none
 # (started from the Finder or the Dock). OPENXCOM3D_NO_DIALOG=1 keeps it to the terminal (the
@@ -26,9 +34,9 @@ APPLESCRIPT
 }
 
 # The profile: the mod that goes with this game, and the starting options the first time
-mkdir -p "$PROFILE/mods/OpenXcom3D"
-cp -R "$CONTENTS/Resources/mods/OpenXcom3D/." "$PROFILE/mods/OpenXcom3D/"
-[ -f "$PROFILE/options.cfg" ] || cp "$CONTENTS/Resources/options.cfg" "$PROFILE/options.cfg"
+mkdir -p "$PROFILE/mods/OpenXcom3D" || exit 1
+cp -R "$CONTENTS/Resources/mods/OpenXcom3D/." "$PROFILE/mods/OpenXcom3D/" || exit 1
+[ -f "$PROFILE/options.cfg" ] || cp "$CONTENTS/Resources/options.cfg" "$PROFILE/options.cfg" || exit 1
 
 # Is this an original game's data folder? (Both games have these folders, in either case.)
 is_game() {
@@ -80,6 +88,103 @@ link_game() {
 }
 link_game UFO "XCom UFO Defense/XCOM" "UFO"
 link_game TFTD "X-COM Terror from the Deep/TFD" "Terror"
+
+# Read a simple top-level metadata scalar without needing Python or a YAML installation.
+# Mod IDs are validated below before they are used in a path or an options entry.
+metadata_value() {
+	awk -v key="$2" '
+		$0 ~ "^" key ":[[:space:]]*" {
+			sub(/^[^:]*:[[:space:]]*/, ""); sub(/[[:space:]]+#.*$/, ""); sub(/[[:space:]\r]*$/, "")
+			if ($0 ~ /^".*"$/ || $0 ~ /^\047.*\047$/) $0 = substr($0, 2, length($0)-2)
+			print; exit
+		}' "$1"
+}
+
+# Prefer a mod already installed in our profile. Otherwise link the selected mod from
+# beside the app or the standard OpenXcom profile; its own files are never changed.
+find_master() {
+	for folder in "$PROFILE/mods"/* "$NEXT_TO/mods"/* "$NEXT_TO/user/mods"/* \
+		"$HOME/Library/Application Support/OpenXcom/mods"/*; do
+		[ -f "$folder/metadata.yml" ] || continue
+		[ "$(metadata_value "$folder/metadata.yml" isMaster | tr '[:upper:]' '[:lower:]')" = true ] || continue
+		id=$(metadata_value "$folder/metadata.yml" id)
+		[ -n "$id" ] || id=$(basename "$folder")
+		case "$id" in *[!A-Za-z0-9_-]*|'') continue ;; esac
+		key=$(printf '%s' "$id" | tr '[:upper:]' '[:lower:]' | tr -d '_-')
+		case "$GAME:$key" in xcom-files:xcomfiles|xpiratez:piratez|xpiratez:xpiratez) ;;
+			*) continue ;;
+		esac
+		case "$folder" in "$PROFILE/mods/"*) ;;
+			*)
+				target="$PROFILE/mods/$id"
+				if [ -L "$target" ] && [ ! -e "$target" ]; then rm "$target" || return 1; fi
+				if [ -e "$target" ] || [ -L "$target" ]; then continue; fi
+				ln -s "$folder" "$target" || return 1
+				;;
+		esac
+		MASTER="$id"
+		return 0
+	done
+	return 1
+}
+
+MASTER=""
+if [ -n "$GAME" ]; then
+	case "$GAME" in
+		ufo) MASTER=xcom1; title="X-COM: UFO Defense"; data=UFO ;;
+		tftd) MASTER=xcom2; title="Terror From The Deep"; data=TFTD ;;
+		xcom-files) title="The X-Com Files"; data=UFO ;;
+		xpiratez) title="X-Piratez"; data=UFO ;;
+	esac
+	if ! is_game "$PROFILE/$data"; then
+		tell "$title needs the original $data game data. Put its folder (containing GEODATA, GEOGRAPH, MAPS and UFOGRAPH) next to OpenXcom3D.app as $data, or in $PROFILE/$data."
+		exit 1
+	fi
+	if [ -z "$MASTER" ] && ! find_master; then
+		tell "$title is not installed. Put its extracted mod folder (containing metadata.yml) inside the mods folder next to OpenXcom3D.app, or in $PROFILE/mods. For X-Piratez, this is the Piratez folder inside its download's user/mods folder. Then run this launcher again."
+		exit 1
+	fi
+	# OXCE applies -master only to mods already listed in options.cfg. Register a newly
+	# installed master before its first launch, keeping every existing option and mod entry.
+	if ! awk -v wanted="$MASTER" '
+		/^mods:[[:space:]]*(#.*)?$/ { inMods=1; next }
+		/^[^[:space:]#-]/ { inMods=0 }
+		inMods {
+			line=$0; sub(/^[[:space:]]*(-[[:space:]]*)?id:[[:space:]]*/, "", line)
+			if (line == $0) next
+			sub(/[[:space:]]+#.*$/, "", line); sub(/[[:space:]\r]*$/, "", line)
+			if (line ~ /^".*"$/ || line ~ /^\047.*\047$/) line=substr(line,2,length(line)-2)
+			if (line == wanted) found=1
+		}
+		END { exit !found }' "$PROFILE/options.cfg"; then
+		temporary=$(mktemp "$PROFILE/options.cfg.launch.XXXXXX") || exit 1
+		if ! awk -v wanted="$MASTER" '
+			{ line[NR]=$0 }
+			/^mods:[[:space:]]*(#.*)?$/ { start=NR }
+			END {
+				if (!start) exit 1
+				indent="  "
+				for (i=start+1; i<=NR; i++) {
+					if (line[i] ~ /^[[:space:]]*-/) { indent=line[i]; sub(/-.*/, "", indent); break }
+					if (line[i] ~ /^[^[:space:]#]/) break
+				}
+				for (i=1; i<=NR; i++) {
+					print line[i]
+					if (i == start) print indent "- active: true\n" indent "  id: " wanted
+				}
+			}
+			' "$PROFILE/options.cfg" > "$temporary"; then
+			rm -f "$temporary"
+			tell "Could not register $title in options.cfg. Choose it once in the game Mods menu, then run this launcher again. Your options have not been changed."
+			exit 1
+		fi
+		if [ ! -e "$PROFILE/options.cfg.before-game-launch" ]; then
+			cp -p "$PROFILE/options.cfg" "$PROFILE/options.cfg.before-game-launch" || { rm -f "$temporary"; exit 1; }
+		fi
+		mv "$temporary" "$PROFILE/options.cfg" || exit 1
+	fi
+	set -- -master "$MASTER" "$@"
+fi
 if ! is_game "$PROFILE/UFO" && ! is_game "$PROFILE/TFTD"; then
 	tell "OpenXcom3D needs the data of the original game: X-COM: UFO Defense (UFO: Enemy Unknown) and/or X-COM: Terror From The Deep.
 

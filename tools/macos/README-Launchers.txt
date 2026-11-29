@@ -1,0 +1,43 @@
+OpenXcom3D - four Mac launchers
+
+Keep the extracted package together. Double-click:
+  Play-UFO.command          X-COM: UFO Defense / UFO: Enemy Unknown
+  Play-TFTD.command         X-COM: Terror From The Deep
+  Play-XCom-Files.command   The X-Com Files
+  Play-XPiratez.command     X-Piratez
+
+Opening OpenXcom3D.app directly continues using your last selected game.
+Each launcher explicitly selects its game. Your saves remain in the existing
+profile, with OXCE's separate save folder for each game/mod:
+  ~/Library/Application Support/OpenXcom3D
+Settings are shared. Run one instance at a time. The launchers keep existing
+options and submods; keep OpenXcom3D enabled in the game's Mods menu.
+
+Original game data
+The package contains the engine, its libraries, OpenXcom3D and the launchers.
+It does not contain the original commercial games or the two large mods.
+Use your own UFO/TFTD installation. Steam and GOG locations are detected as
+described in README-macOS.txt. You can also put UFO and TFTD folders beside
+OpenXcom3D.app, or in the profile above. Each data folder contains GEODATA,
+GEOGRAPH, MAPS and UFOGRAPH. TFTD needs TFTD data; the other launchers need UFO.
+
+The two large mods
+Use the versions matching your current campaigns. Put each extracted mod
+folder, containing metadata.yml, inside this package's mods folder. For a
+full X-Piratez download, take its user/mods/Piratez folder. Existing mods in
+the OpenXcom3D profile are preferred; the standard OpenXcom profile is also
+searched. A newly found mod is linked into the OpenXcom3D profile, without
+changing the source mod. Keep it at that location after linking.
+
+Official project/download pages:
+  The X-Com Files: https://github.com/SolariusScorch/XComFiles
+  X-Piratez: https://www.moddb.com/mods/x-piratez/downloads
+
+On first use, a new master mod is registered in options.cfg so OXCE selects
+it immediately. The original config is saved once as
+options.cfg.before-game-launch. If required data or a mod is missing, the
+launcher explains what to install and stops instead of starting another game.
+
+The app is signed ad hoc. If macOS blocks it, follow README-macOS.txt.
+Terminal users can pass extra arguments, for example:
+  ./Play-XCom-Files.command -load campaign.sav

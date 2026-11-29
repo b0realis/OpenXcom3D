@@ -38,8 +38,8 @@ JOBS="${JOBS:-8}"
     echo "Package already exists: $R; set a new OX3D_BUILD_TAG for another build." >&2; exit 1;
 }
 
-# Keep the compiler's baseline Apple silicon CPU target so this build runs on
-# the user's M5 even when the build host's compiler does not know apple-m5.
+# Use the selected Apple silicon CPU target; apple-m4 also runs on M5 when
+# the build host's compiler does not yet know apple-m5.
 # Keep normal floating-point semantics; enable ThinLTO on the -O3 release.
 FLAGS="$CPU_FLAGS -ffile-prefix-map=$ROOT/OpenXcom/="
 PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" \
@@ -139,9 +139,10 @@ OpenXcom3D: Apple M4 release
 Game: arm64 only, -O3, -mcpu=apple-m4, ThinLTO, release symbols stripped.
 All eight bundled third-party libraries are rebuilt from the upstream pinned
 sources with -O3, -mcpu=apple-m4 and ThinLTO. PNG uses ARM NEON optimizations.
-The game source, original assets and floating-point settings are unchanged.
+Game source provenance is in BUILD-INFO.json. Any local source changes are
+included as a patch. Original assets and floating-point settings are unchanged.
 
-Use this CPU-specific build on an M4 Mac. The baseline AppleSilicon and
+Use this CPU-specific build on an M4 or M5 Mac. The baseline AppleSilicon and
 universal releases remain available for comparison and other Mac models.
 All builds use the same saves and options, in:
   ~/Library/Application Support/OpenXcom3D
@@ -176,6 +177,7 @@ No gameplay performance gain has been measured yet.
 Rebuild with: sh tools/macos/build_apple_silicon.sh
 TXT
 fi
+sh "$ROOT/tools/macos/package_launchers.sh" "$R"
 (cd "$ROOT/release" && ditto -c -k --keepParent "$NAME" "$NAME.zip")
 unzip -tq "$ROOT/release/$NAME.zip"
 echo "Apple silicon release: $APP"

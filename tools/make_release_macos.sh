@@ -112,6 +112,7 @@ tools/macos/build_libs.sh in the OpenXcom3D repository:
 
 zlib is macOS's own.
 TXT
+sh "$ROOT/tools/macos/package_launchers.sh" "$R"
 # the zip, made by ditto (it keeps the app's signature and its starter's permissions)
 rm -f "$ROOT/release/$NAME.zip"
 (cd "$ROOT/release" && ditto -c -k --keepParent "$NAME" "$NAME.zip")

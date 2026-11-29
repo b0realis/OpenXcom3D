@@ -3721,9 +3721,17 @@ bool FirstPersonGpu::State::drawBodies(const Effects &effects, Gl::UInt rayDepth
 	Gl::Uniform2f(location("uAxis"), effects.axis[0], effects.axis[1]);
 	Gl::Uniform2i(location("uViewSize"), effects.width, effects.height);
 	Gl::Uniform1i(location("uPixelSize"), rayPixelSize);
-	// Rotated 3DIso uses a distant camera (IsoFarBack): its bodies must fit in the hardware depth
-	// range too. Keep the old range for ordinary views; terrain tests still use unscaled world depth.
-	Gl::Uniform1f(location("uDepthFar"), std::max(8192.0f, effects.maxDistance));
+	// The flight casts its rays from near the map, but bodies still have depth from its far
+	// camera. Its ray range alone cannot size their hardware depth buffer. Include the body
+	// positions with the ordinary range beyond them for their shapes; terrain tests stay in world depth.
+	float depthFar = std::max(8192.0f, effects.maxDistance);
+	for (const Effects::Body &body : effects.bodies)
+	{
+		const float depth = body.feet[0] * effects.forward[0] + body.feet[1] * effects.forward[1]
+			+ body.feet[2] * (float)ZScale * effects.forward[2];
+		if (depth > 8192.0f) depthFar = std::max(depthFar, depth + 8192.0f);
+	}
+	Gl::Uniform1f(location("uDepthFar"), depthFar);
 	for (size_t which = 0; which < effects.bodies.size(); ++which)
 	{
 		const Effects::Body &body = effects.bodies[which];

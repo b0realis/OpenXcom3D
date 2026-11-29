@@ -519,14 +519,14 @@ public:
 	double isoMapY(double viewY) const { return isoMapHeight() / 2.0 + _isoShift[1] + (viewY + 0.5 - getHeight() / 2.0) / _isoZoomTotal; }
 	double isoViewX(double mapX) const { return getWidth() / 2.0 + (mapX - _isoShift[0] - isoMapWidth() / 2.0) * _isoZoomTotal; }
 	double isoViewY(double mapY) const { return getHeight() / 2.0 + (mapY - _isoShift[1] - isoMapHeight() / 2.0) * _isoZoomTotal; }
-	/// 3DIso's finished picture in full colour (extra "true colour"), including a turned or tilted camera: 0 where the
-	/// palette's colour is shown; null: none. The turned GPU view's surface holds only its last overlays, so its finished
+	/// 3DIso's finished picture in full colour (extra "true colour"), including rotation and flight: 0 where the
+	/// palette's colour is shown; null: none. A perspective GPU view's surface holds only its last overlays, so its finished
 	/// card picture must reach the display too (as the soldier's view does through FirstPersonMode::drawOverlays).
 	const Uint32 *isoFullColours() const
 	{
-		if (!(_iso || _isoTurned) || !(_isoExtras & IsoExtraTrueColour)) return nullptr;
+		if (!(_iso || _isoTurned || _flight) || !(_isoExtras & IsoExtraTrueColour)) return nullptr;
 		const size_t pixels = (size_t)getWidth() * getHeight();
-		if (_isoTurned && _hasCardPicture && _cardPicture.size() == pixels) return _cardPicture.data();
+		if ((_isoTurned || _flight) && _hasCardPicture && _cardPicture.size() == pixels) return _cardPicture.data();
 		return _isoFullShown.size() == pixels ? _isoFullShown.data() : nullptr;
 	}
 	double isoZoom() const { return _isoZoomTotal; }
@@ -893,6 +893,8 @@ private:
 	float _flightDistanceShare = 1.0f;                  // ...the share of the distance's darkening and haze (see setFlightDistanceShare)
 	float _flightCeiling = 0.0f;                        // ...the share of pixels drawn without the cut (see setFlightCeiling)
 	std::vector<Uint8> _keptPicture;                    // ...the picture dissolved from or into (see keepPicture)
+	std::vector<Uint32> _keptFullPicture;               // ...its finished colours, including a GPU world absent from the palette surface
+	void finishFlightDissolve();                       // applies the saved colours after the live GPU/CPU frame is composed
 	Surface *_isoOverlay = nullptr;                     // ...the map's overlays (see setIsoOverlay)
 	std::vector<Uint32> _isoKeys;                       // ...when the map would have drawn each pixel (see Map::overlayKeys)
 	float _isoLights[16][8] = {};                       // ...its coloured lights this frame (extra "coloured light", see gatherColouredLights)

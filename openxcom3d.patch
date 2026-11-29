@@ -30507,10 +30507,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 0000000..43be244
+index 0000000..3457e0e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,4398 @@
+@@ -0,0 +1,4406 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -34234,9 +34234,17 @@ index 0000000..43be244
 +	Gl::Uniform2f(location("uAxis"), effects.axis[0], effects.axis[1]);
 +	Gl::Uniform2i(location("uViewSize"), effects.width, effects.height);
 +	Gl::Uniform1i(location("uPixelSize"), rayPixelSize);
-+	// Rotated 3DIso uses a distant camera (IsoFarBack): its bodies must fit in the hardware depth
-+	// range too. Keep the old range for ordinary views; terrain tests still use unscaled world depth.
-+	Gl::Uniform1f(location("uDepthFar"), std::max(8192.0f, effects.maxDistance));
++	// The flight casts its rays from near the map, but bodies still have depth from its far
++	// camera. Its ray range alone cannot size their hardware depth buffer. Include the body
++	// positions with the ordinary range beyond them for their shapes; terrain tests stay in world depth.
++	float depthFar = std::max(8192.0f, effects.maxDistance);
++	for (const Effects::Body &body : effects.bodies)
++	{
++		const float depth = body.feet[0] * effects.forward[0] + body.feet[1] * effects.forward[1]
++			+ body.feet[2] * (float)ZScale * effects.forward[2];
++		if (depth > 8192.0f) depthFar = std::max(depthFar, depth + 8192.0f);
++	}
++	Gl::Uniform1f(location("uDepthFar"), depthFar);
 +	for (size_t which = 0; which < effects.bodies.size(); ++which)
 +	{
 +		const Effects::Body &body = effects.bodies[which];
@@ -71919,10 +71927,10 @@ index 000000000..d43f8ffe8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 0000000..6f899a9
+index 0000000..4ee42c9
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,1919 @@
+@@ -0,0 +1,1966 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -72402,6 +72410,21 @@ index 0000000..6f899a9
 +	lock();
 +	for (int y = 0; y < getHeight(); ++y) std::copy(getRaw(0, y), getRaw(0, y) + getWidth(), _keptPicture.begin() + (size_t)y * getWidth());
 +	unlock();
++	// The palette surface alone may contain only CPU overlays. Keep the displayed frame,
++	// resolving its palette pixels too, so the flight can dissolve from a complete picture.
++	const Uint32 *full = isoFullColours();
++	_keptFullPicture.clear();
++	if (full)
++	{
++		const SDL_Color *palette = getPalette();
++		_keptFullPicture.resize(_keptPicture.size());
++		for (size_t at = 0; at < _keptPicture.size(); ++at)
++		{
++			const SDL_Color &color = palette[_keptPicture[at]];
++			_keptFullPicture[at] = full[at] ? full[at] | 0xFF000000u
++				: 0xFF000000u | (Uint32)color.r << 16 | (Uint32)color.g << 8 | color.b;
++		}
++	}
 +}
 +
 +void FirstPersonView::setIsoCamera(double mapOffsetX, double mapOffsetY, int viewLevel, int lowLevel, int highLevel)
@@ -72848,6 +72871,7 @@ index 0000000..6f899a9
 +	unlock();
 +	if (_gpuPresenting) gpuPresent(isoBackground); // (the frame put together on the card: see FirstPersonViewGpuEffects.cpp)
 +	finishIsoTurnedColours();
++	finishFlightDissolve();
 +#ifdef __ANDROID__
 +	reportFrameTime(drawStart);
 +#endif
@@ -72870,14 +72894,14 @@ index 0000000..6f899a9
 +}
 +
 +/**
-+ * A turned 3DIso view uses the 3D renderer. With its compositor off (OPENXCOM3D_GPU_PRESENT=0 or =check), its full
++ * A turned 3DIso view or its flight uses the 3D renderer. With its compositor off (OPENXCOM3D_GPU_PRESENT=0 or =check), its full
 + * colours and palette picture come back separately: combine them by the same rule as the soldier's view, preserving
 + * units, marks and light on smoke. With no full-colour frame (CPU rendering, or the card unavailable), forget the
 + * previous angle's colours so only the current palette picture shows. The card's finished picture needs no copy.
 + */
 +void FirstPersonView::finishIsoTurnedColours()
 +{
-+	if (!_isoTurned) return;
++	if (!_isoTurned && !_flight) return;
 +	_isoFullShown.clear();
 +	if (!(_isoExtras & IsoExtraTrueColour) || _hasCardPicture || !_hasTrueColor) return;
 +	const SDL_Color *palette = getPalette();
@@ -72900,6 +72924,37 @@ index 0000000..6f899a9
 +			}
 +		}
 +	}
++}
++
++/**
++ * The flight's palette dissolve is already drawn; its finished colours must make the same
++ * choice. Doing this after composition preserves the saved frame's light and opaque black,
++ * whether the live world stayed on the GPU or came back as separate colour/palette buffers.
++ */
++void FirstPersonView::finishFlightDissolve()
++{
++	const size_t pixels = (size_t)getWidth() * getHeight();
++	if (!_flight || _isoTurned || _flightShown3D >= 1.0f || _keptPicture.size() != pixels
++		|| !(_isoExtras & IsoExtraTrueColour)) return;
++	std::vector<Uint32> *shown = nullptr;
++	if (_hasCardPicture && _cardPicture.size() == pixels) shown = &_cardPicture;
++	else if (_isoFullShown.size() == pixels || _keptFullPicture.size() == pixels)
++	{
++		if (_isoFullShown.size() != pixels) _isoFullShown.assign(pixels, 0u);
++		shown = &_isoFullShown;
++	}
++	if (!shown) return; // (both frames are palette-only: the existing surface dissolve is sufficient)
++	const SDL_Color *palette = getPalette();
++	const bool keptFull = _keptFullPicture.size() == pixels;
++	for (int y = 0; y < getHeight(); ++y)
++		for (int x = 0; x < getWidth(); ++x)
++		{
++			if (dither(x, y) < _flightShown3D) continue;
++			const size_t at = (size_t)y * getWidth() + x;
++			const SDL_Color &color = palette[_keptPicture[at]];
++			(*shown)[at] = keptFull ? _keptFullPicture[at]
++				: 0xFF000000u | (Uint32)color.r << 16 | (Uint32)color.g << 8 | color.b;
++		}
 +}
 +
 +bool FirstPersonView::isoTileAt(double viewX, double viewY, int level, int &tileX, int &tileY) const
@@ -73844,10 +73899,10 @@ index 0000000..6f899a9
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 0000000..487cd57
+index 0000000..6da3b05
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2282 @@
+@@ -0,0 +1,2284 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -74369,14 +74424,14 @@ index 0000000..487cd57
 +	double isoMapY(double viewY) const { return isoMapHeight() / 2.0 + _isoShift[1] + (viewY + 0.5 - getHeight() / 2.0) / _isoZoomTotal; }
 +	double isoViewX(double mapX) const { return getWidth() / 2.0 + (mapX - _isoShift[0] - isoMapWidth() / 2.0) * _isoZoomTotal; }
 +	double isoViewY(double mapY) const { return getHeight() / 2.0 + (mapY - _isoShift[1] - isoMapHeight() / 2.0) * _isoZoomTotal; }
-+	/// 3DIso's finished picture in full colour (extra "true colour"), including a turned or tilted camera: 0 where the
-+	/// palette's colour is shown; null: none. The turned GPU view's surface holds only its last overlays, so its finished
++	/// 3DIso's finished picture in full colour (extra "true colour"), including rotation and flight: 0 where the
++	/// palette's colour is shown; null: none. A perspective GPU view's surface holds only its last overlays, so its finished
 +	/// card picture must reach the display too (as the soldier's view does through FirstPersonMode::drawOverlays).
 +	const Uint32 *isoFullColours() const
 +	{
-+		if (!(_iso || _isoTurned) || !(_isoExtras & IsoExtraTrueColour)) return nullptr;
++		if (!(_iso || _isoTurned || _flight) || !(_isoExtras & IsoExtraTrueColour)) return nullptr;
 +		const size_t pixels = (size_t)getWidth() * getHeight();
-+		if (_isoTurned && _hasCardPicture && _cardPicture.size() == pixels) return _cardPicture.data();
++		if ((_isoTurned || _flight) && _hasCardPicture && _cardPicture.size() == pixels) return _cardPicture.data();
 +		return _isoFullShown.size() == pixels ? _isoFullShown.data() : nullptr;
 +	}
 +	double isoZoom() const { return _isoZoomTotal; }
@@ -74743,6 +74798,8 @@ index 0000000..487cd57
 +	float _flightDistanceShare = 1.0f;                  // ...the share of the distance's darkening and haze (see setFlightDistanceShare)
 +	float _flightCeiling = 0.0f;                        // ...the share of pixels drawn without the cut (see setFlightCeiling)
 +	std::vector<Uint8> _keptPicture;                    // ...the picture dissolved from or into (see keepPicture)
++	std::vector<Uint32> _keptFullPicture;               // ...its finished colours, including a GPU world absent from the palette surface
++	void finishFlightDissolve();                       // applies the saved colours after the live GPU/CPU frame is composed
 +	Surface *_isoOverlay = nullptr;                     // ...the map's overlays (see setIsoOverlay)
 +	std::vector<Uint32> _isoKeys;                       // ...when the map would have drawn each pixel (see Map::overlayKeys)
 +	float _isoLights[16][8] = {};                       // ...its coloured lights this frame (extra "coloured light", see gatherColouredLights)

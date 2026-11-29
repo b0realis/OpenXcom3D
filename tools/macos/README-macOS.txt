@@ -3,8 +3,14 @@ OpenXcom3D for macOS (macOS 11 and newer, Apple silicon and Intel)
 OpenXcom Extended with a first-person 3D battlescape. It needs the original game's data:
 X-COM: UFO Defense (UFO: Enemy Unknown) and/or X-COM: Terror From The Deep.
 
-This macOS build is new and made by GitHub's automatic builds: it hasn't been played on a
-real Mac yet. Reports of how it runs are very welcome (see the address at the bottom).
+Universal releases support Apple silicon and Intel. Local optimized builds identify their
+architecture and CPU target in BUILD-INFO.json and the accompanying build README.
+Reports of how it runs are welcome (see the address at the bottom).
+
+Four game launchers
+  The Play-*.command scripts next to the app select UFO, TFTD, The X-Com Files or X-Piratez.
+  See START-HERE.txt for installation and mod discovery. Keep the package together.
+  Opening the app directly uses the last selected game.
 
 Opening it the first time
   The app is signed ad hoc, not by Apple, so macOS stops it the first time ("can't be
