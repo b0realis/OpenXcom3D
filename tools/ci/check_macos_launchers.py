@@ -48,7 +48,8 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
     (resources / "options.cfg").write_text(DEFAULTS)
     shutil.copy2(ROOT / "tools/macos/play.sh", macos / "openxcom3d")
     (macos / "openxcom3d").chmod(0o755)
-    (macos / "openxcom").write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$OX3D_TEST_ARGS"\n')
+    (macos / "openxcom").write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$OX3D_TEST_ARGS"\n'
+        'if [ -n "$OXC3D_COMBAT_TRACE" ]; then printf "combat trace\\n" > "$OPENXCOM3D_PROFILE/openxcom.log"; fi\n')
     (macos / "openxcom").chmod(0o755)
     subprocess.run(["sh", str(ROOT / "tools/macos/package_launchers.sh"), str(package)], check=True)
     calls = base / "engine-arguments.txt"
@@ -59,6 +60,7 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
         calls.unlink(missing_ok=True)
         env = dict(os.environ, OPENXCOM3D_PROFILE=str(profile),
                    OPENXCOM3D_NO_DIALOG="1", OX3D_TEST_ARGS=str(calls))
+        env.pop("OXC3D_COMBAT_TRACE", None)
         command = package / name if name.endswith(".command") else macos / name
         result = subprocess.run([str(command), *args], env=env, cwd=base,
                                 text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -117,6 +119,12 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
     args = launch("openxcom3d", base / "Default profile", "-load", "old save.sav")
     assert "-master" not in args and args[-2:] == ["-load", "old save.sav"]
 
+    args = launch("Diagnose-3DIso.command", base / "Diagnostic profile", "-load", "silent kill.sav")
+    assert "-master" not in args and args[-2:] == ["-load", "silent kill.sav"]
+    assert (package / "3DIso-combat.log").read_text() == "combat trace\n"
+    launch("Play-UFO.command", base / "Normal after diagnostics")
+    assert not (base / "Normal after diagnostics/openxcom.log").exists()
+
     profile = base / "Moved mod"
     (profile / "mods").mkdir(parents=True)
     (profile / "mods/x-com-files").symlink_to(base / "Old package/mods/XCom Files")
@@ -146,4 +154,4 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
     assert "Choose --game" in launch("openxcom3d", base / "Bad request", "--game", success=False)
 
     print(f"MAC_LAUNCHERS_OK: {runs} runs; four games, first launch/relaunch, paths with spaces, "
-          "metadata IDs, profile priority, config preservation, missing data/mod errors")
+          "metadata IDs, profile priority, config preservation, missing data/mod errors, optional combat trace")

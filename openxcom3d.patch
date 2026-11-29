@@ -23485,18 +23485,25 @@ index 849787736..4a810ad85 100644
  	void voxelCheckFlush();
  	/// Blows this tile up.
 diff --git a/src/Battlescape/UnitDieBState.cpp b/src/Battlescape/UnitDieBState.cpp
-index b353c8db4..a41c385ab 100644
+index b353c8d..17a6da7 100644
 --- a/src/Battlescape/UnitDieBState.cpp
 +++ b/src/Battlescape/UnitDieBState.cpp
-@@ -33,6 +33,7 @@
+@@ -28,11 +28,14 @@
+ #include "../Savegame/Tile.h"
+ #include "../Mod/Mod.h"
+ #include "../Engine/Sound.h"
++#include "../Engine/Logger.h"
++#include <cstdlib>
+ #include "../Engine/RNG.h"
+ #include "../Engine/Options.h"
  #include "../Engine/Language.h"
  #include "../Mod/Armor.h"
  #include "InfoboxOKState.h"
 +#include "../FirstPerson/FirstPersonApi.h"
  #include "InfoboxState.h"
  #include "../Savegame/Node.h"
- 
-@@ -47,10 +48,32 @@ namespace OpenXcom
+
+@@ -47,10 +50,32 @@ namespace OpenXcom
   * @param noSound Whether to disable the death sound.
   */
  UnitDieBState::UnitDieBState(BattlescapeGame *parent, BattleUnit *unit, const RuleDamageType* damageType, bool noSound) : BattleState(parent),
@@ -23529,17 +23536,30 @@ index b353c8db4..a41c385ab 100644
 -	if (!_damageType->isDirect() || _unit->getStatus() == STATUS_UNCONSCIOUS)
 +	if (!_damageType->isDirect() || _unit->getStatus() == STATUS_UNCONSCIOUS || _quick)
  	{
- 
+
  		/********************************************************
-@@ -67,6 +90,7 @@ UnitDieBState::UnitDieBState(BattlescapeGame *parent, BattleUnit *unit, const Ru
- 
+@@ -67,6 +92,7 @@ UnitDieBState::UnitDieBState(BattlescapeGame *parent, BattleUnit *unit, const Ru
+
  
  		_unit->instaFalling();
 +		FirstPerson::startAirFall(_unit); // (OpenXcom3D: its fall from the air is timed from here, see FirstPerson::noteAirFall)
  		if (_parent->getSave()->isBeforeGame())
  		{
  			convertUnitToCorpse();
-@@ -150,7 +174,7 @@ void UnitDieBState::think()
+@@ -115,6 +141,12 @@ UnitDieBState::~UnitDieBState()
+
+ void UnitDieBState::init()
+ {
++	if (std::getenv("OXC3D_COMBAT_TRACE"))
++	{
++		Log(LOG_INFO) << "OpenXcom3D combat: death state unit=" << _unit->getId()
++			<< " status=" << _unit->getStatus() << " health=" << _unit->getHealth()
++			<< " tile=" << (_unit->getTile() != nullptr) << " quick=" << _quick << " silent=" << _noSound;
++	}
+ 	// check for presence of battlestate to ensure that we're not pre-battle
+ 	// check for the unit's tile to make sure we're not trying to kill a dead guy
+ 	if (_parent->getSave()->getBattleState() && !_unit->getTile())
+@@ -150,7 +182,7 @@ void UnitDieBState::think()
  		_parent->popState();
  		return;
  	}
@@ -23548,15 +23568,15 @@ index b353c8db4..a41c385ab 100644
  	{
  		int dir = _unit->getDirection() + 1;
  		if (dir == 8)
-@@ -171,6 +195,7 @@ void UnitDieBState::think()
+@@ -171,6 +203,7 @@ void UnitDieBState::think()
  	else if (!_unit->isOut())
  	{
  		_unit->startFalling();
 +		FirstPerson::startAirFall(_unit); // (OpenXcom3D: its fall from the air is timed from here, see FirstPerson::noteAirFall)
- 
+
  		if (!_noSound)
  		{
-@@ -235,8 +260,8 @@ void UnitDieBState::think()
+@@ -235,8 +268,8 @@ void UnitDieBState::think()
  	}
  	else if (_unit->isOut())
  	{
@@ -23567,6 +23587,25 @@ index b353c8db4..a41c385ab 100644
  		{
  			playDeathSound();
  		}
+@@ -348,9 +381,18 @@ void UnitDieBState::convertUnitToCorpse()
+ void UnitDieBState::playDeathSound()
+ {
+ 	const std::vector<int> &sounds = _unit->getDeathSounds();
++	if (std::getenv("OXC3D_COMBAT_TRACE"))
++	{
++		Log(LOG_INFO) << "OpenXcom3D combat: death cry unit=" << _unit->getId() << " choices=" << sounds.size();
++	}
+ 	if (!sounds.empty())
+ 	{
+ 		int i = sounds[RNG::generate(0, sounds.size() - 1)];
++		if (std::getenv("OXC3D_COMBAT_TRACE"))
++		{
++			Log(LOG_INFO) << "OpenXcom3D combat: death sound=" << i << " depth=" << _parent->getDepth()
++				<< " angle=" << _parent->getMap()->getSoundAngle(_unit->getPosition());
++		}
+ 		if (i >= 0)
+ 		{
+ 			_parent->getMod()->getSoundByDepth(_parent->getDepth(), i)->play(-1, _parent->getMap()->getSoundAngle(_unit->getPosition()));
 diff --git a/src/Battlescape/UnitDieBState.h b/src/Battlescape/UnitDieBState.h
 index 3a1887ab7..c962ff06f 100644
 --- a/src/Battlescape/UnitDieBState.h
@@ -24737,18 +24776,19 @@ index e11f89dde..5658639bc 100644
  		}
  		else if (size_a < size_b)
 diff --git a/src/Engine/Sound.cpp b/src/Engine/Sound.cpp
-index e2d38c7df..548eac210 100644
+index e2d38c7..435dcb2 100644
 --- a/src/Engine/Sound.cpp
 +++ b/src/Engine/Sound.cpp
-@@ -17,6 +17,7 @@
+@@ -17,6 +17,8 @@
   * along with OpenXcom.  If not, see <http://www.gnu.org/licenses/>.
   */
  #include "Sound.h"
 +#include <algorithm>
++#include <cstdlib>
  #include "Options.h"
  #include "Logger.h"
  #include "Unicode.h"
-@@ -73,8 +74,25 @@ void Sound::load(SDL_RWops *rw) {
+@@ -73,11 +75,35 @@ void Sound::load(SDL_RWops *rw) {
   * Plays the contained sound effect.
   * @param channel Use specified channel, -1 to use any channel
   */
@@ -24765,6 +24805,7 @@ index e2d38c7df..548eac210 100644
 +
  void Sound::play(int channel, int angle, int distance) const
   {
++	const bool trace = std::getenv("OXC3D_COMBAT_TRACE") != nullptr;
 +	if (angle >= DistanceStep)
 +	{
 +		// an angle with a distance packed in (see packDistance)
@@ -24774,6 +24815,26 @@ index e2d38c7df..548eac210 100644
  	if (!Options::mute && _sound)
   	{
  		int chan = Mix_PlayChannel(channel, _sound.get(), 0);
++		if (trace)
++		{
++			Log(LOG_INFO) << "OpenXcom3D combat: sound channel=" << chan << " angle=" << angle << " distance=" << distance
++				<< " stereo=" << Options::StereoSound << " sampleBytes=" << _sound->alen
++				<< " sampleVolume=" << (int)_sound->volume << " channelVolume=" << (chan >= 0 ? Mix_Volume(chan, -1) : -1);
++		}
+ 		if (chan == -1)
+ 		{
+ 			Log(LOG_WARNING) << Mix_GetError();
+@@ -90,6 +116,10 @@ void Sound::play(int channel, int angle, int distance) const
+ 			}
+ 		}
+ 	}
++	else if (trace)
++	{
++		Log(LOG_INFO) << "OpenXcom3D combat: sound skipped muted=" << Options::mute << " sample=" << (_sound != nullptr);
++	}
+ }
+
+ /**
 diff --git a/src/Engine/Sound.h b/src/Engine/Sound.h
 index 57d80d5af..b64d9dabb 100644
 --- a/src/Engine/Sound.h
@@ -41299,10 +41360,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 0000000..8f47af9
+index 0000000..ef24bc7
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5247 @@
+@@ -0,0 +1,5249 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -44083,6 +44144,7 @@ index 0000000..8f47af9
 +	placeGameLine(); // (after the map camera: under its window while it shows)
 +	updateFeed(); // (the Live command feed, in the map's place with its setting on)
 +	updateIsoView(); // (3DIso, research)
++	updateHitSounds(); // (combat feedback also follows 3DIso, independently of the first-person crosshair)
 +	updateDoomCheats(selected, now); // (before the map/3DIso return too: the same cheats in either 3D view)
 +	watchMapLayers();
 +	updateMusic(now);
@@ -45535,6 +45597,7 @@ index 0000000..8f47af9
 +		_isoView->setIsoOverlay(_isoOverlay);
 +	}
 +	_isoView->setWantsTrueColor(isoDisplay && (_isoExtras & FirstPersonView::IsoExtraTrueColour)); // (including the first frame after creation or resize)
++	_isoView->setDamageNumbers(Options::fpsDamageNumbers ? &_damageNumbers : nullptr);
 +	// (3DIso's switches act on the key's press, see handleKey; its camera keys are held, read here)
 +	// (3DIso's keys, the player's: see the settings' Controls; none set: never held. SDL 1.2's and SDL2's alike, see isKeyHeld)
 +	auto held = [](SDL_Keycode key) { return key != SDLK_UNKNOWN && isKeyHeld(key); };
@@ -46552,10 +46615,10 @@ index 0000000..8f47af9
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 0000000..dfc647a
+index 0000000..7b3f29b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1802 @@
+@@ -0,0 +1,1804 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -47651,6 +47714,7 @@ index 0000000..dfc647a
 +	Text *_txtDamage = nullptr;                     // and under the hit chance the shot's damage range (setting "Shot damage")
 +	Uint32 _hitMarkerHeard = 0;                    // the last hitmarker that ticked
 +	Uint32 _noHarmHeard = 0;                       // the last strike to no harm that ticked
++	Uint32 _isoHitMarkerHeard = 0, _isoNoHarmHeard = 0; // 3DIso has its own rendered hit history
 +	const BattleUnit *_sightCheckUnit = nullptr;   // the soldier the last line-of-sight check was for,
 +	Position _sightCheckFrom, _sightCheckTile;     // where he stood and the tile aimed at,
 +	int _sightCheckDirection = -1;                 // the way he faced,
@@ -47660,6 +47724,7 @@ index 0000000..dfc647a
 +
 +	/// Updates the crosshair and its texts: mode, hit chance, time units.
 +	void updateCrosshair(BattleUnit *unit, bool playerTurn);
++	void updateHitSounds();
 +	/// The game's own targeting's accuracy line: how far to either side a successful roll strays at what's under the crosshair, in pixels.
 +	int hitCloudReach(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, int accuracy, int &missReach);
 +	/// Draws the accuracy line: a level line as wide as the reach to either side, a notch up at each end.
@@ -52239,10 +52304,10 @@ index 000000000..0404f182f
 +}
 diff --git a/src/FirstPerson/FirstPersonModeHud.cpp b/src/FirstPerson/FirstPersonModeHud.cpp
 new file mode 100644
-index 0000000..ff2b6fa
+index 0000000..8b32bef
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeHud.cpp
-@@ -0,0 +1,2932 @@
+@@ -0,0 +1,2934 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -55128,7 +55193,8 @@ index 0000000..ff2b6fa
 +void FirstPersonMode::drawMapDamageNumbers(BattlescapeState *state, Surface *surface, const Camera *camera)
 +{
 +	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-+	if (!mode || mode->_damageNumbers.numbers().empty())
++	if (!mode || !Options::fpsDamageNumbers || mode->_damageNumbers.numbers().empty()
++		|| (mode->_isoView && mode->_isoView->shown() && !mode->isActive()))
 +	{
 +		return;
 +	}
@@ -55165,7 +55231,8 @@ index 0000000..ff2b6fa
 +{
 +	const bool wereShowing = !_damageNumbers.numbers().empty();
 +	const bool showing = _damageNumbers.update(now);
-+	_view->setDamageNumbers(&_damageNumbers);
++	_view->setDamageNumbers(Options::fpsDamageNumbers ? &_damageNumbers : nullptr);
++	if (_isoView) _isoView->setDamageNumbers(Options::fpsDamageNumbers ? &_damageNumbers : nullptr);
 +	if ((showing || wereShowing) && !isActive())
 +	{
 +		_state->_map->invalidate();
@@ -58684,7 +58751,7 @@ index 000000000..8648370fe
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 0000000..22d3e5f
+index 0000000..4c68721
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
 @@ -0,0 +1,5780 @@
@@ -59543,12 +59610,13 @@ index 0000000..22d3e5f
 +void FirstPersonMode::unitStruck(BattlescapeState *state, const BattleUnit *unit, int healthBefore, int stunBefore)
 +{
 +	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-+	if (!mode || !mode->isActive() || !unit || unit->getFaction() != FACTION_HOSTILE || !unit->getVisible()
++	if (!mode || !unit || unit->getFaction() != FACTION_HOSTILE || !unit->getVisible()
 +		|| unit->getHealth() != healthBefore || unit->getStunlevel() != stunBefore)
 +	{
 +		return;
 +	}
-+	mode->_view->markNoHarm();
++	FirstPersonView *view = mode->isActive() ? mode->_view : mode->_isoView && mode->_isoView->shown() ? mode->_isoView : nullptr;
++	if (view) view->markNoHarm();
 +}
 +
 +/**
@@ -63384,7 +63452,7 @@ index 0000000..22d3e5f
 +{
 +	// Shown only in the 3D view, and not in a clean view (the hide HUD key's third step): the
 +	// crosshair with its setting, the lines with the "Shot info" setting in the player's turn
-+	// (with or without the crosshair). The hit ticks below play either way.
++	// (with or without the crosshair). Combat sounds are handled separately by updateHitSounds().
 +	const bool show = isActive() && !hudClean();
 +	_crosshair->setVisible(show && Options::fpsCrosshair);
 +	if (!show) _accuracyLine->setVisible(false); // (else shown below, with a reach)
@@ -63691,28 +63759,7 @@ index 0000000..22d3e5f
 +	if (_txtDamage->getText() != damageText) _txtDamage->setText(damageText);
 +	_txtCosts->setY(linesTop + (_txtDamage->getVisible() && !damageText.empty() ? 30 : 20));
 +
-+	// A hit (or a kill) on an enemy in sight ticks once (setting "Hit and kill sounds") and marks
-+	// the crosshair for 280 ms.
-+	const Uint32 hitTick = _view->getHitMarkTick();
-+	if (hitTick != _hitMarkerHeard)
-+	{
-+		_hitMarkerHeard = hitTick;
-+		if (Options::fpsHitSounds)
-+		{
-+			_sounds->play(_view->getHitMarkKill() ? FirstPersonSounds::KILL : FirstPersonSounds::HIT, 0, 0.7f);
-+		}
-+	}
-+	// A strike that did no harm: a dull tick, and the no-harm dots for as long (a hit's ticks
-+	// win when both are new).
-+	const Uint32 noHarmTick = _view->getNoHarmTick();
-+	if (noHarmTick != _noHarmHeard)
-+	{
-+		_noHarmHeard = noHarmTick;
-+		if (Options::fpsHitSounds)
-+		{
-+			_sounds->play(FirstPersonSounds::NO_HARM, 0, 0.7f);
-+		}
-+	}
++	const Uint32 hitTick = _view->getHitMarkTick(), noHarmTick = _view->getNoHarmTick();
 +	const Uint32 now = SDL_GetTicks();
 +	const int hitMark = hitTick && now - hitTick < HitMarkTime ? (_view->getHitMarkKill() ? 2 : 1) : noHarmTick && now - noHarmTick < HitMarkTime ? 3 : 0;
 +	const Uint8 hitColor = hitMark == 2 ? red : nearestColor(palette, 255, 255, 255); // (white for a hit and for the no-harm dots' rims)
@@ -63761,6 +63808,26 @@ index 0000000..22d3e5f
 +		_accuracyLineDrawnFor = lineKey;
 +		drawAccuracyLine(reach, missReach, lineColor, missColor, shadow);
 +	}
++}
++
++/**
++ * Plays combat confirmation sounds from the visible camera, even when its crosshair is hidden.
++ * Each view consumes its own ticks, including while the option is off, and ignores stale events.
++ */
++void FirstPersonMode::updateHitSounds()
++{
++	const FirstPersonView *view = isActive() ? _view : _isoView && _isoView->shown() ? _isoView : nullptr;
++	if (!view) return;
++	Uint32 &heardHit = view == _isoView ? _isoHitMarkerHeard : _hitMarkerHeard;
++	Uint32 &heardNoHarm = view == _isoView ? _isoNoHarmHeard : _noHarmHeard;
++	const Uint32 now = SDL_GetTicks(), hitTick = view->getHitMarkTick(), noHarmTick = view->getNoHarmTick();
++	const bool hit = hitTick != heardHit && hitTick && now - hitTick < HitMarkTime;
++	const bool noHarm = noHarmTick != heardNoHarm && noHarmTick && now - noHarmTick < HitMarkTime;
++	heardHit = hitTick;
++	heardNoHarm = noHarmTick;
++	if (!Options::fpsHitSounds) return;
++	if (hit) _sounds->play(view->getHitMarkKill() ? FirstPersonSounds::KILL : FirstPersonSounds::HIT, 0, 0.7f);
++	else if (noHarm) _sounds->play(FirstPersonSounds::NO_HARM, 0, 0.7f);
 +}
 +
 +/**
@@ -71932,10 +71999,10 @@ index 000000000..d43f8ffe8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 0000000..4ee42c9
+index 0000000..6712a68
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,1966 @@
+@@ -0,0 +1,1969 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -72848,6 +72915,9 @@ index 0000000..4ee42c9
 +		// 3DIso's extras over everything, as in 3D: the icons over the downed, then the markers.
 +		if (_isoExtras & IsoExtraDowned) drawDownedIcons();
 +		if (_isoExtras & IsoExtraMarkers) drawMarkers();
++		// The old map overlay is absent after rotation. Draw these in the view's camera in every pose,
++		// after the other markers, and independently of the 3DIso effects setting.
++		drawDamageNumbers();
 +	}
 +	if (_iso && (_isoExtras & IsoExtraTrueColour) && _isoFull.size() == (size_t)getWidth() * getHeight())
 +	{
@@ -87628,10 +87698,10 @@ index 0000000..61b35a7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 0000000..762c1dd
+index 0000000..00dfefc
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,5369 @@
+@@ -0,0 +1,5373 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -92802,7 +92872,11 @@ index 0000000..762c1dd
 +	for (size_t index = 0; index < numbers.size(); ++index)
 +	{
 +		double screenX = 0.0, screenY = 0.0;
-+		const bool shown = projectToScreen(numbers[index].head, screenX, screenY, depths[index]) && depths[index] <= _maxDistance;
++		// Use the hit's tile level, rather than the point above its head: a tall unit's label may cross
++		// the ceiling cut while the unit itself is still on a displayed level.
++		const bool levelShown = !(_iso || _isoTurned)
++			|| (numbers[index].level >= _isoLowLevel && numbers[index].level * Position::TileZ < _isoTop);
++		const bool shown = levelShown && projectToScreen(numbers[index].head, screenX, screenY, depths[index]) && depths[index] <= _maxDistance;
 +		spots[index] = { (int)std::lround(screenX), (int)std::lround(screenY) - (int)std::ceil(markerClearance * std::max(1.0, _uiScale)), shown };
 +	}
 +	// Clear of the crosshair and the texts round it (drawn over the view after it: a unit struck

@@ -853,12 +853,13 @@ void FirstPersonMode::reactionAkimbo(BattlescapeState *state, BattleAction &acti
 void FirstPersonMode::unitStruck(BattlescapeState *state, const BattleUnit *unit, int healthBefore, int stunBefore)
 {
 	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-	if (!mode || !mode->isActive() || !unit || unit->getFaction() != FACTION_HOSTILE || !unit->getVisible()
+	if (!mode || !unit || unit->getFaction() != FACTION_HOSTILE || !unit->getVisible()
 		|| unit->getHealth() != healthBefore || unit->getStunlevel() != stunBefore)
 	{
 		return;
 	}
-	mode->_view->markNoHarm();
+	FirstPersonView *view = mode->isActive() ? mode->_view : mode->_isoView && mode->_isoView->shown() ? mode->_isoView : nullptr;
+	if (view) view->markNoHarm();
 }
 
 /**
@@ -4694,7 +4695,7 @@ void FirstPersonMode::updateCrosshair(BattleUnit *unit, bool playerTurn)
 {
 	// Shown only in the 3D view, and not in a clean view (the hide HUD key's third step): the
 	// crosshair with its setting, the lines with the "Shot info" setting in the player's turn
-	// (with or without the crosshair). The hit ticks below play either way.
+	// (with or without the crosshair). Combat sounds are handled separately by updateHitSounds().
 	const bool show = isActive() && !hudClean();
 	_crosshair->setVisible(show && Options::fpsCrosshair);
 	if (!show) _accuracyLine->setVisible(false); // (else shown below, with a reach)
@@ -5001,28 +5002,7 @@ void FirstPersonMode::updateCrosshair(BattleUnit *unit, bool playerTurn)
 	if (_txtDamage->getText() != damageText) _txtDamage->setText(damageText);
 	_txtCosts->setY(linesTop + (_txtDamage->getVisible() && !damageText.empty() ? 30 : 20));
 
-	// A hit (or a kill) on an enemy in sight ticks once (setting "Hit and kill sounds") and marks
-	// the crosshair for 280 ms.
-	const Uint32 hitTick = _view->getHitMarkTick();
-	if (hitTick != _hitMarkerHeard)
-	{
-		_hitMarkerHeard = hitTick;
-		if (Options::fpsHitSounds)
-		{
-			_sounds->play(_view->getHitMarkKill() ? FirstPersonSounds::KILL : FirstPersonSounds::HIT, 0, 0.7f);
-		}
-	}
-	// A strike that did no harm: a dull tick, and the no-harm dots for as long (a hit's ticks
-	// win when both are new).
-	const Uint32 noHarmTick = _view->getNoHarmTick();
-	if (noHarmTick != _noHarmHeard)
-	{
-		_noHarmHeard = noHarmTick;
-		if (Options::fpsHitSounds)
-		{
-			_sounds->play(FirstPersonSounds::NO_HARM, 0, 0.7f);
-		}
-	}
+	const Uint32 hitTick = _view->getHitMarkTick(), noHarmTick = _view->getNoHarmTick();
 	const Uint32 now = SDL_GetTicks();
 	const int hitMark = hitTick && now - hitTick < HitMarkTime ? (_view->getHitMarkKill() ? 2 : 1) : noHarmTick && now - noHarmTick < HitMarkTime ? 3 : 0;
 	const Uint8 hitColor = hitMark == 2 ? red : nearestColor(palette, 255, 255, 255); // (white for a hit and for the no-harm dots' rims)
@@ -5071,6 +5051,26 @@ void FirstPersonMode::updateCrosshair(BattleUnit *unit, bool playerTurn)
 		_accuracyLineDrawnFor = lineKey;
 		drawAccuracyLine(reach, missReach, lineColor, missColor, shadow);
 	}
+}
+
+/**
+ * Plays combat confirmation sounds from the visible camera, even when its crosshair is hidden.
+ * Each view consumes its own ticks, including while the option is off, and ignores stale events.
+ */
+void FirstPersonMode::updateHitSounds()
+{
+	const FirstPersonView *view = isActive() ? _view : _isoView && _isoView->shown() ? _isoView : nullptr;
+	if (!view) return;
+	Uint32 &heardHit = view == _isoView ? _isoHitMarkerHeard : _hitMarkerHeard;
+	Uint32 &heardNoHarm = view == _isoView ? _isoNoHarmHeard : _noHarmHeard;
+	const Uint32 now = SDL_GetTicks(), hitTick = view->getHitMarkTick(), noHarmTick = view->getNoHarmTick();
+	const bool hit = hitTick != heardHit && hitTick && now - hitTick < HitMarkTime;
+	const bool noHarm = noHarmTick != heardNoHarm && noHarmTick && now - noHarmTick < HitMarkTime;
+	heardHit = hitTick;
+	heardNoHarm = noHarmTick;
+	if (!Options::fpsHitSounds) return;
+	if (hit) _sounds->play(view->getHitMarkKill() ? FirstPersonSounds::KILL : FirstPersonSounds::HIT, 0, 0.7f);
+	else if (noHarm) _sounds->play(FirstPersonSounds::NO_HARM, 0, 0.7f);
 }
 
 /**

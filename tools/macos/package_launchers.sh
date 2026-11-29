@@ -8,6 +8,8 @@ for name in UFO TFTD XCom-Files XPiratez; do
 	cp "$SOURCE/play-game.command" "$PACKAGE/Play-$name.command"
 	chmod 755 "$PACKAGE/Play-$name.command"
 done
+cp "$SOURCE/diagnose-combat.command" "$PACKAGE/Diagnose-3DIso.command"
+chmod 755 "$PACKAGE/Diagnose-3DIso.command"
 cp "$SOURCE/README-Launchers.txt" "$PACKAGE/START-HERE.txt"
 mkdir -p "$PACKAGE/mods"
 cat > "$PACKAGE/mods/README.txt" <<'TXT'

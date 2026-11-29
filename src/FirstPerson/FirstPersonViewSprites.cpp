@@ -5168,7 +5168,11 @@ void FirstPersonView::drawDamageNumbers()
 	for (size_t index = 0; index < numbers.size(); ++index)
 	{
 		double screenX = 0.0, screenY = 0.0;
-		const bool shown = projectToScreen(numbers[index].head, screenX, screenY, depths[index]) && depths[index] <= _maxDistance;
+		// Use the hit's tile level, rather than the point above its head: a tall unit's label may cross
+		// the ceiling cut while the unit itself is still on a displayed level.
+		const bool levelShown = !(_iso || _isoTurned)
+			|| (numbers[index].level >= _isoLowLevel && numbers[index].level * Position::TileZ < _isoTop);
+		const bool shown = levelShown && projectToScreen(numbers[index].head, screenX, screenY, depths[index]) && depths[index] <= _maxDistance;
 		spots[index] = { (int)std::lround(screenX), (int)std::lround(screenY) - (int)std::ceil(markerClearance * std::max(1.0, _uiScale)), shown };
 	}
 	// Clear of the crosshair and the texts round it (drawn over the view after it: a unit struck

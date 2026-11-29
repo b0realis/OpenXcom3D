@@ -910,6 +910,9 @@ void FirstPersonView::draw()
 		// 3DIso's extras over everything, as in 3D: the icons over the downed, then the markers.
 		if (_isoExtras & IsoExtraDowned) drawDownedIcons();
 		if (_isoExtras & IsoExtraMarkers) drawMarkers();
+		// The old map overlay is absent after rotation. Draw these in the view's camera in every pose,
+		// after the other markers, and independently of the 3DIso effects setting.
+		drawDamageNumbers();
 	}
 	if (_iso && (_isoExtras & IsoExtraTrueColour) && _isoFull.size() == (size_t)getWidth() * getHeight())
 	{

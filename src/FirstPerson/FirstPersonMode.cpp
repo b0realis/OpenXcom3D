@@ -2778,6 +2778,7 @@ void FirstPersonMode::think()
 	placeGameLine(); // (after the map camera: under its window while it shows)
 	updateFeed(); // (the Live command feed, in the map's place with its setting on)
 	updateIsoView(); // (3DIso, research)
+	updateHitSounds(); // (combat feedback also follows 3DIso, independently of the first-person crosshair)
 	updateDoomCheats(selected, now); // (before the map/3DIso return too: the same cheats in either 3D view)
 	watchMapLayers();
 	updateMusic(now);
@@ -4230,6 +4231,7 @@ void FirstPersonMode::updateIsoView()
 		_isoView->setIsoOverlay(_isoOverlay);
 	}
 	_isoView->setWantsTrueColor(isoDisplay && (_isoExtras & FirstPersonView::IsoExtraTrueColour)); // (including the first frame after creation or resize)
+	_isoView->setDamageNumbers(Options::fpsDamageNumbers ? &_damageNumbers : nullptr);
 	// (3DIso's switches act on the key's press, see handleKey; its camera keys are held, read here)
 	// (3DIso's keys, the player's: see the settings' Controls; none set: never held. SDL 1.2's and SDL2's alike, see isKeyHeld)
 	auto held = [](SDL_Keycode key) { return key != SDLK_UNKNOWN && isKeyHeld(key); };

@@ -41,3 +41,8 @@ launcher explains what to install and stops instead of starting another game.
 The app is signed ad hoc. If macOS blocks it, follow README-macOS.txt.
 Terminal users can pass extra arguments, for example:
   ./Play-XCom-Files.command -load campaign.sav
+
+Optional combat sound diagnostics
+Diagnose-3DIso.command starts the last selected game with detailed audio logging.
+Reproduce a missing death scream and quit. It copies the log to 3DIso-combat.log
+beside the app. The four regular game launchers leave this tracing off.

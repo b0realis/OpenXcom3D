@@ -16,6 +16,10 @@
 #include "Savegame/BattleUnit.h"
 #include "Savegame/SavedBattleGame.h"
 #include "Engine/Language.h"
+#include "Engine/Game.h"
+#include "Engine/Font.h"
+#include "Engine/FileMap.h"
+#include "FirstPerson/FirstPersonDamageNumbers.h"
 #include <type_traits>
 #include <cmath>
 #undef main
@@ -115,6 +119,12 @@ struct HalfFov { friend auto member(HalfFov); };
 template struct AutoAccess<HalfFov, &FirstPersonView::_halfFovTangent>;
 struct IsoCentre { friend auto member(IsoCentre); };
 template struct AutoAccess<IsoCentre, &FirstPersonView::_isoCentre>;
+struct DamageDraw { friend auto member(DamageDraw); };
+template struct AutoAccess<DamageDraw, &FirstPersonView::drawDamageNumbers>;
+struct GameMod { using Type = Mod* Game::*; friend Type member(GameMod); };
+template struct Access<GameMod, &Game::_mod>;
+struct ModFonts { friend auto member(ModFonts); };
+template struct AutoAccess<ModFonts, &Mod::_fonts>;
 template<class R, class C, class First, class... Rest> First firstArgument(R (C::*)(First, Rest...));
 
 
@@ -122,6 +132,57 @@ template<class R, class C, class First, class... Rest> First firstArgument(R (C:
 static void require(bool condition, const char *message)
 {
 	if (!condition) throw std::runtime_error(message);
+}
+
+// Real font raster and camera projection; SDL's dummy drivers need neither a window nor audio hardware.
+static void checkDamageLabels(const std::string &dataFolder)
+{
+	Options::setDataFolder(dataFolder + "/");
+	FileMap::clear(false,false);
+	SDL_putenv(const_cast<char*>("SDL_VIDEODRIVER=dummy"));
+	SDL_putenv(const_cast<char*>("SDL_AUDIODRIVER=dummy"));
+	Options::displayWidth=Options::baseXResolution=320;
+	Options::displayHeight=Options::baseYResolution=200;
+	Options::useOpenGL=Options::fullscreen=false;
+	Options::audioSampleRate=22050; Options::audioBitDepth=16; Options::audioChunkSize=512;
+	Game game("Damage number regression");
+	Mod *mod=new Mod; game.*member(GameMod{})=mod;
+	Font *font=new Font; font->loadTerminal(); (mod->*member(ModFonts{}))["FONT_SMALL"]=font;
+	SDL_Color palette[256] = {};
+	for(int c=1;c<256;++c) palette[c].r=palette[c].g=palette[c].b=c;
+	palette[200]={255,0,0,0}; palette[201]={0,0,255,0}; palette[202]={200,0,255,0};
+	palette[203]={255,255,255,0}; palette[204]={255,128,0,0};
+	for(int width:{320,1000,1920})
+	{
+		FirstPersonView view(&game,width,width*9/16,0,0);
+		view.setPalette(palette); view.setPointer(-1,-1,0);
+		int cases=0;
+		for(double turn:{0.0,90.0,180.0,270.0,37.0}) for(double tilt:{0.0,-10.0,25.0}) for(bool art:{false,true})
+		{
+			view.setIsoScale(320,180,width/320.0); view.setIsoVoxelArt(art);
+			view.setIsoTurn(turn); view.setIsoTilt(tilt); view.setIsoCamera(144,58,0,0,0);
+			const double head[3]={8,8,18}; double x=0,y=0,depth=0;
+			require((view.*member(ProjectPoint{}))(head,x,y,depth),"Damage head did not project");
+			FirstPerson::DamageNumbers hits;
+			hits.add(head,0,25,0,0,0,0,SDL_GetTicks()); view.setDamageNumbers(&hits);
+			SDL_FillRect(view.getSurface(),nullptr,0);
+			view.lock(); (view.*member(DamageDraw{}))(); view.unlock();
+			int left=width,right=-1,bottom=-1;
+			for(int py=0;py<view.getHeight();++py) for(int px=0;px<width;++px) if(view.getPixel(px,py))
+				{left=std::min(left,px);right=std::max(right,px);bottom=std::max(bottom,py);}
+			require(right>=left,"Damage number missing in a 3DIso rotation/art/resolution");
+			require(std::abs((left+right)/2.0-x)<width/320.0*2 && bottom<y,"Damage number was not centred above the head");
+			FirstPerson::DamageNumbers hidden;
+			hidden.add(head,1,25,0,0,0,0,SDL_GetTicks()); view.setDamageNumbers(&hidden);
+			SDL_FillRect(view.getSurface(),nullptr,0);
+			view.lock(); (view.*member(DamageDraw{}))(); view.unlock();
+			for(int py=0;py<view.getHeight();++py) for(int px=0;px<width;++px)
+				require(view.getPixel(px,py)==0,"Damage label revealed a hidden map level");
+			++cases;
+		}
+		view.setDamageNumbers(nullptr);
+		std::cout<<"ISO_DAMAGE_LABELS_OK: "<<width<<" pixels; "<<cases<<" rotation/tilt/art cases; native glyphs, head alignment, level visibility"<<std::endl;
+	}
 }
 
 // Compare the actual marker raster at map resolution and display resolutions, including
@@ -717,7 +778,7 @@ int main(int argc, char **argv)
 {
 	try
 	{
-		require(argc == 2, "Pass the shipped OpenXcom3D.rul path");
+		require(argc == 3, "Pass the shipped OpenXcom3D.rul path and engine bin folder");
 		checkMarkerScale();
 #ifdef __APPLE__
 		CGLPixelFormatAttribute attributes[] = { kCGLPFAAccelerated, (CGLPixelFormatAttribute)0 };
@@ -817,6 +878,8 @@ int main(int argc, char **argv)
 		CGLDestroyContext(context);
 		std::cout << "ISO_MAC_OPENGL_FLIP_OK: every pixel opaque and correct\n";
 #endif
+		// Game owns SDL shutdown, so run its font fixture after the standalone GPU fixtures.
+		checkDamageLabels(argv[2]);
 	}
 	catch (const std::exception &error)
 	{

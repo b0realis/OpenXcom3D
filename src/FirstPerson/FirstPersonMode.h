@@ -1093,6 +1093,7 @@ private:
 	Text *_txtDamage = nullptr;                     // and under the hit chance the shot's damage range (setting "Shot damage")
 	Uint32 _hitMarkerHeard = 0;                    // the last hitmarker that ticked
 	Uint32 _noHarmHeard = 0;                       // the last strike to no harm that ticked
+	Uint32 _isoHitMarkerHeard = 0, _isoNoHarmHeard = 0; // 3DIso has its own rendered hit history
 	const BattleUnit *_sightCheckUnit = nullptr;   // the soldier the last line-of-sight check was for,
 	Position _sightCheckFrom, _sightCheckTile;     // where he stood and the tile aimed at,
 	int _sightCheckDirection = -1;                 // the way he faced,
@@ -1102,6 +1103,7 @@ private:
 
 	/// Updates the crosshair and its texts: mode, hit chance, time units.
 	void updateCrosshair(BattleUnit *unit, bool playerTurn);
+	void updateHitSounds();
 	/// The game's own targeting's accuracy line: how far to either side a successful roll strays at what's under the crosshair, in pixels.
 	int hitCloudReach(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, int accuracy, int &missReach);
 	/// Draws the accuracy line: a level line as wide as the reach to either side, a notch up at each end.

@@ -53,4 +53,4 @@ if sys.platform == "darwin":
     env["DYLD_LIBRARY_PATH"] = str(prefix)
 else:
     env["LD_LIBRARY_PATH"] = str(prefix)
-run([str(binary), str(root / "mod/OpenXcom3D/OpenXcom3D.rul")], env=env)
+run([str(binary), str(root / "mod/OpenXcom3D/OpenXcom3D.rul"), str(source / "bin")], env=env)

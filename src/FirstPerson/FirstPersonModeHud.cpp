@@ -2883,7 +2883,8 @@ void FirstPersonMode::unitDamaged(BattlescapeState *state, const BattleUnit *uni
 void FirstPersonMode::drawMapDamageNumbers(BattlescapeState *state, Surface *surface, const Camera *camera)
 {
 	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-	if (!mode || mode->_damageNumbers.numbers().empty())
+	if (!mode || !Options::fpsDamageNumbers || mode->_damageNumbers.numbers().empty()
+		|| (mode->_isoView && mode->_isoView->shown() && !mode->isActive()))
 	{
 		return;
 	}
@@ -2920,7 +2921,8 @@ void FirstPersonMode::updateDamageNumbers(Uint32 now)
 {
 	const bool wereShowing = !_damageNumbers.numbers().empty();
 	const bool showing = _damageNumbers.update(now);
-	_view->setDamageNumbers(&_damageNumbers);
+	_view->setDamageNumbers(Options::fpsDamageNumbers ? &_damageNumbers : nullptr);
+	if (_isoView) _isoView->setDamageNumbers(Options::fpsDamageNumbers ? &_damageNumbers : nullptr);
 	if ((showing || wereShowing) && !isActive())
 	{
 		_state->_map->invalidate();
