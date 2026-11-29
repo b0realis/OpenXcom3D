@@ -18,6 +18,8 @@ D="$B/deps"
 [ -x "$B/bin/openxcom" ] || { echo "build OpenXcom/build-macos first (see tools/macos/configure.sh)"; exit 1; }
 rm -rf "$R"
 mkdir -p "$C/MacOS" "$C/Frameworks" "$C/Resources/data" "$C/Resources/mods" "$R/licenses"
+mkdir -p "$R/docs"
+cp "$ROOT/docs/CONTROLLERS.md" "$R/docs/"
 
 # The game, and SDL 1.2 (sdl12-compat) and SDL2 next to each other in Frameworks: the game finds
 # SDL 1.2 there by its library path, and sdl12-compat looks for SDL2 next to itself.

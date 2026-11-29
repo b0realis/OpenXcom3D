@@ -47,6 +47,7 @@
  * and its 3D VIEW options tab.
  */
 #include "FirstPersonApi.h"
+#include "FirstPersonController.h"
 #include "FirstPersonGpu.h"
 #include <cstdio>
 #include <cstdlib>
@@ -82,6 +83,12 @@
 
 namespace OpenXcom
 {
+
+namespace Options
+{
+bool fpsController = true, fpsControllerInvertY = false;
+int fpsControllerDeadzone = 18, fpsControllerPointerSpeed = 5, fpsControllerLookSpeed = 5;
+}
 
 namespace FirstPerson
 {
@@ -1439,6 +1446,13 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsCameraArtifacts", &fpsCameraArtifacts, 1, "STR_FPS_CAMERA_ARTIFACTS", category));
 	// Mouse look: how fast the view turns (1 to 20), up and down swapped or not, and the field
 	// of view across the screen, in degrees (50 to 110).
+#if !SDL_VERSION_ATLEAST(2, 0, 0) // Desktop controller bridge; Quest keeps its existing VR input.
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsController", &fpsController, true, "STR_FPS_CONTROLLER", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerDeadzone", &fpsControllerDeadzone, 18, "STR_FPS_CONTROLLER_DEADZONE", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerPointerSpeed", &fpsControllerPointerSpeed, 5, "STR_FPS_CONTROLLER_POINTER", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerLookSpeed", &fpsControllerLookSpeed, 5, "STR_FPS_CONTROLLER_LOOK", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerInvertY", &fpsControllerInvertY, false, "STR_FPS_CONTROLLER_INVERT", category));
+#endif
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsMouseSensitivity", &fpsMouseSensitivity, 5, "STR_FPS_MOUSE_SENSITIVITY", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsInvertMouse", &fpsInvertMouse, false, "STR_FPS_INVERT_MOUSE", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsFieldOfView", &fpsFieldOfView, 75, "STR_FPS_FIELD_OF_VIEW", category));

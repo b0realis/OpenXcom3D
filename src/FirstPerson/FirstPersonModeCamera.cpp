@@ -50,6 +50,7 @@
  * kneel, ride lifts and fly.
  */
 #include "FirstPersonMode.h"
+#include "FirstPersonController.h"
 #include <algorithm>
 #include <cmath>
 #include "FirstPersonView.h"
@@ -117,7 +118,7 @@ void FirstPersonMode::turnByMouse(int mouseDeltaX, int mouseDeltaY)
  */
 void FirstPersonMode::updateZoom(double elapsedSeconds)
 {
-	const bool keyHeld = isKeyHeld(Options::keyFpsZoom) && !gameModifierHeld();
+	const bool keyHeld = (isKeyHeld(Options::keyFpsZoom) || (wantsMouseCapture() && FirstPerson::controllerButton(FirstPerson::PadLT))) && !gameModifierHeld();
 	const bool zoomedIn = isActive() && (keyHeld || (_zoomButtonHeld && _mouseLook)) && !vrOn(); // (VR mode: the eyes see as wide as the headset shows)
 	// (Zoomed in, the jump key held looks ZoomBoostFactor times closer: a player, GitHub issue #176, 4 times "a bit
 	// anemic for large maps and sniper squad sight"; the owner: "Zoom + space at maxed zoom goes to 8x". The key
@@ -156,6 +157,10 @@ void FirstPersonMode::turnWithKeys(double elapsedSeconds)
 	if (isKeyHeld(Options::keyFpsLookRight)) yawDegrees += turnSpeed * elapsedSeconds;
 	if (isKeyHeld(Options::keyFpsLookUp)) pitchDegrees += turnSpeed * elapsedSeconds;
 	if (isKeyHeld(Options::keyFpsLookDown)) pitchDegrees -= turnSpeed * elapsedSeconds;
+
+	const double padSpeed = 30.0 * std::clamp(Options::fpsControllerLookSpeed, 1, 20) / _zoom;
+	yawDegrees += FirstPerson::controllerAxis(2) * padSpeed * elapsedSeconds;
+	pitchDegrees += FirstPerson::controllerAxis(3) * padSpeed * elapsedSeconds * (Options::fpsControllerInvertY ? 1 : -1);
 
 	// VR mode: the head looks, nothing else turns the view (a glide to look at something is dropped; the turn keys turn
 	// the soldier and the world, see vrFaceBody, vrSnapTurn); the look keys turn the desktop's stand-in head.

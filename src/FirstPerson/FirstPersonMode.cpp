@@ -51,6 +51,7 @@
  * screen (blit).
  */
 #include "FirstPersonMode.h"
+#include "FirstPersonController.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -4351,7 +4352,7 @@ void FirstPersonMode::updateIsoView()
 		const bool turning = turnExtra && !_isoFlight.on;
 		if (_isoFree && (!turnExtra || _isoMode != 1)) setIsoFree(false); // (the free camera only where 3DIso turns; kept in 3D and back)
 		const bool shifted = (SDL_GetModState() & KMOD_SHIFT) != 0;
-		const bool turnLeftKey = cameraKeys && held(Options::keyFpsIsoTurnLeft), turnRightKey = cameraKeys && held(Options::keyFpsIsoTurnRight);
+		const bool turnLeftKey = cameraKeys && (held(Options::keyFpsIsoTurnLeft) || FirstPerson::controllerButton(FirstPerson::PadRight)), turnRightKey = cameraKeys && (held(Options::keyFpsIsoTurnRight) || FirstPerson::controllerButton(FirstPerson::PadLeft));
 		const bool turnLeft = turnLeftKey && !shifted, turnRight = turnRightKey && !shifted;
 		const bool tiltFlatter = cameraKeys && (held(Options::keyFpsIsoTiltFlatter) || (turnLeftKey && shifted));
 		const bool tiltSteeper = cameraKeys && (held(Options::keyFpsIsoTiltSteeper) || (turnRightKey && shifted));

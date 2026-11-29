@@ -101,6 +101,13 @@ KEYS = [
 # experimental last); the first group is the first page's own.
 # ---------------------------------------------------------------------------------------------------------------------
 SETTINGS = [
+    ('Controller', [
+        ('Controller support', 'YES', 'YES / NO', 'Native mapped Xbox and PS4 gamepads; Steam Controller through Steam Input gamepad mode. Works in menus, classic isometric, 3DIso and first person.', 'Turn off when using the Steam Deck keyboard/mouse layout to avoid duplicate inputs.'),
+        ('Controller deadzone (%)', '18', '5 to 40%', 'Ignores small stick movement around the centre; radial filtering keeps diagonal speed consistent.', 'Raise if a stick drifts.'),
+        ('Controller pointer speed', '5', '1 to 20', 'Left-stick pointer speed in logical UI pixels, independent of Display resolution.', ''),
+        ('Controller look speed', '5', '1 to 20', 'Right-stick turning speed in first person, reduced while zoomed.', ''),
+        ('Invert controller look', 'NO', 'YES / NO', 'Reverse vertical right-stick look without changing mouse input.', ''),
+    ]),
     ('Presets and game options (the first page)', [
         ('Gameplay', 'Extended+', 'FAITHFUL / Extended+ / TACTICUS / XMbl / FullQoL / FPS / Custom', 'How it plays, as one choice setting 45 settings (XMbl, when chosen, two more). FAITHFUL: soldiers\' 3D view on top of OXCE. Extended+: the map camera, unit names, hitboxes shown, exact aim. TACTICUS: cameras as the eyes see, the accuracy line, the rangefinder, step costs. XMbl: akimbo, leaning with a tilt, lean shots, jumping low obstacles, fall damage, modern throwing, realistic hitboxes, damage numbers, smooth lighting, and, when chosen, a pixel size of 1 and the flashlight\'s far light. FullQoL: every feature on. FPS: free turning and walking, FPS-style shooting, quick deaths.',
          'Change one of its settings by hand and it becomes Custom; your mix is kept while you try the others.'),
@@ -446,6 +453,33 @@ GALLERY = [
 ]
 
 # ---------------------------------------------------------------------------------------------------------------------
+CONTROLLERS = '''<section id="controllers" class="sec gutter"><div class="col">
+<h2>Controllers and the mini keyboard</h2>
+<div class="row"><p class="intro">Connect an Xbox or PS4 gamepad over USB or Bluetooth. Native controller support is on by default with the mod. Use Steam Input's <b>Gamepad</b> layout for a Steam Controller, with its right trackpad mapped to the right joystick.</p>
+<p class="note"><b>Current main builds:</b> controller support was added after the tagged 1.16 release. If you keep the existing Steam Deck keyboard/mouse layout, switch native Controller support off so the two layouts do not act together.</p>
+<div class="table-wrap"><table><thead><tr><th>Xbox / PS4</th><th>Menus and isometric views</th><th>First-person look</th></tr></thead><tbody>
+<tr><td>Left stick</td><td>Pointer (map edges scroll)</td><td>Walk / strafe</td></tr>
+<tr><td>Right stick</td><td>Scroll / mouse wheel</td><td>Analog look</td></tr>
+<tr><td>A / Cross, RT / R2</td><td>Left click</td><td>Fire / confirm; one shot or burst per press</td></tr>
+<tr><td>LT / L2</td><td>Right click</td><td>Cancel / nearby door; hold to zoom</td></tr>
+<tr><td>B / Circle</td><td>Back / Escape</td><td>Kneel / stand</td></tr>
+<tr><td>X / Square</td><td>Right click</td><td>Reload</td></tr>
+<tr><td>Y / Triangle</td><td>Inventory in battle</td><td>Inventory</td></tr>
+<tr><td>LB/RB / L1/R1</td><td>Previous/next soldier in battle</td><td>Previous/next soldier</td></tr>
+<tr><td>Back / Share</td><td>Enter first person from battle</td><td>Return to isometric</td></tr>
+<tr><td>Start / Options</td><td>Back / Escape</td><td>Options</td></tr>
+<tr><td>R3</td><td>Resume first-person look</td><td>Free the pointer for the HUD</td></tr>
+<tr><td>L3</td><td>&mdash;</td><td>Jump</td></tr>
+<tr><td>D-pad up/down</td><td>Map level; fine pointer movement in menus</td><td>Climb / descend</td></tr>
+<tr><td>D-pad left/right</td><td>3DIso rotation; fine pointer movement in menus</td><td>Hand action menus</td></tr>
+</tbody></table></div>
+<p>Use the pointer for the remaining HUD commands. Common shortcuts follow your keyboard bindings. Options &rarr; 3D VIEW &rarr; Advanced &rarr; Controller has deadzone, pointer speed, look speed and invert look. Release the controls after changing screens, reconnecting or returning focus: input resumes from neutral.</p>
+<h3>Text entry</h3>
+<p>Select a text field with the controller to open the mini keyboard. Stick/D-pad selects a key; A/Cross types; X/Square erases; Y/Triangle changes case; shoulders move the caret. Start or Done accepts as Enter would, including saving a named save or applying a search. B/Circle cancels the draft. Numeric restrictions and field width still apply.</p>
+<figure class="screen"><a href="img/guide/controller-keyboard.png"><img src="img/guide/controller-keyboard.png" width="1280" height="800" alt="Built-in controller keyboard with a text preview, highlighted key, letters, symbols and editing buttons" loading="lazy" decoding="async"></a><figcaption>The mini keyboard uses a consistent palette in UFO and TFTD. It has Latin letters, digits and punctuation; physical keyboards can still enter supported Unicode text.</figcaption></figure>
+<p class="note">The native Mac engine has been exercised with SDL virtual gamepads and a real battle save. Physical Xbox, PS4 and Steam Controller hardware still needs playtesting; detection depends on your OS and controller driver. See the <a href="https://github.com/b0realis/OpenXcom3D/blob/main/docs/CONTROLLERS.md">full controller guide</a>.</p>
+</div></div></section>'''
+
 ISO3D = '''<section id="3diso" class="sec gutter"><div class="col">
 <h2>3DIso</h2>
 <p class="intro">The tactical map, drawn by the 3D renderer: rotate, tilt and zoom the battlefield, then fly into a soldier's eyes and back. You still select units, click destinations and choose shots through the classic Battlescape HUD. It works with UFO, TFTD and OXCE mods, including The X-Com Files and X-Piratez.</p>
@@ -600,6 +634,7 @@ def sections():
 </ol>
 </div></section>''')
     w(STYLES)
+    w(CONTROLLERS)
     w(ISO3D.replace('<!-- 3diso:hud-tour -->', iso_hud_tour()))
     # keys
     w('<section id="keys" class="sec gutter"><div class="col">\n<h2>Keys</h2>\n<p class="intro">The defaults: every one can be rebound in <b>Options &rarr; 3D VIEW &rarr; Controls</b> (click its row, press the new key; a right click clears it).</p>')

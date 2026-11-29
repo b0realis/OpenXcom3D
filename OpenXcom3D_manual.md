@@ -259,6 +259,16 @@ On Windows, delete the folder. The game data in `user\` is only a junction (dele
 
 ## 2. Controls
 
+### Controllers
+
+Xbox and PS4 gamepads now have native controls across menus, classic isometric, 3DIso and first person. Steam Controller uses Steam Input gamepad mode. Text fields open a built-in mini keyboard when selected with a controller.
+
+Left stick moves the pointer or soldier; right stick scrolls or looks. A/Cross and RT/R2 click/fire; LT/L2 right-clicks (hold to zoom in first person); Start/Options opens options. R3 frees or captures the first-person pointer. Back/Share switches views; Y/Triangle opens inventory. In the keyboard, Start accepts and B/Circle cancels without changing the original text.
+
+Adjust **Controller support**, deadzone, pointer speed, look speed and inversion under **3D VIEW**. If using the existing Steam Deck keyboard/mouse layout, turn native support off. See [all mappings, keyboard controls and current testing limits](docs/CONTROLLERS.md).
+
+### Keyboard and mouse
+
 All of these can be rebound in **Options → 3D VIEW → Controls**: click a key's row (it turns gold, a blinking _ in place of its key while it waits), then press the new key (Shift, Ctrl and Alt can't be bound; Esc leaves the key as it was); a right click clears it. That page also lists (under a heading) the game's own keys that work in 3D: kneel, reload, inventory, hands, the suit light (the game's personal light), night vision, next/previous soldier, end turn, frame counter, quick save/load and the ten enemy keys.
 
 | Input | Action |

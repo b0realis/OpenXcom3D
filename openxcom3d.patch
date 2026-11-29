@@ -972,10 +972,10 @@ index 0000000..327ad81
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 0000000..ce3a3fb
+index 0000000..3d67095
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,842 @@
+@@ -0,0 +1,854 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1818,6 +1818,18 @@ index 0000000..ce3a3fb
 +  STR_FPS_KEY_CLASSIC_HUD_DESC: "Shows the original bottom panel over the 3D view."
 +  STR_FPS_KEY_HIDE_HUD: "3D HUD on/off"
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
++
++  STR_FPS_SECTION_CONTROLLER: "Controller"
++  STR_FPS_CONTROLLER: "Controller support"
++  STR_FPS_CONTROLLER_DESC: "Xbox/PS4 gamepads in all screens; Steam Controller through Steam Input gamepad mode. Left stick moves the pointer or soldier; right stick scrolls or looks. A/Cross clicks, triggers click/fire, Start opens options. Text fields open a mini keyboard. Turn off when using a Steam keyboard/mouse layout."
++  STR_FPS_CONTROLLER_DEADZONE: "Controller deadzone (%)"
++  STR_FPS_CONTROLLER_DEADZONE_DESC: "Stick travel ignored around the centre (5-40%). Raise this if the pointer or view drifts."
++  STR_FPS_CONTROLLER_POINTER: "Controller pointer speed"
++  STR_FPS_CONTROLLER_POINTER_DESC: "Pointer speed in menus and isometric views (1-20), independent of display resolution."
++  STR_FPS_CONTROLLER_LOOK: "Controller look speed"
++  STR_FPS_CONTROLLER_LOOK_DESC: "Right-stick turning speed in first person (1-20). A small stick movement makes a small turn."
++  STR_FPS_CONTROLLER_INVERT: "Invert controller look"
++  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
 index 0000000..7726bab
@@ -24265,16 +24277,18 @@ index bc5f08f46..bae8ae655 100644
  	if ((!_unit->getVisible() && !_parent->getSave()->getDebugMode()) || !_parent->getMap()->getCamera()->isOnScreen(_unit->getPosition(), true, size, false)) return;
  
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 839f80345..af6c59715 100644
+index 839f803..53340f3 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -441,10 +441,61 @@ set ( rapidyaml_src
+@@ -441,10 +441,63 @@ set ( rapidyaml_src
  
  )
  
 +# OpenXcom3D first-person add-on; -DOXCE_FIRSTPERSON=OFF builds stock OXCE
 +if ( OXCE_FIRSTPERSON )
 +  set ( firstperson_src
++    FirstPerson/ControllerKeyboardState.cpp
++    FirstPerson/FirstPersonController.cpp
 +    FirstPerson/FirstPersonApi.cpp
 +    FirstPerson/FirstPersonChains.cpp
 +    FirstPerson/FirstPersonDamageNumbers.cpp
@@ -24330,7 +24344,7 @@ index 839f80345..af6c59715 100644
      ${engine_src}
      ${geoscape_src}
      ${interface_src}
-@@ -627,7 +678,10 @@ if (WIN32)
+@@ -627,7 +680,10 @@ if (WIN32)
    set(WIN32_LIBS imagehlp dbghelp)
  endif(WIN32)
  
@@ -24413,10 +24427,18 @@ index bea3b31f0..2c7eb8682 100644
  	}
  #endif
 diff --git a/src/Engine/Game.cpp b/src/Engine/Game.cpp
-index f3533971d..8b2b239fb 100644
+index f353397..791e373 100644
 --- a/src/Engine/Game.cpp
 +++ b/src/Engine/Game.cpp
-@@ -56,7 +56,7 @@ const double Game::VOLUME_GRADIENT = 10.0;
+@@ -17,6 +17,7 @@
+  * along with OpenXcom.  If not, see <http://www.gnu.org/licenses/>.
+  */
+ #include "Game.h"
++#include "../FirstPerson/FirstPersonApi.h"
+ #include "../resource.h"
+ #include <algorithm>
+ #include <cmath>
+@@ -56,7 +57,7 @@ const double Game::VOLUME_GRADIENT = 10.0;
   * @param title Title of the game window.
   */
  Game::Game(const std::string &title) : _screen(0), _cursor(0), _lang(0), _save(0), _mod(0), _quit(false), _init(false), _update(false),  _mouseActive(true), _timeUntilNextFrame(0),
@@ -24425,15 +24447,36 @@ index f3533971d..8b2b239fb 100644
  {
  	Options::reload = false;
  	Options::mute = false;
-@@ -332,6 +332,7 @@ void Game::run()
+@@ -111,6 +112,7 @@ Game::Game(const std::string &title) : _screen(0), _cursor(0), _lang(0), _save(0
+  */
+ Game::~Game()
+ {
++	FirstPerson::closeControllers();
+ 	Sound::stop();
+ 	Music::stop();
+ 
+@@ -181,6 +183,7 @@ void Game::run()
+ 		// Process events
+ 		while (SDL_PollEvent(&_event))
  		{
++			FirstPerson::controllerPhysicalEvent(_event);
+ 			if (CrossPlatform::isQuitShortcut(_event))
+ 				_event.type = SDL_QUIT;
+ 			switch (_event.type)
+@@ -330,8 +333,12 @@ void Game::run()
+ 		// Process rendering
+ 		if (runningState != PAUSED)
+ 		{
++			// Gamepads share the same handlers as mouse/keyboard, after physical events.
++			if (_init) FirstPerson::controllerFrame(this, _states.back());
++			if (!_init) continue; // initialize any newly opened controller keyboard/menu first
  			// Process logic
  			_states.back()->think();
 +			updateMouseCapture(_states.back()->wantsMouseCapture());
  			_fpsCounter->think();
  			if (Options::FPS > 0 && !(Options::useOpenGL && Options::vSyncForOpenGL))
  			{
-@@ -382,6 +383,65 @@ void Game::run()
+@@ -382,9 +389,76 @@ void Game::run()
  	Options::save();
  }
  
@@ -24499,11 +24542,22 @@ index f3533971d..8b2b239fb 100644
  /**
   * Stops the state machine and the game is shut down.
   */
++void Game::dispatchControllerEvent(SDL_Event &event)
++{
++	if (!_init || _states.empty() || !_mouseActive) return;
++	Action action(&event, _screen->getXScale(), _screen->getYScale(), _screen->getCursorTopBlackBand(), _screen->getCursorLeftBlackBand());
++	_cursor->handle(&action);
++	_states.back()->handle(&action);
++}
++
+ void Game::quit()
+ {
+ 	// Hard-learned lesson: there's a billion+ situations, where this causes a corrupted save and subsequent crashes. It's not worth it!
 diff --git a/src/Engine/Game.h b/src/Engine/Game.h
-index 9900ba326..e9e8f5c77 100644
+index 9900ba3..81c939c 100644
 --- a/src/Engine/Game.h
 +++ b/src/Engine/Game.h
-@@ -58,9 +58,17 @@ private:
+@@ -58,15 +58,25 @@ private:
  	int _timeUntilNextFrame;
  	bool _ctrl, _alt, _shift, _rmb, _mmb;
  	int _scrollStep;
@@ -24521,6 +24575,14 @@ index 9900ba326..e9e8f5c77 100644
  	/// Creates a new game and initializes SDL.
  	Game(const std::string &title);
  	/// Cleans up all the game's resources and shuts down SDL.
+ 	~Game();
+ 	/// Starts the game's state machine.
+ 	void run();
++	/// Dispatches one mapped controller event through the normal screen/cursor handlers.
++	void dispatchControllerEvent(SDL_Event &event);
+ 	/// Quits the game.
+ 	void quit();
+ 	/// Sets the game's audio volume.
 diff --git a/src/Engine/InteractiveSurface.cpp b/src/Engine/InteractiveSurface.cpp
 index a4c23b216..13d36e8f3 100644
 --- a/src/Engine/InteractiveSurface.cpp
@@ -24853,11 +24915,38 @@ index 57d80d5af..b64d9dabb 100644
  	/// Stops all sounds.
  	static void stop();
  	/// Plays the sound repeatedly.
+diff --git a/src/Engine/State.cpp b/src/Engine/State.cpp
+index fb85c53..fac934a 100644
+--- a/src/Engine/State.cpp
++++ b/src/Engine/State.cpp
+@@ -167,6 +167,14 @@ void State::preAdd(Surface *surface)
+  * they have to be added in ascending Z-Order to be blitted
+  * correctly onto the screen.
+  */
++TextEdit *State::getFocusedTextEdit() const
++{
++	for (auto surface : _surfaces)
++		if (auto text = dynamic_cast<TextEdit*>(surface))
++			if (text->getVisible() && text->isFocused()) return text;
++	return nullptr;
++}
++
+ void State::add(Surface *surface)
+ {
+ 	// Set palette
 diff --git a/src/Engine/State.h b/src/Engine/State.h
-index 97e6bd495..77857158e 100644
+index 97e6bd4..aa091aa 100644
 --- a/src/Engine/State.h
 +++ b/src/Engine/State.h
-@@ -98,6 +98,8 @@ public:
+@@ -26,6 +26,7 @@ namespace OpenXcom
+ {
+ 
+ class Game;
++class TextEdit;
+ class Surface;
+ class InteractiveSurface;
+ class Window;
+@@ -98,6 +99,8 @@ public:
  	virtual void think();
  	/// Blits the state to the screen.
  	virtual void blit();
@@ -24866,6 +24955,15 @@ index 97e6bd495..77857158e 100644
  	/// Hides all the state surfaces.
  	void hideAll();
  	/// Shows all the state surfaces.
+@@ -124,6 +127,8 @@ public:
+ 	void applyBattlescapeTheme(const std::string& category);
+ 	/// Sets game object pointer
+ 	static void setGamePtr(Game* game);
++	/// Visible text field currently accepting input (for the controller keyboard).
++	TextEdit *getFocusedTextEdit() const;
+ 	/// Sets a modal surface.
+ 	void setModal(InteractiveSurface *surface);
+ 
 diff --git a/src/Engine/Zoom.cpp b/src/Engine/Zoom.cpp
 index c107c89d3..3ffe1f1fc 100644
 --- a/src/Engine/Zoom.cpp
@@ -24889,6 +24987,231 @@ index c107c89d3..3ffe1f1fc 100644
  			SDL_GL_SwapBuffers();
  		}
  #endif
+diff --git a/src/FirstPerson/ControllerKeyboardState.cpp b/src/FirstPerson/ControllerKeyboardState.cpp
+new file mode 100644
+index 0000000..7b13c64
+--- /dev/null
++++ b/src/FirstPerson/ControllerKeyboardState.cpp
+@@ -0,0 +1,182 @@
++#include <SDL.h>
++#if !SDL_VERSION_ATLEAST(2, 0, 0)
++// GPL-3.0-or-later. Text entry without Steam or a physical keyboard.
++#include "ControllerKeyboardState.h"
++#include "../Engine/Action.h"
++#include "../Engine/Game.h"
++#include "../Engine/Options.h"
++#include "../Interface/Text.h"
++#include "../Interface/TextEdit.h"
++#include "../Interface/TextButton.h"
++#include <algorithm>
++#include <cctype>
++
++namespace OpenXcom
++{
++namespace
++{
++// Four ten-key rows, followed by two rows of editing commands. The OS keyboard can still
++// enter any character supported by the game; the compact controller layout is Latin.
++const char *letters = "1234567890qwertyuiopasdfghjkl;zxcvbnm,./";
++const char *symbols = "!@#$%^&*()[]{}<>+-=_\\|:;\"'`~?/,.*0123456789";
++const char *commands[] = { "Shift", "123/#", "Space", "Back", "Del", "Left", "Right", "Home", "End", "Done" };
++}
++
++ControllerKeyboardState::ControllerKeyboardState(State *, TextEdit *target) : _target(target)
++{
++    // A full screen uses its own canvas/palette; Display-resolution 3DIso cannot paint over it.
++    SDL_Color palette[256] = {};
++    for (int shade = 0; shade < 16; ++shade)
++    {
++        const int light = 255 - shade * 14;
++        palette[16 + shade] = { (Uint8)light, (Uint8)light, (Uint8)light, 0 };
++        palette[32 + shade] = { (Uint8)(light / 4), (Uint8)(light / 2), (Uint8)(light * 3 / 4), 0 };
++        palette[48 + shade] = { (Uint8)light, (Uint8)(light * 3 / 4), (Uint8)(light / 4), 0 };
++    }
++    setCustomPalette(palette, 48);
++    const int x = (Options::baseXResolution - 320) / 2, y = (Options::baseYResolution - 200) / 2;
++    auto background = new Surface(320, 200, x, y);
++    add(background);
++    SDL_Rect box = { 0, 0, 320, 200 };
++    background->drawRect(&box, 45);
++    auto title = new Text(304, 12, x + 8, y + 5);
++    add(title); title->setColor(16); title->setAlign(ALIGN_CENTER); title->setText("Controller keyboard");
++    _edit = new TextEdit(this, 300, 18, x + 10, y + 20);
++    add(_edit); _edit->setColor(16); _edit->setText(target->getText());
++    _edit->setConstraint(target->getConstraint());
++    _edit->setFocus(true, false);
++    for (int i = 0; i < 50; ++i)
++    {
++        const bool editing = i >= 40;
++        const int col = editing ? (i - 40) % 5 : i % 10;
++        const int row = editing ? 4 + (i - 40) / 5 : i / 10;
++        auto key = new TextButton(editing ? 58 : 28, 19, x + 10 + col * (editing ? 60 : 30), y + 43 + row * 21);
++        add(key); key->onMouseClick((ActionHandler)&ControllerKeyboardState::keyClick);
++        _keys.push_back(key);
++    }
++    _hint = new Text(304, 25, x + 8, y + 173);
++    add(_hint); _hint->setColor(16); _hint->setAlign(ALIGN_CENTER); _hint->setWordWrap(true);
++    _hint->setText("Stick/D-pad: select  A/Cross: type  X/Square: erase\nY/Triangle: shift  Start: done  B/Circle: cancel");
++    refresh();
++}
++
++void ControllerKeyboardState::refresh()
++{
++    for (int i = 0; i < (int)_keys.size(); ++i)
++    {
++        std::string label;
++        if (i < 40)
++        {
++            char c = (_symbols ? symbols : letters)[i];
++            if (_upper && !_symbols) c = (char)std::toupper((unsigned char)c);
++            label.assign(1, c);
++        }
++        else label = commands[i - 40];
++        _keys[i]->setText(label);
++        _keys[i]->setColor(i == _selected ? 48 : 32);
++        _keys[i]->setTextColor(i == _selected ? 40 : 16);
++    }
++}
++
++void ControllerKeyboardState::editKey(int key, unsigned character)
++{
++    SDL_Event event = {};
++    event.type = SDL_KEYDOWN; event.key.keysym.sym = (SDLKey)key;
++    event.key.keysym.unicode = (Uint16)character;
++    Action action(&event, 1, 1, 0, 0);
++    // The legacy KEYBOARD_OFF letter spinner must not replace the explicit keyboard.
++    const auto mode = Options::keyboardMode;
++    Options::keyboardMode = KEYBOARD_ON;
++    _edit->keyboardPress(&action, this);
++    Options::keyboardMode = mode;
++}
++
++void ControllerKeyboardState::press(int index)
++{
++    if (index < 40) editKey(SDLK_UNKNOWN, (unsigned char)_keys[index]->getText()[0]);
++    else switch (index - 40)
++    {
++        case 0: _upper = !_upper; refresh(); break;
++        case 1: _symbols = !_symbols; refresh(); break;
++        case 2: editKey(SDLK_SPACE, ' '); break;
++        case 3: editKey(SDLK_BACKSPACE); break;
++        case 4: editKey(SDLK_DELETE); break;
++        case 5: editKey(SDLK_LEFT); break;
++        case 6: editKey(SDLK_RIGHT); break;
++        case 7: editKey(SDLK_HOME); break;
++        case 8: editKey(SDLK_END); break;
++        case 9: done(); break;
++    }
++}
++
++void ControllerKeyboardState::keyClick(Action *action)
++{
++    auto found = std::find(_keys.begin(), _keys.end(), action->getSender());
++    if (found != _keys.end()) { _selected = (int)(found - _keys.begin()); refresh(); press(_selected); }
++}
++
++void ControllerKeyboardState::done()
++{
++    const std::string text = _edit->getText();
++    if (!_target->acceptControllerText(text, false))
++    {
++        _hint->setText("Text is too long for this field, or contains an invalid character.");
++        return;
++    }
++    // Pop first: a field's change callback can itself open or close another screen.
++    _game->popState();
++    _target->acceptControllerText(text, true);
++}
++
++void ControllerKeyboardState::cancel()
++{
++    _game->popState(); // The original field was never changed.
++}
++
++void ControllerKeyboardState::handle(Action *action)
++{
++    if (action->getDetails()->type == SDL_KEYDOWN)
++    {
++        const auto key = action->getDetails()->key.keysym.sym;
++        if (key == SDLK_ESCAPE) { cancel(); return; }
++        if (key == SDLK_RETURN || key == SDLK_KP_ENTER) { done(); return; }
++    }
++    State::handle(action);
++}
++
++void ControllerKeyboardState::controller(const FirstPerson::PadSample &now, const FirstPerson::PadSample &before, Uint32 ticks)
++{
++    using namespace FirstPerson;
++    auto pressed = [&](int b) { return now.buttons[b] && !before.buttons[b]; };
++    int direction = now.buttons[PadLeft] || now.axes[0] < -0.5 ? 0 :
++        now.buttons[PadRight] || now.axes[0] > 0.5 ? 1 :
++        now.buttons[PadUp] || now.axes[1] < -0.5 ? 2 :
++        now.buttons[PadDown] || now.axes[1] > 0.5 ? 3 : -1;
++    if (direction != _direction || (direction >= 0 && (Sint32)(ticks - _repeat) >= 0))
++    {
++        _repeat = ticks + (direction != _direction ? 350 : 110);
++        _direction = direction;
++        int row = _selected < 40 ? _selected / 10 : 4 + (_selected - 40) / 5;
++        int col = _selected < 40 ? _selected % 10 : (_selected - 40) % 5;
++        if (direction == 0 || direction == 1) col = (col + (direction == 0 ? -1 : 1) + (row < 4 ? 10 : 5)) % (row < 4 ? 10 : 5);
++        else if (direction >= 2)
++        {
++            const int newRow = (row + (direction == 2 ? -1 : 1) + 6) % 6;
++            if (row < 4 && newRow >= 4) col /= 2;
++            else if (row >= 4 && newRow < 4) col *= 2;
++            row = newRow;
++        }
++        _selected = row < 4 ? row * 10 + col : 40 + (row - 4) * 5 + col;
++        refresh();
++    }
++    if (pressed(PadB)) cancel();
++    else if (pressed(PadStart)) done();
++    else if (pressed(PadX)) editKey(SDLK_BACKSPACE);
++    else if (pressed(PadY)) { _upper = !_upper; refresh(); }
++    else if (pressed(PadLB)) editKey(SDLK_LEFT);
++    else if (pressed(PadRB)) editKey(SDLK_RIGHT);
++    else if (pressed(PadA)) press(_selected);
++}
++}
++
++#endif
+diff --git a/src/FirstPerson/ControllerKeyboardState.h b/src/FirstPerson/ControllerKeyboardState.h
+new file mode 100644
+index 0000000..ba1fc89
+--- /dev/null
++++ b/src/FirstPerson/ControllerKeyboardState.h
+@@ -0,0 +1,31 @@
++#pragma once
++// GPL-3.0-or-later. A controller-operable keyboard for the engine's TextEdit fields.
++#include "../Engine/State.h"
++#include "FirstPersonController.h"
++#include <vector>
++
++namespace OpenXcom
++{
++class TextEdit;
++class Text;
++class TextButton;
++class ControllerKeyboardState : public State
++{
++    TextEdit *_target, *_edit;
++    Text *_hint;
++    std::vector<TextButton*> _keys;
++    int _selected = 0, _direction = -1;
++    Uint32 _repeat = 0;
++    bool _upper = false, _symbols = false;
++    void refresh();
++    void press(int index);
++    void keyClick(Action *action);
++    void editKey(int key, unsigned character = 0);
++    void done();
++    void cancel();
++public:
++    ControllerKeyboardState(State *owner, TextEdit *target);
++    void handle(Action *action) override;
++    void controller(const FirstPerson::PadSample &now, const FirstPerson::PadSample &before, Uint32 ticks);
++};
++}
 diff --git a/src/FirstPerson/FirstPersonAmbience.cpp b/src/FirstPerson/FirstPersonAmbience.cpp
 new file mode 100644
 index 000000000..f2b4d8b18
@@ -25746,10 +26069,10 @@ index 000000000..bff3b6898
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 0000000..667e845
+index 0000000..d76b78e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,2638 @@
+@@ -0,0 +1,2652 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -25799,6 +26122,7 @@ index 0000000..667e845
 + * and its 3D VIEW options tab.
 + */
 +#include "FirstPersonApi.h"
++#include "FirstPersonController.h"
 +#include "FirstPersonGpu.h"
 +#include <cstdio>
 +#include <cstdlib>
@@ -25834,6 +26158,12 @@ index 0000000..667e845
 +
 +namespace OpenXcom
 +{
++
++namespace Options
++{
++bool fpsController = true, fpsControllerInvertY = false;
++int fpsControllerDeadzone = 18, fpsControllerPointerSpeed = 5, fpsControllerLookSpeed = 5;
++}
 +
 +namespace FirstPerson
 +{
@@ -27191,6 +27521,13 @@ index 0000000..667e845
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsCameraArtifacts", &fpsCameraArtifacts, 1, "STR_FPS_CAMERA_ARTIFACTS", category));
 +	// Mouse look: how fast the view turns (1 to 20), up and down swapped or not, and the field
 +	// of view across the screen, in degrees (50 to 110).
++#if !SDL_VERSION_ATLEAST(2, 0, 0) // Desktop controller bridge; Quest keeps its existing VR input.
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsController", &fpsController, true, "STR_FPS_CONTROLLER", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerDeadzone", &fpsControllerDeadzone, 18, "STR_FPS_CONTROLLER_DEADZONE", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerPointerSpeed", &fpsControllerPointerSpeed, 5, "STR_FPS_CONTROLLER_POINTER", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerLookSpeed", &fpsControllerLookSpeed, 5, "STR_FPS_CONTROLLER_LOOK", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerInvertY", &fpsControllerInvertY, false, "STR_FPS_CONTROLLER_INVERT", category));
++#endif
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsMouseSensitivity", &fpsMouseSensitivity, 5, "STR_FPS_MOUSE_SENSITIVITY", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsInvertMouse", &fpsInvertMouse, false, "STR_FPS_INVERT_MOUSE", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsFieldOfView", &fpsFieldOfView, 75, "STR_FPS_FIELD_OF_VIEW", category));
@@ -28390,10 +28727,10 @@ index 0000000..667e845
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 0000000..6013479
+index 0000000..35b3e12
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,602 @@
+@@ -0,0 +1,611 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -28502,6 +28839,11 @@ index 0000000..6013479
 +const int AutoEquipLeftoversPass = 5;
 +
 +#ifndef OXCE_NO_FIRSTPERSON
++
++// ---- Native controller support throughout the game ----
++void controllerFrame(Game *game, State *state);
++void controllerPhysicalEvent(const SDL_Event &event);
++void closeControllers();
 +
 +// ---- A 3D view at the display's own size (FirstPersonPresent.cpp; hooks in Screen::flip and Zoom::flipWithZoom) ----
 +
@@ -28888,6 +29230,10 @@ index 0000000..6013479
 +bool tacticalMap(BattlescapeState *state);
 +
 +#else
++
++inline void controllerFrame(Game*, State*) {}
++inline void controllerPhysicalEvent(const SDL_Event&) {}
++inline void closeControllers() {}
 +
 +// Stock OXCE: the add-on is left out, and every hook does nothing.
 +inline void presentAtFlip(SDL_Surface *, int, int, int, int) { }
@@ -29603,6 +29949,330 @@ index 000000000..64df06a0f
 +
 +}
 +
++}
+diff --git a/src/FirstPerson/FirstPersonController.cpp b/src/FirstPerson/FirstPersonController.cpp
+new file mode 100644
+index 0000000..58c4d8a
+--- /dev/null
++++ b/src/FirstPerson/FirstPersonController.cpp
+@@ -0,0 +1,271 @@
++#include <SDL.h>
++#if !SDL_VERSION_ATLEAST(2, 0, 0)
++// GPL-3.0-or-later. SDL2 GameController input, also in the SDL 1.2 engine.
++#include "FirstPersonController.h"
++#include "ControllerKeyboardState.h"
++#include "FirstPersonApi.h"
++#include "../Engine/Action.h"
++#include "../Engine/Game.h"
++#include "../Engine/Logger.h"
++#include "../Engine/Options.h"
++#include "../Engine/Screen.h"
++#include "../Interface/TextEdit.h"
++#include "../Battlescape/BattlescapeState.h"
++#include <SDL_loadso.h>
++#include <algorithm>
++#include <cmath>
++
++namespace OpenXcom
++{
++namespace FirstPerson
++{
++namespace
++{
++// Only opaque handles and SDL2's stable scalar ABI cross this boundary. In particular, never
++// pass an SDL 1.2 event, surface, joystick or RWops to SDL2 (their layouts differ).
++struct ControllerApi
++{
++    void *library = nullptr, *pad = nullptr;
++    bool attempted = false, initialized = false;
++    int (*init)(Uint32) = nullptr;
++    void (*quit)(Uint32) = nullptr;
++    int (*count)() = nullptr;
++    int (*mapped)(int) = nullptr;
++    void *(*open)(int) = nullptr;
++    void (*close)(void*) = nullptr;
++    void (*update)() = nullptr;
++    int (*attached)(void*) = nullptr;
++    Sint16 (*axis)(void*, int) = nullptr;
++    Uint8 (*button)(void*, int) = nullptr;
++    const char *(*name)(void*) = nullptr;
++    Uint32 scan = 0;
++
++    template<class T> bool symbol(T &target, const char *name)
++    {
++        target = reinterpret_cast<T>(SDL_LoadFunction(library, name));
++        return target != nullptr;
++    }
++
++    bool load()
++    {
++        if (attempted) return initialized;
++        attempted = true;
++#ifdef _WIN32
++        const char *libraries[] = { "SDL2.dll" };
++#elif defined(__APPLE__)
++        const char *libraries[] = { "@rpath/libSDL2-2.0.0.dylib", "libSDL2-2.0.0.dylib" };
++#else
++        const char *libraries[] = { "libSDL2-2.0.so.0", "libSDL2.so" };
++#endif
++        for (auto path : libraries) if ((library = SDL_LoadObject(path))) break;
++        if (!library || !symbol(init, "SDL_InitSubSystem") || !symbol(quit, "SDL_QuitSubSystem") ||
++            !symbol(count, "SDL_NumJoysticks") || !symbol(mapped, "SDL_IsGameController") ||
++            !symbol(open, "SDL_GameControllerOpen") || !symbol(close, "SDL_GameControllerClose") ||
++            !symbol(update, "SDL_GameControllerUpdate") || !symbol(attached, "SDL_GameControllerGetAttached") ||
++            !symbol(axis, "SDL_GameControllerGetAxis") || !symbol(button, "SDL_GameControllerGetButton") ||
++            !symbol(name, "SDL_GameControllerName"))
++        {
++            Log(LOG_WARNING) << "Controller support: SDL2 GameController API unavailable.";
++            return false;
++        }
++        // SDL_INIT_GAMECONTROLLER also initializes its joystick dependency, reference counted.
++        initialized = init(0x00002000u) == 0;
++        if (!initialized) { Log(LOG_WARNING) << "Controller support: could not initialize gamepads."; }
++        return initialized;
++    }
++
++    bool read(PadSample &sample, Uint32 ticks)
++    {
++        if (!load()) return false;
++        update();
++        if (pad && !attached(pad)) { close(pad); pad = nullptr; scan = 0; }
++        if (!pad && (!scan || ticks - scan >= 1000))
++        {
++            scan = ticks;
++            for (int i = 0, n = count(); i < n; ++i)
++                if (mapped(i) && (pad = open(i)))
++                {
++                    Log(LOG_INFO) << "Controller connected: " << name(pad);
++                    break;
++                }
++        }
++        if (!pad) return false;
++        for (int i = 0; i < 15; ++i) sample.buttons[i] = button(pad, i) != 0;
++        sample.buttons[PadLT] = axis(pad, 4) > 12000;
++        sample.buttons[PadRT] = axis(pad, 5) > 12000;
++        for (int i = 0; i < 4; ++i) sample.axes[i] = std::clamp(axis(pad, i) / 32767.0, -1.0, 1.0);
++        for (int i = 0; i < 4; i += 2)
++            controllerDeadzone(sample.axes[i], sample.axes[i + 1], std::clamp(Options::fpsControllerDeadzone, 5, 40) / 100.0);
++        return true;
++    }
++} api;
++
++PadSample previous;
++std::array<double, 4> analog{};
++std::array<bool, PadButtonCount> heldButtons{};
++State *owner = nullptr;
++bool armed = false, captured = false, usingPad = false;
++Uint32 lastTick = 0;
++double pointerRemainderX = 0, pointerRemainderY = 0, wheelRemainder = 0;
++
++/// Tap events are delivered synchronously to one screen. A popup opening on the down event
++/// cannot inherit the up event, nor can a held trigger fire again behind a menu.
++void tap(Game *game, State *state, int key, int button = 0)
++{
++    if (!game->isState(state) || (!button && key == SDLK_UNKNOWN)) return;
++    SDL_Event event = {};
++    if (button)
++    {
++        int x, y; SDL_GetMouseState(&x, &y);
++        event.type = SDL_MOUSEBUTTONDOWN;
++        event.button.button = (Uint8)button;
++        event.button.state = SDL_PRESSED;
++        event.button.x = (Uint16)x; event.button.y = (Uint16)y;
++    }
++    else
++    {
++        event.type = SDL_KEYDOWN;
++        event.key.state = SDL_PRESSED;
++        event.key.keysym.sym = (SDLKey)key;
++    }
++    game->dispatchControllerEvent(event);
++    if (!game->isState(state)) return;
++    event.type = button ? SDL_MOUSEBUTTONUP : SDL_KEYUP;
++    if (button) event.button.state = SDL_RELEASED;
++    else event.key.state = SDL_RELEASED;
++    game->dispatchControllerEvent(event);
++}
++}
++
++bool PadSample::neutral() const
++{
++    return std::none_of(buttons.begin(), buttons.end(), [](bool down) { return down; }) &&
++        std::none_of(axes.begin(), axes.end(), [](double axis) { return axis != 0; });
++}
++
++void controllerDeadzone(double &x, double &y, double deadzone)
++{
++    const double length = std::sqrt(x * x + y * y);
++    if (length <= deadzone) { x = y = 0; return; }
++    const double scale = (std::min(length, 1.0) - deadzone) / ((1.0 - deadzone) * length);
++    x *= scale; y *= scale;
++}
++
++double controllerAxis(int axis)
++{
++    return axis >= 0 && axis < 4 ? analog[axis] : 0;
++}
++
++bool controllerButton(int button)
++{
++    return button >= 0 && button < PadButtonCount && heldButtons[button];
++}
++
++void closeControllers()
++{
++    analog.fill(0); heldButtons.fill(false);
++    if (api.pad) api.close(api.pad);
++    if (api.initialized) api.quit(0x00002000u);
++    if (api.library) SDL_UnloadObject(api.library);
++    api = ControllerApi{};
++    owner = nullptr; armed = usingPad = false; previous = PadSample{}; lastTick = 0;
++}
++
++void controllerPhysicalEvent(const SDL_Event &event)
++{
++    if (event.type == SDL_KEYDOWN || event.type == SDL_MOUSEBUTTONDOWN) usingPad = false;
++}
++
++void controllerFrame(Game *game, State *state)
++{
++    analog.fill(0); heldButtons.fill(false);
++    const Uint32 now = SDL_GetTicks();
++    const double elapsed = lastTick ? std::min((now - lastTick) / 1000.0, 0.05) : 0;
++    lastTick = now;
++    PadSample sample;
++    const bool focused = (SDL_GetAppState() & SDL_APPINPUTFOCUS) != 0;
++    if (!Options::fpsController || !game->getMod() || !hasOptionsTab(game->getMod()) || !focused || !api.read(sample, now))
++    {
++        armed = false; previous = PadSample{}; usingPad = false; return;
++    }
++    const bool capture = state->wantsMouseCapture();
++    if (owner != state || captured != capture)
++    {
++        owner = state; captured = capture; armed = false;
++        pointerRemainderX = pointerRemainderY = wheelRemainder = 0;
++    }
++    // Require a neutral pad after focus changes, hotplug and menus: no stuck walking, clicks
++    // on a newly opened dialog, or shots on reconnecting with the trigger still squeezed.
++    if (!armed)
++    {
++        armed = sample.neutral(); previous = sample; return;
++    }
++    if (!sample.neutral()) usingPad = true;
++    if (auto keyboard = dynamic_cast<ControllerKeyboardState*>(state))
++    {
++        keyboard->controller(sample, previous, now);
++        previous = sample; return;
++    }
++    if (usingPad)
++    {
++        if (auto text = state->getFocusedTextEdit())
++        {
++            text->setFocus(false);
++            game->pushState(new ControllerKeyboardState(state, text));
++            previous = sample; return;
++        }
++    }
++    auto pressed = [&](int b) { return sample.buttons[b] && !previous.buttons[b]; };
++    const bool battle = dynamic_cast<BattlescapeState*>(state) != nullptr;
++    if (battle) heldButtons = sample.buttons;
++    if (capture) analog = sample.axes;
++    else
++    {
++        // Logical-screen speed is independent of Display resolution and Retina scaling.
++        const double speed = 45.0 * std::clamp(Options::fpsControllerPointerSpeed, 1, 20);
++        double x = sample.axes[0], y = sample.axes[1];
++        if (!battle)
++        {
++            x += 0.3 * (int(sample.buttons[PadRight]) - int(sample.buttons[PadLeft]));
++            y += 0.3 * (int(sample.buttons[PadDown]) - int(sample.buttons[PadUp]));
++        }
++        pointerRemainderX += x * speed * elapsed * game->getScreen()->getXScale();
++        pointerRemainderY += y * speed * elapsed * game->getScreen()->getYScale();
++        const int dx = (int)pointerRemainderX, dy = (int)pointerRemainderY;
++        pointerRemainderX -= dx; pointerRemainderY -= dy;
++        if (dx || dy)
++        {
++            int px, py; SDL_GetMouseState(&px, &py);
++            SDL_Surface *video = SDL_GetVideoSurface();
++            if (video) SDL_WarpMouse((Uint16)std::clamp(px + dx, 0, video->w - 1), (Uint16)std::clamp(py + dy, 0, video->h - 1));
++        }
++        wheelRemainder += sample.axes[3] * 9 * elapsed;
++        if (std::abs(wheelRemainder) >= 1)
++        {
++            tap(game, state, 0, wheelRemainder > 0 ? SDL_BUTTON_WHEELDOWN : SDL_BUTTON_WHEELUP);
++            wheelRemainder -= wheelRemainder > 0 ? 1 : -1;
++        }
++    }
++    if (pressed(PadStart)) tap(game, state, SDLK_ESCAPE);
++    else if (pressed(PadBack) && battle) tap(game, state, Options::keyBattleFirstPerson);
++    else if (pressed(PadR3) && battle) tap(game, state, Options::keyFpsMouseMode);
++    else if (pressed(PadY) && battle) tap(game, state, Options::keyBattleInventory);
++    else if (pressed(PadX) && capture) tap(game, state, Options::keyBattleReload);
++    else if (pressed(PadB)) tap(game, state, capture ? Options::keyBattleKneel : SDLK_ESCAPE);
++    else if (pressed(PadL3) && capture) tap(game, state, Options::keyFpsJump);
++    else if (pressed(PadLB) && battle) tap(game, state, Options::keyBattlePrevUnit);
++    else if (pressed(PadRB) && battle) tap(game, state, Options::keyBattleNextUnit);
++    else if (pressed(PadUp) && battle) tap(game, state, capture ? Options::keyFpsUp : Options::keyBattleLevelUp);
++    else if (pressed(PadDown) && battle) tap(game, state, capture ? Options::keyFpsDown : Options::keyBattleLevelDown);
++    else if (pressed(PadLeft) && capture) tap(game, state, Options::keyBattleUseLeftHand);
++    else if (pressed(PadRight) && capture) tap(game, state, Options::keyBattleUseRightHand);
++    else if (pressed(PadA) || pressed(PadRT)) tap(game, state, 0, SDL_BUTTON_LEFT);
++    else if (pressed(PadLT) || (!capture && pressed(PadX))) tap(game, state, 0, SDL_BUTTON_RIGHT);
++    // A button can open a popup or release the cursor during this frame.
++    if (!game->isState(state) || state->wantsMouseCapture() != capture) { analog.fill(0); heldButtons.fill(false); }
++    previous = sample;
++}
++}
++}
++
++#endif
+diff --git a/src/FirstPerson/FirstPersonController.h b/src/FirstPerson/FirstPersonController.h
+new file mode 100644
+index 0000000..84a7c2c
+--- /dev/null
++++ b/src/FirstPerson/FirstPersonController.h
+@@ -0,0 +1,41 @@
++#pragma once
++// GPL-3.0-or-later. Native, mapped gamepad input shared by all game screens.
++#include <array>
++#include <SDL.h>
++
++namespace OpenXcom
++{
++class Game;
++class State;
++namespace Options
++{
++extern bool fpsController, fpsControllerInvertY;
++extern int fpsControllerDeadzone, fpsControllerPointerSpeed, fpsControllerLookSpeed;
++}
++namespace FirstPerson
++{
++// SDL's standard Xbox-position layout; PlayStation uses Cross/Circle/Square/Triangle.
++enum PadButton { PadA, PadB, PadX, PadY, PadBack, PadGuide, PadStart, PadL3, PadR3,
++    PadLB, PadRB, PadUp, PadDown, PadLeft, PadRight, PadLT, PadRT, PadButtonCount };
++struct PadSample
++{
++    std::array<bool, PadButtonCount> buttons{};
++    std::array<double, 4> axes{};
++    bool neutral() const;
++};
++/// Radial deadzone with continuous output, without accelerating diagonal input.
++void controllerDeadzone(double &x, double &y, double deadzone);
++/// First-person analog input; zero outside the focused, captured battle screen.
++#if SDL_VERSION_ATLEAST(2, 0, 0)
++// The separate Quest/Android engine patch has its own VR controls and no desktop input hook.
++inline double controllerAxis(int) { return 0; }
++inline bool controllerButton(int) { return false; }
++#else
++double controllerAxis(int axis);
++bool controllerButton(int button);
++#endif
++/// Poll SDL2's mapped controllers without taking events away from SDL 1.2 compatibility.
++void controllerFrame(Game *game, State *state);
++void closeControllers();
++}
 +}
 diff --git a/src/FirstPerson/FirstPersonCrashLog.cpp b/src/FirstPerson/FirstPersonCrashLog.cpp
 new file mode 100644
@@ -41362,10 +42032,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 0000000..ef24bc7
+index 0000000..73d6240
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5249 @@
+@@ -0,0 +1,5250 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -41419,6 +42089,7 @@ index 0000000..ef24bc7
 + * screen (blit).
 + */
 +#include "FirstPersonMode.h"
++#include "FirstPersonController.h"
 +#include <algorithm>
 +#include <array>
 +#include <chrono>
@@ -45719,7 +46390,7 @@ index 0000000..ef24bc7
 +		const bool turning = turnExtra && !_isoFlight.on;
 +		if (_isoFree && (!turnExtra || _isoMode != 1)) setIsoFree(false); // (the free camera only where 3DIso turns; kept in 3D and back)
 +		const bool shifted = (SDL_GetModState() & KMOD_SHIFT) != 0;
-+		const bool turnLeftKey = cameraKeys && held(Options::keyFpsIsoTurnLeft), turnRightKey = cameraKeys && held(Options::keyFpsIsoTurnRight);
++		const bool turnLeftKey = cameraKeys && (held(Options::keyFpsIsoTurnLeft) || FirstPerson::controllerButton(FirstPerson::PadRight)), turnRightKey = cameraKeys && (held(Options::keyFpsIsoTurnRight) || FirstPerson::controllerButton(FirstPerson::PadLeft));
 +		const bool turnLeft = turnLeftKey && !shifted, turnRight = turnRightKey && !shifted;
 +		const bool tiltFlatter = cameraKeys && (held(Options::keyFpsIsoTiltFlatter) || (turnLeftKey && shifted));
 +		const bool tiltSteeper = cameraKeys && (held(Options::keyFpsIsoTiltSteeper) || (turnRightKey && shifted));
@@ -48427,10 +49098,10 @@ index 0000000..7b3f29b
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeCamera.cpp b/src/FirstPerson/FirstPersonModeCamera.cpp
 new file mode 100644
-index 000000000..0bdfa00c0
+index 0000000..1c752e6
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeCamera.cpp
-@@ -0,0 +1,1023 @@
+@@ -0,0 +1,1028 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -48483,6 +49154,7 @@ index 000000000..0bdfa00c0
 + * kneel, ride lifts and fly.
 + */
 +#include "FirstPersonMode.h"
++#include "FirstPersonController.h"
 +#include <algorithm>
 +#include <cmath>
 +#include "FirstPersonView.h"
@@ -48550,7 +49222,7 @@ index 000000000..0bdfa00c0
 + */
 +void FirstPersonMode::updateZoom(double elapsedSeconds)
 +{
-+	const bool keyHeld = isKeyHeld(Options::keyFpsZoom) && !gameModifierHeld();
++	const bool keyHeld = (isKeyHeld(Options::keyFpsZoom) || (wantsMouseCapture() && FirstPerson::controllerButton(FirstPerson::PadLT))) && !gameModifierHeld();
 +	const bool zoomedIn = isActive() && (keyHeld || (_zoomButtonHeld && _mouseLook)) && !vrOn(); // (VR mode: the eyes see as wide as the headset shows)
 +	// (Zoomed in, the jump key held looks ZoomBoostFactor times closer: a player, GitHub issue #176, 4 times "a bit
 +	// anemic for large maps and sniper squad sight"; the owner: "Zoom + space at maxed zoom goes to 8x". The key
@@ -48589,6 +49261,10 @@ index 000000000..0bdfa00c0
 +	if (isKeyHeld(Options::keyFpsLookRight)) yawDegrees += turnSpeed * elapsedSeconds;
 +	if (isKeyHeld(Options::keyFpsLookUp)) pitchDegrees += turnSpeed * elapsedSeconds;
 +	if (isKeyHeld(Options::keyFpsLookDown)) pitchDegrees -= turnSpeed * elapsedSeconds;
++
++	const double padSpeed = 30.0 * std::clamp(Options::fpsControllerLookSpeed, 1, 20) / _zoom;
++	yawDegrees += FirstPerson::controllerAxis(2) * padSpeed * elapsedSeconds;
++	pitchDegrees += FirstPerson::controllerAxis(3) * padSpeed * elapsedSeconds * (Options::fpsControllerInvertY ? 1 : -1);
 +
 +	// VR mode: the head looks, nothing else turns the view (a glide to look at something is dropped; the turn keys turn
 +	// the soldier and the world, see vrFaceBody, vrSnapTurn); the look keys turn the desktop's stand-in head.
@@ -55246,10 +55922,10 @@ index 0000000..8b32bef
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeMovement.cpp b/src/FirstPerson/FirstPersonModeMovement.cpp
 new file mode 100644
-index 0000000..cff2c89
+index 0000000..6060a0c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeMovement.cpp
-@@ -0,0 +1,2916 @@
+@@ -0,0 +1,2919 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -55303,6 +55979,7 @@ index 0000000..cff2c89
 + * when the soldier is shot at.
 + */
 +#include "FirstPersonMode.h"
++#include "FirstPersonController.h"
 +#include <algorithm>
 +#include <cmath>
 +#include <string>
@@ -56309,6 +56986,8 @@ index 0000000..cff2c89
 +	}
 +	forward = (isKeyHeld(Options::keyFpsForward) ? 1.0 : 0.0) - (isKeyHeld(Options::keyFpsBack) ? 1.0 : 0.0);
 +	strafe = (isKeyHeld(Options::keyFpsStrafeRight) ? 1.0 : 0.0) - (isKeyHeld(Options::keyFpsStrafeLeft) ? 1.0 : 0.0);
++	forward = std::clamp(forward - FirstPerson::controllerAxis(1), -1.0, 1.0);
++	strafe = std::clamp(strafe + FirstPerson::controllerAxis(0), -1.0, 1.0);
 +	if (Options::fpsLean > 0 && isKeyHeld(Options::keyFpsLeanHold))
 +	{
 +		strafe = 0.0;
@@ -118761,10 +119440,10 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..2d8004a12
+index 0000000..29056cf
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
-@@ -0,0 +1,1420 @@
+@@ -0,0 +1,1430 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -118813,6 +119492,7 @@ index 000000000..2d8004a12
 + * the first-person mode is switched and its keys are set.
 + */
 +#include "OptionsFirstPersonState.h"
++#include "FirstPersonController.h"
 +#include <cstring>
 +#include <algorithm>
 +#include <fstream>
@@ -119121,7 +119801,7 @@ index 000000000..2d8004a12
 +	// speed on a graphics card), two settings players commonly change (the shot's preview, realistic hitboxes),
 +	// and what goes by the hand and the habit, which no preset can know. ("Voxel units" was here too: it is
 +	// experimental, under Advanced only, the very last, the owner's word.)
-+	for (const char *id : { "fpsPreset", "fpsRenderer", "fpsGraphicsDetail", "fpsRenderScale", "fpsTrajectory", "fpsSpriteHitboxes", "fpsMouseSensitivity", "fpsStartInFirstPerson", "fpsGameOptions" })
++	for (const char *id : { "fpsPreset", "fpsRenderer", "fpsGraphicsDetail", "fpsRenderScale", "fpsTrajectory", "fpsSpriteHitboxes", "fpsMouseSensitivity", "fpsController", "fpsStartInFirstPerson", "fpsGameOptions" })
 +	{
 +		for (const OptionInfo &option : gathered)
 +		{
@@ -119135,6 +119815,7 @@ index 000000000..2d8004a12
 +	// But the cheats come after them all, and after those the experimental settings, the very last (the owner: "move
 +	// cheats to the bottom and experimental voxel models under it to be very last").
 +	static const struct { const char *heading; std::vector<const char*> ids; } sections[] = {
++		{ "STR_FPS_SECTION_CONTROLLER", { "fpsController", "fpsControllerDeadzone", "fpsControllerPointerSpeed", "fpsControllerLookSpeed", "fpsControllerInvertY" } },
 +		{ "STR_FPS_SECTION_VIEW", { "fpsSoldierPreview", "fpsMapCamera", "fpsTacticalMap", "fpsTacticalMapIso", "fpsMapWheelLevels", "fpsCameraEyes", "fpsCameraArtifacts", "fpsMouseSensitivity", "fpsInvertMouse", "fpsFieldOfView",
 +			"fpsStartInFirstPerson", "fpsAlienTurn3D", "fpsAlienTurnCameras", "fpsAlienTurnFacing", "fpsFallenSoldierCamera", "fpsEyeLower", "fpsHeadBob" } },
 +		{ "STR_FPS_SECTION_MOVEMENT", { "fpsTurnCost", "fpsSidestepFaceView", "fpsMovement", "fpsWalkSpeed", "fpsFlightCost", "fpsFlightCostOverride", "fpsVault",
@@ -119736,7 +120417,15 @@ index 000000000..2d8004a12
 +		int *value = option->asInt();
 +		const int direction = (button == SDL_BUTTON_LEFT) ? 1 : -1;
 +		// The field of view: degrees across the screen, in steps of 5 from 50 to 110.
-+		if (value == &Options::fpsFieldOfView)
++		if (value == &Options::fpsControllerDeadzone)
++		{
++			*value = std::clamp(*value + direction, 5, 40);
++		}
++		else if (value == &Options::fpsControllerPointerSpeed || value == &Options::fpsControllerLookSpeed)
++		{
++			*value = std::clamp(*value + direction, 1, 20);
++		}
++		else if (value == &Options::fpsFieldOfView)
 +		{
 +			*value = std::clamp(*value + 5 * direction, 50, 110);
 +		}
@@ -120974,6 +121663,63 @@ index 0000000..121627b
 +}
 +
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
+diff --git a/src/Interface/TextEdit.cpp b/src/Interface/TextEdit.cpp
+index 8d2201e..8e4ec33 100644
+--- a/src/Interface/TextEdit.cpp
++++ b/src/Interface/TextEdit.cpp
+@@ -146,6 +146,38 @@ void TextEdit::initText(Font *big, Font *small, Language *lang)
+  * Changes the string displayed on screen.
+  * @param text Text string.
+  */
++bool TextEdit::acceptControllerText(const std::string &text, bool apply)
++{
++	const UString proposed = Unicode::convUtf8ToUtf32(text);
++	const UString old = _value;
++	const size_t oldCaret = _caretPos;
++	_value.clear();
++	_caretPos = 0;
++	bool valid = true;
++	for (auto c : proposed)
++	{
++		if (!isValidChar(c) || exceedsMaxWidth(c)) { valid = false; break; }
++		_value += c;
++		++_caretPos;
++	}
++	_value = old;
++	_caretPos = oldCaret;
++	if (!valid) return false;
++	if (apply)
++	{
++		setText(text);
++		setFocus(false);
++		SDL_Event event = {}; event.type = SDL_KEYDOWN; event.key.keysym.sym = SDLK_RETURN;
++		Action action(&event, 1, 1, 0, 0);
++		action.setSender(this);
++		if (_change) (_state->*_change)(&action);
++		if (_enter) (_state->*_enter)(&action);
++		// Save-name fields and other older screens use an ordinary Return handler.
++		InteractiveSurface::keyboardPress(&action, _state);
++	}
++	return true;
++}
++
+ void TextEdit::setText(const std::string &text)
+ {
+ 	_value = Unicode::convUtf8ToUtf32(text);
+diff --git a/src/Interface/TextEdit.h b/src/Interface/TextEdit.h
+index 1cef662..1b2d69b 100644
+--- a/src/Interface/TextEdit.h
++++ b/src/Interface/TextEdit.h
+@@ -79,6 +79,9 @@ public:
+ 	void setAlign(TextHAlign align);
+ 	/// Sets the text edit's vertical alignment.
+ 	void setVerticalAlign(TextVAlign valign);
++	TextEditConstraint getConstraint() const { return _textEditConstraint; }
++	/// Validates a keyboard draft against this field; optionally applies it and notifies its owner.
++	bool acceptControllerText(const std::string &text, bool apply);
+ 	/// Sets the text edit constraint.
+ 	void setConstraint(TextEditConstraint constraint);
+ 	/// Sets the text edit's color.
 diff --git a/src/Menu/MainMenuState.cpp b/src/Menu/MainMenuState.cpp
 index 543a45c0b..1900671fb 100644
 --- a/src/Menu/MainMenuState.cpp
@@ -121204,14 +121950,16 @@ index 2242d13f8..7fd17b1f2 100644
  	bool isManaBarEnabled() const { return _manaBattleUI; }
  	/// Is the mana trained as a primary skill (e.g. like firing accuracy)?
 diff --git a/src/OpenXcom.2010.vcxproj b/src/OpenXcom.2010.vcxproj
-index 99f24ce43..e32201c47 100644
+index 99f24ce..5a670a3 100644
 --- a/src/OpenXcom.2010.vcxproj
 +++ b/src/OpenXcom.2010.vcxproj
-@@ -431,6 +431,36 @@
+@@ -431,6 +431,38 @@
      <ClCompile Include="Battlescape\DebriefingState.cpp" />
      <ClCompile Include="Battlescape\ExperienceOverviewState.cpp" />
      <ClCompile Include="Battlescape\Explosion.cpp" />
 +    <ClCompile Include="FirstPerson\FirstPersonApi.cpp" />
++    <ClCompile Include="FirstPerson\FirstPersonController.cpp" />
++    <ClCompile Include="FirstPerson\ControllerKeyboardState.cpp" />
 +    <ClCompile Include="FirstPerson\FirstPersonChains.cpp" />
 +    <ClCompile Include="FirstPerson\FirstPersonDamageNumbers.cpp" />
 +    <ClCompile Include="FirstPerson\FirstPersonMode.cpp" />
@@ -121244,11 +121992,13 @@ index 99f24ce43..e32201c47 100644
      <ClCompile Include="Battlescape\ExplosionBState.cpp" />
      <ClCompile Include="Battlescape\ExtendedBattlescapeLinksState.cpp" />
      <ClCompile Include="Battlescape\ExtendedInventoryLinksState.cpp" />
-@@ -910,6 +940,23 @@
+@@ -910,6 +942,25 @@
      <ClInclude Include="Battlescape\DebriefingState.h" />
      <ClInclude Include="Battlescape\ExperienceOverviewState.h" />
      <ClInclude Include="Battlescape\Explosion.h" />
 +    <ClInclude Include="FirstPerson\FirstPersonApi.h" />
++    <ClInclude Include="FirstPerson\FirstPersonController.h" />
++    <ClInclude Include="FirstPerson\ControllerKeyboardState.h" />
 +    <ClInclude Include="FirstPerson\FirstPersonChains.h" />
 +    <ClInclude Include="FirstPerson\FirstPersonDamageNumbers.h" />
 +    <ClInclude Include="FirstPerson\FirstPersonMapState.h" />
@@ -121269,14 +122019,20 @@ index 99f24ce43..e32201c47 100644
      <ClInclude Include="Battlescape\ExtendedBattlescapeLinksState.h" />
      <ClInclude Include="Battlescape\ExtendedInventoryLinksState.h" />
 diff --git a/src/OpenXcom.2010.vcxproj.filters b/src/OpenXcom.2010.vcxproj.filters
-index 92dbcdf0a..e283e46aa 100644
+index 92dbcdf..af90a49 100644
 --- a/src/OpenXcom.2010.vcxproj.filters
 +++ b/src/OpenXcom.2010.vcxproj.filters
-@@ -329,6 +329,96 @@
+@@ -329,6 +329,102 @@
      <ClCompile Include="Battlescape\Explosion.cpp">
        <Filter>Battlescape</Filter>
      </ClCompile>
 +    <ClCompile Include="FirstPerson\FirstPersonApi.cpp">
++      <Filter>FirstPerson</Filter>
++    </ClCompile>
++    <ClCompile Include="FirstPerson\FirstPersonController.cpp">
++      <Filter>FirstPerson</Filter>
++    </ClCompile>
++    <ClCompile Include="FirstPerson\ControllerKeyboardState.cpp">
 +      <Filter>FirstPerson</Filter>
 +    </ClCompile>
 +    <ClCompile Include="FirstPerson\FirstPersonChains.cpp">
@@ -121369,11 +122125,17 @@ index 92dbcdf0a..e283e46aa 100644
      <ClCompile Include="Geoscape\ItemsArrivingState.cpp">
        <Filter>Geoscape</Filter>
      </ClCompile>
-@@ -1571,6 +1661,57 @@
+@@ -1571,6 +1667,63 @@
      <ClInclude Include="Battlescape\Explosion.h">
        <Filter>Battlescape</Filter>
      </ClInclude>
 +    <ClInclude Include="FirstPerson\FirstPersonApi.h">
++      <Filter>FirstPerson</Filter>
++    </ClInclude>
++    <ClInclude Include="FirstPerson\FirstPersonController.h">
++      <Filter>FirstPerson</Filter>
++    </ClInclude>
++    <ClInclude Include="FirstPerson\ControllerKeyboardState.h">
 +      <Filter>FirstPerson</Filter>
 +    </ClInclude>
 +    <ClInclude Include="FirstPerson\FirstPersonChains.h">
@@ -121427,7 +122189,7 @@ index 92dbcdf0a..e283e46aa 100644
      <ClInclude Include="Basescape\TransfersState.h">
        <Filter>Basescape</Filter>
      </ClInclude>
-@@ -2731,6 +2872,9 @@
+@@ -2731,6 +2884,9 @@
      <Filter Include="Battlescape">
        <UniqueIdentifier>{f7e493ce-c074-420c-8b38-40d81b2d0509}</UniqueIdentifier>
      </Filter>

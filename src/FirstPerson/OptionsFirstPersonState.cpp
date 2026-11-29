@@ -46,6 +46,7 @@
  * the first-person mode is switched and its keys are set.
  */
 #include "OptionsFirstPersonState.h"
+#include "FirstPersonController.h"
 #include <cstring>
 #include <algorithm>
 #include <fstream>
@@ -354,7 +355,7 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 	// speed on a graphics card), two settings players commonly change (the shot's preview, realistic hitboxes),
 	// and what goes by the hand and the habit, which no preset can know. ("Voxel units" was here too: it is
 	// experimental, under Advanced only, the very last, the owner's word.)
-	for (const char *id : { "fpsPreset", "fpsRenderer", "fpsGraphicsDetail", "fpsRenderScale", "fpsTrajectory", "fpsSpriteHitboxes", "fpsMouseSensitivity", "fpsStartInFirstPerson", "fpsGameOptions" })
+	for (const char *id : { "fpsPreset", "fpsRenderer", "fpsGraphicsDetail", "fpsRenderScale", "fpsTrajectory", "fpsSpriteHitboxes", "fpsMouseSensitivity", "fpsController", "fpsStartInFirstPerson", "fpsGameOptions" })
 	{
 		for (const OptionInfo &option : gathered)
 		{
@@ -368,6 +369,7 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 	// But the cheats come after them all, and after those the experimental settings, the very last (the owner: "move
 	// cheats to the bottom and experimental voxel models under it to be very last").
 	static const struct { const char *heading; std::vector<const char*> ids; } sections[] = {
+		{ "STR_FPS_SECTION_CONTROLLER", { "fpsController", "fpsControllerDeadzone", "fpsControllerPointerSpeed", "fpsControllerLookSpeed", "fpsControllerInvertY" } },
 		{ "STR_FPS_SECTION_VIEW", { "fpsSoldierPreview", "fpsMapCamera", "fpsTacticalMap", "fpsTacticalMapIso", "fpsMapWheelLevels", "fpsCameraEyes", "fpsCameraArtifacts", "fpsMouseSensitivity", "fpsInvertMouse", "fpsFieldOfView",
 			"fpsStartInFirstPerson", "fpsAlienTurn3D", "fpsAlienTurnCameras", "fpsAlienTurnFacing", "fpsFallenSoldierCamera", "fpsEyeLower", "fpsHeadBob" } },
 		{ "STR_FPS_SECTION_MOVEMENT", { "fpsTurnCost", "fpsSidestepFaceView", "fpsMovement", "fpsWalkSpeed", "fpsFlightCost", "fpsFlightCostOverride", "fpsVault",
@@ -969,7 +971,15 @@ void OptionsFirstPersonState::lstOptionsClick(Action *action)
 		int *value = option->asInt();
 		const int direction = (button == SDL_BUTTON_LEFT) ? 1 : -1;
 		// The field of view: degrees across the screen, in steps of 5 from 50 to 110.
-		if (value == &Options::fpsFieldOfView)
+		if (value == &Options::fpsControllerDeadzone)
+		{
+			*value = std::clamp(*value + direction, 5, 40);
+		}
+		else if (value == &Options::fpsControllerPointerSpeed || value == &Options::fpsControllerLookSpeed)
+		{
+			*value = std::clamp(*value + direction, 1, 20);
+		}
+		else if (value == &Options::fpsFieldOfView)
 		{
 			*value = std::clamp(*value + 5 * direction, 50, 110);
 		}

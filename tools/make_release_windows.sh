@@ -23,6 +23,8 @@ NEWER=$(find "$ROOT/OpenXcom/src" -newer "$B/openxcom.exe" -type f \( -name '*.c
 sh "$ROOT/tools/windows/check.sh" "$B/openxcom.exe" "$D/prefix/bin" || { echo "set up the Windows build with tools/windows/build_libs.sh and configure.sh"; exit 1; }
 rm -rf "$R"
 mkdir -p "$R/bin" "$R/data" "$R/user/mods" "$R/licenses"
+mkdir -p "$R/docs"
+cp "$ROOT/docs/CONTROLLERS.md" "$R/docs/"
 # without their symbol tables (the crash log reads the exported names, which stay)
 "$T-strip" -o "$R/bin/openxcom.exe" "$B/openxcom.exe"
 for dll in SDL.dll SDL2.dll; do

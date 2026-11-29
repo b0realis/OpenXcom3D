@@ -54,6 +54,8 @@ cmake --build "$B" -j "$JOBS"
 
 # Package current resources directly: an earlier release may have the same version number.
 mkdir -p "$C/MacOS" "$C/Frameworks" "$C/Resources/data" "$C/Resources/mods" "$R/licenses"
+mkdir -p "$R/docs"
+cp "$ROOT/docs/CONTROLLERS.md" "$R/docs/"
 cp "$ROOT/tools/macos/play.sh" "$C/MacOS/openxcom3d"
 chmod 755 "$C/MacOS/openxcom3d"
 cp -R "$ROOT/OpenXcom/bin/common" "$ROOT/OpenXcom/bin/standard" "$C/Resources/data/"

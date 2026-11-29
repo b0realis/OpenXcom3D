@@ -107,6 +107,11 @@ const int AutoEquipLeftoversPass = 5;
 
 #ifndef OXCE_NO_FIRSTPERSON
 
+// ---- Native controller support throughout the game ----
+void controllerFrame(Game *game, State *state);
+void controllerPhysicalEvent(const SDL_Event &event);
+void closeControllers();
+
 // ---- A 3D view at the display's own size (FirstPersonPresent.cpp; hooks in Screen::flip and Zoom::flipWithZoom) ----
 
 /// Setting "3D resolution": the 3D view the size of its HUD's canvas (magnified with it), of the battlescape, or of the display.
@@ -492,6 +497,10 @@ bool isoNoclipMove(BattlescapeState *state, const Position &target);
 bool tacticalMap(BattlescapeState *state);
 
 #else
+
+inline void controllerFrame(Game*, State*) {}
+inline void controllerPhysicalEvent(const SDL_Event&) {}
+inline void closeControllers() {}
 
 // Stock OXCE: the add-on is left out, and every hook does nothing.
 inline void presentAtFlip(SDL_Surface *, int, int, int, int) { }

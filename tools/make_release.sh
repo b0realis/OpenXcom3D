@@ -20,6 +20,8 @@ W="$ROOT/OpenXcom/build/portable"
 sh "$ROOT/tools/portable/check.sh" "$B/openxcom" "$W/prefix/lib" || { echo "set up the release build with tools/portable/build_libs.sh and configure.sh"; exit 1; }
 rm -rf "$R"
 mkdir -p "$R/bin" "$R/lib" "$R/data" "$R/user/mods" "$R/licenses"
+mkdir -p "$R/docs"
+cp "$ROOT/docs/CONTROLLERS.md" "$R/docs/"
 # without their symbol tables (the crash log only reads the exported symbols, which stay)
 strip -o "$R/bin/openxcom" "$B/openxcom"
 for lib in libSDL2-2.0.so.0 libSDL-1.2.so.0 libSDL_image-1.2.so.0 libSDL_mixer-1.2.so.0; do
@@ -95,7 +97,7 @@ chmod +x "$A/appimagetool-1.9.1-x86_64.AppImage"
 D="$A/OpenXcom3D.AppDir"
 rm -rf "$D"
 mkdir -p "$D"
-cp -r "$R/bin" "$R/lib" "$R/data" "$R/user" "$R/licenses" "$R/README.md" "$R/OpenXcom3D_manual.md" "$R/LICENSE.txt" "$D/"
+cp -r "$R/bin" "$R/lib" "$R/data" "$R/user" "$R/licenses" "$R/docs" "$R/README.md" "$R/OpenXcom3D_manual.md" "$R/LICENSE.txt" "$D/"
 cp "$R/play.sh" "$D/AppRun"
 cp "$R/openxcom3d.png" "$R/openxcom3d_logo.png" "$D/"
 cp "$D/openxcom3d.png" "$D/.DirIcon"

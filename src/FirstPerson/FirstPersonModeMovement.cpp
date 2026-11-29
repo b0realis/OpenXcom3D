@@ -51,6 +51,7 @@
  * when the soldier is shot at.
  */
 #include "FirstPersonMode.h"
+#include "FirstPersonController.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -1057,6 +1058,8 @@ void FirstPersonMode::movementKeys(double &forward, double &strafe) const
 	}
 	forward = (isKeyHeld(Options::keyFpsForward) ? 1.0 : 0.0) - (isKeyHeld(Options::keyFpsBack) ? 1.0 : 0.0);
 	strafe = (isKeyHeld(Options::keyFpsStrafeRight) ? 1.0 : 0.0) - (isKeyHeld(Options::keyFpsStrafeLeft) ? 1.0 : 0.0);
+	forward = std::clamp(forward - FirstPerson::controllerAxis(1), -1.0, 1.0);
+	strafe = std::clamp(strafe + FirstPerson::controllerAxis(0), -1.0, 1.0);
 	if (Options::fpsLean > 0 && isKeyHeld(Options::keyFpsLeanHold))
 	{
 		strafe = 0.0;
