@@ -254,8 +254,8 @@ footer p { margin: 0; }
     <div>
       <img class="logo" src="img/logo/icon-256.png" width="256" height="256" alt="The OpenXcom3D logo: an alien's head in a yellow X, with 3D in its corner.">
       <h1>Build OpenXcom3D from source</h1>
-      <p>OpenXcom3D is <b>OpenXcom Extended</b> with a first-person 3D battlescape. Its repository holds one patch for OXCE, not a program that builds by itself: you take OXCE at the right commit, apply the patch and compile. This page walks you through it.</p>
-      <p>Only want to play? The <a href="https://github.com/b0realis/OpenXcom3D/releases/latest">ready builds for Linux and Windows</a> need no compiling: <a href="play.html">here's how to play them</a>, with every key, setting and feature.</p>
+      <p>OpenXcom3D adds a first-person battlescape and the <a href="play.html#3diso">3DIso tactical view</a> to <b>OpenXcom Extended</b>. To build it, take OXCE at the pinned commit below, apply the current OpenXcom3D patch and compile. This guide covers Linux, Windows with MSYS2, and building for Windows on Linux.</p>
+      <p>Only want to play? The <a href="https://github.com/b0realis/OpenXcom3D/releases/latest">ready builds for Linux, Windows, Steam Deck and macOS</a> need no compiling. The <a href="play.html">play guide</a> covers installation, controls and settings, including <a href="play.html#latest-builds">current main builds</a> with changes newer than a tagged release.</p>
       <ul class="facts">
         <li>About <b>15 minutes</b></li>
         <li>About <b>1.5 GB</b> free</li>
@@ -364,7 +364,7 @@ cd OpenXcom
 git checkout f0134ef8065799c7723953d64b565f7832bfd782
 curl -LO https://raw.githubusercontent.com/b0realis/OpenXcom3D/main/openxcom3d.patch
 git apply openxcom3d.patch</pre></div>
-            <p><code>git apply</code> says nothing when it works. The commit is OXCE 8.7.1 (2026-09-29); the patch adds the add-on (<code>src/FirstPerson/</code>), small hooks in OXCE, and the mod that switches it on (<code>mod/OpenXcom3D/</code>).</p>
+            <p><code>git apply</code> says nothing when it works. The pinned commit is dated 29 September 2026; its engine version is OXCE 8.7.1 (v2026-09-19). The patch adds the add-on (<code>src/FirstPerson/</code>), hooks in OXCE, and the mod that switches it on (<code>mod/OpenXcom3D/</code>).</p>
           </div>
           <div data-os="cross">
             <p class="lead">The OpenXcom3D repository (its build scripts and the patch), with OXCE cloned into it as <code>OpenXcom</code>, at exactly the commit OpenXcom3D is made for, and the patch applied:</p>

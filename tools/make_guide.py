@@ -73,6 +73,14 @@ KEYS = [
         ('<kbd>P</kbd>', 'The 3D HUD hidden; again, the crosshair too (a clean view); again, all back. On the map: the map camera on/off.', ''),
         ('<kbd>F7</kbd>', 'The frame counter on/off (the game\'s key).', ''),
     ]),
+    ('3DIso', [
+        ('<kbd>F11</kbd> or the axis button', 'At the original angle, switch between 3D and original art for this battle. From a rotated, tilted or free-camera view, reset the view first, keeping the chosen art.', 'The <i>3DIso art</i> setting chooses the starting art for new battles.'),
+        ('The two curved-arrow buttons', 'Rotate 3DIso by a quarter turn.', 'Use the axis button to return to the original angle.'),
+        ('<b>FREE</b>', 'Switch the 3DIso free camera on or off. Switching it off restores the original angle, tilt and zoom.', ''),
+        ('Right drag / middle drag / wheel', 'With FREE on: turn and tilt / move the camera / zoom at the pointer.', 'These move the camera, not the soldier.'),
+        ('<kbd>Ctrl</kbd> + wheel', 'Zoom 3DIso at the pointer without enabling FREE.', ''),
+        ('Other 3DIso keys: unbound', 'Bind map/3DIso, effects, zoom, quarter turns, tilt, reset and free camera under Controls. Shift with a bound turn key tilts instead.', 'F11 is the only 3DIso-specific keyboard shortcut assigned by default. See the <a href="#3diso">3DIso chapter</a>.'),
+    ]),
     ('The game\'s own keys, in 3D too', [
         ('<kbd>K</kbd>', 'Kneel / stand: the view drops to kneeling height.', 'Kneeling steadies the aim, in either style.'),
         ('<kbd>I</kbd>', 'Inventory.', ''),
@@ -122,7 +130,7 @@ SETTINGS = [
          'YES is the classic rule: facing costs time units and decides reaction fire. NO is relaxed play.'),
         ('Movement', 'Tiles', 'Free / Tiles', 'Free: walk anywhere, stepping into the next tile when you cross into it (aslant, a diagonal step, as on the map). Tiles: a press walks one tile.',
          'Tiles feels like the map; Free lets you stand to one side of a tile (lean shots, peeking).'),
-        ('Walking speed', '4', '1 to 8 tiles a second', 'How fast the soldier walks in 3D. Every tile still costs its time units.', ''),
+        ('Walking speed', '4', '1 to 8 tiles a second', 'How fast the soldier walks in first person. Every tile still costs its time units.', "For click-to-move walking and shot animations in 3DIso, use the game's Battlescape speed options."),
         ('Flight cost per level', 'Rules', 'Rules / 0 to 24', 'What a flying (or swimming) soldier pays to rise or sink a level in 3D. Rules: each its armor\'s own cost, as the game has it. A number: that for every flyer (0: free).', 'Rules keeps the game\'s slower flyers slow; the original game charges about 8.'),
         ('Jump over low obstacles', 'NO', 'YES / NO', 'Jump while walking forwards or sideways into something low (up to 15 voxels high) vaults over it, for 30 TU.', 'Bends the rules a little: on the map a fence makes you walk round.'),
         ('Falling', 'YES', 'YES / NO', 'Walk off a ledge and fall to the level below.', 'A shortcut the map never offers, at the price of the fall.'),
@@ -176,8 +184,8 @@ SETTINGS = [
         ('Muzzle flashes', 'YES', 'YES / NO', 'Gunfire, hits and blasts flash, and a unit hit, standing or down, flashes for a moment. NO: no flashes (a unit hit only flinches), steady UFO lights, no camera glitches.', 'Off if flashing light bothers you.'),
         ('Flashlight', 'Beam', 'Beam / Far light', 'Beam: a spot from your weapon that fades with range. Far light: a light where you aim, a pool six tiles across, as bright at any range.', ''),
         ('Screen shake', 'YES', 'YES / NO', 'Explosions, hits, falls and your own shots shake the view. NO: nothing shakes it.', ''),
-        ('Obliteration', 'YES', 'YES / NO', 'A unit killed beyond its overkill (the game leaves no corpse: the big mods\' heavy weapons) bursts into the pieces of its body, away from the hit, charring as they fly; flesh bleeds in its own blood\'s colour (a Sectoid green), machines spark. A blast that destroys a body on the floor bursts it too. NO: it falls and is gone, as on the map.', 'None with Particles Off.'),
-        ('Blood trails', 'NO', 'YES / NO', 'Units with fatal wounds leave blood on the floor in their own blood\'s colour (a Sectoid green; aliens bleed with the game\'s Alien bleeding, which Recommended game options switch on; machines, tanks and a Cyberdisc, leave none): drops on every tile they walk, more with more wounds, and a pool that grows each turn where they stay or lie. A medikit that patches every wound stops it. Every bleeder\'s, seen or not: follow a wounded alien\'s trail, on the floors your squad has found. A big unit bleeds on each of its tiles. Kept the whole battle and in the save.', 'Only in 3D: the isometric map looks as ever.'),
+        ('Obliteration', 'YES', 'YES / NO', 'A unit killed beyond its overkill (the game leaves no corpse: the big mods\' heavy weapons) bursts into the pieces of its body, away from the hit, charring as they fly; flesh bleeds in its own blood\'s colour (a Sectoid green), machines spark. A blast that destroys a body on the floor bursts it too. NO: it falls and is gone, as on the map.', 'Works in first person and 3DIso, including rotations and both art styles. Requires Particles; in 3DIso also enable 3DIso 3D effects. NO: the normal death animation.'),
+        ('Blood trails', 'NO', 'YES / NO', 'Units with fatal wounds leave blood on the floor in their own blood\'s colour (a Sectoid green; aliens bleed with the game\'s Alien bleeding, which Recommended game options switch on; machines, tanks and a Cyberdisc, leave none): drops on every tile they walk, more with more wounds, and a pool that grows each turn where they stay or lie. A medikit that patches every wound stops it. Every bleeder\'s, seen or not: follow a wounded alien\'s trail, on the floors your squad has found. A big unit bleeds on each of its tiles. Kept the whole battle and in the save.', 'Visible in first person and, with 3DIso 3D effects on, in 3DIso. The classic map does not show the trails.'),
         ('Futuristic night vision', 'YES', 'YES / NO', 'YES: under night vision units, bodies and items keep their colours, as on the map; the world goes green. NO: realistic, all green.', ''),
         ('Particles', 'All', 'All / Effects / Off', 'Effects: sparks, debris, smoke, fire, trails. All: also dust, fireflies, bubbles and weather. Every lift shows a beam of light rising through it, in its pad\'s colours.', ''),
         ('UFO lights and aura', 'NO', 'YES / NO', 'UFOs glow: steady hulls with pulsing lights, their own coloured light, evenly inside them, and an aura of motes outside; only once a UFO has been seen.', 'Inside a UFO the view stays sharp: its light only colours it.'),
@@ -197,34 +205,34 @@ SETTINGS = [
         ('Stat bars', 'Scaled', 'Scaled / Percent / Game\'s own', 'How the time units, energy, health and morale bars read, on the map and in 3D. Scaled: one scale for all your units, so a 300-HP unit\'s bar shows its loss.',
          'Two soldiers\' bars stay comparable.'),
         ('Hitboxes', 'Always', 'Off / Aimed at / Blink / Always', 'Outlines where shots can hit units: the unit you aim at, or every unit in sight (blinking or always). Without Realistic hitboxes, the game\'s own hit shapes (often smaller than the pictures); with it, a line round what the lines of fire really test, worked out the same way they are, so the outline is the hit shape itself.',
-         'With Realistic hitboxes the outline hugs the picture; where it doesn\'t, that part can\'t be hit (the art lying flat on the floor in front of a unit\'s feet), or something nearer covers it.'),
+         'Works in 3DIso at every rotation and in both art styles, independently of 3DIso 3D effects. Aimed at follows the visible unit under the pointer. With Realistic hitboxes the outline follows the hit shape; nearer cover can hide it.'),
         ('Glowing outlines', 'NO', 'YES / NO', 'The hitboxes and a throw\'s path glow.', ''),
         ('Downed unit icons', 'Always', 'Crosshair / Always / Off', 'Icons for an unconscious unit: burning, bleeding, shock, out cold.', 'Know whom to carry out first.'),
         ('Enemy markers', 'Clear shot', 'Clear shot / All red / As map', 'The arrows over the enemies, coloured as their buttons: red if this soldier sees it, green if only the squad does. Clear shot: yellow if his line to a green one is clear (smoke, the dark, camouflage or the distance hide it from him).',
-         'Yellow: a shot can get there, though he can\'t see it.'),
+         'Yellow: a shot can get there, though the selected soldier cannot see it. With 3DIso 3D effects, the markers keep their relative screen size at Battlescape and Display resolution.'),
         ('Wounded markers', 'On', 'On / Off', 'Arrows over your own the game flags at the right, in their buttons\' colours and numbers: blue wounded, purple about to pass out; a body\'s over where it lies, none over the soldier you look through.',
          'See at a glance who needs the medi-kit, and where.'),
-        ('Damage numbers', 'Off', 'Off / On / Overkill', 'A hit\'s damage rises over the unit and fades: the health lost after the armour in red, the armour it wore off in blue, the stun in purple, what an energy shield lost in white (X-Com Files, XPiratez), a grey 0 when the armour stopped it all. In 3D over the unit\'s head (behind walls hidden) and on the map, for every hit on a unit your squad sees, whoever struck. Overkill: a killing hit also shows, in orange after the red, the health it took past what the unit had (1 +52).', 'The game\'s own numbers: see at once what a burst or a blast really did, and how worn a Muton\'s armour is.'),
+        ('Damage numbers', 'Off', 'Off / On / Overkill', 'A hit\'s damage rises over the unit and fades: the health lost after the armour in red, the armour it wore off in blue, the stun in purple, what an energy shield lost in white (X-Com Files, XPiratez), a grey 0 when the armour stopped it all. In 3D over the unit\'s head (behind walls hidden) and on the map, for every hit on a unit your squad sees, whoever struck. Overkill: a killing hit also shows, in orange after the red, the health it took past what the unit had (1 +52).', "Also shown above visible units in 3DIso, at every rotation and in both art styles. The numbers report the game's actual damage, including what a burst or blast did."),
         ('Detailed hit log', 'NO', 'YES / NO', 'The game\'s hit log (Ctrl+H, and the turn\'s diary, Ctrl+Alt+H) is the original in 3D as on the map. YES: after each hit\'s word (0, hit, HIT) it also names whom the hit hurt, the health and stun it took, and whether it killed or knocked it out: HIT (Sectoid Soldier 30, stun 2, killed). A unit your squad doesn\'t see stays unseen. On the map too.', ''),
         ('Compass', 'YES', 'YES / NO', 'A compass at the top right: your heading, the way the soldier faces, and (with turning at a cost) how far the head turns for free.', ''),
         ('Compass: step costs', 'NO', 'YES / NO', 'YES: round the compass, the time units a step each way costs right now (the top is forward), a level up or down by the climb arrows, and what a turn costs under it. Light blue for a sidestep, yellow or red on costly ground, grey when the soldier can\'t pay.', ''),
     ]),
     ('Sound', [
         ('Dynamic music', 'NO', 'YES / NO', 'Tenser music while aliens are in sight.', ''),
-        ('Hit, kill and swing sounds', 'NO', 'YES / NO', 'A tick for a hit, a duller one for a hit that did no harm, a double tick for a kill, a swoosh for your swings, your heartbeat once hurt below half health, and window glass shattering.', 'These are the 3D view\'s own sounds, all on one switch. The game\'s own (a unit\'s death cry, a weapon\'s hit sound) play as ever, with this on or off.'),
+        ('Hit, kill and swing sounds', 'NO', 'YES / NO', 'A tick for a hit, a duller one for a hit that did no harm, a double tick for a kill, a swoosh for your swings, your heartbeat once hurt below half health, and window glass shattering.', "The optional hit/kill confirmation sounds work in first person and 3DIso. The game's own sounds, including alien death cries and weapon sounds, play with this on or off."),
         ('Ambient sounds', 'On', 'On / Quiet / Off', 'Rain and wind in the weather that has them, muffled under a roof, and the fires near you crackling from their side, louder as you come closer. Made by the game; Quiet: half as loud.', 'Hear the storm outside, and a fire before you see it.'),
     ]),
     ('Screen', [
         ('Renderer', 'CPU', 'CPU / GPU', 'GPU: the graphics card casts the 3D world\'s rays, the same picture as the CPU\'s. Proved on Linux and on an Apple silicon Mac, new on Windows; the CPU draws by itself wherever the card can\'t.',
-         'For big screens: with 3D resolution at Display the world at 1920×1080 runs at 60 frames a second and more.'),
-        ('3D resolution', 'HUD', 'HUD / Battle / Display', 'How fine the 3D world is drawn: as its HUD (magnified with it), as the battlescape, or as the display itself whatever the Battlescape scale. Display is heavy on the CPU; made for Renderer GPU. The game\'s Display Filter (xBRZ, HQx, the CRT shaders) changes the 3D world only where it is drawn into the game\'s own screen: at HUD, not at Display.', 'On a 1920×1080 screen: HUD draws 640×360 (shown ×3), Battle whatever the isometric map is drawn at, Display always 1920×1080. Display with a small Battlescape scale: a big map and menus, and a sharp 3D world.'),
+         'Display resolution is more demanding. GPU can improve frame rate; performance depends on the machine, resolution, scene and enabled effects.'),
+        ('3D resolution', 'HUD', 'HUD / Battle / Display', 'How fine the 3D world is drawn: as its HUD (magnified with it), as the battlescape, or as the display itself whatever the Battlescape scale. Display is heavy on the CPU; made for Renderer GPU. The game\'s Display Filter (xBRZ, HQx, the CRT shaders) changes the 3D world only where it is drawn into the game\'s own screen: at HUD, not at Display.', 'This controls first person. The tactical 3D map has its own 3DIso resolution setting. Display gives finer detail; lowering the resolution reduces rendering work.'),
         ('HUD scale', 'Auto', 'Auto / x1 / x2 / x3 / x4', 'How many times the 3D HUD is magnified on a big screen. Auto: as big as fits (x3 at 1920×1080). With 3D resolution at Display it counts the display\'s own pixels, whatever the Battlescape scale.', 'x2 on a big screen: a smaller HUD, more room.'),
         ('Render scale', '100%', 'Auto / 50% / 60% / 67% / 75% / 85% / 100%', 'Renderer GPU only. The 3D world drawn with fewer rays and magnified on the card; units, effects and the HUD stay sharp. 50% is a quarter of the rays. Auto picks the scale that holds the frame rate.', 'Auto on a Steam Deck or integrated graphics; 100% on a good card.'),
         ('Pixel size', '1', 'Auto / 1 / 2 / 3', 'Each ray colours a block of pixels: chunkier, much faster on big screens.', 'Auto: full detail up to 640&times;400, blocks of 2 above (with Renderer GPU always full detail). The small cameras always have full detail. A click goes round them.'),
         ('Shadows', 'On', 'Off / On; Soft / Lamps / Soft+lamps (GPU)', 'Ray-traced shadows from the sun, lamps, your flashlight and flares, and under every unit; a flare throws a unit\'s soft shadow along the ground. With Renderer GPU also Soft: the sun\'s shadows get a soft edge, wider the further they fall; Lamps: the three strongest lamps and every flare in reach throw shadows, not only the strongest; Soft+lamps: both.', 'Off on slow machines; Soft is cheap on the card, Lamps for night missions in towns.'),
         ('Supersampling', 'Off', 'Off / x2 / x4', 'Renderer GPU only. Two or four rays a pixel, blended: edges, far fences and fine texture stop shimmering as you turn. Costs as many times the rays.', 'x2 costs little on a good card; x4 for the cleanest picture.'),
         ('Ambient occlusion', 'NO', 'YES / NO', 'Renderer GPU only. Corners, the foot of walls and the gaps between things are darker: the blocky world gets depth.', 'YES: cheap, and rooms look solid.'),
-        ('True colour', 'NO', 'YES / NO', 'With Renderer GPU and 3D resolution Display (the display is then opened in full colour by itself). The 3D world in full colour, past the palette\'s 256; units, effects and the HUD stay the palette\'s.', 'YES with Smooth light and Supersampling: the cleanest picture.'),
+        ('True colour', 'NO', 'YES / NO', 'With Renderer GPU and Display resolution in the view being used: 3D resolution for first person, or 3DIso resolution for the tactical view. The 3D world in full colour, past the palette\'s 256; units, effects and the HUD stay the palette\'s.', 'Combine with Smooth colours and Supersampling for smoother shading and edges.'),
         ('Smooth colours', 'NO', 'YES / NO', 'With True colour. Light, shadows, haze, the sky and animated parts blend smoothly where the palette\'s picture has a dot pattern.', 'YES: no dots swimming over walls at high resolutions.'),
         ('Coloured lights', 'NO', 'YES / NO', 'With True colour. Shots in flight, explosions, fires and muzzle flashes light the walls and ground round them in their own colour.', 'YES: firefights at night look the part.'),
         ('Reflections', 'NO', 'YES / NO', 'With True colour. The sea and still water mirror the sky, the clouds and what stands by them; window glass what is in front of it; a UFO\'s metal (with Metallic surfaces) what is round it. Units show in the mirrors too, and so do you. Off: no mirror anywhere.', 'YES for TFTD\'s surface missions.'),
@@ -234,16 +242,23 @@ SETTINGS = [
         ('Metallic surfaces', 'Off', 'Off / On', 'Renderer GPU only. A UFO\'s hull is metal: it glints in the sun and under your flashlight, in its own colours, and its flakes sparkle as you move; with Reflections (and True colour) it also mirrors faintly what stands before it, units too.', 'The mirror casts one more ray for each pixel of a hull: it costs some performance near a UFO.'),
     ]),
     ('Cheats', [
-        ('Doom mode (debug)', 'NO', 'YES / NO', 'A cheat: in 3D the selected soldier never runs out of time units or energy; grenades go off in real time.', 'For testing and fun, a first step towards real time.'),
-        ('Doom IDKFA', 'NO', 'YES / NO', 'Doom mode plus endless ammo.', ''),
-        ('Doom IDDQD', 'NO', 'YES / NO', 'Doom mode plus invincible soldiers.', ''),
-        ('Doom IDCLIP', 'NO', 'YES / NO', 'Doom mode plus noclip: in 3D, walk and float through walls, doors, floors and ceilings (Page Up and Down go straight up and down); no one falls while it\'s on.', ''),
+        ('Doom mode (debug)', 'NO', 'YES / NO', 'A cheat: in first person and 3DIso the selected soldier never runs out of time units or energy; grenades go off in real time.', 'Insert switches the enabled Doom cheats off and back on in either view.'),
+        ('Doom IDKFA', 'NO', 'YES / NO', 'Doom mode plus endless ammo in first person and 3DIso, including one-round launchers.', ''),
+        ('Doom IDDQD', 'NO', 'YES / NO', 'Doom mode plus invincible soldiers. Their stat bars turn silver, including the classic HUD in 3DIso; TFTD uses darker steel for readability.', ''),
+        ('Doom IDCLIP', 'NO', 'YES / NO', 'Doom mode plus noclip: in first person, walk and float through walls, doors, floors and ceilings. In 3DIso, click a destination to move straight through terrain; the unit-up/down buttons pass through floors. The destination must be on the map and free of other units.', 'Selecting a friendly unit and aiming keep their usual commands.'),
         ('Doom prime on throw', 'YES', 'YES / NO', 'In Doom mode a grenade is armed as you throw it. NO: priming pulls the pin, and the fuse burns in your hand.', ''),
         ('Doom free grenades with airburst', 'NO', 'YES / NO', 'In Doom mode a grenade flies wherever the crosshair points and bursts in the air if its fuse runs out.', ''),
         ('Doom grenade fuse (seconds)', '3', '1 to 5', 'In Doom mode, how long a grenade burns.', ''),
     ]),
     ('Experimental', [
-        ('Voxel units', 'NO', 'YES / NO', 'Experimental, the last setting under Advanced. YES: units are 3D bodies of little cubes made from their own sprites, walking and going down as their frames show. NO: the game\'s pictures. Tell us what looks wrong: <a href="https://github.com/b0realis/OpenXcom3D/issues">open an issue</a> with a screenshot and, if you can, the save.', 'What shots hit is set by Realistic hitboxes: NO the original shapes, YES the whole body.'),
+        ('3DIso', 'NO', 'YES / NO', 'Draw the tactical map with the 3D renderer, with rotation, zoom and a free camera. Click movement, targeting and the classic HUD retain the game\'s controls.', 'Available in current builds for UFO, TFTD and OXCE mods. See the <a href="#3diso">3DIso chapter</a>.'),
+        ('3DIso art', '3D', '3D / Original', 'The starting art for a new battle. F11 and the axis button change only the current battle; they preserve this default.', 'Original art is shown at the original angle. Rotating or tilting uses the 3D representation; resetting restores the chosen art.'),
+        ('3DIso resolution', 'Battlescape', 'Battlescape / Display', 'Battlescape uses the tactical map\'s internal resolution. Display draws at the display\'s resolution for finer edges and zoomed detail; it takes more rendering work.', 'Separate from first-person 3D resolution. Renderer GPU is useful for Display; lower this setting if the camera is slow.'),
+        ('3DIso 3D effects', 'YES', 'YES / NO', 'Use the 3D smoke, fire, shots, explosions, particles, cursor and path, plus the enabled markers and lighting settings.', 'Voxel units and obliteration in 3DIso need this on. Hitbox outlines work independently of this switch.'),
+        ('3DIso flight', 'Smooth', 'Off / Quick / Smooth', 'The camera transition between 3DIso and the selected soldier\'s eyes: an immediate cut, 0.7 seconds, or 1.5 seconds. Press the view switch again during flight to reverse it.', 'Works with Battlescape and Display resolution.'),
+        ('3DIso shot camera', 'NO', 'YES / NO', 'Zoom in on a shot, follow it to its impact, pause briefly on the explosion, then return to the previous camera view.', ''),
+        ('3DIso weather', 'NO', 'YES / NO', 'Show the 3D weather in 3DIso: rain, snow, blowing sand, and underwater specks and bubbles.', 'Requires 3DIso 3D effects and Particles set to All.'),
+        ('Voxel units', 'NO', 'YES / NO', 'Under Advanced, Experimental. YES: units are 3D bodies of little cubes made from their own sprites, walking and going down as their frames show. Building the models can take a few seconds. In 3DIso, enable 3DIso 3D effects too; the models work at every rotation and in both art styles.', 'What shots hit is set by Realistic hitboxes: NO the original shapes, YES the whole body.'),
     ]),
 ]
 
@@ -258,7 +273,7 @@ HUD_MARKS = [
     (5, 44, 46, 'The crosshair', 'Its shape is the fire mode; the accuracy line under it; the shot info beside it (mode, hit chance, time units, the other costs below); the name of the unit pointed at under all that. A little green door at its left: it\'s on a door. A blue shield at its lower left: your strike did no harm. To its left: the range (setting Rangefinder), and OFF or BLOCKED when the shot previewed won\'t land under it.'),
     (6, 27, 76, 'The soldier', 'Rank and name, what matters now (KNEELING, BURNING, WOUNDS, PANIC), a line per hand with its ammo (a cannon or launcher says the loaded kind: [AP], [HE], [IN]), the four stat bars, and a mod\'s mana as a thin bar under them.'),
     (7, 66, 84, 'The weapon in hand', 'Built in 3D from its inventory picture, its barrel on the line to the crosshair; your shots leave its muzzle.'),
-    (8, 92, 61, 'The enemies in sight', 'A red button for each, in a column at the right, a red number over its head: click the button, or press 1 to 0, to turn to it.'),
+    (8, 92, 61, 'The enemies in sight', 'A button for each, in a column at the right, and a numbered marker above its head. Their colours show visibility and the Enemy markers setting: click the button, or press 1 to 0, to turn to it.'),
 ]
 CROSSHAIRS = [('Snap', 'An open cross'), ('Aimed', 'A scope ring'), ('Auto', 'Brackets, a dot per round'), ('Throw', 'An arc onto a ring'),
               ('Launch', 'A diamond'), ('Melee', 'Claw marks'), ('Psi', 'Rings spreading out'), ('Use, prime', 'A box'),
@@ -311,8 +326,8 @@ FEATURES = [
      'You see the street round the corner, but who is spotted is still the game\'s call: a peek never shows a hidden alien.'),
     ('move', 'Walking, jumping, falling', [('landing_warning.png', 'TFTD: a step towards the sea stops at the edge, UNSAFE LANDING! PUSH AGAIN'), ('sprint_dusk.png', 'Sprinting down a street at dusk')],
      '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, numpad, <kbd>Space</kbd>, <kbd>Caps Lock</kbd>, <kbd>`</kbd>',
-     'Walk freely or tile by tile, every tile at its time units. Space vaults low obstacles for 30 TU; walking off a ledge falls to the level below, hurt by the height. A step onto ground no one can walk on, or where no step leads on, asks first. Walking diagonally costs a diagonal step\'s time units, as on the map. <i>Compass: step costs</i> (off by default) writes what a step each way, a level up or down and a turn would cost, round the compass. A hop on the spot costs 1 time unit. With <i>Jump over low obstacles</i>, Jump while walking forwards or sideways into a fence, table or crate up to 15 voxels high takes the soldier over it for 30 time units; not backwards. <i>Fall damage</i> is a setting of its own: with it off, a step off a ledge lands unhurt.',
-     'Falls and vaults are shortcuts the map doesn\'t have (each a setting). Sprint costs less time and more energy, and like en passant keeps walking when an enemy shows up; being shot at stops any walk, as on the map.'),
+     'Walk freely or tile by tile, every tile at its time units. Space vaults low obstacles for 30 TU; walking off a ledge falls to the level below, with injury only when Fall damage is enabled. A step onto ground no one can walk on, or where no step leads on, asks first. Walking diagonally costs a diagonal step\'s time units, as on the map. <i>Compass: step costs</i> (off by default) writes what a step each way, a level up or down and a turn would cost, round the compass. A hop on the spot costs 1 time unit. With <i>Jump over low obstacles</i>, Jump while walking forwards or sideways into a fence, table or crate up to 15 voxels high takes the soldier over it for 30 time units; not backwards. <i>Fall damage</i> is a setting of its own: with it off, a step off a ledge lands unhurt.',
+     'Slopes and craft ramps, including the Triton wings, are normal movement in both directions. Falling controls dropping off ledges; Fall damage separately controls injury on landing. Sprint costs less time and more energy, and keeps moving when an enemy appears; being shot at stops the walk.'),
     ('fly', 'Lifts, ladders and flight', [('ufo_flight_climb_arrow.png', 'A flying suit: the arrow left of the compass lit yellow, W climbs')],
      '<kbd>Page Up</kbd> <kbd>Page Down</kbd>, <kbd>B</kbd>, <kbd>W</kbd> looking up',
      'Ride a grav lift, climb a ladder, fly with SUIT FLY on: W looking up climbs, looking down sinks, each level paid as on the map. Purple arrows show the ways. Flight stays on through a save and a load, and when you touch down: Page Down on the ground switches it off. With <i>Particles</i>, motes and streaks of light rise from a grav lift\'s floor.',
@@ -359,7 +374,7 @@ FEATURES = [
      '', 'Windows and glass walls the map sees through are glass in 3D, tinting what\'s behind them; a plain opening, a barn\'s window, stays open. A round, a pellet or a thrown item through a window, or a blast beside it, shatters the glass: shards fall, a crack is heard, and the window stays open for the rest of the battle, kept in the save. A glass wall the game blows in throws its shards too. A tactical flare bounces off real glass and shatters the glass in a house\'s window. A destroyed wall that had a window is the game\'s rubble only.',
      'Only the look: rounds and sight go through as the game has them.'),
     ('sea', 'The sea, and under it', [('tftd_sea_past_the_edge.png', 'TFTD: the sea rolling in waves past an island\'s edge'), ('tftd_ruins.png', 'TFTD: ruins on the seabed, bubbles rising, light rippling over the sand')],
-     '', 'Terror From The Deep\'s sea rolls in waves, and where it reaches the map\'s edge it goes on past it. Under the water: bubbles, marine snow drifting down, and light rippling over the sand.', 'The particles are a setting (<i>Particles</i>), if you want the water clear.'),
+     '', "Terror From The Deep's sea rolls in waves and extends past the map's edge. Underwater there are bubbles, drifting marine snow and caustic light. The shallowest depth keeps its familiar atmosphere; the two deeper levels use TFTD's depth palettes for darker water and haze. This applies in first person and 3DIso. Underwater, the Jet Harpoon fires a small bubble burst; the Gas Cannon releases a much denser gas cloud and pressure burst. On land they retain their normal firing effects; the Dart Pistol keeps its existing effect.", 'Bubble muzzle effects require Muzzle flashes and Particles; in 3DIso also enable 3DIso 3D effects. These visual changes leave weapon damage and ammunition rules unchanged.'),
     ('sky', 'The sky over the battle', [('ufo_snow_cloud.png', 'UFO: the Skyranger in falling snow, under a grey deck of cloud'), ('piratez_earth_orbit.png', 'XPiratez: the Earth below a space station, its clouds drifting')],
      '', 'Each battle gets the sky of its weather and its place. Rain and snow fall from a grey deck of cloud, with no sun, moon or stars and no sun shadows. Space and orbit are black and full of stars, the Earth below XPiratez\'s stations; the Moon has the Earth\'s disc in its sky; Mars is butterscotch by day; the Shadowlands lie in a violet void. The big mods\' seas run on past the map\'s edge as TFTD\'s does, and their underground maps (metros, sewers, crypts, lairs) lie under rock.',
      ''),
@@ -383,7 +398,7 @@ FEATURES = [
     ('hitboxes', 'Hit as drawn', [('hitbox_outlines_112.png', 'TFTD: the squad and two Aquatoids outlined as the shots test them')],
      'Settings <i>Realistic hitboxes</i> and <i>Hitboxes</i>',
      'With <i>Realistic hitboxes</i> a unit is hit exactly where its picture shows, between two tiles while it walks or flies, by arrows and other arcing shots too. <i>Hitboxes</i> (Off, Aimed at, Blink, Always) outlines what the shots really test, in the colour of the unit\'s side; <i>Glowing outlines</i> makes the outline shine. The outlines keep their colours under night vision.',
-     'Aim at what you see; check a doubtful shot with the outline.'),
+     'Also works in 3DIso at every rotation and with original or 3D art. The hovered selection cursor is separate: it marks a tile and pulses in a friendly unit’s status colour.'),
     ('sounds', 'Ambient sounds', [],
      'Setting <i>Ambient sounds</i>',
      'Rain, wind and the fires near you, made by the game itself: rain in the jungle, wind in snow and blowing sand, in slow gusts. Under a roof it is muffled, the rain drumming above you; a fire crackles from its side.',
@@ -409,6 +424,53 @@ GALLERY = [
 ]
 
 # ---------------------------------------------------------------------------------------------------------------------
+ISO3D = '''<section id="3diso" class="sec gutter"><div class="col">
+<h2>3DIso</h2>
+<p class="intro">The tactical map, drawn by the 3D renderer: rotate, tilt and zoom the battlefield, then fly into a soldier's eyes and back. You still select units, click destinations and choose shots through the classic Battlescape HUD. It works with UFO, TFTD and OXCE mods, including The X-Com Files and X-Piratez.</p>
+<div class="row">
+<div class="note"><p><b>Use a build that includes 3DIso.</b> It was added after the tagged v1.16 release. Current main builds include it; see <a href="#latest-builds">getting the latest build</a>. No separate game data or mod installation is needed to enable the view.</p></div>
+<h3>Turn it on</h3>
+<ol class="quick">
+  <li>Open <b>Options &rarr; 3D VIEW &rarr; Advanced &rarr; Experimental</b> and set <b>3DIso</b> to <b>YES</b>. Its default is NO.</li>
+  <li>Choose <b>3DIso art</b>: <b>3D</b> is the default; <b>Original</b> starts new battles with the classic map art.</li>
+  <li>Choose <b>3DIso resolution</b>: <b>Battlescape</b> is the default. <b>Display</b> gives finer detail at the display's own resolution and takes more rendering work. This is separate from the first-person <i>3D resolution</i> setting.</li>
+  <li>Leave <b>3DIso 3D effects</b> on for the enhanced cursor, paths, shots, smoke, fire and enabled markers. Start a battle or return to the tactical map.</li>
+</ol>
+<p>Renderer <b>GPU</b> is useful at Display resolution. If movement of the camera is slow, try Battlescape resolution or reduce graphics effects. Turning and zooming the camera do not move a soldier or spend time units.</p>
+<h3>Camera controls</h3>
+<div class="tablewrap"><table class="grid keys"><thead><tr><th>Control</th><th>Action</th></tr></thead><tbody>
+  <tr><td class="k"><kbd>F8</kbd> / <kbd>V</kbd></td><td>Switch between 3DIso and the selected soldier's first-person view. The return keeps the tactical camera's pose.</td></tr>
+  <tr><td class="k"><kbd>F11</kbd> / axis button</td><td>At the original angle: switch 3D and original art for this battle. From a turned, tilted or free-camera view: return to the original angle, tilt and zoom, keeping the chosen art. Press again there to switch art.</td></tr>
+  <tr><td class="k">Curved-arrow buttons</td><td>Rotate the view in quarter turns.</td></tr>
+  <tr><td class="k"><b>FREE</b></td><td>Enable the free camera. Turning it off returns to the original angle, tilt and zoom.</td></tr>
+  <tr><td class="k">Right drag, with FREE</td><td>Turn and tilt the view.</td></tr>
+  <tr><td class="k">Middle drag, with FREE</td><td>Move the camera across the battlefield.</td></tr>
+  <tr><td class="k">Wheel, with FREE</td><td>Zoom at the pointer. Outside FREE, use <kbd>Ctrl</kbd> + wheel to zoom.</td></tr>
+</tbody></table></div>
+<p><b>F11 is the only 3DIso-specific key assigned by default.</b> In Controls you can bind <i>3DIso or map</i>, effects, zoom, turn, tilt, reset and free camera. Holding Shift with a bound turn key tilts instead: left makes the view flatter, right steeper. The map/3DIso binding switches the tactical renderer; F8 and V switch into first person.</p>
+<h3>Original art, 3D art and the cursor</h3>
+<p><b>3DIso art sets the starting choice for new battles.</b> F11 and the axis button affect only the current battle. Opening options or changing resolution during that battle keeps its current art choice.</p>
+<p>Original art is available at the original camera angle. When you rotate or tilt, the view uses the 3D representation; resetting restores the art you chose. With 3D art the selection cursor uses fine lines at the view's resolution at every angle, including the original one. With original art at the original angle, it keeps the classic pixel cursor.</p>
+<p>An empty tile has a red cursor, including its top edges. Hovering a visible friendly unit gives a gentle 1.5-second pulse: healthy units use friendly green, wounded units use the HUD's wound colour, and units close to passing out use its stun warning colour. Passing out takes priority when both apply. UFO, TFTD and mods use their own palettes. Aiming, throwing, psi and waypoint cursors keep their action symbols.</p>
+<p>The <b>Hitboxes</b> setting is separate from that selection cursor. Off, Aimed at, Blink and Always work at every rotation and in both art styles, even with 3DIso 3D effects off. In Aimed at mode, moving the pointer onto the HUD clears the highlight.</p>
+<h3>Effects, feedback and camera transitions</h3>
+<ul>
+  <li><b>3DIso 3D effects</b> is on by default. It brings in the enabled 3D effects and markers; their individual settings still apply.</li>
+  <li><b>Voxel units</b> work in both art styles and at every rotation, with 3DIso 3D effects enabled. The first model build can take a few seconds.</li>
+  <li><b>Damage numbers</b> appear above visible units at every rotation when enabled. Enemy and wounded markers keep their relative screen size at Battlescape and Display resolution.</li>
+  <li><b>Obliteration</b> works in 3DIso with its effects and Particles enabled. The game's overkill rules still decide which deaths leave no corpse.</li>
+  <li><b>Hit, kill and swing sounds</b> enables the extra combat confirmation sounds. Ordinary weapon sounds and alien death cries remain the game's own sounds.</li>
+  <li><b>3DIso flight</b>: Smooth (default, 1.5 seconds), Quick (0.7 seconds), or Off for an immediate cut. Press the view switch during a flight to reverse it. Both resolution modes are supported.</li>
+  <li><b>3DIso shot camera</b> (off by default) follows a shot and its impact, then returns to the previous view.</li>
+  <li><b>3DIso weather</b> (off by default) adds rain, snow, sand and underwater particles, with 3DIso 3D effects enabled and Particles set to All.</li>
+</ul>
+<h3>Playing in 3DIso</h3>
+<p>Click movement and shots use OXCE's battle rules and animation speeds. The first-person <i>Walking speed</i> setting controls walking through a soldier's eyes; use the game's Battlescape speed options for normal map movement and shots.</p>
+<p>The Doom cheats work here too. Insert toggles the enabled cheats; IDKFA supplies ammunition, IDDQD makes soldiers invincible and their stat bars silver (darker steel in TFTD), and IDCLIP lets a clicked move pass straight through terrain. IDCLIP still needs an on-map destination free of other units.</p>
+<p>Underwater in TFTD, deeper missions have their depth-specific atmosphere. The Jet Harpoon fires a small bubble burst and the Gas Cannon a much denser gas cloud; the Dart Pistol keeps its existing effect. These muzzle effects require Muzzle flashes, Particles and 3DIso 3D effects.</p>
+</div>
+</div></section>'''
+
 STYLES = '''<section id="styles" class="sec gutter"><div class="col">
 <h2>Two ways to play</h2>
 <p class="intro">One setting decides how shots work: <i>FPS-style shooting (easier)</i>. Everything else (time units, energy, damage, line of sight, reaction fire, the aliens' minds) is the original game's either way.</p>
@@ -435,7 +497,7 @@ STYLES = '''<section id="styles" class="sec gutter"><div class="col">
   </div>
 </div>
 <h3>Settings that bend the rules a little</h3>
-<p>Each a setting, so you choose: <i>Jump over low obstacles</i> (vault a fence for the walk), <i>Falling</i> (step off a ledge), <i>Lean shots</i> and <i>Lean</i> (shoot from the side of your tile), <i>Akimbo</i>, <i>Melee hits walls and downed</i>, <i>Obliteration in UFO and TFTD</i> (no corpse from a unit hit far past its health), <i>Force blocked shots</i> (as Ctrl on the map; an arcing shot the game would refuse always fires, as with Ctrl), <i>Turning costs TU</i> off (free turns), and the Doom cheats. Everything else only changes what you see.</p>
+<p>Each a setting, so you choose: <i>Jump over low obstacles</i> (vault a fence for 30 TU), <i>Falling</i> (step off a ledge), <i>Lean shots</i> and <i>Lean</i> (shoot from the side of your tile), <i>Akimbo</i>, <i>Melee hits walls and downed</i>, <i>Obliteration in UFO and TFTD</i> (no corpse from a unit hit far past its health), <i>Force blocked shots</i> (as Ctrl on the map; an arcing shot the game would refuse always fires, as with Ctrl), <i>Turning costs TU</i> off (free turns), and the Doom cheats. Read each setting's description for its effect on the battle.</p>
 </div></section>'''
 
 def size_in(folder, name):
@@ -474,6 +536,7 @@ def sections():
 </ol>
 </div></section>''')
     w(STYLES)
+    w(ISO3D)
     # keys
     w('<section id="keys" class="sec gutter"><div class="col">\n<h2>Keys</h2>\n<p class="intro">The defaults: every one can be rebound in <b>Options &rarr; 3D VIEW &rarr; Controls</b> (click its row, press the new key; a right click clears it).</p>')
     for group, rows in KEYS:
@@ -484,7 +547,7 @@ def sections():
     w('''<h3>The classic HUD in 3D</h3>
 <p><kbd>H</kbd> shows the game's own bottom HUD over the 3D view with a free cursor; every button works. The map level buttons look 30&deg; up or down, the centre button turns the view back to the way the soldier faces, the red enemy buttons turn the view to that enemy (right click: switch to the soldier who sees it), and a shot picked from a hand's menu becomes the fire mode.</p>
 <h3>On the Steam Deck</h3>
-<p>The controller layout made for OpenXcom3D maps all of this to the Deck's buttons: see <a href="#deck">the Steam Deck steps</a> above.</p>
+<p>The bundled controller layout covers first-person play: see <a href="#deck">the Steam Deck steps</a> above. Bind additional 3DIso actions as needed.</p>
 </div></section>''')
     # screen
     w('<section id="screen" class="sec gutter"><div class="col">\n<h2>On screen</h2>\n<p class="intro">The 3D view\'s heads-up display, its icons and its messages.</p>')
