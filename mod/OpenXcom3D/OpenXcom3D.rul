@@ -246,9 +246,9 @@ firstPerson:
     # TFTD gas-driven weapons: a light burst from the harpoon, a larger one from the cannon.
     # The Dart Pistol keeps its existing effect. Cannon ammunition keeps its own impacts/trails.
     - types: [STR_JET_HARPOON]
-      muzzleBubbles: 6
-    - types: [STR_GAS_CANNON]
       muzzleBubbles: 18
+    - types: [STR_GAS_CANNON]
+      muzzleBubbles: 54
     # XPiratez: wide blades (too broad in their pictures to be worked out as blades)
     - types: [STR_BUTCHER_CLEAVER, STR_BANE_BLADE, STR_AX, STR_BLOOD_AX, STR_STONE_AX, STR_AQUA_HATCHET, STR_THUNDER_SICKLE, STR_SWORD]
       held: plate

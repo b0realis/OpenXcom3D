@@ -1820,7 +1820,7 @@ index 0000000..ce3a3fb
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 0000000..5a6542b
+index 0000000..c0bcbee
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
 @@ -0,0 +1,652 @@
@@ -2072,9 +2072,9 @@ index 0000000..5a6542b
 +    # TFTD gas-driven weapons: a light burst from the harpoon, a larger one from the cannon.
 +    # The Dart Pistol keeps its existing effect. Cannon ammunition keeps its own impacts/trails.
 +    - types: [STR_JET_HARPOON]
-+      muzzleBubbles: 6
-+    - types: [STR_GAS_CANNON]
 +      muzzleBubbles: 18
++    - types: [STR_GAS_CANNON]
++      muzzleBubbles: 54
 +    # XPiratez: wide blades (too broad in their pictures to be worked out as blades)
 +    - types: [STR_BUTCHER_CLEAVER, STR_BANE_BLADE, STR_AX, STR_BLOOD_AX, STR_STONE_AX, STR_AQUA_HATCHET, STR_THUNDER_SICKLE, STR_SWORD]
 +      held: plate

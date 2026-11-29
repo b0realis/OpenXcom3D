@@ -91,7 +91,7 @@ struct Mode {
 };
 void require(bool b,const char *message){if(!b)throw std::runtime_error(message);}
 int main(){try {
- for(int count:{0,6,18}) for(bool flying:{false,true}) {
+ for(int count:{0,18,54}) for(bool flying:{false,true}) {
   Projectile shot;shot.weapon.rules={count,flying}; Item ammo;
   for(bool own:{false,true}) for(bool muzzle:{false,true}) for(bool flash:{false,true}) {
    Options::fpsMuzzleFlash=flash; View v; v.visible(&shot,own,muzzle,&ammo);

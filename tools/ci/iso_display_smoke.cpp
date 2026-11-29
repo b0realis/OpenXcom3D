@@ -340,7 +340,7 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 	SavedBattleGame save(&mod, &language, true);
 	save.initMap(1, 1, 2); save.setDepth(1);
 	view.*member(_save{}) = &save;
-	require(view.muzzleBubbleCount(&harpoon) == 6 && view.muzzleBubbleCount(&cannon) == 18,
+	require(view.muzzleBubbleCount(&harpoon) == 18 && view.muzzleBubbleCount(&cannon) == 54,
 		"Shipped harpoon/cannon bubble counts are wrong");
 	require(view.muzzleBubbleCount(&dart) == 0 && view.muzzleBubbleCount(&rifle) == 0
 		&& view.muzzleBubbleCount(nullptr) == 0, "Another weapon gained bubble effects");
@@ -403,7 +403,7 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 	// A later mod can override only this field without losing other item settings.
 	YAML::YamlRootNodeReader overrides(YAML::YamlString("items:\n  - types: [STR_JET_HARPOON]\n    held: plate\n  - types: [STR_GAS_CANNON]\n    muzzleBubbles: 1000\n"), "bubble overrides");
 	table.load(overrides);
-	require(table.getItemLook(harpoon.getType())->muzzleBubbles == 6
+	require(table.getItemLook(harpoon.getType())->muzzleBubbles == 18
 		&& table.getItemLook(cannon.getType())->muzzleBubbles == 64, "Bubble rule inheritance/bounds failed");
 	YAML::YamlRootNodeReader disable(YAML::YamlString("items:\n  - types: [STR_JET_HARPOON]\n    muzzleBubbles: 0\n  - types: [STR_GAS_CANNON]\n    muzzleBubbles: -4\n"), "disable bubbles");
 	table.load(disable);
@@ -412,7 +412,7 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 	Options::fpsParticles = oldParticles; Options::fpsMuzzleFlash = oldFlash;
 	view.*member(_save{}) = nullptr;
 	std::cout << "TFTD_MUZZLE_BUBBLES_OK: " << view.getWidth() << "x" << view.getHeight()
-		<< "; shipped 6/18 rules; real emission/physics; first person and 5 isometric poses; options; land; Dart unchanged\n";
+		<< "; shipped 18/54 rules; real emission/physics; first person and 5 isometric poses; options; land; Dart unchanged\n";
 }
 
 static void checkObliterationParticles(FirstPersonView &view)
