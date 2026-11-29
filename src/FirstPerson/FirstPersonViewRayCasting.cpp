@@ -269,6 +269,24 @@ void FirstPersonView::updateColors()
 	float horizon[3], zenith[3], litCloud[3], darkCloud[3];
 	mix(skyRgb.dayHorizon, skyRgb.nightHorizon, _colors.night, horizon);
 	mix(skyRgb.dayZenith, skyRgb.nightZenith, _colors.night, zenith);
+	// TFTD's water belongs to the mission's depth palette, just like its terrain. Choose a
+	// water colour in the shallow palette, then follow that same entry at the current depth.
+	// Searching each depth for the same teal RGB undid much of the original depth tint. Use
+	// one anchor and a dimmer horizon so the gradient stays coherent even where the deepest
+	// palette turns some of the shallow palette's dark colour ramps completely black.
+	if (_colors.underwater && _save->getDepth() > 0)
+	{
+		const Mod *mod = _save->getMod();
+		Palette *shallow = mod->getPalette("BACKUP_PAL_BATTLESCAPE_1", false);
+		if (!shallow) shallow = mod->getPalette("PAL_BATTLESCAPE_1", false);
+		if (shallow)
+		{
+			const Uint8 waterIndex = nearestIn(shallow->getColors(), SeaSky.dayZenith[0], SeaSky.dayZenith[1], SeaSky.dayZenith[2]);
+			const SDL_Color &water = (_skyPalette ? _skyPalette : palette)[waterIndex];
+			zenith[0] = water.r; zenith[1] = water.g; zenith[2] = water.b;
+			for (int channel = 0; channel < 3; ++channel) horizon[channel] = zenith[channel] * 0.32f;
+		}
+	}
 	// The sky gradient: 32 steps from the horizon up to the zenith.
 	for (int band = 0; band < 32; ++band)
 	{

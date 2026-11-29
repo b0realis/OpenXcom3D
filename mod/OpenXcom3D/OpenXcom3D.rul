@@ -235,6 +235,7 @@ firstPerson:
   #                  guns firing an arrow picture drawn mostly for those, as their crossbows)
   #   shot: powder   a gun's round, with a muzzle flash (worked out for every other gun)
   #   muzzleBubbles: 6   underwater bubbles per shot instead of muzzle fire and light (0: usual effect)
+  #   muzzleGasJet: true a forceful bubble jet and expanding collar, when muzzleBubbles is enabled
   #   bow: true      held as a bow: upright, its curve towards the crosshair, the arrow leaving
   #                  from the curve's middle (worked out for a ranged weapon with BOW in its type
   #                  that isn't a crossbow: CROSSBOW, XBOW); bow: false holds it as a gun
@@ -249,6 +250,7 @@ firstPerson:
       muzzleBubbles: 18
     - types: [STR_GAS_CANNON]
       muzzleBubbles: 54
+      muzzleGasJet: true
     # XPiratez: wide blades (too broad in their pictures to be worked out as blades)
     - types: [STR_BUTCHER_CLEAVER, STR_BANE_BLADE, STR_AX, STR_BLOOD_AX, STR_STONE_AX, STR_AQUA_HATCHET, STR_THUNDER_SICKLE, STR_SWORD]
       held: plate

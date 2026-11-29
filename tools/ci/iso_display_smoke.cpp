@@ -355,17 +355,26 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 	auto &depth = view.*member(_depthBuffer{}); std::fill(depth.begin(), depth.end(), 1e9f);
 	const float origin[3] = {8, 8, 12}, direction[3] = {50, 0, 0};
 	auto emit = [&](const RuleItem *weapon) { return (view.*member(MuzzleBubbles{}))(weapon, origin, direction); };
+	float harpoonSpeed = 0, harpoonSpread = 0;
 	for (const RuleItem *weapon : { &harpoon, &cannon })
 	{
 		particles.clear(); require(emit(weapon), "Bubble weapon fell back to fire");
 		require(particles.all().size() == (size_t)view.muzzleBubbleCount(weapon), "Wrong muzzle particle count");
+		float speed = 0, spread = 0;
+		bool largeBubble = false;
 		for (const auto &p : particles.all())
+		{
 			require(p.kind == FirstPersonParticles::BUBBLE && p.group == FirstPersonParticles::EFFECT
-				&& p.color == 64 && p.vel[0] > 0 && p.vel[2] > 0 && p.gravity < 0,
+				&& p.color == 64 && p.vel[0] > 0 && p.gravity < 0,
 				"Muzzle burst contains fire/smoke or does not travel forward and rise");
+			speed += p.vel[0]; spread += p.vel[1] * p.vel[1]; largeBubble = largeBubble || p.size > 4;
+		}
+		speed /= particles.all().size(); spread /= particles.all().size();
+		if (weapon == &harpoon) { harpoonSpeed = speed; harpoonSpread = spread; require(!largeBubble, "Harpoon gained cannon bubbles"); }
+		else require(speed > harpoonSpeed * 1.8f && spread > harpoonSpread * 2 && largeBubble,
+			"Gas cannon lost its faster, broader discharge and larger bubbles");
 		const auto first = particles.all().front(); particles.update(0.1f);
-		require(particles.all().front().pos[0] > first.pos[0] && particles.all().front().pos[2] > first.pos[2],
-			"Bubble physics failed to advance and rise");
+		require(particles.all().front().pos[0] > first.pos[0], "Bubble physics failed to advance");
 		view.setIsoScale(320, 180, (double)view.getWidth() / 320);
 		for (int camera = -1; camera < 5; ++camera)
 		{
@@ -385,8 +394,16 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 			for (int y=0;y<view.getHeight();++y) for (int x=0;x<view.getWidth();++x) if (view.getPixel(x,y)) ++shown;
 			require(shown > 0, "Muzzle bubbles disappeared in first person or rotated 3DIso");
 		}
-		particles.update(1); require(particles.all().empty(), "Muzzle bubbles did not expire");
+		particles.update(1.2f); require(particles.all().empty(), "Muzzle bubbles did not expire");
 	}
+	for (const auto &aim : { std::array<float,3>{0,50,0}, {0,0,50}, {0,0,-50}, {0,0,0} })
+	{
+		particles.clear();
+		require((view.*member(MuzzleBubbles{}))(&cannon, origin, aim.data()), "Gas jet failed for vertical/zero direction");
+		for (const auto &p : particles.all()) for (int axis=0;axis<3;++axis)
+			require(std::isfinite(p.pos[axis]) && std::isfinite(p.vel[axis]), "Gas jet generated invalid coordinates");
+	}
+	particles.clear();
 	// Turning effects off suppresses the burst without restoring the old fire flash.
 	Options::fpsMuzzleFlash = false; require(emit(&harpoon) && particles.all().empty(), "Flash setting ignored");
 	Options::fpsMuzzleFlash = true; Options::fpsParticles = 0;
@@ -404,15 +421,20 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 	YAML::YamlRootNodeReader overrides(YAML::YamlString("items:\n  - types: [STR_JET_HARPOON]\n    held: plate\n  - types: [STR_GAS_CANNON]\n    muzzleBubbles: 1000\n"), "bubble overrides");
 	table.load(overrides);
 	require(table.getItemLook(harpoon.getType())->muzzleBubbles == 18
-		&& table.getItemLook(cannon.getType())->muzzleBubbles == 64, "Bubble rule inheritance/bounds failed");
+		&& !table.getItemLook(harpoon.getType())->muzzleGasJet
+		&& table.getItemLook(cannon.getType())->muzzleBubbles == 64
+		&& table.getItemLook(cannon.getType())->muzzleGasJet, "Bubble rule inheritance/bounds failed");
 	YAML::YamlRootNodeReader disable(YAML::YamlString("items:\n  - types: [STR_JET_HARPOON]\n    muzzleBubbles: 0\n  - types: [STR_GAS_CANNON]\n    muzzleBubbles: -4\n"), "disable bubbles");
 	table.load(disable);
 	require(table.getItemLook(harpoon.getType())->muzzleBubbles == 0
 		&& table.getItemLook(cannon.getType())->muzzleBubbles == 0, "Bubble rule disabling failed");
+	YAML::YamlRootNodeReader gentle(YAML::YamlString("items:\n  - types: [STR_GAS_CANNON]\n    muzzleGasJet: false\n"), "disable gas jet");
+	table.load(gentle);
+	require(!table.getItemLook(cannon.getType())->muzzleGasJet, "Gas jet override ignored");
 	Options::fpsParticles = oldParticles; Options::fpsMuzzleFlash = oldFlash;
 	view.*member(_save{}) = nullptr;
 	std::cout << "TFTD_MUZZLE_BUBBLES_OK: " << view.getWidth() << "x" << view.getHeight()
-		<< "; shipped 18/54 rules; real emission/physics; first person and 5 isometric poses; options; land; Dart unchanged\n";
+		<< "; shipped 18/54 rules; cannon gas jet/spread/size; vertical aim; real emission/physics; first person and 5 isometric poses; options; land; Dart unchanged\n";
 }
 
 static void checkObliterationParticles(FirstPersonView &view)

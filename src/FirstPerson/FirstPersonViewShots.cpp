@@ -2288,20 +2288,42 @@ bool FirstPersonView::spawnMuzzleBubbles(const RuleItem *weapon, const float ori
 	if (!Options::fpsMuzzleFlash || !_particlesOn || Options::fpsParticles == 0) return true;
 	using P = FirstPersonParticles;
 	const float length = std::max(1.0f, std::sqrt(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]));
+	const auto *look = _save->getMod()->getFirstPerson().getItemLook(weapon->getType());
+	const bool gasJet = look && look->muzzleGasJet;
+	// A local frame round the muzzle makes the gas collar spread across the shot, including
+	// when aimed up or down. Most bubbles form the fast jet; a third form its expanding cuff.
+	float forward[3] = { direction[0] / length, direction[1] / length, direction[2] / length };
+	float across[3] = {}, up[3] = {};
+	if (gasJet)
+	{
+		const float span = std::sqrt(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]);
+		for (int axis = 0; axis < 3; ++axis) forward[axis] = span > 0.001f ? direction[axis] / span : (axis == 2 ? 1.0f : 0.0f);
+		const float horizontal = std::hypot(forward[0], forward[1]);
+		if (horizontal > 0.001f) { across[0] = -forward[1] / horizontal; across[1] = forward[0] / horizontal; }
+		else across[0] = 1;
+		up[0] = forward[1] * across[2] - forward[2] * across[1];
+		up[1] = forward[2] * across[0] - forward[0] * across[2];
+		up[2] = forward[0] * across[1] - forward[1] * across[0];
+	}
 	for (int i = 0; i < count; ++i)
 	{
 		P::Particle bubble;
-		const float speed = _particles.random(12, 24), ahead = _particles.random(0.3f, 1.2f);
+		const bool collar = gasJet && i % 3 == 0;
+		const float speed = gasJet ? (collar ? _particles.random(10, 22) : _particles.random(42, 72)) : _particles.random(12, 24);
+		const float ahead = gasJet ? _particles.random(0.5f, 2.0f) : _particles.random(0.3f, 1.2f);
+		const float angle = gasJet ? _particles.random(0, 2 * Pi) : 0;
+		const float spread = gasJet ? (collar ? _particles.random(12, 22) : _particles.random(3, 8)) : 0;
+		const float radius = gasJet ? (collar ? 0.7f : 0.25f) : 0;
 		for (int axis = 0; axis < 3; ++axis)
 		{
-			const float way = direction[axis] / length;
-			bubble.pos[axis] = origin[axis] + way * ahead + _particles.random(-0.35f, 0.35f);
-			bubble.vel[axis] = way * speed + _particles.random(-3, 3);
+			const float radial = across[axis] * std::cos(angle) + up[axis] * std::sin(angle);
+			bubble.pos[axis] = origin[axis] + forward[axis] * ahead + radial * radius + _particles.random(-0.35f, 0.35f);
+			bubble.vel[axis] = forward[axis] * speed + radial * spread + _particles.random(-3, 3);
 		}
 		bubble.vel[2] += _particles.random(3, 6);
-		bubble.age = 0; bubble.life = _particles.random(0.45f, 0.8f);
-		bubble.gravity = -14; bubble.drag = 2.2f;
-		bubble.color = _colors.bubble; bubble.size = (Uint8)_particles.random(2, 4.99f);
+		bubble.age = 0; bubble.life = gasJet ? _particles.random(0.7f, 1.1f) : _particles.random(0.45f, 0.8f);
+		bubble.gravity = gasJet ? -20 : -14; bubble.drag = gasJet ? 2.6f : 2.2f;
+		bubble.color = _colors.bubble; bubble.size = (Uint8)(gasJet ? _particles.random(3, 7.99f) : _particles.random(2, 4.99f));
 		bubble.kind = P::BUBBLE; bubble.group = P::EFFECT;
 		_particles.add(bubble);
 	}

@@ -1820,10 +1820,10 @@ index 0000000..ce3a3fb
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 0000000..c0bcbee
+index 0000000..00c7e04
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,652 @@
+@@ -0,0 +1,654 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2061,6 +2061,7 @@ index 0000000..c0bcbee
 +  #                  guns firing an arrow picture drawn mostly for those, as their crossbows)
 +  #   shot: powder   a gun's round, with a muzzle flash (worked out for every other gun)
 +  #   muzzleBubbles: 6   underwater bubbles per shot instead of muzzle fire and light (0: usual effect)
++  #   muzzleGasJet: true a forceful bubble jet and expanding collar, when muzzleBubbles is enabled
 +  #   bow: true      held as a bow: upright, its curve towards the crosshair, the arrow leaving
 +  #                  from the curve's middle (worked out for a ranged weapon with BOW in its type
 +  #                  that isn't a crossbow: CROSSBOW, XBOW); bow: false holds it as a gun
@@ -2075,6 +2076,7 @@ index 0000000..c0bcbee
 +      muzzleBubbles: 18
 +    - types: [STR_GAS_CANNON]
 +      muzzleBubbles: 54
++      muzzleGasJet: true
 +    # XPiratez: wide blades (too broad in their pictures to be worked out as blades)
 +    - types: [STR_BUTCHER_CLEAVER, STR_BANE_BLADE, STR_AX, STR_BLOOD_AX, STR_STONE_AX, STR_AQUA_HATCHET, STR_THUNDER_SICKLE, STR_SWORD]
 +      held: plate
@@ -80468,10 +80470,10 @@ index 0000000..1b2fd4e
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..45ff2a134
+index 0000000..368e884
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2599 @@
+@@ -0,0 +1,2617 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -80743,6 +80745,24 @@ index 000000000..45ff2a134
 +	float horizon[3], zenith[3], litCloud[3], darkCloud[3];
 +	mix(skyRgb.dayHorizon, skyRgb.nightHorizon, _colors.night, horizon);
 +	mix(skyRgb.dayZenith, skyRgb.nightZenith, _colors.night, zenith);
++	// TFTD's water belongs to the mission's depth palette, just like its terrain. Choose a
++	// water colour in the shallow palette, then follow that same entry at the current depth.
++	// Searching each depth for the same teal RGB undid much of the original depth tint. Use
++	// one anchor and a dimmer horizon so the gradient stays coherent even where the deepest
++	// palette turns some of the shallow palette's dark colour ramps completely black.
++	if (_colors.underwater && _save->getDepth() > 0)
++	{
++		const Mod *mod = _save->getMod();
++		Palette *shallow = mod->getPalette("BACKUP_PAL_BATTLESCAPE_1", false);
++		if (!shallow) shallow = mod->getPalette("PAL_BATTLESCAPE_1", false);
++		if (shallow)
++		{
++			const Uint8 waterIndex = nearestIn(shallow->getColors(), SeaSky.dayZenith[0], SeaSky.dayZenith[1], SeaSky.dayZenith[2]);
++			const SDL_Color &water = (_skyPalette ? _skyPalette : palette)[waterIndex];
++			zenith[0] = water.r; zenith[1] = water.g; zenith[2] = water.b;
++			for (int channel = 0; channel < 3; ++channel) horizon[channel] = zenith[channel] * 0.32f;
++		}
++	}
 +	// The sky gradient: 32 steps from the horizon up to the zenith.
 +	for (int band = 0; band < 32; ++band)
 +	{
@@ -85199,10 +85219,10 @@ index 000000000..7965e43c6
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 0000000..61b35a7
+index 0000000..1a0bcf3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
-@@ -0,0 +1,2493 @@
+@@ -0,0 +1,2515 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -87493,20 +87513,42 @@ index 0000000..61b35a7
 +	if (!Options::fpsMuzzleFlash || !_particlesOn || Options::fpsParticles == 0) return true;
 +	using P = FirstPersonParticles;
 +	const float length = std::max(1.0f, std::sqrt(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]));
++	const auto *look = _save->getMod()->getFirstPerson().getItemLook(weapon->getType());
++	const bool gasJet = look && look->muzzleGasJet;
++	// A local frame round the muzzle makes the gas collar spread across the shot, including
++	// when aimed up or down. Most bubbles form the fast jet; a third form its expanding cuff.
++	float forward[3] = { direction[0] / length, direction[1] / length, direction[2] / length };
++	float across[3] = {}, up[3] = {};
++	if (gasJet)
++	{
++		const float span = std::sqrt(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]);
++		for (int axis = 0; axis < 3; ++axis) forward[axis] = span > 0.001f ? direction[axis] / span : (axis == 2 ? 1.0f : 0.0f);
++		const float horizontal = std::hypot(forward[0], forward[1]);
++		if (horizontal > 0.001f) { across[0] = -forward[1] / horizontal; across[1] = forward[0] / horizontal; }
++		else across[0] = 1;
++		up[0] = forward[1] * across[2] - forward[2] * across[1];
++		up[1] = forward[2] * across[0] - forward[0] * across[2];
++		up[2] = forward[0] * across[1] - forward[1] * across[0];
++	}
 +	for (int i = 0; i < count; ++i)
 +	{
 +		P::Particle bubble;
-+		const float speed = _particles.random(12, 24), ahead = _particles.random(0.3f, 1.2f);
++		const bool collar = gasJet && i % 3 == 0;
++		const float speed = gasJet ? (collar ? _particles.random(10, 22) : _particles.random(42, 72)) : _particles.random(12, 24);
++		const float ahead = gasJet ? _particles.random(0.5f, 2.0f) : _particles.random(0.3f, 1.2f);
++		const float angle = gasJet ? _particles.random(0, 2 * Pi) : 0;
++		const float spread = gasJet ? (collar ? _particles.random(12, 22) : _particles.random(3, 8)) : 0;
++		const float radius = gasJet ? (collar ? 0.7f : 0.25f) : 0;
 +		for (int axis = 0; axis < 3; ++axis)
 +		{
-+			const float way = direction[axis] / length;
-+			bubble.pos[axis] = origin[axis] + way * ahead + _particles.random(-0.35f, 0.35f);
-+			bubble.vel[axis] = way * speed + _particles.random(-3, 3);
++			const float radial = across[axis] * std::cos(angle) + up[axis] * std::sin(angle);
++			bubble.pos[axis] = origin[axis] + forward[axis] * ahead + radial * radius + _particles.random(-0.35f, 0.35f);
++			bubble.vel[axis] = forward[axis] * speed + radial * spread + _particles.random(-3, 3);
 +		}
 +		bubble.vel[2] += _particles.random(3, 6);
-+		bubble.age = 0; bubble.life = _particles.random(0.45f, 0.8f);
-+		bubble.gravity = -14; bubble.drag = 2.2f;
-+		bubble.color = _colors.bubble; bubble.size = (Uint8)_particles.random(2, 4.99f);
++		bubble.age = 0; bubble.life = gasJet ? _particles.random(0.7f, 1.1f) : _particles.random(0.45f, 0.8f);
++		bubble.gravity = gasJet ? -20 : -14; bubble.drag = gasJet ? 2.6f : 2.2f;
++		bubble.color = _colors.bubble; bubble.size = (Uint8)(gasJet ? _particles.random(3, 7.99f) : _particles.random(2, 4.99f));
 +		bubble.kind = P::BUBBLE; bubble.group = P::EFFECT;
 +		_particles.add(bubble);
 +	}
@@ -120216,10 +120258,10 @@ index 000000000..84efcaeda
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 0000000..e5faf4f
+index 0000000..fe5f1b7
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,657 @@
+@@ -0,0 +1,661 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -120325,6 +120367,7 @@ index 0000000..e5faf4f
 +	{
 +		HeldShape held = HELD_AUTO; // how its picture is given volume
 +		int muzzleBubbles = 0;     // underwater muzzle bubbles instead of flash/sparks; 0: the usual effect
++		bool muzzleGasJet = false; // a forceful jet and expanding collar of bubbles, for a gas cannon
 +		ShotKind shot = SHOT_AUTO;  // what its shots are (a weapon's, or an ammo's)
 +		HeldAsBow bow = BOW_AUTO;   // held as a bow
 +		int underside = 0;          // the side of its picture that is its underside in the hand: 1 left, 2 right, 3 top, 4 bottom (0: measured)
@@ -120608,6 +120651,8 @@ index 0000000..e5faf4f
 +				const bool bowSaid = entry.tryRead("bow", bow);
 +				int muzzleBubbles = 0;
 +				const bool bubblesSaid = entry.tryRead("muzzleBubbles", muzzleBubbles);
++				bool muzzleGasJet = false;
++				const bool gasJetSaid = entry.tryRead("muzzleGasJet", muzzleGasJet);
 +				entry.tryRead("types", types);
 +				entry.tryRead("held", held);
 +				entry.tryRead("shot", shot);
@@ -120619,6 +120664,7 @@ index 0000000..e5faf4f
 +					if (!shot.empty()) look.shot = shot == "object" ? SHOT_OBJECT : shot == "powder" ? SHOT_POWDER : SHOT_AUTO;
 +					if (bowSaid) look.bow = bow ? BOW_YES : BOW_NO;
 +					if (bubblesSaid) look.muzzleBubbles = std::clamp(muzzleBubbles, 0, 64);
++					if (gasJetSaid) look.muzzleGasJet = muzzleGasJet;
 +					if (!underside.empty()) look.underside = underside == "left" ? 1 : underside == "right" ? 2 : underside == "top" ? 3 : underside == "bottom" ? 4 : 0;
 +				}
 +			}
