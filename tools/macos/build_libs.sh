@@ -11,8 +11,28 @@
 # (the automatic builds run it on GitHub's Macs).
 set -e
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-D="$ROOT/OpenXcom/build-macos/deps"
-SRC="$D/src"
+TARGET="${OX3D_TARGET:-universal}"
+case "$TARGET" in
+    universal)
+        D="$ROOT/OpenXcom/build-macos/deps"
+        ARCHS="-arch arm64 -arch x86_64"
+        CMAKE_ARCHS="arm64;x86_64"
+        OPT_FLAGS="-O2"
+        EXTRA_LDFLAGS=""
+        PNG_HARDWARE=OFF
+        ;;
+    apple-m4)
+        D="$ROOT/OpenXcom/build-m4-optimized/deps"
+        ARCHS="-arch arm64"
+        CMAKE_ARCHS=arm64
+        OPT_FLAGS="-O3 -mcpu=apple-m4 -flto=thin"
+        EXTRA_LDFLAGS="-mcpu=apple-m4 -flto=thin"
+        PNG_HARDWARE=ON
+        ;;
+    *) echo "unknown OX3D_TARGET: $TARGET" >&2; exit 1 ;;
+esac
+# Share the verified downloads, while keeping each target's build and prefix separate.
+SRC="$ROOT/OpenXcom/build-macos/deps/src"
 PREFIX="$D/prefix"
 JOBS=$(sysctl -n hw.ncpu)
 # (a fresh prefix every time: nothing from an earlier build is taken by mistake)
@@ -54,30 +74,29 @@ unpack() {
 # for the 2012 sources C11 and warnings, not errors, for what newer compilers made errors (their
 # function pointers differ from libpng's only by const).
 export MACOSX_DEPLOYMENT_TARGET=11.0
-ARCHS="-arch arm64 -arch x86_64"
-FLAGS="-mmacosx-version-min=11.0 -O2 -ffile-prefix-map=$D/work/="
+FLAGS="-mmacosx-version-min=11.0 $OPT_FLAGS -ffile-prefix-map=$D/work/="
 OLD_C="-std=gnu11 -Wno-error=incompatible-function-pointer-types -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-error=implicit-int"
 export CPPFLAGS="-I$PREFIX/include"
 export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
 # The autoconf builds get both -arch flags with the compiler's flags (autoconf's preprocessor
 # checks don't read them, and its dependency tracking can't follow two -arch flags)...
-export CFLAGS="$ARCHS $FLAGS $OLD_C" CXXFLAGS="$ARCHS $FLAGS" OBJCFLAGS="$ARCHS $FLAGS" LDFLAGS="$ARCHS -mmacosx-version-min=11.0 -L$PREFIX/lib"
+export CFLAGS="$ARCHS $FLAGS $OLD_C" CXXFLAGS="$ARCHS $FLAGS" OBJCFLAGS="$ARCHS $FLAGS" LDFLAGS="$ARCHS -mmacosx-version-min=11.0 -L$PREFIX/lib $EXTRA_LDFLAGS"
 CONFIGURE="--prefix=$PREFIX --disable-dependency-tracking"
 # ... the CMake builds get them from CMAKE_OSX_ARCHITECTURES instead (libpng runs the preprocessor
 # with the compiler's flags and one architecture of its own, and two -arch flags stop it)
 cmake_configure() {
-	CFLAGS="$FLAGS $OLD_C" CXXFLAGS="$FLAGS" OBJCFLAGS="$FLAGS" LDFLAGS="-mmacosx-version-min=11.0 -L$PREFIX/lib" \
+	CFLAGS="$FLAGS $OLD_C" CXXFLAGS="$FLAGS" OBJCFLAGS="$FLAGS" LDFLAGS="-mmacosx-version-min=11.0 -L$PREFIX/lib $EXTRA_LDFLAGS" \
 		cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_PREFIX_PATH="$PREFIX" \
-		"-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DCMAKE_FIND_FRAMEWORK=LAST "$@" > /dev/null
+		"-DCMAKE_OSX_ARCHITECTURES=$CMAKE_ARCHS" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DCMAKE_FIND_FRAMEWORK=LAST "$@" > /dev/null
 }
 # Runs one autoconf build's configure quietly; when it fails, the end of its config.log says why
 run_configure() {
 	./configure $CONFIGURE "$@" > /dev/null || { tail -n 40 config.log; exit 1; }
 }
 
-# (libpng's ARM and Intel speedups are chosen for the machine it's built on: plain C serves both)
+# Plain C serves the universal build; the arm64-only M4 build can use PNG's NEON paths.
 echo "libpng";     unpack libpng;            cmake_configure -DPNG_SHARED=OFF -DPNG_STATIC=ON -DPNG_TESTS=OFF -DPNG_TOOLS=OFF \
-	-DPNG_FRAMEWORK=OFF -DPNG_HARDWARE_OPTIMIZATIONS=OFF -B build; cmake --build build -j$JOBS > /dev/null; cmake --install build > /dev/null
+	-DPNG_FRAMEWORK=OFF -DPNG_HARDWARE_OPTIMIZATIONS="$PNG_HARDWARE" -B build; cmake --build build -j$JOBS > /dev/null; cmake --install build > /dev/null
 echo "libogg";     unpack libogg;            run_configure --disable-shared --enable-static; make -j$JOBS > /dev/null; make install > /dev/null
 # (libvorbis's configure asks Apple's linker for a flag it dropped long ago)
 echo "libvorbis";  unpack libvorbis;         sed -i '' 's/-force_cpusubtype_ALL//g' configure
@@ -113,10 +132,13 @@ PC
 sed -i '' '/^Libs.private:/d' "$PREFIX/lib/pkgconfig/SDL_image.pc" "$PREFIX/lib/pkgconfig/SDL_mixer.pc"
 echo "Libs.private: -lpng16 -lz" >> "$PREFIX/lib/pkgconfig/SDL_image.pc"
 echo "Libs.private: -lvorbisfile -lvorbis -logg" >> "$PREFIX/lib/pkgconfig/SDL_mixer.pc"
-# Every library holds both kinds of Mac
+# Verify that every library has exactly the target architectures.
 for lib in "$PREFIX"/lib/*.a "$PREFIX"/lib/*.dylib; do
 	[ -L "$lib" ] && continue
 	archs=$(lipo -archs "$lib")
-	case "$archs" in *arm64*x86_64*|*x86_64*arm64*) ;; *) echo "$(basename "$lib") is only for $archs"; exit 1 ;; esac
+	case "$TARGET:$archs" in
+        universal:*arm64*x86_64*|universal:*x86_64*arm64*|apple-m4:arm64) ;;
+        *) echo "$(basename "$lib") has unexpected architectures for $TARGET: $archs"; exit 1 ;;
+    esac
 done
 echo "libraries built in $PREFIX"

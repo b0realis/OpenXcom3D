@@ -1114,7 +1114,8 @@ void FirstPersonMode::updateWeaponInHand(BattleUnit *unit)
 	if (_view->getOwnShotTick() != _heldShotSeen)
 	{
 		_heldShotSeen = _view->getOwnShotTick();
-		if (battleType == BT_FIREARM && !_view->flyingShot(_view->getOwnShotAmmo(), weapon->getRules()))
+		_muzzleFlashUntil = 0;
+		if (battleType == BT_FIREARM && !_view->muzzleBubbleCount(weapon->getRules()) && !_view->flyingShot(_view->getOwnShotAmmo(), weapon->getRules()))
 		{
 			_muzzleFlashUntil = now + 80;
 			_muzzleFlash = muzzleFlashFor(weapon, _view->getOwnShotAmmo());
@@ -1125,7 +1126,8 @@ void FirstPersonMode::updateWeaponInHand(BattleUnit *unit)
 	if (_view->getPartnerShotTick() != _offHandShotSeen)
 	{
 		_offHandShotSeen = _view->getPartnerShotTick();
-		if (otherWeapon && !_view->flyingShot(_view->getPartnerShotAmmo(), otherWeapon->getRules()))
+		_offHandFlashUntil = 0;
+		if (otherWeapon && !_view->muzzleBubbleCount(otherWeapon->getRules()) && !_view->flyingShot(_view->getPartnerShotAmmo(), otherWeapon->getRules()))
 		{
 			_offHandFlashUntil = now + 80;
 			_offHandFlash = muzzleFlashFor(otherWeapon, _view->getPartnerShotAmmo());

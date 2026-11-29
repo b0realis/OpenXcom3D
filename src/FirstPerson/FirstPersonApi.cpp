@@ -2581,7 +2581,7 @@ bool breakdown(BattlescapeState *state, BattleUnit *unit)
 
 /**
  * Called by the game whenever a weapon would spend ammo: with Doom IDKFA on, the selected
- * soldier's shots in the 3D view spend none, so even a one-round clip (a rocket) isn't used up.
+ * soldier's shots in 3D or 3DIso spend none, so even a one-round clip (a rocket) isn't used up.
  * @param state The battlescape screen.
  * @param unit The unit holding the weapon.
  * @return True if the shot spends no ammo.
@@ -2612,6 +2612,12 @@ bool invincible(BattlescapeState *state, const BattleUnit *unit)
 bool noclipFloats(BattlescapeState *state, const BattleUnit *unit)
 {
 	return FirstPersonMode::noclipFloats(state, unit);
+}
+
+/// IDCLIP's movement on 3DIso, after the map has resolved the clicked tile and unit selection.
+bool isoNoclipMove(BattlescapeState *state, const Position &target)
+{
+	return FirstPersonMode::isoNoclipMove(state, target);
 }
 
 /**

@@ -1659,7 +1659,10 @@ void FirstPersonView::spawnPartnerEffects()
 			_partnerShotAmmo = partner->getAmmo() ? partner->getAmmo()->getRules() : nullptr;
 			const float power = partner->getAmmo() ? (float)partner->getAmmo()->getRules()->getPower() : 30.0f;
 			const bool flying = flyingShot(_partnerShotAmmo, partner->getWeapon() ? partner->getWeapon()->getRules() : nullptr);
-			if (!flying) // (an object flying has no flash, and barely kicks)
+			const RuleItem *weaponRules = partner->getWeapon() ? partner->getWeapon()->getRules() : nullptr;
+			const float bubbleDirection[3] = { landsAt.x - origin[0], landsAt.y - origin[1], landsAt.z - origin[2] };
+			const bool bubbles = spawnMuzzleBubbles(weaponRules, origin, bubbleDirection);
+			if (!flying && !bubbles) // (gas bubbles and objects flying have no flash)
 			{
 				std::copy(origin, origin + 3, _muzzleFlashPos); // the flash lights up the room
 				_muzzleFlashTick = _partnerShotTick;
@@ -2108,6 +2111,11 @@ void FirstPersonView::landShot(const LandedShot &shot)
 	{
 		ownRoundLeft(shot, trail, from);
 	}
+	else
+	{
+		const float bubbleDirection[3] = { end[0] - from[0], end[1] - from[1], end[2] - from[2] };
+		spawnMuzzleBubbles(shot.weapon, from, bubbleDirection);
+	}
 	if (inMap) spawnShotImpact(end, from, trail);
 	if (trail == TRAIL_BEAM)
 	{
@@ -2165,7 +2173,9 @@ void FirstPersonView::ownRoundLeft(const LandedShot &shot, Trail trail, float fr
 	(fromOffHand ? _partnerShotTick : _ownShotTick) = now;
 	(fromOffHand ? _partnerShotAmmo : _ownShotAmmo) = shot.ammo;
 	const bool flying = flyingShot(shot.ammo, shot.weapon);
-	if (!flying)
+	const float bubbleDirection[3] = { shot.end.x - from[0], shot.end.y - from[1], shot.end.z - from[2] };
+	const bool bubbles = spawnMuzzleBubbles(shot.weapon, from, bubbleDirection);
+	if (!flying && !bubbles)
 	{
 		std::copy(from, from + 3, _muzzleFlashPos);
 		_muzzleFlashTick = now;
@@ -2256,6 +2266,49 @@ void FirstPersonView::finishShot()
 }
 
 /**
+ * The item table's underwater muzzle effect, independent of the ammunition's damage type.
+ * The Gas Cannon uses the same gas discharge for AP, HE and phosphor; their impacts stay their own.
+ */
+int FirstPersonView::muzzleBubbleCount(const RuleItem *weapon) const
+{
+	if (!_save || _save->getDepth() <= 0 || !weapon) return 0;
+	const auto *look = _save->getMod()->getFirstPerson().getItemLook(weapon->getType());
+	return look ? look->muzzleBubbles : 0;
+}
+
+/**
+ * A short burst of gas bubbles from the muzzle: first forward, then slowing and rising.
+ * Uses the shared world particles, so first person, 3DIso, other soldiers and either hand agree.
+ * Returns whether this is a bubble muzzle even when particles/flashes are disabled: no fire fallback.
+ */
+bool FirstPersonView::spawnMuzzleBubbles(const RuleItem *weapon, const float origin[3], const float direction[3])
+{
+	const int count = muzzleBubbleCount(weapon);
+	if (!count) return false;
+	if (!Options::fpsMuzzleFlash || !_particlesOn || Options::fpsParticles == 0) return true;
+	using P = FirstPersonParticles;
+	const float length = std::max(1.0f, std::sqrt(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]));
+	for (int i = 0; i < count; ++i)
+	{
+		P::Particle bubble;
+		const float speed = _particles.random(12, 24), ahead = _particles.random(0.3f, 1.2f);
+		for (int axis = 0; axis < 3; ++axis)
+		{
+			const float way = direction[axis] / length;
+			bubble.pos[axis] = origin[axis] + way * ahead + _particles.random(-0.35f, 0.35f);
+			bubble.vel[axis] = way * speed + _particles.random(-3, 3);
+		}
+		bubble.vel[2] += _particles.random(3, 6);
+		bubble.age = 0; bubble.life = _particles.random(0.45f, 0.8f);
+		bubble.gravity = -14; bubble.drag = 2.2f;
+		bubble.color = _colors.bubble; bubble.size = (Uint8)_particles.random(2, 4.99f);
+		bubble.kind = P::BUBBLE; bubble.group = P::EFFECT;
+		_particles.add(bubble);
+	}
+	return true;
+}
+
+/**
  * A new shot has left: where it starts (our own from the muzzle of the weapon in hand), whose
  * it is (ours, an enemy's, or a thrown item), how it looks in flight, and the muzzle flash
  * that lights the room for a moment; our own shot kicks the view up.
@@ -2343,8 +2396,9 @@ void FirstPersonView::beginShot(Projectile *projectile)
 	if (!_lastProjectileThrown)
 	{
 		// The flash lights up the room for a moment (an object flying, such as an arrow, has none).
-		const bool flying = flyingShot(ammo ? ammo->getRules() : nullptr, projectile->getWeapon() ? projectile->getWeapon()->getRules() : nullptr);
-		if (!flying)
+		const RuleItem *weaponRules = projectile->getWeapon() ? projectile->getWeapon()->getRules() : nullptr;
+		const bool flying = flyingShot(ammo ? ammo->getRules() : nullptr, weaponRules);
+		if (!flying && !muzzleBubbleCount(weaponRules))
 		{
 			std::copy(origin, origin + 3, _muzzleFlashPos);
 			_muzzleFlashTick = SDL_GetTicks();
@@ -2363,6 +2417,8 @@ void FirstPersonView::beginShot(Projectile *projectile)
 		float direction[3] = { (float)(current.x - firedFrom.x), (float)(current.y - firedFrom.y), (float)(current.z - firedFrom.z) };
 		const float length = std::max(1.0f,
 			std::sqrt(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]));
+		const float bubbleDirection[3] = { landsAt.x - origin[0], landsAt.y - origin[1], landsAt.z - origin[2] };
+		if (spawnMuzzleBubbles(weaponRules, origin, bubbleDirection)) return;
 		// At the muzzle (if the muzzle flash option is on): a quick bright flash of a dozen
 		// sparks shooting off towards the target, and a little smoke. (Our own shot's flash is
 		// drawn on the weapon in hand; sparks and smoke right before the eyes would be a few

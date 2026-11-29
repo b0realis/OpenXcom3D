@@ -1758,10 +1758,11 @@ void FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int 
 		feet[1] = at.y * 16.0 + 8.0 * size;
 		feet[2] = at.z * 24.0 - (tile ? tile->getTerrainLevel() : 0);
 	}
-	feet[2] = standingHeight(feet) + lift;
+	feet[2] = (_iso ? feet[2] : standingHeight(feet)) + lift;
 	std::vector<BodyPiece> pieces;
 	pieces.reserve(wanted);
-	const VoxelUnitModel *body = Options::fpsVoxelUnits && _voxelUnits ? _voxelUnits->lastBody(unit) : nullptr;
+	const bool voxelBodies = _iso ? (_isoExtras & IsoExtraVoxelUnits) != 0 : Options::fpsVoxelUnits;
+	const VoxelUnitModel *body = voxelBodies && _voxelUnits ? _voxelUnits->lastBody(unit) : nullptr;
 	if (body && !body->right.empty() && body->colours.size() >= body->right.size() * 16)
 	{
 		// Its voxel body as it stood, turned the way it faced (last seen well: see drawUnits), each piece a cube of it at
@@ -1848,12 +1849,13 @@ void FirstPersonView::obliterateBody(const BattleItem *item, const float away[3]
 	}
 	const Position at = tile->getPosition();
 	double ground[3] = { at.x * 16.0 + 8.0, at.y * 16.0 + 8.0, at.z * 24.0 - tile->getTerrainLevel() };
-	ground[2] = standingHeight(ground);
+	if (!_iso) ground[2] = standingHeight(ground);
 	const double itemScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
 	const BattleUnit *owner = item->getUnit();
 	std::vector<BodyPiece> pieces;
 	pieces.reserve(ObliterationPieces);
-	const VoxelUnitModel *body = Options::fpsVoxelUnits && _voxelUnits && owner && owner->getArmor()->getSize() == 1 ? _voxelUnits->lastBody(owner) : nullptr;
+	const bool voxelBodies = _iso ? (_isoExtras & IsoExtraVoxelUnits) != 0 : Options::fpsVoxelUnits;
+	const VoxelUnitModel *body = voxelBodies && _voxelUnits && owner && owner->getArmor()->getSize() == 1 ? _voxelUnits->lastBody(owner) : nullptr;
 	const VoxelUnitModel::FallShape *lying = body ? body->fallAt(1.0) : nullptr;
 	if (lying && !lying->right.empty() && lying->colour.size() >= lying->right.size())
 	{
@@ -2018,6 +2020,31 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 }
 
 /**
+ * The HUD's hitbox mode is shared by every camera, including both 3DIso art styles and all
+ * turns/tilts. The 3DIso extras switch may hide outlines, but never changes Blink to Always.
+ */
+float FirstPersonView::unitHitboxOpacity(Uint32 now) const
+{
+	if ((_iso || _isoTurned) && !(_isoExtras & IsoExtraOutlines)) return 0.0f;
+	if (Options::fpsHitboxes == 2 || Options::fpsHitboxes == 3) return 1.0f;
+	return Options::fpsHitboxes == 1 ? 0.5f + 0.5f * (float)std::cos((now % 1000) / 1000.0 * 2.0 * Pi) : 0.0f;
+}
+
+/**
+ * Aimed at: in 3DIso, the visible unit under the map pointer, found from the last drawn frame
+ * in either projection; in first person, the shot's target as before. No stale hover over HUD
+ * controls or while the pointer is hidden for the free camera.
+ */
+bool FirstPersonView::hitboxForUnit(const BattleUnit *unit) const
+{
+	if (Options::fpsHitboxes != 3) return true;
+	if (_iso || _isoTurned)
+		return _pointerX >= 0 && _pointerY >= 0 && _pointerX < getWidth() && _pointerY < getHeight()
+			&& unit && unit == _unitAtPointer;
+	return unit && unit == _aimedUnit;
+}
+
+/**
  * Draws the visible units as billboards: the game's own unit sprites, standing where the unit
  * is, turned to show the side facing the camera. Walking units glide between tiles, and every
  * unit eases between the game's small steps; a hit unit flinches and flashes; each stands on a
@@ -2051,10 +2078,7 @@ void FirstPersonView::drawUnits()
 	// only the unit pointed at (Aimed at, see setAimedUnit), steady.
 	const double unitScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
 	int voxelBuilds = _replayPass ? 0 : VoxelBuildsPerFrame; // (voxel bodies still to be made this frame, see below; VR's second eye makes none)
-	// (3DIso: an extra of its own, the boxes always: there's no unit aimed at, and the realistic ones go round 3D's pictures)
-	const bool hitboxAimedOnly = !_iso && Options::fpsHitboxes == 3;
-	const float hitboxOpacity = _iso ? ((_isoExtras & IsoExtraOutlines) ? 1.0f : 0.0f) : Options::fpsHitboxes == 2 || hitboxAimedOnly ? 1.0f
-		: Options::fpsHitboxes == 1 ? 0.5f + 0.5f * (float)std::cos((now % 1000) / 1000.0 * 2.0 * Pi) : 0.0f;
+	const float hitboxOpacity = unitHitboxOpacity(now);
 	// With "Realistic hitboxes" the hitbox is the picture: the same setting outlines that instead,
 	// a line round it (the owner: "the sprites should be then surrounded by red line to show where you
 	// can hit them"): round what the lines from the eye test, from the test's own cards (a player:
@@ -2384,7 +2408,7 @@ void FirstPersonView::drawUnits()
 			// picture is (see drawUnitOutlines), round the pixels it's drawn on (noted as they're drawn, see
 			// drawVoxelUnit); not one going down, nor one so close that it fades out.
 			double bodyX, bodyY, bodyDepth;
-			if (_outlining && _drawList.size() > stepsBefore && (!hitboxAimedOnly || unit == _aimedUnit) && fall <= 0.0 && _outlineColors.size() < 0xFFFF
+			if (_outlining && _drawList.size() > stepsBefore && hitboxForUnit(unit) && fall <= 0.0 && _outlineColors.size() < 0xFFFF
 				&& projectToScreen(standing, bodyX, bodyY, bodyDepth) && bodyDepth >= 10.0)
 			{
 				_outlineColors.push_back(_colors.hitbox[unit->getFaction() == FACTION_PLAYER ? 0 : unit->getFaction() == FACTION_HOSTILE ? 1 : 2]);
@@ -2530,7 +2554,7 @@ void FirstPersonView::drawUnits()
 			// noteTestedPictures); not for one so close that it fades out, dithered (drawSprite: nearer
 			// than 10 voxels), where the holes would be outlined.
 			double screenX, screenY, screenDepth;
-			if (_outlining && (!hitboxAimedOnly || unit == _aimedUnit) && !fallingDown && _outlineColors.size() < 0xFFFF
+			if (_outlining && hitboxForUnit(unit) && !fallingDown && _outlineColors.size() < 0xFFFF
 				&& projectToScreen(step.sprite.world, screenX, screenY, screenDepth) && screenDepth >= 10.0)
 			{
 				_outlineColors.push_back(_colors.hitbox[unit->getFaction() == FACTION_PLAYER ? 0 : unit->getFaction() == FACTION_HOSTILE ? 1 : 2]);
@@ -2541,7 +2565,7 @@ void FirstPersonView::drawUnits()
 			}
 			_drawList.push_back(step);
 		}
-		if (hitboxOpacity > 0.05f && (!hitboxAimedOnly || unit == _aimedUnit) && (!Options::fpsSpriteHitboxes || _iso) && !fallingDown) // (with realistic hitboxes the picture is the hitbox, outlined above; one falling is down)
+		if (hitboxOpacity > 0.05f && hitboxForUnit(unit) && (!Options::fpsSpriteHitboxes || _iso) && !fallingDown) // (with realistic hitboxes the picture is the hitbox, outlined above; one falling is down)
 		{
 			recordHitbox(unit, feet, hitboxOpacity);
 		}
@@ -4668,7 +4692,7 @@ void FirstPersonView::drawFacing()
 	static const char *const Arrows[2][7] = {
 		{ "...#...", "..###..", ".#####.", "...#...", "...#...", "...#...", "...#..." },
 		{ "..#####", "....###", "...#.##", "..#...#", ".#.....", "#......", "......." } };
-	const int width = getWidth(), height = getHeight(), uiScale = std::max(1, _uiScale);
+	const int width = getWidth(), height = getHeight(), uiScale = std::max(1, (int)std::lround(_uiScale));
 	for (const FacingSpot &spot : _facingSpots)
 	{
 		const double middle[3] = { spot.feet[0], spot.feet[1], spot.middle };
@@ -4726,16 +4750,18 @@ void FirstPersonView::drawFacing()
 void FirstPersonView::drawMarkers()
 {
 	const int width = getWidth(), height = getHeight();
-	const int uiScale = std::max(1, _uiScale);
+	const double uiScale = std::max(1.0, _uiScale);
 	int scaleOriginX = 0, scaleOriginY = 0; // the marker's point: the pixel art is drawn uiScale times bigger around it
-	// Puts one pixel of the marker's art (unscaled coordinates on the view): a uiScale x uiScale
-	// block, scaled out from the marker's point, clipped to the view.
+	// Scale pixel edges, not a rounded size for the whole marker: fractional display ratios
+	// keep the same relative size, with adjacent blocks meeting exactly and crisp pixel art.
 	auto put = [&](int x, int y, Uint8 color) {
-		const int pixelX = scaleOriginX + (x - scaleOriginX) * uiScale, pixelY = scaleOriginY + (y - scaleOriginY) * uiScale;
-		for (int offsetY = 0; offsetY < uiScale; ++offsetY)
-			for (int offsetX = 0; offsetX < uiScale; ++offsetX)
-				if (pixelX + offsetX >= 0 && pixelY + offsetY >= 0 && pixelX + offsetX < width && pixelY + offsetY < height)
-					*getRaw(pixelX + offsetX, pixelY + offsetY) = color;
+		const int left = scaleOriginX + (int)std::lround((x - scaleOriginX) * uiScale);
+		const int right = scaleOriginX + (int)std::lround((x + 1 - scaleOriginX) * uiScale);
+		const int top = scaleOriginY + (int)std::lround((y - scaleOriginY) * uiScale);
+		const int bottom = scaleOriginY + (int)std::lround((y + 1 - scaleOriginY) * uiScale);
+		for (int pixelY = std::max(0, top); pixelY < std::min(height, bottom); ++pixelY)
+			for (int pixelX = std::max(0, left); pixelX < std::min(width, right); ++pixelX)
+				*getRaw(pixelX, pixelY) = color;
 	};
 	for (const auto &spot : _markerSpots)
 	{
@@ -4749,9 +4775,10 @@ void FirstPersonView::drawMarkers()
 		{
 			continue;
 		}
-		const int stackRoom = std::min((14 + (spot.stackSize - 1) * MarkerStackStep) * uiScale, height - 4 * uiScale);
-		const int tipX = std::clamp((int)screenX, 6 * uiScale, width - 7 * uiScale),
-			tipY = std::clamp((int)screenY, stackRoom, height - 4 * uiScale) - spot.stack * MarkerStackStep * uiScale;
+		const int bottomMargin = (int)std::ceil(4 * uiScale);
+		const int stackRoom = std::min((int)std::ceil((14 + (spot.stackSize - 1) * MarkerStackStep) * uiScale), height - bottomMargin);
+		const int tipX = std::clamp((int)screenX, (int)std::ceil(6 * uiScale), width - (int)std::ceil(7 * uiScale)),
+			tipY = std::clamp((int)screenY, stackRoom, height - bottomMargin) - (int)std::lround(spot.stack * MarkerStackStep * uiScale);
 		scaleOriginX = tipX;
 		scaleOriginY = tipY;
 		// An arrow pointing down, 7 wide at the top, outlined: first a black triangle one pixel
@@ -4821,7 +4848,7 @@ void FirstPersonView::drawSprayMarks()
 		return;
 	}
 	const int width = getWidth(), height = getHeight();
-	const int uiScale = std::max(1, _uiScale);
+	const int uiScale = std::max(1, (int)std::lround(_uiScale));
 	// One dot of the marks' art, uiScale x uiScale, clipped to the view.
 	auto put = [&](int x, int y, Uint8 color) {
 		for (int offsetY = 0; offsetY < uiScale; ++offsetY)
@@ -4953,7 +4980,7 @@ void FirstPersonView::drawDownedIcons()
 		return;
 	}
 	const int width = getWidth(), height = getHeight();
-	const int uiScale = std::max(1, _uiScale);
+	const int uiScale = std::max(1, (int)std::lround(_uiScale));
 	const double focalLength = focalPixels();
 	enum { Burning = 1, Bleeding = 2, Shock = 4, OutCold = 8 };
 
@@ -5133,7 +5160,7 @@ void FirstPersonView::drawDamageNumbers()
 	const Font *font = _game->getMod()->getFont("FONT_SMALL");
 	const FirstPerson::DamageNumberColors colors = FirstPerson::damageNumberColors(getPalette());
 	const Uint32 now = SDL_GetTicks();
-	const int uiScale = std::max(1, _uiScale);
+	const int uiScale = std::max(1, (int)std::lround(_uiScale));
 	const int markerClearance = 14; // (the marker's art reaches 13 pixels over the head, see drawMarkers)
 	// Where each one's point is on the view, and how far ahead (none behind the camera or past the view's reach).
 	std::vector<FirstPerson::DamageNumberSpot> spots(numbers.size());
@@ -5142,7 +5169,7 @@ void FirstPersonView::drawDamageNumbers()
 	{
 		double screenX = 0.0, screenY = 0.0;
 		const bool shown = projectToScreen(numbers[index].head, screenX, screenY, depths[index]) && depths[index] <= _maxDistance;
-		spots[index] = { (int)std::lround(screenX), (int)std::lround(screenY) - markerClearance * uiScale, shown };
+		spots[index] = { (int)std::lround(screenX), (int)std::lround(screenY) - (int)std::ceil(markerClearance * std::max(1.0, _uiScale)), shown };
 	}
 	// Clear of the crosshair and the texts round it (drawn over the view after it: a unit struck
 	// right under the crosshair, its number rises over the crosshair rather than behind them): the

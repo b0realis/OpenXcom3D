@@ -4221,7 +4221,7 @@ static bool burnsHot(const RuleDamageType *type)
  * gives it: from a shot or a blow, the point it met from the unit's middle (pieces go on along the line of fire, across
  * the map, a little upwards); from a blast, the way to it in tiles (outwards from the blast), or straight up for one at
  * the unit's feet. One out cold, lying on the floor, bursts from its body there (see FirstPersonView::obliterateBody).
- * The look only, and only while the 3D view shows: the unit isn't drawn in 3D again either way.
+ * The look only, in the active first-person or 3DIso view: neither view draws the unit again.
  * @param state The battlescape screen.
  * @param unit The unit.
  * @param relative Where the hit met it, from its middle (see TileEngine::hitUnit).
@@ -4251,7 +4251,12 @@ void FirstPersonMode::unitObliterated(BattlescapeState *state, BattleUnit *unit,
 	}
 	const int health = std::max(1, (int)unit->getBaseStats()->health), overkill = unit->getOverKillDamage();
 	const int burn = overkill >= health ? 16 : 16 * overkill / health;
-	const bool effects = mode->isActive();
+	const bool isoEffects = mode->isoShowsEffects();
+	FirstPersonView *view = isoEffects ? mode->_isoView : mode->_view;
+	const bool effects = mode->isActive() || isoEffects;
+	// Both views remember the removal, so changing camera cannot bring the falling unit back.
+	mode->_view->hideObliterated(unit);
+	if (mode->_isoView) mode->_isoView->hideObliterated(unit);
 	if (unit->getStatus() == STATUS_UNCONSCIOUS)
 	{
 		// (out cold: its body on the floor, every part of a big unit's (a Reaper's four); one carried has none to burst)
@@ -4259,13 +4264,12 @@ void FirstPersonMode::unitObliterated(BattlescapeState *state, BattleUnit *unit,
 		{
 			if (item->getUnit() == unit && item->getTile())
 			{
-				mode->_view->obliterateBody(item, away, burn, burnsHot(type), !type->isDirect(), effects);
+				view->obliterateBody(item, away, burn, burnsHot(type), !type->isDirect(), effects);
 			}
 		}
-		mode->_view->hideObliterated(unit);
 		return;
 	}
-	mode->_view->obliterateUnit(unit, away, burn, burnsHot(type), !type->isDirect(), effects);
+	view->obliterateUnit(unit, away, burn, burnsHot(type), !type->isDirect(), effects);
 }
 
 /**
@@ -4299,7 +4303,9 @@ void FirstPersonMode::itemBlasted(BattlescapeState *state, const BattleItem *ite
 		away[1] /= across;
 		away[2] = ObliterationBlastRise;
 	}
-	mode->_view->obliterateBody(item, away, 0, burnsHot(type), true, mode->isActive());
+	const bool isoEffects = mode->isoShowsEffects();
+	FirstPersonView *view = isoEffects ? mode->_isoView : mode->_view;
+	view->obliterateBody(item, away, 0, burnsHot(type), true, mode->isActive() || isoEffects);
 }
 
 /**

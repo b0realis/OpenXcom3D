@@ -3321,6 +3321,7 @@ bool FirstPersonGpu::State::present(const Present &frame)
 	Gl::UseProgram(presentProgram);
 	Gl::Uniform1i(Gl::GetUniformLocation(presentProgram, "uFull"), full ? 1 : 0);
 	Gl::Uniform1i(Gl::GetUniformLocation(presentProgram, "uShafts"), frame.shafts ? 1 : 0);
+	Gl::Uniform1i(Gl::GetUniformLocation(presentProgram, "uBackground"), frame.background);
 	Gl::Uniform1f(Gl::GetUniformLocation(presentProgram, "uFlameGlow"), frame.flameTint ? frame.flameGlow : 0.0f);
 	Gl::Uniform2i(Gl::GetUniformLocation(presentProgram, "uViewSize"), frame.width, frame.height);
 	drawOver(1);
@@ -3720,6 +3721,9 @@ bool FirstPersonGpu::State::drawBodies(const Effects &effects, Gl::UInt rayDepth
 	Gl::Uniform2f(location("uAxis"), effects.axis[0], effects.axis[1]);
 	Gl::Uniform2i(location("uViewSize"), effects.width, effects.height);
 	Gl::Uniform1i(location("uPixelSize"), rayPixelSize);
+	// Rotated 3DIso uses a distant camera (IsoFarBack): its bodies must fit in the hardware depth
+	// range too. Keep the old range for ordinary views; terrain tests still use unscaled world depth.
+	Gl::Uniform1f(location("uDepthFar"), std::max(8192.0f, effects.maxDistance));
 	for (size_t which = 0; which < effects.bodies.size(); ++which)
 	{
 		const Effects::Body &body = effects.bodies[which];

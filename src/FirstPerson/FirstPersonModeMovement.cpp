@@ -57,6 +57,7 @@
 #include "FirstPersonView.h"
 #include "../Battlescape/BattlescapeGame.h"
 #include "../Battlescape/BattlescapeState.h"
+#include "../Battlescape/Map.h"
 #include "../Battlescape/Pathfinding.h"
 #include "../Battlescape/TileEngine.h"
 #include "../Battlescape/UnitTurnBState.h"
@@ -730,6 +731,32 @@ bool FirstPersonMode::noclipMove(BattleUnit *unit, const Position &target, bool 
 		_trackedTile = target;
 	}
 	std::fill(std::begin(_stepAllowedCache), std::end(_stepAllowedCache), -1);
+	return true;
+}
+
+/**
+ * IDCLIP on 3DIso: a destination click moves straight through terrain, using the same occupancy,
+ * map-edge, lighting and sight rules as the first-person noclip step. Called only for movement:
+ * selecting another soldier and aiming a shot retain the map's normal commands.
+ */
+bool FirstPersonMode::isoNoclipMove(BattlescapeState *state, const Position &target)
+{
+	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
+	if (!mode || !Options::fpsDoomIdclip || mode->isActive() || !mode->iso3DOn()) return false;
+	BattleUnit *unit = mode->_save->getSelectedUnit();
+	if (!unit || unit->isOut() || unit->getFaction() != FACTION_PLAYER || mode->_save->getSide() != FACTION_PLAYER) return false;
+	if (!mode->canAct() || mode->_state->_battleGame->getCurrentAction()->targeting) return true;
+	mode->_save->getPathfinding()->removePreview();
+	const Position previous = unit->getPosition();
+	if (mode->noclipMove(unit, target, false))
+	{
+		// A destination click can cross the whole map: refresh the place left behind too.
+		mode->_save->getTileEngine()->calculateLighting(LL_UNITS, previous, 2);
+		mode->_save->getTileEngine()->calculateFOV(previous, 2, false);
+		mode->_state->_map->invalidate();
+		mode->_isoView->invalidate();
+		mode->_state->updateSoldierInfo();
+	}
 	return true;
 }
 

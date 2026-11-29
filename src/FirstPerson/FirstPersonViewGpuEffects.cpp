@@ -907,7 +907,7 @@ float FirstPersonView::gpuDepthAt(int pixelX, int pixelY)
  * The check (=check): the usual way is shown; the card gets as overlay what the last passes
  * changed, and its frame is compared with what the mode would put together.
  */
-void FirstPersonView::gpuPresent()
+void FirstPersonView::gpuPresent(Uint8 background)
 {
 	const int presenting = _gpuPresenting;
 	_gpuPresenting = 0;
@@ -923,6 +923,7 @@ void FirstPersonView::gpuPresent()
 	frame.width = width;
 	frame.height = height;
 	frame.full = true;
+	frame.background = background;
 	frame.shafts = _hasLightShafts;
 	frame.palette = getPalette();
 	frame.paletteHash = _colors.paletteHash;

@@ -424,7 +424,7 @@ en-GB:
   STR_FPS_ISO_EFFECTS: "3DIso 3D effects"
   STR_FPS_ISO_EFFECTS_DESC: "The 3D view's smoke, fire, shots, blasts and sparks, our cursor and path, the 3D settings' markers and light. Off: as on the map."
   STR_FPS_COMMAND_FEED: "Live command feed (debug)"
-  STR_FPS_COMMAND_FEED_DESC: "{ALT}Warning - replaces normal ISO mode. Only for bug analysis, testing and AI research. Not for gameplay!"
+  STR_FPS_COMMAND_FEED_DESC: "{ALT}Warning - replaces normal ISO mode. Only for bug analysis, testing and research. Not for gameplay!"
   STR_FPS_UPSCALE_OFF: "Off"
   STR_FPS_UPSCALE_SMOOTH: "Smooth"
   STR_FPS_UPSCALE_DETAIL: "Smooth+"

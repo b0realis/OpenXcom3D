@@ -224,6 +224,8 @@ public:
 	static bool invincible(BattlescapeState *state, const BattleUnit *unit);
 	/// Doom IDCLIP: does this unit float rather than fall? Asked by the game (see FirstPerson::noclipFloats).
 	static bool noclipFloats(BattlescapeState *state, const BattleUnit *unit);
+	/// IDCLIP on 3DIso: handles a move straight to a map tile, through terrain.
+	static bool isoNoclipMove(BattlescapeState *state, const Position &target);
 	/// The map asked for: the tactical map, from the 3D view with its setting on (see FirstPerson::tacticalMap).
 	static bool openTacticalMap(BattlescapeState *state);
 	void showTacticalMap();
@@ -392,6 +394,8 @@ private:
 	bool reserveAllows(BattleUnit *unit, int timeUnits, int energy) const;
 	/// Doom mode (debug): refills the soldier's time units and energy (and ammo, with IDKFA).
 	void applyDoomMode(BattleUnit *unit);
+	/// Applies the selected soldier's Doom cheats and updates the classic HUD in 3D or 3DIso.
+	void updateDoomCheats(BattleUnit *unit, Uint32 now);
 	/// Doom IDDQD: keeps X-COM's units at full morale.
 	void applyGodMode();
 	/// Doom IDCLIP: does this soldier walk and float through anything in 3D right now?
@@ -1270,9 +1274,10 @@ private:
 	NumberText *_numTimeUnits = nullptr, *_numEnergy = nullptr, *_numHealth = nullptr, *_numMorale = nullptr; // the four stats
 	Bar *_barTimeUnits = nullptr, *_barEnergy = nullptr, *_barHealth = nullptr, *_barMorale = nullptr; // and their bars
 	Bar *_barMana = nullptr;                            // a mod's mana (Piratez freshness, X-Com Files sanity): a thin bar under them, as on the map
-	Uint8 _statColors[8] = {};                          // the stats' own colours (numbers, then bars), for when they stop being silver
-	Uint8 _statBorders[4] = {};                         // the bars' own border colours, where the game's interface gives them one (TFTD's); 0: the border follows the bar
+	Uint8 _statColors[9] = {}, _classicStatColors[9] = {}; // the four numbers, four bars and mana, restored when god mode ends
+	Uint8 _statBorders[5] = {};                         // the bars' own borders (TFTD's); 0: the border follows the bar
 	bool _statsSilver = false;                          // the stats are silver: Doom IDDQD, an invincible soldier
+	bool _classicStatsSilver = false;                   // ...and the classic HUD's, used by 3DIso too
 	std::vector<Surface*> _panelParts;                  // all of the panel's surfaces, shown and hidden together
 
 	// ---- the soldier card: hovering a squad button shows the soldier, and (an option) their
@@ -1335,8 +1340,9 @@ private:
 	double _isoTiltNow = 0.0, _isoTiltTarget = 0.0, _isoTiltFrom = 0.0; // ...tilted (degrees steeper), see the same
 	Uint32 _isoTiltStart = 0;
 	int _isoArt3D = -1;                  // 3DIso in our 3D art (1, the default) or the original art (0); -1 not read yet
-	int _isoArtSetting = -1;             // the setting "3DIso art" as last read
-	/// 3DIso: our 3D art or the original art, the other one (remembered in the setting).
+	/// Initializes the new battle's art default, preserving the choice when its screen is remade.
+	void initIsoArt();
+	/// 3DIso: our 3D art or the original art, the other one (only for this battle).
 	void toggleIsoArt();
 	/// 3DIso's free camera (research, experimental; the key "3DIso: free camera"): over the map the right button dragged turns
 	/// the view round its middle and tilts it, the middle button dragged moves it, the wheel zooms at the mouse, all smoothly
@@ -1445,6 +1451,8 @@ private:
 	void toggleNightVision();
 	/// Fills the info panel for a unit (or hides it).
 	void updateInfoPanel(BattleUnit *unit);
+	/// God-mode colours for either HUD, with palette-aware silver/steel and restoration.
+	void updateCheatStats(BattleUnit *unit, bool classic);
 	/// The soldier card's weapon line: "R: Rifle 17 | 2 clips (40)".
 	std::string weaponLabel(BattleUnit *unit, int *tagColor = nullptr, int lessRoom = 0) const;
 	/// A soldier's (or tank's) little figure from the craft screen, in the battlescape's colours; null for none.

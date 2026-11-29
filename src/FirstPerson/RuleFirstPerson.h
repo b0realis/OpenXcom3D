@@ -102,6 +102,7 @@ public:
 	struct ItemLook
 	{
 		HeldShape held = HELD_AUTO; // how its picture is given volume
+		int muzzleBubbles = 0;     // underwater muzzle bubbles instead of flash/sparks; 0: the usual effect
 		ShotKind shot = SHOT_AUTO;  // what its shots are (a weapon's, or an ammo's)
 		HeldAsBow bow = BOW_AUTO;   // held as a bow
 		int underside = 0;          // the side of its picture that is its underside in the hand: 1 left, 2 right, 3 top, 4 bottom (0: measured)
@@ -383,6 +384,8 @@ public:
 				std::string held, shot, underside;
 				bool bow = false;
 				const bool bowSaid = entry.tryRead("bow", bow);
+				int muzzleBubbles = 0;
+				const bool bubblesSaid = entry.tryRead("muzzleBubbles", muzzleBubbles);
 				entry.tryRead("types", types);
 				entry.tryRead("held", held);
 				entry.tryRead("shot", shot);
@@ -393,6 +396,7 @@ public:
 					if (!held.empty()) look.held = held == "plate" ? HELD_PLATE : held == "cushion" ? HELD_CUSHION : HELD_AUTO;
 					if (!shot.empty()) look.shot = shot == "object" ? SHOT_OBJECT : shot == "powder" ? SHOT_POWDER : SHOT_AUTO;
 					if (bowSaid) look.bow = bow ? BOW_YES : BOW_NO;
+					if (bubblesSaid) look.muzzleBubbles = std::clamp(muzzleBubbles, 0, 64);
 					if (!underside.empty()) look.underside = underside == "left" ? 1 : underside == "right" ? 2 : underside == "top" ? 3 : underside == "bottom" ? 4 : 0;
 				}
 			}

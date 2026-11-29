@@ -142,6 +142,8 @@ namespace
 const SavedBattleGame *lastBattle = nullptr;
 /// Whether the player had switched to the 3D view (FirstPersonMode::_wants3D).
 bool lastWants3D = false;
+/// The current battle's art choice; in-battle toggles never rewrite the startup setting.
+int lastIsoArt3D = -1;
 /// Whether the classic HUD was shown over the 3D view (FirstPersonMode::_classicHud).
 bool lastClassicHud = false;
 /// Whether the 3D HUD was hidden (FirstPersonMode::_hudHidden), and the crosshair too (_hudClean).
@@ -239,6 +241,7 @@ FirstPersonMode::FirstPersonMode(Game *game, BattlescapeState *state) :
 		if (lastBattle == _save) _doomFuses = lastDoomFuses;
 		_mouseLook = !_classicHud;
 	}
+	initIsoArt(); // (the startup default, or the same battle's choice after an options rebuild)
 	rememberChoices();
 	// VR's calls (see FirstPersonVr.h) come to this screen's mode from now on.
 	_vrCurrent = this;
@@ -685,13 +688,22 @@ void FirstPersonMode::createInfoPanel()
 	}
 	// The stats' own colours, for when Doom IDDQD has turned them silver and stops.
 	const NumberText *numbers[4] = { _numTimeUnits, _numEnergy, _numHealth, _numMorale };
-	const Bar *bars[4] = { _barTimeUnits, _barEnergy, _barHealth, _barMorale };
-	static const char *const barIds[4] = { "barTUs", "barEnergy", "barHealth", "barMorale" };
+	const NumberText *classicNumbers[4] = { _state->_numTimeUnits, _state->_numEnergy, _state->_numHealth, _state->_numMorale };
+	const Bar *bars[5] = { _barTimeUnits, _barEnergy, _barHealth, _barMorale, _barMana };
+	// The engine creates mana only when visible; otherwise its pointer is uninitialized.
+	const Bar *classicBars[5] = { _state->_barTimeUnits, _state->_barEnergy, _state->_barHealth, _state->_barMorale,
+		_state->_manaBarVisible ? _state->_barMana : nullptr };
+	static const char *const barIds[5] = { "barTUs", "barEnergy", "barHealth", "barMorale", "barMana" };
 	const RuleInterface *battlescapeRules = _game->getMod()->getInterface("battlescape", false);
-	for (int stat = 0; stat < 4; ++stat)
+	for (int stat = 0; stat < 5; ++stat)
 	{
-		_statColors[stat] = numbers[stat]->getColor();
+		if (stat < 4)
+		{
+			_statColors[stat] = numbers[stat]->getColor();
+			_classicStatColors[stat] = classicNumbers[stat]->getColor();
+		}
 		_statColors[4 + stat] = bars[stat]->getColor();
+		_classicStatColors[4 + stat] = classicBars[stat] ? classicBars[stat]->getColor() : 0;
 		const Element *barElement = battlescapeRules ? battlescapeRules->getElementOptional(barIds[stat]) : nullptr;
 		_statBorders[stat] = barElement && barElement->border != INT_MAX ? (Uint8)barElement->border : 0;
 	}
@@ -1048,6 +1060,7 @@ void FirstPersonMode::rememberChoices() const
 {
 	lastBattle = _save;
 	lastWants3D = _wants3D;
+	lastIsoArt3D = _isoArt3D;
 	lastClassicHud = _classicHud;
 	lastHudHidden = _hudHidden;
 	lastHudClean = _hudClean;
@@ -1201,6 +1214,7 @@ void FirstPersonMode::remakeViewIfResized()
 	newView->setPalette(_state->getPalette());
 	newView->useVoxelUnits(_voxelUnits.get());
 	newView->setSavedBattleGame(_save);
+	newView->copyObliterationFrom(*_view); // (a resolution change must not resurrect a burst unit)
 	newView->setMap(_state->_map);
 	newView->setMaxDistance(FirstPerson::viewDistance(_game->getMod()));
 	newView->setVisible(_view->getVisible());
@@ -2080,7 +2094,7 @@ void FirstPersonMode::applyGodMode()
 
 /**
  * Doom IDKFA, asked by the game whenever a weapon spends ammo: does this unit's shot spend
- * nothing? The selected soldier's, on the player's turn, in the 3D view (where doom mode tops
+ * nothing? The selected soldier's, on the player's turn, in 3D or 3DIso (where doom mode tops
  * the soldier up), with IDKFA on.
  * @param state The battlescape screen.
  * @param unit The unit holding the weapon.
@@ -2088,7 +2102,7 @@ void FirstPersonMode::applyGodMode()
  */
 bool FirstPersonMode::endlessAmmo(BattlescapeState *state, const BattleUnit *unit)
 {
-	return Options::fpsDoomIdkfa && state && state->_firstPerson && state->_firstPerson->isActive() && unit
+	return Options::fpsDoomIdkfa && state && state->_firstPerson && (state->_firstPerson->isActive() || state->_firstPerson->iso3DOn()) && unit
 		&& unit->getFaction() == FACTION_PLAYER && state->_firstPerson->_save->getSide() == FACTION_PLAYER
 		&& state->_firstPerson->_save->getSelectedUnit() == unit;
 }
@@ -2764,6 +2778,7 @@ void FirstPersonMode::think()
 	placeGameLine(); // (after the map camera: under its window while it shows)
 	updateFeed(); // (the Live command feed, in the map's place with its setting on)
 	updateIsoView(); // (3DIso, research)
+	updateDoomCheats(selected, now); // (before the map/3DIso return too: the same cheats in either 3D view)
 	watchMapLayers();
 	updateMusic(now);
 	updateMapAim();
@@ -2792,13 +2807,6 @@ void FirstPersonMode::think()
 		syncShadows();
 		return;
 	}
-
-	// Doom mode (debug) tops the soldier up, on your turn, and its grenades burn in real time.
-	if (playerTurn && doomModeOn() && unit->getFaction() == FACTION_PLAYER)
-	{
-		applyDoomMode(unit);
-	}
-	updateDoomFuses(now);
 
 	// Turning with the keys, and the view's settings (they can change in the options).
 	turnWithKeys(elapsedSeconds);
@@ -3128,6 +3136,8 @@ bool FirstPersonMode::handleKey(Action *action, bool active)
 		if (shown && key == Options::keyFpsIsoReset) { if (pressed) _isoResetAsked = true; return true; }
 		if (shown && key == Options::keyFpsIsoFree) { if (pressed) setIsoFree(!_isoFree); return true; }
 	}
+	// The cheat switch belongs to both 3D views, including 3DIso's classic HUD.
+	if (key == Options::keyFpsDoomMode && (active || iso3DOn())) { if (pressed) toggleCheats(); return true; }
 	if (!active)
 	{
 		return false;
@@ -3144,7 +3154,6 @@ bool FirstPersonMode::handleKey(Action *action, bool active)
 #endif
 	if (key == Options::keyFpsClassicHud) { if (pressed) setClassicHud(!_classicHud); return true; }
 	if (key == Options::keyFpsHideHud) { if (pressed) toggleHud(); return true; }
-	if (key == Options::keyFpsDoomMode) { if (pressed) toggleCheats(); return true; }
 	if (key == Options::keyFpsNextFireMode) { if (pressed) cycleFireMode(1); return true; }
 	if (key == Options::keyFpsModeSnap) { if (pressed) selectFireMode(BA_SNAPSHOT); return true; }
 	if (key == Options::keyFpsModeAimed) { if (pressed) selectFireMode(BA_AIMEDSHOT); return true; }
@@ -4134,7 +4143,7 @@ void FirstPersonMode::updateIsoView()
 	if (!extrasAsked)
 	{
 		const bool effects = Options::fpsIsoEffects, display = Options::fpsIsoResolution == 1;
-		_isoExtras = FirstPersonView::IsoExtraTurn | (display ? FirstPersonView::IsoExtraDisplay : 0) | (display && Options::fpsTrueColor ? FirstPersonView::IsoExtraTrueColour : 0);
+		_isoExtras = FirstPersonView::IsoExtraTurn | (Options::fpsHitboxes > 0 ? FirstPersonView::IsoExtraOutlines : 0) | (display ? FirstPersonView::IsoExtraDisplay : 0) | (display && Options::fpsTrueColor ? FirstPersonView::IsoExtraTrueColour : 0);
 		if (effects)
 		{
 			// (off: as on the map; on: the 3D view's effects and its settings' marks and light)
@@ -4143,7 +4152,6 @@ void FirstPersonMode::updateIsoView()
 				| (Options::fpsEnemyMarkers > 0 || Options::fpsWoundedMarkers > 0 ? FirstPersonView::IsoExtraMarkers : 0)
 				| (Options::fpsDownedIcons > 0 ? FirstPersonView::IsoExtraDowned : 0)
 				| (Options::fpsVoxelUnits ? FirstPersonView::IsoExtraVoxelUnits : 0)
-				| (Options::fpsHitboxes > 0 ? FirstPersonView::IsoExtraOutlines : 0)
 				| (Options::fpsColoredLights ? FirstPersonView::IsoExtraColouredLight : 0)
 				| (Options::fpsIsoWeather ? FirstPersonView::IsoExtraWeather : 0);
 		}
@@ -4170,7 +4178,6 @@ void FirstPersonMode::updateIsoView()
 	// it: the display in full colour, see FirstPerson::wantsFullColorDisplay)
 	const bool isoDisplay = _isoExtrasOn && (_isoExtras & FirstPersonView::IsoExtraDisplay);
 	FirstPerson::setIsoFullColour(isoDisplay && (_isoExtras & FirstPersonView::IsoExtraTrueColour) && _isoMode == 1);
-	if (_isoView) _isoView->setWantsTrueColor(isoDisplay && (_isoExtras & FirstPersonView::IsoExtraTrueColour)); // (on the card: its full colour, coloured lights, smooth light)
 	int isoWidth = map->getWidth(), isoHeight = map->getHeight();
 	if (isoDisplay && FirstPerson::canPresentAtDisplaySize())
 	{
@@ -4190,6 +4197,7 @@ void FirstPersonMode::updateIsoView()
 		view->shareCache(_view);
 		view->useVoxelUnits(_voxelUnits.get());
 		view->setSavedBattleGame(_save);
+		view->copyObliterationFrom(*_view); // (events before this view existed, or before its resize)
 		view->setMap(map);
 		view->setParticles(false);
 		view->setComfort(true);
@@ -4216,17 +4224,10 @@ void FirstPersonMode::updateIsoView()
 		_isoOverlay = new Surface(map->getWidth(), map->getHeight(), 0, 0);
 		_isoView->setIsoOverlay(_isoOverlay);
 	}
+	_isoView->setWantsTrueColor(isoDisplay && (_isoExtras & FirstPersonView::IsoExtraTrueColour)); // (including the first frame after creation or resize)
 	// (3DIso's switches act on the key's press, see handleKey; its camera keys are held, read here)
 	// (3DIso's keys, the player's: see the settings' Controls; none set: never held. SDL 1.2's and SDL2's alike, see isKeyHeld)
 	auto held = [](SDL_Keycode key) { return key != SDLK_UNKNOWN && isKeyHeld(key); };
-	// Our 3D art or the original art (F11, or the top bar's A/R button; OXC3D_ISO3D_ART=original starts on the original).
-	static const char *artAsked = getenv("OXC3D_ISO3D_ART");
-	if (_isoArt3D < 0 || (!artAsked && Options::fpsIsoArt != _isoArtSetting))
-	{
-		// (the setting "3DIso art", read again when the options change it; a test's OXC3D_ISO3D_ARTs)
-		_isoArt3D = artAsked ? (std::string(artAsked) == "original" ? 0 : 1) : (Options::fpsIsoArt == 1 ? 0 : 1);
-		_isoArtSetting = Options::fpsIsoArt;
-	}
 	const bool flareKey = held(Options::keyFpsFlare);
 	if (flareKey && !_isoFlareKeyDown && _isoMode == 1 && !isActive() && !_isoFlight.on) throwIsoFlare();
 	_isoFlareKeyDown = flareKey;
@@ -4488,7 +4489,10 @@ void FirstPersonMode::updateIsoView()
 		Screen *screen = _game->getScreen();
 		const double screenX = (mouseX - screen->getCursorLeftBlackBand()) / screen->getXScale(), screenY = (mouseY - screen->getCursorTopBlackBand()) / screen->getYScale();
 		const double toView = (double)_isoView->getWidth() / map->getWidth();
-		_isoView->setPointer((int)(screenX * toView), (int)(screenY * toView), 0); // (the map at the screen's corner: its pixels are the screen's)
+		const bool pointerOnMap = pictureShown && !_isoFree && map->getCursorType() != CT_NONE && !_state->getMouseOverIcons()
+			&& screenX >= 0 && screenY >= 0 && screenX < map->getWidth() && screenY < map->getHeight();
+		// (the map at the screen's corner: its pixels are the screen's; hide hover while using the HUD or free camera)
+		_isoView->setPointer(pointerOnMap ? (int)(screenX * toView) : -10000, pointerOnMap ? (int)(screenY * toView) : -10000, 0);
 	}
 	bool dump = false;
 	if (dumpFolder)
@@ -4618,6 +4622,22 @@ static const double IsoFlightDissolve = 0.2;
 /// The isometric camera's distance (true proportions; see FirstPersonView::setIsoCamera).
 static const double IsoFarBack = 524288.0;
 
+/**
+ * The art setting is a new battle's starting choice. Rebuilding the screen for the same
+ * battle keeps its current choice, even if the options changed the default in the meantime.
+ * The research environment override likewise chooses only the initial art.
+ */
+void FirstPersonMode::initIsoArt()
+{
+	if (lastBattle == _save && lastIsoArt3D >= 0) _isoArt3D = lastIsoArt3D;
+	else
+	{
+		const char *asked = getenv("OXC3D_ISO3D_ART");
+		_isoArt3D = asked ? (std::string(asked) == "original" ? 0 : 1) : (Options::fpsIsoArt == 1 ? 0 : 1);
+	}
+	_isoVoxelShare = _isoArt3D == 1 ? 1.0 : 0.0;
+}
+
 void FirstPersonMode::toggleIsoArt()
 {
 	// A/R (the top bar's button, the key "3DIso: art"): turned, tilted or the free camera on, back to the map's own side, slant
@@ -4635,12 +4655,7 @@ void FirstPersonMode::toggleIsoArt()
 		_isoTiltTarget = 0.0;
 	}
 	else _isoArt3D = _isoArt3D == 0 ? 1 : 0;
-	// (remembered in the setting "3DIso art", unless a test asked for one)
-	if (!getenv("OXC3D_ISO3D_ART"))
-	{
-		Options::fpsIsoArt = _isoArt3D == 1 ? 0 : 1;
-		_isoArtSetting = Options::fpsIsoArt;
-	}
+	rememberChoices(); // (only this battle, including a screen rebuilt by the options)
 }
 
 /**

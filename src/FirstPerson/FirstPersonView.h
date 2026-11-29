@@ -508,14 +508,27 @@ public:
 	void setIsoCursor(int x, int y, int z) { _isoCursor[0] = x; _isoCursor[1] = y; _isoCursor[2] = z; }
 	/// 3DIso: the tile a view pixel shows on a level's floor (in 3D: for the turned view's mouse); false if none.
 	bool isoTileAt(double viewX, double viewY, int level, int &tileX, int &tileY) const;
-	void setIsoScale(int mapWidth, int mapHeight, double zoom) { _isoMapSize[0] = mapWidth; _isoMapSize[1] = mapHeight; _isoZoomTotal = zoom; }
+	/// The scene's scale includes camera zoom; UI marks follow only the map-to-display pixel ratio.
+	void setIsoScale(int mapWidth, int mapHeight, double zoom)
+	{
+		_isoMapSize[0] = mapWidth; _isoMapSize[1] = mapHeight; _isoZoomTotal = zoom;
+		_uiScale = std::max(1.0, getWidth() / (double)std::max(1, mapWidth));
+	}
 	/// 3DIso: a view pixel's middle on the map's canvas (fractional), and back.
 	double isoMapX(double viewX) const { return isoMapWidth() / 2.0 + _isoShift[0] + (viewX + 0.5 - getWidth() / 2.0) / _isoZoomTotal; }
 	double isoMapY(double viewY) const { return isoMapHeight() / 2.0 + _isoShift[1] + (viewY + 0.5 - getHeight() / 2.0) / _isoZoomTotal; }
 	double isoViewX(double mapX) const { return getWidth() / 2.0 + (mapX - _isoShift[0] - isoMapWidth() / 2.0) * _isoZoomTotal; }
 	double isoViewY(double mapY) const { return getHeight() / 2.0 + (mapY - _isoShift[1] - isoMapHeight() / 2.0) * _isoZoomTotal; }
-	/// 3DIso's picture in full colour (extra "true colour"): a pixel's colour 0x00RRGGBB, 0 where the palette's is shown; null: none.
-	const Uint32 *isoFullColours() const { return _iso && (_isoExtras & IsoExtraTrueColour) && _isoFullShown.size() == (size_t)getWidth() * getHeight() ? _isoFullShown.data() : nullptr; }
+	/// 3DIso's finished picture in full colour (extra "true colour"), including a turned or tilted camera: 0 where the
+	/// palette's colour is shown; null: none. The turned GPU view's surface holds only its last overlays, so its finished
+	/// card picture must reach the display too (as the soldier's view does through FirstPersonMode::drawOverlays).
+	const Uint32 *isoFullColours() const
+	{
+		if (!(_iso || _isoTurned) || !(_isoExtras & IsoExtraTrueColour)) return nullptr;
+		const size_t pixels = (size_t)getWidth() * getHeight();
+		if (_isoTurned && _hasCardPicture && _cardPicture.size() == pixels) return _cardPicture.data();
+		return _isoFullShown.size() == pixels ? _isoFullShown.data() : nullptr;
+	}
 	double isoZoom() const { return _isoZoomTotal; }
 	/// 3DIso: its art drawn smooth (zoomed in, "Smooth sprites"): the map's items, smoke and fire are drawn here smooth too,
 	/// not taken blocky from the map's overlay (with the 3D effects they're the 3D view's anyway).
@@ -528,7 +541,7 @@ public:
 	int isoMapHeight() const { return _isoMapSize[1] > 0 ? _isoMapSize[1] : getHeight(); }
 	enum IsoExtra { IsoExtraMarkers = 1, IsoExtraDowned = 2, IsoExtraSmoothLight = 4, IsoExtraEffects = 8, IsoExtraShots = 16, IsoExtraSmoke = 32, IsoExtraFacing = 64, IsoExtraVoxelUnits = 128, IsoExtraOutlines = 256, IsoExtraColouredLight = 512, IsoExtraDisplay = 1024, IsoExtraTrueColour = 2048, IsoExtraTurn = 4096, IsoExtraLayer = 8192, IsoExtraWeather = 16384 };
 	void setIsoExtras(int extras) { _isoExtras = extras; }
-	int isoExtras() const { return _iso ? _isoExtras : 0; }
+	int isoExtras() const { return (_iso || _isoTurned) ? _isoExtras : 0; }
 	/// Keeps the picture the view shows now, to dissolve from or into during a flight (see setFlightCamera).
 	void keepPicture();
 	/// 3DIso: the 3D view's shots, smoke, fire and effects over the map's overlays (see IsoExtra), depth-tested.
@@ -794,6 +807,8 @@ public:
 	void obliterateBody(const BattleItem *item, const float away[3], int burn, bool hot, bool blast, bool effects);
 	/// Setting "Obliteration": a unit blown apart isn't drawn again, nor its body lying on the floor.
 	void hideObliterated(const BattleUnit *unit) { _obliterated.insert(unit); }
+	/// A new or resized view inherits which units have already burst in this battle.
+	void copyObliterationFrom(const FirstPersonView &other) { _obliterated = other._obliterated; }
 	/// When window glass last broke in sight (0 never), for its sound: where (voxels), and how loud (0..1, returned).
 	Uint32 getGlassBreakTick() const { return _glassBreakTick; }
 	float getGlassBreak(float at[3]) const { std::copy(_glassBreakAt, _glassBreakAt + 3, at); return _glassBreakLoudness; }
@@ -815,6 +830,8 @@ public:
 	static bool handLaunched(const RuleItem *weapon);
 	/// Does a shot fly as an object (an arrow, a dart, a bolt), no powder in it: no muzzle flash, a white streak?
 	bool flyingShot(const RuleItem *ammo, const RuleItem *weapon);
+	/// Underwater bubbles replacing this weapon's muzzle fire (0: its usual effect).
+	int muzzleBubbleCount(const RuleItem *weapon) const;
 	/// Whether a thrown item burns on its way (a grenade of fire: a Molotov cocktail).
 	static bool burnsInFlight(const BattleItem *item);
 
@@ -884,6 +901,8 @@ private:
 	Uint32 _isoNearestOf = 0;                           // ...the palette it was made for (a sum of its colours)
 	std::vector<Uint32> _isoFull;                       // ...its picture in full colour, as drawn (see isoFullColours)
 	std::vector<Uint32> _isoFullShown;                  // ...and as drawn last, finished, for the screen (the next frame's on its way on the card meanwhile)
+	void fillIsoBackground(Uint8 background);
+	void finishIsoTurnedColours(); // (the turned view's full colours when the frame is composed on the CPU instead of the card)
 	std::vector<Uint8> _isoPainted;                     // ...the colour the painter gave each pixel (one drawn over shows in the palette)
 	int _isoMapSize[2] = { 0, 0 };                      // ...the map's canvas size (0: the view's own), see setIsoScale
 	double _isoZoomTotal = 1.0;                         // ...view pixels to a map pixel
@@ -1505,7 +1524,7 @@ private:
 	bool _showFacing = false;                           // which way the units face shown (the key for it held)
 	struct FacingSpot { double feet[3]; double radius; int direction; Uint8 color; double middle; };
 	std::vector<FacingSpot> _facingSpots;               // the units in sight this frame, for their facing rings
-	int _uiScale = 1;                                   // markers drawn this many times bigger
+	double _uiScale = 1.0;                              // UI pixels to view pixels (fractional at some 3DIso display sizes)
 	int _pointerX = -1, _pointerY = -1;                 // where the player points on the view (see setPointer)
 	int _pointerTextBelow = 0;                          // and how many pixels of text are under it
 	static constexpr int PointerReach = 3;              // a unit's picture this many pixels from the pointer still counts
@@ -1640,7 +1659,7 @@ private:
 	std::vector<Uint32> _cardPicture;    // ... it, a 0xFFRRGGBB number a pixel
 	std::vector<Uint8> _gpuBeforeLast;   // (the check) the picture before the CPU's last passes
 	/// Puts the frame together on the card, once the CPU's last passes are drawn.
-	void gpuPresent();
+	void gpuPresent(Uint8 background = 0);
 	/// Before anything drawn after the units and effects reads the depth buffer: has it fetched from the card if it wasn't yet.
 	void gpuNeedDepth() { if (_gpuDepthPending) gpuFetchDepth(); }
 	void gpuFetchDepth();
@@ -1738,6 +1757,8 @@ private:
 	void watchUnits();
 	/// Draws the visible units as their sprites, turned to face the camera.
 	void drawUnits();
+	float unitHitboxOpacity(Uint32 now) const;
+	bool hitboxForUnit(const BattleUnit *unit) const;
 	/// The units a mirror can show, as the numbers the graphics card takes (setting "Reflections").
 	void mirrorUnits(std::vector<Sint32> &numbers) const;
 	/// After the frame's sprites: the unit whose picture is where the player points (see getUnitAtPointer).
@@ -2013,6 +2034,8 @@ private:
 	void landShot(const LandedShot &shot);
 	/// Our own round that landed unseen: drawn from its gun's muzzle, and the gun's flash and kick.
 	void ownRoundLeft(const LandedShot &shot, Trail trail, float from[3]);
+	/// Emits a gas weapon's bubbles; true also with effects off, to suppress its fire fallback.
+	bool spawnMuzzleBubbles(const RuleItem *weapon, const float origin[3], const float direction[3]);
 	/// A new shot has left: its start, look, muzzle flash and kick.
 	void beginShot(Projectile *projectile);
 	/// The shot moved on: its trail grows, and it may whizz past the eye.

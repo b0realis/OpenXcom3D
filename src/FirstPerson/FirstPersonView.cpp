@@ -880,22 +880,16 @@ void FirstPersonView::draw()
 	if (_iso && _isoMapSpritesNow && !(_isoExtras & IsoExtraSmoke) && _isoOverlay) drawIsoMapSmoke();
 	isoLap(3); // (the overlays laid in, the dissolve)
 	if (_isoTurned) drawIsoTurnedMarks();
-	if (_iso) drawIsoEffects();
+	if (_iso)
+	{
+		drawIsoEffects();
+		findUnitAtPointer(); // (Aimed at hitboxes in the original projection too)
+	}
 	isoLap(4);
 	if (_iso && (_isoExtras & IsoExtraLayer)) drawIsoLayer();
 	isoLap(5);
-	if ((_iso || _isoTurned) && _map)
-	{
-		// (3DIso: where nothing is drawn, the map's background, as the map clears its picture: black, or TFTD's dark blue)
-		const Uint8 background = (Uint8)_map->backgroundColor();
-		if (background)
-			for (int y = 0; y < getHeight(); ++y)
-			{
-				Uint8 *row = getRaw(0, y);
-				for (int x = 0; x < getWidth(); ++x)
-					if (!row[x]) row[x] = background;
-			}
-	}
+	const Uint8 isoBackground = (_iso || _isoTurned) && _map ? (Uint8)_map->backgroundColor() : 0;
+	fillIsoBackground(isoBackground);
 	if (_iso)
 	{
 		// 3DIso's extras over everything, as in 3D: the icons over the downed, then the markers.
@@ -927,10 +921,60 @@ void FirstPersonView::draw()
 		Log(LOG_INFO) << "OpenXcom3D: 3DIso " << getWidth() << "x" << getHeight() << " ms:" << line.str();
 	}
 	unlock();
-	if (_gpuPresenting) gpuPresent(); // (the frame put together on the card: see FirstPersonViewGpuEffects.cpp)
+	if (_gpuPresenting) gpuPresent(isoBackground); // (the frame put together on the card: see FirstPersonViewGpuEffects.cpp)
+	finishIsoTurnedColours();
 #ifdef __ANDROID__
 	reportFrameTime(drawStart);
 #endif
+}
+
+/**
+ * Where nothing is drawn, use the map's background (UFO's black or TFTD's dark blue).
+ * When the world stays on the card, this surface contains only overlays: zero means no overlay,
+ * not empty world. The compositor fills the background from its finished world instead.
+ */
+void FirstPersonView::fillIsoBackground(Uint8 background)
+{
+	if (!background || _gpuPresenting == 1) return;
+	for (int y = 0; y < getHeight(); ++y)
+	{
+		Uint8 *row = getRaw(0, y);
+		for (int x = 0; x < getWidth(); ++x)
+			if (!row[x]) row[x] = background;
+	}
+}
+
+/**
+ * A turned 3DIso view uses the 3D renderer. With its compositor off (OPENXCOM3D_GPU_PRESENT=0 or =check), its full
+ * colours and palette picture come back separately: combine them by the same rule as the soldier's view, preserving
+ * units, marks and light on smoke. With no full-colour frame (CPU rendering, or the card unavailable), forget the
+ * previous angle's colours so only the current palette picture shows. The card's finished picture needs no copy.
+ */
+void FirstPersonView::finishIsoTurnedColours()
+{
+	if (!_isoTurned) return;
+	_isoFullShown.clear();
+	if (!(_isoExtras & IsoExtraTrueColour) || _hasCardPicture || !_hasTrueColor) return;
+	const SDL_Color *palette = getPalette();
+	_isoFullShown.resize((size_t)getWidth() * getHeight(), 0u);
+	for (int y = 0; y < getHeight(); ++y)
+	{
+		const Uint8 *row = getRaw(0, y);
+		for (int x = 0; x < getWidth(); ++x)
+		{
+			const size_t at = (size_t)y * getWidth() + x;
+			if (drawnOver(at)) continue;
+			const Uint32 full = _trueColor[at];
+			if (row[x] == _rayColors[at]) _isoFullShown[at] = full | 0xFF000000u;
+			else if (_hasLightShafts && _smokeVeil[at])
+			{
+				const SDL_Color &smoke = palette[row[x]], &ray = palette[_rayColors[at]];
+				const int red = (int)((full >> 16) & 255) - ray.r, green = (int)((full >> 8) & 255) - ray.g, blue = (int)(full & 255) - ray.b;
+				_isoFullShown[at] = 0xFF000000u | (Uint32)std::min(255, smoke.r + std::max(0, red)) << 16
+					| (Uint32)std::min(255, smoke.g + std::max(0, green)) << 8 | (Uint32)std::min(255, smoke.b + std::max(0, blue));
+			}
+		}
+	}
 }
 
 bool FirstPersonView::isoTileAt(double viewX, double viewY, int level, int &tileX, int &tileY) const

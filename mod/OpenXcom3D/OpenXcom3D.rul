@@ -234,6 +234,7 @@ firstPerson:
   #                  the throwing skill and not the firing skill, as the big mods' bows, and for
   #                  guns firing an arrow picture drawn mostly for those, as their crossbows)
   #   shot: powder   a gun's round, with a muzzle flash (worked out for every other gun)
+  #   muzzleBubbles: 6   underwater bubbles per shot instead of muzzle fire and light (0: usual effect)
   #   bow: true      held as a bow: upright, its curve towards the crosshair, the arrow leaving
   #                  from the curve's middle (worked out for a ranged weapon with BOW in its type
   #                  that isn't a crossbow: CROSSBOW, XBOW); bow: false holds it as a gun
@@ -242,6 +243,12 @@ firstPerson:
   #                  middle line (a grip, a magazine), which fails where a sight stands out as far
   # A later entry (or a later mod's) overrides what it sets.
   items:
+    # TFTD gas-driven weapons: a light burst from the harpoon, a larger one from the cannon.
+    # The Dart Pistol keeps its existing effect. Cannon ammunition keeps its own impacts/trails.
+    - types: [STR_JET_HARPOON]
+      muzzleBubbles: 6
+    - types: [STR_GAS_CANNON]
+      muzzleBubbles: 18
     # XPiratez: wide blades (too broad in their pictures to be worked out as blades)
     - types: [STR_BUTCHER_CLEAVER, STR_BANE_BLADE, STR_AX, STR_BLOOD_AX, STR_STONE_AX, STR_AQUA_HATCHET, STR_THUNDER_SICKLE, STR_SWORD]
       held: plate

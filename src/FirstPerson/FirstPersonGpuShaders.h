@@ -3346,6 +3346,7 @@ uniform int uPixelSize;        // pixels a ray coloured each way
 uniform int uNumber;           // 1 + the body's primitive's number
 uniform int uShade;            // the shade of the light on it
 uniform float uOpacity;        // how much of it shows (dithered)
+uniform float uDepthFar;       // this camera's hardware depth range; shared by all bodies
 flat in vec2 vCentre;
 flat in float vDepth;
 flat in int vColor, vOutlined;
@@ -3374,7 +3375,7 @@ void main()
 	}
 	outNote = (uint(uNumber) << 8) | colour;
 	outDepth = vDepth;
-	gl_FragDepth = clamp(vDepth / 8192.0, 0.0, 1.0);
+	gl_FragDepth = clamp(vDepth / uDepthFar, 0.0, 1.0);
 }
 )";
 
@@ -3976,6 +3977,7 @@ void main()
 const char *const PresentSource = R"(
 uniform usampler2D uColor, uGlow, uOverlay, uRayColor; // the finished picture, its glow (bit 16: something solid drawn over the ray's pixel; 64: smoke over it), the overlay, the rays' own palette colours
 uniform sampler2D uRayTrue, uPalette;                  // the rays' full colours; the palette, a texel a colour
+uniform int uBackground;                              // 3DIso background, only where the finished world and overlay are empty
 uniform int uFull, uShafts;                            // 1: in full colour; 1: with light in the air
 uniform usampler2D uFlameTint;                         // each colour in the flames' orange light
 uniform float uFlameGlow;                              // a burning soldier's flames light the lower part of the view this strongly (0: none; see FirstPersonView::drawBurning)
@@ -4001,8 +4003,10 @@ void main()
 			made = texelFetch(uFlameTint, ivec2(int(made), 0), 0).r;
 		}
 	}
+	bool background = made == 0u && uBackground != 0;
+	if (background) made = uint(uBackground);
 	vec3 shown = paletteColor(made);
-	if (uFull != 0)
+	if (uFull != 0 && !background)
 	{
 		// (A pixel that still has its ray's palette colour shows the ray's full one, and smoke over the ray's own pixel the
 		// light in its air; not where something solid was drawn over the ray, bit 16 of the glow. A body the colour of the

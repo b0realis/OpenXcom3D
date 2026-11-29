@@ -266,6 +266,7 @@ public:
 		int width = 0, height = 0;     // the view, in pixels
 		const Uint8 *overlay = nullptr; // what the CPU drew last, over an empty picture: palette colours, 0 where nothing; rows from the top
 		int overlayPitch = 0;          // ... bytes from one row to the next
+		Uint8 background = 0;          // palette colour for empty world pixels (3DIso); 0: keep the usual picture
 		bool full = false;             // in full colour (setting "True colour"): the rays' own where a pixel still has its ray's colour
 		bool shafts = false;           // ... with light in the air this frame (setting "Light shafts"): laid on see-through smoke
 		const SDL_Color *palette = nullptr;
