@@ -429,6 +429,12 @@ ISO3D = '''<section id="3diso" class="sec gutter"><div class="col">
 <p class="intro">The tactical map, drawn by the 3D renderer: rotate, tilt and zoom the battlefield, then fly into a soldier's eyes and back. You still select units, click destinations and choose shots through the classic Battlescape HUD. It works with UFO, TFTD and OXCE mods, including The X-Com Files and X-Piratez.</p>
 <div class="row">
 <div class="note"><p><b>Use a build that includes 3DIso.</b> It was added after the tagged v1.16 release. Current main builds include it; see <a href="#latest-builds">getting the latest build</a>. No separate game data or mod installation is needed to enable the view.</p></div>
+<div class="shots iso-shots">
+  <figure class="wide">
+    <a href="img/guide/3diso-rotated-tftd.png"><img src="img/guide/3diso-rotated-tftd.png" width="1920" height="1080" loading="lazy" decoding="async" alt="A TFTD alien craft in rotated and tilted 3DIso: stairs and consoles surround an aquanaut marked by a yellow arrow."></a>
+    <figcaption><b>Rotate and tilt the battlefield.</b> The inside of a TFTD craft from a free camera angle. These battlefield views use Display resolution (1920×1080); click an image to open it full size.</figcaption>
+  </figure>
+</div>
 <h3>Turn it on</h3>
 <ol class="quick">
   <li>Open <b>Options &rarr; 3D VIEW &rarr; Advanced &rarr; Experimental</b> and set <b>3DIso</b> to <b>YES</b>. Its default is NO.</li>
@@ -451,6 +457,16 @@ ISO3D = '''<section id="3diso" class="sec gutter"><div class="col">
 <h3>Original art, 3D art and the cursor</h3>
 <p><b>3DIso art sets the starting choice for new battles.</b> F11 and the axis button affect only the current battle. Opening options or changing resolution during that battle keeps its current art choice.</p>
 <p>Original art is available at the original camera angle. When you rotate or tilt, the view uses the 3D representation; resetting restores the art you chose. With 3D art the selection cursor uses fine lines at the view's resolution at every angle, including the original one. With original art at the original angle, it keeps the classic pixel cursor.</p>
+<div class="shots iso-shots">
+  <figure>
+    <a href="img/guide/3diso-original-art-tftd.png"><img src="img/guide/3diso-original-art-tftd.png" width="1920" height="1080" loading="lazy" decoding="async" alt="The same TFTD craft at the original isometric angle, using the classic pixel artwork for its walls, stairs and consoles."></a>
+    <figcaption><b>Original art.</b> The classic pixel artwork at the original camera angle.</figcaption>
+  </figure>
+  <figure>
+    <a href="img/guide/3diso-3d-art-tftd.png"><img src="img/guide/3diso-3d-art-tftd.png" width="1920" height="1080" loading="lazy" decoding="async" alt="The same TFTD craft and camera angle rendered with 3D art, showing depth in the consoles and stairs and a fine selection outline around the aquanaut."></a>
+    <figcaption><b>3D art, same angle.</b> The scene gains depth and the selection outline uses the view's finer resolution. F11 switches between these art choices at this angle.</figcaption>
+  </figure>
+</div>
 <p>An empty tile has a red cursor, including its top edges. Hovering a visible friendly unit gives a gentle 1.5-second pulse: healthy units use friendly green, wounded units use the HUD's wound colour, and units close to passing out use its stun warning colour. Passing out takes priority when both apply. UFO, TFTD and mods use their own palettes. Aiming, throwing, psi and waypoint cursors keep their action symbols.</p>
 <p>The <b>Hitboxes</b> setting is separate from that selection cursor. Off, Aimed at, Blink and Always work at every rotation and in both art styles, even with 3DIso 3D effects off. In Aimed at mode, moving the pointer onto the HUD clears the highlight.</p>
 <h3>Effects, feedback and camera transitions</h3>
@@ -685,6 +701,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr)); gap: 0.75rem; margin: 0.5rem 0 0.75rem; }
 .shots figure.wide { grid-column: 1 / -1; }
 .shots figure { margin: 0; }
+.iso-shots img { image-rendering: auto; } /* Keep Display-resolution captures smooth when scaled down. */
 .feature p { max-width: 50rem; margin: 0 0 0.6rem; }
 .meta span { display: inline-block; min-width: 7.5rem; font: 700 0.74rem/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--cyan); }
 /* ---------- the gallery ---------- */
