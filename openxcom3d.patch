@@ -73613,10 +73613,10 @@ index 000000000..8b53bd4a8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..98505d151
+index 000000000..b244c49e4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2243 @@
+@@ -0,0 +1,2249 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -75813,6 +75813,7 @@ index 000000000..98505d151
 +		Uint8 moteColor[3];          // the aura's colours: inner light, outer light, a white-hot spark
 +	};
 +	std::unordered_map<const MapData*, UfoModel> _ufoModels; // by MapData: UFO parts' steady models (built by the view that owns the models)
++	std::unordered_map<const MapData*, UfoModel> _craftTwinModels; // by MapData: our craft's part as its mirror image in the craft's copied half shows it, where that is carved more (see craftCarves)
 +	std::vector<UfoSpot> _ufos;          // the UFOs on the map
 +	std::vector<Uint8> _ufoOfTile;       // per tile: which UFO's light reaches it (its index + 1), 0 none
 +	std::vector<Uint8> _ufoPhaseOfTile;  // per tile of a UFO: its lights' pulse phase (bits 0-3, by its angle round the UFO), UFO tile and outer skin marks
@@ -75831,7 +75832,12 @@ index 000000000..98505d151
 +	/// Finds the UFOs on the map and builds their parts' steady models.
 +	void findUfos();
 +	/// Builds a UFO part's steady model from its original frames.
-+	void buildUfoModel(const MapData *mapData, const float outward[2], UfoModel &ufoModel);
++	void buildUfoModel(const MapData *mapData, const float outward[2], UfoModel &ufoModel, const std::vector<bool> *carve = nullptr);
++	/// Our own craft's parts carved to what the art shows of them, from the map's side and across the craft's mirror line:
++	/// per part, the voxels it loses [0], and those its mirror image in the craft's copied half loses [1] (empty: the same).
++	std::unordered_map<const MapData*, std::array<std::vector<bool>, 2>> craftCarves();
++	/// colorHiddenSides for a model changed after it was built (a craft part carved, see buildUfoModel).
++	static void colorModelHiddenSides(VoxelModel &model, const Surface *sprite);
 +	/// Picks a UFO's light colours from its lights, and makes its tint tables.
 +	void chooseUfoColors(UfoSpot &ufo);
 +	/// This frame's UFO lights: which UFOs have been seen, the pulse, the smooth shading.
@@ -93558,10 +93564,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..cb492958f
+index 000000000..6c1ef26cf
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,6776 @@
+@@ -0,0 +1,6791 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -95901,11 +95907,15 @@ index 000000000..cb492958f
 +	// (the model a part shows when it holds still: its steady model, else its first frame; none for a part that moves)
 +	const bool ufoLightsOn = Options::fpsUfoLights && !_ufos.empty();
 +	_craftCopiesUfoLights = ufoLightsOn;
-+	auto stillModel = [&](const MapData *mapData, bool &moves) -> const VoxelModel* {
++	// (and as the copied half shows it: carved to the hidden half's art where that disagrees with its own, see craftCarves)
++	const auto &twinCarved = (_sharedModelsOwner ? _sharedModelsOwner : this)->_craftTwinModels;
++	auto stillModel = [&](const MapData *mapData, bool &moves, bool asTwin = false) -> const VoxelModel* {
 +		if (!mapData) return nullptr;
 +		if (mapData->isDoor() || mapData->isUFODoor()) { moves = true; return nullptr; }
 +		const Frames &frames = getFrames(mapData);
 +		// (as snapshotTile chooses: a steady model where it always shows, or with the UFO lights option and a UFO in the battle)
++		const auto twinCarve = asTwin && frames.steady && frames.steadyAlways ? twinCarved.find(mapData) : twinCarved.end();
++		if (twinCarve != twinCarved.end()) return &twinCarve->second.model;
 +		if (frames.steady && (frames.steadyAlways || ufoLightsOn)) return frames.steady;
 +		if (frames.animated) { moves = true; return nullptr; }
 +		return getModel(mapData, frames.sprite[0], false);
@@ -95937,7 +95947,7 @@ index 000000000..cb492958f
 +		{
 +			copy.own[part] = tile->getMapData((TilePart)part);
 +			copy.twinParts[part] = twinTile->getMapData((TilePart)part);
-+			twinModels[part] = stillModel(copy.twinParts[part], moves);
++			twinModels[part] = stillModel(copy.twinParts[part], moves, true);
 +			bool ownMoves = false;
 +			stillModel(copy.own[part], ownMoves);
 +			moves = moves || ownMoves;
@@ -96852,6 +96862,17 @@ index 000000000..cb492958f
 +		++steps;
 +	}
 +	return steps && alike / steps >= AnimatedPulseAlike;
++}
++
++/**
++ * Works out again the colours of a model's sides the art never shows (see colorHiddenSides), for a model changed after it
++ * was built: a part of our craft carved to its outline (see buildUfoModel).
++ * @param model The model.
++ * @param sprite The sprite it was coloured from, for its palette.
++ */
++void FirstPersonView::colorModelHiddenSides(VoxelModel &model, const Surface *sprite)
++{
++	colorHiddenSides(model, sprite);
 +}
 +
 +/**
@@ -100340,10 +100361,10 @@ index 000000000..cb492958f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewUfo.cpp b/src/FirstPerson/FirstPersonViewUfo.cpp
 new file mode 100644
-index 000000000..c45fff99a
+index 000000000..4abf076f6
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewUfo.cpp
-@@ -0,0 +1,1370 @@
+@@ -0,0 +1,1606 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -100411,6 +100432,7 @@ index 000000000..c45fff99a
 +#include "../Engine/Logger.h"
 +#include <algorithm>
 +#include <array>
++#include <climits>
 +#include <cmath>
 +#include <map>
 +#include <set>
@@ -100589,14 +100611,6 @@ index 000000000..c45fff99a
 +}
 +
 +/**
-+ * Finds the UFOs on the map, once per battle (after the voxel models and the mirrors): the map
-+ * data sets UFOs are built from, a steady model for every part of them (see buildUfoModel;
-+ * only by the view that owns the voxel models), the UFOs themselves as groups of connected
-+ * UFO tiles (their footprint, height, grav lifts and the pulse phase of each tile, by its angle
-+ * around the UFO), which tiles each UFO's light reaches and how brightly. Their light colours
-+ * are picked later, once the palette is known (see chooseUfoColors).
-+ */
-+/**
 + * The joints of our craft's hull (see findUfos). On the map the craft's next tile in front (east or south) is drawn over this
 + * one's edge, so the art's pixels it covers never show, and the artist's paint on them needn't fit: often a light line, the
 + * inside's colours, which on the voxels became a light dash across the hull at every joint. A voxel near such a joint (its
@@ -100655,6 +100669,205 @@ index 000000000..c45fff99a
 +			}
 +}
 +
++/**
++ * Our own craft's parts carved to what the art shows of them (the owner: "Pointy nose of the sky-ranger?"). A part's voxel
++ * shapes are blocks, and the art draws the craft's real outline over them: the Skyranger's nose tapered and rounded, its
++ * blocks a box. Each part is seen two ways: from the map's own side, its art as drawn, and across the craft's mirror line,
++ * where the hidden half's art is the shown half seen from the other side (south-west for the Skyranger), a craft being its
++ * own mirror image (see buildCraftCopies). A voxel goes where either way sees the ground through it: where its pixel, on the
++ * map's picture of the craft, is drawn by nothing of the craft or only by parts drawn before it (behind it). Where a part
++ * drawn after it covers the pixel nothing is known, and the voxel stays (the hull's joints, a cockpit behind the nose). From
++ * the map's own angle the craft then shows its art as ever, the copied half too, which no longer sticks out past the art's
++ * outline. Where the two disagree (a line of voxels whose pixel the part's own art draws, every one of them seen through
++ * across the line: the art isn't quite symmetric), the part keeps that line, and its mirror image in the copied half loses
++ * it: each half then shows its own art. A part used anywhere on the map off our craft keeps its blocks; one used on several
++ * tiles of it loses what every use sees through. Floors and plates stay as they are. Only the look changes: the game's
++ * shots and sight use its voxel shapes.
++ * @return Per part that loses voxels (and keeps some): which ones go, at (z * 16 + y) * 16 + x [0], and which ones its
++ *         mirror image in the copied half loses [1] (left empty when the same).
++ */
++std::unordered_map<const MapData*, std::array<std::vector<bool>, 2>> FirstPersonView::craftCarves()
++{
++	std::unordered_map<const MapData*, std::array<std::vector<bool>, 2>> carves;
++	const int mapSizeX = _save->getMapSizeX(), mapSizeY = _save->getMapSizeY(), tileCount = _save->getMapSizeXYZ();
++	if (_mirrors.empty() || (int)_mirrorOfTile.size() < tileCount) return carves;
++	auto craftPart = [this](const MapData *part) { return part && part->getDataset() && _craftDataSets.count(part->getDataset()->getName()); };
++	auto artOf = [](const MapData *part) -> Surface* {
++		SurfaceSet *art = part->getDataset()->getSurfaceset();
++		return art ? art->getFrame(part->getSprite(0)) : nullptr;
++	};
++	// Per part: how many of its uses were looked at (-1: one is off our craft, it keeps its blocks), and per voxel how many of
++	// them see through it.
++	std::unordered_map<const MapData*, std::pair<int, std::vector<Uint16>>> seen;
++	for (int index = 0; index < tileCount; ++index)
++	{
++		if (_mirrorOfTile[index] >= 0 && _mirrors[_mirrorOfTile[index]].ownCraft) continue;
++		const Tile *tile = _save->getTile(index);
++		for (int part = 0; part < 4; ++part)
++		{
++			if (craftPart(tile->getMapData((TilePart)part))) seen[tile->getMapData((TilePart)part)].first = -1;
++		}
++	}
++	for (int craftId = 0; craftId < (int)_mirrors.size(); ++craftId)
++	{
++		const Mirror &mirror = _mirrors[craftId];
++		if (!mirror.ownCraft) continue;
++		std::vector<int> tiles; // (in the order the map draws them: level by level, row by row from the north, west to east)
++		for (int index = 0; index < tileCount; ++index)
++		{
++			if (_mirrorOfTile[index] == craftId) tiles.push_back(index);
++		}
++		// Where a tile goes on the map's picture: its sprite's top left corner when its part lies level (yOffset 0).
++		auto screenOf = [&](int index, int &screenX, int &screenY)
++		{
++			const int x = index % mapSizeX, y = (index / mapSizeX) % mapSizeY, z = index / (mapSizeX * mapSizeY);
++			screenX = (x - y) * 16;
++			screenY = (x + y) * 8 - z * 24;
++		};
++		int lowX = INT_MAX, lowY = INT_MAX, highX = INT_MIN, highY = INT_MIN;
++		for (const int index : tiles)
++		{
++			int screenX, screenY;
++			screenOf(index, screenX, screenY);
++			lowX = std::min(lowX, screenX);
++			highX = std::max(highX, screenX + 32);
++			lowY = std::min(lowY, screenY - 64);
++			highY = std::max(highY, screenY + 64);
++		}
++		// The map's picture of the craft: per pixel, which part drew it last (tile * 4 + part, the drawing order), -1 none.
++		const int width = highX - lowX, height = highY - lowY;
++		std::vector<int> drawnBy((size_t)width * height, -1);
++		for (const int index : tiles)
++		{
++			int screenX, screenY;
++			screenOf(index, screenX, screenY);
++			const Tile *tile = _save->getTile(index);
++			for (int part = 0; part < 4; ++part)
++			{
++				const MapData *mapData = tile->getMapData((TilePart)part);
++				Surface *art = craftPart(mapData) ? artOf(mapData) : nullptr;
++				if (!art) continue;
++				for (int artY = 0; artY < art->getHeight(); ++artY)
++					for (int artX = 0; artX < art->getWidth(); ++artX)
++					{
++						const int pictureX = screenX + artX - lowX, pictureY = screenY - mapData->getYOffset() + artY - lowY;
++						if (art->getPixel(artX, artY) && pictureX >= 0 && pictureY >= 0 && pictureX < width && pictureY < height) drawnBy[(size_t)pictureY * width + pictureX] = index * 4 + part;
++					}
++			}
++		}
++		// Does the ground show through a voxel of a tile's part (only parts drawn before it, or none, on its pixel and the
++		// pixels just over and under it, as buildModel finds a door's cut-out)?
++		auto seenThrough = [&](int index, int x, int y, int z, int drawnFrom)
++		{
++			int screenX, screenY;
++			screenOf(index, screenX, screenY);
++			const int pictureX = screenX + 16 + x - y - lowX, pictureY = screenY + 24 + (x + y) / 2 - z - lowY;
++			for (const int nudge : { 0, -1, 1 })
++			{
++				if (pictureX < 0 || pictureX >= width || pictureY + nudge < 0 || pictureY + nudge >= height) continue;
++				if (drawnBy[(size_t)(pictureY + nudge) * width + pictureX] >= drawnFrom) return false;
++			}
++			return true;
++		};
++		// The mirror line, where the craft's copied half is drawn (see buildCraftCopies): on the tiles' grid.
++		const int axis = mirror.symmetric[0] ? 0 : mirror.symmetric[1] ? 1 : -1;
++		const bool mirrored = axis >= 0 && mirror.sum[axis] % 16 == 15;
++		for (const int index : tiles)
++		{
++			const Tile *tile = _save->getTile(index);
++			const int tileX = index % mapSizeX, tileY = (index / mapSizeX) % mapSizeY, tileZ = index / (mapSizeX * mapSizeY);
++			for (int part = 0; part < 4; ++part)
++			{
++				const MapData *mapData = tile->getMapData((TilePart)part);
++				if (!craftPart(mapData) || mapData->isDoor() || mapData->isUFODoor()) continue;
++				auto &partSeen = seen[mapData];
++				if (partSeen.first < 0) continue;
++				const VoxelModel *model = getModel(mapData, getFrames(mapData).sprite[0], false);
++				if (model->empty || model->max[2] <= 3) continue;
++				if (partSeen.second.empty()) partSeen.second.assign(24 * 16 * 16, 0);
++				++partSeen.first;
++				for (int z = 0; z < 24; ++z)
++					for (int y = 0; y < 16; ++y)
++						for (int x = 0; x < 16; ++x)
++						{
++							if (!model->color[z][y][x]) continue;
++							bool through = seenThrough(index, x, y, z, index * 4 + part);
++							if (!through && mirrored)
++							{
++								// (its twin across the line, in the craft's hidden half: nothing of that tile or drawn after it there)
++								int twin[2] = { tileX * 16 + x, tileY * 16 + y };
++								twin[axis] = mirror.sum[axis] - twin[axis];
++								const int twinTileX = twin[0] / 16, twinTileY = twin[1] / 16;
++								if (twin[axis] >= 0 && twinTileX < mapSizeX && twinTileY < mapSizeY)
++								{
++									const int twinIndex = (tileZ * mapSizeY + twinTileY) * mapSizeX + twinTileX;
++									through = _mirrorOfTile[twinIndex] == craftId && seenThrough(twinIndex, twin[0] % 16, twin[1] % 16, z, twinIndex * 4);
++								}
++							}
++							if (through) ++partSeen.second[(z * 16 + y) * 16 + x];
++						}
++			}
++		}
++	}
++	// What each part loses: what all its uses see through (its mirror image all of that), less the lines of voxels its own art
++	// draws that would lose them all.
++	for (auto &entry : seen)
++	{
++		if (entry.second.first <= 0) continue;
++		const MapData *mapData = entry.first;
++		const VoxelModel *model = getModel(mapData, getFrames(mapData).sprite[0], false);
++		Surface *art = artOf(mapData);
++		if (!art) continue;
++		std::vector<bool> carve(24 * 16 * 16, false), keptOnPixel((size_t)art->getWidth() * art->getHeight(), false);
++		auto pixelOf = [&](int x, int y, int z) -> int
++		{
++			const int artX = 16 + x - y, artY = 24 + (x + y) / 2 - z + mapData->getYOffset();
++			return artX >= 0 && artY >= 0 && artX < art->getWidth() && artY < art->getHeight() ? artY * art->getWidth() + artX : -1;
++		};
++		int carved = 0, kept = 0, keptLines = 0;
++		for (int z = 0; z < 24; ++z)
++			for (int y = 0; y < 16; ++y)
++				for (int x = 0; x < 16; ++x)
++				{
++					if (!model->color[z][y][x]) continue;
++					const int voxel = (z * 16 + y) * 16 + x;
++					carve[voxel] = entry.second.second[voxel] == entry.second.first;
++					const int pixel = pixelOf(x, y, z);
++					if (!carve[voxel] && pixel >= 0) keptOnPixel[pixel] = true;
++				}
++		for (int z = 0; z < 24; ++z)
++			for (int y = 0; y < 16; ++y)
++				for (int x = 0; x < 16; ++x)
++				{
++					if (!model->color[z][y][x]) continue;
++					const int voxel = (z * 16 + y) * 16 + x, pixel = pixelOf(x, y, z);
++					if (carve[voxel] && pixel >= 0 && !keptOnPixel[pixel] && art->getPixel(pixel % art->getWidth(), pixel / art->getWidth()))
++					{
++						carve[voxel] = false;
++						++keptLines;
++					}
++					if (carve[voxel]) ++carved; else ++kept;
++				}
++		if (!carved || !kept) continue;
++		std::array<std::vector<bool>, 2> &partCarves = carves[mapData];
++		if (keptLines)
++		{
++			partCarves[1].assign(24 * 16 * 16, false);
++			for (int voxel = 0; voxel < 24 * 16 * 16; ++voxel) partCarves[1][voxel] = entry.second.second[voxel] == entry.second.first;
++		}
++		partCarves[0] = std::move(carve);
++	}
++	return carves;
++}
++
++/**
++ * Finds the UFOs on the map, once per battle (after the voxel models and the mirrors): the map
++ * data sets UFOs are built from, a steady model for every part of them (see buildUfoModel;
++ * only by the view that owns the voxel models), the UFOs themselves as groups of connected
++ * UFO tiles (their footprint, height, grav lifts and the pulse phase of each tile, by its angle
++ * around the UFO), which tiles each UFO's light reaches and how brightly. Their light colours
++ * are picked later, once the palette is known (see chooseUfoColors).
++ */
 +void FirstPersonView::findUfos()
 +{
 +	// Start afresh: no UFOs, and (for the view that owns the models) no steady models.
@@ -100666,6 +100879,7 @@ index 000000000..c45fff99a
 +	if (!_sharedModelsOwner)
 +	{
 +		_ufoModels.clear();
++		_craftTwinModels.clear();
 +	}
 +	const Mod *mod = _save ? _save->getMod() : nullptr;
 +	if (!mod)
@@ -100674,14 +100888,15 @@ index 000000000..c45fff99a
 +	}
 +	const Uint32 startTick = SDL_GetTicks();
 +
-+	// X-COM's own craft: their parts get steady models too (no trim, no lights), so a craft's stepped hull is shaded by the
-+	// direction of the surface round each voxel, as a UFO's, instead of in stripes, whatever the UFO lights option (see
-+	// Frames::steadyAlways). Doors keep their own models (they swing), and a part that animates or has lights plays its
-+	// frames as anywhere else.
++	// X-COM's own craft: their parts get steady models too (no lights), so a craft's stepped hull is shaded by the direction of
++	// the surface round each voxel, as a UFO's, instead of in stripes, whatever the UFO lights option (see
++	// Frames::steadyAlways), carved to what the art shows of them (see craftCarves). Doors keep their own models (they swing),
++	// and a part that animates or has lights plays its frames as anywhere else.
 +	if (!_sharedModelsOwner && !_craftDataSets.empty())
 +	{
 +		const float noOutward[2] = { 0.0f, 0.0f };
 +		int craftModelCount = 0;
++		const std::unordered_map<const MapData*, std::array<std::vector<bool>, 2>> carves = craftCarves();
 +		// (for each part of our own craft on this map, the parts of the craft's next tiles, east [0] and south [1], drawn over
 +		// its edge on the map: a hull's joints. Only the craft's own tiles, by findMirrors: a mod's craft may share its data sets
 +		// with buildings)
@@ -100716,6 +100931,24 @@ index 000000000..c45fff99a
 +						}
 +					}
 +				}
++		// (the joints between a hull's tiles, see recolorCoveredJoints; and the art's edge pixels, which the map's next tile hides,
++		// gave the two outer rows of voxels a lighter or darker shade of the hull's colour, a bar at every joint; there they take
++		// the colour two rows in, when it is the same colour a few shades off. Markings in other colours stay.)
++		auto evenJoints = [&](const MapData *mapData, VoxelModel &model)
++		{
++			const auto next = nextParts.find(mapData);
++			if (next != nextParts.end()) recolorCoveredJoints(model, mapData, next->second);
++			auto sameColourNear = [](Uint8 edge, Uint8 inner) { return edge && inner && (edge >> 4) == (inner >> 4) && std::abs((edge & 15) - (inner & 15)) <= 4; };
++			for (int z = 0; z < Position::TileZ; ++z)
++				for (int along = 0; along < 16; ++along)
++					for (int edge : { 0, 1, 14, 15 })
++					{
++						const int inner = edge < 8 ? 2 : 13;
++						Uint8 &atY = model.color[z][edge][along], &atX = model.color[z][along][edge];
++						if (sameColourNear(atY, model.color[z][inner][along])) atY = model.color[z][inner][along];
++						if (sameColourNear(atX, model.color[z][along][inner])) atX = model.color[z][along][inner];
++					}
++		};
 +		for (MapDataSet *dataSet : *_save->getMapDataSets())
 +		{
 +			if (!_craftDataSets.count(dataSet->getName())) continue;
@@ -100725,28 +100958,21 @@ index 000000000..c45fff99a
 +				if (mapData->isUFODoor() || mapData->isDoor()) continue;
 +				getFrames(mapData); // (makes sure its frames are known)
 +				UfoModel &craftModel = _ufoModels[mapData];
-+				buildUfoModel(mapData, noOutward, craftModel);
++				const auto carve = carves.find(mapData);
++				buildUfoModel(mapData, noOutward, craftModel, carve != carves.end() ? &carve->second[0] : nullptr);
 +				bool anyLight = false;
 +				for (int z = 0; z < Position::TileZ && !anyLight; ++z)
 +					for (int y = 0; y < Position::TileXY && !anyLight; ++y) anyLight = craftModel.lit[z][y] != 0;
 +				if (!craftModel.model.empty && !anyLight && !modelsAnimate(mapData) && turnedFrom(mapData) < 0)
 +				{
-+					const auto next = nextParts.find(mapData);
-+					if (next != nextParts.end()) recolorCoveredJoints(craftModel.model, mapData, next->second);
-+					// (the joints between a hull's tiles: the art's edge pixels, which the map's next tile hides, gave the two
-+					// outer rows of voxels a lighter or darker shade of the hull's colour, a bar at every joint; there they take
-+					// the colour two rows in, when it is the same colour a few shades off. Markings in other colours stay.)
-+					VoxelModel &model = craftModel.model;
-+					auto sameColourNear = [](Uint8 edge, Uint8 inner) { return edge && inner && (edge >> 4) == (inner >> 4) && std::abs((edge & 15) - (inner & 15)) <= 4; };
-+					for (int z = 0; z < Position::TileZ; ++z)
-+						for (int along = 0; along < 16; ++along)
-+							for (int edge : { 0, 1, 14, 15 })
-+							{
-+								const int inner = edge < 8 ? 2 : 13;
-+								Uint8 &atY = model.color[z][edge][along], &atX = model.color[z][along][edge];
-+								if (sameColourNear(atY, model.color[z][inner][along])) atY = model.color[z][inner][along];
-+								if (sameColourNear(atX, model.color[z][along][inner])) atX = model.color[z][along][inner];
-+							}
++					evenJoints(mapData, craftModel.model);
++					if (carve != carves.end() && !carve->second[1].empty())
++					{
++						// (its mirror image in the craft's copied half, carved more: see craftCarves)
++						UfoModel &twinModel = _craftTwinModels[mapData];
++						buildUfoModel(mapData, noOutward, twinModel, &carve->second[1]);
++						evenJoints(mapData, twinModel.model);
++					}
 +					Frames &frames = _frames[mapData];
 +					frames.steady = &craftModel.model;
 +					frames.steadyAlways = true;
@@ -100756,7 +100982,7 @@ index 000000000..c45fff99a
 +		}
 +		if (craftModelCount)
 +		{
-+			Log(LOG_INFO) << "OpenXcom3D: " << craftModelCount << " steady craft models";
++			Log(LOG_INFO) << "OpenXcom3D: " << craftModelCount << " steady craft models, " << carves.size() << " carved to their art";
 +		}
 +	}
 +
@@ -101048,8 +101274,9 @@ index 000000000..c45fff99a
 + * @param outward Which way is out of the UFO for this part (x, y, a unit vector), or (0, 0) if
 + *        that isn't clear: then it isn't trimmed.
 + * @param ufoModel Where to build it.
++ * @param carve For a part of our own craft, the voxels that go (see craftCarves), or null.
 + */
-+void FirstPersonView::buildUfoModel(const MapData *mapData, const float outward[2], UfoModel &ufoModel)
++void FirstPersonView::buildUfoModel(const MapData *mapData, const float outward[2], UfoModel &ufoModel, const std::vector<bool> *carve)
 +{
 +	// Start from the first frame's model (trimmed to the sprite's outline if it is a tall part
 +	// on a UFO's skin and keeps at least 40% of its voxels that way), with no lights and no
@@ -101141,6 +101368,36 @@ index 000000000..c45fff99a
 +						model.max[axis] = std::max<Uint8>(model.max[axis], (Uint8)voxel[axis]);
 +					}
 +				}
++	}
++	if (carve)
++	{
++		// (a part of our craft carved to its art: its voxels, glass and see-through bits gone, its box and the colours of
++		// the sides the art never shows made again)
++		for (int axis = 0; axis < 3; ++axis)
++		{
++			model.min[axis] = 255;
++			model.max[axis] = 0;
++		}
++		for (int z = 0; z < 24; ++z)
++			for (int y = 0; y < 16; ++y)
++				for (int x = 0; x < 16; ++x)
++				{
++					if ((*carve)[(z * 16 + y) * 16 + x])
++					{
++						model.color[z][y][x] = 0;
++						model.glass[z][y] &= (Uint16)~(1 << x);
++						model.lookOnly[z][y] &= (Uint16)~(1 << x);
++						model.clear[z][y] &= (Uint16)~(1 << x);
++					}
++					if (!model.color[z][y][x]) continue;
++					const int voxel[3] = { x, y, z };
++					for (int axis = 0; axis < 3; ++axis)
++					{
++						model.min[axis] = std::min<Uint8>(model.min[axis], (Uint8)voxel[axis]);
++						model.max[axis] = std::max<Uint8>(model.max[axis], (Uint8)voxel[axis]);
++					}
++				}
++		colorModelHiddenSides(model, mapData->getDataset()->getSurfaceset()->getFrame(frames.sprite[0]));
 +	}
 +	std::fill(&ufoModel.lit[0][0], &ufoModel.lit[0][0] + 24 * 16, (Uint16)0);
 +	std::fill(&ufoModel.exposed[0][0][0], &ufoModel.exposed[0][0][0] + 24 * 16 * 16, (Uint8)0);

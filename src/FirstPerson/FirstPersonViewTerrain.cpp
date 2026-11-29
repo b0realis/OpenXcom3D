@@ -2337,11 +2337,15 @@ void FirstPersonView::buildCraftCopies()
 	// (the model a part shows when it holds still: its steady model, else its first frame; none for a part that moves)
 	const bool ufoLightsOn = Options::fpsUfoLights && !_ufos.empty();
 	_craftCopiesUfoLights = ufoLightsOn;
-	auto stillModel = [&](const MapData *mapData, bool &moves) -> const VoxelModel* {
+	// (and as the copied half shows it: carved to the hidden half's art where that disagrees with its own, see craftCarves)
+	const auto &twinCarved = (_sharedModelsOwner ? _sharedModelsOwner : this)->_craftTwinModels;
+	auto stillModel = [&](const MapData *mapData, bool &moves, bool asTwin = false) -> const VoxelModel* {
 		if (!mapData) return nullptr;
 		if (mapData->isDoor() || mapData->isUFODoor()) { moves = true; return nullptr; }
 		const Frames &frames = getFrames(mapData);
 		// (as snapshotTile chooses: a steady model where it always shows, or with the UFO lights option and a UFO in the battle)
+		const auto twinCarve = asTwin && frames.steady && frames.steadyAlways ? twinCarved.find(mapData) : twinCarved.end();
+		if (twinCarve != twinCarved.end()) return &twinCarve->second.model;
 		if (frames.steady && (frames.steadyAlways || ufoLightsOn)) return frames.steady;
 		if (frames.animated) { moves = true; return nullptr; }
 		return getModel(mapData, frames.sprite[0], false);
@@ -2373,7 +2377,7 @@ void FirstPersonView::buildCraftCopies()
 		{
 			copy.own[part] = tile->getMapData((TilePart)part);
 			copy.twinParts[part] = twinTile->getMapData((TilePart)part);
-			twinModels[part] = stillModel(copy.twinParts[part], moves);
+			twinModels[part] = stillModel(copy.twinParts[part], moves, true);
 			bool ownMoves = false;
 			stillModel(copy.own[part], ownMoves);
 			moves = moves || ownMoves;
@@ -3288,6 +3292,17 @@ static bool pulsingFrames(const MapData *mapData)
 		++steps;
 	}
 	return steps && alike / steps >= AnimatedPulseAlike;
+}
+
+/**
+ * Works out again the colours of a model's sides the art never shows (see colorHiddenSides), for a model changed after it
+ * was built: a part of our craft carved to its outline (see buildUfoModel).
+ * @param model The model.
+ * @param sprite The sprite it was coloured from, for its palette.
+ */
+void FirstPersonView::colorModelHiddenSides(VoxelModel &model, const Surface *sprite)
+{
+	colorHiddenSides(model, sprite);
 }
 
 /**

@@ -2194,6 +2194,7 @@ private:
 		Uint8 moteColor[3];          // the aura's colours: inner light, outer light, a white-hot spark
 	};
 	std::unordered_map<const MapData*, UfoModel> _ufoModels; // by MapData: UFO parts' steady models (built by the view that owns the models)
+	std::unordered_map<const MapData*, UfoModel> _craftTwinModels; // by MapData: our craft's part as its mirror image in the craft's copied half shows it, where that is carved more (see craftCarves)
 	std::vector<UfoSpot> _ufos;          // the UFOs on the map
 	std::vector<Uint8> _ufoOfTile;       // per tile: which UFO's light reaches it (its index + 1), 0 none
 	std::vector<Uint8> _ufoPhaseOfTile;  // per tile of a UFO: its lights' pulse phase (bits 0-3, by its angle round the UFO), UFO tile and outer skin marks
@@ -2212,7 +2213,12 @@ private:
 	/// Finds the UFOs on the map and builds their parts' steady models.
 	void findUfos();
 	/// Builds a UFO part's steady model from its original frames.
-	void buildUfoModel(const MapData *mapData, const float outward[2], UfoModel &ufoModel);
+	void buildUfoModel(const MapData *mapData, const float outward[2], UfoModel &ufoModel, const std::vector<bool> *carve = nullptr);
+	/// Our own craft's parts carved to what the art shows of them, from the map's side and across the craft's mirror line:
+	/// per part, the voxels it loses [0], and those its mirror image in the craft's copied half loses [1] (empty: the same).
+	std::unordered_map<const MapData*, std::array<std::vector<bool>, 2>> craftCarves();
+	/// colorHiddenSides for a model changed after it was built (a craft part carved, see buildUfoModel).
+	static void colorModelHiddenSides(VoxelModel &model, const Surface *sprite);
 	/// Picks a UFO's light colours from its lights, and makes its tint tables.
 	void chooseUfoColors(UfoSpot &ufo);
 	/// This frame's UFO lights: which UFOs have been seen, the pulse, the smooth shading.
