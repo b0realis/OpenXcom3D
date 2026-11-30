@@ -1300,7 +1300,7 @@ Uint8 FirstPersonView::shadeHit(Hit &hit, const float rayOrigin[3], const float 
 			if (!shownColor) shownColor = hit.axis == 0 ? model.east[voxelZ][voxelY] : model.south[voxelZ][voxelX];
 			// Setting "Wall paint" (GitHub issue #111): a wall's face the art never shows in the paint of the
 			// side it faces (from behind a house its outside paint, not its rooms').
-			if (const Uint8 painted = wallPaintColor(hit, tileView, shownColor)) shownColor = painted;
+			if (const Uint8 painted = wallPaintColor(hit, tileView, shownColor, showNextFrame)) shownColor = painted;
 		}
 		else if (hit.axis >= 0 && hit.axis < 2)
 		{

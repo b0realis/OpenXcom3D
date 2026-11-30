@@ -326,7 +326,7 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 	}
 	static std::vector<FirstPersonGpu::WallPaint> wallPaints;
 	wallPaints.clear();
-	for (const FirstPersonView::WallPaint &paint : view._wallPaints) wallPaints.push_back({ paint.wall, paint.donor, paint.donorWest, paint.openEnd, paint.kind, paint.paintGroup });
+	for (const FirstPersonView::WallPaint &paint : view._wallPaints) wallPaints.push_back({ paint.wall, paint.donor, paint.donorWest, paint.openEnd, paint.kind, paint.paintGroup, paint.donorTile, paint.donorPart });
 	frame.wallPaint = Options::fpsWallPaint;
 	frame.wallPaintOf = view._wallPaintOf.size() == tileCount * 2 ? view._wallPaintOf.data() : nullptr;
 	frame.wallPaints = wallPaints.data();

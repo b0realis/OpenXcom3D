@@ -55,6 +55,8 @@ public:
 		const FirstPersonView::VoxelModel *wall, *donor;
 		bool donorWest, openEnd;
 		Uint8 kind, paintGroup;
+		int donorTile;   // a display's show across the room (FirstPersonView::WallPaint::donorTile): the frame its tile shows; -1 a still donor
+		Uint8 donorPart;
 	};
 	/// A craft's mirror (FirstPersonView::Mirror), its rows where the view keeps them.
 	struct Mirror

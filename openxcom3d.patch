@@ -31247,10 +31247,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..3457e0ed2
+index 000000000..4efcb4782
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,4406 @@
+@@ -0,0 +1,4427 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -32734,6 +32734,17 @@ index 000000000..3457e0ed2
 +	Uint16 *masks = &modelBits[(size_t)id * MaskRows * ModelMasks];
 +	std::memcpy(masks, model->glass, MaskRows * 2);
 +	std::memcpy(masks + MaskRows, model->lookOnly, MaskRows * 2);
++	// (On a liquid screen, plane 1 also has its show, on every voxel of its row through the wall that isn't glass: the
++	// shader reads plane 1 as look-only glass only where plane 0 has glass. See VoxelModel::screen and screenShows.)
++	for (int z = 0; z < 24; ++z)
++	{
++		if (!model->screen[z]) continue;
++		for (int y = 0; y < 16; ++y)
++		{
++			const Uint16 show = model->screenWest ? (((model->screen[z] >> y) & 1) ? 0xFFFF : 0) : model->screen[z];
++			masks[MaskRows + z * 16 + y] |= (Uint16)(show & ~model->glass[z][y]);
++		}
++	}
 +	std::memcpy(masks + MaskRows * 2, model->clear, MaskRows * 2);
 +	if (model->lit) std::memcpy(masks + MaskRows * 3, model->lit, MaskRows * 2);
 +	else std::memset(masks + MaskRows * 3, 0, MaskRows * 2);
@@ -32928,7 +32939,17 @@ index 000000000..3457e0ed2
 +		const WallPaint &paint = frame.wallPaints[index];
 +		Uint32 *texel = &wallPaintTexels[(size_t)index * 4];
 +		texel[0] = modelId(paint.wall);
-+		texel[1] = modelId(paint.donor);
++		if (paint.donorTile >= 0)
++		{
++			// (a display's show across the room: the frame it shows now | the next << 16; 0 once it is gone)
++			const FirstPersonView::TileView &donorView = frame.tiles[paint.donorTile];
++			const FirstPersonView::VoxelModel *now = donorView.part[paint.donorPart], *later = donorView.next[paint.donorPart];
++			texel[1] = !FirstPersonView::showsWall(now, paint.donor) ? 0 : modelId(now) | (FirstPersonView::showsWall(later, paint.donor) ? modelId(later) << 16 : 0);
++		}
++		else
++		{
++			texel[1] = modelId(paint.donor);
++		}
 +		texel[2] = (paint.donorWest ? 1 : 0) | (paint.openEnd ? 2 : 0) | (Uint32)paint.kind << 8 | (Uint32)paint.paintGroup << 16;
 +		texel[3] = paint.wall->min[0] | (Uint32)paint.wall->min[1] << 8;
 +	}
@@ -35659,10 +35680,10 @@ index 000000000..3457e0ed2
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..456ac9252
+index 000000000..6f24c7181
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
-@@ -0,0 +1,370 @@
+@@ -0,0 +1,372 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -35720,6 +35741,8 @@ index 000000000..456ac9252
 +		const FirstPersonView::VoxelModel *wall, *donor;
 +		bool donorWest, openEnd;
 +		Uint8 kind, paintGroup;
++		int donorTile;   // a display's show across the room (FirstPersonView::WallPaint::donorTile): the frame its tile shows; -1 a still donor
++		Uint8 donorPart;
 +	};
 +	/// A craft's mirror (FirstPersonView::Mirror), its rows where the view keeps them.
 +	struct Mirror
@@ -36247,10 +36270,10 @@ index 000000000..82e9da00f
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..eb31633e5
+index 000000000..9ab7e2a41
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4181 @@
+@@ -0,0 +1,4217 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -37790,7 +37813,23 @@ index 000000000..eb31633e5
 +	return 0u;
 +}
 +
-+uint wallPaintColor(Hit hit, int hitTile, uint parts[4], uint ownColor)
++// What wallPaintColor last painted from (setting "Liquid screens": a hidden face in a display's show across the room
++// ripples and mirrors where the show is, see shadeHit): the donor's model, whether a west wall, the column of its face.
++uint paintedDonor;
++bool paintedDonorWest;
++int paintedAlong;
++
++/**
++ * A liquid screen's show at a voxel (setting "Liquid screens"): a pixel its animation changes (mask plane 1 on its voxels
++ * that aren't glass, see VoxelModel::screen: the blue panels' pinks and purples too, GitHub issue #272), or one in the
++ * show's colour groups.
++ */
++bool screenShows(uint model, uvec4 info, uint color, ivec3 voxel)
++{
++	return ((modelRow(model, 1, voxel) >> uint(voxel.x)) & 1u) != 0u || (((info.x >> 16) >> (color >> 4)) & 1u) != 0u;
++}
++
++uint wallPaintColor(Hit hit, int hitTile, uint parts[4], uint ownColor, bool nextFrame)
 +{
 +	if (uWallPaint <= 0 || (hit.part != 1 && hit.part != 2) || hit.ghost || ownColor == 0u || hit.axis < 0 || hit.axis > 1)
 +	{
@@ -37813,8 +37852,14 @@ index 000000000..eb31633e5
 +	{
 +		return 0u;
 +	}
-+	// The paint: the wall's model, the donor's, donorWest | openEnd << 1 | kind << 8 | paintGroup << 16, the wall's min x | min y << 8.
++	// The paint: the wall's model, the donor's (a display's show across the room: the frame it shows now | the next << 16,
++	// 0 once it is gone), donorWest | openEnd << 1 | kind << 8 | paintGroup << 16, the wall's min x | min y << 8.
 +	uvec4 paint = texelFetch(uWallPaints, int(paintIndex) - 1);
++	uint donor = nextFrame && (paint.y >> 16) != 0u ? paint.y >> 16 : paint.y & 0xFFFFu;
++	if (donor == 0u)
++	{
++		return 0u;
++	}
 +	bool donorWest = (paint.z & 1u) != 0u, openEnd = (paint.z & 2u) != 0u;
 +	// (Whether the wall still stands as it was found, in any frame of its animation, the tiles' paint numbers say: a
 +	// wall's rubble has none. See encodeTiles.)
@@ -37829,7 +37874,7 @@ index 000000000..eb31633e5
 +		return 0u;
 +	}
 +	int column = part == 1 ? (donorWest ? 15 - hit.voxel.y : hit.voxel.y) : (donorWest ? hit.voxel.x : 15 - hit.voxel.x);
-+	int row = int(paint.y) * 1024 + (donorWest ? 256 : 640) + hit.voxel.z * 16;
++	int row = int(donor) * 1024 + (donorWest ? 256 : 640) + hit.voxel.z * 16;
 +	const int Nearby[7] = int[7](0, -1, 1, -2, 2, -3, 3);
 +	for (int which = 0; which < 7; ++which)
 +	{
@@ -37840,13 +37885,19 @@ index 000000000..eb31633e5
 +#ifdef RELIEF
 +			if (color != 0u)
 +			{
-+				reliefPaintedBase = int(paint.y) * 1024 + (donorWest ? 256 : 640);
++				reliefPaintedBase = int(donor) * 1024 + (donorWest ? 256 : 640);
 +				reliefPaintedAt = ivec2(along, hit.voxel.z);
 +				reliefPaintedTurn = (part == 1) == donorWest ? -1 : 1;
 +				reliefPaintedAxis = part == 1 ? 1 : 0;
 +			}
 +#endif
-+			if (color != 0u) return color;
++			if (color != 0u)
++			{
++				paintedDonor = donor;
++				paintedDonorWest = donorWest;
++				paintedAlong = along;
++				return color;
++			}
 +		}
 +	}
 +	return 0u;
@@ -37897,7 +37948,7 @@ index 000000000..eb31633e5
 +		}
 +		uint shown = mirroredColor(asWall, wallTile, axis, false, nextFrame);
 +		if (shown == 0u) shown = own;
-+		uint painted = wallPaintColor(asWall, wallTile, wallParts, shown);
++		uint painted = wallPaintColor(asWall, wallTile, wallParts, shown, nextFrame);
 +		return painted != 0u ? painted : shown;
 +	}
 +	return 0u;
@@ -38109,7 +38160,7 @@ index 000000000..eb31633e5
 +		look.from = shownColor != 0u ? 2 : 1;
 +		if (shownColor == 0u) shownColor = hit.axis == 0 ? texelFetch(uModelSides, int(model) * 1024 + 256 + voxel.z * 16 + voxel.y).r
 +			: texelFetch(uModelSides, int(model) * 1024 + 640 + voxel.z * 16 + voxel.x).r;
-+		uint painted = wallPaintColor(hit, hitTile, parts, shownColor);
++		uint painted = wallPaintColor(hit, hitTile, parts, shownColor, look.nextFrame);
 +		if (painted != 0u)
 +		{
 +			look.from = 4;
@@ -38322,7 +38373,15 @@ index 000000000..eb31633e5
 +		{
 +			// (a liquid screen: a wall's shown face, the east of a west wall's, the south of a north wall's, where its own
 +			// colour is one of the screen's groups; its back, in a plain wall's paint, never is)
-+			onScreen = (((info.x >> 16) >> (baseColor >> 4)) & 1u) != 0u;
++			onScreen = screenShows(model, info, baseColor, voxel);
++			onPond = onScreen;
++		}
++		else if (uLiquidScreens != 0 && look.from == 4 && !hit.ghost && (texelFetch(uModelInfo, int(paintedDonor)).x >> 16) != 0u)
++		{
++			// (a wall's hidden face in a liquid screen's show across the room: it ripples and mirrors as the screen does, where
++			// the show is; GitHub issue #272)
++			onScreen = screenShows(paintedDonor, texelFetch(uModelInfo, int(paintedDonor)), baseColor,
++				paintedDonorWest ? ivec3(0, paintedAlong, voxel.z) : ivec3(paintedAlong, 0, voxel.z));
 +			onPond = onScreen;
 +		}
 +#ifdef RELIEF
@@ -74766,10 +74825,10 @@ index 000000000..0d276c248
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..316e9d73f
+index 000000000..18ace613f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2284 @@
+@@ -0,0 +1,2288 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -74970,6 +75029,8 @@ index 000000000..316e9d73f
 +		bool wayThrough;         // a wall one goes through: a door, or a wall the game lets one walk through (a curtain); a hidden face never borrows its look (see mirroredColor)
 +		bool water;              // a floor of the mod's water (RuleFirstPerson::isWater: TFTD's sea): its top is drawn as waves (see waterColor)
 +		Uint16 stillWater;       // a floor with still water on it (RuleFirstPerson::getStillWater: a pond, a swamp): the palette's colour groups, a bit each, whose pixels on its top are water and mirror; on a wall, a liquid screen's on its shown face (RuleFirstPerson::isLiquidScreen); 0 for none
++		Uint16 screen[24];        // a liquid screen's show on its shown face (see liquidScreenFace): [z], bit along the wall (y on a west wall, x on a north wall): the pixels its animation changes, colour group or not; all 0 on other models
++		bool screenWest;          // ... on a west wall's face, along y (else a north wall's, along x)
 +		Uint8 liquidHeight;       // a floor the art draws as a box of liquid (XPiratez's sewer sludge, see liquidHeightOf): its surface's height in voxels; 0 for none
 +		bool artFill;             // a floor or wall whose voxels leave out most of its art (a catwalk's grating, a fence: see sparseArt)
 +		bool openingGlass;        // glass filled into an opening of the game's shape (lookOnly bits, see fillPaneOpenings): a round going through breaks it (see breakGlassAt)
@@ -76030,6 +76091,8 @@ index 000000000..316e9d73f
 +		bool openEnd;            // the wall's line ends at its north (a west wall) or west (a north wall) end, a corner: that end is repainted too
 +		Uint8 kind;              // 1 a building's outer wall (Each side), 2 a wall between two of its rooms (All rooms)
 +		Uint8 paintGroup;        // only the wall's voxels of this colour group, the paint of its own side, take the donor's colours; WallPaintWhole: all of them
++		int donorTile = -1;      // a display straight across the room lends its show (see findWallPaints): its tile, whose frame the paint follows; -1 a still donor
++		Uint8 donorPart = 0;     // ... and its part there
 +	};
 +	std::vector<WallPaint> _wallPaints; // the walls whose hidden face takes another paint
 +	std::vector<Uint16> _wallPaintOf;   // per tile, two (its west wall, its north wall): 1 + the wall's index in _wallPaints, 0 none
@@ -76121,7 +76184,7 @@ index 000000000..316e9d73f
 +	/// Setting "Wall paint": finds, for each wall's face the iso art never shows, the side it faces and the wall that lends it that side's paint.
 +	void findWallPaints();
 +	/// Setting "Wall paint": the colour a wall's face the iso art never shows takes from the side it faces (0: its own).
-+	Uint8 wallPaintColor(const Hit &hit, const TileView &tileView, Uint8 ownColor) const;
++	Uint8 wallPaintColor(const Hit &hit, const TileView &tileView, Uint8 ownColor, bool nextFrame) const;
 +	/// A floor's side at the tile's edge under a wall standing on that edge: the wall's colour there (0: no wall).
 +	Uint8 floorSideUnderWall(const Hit &hit, bool fromLow, bool nextFrame) const;
 +	/// The colour of whatever is solid at a world voxel this frame (0 if nothing), of any tile part or only one.
@@ -79049,7 +79112,7 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..c592662a3
+index 000000000..f2ec2ca73
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
 @@ -0,0 +1,1132 @@
@@ -79381,7 +79444,7 @@ index 000000000..c592662a3
 +	}
 +	static std::vector<FirstPersonGpu::WallPaint> wallPaints;
 +	wallPaints.clear();
-+	for (const FirstPersonView::WallPaint &paint : view._wallPaints) wallPaints.push_back({ paint.wall, paint.donor, paint.donorWest, paint.openEnd, paint.kind, paint.paintGroup });
++	for (const FirstPersonView::WallPaint &paint : view._wallPaints) wallPaints.push_back({ paint.wall, paint.donor, paint.donorWest, paint.openEnd, paint.kind, paint.paintGroup, paint.donorTile, paint.donorPart });
 +	frame.wallPaint = Options::fpsWallPaint;
 +	frame.wallPaintOf = view._wallPaintOf.size() == tileCount * 2 ? view._wallPaintOf.data() : nullptr;
 +	frame.wallPaints = wallPaints.data();
@@ -81260,7 +81323,7 @@ index 000000000..1b2fd4e3b
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..b9a5bb86c
+index 000000000..546c98622
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 @@ -0,0 +1,2618 @@
@@ -82566,7 +82629,7 @@ index 000000000..b9a5bb86c
 +			if (!shownColor) shownColor = hit.axis == 0 ? model.east[voxelZ][voxelY] : model.south[voxelZ][voxelX];
 +			// Setting "Wall paint" (GitHub issue #111): a wall's face the art never shows in the paint of the
 +			// side it faces (from behind a house its outside paint, not its rooms').
-+			if (const Uint8 painted = wallPaintColor(hit, tileView, shownColor)) shownColor = painted;
++			if (const Uint8 painted = wallPaintColor(hit, tileView, shownColor, showNextFrame)) shownColor = painted;
 +		}
 +		else if (hit.axis >= 0 && hit.axis < 2)
 +		{
@@ -94920,10 +94983,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..6c1ef26cf
+index 000000000..dbc86b203
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,6791 @@
+@@ -0,0 +1,6927 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -95183,6 +95246,8 @@ index 000000000..6c1ef26cf
 +	model.wayThrough = false;
 +	model.water = false;
 +	model.stillWater = 0;
++	std::fill(model.screen, model.screen + 24, (Uint16)0);
++	model.screenWest = false;
 +	model.liquidHeight = 0;
 +	model.artFill = false;
 +	model.openingGlass = false;
@@ -95313,6 +95378,54 @@ index 000000000..6c1ef26cf
 +}
 +
 +/**
++ * Which pixels of a wall's art its animation changes, in any of its frames (a display's show): a flag per pixel of its first
++ * frame's sprite, row by row; empty for art that doesn't animate or has no sprite.
++ * @param mapData The wall's record.
++ * @param width Set to the sprite's width.
++ * @param height Set to its height.
++ * @param firstFrame Set to its first frame's sprite (null without one).
++ * @param movingGroups Set to the colour groups of the changing pixels, in any of the frames, a bit each.
++ * @return The flags.
++ */
++static std::vector<char> animatedPixels(const MapData *mapData, int &width, int &height, const Surface **firstFrame = nullptr, Uint16 *movingGroups = nullptr)
++{
++	SurfaceSet *art = mapData->getDataset() ? mapData->getDataset()->getSurfaceset() : nullptr;
++	const Surface *first = art ? art->getFrame(mapData->getSprite(0)) : nullptr;
++	if (firstFrame) *firstFrame = first;
++	if (movingGroups) *movingGroups = 0;
++	if (!first)
++	{
++		return {};
++	}
++	width = first->getWidth();
++	height = first->getHeight();
++	std::vector<const Surface*> frames;
++	for (int frame = 1; frame < 8; ++frame)
++	{
++		const Surface *other = art->getFrame(mapData->getSprite(frame));
++		if (other && other != first && other->getWidth() == width && other->getHeight() == height) frames.push_back(other);
++	}
++	std::vector<char> moving((size_t)width * height, 0);
++	bool any = false;
++	for (int y = 0; y < height; ++y)
++		for (int x = 0; x < width; ++x)
++		{
++			const Uint8 color = first->getPixel(x, y);
++			for (const Surface *other : frames)
++			{
++				const Uint8 otherColor = other->getPixel(x, y);
++				if (otherColor == color) continue;
++				moving[(size_t)y * width + x] = 1;
++				any = true;
++				if (movingGroups && otherColor) *movingGroups |= (Uint16)(1 << (otherColor >> 4));
++			}
++			if (movingGroups && color && moving[(size_t)y * width + x]) *movingGroups |= (Uint16)(1 << (color >> 4));
++		}
++	if (!any) moving.clear();
++	return moving;
++}
++
++/**
 + * The colour groups of a liquid screen (setting "Liquid screens", the mod's table `liquidScreens:`): those of the
 + * pixels of a wall's art that its animation changes, in any of its frames, less those of its still frame (a group is
 + * the frame's when DisplayFrameGroupShare of the pixels no frame changes are in it). The alien entertainment panels:
@@ -95322,45 +95435,81 @@ index 000000000..6c1ef26cf
 + */
 +static Uint16 screenGroups(const MapData *mapData)
 +{
-+	SurfaceSet *art = mapData->getDataset() ? mapData->getDataset()->getSurfaceset() : nullptr;
-+	const Surface *first = art ? art->getFrame(mapData->getSprite(0)) : nullptr;
-+	if (!first)
++	int width = 0, height = 0;
++	const Surface *first = nullptr;
++	Uint16 movingGroups = 0;
++	const std::vector<char> moving = animatedPixels(mapData, width, height, &first, &movingGroups);
++	if (!first || moving.empty())
 +	{
 +		return 0;
 +	}
-+	const int width = first->getWidth(), height = first->getHeight();
-+	std::vector<const Surface*> frames;
-+	for (int frame = 1; frame < 8; ++frame)
-+	{
-+		const Surface *other = art->getFrame(mapData->getSprite(frame));
-+		if (other && other != first && other->getWidth() == width && other->getHeight() == height) frames.push_back(other);
-+	}
-+	Uint16 movingGroups = 0;
 +	int stillCounts[16] = {}, still = 0;
 +	for (int y = 0; y < height; ++y)
 +		for (int x = 0; x < width; ++x)
 +		{
 +			const Uint8 color = first->getPixel(x, y);
-+			bool moving = false;
-+			for (const Surface *other : frames)
-+			{
-+				const Uint8 otherColor = other->getPixel(x, y);
-+				if (otherColor == color) continue;
-+				moving = true;
-+				if (otherColor) movingGroups |= (Uint16)(1 << (otherColor >> 4));
-+			}
-+			if (!color) continue;
-+			if (moving) movingGroups |= (Uint16)(1 << (color >> 4));
-+			else
-+			{
-+				++stillCounts[color >> 4];
-+				++still;
-+			}
++			if (!color || moving[y * width + x]) continue;
++			++stillCounts[color >> 4];
++			++still;
 +		}
 +	Uint16 stillGroups = 0;
 +	for (int group = 0; group < 16; ++group)
 +		if (still && stillCounts[group] >= DisplayFrameGroupShare * still) stillGroups |= (Uint16)(1 << group);
 +	return movingGroups & (Uint16)~stillGroups;
++}
++
++/**
++ * A liquid screen's show on its shown face (setting "Liquid screens"; a player, GitHub issue #272): each voxel of the face
++ * whose pixel the animation changes is the show (VoxelModel::screen), whatever its colour group. The blue panels' show has
++ * pinks and purples their still frame has too, and the groups alone (see screenGroups) left those flat and unmirrored
++ * ("blue panels seem to lose reflection on pink / purple pixels"). And the panel's end along the wall: its art has a strip
++ * of the frame's purple two pixels wide there, which the map hides under the next panel along the wall; in 3D it stood as a
++ * purple line between every two panels (the same player: "probably should be removed ... to mirror properly"). Its voxels on
++ * the face take the show beside them, in each frame.
++ * @param model The wall's model, its voxels coloured from this frame's art.
++ * @param mapData Its record.
++ * @param yOffset How many pixels higher than usual the map draws its sprite.
++ */
++static void liquidScreenFace(FirstPersonView::VoxelModel &model, const MapData *mapData, int yOffset)
++{
++	int width = 0, height = 0;
++	const std::vector<char> moving = animatedPixels(mapData, width, height);
++	if (moving.empty())
++	{
++		return;
++	}
++	const bool west = mapData->getObjectType() == O_WESTWALL;
++	model.screenWest = west;
++	for (int z = 0; z < Position::TileZ; ++z)
++	{
++		// The face's voxel at each place along the wall, the one the map's view meets first (a west wall's eastmost, a
++		// north wall's southmost), and whether its pixel is the show.
++		int depthOf[Position::TileXY];
++		for (int along = 0; along < Position::TileXY; ++along)
++		{
++			depthOf[along] = -1;
++			for (int depth = Position::TileXY - 1; depth >= 0 && depthOf[along] < 0; --depth)
++			{
++				if (model.color[z][west ? along : depth][west ? depth : along]) depthOf[along] = depth;
++			}
++			if (depthOf[along] < 0) continue;
++			const int x = west ? depthOf[along] : along, y = west ? along : depthOf[along];
++			const int spriteX = 16 + x - y, spriteY = 24 + (x + y) / 2 - z + yOffset;
++			if (spriteX >= 0 && spriteY >= 0 && spriteX < width && spriteY < height && moving[spriteY * width + spriteX]) model.screen[z] |= (Uint16)(1 << along);
++		}
++		// The end strip (a west wall's south end, a north wall's east end, the last two voxels): where it isn't the show and
++		// differs in colour group from the voxel beside it, it takes that voxel's colour (the show's, or the pedestal's below
++		// the screen), and is the show where that is.
++		for (int along = Position::TileXY - 2; along < Position::TileXY; ++along)
++		{
++			if (depthOf[along] < 0 || depthOf[along - 1] < 0 || ((model.screen[z] >> along) & 1)) continue;
++			const int x = west ? depthOf[along] : along, y = west ? along : depthOf[along];
++			const int fromX = west ? depthOf[along - 1] : along - 1, fromY = west ? along - 1 : depthOf[along - 1];
++			if ((model.color[z][y][x] >> 4) == (model.color[z][fromY][fromX] >> 4)) continue;
++			model.color[z][y][x] = model.color[z][fromY][fromX];
++			model.screen[z] |= (Uint16)(model.screen[z] >> (along - 1) & 1) << along;
++		}
++	}
 +}
 +
 +/**
@@ -97642,9 +97791,12 @@ index 000000000..6c1ef26cf
 + *   keep theirs). Doors keep theirs whole, and so do fences, ghosts, the walls of crafts and UFOs
 + *   (mirrored, see mirroredColor) and walls with no donor;
 + * - a display (a wall whose art animates: an alien base's entertainment panels, a computer's
-+ *   screen) lends none, and its back takes, whichever sides its faces look onto, the paint of the
-+ *   nearest plain wall made of the display's own frame (see DisplayFrameMatch): the base's grey
-+ *   wall, not the cave's rock. A paint holds in every frame of the wall's animation (see showsWall).
++ *   screen) lends no paint to the walls round it (a copy of one of its frames stood still there),
++ *   only its show, as it plays, to a wall's hidden face straight across the room it looks into (the
++ *   panels line their room all round: GitHub issue #272); and its back takes, whichever sides its
++ *   faces look onto, the paint of the nearest plain wall made of the display's own frame (see
++ *   DisplayFrameMatch): the base's grey wall, not the cave's rock. A paint holds in every frame of
++ *   the wall's animation (see showsWall).
 + * Coordinates are tiles. A wall blown away later leaves its rubble as the art has it (see
 + * wallPaintColor), and the rest keep theirs: the regions stay as they were found (a saved battle
 + * loaded finds them anew, from the map as it is then: a room blown open is the outdoors then).
@@ -97964,14 +98116,45 @@ index 000000000..6c1ef26cf
 +		return best;
 +	};
 +
++	// The display straight across the room a wall's hidden face looks into (a player, GitHub issue #272: the alien
++	// entertainment panels lining their room, "so looking on either end looks identical"): going from the hidden face across
++	// that room, the first wall of the same kind (west or north) met, if it is a display whose shown face looks into the
++	// room. Its show is lent in whichever frame the display shows (see WallPaint::donorTile). -1 for none.
++	std::vector<int> wallAt(tileCount * 2, -1);
++	for (int wall = 0; wall < (int)walls.size(); ++wall) wallAt[walls[wall].tile * 2 + walls[wall].part - O_WESTWALL] = wall;
++	auto displayAcross = [&](const WallSide &to)
++	{
++		const int room = region[to.hiddenTile];
++		const int x = to.hiddenTile % mapSizeX, y = (to.hiddenTile / mapSizeX) % mapSizeY, z = to.hiddenTile / tilesPerLevel;
++		const bool west = to.part == O_WESTWALL;
++		for (int step = 0; ; ++step)
++		{
++			const int atX = west ? x - step : x, atY = west ? y : y - step;
++			if (atX < 0 || atY < 0) return -1;
++			const int at = indexOf(atX, atY, z);
++			if (region[at] != room) return -1;
++			const int wall = wallAt[at * 2 + to.part - O_WESTWALL];
++			if (wall >= 0) return wallKind(walls[wall].data) != 0 && isDisplay(walls[wall].data) ? wall : -1;
++			if (walled(atX, atY, z, west ? -1 : 0, west ? 0 : -1)) return -1; // (a big object's wall, a craft's)
++		}
++	};
++
 +	// Each wall whose two faces look onto different sides, and each display: its donor, and the paint of its own side.
-+	int kept = 0, outerCount = 0, betweenCount = 0, displayCount = 0;
++	int kept = 0, outerCount = 0, betweenCount = 0, displayCount = 0, acrossCount = 0;
 +	for (const WallSide &side : walls)
 +	{
 +		if (!wallKind(side.data) || side.hiddenTile < 0) continue;
 +		int donor = -1, reference = -1; // the wall lending its paint; a plain wall on this wall's own side, for its paint
 +		Uint8 kind = 0;
-+		if (wallKind(side.data) != 3 && isDisplay(side.data))
++		const int across = !isDisplay(side.data) ? displayAcross(side) : -1;
++		if (across >= 0)
++		{
++			// Across the room from a display: its show, as the display shows it (a flat wall's face is painted with it: the
++			// panel's lip stays the panel's own; a wall with holes in its art or a window, on its own paint's voxels only).
++			kind = side.shownIn != side.hiddenIn ? WallPaintEachSide : WallPaintAllRooms;
++			donor = across;
++		}
++		else if (wallKind(side.data) != 3 && isDisplay(side.data))
 +		{
 +			// A display's back: a plain wall's paint, whichever sides its two faces look onto (a ring of the alien base's
 +			// panels has the show inside and out; see displayDonor).
@@ -98000,7 +98183,7 @@ index 000000000..6c1ef26cf
 +			reference = nearest(side, { listOf(partitionsOfRoom, region[side.tile]) });
 +		}
 +		if (!kind) continue;
-+		if (donor < 0 || walls[donor].data == side.data || (reference < 0 && wallKind(side.data) == 3) || _wallPaints.size() >= 0xFFFF)
++		if (donor < 0 || walls[donor].data == side.data || (reference < 0 && wallKind(side.data) == 3 && across < 0) || _wallPaints.size() >= 0xFFFF)
 +		{
 +			++kept;
 +			continue;
@@ -98028,12 +98211,19 @@ index 000000000..6c1ef26cf
 +		const Uint8 paintGroup = wallKind(side.data) != 3 ? WallPaintWhole : (Uint8)(std::max_element(groupCounts, groupCounts + 16) - groupCounts);
 +		_wallPaints.push_back({ getModel(side.data, -1, false), getModel(walls[donor].data, -1, false), walls[donor].part == O_WESTWALL, openEnd, kind, paintGroup });
 +		_wallPaintOf[side.tile * 2 + side.part - O_WESTWALL] = (Uint16)_wallPaints.size();
-+		if (wallKind(side.data) != 3 && isDisplay(side.data)) ++displayCount;
++		if (across >= 0)
++		{
++			_wallPaints.back().donorTile = walls[donor].tile;
++			_wallPaints.back().donorPart = (Uint8)walls[donor].part;
++			++acrossCount;
++		}
++		else if (wallKind(side.data) != 3 && isDisplay(side.data)) ++displayCount;
 +		else if (kind == 1) ++outerCount;
 +		else ++betweenCount;
 +	}
 +	Log(LOG_INFO) << "OpenXcom3D: wall paint: " << buildingCount << " buildings, " << outerCount << " outer walls and " << betweenCount
-+		<< " walls between rooms take the paint of the side they face, " << displayCount << " displays' backs a plain wall's (" << kept
++		<< " walls between rooms take the paint of the side they face, " << displayCount << " displays' backs a plain wall's, " << acrossCount
++		<< " walls across a room from a display its show (" << kept
 +		<< " keep theirs), found in " << SDL_GetTicks() - startTick << " ms";
 +}
 +
@@ -98052,7 +98242,7 @@ index 000000000..6c1ef26cf
 + * @param ownColor The colour the face shows as the art has it.
 + * @return The colour; 0 to keep its own.
 + */
-+Uint8 FirstPersonView::wallPaintColor(const Hit &hit, const TileView &tileView, Uint8 ownColor) const
++Uint8 FirstPersonView::wallPaintColor(const Hit &hit, const TileView &tileView, Uint8 ownColor, bool nextFrame) const
 +{
 +	if (Options::fpsWallPaint <= WallPaintArt || (hit.part != O_WESTWALL && hit.part != O_NORTHWALL) || hit.ghost || !ownColor
 +		|| hit.axis < 0 || hit.axis > 1 || _wallPaintOf.empty())
@@ -98068,7 +98258,7 @@ index 000000000..6c1ef26cf
 +		{
 +			Hit asOther = hit;
 +			asOther.part = other;
-+			return wallPaintColor(asOther, tileView, ownColor);
++			return wallPaintColor(asOther, tileView, ownColor, nextFrame);
 +		}
 +	}
 +	const Uint16 paintIndex = _wallPaintOf[hit.tile * 2 + hit.part - O_WESTWALL];
@@ -98088,8 +98278,16 @@ index 000000000..6c1ef26cf
 +	}
 +	// The donor's column: seen from the west a west wall has north on the left, seen from the north
 +	// a north wall east; the donor's shown face, seen from the east (south), south (west).
++	const VoxelModel *donor = paint.donor;
++	if (paint.donorTile >= 0)
++	{
++		// (a display's show across the room: the frame it shows now; none once it is gone)
++		const TileView &donorView = _tileViews[paint.donorTile];
++		donor = nextFrame && donorView.next[paint.donorPart] ? donorView.next[paint.donorPart] : donorView.part[paint.donorPart];
++		if (!showsWall(donor, paint.donor)) return 0;
++	}
 +	const int column = hit.part == O_WESTWALL ? (paint.donorWest ? 15 - hit.voxel[1] : hit.voxel[1]) : (paint.donorWest ? hit.voxel[0] : 15 - hit.voxel[0]);
-+	const Uint8 *row = paint.donorWest ? paint.donor->east[hit.voxel[2]] : paint.donor->south[hit.voxel[2]];
++	const Uint8 *row = paint.donorWest ? donor->east[hit.voxel[2]] : donor->south[hit.voxel[2]];
 +	static const int Nearby[] = { 0, -1, 1, -2, 2, -3, 3 };
 +	for (const int offset : Nearby)
 +	{
@@ -98154,7 +98352,7 @@ index 000000000..6c1ef26cf
 +		}
 +		Uint8 shown = mirroredColor(asWall, axis, false, nextFrame);
 +		if (!shown) shown = own;
-+		const Uint8 painted = wallPaintColor(asWall, wallView, shown);
++		const Uint8 painted = wallPaintColor(asWall, wallView, shown, nextFrame);
 +		return painted ? painted : shown;
 +	}
 +	return 0;
@@ -99170,6 +99368,7 @@ index 000000000..6c1ef26cf
 +	{
 +		model.stillWater = firstFrame ? firstFrame->stillWater : screenGroups(mapData);
 +		if (model.stillWater) _anyGlass = true; // (a model that mirrors: the card's program with the reflections is wanted)
++		if (model.stillWater) liquidScreenFace(model, mapData, yOffset);
 +	}
 +	// An object the art draws as a block of crops though the game gives it only a few voxels
 +	// (X-Com Files' wheat: see cropBlockOf): the block is a ghost model of its own (see getModel).

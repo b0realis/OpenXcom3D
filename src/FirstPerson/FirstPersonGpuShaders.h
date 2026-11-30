@@ -1537,7 +1537,23 @@ uint mirroredColor(Hit hit, int hitTile, int axis, bool skinOnly, bool nextFrame
 	return 0u;
 }
 
-uint wallPaintColor(Hit hit, int hitTile, uint parts[4], uint ownColor)
+// What wallPaintColor last painted from (setting "Liquid screens": a hidden face in a display's show across the room
+// ripples and mirrors where the show is, see shadeHit): the donor's model, whether a west wall, the column of its face.
+uint paintedDonor;
+bool paintedDonorWest;
+int paintedAlong;
+
+/**
+ * A liquid screen's show at a voxel (setting "Liquid screens"): a pixel its animation changes (mask plane 1 on its voxels
+ * that aren't glass, see VoxelModel::screen: the blue panels' pinks and purples too, GitHub issue #272), or one in the
+ * show's colour groups.
+ */
+bool screenShows(uint model, uvec4 info, uint color, ivec3 voxel)
+{
+	return ((modelRow(model, 1, voxel) >> uint(voxel.x)) & 1u) != 0u || (((info.x >> 16) >> (color >> 4)) & 1u) != 0u;
+}
+
+uint wallPaintColor(Hit hit, int hitTile, uint parts[4], uint ownColor, bool nextFrame)
 {
 	if (uWallPaint <= 0 || (hit.part != 1 && hit.part != 2) || hit.ghost || ownColor == 0u || hit.axis < 0 || hit.axis > 1)
 	{
@@ -1560,8 +1576,14 @@ uint wallPaintColor(Hit hit, int hitTile, uint parts[4], uint ownColor)
 	{
 		return 0u;
 	}
-	// The paint: the wall's model, the donor's, donorWest | openEnd << 1 | kind << 8 | paintGroup << 16, the wall's min x | min y << 8.
+	// The paint: the wall's model, the donor's (a display's show across the room: the frame it shows now | the next << 16,
+	// 0 once it is gone), donorWest | openEnd << 1 | kind << 8 | paintGroup << 16, the wall's min x | min y << 8.
 	uvec4 paint = texelFetch(uWallPaints, int(paintIndex) - 1);
+	uint donor = nextFrame && (paint.y >> 16) != 0u ? paint.y >> 16 : paint.y & 0xFFFFu;
+	if (donor == 0u)
+	{
+		return 0u;
+	}
 	bool donorWest = (paint.z & 1u) != 0u, openEnd = (paint.z & 2u) != 0u;
 	// (Whether the wall still stands as it was found, in any frame of its animation, the tiles' paint numbers say: a
 	// wall's rubble has none. See encodeTiles.)
@@ -1576,7 +1598,7 @@ uint wallPaintColor(Hit hit, int hitTile, uint parts[4], uint ownColor)
 		return 0u;
 	}
 	int column = part == 1 ? (donorWest ? 15 - hit.voxel.y : hit.voxel.y) : (donorWest ? hit.voxel.x : 15 - hit.voxel.x);
-	int row = int(paint.y) * 1024 + (donorWest ? 256 : 640) + hit.voxel.z * 16;
+	int row = int(donor) * 1024 + (donorWest ? 256 : 640) + hit.voxel.z * 16;
 	const int Nearby[7] = int[7](0, -1, 1, -2, 2, -3, 3);
 	for (int which = 0; which < 7; ++which)
 	{
@@ -1587,13 +1609,19 @@ uint wallPaintColor(Hit hit, int hitTile, uint parts[4], uint ownColor)
 #ifdef RELIEF
 			if (color != 0u)
 			{
-				reliefPaintedBase = int(paint.y) * 1024 + (donorWest ? 256 : 640);
+				reliefPaintedBase = int(donor) * 1024 + (donorWest ? 256 : 640);
 				reliefPaintedAt = ivec2(along, hit.voxel.z);
 				reliefPaintedTurn = (part == 1) == donorWest ? -1 : 1;
 				reliefPaintedAxis = part == 1 ? 1 : 0;
 			}
 #endif
-			if (color != 0u) return color;
+			if (color != 0u)
+			{
+				paintedDonor = donor;
+				paintedDonorWest = donorWest;
+				paintedAlong = along;
+				return color;
+			}
 		}
 	}
 	return 0u;
@@ -1644,7 +1672,7 @@ uint floorSideUnderWall(Hit hit, int hitTile, bool fromLow, bool nextFrame)
 		}
 		uint shown = mirroredColor(asWall, wallTile, axis, false, nextFrame);
 		if (shown == 0u) shown = own;
-		uint painted = wallPaintColor(asWall, wallTile, wallParts, shown);
+		uint painted = wallPaintColor(asWall, wallTile, wallParts, shown, nextFrame);
 		return painted != 0u ? painted : shown;
 	}
 	return 0u;
@@ -1856,7 +1884,7 @@ FaceLook faceLook(inout Hit hit, int hitTile, uint parts[4], uint nextParts[4], 
 		look.from = shownColor != 0u ? 2 : 1;
 		if (shownColor == 0u) shownColor = hit.axis == 0 ? texelFetch(uModelSides, int(model) * 1024 + 256 + voxel.z * 16 + voxel.y).r
 			: texelFetch(uModelSides, int(model) * 1024 + 640 + voxel.z * 16 + voxel.x).r;
-		uint painted = wallPaintColor(hit, hitTile, parts, shownColor);
+		uint painted = wallPaintColor(hit, hitTile, parts, shownColor, look.nextFrame);
 		if (painted != 0u)
 		{
 			look.from = 4;
@@ -2069,7 +2097,15 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 		{
 			// (a liquid screen: a wall's shown face, the east of a west wall's, the south of a north wall's, where its own
 			// colour is one of the screen's groups; its back, in a plain wall's paint, never is)
-			onScreen = (((info.x >> 16) >> (baseColor >> 4)) & 1u) != 0u;
+			onScreen = screenShows(model, info, baseColor, voxel);
+			onPond = onScreen;
+		}
+		else if (uLiquidScreens != 0 && look.from == 4 && !hit.ghost && (texelFetch(uModelInfo, int(paintedDonor)).x >> 16) != 0u)
+		{
+			// (a wall's hidden face in a liquid screen's show across the room: it ripples and mirrors as the screen does, where
+			// the show is; GitHub issue #272)
+			onScreen = screenShows(paintedDonor, texelFetch(uModelInfo, int(paintedDonor)), baseColor,
+				paintedDonorWest ? ivec3(0, paintedAlong, voxel.z) : ivec3(paintedAlong, 0, voxel.z));
 			onPond = onScreen;
 		}
 #ifdef RELIEF

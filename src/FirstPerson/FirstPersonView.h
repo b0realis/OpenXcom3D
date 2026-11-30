@@ -198,6 +198,8 @@ public:
 		bool wayThrough;         // a wall one goes through: a door, or a wall the game lets one walk through (a curtain); a hidden face never borrows its look (see mirroredColor)
 		bool water;              // a floor of the mod's water (RuleFirstPerson::isWater: TFTD's sea): its top is drawn as waves (see waterColor)
 		Uint16 stillWater;       // a floor with still water on it (RuleFirstPerson::getStillWater: a pond, a swamp): the palette's colour groups, a bit each, whose pixels on its top are water and mirror; on a wall, a liquid screen's on its shown face (RuleFirstPerson::isLiquidScreen); 0 for none
+		Uint16 screen[24];        // a liquid screen's show on its shown face (see liquidScreenFace): [z], bit along the wall (y on a west wall, x on a north wall): the pixels its animation changes, colour group or not; all 0 on other models
+		bool screenWest;          // ... on a west wall's face, along y (else a north wall's, along x)
 		Uint8 liquidHeight;       // a floor the art draws as a box of liquid (XPiratez's sewer sludge, see liquidHeightOf): its surface's height in voxels; 0 for none
 		bool artFill;             // a floor or wall whose voxels leave out most of its art (a catwalk's grating, a fence: see sparseArt)
 		bool openingGlass;        // glass filled into an opening of the game's shape (lookOnly bits, see fillPaneOpenings): a round going through breaks it (see breakGlassAt)
@@ -1258,6 +1260,8 @@ private:
 		bool openEnd;            // the wall's line ends at its north (a west wall) or west (a north wall) end, a corner: that end is repainted too
 		Uint8 kind;              // 1 a building's outer wall (Each side), 2 a wall between two of its rooms (All rooms)
 		Uint8 paintGroup;        // only the wall's voxels of this colour group, the paint of its own side, take the donor's colours; WallPaintWhole: all of them
+		int donorTile = -1;      // a display straight across the room lends its show (see findWallPaints): its tile, whose frame the paint follows; -1 a still donor
+		Uint8 donorPart = 0;     // ... and its part there
 	};
 	std::vector<WallPaint> _wallPaints; // the walls whose hidden face takes another paint
 	std::vector<Uint16> _wallPaintOf;   // per tile, two (its west wall, its north wall): 1 + the wall's index in _wallPaints, 0 none
@@ -1349,7 +1353,7 @@ private:
 	/// Setting "Wall paint": finds, for each wall's face the iso art never shows, the side it faces and the wall that lends it that side's paint.
 	void findWallPaints();
 	/// Setting "Wall paint": the colour a wall's face the iso art never shows takes from the side it faces (0: its own).
-	Uint8 wallPaintColor(const Hit &hit, const TileView &tileView, Uint8 ownColor) const;
+	Uint8 wallPaintColor(const Hit &hit, const TileView &tileView, Uint8 ownColor, bool nextFrame) const;
 	/// A floor's side at the tile's edge under a wall standing on that edge: the wall's colour there (0: no wall).
 	Uint8 floorSideUnderWall(const Hit &hit, bool fromLow, bool nextFrame) const;
 	/// The colour of whatever is solid at a world voxel this frame (0 if nothing), of any tile part or only one.

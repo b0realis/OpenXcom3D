@@ -1481,6 +1481,17 @@ Uint32 FirstPersonGpu::State::modelId(const FirstPersonView::VoxelModel *model)
 	Uint16 *masks = &modelBits[(size_t)id * MaskRows * ModelMasks];
 	std::memcpy(masks, model->glass, MaskRows * 2);
 	std::memcpy(masks + MaskRows, model->lookOnly, MaskRows * 2);
+	// (On a liquid screen, plane 1 also has its show, on every voxel of its row through the wall that isn't glass: the
+	// shader reads plane 1 as look-only glass only where plane 0 has glass. See VoxelModel::screen and screenShows.)
+	for (int z = 0; z < 24; ++z)
+	{
+		if (!model->screen[z]) continue;
+		for (int y = 0; y < 16; ++y)
+		{
+			const Uint16 show = model->screenWest ? (((model->screen[z] >> y) & 1) ? 0xFFFF : 0) : model->screen[z];
+			masks[MaskRows + z * 16 + y] |= (Uint16)(show & ~model->glass[z][y]);
+		}
+	}
 	std::memcpy(masks + MaskRows * 2, model->clear, MaskRows * 2);
 	if (model->lit) std::memcpy(masks + MaskRows * 3, model->lit, MaskRows * 2);
 	else std::memset(masks + MaskRows * 3, 0, MaskRows * 2);
@@ -1675,7 +1686,17 @@ void FirstPersonGpu::State::sendWallPaints(const Frame &frame)
 		const WallPaint &paint = frame.wallPaints[index];
 		Uint32 *texel = &wallPaintTexels[(size_t)index * 4];
 		texel[0] = modelId(paint.wall);
-		texel[1] = modelId(paint.donor);
+		if (paint.donorTile >= 0)
+		{
+			// (a display's show across the room: the frame it shows now | the next << 16; 0 once it is gone)
+			const FirstPersonView::TileView &donorView = frame.tiles[paint.donorTile];
+			const FirstPersonView::VoxelModel *now = donorView.part[paint.donorPart], *later = donorView.next[paint.donorPart];
+			texel[1] = !FirstPersonView::showsWall(now, paint.donor) ? 0 : modelId(now) | (FirstPersonView::showsWall(later, paint.donor) ? modelId(later) << 16 : 0);
+		}
+		else
+		{
+			texel[1] = modelId(paint.donor);
+		}
 		texel[2] = (paint.donorWest ? 1 : 0) | (paint.openEnd ? 2 : 0) | (Uint32)paint.kind << 8 | (Uint32)paint.paintGroup << 16;
 		texel[3] = paint.wall->min[0] | (Uint32)paint.wall->min[1] << 8;
 	}
