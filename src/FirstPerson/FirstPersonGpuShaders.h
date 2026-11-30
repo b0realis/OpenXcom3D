@@ -1405,6 +1405,22 @@ uint colorOutsideMap(vec3 rayOrigin, vec3 rayDirection, float tExit, int exitAxi
 	return skyColor(rayDirection, pixelX, pixelY);
 }
 
+/**
+ * What a ray shows that leaves the map through its bottom: the earth's colour (the sky in space), and how far that is.
+ */
+uint colorUnderMap(vec3 rayOrigin, vec3 rayDirection, float endDistance, int pixelX, int pixelY, out float depth)
+{
+	if (uSky == SkySpace || uSky == SkyOrbit)
+	{
+		depth = Infinity;
+		return skyColor(rayDirection, pixelX, pixelY);
+	}
+	float bottomX = rayOrigin.x + rayDirection.x * endDistance, bottomY = rayOrigin.y + rayDirection.y * endDistance;
+	uint earth = uGroundModel != 0 ? modelColor(uint(uGroundModel), ivec3(int(floor(bottomX)) & 15, int(floor(bottomY)) & 15, 0)) : 0u;
+	depth = endDistance;
+	return earth != 0u ? shadeColor(earth, min(12 - int(earth & 15u), 6 + int(dither(pixelX, pixelY)))) : scene(SceneUnexplored);
+}
+
 // A steady UFO model's open faces at a voxel (VoxelModel::exposed), 0 on any other model.
 uint exposedAt(uvec4 info, ivec3 voxel)
 {
@@ -1754,6 +1770,185 @@ float reliefStep(uint own, uint beside)
 }
 
 #endif
+/**
+ * What a face shows where a ray met it, as the map's art has it there, before the light: shadeHit's colour, and what a
+ * mirror shows of the face (setting "Reflections", see mirrorSeen). An animated part's frame being shown, and on a face the
+ * iso art never shows, the face's own picture: an underside's, the part's side picture, a craft's mirrored half, a wall's
+ * paint, the wall's colour on a floor's edge under it. (A mirror showed the voxel's bare colour and the frame before: a
+ * player, GitHub issue #271, "texture applied to said side isn't always respected", the screens "desynced slightly".)
+ * hit.emissive follows the frame shown.
+ */
+struct FaceLook
+{
+	uint color;            // the colour shown
+	bool nextFrame;        // an animated part's next frame is the one shown (see uAnimationBlend)
+	uint model;            // the model the face is of: the frame shown, or the part's ghost (0: no part's, a swinging door)
+	uint shown;            // the face's own picture's colour there (0: the part's own colour shows)
+	bool ownAllRound;      // a steady UFO's voxel that shows its own colour on every face
+	bool sidePicture;      // shown is the part's side picture
+	int rockCeilingMiddle; // an underside under rock: its pattern's middle shade (-1: none)
+	int from;              // where shown came from, for the relief: 1 the side picture, 2 a craft's mirrored half, 3 its skin, 4 a wall's paint (-1: none of those)
+};
+
+FaceLook faceLook(inout Hit hit, int hitTile, uint parts[4], uint nextParts[4], uint emissiveBits, vec3 rayOrigin, vec3 rayDirection, int pixelX, int pixelY)
+{
+	int tilesPerLevel = uSize.x * uSize.y;
+	FaceLook look;
+	look.color = hit.color;
+	look.model = 0u;
+	look.shown = 0u;
+	look.ownAllRound = false;
+	look.sidePicture = false;
+	look.rockCeilingMiddle = -1;
+	look.from = -1;
+	look.nextFrame = dither(pixelX + 2, pixelY + 1) < uAnimationBlend;
+	// (Where the voxel's colours in the two frames are far apart, it goes over whole at the step's middle: see AnimatedNearShades.)
+	if (hit.part >= 0 && !hit.ghost && parts[hit.part] != 0u && nextParts[hit.part] != 0u && (texelFetch(uModelInfo, int(nextParts[hit.part])).x & 32u) == 0u) // (32: VoxelModel::pulse)
+	{
+		uint nowColor = modelColor(parts[hit.part], hit.voxel), nextColor = modelColor(nextParts[hit.part], hit.voxel);
+		if (nowColor != 0u && nextColor != 0u && (((nowColor ^ nextColor) & 0xF0u) != 0u || abs(int(nowColor & 15u) - int(nextColor & 15u)) > AnimatedNearShades))
+		{
+			look.nextFrame = uAnimationBlend >= 0.5;
+		}
+	}
+	if (hit.part < 0 || parts[hit.part] == 0u)
+	{
+		return look;
+	}
+	uint part = parts[hit.part];
+	uint model = hit.ghost ? texelFetch(uModelInfo, int(part)).y : look.nextFrame && nextParts[hit.part] != 0u ? nextParts[hit.part] : part;
+	uvec4 info = texelFetch(uModelInfo, int(model));
+	ivec3 voxel = hit.voxel;
+	look.model = model;
+	if (!hit.ghost && model != part)
+	{
+		uint nextFrameColor = modelColor(model, voxel);
+		if (nextFrameColor != 0u)
+		{
+			look.color = nextFrameColor;
+			hit.emissive = ((emissiveBits >> uint(hit.part)) & 1u) != 0u && (nextFrameColor & 15u) <= 3u && voxel.z >= int(info.z & 0xFFu);
+		}
+	}
+	look.ownAllRound = (exposedAt(info, voxel) & 0x15u) != 0u;
+	// A face the iso art never shows: what its row shows from the side it does.
+	bool underside = hit.axis == 2 && rayDirection.z > 0.0;
+	bool undersideUnderRock = underside && underRock(rayOrigin.z + rayDirection.z * hit.t);
+	uint shownColor = underside ? undersideColor(model, voxel, undersideUnderRock, look.rockCeilingMiddle) : 0u;
+	if (shownColor != 0u && modelColor(model, ivec3(voxel.xy, 23)) != 0u && hitTile + tilesPerLevel < tilesPerLevel * uSize.z)
+	{
+		uvec4 above = texelFetch(uTiles, (hitTile + tilesPerLevel) * 4);
+		uint partsAbove[4] = uint[4](above.x & 0xFFFFu, above.x >> 16, above.y & 0xFFFFu, above.y >> 16);
+		for (int which = 0; which < 4; ++which)
+		{
+			uint partAbove = partsAbove[which];
+			if (partAbove != 0u && modelColor(partAbove, ivec3(voxel.xy, 0)) != 0u
+				&& texelFetch(uModelSides, int(partAbove) * 1024 + voxel.y * 16 + voxel.x).r != 0u)
+			{
+				shownColor = undersideColor(partAbove, voxel, undersideUnderRock, look.rockCeilingMiddle);
+				break;
+			}
+		}
+	}
+	if (hit.axis >= 0 && hit.axis < 2 && rayDirection[hit.axis] > 0.0)
+	{
+		shownColor = mirroredColor(hit, hitTile, hit.axis, false, look.nextFrame);
+		look.sidePicture = shownColor == 0u;
+		look.from = shownColor != 0u ? 2 : 1;
+		if (shownColor == 0u) shownColor = hit.axis == 0 ? texelFetch(uModelSides, int(model) * 1024 + 256 + voxel.z * 16 + voxel.y).r
+			: texelFetch(uModelSides, int(model) * 1024 + 640 + voxel.z * 16 + voxel.x).r;
+		uint painted = wallPaintColor(hit, hitTile, parts, shownColor);
+		if (painted != 0u)
+		{
+			look.from = 4;
+			shownColor = painted;
+			look.sidePicture = false;
+		}
+	}
+	else if (hit.axis >= 0 && hit.axis < 2)
+	{
+		shownColor = mirroredColor(hit, hitTile, 1 - hit.axis, true, look.nextFrame);
+		look.from = 3;
+	}
+	// A floor's side under a wall on the tile's edge: the wall's colour, as the map draws the wall down to the floor.
+	if (hit.part == 0 && hit.axis >= 0 && hit.axis < 2)
+	{
+		uint wallColor = floorSideUnderWall(hit, hitTile, rayDirection[hit.axis] > 0.0, look.nextFrame);
+		if (wallColor != 0u)
+		{
+			shownColor = wallColor;
+			look.sidePicture = false;
+		}
+	}
+	look.shown = shownColor;
+	if (shownColor != 0u && !look.ownAllRound) look.color = shownColor;
+	return look;
+}
+
+#ifdef REFLECTIONS
+/**
+ * What a mirror shows one way (setting "Reflections": the sea, still water, a liquid screen, window glass, metal): a ray from
+ * a point on it, and what that meets as the eye would see it there, a little darker with the way. A face in the colour it
+ * shows (see faceLook: the frame being shown, the face's own picture), in the game's light before the face; a glowing part as
+ * it glows, a UFO's light with its pulse (it was lit as any other part: the screens dim); a part without shape as the eye
+ * sees it, a console made from the art drawn solid (the mirrors passed all of them by: a player, GitHub issue #271, "some
+ * physical computers don't show up, and thus must be vampires"); past the map's edge what the view shows there, the rock
+ * over an underground map (it was always the sky: the issue's "stary sky where a rock roof should be"); and a unit
+ * standing before it all. Keeps the pixel's own full colour.
+ */
+vec3 mirrorSeen(vec3 from, vec3 direction, float reach, int pixelX, int pixelY)
+{
+	Hit met;
+	met.color = 0u; met.t = 0.0; met.axis = -1; met.part = -1; met.voxel = ivec3(0); met.glassT = 0.0; met.glassAxis = -1;
+	int metTile, metAxis;
+	float metDistance;
+	float ghostThreshold = uIsoTurned == 2 ? -1.0 : dither(pixelX, pixelY) / uGhostScale;
+	float solidGhostThreshold = uSeeThroughCrops != 0 && uIsoTurned != 2 ? dither(pixelX, pixelY) / SeeThroughCropOpacity : 0.0;
+	int metEnd = castRay(from, direction, reach, ghostThreshold, solidGhostThreshold, met, metTile, metDistance, metAxis);
+	vec3 seen;
+	float unitReach = reach;
+	if (metEnd == RAY_HIT)
+	{
+		uvec4 tileParts = texelFetch(uTiles, metTile * 4), tileNext = texelFetch(uTiles, metTile * 4 + 2);
+		uint parts[4] = uint[4](tileParts.x & 0xFFFFu, tileParts.x >> 16, tileParts.y & 0xFFFFu, tileParts.y >> 16);
+		uint nextParts[4] = uint[4](tileNext.x & 0xFFFFu, tileNext.x >> 16, tileNext.y & 0xFFFFu, tileNext.y >> 16);
+		uint color = faceLook(met, metTile, parts, nextParts, (tileLightTexel(metTile).x >> 16) & 0xFFu, from, direction, pixelX, pixelY).color;
+		// (the light before the face met, on the side it is seen from, as a face seen straight has it: at the face itself
+		// a room's far wall took the light of the tile behind it, the night outside)
+		vec3 before = from + direction * met.t;
+		if (met.axis >= 0) before[met.axis] -= sign(direction[met.axis]) * 1.5;
+		float metGlow;
+		float metShade = lightAt(before, metGlow) + distanceShade(met.t);
+		if (met.emissive)
+		{
+			int pulseKind = met.part >= 0 ? int(texelFetch(uModelInfo, int(parts[met.part])).z >> 24) : 0;
+			metShade = pulseKind != 0 ? uUfoPulse[(pulseKind - 1) * 16 + int((tileNext.z >> 8) & 15u)] : min(metShade, 0.5);
+		}
+		metShade = max(0.0, metShade + 1.5);
+		seen = mix(paletteRgb((color & 0xF0u) | uint(min(15, int(color & 15u) + int(metShade)))),
+			paletteRgb((color & 0xF0u) | uint(min(15, int(color & 15u) + int(metShade) + 1))), metShade - floor(metShade));
+		unitReach = met.t;
+	}
+	else
+	{
+		// (off the map, or beyond the reach: as the view has it past the map's edge; beyond the reach, the sky, or the rock)
+		bool wasSet = fullColorSet;
+		vec3 kept = fullColor;
+		fullColorSet = false;
+		float depth;
+		uint color = metEnd == RAY_SIDE || metEnd == RAY_TOP ? colorOutsideMap(from, direction, metDistance, metEnd == RAY_SIDE ? metAxis : 2, pixelX, pixelY, depth)
+			: metEnd == RAY_BOTTOM ? colorUnderMap(from, direction, metDistance, pixelX, pixelY, depth)
+			: uEnclosed != 0 ? colorOutsideMap(from, direction, metDistance, 2, pixelX, pixelY, depth) : skyColor(direction, pixelX, pixelY);
+		seen = fullColorSet ? fullColor : paletteRgb(color);
+		fullColorSet = wasSet;
+		fullColor = kept;
+	}
+	// (a unit standing before what the ray met: it is what the mirror shows there)
+	vec3 unitSeen;
+	if (mirrorUnit(from, direction, unitReach, unitSeen)) seen = unitSeen;
+	return seen;
+}
+#endif
+
 uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int pixelX, int pixelY)
 {
 #ifdef RELIEF
@@ -1815,96 +2010,29 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 		normal[hit.axis] = rayDirection[hit.axis] > 0.0 ? -1.0 : 1.0;
 		faceIndex = hit.axis * 2 + (normal[hit.axis] < 0.0 ? 1 : 0);
 	}
-	bool showNextFrame = dither(pixelX + 2, pixelY + 1) < uAnimationBlend;
-	// (Where the voxel's colours in the two frames are far apart, it goes over whole at the step's middle: see AnimatedNearShades.)
-	if (hit.part >= 0 && !hit.ghost && parts[hit.part] != 0u && nextParts[hit.part] != 0u && (texelFetch(uModelInfo, int(nextParts[hit.part])).x & 32u) == 0u) // (32: VoxelModel::pulse)
-	{
-		uint nowColor = modelColor(parts[hit.part], hit.voxel), nextColor = modelColor(nextParts[hit.part], hit.voxel);
-		if (nowColor != 0u && nextColor != 0u && (((nowColor ^ nextColor) & 0xF0u) != 0u || abs(int(nowColor & 15u) - int(nextColor & 15u)) > AnimatedNearShades))
-		{
-			showNextFrame = uAnimationBlend >= 0.5;
-		}
-	}
-	uint baseColor = hit.color;
+	FaceLook look = faceLook(hit, hitTile, parts, nextParts, emissiveBits, rayOrigin, rayDirection, pixelX, pixelY);
+	bool showNextFrame = look.nextFrame;
+	uint baseColor = look.color;
 	// (An animated part's other frame's colour here and how much of it is in the mix, for the full-colour picture: see below.)
 	uint fadeColor = 0u;
 	float fadeShare = 0.0;
-	bool sidePicture = false;
-	int rockCeilingMiddle = -1;
+	bool sidePicture = look.sidePicture;
+	int rockCeilingMiddle = look.rockCeilingMiddle;
 	float waveShade = 0.0;
 	bool onSea = false;
 	bool onPond = false; // (on still water: a pixel of a pond's, a swamp's or a paddy's face, see VoxelModel::stillWater)
 	bool onScreen = false; // (... and of a liquid screen's, still water standing on end: see screenMirror)
-	float hitHeight = rayOrigin.z + rayDirection.z * hit.t;
 	if (hit.part >= 0 && parts[hit.part] != 0u)
 	{
 		uint part = parts[hit.part];
-		uint model = hit.ghost ? texelFetch(uModelInfo, int(part)).y : showNextFrame && nextParts[hit.part] != 0u ? nextParts[hit.part] : part;
+		uint model = look.model;
 		uvec4 info = texelFetch(uModelInfo, int(model));
 		ivec3 voxel = hit.voxel;
-		if (!hit.ghost && model != part)
-		{
-			uint nextFrameColor = modelColor(model, voxel);
-			if (nextFrameColor != 0u)
-			{
-				baseColor = nextFrameColor;
-				hit.emissive = ((emissiveBits >> uint(hit.part)) & 1u) != 0u && (nextFrameColor & 15u) <= 3u && voxel.z >= int(info.z & 0xFFu);
-			}
-		}
-		bool ownColorAllRound = (exposedAt(info, voxel) & 0x15u) != 0u;
-		// A face the iso art never shows: what its row shows from the side it does.
-		bool underside = hit.axis == 2 && rayDirection.z > 0.0;
-		bool undersideUnderRock = underside && underRock(hitHeight);
-		uint shownColor = underside ? undersideColor(model, voxel, undersideUnderRock, rockCeilingMiddle) : 0u;
-		if (shownColor != 0u && modelColor(model, ivec3(voxel.xy, 23)) != 0u && hitTile + tilesPerLevel < tilesPerLevel * uSize.z)
-		{
-			uvec4 above = texelFetch(uTiles, (hitTile + tilesPerLevel) * 4);
-			uint partsAbove[4] = uint[4](above.x & 0xFFFFu, above.x >> 16, above.y & 0xFFFFu, above.y >> 16);
-			for (int which = 0; which < 4; ++which)
-			{
-				uint partAbove = partsAbove[which];
-				if (partAbove != 0u && modelColor(partAbove, ivec3(voxel.xy, 0)) != 0u
-					&& texelFetch(uModelSides, int(partAbove) * 1024 + voxel.y * 16 + voxel.x).r != 0u)
-				{
-					shownColor = undersideColor(partAbove, voxel, undersideUnderRock, rockCeilingMiddle);
-					break;
-				}
-			}
-		}
-		if (hit.axis >= 0 && hit.axis < 2 && rayDirection[hit.axis] > 0.0)
-		{
-			shownColor = mirroredColor(hit, hitTile, hit.axis, false, showNextFrame);
-			sidePicture = shownColor == 0u;
+		bool ownColorAllRound = look.ownAllRound;
+		uint shownColor = look.shown;
 #ifdef RELIEF
-			reliefFrom = shownColor != 0u ? 2 : 1;
+		reliefFrom = look.from;
 #endif
-			if (shownColor == 0u) shownColor = hit.axis == 0 ? texelFetch(uModelSides, int(model) * 1024 + 256 + voxel.z * 16 + voxel.y).r
-				: texelFetch(uModelSides, int(model) * 1024 + 640 + voxel.z * 16 + voxel.x).r;
-			uint painted = wallPaintColor(hit, hitTile, parts, shownColor);
-#ifdef RELIEF
-			if (painted != 0u) reliefFrom = 4;
-#endif
-			if (painted != 0u) shownColor = painted;
-			if (painted != 0u) sidePicture = false;
-		}
-		else if (hit.axis >= 0 && hit.axis < 2)
-		{
-			shownColor = mirroredColor(hit, hitTile, 1 - hit.axis, true, showNextFrame);
-#ifdef RELIEF
-			reliefFrom = 3;
-#endif
-		}
-		// A floor's side under a wall on the tile's edge: the wall's colour, as the map draws the wall down to the floor.
-		if (hit.part == 0 && hit.axis >= 0 && hit.axis < 2)
-		{
-			uint wallColor = floorSideUnderWall(hit, hitTile, rayDirection[hit.axis] > 0.0, showNextFrame);
-			if (wallColor != 0u)
-			{
-				shownColor = wallColor;
-				sidePicture = false;
-			}
-		}
-		if (shownColor != 0u && !ownColorAllRound) baseColor = shownColor;
 		// Setting "Smooth light", the full-colour picture: an animated part's two frames are mixed smoothly there, where
 		// the palette's picture shows the one or the other in a dot pattern (the owner, on a base full of animated
 		// parts: some of them "look bad ingame"). The other frame's colour on this face: the part's own
@@ -2279,26 +2407,7 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 #endif
 			if (onScreen) mirrored = screenMirror(rayDirection, normal, surfacePoint, hit.t, share);
 			else mirrored = seaMirror(rayDirection, surfacePoint.x, surfacePoint.y, hit.t, onPond ? PondSwell : 1.0, share);
-			Hit met;
-			int metTile, metAxis;
-			float metDistance;
-			vec3 seen;
-			float unitReach = min(uMaxDistance, 640.0);
-			if (castRay(surfacePoint, mirrored, unitReach, 2.0, 2.0, met, metTile, metDistance, metAxis) == RAY_HIT)
-			{
-				float metGlow;
-				float metShade = max(0.0, lightAt(surfacePoint + mirrored * met.t, metGlow) + distanceShade(met.t) + 1.5);
-				seen = mix(paletteRgb((met.color & 0xF0u) | uint(min(15, int(met.color & 15u) + int(metShade)))),
-					paletteRgb((met.color & 0xF0u) | uint(min(15, int(met.color & 15u) + int(metShade) + 1))), metShade - floor(metShade));
-				unitReach = met.t;
-			}
-			else
-			{
-				seen = skyRgbTowards(mirrored, pixelX, pixelY);
-			}
-			// (a unit standing before what the ray met: it is what the mirror shows there)
-			vec3 unitSeen;
-			if (mirrorUnit(surfacePoint, mirrored, unitReach, unitSeen)) seen = unitSeen;
+			vec3 seen = mirrorSeen(surfacePoint, mirrored, min(uMaxDistance, 640.0), pixelX, pixelY);
 #ifdef METAL
 			if (metalMirrors)
 			{
@@ -2880,18 +2989,7 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 	}
 	else if (rayEnd == RAY_BOTTOM)
 	{
-		if (uSky == SkySpace || uSky == SkyOrbit)
-		{
-			color = skyColor(rayDirection, blockColumn, blockRow);
-			distanceAlongRay = Infinity;
-		}
-		else
-		{
-			float bottomX = rayOrigin.x + rayDirection.x * endDistance, bottomY = rayOrigin.y + rayDirection.y * endDistance;
-			uint earth = uGroundModel != 0 ? modelColor(uint(uGroundModel), ivec3(int(floor(bottomX)) & 15, int(floor(bottomY)) & 15, 0)) : 0u;
-			color = earth != 0u ? shadeColor(earth, min(12 - int(earth & 15u), 6 + int(dither(blockColumn, blockRow)))) : scene(SceneUnexplored);
-			distanceAlongRay = endDistance;
-		}
+		color = colorUnderMap(rayOrigin, rayDirection, endDistance, blockColumn, blockRow, distanceAlongRay);
 	}
 	else
 	{
@@ -2930,32 +3028,7 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 			float glancing = 1.0 - abs(rayDirection[hit.glassAxis]);
 			float share = min(GlassMirrorMost, GlassMirror + (1.0 - GlassMirror) * glancing * glancing);
 			if (uGoggles == 0) fullColor = through * 0.85 + vec3(150.0, 180.0, 205.0) * 0.15;
-			Hit met;
-			int metTile, metAxis;
-			float metDistance;
-			vec3 seen;
-			float unitReach = min(uMaxDistance, 480.0);
-			if (castRay(pane + mirrored * 0.5, mirrored, unitReach, 2.0, 2.0, met, metTile, metDistance, metAxis) == RAY_HIT)
-			{
-				unitReach = met.t;
-				float metGlow;
-				// (the light before the face met, on the side it is seen from, as a face seen straight has it: at the face
-				// itself a room's far wall took the light of the tile behind it, the night outside)
-				vec3 before = pane + mirrored * met.t;
-				if (met.axis >= 0) before[met.axis] -= sign(mirrored[met.axis]) * 1.5;
-				float metShade = max(0.0, lightAt(before, metGlow) + distanceShade(met.t) + 1.5);
-				seen = mix(paletteRgb((met.color & 0xF0u) | uint(min(15, int(met.color & 15u) + int(metShade)))),
-					paletteRgb((met.color & 0xF0u) | uint(min(15, int(met.color & 15u) + int(metShade) + 1))), metShade - floor(metShade));
-			}
-			else
-			{
-				vec3 kept = fullColor;
-				seen = skyRgbTowards(mirrored, blockColumn, blockRow);
-				fullColor = kept;
-			}
-			// (a unit standing before what the ray met: it is what the pane shows there)
-			vec3 unitSeen;
-			if (mirrorUnit(pane + mirrored * 0.5, mirrored, unitReach, unitSeen)) seen = unitSeen;
+			vec3 seen = mirrorSeen(pane + mirrored * 0.5, mirrored, min(uMaxDistance, 480.0), blockColumn, blockRow);
 			fullColor = mix(fullColor, seen, share);
 			fullColorSet = true;
 		}

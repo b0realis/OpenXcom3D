@@ -124,7 +124,7 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 0000000..327ad81
+index 000000000..327ad812f
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
 @@ -0,0 +1,842 @@
@@ -972,7 +972,7 @@ index 0000000..327ad81
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 0000000..3d67095
+index 000000000..3d6709593
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
 @@ -0,0 +1,854 @@
@@ -1832,7 +1832,7 @@ index 0000000..3d67095
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 0000000..7726bab
+index 000000000..7726bab26
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
 @@ -0,0 +1,654 @@
@@ -19741,7 +19741,7 @@ zS5@`!3aHaZGtp45!Lxph$oiM+^CR%dVZh&K3*XTV@UN4gPwa!|{1W=Aba=<@`1p*z
 ih*j<5N1;eik|IX<zbW+g$UZrfr}=t{<U#TybpHoxAdk2J
 
 diff --git a/src/Battlescape/BattlescapeGame.cpp b/src/Battlescape/BattlescapeGame.cpp
-index b7e1111..09254d0 100644
+index b7e1111f3..09254d044 100644
 --- a/src/Battlescape/BattlescapeGame.cpp
 +++ b/src/Battlescape/BattlescapeGame.cpp
 @@ -59,6 +59,7 @@
@@ -19917,7 +19917,7 @@ index 1951ba749..45aa0e792 100644
  						{
  							iter = craftInv->erase(iter);
 diff --git a/src/Battlescape/BattlescapeState.cpp b/src/Battlescape/BattlescapeState.cpp
-index 7cd4941..63271c7 100644
+index 7cd494130..63271c77f 100644
 --- a/src/Battlescape/BattlescapeState.cpp
 +++ b/src/Battlescape/BattlescapeState.cpp
 @@ -22,6 +22,7 @@
@@ -23499,7 +23499,7 @@ index 849787736..4a810ad85 100644
  	void voxelCheckFlush();
  	/// Blows this tile up.
 diff --git a/src/Battlescape/UnitDieBState.cpp b/src/Battlescape/UnitDieBState.cpp
-index b353c8d..17a6da7 100644
+index b353c8db4..17a6da7d4 100644
 --- a/src/Battlescape/UnitDieBState.cpp
 +++ b/src/Battlescape/UnitDieBState.cpp
 @@ -28,11 +28,14 @@
@@ -23516,7 +23516,7 @@ index b353c8d..17a6da7 100644
 +#include "../FirstPerson/FirstPersonApi.h"
  #include "InfoboxState.h"
  #include "../Savegame/Node.h"
-
+ 
 @@ -47,10 +50,32 @@ namespace OpenXcom
   * @param noSound Whether to disable the death sound.
   */
@@ -23550,10 +23550,10 @@ index b353c8d..17a6da7 100644
 -	if (!_damageType->isDirect() || _unit->getStatus() == STATUS_UNCONSCIOUS)
 +	if (!_damageType->isDirect() || _unit->getStatus() == STATUS_UNCONSCIOUS || _quick)
  	{
-
+ 
  		/********************************************************
 @@ -67,6 +92,7 @@ UnitDieBState::UnitDieBState(BattlescapeGame *parent, BattleUnit *unit, const Ru
-
+ 
  
  		_unit->instaFalling();
 +		FirstPerson::startAirFall(_unit); // (OpenXcom3D: its fall from the air is timed from here, see FirstPerson::noteAirFall)
@@ -23561,7 +23561,7 @@ index b353c8d..17a6da7 100644
  		{
  			convertUnitToCorpse();
 @@ -115,6 +141,12 @@ UnitDieBState::~UnitDieBState()
-
+ 
  void UnitDieBState::init()
  {
 +	if (std::getenv("OXC3D_COMBAT_TRACE"))
@@ -23587,7 +23587,7 @@ index b353c8d..17a6da7 100644
  	{
  		_unit->startFalling();
 +		FirstPerson::startAirFall(_unit); // (OpenXcom3D: its fall from the air is timed from here, see FirstPerson::noteAirFall)
-
+ 
  		if (!_noSound)
  		{
 @@ -235,8 +268,8 @@ void UnitDieBState::think()
@@ -24277,7 +24277,7 @@ index bc5f08f46..bae8ae655 100644
  	if ((!_unit->getVisible() && !_parent->getSave()->getDebugMode()) || !_parent->getMap()->getCamera()->isOnScreen(_unit->getPosition(), true, size, false)) return;
  
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 839f803..53340f3 100644
+index 839f80345..53340f307 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -441,10 +441,63 @@ set ( rapidyaml_src
@@ -24427,7 +24427,7 @@ index bea3b31f0..2c7eb8682 100644
  	}
  #endif
 diff --git a/src/Engine/Game.cpp b/src/Engine/Game.cpp
-index f353397..791e373 100644
+index f3533971d..791e373c2 100644
 --- a/src/Engine/Game.cpp
 +++ b/src/Engine/Game.cpp
 @@ -17,6 +17,7 @@
@@ -24554,7 +24554,7 @@ index f353397..791e373 100644
  {
  	// Hard-learned lesson: there's a billion+ situations, where this causes a corrupted save and subsequent crashes. It's not worth it!
 diff --git a/src/Engine/Game.h b/src/Engine/Game.h
-index 9900ba3..81c939c 100644
+index 9900ba326..81c939ca6 100644
 --- a/src/Engine/Game.h
 +++ b/src/Engine/Game.h
 @@ -58,15 +58,25 @@ private:
@@ -24840,7 +24840,7 @@ index e11f89dde..5658639bc 100644
  		}
  		else if (size_a < size_b)
 diff --git a/src/Engine/Sound.cpp b/src/Engine/Sound.cpp
-index e2d38c7..435dcb2 100644
+index e2d38c7df..435dcb233 100644
 --- a/src/Engine/Sound.cpp
 +++ b/src/Engine/Sound.cpp
 @@ -17,6 +17,8 @@
@@ -24897,7 +24897,7 @@ index e2d38c7..435dcb2 100644
 +		Log(LOG_INFO) << "OpenXcom3D combat: sound skipped muted=" << Options::mute << " sample=" << (_sound != nullptr);
 +	}
  }
-
+ 
  /**
 diff --git a/src/Engine/Sound.h b/src/Engine/Sound.h
 index 57d80d5af..b64d9dabb 100644
@@ -24916,7 +24916,7 @@ index 57d80d5af..b64d9dabb 100644
  	static void stop();
  	/// Plays the sound repeatedly.
 diff --git a/src/Engine/State.cpp b/src/Engine/State.cpp
-index fb85c53..4dd99de 100644
+index fb85c53a3..4dd99dea0 100644
 --- a/src/Engine/State.cpp
 +++ b/src/Engine/State.cpp
 @@ -167,6 +167,14 @@ void State::preAdd(Surface *surface)
@@ -24935,7 +24935,7 @@ index fb85c53..4dd99de 100644
  {
  	// Set palette
 diff --git a/src/Engine/State.h b/src/Engine/State.h
-index 97e6bd4..aa091aa 100644
+index 97e6bd495..aa091aafa 100644
 --- a/src/Engine/State.h
 +++ b/src/Engine/State.h
 @@ -26,6 +26,7 @@ namespace OpenXcom
@@ -24989,7 +24989,7 @@ index c107c89d3..3ffe1f1fc 100644
  #endif
 diff --git a/src/FirstPerson/ControllerKeyboardState.cpp b/src/FirstPerson/ControllerKeyboardState.cpp
 new file mode 100644
-index 0000000..7b13c64
+index 000000000..7b13c64e2
 --- /dev/null
 +++ b/src/FirstPerson/ControllerKeyboardState.cpp
 @@ -0,0 +1,182 @@
@@ -25177,7 +25177,7 @@ index 0000000..7b13c64
 +#endif
 diff --git a/src/FirstPerson/ControllerKeyboardState.h b/src/FirstPerson/ControllerKeyboardState.h
 new file mode 100644
-index 0000000..ba1fc89
+index 000000000..ba1fc8909
 --- /dev/null
 +++ b/src/FirstPerson/ControllerKeyboardState.h
 @@ -0,0 +1,31 @@
@@ -26069,7 +26069,7 @@ index 000000000..bff3b6898
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 0000000..d76b78e
+index 000000000..d76b78edb
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
 @@ -0,0 +1,2652 @@
@@ -28727,7 +28727,7 @@ index 0000000..d76b78e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 0000000..35b3e12
+index 000000000..35b3e12c4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
 @@ -0,0 +1,611 @@
@@ -29952,7 +29952,7 @@ index 000000000..64df06a0f
 +}
 diff --git a/src/FirstPerson/FirstPersonController.cpp b/src/FirstPerson/FirstPersonController.cpp
 new file mode 100644
-index 0000000..8930af9
+index 000000000..8930af941
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonController.cpp
 @@ -0,0 +1,278 @@
@@ -30236,7 +30236,7 @@ index 0000000..8930af9
 +#endif
 diff --git a/src/FirstPerson/FirstPersonController.h b/src/FirstPerson/FirstPersonController.h
 new file mode 100644
-index 0000000..84a7c2c
+index 000000000..84a7c2c79
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonController.h
 @@ -0,0 +1,41 @@
@@ -31247,7 +31247,7 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 0000000..3457e0e
+index 000000000..3457e0ed2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
 @@ -0,0 +1,4406 @@
@@ -35659,7 +35659,7 @@ index 0000000..3457e0e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 0000000..456ac92
+index 000000000..456ac9252
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
 @@ -0,0 +1,370 @@
@@ -36247,10 +36247,10 @@ index 000000000..82e9da00f
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 0000000..11e8ad0
+index 000000000..eb31633e5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4108 @@
+@@ -0,0 +1,4181 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -37658,6 +37658,22 @@ index 0000000..11e8ad0
 +	return skyColor(rayDirection, pixelX, pixelY);
 +}
 +
++/**
++ * What a ray shows that leaves the map through its bottom: the earth's colour (the sky in space), and how far that is.
++ */
++uint colorUnderMap(vec3 rayOrigin, vec3 rayDirection, float endDistance, int pixelX, int pixelY, out float depth)
++{
++	if (uSky == SkySpace || uSky == SkyOrbit)
++	{
++		depth = Infinity;
++		return skyColor(rayDirection, pixelX, pixelY);
++	}
++	float bottomX = rayOrigin.x + rayDirection.x * endDistance, bottomY = rayOrigin.y + rayDirection.y * endDistance;
++	uint earth = uGroundModel != 0 ? modelColor(uint(uGroundModel), ivec3(int(floor(bottomX)) & 15, int(floor(bottomY)) & 15, 0)) : 0u;
++	depth = endDistance;
++	return earth != 0u ? shadeColor(earth, min(12 - int(earth & 15u), 6 + int(dither(pixelX, pixelY)))) : scene(SceneUnexplored);
++}
++
 +// A steady UFO model's open faces at a voxel (VoxelModel::exposed), 0 on any other model.
 +uint exposedAt(uvec4 info, ivec3 voxel)
 +{
@@ -38007,6 +38023,185 @@ index 0000000..11e8ad0
 +}
 +
 +#endif
++/**
++ * What a face shows where a ray met it, as the map's art has it there, before the light: shadeHit's colour, and what a
++ * mirror shows of the face (setting "Reflections", see mirrorSeen). An animated part's frame being shown, and on a face the
++ * iso art never shows, the face's own picture: an underside's, the part's side picture, a craft's mirrored half, a wall's
++ * paint, the wall's colour on a floor's edge under it. (A mirror showed the voxel's bare colour and the frame before: a
++ * player, GitHub issue #271, "texture applied to said side isn't always respected", the screens "desynced slightly".)
++ * hit.emissive follows the frame shown.
++ */
++struct FaceLook
++{
++	uint color;            // the colour shown
++	bool nextFrame;        // an animated part's next frame is the one shown (see uAnimationBlend)
++	uint model;            // the model the face is of: the frame shown, or the part's ghost (0: no part's, a swinging door)
++	uint shown;            // the face's own picture's colour there (0: the part's own colour shows)
++	bool ownAllRound;      // a steady UFO's voxel that shows its own colour on every face
++	bool sidePicture;      // shown is the part's side picture
++	int rockCeilingMiddle; // an underside under rock: its pattern's middle shade (-1: none)
++	int from;              // where shown came from, for the relief: 1 the side picture, 2 a craft's mirrored half, 3 its skin, 4 a wall's paint (-1: none of those)
++};
++
++FaceLook faceLook(inout Hit hit, int hitTile, uint parts[4], uint nextParts[4], uint emissiveBits, vec3 rayOrigin, vec3 rayDirection, int pixelX, int pixelY)
++{
++	int tilesPerLevel = uSize.x * uSize.y;
++	FaceLook look;
++	look.color = hit.color;
++	look.model = 0u;
++	look.shown = 0u;
++	look.ownAllRound = false;
++	look.sidePicture = false;
++	look.rockCeilingMiddle = -1;
++	look.from = -1;
++	look.nextFrame = dither(pixelX + 2, pixelY + 1) < uAnimationBlend;
++	// (Where the voxel's colours in the two frames are far apart, it goes over whole at the step's middle: see AnimatedNearShades.)
++	if (hit.part >= 0 && !hit.ghost && parts[hit.part] != 0u && nextParts[hit.part] != 0u && (texelFetch(uModelInfo, int(nextParts[hit.part])).x & 32u) == 0u) // (32: VoxelModel::pulse)
++	{
++		uint nowColor = modelColor(parts[hit.part], hit.voxel), nextColor = modelColor(nextParts[hit.part], hit.voxel);
++		if (nowColor != 0u && nextColor != 0u && (((nowColor ^ nextColor) & 0xF0u) != 0u || abs(int(nowColor & 15u) - int(nextColor & 15u)) > AnimatedNearShades))
++		{
++			look.nextFrame = uAnimationBlend >= 0.5;
++		}
++	}
++	if (hit.part < 0 || parts[hit.part] == 0u)
++	{
++		return look;
++	}
++	uint part = parts[hit.part];
++	uint model = hit.ghost ? texelFetch(uModelInfo, int(part)).y : look.nextFrame && nextParts[hit.part] != 0u ? nextParts[hit.part] : part;
++	uvec4 info = texelFetch(uModelInfo, int(model));
++	ivec3 voxel = hit.voxel;
++	look.model = model;
++	if (!hit.ghost && model != part)
++	{
++		uint nextFrameColor = modelColor(model, voxel);
++		if (nextFrameColor != 0u)
++		{
++			look.color = nextFrameColor;
++			hit.emissive = ((emissiveBits >> uint(hit.part)) & 1u) != 0u && (nextFrameColor & 15u) <= 3u && voxel.z >= int(info.z & 0xFFu);
++		}
++	}
++	look.ownAllRound = (exposedAt(info, voxel) & 0x15u) != 0u;
++	// A face the iso art never shows: what its row shows from the side it does.
++	bool underside = hit.axis == 2 && rayDirection.z > 0.0;
++	bool undersideUnderRock = underside && underRock(rayOrigin.z + rayDirection.z * hit.t);
++	uint shownColor = underside ? undersideColor(model, voxel, undersideUnderRock, look.rockCeilingMiddle) : 0u;
++	if (shownColor != 0u && modelColor(model, ivec3(voxel.xy, 23)) != 0u && hitTile + tilesPerLevel < tilesPerLevel * uSize.z)
++	{
++		uvec4 above = texelFetch(uTiles, (hitTile + tilesPerLevel) * 4);
++		uint partsAbove[4] = uint[4](above.x & 0xFFFFu, above.x >> 16, above.y & 0xFFFFu, above.y >> 16);
++		for (int which = 0; which < 4; ++which)
++		{
++			uint partAbove = partsAbove[which];
++			if (partAbove != 0u && modelColor(partAbove, ivec3(voxel.xy, 0)) != 0u
++				&& texelFetch(uModelSides, int(partAbove) * 1024 + voxel.y * 16 + voxel.x).r != 0u)
++			{
++				shownColor = undersideColor(partAbove, voxel, undersideUnderRock, look.rockCeilingMiddle);
++				break;
++			}
++		}
++	}
++	if (hit.axis >= 0 && hit.axis < 2 && rayDirection[hit.axis] > 0.0)
++	{
++		shownColor = mirroredColor(hit, hitTile, hit.axis, false, look.nextFrame);
++		look.sidePicture = shownColor == 0u;
++		look.from = shownColor != 0u ? 2 : 1;
++		if (shownColor == 0u) shownColor = hit.axis == 0 ? texelFetch(uModelSides, int(model) * 1024 + 256 + voxel.z * 16 + voxel.y).r
++			: texelFetch(uModelSides, int(model) * 1024 + 640 + voxel.z * 16 + voxel.x).r;
++		uint painted = wallPaintColor(hit, hitTile, parts, shownColor);
++		if (painted != 0u)
++		{
++			look.from = 4;
++			shownColor = painted;
++			look.sidePicture = false;
++		}
++	}
++	else if (hit.axis >= 0 && hit.axis < 2)
++	{
++		shownColor = mirroredColor(hit, hitTile, 1 - hit.axis, true, look.nextFrame);
++		look.from = 3;
++	}
++	// A floor's side under a wall on the tile's edge: the wall's colour, as the map draws the wall down to the floor.
++	if (hit.part == 0 && hit.axis >= 0 && hit.axis < 2)
++	{
++		uint wallColor = floorSideUnderWall(hit, hitTile, rayDirection[hit.axis] > 0.0, look.nextFrame);
++		if (wallColor != 0u)
++		{
++			shownColor = wallColor;
++			look.sidePicture = false;
++		}
++	}
++	look.shown = shownColor;
++	if (shownColor != 0u && !look.ownAllRound) look.color = shownColor;
++	return look;
++}
++
++#ifdef REFLECTIONS
++/**
++ * What a mirror shows one way (setting "Reflections": the sea, still water, a liquid screen, window glass, metal): a ray from
++ * a point on it, and what that meets as the eye would see it there, a little darker with the way. A face in the colour it
++ * shows (see faceLook: the frame being shown, the face's own picture), in the game's light before the face; a glowing part as
++ * it glows, a UFO's light with its pulse (it was lit as any other part: the screens dim); a part without shape as the eye
++ * sees it, a console made from the art drawn solid (the mirrors passed all of them by: a player, GitHub issue #271, "some
++ * physical computers don't show up, and thus must be vampires"); past the map's edge what the view shows there, the rock
++ * over an underground map (it was always the sky: the issue's "stary sky where a rock roof should be"); and a unit
++ * standing before it all. Keeps the pixel's own full colour.
++ */
++vec3 mirrorSeen(vec3 from, vec3 direction, float reach, int pixelX, int pixelY)
++{
++	Hit met;
++	met.color = 0u; met.t = 0.0; met.axis = -1; met.part = -1; met.voxel = ivec3(0); met.glassT = 0.0; met.glassAxis = -1;
++	int metTile, metAxis;
++	float metDistance;
++	float ghostThreshold = uIsoTurned == 2 ? -1.0 : dither(pixelX, pixelY) / uGhostScale;
++	float solidGhostThreshold = uSeeThroughCrops != 0 && uIsoTurned != 2 ? dither(pixelX, pixelY) / SeeThroughCropOpacity : 0.0;
++	int metEnd = castRay(from, direction, reach, ghostThreshold, solidGhostThreshold, met, metTile, metDistance, metAxis);
++	vec3 seen;
++	float unitReach = reach;
++	if (metEnd == RAY_HIT)
++	{
++		uvec4 tileParts = texelFetch(uTiles, metTile * 4), tileNext = texelFetch(uTiles, metTile * 4 + 2);
++		uint parts[4] = uint[4](tileParts.x & 0xFFFFu, tileParts.x >> 16, tileParts.y & 0xFFFFu, tileParts.y >> 16);
++		uint nextParts[4] = uint[4](tileNext.x & 0xFFFFu, tileNext.x >> 16, tileNext.y & 0xFFFFu, tileNext.y >> 16);
++		uint color = faceLook(met, metTile, parts, nextParts, (tileLightTexel(metTile).x >> 16) & 0xFFu, from, direction, pixelX, pixelY).color;
++		// (the light before the face met, on the side it is seen from, as a face seen straight has it: at the face itself
++		// a room's far wall took the light of the tile behind it, the night outside)
++		vec3 before = from + direction * met.t;
++		if (met.axis >= 0) before[met.axis] -= sign(direction[met.axis]) * 1.5;
++		float metGlow;
++		float metShade = lightAt(before, metGlow) + distanceShade(met.t);
++		if (met.emissive)
++		{
++			int pulseKind = met.part >= 0 ? int(texelFetch(uModelInfo, int(parts[met.part])).z >> 24) : 0;
++			metShade = pulseKind != 0 ? uUfoPulse[(pulseKind - 1) * 16 + int((tileNext.z >> 8) & 15u)] : min(metShade, 0.5);
++		}
++		metShade = max(0.0, metShade + 1.5);
++		seen = mix(paletteRgb((color & 0xF0u) | uint(min(15, int(color & 15u) + int(metShade)))),
++			paletteRgb((color & 0xF0u) | uint(min(15, int(color & 15u) + int(metShade) + 1))), metShade - floor(metShade));
++		unitReach = met.t;
++	}
++	else
++	{
++		// (off the map, or beyond the reach: as the view has it past the map's edge; beyond the reach, the sky, or the rock)
++		bool wasSet = fullColorSet;
++		vec3 kept = fullColor;
++		fullColorSet = false;
++		float depth;
++		uint color = metEnd == RAY_SIDE || metEnd == RAY_TOP ? colorOutsideMap(from, direction, metDistance, metEnd == RAY_SIDE ? metAxis : 2, pixelX, pixelY, depth)
++			: metEnd == RAY_BOTTOM ? colorUnderMap(from, direction, metDistance, pixelX, pixelY, depth)
++			: uEnclosed != 0 ? colorOutsideMap(from, direction, metDistance, 2, pixelX, pixelY, depth) : skyColor(direction, pixelX, pixelY);
++		seen = fullColorSet ? fullColor : paletteRgb(color);
++		fullColorSet = wasSet;
++		fullColor = kept;
++	}
++	// (a unit standing before what the ray met: it is what the mirror shows there)
++	vec3 unitSeen;
++	if (mirrorUnit(from, direction, unitReach, unitSeen)) seen = unitSeen;
++	return seen;
++}
++#endif
++
 +uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int pixelX, int pixelY)
 +{
 +#ifdef RELIEF
@@ -38068,96 +38263,29 @@ index 0000000..11e8ad0
 +		normal[hit.axis] = rayDirection[hit.axis] > 0.0 ? -1.0 : 1.0;
 +		faceIndex = hit.axis * 2 + (normal[hit.axis] < 0.0 ? 1 : 0);
 +	}
-+	bool showNextFrame = dither(pixelX + 2, pixelY + 1) < uAnimationBlend;
-+	// (Where the voxel's colours in the two frames are far apart, it goes over whole at the step's middle: see AnimatedNearShades.)
-+	if (hit.part >= 0 && !hit.ghost && parts[hit.part] != 0u && nextParts[hit.part] != 0u && (texelFetch(uModelInfo, int(nextParts[hit.part])).x & 32u) == 0u) // (32: VoxelModel::pulse)
-+	{
-+		uint nowColor = modelColor(parts[hit.part], hit.voxel), nextColor = modelColor(nextParts[hit.part], hit.voxel);
-+		if (nowColor != 0u && nextColor != 0u && (((nowColor ^ nextColor) & 0xF0u) != 0u || abs(int(nowColor & 15u) - int(nextColor & 15u)) > AnimatedNearShades))
-+		{
-+			showNextFrame = uAnimationBlend >= 0.5;
-+		}
-+	}
-+	uint baseColor = hit.color;
++	FaceLook look = faceLook(hit, hitTile, parts, nextParts, emissiveBits, rayOrigin, rayDirection, pixelX, pixelY);
++	bool showNextFrame = look.nextFrame;
++	uint baseColor = look.color;
 +	// (An animated part's other frame's colour here and how much of it is in the mix, for the full-colour picture: see below.)
 +	uint fadeColor = 0u;
 +	float fadeShare = 0.0;
-+	bool sidePicture = false;
-+	int rockCeilingMiddle = -1;
++	bool sidePicture = look.sidePicture;
++	int rockCeilingMiddle = look.rockCeilingMiddle;
 +	float waveShade = 0.0;
 +	bool onSea = false;
 +	bool onPond = false; // (on still water: a pixel of a pond's, a swamp's or a paddy's face, see VoxelModel::stillWater)
 +	bool onScreen = false; // (... and of a liquid screen's, still water standing on end: see screenMirror)
-+	float hitHeight = rayOrigin.z + rayDirection.z * hit.t;
 +	if (hit.part >= 0 && parts[hit.part] != 0u)
 +	{
 +		uint part = parts[hit.part];
-+		uint model = hit.ghost ? texelFetch(uModelInfo, int(part)).y : showNextFrame && nextParts[hit.part] != 0u ? nextParts[hit.part] : part;
++		uint model = look.model;
 +		uvec4 info = texelFetch(uModelInfo, int(model));
 +		ivec3 voxel = hit.voxel;
-+		if (!hit.ghost && model != part)
-+		{
-+			uint nextFrameColor = modelColor(model, voxel);
-+			if (nextFrameColor != 0u)
-+			{
-+				baseColor = nextFrameColor;
-+				hit.emissive = ((emissiveBits >> uint(hit.part)) & 1u) != 0u && (nextFrameColor & 15u) <= 3u && voxel.z >= int(info.z & 0xFFu);
-+			}
-+		}
-+		bool ownColorAllRound = (exposedAt(info, voxel) & 0x15u) != 0u;
-+		// A face the iso art never shows: what its row shows from the side it does.
-+		bool underside = hit.axis == 2 && rayDirection.z > 0.0;
-+		bool undersideUnderRock = underside && underRock(hitHeight);
-+		uint shownColor = underside ? undersideColor(model, voxel, undersideUnderRock, rockCeilingMiddle) : 0u;
-+		if (shownColor != 0u && modelColor(model, ivec3(voxel.xy, 23)) != 0u && hitTile + tilesPerLevel < tilesPerLevel * uSize.z)
-+		{
-+			uvec4 above = texelFetch(uTiles, (hitTile + tilesPerLevel) * 4);
-+			uint partsAbove[4] = uint[4](above.x & 0xFFFFu, above.x >> 16, above.y & 0xFFFFu, above.y >> 16);
-+			for (int which = 0; which < 4; ++which)
-+			{
-+				uint partAbove = partsAbove[which];
-+				if (partAbove != 0u && modelColor(partAbove, ivec3(voxel.xy, 0)) != 0u
-+					&& texelFetch(uModelSides, int(partAbove) * 1024 + voxel.y * 16 + voxel.x).r != 0u)
-+				{
-+					shownColor = undersideColor(partAbove, voxel, undersideUnderRock, rockCeilingMiddle);
-+					break;
-+				}
-+			}
-+		}
-+		if (hit.axis >= 0 && hit.axis < 2 && rayDirection[hit.axis] > 0.0)
-+		{
-+			shownColor = mirroredColor(hit, hitTile, hit.axis, false, showNextFrame);
-+			sidePicture = shownColor == 0u;
++		bool ownColorAllRound = look.ownAllRound;
++		uint shownColor = look.shown;
 +#ifdef RELIEF
-+			reliefFrom = shownColor != 0u ? 2 : 1;
++		reliefFrom = look.from;
 +#endif
-+			if (shownColor == 0u) shownColor = hit.axis == 0 ? texelFetch(uModelSides, int(model) * 1024 + 256 + voxel.z * 16 + voxel.y).r
-+				: texelFetch(uModelSides, int(model) * 1024 + 640 + voxel.z * 16 + voxel.x).r;
-+			uint painted = wallPaintColor(hit, hitTile, parts, shownColor);
-+#ifdef RELIEF
-+			if (painted != 0u) reliefFrom = 4;
-+#endif
-+			if (painted != 0u) shownColor = painted;
-+			if (painted != 0u) sidePicture = false;
-+		}
-+		else if (hit.axis >= 0 && hit.axis < 2)
-+		{
-+			shownColor = mirroredColor(hit, hitTile, 1 - hit.axis, true, showNextFrame);
-+#ifdef RELIEF
-+			reliefFrom = 3;
-+#endif
-+		}
-+		// A floor's side under a wall on the tile's edge: the wall's colour, as the map draws the wall down to the floor.
-+		if (hit.part == 0 && hit.axis >= 0 && hit.axis < 2)
-+		{
-+			uint wallColor = floorSideUnderWall(hit, hitTile, rayDirection[hit.axis] > 0.0, showNextFrame);
-+			if (wallColor != 0u)
-+			{
-+				shownColor = wallColor;
-+				sidePicture = false;
-+			}
-+		}
-+		if (shownColor != 0u && !ownColorAllRound) baseColor = shownColor;
 +		// Setting "Smooth light", the full-colour picture: an animated part's two frames are mixed smoothly there, where
 +		// the palette's picture shows the one or the other in a dot pattern (the owner, on a base full of animated
 +		// parts: some of them "look bad ingame"). The other frame's colour on this face: the part's own
@@ -38532,26 +38660,7 @@ index 0000000..11e8ad0
 +#endif
 +			if (onScreen) mirrored = screenMirror(rayDirection, normal, surfacePoint, hit.t, share);
 +			else mirrored = seaMirror(rayDirection, surfacePoint.x, surfacePoint.y, hit.t, onPond ? PondSwell : 1.0, share);
-+			Hit met;
-+			int metTile, metAxis;
-+			float metDistance;
-+			vec3 seen;
-+			float unitReach = min(uMaxDistance, 640.0);
-+			if (castRay(surfacePoint, mirrored, unitReach, 2.0, 2.0, met, metTile, metDistance, metAxis) == RAY_HIT)
-+			{
-+				float metGlow;
-+				float metShade = max(0.0, lightAt(surfacePoint + mirrored * met.t, metGlow) + distanceShade(met.t) + 1.5);
-+				seen = mix(paletteRgb((met.color & 0xF0u) | uint(min(15, int(met.color & 15u) + int(metShade)))),
-+					paletteRgb((met.color & 0xF0u) | uint(min(15, int(met.color & 15u) + int(metShade) + 1))), metShade - floor(metShade));
-+				unitReach = met.t;
-+			}
-+			else
-+			{
-+				seen = skyRgbTowards(mirrored, pixelX, pixelY);
-+			}
-+			// (a unit standing before what the ray met: it is what the mirror shows there)
-+			vec3 unitSeen;
-+			if (mirrorUnit(surfacePoint, mirrored, unitReach, unitSeen)) seen = unitSeen;
++			vec3 seen = mirrorSeen(surfacePoint, mirrored, min(uMaxDistance, 640.0), pixelX, pixelY);
 +#ifdef METAL
 +			if (metalMirrors)
 +			{
@@ -39133,18 +39242,7 @@ index 0000000..11e8ad0
 +	}
 +	else if (rayEnd == RAY_BOTTOM)
 +	{
-+		if (uSky == SkySpace || uSky == SkyOrbit)
-+		{
-+			color = skyColor(rayDirection, blockColumn, blockRow);
-+			distanceAlongRay = Infinity;
-+		}
-+		else
-+		{
-+			float bottomX = rayOrigin.x + rayDirection.x * endDistance, bottomY = rayOrigin.y + rayDirection.y * endDistance;
-+			uint earth = uGroundModel != 0 ? modelColor(uint(uGroundModel), ivec3(int(floor(bottomX)) & 15, int(floor(bottomY)) & 15, 0)) : 0u;
-+			color = earth != 0u ? shadeColor(earth, min(12 - int(earth & 15u), 6 + int(dither(blockColumn, blockRow)))) : scene(SceneUnexplored);
-+			distanceAlongRay = endDistance;
-+		}
++		color = colorUnderMap(rayOrigin, rayDirection, endDistance, blockColumn, blockRow, distanceAlongRay);
 +	}
 +	else
 +	{
@@ -39183,32 +39281,7 @@ index 0000000..11e8ad0
 +			float glancing = 1.0 - abs(rayDirection[hit.glassAxis]);
 +			float share = min(GlassMirrorMost, GlassMirror + (1.0 - GlassMirror) * glancing * glancing);
 +			if (uGoggles == 0) fullColor = through * 0.85 + vec3(150.0, 180.0, 205.0) * 0.15;
-+			Hit met;
-+			int metTile, metAxis;
-+			float metDistance;
-+			vec3 seen;
-+			float unitReach = min(uMaxDistance, 480.0);
-+			if (castRay(pane + mirrored * 0.5, mirrored, unitReach, 2.0, 2.0, met, metTile, metDistance, metAxis) == RAY_HIT)
-+			{
-+				unitReach = met.t;
-+				float metGlow;
-+				// (the light before the face met, on the side it is seen from, as a face seen straight has it: at the face
-+				// itself a room's far wall took the light of the tile behind it, the night outside)
-+				vec3 before = pane + mirrored * met.t;
-+				if (met.axis >= 0) before[met.axis] -= sign(mirrored[met.axis]) * 1.5;
-+				float metShade = max(0.0, lightAt(before, metGlow) + distanceShade(met.t) + 1.5);
-+				seen = mix(paletteRgb((met.color & 0xF0u) | uint(min(15, int(met.color & 15u) + int(metShade)))),
-+					paletteRgb((met.color & 0xF0u) | uint(min(15, int(met.color & 15u) + int(metShade) + 1))), metShade - floor(metShade));
-+			}
-+			else
-+			{
-+				vec3 kept = fullColor;
-+				seen = skyRgbTowards(mirrored, blockColumn, blockRow);
-+				fullColor = kept;
-+			}
-+			// (a unit standing before what the ray met: it is what the pane shows there)
-+			vec3 unitSeen;
-+			if (mirrorUnit(pane + mirrored * 0.5, mirrored, unitReach, unitSeen)) seen = unitSeen;
++			vec3 seen = mirrorSeen(pane + mirrored * 0.5, mirrored, min(uMaxDistance, 480.0), blockColumn, blockRow);
 +			fullColor = mix(fullColor, seen, share);
 +			fullColorSet = true;
 +		}
@@ -42039,7 +42112,7 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 0000000..73d6240
+index 000000000..73d62409c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
 @@ -0,0 +1,5250 @@
@@ -47295,7 +47368,7 @@ index 0000000..73d6240
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 0000000..7b3f29b
+index 000000000..7b3f29b3f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
 @@ -0,0 +1,1804 @@
@@ -49105,7 +49178,7 @@ index 0000000..7b3f29b
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeCamera.cpp b/src/FirstPerson/FirstPersonModeCamera.cpp
 new file mode 100644
-index 0000000..1c752e6
+index 000000000..1c752e655
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeCamera.cpp
 @@ -0,0 +1,1028 @@
@@ -52989,7 +53062,7 @@ index 000000000..0404f182f
 +}
 diff --git a/src/FirstPerson/FirstPersonModeHud.cpp b/src/FirstPerson/FirstPersonModeHud.cpp
 new file mode 100644
-index 0000000..8b32bef
+index 000000000..8b32bef40
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeHud.cpp
 @@ -0,0 +1,2934 @@
@@ -55929,7 +56002,7 @@ index 0000000..8b32bef
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeMovement.cpp b/src/FirstPerson/FirstPersonModeMovement.cpp
 new file mode 100644
-index 0000000..6060a0c
+index 000000000..6060a0c36
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeMovement.cpp
 @@ -0,0 +1,2919 @@
@@ -59443,7 +59516,7 @@ index 000000000..8648370fe
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 0000000..4c68721
+index 000000000..4c68721eb
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
 @@ -0,0 +1,5780 @@
@@ -67716,7 +67789,7 @@ index 000000000..28b79eea5
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeWeaponInHand.cpp b/src/FirstPerson/FirstPersonModeWeaponInHand.cpp
 new file mode 100644
-index 0000000..16362d2
+index 000000000..16362d2b7
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeWeaponInHand.cpp
 @@ -0,0 +1,1314 @@
@@ -72691,7 +72764,7 @@ index 000000000..d43f8ffe8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 0000000..0d276c2
+index 000000000..0d276c248
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
 @@ -0,0 +1,1996 @@
@@ -74693,7 +74766,7 @@ index 0000000..0d276c2
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 0000000..316e9d7
+index 000000000..316e9d73f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
 @@ -0,0 +1,2284 @@
@@ -80114,7 +80187,7 @@ index 000000000..c592662a3
 +}
 diff --git a/src/FirstPerson/FirstPersonViewGpuEffects.cpp b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 new file mode 100644
-index 0000000..1b2fd4e
+index 000000000..1b2fd4e3b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 @@ -0,0 +1,1067 @@
@@ -81187,7 +81260,7 @@ index 0000000..1b2fd4e
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 0000000..b9a5bb8
+index 000000000..b9a5bb86c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 @@ -0,0 +1,2618 @@
@@ -85937,7 +86010,7 @@ index 000000000..7965e43c6
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 0000000..1beb9cd
+index 000000000..1beb9cd09
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
 @@ -0,0 +1,2534 @@
@@ -88477,7 +88550,7 @@ index 0000000..1beb9cd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 0000000..00dfefc
+index 000000000..00dfefcf4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
 @@ -0,0 +1,5373 @@
@@ -119447,7 +119520,7 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 0000000..29056cf
+index 000000000..29056cfad
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
 @@ -0,0 +1,1430 @@
@@ -121005,7 +121078,7 @@ index 000000000..84efcaeda
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 0000000..121627b
+index 000000000..121627be0
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
 @@ -0,0 +1,661 @@
@@ -121671,7 +121744,7 @@ index 0000000..121627b
 +
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/Interface/TextEdit.cpp b/src/Interface/TextEdit.cpp
-index 8d2201e..8e4ec33 100644
+index 8d2201ed1..8e4ec3318 100644
 --- a/src/Interface/TextEdit.cpp
 +++ b/src/Interface/TextEdit.cpp
 @@ -146,6 +146,38 @@ void TextEdit::initText(Font *big, Font *small, Language *lang)
@@ -121714,7 +121787,7 @@ index 8d2201e..8e4ec33 100644
  {
  	_value = Unicode::convUtf8ToUtf32(text);
 diff --git a/src/Interface/TextEdit.h b/src/Interface/TextEdit.h
-index 1cef662..f9e7d57 100644
+index 1cef662cd..f9e7d5791 100644
 --- a/src/Interface/TextEdit.h
 +++ b/src/Interface/TextEdit.h
 @@ -79,6 +79,10 @@ public:
@@ -121958,7 +122031,7 @@ index 2242d13f8..7fd17b1f2 100644
  	bool isManaBarEnabled() const { return _manaBattleUI; }
  	/// Is the mana trained as a primary skill (e.g. like firing accuracy)?
 diff --git a/src/OpenXcom.2010.vcxproj b/src/OpenXcom.2010.vcxproj
-index 99f24ce..5a670a3 100644
+index 99f24ce43..5a670a338 100644
 --- a/src/OpenXcom.2010.vcxproj
 +++ b/src/OpenXcom.2010.vcxproj
 @@ -431,6 +431,38 @@
@@ -122027,7 +122100,7 @@ index 99f24ce..5a670a3 100644
      <ClInclude Include="Battlescape\ExtendedBattlescapeLinksState.h" />
      <ClInclude Include="Battlescape\ExtendedInventoryLinksState.h" />
 diff --git a/src/OpenXcom.2010.vcxproj.filters b/src/OpenXcom.2010.vcxproj.filters
-index 92dbcdf..af90a49 100644
+index 92dbcdf0a..af90a49b3 100644
 --- a/src/OpenXcom.2010.vcxproj.filters
 +++ b/src/OpenXcom.2010.vcxproj.filters
 @@ -329,6 +329,102 @@
