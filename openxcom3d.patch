@@ -42257,10 +42257,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..e6841f981
+index 000000000..56f63326d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5312 @@
+@@ -0,0 +1,5318 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -44747,7 +44747,7 @@ index 000000000..e6841f981
 +	const auto began = std::chrono::steady_clock::now();
 +	// (3DIso on: everything for it too, behind this screen, the owner's word: its program, built with the rest, can take
 +	// many seconds the first time; then its first frame, see below)
-+	const bool isoFirst = Options::fpsIso && !isActive();
++	const bool isoFirst = Options::fpsIso && !isActive() && !feedWanted();
 +	const int waitMs = !first ? 0 : isoFirst ? PrimeIsoCardWaitMs : PrimeCardWaitMs;
 +	bool ready = false;
 +	// How far the screen's bar is: the card's programs to CardShare (a driver building them all as they are made), then the
@@ -44876,6 +44876,8 @@ index 000000000..e6841f981
 +	rememberChoices(); // (the fuses burning change all the time)
 +	// The display follows "True colour" (with the card, at the display's size): opened in full colour
 +	// when they ask for it, back as it was when they don't (see FirstPerson::wantsFullColorDisplay).
++	// The command feed owns its presentation, even when 3DIso is enabled.
++	if (feedWanted()) FirstPerson::setIsoFullColour(false);
 +	if (FirstPerson::wantsFullColorDisplay() != _fullColorDisplay)
 +	{
 +		_fullColorDisplay = FirstPerson::wantsFullColorDisplay();
@@ -45002,6 +45004,7 @@ index 000000000..e6841f981
 +
 +	// Show the 3D view when the player wants it and there's someone to look through.
 +	const bool show3D = _wants3D && unit;
++	if (feedWanted() && _isoFlight.on) endIsoFlight();
 +	_entryPending = false;
 +	if (show3D && !isActive() && playerTurn && (!_isoFlight.on || !_isoFlight.to3D))
 +	{
@@ -45413,7 +45416,7 @@ index 000000000..e6841f981
 +	// 3DIso (research): its switches act on the press itself, so a frame held up by something else (a save, OXCE's voxel
 +	// pictures) can't lose one, and while 3DIso shows the key is its alone (see updateIsoView).
 +	// (A key left unbound, as most of them are, is SDLK_UNKNOWN: never one the system can't name.)
-+	if (!active && key != SDLK_UNKNOWN && (getenv("OXC3D_ISO3D") || Options::fpsIso) && _isoView)
++	if (!active && !feedWanted() && !feedShown() && key != SDLK_UNKNOWN && (getenv("OXC3D_ISO3D") || Options::fpsIso) && _isoView)
 +	{
 +		const bool shown = _isoMode == 1 && !_isoFlight.on;
 +		if (key == Options::keyFpsIsoToggle) { if (pressed) _isoMode = 1 - _isoMode; return true; }
@@ -46413,18 +46416,21 @@ index 000000000..e6841f981
 +	static const char *startMode = getenv("OXC3D_ISO3D");
 +	static const char *dumpFolder = getenv("OXC3D_ISO3D_DUMP");
 +	// (the setting "3DIso", or a test's OXC3D_ISO3D: its starting mode, 1 3DIso, 0 the map; the key "3DIso or map" switches)
-+	if (!startMode && !Options::fpsIso)
++	if (feedWanted() || feedShown() || (!startMode && !Options::fpsIso))
 +	{
++		// The feed's drone/ISO windows use the native map. Leave their camera,
++		// colours, effects and controls alone, without allocating a hidden 3DIso
++		// renderer at display resolution. Existing views remain reusable on exit.
 +		FirstPerson::setIsoFullColour(false);
-+		if (_isoView && _isoView->getVisible())
-+		{
-+			// (switched off in the options: the map as ever)
-+			_isoView->setVisible(false);
-+			_state->_map->setOverlayTarget(nullptr);
-+			_state->_map->setSelectorTransform(nullptr);
-+			_state->_map->setOverlayLeaves(false, false, false);
-+			FirstPerson::setIsoFullColour(false);
-+		}
++		if (_isoView) _isoView->setVisible(false);
++		_state->_map->setOverlayTarget(nullptr);
++		_state->_map->setSelectorTransform(nullptr);
++		_state->_map->setOverlayLeaves(false, false, false);
++		_state->_map->getCamera()->setScrollTransform(nullptr);
++		_isoOverlayWanted = false;
++		_isoZoomTick = 0;
++		cancelIsoCameraMotion();
++		if (_isoFlight.on) endIsoFlight();
 +		return;
 +	}
 +	if (_isoMode < 0) _isoMode = startMode ? (std::atoi(startMode) ? 1 : 0) : 1;
@@ -47373,7 +47379,7 @@ index 000000000..e6841f981
 +
 +bool FirstPersonMode::iso3DOn() const
 +{
-+	return (getenv("OXC3D_ISO3D") || Options::fpsIso) && _isoMode == 1 && _isoView;
++	return !feedWanted() && !feedShown() && (getenv("OXC3D_ISO3D") || Options::fpsIso) && _isoMode == 1 && _isoView;
 +}
 +
 +/**
@@ -50421,10 +50427,10 @@ index 000000000..1c752e655
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeFeed.cpp b/src/FirstPerson/FirstPersonModeFeed.cpp
 new file mode 100644
-index 000000000..0404f182f
+index 0000000..e56e9d6
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeFeed.cpp
-@@ -0,0 +1,2844 @@
+@@ -0,0 +1,2879 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -50561,6 +50567,13 @@ index 000000000..0404f182f
 +/// FOLLOW: the drone closes this share of the way to its soldier each second (smoothly, as the time between frames
 +/// allows), and stops short of a pixel.
 +const double FeedFollowRate = 5.0;
++
++/// Keep a fractional camera position: a high frame rate must not force a pixel
++/// of movement per frame or make FOLLOW faster than the selected time constant.
++static double feedFollowPosition(double current, double target, double seconds)
++{
++	return current + (target - current) * -std::expm1(-FeedFollowRate * seconds);
++}
 +/// The inventory window's picture is made again at the inventory's own animation's pace (its items pulse, its warnings
 +/// fade), at once when it changed (another soldier, an item held or moved, a click there).
 +const Uint32 FeedInventoryEveryMs = 100;
@@ -50690,11 +50703,14 @@ index 000000000..0404f182f
 +	// where (the map's offsets), since when; the mouse's last point (to light what it is over); the last frame's time.
 +	int moving = -1;
 +	double flyRest = 0.0;
-+	bool gliding = false, follow = false;
++	bool gliding = false, follow = true; // follow the selected soldier by default; the button can release it
 +	// FOLLOW: whom it followed last frame and on which level (their level is taken again only when either changes: the
 +	// level buttons work while following).
 +	const BattleUnit *followedUnit = nullptr;
 +	int followedZ = -1;
++	double followPosition[2] = {};
++	Position followApplied;
++	bool followPositionSet = false;
 +	// DYNAMIC: the battle's own moves of the map's camera move the drone too (on: as on the isometric map), or it stays
 +	// where the player left it (off, at first: the owner, "If you dont have dynamic option in the feed the view should not
 +	// follow shots! Only in dynamic that replicates iso mode"); off, where it was before the battle's think this frame (noted, see
@@ -50945,6 +50961,10 @@ index 000000000..0404f182f
 +	// wheel, the tactical map; FLY TO and FOLLOW below). The map no longer goes after a shot either (Map::draw would move
 +	// its camera with the bullet), until DYNAMIC is on again (not in the middle of a shot: its own end tells it again).
 +	Camera *droneCamera = _state->_map->getCamera();
++	// Native map input owns the drone from its very first frame, before FOLLOW
++	// or layout can scroll it. Do not inherit a previously rotated 3DIso camera.
++	droneCamera->setScrollTransform(nullptr);
++	_state->_map->setSelectorTransform(nullptr);
 +	if (feed.held)
 +	{
 +		feed.held = false;
@@ -51055,18 +51075,32 @@ index 000000000..0404f182f
 +		camera->setMapOffset(Position(at.x, at.y, newLevel ? target.z : at.z));
 +		feed.followedUnit = followed;
 +		feed.followedZ = followed->getPosition().z;
-+		const double share = std::min(1.0, seconds * FeedFollowRate);
-+		// (at least a pixel a frame, the last at once: it arrives at any frame rate)
-+		auto toward = [share](int distance) {
-+			if (std::abs(distance) <= 1) return distance;
-+			const int by = (int)std::lround(distance * share);
-+			return by != 0 ? by : (distance > 0 ? 1 : -1);
-+		};
-+		camera->scrollXY(toward(target.x - at.x), toward(target.y - at.y), true);
++		if (!feed.followPositionSet || newLevel || at != feed.followApplied)
++		{
++			// A manual pan, another soldier or level starts from the actual camera.
++			feed.followPosition[0] = at.x;
++			feed.followPosition[1] = at.y;
++			feed.followPositionSet = true;
++		}
++		const int targets[2] = { target.x, target.y };
++		int wanted[2];
++		for (int axis = 0; axis < 2; ++axis)
++		{
++			double &position = feed.followPosition[axis];
++			position = feedFollowPosition(position, targets[axis], seconds);
++			if (std::abs(position - targets[axis]) < 0.01) position = targets[axis];
++			wanted[axis] = (int)std::lround(position);
++		}
++		if (wanted[0] != at.x || wanted[1] != at.y) camera->scrollXY(wanted[0] - at.x, wanted[1] - at.y, true);
++		feed.followApplied = camera->getMapOffset();
++		// Respect map boundaries without accumulating off-map motion.
++		if (feed.followApplied.x != wanted[0]) feed.followPosition[0] = feed.followApplied.x;
++		if (feed.followApplied.y != wanted[1]) feed.followPosition[1] = feed.followApplied.y;
 +	}
 +	else
 +	{
 +		feed.followedUnit = nullptr;
++		feed.followPositionSet = false;
 +	}
 +
 +	// The crosshair (and the words beside it, placed by it: see updateCrosshair) in the middle of the 3D window.
@@ -51195,6 +51229,8 @@ index 000000000..0404f182f
 +		feed.projectileHeld = false;
 +	}
 +	feed.held = false;
++	feed.followPositionSet = false;
++	feed.lastFrame = 0;
 +	_state->_mouseOverIcons = false; // (the map's cursor back, see handleFeedMouse)
 +	_mouseLook = isActive() && !_classicHud; // (as setActive has it out of the feed)
 +	_state->_map->invalidate();
@@ -51267,11 +51303,11 @@ index 000000000..0404f182f
 +	int droneW = std::max(least, (int)(width * FeedDroneShare));
 +	if (width - droneW < FeedMapLeast * ui) droneW = width;
 +	feed.drone = makeRect(0, middle, droneW, height - middle);
-+	feed.dronePicture = makeRect(border, middle + border + titleH, droneW - 2 * border, height - middle - border - titleH);
++	feed.dronePicture = makeRect(border, middle + border + titleH, droneW - 2 * border, height - middle - 2 * border - titleH);
 +	feed.map = droneW < width ? makeRect(droneW, middle, width - droneW, height - middle) : SDL_Rect{};
 +	feed.mapPicture = droneW < width ? makeRect(droneW + border, middle + border + titleH, width - droneW - 2 * border, height - middle - 2 * border - titleH) : SDL_Rect{};
 +	feed.bigFrame = makeRect(0, top, width, height - top);
-+	feed.bigPicture = makeRect(border, top + border + titleH, width - 2 * border, height - top - border - titleH);
++	feed.bigPicture = makeRect(border, top + border + titleH, width - 2 * border, height - top - 2 * border - titleH);
 +
 +	// The minimap: the tactical map in its window, without its helmet camera (made again only for another window: a
 +	// soldier falling keeps its zoom and level).
@@ -51749,6 +51785,9 @@ index 000000000..0404f182f
 +	CommandFeed &feed = *_feed;
 +	SDL_Rect picture = feed.dronePictureNow();
 +	feed.swayX = feed.swayY = 0;
++	const int left = std::max(0, (int)picture.x), top = std::max(0, (int)picture.y);
++	const int right = std::min(screen->w, picture.x + (int)picture.w), bottom = std::min(screen->h, picture.y + (int)picture.h);
++	if (right <= left || bottom <= top) return; // nothing to copy while resized/offscreen
 +	if (feed.iso && !_state->_map->showsHiddenMovement())
 +	{
 +		// (ISO: the map as the isometric map draws it, in its own colours, still. Not the game's hidden movement: its box
@@ -51788,8 +51827,7 @@ index 000000000..0404f182f
 +	map->setX(0);
 +	map->setY(0);
 +	// (the map's edge goes on where the drift left the picture without it)
-+	const int left = std::max(0, (int)picture.x), top = std::max(0, (int)picture.y);
-+	const int right = std::min(screen->w, picture.x + (int)picture.w), bottom = std::min(screen->h, picture.y + (int)picture.h);
++
 +	const int fromX = std::clamp(feed.swayX, left, right - 1), toX = std::clamp(feed.swayX + map->getWidth(), left + 1, right);
 +	const int fromY = std::clamp(feed.swayY, top, bottom - 1), toY = std::clamp(feed.swayY + map->getHeight(), top + 1, bottom);
 +	for (int y = fromY; y < toY && (fromX > left || toX < right); ++y)
@@ -52055,7 +52093,7 @@ index 000000000..0404f182f
 +	// the drone camera's turn and clock).
 +	{
 +		const SDL_Rect &drone = feed.droneFrame();
-+		outline(screen, makeRect(drone.x, drone.y, drone.w, drone.h + border), border, feed.frameColour); // (no foot: the panel is there)
++		outline(screen, drone, border, feed.frameColour); // keep the bottom edge inside the window, including with HUD
 +		fill(screen, drone.x + border, drone.y + border, drone.w - 2 * border, titleH, feed.titleBack);
 +		char clock[16] = "";
 +		const std::time_t seconds = std::time(nullptr);
@@ -52937,6 +52975,9 @@ index 000000000..0404f182f
 +{
 +	CommandFeed &feed = *_feed;
 +	const SDL_Color *palette = _state->getPalette();
++	// Palette caching must not freeze the text canvas at its original width.
++	if (feed.writer && feed.writer->getWidth() != Options::baseXResolution)
++		feed.writer->setWidth(Options::baseXResolution);
 +	if (feed.paletteKnown && std::memcmp(feed.palette, palette, sizeof(feed.palette)) == 0)
 +	{
 +		return;
@@ -53106,13 +53147,13 @@ index 000000000..0404f182f
 +		Uint8 *pixel = (Uint8 *)screen->pixels + (size_t)y * screen->pitch + x;
 +		*pixel = shades[2][feed.snow[(dice >> 28) & 7]];
 +	}
-+	// A tear now and then: a few bands of lines pushed aside.
-+	if (now % FeedTearEvery < (Uint32)FeedTearFor)
++	// A tear now and then: stay inside the clipped picture, even a narrow sliver.
++	if (right - left > 1 && now % FeedTearEvery < (Uint32)FeedTearFor)
 +	{
 +		for (int tear = 0; tear < 3; ++tear)
 +		{
 +			const Uint32 dice = feed.random();
-+			const int from = top + (int)(dice % (Uint32)rows), high = 1 + (int)((dice >> 8) % 4), by = 2 + (int)((dice >> 16) % 7);
++			const int from = top + (int)(dice % (Uint32)rows), high = 1 + (int)((dice >> 8) % 4), by = std::min(right - left - 1, 2 + (int)((dice >> 16) % 7));
 +			for (int y = from; y < std::min(bottom, from + high); ++y)
 +			{
 +				Uint8 *row = (Uint8 *)screen->pixels + (size_t)y * screen->pitch;

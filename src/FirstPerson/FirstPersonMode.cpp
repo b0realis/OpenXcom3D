@@ -2484,7 +2484,7 @@ void FirstPersonMode::primeView(BattleUnit *unit)
 	const auto began = std::chrono::steady_clock::now();
 	// (3DIso on: everything for it too, behind this screen, the owner's word: its program, built with the rest, can take
 	// many seconds the first time; then its first frame, see below)
-	const bool isoFirst = Options::fpsIso && !isActive();
+	const bool isoFirst = Options::fpsIso && !isActive() && !feedWanted();
 	const int waitMs = !first ? 0 : isoFirst ? PrimeIsoCardWaitMs : PrimeCardWaitMs;
 	bool ready = false;
 	// How far the screen's bar is: the card's programs to CardShare (a driver building them all as they are made), then the
@@ -2613,6 +2613,8 @@ void FirstPersonMode::think()
 	rememberChoices(); // (the fuses burning change all the time)
 	// The display follows "True colour" (with the card, at the display's size): opened in full colour
 	// when they ask for it, back as it was when they don't (see FirstPerson::wantsFullColorDisplay).
+	// The command feed owns its presentation, even when 3DIso is enabled.
+	if (feedWanted()) FirstPerson::setIsoFullColour(false);
 	if (FirstPerson::wantsFullColorDisplay() != _fullColorDisplay)
 	{
 		_fullColorDisplay = FirstPerson::wantsFullColorDisplay();
@@ -2739,6 +2741,7 @@ void FirstPersonMode::think()
 
 	// Show the 3D view when the player wants it and there's someone to look through.
 	const bool show3D = _wants3D && unit;
+	if (feedWanted() && _isoFlight.on) endIsoFlight();
 	_entryPending = false;
 	if (show3D && !isActive() && playerTurn && (!_isoFlight.on || !_isoFlight.to3D))
 	{
@@ -3150,7 +3153,7 @@ bool FirstPersonMode::handleKey(Action *action, bool active)
 	// 3DIso (research): its switches act on the press itself, so a frame held up by something else (a save, OXCE's voxel
 	// pictures) can't lose one, and while 3DIso shows the key is its alone (see updateIsoView).
 	// (A key left unbound, as most of them are, is SDLK_UNKNOWN: never one the system can't name.)
-	if (!active && key != SDLK_UNKNOWN && (getenv("OXC3D_ISO3D") || Options::fpsIso) && _isoView)
+	if (!active && !feedWanted() && !feedShown() && key != SDLK_UNKNOWN && (getenv("OXC3D_ISO3D") || Options::fpsIso) && _isoView)
 	{
 		const bool shown = _isoMode == 1 && !_isoFlight.on;
 		if (key == Options::keyFpsIsoToggle) { if (pressed) _isoMode = 1 - _isoMode; return true; }
@@ -4150,18 +4153,21 @@ void FirstPersonMode::updateIsoView()
 	static const char *startMode = getenv("OXC3D_ISO3D");
 	static const char *dumpFolder = getenv("OXC3D_ISO3D_DUMP");
 	// (the setting "3DIso", or a test's OXC3D_ISO3D: its starting mode, 1 3DIso, 0 the map; the key "3DIso or map" switches)
-	if (!startMode && !Options::fpsIso)
+	if (feedWanted() || feedShown() || (!startMode && !Options::fpsIso))
 	{
+		// The feed's drone/ISO windows use the native map. Leave their camera,
+		// colours, effects and controls alone, without allocating a hidden 3DIso
+		// renderer at display resolution. Existing views remain reusable on exit.
 		FirstPerson::setIsoFullColour(false);
-		if (_isoView && _isoView->getVisible())
-		{
-			// (switched off in the options: the map as ever)
-			_isoView->setVisible(false);
-			_state->_map->setOverlayTarget(nullptr);
-			_state->_map->setSelectorTransform(nullptr);
-			_state->_map->setOverlayLeaves(false, false, false);
-			FirstPerson::setIsoFullColour(false);
-		}
+		if (_isoView) _isoView->setVisible(false);
+		_state->_map->setOverlayTarget(nullptr);
+		_state->_map->setSelectorTransform(nullptr);
+		_state->_map->setOverlayLeaves(false, false, false);
+		_state->_map->getCamera()->setScrollTransform(nullptr);
+		_isoOverlayWanted = false;
+		_isoZoomTick = 0;
+		cancelIsoCameraMotion();
+		if (_isoFlight.on) endIsoFlight();
 		return;
 	}
 	if (_isoMode < 0) _isoMode = startMode ? (std::atoi(startMode) ? 1 : 0) : 1;
@@ -5110,7 +5116,7 @@ bool FirstPersonMode::isoShowsEffects() const
 
 bool FirstPersonMode::iso3DOn() const
 {
-	return (getenv("OXC3D_ISO3D") || Options::fpsIso) && _isoMode == 1 && _isoView;
+	return !feedWanted() && !feedShown() && (getenv("OXC3D_ISO3D") || Options::fpsIso) && _isoMode == 1 && _isoView;
 }
 
 /**

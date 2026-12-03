@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Exercise production command-feed filtering bounds and camera timing without game data."""
+from pathlib import Path
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+
+root = Path(__file__).resolve().parents[2]
+source = Path(os.environ.get('FEED_SOURCE', str(root / 'src/FirstPerson/FirstPersonModeFeed.cpp'))).read_text()
+
+def method(signature):
+    start = source.index(signature)
+    end = source.index('{', start) + 1
+    depth = 1
+    while depth:
+        depth += (source[end] == '{') - (source[end] == '}')
+        end += 1
+    return source[start:end] + '\n'
+
+program = r'''
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+#include <vector>
+using Uint8=uint8_t;using Uint32=uint32_t;
+struct SDL_Rect {int x,y,w,h;};
+struct SDL_Surface {int w,h,pitch;void *pixels;};
+struct Surface {SDL_Surface surface;SDL_Surface *getSurface(){return &surface;}};
+Uint32 ticks=0;Uint32 SDL_GetTicks(){return ticks;}
+struct CommandFeed {
+ enum Vision {VISION_PLAIN,VISION_NIGHT,VISION_NIGHT_PLUS,VISION_THERMAL};
+ Vision vision=VISION_PLAIN;int swayX=0,swayY=0;
+ Uint8 grey[3][256]={},green[3][256]={},cool[3][256]={},hot[3][256]={},snow[8]={};
+ std::unique_ptr<Surface> mask;Uint32 noise=0x9E3779B9u;
+ Uint32 random(){noise^=noise<<13;noise^=noise>>17;noise^=noise<<5;return noise;}
+};
+struct FirstPersonMode {CommandFeed *_feed;void filterDrone(SDL_Surface*,const SDL_Rect&);};
+void require(bool ok,const char *why){if(!ok)throw std::runtime_error(why);}
+'''
+program += re.search(r'const int FeedSnowEvery = .*?;', source).group() + '\n'
+program += re.search(r'const double FeedFollowRate = .*?;', source).group() + '\n'
+# Record invalid copy lengths before libc can corrupt memory. This exercises the
+# production clipping arithmetic safely on platforms without AddressSanitizer.
+program += r'''
+void checkedMove(void *dst,const void *src,size_t bytes) {
+ if(bytes>40*16)throw std::runtime_error("drone tear requested an invalid copy length");
+ std::memmove(dst,src,bytes);
+}
+'''
+program += method('void FirstPersonMode::filterDrone(').replace('std::memmove(', 'checkedMove(')
+if len(sys.argv) == 1:
+    program += method('static double feedFollowPosition(')
+    program += r'''
+void timing(){
+ int cases=0;
+ for(int hz:{10,20,30,60,120,144,240})for(double target:{-100.,-.5,.5,100.}){
+  double at=0,t=0;
+  while(t<.5-1e-12){double dt=std::min(1./hz,.5-t);at=feedFollowPosition(at,target,dt);t+=dt;}
+  require(std::abs(at-target*(1-std::exp(-.5*FeedFollowRate)))<1e-11,"FOLLOW depends on frame rate");++cases;
+ }
+ require(feedFollowPosition(0,100,0)==0,"FOLLOW moves without elapsed time");
+ std::cout<<"FEED_FOLLOW_OK: "<<cases<<" comparisons, 10–240 Hz and zero-time frame\n";
+}
+'''
+else:
+    program += 'void timing() {}\n'
+program += r'''
+int main(){try{
+ timing();CommandFeed feed;FirstPersonMode mode{&feed};int cases=0;
+ for(auto table:{feed.grey,feed.green,feed.cool,feed.hot})for(int shade=0;shade<3;++shade)for(int c=0;c<256;++c)table[shade][c]=Uint8(c/2+shade);
+ for(int vision=0;vision<4;++vision)for(int w:{1,2,3,7,8,32})for(int h:{1,3,16})for(int x:{-9,0,1,29,40})for(int y:{-4,0,1,15,20}){
+  std::vector<Uint8> pixels(40*16,201),mask(32*16,201);
+  SDL_Surface screen{32,16,40,pixels.data()};SDL_Rect picture{x,y,w,h};
+  feed.vision=CommandFeed::Vision(vision);feed.mask.reset(new Surface{{32,16,32,mask.data()}});feed.swayX=3;feed.swayY=-2;
+  ticks=cases%2?3701:2000;mode.filterDrone(&screen,picture);
+  for(int row=0;row<16;++row)for(int col=0;col<40;++col){
+   bool inside=col<32&&col>=x&&col<x+w&&row>=y&&row<y+h;
+   if(!inside)require(pixels[row*40+col]==201,"filter writes outside clipped picture or pitch");
+  }++cases;
+ }
+ std::cout<<"FEED_FILTER_OK: "<<cases<<" clipped rectangles, tiny widths, palettes, masks and row padding\n";
+}catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}}
+'''
+with tempfile.TemporaryDirectory(prefix='command-feed-') as temp:
+    cpp, binary = Path(temp)/'test.cpp', Path(temp)/'test'
+    cpp.write_text(program)
+    subprocess.run([*shlex.split(os.environ.get('CXX', 'c++')), '-std=c++17', '-O1',
+                    '-fsanitize=undefined', '-fno-sanitize-recover=all',
+                    str(cpp), '-o', str(binary)], check=True)
+    subprocess.run([str(binary)], check=True, timeout=30)
