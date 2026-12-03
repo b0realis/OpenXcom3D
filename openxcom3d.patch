@@ -2492,7 +2492,7 @@ index 000000000..7726bab26
 +        color: 144
 diff --git a/mod/OpenXcom3D/metadata.yml b/mod/OpenXcom3D/metadata.yml
 new file mode 100644
-index 000000000..b1a33a83c
+index 000000000..a08683c4f
 --- /dev/null
 +++ b/mod/OpenXcom3D/metadata.yml
 @@ -0,0 +1,11 @@
@@ -2500,13 +2500,13 @@ index 000000000..b1a33a83c
 +# metadata.yml for OpenXcom3D
 +
 +name: "OpenXcom3D - First-Person View"
-+version: 1.16
++version: 1.17
 +description: "Adds a first-person 3D view of the battlescape (F8): mouse look, real-time movement paid with time units (WASD), firing from the crosshair, a squad bar with soldier camera cards, lights, shadows, flashlight, particles, weather, tactical flares, combat music and its own 3D View options tab. Needs the OpenXcom3D build of OXCE; on a standard OXCE build this mod reports an unsupported engine and stays off."
 +author: OpenXcom3D project
 +
 +master: "*"
 +requiredExtendedEngine: OpenXcom3D
-+requiredExtendedVersion: "1.0.16"
++requiredExtendedVersion: "1.0.17"
 diff --git a/res/linux/icons/openxcom.svg b/res/linux/icons/openxcom.svg
 index 444f7387b..9196ac813 100644
 --- a/res/linux/icons/openxcom.svg
@@ -19741,7 +19741,7 @@ zS5@`!3aHaZGtp45!Lxph$oiM+^CR%dVZh&K3*XTV@UN4gPwa!|{1W=Aba=<@`1p*z
 ih*j<5N1;eik|IX<zbW+g$UZrfr}=t{<U#TybpHoxAdk2J
 
 diff --git a/src/Battlescape/BattlescapeGame.cpp b/src/Battlescape/BattlescapeGame.cpp
-index b7e1111..3015a50 100644
+index b7e1111f3..3015a50ac 100644
 --- a/src/Battlescape/BattlescapeGame.cpp
 +++ b/src/Battlescape/BattlescapeGame.cpp
 @@ -59,6 +59,7 @@
@@ -19872,7 +19872,7 @@ index b7e1111..3015a50 100644
  			bool isAltPressed = Options::strafe && _save->isAltPressed(true);
  			bool isShiftPressed = _save->isShiftPressed(true);
 diff --git a/src/Battlescape/BattlescapeGame.h b/src/Battlescape/BattlescapeGame.h
-index 7af613c..11cbe26 100644
+index 7af613cc7..11cbe2686 100644
 --- a/src/Battlescape/BattlescapeGame.h
 +++ b/src/Battlescape/BattlescapeGame.h
 @@ -90,6 +90,17 @@ struct BattleAction : BattleActionCost
@@ -24247,7 +24247,7 @@ index 599d9a24f..4ea0dc947 100644
  
  } //namespace OpenXcom
 diff --git a/src/Battlescape/UnitWalkBState.cpp b/src/Battlescape/UnitWalkBState.cpp
-index bc5f08f..e31a508 100644
+index bc5f08f46..e31a5080d 100644
 --- a/src/Battlescape/UnitWalkBState.cpp
 +++ b/src/Battlescape/UnitWalkBState.cpp
 @@ -33,6 +33,7 @@
@@ -24341,6 +24341,27 @@ index bc5f08f..e31a508 100644
  	int size = _unit->getArmor()->getSize() - 1;
  	if ((!_unit->getVisible() && !_parent->getSave()->getDebugMode()) || !_parent->getMap()->getCamera()->isOnScreen(_unit->getPosition(), true, size, false)) return;
  
+diff --git a/src/Battlescape/UnitWalkBState.h b/src/Battlescape/UnitWalkBState.h
+index 72a9319ec..7ded0edf2 100644
+--- a/src/Battlescape/UnitWalkBState.h
++++ b/src/Battlescape/UnitWalkBState.h
+@@ -45,6 +45,7 @@ private:
+ 	bool _fallingWhenStopped = false;
+ 
+ 	bool _beforeFirstStep;
++	bool _stopRequested = false; // Direct control cancels the route, never an in-flight shot.
+ 	/// Handles some calculations when the path is finished.
+ 	void postPathProcedures();
+ 	/// Handles some calculations when the walking is finished.
+@@ -64,6 +65,8 @@ public:
+ 	void deinit() override;
+ 	/// Handles a cancels request.
+ 	void cancel() override;
++	/// Finish a paid step, then stop; safe even before this walk initializes.
++	void requestStop() { _stopRequested = true; }
+ 	/// Runs state functionality every cycle.
+ 	void think() override;
+ };
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
 index 839f80345..53340f307 100644
 --- a/src/CMakeLists.txt
@@ -24673,7 +24694,7 @@ index a4c23b216..13d36e8f3 100644
  	{
  		_buttonsPressed |= SDL_BUTTON(button);
 diff --git a/src/Engine/ModInfo.cpp b/src/Engine/ModInfo.cpp
-index cca815d3e..eb80efdbb 100644
+index cca815d3e..3ef732459 100644
 --- a/src/Engine/ModInfo.cpp
 +++ b/src/Engine/ModInfo.cpp
 @@ -181,6 +181,9 @@ struct EngineData
@@ -24681,7 +24702,7 @@ index cca815d3e..eb80efdbb 100644
  const EngineData supportedEngines[] = {
  	{ OPENXCOM_VERSION_ENGINE, { OPENXCOM_VERSION_NUMBER }},
 +#ifndef OXCE_NO_FIRSTPERSON
-+	{ "OpenXcom3D", { 1, 0, 16, 0 } }, // first-person add-on 1.16, see src/FirstPerson
++	{ "OpenXcom3D", { 1, 0, 17, 0 } }, // first-person add-on 1.17, see src/FirstPerson
 +#endif
  	{ "", { 0, 0, 0, 0 } }, // assume that every engine support mods from base game, remove if its not true.
  };
@@ -42236,7 +42257,7 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 0000000..e6841f9
+index 000000000..e6841f981
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
 @@ -0,0 +1,5312 @@
@@ -47554,7 +47575,7 @@ index 0000000..e6841f9
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 0000000..66cfb96
+index 000000000..66cfb9698
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
 @@ -0,0 +1,1806 @@
@@ -53250,7 +53271,7 @@ index 000000000..0404f182f
 +}
 diff --git a/src/FirstPerson/FirstPersonModeHud.cpp b/src/FirstPerson/FirstPersonModeHud.cpp
 new file mode 100644
-index 0000000..fb72aab
+index 000000000..fb72aab49
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeHud.cpp
 @@ -0,0 +1,2936 @@
@@ -74956,7 +74977,7 @@ index 000000000..0d276c248
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 0000000..ed56bbe
+index 000000000..ed56bbe5e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
 @@ -0,0 +1,2290 @@
@@ -80383,7 +80404,7 @@ index 000000000..f2ec2ca73
 +}
 diff --git a/src/FirstPerson/FirstPersonViewGpuEffects.cpp b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 new file mode 100644
-index 0000000..6de2bfb
+index 000000000..6de2bfb4e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 @@ -0,0 +1,1067 @@
@@ -88746,7 +88767,7 @@ index 000000000..1beb9cd09
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 0000000..f83d99d
+index 000000000..f83d99d72
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
 @@ -0,0 +1,5386 @@
@@ -122966,24 +122987,3 @@ index 4fd8a1d41..401dfdda2 100644
  	return EXIT_SUCCESS;
  }
  
-diff --git a/src/Battlescape/UnitWalkBState.h b/src/Battlescape/UnitWalkBState.h
-index 72a9319..7ded0ed 100644
---- a/src/Battlescape/UnitWalkBState.h
-+++ b/src/Battlescape/UnitWalkBState.h
-@@ -45,6 +45,7 @@ private:
- 	bool _fallingWhenStopped = false;
- 
- 	bool _beforeFirstStep;
-+	bool _stopRequested = false; // Direct control cancels the route, never an in-flight shot.
- 	/// Handles some calculations when the path is finished.
- 	void postPathProcedures();
- 	/// Handles some calculations when the walking is finished.
-@@ -64,6 +65,8 @@ public:
- 	void deinit() override;
- 	/// Handles a cancels request.
- 	void cancel() override;
-+	/// Finish a paid step, then stop; safe even before this walk initializes.
-+	void requestStop() { _stopRequested = true; }
- 	/// Runs state functionality every cycle.
- 	void think() override;
- };

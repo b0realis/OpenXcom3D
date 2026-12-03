@@ -1,6 +1,6 @@
 # OpenXcom3D manual
 
-Version 1.16. OpenXcom3D is **OpenXcom Extended (OXCE)** with a first-person 3D battlescape: an engine add-on (`src/FirstPerson/`, with small hooks in the core) and a data mod (`OpenXcom3D`) that switches it on.
+Version 1.17. OpenXcom3D is **OpenXcom Extended (OXCE)** with a first-person 3D battlescape: an engine add-on (`src/FirstPerson/`, with small hooks in the core) and a data mod (`OpenXcom3D`) that switches it on.
 
 In short, with pictures: the [play guide](https://b0realis.github.io/OpenXcom3D/play.html) has [every key](https://b0realis.github.io/OpenXcom3D/play.html#keys), [every setting](https://b0realis.github.io/OpenXcom3D/play.html#settings) and how each plays, what's on the screen, and every feature. This manual has the whole story.
 
@@ -1009,7 +1009,7 @@ So a full 1920×1080 view, which the CPU draws at about 25 frames a second, runs
 | Branch | **`oxce-plus`** |
 | Commit | **`f0134ef8065799c7723953d64b565f7832bfd782`** — 2026-09-29 15:04:49 +0200, author Meridian, "Merge remote-tracking branch 'SupSuper/master' into oxce-plus" |
 | Version string | **OpenXcom Extended 8.7.1 (v2026-09-19)** |
-| OpenXcom3D | engine add-on and mod version **1.16** (`requiredExtendedEngine: OpenXcom3D`, `requiredExtendedVersion: "1.0.16"`: OXCE would read "1.09" as 1.9, so the engine counts 1.0.9, 1.0.10, 1.0.11, 1.0.12) |
+| OpenXcom3D | engine add-on and mod version **1.17** (`requiredExtendedEngine: OpenXcom3D`, `requiredExtendedVersion: "1.0.17"`: OXCE would read "1.09" as 1.9, so the engine counts 1.0.9, 1.0.10, 1.0.11, 1.0.12) |
 
 `openxcom3d.patch` holds every change on top of that commit:
 
@@ -1131,13 +1131,13 @@ What `FirstPersonView` draws:
 | `OptionInfo.cpp` | Loading a key binding clears Shift, Alt and Ctrl, except for `keyFpsLeanHold` (the lean key, held with the strafe keys, Left Shift by default) |
 | `OptionsBaseState.{h,cpp}` | 3D VIEW tab via `FirstPerson::hasOptionsTab/createOptionsTab` |
 | `Mod.{h,cpp}` | Parses `firstPerson:` at the end of `Mod::loadFile` |
-| `ModInfo.cpp` | Engine row `{"OpenXcom3D", 1.0.16}` (add-on builds only; 1.16) |
+| `ModInfo.cpp` | Engine row `{"OpenXcom3D", 1.0.17}` (add-on builds only; 1.17) |
 | `CrossPlatform.cpp` | Add-on builds use their own user/config folders (`~/.local/share/openxcom3d`, `~/.config/openxcom3d`, `Documents/OpenXcom3D`, …). Data folders are shared with stock OXCE |
 | `OpenXcom.2010.vcxproj{,.filters}` | The add-on's files |
 
 ## 11. Version history
 
-### After 1.16 (not released yet)
+### 1.17 (not released)
 
 - **The alien entertainment panels line their room all round** (a player, GitHub issue #272, X-COM's alien base: "expected behavior is those 2 rooms having the alien entertainment wrapping around rooms ... so looking on either end looks identical", "also keeping the staggered blue orange effect"). The map shows the panels on a room's two far walls; the near walls' faces it never draws stood in the base's plain wall. Now a wall's hidden face straight across the room from a panel shows that panel, playing as it plays (each frame the panel shows, in both renderers), rippling and mirroring with *Liquid screens*: the room is panels all round, its blue and orange in the same order seen from either end, its openings opposite each other. The panel's lip isn't copied: the flat wall is painted. Doors keep their own. And with *Liquid screens*, **the blue panels' pinks and purples ripple and mirror** too (the screen is now every pixel the animation changes; the colours its still frame shares had stayed flat), and **no purple line between two panels**: the art's strip of the frame's purple at a panel's end, which the map hides under the next panel, takes the show beside it (the same player: "probably should be removed if possible, to mirror properly").
 - **Mirrors show what the view would show** (a player, GitHub issue #271, "reflections being off", on an XPiratez ship and in X-COM's alien bases): with *Reflections*, a mirror (metal, window glass, water, a liquid screen) showed each face it met in the voxel's bare colour, so a face the map never draws (a table's side, a wall's back) lost its picture and its paint ("texture applied to said side isn't always respected"); an animated part in the frame the view had just left (the screens "desynced slightly"); glowing screens and a UFO's lights dimmed in the room's light like any wall; none of the parts without shape, so the consoles and lockers made from their art were missing ("some physical computers don't show up, and thus must be vampires"); and wherever its ray left the map, the sky, the stars over an alien base's rock. Now a mirror takes each face's colour the way the view does (one function on the card for both), shows a glowing part glowing (a UFO's light with its pulse), the parts without shape as the view shows them, and past the map's edge what the view shows there: the rock over an underground map. What the view itself shows is unchanged.
