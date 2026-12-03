@@ -207,8 +207,7 @@ void FirstPersonView::drawSprite(const SpriteDraw &draw, int bandTop, int bandBo
 	const double level[2] = { std::cos(_yaw), std::sin(_yaw) }; // straight ahead, along the ground
 	const double anchor[3] = { world[0] - _eye[0], world[1] - _eye[1], (world[2] - _eye[2]) * ZScale };
 	const double elevation = std::atan2(anchor[2], std::sqrt(anchor[0] * anchor[0] + anchor[1] * anchor[1])); // the anchor's angle above the eye
-	const double slantKept = 1.0 - isoSlantShare(); // (3DIso: upright as the map draws it, near its slant)
-	const double tilt = cardTilt(_pitch * slantKept, elevation * slantKept, draw.layBack); // (a hull's lies back: see HullLayBack)
+	const double tilt = spriteCardTilt(elevation, draw.layBack, draw.unit != nullptr);
 	const double cardUp[3] = { -std::sin(tilt) * level[0], -std::sin(tilt) * level[1], std::cos(tilt) };
 	const double cardFacing[3] = { std::cos(tilt) * level[0], std::cos(tilt) * level[1], std::sin(tilt) };
 	const double anchorAcross = dot(anchor, _levelRight), anchorFacing = dot(anchor, cardFacing);
@@ -1247,12 +1246,27 @@ bool FirstPersonView::standingHeightNow(const double world[3], double &height) c
 }
 
 /**
+ * A unit's flat picture must stay upright throughout 3DIso rotation: leaning it
+ * towards the overhead camera moves its head behind an adjacent wall while its
+ * feet remain in front. Keep real depth occlusion instead of pulling the sprite
+ * through walls with a depth bias. First-person/flight cards retain their tilt.
+ * CPU drawing, GPU recording and hit-test axes use this same placement rule;
+ * non-unit effects keep their smooth transition near the original map angle.
+ */
+double FirstPersonView::spriteCardTilt(double elevation, double layBack, bool unit) const
+{
+	if (unit && (_iso || _isoTurned)) return 0.0;
+	const double slantKept = 1.0 - isoSlantShare();
+	return cardTilt(_pitch * slantKept, elevation * slantKept, layBack);
+}
+
+/**
  * Setting "Realistic hitboxes": the card a unit's picture stands on at a point, as drawSprite
  * draws it (the same reckoning): square to the view across the map, leaning back as the view looks
  * down (up to CardTiltMax) and forward as it looks up (CardTiltUpMax; a card steeply above the eye
  * leans towards it, up to CardTiltSteepMax). Gives one picture column to the right (SpritePixelX
  * of a voxel across, level) and one picture row up the card (a voxel up, upright), in voxels, both
- * times the scale, so that the lines of fire of the soldier looked through meet the very card drawn
+ * times the scale. In 3DIso it stays upright at every angle. Thus the lines of fire meet the card drawn
  * (see FirstPersonSpriteHits.cpp).
  * @param world The anchor's point, in voxels.
  * @param scale The picture's scale (setting "Unit size").
@@ -1265,8 +1279,7 @@ void FirstPersonView::cardAxes(const double world[3], double scale, double colum
 	const double level[2] = { std::cos(_yaw), std::sin(_yaw) }; // straight ahead, along the ground
 	const double anchor[3] = { world[0] - _eye[0], world[1] - _eye[1], (world[2] - _eye[2]) * ZScale };
 	const double elevation = std::atan2(anchor[2], std::sqrt(anchor[0] * anchor[0] + anchor[1] * anchor[1]));
-	const double slantKept = 1.0 - isoSlantShare(); // (3DIso: upright as the map draws it, near its slant)
-	const double tilt = cardTilt(_pitch * slantKept, elevation * slantKept, layBack); // (a hull's lies back: see HullLayBack)
+	const double tilt = spriteCardTilt(elevation, layBack, true);
 	// A column along the level right; a row up the card (cardUp in true proportions, a row
 	// rowSize = scale * ZScale of it), its height back into voxels (divided by ZScale).
 	const double levelRight[2] = { -level[1], level[0] };
@@ -4575,7 +4588,7 @@ void FirstPersonView::cullSmokeDraws()
 		const double columnSize = scale * SpritePixelX, rowSize = scale * ZScale;
 		const double anchor[3] = { smoke.world[0] - _eye[0], smoke.world[1] - _eye[1], (smoke.world[2] - _eye[2]) * ZScale };
 		const double elevation = std::atan2(anchor[2], std::sqrt(anchor[0] * anchor[0] + anchor[1] * anchor[1]));
-		const double tilt = cardTilt(_iso ? 0.0 : _pitch, _iso ? 0.0 : elevation, 0.0);
+		const double tilt = spriteCardTilt(elevation, 0.0, false);
 		const double cardUp[3] = { -std::sin(tilt) * level[0], -std::sin(tilt) * level[1], std::cos(tilt) };
 		// Its corners on the screen.
 		double left = width, right = 0.0, top = height, bottom = 0.0, nearest = Infinity;

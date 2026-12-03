@@ -95,6 +95,10 @@ struct DrawVoxels { friend auto member(DrawVoxels); };
 template struct AutoAccess<DrawVoxels, &FirstPersonView::drawVoxelUnit>;
 struct VoxelSplats { friend auto member(VoxelSplats); };
 template struct AutoAccess<VoxelSplats, &FirstPersonView::_voxelSplats>;
+struct GpuRecording { friend auto member(GpuRecording); };
+template struct AutoAccess<GpuRecording, &FirstPersonView::_gpuRecording>;
+struct GpuOnly { friend auto member(GpuOnly); };
+template struct AutoAccess<GpuOnly, &FirstPersonView::_gpuRecordOnly>;
 struct TileViews { friend auto member(TileViews); };
 template struct AutoAccess<TileViews, &FirstPersonView::_tileViews>;
 struct TileFlags { friend auto member(TileFlags); };
@@ -647,6 +651,107 @@ static void checkIsoVoxelBodies(FirstPersonView &view, FirstPersonGpu *gpu)
 		<< " rotation/tilt/art/flight combinations; real voxel recording, GPU and CPU drawing, terrain occlusion, depth order at 0.5 voxel separation" << std::endl;
 }
 
+
+// A camera-facing unit card used to lean into the wall behind its feet after
+// rotating 3DIso, cutting off its upper half. Test real sprite rasterization
+// against real GPU terrain depths, with walls behind and in front of the unit.
+static void checkIsoSpriteWalls(FirstPersonView &view, FirstPersonGpu *gpu,
+    FirstPersonView::VoxelModel &floor, Uint16 floorSolids[24][16], Mod &mod)
+{
+    Unit rules("SPRITE_WALL_UNIT"); Armor armor("SPRITE_WALL_ARMOR", 0);
+    BattleUnit unit(&mod, &rules, FACTION_PLAYER, 1, nullptr, &armor, nullptr, 0, nullptr);
+    unit.setPosition(Position(1,1,0));
+    Surface sprite(16,32); sprite.setPalette(view.getPalette());
+    for(int y=0;y<28;++y)for(int x=5;x<11;++x)sprite.setPixel(x,y,200);
+    FirstPersonView::VoxelModel walls[4]{};
+    Uint16 wallSolids[4][24][16]{};
+    for(int side=0;side<4;++side) {
+        auto &wall=walls[side];wall.max[0]=wall.max[1]=15;wall.max[2]=23;
+        for(int z=0;z<24;++z)for(int y=0;y<16;++y)for(int x=0;x<16;++x) {
+            bool solid=side==0?x==0:side==1?x==15:side==2?y==0:y==15;
+            if(solid)wall.color[z][y][x]=96;
+            if(solid || z==0)wallSolids[side][z][y]|=Uint16(1u<<x);
+        }
+    }
+    const int width=view.getWidth(),height=view.getHeight();
+    std::vector<Uint8> terrain(size_t(width)*height),glow(terrain.size());
+    std::vector<float> depth(terrain.size());
+    FirstPersonGpu::Output output{};output.color=terrain.data();output.colorPitch=width;
+    output.depth=depth.data();output.glow=glow.data();output.keep=2;
+    auto &tiles=view.*member(TileViews{});
+    int checks=0;
+    for(double turn:{90.0,0.5,10.0,37.0,180.0,270.0,359.5})for(double tilt:{0.0,-10.0,25.0}) {
+        view.setIsoTurn(turn);view.setIsoTilt(tilt);view.setIsoCamera(144,42,0,0,0);
+        FirstPersonGpu::Frame frame{};FirstPersonViewGpuAccess::fillFrame(view,frame,1);
+        const bool xWall=std::abs(frame.forward[0])>=std::abs(frame.forward[1]);
+        const int behind=(xWall?0:2)+(frame.forward[xWall?0:1]>0?1:0);
+        int visible[3][2]{};
+        for(int wallAt=0;wallAt<3;++wallAt) {
+            const int side=wallAt==2?(behind^1):behind;
+            for(int index=0;index<16;++index) {
+                auto &tile=tiles[index];tile.part[0]=&floor;tile.part[1]=tile.part[2]=nullptr;
+                tile.max[2]=0;tile.solid=floorSolids;
+                (view.*member(TileFlags{}))[index]=FirstPersonView::TileTraced;
+                if(wallAt && (xWall?index%4:index/4)==1) {
+                    tile.part[xWall?1:2]=&walls[side];tile.max[2]=23;tile.solid=wallSolids[side];
+                    (view.*member(TileFlags{}))[index]=FirstPersonView::TileTraced | (23 << 3);
+                }
+            }
+            FirstPersonViewGpuAccess::fillFrame(view,frame,1);frame.rayScale=frame.samples=1;
+            require(gpu->castRays(frame,output,nullptr),"Sprite-wall terrain failed");
+            for(int renderer=0;renderer<2;++renderer) {
+                view.*member(_depthBuffer{})=depth;
+                for(int y=0;y<height;++y)std::copy(terrain.data()+size_t(y)*width,terrain.data()+size_t(y+1)*width,view.getRaw(0,y));
+                view.*member(GpuRecording{})=false;
+                view.*member(GpuOnly{})=renderer!=0;
+                if(renderer)(view.*member(BeginGpuEffects{}))();
+                auto &steps=view.*member(DrawList{});steps.emplace_back();auto &step=steps.back();
+                step.kind=std::decay_t<decltype(step)>::Sprite;
+                step.sprite.sprite=&sprite;step.sprite.anchorX=8;step.sprite.anchorY=28;
+                step.sprite.world[0]=step.sprite.world[1]=24;step.sprite.world[2]=1;
+                step.sprite.unit=&unit;
+                (view.*member(ReplayDrawList{}))();
+                if(renderer)require((view.*member(DrawGpuEffects{}))(),"Sprite-wall effects failed");
+                for(int y=0;y<height;++y)for(int x=0;x<width;++x)if(view.getPixel(x,y)==200)++visible[wallAt][renderer];
+                if(const char *folder=std::getenv("SPRITE_WALL_CAPTURE"))if(turn==90 && tilt==0 && width==128)
+                    SDL_SaveBMP(view.getSurface(),(std::string(folder)+"/wall-"+std::to_string(wallAt)+"-"+std::to_string(renderer)+".bmp").c_str());
+            }
+        }
+        for(int renderer=0;renderer<2;++renderer) {
+            std::cout<<"ISO_SPRITE_WALL: "<<width<<" turn="<<turn<<" tilt="<<tilt<<" renderer="<<renderer
+                <<" open="<<visible[0][renderer]<<" back="<<visible[1][renderer]<<" front="<<visible[2][renderer]<<std::endl;
+            require(visible[0][renderer]>2,"Test sprite missed camera");
+            require(visible[1][renderer]==visible[0][renderer],"3DIso unit sprite clipped by a wall behind it");
+            require(visible[2][renderer]<visible[0][renderer],"Unit sprite shows through a wall in front");
+            ++checks;
+        }
+        double column[3],row[3];const double anchor[3]={24,24,1};
+        view.cardAxes(anchor,1,column,row);
+        require(std::hypot(row[0],row[1])<1e-8 && std::abs(row[2]-1)<1e-8,
+            "3DIso hit-test card does not match upright unit sprite");
+    }
+    // The original map angle keeps its upright silhouette too; first-person
+    // and camera flights retain the prior pitch/elevation/hull placement.
+    const double anchor[3]={24,24,1}, eye[3]={-20,-20,12};
+    double column[3],row[3];
+    view.setIsoTurn(0);view.setIsoTilt(0);view.setIsoCamera(144,42,0,0,0);
+    view.cardAxes(anchor,1,column,row);
+    require(row[0]==0 && row[1]==0 && row[2]==1,"Original iso card placement changed");
+    for(double pitch:{-60.0,-30.0,0.0,20.0})for(double layBack:{0.0,0.6}) {
+        view.setFlightCamera(eye,45,pitch,0.7,1000,nullptr,1);
+        view.cardAxes(anchor,1,column,row,layBack);
+        const double elevation=std::atan2((anchor[2]-eye[2])*ZScale,std::hypot(anchor[0]-eye[0],anchor[1]-eye[1]));
+        const double tilt=cardTilt(pitch*Pi/180.0,elevation,layBack);
+        require(std::abs(row[0]+std::sin(tilt)*std::cos(Pi/4)*ZScale)<1e-8
+            && std::abs(row[1]+std::sin(tilt)*std::sin(Pi/4)*ZScale)<1e-8
+            && std::abs(row[2]-std::cos(tilt))<1e-8,"First-person/flight card placement changed");
+    }
+    for(auto &tile:tiles){tile.part[1]=tile.part[2]=nullptr;tile.max[2]=0;tile.solid=floorSolids;}
+    (view.*member(TileFlags{})).assign(16,FirstPersonView::TileTraced);
+    view.*member(GpuRecording{})=false;view.*member(GpuOnly{})=false;
+    std::cout<<"ISO_SPRITE_WALL_OK: "<<width<<"; "<<checks<<" CPU/GPU rotation/tilt occlusion checks"<<std::endl;
+}
+
 // Render terrain on the actual GPU, then run the view's background pass and compositor.
 // This covers the step omitted by the finished-frame handoff test above.
 static void checkGpuBackground(FirstPersonView &view)
@@ -748,6 +853,7 @@ static void checkGpuBackground(FirstPersonView &view)
 		for (size_t at = 1; at < pixels; ++at)
 			require(view.getPixel(at % width, at / width) == (color[at] ? color[at] : 15), "CPU background changed terrain");
 	}
+	checkIsoSpriteWalls(view, gpu, floor, solids, mod);
 	checkIsoVoxelBodies(view, gpu);
 	view.*member(_save{}) = nullptr;
 	tiles.clear(); (view.*member(TileFlags{})).clear(); lights.clear();

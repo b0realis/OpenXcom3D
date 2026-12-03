@@ -470,7 +470,7 @@ public:
 	/// 3DIso tilted from the map's slant (degrees, more: steeper); turned or tilted it is drawn in 3D, as turned.
 	void setIsoTilt(double degrees) { _isoTilt = degrees; }
 	/// 3DIso turned or tilted: how near the map's own slant it still is, 1 on it, 0 from 20 degrees of turn or 10 of tilt on:
-	/// the units keep the map's ways (upright, its walk, its shade) as long as the picture is near it, and go over to the 3D
+	/// the units keep the map's walk and shade as long as the picture is near it, and go over to the 3D
 	/// view's gradually (no jump as a turn starts or ends; see drawUnits).
 	float isoSlantShare() const
 	{
@@ -1607,6 +1607,8 @@ private:
 		double ceilingCut = NoCeilingCut; // no part of a standing sprite at or above this height, in voxels: the floor over a unit's head (see ceilingAbove)
 		bool steady = false;              // its pixels stay as they are and where they are through the frame (a picture the view keeps, see drawSpriteBlend): the card looks them up by their address, not by their bytes
 	};
+	/// Shared CPU/GPU card tilt; isometric unit sprites stay upright beside walls in every rotation.
+	double spriteCardTilt(double elevation, double layBack, bool unit) const;
 	/// Draws a sprite standing in the world, depth-tested (or see-through, laid over what's there):
 	/// all of it, or only the screen rows from bandTop up to bandBottom.
 	void drawSprite(const SpriteDraw &draw, int bandTop = 0, int bandBottom = 1 << 30);
