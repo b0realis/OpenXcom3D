@@ -322,11 +322,6 @@ const double CardTiltUpMax = 10.0;
 /// CardTiltUpMax it is, at most this far: a unit straight overhead faces down at the soldier
 /// instead of showing its edge (see drawSprite).
 const double CardTiltSteepMax = 80.0;
-/// A unit's card leans back only as far as the terrain behind it leaves room (see FirstPersonView::cardLeanRoom): looked at
-/// up its picture of UnitCardHeight rows (at the setting "Unit size") every CardLeanStep voxels of height, out to
-/// CardLeanReach voxels behind it, staying CardLeanMargin voxels short of what it finds there.
-const double UnitCardHeight = 40.0, CardLeanStep = 6.0, CardLeanMargin = 1.0;
-const int CardLeanReach = 24;
 /// A hull's card (a big unit that doesn't walk: a tank, a turret, a hover tank, a Cyberdisc) lies back this far, in
 /// degrees, whatever the view's pitch, and further only as the view looks down further: its picture is drawn from
 /// above, its roof showing, and upright it showed that roof to the soldier like a lid (see drawSprite, hullLayBack).
@@ -335,6 +330,14 @@ const double HullLayBack = 50.0;
 /// back on a soldier below it and wasn't drawn at all: a Cyberdisc overhead): the lying back fades out over this
 /// many degrees of the card's elevation above the eye.
 const double HullLayBackFade = 30.0;
+/// A unit's card leans back only as far as the terrain behind it leaves room (see FirstPersonView::cardLeanRoom): looked at
+/// up its picture of UnitCardHeight rows (at the setting "Unit size") every CardLeanStep voxels of height, across its
+/// body CardLeanHalfWidth voxels each way every CardLeanSideStep (so a picket fence's gaps don't let it through), out to
+/// CardLeanReach voxels behind it, staying CardLeanMargin voxels short of what it finds there. CardLeanFree: more than any
+/// card leans (CardTiltMax, HullLayBack), no limit.
+const double UnitCardHeight = 40.0, CardLeanStep = 4.0, CardLeanMargin = 1.0, CardLeanHalfWidth = 5.0, CardLeanSideStep = 2.0;
+const double CardLeanFree = (HullLayBack + 5.0) * Pi / 180.0;
+const int CardLeanReach = 48;
 /// How far a unit's card leans, in radians, positive with its top towards the camera (see drawSprite): with the
 /// view's pitch, between CardTiltMax looking down and CardTiltUpMax looking up; a card steeply above the eye
 /// towards the eye by how much steeper than CardTiltUpMax it stands, up to CardTiltSteepMax; a hull's lying back

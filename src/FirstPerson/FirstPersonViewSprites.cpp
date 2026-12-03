@@ -207,7 +207,7 @@ void FirstPersonView::drawSprite(const SpriteDraw &draw, int bandTop, int bandBo
 	const double level[2] = { std::cos(_yaw), std::sin(_yaw) }; // straight ahead, along the ground
 	const double anchor[3] = { world[0] - _eye[0], world[1] - _eye[1], (world[2] - _eye[2]) * ZScale };
 	const double elevation = std::atan2(anchor[2], std::sqrt(anchor[0] * anchor[0] + anchor[1] * anchor[1])); // the anchor's angle above the eye
-	const double tilt = spriteCardTilt(elevation, draw.layBack, draw.unit != nullptr, world);
+	const double tilt = spriteCardTilt(elevation, draw.layBack, draw.unit != nullptr, draw.leanRoom);
 	const double cardUp[3] = { -std::sin(tilt) * level[0], -std::sin(tilt) * level[1], std::cos(tilt) };
 	const double cardFacing[3] = { std::cos(tilt) * level[0], std::cos(tilt) * level[1], std::sin(tilt) };
 	const double anchorAcross = dot(anchor, _levelRight), anchorFacing = dot(anchor, cardFacing);
@@ -1257,42 +1257,50 @@ bool FirstPersonView::standingHeightNow(const double world[3], double &height) c
  * in from 3DIso's upright card (see setFlightCardLean), so it doesn't jump.
  * CPU drawing, GPU recording and hit-test axes use this same placement rule;
  * non-unit effects keep their smooth transition near the original map angle.
- * @param world The card's anchor, in voxels (a unit's: its feet), for the room behind it; null: not looked at.
+ * @param leanRoom How far a unit's card may lean back, in radians (see cardLeanRoom).
  */
-double FirstPersonView::spriteCardTilt(double elevation, double layBack, bool unit, const double world[3]) const
+double FirstPersonView::spriteCardTilt(double elevation, double layBack, bool unit, double leanRoom) const
 {
 	if (unit && (_iso || _isoTurned)) return 0.0;
 	const double slantKept = 1.0 - isoSlantShare();
 	double tilt = cardTilt(_pitch * slantKept, elevation * slantKept, layBack);
 	if (!unit) return tilt;
 	if (_flight) tilt *= _flightCardLean;
-	if (tilt < 0.0 && world) tilt = std::max(tilt, -cardLeanRoom(world));
-	return tilt;
+	return std::max(tilt, -leanRoom);
 }
 
 /**
  * How far a unit's card may lean back (away from the eye, along the view's heading) before it
  * reaches the terrain behind the unit: at heights up its picture (UnitCardHeight rows at the
- * setting "Unit size"), the first solid voxel behind the anchor within CardLeanReach; a point of
- * the card at a height leans back by that height (true proportions) times the lean's tangent, and
- * stays CardLeanMargin short of what it finds. Open ground: no limit (a right angle).
+ * setting "Unit size") and across its body (CardLeanHalfWidth each way: a single line through its
+ * middle slipped between a picket fence's pickets, and the soldier leaned into the fence), the
+ * first solid voxel behind the anchor; a point of the card at a height leans back by that height
+ * (true proportions) times the lean's tangent, and stays CardLeanMargin short of what it finds.
+ * What is found at a height counts up to the next height looked at (a fence's top between two
+ * of them let the card pass over its pickets' last voxels and lose an arm to them). Each line
+ * looks no further than the lean found so far could reach. Open ground: CardLeanFree.
  * @param world The card's anchor (the unit's feet), in voxels.
  * @return The largest lean back, in radians.
  */
 double FirstPersonView::cardLeanRoom(const double world[3]) const
 {
-	const double level[2] = { std::cos(_yaw), std::sin(_yaw) };
+	const double level[2] = { std::cos(_yaw), std::sin(_yaw) }, across[2] = { -level[1], level[0] };
 	const double top = UnitCardHeight * std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
-	double room = Pi / 2.0;
+	double room = CardLeanFree;
 	for (double up = CardLeanStep; up <= top + 1e-9; up += CardLeanStep)
 	{
 		const int z = (int)std::floor(world[2] + up);
-		for (int along = 1; along <= CardLeanReach; ++along)
+		const double slabTop = (up + CardLeanStep) * ZScale; // (the height up to the next one looked at, true proportions)
+		for (double side = -CardLeanHalfWidth; side <= CardLeanHalfWidth + 1e-9; side += CardLeanSideStep)
 		{
-			if (solidVoxel((int)std::floor(world[0] + level[0] * along), (int)std::floor(world[1] + level[1] * along), z))
+			const int reach = std::min(CardLeanReach, (int)std::ceil(slabTop * std::tan(room) + CardLeanMargin));
+			for (int along = 1; along <= reach; ++along)
 			{
-				room = std::min(room, std::atan(std::max(0.0, along - CardLeanMargin) / (up * ZScale)));
-				break;
+				if (solidVoxel((int)std::floor(world[0] + level[0] * along + across[0] * side), (int)std::floor(world[1] + level[1] * along + across[1] * side), z))
+				{
+					room = std::min(room, std::atan(std::max(0.0, along - CardLeanMargin) / slabTop));
+					break;
+				}
 			}
 		}
 	}
@@ -1318,7 +1326,7 @@ void FirstPersonView::cardAxes(const double world[3], double scale, double colum
 	const double level[2] = { std::cos(_yaw), std::sin(_yaw) }; // straight ahead, along the ground
 	const double anchor[3] = { world[0] - _eye[0], world[1] - _eye[1], (world[2] - _eye[2]) * ZScale };
 	const double elevation = std::atan2(anchor[2], std::sqrt(anchor[0] * anchor[0] + anchor[1] * anchor[1]));
-	const double tilt = spriteCardTilt(elevation, layBack, true, world);
+	const double tilt = spriteCardTilt(elevation, layBack, true, _iso || _isoTurned ? NoLeanLimit : cardLeanRoom(world));
 	// A column along the level right; a row up the card (cardUp in true proportions, a row
 	// rowSize = scale * ZScale of it), its height back into voxels (divided by ZScale).
 	const double levelRight[2] = { -level[1], level[0] };
@@ -2505,6 +2513,7 @@ void FirstPersonView::drawUnits()
 					step.sprite.scale = unitScale;
 					step.sprite.unit = unit;
 					step.sprite.layBack = FirstPerson::hullLayBack(unit);
+					step.sprite.leanRoom = _iso || _isoTurned ? NoLeanLimit : cardLeanRoom(step.sprite.world);
 					useSmoothVersion(step.sprite);
 					_drawList.push_back(step);
 				}
@@ -2578,6 +2587,7 @@ void FirstPersonView::drawUnits()
 			step.sprite.unit = unit;
 			if (_iso && unitSize == 2) step.sprite.isoParts = &_isoParts[unit];
 			step.sprite.layBack = _iso ? 0.0 : FirstPerson::hullLayBack(unit);
+			step.sprite.leanRoom = _iso || _isoTurned ? NoLeanLimit : cardLeanRoom(step.sprite.world);
 			useSmoothVersion(step.sprite);
 			// With realistic hitboxes, a picture drawn smooth (upscaled, up close) is the one the lines of the
 			// soldier looked through meet: noted with the frame it is (see smoothPicture).

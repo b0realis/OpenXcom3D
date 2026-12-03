@@ -766,8 +766,30 @@ static void checkIsoSpriteWalls(FirstPersonView &view, FirstPersonGpu *gpu,
         view.cardAxes(anchor,1,column,row);
         const double tilt=std::atan2(-row[0]/ZScale,row[2]);
         require(tilt<0.0,"Unit card against a wall no longer leans at all");
-        for(double up=CardLeanStep;up<=UnitCardHeight;up+=CardLeanStep)
-            if(anchor[2]+up<24)require(up*ZScale*std::tan(-tilt)<=8-CardLeanMargin+1e-9,"Unit card leans into the wall behind it");
+        // (every height of the card the wall stands at, its very top too: not only the heights the view looks at)
+        for(double up=0.5;anchor[2]+up<24;up+=0.5)
+            require(up*ZScale*std::tan(-tilt)<=8-CardLeanMargin+1e-9,"Unit card leans into the wall behind it");
+        ++leanChecks;
+    }
+    // A picket fence instead (pickets 2 voxels wide, 2 apart, 16 high), its gap right on the line through the unit's
+    // middle: the card looks across its body, so it still finds the pickets and leans back no further than their room.
+    FirstPersonView::VoxelModel pickets{};pickets.max[0]=pickets.max[1]=15;pickets.max[2]=15;
+    Uint16 picketSolids[24][16]{};
+    for(int z=0;z<24;++z)for(int y=0;y<16;++y)for(int x=0;x<16;++x) {
+        const bool solid=x==0 && z<16 && y%4>=2;
+        if(solid)pickets.color[z][y][x]=96;
+        if(solid || z==0)picketSolids[z][y]|=Uint16(1u<<x);
+    }
+    require(!pickets.color[1][24%16][0],"Picket test: the unit's middle line should meet a gap");
+    tiles[6].part[1]=&pickets;tiles[6].max[2]=15;tiles[6].solid=picketSolids;
+    (view.*member(TileFlags{}))[6]=FirstPersonView::TileTraced | (15 << 3);
+    for(float lean:{1.0f,0.5f})for(double pitch:{-60.0,-30.0}) {
+        view.setFlightCamera(wallEye,0,pitch,0.7,1000,nullptr,1);view.setFlightCardLean(lean);
+        view.cardAxes(anchor,1,column,row);
+        const double tilt=std::atan2(-row[0]/ZScale,row[2]);
+        require(tilt<0.0,"Unit card behind pickets no longer leans at all");
+        for(double up=0.5;anchor[2]+up<16;up+=0.5)
+            require(up*ZScale*std::tan(-tilt)<=8-CardLeanMargin+1e-9,"Unit card leans into the picket fence behind it");
         ++leanChecks;
     }
     view.setFlightCardLean(1.0f);

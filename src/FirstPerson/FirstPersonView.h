@@ -1607,12 +1607,15 @@ private:
 		const Tile *pile = nullptr;       // the floor tile whose pile it pictures (a big corpse's first), if any: it can be pointed at
 		double lyingSlope = 0.0;          // a lying sprite's floor rising towards the camera: voxels up for each voxel along (see lyingRise)
 		double layBack = 0.0;             // the card lies back this far whatever the view's pitch, in radians (a hull's: see hullLayBack)
+		double leanRoom = NoLeanLimit;    // a unit's card leans back no further, in radians (see cardLeanRoom: found once, as the frame's draw list is made)
 		double floorCut = NoFloorCut;     // no part of a standing sprite below this height, in voxels: the underside of the floor a unit stands on (see floorUnderside)
 		double ceilingCut = NoCeilingCut; // no part of a standing sprite at or above this height, in voxels: the floor over a unit's head (see ceilingAbove)
 		bool steady = false;              // its pixels stay as they are and where they are through the frame (a picture the view keeps, see drawSpriteBlend): the card looks them up by their address, not by their bytes
 	};
+	/// A unit card's lean back with nothing behind it to limit it (see cardLeanRoom), in radians: more than any card leans.
+	static constexpr double NoLeanLimit = 10.0;
 	/// Shared CPU/GPU card tilt; isometric unit sprites stay upright beside walls in every rotation.
-	double spriteCardTilt(double elevation, double layBack, bool unit, const double world[3] = nullptr) const;
+	double spriteCardTilt(double elevation, double layBack, bool unit, double leanRoom = NoLeanLimit) const;
 	/// How far a unit's card may lean back before it reaches the terrain behind the unit, in radians (see spriteCardTilt).
 	double cardLeanRoom(const double world[3]) const;
 	/// Draws a sprite standing in the world, depth-tested (or see-through, laid over what's there):
