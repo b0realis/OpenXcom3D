@@ -643,6 +643,20 @@ const float CloudDeckMottle = 14.0f;
 /// DarkOverflowTo (all of it), dithered between. A lit house is 2, the Piratez hideout's rooms
 /// about 4.5, a night field at the edge of a soldier's light about 6.5, far from it 15.
 const float DarkOverflowFrom = 5.0f, DarkOverflowTo = 8.0f;
+/// Detail in the half-dark (the owner, play-testing: a stone wall flat grey at dusk while the brick wall behind it kept its
+/// detail): what the 3D view adds to the place's own light (the face's turn, a sun shadow, distance; on the card a crease
+/// too) takes a colour towards its group's darkest only part of the way it has left (that way times extra / (way +
+/// extra)), so colours the place's light still tells apart, as the map shows them, never all become the group's darkest;
+/// the place's own light as ever (and past its group's end, the fade to black where the place is really dark). The card's
+/// shader has the same, keptDetail.
+/// @param shade The face's shade, all of it. @param placeShade The place's own (the game's light, lamps and flares).
+/// @param color The face's colour, unshaded.
+/// @return The shade to give the colour.
+inline float keptDetail(float shade, float placeShade, Uint8 color)
+{
+	const float extraShade = shade - placeShade, room = 15.0f - (color & 15) - placeShade;
+	return extraShade > 0.0f && placeShade >= 0.0f && room > 0.0f ? placeShade + room * extraShade / (room + extraShade) : shade;
+}
 
 /// The darkest shade (0 brightest .. 15 darkest) the isometric map's night vision leaves near the
 /// soldiers (Map::NIGHT_VISION_SHADE): the 3D view's night vision lights the tiles and the open

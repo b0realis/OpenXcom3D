@@ -644,6 +644,16 @@ uint fadedToBlack(uint groupEnd, float blackShare, float threshold)
 	return fadeStep <= 0 ? groupEnd : fadeStep > DarkFadeSteps ? 0x0Fu : table(DarkFadeRow + fadeStep - 1, groupEnd);
 }
 bool airless() { return uSky == SkySpace || uSky == SkyOrbit || uSky == SkyMoon; }
+// Detail in the half-dark (the owner, play-testing: a stone wall flat grey at dusk while the brick wall behind it kept its
+// detail): what the 3D view adds to the place's own light (the face's turn, a sun shadow, a crease, distance) takes a
+// colour towards its group's darkest only part of the way it has left (that way times extra / (way + extra)), so colours
+// the place's light still tells apart, as the map shows them, never all become the group's darkest; the place's own light
+// as ever (and past its group's end, the fade to black where the place is really dark). As the CPU's keptDetail.
+float keptDetail(float shade, float placeShade, uint color)
+{
+	float extraShade = shade - placeShade, room = 15.0 - float(color & 15u) - placeShade;
+	return extraShade > 0.0 && placeShade >= 0.0 && room > 0.0 ? placeShade + room * extraShade / (room + extraShade) : shade;
+}
 
 uint shadeColor(uint color, int shade)
 {
@@ -2313,12 +2323,15 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 		shade -= sheen;
 	}
 #endif
-	// Whole palette shades, the fraction dithered; black only where the place is really dark.
-	int wholeShades = int(max(0.0, shade + dither(pixelX, pixelY)));
 	float placeShade = shade - faceShading - distanceShade(hit.t) - waveShade - sunShadow - creaseShade;
 #ifdef RELIEF
 	placeShade -= reliefShade;
 #endif
+	// Detail in the half-dark (see detailShade): what the 3D view adds to the place's own light never makes a face's colours
+	// all its groups' darkest.
+	float detailShade = keptDetail(shade, placeShade, baseColor);
+	// Whole palette shades, the fraction dithered; black only where the place is really dark.
+	int wholeShades = int(max(0.0, detailShade + dither(pixelX, pixelY)));
 	float blackShare = clamp((placeShade - DarkOverflowFrom) / (DarkOverflowTo - DarkOverflowFrom), 0.0, 1.0);
 	bool darkEnoughForBlack = !onSteadyUfo && blackShare > dither(pixelX + 1, pixelY + 2);
 	if (rockCeilingMiddle >= 0 && !darkEnoughForBlack)
@@ -2388,7 +2401,7 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 		vec3 rgb = paletteRgb(color);
 		if (uSmoothLight != 0 && !unseen && ufoLighting < 0)
 		{
-			float exact = max(0.0, shade);
+			float exact = max(0.0, detailShade);
 			int low = int(exact);
 			float share = exact - float(low);
 			int cap = rockCeilingMiddle >= 0 ? max(0, 15 - RockMottleShades - rockCeilingMiddle) : 99;

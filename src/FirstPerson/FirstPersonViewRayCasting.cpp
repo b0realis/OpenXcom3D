@@ -1455,18 +1455,21 @@ Uint8 FirstPersonView::shadeHit(Hit &hit, const float rayOrigin[3], const float 
 	// dark art (a shot-away wooden floor, the rock over a base's rooms seen from below) showed
 	// as black holes. On a UFO (its steady model, the UFO lights option) it never turns black:
 	// the dark panels of the Harvester's gore tubes showed as black boxes.
+	const float placeShade = shade - faceShading - distanceShade(hit.t) - waveShade - sunShadow;
+	// Detail in the half-dark: what the 3D view adds to the place's own light never makes a face's colours all its groups'
+	// darkest (see keptDetail).
+	const float detailShade = keptDetail(shade, placeShade, baseColor);
 	if (detail)
 	{
 		// (for 3DIso's coloured light and full colour: the colour unshaded, the light, the flare's share, where)
 		detail->raw = baseColor;
-		detail->shade = shade;
+		detail->shade = detailShade;
 		detail->flare = flare;
 		std::copy(surfacePoint, surfacePoint + 3, detail->point);
 		detail->valid = true;
 	}
-	int wholeShades = (int)std::max(0.0f, shade + dither(pixelX, pixelY));
+	int wholeShades = (int)std::max(0.0f, detailShade + dither(pixelX, pixelY));
 	const bool onSteadyUfo = hit.part >= 0 && tileView.part[hit.part] && tileView.part[hit.part]->exposed;
-	const float placeShade = shade - faceShading - distanceShade(hit.t) - waveShade - sunShadow;
 	const float blackShare = std::clamp((placeShade - DarkOverflowFrom) / (DarkOverflowTo - DarkOverflowFrom), 0.0f, 1.0f);
 	const bool darkEnoughForBlack = !onSteadyUfo && blackShare > dither(pixelX + 1, pixelY + 2);
 	if (rockCeilingMiddle >= 0 && !darkEnoughForBlack)

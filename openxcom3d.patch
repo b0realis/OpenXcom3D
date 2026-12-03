@@ -36356,10 +36356,10 @@ index 000000000..82e9da00f
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..9ab7e2a41
+index 000000000..490fb3436
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4217 @@
+@@ -0,0 +1,4230 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -37006,6 +37006,16 @@ index 000000000..9ab7e2a41
 +	return fadeStep <= 0 ? groupEnd : fadeStep > DarkFadeSteps ? 0x0Fu : table(DarkFadeRow + fadeStep - 1, groupEnd);
 +}
 +bool airless() { return uSky == SkySpace || uSky == SkyOrbit || uSky == SkyMoon; }
++// Detail in the half-dark (the owner, play-testing: a stone wall flat grey at dusk while the brick wall behind it kept its
++// detail): what the 3D view adds to the place's own light (the face's turn, a sun shadow, a crease, distance) takes a
++// colour towards its group's darkest only part of the way it has left (that way times extra / (way + extra)), so colours
++// the place's light still tells apart, as the map shows them, never all become the group's darkest; the place's own light
++// as ever (and past its group's end, the fade to black where the place is really dark). As the CPU's keptDetail.
++float keptDetail(float shade, float placeShade, uint color)
++{
++	float extraShade = shade - placeShade, room = 15.0 - float(color & 15u) - placeShade;
++	return extraShade > 0.0 && placeShade >= 0.0 && room > 0.0 ? placeShade + room * extraShade / (room + extraShade) : shade;
++}
 +
 +uint shadeColor(uint color, int shade)
 +{
@@ -38675,12 +38685,15 @@ index 000000000..9ab7e2a41
 +		shade -= sheen;
 +	}
 +#endif
-+	// Whole palette shades, the fraction dithered; black only where the place is really dark.
-+	int wholeShades = int(max(0.0, shade + dither(pixelX, pixelY)));
 +	float placeShade = shade - faceShading - distanceShade(hit.t) - waveShade - sunShadow - creaseShade;
 +#ifdef RELIEF
 +	placeShade -= reliefShade;
 +#endif
++	// Detail in the half-dark (see detailShade): what the 3D view adds to the place's own light never makes a face's colours
++	// all its groups' darkest.
++	float detailShade = keptDetail(shade, placeShade, baseColor);
++	// Whole palette shades, the fraction dithered; black only where the place is really dark.
++	int wholeShades = int(max(0.0, detailShade + dither(pixelX, pixelY)));
 +	float blackShare = clamp((placeShade - DarkOverflowFrom) / (DarkOverflowTo - DarkOverflowFrom), 0.0, 1.0);
 +	bool darkEnoughForBlack = !onSteadyUfo && blackShare > dither(pixelX + 1, pixelY + 2);
 +	if (rockCeilingMiddle >= 0 && !darkEnoughForBlack)
@@ -38750,7 +38763,7 @@ index 000000000..9ab7e2a41
 +		vec3 rgb = paletteRgb(color);
 +		if (uSmoothLight != 0 && !unseen && ufoLighting < 0)
 +		{
-+			float exact = max(0.0, shade);
++			float exact = max(0.0, detailShade);
 +			int low = int(exact);
 +			float share = exact - float(low);
 +			int cap = rockCeilingMiddle >= 0 ? max(0, 15 - RockMottleShades - rockCeilingMiddle) : 99;
@@ -81544,10 +81557,10 @@ index 000000000..0ad950928
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..546c98622
+index 000000000..1e15163f8
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2618 @@
+@@ -0,0 +1,2621 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -83005,18 +83018,21 @@ index 000000000..546c98622
 +	// dark art (a shot-away wooden floor, the rock over a base's rooms seen from below) showed
 +	// as black holes. On a UFO (its steady model, the UFO lights option) it never turns black:
 +	// the dark panels of the Harvester's gore tubes showed as black boxes.
++	const float placeShade = shade - faceShading - distanceShade(hit.t) - waveShade - sunShadow;
++	// Detail in the half-dark: what the 3D view adds to the place's own light never makes a face's colours all its groups'
++	// darkest (see keptDetail).
++	const float detailShade = keptDetail(shade, placeShade, baseColor);
 +	if (detail)
 +	{
 +		// (for 3DIso's coloured light and full colour: the colour unshaded, the light, the flare's share, where)
 +		detail->raw = baseColor;
-+		detail->shade = shade;
++		detail->shade = detailShade;
 +		detail->flare = flare;
 +		std::copy(surfacePoint, surfacePoint + 3, detail->point);
 +		detail->valid = true;
 +	}
-+	int wholeShades = (int)std::max(0.0f, shade + dither(pixelX, pixelY));
++	int wholeShades = (int)std::max(0.0f, detailShade + dither(pixelX, pixelY));
 +	const bool onSteadyUfo = hit.part >= 0 && tileView.part[hit.part] && tileView.part[hit.part]->exposed;
-+	const float placeShade = shade - faceShading - distanceShade(hit.t) - waveShade - sunShadow;
 +	const float blackShare = std::clamp((placeShade - DarkOverflowFrom) / (DarkOverflowTo - DarkOverflowFrom), 0.0f, 1.0f);
 +	const bool darkEnoughForBlack = !onSteadyUfo && blackShare > dither(pixelX + 1, pixelY + 2);
 +	if (rockCeilingMiddle >= 0 && !darkEnoughForBlack)
@@ -85484,10 +85500,10 @@ index 000000000..5ee90296f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..62f4a752d
+index 000000000..f99eef7a7
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,809 @@
+@@ -0,0 +1,823 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -86133,6 +86149,20 @@ index 000000000..62f4a752d
 +/// DarkOverflowTo (all of it), dithered between. A lit house is 2, the Piratez hideout's rooms
 +/// about 4.5, a night field at the edge of a soldier's light about 6.5, far from it 15.
 +const float DarkOverflowFrom = 5.0f, DarkOverflowTo = 8.0f;
++/// Detail in the half-dark (the owner, play-testing: a stone wall flat grey at dusk while the brick wall behind it kept its
++/// detail): what the 3D view adds to the place's own light (the face's turn, a sun shadow, distance; on the card a crease
++/// too) takes a colour towards its group's darkest only part of the way it has left (that way times extra / (way +
++/// extra)), so colours the place's light still tells apart, as the map shows them, never all become the group's darkest;
++/// the place's own light as ever (and past its group's end, the fade to black where the place is really dark). The card's
++/// shader has the same, keptDetail.
++/// @param shade The face's shade, all of it. @param placeShade The place's own (the game's light, lamps and flares).
++/// @param color The face's colour, unshaded.
++/// @return The shade to give the colour.
++inline float keptDetail(float shade, float placeShade, Uint8 color)
++{
++	const float extraShade = shade - placeShade, room = 15.0f - (color & 15) - placeShade;
++	return extraShade > 0.0f && placeShade >= 0.0f && room > 0.0f ? placeShade + room * extraShade / (room + extraShade) : shade;
++}
 +
 +/// The darkest shade (0 brightest .. 15 darkest) the isometric map's night vision leaves near the
 +/// soldiers (Map::NIGHT_VISION_SHADE): the 3D view's night vision lights the tiles and the open
