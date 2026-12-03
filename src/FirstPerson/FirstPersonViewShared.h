@@ -322,6 +322,11 @@ const double CardTiltUpMax = 10.0;
 /// CardTiltUpMax it is, at most this far: a unit straight overhead faces down at the soldier
 /// instead of showing its edge (see drawSprite).
 const double CardTiltSteepMax = 80.0;
+/// A unit's card leans back only as far as the terrain behind it leaves room (see FirstPersonView::cardLeanRoom): looked at
+/// up its picture of UnitCardHeight rows (at the setting "Unit size") every CardLeanStep voxels of height, out to
+/// CardLeanReach voxels behind it, staying CardLeanMargin voxels short of what it finds there.
+const double UnitCardHeight = 40.0, CardLeanStep = 6.0, CardLeanMargin = 1.0;
+const int CardLeanReach = 24;
 /// A hull's card (a big unit that doesn't walk: a tank, a turret, a hover tank, a Cyberdisc) lies back this far, in
 /// degrees, whatever the view's pitch, and further only as the view looks down further: its picture is drawn from
 /// above, its roof showing, and upright it showed that roof to the soldier like a lid (see drawSprite, hullLayBack).

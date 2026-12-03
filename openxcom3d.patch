@@ -42257,10 +42257,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..8b799fd6f
+index 000000000..5bdc06ae5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5335 @@
+@@ -0,0 +1,5338 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -47531,6 +47531,9 @@ index 000000000..8b799fd6f
 +	_isoView->setFlightUnknownDark((float)(1.0 - smooth(s / 0.4)));
 +	// (the 3D view's darkening and haze with distance: none on the map, coming in over the first stretch)
 +	_isoView->setFlightDistanceShare((float)smooth(s / 0.6));
++	// (the units' pictures from 3DIso's upright card into the 3D view's lean over the first stretch, so they don't jump as the
++	// flight sets off; leaning only as far as the terrain behind them leaves room, see FirstPersonView::spriteCardTilt)
++	_isoView->setFlightCardLean((float)smooth(s / 0.3));
 +	// (the map's HUD sliding away in the flight's first stretch into the eyes, back in its last stretch out of them)
 +	_isoHudSlide = smooth(s / 0.25);
 +	_isoView->setVisible(true);
@@ -75035,10 +75038,10 @@ index 000000000..0d276c248
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..ed56bbe5e
+index 000000000..9854f0711
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2290 @@
+@@ -0,0 +1,2296 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -75547,6 +75550,9 @@ index 000000000..ed56bbe5e
 +	void setFlightUnknownDark(float share) { _flightUnknownDark = share; }
 +	/// 3DIso's flight: how much of the 3D view's darkening and haze with distance shows (0 at the map, which has none, rising).
 +	void setFlightDistanceShare(float share) { _flightDistanceShare = share; }
++	/// 3DIso's flight: the share of the 3D view's lean the units' pictures take (0 upright, as 3DIso stands them; 1 as the 3D
++	/// view leans them), so they don't jump from 3DIso's upright card as the flight sets off (see spriteCardTilt).
++	void setFlightCardLean(float share) { _flightCardLean = share; }
 +	/// 3DIso turned: the map's cursor's tile, drawn as a box (the map's own cursor is on its own side's picture); -1: none.
 +	void setIsoCursor(int x, int y, int z) { _isoCursor[0] = x; _isoCursor[1] = y; _isoCursor[2] = z; }
 +	/// 3DIso: the tile a view pixel shows on a level's floor (in 3D: for the turned view's mouse); false if none.
@@ -75935,6 +75941,7 @@ index 000000000..ed56bbe5e
 +	float _flightUnknownDark = 0.0f;                    // ...the share of unexplored tiles black (see setFlightUnknownDark)
 +	float _flightDistanceShare = 1.0f;                  // ...the share of the distance's darkening and haze (see setFlightDistanceShare)
 +	float _flightCeiling = 0.0f;                        // ...the share of pixels drawn without the cut (see setFlightCeiling)
++	float _flightCardLean = 1.0f;                       // ...the share of the 3D view's lean on the units' pictures (see setFlightCardLean)
 +	std::vector<Uint8> _keptPicture;                    // ...the picture dissolved from or into (see keepPicture)
 +	std::vector<Uint32> _keptFullPicture;               // ...its finished colours, including a GPU world absent from the palette surface
 +	void finishFlightDissolve();                       // applies the saved colours after the live GPU/CPU frame is composed
@@ -76649,7 +76656,9 @@ index 000000000..ed56bbe5e
 +		bool steady = false;              // its pixels stay as they are and where they are through the frame (a picture the view keeps, see drawSpriteBlend): the card looks them up by their address, not by their bytes
 +	};
 +	/// Shared CPU/GPU card tilt; isometric unit sprites stay upright beside walls in every rotation.
-+	double spriteCardTilt(double elevation, double layBack, bool unit) const;
++	double spriteCardTilt(double elevation, double layBack, bool unit, const double world[3] = nullptr) const;
++	/// How far a unit's card may lean back before it reaches the terrain behind the unit, in radians (see spriteCardTilt).
++	double cardLeanRoom(const double world[3]) const;
 +	/// Draws a sprite standing in the world, depth-tested (or see-through, laid over what's there):
 +	/// all of it, or only the screen rows from bandTop up to bandBottom.
 +	void drawSprite(const SpriteDraw &draw, int bandTop = 0, int bandBottom = 1 << 30);
@@ -80462,7 +80471,7 @@ index 000000000..f2ec2ca73
 +}
 diff --git a/src/FirstPerson/FirstPersonViewGpuEffects.cpp b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 new file mode 100644
-index 000000000..6de2bfb4e
+index 000000000..0ad950928
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 @@ -0,0 +1,1067 @@
@@ -80781,7 +80790,7 @@ index 000000000..6de2bfb4e
 +	const double level[2] = { std::cos(_yaw), std::sin(_yaw) };
 +	const double anchor[3] = { world[0] - _eye[0], world[1] - _eye[1], (world[2] - _eye[2]) * ZScale };
 +	const double elevation = std::atan2(anchor[2], std::sqrt(anchor[0] * anchor[0] + anchor[1] * anchor[1]));
-+	const double tilt = spriteCardTilt(elevation, draw.layBack, draw.unit != nullptr);
++	const double tilt = spriteCardTilt(elevation, draw.layBack, draw.unit != nullptr, world);
 +	const double cardUp[3] = { -std::sin(tilt) * level[0], -std::sin(tilt) * level[1], std::cos(tilt) };
 +	const double cardFacing[3] = { std::cos(tilt) * level[0], std::cos(tilt) * level[1], std::sin(tilt) };
 +	const double anchorAcross = dot(anchor, _levelRight), anchorFacing = dot(anchor, cardFacing);
@@ -85475,10 +85484,10 @@ index 000000000..5ee90296f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..7965e43c6
+index 000000000..62f4a752d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,804 @@
+@@ -0,0 +1,809 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -85803,6 +85812,11 @@ index 000000000..7965e43c6
 +/// CardTiltUpMax it is, at most this far: a unit straight overhead faces down at the soldier
 +/// instead of showing its edge (see drawSprite).
 +const double CardTiltSteepMax = 80.0;
++/// A unit's card leans back only as far as the terrain behind it leaves room (see FirstPersonView::cardLeanRoom): looked at
++/// up its picture of UnitCardHeight rows (at the setting "Unit size") every CardLeanStep voxels of height, out to
++/// CardLeanReach voxels behind it, staying CardLeanMargin voxels short of what it finds there.
++const double UnitCardHeight = 40.0, CardLeanStep = 6.0, CardLeanMargin = 1.0;
++const int CardLeanReach = 24;
 +/// A hull's card (a big unit that doesn't walk: a tank, a turret, a hover tank, a Cyberdisc) lies back this far, in
 +/// degrees, whatever the view's pitch, and further only as the view looks down further: its picture is drawn from
 +/// above, its roof showing, and upright it showed that roof to the soldier like a lid (see drawSprite, hullLayBack).
@@ -88825,10 +88839,10 @@ index 000000000..1beb9cd09
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..f83d99d72
+index 000000000..a3adc7dea
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,5386 @@
+@@ -0,0 +1,5425 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -89038,7 +89052,7 @@ index 000000000..f83d99d72
 +	const double level[2] = { std::cos(_yaw), std::sin(_yaw) }; // straight ahead, along the ground
 +	const double anchor[3] = { world[0] - _eye[0], world[1] - _eye[1], (world[2] - _eye[2]) * ZScale };
 +	const double elevation = std::atan2(anchor[2], std::sqrt(anchor[0] * anchor[0] + anchor[1] * anchor[1])); // the anchor's angle above the eye
-+	const double tilt = spriteCardTilt(elevation, draw.layBack, draw.unit != nullptr);
++	const double tilt = spriteCardTilt(elevation, draw.layBack, draw.unit != nullptr, world);
 +	const double cardUp[3] = { -std::sin(tilt) * level[0], -std::sin(tilt) * level[1], std::cos(tilt) };
 +	const double cardFacing[3] = { std::cos(tilt) * level[0], std::cos(tilt) * level[1], std::sin(tilt) };
 +	const double anchorAcross = dot(anchor, _levelRight), anchorFacing = dot(anchor, cardFacing);
@@ -90080,15 +90094,54 @@ index 000000000..f83d99d72
 + * A unit's flat picture must stay upright throughout 3DIso rotation: leaning it
 + * towards the overhead camera moves its head behind an adjacent wall while its
 + * feet remain in front. Keep real depth occlusion instead of pulling the sprite
-+ * through walls with a depth bias. First-person/flight cards retain their tilt.
++ * through walls with a depth bias. First-person cards retain their tilt, but a
++ * unit's card leans back only as far as the terrain behind it leaves room (see
++ * cardLeanRoom): looking down at a unit against a wall, its head went into the
++ * wall, most of all in the flight between 3DIso and the soldier's eyes, whose
++ * dive looks steeply down (the owner, play-testing). The flight eases the lean
++ * in from 3DIso's upright card (see setFlightCardLean), so it doesn't jump.
 + * CPU drawing, GPU recording and hit-test axes use this same placement rule;
 + * non-unit effects keep their smooth transition near the original map angle.
++ * @param world The card's anchor, in voxels (a unit's: its feet), for the room behind it; null: not looked at.
 + */
-+double FirstPersonView::spriteCardTilt(double elevation, double layBack, bool unit) const
++double FirstPersonView::spriteCardTilt(double elevation, double layBack, bool unit, const double world[3]) const
 +{
 +	if (unit && (_iso || _isoTurned)) return 0.0;
 +	const double slantKept = 1.0 - isoSlantShare();
-+	return cardTilt(_pitch * slantKept, elevation * slantKept, layBack);
++	double tilt = cardTilt(_pitch * slantKept, elevation * slantKept, layBack);
++	if (!unit) return tilt;
++	if (_flight) tilt *= _flightCardLean;
++	if (tilt < 0.0 && world) tilt = std::max(tilt, -cardLeanRoom(world));
++	return tilt;
++}
++
++/**
++ * How far a unit's card may lean back (away from the eye, along the view's heading) before it
++ * reaches the terrain behind the unit: at heights up its picture (UnitCardHeight rows at the
++ * setting "Unit size"), the first solid voxel behind the anchor within CardLeanReach; a point of
++ * the card at a height leans back by that height (true proportions) times the lean's tangent, and
++ * stays CardLeanMargin short of what it finds. Open ground: no limit (a right angle).
++ * @param world The card's anchor (the unit's feet), in voxels.
++ * @return The largest lean back, in radians.
++ */
++double FirstPersonView::cardLeanRoom(const double world[3]) const
++{
++	const double level[2] = { std::cos(_yaw), std::sin(_yaw) };
++	const double top = UnitCardHeight * std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
++	double room = Pi / 2.0;
++	for (double up = CardLeanStep; up <= top + 1e-9; up += CardLeanStep)
++	{
++		const int z = (int)std::floor(world[2] + up);
++		for (int along = 1; along <= CardLeanReach; ++along)
++		{
++			if (solidVoxel((int)std::floor(world[0] + level[0] * along), (int)std::floor(world[1] + level[1] * along), z))
++			{
++				room = std::min(room, std::atan(std::max(0.0, along - CardLeanMargin) / (up * ZScale)));
++				break;
++			}
++		}
++	}
++	return room;
 +}
 +
 +/**
@@ -90110,7 +90163,7 @@ index 000000000..f83d99d72
 +	const double level[2] = { std::cos(_yaw), std::sin(_yaw) }; // straight ahead, along the ground
 +	const double anchor[3] = { world[0] - _eye[0], world[1] - _eye[1], (world[2] - _eye[2]) * ZScale };
 +	const double elevation = std::atan2(anchor[2], std::sqrt(anchor[0] * anchor[0] + anchor[1] * anchor[1]));
-+	const double tilt = spriteCardTilt(elevation, layBack, true);
++	const double tilt = spriteCardTilt(elevation, layBack, true, world);
 +	// A column along the level right; a row up the card (cardUp in true proportions, a row
 +	// rowSize = scale * ZScale of it), its height back into voxels (divided by ZScale).
 +	const double levelRight[2] = { -level[1], level[0] };

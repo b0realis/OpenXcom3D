@@ -207,7 +207,7 @@ void FirstPersonView::drawSprite(const SpriteDraw &draw, int bandTop, int bandBo
 	const double level[2] = { std::cos(_yaw), std::sin(_yaw) }; // straight ahead, along the ground
 	const double anchor[3] = { world[0] - _eye[0], world[1] - _eye[1], (world[2] - _eye[2]) * ZScale };
 	const double elevation = std::atan2(anchor[2], std::sqrt(anchor[0] * anchor[0] + anchor[1] * anchor[1])); // the anchor's angle above the eye
-	const double tilt = spriteCardTilt(elevation, draw.layBack, draw.unit != nullptr);
+	const double tilt = spriteCardTilt(elevation, draw.layBack, draw.unit != nullptr, world);
 	const double cardUp[3] = { -std::sin(tilt) * level[0], -std::sin(tilt) * level[1], std::cos(tilt) };
 	const double cardFacing[3] = { std::cos(tilt) * level[0], std::cos(tilt) * level[1], std::sin(tilt) };
 	const double anchorAcross = dot(anchor, _levelRight), anchorFacing = dot(anchor, cardFacing);
@@ -1249,15 +1249,54 @@ bool FirstPersonView::standingHeightNow(const double world[3], double &height) c
  * A unit's flat picture must stay upright throughout 3DIso rotation: leaning it
  * towards the overhead camera moves its head behind an adjacent wall while its
  * feet remain in front. Keep real depth occlusion instead of pulling the sprite
- * through walls with a depth bias. First-person/flight cards retain their tilt.
+ * through walls with a depth bias. First-person cards retain their tilt, but a
+ * unit's card leans back only as far as the terrain behind it leaves room (see
+ * cardLeanRoom): looking down at a unit against a wall, its head went into the
+ * wall, most of all in the flight between 3DIso and the soldier's eyes, whose
+ * dive looks steeply down (the owner, play-testing). The flight eases the lean
+ * in from 3DIso's upright card (see setFlightCardLean), so it doesn't jump.
  * CPU drawing, GPU recording and hit-test axes use this same placement rule;
  * non-unit effects keep their smooth transition near the original map angle.
+ * @param world The card's anchor, in voxels (a unit's: its feet), for the room behind it; null: not looked at.
  */
-double FirstPersonView::spriteCardTilt(double elevation, double layBack, bool unit) const
+double FirstPersonView::spriteCardTilt(double elevation, double layBack, bool unit, const double world[3]) const
 {
 	if (unit && (_iso || _isoTurned)) return 0.0;
 	const double slantKept = 1.0 - isoSlantShare();
-	return cardTilt(_pitch * slantKept, elevation * slantKept, layBack);
+	double tilt = cardTilt(_pitch * slantKept, elevation * slantKept, layBack);
+	if (!unit) return tilt;
+	if (_flight) tilt *= _flightCardLean;
+	if (tilt < 0.0 && world) tilt = std::max(tilt, -cardLeanRoom(world));
+	return tilt;
+}
+
+/**
+ * How far a unit's card may lean back (away from the eye, along the view's heading) before it
+ * reaches the terrain behind the unit: at heights up its picture (UnitCardHeight rows at the
+ * setting "Unit size"), the first solid voxel behind the anchor within CardLeanReach; a point of
+ * the card at a height leans back by that height (true proportions) times the lean's tangent, and
+ * stays CardLeanMargin short of what it finds. Open ground: no limit (a right angle).
+ * @param world The card's anchor (the unit's feet), in voxels.
+ * @return The largest lean back, in radians.
+ */
+double FirstPersonView::cardLeanRoom(const double world[3]) const
+{
+	const double level[2] = { std::cos(_yaw), std::sin(_yaw) };
+	const double top = UnitCardHeight * std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
+	double room = Pi / 2.0;
+	for (double up = CardLeanStep; up <= top + 1e-9; up += CardLeanStep)
+	{
+		const int z = (int)std::floor(world[2] + up);
+		for (int along = 1; along <= CardLeanReach; ++along)
+		{
+			if (solidVoxel((int)std::floor(world[0] + level[0] * along), (int)std::floor(world[1] + level[1] * along), z))
+			{
+				room = std::min(room, std::atan(std::max(0.0, along - CardLeanMargin) / (up * ZScale)));
+				break;
+			}
+		}
+	}
+	return room;
 }
 
 /**
@@ -1279,7 +1318,7 @@ void FirstPersonView::cardAxes(const double world[3], double scale, double colum
 	const double level[2] = { std::cos(_yaw), std::sin(_yaw) }; // straight ahead, along the ground
 	const double anchor[3] = { world[0] - _eye[0], world[1] - _eye[1], (world[2] - _eye[2]) * ZScale };
 	const double elevation = std::atan2(anchor[2], std::sqrt(anchor[0] * anchor[0] + anchor[1] * anchor[1]));
-	const double tilt = spriteCardTilt(elevation, layBack, true);
+	const double tilt = spriteCardTilt(elevation, layBack, true, world);
 	// A column along the level right; a row up the card (cardUp in true proportions, a row
 	// rowSize = scale * ZScale of it), its height back into voxels (divided by ZScale).
 	const double levelRight[2] = { -level[1], level[0] };

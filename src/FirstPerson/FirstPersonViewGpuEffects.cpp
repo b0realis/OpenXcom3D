@@ -313,7 +313,7 @@ void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
 	const double level[2] = { std::cos(_yaw), std::sin(_yaw) };
 	const double anchor[3] = { world[0] - _eye[0], world[1] - _eye[1], (world[2] - _eye[2]) * ZScale };
 	const double elevation = std::atan2(anchor[2], std::sqrt(anchor[0] * anchor[0] + anchor[1] * anchor[1]));
-	const double tilt = spriteCardTilt(elevation, draw.layBack, draw.unit != nullptr);
+	const double tilt = spriteCardTilt(elevation, draw.layBack, draw.unit != nullptr, world);
 	const double cardUp[3] = { -std::sin(tilt) * level[0], -std::sin(tilt) * level[1], std::cos(tilt) };
 	const double cardFacing[3] = { std::cos(tilt) * level[0], std::cos(tilt) * level[1], std::sin(tilt) };
 	const double anchorAcross = dot(anchor, _levelRight), anchorFacing = dot(anchor, cardFacing);

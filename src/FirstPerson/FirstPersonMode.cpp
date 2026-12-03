@@ -5268,6 +5268,9 @@ bool FirstPersonMode::drawIsoFlight(Uint32 now)
 	_isoView->setFlightUnknownDark((float)(1.0 - smooth(s / 0.4)));
 	// (the 3D view's darkening and haze with distance: none on the map, coming in over the first stretch)
 	_isoView->setFlightDistanceShare((float)smooth(s / 0.6));
+	// (the units' pictures from 3DIso's upright card into the 3D view's lean over the first stretch, so they don't jump as the
+	// flight sets off; leaning only as far as the terrain behind them leaves room, see FirstPersonView::spriteCardTilt)
+	_isoView->setFlightCardLean((float)smooth(s / 0.3));
 	// (the map's HUD sliding away in the flight's first stretch into the eyes, back in its last stretch out of them)
 	_isoHudSlide = smooth(s / 0.25);
 	_isoView->setVisible(true);

@@ -506,6 +506,9 @@ public:
 	void setFlightUnknownDark(float share) { _flightUnknownDark = share; }
 	/// 3DIso's flight: how much of the 3D view's darkening and haze with distance shows (0 at the map, which has none, rising).
 	void setFlightDistanceShare(float share) { _flightDistanceShare = share; }
+	/// 3DIso's flight: the share of the 3D view's lean the units' pictures take (0 upright, as 3DIso stands them; 1 as the 3D
+	/// view leans them), so they don't jump from 3DIso's upright card as the flight sets off (see spriteCardTilt).
+	void setFlightCardLean(float share) { _flightCardLean = share; }
 	/// 3DIso turned: the map's cursor's tile, drawn as a box (the map's own cursor is on its own side's picture); -1: none.
 	void setIsoCursor(int x, int y, int z) { _isoCursor[0] = x; _isoCursor[1] = y; _isoCursor[2] = z; }
 	/// 3DIso: the tile a view pixel shows on a level's floor (in 3D: for the turned view's mouse); false if none.
@@ -894,6 +897,7 @@ private:
 	float _flightUnknownDark = 0.0f;                    // ...the share of unexplored tiles black (see setFlightUnknownDark)
 	float _flightDistanceShare = 1.0f;                  // ...the share of the distance's darkening and haze (see setFlightDistanceShare)
 	float _flightCeiling = 0.0f;                        // ...the share of pixels drawn without the cut (see setFlightCeiling)
+	float _flightCardLean = 1.0f;                       // ...the share of the 3D view's lean on the units' pictures (see setFlightCardLean)
 	std::vector<Uint8> _keptPicture;                    // ...the picture dissolved from or into (see keepPicture)
 	std::vector<Uint32> _keptFullPicture;               // ...its finished colours, including a GPU world absent from the palette surface
 	void finishFlightDissolve();                       // applies the saved colours after the live GPU/CPU frame is composed
@@ -1608,7 +1612,9 @@ private:
 		bool steady = false;              // its pixels stay as they are and where they are through the frame (a picture the view keeps, see drawSpriteBlend): the card looks them up by their address, not by their bytes
 	};
 	/// Shared CPU/GPU card tilt; isometric unit sprites stay upright beside walls in every rotation.
-	double spriteCardTilt(double elevation, double layBack, bool unit) const;
+	double spriteCardTilt(double elevation, double layBack, bool unit, const double world[3] = nullptr) const;
+	/// How far a unit's card may lean back before it reaches the terrain behind the unit, in radians (see spriteCardTilt).
+	double cardLeanRoom(const double world[3]) const;
 	/// Draws a sprite standing in the world, depth-tested (or see-through, laid over what's there):
 	/// all of it, or only the screen rows from bandTop up to bandBottom.
 	void drawSprite(const SpriteDraw &draw, int bandTop = 0, int bandBottom = 1 << 30);

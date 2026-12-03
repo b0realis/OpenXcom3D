@@ -730,26 +730,51 @@ static void checkIsoSpriteWalls(FirstPersonView &view, FirstPersonGpu *gpu,
         require(std::hypot(row[0],row[1])<1e-8 && std::abs(row[2]-1)<1e-8,
             "3DIso hit-test card does not match upright unit sprite");
     }
+    // (the placement checks below are on open ground: the last pose's walls cleared)
+    for(auto &tile:tiles){tile.part[1]=tile.part[2]=nullptr;tile.max[2]=0;tile.solid=floorSolids;}
+    (view.*member(TileFlags{})).assign(16,FirstPersonView::TileTraced);
     // The original map angle keeps its upright silhouette too; first-person
-    // and camera flights retain the prior pitch/elevation/hull placement.
+    // and camera flights retain the prior pitch/elevation/hull placement at
+    // the flight's end (lean 1). As the flight sets off from 3DIso (lean 0) the unit card
+    // stands upright as in 3DIso; halfway (0.5) it leans half.
     const double anchor[3]={24,24,1}, eye[3]={-20,-20,12};
     double column[3],row[3];
     view.setIsoTurn(0);view.setIsoTilt(0);view.setIsoCamera(144,42,0,0,0);
     view.cardAxes(anchor,1,column,row);
     require(row[0]==0 && row[1]==0 && row[2]==1,"Original iso card placement changed");
-    for(double pitch:{-60.0,-30.0,0.0,20.0})for(double layBack:{0.0,0.6}) {
-        view.setFlightCamera(eye,45,pitch,0.7,1000,nullptr,1);
+    int leanChecks=0;
+    for(float lean:{1.0f,0.0f,0.5f})for(double pitch:{-60.0,-30.0,0.0,20.0})for(double layBack:{0.0,0.6}) {
+        view.setFlightCamera(eye,45,pitch,0.7,1000,nullptr,1);view.setFlightCardLean(lean);
         view.cardAxes(anchor,1,column,row,layBack);
         const double elevation=std::atan2((anchor[2]-eye[2])*ZScale,std::hypot(anchor[0]-eye[0],anchor[1]-eye[1]));
-        const double tilt=cardTilt(pitch*Pi/180.0,elevation,layBack);
+        const double tilt=cardTilt(pitch*Pi/180.0,elevation,layBack)*lean;
         require(std::abs(row[0]+std::sin(tilt)*std::cos(Pi/4)*ZScale)<1e-8
             && std::abs(row[1]+std::sin(tilt)*std::sin(Pi/4)*ZScale)<1e-8
-            && std::abs(row[2]-std::cos(tilt))<1e-8,"First-person/flight card placement changed");
+            && std::abs(row[2]-std::cos(tilt))<1e-8,lean==1.0f?"First-person/flight card placement changed":"Flight unit card lean share not applied");
+        if(lean==0.0f)require(std::hypot(row[0],row[1])<1e-8 && std::abs(row[2]-1)<1e-8,"Flight dive unit card not upright");
+        ++leanChecks;
     }
+    view.setFlightCardLean(1.0f);
+    // A wall right behind a unit (8 voxels along the view's heading): its card still leans back towards the
+    // diving camera, but only as far as keeps every point of its picture short of the wall (CardLeanMargin),
+    // halfway through the flight's ease and at its end alike; before, the head went into the wall.
+    tiles[6].part[1]=&walls[0];tiles[6].max[2]=23;tiles[6].solid=wallSolids[0];
+    (view.*member(TileFlags{}))[6]=FirstPersonView::TileTraced | (23 << 3);
+    const double wallEye[3]={-20,24,40};
+    for(float lean:{1.0f,0.5f})for(double pitch:{-60.0,-30.0}) {
+        view.setFlightCamera(wallEye,0,pitch,0.7,1000,nullptr,1);view.setFlightCardLean(lean);
+        view.cardAxes(anchor,1,column,row);
+        const double tilt=std::atan2(-row[0]/ZScale,row[2]);
+        require(tilt<0.0,"Unit card against a wall no longer leans at all");
+        for(double up=CardLeanStep;up<=UnitCardHeight;up+=CardLeanStep)
+            if(anchor[2]+up<24)require(up*ZScale*std::tan(-tilt)<=8-CardLeanMargin+1e-9,"Unit card leans into the wall behind it");
+        ++leanChecks;
+    }
+    view.setFlightCardLean(1.0f);
     for(auto &tile:tiles){tile.part[1]=tile.part[2]=nullptr;tile.max[2]=0;tile.solid=floorSolids;}
     (view.*member(TileFlags{})).assign(16,FirstPersonView::TileTraced);
     view.*member(GpuRecording{})=false;view.*member(GpuOnly{})=false;
-    std::cout<<"ISO_SPRITE_WALL_OK: "<<width<<"; "<<checks<<" CPU/GPU rotation/tilt occlusion checks"<<std::endl;
+    std::cout<<"ISO_SPRITE_WALL_OK: "<<width<<"; "<<checks<<" CPU/GPU rotation/tilt occlusion checks; "<<leanChecks<<" flight lean placements"<<std::endl;
 }
 
 // Render terrain on the actual GPU, then run the view's background pass and compositor.
