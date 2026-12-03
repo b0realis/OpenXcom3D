@@ -1379,6 +1379,8 @@ private:
 	void drawIsoTurnIcons();
 	double _isoTurnEased = 0.0, _isoTiltEased = 0.0; // the turn and tilt targets the easing set off for (see updateIsoView)
 	void setIsoFree(bool on);
+	void cancelIsoCameraMotion();
+	void updateIsoSelector();
 	bool handleIsoFreeCamera(Action *action);
 	void updateIsoFreeMarks();
 	/// 3DIso's zoom at a point of the map's picture (the point stays where it is), by a factor, within its limits.
@@ -1394,7 +1396,6 @@ private:
 	bool _isoWasPosed = false;            // 3DIso was turned or tilted last frame
 	Uint32 _isoTurnMeltStart = 0;        // when the art began dissolving into the turning 3D picture
 	double _isoVoxelShare = 1.0;         // the share of 3DIso's pixels in our 3D art now (the rest the original art), fading
-	double _isoLastPose[6] = {};        // the last frame's zoom, scroll, turn, tilt and level (a change asks the map for the tile under the mouse again)
 	/// 3DIso (research) shows now, with the 3D view's effects on it (see IsoExtraEffects): glass breaking there.
 	bool isoShowsEffects() const;
 	Surface *_isoOverlay = nullptr; // the map's overlays for it

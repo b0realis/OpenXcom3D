@@ -131,6 +131,18 @@ static void isoMoveOnMap(double turn, double tilt, double zoom, double &x, doubl
 	y = m0[1][0] * groundX + m0[1][1] * groundY;
 }
 
+/// Exponential following has the same response at every rendering frame rate.
+static double isoCameraFollow(double seconds, double rate)
+{
+	return -std::expm1(-seconds * rate);
+}
+
+/// Integrate the decaying free-camera velocity, rather than overstepping it once per frame.
+static double isoCameraGlideSeconds(double seconds)
+{
+	return 0.25 * isoCameraFollow(seconds, 4.0);
+}
+
 namespace
 {
 
@@ -2620,6 +2632,7 @@ void FirstPersonMode::think()
 	// Another screen was on top (popup, next turn, inventory): it had the mouse released.
 	const bool resumed = _lastFrameTick && now - _lastFrameTick > 250;
 	_lastFrameTick = now;
+	if (resumed && !_isoFreeDrag.button) cancelIsoCameraMotion(); // discard inertia after a long pause; keep a held drag
 
 	// VR mode: the head looks (the shell's, or the desktop's stand-in), first, for everything below that reads where the
 	// view looks; and nothing shakes the view (see vrBeginFrame). With it off, nothing.
@@ -4266,7 +4279,13 @@ void FirstPersonMode::updateIsoView()
 		_isoZoomTick = ticks;
 		_isoFrameSeconds = seconds;
 		// (the camera's keys only while 3DIso shows: in 3D they're the 3D view's)
-		const bool cameraKeys = _isoMode == 1 && !isActive() && !_isoFlight.on;
+		const bool cameraShown = _isoMode == 1 && !isActive() && !_isoFlight.on && !feedShown() && !map->showsHiddenMovement();
+		const int cameraFocus = SDL_APPACTIVE | SDL_APPINPUTFOCUS | SDL_APPMOUSEFOCUS;
+		const bool cameraKeys = cameraShown && _game->isState(_state) && (SDL_GetAppState() & cameraFocus) == cameraFocus;
+		// A release can be consumed by a popup or another application. Reconcile
+		// held input every frame; cancellation must not replay old fling velocity.
+		if (!cameraKeys || (_isoFreeDrag.button && !(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON(_isoFreeDrag.button))))
+			cancelIsoCameraMotion();
 		if (cameraKeys && _isoShot.phase == 0) // (the shot camera has the zoom while it follows a shot)
 		{
 			if (held(Options::keyFpsIsoZoomIn)) _isoZoomTarget = std::min(4.0, _isoZoomTarget * std::pow(2.0, seconds * 1.5));
@@ -4313,7 +4332,7 @@ void FirstPersonMode::updateIsoView()
 				if (shotCamera.phase == 3) _isoZoomTarget = shotCamera.zoomBack;
 			}
 		}
-		_isoZoom += (_isoZoomTarget - _isoZoom) * std::min(1.0, seconds * 12.0);
+		_isoZoom += (_isoZoomTarget - _isoZoom) * isoCameraFollow(seconds, 12.0);
 		if (std::abs(_isoZoom - _isoZoomTarget) < 1e-3) _isoZoom = _isoZoomTarget;
 		_isoView->setIsoScale(map->getWidth(), map->getHeight(), (double)_isoView->getWidth() / map->getWidth() * _isoZoom);
 		// Smooth scrolling: the picture follows the map's own offset (whole pixels, in steps as the map scrolls, at once to a unit
@@ -4324,7 +4343,7 @@ void FirstPersonMode::updateIsoView()
 			if (!_isoShownSet) { _isoShown[0] = target[0]; _isoShown[1] = target[1]; _isoShownSet = true; }
 			for (int axis = 0; axis < 2; ++axis)
 			{
-				_isoShown[axis] += (target[axis] - _isoShown[axis]) * std::min(1.0, seconds * 14.0);
+				_isoShown[axis] += (target[axis] - _isoShown[axis]) * isoCameraFollow(seconds, 14.0);
 				if (std::abs(target[axis] - _isoShown[axis]) < 0.02) _isoShown[axis] = target[axis];
 			}
 			// (a big explosion shakes the picture a moment, as the 3D view's camera shakes: setting "Screen shake"; the map flashes)
@@ -4348,7 +4367,7 @@ void FirstPersonMode::updateIsoView()
 			{
 				const double middle = (axis == 0 ? map->getWidth() : map->getHeight() - map->getIconHeight()) / 2.0; // (the map over the HUD's middle)
 				const double wanted = shotCamera.phase == 1 || shotCamera.phase == 2 ? shotCamera.aim[axis] - middle + _isoShown[axis] : 0.0;
-				shotCamera.pan[axis] += (wanted - shotCamera.pan[axis]) * std::min(1.0, seconds * (shotCamera.phase == 3 ? 6.0 : 9.0));
+				shotCamera.pan[axis] += (wanted - shotCamera.pan[axis]) * isoCameraFollow(seconds, shotCamera.phase == 3 ? 6.0 : 9.0);
 				if (std::abs(wanted - shotCamera.pan[axis]) < 0.05) shotCamera.pan[axis] = wanted;
 			}
 			if (shotCamera.phase == 3 && shotCamera.pan[0] == 0.0 && shotCamera.pan[1] == 0.0 && std::abs(_isoZoom - _isoZoomTarget) < 1e-3) shotCamera.phase = 0;
@@ -4394,14 +4413,15 @@ void FirstPersonMode::updateIsoView()
 		if (_isoFree && !_isoFreeDrag.button && seconds > 0.0)
 		{
 			double *speed = _isoFreeVelocity;
+			const double glideSeconds = isoCameraGlideSeconds(seconds);
 			if (speed[0] != 0.0 || speed[1] != 0.0)
 			{
-				_isoTurnTarget += speed[0] * seconds;
-				_isoTiltTarget = std::clamp(_isoTiltTarget + speed[1] * seconds, -20.0, 50.0);
+				_isoTurnTarget += speed[0] * glideSeconds;
+				_isoTiltTarget = std::clamp(_isoTiltTarget + speed[1] * glideSeconds, -20.0, 50.0);
 			}
 			if (speed[2] != 0.0 || speed[3] != 0.0)
 			{
-				double moveX = speed[2] * seconds, moveY = speed[3] * seconds;
+				double moveX = speed[2] * glideSeconds, moveY = speed[3] * glideSeconds;
 				isoMoveOnMap(_isoTurnNow, _isoTiltNow, _isoZoom, moveX, moveY);
 				_isoFreeGlidePan[0] += moveX;
 				_isoFreeGlidePan[1] += moveY;
@@ -4426,7 +4446,7 @@ void FirstPersonMode::updateIsoView()
 			_isoTiltStart = ticks;
 			_isoTiltEased = _isoTiltTarget;
 		}
-		if (_isoFree) _isoTiltNow += (_isoTiltTarget - _isoTiltNow) * std::min(1.0, seconds * IsoFreeFollow);
+		if (_isoFree) _isoTiltNow += (_isoTiltTarget - _isoTiltNow) * isoCameraFollow(seconds, IsoFreeFollow);
 		else
 		{
 			const double share = std::min(1.0, (ticks - _isoTiltStart) / 450.0);
@@ -4441,7 +4461,7 @@ void FirstPersonMode::updateIsoView()
 			_isoTurnStart = ticks;
 			_isoTurnEased = _isoTurnTarget;
 		}
-		if (_isoFree) _isoTurnNow += (_isoTurnTarget - _isoTurnNow) * std::min(1.0, seconds * IsoFreeFollow);
+		if (_isoFree) _isoTurnNow += (_isoTurnTarget - _isoTurnNow) * isoCameraFollow(seconds, IsoFreeFollow);
 		else
 		{
 			const double IsoTurnTime = 450.0;
@@ -4459,46 +4479,6 @@ void FirstPersonMode::updateIsoView()
 		// they are the map's own)
 		const bool pictureShown = _isoMode == 1 && !isActive() && !feedShown() && !map->showsHiddenMovement() && !_isoFlight.on;
 		if (!pictureShown) map->setSelectorTransform(nullptr);
-		else if (_isoTurnNow != 0.0 || _isoTiltNow != 0.0)
-		{
-			// (the tile the mouse is on in the turned picture, handed to the map as the point of its own picture over that tile:
-			// the floor's middle, less the quarter tile the map adds, see Map::setSelectorPosition; the camera's offset and level
-			// as they are when it's asked, which may be after a scroll since this frame)
-			FirstPersonView *view = _isoView;
-			const double toView = (double)_isoView->getWidth() / map->getWidth();
-			Camera *mapCamera = map->getCamera();
-			const int level = mapCamera->getViewLevel();
-			map->setSelectorTransform([view, toView, mapCamera](int &x, int &y) {
-				const Position offset = mapCamera->getMapOffset();
-				const int viewLevel = mapCamera->getViewLevel();
-				int tileX, tileY;
-				if (!view->isoTileAt((x + 0.5) * toView, (y + 0.5) * toView, viewLevel, tileX, tileY)) { x = -10000; y = -10000; return; }
-				x = 16 * (tileX - tileY) + offset.x + 16;
-				y = 8 * (tileX + tileY) - 24 * viewLevel + offset.y + 32 - 10;
-			});
-			Position selected;
-			map->getSelectorPosition(&selected);
-			const bool cursorShown = map->getCursorType() != CT_NONE && !_state->getMouseOverIcons();
-			_isoView->setIsoCursor(cursorShown ? selected.x : -1, selected.y, level);
-		}
-		else if (_isoZoom != 1.0 || _isoShown[0] != map->getCamera()->getMapOffset().x || _isoShown[1] != map->getCamera()->getMapOffset().y || _isoShot.phase != 0)
-		{
-			// (zoomed, or still gliding: the map's pixel under the mouse in the picture, see FirstPersonView::isoMapX)
-			FirstPersonView *view = _isoView;
-			const double toView = (double)_isoView->getWidth() / map->getWidth();
-			map->setSelectorTransform([view, toView](int &x, int &y) {
-				x = (int)std::floor(view->isoMapX((x + 0.5) * toView - 0.5));
-				y = (int)std::floor(view->isoMapY((y + 0.5) * toView - 0.5));
-			});
-		}
-		else map->setSelectorTransform(nullptr);
-		// (the camera moving under a still mouse: the tile under it is another, see Map::setSelectorTransform)
-		const double pose[6] = { _isoZoom, _isoShown[0] + _isoShot.pan[0], _isoShown[1] + _isoShot.pan[1], _isoTurnNow, _isoTiltNow, (double)map->getCamera()->getViewLevel() };
-		if (pictureShown && !std::equal(pose, pose + 6, _isoLastPose))
-		{
-			map->refreshSelectorPosition();
-			std::copy(pose, pose + 6, _isoLastPose);
-		}
 		// (where the player points on the map: the extra "downed icons" shows the body there, as 3D shows the one under the crosshair)
 		int mouseX = 0, mouseY = 0;
 		const Uint8 mouseButtons = SDL_GetMouseState(&mouseX, &mouseY);
@@ -4605,6 +4585,7 @@ void FirstPersonMode::updateIsoView()
 	_isoView->setFlashlight(false, true);
 	_isoView->setIsoVoxelShare(dump ? (_isoArt3D == 1 ? 1.0f : 0.0f) : (float)_isoVoxelShare);
 	_isoView->setIsoCamera(camera->getMapOffset().x, camera->getMapOffset().y, camera->getViewLevel(), lowLevel, highLevel);
+	updateIsoSelector();
 	{
 		// Smooth level changes: the cut slides to the new level's top, in 3D and on the original art alike (the art below the
 		// cut, see FirstPersonView::isoArtAlong).
@@ -4664,6 +4645,55 @@ static const double IsoFlightDissolve = 0.2;
 /// The isometric camera's distance (true proportions; see FirstPersonView::setIsoCamera).
 static const double IsoFarBack = 524288.0;
 
+/** Refresh picking only after setIsoCamera has installed this frame's projection. */
+void FirstPersonMode::updateIsoSelector()
+{
+	Map *map = _state->_map;
+	if (_isoTurnNow != 0.0 || _isoTiltNow != 0.0)
+	{
+		// (the tile the mouse is on in the turned picture, handed to the map as the point of its own picture over that tile:
+		// the floor's middle, less the quarter tile the map adds, see Map::setSelectorPosition; the camera's offset and level
+		// as they are when it's asked, which may be after a scroll since this frame)
+		FirstPersonView *view = _isoView;
+		const double toView = (double)_isoView->getWidth() / map->getWidth();
+		Camera *mapCamera = map->getCamera();
+		map->setSelectorTransform([view, toView, mapCamera](int &x, int &y) {
+			const Position offset = mapCamera->getMapOffset();
+			const int viewLevel = mapCamera->getViewLevel();
+			int tileX, tileY;
+			if (!view->isoTileAt((x + 0.5) * toView, (y + 0.5) * toView, viewLevel, tileX, tileY)) { x = -10000; y = -10000; return; }
+			x = 16 * (tileX - tileY) + offset.x + 16;
+			y = 8 * (tileX + tileY) - 24 * viewLevel + offset.y + 32 - 10;
+		});
+	}
+	else
+	{
+		// Map-angle picking also follows camera shake and a newly resized view.
+		// At the default pose this is the identity transform.
+		FirstPersonView *view = _isoView;
+		const double toView = (double)_isoView->getWidth() / map->getWidth();
+		map->setSelectorTransform([view, toView](int &x, int &y) {
+			x = (int)std::floor(view->isoMapX((x + 0.5) * toView - 0.5));
+			y = (int)std::floor(view->isoMapY((y + 0.5) * toView - 0.5));
+		});
+	}
+	// One inexpensive pick against the camera that will actually be rendered.
+	// No extra map redraw is requested when the selected tile stays unchanged.
+	map->refreshSelectorPosition();
+	Position selected;
+	map->getSelectorPosition(&selected);
+	const bool cursorShown = map->getCursorType() != CT_NONE && !_state->getMouseOverIcons();
+	_isoView->setIsoCursor(cursorShown ? selected.x : -1, selected.y, map->getCamera()->getViewLevel());
+}
+
+/** End an interrupted camera gesture without changing the saved camera pose. */
+void FirstPersonMode::cancelIsoCameraMotion()
+{
+	_isoFreeDrag = IsoFreeDrag();
+	std::fill(_isoFreeVelocity, _isoFreeVelocity + 4, 0.0);
+	std::fill(_isoFreeGlidePan, _isoFreeGlidePan + 2, 0.0);
+}
+
 /**
  * The art setting is a new battle's starting choice. Rebuilding the screen for the same
  * battle keeps its current choice, even if the options changed the default in the meantime.
@@ -4709,8 +4739,7 @@ void FirstPersonMode::setIsoFree(bool on)
 	if (on && !(_isoExtrasOn && (_isoExtras & FirstPersonView::IsoExtraTurn))) on = false;
 	if (on == _isoFree) return;
 	_isoFree = on;
-	_isoFreeDrag = IsoFreeDrag();
-	std::fill(_isoFreeVelocity, _isoFreeVelocity + 4, 0.0);
+	cancelIsoCameraMotion();
 	if (!on)
 	{
 		_isoZoomTarget = 1.0;
@@ -4778,17 +4807,17 @@ bool FirstPersonMode::handleIsoFreeCamera(Action *action)
 	if (event.type == SDL_MOUSEBUTTONDOWN && (event.button.button == SDL_BUTTON_RIGHT || event.button.button == SDL_BUTTON_MIDDLE) && !_isoFreeDrag.button)
 	{
 		if (!overMap) return false;
-		_isoFreeDrag = IsoFreeDrag();
+		cancelIsoCameraMotion();
+		_isoFreeMoveTick = SDL_GetTicks();
 		_isoFreeDrag.button = event.button.button;
 		_isoFreeDrag.startX = _isoFreeDrag.lastX = mouseX;
 		_isoFreeDrag.startY = _isoFreeDrag.lastY = mouseY;
 		mouseEventPosition(event, _isoFreeDrag.windowX, _isoFreeDrag.windowY);
-		std::fill(_isoFreeVelocity, _isoFreeVelocity + 4, 0.0); // (a new grab stops a glide)
 		return true;
 	}
 	if (event.type == SDL_MOUSEMOTION && _isoFreeDrag.button && !(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON(_isoFreeDrag.button)))
 	{
-		_isoFreeDrag = IsoFreeDrag(); // (its release went elsewhere: another screen on top, the window left)
+		cancelIsoCameraMotion(); // (its release went elsewhere: another screen on top, the window left)
 		return false;
 	}
 	if (event.type == SDL_MOUSEMOTION && _isoFreeDrag.button)
@@ -4947,7 +4976,7 @@ void FirstPersonMode::updateIsoFreeMarks()
 	if (!show)
 	{
 		_isoFreeMarksLit = -1;
-		_isoFreeDrag = IsoFreeDrag(); // (a drag ends with the picture it moved)
+		cancelIsoCameraMotion(); // (a drag ends with the picture it moved)
 		return;
 	}
 	// (under the map camera's window while it shows: it would cover them, and take their clicks)
@@ -5093,8 +5122,7 @@ void FirstPersonMode::startIsoFlight(BattleUnit *unit, bool to3D)
 {
 	// (into the eyes from wherever 3DIso is turned, tilted and zoomed, and back onto the same: the camera is kept while in 3D,
 	// the free camera too (the owner's word); a drag and a glide end)
-	_isoFreeDrag = IsoFreeDrag();
-	std::fill(_isoFreeVelocity, _isoFreeVelocity + 4, 0.0);
+	cancelIsoCameraMotion();
 	_isoTurnNow = _isoTurnTarget;
 	_isoTiltNow = _isoTiltTarget;
 	_isoZoom = _isoZoomTarget;
