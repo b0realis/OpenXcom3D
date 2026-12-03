@@ -1284,6 +1284,12 @@ double FirstPersonView::spriteCardTilt(double elevation, double layBack, bool un
  */
 double FirstPersonView::cardLeanRoom(const double world[3]) const
 {
+	// (the hit side asks too, "Realistic hitboxes": before the view's first frame of this battle
+	// it has no tiles to look at, and the card leans as on open ground)
+	if (!_save || (int)_tileViews.size() != _save->getMapSizeXYZ())
+	{
+		return CardLeanFree;
+	}
 	const double level[2] = { std::cos(_yaw), std::sin(_yaw) }, across[2] = { -level[1], level[0] };
 	const double top = UnitCardHeight * std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
 	double room = CardLeanFree;

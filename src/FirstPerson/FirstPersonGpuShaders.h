@@ -651,8 +651,9 @@ bool airless() { return uSky == SkySpace || uSky == SkyOrbit || uSky == SkyMoon;
 // as ever (and past its group's end, the fade to black where the place is really dark). As the CPU's keptDetail.
 float keptDetail(float shade, float placeShade, uint color)
 {
-	float extraShade = shade - placeShade, room = 15.0 - float(color & 15u) - placeShade;
-	return extraShade > 0.0 && placeShade >= 0.0 && room > 0.0 ? placeShade + room * extraShade / (room + extraShade) : shade;
+	float extraShade = shade - placeShade, room = 15.0 - float(color & 15u) - max(0.0, placeShade);
+	if (extraShade <= 0.0) return shade;
+	return room > 0.0 ? placeShade + room * extraShade / (room + extraShade) : placeShade + extraShade * min(1.0, -room);
 }
 
 uint shadeColor(uint color, int shade)

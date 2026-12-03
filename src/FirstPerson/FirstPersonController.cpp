@@ -11,6 +11,7 @@
 #include "../Engine/Screen.h"
 #include "../Interface/TextEdit.h"
 #include "../Battlescape/BattlescapeState.h"
+#include "../Menu/StartState.h"
 #include <SDL_loadso.h>
 #include <algorithm>
 #include <cmath>
@@ -191,7 +192,8 @@ void controllerFrame(Game *game, State *state)
     lastTick = now;
     PadSample sample;
     const bool focused = (SDL_GetAppState() & SDL_APPINPUTFOCUS) != 0;
-    if (!Options::fpsController || !game->getMod() || !hasOptionsTab(game->getMod()) || !focused || !api.read(sample, now))
+    // (not on the loading screen: its thread is making the game's mod while this frame runs)
+    if (!Options::fpsController || dynamic_cast<StartState*>(state) || !game->getMod() || !hasOptionsTab(game->getMod()) || !focused || !api.read(sample, now))
     {
         armed = false; previous = PadSample{}; usingPad = false; return;
     }

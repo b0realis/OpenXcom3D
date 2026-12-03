@@ -792,6 +792,18 @@ static void checkIsoSpriteWalls(FirstPersonView &view, FirstPersonGpu *gpu,
             require(up*ZScale*std::tan(-tilt)<=8-CardLeanMargin+1e-9,"Unit card leans into the picket fence behind it");
         ++leanChecks;
     }
+    // Before the view's first frame of a battle it has no tiles, and "Realistic hitboxes" asks for the card all the same
+    // (the crosshair's line): it leans as on open ground, the tiles untouched (it read past them and crashed).
+    {
+        std::remove_reference_t<decltype(tiles)> kept;kept.swap(tiles);
+        view.setFlightCamera(wallEye,0,-60,0.7,1000,nullptr,1);view.setFlightCardLean(1.0f);
+        view.cardAxes(anchor,1,column,row);
+        const double elevation=std::atan2((anchor[2]-wallEye[2])*ZScale,std::hypot(anchor[0]-wallEye[0],anchor[1]-wallEye[1]));
+        require(std::abs(std::atan2(-row[0]/ZScale,row[2])-cardTilt(-60*Pi/180.0,elevation,0))<1e-8,
+            "Unit card before the view's first frame does not lean as on open ground");
+        kept.swap(tiles);
+        ++leanChecks;
+    }
     view.setFlightCardLean(1.0f);
     for(auto &tile:tiles){tile.part[1]=tile.part[2]=nullptr;tile.max[2]=0;tile.solid=floorSolids;}
     (view.*member(TileFlags{})).assign(16,FirstPersonView::TileTraced);

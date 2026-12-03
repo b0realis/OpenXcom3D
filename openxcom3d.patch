@@ -972,7 +972,7 @@ index 000000000..327ad812f
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..3d6709593
+index 000000000..984c03f0c
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
 @@ -0,0 +1,854 @@
@@ -1463,7 +1463,7 @@ index 000000000..3d6709593
 +  STR_FPS_FLASHLIGHT_BEAM: "Beam"
 +  STR_FPS_FLASHLIGHT_FAR: "Far light"
 +  STR_FPS_OBLITERATION: "Obliteration"
-+  STR_FPS_OBLITERATION_DESC: "In 3D and 3DIso, a unit killed beyond its overkill bursts into pieces; so do bodies a blast destroys. Requires Particles; 3DIso also requires its Effects."
++  STR_FPS_OBLITERATION_DESC: "A unit killed beyond its overkill bursts into pieces; so do bodies a blast destroys. Needs Particles (in 3DIso its Effects too)."
 +  STR_FPS_BLOOD_TRAILS: "Blood trails"
 +  STR_FPS_BLOOD_TRAILS_DESC: "Wounded units leave blood where they stand and on the tiles they walk, in their own blood's colour, until a medikit patches them up."
 +  STR_FPS_OBLITERATION_CLASSIC: "Obliteration in UFO and TFTD"
@@ -1821,7 +1821,7 @@ index 000000000..3d6709593
 +
 +  STR_FPS_SECTION_CONTROLLER: "Controller"
 +  STR_FPS_CONTROLLER: "Controller support"
-+  STR_FPS_CONTROLLER_DESC: "Xbox/PS4 gamepads in all screens; Steam Controller through Steam Input gamepad mode. Left stick moves the pointer or soldier; right stick scrolls or looks. A/Cross clicks, triggers click/fire, Start opens options. Text fields open a mini keyboard. Turn off when using a Steam keyboard/mouse layout."
++  STR_FPS_CONTROLLER_DESC: "Xbox/PlayStation pads in all screens; Steam Controller in Steam Input's gamepad mode. Off with a Steam keyboard/mouse layout."
 +  STR_FPS_CONTROLLER_DEADZONE: "Controller deadzone (%)"
 +  STR_FPS_CONTROLLER_DEADZONE_DESC: "Stick travel ignored around the centre (5-40%). Raise this if the pointer or view drifts."
 +  STR_FPS_CONTROLLER_POINTER: "Controller pointer speed"
@@ -30038,10 +30038,10 @@ index 000000000..64df06a0f
 +}
 diff --git a/src/FirstPerson/FirstPersonController.cpp b/src/FirstPerson/FirstPersonController.cpp
 new file mode 100644
-index 000000000..8930af941
+index 000000000..4df23bd81
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonController.cpp
-@@ -0,0 +1,278 @@
+@@ -0,0 +1,280 @@
 +#include <SDL.h>
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
 +// GPL-3.0-or-later. SDL2 GameController input, also in the SDL 1.2 engine.
@@ -30055,6 +30055,7 @@ index 000000000..8930af941
 +#include "../Engine/Screen.h"
 +#include "../Interface/TextEdit.h"
 +#include "../Battlescape/BattlescapeState.h"
++#include "../Menu/StartState.h"
 +#include <SDL_loadso.h>
 +#include <algorithm>
 +#include <cmath>
@@ -30235,7 +30236,8 @@ index 000000000..8930af941
 +    lastTick = now;
 +    PadSample sample;
 +    const bool focused = (SDL_GetAppState() & SDL_APPINPUTFOCUS) != 0;
-+    if (!Options::fpsController || !game->getMod() || !hasOptionsTab(game->getMod()) || !focused || !api.read(sample, now))
++    // (not on the loading screen: its thread is making the game's mod while this frame runs)
++    if (!Options::fpsController || dynamic_cast<StartState*>(state) || !game->getMod() || !hasOptionsTab(game->getMod()) || !focused || !api.read(sample, now))
 +    {
 +        armed = false; previous = PadSample{}; usingPad = false; return;
 +    }
@@ -36356,10 +36358,10 @@ index 000000000..82e9da00f
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..490fb3436
+index 000000000..c880b711e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4230 @@
+@@ -0,0 +1,4231 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -37013,8 +37015,9 @@ index 000000000..490fb3436
 +// as ever (and past its group's end, the fade to black where the place is really dark). As the CPU's keptDetail.
 +float keptDetail(float shade, float placeShade, uint color)
 +{
-+	float extraShade = shade - placeShade, room = 15.0 - float(color & 15u) - placeShade;
-+	return extraShade > 0.0 && placeShade >= 0.0 && room > 0.0 ? placeShade + room * extraShade / (room + extraShade) : shade;
++	float extraShade = shade - placeShade, room = 15.0 - float(color & 15u) - max(0.0, placeShade);
++	if (extraShade <= 0.0) return shade;
++	return room > 0.0 ? placeShade + room * extraShade / (room + extraShade) : placeShade + extraShade * min(1.0, -room);
 +}
 +
 +uint shadeColor(uint color, int shade)
@@ -53345,10 +53348,10 @@ index 000000000..e56e9d636
 +}
 diff --git a/src/FirstPerson/FirstPersonModeHud.cpp b/src/FirstPerson/FirstPersonModeHud.cpp
 new file mode 100644
-index 000000000..fb72aab49
+index 000000000..ccbfd1832
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeHud.cpp
-@@ -0,0 +1,2936 @@
+@@ -0,0 +1,2937 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -55878,8 +55881,9 @@ index 000000000..fb72aab49
 +	}
 +	_btnHud->setVisible(active);
 +	// END anchors the right end of the bar in every view, including 3DIso.
-+	// Its click uses the same native handler as the bottom HUD.
-+	_btnEndTurn->setVisible(true);
++	// Its click uses the same native handler as the bottom HUD. On the map it gives way to the game's
++	// own Launch button in that corner while a guided missile is aimed (it covered it: the click ended the turn).
++	_btnEndTurn->setVisible(active || !_state->_btnLaunch->getVisible());
 +	// (with the Live command feed the button takes turns between the feed and the full 3D view)
 +	const bool feedTurns = Options::fpsCommandFeed && !vrOn();
 +	_btnView->setText(_state->tr(feedTurns ? (feedShown() ? "STR_FPS_BUTTON_3D" : "STR_FPS_BUTTON_FEED") : active ? "STR_FPS_BUTTON_ISO" : "STR_FPS_BUTTON_3D"));
@@ -85503,10 +85507,10 @@ index 000000000..5ee90296f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..43bd3d508
+index 000000000..20ab51f05
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,826 @@
+@@ -0,0 +1,828 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -86159,15 +86163,17 @@ index 000000000..43bd3d508
 +/// detail): what the 3D view adds to the place's own light (the face's turn, a sun shadow, distance; on the card a crease
 +/// too) takes a colour towards its group's darkest only part of the way it has left (that way times extra / (way +
 +/// extra)), so colours the place's light still tells apart, as the map shows them, never all become the group's darkest;
-+/// the place's own light as ever (and past its group's end, the fade to black where the place is really dark). The card's
-+/// shader has the same, keptDetail.
++/// the place's own light as ever (and past its group's end, the fade to black where the place is really dark: there the
++/// extra comes back in over the first shade past it). Smooth in every input: a jump where the place's light crossed 0, as
++/// daylight does, made a still eye's sub-pixel creep speckle the ground. The card's shader has the same, keptDetail.
 +/// @param shade The face's shade, all of it. @param placeShade The place's own (the game's light, lamps and flares).
 +/// @param color The face's colour, unshaded.
 +/// @return The shade to give the colour.
 +inline float keptDetail(float shade, float placeShade, Uint8 color)
 +{
-+	const float extraShade = shade - placeShade, room = 15.0f - (color & 15) - placeShade;
-+	return extraShade > 0.0f && placeShade >= 0.0f && room > 0.0f ? placeShade + room * extraShade / (room + extraShade) : shade;
++	const float extraShade = shade - placeShade, room = 15.0f - (color & 15) - std::max(0.0f, placeShade);
++	if (extraShade <= 0.0f) return shade;
++	return room > 0.0f ? placeShade + room * extraShade / (room + extraShade) : placeShade + extraShade * std::min(1.0f, -room);
 +}
 +
 +/// The darkest shade (0 brightest .. 15 darkest) the isometric map's night vision leaves near the
@@ -88875,10 +88881,10 @@ index 000000000..1beb9cd09
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..54661c9be
+index 000000000..70a69f54e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,5435 @@
+@@ -0,0 +1,5441 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -90165,6 +90171,12 @@ index 000000000..54661c9be
 + */
 +double FirstPersonView::cardLeanRoom(const double world[3]) const
 +{
++	// (the hit side asks too, "Realistic hitboxes": before the view's first frame of this battle
++	// it has no tiles to look at, and the card leans as on open ground)
++	if (!_save || (int)_tileViews.size() != _save->getMapSizeXYZ())
++	{
++		return CardLeanFree;
++	}
 +	const double level[2] = { std::cos(_yaw), std::sin(_yaw) }, across[2] = { -level[1], level[0] };
 +	const double top = UnitCardHeight * std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
 +	double room = CardLeanFree;

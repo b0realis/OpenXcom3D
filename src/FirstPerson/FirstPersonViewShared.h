@@ -650,15 +650,17 @@ const float DarkOverflowFrom = 5.0f, DarkOverflowTo = 8.0f;
 /// detail): what the 3D view adds to the place's own light (the face's turn, a sun shadow, distance; on the card a crease
 /// too) takes a colour towards its group's darkest only part of the way it has left (that way times extra / (way +
 /// extra)), so colours the place's light still tells apart, as the map shows them, never all become the group's darkest;
-/// the place's own light as ever (and past its group's end, the fade to black where the place is really dark). The card's
-/// shader has the same, keptDetail.
+/// the place's own light as ever (and past its group's end, the fade to black where the place is really dark: there the
+/// extra comes back in over the first shade past it). Smooth in every input: a jump where the place's light crossed 0, as
+/// daylight does, made a still eye's sub-pixel creep speckle the ground. The card's shader has the same, keptDetail.
 /// @param shade The face's shade, all of it. @param placeShade The place's own (the game's light, lamps and flares).
 /// @param color The face's colour, unshaded.
 /// @return The shade to give the colour.
 inline float keptDetail(float shade, float placeShade, Uint8 color)
 {
-	const float extraShade = shade - placeShade, room = 15.0f - (color & 15) - placeShade;
-	return extraShade > 0.0f && placeShade >= 0.0f && room > 0.0f ? placeShade + room * extraShade / (room + extraShade) : shade;
+	const float extraShade = shade - placeShade, room = 15.0f - (color & 15) - std::max(0.0f, placeShade);
+	if (extraShade <= 0.0f) return shade;
+	return room > 0.0f ? placeShade + room * extraShade / (room + extraShade) : placeShade + extraShade * std::min(1.0f, -room);
 }
 
 /// The darkest shade (0 brightest .. 15 darkest) the isometric map's night vision leaves near the

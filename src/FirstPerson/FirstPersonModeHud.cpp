@@ -2527,8 +2527,9 @@ void FirstPersonMode::updateTopBar(BattleUnit *selected)
 	}
 	_btnHud->setVisible(active);
 	// END anchors the right end of the bar in every view, including 3DIso.
-	// Its click uses the same native handler as the bottom HUD.
-	_btnEndTurn->setVisible(true);
+	// Its click uses the same native handler as the bottom HUD. On the map it gives way to the game's
+	// own Launch button in that corner while a guided missile is aimed (it covered it: the click ended the turn).
+	_btnEndTurn->setVisible(active || !_state->_btnLaunch->getVisible());
 	// (with the Live command feed the button takes turns between the feed and the full 3D view)
 	const bool feedTurns = Options::fpsCommandFeed && !vrOn();
 	_btnView->setText(_state->tr(feedTurns ? (feedShown() ? "STR_FPS_BUTTON_3D" : "STR_FPS_BUTTON_FEED") : active ? "STR_FPS_BUTTON_ISO" : "STR_FPS_BUTTON_3D"));

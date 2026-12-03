@@ -485,7 +485,7 @@ en-US:
   STR_FPS_FLASHLIGHT_BEAM: "Beam"
   STR_FPS_FLASHLIGHT_FAR: "Far light"
   STR_FPS_OBLITERATION: "Obliteration"
-  STR_FPS_OBLITERATION_DESC: "In 3D and 3DIso, a unit killed beyond its overkill bursts into pieces; so do bodies a blast destroys. Requires Particles; 3DIso also requires its Effects."
+  STR_FPS_OBLITERATION_DESC: "A unit killed beyond its overkill bursts into pieces; so do bodies a blast destroys. Needs Particles (in 3DIso its Effects too)."
   STR_FPS_BLOOD_TRAILS: "Blood trails"
   STR_FPS_BLOOD_TRAILS_DESC: "Wounded units leave blood where they stand and on the tiles they walk, in their own blood's colour, until a medikit patches them up."
   STR_FPS_OBLITERATION_CLASSIC: "Obliteration in UFO and TFTD"
@@ -843,7 +843,7 @@ en-US:
 
   STR_FPS_SECTION_CONTROLLER: "Controller"
   STR_FPS_CONTROLLER: "Controller support"
-  STR_FPS_CONTROLLER_DESC: "Xbox/PS4 gamepads in all screens; Steam Controller through Steam Input gamepad mode. Left stick moves the pointer or soldier; right stick scrolls or looks. A/Cross clicks, triggers click/fire, Start opens options. Text fields open a mini keyboard. Turn off when using a Steam keyboard/mouse layout."
+  STR_FPS_CONTROLLER_DESC: "Xbox/PlayStation pads in all screens; Steam Controller in Steam Input's gamepad mode. Off with a Steam keyboard/mouse layout."
   STR_FPS_CONTROLLER_DEADZONE: "Controller deadzone (%)"
   STR_FPS_CONTROLLER_DEADZONE_DESC: "Stick travel ignored around the centre (5-40%). Raise this if the pointer or view drifts."
   STR_FPS_CONTROLLER_POINTER: "Controller pointer speed"
