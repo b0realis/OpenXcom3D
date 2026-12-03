@@ -291,6 +291,7 @@ private:
 	FirstPersonSounds *_sounds = nullptr;  // the sounds we make ourselves (hitmarker, heartbeat, near-miss whizz...)
 	FirstPersonAmbience *_ambience = nullptr; // the rain, the wind and the fires near the soldier (setting "Ambient sounds")
 	bool _wants3D;                         // the player switched to 3D
+	bool _entryPending = false;            // wait for the interrupted isometric step before placing the camera
 	std::string _missionAtStart;           // the battle's mission type when this screen was made (another at the end: its next stage)
 	bool _classicHud = false;              // original bottom HUD drawn over the 3D view
 	bool _hudHidden = false;               // the 3D HUD hidden (the hide HUD key): a clear view

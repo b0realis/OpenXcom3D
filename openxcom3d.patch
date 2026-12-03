@@ -19741,7 +19741,7 @@ zS5@`!3aHaZGtp45!Lxph$oiM+^CR%dVZh&K3*XTV@UN4gPwa!|{1W=Aba=<@`1p*z
 ih*j<5N1;eik|IX<zbW+g$UZrfr}=t{<U#TybpHoxAdk2J
 
 diff --git a/src/Battlescape/BattlescapeGame.cpp b/src/Battlescape/BattlescapeGame.cpp
-index b7e1111f3..09254d044 100644
+index b7e1111..3015a50 100644
 --- a/src/Battlescape/BattlescapeGame.cpp
 +++ b/src/Battlescape/BattlescapeGame.cpp
 @@ -59,6 +59,7 @@
@@ -19780,7 +19780,36 @@ index b7e1111f3..09254d044 100644
  	{
  		getMap()->getCamera()->centerOnPosition(unit->getPosition());
  		if (status == STATUS_PANICKING)
-@@ -1670,6 +1683,7 @@ bool BattlescapeGame::cancelCurrentAction(bool bForce)
+@@ -1615,6 +1628,28 @@ bool BattlescapeGame::handlePanickingUnit(BattleUnit *unit)
+ 	return true;
+ }
+ 
++/**
++ * Interrupt only the selected actor's movement; combat states remain intact.
++ * @return True while the actor still needs to settle its native step/turn.
++ */
++bool BattlescapeGame::stopUnitMovement(BattleUnit *unit)
++{
++	if (!unit || unit->isOut() || unit->getFaction() != FACTION_PLAYER || !getPanicHandled()) return false;
++	bool found = false;
++	auto stop = [&](BattleState *state) {
++		if (state && state->getAction().actor == unit)
++		{
++			if (auto *walk = dynamic_cast<UnitWalkBState*>(state))
++			{
++				walk->requestStop();
++				found = true;
++			}
++		}
++	};
++	for (auto *state : _states) stop(state);
++	return found && (unit->getStatus() == STATUS_WALKING || unit->getStatus() == STATUS_FLYING || unit->getStatus() == STATUS_TURNING);
++}
++
+ /**
+   * Cancels the current action the user had selected (firing, throwing,..)
+   * @param bForce Force the action to be cancelled.
+@@ -1670,6 +1705,7 @@ bool BattlescapeGame::cancelCurrentAction(bool bForce)
  				_currentAction.type = BA_NONE;
  				_currentAction.skillRules = nullptr;
  				_currentAction.result = ""; // TODO
@@ -19788,7 +19817,7 @@ index b7e1111f3..09254d044 100644
  				setupCursor();
  				_parentState->getGame()->getCursor()->setVisible(true);
  				return true;
-@@ -1700,6 +1714,7 @@ void BattlescapeGame::cancelAllActions()
+@@ -1700,6 +1736,7 @@ void BattlescapeGame::cancelAllActions()
  	_currentAction.type = BA_NONE;
  	_currentAction.skillRules = nullptr;
  	_currentAction.result = ""; // TODO
@@ -19796,7 +19825,7 @@ index b7e1111f3..09254d044 100644
  	setupCursor();
  	_parentState->getGame()->getCursor()->setVisible(true);
  }
-@@ -1791,8 +1806,16 @@ void BattlescapeGame::primaryAction(Position pos)
+@@ -1791,8 +1828,16 @@ void BattlescapeGame::primaryAction(Position pos)
  				getMap()->getWaypoints()->clear();
  				_parentState->getGame()->getCursor()->setVisible(false);
  				_currentAction.cameraPosition = getMap()->getCamera()->getMapOffset();
@@ -19815,7 +19844,7 @@ index b7e1111f3..09254d044 100644
  				_currentAction.sprayTargeting = false;
  				_currentAction.waypoints.clear();
  			}
-@@ -1926,8 +1949,16 @@ void BattlescapeGame::primaryAction(Position pos)
+@@ -1926,8 +1971,16 @@ void BattlescapeGame::primaryAction(Position pos)
  
  			_parentState->getGame()->getCursor()->setVisible(false);
  			_currentAction.cameraPosition = getMap()->getCamera()->getMapOffset();
@@ -19834,7 +19863,7 @@ index b7e1111f3..09254d044 100644
  		}
  	}
  	else
-@@ -1953,6 +1984,7 @@ void BattlescapeGame::primaryAction(Position pos)
+@@ -1953,6 +2006,7 @@ void BattlescapeGame::primaryAction(Position pos)
  		}
  		else if (playableUnitSelected())
  		{
@@ -19843,7 +19872,7 @@ index b7e1111f3..09254d044 100644
  			bool isAltPressed = Options::strafe && _save->isAltPressed(true);
  			bool isShiftPressed = _save->isShiftPressed(true);
 diff --git a/src/Battlescape/BattlescapeGame.h b/src/Battlescape/BattlescapeGame.h
-index 7af613cc7..15158ef61 100644
+index 7af613c..11cbe26 100644
 --- a/src/Battlescape/BattlescapeGame.h
 +++ b/src/Battlescape/BattlescapeGame.h
 @@ -90,6 +90,17 @@ struct BattleAction : BattleActionCost
@@ -19864,6 +19893,15 @@ index 7af613cc7..15158ef61 100644
  
  	/// Default constructor
  	BattleAction() : target(-1, -1, -1), targeting(false), value(0), diff(0), autoShotCounter(0), cameraPosition(0, 0, -1), desperate(false), finalFacing(-1), finalAction(false), number(0), sprayTargeting(false) { }
+@@ -214,6 +225,8 @@ public:
+ 	bool cancelCurrentAction(bool bForce = false);
+ 	/// Cancels all actions.
+ 	void cancelAllActions();
++	/// Stop only this player's movement; true while its paid step/turn is settling.
++	bool stopUnitMovement(BattleUnit *unit);
+ 	/// Gets a pointer to access action members directly.
+ 	BattleAction *getCurrentAction();
+ 	/// Determines whether there is an action currently going on.
 diff --git a/src/Battlescape/BattlescapeGenerator.cpp b/src/Battlescape/BattlescapeGenerator.cpp
 index 1951ba749..45aa0e792 100644
 --- a/src/Battlescape/BattlescapeGenerator.cpp
@@ -24209,7 +24247,7 @@ index 599d9a24f..4ea0dc947 100644
  
  } //namespace OpenXcom
 diff --git a/src/Battlescape/UnitWalkBState.cpp b/src/Battlescape/UnitWalkBState.cpp
-index bc5f08f46..bae8ae655 100644
+index bc5f08f..e31a508 100644
 --- a/src/Battlescape/UnitWalkBState.cpp
 +++ b/src/Battlescape/UnitWalkBState.cpp
 @@ -33,6 +33,7 @@
@@ -24220,7 +24258,34 @@ index bc5f08f46..bae8ae655 100644
  
  namespace OpenXcom
  {
-@@ -97,7 +98,7 @@ void UnitWalkBState::think()
+@@ -88,6 +89,26 @@ void UnitWalkBState::deinit()
+  */
+ void UnitWalkBState::think()
+ {
++	if (_stopRequested)
++	{
++		// This walk owns the active path; never cancel another native action.
++		// Keep the paid step and its FOV/reaction/fall processing, discard its tail.
++		_pf->abortPath();
++		if (_beforeFirstStep)
++		{
++			// Native pre-walk turning can defer its cost until movement starts.
++			// Taking direct control must not turn those completed turns into free TU.
++			_unit->spendTimeUnits(_preMovementCost * _unit->getTurnCost());
++			_preMovementCost = 0;
++			_beforeFirstStep = false;
++		}
++		if (_unit->getStatus() == STATUS_TURNING) _unit->abortTurn();
++		if (_unit->getStatus() == STATUS_STANDING && !_falling && !_fallingWhenStopped)
++		{
++			postPathProcedures();
++			return;
++		}
++	}
+ 	if (!_unit->getArmor()->allowsMoving())
+ 	{
+ 		_pf->abortPath();
+@@ -97,7 +118,7 @@ void UnitWalkBState::think()
  
  	bool unitSpotted = false;
  	int size = _unit->getArmor()->getSize() - 1;
@@ -24229,7 +24294,7 @@ index bc5f08f46..bae8ae655 100644
  	if (_unit->isKneeled())
  	{
  		if (_parent->kneel(_unit))
-@@ -142,8 +143,13 @@ void UnitWalkBState::think()
+@@ -142,8 +163,13 @@ void UnitWalkBState::think()
  		if ((_parent->getSave()->getTile(_unit->getDestination())->getUnit() == 0) || // next tile must be not occupied
  			(_parent->getSave()->getTile(_unit->getDestination())->getUnit() == _unit))
  		{
@@ -24244,7 +24309,7 @@ index bc5f08f46..bae8ae655 100644
  			playMovementSound();
  			if (_parent->getSave()->isPreview())
  			{
-@@ -213,6 +219,11 @@ void UnitWalkBState::think()
+@@ -213,6 +239,11 @@ void UnitWalkBState::think()
  				}
  			}
  
@@ -24256,7 +24321,7 @@ index bc5f08f46..bae8ae655 100644
  			if (_unit->getFaction() != FACTION_PLAYER)
  			{
  				_unit->setVisible(false);
-@@ -519,6 +530,11 @@ void UnitWalkBState::postPathProcedures()
+@@ -519,6 +550,11 @@ void UnitWalkBState::postPathProcedures()
   */
  void UnitWalkBState::setNormalWalkSpeed()
  {
@@ -24268,7 +24333,7 @@ index bc5f08f46..bae8ae655 100644
  	if (_unit->getFaction() == FACTION_PLAYER)
  		_parent->setStateInterval(Options::battleXcomSpeed);
  	else
-@@ -531,6 +547,7 @@ void UnitWalkBState::setNormalWalkSpeed()
+@@ -531,6 +567,7 @@ void UnitWalkBState::setNormalWalkSpeed()
   */
  void UnitWalkBState::playMovementSound()
  {
@@ -42171,10 +42236,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..73d62409c
+index 0000000..b8a3044
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5250 @@
+@@ -0,0 +1,5284 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -42258,6 +42323,7 @@ index 000000000..73d62409c
 +#include "../Battlescape/UnitSprite.h"
 +#include "../Battlescape/WarningMessage.h"
 +#include "../Engine/Action.h"
++#include "../Interface/Cursor.h"
 +#include "../Engine/Game.h"
 +#include "../Engine/Logger.h"
 +#include "../Engine/Options.h"
@@ -43862,7 +43928,7 @@ index 000000000..73d62409c
 +		think();
 +		return;
 +	}
-+	_wants3D = _isoFlight.on ? !_isoFlight.to3D : !isActive(); // (3DIso research: pressed during a flight, it turns back)
++	_wants3D = _isoFlight.on ? !_isoFlight.to3D : (!isActive() && !_entryPending); // a second press also cancels a pending handover
 +	if (_wants3D && _save->getSide() != FACTION_PLAYER && !alienTurn3D())
 +	{
 +		_state->warning("STR_FPS_3D_NEXT_TURN");
@@ -44902,7 +44968,14 @@ index 000000000..73d62409c
 +
 +	// Show the 3D view when the player wants it and there's someone to look through.
 +	const bool show3D = _wants3D && unit;
-+	if (_isoFlight.on)
++	_entryPending = false;
++	if (show3D && !isActive() && playerTurn && (!_isoFlight.on || !_isoFlight.to3D))
++	{
++		// Interrupt only movement. The paid step settles before camera entry;
++		// shots, reactions and their native action ownership continue normally.
++		_entryPending = _state->_battleGame->stopUnitMovement(unit);
++	}
++	if (_isoFlight.on && !_entryPending)
 +	{
 +		// (3DIso's flight: 3D comes at its end, see drawIsoFlight. Wanted the other way meanwhile: it turns back from where it
 +		// is, the same way it came, in the time it has flown; the eased path is symmetric, so the picture doesn't jump)
@@ -44915,7 +44988,7 @@ index 000000000..73d62409c
 +		}
 +		else if (_isoFlight.to3D && !show3D) endIsoFlight();
 +	}
-+	else if (show3D != isActive())
++	else if (!_isoFlight.on && !_entryPending && show3D != isActive())
 +	{
 +		if (iso3DOn() && show3D && !feedWanted() && Options::fpsIsoFlight)
 +		{
@@ -46670,9 +46743,35 @@ index 000000000..73d62409c
 +		}
 +		// (where the player points on the map: the extra "downed icons" shows the body there, as 3D shows the one under the crosshair)
 +		int mouseX = 0, mouseY = 0;
-+		SDL_GetMouseState(&mouseX, &mouseY);
++		const Uint8 mouseButtons = SDL_GetMouseState(&mouseX, &mouseY);
 +		Screen *screen = _game->getScreen();
 +		const double screenX = (mouseX - screen->getCursorLeftBlackBand()) / screen->getXScale(), screenY = (mouseY - screen->getCursorTopBlackBand()) / screen->getYScale();
++		// Automatic edge scrolling is a held pointer position, not a second
++		// motion gesture. The final motion can arrive while a native action
++		// hides the cursor, a scroll key owns the timer, or events are throttled.
++		// Reconcile it each frame; Camera retains the running timer's cadence
++		// and the existing zoom/rotation transform. Never replay HUD events.
++		if (_isoMode == 1 && !feedShown() && Options::battleEdgeScroll == SCROLL_AUTO)
++		{
++			const int focus = SDL_APPACTIVE | SDL_APPINPUTFOCUS | SDL_APPMOUSEFOCUS;
++			const bool canScroll = pictureShown && (SDL_GetAppState() & focus) == focus && _game->isState(_state)
++				&& _game->getCursor()->getVisible() && map->getCursorType() != CT_NONE
++				&& !mouseButtons && !_isoFreeDrag.button && !_state->_isMouseScrolling
++				&& !onMapCamera((int)toCanvasX(screenX), (int)toCanvasY(screenY))
++				&& mouseX >= 0 && mouseY >= 0 && mouseX < screen->getWidth() && mouseY < screen->getHeight();
++			if (canScroll)
++			{
++				// Letterboxing must not create a dead strip at the physical
++				// window edge. Clamp into the map's last displayed pixel.
++				const int left = screen->getCursorLeftBlackBand(), top = screen->getCursorTopBlackBand();
++				SDL_Event position{};
++				Action pointer(&position, screen->getXScale(), screen->getYScale(), top, left);
++				pointer.setMouseAction(std::clamp(mouseX, left, left + (int)std::ceil(map->getWidth() * screen->getXScale()) - 1),
++					std::clamp(mouseY, top, top + (int)std::ceil(map->getHeight() * screen->getYScale()) - 1), 0, 0);
++				map->getCamera()->mouseOver(&pointer, _state);
++			}
++			else map->getCamera()->stopMouseScrolling();
++		}
 +		const double toView = (double)_isoView->getWidth() / map->getWidth();
 +		const bool pointerOnMap = pictureShown && !_isoFree && map->getCursorType() != CT_NONE && !_state->getMouseOverIcons()
 +			&& screenX >= 0 && screenY >= 0 && screenX < map->getWidth() && screenY < map->getHeight();
@@ -47427,10 +47526,10 @@ index 000000000..73d62409c
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..7b3f29b3f
+index 0000000..64781ba
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1804 @@
+@@ -0,0 +1,1805 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -47724,6 +47823,7 @@ index 000000000..7b3f29b3f
 +	FirstPersonSounds *_sounds = nullptr;  // the sounds we make ourselves (hitmarker, heartbeat, near-miss whizz...)
 +	FirstPersonAmbience *_ambience = nullptr; // the rain, the wind and the fires near the soldier (setting "Ambient sounds")
 +	bool _wants3D;                         // the player switched to 3D
++	bool _entryPending = false;            // wait for the interrupted isometric step before placing the camera
 +	std::string _missionAtStart;           // the battle's mission type when this screen was made (another at the end: its next stage)
 +	bool _classicHud = false;              // original bottom HUD drawn over the 3D view
 +	bool _hudHidden = false;               // the 3D HUD hidden (the hide HUD key): a clear view
@@ -53121,10 +53221,10 @@ index 000000000..0404f182f
 +}
 diff --git a/src/FirstPerson/FirstPersonModeHud.cpp b/src/FirstPerson/FirstPersonModeHud.cpp
 new file mode 100644
-index 000000000..8b32bef40
+index 0000000..fb72aab
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeHud.cpp
-@@ -0,0 +1,2934 @@
+@@ -0,0 +1,2936 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -55567,8 +55667,8 @@ index 000000000..8b32bef40
 +/**
 + * Keeps the top bar in sync with the game every frame: the squad buttons (see refreshSquad),
 + * the window of squad buttons scrolled to show the selected soldier, the selected soldier's
-+ * button pressed, the HUD button pressed while the classic HUD is on, the HUD and END buttons
-+ * only in the 3D view, and the view button saying where a click takes you (Iso or 3D).
++ * button pressed, the HUD toggle only in 3D, END in every view,
++ * and the view button saying where a click takes you (Iso or 3D).
 + * @param selected The selected unit, or null.
 + */
 +void FirstPersonMode::updateTopBar(BattleUnit *selected)
@@ -55607,8 +55707,8 @@ index 000000000..8b32bef40
 +	}
 +
 +	// The HUD button: pressed while the classic HUD is drawn, shown only in 3D (on the map INV
-+	// takes its place, no gap left, and the bar is laid out again). END too shows only in 3D,
-+	// and the view button names the view a click switches to.
++	// takes its place, no gap left, and the bar is laid out again). The view button
++	// names the view a click switches to.
 +	const bool active = isActive();
 +	const int inventoryX = active ? InventoryButtonX : HudButtonX;
 +	// (3DIso research: ART after INV on the map while 3DIso shows, see updateIsoView)
@@ -55653,7 +55753,9 @@ index 000000000..8b32bef40
 +		_btnHud->invalidate();
 +	}
 +	_btnHud->setVisible(active);
-+	_btnEndTurn->setVisible(active); // the classic HUD has its own
++	// END anchors the right end of the bar in every view, including 3DIso.
++	// Its click uses the same native handler as the bottom HUD.
++	_btnEndTurn->setVisible(true);
 +	// (with the Live command feed the button takes turns between the feed and the full 3D view)
 +	const bool feedTurns = Options::fpsCommandFeed && !vrOn();
 +	_btnView->setText(_state->tr(feedTurns ? (feedShown() ? "STR_FPS_BUTTON_3D" : "STR_FPS_BUTTON_FEED") : active ? "STR_FPS_BUTTON_ISO" : "STR_FPS_BUTTON_3D"));
@@ -122820,3 +122922,24 @@ index 4fd8a1d41..401dfdda2 100644
  	return EXIT_SUCCESS;
  }
  
+diff --git a/src/Battlescape/UnitWalkBState.h b/src/Battlescape/UnitWalkBState.h
+index 72a9319..7ded0ed 100644
+--- a/src/Battlescape/UnitWalkBState.h
++++ b/src/Battlescape/UnitWalkBState.h
+@@ -45,6 +45,7 @@ private:
+ 	bool _fallingWhenStopped = false;
+ 
+ 	bool _beforeFirstStep;
++	bool _stopRequested = false; // Direct control cancels the route, never an in-flight shot.
+ 	/// Handles some calculations when the path is finished.
+ 	void postPathProcedures();
+ 	/// Handles some calculations when the walking is finished.
+@@ -64,6 +65,8 @@ public:
+ 	void deinit() override;
+ 	/// Handles a cancels request.
+ 	void cancel() override;
++	/// Finish a paid step, then stop; safe even before this walk initializes.
++	void requestStop() { _stopRequested = true; }
+ 	/// Runs state functionality every cycle.
+ 	void think() override;
+ };

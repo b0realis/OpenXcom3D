@@ -2440,8 +2440,8 @@ void FirstPersonMode::drawSquadIcon(Surface *icon, SquadState state)
 /**
  * Keeps the top bar in sync with the game every frame: the squad buttons (see refreshSquad),
  * the window of squad buttons scrolled to show the selected soldier, the selected soldier's
- * button pressed, the HUD button pressed while the classic HUD is on, the HUD and END buttons
- * only in the 3D view, and the view button saying where a click takes you (Iso or 3D).
+ * button pressed, the HUD toggle only in 3D, END in every view,
+ * and the view button saying where a click takes you (Iso or 3D).
  * @param selected The selected unit, or null.
  */
 void FirstPersonMode::updateTopBar(BattleUnit *selected)
@@ -2480,8 +2480,8 @@ void FirstPersonMode::updateTopBar(BattleUnit *selected)
 	}
 
 	// The HUD button: pressed while the classic HUD is drawn, shown only in 3D (on the map INV
-	// takes its place, no gap left, and the bar is laid out again). END too shows only in 3D,
-	// and the view button names the view a click switches to.
+	// takes its place, no gap left, and the bar is laid out again). The view button
+	// names the view a click switches to.
 	const bool active = isActive();
 	const int inventoryX = active ? InventoryButtonX : HudButtonX;
 	// (3DIso research: ART after INV on the map while 3DIso shows, see updateIsoView)
@@ -2526,7 +2526,9 @@ void FirstPersonMode::updateTopBar(BattleUnit *selected)
 		_btnHud->invalidate();
 	}
 	_btnHud->setVisible(active);
-	_btnEndTurn->setVisible(active); // the classic HUD has its own
+	// END anchors the right end of the bar in every view, including 3DIso.
+	// Its click uses the same native handler as the bottom HUD.
+	_btnEndTurn->setVisible(true);
 	// (with the Live command feed the button takes turns between the feed and the full 3D view)
 	const bool feedTurns = Options::fpsCommandFeed && !vrOn();
 	_btnView->setText(_state->tr(feedTurns ? (feedShown() ? "STR_FPS_BUTTON_3D" : "STR_FPS_BUTTON_FEED") : active ? "STR_FPS_BUTTON_ISO" : "STR_FPS_BUTTON_3D"));

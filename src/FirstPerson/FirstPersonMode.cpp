@@ -81,6 +81,7 @@
 #include "../Battlescape/UnitSprite.h"
 #include "../Battlescape/WarningMessage.h"
 #include "../Engine/Action.h"
+#include "../Interface/Cursor.h"
 #include "../Engine/Game.h"
 #include "../Engine/Logger.h"
 #include "../Engine/Options.h"
@@ -1685,7 +1686,7 @@ void FirstPersonMode::toggleView()
 		think();
 		return;
 	}
-	_wants3D = _isoFlight.on ? !_isoFlight.to3D : !isActive(); // (3DIso research: pressed during a flight, it turns back)
+	_wants3D = _isoFlight.on ? !_isoFlight.to3D : (!isActive() && !_entryPending); // a second press also cancels a pending handover
 	if (_wants3D && _save->getSide() != FACTION_PLAYER && !alienTurn3D())
 	{
 		_state->warning("STR_FPS_3D_NEXT_TURN");
@@ -2725,7 +2726,14 @@ void FirstPersonMode::think()
 
 	// Show the 3D view when the player wants it and there's someone to look through.
 	const bool show3D = _wants3D && unit;
-	if (_isoFlight.on)
+	_entryPending = false;
+	if (show3D && !isActive() && playerTurn && (!_isoFlight.on || !_isoFlight.to3D))
+	{
+		// Interrupt only movement. The paid step settles before camera entry;
+		// shots, reactions and their native action ownership continue normally.
+		_entryPending = _state->_battleGame->stopUnitMovement(unit);
+	}
+	if (_isoFlight.on && !_entryPending)
 	{
 		// (3DIso's flight: 3D comes at its end, see drawIsoFlight. Wanted the other way meanwhile: it turns back from where it
 		// is, the same way it came, in the time it has flown; the eased path is symmetric, so the picture doesn't jump)
@@ -2738,7 +2746,7 @@ void FirstPersonMode::think()
 		}
 		else if (_isoFlight.to3D && !show3D) endIsoFlight();
 	}
-	else if (show3D != isActive())
+	else if (!_isoFlight.on && !_entryPending && show3D != isActive())
 	{
 		if (iso3DOn() && show3D && !feedWanted() && Options::fpsIsoFlight)
 		{
@@ -4493,9 +4501,35 @@ void FirstPersonMode::updateIsoView()
 		}
 		// (where the player points on the map: the extra "downed icons" shows the body there, as 3D shows the one under the crosshair)
 		int mouseX = 0, mouseY = 0;
-		SDL_GetMouseState(&mouseX, &mouseY);
+		const Uint8 mouseButtons = SDL_GetMouseState(&mouseX, &mouseY);
 		Screen *screen = _game->getScreen();
 		const double screenX = (mouseX - screen->getCursorLeftBlackBand()) / screen->getXScale(), screenY = (mouseY - screen->getCursorTopBlackBand()) / screen->getYScale();
+		// Automatic edge scrolling is a held pointer position, not a second
+		// motion gesture. The final motion can arrive while a native action
+		// hides the cursor, a scroll key owns the timer, or events are throttled.
+		// Reconcile it each frame; Camera retains the running timer's cadence
+		// and the existing zoom/rotation transform. Never replay HUD events.
+		if (_isoMode == 1 && !feedShown() && Options::battleEdgeScroll == SCROLL_AUTO)
+		{
+			const int focus = SDL_APPACTIVE | SDL_APPINPUTFOCUS | SDL_APPMOUSEFOCUS;
+			const bool canScroll = pictureShown && (SDL_GetAppState() & focus) == focus && _game->isState(_state)
+				&& _game->getCursor()->getVisible() && map->getCursorType() != CT_NONE
+				&& !mouseButtons && !_isoFreeDrag.button && !_state->_isMouseScrolling
+				&& !onMapCamera((int)toCanvasX(screenX), (int)toCanvasY(screenY))
+				&& mouseX >= 0 && mouseY >= 0 && mouseX < screen->getWidth() && mouseY < screen->getHeight();
+			if (canScroll)
+			{
+				// Letterboxing must not create a dead strip at the physical
+				// window edge. Clamp into the map's last displayed pixel.
+				const int left = screen->getCursorLeftBlackBand(), top = screen->getCursorTopBlackBand();
+				SDL_Event position{};
+				Action pointer(&position, screen->getXScale(), screen->getYScale(), top, left);
+				pointer.setMouseAction(std::clamp(mouseX, left, left + (int)std::ceil(map->getWidth() * screen->getXScale()) - 1),
+					std::clamp(mouseY, top, top + (int)std::ceil(map->getHeight() * screen->getYScale()) - 1), 0, 0);
+				map->getCamera()->mouseOver(&pointer, _state);
+			}
+			else map->getCamera()->stopMouseScrolling();
+		}
 		const double toView = (double)_isoView->getWidth() / map->getWidth();
 		const bool pointerOnMap = pictureShown && !_isoFree && map->getCursorType() != CT_NONE && !_state->getMouseOverIcons()
 			&& screenX >= 0 && screenY >= 0 && screenX < map->getWidth() && screenY < map->getHeight();
