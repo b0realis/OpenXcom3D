@@ -4497,21 +4497,38 @@ void FirstPersonMode::updateIsoView()
 		// and the existing zoom/rotation transform. Never replay HUD events.
 		if (_isoMode == 1 && !feedShown() && Options::battleEdgeScroll == SCROLL_AUTO)
 		{
-			const int focus = SDL_APPACTIVE | SDL_APPINPUTFOCUS | SDL_APPMOUSEFOCUS;
-			const bool canScroll = pictureShown && (SDL_GetAppState() & focus) == focus && _game->isState(_state)
+			// The game must be the active application with the keyboard; the pointer itself may have gone on past the
+			// window's edge (a window on the desktop, the Dock under it): the map keeps scrolling that way, as on the
+			// isometric map, whose last motion at the edge leaves its scroll running (the owner, play-testing: "going
+			// with a cursor to the bottom the map does not scroll"; the window had lost the mouse, and with it the scroll).
+			const int focus = SDL_APPACTIVE | SDL_APPINPUTFOCUS;
+			const Uint8 appState = SDL_GetAppState();
+			const bool canScroll = pictureShown && (appState & focus) == focus && _game->isState(_state)
 				&& _game->getCursor()->getVisible() && map->getCursorType() != CT_NONE
 				&& !mouseButtons && !_isoFreeDrag.button && !_state->_isMouseScrolling
 				&& !onMapCamera((int)toCanvasX(screenX), (int)toCanvasY(screenY))
-				&& mouseX >= 0 && mouseY >= 0 && mouseX < screen->getWidth() && mouseY < screen->getHeight();
+				&& screen->getWidth() > 0 && screen->getHeight() > 0;
 			if (canScroll)
 			{
+				// (outside the window the pointer is where it left: on the edge nearest to where it was last seen, whatever
+				// the system says of it now: the last position inside, or one clamped to the window)
+				const int lastX = screen->getWidth() - 1, lastY = screen->getHeight() - 1;
+				int pointX = std::clamp(mouseX, 0, lastX), pointY = std::clamp(mouseY, 0, lastY);
+				if (!(appState & SDL_APPMOUSEFOCUS))
+				{
+					const int nearest = std::min({ pointX, lastX - pointX, pointY, lastY - pointY });
+					if (nearest == lastY - pointY) pointY = lastY;
+					else if (nearest == pointY) pointY = 0;
+					else if (nearest == pointX) pointX = 0;
+					else pointX = lastX;
+				}
 				// Letterboxing must not create a dead strip at the physical
 				// window edge. Clamp into the map's last displayed pixel.
 				const int left = screen->getCursorLeftBlackBand(), top = screen->getCursorTopBlackBand();
 				SDL_Event position{};
 				Action pointer(&position, screen->getXScale(), screen->getYScale(), top, left);
-				pointer.setMouseAction(std::clamp(mouseX, left, left + (int)std::ceil(map->getWidth() * screen->getXScale()) - 1),
-					std::clamp(mouseY, top, top + (int)std::ceil(map->getHeight() * screen->getYScale()) - 1), 0, 0);
+				pointer.setMouseAction(std::clamp(pointX, left, left + (int)std::ceil(map->getWidth() * screen->getXScale()) - 1),
+					std::clamp(pointY, top, top + (int)std::ceil(map->getHeight() * screen->getYScale()) - 1), 0, 0);
 				map->getCamera()->mouseOver(&pointer, _state);
 			}
 			else map->getCamera()->stopMouseScrolling();
