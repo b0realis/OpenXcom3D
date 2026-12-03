@@ -1235,15 +1235,16 @@ private:
 	};
 	std::vector<Mirror> _mirrors;      // the crafts and UFOs on the map
 	std::vector<Sint16> _mirrorOfTile; // per tile: its craft in _mirrors, -1 none
-	// Our own craft's hidden half (the side the iso art never shows: its west or north half) drawn as the mirror image of the
-	// half the art shows, shapes and colours (the owner: "using symmetry copy at the center"; the Skyranger's hidden flank is a
-	// thin shell): per tile of that half, the parts it shows instead, while it and its twin still stand as the map was built.
+	// Our own craft's hidden half (the side the iso art never shows: its west or north half) drawn in the mirror image of the
+	// half the art shows (the owner: "using symmetry copy at the center"), only where the game's own craft has hull (his
+	// ruling: its shapes as the game has them, coloured as the mirrored half): per tile of that half, the parts it shows
+	// instead, while it and its twin still stand as the map was built.
 	struct CraftCopy
 	{
 		const MapData *own[4];          // the tile's parts as built (the copy holds while they stand)
 		int twin;                       // the tile across the mirror line, whose parts it shows mirrored
 		const MapData *twinParts[4];    // ... and that tile's parts as built
-		const VoxelModel *part[4];      // what it shows: floor, west wall, north wall, object (null: none)
+		const VoxelModel *part[4];      // what it shows: floor, west wall, north wall, object (its own, recoloured; null: none)
 	};
 	std::unordered_map<int, CraftCopy> _craftCopies;    // by tile index
 	bool _craftCopiesUfoLights = false;                // the UFO lights as they were when the copies were made (see buildCraftCopies)
@@ -1253,6 +1254,7 @@ private:
 	std::map<std::pair<const VoxelModel*, const VoxelModel*>, const VoxelModel*> _craftMerged; // two models in one
 	void buildCraftCopies();
 	const VoxelModel *craftFlipped(const VoxelModel *model, int axis);
+	const VoxelModel *craftRecoloured(const VoxelModel *own, const VoxelModel *mirrored); // a tile's own model in the mirrored colours (see buildCraftCopies)
 	const VoxelModel *craftMerged(const VoxelModel *first, const VoxelModel *second);
 	// setting "Wall paint" (GitHub issue #111): a wall face the iso art never shows (a west wall's west face, a north
 	// wall's north face) that takes the paint of the side it faces, from another wall's face the art shows (see findWallPaints)

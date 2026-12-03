@@ -2403,10 +2403,11 @@ void FirstPersonView::findMirrors()
  * flank is a thin shell seen from inside); that half is drawn as the mirror image of the half the art shows, part by part,
  * tile for tile across the craft's mirror line, in the 3D view and in 3DIso alike. Only where the line runs on the tiles' grid
  * (a tile's edge or middle: the middle tile stays as it is), and only for parts that hold still (no door, nothing animated):
- * a tile with one of those keeps its own parts. The game's own shapes (shots, sight) are untouched: this is what is drawn.
- * Mirrored across x, a tile shows its twin's floor, north wall and object mirrored, and its twin's west wall, which mirrors
- * onto its east edge, in its object; its own west wall is its west neighbour's twin's (that one's east edge). Across y the same
- * with north and west swapped. Runs once per battle, after findMirrors and findUfos (the crafts' steady models).
+ * a tile with one of those keeps its own parts. Only where the game's own craft has hull (the owner's ruling: the copy drawn
+ * as a whole put hull where the game has the thin flank's open space, shots and sight went through it, and a soldier
+ * beside it was hidden): each tile keeps its own parts' shapes, coloured by its twin's parts mirrored where those have a
+ * voxel (mirrored across x, the twin's west wall lands on the tile's east edge; across y its north wall on the south edge),
+ * its own colours elsewhere. Runs once per battle, after findMirrors and findUfos (the crafts' steady models).
  */
 void FirstPersonView::buildCraftCopies()
 {
@@ -2437,7 +2438,6 @@ void FirstPersonView::buildCraftCopies()
 		return getModel(mapData, frames.sprite[0], false);
 	};
 	int copied = 0;
-	std::unordered_map<int, const VoxelModel*> mirroredWalls; // (each copy's twin's crossing wall, flipped: see below)
 	for (int index = 0; index < tileCount; ++index)
 	{
 		const int craftId = _mirrorOfTile[index];
@@ -2469,29 +2469,20 @@ void FirstPersonView::buildCraftCopies()
 			moves = moves || ownMoves;
 		}
 		if (moves) continue;
-		// (the wall along the mirror line's direction stays a wall of its kind; the other lands on the far edge: in the object)
+		// The twin's parts mirrored, in one: its floor, its object, its wall along the line, and its crossing wall, which lands
+		// on this tile's far edge (the colours the copy gives).
 		const int keptWall = axis == 0 ? O_NORTHWALL : O_WESTWALL, crossedWall = axis == 0 ? O_WESTWALL : O_NORTHWALL;
-		copy.part[O_FLOOR] = craftFlipped(twinModels[O_FLOOR], axis);
-		copy.part[keptWall] = craftFlipped(twinModels[keptWall], axis);
-		copy.part[O_OBJECT] = craftFlipped(twinModels[O_OBJECT], axis);
-		mirroredWalls[index] = craftFlipped(twinModels[crossedWall], axis);
+		const VoxelModel *mirrored = craftMerged(craftMerged(craftFlipped(twinModels[O_FLOOR], axis), craftFlipped(twinModels[O_OBJECT], axis)),
+			craftMerged(craftFlipped(twinModels[keptWall], axis), craftFlipped(twinModels[crossedWall], axis)));
+		// Only where the game's own craft has hull (the owner: the copy fills only there): each part as the tile has it, the
+		// game's shape exactly, in the mirrored colours where the twin has a voxel there; none where the tile has none.
+		for (int part = 0; part < 4; ++part)
+		{
+			bool ownMoves = false;
+			copy.part[part] = craftRecoloured(stillModel(copy.own[part], ownMoves), mirrored);
+		}
 		_craftCopies[index] = copy;
 		++copied;
-	}
-	// The crossing walls, edge by edge: the twin's crossing wall, mirrored, lands on this tile's far edge, which is the next tile's
-	// near edge. An edge gets the mirrored wall only between two copies; where the tile on its other side isn't one (the shown
-	// half, the middle tile, a door, something moving, beyond the craft) that tile's own wall stands there as it was.
-	for (auto &entry : _craftCopies)
-	{
-		const int index = entry.first;
-		const Mirror &mirror = _mirrors[_mirrorOfTile[index]];
-		const int axis = mirror.symmetric[0] ? 0 : 1, crossedWall = axis == 0 ? O_WESTWALL : O_NORTHWALL;
-		const int step = axis == 0 ? 1 : mapSizeX; // (the next tile along the axis: the copies' twins lie that way, inside the map)
-		const bool afterCopied = _craftCopies.count(index + step) != 0;
-		const bool beforeCopied = (axis == 0 ? index % mapSizeX : (index / mapSizeX) % mapSizeY) > 0 && _craftCopies.count(index - step);
-		if (afterCopied) entry.second.part[O_OBJECT] = craftMerged(entry.second.part[O_OBJECT], mirroredWalls[index]);
-		bool moves = false;
-		entry.second.part[crossedWall] = beforeCopied ? nullptr : stillModel(entry.second.own[crossedWall], moves);
 	}
 	if (copied)
 	{
@@ -2575,6 +2566,52 @@ const FirstPersonView::VoxelModel *FirstPersonView::craftFlipped(const VoxelMode
 	flipped.ghost = model->ghost ? craftFlipped(model->ghost, axis) : nullptr;
 	_craftFlipped[{ model, axis }] = &flipped;
 	return &flipped;
+}
+
+/**
+ * One of a craft copy's tile's own models in its twin's mirrored colours (see buildCraftCopies): its voxels, its glass,
+ * its open faces, its lights, all as they are (the game's shape), each voxel in the colour the mirrored model has there,
+ * its own where that has none; the sides it is seen from (above, east, south) as the voxels seen there now are.
+ * @param own The tile's own model (null: none, and none is drawn).
+ * @param mirrored The twin's parts mirrored, in one.
+ * @return The recoloured model, or own as it is.
+ */
+const FirstPersonView::VoxelModel *FirstPersonView::craftRecoloured(const VoxelModel *own, const VoxelModel *mirrored)
+{
+	if (!own || own->empty || !mirrored) return own;
+	_craftCopyModels.emplace_back();
+	FlippedModel &made = _craftCopyModels.back();
+	VoxelModel &model = made.model;
+	model = *own;
+	bool changed = false;
+	for (int z = 0; z < 24; ++z)
+		for (int y = 0; y < 16; ++y)
+			for (int x = 0; x < 16; ++x)
+				if (model.color[z][y][x] && mirrored->color[z][y][x] && model.color[z][y][x] != mirrored->color[z][y][x])
+				{
+					model.color[z][y][x] = mirrored->color[z][y][x];
+					changed = true;
+				}
+	if (!changed)
+	{
+		_craftCopyModels.pop_back();
+		return own;
+	}
+	// (the colour a side shows: the first voxel seen from there, where it took the mirrored colour; elsewhere the model's own)
+	for (int z = 0; z < 24; ++z)
+		for (int along = 0; along < 16; ++along)
+		{
+			for (int x = 15; x >= 0; --x)
+				if (own->color[z][along][x]) { if (mirrored->color[z][along][x]) model.east[z][along] = model.color[z][along][x]; break; }
+			for (int y = 15; y >= 0; --y)
+				if (own->color[z][y][along]) { if (mirrored->color[z][y][along]) model.south[z][along] = model.color[z][y][along]; break; }
+		}
+	for (int y = 0; y < 16; ++y)
+		for (int x = 0; x < 16; ++x)
+			for (int z = 23; z >= 0; --z)
+				if (own->color[z][y][x]) { if (mirrored->color[z][y][x]) model.plan[y][x] = model.color[z][y][x]; break; }
+	model.frameOf = nullptr;
+	return &model;
 }
 
 /**
