@@ -1789,7 +1789,8 @@ void FirstPersonView::drawIsoCursor()
  * 3DIso's cursor built in 3D (see drawIsoCursor): its sign inside the box, once over all its tiles (a big unit's four), in bold
  * lines that face the camera however it is turned and tilted (the owner: "a 3D rotation agnostic and friendly cursor"), each
  * the original's in shape and colour, stepping at the cursor's 0.4 s (see drawIsoCursor): aiming, the crosshairs' ring and
- * spokes (on a unit seen, yellow, the spokes going in and out; else red and still); throwing, the throw's dots falling into the
+ * four wedges in the original's colour ramp (on a unit seen, yellow, a band of light running smoothly in along them; else
+ * red and still); throwing, the throw's dots falling into the
  * tile along their arc onto a ring on its floor; psi, a head with its waves going out either side; the blaster's waypoint, a
  * pin coming down onto a ring on the floor, bobbing.
  */
@@ -1854,21 +1855,77 @@ void FirstPersonView::drawIsoCursorSign(int cursorType, const Position &selected
 	{
 	case CT_AIM:
 	{
-		// (the crosshairs: its ring and four spokes pointing in, thick outside and thinner in)
-		const Uint8 colour = colourOf(unitSeen ? 7 + slowStep % 4 : 6), ringColour = shaded(colour, -1), spokeColour = shaded(colour, -2);
-		static const float spokeIn[4] = { 1.5f, 2.6f, 3.7f, 2.6f };
-		const float ringRadius = 6.0f * size, spokeOut = 8.0f * size, inner = (unitSeen ? spokeIn[slowStep % 4] : 2.6f) * size;
-		ring(centre, ringRadius, ringColour, bold, false);
+		// The crosshairs (the owner: "more smooth ... gradient smooth coloring similar as original target cursor ... target
+		// lines up down left right should be wedges"; then "it should smoothly pulse with yellow gradient from outside
+		// target to in when on enemy"): a thin ring and four wedges, broad outside and pointed in, shaded in the original
+		// frame's own colours (its ramp, darkest to brightest): lit along each wedge's spine and dark at its edges, brighter
+		// outward. On a unit seen the original's yellow, a band of light running smoothly in along the wedges from outside,
+		// the ring lighting as it passes, once every IsoAimPulse (the original's four frames at 0.4 s); elsewhere its red, still.
+		const Surface *source = frames->getFrame(unitSeen ? 7 : 6);
+		std::vector<Uint8> ramp;
+		if (source)
+		{
+			bool used[256] = {};
+			const SurfaceRaw<const Uint8> raw(source);
+			for (int y = 0; y < raw.getHeight(); ++y)
+				for (int x = 0; x < raw.getWidth(); ++x) used[raw.getBuffer()[y * raw.getPitch() + x]] = true;
+			const SDL_Color *palette = getPalette();
+			for (int index = 1; index < 256; ++index) if (used[index]) ramp.push_back((Uint8)index);
+			std::sort(ramp.begin(), ramp.end(), [palette](Uint8 a, Uint8 b) {
+				return palette[a].r * 299 + palette[a].g * 587 + palette[a].b * 114 < palette[b].r * 299 + palette[b].g * 587 + palette[b].b * 114; });
+		}
+		if (ramp.empty()) break;
+		auto rampAt = [&](float light) { return ramp[(size_t)std::lround(std::clamp(light, 0.0f, 1.0f) * (ramp.size() - 1))]; };
+		// (how many pixels a voxel across the camera's plane takes there: the wedges' fill steps)
+		double middleX0, middleY0, middleZ0, sideX, sideY, sideZ;
+		float side[3];
+		at(centre, 1.0f, 0.0f, side);
+		const double here[3] = { centre[0], centre[1], centre[2] }, besides[3] = { side[0], side[1], side[2] };
+		if (!projectToScreen(here, middleX0, middleY0, middleZ0) || !projectToScreen(besides, sideX, sideY, sideZ)) break;
+		const float pixelsPerVoxel = (float)std::clamp(std::hypot(sideX - middleX0, sideY - middleY0), 0.5, 12.0);
+		// (the band of light: from past the wedges' outer ends to past their points, so it comes and goes unseen)
+		constexpr double IsoAimPulse = 1.6;
+		const float phase = (float)std::fmod(SDL_GetTicks() / 1000.0 / IsoAimPulse, 1.0), band = 1.35f - 1.7f * phase;
+		auto bandLight = [&](float share) {
+			if (!unitSeen) return 0.0f;
+			const float apart = (share - band) / 0.2f;
+			return 0.6f * std::exp(-apart * apart);
+		};
+		const float inner = 2.4f * size, outer = 8.5f * size, halfBase = 1.7f * size, ringRadius = 6.0f * size;
+		// The ring.
+		const float ringLight = 0.45f + bandLight((ringRadius - inner) / (outer - inner));
+		const int ringWidth = std::max(1, (int)std::lround(pixelsPerVoxel * 0.6f));
+		for (int piece = 0; piece < 64; ++piece)
+		{
+			const float from = (float)(2.0 * Pi * piece / 64), to = (float)(2.0 * Pi * (piece + 1) / 64);
+			float p[3], q[3];
+			at(centre, ringRadius * std::cos(from), ringRadius * std::sin(from), p);
+			at(centre, ringRadius * std::cos(to), ringRadius * std::sin(to), q);
+			segment(p, q, rampAt(ringLight), ringWidth);
+		}
+		// The wedges, filled in short strokes across them, out to in.
+		const float length = outer - inner;
+		const int alongSteps = std::clamp((int)std::ceil(length * pixelsPerVoxel), 4, 160);
 		for (int spoke = 0; spoke < 4; ++spoke)
 		{
-			const float alongX = spoke == 0 ? 1.0f : spoke == 2 ? -1.0f : 0.0f, alongY = spoke == 1 ? 1.0f : spoke == 3 ? -1.0f : 0.0f;
-			const float halfway = (spokeOut + inner) * 0.5f;
-			float out[3], mid[3], in[3];
-			at(centre, alongX * spokeOut, alongY * spokeOut, out);
-			at(centre, alongX * halfway, alongY * halfway, mid);
-			at(centre, alongX * inner, alongY * inner, in);
-			segment(out, mid, spokeColour, bold + 1);
-			segment(mid, in, spokeColour, bold);
+			const float dx = spoke == 0 ? 1.0f : spoke == 2 ? -1.0f : 0.0f, dy = spoke == 1 ? 1.0f : spoke == 3 ? -1.0f : 0.0f;
+			const float nx = -dy, ny = dx;
+			for (int step = 0; step <= alongSteps; ++step)
+			{
+				const float share = step / (float)alongSteps, u = inner + length * share, half = halfBase * share;
+				const float lengthLight = 0.35f + 0.35f * share + bandLight(share);
+				const int acrossSteps = std::clamp((int)std::ceil(2.0f * half * pixelsPerVoxel / 1.5f), 1, 64);
+				for (int across = 0; across < acrossSteps; ++across)
+				{
+					const float v0 = -half + 2.0f * half * across / acrossSteps, v1 = -half + 2.0f * half * (across + 1) / acrossSteps;
+					const float off = half > 0.0f ? std::fabs((v0 + v1) * 0.5f) / half : 0.0f;
+					const float light = lengthLight * (1.0f - 0.7f * off * off) + 0.15f * (1.0f - off);
+					float p[3], q[3];
+					at(centre, dx * u + nx * v0, dy * u + ny * v0, p);
+					at(centre, dx * u + nx * v1, dy * u + ny * v1, q);
+					segment(p, q, rampAt(light), 2);
+				}
+			}
 		}
 		break;
 	}
