@@ -349,6 +349,7 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 			sent.outer[axis] = mirror.outer[axis].data();
 			sent.outerCount[axis] = mirror.outer[axis].size();
 		}
+		sent.ownCraft = mirror.ownCraft;
 		mirrors.push_back(sent);
 	}
 	frame.mirrorOfTile = view._mirrorOfTile.size() == tileCount ? view._mirrorOfTile.data() : nullptr;

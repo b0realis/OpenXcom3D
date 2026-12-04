@@ -1239,6 +1239,9 @@ private:
 	// half the art shows (the owner: "using symmetry copy at the center"), only where the game's own craft has hull (his
 	// ruling: its shapes as the game has them, coloured as the mirrored half): per tile of that half, the parts it shows
 	// instead, while it and its twin still stand as the map was built.
+	/// A copied tile's neighbours against its edges (see buildCraftCopies): where the tile east, south or above has a voxel next
+	/// to its last row, so a face there is closed to the art ([z][y] east, [z][x] south, [y][x] above).
+	struct CraftEdges { Uint8 east[24][16], south[24][16], above[16][16]; };
 	struct CraftCopy
 	{
 		const MapData *own[4];          // the tile's parts as built (the copy holds while they stand)
@@ -1254,7 +1257,7 @@ private:
 	std::map<std::pair<const VoxelModel*, const VoxelModel*>, const VoxelModel*> _craftMerged; // two models in one
 	void buildCraftCopies();
 	const VoxelModel *craftFlipped(const VoxelModel *model, int axis);
-	const VoxelModel *craftRecoloured(const VoxelModel *own, const VoxelModel *mirrored, int axis, const Sint8 (*skin)[16]); // a tile's own model in the mirrored colours (see buildCraftCopies)
+	const VoxelModel *craftRecoloured(const VoxelModel *own, const VoxelModel *mirrored, int axis, const Sint8 (*skin)[16], const CraftEdges &edges); // a tile's own model in the mirrored colours (see buildCraftCopies)
 	const VoxelModel *craftMerged(const VoxelModel *first, const VoxelModel *second);
 	// setting "Wall paint" (GitHub issue #111): a wall face the iso art never shows (a west wall's west face, a north
 	// wall's north face) that takes the paint of the side it faces, from another wall's face the art shows (see findWallPaints)
@@ -1365,7 +1368,7 @@ private:
 	/// The colour of whatever is solid at a world voxel this frame (0 if nothing), of any tile part or only one.
 	Uint8 voxelColorAt(int worldX, int worldY, int worldZ, bool nextFrame = false, int onlyPart = -1, bool noWaysThrough = false) const;
 	/// For a craft's west or north side: the colour of the side across from it.
-	Uint8 mirroredColor(const Hit &hit, int axis, bool skinOnly = false, bool nextFrame = false) const;
+	Uint8 mirroredColor(const Hit &hit, int axis, bool skinOnly = false, bool nextFrame = false, bool *ownSkin = nullptr) const;
 
 	// =====================================================================================
 	// Colours, light, the sky and the ray caster (FirstPersonViewRayCasting.cpp)

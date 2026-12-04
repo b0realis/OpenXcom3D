@@ -2490,12 +2490,37 @@ void FirstPersonView::buildCraftCopies()
 					if (along >= 0 && along < 16) skin[z][sideways] = (Sint8)along;
 				}
 		}
+		// The tiles east, south and above, against this one's edges (their parts as they hold still; past the map: none).
+		CraftEdges edges = {};
+		{
+			const int at[3] = { index % mapSizeX, (index / mapSizeX) % mapSizeY, index / (mapSizeX * mapSizeY) };
+			for (int side = 0; side < 3; ++side)
+			{
+				int next[3] = { at[0], at[1], at[2] };
+				++next[side];
+				if (next[0] >= mapSizeX || next[1] >= mapSizeY || next[2] >= _save->getMapSizeZ()) continue;
+				const Tile *neighbour = _save->getTile(Position(next[0], next[1], next[2]));
+				for (int part = 0; part < 4 && neighbour; ++part)
+				{
+					bool neighbourMoves = false;
+					const VoxelModel *model = stillModel(neighbour->getMapData((TilePart)part), neighbourMoves);
+					if (!model || model->empty) continue;
+					for (int a = 0; a < 24; ++a)
+						for (int b = 0; b < 16; ++b)
+						{
+							if (side == 0) edges.east[a][b] |= model->color[a][b][0] != 0;
+							else if (side == 1) edges.south[a][b] |= model->color[a][0][b] != 0;
+							else if (a < 16) edges.above[a][b] |= model->color[0][a][b] != 0;
+						}
+				}
+			}
+		}
 		// Only where the game's own craft has hull (the owner: the copy fills only there): each part as the tile has it, the
 		// game's shape exactly, in the mirrored colours where the twin has a voxel there; none where the tile has none.
 		for (int part = 0; part < 4; ++part)
 		{
 			bool ownMoves = false;
-			copy.part[part] = craftRecoloured(stillModel(copy.own[part], ownMoves), mirrored, axis, skin);
+			copy.part[part] = craftRecoloured(stillModel(copy.own[part], ownMoves), mirrored, axis, skin, edges);
 		}
 		_craftCopies[index] = copy;
 		++copied;
@@ -2586,22 +2611,23 @@ const FirstPersonView::VoxelModel *FirstPersonView::craftFlipped(const VoxelMode
 
 /**
  * One of a craft copy's tile's own models in its twin's mirrored colours (see buildCraftCopies): its voxels, its glass,
- * its open faces, its lights, all as they are (the game's shape), each voxel in the colour the mirrored model has there.
- * The craft's outer skin on the hidden side takes the colour of the mirrored model's outer skin on its row. Any other
- * voxel the art never shows (no face open to the east, the south or above) where the mirrored
- * model has none takes the colour of the nearest voxel it has along the mirror axis, on the same row or a row or two up or
- * down: the game's thin flank and the shown half's thick hull mirrored don't lie on the same voxels, and such a voxel's own
- * colour is only the art's pixel in front of it, the craft's inside paint (the Skyranger's hidden flank showed its cabin's
- * lavender slats from outside). A voxel the art shows keeps its own colour where the mirrored model has none. The sides it
- * is seen from (above, east, south) as the voxels seen there now are.
+ * its open faces, its lights, all as they are (the game's shape). The craft's outer skin on the hidden side takes the colour
+ * of the mirrored model's outer skin on its row; a voxel the art never shows (no face open to the east, the south or above
+ * that the art can see, or the top of the hidden flank's wall) the mirrored model's colour there, else that of the nearest
+ * voxel it has along the mirror axis, on the same row or a row or two up or down: the game's thin flank and the shown half's
+ * thick hull mirrored don't lie on the same voxels, and such a voxel's own colour is only the art's pixel in front of it,
+ * the craft's inside paint (the Skyranger's hidden flank showed its cabin's lavender slats from outside). A voxel the art
+ * shows keeps its own colour: the cabin as the map paints it (the owner: "beautiful outer shell but keep the interior
+ * also"). The sides it is seen from (above, east, south) as the voxels seen there now are.
  * @param own The tile's own model (null: none, and none is drawn).
  * @param mirrored The twin's parts mirrored, in one.
  * @param axis The mirror axis (0 east-west, 1 north-south).
  * @param skin Where the craft's outer skin on the hidden side lies in the tile: [z][across] the position along the axis, -1
  *        none (it takes the mirrored model's skin colour on its row); null: none known.
+ * @param edges Where the tiles east, south and above have voxels against this tile's edges.
  * @return The recoloured model, or own as it is.
  */
-const FirstPersonView::VoxelModel *FirstPersonView::craftRecoloured(const VoxelModel *own, const VoxelModel *mirrored, int axis, const Sint8 (*skin)[16])
+const FirstPersonView::VoxelModel *FirstPersonView::craftRecoloured(const VoxelModel *own, const VoxelModel *mirrored, int axis, const Sint8 (*skin)[16], const CraftEdges &edges)
 {
 	if (!own || own->empty || !mirrored) return own;
 	_craftCopyModels.emplace_back();
@@ -2612,11 +2638,14 @@ const FirstPersonView::VoxelModel *FirstPersonView::craftRecoloured(const VoxelM
 	// paint), or open above with nothing of the model in front of it on the art's line of sight, the diagonal east, south and
 	// up (a ledge under a hidden flank's wall is open above, but the wall hides it), and not the top of the hidden flank's
 	// wall itself (a solid run from the outer skin to it along the row: the outer shell's rim, the owner: "beautiful outer
-	// shell but keep the interior also"); past the tile's edge counts as closed)
-	auto artShows = [own, axis, skin](int x, int y, int z) {
-		const bool side = own->exposed ? (own->exposed[z][y][x] & 0x05) != 0 : (x < 15 && !own->color[z][y][x + 1]) || (y < 15 && !own->color[z][y + 1][x]);
-		if (side) return true;
-		const bool above = own->exposed ? (own->exposed[z][y][x] & 0x10) != 0 : z < 23 && !own->color[z + 1][y][x];
+	// shell but keep the interior also"); on the tile's east or south edge, or its top, the face is open where the tile next
+	// to it has nothing against it (the steady models count the tile's edge as closed: the Avenger's cabin panels on it lost
+	// their paint, while a flank running on into the next tile is closed there)
+	auto artShows = [own, axis, skin, &edges](int x, int y, int z) {
+		const bool openEast = x == 15 ? !edges.east[z][y] : own->exposed ? (own->exposed[z][y][x] & 0x01) != 0 : !own->color[z][y][x + 1];
+		const bool openSouth = y == 15 ? !edges.south[z][x] : own->exposed ? (own->exposed[z][y][x] & 0x04) != 0 : !own->color[z][y + 1][x];
+		if (openEast || openSouth) return true;
+		const bool above = z == 23 ? !edges.above[y][x] : own->exposed ? (own->exposed[z][y][x] & 0x10) != 0 : !own->color[z + 1][y][x];
 		if (!above) return false;
 		for (int step = 1; x + step < 16 && y + step < 16 && z + step < 24; ++step)
 			if (own->color[z + step][y + step][x + step]) return false;
@@ -2664,9 +2693,13 @@ const FirstPersonView::VoxelModel *FirstPersonView::craftRecoloured(const VoxelM
 				const int along = axis == 0 ? x : y, across = axis == 0 ? y : x;
 				// (the craft's outer skin on the hidden side: the mirrored skin's colour, whatever the art shows of the voxel,
 				// a ledge's top too: the hull outside, never the cabin's paint the art has in front of it)
+				// (what the art shows keeps the paint it gives it, the craft's inside as the map has it: the Avenger's thin cabin
+				// wall kept its beige, not the mirrored hull's grey on the same voxels; its outer face shows the hull opposite
+				// all the same, see mirroredColor's ownSkin)
+				if (artShows(x, y, z)) continue;
 				Uint8 color = skin && skin[z][across] == along ? mirroredSkin(across, z) : 0;
 				if (!color) color = mirrored->color[z][y][x];
-				if (!color && !artShows(x, y, z)) color = nearestMirrored(x, y, z);
+				if (!color) color = nearestMirrored(x, y, z);
 				if (color && color != own->color[z][y][x])
 				{
 					model.color[z][y][x] = color;
@@ -2691,6 +2724,21 @@ const FirstPersonView::VoxelModel *FirstPersonView::craftRecoloured(const VoxelM
 		for (int x = 0; x < 16; ++x)
 			for (int z = 23; z >= 0; --z)
 				if (own->color[z][y][x]) { if (model.color[z][y][x] != own->color[z][y][x]) model.plan[y][x] = model.color[z][y][x]; break; }
+	// (the hidden side's face, where the shell opposite lends nothing (its colour too dark to borrow, see mirroredColor), shows
+	// the row as seen from the shown side: on the hidden side's outer skin that is the skin's new colour, not the cabin's paint
+	// behind it, which the art shows and the voxels inside keep)
+	if (skin)
+		for (int z = 0; z < 24; ++z)
+			for (int across = 0; across < 16; ++across)
+			{
+				const int along = skin[z][across];
+				if (along < 0) continue;
+				const Uint8 skinColor = axis == 0 ? model.color[z][across][along] : model.color[z][along][across];
+				const Uint8 ownColor = axis == 0 ? own->color[z][across][along] : own->color[z][along][across];
+				if (!skinColor || skinColor == ownColor) continue;
+				if (axis == 0) model.east[z][across] = skinColor;
+				else model.south[z][across] = skinColor;
+			}
 	model.frameOf = nullptr;
 	return &model;
 }
@@ -2793,11 +2841,14 @@ Uint8 FirstPersonView::voxelColorAt(int worldX, int worldY, int worldZ, bool nex
  * @param axis 0 to mirror east-west, 1 to mirror north-south.
  * @param skinOnly Only answer for the craft's outer skin (0 for anything inside).
  * @param nextFrame Borrow from animated parts' next frames (a pixel already dissolved into them).
+ * @param ownSkin Set if the colour is for the outer skin of one of our own crafts (its face then shows it, whatever the
+ *        voxel shows on its other faces: see shadeHit), else cleared; null: not asked.
  * @return The mirrored colour; 0 if the hit is not on a craft, the craft doesn't mirror that
  *         way, or no row nearby has anything to borrow.
  */
-Uint8 FirstPersonView::mirroredColor(const Hit &hit, int axis, bool skinOnly, bool nextFrame) const
+Uint8 FirstPersonView::mirroredColor(const Hit &hit, int axis, bool skinOnly, bool nextFrame, bool *ownSkin) const
 {
+	if (ownSkin) *ownSkin = false;
 	// Which craft is the hit tile part of, and does that craft mirror along this axis?
 	const int craftId = _mirrorOfTile.empty() ? -1 : _mirrorOfTile[hit.tile];
 	if (craftId < 0 || !_mirrors[craftId].symmetric[axis])
@@ -2882,7 +2933,11 @@ Uint8 FirstPersonView::mirroredColor(const Hit &hit, int axis, bool skinOnly, bo
 		// (Never a door's or a curtain's look, a wall one goes through: a player, GitHub issue #147, XPiratez's
 		// temple, mirrored as a craft is, wore its curtain's red on the solid wall opposite, "OH A DOOR!!!....wait".)
 		const Uint8 color = voxelColorAt(sourceVoxel[0], sourceVoxel[1], sourceVoxel[2], nextFrame, onSkin ? -1 : hit.part, true); // (0 if it has been blown away since)
-		if (color && !isBlack(color)) return color;
+		if (color && !isBlack(color))
+		{
+			if (ownSkin) *ownSkin = onSkin && mirror.ownCraft;
+			return color;
+		}
 	}
 	return 0;
 }

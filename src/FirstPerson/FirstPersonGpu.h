@@ -63,6 +63,7 @@ public:
 	{
 		int lo[3], size[3], sum[2];
 		bool symmetric[2];
+		bool ownCraft = false; // one of our own crafts (sent as symmetric 2: see sendMirrors)
 		const int *start[2];
 		const Sint16 *pos[2], *outer[2];
 		size_t startCount[2], posCount[2], outerCount[2];

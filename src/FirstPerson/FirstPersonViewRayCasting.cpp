@@ -1261,7 +1261,7 @@ Uint8 FirstPersonView::shadeHit(Hit &hit, const float rayOrigin[3], const float 
 		// the south or above keeps its own colour on all its faces, so a stepped curve of the
 		// hull shows one colour per voxel instead of stripes; only the voxels it never shows
 		// (a hidden west or north skin, an underside) take another face's colour.
-		const bool ownColorAllRound = model.exposed && (model.exposed[voxelZ][voxelY][voxelX] & 0x15);
+		bool ownColorAllRound = model.exposed && (model.exposed[voxelZ][voxelY][voxelX] & 0x15);
 		// A face the iso art never shows: what its row shows from the side it does.
 		// An underside (seen from below) shows the colour seen from above: a thin plate's
 		// most common top colour, else the plan view's colour of this column. Under rock (see
@@ -1296,7 +1296,11 @@ Uint8 FirstPersonView::shadeHit(Hit &hit, const float rayOrigin[3], const float 
 		{
 			// A west- or north-facing side: on a craft the mirrored side, else its own row seen
 			// from the other side (the colour seen from the east, or from the south).
-			shownColor = mirroredColor(hit, hit.axis, false, showNextFrame);
+			// (our own craft's outer skin on its hidden side: the hull opposite on this face, even where the voxel keeps its own
+			// colour on its others, a thin wall's cabin paint inside: the owner, "beautiful outer shell but keep the interior")
+			bool ownSkin = false;
+			shownColor = mirroredColor(hit, hit.axis, false, showNextFrame, &ownSkin);
+			if (ownSkin) ownColorAllRound = false;
 			if (!shownColor) shownColor = hit.axis == 0 ? model.east[voxelZ][voxelY] : model.south[voxelZ][voxelX];
 			// Setting "Wall paint" (GitHub issue #111): a wall's face the art never shows in the paint of the
 			// side it faces (from behind a house its outside paint, not its rooms').

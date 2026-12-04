@@ -1458,8 +1458,11 @@ uint voxelColorAt(ivec3 world, bool nextFrame, int onlyPart, bool noWaysThrough)
 
 const ivec2 NearbyRows[9] = ivec2[9](ivec2(0, 0), ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1), ivec2(-2, 0), ivec2(2, 0), ivec2(-3, 0), ivec2(3, 0));
 
+// (set by mirroredColor: the colour it gave is for the outer skin of one of our own crafts; see lookAt)
+bool mirrorOwnSkin = false;
 uint mirroredColor(Hit hit, int hitTile, int axis, bool skinOnly, bool nextFrame)
 {
+	mirrorOwnSkin = false;
 	int craftId = int(texelFetch(uTiles, hitTile * 4 + 3).x) - 1;
 	if (craftId < 0)
 	{
@@ -1543,7 +1546,11 @@ uint mirroredColor(Hit hit, int hitTile, int axis, bool skinOnly, bool nextFrame
 			reliefMirrorAxis = axis;
 		}
 #endif
-		if (color != 0u && table(BlackRow, color) == 0u) return color;
+		if (color != 0u && table(BlackRow, color) == 0u)
+		{
+			mirrorOwnSkin = onSkin && texelFetch(uMirrors, header + 8 + axis).r == 2;
+			return color;
+		}
 	}
 	return 0u;
 }
@@ -1891,6 +1898,9 @@ FaceLook faceLook(inout Hit hit, int hitTile, uint parts[4], uint nextParts[4], 
 	if (hit.axis >= 0 && hit.axis < 2 && rayDirection[hit.axis] > 0.0)
 	{
 		shownColor = mirroredColor(hit, hitTile, hit.axis, false, look.nextFrame);
+		// (our own craft's outer skin on its hidden side: the hull opposite on this face, even where the voxel keeps its own
+		// colour on its others, a thin wall's cabin paint inside)
+		if (mirrorOwnSkin) look.ownAllRound = false;
 		look.sidePicture = shownColor == 0u;
 		look.from = shownColor != 0u ? 2 : 1;
 		if (shownColor == 0u) shownColor = hit.axis == 0 ? texelFetch(uModelSides, int(model) * 1024 + 256 + voxel.z * 16 + voxel.y).r
