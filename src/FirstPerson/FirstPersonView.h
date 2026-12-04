@@ -1254,7 +1254,7 @@ private:
 	std::map<std::pair<const VoxelModel*, const VoxelModel*>, const VoxelModel*> _craftMerged; // two models in one
 	void buildCraftCopies();
 	const VoxelModel *craftFlipped(const VoxelModel *model, int axis);
-	const VoxelModel *craftRecoloured(const VoxelModel *own, const VoxelModel *mirrored); // a tile's own model in the mirrored colours (see buildCraftCopies)
+	const VoxelModel *craftRecoloured(const VoxelModel *own, const VoxelModel *mirrored, int axis, const Sint8 (*skin)[16]); // a tile's own model in the mirrored colours (see buildCraftCopies)
 	const VoxelModel *craftMerged(const VoxelModel *first, const VoxelModel *second);
 	// setting "Wall paint" (GitHub issue #111): a wall face the iso art never shows (a west wall's west face, a north
 	// wall's north face) that takes the paint of the side it faces, from another wall's face the art shows (see findWallPaints)
