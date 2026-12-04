@@ -1256,11 +1256,20 @@ private:
 		int twin;                       // the tile across the mirror line, whose parts it shows mirrored
 		const MapData *twinParts[4];    // ... and that tile's parts as built
 		const VoxelModel *part[4];      // what it shows: floor, west wall, north wall, object (its own, recoloured; null: none)
+		const VoxelModel *straight[4];  // ...with the twin's decals painted straight (see paintDecal; the same where it has none)
 	};
 	std::unordered_map<int, CraftCopy> _craftCopies;    // by tile index
 	bool _craftCopiesUfoLights = false;                // the UFO lights as they were when the copies were made (see buildCraftCopies)
 	struct FlippedModel { VoxelModel model; std::vector<Uint8> exposed; std::vector<Uint16> lit; };
 	std::deque<FlippedModel> _craftCopyModels;         // the copies' models (kept where they are: the card knows a model by its place)
+	std::map<const VoxelModel*, VoxelModel> _decalModels; // a part's model with its decal painted straight (see decalModel), by the model
+	std::unordered_map<const MapData*, const void*> _decalOf; // a part's decal by the mod's table (a RuleFirstPerson::Decal; null: none)
+	std::unordered_set<int> _decalTiles;                // the tiles showing a part with a decal
+	bool _decalsStraight = true;                        // they show it painted straight (not near the map's own slant in 3DIso)
+	/// A part's model with its picture painted straight (the mod's table `decals:`, see paintDecal), or the model as it is.
+	const VoxelModel *decalModel(const MapData *mapData, const VoxelModel *model);
+	/// Has a part a decal by the mod's table?
+	bool hasDecal(const MapData *mapData);
 	std::map<std::pair<const VoxelModel*, int>, const VoxelModel*> _craftFlipped; // a model mirrored along an axis
 	std::map<std::pair<const VoxelModel*, const VoxelModel*>, const VoxelModel*> _craftMerged; // two models in one
 	void buildCraftCopies();

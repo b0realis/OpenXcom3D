@@ -48,6 +48,11 @@ firstPerson:
     - { game: x-com-files, dataSet: SEAURBAN, records: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], ghost: false, boxes: [[0, 0, 0, 15, 15, 1]] }
     - { game: piratez, dataSet: CARGO3, records: [4], ghost: false, boxes: [[0, 0, 0, 15, 15, 1]] }
     - { game: x-com-files, dataSet: CARGO3, records: [4], ghost: false, boxes: [[0, 0, 0, 15, 15, 1]] }
+  # A picture on a craft part's side painted straight: the art draws it as on a flat panel facing east (south), the
+  # game's voxels under it are slanted and the picture sheared across them (the owner: "The X on the side is skewed!").
+  # The area of the part's art it covers, in its pixels: [left, top, right, bottom]. UFO: the Skyranger's X.
+  decals:
+    - { game: xcom1, dataSet: PLANE, records: [9], side: east, area: [14, 13, 23, 24] }
   # Weather particles (only where the sky is open above), by the battle's environment (its
   # enviroEffects, as the big mods name them) or else by terrain data set. Rain and snow fall from
   # clouds that cover the sky.

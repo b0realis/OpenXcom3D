@@ -633,6 +633,109 @@ void repaintFiller(FirstPersonView::VoxelModel &model, const std::set<int> &fill
 }
 
 /**
+ * Paints a picture on a part's side straight (the mod's table `decals:`, see RuleFirstPerson::Decal; the owner: "The X on
+ * the side is skewed!"). The art draws it as on a flat panel facing east (south); the voxels the side shows under it lie at
+ * different depths (the Skyranger's hull narrowing to its nose: 13 voxels in at one end, 6 at the other), and each coloured
+ * from the pixel it lands on, the picture shears across them. Each voxel the side shows on a row (the first from the east,
+ * the south) is painted from the pixel where the panel would be on that row: the panel stands at the middle depth of those
+ * voxels under the picture. From the side the picture is then as drawn; from the map's own angle it moves by a few pixels
+ * where the voxels lie off the panel, so near that angle the part shows the art as it is (see decalModel). Only the voxels
+ * under the picture, where it was or where it goes, change, up to the hull's shoulder.
+ * @param model The part's model, coloured.
+ * @param sprite The art it was coloured from.
+ * @param decal The picture's area in the art and the side it is on.
+ * @param yOffset How much higher than usual the map draws the sprite (see buildModel).
+ */
+static void paintDecal(FirstPersonView::VoxelModel &model, const Surface *sprite, const RuleFirstPerson::Decal &decal, int yOffset)
+{
+	static constexpr int DecalShoulder = 2; // (how far behind the panel a step whose top shows is the hull's shoulder: see below)
+	const int width = sprite->getWidth(), height = sprite->getHeight();
+	auto inArea = [&decal](int spriteX, int spriteY) {
+		return spriteX >= decal.area[0] && spriteY >= decal.area[1] && spriteX <= decal.area[2] && spriteY <= decal.area[3];
+	};
+	// (the voxel at a depth on a row, and the pixel it lands on: buildModel's projection)
+	auto voxelAt = [&model, &decal](int z, int across, int depth) -> Uint8& {
+		return decal.south ? model.color[z][depth][across] : model.color[z][across][depth];
+	};
+	auto pixelOf = [&decal, yOffset](int z, int across, int depth, int &spriteX, int &spriteY) {
+		const int x = decal.south ? across : depth, y = decal.south ? depth : across;
+		spriteX = 16 + x - y;
+		spriteY = 24 + (x + y) / 2 - z + yOffset;
+	};
+	// The voxel the side shows on each row (-1: none), and the depths of those under the picture.
+	int shown[24][16];
+	std::vector<int> depths;
+	for (int z = 0; z < 24; ++z)
+		for (int across = 0; across < 16; ++across)
+		{
+			shown[z][across] = -1;
+			for (int depth = 15; depth >= 0; --depth)
+				if (voxelAt(z, across, depth)) { shown[z][across] = depth; break; }
+			if (shown[z][across] < 0) continue;
+			int spriteX, spriteY;
+			pixelOf(z, across, shown[z][across], spriteX, spriteY);
+			if (inArea(spriteX, spriteY)) depths.push_back(shown[z][across]);
+		}
+	if (depths.empty()) return;
+	std::nth_element(depths.begin(), depths.begin() + depths.size() / 2, depths.end());
+	const int panel = depths[depths.size() / 2];
+	// (the voxel the side shows on a row painted from the panel's pixel: where that or its own pixel is the picture's)
+	auto painted = [&](int z, int across, int &spriteX, int &spriteY, int &panelX, int &panelY) {
+		const int depth = shown[z][across];
+		if (depth < 0) return false;
+		pixelOf(z, across, depth, spriteX, spriteY);
+		pixelOf(z, across, panel, panelX, panelY);
+		return (inArea(spriteX, spriteY) || inArea(panelX, panelY)) && panelX >= 0 && panelY >= 0 && panelX < width && panelY < height;
+	};
+	// Up each column the picture ends at the hull's shoulder: the first step well behind the panel whose top shows (seen
+	// from above it would carry the picture onto the hull's top; and the ledge above it is the hull's, not the side's).
+	int end[16];
+	for (int across = 0; across < 16; ++across)
+	{
+		end[across] = 24;
+		for (int z = 0; z < 24 && end[across] == 24; ++z)
+		{
+			int spriteX, spriteY, panelX, panelY;
+			const int depth = shown[z][across];
+			if (painted(z, across, spriteX, spriteY, panelX, panelY) && (z == 23 || !voxelAt(z + 1, across, depth)) && depth < panel - DecalShoulder)
+				end[across] = z;
+		}
+	}
+	for (int z = 0; z < 24; ++z)
+		for (int across = 0; across < 16; ++across)
+		{
+			int spriteX, spriteY, panelX, panelY;
+			if (z >= end[across] || !painted(z, across, spriteX, spriteY, panelX, panelY)) continue;
+			if (const Uint8 color = sprite->getPixel(panelX, panelY)) voxelAt(z, across, shown[z][across]) = color;
+		}
+}
+
+/**
+ * A part's decal by the mod's table (see paintDecal), by its data set, record and the game; null: none. Kept per part.
+ * @param known The parts' decals found so far.
+ * @param game The game, for the mod's rules.
+ * @param mapData The part.
+ * @return Its decal, or null.
+ */
+static const RuleFirstPerson::Decal *decalFor(std::unordered_map<const MapData*, const void*> &known, Game *game, const MapData *mapData)
+{
+	const auto found = known.find(mapData);
+	if (found != known.end()) return static_cast<const RuleFirstPerson::Decal*>(found->second);
+	const RuleFirstPerson::Decal *decal = nullptr;
+	if (MapDataSet *dataSet = mapData ? mapData->getDataset() : nullptr)
+	{
+		for (size_t record = 0; record < dataSet->getSize(); ++record)
+			if (dataSet->getObject(record) == mapData)
+			{
+				decal = game->getMod()->getFirstPerson().getDecal(dataSet->getName(), (int)record, Options::getActiveMaster());
+				break;
+			}
+	}
+	known[mapData] = decal;
+	return decal;
+}
+
+/**
  * Works out the colours of the sides the isometric art never shows. The art looks at the map
  * from above and from the south-east, so it shows only tops and the faces looking east and
  * south. Seen in 3D, an underside, a plate's ceiling, and the faces looking west and north
@@ -2398,6 +2501,41 @@ void FirstPersonView::findMirrors()
 }
 
 /**
+ * Has a part a decal by the mod's table (see paintDecal)?
+ * @param mapData The part.
+ * @return True if it has.
+ */
+bool FirstPersonView::hasDecal(const MapData *mapData)
+{
+	return decalFor(_decalOf, _game, mapData) != nullptr;
+}
+
+/**
+ * A part's model with its decal painted straight (see paintDecal): made once per model and kept (the card knows a model by
+ * its place). The model as it is for a part without one.
+ * @param mapData The part.
+ * @param model Its model (its first frame's art).
+ * @return The model with the decal, or the model.
+ */
+const FirstPersonView::VoxelModel *FirstPersonView::decalModel(const MapData *mapData, const VoxelModel *model)
+{
+	const RuleFirstPerson::Decal *decal = model && !model->empty ? decalFor(_decalOf, _game, mapData) : nullptr;
+	if (!decal) return model;
+	const auto known = _decalModels.find(model);
+	if (known != _decalModels.end()) return &known->second;
+	const Surface *sprite = mapData->getDataset()->getSurfaceset() ? mapData->getDataset()->getSurfaceset()->getFrame(mapData->getSprite(0)) : nullptr;
+	VoxelModel &painted = _decalModels[model];
+	painted = *model;
+	if (sprite)
+	{
+		paintDecal(painted, sprite, *decal, mapData->getYOffset());
+		colorHiddenSides(painted, sprite);
+	}
+	painted.frameOf = model->frameOf ? model->frameOf : model; // (the same part's: its wall paint goes by the model it was made from)
+	return &painted;
+}
+
+/**
  * Our own crafts' hidden halves (the owner: "could we improve it by just using symmetry copy at the center?"): a craft the iso
  * art shows only from the east and the south has, on its west or north half, shapes the art never drew (the Skyranger's west
  * flank is a thin shell seen from inside); that half is drawn as the mirror image of the half the art shows, part by part,
@@ -2525,6 +2663,17 @@ void FirstPersonView::buildCraftCopies()
 		const int keptWall = axis == 0 ? O_NORTHWALL : O_WESTWALL, crossedWall = axis == 0 ? O_WESTWALL : O_NORTHWALL;
 		const VoxelModel *mirrored = craftMerged(craftMerged(craftFlipped(twinModels[O_FLOOR], axis), craftFlipped(twinModels[O_OBJECT], axis)),
 			craftMerged(craftFlipped(twinModels[keptWall], axis), craftFlipped(twinModels[crossedWall], axis)));
+		// (and with the twin's decals painted straight, where it has one: see paintDecal, snapshotTile)
+		const VoxelModel *straightModels[4] = {};
+		bool anyDecal = false;
+		for (int part = 0; part < 4; ++part)
+		{
+			straightModels[part] = decalModel(copy.twinParts[part], twinModels[part]);
+			anyDecal = anyDecal || straightModels[part] != twinModels[part];
+		}
+		const VoxelModel *mirroredStraight = !anyDecal ? mirrored
+			: craftMerged(craftMerged(craftFlipped(straightModels[O_FLOOR], axis), craftFlipped(straightModels[O_OBJECT], axis)),
+				craftMerged(craftFlipped(straightModels[keptWall], axis), craftFlipped(straightModels[crossedWall], axis)));
 		// Where the craft's outer skin on the hidden side lies in this tile, row by row (the first voxel of the craft from the
 		// west, or the north: findMirrors): [z][across in the tile] the position along the axis in the tile, -1 none here.
 		Sint8 skin[24][16];
@@ -2605,6 +2754,7 @@ void FirstPersonView::buildCraftCopies()
 		{
 			bool ownMoves = false;
 			copy.part[part] = craftRecoloured(stillModel(copy.own[part], ownMoves), mirrored, axis, skin, edges);
+			copy.straight[part] = anyDecal ? craftRecoloured(stillModel(copy.own[part], ownMoves), mirroredStraight, axis, skin, edges) : copy.part[part];
 		}
 		_craftCopies[index] = copy;
 		++copied;
@@ -5404,6 +5554,17 @@ void FirstPersonView::snapshotTiles()
 		if (swung < tileCount) _tileMemos[swung].restless = true;
 	}
 	_swungTiles.clear();
+	// The parts with a decal (see paintDecal) show it painted straight, but near the map's own slant in 3DIso the art as it
+	// is: their tiles' snapshots taken afresh as the view crosses over (half way in its 20 degrees of turn, see isoSlantShare).
+	const bool decalsStraight = isoSlantShare() < 0.5f;
+	if (decalsStraight != _decalsStraight)
+	{
+		_decalsStraight = decalsStraight;
+		for (int decalTile : _decalTiles)
+		{
+			if (decalTile < tileCount) _tileMemos[decalTile].restless = true;
+		}
+	}
 	_nearbyLights.clear();
 	_nearbyDevices.clear();
 	_tileFlags.resize(tileCount);
@@ -5772,6 +5933,13 @@ void FirstPersonView::snapshotTile(int index, Tile *tile, bool trackWalls)
 			model = openedModel(model);
 			if (next && next->openingGlass) next = openedModel(next);
 		}
+		// A picture on its side painted straight (the mod's table `decals:`, see paintDecal), but near the map's own slant in
+		// 3DIso the art as it is (see snapshotTiles: taken afresh when the view crosses over).
+		if (hasDecal(mapData))
+		{
+			_decalTiles.insert((int)index);
+			if (_decalsStraight) model = decalModel(mapData, model);
+		}
 		if (model->empty)
 		{
 			continue;
@@ -5830,7 +5998,9 @@ void FirstPersonView::snapshotTile(int index, Tile *tile, bool trackWalls)
 				}
 				for (int part = 0; part < 4; ++part)
 				{
-					const VoxelModel *model = copy.part[part];
+					// (with the twin's decal painted straight but near the map's own slant in 3DIso, as the twin shows it)
+					if (copy.straight[part] != copy.part[part]) _decalTiles.insert((int)index);
+					const VoxelModel *model = _decalsStraight ? copy.straight[part] : copy.part[part];
 					tileView.part[part] = model && !model->empty ? model : nullptr;
 					tileView.next[part] = nullptr;
 					if (!tileView.part[part]) continue;

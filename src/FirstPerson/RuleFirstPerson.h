@@ -92,6 +92,16 @@ public:
 		std::vector<std::array<int, 6>> boxes;
 		bool ghost = true;
 	};
+	/// A picture on a part's side painted straight (the mod's table `decals:`): the art draws it as on a flat panel facing
+	/// east or south, the game's voxels under it are slanted, and mapped onto them the picture shears (the Skyranger's X:
+	/// the owner, "The X on the side is skewed!"). The area of the part's art it covers, in its pixels: left, top, right,
+	/// bottom, inclusive; for one game (xcom1, xcom2).
+	struct Decal
+	{
+		std::string game;
+		bool south = false;
+		std::array<int, 4> area = {};
+	};
 	/// How an item's picture is given volume in 3D: worked out (AUTO), rounded (CUSHION) or flat (PLATE: a blade).
 	enum HeldShape { HELD_AUTO = -1, HELD_CUSHION, HELD_PLATE };
 	/// Whether a weapon is held as a bow (upright, its curve to the target): worked out from its name (AUTO), or said (NO, YES).
@@ -180,6 +190,7 @@ private:
 	std::vector<std::pair<std::vector<std::string>, UnitLook>> _unitLooks; // the unit table: each entry's name patterns and what it sets
 	std::map<std::string, Windows> _windows;     // terrain data set -> its windows
 	std::map<std::pair<std::string, int>, std::vector<Shape>> _shapes; // (terrain data set, record) -> its shapes, one per game
+	std::map<std::pair<std::string, int>, std::vector<Decal>> _decals; // (terrain data set, record) -> its decals, one per game
 	std::map<std::string, std::string> _weather; // terrain data set -> rain, snow, dust, ...
 	std::map<std::string, std::string> _enviroWeather; // battle environment (enviroEffects type) -> rain, snow, dust, ... (before the data sets')
 	std::map<std::string, std::string> _enviroSkies, _missionSkies, _terrainSkies; // environment, mission type, terrain -> its sky (space, moon, ...)
@@ -252,6 +263,32 @@ public:
 					std::vector<Shape> &recordShapes = _shapes[std::make_pair(dataSet, record)];
 					recordShapes.erase(std::remove_if(recordShapes.begin(), recordShapes.end(), [&](const Shape &old) { return old.game == shape.game; }), recordShapes.end());
 					recordShapes.push_back(shape);
+				}
+			}
+		}
+
+		// Decals: per game and terrain data set, records and the area of their art painted straight on their side (a later
+		// mod's decal for the same game and record replaces an earlier one).
+		if (const auto& decals = reader["decals"])
+		{
+			for (const auto& entry : decals.children())
+			{
+				Decal decal;
+				std::string dataSet, side;
+				std::vector<int> records, area;
+				entry.tryRead("game", decal.game);
+				entry.tryRead("dataSet", dataSet);
+				entry.tryRead("records", records);
+				entry.tryRead("side", side);
+				entry.tryRead("area", area);
+				if (area.size() != 4) continue;
+				decal.south = side == "south";
+				decal.area = { area[0], area[1], area[2], area[3] };
+				for (int record : records)
+				{
+					std::vector<Decal> &recordDecals = _decals[std::make_pair(dataSet, record)];
+					recordDecals.erase(std::remove_if(recordDecals.begin(), recordDecals.end(), [&](const Decal &old) { return old.game == decal.game; }), recordDecals.end());
+					recordDecals.push_back(decal);
 				}
 			}
 		}
@@ -536,6 +573,17 @@ public:
 		for (const Shape &shape : found->second)
 		{
 			if (shape.game == game) return &shape;
+		}
+		return nullptr;
+	}
+	/// The decal of a terrain record for a game (xcom1, xcom2), or nullptr if it has none.
+	const Decal *getDecal(const std::string &dataSet, int record, const std::string &game) const
+	{
+		auto found = _decals.find(std::make_pair(dataSet, record));
+		if (found == _decals.end()) return nullptr;
+		for (const Decal &decal : found->second)
+		{
+			if (decal.game == game) return &decal;
 		}
 		return nullptr;
 	}

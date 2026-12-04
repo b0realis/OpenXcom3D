@@ -166,6 +166,9 @@ void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 	gpuWarmUp();
 	gpuForgetModels();
 	_models.clear();
+	_decalModels.clear();
+	_decalOf.clear();
+	_decalTiles.clear();
 	_sameArtModels.clear();
 	_ghostModels.clear();
 	_voxelUnits->forBattle(save);
@@ -1924,9 +1927,9 @@ void FirstPersonView::drawIsoCursorSign(int cursorType, const Position &selected
 				const float share = step / (float)alongSteps, u = inner + length * share, half = halfBase * share;
 				const float lengthLight = 0.22f + 0.22f * share + bandLight(share);
 				const int acrossSteps = std::clamp((int)std::ceil(2.0f * half * pixelsPerVoxel / 1.5f), 1, 64);
-				for (int across = 0; across < acrossSteps; ++across)
+				for (int stroke = 0; stroke < acrossSteps; ++stroke)
 				{
-					const float v0 = -half + 2.0f * half * across / acrossSteps, v1 = -half + 2.0f * half * (across + 1) / acrossSteps;
+					const float v0 = -half + 2.0f * half * stroke / acrossSteps, v1 = -half + 2.0f * half * (stroke + 1) / acrossSteps;
 					const float off = half > 0.0f ? std::fabs((v0 + v1) * 0.5f) / half : 0.0f;
 					const float light = lengthLight * (1.0f - 0.7f * off * off) + 0.15f * (1.0f - off);
 					float p[3], q[3];
