@@ -714,6 +714,29 @@ BattleItem *FirstPersonMode::mapAkimboPartner(BattleUnit *unit, const BattleItem
 }
 
 /**
+ * The motion scanner used from the game's action menu (see FirstPerson::scannerIn3D): held up in the 3D view, as a click
+ * with it there does (see useItemDirectly), whichever way the menu was opened; on the map, and in 3DIso, the game's
+ * own scanner screen, as ever.
+ * @param state The battlescape screen.
+ * @param unit The soldier using it.
+ * @param item The scanner.
+ * @return True if the 3D view is up and took it.
+ */
+bool FirstPersonMode::scannerFromMenu(BattlescapeState *state, BattleUnit *unit, BattleItem *item)
+{
+	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
+	if (!mode || !unit || !item || !mode->isActive()) return false;
+	// (its hand made the one the soldier holds up, as G picks it, so it stays up: see updateScanner; then as useItemDirectly
+	// brings it up, its time units already spent by the menu)
+	if (item == unit->getLeftHandWeapon()) mode->_chosenHand[unit] = 1;
+	else if (item == unit->getRightHandWeapon()) mode->_chosenHand[unit] = 0;
+	mode->_scanner->bringUp(unit, item);
+	mode->_scannerFrom = unit->getPosition();
+	mode->_scannerTurn = mode->_save->getTurn();
+	return true;
+}
+
+/**
  * Akimbo on the map (the owner: Ctrl and Shift held, a click on a hand's weapon; "a mini target
  * should appear next to each weapon"): steps the soldier's two guns through firing together on
  * the map, both at once (one mini target by each), in turn (two), and not, the game's warning line

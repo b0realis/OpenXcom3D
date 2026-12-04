@@ -19740,6 +19740,29 @@ zW@<hioeRzgJ<<ojoa*V+d*3^TG0O{N41&-j8~B7*L2T9+{_L6fSXx%~XlO(e{-ON$
 zS5@`!3aHaZGtp45!Lxph$oiM+^CR%dVZh&K3*XTV@UN4gPwa!|{1W=Aba=<@`1p*z
 ih*j<5N1;eik|IX<zbW+g$UZrfr}=t{<U#TybpHoxAdk2J
 
+diff --git a/src/Battlescape/ActionMenuState.cpp b/src/Battlescape/ActionMenuState.cpp
+index 0c2f2a1e3..d48165cfc 100644
+--- a/src/Battlescape/ActionMenuState.cpp
++++ b/src/Battlescape/ActionMenuState.cpp
+@@ -31,6 +31,7 @@
+ #include "PrimeGrenadeState.h"
+ #include "MedikitState.h"
+ #include "ScannerState.h"
++#include "../FirstPerson/FirstPersonApi.h"
+ #include "../Savegame/SavedGame.h"
+ #include "../Savegame/SavedBattleGame.h"
+ #include "../Savegame/Tile.h"
+@@ -458,7 +459,9 @@ void ActionMenuState::handleAction()
+ 			if (_action->spendTU(&_action->result))
+ 			{
+ 				_game->popState();
+-				_game->pushState (new ScannerState(_action));
++				// (OpenXcom3D: in the 3D view, held up there instead)
++				if (!FirstPerson::scannerIn3D(_game->getSavedGame()->getSavedBattle()->getBattleState(), _action->actor, _action->weapon))
++					_game->pushState (new ScannerState(_action));
+ 			}
+ 			else
+ 			{
 diff --git a/src/Battlescape/BattlescapeGame.cpp b/src/Battlescape/BattlescapeGame.cpp
 index b7e1111f3..3015a50ac 100644
 --- a/src/Battlescape/BattlescapeGame.cpp
@@ -26155,10 +26178,10 @@ index 000000000..bff3b6898
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..d76b78edb
+index 000000000..3e875ad08
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,2652 @@
+@@ -0,0 +1,2666 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -28288,6 +28311,20 @@ index 000000000..d76b78edb
 +}
 +
 +/**
++ * Called by the game's action menu as a motion scanner is used, its time units spent (ActionMenuState): in the 3D view
++ * it is held up there (see FirstPersonMode::scannerFromMenu), whichever way the menu was opened (the classic HUD's hand,
++ * the game's use-hand key, a controller's pad), as a click with it in the view does.
++ * @param state The battlescape screen.
++ * @param unit The soldier using it.
++ * @param item The scanner.
++ * @return True if the 3D view took it (the game shows no scanner screen).
++ */
++bool scannerIn3D(BattlescapeState *state, BattleUnit *unit, BattleItem *item)
++{
++	return FirstPersonMode::scannerFromMenu(state, unit, item);
++}
++
++/**
 + * Called by the game as a reaction shot is launched (TileEngine::tryReaction): with the soldier's
 + * akimbo marked (on the map, or by the akimbo key in 3D), the other hand's gun fires along (see
 + * FirstPersonMode::reactionAkimbo).
@@ -28813,10 +28850,10 @@ index 000000000..d76b78edb
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..35b3e12c4
+index 000000000..f40dc93ff
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,611 @@
+@@ -0,0 +1,615 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -29200,6 +29237,9 @@ index 000000000..35b3e12c4
 +/// Akimbo on the map (Ctrl and Shift held, a click on a hand's weapon): steps the soldier's two
 +/// guns through firing together on the map, both at once, in turn, and not. True if it took the click.
 +bool toggleMapAkimbo(BattlescapeState *state, BattleUnit *unit);
++/// The game's action menu used a motion scanner (its time units spent) while the 3D view is up: held up in the view, as a
++/// click with it does there, not the game's scanner screen. True if it did (the menu then shows nothing more).
++bool scannerIn3D(BattlescapeState *state, BattleUnit *unit, BattleItem *item);
 +/// Akimbo on the map: its mini targets in both hands' boxes (one each both at once, two in turn),
 +/// drawn after the game draws the hands; undone once the two guns no longer pair up.
 +void drawMapAkimbo(BattlescapeState *state, BattleUnit *unit, Surface *leftHand, Surface *rightHand);
@@ -29354,6 +29394,7 @@ index 000000000..35b3e12c4
 +enum StatBar { STAT_TU, STAT_ENERGY, STAT_HEALTH, STAT_MORALE, STAT_MANA };
 +inline double statBarScale(BattlescapeState *, int, int, int) { return 1.0; }
 +inline bool toggleMapAkimbo(BattlescapeState *, BattleUnit *) { return false; }
++inline bool scannerIn3D(BattlescapeState *, BattleUnit *, BattleItem *) { return false; }
 +inline void drawMapAkimbo(BattlescapeState *, BattleUnit *, Surface *, Surface *) { }
 +inline void mapAkimbo(BattlescapeState *, BattleAction &) { }
 +inline bool shotKeepsFacing(BattlescapeState *, const BattleAction &) { return false; }
@@ -47628,10 +47669,10 @@ index 000000000..5bdc06ae5
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..66cfb9698
+index 000000000..112356f4b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1806 @@
+@@ -0,0 +1,1807 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -47813,6 +47854,7 @@ index 000000000..66cfb9698
 +	static bool quickDeaths(BattlescapeState *state);
 +	/// Akimbo on the map (Ctrl+Shift+click on a hand's weapon): steps the soldier's two guns through firing together there.
 +	static bool toggleMapAkimbo(BattlescapeState *state, BattleUnit *unit);
++	static bool scannerFromMenu(BattlescapeState *state, BattleUnit *unit, BattleItem *item);
 +	/// Akimbo on the map: its mini targets in both hands' boxes; undone once the guns no longer pair up.
 +	static void drawMapAkimbo(BattlescapeState *state, BattleUnit *unit, Surface *leftHand, Surface *rightHand);
 +	/// A shot fired on the map: with akimbo marked there, the other hand's gun fires along, as in 3D.
@@ -59816,10 +59858,10 @@ index 000000000..8648370fe
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..4c68721eb
+index 000000000..da0e193a0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,5780 @@
+@@ -0,0 +1,5803 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -60533,6 +60575,29 @@ index 000000000..4c68721eb
 +		return nullptr;
 +	}
 +	return otherWeapon;
++}
++
++/**
++ * The motion scanner used from the game's action menu (see FirstPerson::scannerIn3D): held up in the 3D view, as a click
++ * with it there does (see useItemDirectly), whichever way the menu was opened; on the map, and in 3DIso, the game's
++ * own scanner screen, as ever.
++ * @param state The battlescape screen.
++ * @param unit The soldier using it.
++ * @param item The scanner.
++ * @return True if the 3D view is up and took it.
++ */
++bool FirstPersonMode::scannerFromMenu(BattlescapeState *state, BattleUnit *unit, BattleItem *item)
++{
++	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
++	if (!mode || !unit || !item || !mode->isActive()) return false;
++	// (its hand made the one the soldier holds up, as G picks it, so it stays up: see updateScanner; then as useItemDirectly
++	// brings it up, its time units already spent by the menu)
++	if (item == unit->getLeftHandWeapon()) mode->_chosenHand[unit] = 1;
++	else if (item == unit->getRightHandWeapon()) mode->_chosenHand[unit] = 0;
++	mode->_scanner->bringUp(unit, item);
++	mode->_scannerFrom = unit->getPosition();
++	mode->_scannerTurn = mode->_save->getTurn();
++	return true;
 +}
 +
 +/**

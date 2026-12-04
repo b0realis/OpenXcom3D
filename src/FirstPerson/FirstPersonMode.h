@@ -179,6 +179,7 @@ public:
 	static bool quickDeaths(BattlescapeState *state);
 	/// Akimbo on the map (Ctrl+Shift+click on a hand's weapon): steps the soldier's two guns through firing together there.
 	static bool toggleMapAkimbo(BattlescapeState *state, BattleUnit *unit);
+	static bool scannerFromMenu(BattlescapeState *state, BattleUnit *unit, BattleItem *item);
 	/// Akimbo on the map: its mini targets in both hands' boxes; undone once the guns no longer pair up.
 	static void drawMapAkimbo(BattlescapeState *state, BattleUnit *unit, Surface *leftHand, Surface *rightHand);
 	/// A shot fired on the map: with akimbo marked there, the other hand's gun fires along, as in 3D.
