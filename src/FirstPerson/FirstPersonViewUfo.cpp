@@ -358,8 +358,9 @@ std::unordered_map<const MapData*, std::array<std::vector<bool>, 2>> FirstPerson
 		const int axis = mirror.symmetric[0] ? 0 : mirror.symmetric[1] ? 1 : -1;
 		const bool mirrored = axis >= 0 && mirror.sum[axis] % 16 == 15;
 		// Its nose (the owner: "Keep the previous version just with the new nose!"): its tiles past the end of its inside (its
-		// own floors with nothing standing on them: the troop bay) along its length, at the end that closes the inside; the
-		// other end is its way out (the Skyranger's ramp). Only the nose is carved: the rest keeps its blocks as ever.
+		// own floors with nothing standing on them: the troop bay) along its length, at the end with at least twice the craft's
+		// tiles past the inside as the other (the Triton's), else at the end that closes the inside; the other end is its way
+		// out (the Skyranger's ramp). Only the nose is carved: the rest keeps its blocks as ever.
 		const int along = mirrored ? 1 - axis : (mirror.size[0] >= mirror.size[1] ? 0 : 1);
 		auto alongOf = [&](int index) { return along == 0 ? index % mapSizeX : (index / mapSizeX) % mapSizeY; };
 		int insideLow = INT_MAX, insideHigh = INT_MIN;
@@ -385,7 +386,20 @@ std::unordered_map<const MapData*, std::array<std::vector<bool>, 2>> FirstPerson
 			}
 			return closed;
 		};
-		const int closedLow = insideTiles.empty() ? 0 : closedPast(-1), closedHigh = insideTiles.empty() ? 0 : closedPast(1);
+		int closedLow = insideTiles.empty() ? 0 : closedPast(-1), closedHigh = insideTiles.empty() ? 0 : closedPast(1);
+		// (an end with at least twice the craft's tiles past the inside as the other is the nose, whatever stands at the
+		// inside's ends: the Triton's rear has its engines just past the troop bay, its long nose holds no objects there)
+		if (!insideTiles.empty())
+		{
+			int pastLow = 0, pastHigh = 0;
+			for (const int index : tiles)
+			{
+				pastLow += alongOf(index) < insideLow ? 1 : 0;
+				pastHigh += alongOf(index) > insideHigh ? 1 : 0;
+			}
+			if (pastHigh >= 2 * pastLow && pastHigh > pastLow) { closedHigh = 1; closedLow = 0; }
+			else if (pastLow >= 2 * pastHigh && pastLow > pastHigh) { closedLow = 1; closedHigh = 0; }
+		}
 		auto inNose = [&](int index)
 		{
 			return closedHigh > closedLow ? alongOf(index) > insideHigh : closedLow > closedHigh ? alongOf(index) < insideLow : false;
