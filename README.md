@@ -6,7 +6,7 @@
 
 ![Night, through a soldier's eyes](docs/screenshots/night.png)
 
-*UFO: Enemy Unknown* (X-COM: UFO Defense, 1994) is perhaps the greatest game of all time. OpenXcom3D adds a first-person 3D battlescape to **OpenXcom Extended**: you can switch between the isometric map and your soldier's view at any moment, and walk, fight and die in it. This is version **1.16**, for Linux, Windows, the Steam Deck and macOS. See [New in 1.16](#new-in-116).
+*UFO: Enemy Unknown* (X-COM: UFO Defense, 1994) is perhaps the greatest game of all time. OpenXcom3D adds a first-person 3D battlescape to **OpenXcom Extended**: you can switch between the isometric map and your soldier's view at any moment, and walk, fight and die in it. This is version **1.17**, for Linux, Windows, the Steam Deck and macOS. See [New in 1.17](#new-in-117).
 
 **Both games are supported,** *UFO: Enemy Unknown* and *X-COM: Terror From The Deep*, and the big mods built on OXCE run in it too (XPiratez is played and tested here).
 
@@ -40,6 +40,18 @@ The research and testing goal of this project was to bring the battlescape into 
 The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×40 pixel sprites, terrain is 16×16×24 voxels, and there are 256 colours. Good ideas for that are welcome (a few are listed in the manual, under [Known limits and ideas](OpenXcom3D_manual.md#9-known-limits-and-ideas)). Nevertheless the gameplay turned out to be quite engaging and deep: a dark UFO corridor, a door that slides open, a shape you can't make out yet, and your squad's time units ticking away.
 
 **But be careful!** It can be a traumatic experience.
+
+## New in 1.17
+
+*The 3DIso roundtrip release.*
+
+- **3DIso (experimental)**, off by default (3D VIEW, Advanced, EXPERIMENTAL): the isometric map drawn in 3D. Turn it, tilt it, zoom, fly a free camera, switch between the original art and 3D art (F11), and fly smoothly into a soldier's eyes and back; aiming, throwing, psi and waypoint cursors, damage numbers, hitboxes and effects work there too. See [3DIso](https://b0realis.github.io/OpenXcom3D/play.html#3diso) in the play guide, and tell us what looks wrong: [open an issue](https://github.com/b0realis/OpenXcom3D/issues) with a screenshot and the save.
+- **Controllers:** Xbox and PlayStation gamepads play natively in the menus, on the map, in 3DIso and in first person; the Steam Controller through Steam Input; text fields open an on-screen keyboard ([docs/CONTROLLERS.md](docs/CONTROLLERS.md)).
+- **Under the sea:** the Jet Harpoon and the Gas Cannon fire in bubbles, the Gas Cannon with a pressure burst and a cloud.
+- **Motion scanner:** Use Scanner opens it in 3D and over 3DIso, turning with the map.
+- **Our craft:** the side the map hides painted as the mirror image of the side it shows, the Skyranger's and the Triton's noses carved to their art, the Skyranger's X straight on both flanks.
+- **Fixed:** mirrors show what the view shows (#271); the alien bases' entertainment panels line their rooms all round (#272); Escape always opens the menu; the Triton lands on sloped ground; no light dashes across our craft's hull; the release runs on older Linux (glibc 2.34).
+- **macOS:** launchers for UFO, TFTD, The X-Com Files and X-Piratez.
 
 ## New in 1.16
 

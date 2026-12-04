@@ -456,7 +456,7 @@ GALLERY = [
 CONTROLLERS = '''<section id="controllers" class="sec gutter"><div class="col">
 <h2>Controllers and the mini keyboard</h2>
 <div class="row"><p class="intro">Connect an Xbox or PS4 gamepad over USB or Bluetooth. Native controller support is on by default with the mod. Use Steam Input's <b>Gamepad</b> layout for a Steam Controller, with its right trackpad mapped to the right joystick.</p>
-<p class="note"><b>Current main builds:</b> controller support was added after the tagged 1.16 release. If you keep the existing Steam Deck keyboard/mouse layout, switch native Controller support off so the two layouts do not act together.</p>
+<p class="note"><b>Steam Deck:</b> native controller support came in 1.17. If you keep the existing Steam Deck keyboard/mouse layout, switch native Controller support off so the two layouts do not act together.</p>
 <div class="table-wrap"><table><thead><tr><th>Xbox / PS4</th><th>Menus and isometric views</th><th>First-person look</th></tr></thead><tbody>
 <tr><td>Left stick</td><td>Pointer (map edges scroll)</td><td>Walk / strafe</td></tr>
 <tr><td>Right stick</td><td>Scroll / mouse wheel</td><td>Analog look</td></tr>
@@ -484,7 +484,7 @@ ISO3D = '''<section id="3diso" class="sec gutter"><div class="col">
 <h2>3DIso</h2>
 <p class="intro">The tactical map, drawn by the 3D renderer: rotate, tilt and zoom the battlefield, then fly into a soldier's eyes and back. You still select units, click destinations and choose shots through the classic Battlescape HUD. It works with UFO, TFTD and OXCE mods, including The X-Com Files and X-Piratez.</p>
 <div class="row">
-<div class="note"><p><b>Use a build that includes 3DIso.</b> It was added after the tagged v1.16 release. Current main builds include it; see <a href="#latest-builds">getting the latest build</a>. No separate game data or mod installation is needed to enable the view.</p></div>
+<div class="note"><p><b>3DIso is in 1.17 and newer.</b> No separate game data or mod installation is needed to enable the view.</p></div>
 <div class="shots iso-shots">
   <figure class="wide">
     <a href="img/guide/3diso-rotated-tftd.png"><img src="img/guide/3diso-rotated-tftd.png" width="1920" height="1080" loading="lazy" decoding="async" alt="A TFTD alien craft in rotated and tilted 3DIso: stairs and consoles surround an aquanaut marked by a yellow arrow."></a>
