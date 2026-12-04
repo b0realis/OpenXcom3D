@@ -1393,6 +1393,11 @@ private:
 	bool _isoArtButtonShown = false;
 	double _isoShown[2] = { 0.0, 0.0 };  // where 3DIso shows the map's offset now (smooth scrolling)
 	bool _isoShownSet = false;
+	int _isoPivotLevel = -1;             // the level a turned 3DIso turns about (see followIsoPivotLevel; -1: not yet)
+	Position _isoPivotSeen;              // ...the map's offset (x, y, view level) it was worked out for
+	Position _isoPivotBefore;            // ...the map's offset before the game's last shot, and the level it had then
+	int _isoPivotLevelBefore = 0;
+	void followIsoPivotLevel();
 	double _isoCutShown = 0.0;           // the levels' cut shown now (sliding)
 	bool _isoCutSet = false;
 	double _isoFrameSeconds = 0.0;       // this frame's time step

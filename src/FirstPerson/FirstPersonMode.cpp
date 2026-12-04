@@ -4208,6 +4208,7 @@ void FirstPersonMode::updateIsoView()
 				if (word == known.first) _isoExtras |= known.second;
 	}
 	Map *map = _state->_map;
+	followIsoPivotLevel();
 	// (extra "display": the display's own resolution, laid into it under the HUD, see blit; else the map's. "true colour" with
 	// it: the display in full colour, see FirstPerson::wantsFullColorDisplay)
 	const bool isoDisplay = _isoExtrasOn && (_isoExtras & FirstPersonView::IsoExtraDisplay);
@@ -4324,8 +4325,20 @@ void FirstPersonMode::updateIsoView()
 			{
 				if (shotCamera.phase == 0) shotCamera.zoomBack = _isoZoomTarget;
 				shotCamera.phase = 1;
+				// (the point of the map's picture the middle goes to: the shot's own; turned or tilted, the point where the view's
+				// line through the shot meets the pivot level's floor, which the picture's middle shows (see followIsoPivotLevel),
+				// so the shot is in the middle whatever the level: on the map's slant that line is the map's, the same point)
+				Position aimed = shot->getPosition();
+				if ((_isoTurnNow != 0.0 || _isoTiltNow != 0.0) && _isoPivotLevel >= 0)
+				{
+					const double ZScaleTrue = 0.81649658092772603, Degree = 3.14159265358979323846 / 180.0;
+					const double yaw = (-135.0 + _isoTurnNow) * Degree, pitch = std::clamp(-30.0 - _isoTiltNow, -80.0, -10.0) * Degree;
+					const double forward[3] = { std::cos(yaw) * std::cos(pitch), std::sin(yaw) * std::cos(pitch), std::sin(pitch) / ZScaleTrue }; // (in voxels)
+					const double along = (_isoPivotLevel * (double)Position::TileZ - aimed.z) / forward[2];
+					aimed = Position((int)std::lround(aimed.x + along * forward[0]), (int)std::lround(aimed.y + along * forward[1]), _isoPivotLevel * Position::TileZ);
+				}
 				Position screen;
-				map->getCamera()->convertVoxelToScreen(shot->getPosition(), &screen);
+				map->getCamera()->convertVoxelToScreen(aimed, &screen);
 				const Position offset = map->getCamera()->getMapOffset();
 				shotCamera.aim[0] = screen.x - offset.x;
 				shotCamera.aim[1] = screen.y - offset.y;
@@ -4607,7 +4620,7 @@ void FirstPersonMode::updateIsoView()
 	_isoView->setNightVision(map->getNightVisionColor()); // (the map's night vision, as it is now)
 	_isoView->setFlashlight(false, true);
 	_isoView->setIsoVoxelShare(dump ? (_isoArt3D == 1 ? 1.0f : 0.0f) : (float)_isoVoxelShare);
-	_isoView->setIsoCamera(camera->getMapOffset().x, camera->getMapOffset().y, camera->getViewLevel(), lowLevel, highLevel);
+	_isoView->setIsoCamera(camera->getMapOffset().x, camera->getMapOffset().y, _isoPivotLevel, lowLevel, highLevel); // (turned about the pivot level, see followIsoPivotLevel)
 	updateIsoSelector();
 	{
 		// Smooth level changes: the cut slides to the new level's top, in 3D and on the original art alike (the art below the
@@ -4667,6 +4680,50 @@ namespace OpenXcom
 static const double IsoFlightDissolve = 0.2;
 /// The isometric camera's distance (true proportions; see FirstPersonView::setIsoCamera).
 static const double IsoFarBack = 524288.0;
+
+/**
+ * 3DIso's pivot level: the level on whose floor lies the point the view's middle shows, which a turned or tilted picture
+ * turns about (see FirstPersonView::setIsoCamera). It is the map's view level, but kept when the map changes the level
+ * alone: the map's own picture stays put then (only its cut moves), while the point on another level's floor lies further
+ * along the map's slant, which turned shows as a jump sideways. The game does that to follow a shot (the bullet's level,
+ * the hit's) and to go back after it, and for a unit walking to another level. So:
+ * - a scroll (the level the same), or the level alone: kept;
+ * - a level up or down (the map's picture moved a level's height with it): a level on, as the view level;
+ * - the map back on its offset from before a shot: the pivot level it had then;
+ * - anything else: while a shot flies or its blasts play, kept; else (centred on a unit) the view level.
+ * On the map's own slant, at rest, any level's point shows the same (the view looks along the line through them): there
+ * it is the view level again.
+ */
+void FirstPersonMode::followIsoPivotLevel()
+{
+	Map *map = _state->_map;
+	const Position offset = map->getCamera()->getMapOffset();
+	const bool shot = map->getProjectile() != nullptr || !map->getExplosions()->empty();
+	const bool changed = _isoPivotLevel < 0 || offset != _isoPivotSeen;
+	if (_isoPivotLevel < 0)
+	{
+		_isoPivotLevel = offset.z;
+	}
+	else if (changed)
+	{
+		const Position moved = offset - _isoPivotSeen;
+		if (offset == _isoPivotBefore) _isoPivotLevel = _isoPivotLevelBefore;
+		else if (moved.z == 0 || (moved.x == 0 && moved.y == 0)) {}
+		else if (moved.x == 0 && moved.y == Position::TileZ * moved.z) _isoPivotLevel += moved.z;
+		else if (!shot) _isoPivotLevel = offset.z;
+	}
+	const bool atRest = _isoTurnNow == _isoTurnTarget && _isoTiltNow == _isoTiltTarget;
+	if (atRest && std::abs(std::remainder(_isoTurnNow, 360.0)) < 1e-6 && std::abs(_isoTiltNow) < 1e-6) _isoPivotLevel = offset.z;
+	_isoPivotLevel = std::clamp(_isoPivotLevel, 0, _save->getMapSizeZ() - 1);
+	// (the offset and level to come back to: those from before a shot, the last ones while none was under way; a frame between
+	// a shot's blasts and the game's going back changes nothing, so it keeps them)
+	if (!shot && (changed || offset == _isoPivotBefore))
+	{
+		_isoPivotBefore = offset;
+		_isoPivotLevelBefore = _isoPivotLevel;
+	}
+	_isoPivotSeen = offset;
+}
 
 /** Refresh picking only after setIsoCamera has installed this frame's projection. */
 void FirstPersonMode::updateIsoSelector()
@@ -5180,7 +5237,7 @@ void FirstPersonMode::startIsoFlight(BattleUnit *unit, bool to3D)
 	const int lowLevel = camera->getShowSingleLayer() ? camera->getViewLevel() : 0;
 	const int highLevel = camera->getShowSingleLayer() ? camera->getViewLevel() : camera->getShowAllLayers() ? _save->getMapSizeZ() - 1 : camera->getViewLevel();
 	_isoView->setPalette(map->getPalette());
-	_isoView->setIsoCamera(camera->getMapOffset().x, camera->getMapOffset().y, camera->getViewLevel(), lowLevel, highLevel);
+	_isoView->setIsoCamera(camera->getMapOffset().x, camera->getMapOffset().y, (_isoPivotLevel < 0 ? camera->getViewLevel() : _isoPivotLevel), lowLevel, highLevel);
 	_isoView->invalidate();
 	_isoView->draw();
 	_isoView->keepPicture();
@@ -5218,7 +5275,7 @@ bool FirstPersonMode::drawIsoFlight(Uint32 now)
 	auto smooth = [](double x) { x = std::clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); };
 	// The ends and the point above the head between the stretches (true proportions).
 	double isoPivot[3];
-	_isoView->isoPivot(camera->getMapOffset().x, camera->getMapOffset().y, camera->getViewLevel(), isoPivot);
+	_isoView->isoPivot(camera->getMapOffset().x, camera->getMapOffset().y, (_isoPivotLevel < 0 ? camera->getViewLevel() : _isoPivotLevel), isoPivot); // (the picture's own, see followIsoPivotLevel)
 	isoPivot[2] *= ZScaleTrue;
 	const double head[3] = { _isoFlight.eye[0], _isoFlight.eye[1], _isoFlight.eye[2] * ZScaleTrue };
 	const double isoWidth = _isoView->getWidth() / 2.0 / std::sqrt(2.0) / std::max(1e-6, _isoView->isoZoom()); // (the width seen at the pivot, zoomed: see setIsoScale)
