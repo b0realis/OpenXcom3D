@@ -36400,10 +36400,10 @@ index 000000000..82e9da00f
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..543be9ded
+index 000000000..2a8f5c3e2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4241 @@
+@@ -0,0 +1,4249 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -38421,7 +38421,15 @@ index 000000000..543be9ded
 +	// (what the map draws black, the squad not having found it, see FirstPersonView::isoUnfound: a wall not seen; anything on a
 +	// tile whose floor isn't, but a door in its walls the squad has seen. The flight: black dissolving away, see uUnknownDark.)
 +	bool wallHit = hit.part == 1 || hit.part == 2;
-+	bool unfound = (wallHit && ((seenBits >> uint(hit.part)) & 1u) == 0u) || (!discovered && !(wallHit && (tileFacts.z & (1u << uint(17 + hit.part))) != 0u));
++	// (a wall seen from the side the map never shows, its west or north face, goes by the floor of the tile that face looks into)
++	bool floorFound = discovered;
++	if (wallHit && rayDirection[hit.part == 1 ? 0 : 1] > 0.0)
++	{
++		bool westWall = hit.part == 1;
++		bool inside = westWall ? hitTile % uSize.x > 0 : (hitTile / uSize.x) % uSize.y > 0;
++		if (inside) floorFound = (tileLightTexel(hitTile - (westWall ? 1 : uSize.x)).z & 1u) != 0u;
++	}
++	bool unfound = (wallHit && ((seenBits >> uint(hit.part)) & 1u) == 0u) || (!floorFound && !(wallHit && (tileFacts.z & (1u << uint(17 + hit.part))) != 0u));
 +	if (unfound && (uIsoTurned != 0 || dither(pixelX + 2, pixelY + 3) < uUnknownDark)) { hit.emissive = false; return 15u; } // (no glow round it)
 +	// Unexplored parts, as the setting "Unseen terrain" has them.
 +	bool seenByTheView = false;
@@ -75242,7 +75250,7 @@ index 000000000..0f6d503c4
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..ea1829551
+index 000000000..372c9e2dc
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
 @@ -0,0 +1,2304 @@
@@ -76205,7 +76213,7 @@ index 000000000..ea1829551
 +	std::vector<Uint32> _isoOverlayKeys;                // ...the map's order of the overlay's pixel laid on each pixel (0: none), for drawIsoMapSmoke
 +	Uint8 isoShaded(Uint8 color, int shade) const;
 +	/// 3DIso: whether the map draws what a ray met black, as the squad hasn't found it (see Map::drawTerrain, getWallShade).
-+	bool isoUnfound(const Hit &hit) const;
++	bool isoUnfound(const Hit &hit, const float rayDirection[3]) const;
 +	double _isoOffset[2] = {};                          // ...the map's offset (its pixels)
 +	/// 3DIso: a ray's hit coloured as the map draws that part there: its sprite's pixel under this pixel (else the voxel's), in the map's shade.
 +	Uint8 isoColor(const Hit &hit, int pixelX, int pixelY) const;
@@ -81757,10 +81765,10 @@ index 000000000..14438d4a3
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..417279f07
+index 000000000..6a096194f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2625 @@
+@@ -0,0 +1,2640 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -82769,14 +82777,29 @@ index 000000000..417279f07
 +/**
 + * 3DIso: whether the map draws what a ray met black, the squad not having found it: a wall not seen; anything on a tile whose
 + * floor isn't, but a door in its walls the squad has seen, which the map lights (Map::getWallShade). A door swinging goes by
-+ * its tile.
++ * its tile. A wall seen from the side the map never shows (turned: its west or north face) goes by the floor of the tile that
++ * face looks into, not its own tile's: the map judges a wall by the tile whose side it shows (the owner, a room's wall in
++ * front of a soldier black in 3DIso turned: its own tile was the unexplored one outside).
++ * @param hit Where a ray met something.
++ * @param rayDirection The ray's way (which face of a wall it sees).
 + */
-+bool FirstPersonView::isoUnfound(const Hit &hit) const
++bool FirstPersonView::isoUnfound(const Hit &hit, const float rayDirection[3]) const
 +{
 +	if (hit.tile < 0 || hit.tile >= (int)_tileViews.size()) return false;
 +	const TileView &tileView = _tileViews[hit.tile];
 +	const bool wall = hit.part == O_WESTWALL || hit.part == O_NORTHWALL;
 +	if (wall && !((tileView.seen >> hit.part) & 1)) return true;
++	if (wall && rayDirection && rayDirection[hit.part == O_WESTWALL ? 0 : 1] > 0.0f)
++	{
++		const int sizeX = _save->getMapSizeX(), sizeY = _save->getMapSizeY();
++		const bool westWall = hit.part == O_WESTWALL;
++		const bool inside = westWall ? hit.tile % sizeX > 0 : (hit.tile / sizeX) % sizeY > 0;
++		if (inside)
++		{
++			const TileView &facing = _tileViews[hit.tile - (westWall ? 1 : sizeX)];
++			return !facing.discovered && !((tileView.seenDoors >> hit.part) & 1);
++		}
++	}
 +	return !tileView.discovered && !(wall && ((tileView.seenDoors >> hit.part) & 1));
 +}
 +
@@ -82912,7 +82935,7 @@ index 000000000..417279f07
 +	// (3DIso, turned or not: what the squad hasn't found is black, as on the map, no glow round it (unexplored windows and lamps
 +	// were the 3D view's slate, grey squares in the black). The flight: black at 3DIso's end, dissolving into the 3D view's way
 +	// over its first stretch, see setFlightUnknownDark.)
-+	if ((_iso || _isoTurned || (_flight && _flightUnknownDark > 0.0f)) && isoUnfound(hit)
++	if ((_iso || _isoTurned || (_flight && _flightUnknownDark > 0.0f)) && isoUnfound(hit, rayDirection)
 +		&& (_iso || _isoTurned || dither(pixelX + 2, pixelY + 3) < _flightUnknownDark)) { hit.emissive = false; return 15; }
 +	const TileView &tileView = _tileViews[hit.tile];
 +	// Unexplored parts are drawn as the setting "Unseen terrain" has them (see below). A wall
@@ -84080,7 +84103,7 @@ index 000000000..417279f07
 +					_isoKeys[at] = isoKeyOf(hit.tile, hit.part >= 0 ? hit.part : O_NORTHWALL);
 +					_isoMarkDepth[at] = (hit.t + isoSkipped) / directionLength;
 +					// (what the squad hasn't found is black, as on the map: Map::drawTerrain's shade 16)
-+					if (isoUnfound(hit)) { color = isoShaded(color, 16); shading.valid = false; hit.emissive = false; }
++					if (isoUnfound(hit, rayDirection)) { color = isoShaded(color, 16); shading.valid = false; hit.emissive = false; }
 +					const bool coloured = _isoLightCount > 0 && shading.valid && !_map->getNightVisionColor();
 +					if (coloured) color = isoColouredLight(color, shading.raw, shading.point, leftColumn, topRow);
 +					if ((_isoExtras & IsoExtraTrueColour) && _isoFull.size() == (size_t)width * height && shading.valid && !_map->getNightVisionColor())

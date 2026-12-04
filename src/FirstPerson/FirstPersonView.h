@@ -957,7 +957,7 @@ private:
 	std::vector<Uint32> _isoOverlayKeys;                // ...the map's order of the overlay's pixel laid on each pixel (0: none), for drawIsoMapSmoke
 	Uint8 isoShaded(Uint8 color, int shade) const;
 	/// 3DIso: whether the map draws what a ray met black, as the squad hasn't found it (see Map::drawTerrain, getWallShade).
-	bool isoUnfound(const Hit &hit) const;
+	bool isoUnfound(const Hit &hit, const float rayDirection[3]) const;
 	double _isoOffset[2] = {};                          // ...the map's offset (its pixels)
 	/// 3DIso: a ray's hit coloured as the map draws that part there: its sprite's pixel under this pixel (else the voxel's), in the map's shade.
 	Uint8 isoColor(const Hit &hit, int pixelX, int pixelY) const;

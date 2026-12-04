@@ -2015,7 +2015,15 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 	// (what the map draws black, the squad not having found it, see FirstPersonView::isoUnfound: a wall not seen; anything on a
 	// tile whose floor isn't, but a door in its walls the squad has seen. The flight: black dissolving away, see uUnknownDark.)
 	bool wallHit = hit.part == 1 || hit.part == 2;
-	bool unfound = (wallHit && ((seenBits >> uint(hit.part)) & 1u) == 0u) || (!discovered && !(wallHit && (tileFacts.z & (1u << uint(17 + hit.part))) != 0u));
+	// (a wall seen from the side the map never shows, its west or north face, goes by the floor of the tile that face looks into)
+	bool floorFound = discovered;
+	if (wallHit && rayDirection[hit.part == 1 ? 0 : 1] > 0.0)
+	{
+		bool westWall = hit.part == 1;
+		bool inside = westWall ? hitTile % uSize.x > 0 : (hitTile / uSize.x) % uSize.y > 0;
+		if (inside) floorFound = (tileLightTexel(hitTile - (westWall ? 1 : uSize.x)).z & 1u) != 0u;
+	}
+	bool unfound = (wallHit && ((seenBits >> uint(hit.part)) & 1u) == 0u) || (!floorFound && !(wallHit && (tileFacts.z & (1u << uint(17 + hit.part))) != 0u));
 	if (unfound && (uIsoTurned != 0 || dither(pixelX + 2, pixelY + 3) < uUnknownDark)) { hit.emissive = false; return 15u; } // (no glow round it)
 	// Unexplored parts, as the setting "Unseen terrain" has them.
 	bool seenByTheView = false;

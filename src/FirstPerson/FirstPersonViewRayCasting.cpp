@@ -1006,14 +1006,29 @@ bool FirstPersonView::isoLightAdded(Uint8 raw, const float point[3], float added
 /**
  * 3DIso: whether the map draws what a ray met black, the squad not having found it: a wall not seen; anything on a tile whose
  * floor isn't, but a door in its walls the squad has seen, which the map lights (Map::getWallShade). A door swinging goes by
- * its tile.
+ * its tile. A wall seen from the side the map never shows (turned: its west or north face) goes by the floor of the tile that
+ * face looks into, not its own tile's: the map judges a wall by the tile whose side it shows (the owner, a room's wall in
+ * front of a soldier black in 3DIso turned: its own tile was the unexplored one outside).
+ * @param hit Where a ray met something.
+ * @param rayDirection The ray's way (which face of a wall it sees).
  */
-bool FirstPersonView::isoUnfound(const Hit &hit) const
+bool FirstPersonView::isoUnfound(const Hit &hit, const float rayDirection[3]) const
 {
 	if (hit.tile < 0 || hit.tile >= (int)_tileViews.size()) return false;
 	const TileView &tileView = _tileViews[hit.tile];
 	const bool wall = hit.part == O_WESTWALL || hit.part == O_NORTHWALL;
 	if (wall && !((tileView.seen >> hit.part) & 1)) return true;
+	if (wall && rayDirection && rayDirection[hit.part == O_WESTWALL ? 0 : 1] > 0.0f)
+	{
+		const int sizeX = _save->getMapSizeX(), sizeY = _save->getMapSizeY();
+		const bool westWall = hit.part == O_WESTWALL;
+		const bool inside = westWall ? hit.tile % sizeX > 0 : (hit.tile / sizeX) % sizeY > 0;
+		if (inside)
+		{
+			const TileView &facing = _tileViews[hit.tile - (westWall ? 1 : sizeX)];
+			return !facing.discovered && !((tileView.seenDoors >> hit.part) & 1);
+		}
+	}
 	return !tileView.discovered && !(wall && ((tileView.seenDoors >> hit.part) & 1));
 }
 
@@ -1149,7 +1164,7 @@ Uint8 FirstPersonView::shadeHit(Hit &hit, const float rayOrigin[3], const float 
 	// (3DIso, turned or not: what the squad hasn't found is black, as on the map, no glow round it (unexplored windows and lamps
 	// were the 3D view's slate, grey squares in the black). The flight: black at 3DIso's end, dissolving into the 3D view's way
 	// over its first stretch, see setFlightUnknownDark.)
-	if ((_iso || _isoTurned || (_flight && _flightUnknownDark > 0.0f)) && isoUnfound(hit)
+	if ((_iso || _isoTurned || (_flight && _flightUnknownDark > 0.0f)) && isoUnfound(hit, rayDirection)
 		&& (_iso || _isoTurned || dither(pixelX + 2, pixelY + 3) < _flightUnknownDark)) { hit.emissive = false; return 15; }
 	const TileView &tileView = _tileViews[hit.tile];
 	// Unexplored parts are drawn as the setting "Unseen terrain" has them (see below). A wall
@@ -2317,7 +2332,7 @@ void FirstPersonView::renderRows()
 					_isoKeys[at] = isoKeyOf(hit.tile, hit.part >= 0 ? hit.part : O_NORTHWALL);
 					_isoMarkDepth[at] = (hit.t + isoSkipped) / directionLength;
 					// (what the squad hasn't found is black, as on the map: Map::drawTerrain's shade 16)
-					if (isoUnfound(hit)) { color = isoShaded(color, 16); shading.valid = false; hit.emissive = false; }
+					if (isoUnfound(hit, rayDirection)) { color = isoShaded(color, 16); shading.valid = false; hit.emissive = false; }
 					const bool coloured = _isoLightCount > 0 && shading.valid && !_map->getNightVisionColor();
 					if (coloured) color = isoColouredLight(color, shading.raw, shading.point, leftColumn, topRow);
 					if ((_isoExtras & IsoExtraTrueColour) && _isoFull.size() == (size_t)width * height && shading.valid && !_map->getNightVisionColor())
