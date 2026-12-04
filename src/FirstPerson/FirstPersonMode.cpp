@@ -2827,7 +2827,7 @@ void FirstPersonMode::think()
 		updateCrosshair(nullptr, playerTurn);
 		updateUnitName(nullptr);
 		updateBanner(playerTurn);
-		updateScanner(nullptr);
+		updateScanner(nullptr); // (over 3DIso it keeps its own soldier)
 		updateWeaponInHand(nullptr);
 		endShotAim(); // (a shot fired in 3D and still flying when the map came up: its aim ends here)
 		syncShadows();

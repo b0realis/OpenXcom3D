@@ -2128,8 +2128,8 @@ bool toggleMapAkimbo(BattlescapeState *state, BattleUnit *unit)
 
 /**
  * Called by the game's action menu as a motion scanner is used, its time units spent (ActionMenuState): in the 3D view
- * it is held up there (see FirstPersonMode::scannerFromMenu), whichever way the menu was opened (the classic HUD's hand,
- * the game's use-hand key, a controller's pad), as a click with it in the view does.
+ * and over 3DIso it is held up there (see FirstPersonMode::scannerFromMenu), whichever way the menu was opened (the classic
+ * HUD's hand, the game's use-hand key, a controller's pad), as a click with it in the view does.
  * @param state The battlescape screen.
  * @param unit The soldier using it.
  * @param item The scanner.

@@ -715,8 +715,8 @@ BattleItem *FirstPersonMode::mapAkimboPartner(BattleUnit *unit, const BattleItem
 
 /**
  * The motion scanner used from the game's action menu (see FirstPerson::scannerIn3D): held up in the 3D view, as a click
- * with it there does (see useItemDirectly), whichever way the menu was opened; on the map, and in 3DIso, the game's
- * own scanner screen, as ever.
+ * with it there does (see useItemDirectly), whichever way the menu was opened, and over 3DIso too (the owner: modern "in
+ * 3D and in Iso only if 3DIso is enabled"); on the classic map the game's own scanner screen.
  * @param state The battlescape screen.
  * @param unit The soldier using it.
  * @param item The scanner.
@@ -725,7 +725,9 @@ BattleItem *FirstPersonMode::mapAkimboPartner(BattleUnit *unit, const BattleItem
 bool FirstPersonMode::scannerFromMenu(BattlescapeState *state, BattleUnit *unit, BattleItem *item)
 {
 	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-	if (!mode || !unit || !item || !mode->isActive()) return false;
+	if (!mode || !unit || !item) return false;
+	// (in the 3D view, and over 3DIso while it shows)
+	if (!mode->isActive() && !(mode->isoScannerAllowed() && mode->_isoView->getVisible())) return false;
 	// (its hand made the one the soldier holds up, as G picks it, so it stays up: see updateScanner; then as useItemDirectly
 	// brings it up, its time units already spent by the menu)
 	if (item == unit->getLeftHandWeapon()) mode->_chosenHand[unit] = 1;
@@ -3696,32 +3698,73 @@ void FirstPersonMode::useItemDirectly(BattleUnit *unit, BattleItem *item)
 }
 
 /**
+ * The motion scanner may be up over 3DIso: 3DIso on and in charge of the map (the owner: modern "in 3D and in Iso only if
+ * 3DIso is enabled"; the setting "Live motion scanner" as in 3D).
+ */
+bool FirstPersonMode::isoScannerAllowed() const
+{
+	return iso3DOn();
+}
+
+/**
  * The motion scanner held up (see FirstPersonScanner), every frame: put away once it's no longer
  * the item in the soldier's chosen hand (hands switched, the item gone), another soldier is
- * looked through, the soldier is out, or the 3D view is gone; else its round screen shows at the
- * bottom middle, turned to the way the view looks now (the camera's yaw has 0 = east, a bearing
- * 0 = north), and the weapon in hand makes way for it (see updateWeaponInHand).
+ * looked through, the soldier is out, or the 3D view is gone (over 3DIso: another soldier selected,
+ * another item taken up from the game's menu); else
+ * its round screen shows at the bottom middle, turned to the way the view looks now (the camera's
+ * yaw has 0 = east, a bearing 0 = north; over 3DIso the map's up), and the weapon in hand makes way
+ * for it (see updateWeaponInHand).
  * @param unit The soldier looked through, or null.
  */
 void FirstPersonMode::updateScanner(BattleUnit *unit)
 {
-	// Setting "Live motion scanner" off: one look from where it was used, as the game's own scanner
-	// (a player's report, GitHub issue #101): a step to another tile, or the end of the player's turn,
-	// puts it away; turned on the spot it stays up, its screen turning with the view and sweeping.
-	const bool lookOver = !Options::fpsLiveScanner && unit
-		&& (unit->getPosition() != _scannerFrom || _save->getTurn() != _scannerTurn || _save->getSide() != FACTION_PLAYER);
-	if (_scanner->isUp() && (!isActive() || !unit || unit != _scanner->soldier() || unit->isOut() || activeWeapon(unit) != _scanner->item() || lookOver))
+	// Where it may be up: the 3D view (the soldier looked through), or over 3DIso (the soldier who used it; through the
+	// aliens' turn still theirs); kept as it is through the flight between the two.
+	const bool inIso = !isActive() && isoScannerAllowed();
+	const BattleUnit *soldier = _scanner->soldier();
+	if (_scanner->isUp() && !_isoFlight.on)
 	{
-		_scanner->putAway();
+		bool keep;
+		if (isActive())
+		{
+			keep = unit && unit == soldier && !unit->isOut() && activeWeapon(unit) == _scanner->item();
+		}
+		else if (inIso)
+		{
+			// (put away once the soldier isn't the one selected on the player's turn, or another item of theirs was taken up
+			// from the game's menu (its current action's), or it's left their hands)
+			const BattleAction *action = _state->_battleGame->getCurrentAction();
+			const bool playerTurn = _save->getSide() == FACTION_PLAYER;
+			keep = soldier && !soldier->isOut() && (soldier->getLeftHandWeapon() == _scanner->item() || soldier->getRightHandWeapon() == _scanner->item())
+				&& (!playerTurn || (_save->getSelectedUnit() == soldier && (!action->weapon || action->weapon == _scanner->item())));
+		}
+		else
+		{
+			keep = false;
+		}
+		// Setting "Live motion scanner" off: one look from where it was used, as the game's own scanner (a player's report,
+		// GitHub issue #101): a step to another tile, or the end of the player's turn, puts it away; turned on the spot it
+		// stays up, its screen turning with the view and sweeping.
+		const bool lookOver = !Options::fpsLiveScanner && soldier
+			&& (soldier->getPosition() != _scannerFrom || _save->getTurn() != _scannerTurn || _save->getSide() != FACTION_PLAYER);
+		if (!keep || lookOver) _scanner->putAway();
 	}
-	_scannerPanel->setVisible(_scanner->isUp());
-	if (_scanner->isUp())
+	const bool shown = _scanner->isUp() && (isActive() || (inIso && _isoView->getVisible())) && !_isoFlight.on;
+	_scannerPanel->setVisible(shown);
+	if (!shown) return;
+	// Where it goes on the canvas as it is now (the window may have been resized since it was made, see
+	// createScannerPanel): the bottom middle, right of the info panel; over 3DIso just above the map's own HUD.
+	_scannerPanel->setX(std::max(PanelW + 6, canvasWidth() / 2 - _scannerPanel->getWidth() / 2));
+	if (isActive())
 	{
-		// Where it goes on the canvas as it is now (the window may have been resized since it was
-		// made, see createScannerPanel): the bottom middle, right of the info panel.
-		_scannerPanel->setX(std::max(PanelW + 6, canvasWidth() / 2 - _scannerPanel->getWidth() / 2));
 		_scannerPanel->setY(canvasHeight() - _scannerPanel->getHeight() - 4);
 		_scanner->draw(_scannerPanel, _view->getYawDegrees() + 90.0, _scannerRimColor);
+	}
+	else
+	{
+		// (turned with the map: up on it is up on the screen, the map's slant and 3DIso's turn, as its compass has it)
+		_scannerPanel->setY(std::max(BarY + BarH, (int)toCanvasY(_state->_icons->getY()) - _scannerPanel->getHeight() - 4));
+		_scanner->draw(_scannerPanel, -45.0 + _isoTurnNow, _scannerRimColor);
 	}
 }
 

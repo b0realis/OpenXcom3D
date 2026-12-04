@@ -381,8 +381,8 @@ double statBarScale(BattlescapeState *state, int stat, int maximum, int barWidth
 /// Akimbo on the map (Ctrl and Shift held, a click on a hand's weapon): steps the soldier's two
 /// guns through firing together on the map, both at once, in turn, and not. True if it took the click.
 bool toggleMapAkimbo(BattlescapeState *state, BattleUnit *unit);
-/// The game's action menu used a motion scanner (its time units spent) while the 3D view is up: held up in the view, as a
-/// click with it does there, not the game's scanner screen. True if it did (the menu then shows nothing more).
+/// The game's action menu used a motion scanner (its time units spent) in the 3D view or over 3DIso: held up there, as a
+/// click with it does in the view, not the game's scanner screen. True if it did (the menu then shows nothing more).
 bool scannerIn3D(BattlescapeState *state, BattleUnit *unit, BattleItem *item);
 /// Akimbo on the map: its mini targets in both hands' boxes (one each both at once, two in turn),
 /// drawn after the game draws the hands; undone once the two guns no longer pair up.

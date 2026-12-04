@@ -26178,7 +26178,7 @@ index 000000000..bff3b6898
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..3e875ad08
+index 000000000..408c2cfd8
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
 @@ -0,0 +1,2666 @@
@@ -28312,8 +28312,8 @@ index 000000000..3e875ad08
 +
 +/**
 + * Called by the game's action menu as a motion scanner is used, its time units spent (ActionMenuState): in the 3D view
-+ * it is held up there (see FirstPersonMode::scannerFromMenu), whichever way the menu was opened (the classic HUD's hand,
-+ * the game's use-hand key, a controller's pad), as a click with it in the view does.
++ * and over 3DIso it is held up there (see FirstPersonMode::scannerFromMenu), whichever way the menu was opened (the classic
++ * HUD's hand, the game's use-hand key, a controller's pad), as a click with it in the view does.
 + * @param state The battlescape screen.
 + * @param unit The soldier using it.
 + * @param item The scanner.
@@ -28850,7 +28850,7 @@ index 000000000..3e875ad08
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..f40dc93ff
+index 000000000..fd6cd201e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
 @@ -0,0 +1,615 @@
@@ -29237,8 +29237,8 @@ index 000000000..f40dc93ff
 +/// Akimbo on the map (Ctrl and Shift held, a click on a hand's weapon): steps the soldier's two
 +/// guns through firing together on the map, both at once, in turn, and not. True if it took the click.
 +bool toggleMapAkimbo(BattlescapeState *state, BattleUnit *unit);
-+/// The game's action menu used a motion scanner (its time units spent) while the 3D view is up: held up in the view, as a
-+/// click with it does there, not the game's scanner screen. True if it did (the menu then shows nothing more).
++/// The game's action menu used a motion scanner (its time units spent) in the 3D view or over 3DIso: held up there, as a
++/// click with it does in the view, not the game's scanner screen. True if it did (the menu then shows nothing more).
 +bool scannerIn3D(BattlescapeState *state, BattleUnit *unit, BattleItem *item);
 +/// Akimbo on the map: its mini targets in both hands' boxes (one each both at once, two in turn),
 +/// drawn after the game draws the hands; undone once the two guns no longer pair up.
@@ -42325,7 +42325,7 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..5bdc06ae5
+index 000000000..86f72dfe4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
 @@ -0,0 +1,5338 @@
@@ -45158,7 +45158,7 @@ index 000000000..5bdc06ae5
 +		updateCrosshair(nullptr, playerTurn);
 +		updateUnitName(nullptr);
 +		updateBanner(playerTurn);
-+		updateScanner(nullptr);
++		updateScanner(nullptr); // (over 3DIso it keeps its own soldier)
 +		updateWeaponInHand(nullptr);
 +		endShotAim(); // (a shot fired in 3D and still flying when the map came up: its aim ends here)
 +		syncShadows();
@@ -47669,10 +47669,10 @@ index 000000000..5bdc06ae5
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..112356f4b
+index 000000000..dac235bf4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1807 @@
+@@ -0,0 +1,1809 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -47855,6 +47855,8 @@ index 000000000..112356f4b
 +	/// Akimbo on the map (Ctrl+Shift+click on a hand's weapon): steps the soldier's two guns through firing together there.
 +	static bool toggleMapAkimbo(BattlescapeState *state, BattleUnit *unit);
 +	static bool scannerFromMenu(BattlescapeState *state, BattleUnit *unit, BattleItem *item);
++	/// The motion scanner may be up over 3DIso (setting "Motion scanner" 3D + 3DIso, 3DIso on and in charge of the map).
++	bool isoScannerAllowed() const;
 +	/// Akimbo on the map: its mini targets in both hands' boxes; undone once the guns no longer pair up.
 +	static void drawMapAkimbo(BattlescapeState *state, BattleUnit *unit, Surface *leftHand, Surface *rightHand);
 +	/// A shot fired on the map: with akimbo marked there, the other hand's gun fires along, as in 3D.
@@ -59858,10 +59860,10 @@ index 000000000..8648370fe
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..da0e193a0
+index 000000000..40ca1d5a2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,5803 @@
+@@ -0,0 +1,5846 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -60579,8 +60581,8 @@ index 000000000..da0e193a0
 +
 +/**
 + * The motion scanner used from the game's action menu (see FirstPerson::scannerIn3D): held up in the 3D view, as a click
-+ * with it there does (see useItemDirectly), whichever way the menu was opened; on the map, and in 3DIso, the game's
-+ * own scanner screen, as ever.
++ * with it there does (see useItemDirectly), whichever way the menu was opened, and over 3DIso too (the owner: modern "in
++ * 3D and in Iso only if 3DIso is enabled"); on the classic map the game's own scanner screen.
 + * @param state The battlescape screen.
 + * @param unit The soldier using it.
 + * @param item The scanner.
@@ -60589,7 +60591,9 @@ index 000000000..da0e193a0
 +bool FirstPersonMode::scannerFromMenu(BattlescapeState *state, BattleUnit *unit, BattleItem *item)
 +{
 +	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-+	if (!mode || !unit || !item || !mode->isActive()) return false;
++	if (!mode || !unit || !item) return false;
++	// (in the 3D view, and over 3DIso while it shows)
++	if (!mode->isActive() && !(mode->isoScannerAllowed() && mode->_isoView->getVisible())) return false;
 +	// (its hand made the one the soldier holds up, as G picks it, so it stays up: see updateScanner; then as useItemDirectly
 +	// brings it up, its time units already spent by the menu)
 +	if (item == unit->getLeftHandWeapon()) mode->_chosenHand[unit] = 1;
@@ -63560,32 +63564,73 @@ index 000000000..da0e193a0
 +}
 +
 +/**
++ * The motion scanner may be up over 3DIso: 3DIso on and in charge of the map (the owner: modern "in 3D and in Iso only if
++ * 3DIso is enabled"; the setting "Live motion scanner" as in 3D).
++ */
++bool FirstPersonMode::isoScannerAllowed() const
++{
++	return iso3DOn();
++}
++
++/**
 + * The motion scanner held up (see FirstPersonScanner), every frame: put away once it's no longer
 + * the item in the soldier's chosen hand (hands switched, the item gone), another soldier is
-+ * looked through, the soldier is out, or the 3D view is gone; else its round screen shows at the
-+ * bottom middle, turned to the way the view looks now (the camera's yaw has 0 = east, a bearing
-+ * 0 = north), and the weapon in hand makes way for it (see updateWeaponInHand).
++ * looked through, the soldier is out, or the 3D view is gone (over 3DIso: another soldier selected,
++ * another item taken up from the game's menu); else
++ * its round screen shows at the bottom middle, turned to the way the view looks now (the camera's
++ * yaw has 0 = east, a bearing 0 = north; over 3DIso the map's up), and the weapon in hand makes way
++ * for it (see updateWeaponInHand).
 + * @param unit The soldier looked through, or null.
 + */
 +void FirstPersonMode::updateScanner(BattleUnit *unit)
 +{
-+	// Setting "Live motion scanner" off: one look from where it was used, as the game's own scanner
-+	// (a player's report, GitHub issue #101): a step to another tile, or the end of the player's turn,
-+	// puts it away; turned on the spot it stays up, its screen turning with the view and sweeping.
-+	const bool lookOver = !Options::fpsLiveScanner && unit
-+		&& (unit->getPosition() != _scannerFrom || _save->getTurn() != _scannerTurn || _save->getSide() != FACTION_PLAYER);
-+	if (_scanner->isUp() && (!isActive() || !unit || unit != _scanner->soldier() || unit->isOut() || activeWeapon(unit) != _scanner->item() || lookOver))
++	// Where it may be up: the 3D view (the soldier looked through), or over 3DIso (the soldier who used it; through the
++	// aliens' turn still theirs); kept as it is through the flight between the two.
++	const bool inIso = !isActive() && isoScannerAllowed();
++	const BattleUnit *soldier = _scanner->soldier();
++	if (_scanner->isUp() && !_isoFlight.on)
 +	{
-+		_scanner->putAway();
++		bool keep;
++		if (isActive())
++		{
++			keep = unit && unit == soldier && !unit->isOut() && activeWeapon(unit) == _scanner->item();
++		}
++		else if (inIso)
++		{
++			// (put away once the soldier isn't the one selected on the player's turn, or another item of theirs was taken up
++			// from the game's menu (its current action's), or it's left their hands)
++			const BattleAction *action = _state->_battleGame->getCurrentAction();
++			const bool playerTurn = _save->getSide() == FACTION_PLAYER;
++			keep = soldier && !soldier->isOut() && (soldier->getLeftHandWeapon() == _scanner->item() || soldier->getRightHandWeapon() == _scanner->item())
++				&& (!playerTurn || (_save->getSelectedUnit() == soldier && (!action->weapon || action->weapon == _scanner->item())));
++		}
++		else
++		{
++			keep = false;
++		}
++		// Setting "Live motion scanner" off: one look from where it was used, as the game's own scanner (a player's report,
++		// GitHub issue #101): a step to another tile, or the end of the player's turn, puts it away; turned on the spot it
++		// stays up, its screen turning with the view and sweeping.
++		const bool lookOver = !Options::fpsLiveScanner && soldier
++			&& (soldier->getPosition() != _scannerFrom || _save->getTurn() != _scannerTurn || _save->getSide() != FACTION_PLAYER);
++		if (!keep || lookOver) _scanner->putAway();
 +	}
-+	_scannerPanel->setVisible(_scanner->isUp());
-+	if (_scanner->isUp())
++	const bool shown = _scanner->isUp() && (isActive() || (inIso && _isoView->getVisible())) && !_isoFlight.on;
++	_scannerPanel->setVisible(shown);
++	if (!shown) return;
++	// Where it goes on the canvas as it is now (the window may have been resized since it was made, see
++	// createScannerPanel): the bottom middle, right of the info panel; over 3DIso just above the map's own HUD.
++	_scannerPanel->setX(std::max(PanelW + 6, canvasWidth() / 2 - _scannerPanel->getWidth() / 2));
++	if (isActive())
 +	{
-+		// Where it goes on the canvas as it is now (the window may have been resized since it was
-+		// made, see createScannerPanel): the bottom middle, right of the info panel.
-+		_scannerPanel->setX(std::max(PanelW + 6, canvasWidth() / 2 - _scannerPanel->getWidth() / 2));
 +		_scannerPanel->setY(canvasHeight() - _scannerPanel->getHeight() - 4);
 +		_scanner->draw(_scannerPanel, _view->getYawDegrees() + 90.0, _scannerRimColor);
++	}
++	else
++	{
++		// (turned with the map: up on it is up on the screen, the map's slant and 3DIso's turn, as its compass has it)
++		_scannerPanel->setY(std::max(BarY + BarH, (int)toCanvasY(_state->_icons->getY()) - _scannerPanel->getHeight() - 4));
++		_scanner->draw(_scannerPanel, -45.0 + _isoTurnNow, _scannerRimColor);
 +	}
 +}
 +
