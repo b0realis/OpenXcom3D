@@ -88902,10 +88902,10 @@ index 000000000..1beb9cd09
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..70a69f54e
+index 000000000..f75d28652
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,5441 @@
+@@ -0,0 +1,5442 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -94248,6 +94248,7 @@ index 000000000..70a69f54e
 +					number.start = now;
 +					FirstPerson::DamageNumberColors colors = {};
 +					colors.health = (Uint8)((tile->getMarkerColor() & 15) << 4 | 1);
++					colors.none = colors.health; // (a step past the soldier's time units shows a 0, in the marker's red as on the map, not black)
 +					colors.outline = 15;
 +					FirstPerson::drawDamageNumber(this, font, number, (int)std::lround(screenX), (int)std::lround(screenY + 9.0 * zoom), textScale, now, colors);
 +				}

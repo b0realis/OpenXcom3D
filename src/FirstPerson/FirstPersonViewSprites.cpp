@@ -5340,6 +5340,7 @@ void FirstPersonView::drawIsoLayer()
 					number.start = now;
 					FirstPerson::DamageNumberColors colors = {};
 					colors.health = (Uint8)((tile->getMarkerColor() & 15) << 4 | 1);
+					colors.none = colors.health; // (a step past the soldier's time units shows a 0, in the marker's red as on the map, not black)
 					colors.outline = 15;
 					FirstPerson::drawDamageNumber(this, font, number, (int)std::lround(screenX), (int)std::lround(screenY + 9.0 * zoom), textScale, now, colors);
 				}
