@@ -1239,9 +1239,17 @@ private:
 	// half the art shows (the owner: "using symmetry copy at the center"), only where the game's own craft has hull (his
 	// ruling: its shapes as the game has them, coloured as the mirrored half): per tile of that half, the parts it shows
 	// instead, while it and its twin still stand as the map was built.
-	/// A copied tile's neighbours against its edges (see buildCraftCopies): where the tile east, south or above has a voxel next
-	/// to its last row, so a face there is closed to the art ([z][y] east, [z][x] south, [y][x] above).
-	struct CraftEdges { Uint8 east[24][16], south[24][16], above[16][16]; };
+	/// A copied tile's voxels and its neighbours against its edges (see buildCraftCopies): which voxels its parts fill together,
+	/// and where the tile on each side has a voxel next to its last row, so a face there is closed ([z][y] east and west,
+	/// [z][x] south and north, [y][x] above and below).
+	/// And the craft's ends on the rows along its length through the tile ([z][along the mirror axis]: its first voxel from
+	/// the west or north and its last, along the length in the tile's voxels; first > last: none).
+	struct CraftEdges
+	{
+		Uint8 east[24][16], west[24][16], south[24][16], north[24][16], above[16][16], below[16][16];
+		bool filled[24][16][16];
+		Sint16 lengthFirst[24][16], lengthLast[24][16];
+	};
 	struct CraftCopy
 	{
 		const MapData *own[4];          // the tile's parts as built (the copy holds while they stand)

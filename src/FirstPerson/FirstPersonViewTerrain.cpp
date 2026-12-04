@@ -2437,6 +2437,57 @@ void FirstPersonView::buildCraftCopies()
 		if (frames.animated) { moves = true; return nullptr; }
 		return getModel(mapData, frames.sprite[0], false);
 	};
+	// (a world voxel of a craft: one of its tiles' parts as they hold still has it)
+	std::unordered_map<int, std::array<const VoxelModel*, 4>> partsOf;
+	auto craftSolidAt = [&](int craftId, const int world[3]) {
+		if (world[0] < 0 || world[1] < 0 || world[2] < 0 || world[0] >= mapSizeX * 16 || world[1] >= mapSizeY * 16 || world[2] >= _save->getMapSizeZ() * 24) return false;
+		const int tileIndex = ((world[2] / 24) * mapSizeY + world[1] / 16) * mapSizeX + world[0] / 16;
+		if (_mirrorOfTile[tileIndex] != craftId) return false;
+		auto known = partsOf.find(tileIndex);
+		if (known == partsOf.end())
+		{
+			std::array<const VoxelModel*, 4> parts = {};
+			const Tile *tile = _save->getTile(tileIndex);
+			for (int part = 0; part < 4 && tile; ++part)
+			{
+				bool moves = false;
+				parts[part] = stillModel(tile->getMapData((TilePart)part), moves);
+			}
+			known = partsOf.emplace(tileIndex, parts).first;
+		}
+		for (const VoxelModel *model : known->second)
+			if (model && !model->empty && model->color[world[2] % 24][world[1] % 16][world[0] % 16]) return true;
+		return false;
+	};
+	// Per own craft, its ends on every row along its length (the axis across its mirror axis; world voxels, -1 none):
+	// [((z - its lowest) * its size along the mirror axis + along - its first) * 2], first and last.
+	std::unordered_map<int, std::vector<Sint16>> lengthEnds;
+	for (int craftId = 0; craftId < (int)_mirrors.size(); ++craftId)
+	{
+		const Mirror &mirror = _mirrors[craftId];
+		const int axis = mirror.symmetric[0] ? 0 : mirror.symmetric[1] ? 1 : -1;
+		if (!mirror.ownCraft || axis < 0) continue;
+		const int length = 1 - axis, rows = mirror.size[axis] * mirror.size[2];
+		std::vector<Sint16> &ends = lengthEnds[craftId];
+		ends.assign(rows * 2, -1);
+		for (int row = 0; row < rows; ++row)
+		{
+			int world[3];
+			world[2] = mirror.lo[2] + row / mirror.size[axis];
+			world[axis] = mirror.lo[axis] + row % mirror.size[axis];
+			for (int offset = 0; offset < mirror.size[length]; ++offset)
+			{
+				world[length] = mirror.lo[length] + offset;
+				if (craftSolidAt(craftId, world)) { ends[row * 2] = (Sint16)world[length]; break; }
+			}
+			if (ends[row * 2] < 0) continue;
+			for (int offset = mirror.size[length] - 1; offset >= 0; --offset)
+			{
+				world[length] = mirror.lo[length] + offset;
+				if (craftSolidAt(craftId, world)) { ends[row * 2 + 1] = (Sint16)world[length]; break; }
+			}
+		}
+	}
 	int copied = 0;
 	for (int index = 0; index < tileCount; ++index)
 	{
@@ -2490,15 +2541,44 @@ void FirstPersonView::buildCraftCopies()
 					if (along >= 0 && along < 16) skin[z][sideways] = (Sint8)along;
 				}
 		}
-		// The tiles east, south and above, against this one's edges (their parts as they hold still; past the map: none).
+		// The tile's parts together, the tiles on each side against its edges (their parts as they hold still; past the map:
+		// none), and the craft's ends on the rows along its length through the tile.
 		CraftEdges edges = {};
 		{
+			const int position0[3] = { index % mapSizeX, (index / mapSizeX) % mapSizeY, index / (mapSizeX * mapSizeY) };
+			const std::vector<Sint16> &ends = lengthEnds[craftId];
+			for (int z = 0; z < 24; ++z)
+				for (int along = 0; along < 16; ++along)
+				{
+					Sint16 &first = edges.lengthFirst[z][along], &last = edges.lengthLast[z][along];
+					first = 1, last = 0;
+					const int rowAlong = position0[axis] * 16 + along - mirror.lo[axis], rowUp = position0[2] * 24 + z - mirror.lo[2];
+					if (rowAlong < 0 || rowAlong >= mirror.size[axis] || rowUp < 0 || rowUp >= mirror.size[2]) continue;
+					const int row = rowUp * mirror.size[axis] + rowAlong;
+					if (ends.empty() || ends[row * 2] < 0) continue;
+					first = (Sint16)(ends[row * 2] - position0[1 - axis] * 16);
+					last = (Sint16)(ends[row * 2 + 1] - position0[1 - axis] * 16);
+				}
+		}
+		for (int part = 0; part < 4; ++part)
+		{
+			bool ownMoves = false;
+			const VoxelModel *model = stillModel(copy.own[part], ownMoves);
+			if (!model || model->empty) continue;
+			for (int z = 0; z < 24; ++z)
+				for (int y = 0; y < 16; ++y)
+					for (int x = 0; x < 16; ++x)
+						edges.filled[z][y][x] |= model->color[z][y][x] != 0;
+		}
+		{
 			const int at[3] = { index % mapSizeX, (index / mapSizeX) % mapSizeY, index / (mapSizeX * mapSizeY) };
-			for (int side = 0; side < 3; ++side)
+			const int mapSize[3] = { mapSizeX, mapSizeY, _save->getMapSizeZ() };
+			for (int side = 0; side < 6; ++side)
 			{
+				const int dimension = side % 3, step = side < 3 ? 1 : -1;
 				int next[3] = { at[0], at[1], at[2] };
-				++next[side];
-				if (next[0] >= mapSizeX || next[1] >= mapSizeY || next[2] >= _save->getMapSizeZ()) continue;
+				next[dimension] += step;
+				if (next[dimension] < 0 || next[dimension] >= mapSize[dimension]) continue;
 				const Tile *neighbour = _save->getTile(Position(next[0], next[1], next[2]));
 				for (int part = 0; part < 4 && neighbour; ++part)
 				{
@@ -2507,11 +2587,15 @@ void FirstPersonView::buildCraftCopies()
 					if (!model || model->empty) continue;
 					for (int a = 0; a < 24; ++a)
 						for (int b = 0; b < 16; ++b)
-						{
-							if (side == 0) edges.east[a][b] |= model->color[a][b][0] != 0;
-							else if (side == 1) edges.south[a][b] |= model->color[a][0][b] != 0;
-							else if (a < 16) edges.above[a][b] |= model->color[0][a][b] != 0;
-						}
+							switch (side)
+							{
+							case 0: edges.east[a][b] |= model->color[a][b][0] != 0; break;
+							case 1: edges.south[a][b] |= model->color[a][0][b] != 0; break;
+							case 2: if (a < 16) edges.above[a][b] |= model->color[0][a][b] != 0; break;
+							case 3: edges.west[a][b] |= model->color[a][b][15] != 0; break;
+							case 4: edges.north[a][b] |= model->color[a][15][b] != 0; break;
+							default: if (a < 16) edges.below[a][b] |= model->color[23][a][b] != 0; break;
+							}
 				}
 			}
 		}
@@ -2611,21 +2695,16 @@ const FirstPersonView::VoxelModel *FirstPersonView::craftFlipped(const VoxelMode
 
 /**
  * One of a craft copy's tile's own models in its twin's mirrored colours (see buildCraftCopies): its voxels, its glass,
- * its open faces, its lights, all as they are (the game's shape). A voxel with a face open toward the mirror line (east
- * across x, south across y) keeps its own colour: the face the art shows of the hidden half's walls looks into the craft,
- * its cabin as the map paints it (the owner: "beautiful outer shell but keep the interior also"). Every other voxel takes
- * the mirror image: the craft's outer skin on the hidden side the colour of the mirrored model's outer skin on its row; the
- * rest the mirrored model's colour there, else that of the nearest voxel it has along the mirror axis, on the same row or a
- * row or two up or down (the game's thin flank and the shown half's thick hull mirrored don't lie on the same voxels): faces
- * along the craft's length and up are shown by the art on both halves alike, so the nose's front and the hull's top are the
- * shown half's mirrored (the owner: "Skyranger symmetry"). The sides it is seen from (above, east, south) as the voxels seen
- * there now are.
+ * its open faces, its lights, all as they are (the game's shape). A voxel with a face open toward the mirror line keeps its
+ * own colour: the art shows the hidden half's walls looking into the craft, its cabin as the map paints it; every other one
+ * takes the colour the mirrored half shows through the faces it shows (see below; the owner: "But try to make it
+ * beautiful"). The sides it is seen from (above, east, south) as the voxels seen there now are.
  * @param own The tile's own model (null: none, and none is drawn).
  * @param mirrored The twin's parts mirrored, in one.
  * @param axis The mirror axis (0 east-west, 1 north-south).
  * @param skin Where the craft's outer skin on the hidden side lies in the tile: [z][across] the position along the axis, -1
  *        none (it takes the mirrored model's skin colour on its row); null: none known.
- * @param edges Where the tiles east, south and above have voxels against this tile's edges.
+ * @param edges The tile's voxels, the tiles beside it against its edges, and the craft's ends on its rows along its length.
  * @return The recoloured model, or own as it is.
  */
 const FirstPersonView::VoxelModel *FirstPersonView::craftRecoloured(const VoxelModel *own, const VoxelModel *mirrored, int axis, const Sint8 (*skin)[16], const CraftEdges &edges)
@@ -2635,15 +2714,47 @@ const FirstPersonView::VoxelModel *FirstPersonView::craftRecoloured(const VoxelM
 	FlippedModel &made = _craftCopyModels.back();
 	VoxelModel &model = made.model;
 	model = *own;
-	// (a voxel that shows the craft's inside, kept as it is: one with a face open toward the mirror line, east across x, south
-	// across y, the face the art shows of the hidden half's walls looking into the craft (the Avenger's cabin wall, beige; the
-	// Skyranger's flank, its slats). Faces along the craft's length or up are shown by the art on both halves alike, so they
-	// take the mirror image: the Skyranger's nose kept its cockpit's lavender on its front, the owner: "Skyranger
-	// symmetry". Past the tile's east or south edge the face is open where the tile next to it has nothing against it: the
-	// steady models count the tile's edge as closed)
-	auto showsInside = [own, axis, &edges](int x, int y, int z) {
-		if (axis == 0) return x == 15 ? !edges.east[z][y] : own->exposed ? (own->exposed[z][y][x] & 0x01) != 0 : !own->color[z][y][x + 1];
-		return y == 15 ? !edges.south[z][x] : own->exposed ? (own->exposed[z][y][x] & 0x04) != 0 : !own->color[z][y + 1][x];
+	// The faces by number: 0 east (+x), 1 west, 2 south (+y), 3 north, 4 up (+z), 5 down; a step out through each.
+	static const int FaceStep[6][3] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
+	// (a face of the tile's own voxel is open where nothing of the tile, nor of the tile next to it, lies against it)
+	auto openFace = [&edges](int x, int y, int z, int face) {
+		const int nx = x + FaceStep[face][0], ny = y + FaceStep[face][1], nz = z + FaceStep[face][2];
+		if (nx >= 0 && nx < 16 && ny >= 0 && ny < 16 && nz >= 0 && nz < 24) return !edges.filled[nz][ny][nx];
+		switch (face)
+		{
+		case 0: return !edges.east[z][y];
+		case 1: return !edges.west[z][y];
+		case 2: return !edges.south[z][x];
+		case 3: return !edges.north[z][x];
+		case 4: return !edges.above[y][x];
+		default: return !edges.below[y][x];
+		}
+	};
+	// (the mirrored half's surface seen through the same face: the nearest of its voxels on the line through one along the
+	// face's way whose face that way is open, on the line itself, else on a line beside it; 0: none in the tile)
+	auto mirroredSurface = [mirrored](int x, int y, int z, int face, int reach) -> Uint8 {
+		const int dimension = face / 2, size = dimension == 2 ? 24 : 16;
+		static const int Beside[5][2] = { { 0, 0 }, { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+		for (const auto &beside : Beside)
+		{
+			int at[3] = { x, y, z };
+			at[(dimension + 1) % 3] += beside[0];
+			at[(dimension + 2) % 3] += beside[1];
+			if (at[0] < 0 || at[0] > 15 || at[1] < 0 || at[1] > 15 || at[2] < 0 || at[2] > 23) continue;
+			const int from = at[dimension];
+			for (int distance = 0; distance <= reach && distance < size; ++distance)
+				for (const int sign : { 1, -1 })
+				{
+					if (distance == 0 && sign < 0) continue;
+					at[dimension] = from + sign * distance;
+					if (at[dimension] < 0 || at[dimension] >= size) continue;
+					const Uint8 color = mirrored->color[at[2]][at[1]][at[0]];
+					if (!color) continue;
+					const int nx = at[0] + FaceStep[face][0], ny = at[1] + FaceStep[face][1], nz = at[2] + FaceStep[face][2];
+					if (nx < 0 || nx > 15 || ny < 0 || ny > 15 || nz < 0 || nz > 23 || !mirrored->color[nz][ny][nx]) return color;
+				}
+		}
+		return 0;
 	};
 	// (the nearest mirrored voxel along the axis from one, on its row or a row or two up or down; 0: none in the tile)
 	auto nearestMirrored = [mirrored, axis](int x, int y, int z) -> Uint8 {
@@ -2662,32 +2773,42 @@ const FirstPersonView::VoxelModel *FirstPersonView::craftRecoloured(const VoxelM
 			}
 		return 0;
 	};
-	// (the mirrored model's first voxel from the hidden side on a row, or a row or two up or down: its outer skin; 0 none)
-	auto mirroredSkin = [mirrored, axis](int across, int z) -> Uint8 {
-		static const int RowsUpDown[] = { 0, -1, 1, -2, 2 };
-		for (const int up : RowsUpDown)
-		{
-			const int atZ = z + up;
-			if (atZ < 0 || atZ > 23) continue;
-			for (int along = 0; along < 16; ++along)
-				if (const Uint8 color = axis == 0 ? mirrored->color[atZ][across][along] : mirrored->color[atZ][along][across]) return color;
-		}
-		return 0;
+	// (a face along the craft's length at its end: the voxel is the craft's last on its row that way; the nose's front, the
+	// tail's back; not a cabin wall's end at a doorway, the craft going on past it)
+	auto openToAir = [&edges, axis](int x, int y, int z, int face) {
+		const int along = axis == 0 ? x : y, across = axis == 0 ? y : x;
+		return FaceStep[face][1 - axis] > 0 ? across == edges.lengthLast[z][along] : across == edges.lengthFirst[z][along];
 	};
+	// Each voxel with a face turned to the mirror line open (east across x, south across y) keeps its own paint: what the art
+	// shows of the hidden half's walls looking into the craft, its cabin as the map paints it (the Skyranger's slats, the
+	// Avenger's beige; the owner: "beautiful outer shell but keep the interior also"), its outer face showing the shell
+	// opposite all the same (see mirroredColor); unless it also shows a face along the craft's length to the air (the nose's
+	// front seen head-on: the owner, "Skyranger symmetry"). Every other voxel takes the colour the mirrored half shows through
+	// a face it shows: a voxel of the outer side (its side, and a step's top) as the mirrored outer skin on its row (the colour
+	// the side gets from the shell opposite: the shown half's steps show one colour on both; the cockpit's side had light
+	// streaks, its steps' tops in the canopy's colour), else the top as the mirrored top, else the faces along the length as
+	// the mirrored ones, else the bottom as the mirrored bottom, each sought near the voxel only (a farther one is another
+	// part of the hull). A voxel that shows nothing found so (inside the hull) takes the mirrored voxel's colour there, else
+	// the nearest along the axis.
+	const int inside = axis == 0 ? 0 : 2, outside = inside + 1, lengthFaces[2] = { axis == 0 ? 2 : 0, axis == 0 ? 3 : 1 };
 	bool changed = false;
 	for (int z = 0; z < 24; ++z)
 		for (int y = 0; y < 16; ++y)
 			for (int x = 0; x < 16; ++x)
 			{
 				if (!own->color[z][y][x]) continue;
-				const int along = axis == 0 ? x : y, across = axis == 0 ? y : x;
-				// (the craft's outer skin on the hidden side: the mirrored skin's colour, whatever the art shows of the voxel,
-				// a ledge's top too: the hull outside, never the cabin's paint the art has in front of it)
-				// (what the art shows keeps the paint it gives it, the craft's inside as the map has it: the Avenger's thin cabin
-				// wall kept its beige, not the mirrored hull's grey on the same voxels; its outer face shows the hull opposite
-				// all the same, see mirroredColor's ownSkin)
-				if (showsInside(x, y, z)) continue;
-				Uint8 color = skin && skin[z][across] == along ? mirroredSkin(across, z) : 0;
+				bool open[6], atEnd[2];
+				for (int face = 0; face < 6; ++face) open[face] = openFace(x, y, z, face);
+				for (int length = 0; length < 2; ++length) atEnd[length] = open[lengthFaces[length]] && openToAir(x, y, z, lengthFaces[length]);
+				if (open[inside] && !atEnd[0] && !atEnd[1]) continue; // (the cabin's paint, kept)
+				Uint8 color = 0;
+				for (int length = 0; length < 2 && !color; ++length)
+					if (atEnd[length]) color = mirroredSurface(x, y, z, lengthFaces[length], 6);
+				if (!color && open[outside]) color = mirroredSurface(x, y, z, outside, 8);
+				if (!color && open[4]) color = mirroredSurface(x, y, z, 4, 4);
+				for (int length = 0; length < 2 && !color; ++length)
+					if (open[lengthFaces[length]]) color = mirroredSurface(x, y, z, lengthFaces[length], 6);
+				if (!color && open[5]) color = mirroredSurface(x, y, z, 5, 4);
 				if (!color) color = mirrored->color[z][y][x];
 				if (!color) color = nearestMirrored(x, y, z);
 				if (color && color != own->color[z][y][x])
