@@ -1659,7 +1659,8 @@ static Uint8 isoCursorPulseColour(const SDL_Color *palette, Uint8 colour, Uint32
 /**
  * 3DIso's own cursor (extra "layer", the map's left out of its overlay): as the map draws it (Map::drawTerrain), on each of its
  * tiles (a big unit's cursor covers two each way): on the view level its back (behind the tile's unit) and its front (in front),
- * a red box, over a friendly a slow pulse in its status colour, other units yellow and red by turns; aiming, red crosshairs; throwing,
+ * a red box, over a friendly a slow pulse in its status colour, other units yellow and red by turns; aiming, the crosshairs over
+ * the box's floor square alone (the original's aiming frames have no box); throwing,
  * psi and the waypoints their own mark over the box; on the levels under it a blue box. (The accuracy's number is the map's,
  * in its overlay.) Original art at the original camera angle uses the classic cursor sprites (CURSOR.PCK). In 3D art,
  * or turned or tilted, a wireframe keeps their tile footprint and upright height, with action signs facing the camera.
@@ -1773,6 +1774,9 @@ void FirstPersonView::drawIsoCursor()
 				for (int edge = 0; edge < 4; ++edge)
 				{
 					line(corners[edge], corners[(edge + 1) % 4], colour);
+					// (aiming, only the floor's square under the sign, as the original's aiming frames draw it: the owner, "without
+					// the whole cuboid - only the bottom surface ... to further mimic og")
+					if (cursor == CT_AIM) continue;
 					line(corners[4 + edge], corners[4 + (edge + 1) % 4], colour);
 					line(corners[4 + edge], corners[edge], colour);
 				}
@@ -1789,7 +1793,7 @@ void FirstPersonView::drawIsoCursor()
  * 3DIso's cursor built in 3D (see drawIsoCursor): its sign inside the box, once over all its tiles (a big unit's four), in bold
  * lines that face the camera however it is turned and tilted (the owner: "a 3D rotation agnostic and friendly cursor"), each
  * the original's in shape and colour, stepping at the cursor's 0.4 s (see drawIsoCursor): aiming, the crosshairs' ring and
- * four wedges in the original's colour ramp (on a unit seen, yellow, a band of light running smoothly in along them; else
+ * four wedges in the original's colour ramp (on a unit seen, yellow, a spot of light running smoothly in along them; else
  * red and still); throwing, the throw's dots falling into the
  * tile along their arc onto a ring on its floor; psi, a head with its waves going out either side; the blaster's waypoint, a
  * pin coming down onto a ring on the floor, bobbing.
@@ -1857,10 +1861,12 @@ void FirstPersonView::drawIsoCursorSign(int cursorType, const Position &selected
 	{
 		// The crosshairs (the owner: "more smooth ... gradient smooth coloring similar as original target cursor ... target
 		// lines up down left right should be wedges"; then "it should smoothly pulse with yellow gradient from outside
-		// target to in when on enemy"): a thin ring and four wedges, broad outside and pointed in, shaded in the original
-		// frame's own colours (its ramp, darkest to brightest): lit along each wedge's spine and dark at its edges, brighter
-		// outward. On a unit seen the original's yellow, a band of light running smoothly in along the wedges from outside,
-		// the ring lighting as it passes, once every IsoAimPulse (the original's four frames at 0.4 s); elsewhere its red, still.
+		// target to in when on enemy", "should really be seen travelling to the center"): a thin ring and four wedges, broad
+		// outside and pointed in, shaded in the original frame's own colours (its ramp, darkest to brightest): lit along each
+		// wedge's spine and dark at its edges, brighter outward. On a unit seen the original's yellow, a bright spot of light
+		// running in along each wedge from past its outer end to its point, the ring flashing as it passes, once every
+		// IsoAimPulse (the original's four frames at 0.4 s); elsewhere its red, still. Over the floor's square alone (see
+		// drawIsoCursor), as the original's aiming frames.
 		const Surface *source = frames->getFrame(unitSeen ? 7 : 6);
 		std::vector<Uint8> ramp;
 		if (source)
@@ -1885,15 +1891,18 @@ void FirstPersonView::drawIsoCursorSign(int cursorType, const Position &selected
 		const float pixelsPerVoxel = (float)std::clamp(std::hypot(sideX - middleX0, sideY - middleY0), 0.5, 12.0);
 		// (the band of light: from past the wedges' outer ends to past their points, so it comes and goes unseen)
 		constexpr double IsoAimPulse = 1.6;
-		const float phase = (float)std::fmod(SDL_GetTicks() / 1000.0 / IsoAimPulse, 1.0), band = 1.35f - 1.7f * phase;
+		const float phase = (float)std::fmod(SDL_GetTicks() / 1000.0 / IsoAimPulse, 1.0);
+		const float inner = 2.4f * size, outer = 8.5f * size, halfBase = 1.7f * size, ringRadius = 6.0f * size;
+		// (the light's distance from the middle, from a voxel past the wedges' outer ends to the middle, and where that is
+		// along them: 1 their outer ends, 0 their points; the owner: "should really be seen travelling to the center")
+		const float pulseRadius = (outer + 1.0f * size) * (1.0f - phase), band = (pulseRadius - inner) / (outer - inner);
 		auto bandLight = [&](float share) {
 			if (!unitSeen) return 0.0f;
-			const float apart = (share - band) / 0.2f;
-			return 0.6f * std::exp(-apart * apart);
+			const float apart = (share - band) / 0.14f;
+			return std::exp(-apart * apart);
 		};
-		const float inner = 2.4f * size, outer = 8.5f * size, halfBase = 1.7f * size, ringRadius = 6.0f * size;
 		// The ring.
-		const float ringLight = 0.45f + bandLight((ringRadius - inner) / (outer - inner));
+		const float ringLight = 0.35f + bandLight((ringRadius - inner) / (outer - inner));
 		const int ringWidth = std::max(1, (int)std::lround(pixelsPerVoxel * 0.6f));
 		for (int piece = 0; piece < 64; ++piece)
 		{
@@ -1913,7 +1922,7 @@ void FirstPersonView::drawIsoCursorSign(int cursorType, const Position &selected
 			for (int step = 0; step <= alongSteps; ++step)
 			{
 				const float share = step / (float)alongSteps, u = inner + length * share, half = halfBase * share;
-				const float lengthLight = 0.35f + 0.35f * share + bandLight(share);
+				const float lengthLight = 0.22f + 0.22f * share + bandLight(share);
 				const int acrossSteps = std::clamp((int)std::ceil(2.0f * half * pixelsPerVoxel / 1.5f), 1, 64);
 				for (int across = 0; across < acrossSteps; ++across)
 				{
