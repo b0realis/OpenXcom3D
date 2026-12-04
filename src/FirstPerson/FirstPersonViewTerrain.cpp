@@ -2611,14 +2611,15 @@ const FirstPersonView::VoxelModel *FirstPersonView::craftFlipped(const VoxelMode
 
 /**
  * One of a craft copy's tile's own models in its twin's mirrored colours (see buildCraftCopies): its voxels, its glass,
- * its open faces, its lights, all as they are (the game's shape). The craft's outer skin on the hidden side takes the colour
- * of the mirrored model's outer skin on its row; a voxel the art never shows (no face open to the east, the south or above
- * that the art can see, or the top of the hidden flank's wall) the mirrored model's colour there, else that of the nearest
- * voxel it has along the mirror axis, on the same row or a row or two up or down: the game's thin flank and the shown half's
- * thick hull mirrored don't lie on the same voxels, and such a voxel's own colour is only the art's pixel in front of it,
- * the craft's inside paint (the Skyranger's hidden flank showed its cabin's lavender slats from outside). A voxel the art
- * shows keeps its own colour: the cabin as the map paints it (the owner: "beautiful outer shell but keep the interior
- * also"). The sides it is seen from (above, east, south) as the voxels seen there now are.
+ * its open faces, its lights, all as they are (the game's shape). A voxel with a face open toward the mirror line (east
+ * across x, south across y) keeps its own colour: the face the art shows of the hidden half's walls looks into the craft,
+ * its cabin as the map paints it (the owner: "beautiful outer shell but keep the interior also"). Every other voxel takes
+ * the mirror image: the craft's outer skin on the hidden side the colour of the mirrored model's outer skin on its row; the
+ * rest the mirrored model's colour there, else that of the nearest voxel it has along the mirror axis, on the same row or a
+ * row or two up or down (the game's thin flank and the shown half's thick hull mirrored don't lie on the same voxels): faces
+ * along the craft's length and up are shown by the art on both halves alike, so the nose's front and the hull's top are the
+ * shown half's mirrored (the owner: "Skyranger symmetry"). The sides it is seen from (above, east, south) as the voxels seen
+ * there now are.
  * @param own The tile's own model (null: none, and none is drawn).
  * @param mirrored The twin's parts mirrored, in one.
  * @param axis The mirror axis (0 east-west, 1 north-south).
@@ -2634,26 +2635,15 @@ const FirstPersonView::VoxelModel *FirstPersonView::craftRecoloured(const VoxelM
 	FlippedModel &made = _craftCopyModels.back();
 	VoxelModel &model = made.model;
 	model = *own;
-	// (a voxel the art shows, the craft's inside, kept as it is: open to the east or the south (a flank's inside, its cabin
-	// paint), or open above with nothing of the model in front of it on the art's line of sight, the diagonal east, south and
-	// up (a ledge under a hidden flank's wall is open above, but the wall hides it), and not the top of the hidden flank's
-	// wall itself (a solid run from the outer skin to it along the row: the outer shell's rim, the owner: "beautiful outer
-	// shell but keep the interior also"); on the tile's east or south edge, or its top, the face is open where the tile next
-	// to it has nothing against it (the steady models count the tile's edge as closed: the Avenger's cabin panels on it lost
-	// their paint, while a flank running on into the next tile is closed there)
-	auto artShows = [own, axis, skin, &edges](int x, int y, int z) {
-		const bool openEast = x == 15 ? !edges.east[z][y] : own->exposed ? (own->exposed[z][y][x] & 0x01) != 0 : !own->color[z][y][x + 1];
-		const bool openSouth = y == 15 ? !edges.south[z][x] : own->exposed ? (own->exposed[z][y][x] & 0x04) != 0 : !own->color[z][y + 1][x];
-		if (openEast || openSouth) return true;
-		const bool above = z == 23 ? !edges.above[y][x] : own->exposed ? (own->exposed[z][y][x] & 0x10) != 0 : !own->color[z + 1][y][x];
-		if (!above) return false;
-		for (int step = 1; x + step < 16 && y + step < 16 && z + step < 24; ++step)
-			if (own->color[z + step][y + step][x + step]) return false;
-		const int along = axis == 0 ? x : y, across = axis == 0 ? y : x, from = skin ? skin[z][across] : -1;
-		if (from < 0 || from > along) return true;
-		for (int at = from; at <= along; ++at)
-			if (!(axis == 0 ? own->color[z][across][at] : own->color[z][at][across])) return true;
-		return false;
+	// (a voxel that shows the craft's inside, kept as it is: one with a face open toward the mirror line, east across x, south
+	// across y, the face the art shows of the hidden half's walls looking into the craft (the Avenger's cabin wall, beige; the
+	// Skyranger's flank, its slats). Faces along the craft's length or up are shown by the art on both halves alike, so they
+	// take the mirror image: the Skyranger's nose kept its cockpit's lavender on its front, the owner: "Skyranger
+	// symmetry". Past the tile's east or south edge the face is open where the tile next to it has nothing against it: the
+	// steady models count the tile's edge as closed)
+	auto showsInside = [own, axis, &edges](int x, int y, int z) {
+		if (axis == 0) return x == 15 ? !edges.east[z][y] : own->exposed ? (own->exposed[z][y][x] & 0x01) != 0 : !own->color[z][y][x + 1];
+		return y == 15 ? !edges.south[z][x] : own->exposed ? (own->exposed[z][y][x] & 0x04) != 0 : !own->color[z][y + 1][x];
 	};
 	// (the nearest mirrored voxel along the axis from one, on its row or a row or two up or down; 0: none in the tile)
 	auto nearestMirrored = [mirrored, axis](int x, int y, int z) -> Uint8 {
@@ -2696,7 +2686,7 @@ const FirstPersonView::VoxelModel *FirstPersonView::craftRecoloured(const VoxelM
 				// (what the art shows keeps the paint it gives it, the craft's inside as the map has it: the Avenger's thin cabin
 				// wall kept its beige, not the mirrored hull's grey on the same voxels; its outer face shows the hull opposite
 				// all the same, see mirroredColor's ownSkin)
-				if (artShows(x, y, z)) continue;
+				if (showsInside(x, y, z)) continue;
 				Uint8 color = skin && skin[z][across] == along ? mirroredSkin(across, z) : 0;
 				if (!color) color = mirrored->color[z][y][x];
 				if (!color) color = nearestMirrored(x, y, z);
