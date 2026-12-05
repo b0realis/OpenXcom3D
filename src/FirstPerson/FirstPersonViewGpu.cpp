@@ -164,6 +164,135 @@ struct ShadowStats
 	int detailed = 0; // differing rays written out in full so far
 };
 
+/*
+ * The card's self-check. A driver can build our programs wrong where every other draws them right: a player's Steam
+ * Deck (Mesa's driver for AMD's cards) drew every face black with "Surface relief" on, the rays' walk right, only
+ * the colour lost (GitHub issue #276), and its water black with "Reflections" (#282), while NVIDIA's, Intel's and
+ * Mesa's own software drivers drew the same save right. So the card's pictures are checked here, and what comes out
+ * wrong is left out:
+ * - once a run, the card's plain picture (none of the finer settings: the picture is the CPU's, ray for ray) against
+ *   the CPU's own. Unlike it, the CPU draws the 3D view for the rest of the run;
+ * - the finer parts each built into a program of their own (CardPart), on each kind of frame as it is drawn ahead,
+ *   and every CheckEvery while playing (a smaller picture then, so no frame waits long for it): the frame's picture
+ *   against the same frame's without them. None of them ever makes a lit pixel pure black (a mirror keeps at least
+ *   a sixth of the face's own colour, the relief tilts a face by a shade or two, lights only add), and the broken
+ *   driver's are just that, (0, 0, 0). Where more than CardBlackMost of the picture is, the parts are left out one
+ *   at a time until it is right, those left out before the last that fixed it given back if it stays right with
+ *   them, and what stays out is out of every frame for the rest of the run. The log names them.
+ * (A healthy card draws no program it hasn't built: the extra pictures are the plain one's and the frame's own.)
+ */
+enum CardPart { PartRelief = 1, PartReflections = 2, PartMetal = 4, PartLightShafts = 8, PartColouredLights = 16, AllCardParts = 31 };
+const int CardPartCount = 5;
+const char *const CardPartNames[CardPartCount] = { "Surface relief", "Reflections", "Metallic surfaces", "Light shafts", "Coloured lights" };
+const double CardBlackMost = 0.015;    // the share of a picture that may be black where the plain one is lit
+const double CardPlainMostDiffering = 0.1; // ... of the plain picture's rays whose colour may differ from the CPU's
+const int CardLitLuma = 40;            // a pixel of the plain picture this bright (0..255) is lit
+const double CheckEvery = 20.0;        // seconds between two checks while playing
+
+/// The finer parts a frame has on.
+int cardParts(const FirstPersonGpu::Frame &frame)
+{
+	return (frame.relief > 0.0f ? PartRelief : 0) | (frame.reflections ? PartReflections : 0) | (frame.metal > 0 ? PartMetal : 0)
+		| (frame.lightShafts ? PartLightShafts : 0) | (frame.colorLightCount > 0 ? PartColouredLights : 0); // (a frame without a light draws without them)
+}
+
+/// The frame without those of them.
+void leaveOut(FirstPersonGpu::Frame &frame, int parts)
+{
+	if (parts & PartRelief) frame.relief = 0.0f;
+	if (parts & PartReflections) frame.reflections = false;
+	if (parts & PartMetal) frame.metal = 0;
+	if (parts & PartLightShafts) frame.lightShafts = false;
+	if (parts & PartColouredLights)
+	{
+		frame.colorLightsOn = false;
+		frame.colorLightCount = 0;
+	}
+}
+
+/// Their names, for the log.
+std::string cardPartNames(int parts)
+{
+	std::string names;
+	for (int part = 0; part < CardPartCount; ++part)
+	{
+		if (!(parts & (1 << part))) continue;
+		if (!names.empty()) names += ", ";
+		names += CardPartNames[part];
+	}
+	return names.empty() ? "none" : names;
+}
+
+/// What the check has found on this card this run, and its pictures.
+struct CardCheck
+{
+	bool plainChecked = false; // the plain picture checked against the CPU's
+	bool refused = false;      // ... and unlike it: the CPU draws the 3D view
+	int broken = 0;            // the parts left out of every frame (CardPart)
+	std::chrono::steady_clock::time_point nextLook {}; // the next check while playing
+	std::vector<Uint8> colors, glows;
+	std::vector<float> depths;
+	std::vector<Uint32> plain, tried;
+	// (OPENXCOM3D_GPU_SELF_CHECK_FAKE, for testing the check: these parts (CardPart; 32 the plain picture against the
+	// CPU's) come out black in its own pictures, as the broken driver's did; with 64, only in the checks while playing)
+	int fake = getenv("OPENXCOM3D_GPU_SELF_CHECK_FAKE") ? atoi(getenv("OPENXCOM3D_GPU_SELF_CHECK_FAKE")) : 0;
+	bool off = getenv("OPENXCOM3D_GPU_NO_SELF_CHECK") != nullptr; // (none at all: for timing)
+	bool playing = false; // (the check under way is one while playing)
+};
+
+CardCheck &cardCheck()
+{
+	static CardCheck check;
+	return check;
+}
+
+/**
+ * A picture for the check, a ray a pixel, as the player sees it (0x00RRGGBB a pixel): the full colour, or the palette's.
+ * @return False if the card wouldn't draw it.
+ */
+bool checkPicture(FirstPersonGpu *gpu, const FirstPersonGpu::Frame &frame, bool fullColor, std::vector<Uint32> &rgb)
+{
+	CardCheck &check = cardCheck();
+	const int columns = (frame.width + frame.pixelSize - 1) / frame.pixelSize, rows = (frame.height + frame.pixelSize - 1) / frame.pixelSize;
+	const size_t count = (size_t)columns * rows;
+	check.colors.resize(count);
+	check.glows.resize(count);
+	check.depths.resize(count);
+	rgb.assign(count, 0u);
+	FirstPersonGpu::Output output = { check.colors.data(), columns, check.depths.data(), check.glows.data(), nullptr, fullColor ? rgb.data() : nullptr, true };
+	if (!gpu->castRays(frame, output, nullptr))
+	{
+		return false;
+	}
+	for (size_t at = 0; at < count; ++at)
+	{
+		if (fullColor) rgb[at] &= 0xFFFFFFu;
+		else
+		{
+			const SDL_Color &color = frame.palette ? frame.palette[check.colors[at]] : SDL_Color{ 0, 0, 0, 0 };
+			rgb[at] = (Uint32)color.r << 16 | (Uint32)color.g << 8 | color.b;
+		}
+	}
+	if ((check.fake & cardParts(frame)) && (!(check.fake & 64) || check.playing))
+	{
+		std::fill(rgb.begin(), rgb.end(), 0u); // (as the broken driver drew it)
+	}
+	return true;
+}
+
+/// The share of `tried` that is pure black where `plain` is lit.
+double blackShare(const std::vector<Uint32> &plain, const std::vector<Uint32> &tried)
+{
+	size_t black = 0;
+	for (size_t at = 0; at < plain.size() && at < tried.size(); ++at)
+	{
+		const Uint32 lit = plain[at];
+		const int luma = (int)(((lit >> 16) & 255) * 30 + ((lit >> 8) & 255) * 59 + (lit & 255) * 11) / 100;
+		black += luma >= CardLitLuma && tried[at] == 0u;
+	}
+	return plain.empty() ? 0.0 : (double)black / plain.size();
+}
+
 }
 
 /**
@@ -172,7 +301,115 @@ struct ShadowStats
 struct FirstPersonViewGpuAccess
 {
 	static void fillFrame(const FirstPersonView &view, FirstPersonGpu::Frame &frame, int scale);
+	static bool checkPlain(FirstPersonView &view, FirstPersonGpu *gpu, const FirstPersonGpu::Frame &frame);
+	static void checkParts(FirstPersonGpu *gpu, const FirstPersonGpu::Frame &frame, bool fullColor, bool playing);
 };
+
+/**
+ * The card's self-check, once a run (see CardCheck): this frame's plain picture on the card against the CPU's, ray for
+ * ray (the CPU's rays drawn into the view for it; the frame's own are drawn after).
+ * @return False if they differ: the CPU draws the 3D view from now on.
+ */
+bool FirstPersonViewGpuAccess::checkPlain(FirstPersonView &view, FirstPersonGpu *gpu, const FirstPersonGpu::Frame &frame)
+{
+	CardCheck &check = cardCheck();
+	check.plainChecked = true;
+	FirstPersonGpu::Frame plain = frame;
+	leaveOut(plain, AllCardParts);
+	plain.samples = 1;
+	plain.softShadows = plain.allLightShadows = plain.ambientOcclusion = plain.smoothLight = false;
+	plain.liquidScreens = false;
+	// (the CPU's rays: a ray a pixel or a block of them, as renderRows takes it; on Auto bigger blocks for a big view, where
+	// the card has a ray a pixel)
+	const int width = view.getWidth(), height = view.getHeight();
+	const bool bigView = width > AutoPixelMaxWidth || height > AutoPixelMaxHeight;
+	plain.pixelSize = Options::fpsPixelSize == 0 ? (bigView ? 2 : 1) : std::clamp(Options::fpsPixelSize, 1, 3);
+	const int columns = (width + plain.pixelSize - 1) / plain.pixelSize, rows = (height + plain.pixelSize - 1) / plain.pixelSize;
+	const auto start = std::chrono::steady_clock::now();
+	if (!checkPicture(gpu, plain, false, check.plain))
+	{
+		return true; // (no picture: the card's own failure, the frame goes to the CPU as ever)
+	}
+	std::vector<Uint8> card(check.colors.begin(), check.colors.begin() + (size_t)columns * rows);
+	view.runOnAllThreads(&FirstPersonView::renderRows);
+	long differing = 0;
+	for (int row = 0; row < rows; ++row)
+	{
+		const Uint8 *cpuRow = view.getRaw(0, row * plain.pixelSize);
+		for (int column = 0; column < columns; ++column)
+		{
+			differing += cpuRow[column * plain.pixelSize] != card[(size_t)row * columns + column];
+		}
+	}
+	const double share = (check.fake & 32) ? 1.0 : (double)differing / std::max(1, columns * rows);
+	check.refused = share > CardPlainMostDiffering;
+	std::ostringstream line;
+	line.setf(std::ios::fixed);
+	line.precision(2);
+	line << "OpenXcom3D GPU: self-check: the card's plain picture against the CPU's, " << share * 100.0 << "% of " << columns * rows << " rays differ ("
+		<< (int)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() << " ms)"
+		<< (check.refused ? ": this card draws the 3D view wrong, the CPU draws it" : "");
+	const SeverityLevel level = check.refused ? LOG_WARNING : LOG_INFO; // (the macro takes no expression of its own)
+	Log(level) << line.str();
+	return !check.refused;
+}
+
+/**
+ * The card's self-check of the finer parts (see CardCheck): the frame's picture against its picture without them. If
+ * more than CardBlackMost of it is black where the plain one is lit, the parts that do it are found and left out.
+ * @param fullColor The player sees the full-colour picture (else the palette's).
+ * @param playing Made while playing (else on a kind of frame drawn ahead): the log has only what is found wrong.
+ */
+void FirstPersonViewGpuAccess::checkParts(FirstPersonGpu *gpu, const FirstPersonGpu::Frame &frame, bool fullColor, bool playing)
+{
+	CardCheck &check = cardCheck();
+	const int asked = cardParts(frame) & ~check.broken;
+	if (!asked)
+	{
+		return;
+	}
+	check.playing = playing;
+	FirstPersonGpu::Frame plain = frame;
+	leaveOut(plain, AllCardParts);
+	if (!checkPicture(gpu, plain, fullColor, check.plain))
+	{
+		return;
+	}
+	auto blackWithout = [&](int left) {
+		FirstPersonGpu::Frame like = frame;
+		leaveOut(like, left | check.broken);
+		return checkPicture(gpu, like, fullColor, check.tried) ? blackShare(check.plain, check.tried) : 0.0;
+	};
+	const double black = blackWithout(0);
+	std::ostringstream line;
+	line.setf(std::ios::fixed);
+	line.precision(2);
+	line << "OpenXcom3D GPU: self-check" << (playing ? " while playing" : "") << ": " << cardPartNames(asked) << ", " << black * 100.0 << "% of the picture black where the plain one is lit";
+	if (black <= CardBlackMost)
+	{
+		if (!playing) Log(LOG_INFO) << line.str();
+		return;
+	}
+	// The parts left out one at a time, until the picture is right; then those left out before the last given back, each,
+	// if it stays right with it (an innocent part left out on the way).
+	int left = 0, last = 0;
+	for (int part = 0; part < CardPartCount; ++part)
+	{
+		const int bit = 1 << part;
+		if (!(asked & bit)) continue;
+		left |= bit;
+		last = bit;
+		if (blackWithout(left) <= CardBlackMost) break;
+	}
+	for (int part = 0; part < CardPartCount; ++part)
+	{
+		const int bit = 1 << part;
+		if ((left & bit) && bit != last && blackWithout(left & ~bit) <= CardBlackMost) left &= ~bit;
+	}
+	check.broken |= left;
+	line << ": " << cardPartNames(left) << " drawn wrong by this card (" << gpu->name() << "), left out of the 3D view for this run";
+	Log(LOG_WARNING) << line.str();
+}
 
 /**
  * A frame for the card as renderRows and shadeHit have it: the world, the camera, the scene.
@@ -718,6 +955,23 @@ bool FirstPersonView::gpuCastAllRays()
 	}
 	FirstPersonGpu::Frame frame;
 	FirstPersonViewGpuAccess::fillFrame(*this, frame, 1);
+	// The card's self-check (see CardCheck): its plain picture against the CPU's once a run, and the finer parts it draws
+	// wrong left out of every frame. (3DIso is another program, which the broken driver drew right: its frames as ever.)
+	CardCheck &check = cardCheck();
+	const bool firstPerson = !_iso && !_isoTurned;
+	if (firstPerson)
+	{
+		if (check.refused)
+		{
+			return false;
+		}
+		leaveOut(frame, check.broken);
+	}
+	const bool checked = firstPerson && !check.off && !_flight && !_eyePass && !_cardStart && getWidth() * getHeight() > SmallViewPixels;
+	if (checked && !check.plainChecked && !FirstPersonViewGpuAccess::checkPlain(*this, gpu, frame))
+	{
+		return false;
+	}
 	FirstPersonGpu::Output output;
 	output.color = getRaw(0, 0);
 	output.colorPitch = getPitch();
@@ -780,6 +1034,17 @@ bool FirstPersonView::gpuCastAllRays()
 			{
 				return false;
 			}
+			if (checked)
+			{
+				// (the check's picture of this kind has a light that shines, in front of the eye, where the frame has none)
+				FirstPersonGpu::Frame probe = like;
+				if (light && !frame.colorLightCount)
+				{
+					const float lit[8] = { frame.eye[0] + frame.forward[0] * 40.0f, frame.eye[1] + frame.forward[1] * 40.0f, frame.eye[2], 128.0f, 1.0f, 0.55f, 0.25f, 1.0f };
+					std::copy(lit, lit + 8, probe.colorLights[0]);
+				}
+				FirstPersonViewGpuAccess::checkParts(gpu, probe, fullColor, false);
+			}
 			++drawn;
 			if (_primeProgress) _primeProgress(); // (the "PREPARING 3D" screen drawn again: see FirstPersonMode::primeView)
 		}
@@ -788,6 +1053,24 @@ bool FirstPersonView::gpuCastAllRays()
 		{
 			Log(LOG_INFO) << "OpenXcom3D GPU: " << drawn << " kinds of frame drawn ahead in " << (int)milliseconds << " ms";
 		}
+	}
+	// (while playing, every CheckEvery, on a picture of a quarter of the view's rays: the parts that come and go with the
+	// scene, a light, the water in sight)
+	if (checked)
+	{
+		const auto now = std::chrono::steady_clock::now();
+		if (now >= check.nextLook)
+		{
+			if (check.nextLook != std::chrono::steady_clock::time_point{})
+			{
+				FirstPersonGpu::Frame smaller = frame;
+				smaller.width = std::max(1, frame.width / 2);
+				smaller.height = std::max(1, frame.height / 2);
+				FirstPersonViewGpuAccess::checkParts(gpu, smaller, fullColor, true);
+			}
+			check.nextLook = now + std::chrono::milliseconds((int)(CheckEvery * 1000.0));
+		}
+		leaveOut(frame, check.broken); // (what a check found wrong, out of this frame too)
 	}
 	// (3DIso: its "Render scale" on Auto goes by the card's part alone, the rays and their reading back: the rest of its frame
 	// is the CPU's and no fewer rays make it shorter; see FirstPersonView.cpp's ScaleTimer for the 3D view's)

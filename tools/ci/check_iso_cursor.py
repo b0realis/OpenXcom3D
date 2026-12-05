@@ -86,20 +86,21 @@ struct Save {
 };
 struct FirstPersonView {
  Map *_map;Save *_save;Game *_game;
- bool _iso=true;float _isoVoxelShare=0,_isoZoomTotal=1;int _isoLowLevel=0;
+ bool _iso=true,_isoTurned=false;float _isoVoxelShare=0,_isoZoomTotal=1;int _isoLowLevel=0;
  double _isoOffset[2]={0,0};struct {Uint8 hitbox[1]={40};} _colors;
  SDL_Color palette[256];
- struct Sprite {int frame;Uint8 tint;};struct Line {float a[3],b[3];Uint8 colour;int width;};
- std::vector<Sprite> sprites;std::vector<Line> lines;int signs=0;
+ struct Sprite {int frame;Uint8 tint;};struct Line {float a[3],b[3];Uint8 colour;int width;bool over;};
+ std::vector<Sprite> sprites;std::vector<Line> lines;int signs=0,numbers=0;
  FirstPersonView(Map *m,Save *s,Game *g):_map(m),_save(s),_game(g){}
  SDL_Color *getPalette(){return palette;}
  void drawIsoCursor();
  void drawIsoMapSprite(const Surface *s,int,int,Uint32,int,bool,bool,Uint8 tint=0){sprites.push_back({s->id,tint});}
- void drawLine3D(const float *a,const float *b,Uint8 c,int w,float,float,int,int,bool,bool){
-  Line l{{a[0],a[1],a[2]},{b[0],b[1],b[2]},c,w};lines.push_back(l);
+ void drawLine3D(const float *a,const float *b,Uint8 c,int w,float,float,int,int,bool,bool over){
+  Line l{{a[0],a[1],a[2]},{b[0],b[1],b[2]},c,w,over};lines.push_back(l);
  }
  void drawIsoCursorSign(CursorType,Position,int,int,float,bool){++signs;}
- void clear(){sprites.clear();lines.clear();signs=0;}
+ void drawIsoCursorNumber(CursorType,Position,int,int){++numbers;}
+ void clear(){sprites.clear();lines.clear();signs=0;numbers=0;}
 };
 void require(bool value,const char *why){if(!value)throw std::runtime_error(why);}
 '''
@@ -176,11 +177,17 @@ int main(){try{
  }
  view._iso=false;map.size=2;draw();require(view.lines.size()==96,"Large-unit cursor lost its 2x2 footprint");
  map.size=1;map.camera.level=1;draw();
- bool lower=false;for(auto l:view.lines){require(l.colour==9||l.colour==157,"Lower-level cursor shade corrupted");lower|=l.colour==157;}
+ bool lower=false;for(auto l:view.lines){require(l.colour==9||l.colour==157,"Lower-level cursor shade corrupted");lower|=l.colour==157;
+  require(l.colour!=157||!l.over,"Lower-level cursor drawn through the terrain over it (GitHub issue #283)");}
  require(lower,"Lower-level cursor missing");
+ map.camera.level=0;
+ // (turned, the map's number on its cursor is drawn by 3DIso, once; on the map's slant the map's overlay has it: GitHub issue #280)
+ for(auto action:{CT_AIM,CT_THROW,CT_PSI,CT_WAYPOINT}){map.cursor=action;view._iso=false;view._isoTurned=true;draw();require(view.numbers==1,"Turned cursor lost the map's number");
+  view._iso=true;view._isoTurned=false;draw();require(view.numbers==0,"The map's number drawn twice on its own slant");}
+ map.cursor=CT_NORMAL;view._iso=false;view._isoTurned=true;draw();require(view.numbers==0,"A plain cursor got a number");view._isoTurned=false;
  map.cursor=CT_NONE;draw();require(view.lines.empty()&&view.sprites.empty(),"Disabled cursor rendered");
  map.cursor=CT_NORMAL;save.state.over=true;draw();require(view.lines.empty()&&view.sprites.empty(),"Cursor rendered over HUD");
- std::cout<<"ISO_CURSOR_OK: native wireframe in 3D art at every angle; classic pixels in original art; red edges; HUD status/visibility; 1.5s pulse; actions; slopes; 2x2 and lower levels\n";
+ std::cout<<"ISO_CURSOR_OK: native wireframe in 3D art at every angle; classic pixels in original art; red edges; HUD status/visibility; 1.5s pulse; actions; slopes; 2x2 and lower levels, hidden by what stands over them; the number turned\n";
 }catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}}
 '''
 with tempfile.TemporaryDirectory(prefix="ox3d-iso-cursor-") as temp:

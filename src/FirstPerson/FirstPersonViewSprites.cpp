@@ -1796,12 +1796,12 @@ static bool bleedsWhenBurst(const BattleUnit *unit)
  * @param blast A blast's (they fly harder).
  * @param effects The 3D view shows: the pieces fly.
  */
-void FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects)
+bool FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects)
 {
 	_obliterated.insert(unit);
 	if (!effects || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit || (!unit->getVisible() && !_save->getDebugMode()))
 	{
-		return;
+		return false;
 	}
 	const int size = unit->getArmor()->getSize();
 	const int wanted = ObliterationPieces * size * size;
@@ -1890,6 +1890,7 @@ void FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int 
 	}
 	const float middle[3] = { (float)feet[0], (float)feet[1], (float)(feet[2] + 0.5 * unit->getHeight() * unitScale) };
 	burstPieces(pieces, middle, away, burn, hot, blast, bleedsWhenBurst(unit), size, bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()));
+	return true;
 }
 
 /**
@@ -2045,20 +2046,24 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 		// (the colours of its own blood, as its corpse's picture shows it, at random: see bloodOf; else the game's red)
 		int pick = 0;
 		auto bloodColor = [&]() { return blood.empty() ? _colors.blood[pick++ & 1] : blood[std::min(blood.size() - 1, (size_t)(_particles.random() * blood.size()))]; };
-		for (int spray = 0; spray < 80 * tiles; ++spray)
+		// (Slower than the pieces and wider, on a bell curve: most of it splashes out behind them as they fly on, a little
+		// of it far; it read as too little among the bigger pieces, which flew with it and covered it: a player, GitHub
+		// issue #284, "think of how the blood splashes BEHIND a car impact, while the body keeps flying".)
+		auto bell = [&](float low, float high) { return low + (high - low) * (_particles.random() + _particles.random() + _particles.random()) / 3.0f; };
+		for (int spray = 0; spray < 100 * tiles; ++spray)
 		{
 			P::Particle drop;
 			float way[3];
 			anyWay(way);
-			const float along = _particles.random(20.0f, 90.0f) * strength, spread = _particles.random(10.0f, 50.0f);
+			const float along = bell(10.0f, 75.0f) * strength, spread = bell(20.0f, 80.0f);
 			for (int axis = 0; axis < 3; ++axis)
 			{
 				drop.pos[axis] = middle[axis] + _particles.random(-3.0f, 3.0f) * size;
 				drop.vel[axis] = away[axis] * along + way[axis] * spread;
 			}
 			drop.vel[2] += _particles.random(5.0f, 35.0f);
-			drop.age = 0.0f; drop.life = _particles.random(1.2f, 2.6f); drop.gravity = 200.0f; drop.drag = 0.5f;
-			drop.color = bloodColor(); drop.size = (Uint8)_particles.random(3.0f, 6.99f); drop.kind = P::CHUNK; drop.group = P::EFFECT;
+			drop.age = 0.0f; drop.life = _particles.random(1.4f, 2.8f); drop.gravity = 200.0f; drop.drag = 0.5f;
+			drop.color = bloodColor(); drop.size = (Uint8)_particles.random(4.0f, 7.99f); drop.kind = P::CHUNK; drop.group = P::EFFECT;
 			_particles.add(drop);
 		}
 		for (int puff = 0; puff < 20 * tiles; ++puff)
@@ -2150,7 +2155,9 @@ void FirstPersonView::drawUnits()
 	// can hit them"): round what the lines from the eye test, from the test's own cards (a player:
 	// "a visualization of the actual hitbox would help"), noted once the units are drawn and drawn
 	// over them (see noteTestedPictures, drawUnitOutlines).
-	_outlining = hitboxOpacity > 0.05f && Options::fpsSpriteHitboxes && !_iso;
+	// (3DIso, on the map's slant or turned: the box, the game's own measure of the unit; the picture the camera sees is not the
+	// one a soldier's shot meets there, and the turned view outlined it where the slant drew the box: a player, GitHub issue #280)
+	_outlining = hitboxOpacity > 0.05f && Options::fpsSpriteHitboxes && !_iso && !_isoTurned;
 	_outlineColors.clear();
 	_outlinedUnits.clear();
 	_smoothPictures.clear(); // (noted afresh for the units drawn smooth this frame; a smooth picture unused for a frame may go)
@@ -2633,7 +2640,7 @@ void FirstPersonView::drawUnits()
 			}
 			_drawList.push_back(step);
 		}
-		if (hitboxOpacity > 0.05f && hitboxForUnit(unit) && (!Options::fpsSpriteHitboxes || _iso) && !fallingDown) // (with realistic hitboxes the picture is the hitbox, outlined above; one falling is down)
+		if (hitboxOpacity > 0.05f && hitboxForUnit(unit) && (!Options::fpsSpriteHitboxes || _iso || _isoTurned) && !fallingDown) // (with realistic hitboxes the picture is the hitbox, outlined above; one falling is down)
 		{
 			recordHitbox(unit, feet, hitboxOpacity);
 		}

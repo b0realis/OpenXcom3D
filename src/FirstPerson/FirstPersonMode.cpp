@@ -4425,7 +4425,8 @@ void FirstPersonMode::updateIsoView()
 			const double IsoArtFadeTime = 250.0;
 			const bool leaving = _isoTurnTarget != 0.0 || _isoTiltTarget != 0.0 || _isoTurnNow != 0.0 || _isoTiltNow != 0.0;
 			const double shareTarget = _isoArt3D != 0 || leaving ? 1.0 : 0.0;
-			const double step = _isoFrameSeconds * 1000.0 / IsoArtFadeTime;
+			// (setting "3DIso smooth transitions" off: at once, as the map changes; a player, GitHub issue #281)
+			const double step = Options::fpsIsoSmooth ? _isoFrameSeconds * 1000.0 / IsoArtFadeTime : 1.0;
 			_isoVoxelShare = shareTarget > _isoVoxelShare ? std::min(shareTarget, _isoVoxelShare + step) : std::max(shareTarget, _isoVoxelShare - step);
 		}
 		// (the free camera let go while moving: it glides on, slowing down over a quarter of a second)
@@ -4626,7 +4627,7 @@ void FirstPersonMode::updateIsoView()
 		// Smooth level changes: the cut slides to the new level's top, in 3D and on the original art alike (the art below the
 		// cut, see FirstPersonView::isoArtAlong).
 		const double cutTarget = (highLevel + 1) * 24.0;
-		if (!_isoCutSet || dump) _isoCutShown = cutTarget;
+		if (!_isoCutSet || dump || !Options::fpsIsoSmooth) _isoCutShown = cutTarget; // (setting "3DIso smooth transitions" off: at once, as the map)
 		_isoCutSet = true;
 		// (eased, but at least IsoCutLeastSpeed voxels a second: it gets there, not only near it, so the floor of the level it
 		// leaves, which shows as long as the cut is above it, goes on time; while it moves its edge is soft, so that floor
@@ -4641,13 +4642,13 @@ void FirstPersonMode::updateIsoView()
 		const double IsoTurnMeltTime = 220.0;
 		const bool posed = _isoTurnNow != 0.0 || _isoTiltNow != 0.0;
 		const Uint32 now = SDL_GetTicks();
-		if (posed && !_isoWasPosed && _isoVoxelShare < 1.0 && !dump)
+		if (posed && !_isoWasPosed && _isoVoxelShare < 1.0 && !dump && Options::fpsIsoSmooth)
 		{
 			_isoView->keepPicture();
 			_isoTurnMeltStart = now;
 		}
 		_isoWasPosed = posed;
-		_isoView->setIsoDissolve(posed && now - _isoTurnMeltStart < IsoTurnMeltTime ? (float)((now - _isoTurnMeltStart) / IsoTurnMeltTime) : 1.0f);
+		_isoView->setIsoDissolve(posed && now - _isoTurnMeltStart < IsoTurnMeltTime && Options::fpsIsoSmooth ? (float)((now - _isoTurnMeltStart) / IsoTurnMeltTime) : 1.0f);
 	}
 	_isoView->invalidate();
 	if (dump)

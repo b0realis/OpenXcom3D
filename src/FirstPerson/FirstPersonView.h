@@ -807,7 +807,7 @@ public:
 	/// Setting "Obliteration": a unit beyond the game's overkill (it leaves no corpse) bursts into the pieces of its body,
 	/// thrown `away`, charred by `burn` (the map's, 0..16), glowing (`hot`) from fire and beams (see obliterateUnit); with
 	/// `effects` (the 3D view shows) the pieces fly. It isn't drawn again either way.
-	void obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects);
+	bool obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects); // (true: the pieces fly, the squad sees it)
 	/// Setting "Obliteration": a body lying on the floor (a corpse, or one out cold) bursts the same way (see obliterateBody).
 	void obliterateBody(const BattleItem *item, const float away[3], int burn, bool hot, bool blast, bool effects);
 	/// Setting "Obliteration": a unit blown apart isn't drawn again, nor its body lying on the floor.
@@ -954,6 +954,11 @@ private:
 	void drawIsoCursor();
 	void drawIsoCursorFrame(const Surface *frame, const double floorMiddle[3]);
 	void drawIsoCursorSign(int cursorType, const Position &selected, int cursorSize, int level, float floor, bool unitSeen); // (cursorType: the map's CursorType)
+	/// 3DIso turned or tilted: the map's number on its cursor (the accuracy), which only its overlay has, see Map::drawTerrain.
+	void drawIsoCursorNumber(int cursorType, const Position &selected, int cursorSize, int level);
+	Position _isoNumberAt = Position(-1, -1, -1);       // ...the tile its line of sight was last looked at for, by whom, and the answer
+	const BattleUnit *_isoNumberActor = nullptr;
+	bool _isoNumberSight = false;
 	std::vector<Uint32> _isoOverlayKeys;                // ...the map's order of the overlay's pixel laid on each pixel (0: none), for drawIsoMapSmoke
 	Uint8 isoShaded(Uint8 color, int shade) const;
 	/// 3DIso: whether the map draws what a ray met black, as the squad hasn't found it (see Map::drawTerrain, getWallShade).

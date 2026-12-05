@@ -80,6 +80,13 @@
 #include "../Savegame/BattleUnit.h"
 #include "../Battlescape/BattlescapeState.h"
 #include "../Battlescape/Camera.h"
+#include "../Battlescape/BattlescapeGame.h"
+#include "../Battlescape/Pathfinding.h"
+#include "../Battlescape/TileEngine.h"
+#include "../Engine/Palette.h"
+#include "../Interface/Text.h"
+#include "../Mod/RuleItem.h"
+#include "../Savegame/BattleItem.h"
 #include "../Savegame/SavedBattleGame.h"
 #include "../Battlescape/Position.h"
 #include "FirstPersonViewShared.h"
@@ -1768,7 +1775,9 @@ void FirstPersonView::drawIsoCursor()
 				const int thickness = std::max(1, (int)std::lround(_isoZoomTotal));
 				if (z < level)
 				{
-					// (a level under the cursor's: as the sprite, its floor and its uprights dotted)
+					// (a level under the cursor's: as the sprite, its floor and its uprights dotted; hidden by what stands over it,
+					// as the map's is under the tiles drawn after it: a roof over it hid none of it, a blue pillar standing up through
+					// the roof to the box on it, "VERY confusing", a player, GitHub issue #283)
 					auto dotted = [&](const float *from, const float *to) {
 						const float length = std::sqrt((to[0] - from[0]) * (to[0] - from[0]) + (to[1] - from[1]) * (to[1] - from[1]) + (to[2] - from[2]) * (to[2] - from[2]));
 						const int dots = std::max(1, (int)std::lround(length / 3.0f));
@@ -1777,11 +1786,18 @@ void FirstPersonView::drawIsoCursor()
 							const float a = dot / (float)dots, b = (dot + 0.3f) / dots;
 							const float p[3] = { from[0] + (to[0] - from[0]) * a, from[1] + (to[1] - from[1]) * a, from[2] + (to[2] - from[2]) * a };
 							const float q[3] = { from[0] + (to[0] - from[0]) * b, from[1] + (to[1] - from[1]) * b, from[2] + (to[2] - from[2]) * b };
-							drawLine3D(p, q, colour, thickness, 1.0f, 0.0f, 0, 1 << 30, false, true);
+							drawLine3D(p, q, colour, thickness, 1.0f, 0.0f, 0, 1 << 30, false, false);
 						}
 					};
+					// (its uprights up to its level's ceiling: past it they stood up through the floor over it)
+					float upper[4][3];
+					for (int corner = 0; corner < 4; ++corner)
+					{
+						std::copy(corners[4 + corner], corners[4 + corner] + 3, upper[corner]);
+						upper[corner][2] = std::max(z0, std::min(z1, (z + 1) * 24.0f));
+					}
 					for (int edge = 0; edge < 4; ++edge) dotted(corners[edge], corners[(edge + 1) % 4]);
-					for (int edge = 0; edge < 4; ++edge) dotted(corners[4 + edge], corners[edge]);
+					for (int edge = 0; edge < 4; ++edge) dotted(upper[edge], corners[edge]);
 					continue;
 				}
 				auto line = [&](const float *from, const float *to, Uint8 lineColour) {
@@ -1805,6 +1821,97 @@ void FirstPersonView::drawIsoCursor()
 			}
 		}
 	if (!spritesExact && areaFound && cursor != CT_NONE && cursor != CT_NORMAL) drawIsoCursorSign(cursor, selected, cursorSize, level, areaFloor, areaSeen);
+	if (_isoTurned && areaFound && cursor >= CT_AIM) drawIsoCursorNumber(cursor, selected, cursorSize, level);
+}
+
+/**
+ * 3DIso turned or tilted (the free camera too): the number the map shows on its cursor, as Map::drawTerrain works it out
+ * and colours it: the shot's or the throw's accuracy at the tile (the setting "Show accuracy on crosshair"), green, yellow
+ * where the range or the lack of sight cuts it, red at nothing or out of range; psi and the waypoints a red 0% out of range.
+ * The map draws it in its overlay, which the picture takes only on the map's own slant: turned, it was gone (a player,
+ * GitHub issue #280). Here it stands over the cursor's box, centred, at 3DIso's zoom.
+ */
+void FirstPersonView::drawIsoCursorNumber(int cursorType, const Position &selected, int cursorSize, int level)
+{
+	const CursorType cursor = (CursorType)cursorType;
+	BattlescapeGame *battle = _save->getBattleGame();
+	BattleAction *action = battle ? battle->getCurrentAction() : nullptr;
+	Tile *tile = _save->getTile(Position(selected.x, selected.y, level));
+	if (!action || !action->actor || !action->weapon || !tile) return;
+	const RuleItem *weapon = action->weapon->getRules();
+	const int distanceSq = action->actor->distance3dToPositionSq(tile->getPosition());
+	const int distance = (int)std::ceil(std::sqrt((float)distanceSq));
+	const Uint8 green = (Uint8)(Palette::blockOffset(Pathfinding::green - 1) - 1), yellow = (Uint8)(Palette::blockOffset(Pathfinding::yellow - 1) - 1),
+		red = (Uint8)(Palette::blockOffset(Pathfinding::red - 1) - 1);
+	const bool shown = (Options::oxceShowAccuracyOnCrosshair == 1 && Options::battleUFOExtenderAccuracy) || Options::oxceShowAccuracyOnCrosshair == 2;
+	std::string text;
+	Uint8 colour = green;
+	if ((cursor == CT_AIM || cursor == CT_THROW) && shown && (cursor != CT_THROW || !Options::oxceDisableInfoOnThrowCursor))
+	{
+		BattleActionAttack attack = BattleActionAttack::GetBeforeShoot(*action);
+		int accuracy = BattleUnit::getFiringAccuracy(attack, _game->getMod());
+		int upperLimit, lowerLimit;
+		const int dropoff = weapon->calculateLimits(upperLimit, lowerLimit, _save->getDepth(), action->type);
+		if (distance > upperLimit) { accuracy -= (distance - upperLimit) * dropoff; colour = yellow; }
+		else if (distance < lowerLimit) { accuracy -= (lowerLimit - distance) * dropoff; colour = yellow; }
+		const int noSightPenalty = weapon->getNoLOSAccuracyPenalty(_game->getMod());
+		if (noSightPenalty != -1)
+		{
+			// (the line of sight looked for once a tile and a shooter, as the map keeps it)
+			if (tile->getPosition() != _isoNumberAt || action->actor != _isoNumberActor)
+			{
+				const BattleUnit *unit = tile->getUnit();
+				_isoNumberSight = unit && (unit->getVisible() || _save->getDebugMode()) ? _save->getTileEngine()->visible(action->actor, tile)
+					: _save->getTileEngine()->isTileInLOS(action, tile, true);
+				_isoNumberAt = tile->getPosition();
+				_isoNumberActor = action->actor;
+			}
+			if (!_isoNumberSight) { accuracy = accuracy * noSightPenalty / 100; colour = yellow; }
+		}
+		const bool outOfRange = action->type == BA_THROW ? weapon->isOutOfThrowRange(distanceSq, _save->getDepth()) : weapon->isOutOfRange(distanceSq);
+		if (accuracy <= 0 || outOfRange) { accuracy = 0; colour = red; }
+		text = std::to_string(accuracy) + "%";
+	}
+	else if ((cursor == CT_PSI || cursor == CT_WAYPOINT) && weapon->isOutOfRange(distanceSq))
+	{
+		text = "0%";
+		colour = red;
+	}
+	if (text.empty()) return;
+	Text number(44, 18, 0, 0);
+	number.setSmall();
+	number.setPalette(getPalette());
+	number.setHighContrast(true);
+	number.initText(_game->getMod()->getFont("FONT_BIG"), _game->getMod()->getFont("FONT_SMALL"), _game->getLanguage());
+	number.setColor(colour);
+	number.setText(text);
+	number.draw();
+	const double size = std::max(1, cursorSize);
+	const double overBox[3] = { selected.x * 16.0 + 8.0 * size, selected.y * 16.0 + 8.0 * size, level * 24.0 + 30.0 };
+	double screenX, screenY, depth;
+	if (!projectToScreen(overBox, screenX, screenY, depth)) return;
+	const int scale = std::max(1, (int)std::lround(_isoZoomTotal));
+	const int textWidth = std::min(44, number.getTextWidth()), textHeight = std::min(18, number.getTextHeight());
+	const int left = (int)std::lround(screenX) - textWidth * scale / 2, top = (int)std::lround(screenY) - textHeight * scale;
+	const SDL_Surface *drawn = number.getSurface();
+	for (int y = 0; y < textHeight; ++y)
+	{
+		for (int x = 0; x < textWidth; ++x)
+		{
+			const Uint8 pixel = ((const Uint8 *)drawn->pixels)[y * drawn->pitch + x];
+			if (!pixel) continue;
+			for (int down = 0; down < scale; ++down)
+			{
+				const int pixelY = top + y * scale + down;
+				if (pixelY < 0 || pixelY >= getHeight()) continue;
+				for (int across = 0; across < scale; ++across)
+				{
+					const int pixelX = left + x * scale + across;
+					if (pixelX >= 0 && pixelX < getWidth()) *getRaw(pixelX, pixelY) = pixel;
+				}
+			}
+		}
+	}
 }
 
 /**

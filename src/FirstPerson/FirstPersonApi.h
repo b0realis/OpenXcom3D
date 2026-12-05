@@ -419,6 +419,10 @@ void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &
 /// Setting "Obliteration": a blast destroyed an item lying on the floor (TileEngine::explode, before it is removed; `center`
 /// where it went off, voxels): a body (a corpse) bursts in 3D as a unit beyond its overkill does, away from the blast.
 void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type);
+/// Setting "Obliteration": a unit the squad saw burst into its pieces (in 3D, or 3DIso with its effects) cries no more as it
+/// falls (UnitDieBState::playDeathSound; a player, GitHub issue #284: "plaster a ratman to a farm wall as a fine paste,
+/// and he screams RIGHT after"). On the map, where it burns black as it falls, it cries as ever.
+bool deathCrySilenced(BattlescapeState *state, const BattleUnit *unit);
 /// Setting "Obliteration in UFO and TFTD": the damage type a hit goes by, an original game's explosion, laser or plasma
 /// with overkill (scratch holds the copy). See FirstPersonApi.cpp.
 const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch);
@@ -551,6 +555,7 @@ inline void unitStruck(BattlescapeState *, const BattleUnit *, int, int) { }
 inline void unitDamaged(BattlescapeState *, const BattleUnit *, int, int, int, int, int) { }
 inline void unitObliterated(BattlescapeState *, BattleUnit *, const Position &, const RuleDamageType *) { }
 inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *) { }
+inline bool deathCrySilenced(BattlescapeState *, const BattleUnit *) { return false; }
 inline const RuleDamageType *overkillDamageType(const Mod *, const RuleDamageType *type, RuleDamageType &) { return type; }
 inline float overKillShare(float armorShare) { return armorShare; }
 inline bool solidGroundBelow(const Mod *, const Tile *) { return false; }

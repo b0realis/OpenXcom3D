@@ -615,13 +615,13 @@ const float ReliefFineFrom = 0.3, ReliefFineTo = 0.7;     // ... nor where a pix
 const float ReliefAcrossHues = 1.0;                       // how much of a step between two colours of different hues counts
 const float ReliefLeastTurn = 1.5;                        // the faces' own light counts for at least this many shades (indoors and at night it is nearly flat)
 const float ReliefInShadow = 0.6;                         // how much of that is lost in the sun's shadow
-vec3 reliefTilt;             // the hit's face tilted by its drawing: what its normal gains along the face (zero: flat)
+vec3 reliefTilt = vec3(0.0); // the hit's face tilted by its drawing: what its normal gains along the face (zero: flat)
 // Where the hit's colour was taken from, left by mirroredColor and wallPaintColor for the relief's look at its neighbours
 // (calling those again for each neighbour made the program twice as slow, for every frame).
-ivec3 reliefMirroredFrom;    // a craft's mirror: the voxel (the world's) whose colour is shown
-int reliefMirroredPart, reliefMirrorAxis; // ... the part looked at there (-1: any), and the axis the mirror turns about
-int reliefPaintedBase, reliefPaintedTurn, reliefPaintedAxis; // a wall's paint: its donor's side picture, which way its columns run along the wall, and the wall's axis
-ivec2 reliefPaintedAt;       // ... and the column and row there
+ivec3 reliefMirroredFrom = ivec3(-1); // a craft's mirror: the voxel (the world's) whose colour is shown
+int reliefMirroredPart = -1, reliefMirrorAxis = 0; // ... the part looked at there (-1: any), and the axis the mirror turns about
+int reliefPaintedBase = 0, reliefPaintedTurn = 1, reliefPaintedAxis = 0; // a wall's paint: its donor's side picture, which way its columns run along the wall, and the wall's axis
+ivec2 reliefPaintedAt = ivec2(0); // ... and the column and row there
 #endif
 uniform float uUfoPulse[32], uUfoBreath, uUfoFaceShade[64], uUfoRoofedFaceShade[64];
 
@@ -1557,9 +1557,9 @@ uint mirroredColor(Hit hit, int hitTile, int axis, bool skinOnly, bool nextFrame
 
 // What wallPaintColor last painted from (setting "Liquid screens": a hidden face in a display's show across the room
 // ripples and mirrors where the show is, see shadeHit): the donor's model, whether a west wall, the column of its face.
-uint paintedDonor;
-bool paintedDonorWest;
-int paintedAlong;
+uint paintedDonor = 0u;
+bool paintedDonorWest = false;
+int paintedAlong = 0;
 
 /**
  * A liquid screen's show at a voxel (setting "Liquid screens"): a pixel its animation changes (mask plane 1 on its voxels
@@ -1926,6 +1926,7 @@ FaceLook faceLook(inout Hit hit, int hitTile, uint parts[4], uint nextParts[4], 
 		{
 			shownColor = wallColor;
 			look.sidePicture = false;
+			look.from = -1; // (no relief on it: what the relief would look at is the floor's, or a craft's mirror never looked into)
 		}
 	}
 	look.shown = shownColor;
@@ -2855,6 +2856,7 @@ ivec2 rayPixel;
 void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, out uint rayGlow, out vec3 rayFullColor)
 {
 	fullColorSet = false;
+	fullColor = vec3(0.0); // (kept and given back round a mirror's look before anything set it: never read unset)
 	// The block of pixels this ray colours (rows from the top), and its place on the image plane.
 	int blockColumn = rayPixel.x, blockRow = rayPixel.y;
 	int topRow = blockRow * uPixelSize, leftColumn = blockColumn * uPixelSize;

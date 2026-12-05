@@ -209,6 +209,9 @@ public:
 	static void blastReached(BattlescapeState *state, const Position &center, const std::map<Tile*, int> &tiles);
 	/// Setting "Obliteration": a unit beyond the game's overkill bursts in the 3D view (see FirstPerson::unitObliterated).
 	static void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type);
+	/// ...and was it seen to burst, in 3D or in 3DIso with its effects (no death cry then, see FirstPerson::deathCrySilenced)?
+	static bool burstSeen(BattlescapeState *state, const BattleUnit *unit);
+	std::unordered_set<const BattleUnit*> _burstSeen;
 	/// Setting "Obliteration": a body on the floor a blast destroyed bursts in the 3D view (see FirstPerson::itemBlasted).
 	static void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type);
 	/// A hit-log entry the game makes, kept for the Live command feed's hit log tab, the current turn's (see FirstPersonModeFeed.cpp).

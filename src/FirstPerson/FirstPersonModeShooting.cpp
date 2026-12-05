@@ -4336,7 +4336,16 @@ void FirstPersonMode::unitObliterated(BattlescapeState *state, BattleUnit *unit,
 		}
 		return;
 	}
-	view->obliterateUnit(unit, away, burn, burnsHot(type), !type->isDirect(), effects);
+	if (view->obliterateUnit(unit, away, burn, burnsHot(type), !type->isDirect(), effects)) mode->_burstSeen.insert(unit);
+}
+
+/**
+ * Setting "Obliteration": was this unit seen to burst into its pieces (see FirstPerson::deathCrySilenced)?
+ */
+bool FirstPersonMode::burstSeen(BattlescapeState *state, const BattleUnit *unit)
+{
+	const FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
+	return mode && unit && mode->_burstSeen.count(unit) != 0;
 }
 
 /**

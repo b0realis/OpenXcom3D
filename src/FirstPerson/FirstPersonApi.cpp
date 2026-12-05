@@ -1609,6 +1609,8 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoFlight", &fpsIsoFlight, 2, "STR_FPS_ISO_FLIGHT", category)); // (0 off, 1 quick, 2 smooth)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoShotCamera", &fpsIsoShotCamera, false, "STR_FPS_ISO_SHOT_CAMERA", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoWeather", &fpsIsoWeather, false, "STR_FPS_ISO_WEATHER", category));
+	// (3DIso's level changes and art switches gliding, or at once as on the map: a player, GitHub issue #281)
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoSmooth", &fpsIsoSmooth, true, "STR_FPS_ISO_SMOOTH", category));
 	// The isometric map as a command post's screens (see CommandFeed; the owner: "Live command feed - herein the iso mode
 	// is replaced with realistic combat dashboard"): the soldiers' helmet cameras in a row along the top, the map below as
 	// a drone's feed, black and white with static, and the tactical map beside it. Experimental, off by default.
@@ -2199,6 +2201,14 @@ void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost
 void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type)
 {
 	FirstPersonMode::unitObliterated(state, unit, relative, type);
+}
+
+/**
+ * Setting "Obliteration": does a unit that burst before the squad's eyes keep its death cry to itself (see FirstPersonApi.h)?
+ */
+bool deathCrySilenced(BattlescapeState *state, const BattleUnit *unit)
+{
+	return FirstPersonMode::burstSeen(state, unit);
 }
 
 /**

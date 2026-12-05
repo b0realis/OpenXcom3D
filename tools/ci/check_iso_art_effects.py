@@ -49,7 +49,7 @@ struct FirstPersonView {
     std::vector<Event> events; std::unordered_set<const BattleUnit*> hidden;
     bool getVisible()const{return visible;} int isoExtras()const{return extras;}
     void hideObliterated(const BattleUnit *unit){hidden.insert(unit);}
-    void obliterateUnit(BattleUnit *u,const float *v,int burn,bool hot,bool blast,bool effects){hideObliterated(u);events.push_back({u,nullptr,effects,hot,blast,burn,{v[0],v[1],v[2]}});}
+    bool obliterateUnit(BattleUnit *u,const float *v,int burn,bool hot,bool blast,bool effects){hideObliterated(u);events.push_back({u,nullptr,effects,hot,blast,burn,{v[0],v[1],v[2]}});return effects;}
     void obliterateBody(const BattleItem *i,const float *v,int burn,bool hot,bool blast,bool effects){events.push_back({nullptr,i,effects,hot,blast,burn,{v[0],v[1],v[2]}});}
 };
 struct Save { std::vector<BattleItem*> items; const std::vector<BattleItem*> *getItems(){return &items;} };
@@ -61,6 +61,7 @@ struct FirstPersonMode {
     Save *_save=nullptr; FirstPersonView *_view=nullptr,*_isoView=nullptr; bool active=false;
     bool _wants3D=false,_classicHud=false,_hudHidden=false,_hudClean=false,_flashlightOn=true,_sprintOn=false,_enPassantOn=false;
     int _pausedCheats=0,_doomFuses=0,_isoArt3D=-1,_isoArtSetting=-1;
+    std::unordered_set<const BattleUnit*> _burstSeen;
     bool _isoFree=false; double _isoTurnTarget=0,_isoTurnNow=0,_isoTiltTarget=0,_isoTiltNow=0,_isoZoomTarget=2,_isoVoxelShare=1;
     bool isActive()const{return active;}
     void setIsoFree(bool on){_isoFree=on;}
@@ -120,6 +121,7 @@ void effectsTest(){
     require(iso.events.size()==1 && iso.events[0].effects,"3DIso did not receive standing-unit obliteration");
     require(fps.hidden.count(&unit) && iso.hidden.count(&unit),"Switching views can redraw an obliterated unit");
     require(iso.events[0].burn==8 && iso.events[0].away[0]==-1 && iso.events[0].away[2]==0.25f,"Shot burn/direction changed");
+    require(mode._burstSeen.count(&unit)==1,"A burst seen in 3DIso still lets the unit cry as it falls (GitHub issue #284)");
     clear();unit.status=STATUS_UNCONSCIOUS;Tile tile;BattleItem a,b,carried,unrelated;
     a.tile=b.tile=&tile;a.unit=b.unit=carried.unit=&unit;save.items={&a,&b,&carried,&unrelated};hit.direct=false;hit.ResistType=DT_PLASMA;
     mode.unitObliterated(&state,&unit,{0,0,0},&hit);
@@ -132,9 +134,10 @@ void effectsTest(){
     clear();mode.active=true;
     mode.unitObliterated(&state,&unit,{0,4,0},&hit);
     require(fps.events.size()==1 && fps.events[0].effects && iso.events.empty(),"First-person effect duplicated or stopped");
-    clear();mode.active=false;iso.visible=false;
+    clear();mode.active=false;iso.visible=false;mode._burstSeen.clear();
     mode.unitObliterated(&state,&unit,{0,0,0},&hit);
     require(iso.events.empty() && fps.events.size()==1 && !fps.events[0].effects,"Hidden 3DIso spawned an effect");
+    require(mode._burstSeen.empty(),"A burst nobody saw silenced the unit's cry");
     clear();iso.visible=true;iso.extras=0;
     mode.unitObliterated(&state,&unit,{0,0,0},&hit);
     require(iso.events.empty() && !fps.events[0].effects,"3DIso effects Off was ignored");
