@@ -52,6 +52,7 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 - **Our craft:** the side the map hides painted as the mirror image of the side it shows, the Skyranger's and the Triton's noses carved to their art, the Skyranger's X straight on both flanks.
 - **Fixed:** mirrors show what the view shows (#271); the alien bases' entertainment panels line their rooms all round (#272); Escape always opens the menu; the Triton lands on sloped ground; no light dashes across our craft's hull; the release runs on older Linux (glibc 2.34).
 - **macOS:** launchers for UFO, TFTD, The X-Com Files and X-Piratez.
+- **Hot-fixed 2026-12-05:** a turned or tilted 3DIso holds still while the game follows a shot, and the *3DIso shot camera* keeps the shot in the middle; a round flying over the map's top level no longer darkens it for two frames.
 
 ## New in 1.16
 
