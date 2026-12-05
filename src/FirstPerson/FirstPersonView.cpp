@@ -1368,6 +1368,21 @@ void FirstPersonView::drawPass()
 	lock();
 	// The world: terrain, border and sky, ray by ray (fills the depth buffer).
 	{ PassTimer pass(passTimes, 0); castAllRays(); }
+	// 3DIso in our 3D art on the map's slant, under the map's night vision: the world's colours in the goggles' group, as the
+	// 3D view's screen wash puts them (see washBands), which this picture doesn't get: it showed the goggles' light without
+	// their colour, while turned it was green (a player, GitHub issue #278). On the CPU and from the card alike; the original
+	// art has them already (see isoShaded), and the map's black stays black. Before the units: they keep their colours, as on
+	// the map.
+	if (_iso && _isoVoxelShare > 0.0f && _map && _map->getNightVisionColor())
+	{
+		const Uint8 group = (Uint8)((_map->getNightVisionColor() - 1) << 4);
+		for (int y = 0; y < getHeight(); ++y)
+		{
+			Uint8 *row = getRaw(0, y);
+			for (int x = 0; x < getWidth(); ++x)
+				if (row[x] && row[x] != 15) row[x] = group | (row[x] & 15);
+		}
+	}
 	// What's in the world: first the units are checked for hits and kills (for their flinches
 	// and the hitmarker), then everything is drawn over the terrain as sprites, dots and lines.
 	// (No unit is on the screen yet, for the see-through smoke.)

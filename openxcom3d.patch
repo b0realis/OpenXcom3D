@@ -49569,10 +49569,10 @@ index 000000000..7ffcfc48c
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeCamera.cpp b/src/FirstPerson/FirstPersonModeCamera.cpp
 new file mode 100644
-index 000000000..1c752e655
+index 000000000..2a279eadc
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeCamera.cpp
-@@ -0,0 +1,1028 @@
+@@ -0,0 +1,1050 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -50485,19 +50485,41 @@ index 000000000..1c752e655
 + * standing on something tall under a ceiling, see TileEngine::getSightOriginVoxel), the view
 + * stays close to the game's own eye, only PressedEyeLower lower: lowered by the setting too, it
 + * sank onto what the soldier stands on, the view a slit between that and the ceiling (a player's
-+ * report on 1.03).
++ * report on 1.03). And the eye is never inside anything solid overhead: the game pushes its sight origin
++ * down under a floor only, so one standing on a step under a tile of solid rock without a floor part had
++ * it inside the rock, and the view was the rock's inside, dark red all round (a player's report, GitHub
++ * issue #279, XPiratez's catacombs): there the view sits PressedEyeLower under the rock's underside, as
++ * under a floor.
 + * @return The eye's height above the bottom of the map, in voxels.
 + */
 +double FirstPersonMode::eyeHeight(const BattleUnit *unit) const
 +{
 +	// The game's sight origin, and its height with no floor above (as the game works it out).
-+	const int sightZ = _save->getTileEngine()->getSightOriginVoxel(const_cast<BattleUnit*>(unit)).z;
-+	const int unpressedZ = unit->getPosition().z * Position::TileZ - unit->getTile()->getTerrainLevel()
-+		+ unit->getHeight() + unit->getFloatHeight() - 1 + (unit->isBigUnit() ? 1 : 0);
++	TileEngine *tileEngine = _save->getTileEngine();
++	const int sightZ = tileEngine->getSightOriginVoxel(const_cast<BattleUnit*>(unit)).z;
++	const Position position = unit->getPosition();
++	const int standZ = position.z * Position::TileZ - unit->getTile()->getTerrainLevel();
++	const int unpressedZ = standZ + unit->getHeight() + unit->getFloatHeight() - 1 + (unit->isBigUnit() ? 1 : 0);
 +	const bool pressedUnderFloor = unpressedZ > sightZ;
 +	const double loweredBy = pressedUnderFloor ? PressedEyeLower : std::clamp(Options::fpsEyeLower, 0, 6) * (unit->isKneeled() ? 0.5 : 1.0);
 +	// The middle of the sight origin's voxel (+ 0.5), lowered.
-+	return sightZ + 0.5 - loweredBy;
++	double eye = sightZ + 0.5 - loweredBy;
++	// Under what is overhead: where the voxel PressedEyeLower above the eye is solid terrain (in the middle of the soldier's
++	// tile, or of a big unit's four), the eye goes to the first free voxel below it, PressedEyeLower lower (units and the
++	// map's top don't count).
++	const int middle = unit->isBigUnit() ? 16 : 8;
++	auto solid = [&](int z)
++	{
++		const VoxelType type = tileEngine->voxelCheck(Position(position.x * 16 + middle, position.y * 16 + middle, z), const_cast<BattleUnit*>(unit), true);
++		return type >= V_FLOOR && type <= V_OBJECT;
++	};
++	int z = (int)std::floor(eye + PressedEyeLower);
++	if (solid(z))
++	{
++		while (z > standZ && solid(z)) --z;
++		eye = std::min(eye, z + 0.5 - PressedEyeLower);
++	}
++	return eye;
 +}
 +
 +/**
@@ -73259,10 +73281,10 @@ index 000000000..d43f8ffe8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..1d8197672
+index 000000000..b7e3c8f79
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2065 @@
+@@ -0,0 +1,2080 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -74633,6 +74655,21 @@ index 000000000..1d8197672
 +	lock();
 +	// The world: terrain, border and sky, ray by ray (fills the depth buffer).
 +	{ PassTimer pass(passTimes, 0); castAllRays(); }
++	// 3DIso in our 3D art on the map's slant, under the map's night vision: the world's colours in the goggles' group, as the
++	// 3D view's screen wash puts them (see washBands), which this picture doesn't get: it showed the goggles' light without
++	// their colour, while turned it was green (a player, GitHub issue #278). On the CPU and from the card alike; the original
++	// art has them already (see isoShaded), and the map's black stays black. Before the units: they keep their colours, as on
++	// the map.
++	if (_iso && _isoVoxelShare > 0.0f && _map && _map->getNightVisionColor())
++	{
++		const Uint8 group = (Uint8)((_map->getNightVisionColor() - 1) << 4);
++		for (int y = 0; y < getHeight(); ++y)
++		{
++			Uint8 *row = getRaw(0, y);
++			for (int x = 0; x < getWidth(); ++x)
++				if (row[x] && row[x] != 15) row[x] = group | (row[x] & 15);
++		}
++	}
 +	// What's in the world: first the units are checked for hits and kills (for their flinches
 +	// and the hitmarker), then everything is drawn over the terrain as sprites, dots and lines.
 +	// (No unit is on the screen yet, for the see-through smoke.)
@@ -105409,10 +105446,10 @@ index 000000000..9e90afa10
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelBodies.cpp b/src/FirstPerson/FirstPersonVoxelBodies.cpp
 new file mode 100644
-index 000000000..da9465882
+index 000000000..01353886f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelBodies.cpp
-@@ -0,0 +1,6980 @@
+@@ -0,0 +1,7018 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -111586,26 +111623,64 @@ index 000000000..da9465882
 +		std::vector<int> piece(GridCells, -1), stack;
 +		std::vector<int> sizes;
 +		const int reach = Joined;
-+		for (int start = 0; start < GridCells; ++start)
++		auto findPieces = [&]()
 +		{
-+			if (!owner[start] || piece[start] >= 0) continue;
-+			const int label = (int)sizes.size();
-+			sizes.push_back(0);
-+			piece[start] = label;
-+			stack.push_back(start);
-+			while (!stack.empty())
++			std::fill(piece.begin(), piece.end(), -1);
++			sizes.clear();
++			for (int start = 0; start < GridCells; ++start)
 +			{
-+				const int cell = stack.back();
-+				stack.pop_back();
-+				++sizes[label];
-+				const int up = cell % GridUp, along = (cell / GridUp) % GridAlong, across = cell / (GridUp * GridAlong);
-+				for (int a = std::max(0, across - reach); a <= std::min(GridAcross - 1, across + reach); ++a)
-+					for (int b = std::max(0, along - reach); b <= std::min(GridAlong - 1, along + reach); ++b)
-+						for (int c = std::max(0, up - reach); c <= std::min(GridUp - 1, up + reach); ++c)
-+						{
-+							const int other = cellIndex(a, b, c);
-+							if (owner[other] && piece[other] < 0) { piece[other] = label; stack.push_back(other); }
-+						}
++				if (!owner[start] || piece[start] >= 0) continue;
++				const int label = (int)sizes.size();
++				sizes.push_back(0);
++				piece[start] = label;
++				stack.push_back(start);
++				while (!stack.empty())
++				{
++					const int cell = stack.back();
++					stack.pop_back();
++					++sizes[label];
++					const int up = cell % GridUp, along = (cell / GridUp) % GridAlong, across = cell / (GridUp * GridAlong);
++					for (int a = std::max(0, across - reach); a <= std::min(GridAcross - 1, across + reach); ++a)
++						for (int b = std::max(0, along - reach); b <= std::min(GridAlong - 1, along + reach); ++b)
++							for (int c = std::max(0, up - reach); c <= std::min(GridUp - 1, up + reach); ++c)
++							{
++								const int other = cellIndex(a, b, c);
++								if (owner[other] && piece[other] < 0) { piece[other] = label; stack.push_back(other); }
++							}
++				}
++			}
++		};
++		findPieces();
++		// (Legs apart under the torso, a body drawn in parts with none of its legs in its biggest piece: they reach up
++		// to the torso above them, as the drawings show them meeting at the hips, and then are of it. A unit in the air
++		// is drawn with the legs the game gives it there, bent up from the floor (XPiratez's space suits, flying in
++		// orbit); its legs were carved a few cells under the torso's foot and went as a piece standing apart: a body
++		// on no legs, a player, GitHub issue #277. Each column of the legs reaches up through at most as many empty
++		// cells as the waist below looks across, and only to the torso. A body whose biggest piece has legs is made
++		// as before.)
++		if (sizes.size() > 1 && !beast && !routine.whole && !routine.big)
++		{
++			const int biggest = (int)(std::max_element(sizes.begin(), sizes.end()) - sizes.begin());
++			bool legsKept = false, legsApart = false;
++			for (int cell = 0; cell < GridCells; ++cell)
++				if (owner[cell] == VoxelUnitModel::Legs) (piece[cell] == biggest ? legsKept : legsApart) = true;
++			if (!legsKept && legsApart)
++			{
++				const int reachUp = 6 * VOXELSCALE; // (cells: three voxels, as the waist below looks)
++				bool reached = false;
++				for (int across = 0; across < GridAcross; ++across)
++					for (int along = 0; along < GridAlong; ++along)
++					{
++						int top = GridUp - 1;
++						while (top >= 0 && owner[cellIndex(across, along, top)] != VoxelUnitModel::Legs) --top;
++						if (top < 0) continue;
++						int above = top + 1;
++						while (above < GridUp && above - top <= reachUp && !owner[cellIndex(across, along, above)]) ++above;
++						if (above >= GridUp || above - top > reachUp || owner[cellIndex(across, along, above)] != VoxelUnitModel::Torso) continue;
++						for (int up = top + 1; up < above; ++up) owner[cellIndex(across, along, up)] = VoxelUnitModel::Legs;
++						reached = true;
++					}
++				if (reached) findPieces();
 +			}
 +		}
 +		if (sizes.size() > 1 && !beast) // (a long body is whole as drawn, see above)

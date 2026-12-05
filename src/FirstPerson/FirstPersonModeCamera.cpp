@@ -910,19 +910,41 @@ double FirstPersonMode::landingDip() const
  * standing on something tall under a ceiling, see TileEngine::getSightOriginVoxel), the view
  * stays close to the game's own eye, only PressedEyeLower lower: lowered by the setting too, it
  * sank onto what the soldier stands on, the view a slit between that and the ceiling (a player's
- * report on 1.03).
+ * report on 1.03). And the eye is never inside anything solid overhead: the game pushes its sight origin
+ * down under a floor only, so one standing on a step under a tile of solid rock without a floor part had
+ * it inside the rock, and the view was the rock's inside, dark red all round (a player's report, GitHub
+ * issue #279, XPiratez's catacombs): there the view sits PressedEyeLower under the rock's underside, as
+ * under a floor.
  * @return The eye's height above the bottom of the map, in voxels.
  */
 double FirstPersonMode::eyeHeight(const BattleUnit *unit) const
 {
 	// The game's sight origin, and its height with no floor above (as the game works it out).
-	const int sightZ = _save->getTileEngine()->getSightOriginVoxel(const_cast<BattleUnit*>(unit)).z;
-	const int unpressedZ = unit->getPosition().z * Position::TileZ - unit->getTile()->getTerrainLevel()
-		+ unit->getHeight() + unit->getFloatHeight() - 1 + (unit->isBigUnit() ? 1 : 0);
+	TileEngine *tileEngine = _save->getTileEngine();
+	const int sightZ = tileEngine->getSightOriginVoxel(const_cast<BattleUnit*>(unit)).z;
+	const Position position = unit->getPosition();
+	const int standZ = position.z * Position::TileZ - unit->getTile()->getTerrainLevel();
+	const int unpressedZ = standZ + unit->getHeight() + unit->getFloatHeight() - 1 + (unit->isBigUnit() ? 1 : 0);
 	const bool pressedUnderFloor = unpressedZ > sightZ;
 	const double loweredBy = pressedUnderFloor ? PressedEyeLower : std::clamp(Options::fpsEyeLower, 0, 6) * (unit->isKneeled() ? 0.5 : 1.0);
 	// The middle of the sight origin's voxel (+ 0.5), lowered.
-	return sightZ + 0.5 - loweredBy;
+	double eye = sightZ + 0.5 - loweredBy;
+	// Under what is overhead: where the voxel PressedEyeLower above the eye is solid terrain (in the middle of the soldier's
+	// tile, or of a big unit's four), the eye goes to the first free voxel below it, PressedEyeLower lower (units and the
+	// map's top don't count).
+	const int middle = unit->isBigUnit() ? 16 : 8;
+	auto solid = [&](int z)
+	{
+		const VoxelType type = tileEngine->voxelCheck(Position(position.x * 16 + middle, position.y * 16 + middle, z), const_cast<BattleUnit*>(unit), true);
+		return type >= V_FLOOR && type <= V_OBJECT;
+	};
+	int z = (int)std::floor(eye + PressedEyeLower);
+	if (solid(z))
+	{
+		while (z > standZ && solid(z)) --z;
+		eye = std::min(eye, z + 0.5 - PressedEyeLower);
+	}
+	return eye;
 }
 
 /**

@@ -6171,26 +6171,64 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		std::vector<int> piece(GridCells, -1), stack;
 		std::vector<int> sizes;
 		const int reach = Joined;
-		for (int start = 0; start < GridCells; ++start)
+		auto findPieces = [&]()
 		{
-			if (!owner[start] || piece[start] >= 0) continue;
-			const int label = (int)sizes.size();
-			sizes.push_back(0);
-			piece[start] = label;
-			stack.push_back(start);
-			while (!stack.empty())
+			std::fill(piece.begin(), piece.end(), -1);
+			sizes.clear();
+			for (int start = 0; start < GridCells; ++start)
 			{
-				const int cell = stack.back();
-				stack.pop_back();
-				++sizes[label];
-				const int up = cell % GridUp, along = (cell / GridUp) % GridAlong, across = cell / (GridUp * GridAlong);
-				for (int a = std::max(0, across - reach); a <= std::min(GridAcross - 1, across + reach); ++a)
-					for (int b = std::max(0, along - reach); b <= std::min(GridAlong - 1, along + reach); ++b)
-						for (int c = std::max(0, up - reach); c <= std::min(GridUp - 1, up + reach); ++c)
-						{
-							const int other = cellIndex(a, b, c);
-							if (owner[other] && piece[other] < 0) { piece[other] = label; stack.push_back(other); }
-						}
+				if (!owner[start] || piece[start] >= 0) continue;
+				const int label = (int)sizes.size();
+				sizes.push_back(0);
+				piece[start] = label;
+				stack.push_back(start);
+				while (!stack.empty())
+				{
+					const int cell = stack.back();
+					stack.pop_back();
+					++sizes[label];
+					const int up = cell % GridUp, along = (cell / GridUp) % GridAlong, across = cell / (GridUp * GridAlong);
+					for (int a = std::max(0, across - reach); a <= std::min(GridAcross - 1, across + reach); ++a)
+						for (int b = std::max(0, along - reach); b <= std::min(GridAlong - 1, along + reach); ++b)
+							for (int c = std::max(0, up - reach); c <= std::min(GridUp - 1, up + reach); ++c)
+							{
+								const int other = cellIndex(a, b, c);
+								if (owner[other] && piece[other] < 0) { piece[other] = label; stack.push_back(other); }
+							}
+				}
+			}
+		};
+		findPieces();
+		// (Legs apart under the torso, a body drawn in parts with none of its legs in its biggest piece: they reach up
+		// to the torso above them, as the drawings show them meeting at the hips, and then are of it. A unit in the air
+		// is drawn with the legs the game gives it there, bent up from the floor (XPiratez's space suits, flying in
+		// orbit); its legs were carved a few cells under the torso's foot and went as a piece standing apart: a body
+		// on no legs, a player, GitHub issue #277. Each column of the legs reaches up through at most as many empty
+		// cells as the waist below looks across, and only to the torso. A body whose biggest piece has legs is made
+		// as before.)
+		if (sizes.size() > 1 && !beast && !routine.whole && !routine.big)
+		{
+			const int biggest = (int)(std::max_element(sizes.begin(), sizes.end()) - sizes.begin());
+			bool legsKept = false, legsApart = false;
+			for (int cell = 0; cell < GridCells; ++cell)
+				if (owner[cell] == VoxelUnitModel::Legs) (piece[cell] == biggest ? legsKept : legsApart) = true;
+			if (!legsKept && legsApart)
+			{
+				const int reachUp = 6 * VOXELSCALE; // (cells: three voxels, as the waist below looks)
+				bool reached = false;
+				for (int across = 0; across < GridAcross; ++across)
+					for (int along = 0; along < GridAlong; ++along)
+					{
+						int top = GridUp - 1;
+						while (top >= 0 && owner[cellIndex(across, along, top)] != VoxelUnitModel::Legs) --top;
+						if (top < 0) continue;
+						int above = top + 1;
+						while (above < GridUp && above - top <= reachUp && !owner[cellIndex(across, along, above)]) ++above;
+						if (above >= GridUp || above - top > reachUp || owner[cellIndex(across, along, above)] != VoxelUnitModel::Torso) continue;
+						for (int up = top + 1; up < above; ++up) owner[cellIndex(across, along, up)] = VoxelUnitModel::Legs;
+						reached = true;
+					}
+				if (reached) findPieces();
 			}
 		}
 		if (sizes.size() > 1 && !beast) // (a long body is whole as drawn, see above)

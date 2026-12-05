@@ -1137,6 +1137,12 @@ What `FirstPersonView` draws:
 
 ## 11. Version history
 
+### 1.18 (not released)
+
+- **No more blind spot under rock** (a player, GitHub issue #279, XPiratez's catacombs: "unit standing is blinded on that spot"): a soldier on a step under a tile of solid rock saw the rock's inside, dark red all round. The game lowers its own line of sight under a floor above, but not under a tile that is all rock without a floor part, so its eye was inside the rock and the 3D view's with it. Now the 3D eye never sits inside anything solid overhead: it goes under the rock's underside, a voxel lower, as under a floor. Anywhere else the eye is where it was.
+- **3DIso's night vision green at the map's own angle too** (a player, GitHub issue #278: "night vision instead shows as fullbright UNLESS you rotate the map"): in 3D art, with *3DIso resolution* Map, or without *True colour*, or on the CPU, night vision lit the picture at the map's angle without its colour, and turned it was green. The picture's colours now go into the goggles' colour group there too, as the 3D view does. Units keep their colours (*Futuristic night vision*), the map's black stays black, and the original art is unchanged (it had them already).
+- **Voxel units in the air keep their legs** (a player, GitHub issue #277: XPiratez's space suits, peasants and others floating in orbit had no legs): a unit in the air is drawn with the game's float legs, bent up and a little lower, and as cubes they ended a few cells under the body and were dropped as a piece standing apart. Now legs that stand apart from the body reach up to it, as the drawings show them meeting at the hips. Only a body that would otherwise have no legs changes; every other body is built exactly as before.
+
 ### 1.17 (2026-12-04)
 
 Hot-fixed 2026-12-05 (the first entry, folded into the release):
