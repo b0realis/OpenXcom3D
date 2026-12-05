@@ -4390,7 +4390,21 @@ void FirstPersonMode::updateIsoView()
 				if (std::abs(wanted - shotCamera.pan[axis]) < 0.05) shotCamera.pan[axis] = wanted;
 			}
 			if (shotCamera.phase == 3 && shotCamera.pan[0] == 0.0 && shotCamera.pan[1] == 0.0 && std::abs(_isoZoom - _isoZoomTarget) < 1e-3) shotCamera.phase = 0;
-			_isoView->setIsoShift(target[0] - _isoShown[0] + shake[0] + shotCamera.pan[0], target[1] - _isoShown[1] + shake[1] + shotCamera.pan[1]);
+			// (in whole pixels of the picture, as the map scrolls in its own: between them every pixel would change, each voxel's
+			// edges falling elsewhere, and the picture shimmer as it moves; so it only ever stops a whole number of its pixels
+			// from any other frame, the map's own offset being whole too. An OXCE programmer, trying 3DIso: "scrolling ... pixel
+			// are not stable, maybe better ... you can only jump by whole pixels". Turned, the camera does the same in its own
+			// directions: see FirstPersonView::setIsoCamera.)
+			// (OXC3D_ISO3D_SUBPIXEL=1 compares: the glide between them as before)
+			static const bool subPixel = getenv("OXC3D_ISO3D_SUBPIXEL") != nullptr;
+			const double grid = _isoView->isoRayGrid();
+			double shift[2];
+			for (int axis = 0; axis < 2; ++axis)
+			{
+				const double moved = shake[axis] + shotCamera.pan[axis] - _isoShown[axis];
+				shift[axis] = target[axis] + (subPixel ? moved : std::round(moved * grid) / grid);
+			}
+			_isoView->setIsoShift(shift[0], shift[1]);
 		}
 		// Extra "turn": [ and ] turn 3DIso a quarter about the view's middle, Shift+[ and Shift+] tilt it 15 degrees flatter or
 		// steeper (from 10 to 80 degrees down), smoothly; drawn in 3D (see FirstPersonView::setIsoTurn).

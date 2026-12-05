@@ -195,7 +195,8 @@ struct Hit
 	int glassAxis;
 };
 
-float dither(int x, int y) { return Bayer[(y & 3) * 4 + (x & 3)]; }
+uniform ivec2 uDitherShift; // where the pattern starts (3DIso: carried along with the picture as it scrolls, see FirstPersonView::setIsoCamera)
+float dither(int x, int y) { return Bayer[((y + uDitherShift.y) & 3) * 4 + ((x + uDitherShift.x) & 3)]; }
 
 float ghostOpacity(float span)
 {
@@ -3555,7 +3556,8 @@ layout(location = 2) out uint outGlow;  // the glow (1, 3), 16 where something s
 layout(location = 3) out uvec4 outNotes; // the unit veil left, own colours | smoke veil << 1, and for the pointer: 1 + the last solid sprite's number, 1 + the last pile's
 
 const float Bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-float dither(int x, int y) { return Bayer[(y & 3) * 4 + (x & 3)] / 16.0; }
+uniform ivec2 uDitherShift; // where the pattern starts (3DIso: carried along with the picture, see FirstPersonView::setIsoCamera)
+float dither(int x, int y) { return Bayer[((y + uDitherShift.y) & 3) * 4 + ((x + uDitherShift.x) & 3)] / 16.0; }
 uint shadeColor(uint color, int shade)
 {
 	if (shade <= 0) return color;
@@ -4010,7 +4012,8 @@ layout(location = 0) out uint outColor;
 layout(location = 1) out uint outGlow;
 
 const float Bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-float dither(int x, int y) { return Bayer[(y & 3) * 4 + (x & 3)] / 16.0; }
+uniform ivec2 uDitherShift; // where the pattern starts (3DIso: carried along with the picture, see FirstPersonView::setIsoCamera)
+float dither(int x, int y) { return Bayer[((y + uDitherShift.y) & 3) * 4 + ((x + uDitherShift.x) & 3)] / 16.0; }
 float luminanceOf(vec3 rgb) { return rgb.r * 0.3 + rgb.g * 0.59 + rgb.b * 0.11; }
 
 void main()
@@ -4073,7 +4076,8 @@ uniform float uVignette, uControlHaze;
 layout(location = 0) out uint outColor;
 
 const float Bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-float dither(int x, int y) { return Bayer[(y & 3) * 4 + (x & 3)] / 16.0; }
+uniform ivec2 uDitherShift; // where the pattern starts (3DIso: carried along with the picture, see FirstPersonView::setIsoCamera)
+float dither(int x, int y) { return Bayer[((y + uDitherShift.y) & 3) * 4 + ((x + uDitherShift.x) & 3)] / 16.0; }
 uint tinted(int row, uint color) { return texelFetch(uTints, ivec2(int(color), row), 0).r; }
 
 void main()
@@ -4132,7 +4136,8 @@ uniform ivec2 uViewSize;
 layout(location = 0) out vec4 outPixel;
 
 const float Bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-float dither(int x, int y) { return Bayer[(y & 3) * 4 + (x & 3)] / 16.0; }
+uniform ivec2 uDitherShift; // where the pattern starts (3DIso: carried along with the picture, see FirstPersonView::setIsoCamera)
+float dither(int x, int y) { return Bayer[((y + uDitherShift.y) & 3) * 4 + ((x + uDitherShift.x) & 3)] / 16.0; }
 vec3 paletteColor(uint color) { return texelFetch(uPalette, ivec2(int(color), 0), 0).rgb; }
 
 void main()

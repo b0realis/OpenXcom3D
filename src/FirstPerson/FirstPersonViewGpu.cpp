@@ -617,6 +617,8 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 			for (int axis = 0; axis < 3; ++axis) frame.orthoCentre[axis] = (float)(view._eye[axis] + view._forward[axis] * ahead / (axis == 2 ? ZScale : 1.0));
 		}
 	}
+	// (3DIso: the dither pattern carried along with the picture, see FirstPersonView::setIsoCamera)
+	for (int axis = 0; axis < 2; ++axis) frame.ditherShift[axis] = view._iso || view._isoTurned ? view._isoDitherShift[axis] : 0;
 	if (view._iso || view._isoTurned)
 	{
 		frame.clipTop = view._isoTop;

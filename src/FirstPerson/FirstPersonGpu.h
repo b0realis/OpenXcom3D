@@ -107,6 +107,7 @@ public:
 		float eyeAxis[2], eyeFocal;               // an eye's picture (VR), off centre: where its view axis meets it, in pixels, and its pixels per unit of the image plane (0: the view's own, by the half plane)
 		float fovea[2];                           // setting "VR foveation", an eye's picture only: full detail out to [0] of its half width from the view axis, a ray for 2 x 2 pixels to [1], for 4 x 4 beyond; [0] 0: off
 		int width, height, pixelSize;             // the view in pixels, and how many pixels a ray colours each way
+		int ditherShift[2] = { 0, 0 };            // where the dither pattern starts, in rays (3DIso: carried along as it scrolls, see DitherShift)
 		int goggles = 0;                          // night vision's colour group + 1 (0: off): the world's colours are the goggles' (see FirstPersonView::updateColors)
 		float rayScale = 1.0f;                    // setting "Render scale": the blocks a ray colours each way (1: a ray a block; 2: a quarter of the rays), magnified on the card
 		float ghostScale;                         // setting "Ghost opacity" (see renderRows)
@@ -234,6 +235,7 @@ public:
 		float eyeZ, focal;             // the eye's height, in voxels; the focal length, in pixels
 		float axis[2];                 // where the view axis meets the picture, in pixels (its middle; an eye's picture in VR is off centre)
 		int width = 0, height = 0;     // the view, in pixels
+		int ditherShift[2] = { 0, 0 }; // where the dither pattern starts, in pixels (3DIso: carried along as it scrolls, see DitherShift)
 		const Uint8 *seeThrough = nullptr; // a colour over another, by level: FirstPersonView::_seeThroughTables
 		Uint32 paletteHash = 0;        // the palette they, and the two below, were made for (sent again when it changes)
 		// The bloom after them (FirstPersonView::drawLightHalos).
@@ -267,6 +269,7 @@ public:
 	struct Present
 	{
 		int width = 0, height = 0;     // the view, in pixels
+		int ditherShift[2] = { 0, 0 }; // where the dither pattern starts, in pixels (3DIso: carried along as it scrolls, see DitherShift)
 		const Uint8 *overlay = nullptr; // what the CPU drew last, over an empty picture: palette colours, 0 where nothing; rows from the top
 		int overlayPitch = 0;          // ... bytes from one row to the next
 		Uint8 background = 0;          // palette colour for empty world pixels (3DIso); 0: keep the usual picture

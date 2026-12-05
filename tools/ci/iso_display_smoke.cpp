@@ -467,7 +467,9 @@ static void checkObliterationParticles(FirstPersonView &view)
 	Pieces pieces;
 	for (float x : { 7.0f, 8.0f, 9.0f }) pieces.push_back({ { x, 8.0f, 12.0f }, 64 });
 	const float middle[3] = { 8, 8, 12 }, away[3] = { 1, 0, 0.25f };
-	view.setIsoScale(320, 180, (double)view.getWidth() / 320);
+	// (zoomed in: at 0.4 view pixels a map pixel a chunk is under a pixel, and shows or not as the camera, which moves in
+	// whole pixels, puts the pixels' middles)
+	view.setIsoScale(320, 180, (double)view.getWidth() / 320 * 4.0);
 	for (bool art : { false, true })
 		for (double turn : { 0.0, 90.0, 180.0, 270.0, 37.0 })
 			for (double tilt : { 0.0, -15.0, 25.0 })

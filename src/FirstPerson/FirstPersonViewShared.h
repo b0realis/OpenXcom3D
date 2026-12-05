@@ -57,6 +57,10 @@
 namespace OpenXcom
 {
 
+/// Where the dither pattern (see dither) starts on the picture being drawn: 0, 0, but for 3DIso's, which carries it along
+/// as the picture scrolls, so its pixels keep their pattern (see FirstPersonView::draw). One picture is drawn at a time.
+extern int DitherShift[2];
+
 namespace
 {
 
@@ -704,7 +708,7 @@ const float Bayer[4][4] = {
  * The dithering threshold (0 .. 15/16) for a pixel: something covering a fraction f of the
  * screen is drawn on the pixels where dither(x, y) < f.
  */
-inline float dither(int x, int y) { return Bayer[y & 3][x & 3]; }
+inline float dither(int x, int y) { return Bayer[(y + DitherShift[1]) & 3][(x + DitherShift[0]) & 3]; }
 /**
  * Darkens a palette colour within its 16-colour group, like the game's StandardShade (each
  * group runs from bright to dark): anything that would spill into the next group becomes black.

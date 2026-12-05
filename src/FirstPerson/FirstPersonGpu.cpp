@@ -1849,6 +1849,7 @@ void FirstPersonGpu::State::setScene(const Frame &frame)
 	Gl::Uniform2f(location("uFovea"), foveaNow ? frame.fovea[0] : 0.0f, foveaNow ? frame.fovea[1] : 0.0f);
 	Gl::Uniform1i(location("uFoveaCoarse"), 0); // (castFoveaLayers sets it for each of its goes)
 	Gl::Uniform2i(location("uViewSize"), frame.width, frame.height);
+	Gl::Uniform2i(location("uDitherShift"), frame.ditherShift[0], frame.ditherShift[1]);
 	Gl::Uniform1i(location("uPixelSize"), frame.pixelSize);
 	Gl::Uniform1i(location("uGoggles"), frame.goggles);
 	Gl::Uniform1f(location("uGhostScale"), frame.ghostScale);
@@ -3129,6 +3130,7 @@ bool FirstPersonGpu::State::drawGlow(const Effects &effects, const EffectTargets
 	Gl::Viewport(0, 0, effects.width, effects.height);
 	Gl::UseProgram(glowPrograms[2]);
 	Gl::Uniform1f(Gl::GetUniformLocation(glowPrograms[2], "uGain"), effects.glowGain);
+	Gl::Uniform2i(Gl::GetUniformLocation(glowPrograms[2], "uDitherShift"), effects.ditherShift[0], effects.ditherShift[1]);
 	drawOver(2);
 	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
 	brightened = &glow;
@@ -3213,6 +3215,7 @@ bool FirstPersonGpu::State::drawWash(const Effects &effects, Gl::UInt colorTextu
 	Gl::UseProgram(washProgram);
 	auto at = [&](const char *name) { return Gl::GetUniformLocation(washProgram, name); };
 	Gl::Uniform2i(at("uViewSize"), effects.width, effects.height);
+	Gl::Uniform2i(at("uDitherShift"), effects.ditherShift[0], effects.ditherShift[1]);
 	Gl::Uniform1i(at("uNightVision"), effects.nightVision);
 	Gl::Uniform1i(at("uOwnColours"), effects.ownColours ? 1 : 0);
 	Gl::Uniform1f(at("uTintAmount"), effects.tintAmount);
@@ -3345,6 +3348,7 @@ bool FirstPersonGpu::State::present(const Present &frame)
 	Gl::Uniform1i(Gl::GetUniformLocation(presentProgram, "uBackground"), frame.background);
 	Gl::Uniform1f(Gl::GetUniformLocation(presentProgram, "uFlameGlow"), frame.flameTint ? frame.flameGlow : 0.0f);
 	Gl::Uniform2i(Gl::GetUniformLocation(presentProgram, "uViewSize"), frame.width, frame.height);
+	Gl::Uniform2i(Gl::GetUniformLocation(presentProgram, "uDitherShift"), frame.ditherShift[0], frame.ditherShift[1]);
 	drawOver(1);
 	if (frame.pixels)
 	{
@@ -3894,6 +3898,7 @@ bool FirstPersonGpu::State::drawEffects(const Effects &effects, const Output &ou
 	Gl::Uniform1f(location("uFocal"), effects.focal);
 	Gl::Uniform2f(location("uAxis"), effects.axis[0], effects.axis[1]);
 	Gl::Uniform2i(location("uViewSize"), effects.width, effects.height);
+	Gl::Uniform2i(location("uDitherShift"), effects.ditherShift[0], effects.ditherShift[1]);
 	Gl::Uniform2i(location("uBinGrid"), effects.binColumns, effects.binRows);
 	Gl::Uniform1i(location("uPixelSize"), rayPixelSize);
 	const int primitives = effects.primCount;

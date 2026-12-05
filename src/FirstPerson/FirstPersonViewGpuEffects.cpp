@@ -641,6 +641,7 @@ bool FirstPersonView::gpuDrawEffects()
 	const int bin = FirstPersonGpu::Effects::Bin;
 	effects.width = width;
 	effects.height = height;
+	for (int axis = 0; axis < 2; ++axis) effects.ditherShift[axis] = _iso || _isoTurned ? _isoViewDitherShift[axis] : 0; // (3DIso: see setIsoCamera)
 	effects.primCount = (int)list.boxes.size();
 	effects.prims.insert(effects.prims.end(), list.outlines.begin(), list.outlines.end()); // (the outlined pictures' records after the primitives)
 	effects.binColumns = (width + bin - 1) / bin;
@@ -923,6 +924,7 @@ void FirstPersonView::gpuPresent(Uint8 background)
 	FirstPersonGpu::Present frame;
 	frame.width = width;
 	frame.height = height;
+	for (int axis = 0; axis < 2; ++axis) frame.ditherShift[axis] = _iso || _isoTurned ? _isoViewDitherShift[axis] : 0; // (3DIso: see setIsoCamera)
 	frame.full = true;
 	frame.background = background;
 	frame.shafts = _hasLightShafts;

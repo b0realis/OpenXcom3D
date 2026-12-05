@@ -519,6 +519,14 @@ public:
 		_isoMapSize[0] = mapWidth; _isoMapSize[1] = mapHeight; _isoZoomTotal = zoom;
 		_uiScale = std::max(1.0, getWidth() / (double)std::max(1, mapWidth));
 	}
+	/// 3DIso: the picture's own pixels (its rays) to a pixel of the map's canvas, each way: the zoom, and at the display's
+	/// resolution the card's "Render scale" (see FirstPersonViewGpuAccess::fillFrame's rayScale). The picture moves in
+	/// whole ones of these, so its pixels stay as they are while it scrolls.
+	double isoRayGrid() const
+	{
+		const bool scaled = _gpuCastRays && (_isoExtras & IsoExtraDisplay);
+		return std::max(1e-6, _isoZoomTotal * (scaled ? renderScalePercent() / 100.0 : 1.0));
+	}
 	/// 3DIso: a view pixel's middle on the map's canvas (fractional), and back.
 	double isoMapX(double viewX) const { return isoMapWidth() / 2.0 + _isoShift[0] + (viewX + 0.5 - getWidth() / 2.0) / _isoZoomTotal; }
 	double isoMapY(double viewY) const { return isoMapHeight() / 2.0 + _isoShift[1] + (viewY + 0.5 - getHeight() / 2.0) / _isoZoomTotal; }
@@ -892,6 +900,8 @@ private:
 	bool _isoVoxelArt = false;                          // ...in our 3D art, on some pixels at least (see setIsoVoxelArt)
 	float _isoVoxelShare = 0.0f;                       // ...on what share of them (see setIsoVoxelShare)
 	double _isoShift[2] = { 0.0, 0.0 };                 // ...scrolled smoothly (see setIsoShift)
+	int _isoDitherShift[2] = { 0, 0 };                  // ...the dither pattern's start, carried along as it scrolls (see setIsoCamera, DitherShift): in its rays
+	int _isoViewDitherShift[2] = { 0, 0 };              // ...and in the view's pixels (the same but with the card's "Render scale")
 	int _isoCursor[3] = { -1, -1, -1 };                 // ...the map's cursor's tile, drawn as a box in 3D (-1: none)
 	float _flightShown3D = 1.0f;                        // ...the share of pixels showing the 3D picture
 	float _flightUnknownDark = 0.0f;                    // ...the share of unexplored tiles black (see setFlightUnknownDark)

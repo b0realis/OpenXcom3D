@@ -31428,10 +31428,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..d627de626
+index 000000000..b2d58cf14
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,4427 @@
+@@ -0,0 +1,4432 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -33283,6 +33283,7 @@ index 000000000..d627de626
 +	Gl::Uniform2f(location("uFovea"), foveaNow ? frame.fovea[0] : 0.0f, foveaNow ? frame.fovea[1] : 0.0f);
 +	Gl::Uniform1i(location("uFoveaCoarse"), 0); // (castFoveaLayers sets it for each of its goes)
 +	Gl::Uniform2i(location("uViewSize"), frame.width, frame.height);
++	Gl::Uniform2i(location("uDitherShift"), frame.ditherShift[0], frame.ditherShift[1]);
 +	Gl::Uniform1i(location("uPixelSize"), frame.pixelSize);
 +	Gl::Uniform1i(location("uGoggles"), frame.goggles);
 +	Gl::Uniform1f(location("uGhostScale"), frame.ghostScale);
@@ -34563,6 +34564,7 @@ index 000000000..d627de626
 +	Gl::Viewport(0, 0, effects.width, effects.height);
 +	Gl::UseProgram(glowPrograms[2]);
 +	Gl::Uniform1f(Gl::GetUniformLocation(glowPrograms[2], "uGain"), effects.glowGain);
++	Gl::Uniform2i(Gl::GetUniformLocation(glowPrograms[2], "uDitherShift"), effects.ditherShift[0], effects.ditherShift[1]);
 +	drawOver(2);
 +	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
 +	brightened = &glow;
@@ -34647,6 +34649,7 @@ index 000000000..d627de626
 +	Gl::UseProgram(washProgram);
 +	auto at = [&](const char *name) { return Gl::GetUniformLocation(washProgram, name); };
 +	Gl::Uniform2i(at("uViewSize"), effects.width, effects.height);
++	Gl::Uniform2i(at("uDitherShift"), effects.ditherShift[0], effects.ditherShift[1]);
 +	Gl::Uniform1i(at("uNightVision"), effects.nightVision);
 +	Gl::Uniform1i(at("uOwnColours"), effects.ownColours ? 1 : 0);
 +	Gl::Uniform1f(at("uTintAmount"), effects.tintAmount);
@@ -34779,6 +34782,7 @@ index 000000000..d627de626
 +	Gl::Uniform1i(Gl::GetUniformLocation(presentProgram, "uBackground"), frame.background);
 +	Gl::Uniform1f(Gl::GetUniformLocation(presentProgram, "uFlameGlow"), frame.flameTint ? frame.flameGlow : 0.0f);
 +	Gl::Uniform2i(Gl::GetUniformLocation(presentProgram, "uViewSize"), frame.width, frame.height);
++	Gl::Uniform2i(Gl::GetUniformLocation(presentProgram, "uDitherShift"), frame.ditherShift[0], frame.ditherShift[1]);
 +	drawOver(1);
 +	if (frame.pixels)
 +	{
@@ -35328,6 +35332,7 @@ index 000000000..d627de626
 +	Gl::Uniform1f(location("uFocal"), effects.focal);
 +	Gl::Uniform2f(location("uAxis"), effects.axis[0], effects.axis[1]);
 +	Gl::Uniform2i(location("uViewSize"), effects.width, effects.height);
++	Gl::Uniform2i(location("uDitherShift"), effects.ditherShift[0], effects.ditherShift[1]);
 +	Gl::Uniform2i(location("uBinGrid"), effects.binColumns, effects.binRows);
 +	Gl::Uniform1i(location("uPixelSize"), rayPixelSize);
 +	const int primitives = effects.primCount;
@@ -35861,10 +35866,10 @@ index 000000000..d627de626
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..9ec59c40d
+index 000000000..dcffd85a4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
-@@ -0,0 +1,373 @@
+@@ -0,0 +1,376 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -35974,6 +35979,7 @@ index 000000000..9ec59c40d
 +		float eyeAxis[2], eyeFocal;               // an eye's picture (VR), off centre: where its view axis meets it, in pixels, and its pixels per unit of the image plane (0: the view's own, by the half plane)
 +		float fovea[2];                           // setting "VR foveation", an eye's picture only: full detail out to [0] of its half width from the view axis, a ray for 2 x 2 pixels to [1], for 4 x 4 beyond; [0] 0: off
 +		int width, height, pixelSize;             // the view in pixels, and how many pixels a ray colours each way
++		int ditherShift[2] = { 0, 0 };            // where the dither pattern starts, in rays (3DIso: carried along as it scrolls, see DitherShift)
 +		int goggles = 0;                          // night vision's colour group + 1 (0: off): the world's colours are the goggles' (see FirstPersonView::updateColors)
 +		float rayScale = 1.0f;                    // setting "Render scale": the blocks a ray colours each way (1: a ray a block; 2: a quarter of the rays), magnified on the card
 +		float ghostScale;                         // setting "Ghost opacity" (see renderRows)
@@ -36101,6 +36107,7 @@ index 000000000..9ec59c40d
 +		float eyeZ, focal;             // the eye's height, in voxels; the focal length, in pixels
 +		float axis[2];                 // where the view axis meets the picture, in pixels (its middle; an eye's picture in VR is off centre)
 +		int width = 0, height = 0;     // the view, in pixels
++		int ditherShift[2] = { 0, 0 }; // where the dither pattern starts, in pixels (3DIso: carried along as it scrolls, see DitherShift)
 +		const Uint8 *seeThrough = nullptr; // a colour over another, by level: FirstPersonView::_seeThroughTables
 +		Uint32 paletteHash = 0;        // the palette they, and the two below, were made for (sent again when it changes)
 +		// The bloom after them (FirstPersonView::drawLightHalos).
@@ -36134,6 +36141,7 @@ index 000000000..9ec59c40d
 +	struct Present
 +	{
 +		int width = 0, height = 0;     // the view, in pixels
++		int ditherShift[2] = { 0, 0 }; // where the dither pattern starts, in pixels (3DIso: carried along as it scrolls, see DitherShift)
 +		const Uint8 *overlay = nullptr; // what the CPU drew last, over an empty picture: palette colours, 0 where nothing; rows from the top
 +		int overlayPitch = 0;          // ... bytes from one row to the next
 +		Uint8 background = 0;          // palette colour for empty world pixels (3DIso); 0: keep the usual picture
@@ -36452,10 +36460,10 @@ index 000000000..82e9da00f
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..36ee0b762
+index 000000000..26491b4d1
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4255 @@
+@@ -0,0 +1,4260 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -36653,7 +36661,8 @@ index 000000000..36ee0b762
 +	int glassAxis;
 +};
 +
-+float dither(int x, int y) { return Bayer[(y & 3) * 4 + (x & 3)]; }
++uniform ivec2 uDitherShift; // where the pattern starts (3DIso: carried along with the picture as it scrolls, see FirstPersonView::setIsoCamera)
++float dither(int x, int y) { return Bayer[((y + uDitherShift.y) & 3) * 4 + ((x + uDitherShift.x) & 3)]; }
 +
 +float ghostOpacity(float span)
 +{
@@ -40013,7 +40022,8 @@ index 000000000..36ee0b762
 +layout(location = 3) out uvec4 outNotes; // the unit veil left, own colours | smoke veil << 1, and for the pointer: 1 + the last solid sprite's number, 1 + the last pile's
 +
 +const float Bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-+float dither(int x, int y) { return Bayer[(y & 3) * 4 + (x & 3)] / 16.0; }
++uniform ivec2 uDitherShift; // where the pattern starts (3DIso: carried along with the picture, see FirstPersonView::setIsoCamera)
++float dither(int x, int y) { return Bayer[((y + uDitherShift.y) & 3) * 4 + ((x + uDitherShift.x) & 3)] / 16.0; }
 +uint shadeColor(uint color, int shade)
 +{
 +	if (shade <= 0) return color;
@@ -40468,7 +40478,8 @@ index 000000000..36ee0b762
 +layout(location = 1) out uint outGlow;
 +
 +const float Bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-+float dither(int x, int y) { return Bayer[(y & 3) * 4 + (x & 3)] / 16.0; }
++uniform ivec2 uDitherShift; // where the pattern starts (3DIso: carried along with the picture, see FirstPersonView::setIsoCamera)
++float dither(int x, int y) { return Bayer[((y + uDitherShift.y) & 3) * 4 + ((x + uDitherShift.x) & 3)] / 16.0; }
 +float luminanceOf(vec3 rgb) { return rgb.r * 0.3 + rgb.g * 0.59 + rgb.b * 0.11; }
 +
 +void main()
@@ -40531,7 +40542,8 @@ index 000000000..36ee0b762
 +layout(location = 0) out uint outColor;
 +
 +const float Bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-+float dither(int x, int y) { return Bayer[(y & 3) * 4 + (x & 3)] / 16.0; }
++uniform ivec2 uDitherShift; // where the pattern starts (3DIso: carried along with the picture, see FirstPersonView::setIsoCamera)
++float dither(int x, int y) { return Bayer[((y + uDitherShift.y) & 3) * 4 + ((x + uDitherShift.x) & 3)] / 16.0; }
 +uint tinted(int row, uint color) { return texelFetch(uTints, ivec2(int(color), row), 0).r; }
 +
 +void main()
@@ -40590,7 +40602,8 @@ index 000000000..36ee0b762
 +layout(location = 0) out vec4 outPixel;
 +
 +const float Bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-+float dither(int x, int y) { return Bayer[(y & 3) * 4 + (x & 3)] / 16.0; }
++uniform ivec2 uDitherShift; // where the pattern starts (3DIso: carried along with the picture, see FirstPersonView::setIsoCamera)
++float dither(int x, int y) { return Bayer[((y + uDitherShift.y) & 3) * 4 + ((x + uDitherShift.x) & 3)] / 16.0; }
 +vec3 paletteColor(uint color) { return texelFetch(uPalette, ivec2(int(color), 0), 0).rgb; }
 +
 +void main()
@@ -42391,10 +42404,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..d1b40453d
+index 000000000..f7883b7f6
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5396 @@
+@@ -0,0 +1,5410 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -46787,7 +46800,21 @@ index 000000000..d1b40453d
 +				if (std::abs(wanted - shotCamera.pan[axis]) < 0.05) shotCamera.pan[axis] = wanted;
 +			}
 +			if (shotCamera.phase == 3 && shotCamera.pan[0] == 0.0 && shotCamera.pan[1] == 0.0 && std::abs(_isoZoom - _isoZoomTarget) < 1e-3) shotCamera.phase = 0;
-+			_isoView->setIsoShift(target[0] - _isoShown[0] + shake[0] + shotCamera.pan[0], target[1] - _isoShown[1] + shake[1] + shotCamera.pan[1]);
++			// (in whole pixels of the picture, as the map scrolls in its own: between them every pixel would change, each voxel's
++			// edges falling elsewhere, and the picture shimmer as it moves; so it only ever stops a whole number of its pixels
++			// from any other frame, the map's own offset being whole too. An OXCE programmer, trying 3DIso: "scrolling ... pixel
++			// are not stable, maybe better ... you can only jump by whole pixels". Turned, the camera does the same in its own
++			// directions: see FirstPersonView::setIsoCamera.)
++			// (OXC3D_ISO3D_SUBPIXEL=1 compares: the glide between them as before)
++			static const bool subPixel = getenv("OXC3D_ISO3D_SUBPIXEL") != nullptr;
++			const double grid = _isoView->isoRayGrid();
++			double shift[2];
++			for (int axis = 0; axis < 2; ++axis)
++			{
++				const double moved = shake[axis] + shotCamera.pan[axis] - _isoShown[axis];
++				shift[axis] = target[axis] + (subPixel ? moved : std::round(moved * grid) / grid);
++			}
++			_isoView->setIsoShift(shift[0], shift[1]);
 +		}
 +		// Extra "turn": [ and ] turn 3DIso a quarter about the view's middle, Shift+[ and Shift+] tilt it 15 degrees flatter or
 +		// steeper (from 10 to 80 degrees down), smoothly; drawn in 3D (see FirstPersonView::setIsoTurn).
@@ -73351,10 +73378,10 @@ index 000000000..d43f8ffe8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..8db4f6b6f
+index 000000000..d760842cc
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2187 @@
+@@ -0,0 +1,2240 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -73450,6 +73477,8 @@ index 000000000..8db4f6b6f
 +
 +namespace OpenXcom
 +{
++
++int DitherShift[2] = { 0, 0 };
 +
 +/**
 + * Creates the first-person view: an 8-bit surface the 3D picture is drawn into, with a 75
@@ -73890,7 +73919,49 @@ index 000000000..8db4f6b6f
 +	const double width = getWidth(), mapWidth = isoMapWidth(), mapHeight = isoMapHeight();
 +	const double z = viewLevel * (double)Position::TileZ;
 +	const double across = mapWidth / 2.0 + _isoShift[0] - mapOffsetX - 16.0, down = mapHeight / 2.0 + _isoShift[1] - mapOffsetY - 24.0 + z; // (the art: a tile's north corner at its sprite's (16, 24), on a pixel edge; scrolled smoothly, see setIsoShift)
-+	const double middle[3] = { down + across / 2.0, down - across / 2.0, z };
++	double middle[3] = { down + across / 2.0, down - across / 2.0, z };
++	const bool turned = std::abs(_isoTurn) > 1e-6 || std::abs(_isoTilt) > 1e-6;
++	static const bool subPixel = getenv("OXC3D_ISO3D_SUBPIXEL") != nullptr; // (compares: as before, see FirstPersonMode::updateIsoView)
++	// (the picture's middle in its own pixels: on the map's slant along the map's canvas, turned along the camera's right and up)
++	const double grid = isoRayGrid();
++	double acrossPixels = across * grid, downPixels = down * grid;
++	if (turned)
++	{
++		const double pixel = 1.0 / (std::sqrt(2.0) * grid); // (true proportions: a voxel is sqrt(2) pixels across)
++		const double point[3] = { middle[0], middle[1], middle[2] * ZScale };
++		acrossPixels = downPixels = 0.0;
++		for (int axis = 0; axis < 3; ++axis)
++		{
++			acrossPixels += point[axis] * _right[axis] / pixel;
++			downPixels -= point[axis] * _up[axis] / pixel;
++		}
++	}
++	if (turned && !subPixel)
++	{
++		// Turned or tilted, scrolled in whole pixels too (on the map's slant the scroll itself is, see
++		// FirstPersonMode::updateIsoView): the middle moved to the nearest point a whole number of the picture's pixels
++		// across and up from where any other frame's is, so a scroll slides the same pixels on (an OXCE programmer, trying
++		// 3DIso: "pixel are not stable"). Then along the view back onto the floor, which changes nothing the rays see.
++		const double pixel = 1.0 / (std::sqrt(2.0) * grid);
++		double point[3] = { middle[0], middle[1], middle[2] * ZScale };
++		const double moveAcross = (std::round(acrossPixels) - acrossPixels) * pixel, moveUp = (downPixels - std::round(downPixels)) * pixel;
++		acrossPixels = std::round(acrossPixels);
++		downPixels = std::round(downPixels);
++		for (int axis = 0; axis < 3; ++axis) point[axis] += _right[axis] * moveAcross + _up[axis] * moveUp;
++		const double back = std::abs(_forward[2]) > 1e-6 ? (z * ZScale - point[2]) / _forward[2] : 0.0;
++		for (int axis = 0; axis < 3; ++axis) point[axis] += _forward[axis] * back;
++		middle[0] = point[0];
++		middle[1] = point[1];
++		middle[2] = point[2] / ZScale;
++	}
++	// The dither pattern carried along with it (see DitherShift): a pixel of the map keeps its place in the pattern as the
++	// picture slides, the pattern's start a whole number of pixels on from the frame before. (Without it, a step of one
++	// pixel changed some 40% of them where the light falls between two shades.)
++	_isoDitherShift[0] = (int)std::floor(acrossPixels + 1e-4);
++	_isoDitherShift[1] = (int)std::floor(downPixels + 1e-4);
++	const double raysPerPixel = grid / std::max(1e-6, _isoZoomTotal); // (the card's passes after the rays work in the view's pixels)
++	_isoViewDitherShift[0] = (int)std::floor(acrossPixels / raysPerPixel + 1e-4);
++	_isoViewDitherShift[1] = (int)std::floor(downPixels / raysPerPixel + 1e-4);
 +	_isoMiddle[0] = middle[0];
 +	_isoMiddle[1] = middle[1];
 +	std::copy(middle, middle + 3, _isoCentre);
@@ -73904,7 +73975,7 @@ index 000000000..8db4f6b6f
 +	_halfFovTangent = (width / 2.0) / (std::sqrt(2.0) * FarBack * _isoZoomTotal);
 +	_zoom = 1.0;
 +	_maxDistance = (float)(FarBack + 8192.0);
-+	if (std::abs(_isoTurn) > 1e-6 || std::abs(_isoTilt) > 1e-6)
++	if (turned)
 +	{
 +		// Turned or tilted: in 3D, as the flight draws (the rays from the same far eye, the levels above the view level cut
 +		// away), the world past the map black.
@@ -74169,6 +74240,15 @@ index 000000000..8db4f6b6f
 +			}
 +		}
 +	} drawTimer { drawTime && getWidth() >= 320 ? this : nullptr };
++	// (3DIso: its dither pattern carried along with the picture while it's drawn, see setIsoCamera; any other picture's
++	// starts at its corner)
++	struct DitherOrigin
++	{
++		DitherOrigin(int x, int y) { DitherShift[0] = x; DitherShift[1] = y; }
++		~DitherOrigin() { DitherShift[0] = DitherShift[1] = 0; }
++	};
++	const bool isoPicture = _iso || _isoTurned;
++	const DitherOrigin ditherOrigin(isoPicture ? _isoDitherShift[0] : 0, isoPicture ? _isoDitherShift[1] : 0);
 +	// A camera's feed with a bad signal may hold its last picture a moment (see updateSignalGlitches).
 +	if (_signalGlitches && updateSignalGlitches())
 +	{
@@ -75544,10 +75624,10 @@ index 000000000..8db4f6b6f
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..71f386fa9
+index 000000000..c602ddbaf
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2328 @@
+@@ -0,0 +1,2338 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -76069,6 +76149,14 @@ index 000000000..71f386fa9
 +		_isoMapSize[0] = mapWidth; _isoMapSize[1] = mapHeight; _isoZoomTotal = zoom;
 +		_uiScale = std::max(1.0, getWidth() / (double)std::max(1, mapWidth));
 +	}
++	/// 3DIso: the picture's own pixels (its rays) to a pixel of the map's canvas, each way: the zoom, and at the display's
++	/// resolution the card's "Render scale" (see FirstPersonViewGpuAccess::fillFrame's rayScale). The picture moves in
++	/// whole ones of these, so its pixels stay as they are while it scrolls.
++	double isoRayGrid() const
++	{
++		const bool scaled = _gpuCastRays && (_isoExtras & IsoExtraDisplay);
++		return std::max(1e-6, _isoZoomTotal * (scaled ? renderScalePercent() / 100.0 : 1.0));
++	}
 +	/// 3DIso: a view pixel's middle on the map's canvas (fractional), and back.
 +	double isoMapX(double viewX) const { return isoMapWidth() / 2.0 + _isoShift[0] + (viewX + 0.5 - getWidth() / 2.0) / _isoZoomTotal; }
 +	double isoMapY(double viewY) const { return isoMapHeight() / 2.0 + _isoShift[1] + (viewY + 0.5 - getHeight() / 2.0) / _isoZoomTotal; }
@@ -76442,6 +76530,8 @@ index 000000000..71f386fa9
 +	bool _isoVoxelArt = false;                          // ...in our 3D art, on some pixels at least (see setIsoVoxelArt)
 +	float _isoVoxelShare = 0.0f;                       // ...on what share of them (see setIsoVoxelShare)
 +	double _isoShift[2] = { 0.0, 0.0 };                 // ...scrolled smoothly (see setIsoShift)
++	int _isoDitherShift[2] = { 0, 0 };                  // ...the dither pattern's start, carried along as it scrolls (see setIsoCamera, DitherShift): in its rays
++	int _isoViewDitherShift[2] = { 0, 0 };              // ...and in the view's pixels (the same but with the card's "Render scale")
 +	int _isoCursor[3] = { -1, -1, -1 };                 // ...the map's cursor's tile, drawn as a box in 3D (-1: none)
 +	float _flightShown3D = 1.0f;                        // ...the share of pixels showing the 3D picture
 +	float _flightUnknownDark = 0.0f;                    // ...the share of unexplored tiles black (see setFlightUnknownDark)
@@ -79874,10 +79964,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..1ed85c0c2
+index 000000000..1d9927ea0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1416 @@
+@@ -0,0 +1,1418 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -80497,6 +80587,8 @@ index 000000000..1ed85c0c2
 +			for (int axis = 0; axis < 3; ++axis) frame.orthoCentre[axis] = (float)(view._eye[axis] + view._forward[axis] * ahead / (axis == 2 ? ZScale : 1.0));
 +		}
 +	}
++	// (3DIso: the dither pattern carried along with the picture, see FirstPersonView::setIsoCamera)
++	for (int axis = 0; axis < 2; ++axis) frame.ditherShift[axis] = view._iso || view._isoTurned ? view._isoDitherShift[axis] : 0;
 +	if (view._iso || view._isoTurned)
 +	{
 +		frame.clipTop = view._isoTop;
@@ -81296,10 +81388,10 @@ index 000000000..1ed85c0c2
 +}
 diff --git a/src/FirstPerson/FirstPersonViewGpuEffects.cpp b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 new file mode 100644
-index 000000000..ef3e0915a
+index 000000000..595062669
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
-@@ -0,0 +1,1068 @@
+@@ -0,0 +1,1070 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -81943,6 +82035,7 @@ index 000000000..ef3e0915a
 +	const int bin = FirstPersonGpu::Effects::Bin;
 +	effects.width = width;
 +	effects.height = height;
++	for (int axis = 0; axis < 2; ++axis) effects.ditherShift[axis] = _iso || _isoTurned ? _isoViewDitherShift[axis] : 0; // (3DIso: see setIsoCamera)
 +	effects.primCount = (int)list.boxes.size();
 +	effects.prims.insert(effects.prims.end(), list.outlines.begin(), list.outlines.end()); // (the outlined pictures' records after the primitives)
 +	effects.binColumns = (width + bin - 1) / bin;
@@ -82225,6 +82318,7 @@ index 000000000..ef3e0915a
 +	FirstPersonGpu::Present frame;
 +	frame.width = width;
 +	frame.height = height;
++	for (int axis = 0; axis < 2; ++axis) frame.ditherShift[axis] = _iso || _isoTurned ? _isoViewDitherShift[axis] : 0; // (3DIso: see setIsoCamera)
 +	frame.full = true;
 +	frame.background = background;
 +	frame.shafts = _hasLightShafts;
@@ -86332,10 +86426,10 @@ index 000000000..5ee90296f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..b3cf0bb2c
+index 000000000..10573b4aa
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,832 @@
+@@ -0,0 +1,836 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -86394,6 +86488,10 @@ index 000000000..b3cf0bb2c
 +
 +namespace OpenXcom
 +{
++
++/// Where the dither pattern (see dither) starts on the picture being drawn: 0, 0, but for 3DIso's, which carries it along
++/// as the picture scrolls, so its pixels keep their pattern (see FirstPersonView::draw). One picture is drawn at a time.
++extern int DitherShift[2];
 +
 +namespace
 +{
@@ -87042,7 +87140,7 @@ index 000000000..b3cf0bb2c
 + * The dithering threshold (0 .. 15/16) for a pixel: something covering a fraction f of the
 + * screen is drawn on the pixels where dither(x, y) < f.
 + */
-+inline float dither(int x, int y) { return Bayer[y & 3][x & 3]; }
++inline float dither(int x, int y) { return Bayer[(y + DitherShift[1]) & 3][(x + DitherShift[0]) & 3]; }
 +/**
 + * Darkens a palette colour within its 16-colour group, like the game's StandardShade (each
 + * group runs from bright to dark): anything that would spill into the next group becomes black.

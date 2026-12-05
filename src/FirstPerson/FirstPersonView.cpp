@@ -94,6 +94,8 @@
 namespace OpenXcom
 {
 
+int DitherShift[2] = { 0, 0 };
+
 /**
  * Creates the first-person view: an 8-bit surface the 3D picture is drawn into, with a 75
  * degree horizontal field of view to start with (see setFieldOfView), a depth buffer and a
@@ -533,7 +535,49 @@ void FirstPersonView::setIsoCamera(double mapOffsetX, double mapOffsetY, int vie
 	const double width = getWidth(), mapWidth = isoMapWidth(), mapHeight = isoMapHeight();
 	const double z = viewLevel * (double)Position::TileZ;
 	const double across = mapWidth / 2.0 + _isoShift[0] - mapOffsetX - 16.0, down = mapHeight / 2.0 + _isoShift[1] - mapOffsetY - 24.0 + z; // (the art: a tile's north corner at its sprite's (16, 24), on a pixel edge; scrolled smoothly, see setIsoShift)
-	const double middle[3] = { down + across / 2.0, down - across / 2.0, z };
+	double middle[3] = { down + across / 2.0, down - across / 2.0, z };
+	const bool turned = std::abs(_isoTurn) > 1e-6 || std::abs(_isoTilt) > 1e-6;
+	static const bool subPixel = getenv("OXC3D_ISO3D_SUBPIXEL") != nullptr; // (compares: as before, see FirstPersonMode::updateIsoView)
+	// (the picture's middle in its own pixels: on the map's slant along the map's canvas, turned along the camera's right and up)
+	const double grid = isoRayGrid();
+	double acrossPixels = across * grid, downPixels = down * grid;
+	if (turned)
+	{
+		const double pixel = 1.0 / (std::sqrt(2.0) * grid); // (true proportions: a voxel is sqrt(2) pixels across)
+		const double point[3] = { middle[0], middle[1], middle[2] * ZScale };
+		acrossPixels = downPixels = 0.0;
+		for (int axis = 0; axis < 3; ++axis)
+		{
+			acrossPixels += point[axis] * _right[axis] / pixel;
+			downPixels -= point[axis] * _up[axis] / pixel;
+		}
+	}
+	if (turned && !subPixel)
+	{
+		// Turned or tilted, scrolled in whole pixels too (on the map's slant the scroll itself is, see
+		// FirstPersonMode::updateIsoView): the middle moved to the nearest point a whole number of the picture's pixels
+		// across and up from where any other frame's is, so a scroll slides the same pixels on (an OXCE programmer, trying
+		// 3DIso: "pixel are not stable"). Then along the view back onto the floor, which changes nothing the rays see.
+		const double pixel = 1.0 / (std::sqrt(2.0) * grid);
+		double point[3] = { middle[0], middle[1], middle[2] * ZScale };
+		const double moveAcross = (std::round(acrossPixels) - acrossPixels) * pixel, moveUp = (downPixels - std::round(downPixels)) * pixel;
+		acrossPixels = std::round(acrossPixels);
+		downPixels = std::round(downPixels);
+		for (int axis = 0; axis < 3; ++axis) point[axis] += _right[axis] * moveAcross + _up[axis] * moveUp;
+		const double back = std::abs(_forward[2]) > 1e-6 ? (z * ZScale - point[2]) / _forward[2] : 0.0;
+		for (int axis = 0; axis < 3; ++axis) point[axis] += _forward[axis] * back;
+		middle[0] = point[0];
+		middle[1] = point[1];
+		middle[2] = point[2] / ZScale;
+	}
+	// The dither pattern carried along with it (see DitherShift): a pixel of the map keeps its place in the pattern as the
+	// picture slides, the pattern's start a whole number of pixels on from the frame before. (Without it, a step of one
+	// pixel changed some 40% of them where the light falls between two shades.)
+	_isoDitherShift[0] = (int)std::floor(acrossPixels + 1e-4);
+	_isoDitherShift[1] = (int)std::floor(downPixels + 1e-4);
+	const double raysPerPixel = grid / std::max(1e-6, _isoZoomTotal); // (the card's passes after the rays work in the view's pixels)
+	_isoViewDitherShift[0] = (int)std::floor(acrossPixels / raysPerPixel + 1e-4);
+	_isoViewDitherShift[1] = (int)std::floor(downPixels / raysPerPixel + 1e-4);
 	_isoMiddle[0] = middle[0];
 	_isoMiddle[1] = middle[1];
 	std::copy(middle, middle + 3, _isoCentre);
@@ -547,7 +591,7 @@ void FirstPersonView::setIsoCamera(double mapOffsetX, double mapOffsetY, int vie
 	_halfFovTangent = (width / 2.0) / (std::sqrt(2.0) * FarBack * _isoZoomTotal);
 	_zoom = 1.0;
 	_maxDistance = (float)(FarBack + 8192.0);
-	if (std::abs(_isoTurn) > 1e-6 || std::abs(_isoTilt) > 1e-6)
+	if (turned)
 	{
 		// Turned or tilted: in 3D, as the flight draws (the rays from the same far eye, the levels above the view level cut
 		// away), the world past the map black.
@@ -812,6 +856,15 @@ void FirstPersonView::draw()
 			}
 		}
 	} drawTimer { drawTime && getWidth() >= 320 ? this : nullptr };
+	// (3DIso: its dither pattern carried along with the picture while it's drawn, see setIsoCamera; any other picture's
+	// starts at its corner)
+	struct DitherOrigin
+	{
+		DitherOrigin(int x, int y) { DitherShift[0] = x; DitherShift[1] = y; }
+		~DitherOrigin() { DitherShift[0] = DitherShift[1] = 0; }
+	};
+	const bool isoPicture = _iso || _isoTurned;
+	const DitherOrigin ditherOrigin(isoPicture ? _isoDitherShift[0] : 0, isoPicture ? _isoDitherShift[1] : 0);
 	// A camera's feed with a bad signal may hold its last picture a moment (see updateSignalGlitches).
 	if (_signalGlitches && updateSignalGlitches())
 	{
