@@ -1889,7 +1889,7 @@ bool FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int 
 		}
 	}
 	const float middle[3] = { (float)feet[0], (float)feet[1], (float)(feet[2] + 0.5 * unit->getHeight() * unitScale) };
-	burstPieces(pieces, middle, away, burn, hot, blast, bleedsWhenBurst(unit), size, bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()));
+	burstPieces(pieces, middle, away, burn, hot, blast, bleedsWhenBurst(unit), size, bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()), (float)(feet[2] - lift));
 	return true;
 }
 
@@ -1964,7 +1964,7 @@ void FirstPersonView::obliterateBody(const BattleItem *item, const float away[3]
 		_spriteBuffer->clear();
 	}
 	const float middle[3] = { (float)ground[0], (float)ground[1], (float)ground[2] + 3.0f };
-	burstPieces(pieces, middle, away, burn, hot, blast, owner ? bleedsWhenBurst(owner) : true, 1, bloodOf(owner ? owner->getArmor() : nullptr, { item->getRules() }));
+	burstPieces(pieces, middle, away, burn, hot, blast, owner ? bleedsWhenBurst(owner) : true, 1, bloodOf(owner ? owner->getArmor() : nullptr, { item->getRules() }), (float)ground[2]);
 }
 
 /**
@@ -1985,8 +1985,10 @@ void FirstPersonView::obliterateBody(const BattleItem *item, const float away[3]
  * @param flesh A body that bleeds (else a machine's).
  * @param size The body's size in tiles across: 1, or 2 for a big unit.
  * @param blood The blood's colours, from its corpse's picture (see bloodOf); empty: the game's red.
+ * @param floor The floor's height under the body (setting "Obliteration gore": its blood pools there), in voxels.
  */
-void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const float middle[3], const float away[3], int burn, bool hot, bool blast, bool flesh, int size, const std::vector<Uint8> &blood)
+void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const float middle[3], const float away[3], int burn, bool hot, bool blast, bool flesh, int size, const std::vector<Uint8> &blood,
+	float floor)
 {
 	typedef FirstPersonParticles P;
 	const float strength = blast ? 1.3f : 1.0f;
@@ -2064,7 +2066,14 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 			drop.vel[2] += _particles.random(5.0f, 35.0f);
 			drop.age = 0.0f; drop.life = _particles.random(1.4f, 2.8f); drop.gravity = 200.0f; drop.drag = 0.5f;
 			drop.color = bloodColor(); drop.size = (Uint8)_particles.random(4.0f, 7.99f); drop.kind = P::CHUNK; drop.group = P::EFFECT;
+			drop.stain = Options::fpsObliterationGore ? 1 : 0; // (setting "Obliteration gore": it stains what it meets, see addGore)
 			_particles.add(drop);
+		}
+		// (setting "Obliteration gore": and a splash of it on the floor where it stood, the mark of a death that left no body)
+		if (Options::fpsObliterationGore)
+		{
+			const float pool[3] = { middle[0], middle[1], floor };
+			addGore(pool, blood.empty() ? _colors.blood[1] : blood[blood.size() / 2], (float)(GorePoolRadius * size + _particles.random(0.0f, 0.6f)));
 		}
 		for (int puff = 0; puff < 20 * tiles; ++puff)
 		{

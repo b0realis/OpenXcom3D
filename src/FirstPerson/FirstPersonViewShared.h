@@ -516,6 +516,10 @@ const int GroundPlaneProbe = 12, GroundPlaneLiftMax = 4;
 /// many shades darker (its edge by the mark's own darkness, 4), so it shows on busy textures such
 /// as the desert's sand.
 const double MarkRadius = 0.3;
+/// Setting "Obliteration gore" (see FirstPersonView::addGore): a drop's stain, in voxels for each pixel of its size (4 to 8:
+/// about 0.7 to 1.3 voxels, a little more or less at random: it splashes as it lands), and the pool a burst leaves on the
+/// floor where the body stood, in voxels for each tile of its size across (half a tile across for one tile big).
+const float GoreDropRadius = 0.16f, GorePoolRadius = 4.0f;
 /// A shade on the ground (see drawGroundShade: a unit's shadow, scorched earth) darkens only what lies on the ground
 /// right there: within GroundShadeHeight voxels of its height, and never less than GroundShadeDepth along the view.
 /// (It was GroundShadeDepth along the view alone. Looked at from low and far, the same floor half a voxel under the

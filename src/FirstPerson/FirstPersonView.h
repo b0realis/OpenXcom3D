@@ -1545,7 +1545,7 @@ private:
 	size_t _bloodUnitsCount = 0;
 	const std::vector<Uint8> &bloodOf(const Armor *armor, const std::vector<const RuleItem*> &corpses);
 	/// Throws the pieces of a body out from its middle (setting "Obliteration", see burstPieces).
-	void burstPieces(const std::vector<BodyPiece> &pieces, const float middle[3], const float away[3], int burn, bool hot, bool blast, bool flesh, int size, const std::vector<Uint8> &blood);
+	void burstPieces(const std::vector<BodyPiece> &pieces, const float middle[3], const float away[3], int burn, bool hot, bool blast, bool flesh, int size, const std::vector<Uint8> &blood, float floor);
 	Uint32 _hitMarkTick = 0;                            // when an enemy in sight was last hit
 	bool _hitMarkKill = false;                          // and whether that hit killed it
 	Uint32 _noHarmTick = 0;                             // when an enemy in sight was last struck to no harm
@@ -1679,7 +1679,7 @@ private:
 	void gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, const double *away, double length, Uint8 paint = 0);
 	/// Records a bullet hole or a scorch mark (see drawDecals).
 	void gpuRecordDecal(double screenX, double screenY, double depth, double markRight, double markUp, double radius, double pixelSpan,
-		double drawnRadius, int reach, int coreShades, int edgeShades);
+		double drawnRadius, int reach, int coreShades, int edgeShades, Uint8 stain = 0);
 	/// Records a line in the world, its ends on the screen (see drawLine3D).
 	void gpuRecordLine(double startX, double startY, double startZ, double endX, double endY, double endZ, int steps, Uint8 color, int thickness, float opacity,
 		float worldWidth, bool glows, bool overEverything, bool keepsGlow = false, bool exactDepth = false, bool mark = false);
@@ -2132,6 +2132,8 @@ private:
 		bool overEverything = false, bool mark = false);
 	/// Leaves a bullet hole or scorch mark.
 	void addDecal(const float pos[3], int size, int darkness);
+	/// Setting "Obliteration gore": a drop of a burst's blood met a wall, a floor or a ceiling there: it stains it (see drawDecals).
+	void addGore(const float pos[3], Uint8 color, float radius);
 	/// The screen rectangle round a shade on the ground.
 	bool groundShadeBox(const double centre[3], double reach, double endX, double endY, int &left, int &top, int &right, int &bottom) const;
 	/// Draws the bullet holes, scorch marks and blackened ground.

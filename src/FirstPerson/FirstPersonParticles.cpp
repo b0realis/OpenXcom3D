@@ -106,8 +106,11 @@ float FirstPersonParticles::random()
  * that starts inside something solid moves freely until it is out.)
  * @param elapsedSeconds Seconds since the last frame.
  * @param solid Whether the voxel at x, y, z is filled; none: nothing is met.
+ * @param met Told where a CHUNK that stains (a drop of blood: setting "Obliteration gore") first met something: the point
+ * on the face between the voxel it was in and the one it met.
  */
-void FirstPersonParticles::update(float elapsedSeconds, const std::function<bool(int, int, int)> &solid)
+void FirstPersonParticles::update(float elapsedSeconds, const std::function<bool(int, int, int)> &solid,
+	const std::function<void(const Particle &, const float[3])> &met)
 {
 	// Age, slow down and move each particle.
 	for (auto &particle : _particles)
@@ -148,6 +151,14 @@ void FirstPersonParticles::update(float elapsedSeconds, const std::function<bool
 					continue;
 				}
 				// Met: the rest of this frame's move along that axis is lost.
+				if (particle.stain && met)
+				{
+					// (the point on the face between the two voxels, the rest of it where the particle is)
+					float face[3] = { particle.pos[0], particle.pos[1], particle.pos[2] };
+					face[axis] = move[axis] > 0.0f ? std::floor(next[axis]) : std::floor(particle.pos[axis]);
+					met(particle, face);
+					particle.stain = 0;
+				}
 				move[axis] = 0.0f;
 				if (axis == 2 && particle.vel[2] < 0.0f)
 				{

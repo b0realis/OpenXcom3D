@@ -3839,14 +3839,18 @@ void main()
 			vec4 t2 = prim(base, 2), t3 = prim(base, 3);
 			float sceneRight = (float(pixel.x) + 0.5 - uAxis.x) * depth / uFocal, sceneUp = (uAxis.y - (float(pixel.y) + 0.5)) * depth / uFocal;
 			float fromMark = length(vec3(depth - t2.z, sceneRight - t3.x, sceneUp - t3.y));
+			// (flag 2: a bloodstain, setting "Obliteration gore": the blood's colour, head.z, at the shade of the surface where
+			// that is darker, its middle a shade darker still, as FirstPersonView::drawDecals has it)
+			bool stain = (flags & 2) != 0;
 			if (pixel == ivec2(int(t2.x), int(t2.y)))
 			{
-				if (fromMark <= t2.w + 2.0 * t3.z + 1.0) color = darkened(color, int(head.z));
+				if (fromMark <= t2.w + 2.0 * t3.z + 1.0) color = stain ? darkened(painted(color, uint(head.z)), int(head.w)) : darkened(color, int(head.z));
 				continue;
 			}
 			if (t2.w < t3.z * 0.5 || fromMark > t3.w) continue;
 			if ((flags & 1) != 0 && fromMark > t3.w * 0.6 && dither(pixel.x, pixel.y) > 0.5) continue; // (a ragged edge)
-			color = darkened(color, fromMark <= t3.w * 0.5 ? int(head.z) : int(head.w));
+			if (stain) color = darkened(painted(color, uint(head.z)), fromMark <= t3.w * 0.5 ? int(head.w) : 0);
+			else color = darkened(color, fromMark <= t3.w * 0.5 ? int(head.z) : int(head.w));
 		}
 		else if (kind == EffectLine)
 		{

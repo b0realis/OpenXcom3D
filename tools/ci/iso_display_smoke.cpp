@@ -476,7 +476,7 @@ static void checkObliterationParticles(FirstPersonView &view)
 				view.setIsoExtras(FirstPersonView::IsoExtraEffects);
 				require(view.isoExtras() & FirstPersonView::IsoExtraEffects, "Rotated 3DIso lost effect eligibility");
 				particles.clear();
-				(view.*member(BurstPieces{}))(pieces, middle, away, 8, true, true, false, 1, {});
+				(view.*member(BurstPieces{}))(pieces, middle, away, 8, true, true, false, 1, {}, 0.0f);
 				int chunks = 0;for (const auto &part : particles.all()) if (part.kind == FirstPersonParticles::CHUNK) ++chunks;
 				require(chunks == 3, "Burst did not emit its body chunks");
 				particles.update(0.016f, [](int, int, int z) { return z < 0; });

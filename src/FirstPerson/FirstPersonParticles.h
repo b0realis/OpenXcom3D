@@ -94,6 +94,7 @@ public:
 		Group group;          // Where it comes from.
 		Uint8 burn = 0;       // A piece of a body (CHUNK): the shades it chars by as it flies, as the map burns a unit
 		                      // beyond its overkill over its fall (see FirstPersonView::drawParticles).
+		Uint8 stain = 0;      // A drop of blood (CHUNK) that stains what it first meets (setting "Obliteration gore"; see update's `met`).
 	};
 private:
 	std::vector<Particle> _particles; // The living particles.
@@ -110,8 +111,10 @@ public:
 	/// Takes in new particles, or drops every one added (particles off: the battle's effects still run for what isn't a particle).
 	void setAccepting(bool accepting) { _accepting = accepting; }
 	/// Moves particles along and removes the expired ones; `elapsedSeconds` is the time since the last frame. `solid`, if
-	/// given, says whether a voxel is filled: a CHUNK meets it (lands on it, bounces off it).
-	void update(float elapsedSeconds, const std::function<bool(int, int, int)> &solid = nullptr);
+	/// given, says whether a voxel is filled: a CHUNK meets it (lands on it, bounces off it). `met`, if given, is told where a
+	/// CHUNK that stains first met something (the point on the face it met, in voxels; once a particle).
+	void update(float elapsedSeconds, const std::function<bool(int, int, int)> &solid = nullptr,
+		const std::function<void(const Particle &, const float[3])> &met = nullptr);
 	/// Removes the particles of a group farther than `radius` (horizontally) from a point, all in voxels.
 	void cull(Group group, float centerX, float centerY, float radius);
 	/// How many particles of a group there are.

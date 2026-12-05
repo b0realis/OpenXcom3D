@@ -124,10 +124,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..30c0dfcf8
+index 000000000..404126d7c
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,844 @@
+@@ -0,0 +1,848 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -618,10 +618,14 @@ index 000000000..30c0dfcf8
 +  STR_FPS_FLASHLIGHT_FAR: "Far light"
 +  STR_FPS_OBLITERATION: "Obliteration"
 +  STR_FPS_OBLITERATION_DESC: "A unit killed beyond its overkill (no corpse, as on the map) bursts into pieces of its body; so do bodies a blast destroys."
++  STR_FPS_OBLITERATION_GORE: "Obliteration gore"
++  STR_FPS_OBLITERATION_GORE_DESC: "Obliteration's blood stains the walls, floors and ceilings it lands on, in the unit's blood's colour, for the whole battle."
 +  STR_FPS_BLOOD_TRAILS: "Blood trails"
 +  STR_FPS_BLOOD_TRAILS_DESC: "Wounded units leave blood where they stand and on the tiles they walk, in their own blood's colour, until a medikit patches them up."
 +  STR_FPS_OBLITERATION_CLASSIC: "Obliteration in UFO and TFTD"
 +  STR_FPS_OBLITERATION_CLASSIC_DESC: "UFO and TFTD: explosives, lasers and plasma leave no corpse of a unit hit far past its health; a blast destroys its gear too."
++  STR_FPS_OBLITERATION_ALL_MODS: "Obliteration in every mod"
++  STR_FPS_OBLITERATION_ALL_MODS_DESC: "Obliteration in UFO and TFTD in every game: in mods with overkill of their own too, their explosives, lasers and plasma without it get it."
 +  STR_FPS_SMOOTH_FIRE: "Smooth fire"
 +  STR_FPS_SMOOTH_FIRE_DESC: "Flames' colours blend from frame to frame. NO: the frames dissolve dot by dot, as before 1.14."
 +  STR_FPS_HIT_FLASH: "Hit flash"
@@ -974,10 +978,10 @@ index 000000000..30c0dfcf8
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..3e93548a6
+index 000000000..4569cb04d
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,856 @@
+@@ -0,0 +1,860 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1468,10 +1472,14 @@ index 000000000..3e93548a6
 +  STR_FPS_FLASHLIGHT_FAR: "Far light"
 +  STR_FPS_OBLITERATION: "Obliteration"
 +  STR_FPS_OBLITERATION_DESC: "A unit killed beyond its overkill bursts into pieces; so do bodies a blast destroys. Needs Particles (in 3DIso its Effects too)."
++  STR_FPS_OBLITERATION_GORE: "Obliteration gore"
++  STR_FPS_OBLITERATION_GORE_DESC: "Obliteration's blood stains the walls, floors and ceilings it lands on, in the unit's blood's colour, for the whole battle."
 +  STR_FPS_BLOOD_TRAILS: "Blood trails"
 +  STR_FPS_BLOOD_TRAILS_DESC: "Wounded units leave blood where they stand and on the tiles they walk, in their own blood's colour, until a medikit patches them up."
 +  STR_FPS_OBLITERATION_CLASSIC: "Obliteration in UFO and TFTD"
 +  STR_FPS_OBLITERATION_CLASSIC_DESC: "UFO and TFTD: explosives, lasers and plasma leave no corpse of a unit hit far past its health; a blast destroys its gear too."
++  STR_FPS_OBLITERATION_ALL_MODS: "Obliteration in every mod"
++  STR_FPS_OBLITERATION_ALL_MODS_DESC: "Obliteration in UFO and TFTD in every game: in mods with overkill of their own too, their explosives, lasers and plasma without it get it."
 +  STR_FPS_SMOOTH_FIRE: "Smooth fire"
 +  STR_FPS_SMOOTH_FIRE_DESC: "Flames' colors blend from frame to frame. NO: the frames dissolve dot by dot, as before 1.14."
 +  STR_FPS_HIT_FLASH: "Hit flash"
@@ -24806,7 +24814,7 @@ index 480f22791..33fb51351 100644
  		{
  			// it doesn't matter what order the masters are in since
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
-index a08796ced..92605beac 100644
+index a08796ced..9574bb9d5 100644
 --- a/src/Engine/Options.inc.h
 +++ b/src/Engine/Options.inc.h
 @@ -118,6 +118,7 @@ OPT int oxceCrashedOrLanded;
@@ -24823,7 +24831,7 @@ index a08796ced..92605beac 100644
  OPT int battleAlienSpeedOrig;
 +
 +// OpenXcom3D first-person mode (only shown when the OpenXcom3D mod is active)
-+OPT bool fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth;
++OPT bool fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore;
 +OPT int fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight;
 +OPT std::string fpsCustomPreset, fpsCustomGraphics;
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
@@ -26199,10 +26207,10 @@ index 000000000..bff3b6898
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..aa7cc491d
+index 000000000..483fc60ef
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,2676 @@
+@@ -0,0 +1,2683 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -26863,7 +26871,7 @@ index 000000000..aa7cc491d
 +		const RuleDamageType *damage = item->getDamageType(), *melee = item->getMeleeType();
 +		if ((hurts && item->getPower() > 0 && damage && !damage->IgnoreOverKill) || (item->getMeleePower() > 0 && melee && !melee->IgnoreOverKill))
 +		{
-+			Log(LOG_VERBOSE) << "OpenXcom3D: \"Obliteration in UFO and TFTD\" stays out: " << name << " has overkill of its own (the loaded mods set it)";
++			Log(LOG_VERBOSE) << "OpenXcom3D: \"Obliteration in UFO and TFTD\" stays out: " << name << " has overkill of its own (the loaded mods set it; with \"Obliteration in every mod\" their explosives, lasers and plasma without it get it)";
 +			has = true;
 +			break;
 +		}
@@ -26882,7 +26890,7 @@ index 000000000..aa7cc491d
 + */
 +float overKillShare(float armorShare)
 +{
-+	return Options::fpsObliterationClassic && ClassicOverkillHere ? ClassicOverKill : armorShare;
++	return (Options::fpsObliterationClassic || Options::fpsObliterationAllMods) && ClassicOverkillHere ? ClassicOverKill : armorShare;
 +}
 +
 +/// A block below a hole is ground when every layer of its shape has at least this many of its 256 voxels solid (see solidGroundBelow).
@@ -26942,12 +26950,15 @@ index 000000000..aa7cc491d
 + */
 +const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch)
 +{
-+	if (!Options::fpsObliterationClassic || !type || !mod || !mod->getFirstPerson().isEnabled())
++	if (!(Options::fpsObliterationClassic || Options::fpsObliterationAllMods) || !type || !mod || !mod->getFirstPerson().isEnabled())
 +	{
 +		ClassicOverkillHere = false; // (without the setting, or OpenXcom3D's mod off: the game's own rules, see overKillShare)
 +		return type;
 +	}
-+	if (modHasOverkill(mod) || !type->IgnoreOverKill) return type; // (also notes whether the setting holds here: see overKillShare)
++	// (Setting "Obliteration in every mod": where a loaded mod has overkill of its own too, for its explosives, lasers and
++	// plasma that have none; its armours' shares as it sets them, see overKillShare: the owner, GitHub issue #284.)
++	const bool modOwn = modHasOverkill(mod); // (also notes whether the original games' share holds here: see overKillShare)
++	if ((modOwn && !Options::fpsObliterationAllMods) || !type->IgnoreOverKill) return type;
 +	if (type->ResistType != DT_HE && type->ResistType != DT_LASER && type->ResistType != DT_PLASMA) return type;
 +	scratch = *type;
 +	scratch.IgnoreOverKill = false;
@@ -27837,6 +27848,8 @@ index 000000000..aa7cc491d
 +	// body, and a blast bursts the bodies lying on the floor (a player, GitHub issue #257; the owner: "Lets just do
 +	// obliteration effect - also bodies on the floor"); off, it goes down and is gone, as on the map.
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliteration", &fpsObliteration, true, "STR_FPS_OBLITERATION", category));
++	// (the blood of a burst stains the walls, floors and ceilings it lands on: the owner, on GitHub issue #284)
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliterationGore", &fpsObliterationGore, true, "STR_FPS_OBLITERATION_GORE", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsBloodTrails", &fpsBloodTrails, false, "STR_FPS_BLOOD_TRAILS", category));
 +	// The original games' explosives, lasers and plasma (TFTD's Gauss and Sonic) with overkill, as the big mods give
 +	// theirs (the owner: "make a setting ... obliteration in UEU and TFTD on/off. And replicate xpiratez and xcom files
@@ -27844,6 +27857,8 @@ index 000000000..aa7cc491d
 +	// "Obliteration" bursts in 3D). Only where no loaded mod gives any weapon overkill of its own. Off by default: it
 +	// changes the games' rules (corpses lost). See overkillDamageType.
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliterationClassic", &fpsObliterationClassic, false, "STR_FPS_OBLITERATION_CLASSIC", category));
++	// (the same rule in mods with overkill of their own, for their weapons without it: the owner, on GitHub issue #284)
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliterationAllMods", &fpsObliterationAllMods, false, "STR_FPS_OBLITERATION_ALL_MODS", category));
 +	// Screen shake (a player, GitHub issue #67): off, nothing shakes the view (explosions, hits,
 +	// falls, landings, panic, one's own shots).
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsScreenShake", &fpsScreenShake, true, "STR_FPS_SCREEN_SHAKE", category));
@@ -36436,10 +36451,10 @@ index 000000000..82e9da00f
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..d67ff86a4
+index 000000000..36ee0b762
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4251 @@
+@@ -0,0 +1,4255 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -40281,14 +40296,18 @@ index 000000000..d67ff86a4
 +			vec4 t2 = prim(base, 2), t3 = prim(base, 3);
 +			float sceneRight = (float(pixel.x) + 0.5 - uAxis.x) * depth / uFocal, sceneUp = (uAxis.y - (float(pixel.y) + 0.5)) * depth / uFocal;
 +			float fromMark = length(vec3(depth - t2.z, sceneRight - t3.x, sceneUp - t3.y));
++			// (flag 2: a bloodstain, setting "Obliteration gore": the blood's colour, head.z, at the shade of the surface where
++			// that is darker, its middle a shade darker still, as FirstPersonView::drawDecals has it)
++			bool stain = (flags & 2) != 0;
 +			if (pixel == ivec2(int(t2.x), int(t2.y)))
 +			{
-+				if (fromMark <= t2.w + 2.0 * t3.z + 1.0) color = darkened(color, int(head.z));
++				if (fromMark <= t2.w + 2.0 * t3.z + 1.0) color = stain ? darkened(painted(color, uint(head.z)), int(head.w)) : darkened(color, int(head.z));
 +				continue;
 +			}
 +			if (t2.w < t3.z * 0.5 || fromMark > t3.w) continue;
 +			if ((flags & 1) != 0 && fromMark > t3.w * 0.6 && dither(pixel.x, pixel.y) > 0.5) continue; // (a ragged edge)
-+			color = darkened(color, fromMark <= t3.w * 0.5 ? int(head.z) : int(head.w));
++			if (stain) color = darkened(painted(color, uint(head.z)), fromMark <= t3.w * 0.5 ? int(head.w) : 0);
++			else color = darkened(color, fromMark <= t3.w * 0.5 ? int(head.z) : int(head.w));
 +		}
 +		else if (kind == EffectLine)
 +		{
@@ -69662,10 +69681,10 @@ index 000000000..16362d2b7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonParticles.cpp b/src/FirstPerson/FirstPersonParticles.cpp
 new file mode 100644
-index 000000000..a6b76c652
+index 000000000..24773ff8b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonParticles.cpp
-@@ -0,0 +1,262 @@
+@@ -0,0 +1,273 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -69774,8 +69793,11 @@ index 000000000..a6b76c652
 + * that starts inside something solid moves freely until it is out.)
 + * @param elapsedSeconds Seconds since the last frame.
 + * @param solid Whether the voxel at x, y, z is filled; none: nothing is met.
++ * @param met Told where a CHUNK that stains (a drop of blood: setting "Obliteration gore") first met something: the point
++ * on the face between the voxel it was in and the one it met.
 + */
-+void FirstPersonParticles::update(float elapsedSeconds, const std::function<bool(int, int, int)> &solid)
++void FirstPersonParticles::update(float elapsedSeconds, const std::function<bool(int, int, int)> &solid,
++	const std::function<void(const Particle &, const float[3])> &met)
 +{
 +	// Age, slow down and move each particle.
 +	for (auto &particle : _particles)
@@ -69816,6 +69838,14 @@ index 000000000..a6b76c652
 +					continue;
 +				}
 +				// Met: the rest of this frame's move along that axis is lost.
++				if (particle.stain && met)
++				{
++					// (the point on the face between the two voxels, the rest of it where the particle is)
++					float face[3] = { particle.pos[0], particle.pos[1], particle.pos[2] };
++					face[axis] = move[axis] > 0.0f ? std::floor(next[axis]) : std::floor(particle.pos[axis]);
++					met(particle, face);
++					particle.stain = 0;
++				}
 +				move[axis] = 0.0f;
 +				if (axis == 2 && particle.vel[2] < 0.0f)
 +				{
@@ -69930,10 +69960,10 @@ index 000000000..a6b76c652
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonParticles.h b/src/FirstPerson/FirstPersonParticles.h
 new file mode 100644
-index 000000000..175dfc986
+index 000000000..ef7f3eecf
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonParticles.h
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,137 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -70030,6 +70060,7 @@ index 000000000..175dfc986
 +		Group group;          // Where it comes from.
 +		Uint8 burn = 0;       // A piece of a body (CHUNK): the shades it chars by as it flies, as the map burns a unit
 +		                      // beyond its overkill over its fall (see FirstPersonView::drawParticles).
++		Uint8 stain = 0;      // A drop of blood (CHUNK) that stains what it first meets (setting "Obliteration gore"; see update's `met`).
 +	};
 +private:
 +	std::vector<Particle> _particles; // The living particles.
@@ -70046,8 +70077,10 @@ index 000000000..175dfc986
 +	/// Takes in new particles, or drops every one added (particles off: the battle's effects still run for what isn't a particle).
 +	void setAccepting(bool accepting) { _accepting = accepting; }
 +	/// Moves particles along and removes the expired ones; `elapsedSeconds` is the time since the last frame. `solid`, if
-+	/// given, says whether a voxel is filled: a CHUNK meets it (lands on it, bounces off it).
-+	void update(float elapsedSeconds, const std::function<bool(int, int, int)> &solid = nullptr);
++	/// given, says whether a voxel is filled: a CHUNK meets it (lands on it, bounces off it). `met`, if given, is told where a
++	/// CHUNK that stains first met something (the point on the face it met, in voxels; once a particle).
++	void update(float elapsedSeconds, const std::function<bool(int, int, int)> &solid = nullptr,
++		const std::function<void(const Particle &, const float[3])> &met = nullptr);
 +	/// Removes the particles of a group farther than `radius` (horizontally) from a point, all in voxels.
 +	void cull(Group group, float centerX, float centerY, float radius);
 +	/// How many particles of a group there are.
@@ -75510,10 +75543,10 @@ index 000000000..8db4f6b6f
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..377014c4b
+index 000000000..71f386fa9
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2326 @@
+@@ -0,0 +1,2328 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -77061,7 +77094,7 @@ index 000000000..377014c4b
 +	size_t _bloodUnitsCount = 0;
 +	const std::vector<Uint8> &bloodOf(const Armor *armor, const std::vector<const RuleItem*> &corpses);
 +	/// Throws the pieces of a body out from its middle (setting "Obliteration", see burstPieces).
-+	void burstPieces(const std::vector<BodyPiece> &pieces, const float middle[3], const float away[3], int burn, bool hot, bool blast, bool flesh, int size, const std::vector<Uint8> &blood);
++	void burstPieces(const std::vector<BodyPiece> &pieces, const float middle[3], const float away[3], int burn, bool hot, bool blast, bool flesh, int size, const std::vector<Uint8> &blood, float floor);
 +	Uint32 _hitMarkTick = 0;                            // when an enemy in sight was last hit
 +	bool _hitMarkKill = false;                          // and whether that hit killed it
 +	Uint32 _noHarmTick = 0;                             // when an enemy in sight was last struck to no harm
@@ -77195,7 +77228,7 @@ index 000000000..377014c4b
 +	void gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, const double *away, double length, Uint8 paint = 0);
 +	/// Records a bullet hole or a scorch mark (see drawDecals).
 +	void gpuRecordDecal(double screenX, double screenY, double depth, double markRight, double markUp, double radius, double pixelSpan,
-+		double drawnRadius, int reach, int coreShades, int edgeShades);
++		double drawnRadius, int reach, int coreShades, int edgeShades, Uint8 stain = 0);
 +	/// Records a line in the world, its ends on the screen (see drawLine3D).
 +	void gpuRecordLine(double startX, double startY, double startZ, double endX, double endY, double endZ, int steps, Uint8 color, int thickness, float opacity,
 +		float worldWidth, bool glows, bool overEverything, bool keepsGlow = false, bool exactDepth = false, bool mark = false);
@@ -77648,6 +77681,8 @@ index 000000000..377014c4b
 +		bool overEverything = false, bool mark = false);
 +	/// Leaves a bullet hole or scorch mark.
 +	void addDecal(const float pos[3], int size, int darkness);
++	/// Setting "Obliteration gore": a drop of a burst's blood met a wall, a floor or a ceiling there: it stains it (see drawDecals).
++	void addGore(const float pos[3], Uint8 color, float radius);
 +	/// The screen rectangle round a shade on the ground.
 +	bool groundShadeBox(const double centre[3], double reach, double endX, double endY, int &left, int &top, int &right, int &bottom) const;
 +	/// Draws the bullet holes, scorch marks and blackened ground.
@@ -77842,10 +77877,10 @@ index 000000000..377014c4b
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewEffects.cpp b/src/FirstPerson/FirstPersonViewEffects.cpp
 new file mode 100644
-index 000000000..8240cbafc
+index 000000000..23a4a26b4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewEffects.cpp
-@@ -0,0 +1,1540 @@
+@@ -0,0 +1,1543 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -79171,10 +79206,13 @@ index 000000000..8240cbafc
 +	// (the pieces of a body blown apart meet the world as the view builds it: setting "Obliteration"; beyond the map's
 +	// edge there are no voxels, only the flat ground, and nothing falls through the map's bottom)
 +	const int mapWidth = _save->getMapSizeX() * 16, mapLength = _save->getMapSizeY() * 16;
++	// (setting "Obliteration gore": the drops of its blood stain what they meet, see addGore)
 +	_particles.update(elapsedSeconds, [this, mapWidth, mapLength](int x, int y, int z) {
 +		if (z < 0) return true;
 +		if (x < 0 || y < 0 || x >= mapWidth || y >= mapLength) return z < (int)GroundTop;
 +		return solidVoxel(x, y, z);
++	}, [this](const FirstPersonParticles::Particle &drop, const float at[3]) {
++		if (Options::fpsObliterationGore) addGore(at, drop.color, std::max(0.5f, drop.size * GoreDropRadius * _particles.random(0.8f, 1.2f)));
 +	});
 +	updateFlares(elapsedSeconds);
 +	spawnBattleEffects(elapsedSeconds);
@@ -81257,10 +81295,10 @@ index 000000000..1ed85c0c2
 +}
 diff --git a/src/FirstPerson/FirstPersonViewGpuEffects.cpp b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 new file mode 100644
-index 000000000..14438d4a3
+index 000000000..ef3e0915a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
-@@ -0,0 +1,1067 @@
+@@ -0,0 +1,1068 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -81704,13 +81742,13 @@ index 000000000..14438d4a3
 +}
 +
 +/**
-+ * Records a bullet hole or a scorch mark (drawDecals).
-+ * Texel 0: kind, flags (1 a ragged edge), its core's shades, its edge's.
++ * Records a bullet hole or a scorch mark, or a bloodstain (drawDecals).
++ * Texel 0: kind, flags (1 a ragged edge, 2 a bloodstain), its core's shades, its edge's (a bloodstain: its colour, its core's shades).
 + * Texel 2: where it falls on the screen, its depth, its radius; 3: its place right and up of the view axis, a
 + * pixel's span there, the radius drawn.
 + */
 +void FirstPersonView::gpuRecordDecal(double screenX, double screenY, double depth, double markRight, double markUp, double radius, double pixelSpan,
-+	double drawnRadius, int reach, int coreShades, int edgeShades)
++	double drawnRadius, int reach, int coreShades, int edgeShades, Uint8 stain)
 +{
 +	const int centreX = (int)std::floor(screenX), centreY = (int)std::floor(screenY);
 +	const int left = std::max(0, centreX - reach), top = std::max(0, centreY - reach), right = std::min(getWidth(), centreX + reach + 1), bottom = std::min(getHeight(), centreY + reach + 1);
@@ -81719,9 +81757,10 @@ index 000000000..14438d4a3
 +		return;
 +	}
 +	float *texels = _gpuEffects->add(FirstPersonGpu::Effects::Decal, left, top, right, bottom);
-+	texels[1] = reach > 1 ? 1.0f : 0.0f;
-+	texels[2] = (float)coreShades;
-+	texels[3] = (float)edgeShades;
++	// (a bloodstain, setting "Obliteration gore": flag 2, its colour and the shades its middle is darker by in the place of the shades)
++	texels[1] = (reach > 1 ? 1.0f : 0.0f) + (stain ? 2.0f : 0.0f);
++	texels[2] = stain ? (float)stain : (float)coreShades;
++	texels[3] = stain ? (float)coreShades : (float)edgeShades;
 +	texels[8] = (float)centreX; texels[9] = (float)centreY; texels[10] = (float)depth; texels[11] = (float)radius;
 +	texels[12] = (float)markRight; texels[13] = (float)markUp; texels[14] = (float)pixelSpan; texels[15] = (float)drawnRadius;
 +}
@@ -86292,10 +86331,10 @@ index 000000000..5ee90296f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..20ab51f05
+index 000000000..b3cf0bb2c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,828 @@
+@@ -0,0 +1,832 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -86814,6 +86853,10 @@ index 000000000..20ab51f05
 +/// many shades darker (its edge by the mark's own darkness, 4), so it shows on busy textures such
 +/// as the desert's sand.
 +const double MarkRadius = 0.3;
++/// Setting "Obliteration gore" (see FirstPersonView::addGore): a drop's stain, in voxels for each pixel of its size (4 to 8:
++/// about 0.7 to 1.3 voxels, a little more or less at random: it splashes as it lands), and the pool a burst leaves on the
++/// floor where the body stood, in voxels for each tile of its size across (half a tile across for one tile big).
++const float GoreDropRadius = 0.16f, GorePoolRadius = 4.0f;
 +/// A shade on the ground (see drawGroundShade: a unit's shadow, scorched earth) darkens only what lies on the ground
 +/// right there: within GroundShadeHeight voxels of its height, and never less than GroundShadeDepth along the view.
 +/// (It was GroundShadeDepth along the view alone. Looked at from low and far, the same floor half a voxel under the
@@ -87126,10 +87169,10 @@ index 000000000..20ab51f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 000000000..1beb9cd09
+index 000000000..0eb014634
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
-@@ -0,0 +1,2534 @@
+@@ -0,0 +1,2589 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -87644,6 +87687,46 @@ index 000000000..1beb9cd09
 +	}
 +}
 +
++/// Setting "Obliteration gore" (see addGore): the most a stain grows to as drops land on it (a burst's pool stays as big as
++/// it is), how near (a share of the two radii) a drop of the same blood lands to join it, and the most stains in a battle
++/// (the oldest go first).
++const double GoreRadiusMost = 3.0, GoreJoin = 0.75;
++const size_t GoreStainsMost = 3000;
++
++/**
++ * Setting "Obliteration gore": a drop of the blood a unit burst into (setting "Obliteration") met a wall, a floor or a
++ * ceiling: it leaves a stain there, in its colour, for the rest of the battle and in the save (SavedBattleGame::getGore),
++ * which every view draws (drawDecals; 3DIso with its effects). A drop landing on a stain of the same blood makes it
++ * bigger (its area by the drop's) instead: a spray's drops pool into splashes, and a battle keeps few marks. The owner,
++ * on GitHub issue #284 (a player: "blood stains from obliteration blood on ceilings, walls, and especially floors would
++ * do good, and leave some notable evidence of death without a corpse").
++ * @param pos The point on the face it met, in voxels.
++ * @param color The blood's palette colour.
++ * @param radius The stain's radius, in voxels (a drop's see GoreDropRadius; a burst's pool on the floor, GorePoolRadius).
++ */
++void FirstPersonView::addGore(const float pos[3], Uint8 color, float radius)
++{
++	if (!_save || !color) return;
++	std::vector<int> &gore = _save->getGore();
++	const int x = (int)std::lround(pos[0] * 8.0), y = (int)std::lround(pos[1] * 8.0), z = (int)std::lround(pos[2] * 8.0);
++	for (size_t at = 0; at + 4 < gore.size(); at += 5)
++	{
++		if (gore[at + 3] != color) continue;
++		const double was = gore[at + 4] / 8.0, dx = (gore[at] - x) / 8.0, dy = (gore[at + 1] - y) / 8.0, dz = (gore[at + 2] - z) / 8.0;
++		const double join = (was + radius) * GoreJoin;
++		if (dx * dx + dy * dy + dz * dz <= join * join)
++		{
++			gore[at + 4] = (int)std::lround(std::max(was, std::min(GoreRadiusMost, std::sqrt(was * was + radius * radius))) * 8.0);
++			return;
++		}
++	}
++	if (gore.size() >= GoreStainsMost * 5)
++	{
++		gore.erase(gore.begin(), gore.begin() + 5);
++	}
++	gore.insert(gore.end(), { x, y, z, (int)color, (int)std::lround(radius * 8.0) });
++}
++
 +/// Setting "Blood trails" (see drawBlood): a step's drops, at most BloodDropsMost to a place, each BloodDropLeast to
 +/// BloodDropLeast + BloodDropMore voxels across, scattered up to BloodScatter voxels either way of the tile's middle; from
 +/// BloodPoolLeast of blood a pool under them, its radius BloodPoolRadius plus BloodPoolGrowth for each square root of the blood
@@ -87768,13 +87851,13 @@ index 000000000..1beb9cd09
 +	// themselves out: a unit before the wall, or the sky past a corner, is far from the mark. A
 +	// mark smaller than half a pixel still darkens the one pixel it falls on, so a far hole is a
 +	// dot, never nothing (a player's report: holes on objects came and went by range and by luck).
-+	for (const auto &decal : _decals)
++	// (one mark: where it is, its radius in voxels, the shades its core and its edge darken by; a bloodstain, setting
++	// "Obliteration gore": its colour, at the shade of the surface where that is darker, its core `coreShades` darker still)
++	auto drawMark = [&](const double world[3], double radius, int coreShades, int edgeShades, Uint8 stain)
 +	{
-+		const double world[3] = { decal.pos[0], decal.pos[1], decal.pos[2] };
 +		double screenX, screenY, depth;
-+		if (!projectToScreen(world, screenX, screenY, depth)) continue;
++		if (!projectToScreen(world, screenX, screenY, depth)) return;
 +		const double markRight = (screenX - viewAxisX) * depth / focalLength, markUp = (viewAxisY - screenY) * depth / focalLength;
-+		const double radius = decal.size * MarkRadius;    // in voxels
 +		const double pixelSpan = depth / focalLength;     // how much of the world one pixel spans there, in voxels
 +		const int centreX = (int)std::floor(screenX), centreY = (int)std::floor(screenY);
 +		// How far a pixel's scene point is from the mark, in voxels.
@@ -87784,22 +87867,21 @@ index 000000000..1beb9cd09
 +			const double sceneRight = (x + 0.5 - viewAxisX) * sceneAhead / focalLength, sceneUp = (viewAxisY - (y + 0.5)) * sceneAhead / focalLength;
 +			return std::sqrt((sceneAhead - depth) * (sceneAhead - depth) + (sceneRight - markRight) * (sceneRight - markRight) + (sceneUp - markUp) * (sceneUp - markUp));
 +		};
-+		// Darkens a pixel by some shades, within its own colour group (empty black pixels stay).
++		// Darkens a pixel by some shades, within its own colour group (empty black pixels stay); a bloodstain's colour there.
 +		auto darken = [&](int x, int y, int shades)
 +		{
 +			Uint8 &pixel = *getRaw(x, y);
-+			if (pixel) pixel = (Uint8)((pixel & 0xF0) | std::min(15, (pixel & 15) + shades));
++			if (!pixel) return;
++			if (stain) pixel = (Uint8)((stain & 0xF0) | std::max(stain & 15, pixel & 15));
++			pixel = (Uint8)((pixel & 0xF0) | std::min(15, (pixel & 15) + shades));
 +		};
-+		// A bullet hole's core is darker than its edge (it shows on busy textures such as sand);
-+		// a scorch is even all over.
-+		const int coreShades = decal.size == 1 ? BulletHoleCoreShades : decal.depth;
 +		if (_gpuRecording)
 +		{
 +			// (The card darkens the pixels: a mark smaller than half a pixel only the one it falls on, see below.)
 +			const double recordedRadius = std::min(radius, MarkMostOfView * height * pixelSpan * _zoom);
 +			gpuRecordDecal(screenX, screenY, depth, markRight, markUp, radius, pixelSpan, recordedRadius, radius < pixelSpan * 0.5 ? 0 : (int)std::ceil(recordedRadius / pixelSpan),
-+				coreShades, decal.depth);
-+			if (_gpuRecordOnly) continue;
++				coreShades, edgeShades, stain);
++			if (_gpuRecordOnly) return;
 +		}
 +
 +		// The pixel it falls on, as its core, if the scene there is the surface it marks (within
@@ -87813,7 +87895,7 @@ index 000000000..1beb9cd09
 +		}
 +		if (radius < pixelSpan * 0.5)
 +		{
-+			continue; // smaller than half a pixel: that one pixel is all of it
++			return; // smaller than half a pixel: that one pixel is all of it
 +		}
 +		// The rest: every pixel within its radius, with a ragged edge once it's bigger than a
 +		// pixel. A mark is as big in the world from any distance: a hole 0.6 voxels across, a
@@ -87835,9 +87917,25 @@ index 000000000..1beb9cd09
 +				const double distance = distanceFromMark(x, y);
 +				if (distance > drawnRadius) continue;
 +				if (reach > 1 && distance > drawnRadius * 0.6 && dither(x, y) > 0.5f) continue; // ragged edge
-+				darken(x, y, distance <= drawnRadius * 0.5 ? coreShades : decal.depth);
++				darken(x, y, distance <= drawnRadius * 0.5 ? coreShades : edgeShades);
 +			}
 +		}
++	};
++	// Setting "Obliteration gore": the bursts' bloodstains (kept in the save, see addGore), under the newer marks.
++	if (Options::fpsObliterationGore)
++	{
++		const std::vector<int> &gore = _save->getGore();
++		for (size_t at = 0; at + 4 < gore.size(); at += 5)
++		{
++			const double world[3] = { gore[at] / 8.0, gore[at + 1] / 8.0, gore[at + 2] / 8.0 };
++			drawMark(world, gore[at + 4] / 8.0, 1, 0, (Uint8)gore[at + 3]);
++		}
++	}
++	// A bullet hole's core is darker than its edge (it shows on busy textures such as sand); a scorch is even all over.
++	for (const auto &decal : _decals)
++	{
++		const double world[3] = { decal.pos[0], decal.pos[1], decal.pos[2] };
++		drawMark(world, decal.size * MarkRadius, decal.size == 1 ? BulletHoleCoreShades : decal.depth, decal.depth, 0);
 +	}
 +}
 +
@@ -89666,10 +89764,10 @@ index 000000000..1beb9cd09
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..64bf9a37f
+index 000000000..5f9c10afa
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,5449 @@
+@@ -0,0 +1,5458 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -91561,7 +91659,7 @@ index 000000000..64bf9a37f
 +		}
 +	}
 +	const float middle[3] = { (float)feet[0], (float)feet[1], (float)(feet[2] + 0.5 * unit->getHeight() * unitScale) };
-+	burstPieces(pieces, middle, away, burn, hot, blast, bleedsWhenBurst(unit), size, bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()));
++	burstPieces(pieces, middle, away, burn, hot, blast, bleedsWhenBurst(unit), size, bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()), (float)(feet[2] - lift));
 +	return true;
 +}
 +
@@ -91636,7 +91734,7 @@ index 000000000..64bf9a37f
 +		_spriteBuffer->clear();
 +	}
 +	const float middle[3] = { (float)ground[0], (float)ground[1], (float)ground[2] + 3.0f };
-+	burstPieces(pieces, middle, away, burn, hot, blast, owner ? bleedsWhenBurst(owner) : true, 1, bloodOf(owner ? owner->getArmor() : nullptr, { item->getRules() }));
++	burstPieces(pieces, middle, away, burn, hot, blast, owner ? bleedsWhenBurst(owner) : true, 1, bloodOf(owner ? owner->getArmor() : nullptr, { item->getRules() }), (float)ground[2]);
 +}
 +
 +/**
@@ -91657,8 +91755,10 @@ index 000000000..64bf9a37f
 + * @param flesh A body that bleeds (else a machine's).
 + * @param size The body's size in tiles across: 1, or 2 for a big unit.
 + * @param blood The blood's colours, from its corpse's picture (see bloodOf); empty: the game's red.
++ * @param floor The floor's height under the body (setting "Obliteration gore": its blood pools there), in voxels.
 + */
-+void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const float middle[3], const float away[3], int burn, bool hot, bool blast, bool flesh, int size, const std::vector<Uint8> &blood)
++void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const float middle[3], const float away[3], int burn, bool hot, bool blast, bool flesh, int size, const std::vector<Uint8> &blood,
++	float floor)
 +{
 +	typedef FirstPersonParticles P;
 +	const float strength = blast ? 1.3f : 1.0f;
@@ -91736,7 +91836,14 @@ index 000000000..64bf9a37f
 +			drop.vel[2] += _particles.random(5.0f, 35.0f);
 +			drop.age = 0.0f; drop.life = _particles.random(1.4f, 2.8f); drop.gravity = 200.0f; drop.drag = 0.5f;
 +			drop.color = bloodColor(); drop.size = (Uint8)_particles.random(4.0f, 7.99f); drop.kind = P::CHUNK; drop.group = P::EFFECT;
++			drop.stain = Options::fpsObliterationGore ? 1 : 0; // (setting "Obliteration gore": it stains what it meets, see addGore)
 +			_particles.add(drop);
++		}
++		// (setting "Obliteration gore": and a splash of it on the floor where it stood, the mark of a death that left no body)
++		if (Options::fpsObliterationGore)
++		{
++			const float pool[3] = { middle[0], middle[1], floor };
++			addGore(pool, blood.empty() ? _colors.blood[1] : blood[blood.size() / 2], (float)(GorePoolRadius * size + _particles.random(0.0f, 0.6f)));
 +		}
 +		for (int puff = 0; puff < 20 * tiles; ++puff)
 +		{
@@ -121354,7 +121461,7 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..64c278f48
+index 000000000..a92edb6b7
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
 @@ -0,0 +1,1430 @@
@@ -121736,9 +121843,9 @@ index 000000000..64c278f48
 +			"fpsFalling", "fpsSafeLanding", "fpsFallDamage", "fpsRightClickDoors" } },
 +		{ "STR_FPS_SECTION_COMBAT", { "fpsFaithfulTargeting", "fpsRecoil", "fpsAkimbo", "fpsAkimboVolley", "fpsLeanShots", "fpsThrowing", "fpsLean", "fpsMeleeTerrain",
 +			"fpsMeleeFloors", "fpsAimExact", "fpsCloseEyeShots", "fpsTrajectory", "fpsConfirmFire", "fpsForceArcing", "fpsForceBlocked", "fpsPelletsInFlight",
-+			"fpsEachPellet", "fpsInstantChains", "fpsSpriteHitboxes", "fpsQuickDeaths", "fpsLiveScanner", "fpsAutoEquipGunsFirst", "fpsObliterationClassic" } },
++			"fpsEachPellet", "fpsInstantChains", "fpsSpriteHitboxes", "fpsQuickDeaths", "fpsLiveScanner", "fpsAutoEquipGunsFirst", "fpsObliterationClassic", "fpsObliterationAllMods" } },
 +		{ "STR_FPS_SECTION_GRAPHICS", { "fpsSmoothLighting", "fpsHaze", "fpsUnseenTerrain", "fpsViewDistance", "fpsFogOfWar", "fpsWallPaint", "fpsSmoke", "fpsSmokeOpacity",
-+			"fpsNightSmokeOpacity", "fpsViewModel", "fpsSpriteUpscale", "fpsUnitSize", "fpsMuzzleFlash", "fpsFlashlightReach", "fpsHitFlash", "fpsObliteration", "fpsBloodTrails", "fpsSmoothFire", "fpsScreenShake", "fpsNightVisionUnits", "fpsParticles", "fpsUfoLights",
++			"fpsNightSmokeOpacity", "fpsViewModel", "fpsSpriteUpscale", "fpsUnitSize", "fpsMuzzleFlash", "fpsFlashlightReach", "fpsHitFlash", "fpsObliteration", "fpsObliterationGore", "fpsBloodTrails", "fpsSmoothFire", "fpsScreenShake", "fpsNightVisionUnits", "fpsParticles", "fpsUfoLights",
 +			"fpsGhostParts", "fpsGhostOpacity", "fpsGhostOpenDoors", "fpsLiftBeams", "fpsSeeThroughCrops", "fpsSeeThroughCorpses", "fpsDiscreetEdge" } },
 +		{ "STR_FPS_SECTION_HUD", { "fpsCrosshair", "fpsCrosshairInfo", "fpsCrosshairCosts", "fpsCrosshairDamage", "fpsRangefinder", "fpsAccuracyLine", "fpsUnitNames", "fpsStatBars", "fpsCraftIcons",
 +			"fpsHitboxes", "fpsGlowingOutlines", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
@@ -124347,7 +124454,7 @@ index 9bd96923e..cdf880271 100644
  		break;
  	}
 diff --git a/src/Savegame/SavedBattleGame.cpp b/src/Savegame/SavedBattleGame.cpp
-index 240b22a42..6b03b9f57 100644
+index 240b22a42..6cced445c 100644
 --- a/src/Savegame/SavedBattleGame.cpp
 +++ b/src/Savegame/SavedBattleGame.cpp
 @@ -31,6 +31,7 @@
@@ -124358,18 +124465,20 @@ index 240b22a42..6b03b9f57 100644
  #include "../Battlescape/BattlescapeGame.h"
  #include "../Battlescape/Position.h"
  #include "../Battlescape/Inventory.h"
-@@ -168,6 +169,10 @@ void SavedBattleGame::load(const YAML::YamlNodeReader& node, Mod *mod, SavedGame
+@@ -168,6 +169,12 @@ void SavedBattleGame::load(const YAML::YamlNodeReader& node, Mod *mod, SavedGame
  	reader.tryRead("reinforcementsBlocks", _reinforcementsBlocks);
  	reader.tryRead("flattenedMapTerrainNames", _flattenedMapTerrainNames);
  	reader.tryRead("flattenedMapBlockNames", _flattenedMapBlockNames);
 +	reader.tryRead("openxcom3dBrokenGlass", _brokenGlass); // (OpenXcom3D: the 3D view's broken window glass)
 +	std::sort(_brokenGlass.begin(), _brokenGlass.end());
 +	reader.tryRead("openxcom3dBlood", _blood); // (OpenXcom3D: setting "Blood trails", the blood on the floors)
++	reader.tryRead("openxcom3dGore", _gore); // (OpenXcom3D: setting "Obliteration gore", the bursts' bloodstains)
 +	_blood.resize(_blood.size() / 3 * 3);
++	_gore.resize(_gore.size() / 5 * 5);
  	reader.tryRead("globalshade", _globalShade);
  	reader.tryRead("turn", _turn);
  	reader.tryRead("bughuntMinTurn", _bughuntMinTurn);
-@@ -531,6 +536,14 @@ void SavedBattleGame::save(YAML::YamlNodeWriter writer) const
+@@ -531,6 +538,18 @@ void SavedBattleGame::save(YAML::YamlNodeWriter writer) const
  	writer.write("reinforcementsBlocks", _reinforcementsBlocks);
  	writer.write("flattenedMapTerrainNames", _flattenedMapTerrainNames);
  	writer.write("flattenedMapBlockNames", _flattenedMapBlockNames);
@@ -124381,19 +124490,24 @@ index 240b22a42..6b03b9f57 100644
 +	{
 +		writer.write("openxcom3dBlood", _blood); // (OpenXcom3D: setting "Blood trails", the blood on the floors)
 +	}
++	if (!_gore.empty())
++	{
++		writer.write("openxcom3dGore", _gore); // (OpenXcom3D: setting "Obliteration gore", the bursts' bloodstains)
++	}
  	writer.write("globalshade", _globalShade);
  	writer.write("turn", _turn);
  	writer.write("bughuntMinTurn", _bughuntMinTurn);
-@@ -648,6 +661,8 @@ void SavedBattleGame::initMap(int mapsize_x, int mapsize_y, int mapsize_z, bool
+@@ -648,6 +667,9 @@ void SavedBattleGame::initMap(int mapsize_x, int mapsize_y, int mapsize_z, bool
  	_mapsize_z = mapsize_z;
  
  	_tiles.clear();
 +	_brokenGlass.clear(); // (OpenXcom3D: a new map, its windows whole)
 +	_blood.clear(); // (OpenXcom3D: a new map, no blood on it)
++	_gore.clear();
  	_tiles.reserve(_mapsize_z * _mapsize_y * _mapsize_x);
  	for (int i = 0; i < _mapsize_z * _mapsize_y * _mapsize_x; ++i)
  	{
-@@ -1599,6 +1614,7 @@ void SavedBattleGame::endTurn()
+@@ -1599,6 +1621,7 @@ void SavedBattleGame::endTurn()
  		if (bu->getFaction() == _side)
  		{
  			bu->prepareNewTurn();
@@ -124401,7 +124515,7 @@ index 240b22a42..6b03b9f57 100644
  		}
  		else if (bu->getOriginalFaction() == _side)
  		{
-@@ -2699,6 +2715,10 @@ bool SavedBattleGame::eyesOnTarget(UnitFaction faction, BattleUnit* unit)
+@@ -2699,6 +2722,10 @@ bool SavedBattleGame::eyesOnTarget(UnitFaction faction, BattleUnit* unit)
   */
  bool SavedBattleGame::addFallingUnit(BattleUnit* unit)
  {
@@ -124412,7 +124526,7 @@ index 240b22a42..6b03b9f57 100644
  	bool add = true;
  	for (auto* bu : _fallingUnits)
  	{
-@@ -3393,6 +3413,7 @@ const std::string& SavedBattleGame::getHiddenMovementBackground() const
+@@ -3393,6 +3420,7 @@ const std::string& SavedBattleGame::getHiddenMovementBackground() const
   */
  void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction)
  {
@@ -124420,7 +124534,7 @@ index 240b22a42..6b03b9f57 100644
  	if (_side != FACTION_PLAYER) return;
  	_hitLog->appendToHitLog(type, faction);
  }
-@@ -3402,6 +3423,7 @@ void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction)
+@@ -3402,6 +3430,7 @@ void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction)
   */
  void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction, const std::string &text)
  {
@@ -124429,19 +124543,20 @@ index 240b22a42..6b03b9f57 100644
  	_hitLog->appendToHitLog(type, faction, text);
  }
 diff --git a/src/Savegame/SavedBattleGame.h b/src/Savegame/SavedBattleGame.h
-index 6c121c7b9..bbc3346f0 100644
+index 6c121c7b9..1b50df42d 100644
 --- a/src/Savegame/SavedBattleGame.h
 +++ b/src/Savegame/SavedBattleGame.h
-@@ -91,6 +91,8 @@ private:
+@@ -91,6 +91,9 @@ private:
  	std::vector< std::vector<int> > _reinforcementsBlocks;
  	std::vector< std::vector<std::string> > _flattenedMapTerrainNames;
  	std::vector< std::vector<std::string> > _flattenedMapBlockNames;
 +	std::vector<int> _brokenGlass; // (OpenXcom3D) window glass the 3D view shows broken: tile index * 4 + tile part, sorted; the game itself never reads it
 +	std::vector<int> _blood; // (OpenXcom3D) setting "Blood trails": the blood the wounded left on the floors, three numbers each: tile index, unit id, amount; the game itself never reads it
++	std::vector<int> _gore; // (OpenXcom3D) setting "Obliteration gore": the stains the bursts' blood left, five numbers each: x, y, z (eighths of a voxel), colour, radius (eighths of a voxel); the game itself never reads it
  	const RuleStartingCondition *_startingCondition;
  	const RuleEnviroEffects *_enviroEffects;
  	bool _ecEnabledFriendly, _ecEnabledHostile, _ecEnabledNeutral;
-@@ -212,6 +214,10 @@ public:
+@@ -212,6 +215,12 @@ public:
  	std::vector< std::vector<std::string> > &getFlattenedMapTerrainNames() { return _flattenedMapTerrainNames; }
  	/// Gets the flattened map block names generated by the BattlescapeGenerator.
  	std::vector< std::vector<std::string> > &getFlattenedMapBlockNames() { return _flattenedMapBlockNames; }
@@ -124449,6 +124564,8 @@ index 6c121c7b9..bbc3346f0 100644
 +	std::vector<int> &getBrokenGlass() { return _brokenGlass; }
 +	/// (OpenXcom3D) Gets the blood the wounded left on the floors (setting "Blood trails"): three numbers each, tile index, unit id, amount (kept in the save, never read by the game itself).
 +	std::vector<int> &getBlood() { return _blood; }
++	/// (OpenXcom3D) Setting "Obliteration gore": the bursts' bloodstains (see _gore).
++	std::vector<int> &getGore() { return _gore; }
  
  	/// Sets the global shade.
  	void setGlobalShade(int shade);

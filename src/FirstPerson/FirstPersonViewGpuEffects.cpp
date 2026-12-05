@@ -441,13 +441,13 @@ void FirstPersonView::gpuRecordGroundShade(const double centre[3], double radius
 }
 
 /**
- * Records a bullet hole or a scorch mark (drawDecals).
- * Texel 0: kind, flags (1 a ragged edge), its core's shades, its edge's.
+ * Records a bullet hole or a scorch mark, or a bloodstain (drawDecals).
+ * Texel 0: kind, flags (1 a ragged edge, 2 a bloodstain), its core's shades, its edge's (a bloodstain: its colour, its core's shades).
  * Texel 2: where it falls on the screen, its depth, its radius; 3: its place right and up of the view axis, a
  * pixel's span there, the radius drawn.
  */
 void FirstPersonView::gpuRecordDecal(double screenX, double screenY, double depth, double markRight, double markUp, double radius, double pixelSpan,
-	double drawnRadius, int reach, int coreShades, int edgeShades)
+	double drawnRadius, int reach, int coreShades, int edgeShades, Uint8 stain)
 {
 	const int centreX = (int)std::floor(screenX), centreY = (int)std::floor(screenY);
 	const int left = std::max(0, centreX - reach), top = std::max(0, centreY - reach), right = std::min(getWidth(), centreX + reach + 1), bottom = std::min(getHeight(), centreY + reach + 1);
@@ -456,9 +456,10 @@ void FirstPersonView::gpuRecordDecal(double screenX, double screenY, double dept
 		return;
 	}
 	float *texels = _gpuEffects->add(FirstPersonGpu::Effects::Decal, left, top, right, bottom);
-	texels[1] = reach > 1 ? 1.0f : 0.0f;
-	texels[2] = (float)coreShades;
-	texels[3] = (float)edgeShades;
+	// (a bloodstain, setting "Obliteration gore": flag 2, its colour and the shades its middle is darker by in the place of the shades)
+	texels[1] = (reach > 1 ? 1.0f : 0.0f) + (stain ? 2.0f : 0.0f);
+	texels[2] = stain ? (float)stain : (float)coreShades;
+	texels[3] = stain ? (float)coreShades : (float)edgeShades;
 	texels[8] = (float)centreX; texels[9] = (float)centreY; texels[10] = (float)depth; texels[11] = (float)radius;
 	texels[12] = (float)markRight; texels[13] = (float)markUp; texels[14] = (float)pixelSpan; texels[15] = (float)drawnRadius;
 }

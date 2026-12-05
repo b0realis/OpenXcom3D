@@ -512,6 +512,46 @@ void FirstPersonView::addDecal(const float pos[3], int size, int darkness)
 	}
 }
 
+/// Setting "Obliteration gore" (see addGore): the most a stain grows to as drops land on it (a burst's pool stays as big as
+/// it is), how near (a share of the two radii) a drop of the same blood lands to join it, and the most stains in a battle
+/// (the oldest go first).
+const double GoreRadiusMost = 3.0, GoreJoin = 0.75;
+const size_t GoreStainsMost = 3000;
+
+/**
+ * Setting "Obliteration gore": a drop of the blood a unit burst into (setting "Obliteration") met a wall, a floor or a
+ * ceiling: it leaves a stain there, in its colour, for the rest of the battle and in the save (SavedBattleGame::getGore),
+ * which every view draws (drawDecals; 3DIso with its effects). A drop landing on a stain of the same blood makes it
+ * bigger (its area by the drop's) instead: a spray's drops pool into splashes, and a battle keeps few marks. The owner,
+ * on GitHub issue #284 (a player: "blood stains from obliteration blood on ceilings, walls, and especially floors would
+ * do good, and leave some notable evidence of death without a corpse").
+ * @param pos The point on the face it met, in voxels.
+ * @param color The blood's palette colour.
+ * @param radius The stain's radius, in voxels (a drop's see GoreDropRadius; a burst's pool on the floor, GorePoolRadius).
+ */
+void FirstPersonView::addGore(const float pos[3], Uint8 color, float radius)
+{
+	if (!_save || !color) return;
+	std::vector<int> &gore = _save->getGore();
+	const int x = (int)std::lround(pos[0] * 8.0), y = (int)std::lround(pos[1] * 8.0), z = (int)std::lround(pos[2] * 8.0);
+	for (size_t at = 0; at + 4 < gore.size(); at += 5)
+	{
+		if (gore[at + 3] != color) continue;
+		const double was = gore[at + 4] / 8.0, dx = (gore[at] - x) / 8.0, dy = (gore[at + 1] - y) / 8.0, dz = (gore[at + 2] - z) / 8.0;
+		const double join = (was + radius) * GoreJoin;
+		if (dx * dx + dy * dy + dz * dz <= join * join)
+		{
+			gore[at + 4] = (int)std::lround(std::max(was, std::min(GoreRadiusMost, std::sqrt(was * was + radius * radius))) * 8.0);
+			return;
+		}
+	}
+	if (gore.size() >= GoreStainsMost * 5)
+	{
+		gore.erase(gore.begin(), gore.begin() + 5);
+	}
+	gore.insert(gore.end(), { x, y, z, (int)color, (int)std::lround(radius * 8.0) });
+}
+
 /// Setting "Blood trails" (see drawBlood): a step's drops, at most BloodDropsMost to a place, each BloodDropLeast to
 /// BloodDropLeast + BloodDropMore voxels across, scattered up to BloodScatter voxels either way of the tile's middle; from
 /// BloodPoolLeast of blood a pool under them, its radius BloodPoolRadius plus BloodPoolGrowth for each square root of the blood
@@ -636,13 +676,13 @@ void FirstPersonView::drawDecals()
 	// themselves out: a unit before the wall, or the sky past a corner, is far from the mark. A
 	// mark smaller than half a pixel still darkens the one pixel it falls on, so a far hole is a
 	// dot, never nothing (a player's report: holes on objects came and went by range and by luck).
-	for (const auto &decal : _decals)
+	// (one mark: where it is, its radius in voxels, the shades its core and its edge darken by; a bloodstain, setting
+	// "Obliteration gore": its colour, at the shade of the surface where that is darker, its core `coreShades` darker still)
+	auto drawMark = [&](const double world[3], double radius, int coreShades, int edgeShades, Uint8 stain)
 	{
-		const double world[3] = { decal.pos[0], decal.pos[1], decal.pos[2] };
 		double screenX, screenY, depth;
-		if (!projectToScreen(world, screenX, screenY, depth)) continue;
+		if (!projectToScreen(world, screenX, screenY, depth)) return;
 		const double markRight = (screenX - viewAxisX) * depth / focalLength, markUp = (viewAxisY - screenY) * depth / focalLength;
-		const double radius = decal.size * MarkRadius;    // in voxels
 		const double pixelSpan = depth / focalLength;     // how much of the world one pixel spans there, in voxels
 		const int centreX = (int)std::floor(screenX), centreY = (int)std::floor(screenY);
 		// How far a pixel's scene point is from the mark, in voxels.
@@ -652,22 +692,21 @@ void FirstPersonView::drawDecals()
 			const double sceneRight = (x + 0.5 - viewAxisX) * sceneAhead / focalLength, sceneUp = (viewAxisY - (y + 0.5)) * sceneAhead / focalLength;
 			return std::sqrt((sceneAhead - depth) * (sceneAhead - depth) + (sceneRight - markRight) * (sceneRight - markRight) + (sceneUp - markUp) * (sceneUp - markUp));
 		};
-		// Darkens a pixel by some shades, within its own colour group (empty black pixels stay).
+		// Darkens a pixel by some shades, within its own colour group (empty black pixels stay); a bloodstain's colour there.
 		auto darken = [&](int x, int y, int shades)
 		{
 			Uint8 &pixel = *getRaw(x, y);
-			if (pixel) pixel = (Uint8)((pixel & 0xF0) | std::min(15, (pixel & 15) + shades));
+			if (!pixel) return;
+			if (stain) pixel = (Uint8)((stain & 0xF0) | std::max(stain & 15, pixel & 15));
+			pixel = (Uint8)((pixel & 0xF0) | std::min(15, (pixel & 15) + shades));
 		};
-		// A bullet hole's core is darker than its edge (it shows on busy textures such as sand);
-		// a scorch is even all over.
-		const int coreShades = decal.size == 1 ? BulletHoleCoreShades : decal.depth;
 		if (_gpuRecording)
 		{
 			// (The card darkens the pixels: a mark smaller than half a pixel only the one it falls on, see below.)
 			const double recordedRadius = std::min(radius, MarkMostOfView * height * pixelSpan * _zoom);
 			gpuRecordDecal(screenX, screenY, depth, markRight, markUp, radius, pixelSpan, recordedRadius, radius < pixelSpan * 0.5 ? 0 : (int)std::ceil(recordedRadius / pixelSpan),
-				coreShades, decal.depth);
-			if (_gpuRecordOnly) continue;
+				coreShades, edgeShades, stain);
+			if (_gpuRecordOnly) return;
 		}
 
 		// The pixel it falls on, as its core, if the scene there is the surface it marks (within
@@ -681,7 +720,7 @@ void FirstPersonView::drawDecals()
 		}
 		if (radius < pixelSpan * 0.5)
 		{
-			continue; // smaller than half a pixel: that one pixel is all of it
+			return; // smaller than half a pixel: that one pixel is all of it
 		}
 		// The rest: every pixel within its radius, with a ragged edge once it's bigger than a
 		// pixel. A mark is as big in the world from any distance: a hole 0.6 voxels across, a
@@ -703,9 +742,25 @@ void FirstPersonView::drawDecals()
 				const double distance = distanceFromMark(x, y);
 				if (distance > drawnRadius) continue;
 				if (reach > 1 && distance > drawnRadius * 0.6 && dither(x, y) > 0.5f) continue; // ragged edge
-				darken(x, y, distance <= drawnRadius * 0.5 ? coreShades : decal.depth);
+				darken(x, y, distance <= drawnRadius * 0.5 ? coreShades : edgeShades);
 			}
 		}
+	};
+	// Setting "Obliteration gore": the bursts' bloodstains (kept in the save, see addGore), under the newer marks.
+	if (Options::fpsObliterationGore)
+	{
+		const std::vector<int> &gore = _save->getGore();
+		for (size_t at = 0; at + 4 < gore.size(); at += 5)
+		{
+			const double world[3] = { gore[at] / 8.0, gore[at + 1] / 8.0, gore[at + 2] / 8.0 };
+			drawMark(world, gore[at + 4] / 8.0, 1, 0, (Uint8)gore[at + 3]);
+		}
+	}
+	// A bullet hole's core is darker than its edge (it shows on busy textures such as sand); a scorch is even all over.
+	for (const auto &decal : _decals)
+	{
+		const double world[3] = { decal.pos[0], decal.pos[1], decal.pos[2] };
+		drawMark(world, decal.size * MarkRadius, decal.size == 1 ? BulletHoleCoreShades : decal.depth, decal.depth, 0);
 	}
 }
 

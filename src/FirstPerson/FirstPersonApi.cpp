@@ -658,7 +658,7 @@ static bool modHasOverkill(const Mod *mod)
 		const RuleDamageType *damage = item->getDamageType(), *melee = item->getMeleeType();
 		if ((hurts && item->getPower() > 0 && damage && !damage->IgnoreOverKill) || (item->getMeleePower() > 0 && melee && !melee->IgnoreOverKill))
 		{
-			Log(LOG_VERBOSE) << "OpenXcom3D: \"Obliteration in UFO and TFTD\" stays out: " << name << " has overkill of its own (the loaded mods set it)";
+			Log(LOG_VERBOSE) << "OpenXcom3D: \"Obliteration in UFO and TFTD\" stays out: " << name << " has overkill of its own (the loaded mods set it; with \"Obliteration in every mod\" their explosives, lasers and plasma without it get it)";
 			has = true;
 			break;
 		}
@@ -677,7 +677,7 @@ static bool modHasOverkill(const Mod *mod)
  */
 float overKillShare(float armorShare)
 {
-	return Options::fpsObliterationClassic && ClassicOverkillHere ? ClassicOverKill : armorShare;
+	return (Options::fpsObliterationClassic || Options::fpsObliterationAllMods) && ClassicOverkillHere ? ClassicOverKill : armorShare;
 }
 
 /// A block below a hole is ground when every layer of its shape has at least this many of its 256 voxels solid (see solidGroundBelow).
@@ -737,12 +737,15 @@ bool solidGroundBelow(const Mod *mod, const Tile *below)
  */
 const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch)
 {
-	if (!Options::fpsObliterationClassic || !type || !mod || !mod->getFirstPerson().isEnabled())
+	if (!(Options::fpsObliterationClassic || Options::fpsObliterationAllMods) || !type || !mod || !mod->getFirstPerson().isEnabled())
 	{
 		ClassicOverkillHere = false; // (without the setting, or OpenXcom3D's mod off: the game's own rules, see overKillShare)
 		return type;
 	}
-	if (modHasOverkill(mod) || !type->IgnoreOverKill) return type; // (also notes whether the setting holds here: see overKillShare)
+	// (Setting "Obliteration in every mod": where a loaded mod has overkill of its own too, for its explosives, lasers and
+	// plasma that have none; its armours' shares as it sets them, see overKillShare: the owner, GitHub issue #284.)
+	const bool modOwn = modHasOverkill(mod); // (also notes whether the original games' share holds here: see overKillShare)
+	if ((modOwn && !Options::fpsObliterationAllMods) || !type->IgnoreOverKill) return type;
 	if (type->ResistType != DT_HE && type->ResistType != DT_LASER && type->ResistType != DT_PLASMA) return type;
 	scratch = *type;
 	scratch.IgnoreOverKill = false;
@@ -1632,6 +1635,8 @@ void createOptions(std::vector<OptionInfo> &options)
 	// body, and a blast bursts the bodies lying on the floor (a player, GitHub issue #257; the owner: "Lets just do
 	// obliteration effect - also bodies on the floor"); off, it goes down and is gone, as on the map.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliteration", &fpsObliteration, true, "STR_FPS_OBLITERATION", category));
+	// (the blood of a burst stains the walls, floors and ceilings it lands on: the owner, on GitHub issue #284)
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliterationGore", &fpsObliterationGore, true, "STR_FPS_OBLITERATION_GORE", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsBloodTrails", &fpsBloodTrails, false, "STR_FPS_BLOOD_TRAILS", category));
 	// The original games' explosives, lasers and plasma (TFTD's Gauss and Sonic) with overkill, as the big mods give
 	// theirs (the owner: "make a setting ... obliteration in UEU and TFTD on/off. And replicate xpiratez and xcom files
@@ -1639,6 +1644,8 @@ void createOptions(std::vector<OptionInfo> &options)
 	// "Obliteration" bursts in 3D). Only where no loaded mod gives any weapon overkill of its own. Off by default: it
 	// changes the games' rules (corpses lost). See overkillDamageType.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliterationClassic", &fpsObliterationClassic, false, "STR_FPS_OBLITERATION_CLASSIC", category));
+	// (the same rule in mods with overkill of their own, for their weapons without it: the owner, on GitHub issue #284)
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliterationAllMods", &fpsObliterationAllMods, false, "STR_FPS_OBLITERATION_ALL_MODS", category));
 	// Screen shake (a player, GitHub issue #67): off, nothing shakes the view (explosions, hits,
 	// falls, landings, panic, one's own shots).
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsScreenShake", &fpsScreenShake, true, "STR_FPS_SCREEN_SHAKE", category));
