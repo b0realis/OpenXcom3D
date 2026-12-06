@@ -69,6 +69,7 @@
 #include "../Engine/SurfaceSet.h"
 #include "../Mod/Armor.h"
 #include "../Mod/Mod.h"
+#include "../Mod/RuleEnviroEffects.h"
 #include "../Mod/RuleItem.h"
 #include "../Savegame/BattleItem.h"
 #include "../Savegame/BattleUnit.h"
@@ -3383,6 +3384,31 @@ void FirstPersonView::drawFloorItems()
 	};
 	// The pile pointed at past: faint, at the ghost opacity.
 	_faintPile = { nullptr, std::clamp(Options::fpsGhostOpacity, 0, 100) / 100.0f };
+	// 3DIso: the map's own mark on a body lying out cold, the mod's floor indicator (a player, GitHub issue #287, for spinx:
+	// "standard bleed, sleep, shock indicators", XPiratez's ghost for the shock): one a tile, as the map draws it over the
+	// body's picture (burning, else bleeding, else in shock, else out cold; the battle's own for the shock if it has one),
+	// lying where the picture lies, just over it. Here, where 3DIso draws the items itself (turned, its extra "layer", its
+	// art smooth); else the map's overlay has them with the items. (The 3D view's own downed icons are another setting.)
+	Surface *indicators[4] = { nullptr, nullptr, nullptr, nullptr }; // burning, bleeding, in shock, out cold
+	const bool isoIndicators = _iso || _isoTurned;
+	if (isoIndicators)
+	{
+		Mod *mod = _game->getMod();
+		indicators[0] = mod->getSurface("FloorBurnIndicator", false);
+		indicators[1] = mod->getSurface("FloorWoundIndicator", false);
+		indicators[2] = mod->getSurface("FloorShockIndicator", false);
+		indicators[3] = mod->getSurface("FloorStunIndicator", false);
+		const RuleEnviroEffects *enviro = _save->getEnviroEffects();
+		if (enviro && !enviro->getMapShockIndicator().empty()) indicators[2] = mod->getSurface(enviro->getMapShockIndicator(), false);
+	}
+	auto indicatorOf = [&indicators](const BattleItem *pileTop) -> Surface* {
+		const BattleUnit *unit = pileTop ? pileTop->getUnit() : nullptr;
+		if (!unit || unit->getStatus() != STATUS_UNCONSCIOUS || !unit->indicatorsAreEnabled()) return nullptr;
+		if (indicators[0] && unit->getFire() > 0) return indicators[0];
+		if (indicators[1] && unit->getFatalWounds() > 0) return indicators[1];
+		if (indicators[2] && unit->hasNegativeHealthRegen()) return indicators[2];
+		return indicators[3];
+	};
 	// The items are recorded first, then drawn on all the view's threads at once (see
 	// replayDrawList); each one's frame is composed in the sprite buffer and kept till then.
 	int framesUsed = 0;
@@ -3604,11 +3630,35 @@ void FirstPersonView::drawFloorItems()
 			}
 		}
 		if (bodyOpacity < 1.0) bodyOpacity *= VoxelCorpseFaint;
+		// (3DIso: the map's mark on a body out cold, see indicatorOf: composed where the map draws it, a big corpse's on each
+		// of its tiles, and recorded after the pile, nearer by a little so it lies over the picture; over a voxel body by as
+		// much as a unit's overlays lie over its body)
+		auto recordIndicator = [&](double nearer) {
+			if (!isoIndicators) return;
+			_spriteBuffer->clear();
+			bool marked = false;
+			for (int part = 0; part < (wholeCorpse ? 4 : 1); ++part)
+			{
+				const int x = part % 2, y = part / 2;
+				if (Surface *mark = indicatorOf(wholeCorpse ? tilesUnder[part]->getTopItem() : item))
+				{
+					mark->blitNShade(_spriteBuffer, wholeCorpse ? 16 + (x - y) * 16 : 16, wholeCorpse ? 8 + (x + y) * 8 : 8, 0);
+					marked = true;
+				}
+			}
+			if (!marked) return;
+			DrawStep markStep = step;
+			markStep.sprite.sprite = keepComposedFrame(framesUsed);
+			markStep.sprite.depthBias = nearer;
+			useSmoothVersion(markStep.sprite);
+			_drawList.push_back(markStep);
+		};
 		if (wreck && wreck->fallAt(1.0))
 		{
 			auto well = _facingsWell.find(owner);
 			recordVoxelUnit(*wreck, -1, well != _facingsWell.end() ? well->second : 3, 3, false, step.sprite.world, NoFloorCut, step.sprite.shade, itemScale, nullptr, 1.0, false,
 				step.sprite.body, step.sprite.pile, bodyOpacity);
+			recordIndicator(VoxelOverlayNearer);
 			continue;
 		}
 		if (lying)
@@ -3617,10 +3667,12 @@ void FirstPersonView::drawFloorItems()
 			const double fall = collapseFall(owner, SDL_GetTicks());
 			recordVoxelUnit(*lying, -1, well != _facingsWell.end() ? well->second : owner->getDirection(), 3, false, step.sprite.world, NoFloorCut,
 				step.sprite.shade, itemScale, nullptr, fall >= 0.0 ? fall : 1.0, false, step.sprite.body, step.sprite.pile, bodyOpacity);
+			recordIndicator(VoxelOverlayNearer);
 			continue;
 		}
 		useSmoothVersion(step.sprite);
 		_drawList.push_back(step);
+		recordIndicator(step.sprite.depthBias + IndicatorNearer);
 	}
 	// Then draw them all.
 	replayDrawList();
@@ -5311,8 +5363,13 @@ void FirstPersonView::drawIsoLayer()
 	const Uint32 now = SDL_GetTicks();
 	auto floorOf = [&](const Tile *tile, int z) { return z * 24.0f + (artFloors ? 0.0f : (float)GroundTop) - tile->getTerrainLevel() + 0.5f; };
 
-	// The path (the map's preview): an arrow along each step's way, flat on its floor; the units of time left under it.
+	// The path (the map's preview), as the game's "path preview" setting has it on the map: an arrow along each step's way,
+	// flat on its floor; under it the time units left, the energy left, or both, the time units above (a player, GitHub
+	// issue #285: "3diso preview paths don't display energy units ... as they are in normal iso"). (Tracing the AI, the
+	// arrows and time units, as the map.)
 	const Font *font = _game->getMod()->getFont("FONT_SMALL");
+	const int preview = Options::traceAI ? (int)PATH_ARROW_TU : (int)Options::battleNewPreviewPath;
+	const bool previewArrows = (preview & PATH_ARROWS) != 0, previewTu = (preview & PATH_TU_COST) != 0, previewEnergy = (preview & PATH_ENERGY_COST) != 0;
 	static const int stepX[8] = { 0, 1, 1, 1, 0, -1, -1, -1 }, stepY[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
 	for (int z = _isoLowLevel; z <= topLevel; ++z)
 		for (int y = 0; y < sizeY; ++y)
@@ -5323,7 +5380,11 @@ void FirstPersonView::drawIsoLayer()
 				const Uint8 color = (Uint8)((tile->getMarkerColor() & 15) << 4 | 3);
 				const float middle[3] = { x * 16.0f + 8.0f, y * 16.0f + 8.0f, floorOf(tile, z) };
 				const int way = tile->getPreview();
-				if (way >= 0 && way < 8)
+				if (!previewArrows)
+				{
+					// (numbers alone)
+				}
+				else if (way >= 0 && way < 8)
 				{
 					float length = std::sqrt((float)(stepX[way] * stepX[way] + stepY[way] * stepY[way]));
 					const float along[2] = { stepX[way] / length, stepY[way] / length }, aside[2] = { -along[1], along[0] };
@@ -5346,19 +5407,25 @@ void FirstPersonView::drawIsoLayer()
 						drawLine3D(from, to, color, 2, 1.0f, 0.0f, 0, 1 << 30, false, false);
 					}
 				}
-				if (font && tile->getTUMarker() > -1)
+				const bool showTu = previewTu && tile->getTUMarker() > -1, showEnergy = previewEnergy && tile->getEnergyMarker() > -1;
+				if (font && (showTu || showEnergy))
 				{
 					double screenX, screenY, depth;
 					const double at[3] = { middle[0], middle[1], middle[2] };
 					if (!projectToScreen(at, screenX, screenY, depth)) continue;
-					FirstPerson::DamageNumber number = {};
-					number.health = tile->getTUMarker();
-					number.start = now;
 					FirstPerson::DamageNumberColors colors = {};
 					colors.health = (Uint8)((tile->getMarkerColor() & 15) << 4 | 1);
 					colors.none = colors.health; // (a step past the soldier's time units shows a 0, in the marker's red as on the map, not black)
 					colors.outline = 15;
-					FirstPerson::drawDamageNumber(this, font, number, (int)std::lround(screenX), (int)std::lround(screenY + 9.0 * zoom), textScale, now, colors);
+					// (one number where the time units were; both, the time units a line above the energy, 7 of the map's pixels as there)
+					auto drawMarker = [&](int value, double below) {
+						FirstPerson::DamageNumber number = {};
+						number.health = value;
+						number.start = now;
+						FirstPerson::drawDamageNumber(this, font, number, (int)std::lround(screenX), (int)std::lround(screenY + below * zoom), textScale, now, colors);
+					};
+					if (showTu) drawMarker(tile->getTUMarker(), showEnergy ? 2.0 : 9.0);
+					if (showEnergy) drawMarker(tile->getEnergyMarker(), 9.0);
 				}
 			}
 

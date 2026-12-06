@@ -225,6 +225,8 @@ const int VoxelBuildsPerFrame = 1;
 /// What the game draws over a voxel unit's sprite (flames, bubbles) is drawn this many voxels nearer than the unit, over
 /// its body's front.
 const double VoxelOverlayNearer = 8.0;
+/// 3DIso: how much nearer than a pile's picture the map's mark on a body out cold counts, so it lies over it (voxels; see drawFloorItems).
+const double IndicatorNearer = 0.5;
 const float ZScaleF = (float)ZScale;
 /// An isometric sprite pixel across is 1/sqrt(2) of a voxel (32 pixels span a tile's diagonal).
 const double SpritePixelX = 0.70710678118654752;
