@@ -3805,6 +3805,7 @@ bool FirstPersonMode::blit()
 			{
 				if (isoShowLast) _isoView->blitPicture(screen);
 				else surface->blit(screen);
+				if (Surface *veil = _state->_map->getHiddenVeil()) veil->blit(screen); // (see Map::draw)
 			}
 			continue;
 		}
@@ -3820,6 +3821,8 @@ bool FirstPersonMode::blit()
 		if (isoShown && surface == _state->_map)
 		{
 			_state->_map->draw(); // (drawn, not shown: its overlay pass is 3DIso's, see Map::setOverlayTarget)
+			// (the hidden movement screen dissolving in or out, over the picture laid in where the key is left, see Map::draw)
+			if (Surface *veil = _state->_map->getHiddenVeil(); veil && isoPresented) veil->blit(screen);
 			continue;
 		}
 		if (!_ownSurfaces.count(surface) && (!full3D || surface == _state->_warning || surface == _state->_txtDebug))
@@ -4808,7 +4811,9 @@ void FirstPersonMode::updateIsoView()
 		_isoWasPosed = posed;
 		_isoView->setIsoDissolve(posed && now - _isoTurnMeltStart < IsoTurnMeltTime && Options::fpsIsoSmooth ? (float)((now - _isoTurnMeltStart) / IsoTurnMeltTime) : 1.0f);
 	}
-	_isoView->invalidate();
+	// (the map keeping its last picture in the aliens' turn, see Map::draw: 3DIso keeps its own too, not drawn anew where the
+	// game's camera went)
+	if (!_state->_map->showsKeptPicture() || dump) _isoView->invalidate();
 	if (dump)
 	{
 		const std::string folder = dumpFolder;

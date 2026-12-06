@@ -44,6 +44,8 @@ Selecting a text field with the controller opens a compact on-screen keyboard. I
 
 The destination field keeps its numeric restrictions and maximum width. An invalid or oversized draft stays open for correction. Typing with a physical keyboard does not automatically open the mini keyboard.
 
+**Steam Deck:** there the Deck's own keyboard (Steam's) opens instead, for any text field selected, with the pad, the trackpads or the touch screen, in its one-line mode (its Enter accepts and closes it), and closes when the field is done; the mini keyboard stays shut. Steam sets `SteamDeck=1` for the games it starts on the Deck, and SDL2 offers the keyboard then; on Wayland SDL2 offers the desktop's only when no physical keyboard is connected. Elsewhere the mini keyboard opens as above.
+
 ## Validation
 
 The native macOS engine is tested with SDL2 virtual gamepads: click edges, analog movement, neutral gating, disabling input, unplugging, keyboard selection/accept/cancel, field width, numeric constraints and existing Unicode input. These checks exercise the production controller bridge and UI, not a separate input mapper. Real Xbox/PS4/Steam Controller hardware and wireless reconnect behaviour still need playtesting on each OS.

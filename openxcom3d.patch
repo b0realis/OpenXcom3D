@@ -20752,7 +20752,7 @@ index c112ccbe8..0b212a6bc 100644
  	void optValue(int &oldValue, int newValue) const;
  public:
 diff --git a/src/Battlescape/Map.cpp b/src/Battlescape/Map.cpp
-index 3665cd199..6f8d85b26 100644
+index 3665cd199..81f4aa9b2 100644
 --- a/src/Battlescape/Map.cpp
 +++ b/src/Battlescape/Map.cpp
 @@ -17,6 +17,7 @@
@@ -20771,19 +20771,92 @@ index 3665cd199..6f8d85b26 100644
  
  
  /*
-@@ -252,6 +254,7 @@ Map::~Map()
+@@ -250,8 +252,10 @@ Map::~Map()
+ 	delete _obstacleTimer;
+ 	delete _arrow;
  	delete _message;
++	delete _hiddenVeil; // (OpenXcom3D)
  	delete _camera;
  	delete _txtAccuracy;
 +	for (Projectile *stray : _strays) delete stray;
  }
  
  /**
-@@ -358,11 +361,41 @@ void Map::draw()
+@@ -312,19 +316,7 @@ void Map::draw()
+ 		return;
+ 	}
  
- 	if ((_save->getSelectedUnit() && _save->getSelectedUnit()->getVisible()) || _unitDying || _save->getSide() == FACTION_PLAYER || _save->getDebugMode() || _projectileInFOV || _explosionInFOV)
+-	// normally we'd call for a Surface::draw();
+-	// but we don't want to clear the background with colour 0, which is transparent (aka black)
+-	// we use colour 15 because that actually corresponds to the colour we DO want in all variations of the xcom and tftd palettes.
+-	// Note: un-hardcoded the color from 15 to ruleset value, default 15
+ 	_redraw = false;
+-	ShaderDrawFunc(
+-		[](Uint8& dest, Uint8 color)
+-		{
+-			dest = color;
+-		},
+-		ShaderSurface(this),
+-		ShaderScalar<Uint8>(Palette::blockOffset(0) + _bgColor)
+-	);
+ 
+ 	Tile *t;
+ 
+@@ -356,16 +348,137 @@ void Map::draw()
+ 		}
+ 	}
+ 
+-	if ((_save->getSelectedUnit() && _save->getSelectedUnit()->getVisible()) || _unitDying || _save->getSide() == FACTION_PLAYER || _save->getDebugMode() || _projectileInFOV || _explosionInFOV)
++	// (OpenXcom3D: the hidden movement screen made easy on the eyes. A burst from an alien out of sight flipped the whole
++	// screen between the map and the hidden movement screen with every round, and a unit seen for a moment flashed the map,
++	// a flicker hard on the eyes and a hazard for photosensitive players (the owner). Now the map stays up a second after
++	// the last thing of the aliens' turn seen: while the same unit acts, the map as ever (what the shot just showed); once
++	// the game turns to another unit (its camera goes there, seen or not), the last picture kept as it is, nothing drawn
++	// anew. And the two screens dissolve into each other over HiddenMovementFadeMs (an ordered dither, the original's own
++	// look), so even a screen up for a frame only speckles the other: the screen never changes at once, and not more than
++	// once a second each way. The hidden movement screen is a veil over the map, see blit; 3DIso lays it over its own
++	// picture, see getHiddenVeil.)
++	const Uint32 HiddenMovementHoldMs = 1000, HiddenMovementFadeMs = 250, now = SDL_GetTicks();
++	const bool seenNow = (_save->getSelectedUnit() && _save->getSelectedUnit()->getVisible()) || _unitDying || _save->getSide() == FACTION_PLAYER || _save->getDebugMode() || _projectileInFOV || _explosionInFOV;
++	if (seenNow)
++	{
++		_seenUntil = now + HiddenMovementHoldMs;
++		_seenActor = _save->getSelectedUnit();
++	}
++	else if (_save->getSelectedUnit() != _seenActor)
++	{
++		_seenActor = nullptr; // (kept from now on, also if the game turns back to that unit: its camera may have moved)
++	}
++	const bool holding = !seenNow && (Sint32)(_seenUntil - now) > 0;
++	const bool heldUp = holding && _seenActor;
++	const double hiddenWanted = seenNow || holding ? 0.0 : 1.0;
++	const double fadeStep = (double)(now - _hiddenShareTick) / HiddenMovementFadeMs;
++	_hiddenShare = _hiddenShare < 0.0 ? hiddenWanted
++		: hiddenWanted > _hiddenShare ? std::min(hiddenWanted, _hiddenShare + fadeStep) : std::max(hiddenWanted, _hiddenShare - fadeStep);
++	_hiddenShareTick = now;
++	_hiddenMovementShown = _hiddenShare >= 1.0;
++	_mapKept = !seenNow && !heldUp && !_hiddenMovementShown;
++	// (while it holds or eases, drawn every frame: nothing else may ask for it while the aliens think)
++	if (holding || _hiddenShare != hiddenWanted) _redraw = true;
++	drawHiddenVeil();
++	if (_mapKept)
++	{
++		return; // (the last picture kept, the veil over it)
++	}
++	// normally we'd call for a Surface::draw();
++	// but we don't want to clear the background with colour 0, which is transparent (aka black)
++	// we use colour 15 because that actually corresponds to the colour we DO want in all variations of the xcom and tftd palettes.
++	// Note: un-hardcoded the color from 15 to ruleset value, default 15
++	ShaderDrawFunc(
++		[](Uint8& dest, Uint8 color)
++		{
++			dest = color;
++		},
++		ShaderSurface(this),
++		ShaderScalar<Uint8>(Palette::blockOffset(0) + _bgColor)
++	);
++	if (!_hiddenMovementShown) // (OpenXcom3D: see above)
  	{
-+		_hiddenMovementShown = false; // (OpenXcom3D)
  		drawTerrain(this);
 +		// (OpenXcom3D: the units, items and effects alone, for the Live command feed's drone: see setMaskTarget)
 +		if (_maskTarget)
@@ -20815,13 +20888,68 @@ index 3665cd199..6f8d85b26 100644
  	else
  	{
  		_message->blit(this->getSurface());
-+		_hiddenMovementShown = true; // (OpenXcom3D)
 +		if (_maskTarget) _maskTarget->clear(); // (OpenXcom3D)
 +		if (_overlayTarget) _overlayTarget->clear(); // (3DIso research)
++	}
++}
++
++/**
++ * (OpenXcom3D) The hidden movement screen's veil: its pixels where an ordered dither (4x4, the original's own look) takes
++ * them at the share the screen is eased to (see draw), see-through elsewhere. Made while the share is above none; at all
++ * of it the map is the screen itself, and the veil only for 3DIso: it decides to show before the map is drawn, so on the
++ * frame the screen comes in fully its picture still shows, all under the veil.
++ */
++void Map::drawHiddenVeil()
++{
++	_hiddenVeilShown = _hiddenShare > 0.0;
++	if (!_hiddenVeilShown) return;
++	if (!_hiddenVeil || _hiddenVeil->getWidth() != getWidth() || _hiddenVeil->getHeight() != getHeight())
++	{
++		delete _hiddenVeil;
++		_hiddenVeil = new Surface(getWidth(), getHeight());
++		_hiddenVeil->setPalette(getPalette());
++	}
++	_hiddenVeil->setX(getX());
++	_hiddenVeil->setY(getY());
++	// (the hidden movement screen as draw makes it: the background colour, the message over it; colour 0 would be
++	// see-through, so another stands in if the background colour is 0)
++	const Uint8 background = Palette::blockOffset(0) + _bgColor;
++	SDL_Surface *veil = _hiddenVeil->getSurface();
++	SDL_FillRect(veil, nullptr, background ? background : 1);
++	_message->blit(veil);
++	static const Uint8 Bayer[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
++	const int taken = (int)std::lround(_hiddenShare * 16.0);
++	for (int y = 0; y < veil->h; ++y)
++	{
++		Uint8 *row = (Uint8 *)veil->pixels + (size_t)y * veil->pitch;
++		for (int x = 0; x < veil->w; ++x)
++		{
++			if (Bayer[y & 3][x & 3] >= taken) row[x] = 0;
++		}
  	}
  }
  
-@@ -488,6 +521,7 @@ int getShadePulseForFrame(int shade, int frame)
++/**
++ * (OpenXcom3D) The map, and over it the hidden movement screen's veil while the two dissolve into each other (see draw).
++ */
++void Map::blit(SDL_Surface *surface)
++{
++	InteractiveSurface::blit(surface);
++	if (_hiddenVeilShown && _hiddenShare < 1.0 && _hiddenVeil && _visible && !_hidden) _hiddenVeil->blit(surface);
++}
++
+ void Map::refreshAIProgress(int progress)
+ {
+ 	if (_save->getSide() == FACTION_NEUTRAL)
+@@ -393,6 +506,7 @@ void Map::setPalette(const SDL_Color *colors, int firstcolor, int ncolors)
+ 		mds->getSurfaceset()->setPalette(colors, firstcolor, ncolors);
+ 	}
+ 	_message->setPalette(colors, firstcolor, ncolors);
++	if (_hiddenVeil) _hiddenVeil->setPalette(colors, firstcolor, ncolors); // (OpenXcom3D)
+ 	refreshHiddenMovementBackground();
+ 	_message->initText(_game->getMod()->getFont("FONT_BIG"), _game->getMod()->getFont("FONT_SMALL"), _game->getLanguage());
+ 	_message->setText(_game->getLanguage()->getString("STR_HIDDEN_MOVEMENT"), _game->getLanguage()->getString("STR_THINKING"));
+@@ -488,6 +602,7 @@ int getShadePulseForFrame(int shade, int frame)
   */
  void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Position currTileScreenPosition, bool topLayer, BattleUnit* movingUnit)
  {
@@ -20829,7 +20957,7 @@ index 3665cd199..6f8d85b26 100644
  	const int tileFoorWidth = 32;
  	const int tileFoorHeight = 16;
  	const int tileHeight = 40;
-@@ -497,10 +531,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -497,10 +612,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  		return;
  	}
  	BattleUnit* bu = unitTile->getOverlappingUnit(_save, TUO_ALWAYS);
@@ -20857,7 +20985,7 @@ index 3665cd199..6f8d85b26 100644
  	{
  		if (bu != unitTile->getUnit())
  		{
-@@ -726,6 +776,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -726,6 +857,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  	{
  		shade = std::min(+NIGHT_VISION_SHADE, shade);
  	}
@@ -20865,7 +20993,7 @@ index 3665cd199..6f8d85b26 100644
  	unitSprite.draw(bu, part, tileScreenPosition.x + offsets.ScreenOffset.x, tileScreenPosition.y + offsets.ScreenOffset.y, shade, mask, _isAltPressed && !_isCtrlPressed);
  }
  
-@@ -758,8 +809,44 @@ void Map::drawTerrain(Surface *surface)
+@@ -758,8 +890,44 @@ void Map::drawTerrain(Surface *surface)
  
  	NumberText *_numWaypid = 0;
  
@@ -20911,7 +21039,7 @@ index 3665cd199..6f8d85b26 100644
  	{
  		int part = _projectile->getItem() ? 0 : BULLET_SPRITES-1;
  		for (int i = 0; i <= part; ++i)
-@@ -790,10 +877,16 @@ void Map::drawTerrain(Surface *surface)
+@@ -790,10 +958,16 @@ void Map::drawTerrain(Surface *surface)
  
  		if (_projectileInFOV && _followProjectile)
  		{
@@ -20930,7 +21058,7 @@ index 3665cd199..6f8d85b26 100644
  				if (_projectileInFOV)
  				{
  					_camera->setMapOffset(newCam);
-@@ -805,24 +898,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -805,24 +979,24 @@ void Map::drawTerrain(Surface *surface)
  				if (_launch)
  				{
  					_launch = false;
@@ -20961,7 +21089,7 @@ index 3665cd199..6f8d85b26 100644
  				}
  			}
  			else
-@@ -831,24 +924,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -831,24 +1005,24 @@ void Map::drawTerrain(Surface *surface)
  				do
  				{
  					enough = true;
@@ -20994,7 +21122,7 @@ index 3665cd199..6f8d85b26 100644
  						enough = false;
  					}
  					_camera->convertVoxelToScreen(_projectile->getPosition(), &bulletPositionScreen);
-@@ -897,6 +990,35 @@ void Map::drawTerrain(Surface *surface)
+@@ -897,6 +1071,35 @@ void Map::drawTerrain(Surface *surface)
  
  	surface->lock();
  	const Position cameraPos = _camera->getMapOffset();
@@ -21030,7 +21158,7 @@ index 3665cd199..6f8d85b26 100644
  	for (int itZ = beginZ; itZ <= endZ; itZ++)
  	{
  		bool topLayer = itZ == endZ;
-@@ -913,6 +1035,26 @@ void Map::drawTerrain(Surface *surface)
+@@ -913,6 +1116,26 @@ void Map::drawTerrain(Surface *surface)
  				if (screenPosition.x > -_spriteWidth && screenPosition.x < surface->getWidth() + _spriteWidth &&
  					screenPosition.y > -_spriteHeight && screenPosition.y < surface->getHeight() + _spriteHeight )
  				{
@@ -21057,7 +21185,7 @@ index 3665cd199..6f8d85b26 100644
  					bool isUnitMovingNearby = movingUnit && positionInRangeXY(movingUnitPosition, mapPosition, 2);
  
  					if (tile->isDiscovered(O_FLOOR))
-@@ -936,7 +1078,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -936,7 +1159,7 @@ void Map::drawTerrain(Surface *surface)
  					tileColor = tile->getMarkerColor();
  
  					// Draw floor
@@ -21066,7 +21194,7 @@ index 3665cd199..6f8d85b26 100644
  					if (tmpSurface)
  					{
  						if (tile->getObstacle(O_FLOOR))
-@@ -948,7 +1090,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -948,7 +1171,7 @@ void Map::drawTerrain(Surface *surface)
  					auto* unit = tile->getUnit();
  
  					// Draw cursor back
@@ -21075,7 +21203,7 @@ index 3665cd199..6f8d85b26 100644
  					{
  						if (_camera->getViewLevel() == itZ)
  						{
-@@ -977,6 +1119,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -977,6 +1200,8 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21084,7 +21212,7 @@ index 3665cd199..6f8d85b26 100644
  					if (isUnitMovingNearby)
  					{
  						// special handling for a moving unit in background of tile.
-@@ -996,7 +1140,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -996,7 +1221,7 @@ void Map::drawTerrain(Surface *surface)
  					// Draw walls
  					{
  						// Draw west wall
@@ -21093,7 +21221,7 @@ index 3665cd199..6f8d85b26 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_WESTWALL, tile);
-@@ -1006,7 +1150,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1006,7 +1231,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_WESTWALL), wallShade, false, _nvColor);
  						}
  						// Draw north wall
@@ -21102,7 +21230,7 @@ index 3665cd199..6f8d85b26 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_NORTHWALL, tile);
-@@ -1016,7 +1160,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1016,7 +1241,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_NORTHWALL), wallShade, bool(tile->getSprite(O_WESTWALL)), _nvColor);
  						}
  						// Draw object
@@ -21111,7 +21239,7 @@ index 3665cd199..6f8d85b26 100644
  						if (tmpSurface)
  						{
  							if (tile->isBackTileObject(O_OBJECT))
-@@ -1028,7 +1172,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1028,7 +1253,8 @@ void Map::drawTerrain(Surface *surface)
  							}
  						}
  						// draw an item on top of the floor (if any)
@@ -21121,7 +21249,7 @@ index 3665cd199..6f8d85b26 100644
  						if (item)
  						{
  							itemSprite.draw(item,
-@@ -1074,8 +1219,56 @@ void Map::drawTerrain(Surface *surface)
+@@ -1074,8 +1300,56 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21179,7 +21307,7 @@ index 3665cd199..6f8d85b26 100644
  					{
  						tmpSurface = nullptr;
  						BattleItem* item = _projectile->getItem();
-@@ -1122,52 +1315,20 @@ void Map::drawTerrain(Surface *surface)
+@@ -1122,52 +1396,20 @@ void Map::drawTerrain(Surface *surface)
  							// draw bullet on the correct tile
  							if (itX >= bulletLowX && itX <= bulletHighX && itY >= bulletLowY && itY <= bulletHighY)
  							{
@@ -21243,7 +21371,7 @@ index 3665cd199..6f8d85b26 100644
  
  					//draw particle clouds
  					int pixelMaskArray[] = { 0, 2, 1, 3 };
-@@ -1177,6 +1338,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1177,6 +1419,7 @@ void Map::drawTerrain(Surface *surface)
  					const Uint8* const transparetPtr = _transparencies->data();
  
  					//draw particle clouds behind solder
@@ -21251,7 +21379,7 @@ index 3665cd199..6f8d85b26 100644
  					for (const Particle& p : getVaporParticle(tile, 0))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1198,6 +1360,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1198,6 +1441,7 @@ void Map::drawTerrain(Surface *surface)
  						);
  					}
  
@@ -21259,7 +21387,7 @@ index 3665cd199..6f8d85b26 100644
  					unit = tile->getUnit();
  					// Draw soldier from this tile, below or above
  					drawUnit(unitSprite, tile, tile, screenPosition, topLayer, isUnitMovingNearby ? movingUnit : nullptr);
-@@ -1221,7 +1384,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1221,7 +1465,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw smoke/fire
@@ -21268,7 +21396,7 @@ index 3665cd199..6f8d85b26 100644
  					{
  						frameNumber = 0;
  						int shade = 0;
-@@ -1263,6 +1426,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1263,6 +1507,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					//draw particle clouds on front of solder
@@ -21276,7 +21404,7 @@ index 3665cd199..6f8d85b26 100644
  					for (const Particle& p : getVaporParticle(tile, topLayer ? 3 : 1))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1285,7 +1449,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1285,7 +1530,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw Path Preview
@@ -21285,7 +21413,7 @@ index 3665cd199..6f8d85b26 100644
  					{
  						if (itZ > 0 && tile->hasNoFloor(_save))
  						{
-@@ -1302,9 +1466,10 @@ void Map::drawTerrain(Surface *surface)
+@@ -1302,9 +1547,10 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21297,7 +21425,7 @@ index 3665cd199..6f8d85b26 100644
  						if (tmpSurface)
  						{
  							if (!tile->isBackTileObject(O_OBJECT))
-@@ -1317,6 +1482,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1317,6 +1563,7 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  					// Draw cursor front
@@ -21305,7 +21433,7 @@ index 3665cd199..6f8d85b26 100644
  					if (_cursorType != CT_NONE && _selectorX > itX - _cursorSize && _selectorY > itY - _cursorSize && _selectorX < itX+1 && _selectorY < itY+1 && !_save->getBattleState()->getMouseOverIcons())
  					{
  						if (_camera->getViewLevel() == itZ)
-@@ -1336,7 +1502,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1336,7 +1583,7 @@ void Map::drawTerrain(Surface *surface)
  									frameNumber = 6; // red static crosshairs
  							}
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -21314,7 +21442,7 @@ index 3665cd199..6f8d85b26 100644
  
  							// UFO extender accuracy: display adjusted accuracy value on crosshair in real-time.
  							if (_cursorType >= CT_AIM && _showInfoOnCursor && (_cursorType != CT_THROW || !Options::oxceDisableInfoOnThrowCursor))
-@@ -1535,7 +1701,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1535,7 +1782,7 @@ void Map::drawTerrain(Surface *surface)
  						{
  							frameNumber = 5; // blue box
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -21323,7 +21451,7 @@ index 3665cd199..6f8d85b26 100644
  						}
  						if (!_isAltPressed && _cursorType > CT_AIM && _camera->getViewLevel() == itZ)
  						{
-@@ -1558,7 +1724,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1558,7 +1805,7 @@ void Map::drawTerrain(Surface *surface)
  							{
  								int frame[6] = { 0, 0, 0, 11, 13, 15 };
  								tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frame[_cursorType] + (_animFrame / 4) % 2);
@@ -21332,7 +21460,7 @@ index 3665cd199..6f8d85b26 100644
  							}
  						}
  					}
-@@ -1570,7 +1736,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1570,7 +1817,7 @@ void Map::drawTerrain(Surface *surface)
  
  					for (const auto& waypoint : _waypoints)
  					{
@@ -21341,7 +21469,7 @@ index 3665cd199..6f8d85b26 100644
  						{
  							if (waypXOff == 2 && waypYOff == 2)
  							{
-@@ -1598,7 +1764,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1598,7 +1845,8 @@ void Map::drawTerrain(Surface *surface)
  			}
  		}
  	}
@@ -21351,7 +21479,7 @@ index 3665cd199..6f8d85b26 100644
  	{
  		if (_numWaypid)
  		{
-@@ -1695,6 +1862,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1695,6 +1943,7 @@ void Map::drawTerrain(Surface *surface)
  	}
  
  	auto* selectedUnit = _save->getSelectedUnit();
@@ -21359,7 +21487,7 @@ index 3665cd199..6f8d85b26 100644
  	if (selectedUnit && (_save->getSide() == FACTION_PLAYER || _save->getDebugMode()) && selectedUnit->getPosition().z <= _camera->getViewLevel())
  	{
  		_camera->convertMapToScreen(selectedUnit->getPosition(), &screenPosition);
-@@ -1709,9 +1877,12 @@ void Map::drawTerrain(Surface *surface)
+@@ -1709,9 +1958,12 @@ void Map::drawTerrain(Surface *surface)
  		{
  			offset.y -= 2;
  		}
@@ -21374,7 +21502,7 @@ index 3665cd199..6f8d85b26 100644
  		}
  	}
  
-@@ -1807,7 +1978,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1807,7 +2059,7 @@ void Map::drawTerrain(Surface *surface)
  			}
  			_flashScreen = false;
  		}
@@ -21383,7 +21511,7 @@ index 3665cd199..6f8d85b26 100644
  		{
  			for (const auto* explosion : _explosions)
  			{
-@@ -1834,6 +2005,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1834,6 +2086,8 @@ void Map::drawTerrain(Surface *surface)
  		}
  	}
  
@@ -21392,7 +21520,7 @@ index 3665cd199..6f8d85b26 100644
  	surface->unlock();
  }
  
-@@ -2022,6 +2195,7 @@ void Map::mouseOver(Action *action, State *state)
+@@ -2022,6 +2276,7 @@ void Map::mouseOver(Action *action, State *state)
  void Map::setSelectorPosition(int mx, int my)
  {
  	int oldX = _selectorX, oldY = _selectorY;
@@ -21400,7 +21528,7 @@ index 3665cd199..6f8d85b26 100644
  
  	_camera->convertScreenToMap(mx, my + _spriteHeight/4, &_selectorX, &_selectorY);
  
-@@ -2330,12 +2504,88 @@ CursorType Map::getCursorType() const
+@@ -2330,12 +2585,88 @@ CursorType Map::getCursorType() const
  void Map::setProjectile(Projectile *projectile)
  {
  	_projectile = projectile;
@@ -21489,7 +21617,7 @@ index 3665cd199..6f8d85b26 100644
  /**
   * Gets the current projectile sprite on the map.
   * @return Projectile or 0 if there is no projectile sprite on the map.
-@@ -2432,7 +2682,7 @@ void Map::scrollKey()
+@@ -2432,7 +2763,7 @@ void Map::scrollKey()
   */
  void Map::fadeShade()
  {
@@ -21498,7 +21626,7 @@ index 3665cd199..6f8d85b26 100644
  	if ((_nightVisionOn && !hold) || (!_nightVisionOn && hold))
  	{
  		_nvColor = Options::oxceNightVisionColor;
-@@ -2463,6 +2713,18 @@ void Map::fadeShade()
+@@ -2463,6 +2794,18 @@ void Map::fadeShade()
  	}
  }
  
@@ -21517,7 +21645,7 @@ index 3665cd199..6f8d85b26 100644
  /**
   * Gets a list of waypoints on the map.
   * @return A list of waypoints.
-@@ -2555,6 +2817,10 @@ int Map::getIconWidth() const
+@@ -2555,6 +2898,10 @@ int Map::getIconWidth() const
   */
  int Map::getSoundAngle(const Position& pos) const
  {
@@ -21529,7 +21657,7 @@ index 3665cd199..6f8d85b26 100644
  	Position relativePosition;
  
 diff --git a/src/Battlescape/Map.h b/src/Battlescape/Map.h
-index 0fdf2ca16..4fc0e3868 100644
+index 0fdf2ca16..546abae0e 100644
 --- a/src/Battlescape/Map.h
 +++ b/src/Battlescape/Map.h
 @@ -24,6 +24,7 @@
@@ -21560,7 +21688,7 @@ index 0fdf2ca16..4fc0e3868 100644
  struct UnitWalkingOffset
  {
  	Position ScreenOffset;
-@@ -60,17 +67,30 @@ struct UnitWalkingOffset
+@@ -60,17 +67,37 @@ struct UnitWalkingOffset
  class Map : public InteractiveSurface
  {
  private:
@@ -21573,6 +21701,13 @@ index 0fdf2ca16..4fc0e3868 100644
 +	std::function<void(int&, int&)> _selectorTransform; // (3DIso research: see setSelectorTransform)
 +	int _maskPass = 0;              // (OpenXcom3D: drawing the mask: 1 with items, 2 without)
 +	bool _hiddenMovementShown = false; // (OpenXcom3D: see showsHiddenMovement)
++	// (OpenXcom3D: the hidden movement screen eased in and out, see draw)
++	Uint32 _seenUntil = 0, _hiddenShareTick = 0;
++	const BattleUnit *_seenActor = nullptr;
++	double _hiddenShare = -1.0;
++	bool _mapKept = false, _hiddenVeilShown = false;
++	Surface *_hiddenVeil = nullptr;
++	void drawHiddenVeil();
  	static const int SCROLL_INTERVAL = 15;
  	static const int FADE_INTERVAL = 23;
  	static const int NIGHT_VISION_SHADE = 4;
@@ -21591,7 +21726,7 @@ index 0fdf2ca16..4fc0e3868 100644
  	Game *_game;
  	SavedBattleGame *_save;
  	bool _isTFTD;
-@@ -88,6 +108,15 @@ private:
+@@ -88,6 +115,15 @@ private:
  	int _cacheHasLOS; // -1 = unknown, 0 = no LOS, 1 = has LOS
  	int _animFrame;
  	Projectile *_projectile;
@@ -21607,7 +21742,7 @@ index 0fdf2ca16..4fc0e3868 100644
  	bool _followProjectile;
  	bool _projectileInFOV;
  	std::list<Explosion *> _explosions;
-@@ -155,10 +184,33 @@ public:
+@@ -155,10 +191,33 @@ public:
  	void setProjectile(Projectile *projectile);
  	/// Gets projectile.
  	Projectile *getProjectile() const;
@@ -21641,7 +21776,7 @@ index 0fdf2ca16..4fc0e3868 100644
  	/// Gets alt pressed flag.
  	bool isAltPressed() const { return _isAltPressed; }
  	/// Gets ctrl pressed flag.
-@@ -198,6 +250,11 @@ public:
+@@ -198,6 +257,11 @@ public:
  	int getIconWidth() const;
  	/// Convert a map position to a sound angle.
  	int getSoundAngle(const Position& pos) const;
@@ -21653,7 +21788,7 @@ index 0fdf2ca16..4fc0e3868 100644
  	/// Reset the camera smoothing bool.
  	void resetCameraSmoothing();
  	/// Set whether the screen should "flash" or not.
-@@ -206,11 +263,46 @@ public:
+@@ -206,11 +270,52 @@ public:
  	bool getBlastFlash() const;
  	/// Modify shade for fading
  	int reShade(Tile *tile) const;
@@ -21692,6 +21827,12 @@ index 0fdf2ca16..4fc0e3868 100644
 +	const std::vector<Uint32> &overlayKeys() const { return _overlayKeys; }
 +	/// (OpenXcom3D) Did the map draw its hidden movement screen last (the aliens' turn with nothing of it seen)?
 +	bool showsHiddenMovement() const { return _hiddenMovementShown; }
++	/// (OpenXcom3D) Does the map keep its last picture, not drawn anew (in the aliens' turn after the game turned to another unit, or under the hidden movement screen coming in, see draw)?
++	bool showsKeptPicture() const { return _mapKept; }
++	/// (OpenXcom3D) The hidden movement screen's veil while it and the map dissolve into each other (see draw), or null.
++	Surface *getHiddenVeil() const { return _hiddenVeilShown ? _hiddenVeil : nullptr; }
++	/// (OpenXcom3D) Blits the map, and the hidden movement screen's veil over it.
++	void blit(SDL_Surface *surface) override;
 +	/// Is night vision switched on (the toggle, not the hold key)?
 +	bool isNightVisionOn() const { return _nightVisionOn; }
  	void toggleDebugVisionMode();
@@ -30171,10 +30312,10 @@ index 000000000..64df06a0f
 +}
 diff --git a/src/FirstPerson/FirstPersonController.cpp b/src/FirstPerson/FirstPersonController.cpp
 new file mode 100644
-index 000000000..4df23bd81
+index 000000000..3bb0433f0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonController.cpp
-@@ -0,0 +1,280 @@
+@@ -0,0 +1,370 @@
 +#include <SDL.h>
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
 +// GPL-3.0-or-later. SDL2 GameController input, also in the SDL 1.2 engine.
@@ -30192,6 +30333,7 @@ index 000000000..4df23bd81
 +#include <SDL_loadso.h>
 +#include <algorithm>
 +#include <cmath>
++#include <string>
 +
 +namespace OpenXcom
 +{
@@ -30278,6 +30420,90 @@ index 000000000..4df23bd81
 +    }
 +} api;
 +
++// The platform's own on-screen keyboard, through SDL2: on the Steam Deck Steam's (SDL2 asks Steam for it as text input
++// starts, see SDL_x11keyboard.c), with no physical keyboard on Wayland the desktop's. SDL2 would open it when text input
++// starts, but sdl12-compat starts it once, before the game's window is there: never. So it is opened here for each text
++// field that takes the keys (the save's name, a base's, a soldier's, a quick search...) and shut after; our own
++// controller keyboard then stays shut (the Deck's is the one its players know, typed on by touch, the trackpads or the
++// pad). Elsewhere SDL2 has none, and our own opens as before (see controllerFrame). Only SDL2's calls without arguments
++// or with strings cross here.
++struct ScreenKeyboardApi
++{
++    void *library = nullptr;
++    bool attempted = false, loaded = false;
++    int (*has)() = nullptr; // (SDL_bool)
++    void (*start)() = nullptr;
++    void (*stop)() = nullptr;
++    const char *(*getHint)(const char*) = nullptr;
++    int (*setHint)(const char*, const char*) = nullptr;
++
++    template<class T> bool symbol(T &target, const char *name)
++    {
++        target = reinterpret_cast<T>(SDL_LoadFunction(library, name));
++        return target != nullptr;
++    }
++
++    bool load()
++    {
++        if (attempted) return loaded;
++        attempted = true;
++#ifdef _WIN32
++        const char *libraries[] = { "SDL2.dll" };
++#elif defined(__APPLE__)
++        const char *libraries[] = { "@rpath/libSDL2-2.0.0.dylib", "libSDL2-2.0.0.dylib" };
++#else
++        const char *libraries[] = { "libSDL2-2.0.so.0", "libSDL2.so" };
++#endif
++        for (auto path : libraries) if ((library = SDL_LoadObject(path))) break;
++        loaded = library && symbol(has, "SDL_HasScreenKeyboardSupport") && symbol(start, "SDL_StartTextInput") &&
++            symbol(stop, "SDL_StopTextInput") && symbol(getHint, "SDL_GetHint") && symbol(setHint, "SDL_SetHint");
++        return loaded;
++    }
++
++    /// Opens it (text input started again: SDL2 shows the keyboard then), one line: Enter types and shuts it.
++    void open()
++    {
++        setHint("SDL_RETURN_KEY_HIDES_IME", "1");
++        start();
++    }
++
++    /// Shuts it: text input stopped (SDL2 hides the keyboard then) and started again with the keyboard held back, as
++    /// SDL2 does as it starts: sdl12-compat's typed characters come from text input.
++    void close()
++    {
++        stop();
++        const char *was = getHint("SDL_ENABLE_SCREEN_KEYBOARD");
++        const std::string kept = was ? was : "";
++        setHint("SDL_ENABLE_SCREEN_KEYBOARD", "0");
++        start();
++        setHint("SDL_ENABLE_SCREEN_KEYBOARD", was ? kept.c_str() : nullptr);
++    }
++} screenKeyboard;
++
++const State *screenKeyboardState = nullptr;
++const TextEdit *screenKeyboardFor = nullptr;
++
++/// The platform's on-screen keyboard (see ScreenKeyboardApi) for the text field the screen has taking the keys, if any:
++/// opened as one does, shut as it no longer does (or another does). Does it serve that field?
++bool screenKeyboardFrame(State *state)
++{
++    TextEdit *text = dynamic_cast<ControllerKeyboardState*>(state) ? nullptr : state->getFocusedTextEdit();
++    if (text != screenKeyboardFor || state != screenKeyboardState)
++    {
++        if (screenKeyboardFor)
++        {
++            screenKeyboard.close();
++            screenKeyboardFor = nullptr; screenKeyboardState = nullptr;
++        }
++        if (text && screenKeyboard.load() && screenKeyboard.has())
++        {
++            screenKeyboard.open();
++            screenKeyboardFor = text; screenKeyboardState = state;
++        }
++    }
++    return text && text == screenKeyboardFor;
++}
++
 +PadSample previous;
 +std::array<double, 4> analog{};
 +std::array<bool, PadButtonCount> heldButtons{};
@@ -30341,6 +30567,10 @@ index 000000000..4df23bd81
 +
 +void closeControllers()
 +{
++    if (screenKeyboardFor) screenKeyboard.close();
++    screenKeyboardFor = nullptr; screenKeyboardState = nullptr;
++    if (screenKeyboard.library) SDL_UnloadObject(screenKeyboard.library);
++    screenKeyboard = ScreenKeyboardApi{};
 +    analog.fill(0); heldButtons.fill(false);
 +    if (api.pad) api.close(api.pad);
 +    if (api.initialized) api.quit(0x00002000u);
@@ -30363,6 +30593,7 @@ index 000000000..4df23bd81
 +
 +void controllerFrame(Game *game, State *state)
 +{
++    const bool screenKeyboardShown = screenKeyboardFrame(state); // (with or without controller support)
 +    analog.fill(0); heldButtons.fill(false);
 +    const Uint32 now = SDL_GetTicks();
 +    const double elapsed = lastTick ? std::min((now - lastTick) / 1000.0, 0.05) : 0;
@@ -30392,7 +30623,7 @@ index 000000000..4df23bd81
 +        keyboard->controller(sample, previous, now);
 +        previous = sample; return;
 +    }
-+    if (usingPad)
++    if (usingPad && !screenKeyboardShown) // (the platform's own keyboard serving the field instead, see ScreenKeyboardApi)
 +    {
 +        if (auto text = state->getFocusedTextEdit())
 +        {
@@ -42716,10 +42947,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..c462116e3
+index 000000000..f7f4630e9
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5621 @@
+@@ -0,0 +1,5626 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -46527,6 +46758,7 @@ index 000000000..c462116e3
 +			{
 +				if (isoShowLast) _isoView->blitPicture(screen);
 +				else surface->blit(screen);
++				if (Surface *veil = _state->_map->getHiddenVeil()) veil->blit(screen); // (see Map::draw)
 +			}
 +			continue;
 +		}
@@ -46542,6 +46774,8 @@ index 000000000..c462116e3
 +		if (isoShown && surface == _state->_map)
 +		{
 +			_state->_map->draw(); // (drawn, not shown: its overlay pass is 3DIso's, see Map::setOverlayTarget)
++			// (the hidden movement screen dissolving in or out, over the picture laid in where the key is left, see Map::draw)
++			if (Surface *veil = _state->_map->getHiddenVeil(); veil && isoPresented) veil->blit(screen);
 +			continue;
 +		}
 +		if (!_ownSurfaces.count(surface) && (!full3D || surface == _state->_warning || surface == _state->_txtDebug))
@@ -47530,7 +47764,9 @@ index 000000000..c462116e3
 +		_isoWasPosed = posed;
 +		_isoView->setIsoDissolve(posed && now - _isoTurnMeltStart < IsoTurnMeltTime && Options::fpsIsoSmooth ? (float)((now - _isoTurnMeltStart) / IsoTurnMeltTime) : 1.0f);
 +	}
-+	_isoView->invalidate();
++	// (the map keeping its last picture in the aliens' turn, see Map::draw: 3DIso keeps its own too, not drawn anew where the
++	// game's camera went)
++	if (!_state->_map->showsKeptPicture() || dump) _isoView->invalidate();
 +	if (dump)
 +	{
 +		const std::string folder = dumpFolder;

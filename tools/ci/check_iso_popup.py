@@ -42,6 +42,7 @@ struct Surface {
     bool getVisible() const { return visible; }
     virtual void draw() { _redraw=false; ++draws; ++picture; }
     void blit(SDL_Surface*) { if(visible) { if(_redraw) draw(); ++blits; } }
+    Surface *getHiddenVeil() const { return nullptr; } // (the map's: no hidden movement screen dissolving here)
 };
 struct FirstPersonView : Surface {
     bool gpu=true, full=true, _cardStarted=false;

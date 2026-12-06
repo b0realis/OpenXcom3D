@@ -15,6 +15,7 @@
 #include <SDL_loadso.h>
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 namespace OpenXcom
 {
@@ -101,6 +102,90 @@ struct ControllerApi
     }
 } api;
 
+// The platform's own on-screen keyboard, through SDL2: on the Steam Deck Steam's (SDL2 asks Steam for it as text input
+// starts, see SDL_x11keyboard.c), with no physical keyboard on Wayland the desktop's. SDL2 would open it when text input
+// starts, but sdl12-compat starts it once, before the game's window is there: never. So it is opened here for each text
+// field that takes the keys (the save's name, a base's, a soldier's, a quick search...) and shut after; our own
+// controller keyboard then stays shut (the Deck's is the one its players know, typed on by touch, the trackpads or the
+// pad). Elsewhere SDL2 has none, and our own opens as before (see controllerFrame). Only SDL2's calls without arguments
+// or with strings cross here.
+struct ScreenKeyboardApi
+{
+    void *library = nullptr;
+    bool attempted = false, loaded = false;
+    int (*has)() = nullptr; // (SDL_bool)
+    void (*start)() = nullptr;
+    void (*stop)() = nullptr;
+    const char *(*getHint)(const char*) = nullptr;
+    int (*setHint)(const char*, const char*) = nullptr;
+
+    template<class T> bool symbol(T &target, const char *name)
+    {
+        target = reinterpret_cast<T>(SDL_LoadFunction(library, name));
+        return target != nullptr;
+    }
+
+    bool load()
+    {
+        if (attempted) return loaded;
+        attempted = true;
+#ifdef _WIN32
+        const char *libraries[] = { "SDL2.dll" };
+#elif defined(__APPLE__)
+        const char *libraries[] = { "@rpath/libSDL2-2.0.0.dylib", "libSDL2-2.0.0.dylib" };
+#else
+        const char *libraries[] = { "libSDL2-2.0.so.0", "libSDL2.so" };
+#endif
+        for (auto path : libraries) if ((library = SDL_LoadObject(path))) break;
+        loaded = library && symbol(has, "SDL_HasScreenKeyboardSupport") && symbol(start, "SDL_StartTextInput") &&
+            symbol(stop, "SDL_StopTextInput") && symbol(getHint, "SDL_GetHint") && symbol(setHint, "SDL_SetHint");
+        return loaded;
+    }
+
+    /// Opens it (text input started again: SDL2 shows the keyboard then), one line: Enter types and shuts it.
+    void open()
+    {
+        setHint("SDL_RETURN_KEY_HIDES_IME", "1");
+        start();
+    }
+
+    /// Shuts it: text input stopped (SDL2 hides the keyboard then) and started again with the keyboard held back, as
+    /// SDL2 does as it starts: sdl12-compat's typed characters come from text input.
+    void close()
+    {
+        stop();
+        const char *was = getHint("SDL_ENABLE_SCREEN_KEYBOARD");
+        const std::string kept = was ? was : "";
+        setHint("SDL_ENABLE_SCREEN_KEYBOARD", "0");
+        start();
+        setHint("SDL_ENABLE_SCREEN_KEYBOARD", was ? kept.c_str() : nullptr);
+    }
+} screenKeyboard;
+
+const State *screenKeyboardState = nullptr;
+const TextEdit *screenKeyboardFor = nullptr;
+
+/// The platform's on-screen keyboard (see ScreenKeyboardApi) for the text field the screen has taking the keys, if any:
+/// opened as one does, shut as it no longer does (or another does). Does it serve that field?
+bool screenKeyboardFrame(State *state)
+{
+    TextEdit *text = dynamic_cast<ControllerKeyboardState*>(state) ? nullptr : state->getFocusedTextEdit();
+    if (text != screenKeyboardFor || state != screenKeyboardState)
+    {
+        if (screenKeyboardFor)
+        {
+            screenKeyboard.close();
+            screenKeyboardFor = nullptr; screenKeyboardState = nullptr;
+        }
+        if (text && screenKeyboard.load() && screenKeyboard.has())
+        {
+            screenKeyboard.open();
+            screenKeyboardFor = text; screenKeyboardState = state;
+        }
+    }
+    return text && text == screenKeyboardFor;
+}
+
 PadSample previous;
 std::array<double, 4> analog{};
 std::array<bool, PadButtonCount> heldButtons{};
@@ -164,6 +249,10 @@ bool controllerButton(int button)
 
 void closeControllers()
 {
+    if (screenKeyboardFor) screenKeyboard.close();
+    screenKeyboardFor = nullptr; screenKeyboardState = nullptr;
+    if (screenKeyboard.library) SDL_UnloadObject(screenKeyboard.library);
+    screenKeyboard = ScreenKeyboardApi{};
     analog.fill(0); heldButtons.fill(false);
     if (api.pad) api.close(api.pad);
     if (api.initialized) api.quit(0x00002000u);
@@ -186,6 +275,7 @@ void controllerPhysicalEvent(const SDL_Event &event)
 
 void controllerFrame(Game *game, State *state)
 {
+    const bool screenKeyboardShown = screenKeyboardFrame(state); // (with or without controller support)
     analog.fill(0); heldButtons.fill(false);
     const Uint32 now = SDL_GetTicks();
     const double elapsed = lastTick ? std::min((now - lastTick) / 1000.0, 0.05) : 0;
@@ -215,7 +305,7 @@ void controllerFrame(Game *game, State *state)
         keyboard->controller(sample, previous, now);
         previous = sample; return;
     }
-    if (usingPad)
+    if (usingPad && !screenKeyboardShown) // (the platform's own keyboard serving the field instead, see ScreenKeyboardApi)
     {
         if (auto text = state->getFocusedTextEdit())
         {
