@@ -45,7 +45,7 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 A test build ahead of 1.18 on the [Releases page](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.18-experimental); 1.17 stays the stable release. 3DIso faster at the display's size and steady through shots, the 3D VIEW tab searches as you type, and the Steam Deck's black faces and water on SteamOS's preview driver fixed. Tell us what looks wrong: [open an issue](https://github.com/b0realis/OpenXcom3D/issues/new) with a screenshot and the save.
 
-- **Hot-fixed 2026-12-06:** hidden movement and what the aliens' turn shows dissolve into each other instead of flashing; the Steam Deck's own keyboard opens for text fields; a graphics setting changed in battle builds behind PREPARING 3D instead of freezing the game; the *3DIso shot camera* stays zoomed through the enemy's shots; one mark on a body out cold in 3DIso.
+- **Hot-fixed 2026-12-06:** hidden movement and what the aliens' turn shows dissolve into each other instead of flashing; the Steam Deck's own keyboard opens for text fields; Steam launch options work without `%command%`; 3DIso's overlay no longer loses a strip while the picture glides (*3DIso effects* off); a graphics setting changed in battle builds behind PREPARING 3D instead of freezing the game; the *3DIso shot camera* stays zoomed through the enemy's shots; one mark on a body out cold in 3DIso.
 
 ## New in 1.17
 

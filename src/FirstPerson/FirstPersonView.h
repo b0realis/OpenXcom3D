@@ -507,6 +507,9 @@ public:
 	void setIsoVoxelShare(float share) { _isoVoxelShare = std::clamp(share, 0.0f, 1.0f); _isoVoxelArt = _isoVoxelShare > 0.0f; }
 	/// 3DIso scrolled smoothly: the map's own offset less where the picture shows it now (map pixels, see isoMapX).
 	void setIsoShift(double x, double y) { _isoShift[0] = x; _isoShift[1] = y; }
+	/// 3DIso: the map's overlay drawn with the map's offset moved by so many map pixels (where the picture shows it, see
+	/// FirstPersonMode::blit), so each view pixel takes the overlay's pixel so many on.
+	void setIsoOverlayMoved(int x, int y) { _isoOverlayMoved[0] = x; _isoOverlayMoved[1] = y; }
 	/// 3DIso: the levels' cut (voxels up; after setIsoCamera), sliding between levels in 3D.
 	/// 3DIso: the cut at the top (see _isoTop), and while it slides to another level how soft its edge is (voxels: a dithered
 	/// share of the pixels cut up to so much lower, so a floor it passes dissolves instead of going at once; 0 at rest).
@@ -923,6 +926,7 @@ private:
 	bool _isoVoxelArt = false;                          // ...in our 3D art, on some pixels at least (see setIsoVoxelArt)
 	float _isoVoxelShare = 0.0f;                       // ...on what share of them (see setIsoVoxelShare)
 	double _isoShift[2] = { 0.0, 0.0 };                 // ...scrolled smoothly (see setIsoShift)
+	int _isoOverlayMoved[2] = { 0, 0 };                 // ...the map's overlay drawn so many map pixels on (see setIsoOverlayMoved)
 	int _isoDitherShift[2] = { 0, 0 };                  // ...the dither pattern's start, carried along as it scrolls (see setIsoCamera, DitherShift): in its rays
 	int _isoViewDitherShift[2] = { 0, 0 };              // ...and in the view's pixels (the same but with the card's "Render scale")
 	int _isoCursor[3] = { -1, -1, -1 };                 // ...the map's cursor's tile, drawn as a box in 3D (-1: none)

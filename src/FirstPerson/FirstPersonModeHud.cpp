@@ -2075,16 +2075,19 @@ void FirstPersonMode::updateBanner(bool playerTurn)
 	}
 	else if (isActive() && !playerTurn)
 	{
-		// Hidden movement, unless an enemy can be seen (then the view itself shows them).
+		// Hidden movement, unless an enemy can be seen (then the view itself shows them), or was a moment ago: an alien
+		// stepping in and out of sight blinked it with each step (the map's own screen holds as long, see Map::draw).
 		text = _state->tr("STR_HIDDEN_MOVEMENT");
+		const Uint32 now = SDL_GetTicks();
 		for (BattleUnit *unit : *_save->getUnits())
 		{
 			if (!unit->isOut() && unit->getFaction() == FACTION_HOSTILE && unit->getVisible())
 			{
-				text.clear();
+				_enemySeenUntil = now + 1000;
 				break;
 			}
 		}
+		if ((Sint32)(_enemySeenUntil - now) > 0) text.clear();
 	}
 	// Set the text on the banner and on the glow copies around it, only when it changed.
 	if (!text.empty() && _txtBanner->getText() != text)

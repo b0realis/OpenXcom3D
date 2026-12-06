@@ -939,7 +939,7 @@ void FirstPersonView::draw()
 		SDL_Surface *overlay = _isoOverlay->getSurface();
 		const int mapWidth = isoMapWidth(), mapHeight = isoMapHeight();
 		std::vector<int> mapColumn(getWidth());
-		for (int x = 0; x < getWidth(); ++x) { const int column = (int)std::floor(isoMapX(x)); mapColumn[x] = column >= 0 && column < mapWidth ? column : -1; }
+		for (int x = 0; x < getWidth(); ++x) { const int column = (int)std::floor(isoMapX(x)) + _isoOverlayMoved[0]; mapColumn[x] = column >= 0 && column < mapWidth ? column : -1; }
 		const std::vector<Uint32> &keys = _map->overlayKeys();
 		const bool keyed = keys.size() == (size_t)mapWidth * mapHeight;
 		const bool noted = keyed && _isoMapSpritesNow && !(_isoExtras & IsoExtraSmoke); // (the overlay's order kept for the smoke drawn after it)
@@ -948,7 +948,7 @@ void FirstPersonView::draw()
 		forEachBand(getHeight(), [&](int first, int end) {
 			for (int y = first; y < end; ++y)
 			{
-				const int row = (int)std::floor(isoMapY(y));
+				const int row = (int)std::floor(isoMapY(y)) + _isoOverlayMoved[1];
 				if (row < 0 || row >= mapHeight) continue;
 				const Uint8 *from = (const Uint8*)overlay->pixels + row * overlay->pitch;
 				Uint8 *to = getRaw(0, y);

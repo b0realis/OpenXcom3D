@@ -2625,9 +2625,8 @@ void FirstPersonMode::primeView(BattleUnit *unit)
 		updateIsoView();
 		if (_isoView && _isoView->getVisible())
 		{
-			Map *map = _state->_map;
-			map->invalidate();
-			map->draw(); // (its overlays, as blit has them first)
+			_state->_map->invalidate();
+			drawIsoMapOverlay(false); // (its overlays, as blit has them first)
 			_isoView->draw();
 			Log(LOG_INFO) << "OpenXcom3D: 3DIso's first frame drawn ahead in "
 				<< (int)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - isoBegan).count() << " ms";
@@ -3820,7 +3819,7 @@ bool FirstPersonMode::blit()
 		}
 		if (isoShown && surface == _state->_map)
 		{
-			_state->_map->draw(); // (drawn, not shown: its overlay pass is 3DIso's, see Map::setOverlayTarget)
+			drawIsoMapOverlay(true); // (drawn, not shown: its overlay pass is 3DIso's, see Map::setOverlayTarget)
 			// (the hidden movement screen dissolving in or out, over the picture laid in where the key is left, see Map::draw)
 			if (Surface *veil = _state->_map->getHiddenVeil(); veil && isoPresented) veil->blit(screen);
 			continue;
@@ -4552,6 +4551,7 @@ void FirstPersonMode::updateIsoView()
 			}
 			_isoView->setIsoShift(shift[0], shift[1]);
 			for (int axis = 0; axis < 2; ++axis) _isoDrawn[axis] = target[axis] - shift[axis];
+			for (int axis = 0; axis < 2; ++axis) _isoOverlayMove[axis] = -(int)std::lround(shift[axis]); // (see blit)
 		}
 		// Extra "turn": [ and ] turn 3DIso a quarter about the view's middle, Shift+[ and Shift+] tilt it 15 degrees flatter or
 		// steeper (from 10 to 80 degrees down), smoothly; drawn in 3D (see FirstPersonView::setIsoTurn).
@@ -4818,7 +4818,7 @@ void FirstPersonMode::updateIsoView()
 	{
 		const std::string folder = dumpFolder;
 		map->invalidate();
-		map->draw();
+		drawIsoMapOverlay(false);
 		_isoView->draw();
 		SDL_SaveBMP(map->getSurface(), (folder + "/iso.bmp").c_str());
 		SDL_SaveBMP(_isoView->getSurface(), (folder + "/iso3d.bmp").c_str());
@@ -4887,6 +4887,37 @@ void FirstPersonMode::followIsoPivotLevel()
 		_isoPivotLevelBefore = _isoPivotLevel;
 	}
 	_isoPivotSeen = offset;
+}
+
+/**
+ * 3DIso: the map drawn for its overlay pass (see Map::setOverlayTarget). At the picture (blit's): where the picture shows the
+ * map, the game's camera moved by as much for the draw and back. The picture glides behind the map's offset, and a shot holds
+ * it while the game moves its camera regardless (a melee or psi hit, a chain's later blasts): laid in from where the camera
+ * is, a strip of the overlay, a screen of it at worst, was missing at an edge with "3DIso effects" off, its smoke, items and
+ * rounds the map's. Not while the map follows a round: it moves the game's camera from what it draws (see Map::drawTerrain).
+ * Else (the first frame drawn ahead, the dump, the flight): where the game's camera is.
+ */
+void FirstPersonMode::drawIsoMapOverlay(bool atPicture)
+{
+	Map *map = _state->_map;
+	const bool follows = map->getProjectile() && map->getFollowProjectile();
+	const int move[2] = { atPicture && !follows ? _isoOverlayMove[0] : 0, atPicture && !follows ? _isoOverlayMove[1] : 0 };
+	if (move[0] != _isoOverlayMoved[0] || move[1] != _isoOverlayMoved[1]) map->invalidate();
+	Camera *camera = map->getCamera();
+	if (move[0] || move[1])
+	{
+		const Position before = camera->getMapOffset();
+		camera->setMapOffset(Position(before.x + move[0], before.y + move[1], before.z));
+	}
+	map->draw();
+	if (move[0] || move[1])
+	{
+		const Position after = camera->getMapOffset(); // (as the draw left it, less the move)
+		camera->setMapOffset(Position(after.x - move[0], after.y - move[1], after.z));
+	}
+	_isoOverlayMoved[0] = move[0];
+	_isoOverlayMoved[1] = move[1];
+	if (_isoView) _isoView->setIsoOverlayMoved(move[0], move[1]);
 }
 
 /**
@@ -5464,7 +5495,7 @@ void FirstPersonMode::startIsoFlight(BattleUnit *unit, bool to3D)
 	Camera *camera = map->getCamera();
 	map->setOverlayTarget(_isoOverlay);
 	map->invalidate();
-	map->draw();
+	drawIsoMapOverlay(false);
 	const int lowLevel = camera->getShowSingleLayer() ? camera->getViewLevel() : 0;
 	const int highLevel = camera->getShowSingleLayer() ? camera->getViewLevel() : camera->getShowAllLayers() ? _save->getMapSizeZ() - 1 : camera->getViewLevel();
 	_isoView->setPalette(map->getPalette());

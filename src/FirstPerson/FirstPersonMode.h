@@ -820,6 +820,7 @@ private:
 	/// Tile moves: the velocity that walks the camera to the next tile's middle; starts and ends the moves.
 	bool tileMoveVelocity(BattleUnit *unit, double forward, double strafe, bool canMove, double walkSpeed, double elapsedSeconds, double &velocityX, double &velocityY);
 	Uint32 _spottedUntil = 0;             // "enemy spotted" banner
+	Uint32 _enemySeenUntil = 0;           // HIDDEN MOVEMENT held off a moment after an enemy was in sight (see updateBanner)
 
 	/// Stops the walk when a new enemy comes into view (not en passant, not sprinting).
 	void checkSpotted(BattleUnit *unit, bool playerTurn);
@@ -1467,9 +1468,13 @@ private:
 	double _isoCalm[2] = { 0.0, 0.0 }; // the map's offset the last frame no shot was under way
 	bool _isoFollowHeld = false;       // the map's following of shots turned off by 3DIso, for a shot on its picture (see updateIsoView)
 	double _isoDrawn[2] = { 0.0, 0.0 }; // the map's offset 3DIso's picture shows as last drawn (glide, shot camera, shake)
+	int _isoOverlayMove[2] = { 0, 0 };  // the map's overlay drawn so many map pixels on, where the picture shows the map (see blit)
+	int _isoOverlayMoved[2] = { 0, 0 }; // ...as it was last drawn
 	bool _isoCalmSet = false;
 	/// Is a point (voxels) on 3DIso's picture as last drawn, a margin in from its sides and above the HUD?
 	bool isoPictureShows(const Position &voxel) const;
+	/// 3DIso: the map drawn for its overlay pass, at the picture or where the game's camera is (see the definition).
+	void drawIsoMapOverlay(bool atPicture);
 	/// 3DIso's tactical flare (research): the flare key on 3DIso throws one from the selected soldier at the tile pointed at.
 	void throwIsoFlare();
 	bool _isoFlareKeyDown = false;

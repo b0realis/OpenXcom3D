@@ -123,6 +123,7 @@ PLAY_SH = r"""#!/bin/sh
 # original games' data into the profile: a UFO or TFTD folder in this folder, next to it or in
 # the home folder, or X-COM: UFO Defense and Terror From The Deep from a Steam library.
 # Extra arguments are passed on, e.g.  ./play.sh -load mysave.sav
+# A NAME=value argument sets the environment, e.g.  ./play.sh AMD_DEBUG=usellvm
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
 # Says something the player must know: on the terminal, and in a window when there's none
@@ -223,6 +224,38 @@ if [ "$(wc -l < "$PROFILE/options.cfg")" -lt 25 ]; then
 		sed 's/^  fullscreen: false/  fullscreen: true/' "$PROFILE/options.cfg" > "$PROFILE/options.cfg.new" &&
 			mv "$PROFILE/options.cfg.new" "$PROFILE/options.cfg"
 	fi
+fi
+
+# The arguments: the game's own options go on (-load mysave.sav, -continue); a NAME=value one sets
+# the environment, as Steam's launch options "NAME=value %command%" do (without %command% Steam
+# hands the text over as arguments, and the game quit on one it didn't know, without a word); any
+# other the game wouldn't know is said and left out.
+count=$#
+value=0
+unknown=""
+while [ "$count" -gt 0 ]; do
+	arg=$1
+	shift
+	count=$((count - 1))
+	if [ "$value" = 1 ]; then
+		set -- "$@" "$arg"
+		value=0
+		continue
+	fi
+	case $arg in
+		-cont|-continue|--cont|--continue|--) set -- "$@" "$arg" ;;
+		-?*) set -- "$@" "$arg"; value=1 ;;
+		[A-Za-z_]*=*)
+			case ${arg%%=*} in
+				*[!A-Za-z0-9_]*) unknown="$unknown '$arg'" ;;
+				*) export "$arg"; echo "OpenXcom3D: $arg" ;;
+			esac ;;
+		*) unknown="$unknown '$arg'" ;;
+	esac
+done
+if [ -n "$unknown" ]; then
+	tell "OpenXcom3D starts without what it doesn't know:$unknown
+(Steam's launch options: NAME=value, with or without %command%.)"
 fi
 
 exec "$HERE/bin/openxcom" -data "$HERE/data/" -user "$PROFILE/" -cfg "$PROFILE/" "$@"

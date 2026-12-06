@@ -20752,7 +20752,7 @@ index c112ccbe8..0b212a6bc 100644
  	void optValue(int &oldValue, int newValue) const;
  public:
 diff --git a/src/Battlescape/Map.cpp b/src/Battlescape/Map.cpp
-index 3665cd199..81f4aa9b2 100644
+index 3665cd199..7116e27bc 100644
 --- a/src/Battlescape/Map.cpp
 +++ b/src/Battlescape/Map.cpp
 @@ -17,6 +17,7 @@
@@ -20809,7 +20809,7 @@ index 3665cd199..81f4aa9b2 100644
 -	if ((_save->getSelectedUnit() && _save->getSelectedUnit()->getVisible()) || _unitDying || _save->getSide() == FACTION_PLAYER || _save->getDebugMode() || _projectileInFOV || _explosionInFOV)
 +	// (OpenXcom3D: the hidden movement screen made easy on the eyes. A burst from an alien out of sight flipped the whole
 +	// screen between the map and the hidden movement screen with every round, and a unit seen for a moment flashed the map,
-+	// a flicker hard on the eyes and a hazard for photosensitive players (the owner). Now the map stays up a second after
++	// a flicker hard on the eyes and a hazard for photosensitive players (the owner's ask). Now the map stays up a second after
 +	// the last thing of the aliens' turn seen: while the same unit acts, the map as ever (what the shot just showed); once
 +	// the game turns to another unit (its camera goes there, seen or not), the last picture kept as it is, nothing drawn
 +	// anew. And the two screens dissolve into each other over HiddenMovementFadeMs (an ordered dither, the original's own
@@ -42947,10 +42947,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..f7f4630e9
+index 000000000..c9b06c373
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5626 @@
+@@ -0,0 +1,5657 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -45578,9 +45578,8 @@ index 000000000..f7f4630e9
 +		updateIsoView();
 +		if (_isoView && _isoView->getVisible())
 +		{
-+			Map *map = _state->_map;
-+			map->invalidate();
-+			map->draw(); // (its overlays, as blit has them first)
++			_state->_map->invalidate();
++			drawIsoMapOverlay(false); // (its overlays, as blit has them first)
 +			_isoView->draw();
 +			Log(LOG_INFO) << "OpenXcom3D: 3DIso's first frame drawn ahead in "
 +				<< (int)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - isoBegan).count() << " ms";
@@ -46773,7 +46772,7 @@ index 000000000..f7f4630e9
 +		}
 +		if (isoShown && surface == _state->_map)
 +		{
-+			_state->_map->draw(); // (drawn, not shown: its overlay pass is 3DIso's, see Map::setOverlayTarget)
++			drawIsoMapOverlay(true); // (drawn, not shown: its overlay pass is 3DIso's, see Map::setOverlayTarget)
 +			// (the hidden movement screen dissolving in or out, over the picture laid in where the key is left, see Map::draw)
 +			if (Surface *veil = _state->_map->getHiddenVeil(); veil && isoPresented) veil->blit(screen);
 +			continue;
@@ -47505,6 +47504,7 @@ index 000000000..f7f4630e9
 +			}
 +			_isoView->setIsoShift(shift[0], shift[1]);
 +			for (int axis = 0; axis < 2; ++axis) _isoDrawn[axis] = target[axis] - shift[axis];
++			for (int axis = 0; axis < 2; ++axis) _isoOverlayMove[axis] = -(int)std::lround(shift[axis]); // (see blit)
 +		}
 +		// Extra "turn": [ and ] turn 3DIso a quarter about the view's middle, Shift+[ and Shift+] tilt it 15 degrees flatter or
 +		// steeper (from 10 to 80 degrees down), smoothly; drawn in 3D (see FirstPersonView::setIsoTurn).
@@ -47771,7 +47771,7 @@ index 000000000..f7f4630e9
 +	{
 +		const std::string folder = dumpFolder;
 +		map->invalidate();
-+		map->draw();
++		drawIsoMapOverlay(false);
 +		_isoView->draw();
 +		SDL_SaveBMP(map->getSurface(), (folder + "/iso.bmp").c_str());
 +		SDL_SaveBMP(_isoView->getSurface(), (folder + "/iso3d.bmp").c_str());
@@ -47840,6 +47840,37 @@ index 000000000..f7f4630e9
 +		_isoPivotLevelBefore = _isoPivotLevel;
 +	}
 +	_isoPivotSeen = offset;
++}
++
++/**
++ * 3DIso: the map drawn for its overlay pass (see Map::setOverlayTarget). At the picture (blit's): where the picture shows the
++ * map, the game's camera moved by as much for the draw and back. The picture glides behind the map's offset, and a shot holds
++ * it while the game moves its camera regardless (a melee or psi hit, a chain's later blasts): laid in from where the camera
++ * is, a strip of the overlay, a screen of it at worst, was missing at an edge with "3DIso effects" off, its smoke, items and
++ * rounds the map's. Not while the map follows a round: it moves the game's camera from what it draws (see Map::drawTerrain).
++ * Else (the first frame drawn ahead, the dump, the flight): where the game's camera is.
++ */
++void FirstPersonMode::drawIsoMapOverlay(bool atPicture)
++{
++	Map *map = _state->_map;
++	const bool follows = map->getProjectile() && map->getFollowProjectile();
++	const int move[2] = { atPicture && !follows ? _isoOverlayMove[0] : 0, atPicture && !follows ? _isoOverlayMove[1] : 0 };
++	if (move[0] != _isoOverlayMoved[0] || move[1] != _isoOverlayMoved[1]) map->invalidate();
++	Camera *camera = map->getCamera();
++	if (move[0] || move[1])
++	{
++		const Position before = camera->getMapOffset();
++		camera->setMapOffset(Position(before.x + move[0], before.y + move[1], before.z));
++	}
++	map->draw();
++	if (move[0] || move[1])
++	{
++		const Position after = camera->getMapOffset(); // (as the draw left it, less the move)
++		camera->setMapOffset(Position(after.x - move[0], after.y - move[1], after.z));
++	}
++	_isoOverlayMoved[0] = move[0];
++	_isoOverlayMoved[1] = move[1];
++	if (_isoView) _isoView->setIsoOverlayMoved(move[0], move[1]);
 +}
 +
 +/**
@@ -48417,7 +48448,7 @@ index 000000000..f7f4630e9
 +	Camera *camera = map->getCamera();
 +	map->setOverlayTarget(_isoOverlay);
 +	map->invalidate();
-+	map->draw();
++	drawIsoMapOverlay(false);
 +	const int lowLevel = camera->getShowSingleLayer() ? camera->getViewLevel() : 0;
 +	const int highLevel = camera->getShowSingleLayer() ? camera->getViewLevel() : camera->getShowAllLayers() ? _save->getMapSizeZ() - 1 : camera->getViewLevel();
 +	_isoView->setPalette(map->getPalette());
@@ -48579,10 +48610,10 @@ index 000000000..f7f4630e9
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..721e90fbd
+index 000000000..0e50a3e87
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1840 @@
+@@ -0,0 +1,1845 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -49405,6 +49436,7 @@ index 000000000..721e90fbd
 +	/// Tile moves: the velocity that walks the camera to the next tile's middle; starts and ends the moves.
 +	bool tileMoveVelocity(BattleUnit *unit, double forward, double strafe, bool canMove, double walkSpeed, double elapsedSeconds, double &velocityX, double &velocityY);
 +	Uint32 _spottedUntil = 0;             // "enemy spotted" banner
++	Uint32 _enemySeenUntil = 0;           // HIDDEN MOVEMENT held off a moment after an enemy was in sight (see updateBanner)
 +
 +	/// Stops the walk when a new enemy comes into view (not en passant, not sprinting).
 +	void checkSpotted(BattleUnit *unit, bool playerTurn);
@@ -50052,9 +50084,13 @@ index 000000000..721e90fbd
 +	double _isoCalm[2] = { 0.0, 0.0 }; // the map's offset the last frame no shot was under way
 +	bool _isoFollowHeld = false;       // the map's following of shots turned off by 3DIso, for a shot on its picture (see updateIsoView)
 +	double _isoDrawn[2] = { 0.0, 0.0 }; // the map's offset 3DIso's picture shows as last drawn (glide, shot camera, shake)
++	int _isoOverlayMove[2] = { 0, 0 };  // the map's overlay drawn so many map pixels on, where the picture shows the map (see blit)
++	int _isoOverlayMoved[2] = { 0, 0 }; // ...as it was last drawn
 +	bool _isoCalmSet = false;
 +	/// Is a point (voxels) on 3DIso's picture as last drawn, a margin in from its sides and above the HUD?
 +	bool isoPictureShows(const Position &voxel) const;
++	/// 3DIso: the map drawn for its overlay pass, at the picture or where the game's camera is (see the definition).
++	void drawIsoMapOverlay(bool atPicture);
 +	/// 3DIso's tactical flare (research): the flare key on 3DIso throws one from the selected soldier at the tile pointed at.
 +	void throwIsoFlare();
 +	bool _isoFlareKeyDown = false;
@@ -54367,10 +54403,10 @@ index 000000000..e56e9d636
 +}
 diff --git a/src/FirstPerson/FirstPersonModeHud.cpp b/src/FirstPerson/FirstPersonModeHud.cpp
 new file mode 100644
-index 000000000..ccbfd1832
+index 000000000..8ba41ad66
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeHud.cpp
-@@ -0,0 +1,2937 @@
+@@ -0,0 +1,2940 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -56448,16 +56484,19 @@ index 000000000..ccbfd1832
 +	}
 +	else if (isActive() && !playerTurn)
 +	{
-+		// Hidden movement, unless an enemy can be seen (then the view itself shows them).
++		// Hidden movement, unless an enemy can be seen (then the view itself shows them), or was a moment ago: an alien
++		// stepping in and out of sight blinked it with each step (the map's own screen holds as long, see Map::draw).
 +		text = _state->tr("STR_HIDDEN_MOVEMENT");
++		const Uint32 now = SDL_GetTicks();
 +		for (BattleUnit *unit : *_save->getUnits())
 +		{
 +			if (!unit->isOut() && unit->getFaction() == FACTION_HOSTILE && unit->getVisible())
 +			{
-+				text.clear();
++				_enemySeenUntil = now + 1000;
 +				break;
 +			}
 +		}
++		if ((Sint32)(_enemySeenUntil - now) > 0) text.clear();
 +	}
 +	// Set the text on the banner and on the glow copies around it, only when it changed.
 +	if (!text.empty() && _txtBanner->getText() != text)
@@ -74170,7 +74209,7 @@ index 000000000..d43f8ffe8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..7de547cca
+index 000000000..5d4c32ae1
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
 @@ -0,0 +1,2274 @@
@@ -75115,7 +75154,7 @@ index 000000000..7de547cca
 +		SDL_Surface *overlay = _isoOverlay->getSurface();
 +		const int mapWidth = isoMapWidth(), mapHeight = isoMapHeight();
 +		std::vector<int> mapColumn(getWidth());
-+		for (int x = 0; x < getWidth(); ++x) { const int column = (int)std::floor(isoMapX(x)); mapColumn[x] = column >= 0 && column < mapWidth ? column : -1; }
++		for (int x = 0; x < getWidth(); ++x) { const int column = (int)std::floor(isoMapX(x)) + _isoOverlayMoved[0]; mapColumn[x] = column >= 0 && column < mapWidth ? column : -1; }
 +		const std::vector<Uint32> &keys = _map->overlayKeys();
 +		const bool keyed = keys.size() == (size_t)mapWidth * mapHeight;
 +		const bool noted = keyed && _isoMapSpritesNow && !(_isoExtras & IsoExtraSmoke); // (the overlay's order kept for the smoke drawn after it)
@@ -75124,7 +75163,7 @@ index 000000000..7de547cca
 +		forEachBand(getHeight(), [&](int first, int end) {
 +			for (int y = first; y < end; ++y)
 +			{
-+				const int row = (int)std::floor(isoMapY(y));
++				const int row = (int)std::floor(isoMapY(y)) + _isoOverlayMoved[1];
 +				if (row < 0 || row >= mapHeight) continue;
 +				const Uint8 *from = (const Uint8*)overlay->pixels + row * overlay->pitch;
 +				Uint8 *to = getRaw(0, y);
@@ -76450,10 +76489,10 @@ index 000000000..7de547cca
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..38e71a7be
+index 000000000..208c76e17
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2394 @@
+@@ -0,0 +1,2398 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -76963,6 +77002,9 @@ index 000000000..38e71a7be
 +	void setIsoVoxelShare(float share) { _isoVoxelShare = std::clamp(share, 0.0f, 1.0f); _isoVoxelArt = _isoVoxelShare > 0.0f; }
 +	/// 3DIso scrolled smoothly: the map's own offset less where the picture shows it now (map pixels, see isoMapX).
 +	void setIsoShift(double x, double y) { _isoShift[0] = x; _isoShift[1] = y; }
++	/// 3DIso: the map's overlay drawn with the map's offset moved by so many map pixels (where the picture shows it, see
++	/// FirstPersonMode::blit), so each view pixel takes the overlay's pixel so many on.
++	void setIsoOverlayMoved(int x, int y) { _isoOverlayMoved[0] = x; _isoOverlayMoved[1] = y; }
 +	/// 3DIso: the levels' cut (voxels up; after setIsoCamera), sliding between levels in 3D.
 +	/// 3DIso: the cut at the top (see _isoTop), and while it slides to another level how soft its edge is (voxels: a dithered
 +	/// share of the pixels cut up to so much lower, so a floor it passes dissolves instead of going at once; 0 at rest).
@@ -77379,6 +77421,7 @@ index 000000000..38e71a7be
 +	bool _isoVoxelArt = false;                          // ...in our 3D art, on some pixels at least (see setIsoVoxelArt)
 +	float _isoVoxelShare = 0.0f;                       // ...on what share of them (see setIsoVoxelShare)
 +	double _isoShift[2] = { 0.0, 0.0 };                 // ...scrolled smoothly (see setIsoShift)
++	int _isoOverlayMoved[2] = { 0, 0 };                 // ...the map's overlay drawn so many map pixels on (see setIsoOverlayMoved)
 +	int _isoDitherShift[2] = { 0, 0 };                  // ...the dither pattern's start, carried along as it scrolls (see setIsoCamera, DitherShift): in its rays
 +	int _isoViewDitherShift[2] = { 0, 0 };              // ...and in the view's pixels (the same but with the card's "Render scale")
 +	int _isoCursor[3] = { -1, -1, -1 };                 // ...the map's cursor's tile, drawn as a box in 3D (-1: none)
