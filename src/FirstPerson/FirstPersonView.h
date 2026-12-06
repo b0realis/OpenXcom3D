@@ -1814,6 +1814,7 @@ private:
 	std::vector<VoxelJob> _voxelJobs;               // this frame's bodies still to be worked out, in their steps' order
 	std::vector<VoxelJobOutput> _voxelJobOutputs;   // ... and what each came to (kept for the next frames' room)
 	void voxelJobSplats(const VoxelJob &job, std::vector<VoxelSplat> &splats, float &halfMax) const;
+	Surface *floorIndicatorOf(const BattleItem *pileTop) const; // (the mod's own mark on a body out cold, see drawDownedIcons)
 	void sortSplatsByRow(std::vector<VoxelSplat> &splats, size_t first, std::vector<Uint32> &rowStarts, std::vector<VoxelSplat> &sorted) const;
 	void finishVoxelJobs();
 	std::vector<VoxelSplat> _voxelSorted;   // a body's cubes while they are put in their rows' order (see recordVoxelUnit)

@@ -3502,26 +3502,8 @@ void FirstPersonView::drawFloorItems()
 	// body's picture (burning, else bleeding, else in shock, else out cold; the battle's own for the shock if it has one),
 	// lying where the picture lies, just over it. Here, where 3DIso draws the items itself (turned, its extra "layer", its
 	// art smooth); else the map's overlay has them with the items. (The 3D view's own downed icons are another setting.)
-	Surface *indicators[4] = { nullptr, nullptr, nullptr, nullptr }; // burning, bleeding, in shock, out cold
 	const bool isoIndicators = _iso || _isoTurned;
-	if (isoIndicators)
-	{
-		Mod *mod = _game->getMod();
-		indicators[0] = mod->getSurface("FloorBurnIndicator", false);
-		indicators[1] = mod->getSurface("FloorWoundIndicator", false);
-		indicators[2] = mod->getSurface("FloorShockIndicator", false);
-		indicators[3] = mod->getSurface("FloorStunIndicator", false);
-		const RuleEnviroEffects *enviro = _save->getEnviroEffects();
-		if (enviro && !enviro->getMapShockIndicator().empty()) indicators[2] = mod->getSurface(enviro->getMapShockIndicator(), false);
-	}
-	auto indicatorOf = [&indicators](const BattleItem *pileTop) -> Surface* {
-		const BattleUnit *unit = pileTop ? pileTop->getUnit() : nullptr;
-		if (!unit || unit->getStatus() != STATUS_UNCONSCIOUS || !unit->indicatorsAreEnabled()) return nullptr;
-		if (indicators[0] && unit->getFire() > 0) return indicators[0];
-		if (indicators[1] && unit->getFatalWounds() > 0) return indicators[1];
-		if (indicators[2] && unit->hasNegativeHealthRegen()) return indicators[2];
-		return indicators[3];
-	};
+	auto indicatorOf = [this, isoIndicators](const BattleItem *pileTop) -> Surface* { return isoIndicators ? floorIndicatorOf(pileTop) : nullptr; };
 	// The items are recorded first, then drawn on all the view's threads at once (see
 	// replayDrawList); each one's frame is composed in the sprite buffer and kept till then.
 	int framesUsed = 0;
@@ -5222,6 +5204,30 @@ void FirstPersonView::drawSprayMarks()
  * player points. A body drawn faint there ("See-through corpses": the line passes it) isn't
  * what's pointed at. A unit whose mod switches its indicators off gets none.
  */
+/**
+ * The mod's own mark the map draws on a body lying out cold on top of a pile (its floor indicators: burning, else
+ * bleeding, else in shock, else out cold; the battle's own for the shock if it has one), or null: none (the original
+ * games have none).
+ * @param pileTop The tile's top item.
+ * @return The mark's picture, or null.
+ */
+Surface *FirstPersonView::floorIndicatorOf(const BattleItem *pileTop) const
+{
+	const BattleUnit *unit = pileTop ? pileTop->getUnit() : nullptr;
+	if (!unit || unit->getStatus() != STATUS_UNCONSCIOUS || !unit->indicatorsAreEnabled()) return nullptr;
+	Mod *mod = _game->getMod();
+	Surface *mark = nullptr;
+	if (unit->getFire() > 0 && (mark = mod->getSurface("FloorBurnIndicator", false))) return mark;
+	if (unit->getFatalWounds() > 0 && (mark = mod->getSurface("FloorWoundIndicator", false))) return mark;
+	if (unit->hasNegativeHealthRegen())
+	{
+		const RuleEnviroEffects *enviro = _save->getEnviroEffects();
+		mark = enviro && !enviro->getMapShockIndicator().empty() ? mod->getSurface(enviro->getMapShockIndicator(), false) : mod->getSurface("FloorShockIndicator", false);
+		if (mark) return mark;
+	}
+	return mod->getSurface("FloorStunIndicator", false);
+}
+
 void FirstPersonView::drawDownedIcons()
 {
 	if (Options::fpsDownedIcons <= 0)
@@ -5261,7 +5267,9 @@ void FirstPersonView::drawDownedIcons()
 			if (unit->getFatalWounds() > 0) states |= Bleeding;
 			if (unit->hasNegativeHealthRegen()) states |= Shock;
 		}
-		if (!states)
+		// (none where 3DIso shows the mod's own mark on the body already, see floorIndicatorOf: one is enough, the owner's
+		// choice; the original games have none, and 3D keeps its icons)
+		if (!states || ((_iso || _isoTurned) && floorIndicatorOf(tile->getTopItem())))
 		{
 			continue;
 		}

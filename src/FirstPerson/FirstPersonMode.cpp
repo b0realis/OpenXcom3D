@@ -4433,7 +4433,9 @@ void FirstPersonMode::updateIsoView()
 			// not with following off, Alt held or the weapon's own rule)
 			const Projectile *shot = map->getProjectile() && map->isProjectileInFOV() && map->getFollowProjectile() ? map->getProjectile() : nullptr;
 			const bool followed = Options::fpsIsoShotCamera && _isoMode == 1 && !isActive() && !_isoFlight.on && !map->showsHiddenMovement();
-			const Uint32 IsoShotHold = 350;
+			// (a moment on the blast; in the enemy's turn up to 1.5 s, the zoom kept for its next shot, which often
+			// follows soon: zooming out and in again between them was a twitch, the owner's choice)
+			const Uint32 IsoShotHold = _save->getSide() == FACTION_PLAYER ? 350 : 1500;
 			if (!followed && shotCamera.phase != 0)
 			{
 				// (3D, the flight, the map or the setting off: back at once)

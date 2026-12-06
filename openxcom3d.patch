@@ -42716,10 +42716,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..c82e54ba5
+index 000000000..c462116e3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5619 @@
+@@ -0,0 +1,5621 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -47155,7 +47155,9 @@ index 000000000..c82e54ba5
 +			// not with following off, Alt held or the weapon's own rule)
 +			const Projectile *shot = map->getProjectile() && map->isProjectileInFOV() && map->getFollowProjectile() ? map->getProjectile() : nullptr;
 +			const bool followed = Options::fpsIsoShotCamera && _isoMode == 1 && !isActive() && !_isoFlight.on && !map->showsHiddenMovement();
-+			const Uint32 IsoShotHold = 350;
++			// (a moment on the blast; in the enemy's turn up to 1.5 s, the zoom kept for its next shot, which often
++			// follows soon: zooming out and in again between them was a twitch, the owner's choice)
++			const Uint32 IsoShotHold = _save->getSide() == FACTION_PLAYER ? 350 : 1500;
 +			if (!followed && shotCamera.phase != 0)
 +			{
 +				// (3D, the flight, the map or the setting off: back at once)
@@ -76212,10 +76214,10 @@ index 000000000..7de547cca
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..dd236e441
+index 000000000..38e71a7be
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2393 @@
+@@ -0,0 +1,2394 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -78032,6 +78034,7 @@ index 000000000..dd236e441
 +	std::vector<VoxelJob> _voxelJobs;               // this frame's bodies still to be worked out, in their steps' order
 +	std::vector<VoxelJobOutput> _voxelJobOutputs;   // ... and what each came to (kept for the next frames' room)
 +	void voxelJobSplats(const VoxelJob &job, std::vector<VoxelSplat> &splats, float &halfMax) const;
++	Surface *floorIndicatorOf(const BattleItem *pileTop) const; // (the mod's own mark on a body out cold, see drawDownedIcons)
 +	void sortSplatsByRow(std::vector<VoxelSplat> &splats, size_t first, std::vector<Uint32> &rowStarts, std::vector<VoxelSplat> &sorted) const;
 +	void finishVoxelJobs();
 +	std::vector<VoxelSplat> _voxelSorted;   // a body's cubes while they are put in their rows' order (see recordVoxelUnit)
@@ -90663,10 +90666,10 @@ index 000000000..0eb014634
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..25c9d4c3e
+index 000000000..c5b8af337
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,5638 @@
+@@ -0,0 +1,5646 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -94171,26 +94174,8 @@ index 000000000..25c9d4c3e
 +	// body's picture (burning, else bleeding, else in shock, else out cold; the battle's own for the shock if it has one),
 +	// lying where the picture lies, just over it. Here, where 3DIso draws the items itself (turned, its extra "layer", its
 +	// art smooth); else the map's overlay has them with the items. (The 3D view's own downed icons are another setting.)
-+	Surface *indicators[4] = { nullptr, nullptr, nullptr, nullptr }; // burning, bleeding, in shock, out cold
 +	const bool isoIndicators = _iso || _isoTurned;
-+	if (isoIndicators)
-+	{
-+		Mod *mod = _game->getMod();
-+		indicators[0] = mod->getSurface("FloorBurnIndicator", false);
-+		indicators[1] = mod->getSurface("FloorWoundIndicator", false);
-+		indicators[2] = mod->getSurface("FloorShockIndicator", false);
-+		indicators[3] = mod->getSurface("FloorStunIndicator", false);
-+		const RuleEnviroEffects *enviro = _save->getEnviroEffects();
-+		if (enviro && !enviro->getMapShockIndicator().empty()) indicators[2] = mod->getSurface(enviro->getMapShockIndicator(), false);
-+	}
-+	auto indicatorOf = [&indicators](const BattleItem *pileTop) -> Surface* {
-+		const BattleUnit *unit = pileTop ? pileTop->getUnit() : nullptr;
-+		if (!unit || unit->getStatus() != STATUS_UNCONSCIOUS || !unit->indicatorsAreEnabled()) return nullptr;
-+		if (indicators[0] && unit->getFire() > 0) return indicators[0];
-+		if (indicators[1] && unit->getFatalWounds() > 0) return indicators[1];
-+		if (indicators[2] && unit->hasNegativeHealthRegen()) return indicators[2];
-+		return indicators[3];
-+	};
++	auto indicatorOf = [this, isoIndicators](const BattleItem *pileTop) -> Surface* { return isoIndicators ? floorIndicatorOf(pileTop) : nullptr; };
 +	// The items are recorded first, then drawn on all the view's threads at once (see
 +	// replayDrawList); each one's frame is composed in the sprite buffer and kept till then.
 +	int framesUsed = 0;
@@ -95891,6 +95876,30 @@ index 000000000..25c9d4c3e
 + * player points. A body drawn faint there ("See-through corpses": the line passes it) isn't
 + * what's pointed at. A unit whose mod switches its indicators off gets none.
 + */
++/**
++ * The mod's own mark the map draws on a body lying out cold on top of a pile (its floor indicators: burning, else
++ * bleeding, else in shock, else out cold; the battle's own for the shock if it has one), or null: none (the original
++ * games have none).
++ * @param pileTop The tile's top item.
++ * @return The mark's picture, or null.
++ */
++Surface *FirstPersonView::floorIndicatorOf(const BattleItem *pileTop) const
++{
++	const BattleUnit *unit = pileTop ? pileTop->getUnit() : nullptr;
++	if (!unit || unit->getStatus() != STATUS_UNCONSCIOUS || !unit->indicatorsAreEnabled()) return nullptr;
++	Mod *mod = _game->getMod();
++	Surface *mark = nullptr;
++	if (unit->getFire() > 0 && (mark = mod->getSurface("FloorBurnIndicator", false))) return mark;
++	if (unit->getFatalWounds() > 0 && (mark = mod->getSurface("FloorWoundIndicator", false))) return mark;
++	if (unit->hasNegativeHealthRegen())
++	{
++		const RuleEnviroEffects *enviro = _save->getEnviroEffects();
++		mark = enviro && !enviro->getMapShockIndicator().empty() ? mod->getSurface(enviro->getMapShockIndicator(), false) : mod->getSurface("FloorShockIndicator", false);
++		if (mark) return mark;
++	}
++	return mod->getSurface("FloorStunIndicator", false);
++}
++
 +void FirstPersonView::drawDownedIcons()
 +{
 +	if (Options::fpsDownedIcons <= 0)
@@ -95930,7 +95939,9 @@ index 000000000..25c9d4c3e
 +			if (unit->getFatalWounds() > 0) states |= Bleeding;
 +			if (unit->hasNegativeHealthRegen()) states |= Shock;
 +		}
-+		if (!states)
++		// (none where 3DIso shows the mod's own mark on the body already, see floorIndicatorOf: one is enough, the owner's
++		// choice; the original games have none, and 3D keeps its icons)
++		if (!states || ((_iso || _isoTurned) && floorIndicatorOf(tile->getTopItem())))
 +		{
 +			continue;
 +		}

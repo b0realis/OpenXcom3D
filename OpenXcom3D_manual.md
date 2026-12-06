@@ -1142,6 +1142,8 @@ What `FirstPersonView` draws:
 
 ### 1.18 (not released)
 
+- **3DIso's shot camera stays zoomed through the enemy's shots** (the owner's choice): in the enemy's turn the *3DIso shot camera* keeps its zoom up to 1.5 seconds after a blast, so a shot following soon only pans to it; it zoomed out and back in between them. In the player's own turn it goes back after a moment, as before.
+- **One mark on a body out cold in 3DIso** (the owner's choice, after GitHub issue #287): where the mod has floor marks of its own (XPiratez's burn, bleed, shock and sleep), 3DIso leaves the downed icon (*Downed icons*) off a body whose mark it shows. The original games have no such marks and keep the icons, and first person keeps them everywhere.
 - **A graphics setting changed in a battle no longer stands the game still** (the Steam Deck player on GitHub issue #282: "when switching surface relief back on, it froze without the "loading" screen for maybe 20 seconds"): the card's programs for settings changed since they were built (*Surface relief*, *Reflections*, *Coloured lights*, *Light shafts*, *Supersampling*, *Metallic surfaces*, 3DIso; in a battle's options or between battles) are built as the battle goes on, behind the PREPARING 3D screen and its bar, the window answering meanwhile, instead of at the first frame that needs them with the game standing still and no word. Settings whose programs are built already show nothing. (`OPENXCOM3D_GPU_POISON=1`, a test: every picture the card makes is filled with a checkerboard first, so a picture read before it is drawn shows on any card, as a driver that leaves new memory as it was, AMD's on Linux, may show it.)
 
 ### 1.18-experimental (2026-12-06, a pre-release)
