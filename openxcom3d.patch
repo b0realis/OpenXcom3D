@@ -20274,7 +20274,7 @@ index 746f3a4a5..0689e2e1b 100644
  	void mapOver(Action *action);
  	/// Handler for pressing the map.
 diff --git a/src/Battlescape/Camera.cpp b/src/Battlescape/Camera.cpp
-index 5a59f27fa..403e833ba 100644
+index 5a59f27fa..c990910bb 100644
 --- a/src/Battlescape/Camera.cpp
 +++ b/src/Battlescape/Camera.cpp
 @@ -105,12 +105,14 @@ void Camera::mouseRelease(Action *action, State *)
@@ -20361,7 +20361,7 @@ index 5a59f27fa..403e833ba 100644
  			{
  				_scrollMouseX = -scrollSpeed;
  				_scrollMouseY /=2;
-@@ -329,8 +333,9 @@ void Camera::scrollKey()
+@@ -329,8 +333,10 @@ void Camera::scrollKey()
   * @param y Y deviation.
   * @param redraw Redraw map or not.
   */
@@ -20369,10 +20369,11 @@ index 5a59f27fa..403e833ba 100644
 +void Camera::scrollXY(int x, int y, bool redraw, bool raw)
  {
 +	if (_scrollTransform && !raw) _scrollTransform(x, y); // (3DIso research: its picture zoomed or turned)
++	const Position before = _mapOffset; // (OpenXcom3D: see takeScrolled)
  	_mapOffset.x += x;
  	_mapOffset.y += y;
  
-@@ -338,7 +343,7 @@ void Camera::scrollXY(int x, int y, bool redraw)
+@@ -338,7 +344,7 @@ void Camera::scrollXY(int x, int y, bool redraw)
  	{
  		int xx = 0;
  		int yy = 0;
@@ -20381,7 +20382,16 @@ index 5a59f27fa..403e833ba 100644
  		_center.x = xx;
  		_center.y = yy;
  
-@@ -369,7 +374,7 @@ void Camera::jumpXY(int x, int y)
+@@ -352,6 +358,8 @@ void Camera::scrollXY(int x, int y, bool redraw)
+ 		break;
+ 	}
+ 	while (true);
++	_scrolledBy.x += _mapOffset.x - before.x; // (OpenXcom3D: see takeScrolled)
++	_scrolledBy.y += _mapOffset.y - before.y;
+ 
+ 	_map->refreshSelectorPosition();
+ 	if (redraw) _map->invalidate();
+@@ -369,7 +377,7 @@ void Camera::jumpXY(int x, int y)
  	_mapOffset.y += y;
  	int xx = 0;
  	int yy = 0;
@@ -20390,7 +20400,7 @@ index 5a59f27fa..403e833ba 100644
  	_center.x = xx;
  	_center.y = yy;
  }
-@@ -425,8 +430,8 @@ void Camera::centerOnPosition(Position mapPos, bool redraw)
+@@ -425,8 +433,8 @@ void Camera::centerOnPosition(Position mapPos, bool redraw)
  	_center.y = Clamp<int>(_center.y, -1, _mapsize_y);
  	convertMapToScreen(_center, &screenPos);
  
@@ -20401,7 +20411,7 @@ index 5a59f27fa..403e833ba 100644
  
  	_mapOffset.z = _center.z;
  	if (redraw) _map->draw();
-@@ -583,6 +588,10 @@ bool Camera::isOnScreen(Position mapPos, const bool unitWalking, const int unitS
+@@ -583,6 +591,10 @@ bool Camera::isOnScreen(Position mapPos, const bool unitWalking, const int unitS
  	}
  	screenPos.x += _mapOffset.x + posx;
  	screenPos.y += _mapOffset.y + posy;
@@ -20412,7 +20422,7 @@ index 5a59f27fa..403e833ba 100644
  	if (unitWalking)
  	{
  /* pretty hardcoded hack to handle overlapping by icons
-@@ -601,20 +610,21 @@ __________
+@@ -601,20 +613,21 @@ __________
  			sizey += _spriteWidth/2;
  		}
  		if ( screenPos.x < 0 - sizex
@@ -20441,7 +20451,7 @@ index 5a59f27fa..403e833ba 100644
  	}
  }
  
-@@ -638,4 +648,52 @@ void Camera::stopMouseScrolling()
+@@ -638,4 +651,52 @@ void Camera::stopMouseScrolling()
  	_scrollMouseTimer->stop();
  }
  
@@ -20495,7 +20505,7 @@ index 5a59f27fa..403e833ba 100644
 +
  }
 diff --git a/src/Battlescape/Camera.h b/src/Battlescape/Camera.h
-index 49ac00209..b81be46f4 100644
+index 49ac00209..c029e3d76 100644
 --- a/src/Battlescape/Camera.h
 +++ b/src/Battlescape/Camera.h
 @@ -18,6 +18,7 @@
@@ -20506,15 +20516,18 @@ index 49ac00209..b81be46f4 100644
  
  namespace OpenXcom
  {
-@@ -32,6 +33,7 @@ class Map;
+@@ -32,8 +33,10 @@ class Map;
   */
  class Camera
  {
 +	std::function<void(int&, int&)> _scrollTransform; // (3DIso research: see setScrollTransform)
  private:
  	Timer *_scrollMouseTimer, *_scrollKeyTimer;
++	Position _scrolledBy; // OpenXcom3D: what scrollXY moved the offset by since takeScrolled
  	int _spriteWidth, _spriteHeight;
-@@ -44,6 +46,11 @@ private:
+ 	int _mapsize_x, _mapsize_y, _mapsize_z;
+ 	int _screenWidth, _screenHeight;
+@@ -44,6 +47,11 @@ private:
  	bool _showAllLayers;
  	bool _showSingleLayer;
  	Map *_map;
@@ -20526,7 +20539,7 @@ index 49ac00209..b81be46f4 100644
  public:
  	static const int SCROLL_BORDER = 5;
  	static const int SCROLL_DIAGONAL_EDGE = 60;
-@@ -68,7 +75,11 @@ public:
+@@ -68,7 +76,11 @@ public:
  	/// Scrolls the view for keyboard-scrolling.
  	void scrollKey();
  	/// Scrolls the view a certain amount.
@@ -20539,7 +20552,17 @@ index 49ac00209..b81be46f4 100644
  	/// Jumps the view (when projectile in motion).
  	void jumpXY(int x, int y);
  	/// Moves map layer up.
-@@ -113,6 +124,10 @@ public:
+@@ -97,6 +109,9 @@ public:
+ 	Position getMapOffset() const;
+ 	/// Sets the map x/y screen offset.
+ 	void setMapOffset(const Position& pos);
++	/// OpenXcom3D: how far the player's own scrolling has moved the offset since the last call (scrollXY: the mouse at an
++	/// edge, the keys, a drag; the game's own moves set it otherwise), counted afresh from then.
++	Position takeScrolled() { const Position moved = _scrolledBy; _scrolledBy = Position(); return moved; }
+ 	/// Toggles showing all map layers.
+ 	int toggleShowAllLayers();
+ 	/// Checks if the camera is showing all map layers.
+@@ -113,6 +128,10 @@ public:
  	void stopKeyScrolling();
  	/// stop mouse scrolling.
  	void stopMouseScrolling();
@@ -42653,10 +42676,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..971f4afb5
+index 000000000..4d5c1e994
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5546 @@
+@@ -0,0 +1,5583 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -46823,6 +46846,7 @@ index 000000000..971f4afb5
 +		// renderer at display resolution. Existing views remain reusable on exit.
 +		FirstPerson::setIsoFullColour(false);
 +		if (_isoView) _isoView->setVisible(false);
++		if (_isoFollowHeld) { _state->_map->setFollowProjectile(true); _isoFollowHeld = false; } // (the map's own camera follows shots again)
 +		_state->_map->setOverlayTarget(nullptr);
 +		_state->_map->setSelectorTransform(nullptr);
 +		_state->_map->setOverlayLeaves(false, false, false);
@@ -46975,11 +46999,20 @@ index 000000000..971f4afb5
 +		// melee or by psi, back to where the shot started after each round, a screen on as a round leaves the map's screen
 +		// (after the round itself with OXCE's "Smooth bullet camera"). The map cuts there and back; 3DIso glided both ways.
 +		// From a shot's first round to its last blast it stays on the map's offset from before the shot while every round's
-+		// way and every blast is on its picture (zoomed or turned, not the map's); one off it, it follows the game's camera
-+		// again till the shot is over, at once with "Smooth bullet camera" off, as the map does (GitHub #289: "3diso should
-+		// respect smooth bullet camera"). (The shot camera, which shows a shot itself, keeps it: see isoShotFrame.)
++		// way and every blast is on its picture (zoomed or turned, not the map's) and on a level it shows; one off it, it follows
++		// the game's camera again till the shot is over, at once with "Smooth bullet camera" off, as the map does (GitHub #289:
++		// "3diso should respect smooth bullet camera"). (The shot camera, which shows a shot itself, keeps it: see isoShotFrame.)
++		// Meanwhile the game's camera is held too, by the engine's own switch for a shot not followed (Map::setFollowProjectile,
++		// as Alt held or a weapon's own rule has it): it doesn't move for the shot, so the map's overlay is drawn where the
++		// picture is (with "3DIso effects" off a strip of it was missing a moment), and the player's own scrolling moves the
++		// game's camera and the picture with it (it was frozen till the shot was over). The picture's own hold stays for what
++		// the game moves its camera for regardless (a melee or psi hit on a soldier, a chain's later blasts, a round's flight
++		// skipped), the player's scrolling carried along with it (Camera::takeScrolled: only the player's goes through
++		// scrollXY).
 +		{
-+			const Position offsetNow = map->getCamera()->getMapOffset();
++			Camera *gameCamera = map->getCamera();
++			const Position offsetNow = gameCamera->getMapOffset();
++			const Position scrolled = gameCamera->takeScrolled();
 +			const Projectile *round = map->getProjectile();
 +			// (and while one it took down falls: the game puts its camera back from the blast only after the fall, see
 +			// ProjectileFlyBState; let go before, the picture glided to the blast and back)
@@ -46994,15 +47027,42 @@ index 000000000..971f4afb5
 +				_isoHold.offset[0] = _isoCalmSet ? _isoCalm[0] : offsetNow.x;
 +				_isoHold.offset[1] = _isoCalmSet ? _isoCalm[1] : offsetNow.y;
 +			}
++			else if (_isoHold.on)
++			{
++				_isoHold.offset[0] += scrolled.x;
++				_isoHold.offset[1] += scrolled.y;
++			}
 +			if (shotUnderWay) _isoHold.last = ticks;
 +			else if (_isoHold.on && ticks - _isoHold.last > IsoHoldGap) _isoHold.on = false;
 +			if (_isoHold.on && !_isoHold.released && _isoShot.phase != 1 && _isoShot.phase != 2)
 +			{
-+				// (where a round lands, and where it is if it's seen flying; every blast, those still to come too)
++				// (where a round lands, and where it is if it's seen flying; every blast, those still to come too; where it lands and
++				// every blast on a level the picture shows: on another the game's camera goes there, to its level)
++				const int viewLevel = gameCamera->getViewLevel();
++				const int lowLevel = gameCamera->getShowSingleLayer() ? viewLevel : 0;
++				const int highLevel = gameCamera->getShowSingleLayer() || !gameCamera->getShowAllLayers() ? viewLevel : _save->getMapSizeZ() - 1;
++				const auto onShownLevel = [lowLevel, highLevel](const Position &voxel) { const int level = voxel.z / Position::TileZ; return level >= lowLevel && level <= highLevel; };
 +				bool shown = cameraShown && _isoShownSet;
-+				if (shown && round) shown = isoPictureShows(round->getPosition(100000)) && (!map->isProjectileInFOV() || isoPictureShows(round->getPosition()));
-+				for (const Explosion *blast : *map->getExplosions()) shown = shown && isoPictureShows(blast->getPosition());
++				if (shown && round)
++				{
++					const Position landing = round->getPosition(100000);
++					shown = isoPictureShows(landing) && onShownLevel(landing) && (!map->isProjectileInFOV() || isoPictureShows(round->getPosition()));
++				}
++				for (const Explosion *blast : *map->getExplosions()) shown = shown && isoPictureShows(blast->getPosition()) && onShownLevel(blast->getPosition());
 +				_isoHold.released = !shown;
++			}
++			// (the game's camera held with the picture: not with the shot camera, which follows a shot itself; given back when the
++			// hold ends or lets go, unless the game had turned it off itself)
++			const bool holdGameCamera = _isoHold.on && !_isoHold.released && cameraShown && !Options::fpsIsoShotCamera;
++			if (holdGameCamera && map->getFollowProjectile())
++			{
++				map->setFollowProjectile(false);
++				_isoFollowHeld = true;
++			}
++			else if (!holdGameCamera && _isoFollowHeld)
++			{
++				map->setFollowProjectile(true);
++				_isoFollowHeld = false;
 +			}
 +			if (!_isoHold.on)
 +			{
@@ -48205,10 +48265,10 @@ index 000000000..971f4afb5
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..ef3afcb35
+index 000000000..1cd943a4f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1836 @@
+@@ -0,0 +1,1837 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -49673,6 +49733,7 @@ index 000000000..ef3afcb35
 +		Uint32 last = 0;        // ...its last frame with a round or a blast
 +	} _isoHold;
 +	double _isoCalm[2] = { 0.0, 0.0 }; // the map's offset the last frame no shot was under way
++	bool _isoFollowHeld = false;       // the map's following of shots turned off by 3DIso, for a shot on its picture (see updateIsoView)
 +	double _isoDrawn[2] = { 0.0, 0.0 }; // the map's offset 3DIso's picture shows as last drawn (glide, shot camera, shake)
 +	bool _isoCalmSet = false;
 +	/// Is a point (voxels) on 3DIso's picture as last drawn, a margin in from its sides and above the HUD?

@@ -1462,6 +1462,7 @@ private:
 		Uint32 last = 0;        // ...its last frame with a round or a blast
 	} _isoHold;
 	double _isoCalm[2] = { 0.0, 0.0 }; // the map's offset the last frame no shot was under way
+	bool _isoFollowHeld = false;       // the map's following of shots turned off by 3DIso, for a shot on its picture (see updateIsoView)
 	double _isoDrawn[2] = { 0.0, 0.0 }; // the map's offset 3DIso's picture shows as last drawn (glide, shot camera, shake)
 	bool _isoCalmSet = false;
 	/// Is a point (voxels) on 3DIso's picture as last drawn, a margin in from its sides and above the HUD?

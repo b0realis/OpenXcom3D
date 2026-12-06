@@ -4164,6 +4164,7 @@ void FirstPersonMode::updateIsoView()
 		// renderer at display resolution. Existing views remain reusable on exit.
 		FirstPerson::setIsoFullColour(false);
 		if (_isoView) _isoView->setVisible(false);
+		if (_isoFollowHeld) { _state->_map->setFollowProjectile(true); _isoFollowHeld = false; } // (the map's own camera follows shots again)
 		_state->_map->setOverlayTarget(nullptr);
 		_state->_map->setSelectorTransform(nullptr);
 		_state->_map->setOverlayLeaves(false, false, false);
@@ -4316,11 +4317,20 @@ void FirstPersonMode::updateIsoView()
 		// melee or by psi, back to where the shot started after each round, a screen on as a round leaves the map's screen
 		// (after the round itself with OXCE's "Smooth bullet camera"). The map cuts there and back; 3DIso glided both ways.
 		// From a shot's first round to its last blast it stays on the map's offset from before the shot while every round's
-		// way and every blast is on its picture (zoomed or turned, not the map's); one off it, it follows the game's camera
-		// again till the shot is over, at once with "Smooth bullet camera" off, as the map does (GitHub #289: "3diso should
-		// respect smooth bullet camera"). (The shot camera, which shows a shot itself, keeps it: see isoShotFrame.)
+		// way and every blast is on its picture (zoomed or turned, not the map's) and on a level it shows; one off it, it follows
+		// the game's camera again till the shot is over, at once with "Smooth bullet camera" off, as the map does (GitHub #289:
+		// "3diso should respect smooth bullet camera"). (The shot camera, which shows a shot itself, keeps it: see isoShotFrame.)
+		// Meanwhile the game's camera is held too, by the engine's own switch for a shot not followed (Map::setFollowProjectile,
+		// as Alt held or a weapon's own rule has it): it doesn't move for the shot, so the map's overlay is drawn where the
+		// picture is (with "3DIso effects" off a strip of it was missing a moment), and the player's own scrolling moves the
+		// game's camera and the picture with it (it was frozen till the shot was over). The picture's own hold stays for what
+		// the game moves its camera for regardless (a melee or psi hit on a soldier, a chain's later blasts, a round's flight
+		// skipped), the player's scrolling carried along with it (Camera::takeScrolled: only the player's goes through
+		// scrollXY).
 		{
-			const Position offsetNow = map->getCamera()->getMapOffset();
+			Camera *gameCamera = map->getCamera();
+			const Position offsetNow = gameCamera->getMapOffset();
+			const Position scrolled = gameCamera->takeScrolled();
 			const Projectile *round = map->getProjectile();
 			// (and while one it took down falls: the game puts its camera back from the blast only after the fall, see
 			// ProjectileFlyBState; let go before, the picture glided to the blast and back)
@@ -4335,15 +4345,42 @@ void FirstPersonMode::updateIsoView()
 				_isoHold.offset[0] = _isoCalmSet ? _isoCalm[0] : offsetNow.x;
 				_isoHold.offset[1] = _isoCalmSet ? _isoCalm[1] : offsetNow.y;
 			}
+			else if (_isoHold.on)
+			{
+				_isoHold.offset[0] += scrolled.x;
+				_isoHold.offset[1] += scrolled.y;
+			}
 			if (shotUnderWay) _isoHold.last = ticks;
 			else if (_isoHold.on && ticks - _isoHold.last > IsoHoldGap) _isoHold.on = false;
 			if (_isoHold.on && !_isoHold.released && _isoShot.phase != 1 && _isoShot.phase != 2)
 			{
-				// (where a round lands, and where it is if it's seen flying; every blast, those still to come too)
+				// (where a round lands, and where it is if it's seen flying; every blast, those still to come too; where it lands and
+				// every blast on a level the picture shows: on another the game's camera goes there, to its level)
+				const int viewLevel = gameCamera->getViewLevel();
+				const int lowLevel = gameCamera->getShowSingleLayer() ? viewLevel : 0;
+				const int highLevel = gameCamera->getShowSingleLayer() || !gameCamera->getShowAllLayers() ? viewLevel : _save->getMapSizeZ() - 1;
+				const auto onShownLevel = [lowLevel, highLevel](const Position &voxel) { const int level = voxel.z / Position::TileZ; return level >= lowLevel && level <= highLevel; };
 				bool shown = cameraShown && _isoShownSet;
-				if (shown && round) shown = isoPictureShows(round->getPosition(100000)) && (!map->isProjectileInFOV() || isoPictureShows(round->getPosition()));
-				for (const Explosion *blast : *map->getExplosions()) shown = shown && isoPictureShows(blast->getPosition());
+				if (shown && round)
+				{
+					const Position landing = round->getPosition(100000);
+					shown = isoPictureShows(landing) && onShownLevel(landing) && (!map->isProjectileInFOV() || isoPictureShows(round->getPosition()));
+				}
+				for (const Explosion *blast : *map->getExplosions()) shown = shown && isoPictureShows(blast->getPosition()) && onShownLevel(blast->getPosition());
 				_isoHold.released = !shown;
+			}
+			// (the game's camera held with the picture: not with the shot camera, which follows a shot itself; given back when the
+			// hold ends or lets go, unless the game had turned it off itself)
+			const bool holdGameCamera = _isoHold.on && !_isoHold.released && cameraShown && !Options::fpsIsoShotCamera;
+			if (holdGameCamera && map->getFollowProjectile())
+			{
+				map->setFollowProjectile(false);
+				_isoFollowHeld = true;
+			}
+			else if (!holdGameCamera && _isoFollowHeld)
+			{
+				map->setFollowProjectile(true);
+				_isoFollowHeld = false;
 			}
 			if (!_isoHold.on)
 			{
