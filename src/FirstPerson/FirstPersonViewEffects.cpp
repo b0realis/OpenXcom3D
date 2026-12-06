@@ -1082,104 +1082,125 @@ void FirstPersonView::drawLightHalos()
 	const SDL_Color *palette = getPalette();
 	// Gather: each cell holds the share of its pixels that shine (0..1; a UFO's light, marked
 	// 3, counts three times). Nothing shining, nothing to do.
-	bool anyGlow = false;
-	for (int y = 0; y < height; ++y)
-	{
-		// Most rows have nothing shining in them: those are passed over eight pixels at a time.
-		const Uint8 *maskRow = &_glowMask[y * width];
-		bool rowShines = false;
-		for (int x = 0; x + 8 <= width && !rowShines; x += 8)
+	// (Band by band on all the view's threads: a band of hueCellSize rows is whole cells of both grids, so no two bands
+	// add into the same cell, and each cell's sum is made in the same order as on one thread.)
+	std::atomic<bool> anyGlow { false };
+	forEachBand(height, [&](int first, int end) {
+		bool bandGlows = false;
+		for (int y = first; y < end; ++y)
 		{
-			Uint64 eightPixels;
-			std::memcpy(&eightPixels, maskRow + x, 8);
-			rowShines = eightPixels != 0;
-		}
-		for (int x = width & ~7; x < width && !rowShines; ++x)
-		{
-			rowShines = maskRow[x] != 0;
-		}
-		if (!rowShines)
-		{
-			continue;
-		}
-		const float *depthRow = &_depthBuffer[y * width];
-		float *glowRow = &_glowBuffer[(y / cellSize) * gridWidth];
-		float *glowDepthRow = &_glowDepth[(y / cellSize) * gridWidth];
-		float *hueRow = &_glowHue[(y / hueCellSize) * hueWidth * 4];
-		const Uint8 *shownRow = getRaw(0, y);
-		for (int x = 0; x < width; ++x)
-		{
-			if (maskRow[x])
+			// Most rows have nothing shining in them: those are passed over eight pixels at a time.
+			const Uint8 *maskRow = &_glowMask[y * width];
+			bool rowShines = false;
+			for (int x = 0; x + 8 <= width && !rowShines; x += 8)
 			{
-				const float weight = maskRow[x] * (1.0f / (cellSize * cellSize));
-				glowRow[x / cellSize] += weight;
-				glowDepthRow[x / cellSize] += weight * std::min(depthRow[x], _maxDistance); // (something shining in the sky counts as far away)
-				const SDL_Color &shining = palette[shownRow[x]];
-				float *hue = &hueRow[(x / hueCellSize) * 4];
-				hue[0] += weight * shining.r; hue[1] += weight * shining.g; hue[2] += weight * shining.b; hue[3] += weight;
-				anyGlow = true;
+				Uint64 eightPixels;
+				std::memcpy(&eightPixels, maskRow + x, 8);
+				rowShines = eightPixels != 0;
+			}
+			for (int x = width & ~7; x < width && !rowShines; ++x)
+			{
+				rowShines = maskRow[x] != 0;
+			}
+			if (!rowShines)
+			{
+				continue;
+			}
+			const float *depthRow = &_depthBuffer[y * width];
+			float *glowRow = &_glowBuffer[(y / cellSize) * gridWidth];
+			float *glowDepthRow = &_glowDepth[(y / cellSize) * gridWidth];
+			float *hueRow = &_glowHue[(y / hueCellSize) * hueWidth * 4];
+			const Uint8 *shownRow = getRaw(0, y);
+			for (int x = 0; x < width; ++x)
+			{
+				if (maskRow[x])
+				{
+					const float weight = maskRow[x] * (1.0f / (cellSize * cellSize));
+					glowRow[x / cellSize] += weight;
+					glowDepthRow[x / cellSize] += weight * std::min(depthRow[x], _maxDistance); // (something shining in the sky counts as far away)
+					const SDL_Color &shining = palette[shownRow[x]];
+					float *hue = &hueRow[(x / hueCellSize) * 4];
+					hue[0] += weight * shining.r; hue[1] += weight * shining.g; hue[2] += weight * shining.b; hue[3] += weight;
+					bandGlows = true;
+				}
 			}
 		}
-	}
+		if (bandGlows) anyGlow = true;
+	}, hueCellSize * 2);
 	if (!anyGlow)
 	{
 		return;
 	}
 	// Blur: two passes of a box blur 7 cells wide, each across then down (through the scratch
-	// grid), which comes close to a gaussian; the glow's distance the same way.
+	// grid), which comes close to a gaussian; the glow's distance the same way. (Each across and each down in bands of
+	// the grid's rows on all the view's threads: a row reads the grid before and writes only its own.)
 	const int radius = 3;
 	for (int pass = 0; pass < 2; ++pass)
 	{
-		for (std::vector<float> *grid : { &_glowBuffer, &_glowDepth })
-		{
-			std::vector<float> &values = *grid, &scratch = grid == &_glowBuffer ? _glowScratch : _glowDepthScratch;
-			for (int y = 0; y < gridHeight; ++y)
+		forEachBand(gridHeight, [&](int first, int end) {
+			for (std::vector<float> *grid : { &_glowBuffer, &_glowDepth })
 			{
-				for (int x = 0; x < gridWidth; ++x)
+				const std::vector<float> &values = *grid;
+				std::vector<float> &scratch = grid == &_glowBuffer ? _glowScratch : _glowDepthScratch;
+				for (int y = first; y < end; ++y)
 				{
-					float sum = 0.0f;
-					for (int offset = -radius; offset <= radius; ++offset)
+					for (int x = 0; x < gridWidth; ++x)
 					{
-						sum += values[y * gridWidth + std::clamp(x + offset, 0, gridWidth - 1)];
+						float sum = 0.0f;
+						for (int offset = -radius; offset <= radius; ++offset)
+						{
+							sum += values[y * gridWidth + std::clamp(x + offset, 0, gridWidth - 1)];
+						}
+						scratch[y * gridWidth + x] = sum / (2 * radius + 1);
 					}
-					scratch[y * gridWidth + x] = sum / (2 * radius + 1);
 				}
 			}
-			for (int y = 0; y < gridHeight; ++y)
+		});
+		forEachBand(gridHeight, [&](int first, int end) {
+			for (std::vector<float> *grid : { &_glowBuffer, &_glowDepth })
 			{
-				for (int x = 0; x < gridWidth; ++x)
+				std::vector<float> &values = *grid;
+				const std::vector<float> &scratch = grid == &_glowBuffer ? _glowScratch : _glowDepthScratch;
+				for (int y = first; y < end; ++y)
 				{
-					float sum = 0.0f;
-					for (int offset = -radius; offset <= radius; ++offset)
+					for (int x = 0; x < gridWidth; ++x)
 					{
-						sum += scratch[std::clamp(y + offset, 0, gridHeight - 1) * gridWidth + x];
+						float sum = 0.0f;
+						for (int offset = -radius; offset <= radius; ++offset)
+						{
+							sum += scratch[std::clamp(y + offset, 0, gridHeight - 1) * gridWidth + x];
+						}
+						values[y * gridWidth + x] = sum / (2 * radius + 1);
 					}
-					values[y * gridWidth + x] = sum / (2 * radius + 1);
 				}
 			}
-		}
+		});
 	}
 	// The glow's colour, blurred the same way on its own grid (a box 5 cells wide, as far as the
 	// glow's spreads), each channel and the weight.
 	const int hueRadius = 2;
 	for (int pass = 0; pass < 2; ++pass)
 	{
-		for (int y = 0; y < hueHeight; ++y)
-			for (int x = 0; x < hueWidth; ++x)
-				for (int channel = 0; channel < 4; ++channel)
-				{
-					float sum = 0.0f;
-					for (int offset = -hueRadius; offset <= hueRadius; ++offset) sum += _glowHue[(y * hueWidth + std::clamp(x + offset, 0, hueWidth - 1)) * 4 + channel];
-					_glowHueScratch[(y * hueWidth + x) * 4 + channel] = sum;
-				}
-		for (int y = 0; y < hueHeight; ++y)
-			for (int x = 0; x < hueWidth; ++x)
-				for (int channel = 0; channel < 4; ++channel)
-				{
-					float sum = 0.0f;
-					for (int offset = -hueRadius; offset <= hueRadius; ++offset) sum += _glowHueScratch[(std::clamp(y + offset, 0, hueHeight - 1) * hueWidth + x) * 4 + channel];
-					_glowHue[(y * hueWidth + x) * 4 + channel] = sum;
-				}
+		forEachBand(hueHeight, [&](int first, int end) {
+			for (int y = first; y < end; ++y)
+				for (int x = 0; x < hueWidth; ++x)
+					for (int channel = 0; channel < 4; ++channel)
+					{
+						float sum = 0.0f;
+						for (int offset = -hueRadius; offset <= hueRadius; ++offset) sum += _glowHue[(y * hueWidth + std::clamp(x + offset, 0, hueWidth - 1)) * 4 + channel];
+						_glowHueScratch[(y * hueWidth + x) * 4 + channel] = sum;
+					}
+		});
+		forEachBand(hueHeight, [&](int first, int end) {
+			for (int y = first; y < end; ++y)
+				for (int x = 0; x < hueWidth; ++x)
+					for (int channel = 0; channel < 4; ++channel)
+					{
+						float sum = 0.0f;
+						for (int offset = -hueRadius; offset <= hueRadius; ++offset) sum += _glowHueScratch[(std::clamp(y + offset, 0, hueHeight - 1) * hueWidth + x) * 4 + channel];
+						_glowHue[(y * hueWidth + x) * 4 + channel] = sum;
+					}
+		});
 	}
 	// Each palette colour's luminance: which pixels are too dark to show their group's hue.
 	for (int index = 0; index < 256; ++index) _glowLuminance[index] = palette[index].r * 0.3f + palette[index].g * 0.59f + palette[index].b * 0.11f;

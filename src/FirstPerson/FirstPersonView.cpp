@@ -937,24 +937,27 @@ void FirstPersonView::draw()
 		const bool keyed = keys.size() == (size_t)mapWidth * mapHeight;
 		const bool noted = keyed && _isoMapSpritesNow && !(_isoExtras & IsoExtraSmoke); // (the overlay's order kept for the smoke drawn after it)
 		if (noted) _isoOverlayKeys.assign((size_t)getWidth() * getHeight(), 0u);
-		for (int y = 0; y < getHeight(); ++y)
-		{
-			const int row = (int)std::floor(isoMapY(y));
-			if (row < 0 || row >= mapHeight) continue;
-			const Uint8 *from = (const Uint8*)overlay->pixels + row * overlay->pitch;
-			Uint8 *to = getRaw(0, y);
-			for (int x = 0; x < getWidth(); ++x)
+		// (band by band on all the view's threads)
+		forEachBand(getHeight(), [&](int first, int end) {
+			for (int y = first; y < end; ++y)
 			{
-				const int column = mapColumn[x];
-				if (column < 0 || !from[column]) continue;
-				const size_t i = (size_t)y * getWidth() + x, mapIndex = (size_t)row * mapWidth + column;
-				if (!keyed || keys[mapIndex] > _isoKeys[i])
+				const int row = (int)std::floor(isoMapY(y));
+				if (row < 0 || row >= mapHeight) continue;
+				const Uint8 *from = (const Uint8*)overlay->pixels + row * overlay->pitch;
+				Uint8 *to = getRaw(0, y);
+				for (int x = 0; x < getWidth(); ++x)
 				{
-					to[x] = from[column]; // (only where the map draws it last)
-					if (noted) _isoOverlayKeys[i] = keys[mapIndex];
+					const int column = mapColumn[x];
+					if (column < 0 || !from[column]) continue;
+					const size_t i = (size_t)y * getWidth() + x, mapIndex = (size_t)row * mapWidth + column;
+					if (!keyed || keys[mapIndex] > _isoKeys[i])
+					{
+						to[x] = from[column]; // (only where the map draws it last)
+						if (noted) _isoOverlayKeys[i] = keys[mapIndex];
+					}
 				}
 			}
-		}
+		});
 	}
 	if (_iso && _isoMapSpritesNow && !(_isoExtras & IsoExtraSmoke) && _isoOverlay) drawIsoMapSmoke();
 	isoLap(3); // (the overlays laid in, the dissolve)
@@ -980,16 +983,19 @@ void FirstPersonView::draw()
 	}
 	if (_iso && (_isoExtras & IsoExtraTrueColour) && _isoFull.size() == (size_t)getWidth() * getHeight())
 	{
-		// (a pixel something was drawn over since the painter, a unit, the map's overlays, an effect, a marker: the palette's colour)
-		for (int y = 0; y < getHeight(); ++y)
-		{
-			const Uint8 *row = getRaw(0, y);
-			for (int x = 0; x < getWidth(); ++x)
+		// (a pixel something was drawn over since the painter, a unit, the map's overlays, an effect, a marker: the palette's
+		// colour; band by band on all the view's threads)
+		forEachBand(getHeight(), [&](int first, int end) {
+			for (int y = first; y < end; ++y)
 			{
-				const size_t at = (size_t)y * getWidth() + x;
-				if (_isoFull[at] && row[x] != _isoPainted[at]) _isoFull[at] = 0;
+				const Uint8 *row = getRaw(0, y);
+				for (int x = 0; x < getWidth(); ++x)
+				{
+					const size_t at = (size_t)y * getWidth() + x;
+					if (_isoFull[at] && row[x] != _isoPainted[at]) _isoFull[at] = 0;
+				}
 			}
-		}
+		});
 		// (finished: the screen's, until the next is; the next frame's go into the other, see isoFullColours)
 		_isoFullShown.swap(_isoFull);
 	}
@@ -1019,12 +1025,14 @@ void FirstPersonView::draw()
 void FirstPersonView::fillIsoBackground(Uint8 background)
 {
 	if (!background || _gpuPresenting == 1) return;
-	for (int y = 0; y < getHeight(); ++y)
-	{
-		Uint8 *row = getRaw(0, y);
-		for (int x = 0; x < getWidth(); ++x)
-			if (!row[x]) row[x] = background;
-	}
+	forEachBand(getHeight(), [&](int first, int end) {
+		for (int y = first; y < end; ++y)
+		{
+			Uint8 *row = getRaw(0, y);
+			for (int x = 0; x < getWidth(); ++x)
+				if (!row[x]) row[x] = background;
+		}
+	});
 }
 
 /**
@@ -1040,24 +1048,26 @@ void FirstPersonView::finishIsoTurnedColours()
 	if (!(_isoExtras & IsoExtraTrueColour) || _hasCardPicture || !_hasTrueColor) return;
 	const SDL_Color *palette = getPalette();
 	_isoFullShown.resize((size_t)getWidth() * getHeight(), 0u);
-	for (int y = 0; y < getHeight(); ++y)
-	{
-		const Uint8 *row = getRaw(0, y);
-		for (int x = 0; x < getWidth(); ++x)
+	forEachBand(getHeight(), [&](int first, int end) {
+		for (int y = first; y < end; ++y)
 		{
-			const size_t at = (size_t)y * getWidth() + x;
-			if (drawnOver(at)) continue;
-			const Uint32 full = _trueColor[at];
-			if (row[x] == _rayColors[at]) _isoFullShown[at] = full | 0xFF000000u;
-			else if (_hasLightShafts && _smokeVeil[at])
+			const Uint8 *row = getRaw(0, y);
+			for (int x = 0; x < getWidth(); ++x)
 			{
-				const SDL_Color &smoke = palette[row[x]], &ray = palette[_rayColors[at]];
-				const int red = (int)((full >> 16) & 255) - ray.r, green = (int)((full >> 8) & 255) - ray.g, blue = (int)(full & 255) - ray.b;
-				_isoFullShown[at] = 0xFF000000u | (Uint32)std::min(255, smoke.r + std::max(0, red)) << 16
-					| (Uint32)std::min(255, smoke.g + std::max(0, green)) << 8 | (Uint32)std::min(255, smoke.b + std::max(0, blue));
+				const size_t at = (size_t)y * getWidth() + x;
+				if (drawnOver(at)) continue;
+				const Uint32 full = _trueColor[at];
+				if (row[x] == _rayColors[at]) _isoFullShown[at] = full | 0xFF000000u;
+				else if (_hasLightShafts && _smokeVeil[at])
+				{
+					const SDL_Color &smoke = palette[row[x]], &ray = palette[_rayColors[at]];
+					const int red = (int)((full >> 16) & 255) - ray.r, green = (int)((full >> 8) & 255) - ray.g, blue = (int)(full & 255) - ray.b;
+					_isoFullShown[at] = 0xFF000000u | (Uint32)std::min(255, smoke.r + std::max(0, red)) << 16
+						| (Uint32)std::min(255, smoke.g + std::max(0, green)) << 8 | (Uint32)std::min(255, smoke.b + std::max(0, blue));
+				}
 			}
 		}
-	}
+	});
 }
 
 /**
@@ -1433,22 +1443,35 @@ void FirstPersonView::drawPass()
 	// their colour, while turned it was green (a player, GitHub issue #278). On the CPU and from the card alike; the original
 	// art has them already (see isoShaded), and the map's black stays black. Before the units: they keep their colours, as on
 	// the map.
-	if (_iso && _isoVoxelShare > 0.0f && _map && _map->getNightVisionColor())
-	{
-		const Uint8 group = (Uint8)((_map->getNightVisionColor() - 1) << 4);
-		for (int y = 0; y < getHeight(); ++y)
-		{
-			Uint8 *row = getRaw(0, y);
-			for (int x = 0; x < getWidth(); ++x)
-				if (row[x] && row[x] != 15) row[x] = group | (row[x] & 15);
-		}
-	}
+	const bool nightTint = _iso && _isoVoxelShare > 0.0f && _map && _map->getNightVisionColor();
+	const Uint8 nightGroup = nightTint ? (Uint8)((_map->getNightVisionColor() - 1) << 4) : 0;
 	// What's in the world: first the units are checked for hits and kills (for their flinches
 	// and the hitmarker), then everything is drawn over the terrain as sprites, dots and lines.
-	// (No unit is on the screen yet, for the see-through smoke.)
-	std::fill(_unitVeil.begin(), _unitVeil.end(), (Uint8)255);
-	std::fill(_smokeVeil.begin(), _smokeVeil.end(), (Uint8)0);
-	std::fill(_ownColours.begin(), _ownColours.end(), (Uint8)0);
+	// (No unit is on the screen yet, for the see-through smoke.) The tint and the veils cleared band by band on all the
+	// view's threads (a picture the display's size is millions of pixels).
+	const size_t width = getWidth(), pictureCells = width * getHeight();
+	struct Veil { std::vector<Uint8> *cells; Uint8 cleared; };
+	const Veil veils[3] = { { &_unitVeil, 255 }, { &_smokeVeil, 0 }, { &_ownColours, 0 } };
+	forEachBand(getHeight(), [&](int first, int end) {
+		if (nightTint)
+		{
+			for (int y = first; y < end; ++y)
+			{
+				Uint8 *row = getRaw(0, y);
+				for (size_t x = 0; x < width; ++x)
+					if (row[x] && row[x] != 15) row[x] = nightGroup | (row[x] & 15);
+			}
+		}
+		for (const Veil &veil : veils)
+		{
+			const size_t from = std::min(veil.cells->size(), first * width), to = std::min(veil.cells->size(), end * width);
+			std::fill(veil.cells->begin() + from, veil.cells->begin() + to, veil.cleared);
+		}
+	});
+	for (const Veil &veil : veils)
+	{
+		if (veil.cells->size() > pictureCells) std::fill(veil.cells->begin() + pictureCells, veil.cells->end(), veil.cleared); // (any beyond the picture)
+	}
 	_blendedCount = 0;
 	std::fill(&_pointerUnits[0][0], &_pointerUnits[0][0] + sizeof(_pointerUnits) / sizeof(_pointerUnits[0][0]), nullptr);
 	std::fill(&_pointerBodies[0][0], &_pointerBodies[0][0] + sizeof(_pointerBodies) / sizeof(_pointerBodies[0][0]), nullptr);

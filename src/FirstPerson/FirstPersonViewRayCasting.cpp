@@ -2582,6 +2582,45 @@ void FirstPersonView::runOnAllThreads(void (FirstPersonView::*job)())
 	_rayWorkers.open = false;
 }
 
+void FirstPersonView::forEachBand(int rows, const std::function<void(int, int)> &work, int bandRows)
+{
+	// (Below about a quarter of a megapixel the helpers' waking costs more than they save.)
+	const int SmallPicture = 1 << 18;
+	if (rows <= 0) return;
+	if ((size_t)rows * getWidth() < (size_t)SmallPicture || bandRows >= rows)
+	{
+		work(0, rows);
+		return;
+	}
+	_bandWork = &work;
+	_bandWorkRows = rows;
+	_bandWorkSize = std::max(1, bandRows);
+	runOnAllThreads(&FirstPersonView::bandWorkPieces);
+	_bandWork = nullptr;
+}
+
+void FirstPersonView::forEachBandOf(const Surface *view, int rows, const std::function<void(int, int)> &work, int bandRows)
+{
+	if (FirstPersonView *threads = const_cast<FirstPersonView *>(dynamic_cast<const FirstPersonView *>(view)))
+	{
+		threads->forEachBand(rows, work, bandRows);
+		return;
+	}
+	if (rows > 0) work(0, rows);
+}
+
+/**
+ * forEachBand's work on one thread: its bands, as the threads take them (see runOnAllThreads).
+ */
+void FirstPersonView::bandWorkPieces()
+{
+	const int bands = (_bandWorkRows + _bandWorkSize - 1) / _bandWorkSize;
+	for (int band = _rayWorkers.nextPiece++; band < bands; band = _rayWorkers.nextPiece++)
+	{
+		(*_bandWork)(band * _bandWorkSize, std::min(_bandWorkRows, (band + 1) * _bandWorkSize));
+	}
+}
+
 /**
  * What each of the view's helper threads does as long as the view lives: it sleeps until a job
  * is handed out, joins it while the round is open, does its share (pieces until none are

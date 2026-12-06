@@ -33,6 +33,7 @@
 #include <SDL.h>
 #include <memory>
 #include <string>
+#include <functional>
 #include <vector>
 #include "FirstPersonView.h"
 
@@ -185,6 +186,7 @@ public:
 		int keep = 0;        // 1: nothing is read back, the pictures stay on the card for drawEffects, which fills these buffers when it is done; 2: read back as ever, and kept for it too (its check against the CPU's passes)
 		Uint32 *isoResults = nullptr; // 3DIso (research), in place of results: a number a pixel, what its picture needs of them (see ISO_RESULTS in the shader)
 		bool deferRead = false;  // the card set to it, not waited for: the pictures are read back by finishRays (3DIso: its frame started before the CPU's map and HUD, see FirstPersonView::startCardFrame)
+		const std::function<void(int, const std::function<void(int, int)> &)> *bands = nullptr; // where given: work over the pictures' rows in bands on the view's threads (copying a deferred frame's pictures, see readPacked)
 	};
 	/// The frame's units and effects for the card: what the CPU's passes after the rays would draw, as primitives in
 	/// their drawing order (see FirstPersonViewGpuEffects.cpp, which records them, and EffectsSource, which draws them).

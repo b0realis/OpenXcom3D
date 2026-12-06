@@ -49,6 +49,7 @@
 #include "../Engine/Options.h"
 #include "../Engine/Screen.h"
 #include "../Engine/Surface.h"
+#include "FirstPersonView.h"
 #ifndef __NO_OPENGL
 #include <SDL_opengl.h>
 #endif
@@ -150,17 +151,20 @@ void flipFullColor(SDL_Surface *screen, SDL_Surface *display, int x, int y, int 
 	// (The screen's column for each of the picture's, worked out once.)
 	std::vector<int> columnOf(width);
 	for (int column = 0; column < width; ++column) columnOf[column] = std::min(screen->w - 1, column * screen->w / width);
-	for (int row = 0; row < height; ++row)
-	{
-		const Uint32 *from = (const Uint32 *)((const Uint8 *)screen->pixels + (size_t)std::min(screen->h - 1, row * screen->h / height) * screen->pitch);
-		Uint32 *to = (Uint32 *)((Uint8 *)display->pixels + (size_t)(y + row) * display->pitch) + x;
-		if (width == screen->w)
+	// (band by band on the threads of the 3D view shown with it, if there is one: a display's picture is millions of pixels)
+	FirstPersonView::forEachBandOf(viewToPresent, height, [&](int first, int end) {
+		for (int row = first; row < end; ++row)
 		{
-			std::copy(from, from + width, to);
-			continue;
+			const Uint32 *from = (const Uint32 *)((const Uint8 *)screen->pixels + (size_t)std::min(screen->h - 1, row * screen->h / height) * screen->pitch);
+			Uint32 *to = (Uint32 *)((Uint8 *)display->pixels + (size_t)(y + row) * display->pitch) + x;
+			if (width == screen->w)
+			{
+				std::copy(from, from + width, to);
+				continue;
+			}
+			for (int column = 0; column < width; ++column) to[column] = from[columnOf[column]];
 		}
-		for (int column = 0; column < width; ++column) to[column] = from[columnOf[column]];
-	}
+	});
 	if (SDL_MUSTLOCK(display)) SDL_UnlockSurface(display);
 }
 
@@ -215,17 +219,20 @@ void presentAtFlip(SDL_Surface *display, int x, int y, int width, int height)
 	{
 		return;
 	}
+	// (band by band on the view's threads)
 	if (bytes == 1)
 	{
-		for (int row = 0; row < height; ++row)
-		{
-			Uint8 *shown = (Uint8 *)display->pixels + (size_t)(y + row) * display->pitch + x;
-			const Uint8 *seen = view->getRaw(0, row);
-			for (int column = 0; column < width; ++column)
+		FirstPersonView::forEachBandOf(view, height, [&](int first, int end) {
+			for (int row = first; row < end; ++row)
 			{
-				if (!shown[column]) shown[column] = seen[column];
+				Uint8 *shown = (Uint8 *)display->pixels + (size_t)(y + row) * display->pitch + x;
+				const Uint8 *seen = view->getRaw(0, row);
+				for (int column = 0; column < width; ++column)
+				{
+					if (!shown[column]) shown[column] = seen[column];
+				}
 			}
-		}
+		});
 	}
 	else
 	{
@@ -241,19 +248,21 @@ void presentAtFlip(SDL_Surface *display, int x, int y, int width, int height)
 		// (The full colours are red, green, blue from the top byte down: most displays' own order; else each is moved to its place.)
 		const SDL_PixelFormat *format = display->format;
 		const bool sameOrder = format->Rshift == 16 && format->Gshift == 8 && format->Bshift == 0;
-		for (int row = 0; row < height; ++row)
-		{
-			Uint32 *shown = (Uint32 *)((Uint8 *)display->pixels + (size_t)(y + row) * display->pitch) + x;
-			const Uint8 *seen = view->getRaw(0, row);
-			const Uint32 *full = fullColors ? fullColors + (size_t)row * width : nullptr;
-			for (int column = 0; column < width; ++column)
+		FirstPersonView::forEachBandOf(view, height, [&](int first, int end) {
+			for (int row = first; row < end; ++row)
 			{
-				if ((shown[column] & colorBits) != key) continue;
-				const Uint32 fullColor = full ? full[column] : 0;
-				shown[column] = !fullColor ? colors[seen[column]] : sameOrder ? (fullColor & 0xFFFFFFu)
-					: ((fullColor >> 16) & 255u) << format->Rshift | ((fullColor >> 8) & 255u) << format->Gshift | (fullColor & 255u) << format->Bshift;
+				Uint32 *shown = (Uint32 *)((Uint8 *)display->pixels + (size_t)(y + row) * display->pitch) + x;
+				const Uint8 *seen = view->getRaw(0, row);
+				const Uint32 *full = fullColors ? fullColors + (size_t)row * width : nullptr;
+				for (int column = 0; column < width; ++column)
+				{
+					if ((shown[column] & colorBits) != key) continue;
+					const Uint32 fullColor = full ? full[column] : 0;
+					shown[column] = !fullColor ? colors[seen[column]] : sameOrder ? (fullColor & 0xFFFFFFu)
+						: ((fullColor >> 16) & 255u) << format->Rshift | ((fullColor >> 8) & 255u) << format->Gshift | (fullColor & 255u) << format->Bshift;
+				}
 			}
-		}
+		});
 	}
 	if (SDL_MUSTLOCK(display)) SDL_UnlockSurface(display);
 }

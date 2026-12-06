@@ -360,6 +360,16 @@ public:
 	bool startCardFrame();
 	/// A 3DIso frame started on the card (startCardFrame) and not drawn yet.
 	bool cardFramePending() const { return _cardStarted; }
+	/// Work over a picture's rows, in bands of rows on all the view's threads at once (see runOnAllThreads): `work(first,
+	/// end)` for each band [first, end), each taken by whichever thread is free; returns when all are done. The work may
+	/// write only its own band's rows. A small picture is done on this thread alone (waking the helpers costs more).
+	/// @param rows The picture's rows.
+	/// @param work What is done to a band.
+	/// @param bandRows The rows of a band (a multiple of anything the work keeps by rows, a grid's cell).
+	void forEachBand(int rows, const std::function<void(int, int)> &work, int bandRows = BandRows);
+	/// The same for a picture going with a view (see FirstPerson::presentView): on the view's threads if it is a 3D
+	/// view, else on this thread alone.
+	static void forEachBandOf(const Surface *view, int rows, const std::function<void(int, int)> &work, int bandRows = BandRows);
 	/// One frame on (see FirstPersonMode::blit): a 3DIso frame started on the card drawn now, with the camera it was started
 	/// with, its picture shown by the screen's next frame; what asked for a draw since still asks.
 	void finishCardFrame() { if (!_cardStarted) return; const bool asked = _redraw; draw(); _redraw = asked; }
@@ -1508,6 +1518,10 @@ private:
 	/// read the view's state, and write only what belongs to the pieces it took.
 	void runOnAllThreads(void (FirstPersonView::*job)());
 	void isoKeysBands(); // (isoKeysFromCard's work, on the view's threads)
+	void bandWorkPieces(); // (forEachBand's work, on the view's threads)
+	const std::function<void(int, int)> *_bandWork = nullptr; // (forEachBand's: the work, the picture's rows, a band's)
+	int _bandWorkRows = 0, _bandWorkSize = BandRows;
+	std::function<void(int, const std::function<void(int, int)> &)> _cardBands; // (forEachBand, for the card's copies: see FirstPersonGpu::Output::bands)
 	static void recolorCoveredJoints(VoxelModel &model, const MapData *mapData, const std::array<std::set<const MapData*>, 2> &nextParts); // (see findUfos: a hull's joints as the map shows them)
 	void gpuDropPendingRead(); // (a 3DIso frame started on the card, forgotten unread: see startCardFrame)
 	std::vector<Uint8> _isoKeysObjectSlot; // (isoKeysFromCard: each tile's object's slot, and the frame's constants for isoKeysBands)

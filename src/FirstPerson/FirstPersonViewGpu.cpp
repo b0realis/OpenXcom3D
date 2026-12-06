@@ -387,7 +387,10 @@ void FirstPersonViewGpuAccess::checkParts(FirstPersonGpu *gpu, const FirstPerson
 	line << "OpenXcom3D GPU: self-check" << (playing ? " while playing" : "") << ": " << cardPartNames(asked) << ", " << black * 100.0 << "% of the picture black where the plain one is lit";
 	if (black <= CardBlackMost)
 	{
-		if (!playing) Log(LOG_INFO) << line.str();
+		if (!playing)
+		{
+			Log(LOG_INFO) << line.str();
+		}
 		return;
 	}
 	// The parts left out one at a time, until the picture is right; then those left out before the last given back, each,
@@ -1004,6 +1007,12 @@ bool FirstPersonView::gpuCastAllRays()
 	FirstPersonGpu::Timing timing;
 	// (3DIso started ahead, see startCardFrame: the rays sent, their pictures read back by the draw after)
 	output.deferRead = _cardStart && isoFrame;
+	// (its pictures, when they are taken from the card, copied on all the view's threads: see FirstPersonGpu::readPacked)
+	if (output.deferRead)
+	{
+		if (!_cardBands) _cardBands = [this](int rows, const std::function<void(int, int)> &work) { forEachBand(rows, work); };
+		output.bands = &_cardBands;
+	}
 	// Each kind of frame the settings can ask for is drawn once before the first frame that is shown: with a coloured
 	// light, with light in the air, with both. A driver finishes a program the first time something is drawn with
 	// it (Apple's takes a second or more over each), and the game would stand still at the first shot, the first

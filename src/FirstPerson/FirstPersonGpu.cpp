@@ -1011,7 +1011,13 @@ struct FirstPersonGpu::State
 	// draw into its pictures, see readPendingAt; done and ok: read, and how that went)
 	struct PendingRead { bool on = false, done = false, ok = false, lost = false; Output output; int blockColumns = 0, blockRows = 0, pixelSize = 1, width = 0, height = 0; } pendingRead;
 	void readPending(Timing *timing);
-	void readPendingAt(int width, int height) { if (pendingRead.on && pendingRead.blockColumns == width && pendingRead.blockRows == height) readPending(nullptr); }
+	void readPendingAt(int width, int height) { if (pendingRead.on && !packed.on && pendingRead.blockColumns == width && pendingRead.blockRows == height) readPending(nullptr); }
+	// (such a frame's pictures copied on the card as soon as they are drawn, into pixel pack buffers, the CPU not waiting
+	// for it: readPending takes them from there. Its pictures may then be drawn over meanwhile. Off: as before, where the
+	// driver can't, or after a failure.)
+	struct PackedRead { Gl::UInt buffers[5] = {}; Gl::SizeiPtr sizes[5] = {}; bool on = false, off = false; } packed;
+	bool packPending(const Output &output, int columns, int rows);
+	bool readPacked(const Output &output, int columns, int rows, Timing *timing);
 
 	// The units and effects (see drawEffects): their program, their buffers (the primitives, the sprites' bytes, the
 	// bins) with a texture each, the see-through tables as a picture, and the pictures they are drawn into, by size.
@@ -1137,6 +1143,38 @@ Gl::Int FirstPersonGpu::State::location(const char *name)
 	return program->locations[name] = Gl::GetUniformLocation(program->id, name);
 }
 
+#if defined(__linux__) && !defined(__ANDROID__)
+namespace
+{
+/**
+ * Whether the card's driver builds our programs wrong: Mesa's driver for AMD's cards (radeonsi, the Steam Deck's among
+ * them) with its own shader compiler, ACO, in Mesa 26.1.0 to 26.1.2. A Deck on SteamOS's preview drew faces and water
+ * black and lost the reflections (GitHub issues #276, #282); the same programs built by Mesa's other compiler, LLVM
+ * (AMD_DEBUG=usellvm), drew right. The driver names its compiler in the card's name: "ACO", or "LLVM" and its version.
+ * (OPENXCOM3D_GPU_KEEP_ACO: never; OPENXCOM3D_GPU_FAKE_NAME: that name judged instead of the card's, for a test.)
+ * @param cardName The card's name, as GpuContext::name gives it (the driver's version after it).
+ * @return True for those.
+ */
+bool acoBuildsWrong(const std::string &cardName)
+{
+	if (getenv("OPENXCOM3D_GPU_KEEP_ACO"))
+	{
+		return false;
+	}
+	const char *const fake = getenv("OPENXCOM3D_GPU_FAKE_NAME");
+	const std::string name = fake && *fake ? fake : cardName;
+	const size_t mesa = name.find("Mesa ");
+	int major = 0, minor = 0, patch = 0;
+	if (name.find("(radeonsi, ") == std::string::npos || name.find(", ACO, ") == std::string::npos || mesa == std::string::npos
+		|| std::sscanf(name.c_str() + mesa + 5, "%d.%d.%d", &major, &minor, &patch) < 2)
+	{
+		return false;
+	}
+	return major == 26 && minor == 1 && patch <= 2;
+}
+}
+#endif
+
 /**
  * Opens the context and builds everything that lasts: the shader, the buffers and their textures.
  */
@@ -1154,6 +1192,39 @@ bool FirstPersonGpu::State::start(int device)
 			return false;
 		}
 	}
+#if defined(__linux__) && !defined(__ANDROID__)
+	// A driver that builds our programs wrong (see acoBuildsWrong): the card started again before anything is built on
+	// it, with Mesa's other compiler, LLVM, which the driver takes from AMD_DEBUG each time it opens the card (the
+	// player's own AMD_DEBUG kept, usellvm added; set here, on the renderer's thread, while the game's waits for it, see
+	// open). Where Mesa has no LLVM the card keeps ACO, and the self-check leaves out what it draws wrong (see CardCheck).
+	if (acoBuildsWrong(context.name()))
+	{
+		const std::string before = context.name();
+		const bool es = context.es();
+		const char *const own = getenv("AMD_DEBUG");
+		const std::string ownFlags = own ? own : "";
+		context.destroy();
+		setenv("AMD_DEBUG", (ownFlags.empty() ? std::string("usellvm") : ownFlags + ",usellvm").c_str(), 1);
+		std::string outcome = "started again with LLVM (AMD_DEBUG=usellvm)";
+		if (!context.create(device, es))
+		{
+			// (no card that way: as it was)
+			context.destroy();
+			if (own) setenv("AMD_DEBUG", ownFlags.c_str(), 1);
+			else unsetenv("AMD_DEBUG");
+			if (!context.create(device, es))
+			{
+				return false;
+			}
+			outcome = "it would not start with LLVM: ACO kept";
+		}
+		else if (context.name().find(", ACO, ") != std::string::npos)
+		{
+			outcome = "this Mesa has no LLVM: ACO kept";
+		}
+		Log(LOG_INFO) << "OpenXcom3D GPU: " << before << ": Mesa's ACO compiler builds the 3D view's programs wrong there (GitHub #276, #282): " << outcome;
+	}
+#endif
 	// (OPENXCOM3D_GPU_SOFTWARE: a software OpenGL will do, for tests on machines without a card.)
 	if (context.software() && !getenv("OPENXCOM3D_GPU_SOFTWARE"))
 	{
@@ -2071,10 +2142,17 @@ void FirstPersonGpu::State::drawOver(int pictures)
  * @param pixels Where to.
  * @param rowLength The memory's row length, in pixels.
  */
+namespace
+{
+/// The pictures' formats as they are read back, by kind (see readPicture): palette colours, depths, full colours, the
+/// check's results, 3DIso's results.
+const Gl::Enum ReadFormats[5] = { Gl::RED_INTEGER, Gl::RED, Gl::BGRA, Gl::RGBA_INTEGER, Gl::RED_INTEGER };
+const Gl::Enum ReadTypes[5] = { Gl::UNSIGNED_BYTE, Gl::FLOAT, Gl::UNSIGNED_INT_8_8_8_8_REV, Gl::UNSIGNED_INT, Gl::UNSIGNED_INT };
+}
+
 void FirstPersonGpu::State::readPicture(int attachment, int width, int height, int kind, void *pixels, int rowLength)
 {
-	static const Gl::Enum formats[5] = { Gl::RED_INTEGER, Gl::RED, Gl::BGRA, Gl::RGBA_INTEGER, Gl::RED_INTEGER };
-	static const Gl::Enum types[5] = { Gl::UNSIGNED_BYTE, Gl::FLOAT, Gl::UNSIGNED_INT_8_8_8_8_REV, Gl::UNSIGNED_INT, Gl::UNSIGNED_INT };
+	const Gl::Enum *const formats = ReadFormats, *const types = ReadTypes;
 	Gl::ReadBuffer(Gl::COLOR_ATTACHMENT0 + attachment);
 	bool direct = !context.es() || kind == 3;
 	if (!direct && (kind < 2 || kind == 4))
@@ -2455,6 +2533,14 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 			pendingRead.pixelSize = frame.pixelSize;
 			pendingRead.width = frame.width;
 			pendingRead.height = frame.height;
+			// (the frame's own errors first, as below; then its pictures copied into the pack buffers, see packPending)
+			const Gl::Enum drawError = Gl::GetError();
+			if (drawError != Gl::NoError)
+			{
+				Log(LOG_WARNING) << "OpenXcom3D GPU: OpenGL error " << std::hex << drawError;
+				return false;
+			}
+			packPending(output, blockColumns, blockRows);
 			Gl::Flush();
 		}
 		const Gl::Enum error = Gl::GetError();
@@ -4195,6 +4281,21 @@ void FirstPersonGpu::State::readPending(Timing *timing)
 	pendingRead.done = true;
 	pendingRead.ok = false;
 	pendingRead.lost = false;
+	if (packed.on)
+	{
+		// (copied into the pack buffers when it was drawn: taken from there; a failure there loses only this frame, which
+		// the CPU draws again, and the pack buffers aren't used again)
+		packed.on = false;
+		pendingRead.ok = readPacked(pendingRead.output, pendingRead.blockColumns, pendingRead.blockRows, timing);
+		if (!pendingRead.ok)
+		{
+			while (Gl::GetError() != Gl::NoError) { }
+			packed.off = true;
+			pendingRead.lost = true;
+			Log(LOG_WARNING) << "OpenXcom3D GPU: 3DIso's pictures could not be read through pack buffers: read as before from now on";
+		}
+		return;
+	}
 	const auto found = targets.find({ pendingRead.blockColumns, pendingRead.blockRows, 0 });
 	if (found == targets.end() || !found->second.framebuffer)
 	{
@@ -4203,6 +4304,120 @@ void FirstPersonGpu::State::readPending(Timing *timing)
 	}
 	Gl::BindFramebuffer(Gl::FRAMEBUFFER, found->second.framebuffer);
 	pendingRead.ok = readBack(pendingRead.output, pendingRead.blockColumns, pendingRead.blockRows, pendingRead.pixelSize, pendingRead.width, pendingRead.height, timing);
+}
+
+/**
+ * A frame cast with Output::deferRead (3DIso's, see FirstPersonView::startCardFrame): its pictures copied on the card into
+ * pixel pack buffers right after it has drawn them, the CPU not waiting for that; readPacked takes them from there when
+ * the frame is finished (some 50 MB a frame at 2560x1440, which a plain read copied while the game waited). Not where the
+ * driver can't map a buffer, on OpenGL ES (its reads may need converting, see readPicture), for a picture in blocks of
+ * pixels, or with the check's results (none of them 3DIso's).
+ * @return Whether they were copied so (else readPending reads them as before).
+ */
+bool FirstPersonGpu::State::packPending(const Output &output, int columns, int rows)
+{
+	static const bool unpacked = getenv("OPENXCOM3D_GPU_NO_PACK") != nullptr; // (read as before, to compare)
+	packed.on = false;
+	packed.off = packed.off || unpacked;
+	const bool blocks = pendingRead.pixelSize > 1 && !output.perRay;
+	if (packed.off || context.es() || !Gl::MapBufferRange || !Gl::UnmapBuffer || blocks || output.results || columns <= 0 || rows <= 0)
+	{
+		return false;
+	}
+	if (!packed.buffers[0]) Gl::GenBuffers(5, packed.buffers);
+	// (as readBack reads them: attachment, kind, bytes a pixel, wanted)
+	struct Picture { int attachment, kind, bytes; bool wanted; };
+	const Picture pictures[5] = { { 0, 0, 1, true }, { 1, 1, 4, true }, { 2, 0, 1, true }, { 4, 4, 4, output.isoResults != nullptr }, { 3, 2, 4, output.trueColor != nullptr } };
+	Gl::PixelStorei(Gl::PACK_ROW_LENGTH, 0);
+	for (int which = 0; which < 5; ++which)
+	{
+		if (!pictures[which].wanted) continue;
+		const Gl::SizeiPtr size = (Gl::SizeiPtr)columns * rows * pictures[which].bytes;
+		Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, packed.buffers[which]);
+		if (packed.sizes[which] != size)
+		{
+			Gl::BufferData(Gl::PIXEL_PACK_BUFFER, size, nullptr, Gl::STREAM_READ);
+			packed.sizes[which] = size;
+		}
+		Gl::ReadBuffer(Gl::COLOR_ATTACHMENT0 + pictures[which].attachment);
+		Gl::ReadPixels(0, 0, columns, rows, ReadFormats[pictures[which].kind], ReadTypes[pictures[which].kind], nullptr);
+	}
+	Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, 0);
+	if (Gl::GetError() != Gl::NoError)
+	{
+		while (Gl::GetError() != Gl::NoError) { }
+		packed.off = true;
+		Log(LOG_WARNING) << "OpenXcom3D GPU: 3DIso's pictures could not be copied into pack buffers: read as before";
+		return false;
+	}
+	packed.on = true;
+	return true;
+}
+
+/**
+ * packPending's pictures, taken from its buffers into the view's: all of them mapped into memory (the card waited for
+ * only where it hasn't finished them yet), then copied band by band on the view's threads where it gives them (see
+ * Output::bands), then given back.
+ * @return Whether all of them were read.
+ */
+bool FirstPersonGpu::State::readPacked(const Output &output, int columns, int rows, Timing *timing)
+{
+	const auto start = std::chrono::steady_clock::now();
+	struct Picture { Uint8 *pixels; int bytes; bool wanted; const Uint8 *mapped; };
+	Picture pictures[5] = { { output.color, 1, true, nullptr }, { (Uint8 *)output.depth, 4, true, nullptr }, { output.glow, 1, true, nullptr },
+		{ (Uint8 *)output.isoResults, 4, output.isoResults != nullptr, nullptr }, { (Uint8 *)output.trueColor, 4, output.trueColor != nullptr, nullptr } };
+	bool read = true;
+	for (Picture &picture : pictures)
+	{
+		if (!picture.wanted) continue;
+		const int which = (int)(&picture - pictures);
+		const size_t size = (size_t)columns * rows * picture.bytes;
+		if (packed.sizes[which] != (Gl::SizeiPtr)size || !picture.pixels)
+		{
+			read = false;
+			break;
+		}
+		Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, packed.buffers[which]);
+		picture.mapped = (const Uint8 *)Gl::MapBufferRange(Gl::PIXEL_PACK_BUFFER, 0, (Gl::SizeiPtr)size, Gl::MAP_READ_BIT);
+		if (!picture.mapped)
+		{
+			read = false;
+			break;
+		}
+	}
+	if (read)
+	{
+		const auto copy = [&](int first, int end) {
+			for (const Picture &picture : pictures)
+			{
+				if (!picture.mapped) continue;
+				const size_t rowBytes = (size_t)columns * picture.bytes;
+				// (the palette colours into the view's surface, row by row at its pitch; the rest as they are)
+				if (picture.pixels == output.color && output.colorPitch != columns)
+				{
+					for (int row = first; row < end; ++row) std::memcpy(output.color + (size_t)row * output.colorPitch, picture.mapped + (size_t)row * columns, columns);
+				}
+				else
+				{
+					std::memcpy(picture.pixels + (size_t)first * rowBytes, picture.mapped + (size_t)first * rowBytes, (size_t)(end - first) * rowBytes);
+				}
+			}
+		};
+		if (output.bands && *output.bands) (*output.bands)(rows, copy);
+		else copy(0, rows);
+	}
+	for (Picture &picture : pictures)
+	{
+		if (!picture.mapped) continue;
+		Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, packed.buffers[&picture - pictures]);
+		read = Gl::UnmapBuffer(Gl::PIXEL_PACK_BUFFER) != 0 && read;
+	}
+	Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, 0);
+	if (timing)
+	{
+		timing->read = millisecondsSince(start);
+	}
+	return read && Gl::GetError() == Gl::NoError;
 }
 
 bool FirstPersonGpu::finishRays(Timing *timing)
@@ -4232,6 +4447,7 @@ void FirstPersonGpu::dropPendingRead()
 {
 	State &state = *_state;
 	state.pendingRead.on = state.pendingRead.done = state.pendingRead.lost = false;
+	state.packed.on = false;
 }
 
 bool FirstPersonGpu::castRays(const Frame &frame, const Output &output, Timing *timing)

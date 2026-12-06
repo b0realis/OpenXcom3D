@@ -31438,10 +31438,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..b2d58cf14
+index 000000000..7db5e095d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,4432 @@
+@@ -0,0 +1,4648 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -32455,7 +32455,13 @@ index 000000000..b2d58cf14
 +	// draw into its pictures, see readPendingAt; done and ok: read, and how that went)
 +	struct PendingRead { bool on = false, done = false, ok = false, lost = false; Output output; int blockColumns = 0, blockRows = 0, pixelSize = 1, width = 0, height = 0; } pendingRead;
 +	void readPending(Timing *timing);
-+	void readPendingAt(int width, int height) { if (pendingRead.on && pendingRead.blockColumns == width && pendingRead.blockRows == height) readPending(nullptr); }
++	void readPendingAt(int width, int height) { if (pendingRead.on && !packed.on && pendingRead.blockColumns == width && pendingRead.blockRows == height) readPending(nullptr); }
++	// (such a frame's pictures copied on the card as soon as they are drawn, into pixel pack buffers, the CPU not waiting
++	// for it: readPending takes them from there. Its pictures may then be drawn over meanwhile. Off: as before, where the
++	// driver can't, or after a failure.)
++	struct PackedRead { Gl::UInt buffers[5] = {}; Gl::SizeiPtr sizes[5] = {}; bool on = false, off = false; } packed;
++	bool packPending(const Output &output, int columns, int rows);
++	bool readPacked(const Output &output, int columns, int rows, Timing *timing);
 +
 +	// The units and effects (see drawEffects): their program, their buffers (the primitives, the sprites' bytes, the
 +	// bins) with a texture each, the see-through tables as a picture, and the pictures they are drawn into, by size.
@@ -32581,6 +32587,38 @@ index 000000000..b2d58cf14
 +	return program->locations[name] = Gl::GetUniformLocation(program->id, name);
 +}
 +
++#if defined(__linux__) && !defined(__ANDROID__)
++namespace
++{
++/**
++ * Whether the card's driver builds our programs wrong: Mesa's driver for AMD's cards (radeonsi, the Steam Deck's among
++ * them) with its own shader compiler, ACO, in Mesa 26.1.0 to 26.1.2. A Deck on SteamOS's preview drew faces and water
++ * black and lost the reflections (GitHub issues #276, #282); the same programs built by Mesa's other compiler, LLVM
++ * (AMD_DEBUG=usellvm), drew right. The driver names its compiler in the card's name: "ACO", or "LLVM" and its version.
++ * (OPENXCOM3D_GPU_KEEP_ACO: never; OPENXCOM3D_GPU_FAKE_NAME: that name judged instead of the card's, for a test.)
++ * @param cardName The card's name, as GpuContext::name gives it (the driver's version after it).
++ * @return True for those.
++ */
++bool acoBuildsWrong(const std::string &cardName)
++{
++	if (getenv("OPENXCOM3D_GPU_KEEP_ACO"))
++	{
++		return false;
++	}
++	const char *const fake = getenv("OPENXCOM3D_GPU_FAKE_NAME");
++	const std::string name = fake && *fake ? fake : cardName;
++	const size_t mesa = name.find("Mesa ");
++	int major = 0, minor = 0, patch = 0;
++	if (name.find("(radeonsi, ") == std::string::npos || name.find(", ACO, ") == std::string::npos || mesa == std::string::npos
++		|| std::sscanf(name.c_str() + mesa + 5, "%d.%d.%d", &major, &minor, &patch) < 2)
++	{
++		return false;
++	}
++	return major == 26 && minor == 1 && patch <= 2;
++}
++}
++#endif
++
 +/**
 + * Opens the context and builds everything that lasts: the shader, the buffers and their textures.
 + */
@@ -32598,6 +32636,39 @@ index 000000000..b2d58cf14
 +			return false;
 +		}
 +	}
++#if defined(__linux__) && !defined(__ANDROID__)
++	// A driver that builds our programs wrong (see acoBuildsWrong): the card started again before anything is built on
++	// it, with Mesa's other compiler, LLVM, which the driver takes from AMD_DEBUG each time it opens the card (the
++	// player's own AMD_DEBUG kept, usellvm added; set here, on the renderer's thread, while the game's waits for it, see
++	// open). Where Mesa has no LLVM the card keeps ACO, and the self-check leaves out what it draws wrong (see CardCheck).
++	if (acoBuildsWrong(context.name()))
++	{
++		const std::string before = context.name();
++		const bool es = context.es();
++		const char *const own = getenv("AMD_DEBUG");
++		const std::string ownFlags = own ? own : "";
++		context.destroy();
++		setenv("AMD_DEBUG", (ownFlags.empty() ? std::string("usellvm") : ownFlags + ",usellvm").c_str(), 1);
++		std::string outcome = "started again with LLVM (AMD_DEBUG=usellvm)";
++		if (!context.create(device, es))
++		{
++			// (no card that way: as it was)
++			context.destroy();
++			if (own) setenv("AMD_DEBUG", ownFlags.c_str(), 1);
++			else unsetenv("AMD_DEBUG");
++			if (!context.create(device, es))
++			{
++				return false;
++			}
++			outcome = "it would not start with LLVM: ACO kept";
++		}
++		else if (context.name().find(", ACO, ") != std::string::npos)
++		{
++			outcome = "this Mesa has no LLVM: ACO kept";
++		}
++		Log(LOG_INFO) << "OpenXcom3D GPU: " << before << ": Mesa's ACO compiler builds the 3D view's programs wrong there (GitHub #276, #282): " << outcome;
++	}
++#endif
 +	// (OPENXCOM3D_GPU_SOFTWARE: a software OpenGL will do, for tests on machines without a card.)
 +	if (context.software() && !getenv("OPENXCOM3D_GPU_SOFTWARE"))
 +	{
@@ -33515,10 +33586,17 @@ index 000000000..b2d58cf14
 + * @param pixels Where to.
 + * @param rowLength The memory's row length, in pixels.
 + */
++namespace
++{
++/// The pictures' formats as they are read back, by kind (see readPicture): palette colours, depths, full colours, the
++/// check's results, 3DIso's results.
++const Gl::Enum ReadFormats[5] = { Gl::RED_INTEGER, Gl::RED, Gl::BGRA, Gl::RGBA_INTEGER, Gl::RED_INTEGER };
++const Gl::Enum ReadTypes[5] = { Gl::UNSIGNED_BYTE, Gl::FLOAT, Gl::UNSIGNED_INT_8_8_8_8_REV, Gl::UNSIGNED_INT, Gl::UNSIGNED_INT };
++}
++
 +void FirstPersonGpu::State::readPicture(int attachment, int width, int height, int kind, void *pixels, int rowLength)
 +{
-+	static const Gl::Enum formats[5] = { Gl::RED_INTEGER, Gl::RED, Gl::BGRA, Gl::RGBA_INTEGER, Gl::RED_INTEGER };
-+	static const Gl::Enum types[5] = { Gl::UNSIGNED_BYTE, Gl::FLOAT, Gl::UNSIGNED_INT_8_8_8_8_REV, Gl::UNSIGNED_INT, Gl::UNSIGNED_INT };
++	const Gl::Enum *const formats = ReadFormats, *const types = ReadTypes;
 +	Gl::ReadBuffer(Gl::COLOR_ATTACHMENT0 + attachment);
 +	bool direct = !context.es() || kind == 3;
 +	if (!direct && (kind < 2 || kind == 4))
@@ -33899,6 +33977,14 @@ index 000000000..b2d58cf14
 +			pendingRead.pixelSize = frame.pixelSize;
 +			pendingRead.width = frame.width;
 +			pendingRead.height = frame.height;
++			// (the frame's own errors first, as below; then its pictures copied into the pack buffers, see packPending)
++			const Gl::Enum drawError = Gl::GetError();
++			if (drawError != Gl::NoError)
++			{
++				Log(LOG_WARNING) << "OpenXcom3D GPU: OpenGL error " << std::hex << drawError;
++				return false;
++			}
++			packPending(output, blockColumns, blockRows);
 +			Gl::Flush();
 +		}
 +		const Gl::Enum error = Gl::GetError();
@@ -35639,6 +35725,21 @@ index 000000000..b2d58cf14
 +	pendingRead.done = true;
 +	pendingRead.ok = false;
 +	pendingRead.lost = false;
++	if (packed.on)
++	{
++		// (copied into the pack buffers when it was drawn: taken from there; a failure there loses only this frame, which
++		// the CPU draws again, and the pack buffers aren't used again)
++		packed.on = false;
++		pendingRead.ok = readPacked(pendingRead.output, pendingRead.blockColumns, pendingRead.blockRows, timing);
++		if (!pendingRead.ok)
++		{
++			while (Gl::GetError() != Gl::NoError) { }
++			packed.off = true;
++			pendingRead.lost = true;
++			Log(LOG_WARNING) << "OpenXcom3D GPU: 3DIso's pictures could not be read through pack buffers: read as before from now on";
++		}
++		return;
++	}
 +	const auto found = targets.find({ pendingRead.blockColumns, pendingRead.blockRows, 0 });
 +	if (found == targets.end() || !found->second.framebuffer)
 +	{
@@ -35647,6 +35748,120 @@ index 000000000..b2d58cf14
 +	}
 +	Gl::BindFramebuffer(Gl::FRAMEBUFFER, found->second.framebuffer);
 +	pendingRead.ok = readBack(pendingRead.output, pendingRead.blockColumns, pendingRead.blockRows, pendingRead.pixelSize, pendingRead.width, pendingRead.height, timing);
++}
++
++/**
++ * A frame cast with Output::deferRead (3DIso's, see FirstPersonView::startCardFrame): its pictures copied on the card into
++ * pixel pack buffers right after it has drawn them, the CPU not waiting for that; readPacked takes them from there when
++ * the frame is finished (some 50 MB a frame at 2560x1440, which a plain read copied while the game waited). Not where the
++ * driver can't map a buffer, on OpenGL ES (its reads may need converting, see readPicture), for a picture in blocks of
++ * pixels, or with the check's results (none of them 3DIso's).
++ * @return Whether they were copied so (else readPending reads them as before).
++ */
++bool FirstPersonGpu::State::packPending(const Output &output, int columns, int rows)
++{
++	static const bool unpacked = getenv("OPENXCOM3D_GPU_NO_PACK") != nullptr; // (read as before, to compare)
++	packed.on = false;
++	packed.off = packed.off || unpacked;
++	const bool blocks = pendingRead.pixelSize > 1 && !output.perRay;
++	if (packed.off || context.es() || !Gl::MapBufferRange || !Gl::UnmapBuffer || blocks || output.results || columns <= 0 || rows <= 0)
++	{
++		return false;
++	}
++	if (!packed.buffers[0]) Gl::GenBuffers(5, packed.buffers);
++	// (as readBack reads them: attachment, kind, bytes a pixel, wanted)
++	struct Picture { int attachment, kind, bytes; bool wanted; };
++	const Picture pictures[5] = { { 0, 0, 1, true }, { 1, 1, 4, true }, { 2, 0, 1, true }, { 4, 4, 4, output.isoResults != nullptr }, { 3, 2, 4, output.trueColor != nullptr } };
++	Gl::PixelStorei(Gl::PACK_ROW_LENGTH, 0);
++	for (int which = 0; which < 5; ++which)
++	{
++		if (!pictures[which].wanted) continue;
++		const Gl::SizeiPtr size = (Gl::SizeiPtr)columns * rows * pictures[which].bytes;
++		Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, packed.buffers[which]);
++		if (packed.sizes[which] != size)
++		{
++			Gl::BufferData(Gl::PIXEL_PACK_BUFFER, size, nullptr, Gl::STREAM_READ);
++			packed.sizes[which] = size;
++		}
++		Gl::ReadBuffer(Gl::COLOR_ATTACHMENT0 + pictures[which].attachment);
++		Gl::ReadPixels(0, 0, columns, rows, ReadFormats[pictures[which].kind], ReadTypes[pictures[which].kind], nullptr);
++	}
++	Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, 0);
++	if (Gl::GetError() != Gl::NoError)
++	{
++		while (Gl::GetError() != Gl::NoError) { }
++		packed.off = true;
++		Log(LOG_WARNING) << "OpenXcom3D GPU: 3DIso's pictures could not be copied into pack buffers: read as before";
++		return false;
++	}
++	packed.on = true;
++	return true;
++}
++
++/**
++ * packPending's pictures, taken from its buffers into the view's: all of them mapped into memory (the card waited for
++ * only where it hasn't finished them yet), then copied band by band on the view's threads where it gives them (see
++ * Output::bands), then given back.
++ * @return Whether all of them were read.
++ */
++bool FirstPersonGpu::State::readPacked(const Output &output, int columns, int rows, Timing *timing)
++{
++	const auto start = std::chrono::steady_clock::now();
++	struct Picture { Uint8 *pixels; int bytes; bool wanted; const Uint8 *mapped; };
++	Picture pictures[5] = { { output.color, 1, true, nullptr }, { (Uint8 *)output.depth, 4, true, nullptr }, { output.glow, 1, true, nullptr },
++		{ (Uint8 *)output.isoResults, 4, output.isoResults != nullptr, nullptr }, { (Uint8 *)output.trueColor, 4, output.trueColor != nullptr, nullptr } };
++	bool read = true;
++	for (Picture &picture : pictures)
++	{
++		if (!picture.wanted) continue;
++		const int which = (int)(&picture - pictures);
++		const size_t size = (size_t)columns * rows * picture.bytes;
++		if (packed.sizes[which] != (Gl::SizeiPtr)size || !picture.pixels)
++		{
++			read = false;
++			break;
++		}
++		Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, packed.buffers[which]);
++		picture.mapped = (const Uint8 *)Gl::MapBufferRange(Gl::PIXEL_PACK_BUFFER, 0, (Gl::SizeiPtr)size, Gl::MAP_READ_BIT);
++		if (!picture.mapped)
++		{
++			read = false;
++			break;
++		}
++	}
++	if (read)
++	{
++		const auto copy = [&](int first, int end) {
++			for (const Picture &picture : pictures)
++			{
++				if (!picture.mapped) continue;
++				const size_t rowBytes = (size_t)columns * picture.bytes;
++				// (the palette colours into the view's surface, row by row at its pitch; the rest as they are)
++				if (picture.pixels == output.color && output.colorPitch != columns)
++				{
++					for (int row = first; row < end; ++row) std::memcpy(output.color + (size_t)row * output.colorPitch, picture.mapped + (size_t)row * columns, columns);
++				}
++				else
++				{
++					std::memcpy(picture.pixels + (size_t)first * rowBytes, picture.mapped + (size_t)first * rowBytes, (size_t)(end - first) * rowBytes);
++				}
++			}
++		};
++		if (output.bands && *output.bands) (*output.bands)(rows, copy);
++		else copy(0, rows);
++	}
++	for (Picture &picture : pictures)
++	{
++		if (!picture.mapped) continue;
++		Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, packed.buffers[&picture - pictures]);
++		read = Gl::UnmapBuffer(Gl::PIXEL_PACK_BUFFER) != 0 && read;
++	}
++	Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, 0);
++	if (timing)
++	{
++		timing->read = millisecondsSince(start);
++	}
++	return read && Gl::GetError() == Gl::NoError;
 +}
 +
 +bool FirstPersonGpu::finishRays(Timing *timing)
@@ -35676,6 +35891,7 @@ index 000000000..b2d58cf14
 +{
 +	State &state = *_state;
 +	state.pendingRead.on = state.pendingRead.done = state.pendingRead.lost = false;
++	state.packed.on = false;
 +}
 +
 +bool FirstPersonGpu::castRays(const Frame &frame, const Output &output, Timing *timing)
@@ -35876,10 +36092,10 @@ index 000000000..b2d58cf14
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..dcffd85a4
+index 000000000..a1025e6c4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
-@@ -0,0 +1,376 @@
+@@ -0,0 +1,378 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -35915,6 +36131,7 @@ index 000000000..dcffd85a4
 +#include <SDL.h>
 +#include <memory>
 +#include <string>
++#include <functional>
 +#include <vector>
 +#include "FirstPersonView.h"
 +
@@ -36067,6 +36284,7 @@ index 000000000..dcffd85a4
 +		int keep = 0;        // 1: nothing is read back, the pictures stay on the card for drawEffects, which fills these buffers when it is done; 2: read back as ever, and kept for it too (its check against the CPU's passes)
 +		Uint32 *isoResults = nullptr; // 3DIso (research), in place of results: a number a pixel, what its picture needs of them (see ISO_RESULTS in the shader)
 +		bool deferRead = false;  // the card set to it, not waited for: the pictures are read back by finishRays (3DIso: its frame started before the CPU's map and HUD, see FirstPersonView::startCardFrame)
++		const std::function<void(int, const std::function<void(int, int)> &)> *bands = nullptr; // where given: work over the pictures' rows in bands on the view's threads (copying a deferred frame's pictures, see readPacked)
 +	};
 +	/// The frame's units and effects for the card: what the CPU's passes after the rays would draw, as primitives in
 +	/// their drawing order (see FirstPersonViewGpuEffects.cpp, which records them, and EffectsSource, which draws them).
@@ -36258,10 +36476,10 @@ index 000000000..dcffd85a4
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuGl.h b/src/FirstPerson/FirstPersonGpuGl.h
 new file mode 100644
-index 000000000..82e9da00f
+index 000000000..c0549df31
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuGl.h
-@@ -0,0 +1,206 @@
+@@ -0,0 +1,210 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -36322,7 +36540,7 @@ index 000000000..82e9da00f
 +const Enum RED = 0x1903, RED_INTEGER = 0x8D94, RGBA_INTEGER = 0x8D99, RGBA = 0x1908, RGBA8 = 0x8058, BGRA = 0x80E1, UNSIGNED_INT_8_8_8_8_REV = 0x8367;
 +const Enum UNSIGNED_BYTE = 0x1401, UNSIGNED_SHORT = 0x1403, UNSIGNED_INT = 0x1405, FLOAT = 0x1406;
 +const Enum ARRAY_BUFFER = 0x8892, STREAM_DRAW = 0x88E0, DYNAMIC_DRAW = 0x88E8;
-+const Enum PIXEL_PACK_BUFFER = 0x88EB, STREAM_READ = 0x88E1, READ_ONLY = 0x88B8;
++const Enum PIXEL_PACK_BUFFER = 0x88EB, STREAM_READ = 0x88E1, READ_ONLY = 0x88B8, MAP_READ_BIT = 0x0001;
 +const Enum FRAMEBUFFER = 0x8D40, COLOR_ATTACHMENT0 = 0x8CE0, FRAMEBUFFER_COMPLETE = 0x8CD5;
 +const Enum FRAGMENT_SHADER = 0x8B30, VERTEX_SHADER = 0x8B31, COMPILE_STATUS = 0x8B81, LINK_STATUS = 0x8B82, INFO_LOG_LENGTH = 0x8B84;
 +const Enum TRIANGLES = 0x0004, DEPTH_TEST = 0x0B71, BLEND = 0x0BE2, DITHER = 0x0BD0, SCISSOR_TEST = 0x0C11;
@@ -36413,12 +36631,16 @@ index 000000000..82e9da00f
 +// and an end (for OPENXCOM3D_GPU_STAGES, see FirstPersonGpu.cpp; OpenGL 3.3 has them, OpenGL ES with
 +// GL_EXT_disjoint_timer_query); and the call that tells a tile-based chip a picture's old contents aren't needed
 +// (OpenGL ES 3 and OpenGL 4.3 have it; for OPENXCOM3D_GPU_FORGET_TARGETS, see FirstPersonGpu.cpp, drawOver).
++// And the pictures read back through a buffer mapped into memory (3DIso's frame read back without waiting for the
++// card, see FirstPersonGpu.cpp, packPending; OpenGL 3.0 and OpenGL ES 3.0 have it).
 +#define GL_OPTIONAL_FUNCTIONS(X) \
 +	X(void, GenQueries, (Sizei count, UInt *queries)) \
 +	X(void, BeginQuery, (Enum target, UInt query)) \
 +	X(void, EndQuery, (Enum target)) \
 +	X(void, GetQueryObjectuiv, (UInt query, Enum name, UInt *value)) \
-+	X(void, InvalidateFramebuffer, (Enum target, Sizei count, const Enum *attachments))
++	X(void, InvalidateFramebuffer, (Enum target, Sizei count, const Enum *attachments)) \
++	X(void *, MapBufferRange, (Enum target, IntPtr offset, SizeiPtr length, UInt access)) \
++	X(Boolean, UnmapBuffer, (Enum target))
 +
 +// Each function as a pointer, filled in by GpuContext::loadFunctions: Gl::Finish(), Gl::BindBuffer(...).
 +#define GL_DECLARE(result, name, arguments) extern result (GL_CALL *name) arguments;
@@ -70276,10 +70498,10 @@ index 000000000..ef7f3eecf
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonPresent.cpp b/src/FirstPerson/FirstPersonPresent.cpp
 new file mode 100644
-index 000000000..864522b65
+index 000000000..b5ddd3d8f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonPresent.cpp
-@@ -0,0 +1,357 @@
+@@ -0,0 +1,366 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -70331,6 +70553,7 @@ index 000000000..864522b65
 +#include "../Engine/Options.h"
 +#include "../Engine/Screen.h"
 +#include "../Engine/Surface.h"
++#include "FirstPersonView.h"
 +#ifndef __NO_OPENGL
 +#include <SDL_opengl.h>
 +#endif
@@ -70432,17 +70655,20 @@ index 000000000..864522b65
 +	// (The screen's column for each of the picture's, worked out once.)
 +	std::vector<int> columnOf(width);
 +	for (int column = 0; column < width; ++column) columnOf[column] = std::min(screen->w - 1, column * screen->w / width);
-+	for (int row = 0; row < height; ++row)
-+	{
-+		const Uint32 *from = (const Uint32 *)((const Uint8 *)screen->pixels + (size_t)std::min(screen->h - 1, row * screen->h / height) * screen->pitch);
-+		Uint32 *to = (Uint32 *)((Uint8 *)display->pixels + (size_t)(y + row) * display->pitch) + x;
-+		if (width == screen->w)
++	// (band by band on the threads of the 3D view shown with it, if there is one: a display's picture is millions of pixels)
++	FirstPersonView::forEachBandOf(viewToPresent, height, [&](int first, int end) {
++		for (int row = first; row < end; ++row)
 +		{
-+			std::copy(from, from + width, to);
-+			continue;
++			const Uint32 *from = (const Uint32 *)((const Uint8 *)screen->pixels + (size_t)std::min(screen->h - 1, row * screen->h / height) * screen->pitch);
++			Uint32 *to = (Uint32 *)((Uint8 *)display->pixels + (size_t)(y + row) * display->pitch) + x;
++			if (width == screen->w)
++			{
++				std::copy(from, from + width, to);
++				continue;
++			}
++			for (int column = 0; column < width; ++column) to[column] = from[columnOf[column]];
 +		}
-+		for (int column = 0; column < width; ++column) to[column] = from[columnOf[column]];
-+	}
++	});
 +	if (SDL_MUSTLOCK(display)) SDL_UnlockSurface(display);
 +}
 +
@@ -70497,17 +70723,20 @@ index 000000000..864522b65
 +	{
 +		return;
 +	}
++	// (band by band on the view's threads)
 +	if (bytes == 1)
 +	{
-+		for (int row = 0; row < height; ++row)
-+		{
-+			Uint8 *shown = (Uint8 *)display->pixels + (size_t)(y + row) * display->pitch + x;
-+			const Uint8 *seen = view->getRaw(0, row);
-+			for (int column = 0; column < width; ++column)
++		FirstPersonView::forEachBandOf(view, height, [&](int first, int end) {
++			for (int row = first; row < end; ++row)
 +			{
-+				if (!shown[column]) shown[column] = seen[column];
++				Uint8 *shown = (Uint8 *)display->pixels + (size_t)(y + row) * display->pitch + x;
++				const Uint8 *seen = view->getRaw(0, row);
++				for (int column = 0; column < width; ++column)
++				{
++					if (!shown[column]) shown[column] = seen[column];
++				}
 +			}
-+		}
++		});
 +	}
 +	else
 +	{
@@ -70523,19 +70752,21 @@ index 000000000..864522b65
 +		// (The full colours are red, green, blue from the top byte down: most displays' own order; else each is moved to its place.)
 +		const SDL_PixelFormat *format = display->format;
 +		const bool sameOrder = format->Rshift == 16 && format->Gshift == 8 && format->Bshift == 0;
-+		for (int row = 0; row < height; ++row)
-+		{
-+			Uint32 *shown = (Uint32 *)((Uint8 *)display->pixels + (size_t)(y + row) * display->pitch) + x;
-+			const Uint8 *seen = view->getRaw(0, row);
-+			const Uint32 *full = fullColors ? fullColors + (size_t)row * width : nullptr;
-+			for (int column = 0; column < width; ++column)
++		FirstPersonView::forEachBandOf(view, height, [&](int first, int end) {
++			for (int row = first; row < end; ++row)
 +			{
-+				if ((shown[column] & colorBits) != key) continue;
-+				const Uint32 fullColor = full ? full[column] : 0;
-+				shown[column] = !fullColor ? colors[seen[column]] : sameOrder ? (fullColor & 0xFFFFFFu)
-+					: ((fullColor >> 16) & 255u) << format->Rshift | ((fullColor >> 8) & 255u) << format->Gshift | (fullColor & 255u) << format->Bshift;
++				Uint32 *shown = (Uint32 *)((Uint8 *)display->pixels + (size_t)(y + row) * display->pitch) + x;
++				const Uint8 *seen = view->getRaw(0, row);
++				const Uint32 *full = fullColors ? fullColors + (size_t)row * width : nullptr;
++				for (int column = 0; column < width; ++column)
++				{
++					if ((shown[column] & colorBits) != key) continue;
++					const Uint32 fullColor = full ? full[column] : 0;
++					shown[column] = !fullColor ? colors[seen[column]] : sameOrder ? (fullColor & 0xFFFFFFu)
++						: ((fullColor >> 16) & 255u) << format->Rshift | ((fullColor >> 8) & 255u) << format->Gshift | (fullColor & 255u) << format->Bshift;
++				}
 +			}
-+		}
++		});
 +	}
 +	if (SDL_MUSTLOCK(display)) SDL_UnlockSurface(display);
 +}
@@ -73523,10 +73754,10 @@ index 000000000..d43f8ffe8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..d760842cc
+index 000000000..36b7f754e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2240 @@
+@@ -0,0 +1,2263 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -74466,24 +74697,27 @@ index 000000000..d760842cc
 +		const bool keyed = keys.size() == (size_t)mapWidth * mapHeight;
 +		const bool noted = keyed && _isoMapSpritesNow && !(_isoExtras & IsoExtraSmoke); // (the overlay's order kept for the smoke drawn after it)
 +		if (noted) _isoOverlayKeys.assign((size_t)getWidth() * getHeight(), 0u);
-+		for (int y = 0; y < getHeight(); ++y)
-+		{
-+			const int row = (int)std::floor(isoMapY(y));
-+			if (row < 0 || row >= mapHeight) continue;
-+			const Uint8 *from = (const Uint8*)overlay->pixels + row * overlay->pitch;
-+			Uint8 *to = getRaw(0, y);
-+			for (int x = 0; x < getWidth(); ++x)
++		// (band by band on all the view's threads)
++		forEachBand(getHeight(), [&](int first, int end) {
++			for (int y = first; y < end; ++y)
 +			{
-+				const int column = mapColumn[x];
-+				if (column < 0 || !from[column]) continue;
-+				const size_t i = (size_t)y * getWidth() + x, mapIndex = (size_t)row * mapWidth + column;
-+				if (!keyed || keys[mapIndex] > _isoKeys[i])
++				const int row = (int)std::floor(isoMapY(y));
++				if (row < 0 || row >= mapHeight) continue;
++				const Uint8 *from = (const Uint8*)overlay->pixels + row * overlay->pitch;
++				Uint8 *to = getRaw(0, y);
++				for (int x = 0; x < getWidth(); ++x)
 +				{
-+					to[x] = from[column]; // (only where the map draws it last)
-+					if (noted) _isoOverlayKeys[i] = keys[mapIndex];
++					const int column = mapColumn[x];
++					if (column < 0 || !from[column]) continue;
++					const size_t i = (size_t)y * getWidth() + x, mapIndex = (size_t)row * mapWidth + column;
++					if (!keyed || keys[mapIndex] > _isoKeys[i])
++					{
++						to[x] = from[column]; // (only where the map draws it last)
++						if (noted) _isoOverlayKeys[i] = keys[mapIndex];
++					}
 +				}
 +			}
-+		}
++		});
 +	}
 +	if (_iso && _isoMapSpritesNow && !(_isoExtras & IsoExtraSmoke) && _isoOverlay) drawIsoMapSmoke();
 +	isoLap(3); // (the overlays laid in, the dissolve)
@@ -74509,16 +74743,19 @@ index 000000000..d760842cc
 +	}
 +	if (_iso && (_isoExtras & IsoExtraTrueColour) && _isoFull.size() == (size_t)getWidth() * getHeight())
 +	{
-+		// (a pixel something was drawn over since the painter, a unit, the map's overlays, an effect, a marker: the palette's colour)
-+		for (int y = 0; y < getHeight(); ++y)
-+		{
-+			const Uint8 *row = getRaw(0, y);
-+			for (int x = 0; x < getWidth(); ++x)
++		// (a pixel something was drawn over since the painter, a unit, the map's overlays, an effect, a marker: the palette's
++		// colour; band by band on all the view's threads)
++		forEachBand(getHeight(), [&](int first, int end) {
++			for (int y = first; y < end; ++y)
 +			{
-+				const size_t at = (size_t)y * getWidth() + x;
-+				if (_isoFull[at] && row[x] != _isoPainted[at]) _isoFull[at] = 0;
++				const Uint8 *row = getRaw(0, y);
++				for (int x = 0; x < getWidth(); ++x)
++				{
++					const size_t at = (size_t)y * getWidth() + x;
++					if (_isoFull[at] && row[x] != _isoPainted[at]) _isoFull[at] = 0;
++				}
 +			}
-+		}
++		});
 +		// (finished: the screen's, until the next is; the next frame's go into the other, see isoFullColours)
 +		_isoFullShown.swap(_isoFull);
 +	}
@@ -74548,12 +74785,14 @@ index 000000000..d760842cc
 +void FirstPersonView::fillIsoBackground(Uint8 background)
 +{
 +	if (!background || _gpuPresenting == 1) return;
-+	for (int y = 0; y < getHeight(); ++y)
-+	{
-+		Uint8 *row = getRaw(0, y);
-+		for (int x = 0; x < getWidth(); ++x)
-+			if (!row[x]) row[x] = background;
-+	}
++	forEachBand(getHeight(), [&](int first, int end) {
++		for (int y = first; y < end; ++y)
++		{
++			Uint8 *row = getRaw(0, y);
++			for (int x = 0; x < getWidth(); ++x)
++				if (!row[x]) row[x] = background;
++		}
++	});
 +}
 +
 +/**
@@ -74569,24 +74808,26 @@ index 000000000..d760842cc
 +	if (!(_isoExtras & IsoExtraTrueColour) || _hasCardPicture || !_hasTrueColor) return;
 +	const SDL_Color *palette = getPalette();
 +	_isoFullShown.resize((size_t)getWidth() * getHeight(), 0u);
-+	for (int y = 0; y < getHeight(); ++y)
-+	{
-+		const Uint8 *row = getRaw(0, y);
-+		for (int x = 0; x < getWidth(); ++x)
++	forEachBand(getHeight(), [&](int first, int end) {
++		for (int y = first; y < end; ++y)
 +		{
-+			const size_t at = (size_t)y * getWidth() + x;
-+			if (drawnOver(at)) continue;
-+			const Uint32 full = _trueColor[at];
-+			if (row[x] == _rayColors[at]) _isoFullShown[at] = full | 0xFF000000u;
-+			else if (_hasLightShafts && _smokeVeil[at])
++			const Uint8 *row = getRaw(0, y);
++			for (int x = 0; x < getWidth(); ++x)
 +			{
-+				const SDL_Color &smoke = palette[row[x]], &ray = palette[_rayColors[at]];
-+				const int red = (int)((full >> 16) & 255) - ray.r, green = (int)((full >> 8) & 255) - ray.g, blue = (int)(full & 255) - ray.b;
-+				_isoFullShown[at] = 0xFF000000u | (Uint32)std::min(255, smoke.r + std::max(0, red)) << 16
-+					| (Uint32)std::min(255, smoke.g + std::max(0, green)) << 8 | (Uint32)std::min(255, smoke.b + std::max(0, blue));
++				const size_t at = (size_t)y * getWidth() + x;
++				if (drawnOver(at)) continue;
++				const Uint32 full = _trueColor[at];
++				if (row[x] == _rayColors[at]) _isoFullShown[at] = full | 0xFF000000u;
++				else if (_hasLightShafts && _smokeVeil[at])
++				{
++					const SDL_Color &smoke = palette[row[x]], &ray = palette[_rayColors[at]];
++					const int red = (int)((full >> 16) & 255) - ray.r, green = (int)((full >> 8) & 255) - ray.g, blue = (int)(full & 255) - ray.b;
++					_isoFullShown[at] = 0xFF000000u | (Uint32)std::min(255, smoke.r + std::max(0, red)) << 16
++						| (Uint32)std::min(255, smoke.g + std::max(0, green)) << 8 | (Uint32)std::min(255, smoke.b + std::max(0, blue));
++				}
 +			}
 +		}
-+	}
++	});
 +}
 +
 +/**
@@ -74962,22 +75203,35 @@ index 000000000..d760842cc
 +	// their colour, while turned it was green (a player, GitHub issue #278). On the CPU and from the card alike; the original
 +	// art has them already (see isoShaded), and the map's black stays black. Before the units: they keep their colours, as on
 +	// the map.
-+	if (_iso && _isoVoxelShare > 0.0f && _map && _map->getNightVisionColor())
-+	{
-+		const Uint8 group = (Uint8)((_map->getNightVisionColor() - 1) << 4);
-+		for (int y = 0; y < getHeight(); ++y)
-+		{
-+			Uint8 *row = getRaw(0, y);
-+			for (int x = 0; x < getWidth(); ++x)
-+				if (row[x] && row[x] != 15) row[x] = group | (row[x] & 15);
-+		}
-+	}
++	const bool nightTint = _iso && _isoVoxelShare > 0.0f && _map && _map->getNightVisionColor();
++	const Uint8 nightGroup = nightTint ? (Uint8)((_map->getNightVisionColor() - 1) << 4) : 0;
 +	// What's in the world: first the units are checked for hits and kills (for their flinches
 +	// and the hitmarker), then everything is drawn over the terrain as sprites, dots and lines.
-+	// (No unit is on the screen yet, for the see-through smoke.)
-+	std::fill(_unitVeil.begin(), _unitVeil.end(), (Uint8)255);
-+	std::fill(_smokeVeil.begin(), _smokeVeil.end(), (Uint8)0);
-+	std::fill(_ownColours.begin(), _ownColours.end(), (Uint8)0);
++	// (No unit is on the screen yet, for the see-through smoke.) The tint and the veils cleared band by band on all the
++	// view's threads (a picture the display's size is millions of pixels).
++	const size_t width = getWidth(), pictureCells = width * getHeight();
++	struct Veil { std::vector<Uint8> *cells; Uint8 cleared; };
++	const Veil veils[3] = { { &_unitVeil, 255 }, { &_smokeVeil, 0 }, { &_ownColours, 0 } };
++	forEachBand(getHeight(), [&](int first, int end) {
++		if (nightTint)
++		{
++			for (int y = first; y < end; ++y)
++			{
++				Uint8 *row = getRaw(0, y);
++				for (size_t x = 0; x < width; ++x)
++					if (row[x] && row[x] != 15) row[x] = nightGroup | (row[x] & 15);
++			}
++		}
++		for (const Veil &veil : veils)
++		{
++			const size_t from = std::min(veil.cells->size(), first * width), to = std::min(veil.cells->size(), end * width);
++			std::fill(veil.cells->begin() + from, veil.cells->begin() + to, veil.cleared);
++		}
++	});
++	for (const Veil &veil : veils)
++	{
++		if (veil.cells->size() > pictureCells) std::fill(veil.cells->begin() + pictureCells, veil.cells->end(), veil.cleared); // (any beyond the picture)
++	}
 +	_blendedCount = 0;
 +	std::fill(&_pointerUnits[0][0], &_pointerUnits[0][0] + sizeof(_pointerUnits) / sizeof(_pointerUnits[0][0]), nullptr);
 +	std::fill(&_pointerBodies[0][0], &_pointerBodies[0][0] + sizeof(_pointerBodies) / sizeof(_pointerBodies[0][0]), nullptr);
@@ -75769,10 +76023,10 @@ index 000000000..d760842cc
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..3a7cacbd0
+index 000000000..1f86db695
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2341 @@
+@@ -0,0 +1,2355 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -76135,6 +76389,16 @@ index 000000000..3a7cacbd0
 +	bool startCardFrame();
 +	/// A 3DIso frame started on the card (startCardFrame) and not drawn yet.
 +	bool cardFramePending() const { return _cardStarted; }
++	/// Work over a picture's rows, in bands of rows on all the view's threads at once (see runOnAllThreads): `work(first,
++	/// end)` for each band [first, end), each taken by whichever thread is free; returns when all are done. The work may
++	/// write only its own band's rows. A small picture is done on this thread alone (waking the helpers costs more).
++	/// @param rows The picture's rows.
++	/// @param work What is done to a band.
++	/// @param bandRows The rows of a band (a multiple of anything the work keeps by rows, a grid's cell).
++	void forEachBand(int rows, const std::function<void(int, int)> &work, int bandRows = BandRows);
++	/// The same for a picture going with a view (see FirstPerson::presentView): on the view's threads if it is a 3D
++	/// view, else on this thread alone.
++	static void forEachBandOf(const Surface *view, int rows, const std::function<void(int, int)> &work, int bandRows = BandRows);
 +	/// One frame on (see FirstPersonMode::blit): a 3DIso frame started on the card drawn now, with the camera it was started
 +	/// with, its picture shown by the screen's next frame; what asked for a draw since still asks.
 +	void finishCardFrame() { if (!_cardStarted) return; const bool asked = _redraw; draw(); _redraw = asked; }
@@ -77283,6 +77547,10 @@ index 000000000..3a7cacbd0
 +	/// read the view's state, and write only what belongs to the pieces it took.
 +	void runOnAllThreads(void (FirstPersonView::*job)());
 +	void isoKeysBands(); // (isoKeysFromCard's work, on the view's threads)
++	void bandWorkPieces(); // (forEachBand's work, on the view's threads)
++	const std::function<void(int, int)> *_bandWork = nullptr; // (forEachBand's: the work, the picture's rows, a band's)
++	int _bandWorkRows = 0, _bandWorkSize = BandRows;
++	std::function<void(int, const std::function<void(int, int)> &)> _cardBands; // (forEachBand, for the card's copies: see FirstPersonGpu::Output::bands)
 +	static void recolorCoveredJoints(VoxelModel &model, const MapData *mapData, const std::array<std::set<const MapData*>, 2> &nextParts); // (see findUfos: a hull's joints as the map shows them)
 +	void gpuDropPendingRead(); // (a 3DIso frame started on the card, forgotten unread: see startCardFrame)
 +	std::vector<Uint8> _isoKeysObjectSlot; // (isoKeysFromCard: each tile's object's slot, and the frame's constants for isoKeysBands)
@@ -78116,10 +78384,10 @@ index 000000000..3a7cacbd0
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewEffects.cpp b/src/FirstPerson/FirstPersonViewEffects.cpp
 new file mode 100644
-index 000000000..23a4a26b4
+index 000000000..a84a6e00e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewEffects.cpp
-@@ -0,0 +1,1543 @@
+@@ -0,0 +1,1564 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -79204,104 +79472,125 @@ index 000000000..23a4a26b4
 +	const SDL_Color *palette = getPalette();
 +	// Gather: each cell holds the share of its pixels that shine (0..1; a UFO's light, marked
 +	// 3, counts three times). Nothing shining, nothing to do.
-+	bool anyGlow = false;
-+	for (int y = 0; y < height; ++y)
-+	{
-+		// Most rows have nothing shining in them: those are passed over eight pixels at a time.
-+		const Uint8 *maskRow = &_glowMask[y * width];
-+		bool rowShines = false;
-+		for (int x = 0; x + 8 <= width && !rowShines; x += 8)
++	// (Band by band on all the view's threads: a band of hueCellSize rows is whole cells of both grids, so no two bands
++	// add into the same cell, and each cell's sum is made in the same order as on one thread.)
++	std::atomic<bool> anyGlow { false };
++	forEachBand(height, [&](int first, int end) {
++		bool bandGlows = false;
++		for (int y = first; y < end; ++y)
 +		{
-+			Uint64 eightPixels;
-+			std::memcpy(&eightPixels, maskRow + x, 8);
-+			rowShines = eightPixels != 0;
-+		}
-+		for (int x = width & ~7; x < width && !rowShines; ++x)
-+		{
-+			rowShines = maskRow[x] != 0;
-+		}
-+		if (!rowShines)
-+		{
-+			continue;
-+		}
-+		const float *depthRow = &_depthBuffer[y * width];
-+		float *glowRow = &_glowBuffer[(y / cellSize) * gridWidth];
-+		float *glowDepthRow = &_glowDepth[(y / cellSize) * gridWidth];
-+		float *hueRow = &_glowHue[(y / hueCellSize) * hueWidth * 4];
-+		const Uint8 *shownRow = getRaw(0, y);
-+		for (int x = 0; x < width; ++x)
-+		{
-+			if (maskRow[x])
++			// Most rows have nothing shining in them: those are passed over eight pixels at a time.
++			const Uint8 *maskRow = &_glowMask[y * width];
++			bool rowShines = false;
++			for (int x = 0; x + 8 <= width && !rowShines; x += 8)
 +			{
-+				const float weight = maskRow[x] * (1.0f / (cellSize * cellSize));
-+				glowRow[x / cellSize] += weight;
-+				glowDepthRow[x / cellSize] += weight * std::min(depthRow[x], _maxDistance); // (something shining in the sky counts as far away)
-+				const SDL_Color &shining = palette[shownRow[x]];
-+				float *hue = &hueRow[(x / hueCellSize) * 4];
-+				hue[0] += weight * shining.r; hue[1] += weight * shining.g; hue[2] += weight * shining.b; hue[3] += weight;
-+				anyGlow = true;
++				Uint64 eightPixels;
++				std::memcpy(&eightPixels, maskRow + x, 8);
++				rowShines = eightPixels != 0;
++			}
++			for (int x = width & ~7; x < width && !rowShines; ++x)
++			{
++				rowShines = maskRow[x] != 0;
++			}
++			if (!rowShines)
++			{
++				continue;
++			}
++			const float *depthRow = &_depthBuffer[y * width];
++			float *glowRow = &_glowBuffer[(y / cellSize) * gridWidth];
++			float *glowDepthRow = &_glowDepth[(y / cellSize) * gridWidth];
++			float *hueRow = &_glowHue[(y / hueCellSize) * hueWidth * 4];
++			const Uint8 *shownRow = getRaw(0, y);
++			for (int x = 0; x < width; ++x)
++			{
++				if (maskRow[x])
++				{
++					const float weight = maskRow[x] * (1.0f / (cellSize * cellSize));
++					glowRow[x / cellSize] += weight;
++					glowDepthRow[x / cellSize] += weight * std::min(depthRow[x], _maxDistance); // (something shining in the sky counts as far away)
++					const SDL_Color &shining = palette[shownRow[x]];
++					float *hue = &hueRow[(x / hueCellSize) * 4];
++					hue[0] += weight * shining.r; hue[1] += weight * shining.g; hue[2] += weight * shining.b; hue[3] += weight;
++					bandGlows = true;
++				}
 +			}
 +		}
-+	}
++		if (bandGlows) anyGlow = true;
++	}, hueCellSize * 2);
 +	if (!anyGlow)
 +	{
 +		return;
 +	}
 +	// Blur: two passes of a box blur 7 cells wide, each across then down (through the scratch
-+	// grid), which comes close to a gaussian; the glow's distance the same way.
++	// grid), which comes close to a gaussian; the glow's distance the same way. (Each across and each down in bands of
++	// the grid's rows on all the view's threads: a row reads the grid before and writes only its own.)
 +	const int radius = 3;
 +	for (int pass = 0; pass < 2; ++pass)
 +	{
-+		for (std::vector<float> *grid : { &_glowBuffer, &_glowDepth })
-+		{
-+			std::vector<float> &values = *grid, &scratch = grid == &_glowBuffer ? _glowScratch : _glowDepthScratch;
-+			for (int y = 0; y < gridHeight; ++y)
++		forEachBand(gridHeight, [&](int first, int end) {
++			for (std::vector<float> *grid : { &_glowBuffer, &_glowDepth })
 +			{
-+				for (int x = 0; x < gridWidth; ++x)
++				const std::vector<float> &values = *grid;
++				std::vector<float> &scratch = grid == &_glowBuffer ? _glowScratch : _glowDepthScratch;
++				for (int y = first; y < end; ++y)
 +				{
-+					float sum = 0.0f;
-+					for (int offset = -radius; offset <= radius; ++offset)
++					for (int x = 0; x < gridWidth; ++x)
 +					{
-+						sum += values[y * gridWidth + std::clamp(x + offset, 0, gridWidth - 1)];
++						float sum = 0.0f;
++						for (int offset = -radius; offset <= radius; ++offset)
++						{
++							sum += values[y * gridWidth + std::clamp(x + offset, 0, gridWidth - 1)];
++						}
++						scratch[y * gridWidth + x] = sum / (2 * radius + 1);
 +					}
-+					scratch[y * gridWidth + x] = sum / (2 * radius + 1);
 +				}
 +			}
-+			for (int y = 0; y < gridHeight; ++y)
++		});
++		forEachBand(gridHeight, [&](int first, int end) {
++			for (std::vector<float> *grid : { &_glowBuffer, &_glowDepth })
 +			{
-+				for (int x = 0; x < gridWidth; ++x)
++				std::vector<float> &values = *grid;
++				const std::vector<float> &scratch = grid == &_glowBuffer ? _glowScratch : _glowDepthScratch;
++				for (int y = first; y < end; ++y)
 +				{
-+					float sum = 0.0f;
-+					for (int offset = -radius; offset <= radius; ++offset)
++					for (int x = 0; x < gridWidth; ++x)
 +					{
-+						sum += scratch[std::clamp(y + offset, 0, gridHeight - 1) * gridWidth + x];
++						float sum = 0.0f;
++						for (int offset = -radius; offset <= radius; ++offset)
++						{
++							sum += scratch[std::clamp(y + offset, 0, gridHeight - 1) * gridWidth + x];
++						}
++						values[y * gridWidth + x] = sum / (2 * radius + 1);
 +					}
-+					values[y * gridWidth + x] = sum / (2 * radius + 1);
 +				}
 +			}
-+		}
++		});
 +	}
 +	// The glow's colour, blurred the same way on its own grid (a box 5 cells wide, as far as the
 +	// glow's spreads), each channel and the weight.
 +	const int hueRadius = 2;
 +	for (int pass = 0; pass < 2; ++pass)
 +	{
-+		for (int y = 0; y < hueHeight; ++y)
-+			for (int x = 0; x < hueWidth; ++x)
-+				for (int channel = 0; channel < 4; ++channel)
-+				{
-+					float sum = 0.0f;
-+					for (int offset = -hueRadius; offset <= hueRadius; ++offset) sum += _glowHue[(y * hueWidth + std::clamp(x + offset, 0, hueWidth - 1)) * 4 + channel];
-+					_glowHueScratch[(y * hueWidth + x) * 4 + channel] = sum;
-+				}
-+		for (int y = 0; y < hueHeight; ++y)
-+			for (int x = 0; x < hueWidth; ++x)
-+				for (int channel = 0; channel < 4; ++channel)
-+				{
-+					float sum = 0.0f;
-+					for (int offset = -hueRadius; offset <= hueRadius; ++offset) sum += _glowHueScratch[(std::clamp(y + offset, 0, hueHeight - 1) * hueWidth + x) * 4 + channel];
-+					_glowHue[(y * hueWidth + x) * 4 + channel] = sum;
-+				}
++		forEachBand(hueHeight, [&](int first, int end) {
++			for (int y = first; y < end; ++y)
++				for (int x = 0; x < hueWidth; ++x)
++					for (int channel = 0; channel < 4; ++channel)
++					{
++						float sum = 0.0f;
++						for (int offset = -hueRadius; offset <= hueRadius; ++offset) sum += _glowHue[(y * hueWidth + std::clamp(x + offset, 0, hueWidth - 1)) * 4 + channel];
++						_glowHueScratch[(y * hueWidth + x) * 4 + channel] = sum;
++					}
++		});
++		forEachBand(hueHeight, [&](int first, int end) {
++			for (int y = first; y < end; ++y)
++				for (int x = 0; x < hueWidth; ++x)
++					for (int channel = 0; channel < 4; ++channel)
++					{
++						float sum = 0.0f;
++						for (int offset = -hueRadius; offset <= hueRadius; ++offset) sum += _glowHueScratch[(std::clamp(y + offset, 0, hueHeight - 1) * hueWidth + x) * 4 + channel];
++						_glowHue[(y * hueWidth + x) * 4 + channel] = sum;
++					}
++		});
 +	}
 +	// Each palette colour's luminance: which pixels are too dark to show their group's hue.
 +	for (int index = 0; index < 256; ++index) _glowLuminance[index] = palette[index].r * 0.3f + palette[index].g * 0.59f + palette[index].b * 0.11f;
@@ -80112,10 +80401,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..1d9927ea0
+index 000000000..aaefe45ea
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1418 @@
+@@ -0,0 +1,1427 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -80505,7 +80794,10 @@ index 000000000..1d9927ea0
 +	line << "OpenXcom3D GPU: self-check" << (playing ? " while playing" : "") << ": " << cardPartNames(asked) << ", " << black * 100.0 << "% of the picture black where the plain one is lit";
 +	if (black <= CardBlackMost)
 +	{
-+		if (!playing) Log(LOG_INFO) << line.str();
++		if (!playing)
++		{
++			Log(LOG_INFO) << line.str();
++		}
 +		return;
 +	}
 +	// The parts left out one at a time, until the picture is right; then those left out before the last given back, each,
@@ -81122,6 +81414,12 @@ index 000000000..1d9927ea0
 +	FirstPersonGpu::Timing timing;
 +	// (3DIso started ahead, see startCardFrame: the rays sent, their pictures read back by the draw after)
 +	output.deferRead = _cardStart && isoFrame;
++	// (its pictures, when they are taken from the card, copied on all the view's threads: see FirstPersonGpu::readPacked)
++	if (output.deferRead)
++	{
++		if (!_cardBands) _cardBands = [this](int rows, const std::function<void(int, int)> &work) { forEachBand(rows, work); };
++		output.bands = &_cardBands;
++	}
 +	// Each kind of frame the settings can ask for is drawn once before the first frame that is shown: with a coloured
 +	// light, with light in the air, with both. A driver finishes a program the first time something is drawn with
 +	// it (Apple's takes a second or more over each), and the game would stand still at the first shot, the first
@@ -82612,10 +82910,10 @@ index 000000000..595062669
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..6a096194f
+index 000000000..f1f004b07
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2640 @@
+@@ -0,0 +1,2679 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -85198,6 +85496,45 @@ index 000000000..6a096194f
 +	std::unique_lock<std::mutex> lock(_rayWorkers.mutex);
 +	_rayWorkers.finished.wait(lock, [this] { return _rayWorkers.busy == 0; });
 +	_rayWorkers.open = false;
++}
++
++void FirstPersonView::forEachBand(int rows, const std::function<void(int, int)> &work, int bandRows)
++{
++	// (Below about a quarter of a megapixel the helpers' waking costs more than they save.)
++	const int SmallPicture = 1 << 18;
++	if (rows <= 0) return;
++	if ((size_t)rows * getWidth() < (size_t)SmallPicture || bandRows >= rows)
++	{
++		work(0, rows);
++		return;
++	}
++	_bandWork = &work;
++	_bandWorkRows = rows;
++	_bandWorkSize = std::max(1, bandRows);
++	runOnAllThreads(&FirstPersonView::bandWorkPieces);
++	_bandWork = nullptr;
++}
++
++void FirstPersonView::forEachBandOf(const Surface *view, int rows, const std::function<void(int, int)> &work, int bandRows)
++{
++	if (FirstPersonView *threads = const_cast<FirstPersonView *>(dynamic_cast<const FirstPersonView *>(view)))
++	{
++		threads->forEachBand(rows, work, bandRows);
++		return;
++	}
++	if (rows > 0) work(0, rows);
++}
++
++/**
++ * forEachBand's work on one thread: its bands, as the threads take them (see runOnAllThreads).
++ */
++void FirstPersonView::bandWorkPieces()
++{
++	const int bands = (_bandWorkRows + _bandWorkSize - 1) / _bandWorkSize;
++	for (int band = _rayWorkers.nextPiece++; band < bands; band = _rayWorkers.nextPiece++)
++	{
++		(*_bandWork)(band * _bandWorkSize, std::min(_bandWorkRows, (band + 1) * _bandWorkSize));
++	}
 +}
 +
 +/**

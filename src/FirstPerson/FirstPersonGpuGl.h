@@ -58,7 +58,7 @@ const Enum R8UI = 0x8232, R16UI = 0x8234, R32I = 0x8235, R32F = 0x822E, RGBA32UI
 const Enum RED = 0x1903, RED_INTEGER = 0x8D94, RGBA_INTEGER = 0x8D99, RGBA = 0x1908, RGBA8 = 0x8058, BGRA = 0x80E1, UNSIGNED_INT_8_8_8_8_REV = 0x8367;
 const Enum UNSIGNED_BYTE = 0x1401, UNSIGNED_SHORT = 0x1403, UNSIGNED_INT = 0x1405, FLOAT = 0x1406;
 const Enum ARRAY_BUFFER = 0x8892, STREAM_DRAW = 0x88E0, DYNAMIC_DRAW = 0x88E8;
-const Enum PIXEL_PACK_BUFFER = 0x88EB, STREAM_READ = 0x88E1, READ_ONLY = 0x88B8;
+const Enum PIXEL_PACK_BUFFER = 0x88EB, STREAM_READ = 0x88E1, READ_ONLY = 0x88B8, MAP_READ_BIT = 0x0001;
 const Enum FRAMEBUFFER = 0x8D40, COLOR_ATTACHMENT0 = 0x8CE0, FRAMEBUFFER_COMPLETE = 0x8CD5;
 const Enum FRAGMENT_SHADER = 0x8B30, VERTEX_SHADER = 0x8B31, COMPILE_STATUS = 0x8B81, LINK_STATUS = 0x8B82, INFO_LOG_LENGTH = 0x8B84;
 const Enum TRIANGLES = 0x0004, DEPTH_TEST = 0x0B71, BLEND = 0x0BE2, DITHER = 0x0BD0, SCISSOR_TEST = 0x0C11;
@@ -149,12 +149,16 @@ const Enum DEPTH_ATTACHMENT = 0x8D00, DEPTH_COMPONENT = 0x1902, DEPTH_COMPONENT3
 // and an end (for OPENXCOM3D_GPU_STAGES, see FirstPersonGpu.cpp; OpenGL 3.3 has them, OpenGL ES with
 // GL_EXT_disjoint_timer_query); and the call that tells a tile-based chip a picture's old contents aren't needed
 // (OpenGL ES 3 and OpenGL 4.3 have it; for OPENXCOM3D_GPU_FORGET_TARGETS, see FirstPersonGpu.cpp, drawOver).
+// And the pictures read back through a buffer mapped into memory (3DIso's frame read back without waiting for the
+// card, see FirstPersonGpu.cpp, packPending; OpenGL 3.0 and OpenGL ES 3.0 have it).
 #define GL_OPTIONAL_FUNCTIONS(X) \
 	X(void, GenQueries, (Sizei count, UInt *queries)) \
 	X(void, BeginQuery, (Enum target, UInt query)) \
 	X(void, EndQuery, (Enum target)) \
 	X(void, GetQueryObjectuiv, (UInt query, Enum name, UInt *value)) \
-	X(void, InvalidateFramebuffer, (Enum target, Sizei count, const Enum *attachments))
+	X(void, InvalidateFramebuffer, (Enum target, Sizei count, const Enum *attachments)) \
+	X(void *, MapBufferRange, (Enum target, IntPtr offset, SizeiPtr length, UInt access)) \
+	X(Boolean, UnmapBuffer, (Enum target))
 
 // Each function as a pointer, filled in by GpuContext::loadFunctions: Gl::Finish(), Gl::BindBuffer(...).
 #define GL_DECLARE(result, name, arguments) extern result (GL_CALL *name) arguments;
