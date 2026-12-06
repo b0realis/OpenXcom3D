@@ -31468,10 +31468,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..5b33aa460
+index 000000000..ac82e8226
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,4655 @@
+@@ -0,0 +1,4695 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -31565,6 +31565,38 @@ index 000000000..5b33aa460
 +#undef GL_DEFINE
 +}
 +
++namespace
++{
++/// OPENXCOM3D_GPU_POISON (a test): the driver's own glTexImage2D, and the stand-in for it that fills a picture made without
++/// contents with a loud checkerboard of bytes first. A driver may hand a new picture out with whatever its memory held (AMD's
++/// on Linux), where others clear it (NVIDIA's): anything read before it is drawn then shows on any card.
++decltype(Gl::TexImage2D) realTexImage2D = nullptr;
++void GL_CALL poisonedTexImage2D(Gl::Enum target, Gl::Int level, Gl::Int internalFormat, Gl::Sizei width, Gl::Sizei height, Gl::Int border, Gl::Enum format,
++	Gl::Enum type, const void *pixels)
++{
++	if (pixels || width <= 0 || height <= 0)
++	{
++		realTexImage2D(target, level, internalFormat, width, height, border, format, type, pixels);
++		return;
++	}
++	const int channels = format == Gl::RGBA || format == Gl::RGBA_INTEGER || format == Gl::BGRA ? 4 : 1;
++	const int size = type == Gl::UNSIGNED_BYTE || type == Gl::UNSIGNED_INT_8_8_8_8_REV ? 1 : type == Gl::UNSIGNED_SHORT ? 2 : 4;
++	const size_t pixelBytes = (size_t)channels * size;
++	std::vector<Uint8> poison((size_t)width * height * pixelBytes);
++	for (Gl::Sizei y = 0; y < height; ++y)
++		for (Gl::Sizei x = 0; x < width; ++x)
++			std::fill_n(&poison[((size_t)y * width + x) * pixelBytes], pixelBytes, (Uint8)(((x / 2 + y / 2) & 1) ? 0xF0 : 0x2C));
++	Gl::Int alignment = 4, rowLength = 0;
++	Gl::GetIntegerv(Gl::UNPACK_ALIGNMENT, &alignment);
++	Gl::GetIntegerv(Gl::UNPACK_ROW_LENGTH, &rowLength);
++	Gl::PixelStorei(Gl::UNPACK_ALIGNMENT, 1);
++	Gl::PixelStorei(Gl::UNPACK_ROW_LENGTH, 0);
++	realTexImage2D(target, level, internalFormat, width, height, border, format, type, poison.data());
++	Gl::PixelStorei(Gl::UNPACK_ALIGNMENT, alignment);
++	Gl::PixelStorei(Gl::UNPACK_ROW_LENGTH, rowLength);
++}
++}
++
 +/**
 + * Looks every OpenGL function up in the context's driver.
 + * @return False if one is missing (the log says which).
@@ -31592,6 +31624,14 @@ index 000000000..5b33aa460
 +	GL_OPTIONAL_FUNCTIONS(GL_LOAD_OPTIONAL)
 +#undef GL_LOAD_OPTIONAL
 +#undef GL_FALLBACK
++	// (OPENXCOM3D_GPU_POISON: see poisonedTexImage2D)
++	static const bool poison = getenv("OPENXCOM3D_GPU_POISON") != nullptr;
++	if (poison && Gl::TexImage2D && Gl::TexImage2D != poisonedTexImage2D)
++	{
++		realTexImage2D = Gl::TexImage2D;
++		Gl::TexImage2D = poisonedTexImage2D;
++		Log(LOG_INFO) << "OpenXcom3D GPU: every picture made filled with a checkerboard first (OPENXCOM3D_GPU_POISON)";
++	}
 +	return all;
 +}
 +
@@ -35666,9 +35706,9 @@ index 000000000..5b33aa460
 + * The card getting ready begins: how much it will build (see openingProgress), for the settings it is opened for (the extras
 + * prebuild takes).
 + */
-+void FirstPersonGpu::beginProgress(int extras)
++void FirstPersonGpu::beginProgress(int extras, bool opening)
 +{
-+	int total = OpeningWeight;
++	int total = opening ? OpeningWeight : 0; // (the card opened too, or only its programs built: see FirstPersonView::gpuBuildPrograms)
 +	for (int mask = 0; mask <= 11; ++mask)
 +	{
 +		// (as prebuild goes through them)
@@ -36129,7 +36169,7 @@ index 000000000..5b33aa460
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..159d87d28
+index 000000000..4223d25d8
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
 @@ -0,0 +1,379 @@
@@ -36458,7 +36498,7 @@ index 000000000..159d87d28
 +	/// Opens it on the first graphics card that isn't a software one. Null where there is none.
 +	static std::unique_ptr<FirstPersonGpu> openAny();
 +	/// The card getting ready: begun, for the settings (prebuild's extras), and how far it has got (0 to 99; -1 nothing to tell).
-+	static void beginProgress(int extras);
++	static void beginProgress(int extras, bool opening = true);
 +	static int openingProgress();
 +	~FirstPersonGpu();
 +	/// The graphics card's name.
@@ -42676,10 +42716,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..4d5c1e994
+index 000000000..c82e54ba5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5583 @@
+@@ -0,0 +1,5619 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -45130,6 +45170,40 @@ index 000000000..4d5c1e994
 +}
 +
 +/**
++ * The card's programs built anew for the settings as they are now (see FirstPersonView::gpuProgramsStale): a setting they hang
++ * on changed in the battle's options or between battles (a player turned "Surface relief" back on in a battle: the game stood
++ * still for some 20 seconds with no word, the driver building the programs, slowly with Mesa's LLVM on a Steam Deck, at the
++ * first frame that needed them). They are built on the side now, the window answering the desktop meanwhile, and after a
++ * moment (PrepareAfterMs) the "PREPARING 3D" screen says so with the bar; built already (the settings back as they were),
++ * nothing shows.
++ */
++void FirstPersonMode::rebuildCardPrograms()
++{
++	const double PrepareAfterMs = 150.0;
++	std::atomic<bool> built { false };
++	std::thread builder([&built] {
++		FirstPersonView::gpuBuildPrograms();
++		built = true;
++	});
++	const auto began = std::chrono::steady_clock::now();
++	bool showing = false;
++	while (!built)
++	{
++		showing = showing || std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count() >= PrepareAfterMs;
++		if (showing) showPreparing(std::clamp(FirstPersonView::gpuBuildProgress(), 0, 99));
++		SDL_PumpEvents(); // (the window answering the desktop; the events left for the game)
++		SDL_Delay(showing ? 100 : 5);
++	}
++	builder.join();
++	if (showing)
++	{
++		showPreparing(100);
++		const int milliseconds = (int)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
++		Log(LOG_INFO) << "OpenXcom3D GPU: the programs for settings changed since built in " << milliseconds << " ms";
++	}
++}
++
++/**
 + * The first 3D frame's waiting, done where a battle begins (the owner: "Can we move shader loading the first time
 + * into battle load? (players are confused as game freezes for 2s upon first click on 3D icon in battlescape)"). With
 + * the setting "Renderer" on GPU the first frame of the 3D view in a battle is slow: the driver finishes each program
@@ -45474,7 +45548,9 @@ index 000000000..4d5c1e994
 +		}
 +	}
 +	// The 3D view's first frame drawn ahead while the map shows (setting "Renderer": GPU): its waiting is done where
-+	// the battle begins, not at the first click of the 3D button.
++	// the battle begins, not at the first click of the 3D button. And the card's programs for settings changed since they
++	// were built (in the battle's options, or between battles) built here, behind the screen that says so.
++	if (_game->isState(_state) && FirstPersonView::gpuProgramsStale()) rebuildCardPrograms();
 +	primeView(playerTurn ? selected : _lastPlayerUnit);
 +
 +	// What runs in both views: the top bar, the soldier card, the map camera, the music, aiming
@@ -48265,10 +48341,10 @@ index 000000000..4d5c1e994
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..1cd943a4f
+index 000000000..721e90fbd
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1837 @@
+@@ -0,0 +1,1840 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -48564,6 +48640,9 @@ index 000000000..1cd943a4f
 +	void primeView(BattleUnit *unit);
 +	/// Says on the screen that the 3D view is being prepared, before a wait where a battle begins.
 +	void showPreparing(int percent = -1);
++	/// The card's programs built anew for settings changed since (see FirstPersonView::gpuProgramsStale), behind the
++	/// "PREPARING 3D" screen when that takes a moment.
++	void rebuildCardPrograms();
 +	bool _primeAsked = false;              // the battle's first frame has had its chance to wait for the card (see primeView)
 +	bool _viewPrimed = false;              // the 3D view has drawn a frame on the card: nothing is left to wait for
 +	FirstPersonSounds *_sounds = nullptr;  // the sounds we make ourselves (hitmarker, heartbeat, near-miss whizz...)
@@ -76133,10 +76212,10 @@ index 000000000..7de547cca
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..3f345d0cd
+index 000000000..dd236e441
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2386 @@
+@@ -0,0 +1,2393 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -76529,6 +76608,13 @@ index 000000000..3f345d0cd
 +	/// While the battle's first frames are drawn ahead ("PREPARING 3D"): called after each kind of frame drawn ahead for the card, to show it.
 +	static void setPrimeProgress(std::function<void()> progress) { _primeProgress = std::move(progress); }
 +	static bool gpuOpening();
++	/// Whether settings the card's programs hang on ("Surface relief", "Reflections", ...) changed since they were built: a frame
++	/// with them would wait for the driver to build theirs (seconds; many with Mesa's LLVM on a Steam Deck).
++	static bool gpuProgramsStale();
++	/// Those programs built now, for the settings as they are (on the card's thread; the caller waits: see
++	/// FirstPersonMode::rebuildCardPrograms), and how far that has got: 0 to 100.
++	static void gpuBuildPrograms();
++	static int gpuBuildProgress();
 +	/// This frame's world in full colour, if the graphics card gave it: a 0x..RRGGBB number a pixel, and the palette colour each
 +	/// pixel had from its ray; a pixel of the finished picture that still has that colour may be shown in the full one,
 +	/// unless something was drawn over it (see drawnOver).
@@ -80542,10 +80628,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..a85f09543
+index 000000000..8cf99faaf
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1462 @@
+@@ -0,0 +1,1494 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -80621,6 +80707,7 @@ index 000000000..a85f09543
 +	std::unique_ptr<FirstPersonGpu> gpu;
 +	std::atomic<FirstPersonGpu*> ready { nullptr };
 +	std::atomic<bool> opened { false }; // (the opening is over, with a card or without)
++	std::atomic<int> builtExtras { -1 }; // (the settings its programs were built for, see programExtras; -1: not yet)
 +	std::thread opening;
 +	bool tried = false;
 +	~SharedGpu()
@@ -80628,6 +80715,15 @@ index 000000000..a85f09543
 +		if (opening.joinable()) opening.join();
 +	}
 +};
++
++/// The settings the card's programs hang on, as FirstPersonGpu::prebuild takes them: "Coloured lights", "Reflections" and
++/// "Light shafts" (with "True colour"), "Supersampling", "Surface relief", "Metallic surfaces", 3DIso.
++int programExtras()
++{
++	return (Options::fpsTrueColor && Options::fpsColoredLights ? 1 : 0) | (Options::fpsTrueColor && Options::fpsReflections ? 2 : 0) | (Options::fpsTrueColor && Options::fpsLightShafts ? 8 : 0)
++		| (Options::fpsSupersampling > 0 ? 4 : 0) | (Options::fpsSurfaceRelief > 0 ? 16 : 0) | (Options::fpsMetallic > 0 ? 128 : 0)
++		| (Options::fpsIso ? 256 : 0); // (3DIso's too, research)
++}
 +
 +SharedGpu &theSharedGpu()
 +{
@@ -80645,12 +80741,11 @@ index 000000000..a85f09543
 +		shared.opening = std::thread([&shared] {
 +			const char *device = getenv("OPENXCOM3D_GPU_DEVICE");
 +			// (The programs for "Coloured lights", "Reflections", "Light shafts" and "Surface relief", if those are on, before the card is called ready.)
-+			const int extras = (Options::fpsTrueColor && Options::fpsColoredLights ? 1 : 0) | (Options::fpsTrueColor && Options::fpsReflections ? 2 : 0) | (Options::fpsTrueColor && Options::fpsLightShafts ? 8 : 0)
-+				| (Options::fpsSupersampling > 0 ? 4 : 0) | (Options::fpsSurfaceRelief > 0 ? 16 : 0) | (Options::fpsMetallic > 0 ? 128 : 0)
-+				| (Options::fpsIso ? 256 : 0); // (3DIso's too, research)
++			const int extras = programExtras();
 +			FirstPersonGpu::beginProgress(extras); // (for "PREPARING 3D...": see FirstPersonView::gpuProgress)
 +			shared.gpu = device ? FirstPersonGpu::open(atoi(device)) : FirstPersonGpu::openAny();
 +			if (shared.gpu) shared.gpu->prebuild(extras);
++			shared.builtExtras = extras;
 +			shared.ready = shared.gpu.get();
 +			shared.opened = true;
 +		});
@@ -81343,6 +81438,29 @@ index 000000000..a85f09543
 +int FirstPersonView::gpuProgress()
 +{
 +	return Options::fpsRenderer != 1 ? -1 : sharedGpu(false) ? 100 : FirstPersonGpu::openingProgress();
++}
++
++bool FirstPersonView::gpuProgramsStale()
++{
++	SharedGpu &shared = theSharedGpu();
++	const int built = shared.builtExtras.load();
++	return Options::fpsRenderer == 1 && shared.ready.load() && built >= 0 && built != programExtras();
++}
++
++void FirstPersonView::gpuBuildPrograms()
++{
++	SharedGpu &shared = theSharedGpu();
++	FirstPersonGpu *gpu = shared.ready.load();
++	if (!gpu) return;
++	const int extras = programExtras();
++	FirstPersonGpu::beginProgress(extras, false);
++	gpu->prebuild(extras);
++	shared.builtExtras = extras;
++}
++
++int FirstPersonView::gpuBuildProgress()
++{
++	return FirstPersonGpu::openingProgress();
 +}
 +
 +bool FirstPersonView::gpuOpening()

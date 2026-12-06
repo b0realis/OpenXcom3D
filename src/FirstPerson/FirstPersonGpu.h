@@ -323,7 +323,7 @@ public:
 	/// Opens it on the first graphics card that isn't a software one. Null where there is none.
 	static std::unique_ptr<FirstPersonGpu> openAny();
 	/// The card getting ready: begun, for the settings (prebuild's extras), and how far it has got (0 to 99; -1 nothing to tell).
-	static void beginProgress(int extras);
+	static void beginProgress(int extras, bool opening = true);
 	static int openingProgress();
 	~FirstPersonGpu();
 	/// The graphics card's name.

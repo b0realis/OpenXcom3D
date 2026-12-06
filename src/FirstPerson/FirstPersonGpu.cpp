@@ -91,6 +91,38 @@ GL_OPTIONAL_FUNCTIONS(GL_DEFINE)
 #undef GL_DEFINE
 }
 
+namespace
+{
+/// OPENXCOM3D_GPU_POISON (a test): the driver's own glTexImage2D, and the stand-in for it that fills a picture made without
+/// contents with a loud checkerboard of bytes first. A driver may hand a new picture out with whatever its memory held (AMD's
+/// on Linux), where others clear it (NVIDIA's): anything read before it is drawn then shows on any card.
+decltype(Gl::TexImage2D) realTexImage2D = nullptr;
+void GL_CALL poisonedTexImage2D(Gl::Enum target, Gl::Int level, Gl::Int internalFormat, Gl::Sizei width, Gl::Sizei height, Gl::Int border, Gl::Enum format,
+	Gl::Enum type, const void *pixels)
+{
+	if (pixels || width <= 0 || height <= 0)
+	{
+		realTexImage2D(target, level, internalFormat, width, height, border, format, type, pixels);
+		return;
+	}
+	const int channels = format == Gl::RGBA || format == Gl::RGBA_INTEGER || format == Gl::BGRA ? 4 : 1;
+	const int size = type == Gl::UNSIGNED_BYTE || type == Gl::UNSIGNED_INT_8_8_8_8_REV ? 1 : type == Gl::UNSIGNED_SHORT ? 2 : 4;
+	const size_t pixelBytes = (size_t)channels * size;
+	std::vector<Uint8> poison((size_t)width * height * pixelBytes);
+	for (Gl::Sizei y = 0; y < height; ++y)
+		for (Gl::Sizei x = 0; x < width; ++x)
+			std::fill_n(&poison[((size_t)y * width + x) * pixelBytes], pixelBytes, (Uint8)(((x / 2 + y / 2) & 1) ? 0xF0 : 0x2C));
+	Gl::Int alignment = 4, rowLength = 0;
+	Gl::GetIntegerv(Gl::UNPACK_ALIGNMENT, &alignment);
+	Gl::GetIntegerv(Gl::UNPACK_ROW_LENGTH, &rowLength);
+	Gl::PixelStorei(Gl::UNPACK_ALIGNMENT, 1);
+	Gl::PixelStorei(Gl::UNPACK_ROW_LENGTH, 0);
+	realTexImage2D(target, level, internalFormat, width, height, border, format, type, poison.data());
+	Gl::PixelStorei(Gl::UNPACK_ALIGNMENT, alignment);
+	Gl::PixelStorei(Gl::UNPACK_ROW_LENGTH, rowLength);
+}
+}
+
 /**
  * Looks every OpenGL function up in the context's driver.
  * @return False if one is missing (the log says which).
@@ -118,6 +150,14 @@ bool GpuContext::loadFunctions()
 	GL_OPTIONAL_FUNCTIONS(GL_LOAD_OPTIONAL)
 #undef GL_LOAD_OPTIONAL
 #undef GL_FALLBACK
+	// (OPENXCOM3D_GPU_POISON: see poisonedTexImage2D)
+	static const bool poison = getenv("OPENXCOM3D_GPU_POISON") != nullptr;
+	if (poison && Gl::TexImage2D && Gl::TexImage2D != poisonedTexImage2D)
+	{
+		realTexImage2D = Gl::TexImage2D;
+		Gl::TexImage2D = poisonedTexImage2D;
+		Log(LOG_INFO) << "OpenXcom3D GPU: every picture made filled with a checkerboard first (OPENXCOM3D_GPU_POISON)";
+	}
 	return all;
 }
 
@@ -4192,9 +4232,9 @@ void FirstPersonGpu::prebuild(int extras)
  * The card getting ready begins: how much it will build (see openingProgress), for the settings it is opened for (the extras
  * prebuild takes).
  */
-void FirstPersonGpu::beginProgress(int extras)
+void FirstPersonGpu::beginProgress(int extras, bool opening)
 {
-	int total = OpeningWeight;
+	int total = opening ? OpeningWeight : 0; // (the card opened too, or only its programs built: see FirstPersonView::gpuBuildPrograms)
 	for (int mask = 0; mask <= 11; ++mask)
 	{
 		// (as prebuild goes through them)

@@ -1140,6 +1140,10 @@ What `FirstPersonView` draws:
 
 ## 11. Version history
 
+### 1.18 (not released)
+
+- **A graphics setting changed in a battle no longer stands the game still** (the Steam Deck player on GitHub issue #282: "when switching surface relief back on, it froze without the "loading" screen for maybe 20 seconds"): the card's programs for settings changed since they were built (*Surface relief*, *Reflections*, *Coloured lights*, *Light shafts*, *Supersampling*, *Metallic surfaces*, 3DIso; in a battle's options or between battles) are built as the battle goes on, behind the PREPARING 3D screen and its bar, the window answering meanwhile, instead of at the first frame that needs them with the game standing still and no word. Settings whose programs are built already show nothing. (`OPENXCOM3D_GPU_POISON=1`, a test: every picture the card makes is filled with a checkerboard first, so a picture read before it is drawn shows on any card, as a driver that leaves new memory as it was, AMD's on Linux, may show it.)
+
 ### 1.18-experimental (2026-12-06, a pre-release)
 
 - **The graphics card checks its own pictures** (a player's Steam Deck, GitHub issues #276 and #282: with *Renderer* GPU, first person turned to black faces and lines of sky after a few seconds, "fine with Surface relief off", and the water went black or lost its reflections): once a run the card's plain picture is checked against the CPU's, and the finer parts (*Surface relief*, *Reflections*, *Metallic surfaces*, *Light shafts*, *Coloured lights*) against it as each kind of frame is first drawn and every 20 seconds while playing; a part that turns lit pixels black is left out for the rest of the run and named in the log, a card whose plain picture is wrong gives the 3D view to the CPU (see *Renderer*). The same save draws right on NVIDIA, Intel (Mesa) and Mesa's software driver; the Deck's Mesa 26.1.2 predates fixes to the AMD shader compiler's loops and branches (Mesa 26.1.3 and 26.1.4). The program now also gives every value it may read a start (a relief at a floor's edge under a wall read a craft's mirror never looked into).

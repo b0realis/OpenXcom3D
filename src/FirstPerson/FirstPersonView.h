@@ -390,6 +390,13 @@ public:
 	/// While the battle's first frames are drawn ahead ("PREPARING 3D"): called after each kind of frame drawn ahead for the card, to show it.
 	static void setPrimeProgress(std::function<void()> progress) { _primeProgress = std::move(progress); }
 	static bool gpuOpening();
+	/// Whether settings the card's programs hang on ("Surface relief", "Reflections", ...) changed since they were built: a frame
+	/// with them would wait for the driver to build theirs (seconds; many with Mesa's LLVM on a Steam Deck).
+	static bool gpuProgramsStale();
+	/// Those programs built now, for the settings as they are (on the card's thread; the caller waits: see
+	/// FirstPersonMode::rebuildCardPrograms), and how far that has got: 0 to 100.
+	static void gpuBuildPrograms();
+	static int gpuBuildProgress();
 	/// This frame's world in full colour, if the graphics card gave it: a 0x..RRGGBB number a pixel, and the palette colour each
 	/// pixel had from its ray; a pixel of the finished picture that still has that colour may be shown in the full one,
 	/// unless something was drawn over it (see drawnOver).

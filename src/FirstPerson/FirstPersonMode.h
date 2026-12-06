@@ -293,6 +293,9 @@ private:
 	void primeView(BattleUnit *unit);
 	/// Says on the screen that the 3D view is being prepared, before a wait where a battle begins.
 	void showPreparing(int percent = -1);
+	/// The card's programs built anew for settings changed since (see FirstPersonView::gpuProgramsStale), behind the
+	/// "PREPARING 3D" screen when that takes a moment.
+	void rebuildCardPrograms();
 	bool _primeAsked = false;              // the battle's first frame has had its chance to wait for the card (see primeView)
 	bool _viewPrimed = false;              // the 3D view has drawn a frame on the card: nothing is left to wait for
 	FirstPersonSounds *_sounds = nullptr;  // the sounds we make ourselves (hitmarker, heartbeat, near-miss whizz...)

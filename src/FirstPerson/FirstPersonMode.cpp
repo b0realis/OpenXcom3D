@@ -2448,6 +2448,40 @@ void FirstPersonMode::showPreparing(int percent)
 }
 
 /**
+ * The card's programs built anew for the settings as they are now (see FirstPersonView::gpuProgramsStale): a setting they hang
+ * on changed in the battle's options or between battles (a player turned "Surface relief" back on in a battle: the game stood
+ * still for some 20 seconds with no word, the driver building the programs, slowly with Mesa's LLVM on a Steam Deck, at the
+ * first frame that needed them). They are built on the side now, the window answering the desktop meanwhile, and after a
+ * moment (PrepareAfterMs) the "PREPARING 3D" screen says so with the bar; built already (the settings back as they were),
+ * nothing shows.
+ */
+void FirstPersonMode::rebuildCardPrograms()
+{
+	const double PrepareAfterMs = 150.0;
+	std::atomic<bool> built { false };
+	std::thread builder([&built] {
+		FirstPersonView::gpuBuildPrograms();
+		built = true;
+	});
+	const auto began = std::chrono::steady_clock::now();
+	bool showing = false;
+	while (!built)
+	{
+		showing = showing || std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count() >= PrepareAfterMs;
+		if (showing) showPreparing(std::clamp(FirstPersonView::gpuBuildProgress(), 0, 99));
+		SDL_PumpEvents(); // (the window answering the desktop; the events left for the game)
+		SDL_Delay(showing ? 100 : 5);
+	}
+	builder.join();
+	if (showing)
+	{
+		showPreparing(100);
+		const int milliseconds = (int)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+		Log(LOG_INFO) << "OpenXcom3D GPU: the programs for settings changed since built in " << milliseconds << " ms";
+	}
+}
+
+/**
  * The first 3D frame's waiting, done where a battle begins (the owner: "Can we move shader loading the first time
  * into battle load? (players are confused as game freezes for 2s upon first click on 3D icon in battlescape)"). With
  * the setting "Renderer" on GPU the first frame of the 3D view in a battle is slow: the driver finishes each program
@@ -2792,7 +2826,9 @@ void FirstPersonMode::think()
 		}
 	}
 	// The 3D view's first frame drawn ahead while the map shows (setting "Renderer": GPU): its waiting is done where
-	// the battle begins, not at the first click of the 3D button.
+	// the battle begins, not at the first click of the 3D button. And the card's programs for settings changed since they
+	// were built (in the battle's options, or between battles) built here, behind the screen that says so.
+	if (_game->isState(_state) && FirstPersonView::gpuProgramsStale()) rebuildCardPrograms();
 	primeView(playerTurn ? selected : _lastPlayerUnit);
 
 	// What runs in both views: the top bar, the soldier card, the map camera, the music, aiming

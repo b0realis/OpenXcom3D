@@ -73,6 +73,7 @@ struct SharedGpu
 	std::unique_ptr<FirstPersonGpu> gpu;
 	std::atomic<FirstPersonGpu*> ready { nullptr };
 	std::atomic<bool> opened { false }; // (the opening is over, with a card or without)
+	std::atomic<int> builtExtras { -1 }; // (the settings its programs were built for, see programExtras; -1: not yet)
 	std::thread opening;
 	bool tried = false;
 	~SharedGpu()
@@ -80,6 +81,15 @@ struct SharedGpu
 		if (opening.joinable()) opening.join();
 	}
 };
+
+/// The settings the card's programs hang on, as FirstPersonGpu::prebuild takes them: "Coloured lights", "Reflections" and
+/// "Light shafts" (with "True colour"), "Supersampling", "Surface relief", "Metallic surfaces", 3DIso.
+int programExtras()
+{
+	return (Options::fpsTrueColor && Options::fpsColoredLights ? 1 : 0) | (Options::fpsTrueColor && Options::fpsReflections ? 2 : 0) | (Options::fpsTrueColor && Options::fpsLightShafts ? 8 : 0)
+		| (Options::fpsSupersampling > 0 ? 4 : 0) | (Options::fpsSurfaceRelief > 0 ? 16 : 0) | (Options::fpsMetallic > 0 ? 128 : 0)
+		| (Options::fpsIso ? 256 : 0); // (3DIso's too, research)
+}
 
 SharedGpu &theSharedGpu()
 {
@@ -97,12 +107,11 @@ FirstPersonGpu *sharedGpu(bool open, bool *opened = nullptr)
 		shared.opening = std::thread([&shared] {
 			const char *device = getenv("OPENXCOM3D_GPU_DEVICE");
 			// (The programs for "Coloured lights", "Reflections", "Light shafts" and "Surface relief", if those are on, before the card is called ready.)
-			const int extras = (Options::fpsTrueColor && Options::fpsColoredLights ? 1 : 0) | (Options::fpsTrueColor && Options::fpsReflections ? 2 : 0) | (Options::fpsTrueColor && Options::fpsLightShafts ? 8 : 0)
-				| (Options::fpsSupersampling > 0 ? 4 : 0) | (Options::fpsSurfaceRelief > 0 ? 16 : 0) | (Options::fpsMetallic > 0 ? 128 : 0)
-				| (Options::fpsIso ? 256 : 0); // (3DIso's too, research)
+			const int extras = programExtras();
 			FirstPersonGpu::beginProgress(extras); // (for "PREPARING 3D...": see FirstPersonView::gpuProgress)
 			shared.gpu = device ? FirstPersonGpu::open(atoi(device)) : FirstPersonGpu::openAny();
 			if (shared.gpu) shared.gpu->prebuild(extras);
+			shared.builtExtras = extras;
 			shared.ready = shared.gpu.get();
 			shared.opened = true;
 		});
@@ -795,6 +804,29 @@ bool FirstPersonView::gpuReady(int waitMilliseconds)
 int FirstPersonView::gpuProgress()
 {
 	return Options::fpsRenderer != 1 ? -1 : sharedGpu(false) ? 100 : FirstPersonGpu::openingProgress();
+}
+
+bool FirstPersonView::gpuProgramsStale()
+{
+	SharedGpu &shared = theSharedGpu();
+	const int built = shared.builtExtras.load();
+	return Options::fpsRenderer == 1 && shared.ready.load() && built >= 0 && built != programExtras();
+}
+
+void FirstPersonView::gpuBuildPrograms()
+{
+	SharedGpu &shared = theSharedGpu();
+	FirstPersonGpu *gpu = shared.ready.load();
+	if (!gpu) return;
+	const int extras = programExtras();
+	FirstPersonGpu::beginProgress(extras, false);
+	gpu->prebuild(extras);
+	shared.builtExtras = extras;
+}
+
+int FirstPersonView::gpuBuildProgress()
+{
+	return FirstPersonGpu::openingProgress();
 }
 
 bool FirstPersonView::gpuOpening()
