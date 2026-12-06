@@ -124,7 +124,7 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..e1a71f116
+index 000000000..b5a6a8c6d
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
 @@ -0,0 +1,853 @@
@@ -518,16 +518,16 @@ index 000000000..e1a71f116
 +  STR_FPS_KEY_ISO_RESET: "3DIso: reset view"
 +  STR_FPS_KEY_ISO_RESET_DESC: "3DIso: back to the map's own side, slant and size, smoothly."
 +  STR_FPS_KEY_ISO_FREE: "3DIso: free camera"
-+  STR_FPS_KEY_ISO_FREE_DESC: "Free camera on or off (also FREE on the top bar): right drag turns and tilts, middle drag moves, the wheel zooms."
++  STR_FPS_KEY_ISO_FREE_DESC: "Free camera on or off (FREE on the top bar; right click it: the map's own view): right drag turns and tilts, middle drag moves."
 +  STR_FPS_ISO_MOUSE_TURN: "3DIso: free camera turn, tilt"
 +  STR_FPS_ISO_MOUSE_TURN_DESC: "Hold the right button and drag over the map: the view turns (left, right) and tilts (up, down)."
 +  STR_FPS_ISO_MOUSE_MOVE: "3DIso: free camera move"
 +  STR_FPS_ISO_MOUSE_MOVE_DESC: "Hold the middle button and drag over the map: the view moves with the mouse."
 +  STR_FPS_ISO_MOUSE_ZOOM: "3DIso: free camera zoom"
-+  STR_FPS_ISO_MOUSE_ZOOM_DESC: "The wheel over the map: zoom in and out at the mouse."
++  STR_FPS_ISO_MOUSE_ZOOM_DESC: "Ctrl and the wheel over the map: zoom in and out at the mouse (the wheel alone changes the level)."
 +  STR_FPS_ISO_MOUSE_RIGHT_DRAG: "Right drag"
 +  STR_FPS_ISO_MOUSE_MIDDLE_DRAG: "Mid drag"
-+  STR_FPS_ISO_MOUSE_WHEEL: "Wheel"
++  STR_FPS_ISO_MOUSE_WHEEL: "Ctrl+Wheel"
 +  STR_FPS_PSI_HINT: "Pick the creature on the map"
 +  STR_FPS_VIEW_MODEL: "Weapon in hand"
 +  STR_FPS_VIEW_MODEL_DESC: "Shows the weapon in the soldier's hands (not with the classic HUD)."
@@ -983,7 +983,7 @@ index 000000000..e1a71f116
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..c0cc2a419
+index 000000000..0423c5d91
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
 @@ -0,0 +1,865 @@
@@ -1377,16 +1377,16 @@ index 000000000..c0cc2a419
 +  STR_FPS_KEY_ISO_RESET: "3DIso: reset view"
 +  STR_FPS_KEY_ISO_RESET_DESC: "3DIso: back to the map's own side, slant and size, smoothly."
 +  STR_FPS_KEY_ISO_FREE: "3DIso: free camera"
-+  STR_FPS_KEY_ISO_FREE_DESC: "Free camera on or off (also FREE on the top bar): right drag turns and tilts, middle drag moves, the wheel zooms."
++  STR_FPS_KEY_ISO_FREE_DESC: "Free camera on or off (FREE on the top bar; right click it: the map's own view): right drag turns and tilts, middle drag moves."
 +  STR_FPS_ISO_MOUSE_TURN: "3DIso: free camera turn, tilt"
 +  STR_FPS_ISO_MOUSE_TURN_DESC: "Hold the right button and drag over the map: the view turns (left, right) and tilts (up, down)."
 +  STR_FPS_ISO_MOUSE_MOVE: "3DIso: free camera move"
 +  STR_FPS_ISO_MOUSE_MOVE_DESC: "Hold the middle button and drag over the map: the view moves with the mouse."
 +  STR_FPS_ISO_MOUSE_ZOOM: "3DIso: free camera zoom"
-+  STR_FPS_ISO_MOUSE_ZOOM_DESC: "The wheel over the map: zoom in and out at the mouse."
++  STR_FPS_ISO_MOUSE_ZOOM_DESC: "Ctrl and the wheel over the map: zoom in and out at the mouse (the wheel alone changes the level)."
 +  STR_FPS_ISO_MOUSE_RIGHT_DRAG: "Right drag"
 +  STR_FPS_ISO_MOUSE_MIDDLE_DRAG: "Mid drag"
-+  STR_FPS_ISO_MOUSE_WHEEL: "Wheel"
++  STR_FPS_ISO_MOUSE_WHEEL: "Ctrl+Wheel"
 +  STR_FPS_PSI_HINT: "Pick the creature on the map"
 +  STR_FPS_VIEW_MODEL: "Weapon in hand"
 +  STR_FPS_VIEW_MODEL_DESC: "Shows the weapon in the soldier's hands (not with the classic HUD)."
@@ -42414,10 +42414,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..b1ace0b68
+index 000000000..dec322829
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5517 @@
+@@ -0,0 +1,5526 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -45885,6 +45885,10 @@ index 000000000..b1ace0b68
 +				{
 +					_soldierCamOpen = !_soldierCamOpen;
 +				}
++				else if (event.button.button == SDL_BUTTON_RIGHT && buttonUnderCursor == _btnIsoFree)
++				{
++					_isoResetAsked = true; // (3DIso: back to the map's own side, slant and size, the free camera as it was; GitHub issue #286)
++				}
 +			}
 +			return true;
 +		}
@@ -47362,11 +47366,14 @@ index 000000000..b1ace0b68
 +	if (on == _isoFree) return;
 +	_isoFree = on;
 +	cancelIsoCameraMotion();
++	// (off: the view stays as the free camera left it, within what the camera has without it (zoom from the map's own size,
++	// 15 to 75 degrees down), the quarter turns going on from its angle; only its marks and its drags go (a player, GitHub
++	// issue #286: "Make turning free cam off retain angle, BUT turn off the additional hud elements"). Back to the map's own
++	// side, slant and size: the axis button, a right click on FREE, the key "3DIso: reset view".)
 +	if (!on)
 +	{
-+		_isoZoomTarget = 1.0;
-+		_isoTurnTarget = std::round(_isoTurnNow / 360.0) * 360.0;
-+		_isoTiltTarget = 0.0;
++		_isoZoomTarget = std::max(_isoZoomTarget, isoMinZoom());
++		_isoTiltTarget = std::clamp(_isoTiltTarget, -15.0, 45.0);
 +	}
 +}
 +
@@ -47391,7 +47398,7 @@ index 000000000..b1ace0b68
 + * The free camera's mouse (research), over the map (not the top bar, the map's HUD or the map camera):
 + * - the right button dragged turns the view round its middle (across) and tilts it (up: flatter, down: steeper);
 + * - the middle button dragged moves it, the ground following the mouse;
-+ * - the wheel zooms at the mouse, from half the map's size to four times;
++ * - Ctrl and the wheel zoom at the mouse, from half the map's size to four times (the wheel alone is the map's: the level);
 + * - a click that doesn't drag is the map's as ever (the right one turns the soldier or cancels), given to it on release;
 + * - a left click on the marks turns the free camera off.
 + * @return True if the event was the free camera's.
@@ -47419,9 +47426,11 @@ index 000000000..b1ace0b68
 +		return true;
 +	}
 +	const bool overMap = canvasY >= BarY + BarH && mouseY < _state->_icons->getY() && !onMapCamera((int)canvasX, (int)canvasY);
++	// (the wheel alone changes the level as everywhere on the map, Ctrl and the wheel zoom: a player, GitHub issue #286, "mouse
++	// wheel is heavily used for it, and second nature")
 +	if (wheel)
 +	{
-+		if (!overMap) return false;
++		if (!overMap || !(SDL_GetModState() & KMOD_CTRL)) return false;
 +		isoZoomAt(mouseX, mouseY, wheelStep(event) < 0 ? 1.2 : 1.0 / 1.2); // (up: in)
 +		_isoFreeWheelTick = SDL_GetTicks();
 +		return true;

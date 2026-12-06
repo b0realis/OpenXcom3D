@@ -3465,6 +3465,10 @@ bool FirstPersonMode::handleFreeCursor(Action *action, bool active)
 				{
 					_soldierCamOpen = !_soldierCamOpen;
 				}
+				else if (event.button.button == SDL_BUTTON_RIGHT && buttonUnderCursor == _btnIsoFree)
+				{
+					_isoResetAsked = true; // (3DIso: back to the map's own side, slant and size, the free camera as it was; GitHub issue #286)
+				}
 			}
 			return true;
 		}
@@ -4942,11 +4946,14 @@ void FirstPersonMode::setIsoFree(bool on)
 	if (on == _isoFree) return;
 	_isoFree = on;
 	cancelIsoCameraMotion();
+	// (off: the view stays as the free camera left it, within what the camera has without it (zoom from the map's own size,
+	// 15 to 75 degrees down), the quarter turns going on from its angle; only its marks and its drags go (a player, GitHub
+	// issue #286: "Make turning free cam off retain angle, BUT turn off the additional hud elements"). Back to the map's own
+	// side, slant and size: the axis button, a right click on FREE, the key "3DIso: reset view".)
 	if (!on)
 	{
-		_isoZoomTarget = 1.0;
-		_isoTurnTarget = std::round(_isoTurnNow / 360.0) * 360.0;
-		_isoTiltTarget = 0.0;
+		_isoZoomTarget = std::max(_isoZoomTarget, isoMinZoom());
+		_isoTiltTarget = std::clamp(_isoTiltTarget, -15.0, 45.0);
 	}
 }
 
@@ -4971,7 +4978,7 @@ void FirstPersonMode::isoZoomAt(double mouseX, double mouseY, double factor)
  * The free camera's mouse (research), over the map (not the top bar, the map's HUD or the map camera):
  * - the right button dragged turns the view round its middle (across) and tilts it (up: flatter, down: steeper);
  * - the middle button dragged moves it, the ground following the mouse;
- * - the wheel zooms at the mouse, from half the map's size to four times;
+ * - Ctrl and the wheel zoom at the mouse, from half the map's size to four times (the wheel alone is the map's: the level);
  * - a click that doesn't drag is the map's as ever (the right one turns the soldier or cancels), given to it on release;
  * - a left click on the marks turns the free camera off.
  * @return True if the event was the free camera's.
@@ -4999,9 +5006,11 @@ bool FirstPersonMode::handleIsoFreeCamera(Action *action)
 		return true;
 	}
 	const bool overMap = canvasY >= BarY + BarH && mouseY < _state->_icons->getY() && !onMapCamera((int)canvasX, (int)canvasY);
+	// (the wheel alone changes the level as everywhere on the map, Ctrl and the wheel zoom: a player, GitHub issue #286, "mouse
+	// wheel is heavily used for it, and second nature")
 	if (wheel)
 	{
-		if (!overMap) return false;
+		if (!overMap || !(SDL_GetModState() & KMOD_CTRL)) return false;
 		isoZoomAt(mouseX, mouseY, wheelStep(event) < 0 ? 1.2 : 1.0 / 1.2); // (up: in)
 		_isoFreeWheelTick = SDL_GetTicks();
 		return true;

@@ -77,9 +77,9 @@ KEYS = [
     ('3DIso', [
         ('<kbd>F11</kbd> or the axis button', 'At the original angle, switch between 3D and original art for this battle. From a rotated, tilted or free-camera view, reset the view first, keeping the chosen art.', 'The <i>3DIso art</i> setting chooses the starting art for new battles.'),
         ('The two curved-arrow buttons', 'Rotate 3DIso by a quarter turn.', 'Use the axis button to return to the original angle.'),
-        ('<b>FREE</b>', 'Switch the 3DIso free camera on or off. Switching it off restores the original angle, tilt and zoom.', ''),
-        ('Right drag / middle drag / wheel', 'With FREE on: turn and tilt / move the camera / zoom at the pointer.', 'These move the camera, not the soldier.'),
-        ('<kbd>Ctrl</kbd> + wheel', 'Zoom 3DIso at the pointer without enabling FREE.', ''),
+        ('<b>FREE</b>', 'Switch the 3DIso free camera on or off. Switching it off keeps its angle, tilt and zoom; right-click FREE to return to the original view.', ''),
+        ('Right drag / middle drag', 'With FREE on: turn and tilt / move the camera.', 'These move the camera, not the soldier.'),
+        ('<kbd>Ctrl</kbd> + wheel', 'Zoom 3DIso at the pointer, with or without FREE. The wheel alone changes the level, as on the map.', ''),
         ('Other 3DIso keys: unbound', 'Bind map/3DIso, effects, zoom, quarter turns, tilt, reset and free camera under Controls. Shift with a bound turn key tilts instead.', 'F11 is the only 3DIso-specific keyboard shortcut assigned by default. See the <a href="#3diso">3DIso chapter</a>.'),
     ]),
     ('The game\'s own keys, in 3D too', [
@@ -289,7 +289,7 @@ ISO_HUD_MARKS = [
     (1, [(24, 50, 24, 26)], '3D', 'Enter the selected soldier\'s first-person view. F8 or V returns to 3DIso; the 3DIso flight setting controls the transition.'),
     (2, [(70, 50, 70, 26)], 'INV', 'Open the selected soldier\'s inventory.'),
     (3, [(116, 50, 116, 26)], 'Axis button: reset / art', 'From a rotated, tilted or free-camera view, return to the original angle, tilt and zoom. At that angle, switch between 3D and original art for this battle. F11 does the same.'),
-    (4, [(162, 50, 162, 26)], 'FREE', 'Toggle the free camera. While on, right-drag to turn and tilt, middle-drag to pan, and use the wheel to zoom. Turning it off restores the original angle, tilt and zoom.'),
+    (4, [(162, 50, 162, 26)], 'FREE', 'Toggle the free camera. While on, right-drag to turn and tilt and middle-drag to pan; Ctrl + wheel zooms and the wheel alone changes the level. Turning it off keeps the view; right-click FREE to return to the original angle, tilt and zoom.'),
     (5, [(214, 50, 214, 26)], 'Curved arrows', 'Rotate the view a quarter turn in either direction. They move the camera without spending time units.'),
     (6, [(640, 50, 640, 26)], 'Squad bar', 'Click a numbered soldier button to select them; the arrows at either end select the previous or next soldier. Hover for a soldier card, or right-click a soldier button for their camera.'),
     (7, [(1232, 160, 1232, 126)], 'Compass', 'Shows the camera\'s orientation and the selected soldier\'s facing. With Compass enabled, it appears when the 3DIso view is rotated or tilted.'),
@@ -503,11 +503,11 @@ ISO3D = '''<section id="3diso" class="sec gutter"><div class="col">
 <div class="tablewrap"><table class="grid keys"><thead><tr><th>Control</th><th>Action</th></tr></thead><tbody>
   <tr><td class="k"><kbd>F8</kbd> / <kbd>V</kbd></td><td>Switch between 3DIso and the selected soldier's first-person view. The return keeps the tactical camera's pose.</td></tr>
   <tr><td class="k"><kbd>F11</kbd> / axis button</td><td>At the original angle: switch 3D and original art for this battle. From a turned, tilted or free-camera view: return to the original angle, tilt and zoom, keeping the chosen art. Press again there to switch art.</td></tr>
-  <tr><td class="k">Curved-arrow buttons</td><td>Rotate the view in quarter turns.</td></tr>
-  <tr><td class="k"><b>FREE</b></td><td>Enable the free camera. Turning it off returns to the original angle, tilt and zoom.</td></tr>
+  <tr><td class="k">Curved-arrow buttons</td><td>Rotate the view a quarter turn, on from whatever angle it has.</td></tr>
+  <tr><td class="k"><b>FREE</b></td><td>Enable the free camera. Turning it off keeps its angle, tilt and zoom; the curved arrows turn on from that angle. Right-click FREE to return to the original angle, tilt and zoom.</td></tr>
   <tr><td class="k">Right drag, with FREE</td><td>Turn and tilt the view.</td></tr>
   <tr><td class="k">Middle drag, with FREE</td><td>Move the camera across the battlefield.</td></tr>
-  <tr><td class="k">Wheel, with FREE</td><td>Zoom at the pointer. Outside FREE, use <kbd>Ctrl</kbd> + wheel to zoom.</td></tr>
+  <tr><td class="k"><kbd>Ctrl</kbd> + wheel</td><td>Zoom at the pointer, with or without FREE. The wheel alone changes the level, as on the map.</td></tr>
 </tbody></table></div>
 <p><b>F11 is the only 3DIso-specific key assigned by default.</b> In Controls you can bind <i>3DIso or map</i>, effects, zoom, turn, tilt, reset and free camera. Holding Shift with a bound turn key tilts instead: left makes the view flatter, right steeper. The map/3DIso binding switches the tactical renderer; F8 and V switch into first person.</p>
 <!-- 3diso:hud-tour -->
