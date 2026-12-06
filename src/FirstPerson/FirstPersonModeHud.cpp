@@ -1739,7 +1739,8 @@ void FirstPersonMode::aimHelmetCamera(FirstPersonView *camera, BattleUnit *unit,
 	// When it's the soldier we're looking through, copy the 3D camera itself (its eye, and its
 	// yaw by turning the camera by the difference), level.
 	camera->setCameraUnit(unit);
-	if (isActive() && unit == _trackedUnit)
+	const bool throughView = isActive() && unit == _trackedUnit;
+	if (throughView)
 	{
 		double eye[3];
 		_view->getEye(eye);
@@ -1749,11 +1750,11 @@ void FirstPersonMode::aimHelmetCamera(FirstPersonView *camera, BattleUnit *unit,
 	}
 	else
 	{
-		// Anyone else: an eye in the middle of the soldier's tile (or 2x2 tiles for a large unit)
-		// at their eye height, looking the way they face. Voxels: a tile is 16 across.
-		const Position position = unit->getPosition();
-		const int unitSize = unit->getArmor()->getSize();
-		camera->setEye(position.x * 16.0 + 8.0 * unitSize, position.y * 16.0 + 8.0 * unitSize, eyeHeight(unit));
+		// Anyone else: from their eyes, on the move as far along the step as they are (see
+		// helmetEye), looking the way they face.
+		double eye[3];
+		helmetEye(unit, eye);
+		camera->setEye(eye[0], eye[1], eye[2]);
 		camera->lookAlong(unit->getDirection());
 	}
 	// At the unit to look at, if it has a place on the map (its chest, as the view turns to one).
@@ -1766,6 +1767,7 @@ void FirstPersonMode::aimHelmetCamera(FirstPersonView *camera, BattleUnit *unit,
 	{
 		camera->lookAt(lookAtPoint);
 	}
+	glideHelmetCamera(camera, unit, !throughView);
 	// The same view settings as the main 3D view, and night vision if the soldier has it (and no
 	// colour or static left from a fall shown on the card, see aimDeathFeed).
 	camera->setTint(0.0f);
@@ -1780,6 +1782,92 @@ void FirstPersonMode::aimHelmetCamera(FirstPersonView *camera, BattleUnit *unit,
 		Options::fpsCameraEyes ? unit->getVisibilityThroughFire() : 0);
 	camera->setControlHaze(controlHaze(unit, SDL_GetTicks())); // (a unit under our mind control: purple edges)
 	camera->invalidate();
+}
+
+/**
+ * Where a soldier's helmet camera is, in voxels: the middle of their tile (or a big unit's four) at their eye height
+ * (see eyeHeight); on the move, as far along the step as the game has walked it, as the 3D view draws a walking unit.
+ * The game puts a walking unit on the tile ahead half way through the step: a camera on that tile jumped a tile at a
+ * time and stood still between, a new picture about once a step (a player's report: "looks to only update every step").
+ * @param unit The soldier.
+ * @param eye Set to the eye.
+ */
+void FirstPersonMode::helmetEye(const BattleUnit *unit, double eye[3]) const
+{
+	const int unitSize = unit->getArmor()->getSize();
+	auto feet = [&](Position tile, double out[3]) {
+		const Tile *there = _save->getTile(tile);
+		out[0] = tile.x * 16.0 + 8.0 * unitSize;
+		out[1] = tile.y * 16.0 + 8.0 * unitSize;
+		out[2] = tile.z * (double)Position::TileZ - (there ? there->getTerrainLevel() : 0);
+	};
+	double here[3];
+	feet(unit->getPosition(), here);
+	eye[0] = here[0];
+	eye[1] = here[1];
+	eye[2] = eyeHeight(unit);
+	if (unit->getStatus() != STATUS_WALKING && unit->getStatus() != STATUS_FLYING)
+	{
+		return;
+	}
+	// The eye as high over the feet as it is on the tile the game has them on, the feet between the tile left and the one
+	// ahead (a step's phases as the game counts them, see BattleUnit::keepWalking: 8, or 16 for a diagonal on the level).
+	double from[3], to[3];
+	feet(unit->getLastPosition(), from);
+	feet(unit->getDestination(), to);
+	const double phases = unit->getVerticalDirection() ? 8.0 : (unit->getDirection() % 2 ? 16.0 : 8.0);
+	const double progress = std::clamp((unit->getWalkingPhase() + unit->getDiagonalWalkingPhase()) / phases, 0.0, 1.0);
+	for (int axis = 0; axis < 3; ++axis)
+	{
+		eye[axis] += from[axis] + (to[axis] - from[axis]) * progress - here[axis];
+	}
+}
+
+/**
+ * Glides a helmet camera just aimed (see aimHelmetCamera) to where it was aimed. The game walks a unit on a few times a
+ * second and turns it an eighth of a turn at a time: the camera closes part of the way each frame, as the 3D view's units
+ * glide (all of it once a frame takes 1/18 of a second). A new soldier, a camera not drawn for a moment and anything far
+ * are taken at once.
+ * @param camera The camera, aimed.
+ * @param unit Its soldier.
+ * @param smooth Whether to glide (not when it copies the 3D view, which is smooth itself: then only noted).
+ */
+void FirstPersonMode::glideHelmetCamera(FirstPersonView *camera, const BattleUnit *unit, bool smooth)
+{
+	const Uint32 now = SDL_GetTicks();
+	if (_helmetGlides.size() > 32)
+	{
+		// (cameras of screens since closed)
+		for (auto it = _helmetGlides.begin(); it != _helmetGlides.end();)
+		{
+			it = now - it->second.seen > 1000 ? _helmetGlides.erase(it) : std::next(it);
+		}
+	}
+	HelmetGlide &glide = _helmetGlides[camera];
+	double eye[3];
+	camera->getEye(eye);
+	const double yaw = camera->getYawDegrees(), pitch = camera->getPitchDegrees();
+	const double jump = std::abs(glide.eye[0] - eye[0]) + std::abs(glide.eye[1] - eye[1]) + std::abs(glide.eye[2] - eye[2]);
+	if (smooth && glide.unit == unit && now - glide.seen <= 250 && jump <= 24.0)
+	{
+		const double follow = std::min(1.0, (now - glide.seen) * 18.0 / 1000.0);
+		for (int axis = 0; axis < 3; ++axis)
+		{
+			glide.eye[axis] += (eye[axis] - glide.eye[axis]) * follow;
+		}
+		glide.yaw = std::remainder(glide.yaw + std::remainder(yaw - glide.yaw, 360.0) * follow, 360.0);
+		glide.pitch += (pitch - glide.pitch) * follow;
+		camera->setEye(glide.eye[0], glide.eye[1], glide.eye[2]);
+		camera->rotate(std::remainder(glide.yaw - yaw, 360.0), glide.pitch - pitch);
+	}
+	else
+	{
+		std::copy(eye, eye + 3, glide.eye);
+		glide.yaw = yaw;
+		glide.pitch = pitch;
+	}
+	glide.unit = unit;
+	glide.seen = now;
 }
 
 /**

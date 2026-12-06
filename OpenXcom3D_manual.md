@@ -1140,6 +1140,10 @@ What `FirstPersonView` draws:
 
 ## 11. Version history
 
+### 1.18 (not released)
+
+- **Helmet cameras walk with the soldier** (a player's report: "the first person picture when you're ordering soldiers around the map looks to only update every step"): the *Map camera*, the **SOLDIER CAM** and the soldier card's helmet camera stood on the tile the game has the soldier on, which the game moves on half way through each step, so on a walk the picture stood still and then jumped a tile, about 6 new pictures a second. Now they move along each step as the soldier does, and glide between the game's small steps and turns, as the 3D view's units do (a walk out of the Skyranger: 59 new pictures a second at 60 frames, none held longer than two frames).
+
 ### 1.18-experimental (2026-12-06, a pre-release)
 
 Hot-fixed 2026-12-06 (the first 7 entries, folded into the pre-release):

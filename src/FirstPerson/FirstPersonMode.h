@@ -1328,6 +1328,13 @@ private:
 	int _soldierCamWidth = 0, _soldierCamHeight = 0; // the picture's size, in canvas pixels
 	/// Points a helmet camera (the card's, the soldier cam, the map camera) through a soldier's eyes, the way they face, at a unit or at a point.
 	void aimHelmetCamera(FirstPersonView *camera, BattleUnit *unit, const BattleUnit *lookAt = nullptr, const double *lookAtPoint = nullptr);
+	/// Where a soldier's helmet camera is: at their eyes, on the move as far along the step as they are.
+	void helmetEye(const BattleUnit *unit, double eye[3]) const;
+	/// Glides a helmet camera just aimed to where it was aimed, between the game's small steps and turns.
+	void glideHelmetCamera(FirstPersonView *camera, const BattleUnit *unit, bool smooth);
+	/// Each helmet camera's glide: its soldier, where it looked from and along, when.
+	struct HelmetGlide { const BattleUnit *unit = nullptr; double eye[3] = {}; double yaw = 0.0, pitch = 0.0; Uint32 seen = 0; };
+	std::unordered_map<const FirstPersonView*, HelmetGlide> _helmetGlides;
 	/// Shows the soldier cam for a soldier with its frame's left edge at a canvas x, or hides it (null).
 	void updateSoldierCam(BattleUnit *unit, int frameX);
 
