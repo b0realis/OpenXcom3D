@@ -62,6 +62,7 @@
 #include "../Interface/FpsCounter.h"
 #include "../Interface/Text.h"
 #include "../Interface/TextButton.h"
+#include "../Interface/TextEdit.h"
 #include "../Interface/TextList.h"
 #include "../Interface/Window.h"
 
@@ -280,6 +281,9 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 	_btnControlsList = new TextButton(66, 16, 161, 8);
 	_btnAdvanced = new TextButton(66, 16, 228, 8);
 	_lstOptions = new TextList(200, 120, 94, 26);
+	// The search line (see handle): over the sub-tab buttons while a search is on, its label, then what has been typed.
+	_txtSearch = new Text(80, 16, 94, 8);
+	_edtSearch = new TextEdit(this, 120, 16, 174, 8);
 	_owner = _btnSettings;
 
 	// Colours from the interface rules: the Controls menu's, or the battlescape's when the
@@ -295,6 +299,8 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 	{
 		add(_lstOptions, "optionLists", "battlescape");
 	}
+	add(_txtSearch);
+	add(_edtSearch);
 	centerAllSurfaces();
 
 	// The three sub-tab buttons work as a group (one pressed at a time); pressing any one
@@ -328,6 +334,18 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 	// A key binding waiting for its new key is shown in the scrollbar's colour.
 	_colorSel = _lstOptions->getSecondaryColor(); // (the headings' gold: the scrollbar's colour was the text's here, a key waiting looked like any other)
 	_colorNormal = _lstOptions->getColor();
+
+	// The search line in the buttons' big font, its label in the headings' colour (see init) and what's typed in the rows',
+	// right after the label; hidden till a search starts. (The list stays where it is: the tests read its rows there.)
+	_txtSearch->setBig();
+	_txtSearch->setColor(_colorSel);
+	_txtSearch->setText(tr("STR_FPS_SEARCH"));
+	_txtSearch->setVisible(false);
+	_edtSearch->setX(_txtSearch->getX() + _txtSearch->getTextWidth() + 6);
+	_edtSearch->setBig();
+	_edtSearch->setColor(_colorNormal);
+	_edtSearch->onChange((ActionHandler)&OptionsFirstPersonState::edtSearchChange);
+	_edtSearch->setVisible(false);
 
 	// Gather the add-on's options with a label (the switches and numbers as settings, the rest
 	// as keys), and two of the game's own settings: its frame rate limit (for fast screens) and
@@ -448,6 +466,28 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 			if (option.id() == keyId && option.type() == OPTION_KEY) _keys.push_back(option);
 		}
 	}
+	// The search's pool: every row of the three sub-tabs once (the first page's own, then Advanced's, then the keys), each
+	// with the heading it has there (the first page's own and the 3D view's own keys under headings of their own).
+	for (const OptionInfo &option : _basics)
+	{
+		if (std::none_of(_settings.begin(), _settings.end(), [&option](const OptionInfo &setting) { return setting.id() == option.id(); }))
+		{
+			_searchPool.push_back({ option, "STR_FPS_SEARCH_FIRST_PAGE" });
+		}
+	}
+	for (size_t index = 0; index < _settings.size(); ++index)
+	{
+		std::string heading = "STR_FPS_ADVANCED";
+		for (const auto &settingHeading : _settingHeadings)
+		{
+			if (settingHeading.first <= index) heading = settingHeading.second;
+		}
+		_searchPool.push_back({ _settings[index], heading });
+	}
+	for (size_t index = 0; index < _keys.size(); ++index)
+	{
+		_searchPool.push_back({ _keys[index], index >= _ownKeys ? "STR_FPS_GAME_KEYS" : index >= _isoKeys ? "STR_FPS_SECTION_ISO" : "STR_FPS_SEARCH_OWN_KEYS" });
+	}
 }
 
 /**
@@ -468,7 +508,12 @@ void OptionsFirstPersonState::init()
 	// battle's colours give the description's two parts one colour, and a warning read as the rest of the sentence
 	// (the owner, of Surface relief: "add a warning different colour"). The headings' gold.
 	if (_origin == OPT_BATTLESCAPE) _txtTooltip->setSecondaryColor(_colorSel);
+	// (the battle's colours give every text one colour, its big font dark on the window's picture: the search line in the
+	// headings' gold there, what's typed too)
+	_txtSearch->setColor(_colorSel);
+	if (_origin == OPT_BATTLESCAPE) _edtSearch->setColor(_colorSel);
 	updateList();
+	_txtTooltip->setText(tr("STR_FPS_SEARCH_HINT")); // (till the mouse is on a row)
 }
 
 /**
@@ -803,13 +848,39 @@ void OptionsFirstPersonState::updateList()
 	_rowOptions.clear();
 	_selectedKey = -1;
 	_selKey = nullptr;
+	// A search on: the rows of the pool that have every word typed (in lower case, see searchMatches), under their headings.
+	if (_searching)
+	{
+		std::vector<std::string> words;
+		std::string word;
+		for (char character : _edtSearch->getText() + " ")
+		{
+			if (character != ' ')
+			{
+				word += (char)std::tolower((unsigned char)character);
+			}
+			else if (!word.empty())
+			{
+				words.push_back(word);
+				word.clear();
+			}
+		}
+		_found.clear();
+		_foundHeadings.clear();
+		for (const SearchEntry &entry : _searchPool)
+		{
+			if (!searchMatches(entry, words)) continue;
+			if (_foundHeadings.empty() || _foundHeadings.back().second != entry.heading) _foundHeadings.push_back({ _found.size(), entry.heading });
+			_found.push_back(entry.option);
+		}
+	}
 	const std::vector<OptionInfo> &shown = shownOptions();
 	std::vector<std::pair<size_t, std::string>> keyHeadings = { { _ownKeys, "STR_FPS_GAME_KEYS" } }, none;
 	if (_isoKeys < _ownKeys) keyHeadings.insert(keyHeadings.begin(), { _isoKeys, "STR_FPS_SECTION_ISO" });
-	const std::vector<std::pair<size_t, std::string>> &headings = _owner == _btnAdvanced ? _settingHeadings : _owner == _btnControlsList ? keyHeadings : none;
+	const std::vector<std::pair<size_t, std::string>> &headings = _searching ? _foundHeadings : _owner == _btnAdvanced ? _settingHeadings : _owner == _btnControlsList ? keyHeadings : none;
 	// (the free camera's mouse after 3DIso's keys, in the headings' colour: shown, not chosen; see IsoMouseRows)
 	auto isoMouseRows = [&]() {
-		if (_owner != _btnControlsList || _isoKeys >= _ownKeys) return;
+		if (_searching || _owner != _btnControlsList || _isoKeys >= _ownKeys) return;
 		for (int mouseRow = 0; mouseRow < IsoMouseRowCount; ++mouseRow)
 		{
 			_lstOptions->addRow(2, tr(IsoMouseRows[mouseRow][0]).c_str(), tr(IsoMouseRows[mouseRow][1]).c_str());
@@ -836,6 +907,12 @@ void OptionsFirstPersonState::updateList()
 		_rowOptions.push_back((int)optionIndex);
 	}
 	if (shown.size() == _ownKeys) isoMouseRows(); // (no game keys after them)
+	if (_searching && shown.empty())
+	{
+		_lstOptions->addRow(1, tr("STR_FPS_SEARCH_NONE").c_str());
+		_lstOptions->setRowColor(_lstOptions->getLastRowIndex(), _lstOptions->getSecondaryColor());
+		_rowOptions.push_back(-1);
+	}
 	// (OPENXCOM3D_OPTION_ROWS=file: the rows just listed are written there, a line each: the option's id, or "-" for
 	// a heading, and the line of the list the row starts on (a long name takes two). For the tests, which find a
 	// setting's row by its id whatever the order and the wording: tools/testing/optid.py.)
@@ -861,20 +938,22 @@ void OptionsFirstPersonState::updateList()
  */
 OptionInfo *OptionsFirstPersonState::getEntry(int row, bool *isKey)
 {
-	*isKey = (_owner == _btnControlsList);
+	*isKey = !_searching && _owner == _btnControlsList;
 	if (row < 0 || row >= (int)_rowOptions.size() || _rowOptions[row] < 0)
 	{
 		return nullptr;
 	}
-	return &shownOptions()[_rowOptions[row]];
+	OptionInfo *option = &shownOptions()[_rowOptions[row]];
+	if (_searching) *isKey = option->type() == OPTION_KEY; // (a search finds settings and keys together)
+	return option;
 }
 
 /**
- * The options the sub-tab pressed now lists: the first page's, the keys, or every setting.
+ * The options the list shows now: those a search found, or the sub-tab's: the first page's, the keys, or every setting.
  */
 std::vector<OptionInfo> &OptionsFirstPersonState::shownOptions()
 {
-	return _owner == _btnAdvanced ? _settings : _owner == _btnControlsList ? _keys : _basics;
+	return _searching ? _found : _owner == _btnAdvanced ? _settings : _owner == _btnControlsList ? _keys : _basics;
 }
 
 /**
@@ -925,6 +1004,7 @@ void OptionsFirstPersonState::lstOptionsClick(Action *action)
 			_selectedKey = row;
 			_selKey = option;
 			_selectedSince = SDL_GetTicks();
+			_edtSearch->setFocus(false); // (a search on: the key pressed is the binding's, not the search's; see handle)
 			_lstOptions->setCellText(row, 1, "_");
 			_lstOptions->setCellColor(row, 0, _colorSel);
 			_lstOptions->setCellColor(row, 1, _colorSel);
@@ -1334,7 +1414,8 @@ void OptionsFirstPersonState::lstOptionsKeyPress(Action *action)
  */
 void OptionsFirstPersonState::handle(Action *action)
 {
-	if (_selectedKey != -1 && action->getDetails()->type == SDL_KEYDOWN && action->getDetails()->key.keysym.sym == SDLK_ESCAPE)
+	const SDL_Event &event = *action->getDetails();
+	if (_selectedKey != -1 && event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)
 	{
 		_lstOptions->setCellText(_selectedKey, 1, keyName(*_selKey->asKey()));
 		_lstOptions->setCellColor(_selectedKey, 0, _colorNormal);
@@ -1343,7 +1424,99 @@ void OptionsFirstPersonState::handle(Action *action)
 		_selKey = nullptr;
 		return;
 	}
+	// The search (a player, GitHub issue #290: "a query option for options? ... Either by section, or by individual
+	// option? Might help bloat complaints"): a letter, figure or sign typed (no key waiting to be bound) starts it, and the
+	// list shows every row of the three sub-tabs whose name, description, heading or key has all the words typed, under
+	// their headings, each changed there as on its sub-tab. Esc ends it (not the options: the Cancel button takes Esc too),
+	// as does rubbing it all out; Enter does nothing then (the OK button takes it too).
+	if (event.type == SDL_KEYDOWN && _selectedKey == -1)
+	{
+		const SDLKey key = event.key.keysym.sym;
+		if (_searching && key == SDLK_ESCAPE)
+		{
+			endSearch();
+			return;
+		}
+		if (_searching && (key == SDLK_RETURN || key == SDLK_KP_ENTER))
+		{
+			return;
+		}
+		const unsigned typed = event.key.keysym.unicode;
+		if (!_searching && typed > ' ' && typed != 127 && !(SDL_GetModState() & (KMOD_CTRL | KMOD_ALT | KMOD_META)))
+		{
+			startSearch();
+		}
+		if (_searching) _edtSearch->setFocus(true, false); // (again, after a key was bound or the line was clicked: see below)
+	}
 	OptionsBaseState::handle(action);
+	// (a click on the search line focuses it for its keys alone, the list no longer clicked: back to sharing them)
+	if (_searching && event.type == SDL_MOUSEBUTTONDOWN && _edtSearch->isFocused())
+	{
+		_edtSearch->setFocus(false);
+		_edtSearch->setFocus(true, false);
+	}
+}
+
+/**
+ * Starts a search (see handle): the search line, empty, in place of the sub-tab buttons, taking the keys typed (shared
+ * with the list, which binds keys).
+ */
+void OptionsFirstPersonState::startSearch()
+{
+	_searching = true;
+	for (TextButton *button : { _btnSettings, _btnControlsList, _btnAdvanced }) button->setVisible(false);
+	_txtSearch->setVisible(true);
+	_edtSearch->setVisible(true);
+	_edtSearch->setText("");
+	_edtSearch->setFocus(true, false);
+}
+
+/**
+ * Ends the search: the sub-tab buttons back in place of the search line, and the list of the one pressed.
+ */
+void OptionsFirstPersonState::endSearch()
+{
+	_searching = false;
+	_edtSearch->setFocus(false);
+	_edtSearch->setText("");
+	_edtSearch->setVisible(false);
+	_txtSearch->setVisible(false);
+	for (TextButton *button : { _btnSettings, _btnControlsList, _btnAdvanced }) button->setVisible(true);
+	updateList();
+}
+
+/**
+ * Lists what the words typed find; all rubbed out, the search ends.
+ */
+void OptionsFirstPersonState::edtSearchChange(Action *)
+{
+	if (_edtSearch->getText().empty())
+	{
+		endSearch();
+		return;
+	}
+	updateList();
+}
+
+/**
+ * Whether a row of the search's pool has every word typed, anywhere in its name, its description (as the tooltip shows
+ * it; a preset's and the graphics detail's go by the one chosen, so their names only), its heading, or a key's key: a
+ * section found by its name shows all of it.
+ * @param entry The row.
+ * @param words The words typed, in lower case.
+ */
+bool OptionsFirstPersonState::searchMatches(const SearchEntry &entry, const std::vector<std::string> &words) const
+{
+	const OptionInfo &option = entry.option;
+	const std::string gameKeyLabel = gameKeyName(option.id());
+	std::string description;
+	if (option.id() == "fpsCounter") description = tr("STR_FPS_FRAME_COUNTER_DESC");
+	else if (option.id() == "FPS") description = tr("STR_FPS_FRAME_LIMIT_DESC");
+	else if (option.id() != "fpsPreset" && option.id() != "fpsGraphicsDetail") description = tr((gameKeyLabel.empty() ? option.description() : gameKeyLabel) + "_DESC");
+	std::string text = label(option) + " " + description + " " + std::string(tr(entry.heading));
+	if (option.type() == OPTION_KEY) text += " " + keyName(*option.asKey());
+	std::transform(text.begin(), text.end(), text.begin(), [](unsigned char character) { return (char)std::tolower(character); });
+	return std::all_of(words.begin(), words.end(), [&text](const std::string &word) { return text.find(word) != std::string::npos; });
 }
 
 /**
@@ -1383,6 +1556,7 @@ void OptionsFirstPersonState::lstOptionsMouseOver(Action *)
 	{
 		tooltip = tr(std::string(IsoMouseRows[mouseRow][0]) + "_DESC");
 	}
+	if (!option && tooltip.empty()) tooltip = tr("STR_FPS_SEARCH_HINT"); // (a heading)
 	if (option)
 	{
 		const std::string gameKeyLabel = gameKeyName(option->id());
@@ -1418,11 +1592,11 @@ void OptionsFirstPersonState::lstOptionsMouseOver(Action *)
 }
 
 /**
- * Clears the tooltip line when the mouse leaves the list.
+ * Puts the search hint in the tooltip line when the mouse leaves the list.
  */
 void OptionsFirstPersonState::lstOptionsMouseOut(Action *)
 {
-	_txtTooltip->setText("");
+	_txtTooltip->setText(tr("STR_FPS_SEARCH_HINT"));
 }
 
 }

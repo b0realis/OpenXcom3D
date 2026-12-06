@@ -53,6 +53,8 @@ namespace OpenXcom
 {
 
 class TextList;
+class Text;
+class TextEdit;
 
 /**
  * "3D View" options tab, only offered when the OpenXcom3D mod is active:
@@ -62,7 +64,7 @@ class TextList;
  * the game's keys that work in 3D) and Advanced (every setting, under its section, the
  * sections and the settings in each by the alphabet; with them the game's frame rate limit
  * and frame counter). Left click raises or toggles a value, or picks a key to rebind; right
- * click lowers a value or clears a key.
+ * click lowers a value or clears a key. Typing searches all three (see handle).
  */
 class OptionsFirstPersonState : public OptionsBaseState
 {
@@ -77,6 +79,23 @@ class OptionsFirstPersonState : public OptionsBaseState
 	Uint32 _selectedSince = 0;                          // When it began waiting (its "_" blinks from then, see think).
 	OptionInfo *_selKey;                                // That key's option (nullptr: none).
 	Uint8 _colorSel, _colorNormal;                      // Row colours: a key waiting for a new key, and normal.
+	/// The search (a player, GitHub issue #290: "a query option for options ... Either by section, or by individual
+	/// option"): typing on the tab looks through every row of the three sub-tabs, whose buttons give way to the search line.
+	struct SearchEntry { OptionInfo option; std::string heading; };
+	std::vector<SearchEntry> _searchPool;               // Every row of the three sub-tabs once, with the heading it goes under.
+	std::vector<OptionInfo> _found;                     // The rows found by the search now...
+	std::vector<std::pair<size_t, std::string>> _foundHeadings; // ...and their headings (as _settingHeadings).
+	bool _searching = false;                            // A search is on: the list shows what it found.
+	Text *_txtSearch;                                   // The search line: its label...
+	TextEdit *_edtSearch;                               // ...and what has been typed.
+	/// Starts a search: the search line in place of the sub-tab buttons, empty, taking the keys typed.
+	void startSearch();
+	/// Ends the search: the sub-tab buttons back, and the list of the one pressed.
+	void endSearch();
+	/// Lists the rows found by what has been typed (ending the search once it's all rubbed out).
+	void edtSearchChange(Action *action);
+	/// Does a row match the search's words (its name, description, heading and key)?
+	bool searchMatches(const SearchEntry &entry, const std::vector<std::string> &words) const;
 
 	/// The options the sub-tab pressed now lists.
 	std::vector<OptionInfo> &shownOptions();
@@ -93,7 +112,7 @@ public:
 	OptionsFirstPersonState(OptionsOrigin origin);
 	/// Blinks the "_" of a key waiting to be rebound.
 	void think() override;
-	/// Esc while a key waits to be rebound cancels just that.
+	/// Esc while a key waits to be rebound cancels just that; typing searches (Esc ends the search).
 	void handle(Action *action) override;
 	/// Cleans up the tab.
 	~OptionsFirstPersonState();
