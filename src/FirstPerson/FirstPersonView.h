@@ -532,6 +532,9 @@ public:
 	double isoMapY(double viewY) const { return isoMapHeight() / 2.0 + _isoShift[1] + (viewY + 0.5 - getHeight() / 2.0) / _isoZoomTotal; }
 	double isoViewX(double mapX) const { return getWidth() / 2.0 + (mapX - _isoShift[0] - isoMapWidth() / 2.0) * _isoZoomTotal; }
 	double isoViewY(double mapY) const { return getHeight() / 2.0 + (mapY - _isoShift[1] - isoMapHeight() / 2.0) * _isoZoomTotal; }
+	/// 3DIso, turned or not: where a point (voxels) shows on the picture as last set up (view pixels, fractional, may be off
+	/// it); false behind the camera.
+	bool isoViewOf(const double voxel[3], double &viewX, double &viewY) const { double depth; return projectToScreen(voxel, viewX, viewY, depth); }
 	/// 3DIso's finished picture in full colour (extra "true colour"), including rotation and flight: 0 where the
 	/// palette's colour is shown; null: none. A perspective GPU view's surface holds only its last overlays, so its finished
 	/// card picture must reach the display too (as the soldier's view does through FirstPersonMode::drawOverlays).

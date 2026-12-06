@@ -4306,6 +4306,42 @@ void FirstPersonMode::updateIsoView()
 			_isoTiltTarget = 0.0;
 		}
 		_isoResetAsked = false;
+		// A shot holds the picture. The game moves its camera for one: onto each blast of an explosive, onto a soldier hit in
+		// melee or by psi, back to where the shot started after each round, a screen on as a round leaves the map's screen
+		// (after the round itself with OXCE's "Smooth bullet camera"). The map cuts there and back; 3DIso glided both ways.
+		// From a shot's first round to its last blast it stays on the map's offset from before the shot while every round's
+		// way and every blast is on its picture (zoomed or turned, not the map's); one off it, it follows the game's camera
+		// again till the shot is over, at once with "Smooth bullet camera" off, as the map does (GitHub #289: "3diso should
+		// respect smooth bullet camera"). (The shot camera, which shows a shot itself, keeps it: see isoShotFrame.)
+		{
+			const Position offsetNow = map->getCamera()->getMapOffset();
+			const Projectile *round = map->getProjectile();
+			const bool shotUnderWay = round != nullptr || !map->getExplosions()->empty();
+			const Uint32 IsoHoldGap = 300; // (between a burst's rounds: a blast over, the next round not out yet)
+			if (shotUnderWay && !_isoHold.on)
+			{
+				_isoHold = IsoHold();
+				_isoHold.on = true;
+				_isoHold.offset[0] = _isoCalmSet ? _isoCalm[0] : offsetNow.x;
+				_isoHold.offset[1] = _isoCalmSet ? _isoCalm[1] : offsetNow.y;
+			}
+			if (shotUnderWay) _isoHold.last = ticks;
+			else if (_isoHold.on && ticks - _isoHold.last > IsoHoldGap) _isoHold.on = false;
+			if (_isoHold.on && !_isoHold.released && _isoShot.phase != 1 && _isoShot.phase != 2)
+			{
+				// (where a round lands, and where it is if it's seen flying; every blast, those still to come too)
+				bool shown = cameraShown && _isoShownSet;
+				if (shown && round) shown = isoPictureShows(round->getPosition(100000)) && (!map->isProjectileInFOV() || isoPictureShows(round->getPosition()));
+				for (const Explosion *blast : *map->getExplosions()) shown = shown && isoPictureShows(blast->getPosition());
+				_isoHold.released = !shown;
+			}
+			if (!_isoHold.on)
+			{
+				_isoCalm[0] = offsetNow.x;
+				_isoCalm[1] = offsetNow.y;
+				_isoCalmSet = true;
+			}
+		}
 		// The shot camera (setting "3DIso shot camera"): a shot zoomed in on (1.6 times, up to 3) and followed, its blasts held
 		// a moment (IsoShotHold), then back to the zoom it set off from and the map's offset; a shot after it carries on.
 		IsoShotCamera &shotCamera = _isoShot;
@@ -4323,12 +4359,25 @@ void FirstPersonMode::updateIsoView()
 			}
 			else if (followed && shot)
 			{
-				if (shotCamera.phase == 0) shotCamera.zoomBack = _isoZoomTarget;
+				if (shotCamera.phase == 0)
+				{
+					shotCamera.zoomBack = _isoZoomTarget;
+					shotCamera.framed = false;
+				}
+				const double zoomTo = std::max(shotCamera.zoomBack, std::min(3.0, shotCamera.zoomBack * 1.6));
+				// (a round whose way fits the zoomed picture framed whole, from the gun to where it lands, and the picture still
+				// for it and for the burst's next rounds that fit the same frame, not swung from the gun to the target and back
+				// each round; the owner: "the bullet camera does not need to follow each shot what results in twitchy camera
+				// jerking from the rifle to enemy - even if they could be seen on the same screen". A longer one followed.)
+				if (shotCamera.phase != 1) shotCamera.framed = isoShotFrame(shot, zoomTo);
 				shotCamera.phase = 1;
-				// (the point of the map's picture the middle goes to: the shot's own; turned or tilted, the point where the view's
-				// line through the shot meets the pivot level's floor, which the picture's middle shows (see followIsoPivotLevel),
-				// so the shot is in the middle whatever the level: on the map's slant that line is the map's, the same point)
-				Position aimed = shot->getPosition();
+				// (the point of the map's picture the middle goes to: the shot's own, or its frame's; turned or tilted, the point
+				// where the view's line through it meets the pivot level's floor, which the picture's middle shows (see
+				// followIsoPivotLevel), so it is in the middle whatever the level: on the map's slant that line is the map's, the
+				// same point)
+				Position aimed = shotCamera.framed
+					? Position((int)std::lround(shotCamera.frame[0]), (int)std::lround(shotCamera.frame[1]), (int)std::lround(shotCamera.frame[2]))
+					: shot->getPosition();
 				if ((_isoTurnNow != 0.0 || _isoTiltNow != 0.0) && _isoPivotLevel >= 0)
 				{
 					const double ZScaleTrue = 0.81649658092772603, Degree = 3.14159265358979323846 / 180.0;
@@ -4342,7 +4391,7 @@ void FirstPersonMode::updateIsoView()
 				const Position offset = map->getCamera()->getMapOffset();
 				shotCamera.aim[0] = screen.x - offset.x;
 				shotCamera.aim[1] = screen.y - offset.y;
-				_isoZoomTarget = std::max(shotCamera.zoomBack, std::min(3.0, shotCamera.zoomBack * 1.6));
+				_isoZoomTarget = zoomTo;
 			}
 			else if (shotCamera.phase == 1 || shotCamera.phase == 2)
 			{
@@ -4360,10 +4409,14 @@ void FirstPersonMode::updateIsoView()
 			const Position actual = map->getCamera()->getMapOffset();
 			const double target[2] = { (double)actual.x, (double)actual.y };
 			if (!_isoShownSet) { _isoShown[0] = target[0]; _isoShown[1] = target[1]; _isoShownSet = true; }
+			// (a shot holding the picture: on the offset from before it; one gone off it, as the map, at once with OXCE's
+			// "Smooth bullet camera" off, see above)
+			const bool holding = _isoHold.on && !_isoHold.released, cut = _isoHold.on && _isoHold.released && !Options::battleSmoothCamera;
 			for (int axis = 0; axis < 2; ++axis)
 			{
-				_isoShown[axis] += (target[axis] - _isoShown[axis]) * isoCameraFollow(seconds, 14.0);
-				if (std::abs(target[axis] - _isoShown[axis]) < 0.02) _isoShown[axis] = target[axis];
+				const double goal = holding ? _isoHold.offset[axis] : target[axis];
+				_isoShown[axis] = cut ? goal : _isoShown[axis] + (goal - _isoShown[axis]) * isoCameraFollow(seconds, 14.0);
+				if (std::abs(goal - _isoShown[axis]) < 0.02) _isoShown[axis] = goal;
 			}
 			// (a big explosion shakes the picture a moment, as the 3D view's camera shakes: setting "Screen shake"; the map flashes)
 			double shake[2] = { 0.0, 0.0 };
@@ -4405,6 +4458,7 @@ void FirstPersonMode::updateIsoView()
 				shift[axis] = target[axis] + (subPixel ? moved : std::round(moved * grid) / grid);
 			}
 			_isoView->setIsoShift(shift[0], shift[1]);
+			for (int axis = 0; axis < 2; ++axis) _isoDrawn[axis] = target[axis] - shift[axis];
 		}
 		// Extra "turn": [ and ] turn 3DIso a quarter about the view's middle, Shift+[ and Shift+] tilt it 15 degrees flatter or
 		// steeper (from 10 to 80 degrees down), smoothly; drawn in 3D (see FirstPersonView::setIsoTurn).
@@ -4738,6 +4792,59 @@ void FirstPersonMode::followIsoPivotLevel()
 		_isoPivotLevelBefore = _isoPivotLevel;
 	}
 	_isoPivotSeen = offset;
+}
+
+/**
+ * 3DIso: is a point (voxels) on the picture showing the map's offset a shot holds it on (see updateIsoView), at its own zoom
+ * and turn, a margin in from its sides and above the HUD over its bottom? Worked out from the picture as last drawn, which
+ * may still be gliding there: with parallel rays a scroll moves every point alike, so the point is moved back by as much as
+ * the point the picture's middle shows moves (see FirstPersonView::setIsoCamera: across and down along the map's canvas).
+ */
+bool FirstPersonMode::isoPictureShows(const Position &voxel) const
+{
+	const Map *map = _state->_map;
+	const double across = _isoHold.offset[0] - _isoDrawn[0], down = _isoHold.offset[1] - _isoDrawn[1];
+	const double point[3] = { voxel.x + down + across / 2.0, voxel.y + down - across / 2.0, (double)voxel.z };
+	double x, y;
+	if (!_isoView || !_isoView->isoViewOf(point, x, y)) return false;
+	const double width = _isoView->getWidth(), toView = width / map->getWidth();
+	const double margin = 0.04 * width, bottom = (map->getHeight() - map->getIconHeight()) * toView;
+	return x >= margin && x <= width - margin && y >= margin && y <= bottom - margin;
+}
+
+/**
+ * 3DIso's shot camera: can a round's whole way, from its start to where it lands, show on the picture zoomed in to zoomTo?
+ * If so, on the frame it has (the rounds of a burst go much the same way: the picture stays) or on the way's middle
+ * (_isoShot.frame); if not, it follows the round.
+ */
+bool FirstPersonMode::isoShotFrame(const Projectile *round, double zoomTo)
+{
+	const Map *map = _state->_map;
+	const Position from = round->getPosition(-100000), to = round->getPosition(100000);
+	const double ends[2][3] = { { (double)from.x, (double)from.y, (double)from.z }, { (double)to.x, (double)to.y, (double)to.z } };
+	double shown[2][2];
+	for (int end = 0; end < 2; ++end)
+	{
+		if (!_isoView->isoViewOf(ends[end], shown[end][0], shown[end][1])) return false;
+	}
+	// (the picture as last drawn, at its zoom then: drawn with parallel rays, its sizes go with the zoom)
+	const double scale = zoomTo / std::max(1e-6, _isoZoom);
+	const double width = _isoView->getWidth(), toView = width / map->getWidth(), margin = 0.04 * width;
+	const double halfWidth = width / 2.0 - margin, halfHeight = (map->getHeight() - map->getIconHeight()) * toView / 2.0 - margin;
+	auto fits = [&](const double middle[3]) {
+		double x, y;
+		if (!_isoView->isoViewOf(middle, x, y)) return false;
+		for (int end = 0; end < 2; ++end)
+		{
+			if (std::abs(shown[end][0] - x) * scale > halfWidth || std::abs(shown[end][1] - y) * scale > halfHeight) return false;
+		}
+		return true;
+	};
+	if (_isoShot.framed && fits(_isoShot.frame)) return true;
+	const double middle[3] = { (from.x + to.x) / 2.0, (from.y + to.y) / 2.0, (from.z + to.z) / 2.0 };
+	if (!fits(middle)) return false;
+	std::copy(middle, middle + 3, _isoShot.frame);
+	return true;
 }
 
 /** Refresh picking only after setIsoCamera has installed this frame's projection. */

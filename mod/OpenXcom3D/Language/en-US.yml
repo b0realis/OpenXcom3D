@@ -420,7 +420,7 @@ en-US:
   STR_FPS_ISO_WEATHER_DESC: "The 3D view's rain, snow and blowing sand, and the sea's specks and bubbles, over 3DIso (with its 3D effects)."
   STR_FPS_ISO_SMOOTH: "3DIso smooth transitions"
   STR_FPS_ISO_SMOOTH_DESC: "YES: a level's floors glide in and dissolve, and the art cross-fades when switched or turned. NO: all at once, as the map does."
-  STR_FPS_ISO_SHOT_CAMERA_DESC: "3DIso zooms in on a shot and follows it to where it hits, a moment on the blast, then glides back to where it was."
+  STR_FPS_ISO_SHOT_CAMERA_DESC: "3DIso zooms in on a shot, all of it in sight if it fits, else followed to where it hits; a moment on the blast, then glides back."
   STR_FPS_ISO_FLIGHT_QUICK: "Quick"
   STR_FPS_ISO_FLIGHT_SMOOTH: "Smooth"
   STR_FPS_ISO_EFFECTS: "3DIso 3D effects"

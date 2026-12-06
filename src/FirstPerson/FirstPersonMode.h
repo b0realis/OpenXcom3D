@@ -78,6 +78,7 @@ class FirstPersonScanner;
 class FirstPersonSounds;
 class FirstPersonAmbience;
 class Game;
+class Projectile;
 struct PathfindingStep;
 class InteractiveSurface;
 class NumberText;
@@ -1446,7 +1447,25 @@ private:
 		double aim[2] = {};     // ...the point it's going to: the shot's, on the map (its canvas less its offset)
 		double zoomBack = 1.0;  // the zoom it goes back to
 		Uint32 since = 0;       // the blasts' last frame (they're held a moment after)
+		bool framed = false;    // the round's way shown whole, from its start to where it lands: the picture on frame
+		double frame[3] = {};   // ...the point its middle shows (voxels), kept for the burst's next rounds that fit it
 	} _isoShot;
+	/// ...framing a round (see isoShotFrame): can its whole way show on the picture zoomed in to zoomTo?
+	bool isoShotFrame(const Projectile *round, double zoomTo);
+	/// 3DIso: a shot holds the picture (see updateIsoView). The game moves its camera for a shot (onto a soldier an alien
+	/// hits, back to where it started after each round of a burst, a screen on as a round leaves it); the picture stays.
+	struct IsoHold
+	{
+		bool on = false;        // a shot under way: a round flying, a blast playing, or the moment between a burst's rounds
+		bool released = false;  // ...a round or blast off the picture (or the picture not shown): the game's camera followed
+		double offset[2] = {};  // ...the map's offset the picture stays on: the one from before the shot
+		Uint32 last = 0;        // ...its last frame with a round or a blast
+	} _isoHold;
+	double _isoCalm[2] = { 0.0, 0.0 }; // the map's offset the last frame no shot was under way
+	double _isoDrawn[2] = { 0.0, 0.0 }; // the map's offset 3DIso's picture shows as last drawn (glide, shot camera, shake)
+	bool _isoCalmSet = false;
+	/// Is a point (voxels) on 3DIso's picture as last drawn, a margin in from its sides and above the HUD?
+	bool isoPictureShows(const Position &voxel) const;
 	/// 3DIso's tactical flare (research): the flare key on 3DIso throws one from the selected soldier at the tile pointed at.
 	void throwIsoFlare();
 	bool _isoFlareKeyDown = false;
