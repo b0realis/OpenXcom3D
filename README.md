@@ -41,6 +41,10 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 **But be careful!** It can be a traumatic experience.
 
+## 1.18-experimental (a pre-release)
+
+A test build ahead of 1.18 on the [Releases page](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.18-experimental); 1.17 stays the stable release. 3DIso faster at the display's size and steady through shots, the 3D VIEW tab searches as you type, and the Steam Deck's black faces and water on SteamOS's preview driver fixed. Tell us what looks wrong: [open an issue](https://github.com/b0realis/OpenXcom3D/issues/new) with a screenshot and the save.
+
 ## New in 1.17
 
 *The 3DIso roundtrip release.*

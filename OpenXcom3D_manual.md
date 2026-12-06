@@ -1,6 +1,6 @@
 # OpenXcom3D manual
 
-Version 1.17. OpenXcom3D is **OpenXcom Extended (OXCE)** with a first-person 3D battlescape: an engine add-on (`src/FirstPerson/`, with small hooks in the core) and a data mod (`OpenXcom3D`) that switches it on.
+Version 1.18-experimental. OpenXcom3D is **OpenXcom Extended (OXCE)** with a first-person 3D battlescape: an engine add-on (`src/FirstPerson/`, with small hooks in the core) and a data mod (`OpenXcom3D`) that switches it on.
 
 In short, with pictures: the [play guide](https://b0realis.github.io/OpenXcom3D/play.html) has [every key](https://b0realis.github.io/OpenXcom3D/play.html#keys), [every setting](https://b0realis.github.io/OpenXcom3D/play.html#settings) and how each plays, what's on the screen, and every feature. This manual has the whole story.
 
@@ -1012,7 +1012,7 @@ So a full 1920×1080 view, which the CPU draws at about 25 frames a second, runs
 | Branch | **`oxce-plus`** |
 | Commit | **`f0134ef8065799c7723953d64b565f7832bfd782`** — 2026-09-29 15:04:49 +0200, author Meridian, "Merge remote-tracking branch 'SupSuper/master' into oxce-plus" |
 | Version string | **OpenXcom Extended 8.7.1 (v2026-09-19)** |
-| OpenXcom3D | engine add-on and mod version **1.17** (`requiredExtendedEngine: OpenXcom3D`, `requiredExtendedVersion: "1.0.17"`: OXCE would read "1.09" as 1.9, so the engine counts 1.0.9, 1.0.10, 1.0.11, 1.0.12) |
+| OpenXcom3D | engine add-on and mod version **1.18-experimental** (`requiredExtendedEngine: OpenXcom3D`, `requiredExtendedVersion: "1.0.18"`: OXCE would read "1.09" as 1.9, so the engine counts 1.0.9, 1.0.10, 1.0.11, 1.0.12) |
 
 `openxcom3d.patch` holds every change on top of that commit:
 
@@ -1134,13 +1134,13 @@ What `FirstPersonView` draws:
 | `OptionInfo.cpp` | Loading a key binding clears Shift, Alt and Ctrl, except for `keyFpsLeanHold` (the lean key, held with the strafe keys, Left Shift by default) |
 | `OptionsBaseState.{h,cpp}` | 3D VIEW tab via `FirstPerson::hasOptionsTab/createOptionsTab` |
 | `Mod.{h,cpp}` | Parses `firstPerson:` at the end of `Mod::loadFile` |
-| `ModInfo.cpp` | Engine row `{"OpenXcom3D", 1.0.17}` (add-on builds only; 1.17) |
+| `ModInfo.cpp` | Engine row `{"OpenXcom3D", 1.0.18}` (add-on builds only; 1.18) |
 | `CrossPlatform.cpp` | Add-on builds use their own user/config folders (`~/.local/share/openxcom3d`, `~/.config/openxcom3d`, `Documents/OpenXcom3D`, …). Data folders are shared with stock OXCE |
 | `OpenXcom.2010.vcxproj{,.filters}` | The add-on's files |
 
 ## 11. Version history
 
-### 1.18 (not released)
+### 1.18-experimental (2026-12-06, a pre-release)
 
 - **The graphics card checks its own pictures** (a player's Steam Deck, GitHub issues #276 and #282: with *Renderer* GPU, first person turned to black faces and lines of sky after a few seconds, "fine with Surface relief off", and the water went black or lost its reflections): once a run the card's plain picture is checked against the CPU's, and the finer parts (*Surface relief*, *Reflections*, *Metallic surfaces*, *Light shafts*, *Coloured lights*) against it as each kind of frame is first drawn and every 20 seconds while playing; a part that turns lit pixels black is left out for the rest of the run and named in the log, a card whose plain picture is wrong gives the 3D view to the CPU (see *Renderer*). The same save draws right on NVIDIA, Intel (Mesa) and Mesa's software driver; the Deck's Mesa 26.1.2 predates fixes to the AMD shader compiler's loops and branches (Mesa 26.1.3 and 26.1.4). The program now also gives every value it may read a start (a relief at a floor's edge under a wall read a craft's mirror never looked into).
 - **The Steam Deck's driver builds with LLVM** (the same player on GitHub issues #276 and #282, after starting the game with `AMD_DEBUG=usellvm %command%`: "Seems to fix it in both cases"): Mesa's AMD driver names its shader compiler in the card's name, and its own one, ACO, is what drew the black faces and water in Mesa 26.1.0 to 26.1.2 (the Deck's SteamOS preview); with that driver the game now closes the card again before anything is built on it and opens it with Mesa's other compiler, LLVM (adding `usellvm` to the player's own `AMD_DEBUG`), and says so in the log, whose card line then names LLVM. Every other card and driver is left alone, a newer Mesa keeps ACO, and the self-check above stays the net (a Mesa built without LLVM). LLVM takes longer to build the 3D view's programs: the first PREPARING 3D, or a graphics setting changed in battle, waits longer. (`OPENXCOM3D_GPU_KEEP_ACO=1` keeps ACO, to try a new driver.)
