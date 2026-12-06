@@ -87,6 +87,7 @@ struct Save {
 struct FirstPersonView {
  Map *_map;Save *_save;Game *_game;
  bool _iso=true,_isoTurned=false;float _isoVoxelShare=0,_isoZoomTotal=1;int _isoLowLevel=0;
+ const void *_isoNumberActor=nullptr;
  double _isoOffset[2]={0,0};struct {Uint8 hitbox[1]={40};} _colors;
  SDL_Color palette[256];
  struct Sprite {int frame;Uint8 tint;};struct Line {float a[3],b[3];Uint8 colour;int width;bool over;};

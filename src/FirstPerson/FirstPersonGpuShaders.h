@@ -197,6 +197,7 @@ struct Hit
 
 uniform ivec2 uDitherShift; // where the pattern starts (3DIso: carried along with the picture as it scrolls, see FirstPersonView::setIsoCamera)
 float dither(int x, int y) { return Bayer[((y + uDitherShift.y) & 3) * 4 + ((x + uDitherShift.x) & 3)]; }
+float ditherFixed(int x, int y) { return Bayer[(y & 3) * 4 + (x & 3)]; } // (a point already counted on the world: no shift on top)
 
 float ghostOpacity(float span)
 {
@@ -2714,8 +2715,9 @@ bool paintIso(ivec2 whole, vec2 fraction, vec3 origin, vec3 direction, out IsoAr
 					else if (part == 3) place = vec3(artX / 2.0, 16.0 - artX / 2.0, 32.0 + float(yOffset) - artY);
 					if (cutBetween && z == topLevel)
 					{
-						// (a floor fades in or out with the cut's way through its level, dithered; the rest below the cut)
-						bool shown = part == 0 ? dither(2 * (whole.x + uIsoMapOffset.x) + int(floor(fraction.x * 2.0)), 2 * (whole.y + uIsoMapOffset.y) + int(floor(fraction.y * 2.0))) < (uClipTop - float(z) * 24.0) / 24.0
+						// (a floor fades in or out with the cut's way through its level, dithered, the pattern on the world as the
+						// CPU's; the rest below the cut)
+						bool shown = part == 0 ? ditherFixed(2 * whole.x + int(floor(fraction.x * 2.0)), 2 * whole.y + int(floor(fraction.y * 2.0))) < (uClipTop - float(z) * 24.0) / 24.0
 							: float(z) * 24.0 + place.z < uClipTop;
 						if (!shown) continue;
 					}

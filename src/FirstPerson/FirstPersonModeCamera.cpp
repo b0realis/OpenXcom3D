@@ -942,7 +942,8 @@ double FirstPersonMode::eyeHeight(const BattleUnit *unit) const
 	if (solid(z))
 	{
 		while (z > standZ && solid(z)) --z;
-		eye = std::min(eye, z + 0.5 - PressedEyeLower);
+		// (none free above the floor: the game's own sight kept; and never under the feet)
+		if (z > standZ) eye = std::min(eye, std::max(standZ + 1.0, z + 0.5 - PressedEyeLower));
 	}
 	return eye;
 }

@@ -636,6 +636,7 @@ void FirstPersonView::drawSprite(const Surface *sprite, int anchorX, int anchorY
  */
 void FirstPersonView::replayDrawList()
 {
+	finishVoxelJobs(); // (the bodies the CPU draws, worked out on all the view's threads)
 	if (_gpuRecording)
 	{
 		// (Recorded for the card, in order: the funnels write each step down. Its check has the CPU draw them too, below.)
@@ -673,6 +674,7 @@ void FirstPersonView::replayDrawList()
 	}
 	_drawList.clear();
 	_voxelSplats.clear();
+	_voxelJobs.clear();
 }
 
 /**
@@ -964,10 +966,97 @@ void FirstPersonView::recordVoxelUnit(const VoxelUnitModel &body, int walkPhase,
 		eyeAt[1] = (float)((toEye[0] * sine - toEye[1] * cosine) / measure);
 		eyeAt[2] = (float)(toEye[2] / measure);
 	}
+	// The cubes themselves (see voxelJobSplats): drawn by the CPU, worked out later with every other body of the frame on
+	// all the view's threads (see finishVoxelJobs: a squad's bodies were most of what 3DIso's frame took the processor
+	// after the rays); for the card's check, here and now.
+	VoxelJob job;
+	job.body = &body;
+	job.fallen = fallen;
+	job.coarse = coarse;
+	job.bare = bare;
+	job.right = &right;
+	job.ahead = &ahead;
+	job.up = &up;
+	job.recolour = recolour;
+	job.voxels = voxels;
+	job.drawn = coarse ? coarse->voxel.size() : voxels;
+	job.direction = direction;
+	job.shade = shade;
+	job.stride = stride;
+	job.level = level;
+	job.items = items;
+	std::copy(base, base + 3, job.base);
+	for (int axis = 0; axis < 3; ++axis)
+	{
+		std::copy(toCamera[axis], toCamera[axis] + 3, job.toCamera[axis]);
+		job.edgesNow[axis][0] = edgesNow[axis][0];
+		job.edgesNow[axis][1] = edgesNow[axis][1];
+		job.leanNow[axis] = leanNow[axis];
+		job.eyeAt[axis] = eyeAt[axis];
+	}
+	job.focal = focal;
+	job.axisAcross = axisAcross;
+	job.axisDown = axisDown;
+	job.cutBelow = cutBelow;
+	job.cutAbove = cutAbove;
+	// The cubes' outlines (see drawVoxelUnit): the three half edges as seen straight ahead at a depth of one, and how
+	// much deeper each goes.
+	step.voxelOutline = cubes;
+	for (int axis = 0; axis < 3; ++axis)
+	{
+		step.voxelEdges[axis][0] = (float)edges[axis][0];
+		step.voxelEdges[axis][1] = (float)edges[axis][1];
+		step.voxelLean[axis] = (float)lean[axis];
+	}
+	step.voxelMiddle[0] = (float)middleX;
+	step.voxelMiddle[1] = (float)middleY;
+	if (!onCard)
+	{
+		// (its splats and their place in _voxelSplats filled in by finishVoxelJobs; a body none of whose cubes shows draws nothing)
+		job.step = _drawList.size();
+		step.voxelFirst = step.voxelCount = 0;
+		_voxelJobs.push_back(job);
+		_drawList.push_back(step);
+		return;
+	}
+	if (!_gpuRecordOnly)
+	{
+		voxelJobSplats(job, _voxelSplats, step.voxelHalfMax);
+	}
+	step.voxelCount = _voxelSplats.size() - step.voxelFirst;
+	if (step.voxelCount == 0 && voxels == 0) return;
+	sortSplatsByRow(_voxelSplats, step.voxelFirst, _voxelRowStarts, _voxelSorted);
+	_drawList.push_back(step);
+}
+
+/**
+ * A voxel body's cubes as splats on the screen (see recordVoxelUnit, which worked out what they share): each one that
+ * shows from this side, not cut by the floor or the ceiling, and turns a bare face to the eye, projected, sized and
+ * shaded; then what it holds, left out of the coarse blocks, at its own size. Reads only the body and the job: run on
+ * any of the view's threads (see finishVoxelJobs).
+ * @param job The body's job.
+ * @param splats Where they are added.
+ * @param halfMax The biggest one's half height, raised to it.
+ */
+void FirstPersonView::voxelJobSplats(const VoxelJob &job, std::vector<VoxelSplat> &splats, float &halfMax) const
+{
+	const VoxelUnitModel &body = *job.body;
+	const VoxelUnitModel::FallShape *fallen = job.fallen;
+	const VoxelUnitModel::Coarse *coarse = job.coarse;
+	const std::vector<Uint8> *bare = job.bare;
+	const std::vector<float> &right = *job.right, &ahead = *job.ahead, &up = *job.up;
+	const Uint8 *recolour = job.recolour;
+	const size_t voxels = job.voxels;
+	const int direction = job.direction, shade = job.shade, stride = job.stride;
+	const bool level = job.level, items = job.items;
+	const float *base = job.base, *eyeAt = job.eyeAt, *leanNow = job.leanNow;
+	const float (*toCamera)[3] = job.toCamera;
+	const float (*edgesNow)[2] = job.edgesNow;
+	const float focal = job.focal, axisAcross = job.axisAcross, axisDown = job.axisDown, cutBelow = job.cutBelow, cutAbove = job.cutAbove;
 	const float faceHalf = 0.5f * (float)VoxelCubeEdge;
-	const size_t drawn = coarse ? coarse->voxel.size() : voxels;
-	if (!(onCard && _gpuRecordOnly)) _voxelSplats.reserve(_voxelSplats.size() + drawn);
-	for (size_t i = 0; i < drawn && !(onCard && _gpuRecordOnly); ++i)
+	const size_t drawn = job.drawn;
+	splats.reserve(splats.size() + drawn);
+	for (size_t i = 0; i < drawn; ++i)
 	{
 		const size_t k = coarse ? coarse->voxel[i] : i;
 		// (seen from one of the 8 directions, what fits its drawing and the pieces added for it, see VoxelUnitModel::views)
@@ -998,11 +1087,11 @@ void FirstPersonView::recordVoxelUnit(const VoxelUnitModel &body, int walkPhase,
 		splat.depth = depth;
 		const Uint8 own = fallen ? fallen->colour[k] : body.colour(k, direction, level);
 		splat.colour = shadeColor(recolour && (fallen || body.part[k] != VoxelUnitModel::Item) ? recolour[own] : own, shade);
-		step.voxelHalfMax = std::max(step.voxelHalfMax, splat.halfY);
-		_voxelSplats.push_back(splat);
+		halfMax = std::max(halfMax, splat.halfY);
+		splats.push_back(splat);
 	}
 	// (what it holds, left out of the coarse blocks: its cubes whole, at their own size)
-	if (coarse && !fallen && items && !(onCard && _gpuRecordOnly))
+	if (coarse && !fallen && items)
 	{
 		for (size_t k = 0; k < voxels; ++k)
 		{
@@ -1023,39 +1112,63 @@ void FirstPersonView::recordVoxelUnit(const VoxelUnitModel &body, int walkPhase,
 			splat.halfY = std::min((float)VoxelSplatHalfMax, reachY * splat.nearer / stride);
 			splat.depth = depth;
 			splat.colour = shadeColor(body.colour(k, direction, level), shade);
-			step.voxelHalfMax = std::max(step.voxelHalfMax, splat.halfY);
-			_voxelSplats.push_back(splat);
+			halfMax = std::max(halfMax, splat.halfY);
+			splats.push_back(splat);
 		}
 	}
-	step.voxelCount = _voxelSplats.size() - step.voxelFirst;
-	if (step.voxelCount == 0 && !(onCard && voxels > 0)) return;
-	// The cubes' outlines (see drawVoxelUnit): the three half edges as seen straight ahead at a depth of one, and how
-	// much deeper each goes.
-	step.voxelOutline = cubes;
-	for (int axis = 0; axis < 3; ++axis)
+}
+
+/**
+ * A body's splats sorted by row, for each band of the view to find its own (see drawVoxelUnit): into a bucket for each
+ * row, in one pass. (Sorting them one against another was four fifths of what a body's cubes took to make ready: a
+ * player, GitHub issue #182. Rows further off the view than a cube can reach share the first and the last bucket: no
+ * band looks for them.) In each row they keep their order.
+ * @param splats The splats; the body's are from `first` to the end.
+ * @param first Its first.
+ * @param rowStarts, sorted Room to work in.
+ */
+void FirstPersonView::sortSplatsByRow(std::vector<VoxelSplat> &splats, size_t first, std::vector<Uint32> &rowStarts, std::vector<VoxelSplat> &sorted) const
+{
+	const int margin = (int)VoxelSplatHalfMax + 2, rows = getHeight() + 2 * margin;
+	auto rowOf = [margin, rows](const VoxelSplat &splat) { return std::clamp((int)std::floor(splat.y) + margin, 0, rows - 1); };
+	rowStarts.assign((size_t)rows + 1, 0);
+	const auto from = splats.begin() + first;
+	for (auto splat = from; splat != splats.end(); ++splat) ++rowStarts[(size_t)rowOf(*splat) + 1];
+	for (int row = 0; row < rows; ++row) rowStarts[(size_t)row + 1] += rowStarts[row];
+	sorted.resize(splats.size() - first);
+	for (auto splat = from; splat != splats.end(); ++splat) sorted[rowStarts[rowOf(*splat)]++] = *splat;
+	std::copy(sorted.begin(), sorted.end(), from);
+}
+
+/**
+ * The bodies recorded for the CPU this frame (see recordVoxelUnit), worked out now, before their steps are drawn: each
+ * on whichever of the view's threads is free (a body reads only itself, see voxelJobSplats), sorted by row there, then
+ * laid into _voxelSplats one after another in the steps' order, as if worked out one by one.
+ */
+void FirstPersonView::finishVoxelJobs()
+{
+	const size_t count = _voxelJobs.size();
+	if (!count) return;
+	if (_voxelJobOutputs.size() < count) _voxelJobOutputs.resize(count);
+	forEachPiece((int)count, [this](int which) {
+		VoxelJobOutput &output = _voxelJobOutputs[which];
+		output.splats.clear();
+		output.halfMax = 0.0f;
+		voxelJobSplats(_voxelJobs[which], output.splats, output.halfMax);
+		sortSplatsByRow(output.splats, 0, output.rowStarts, output.sorted);
+	});
+	for (size_t which = 0; which < count; ++which)
 	{
-		step.voxelEdges[axis][0] = (float)edges[axis][0];
-		step.voxelEdges[axis][1] = (float)edges[axis][1];
-		step.voxelLean[axis] = (float)lean[axis];
+		const VoxelJobOutput &output = _voxelJobOutputs[which];
+		const size_t at = _voxelJobs[which].step;
+		if (at >= _drawList.size() || _drawList[at].kind != DrawStep::VoxelUnit) continue;
+		DrawStep &step = _drawList[at];
+		step.voxelFirst = _voxelSplats.size();
+		step.voxelCount = output.splats.size();
+		step.voxelHalfMax = std::max(step.voxelHalfMax, output.halfMax);
+		_voxelSplats.insert(_voxelSplats.end(), output.splats.begin(), output.splats.end());
 	}
-	step.voxelMiddle[0] = (float)middleX;
-	step.voxelMiddle[1] = (float)middleY;
-	// Sorted by row, for each band of the view to find its own (see drawVoxelUnit): into a bucket for each row, in one
-	// pass. (Sorting them one against another was four fifths of what a body's cubes took to make ready: a player,
-	// GitHub issue #182. Rows further off the view than a cube can reach share the first and the last bucket: no band
-	// looks for them.)
-	{
-		const int margin = (int)VoxelSplatHalfMax + 2, rows = getHeight() + 2 * margin;
-		auto rowOf = [margin, rows](const VoxelSplat &splat) { return std::clamp((int)std::floor(splat.y) + margin, 0, rows - 1); };
-		_voxelRowStarts.assign((size_t)rows + 1, 0);
-		const auto first = _voxelSplats.begin() + step.voxelFirst;
-		for (auto splat = first; splat != _voxelSplats.end(); ++splat) ++_voxelRowStarts[(size_t)rowOf(*splat) + 1];
-		for (int row = 0; row < rows; ++row) _voxelRowStarts[(size_t)row + 1] += _voxelRowStarts[row];
-		_voxelSorted.resize(step.voxelCount);
-		for (auto splat = first; splat != _voxelSplats.end(); ++splat) _voxelSorted[_voxelRowStarts[rowOf(*splat)]++] = *splat;
-		std::copy(_voxelSorted.begin(), _voxelSorted.end(), first);
-	}
-	_drawList.push_back(step);
+	_voxelJobs.clear();
 }
 
 /**

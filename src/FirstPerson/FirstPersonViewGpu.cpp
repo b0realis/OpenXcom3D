@@ -681,8 +681,20 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
  */
 void FirstPersonView::isoKeysFromCard(bool fullColor)
 {
+	if (!isoKeysSetup(fullColor)) return;
+	// (the pixels in bands on all the view's threads: a picture the display's size is two million of them)
+	runOnAllThreads(&FirstPersonView::isoKeysBands);
+}
+
+/**
+ * What isoKeysFromCard's pixels share, found once a frame: each tile's object's slot and the art's floor's lead.
+ * @param fullColor Whether the palette colours are noted too (see _isoPainted).
+ * @return False where the view's buffers aren't the picture's size (nothing to do).
+ */
+bool FirstPersonView::isoKeysSetup(bool fullColor)
+{
 	const size_t pixels = (size_t)getWidth() * getHeight();
-	if (_isoKeys.size() != pixels || _isoMarkDepth.size() != pixels || _isoCardResults.size() != pixels) return;
+	if (_isoKeys.size() != pixels || _isoMarkDepth.size() != pixels || _isoCardResults.size() != pixels) return false;
 	if (fullColor) _isoPainted.resize(pixels);
 	// (each tile's object: behind the units or in front of them, see isoKeyOf; found once a frame)
 	const int tiles = _save->getMapSizeXYZ();
@@ -693,39 +705,47 @@ void FirstPersonView::isoKeysFromCard(bool fullColor)
 	const double rayLength = std::sqrt(_forward[0] * _forward[0] + _forward[1] * _forward[1] + (_forward[2] / ZScale) * (_forward[2] / ZScale));
 	_isoKeysFloorBack = (float)(20.0 / rayLength);
 	_isoKeysFullColor = fullColor;
-	// (the pixels in bands on all the view's threads: a picture the display's size is two million of them)
-	runOnAllThreads(&FirstPersonView::isoKeysBands);
+	return true;
 }
 
 /**
- * isoKeysFromCard's work on one thread: each pixel's map order key and the depth its marks are tested at, from the card's
- * packed findings, band by band as the threads take them (see runOnAllThreads).
+ * isoKeysFromCard's work on one thread: band by band as the threads take them (see runOnAllThreads).
  */
 void FirstPersonView::isoKeysBands()
 {
-	const Uint32 *results = _isoCardResults.data();
-	const int width = getWidth(), height = getHeight(), tiles = _save->getMapSizeXYZ();
-	static const Uint8 partSlot[8] = { 0, 4, 6, 0, 0, 0, 0, 6 }; // (floor, west wall, north wall; 3: the object's own; 7: a door swinging, a wall)
-	const int bandCount = (height + BandRows - 1) / BandRows;
+	const int height = getHeight(), bandCount = (height + BandRows - 1) / BandRows;
 	for (int band = _rayWorkers.nextPiece++; band < bandCount; band = _rayWorkers.nextPiece++)
 	{
-		for (int y = band * BandRows; y < std::min(height, (band + 1) * BandRows); ++y)
+		isoKeysRows(band * BandRows, std::min(height, (band + 1) * BandRows), _isoCardResults.data());
+	}
+}
+
+/**
+ * Each pixel's map order key and the depth its marks are tested at, from the card's packed findings, on rows of the
+ * picture (its palette colours and depths already there).
+ * @param first, end The rows.
+ * @param results The card's findings, the whole picture's (a number a pixel).
+ */
+void FirstPersonView::isoKeysRows(int first, int end, const Uint32 *results)
+{
+	const int width = getWidth(), tiles = _save->getMapSizeXYZ();
+	static const Uint8 partSlot[8] = { 0, 4, 6, 0, 0, 0, 0, 6 }; // (floor, west wall, north wall; 3: the object's own; 7: a door swinging, a wall)
+	for (int y = first; y < end; ++y)
+	{
+		const Uint8 *row = getRaw(0, y);
+		for (int x = 0; x < width; ++x)
 		{
-			const Uint8 *row = getRaw(0, y);
-			for (int x = 0; x < width; ++x)
+			const size_t at = (size_t)y * width + x;
+			// (packed on the card, ISO_RESULTS: the tile | the part << 26 | met << 29 | the art's floor << 30 | no marks << 31)
+			const Uint32 result = results[at], tile = result & 0x3FFFFFFu, part = (result >> 26) & 7;
+			Uint32 key = 0;
+			if ((result & (1u << 29)) && row[x] && (int)tile < tiles)
 			{
-				const size_t at = (size_t)y * width + x;
-				// (packed on the card, ISO_RESULTS: the tile | the part << 26 | met << 29 | the art's floor << 30 | no marks << 31)
-				const Uint32 result = results[at], tile = result & 0x3FFFFFFu, part = (result >> 26) & 7;
-				Uint32 key = 0;
-				if ((result & (1u << 29)) && row[x] && (int)tile < tiles)
-				{
-					key = tile * 16 + (part == O_OBJECT ? _isoKeysObjectSlot[tile] : partSlot[part]);
-				}
-				_isoKeys[at] = key;
-				_isoMarkDepth[at] = !key || (result & (1u << 31)) ? Infinity : (result & (1u << 30)) ? _depthBuffer[at] - _isoKeysFloorBack : _depthBuffer[at];
-				if (_isoKeysFullColor) _isoPainted[at] = row[x];
+				key = tile * 16 + (part == O_OBJECT ? _isoKeysObjectSlot[tile] : partSlot[part]);
 			}
+			_isoKeys[at] = key;
+			_isoMarkDepth[at] = !key || (result & (1u << 31)) ? Infinity : (result & (1u << 30)) ? _depthBuffer[at] - _isoKeysFloorBack : _depthBuffer[at];
+			if (_isoKeysFullColor) _isoPainted[at] = row[x];
 		}
 	}
 }
@@ -936,7 +956,14 @@ bool FirstPersonView::gpuCastAllRays()
 		_cardStarted = false;
 		FirstPersonGpu::Timing timing;
 		const auto readBegan = std::chrono::steady_clock::now();
-		if (!gpu->finishRays(timed ? &timing : nullptr))
+		// (the map's order is found as the findings come back, where the card hands them over band by band, see
+		// FirstPersonGpu::Output::isoKeys; else from the copy below)
+		_isoKeysReady = isoKeysSetup(_cardIsoFull);
+		_isoKeysRowsDone = 0;
+		const bool finished = gpu->finishRays(timed ? &timing : nullptr);
+		const bool keysDone = _isoKeysReady && _isoKeysRowsDone == getHeight();
+		_isoKeysReady = false;
+		if (!finished)
 		{
 			return false;
 		}
@@ -955,7 +982,7 @@ bool FirstPersonView::gpuCastAllRays()
 				frames = 0;
 			}
 		}
-		isoKeysFromCard(_cardIsoFull);
+		if (!keysDone) isoKeysFromCard(_cardIsoFull);
 		return true;
 	}
 	FirstPersonGpu::Frame frame;
@@ -1012,6 +1039,14 @@ bool FirstPersonView::gpuCastAllRays()
 	{
 		if (!_cardBands) _cardBands = [this](int rows, const std::function<void(int, int)> &work) { forEachBand(rows, work); };
 		output.bands = &_cardBands;
+		// (and its findings turned into the map's order band by band as they come, not copied first: see isoKeysRows)
+		if (!_cardIsoKeys) _cardIsoKeys = [this](int first, int end, const Uint32 *results) {
+			if (!_isoKeysReady) return false;
+			isoKeysRows(first, end, results);
+			_isoKeysRowsDone += end - first;
+			return true;
+		};
+		output.isoKeys = &_cardIsoKeys;
 	}
 	// Each kind of frame the settings can ask for is drawn once before the first frame that is shown: with a coloured
 	// light, with light in the air, with both. A driver finishes a program the first time something is drawn with

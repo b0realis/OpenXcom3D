@@ -1195,8 +1195,9 @@ bool FirstPersonGpu::State::start(int device)
 #if defined(__linux__) && !defined(__ANDROID__)
 	// A driver that builds our programs wrong (see acoBuildsWrong): the card started again before anything is built on
 	// it, with Mesa's other compiler, LLVM, which the driver takes from AMD_DEBUG each time it opens the card (the
-	// player's own AMD_DEBUG kept, usellvm added; set here, on the renderer's thread, while the game's waits for it, see
-	// open). Where Mesa has no LLVM the card keeps ACO, and the self-check leaves out what it draws wrong (see CardCheck).
+	// player's own AMD_DEBUG kept, usellvm added; only ever changed here, never added: the game gave it a value while it
+	// ran on one thread, see createOptions, and the game's thread may read the environment meanwhile). Where Mesa has no
+	// LLVM the card keeps ACO, and the self-check leaves out what it draws wrong (see CardCheck).
 	if (acoBuildsWrong(context.name()))
 	{
 		const std::string before = context.name();
@@ -1210,8 +1211,7 @@ bool FirstPersonGpu::State::start(int device)
 		{
 			// (no card that way: as it was)
 			context.destroy();
-			if (own) setenv("AMD_DEBUG", ownFlags.c_str(), 1);
-			else unsetenv("AMD_DEBUG");
+			setenv("AMD_DEBUG", ownFlags.c_str(), 1);
 			if (!context.create(device, es))
 			{
 				return false;
@@ -2013,7 +2013,7 @@ bool FirstPersonGpu::State::setTargets(int width, int height, int results, int l
 {
 	if (targets.size() > 80 && layer == 0 && !keepTargets)
 	{
-		readPending(nullptr); // (a 3DIso frame started ahead: read before its pictures go)
+		if (!packed.on) readPending(nullptr); // (a 3DIso frame started ahead: read before its pictures go; one in the pack buffers keeps there)
 		for (auto &entry : targets)
 		{
 			freeTargets(entry.second);
@@ -4387,10 +4387,12 @@ bool FirstPersonGpu::State::readPacked(const Output &output, int columns, int ro
 	}
 	if (read)
 	{
+		// (3DIso's findings, where the view takes them as they are: handed over after the band's colours and depths, not copied)
+		const bool handOver = pictures[3].mapped && output.isoKeys && *output.isoKeys;
 		const auto copy = [&](int first, int end) {
 			for (const Picture &picture : pictures)
 			{
-				if (!picture.mapped) continue;
+				if (!picture.mapped || (handOver && &picture == &pictures[3])) continue;
 				const size_t rowBytes = (size_t)columns * picture.bytes;
 				// (the palette colours into the view's surface, row by row at its pitch; the rest as they are)
 				if (picture.pixels == output.color && output.colorPitch != columns)
@@ -4401,6 +4403,11 @@ bool FirstPersonGpu::State::readPacked(const Output &output, int columns, int ro
 				{
 					std::memcpy(picture.pixels + (size_t)first * rowBytes, picture.mapped + (size_t)first * rowBytes, (size_t)(end - first) * rowBytes);
 				}
+			}
+			// (the view not ready to take them: copied as the rest)
+			if (handOver && !(*output.isoKeys)(first, end, (const Uint32 *)pictures[3].mapped))
+			{
+				std::memcpy(pictures[3].pixels + (size_t)first * columns * 4, pictures[3].mapped + (size_t)first * columns * 4, (size_t)(end - first) * columns * 4);
 			}
 		};
 		if (output.bands && *output.bands) (*output.bands)(rows, copy);

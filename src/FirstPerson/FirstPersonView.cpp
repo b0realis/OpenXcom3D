@@ -817,8 +817,14 @@ bool FirstPersonView::startCardFrame()
 	prepareIsoTileArt();
 	if (_isoExtras & IsoExtraTrueColour)
 	{
-		_isoFull.assign((size_t)getWidth() * getHeight(), 0u);
-		_isoPainted.assign((size_t)getWidth() * getHeight(), 0);
+		// (cleared band by band on the view's threads: some 18 MB at the display's size)
+		const size_t width = getWidth(), pixels = width * getHeight();
+		_isoFull.resize(pixels);
+		_isoPainted.resize(pixels);
+		forEachBand(getHeight(), [&](int first, int end) {
+			std::fill(_isoFull.begin() + first * width, _isoFull.begin() + end * width, 0u);
+			std::fill(_isoPainted.begin() + first * width, _isoPainted.begin() + end * width, (Uint8)0);
+		});
 	}
 	_frameBegun = true;
 	_cardStart = true;
@@ -857,14 +863,15 @@ void FirstPersonView::draw()
 		}
 	} drawTimer { drawTime && getWidth() >= 320 ? this : nullptr };
 	// (3DIso: its dither pattern carried along with the picture while it's drawn, see setIsoCamera; any other picture's
-	// starts at its corner)
+	// starts at its corner. In the view's pixels, which the passes after the rays work in: a card's rays at a Render scale
+	// under 100% are fewer, and a scroll of a ray is more than a pixel. The CPU's own rays are a pixel each.)
 	struct DitherOrigin
 	{
 		DitherOrigin(int x, int y) { DitherShift[0] = x; DitherShift[1] = y; }
 		~DitherOrigin() { DitherShift[0] = DitherShift[1] = 0; }
 	};
 	const bool isoPicture = _iso || _isoTurned;
-	const DitherOrigin ditherOrigin(isoPicture ? _isoDitherShift[0] : 0, isoPicture ? _isoDitherShift[1] : 0);
+	const DitherOrigin ditherOrigin(isoPicture ? _isoViewDitherShift[0] : 0, isoPicture ? _isoViewDitherShift[1] : 0);
 	// A camera's feed with a bad signal may hold its last picture a moment (see updateSignalGlitches).
 	if (_signalGlitches && updateSignalGlitches())
 	{
@@ -1781,6 +1788,7 @@ void FirstPersonView::drawIsoCursor()
 	}
 	BattlescapeState *state = _save->getBattleState();
 	SurfaceSet *frames = _game->getMod()->getSurfaceSet("CURSOR.PCK");
+	if (cursor == CT_NONE) _isoNumberActor = nullptr; // (the cursor hidden, the battle busy: see the end)
 	if (cursor == CT_NONE || (state && state->getMouseOverIcons()) || !frames) return;
 	Position selected;
 	_map->getSelectorPosition(&selected);
@@ -1898,6 +1906,9 @@ void FirstPersonView::drawIsoCursor()
 		}
 	if (!spritesExact && areaFound && cursor != CT_NONE && cursor != CT_NORMAL) drawIsoCursorSign(cursor, selected, cursorSize, level, areaFloor, areaSeen);
 	if (_isoTurned && areaFound && cursor >= CT_AIM) drawIsoCursorNumber(cursor, selected, cursorSize, level);
+	// (no number this frame, the aim given up: its line of sight looked for anew the next time, as the map does whenever its
+	// cursor changes; a soldier that walked into sight of the tile, a door opened, see the tile now)
+	else _isoNumberActor = nullptr;
 }
 
 /**

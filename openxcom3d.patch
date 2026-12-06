@@ -26218,10 +26218,10 @@ index 000000000..bff3b6898
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..483fc60ef
+index 000000000..e6364e46f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,2683 @@
+@@ -0,0 +1,2690 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -27633,6 +27633,13 @@ index 000000000..483fc60ef
 +{
 +	using namespace Options;
 +	const char *category = "STR_FIRST_PERSON";
++#if defined(__linux__) && !defined(__ANDROID__)
++	// (Mesa's AMD_DEBUG given a value, an empty one, which Mesa reads as none, unless the player gave one: while the game
++	// still runs on one thread, as it does here, before the game's window. The card may be opened again later with it
++	// changed, on the renderer's thread while the game's runs on, see FirstPersonGpu.cpp, acoBuildsWrong: changing a
++	// variable's value is safe beside a thread reading the environment, adding one isn't.)
++	setenv("AMD_DEBUG", "", 0);
++#endif
 +
 +	// The settings (YES/NO switches and numbers), in the order the Settings list shows them.
 +	// First the headline feature: hovering a soldier's button shows that soldier's helmet camera.
@@ -31438,10 +31445,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..7db5e095d
+index 000000000..5b33aa460
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,4648 @@
+@@ -0,0 +1,4655 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -32639,8 +32646,9 @@ index 000000000..7db5e095d
 +#if defined(__linux__) && !defined(__ANDROID__)
 +	// A driver that builds our programs wrong (see acoBuildsWrong): the card started again before anything is built on
 +	// it, with Mesa's other compiler, LLVM, which the driver takes from AMD_DEBUG each time it opens the card (the
-+	// player's own AMD_DEBUG kept, usellvm added; set here, on the renderer's thread, while the game's waits for it, see
-+	// open). Where Mesa has no LLVM the card keeps ACO, and the self-check leaves out what it draws wrong (see CardCheck).
++	// player's own AMD_DEBUG kept, usellvm added; only ever changed here, never added: the game gave it a value while it
++	// ran on one thread, see createOptions, and the game's thread may read the environment meanwhile). Where Mesa has no
++	// LLVM the card keeps ACO, and the self-check leaves out what it draws wrong (see CardCheck).
 +	if (acoBuildsWrong(context.name()))
 +	{
 +		const std::string before = context.name();
@@ -32654,8 +32662,7 @@ index 000000000..7db5e095d
 +		{
 +			// (no card that way: as it was)
 +			context.destroy();
-+			if (own) setenv("AMD_DEBUG", ownFlags.c_str(), 1);
-+			else unsetenv("AMD_DEBUG");
++			setenv("AMD_DEBUG", ownFlags.c_str(), 1);
 +			if (!context.create(device, es))
 +			{
 +				return false;
@@ -33457,7 +33464,7 @@ index 000000000..7db5e095d
 +{
 +	if (targets.size() > 80 && layer == 0 && !keepTargets)
 +	{
-+		readPending(nullptr); // (a 3DIso frame started ahead: read before its pictures go)
++		if (!packed.on) readPending(nullptr); // (a 3DIso frame started ahead: read before its pictures go; one in the pack buffers keeps there)
 +		for (auto &entry : targets)
 +		{
 +			freeTargets(entry.second);
@@ -35831,10 +35838,12 @@ index 000000000..7db5e095d
 +	}
 +	if (read)
 +	{
++		// (3DIso's findings, where the view takes them as they are: handed over after the band's colours and depths, not copied)
++		const bool handOver = pictures[3].mapped && output.isoKeys && *output.isoKeys;
 +		const auto copy = [&](int first, int end) {
 +			for (const Picture &picture : pictures)
 +			{
-+				if (!picture.mapped) continue;
++				if (!picture.mapped || (handOver && &picture == &pictures[3])) continue;
 +				const size_t rowBytes = (size_t)columns * picture.bytes;
 +				// (the palette colours into the view's surface, row by row at its pitch; the rest as they are)
 +				if (picture.pixels == output.color && output.colorPitch != columns)
@@ -35845,6 +35854,11 @@ index 000000000..7db5e095d
 +				{
 +					std::memcpy(picture.pixels + (size_t)first * rowBytes, picture.mapped + (size_t)first * rowBytes, (size_t)(end - first) * rowBytes);
 +				}
++			}
++			// (the view not ready to take them: copied as the rest)
++			if (handOver && !(*output.isoKeys)(first, end, (const Uint32 *)pictures[3].mapped))
++			{
++				std::memcpy(pictures[3].pixels + (size_t)first * columns * 4, pictures[3].mapped + (size_t)first * columns * 4, (size_t)(end - first) * columns * 4);
 +			}
 +		};
 +		if (output.bands && *output.bands) (*output.bands)(rows, copy);
@@ -36092,10 +36106,10 @@ index 000000000..7db5e095d
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..a1025e6c4
+index 000000000..159d87d28
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
-@@ -0,0 +1,378 @@
+@@ -0,0 +1,379 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -36285,6 +36299,7 @@ index 000000000..a1025e6c4
 +		Uint32 *isoResults = nullptr; // 3DIso (research), in place of results: a number a pixel, what its picture needs of them (see ISO_RESULTS in the shader)
 +		bool deferRead = false;  // the card set to it, not waited for: the pictures are read back by finishRays (3DIso: its frame started before the CPU's map and HUD, see FirstPersonView::startCardFrame)
 +		const std::function<void(int, const std::function<void(int, int)> &)> *bands = nullptr; // where given: work over the pictures' rows in bands on the view's threads (copying a deferred frame's pictures, see readPacked)
++		const std::function<bool(int, int, const Uint32 *)> *isoKeys = nullptr; // where given with isoResults: a deferred frame's findings handed over band by band (its rows, the whole picture's findings) once the band's colours and depths are in, not copied into isoResults where it takes them (true; see readPacked)
 +	};
 +	/// The frame's units and effects for the card: what the CPU's passes after the rays would draw, as primitives in
 +	/// their drawing order (see FirstPersonViewGpuEffects.cpp, which records them, and EffectsSource, which draws them).
@@ -36692,10 +36707,10 @@ index 000000000..c0549df31
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..26491b4d1
+index 000000000..1f06f33ca
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4260 @@
+@@ -0,0 +1,4262 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -36895,6 +36910,7 @@ index 000000000..26491b4d1
 +
 +uniform ivec2 uDitherShift; // where the pattern starts (3DIso: carried along with the picture as it scrolls, see FirstPersonView::setIsoCamera)
 +float dither(int x, int y) { return Bayer[((y + uDitherShift.y) & 3) * 4 + ((x + uDitherShift.x) & 3)]; }
++float ditherFixed(int x, int y) { return Bayer[(y & 3) * 4 + (x & 3)]; } // (a point already counted on the world: no shift on top)
 +
 +float ghostOpacity(float span)
 +{
@@ -39412,8 +39428,9 @@ index 000000000..26491b4d1
 +					else if (part == 3) place = vec3(artX / 2.0, 16.0 - artX / 2.0, 32.0 + float(yOffset) - artY);
 +					if (cutBetween && z == topLevel)
 +					{
-+						// (a floor fades in or out with the cut's way through its level, dithered; the rest below the cut)
-+						bool shown = part == 0 ? dither(2 * (whole.x + uIsoMapOffset.x) + int(floor(fraction.x * 2.0)), 2 * (whole.y + uIsoMapOffset.y) + int(floor(fraction.y * 2.0))) < (uClipTop - float(z) * 24.0) / 24.0
++						// (a floor fades in or out with the cut's way through its level, dithered, the pattern on the world as the
++						// CPU's; the rest below the cut)
++						bool shown = part == 0 ? ditherFixed(2 * whole.x + int(floor(fraction.x * 2.0)), 2 * whole.y + int(floor(fraction.y * 2.0))) < (uClipTop - float(z) * 24.0) / 24.0
 +							: float(z) * 24.0 + place.z < uClipTop;
 +						if (!shown) continue;
 +					}
@@ -42636,10 +42653,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..dec322829
+index 000000000..971f4afb5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5526 @@
+@@ -0,0 +1,5546 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -46945,13 +46962,15 @@ index 000000000..dec322829
 +			if (held(Options::keyFpsIsoZoomOut)) _isoZoomTarget = std::max(isoMinZoom(), _isoZoomTarget / std::pow(2.0, seconds * 1.5));
 +		}
 +		// (the reset key: back to the map's own side, slant and size)
++		// (asked while the shot camera has the zoom: done when it is back; asked where the picture isn't shown: forgotten)
 +		if (_isoResetAsked && cameraKeys && _isoShot.phase == 0)
 +		{
 +			_isoZoomTarget = 1.0;
 +			_isoTurnTarget = std::round(_isoTurnNow / 360.0) * 360.0; // (the nearest whole turn: the short way round)
 +			_isoTiltTarget = 0.0;
++			_isoResetAsked = false;
 +		}
-+		_isoResetAsked = false;
++		else if (!cameraKeys) _isoResetAsked = false;
 +		// A shot holds the picture. The game moves its camera for one: onto each blast of an explosive, onto a soldier hit in
 +		// melee or by psi, back to where the shot started after each round, a screen on as a round leaves the map's screen
 +		// (after the round itself with OXCE's "Smooth bullet camera"). The map cuts there and back; 3DIso glided both ways.
@@ -46962,7 +46981,11 @@ index 000000000..dec322829
 +		{
 +			const Position offsetNow = map->getCamera()->getMapOffset();
 +			const Projectile *round = map->getProjectile();
-+			const bool shotUnderWay = round != nullptr || !map->getExplosions()->empty();
++			// (and while one it took down falls: the game puts its camera back from the blast only after the fall, see
++			// ProjectileFlyBState; let go before, the picture glided to the blast and back)
++			bool falling = false;
++			if (_isoHold.on) for (const BattleUnit *unit : *_save->getUnits()) falling = falling || unit->getStatus() == STATUS_COLLAPSING;
++			const bool shotUnderWay = round != nullptr || !map->getExplosions()->empty() || falling;
 +			const Uint32 IsoHoldGap = 300; // (between a burst's rounds: a blast over, the next round not out yet)
 +			if (shotUnderWay && !_isoHold.on)
 +			{
@@ -47058,6 +47081,7 @@ index 000000000..dec322829
 +			// (a shot holding the picture: on the offset from before it; one gone off it, as the map, at once with OXCE's
 +			// "Smooth bullet camera" off, see above)
 +			const bool holding = _isoHold.on && !_isoHold.released, cut = _isoHold.on && _isoHold.released && !Options::battleSmoothCamera;
++			const double shownBefore[2] = { _isoShown[0], _isoShown[1] };
 +			for (int axis = 0; axis < 2; ++axis)
 +			{
 +				const double goal = holding ? _isoHold.offset[axis] : target[axis];
@@ -47084,7 +47108,11 @@ index 000000000..dec322829
 +			for (int axis = 0; axis < 2; ++axis)
 +			{
 +				const double middle = (axis == 0 ? map->getWidth() : map->getHeight() - map->getIconHeight()) / 2.0; // (the map over the HUD's middle)
-+				const double wanted = shotCamera.phase == 1 || shotCamera.phase == 2 ? shotCamera.aim[axis] - middle + _isoShown[axis] : 0.0;
++				const bool onShot = shotCamera.phase == 1 || shotCamera.phase == 2;
++				const double wanted = onShot ? shotCamera.aim[axis] - middle + _isoShown[axis] : 0.0;
++				// (on the shot, the picture moves with the shot's point alone: the game's camera cutting a screen on as the round
++				// leaves the map's screen, and back, moves the pan with it, not the picture)
++				if (onShot) shotCamera.pan[axis] += _isoShown[axis] - shownBefore[axis];
 +				shotCamera.pan[axis] += (wanted - shotCamera.pan[axis]) * isoCameraFollow(seconds, shotCamera.phase == 3 ? 6.0 : 9.0);
 +				if (std::abs(wanted - shotCamera.pan[axis]) < 0.05) shotCamera.pan[axis] = wanted;
 +			}
@@ -47595,7 +47623,16 @@ index 000000000..dec322829
 +	if (!on)
 +	{
 +		_isoZoomTarget = std::max(_isoZoomTarget, isoMinZoom());
++		_isoShot.zoomBack = std::max(_isoShot.zoomBack, isoMinZoom()); // (a shot followed now goes back to that)
 +		_isoTiltTarget = std::clamp(_isoTiltTarget, -15.0, 45.0);
++		// (and eased on from where turn and tilt are now, a fling under way too, not from the free camera's last target)
++		const Uint32 now = SDL_GetTicks();
++		_isoTurnFrom = _isoTurnNow;
++		_isoTurnStart = now;
++		_isoTurnEased = _isoTurnTarget;
++		_isoTiltFrom = _isoTiltNow;
++		_isoTiltStart = now;
++		_isoTiltEased = _isoTiltTarget;
 +	}
 +}
 +
@@ -50010,10 +50047,10 @@ index 000000000..ef3afcb35
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeCamera.cpp b/src/FirstPerson/FirstPersonModeCamera.cpp
 new file mode 100644
-index 000000000..2a279eadc
+index 000000000..b10cf55e5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeCamera.cpp
-@@ -0,0 +1,1050 @@
+@@ -0,0 +1,1051 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -50958,7 +50995,8 @@ index 000000000..2a279eadc
 +	if (solid(z))
 +	{
 +		while (z > standZ && solid(z)) --z;
-+		eye = std::min(eye, z + 0.5 - PressedEyeLower);
++		// (none free above the floor: the game's own sight kept; and never under the feet)
++		if (z > standZ) eye = std::min(eye, std::max(standZ + 1.0, z + 0.5 - PressedEyeLower));
 +	}
 +	return eye;
 +}
@@ -73754,10 +73792,10 @@ index 000000000..d43f8ffe8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..36b7f754e
+index 000000000..7de547cca
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2263 @@
+@@ -0,0 +1,2274 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -74577,8 +74615,14 @@ index 000000000..36b7f754e
 +	prepareIsoTileArt();
 +	if (_isoExtras & IsoExtraTrueColour)
 +	{
-+		_isoFull.assign((size_t)getWidth() * getHeight(), 0u);
-+		_isoPainted.assign((size_t)getWidth() * getHeight(), 0);
++		// (cleared band by band on the view's threads: some 18 MB at the display's size)
++		const size_t width = getWidth(), pixels = width * getHeight();
++		_isoFull.resize(pixels);
++		_isoPainted.resize(pixels);
++		forEachBand(getHeight(), [&](int first, int end) {
++			std::fill(_isoFull.begin() + first * width, _isoFull.begin() + end * width, 0u);
++			std::fill(_isoPainted.begin() + first * width, _isoPainted.begin() + end * width, (Uint8)0);
++		});
 +	}
 +	_frameBegun = true;
 +	_cardStart = true;
@@ -74617,14 +74661,15 @@ index 000000000..36b7f754e
 +		}
 +	} drawTimer { drawTime && getWidth() >= 320 ? this : nullptr };
 +	// (3DIso: its dither pattern carried along with the picture while it's drawn, see setIsoCamera; any other picture's
-+	// starts at its corner)
++	// starts at its corner. In the view's pixels, which the passes after the rays work in: a card's rays at a Render scale
++	// under 100% are fewer, and a scroll of a ray is more than a pixel. The CPU's own rays are a pixel each.)
 +	struct DitherOrigin
 +	{
 +		DitherOrigin(int x, int y) { DitherShift[0] = x; DitherShift[1] = y; }
 +		~DitherOrigin() { DitherShift[0] = DitherShift[1] = 0; }
 +	};
 +	const bool isoPicture = _iso || _isoTurned;
-+	const DitherOrigin ditherOrigin(isoPicture ? _isoDitherShift[0] : 0, isoPicture ? _isoDitherShift[1] : 0);
++	const DitherOrigin ditherOrigin(isoPicture ? _isoViewDitherShift[0] : 0, isoPicture ? _isoViewDitherShift[1] : 0);
 +	// A camera's feed with a bad signal may hold its last picture a moment (see updateSignalGlitches).
 +	if (_signalGlitches && updateSignalGlitches())
 +	{
@@ -75541,6 +75586,7 @@ index 000000000..36b7f754e
 +	}
 +	BattlescapeState *state = _save->getBattleState();
 +	SurfaceSet *frames = _game->getMod()->getSurfaceSet("CURSOR.PCK");
++	if (cursor == CT_NONE) _isoNumberActor = nullptr; // (the cursor hidden, the battle busy: see the end)
 +	if (cursor == CT_NONE || (state && state->getMouseOverIcons()) || !frames) return;
 +	Position selected;
 +	_map->getSelectorPosition(&selected);
@@ -75658,6 +75704,9 @@ index 000000000..36b7f754e
 +		}
 +	if (!spritesExact && areaFound && cursor != CT_NONE && cursor != CT_NORMAL) drawIsoCursorSign(cursor, selected, cursorSize, level, areaFloor, areaSeen);
 +	if (_isoTurned && areaFound && cursor >= CT_AIM) drawIsoCursorNumber(cursor, selected, cursorSize, level);
++	// (no number this frame, the aim given up: its line of sight looked for anew the next time, as the map does whenever its
++	// cursor changes; a soldier that walked into sight of the tile, a door opened, see the tile now)
++	else _isoNumberActor = nullptr;
 +}
 +
 +/**
@@ -76023,10 +76072,10 @@ index 000000000..36b7f754e
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..1f86db695
+index 000000000..3f345d0cd
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2355 @@
+@@ -0,0 +1,2386 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -76399,6 +76448,9 @@ index 000000000..1f86db695
 +	/// The same for a picture going with a view (see FirstPerson::presentView): on the view's threads if it is a 3D
 +	/// view, else on this thread alone.
 +	static void forEachBandOf(const Surface *view, int rows, const std::function<void(int, int)> &work, int bandRows = BandRows);
++	/// Pieces of work on all the view's threads at once, `work(piece)` for each piece from 0 on, each taken by whichever
++	/// thread is free; returns when all are done. One piece: on this thread alone.
++	void forEachPiece(int pieces, const std::function<void(int)> &work);
 +	/// One frame on (see FirstPersonMode::blit): a 3DIso frame started on the card drawn now, with the camera it was started
 +	/// with, its picture shown by the screen's next frame; what asked for a draw since still asks.
 +	void finishCardFrame() { if (!_cardStarted) return; const bool asked = _redraw; draw(); _redraw = asked; }
@@ -77547,6 +77599,11 @@ index 000000000..1f86db695
 +	/// read the view's state, and write only what belongs to the pieces it took.
 +	void runOnAllThreads(void (FirstPersonView::*job)());
 +	void isoKeysBands(); // (isoKeysFromCard's work, on the view's threads)
++	bool isoKeysSetup(bool fullColor); // (... what its pixels share, found first)
++	void isoKeysRows(int first, int end, const Uint32 *results); // (... on some rows)
++	std::function<bool(int, int, const Uint32 *)> _cardIsoKeys; // (isoKeysRows as the card's findings come back: see FirstPersonGpu::Output::isoKeys)
++	bool _isoKeysReady = false;            // (... set up for this frame)
++	std::atomic<int> _isoKeysRowsDone{0}; // (... and the rows it has done)
 +	void bandWorkPieces(); // (forEachBand's work, on the view's threads)
 +	const std::function<void(int, int)> *_bandWork = nullptr; // (forEachBand's: the work, the picture's rows, a band's)
 +	int _bandWorkRows = 0, _bandWorkSize = BandRows;
@@ -77807,6 +77864,29 @@ index 000000000..1f86db695
 +	/// A voxel of a unit's voxel body on the screen: a cube (its middle, half the box round it, pixels; one over its depth),
 +	/// its depth and colour.
 +	struct VoxelSplat { float x, y, halfX, halfY, nearer, depth; Uint8 colour; };
++	/// A voxel body the CPU draws, its cubes still to be worked out (see recordVoxelUnit, voxelJobSplats): what they share, and
++	/// its step in the draw list.
++	struct VoxelJob
++	{
++		const VoxelUnitModel *body = nullptr;
++		const VoxelUnitModel::FallShape *fallen = nullptr;
++		const VoxelUnitModel::Coarse *coarse = nullptr;
++		const std::vector<Uint8> *bare = nullptr;
++		const std::vector<float> *right = nullptr, *ahead = nullptr, *up = nullptr;
++		const Uint8 *recolour = nullptr;
++		size_t voxels = 0, drawn = 0, step = 0;
++		int direction = 0, shade = 0, stride = 1;
++		bool level = false, items = true;
++		float base[3] = {}, toCamera[3][3] = {}, edgesNow[3][2] = {}, leanNow[3] = {}, eyeAt[3] = {};
++		float focal = 0.0f, axisAcross = 0.0f, axisDown = 0.0f, cutBelow = 0.0f, cutAbove = 0.0f;
++	};
++	/// A job's splats as one thread works them out (see finishVoxelJobs), with its room to sort them.
++	struct VoxelJobOutput { std::vector<VoxelSplat> splats, sorted; std::vector<Uint32> rowStarts; float halfMax = 0.0f; };
++	std::vector<VoxelJob> _voxelJobs;               // this frame's bodies still to be worked out, in their steps' order
++	std::vector<VoxelJobOutput> _voxelJobOutputs;   // ... and what each came to (kept for the next frames' room)
++	void voxelJobSplats(const VoxelJob &job, std::vector<VoxelSplat> &splats, float &halfMax) const;
++	void sortSplatsByRow(std::vector<VoxelSplat> &splats, size_t first, std::vector<Uint32> &rowStarts, std::vector<VoxelSplat> &sorted) const;
++	void finishVoxelJobs();
 +	std::vector<VoxelSplat> _voxelSorted;   // a body's cubes while they are put in their rows' order (see recordVoxelUnit)
 +	std::vector<Uint32> _voxelRowStarts;    // ... and where each row's begin
 +	/// Records a unit drawn as its voxel body (setting "Voxel units"): its voxels projected, shaded and sorted by row;
@@ -80401,10 +80481,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..aaefe45ea
+index 000000000..a85f09543
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1427 @@
+@@ -0,0 +1,1462 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -81088,8 +81168,20 @@ index 000000000..aaefe45ea
 + */
 +void FirstPersonView::isoKeysFromCard(bool fullColor)
 +{
++	if (!isoKeysSetup(fullColor)) return;
++	// (the pixels in bands on all the view's threads: a picture the display's size is two million of them)
++	runOnAllThreads(&FirstPersonView::isoKeysBands);
++}
++
++/**
++ * What isoKeysFromCard's pixels share, found once a frame: each tile's object's slot and the art's floor's lead.
++ * @param fullColor Whether the palette colours are noted too (see _isoPainted).
++ * @return False where the view's buffers aren't the picture's size (nothing to do).
++ */
++bool FirstPersonView::isoKeysSetup(bool fullColor)
++{
 +	const size_t pixels = (size_t)getWidth() * getHeight();
-+	if (_isoKeys.size() != pixels || _isoMarkDepth.size() != pixels || _isoCardResults.size() != pixels) return;
++	if (_isoKeys.size() != pixels || _isoMarkDepth.size() != pixels || _isoCardResults.size() != pixels) return false;
 +	if (fullColor) _isoPainted.resize(pixels);
 +	// (each tile's object: behind the units or in front of them, see isoKeyOf; found once a frame)
 +	const int tiles = _save->getMapSizeXYZ();
@@ -81100,39 +81192,47 @@ index 000000000..aaefe45ea
 +	const double rayLength = std::sqrt(_forward[0] * _forward[0] + _forward[1] * _forward[1] + (_forward[2] / ZScale) * (_forward[2] / ZScale));
 +	_isoKeysFloorBack = (float)(20.0 / rayLength);
 +	_isoKeysFullColor = fullColor;
-+	// (the pixels in bands on all the view's threads: a picture the display's size is two million of them)
-+	runOnAllThreads(&FirstPersonView::isoKeysBands);
++	return true;
 +}
 +
 +/**
-+ * isoKeysFromCard's work on one thread: each pixel's map order key and the depth its marks are tested at, from the card's
-+ * packed findings, band by band as the threads take them (see runOnAllThreads).
++ * isoKeysFromCard's work on one thread: band by band as the threads take them (see runOnAllThreads).
 + */
 +void FirstPersonView::isoKeysBands()
 +{
-+	const Uint32 *results = _isoCardResults.data();
-+	const int width = getWidth(), height = getHeight(), tiles = _save->getMapSizeXYZ();
-+	static const Uint8 partSlot[8] = { 0, 4, 6, 0, 0, 0, 0, 6 }; // (floor, west wall, north wall; 3: the object's own; 7: a door swinging, a wall)
-+	const int bandCount = (height + BandRows - 1) / BandRows;
++	const int height = getHeight(), bandCount = (height + BandRows - 1) / BandRows;
 +	for (int band = _rayWorkers.nextPiece++; band < bandCount; band = _rayWorkers.nextPiece++)
 +	{
-+		for (int y = band * BandRows; y < std::min(height, (band + 1) * BandRows); ++y)
++		isoKeysRows(band * BandRows, std::min(height, (band + 1) * BandRows), _isoCardResults.data());
++	}
++}
++
++/**
++ * Each pixel's map order key and the depth its marks are tested at, from the card's packed findings, on rows of the
++ * picture (its palette colours and depths already there).
++ * @param first, end The rows.
++ * @param results The card's findings, the whole picture's (a number a pixel).
++ */
++void FirstPersonView::isoKeysRows(int first, int end, const Uint32 *results)
++{
++	const int width = getWidth(), tiles = _save->getMapSizeXYZ();
++	static const Uint8 partSlot[8] = { 0, 4, 6, 0, 0, 0, 0, 6 }; // (floor, west wall, north wall; 3: the object's own; 7: a door swinging, a wall)
++	for (int y = first; y < end; ++y)
++	{
++		const Uint8 *row = getRaw(0, y);
++		for (int x = 0; x < width; ++x)
 +		{
-+			const Uint8 *row = getRaw(0, y);
-+			for (int x = 0; x < width; ++x)
++			const size_t at = (size_t)y * width + x;
++			// (packed on the card, ISO_RESULTS: the tile | the part << 26 | met << 29 | the art's floor << 30 | no marks << 31)
++			const Uint32 result = results[at], tile = result & 0x3FFFFFFu, part = (result >> 26) & 7;
++			Uint32 key = 0;
++			if ((result & (1u << 29)) && row[x] && (int)tile < tiles)
 +			{
-+				const size_t at = (size_t)y * width + x;
-+				// (packed on the card, ISO_RESULTS: the tile | the part << 26 | met << 29 | the art's floor << 30 | no marks << 31)
-+				const Uint32 result = results[at], tile = result & 0x3FFFFFFu, part = (result >> 26) & 7;
-+				Uint32 key = 0;
-+				if ((result & (1u << 29)) && row[x] && (int)tile < tiles)
-+				{
-+					key = tile * 16 + (part == O_OBJECT ? _isoKeysObjectSlot[tile] : partSlot[part]);
-+				}
-+				_isoKeys[at] = key;
-+				_isoMarkDepth[at] = !key || (result & (1u << 31)) ? Infinity : (result & (1u << 30)) ? _depthBuffer[at] - _isoKeysFloorBack : _depthBuffer[at];
-+				if (_isoKeysFullColor) _isoPainted[at] = row[x];
++				key = tile * 16 + (part == O_OBJECT ? _isoKeysObjectSlot[tile] : partSlot[part]);
 +			}
++			_isoKeys[at] = key;
++			_isoMarkDepth[at] = !key || (result & (1u << 31)) ? Infinity : (result & (1u << 30)) ? _depthBuffer[at] - _isoKeysFloorBack : _depthBuffer[at];
++			if (_isoKeysFullColor) _isoPainted[at] = row[x];
 +		}
 +	}
 +}
@@ -81343,7 +81443,14 @@ index 000000000..aaefe45ea
 +		_cardStarted = false;
 +		FirstPersonGpu::Timing timing;
 +		const auto readBegan = std::chrono::steady_clock::now();
-+		if (!gpu->finishRays(timed ? &timing : nullptr))
++		// (the map's order is found as the findings come back, where the card hands them over band by band, see
++		// FirstPersonGpu::Output::isoKeys; else from the copy below)
++		_isoKeysReady = isoKeysSetup(_cardIsoFull);
++		_isoKeysRowsDone = 0;
++		const bool finished = gpu->finishRays(timed ? &timing : nullptr);
++		const bool keysDone = _isoKeysReady && _isoKeysRowsDone == getHeight();
++		_isoKeysReady = false;
++		if (!finished)
 +		{
 +			return false;
 +		}
@@ -81362,7 +81469,7 @@ index 000000000..aaefe45ea
 +				frames = 0;
 +			}
 +		}
-+		isoKeysFromCard(_cardIsoFull);
++		if (!keysDone) isoKeysFromCard(_cardIsoFull);
 +		return true;
 +	}
 +	FirstPersonGpu::Frame frame;
@@ -81419,6 +81526,14 @@ index 000000000..aaefe45ea
 +	{
 +		if (!_cardBands) _cardBands = [this](int rows, const std::function<void(int, int)> &work) { forEachBand(rows, work); };
 +		output.bands = &_cardBands;
++		// (and its findings turned into the map's order band by band as they come, not copied first: see isoKeysRows)
++		if (!_cardIsoKeys) _cardIsoKeys = [this](int first, int end, const Uint32 *results) {
++			if (!_isoKeysReady) return false;
++			isoKeysRows(first, end, results);
++			_isoKeysRowsDone += end - first;
++			return true;
++		};
++		output.isoKeys = &_cardIsoKeys;
 +	}
 +	// Each kind of frame the settings can ask for is drawn once before the first frame that is shown: with a coloured
 +	// light, with light in the air, with both. A driver finishes a program the first time something is drawn with
@@ -82910,10 +83025,10 @@ index 000000000..595062669
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..f1f004b07
+index 000000000..9cd484877
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2679 @@
+@@ -0,0 +1,2696 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -84037,8 +84152,9 @@ index 000000000..f1f004b07
 +					if (cutBetween && z == topLevel)
 +					{
 +						// (a floor fades in or out with the cut's way through its level, dithered: it lies at the level's bottom,
-+						// where the cut passes at once; the rest below the cut)
-+						if (part == O_FLOOR ? !(dither((int)std::floor(mapX * 2.0), (int)std::floor(mapY * 2.0)) < (_isoTop - z * 24.0f) / 24.0f)
++						// where the cut passes at once; the rest below the cut. The pattern by the map's half pixels on the world,
++						// the map's offset taken off: it stays on the floor as the map scrolls)
++						if (part == O_FLOOR ? !(ditherFixed((int)std::floor(mapX * 2.0) - 2 * (int)_isoOffset[0], (int)std::floor(mapY * 2.0) - 2 * (int)_isoOffset[1]) < (_isoTop - z * 24.0f) / 24.0f)
 +							: !(z * 24.0 + place[2] < _isoTop)) continue;
 +					}
 +					color = isoShaded(drawn, art.shade);
@@ -85515,6 +85631,22 @@ index 000000000..f1f004b07
 +	_bandWork = nullptr;
 +}
 +
++void FirstPersonView::forEachPiece(int pieces, const std::function<void(int)> &work)
++{
++	if (pieces <= 0) return;
++	if (pieces == 1)
++	{
++		work(0);
++		return;
++	}
++	const std::function<void(int, int)> each = [&work](int first, int end) { for (int piece = first; piece < end; ++piece) work(piece); };
++	_bandWork = &each;
++	_bandWorkRows = pieces;
++	_bandWorkSize = 1;
++	runOnAllThreads(&FirstPersonView::bandWorkPieces);
++	_bandWork = nullptr;
++}
++
 +void FirstPersonView::forEachBandOf(const Surface *view, int rows, const std::function<void(int, int)> &work, int bandRows)
 +{
 +	if (FirstPersonView *threads = const_cast<FirstPersonView *>(dynamic_cast<const FirstPersonView *>(view)))
@@ -86911,10 +87043,10 @@ index 000000000..5ee90296f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..839596d35
+index 000000000..168856846
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,838 @@
+@@ -0,0 +1,840 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -87628,6 +87760,8 @@ index 000000000..839596d35
 + * screen is drawn on the pixels where dither(x, y) < f.
 + */
 +inline float dither(int x, int y) { return Bayer[(y + DitherShift[1]) & 3][(x + DitherShift[0]) & 3]; }
++/// The same for a point already counted on the world (3DIso's map pixels with the map's offset): no shift on top.
++inline float ditherFixed(int x, int y) { return Bayer[y & 3][x & 3]; }
 +/**
 + * Darkens a palette colour within its 16-colour group, like the game's StandardShade (each
 + * group runs from bright to dark): anything that would spill into the next group becomes black.
@@ -90350,10 +90484,10 @@ index 000000000..0eb014634
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..0323b78cd
+index 000000000..25c9d4c3e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,5525 @@
+@@ -0,0 +1,5638 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -90992,6 +91126,7 @@ index 000000000..0323b78cd
 + */
 +void FirstPersonView::replayDrawList()
 +{
++	finishVoxelJobs(); // (the bodies the CPU draws, worked out on all the view's threads)
 +	if (_gpuRecording)
 +	{
 +		// (Recorded for the card, in order: the funnels write each step down. Its check has the CPU draw them too, below.)
@@ -91029,6 +91164,7 @@ index 000000000..0323b78cd
 +	}
 +	_drawList.clear();
 +	_voxelSplats.clear();
++	_voxelJobs.clear();
 +}
 +
 +/**
@@ -91320,10 +91456,97 @@ index 000000000..0323b78cd
 +		eyeAt[1] = (float)((toEye[0] * sine - toEye[1] * cosine) / measure);
 +		eyeAt[2] = (float)(toEye[2] / measure);
 +	}
++	// The cubes themselves (see voxelJobSplats): drawn by the CPU, worked out later with every other body of the frame on
++	// all the view's threads (see finishVoxelJobs: a squad's bodies were most of what 3DIso's frame took the processor
++	// after the rays); for the card's check, here and now.
++	VoxelJob job;
++	job.body = &body;
++	job.fallen = fallen;
++	job.coarse = coarse;
++	job.bare = bare;
++	job.right = &right;
++	job.ahead = &ahead;
++	job.up = &up;
++	job.recolour = recolour;
++	job.voxels = voxels;
++	job.drawn = coarse ? coarse->voxel.size() : voxels;
++	job.direction = direction;
++	job.shade = shade;
++	job.stride = stride;
++	job.level = level;
++	job.items = items;
++	std::copy(base, base + 3, job.base);
++	for (int axis = 0; axis < 3; ++axis)
++	{
++		std::copy(toCamera[axis], toCamera[axis] + 3, job.toCamera[axis]);
++		job.edgesNow[axis][0] = edgesNow[axis][0];
++		job.edgesNow[axis][1] = edgesNow[axis][1];
++		job.leanNow[axis] = leanNow[axis];
++		job.eyeAt[axis] = eyeAt[axis];
++	}
++	job.focal = focal;
++	job.axisAcross = axisAcross;
++	job.axisDown = axisDown;
++	job.cutBelow = cutBelow;
++	job.cutAbove = cutAbove;
++	// The cubes' outlines (see drawVoxelUnit): the three half edges as seen straight ahead at a depth of one, and how
++	// much deeper each goes.
++	step.voxelOutline = cubes;
++	for (int axis = 0; axis < 3; ++axis)
++	{
++		step.voxelEdges[axis][0] = (float)edges[axis][0];
++		step.voxelEdges[axis][1] = (float)edges[axis][1];
++		step.voxelLean[axis] = (float)lean[axis];
++	}
++	step.voxelMiddle[0] = (float)middleX;
++	step.voxelMiddle[1] = (float)middleY;
++	if (!onCard)
++	{
++		// (its splats and their place in _voxelSplats filled in by finishVoxelJobs; a body none of whose cubes shows draws nothing)
++		job.step = _drawList.size();
++		step.voxelFirst = step.voxelCount = 0;
++		_voxelJobs.push_back(job);
++		_drawList.push_back(step);
++		return;
++	}
++	if (!_gpuRecordOnly)
++	{
++		voxelJobSplats(job, _voxelSplats, step.voxelHalfMax);
++	}
++	step.voxelCount = _voxelSplats.size() - step.voxelFirst;
++	if (step.voxelCount == 0 && voxels == 0) return;
++	sortSplatsByRow(_voxelSplats, step.voxelFirst, _voxelRowStarts, _voxelSorted);
++	_drawList.push_back(step);
++}
++
++/**
++ * A voxel body's cubes as splats on the screen (see recordVoxelUnit, which worked out what they share): each one that
++ * shows from this side, not cut by the floor or the ceiling, and turns a bare face to the eye, projected, sized and
++ * shaded; then what it holds, left out of the coarse blocks, at its own size. Reads only the body and the job: run on
++ * any of the view's threads (see finishVoxelJobs).
++ * @param job The body's job.
++ * @param splats Where they are added.
++ * @param halfMax The biggest one's half height, raised to it.
++ */
++void FirstPersonView::voxelJobSplats(const VoxelJob &job, std::vector<VoxelSplat> &splats, float &halfMax) const
++{
++	const VoxelUnitModel &body = *job.body;
++	const VoxelUnitModel::FallShape *fallen = job.fallen;
++	const VoxelUnitModel::Coarse *coarse = job.coarse;
++	const std::vector<Uint8> *bare = job.bare;
++	const std::vector<float> &right = *job.right, &ahead = *job.ahead, &up = *job.up;
++	const Uint8 *recolour = job.recolour;
++	const size_t voxels = job.voxels;
++	const int direction = job.direction, shade = job.shade, stride = job.stride;
++	const bool level = job.level, items = job.items;
++	const float *base = job.base, *eyeAt = job.eyeAt, *leanNow = job.leanNow;
++	const float (*toCamera)[3] = job.toCamera;
++	const float (*edgesNow)[2] = job.edgesNow;
++	const float focal = job.focal, axisAcross = job.axisAcross, axisDown = job.axisDown, cutBelow = job.cutBelow, cutAbove = job.cutAbove;
 +	const float faceHalf = 0.5f * (float)VoxelCubeEdge;
-+	const size_t drawn = coarse ? coarse->voxel.size() : voxels;
-+	if (!(onCard && _gpuRecordOnly)) _voxelSplats.reserve(_voxelSplats.size() + drawn);
-+	for (size_t i = 0; i < drawn && !(onCard && _gpuRecordOnly); ++i)
++	const size_t drawn = job.drawn;
++	splats.reserve(splats.size() + drawn);
++	for (size_t i = 0; i < drawn; ++i)
 +	{
 +		const size_t k = coarse ? coarse->voxel[i] : i;
 +		// (seen from one of the 8 directions, what fits its drawing and the pieces added for it, see VoxelUnitModel::views)
@@ -91354,11 +91577,11 @@ index 000000000..0323b78cd
 +		splat.depth = depth;
 +		const Uint8 own = fallen ? fallen->colour[k] : body.colour(k, direction, level);
 +		splat.colour = shadeColor(recolour && (fallen || body.part[k] != VoxelUnitModel::Item) ? recolour[own] : own, shade);
-+		step.voxelHalfMax = std::max(step.voxelHalfMax, splat.halfY);
-+		_voxelSplats.push_back(splat);
++		halfMax = std::max(halfMax, splat.halfY);
++		splats.push_back(splat);
 +	}
 +	// (what it holds, left out of the coarse blocks: its cubes whole, at their own size)
-+	if (coarse && !fallen && items && !(onCard && _gpuRecordOnly))
++	if (coarse && !fallen && items)
 +	{
 +		for (size_t k = 0; k < voxels; ++k)
 +		{
@@ -91379,39 +91602,63 @@ index 000000000..0323b78cd
 +			splat.halfY = std::min((float)VoxelSplatHalfMax, reachY * splat.nearer / stride);
 +			splat.depth = depth;
 +			splat.colour = shadeColor(body.colour(k, direction, level), shade);
-+			step.voxelHalfMax = std::max(step.voxelHalfMax, splat.halfY);
-+			_voxelSplats.push_back(splat);
++			halfMax = std::max(halfMax, splat.halfY);
++			splats.push_back(splat);
 +		}
 +	}
-+	step.voxelCount = _voxelSplats.size() - step.voxelFirst;
-+	if (step.voxelCount == 0 && !(onCard && voxels > 0)) return;
-+	// The cubes' outlines (see drawVoxelUnit): the three half edges as seen straight ahead at a depth of one, and how
-+	// much deeper each goes.
-+	step.voxelOutline = cubes;
-+	for (int axis = 0; axis < 3; ++axis)
++}
++
++/**
++ * A body's splats sorted by row, for each band of the view to find its own (see drawVoxelUnit): into a bucket for each
++ * row, in one pass. (Sorting them one against another was four fifths of what a body's cubes took to make ready: a
++ * player, GitHub issue #182. Rows further off the view than a cube can reach share the first and the last bucket: no
++ * band looks for them.) In each row they keep their order.
++ * @param splats The splats; the body's are from `first` to the end.
++ * @param first Its first.
++ * @param rowStarts, sorted Room to work in.
++ */
++void FirstPersonView::sortSplatsByRow(std::vector<VoxelSplat> &splats, size_t first, std::vector<Uint32> &rowStarts, std::vector<VoxelSplat> &sorted) const
++{
++	const int margin = (int)VoxelSplatHalfMax + 2, rows = getHeight() + 2 * margin;
++	auto rowOf = [margin, rows](const VoxelSplat &splat) { return std::clamp((int)std::floor(splat.y) + margin, 0, rows - 1); };
++	rowStarts.assign((size_t)rows + 1, 0);
++	const auto from = splats.begin() + first;
++	for (auto splat = from; splat != splats.end(); ++splat) ++rowStarts[(size_t)rowOf(*splat) + 1];
++	for (int row = 0; row < rows; ++row) rowStarts[(size_t)row + 1] += rowStarts[row];
++	sorted.resize(splats.size() - first);
++	for (auto splat = from; splat != splats.end(); ++splat) sorted[rowStarts[rowOf(*splat)]++] = *splat;
++	std::copy(sorted.begin(), sorted.end(), from);
++}
++
++/**
++ * The bodies recorded for the CPU this frame (see recordVoxelUnit), worked out now, before their steps are drawn: each
++ * on whichever of the view's threads is free (a body reads only itself, see voxelJobSplats), sorted by row there, then
++ * laid into _voxelSplats one after another in the steps' order, as if worked out one by one.
++ */
++void FirstPersonView::finishVoxelJobs()
++{
++	const size_t count = _voxelJobs.size();
++	if (!count) return;
++	if (_voxelJobOutputs.size() < count) _voxelJobOutputs.resize(count);
++	forEachPiece((int)count, [this](int which) {
++		VoxelJobOutput &output = _voxelJobOutputs[which];
++		output.splats.clear();
++		output.halfMax = 0.0f;
++		voxelJobSplats(_voxelJobs[which], output.splats, output.halfMax);
++		sortSplatsByRow(output.splats, 0, output.rowStarts, output.sorted);
++	});
++	for (size_t which = 0; which < count; ++which)
 +	{
-+		step.voxelEdges[axis][0] = (float)edges[axis][0];
-+		step.voxelEdges[axis][1] = (float)edges[axis][1];
-+		step.voxelLean[axis] = (float)lean[axis];
++		const VoxelJobOutput &output = _voxelJobOutputs[which];
++		const size_t at = _voxelJobs[which].step;
++		if (at >= _drawList.size() || _drawList[at].kind != DrawStep::VoxelUnit) continue;
++		DrawStep &step = _drawList[at];
++		step.voxelFirst = _voxelSplats.size();
++		step.voxelCount = output.splats.size();
++		step.voxelHalfMax = std::max(step.voxelHalfMax, output.halfMax);
++		_voxelSplats.insert(_voxelSplats.end(), output.splats.begin(), output.splats.end());
 +	}
-+	step.voxelMiddle[0] = (float)middleX;
-+	step.voxelMiddle[1] = (float)middleY;
-+	// Sorted by row, for each band of the view to find its own (see drawVoxelUnit): into a bucket for each row, in one
-+	// pass. (Sorting them one against another was four fifths of what a body's cubes took to make ready: a player,
-+	// GitHub issue #182. Rows further off the view than a cube can reach share the first and the last bucket: no band
-+	// looks for them.)
-+	{
-+		const int margin = (int)VoxelSplatHalfMax + 2, rows = getHeight() + 2 * margin;
-+		auto rowOf = [margin, rows](const VoxelSplat &splat) { return std::clamp((int)std::floor(splat.y) + margin, 0, rows - 1); };
-+		_voxelRowStarts.assign((size_t)rows + 1, 0);
-+		const auto first = _voxelSplats.begin() + step.voxelFirst;
-+		for (auto splat = first; splat != _voxelSplats.end(); ++splat) ++_voxelRowStarts[(size_t)rowOf(*splat) + 1];
-+		for (int row = 0; row < rows; ++row) _voxelRowStarts[(size_t)row + 1] += _voxelRowStarts[row];
-+		_voxelSorted.resize(step.voxelCount);
-+		for (auto splat = first; splat != _voxelSplats.end(); ++splat) _voxelSorted[_voxelRowStarts[rowOf(*splat)]++] = *splat;
-+		std::copy(_voxelSorted.begin(), _voxelSorted.end(), first);
-+	}
-+	_drawList.push_back(step);
++	_voxelJobs.clear();
 +}
 +
 +/**

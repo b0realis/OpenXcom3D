@@ -4303,13 +4303,15 @@ void FirstPersonMode::updateIsoView()
 			if (held(Options::keyFpsIsoZoomOut)) _isoZoomTarget = std::max(isoMinZoom(), _isoZoomTarget / std::pow(2.0, seconds * 1.5));
 		}
 		// (the reset key: back to the map's own side, slant and size)
+		// (asked while the shot camera has the zoom: done when it is back; asked where the picture isn't shown: forgotten)
 		if (_isoResetAsked && cameraKeys && _isoShot.phase == 0)
 		{
 			_isoZoomTarget = 1.0;
 			_isoTurnTarget = std::round(_isoTurnNow / 360.0) * 360.0; // (the nearest whole turn: the short way round)
 			_isoTiltTarget = 0.0;
+			_isoResetAsked = false;
 		}
-		_isoResetAsked = false;
+		else if (!cameraKeys) _isoResetAsked = false;
 		// A shot holds the picture. The game moves its camera for one: onto each blast of an explosive, onto a soldier hit in
 		// melee or by psi, back to where the shot started after each round, a screen on as a round leaves the map's screen
 		// (after the round itself with OXCE's "Smooth bullet camera"). The map cuts there and back; 3DIso glided both ways.
@@ -4320,7 +4322,11 @@ void FirstPersonMode::updateIsoView()
 		{
 			const Position offsetNow = map->getCamera()->getMapOffset();
 			const Projectile *round = map->getProjectile();
-			const bool shotUnderWay = round != nullptr || !map->getExplosions()->empty();
+			// (and while one it took down falls: the game puts its camera back from the blast only after the fall, see
+			// ProjectileFlyBState; let go before, the picture glided to the blast and back)
+			bool falling = false;
+			if (_isoHold.on) for (const BattleUnit *unit : *_save->getUnits()) falling = falling || unit->getStatus() == STATUS_COLLAPSING;
+			const bool shotUnderWay = round != nullptr || !map->getExplosions()->empty() || falling;
 			const Uint32 IsoHoldGap = 300; // (between a burst's rounds: a blast over, the next round not out yet)
 			if (shotUnderWay && !_isoHold.on)
 			{
@@ -4416,6 +4422,7 @@ void FirstPersonMode::updateIsoView()
 			// (a shot holding the picture: on the offset from before it; one gone off it, as the map, at once with OXCE's
 			// "Smooth bullet camera" off, see above)
 			const bool holding = _isoHold.on && !_isoHold.released, cut = _isoHold.on && _isoHold.released && !Options::battleSmoothCamera;
+			const double shownBefore[2] = { _isoShown[0], _isoShown[1] };
 			for (int axis = 0; axis < 2; ++axis)
 			{
 				const double goal = holding ? _isoHold.offset[axis] : target[axis];
@@ -4442,7 +4449,11 @@ void FirstPersonMode::updateIsoView()
 			for (int axis = 0; axis < 2; ++axis)
 			{
 				const double middle = (axis == 0 ? map->getWidth() : map->getHeight() - map->getIconHeight()) / 2.0; // (the map over the HUD's middle)
-				const double wanted = shotCamera.phase == 1 || shotCamera.phase == 2 ? shotCamera.aim[axis] - middle + _isoShown[axis] : 0.0;
+				const bool onShot = shotCamera.phase == 1 || shotCamera.phase == 2;
+				const double wanted = onShot ? shotCamera.aim[axis] - middle + _isoShown[axis] : 0.0;
+				// (on the shot, the picture moves with the shot's point alone: the game's camera cutting a screen on as the round
+				// leaves the map's screen, and back, moves the pan with it, not the picture)
+				if (onShot) shotCamera.pan[axis] += _isoShown[axis] - shownBefore[axis];
 				shotCamera.pan[axis] += (wanted - shotCamera.pan[axis]) * isoCameraFollow(seconds, shotCamera.phase == 3 ? 6.0 : 9.0);
 				if (std::abs(wanted - shotCamera.pan[axis]) < 0.05) shotCamera.pan[axis] = wanted;
 			}
@@ -4953,7 +4964,16 @@ void FirstPersonMode::setIsoFree(bool on)
 	if (!on)
 	{
 		_isoZoomTarget = std::max(_isoZoomTarget, isoMinZoom());
+		_isoShot.zoomBack = std::max(_isoShot.zoomBack, isoMinZoom()); // (a shot followed now goes back to that)
 		_isoTiltTarget = std::clamp(_isoTiltTarget, -15.0, 45.0);
+		// (and eased on from where turn and tilt are now, a fling under way too, not from the free camera's last target)
+		const Uint32 now = SDL_GetTicks();
+		_isoTurnFrom = _isoTurnNow;
+		_isoTurnStart = now;
+		_isoTurnEased = _isoTurnTarget;
+		_isoTiltFrom = _isoTiltNow;
+		_isoTiltStart = now;
+		_isoTiltEased = _isoTiltTarget;
 	}
 }
 

@@ -187,6 +187,7 @@ public:
 		Uint32 *isoResults = nullptr; // 3DIso (research), in place of results: a number a pixel, what its picture needs of them (see ISO_RESULTS in the shader)
 		bool deferRead = false;  // the card set to it, not waited for: the pictures are read back by finishRays (3DIso: its frame started before the CPU's map and HUD, see FirstPersonView::startCardFrame)
 		const std::function<void(int, const std::function<void(int, int)> &)> *bands = nullptr; // where given: work over the pictures' rows in bands on the view's threads (copying a deferred frame's pictures, see readPacked)
+		const std::function<bool(int, int, const Uint32 *)> *isoKeys = nullptr; // where given with isoResults: a deferred frame's findings handed over band by band (its rows, the whole picture's findings) once the band's colours and depths are in, not copied into isoResults where it takes them (true; see readPacked)
 	};
 	/// The frame's units and effects for the card: what the CPU's passes after the rays would draw, as primitives in
 	/// their drawing order (see FirstPersonViewGpuEffects.cpp, which records them, and EffectsSource, which draws them).

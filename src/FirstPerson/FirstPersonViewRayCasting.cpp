@@ -1121,8 +1121,9 @@ bool FirstPersonView::isoArtAlong(const float origin[3], const float direction[3
 					if (cutBetween && z == topLevel)
 					{
 						// (a floor fades in or out with the cut's way through its level, dithered: it lies at the level's bottom,
-						// where the cut passes at once; the rest below the cut)
-						if (part == O_FLOOR ? !(dither((int)std::floor(mapX * 2.0), (int)std::floor(mapY * 2.0)) < (_isoTop - z * 24.0f) / 24.0f)
+						// where the cut passes at once; the rest below the cut. The pattern by the map's half pixels on the world,
+						// the map's offset taken off: it stays on the floor as the map scrolls)
+						if (part == O_FLOOR ? !(ditherFixed((int)std::floor(mapX * 2.0) - 2 * (int)_isoOffset[0], (int)std::floor(mapY * 2.0) - 2 * (int)_isoOffset[1]) < (_isoTop - z * 24.0f) / 24.0f)
 							: !(z * 24.0 + place[2] < _isoTop)) continue;
 					}
 					color = isoShaded(drawn, art.shade);
@@ -2595,6 +2596,22 @@ void FirstPersonView::forEachBand(int rows, const std::function<void(int, int)> 
 	_bandWork = &work;
 	_bandWorkRows = rows;
 	_bandWorkSize = std::max(1, bandRows);
+	runOnAllThreads(&FirstPersonView::bandWorkPieces);
+	_bandWork = nullptr;
+}
+
+void FirstPersonView::forEachPiece(int pieces, const std::function<void(int)> &work)
+{
+	if (pieces <= 0) return;
+	if (pieces == 1)
+	{
+		work(0);
+		return;
+	}
+	const std::function<void(int, int)> each = [&work](int first, int end) { for (int piece = first; piece < end; ++piece) work(piece); };
+	_bandWork = &each;
+	_bandWorkRows = pieces;
+	_bandWorkSize = 1;
 	runOnAllThreads(&FirstPersonView::bandWorkPieces);
 	_bandWork = nullptr;
 }

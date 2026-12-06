@@ -370,6 +370,9 @@ public:
 	/// The same for a picture going with a view (see FirstPerson::presentView): on the view's threads if it is a 3D
 	/// view, else on this thread alone.
 	static void forEachBandOf(const Surface *view, int rows, const std::function<void(int, int)> &work, int bandRows = BandRows);
+	/// Pieces of work on all the view's threads at once, `work(piece)` for each piece from 0 on, each taken by whichever
+	/// thread is free; returns when all are done. One piece: on this thread alone.
+	void forEachPiece(int pieces, const std::function<void(int)> &work);
 	/// One frame on (see FirstPersonMode::blit): a 3DIso frame started on the card drawn now, with the camera it was started
 	/// with, its picture shown by the screen's next frame; what asked for a draw since still asks.
 	void finishCardFrame() { if (!_cardStarted) return; const bool asked = _redraw; draw(); _redraw = asked; }
@@ -1518,6 +1521,11 @@ private:
 	/// read the view's state, and write only what belongs to the pieces it took.
 	void runOnAllThreads(void (FirstPersonView::*job)());
 	void isoKeysBands(); // (isoKeysFromCard's work, on the view's threads)
+	bool isoKeysSetup(bool fullColor); // (... what its pixels share, found first)
+	void isoKeysRows(int first, int end, const Uint32 *results); // (... on some rows)
+	std::function<bool(int, int, const Uint32 *)> _cardIsoKeys; // (isoKeysRows as the card's findings come back: see FirstPersonGpu::Output::isoKeys)
+	bool _isoKeysReady = false;            // (... set up for this frame)
+	std::atomic<int> _isoKeysRowsDone{0}; // (... and the rows it has done)
 	void bandWorkPieces(); // (forEachBand's work, on the view's threads)
 	const std::function<void(int, int)> *_bandWork = nullptr; // (forEachBand's: the work, the picture's rows, a band's)
 	int _bandWorkRows = 0, _bandWorkSize = BandRows;
@@ -1778,6 +1786,29 @@ private:
 	/// A voxel of a unit's voxel body on the screen: a cube (its middle, half the box round it, pixels; one over its depth),
 	/// its depth and colour.
 	struct VoxelSplat { float x, y, halfX, halfY, nearer, depth; Uint8 colour; };
+	/// A voxel body the CPU draws, its cubes still to be worked out (see recordVoxelUnit, voxelJobSplats): what they share, and
+	/// its step in the draw list.
+	struct VoxelJob
+	{
+		const VoxelUnitModel *body = nullptr;
+		const VoxelUnitModel::FallShape *fallen = nullptr;
+		const VoxelUnitModel::Coarse *coarse = nullptr;
+		const std::vector<Uint8> *bare = nullptr;
+		const std::vector<float> *right = nullptr, *ahead = nullptr, *up = nullptr;
+		const Uint8 *recolour = nullptr;
+		size_t voxels = 0, drawn = 0, step = 0;
+		int direction = 0, shade = 0, stride = 1;
+		bool level = false, items = true;
+		float base[3] = {}, toCamera[3][3] = {}, edgesNow[3][2] = {}, leanNow[3] = {}, eyeAt[3] = {};
+		float focal = 0.0f, axisAcross = 0.0f, axisDown = 0.0f, cutBelow = 0.0f, cutAbove = 0.0f;
+	};
+	/// A job's splats as one thread works them out (see finishVoxelJobs), with its room to sort them.
+	struct VoxelJobOutput { std::vector<VoxelSplat> splats, sorted; std::vector<Uint32> rowStarts; float halfMax = 0.0f; };
+	std::vector<VoxelJob> _voxelJobs;               // this frame's bodies still to be worked out, in their steps' order
+	std::vector<VoxelJobOutput> _voxelJobOutputs;   // ... and what each came to (kept for the next frames' room)
+	void voxelJobSplats(const VoxelJob &job, std::vector<VoxelSplat> &splats, float &halfMax) const;
+	void sortSplatsByRow(std::vector<VoxelSplat> &splats, size_t first, std::vector<Uint32> &rowStarts, std::vector<VoxelSplat> &sorted) const;
+	void finishVoxelJobs();
 	std::vector<VoxelSplat> _voxelSorted;   // a body's cubes while they are put in their rows' order (see recordVoxelUnit)
 	std::vector<Uint32> _voxelRowStarts;    // ... and where each row's begin
 	/// Records a unit drawn as its voxel body (setting "Voxel units"): its voxels projected, shaded and sorted by row;

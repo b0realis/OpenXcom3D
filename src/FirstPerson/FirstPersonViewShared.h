@@ -711,6 +711,8 @@ const float Bayer[4][4] = {
  * screen is drawn on the pixels where dither(x, y) < f.
  */
 inline float dither(int x, int y) { return Bayer[(y + DitherShift[1]) & 3][(x + DitherShift[0]) & 3]; }
+/// The same for a point already counted on the world (3DIso's map pixels with the map's offset): no shift on top.
+inline float ditherFixed(int x, int y) { return Bayer[y & 3][x & 3]; }
 /**
  * Darkens a palette colour within its 16-colour group, like the game's StandardShade (each
  * group runs from bright to dark): anything that would spill into the next group becomes black.

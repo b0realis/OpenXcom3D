@@ -1409,6 +1409,13 @@ void createOptions(std::vector<OptionInfo> &options)
 {
 	using namespace Options;
 	const char *category = "STR_FIRST_PERSON";
+#if defined(__linux__) && !defined(__ANDROID__)
+	// (Mesa's AMD_DEBUG given a value, an empty one, which Mesa reads as none, unless the player gave one: while the game
+	// still runs on one thread, as it does here, before the game's window. The card may be opened again later with it
+	// changed, on the renderer's thread while the game's runs on, see FirstPersonGpu.cpp, acoBuildsWrong: changing a
+	// variable's value is safe beside a thread reading the environment, adding one isn't.)
+	setenv("AMD_DEBUG", "", 0);
+#endif
 
 	// The settings (YES/NO switches and numbers), in the order the Settings list shows them.
 	// First the headline feature: hovering a soldier's button shows that soldier's helmet camera.

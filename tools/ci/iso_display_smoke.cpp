@@ -93,6 +93,8 @@ struct DrawList { friend auto member(DrawList); };
 template struct AutoAccess<DrawList, &FirstPersonView::_drawList>;
 struct DrawVoxels { friend auto member(DrawVoxels); };
 template struct AutoAccess<DrawVoxels, &FirstPersonView::drawVoxelUnit>;
+struct FinishVoxels { friend auto member(FinishVoxels); };
+template struct AutoAccess<FinishVoxels, &FirstPersonView::finishVoxelJobs>;
 struct VoxelSplats { friend auto member(VoxelSplats); };
 template struct AutoAccess<VoxelSplats, &FirstPersonView::_voxelSplats>;
 struct GpuRecording { friend auto member(GpuRecording); };
@@ -604,6 +606,7 @@ static void checkIsoVoxelBodies(FirstPersonView &view, FirstPersonGpu *gpu)
 					view.*member(_depthBuffer{}) = depth;
 					SDL_FillRect(view.getSurface(), nullptr, 0);
 					(view.*member(RecordVoxel{}))(body, -1, 0, 3, false, feet, -1e9, 0, 1.0, nullptr, 0.0, true, nullptr, nullptr, 1.0, 1e9);
+					(view.*member(FinishVoxels{}))(); // (the CPU's bodies are worked out when the steps are drawn, see replayDrawList)
 					for (const auto &step : view.*member(DrawList{})) (view.*member(DrawVoxels{}))(step, 0, height);
 					(view.*member(DrawList{})).clear(); (view.*member(VoxelSplats{})).clear();
 					shown = 0;
