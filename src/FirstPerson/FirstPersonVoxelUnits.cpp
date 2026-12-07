@@ -860,6 +860,12 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		const Uint8 neck[2] = { 'N', 1 };
 		hashBytes(hash, neck, 2);
 	}
+	// (a cut-off piece of the legs dropped, by the unit table: the same)
+	if (look.piecesDropped == 1)
+	{
+		const Uint8 pieces[2] = { 'P', 1 };
+		hashBytes(hash, pieces, 2);
+	}
 	// (a smooth back, by the unit table: only said of a unit hashed in, as above)
 	if (look.smoothBack == 1)
 	{
@@ -931,6 +937,8 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		if (look.tail == 2) job->traits |= 2097152;
 		// (a turret's barrels on its sides, as rocket racks, by the unit table: see findGun)
 		if (look.gunSides == 1) job->traits |= 4194304;
+		// (a cut-off piece of the legs dropped, as before 1.18, by the unit table: see makeModel in FirstPersonVoxelBodies.cpp)
+		if (look.piecesDropped == 1) job->traits |= 8388608;
 		job->tankHull = tankHull;
 		job->tankTop = tankTop;
 		job->flatTop = flatTop / 100.0f;

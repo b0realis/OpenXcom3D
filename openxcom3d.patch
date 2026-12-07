@@ -1864,10 +1864,10 @@ index 000000000..29495dcab
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..5b9ddefc7
+index 000000000..96df81ed9
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,682 @@
+@@ -0,0 +1,685 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2216,6 +2216,9 @@ index 000000000..5b9ddefc7
 +  #   figure: feminine (a person, "humanoid: standard", made leaner and feminine whatever its drawings' build: the trunk
 +  #           narrower at the shoulders, the chest and the waist, as wide at the hips, a little shallower, the arms and
 +  #           legs thinner, a bust on the chest; height and pose stay the drawings'), or drawn (as ever)
++  #   pieces: dropped (a piece of its legs that the carving by its drawings cut off goes, as before 1.18: where its
++  #           drawings don't agree on where a leg stands), or joined (as every unit: the piece, a foot, a leg below the
++  #           knee, is joined back on to the legs above it, a slice a row as wide as its front drawing draws the leg)
 +  # A name of one star, "*", is every unit.
 +  # A later entry (or a later mod's) overrides what it sets.
 +  units:
@@ -108496,10 +108499,10 @@ index 000000000..9e90afa10
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelBodies.cpp b/src/FirstPerson/FirstPersonVoxelBodies.cpp
 new file mode 100644
-index 000000000..fffbd2c9a
+index 000000000..fdb6ab448
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelBodies.cpp
-@@ -0,0 +1,7043 @@
+@@ -0,0 +1,7113 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -108774,6 +108777,9 @@ index 000000000..fffbd2c9a
 +constexpr bool OneBody = true;
 +/// Cells this near each other (in cells, each way) are one piece of a body (see makeModel, dropFloating).
 +const int Joined = 2 * VOXELSCALE;
++/// A piece of the legs the carving cut off is joined back on (see makeModel) when it is MendLeast cells or more, a
++/// voxel's worth; a piece that joins another one apart is joined on with it, in up to MendRounds rounds.
++const int MendLeast = 8 * VOXELSCALE * VOXELSCALE * VOXELSCALE, MendRounds = 8;
 +
 +/// The drawings a humanoid's shape is cut by (see carve, makeModel): from its front, its back and its two sides. No
 +/// cell lower than FeetZone is cut by the back's: a toe is behind the leg from there, and cut to a shin's width feet
@@ -114758,6 +114764,73 @@ index 000000000..fffbd2c9a
 +				if (reached) findPieces();
 +			}
 +		}
++		// (Legs cut through, a piece of them apart: where a unit's drawings don't agree on where a leg stands, the
++		// carving takes a band right through it, and the piece below went as a piece apart goes: Final Mod Pack's and
++		// The X-Com Files' Chasers stood on one of their two bowed legs ("chasers in that have 1 leg", a player, GitHub
++		// issue #291), XPiratez's smuggler on one, Tasoths and Crocs on no feet. Such a piece, a voxel's worth or more
++		// and most of it the legs', is joined back on to the body's legs above it: row by row from its top up to the
++		// nearest of them, a slice as wide as the front drawing's stretch of the legs that lies nearest the way there
++		// (the thigh as drawn, from the knee to the hip), as deep as the piece's top, at a depth going evenly from the
++		// piece's to the body's. A body with no such piece is made as before; the unit table's "pieces: dropped"
++		// drops them, as before.)
++		if (sizes.size() > 1 && !beast && !routine.whole && !routine.big && parts[3].any && !(routine.traits & 8388608))
++		{
++			for (int round = 0; round < MendRounds && sizes.size() > 1; ++round)
++			{
++				const int biggest = (int)(std::max_element(sizes.begin(), sizes.end()) - sizes.begin());
++				bool mended = false;
++				for (int label = 0; label < (int)sizes.size(); ++label)
++				{
++					if (label == biggest || sizes[label] < MendLeast) continue;
++					int legs = 0, top = -1;
++					for (int cell = 0; cell < GridCells; ++cell)
++						if (owner[cell] && piece[cell] == label) { legs += owner[cell] == VoxelUnitModel::Legs; top = std::max(top, cell % GridUp); }
++					if (legs * 2 < sizes[label]) continue;
++					// (its top: the middle of its highest rows of cells, and how deep they are about it)
++					const int topRows = std::max(1, (int)std::lround(1.0f / Cell));
++					auto atTop = [&](int cell) { return owner[cell] && piece[cell] == label && cell % GridUp > top - topRows; };
++					float right = 0.0f, ahead = 0.0f;
++					int count = 0;
++					for (int cell = 0; cell < GridCells; ++cell)
++						if (atTop(cell)) { right += cellRight(cell / (GridUp * GridAlong)); ahead += cellAhead((cell / GridUp) % GridAlong); ++count; }
++					right /= count;
++					ahead /= count;
++					float deep = 0.5f;
++					for (int cell = 0; cell < GridCells; ++cell) if (atTop(cell)) deep = std::max(deep, std::abs(cellAhead((cell / GridUp) % GridAlong) - ahead));
++					// (the body's leg cell nearest it above it; with none above, the nearest anywhere)
++					int target = -1;
++					float nearest = 1e9f;
++					for (int pass = 0; pass < 2 && target < 0; ++pass)
++						for (int cell = 0; cell < GridCells; ++cell)
++						{
++							if (piece[cell] != biggest || owner[cell] != VoxelUnitModel::Legs || (pass == 0 && cell % GridUp <= top)) continue;
++							const float r = cellRight(cell / (GridUp * GridAlong)) - right, a = cellAhead((cell / GridUp) % GridAlong) - ahead, u = cellUp(cell % GridUp) - cellUp(top);
++							if (r * r + a * a + u * u < nearest) { nearest = r * r + a * a + u * u; target = cell; }
++						}
++					if (target < 0) continue;
++					const float toRight = cellRight(target / (GridUp * GridAlong)), toAhead = cellAhead((target / GridUp) % GridAlong);
++					const float fromUp = cellUp(top), toUp = cellUp(target % GridUp);
++					const int rowFrom = (int)std::lround(FloorY - 0.5f - fromUp), rowTo = (int)std::lround(FloorY - 0.5f - toUp);
++					std::vector<Uint8> bridge(GridCells, 0);
++					for (int row = std::min(rowFrom, rowTo); row <= std::max(rowFrom, rowTo); ++row)
++					{
++						const float t = std::abs(toUp - fromUp) > 1e-3f ? std::clamp((FloorY - row - 0.5f - fromUp) / (toUp - fromUp), 0.0f, 1.0f) : 0.5f;
++						float middle = right + (toRight - right) * t, half = deep, off = 1e9f;
++						for (const auto &run : runs(parts[3], Front, row))
++						{
++							const float runMiddle = (FloorX - (run.first + run.second + 1) * 0.5f) / PixelsAcross, runHalf = (run.second - run.first + 1) * 0.5f / PixelsAcross;
++							const float runOff = std::max(0.0f, std::abs(runMiddle - (right + (toRight - right) * t)) - runHalf);
++							if (runOff < off) { off = runOff; middle = runMiddle; half = runHalf; }
++						}
++						fillSlice(bridge, row, middle, half, ahead + (toAhead - ahead) * t, deep);
++					}
++					for (int cell = 0; cell < GridCells; ++cell)
++						if (bridge[cell] && !owner[cell] && cellUp(cell % GridUp) >= 0.0f) { owner[cell] = VoxelUnitModel::Legs; mended = true; }
++				}
++				if (!mended) break;
++				findPieces();
++			}
++		}
 +		if (sizes.size() > 1 && !beast) // (a long body is whole as drawn, see above)
 +		{
 +			const int biggest = (int)(std::max_element(sizes.begin(), sizes.end()) - sizes.begin());
@@ -116373,10 +116446,10 @@ index 000000000..2b8e58cc7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.cpp b/src/FirstPerson/FirstPersonVoxelUnits.cpp
 new file mode 100644
-index 000000000..7c9d4fe88
+index 000000000..13937256f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.cpp
-@@ -0,0 +1,1462 @@
+@@ -0,0 +1,1470 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -117239,6 +117312,12 @@ index 000000000..7c9d4fe88
 +		const Uint8 neck[2] = { 'N', 1 };
 +		hashBytes(hash, neck, 2);
 +	}
++	// (a cut-off piece of the legs dropped, by the unit table: the same)
++	if (look.piecesDropped == 1)
++	{
++		const Uint8 pieces[2] = { 'P', 1 };
++		hashBytes(hash, pieces, 2);
++	}
 +	// (a smooth back, by the unit table: only said of a unit hashed in, as above)
 +	if (look.smoothBack == 1)
 +	{
@@ -117310,6 +117389,8 @@ index 000000000..7c9d4fe88
 +		if (look.tail == 2) job->traits |= 2097152;
 +		// (a turret's barrels on its sides, as rocket racks, by the unit table: see findGun)
 +		if (look.gunSides == 1) job->traits |= 4194304;
++		// (a cut-off piece of the legs dropped, as before 1.18, by the unit table: see makeModel in FirstPersonVoxelBodies.cpp)
++		if (look.piecesDropped == 1) job->traits |= 8388608;
 +		job->tankHull = tankHull;
 +		job->tankTop = tankTop;
 +		job->flatTop = flatTop / 100.0f;
@@ -125750,10 +125831,10 @@ index 000000000..f3fca9a33
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 000000000..e2bf08f6a
+index 000000000..8e10fd99b
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,712 @@
+@@ -0,0 +1,715 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -125912,6 +125993,7 @@ index 000000000..e2bf08f6a
 +		int waistDrawn = -1; // (the rows where its trunk meets its legs are as its drawings have them: 1; filled out to the trunk's fullest row near its foot, as ever: 0)
 +		int earsApart = -1; // (an animal's ears stand apart as its front drawing has them, however thick its side drawing draws them: 1; only thin ones, as ever: 0)
 +		int neckNone = -1; // (no big head on a narrow torso is looked for: what is drawn under the shoulders is the trunk as drawn, no chin and thin neck: 1; looked for, as ever: 0)
++		int piecesDropped = -1; // (a piece of its legs the carving cut off goes, as it went before 1.18: 1; joined back on, as every unit is: 0)
 +	};
 +	/// Does a name hold a word of the unit table? A name's words are its runs of letters (STR_GHOST_GAL: STR, GHOST,
 +	/// GAL; BLACK_CAT.PCK: BLACK, CAT, PCK), and a pattern is a word (CAT: not CATGIRL), a word's start (GHOST*:
@@ -126213,7 +126295,7 @@ index 000000000..e2bf08f6a
 +			for (const auto& entry : units.children())
 +			{
 +				std::vector<std::string> names;
-+				std::string shape, top, sculpt, animation, arms, humanoid, trunk, head, tail, paint, kneel, hover, back, stands, waist, ears, neck, figure, gun;
++				std::string shape, top, sculpt, animation, arms, humanoid, trunk, head, tail, paint, kneel, hover, back, stands, waist, ears, neck, figure, gun, pieces;
 +				int seeThrough = 0, torsoDepth = 0, flat = 100, flatUnder = 100, legs = 0, barrels = 0;
 +				UnitLook look;
 +				entry.tryRead("names", names);
@@ -126252,6 +126334,7 @@ index 000000000..e2bf08f6a
 +				if (entry.tryRead("waist", waist)) look.waistDrawn = waist == "drawn" ? 1 : 0;
 +				if (entry.tryRead("ears", ears)) look.earsApart = ears == "apart" ? 1 : 0;
 +				if (entry.tryRead("neck", neck)) look.neckNone = neck == "none" ? 1 : 0;
++				if (entry.tryRead("pieces", pieces)) look.piecesDropped = pieces == "dropped" ? 1 : 0;
 +				if (entry.tryRead("figure", figure)) look.feminine = figure == "feminine" ? 1 : 0;
 +				if (entry.tryRead("legs", legs)) look.legs = std::clamp(legs, 0, 14);
 +				if (entry.tryRead("barrels", barrels)) look.barrels = std::clamp(barrels, 0, 4);
@@ -126390,6 +126473,7 @@ index 000000000..e2bf08f6a
 +			if (entry.second.waistDrawn != -1) look.waistDrawn = entry.second.waistDrawn;
 +			if (entry.second.earsApart != -1) look.earsApart = entry.second.earsApart;
 +			if (entry.second.neckNone != -1) look.neckNone = entry.second.neckNone;
++			if (entry.second.piecesDropped != -1) look.piecesDropped = entry.second.piecesDropped;
 +		}
 +		return look;
 +	}

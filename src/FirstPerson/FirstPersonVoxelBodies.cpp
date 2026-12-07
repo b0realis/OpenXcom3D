@@ -272,6 +272,9 @@ constexpr float HullCameraAlong = 0.8660254f, HullCameraUp = 0.5f, HullSkinDepth
 constexpr bool OneBody = true;
 /// Cells this near each other (in cells, each way) are one piece of a body (see makeModel, dropFloating).
 const int Joined = 2 * VOXELSCALE;
+/// A piece of the legs the carving cut off is joined back on (see makeModel) when it is MendLeast cells or more, a
+/// voxel's worth; a piece that joins another one apart is joined on with it, in up to MendRounds rounds.
+const int MendLeast = 8 * VOXELSCALE * VOXELSCALE * VOXELSCALE, MendRounds = 8;
 
 /// The drawings a humanoid's shape is cut by (see carve, makeModel): from its front, its back and its two sides. No
 /// cell lower than FeetZone is cut by the back's: a toe is behind the leg from there, and cut to a shin's width feet
@@ -6254,6 +6257,73 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 						reached = true;
 					}
 				if (reached) findPieces();
+			}
+		}
+		// (Legs cut through, a piece of them apart: where a unit's drawings don't agree on where a leg stands, the
+		// carving takes a band right through it, and the piece below went as a piece apart goes: Final Mod Pack's and
+		// The X-Com Files' Chasers stood on one of their two bowed legs ("chasers in that have 1 leg", a player, GitHub
+		// issue #291), XPiratez's smuggler on one, Tasoths and Crocs on no feet. Such a piece, a voxel's worth or more
+		// and most of it the legs', is joined back on to the body's legs above it: row by row from its top up to the
+		// nearest of them, a slice as wide as the front drawing's stretch of the legs that lies nearest the way there
+		// (the thigh as drawn, from the knee to the hip), as deep as the piece's top, at a depth going evenly from the
+		// piece's to the body's. A body with no such piece is made as before; the unit table's "pieces: dropped"
+		// drops them, as before.)
+		if (sizes.size() > 1 && !beast && !routine.whole && !routine.big && parts[3].any && !(routine.traits & 8388608))
+		{
+			for (int round = 0; round < MendRounds && sizes.size() > 1; ++round)
+			{
+				const int biggest = (int)(std::max_element(sizes.begin(), sizes.end()) - sizes.begin());
+				bool mended = false;
+				for (int label = 0; label < (int)sizes.size(); ++label)
+				{
+					if (label == biggest || sizes[label] < MendLeast) continue;
+					int legs = 0, top = -1;
+					for (int cell = 0; cell < GridCells; ++cell)
+						if (owner[cell] && piece[cell] == label) { legs += owner[cell] == VoxelUnitModel::Legs; top = std::max(top, cell % GridUp); }
+					if (legs * 2 < sizes[label]) continue;
+					// (its top: the middle of its highest rows of cells, and how deep they are about it)
+					const int topRows = std::max(1, (int)std::lround(1.0f / Cell));
+					auto atTop = [&](int cell) { return owner[cell] && piece[cell] == label && cell % GridUp > top - topRows; };
+					float right = 0.0f, ahead = 0.0f;
+					int count = 0;
+					for (int cell = 0; cell < GridCells; ++cell)
+						if (atTop(cell)) { right += cellRight(cell / (GridUp * GridAlong)); ahead += cellAhead((cell / GridUp) % GridAlong); ++count; }
+					right /= count;
+					ahead /= count;
+					float deep = 0.5f;
+					for (int cell = 0; cell < GridCells; ++cell) if (atTop(cell)) deep = std::max(deep, std::abs(cellAhead((cell / GridUp) % GridAlong) - ahead));
+					// (the body's leg cell nearest it above it; with none above, the nearest anywhere)
+					int target = -1;
+					float nearest = 1e9f;
+					for (int pass = 0; pass < 2 && target < 0; ++pass)
+						for (int cell = 0; cell < GridCells; ++cell)
+						{
+							if (piece[cell] != biggest || owner[cell] != VoxelUnitModel::Legs || (pass == 0 && cell % GridUp <= top)) continue;
+							const float r = cellRight(cell / (GridUp * GridAlong)) - right, a = cellAhead((cell / GridUp) % GridAlong) - ahead, u = cellUp(cell % GridUp) - cellUp(top);
+							if (r * r + a * a + u * u < nearest) { nearest = r * r + a * a + u * u; target = cell; }
+						}
+					if (target < 0) continue;
+					const float toRight = cellRight(target / (GridUp * GridAlong)), toAhead = cellAhead((target / GridUp) % GridAlong);
+					const float fromUp = cellUp(top), toUp = cellUp(target % GridUp);
+					const int rowFrom = (int)std::lround(FloorY - 0.5f - fromUp), rowTo = (int)std::lround(FloorY - 0.5f - toUp);
+					std::vector<Uint8> bridge(GridCells, 0);
+					for (int row = std::min(rowFrom, rowTo); row <= std::max(rowFrom, rowTo); ++row)
+					{
+						const float t = std::abs(toUp - fromUp) > 1e-3f ? std::clamp((FloorY - row - 0.5f - fromUp) / (toUp - fromUp), 0.0f, 1.0f) : 0.5f;
+						float middle = right + (toRight - right) * t, half = deep, off = 1e9f;
+						for (const auto &run : runs(parts[3], Front, row))
+						{
+							const float runMiddle = (FloorX - (run.first + run.second + 1) * 0.5f) / PixelsAcross, runHalf = (run.second - run.first + 1) * 0.5f / PixelsAcross;
+							const float runOff = std::max(0.0f, std::abs(runMiddle - (right + (toRight - right) * t)) - runHalf);
+							if (runOff < off) { off = runOff; middle = runMiddle; half = runHalf; }
+						}
+						fillSlice(bridge, row, middle, half, ahead + (toAhead - ahead) * t, deep);
+					}
+					for (int cell = 0; cell < GridCells; ++cell)
+						if (bridge[cell] && !owner[cell] && cellUp(cell % GridUp) >= 0.0f) { owner[cell] = VoxelUnitModel::Legs; mended = true; }
+				}
+				if (!mended) break;
+				findPieces();
 			}
 		}
 		if (sizes.size() > 1 && !beast) // (a long body is whole as drawn, see above)

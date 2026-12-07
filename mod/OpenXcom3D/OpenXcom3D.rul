@@ -346,6 +346,9 @@ firstPerson:
   #   figure: feminine (a person, "humanoid: standard", made leaner and feminine whatever its drawings' build: the trunk
   #           narrower at the shoulders, the chest and the waist, as wide at the hips, a little shallower, the arms and
   #           legs thinner, a bust on the chest; height and pose stay the drawings'), or drawn (as ever)
+  #   pieces: dropped (a piece of its legs that the carving by its drawings cut off goes, as before 1.18: where its
+  #           drawings don't agree on where a leg stands), or joined (as every unit: the piece, a foot, a leg below the
+  #           knee, is joined back on to the legs above it, a slice a row as wide as its front drawing draws the leg)
   # A name of one star, "*", is every unit.
   # A later entry (or a later mod's) overrides what it sets.
   units:
