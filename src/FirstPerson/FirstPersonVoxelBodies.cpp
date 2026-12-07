@@ -5907,8 +5907,12 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		// (Not looked for on a body the unit table names "neck: none": XPiratez's Clickor, whose arms' frames, its lower
 		// claws, begin at its waist, had its whole chest taken for a big head and its waist for the chin and neck under it:
 		// a shallow piece at the front and a thin column behind, "just spinal cord between chest and hips", a player,
-		// GitHub issue #259.)
-		headAndTorso(parts[0], (routine.traits & 262144) ? -1 : chinEnd(parts[0], parts[1], parts[2]), torso, neck, routine.torsoDepth);
+		// GitHub issue #259. Nor on a person, a standard humanoid: a person has no big head on a narrow torso, and a helmet
+		// or a pack drawn above where the arms' frames begin read as one cut a slab out of the upper back, X-COM's own
+		// soldiers' in Personal Armour too; a player, GitHub issue #291: "distortions like this should be checked across the
+		// board with the model forming algo".)
+		const bool chinLooked = !(routine.traits & 262144) && !routine.standard;
+		headAndTorso(parts[0], chinLooked ? chinEnd(parts[0], parts[1], parts[2]) : -1, torso, neck, routine.torsoDepth);
 		const std::vector<Uint8> hull = routine.standard ? carve(parts[0], 0, torso, 0, false, Cardinals) : carve(parts[0], 1, torso);
 		for (int i = 0; i < GridCells; ++i) if ((torso[i] && hull[i]) || neck[i]) owner[i] = PartCodes[0];
 	}

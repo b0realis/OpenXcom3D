@@ -1864,10 +1864,10 @@ index 000000000..29495dcab
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..ace33ddb9
+index 000000000..5b9ddefc7
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,669 @@
+@@ -0,0 +1,682 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2386,6 +2386,19 @@ index 000000000..ace33ddb9
 +    # Xenforcer armour and of the Humanist Super Soldier in black (a tester, GitHub issue #291: "This unit has its back cut
 +    # open, like a segment was removed")
 +    - names: [GOV_2.PCK, GOV_3.PCK, GOV_10.PCK, GOV_11.PCK, SCI_1.PCK, XENFORCER.PCK, NAZ_8.PCK]
++      neck: none
++    # the same, found by a sweep of every unit of XPiratez and The X-Com Files the game builds a chin for (a tester, GitHub
++    # issue #291: "instead of fixing for individual units, distortions like this should be checked across the board"):
++    # those whose chin took a slab from the upper back (15 or more half-voxel cells of its side outline, five or more
++    # in a row) under a helmet, a hood, a hat, shoulder armour or an animal's head; the big heads on thin necks the chin
++    # is for (the Sectoids, Reticulans, Lobstermen, Scorpoids, Narlocks, the Cyclops and the Gazer) keep theirs. A person
++    # (a standard humanoid) never gets one (see VoxelBodies::makeModel): XPiratez's Marsec Security wears X-COM's
++    # Personal Armour drawings as an enemy.
++    - names: [ARMY_BAMBOO.PCK, BSM_9.PCK, LOK_2.PCK, MAR_1.PCK, MRC_4.PCK, MTN_1.PCK, NAZ_6.PCK, NAZ_10.PCK, NUB_7.PCK, SNK_3.PCK,
++        XCOM_1.PCK, ZDOOMGUY.PCK, ZOMBIE_TROOPER_1.PCK, ZOMBIE_TROOPER_2.PCK, BLACK_LOTUS_FOOTMAN.PCK, BLACK_SUN_STORMTROOPER.PCK,
++        BLACK_SUN_VICTOR.PCK, EXO_TROOPER.PCK, FLOATER_LEGIONNAIRE.PCK, HYBRID_ASSAULT.PCK, MAGMA_POWER_ARMOR.PCK,
++        MIB_SHOCK_TROOPER.PCK, MUTENG.PCK, MUTLEADER.PCK, MUTMED.PCK, OWLMAN.PCK, UAC_SPACE_MARINE.PCK, WERECAT.PCK,
++        WERECAT_BLACK.PCK, WEREWOLF.PCK, WEREWOLF_WHITE.PCK]
 +      neck: none
 +    # big creatures whose eight drawings together leave a lump with no legs to tell (The X-Com Files' Bullfrog)
 +    # (and set down on the floor: cut so, its feet go and its belly hangs three voxels over the ground; and its back
@@ -108457,10 +108470,10 @@ index 000000000..9e90afa10
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelBodies.cpp b/src/FirstPerson/FirstPersonVoxelBodies.cpp
 new file mode 100644
-index 000000000..ff09eb59f
+index 000000000..fffbd2c9a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelBodies.cpp
-@@ -0,0 +1,7039 @@
+@@ -0,0 +1,7043 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -114370,8 +114383,12 @@ index 000000000..ff09eb59f
 +		// (Not looked for on a body the unit table names "neck: none": XPiratez's Clickor, whose arms' frames, its lower
 +		// claws, begin at its waist, had its whole chest taken for a big head and its waist for the chin and neck under it:
 +		// a shallow piece at the front and a thin column behind, "just spinal cord between chest and hips", a player,
-+		// GitHub issue #259.)
-+		headAndTorso(parts[0], (routine.traits & 262144) ? -1 : chinEnd(parts[0], parts[1], parts[2]), torso, neck, routine.torsoDepth);
++		// GitHub issue #259. Nor on a person, a standard humanoid: a person has no big head on a narrow torso, and a helmet
++		// or a pack drawn above where the arms' frames begin read as one cut a slab out of the upper back, X-COM's own
++		// soldiers' in Personal Armour too; a player, GitHub issue #291: "distortions like this should be checked across the
++		// board with the model forming algo".)
++		const bool chinLooked = !(routine.traits & 262144) && !routine.standard;
++		headAndTorso(parts[0], chinLooked ? chinEnd(parts[0], parts[1], parts[2]) : -1, torso, neck, routine.torsoDepth);
 +		const std::vector<Uint8> hull = routine.standard ? carve(parts[0], 0, torso, 0, false, Cardinals) : carve(parts[0], 1, torso);
 +		for (int i = 0; i < GridCells; ++i) if ((torso[i] && hull[i]) || neck[i]) owner[i] = PartCodes[0];
 +	}
