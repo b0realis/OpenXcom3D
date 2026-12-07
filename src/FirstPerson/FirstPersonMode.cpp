@@ -5484,24 +5484,25 @@ bool FirstPersonMode::iso3DOn() const
 	return !feedWanted() && !feedShown() && (getenv("OXC3D_ISO3D") || Options::fpsIso) && _isoMode == 1 && _isoView;
 }
 
-/// 3DIso: how many more of the battle's ticks a frame may run to catch up while the player's unit walks (see paceIsoWalk):
+/// 3DIso: how many more of the battle's ticks a frame may run to catch up while a side's unit walks (see paceIsoWalk):
 /// the quickest walking speed (a step's phase a millisecond) at 25 frames a second.
 const int IsoWalkCatchUpTicks = 40;
 
 /**
- * Each frame before the battle's think: with 3DIso shown, while the player's selected unit walks (and turns on the way)
- * on the player's turn, not in a panic, the battle's timers may run several ticks in a frame to catch up with the clock
- * (Timer's frame skipping, OXCE's "Frame skip" option, off by default). The game walks a step's phase a tick, at most a
- * tick a frame: 3DIso drawing 30 frames a second walked every unit at a phase in 33 ms, whatever the
+ * Each frame before the battle's think: with 3DIso shown, while the selected unit of the side whose turn it is walks
+ * (and turns on the way), not in a panic, the battle's timers may run several ticks in a frame to catch up with the
+ * clock (Timer's frame skipping, OXCE's "Frame skip" option, off by default). The game walks a step's phase a tick, at
+ * most a tick a frame: 3DIso drawing 30 frames a second walked every unit at a phase in 33 ms, whatever the
  * Battlescape speed settings (a player, GitHub issue #291: "Movement speed of units in 3d iso seems less influenced by
- * battlescape movement speed setting", "JUST for PLAYER DIRECTED movement (not panics)"). The player's own setting
- * comes back as the walk ends, and with the map, the 3D view or the mode gone.
+ * battlescape movement speed setting", "JUST for PLAYER DIRECTED movement (not panics)"). The player's units walk at
+ * the player's speed, the aliens and the civilians on their turns (the unit the game moves is the selected one) at the
+ * aliens' (the same player, "should probably ALSO be applied to monster speed"). The player's own frame skip comes
+ * back as the walk ends, and with the map, the 3D view or the mode gone.
  */
 void FirstPersonMode::paceIsoWalk()
 {
 	const BattleUnit *unit = _save ? _save->getSelectedUnit() : nullptr;
-	const bool walking = unit && iso3DOn() && !isActive() && _save->getSide() == FACTION_PLAYER && unit->getFaction() == FACTION_PLAYER
-		&& _state->_battleGame->getPanicHandled()
+	const bool walking = unit && iso3DOn() && !isActive() && unit->getFaction() == _save->getSide() && _state->_battleGame->getPanicHandled()
 		&& (unit->getStatus() == STATUS_WALKING || unit->getStatus() == STATUS_FLYING || unit->getStatus() == STATUS_TURNING);
 	// (every frame of the walk: each Timer made, anywhere, sets the shared count back to the player's option)
 	if (walking) Timer::maxFrameSkip = std::max(Options::maxFrameSkip, IsoWalkCatchUpTicks);
