@@ -124,10 +124,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..ed9091ac8
+index 000000000..26988fbee
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,855 @@
+@@ -0,0 +1,858 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -524,10 +524,10 @@ index 000000000..ed9091ac8
 +  STR_FPS_ISO_MOUSE_MOVE: "3DIso: free camera move"
 +  STR_FPS_ISO_MOUSE_MOVE_DESC: "Hold the middle button and drag over the map: the view moves with the mouse."
 +  STR_FPS_ISO_MOUSE_ZOOM: "3DIso: free camera zoom"
-+  STR_FPS_ISO_MOUSE_ZOOM_DESC: "Ctrl and the wheel over the map: zoom in and out at the mouse (the wheel alone changes the level)."
++  STR_FPS_ISO_MOUSE_ZOOM_DESC: "The wheel over the map: zoom in and out at the mouse; Ctrl and the wheel change the level. With FREE off the other way round."
 +  STR_FPS_ISO_MOUSE_RIGHT_DRAG: "Right drag"
 +  STR_FPS_ISO_MOUSE_MIDDLE_DRAG: "Mid drag"
-+  STR_FPS_ISO_MOUSE_WHEEL: "Ctrl+Wheel"
++  STR_FPS_ISO_MOUSE_WHEEL: "Wheel"
 +  STR_FPS_PSI_HINT: "Pick the creature on the map"
 +  STR_FPS_VIEW_MODEL: "Weapon in hand"
 +  STR_FPS_VIEW_MODEL_DESC: "Shows the weapon in the soldier's hands (not with the classic HUD)."
@@ -632,7 +632,7 @@ index 000000000..ed9091ac8
 +  STR_FPS_OBLITERATION_CLASSIC: "Obliteration in UFO and TFTD"
 +  STR_FPS_OBLITERATION_CLASSIC_DESC: "UFO and TFTD: explosives, lasers and plasma leave no corpse of a unit hit far past its health; a blast destroys its gear too."
 +  STR_FPS_OBLITERATION_ALL_MODS: "Obliteration in every mod"
-+  STR_FPS_OBLITERATION_ALL_MODS_DESC: "Obliteration in UFO and TFTD in every game: in mods with overkill of their own too, their explosives, lasers and plasma without it get it."
++  STR_FPS_OBLITERATION_ALL_MODS_DESC: "Obliteration in UFO and TFTD in every game, mods with overkill of their own too: explosives, lasers, plasma and bullets get it."
 +  STR_FPS_SMOOTH_FIRE: "Smooth fire"
 +  STR_FPS_SMOOTH_FIRE_DESC: "Flames' colours blend from frame to frame. NO: the frames dissolve dot by dot, as before 1.14."
 +  STR_FPS_HIT_FLASH: "Hit flash"
@@ -686,6 +686,7 @@ index 000000000..ed9091ac8
 +  STR_FPS_BURNING: "BURNING"
 +  STR_FPS_ZOMBIE: "ZOMBIE"
 +  STR_FPS_SIGNAL_LOST: "SIGNAL LOST"
++  STR_FPS_NO_VIDEO: "NO VIDEO"
 +  STR_FPS_VAULT: "Jump over low obstacles"
 +  STR_FPS_VAULT_DESC: "A jump while walking into a fence, table or crate up to 15 voxels high takes the soldier over it, for 30 TU."
 +  STR_FPS_RIGHT_CLICK_DOORS: "Right click opens doors"
@@ -836,6 +837,8 @@ index 000000000..ed9091ac8
 +  STR_FPS_CROSSHAIR_COSTS_DESC: "Under the shot info, the action's other costs: energy, health, stun, morale, mana."
 +  STR_FPS_ACCURACY_LINE: "Accuracy line"
 +  STR_FPS_ACCURACY_LINE_DESC: "A green line under the crosshair: where a hit lands, dotted out to where a miss can stray; in FPS style, the spread."
++  STR_FPS_BLAST_RADIUS: "Blast radius"
++  STR_FPS_BLAST_RADIUS_DESC: "Aiming an explosive, a ring on the floor where it would go off, as far as its blast reaches in the open, in the damage's colour."
 +  STR_FPS_CLOSE_EYE_SHOTS: "Close range: from the eye"
 +  STR_FPS_CLOSE_EYE_SHOTS_DESC: "Game's own targeting: a straight shot within 2 tiles leaves from your eye, so it goes where the crosshair is. NO: from the weapon."
 +  STR_FPS_AIM_EXACT: "Aim at exact point"
@@ -985,10 +988,10 @@ index 000000000..ed9091ac8
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..75cbd1018
+index 000000000..29495dcab
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,867 @@
+@@ -0,0 +1,870 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1385,10 +1388,10 @@ index 000000000..75cbd1018
 +  STR_FPS_ISO_MOUSE_MOVE: "3DIso: free camera move"
 +  STR_FPS_ISO_MOUSE_MOVE_DESC: "Hold the middle button and drag over the map: the view moves with the mouse."
 +  STR_FPS_ISO_MOUSE_ZOOM: "3DIso: free camera zoom"
-+  STR_FPS_ISO_MOUSE_ZOOM_DESC: "Ctrl and the wheel over the map: zoom in and out at the mouse (the wheel alone changes the level)."
++  STR_FPS_ISO_MOUSE_ZOOM_DESC: "The wheel over the map: zoom in and out at the mouse; Ctrl and the wheel change the level. With FREE off the other way round."
 +  STR_FPS_ISO_MOUSE_RIGHT_DRAG: "Right drag"
 +  STR_FPS_ISO_MOUSE_MIDDLE_DRAG: "Mid drag"
-+  STR_FPS_ISO_MOUSE_WHEEL: "Ctrl+Wheel"
++  STR_FPS_ISO_MOUSE_WHEEL: "Wheel"
 +  STR_FPS_PSI_HINT: "Pick the creature on the map"
 +  STR_FPS_VIEW_MODEL: "Weapon in hand"
 +  STR_FPS_VIEW_MODEL_DESC: "Shows the weapon in the soldier's hands (not with the classic HUD)."
@@ -1493,7 +1496,7 @@ index 000000000..75cbd1018
 +  STR_FPS_OBLITERATION_CLASSIC: "Obliteration in UFO and TFTD"
 +  STR_FPS_OBLITERATION_CLASSIC_DESC: "UFO and TFTD: explosives, lasers and plasma leave no corpse of a unit hit far past its health; a blast destroys its gear too."
 +  STR_FPS_OBLITERATION_ALL_MODS: "Obliteration in every mod"
-+  STR_FPS_OBLITERATION_ALL_MODS_DESC: "Obliteration in UFO and TFTD in every game: in mods with overkill of their own too, their explosives, lasers and plasma without it get it."
++  STR_FPS_OBLITERATION_ALL_MODS_DESC: "Obliteration in UFO and TFTD in every game, mods with overkill of their own too: explosives, lasers, plasma and bullets get it."
 +  STR_FPS_SMOOTH_FIRE: "Smooth fire"
 +  STR_FPS_SMOOTH_FIRE_DESC: "Flames' colors blend from frame to frame. NO: the frames dissolve dot by dot, as before 1.14."
 +  STR_FPS_HIT_FLASH: "Hit flash"
@@ -1547,6 +1550,7 @@ index 000000000..75cbd1018
 +  STR_FPS_BURNING: "BURNING"
 +  STR_FPS_ZOMBIE: "ZOMBIE"
 +  STR_FPS_SIGNAL_LOST: "SIGNAL LOST"
++  STR_FPS_NO_VIDEO: "NO VIDEO"
 +  STR_FPS_VAULT: "Jump over low obstacles"
 +  STR_FPS_VAULT_DESC: "A jump while walking into a fence, table or crate up to 15 voxels high takes the soldier over it, for 30 TU."
 +  STR_FPS_RIGHT_CLICK_DOORS: "Right click opens doors"
@@ -1697,6 +1701,8 @@ index 000000000..75cbd1018
 +  STR_FPS_CROSSHAIR_COSTS_DESC: "Under the shot info, the action's other costs: energy, health, stun, morale, mana."
 +  STR_FPS_ACCURACY_LINE: "Accuracy line"
 +  STR_FPS_ACCURACY_LINE_DESC: "A green line under the crosshair: where a hit lands, dotted out to where a miss can stray; in FPS style, the spread."
++  STR_FPS_BLAST_RADIUS: "Blast radius"
++  STR_FPS_BLAST_RADIUS_DESC: "Aiming an explosive, a ring on the floor where it would go off, as far as its blast reaches in the open, in the damage's colour."
 +  STR_FPS_CLOSE_EYE_SHOTS: "Close range: from the eye"
 +  STR_FPS_CLOSE_EYE_SHOTS_DESC: "Game's own targeting: a straight shot within 2 tiles leaves from your eye, so it goes where the crosshair is. NO: from the weapon."
 +  STR_FPS_AIM_EXACT: "Aim at exact point"
@@ -1858,10 +1864,10 @@ index 000000000..75cbd1018
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..439976bdc
+index 000000000..776b79643
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,662 @@
+@@ -0,0 +1,669 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2193,6 +2199,8 @@ index 000000000..439976bdc
 +  #           its frontal drawing has two muzzles side by side. 0: none, the turret as its eight drawings leave it
 +  #           (for a unit whose thin end is no gun); 1 to 4: that many, spread over the gun's width. A turret whose
 +  #           drawings show no gun to read gets barrels of a plain size on its front when given a number here
++  #   gun: sides (its barrels lie on the turret's two sides, as far out as its frontal drawing reaches, as rocket racks
++  #           do: two of them, or as many as "barrels:" says), or drawn (as ever: where its drawings show the gun)
 +  #   kneel: low (kneeling, its body sits down on its heel: the trunk, arms and weapon come straight down until the
 +  #           hips are just over the ground, the raised knee before the chest; about as tall as the game's rules have a
 +  #           kneeling unit, so a soldier standing behind fires over it), or drawn (as ever: on one knee with a straight
@@ -2398,6 +2406,11 @@ index 000000000..439976bdc
 +      paint: hull
 +    - names: [HALLUCINOID]
 +      flat: 70
++    # a tank whose drawings show its launcher as a box on each side of the turret: X-COM's Tank/Rocket Launcher (a player,
++    # GitHub issue #295: "2 side barrels? Better fits the idea of 2 rocket racks"): a tube on each side, as rocket racks
++    - names: [STR_TANK_ROCKET_LAUNCHER]
++      barrels: 2
++      gun: sides
 +    # a tank whose drawings show its gun as a ring on the turret's face, no barrel to read: X-COM's Hovertank/Launcher
 +    # (a launcher's tube of a plain size on the turret's front)
 +    - names: [STR_HOVERTANK_LAUNCHER]
@@ -24995,7 +25008,7 @@ index 480f22791..33fb51351 100644
  		{
  			// it doesn't matter what order the masters are in since
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
-index a08796ced..3f9ae66ed 100644
+index a08796ced..42c11187d 100644
 --- a/src/Engine/Options.inc.h
 +++ b/src/Engine/Options.inc.h
 @@ -118,6 +118,7 @@ OPT int oxceCrashedOrLanded;
@@ -25012,7 +25025,7 @@ index a08796ced..3f9ae66ed 100644
  OPT int battleAlienSpeedOrig;
 +
 +// OpenXcom3D first-person mode (only shown when the OpenXcom3D mod is active)
-+OPT bool fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood;
++OPT bool fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius;
 +OPT int fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight;
 +OPT std::string fpsCustomPreset, fpsCustomGraphics;
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
@@ -26388,10 +26401,10 @@ index 000000000..bff3b6898
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..2c8dcc534
+index 000000000..c75c323e0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,2693 @@
+@@ -0,0 +1,2701 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -27119,8 +27132,8 @@ index 000000000..2c8dcc534
 +/**
 + * Setting "Obliteration in UFO and TFTD": the damage type a hit goes by (see TileEngine::hitUnit). With the setting on,
 + * where no loaded mod gives any weapon overkill of its own (the original games, and mods that leave it as they have it),
-+ * an explosion's, a laser's and plasma's damage types (TFTD's Gauss is the laser's, Sonic the plasma's) don't ignore
-+ * overkill, as XPiratez and The X-Com Files give theirs (their overkill is on 137 of XPiratez's 200 explosives, 52 of its
++ * an explosion's, a laser's and plasma's damage types (TFTD's Gauss is the laser's, Sonic the plasma's; with "Obliteration
++ * in every mod" a bullet's too, armour-piercing) don't ignore overkill, as XPiratez and The X-Com Files give theirs (their overkill is on 137 of XPiratez's 200 explosives, 52 of its
 + * 69 plasma weapons, 19 of its 83 lasers; The X-Com Files': 54 of 94, 33 of 38, 40 of 50; seldom a bullet, a blade or
 + * a stun): a unit they take below minus ClassicOverKill of its health (see overKillShare) dies leaving no corpse, as
 + * the map burns it, and with "Obliteration" bursts in 3D. Only with OpenXcom3D's mod on.
@@ -27140,7 +27153,12 @@ index 000000000..2c8dcc534
 +	// plasma that have none; its armours' shares as it sets them, see overKillShare: the owner, GitHub issue #284.)
 +	const bool modOwn = modHasOverkill(mod); // (also notes whether the original games' share holds here: see overKillShare)
 +	if ((modOwn && !Options::fpsObliterationAllMods) || !type->IgnoreOverKill) return type;
-+	if (type->ResistType != DT_HE && type->ResistType != DT_LASER && type->ResistType != DT_PLASMA) return type;
++	// (with "Obliteration in every mod" bullets too, armour-piercing: a rail gun's, a gauss gun's, a heavy cannon's shell; a
++	// player, GitHub issue #296: Final Mod Pack's heavy railgun "cannot, even when rolling upwards of 200 damage", where
++	// XPiratez's heavy gauss bursts a unit; the owner: "Add bullets only". The overkill share still takes a hit far below
++	// 0 health: a rifle's rarely gets there, a rail gun's does.)
++	const bool bullet = Options::fpsObliterationAllMods && type->ResistType == DT_AP;
++	if (type->ResistType != DT_HE && type->ResistType != DT_LASER && type->ResistType != DT_PLASMA && !bullet) return type;
 +	scratch = *type;
 +	scratch.IgnoreOverKill = false;
 +	return &scratch;
@@ -28132,6 +28150,9 @@ index 000000000..2c8dcc534
 +	// A line under the crosshair as wide as a shot strays to either side: with the game's own
 +	// targeting, as far as a successful accuracy roll sends it at that range; in FPS style, the spread.
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsAccuracyLine", &fpsAccuracyLine, false, "STR_FPS_ACCURACY_LINE", category));
++	// A ring round where an explosive aimed now goes off, as far as its blast reaches in the open, in the damage's colour, in 3D
++	// and 3DIso (a player, GitHub issue #293, NuCom's ring; the owner: a ring at the reach, on).
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsBlastRadius", &fpsBlastRadius, true, "STR_FPS_BLAST_RADIUS", category));
 +	// The name of the unit under the crosshair (or the free cursor), as the game names it.
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsUnitNames", &fpsUnitNames, true, "STR_FPS_UNIT_NAMES", category));
 +	// How the stat bars read, on the map and in 3D (a player's report: a 300-HP unit's bar looked
@@ -42973,10 +42994,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..e251913b9
+index 000000000..5967ec881
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5660 @@
+@@ -0,0 +1,5711 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -43315,6 +43336,14 @@ index 000000000..e251913b9
 +	_txtFallName = addText(BannerW, 9, width / 2 - BannerW / 2, 43, "banner", "firstPerson");
 +	_txtFallName->setAlign(ALIGN_CENTER);
 +	_txtFallName->setVisible(false);
++
++	// A burst soldier's camera feed gone black (setting "Obliteration", see BurstFreezeAfter): NO VIDEO up top, as a lost
++	// video feed's on-screen tag, green (coloured as it shows, from the palette then).
++	_txtNoVideo = addText(BannerW, 17, 8, BarY + BarH + 6, "banner", "firstPerson");
++	_txtNoVideo->setBig();
++	_textShadows.back()->setBig();
++	_txtNoVideo->setText(_state->tr("STR_FPS_NO_VIDEO"));
++	_txtNoVideo->setVisible(false);
 +
 +	// The fire mode and the hit chance to the right of the crosshair, so they don't cover what
 +	// you aim at.
@@ -43753,6 +43782,7 @@ index 000000000..e251913b9
 +	_state->add(_cardSignal, "doom", "firstPerson");
 +	_cardSignal->setAlign(ALIGN_CENTER);
 +	_cardSignal->setText(_state->tr("STR_FPS_SIGNAL_LOST"));
++	_cardSignalColor = _cardSignal->getColor(); // (the interface's, for SIGNAL LOST again after a NO VIDEO)
 +	_cardParts.push_back({ _cardSignal, 4, 36 + PreviewH / 2 - 4 });
 +
 +	// The four stats (time units, energy, health, morale) in two columns of two, each a number
@@ -44589,6 +44619,7 @@ index 000000000..e251913b9
 + */
 +FirstPersonMode::~FirstPersonMode()
 +{
++	if (_isoWalkCatchUp) Timer::maxFrameSkip = Options::maxFrameSkip; // (the player's own "Frame skip" again, see paceIsoWalk)
 +	// VR's calls (see FirstPersonVr.h) no longer come here; the HUD's own picture goes.
 +	if (_vrCurrent == this)
 +	{
@@ -45819,6 +45850,7 @@ index 000000000..e251913b9
 +	placeGameLine(); // (after the map camera: under its window while it shows)
 +	updateFeed(); // (the Live command feed, in the map's place with its setting on)
 +	updateIsoView(); // (3DIso, research)
++	updateIsoBlastRing(); // (setting "Blast radius" in 3DIso)
 +	updateHitSounds(); // (combat feedback also follows 3DIso, independently of the first-person crosshair)
 +	updateDoomCheats(selected, now); // (before the map/3DIso return too: the same cheats in either 3D view)
 +	watchMapLayers();
@@ -46750,7 +46782,11 @@ index 000000000..e251913b9
 +	static const bool noAhead = getenv("OXC3D_ISO3D_NOAHEAD") && *getenv("OXC3D_ISO3D_NOAHEAD");
 +	static const bool noPipe = getenv("OXC3D_ISO3D_NOPIPE") && *getenv("OXC3D_ISO3D_NOPIPE");
 +	if (_isoView && _isoView->cardFramePending()) _isoView->finishCardFrame();
-+	const bool isoPipelined = !noPipe && _isoPipelined && _isoView && _isoPipeSize[0] == _isoView->getWidth() && _isoPipeSize[1] == _isoView->getHeight();
++	// (not while the player drags the map: the picture then shows the frame it was dragged to, under the mouse, as the map's
++	// own art; a player, GitHub issue #291: "everything should be solidly moving together, ala normal iso". The frame after
++	// a drag is drawn in one go too, the card's last one having been shown already.)
++	const bool isoDragged = _state->_isMouseScrolling;
++	const bool isoPipelined = !noPipe && !isoDragged && _isoPipelined && _isoView && _isoPipeSize[0] == _isoView->getWidth() && _isoPipeSize[1] == _isoView->getHeight();
 +	// A popup pauses battlescape updates but still blits the battle underneath. Finishing a queued frame preserves
 +	// its redraw request, so starting another here would render the paused world on every popup frame. At Display
 +	// resolution this also slows the popup's animation. Finish the pending frame above, then let the ordinary blit
@@ -46766,7 +46802,7 @@ index 000000000..e251913b9
 +	}
 +	const bool isoAhead = isoCanStart && _isoView->startCardFrame();
 +	const bool isoShowLast = isoAhead && isoPipelined;
-+	_isoPipelined = isoAhead;
++	_isoPipelined = isoAhead && !isoDragged;
 +	if (isoAhead)
 +	{
 +		_isoPipeSize[0] = _isoView->getWidth();
@@ -47480,7 +47516,10 @@ index 000000000..e251913b9
 +			if (!_isoShownSet) { _isoShown[0] = target[0]; _isoShown[1] = target[1]; _isoShownSet = true; }
 +			// (a shot holding the picture: on the offset from before it; one gone off it, as the map, at once with OXCE's
 +			// "Smooth bullet camera" off, see above)
-+			const bool holding = _isoHold.on && !_isoHold.released, cut = _isoHold.on && _isoHold.released && !Options::battleSmoothCamera;
++			// (the player dragging the map: the picture on the offset at once, the point taken staying under the mouse, as on the
++			// map; a player, GitHub issue #291: the unit's marker and the mouse moved ahead of the picture gliding after them)
++			const bool holding = _isoHold.on && !_isoHold.released;
++			const bool cut = (_isoHold.on && _isoHold.released && !Options::battleSmoothCamera) || (!holding && _state->_isMouseScrolling);
 +			const double shownBefore[2] = { _isoShown[0], _isoShown[1] };
 +			for (int axis = 0; axis < 2; ++axis)
 +			{
@@ -48091,7 +48130,8 @@ index 000000000..e251913b9
 + * The free camera's mouse (research), over the map (not the top bar, the map's HUD or the map camera):
 + * - the right button dragged turns the view round its middle (across) and tilts it (up: flatter, down: steeper);
 + * - the middle button dragged moves it, the ground following the mouse;
-+ * - Ctrl and the wheel zoom at the mouse, from half the map's size to four times (the wheel alone is the map's: the level);
++ * - the wheel zooms at the mouse, from half the map's size to four times; Ctrl and the wheel change the level (the map's
++ *   wheel; FREE off keeps the camera as it is, the wheel the map's again);
 + * - a click that doesn't drag is the map's as ever (the right one turns the soldier or cancels), given to it on release;
 + * - a left click on the marks turns the free camera off.
 + * @return True if the event was the free camera's.
@@ -48119,11 +48159,18 @@ index 000000000..e251913b9
 +		return true;
 +	}
 +	const bool overMap = canvasY >= BarY + BarH && mouseY < _state->_icons->getY() && !onMapCamera((int)canvasX, (int)canvasY);
-+	// (the wheel alone changes the level as everywhere on the map, Ctrl and the wheel zoom: a player, GitHub issue #286, "mouse
-+	// wheel is heavily used for it, and second nature")
++	// (the free camera's controls first: the wheel zooms, Ctrl and the wheel change the level. A player, GitHub issue #291, "Free
++	// cam, when on, should default to camera controls (swap the ctrl mouse wheel effect when active)"; before, on #286, the
++	// wheel alone changed the level as everywhere on the map; FREE off now keeps the camera, the wheel the map's levels.)
 +	if (wheel)
 +	{
-+		if (!overMap || !(SDL_GetModState() & KMOD_CTRL)) return false;
++		if (!overMap) return false;
++		if (SDL_GetModState() & KMOD_CTRL)
++		{
++			if (wheelStep(event) < 0) _state->_map->getCamera()->up(); // (up: the level above, as the map's wheel)
++			else _state->_map->getCamera()->down();
++			return true;
++		}
 +		isoZoomAt(mouseX, mouseY, wheelStep(event) < 0 ? 1.2 : 1.0 / 1.2); // (up: in)
 +		_isoFreeWheelTick = SDL_GetTicks();
 +		return true;
@@ -48437,6 +48484,31 @@ index 000000000..e251913b9
 +	return !feedWanted() && !feedShown() && (getenv("OXC3D_ISO3D") || Options::fpsIso) && _isoMode == 1 && _isoView;
 +}
 +
++/// 3DIso: how many more of the battle's ticks a frame may run to catch up while the player's unit walks (see paceIsoWalk):
++/// the quickest walking speed (a step's phase a millisecond) at 25 frames a second.
++const int IsoWalkCatchUpTicks = 40;
++
++/**
++ * Each frame before the battle's think: with 3DIso shown, while the player's selected unit walks (and turns on the way)
++ * on the player's turn, not in a panic, the battle's timers may run several ticks in a frame to catch up with the clock
++ * (Timer's frame skipping, OXCE's "Frame skip" option, off by default). The game walks a step's phase a tick, at most a
++ * tick a frame: 3DIso drawing 30 frames a second walked every unit at a phase in 33 ms, whatever the
++ * Battlescape speed settings (a player, GitHub issue #291: "Movement speed of units in 3d iso seems less influenced by
++ * battlescape movement speed setting", "JUST for PLAYER DIRECTED movement (not panics)"). The player's own setting
++ * comes back as the walk ends, and with the map, the 3D view or the mode gone.
++ */
++void FirstPersonMode::paceIsoWalk()
++{
++	const BattleUnit *unit = _save ? _save->getSelectedUnit() : nullptr;
++	const bool walking = unit && iso3DOn() && !isActive() && _save->getSide() == FACTION_PLAYER && unit->getFaction() == FACTION_PLAYER
++		&& _state->_battleGame->getPanicHandled()
++		&& (unit->getStatus() == STATUS_WALKING || unit->getStatus() == STATUS_FLYING || unit->getStatus() == STATUS_TURNING);
++	// (every frame of the walk: each Timer made, anywhere, sets the shared count back to the player's option)
++	if (walking) Timer::maxFrameSkip = std::max(Options::maxFrameSkip, IsoWalkCatchUpTicks);
++	else if (_isoWalkCatchUp) Timer::maxFrameSkip = Options::maxFrameSkip;
++	_isoWalkCatchUp = walking;
++}
++
 +/**
 + * Starts the flight (see IsoFlight): into the soldier's eyes (the 3D view's camera as 3D starts: the middle of their tile at
 + * eye height, the way they face, the field of view now) or out of them (the caller sets where the 3D view looked). The
@@ -48639,10 +48711,10 @@ index 000000000..e251913b9
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..36c7e1d32
+index 000000000..d13f28487
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1852 @@
+@@ -0,0 +1,1867 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -49541,6 +49613,13 @@ index 000000000..36c7e1d32
 +	bool _burstConfirmed = false;                       // the held trigger's bursts after a confirmed one need no confirming
 +	/// Shows the path the next throw or shot would take (or the marked target's), worked out as the game will.
 +	void updateTrajectory(BattleUnit *unit, bool playerTurn);
++	/// Setting "Blast radius": does a throw or shot with this weapon in this mode set off a blast, and with which attack?
++	bool blastAttack(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, BattleActionAttack &attack) const;
++	/// Setting "Blast radius": where that blast goes off at the end of a path and how far it reaches in the open (see blastRingOf).
++	bool blastRingOf(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, const std::vector<Position> &path, Position &tile, float &radius, int &damage) const;
++	/// Setting "Blast radius" in 3DIso: its ring for the game's own aim at the map's cursor (see updateIsoView).
++	void updateIsoBlastRing();
++	std::vector<int> _isoBlastKey;                      // ...what it was last worked out for (empty: none shown)
 +	/// The curve the game's own aim finds for a throw or an arcing shot at a tile, if any (its path, if asked for).
 +	bool gameArcFound(BattleAction &shot, const Position &targetTile, std::vector<Position> *path);
 +	/// The curve of an arcing shot forced at a tile (as with Ctrl held), if any (its path, if asked for).
@@ -50084,6 +50163,9 @@ index 000000000..36c7e1d32
 +		double startBack = 524288.0;                           // ... its eye that far back (nearer tilted flat: see FirstPersonView::isoBack)
 +	} _isoFlight;
 +	bool iso3DOn() const;
++	/// 3DIso: the battle's timers catch up while the player's unit walks (see paceIsoWalk); whether they were let to.
++	bool _isoWalkCatchUp = false;
++	void paceIsoWalk();
 +	void startIsoFlight(BattleUnit *unit, bool to3D);
 +	bool drawIsoFlight(Uint32 now); // a frame of it; false once it's over
 +	void endIsoFlight(); // its state put back (the HUD's place, the ceiling, the view)
@@ -50317,6 +50399,10 @@ index 000000000..36c7e1d32
 +
 +	enum FallKind { FALL_KILLED, FALL_UNCONSCIOUS, FALL_CONTROLLED, FALL_PANIC, FALL_BERSERK, FALL_ZOMBIE };
 +	BattleUnit *_deathUnit = nullptr;      // the soldier who went down (null: none)
++	bool _deathBurst = false;              // ... killed by a burst (setting "Obliteration"): the feed held, then black (see BurstFreezeAfter)
++	Uint32 _cameraBurstAt = 0;             // when the soldier looked through burst (0: not): the feed held from shortly after, before the game has them dead
++	Text *_txtNoVideo = nullptr;           // the black feed's tag: NO VIDEO, green, up top
++	Uint8 _cardSignalColor = 0;            // the card's SIGNAL LOST colour (the interface's; its NO VIDEO is green)
 +	Uint32 _deathStart = 0;                // when the view started showing it
 +	double _deathEyeZ = 0.0;               // the eye height they fell from (a zombie gets up to about it again)
 +	FallKind _fallKind = FALL_KILLED;      // what happened to them
@@ -50335,6 +50421,7 @@ index 000000000..36c7e1d32
 +	const BattleUnit *_deathFeedUnit = nullptr;  // the soldier whose fall plays on the card (null: none)
 +	Uint32 _deathFeedStart = 0;                  // when they went down
 +	FallKind _deathFeedKind = FALL_KILLED;       // killed or knocked out
++	bool _deathFeedBurst = false;                 // ... blown apart (setting "Obliteration"): the card's feed held, then black (see aimDeathFeed)
 +	double _deathFeedEye[3] = {};                // the eye they fell from, in voxels...
 +	double _deathFeedYaw = 0.0;                  // ...the way they looked...
 +	double _deathFeedPitch = 0.0;                // ...and how far up or down
@@ -51554,10 +51641,10 @@ index 000000000..b10cf55e5
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeFeed.cpp b/src/FirstPerson/FirstPersonModeFeed.cpp
 new file mode 100644
-index 000000000..e56e9d636
+index 000000000..cf68ebf82
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeFeed.cpp
-@@ -0,0 +1,2879 @@
+@@ -0,0 +1,2880 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -52272,6 +52359,7 @@ index 000000000..e56e9d636
 + */
 +void FirstPersonMode::beforeBattleThink()
 +{
++	paceIsoWalk();
 +	if (!_feed)
 +	{
 +		return;
@@ -54439,10 +54527,10 @@ index 000000000..e56e9d636
 +}
 diff --git a/src/FirstPerson/FirstPersonModeHud.cpp b/src/FirstPerson/FirstPersonModeHud.cpp
 new file mode 100644
-index 000000000..211adfaf8
+index 000000000..6fe43eb59
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeHud.cpp
-@@ -0,0 +1,3028 @@
+@@ -0,0 +1,3047 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -56058,9 +56146,22 @@ index 000000000..211adfaf8
 +	// for a dead camera, and both only with the preview option for a hovered card (a popped-up
 +	// camera always shows its picture: "Aliens' turn cameras" is its own setting).
 +	const bool preview = unit && (Options::fpsSoldierPreview || poppedUp);
++	// (a burst soldier's card, its feed gone black (setting "Obliteration", see aimDeathFeed), and ever after: NO VIDEO over the
++	// black, no static: a camera blown apart has none)
++	const bool burstCamera = unit && !live && !deathFeed && _view->wasObliterated(unit);
++	const bool feedGone = (deathFeed && _deathFeedBurst && _preview->feedCut() == FirstPersonView::FeedBlack) || burstCamera;
++	const std::string signalText = _state->tr(feedGone ? "STR_FPS_NO_VIDEO" : "STR_FPS_SIGNAL_LOST");
++	if (_cardSignal->getText() != signalText)
++	{
++		_cardSignal->setText(signalText);
++		// (NO VIDEO green, as the 3D view's tag; SIGNAL LOST in its own colour, the interface's)
++		if (feedGone) _cardSignal->setColor((Uint8)(nearestColor(_state->getPalette(), NoVideoGreen[0], NoVideoGreen[1], NoVideoGreen[2]) & 0xF0));
++		else _cardSignal->setColor(_cardSignalColor);
++	}
 +	for (const auto &part : _cardParts)
 +	{
-+		part.surface->setVisible(unit && (part.surface != _preview || (preview && (live || deathFeed))) && (part.surface != _cardSignal || (preview && !live && !deathFeed)));
++		part.surface->setVisible(unit && (part.surface != _preview || (preview && (live || deathFeed)))
++			&& (part.surface != _cardSignal || (preview && ((!live && !deathFeed) || feedGone))));
 +	}
 +	if (!unit)
 +	{
@@ -56126,7 +56227,12 @@ index 000000000..211adfaf8
 +	_cardRank->setVisible(rankShown);
 +	_cardRank->setX(cardX + 4 + iconShift);
 +	_cardName->setX(cardX + 4 + iconShift + (rankShown ? RankIconW + RankIconGap : 0)); // (the icon and rank before the name)
-+	if (preview && !live && !deathFeed)
++	if (preview && burstCamera)
++	{
++		// A camera blown apart with its soldier: black (see feedGone above).
++		_card->drawRect(4, 36, PreviewW, PreviewH, nearestColor(_state->getPalette(), 0, 0, 0));
++	}
++	else if (preview && !live && !deathFeed)
 +	{
 +		// Static on the dead camera: every pixel a random grey, new every frame (a linear
 +		// congruential generator, its top bits picking one of four greys).
@@ -56182,8 +56288,9 @@ index 000000000..211adfaf8
 +void FirstPersonMode::aimHelmetCamera(FirstPersonView *camera, BattleUnit *unit, const BattleUnit *lookAt, const double *lookAtPoint)
 +{
 +	// When it's the soldier we're looking through, copy the 3D camera itself (its eye, and its
-+	// yaw by turning the camera by the difference), level.
++	// yaw by turning the camera by the difference), level. (A live feed: never cut, see aimDeathFeed.)
 +	camera->setCameraUnit(unit);
++	camera->setFeedCut(FirstPersonView::FeedLive);
 +	const bool throughView = isActive() && unit == _trackedUnit;
 +	if (throughView)
 +	{
@@ -60398,10 +60505,10 @@ index 000000000..6060a0c36
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShared.h b/src/FirstPerson/FirstPersonModeShared.h
 new file mode 100644
-index 000000000..8648370fe
+index 000000000..250472fe8
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShared.h
-@@ -0,0 +1,583 @@
+@@ -0,0 +1,590 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -60852,6 +60959,13 @@ index 000000000..8648370fe
 +/// How long the view stays with a soldier who was killed, knocked unconscious or taken over,
 +/// and how long the next soldier's view takes to come in out of it.
 +const Uint32 DeathCamTime = 2600, FaintTime = 2400, ControlledTime = 2400, AfterFallTime = 600;
++/// A soldier looked through bursting (setting "Obliteration"; a player, GitHub issue #294): their helmet camera goes with
++/// them. Its picture runs on BurstFreezeAfter (about two frames), is held still for BurstFrozenTime, then the feed is black
++/// with NO VIDEO for the rest of the show (a camera blown apart has no static: "it sends like 2 more frames ..., freezes
++/// on last frame, then signal is lost"). The card's fall (setting "Quick deaths") goes the same way.
++const Uint32 BurstFreezeAfter = 60, BurstFrozenTime = 500;
++/// ... the black feed's NO VIDEO tag: green, as a video feed's on-screen tags (red, green, blue).
++const int NoVideoGreen[3] = { 90, 255, 90 };
 +/// Setting "Quick deaths": the soldier looked through going down plays on their helmet camera card (for AlertTime)
 +/// while the view goes on to the next soldier at once: how long the fall shows on the card before its static, and how
 +/// long the next soldier's view takes to come in out of the static (ms).
@@ -60987,10 +61101,10 @@ index 000000000..8648370fe
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..ca33897b1
+index 000000000..f892e185e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,5855 @@
+@@ -0,0 +1,6054 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -63066,7 +63180,10 @@ index 000000000..ca33897b1
 +	{
 +		otherWeapon = nullptr;
 +	}
-+	if (!show)
++	// Setting "Blast radius": the ring round where an explosive aimed now goes off, its path shown or not (see blastRingOf).
++	BattleActionAttack blast;
++	const bool ring = Options::fpsBlastRadius && isActive() && unit && canAct() && weapon && (mode == BA_THROW || isShot(mode)) && blastAttack(unit, weapon, mode, blast);
++	if (!show && !ring)
 +	{
 +		_laserAway = _laserRefused = false;
 +		if (!_trajectoryKey.empty())
@@ -63074,8 +63191,13 @@ index 000000000..ca33897b1
 +			_trajectoryKey.clear();
 +			_view->setTrajectory(std::vector<Position>());
 +			_view->setOtherTrajectory(std::vector<Position>());
++			_view->clearBlastRing();
 +		}
 +		return;
++	}
++	if (!show)
++	{
++		otherWeapon = nullptr; // (only the ring: no path shown, the other gun's neither)
 +	}
 +
 +	// The target: the marked one, or the tile and point under the crosshair (as fire() takes
@@ -63104,7 +63226,7 @@ index 000000000..ca33897b1
 +	const std::vector<int> key = { arcing ? 1 : 2, targetTile.x, targetTile.y, targetTile.z, keyedPoint ? targetVoxel.x : 0, keyedPoint ? targetVoxel.y : 0,
 +		keyedPoint ? targetVoxel.z : 0, from.x, from.y, from.z, unit->getDirection(), unit->isKneeled() ? 1 : 0, weapon->getId(), (int)mode, (int)side,
 +		Options::fpsForceArcing ? 1 : 0, Options::fpsForceBlocked ? 1 : 0, Options::oxceEnableOffCentreShooting ? 1 : 0, hitSomething ? 1 : 0,
-+		otherWeapon ? otherWeapon->getId() : -1, (int)offMode, eyeVoxelX, eyeVoxelY, Options::fpsThrowing, startBearing };
++		otherWeapon ? otherWeapon->getId() : -1, (int)offMode, eyeVoxelX, eyeVoxelY, Options::fpsThrowing, startBearing, show ? 1 : 0, ring ? 1 : 0 };
 +	if (key == _trajectoryKey)
 +	{
 +		return;
@@ -63196,11 +63318,200 @@ index 000000000..ca33897b1
 +	};
 +	std::vector<Position> path, otherPath;
 +	const FirstPersonView::TrajectoryLook look = pathOf(weapon, mode, path);
-+	_laserAway = look == FirstPersonView::TRAJECTORY_AWAY_LINE;
-+	_laserRefused = look == FirstPersonView::TRAJECTORY_REFUSED_LINE;
++	_laserAway = show && look == FirstPersonView::TRAJECTORY_AWAY_LINE;
++	_laserRefused = show && look == FirstPersonView::TRAJECTORY_REFUSED_LINE;
 +	const FirstPersonView::TrajectoryLook otherLook = otherWeapon ? pathOf(otherWeapon, offMode, otherPath) : FirstPersonView::TRAJECTORY_ARC;
-+	_view->setTrajectory(path, look);
++	_view->setTrajectory(show ? path : std::vector<Position>(), look);
 +	_view->setOtherTrajectory(otherPath, otherLook);
++	// (no ring for a shot the game will refuse: nothing goes off)
++	Position blastTile;
++	float blastRadius = 0.0f;
++	int blastDamage = 0;
++	if (ring && look != FirstPersonView::TRAJECTORY_REFUSED_LINE && blastRingOf(unit, weapon, mode, path, blastTile, blastRadius, blastDamage))
++	{
++		_view->setBlastRing(blastTile, blastRadius, blastDamage);
++	}
++	else
++	{
++		_view->clearBlastRing();
++	}
++}
++
++/**
++ * Setting "Blast radius" (see blastRingOf): does a throw or a shot with a weapon in a mode set off a blast, and the attack it
++ * goes off with, as the game will set it off: a thrown grenade (a proximity grenade too; anything else thrown lands and lies
++ * there) by its own trigger, its thrower's (ExplosionBState, from BattlescapeGame's timed grenades and proximity grenades); a
++ * shot by the round its weapon fires in that mode (or the weapon itself, as a laser fires). It does where the damage's type
++ * has a blast (RuleItem::getExplosionRadius: its radius is 0 for a type that hits one unit only, see RuleDamageType::isDirect).
++ * @param unit The soldier throwing or shooting.
++ * @param weapon What they throw or shoot with.
++ * @param mode How (BA_THROW, or a shot's mode).
++ * @param attack Set to the attack the blast goes off with.
++ * @return True if a blast goes off.
++ */
++bool FirstPersonMode::blastAttack(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, BattleActionAttack &attack) const
++{
++	if (!unit || !weapon)
++	{
++		return false;
++	}
++	if (mode == BA_THROW)
++	{
++		const RuleItem *rules = weapon->getRules();
++		if (!rules->isGrenadeOrProxy())
++		{
++			return false;
++		}
++		const bool proximity = rules->getBattleType() == BT_PROXIMITYGRENADE;
++		attack = BattleActionAttack::GetBeforeShoot(proximity ? BA_TRIGGER_PROXY_GRENADE : BA_TRIGGER_TIMED_GRENADE, proximity ? nullptr : unit, weapon);
++	}
++	else
++	{
++		attack = BattleActionAttack::GetBeforeShoot(mode, unit, weapon);
++	}
++	return attack.damage_item && attack.damage_item->getRules()->getExplosionRadius(attack) != 0;
++}
++
++/**
++ * Setting "Blast radius" (a player, GitHub issue #293: NuCom's ring of a blast's reach; the owner: a ring at the reach, in
++ * the damage's colour): where the blast a throw or a shot along a path sets off goes off, and how far it reaches in the
++ * open, as the game will work them out without the accuracy roll:
++ * - where: an item thrown comes down two voxels back from its path's end (ProjectileFlyBState, Projectile::ItemDropVoxelOffset)
++ *   and falls to the floor under it (TileEngine::applyGravity), where it goes off; a round goes off two voxels back from where
++ *   it meets something, or where it meets a unit; the blast spreads from that tile's middle (TileEngine::explode);
++ * - how far: as ExplosionBState gives it its power (the round's, or the weapon's when it ignores the round's, less what the
++ *   range takes off) and TileEngine::explode spreads it: a tile further out each step while any power is left (a tile's worth
++ *   of the type's RadiusReduction less a step; fire first halved), out to its radius (RuleItem::getExplosionRadius). In the
++ *   open: what walls and floors take off on the way isn't counted. The ring lies round the last tiles it reaches.
++ * @param unit The soldier throwing or shooting.
++ * @param weapon What they throw or shoot with.
++ * @param mode How (BA_THROW, or a shot's mode).
++ * @param path The throw's or the round's path, as the game works it out (see updateTrajectory).
++ * @param tile Set to the tile the blast spreads from.
++ * @param radius Set to how far it reaches, in voxels from that tile's middle.
++ * @param damage Set to its damage's kind (ItemDamageType), for the ring's colour.
++ * @return True if a blast goes off there (false: none, or no power left to reach anything).
++ */
++bool FirstPersonMode::blastRingOf(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, const std::vector<Position> &path, Position &tile, float &radius, int &damage) const
++{
++	BattleActionAttack attack;
++	if (path.empty() || !blastAttack(unit, weapon, mode, attack))
++	{
++		return false;
++	}
++	// Where: a unit met is where a round goes off; otherwise two voxels back (see above).
++	const size_t steps = path.size();
++	const bool metUnit = mode != BA_THROW && _save->getTileEngine()->voxelCheck(path.back(), unit) == V_UNIT;
++	tile = (metUnit ? path.back() : path[steps >= 3 ? steps - 3 : 0]).toTile();
++	tile = Position(std::clamp<int>(tile.x, 0, _save->getMapSizeX() - 1), std::clamp<int>(tile.y, 0, _save->getMapSizeY() - 1),
++		std::clamp<int>(tile.z, 0, _save->getMapSizeZ() - 1));
++	if (mode == BA_THROW)
++	{
++		for (const Tile *at = _save->getTile(tile); at && tile.z > 0 && at->hasNoFloor(_save); at = _save->getTile(tile))
++		{
++			--tile.z;
++		}
++	}
++	// Its power, as ExplosionBState gives it (in its own arithmetic: whole numbers): the range a round flew takes off some.
++	float range = 0.0f;
++	if (mode != BA_THROW)
++	{
++		for (size_t step = 1; step < steps; ++step)
++		{
++			const Position move = path[step] - path[step - 1];
++			range += std::sqrt((float)(move.x * move.x + move.y * move.y + move.z * move.z));
++		}
++	}
++	const RuleItem *damageRules = attack.damage_item->getRules();
++	const RuleItem *powerRules = attack.weapon_item && attack.weapon_item->getRules()->getIgnoreAmmoPower() ? attack.weapon_item->getRules() : damageRules;
++	int power = 0;
++	power += powerRules->getPowerBonus(attack);
++	power -= powerRules->getPowerRangeReduction(range);
++	// How far it spreads, as TileEngine::explode spreads it along a line on the level (in its own arithmetic too).
++	const RuleDamageType *type = damageRules->getDamageType();
++	const int maxRadius = damageRules->getExplosionRadius(attack);
++	int powerLeft = type->FireBlastCalc ? power / 2 : power, reach = -1;
++	for (int step = 0; powerLeft > 0 && step <= maxRadius; ++step)
++	{
++		reach = step;
++		powerLeft -= type->RadiusReduction;
++	}
++	if (reach < 0)
++	{
++		return false;
++	}
++	radius = (reach + 0.5f) * Position::TileXY;
++	damage = type->ResistType;
++	return true;
++}
++
++/**
++ * Setting "Blast radius" in 3DIso (the owner: "in 3D and 3DIso"): while the game aims a throw or a shot on the map (its
++ * cursor aiming or throwing), the ring round where it goes off, for the game's own aim at the cursor's tile (no point on it
++ * picked, as in 3D): a throw's or an arcing shot's curve (gameArcFound), a straight shot's line (gameAimFound: none where the
++ * game finds no line of fire). Worked out again only when what it depends on changes.
++ */
++void FirstPersonMode::updateIsoBlastRing()
++{
++	if (!_isoView)
++	{
++		return;
++	}
++	const BattleAction *action = _state->_battleGame->getCurrentAction();
++	const CursorType cursor = _state->_map->getCursorType();
++	BattleActionAttack attack;
++	const bool aiming = Options::fpsBlastRadius && !isActive() && iso3DOn() && _isoView->getVisible() && _save->getSide() == FACTION_PLAYER
++		&& action->targeting && action->actor && action->weapon && (cursor == CT_AIM || cursor == CT_THROW)
++		&& (action->type == BA_THROW || isShot(action->type)) && !_state->getMouseOverIcons()
++		&& blastAttack(action->actor, action->weapon, action->type, attack);
++	if (!aiming)
++	{
++		if (!_isoBlastKey.empty())
++		{
++			_isoBlastKey.clear();
++			_isoView->clearBlastRing();
++		}
++		return;
++	}
++	Position target;
++	_state->_map->getSelectorPosition(&target);
++	const Tile *targetTile = _save->getTile(target);
++	const BattleUnit *targetUnit = targetTile ? targetTile->getUnit() : nullptr;
++	const Position from = action->actor->getPosition();
++	const std::vector<int> key = { target.x, target.y, target.z, from.x, from.y, from.z, action->actor->getDirection(), action->actor->isKneeled() ? 1 : 0,
++		action->weapon->getId(), (int)action->type, targetUnit ? targetUnit->getId() : -1, targetUnit && targetUnit->getVisible() ? 1 : 0 };
++	if (key == _isoBlastKey)
++	{
++		return;
++	}
++	_isoBlastKey = key;
++	BattleAction preview;
++	preview.actor = action->actor;
++	preview.weapon = action->weapon;
++	preview.type = action->type;
++	preview.target = target;
++	preview.relativeOrigin = BattleActionOrigin::CENTRE;
++	std::vector<Position> path;
++	if (targetTile && (action->type == BA_THROW || action->weapon->getArcingShot(action->type)))
++	{
++		gameArcFound(preview, target, &path);
++	}
++	else if (targetTile)
++	{
++		Position origin, voxel;
++		if (gameAimFound(preview, target, origin, voxel)) _save->getTileEngine()->calculateLineVoxel(origin, voxel, true, &path, action->actor);
++	}
++	Position blastTile;
++	float blastRadius = 0.0f;
++	int blastDamage = 0;
++	if (blastRingOf(action->actor, action->weapon, action->type, path, blastTile, blastRadius, blastDamage))
++	{
++		_isoView->setBlastRing(blastTile, blastRadius, blastDamage);
++	}
++	else
++	{
++		_isoView->clearBlastRing();
++	}
 +}
 +
 +/**
@@ -65314,6 +65625,8 @@ index 000000000..ca33897b1
 +	const bool isoEffects = mode->isoShowsEffects();
 +	FirstPersonView *view = isoEffects ? mode->_isoView : mode->_view;
 +	const bool effects = mode->isActive() || isoEffects;
++	// The soldier looked through: their helmet camera goes with them, from the burst on (see BurstFreezeAfter and deathCam).
++	if (mode->isActive() && unit == mode->_trackedUnit) mode->_cameraBurstAt = SDL_GetTicks();
 +	// Both views remember the removal, so changing camera cannot bring the falling unit back.
 +	mode->_view->hideObliterated(unit);
 +	if (mode->_isoView) mode->_isoView->hideObliterated(unit);
@@ -66848,10 +67161,10 @@ index 000000000..ca33897b1
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeSoldierStates.cpp b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
 new file mode 100644
-index 000000000..d0cf9cbd2
+index 000000000..135ceb557
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
-@@ -0,0 +1,1163 @@
+@@ -0,0 +1,1206 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -67191,6 +67504,18 @@ index 000000000..d0cf9cbd2
 +}
 +
 +/**
++ * A burst soldier's helmet camera at a moment of their fall's show (setting "Obliteration", see BurstFreezeAfter): its
++ * picture running a moment more, then held still, then gone.
++ * @param sinceFall Milliseconds since the show began.
++ * @return How the camera's view is cut.
++ */
++static FirstPersonView::FeedCut burstFeedCut(Uint32 sinceFall)
++{
++	return sinceFall < BurstFreezeAfter ? FirstPersonView::FeedLive
++		: sinceFall < BurstFreezeAfter + BurstFrozenTime ? FirstPersonView::FeedFrozen : FirstPersonView::FeedBlack;
++}
++
++/**
 + * The soldier we were looking through has gone down, or was taken over: for a moment the view
 + * stays with them, each way its own. Killed: they fall hard, the view washes red and the helmet
 + * camera dies in static. Turned into a zombie: killed, then up again, lurching in a sickly green
@@ -67209,6 +67534,9 @@ index 000000000..d0cf9cbd2
 +	// Has the soldier we follow just gone down (killed or unconscious), or been turned against us
 +	// (one of ours, now on another side: mind control)? Noticed once, and only in the 3D view.
 +	BattleUnit *unit = _trackedUnit;
++	// (blown apart: the helmet camera's picture is held from shortly after the burst, while the game plays the blast out and
++	// only then has the soldier dead; see BurstFreezeAfter)
++	if (_cameraBurstAt && !_deathUnit && now - _cameraBurstAt >= BurstFreezeAfter) _view->setFeedCut(FirstPersonView::FeedFrozen);
 +	const bool wentDown = unit && unit->isOut();
 +	const bool takenOver = unit && !wentDown && unit->getOriginalFaction() == FACTION_PLAYER && unit->getFaction() != FACTION_PLAYER;
 +	if (!_deathUnit && (wentDown || takenOver) && isActive())
@@ -67220,6 +67548,7 @@ index 000000000..d0cf9cbd2
 +		_deathStart = now;
 +		_fallKind = takenOver ? FALL_CONTROLLED : unit->getAlreadyRespawned() ? FALL_ZOMBIE
 +			: unit->getStatus() == STATUS_DEAD ? FALL_KILLED : FALL_UNCONSCIOUS;
++		_deathBurst = _fallKind == FALL_KILLED && _view->wasObliterated(unit); // (blown apart: see BurstFreezeAfter)
 +		_deathEyeZ = _eyeZ;
 +
 +		// Whatever was going on stops: the flames die down, no step, no lean, no fade from an
@@ -67317,6 +67646,10 @@ index 000000000..d0cf9cbd2
 +		_deathUnit = nullptr;
 +		_trackedUnit = nullptr;
 +		_view->setVignette(0.0f);
++		_view->setFeedCut(FirstPersonView::FeedLive); // (after a burst: the next soldier's view comes in out of the static)
++		_deathBurst = false;
++		_cameraBurstAt = 0;
++		_txtNoVideo->setVisible(false);
 +		_txtBanner->setVisible(false);
 +		for (Text *glow : _bannerGlow) glow->setVisible(false);
 +		_txtFallName->setVisible(false);
@@ -67338,6 +67671,21 @@ index 000000000..d0cf9cbd2
 +	switch (_fallKind)
 +	{
 +	case FALL_KILLED:
++		if (_deathBurst)
++		{
++			// Blown apart, the helmet camera with them (see BurstFreezeAfter): the picture runs on a moment as it was, stays
++			// still, then the feed is gone: black, NO VIDEO up top, the line under the banner whose camera it was. No fall, no
++			// red, no static: there is nothing left to fall or to fizzle.
++			const FirstPersonView::FeedCut cut = burstFeedCut(_cameraBurstAt ? now - _cameraBurstAt : sinceFall);
++			_view->setFeedCut(cut);
++			if (cut == FirstPersonView::FeedBlack && !_txtNoVideo->getVisible())
++			{
++				_txtNoVideo->setColor((Uint8)(nearestColor(_state->getPalette(), NoVideoGreen[0], NoVideoGreen[1], NoVideoGreen[2]) & 0xF0)); // (its group's first: the glyphs' shades run down it)
++				_txtNoVideo->setVisible(true);
++				_txtFallName->setText(std::string(_deathUnit->getName(_game->getLanguage())) + " - " + std::string(_state->tr("STR_FPS_SIGNAL_LOST")));
++			}
++			break;
++		}
 +		// Down hard, keeling over, washing red; then, past the half, the camera's signal goes.
 +		_eyeZ += (lyingEyeZ - _eyeZ) * std::min(1.0, elapsedSeconds * 5.0);
 +		_view->rotate(elapsedSeconds * 25.0, elapsedSeconds * 30.0 * std::max(0.0f, 1.0f - 2.0f * progress));
@@ -67895,6 +68243,11 @@ index 000000000..d0cf9cbd2
 +	_deathFeedUnit = unit;
 +	_deathFeedStart = now;
 +	_deathFeedKind = _fallKind;
++	_deathFeedBurst = _deathBurst;
++	if (_deathBurst && _cameraBurstAt) _deathFeedStart = _cameraBurstAt; // (the card's feed held from the burst on)
++	_deathBurst = false; // (the main view goes on to the next soldier at once: only the card's feed is cut)
++	_cameraBurstAt = 0;
++	_view->setFeedCut(FirstPersonView::FeedLive);
 +	_view->getEye(_deathFeedEye);
 +	_deathFeedYaw = _view->getYawDegrees();
 +	_deathFeedPitch = _view->getPitchDegrees();
@@ -67958,9 +68311,12 @@ index 000000000..d0cf9cbd2
 +void FirstPersonMode::aimDeathFeed(FirstPersonView *camera, Uint32 now)
 +{
 +	const BattleUnit *unit = _deathFeedUnit;
-+	const double seconds = (now - _deathFeedStart) / 1000.0;
-+	const float progress = std::min(1.0f, (now - _deathFeedStart) / (float)DeathFeedFallTime);
++	// (blown apart, setting "Obliteration": no fall, the feed runs on a moment where it was, is held still, then is gone, see
++	// BurstFreezeAfter; the card says NO VIDEO over its black, see updateSoldierCard)
++	const double seconds = _deathFeedBurst ? 0.0 : (now - _deathFeedStart) / 1000.0;
++	const float progress = _deathFeedBurst ? 0.0f : std::min(1.0f, (now - _deathFeedStart) / (float)DeathFeedFallTime);
 +	const bool killed = _deathFeedKind == FALL_KILLED;
++	camera->setFeedCut(_deathFeedBurst ? burstFeedCut(now - _deathFeedStart) : FirstPersonView::FeedLive);
 +
 +	// The eye: down to someone lying on their floor (5 voxels up), fast at first; the view turning
 +	// a little and tipping up as they go down (a faint sags slower, the head dropping).
@@ -67975,8 +68331,8 @@ index 000000000..d0cf9cbd2
 +	camera->rotate(yaw - camera->getYawDegrees(), pitch - camera->getPitchDegrees());
 +
 +	// Washing red (or dark blue), the signal going in static over the last part.
-+	camera->setTint(killed ? std::min(1.0f, 0.4f + progress) : std::min(1.0f, 0.25f + progress), killed ? 0 : 1);
-+	camera->setStatic(killed ? std::clamp((progress - 0.6f) / 0.4f, 0.0f, 1.0f) : 0.0f);
++	camera->setTint(_deathFeedBurst ? 0.0f : killed ? std::min(1.0f, 0.4f + progress) : std::min(1.0f, 0.25f + progress), killed ? 0 : 1);
++	camera->setStatic(killed && !_deathFeedBurst ? std::clamp((progress - 0.6f) / 0.4f, 0.0f, 1.0f) : 0.0f);
 +
 +	// The same view settings as the main 3D view, and the smoke as a helmet camera sees it (see aimHelmetCamera).
 +	camera->setFieldOfView(Options::fpsFieldOfView);
@@ -74334,10 +74690,10 @@ index 000000000..d43f8ffe8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..f813eb096
+index 000000000..7337152c8
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2283 @@
+@@ -0,0 +1,2308 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -74539,6 +74895,7 @@ index 000000000..f813eb096
 +	_turnedParts.clear();
 +	_solidMasks.clear();
 +	_paintedFloors.clear();
++	_hullUndersides.clear();
 +	_anyGlass = false;
 +	_wallPaints.clear();
 +	_wallPaintOf.clear();
@@ -75185,6 +75542,29 @@ index 000000000..f813eb096
 +		return;
 +	}
 +	_redraw = false;
++	// A helmet camera blown apart with its soldier (see setFeedCut): its last picture stays as it is, or black, nothing drawn.
++	if (_feedCut != FeedLive)
++	{
++		if (_feedCut == FeedBlack)
++		{
++			// (the palette's black looked up here: a camera's card may go black before it ever drew a picture, its colours not
++			// worked out yet, see updateColors)
++			Uint8 black = _colors.noVideo;
++			if (const SDL_Color *palette = getPalette())
++			{
++				int darkest = INT_MAX;
++				for (int index = 1; index < 256; ++index) // (0 is see-through)
++				{
++					const int sum = palette[index].r + palette[index].g + palette[index].b;
++					if (sum < darkest) { darkest = sum; black = (Uint8)index; }
++				}
++			}
++			SDL_FillRect(getSurface(), nullptr, black);
++			_hasTrueColor = false; // (the palette's black shown, not the card's last picture in full colour)
++			_hasCardPicture = false;
++		}
++		return;
++	}
 +	// (OPENXCOM3D_RAY_TIME: the log gets the main view's whole drawing time too, averaged over 120 frames.)
 +	static const bool drawTime = getenv("OPENXCOM3D_RAY_TIME") != nullptr;
 +	struct DrawTimer
@@ -75317,6 +75697,7 @@ index 000000000..f813eb096
 +	}
 +	if (_iso && _isoMapSpritesNow && !(_isoExtras & IsoExtraSmoke) && _isoOverlay) drawIsoMapSmoke();
 +	isoLap(3); // (the overlays laid in, the dissolve)
++	if (_iso) drawBlastRing(false); // (setting "Blast radius": over the map's overlays, under the effects and the cursor; turned, see drawPass)
 +	if (_isoTurned) drawIsoTurnedMarks();
 +	if (_iso)
 +	{
@@ -76623,10 +77004,10 @@ index 000000000..f813eb096
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..26414a868
+index 000000000..a9f9acba3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2416 @@
+@@ -0,0 +1,2456 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -76923,6 +77304,8 @@ index 000000000..26414a868
 +		Uint8 forcedDot; // ... a straight shot forced ("Force blocked shots"): the laser yellow, as a forced arc, and this its dot
 +		Uint8 laserRefused; // ... a straight shot the game will refuse (no line of fire): the laser dimmed, dark red
 +		Uint8 nightLight; // the white of a path glaring under night vision (mixed into the goggles' brightest green)
++		Uint8 blastRing[6]; // setting "Blast radius": its ring, by the damage: high explosive, plasma, laser, fire, stun and smoke, anything else
++		Uint8 noVideo; // a camera's feed gone (see FeedCut): black, as near as the palette has it
 +		float night; // 0 day .. 1 night
 +		bool underwater; // under the sea: TFTD's battles under water, and the big mods' sea floor
 +		bool overcast;   // rain or snow: clouds hide the sun, the moon and the stars
@@ -77376,6 +77759,12 @@ index 000000000..26414a868
 +	enum TrajectoryLook { TRAJECTORY_ARC, TRAJECTORY_FORCED, TRAJECTORY_STRAIGHT, TRAJECTORY_FORCED_LINE, TRAJECTORY_REFUSED_LINE,
 +		TRAJECTORY_AWAY_LINE }; // (AWAY_LINE: a straight shot that will fly, but not to the point under the crosshair: dimmed, and marked at the crosshair)
 +	void setTrajectory(const std::vector<Position> &path, TrajectoryLook look = TRAJECTORY_ARC) { _trajectory = path; _trajectoryLook = look; }
++	/// Setting "Blast radius": the ring round the tile where the explosive a throw or shot aimed now would set off goes off
++	/// (see FirstPersonMode::blastRingOf), as far as its blast reaches in the open (voxels from the tile's middle), in its
++	/// damage's colour (damage: the ItemDamageType it goes by); drawn with the aimed path (see drawBlastRing).
++	void setBlastRing(const Position &tile, float radius, int damage) { _blastRing.on = true; _blastRing.tile = tile; _blastRing.radius = radius; _blastRing.damage = damage; }
++	/// ... none.
++	void clearBlastRing() { _blastRing.on = false; }
 +	/// Dual wield: the other gun's path, drawn from its muzzle (see drawTrajectory); empty for none.
 +	void setOtherTrajectory(const std::vector<Position> &path, TrajectoryLook look = TRAJECTORY_ARC) { _otherTrajectory = path; _otherTrajectoryLook = look; }
 +	/// Doom free grenades (see FirstPersonMode::stepFreeGrenade): a grenade flying by the 3D view's own throw, where it is and how
@@ -77426,6 +77815,14 @@ index 000000000..26414a868
 +	void flareUp(float amount) { _flameBurst = std::max(_flameBurst, amount); }
 +	/// TV static over the view (a helmet camera losing its signal), 0 none .. 1 all.
 +	void setStatic(float amount) { _staticAmount = amount; }
++	/// A helmet camera blown apart with its soldier (setting "Obliteration"; a player, GitHub issue #294, "the camera HAS BEEN
++	/// TURNED INTO ... DUST and thus has no static, its just immediately gone"): FeedLive drawn as ever; FeedFrozen its last
++	/// picture held, nothing more drawn; FeedBlack no picture at all, black (see FirstPersonMode::deathCam).
++	enum FeedCut { FeedLive, FeedFrozen, FeedBlack };
++	void setFeedCut(FeedCut cut) { if (cut != _feedCut) { _feedCut = cut; invalidate(); } }
++	FeedCut feedCut() const { return _feedCut; }
++	/// Whether a unit was blown apart (setting "Obliteration"; see obliterateUnit).
++	bool wasObliterated(const BattleUnit *unit) const { return isObliterated(unit); }
 +	/// A helmet camera's feed: a spell of TV static now and then (see updateStaticSpell), not a steady amount.
 +	void setStaticSpells(bool on) { _staticSpells = on; }
 +	/// A digital camera feed's bad signal (the helmet cameras): brief blocky patches, green
@@ -77865,6 +78262,8 @@ index 000000000..26414a868
 +		std::array<const VoxelModel*, 4> paintParts; // the parts the floor was last looked at for (see paintedFloor)
 +		const VoxelModel *paintedFloor;              // that floor with the UFO's floor going on inside (null: as it is)
 +		bool restless = true;                        // its snapshot is taken every frame (animated, a UFO door, glass that can break, a door swung through it; or not taken yet): see snapshotTiles
++		const VoxelModel *hullFloorOf = nullptr;     // the floor last looked at for a UFO's hull underside (see hullUndersideFloor)
++		const VoxelModel *hullFloor = nullptr;       // that floor with the hull's underside (null: as it is)
 +	};
 +	std::vector<TileMemo> _tileMemos;                   // per tile: its parts last frame, and their solid mask
 +	/// Floors under a UFO's hull with its floor going on inside (see paintedFloor), by the four parts' models and the UFO floors on the four sides (null: none there).
@@ -77872,6 +78271,12 @@ index 000000000..26414a868
 +	mutable bool _anyGlass = false; // a model made so far has window glass in it, or still water on it (VoxelModel::stillWater): the card's program with the reflections is wanted (setting "Reflections")
 +	/// The floor of a tile under a UFO's hull, with the UFO's floor going on inside (null: as it is).
 +	const VoxelModel *paintedFloor(int index, const std::array<const VoxelModel*, 4> &parts);
++	/// UFO floors hanging over the outside with the hull's underside (see hullUndersideFloor), by the floor and the colour.
++	std::map<std::pair<const VoxelModel*, Uint8>, std::unique_ptr<VoxelModel>> _hullUndersides;
++	/// The floor of a UFO's tile hanging over the outside, its underside the craft's hull (null: as it is).
++	const VoxelModel *hullUndersideFloor(int index, const VoxelModel *floor);
++	/// The colour a UFO's floors hanging over the outside show from below, most of them (0: none; see hullUndersideFloor).
++	Uint8 hullUndersideOf(int ufoNumber);
 +	/// What a tile part was last frame, so its models are looked up again only when something changed (see snapshotTile).
 +	struct PartMemo
 +	{
@@ -78843,6 +79248,20 @@ index 000000000..26414a868
 +	void drawTrajectory(bool asNightLight);
 +	/// Draws one path, a straight one from a muzzle on the view: dashes fading out along it, and a mark where it ends.
 +	void drawTrajectoryPath(const std::vector<Position> &path, TrajectoryLook look, const double muzzleScreen[2], bool muzzleValid, bool asNightLight);
++	// Setting "Blast radius": the ring round where an aimed explosive goes off (see setBlastRing), and drawing it.
++	struct BlastRing
++	{
++		bool on = false;
++		Position tile;       // the tile the blast spreads from (from its middle, as the game spreads it: see TileEngine::explode)
++		float radius = 0.0f; // how far it reaches in the open, in voxels from that middle
++		int damage = 0;      // its damage's kind (ItemDamageType), for the colour
++	} _blastRing;
++	void drawBlastRing(bool asNightLight);
++	static constexpr float BlastRingLift = 0.5f;          // ...how far over the floor it lies (voxels), as 3DIso's cursor does
++	static constexpr float BlastRingSegmentVoxels = 6.0f; // ...about how long each straight piece of it is (voxels)
++	static constexpr int BlastRingSegmentsLeast = 24, BlastRingSegmentsMost = 128; // ...and how many pieces it has, at least and at most
++	static constexpr int BlastRingPixels = 2;             // ...how thick it is in 3D (pixels; 3DIso: as thick as its cursor's lines)
++	static constexpr float BlastRingHiddenOpacity = 0.35f; // ...3DIso: the part behind what stands there, faint (as its cursor's)
 +	/// Draws a line in the world, depth-tested (all of it, or only the screen rows from bandTop up to bandBottom),
 +	/// a set number of pixels thick, or as thick as worldWidth voxels look where it is (at most thickness); glowing, or plain.
 +	void drawLine3D(const float from[3], const float to[3], Uint8 color, int thickness, float opacity, float worldWidth = 0.0f, int bandTop = 0, int bandBottom = 1 << 30, bool glows = true,
@@ -78900,6 +79319,7 @@ index 000000000..26414a868
 +	float _vignette = 0.0f;     // red at the screen edges (badly hurt), 0..1
 +	float _controlHaze = 0.0f;  // purple at the screen edges (a unit under our mind control), 0..1
 +	float _staticAmount = 0.0f; // TV static
++	FeedCut _feedCut = FeedLive; // a camera blown apart: its picture held, or none (see setFeedCut)
 +	bool _staticSpells = false; // a camera's feed: its static comes in spells (see updateStaticSpell)
 +	Uint32 _staticSpellFrom = 0, _staticSpellUntil = 0, _staticSpellNextAt = 0; // the spell going on (until 0: none), the next one's start
 +	Uint32 _staticSpellRise = 0, _staticSpellFall = 0; // how long it takes to rise to its peak and to fall back, ms
@@ -78988,6 +79408,7 @@ index 000000000..26414a868
 +		static constexpr int SoftTintSteps = 12; // the even tint's strengths (twelfths of the inner light)
 +		Uint8 softTint[SoftTintSteps][256]; // each palette colour with 1..12 twelfths of the inner light mixed in (on the UFO itself, see shade)
 +		Uint8 moteColor[3];          // the aura's colours: inner light, outer light, a white-hot spark
++		int hullUnderside = -1;      // the colour its floors over the outside show from below (see hullUndersideOf): -1 not chosen yet, 0 none
 +	};
 +	std::unordered_map<const MapData*, UfoModel> _ufoModels; // by MapData: UFO parts' steady models (built by the view that owns the models)
 +	std::unordered_map<const MapData*, UfoModel> _craftTwinModels; // by MapData: our craft's part as its mirror image in the craft's copied half shows it, where that is carved more (see craftCarves)
@@ -83685,10 +84106,10 @@ index 000000000..595062669
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..9cd484877
+index 000000000..9e947af84
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2696 @@
+@@ -0,0 +1,2705 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -84068,8 +84489,17 @@ index 000000000..9cd484877
 +	_colors.laserSight = nearest(235, 30, 25);
 +	_colors.laserDot = nearest(255, 110, 90);
 +	_colors.nightLight = nearest(255, 255, 255);
++	_colors.noVideo = nearest(0, 0, 0);
 +	_colors.forcedDot = nearest(255, 245, 150);
 +	_colors.laserRefused = nearest(125, 35, 30);
++	// (setting "Blast radius": its ring in the damage's colour, the owner's: high explosive orange, plasma green, laser red, fire a
++	// deeper red, stun and smoke grey; anything else a pale gold)
++	_colors.blastRing[0] = nearest(255, 150, 40);
++	_colors.blastRing[1] = nearest(110, 250, 90);
++	_colors.blastRing[2] = nearest(255, 55, 75);
++	_colors.blastRing[3] = nearest(235, 45, 15);
++	_colors.blastRing[4] = nearest(195, 195, 200);
++	_colors.blastRing[5] = nearest(250, 220, 140);
 +	_colors.marker = nearest(235, 40, 30);
 +	// (the enemies only the squad sees: the very colour of the game's green buttons for them, the interface's
 +	// squadsightUnits; and those of them in a clear line of fire, yellow)
@@ -87703,10 +88133,10 @@ index 000000000..5ee90296f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..168856846
+index 000000000..cc2f61012
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,840 @@
+@@ -0,0 +1,843 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -88156,6 +88586,9 @@ index 000000000..168856846
 +/// DisplayFrameMatch of its shown face is in the frame's groups (the alien base's grey wall on a pedestal, not the
 +/// cave's rock beside it, whose brown veins the panels' frames lack). None that close: the closest there is.
 +const float DisplayFrameGroupShare = 0.05f, DisplayFrameMatch = 0.9f;
++/// Wall paint: a room is lined with displays when at least this many of its walls of one kind (west or north) facing into
++/// it are displays, and at least half of them (see FirstPersonView::findWallPaints: the alien base's ring of a hallway).
++const int RoomLinedLeast = 4;
 +// Setting "Reflections": the units a mirror shows (window glass, still water, a UFO's metal): the nearest MirrorUnitsMost
 +// within MirrorUnitReach voxels of the eye across the map, each MirrorUnitNumbers numbers and its eight pictures
 +// (see FirstPersonView::mirrorUnits, and mirrorUnit in the shader).
@@ -88549,10 +88982,10 @@ index 000000000..168856846
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 000000000..77712a5e3
+index 000000000..a758a0b83
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
-@@ -0,0 +1,2600 @@
+@@ -0,0 +1,2656 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -90376,6 +90809,62 @@ index 000000000..77712a5e3
 +	drawTrajectoryPath(_trajectory, _trajectoryLook, _muzzleScreen, _muzzleValid, asNightLight);
 +	// (dual wield: the other gun's, from its muzzle; a player: "both weapons need lasers")
 +	drawTrajectoryPath(_otherTrajectory, _otherTrajectoryLook, _offHandMuzzleScreen, _offHandMuzzleValid, asNightLight);
++	drawBlastRing(asNightLight); // (setting "Blast radius": where it goes off, with or without the path shown)
++}
++
++/**
++ * Setting "Blast radius" (a player, GitHub issue #293: NuCom's ring of a blast's reach; the owner: a ring at the reach, in
++ * the damage's colour, in 3D and 3DIso): the ring round the tile where the explosive aimed now goes off (see setBlastRing),
++ * lying on that tile's floor, as far out as its blast reaches in the open, in its damage's colour: high explosive orange,
++ * plasma green, laser red, fire a deeper red, stun and smoke grey, anything else a pale gold. Depth-tested like the aimed
++ * path, so walls hide what's behind them; in 3D BlastRingPixels thick and glowing as the path does ("Glowing outlines"); in
++ * 3DIso as thick as its cursor's lines, the part behind what stands there faint (as its cursor's is), and nothing for a
++ * level the view leaves out. Under night vision (asNightLight, the second time: see drawTrajectory) as the path: white-green.
++ * @param asNightLight The second time under night vision.
++ */
++void FirstPersonView::drawBlastRing(bool asNightLight)
++{
++	const Tile *tile = _blastRing.on && _save ? _save->getTile(_blastRing.tile) : nullptr;
++	const bool isoPicture = _iso || _isoTurned;
++	if (!tile || _blastRing.radius <= 0.0f || (isoPicture && _blastRing.tile.z > _isoViewLevel))
++	{
++		return;
++	}
++	if (!_gpuRecording) gpuNeedDepth();
++	Uint8 colour;
++	switch (_blastRing.damage)
++	{
++	case DT_HE: colour = _colors.blastRing[0]; break;
++	case DT_PLASMA: colour = _colors.blastRing[1]; break;
++	case DT_LASER: colour = _colors.blastRing[2]; break;
++	case DT_IN: colour = _colors.blastRing[3]; break;
++	case DT_STUN: case DT_SMOKE: colour = _colors.blastRing[4]; break;
++	default: colour = _colors.blastRing[5]; break;
++	}
++	// (the floor's top, as 3DIso's own marks have it: the original art's floors at their tiles' bottoms, see drawIsoLayer)
++	const bool artFloors = _iso && _isoVoxelShare < 0.5f;
++	const float floor = _blastRing.tile.z * 24.0f + (artFloors ? 0.0f : GroundTop) - tile->getTerrainLevel() + BlastRingLift;
++	const float middleX = _blastRing.tile.x * 16.0f + 8.0f, middleY = _blastRing.tile.y * 16.0f + 8.0f, radius = _blastRing.radius;
++	const int segments = std::clamp((int)std::lround(2.0 * Pi * radius / BlastRingSegmentVoxels), BlastRingSegmentsLeast, BlastRingSegmentsMost);
++	const int thickness = isoPicture ? std::max(1, (int)std::lround(_isoZoomTotal)) : BlastRingPixels;
++	const Uint8 nightGreen = _nightVision ? (Uint8)((_nightVision - 1) * 16) : 0; // (the goggles' brightest green, see drawTrajectoryPath)
++	float previous[3] = { middleX + radius, middleY, floor };
++	for (int segment = 1; segment <= segments; ++segment)
++	{
++		const double angle = 2.0 * Pi * segment / segments;
++		const float point[3] = { middleX + radius * (float)std::cos(angle), middleY + radius * (float)std::sin(angle), floor };
++		if (asNightLight)
++		{
++			drawLine3D(previous, point, nightGreen, thickness, 1.0f, 0.0f, 0, 1 << 30, false);
++			drawLine3D(previous, point, _colors.nightLight, thickness, NightLightWhiteShare, 0.0f, 0, 1 << 30, false);
++		}
++		else
++		{
++			if (isoPicture) drawLine3D(previous, point, colour, thickness, BlastRingHiddenOpacity, 0.0f, 0, 1 << 30, false, true);
++			drawLine3D(previous, point, colour, thickness, 1.0f, 0.0f, 0, 1 << 30, !isoPicture && Options::fpsGlowingOutlines);
++		}
++		std::copy(point, point + 3, previous);
++	}
 +}
 +
 +/**
@@ -98040,10 +98529,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..1347a954f
+index 000000000..9b8c18a7d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,7381 @@
+@@ -0,0 +1,7537 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -101284,7 +101773,9 @@ index 000000000..1347a954f
 + * - a display (a wall whose art animates: an alien base's entertainment panels, a computer's
 + *   screen) lends no paint to the walls round it (a copy of one of its frames stood still there),
 + *   only its show, as it plays, to a wall's hidden face straight across the room it looks into (the
-+ *   panels line their room all round: GitHub issue #272); and its back takes, whichever sides its
++ *   panels line their room all round: GitHub issue #272), a display's back too; in a room lined
++ *   with displays (RoomLinedLeast) a hidden face with none straight across takes the nearest one's
++ *   (a ring of a hallway: GitHub issue #291); else a display's back takes, whichever sides its
 + *   faces look onto, the paint of the nearest plain wall made of the display's own frame (see
 + *   DisplayFrameMatch): the base's grey wall, not the cave's rock. A paint holds in every frame of
 + *   the wall's animation (see showsWall).
@@ -101630,6 +102121,45 @@ index 000000000..1347a954f
 +		}
 +	};
 +
++	// The displays lining each room (a player, GitHub issue #291: the alien base's hallway running round a smaller room
++	// like a ring, its panels on the ring's outer walls, to be "a continuous loop of panels"; straight across the ring
++	// from its far outer walls stand the inner room's plain walls): by the room their shown face looks into and their
++	// kind (west or north), with how many walls of that kind face into the room at all. A room whose walls of one kind
++	// facing into it are displays, RoomLinedLeast of them at least and at least half of those walls, is lined with them:
++	// a hidden face of that kind looking into it, with no display straight across, takes the show of the nearest of them
++	// (on its level; see displayAcross for the rest). Not the outdoors.
++	std::map<std::pair<int, int>, std::vector<int>> liningDisplays;
++	std::map<std::pair<int, int>, int> liningWalls;
++	for (int wall = 0; wall < (int)walls.size(); ++wall)
++	{
++		const WallSide &side = walls[wall];
++		if (!wallKind(side.data) || outdoors[region[side.tile]]) continue;
++		const std::pair<int, int> key(region[side.tile], side.part);
++		++liningWalls[key];
++		if (isDisplay(side.data)) liningDisplays[key].push_back(wall);
++	}
++	auto displayLining = [&](const WallSide &to)
++	{
++		const auto lining = liningDisplays.find(std::make_pair(region[to.hiddenTile], to.part));
++		if (lining == liningDisplays.end() || (int)lining->second.size() < RoomLinedLeast
++			|| (int)lining->second.size() * 2 < liningWalls[lining->first])
++		{
++			return -1;
++		}
++		const int x = to.hiddenTile % mapSizeX, y = (to.hiddenTile / mapSizeX) % mapSizeY;
++		int best = -1, bestDistance = INT_MAX;
++		for (const int wall : lining->second)
++		{
++			const int distance = std::abs(walls[wall].tile % mapSizeX - x) + std::abs((walls[wall].tile / mapSizeX) % mapSizeY - y);
++			if (distance < bestDistance)
++			{
++				bestDistance = distance;
++				best = wall;
++			}
++		}
++		return best;
++	};
++
 +	// Each wall whose two faces look onto different sides, and each display: its donor, and the paint of its own side.
 +	int kept = 0, outerCount = 0, betweenCount = 0, displayCount = 0, acrossCount = 0;
 +	for (const WallSide &side : walls)
@@ -101637,7 +102167,10 @@ index 000000000..1347a954f
 +		if (!wallKind(side.data) || side.hiddenTile < 0) continue;
 +		int donor = -1, reference = -1; // the wall lending its paint; a plain wall on this wall's own side, for its paint
 +		Uint8 kind = 0;
-+		const int across = !isDisplay(side.data) ? displayAcross(side) : -1;
++		// (A display's back too: a room lined with displays shows them all round, its walls' backs between two such rooms
++		// alike; GitHub issue #291. Its back takes a plain wall's paint only where no display looks back at it.)
++		int across = displayAcross(side);
++		if (across < 0) across = displayLining(side);
 +		if (across >= 0)
 +		{
 +			// Across the room from a display: its show, as the display shows it (a flat wall's face is painted with it: the
@@ -101674,7 +102207,8 @@ index 000000000..1347a954f
 +			reference = nearest(side, { listOf(partitionsOfRoom, region[side.tile]) });
 +		}
 +		if (!kind) continue;
-+		if (donor < 0 || walls[donor].data == side.data || (reference < 0 && wallKind(side.data) == 3 && across < 0) || _wallPaints.size() >= 0xFFFF)
++		// (A display's back across the room from a display of its own kind still takes that one's show, as it plays there.)
++		if (donor < 0 || (walls[donor].data == side.data && across < 0) || (reference < 0 && wallKind(side.data) == 3 && across < 0) || _wallPaints.size() >= 0xFFFF)
 +		{
 +			++kept;
 +			continue;
@@ -103682,6 +104216,7 @@ index 000000000..1347a954f
 +	gpuForgetModels();
 +	_solidMasks.clear();
 +	_paintedFloors.clear();
++	_hullUndersides.clear();
 +	_anyGlass = false;
 +	_wallPaints.clear(); // (found again with the ground, among the new owner's models)
 +	_wallPaintOf.clear();
@@ -104083,6 +104618,22 @@ index 000000000..1347a954f
 +		}
 +	}
 +
++	// A UFO's floor hanging over the outside, its underside the craft's hull (see hullUndersideFloor): looked up only when
++	// the floor changed since the last frame.
++	if (tileView.part[O_FLOOR] && !_ufos.empty())
++	{
++		if (memo.hullFloorOf != tileView.part[O_FLOOR])
++		{
++			memo.hullFloorOf = tileView.part[O_FLOOR];
++			memo.hullFloor = hullUndersideFloor(index, tileView.part[O_FLOOR]);
++		}
++		if (memo.hullFloor)
++		{
++			tileView.part[O_FLOOR] = memo.hullFloor;
++			tileView.next[O_FLOOR] = nullptr;
++		}
++	}
++
 +	// The parts' voxels together, for the rays (see traceTile): looked up only when the tile's
 +	// parts changed since the last frame.
 +	const std::array<const VoxelModel*, 4> parts = { tileView.part[0], tileView.part[1], tileView.part[2], tileView.part[3] };
@@ -104304,6 +104855,100 @@ index 000000000..1347a954f
 +		}
 +	}
 +	return (_paintedFloors[key] = std::move(painted)).get();
++}
++
++/// A floor that is a thin plate: all its voxels in its bottom layers (as colorHiddenSides tells a plate, and a lift's pad,
++/// laid flat on the floor by buildGhost).
++const int PlateTopLayerMost = 3;
++
++/**
++ * The floor of a UFO's tile that hangs over the outside, the tile under it no part of the UFO (a player, GitHub issue #291:
++ * Final Mod Pack's Battleship juts its upper rooms out over the ground, and from under them their floors showed the rooms'
++ * purple floor panels, as a plate's underside shows its top's colour, see colorHiddenSides; a grav lift's pad hanging
++ * there, a ghost seen through on some pixels, was a hole in the hull to look in by). Its underside is the craft's outer
++ * hull: the colour most of the UFO's floors over the outside show from below (its hull plates, see hullUndersideOf). A
++ * lift's pad there is a whole plate, its art on top as the map draws it, the rest of the plate the hull's: no hole to
++ * look through. The UFO's floors over its own rooms and over the ground (its lowest level) stay as they are.
++ * @param index The tile's index in the map.
++ * @param floor The floor the tile shows.
++ * @return That floor with the hull's underside, or null for as it is.
++ */
++const FirstPersonView::VoxelModel *FirstPersonView::hullUndersideFloor(int index, const VoxelModel *floor)
++{
++	const int tilesPerLevel = _save->getMapSizeX() * _save->getMapSizeY();
++	if (index < tilesPerLevel || index >= (int)_ufoPhaseOfTile.size() || index >= (int)_ufoOfTile.size()
++		|| !(_ufoPhaseOfTile[index] & UfoTileBit) || (_ufoPhaseOfTile[index - tilesPerLevel] & UfoTileBit) || !_ufoOfTile[index])
++	{
++		return nullptr;
++	}
++	if (floor->empty || floor->max[2] > PlateTopLayerMost)
++	{
++		return nullptr;
++	}
++	const Uint8 hull = hullUndersideOf(_ufoOfTile[index]);
++	if (!hull || (!floor->ghostly && floor->ceiling == hull))
++	{
++		return nullptr;
++	}
++	const std::pair<const VoxelModel*, Uint8> key(floor, hull);
++	const auto made = _hullUndersides.find(key);
++	if (made != _hullUndersides.end())
++	{
++		return made->second.get();
++	}
++	auto under = std::make_unique<VoxelModel>(*floor);
++	under->ceiling = hull;
++	if (floor->ghostly)
++	{
++		// A lift's pad: its art where it is drawn, the hull's plate under the rest of the floor's diamond.
++		under->ghostly = false;
++		under->solidGhost = false;
++		for (int y = 0; y < 16; ++y)
++			for (int x = 0; x < 16; ++x)
++			{
++				bool drawn = false;
++				for (int z = 0; z <= PlateTopLayerMost && !drawn; ++z) drawn = floor->color[z][y][x] != 0;
++				if (drawn) continue;
++				under->color[0][y][x] = hull;
++				under->plan[y][x] = hull;
++			}
++		for (int axis = 0; axis < 2; ++axis)
++		{
++			under->min[axis] = 0;
++			under->max[axis] = 15;
++		}
++		under->min[2] = 0;
++	}
++	return (_hullUndersides[key] = std::move(under)).get();
++}
++
++/**
++ * The colour a UFO's floors hanging over the outside show from below (see hullUndersideFloor), chosen once per battle: of
++ * its plates hanging there, the underside colour most of them have (a plate's underside: its top's colour nearest their
++ * average, see colorHiddenSides): Final Mod Pack's Battleship hangs 214 of its hull's grey plates and 42 of its rooms'
++ * purple floor panels over the ground.
++ * @param ufoNumber The UFO's index in _ufos, plus 1.
++ * @return The colour; 0 for none (no plate of it hangs over the outside).
++ */
++Uint8 FirstPersonView::hullUndersideOf(int ufoNumber)
++{
++	UfoSpot &ufo = _ufos[ufoNumber - 1];
++	if (ufo.hullUnderside >= 0)
++	{
++		return (Uint8)ufo.hullUnderside;
++	}
++	const int tilesPerLevel = _save->getMapSizeX() * _save->getMapSizeY();
++	int counts[256] = {};
++	for (const int tileIndex : ufo.tiles)
++	{
++		if (tileIndex < tilesPerLevel || (_ufoPhaseOfTile[tileIndex - tilesPerLevel] & UfoTileBit)) continue;
++		const MapData *floorData = _save->getTile(tileIndex)->getMapData(O_FLOOR);
++		const VoxelModel *plate = floorData ? getModel(floorData, -1, false) : nullptr;
++		if (plate && !plate->empty && !plate->ghostly && plate->ceiling && plate->max[2] <= PlateTopLayerMost) ++counts[plate->ceiling];
++	}
++	const int most = (int)(std::max_element(counts + 1, counts + 256) - counts);
++	ufo.hullUnderside = counts[most] ? most : 0;
++	return (Uint8)ufo.hullUnderside;
 +}
 +
 +/**
@@ -107812,10 +108457,10 @@ index 000000000..9e90afa10
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelBodies.cpp b/src/FirstPerson/FirstPersonVoxelBodies.cpp
 new file mode 100644
-index 000000000..01353886f
+index 000000000..11994f15b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelBodies.cpp
-@@ -0,0 +1,7018 @@
+@@ -0,0 +1,7035 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -112540,13 +113185,18 @@ index 000000000..01353886f
 +/// middle line (the middle of all the frontal drawing shows of it: a turret needn't stand on its unit's middle). A barrel is never thicker than the side drawing has the gun: a round bar seen along the game's slant
 +/// is drawn BarrelSeen times as tall as it is thick, and one beside it is drawn half its distance lower. A turret
 +/// whose side drawings have no thin end has no gun, unless the unit table gives it barrels: then a gun of a plain
-+/// size on its front, so that any turret can be given barrels by name.
++/// size on its front, so that any turret can be given barrels by name. By the unit table ("gun: sides") its barrels lie
++/// on the turret's two sides instead, as rocket racks do (a player, GitHub issue #295: X-COM's rocket tank, whose
++/// drawings show its launcher as a box on each side of the turret: "Better fits the idea of 2 rocket racks"): as far out
++/// as the frontal drawing's widest row reaches, less half a barrel, two of them or as many as the table says.
 +/// @param part The turret's drawings.
 +/// @param wanted How many barrels it has by the unit table (0: none, the turret as ever; under 0: as drawn).
 +/// @param gun Set to the gun.
++/// @param sides Its barrels on the turret's sides, by the unit table.
 +/// @return True if it has a gun.
 +constexpr float BarrelSeen = 1.2247449f, BarrelLeast = 1.0f * VOXELSCALE, BarrelPlainLong = 0.2f, BarrelPlainThick = 0.3f;
-+static bool findGun(const PartFrames &part, int wanted, Gun &gun)
++constexpr float SideBarrelShare = 0.2f; // (barrels on the turret's sides: each at most this share of its width thick)
++static bool findGun(const PartFrames &part, int wanted, Gun &gun, bool sides = false)
 +{
 +	gun = Gun();
 +	int otherFrom, otherTo, otherTop, otherBottom;
@@ -112639,8 +113289,19 @@ index 000000000..01353886f
 +			centres[0] = middle / rows.size();
 +		}
 +	}
++	// (on the turret's sides, by the unit table: from the frontal drawing's widest row's left end to its right end, half a
++	// barrel in from each)
++	if (sides && most > 0)
++	{
++		int widest = 0;
++		while (widest < FrameSize && wide[widest] != most) ++widest;
++		gun.barrels = std::clamp(wanted > 0 ? wanted : 2, 2, MaxBarrels);
++		width = std::min(width, most * SideBarrelShare); // (a rack's tube: no fatter than a share of the turret's width)
++		const float left = first[widest] + width * 0.5f, right = last[widest] + 1 - width * 0.5f;
++		for (int n = 0; n < gun.barrels; ++n) centres[n] = left + (right - left) * n / (gun.barrels - 1);
++	}
 +	// (the unit table's count: that many, spread evenly over the gun's width where the drawing shows another number)
-+	if (wanted > 0 && wanted != gun.barrels)
++	else if (wanted > 0 && wanted != gun.barrels)
 +	{
 +		float left = centres[0] - width * 0.5f, right = centres[gun.barrels - 1] + width * 0.5f;
 +		if (gun.barrels == 1 && rows.empty()) { left = midline - width * wanted * 0.65f; right = midline + width * wanted * 0.65f; }
@@ -113581,6 +114242,7 @@ index 000000000..01353886f
 +	// (A turret's or a tank's gun: see findGun. How many barrels the unit table says it has, the word "barrels:"; none
 +	// said, as many as its drawings show, one or two.)
 +	const int barrelsWanted = ((routine.traits >> 8) & 7) - 1;
++	const bool gunSides = (routine.traits & 4194304) != 0; // (its barrels on the turret's sides, by the unit table: see findGun)
 +	const int turretTurn = (routine.traits >> 11) & 7; // (a tank's turret turned from its hull, eighths of a turn to the right)
 +	Gun mounted;
 +	PartFrames gunFrames;
@@ -113649,7 +114311,7 @@ index 000000000..01353886f
 +		if (fourSided) roundPlan(hull);
 +		if (turret) levelOff(solid, hull);
 +		// (a turret's gun: found in its drawings here, made once the body is done: see findGun and mountBarrels)
-+		if (turret && (gunFound = findGun(solid, barrelsWanted, mounted))) gunFrames = solid;
++		if (turret && (gunFound = findGun(solid, barrelsWanted, mounted, gunSides))) gunFrames = solid;
 +		if (tank) flattenHull(hull);
 +		for (int i = 0; i < GridCells; ++i) if (shape[i] && hull[i]) owner[i] = PartCodes[0];
 +		if (tank)
@@ -113694,7 +114356,7 @@ index 000000000..01353886f
 +			// (found in the turret's own drawings: turned from its hull, the turret looks right in another of the eight)
 +			gunFrames.any = parts[1].any;
 +			for (int d = 0; d < 8; ++d) gunFrames.frame[d] = parts[1].frame[(d - turretTurn + 8) % 8];
-+			gunFound = findGun(gunFrames, barrelsWanted, mounted);
++			gunFound = findGun(gunFrames, barrelsWanted, mounted, gunSides);
 +			for (int i = 0; i < GridCells; ++i) if (gun[i]) owner[i] = PartCodes[1];
 +		}
 +	}
@@ -115664,10 +116326,10 @@ index 000000000..2b8e58cc7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.cpp b/src/FirstPerson/FirstPersonVoxelUnits.cpp
 new file mode 100644
-index 000000000..aac589f00
+index 000000000..7c9d4fe88
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.cpp
-@@ -0,0 +1,1454 @@
+@@ -0,0 +1,1462 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -116464,6 +117126,12 @@ index 000000000..aac589f00
 +		const Uint8 barrels[2] = { 'b', (Uint8)look.barrels };
 +		hashBytes(hash, barrels, 2);
 +	}
++	// (the barrels on the turret's sides, by the unit table: only said of a unit hashed in, as above)
++	if (look.gunSides == 1)
++	{
++		const Uint8 sides[2] = { 'g', 1 };
++		hashBytes(hash, sides, 2);
++	}
 +	// (a small turret, by the unit table: only said of a unit hashed in, as above)
 +	if (look.smallTurret == 1)
 +	{
@@ -116593,6 +117261,8 @@ index 000000000..aac589f00
 +		if (look.feminine == 1) job->traits |= 1048576;
 +		// (a tail swept off to a side, by the unit table: see sweptTail in FirstPersonVoxelBodies.cpp)
 +		if (look.tail == 2) job->traits |= 2097152;
++		// (a turret's barrels on its sides, as rocket racks, by the unit table: see findGun)
++		if (look.gunSides == 1) job->traits |= 4194304;
 +		job->tankHull = tankHull;
 +		job->tankTop = tankTop;
 +		job->flatTop = flatTop / 100.0f;
@@ -123282,7 +123952,7 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..e8b9f44d9
+index 000000000..8cc7e4e49
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
 @@ -0,0 +1,1604 @@
@@ -123686,7 +124356,7 @@ index 000000000..e8b9f44d9
 +		{ "STR_FPS_SECTION_GRAPHICS", { "fpsSmoothLighting", "fpsHaze", "fpsUnseenTerrain", "fpsViewDistance", "fpsFogOfWar", "fpsWallPaint", "fpsSmoke", "fpsSmokeOpacity",
 +			"fpsNightSmokeOpacity", "fpsViewModel", "fpsSpriteUpscale", "fpsUnitSize", "fpsMuzzleFlash", "fpsFlashlightReach", "fpsHitFlash", "fpsObliteration", "fpsObliterationGore", "fpsBloodTrails", "fpsUnderwaterBlood", "fpsSmoothFire", "fpsScreenShake", "fpsNightVisionUnits", "fpsParticles", "fpsUfoLights",
 +			"fpsGhostParts", "fpsGhostOpacity", "fpsGhostOpenDoors", "fpsLiftBeams", "fpsSeeThroughCrops", "fpsSeeThroughCorpses", "fpsDiscreetEdge" } },
-+		{ "STR_FPS_SECTION_HUD", { "fpsCrosshair", "fpsCrosshairInfo", "fpsCrosshairCosts", "fpsCrosshairDamage", "fpsRangefinder", "fpsAccuracyLine", "fpsUnitNames", "fpsStatBars", "fpsCraftIcons",
++		{ "STR_FPS_SECTION_HUD", { "fpsCrosshair", "fpsCrosshairInfo", "fpsCrosshairCosts", "fpsCrosshairDamage", "fpsRangefinder", "fpsAccuracyLine", "fpsBlastRadius", "fpsUnitNames", "fpsStatBars", "fpsCraftIcons",
 +			"fpsHitboxes", "fpsGlowingOutlines", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
 +		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds" } },
 +		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsCommandFeed" } },
@@ -125033,10 +125703,10 @@ index 000000000..f3fca9a33
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 000000000..fd66ac5e3
+index 000000000..e2bf08f6a
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,709 @@
+@@ -0,0 +1,712 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -125182,6 +125852,7 @@ index 000000000..fd66ac5e3
 +		int tail = -1; // (its legs' frames draw a tail too: 1, in the body's middle; 2, swept off to a side as its drawings have it; every run of theirs is a leg's, as ever: 0)
 +		int legs = -1; // (thin legs spread round its body, made anew: how many, all told; 0 none, as ever)
 +		int barrels = -1; // (a turret's or a tank's gun: how many barrels it is made with; 0 none, the turret as its drawings leave it)
++		int gunSides = -1; // (its barrels on the turret's two sides, as rocket racks are: 1; where its drawings show the gun, as ever: 0)
 +		int hullPaint = -1; // (drawn on one frame, painted as a hull is, each cube by the drawing that looks onto it most squarely: 1; by its front and back drawings, as ever: 0)
 +		int smoothBack = -1; // (no hollow across its back under a head of hair or a crest: 1; its back as its drawings leave it, as ever: 0)
 +		int sparks = -1; // (big and flying, it hovers on a rain of sparks: 1; nothing under it, as every other unit: 0)
@@ -125495,7 +126166,7 @@ index 000000000..fd66ac5e3
 +			for (const auto& entry : units.children())
 +			{
 +				std::vector<std::string> names;
-+				std::string shape, top, sculpt, animation, arms, humanoid, trunk, head, tail, paint, kneel, hover, back, stands, waist, ears, neck, figure;
++				std::string shape, top, sculpt, animation, arms, humanoid, trunk, head, tail, paint, kneel, hover, back, stands, waist, ears, neck, figure, gun;
 +				int seeThrough = 0, torsoDepth = 0, flat = 100, flatUnder = 100, legs = 0, barrels = 0;
 +				UnitLook look;
 +				entry.tryRead("names", names);
@@ -125537,6 +126208,7 @@ index 000000000..fd66ac5e3
 +				if (entry.tryRead("figure", figure)) look.feminine = figure == "feminine" ? 1 : 0;
 +				if (entry.tryRead("legs", legs)) look.legs = std::clamp(legs, 0, 14);
 +				if (entry.tryRead("barrels", barrels)) look.barrels = std::clamp(barrels, 0, 4);
++				if (entry.tryRead("gun", gun)) look.gunSides = gun == "sides" ? 1 : 0;
 +				if (entry.tryRead("humanoid", humanoid)) look.standard = humanoid == "standard" ? 1 : 0;
 +				if (entry.tryRead("flat", flat)) look.flatTop = std::clamp(flat, 10, 100);
 +				if (entry.tryRead("flatUnder", flatUnder)) look.flatUnder = std::clamp(flatUnder, 10, 100);
@@ -125661,6 +126333,7 @@ index 000000000..fd66ac5e3
 +			if (entry.second.smoothBack != -1) look.smoothBack = entry.second.smoothBack;
 +			if (entry.second.legs != -1) look.legs = entry.second.legs;
 +			if (entry.second.barrels != -1) look.barrels = entry.second.barrels;
++			if (entry.second.gunSides != -1) look.gunSides = entry.second.gunSides;
 +			if (entry.second.flatTop != -1) look.flatTop = entry.second.flatTop;
 +			if (entry.second.flatUnder != -1) look.flatUnder = entry.second.flatUnder;
 +			if (entry.second.smallTurret != -1) look.smallTurret = entry.second.smallTurret;

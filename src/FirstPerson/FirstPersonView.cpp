@@ -199,6 +199,7 @@ void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 	_turnedParts.clear();
 	_solidMasks.clear();
 	_paintedFloors.clear();
+	_hullUndersides.clear();
 	_anyGlass = false;
 	_wallPaints.clear();
 	_wallPaintOf.clear();
@@ -845,6 +846,29 @@ void FirstPersonView::draw()
 		return;
 	}
 	_redraw = false;
+	// A helmet camera blown apart with its soldier (see setFeedCut): its last picture stays as it is, or black, nothing drawn.
+	if (_feedCut != FeedLive)
+	{
+		if (_feedCut == FeedBlack)
+		{
+			// (the palette's black looked up here: a camera's card may go black before it ever drew a picture, its colours not
+			// worked out yet, see updateColors)
+			Uint8 black = _colors.noVideo;
+			if (const SDL_Color *palette = getPalette())
+			{
+				int darkest = INT_MAX;
+				for (int index = 1; index < 256; ++index) // (0 is see-through)
+				{
+					const int sum = palette[index].r + palette[index].g + palette[index].b;
+					if (sum < darkest) { darkest = sum; black = (Uint8)index; }
+				}
+			}
+			SDL_FillRect(getSurface(), nullptr, black);
+			_hasTrueColor = false; // (the palette's black shown, not the card's last picture in full colour)
+			_hasCardPicture = false;
+		}
+		return;
+	}
 	// (OPENXCOM3D_RAY_TIME: the log gets the main view's whole drawing time too, averaged over 120 frames.)
 	static const bool drawTime = getenv("OPENXCOM3D_RAY_TIME") != nullptr;
 	struct DrawTimer
@@ -977,6 +1001,7 @@ void FirstPersonView::draw()
 	}
 	if (_iso && _isoMapSpritesNow && !(_isoExtras & IsoExtraSmoke) && _isoOverlay) drawIsoMapSmoke();
 	isoLap(3); // (the overlays laid in, the dissolve)
+	if (_iso) drawBlastRing(false); // (setting "Blast radius": over the map's overlays, under the effects and the cursor; turned, see drawPass)
 	if (_isoTurned) drawIsoTurnedMarks();
 	if (_iso)
 	{

@@ -4722,13 +4722,18 @@ static bool thinEnd(const PartFrames &part, int d, bool atRight, int &from, int 
 /// middle line (the middle of all the frontal drawing shows of it: a turret needn't stand on its unit's middle). A barrel is never thicker than the side drawing has the gun: a round bar seen along the game's slant
 /// is drawn BarrelSeen times as tall as it is thick, and one beside it is drawn half its distance lower. A turret
 /// whose side drawings have no thin end has no gun, unless the unit table gives it barrels: then a gun of a plain
-/// size on its front, so that any turret can be given barrels by name.
+/// size on its front, so that any turret can be given barrels by name. By the unit table ("gun: sides") its barrels lie
+/// on the turret's two sides instead, as rocket racks do (a player, GitHub issue #295: X-COM's rocket tank, whose
+/// drawings show its launcher as a box on each side of the turret: "Better fits the idea of 2 rocket racks"): as far out
+/// as the frontal drawing's widest row reaches, less half a barrel, two of them or as many as the table says.
 /// @param part The turret's drawings.
 /// @param wanted How many barrels it has by the unit table (0: none, the turret as ever; under 0: as drawn).
 /// @param gun Set to the gun.
+/// @param sides Its barrels on the turret's sides, by the unit table.
 /// @return True if it has a gun.
 constexpr float BarrelSeen = 1.2247449f, BarrelLeast = 1.0f * VOXELSCALE, BarrelPlainLong = 0.2f, BarrelPlainThick = 0.3f;
-static bool findGun(const PartFrames &part, int wanted, Gun &gun)
+constexpr float SideBarrelShare = 0.2f; // (barrels on the turret's sides: each at most this share of its width thick)
+static bool findGun(const PartFrames &part, int wanted, Gun &gun, bool sides = false)
 {
 	gun = Gun();
 	int otherFrom, otherTo, otherTop, otherBottom;
@@ -4821,8 +4826,19 @@ static bool findGun(const PartFrames &part, int wanted, Gun &gun)
 			centres[0] = middle / rows.size();
 		}
 	}
+	// (on the turret's sides, by the unit table: from the frontal drawing's widest row's left end to its right end, half a
+	// barrel in from each)
+	if (sides && most > 0)
+	{
+		int widest = 0;
+		while (widest < FrameSize && wide[widest] != most) ++widest;
+		gun.barrels = std::clamp(wanted > 0 ? wanted : 2, 2, MaxBarrels);
+		width = std::min(width, most * SideBarrelShare); // (a rack's tube: no fatter than a share of the turret's width)
+		const float left = first[widest] + width * 0.5f, right = last[widest] + 1 - width * 0.5f;
+		for (int n = 0; n < gun.barrels; ++n) centres[n] = left + (right - left) * n / (gun.barrels - 1);
+	}
 	// (the unit table's count: that many, spread evenly over the gun's width where the drawing shows another number)
-	if (wanted > 0 && wanted != gun.barrels)
+	else if (wanted > 0 && wanted != gun.barrels)
 	{
 		float left = centres[0] - width * 0.5f, right = centres[gun.barrels - 1] + width * 0.5f;
 		if (gun.barrels == 1 && rows.empty()) { left = midline - width * wanted * 0.65f; right = midline + width * wanted * 0.65f; }
@@ -5763,6 +5779,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	// (A turret's or a tank's gun: see findGun. How many barrels the unit table says it has, the word "barrels:"; none
 	// said, as many as its drawings show, one or two.)
 	const int barrelsWanted = ((routine.traits >> 8) & 7) - 1;
+	const bool gunSides = (routine.traits & 4194304) != 0; // (its barrels on the turret's sides, by the unit table: see findGun)
 	const int turretTurn = (routine.traits >> 11) & 7; // (a tank's turret turned from its hull, eighths of a turn to the right)
 	Gun mounted;
 	PartFrames gunFrames;
@@ -5831,7 +5848,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		if (fourSided) roundPlan(hull);
 		if (turret) levelOff(solid, hull);
 		// (a turret's gun: found in its drawings here, made once the body is done: see findGun and mountBarrels)
-		if (turret && (gunFound = findGun(solid, barrelsWanted, mounted))) gunFrames = solid;
+		if (turret && (gunFound = findGun(solid, barrelsWanted, mounted, gunSides))) gunFrames = solid;
 		if (tank) flattenHull(hull);
 		for (int i = 0; i < GridCells; ++i) if (shape[i] && hull[i]) owner[i] = PartCodes[0];
 		if (tank)
@@ -5876,7 +5893,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 			// (found in the turret's own drawings: turned from its hull, the turret looks right in another of the eight)
 			gunFrames.any = parts[1].any;
 			for (int d = 0; d < 8; ++d) gunFrames.frame[d] = parts[1].frame[(d - turretTurn + 8) % 8];
-			gunFound = findGun(gunFrames, barrelsWanted, mounted);
+			gunFound = findGun(gunFrames, barrelsWanted, mounted, gunSides);
 			for (int i = 0; i < GridCells; ++i) if (gun[i]) owner[i] = PartCodes[1];
 		}
 	}

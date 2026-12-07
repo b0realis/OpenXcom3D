@@ -1613,9 +1613,22 @@ void FirstPersonMode::updateSoldierCard()
 	// for a dead camera, and both only with the preview option for a hovered card (a popped-up
 	// camera always shows its picture: "Aliens' turn cameras" is its own setting).
 	const bool preview = unit && (Options::fpsSoldierPreview || poppedUp);
+	// (a burst soldier's card, its feed gone black (setting "Obliteration", see aimDeathFeed), and ever after: NO VIDEO over the
+	// black, no static: a camera blown apart has none)
+	const bool burstCamera = unit && !live && !deathFeed && _view->wasObliterated(unit);
+	const bool feedGone = (deathFeed && _deathFeedBurst && _preview->feedCut() == FirstPersonView::FeedBlack) || burstCamera;
+	const std::string signalText = _state->tr(feedGone ? "STR_FPS_NO_VIDEO" : "STR_FPS_SIGNAL_LOST");
+	if (_cardSignal->getText() != signalText)
+	{
+		_cardSignal->setText(signalText);
+		// (NO VIDEO green, as the 3D view's tag; SIGNAL LOST in its own colour, the interface's)
+		if (feedGone) _cardSignal->setColor((Uint8)(nearestColor(_state->getPalette(), NoVideoGreen[0], NoVideoGreen[1], NoVideoGreen[2]) & 0xF0));
+		else _cardSignal->setColor(_cardSignalColor);
+	}
 	for (const auto &part : _cardParts)
 	{
-		part.surface->setVisible(unit && (part.surface != _preview || (preview && (live || deathFeed))) && (part.surface != _cardSignal || (preview && !live && !deathFeed)));
+		part.surface->setVisible(unit && (part.surface != _preview || (preview && (live || deathFeed)))
+			&& (part.surface != _cardSignal || (preview && ((!live && !deathFeed) || feedGone))));
 	}
 	if (!unit)
 	{
@@ -1681,7 +1694,12 @@ void FirstPersonMode::updateSoldierCard()
 	_cardRank->setVisible(rankShown);
 	_cardRank->setX(cardX + 4 + iconShift);
 	_cardName->setX(cardX + 4 + iconShift + (rankShown ? RankIconW + RankIconGap : 0)); // (the icon and rank before the name)
-	if (preview && !live && !deathFeed)
+	if (preview && burstCamera)
+	{
+		// A camera blown apart with its soldier: black (see feedGone above).
+		_card->drawRect(4, 36, PreviewW, PreviewH, nearestColor(_state->getPalette(), 0, 0, 0));
+	}
+	else if (preview && !live && !deathFeed)
 	{
 		// Static on the dead camera: every pixel a random grey, new every frame (a linear
 		// congruential generator, its top bits picking one of four greys).
@@ -1737,8 +1755,9 @@ void FirstPersonMode::updateSoldierCard()
 void FirstPersonMode::aimHelmetCamera(FirstPersonView *camera, BattleUnit *unit, const BattleUnit *lookAt, const double *lookAtPoint)
 {
 	// When it's the soldier we're looking through, copy the 3D camera itself (its eye, and its
-	// yaw by turning the camera by the difference), level.
+	// yaw by turning the camera by the difference), level. (A live feed: never cut, see aimDeathFeed.)
 	camera->setCameraUnit(unit);
+	camera->setFeedCut(FirstPersonView::FeedLive);
 	const bool throughView = isActive() && unit == _trackedUnit;
 	if (throughView)
 	{

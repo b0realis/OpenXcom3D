@@ -329,6 +329,8 @@ firstPerson:
   #           its frontal drawing has two muzzles side by side. 0: none, the turret as its eight drawings leave it
   #           (for a unit whose thin end is no gun); 1 to 4: that many, spread over the gun's width. A turret whose
   #           drawings show no gun to read gets barrels of a plain size on its front when given a number here
+  #   gun: sides (its barrels lie on the turret's two sides, as far out as its frontal drawing reaches, as rocket racks
+  #           do: two of them, or as many as "barrels:" says), or drawn (as ever: where its drawings show the gun)
   #   kneel: low (kneeling, its body sits down on its heel: the trunk, arms and weapon come straight down until the
   #           hips are just over the ground, the raised knee before the chest; about as tall as the game's rules have a
   #           kneeling unit, so a soldier standing behind fires over it), or drawn (as ever: on one knee with a straight
@@ -534,6 +536,11 @@ firstPerson:
       paint: hull
     - names: [HALLUCINOID]
       flat: 70
+    # a tank whose drawings show its launcher as a box on each side of the turret: X-COM's Tank/Rocket Launcher (a player,
+    # GitHub issue #295: "2 side barrels? Better fits the idea of 2 rocket racks"): a tube on each side, as rocket racks
+    - names: [STR_TANK_ROCKET_LAUNCHER]
+      barrels: 2
+      gun: sides
     # a tank whose drawings show its gun as a ring on the turret's face, no barrel to read: X-COM's Hovertank/Launcher
     # (a launcher's tube of a plain size on the turret's front)
     - names: [STR_HOVERTANK_LAUNCHER]

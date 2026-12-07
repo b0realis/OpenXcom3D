@@ -448,6 +448,13 @@ const float FreeGrenadeMaxTiles = 25.0f, FreeGrenadeFullStrength = 60.0f;
 /// How long the view stays with a soldier who was killed, knocked unconscious or taken over,
 /// and how long the next soldier's view takes to come in out of it.
 const Uint32 DeathCamTime = 2600, FaintTime = 2400, ControlledTime = 2400, AfterFallTime = 600;
+/// A soldier looked through bursting (setting "Obliteration"; a player, GitHub issue #294): their helmet camera goes with
+/// them. Its picture runs on BurstFreezeAfter (about two frames), is held still for BurstFrozenTime, then the feed is black
+/// with NO VIDEO for the rest of the show (a camera blown apart has no static: "it sends like 2 more frames ..., freezes
+/// on last frame, then signal is lost"). The card's fall (setting "Quick deaths") goes the same way.
+const Uint32 BurstFreezeAfter = 60, BurstFrozenTime = 500;
+/// ... the black feed's NO VIDEO tag: green, as a video feed's on-screen tags (red, green, blue).
+const int NoVideoGreen[3] = { 90, 255, 90 };
 /// Setting "Quick deaths": the soldier looked through going down plays on their helmet camera card (for AlertTime)
 /// while the view goes on to the next soldier at once: how long the fall shows on the card before its static, and how
 /// long the next soldier's view takes to come in out of the static (ms).

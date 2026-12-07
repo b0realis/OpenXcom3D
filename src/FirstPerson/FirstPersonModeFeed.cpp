@@ -712,6 +712,7 @@ void FirstPersonMode::updateFeed()
  */
 void FirstPersonMode::beforeBattleThink()
 {
+	paceIsoWalk();
 	if (!_feed)
 	{
 		return;

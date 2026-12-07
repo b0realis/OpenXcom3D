@@ -1821,6 +1821,62 @@ void FirstPersonView::drawTrajectory(bool asNightLight)
 	drawTrajectoryPath(_trajectory, _trajectoryLook, _muzzleScreen, _muzzleValid, asNightLight);
 	// (dual wield: the other gun's, from its muzzle; a player: "both weapons need lasers")
 	drawTrajectoryPath(_otherTrajectory, _otherTrajectoryLook, _offHandMuzzleScreen, _offHandMuzzleValid, asNightLight);
+	drawBlastRing(asNightLight); // (setting "Blast radius": where it goes off, with or without the path shown)
+}
+
+/**
+ * Setting "Blast radius" (a player, GitHub issue #293: NuCom's ring of a blast's reach; the owner: a ring at the reach, in
+ * the damage's colour, in 3D and 3DIso): the ring round the tile where the explosive aimed now goes off (see setBlastRing),
+ * lying on that tile's floor, as far out as its blast reaches in the open, in its damage's colour: high explosive orange,
+ * plasma green, laser red, fire a deeper red, stun and smoke grey, anything else a pale gold. Depth-tested like the aimed
+ * path, so walls hide what's behind them; in 3D BlastRingPixels thick and glowing as the path does ("Glowing outlines"); in
+ * 3DIso as thick as its cursor's lines, the part behind what stands there faint (as its cursor's is), and nothing for a
+ * level the view leaves out. Under night vision (asNightLight, the second time: see drawTrajectory) as the path: white-green.
+ * @param asNightLight The second time under night vision.
+ */
+void FirstPersonView::drawBlastRing(bool asNightLight)
+{
+	const Tile *tile = _blastRing.on && _save ? _save->getTile(_blastRing.tile) : nullptr;
+	const bool isoPicture = _iso || _isoTurned;
+	if (!tile || _blastRing.radius <= 0.0f || (isoPicture && _blastRing.tile.z > _isoViewLevel))
+	{
+		return;
+	}
+	if (!_gpuRecording) gpuNeedDepth();
+	Uint8 colour;
+	switch (_blastRing.damage)
+	{
+	case DT_HE: colour = _colors.blastRing[0]; break;
+	case DT_PLASMA: colour = _colors.blastRing[1]; break;
+	case DT_LASER: colour = _colors.blastRing[2]; break;
+	case DT_IN: colour = _colors.blastRing[3]; break;
+	case DT_STUN: case DT_SMOKE: colour = _colors.blastRing[4]; break;
+	default: colour = _colors.blastRing[5]; break;
+	}
+	// (the floor's top, as 3DIso's own marks have it: the original art's floors at their tiles' bottoms, see drawIsoLayer)
+	const bool artFloors = _iso && _isoVoxelShare < 0.5f;
+	const float floor = _blastRing.tile.z * 24.0f + (artFloors ? 0.0f : GroundTop) - tile->getTerrainLevel() + BlastRingLift;
+	const float middleX = _blastRing.tile.x * 16.0f + 8.0f, middleY = _blastRing.tile.y * 16.0f + 8.0f, radius = _blastRing.radius;
+	const int segments = std::clamp((int)std::lround(2.0 * Pi * radius / BlastRingSegmentVoxels), BlastRingSegmentsLeast, BlastRingSegmentsMost);
+	const int thickness = isoPicture ? std::max(1, (int)std::lround(_isoZoomTotal)) : BlastRingPixels;
+	const Uint8 nightGreen = _nightVision ? (Uint8)((_nightVision - 1) * 16) : 0; // (the goggles' brightest green, see drawTrajectoryPath)
+	float previous[3] = { middleX + radius, middleY, floor };
+	for (int segment = 1; segment <= segments; ++segment)
+	{
+		const double angle = 2.0 * Pi * segment / segments;
+		const float point[3] = { middleX + radius * (float)std::cos(angle), middleY + radius * (float)std::sin(angle), floor };
+		if (asNightLight)
+		{
+			drawLine3D(previous, point, nightGreen, thickness, 1.0f, 0.0f, 0, 1 << 30, false);
+			drawLine3D(previous, point, _colors.nightLight, thickness, NightLightWhiteShare, 0.0f, 0, 1 << 30, false);
+		}
+		else
+		{
+			if (isoPicture) drawLine3D(previous, point, colour, thickness, BlastRingHiddenOpacity, 0.0f, 0, 1 << 30, false, true);
+			drawLine3D(previous, point, colour, thickness, 1.0f, 0.0f, 0, 1 << 30, !isoPicture && Options::fpsGlowingOutlines);
+		}
+		std::copy(point, point + 3, previous);
+	}
 }
 
 /**

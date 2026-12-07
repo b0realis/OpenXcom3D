@@ -55,6 +55,7 @@ struct FirstPersonView {
 struct Save { std::vector<BattleItem*> items; const std::vector<BattleItem*> *getItems(){return &items;} };
 struct FirstPersonMode;
 struct BattlescapeState { FirstPersonMode *_firstPerson=nullptr; };
+inline unsigned SDL_GetTicks() { return 1000; }
 const Save *lastBattle=nullptr; int lastIsoArt3D=-1,lastPausedCheats=0,lastDoomFuses=0;
 bool lastWants3D=false,lastClassicHud=false,lastHudHidden=false,lastHudClean=false,lastFlashlightOn=true,lastSprintOn=false,lastEnPassantOn=false;
 struct FirstPersonMode {
@@ -62,6 +63,7 @@ struct FirstPersonMode {
     bool _wants3D=false,_classicHud=false,_hudHidden=false,_hudClean=false,_flashlightOn=true,_sprintOn=false,_enPassantOn=false;
     int _pausedCheats=0,_doomFuses=0,_isoArt3D=-1,_isoArtSetting=-1;
     std::unordered_set<const BattleUnit*> _burstSeen;
+    BattleUnit *_trackedUnit=nullptr; unsigned _cameraBurstAt=0;
     bool _isoFree=false; double _isoTurnTarget=0,_isoTurnNow=0,_isoTiltTarget=0,_isoTiltNow=0,_isoZoomTarget=2,_isoVoxelShare=1;
     bool isActive()const{return active;}
     void setIsoFree(bool on){_isoFree=on;}

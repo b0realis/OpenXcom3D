@@ -294,6 +294,8 @@ public:
 		Uint8 forcedDot; // ... a straight shot forced ("Force blocked shots"): the laser yellow, as a forced arc, and this its dot
 		Uint8 laserRefused; // ... a straight shot the game will refuse (no line of fire): the laser dimmed, dark red
 		Uint8 nightLight; // the white of a path glaring under night vision (mixed into the goggles' brightest green)
+		Uint8 blastRing[6]; // setting "Blast radius": its ring, by the damage: high explosive, plasma, laser, fire, stun and smoke, anything else
+		Uint8 noVideo; // a camera's feed gone (see FeedCut): black, as near as the palette has it
 		float night; // 0 day .. 1 night
 		bool underwater; // under the sea: TFTD's battles under water, and the big mods' sea floor
 		bool overcast;   // rain or snow: clouds hide the sun, the moon and the stars
@@ -747,6 +749,12 @@ public:
 	enum TrajectoryLook { TRAJECTORY_ARC, TRAJECTORY_FORCED, TRAJECTORY_STRAIGHT, TRAJECTORY_FORCED_LINE, TRAJECTORY_REFUSED_LINE,
 		TRAJECTORY_AWAY_LINE }; // (AWAY_LINE: a straight shot that will fly, but not to the point under the crosshair: dimmed, and marked at the crosshair)
 	void setTrajectory(const std::vector<Position> &path, TrajectoryLook look = TRAJECTORY_ARC) { _trajectory = path; _trajectoryLook = look; }
+	/// Setting "Blast radius": the ring round the tile where the explosive a throw or shot aimed now would set off goes off
+	/// (see FirstPersonMode::blastRingOf), as far as its blast reaches in the open (voxels from the tile's middle), in its
+	/// damage's colour (damage: the ItemDamageType it goes by); drawn with the aimed path (see drawBlastRing).
+	void setBlastRing(const Position &tile, float radius, int damage) { _blastRing.on = true; _blastRing.tile = tile; _blastRing.radius = radius; _blastRing.damage = damage; }
+	/// ... none.
+	void clearBlastRing() { _blastRing.on = false; }
 	/// Dual wield: the other gun's path, drawn from its muzzle (see drawTrajectory); empty for none.
 	void setOtherTrajectory(const std::vector<Position> &path, TrajectoryLook look = TRAJECTORY_ARC) { _otherTrajectory = path; _otherTrajectoryLook = look; }
 	/// Doom free grenades (see FirstPersonMode::stepFreeGrenade): a grenade flying by the 3D view's own throw, where it is and how
@@ -797,6 +805,14 @@ public:
 	void flareUp(float amount) { _flameBurst = std::max(_flameBurst, amount); }
 	/// TV static over the view (a helmet camera losing its signal), 0 none .. 1 all.
 	void setStatic(float amount) { _staticAmount = amount; }
+	/// A helmet camera blown apart with its soldier (setting "Obliteration"; a player, GitHub issue #294, "the camera HAS BEEN
+	/// TURNED INTO ... DUST and thus has no static, its just immediately gone"): FeedLive drawn as ever; FeedFrozen its last
+	/// picture held, nothing more drawn; FeedBlack no picture at all, black (see FirstPersonMode::deathCam).
+	enum FeedCut { FeedLive, FeedFrozen, FeedBlack };
+	void setFeedCut(FeedCut cut) { if (cut != _feedCut) { _feedCut = cut; invalidate(); } }
+	FeedCut feedCut() const { return _feedCut; }
+	/// Whether a unit was blown apart (setting "Obliteration"; see obliterateUnit).
+	bool wasObliterated(const BattleUnit *unit) const { return isObliterated(unit); }
 	/// A helmet camera's feed: a spell of TV static now and then (see updateStaticSpell), not a steady amount.
 	void setStaticSpells(bool on) { _staticSpells = on; }
 	/// A digital camera feed's bad signal (the helmet cameras): brief blocky patches, green
@@ -1236,6 +1252,8 @@ private:
 		std::array<const VoxelModel*, 4> paintParts; // the parts the floor was last looked at for (see paintedFloor)
 		const VoxelModel *paintedFloor;              // that floor with the UFO's floor going on inside (null: as it is)
 		bool restless = true;                        // its snapshot is taken every frame (animated, a UFO door, glass that can break, a door swung through it; or not taken yet): see snapshotTiles
+		const VoxelModel *hullFloorOf = nullptr;     // the floor last looked at for a UFO's hull underside (see hullUndersideFloor)
+		const VoxelModel *hullFloor = nullptr;       // that floor with the hull's underside (null: as it is)
 	};
 	std::vector<TileMemo> _tileMemos;                   // per tile: its parts last frame, and their solid mask
 	/// Floors under a UFO's hull with its floor going on inside (see paintedFloor), by the four parts' models and the UFO floors on the four sides (null: none there).
@@ -1243,6 +1261,12 @@ private:
 	mutable bool _anyGlass = false; // a model made so far has window glass in it, or still water on it (VoxelModel::stillWater): the card's program with the reflections is wanted (setting "Reflections")
 	/// The floor of a tile under a UFO's hull, with the UFO's floor going on inside (null: as it is).
 	const VoxelModel *paintedFloor(int index, const std::array<const VoxelModel*, 4> &parts);
+	/// UFO floors hanging over the outside with the hull's underside (see hullUndersideFloor), by the floor and the colour.
+	std::map<std::pair<const VoxelModel*, Uint8>, std::unique_ptr<VoxelModel>> _hullUndersides;
+	/// The floor of a UFO's tile hanging over the outside, its underside the craft's hull (null: as it is).
+	const VoxelModel *hullUndersideFloor(int index, const VoxelModel *floor);
+	/// The colour a UFO's floors hanging over the outside show from below, most of them (0: none; see hullUndersideFloor).
+	Uint8 hullUndersideOf(int ufoNumber);
 	/// What a tile part was last frame, so its models are looked up again only when something changed (see snapshotTile).
 	struct PartMemo
 	{
@@ -2214,6 +2238,20 @@ private:
 	void drawTrajectory(bool asNightLight);
 	/// Draws one path, a straight one from a muzzle on the view: dashes fading out along it, and a mark where it ends.
 	void drawTrajectoryPath(const std::vector<Position> &path, TrajectoryLook look, const double muzzleScreen[2], bool muzzleValid, bool asNightLight);
+	// Setting "Blast radius": the ring round where an aimed explosive goes off (see setBlastRing), and drawing it.
+	struct BlastRing
+	{
+		bool on = false;
+		Position tile;       // the tile the blast spreads from (from its middle, as the game spreads it: see TileEngine::explode)
+		float radius = 0.0f; // how far it reaches in the open, in voxels from that middle
+		int damage = 0;      // its damage's kind (ItemDamageType), for the colour
+	} _blastRing;
+	void drawBlastRing(bool asNightLight);
+	static constexpr float BlastRingLift = 0.5f;          // ...how far over the floor it lies (voxels), as 3DIso's cursor does
+	static constexpr float BlastRingSegmentVoxels = 6.0f; // ...about how long each straight piece of it is (voxels)
+	static constexpr int BlastRingSegmentsLeast = 24, BlastRingSegmentsMost = 128; // ...and how many pieces it has, at least and at most
+	static constexpr int BlastRingPixels = 2;             // ...how thick it is in 3D (pixels; 3DIso: as thick as its cursor's lines)
+	static constexpr float BlastRingHiddenOpacity = 0.35f; // ...3DIso: the part behind what stands there, faint (as its cursor's)
 	/// Draws a line in the world, depth-tested (all of it, or only the screen rows from bandTop up to bandBottom),
 	/// a set number of pixels thick, or as thick as worldWidth voxels look where it is (at most thickness); glowing, or plain.
 	void drawLine3D(const float from[3], const float to[3], Uint8 color, int thickness, float opacity, float worldWidth = 0.0f, int bandTop = 0, int bandBottom = 1 << 30, bool glows = true,
@@ -2271,6 +2309,7 @@ private:
 	float _vignette = 0.0f;     // red at the screen edges (badly hurt), 0..1
 	float _controlHaze = 0.0f;  // purple at the screen edges (a unit under our mind control), 0..1
 	float _staticAmount = 0.0f; // TV static
+	FeedCut _feedCut = FeedLive; // a camera blown apart: its picture held, or none (see setFeedCut)
 	bool _staticSpells = false; // a camera's feed: its static comes in spells (see updateStaticSpell)
 	Uint32 _staticSpellFrom = 0, _staticSpellUntil = 0, _staticSpellNextAt = 0; // the spell going on (until 0: none), the next one's start
 	Uint32 _staticSpellRise = 0, _staticSpellFall = 0; // how long it takes to rise to its peak and to fall back, ms
@@ -2359,6 +2398,7 @@ private:
 		static constexpr int SoftTintSteps = 12; // the even tint's strengths (twelfths of the inner light)
 		Uint8 softTint[SoftTintSteps][256]; // each palette colour with 1..12 twelfths of the inner light mixed in (on the UFO itself, see shade)
 		Uint8 moteColor[3];          // the aura's colours: inner light, outer light, a white-hot spark
+		int hullUnderside = -1;      // the colour its floors over the outside show from below (see hullUndersideOf): -1 not chosen yet, 0 none
 	};
 	std::unordered_map<const MapData*, UfoModel> _ufoModels; // by MapData: UFO parts' steady models (built by the view that owns the models)
 	std::unordered_map<const MapData*, UfoModel> _craftTwinModels; // by MapData: our craft's part as its mirror image in the craft's copied half shows it, where that is carved more (see craftCarves)

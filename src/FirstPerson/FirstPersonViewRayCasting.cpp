@@ -377,8 +377,17 @@ void FirstPersonView::updateColors()
 	_colors.laserSight = nearest(235, 30, 25);
 	_colors.laserDot = nearest(255, 110, 90);
 	_colors.nightLight = nearest(255, 255, 255);
+	_colors.noVideo = nearest(0, 0, 0);
 	_colors.forcedDot = nearest(255, 245, 150);
 	_colors.laserRefused = nearest(125, 35, 30);
+	// (setting "Blast radius": its ring in the damage's colour, the owner's: high explosive orange, plasma green, laser red, fire a
+	// deeper red, stun and smoke grey; anything else a pale gold)
+	_colors.blastRing[0] = nearest(255, 150, 40);
+	_colors.blastRing[1] = nearest(110, 250, 90);
+	_colors.blastRing[2] = nearest(255, 55, 75);
+	_colors.blastRing[3] = nearest(235, 45, 15);
+	_colors.blastRing[4] = nearest(195, 195, 200);
+	_colors.blastRing[5] = nearest(250, 220, 140);
 	_colors.marker = nearest(235, 40, 30);
 	// (the enemies only the squad sees: the very colour of the game's green buttons for them, the interface's
 	// squadsightUnits; and those of them in a clear line of fire, yellow)

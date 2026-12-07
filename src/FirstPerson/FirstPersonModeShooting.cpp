@@ -2073,7 +2073,10 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 	{
 		otherWeapon = nullptr;
 	}
-	if (!show)
+	// Setting "Blast radius": the ring round where an explosive aimed now goes off, its path shown or not (see blastRingOf).
+	BattleActionAttack blast;
+	const bool ring = Options::fpsBlastRadius && isActive() && unit && canAct() && weapon && (mode == BA_THROW || isShot(mode)) && blastAttack(unit, weapon, mode, blast);
+	if (!show && !ring)
 	{
 		_laserAway = _laserRefused = false;
 		if (!_trajectoryKey.empty())
@@ -2081,8 +2084,13 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 			_trajectoryKey.clear();
 			_view->setTrajectory(std::vector<Position>());
 			_view->setOtherTrajectory(std::vector<Position>());
+			_view->clearBlastRing();
 		}
 		return;
+	}
+	if (!show)
+	{
+		otherWeapon = nullptr; // (only the ring: no path shown, the other gun's neither)
 	}
 
 	// The target: the marked one, or the tile and point under the crosshair (as fire() takes
@@ -2111,7 +2119,7 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 	const std::vector<int> key = { arcing ? 1 : 2, targetTile.x, targetTile.y, targetTile.z, keyedPoint ? targetVoxel.x : 0, keyedPoint ? targetVoxel.y : 0,
 		keyedPoint ? targetVoxel.z : 0, from.x, from.y, from.z, unit->getDirection(), unit->isKneeled() ? 1 : 0, weapon->getId(), (int)mode, (int)side,
 		Options::fpsForceArcing ? 1 : 0, Options::fpsForceBlocked ? 1 : 0, Options::oxceEnableOffCentreShooting ? 1 : 0, hitSomething ? 1 : 0,
-		otherWeapon ? otherWeapon->getId() : -1, (int)offMode, eyeVoxelX, eyeVoxelY, Options::fpsThrowing, startBearing };
+		otherWeapon ? otherWeapon->getId() : -1, (int)offMode, eyeVoxelX, eyeVoxelY, Options::fpsThrowing, startBearing, show ? 1 : 0, ring ? 1 : 0 };
 	if (key == _trajectoryKey)
 	{
 		return;
@@ -2203,11 +2211,200 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 	};
 	std::vector<Position> path, otherPath;
 	const FirstPersonView::TrajectoryLook look = pathOf(weapon, mode, path);
-	_laserAway = look == FirstPersonView::TRAJECTORY_AWAY_LINE;
-	_laserRefused = look == FirstPersonView::TRAJECTORY_REFUSED_LINE;
+	_laserAway = show && look == FirstPersonView::TRAJECTORY_AWAY_LINE;
+	_laserRefused = show && look == FirstPersonView::TRAJECTORY_REFUSED_LINE;
 	const FirstPersonView::TrajectoryLook otherLook = otherWeapon ? pathOf(otherWeapon, offMode, otherPath) : FirstPersonView::TRAJECTORY_ARC;
-	_view->setTrajectory(path, look);
+	_view->setTrajectory(show ? path : std::vector<Position>(), look);
 	_view->setOtherTrajectory(otherPath, otherLook);
+	// (no ring for a shot the game will refuse: nothing goes off)
+	Position blastTile;
+	float blastRadius = 0.0f;
+	int blastDamage = 0;
+	if (ring && look != FirstPersonView::TRAJECTORY_REFUSED_LINE && blastRingOf(unit, weapon, mode, path, blastTile, blastRadius, blastDamage))
+	{
+		_view->setBlastRing(blastTile, blastRadius, blastDamage);
+	}
+	else
+	{
+		_view->clearBlastRing();
+	}
+}
+
+/**
+ * Setting "Blast radius" (see blastRingOf): does a throw or a shot with a weapon in a mode set off a blast, and the attack it
+ * goes off with, as the game will set it off: a thrown grenade (a proximity grenade too; anything else thrown lands and lies
+ * there) by its own trigger, its thrower's (ExplosionBState, from BattlescapeGame's timed grenades and proximity grenades); a
+ * shot by the round its weapon fires in that mode (or the weapon itself, as a laser fires). It does where the damage's type
+ * has a blast (RuleItem::getExplosionRadius: its radius is 0 for a type that hits one unit only, see RuleDamageType::isDirect).
+ * @param unit The soldier throwing or shooting.
+ * @param weapon What they throw or shoot with.
+ * @param mode How (BA_THROW, or a shot's mode).
+ * @param attack Set to the attack the blast goes off with.
+ * @return True if a blast goes off.
+ */
+bool FirstPersonMode::blastAttack(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, BattleActionAttack &attack) const
+{
+	if (!unit || !weapon)
+	{
+		return false;
+	}
+	if (mode == BA_THROW)
+	{
+		const RuleItem *rules = weapon->getRules();
+		if (!rules->isGrenadeOrProxy())
+		{
+			return false;
+		}
+		const bool proximity = rules->getBattleType() == BT_PROXIMITYGRENADE;
+		attack = BattleActionAttack::GetBeforeShoot(proximity ? BA_TRIGGER_PROXY_GRENADE : BA_TRIGGER_TIMED_GRENADE, proximity ? nullptr : unit, weapon);
+	}
+	else
+	{
+		attack = BattleActionAttack::GetBeforeShoot(mode, unit, weapon);
+	}
+	return attack.damage_item && attack.damage_item->getRules()->getExplosionRadius(attack) != 0;
+}
+
+/**
+ * Setting "Blast radius" (a player, GitHub issue #293: NuCom's ring of a blast's reach; the owner: a ring at the reach, in
+ * the damage's colour): where the blast a throw or a shot along a path sets off goes off, and how far it reaches in the
+ * open, as the game will work them out without the accuracy roll:
+ * - where: an item thrown comes down two voxels back from its path's end (ProjectileFlyBState, Projectile::ItemDropVoxelOffset)
+ *   and falls to the floor under it (TileEngine::applyGravity), where it goes off; a round goes off two voxels back from where
+ *   it meets something, or where it meets a unit; the blast spreads from that tile's middle (TileEngine::explode);
+ * - how far: as ExplosionBState gives it its power (the round's, or the weapon's when it ignores the round's, less what the
+ *   range takes off) and TileEngine::explode spreads it: a tile further out each step while any power is left (a tile's worth
+ *   of the type's RadiusReduction less a step; fire first halved), out to its radius (RuleItem::getExplosionRadius). In the
+ *   open: what walls and floors take off on the way isn't counted. The ring lies round the last tiles it reaches.
+ * @param unit The soldier throwing or shooting.
+ * @param weapon What they throw or shoot with.
+ * @param mode How (BA_THROW, or a shot's mode).
+ * @param path The throw's or the round's path, as the game works it out (see updateTrajectory).
+ * @param tile Set to the tile the blast spreads from.
+ * @param radius Set to how far it reaches, in voxels from that tile's middle.
+ * @param damage Set to its damage's kind (ItemDamageType), for the ring's colour.
+ * @return True if a blast goes off there (false: none, or no power left to reach anything).
+ */
+bool FirstPersonMode::blastRingOf(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, const std::vector<Position> &path, Position &tile, float &radius, int &damage) const
+{
+	BattleActionAttack attack;
+	if (path.empty() || !blastAttack(unit, weapon, mode, attack))
+	{
+		return false;
+	}
+	// Where: a unit met is where a round goes off; otherwise two voxels back (see above).
+	const size_t steps = path.size();
+	const bool metUnit = mode != BA_THROW && _save->getTileEngine()->voxelCheck(path.back(), unit) == V_UNIT;
+	tile = (metUnit ? path.back() : path[steps >= 3 ? steps - 3 : 0]).toTile();
+	tile = Position(std::clamp<int>(tile.x, 0, _save->getMapSizeX() - 1), std::clamp<int>(tile.y, 0, _save->getMapSizeY() - 1),
+		std::clamp<int>(tile.z, 0, _save->getMapSizeZ() - 1));
+	if (mode == BA_THROW)
+	{
+		for (const Tile *at = _save->getTile(tile); at && tile.z > 0 && at->hasNoFloor(_save); at = _save->getTile(tile))
+		{
+			--tile.z;
+		}
+	}
+	// Its power, as ExplosionBState gives it (in its own arithmetic: whole numbers): the range a round flew takes off some.
+	float range = 0.0f;
+	if (mode != BA_THROW)
+	{
+		for (size_t step = 1; step < steps; ++step)
+		{
+			const Position move = path[step] - path[step - 1];
+			range += std::sqrt((float)(move.x * move.x + move.y * move.y + move.z * move.z));
+		}
+	}
+	const RuleItem *damageRules = attack.damage_item->getRules();
+	const RuleItem *powerRules = attack.weapon_item && attack.weapon_item->getRules()->getIgnoreAmmoPower() ? attack.weapon_item->getRules() : damageRules;
+	int power = 0;
+	power += powerRules->getPowerBonus(attack);
+	power -= powerRules->getPowerRangeReduction(range);
+	// How far it spreads, as TileEngine::explode spreads it along a line on the level (in its own arithmetic too).
+	const RuleDamageType *type = damageRules->getDamageType();
+	const int maxRadius = damageRules->getExplosionRadius(attack);
+	int powerLeft = type->FireBlastCalc ? power / 2 : power, reach = -1;
+	for (int step = 0; powerLeft > 0 && step <= maxRadius; ++step)
+	{
+		reach = step;
+		powerLeft -= type->RadiusReduction;
+	}
+	if (reach < 0)
+	{
+		return false;
+	}
+	radius = (reach + 0.5f) * Position::TileXY;
+	damage = type->ResistType;
+	return true;
+}
+
+/**
+ * Setting "Blast radius" in 3DIso (the owner: "in 3D and 3DIso"): while the game aims a throw or a shot on the map (its
+ * cursor aiming or throwing), the ring round where it goes off, for the game's own aim at the cursor's tile (no point on it
+ * picked, as in 3D): a throw's or an arcing shot's curve (gameArcFound), a straight shot's line (gameAimFound: none where the
+ * game finds no line of fire). Worked out again only when what it depends on changes.
+ */
+void FirstPersonMode::updateIsoBlastRing()
+{
+	if (!_isoView)
+	{
+		return;
+	}
+	const BattleAction *action = _state->_battleGame->getCurrentAction();
+	const CursorType cursor = _state->_map->getCursorType();
+	BattleActionAttack attack;
+	const bool aiming = Options::fpsBlastRadius && !isActive() && iso3DOn() && _isoView->getVisible() && _save->getSide() == FACTION_PLAYER
+		&& action->targeting && action->actor && action->weapon && (cursor == CT_AIM || cursor == CT_THROW)
+		&& (action->type == BA_THROW || isShot(action->type)) && !_state->getMouseOverIcons()
+		&& blastAttack(action->actor, action->weapon, action->type, attack);
+	if (!aiming)
+	{
+		if (!_isoBlastKey.empty())
+		{
+			_isoBlastKey.clear();
+			_isoView->clearBlastRing();
+		}
+		return;
+	}
+	Position target;
+	_state->_map->getSelectorPosition(&target);
+	const Tile *targetTile = _save->getTile(target);
+	const BattleUnit *targetUnit = targetTile ? targetTile->getUnit() : nullptr;
+	const Position from = action->actor->getPosition();
+	const std::vector<int> key = { target.x, target.y, target.z, from.x, from.y, from.z, action->actor->getDirection(), action->actor->isKneeled() ? 1 : 0,
+		action->weapon->getId(), (int)action->type, targetUnit ? targetUnit->getId() : -1, targetUnit && targetUnit->getVisible() ? 1 : 0 };
+	if (key == _isoBlastKey)
+	{
+		return;
+	}
+	_isoBlastKey = key;
+	BattleAction preview;
+	preview.actor = action->actor;
+	preview.weapon = action->weapon;
+	preview.type = action->type;
+	preview.target = target;
+	preview.relativeOrigin = BattleActionOrigin::CENTRE;
+	std::vector<Position> path;
+	if (targetTile && (action->type == BA_THROW || action->weapon->getArcingShot(action->type)))
+	{
+		gameArcFound(preview, target, &path);
+	}
+	else if (targetTile)
+	{
+		Position origin, voxel;
+		if (gameAimFound(preview, target, origin, voxel)) _save->getTileEngine()->calculateLineVoxel(origin, voxel, true, &path, action->actor);
+	}
+	Position blastTile;
+	float blastRadius = 0.0f;
+	int blastDamage = 0;
+	if (blastRingOf(action->actor, action->weapon, action->type, path, blastTile, blastRadius, blastDamage))
+	{
+		_isoView->setBlastRing(blastTile, blastRadius, blastDamage);
+	}
+	else
+	{
+		_isoView->clearBlastRing();
+	}
 }
 
 /**
@@ -4321,6 +4518,8 @@ void FirstPersonMode::unitObliterated(BattlescapeState *state, BattleUnit *unit,
 	const bool isoEffects = mode->isoShowsEffects();
 	FirstPersonView *view = isoEffects ? mode->_isoView : mode->_view;
 	const bool effects = mode->isActive() || isoEffects;
+	// The soldier looked through: their helmet camera goes with them, from the burst on (see BurstFreezeAfter and deathCam).
+	if (mode->isActive() && unit == mode->_trackedUnit) mode->_cameraBurstAt = SDL_GetTicks();
 	// Both views remember the removal, so changing camera cannot bring the falling unit back.
 	mode->_view->hideObliterated(unit);
 	if (mode->_isoView) mode->_isoView->hideObliterated(unit);

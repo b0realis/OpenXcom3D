@@ -143,6 +143,7 @@ public:
 		int tail = -1; // (its legs' frames draw a tail too: 1, in the body's middle; 2, swept off to a side as its drawings have it; every run of theirs is a leg's, as ever: 0)
 		int legs = -1; // (thin legs spread round its body, made anew: how many, all told; 0 none, as ever)
 		int barrels = -1; // (a turret's or a tank's gun: how many barrels it is made with; 0 none, the turret as its drawings leave it)
+		int gunSides = -1; // (its barrels on the turret's two sides, as rocket racks are: 1; where its drawings show the gun, as ever: 0)
 		int hullPaint = -1; // (drawn on one frame, painted as a hull is, each cube by the drawing that looks onto it most squarely: 1; by its front and back drawings, as ever: 0)
 		int smoothBack = -1; // (no hollow across its back under a head of hair or a crest: 1; its back as its drawings leave it, as ever: 0)
 		int sparks = -1; // (big and flying, it hovers on a rain of sparks: 1; nothing under it, as every other unit: 0)
@@ -456,7 +457,7 @@ public:
 			for (const auto& entry : units.children())
 			{
 				std::vector<std::string> names;
-				std::string shape, top, sculpt, animation, arms, humanoid, trunk, head, tail, paint, kneel, hover, back, stands, waist, ears, neck, figure;
+				std::string shape, top, sculpt, animation, arms, humanoid, trunk, head, tail, paint, kneel, hover, back, stands, waist, ears, neck, figure, gun;
 				int seeThrough = 0, torsoDepth = 0, flat = 100, flatUnder = 100, legs = 0, barrels = 0;
 				UnitLook look;
 				entry.tryRead("names", names);
@@ -498,6 +499,7 @@ public:
 				if (entry.tryRead("figure", figure)) look.feminine = figure == "feminine" ? 1 : 0;
 				if (entry.tryRead("legs", legs)) look.legs = std::clamp(legs, 0, 14);
 				if (entry.tryRead("barrels", barrels)) look.barrels = std::clamp(barrels, 0, 4);
+				if (entry.tryRead("gun", gun)) look.gunSides = gun == "sides" ? 1 : 0;
 				if (entry.tryRead("humanoid", humanoid)) look.standard = humanoid == "standard" ? 1 : 0;
 				if (entry.tryRead("flat", flat)) look.flatTop = std::clamp(flat, 10, 100);
 				if (entry.tryRead("flatUnder", flatUnder)) look.flatUnder = std::clamp(flatUnder, 10, 100);
@@ -622,6 +624,7 @@ public:
 			if (entry.second.smoothBack != -1) look.smoothBack = entry.second.smoothBack;
 			if (entry.second.legs != -1) look.legs = entry.second.legs;
 			if (entry.second.barrels != -1) look.barrels = entry.second.barrels;
+			if (entry.second.gunSides != -1) look.gunSides = entry.second.gunSides;
 			if (entry.second.flatTop != -1) look.flatTop = entry.second.flatTop;
 			if (entry.second.flatUnder != -1) look.flatUnder = entry.second.flatUnder;
 			if (entry.second.smallTurret != -1) look.smallTurret = entry.second.smallTurret;

@@ -3238,7 +3238,9 @@ Uint8 FirstPersonView::mirroredColor(const Hit &hit, int axis, bool skinOnly, bo
  * - a display (a wall whose art animates: an alien base's entertainment panels, a computer's
  *   screen) lends no paint to the walls round it (a copy of one of its frames stood still there),
  *   only its show, as it plays, to a wall's hidden face straight across the room it looks into (the
- *   panels line their room all round: GitHub issue #272); and its back takes, whichever sides its
+ *   panels line their room all round: GitHub issue #272), a display's back too; in a room lined
+ *   with displays (RoomLinedLeast) a hidden face with none straight across takes the nearest one's
+ *   (a ring of a hallway: GitHub issue #291); else a display's back takes, whichever sides its
  *   faces look onto, the paint of the nearest plain wall made of the display's own frame (see
  *   DisplayFrameMatch): the base's grey wall, not the cave's rock. A paint holds in every frame of
  *   the wall's animation (see showsWall).
@@ -3584,6 +3586,45 @@ void FirstPersonView::findWallPaints()
 		}
 	};
 
+	// The displays lining each room (a player, GitHub issue #291: the alien base's hallway running round a smaller room
+	// like a ring, its panels on the ring's outer walls, to be "a continuous loop of panels"; straight across the ring
+	// from its far outer walls stand the inner room's plain walls): by the room their shown face looks into and their
+	// kind (west or north), with how many walls of that kind face into the room at all. A room whose walls of one kind
+	// facing into it are displays, RoomLinedLeast of them at least and at least half of those walls, is lined with them:
+	// a hidden face of that kind looking into it, with no display straight across, takes the show of the nearest of them
+	// (on its level; see displayAcross for the rest). Not the outdoors.
+	std::map<std::pair<int, int>, std::vector<int>> liningDisplays;
+	std::map<std::pair<int, int>, int> liningWalls;
+	for (int wall = 0; wall < (int)walls.size(); ++wall)
+	{
+		const WallSide &side = walls[wall];
+		if (!wallKind(side.data) || outdoors[region[side.tile]]) continue;
+		const std::pair<int, int> key(region[side.tile], side.part);
+		++liningWalls[key];
+		if (isDisplay(side.data)) liningDisplays[key].push_back(wall);
+	}
+	auto displayLining = [&](const WallSide &to)
+	{
+		const auto lining = liningDisplays.find(std::make_pair(region[to.hiddenTile], to.part));
+		if (lining == liningDisplays.end() || (int)lining->second.size() < RoomLinedLeast
+			|| (int)lining->second.size() * 2 < liningWalls[lining->first])
+		{
+			return -1;
+		}
+		const int x = to.hiddenTile % mapSizeX, y = (to.hiddenTile / mapSizeX) % mapSizeY;
+		int best = -1, bestDistance = INT_MAX;
+		for (const int wall : lining->second)
+		{
+			const int distance = std::abs(walls[wall].tile % mapSizeX - x) + std::abs((walls[wall].tile / mapSizeX) % mapSizeY - y);
+			if (distance < bestDistance)
+			{
+				bestDistance = distance;
+				best = wall;
+			}
+		}
+		return best;
+	};
+
 	// Each wall whose two faces look onto different sides, and each display: its donor, and the paint of its own side.
 	int kept = 0, outerCount = 0, betweenCount = 0, displayCount = 0, acrossCount = 0;
 	for (const WallSide &side : walls)
@@ -3591,7 +3632,10 @@ void FirstPersonView::findWallPaints()
 		if (!wallKind(side.data) || side.hiddenTile < 0) continue;
 		int donor = -1, reference = -1; // the wall lending its paint; a plain wall on this wall's own side, for its paint
 		Uint8 kind = 0;
-		const int across = !isDisplay(side.data) ? displayAcross(side) : -1;
+		// (A display's back too: a room lined with displays shows them all round, its walls' backs between two such rooms
+		// alike; GitHub issue #291. Its back takes a plain wall's paint only where no display looks back at it.)
+		int across = displayAcross(side);
+		if (across < 0) across = displayLining(side);
 		if (across >= 0)
 		{
 			// Across the room from a display: its show, as the display shows it (a flat wall's face is painted with it: the
@@ -3628,7 +3672,8 @@ void FirstPersonView::findWallPaints()
 			reference = nearest(side, { listOf(partitionsOfRoom, region[side.tile]) });
 		}
 		if (!kind) continue;
-		if (donor < 0 || walls[donor].data == side.data || (reference < 0 && wallKind(side.data) == 3 && across < 0) || _wallPaints.size() >= 0xFFFF)
+		// (A display's back across the room from a display of its own kind still takes that one's show, as it plays there.)
+		if (donor < 0 || (walls[donor].data == side.data && across < 0) || (reference < 0 && wallKind(side.data) == 3 && across < 0) || _wallPaints.size() >= 0xFFFF)
 		{
 			++kept;
 			continue;
@@ -5636,6 +5681,7 @@ void FirstPersonView::shareCache(FirstPersonView *owner)
 	gpuForgetModels();
 	_solidMasks.clear();
 	_paintedFloors.clear();
+	_hullUndersides.clear();
 	_anyGlass = false;
 	_wallPaints.clear(); // (found again with the ground, among the new owner's models)
 	_wallPaintOf.clear();
@@ -6037,6 +6083,22 @@ void FirstPersonView::snapshotTile(int index, Tile *tile, bool trackWalls)
 		}
 	}
 
+	// A UFO's floor hanging over the outside, its underside the craft's hull (see hullUndersideFloor): looked up only when
+	// the floor changed since the last frame.
+	if (tileView.part[O_FLOOR] && !_ufos.empty())
+	{
+		if (memo.hullFloorOf != tileView.part[O_FLOOR])
+		{
+			memo.hullFloorOf = tileView.part[O_FLOOR];
+			memo.hullFloor = hullUndersideFloor(index, tileView.part[O_FLOOR]);
+		}
+		if (memo.hullFloor)
+		{
+			tileView.part[O_FLOOR] = memo.hullFloor;
+			tileView.next[O_FLOOR] = nullptr;
+		}
+	}
+
 	// The parts' voxels together, for the rays (see traceTile): looked up only when the tile's
 	// parts changed since the last frame.
 	const std::array<const VoxelModel*, 4> parts = { tileView.part[0], tileView.part[1], tileView.part[2], tileView.part[3] };
@@ -6258,6 +6320,100 @@ const FirstPersonView::VoxelModel *FirstPersonView::paintedFloor(int index, cons
 		}
 	}
 	return (_paintedFloors[key] = std::move(painted)).get();
+}
+
+/// A floor that is a thin plate: all its voxels in its bottom layers (as colorHiddenSides tells a plate, and a lift's pad,
+/// laid flat on the floor by buildGhost).
+const int PlateTopLayerMost = 3;
+
+/**
+ * The floor of a UFO's tile that hangs over the outside, the tile under it no part of the UFO (a player, GitHub issue #291:
+ * Final Mod Pack's Battleship juts its upper rooms out over the ground, and from under them their floors showed the rooms'
+ * purple floor panels, as a plate's underside shows its top's colour, see colorHiddenSides; a grav lift's pad hanging
+ * there, a ghost seen through on some pixels, was a hole in the hull to look in by). Its underside is the craft's outer
+ * hull: the colour most of the UFO's floors over the outside show from below (its hull plates, see hullUndersideOf). A
+ * lift's pad there is a whole plate, its art on top as the map draws it, the rest of the plate the hull's: no hole to
+ * look through. The UFO's floors over its own rooms and over the ground (its lowest level) stay as they are.
+ * @param index The tile's index in the map.
+ * @param floor The floor the tile shows.
+ * @return That floor with the hull's underside, or null for as it is.
+ */
+const FirstPersonView::VoxelModel *FirstPersonView::hullUndersideFloor(int index, const VoxelModel *floor)
+{
+	const int tilesPerLevel = _save->getMapSizeX() * _save->getMapSizeY();
+	if (index < tilesPerLevel || index >= (int)_ufoPhaseOfTile.size() || index >= (int)_ufoOfTile.size()
+		|| !(_ufoPhaseOfTile[index] & UfoTileBit) || (_ufoPhaseOfTile[index - tilesPerLevel] & UfoTileBit) || !_ufoOfTile[index])
+	{
+		return nullptr;
+	}
+	if (floor->empty || floor->max[2] > PlateTopLayerMost)
+	{
+		return nullptr;
+	}
+	const Uint8 hull = hullUndersideOf(_ufoOfTile[index]);
+	if (!hull || (!floor->ghostly && floor->ceiling == hull))
+	{
+		return nullptr;
+	}
+	const std::pair<const VoxelModel*, Uint8> key(floor, hull);
+	const auto made = _hullUndersides.find(key);
+	if (made != _hullUndersides.end())
+	{
+		return made->second.get();
+	}
+	auto under = std::make_unique<VoxelModel>(*floor);
+	under->ceiling = hull;
+	if (floor->ghostly)
+	{
+		// A lift's pad: its art where it is drawn, the hull's plate under the rest of the floor's diamond.
+		under->ghostly = false;
+		under->solidGhost = false;
+		for (int y = 0; y < 16; ++y)
+			for (int x = 0; x < 16; ++x)
+			{
+				bool drawn = false;
+				for (int z = 0; z <= PlateTopLayerMost && !drawn; ++z) drawn = floor->color[z][y][x] != 0;
+				if (drawn) continue;
+				under->color[0][y][x] = hull;
+				under->plan[y][x] = hull;
+			}
+		for (int axis = 0; axis < 2; ++axis)
+		{
+			under->min[axis] = 0;
+			under->max[axis] = 15;
+		}
+		under->min[2] = 0;
+	}
+	return (_hullUndersides[key] = std::move(under)).get();
+}
+
+/**
+ * The colour a UFO's floors hanging over the outside show from below (see hullUndersideFloor), chosen once per battle: of
+ * its plates hanging there, the underside colour most of them have (a plate's underside: its top's colour nearest their
+ * average, see colorHiddenSides): Final Mod Pack's Battleship hangs 214 of its hull's grey plates and 42 of its rooms'
+ * purple floor panels over the ground.
+ * @param ufoNumber The UFO's index in _ufos, plus 1.
+ * @return The colour; 0 for none (no plate of it hangs over the outside).
+ */
+Uint8 FirstPersonView::hullUndersideOf(int ufoNumber)
+{
+	UfoSpot &ufo = _ufos[ufoNumber - 1];
+	if (ufo.hullUnderside >= 0)
+	{
+		return (Uint8)ufo.hullUnderside;
+	}
+	const int tilesPerLevel = _save->getMapSizeX() * _save->getMapSizeY();
+	int counts[256] = {};
+	for (const int tileIndex : ufo.tiles)
+	{
+		if (tileIndex < tilesPerLevel || (_ufoPhaseOfTile[tileIndex - tilesPerLevel] & UfoTileBit)) continue;
+		const MapData *floorData = _save->getTile(tileIndex)->getMapData(O_FLOOR);
+		const VoxelModel *plate = floorData ? getModel(floorData, -1, false) : nullptr;
+		if (plate && !plate->empty && !plate->ghostly && plate->ceiling && plate->max[2] <= PlateTopLayerMost) ++counts[plate->ceiling];
+	}
+	const int most = (int)(std::max_element(counts + 1, counts + 256) - counts);
+	ufo.hullUnderside = counts[most] ? most : 0;
+	return (Uint8)ufo.hullUnderside;
 }
 
 /**

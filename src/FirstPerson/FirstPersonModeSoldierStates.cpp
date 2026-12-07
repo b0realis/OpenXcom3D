@@ -337,6 +337,18 @@ void FirstPersonMode::checkBurning(BattleUnit *unit, Uint32 now)
 }
 
 /**
+ * A burst soldier's helmet camera at a moment of their fall's show (setting "Obliteration", see BurstFreezeAfter): its
+ * picture running a moment more, then held still, then gone.
+ * @param sinceFall Milliseconds since the show began.
+ * @return How the camera's view is cut.
+ */
+static FirstPersonView::FeedCut burstFeedCut(Uint32 sinceFall)
+{
+	return sinceFall < BurstFreezeAfter ? FirstPersonView::FeedLive
+		: sinceFall < BurstFreezeAfter + BurstFrozenTime ? FirstPersonView::FeedFrozen : FirstPersonView::FeedBlack;
+}
+
+/**
  * The soldier we were looking through has gone down, or was taken over: for a moment the view
  * stays with them, each way its own. Killed: they fall hard, the view washes red and the helmet
  * camera dies in static. Turned into a zombie: killed, then up again, lurching in a sickly green
@@ -355,6 +367,9 @@ bool FirstPersonMode::deathCam(Uint32 now, double elapsedSeconds)
 	// Has the soldier we follow just gone down (killed or unconscious), or been turned against us
 	// (one of ours, now on another side: mind control)? Noticed once, and only in the 3D view.
 	BattleUnit *unit = _trackedUnit;
+	// (blown apart: the helmet camera's picture is held from shortly after the burst, while the game plays the blast out and
+	// only then has the soldier dead; see BurstFreezeAfter)
+	if (_cameraBurstAt && !_deathUnit && now - _cameraBurstAt >= BurstFreezeAfter) _view->setFeedCut(FirstPersonView::FeedFrozen);
 	const bool wentDown = unit && unit->isOut();
 	const bool takenOver = unit && !wentDown && unit->getOriginalFaction() == FACTION_PLAYER && unit->getFaction() != FACTION_PLAYER;
 	if (!_deathUnit && (wentDown || takenOver) && isActive())
@@ -366,6 +381,7 @@ bool FirstPersonMode::deathCam(Uint32 now, double elapsedSeconds)
 		_deathStart = now;
 		_fallKind = takenOver ? FALL_CONTROLLED : unit->getAlreadyRespawned() ? FALL_ZOMBIE
 			: unit->getStatus() == STATUS_DEAD ? FALL_KILLED : FALL_UNCONSCIOUS;
+		_deathBurst = _fallKind == FALL_KILLED && _view->wasObliterated(unit); // (blown apart: see BurstFreezeAfter)
 		_deathEyeZ = _eyeZ;
 
 		// Whatever was going on stops: the flames die down, no step, no lean, no fade from an
@@ -463,6 +479,10 @@ bool FirstPersonMode::deathCam(Uint32 now, double elapsedSeconds)
 		_deathUnit = nullptr;
 		_trackedUnit = nullptr;
 		_view->setVignette(0.0f);
+		_view->setFeedCut(FirstPersonView::FeedLive); // (after a burst: the next soldier's view comes in out of the static)
+		_deathBurst = false;
+		_cameraBurstAt = 0;
+		_txtNoVideo->setVisible(false);
 		_txtBanner->setVisible(false);
 		for (Text *glow : _bannerGlow) glow->setVisible(false);
 		_txtFallName->setVisible(false);
@@ -484,6 +504,21 @@ bool FirstPersonMode::deathCam(Uint32 now, double elapsedSeconds)
 	switch (_fallKind)
 	{
 	case FALL_KILLED:
+		if (_deathBurst)
+		{
+			// Blown apart, the helmet camera with them (see BurstFreezeAfter): the picture runs on a moment as it was, stays
+			// still, then the feed is gone: black, NO VIDEO up top, the line under the banner whose camera it was. No fall, no
+			// red, no static: there is nothing left to fall or to fizzle.
+			const FirstPersonView::FeedCut cut = burstFeedCut(_cameraBurstAt ? now - _cameraBurstAt : sinceFall);
+			_view->setFeedCut(cut);
+			if (cut == FirstPersonView::FeedBlack && !_txtNoVideo->getVisible())
+			{
+				_txtNoVideo->setColor((Uint8)(nearestColor(_state->getPalette(), NoVideoGreen[0], NoVideoGreen[1], NoVideoGreen[2]) & 0xF0)); // (its group's first: the glyphs' shades run down it)
+				_txtNoVideo->setVisible(true);
+				_txtFallName->setText(std::string(_deathUnit->getName(_game->getLanguage())) + " - " + std::string(_state->tr("STR_FPS_SIGNAL_LOST")));
+			}
+			break;
+		}
 		// Down hard, keeling over, washing red; then, past the half, the camera's signal goes.
 		_eyeZ += (lyingEyeZ - _eyeZ) * std::min(1.0, elapsedSeconds * 5.0);
 		_view->rotate(elapsedSeconds * 25.0, elapsedSeconds * 30.0 * std::max(0.0f, 1.0f - 2.0f * progress));
@@ -1041,6 +1076,11 @@ void FirstPersonMode::quickHandOver(BattleUnit *unit, Uint32 now)
 	_deathFeedUnit = unit;
 	_deathFeedStart = now;
 	_deathFeedKind = _fallKind;
+	_deathFeedBurst = _deathBurst;
+	if (_deathBurst && _cameraBurstAt) _deathFeedStart = _cameraBurstAt; // (the card's feed held from the burst on)
+	_deathBurst = false; // (the main view goes on to the next soldier at once: only the card's feed is cut)
+	_cameraBurstAt = 0;
+	_view->setFeedCut(FirstPersonView::FeedLive);
 	_view->getEye(_deathFeedEye);
 	_deathFeedYaw = _view->getYawDegrees();
 	_deathFeedPitch = _view->getPitchDegrees();
@@ -1104,9 +1144,12 @@ BattleUnit *FirstPersonMode::nextStandingSoldier(const BattleUnit *after) const
 void FirstPersonMode::aimDeathFeed(FirstPersonView *camera, Uint32 now)
 {
 	const BattleUnit *unit = _deathFeedUnit;
-	const double seconds = (now - _deathFeedStart) / 1000.0;
-	const float progress = std::min(1.0f, (now - _deathFeedStart) / (float)DeathFeedFallTime);
+	// (blown apart, setting "Obliteration": no fall, the feed runs on a moment where it was, is held still, then is gone, see
+	// BurstFreezeAfter; the card says NO VIDEO over its black, see updateSoldierCard)
+	const double seconds = _deathFeedBurst ? 0.0 : (now - _deathFeedStart) / 1000.0;
+	const float progress = _deathFeedBurst ? 0.0f : std::min(1.0f, (now - _deathFeedStart) / (float)DeathFeedFallTime);
 	const bool killed = _deathFeedKind == FALL_KILLED;
+	camera->setFeedCut(_deathFeedBurst ? burstFeedCut(now - _deathFeedStart) : FirstPersonView::FeedLive);
 
 	// The eye: down to someone lying on their floor (5 voxels up), fast at first; the view turning
 	// a little and tipping up as they go down (a faint sags slower, the head dropping).
@@ -1121,8 +1164,8 @@ void FirstPersonMode::aimDeathFeed(FirstPersonView *camera, Uint32 now)
 	camera->rotate(yaw - camera->getYawDegrees(), pitch - camera->getPitchDegrees());
 
 	// Washing red (or dark blue), the signal going in static over the last part.
-	camera->setTint(killed ? std::min(1.0f, 0.4f + progress) : std::min(1.0f, 0.25f + progress), killed ? 0 : 1);
-	camera->setStatic(killed ? std::clamp((progress - 0.6f) / 0.4f, 0.0f, 1.0f) : 0.0f);
+	camera->setTint(_deathFeedBurst ? 0.0f : killed ? std::min(1.0f, 0.4f + progress) : std::min(1.0f, 0.25f + progress), killed ? 0 : 1);
+	camera->setStatic(killed && !_deathFeedBurst ? std::clamp((progress - 0.6f) / 0.4f, 0.0f, 1.0f) : 0.0f);
 
 	// The same view settings as the main 3D view, and the smoke as a helmet camera sees it (see aimHelmetCamera).
 	camera->setFieldOfView(Options::fpsFieldOfView);

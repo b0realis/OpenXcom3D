@@ -337,6 +337,14 @@ void FirstPersonMode::createCrosshairAndBanner()
 	_txtFallName->setAlign(ALIGN_CENTER);
 	_txtFallName->setVisible(false);
 
+	// A burst soldier's camera feed gone black (setting "Obliteration", see BurstFreezeAfter): NO VIDEO up top, as a lost
+	// video feed's on-screen tag, green (coloured as it shows, from the palette then).
+	_txtNoVideo = addText(BannerW, 17, 8, BarY + BarH + 6, "banner", "firstPerson");
+	_txtNoVideo->setBig();
+	_textShadows.back()->setBig();
+	_txtNoVideo->setText(_state->tr("STR_FPS_NO_VIDEO"));
+	_txtNoVideo->setVisible(false);
+
 	// The fire mode and the hit chance to the right of the crosshair, so they don't cover what
 	// you aim at.
 	_txtMode = addText(160, 9, width / 2 + 14, height / 2 - 9, "crosshairText", "firstPerson"); // (room for a mod's long mode names)
@@ -774,6 +782,7 @@ void FirstPersonMode::createSoldierCard()
 	_state->add(_cardSignal, "doom", "firstPerson");
 	_cardSignal->setAlign(ALIGN_CENTER);
 	_cardSignal->setText(_state->tr("STR_FPS_SIGNAL_LOST"));
+	_cardSignalColor = _cardSignal->getColor(); // (the interface's, for SIGNAL LOST again after a NO VIDEO)
 	_cardParts.push_back({ _cardSignal, 4, 36 + PreviewH / 2 - 4 });
 
 	// The four stats (time units, energy, health, morale) in two columns of two, each a number
@@ -1610,6 +1619,7 @@ void FirstPersonMode::syncShadows()
  */
 FirstPersonMode::~FirstPersonMode()
 {
+	if (_isoWalkCatchUp) Timer::maxFrameSkip = Options::maxFrameSkip; // (the player's own "Frame skip" again, see paceIsoWalk)
 	// VR's calls (see FirstPersonVr.h) no longer come here; the HUD's own picture goes.
 	if (_vrCurrent == this)
 	{
@@ -2840,6 +2850,7 @@ void FirstPersonMode::think()
 	placeGameLine(); // (after the map camera: under its window while it shows)
 	updateFeed(); // (the Live command feed, in the map's place with its setting on)
 	updateIsoView(); // (3DIso, research)
+	updateIsoBlastRing(); // (setting "Blast radius" in 3DIso)
 	updateHitSounds(); // (combat feedback also follows 3DIso, independently of the first-person crosshair)
 	updateDoomCheats(selected, now); // (before the map/3DIso return too: the same cheats in either 3D view)
 	watchMapLayers();
@@ -3771,7 +3782,11 @@ bool FirstPersonMode::blit()
 	static const bool noAhead = getenv("OXC3D_ISO3D_NOAHEAD") && *getenv("OXC3D_ISO3D_NOAHEAD");
 	static const bool noPipe = getenv("OXC3D_ISO3D_NOPIPE") && *getenv("OXC3D_ISO3D_NOPIPE");
 	if (_isoView && _isoView->cardFramePending()) _isoView->finishCardFrame();
-	const bool isoPipelined = !noPipe && _isoPipelined && _isoView && _isoPipeSize[0] == _isoView->getWidth() && _isoPipeSize[1] == _isoView->getHeight();
+	// (not while the player drags the map: the picture then shows the frame it was dragged to, under the mouse, as the map's
+	// own art; a player, GitHub issue #291: "everything should be solidly moving together, ala normal iso". The frame after
+	// a drag is drawn in one go too, the card's last one having been shown already.)
+	const bool isoDragged = _state->_isMouseScrolling;
+	const bool isoPipelined = !noPipe && !isoDragged && _isoPipelined && _isoView && _isoPipeSize[0] == _isoView->getWidth() && _isoPipeSize[1] == _isoView->getHeight();
 	// A popup pauses battlescape updates but still blits the battle underneath. Finishing a queued frame preserves
 	// its redraw request, so starting another here would render the paused world on every popup frame. At Display
 	// resolution this also slows the popup's animation. Finish the pending frame above, then let the ordinary blit
@@ -3787,7 +3802,7 @@ bool FirstPersonMode::blit()
 	}
 	const bool isoAhead = isoCanStart && _isoView->startCardFrame();
 	const bool isoShowLast = isoAhead && isoPipelined;
-	_isoPipelined = isoAhead;
+	_isoPipelined = isoAhead && !isoDragged;
 	if (isoAhead)
 	{
 		_isoPipeSize[0] = _isoView->getWidth();
@@ -4501,7 +4516,10 @@ void FirstPersonMode::updateIsoView()
 			if (!_isoShownSet) { _isoShown[0] = target[0]; _isoShown[1] = target[1]; _isoShownSet = true; }
 			// (a shot holding the picture: on the offset from before it; one gone off it, as the map, at once with OXCE's
 			// "Smooth bullet camera" off, see above)
-			const bool holding = _isoHold.on && !_isoHold.released, cut = _isoHold.on && _isoHold.released && !Options::battleSmoothCamera;
+			// (the player dragging the map: the picture on the offset at once, the point taken staying under the mouse, as on the
+			// map; a player, GitHub issue #291: the unit's marker and the mouse moved ahead of the picture gliding after them)
+			const bool holding = _isoHold.on && !_isoHold.released;
+			const bool cut = (_isoHold.on && _isoHold.released && !Options::battleSmoothCamera) || (!holding && _state->_isMouseScrolling);
 			const double shownBefore[2] = { _isoShown[0], _isoShown[1] };
 			for (int axis = 0; axis < 2; ++axis)
 			{
@@ -5112,7 +5130,8 @@ void FirstPersonMode::isoZoomAt(double mouseX, double mouseY, double factor)
  * The free camera's mouse (research), over the map (not the top bar, the map's HUD or the map camera):
  * - the right button dragged turns the view round its middle (across) and tilts it (up: flatter, down: steeper);
  * - the middle button dragged moves it, the ground following the mouse;
- * - Ctrl and the wheel zoom at the mouse, from half the map's size to four times (the wheel alone is the map's: the level);
+ * - the wheel zooms at the mouse, from half the map's size to four times; Ctrl and the wheel change the level (the map's
+ *   wheel; FREE off keeps the camera as it is, the wheel the map's again);
  * - a click that doesn't drag is the map's as ever (the right one turns the soldier or cancels), given to it on release;
  * - a left click on the marks turns the free camera off.
  * @return True if the event was the free camera's.
@@ -5140,11 +5159,18 @@ bool FirstPersonMode::handleIsoFreeCamera(Action *action)
 		return true;
 	}
 	const bool overMap = canvasY >= BarY + BarH && mouseY < _state->_icons->getY() && !onMapCamera((int)canvasX, (int)canvasY);
-	// (the wheel alone changes the level as everywhere on the map, Ctrl and the wheel zoom: a player, GitHub issue #286, "mouse
-	// wheel is heavily used for it, and second nature")
+	// (the free camera's controls first: the wheel zooms, Ctrl and the wheel change the level. A player, GitHub issue #291, "Free
+	// cam, when on, should default to camera controls (swap the ctrl mouse wheel effect when active)"; before, on #286, the
+	// wheel alone changed the level as everywhere on the map; FREE off now keeps the camera, the wheel the map's levels.)
 	if (wheel)
 	{
-		if (!overMap || !(SDL_GetModState() & KMOD_CTRL)) return false;
+		if (!overMap) return false;
+		if (SDL_GetModState() & KMOD_CTRL)
+		{
+			if (wheelStep(event) < 0) _state->_map->getCamera()->up(); // (up: the level above, as the map's wheel)
+			else _state->_map->getCamera()->down();
+			return true;
+		}
 		isoZoomAt(mouseX, mouseY, wheelStep(event) < 0 ? 1.2 : 1.0 / 1.2); // (up: in)
 		_isoFreeWheelTick = SDL_GetTicks();
 		return true;
@@ -5456,6 +5482,31 @@ bool FirstPersonMode::isoShowsEffects() const
 bool FirstPersonMode::iso3DOn() const
 {
 	return !feedWanted() && !feedShown() && (getenv("OXC3D_ISO3D") || Options::fpsIso) && _isoMode == 1 && _isoView;
+}
+
+/// 3DIso: how many more of the battle's ticks a frame may run to catch up while the player's unit walks (see paceIsoWalk):
+/// the quickest walking speed (a step's phase a millisecond) at 25 frames a second.
+const int IsoWalkCatchUpTicks = 40;
+
+/**
+ * Each frame before the battle's think: with 3DIso shown, while the player's selected unit walks (and turns on the way)
+ * on the player's turn, not in a panic, the battle's timers may run several ticks in a frame to catch up with the clock
+ * (Timer's frame skipping, OXCE's "Frame skip" option, off by default). The game walks a step's phase a tick, at most a
+ * tick a frame: 3DIso drawing 30 frames a second walked every unit at a phase in 33 ms, whatever the
+ * Battlescape speed settings (a player, GitHub issue #291: "Movement speed of units in 3d iso seems less influenced by
+ * battlescape movement speed setting", "JUST for PLAYER DIRECTED movement (not panics)"). The player's own setting
+ * comes back as the walk ends, and with the map, the 3D view or the mode gone.
+ */
+void FirstPersonMode::paceIsoWalk()
+{
+	const BattleUnit *unit = _save ? _save->getSelectedUnit() : nullptr;
+	const bool walking = unit && iso3DOn() && !isActive() && _save->getSide() == FACTION_PLAYER && unit->getFaction() == FACTION_PLAYER
+		&& _state->_battleGame->getPanicHandled()
+		&& (unit->getStatus() == STATUS_WALKING || unit->getStatus() == STATUS_FLYING || unit->getStatus() == STATUS_TURNING);
+	// (every frame of the walk: each Timer made, anywhere, sets the shared count back to the player's option)
+	if (walking) Timer::maxFrameSkip = std::max(Options::maxFrameSkip, IsoWalkCatchUpTicks);
+	else if (_isoWalkCatchUp) Timer::maxFrameSkip = Options::maxFrameSkip;
+	_isoWalkCatchUp = walking;
 }
 
 /**

@@ -725,8 +725,8 @@ bool solidGroundBelow(const Mod *mod, const Tile *below)
 /**
  * Setting "Obliteration in UFO and TFTD": the damage type a hit goes by (see TileEngine::hitUnit). With the setting on,
  * where no loaded mod gives any weapon overkill of its own (the original games, and mods that leave it as they have it),
- * an explosion's, a laser's and plasma's damage types (TFTD's Gauss is the laser's, Sonic the plasma's) don't ignore
- * overkill, as XPiratez and The X-Com Files give theirs (their overkill is on 137 of XPiratez's 200 explosives, 52 of its
+ * an explosion's, a laser's and plasma's damage types (TFTD's Gauss is the laser's, Sonic the plasma's; with "Obliteration
+ * in every mod" a bullet's too, armour-piercing) don't ignore overkill, as XPiratez and The X-Com Files give theirs (their overkill is on 137 of XPiratez's 200 explosives, 52 of its
  * 69 plasma weapons, 19 of its 83 lasers; The X-Com Files': 54 of 94, 33 of 38, 40 of 50; seldom a bullet, a blade or
  * a stun): a unit they take below minus ClassicOverKill of its health (see overKillShare) dies leaving no corpse, as
  * the map burns it, and with "Obliteration" bursts in 3D. Only with OpenXcom3D's mod on.
@@ -746,7 +746,12 @@ const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *t
 	// plasma that have none; its armours' shares as it sets them, see overKillShare: the owner, GitHub issue #284.)
 	const bool modOwn = modHasOverkill(mod); // (also notes whether the original games' share holds here: see overKillShare)
 	if ((modOwn && !Options::fpsObliterationAllMods) || !type->IgnoreOverKill) return type;
-	if (type->ResistType != DT_HE && type->ResistType != DT_LASER && type->ResistType != DT_PLASMA) return type;
+	// (with "Obliteration in every mod" bullets too, armour-piercing: a rail gun's, a gauss gun's, a heavy cannon's shell; a
+	// player, GitHub issue #296: Final Mod Pack's heavy railgun "cannot, even when rolling upwards of 200 damage", where
+	// XPiratez's heavy gauss bursts a unit; the owner: "Add bullets only". The overkill share still takes a hit far below
+	// 0 health: a rifle's rarely gets there, a rail gun's does.)
+	const bool bullet = Options::fpsObliterationAllMods && type->ResistType == DT_AP;
+	if (type->ResistType != DT_HE && type->ResistType != DT_LASER && type->ResistType != DT_PLASMA && !bullet) return type;
 	scratch = *type;
 	scratch.IgnoreOverKill = false;
 	return &scratch;
@@ -1738,6 +1743,9 @@ void createOptions(std::vector<OptionInfo> &options)
 	// A line under the crosshair as wide as a shot strays to either side: with the game's own
 	// targeting, as far as a successful accuracy roll sends it at that range; in FPS style, the spread.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsAccuracyLine", &fpsAccuracyLine, false, "STR_FPS_ACCURACY_LINE", category));
+	// A ring round where an explosive aimed now goes off, as far as its blast reaches in the open, in the damage's colour, in 3D
+	// and 3DIso (a player, GitHub issue #293, NuCom's ring; the owner: a ring at the reach, on).
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsBlastRadius", &fpsBlastRadius, true, "STR_FPS_BLAST_RADIUS", category));
 	// The name of the unit under the crosshair (or the free cursor), as the game names it.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsUnitNames", &fpsUnitNames, true, "STR_FPS_UNIT_NAMES", category));
 	// How the stat bars read, on the map and in 3D (a player's report: a 300-HP unit's bar looked

@@ -896,6 +896,13 @@ private:
 	bool _burstConfirmed = false;                       // the held trigger's bursts after a confirmed one need no confirming
 	/// Shows the path the next throw or shot would take (or the marked target's), worked out as the game will.
 	void updateTrajectory(BattleUnit *unit, bool playerTurn);
+	/// Setting "Blast radius": does a throw or shot with this weapon in this mode set off a blast, and with which attack?
+	bool blastAttack(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, BattleActionAttack &attack) const;
+	/// Setting "Blast radius": where that blast goes off at the end of a path and how far it reaches in the open (see blastRingOf).
+	bool blastRingOf(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, const std::vector<Position> &path, Position &tile, float &radius, int &damage) const;
+	/// Setting "Blast radius" in 3DIso: its ring for the game's own aim at the map's cursor (see updateIsoView).
+	void updateIsoBlastRing();
+	std::vector<int> _isoBlastKey;                      // ...what it was last worked out for (empty: none shown)
 	/// The curve the game's own aim finds for a throw or an arcing shot at a tile, if any (its path, if asked for).
 	bool gameArcFound(BattleAction &shot, const Position &targetTile, std::vector<Position> *path);
 	/// The curve of an arcing shot forced at a tile (as with Ctrl held), if any (its path, if asked for).
@@ -1439,6 +1446,9 @@ private:
 		double startBack = 524288.0;                           // ... its eye that far back (nearer tilted flat: see FirstPersonView::isoBack)
 	} _isoFlight;
 	bool iso3DOn() const;
+	/// 3DIso: the battle's timers catch up while the player's unit walks (see paceIsoWalk); whether they were let to.
+	bool _isoWalkCatchUp = false;
+	void paceIsoWalk();
 	void startIsoFlight(BattleUnit *unit, bool to3D);
 	bool drawIsoFlight(Uint32 now); // a frame of it; false once it's over
 	void endIsoFlight(); // its state put back (the HUD's place, the ceiling, the view)
@@ -1672,6 +1682,10 @@ private:
 
 	enum FallKind { FALL_KILLED, FALL_UNCONSCIOUS, FALL_CONTROLLED, FALL_PANIC, FALL_BERSERK, FALL_ZOMBIE };
 	BattleUnit *_deathUnit = nullptr;      // the soldier who went down (null: none)
+	bool _deathBurst = false;              // ... killed by a burst (setting "Obliteration"): the feed held, then black (see BurstFreezeAfter)
+	Uint32 _cameraBurstAt = 0;             // when the soldier looked through burst (0: not): the feed held from shortly after, before the game has them dead
+	Text *_txtNoVideo = nullptr;           // the black feed's tag: NO VIDEO, green, up top
+	Uint8 _cardSignalColor = 0;            // the card's SIGNAL LOST colour (the interface's; its NO VIDEO is green)
 	Uint32 _deathStart = 0;                // when the view started showing it
 	double _deathEyeZ = 0.0;               // the eye height they fell from (a zombie gets up to about it again)
 	FallKind _fallKind = FALL_KILLED;      // what happened to them
@@ -1690,6 +1704,7 @@ private:
 	const BattleUnit *_deathFeedUnit = nullptr;  // the soldier whose fall plays on the card (null: none)
 	Uint32 _deathFeedStart = 0;                  // when they went down
 	FallKind _deathFeedKind = FALL_KILLED;       // killed or knocked out
+	bool _deathFeedBurst = false;                 // ... blown apart (setting "Obliteration"): the card's feed held, then black (see aimDeathFeed)
 	double _deathFeedEye[3] = {};                // the eye they fell from, in voxels...
 	double _deathFeedYaw = 0.0;                  // ...the way they looked...
 	double _deathFeedPitch = 0.0;                // ...and how far up or down

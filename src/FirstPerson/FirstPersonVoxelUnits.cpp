@@ -794,6 +794,12 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		const Uint8 barrels[2] = { 'b', (Uint8)look.barrels };
 		hashBytes(hash, barrels, 2);
 	}
+	// (the barrels on the turret's sides, by the unit table: only said of a unit hashed in, as above)
+	if (look.gunSides == 1)
+	{
+		const Uint8 sides[2] = { 'g', 1 };
+		hashBytes(hash, sides, 2);
+	}
 	// (a small turret, by the unit table: only said of a unit hashed in, as above)
 	if (look.smallTurret == 1)
 	{
@@ -923,6 +929,8 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		if (look.feminine == 1) job->traits |= 1048576;
 		// (a tail swept off to a side, by the unit table: see sweptTail in FirstPersonVoxelBodies.cpp)
 		if (look.tail == 2) job->traits |= 2097152;
+		// (a turret's barrels on its sides, as rocket racks, by the unit table: see findGun)
+		if (look.gunSides == 1) job->traits |= 4194304;
 		job->tankHull = tankHull;
 		job->tankTop = tankTop;
 		job->flatTop = flatTop / 100.0f;

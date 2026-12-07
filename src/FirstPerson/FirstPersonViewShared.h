@@ -447,6 +447,9 @@ const int WallPaintWhole = 255;
 /// DisplayFrameMatch of its shown face is in the frame's groups (the alien base's grey wall on a pedestal, not the
 /// cave's rock beside it, whose brown veins the panels' frames lack). None that close: the closest there is.
 const float DisplayFrameGroupShare = 0.05f, DisplayFrameMatch = 0.9f;
+/// Wall paint: a room is lined with displays when at least this many of its walls of one kind (west or north) facing into
+/// it are displays, and at least half of them (see FirstPersonView::findWallPaints: the alien base's ring of a hallway).
+const int RoomLinedLeast = 4;
 // Setting "Reflections": the units a mirror shows (window glass, still water, a UFO's metal): the nearest MirrorUnitsMost
 // within MirrorUnitReach voxels of the eye across the map, each MirrorUnitNumbers numbers and its eight pictures
 // (see FirstPersonView::mirrorUnits, and mirrorUnit in the shader).

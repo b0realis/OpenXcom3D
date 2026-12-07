@@ -64,6 +64,7 @@ struct Screen {
 struct State {
     Surface map, hud, warning, debug;
     Surface *_map=&map, *_warning=&warning, *_txtDebug=&debug;
+    bool _isMouseScrolling=false;
     std::vector<Surface*> _surfaces;
 };
 struct Game {
