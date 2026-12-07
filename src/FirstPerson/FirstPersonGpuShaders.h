@@ -2307,17 +2307,21 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 	}
 #ifdef METAL
 	// Setting "Metallic surfaces": a UFO's parts are metal (see MetalShine in FirstPersonViewShared.h). The sun glints
-	// on a face turned halfway between it and the eye (on the face as "Surface relief" tilts it, if that is on: the
-	// glint slides over panels and seams); a face looked along shows the sky's light; and the light of lamps, the
-	// flashlight and flares gleams on a face turned to the eye.
+	// on a face turned halfway between it and the eye; a face looked along shows the sky's light; and the light of
+	// lamps, the flashlight and flares gleams on a face turned to the eye. Polished: on the face as it stands, whatever
+	// "Surface relief" tilts it by; its relief dulls the shine and the mirror instead, the more the steeper (a player,
+	// GitHub issue #291: tilted by the relief, "every ufo wall looks like its been mangled with a sledge hammer ... if
+	// ufo walls are polished sheens, it should also be smooth ... instead of distortion of reflection angle, reliefs dull
+	// the reflection?"; see MetalReliefDull).
 	// (only the parts of the UFO's own data sets: not the ground under its outer wall, GitHub issue #291)
 	bool metal = uMetal != 0 && onUfo && ((ufoMarks >> uint(16 + clamp(hit.part, 0, 3))) & 1u) != 0u && !hit.emissive && !unseen && !hit.ghost && !onSea;
 	vec3 metalNormal = normal;
 	float metalFacing = 1.0; // (how squarely the face is turned to the eye)
+	float metalDull = 1.0;   // (how much of its shine and mirror the relief leaves)
 	if (metal)
 	{
 #ifdef RELIEF
-		metalNormal = normalize(normal + reliefTilt);
+		metalDull = 1.0 - min(MetalReliefDullMost, length(reliefTilt) * MetalReliefDull);
 #endif
 		vec3 toEye = -normalize(rayDirection);
 		metalFacing = max(0.0, dot(metalNormal, toEye));
@@ -2343,7 +2347,7 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 			flakeGlint += (lampLight + flare * 10.0) * pow(max(0.0, dot(flakeNormal, toEye)), MetalFlakeShine);
 			sheen += MetalFlake * flakeGlint;
 		}
-		shade -= sheen;
+		shade -= sheen * metalDull;
 	}
 #endif
 	float placeShade = shade - faceShading - distanceShade(hit.t) - waveShade - sunShadow - creaseShade;
@@ -2473,7 +2477,7 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 				// (off the metal's own face; more of it the more the face is looked along, as metal does)
 				mirrored = reflect(normalize(rayDirection), metalNormal);
 				float lookedAlong = 1.0 - metalFacing;
-				share = MetalMirror * (0.33 + 0.67 * lookedAlong * lookedAlong);
+				share = MetalMirror * (0.33 + 0.67 * lookedAlong * lookedAlong) * metalDull;
 			}
 			else
 #endif

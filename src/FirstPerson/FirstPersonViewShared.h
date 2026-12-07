@@ -175,6 +175,10 @@ const float ReliefSubtle = 0.5f, ReliefStrong = 1.0f;
 const float MetalShine = 14.0f, MetalSun = 3.5f, MetalRim = 2.0f, MetalLamp = 0.4f, MetalBrightest = 3.5f, MetalRoom = 0.5f, MetalMirror = 0.35f;
 const float MetalFlakeTilt = 0.35f, MetalFlake = 3.0f, MetalFlakeShine = 40.0f;
 const int MetalFlakeEvery = 5;
+/// With "Surface relief" the metal stays polished (its shine on the face as it stands) and its relief dulls it: a voxel
+/// whose drawing tilts its face by t (see ReliefSteepest in the shader) keeps 1 - MetalReliefDull t of its shine and
+/// mirror, MetalReliefDullMost lost at most.
+const float MetalReliefDull = 0.8f, MetalReliefDullMost = 0.6f;
 /// Tactical flares: how long they burn (seconds), how far their light reaches (voxels), and how
 /// many can burn at once.
 const float FlareLife = 60.0f, FlareReach = 150.0f;

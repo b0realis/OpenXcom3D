@@ -1876,10 +1876,10 @@ index 000000000..fc79b66a6
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..b18daeb0c
+index 000000000..678388850
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,689 @@
+@@ -0,0 +1,691 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2207,7 +2207,9 @@ index 000000000..b18daeb0c
 +  #           leave it)
 +  #   flat: how much of what stands above its widest level the body keeps, in hundredths, rounded off (35: the cone
 +  #           the eight drawings leave on a saucer, all made from the same height above it, becomes a low dome);
-+  #           flatUnder: the same for what hangs under its widest level; 100: as ever
++  #           flatUnder: the same for what hangs under its widest level; 100: as ever. A unit two tiles by two that
++  #           flies and isn't named with either is looked at: a saucer, round at its widest with a cone above it or under
++  #           it, is pressed as the Cyberdisc (flat: 50, flatUnder: 60); naming it with flat: 100 keeps it as drawn
 +  #   barrels: how many barrels a turret's or a tank's gun is made with (a turret: a unit two tiles by two that
 +  #           cannot move; a tank: one with a turret of its own). Not said, as its drawings show: one, or two where
 +  #           its frontal drawing has two muzzles side by side. 0: none, the turret as its eight drawings leave it
@@ -31869,10 +31871,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..0fc57d404
+index 000000000..47a67eb8d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,4696 @@
+@@ -0,0 +1,4698 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -32413,6 +32415,8 @@ index 000000000..0fc57d404
 +	number("MetalFlake", MetalFlake);
 +	number("MetalFlakeShine", MetalFlakeShine);
 +	whole("MetalFlakeEvery", MetalFlakeEvery);
++	number("MetalReliefDull", MetalReliefDull);
++	number("MetalReliefDullMost", MetalReliefDullMost);
 +	number("DarkOverflowFrom", DarkOverflowFrom);
 +	number("DarkOverflowTo", DarkOverflowTo);
 +	whole("DarkFadeSteps", FirstPersonView::DarkFadeSteps);
@@ -37173,10 +37177,10 @@ index 000000000..c0549df31
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..882ff04f0
+index 000000000..5cff25fda
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4263 @@
+@@ -0,0 +1,4267 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -39486,17 +39490,21 @@ index 000000000..882ff04f0
 +	}
 +#ifdef METAL
 +	// Setting "Metallic surfaces": a UFO's parts are metal (see MetalShine in FirstPersonViewShared.h). The sun glints
-+	// on a face turned halfway between it and the eye (on the face as "Surface relief" tilts it, if that is on: the
-+	// glint slides over panels and seams); a face looked along shows the sky's light; and the light of lamps, the
-+	// flashlight and flares gleams on a face turned to the eye.
++	// on a face turned halfway between it and the eye; a face looked along shows the sky's light; and the light of
++	// lamps, the flashlight and flares gleams on a face turned to the eye. Polished: on the face as it stands, whatever
++	// "Surface relief" tilts it by; its relief dulls the shine and the mirror instead, the more the steeper (a player,
++	// GitHub issue #291: tilted by the relief, "every ufo wall looks like its been mangled with a sledge hammer ... if
++	// ufo walls are polished sheens, it should also be smooth ... instead of distortion of reflection angle, reliefs dull
++	// the reflection?"; see MetalReliefDull).
 +	// (only the parts of the UFO's own data sets: not the ground under its outer wall, GitHub issue #291)
 +	bool metal = uMetal != 0 && onUfo && ((ufoMarks >> uint(16 + clamp(hit.part, 0, 3))) & 1u) != 0u && !hit.emissive && !unseen && !hit.ghost && !onSea;
 +	vec3 metalNormal = normal;
 +	float metalFacing = 1.0; // (how squarely the face is turned to the eye)
++	float metalDull = 1.0;   // (how much of its shine and mirror the relief leaves)
 +	if (metal)
 +	{
 +#ifdef RELIEF
-+		metalNormal = normalize(normal + reliefTilt);
++		metalDull = 1.0 - min(MetalReliefDullMost, length(reliefTilt) * MetalReliefDull);
 +#endif
 +		vec3 toEye = -normalize(rayDirection);
 +		metalFacing = max(0.0, dot(metalNormal, toEye));
@@ -39522,7 +39530,7 @@ index 000000000..882ff04f0
 +			flakeGlint += (lampLight + flare * 10.0) * pow(max(0.0, dot(flakeNormal, toEye)), MetalFlakeShine);
 +			sheen += MetalFlake * flakeGlint;
 +		}
-+		shade -= sheen;
++		shade -= sheen * metalDull;
 +	}
 +#endif
 +	float placeShade = shade - faceShading - distanceShade(hit.t) - waveShade - sunShadow - creaseShade;
@@ -39652,7 +39660,7 @@ index 000000000..882ff04f0
 +				// (off the metal's own face; more of it the more the face is looked along, as metal does)
 +				mirrored = reflect(normalize(rayDirection), metalNormal);
 +				float lookedAlong = 1.0 - metalFacing;
-+				share = MetalMirror * (0.33 + 0.67 * lookedAlong * lookedAlong);
++				share = MetalMirror * (0.33 + 0.67 * lookedAlong * lookedAlong) * metalDull;
 +			}
 +			else
 +#endif
@@ -88304,10 +88312,10 @@ index 000000000..5ee90296f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..7ea970b57
+index 000000000..a0dde113f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,846 @@
+@@ -0,0 +1,850 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -88485,6 +88493,10 @@ index 000000000..7ea970b57
 +const float MetalShine = 14.0f, MetalSun = 3.5f, MetalRim = 2.0f, MetalLamp = 0.4f, MetalBrightest = 3.5f, MetalRoom = 0.5f, MetalMirror = 0.35f;
 +const float MetalFlakeTilt = 0.35f, MetalFlake = 3.0f, MetalFlakeShine = 40.0f;
 +const int MetalFlakeEvery = 5;
++/// With "Surface relief" the metal stays polished (its shine on the face as it stands) and its relief dulls it: a voxel
++/// whose drawing tilts its face by t (see ReliefSteepest in the shader) keeps 1 - MetalReliefDull t of its shine and
++/// mirror, MetalReliefDullMost lost at most.
++const float MetalReliefDull = 0.8f, MetalReliefDullMost = 0.6f;
 +/// Tactical flares: how long they burn (seconds), how far their light reaches (voxels), and how
 +/// many can burn at once.
 +const float FlareLife = 60.0f, FlareReach = 150.0f;
@@ -108950,10 +108962,10 @@ index 000000000..9e90afa10
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelBodies.cpp b/src/FirstPerson/FirstPersonVoxelBodies.cpp
 new file mode 100644
-index 000000000..e87d9e611
+index 000000000..fafc441b2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelBodies.cpp
-@@ -0,0 +1,7120 @@
+@@ -0,0 +1,7185 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -110889,6 +110901,68 @@ index 000000000..e87d9e611
 +	};
 +	press(high, topmost - high, 1, top);
 +	press(low, low - lowest, -1, under);
++}
++
++/// A saucer the drawings leave a spinning top (see pressFlat), found by its shape for every unit two tiles by two that
++/// flies and isn't pressed by the unit table (a player, GitHub issue #291: Final Mod Pack's Obliterators and XPiratez's
++/// Hanabu "need their top and bottom rounded a little, like discs. Preferably, make it a body check in algorithms so it
++/// finds any other similar cases in other mods"): drawn alike from every side (see drawnAlike: SaucerAlike at least; the
++/// Obliterator 0.996, a hover tank 0.81, a hoverbike with its rider 0.32), its widest level round (its cells SaucerRoundLeast to SaucerRoundMost
++/// of the box round them: a disc's pi/4, an octagon's 0.83, a box's all), and the part above it, or under it, at least
++/// SaucerTall of its width high, narrowing as a cone does (at half that part's height under SaucerConeMid of the widest
++/// level's cells: a cone keeps a quarter there, a dome three quarters). That part is pressed as the Cyberdisc's is by
++/// name: above to SaucerTop, under to SaucerUnder.
++constexpr float SaucerAlike = 0.9f, SaucerRoundLeast = 0.68f, SaucerRoundMost = 0.88f, SaucerTall = 0.2f, SaucerConeMid = 0.5f, SaucerTop = 0.5f, SaucerUnder = 0.6f;
++/// How alike a unit's eight drawings are, all its parts together: row by row, the narrowest of the eight against the
++/// widest, over all the rows (1: the same from every side, as a saucer, round, is drawn).
++float drawnAlike(const PartFrames parts[PartCount])
++{
++	long long narrowest = 0, widest = 0;
++	for (int row = 0; row < FrameSize; ++row)
++	{
++		int least = FrameSize, most = 0;
++		for (int direction = 0; direction < 8; ++direction)
++		{
++			int width = 0;
++			for (int column = 0; column < FrameSize; ++column)
++			{
++				bool drawn = false;
++				for (int p = 0; p < PartCount && !drawn; ++p) drawn = parts[p].any && parts[p].at(direction, column, row);
++				width += drawn;
++			}
++			least = std::min(least, width);
++			most = std::max(most, width);
++		}
++		narrowest += least;
++		widest += most;
++	}
++	return widest > 0 ? (float)narrowest / widest : 0.0f;
++}
++void saucerCones(const std::vector<Uint8> &cells, float &top, float &under)
++{
++	std::vector<int> area(GridUp, 0);
++	for (int across = 0; across < GridAcross; ++across)
++		for (int along = 0; along < GridAlong; ++along)
++			for (int up = 0; up < GridUp; ++up) area[up] += cells[cellIndex(across, along, up)] != 0;
++	const int widest = (int)(std::max_element(area.begin(), area.end()) - area.begin());
++	if (area[widest] == 0) return;
++	int high = widest, low = widest, topmost = widest, lowest = widest;
++	while (high + 1 < GridUp && area[high + 1] >= area[widest] * WidestBand) ++high;
++	while (low > 0 && area[low - 1] >= area[widest] * WidestBand) --low;
++	for (int up = 0; up < GridUp; ++up) if (area[up] > 0) { topmost = std::max(topmost, up); lowest = std::min(lowest, up); }
++	int left = GridAcross, right = -1, back = GridAlong, front = -1;
++	for (int across = 0; across < GridAcross; ++across)
++		for (int along = 0; along < GridAlong; ++along)
++		{
++			if (!cells[cellIndex(across, along, widest)]) continue;
++			left = std::min(left, across); right = std::max(right, across);
++			back = std::min(back, along); front = std::max(front, along);
++		}
++	const float box = (float)(right - left + 1) * (front - back + 1), width = (float)std::max(right - left + 1, front - back + 1);
++	const float round = area[widest] / box;
++	if (round < SaucerRoundLeast || round > SaucerRoundMost) return;
++	if (topmost - high >= SaucerTall * width && area[high + (topmost - high) / 2] < SaucerConeMid * area[widest]) top = std::min(top, SaucerTop);
++	if (low - lowest >= SaucerTall * width && area[low - (low - lowest) / 2] < SaucerConeMid * area[widest]) under = std::min(under, SaucerUnder);
 +}
 +
 +/// A long body (a beast on four legs: a dog, a cat, a rat, a pig) is one a mod's rules name a beast (the unit table,
@@ -115362,8 +115436,11 @@ index 000000000..e87d9e611
 +			for (int row = 0; parts[p].any && row < shoulders; ++row) if (!runs(parts[p], Front, row).empty()) shoulders = row;
 +		if (shoulders < FrameSize) headBottom = (float)(FloorY - shoulders);
 +	}
-+	// (pressed flatter, the unit table's "flat:" for the units it names: see pressFlat)
-+	if (routine.flatTop < 1.0f || routine.flatUnder < 1.0f) pressFlat(owner, routine.flatTop, routine.flatUnder);
++	// (pressed flatter, the unit table's "flat:" for the units it names: see pressFlat; else a saucer found by its shape,
++	// a unit two tiles by two that flies: see saucerCones)
++	float flatTop = routine.flatTop, flatUnder = routine.flatUnder;
++	if (routine.big && (routine.traits & 67108864) && !(routine.traits & 33554432) && drawnAlike(parts) >= SaucerAlike) saucerCones(owner, flatTop, flatUnder);
++	if (flatTop < 1.0f || flatUnder < 1.0f) pressFlat(owner, flatTop, flatUnder);
 +	// The standard humanoid (see standardBody): a person, a unit the table names so, that walks on two legs, made from
 +	// its drawings so far, is made again as a humanoid is built: its trunk, a neck, a head, round limbs, feet. Not one
 +	// drawn leaning (its drawings are no standing body's: what the cut left of it is doubtful enough), nor a thin
@@ -116904,10 +116981,10 @@ index 000000000..2b8e58cc7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.cpp b/src/FirstPerson/FirstPersonVoxelUnits.cpp
 new file mode 100644
-index 000000000..31e9f39c9
+index 000000000..bb36c8579
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.cpp
-@@ -0,0 +1,1525 @@
+@@ -0,0 +1,1536 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -117829,6 +117906,13 @@ index 000000000..31e9f39c9
 +		const Uint8 wreck[2] = { 'W', 1 };
 +		hashBytes(hash, wreck, 2);
 +	}
++	// (a big unit that flies, which may be a saucer pressed flatter (see saucerCones), and whether the table presses it
++	// itself, even "flat: 100": the same)
++	if (routine->big && unit->getMovementType() == MT_FLY)
++	{
++		const Uint8 flies[3] = { 'Y', 1, (Uint8)(look.flatTop != -1 || look.flatUnder != -1) };
++		hashBytes(hash, flies, 3);
++	}
 +	// (a smooth back, by the unit table: only said of a unit hashed in, as above)
 +	if (look.smoothBack == 1)
 +	{
@@ -117904,6 +117988,10 @@ index 000000000..31e9f39c9
 +		if (look.piecesDropped == 1) job->traits |= 8388608;
 +		// (a big unit's wreck as tall as its picture stands, as before 1.18, by the unit table: see makeFalls there)
 +		if (look.wreckTall == 1) job->traits |= 16777216;
++		// (pressed flatter by the unit table, or not, even "flat: 100"; and a unit that flies: a saucer found by its shape
++		// is pressed only so, see saucerCones there)
++		if (look.flatTop != -1 || look.flatUnder != -1) job->traits |= 33554432;
++		if (unit->getMovementType() == MT_FLY) job->traits |= 67108864;
 +		job->tankHull = tankHull;
 +		job->tankTop = tankTop;
 +		job->flatTop = flatTop / 100.0f;

@@ -325,7 +325,9 @@ firstPerson:
   #           leave it)
   #   flat: how much of what stands above its widest level the body keeps, in hundredths, rounded off (35: the cone
   #           the eight drawings leave on a saucer, all made from the same height above it, becomes a low dome);
-  #           flatUnder: the same for what hangs under its widest level; 100: as ever
+  #           flatUnder: the same for what hangs under its widest level; 100: as ever. A unit two tiles by two that
+  #           flies and isn't named with either is looked at: a saucer, round at its widest with a cone above it or under
+  #           it, is pressed as the Cyberdisc (flat: 50, flatUnder: 60); naming it with flat: 100 keeps it as drawn
   #   barrels: how many barrels a turret's or a tank's gun is made with (a turret: a unit two tiles by two that
   #           cannot move; a tank: one with a turret of its own). Not said, as its drawings show: one, or two where
   #           its frontal drawing has two muzzles side by side. 0: none, the turret as its eight drawings leave it

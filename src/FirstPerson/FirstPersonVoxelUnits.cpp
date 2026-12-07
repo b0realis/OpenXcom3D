@@ -919,6 +919,13 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		const Uint8 wreck[2] = { 'W', 1 };
 		hashBytes(hash, wreck, 2);
 	}
+	// (a big unit that flies, which may be a saucer pressed flatter (see saucerCones), and whether the table presses it
+	// itself, even "flat: 100": the same)
+	if (routine->big && unit->getMovementType() == MT_FLY)
+	{
+		const Uint8 flies[3] = { 'Y', 1, (Uint8)(look.flatTop != -1 || look.flatUnder != -1) };
+		hashBytes(hash, flies, 3);
+	}
 	// (a smooth back, by the unit table: only said of a unit hashed in, as above)
 	if (look.smoothBack == 1)
 	{
@@ -994,6 +1001,10 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		if (look.piecesDropped == 1) job->traits |= 8388608;
 		// (a big unit's wreck as tall as its picture stands, as before 1.18, by the unit table: see makeFalls there)
 		if (look.wreckTall == 1) job->traits |= 16777216;
+		// (pressed flatter by the unit table, or not, even "flat: 100"; and a unit that flies: a saucer found by its shape
+		// is pressed only so, see saucerCones there)
+		if (look.flatTop != -1 || look.flatUnder != -1) job->traits |= 33554432;
+		if (unit->getMovementType() == MT_FLY) job->traits |= 67108864;
 		job->tankHull = tankHull;
 		job->tankTop = tankTop;
 		job->flatTop = flatTop / 100.0f;

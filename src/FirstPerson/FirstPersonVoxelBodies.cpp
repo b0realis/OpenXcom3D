@@ -1935,6 +1935,68 @@ void pressFlat(std::vector<Uint8> &cells, float top, float under)
 	press(low, low - lowest, -1, under);
 }
 
+/// A saucer the drawings leave a spinning top (see pressFlat), found by its shape for every unit two tiles by two that
+/// flies and isn't pressed by the unit table (a player, GitHub issue #291: Final Mod Pack's Obliterators and XPiratez's
+/// Hanabu "need their top and bottom rounded a little, like discs. Preferably, make it a body check in algorithms so it
+/// finds any other similar cases in other mods"): drawn alike from every side (see drawnAlike: SaucerAlike at least; the
+/// Obliterator 0.996, a hover tank 0.81, a hoverbike with its rider 0.32), its widest level round (its cells SaucerRoundLeast to SaucerRoundMost
+/// of the box round them: a disc's pi/4, an octagon's 0.83, a box's all), and the part above it, or under it, at least
+/// SaucerTall of its width high, narrowing as a cone does (at half that part's height under SaucerConeMid of the widest
+/// level's cells: a cone keeps a quarter there, a dome three quarters). That part is pressed as the Cyberdisc's is by
+/// name: above to SaucerTop, under to SaucerUnder.
+constexpr float SaucerAlike = 0.9f, SaucerRoundLeast = 0.68f, SaucerRoundMost = 0.88f, SaucerTall = 0.2f, SaucerConeMid = 0.5f, SaucerTop = 0.5f, SaucerUnder = 0.6f;
+/// How alike a unit's eight drawings are, all its parts together: row by row, the narrowest of the eight against the
+/// widest, over all the rows (1: the same from every side, as a saucer, round, is drawn).
+float drawnAlike(const PartFrames parts[PartCount])
+{
+	long long narrowest = 0, widest = 0;
+	for (int row = 0; row < FrameSize; ++row)
+	{
+		int least = FrameSize, most = 0;
+		for (int direction = 0; direction < 8; ++direction)
+		{
+			int width = 0;
+			for (int column = 0; column < FrameSize; ++column)
+			{
+				bool drawn = false;
+				for (int p = 0; p < PartCount && !drawn; ++p) drawn = parts[p].any && parts[p].at(direction, column, row);
+				width += drawn;
+			}
+			least = std::min(least, width);
+			most = std::max(most, width);
+		}
+		narrowest += least;
+		widest += most;
+	}
+	return widest > 0 ? (float)narrowest / widest : 0.0f;
+}
+void saucerCones(const std::vector<Uint8> &cells, float &top, float &under)
+{
+	std::vector<int> area(GridUp, 0);
+	for (int across = 0; across < GridAcross; ++across)
+		for (int along = 0; along < GridAlong; ++along)
+			for (int up = 0; up < GridUp; ++up) area[up] += cells[cellIndex(across, along, up)] != 0;
+	const int widest = (int)(std::max_element(area.begin(), area.end()) - area.begin());
+	if (area[widest] == 0) return;
+	int high = widest, low = widest, topmost = widest, lowest = widest;
+	while (high + 1 < GridUp && area[high + 1] >= area[widest] * WidestBand) ++high;
+	while (low > 0 && area[low - 1] >= area[widest] * WidestBand) --low;
+	for (int up = 0; up < GridUp; ++up) if (area[up] > 0) { topmost = std::max(topmost, up); lowest = std::min(lowest, up); }
+	int left = GridAcross, right = -1, back = GridAlong, front = -1;
+	for (int across = 0; across < GridAcross; ++across)
+		for (int along = 0; along < GridAlong; ++along)
+		{
+			if (!cells[cellIndex(across, along, widest)]) continue;
+			left = std::min(left, across); right = std::max(right, across);
+			back = std::min(back, along); front = std::max(front, along);
+		}
+	const float box = (float)(right - left + 1) * (front - back + 1), width = (float)std::max(right - left + 1, front - back + 1);
+	const float round = area[widest] / box;
+	if (round < SaucerRoundLeast || round > SaucerRoundMost) return;
+	if (topmost - high >= SaucerTall * width && area[high + (topmost - high) / 2] < SaucerConeMid * area[widest]) top = std::min(top, SaucerTop);
+	if (low - lowest >= SaucerTall * width && area[low - (low - lowest) / 2] < SaucerConeMid * area[widest]) under = std::min(under, SaucerUnder);
+}
+
 /// A long body (a beast on four legs: a dog, a cat, a rat, a pig) is one a mod's rules name a beast (the unit table,
 /// see Routine), and no other: a unit that isn't named there is made as ever (the owner: a fix for one kind of unit
 /// mustn't "break other voxel units that are good allready like sectoid, snakeman, mutton"). A named one whose side
@@ -6406,8 +6468,11 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 			for (int row = 0; parts[p].any && row < shoulders; ++row) if (!runs(parts[p], Front, row).empty()) shoulders = row;
 		if (shoulders < FrameSize) headBottom = (float)(FloorY - shoulders);
 	}
-	// (pressed flatter, the unit table's "flat:" for the units it names: see pressFlat)
-	if (routine.flatTop < 1.0f || routine.flatUnder < 1.0f) pressFlat(owner, routine.flatTop, routine.flatUnder);
+	// (pressed flatter, the unit table's "flat:" for the units it names: see pressFlat; else a saucer found by its shape,
+	// a unit two tiles by two that flies: see saucerCones)
+	float flatTop = routine.flatTop, flatUnder = routine.flatUnder;
+	if (routine.big && (routine.traits & 67108864) && !(routine.traits & 33554432) && drawnAlike(parts) >= SaucerAlike) saucerCones(owner, flatTop, flatUnder);
+	if (flatTop < 1.0f || flatUnder < 1.0f) pressFlat(owner, flatTop, flatUnder);
 	// The standard humanoid (see standardBody): a person, a unit the table names so, that walks on two legs, made from
 	// its drawings so far, is made again as a humanoid is built: its trunk, a neck, a head, round limbs, feet. Not one
 	// drawn leaning (its drawings are no standing body's: what the cut left of it is doubtful enough), nor a thin
