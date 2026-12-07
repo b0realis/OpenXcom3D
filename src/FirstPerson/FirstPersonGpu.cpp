@@ -1012,6 +1012,21 @@ struct FirstPersonGpu::State
 	void noteSunTile(size_t tile, const Frame &frame);
 	bool updateSunMap(const Frame &frame);
 	bool buildSunProgram();
+	// 3DIso's kept shading (see ISO_KEPT in the shader and keepIsoShading): each pixel's shares of the sun's shadow and of
+	// the creases, in two pictures by turns (the last frame's read, this one's drawn), and what the last was drawn with.
+	struct IsoKept
+	{
+		bool fits = false;                // 3DIso's program has it (the card has room for a sixth picture to draw and a seventeenth texture)
+		Gl::UInt textures[2] = { 0, 0 }, framebuffer = 0;
+		int width = 0, height = 0;        // the rays' grid
+		int latest = -1;                  // which of the two the last 3DIso frame drew (-1: none to take from)
+		float centre[3] = {}, axes[3][3] = {}, halfPlane[2] = {}, span = 0.0f, sun[3] = {}; // the camera (its middle may slide) and the sun
+		int ortho = 0, view[3] = {}, size[3] = {};
+		bool shadows = false, soft = false, creases = false;
+		std::vector<Uint32> tiles;        // the tiles' shapes (see keepIsoShading)
+		int shift[2] = { 0, 0 };          // this frame's pixel + shift: the same place in the last one's
+	} isoKept;
+	void keepIsoShading(const Frame &rays, int columns, int rows);
 
 	void threadLoop();
 	void run(const std::function<void()> &work);
@@ -1366,7 +1381,8 @@ bool FirstPersonGpu::State::build(Program &built, bool results, int extras)
 	struct Made { int weight; ~Made() { progressMade(weight); } } made{ (extras & 256) ? IsoRaysWeight : RaysWeight }; // (built or not: done)
 	const std::string raySource = shaderHead() + (results ? "#define RESULTS\n" : "") + ((extras & 1) ? "#define COLORED_LIGHTS\n" : "")
 		+ ((extras & 2) ? "#define REFLECTIONS\n" : "") + ((extras & 4) ? "#define LATER_RAYS\n" : "") + ((extras & 8) ? "#define LIGHT_SHAFTS\n" : "") + ((extras & 16) ? "#define RELIEF\n" : "")
-		+ ((extras & 32) ? "#define MIRROR_FLAGS\n" : "") + ((extras & 256) ? "#define ISO_RESULTS\n" : "") + ((extras & 64) ? "#define MIRROR_PASS\n" : "") + ((extras & 128) ? "#define METAL\n" : "") + HeaderSource + shaderConstants() + WalkSource + ShadeSource;
+		+ ((extras & 32) ? "#define MIRROR_FLAGS\n" : "") + ((extras & 256) ? "#define ISO_RESULTS\n" : "") + ((extras & 512) ? "#define ISO_KEPT\n" : "") + ((extras & 64) ? "#define MIRROR_PASS\n" : "")
+		+ ((extras & 128) ? "#define METAL\n" : "") + HeaderSource + shaderConstants() + WalkSource + ShadeSource;
 	const std::string vertexSource = shaderHead() + VertexSource;
 	const char *sources[2] = { vertexSource.c_str(), raySource.c_str() };
 	const Gl::Enum kinds[2] = { Gl::VERTEX_SHADER, Gl::FRAGMENT_SHADER };
@@ -1413,6 +1429,8 @@ bool FirstPersonGpu::State::build(Program &built, bool results, int extras)
 	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uMirrorFlags"), BufferCount + 1);
 	// (3DIso's sun map, on a unit of its own always: a 2D sampler left on unit 0, a buffer's, fails every draw)
 	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uSunMap"), BufferCount + 4);
+	// (3DIso's kept shading, the last frame's: on the next unit, which no other picture shares with the rays)
+	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uIsoKept"), BufferCount + 5);
 	return true;
 }
 
@@ -1430,7 +1448,24 @@ FirstPersonGpu::State::Program *FirstPersonGpu::State::programFor(const Frame &f
 		if (!isoResultsProgram.id && !isoResultsBroken)
 		{
 			const auto buildFrom = std::chrono::steady_clock::now();
-			if (!build(isoResultsProgram, true, 256))
+			// (with its kept shading where the card has room for it, see keepIsoShading: a sixth picture to draw into, and a
+			// seventeenth texture to read, one more than some cards have, a Mac's; OXC3D_ISO3D_NOKEEP: without, to compare)
+			static const bool noKeep = getenv("OXC3D_ISO3D_NOKEEP") && *getenv("OXC3D_ISO3D_NOKEEP");
+			Gl::Int drawBuffers = 0, attachments = 0, units = 0;
+			Gl::GetIntegerv(Gl::MAX_DRAW_BUFFERS, &drawBuffers);
+			Gl::GetIntegerv(Gl::MAX_COLOR_ATTACHMENTS, &attachments);
+			Gl::GetIntegerv(Gl::MAX_TEXTURE_IMAGE_UNITS, &units);
+			isoKept.fits = !noKeep && drawBuffers >= 6 && attachments >= 6 && units >= 17 && build(isoResultsProgram, true, 256 | 512);
+			if (!isoKept.fits && isoResultsProgram.id)
+			{
+				Gl::DeleteProgram(isoResultsProgram.id); // (built without it next)
+				isoResultsProgram = Program();
+			}
+			if (isoKept.fits)
+			{
+				Log(LOG_INFO) << "OpenXcom3D GPU: 3DIso keeps its shadows and creases from frame to frame";
+			}
+			if (!isoKept.fits && !build(isoResultsProgram, true, 256))
 			{
 				Log(LOG_WARNING) << "OpenXcom3D GPU: no 3DIso program on this card";
 				isoResultsBroken = true;
@@ -2403,10 +2438,20 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 	// (With "VR foveation" the rays' own pictures are a set aside, with holes; the frame's are filled from them after.
 	// A foveated frame is never scaled: see `scaled`.)
 	const bool foveated = foveaNow;
+	// (3DIso's kept shading, see keepIsoShading: the last frame's made ready to take from, this frame's drawn as a sixth picture)
+	const bool keeping = resultsKind == 2 && isoKept.fits && program == &isoResultsProgram && !foveated;
+	if (keeping) keepIsoShading(rays, rayColumnsCast, rayRowsCast);
 	if (!setTargets(rayColumnsCast, rayRowsCast, resultsKind, foveated ? FoveaLayer : 0))
 	{
 		Log(LOG_WARNING) << "OpenXcom3D GPU: this card can't draw into the pictures the rays need";
 		return false;
+	}
+	const int keptDrawn = isoKept.latest == 0 ? 1 : 0;
+	if (keeping)
+	{
+		Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0 + 5, Gl::TEXTURE_2D, isoKept.textures[keptDrawn], 0);
+		const Gl::Enum drawn[6] = { Gl::COLOR_ATTACHMENT0, Gl::COLOR_ATTACHMENT0 + 1, Gl::COLOR_ATTACHMENT0 + 2, Gl::COLOR_ATTACHMENT0 + 3, Gl::COLOR_ATTACHMENT0 + 4, Gl::COLOR_ATTACHMENT0 + 5 };
+		Gl::DrawBuffers(6, drawn);
 	}
 	if (timing)
 	{
@@ -2441,6 +2486,14 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 			Log(LOG_INFO) << "OpenXcom3D GPU: this card won't mark the pixels that want a mirror: \"Reflections\" in one go";
 		}
 		drawOver(marked || resultsKind ? 5 : 4);
+		if (keeping)
+		{
+			// (the rays' framebuffer as setTargets left it; what was drawn is the one to take from next)
+			Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0 + 5, Gl::TEXTURE_2D, 0, 0);
+			const Gl::Enum drawn[5] = { Gl::COLOR_ATTACHMENT0, Gl::COLOR_ATTACHMENT0 + 1, Gl::COLOR_ATTACHMENT0 + 2, Gl::COLOR_ATTACHMENT0 + 3, Gl::COLOR_ATTACHMENT0 + 4 };
+			Gl::DrawBuffers(5, drawn);
+			isoKept.latest = keptDrawn;
+		}
 		if (marked)
 		{
 			// The second go: the pixels the first marked, by the program with the mirrors in it, into the four pictures
@@ -3071,6 +3124,156 @@ bool FirstPersonGpu::State::updateSunMap(const Frame &frame)
 			<< millisecondsSince(madeFrom) << " ms";
 	}
 	return sunReady = true;
+}
+
+/**
+ * 3DIso's kept shading (see ISO_KEPT in the shader), before its frame's rays: the shares of the sun's shadow and of the
+ * creases the last frame found are handed to the program to take where its pixel showed the same place, the camera the
+ * same but for its middle, slid a whole number of the rays' pixels (3DIso scrolls so: see FirstPersonView::setIsoCamera),
+ * and the sun and the settings the same; where tiles changed shape since (a door, an animated part's frame, a wall
+ * blown away), cleared first over every pixel whose shadow or creases they can reach. A picture standing still, or
+ * scrolled, then casts the rays at the sun and looks up the creases only where it shows something new.
+ * @param rays The frame as the rays' program has it.
+ * @param columns, rows The rays' grid.
+ */
+void FirstPersonGpu::State::keepIsoShading(const Frame &rays, int columns, int rows)
+{
+	IsoKept &kept = isoKept;
+	if (!kept.textures[0])
+	{
+		Gl::GenTextures(2, kept.textures);
+		Gl::GenFramebuffers(1, &kept.framebuffer);
+	}
+	if (kept.width != columns || kept.height != rows)
+	{
+		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
+		for (int which = 0; which < 2; ++which)
+		{
+			Gl::BindTexture(Gl::TEXTURE_2D, kept.textures[which]);
+			Gl::TexImage2D(Gl::TEXTURE_2D, 0, (Gl::Int)Gl::RG32UI, columns, rows, 0, Gl::RG_INTEGER, Gl::UNSIGNED_INT, nullptr);
+			Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, (Gl::Int)Gl::NEAREST);
+			Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, (Gl::Int)Gl::NEAREST);
+		}
+		kept.width = columns;
+		kept.height = rows;
+		kept.latest = -1;
+	}
+	// The tiles whose shapes changed since the last 3DIso frame (what the walk and the creases read of a tile: its parts, box,
+	// mask, swinging doors and flags; not its light, smoke and the rest, which change all the time). Too many: drawn whole.
+	const size_t MostChanged = 64, ShapeNumbers = 6;
+	const size_t tileCount = (size_t)rays.size[0] * rays.size[1] * rays.size[2];
+	const bool sameMap = kept.tiles.size() == tileCount * ShapeNumbers && std::equal(rays.size, rays.size + 3, kept.size);
+	if (!sameMap) kept.tiles.assign(tileCount * ShapeNumbers, 0);
+	std::vector<size_t> changed;
+	bool tooMany = !sameMap;
+	for (size_t tile = 0; tile < tileCount; ++tile)
+	{
+		const Uint32 *now = &tileUints[tile * TileUints];
+		const Uint32 shape[ShapeNumbers] = { now[0], now[1], now[2], now[3], now[5], rays.tileFlags[tile] };
+		Uint32 *was = &kept.tiles[tile * ShapeNumbers];
+		if (std::memcmp(was, shape, sizeof(shape)) != 0)
+		{
+			if (changed.size() < MostChanged) changed.push_back(tile);
+			else tooMany = true;
+			std::copy(shape, shape + ShapeNumbers, was);
+		}
+	}
+	// The camera: the same but for its middle, which may have slid (parallel rays, or the far eye's of a turned 3DIso); and
+	// how far, in the rays' pixels.
+	const float *sun = rays.colors->sunDir;
+	const float halfPlane[2] = { rays.halfPlaneWidth, rays.halfPlaneHeight };
+	const int view[3] = { rays.width, rays.height, rays.pixelSize };
+	auto same = [](const float *one, const float *other, int count) { return std::equal(one, one + count, other); };
+	bool take = kept.latest >= 0 && !tooMany && rays.swingCount == 0 && tileCount < 0x1FFFFF && (rays.ortho == 1 || (rays.ortho == 2 && rays.orthoSpan > 100000.0f))
+		&& kept.ortho == rays.ortho && kept.span == rays.orthoSpan && same(kept.axes[0], rays.forward, 3) && same(kept.axes[1], rays.right, 3)
+		&& same(kept.axes[2], rays.up, 3) && same(kept.halfPlane, halfPlane, 2) && std::equal(view, view + 3, kept.view) && same(kept.sun, sun, 3)
+		&& kept.shadows == rays.shadows && kept.soft == rays.softShadows && kept.creases == rays.ambientOcclusion;
+	const double columnStep = 2.0 * rays.pixelSize * rays.halfPlaneWidth * rays.orthoSpan / rays.width; // (voxels in true proportions)
+	const double rowStep = 2.0 * rays.pixelSize * rays.halfPlaneHeight * rays.orthoSpan / rays.height;
+	auto along = [](const double *point, const float *axis) { return point[0] * axis[0] + point[1] * axis[1] + point[2] * axis[2]; };
+	if (take)
+	{
+		const double moved[3] = { (double)rays.orthoCentre[0] - kept.centre[0], (double)rays.orthoCentre[1] - kept.centre[1], ((double)rays.orthoCentre[2] - kept.centre[2]) * ZScale };
+		const double across = along(moved, rays.right) / columnStep, down = -along(moved, rays.up) / rowStep;
+		kept.shift[0] = (int)std::lround(across);
+		kept.shift[1] = (int)std::lround(down);
+		take = std::abs(across - kept.shift[0]) < 0.02 && std::abs(down - kept.shift[1]) < 0.02 && std::abs(kept.shift[0]) < columns && std::abs(kept.shift[1]) < rows;
+	}
+	if (take && !changed.empty())
+	{
+		// Each changed tile's reach: its box, widened by how far round a point the creases look and a shadow's ray starts off
+		// its face; and that box down the sun's light as far as a point's ray at the sun may meet it from (to the map's floor;
+		// the soft shadows' rays reach 260 voxels, fanned out over the sun's disc, SunDiscRadius). Pixels whose place lies
+		// in it, in this frame's picture, are cleared in the last's.
+		const double Margin = 10.0, DiscSpread = 0.04 * 260.0 + 1.0;
+		const double middle[2] = { rays.width / (2.0 * rays.pixelSize) - 0.5, rays.height / (2.0 * rays.pixelSize) - 0.5 };
+		Gl::BindFramebuffer(Gl::FRAMEBUFFER, kept.framebuffer);
+		Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0, Gl::TEXTURE_2D, kept.textures[kept.latest], 0);
+		const Gl::Enum drawn = Gl::COLOR_ATTACHMENT0;
+		Gl::DrawBuffers(1, &drawn);
+		Gl::Enable(Gl::SCISSOR_TEST);
+		const Gl::UInt none[4] = { 0, 0, 0, 0 };
+		for (const size_t tile : changed)
+		{
+			const int at[3] = { (int)(tile % rays.size[0]), (int)((tile / rays.size[0]) % rays.size[1]), (int)(tile / ((size_t)rays.size[0] * rays.size[1])) };
+			const double low[3] = { at[0] * 16.0 - Margin, at[1] * 16.0 - Margin, at[2] * 24.0 - Margin };
+			const double high[3] = { at[0] * 16.0 + 16.0 + Margin, at[1] * 16.0 + 16.0 + Margin, at[2] * 24.0 + 24.0 + Margin };
+			double reach = 0.0;
+			if (rays.shadows && sun[2] > 1e-3f)
+			{
+				reach = (high[2] + 2.0) / sun[2];
+				if (rays.softShadows) reach = std::min(reach, 260.0);
+			}
+			double box[4] = { 1e30, 1e30, -1e30, -1e30 };
+			for (int end = 0; end < (reach > 0.0 ? 2 : 1); ++end)
+			{
+				const double spread = end && rays.softShadows ? DiscSpread : 0.0;
+				for (int corner = 0; corner < 8; ++corner)
+				{
+					double point[3];
+					for (int axis = 0; axis < 3; ++axis)
+					{
+						point[axis] = ((corner >> axis) & 1 ? high[axis] + spread : low[axis] - spread) - (end ? sun[axis] * reach : 0.0) - rays.orthoCentre[axis];
+					}
+					point[2] *= ZScale;
+					const double column = along(point, rays.right) / columnStep + middle[0], row = -along(point, rays.up) / rowStep + middle[1];
+					box[0] = std::min(box[0], column);
+					box[1] = std::min(box[1], row);
+					box[2] = std::max(box[2], column);
+					box[3] = std::max(box[3], row);
+				}
+			}
+			// (in the last frame's picture, a pixel or two over)
+			const int x0 = std::max(0, (int)std::floor(box[0]) - 2 + kept.shift[0]), y0 = std::max(0, (int)std::floor(box[1]) - 2 + kept.shift[1]);
+			const int x1 = std::min(columns - 1, (int)std::ceil(box[2]) + 2 + kept.shift[0]), y1 = std::min(rows - 1, (int)std::ceil(box[3]) + 2 + kept.shift[1]);
+			if (x0 > x1 || y0 > y1) continue;
+			Gl::Scissor(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+			Gl::ClearBufferuiv(Gl::COLOR, 0, none);
+		}
+		Gl::Disable(Gl::SCISSOR_TEST);
+		Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0, Gl::TEXTURE_2D, 0, 0);
+	}
+	// What this frame is drawn with, for the next.
+	std::copy(rays.orthoCentre, rays.orthoCentre + 3, kept.centre);
+	std::copy(rays.forward, rays.forward + 3, kept.axes[0]);
+	std::copy(rays.right, rays.right + 3, kept.axes[1]);
+	std::copy(rays.up, rays.up + 3, kept.axes[2]);
+	std::copy(halfPlane, halfPlane + 2, kept.halfPlane);
+	std::copy(sun, sun + 3, kept.sun);
+	std::copy(view, view + 3, kept.view);
+	std::copy(rays.size, rays.size + 3, kept.size);
+	kept.span = rays.orthoSpan;
+	kept.ortho = rays.ortho;
+	kept.shadows = rays.shadows;
+	kept.soft = rays.softShadows;
+	kept.creases = rays.ambientOcclusion;
+	// The program: the last frame's to take from, or none.
+	Gl::UseProgram(program->id);
+	Gl::Uniform1i(location("uIsoKeptOn"), take ? 1 : 0);
+	Gl::Uniform2i(location("uIsoKeptShift"), kept.shift[0], kept.shift[1]);
+	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 5);
+	Gl::BindTexture(Gl::TEXTURE_2D, take ? kept.textures[kept.latest] : 0);
+	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount); // (as every binding here leaves it)
 }
 
 Gl::UInt FirstPersonGpu::State::compileFragment(const std::string &source, const char *what)

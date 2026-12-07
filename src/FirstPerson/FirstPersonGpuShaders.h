@@ -147,6 +147,20 @@ layout(location = 4) out uint outIsoResult;
 layout(location = 4) out uvec4 outResult; // FirstPersonGpu::RayResult (the check against the CPU's rays only)
 #endif
 #endif
+#ifdef ISO_KEPT
+// 3DIso's kept shading (see FirstPersonGpu.cpp, keepIsoShading): what the sun's shadow and the creases came to on each
+// pixel, kept from one frame to the next. A pixel takes the last frame's where that frame's pixel uIsoKeptShift on
+// showed the same place on the same face (the picture slid a whole number of pixels); where the terrain changed near
+// it, the CPU cleared them first. The rays at the sun and the creases' look-ups are most of a 3DIso frame's work.
+// (the tile + 1, 0: nothing kept | where on the face, in quarters each way, << 21 | the face << 25 | the soft shadow's turn of
+// its rays (the dither's step, see shadeHit) << 28; the voxel x | y << 4 | z << 8 | 1 << 13 the shadow kept | its share in
+// quarters << 14 | 1 << 17 the crease kept | its share in 16383rds << 18)
+layout(location = 5) out uvec2 outIsoKept;
+uniform usampler2D uIsoKept;   // the last frame's
+uniform int uIsoKeptOn;        // 0: nothing taken from it (a frame drawn whole)
+uniform ivec2 uIsoKeptShift;
+uvec2 isoKept;                 // this pixel's, as it goes out
+#endif
 // Setting "Reflections" in two goes (see FirstPersonGpu.cpp, castRays): the program with the mirrors' rays in it is slow
 // for every pixel, whether it has a mirror or not (a street with a few windows in sight, 1280 x 800: 14.2 ms a frame
 // against 5.2 without). So the first go is the program without them, which also marks the pixels that want a mirror's
@@ -2176,6 +2190,33 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 #endif
 	}
 	vec3 surfacePoint = rayOrigin + rayDirection * hit.t + normal * 1.5;
+#ifdef ISO_KEPT
+	// (3DIso: this place's shadow and crease as the last frame found them, where its pixel showed the same place; see uIsoKept.
+	// Not a voxel the ray started in, cut by the level shown: what it shows of it moves with the cut.)
+	float keptBlocked = -1.0, keptCrease = -1.0;
+	if (hit.axis >= 0 && hitTile < 0x1FFFFF)
+	{
+		ivec3 voxel = clamp(hit.voxel, ivec3(0), ivec3(15, 15, 23));
+		ivec3 tileAt = ivec3(hitTile % uSize.x, (hitTile / uSize.x) % uSize.y, hitTile / tilesPerLevel);
+		vec3 within = clamp(rayOrigin + rayDirection * hit.t - vec3(tileAt * CellVoxels + voxel), 0.0, 0.999) * 4.0;
+		uint quarters = hit.axis == 0 ? uint(within.y) | uint(within.z) << 2 : hit.axis == 1 ? uint(within.x) | uint(within.z) << 2 : uint(within.x) | uint(within.y) << 2;
+		uint turnStep = uint(((pixelY + 3 + uDitherShift.y) & 3) * 4 + ((pixelX + 1 + uDitherShift.x) & 3)); // (as the sun's rays below)
+		isoKept = uvec2((uint(hitTile) + 1u) | quarters << 21 | uint(faceIndex) << 25 | turnStep << 28, uint(voxel.x) | uint(voxel.y) << 4 | uint(voxel.z) << 8);
+		ivec2 from = ivec2(gl_FragCoord.xy) + uIsoKeptShift;
+		if (uIsoKeptOn != 0 && all(greaterThanEqual(from, ivec2(0))) && all(lessThan(from, textureSize(uIsoKept, 0))))
+		{
+			uvec2 was = texelFetch(uIsoKept, from, 0).xy;
+			if ((was.x & 0x0FFFFFFFu) == (isoKept.x & 0x0FFFFFFFu) && (was.y & 0x1FFFu) == isoKept.y)
+			{
+				// (the shadow only where its rays were turned the same: the dither's pattern jumps when the level shown changes)
+				if ((was.y & (1u << 13)) != 0u && was.x == isoKept.x) keptBlocked = float((was.y >> 14) & 7u) * 0.25;
+				else was.y &= ~(15u << 13);
+				if ((was.y & (1u << 17)) != 0u) keptCrease = float(was.y >> 18) / 16383.0;
+				isoKept.y = was.y;
+			}
+		}
+	}
+#endif
 #ifdef ISO_RESULTS
 	// (3DIso's coloured light: the colour unshaded and where it's lit, as the CPU keeps them, see FirstPersonView::ShadeDetail)
 	isoRawColor = baseColor;
@@ -2228,6 +2269,9 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 			vec3 along = cross(uSunDir, across);
 			float turn = dither(pixelX + 1, pixelY + 3) * 1.5707963;
 			float blocked = 0.0;
+#ifdef ISO_KEPT
+			if (keptBlocked >= 0.0) { blocked = keptBlocked; sunRays = 0; } // (as the last frame found it here)
+#endif
 #ifdef ISO_RESULTS
 			int sunSays = sunRays == 1 ? sunMapSays(surfacePoint, normal) : 0; // (surely in the sun or its shadow: no ray)
 			if (sunSays != 0) sunRays = 0;
@@ -2249,6 +2293,9 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 					break;
 				}
 			}
+#ifdef ISO_KEPT
+			if (isoKept.x != 0u) isoKept.y = (isoKept.y & ~(15u << 13)) | 1u << 13 | uint(blocked * 4.0 + 0.5) << 14;
+#endif
 			faceShading = mix(mix(openFaceShading, roofedFaceShading, roofed), roofedFaceShading, blocked);
 			sunShadowShare = daylight * blocked * (1.0 - roofed);
 			sunShadow = RoofShade * sunShadowShare;
@@ -2307,7 +2354,19 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 	float creaseShade = 0.0;
 	if (uAmbientOcclusion != 0 && !hit.emissive && !onSea && hit.t < CreaseFadeTo)
 	{
-		creaseShade = CreaseShades * crease(rayOrigin + rayDirection * hit.t + normal * 0.5, normal) * (1.0 - smoothStep(CreaseFadeFrom, CreaseFadeTo, hit.t));
+#ifdef ISO_KEPT
+		// (in 16383rds, kept or not: a frame that finds it and one that takes it show the same)
+		float closed = keptCrease;
+		if (closed < 0.0)
+		{
+			uint share = uint(clamp(crease(rayOrigin + rayDirection * hit.t + normal * 0.5, normal), 0.0, 1.0) * 16383.0 + 0.5);
+			closed = float(share) / 16383.0;
+			if (isoKept.x != 0u) isoKept.y = (isoKept.y & 0x1FFFFu) | 1u << 17 | share << 18;
+		}
+#else
+		float closed = crease(rayOrigin + rayDirection * hit.t + normal * 0.5, normal);
+#endif
+		creaseShade = CreaseShades * closed * (1.0 - smoothStep(CreaseFadeFrom, CreaseFadeTo, hit.t));
 		shade += creaseShade;
 	}
 #ifdef METAL
@@ -3195,8 +3254,14 @@ void main()
 	}
 #endif
 	vec3 rayFullColor;
+#ifdef ISO_KEPT
+	isoKept = uvec2(0u);
+#endif
 	shadeRay(rayOffset, true, outColor, outDepth, outGlow, rayFullColor);
 	outTrue = vec4(rayFullColor / 255.0, float(outGlow) / 255.0);
+#ifdef ISO_KEPT
+	outIsoKept = isoKept;
+#endif
 #ifdef MIRROR_FLAGS
 	outFlags = mirrorWanted ? 1u : 0u;
 #endif
