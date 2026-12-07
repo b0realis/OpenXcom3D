@@ -1684,6 +1684,9 @@ private:
 	BattleUnit *_deathUnit = nullptr;      // the soldier who went down (null: none)
 	bool _deathBurst = false;              // ... killed by a burst (setting "Obliteration"): the feed held, then black (see BurstFreezeAfter)
 	Uint32 _cameraBurstAt = 0;             // when the soldier looked through burst (0: not): the feed held from shortly after, before the game has them dead
+	bool _burstBeforeQuick = false;        // ... and with "Quick deaths", the held picture stays in the view a while before it goes on (see deathCam)
+	const BattleUnit *_cardBurstUnit = nullptr; // a soldier who burst while the camera card showed them (null: none): its picture held, then black
+	Uint32 _cardBurstAt = 0;               // ... when (see updateSoldierCard)
 	Text *_txtNoVideo = nullptr;           // the black feed's tag: NO VIDEO, green, up top
 	Uint8 _cardSignalColor = 0;            // the card's SIGNAL LOST colour (the interface's; its NO VIDEO is green)
 	Uint32 _deathStart = 0;                // when the view started showing it

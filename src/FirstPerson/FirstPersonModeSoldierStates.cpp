@@ -209,6 +209,18 @@ void FirstPersonMode::checkHurt(BattleUnit *unit, Uint32 now)
 	// A unit under our mind control: the purple haze at the edges (see controlHaze).
 	_view->setControlHaze(controlHaze(unit, now));
 
+	// Blown apart (setting "Obliteration", see BurstFreezeAfter): the helmet camera's last picture is held as it saw the
+	// world, with no red, no blood and no pulse over it (GitHub issue #291: "seeing their last moments in a frozen frame").
+	if (_cameraBurstAt && unit == _trackedUnit)
+	{
+		_view->clearHurt();
+		_view->setVignette(0.0f);
+		if (!_afterFallStart) _view->setTint(0.0f);
+		_hurtStart = 0;
+		_lastHealth = unit->getHealth();
+		return;
+	}
+
 	// A soldier we weren't watching: just note their health, to notice the next loss.
 	if (unit != _healthWatchedUnit)
 	{
@@ -417,10 +429,17 @@ bool FirstPersonMode::deathCam(Uint32 now, double elapsedSeconds)
 
 		// Setting "Quick deaths": killed or knocked out, with someone left to look through: their
 		// fall plays on their helmet camera card while the view goes on to the next soldier at once.
+		// (blown apart: the picture held still in the view for the rest of BurstFrozenTime first, then on; see below)
 		if (FirstPersonMode::quickDeaths(_state) && anyoneLeft && (_fallKind == FALL_KILLED || _fallKind == FALL_UNCONSCIOUS))
 		{
-			quickHandOver(unit, now);
-			return false;
+			if (!_deathBurst || !_cameraBurstAt || now - _cameraBurstAt >= BurstFreezeAfter + BurstFrozenTime)
+			{
+				quickHandOver(unit, now);
+				return false;
+			}
+			_burstBeforeQuick = true;
+			_view->setFeedCut(FirstPersonView::FeedFrozen);
+			return true;
 		}
 
 		// The banner: what happened, and under it whose camera this is (or ALL SOLDIERS LOST).
@@ -456,6 +475,15 @@ bool FirstPersonMode::deathCam(Uint32 now, double elapsedSeconds)
 		return false;
 	}
 
+	// Blown apart with "Quick deaths" before the held picture had its time (see above): held on, then the view goes on.
+	if (_burstBeforeQuick)
+	{
+		if (now - _cameraBurstAt < BurstFreezeAfter + BurstFrozenTime) return true;
+		_burstBeforeQuick = false;
+		quickHandOver(_deathUnit, now);
+		return false;
+	}
+
 	// Killed, then turned into a zombie: the game turns them a moment after they fall, so switch
 	// to the zombie's show if that comes within 1.2 seconds.
 	if (_fallKind == FALL_KILLED && _deathUnit->getAlreadyRespawned() && now - _deathStart < 1200)
@@ -482,6 +510,7 @@ bool FirstPersonMode::deathCam(Uint32 now, double elapsedSeconds)
 		_view->setFeedCut(FirstPersonView::FeedLive); // (after a burst: the next soldier's view comes in out of the static)
 		_deathBurst = false;
 		_cameraBurstAt = 0;
+		_burstBeforeQuick = false;
 		_txtNoVideo->setVisible(false);
 		_txtBanner->setVisible(false);
 		for (Text *glow : _bannerGlow) glow->setVisible(false);

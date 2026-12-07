@@ -4520,6 +4520,12 @@ void FirstPersonMode::unitObliterated(BattlescapeState *state, BattleUnit *unit,
 	const bool effects = mode->isActive() || isoEffects;
 	// The soldier looked through: their helmet camera goes with them, from the burst on (see BurstFreezeAfter and deathCam).
 	if (mode->isActive() && unit == mode->_trackedUnit) mode->_cameraBurstAt = SDL_GetTicks();
+	// ... and a camera card showing them (a popped-up camera in the aliens' turn, say) holds its picture the same way.
+	if (mode->_preview && mode->_preview->getVisible() && mode->_preview->getCameraUnit() == unit)
+	{
+		mode->_cardBurstUnit = unit;
+		mode->_cardBurstAt = SDL_GetTicks();
+	}
 	// Both views remember the removal, so changing camera cannot bring the falling unit back.
 	mode->_view->hideObliterated(unit);
 	if (mode->_isoView) mode->_isoView->hideObliterated(unit);

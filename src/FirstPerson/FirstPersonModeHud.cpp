@@ -1613,9 +1613,15 @@ void FirstPersonMode::updateSoldierCard()
 	// for a dead camera, and both only with the preview option for a hovered card (a popped-up
 	// camera always shows its picture: "Aliens' turn cameras" is its own setting).
 	const bool preview = unit && (Options::fpsSoldierPreview || poppedUp);
+	// A soldier who burst while the card showed their camera (setting "Obliteration", see BurstFreezeAfter and
+	// unitObliterated): the picture runs on a moment, then is held still while the game plays the blast out and for the rest
+	// of BurstFrozenTime, then the feed is gone. (Another soldier's picture drawn on the card ends it: the held one is gone.)
+	if (unit != _cardBurstUnit && preview && (live || deathFeed)) _cardBurstUnit = nullptr;
+	const Uint32 sinceCardBurst = SDL_GetTicks() - _cardBurstAt;
+	const bool cardHeld = unit && unit == _cardBurstUnit && !deathFeed && (live || sinceCardBurst < BurstFreezeAfter + BurstFrozenTime);
 	// (a burst soldier's card, its feed gone black (setting "Obliteration", see aimDeathFeed), and ever after: NO VIDEO over the
 	// black, no static: a camera blown apart has none)
-	const bool burstCamera = unit && !live && !deathFeed && _view->wasObliterated(unit);
+	const bool burstCamera = unit && !live && !deathFeed && !cardHeld && _view->wasObliterated(unit);
 	const bool feedGone = (deathFeed && _deathFeedBurst && _preview->feedCut() == FirstPersonView::FeedBlack) || burstCamera;
 	const std::string signalText = _state->tr(feedGone ? "STR_FPS_NO_VIDEO" : "STR_FPS_SIGNAL_LOST");
 	if (_cardSignal->getText() != signalText)
@@ -1627,8 +1633,8 @@ void FirstPersonMode::updateSoldierCard()
 	}
 	for (const auto &part : _cardParts)
 	{
-		part.surface->setVisible(unit && (part.surface != _preview || (preview && (live || deathFeed)))
-			&& (part.surface != _cardSignal || (preview && ((!live && !deathFeed) || feedGone))));
+		part.surface->setVisible(unit && (part.surface != _preview || (preview && (live || deathFeed || cardHeld)))
+			&& (part.surface != _cardSignal || (preview && ((!live && !deathFeed && !cardHeld) || feedGone))));
 	}
 	if (!unit)
 	{
@@ -1699,7 +1705,7 @@ void FirstPersonMode::updateSoldierCard()
 		// A camera blown apart with its soldier: black (see feedGone above).
 		_card->drawRect(4, 36, PreviewW, PreviewH, nearestColor(_state->getPalette(), 0, 0, 0));
 	}
-	else if (preview && !live && !deathFeed)
+	else if (preview && !live && !deathFeed && !cardHeld)
 	{
 		// Static on the dead camera: every pixel a random grey, new every frame (a linear
 		// congruential generator, its top bits picking one of four greys).
@@ -1733,7 +1739,11 @@ void FirstPersonMode::updateSoldierCard()
 	setGodModeStatColors(_state->getPalette(), _cardNumbers, _cardBars, 4, _statColors, _statBorders,
 		(isActive() || iso3DOn()) && invincible(_state, unit));
 
-	if (preview && live)
+	if (preview && cardHeld && sinceCardBurst >= BurstFreezeAfter)
+	{
+		_preview->setFeedCut(FirstPersonView::FeedFrozen); // (its last picture held)
+	}
+	else if (preview && live)
 	{
 		aimHelmetCamera(_preview, unit, poppedUp ? _alertLookAt : nullptr);
 	}

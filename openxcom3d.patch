@@ -48864,10 +48864,10 @@ index 000000000..a4df1e5a1
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..d13f28487
+index 000000000..4a925463a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1867 @@
+@@ -0,0 +1,1870 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -50554,6 +50554,9 @@ index 000000000..d13f28487
 +	BattleUnit *_deathUnit = nullptr;      // the soldier who went down (null: none)
 +	bool _deathBurst = false;              // ... killed by a burst (setting "Obliteration"): the feed held, then black (see BurstFreezeAfter)
 +	Uint32 _cameraBurstAt = 0;             // when the soldier looked through burst (0: not): the feed held from shortly after, before the game has them dead
++	bool _burstBeforeQuick = false;        // ... and with "Quick deaths", the held picture stays in the view a while before it goes on (see deathCam)
++	const BattleUnit *_cardBurstUnit = nullptr; // a soldier who burst while the camera card showed them (null: none): its picture held, then black
++	Uint32 _cardBurstAt = 0;               // ... when (see updateSoldierCard)
 +	Text *_txtNoVideo = nullptr;           // the black feed's tag: NO VIDEO, green, up top
 +	Uint8 _cardSignalColor = 0;            // the card's SIGNAL LOST colour (the interface's; its NO VIDEO is green)
 +	Uint32 _deathStart = 0;                // when the view started showing it
@@ -54680,10 +54683,10 @@ index 000000000..cf68ebf82
 +}
 diff --git a/src/FirstPerson/FirstPersonModeHud.cpp b/src/FirstPerson/FirstPersonModeHud.cpp
 new file mode 100644
-index 000000000..6fe43eb59
+index 000000000..a3350b2aa
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeHud.cpp
-@@ -0,0 +1,3047 @@
+@@ -0,0 +1,3057 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -56299,9 +56302,15 @@ index 000000000..6fe43eb59
 +	// for a dead camera, and both only with the preview option for a hovered card (a popped-up
 +	// camera always shows its picture: "Aliens' turn cameras" is its own setting).
 +	const bool preview = unit && (Options::fpsSoldierPreview || poppedUp);
++	// A soldier who burst while the card showed their camera (setting "Obliteration", see BurstFreezeAfter and
++	// unitObliterated): the picture runs on a moment, then is held still while the game plays the blast out and for the rest
++	// of BurstFrozenTime, then the feed is gone. (Another soldier's picture drawn on the card ends it: the held one is gone.)
++	if (unit != _cardBurstUnit && preview && (live || deathFeed)) _cardBurstUnit = nullptr;
++	const Uint32 sinceCardBurst = SDL_GetTicks() - _cardBurstAt;
++	const bool cardHeld = unit && unit == _cardBurstUnit && !deathFeed && (live || sinceCardBurst < BurstFreezeAfter + BurstFrozenTime);
 +	// (a burst soldier's card, its feed gone black (setting "Obliteration", see aimDeathFeed), and ever after: NO VIDEO over the
 +	// black, no static: a camera blown apart has none)
-+	const bool burstCamera = unit && !live && !deathFeed && _view->wasObliterated(unit);
++	const bool burstCamera = unit && !live && !deathFeed && !cardHeld && _view->wasObliterated(unit);
 +	const bool feedGone = (deathFeed && _deathFeedBurst && _preview->feedCut() == FirstPersonView::FeedBlack) || burstCamera;
 +	const std::string signalText = _state->tr(feedGone ? "STR_FPS_NO_VIDEO" : "STR_FPS_SIGNAL_LOST");
 +	if (_cardSignal->getText() != signalText)
@@ -56313,8 +56322,8 @@ index 000000000..6fe43eb59
 +	}
 +	for (const auto &part : _cardParts)
 +	{
-+		part.surface->setVisible(unit && (part.surface != _preview || (preview && (live || deathFeed)))
-+			&& (part.surface != _cardSignal || (preview && ((!live && !deathFeed) || feedGone))));
++		part.surface->setVisible(unit && (part.surface != _preview || (preview && (live || deathFeed || cardHeld)))
++			&& (part.surface != _cardSignal || (preview && ((!live && !deathFeed && !cardHeld) || feedGone))));
 +	}
 +	if (!unit)
 +	{
@@ -56385,7 +56394,7 @@ index 000000000..6fe43eb59
 +		// A camera blown apart with its soldier: black (see feedGone above).
 +		_card->drawRect(4, 36, PreviewW, PreviewH, nearestColor(_state->getPalette(), 0, 0, 0));
 +	}
-+	else if (preview && !live && !deathFeed)
++	else if (preview && !live && !deathFeed && !cardHeld)
 +	{
 +		// Static on the dead camera: every pixel a random grey, new every frame (a linear
 +		// congruential generator, its top bits picking one of four greys).
@@ -56419,7 +56428,11 @@ index 000000000..6fe43eb59
 +	setGodModeStatColors(_state->getPalette(), _cardNumbers, _cardBars, 4, _statColors, _statBorders,
 +		(isActive() || iso3DOn()) && invincible(_state, unit));
 +
-+	if (preview && live)
++	if (preview && cardHeld && sinceCardBurst >= BurstFreezeAfter)
++	{
++		_preview->setFeedCut(FirstPersonView::FeedFrozen); // (its last picture held)
++	}
++	else if (preview && live)
 +	{
 +		aimHelmetCamera(_preview, unit, poppedUp ? _alertLookAt : nullptr);
 +	}
@@ -60658,10 +60671,10 @@ index 000000000..6060a0c36
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShared.h b/src/FirstPerson/FirstPersonModeShared.h
 new file mode 100644
-index 000000000..250472fe8
+index 000000000..5b59de318
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShared.h
-@@ -0,0 +1,590 @@
+@@ -0,0 +1,592 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -61115,8 +61128,10 @@ index 000000000..250472fe8
 +/// A soldier looked through bursting (setting "Obliteration"; a player, GitHub issue #294): their helmet camera goes with
 +/// them. Its picture runs on BurstFreezeAfter (about two frames), is held still for BurstFrozenTime, then the feed is black
 +/// with NO VIDEO for the rest of the show (a camera blown apart has no static: "it sends like 2 more frames ..., freezes
-+/// on last frame, then signal is lost"). The card's fall (setting "Quick deaths") goes the same way.
-+const Uint32 BurstFreezeAfter = 60, BurstFrozenTime = 500;
++/// on last frame, then signal is lost"). The card's fall (setting "Quick deaths") goes the same way, and so does a camera
++/// card that showed the soldier as they burst. BurstFrozenTime from GitHub issue #291 (the player: "freeze longer on last
++/// frame, so you get maybe 600 ms seeing their last moments in a frozen frame ... before cutting to no video").
++const Uint32 BurstFreezeAfter = 60, BurstFrozenTime = 600;
 +/// ... the black feed's NO VIDEO tag: green, as a video feed's on-screen tags (red, green, blue).
 +const int NoVideoGreen[3] = { 90, 255, 90 };
 +/// Setting "Quick deaths": the soldier looked through going down plays on their helmet camera card (for AlertTime)
@@ -61254,10 +61269,10 @@ index 000000000..250472fe8
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..f892e185e
+index 000000000..aff6e69aa
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6054 @@
+@@ -0,0 +1,6060 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -65780,6 +65795,12 @@ index 000000000..f892e185e
 +	const bool effects = mode->isActive() || isoEffects;
 +	// The soldier looked through: their helmet camera goes with them, from the burst on (see BurstFreezeAfter and deathCam).
 +	if (mode->isActive() && unit == mode->_trackedUnit) mode->_cameraBurstAt = SDL_GetTicks();
++	// ... and a camera card showing them (a popped-up camera in the aliens' turn, say) holds its picture the same way.
++	if (mode->_preview && mode->_preview->getVisible() && mode->_preview->getCameraUnit() == unit)
++	{
++		mode->_cardBurstUnit = unit;
++		mode->_cardBurstAt = SDL_GetTicks();
++	}
 +	// Both views remember the removal, so changing camera cannot bring the falling unit back.
 +	mode->_view->hideObliterated(unit);
 +	if (mode->_isoView) mode->_isoView->hideObliterated(unit);
@@ -67314,10 +67335,10 @@ index 000000000..f892e185e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeSoldierStates.cpp b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
 new file mode 100644
-index 000000000..135ceb557
+index 000000000..32035fdb2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
-@@ -0,0 +1,1206 @@
+@@ -0,0 +1,1235 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -67529,6 +67550,18 @@ index 000000000..135ceb557
 +	// A unit under our mind control: the purple haze at the edges (see controlHaze).
 +	_view->setControlHaze(controlHaze(unit, now));
 +
++	// Blown apart (setting "Obliteration", see BurstFreezeAfter): the helmet camera's last picture is held as it saw the
++	// world, with no red, no blood and no pulse over it (GitHub issue #291: "seeing their last moments in a frozen frame").
++	if (_cameraBurstAt && unit == _trackedUnit)
++	{
++		_view->clearHurt();
++		_view->setVignette(0.0f);
++		if (!_afterFallStart) _view->setTint(0.0f);
++		_hurtStart = 0;
++		_lastHealth = unit->getHealth();
++		return;
++	}
++
 +	// A soldier we weren't watching: just note their health, to notice the next loss.
 +	if (unit != _healthWatchedUnit)
 +	{
@@ -67737,10 +67770,17 @@ index 000000000..135ceb557
 +
 +		// Setting "Quick deaths": killed or knocked out, with someone left to look through: their
 +		// fall plays on their helmet camera card while the view goes on to the next soldier at once.
++		// (blown apart: the picture held still in the view for the rest of BurstFrozenTime first, then on; see below)
 +		if (FirstPersonMode::quickDeaths(_state) && anyoneLeft && (_fallKind == FALL_KILLED || _fallKind == FALL_UNCONSCIOUS))
 +		{
-+			quickHandOver(unit, now);
-+			return false;
++			if (!_deathBurst || !_cameraBurstAt || now - _cameraBurstAt >= BurstFreezeAfter + BurstFrozenTime)
++			{
++				quickHandOver(unit, now);
++				return false;
++			}
++			_burstBeforeQuick = true;
++			_view->setFeedCut(FirstPersonView::FeedFrozen);
++			return true;
 +		}
 +
 +		// The banner: what happened, and under it whose camera this is (or ALL SOLDIERS LOST).
@@ -67776,6 +67816,15 @@ index 000000000..135ceb557
 +		return false;
 +	}
 +
++	// Blown apart with "Quick deaths" before the held picture had its time (see above): held on, then the view goes on.
++	if (_burstBeforeQuick)
++	{
++		if (now - _cameraBurstAt < BurstFreezeAfter + BurstFrozenTime) return true;
++		_burstBeforeQuick = false;
++		quickHandOver(_deathUnit, now);
++		return false;
++	}
++
 +	// Killed, then turned into a zombie: the game turns them a moment after they fall, so switch
 +	// to the zombie's show if that comes within 1.2 seconds.
 +	if (_fallKind == FALL_KILLED && _deathUnit->getAlreadyRespawned() && now - _deathStart < 1200)
@@ -67802,6 +67851,7 @@ index 000000000..135ceb557
 +		_view->setFeedCut(FirstPersonView::FeedLive); // (after a burst: the next soldier's view comes in out of the static)
 +		_deathBurst = false;
 +		_cameraBurstAt = 0;
++		_burstBeforeQuick = false;
 +		_txtNoVideo->setVisible(false);
 +		_txtBanner->setVisible(false);
 +		for (Text *glow : _bannerGlow) glow->setVisible(false);
