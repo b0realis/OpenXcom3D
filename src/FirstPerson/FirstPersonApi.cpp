@@ -582,6 +582,7 @@ const struct { const char *id; HiddenAs as; } HiddenSettings[] = {
 	{ "fpsSeeThroughCorpses", HIDDEN_FOLDED },  // into "See-through": Off, Crops, All (the owner's call: one row for both)
 	{ "fpsFlightCostOverride", HIDDEN_FOLDED }, // into "Flight cost per level": Rules, 0 to 24
 	{ "fpsDamageOverkill", HIDDEN_FOLDED },     // into "Damage numbers": Off, On, Overkill (GitHub issue #262)
+	{ "fpsBlastBubble", HIDDEN_FOLDED },        // into "Blast radius": Off, Ring, Bubble (GitHub issue #291)
 	{ "FPS", HIDDEN_ELSEWHERE },                // the game's frame rate limit (its own General tab)
 	// ("fpsCounter", the game's frame counter (F7): listed again under the graphics card's section, the owner's word)
 	{ "fpsVrMode", HIDDEN_DESKTOP },            // VR: the Meta Quest's (a desktop has no headset; VR mode Off)
@@ -1746,6 +1747,9 @@ void createOptions(std::vector<OptionInfo> &options)
 	// A ring round where an explosive aimed now goes off, as far as its blast reaches in the open, in the damage's colour, in 3D
 	// and 3DIso (a player, GitHub issue #293, NuCom's ring; the owner: a ring at the reach, on).
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsBlastRadius", &fpsBlastRadius, true, "STR_FPS_BLAST_RADIUS", category));
+	// ... as a bubble of the reach instead, its rim and where it meets what is there bright (a player, GitHub issue #291, a
+	// game's shield bubbles; the owner: a choice, Off, Ring or Bubble): the row "Blast radius" sets it (see foldedChoice).
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsBlastBubble", &fpsBlastBubble, false, "STR_FPS_BLAST_BUBBLE", category));
 	// The name of the unit under the crosshair (or the free cursor), as the game names it.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsUnitNames", &fpsUnitNames, true, "STR_FPS_UNIT_NAMES", category));
 	// How the stat bars read, on the map and in 3D (a player's report: a 300-HP unit's bar looked

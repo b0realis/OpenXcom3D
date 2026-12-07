@@ -139,6 +139,7 @@ const char *const shadowNames[] = { "STR_FPS_SHADOWS_OFF", "STR_FPS_SHADOWS_ON",
 const char *const seeThroughNames[] = { "STR_FPS_SEE_THROUGH_OFF", "STR_FPS_SEE_THROUGH_CROPS_CHOICE", "STR_FPS_SEE_THROUGH_ALL" };
 const char *const flightCostNames[] = { "STR_FPS_FLIGHT_COST_RULES" }; // (then the time units, 0 to 24)
 const char *const damageNumberNames[] = { "STR_FPS_DAMAGE_NUMBERS_OFF", "STR_FPS_DAMAGE_NUMBERS_ON", "STR_FPS_DAMAGE_NUMBERS_OVERKILL" };
+const char *const blastNames[] = { "STR_FPS_BLAST_RADIUS_OFF", "STR_FPS_BLAST_RADIUS_RING", "STR_FPS_BLAST_RADIUS_BUBBLE" };
 
 /// The highest flight cost a level, in time units.
 const int FlightCostMax = 24;
@@ -182,6 +183,11 @@ int foldedChoice(const std::string &id, int &choices)
 	{
 		choices = 3;
 		return !fpsDamageNumbers ? 0 : fpsDamageOverkill ? 2 : 1;
+	}
+	if (id == "fpsBlastRadius") // Off, a ring on the floor, a bubble of the reach ("fpsBlastBubble": GitHub issue #291)
+	{
+		choices = 3;
+		return !fpsBlastRadius ? 0 : fpsBlastBubble ? 2 : 1;
 	}
 	if (id == "fpsFlightCost") // the game's rules, or a cost for all ("Flight cost overrides rules"): 0 to 24 time units
 	{
@@ -238,6 +244,11 @@ void setFoldedChoice(const std::string &id, int choice)
 		fpsDamageNumbers = choice > 0;
 		if (choice > 0) fpsDamageOverkill = choice == 2;
 	}
+	else if (id == "fpsBlastRadius")
+	{
+		fpsBlastRadius = choice > 0;
+		if (choice > 0) fpsBlastBubble = choice == 2;
+	}
 	else if (id == "fpsFlightCost")
 	{
 		fpsFlightCostOverride = choice > 0;
@@ -255,6 +266,7 @@ std::vector<std::string> foldedInto(const std::string &id)
 	if (id == "fpsSeeThroughCrops") return { "fpsSeeThroughCorpses" };
 	if (id == "fpsFlightCost") return { "fpsFlightCostOverride" };
 	if (id == "fpsDamageNumbers") return { "fpsDamageOverkill" };
+	if (id == "fpsBlastRadius") return { "fpsBlastBubble" };
 	return {};
 }
 
@@ -559,7 +571,7 @@ std::string OptionsFirstPersonState::valueText(const OptionInfo &option) const
 	{
 		if (option.id() == "fpsFlightCost") return choice == 0 ? std::string(tr(flightCostNames[0])) : std::to_string(choice - 1);
 		const char *const *names = option.id() == "fpsTacticalMap" ? tacticalMapNames : option.id() == "fpsCrosshairInfo" ? shotInfoNames
-			: option.id() == "fpsAlienTurn3D" ? alienTurnNames : option.id() == "fpsShadows" ? shadowNames : option.id() == "fpsDamageNumbers" ? damageNumberNames : seeThroughNames;
+			: option.id() == "fpsAlienTurn3D" ? alienTurnNames : option.id() == "fpsShadows" ? shadowNames : option.id() == "fpsDamageNumbers" ? damageNumberNames : option.id() == "fpsBlastRadius" ? blastNames : seeThroughNames;
 		return std::string(tr(names[choice]));
 	}
 	switch (option.type())

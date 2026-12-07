@@ -2247,6 +2247,26 @@ private:
 		int damage = 0;      // its damage's kind (ItemDamageType), for the colour
 	} _blastRing;
 	void drawBlastRing(bool asNightLight);
+	/// ... as a bubble (setting "Blast radius": Bubble): its rim, faint bands inside it, and where it meets what stands there.
+	void drawBlastBubble(const float centre[3], float radius, float floorTop, Uint8 colour, int thickness, bool isoPicture, bool asNightLight);
+	/// ... whether a point is in what is there, as the bubble sees it.
+	bool blastFilled(const float at[3]);
+	/// The bubble's lines where it meets floors, walls and units (see drawBlastBubble): pairs of points, voxels, six floats a
+	/// line; for the blast's tile and reach they were worked out for, and when.
+	std::vector<float> _blastContacts;
+	Position _blastContactsTile = Position(-1, -1, -1);
+	float _blastContactsRadius = -1.0f;
+	Uint32 _blastContactsAt = 0;
+	static constexpr float BlastDomeHeight = 0.8f;        // ...how high it stands, of its reach across (as the view shows it: see drawBlastBubble)
+	static constexpr float BlastDomeUnder = 1.0f;         // ...how far under the floor it stands on its rim still goes (voxels)
+	static constexpr float BlastDomeFloorBand = 5.0f;     // ...how high over the floor's drawn top its lines are left to the ring (voxels)
+	static constexpr float BlastBubbleSamples = 48.0f;    // ...its radius over the spacing of the points it is tested at (voxels), within:
+	static constexpr float BlastBubbleSpacingLeast = 1.0f, BlastBubbleSpacingMost = 3.0f;
+	static constexpr Uint32 BlastContactsAge = 1000;       // ...how long (ms) its lines are kept before they are worked out again (doors, units)
+	static constexpr float BlastContactLift = 0.75f;      // ...how far its lines stand off what it meets (voxels)
+	static constexpr int BlastBubbleBands = 1;            // ...the faint bands inside its rim, each this many degrees further in, this opaque:
+	static constexpr float BlastBubbleBandDegrees = 6.0f;
+	static constexpr float BlastBubbleBandOpacity[BlastBubbleBands] = { 0.4f };
 	static constexpr float BlastRingLift = 0.5f;          // ...how far over the floor it lies (voxels), as 3DIso's cursor does
 	static constexpr float BlastRingSegmentVoxels = 6.0f; // ...about how long each straight piece of it is (voxels)
 	static constexpr int BlastRingSegmentsLeast = 24, BlastRingSegmentsMost = 128; // ...and how many pieces it has, at least and at most

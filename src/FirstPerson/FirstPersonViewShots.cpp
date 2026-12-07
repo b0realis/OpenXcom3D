@@ -74,6 +74,7 @@
 #include "../Battlescape/Map.h"
 #include "../Battlescape/Position.h"
 #include "../Battlescape/Projectile.h"
+#include "../Battlescape/TileEngine.h"
 #include "FirstPersonParticles.h"
 #include "FirstPersonViewShared.h"
 #include "FirstPersonVoxelModel.h"
@@ -1832,6 +1833,8 @@ void FirstPersonView::drawTrajectory(bool asNightLight)
  * path, so walls hide what's behind them; in 3D BlastRingPixels thick and glowing as the path does ("Glowing outlines"); in
  * 3DIso as thick as its cursor's lines, the part behind what stands there faint (as its cursor's is), and nothing for a
  * level the view leaves out. Under night vision (asNightLight, the second time: see drawTrajectory) as the path: white-green.
+ * Bubble ("fpsBlastBubble"): the ring left out where it runs through a wall or an object, and a dome over it (see
+ * drawBlastBubble).
  * @param asNightLight The second time under night vision.
  */
 void FirstPersonView::drawBlastRing(bool asNightLight)
@@ -1859,12 +1862,21 @@ void FirstPersonView::drawBlastRing(bool asNightLight)
 	const float middleX = _blastRing.tile.x * 16.0f + 8.0f, middleY = _blastRing.tile.y * 16.0f + 8.0f, radius = _blastRing.radius;
 	const int segments = std::clamp((int)std::lround(2.0 * Pi * radius / BlastRingSegmentVoxels), BlastRingSegmentsLeast, BlastRingSegmentsMost);
 	const int thickness = isoPicture ? std::max(1, (int)std::lround(_isoZoomTotal)) : BlastRingPixels;
+	// (Bubble: the ring is cut where it runs through a wall or an object, tested just over the floor's drawn top)
+	const bool dome = Options::fpsBlastBubble;
+	const float floorTop = _blastRing.tile.z * 24.0f + GroundTop - tile->getTerrainLevel();
+	auto inside = [&](const float at[3]) { const float over[3] = { at[0], at[1], floorTop + BlastRingLift }; return blastFilled(over); };
 	const Uint8 nightGreen = _nightVision ? (Uint8)((_nightVision - 1) * 16) : 0; // (the goggles' brightest green, see drawTrajectoryPath)
 	float previous[3] = { middleX + radius, middleY, floor };
 	for (int segment = 1; segment <= segments; ++segment)
 	{
 		const double angle = 2.0 * Pi * segment / segments;
 		const float point[3] = { middleX + radius * (float)std::cos(angle), middleY + radius * (float)std::sin(angle), floor };
+		if (dome && (inside(point) || inside(previous)))
+		{
+			std::copy(point, point + 3, previous);
+			continue;
+		}
 		if (asNightLight)
 		{
 			drawLine3D(previous, point, nightGreen, thickness, 1.0f, 0.0f, 0, 1 << 30, false);
@@ -1876,6 +1888,199 @@ void FirstPersonView::drawBlastRing(bool asNightLight)
 			drawLine3D(previous, point, colour, thickness, 1.0f, 0.0f, 0, 1 << 30, !isoPicture && Options::fpsGlowingOutlines);
 		}
 		std::copy(point, point + 3, previous);
+	}
+	if (dome)
+	{
+		// (a dome standing on the floor the ring lies on)
+		const float centre[3] = { middleX, middleY, floor - BlastRingLift };
+		drawBlastBubble(centre, radius, floorTop, colour, thickness, isoPicture, asNightLight);
+	}
+}
+
+/**
+ * Setting "Blast radius": whether a point (voxels) is in what is there, as the bubble sees it (see drawBlastBubble): the
+ * game's own test of what fills a voxel; a tile not yet seen is open air, the sky over the map too, and off the map's sides
+ * or under its ground all is filled.
+ * @param at The point.
+ * @return True for filled.
+ */
+bool FirstPersonView::blastFilled(const float at[3])
+{
+	const Position voxel((int)std::floor(at[0]), (int)std::floor(at[1]), (int)std::floor(at[2]));
+	if (voxel.z >= _save->getMapSizeZ() * 24) return false;
+	const Tile *tile = _save->getTile(voxel.toTile());
+	if (!tile) return true;
+	if (!tile->isDiscovered(O_FLOOR)) return false;
+	return _save->getTileEngine()->voxelCheck(voxel, nullptr, false, true) != V_EMPTY;
+}
+
+/**
+ * Setting "Blast radius": Bubble (a player, GitHub issue #291, of a game's shield bubbles: "very non obstructive on center,
+ * but high contrast and pops out on edge of bubble, and any surface the bubble is touching"; the owner: "too elaborate for
+ * this game design", a rough volumetric shape with the minimal feel, as high as BlastDomeHeight of the reach, standing on
+ * the ring and meeting it at the floor, with a minimal glow): a dome over the ring (see drawBlastRing), as far across as the
+ * blast reaches in the open. Drawn as lines, as the ring is, so the card and 3DIso draw it as the view does: its rim, the
+ * outline it has from the eye (worked out where it is a sphere, its height shrunk, and stretched back: the same outline),
+ * down to the floor, bright; BlastBubbleBands faint band inside the rim on the side turned to the eye, and nothing over
+ * its middle; and its lines where it meets a wall, an object, a unit or a floor other than the ring's, bright: the points
+ * of a grid over it tested once (every BlastContactsAge at most, and as its tile or reach changes) by blastFilled, a line
+ * wherever two of them, one filled and one not, meet (found to within a few percent of their spacing, and lifted
+ * BlastContactLift off it, as the ring is off the floor, and over a floor up to the drawn ground's top: what the view
+ * draws stands a little over the game's own voxels); none along the ring's floor (its foot there is the ring), none under
+ * it. Nothing of it is drawn inside what is there. Under night vision, as the ring.
+ * @param centre The middle of its foot: the ring's, on the floor, voxels.
+ * @param radius How far it reaches across, voxels.
+ * @param floorTop The drawn top of the floor it stands on (voxels up): its lines along that floor are left to the ring.
+ * @param colour Its damage's colour.
+ * @param thickness The ring's thickness: the lines' and the band's (the rim a pixel thicker).
+ * @param isoPicture Drawn on 3DIso's picture (the rim behind what stands there faint, as the ring's).
+ * @param asNightLight The second time under night vision.
+ */
+void FirstPersonView::drawBlastBubble(const float centre[3], float radius, float floorTop, Uint8 colour, int thickness, bool isoPicture, bool asNightLight)
+{
+	// (how much taller it is in voxels than across: its height a share of its reach as the view shows it, a voxel up ZScale)
+	const float tall = (float)(BlastDomeHeight / ZScale);
+	const float base = centre[2] - BlastDomeUnder; // (nothing of it under the floor it stands on)
+	auto filled = [&](const float at[3]) { return blastFilled(at); };
+	// (a point of it in voxels from where it is a sphere: its height stretched back)
+	const double sphere[3] = { centre[0], centre[1], centre[2] / tall };
+	auto place = [&](const double direction[3], float out[3])
+	{
+		out[0] = (float)(sphere[0] + radius * direction[0]);
+		out[1] = (float)(sphere[1] + radius * direction[1]);
+		out[2] = (float)((sphere[2] + radius * direction[2]) * tall);
+	};
+	const Uint8 nightGreen = _nightVision ? (Uint8)((_nightVision - 1) * 16) : 0;
+	auto line = [&](const float from[3], const float to[3], int lineThickness, float opacity, bool hiddenFaint)
+	{
+		if (asNightLight)
+		{
+			drawLine3D(from, to, nightGreen, lineThickness, opacity, 0.0f, 0, 1 << 30, false);
+			drawLine3D(from, to, _colors.nightLight, lineThickness, NightLightWhiteShare * opacity, 0.0f, 0, 1 << 30, false);
+			return;
+		}
+		if (isoPicture && hiddenFaint) drawLine3D(from, to, colour, lineThickness, BlastRingHiddenOpacity * opacity, 0.0f, 0, 1 << 30, false, true);
+		drawLine3D(from, to, colour, lineThickness, opacity, 0.0f, 0, 1 << 30, !isoPicture && Options::fpsGlowingOutlines);
+	};
+	// Where it meets what is there: a grid over it, latitude by longitude, each point filled or not; a line across each cell
+	// between the crossings of its sides (two, or four on a saddle: two lines).
+	if (_blastContactsTile != _blastRing.tile || _blastContactsRadius != radius || SDL_GetTicks() - _blastContactsAt > BlastContactsAge)
+	{
+		_blastContactsTile = _blastRing.tile;
+		_blastContactsRadius = radius;
+		_blastContactsAt = SDL_GetTicks();
+		_blastContacts.clear();
+		const float spacing = std::clamp(radius / BlastBubbleSamples, BlastBubbleSpacingLeast, BlastBubbleSpacingMost);
+		const int rings = std::max(8, (int)std::ceil(Pi * radius / spacing)), around = std::max(16, (int)std::ceil(2.0 * Pi * radius / spacing));
+		auto directionOf = [&](double latitude, double longitude, double out[3])
+		{
+			out[0] = std::cos(latitude) * std::cos(longitude);
+			out[1] = std::cos(latitude) * std::sin(longitude);
+			out[2] = std::sin(latitude);
+		};
+		auto latitudeOf = [&](double ring) { return -Pi / 2.0 + Pi * ring / rings; };
+		auto longitudeOf = [&](double step) { return 2.0 * Pi * step / around; };
+		std::vector<char> grid((rings + 1) * around);
+		for (int ring = 0; ring <= rings; ++ring)
+			for (int step = 0; step < around; ++step)
+			{
+				double direction[3];
+				float at[3];
+				directionOf(latitudeOf(ring), longitudeOf(step), direction);
+				place(direction, at);
+				grid[ring * around + step] = filled(at);
+			}
+		// (where along a side of a cell it turns from filled to open: halved four times, the open end kept)
+		auto crossing = [&](double ringA, double stepA, bool filledA, double ringB, double stepB, float out[3])
+		{
+			for (int halving = 0; halving < 4; ++halving)
+			{
+				const double ring = (ringA + ringB) * 0.5, step = (stepA + stepB) * 0.5;
+				double direction[3];
+				float at[3];
+				directionOf(latitudeOf(ring), longitudeOf(step), direction);
+				place(direction, at);
+				if (filled(at) == filledA) { ringA = ring; stepA = step; } else { ringB = ring; stepB = step; }
+			}
+			// (lifted off what is there, as the ring is off the floor: drawn walls and floors stand a little over the game's own)
+			double openDirection[3], filledDirection[3];
+			directionOf(latitudeOf(filledA ? ringB : ringA), longitudeOf(filledA ? stepB : stepA), openDirection);
+			directionOf(latitudeOf(filledA ? ringA : ringB), longitudeOf(filledA ? stepA : stepB), filledDirection);
+			float open[3], closed[3];
+			place(openDirection, open);
+			place(filledDirection, closed);
+			const float away[3] = { open[0] - closed[0], open[1] - closed[1], open[2] - closed[2] };
+			const float length = std::sqrt(away[0] * away[0] + away[1] * away[1] + away[2] * away[2]);
+			for (int axis = 0; axis < 3; ++axis) out[axis] = open[axis] + (length > 1e-6f ? away[axis] / length * BlastContactLift : 0.0f);
+			// (and over a floor, up to the drawn ground's top: the game's floor is a voxel thick, the view's GroundTop)
+			const float under[3] = { out[0], out[1], out[2] - BlastContactLift - 0.5f };
+			if (filled(under)) out[2] += GroundTop;
+		};
+		for (int ring = 0; ring < rings; ++ring)
+			for (int step = 0; step < around; ++step)
+			{
+				// (corners round the cell: its ring and the next, this longitude and the next)
+				const double corners[4][2] = { { (double)ring, (double)step }, { (double)ring, step + 1.0 }, { ring + 1.0, step + 1.0 }, { ring + 1.0, (double)step } };
+				bool isFilled[4];
+				for (int corner = 0; corner < 4; ++corner) isFilled[corner] = grid[(int)corners[corner][0] * around + ((int)corners[corner][1] % around)] != 0;
+				float found[4][3];
+				int crossings = 0;
+				for (int side = 0; side < 4; ++side)
+				{
+					const int other = (side + 1) % 4;
+					if (isFilled[side] == isFilled[other]) continue;
+					crossing(corners[side][0], corners[side][1], isFilled[side], corners[other][0], corners[other][1], found[crossings++]);
+				}
+				for (int pair = 0; pair + 1 < crossings; pair += 2)
+				{
+					// (none under the floor, and none along it: the ring is the dome's foot there)
+					if (found[pair][2] < floorTop + BlastDomeFloorBand && found[pair + 1][2] < floorTop + BlastDomeFloorBand) continue;
+					_blastContacts.insert(_blastContacts.end(), found[pair], found[pair] + 3);
+					_blastContacts.insert(_blastContacts.end(), found[pair + 1], found[pair + 1] + 3);
+				}
+			}
+	}
+	for (size_t at = 0; at + 6 <= _blastContacts.size(); at += 6)
+	{
+		line(&_blastContacts[at], &_blastContacts[at + 3], thickness, 1.0f, false);
+	}
+	// The rim and the bands: circles on the sphere round the line from its middle to the eye (none with the eye inside it).
+	const double eye[3] = { _eye[0], _eye[1], _eye[2] / tall };
+	double toEye[3] = { eye[0] - sphere[0], eye[1] - sphere[1], eye[2] - sphere[2] };
+	const double apart = std::sqrt(toEye[0] * toEye[0] + toEye[1] * toEye[1] + toEye[2] * toEye[2]);
+	if (apart <= radius * 1.01)
+	{
+		return;
+	}
+	for (double &axis : toEye) axis /= apart;
+	// (two directions square to it and to each other)
+	const double helper[3] = { std::abs(toEye[2]) < 0.9 ? 0.0 : 1.0, 0.0, std::abs(toEye[2]) < 0.9 ? 1.0 : 0.0 };
+	double across[3] = { toEye[1] * helper[2] - toEye[2] * helper[1], toEye[2] * helper[0] - toEye[0] * helper[2], toEye[0] * helper[1] - toEye[1] * helper[0] };
+	const double acrossLength = std::sqrt(across[0] * across[0] + across[1] * across[1] + across[2] * across[2]);
+	for (double &axis : across) axis /= acrossLength;
+	const double upon[3] = { toEye[1] * across[2] - toEye[2] * across[1], toEye[2] * across[0] - toEye[0] * across[2], toEye[0] * across[1] - toEye[1] * across[0] };
+	const double rim = std::acos(radius / apart); // (from the line to the eye, the angle where the sight lines graze it)
+	const int segments = std::clamp((int)std::lround(2.0 * Pi * radius / BlastRingSegmentVoxels), BlastRingSegmentsLeast, BlastRingSegmentsMost);
+	for (int band = 0; band <= BlastBubbleBands; ++band)
+	{
+		const double angle = rim - band * BlastBubbleBandDegrees * Pi / 180.0;
+		if (angle <= 0.0) break;
+		const float opacity = band == 0 ? 1.0f : BlastBubbleBandOpacity[band - 1];
+		const int bandThickness = band == 0 ? thickness + 1 : thickness;
+		float previous[3] = {};
+		bool previousOpen = false;
+		for (int segment = 0; segment <= segments; ++segment)
+		{
+			const double turn = 2.0 * Pi * segment / segments, sideways = std::sin(angle), along = std::cos(angle);
+			double direction[3];
+			for (int axis = 0; axis < 3; ++axis) direction[axis] = toEye[axis] * along + (across[axis] * std::cos(turn) + upon[axis] * std::sin(turn)) * sideways;
+			float point[3];
+			place(direction, point);
+			const bool open = point[2] >= base && !filled(point);
+			if (segment > 0 && open && previousOpen) line(previous, point, bandThickness, opacity, band == 0);
+			std::copy(point, point + 3, previous);
+			previousOpen = open;
+		}
 	}
 }
 

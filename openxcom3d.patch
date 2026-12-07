@@ -124,10 +124,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..26988fbee
+index 000000000..06f997271
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,858 @@
+@@ -0,0 +1,863 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -838,7 +838,12 @@ index 000000000..26988fbee
 +  STR_FPS_ACCURACY_LINE: "Accuracy line"
 +  STR_FPS_ACCURACY_LINE_DESC: "A green line under the crosshair: where a hit lands, dotted out to where a miss can stray; in FPS style, the spread."
 +  STR_FPS_BLAST_RADIUS: "Blast radius"
-+  STR_FPS_BLAST_RADIUS_DESC: "Aiming an explosive, a ring on the floor where it would go off, as far as its blast reaches in the open, in the damage's colour."
++  STR_FPS_BLAST_RADIUS_DESC: "Aiming an explosive: its blast's reach, in its colour. Ring: on the floor. Bubble: the ring and a dome over it, lit where it meets walls."
++  STR_FPS_BLAST_RADIUS_OFF: "Off"
++  STR_FPS_BLAST_RADIUS_RING: "Ring"
++  STR_FPS_BLAST_RADIUS_BUBBLE: "Bubble"
++  STR_FPS_BLAST_BUBBLE: "Blast radius: bubble"
++  STR_FPS_BLAST_BUBBLE_DESC: "Blast radius Bubble: a dome over the ring, as high as most of its reach, its rim bright, lit where it meets walls, objects and units."
 +  STR_FPS_CLOSE_EYE_SHOTS: "Close range: from the eye"
 +  STR_FPS_CLOSE_EYE_SHOTS_DESC: "Game's own targeting: a straight shot within 2 tiles leaves from your eye, so it goes where the crosshair is. NO: from the weapon."
 +  STR_FPS_AIM_EXACT: "Aim at exact point"
@@ -988,10 +993,10 @@ index 000000000..26988fbee
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..29495dcab
+index 000000000..7a550278e
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,870 @@
+@@ -0,0 +1,875 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1702,7 +1707,12 @@ index 000000000..29495dcab
 +  STR_FPS_ACCURACY_LINE: "Accuracy line"
 +  STR_FPS_ACCURACY_LINE_DESC: "A green line under the crosshair: where a hit lands, dotted out to where a miss can stray; in FPS style, the spread."
 +  STR_FPS_BLAST_RADIUS: "Blast radius"
-+  STR_FPS_BLAST_RADIUS_DESC: "Aiming an explosive, a ring on the floor where it would go off, as far as its blast reaches in the open, in the damage's colour."
++  STR_FPS_BLAST_RADIUS_DESC: "Aiming an explosive: its blast's reach, in its colour. Ring: on the floor. Bubble: the ring and a dome over it, lit where it meets walls."
++  STR_FPS_BLAST_RADIUS_OFF: "Off"
++  STR_FPS_BLAST_RADIUS_RING: "Ring"
++  STR_FPS_BLAST_RADIUS_BUBBLE: "Bubble"
++  STR_FPS_BLAST_BUBBLE: "Blast radius: bubble"
++  STR_FPS_BLAST_BUBBLE_DESC: "Blast radius Bubble: a dome over the ring, as high as most of its reach, its rim bright, lit where it meets walls, objects and units."
 +  STR_FPS_CLOSE_EYE_SHOTS: "Close range: from the eye"
 +  STR_FPS_CLOSE_EYE_SHOTS_DESC: "Game's own targeting: a straight shot within 2 tiles leaves from your eye, so it goes where the crosshair is. NO: from the weapon."
 +  STR_FPS_AIM_EXACT: "Aim at exact point"
@@ -25024,7 +25034,7 @@ index 480f22791..33fb51351 100644
  		{
  			// it doesn't matter what order the masters are in since
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
-index a08796ced..42c11187d 100644
+index a08796ced..b90c39193 100644
 --- a/src/Engine/Options.inc.h
 +++ b/src/Engine/Options.inc.h
 @@ -118,6 +118,7 @@ OPT int oxceCrashedOrLanded;
@@ -25041,7 +25051,7 @@ index a08796ced..42c11187d 100644
  OPT int battleAlienSpeedOrig;
 +
 +// OpenXcom3D first-person mode (only shown when the OpenXcom3D mod is active)
-+OPT bool fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius;
++OPT bool fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble;
 +OPT int fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight;
 +OPT std::string fpsCustomPreset, fpsCustomGraphics;
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
@@ -26417,10 +26427,10 @@ index 000000000..bff3b6898
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..c75c323e0
+index 000000000..a4abec566
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,2701 @@
+@@ -0,0 +1,2705 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -27005,6 +27015,7 @@ index 000000000..c75c323e0
 +	{ "fpsSeeThroughCorpses", HIDDEN_FOLDED },  // into "See-through": Off, Crops, All (the owner's call: one row for both)
 +	{ "fpsFlightCostOverride", HIDDEN_FOLDED }, // into "Flight cost per level": Rules, 0 to 24
 +	{ "fpsDamageOverkill", HIDDEN_FOLDED },     // into "Damage numbers": Off, On, Overkill (GitHub issue #262)
++	{ "fpsBlastBubble", HIDDEN_FOLDED },        // into "Blast radius": Off, Ring, Bubble (GitHub issue #291)
 +	{ "FPS", HIDDEN_ELSEWHERE },                // the game's frame rate limit (its own General tab)
 +	// ("fpsCounter", the game's frame counter (F7): listed again under the graphics card's section, the owner's word)
 +	{ "fpsVrMode", HIDDEN_DESKTOP },            // VR: the Meta Quest's (a desktop has no headset; VR mode Off)
@@ -28169,6 +28180,9 @@ index 000000000..c75c323e0
 +	// A ring round where an explosive aimed now goes off, as far as its blast reaches in the open, in the damage's colour, in 3D
 +	// and 3DIso (a player, GitHub issue #293, NuCom's ring; the owner: a ring at the reach, on).
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsBlastRadius", &fpsBlastRadius, true, "STR_FPS_BLAST_RADIUS", category));
++	// ... as a bubble of the reach instead, its rim and where it meets what is there bright (a player, GitHub issue #291, a
++	// game's shield bubbles; the owner: a choice, Off, Ring or Bubble): the row "Blast radius" sets it (see foldedChoice).
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsBlastBubble", &fpsBlastBubble, false, "STR_FPS_BLAST_BUBBLE", category));
 +	// The name of the unit under the crosshair (or the free cursor), as the game names it.
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsUnitNames", &fpsUnitNames, true, "STR_FPS_UNIT_NAMES", category));
 +	// How the stat bars read, on the map and in 3D (a player's report: a 300-HP unit's bar looked
@@ -77021,10 +77035,10 @@ index 000000000..7337152c8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..a9f9acba3
+index 000000000..9007df320
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2456 @@
+@@ -0,0 +1,2476 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -79274,6 +79288,26 @@ index 000000000..a9f9acba3
 +		int damage = 0;      // its damage's kind (ItemDamageType), for the colour
 +	} _blastRing;
 +	void drawBlastRing(bool asNightLight);
++	/// ... as a bubble (setting "Blast radius": Bubble): its rim, faint bands inside it, and where it meets what stands there.
++	void drawBlastBubble(const float centre[3], float radius, float floorTop, Uint8 colour, int thickness, bool isoPicture, bool asNightLight);
++	/// ... whether a point is in what is there, as the bubble sees it.
++	bool blastFilled(const float at[3]);
++	/// The bubble's lines where it meets floors, walls and units (see drawBlastBubble): pairs of points, voxels, six floats a
++	/// line; for the blast's tile and reach they were worked out for, and when.
++	std::vector<float> _blastContacts;
++	Position _blastContactsTile = Position(-1, -1, -1);
++	float _blastContactsRadius = -1.0f;
++	Uint32 _blastContactsAt = 0;
++	static constexpr float BlastDomeHeight = 0.8f;        // ...how high it stands, of its reach across (as the view shows it: see drawBlastBubble)
++	static constexpr float BlastDomeUnder = 1.0f;         // ...how far under the floor it stands on its rim still goes (voxels)
++	static constexpr float BlastDomeFloorBand = 5.0f;     // ...how high over the floor's drawn top its lines are left to the ring (voxels)
++	static constexpr float BlastBubbleSamples = 48.0f;    // ...its radius over the spacing of the points it is tested at (voxels), within:
++	static constexpr float BlastBubbleSpacingLeast = 1.0f, BlastBubbleSpacingMost = 3.0f;
++	static constexpr Uint32 BlastContactsAge = 1000;       // ...how long (ms) its lines are kept before they are worked out again (doors, units)
++	static constexpr float BlastContactLift = 0.75f;      // ...how far its lines stand off what it meets (voxels)
++	static constexpr int BlastBubbleBands = 1;            // ...the faint bands inside its rim, each this many degrees further in, this opaque:
++	static constexpr float BlastBubbleBandDegrees = 6.0f;
++	static constexpr float BlastBubbleBandOpacity[BlastBubbleBands] = { 0.4f };
 +	static constexpr float BlastRingLift = 0.5f;          // ...how far over the floor it lies (voxels), as 3DIso's cursor does
 +	static constexpr float BlastRingSegmentVoxels = 6.0f; // ...about how long each straight piece of it is (voxels)
 +	static constexpr int BlastRingSegmentsLeast = 24, BlastRingSegmentsMost = 128; // ...and how many pieces it has, at least and at most
@@ -88999,10 +89033,10 @@ index 000000000..cc2f61012
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 000000000..a758a0b83
+index 000000000..88ca185f3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
-@@ -0,0 +1,2656 @@
+@@ -0,0 +1,2861 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -89079,6 +89113,7 @@ index 000000000..a758a0b83
 +#include "../Battlescape/Map.h"
 +#include "../Battlescape/Position.h"
 +#include "../Battlescape/Projectile.h"
++#include "../Battlescape/TileEngine.h"
 +#include "FirstPersonParticles.h"
 +#include "FirstPersonViewShared.h"
 +#include "FirstPersonVoxelModel.h"
@@ -90837,6 +90872,8 @@ index 000000000..a758a0b83
 + * path, so walls hide what's behind them; in 3D BlastRingPixels thick and glowing as the path does ("Glowing outlines"); in
 + * 3DIso as thick as its cursor's lines, the part behind what stands there faint (as its cursor's is), and nothing for a
 + * level the view leaves out. Under night vision (asNightLight, the second time: see drawTrajectory) as the path: white-green.
++ * Bubble ("fpsBlastBubble"): the ring left out where it runs through a wall or an object, and a dome over it (see
++ * drawBlastBubble).
 + * @param asNightLight The second time under night vision.
 + */
 +void FirstPersonView::drawBlastRing(bool asNightLight)
@@ -90864,12 +90901,21 @@ index 000000000..a758a0b83
 +	const float middleX = _blastRing.tile.x * 16.0f + 8.0f, middleY = _blastRing.tile.y * 16.0f + 8.0f, radius = _blastRing.radius;
 +	const int segments = std::clamp((int)std::lround(2.0 * Pi * radius / BlastRingSegmentVoxels), BlastRingSegmentsLeast, BlastRingSegmentsMost);
 +	const int thickness = isoPicture ? std::max(1, (int)std::lround(_isoZoomTotal)) : BlastRingPixels;
++	// (Bubble: the ring is cut where it runs through a wall or an object, tested just over the floor's drawn top)
++	const bool dome = Options::fpsBlastBubble;
++	const float floorTop = _blastRing.tile.z * 24.0f + GroundTop - tile->getTerrainLevel();
++	auto inside = [&](const float at[3]) { const float over[3] = { at[0], at[1], floorTop + BlastRingLift }; return blastFilled(over); };
 +	const Uint8 nightGreen = _nightVision ? (Uint8)((_nightVision - 1) * 16) : 0; // (the goggles' brightest green, see drawTrajectoryPath)
 +	float previous[3] = { middleX + radius, middleY, floor };
 +	for (int segment = 1; segment <= segments; ++segment)
 +	{
 +		const double angle = 2.0 * Pi * segment / segments;
 +		const float point[3] = { middleX + radius * (float)std::cos(angle), middleY + radius * (float)std::sin(angle), floor };
++		if (dome && (inside(point) || inside(previous)))
++		{
++			std::copy(point, point + 3, previous);
++			continue;
++		}
 +		if (asNightLight)
 +		{
 +			drawLine3D(previous, point, nightGreen, thickness, 1.0f, 0.0f, 0, 1 << 30, false);
@@ -90881,6 +90927,199 @@ index 000000000..a758a0b83
 +			drawLine3D(previous, point, colour, thickness, 1.0f, 0.0f, 0, 1 << 30, !isoPicture && Options::fpsGlowingOutlines);
 +		}
 +		std::copy(point, point + 3, previous);
++	}
++	if (dome)
++	{
++		// (a dome standing on the floor the ring lies on)
++		const float centre[3] = { middleX, middleY, floor - BlastRingLift };
++		drawBlastBubble(centre, radius, floorTop, colour, thickness, isoPicture, asNightLight);
++	}
++}
++
++/**
++ * Setting "Blast radius": whether a point (voxels) is in what is there, as the bubble sees it (see drawBlastBubble): the
++ * game's own test of what fills a voxel; a tile not yet seen is open air, the sky over the map too, and off the map's sides
++ * or under its ground all is filled.
++ * @param at The point.
++ * @return True for filled.
++ */
++bool FirstPersonView::blastFilled(const float at[3])
++{
++	const Position voxel((int)std::floor(at[0]), (int)std::floor(at[1]), (int)std::floor(at[2]));
++	if (voxel.z >= _save->getMapSizeZ() * 24) return false;
++	const Tile *tile = _save->getTile(voxel.toTile());
++	if (!tile) return true;
++	if (!tile->isDiscovered(O_FLOOR)) return false;
++	return _save->getTileEngine()->voxelCheck(voxel, nullptr, false, true) != V_EMPTY;
++}
++
++/**
++ * Setting "Blast radius": Bubble (a player, GitHub issue #291, of a game's shield bubbles: "very non obstructive on center,
++ * but high contrast and pops out on edge of bubble, and any surface the bubble is touching"; the owner: "too elaborate for
++ * this game design", a rough volumetric shape with the minimal feel, as high as BlastDomeHeight of the reach, standing on
++ * the ring and meeting it at the floor, with a minimal glow): a dome over the ring (see drawBlastRing), as far across as the
++ * blast reaches in the open. Drawn as lines, as the ring is, so the card and 3DIso draw it as the view does: its rim, the
++ * outline it has from the eye (worked out where it is a sphere, its height shrunk, and stretched back: the same outline),
++ * down to the floor, bright; BlastBubbleBands faint band inside the rim on the side turned to the eye, and nothing over
++ * its middle; and its lines where it meets a wall, an object, a unit or a floor other than the ring's, bright: the points
++ * of a grid over it tested once (every BlastContactsAge at most, and as its tile or reach changes) by blastFilled, a line
++ * wherever two of them, one filled and one not, meet (found to within a few percent of their spacing, and lifted
++ * BlastContactLift off it, as the ring is off the floor, and over a floor up to the drawn ground's top: what the view
++ * draws stands a little over the game's own voxels); none along the ring's floor (its foot there is the ring), none under
++ * it. Nothing of it is drawn inside what is there. Under night vision, as the ring.
++ * @param centre The middle of its foot: the ring's, on the floor, voxels.
++ * @param radius How far it reaches across, voxels.
++ * @param floorTop The drawn top of the floor it stands on (voxels up): its lines along that floor are left to the ring.
++ * @param colour Its damage's colour.
++ * @param thickness The ring's thickness: the lines' and the band's (the rim a pixel thicker).
++ * @param isoPicture Drawn on 3DIso's picture (the rim behind what stands there faint, as the ring's).
++ * @param asNightLight The second time under night vision.
++ */
++void FirstPersonView::drawBlastBubble(const float centre[3], float radius, float floorTop, Uint8 colour, int thickness, bool isoPicture, bool asNightLight)
++{
++	// (how much taller it is in voxels than across: its height a share of its reach as the view shows it, a voxel up ZScale)
++	const float tall = (float)(BlastDomeHeight / ZScale);
++	const float base = centre[2] - BlastDomeUnder; // (nothing of it under the floor it stands on)
++	auto filled = [&](const float at[3]) { return blastFilled(at); };
++	// (a point of it in voxels from where it is a sphere: its height stretched back)
++	const double sphere[3] = { centre[0], centre[1], centre[2] / tall };
++	auto place = [&](const double direction[3], float out[3])
++	{
++		out[0] = (float)(sphere[0] + radius * direction[0]);
++		out[1] = (float)(sphere[1] + radius * direction[1]);
++		out[2] = (float)((sphere[2] + radius * direction[2]) * tall);
++	};
++	const Uint8 nightGreen = _nightVision ? (Uint8)((_nightVision - 1) * 16) : 0;
++	auto line = [&](const float from[3], const float to[3], int lineThickness, float opacity, bool hiddenFaint)
++	{
++		if (asNightLight)
++		{
++			drawLine3D(from, to, nightGreen, lineThickness, opacity, 0.0f, 0, 1 << 30, false);
++			drawLine3D(from, to, _colors.nightLight, lineThickness, NightLightWhiteShare * opacity, 0.0f, 0, 1 << 30, false);
++			return;
++		}
++		if (isoPicture && hiddenFaint) drawLine3D(from, to, colour, lineThickness, BlastRingHiddenOpacity * opacity, 0.0f, 0, 1 << 30, false, true);
++		drawLine3D(from, to, colour, lineThickness, opacity, 0.0f, 0, 1 << 30, !isoPicture && Options::fpsGlowingOutlines);
++	};
++	// Where it meets what is there: a grid over it, latitude by longitude, each point filled or not; a line across each cell
++	// between the crossings of its sides (two, or four on a saddle: two lines).
++	if (_blastContactsTile != _blastRing.tile || _blastContactsRadius != radius || SDL_GetTicks() - _blastContactsAt > BlastContactsAge)
++	{
++		_blastContactsTile = _blastRing.tile;
++		_blastContactsRadius = radius;
++		_blastContactsAt = SDL_GetTicks();
++		_blastContacts.clear();
++		const float spacing = std::clamp(radius / BlastBubbleSamples, BlastBubbleSpacingLeast, BlastBubbleSpacingMost);
++		const int rings = std::max(8, (int)std::ceil(Pi * radius / spacing)), around = std::max(16, (int)std::ceil(2.0 * Pi * radius / spacing));
++		auto directionOf = [&](double latitude, double longitude, double out[3])
++		{
++			out[0] = std::cos(latitude) * std::cos(longitude);
++			out[1] = std::cos(latitude) * std::sin(longitude);
++			out[2] = std::sin(latitude);
++		};
++		auto latitudeOf = [&](double ring) { return -Pi / 2.0 + Pi * ring / rings; };
++		auto longitudeOf = [&](double step) { return 2.0 * Pi * step / around; };
++		std::vector<char> grid((rings + 1) * around);
++		for (int ring = 0; ring <= rings; ++ring)
++			for (int step = 0; step < around; ++step)
++			{
++				double direction[3];
++				float at[3];
++				directionOf(latitudeOf(ring), longitudeOf(step), direction);
++				place(direction, at);
++				grid[ring * around + step] = filled(at);
++			}
++		// (where along a side of a cell it turns from filled to open: halved four times, the open end kept)
++		auto crossing = [&](double ringA, double stepA, bool filledA, double ringB, double stepB, float out[3])
++		{
++			for (int halving = 0; halving < 4; ++halving)
++			{
++				const double ring = (ringA + ringB) * 0.5, step = (stepA + stepB) * 0.5;
++				double direction[3];
++				float at[3];
++				directionOf(latitudeOf(ring), longitudeOf(step), direction);
++				place(direction, at);
++				if (filled(at) == filledA) { ringA = ring; stepA = step; } else { ringB = ring; stepB = step; }
++			}
++			// (lifted off what is there, as the ring is off the floor: drawn walls and floors stand a little over the game's own)
++			double openDirection[3], filledDirection[3];
++			directionOf(latitudeOf(filledA ? ringB : ringA), longitudeOf(filledA ? stepB : stepA), openDirection);
++			directionOf(latitudeOf(filledA ? ringA : ringB), longitudeOf(filledA ? stepA : stepB), filledDirection);
++			float open[3], closed[3];
++			place(openDirection, open);
++			place(filledDirection, closed);
++			const float away[3] = { open[0] - closed[0], open[1] - closed[1], open[2] - closed[2] };
++			const float length = std::sqrt(away[0] * away[0] + away[1] * away[1] + away[2] * away[2]);
++			for (int axis = 0; axis < 3; ++axis) out[axis] = open[axis] + (length > 1e-6f ? away[axis] / length * BlastContactLift : 0.0f);
++			// (and over a floor, up to the drawn ground's top: the game's floor is a voxel thick, the view's GroundTop)
++			const float under[3] = { out[0], out[1], out[2] - BlastContactLift - 0.5f };
++			if (filled(under)) out[2] += GroundTop;
++		};
++		for (int ring = 0; ring < rings; ++ring)
++			for (int step = 0; step < around; ++step)
++			{
++				// (corners round the cell: its ring and the next, this longitude and the next)
++				const double corners[4][2] = { { (double)ring, (double)step }, { (double)ring, step + 1.0 }, { ring + 1.0, step + 1.0 }, { ring + 1.0, (double)step } };
++				bool isFilled[4];
++				for (int corner = 0; corner < 4; ++corner) isFilled[corner] = grid[(int)corners[corner][0] * around + ((int)corners[corner][1] % around)] != 0;
++				float found[4][3];
++				int crossings = 0;
++				for (int side = 0; side < 4; ++side)
++				{
++					const int other = (side + 1) % 4;
++					if (isFilled[side] == isFilled[other]) continue;
++					crossing(corners[side][0], corners[side][1], isFilled[side], corners[other][0], corners[other][1], found[crossings++]);
++				}
++				for (int pair = 0; pair + 1 < crossings; pair += 2)
++				{
++					// (none under the floor, and none along it: the ring is the dome's foot there)
++					if (found[pair][2] < floorTop + BlastDomeFloorBand && found[pair + 1][2] < floorTop + BlastDomeFloorBand) continue;
++					_blastContacts.insert(_blastContacts.end(), found[pair], found[pair] + 3);
++					_blastContacts.insert(_blastContacts.end(), found[pair + 1], found[pair + 1] + 3);
++				}
++			}
++	}
++	for (size_t at = 0; at + 6 <= _blastContacts.size(); at += 6)
++	{
++		line(&_blastContacts[at], &_blastContacts[at + 3], thickness, 1.0f, false);
++	}
++	// The rim and the bands: circles on the sphere round the line from its middle to the eye (none with the eye inside it).
++	const double eye[3] = { _eye[0], _eye[1], _eye[2] / tall };
++	double toEye[3] = { eye[0] - sphere[0], eye[1] - sphere[1], eye[2] - sphere[2] };
++	const double apart = std::sqrt(toEye[0] * toEye[0] + toEye[1] * toEye[1] + toEye[2] * toEye[2]);
++	if (apart <= radius * 1.01)
++	{
++		return;
++	}
++	for (double &axis : toEye) axis /= apart;
++	// (two directions square to it and to each other)
++	const double helper[3] = { std::abs(toEye[2]) < 0.9 ? 0.0 : 1.0, 0.0, std::abs(toEye[2]) < 0.9 ? 1.0 : 0.0 };
++	double across[3] = { toEye[1] * helper[2] - toEye[2] * helper[1], toEye[2] * helper[0] - toEye[0] * helper[2], toEye[0] * helper[1] - toEye[1] * helper[0] };
++	const double acrossLength = std::sqrt(across[0] * across[0] + across[1] * across[1] + across[2] * across[2]);
++	for (double &axis : across) axis /= acrossLength;
++	const double upon[3] = { toEye[1] * across[2] - toEye[2] * across[1], toEye[2] * across[0] - toEye[0] * across[2], toEye[0] * across[1] - toEye[1] * across[0] };
++	const double rim = std::acos(radius / apart); // (from the line to the eye, the angle where the sight lines graze it)
++	const int segments = std::clamp((int)std::lround(2.0 * Pi * radius / BlastRingSegmentVoxels), BlastRingSegmentsLeast, BlastRingSegmentsMost);
++	for (int band = 0; band <= BlastBubbleBands; ++band)
++	{
++		const double angle = rim - band * BlastBubbleBandDegrees * Pi / 180.0;
++		if (angle <= 0.0) break;
++		const float opacity = band == 0 ? 1.0f : BlastBubbleBandOpacity[band - 1];
++		const int bandThickness = band == 0 ? thickness + 1 : thickness;
++		float previous[3] = {};
++		bool previousOpen = false;
++		for (int segment = 0; segment <= segments; ++segment)
++		{
++			const double turn = 2.0 * Pi * segment / segments, sideways = std::sin(angle), along = std::cos(angle);
++			double direction[3];
++			for (int axis = 0; axis < 3; ++axis) direction[axis] = toEye[axis] * along + (across[axis] * std::cos(turn) + upon[axis] * std::sin(turn)) * sideways;
++			float point[3];
++			place(direction, point);
++			const bool open = point[2] >= base && !filled(point);
++			if (segment > 0 && open && previousOpen) line(previous, point, bandThickness, opacity, band == 0);
++			std::copy(point, point + 3, previous);
++			previousOpen = open;
++		}
 +	}
 +}
 +
@@ -124081,10 +124320,10 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..8cc7e4e49
+index 000000000..9ae8fc096
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
-@@ -0,0 +1,1604 @@
+@@ -0,0 +1,1616 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -124226,6 +124465,7 @@ index 000000000..8cc7e4e49
 +const char *const seeThroughNames[] = { "STR_FPS_SEE_THROUGH_OFF", "STR_FPS_SEE_THROUGH_CROPS_CHOICE", "STR_FPS_SEE_THROUGH_ALL" };
 +const char *const flightCostNames[] = { "STR_FPS_FLIGHT_COST_RULES" }; // (then the time units, 0 to 24)
 +const char *const damageNumberNames[] = { "STR_FPS_DAMAGE_NUMBERS_OFF", "STR_FPS_DAMAGE_NUMBERS_ON", "STR_FPS_DAMAGE_NUMBERS_OVERKILL" };
++const char *const blastNames[] = { "STR_FPS_BLAST_RADIUS_OFF", "STR_FPS_BLAST_RADIUS_RING", "STR_FPS_BLAST_RADIUS_BUBBLE" };
 +
 +/// The highest flight cost a level, in time units.
 +const int FlightCostMax = 24;
@@ -124269,6 +124509,11 @@ index 000000000..8cc7e4e49
 +	{
 +		choices = 3;
 +		return !fpsDamageNumbers ? 0 : fpsDamageOverkill ? 2 : 1;
++	}
++	if (id == "fpsBlastRadius") // Off, a ring on the floor, a bubble of the reach ("fpsBlastBubble": GitHub issue #291)
++	{
++		choices = 3;
++		return !fpsBlastRadius ? 0 : fpsBlastBubble ? 2 : 1;
 +	}
 +	if (id == "fpsFlightCost") // the game's rules, or a cost for all ("Flight cost overrides rules"): 0 to 24 time units
 +	{
@@ -124325,6 +124570,11 @@ index 000000000..8cc7e4e49
 +		fpsDamageNumbers = choice > 0;
 +		if (choice > 0) fpsDamageOverkill = choice == 2;
 +	}
++	else if (id == "fpsBlastRadius")
++	{
++		fpsBlastRadius = choice > 0;
++		if (choice > 0) fpsBlastBubble = choice == 2;
++	}
 +	else if (id == "fpsFlightCost")
 +	{
 +		fpsFlightCostOverride = choice > 0;
@@ -124342,6 +124592,7 @@ index 000000000..8cc7e4e49
 +	if (id == "fpsSeeThroughCrops") return { "fpsSeeThroughCorpses" };
 +	if (id == "fpsFlightCost") return { "fpsFlightCostOverride" };
 +	if (id == "fpsDamageNumbers") return { "fpsDamageOverkill" };
++	if (id == "fpsBlastRadius") return { "fpsBlastBubble" };
 +	return {};
 +}
 +
@@ -124646,7 +124897,7 @@ index 000000000..8cc7e4e49
 +	{
 +		if (option.id() == "fpsFlightCost") return choice == 0 ? std::string(tr(flightCostNames[0])) : std::to_string(choice - 1);
 +		const char *const *names = option.id() == "fpsTacticalMap" ? tacticalMapNames : option.id() == "fpsCrosshairInfo" ? shotInfoNames
-+			: option.id() == "fpsAlienTurn3D" ? alienTurnNames : option.id() == "fpsShadows" ? shadowNames : option.id() == "fpsDamageNumbers" ? damageNumberNames : seeThroughNames;
++			: option.id() == "fpsAlienTurn3D" ? alienTurnNames : option.id() == "fpsShadows" ? shadowNames : option.id() == "fpsDamageNumbers" ? damageNumberNames : option.id() == "fpsBlastRadius" ? blastNames : seeThroughNames;
 +		return std::string(tr(names[choice]));
 +	}
 +	switch (option.type())
