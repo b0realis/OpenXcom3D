@@ -560,6 +560,7 @@ void FirstPersonView::findUfos()
 	_ufos.clear();
 	_ufoOfTile.clear();
 	_ufoPhaseOfTile.clear();
+	_ufoPartsOfTile.clear();
 	_ufoGlowOfTile.clear();
 	_ufoPaletteHash = 0;
 	if (!_sharedModelsOwner)
@@ -680,10 +681,14 @@ void FirstPersonView::findUfos()
 	}
 
 	// Which tiles belong to a UFO: any of their parts comes from a UFO's data set (1), from a
-	// set only UFOs use (2).
+	// set only UFOs use (2); and which parts those are (the metal: a tile of the ground with
+	// the hull's outer wall on it is the UFO's, its floor is no metal: a tester saw a strip of
+	// ground along a Final Mod Pack UFO shine, GitHub issue #291: "areas outside ufo sometimes
+	// gain metal shiny effect on ground?").
 	const int mapSizeX = _save->getMapSizeX(), mapSizeY = _save->getMapSizeY(), mapSizeZ = _save->getMapSizeZ(),
 		tileCount = mapSizeX * mapSizeY * mapSizeZ;
 	std::vector<char> isUfoTile(tileCount, 0);
+	_ufoPartsOfTile.assign(tileCount, 0);
 	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
 	{
 		const Tile *tile = _save->getTile(tileIndex);
@@ -692,6 +697,7 @@ void FirstPersonView::findUfos()
 			const MapData *mapData = tile->getMapData((TilePart)part);
 			if (!mapData || !mapData->getDataset() || !ufoSets.count(mapData->getDataset()->getName())) continue;
 			isUfoTile[tileIndex] = std::max<char>(isUfoTile[tileIndex], exclusiveSets.count(mapData->getDataset()->getName()) ? 2 : 1);
+			_ufoPartsOfTile[tileIndex] |= (Uint8)(1 << part);
 		}
 	}
 

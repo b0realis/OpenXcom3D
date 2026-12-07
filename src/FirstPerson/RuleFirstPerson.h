@@ -136,6 +136,7 @@ public:
 		int frontal = -1; // (the body kept to its front and back drawings' outlines: 1; a big walker cut by its four drawings from front, back and sides: 2; as ever: 0)
 		int animated = -1; // (a body for each frame of the sprite's own animation, if it has one: 1 or nothing said; one body: 0; one body that rises, sinks and swells in a slow beat: 2)
 		int relief = -1; // (the body is its one drawing given volume: 1; carved from its drawings: 0; nothing said: by what its drawings are)
+		int picture = -1; // (no body: drawn as its picture, as with the setting off: 1; a body: 0; nothing said: by what its drawings are, see OutlineDrawnMost)
 		int arms = -1; // (a bit each: 1 its arms outside the body, 2 coloured along their length, 4 painted by their own drawing alone, 8 posed on their bones, 16 the elbow of an arm that holds its item up where its drawing ends, 32 an arm that holds an item as long as its own drawing is; 0 as drawn)
 		int standard = -1; // (a person: its body made the standard humanoid: 1; as its drawings alone leave it, as ever: 0)
 		int roundTrunk = -1; // (a long body's trunk as broad as it is tall: 1; as broad as its frontal drawings have it, as ever: 0)
@@ -157,6 +158,7 @@ public:
 		int earsApart = -1; // (an animal's ears stand apart as its front drawing has them, however thick its side drawing draws them: 1; only thin ones, as ever: 0)
 		int neckNone = -1; // (no big head on a narrow torso is looked for: what is drawn under the shoulders is the trunk as drawn, no chin and thin neck: 1; looked for, as ever: 0)
 		int piecesDropped = -1; // (a piece of its legs the carving cut off goes, as it went before 1.18: 1; joined back on, as every unit is: 0)
+		int wreckTall = -1; // (a unit two tiles by two: its wreck as tall as its picture stands, as before 1.18: 1; at most 12 voxels, as every one's: 0)
 	};
 	/// Does a name hold a word of the unit table? A name's words are its runs of letters (STR_GHOST_GAL: STR, GHOST,
 	/// GAL; BLACK_CAT.PCK: BLACK, CAT, PCK), and a pattern is a word (CAT: not CATGIRL), a word's start (GHOST*:
@@ -458,7 +460,7 @@ public:
 			for (const auto& entry : units.children())
 			{
 				std::vector<std::string> names;
-				std::string shape, top, sculpt, animation, arms, humanoid, trunk, head, tail, paint, kneel, hover, back, stands, waist, ears, neck, figure, gun, pieces;
+				std::string shape, top, sculpt, animation, arms, humanoid, trunk, head, tail, paint, kneel, hover, back, stands, waist, ears, neck, figure, gun, pieces, wreck;
 				int seeThrough = 0, torsoDepth = 0, flat = 100, flatUnder = 100, legs = 0, barrels = 0;
 				UnitLook look;
 				entry.tryRead("names", names);
@@ -468,6 +470,7 @@ public:
 					look.relief = shape == "relief" ? 1 : 0;
 					look.smallTurret = shape == "turret" ? 1 : 0;
 					look.boxTank = shape == "tank" ? 1 : 0;
+					look.picture = shape == "picture" ? 1 : 0;
 				}
 				if (entry.tryRead("seeThrough", seeThrough)) look.shows = 100 - std::clamp(seeThrough, 0, 90);
 				if (entry.tryRead("torsoDepth", torsoDepth)) look.torsoDepth = std::clamp(torsoDepth, 0, 200);
@@ -498,6 +501,7 @@ public:
 				if (entry.tryRead("ears", ears)) look.earsApart = ears == "apart" ? 1 : 0;
 				if (entry.tryRead("neck", neck)) look.neckNone = neck == "none" ? 1 : 0;
 				if (entry.tryRead("pieces", pieces)) look.piecesDropped = pieces == "dropped" ? 1 : 0;
+				if (entry.tryRead("wreck", wreck)) look.wreckTall = wreck == "tall" ? 1 : 0;
 				if (entry.tryRead("figure", figure)) look.feminine = figure == "feminine" ? 1 : 0;
 				if (entry.tryRead("legs", legs)) look.legs = std::clamp(legs, 0, 14);
 				if (entry.tryRead("barrels", barrels)) look.barrels = std::clamp(barrels, 0, 4);
@@ -615,6 +619,7 @@ public:
 			if (entry.second.frontal != -1) look.frontal = entry.second.frontal;
 			if (entry.second.animated != -1) look.animated = entry.second.animated;
 			if (entry.second.relief != -1) look.relief = entry.second.relief;
+			if (entry.second.picture != -1) look.picture = entry.second.picture;
 			if (entry.second.arms != -1) look.arms = entry.second.arms;
 			if (entry.second.standard != -1) look.standard = entry.second.standard;
 			if (entry.second.roundTrunk != -1) look.roundTrunk = entry.second.roundTrunk;
@@ -637,6 +642,7 @@ public:
 			if (entry.second.earsApart != -1) look.earsApart = entry.second.earsApart;
 			if (entry.second.neckNone != -1) look.neckNone = entry.second.neckNone;
 			if (entry.second.piecesDropped != -1) look.piecesDropped = entry.second.piecesDropped;
+			if (entry.second.wreckTall != -1) look.wreckTall = entry.second.wreckTall;
 		}
 		return look;
 	}

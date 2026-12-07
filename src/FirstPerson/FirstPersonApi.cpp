@@ -2353,6 +2353,49 @@ const int BloodAmountMost = 40;
 const size_t BloodPlacesMost = 3000;
 
 /**
+ * Setting "Blood trails": a unit's blood on the floor of these tiles (falling through a floorless tile to the floor below),
+ * as much on each, added to what it left there before (up to BloodAmountMost).
+ * @param save The battle.
+ * @param unit The unit.
+ * @param tiles Where.
+ * @param amount How much on each.
+ */
+static void spill(SavedBattleGame *save, const BattleUnit *unit, const std::vector<Tile*> &tiles, int amount)
+{
+	std::vector<int> &blood = save->getBlood();
+	for (Tile *tile : tiles)
+	{
+		while (tile && tile->getPosition().z > 0 && tile->hasNoFloor(save))
+		{
+			tile = save->getTile(tile->getPosition() + Position(0, 0, -1));
+		}
+		if (!tile)
+		{
+			continue;
+		}
+		const int index = save->getTileIndex(tile->getPosition());
+		bool added = false;
+		for (size_t at = 0; at + 2 < blood.size() && !added; at += 3)
+		{
+			if (blood[at] == index && blood[at + 1] == unit->getId())
+			{
+				blood[at + 2] = std::min(BloodAmountMost, blood[at + 2] + amount);
+				added = true;
+			}
+		}
+		if (added)
+		{
+			continue;
+		}
+		if (blood.size() >= BloodPlacesMost * 3)
+		{
+			blood.erase(blood.begin(), blood.begin() + 3);
+		}
+		blood.insert(blood.end(), { index, unit->getId(), amount });
+	}
+}
+
+/**
  * Setting "Blood trails": a unit with fatal wounds leaves blood on the floor, as much as its wounds (the owner: "put a puddle
  * of blood where unit is standing and tiles unit walks over. If unit is patched bleeding stops"): each step finished, a drop
  * for each wound (at most three); as its side's turn starts, twice that for each wound (at most five) where it stays, so a pool
@@ -2397,38 +2440,85 @@ void bleed(SavedBattleGame *save, BattleUnit *unit, bool turn)
 				if (part) tiles.push_back(part);
 			}
 	}
-	const int amount = turn ? 2 * std::min(unit->getFatalWounds(), 5) : std::min(unit->getFatalWounds(), 3);
-	std::vector<int> &blood = save->getBlood();
-	for (Tile *tile : tiles)
+	spill(save, unit, tiles, turn ? 2 * std::min(unit->getFatalWounds(), 5) : std::min(unit->getFatalWounds(), 3));
+}
+
+/**
+ * Whether a unit bleeds on the floor (setting "Blood trails"): by the game's rules (BattleUnit::isWoundable: soldiers; aliens
+ * and civilians only with OXCE's option "Alien bleeding", or where a mod's armour says so), and flesh, not a machine (see
+ * bleed).
+ */
+static bool bleedsOnFloor(const BattleUnit *unit)
+{
+	return unit->isWoundable() && hullLayBack(unit) <= 0.0 && !unit->getArmor()->getBleedImmune(false);
+}
+
+/**
+ * Where a unit lying out cold or dead bleeds: under its body's items on the floor (a big unit's four), none while carried.
+ */
+static std::vector<Tile*> bodyTiles(SavedBattleGame *save, const BattleUnit *unit)
+{
+	std::vector<Tile*> tiles;
+	for (const BattleItem *item : *save->getItems())
 	{
-		while (tile && tile->getPosition().z > 0 && tile->hasNoFloor(save))
-		{
-			tile = save->getTile(tile->getPosition() + Position(0, 0, -1));
-		}
-		if (!tile)
-		{
-			continue;
-		}
-		const int index = save->getTileIndex(tile->getPosition());
-		bool added = false;
-		for (size_t at = 0; at + 2 < blood.size() && !added; at += 3)
-		{
-			if (blood[at] == index && blood[at + 1] == unit->getId())
-			{
-				blood[at + 2] = std::min(BloodAmountMost, blood[at + 2] + amount);
-				added = true;
-			}
-		}
-		if (added)
-		{
-			continue;
-		}
-		if (blood.size() >= BloodPlacesMost * 3)
-		{
-			blood.erase(blood.begin(), blood.begin() + 3);
-		}
-		blood.insert(blood.end(), { index, unit->getId(), amount });
+		if (item->getUnit() == unit && item->getTile()) tiles.push_back(item->getTile());
 	}
+	return tiles;
+}
+
+/// Setting "Blood trails": the blood a unit killed by a hit leaves where it lies (on each of its tiles; see bleedDeath).
+const int BloodDeathPool = 24;
+
+/**
+ * Setting "Blood trails": a hit that gives a unit fatal wounds leaves a drop for each (at most three) under it at once,
+ * where it stands or lies (a tester, GitHub issue #291: "individual hits, if drawing blood, should probably leave a
+ * droplet per fatal at time of impact"); the wounds bleed on as ever (see bleed).
+ * @param save The battle.
+ * @param unit The unit hit.
+ * @param wounds The fatal wounds the hit gave it.
+ */
+void bleedHit(SavedBattleGame *save, BattleUnit *unit, int wounds)
+{
+	if (!Options::fpsBloodTrails || !save || !unit || wounds <= 0 || unit->getStatus() == STATUS_IGNORE_ME || !bleedsOnFloor(unit))
+	{
+		return;
+	}
+	std::vector<Tile*> tiles;
+	if (unit->isOut())
+	{
+		tiles = bodyTiles(save, unit);
+	}
+	else if (unit->getTile())
+	{
+		const int size = std::max(1, unit->getArmor()->getSize());
+		for (int x = 0; x < size; ++x)
+			for (int y = 0; y < size; ++y)
+			{
+				Tile *part = save->getTile(unit->getPosition() + Position(x, y, 0));
+				if (part) tiles.push_back(part);
+			}
+	}
+	spill(save, unit, tiles, std::min(wounds, 3));
+}
+
+/**
+ * Setting "Blood trails": a unit killed by a hit leaves a pool, BloodDeathPool, where its body lies (each of a big unit's
+ * tiles): a unit shot dead at once had had no turn to bleed one (a tester, GitHub issue #291: "DEAD units, if directly
+ * killed from attacks (maybe not from shock from overstun) should leave a blood pool under their corpse. Too often you can
+ * shotgun down a bleeding unit, but because its instant death, no blood pool"). Not one stunned to death, nor one dead of
+ * its wounds (it bled as it went), nor one out cold; a unit that bleeds by the game's rules (see bleed).
+ * @param save The battle.
+ * @param unit The unit, its corpse down.
+ * @param damage What killed it.
+ */
+void bleedDeath(SavedBattleGame *save, BattleUnit *unit, const RuleDamageType *damage)
+{
+	if (!Options::fpsBloodTrails || !save || !unit || !damage || unit->getStatus() != STATUS_DEAD || damage->ResistType == DT_NONE
+		|| damage->ResistType == DT_STUN || !bleedsOnFloor(unit))
+	{
+		return;
+	}
+	spill(save, unit, bodyTiles(save, unit), BloodDeathPool);
 }
 
 /**

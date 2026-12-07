@@ -1857,6 +1857,11 @@ const float BloodGroupLeast = 0.02f, BloodLiveMost = 0.01f;
 const int BloodShadesFrom = 2, BloodShadesTo = 11, BloodShadesLeast = 6;
 const double BloodSaturationLeast = 0.5, BloodBrightnessLeast = 0.25, BloodNotHueFrom = 12.0, BloodNotHueTo = 70.0;
 const double BloodHueSpreadMost = 90.0, BloodColouredLeast = 0.3, BloodHueBrightnessLeast = 0.15;
+/// Setting "Obliteration": a body bleeds one colour (see bloodOf). Of the corpse's colours of blood: red (a group within
+/// BloodRedHueNear degrees of red's hue) when the living unit shows under BloodRedBodyMost of its pixels in that hue (it's
+/// no red robe or hide); else the one whose hue (within BloodBodyHueNear degrees) the living unit shows least, its body's
+/// colour being no blood; of two shown about as much (within BloodBodyShareTie of its pixels), the one the corpse shows more.
+const double BloodRedHueNear = 15.0, BloodRedBodyMost = 0.25, BloodBodyHueNear = 30.0, BloodBodyShareTie = 0.02;
 
 /**
  * A palette colour's hue (in degrees), saturation and brightness (each 0 to 1), as an artist's colour picker has them.
@@ -1922,10 +1927,12 @@ static bool bloodGroup(const SDL_Color *palette, int group)
  * on the sheet too), so the game's red. Only colours of blood (see bloodGroup): the big mods draw many a corpse in
  * colours its living unit hardly shows (a shirt, a skin, a robe), and a body bled those, an XPiratez Humanist brown and
  * gold, X-COM's Ethereal its robe's gold and its lilac skin (a tester, GitHub issue #291: "Blood seems to occasionally
- * stain brown/ yellow?"). Found once for an armour and corpse, and kept for the battle.
+ * stain brown/ yellow?"). And one colour of them (see BloodRedHueNear): a corpse lying in its blood shows its body's colours
+ * too, and Final Mod Pack's Salamandron, green in red blood, bled both. Found once for an armour and corpse, and kept for
+ * the battle.
  * @param armor The unit's armour (its sprite sheet: the living unit), or null.
  * @param corpses Its corpse's parts (a big unit's four).
- * @return The blood's colours, each as often as the corpse shows it; empty for none found (the game's red, then).
+ * @return The blood's shades, each as often as the corpse shows it; empty for none found (the game's red, then).
  */
 const std::vector<Uint8> &FirstPersonView::bloodOf(const Armor *armor, const std::vector<const RuleItem*> &corpses)
 {
@@ -1942,7 +1949,13 @@ const std::vector<Uint8> &FirstPersonView::bloodOf(const Armor *armor, const std
 	{
 		return blood;
 	}
-	int liveCounts[16] = {}, live = 0;
+	const SDL_Color *palette = getPalette();
+	if (!palette)
+	{
+		return blood;
+	}
+	// (the living unit's colours by group, and by hue: its coloured pixels, see BloodBodyHueNear)
+	int liveCounts[16] = {}, live = 0, liveHues[360] = {};
 	for (int frame = 0; frame < (int)sheet->getTotalFrames(); ++frame)
 	{
 		const Surface *picture = sheet->getFrame(frame);
@@ -1953,6 +1966,9 @@ const std::vector<Uint8> &FirstPersonView::bloodOf(const Armor *armor, const std
 				if (!color) continue;
 				++liveCounts[color >> 4];
 				++live;
+				double hue, saturation, brightness;
+				colourHsv(palette[color], hue, saturation, brightness);
+				if (saturation >= BloodColouredLeast && brightness >= BloodHueBrightnessLeast) ++liveHues[std::min(359, (int)hue)];
 			}
 	}
 	std::vector<Uint8> dead;
@@ -1969,20 +1985,70 @@ const std::vector<Uint8> &FirstPersonView::bloodOf(const Armor *armor, const std
 				++deadCounts[color >> 4];
 			}
 	}
-	const SDL_Color *palette = getPalette();
-	if (!live || dead.empty() || !palette)
+	if (!live || dead.empty())
 	{
 		return blood;
 	}
 	bool bloodColoured[16];
 	for (int group = 0; group < 16; ++group) bloodColoured[group] = bloodGroup(palette, group);
+	int bloodCounts[16] = {};
 	for (const Uint8 color : dead)
 	{
 		const int group = color >> 4;
 		double hue, saturation, brightness;
 		colourHsv(palette[color], hue, saturation, brightness);
 		if (deadCounts[group] >= BloodGroupLeast * dead.size() && liveCounts[group] < BloodLiveMost * live && bloodColoured[group]
-			&& saturation >= BloodColouredLeast) blood.push_back(color);
+			&& saturation >= BloodColouredLeast)
+		{
+			blood.push_back(color);
+			++bloodCounts[group];
+		}
+	}
+	// One colour (a tester, GitHub issue #291: Final Mod Pack's Salamandron, a green body lying in red blood, bled "green, AND
+	// red ... it should be picking only 1 color"): red, people and most beasts lying in red blood, unless the living unit is
+	// red; else the group whose hue the living unit shows least (see BloodRedHueNear, BloodBodyHueNear).
+	int chosen = -1, red = -1;
+	double chosenShare = 0.0;
+	auto liveNear = [&](double hue, double near)
+	{
+		int count = 0;
+		for (int at = 0; at < 360; ++at)
+		{
+			if (std::abs(std::remainder(at - hue, 360.0)) <= near) count += liveHues[at];
+		}
+		return (double)count / live;
+	};
+	for (int group = 0; group < 16; ++group)
+	{
+		if (!bloodCounts[group]) continue;
+		// (the group's hue: the mean round the circle of its coloured middle shades)
+		double sine = 0.0, cosine = 0.0;
+		for (int shade = BloodShadesFrom; shade <= BloodShadesTo; ++shade)
+		{
+			double hue, saturation, brightness;
+			colourHsv(palette[group * 16 + shade], hue, saturation, brightness);
+			if (saturation < BloodColouredLeast || brightness < BloodHueBrightnessLeast) continue;
+			sine += std::sin(hue * Pi / 180.0);
+			cosine += std::cos(hue * Pi / 180.0);
+		}
+		const double groupHue = std::atan2(sine, cosine) * 180.0 / Pi, share = liveNear(groupHue, BloodBodyHueNear);
+		if (std::abs(groupHue) <= BloodRedHueNear && liveNear(groupHue, BloodRedHueNear) < BloodRedBodyMost && (red < 0 || bloodCounts[group] > bloodCounts[red]))
+		{
+			red = group;
+		}
+		if (chosen < 0 || share < chosenShare - BloodBodyShareTie || (share <= chosenShare + BloodBodyShareTie && bloodCounts[group] > bloodCounts[chosen]))
+		{
+			chosen = group;
+			chosenShare = share;
+		}
+	}
+	if (red >= 0)
+	{
+		chosen = red;
+	}
+	if (chosen >= 0 && bloodCounts[chosen] < (int)blood.size())
+	{
+		blood.erase(std::remove_if(blood.begin(), blood.end(), [&](Uint8 color) { return color >> 4 != chosen; }), blood.end());
 	}
 	return blood;
 }
@@ -3828,7 +3894,17 @@ void FirstPersonView::drawFloorItems()
 			const double toX = step.sprite.world[0] - _eye[0], toY = step.sprite.world[1] - _eye[1];
 			const double along = length > 0.0 ? (toX * wayX + toY * wayY) / length : 0.0;
 			const double beside = length > 0.0 ? std::abs(toX * wayY - toY * wayX) / length : 1e9;
-			if (along > 0.0 && beside <= reach && length > along + reach)
+			// (Or the aim goes down past it: it ends half a level or more under the body, and its line meets the body's
+			// floor within its reach. Looking down a UFO's lift shaft, a body lying on the lift's pad, the aim ends on
+			// the pad below, right under the body, and it stayed solid: a player, GitHub issue #291, "Corpses ontop of
+			// ufo lift tunnels block visibility, you cannot see down through lift".)
+			const double floorAt = step.sprite.world[2], aimAt = _pointerAim.z + 0.5;
+			if (aimAt < floorAt - VoxelCorpseDownPast && _eye[2] > floorAt)
+			{
+				const double share = (_eye[2] - floorAt) / (_eye[2] - aimAt);
+				if (std::hypot(_eye[0] + wayX * share - step.sprite.world[0], _eye[1] + wayY * share - step.sprite.world[1]) <= reach) bodyOpacity = _faintPile.opacity;
+			}
+			if (bodyOpacity >= 1.0 && along > 0.0 && beside <= reach && length > along + reach)
 			{
 				// (Before a unit standing behind it, whose legs it hides. Else only where the body itself is between the
 				// eye and the place aimed at: the aim's line goes through it, under the top it really has where it leaves

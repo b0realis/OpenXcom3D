@@ -118,6 +118,45 @@ const int DitherShare = 33;
 const int ReliefAlike = 75;
 /// A unit that can't move is a mount (see modelFor) when this many of its eight drawings are the same picture.
 const int MountAlike = 3;
+/// A unit is drawn as an outline (see modelFor) when its drawings' pixels are under this many in a hundred of the pixels
+/// their outlines enclose: the X-Com Files' Poltergeist 45, any other unit of the five games 89 at least.
+const int OutlineDrawnMost = 60;
+
+/**
+ * How much of what a unit's drawings enclose they draw, in hundredths: a picture filled in, 100; an outline round an empty
+ * inside, far less (what isn't reached from the frame's edge through empty pixels is enclosed).
+ * @param frames Its eight drawings (FrameSize square).
+ * @return The share; 100 for nothing drawn.
+ */
+static int drawnShare(const std::vector<Uint8> (&frames)[8])
+{
+	long long drawn = 0, enclosed = 0;
+	std::vector<char> outside;
+	std::vector<int> toVisit;
+	for (const std::vector<Uint8> &frame : frames)
+	{
+		if ((int)frame.size() != FrameSize * FrameSize) continue;
+		outside.assign(frame.size(), 0);
+		toVisit.clear();
+		for (int i = 0; i < FrameSize; ++i)
+			for (const int at : { i, (FrameSize - 1) * FrameSize + i, i * FrameSize, i * FrameSize + FrameSize - 1 })
+				if (!frame[at] && !outside[at]) { outside[at] = 1; toVisit.push_back(at); }
+		while (!toVisit.empty())
+		{
+			const int at = toVisit.back();
+			toVisit.pop_back();
+			const int x = at % FrameSize, y = at / FrameSize;
+			for (const int next : { x > 0 ? at - 1 : -1, x + 1 < FrameSize ? at + 1 : -1, y > 0 ? at - FrameSize : -1, y + 1 < FrameSize ? at + FrameSize : -1 })
+				if (next >= 0 && !frame[next] && !outside[next]) { outside[next] = 1; toVisit.push_back(next); }
+		}
+		for (size_t at = 0; at < frame.size(); ++at)
+		{
+			drawn += frame[at] != 0;
+			enclosed += !outside[at];
+		}
+	}
+	return enclosed > 0 ? (int)(drawn * 100 / enclosed) : 100;
+}
 /// A tank's turret tops out this many voxels up (see modelFor): the owner's number.
 const int TankTop = 20;
 
@@ -711,6 +750,14 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		ditherHoles(lying.picture, lying.width, lying.height, drawn, holes);
 		if (drawn > 0 && holes * 100 >= drawn * DitherShare) fillDither(lying.picture, lying.width, lying.height);
 	}
+	// A unit drawn as an outline (the X-Com Files' Poltergeist, a ghost: a line of light round nothing) has no body to make:
+	// carved from outlines it was a thin stick. It is drawn as its picture, as with the setting off, as the map draws it; the
+	// unit table's "shape: picture" draws any unit so, any other shape makes one a body.
+	if (look.picture == 1 || (look.picture == -1 && !routine->big && drawnShare(routine->whole ? parts[0].frame : composite) < OutlineDrawnMost))
+	{
+		_models[key] = nullptr;
+		return nullptr;
+	}
 
 	// The items in hand: their inventory pictures as the game draws them in a hand (with their own recolouring).
 	HeldItem items[2];
@@ -866,6 +913,12 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		const Uint8 pieces[2] = { 'P', 1 };
 		hashBytes(hash, pieces, 2);
 	}
+	// (a big unit's wreck as tall as its picture stands, by the unit table: the same)
+	if (look.wreckTall == 1)
+	{
+		const Uint8 wreck[2] = { 'W', 1 };
+		hashBytes(hash, wreck, 2);
+	}
 	// (a smooth back, by the unit table: only said of a unit hashed in, as above)
 	if (look.smoothBack == 1)
 	{
@@ -939,6 +992,8 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		if (look.gunSides == 1) job->traits |= 4194304;
 		// (a cut-off piece of the legs dropped, as before 1.18, by the unit table: see makeModel in FirstPersonVoxelBodies.cpp)
 		if (look.piecesDropped == 1) job->traits |= 8388608;
+		// (a big unit's wreck as tall as its picture stands, as before 1.18, by the unit table: see makeFalls there)
+		if (look.wreckTall == 1) job->traits |= 16777216;
 		job->tankHull = tankHull;
 		job->tankTop = tankTop;
 		job->flatTop = flatTop / 100.0f;

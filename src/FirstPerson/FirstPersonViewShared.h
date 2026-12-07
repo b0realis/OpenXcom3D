@@ -259,6 +259,9 @@ const double VoxelCorpseReach = 9.0, VoxelWreckReach = 18.0, VoxelCorpseFaint = 
 /// itself, under its own top where it leaves the body's reach, and ends VoxelCorpsePast or more beyond that (a tile:
 /// looking at the body, or over it at what lies behind, it is solid).
 const double VoxelCorpsePast = 16.0;
+/// Or the aim goes down past it: it ends this far or more under the body's floor, voxels (half a level), its line meeting
+/// that floor within the body's reach (looking down a lift's shaft past a body on the lift).
+const double VoxelCorpseDownPast = 12.0;
 /// A Celatid's voxel body hovers as its picture's frames do: up and down by this much (voxels), once in this long (ms),
 /// swelling and shrinking by this share meanwhile (the owner: "Celatid should have some movement in voxel units also").
 const double CelatidBob = 1.2, CelatidSwell = 0.04;

@@ -1984,7 +1984,7 @@ bool FirstPersonMode::shotUnderWay() const
 }
 
 /**
- * Shots and explosions in 3D at the isometric map's pace: while the 3D view shows and a shot is
+ * Shots and explosions in 3D at the isometric map's pace: while the 3D view (or 3DIso) shows and a shot is
  * flying or something is going off (a round's hit, a blast), and for CatchUpGrace after (the
  * step that fires a burst's next round), the battle's timer may run up to CatchUpSteps steps it
  * missed during a frame (OXCE's own frame skipping, whose option is off by default); otherwise
@@ -1994,19 +1994,24 @@ bool FirstPersonMode::shotUnderWay() const
  * took 374 ms (a player's report: a building-sized chemical tower took ages to go up). Likewise
  * each round of a burst takes the game about four steps (its flight, its hit, the next round),
  * and with slow frames (a 640x400 view drawn on one core: 36 ms) a 10-round burst of fast rounds
- * took 1.2 s, the map 0.6 s (a player's report on 1.03: the X-Com Files' turbo laser). Walking
- * and everything else the view follows frame by frame keep one step a frame. The timer reads the
- * limit when it next runs (the battle's think runs it before this), so it applies a frame on.
- * Called every frame.
+ * took 1.2 s, the map 0.6 s (a player's report on 1.03: the X-Com Files' turbo laser). 3DIso
+ * the same as 3D: at one step a frame, its 30 frames a second fired a burst at half the map's
+ * pace (a player, GitHub issue #291: Final Mod Pack's minigun "is inconsistent fire rate between
+ * first person, and 3diso, and normal iso. I think 3d iso and first should share the higher,
+ * first person fire rate, while normal iso keeps its lower speed"). Walking and everything else
+ * the view follows frame by frame keep one step a frame (3DIso's walks: see paceIsoWalk). The
+ * timer reads the limit when it next runs (the battle's think runs it before this), so it
+ * applies a frame on. Called every frame.
  */
 void FirstPersonMode::catchUp()
 {
 	const Uint32 now = SDL_GetTicks();
-	if (isActive() && (_state->_map->getProjectile() || !_state->_map->getExplosions()->empty()))
+	const bool shown = isActive() || iso3DOn();
+	if (shown && (_state->_map->getProjectile() || !_state->_map->getExplosions()->empty()))
 	{
 		_catchUpUntil = now + CatchUpGrace;
 	}
-	const bool catchingUp = isActive() && now < _catchUpUntil;
+	const bool catchingUp = shown && now < _catchUpUntil;
 	Timer::maxFrameSkip = catchingUp ? std::max(Options::maxFrameSkip, CatchUpSteps) : Options::maxFrameSkip;
 }
 

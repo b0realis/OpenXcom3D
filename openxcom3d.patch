@@ -1874,10 +1874,10 @@ index 000000000..7a550278e
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..96df81ed9
+index 000000000..b18daeb0c
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,685 @@
+@@ -0,0 +1,689 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2161,7 +2161,9 @@ index 000000000..96df81ed9
 +  #          big, at least 1.2 times as long as wide), turret (one tile big and unable to move: a plain block standing
 +  #          on the floor, with its gun, as the big turrets are), tank (two tiles by two, drawn on one frame: a hull box
 +  #          and a turret box on its deck, their sizes the ones whose outlines best match its eight drawings, with its
-+  #          gun), or upright (as ever: to take a unit out of an earlier entry)
++  #          gun), picture (no body: drawn as its picture, as with the setting off; a unit drawn as an outline round
++  #          nothing, a ghost, is drawn so unless told otherwise), or upright (as ever: to take a unit out of an earlier
++  #          entry)
 +  #   torsoDepth: the most a torso is deep below the shoulders, in hundredths of its width (80), cut at the front; 0: no limit
 +  #   top: back (what faces up is painted by the back drawing: the top of a head is hair), or slant (as ever)
 +  #   sculpt: frontal (nothing of the body stands outside what its front and back drawings show: the gap between an arm
@@ -2229,6 +2231,8 @@ index 000000000..96df81ed9
 +  #   pieces: dropped (a piece of its legs that the carving by its drawings cut off goes, as before 1.18: where its
 +  #           drawings don't agree on where a leg stands), or joined (as every unit: the piece, a foot, a leg below the
 +  #           knee, is joined back on to the legs above it, a slice a row as wide as its front drawing draws the leg)
++  #   wreck: tall (a unit two tiles by two: its wreck stands as tall as its wreck's picture, as before 1.18), or low
++  #           (as every such unit: at most 12 voxels high, half a level, a little under a soldier kneeling)
 +  # A name of one star, "*", is every unit.
 +  # A later entry (or a later mod's) overrides what it sets.
 +  units:
@@ -23807,7 +23811,7 @@ index 849787736..4a810ad85 100644
  	void voxelCheckFlush();
  	/// Blows this tile up.
 diff --git a/src/Battlescape/UnitDieBState.cpp b/src/Battlescape/UnitDieBState.cpp
-index b353c8db4..0ce615335 100644
+index b353c8db4..171cc0b6a 100644
 --- a/src/Battlescape/UnitDieBState.cpp
 +++ b/src/Battlescape/UnitDieBState.cpp
 @@ -28,11 +28,14 @@
@@ -23909,7 +23913,15 @@ index b353c8db4..0ce615335 100644
  		{
  			playDeathSound();
  		}
-@@ -347,10 +380,20 @@ void UnitDieBState::convertUnitToCorpse()
+@@ -256,6 +289,7 @@ void UnitDieBState::think()
+ 		else
+ 		{
+ 			convertUnitToCorpse();
++			FirstPerson::bleedDeath(_parent->getSave(), _unit, _damageType); // (OpenXcom3D: setting "Blood trails", a pool under a body killed by a hit)
+ 		}
+ 
+ 		_parent->getSave()->clearUnitSelection(_unit);
+@@ -347,10 +381,20 @@ void UnitDieBState::convertUnitToCorpse()
   */
  void UnitDieBState::playDeathSound()
  {
@@ -26427,10 +26439,10 @@ index 000000000..bff3b6898
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..a4abec566
+index 000000000..42aa2076f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,2705 @@
+@@ -0,0 +1,2795 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -28786,6 +28798,49 @@ index 000000000..a4abec566
 +const size_t BloodPlacesMost = 3000;
 +
 +/**
++ * Setting "Blood trails": a unit's blood on the floor of these tiles (falling through a floorless tile to the floor below),
++ * as much on each, added to what it left there before (up to BloodAmountMost).
++ * @param save The battle.
++ * @param unit The unit.
++ * @param tiles Where.
++ * @param amount How much on each.
++ */
++static void spill(SavedBattleGame *save, const BattleUnit *unit, const std::vector<Tile*> &tiles, int amount)
++{
++	std::vector<int> &blood = save->getBlood();
++	for (Tile *tile : tiles)
++	{
++		while (tile && tile->getPosition().z > 0 && tile->hasNoFloor(save))
++		{
++			tile = save->getTile(tile->getPosition() + Position(0, 0, -1));
++		}
++		if (!tile)
++		{
++			continue;
++		}
++		const int index = save->getTileIndex(tile->getPosition());
++		bool added = false;
++		for (size_t at = 0; at + 2 < blood.size() && !added; at += 3)
++		{
++			if (blood[at] == index && blood[at + 1] == unit->getId())
++			{
++				blood[at + 2] = std::min(BloodAmountMost, blood[at + 2] + amount);
++				added = true;
++			}
++		}
++		if (added)
++		{
++			continue;
++		}
++		if (blood.size() >= BloodPlacesMost * 3)
++		{
++			blood.erase(blood.begin(), blood.begin() + 3);
++		}
++		blood.insert(blood.end(), { index, unit->getId(), amount });
++	}
++}
++
++/**
 + * Setting "Blood trails": a unit with fatal wounds leaves blood on the floor, as much as its wounds (the owner: "put a puddle
 + * of blood where unit is standing and tiles unit walks over. If unit is patched bleeding stops"): each step finished, a drop
 + * for each wound (at most three); as its side's turn starts, twice that for each wound (at most five) where it stays, so a pool
@@ -28830,38 +28885,85 @@ index 000000000..a4abec566
 +				if (part) tiles.push_back(part);
 +			}
 +	}
-+	const int amount = turn ? 2 * std::min(unit->getFatalWounds(), 5) : std::min(unit->getFatalWounds(), 3);
-+	std::vector<int> &blood = save->getBlood();
-+	for (Tile *tile : tiles)
++	spill(save, unit, tiles, turn ? 2 * std::min(unit->getFatalWounds(), 5) : std::min(unit->getFatalWounds(), 3));
++}
++
++/**
++ * Whether a unit bleeds on the floor (setting "Blood trails"): by the game's rules (BattleUnit::isWoundable: soldiers; aliens
++ * and civilians only with OXCE's option "Alien bleeding", or where a mod's armour says so), and flesh, not a machine (see
++ * bleed).
++ */
++static bool bleedsOnFloor(const BattleUnit *unit)
++{
++	return unit->isWoundable() && hullLayBack(unit) <= 0.0 && !unit->getArmor()->getBleedImmune(false);
++}
++
++/**
++ * Where a unit lying out cold or dead bleeds: under its body's items on the floor (a big unit's four), none while carried.
++ */
++static std::vector<Tile*> bodyTiles(SavedBattleGame *save, const BattleUnit *unit)
++{
++	std::vector<Tile*> tiles;
++	for (const BattleItem *item : *save->getItems())
 +	{
-+		while (tile && tile->getPosition().z > 0 && tile->hasNoFloor(save))
-+		{
-+			tile = save->getTile(tile->getPosition() + Position(0, 0, -1));
-+		}
-+		if (!tile)
-+		{
-+			continue;
-+		}
-+		const int index = save->getTileIndex(tile->getPosition());
-+		bool added = false;
-+		for (size_t at = 0; at + 2 < blood.size() && !added; at += 3)
-+		{
-+			if (blood[at] == index && blood[at + 1] == unit->getId())
-+			{
-+				blood[at + 2] = std::min(BloodAmountMost, blood[at + 2] + amount);
-+				added = true;
-+			}
-+		}
-+		if (added)
-+		{
-+			continue;
-+		}
-+		if (blood.size() >= BloodPlacesMost * 3)
-+		{
-+			blood.erase(blood.begin(), blood.begin() + 3);
-+		}
-+		blood.insert(blood.end(), { index, unit->getId(), amount });
++		if (item->getUnit() == unit && item->getTile()) tiles.push_back(item->getTile());
 +	}
++	return tiles;
++}
++
++/// Setting "Blood trails": the blood a unit killed by a hit leaves where it lies (on each of its tiles; see bleedDeath).
++const int BloodDeathPool = 24;
++
++/**
++ * Setting "Blood trails": a hit that gives a unit fatal wounds leaves a drop for each (at most three) under it at once,
++ * where it stands or lies (a tester, GitHub issue #291: "individual hits, if drawing blood, should probably leave a
++ * droplet per fatal at time of impact"); the wounds bleed on as ever (see bleed).
++ * @param save The battle.
++ * @param unit The unit hit.
++ * @param wounds The fatal wounds the hit gave it.
++ */
++void bleedHit(SavedBattleGame *save, BattleUnit *unit, int wounds)
++{
++	if (!Options::fpsBloodTrails || !save || !unit || wounds <= 0 || unit->getStatus() == STATUS_IGNORE_ME || !bleedsOnFloor(unit))
++	{
++		return;
++	}
++	std::vector<Tile*> tiles;
++	if (unit->isOut())
++	{
++		tiles = bodyTiles(save, unit);
++	}
++	else if (unit->getTile())
++	{
++		const int size = std::max(1, unit->getArmor()->getSize());
++		for (int x = 0; x < size; ++x)
++			for (int y = 0; y < size; ++y)
++			{
++				Tile *part = save->getTile(unit->getPosition() + Position(x, y, 0));
++				if (part) tiles.push_back(part);
++			}
++	}
++	spill(save, unit, tiles, std::min(wounds, 3));
++}
++
++/**
++ * Setting "Blood trails": a unit killed by a hit leaves a pool, BloodDeathPool, where its body lies (each of a big unit's
++ * tiles): a unit shot dead at once had had no turn to bleed one (a tester, GitHub issue #291: "DEAD units, if directly
++ * killed from attacks (maybe not from shock from overstun) should leave a blood pool under their corpse. Too often you can
++ * shotgun down a bleeding unit, but because its instant death, no blood pool"). Not one stunned to death, nor one dead of
++ * its wounds (it bled as it went), nor one out cold; a unit that bleeds by the game's rules (see bleed).
++ * @param save The battle.
++ * @param unit The unit, its corpse down.
++ * @param damage What killed it.
++ */
++void bleedDeath(SavedBattleGame *save, BattleUnit *unit, const RuleDamageType *damage)
++{
++	if (!Options::fpsBloodTrails || !save || !unit || !damage || unit->getStatus() != STATUS_DEAD || damage->ResistType == DT_NONE
++		|| damage->ResistType == DT_STUN || !bleedsOnFloor(unit))
++	{
++		return;
++	}
++	spill(save, unit, bodyTiles(save, unit), BloodDeathPool);
 +}
 +
 +/**
@@ -29138,10 +29240,10 @@ index 000000000..a4abec566
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..5db5d3493
+index 000000000..577fcdedc
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,620 @@
+@@ -0,0 +1,626 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -29581,6 +29683,10 @@ index 000000000..5db5d3493
 +/// Setting "Blood trails": a unit with fatal wounds leaves blood on the floor, by its wounds: a step's drops (UnitWalkBState,
 +/// each step finished) or, as its side's turn starts, the pool it bleeds where it stays (SavedBattleGame). See FirstPersonApi.cpp.
 +void bleed(SavedBattleGame *save, BattleUnit *unit, bool turn);
++/// Setting "Blood trails": a hit's fatal wounds leave a drop each under the unit as it is hit (BattleUnit::damage). See FirstPersonApi.cpp.
++void bleedHit(SavedBattleGame *save, BattleUnit *unit, int wounds);
++/// Setting "Blood trails": a unit killed by a hit leaves a pool where it lies (UnitDieBState, its corpse down). See FirstPersonApi.cpp.
++void bleedDeath(SavedBattleGame *save, BattleUnit *unit, const RuleDamageType *damage);
 +/// A hit-log entry the game makes (SavedBattleGame::appendToHitLog, either side's turn: its own log keeps only the player's),
 +/// kept for the Live command feed's hit log tab (the current turn's). See FirstPersonApi.cpp.
 +void hitLogged(BattlescapeState *state, int type, int faction, const std::string &text);
@@ -29705,6 +29811,8 @@ index 000000000..5db5d3493
 +inline bool solidGroundBelow(const Mod *, const Tile *) { return false; }
 +inline void noteHealthDamage(int) { }
 +inline void bleed(SavedBattleGame *, BattleUnit *, bool) { }
++inline void bleedHit(SavedBattleGame *, BattleUnit *, int) { }
++inline void bleedDeath(SavedBattleGame *, BattleUnit *, const RuleDamageType *) { }
 +inline void hitLogged(BattlescapeState *, int, int, const std::string &) { }
 +inline int lastHealthDamage() { return 0; }
 +inline std::string hitLogDetail(BattlescapeState *, const BattleUnit *, int, int, bool) { return std::string(); }
@@ -31759,10 +31867,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..ac82e8226
+index 000000000..0fc57d404
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,4695 @@
+@@ -0,0 +1,4696 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -33458,7 +33566,8 @@ index 000000000..ac82e8226
 +		uints[5] = (Uint32)(tile.swing[0] + 1) | (Uint32)(tile.swing[1] + 1) << 16;
 +		uints[6] = (tile.discovered ? 1 : 0) | tile.smoke << 8 | (tile.burning ? 1 << 16 : 0) | (frame.roofed[index] ? 1 << 17 : 0) | (Uint32)(tile.seenDoors & 6) << 17;
 +		uints[7] = index < perLevel && frame.waterAtEdge ? frame.waterAtEdge[index] : 0;
-+		uints[10] = (frame.ufoOfTile ? frame.ufoOfTile[index] : 0) | (frame.ufoPhaseOfTile ? frame.ufoPhaseOfTile[index] << 8 : 0);
++		uints[10] = (frame.ufoOfTile ? frame.ufoOfTile[index] : 0) | (frame.ufoPhaseOfTile ? frame.ufoPhaseOfTile[index] << 8 : 0)
++			| (frame.ufoPartsOfTile ? (Uint32)frame.ufoPartsOfTile[index] << 16 : 0);
 +		// (Each wall's paint while the wall stands as it was found, in whichever frame of its animation; not its rubble. See
 +		// FirstPersonView::showsWall.)
 +		Uint32 paints = 0;
@@ -36460,10 +36569,10 @@ index 000000000..ac82e8226
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..4223d25d8
+index 000000000..9d41719cd
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
-@@ -0,0 +1,379 @@
+@@ -0,0 +1,380 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -36616,6 +36725,7 @@ index 000000000..4223d25d8
 +		float muzzleFlashLight, muzzleFlashPos[3];
 +		// UFO lights (the option), crafts' mirrored sides and the wall paint (setting).
 +		const Uint8 *ufoOfTile, *ufoPhaseOfTile;  // a byte per tile each, or null
++		const Uint8 *ufoPartsOfTile;              // a byte per tile: which of its parts are a UFO's (bit 1 << part), or null
 +		bool ufoLightsOn;
 +		float ufoPulse[32], ufoBreath, ufoFaceShade[64], ufoRoofedFaceShade[64];
 +		int ufoCount;                             // at most 8
@@ -37061,10 +37171,10 @@ index 000000000..c0549df31
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..1f06f33ca
+index 000000000..882ff04f0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4262 @@
+@@ -0,0 +1,4263 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -39249,7 +39359,7 @@ index 000000000..1f06f33ca
 +	// (the part itself, as the tile has it: a steady UFO model's open faces and its lights' pulse)
 +	uvec4 partInfo = hit.part >= 0 ? texelFetch(uModelInfo, int(parts[hit.part])) : uvec4(0u);
 +	bool onSteadyUfo = partInfo.w != 0u;
-+	uint ufoMarks = texelFetch(uTiles, hitTile * 4 + 2).z; // which UFO's light reaches the tile (+1) | its pulse phase and marks << 8
++	uint ufoMarks = texelFetch(uTiles, hitTile * 4 + 2).z; // which UFO's light reaches the tile (+1) | its pulse phase and marks << 8 | its UFO parts << 16
 +	if (onSteadyUfo)
 +	{
 +		uint openFaces = exposedAt(partInfo, hit.voxel);
@@ -39377,7 +39487,8 @@ index 000000000..1f06f33ca
 +	// on a face turned halfway between it and the eye (on the face as "Surface relief" tilts it, if that is on: the
 +	// glint slides over panels and seams); a face looked along shows the sky's light; and the light of lamps, the
 +	// flashlight and flares gleams on a face turned to the eye.
-+	bool metal = uMetal != 0 && onUfo && !hit.emissive && !unseen && !hit.ghost && !onSea;
++	// (only the parts of the UFO's own data sets: not the ground under its outer wall, GitHub issue #291)
++	bool metal = uMetal != 0 && onUfo && ((ufoMarks >> uint(16 + clamp(hit.part, 0, 3))) & 1u) != 0u && !hit.emissive && !unseen && !hit.ghost && !onSea;
 +	vec3 metalNormal = normal;
 +	float metalFacing = 1.0; // (how squarely the face is turned to the eye)
 +	if (metal)
@@ -43024,10 +43135,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..bfe979e29
+index 000000000..a4df1e5a1
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5712 @@
+@@ -0,0 +1,5717 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -45014,7 +45125,7 @@ index 000000000..bfe979e29
 +}
 +
 +/**
-+ * Shots and explosions in 3D at the isometric map's pace: while the 3D view shows and a shot is
++ * Shots and explosions in 3D at the isometric map's pace: while the 3D view (or 3DIso) shows and a shot is
 + * flying or something is going off (a round's hit, a blast), and for CatchUpGrace after (the
 + * step that fires a burst's next round), the battle's timer may run up to CatchUpSteps steps it
 + * missed during a frame (OXCE's own frame skipping, whose option is off by default); otherwise
@@ -45024,19 +45135,24 @@ index 000000000..bfe979e29
 + * took 374 ms (a player's report: a building-sized chemical tower took ages to go up). Likewise
 + * each round of a burst takes the game about four steps (its flight, its hit, the next round),
 + * and with slow frames (a 640x400 view drawn on one core: 36 ms) a 10-round burst of fast rounds
-+ * took 1.2 s, the map 0.6 s (a player's report on 1.03: the X-Com Files' turbo laser). Walking
-+ * and everything else the view follows frame by frame keep one step a frame. The timer reads the
-+ * limit when it next runs (the battle's think runs it before this), so it applies a frame on.
-+ * Called every frame.
++ * took 1.2 s, the map 0.6 s (a player's report on 1.03: the X-Com Files' turbo laser). 3DIso
++ * the same as 3D: at one step a frame, its 30 frames a second fired a burst at half the map's
++ * pace (a player, GitHub issue #291: Final Mod Pack's minigun "is inconsistent fire rate between
++ * first person, and 3diso, and normal iso. I think 3d iso and first should share the higher,
++ * first person fire rate, while normal iso keeps its lower speed"). Walking and everything else
++ * the view follows frame by frame keep one step a frame (3DIso's walks: see paceIsoWalk). The
++ * timer reads the limit when it next runs (the battle's think runs it before this), so it
++ * applies a frame on. Called every frame.
 + */
 +void FirstPersonMode::catchUp()
 +{
 +	const Uint32 now = SDL_GetTicks();
-+	if (isActive() && (_state->_map->getProjectile() || !_state->_map->getExplosions()->empty()))
++	const bool shown = isActive() || iso3DOn();
++	if (shown && (_state->_map->getProjectile() || !_state->_map->getExplosions()->empty()))
 +	{
 +		_catchUpUntil = now + CatchUpGrace;
 +	}
-+	const bool catchingUp = isActive() && now < _catchUpUntil;
++	const bool catchingUp = shown && now < _catchUpUntil;
 +	Timer::maxFrameSkip = catchingUp ? std::max(Options::maxFrameSkip, CatchUpSteps) : Options::maxFrameSkip;
 +}
 +
@@ -77035,10 +77151,10 @@ index 000000000..7337152c8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..9007df320
+index 000000000..89f53db40
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2476 @@
+@@ -0,0 +1,2477 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -79466,6 +79582,7 @@ index 000000000..9007df320
 +	std::vector<UfoSpot> _ufos;          // the UFOs on the map
 +	std::vector<Uint8> _ufoOfTile;       // per tile: which UFO's light reaches it (its index + 1), 0 none
 +	std::vector<Uint8> _ufoPhaseOfTile;  // per tile of a UFO: its lights' pulse phase (bits 0-3, by its angle round the UFO), UFO tile and outer skin marks
++	std::vector<Uint8> _ufoPartsOfTile;  // per tile: which of its parts are of a UFO's data sets (bit 1 << part): the metal of setting "Metallic surfaces"
 +	std::vector<Uint8> _ufoGlowOfTile;   // per tile: how brightly its UFO's light falls there (0..255 at the tile's middle)
 +	bool _ufoLightsOn = false;           // the option is on and the map has UFOs (this frame)
 +	float _ufoPulse[2][16] = {};         // this frame's shade of a UFO light: [small light, big panel][phase]
@@ -81534,10 +81651,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..19fca3ab2
+index 000000000..93eeb1dd5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1541 @@
+@@ -0,0 +1,1542 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -82098,6 +82215,7 @@ index 000000000..19fca3ab2
 +	frame.ufoLightsOn = view._ufoLightsOn;
 +	frame.ufoOfTile = view._ufoOfTile.size() == tileCount ? view._ufoOfTile.data() : nullptr;
 +	frame.ufoPhaseOfTile = view._ufoPhaseOfTile.size() == tileCount ? view._ufoPhaseOfTile.data() : nullptr;
++	frame.ufoPartsOfTile = view._ufoPartsOfTile.size() == tileCount ? view._ufoPartsOfTile.data() : nullptr;
 +	std::copy(&view._ufoPulse[0][0], &view._ufoPulse[0][0] + 32, frame.ufoPulse);
 +	frame.ufoBreath = view._ufoBreath;
 +	std::copy(view._ufoFaceShade, view._ufoFaceShade + 64, frame.ufoFaceShade);
@@ -88184,10 +88302,10 @@ index 000000000..5ee90296f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..cc2f61012
+index 000000000..7ea970b57
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,843 @@
+@@ -0,0 +1,846 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -88449,6 +88567,9 @@ index 000000000..cc2f61012
 +/// itself, under its own top where it leaves the body's reach, and ends VoxelCorpsePast or more beyond that (a tile:
 +/// looking at the body, or over it at what lies behind, it is solid).
 +const double VoxelCorpsePast = 16.0;
++/// Or the aim goes down past it: it ends this far or more under the body's floor, voxels (half a level), its line meeting
++/// that floor within the body's reach (looking down a lift's shaft past a body on the lift).
++const double VoxelCorpseDownPast = 12.0;
 +/// A Celatid's voxel body hovers as its picture's frames do: up and down by this much (voxels), once in this long (ms),
 +/// swelling and shrinking by this share meanwhile (the owner: "Celatid should have some movement in voxel units also").
 +const double CelatidBob = 1.2, CelatidSwell = 0.04;
@@ -91900,10 +92021,10 @@ index 000000000..88ca185f3
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..8691839c4
+index 000000000..249d2f28a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,5888 @@
+@@ -0,0 +1,5964 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -93763,6 +93884,11 @@ index 000000000..8691839c4
 +const int BloodShadesFrom = 2, BloodShadesTo = 11, BloodShadesLeast = 6;
 +const double BloodSaturationLeast = 0.5, BloodBrightnessLeast = 0.25, BloodNotHueFrom = 12.0, BloodNotHueTo = 70.0;
 +const double BloodHueSpreadMost = 90.0, BloodColouredLeast = 0.3, BloodHueBrightnessLeast = 0.15;
++/// Setting "Obliteration": a body bleeds one colour (see bloodOf). Of the corpse's colours of blood: red (a group within
++/// BloodRedHueNear degrees of red's hue) when the living unit shows under BloodRedBodyMost of its pixels in that hue (it's
++/// no red robe or hide); else the one whose hue (within BloodBodyHueNear degrees) the living unit shows least, its body's
++/// colour being no blood; of two shown about as much (within BloodBodyShareTie of its pixels), the one the corpse shows more.
++const double BloodRedHueNear = 15.0, BloodRedBodyMost = 0.25, BloodBodyHueNear = 30.0, BloodBodyShareTie = 0.02;
 +
 +/**
 + * A palette colour's hue (in degrees), saturation and brightness (each 0 to 1), as an artist's colour picker has them.
@@ -93828,10 +93954,12 @@ index 000000000..8691839c4
 + * on the sheet too), so the game's red. Only colours of blood (see bloodGroup): the big mods draw many a corpse in
 + * colours its living unit hardly shows (a shirt, a skin, a robe), and a body bled those, an XPiratez Humanist brown and
 + * gold, X-COM's Ethereal its robe's gold and its lilac skin (a tester, GitHub issue #291: "Blood seems to occasionally
-+ * stain brown/ yellow?"). Found once for an armour and corpse, and kept for the battle.
++ * stain brown/ yellow?"). And one colour of them (see BloodRedHueNear): a corpse lying in its blood shows its body's colours
++ * too, and Final Mod Pack's Salamandron, green in red blood, bled both. Found once for an armour and corpse, and kept for
++ * the battle.
 + * @param armor The unit's armour (its sprite sheet: the living unit), or null.
 + * @param corpses Its corpse's parts (a big unit's four).
-+ * @return The blood's colours, each as often as the corpse shows it; empty for none found (the game's red, then).
++ * @return The blood's shades, each as often as the corpse shows it; empty for none found (the game's red, then).
 + */
 +const std::vector<Uint8> &FirstPersonView::bloodOf(const Armor *armor, const std::vector<const RuleItem*> &corpses)
 +{
@@ -93848,7 +93976,13 @@ index 000000000..8691839c4
 +	{
 +		return blood;
 +	}
-+	int liveCounts[16] = {}, live = 0;
++	const SDL_Color *palette = getPalette();
++	if (!palette)
++	{
++		return blood;
++	}
++	// (the living unit's colours by group, and by hue: its coloured pixels, see BloodBodyHueNear)
++	int liveCounts[16] = {}, live = 0, liveHues[360] = {};
 +	for (int frame = 0; frame < (int)sheet->getTotalFrames(); ++frame)
 +	{
 +		const Surface *picture = sheet->getFrame(frame);
@@ -93859,6 +93993,9 @@ index 000000000..8691839c4
 +				if (!color) continue;
 +				++liveCounts[color >> 4];
 +				++live;
++				double hue, saturation, brightness;
++				colourHsv(palette[color], hue, saturation, brightness);
++				if (saturation >= BloodColouredLeast && brightness >= BloodHueBrightnessLeast) ++liveHues[std::min(359, (int)hue)];
 +			}
 +	}
 +	std::vector<Uint8> dead;
@@ -93875,20 +94012,70 @@ index 000000000..8691839c4
 +				++deadCounts[color >> 4];
 +			}
 +	}
-+	const SDL_Color *palette = getPalette();
-+	if (!live || dead.empty() || !palette)
++	if (!live || dead.empty())
 +	{
 +		return blood;
 +	}
 +	bool bloodColoured[16];
 +	for (int group = 0; group < 16; ++group) bloodColoured[group] = bloodGroup(palette, group);
++	int bloodCounts[16] = {};
 +	for (const Uint8 color : dead)
 +	{
 +		const int group = color >> 4;
 +		double hue, saturation, brightness;
 +		colourHsv(palette[color], hue, saturation, brightness);
 +		if (deadCounts[group] >= BloodGroupLeast * dead.size() && liveCounts[group] < BloodLiveMost * live && bloodColoured[group]
-+			&& saturation >= BloodColouredLeast) blood.push_back(color);
++			&& saturation >= BloodColouredLeast)
++		{
++			blood.push_back(color);
++			++bloodCounts[group];
++		}
++	}
++	// One colour (a tester, GitHub issue #291: Final Mod Pack's Salamandron, a green body lying in red blood, bled "green, AND
++	// red ... it should be picking only 1 color"): red, people and most beasts lying in red blood, unless the living unit is
++	// red; else the group whose hue the living unit shows least (see BloodRedHueNear, BloodBodyHueNear).
++	int chosen = -1, red = -1;
++	double chosenShare = 0.0;
++	auto liveNear = [&](double hue, double near)
++	{
++		int count = 0;
++		for (int at = 0; at < 360; ++at)
++		{
++			if (std::abs(std::remainder(at - hue, 360.0)) <= near) count += liveHues[at];
++		}
++		return (double)count / live;
++	};
++	for (int group = 0; group < 16; ++group)
++	{
++		if (!bloodCounts[group]) continue;
++		// (the group's hue: the mean round the circle of its coloured middle shades)
++		double sine = 0.0, cosine = 0.0;
++		for (int shade = BloodShadesFrom; shade <= BloodShadesTo; ++shade)
++		{
++			double hue, saturation, brightness;
++			colourHsv(palette[group * 16 + shade], hue, saturation, brightness);
++			if (saturation < BloodColouredLeast || brightness < BloodHueBrightnessLeast) continue;
++			sine += std::sin(hue * Pi / 180.0);
++			cosine += std::cos(hue * Pi / 180.0);
++		}
++		const double groupHue = std::atan2(sine, cosine) * 180.0 / Pi, share = liveNear(groupHue, BloodBodyHueNear);
++		if (std::abs(groupHue) <= BloodRedHueNear && liveNear(groupHue, BloodRedHueNear) < BloodRedBodyMost && (red < 0 || bloodCounts[group] > bloodCounts[red]))
++		{
++			red = group;
++		}
++		if (chosen < 0 || share < chosenShare - BloodBodyShareTie || (share <= chosenShare + BloodBodyShareTie && bloodCounts[group] > bloodCounts[chosen]))
++		{
++			chosen = group;
++			chosenShare = share;
++		}
++	}
++	if (red >= 0)
++	{
++		chosen = red;
++	}
++	if (chosen >= 0 && bloodCounts[chosen] < (int)blood.size())
++	{
++		blood.erase(std::remove_if(blood.begin(), blood.end(), [&](Uint8 color) { return color >> 4 != chosen; }), blood.end());
 +	}
 +	return blood;
 +}
@@ -95734,7 +95921,17 @@ index 000000000..8691839c4
 +			const double toX = step.sprite.world[0] - _eye[0], toY = step.sprite.world[1] - _eye[1];
 +			const double along = length > 0.0 ? (toX * wayX + toY * wayY) / length : 0.0;
 +			const double beside = length > 0.0 ? std::abs(toX * wayY - toY * wayX) / length : 1e9;
-+			if (along > 0.0 && beside <= reach && length > along + reach)
++			// (Or the aim goes down past it: it ends half a level or more under the body, and its line meets the body's
++			// floor within its reach. Looking down a UFO's lift shaft, a body lying on the lift's pad, the aim ends on
++			// the pad below, right under the body, and it stayed solid: a player, GitHub issue #291, "Corpses ontop of
++			// ufo lift tunnels block visibility, you cannot see down through lift".)
++			const double floorAt = step.sprite.world[2], aimAt = _pointerAim.z + 0.5;
++			if (aimAt < floorAt - VoxelCorpseDownPast && _eye[2] > floorAt)
++			{
++				const double share = (_eye[2] - floorAt) / (_eye[2] - aimAt);
++				if (std::hypot(_eye[0] + wayX * share - step.sprite.world[0], _eye[1] + wayY * share - step.sprite.world[1]) <= reach) bodyOpacity = _faintPile.opacity;
++			}
++			if (bodyOpacity >= 1.0 && along > 0.0 && beside <= reach && length > along + reach)
 +			{
 +				// (Before a unit standing behind it, whose legs it hides. Else only where the body itself is between the
 +				// eye and the place aimed at: the aim's line goes through it, under the top it really has where it leaves
@@ -106351,10 +106548,10 @@ index 000000000..a86c9f2da
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewUfo.cpp b/src/FirstPerson/FirstPersonViewUfo.cpp
 new file mode 100644
-index 000000000..c49812b13
+index 000000000..35c5f2d97
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewUfo.cpp
-@@ -0,0 +1,1662 @@
+@@ -0,0 +1,1668 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -106917,6 +107114,7 @@ index 000000000..c49812b13
 +	_ufos.clear();
 +	_ufoOfTile.clear();
 +	_ufoPhaseOfTile.clear();
++	_ufoPartsOfTile.clear();
 +	_ufoGlowOfTile.clear();
 +	_ufoPaletteHash = 0;
 +	if (!_sharedModelsOwner)
@@ -107037,10 +107235,14 @@ index 000000000..c49812b13
 +	}
 +
 +	// Which tiles belong to a UFO: any of their parts comes from a UFO's data set (1), from a
-+	// set only UFOs use (2).
++	// set only UFOs use (2); and which parts those are (the metal: a tile of the ground with
++	// the hull's outer wall on it is the UFO's, its floor is no metal: a tester saw a strip of
++	// ground along a Final Mod Pack UFO shine, GitHub issue #291: "areas outside ufo sometimes
++	// gain metal shiny effect on ground?").
 +	const int mapSizeX = _save->getMapSizeX(), mapSizeY = _save->getMapSizeY(), mapSizeZ = _save->getMapSizeZ(),
 +		tileCount = mapSizeX * mapSizeY * mapSizeZ;
 +	std::vector<char> isUfoTile(tileCount, 0);
++	_ufoPartsOfTile.assign(tileCount, 0);
 +	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
 +	{
 +		const Tile *tile = _save->getTile(tileIndex);
@@ -107049,6 +107251,7 @@ index 000000000..c49812b13
 +			const MapData *mapData = tile->getMapData((TilePart)part);
 +			if (!mapData || !mapData->getDataset() || !ufoSets.count(mapData->getDataset()->getName())) continue;
 +			isUfoTile[tileIndex] = std::max<char>(isUfoTile[tileIndex], exclusiveSets.count(mapData->getDataset()->getName()) ? 2 : 1);
++			_ufoPartsOfTile[tileIndex] |= (Uint8)(1 << part);
 +		}
 +	}
 +
@@ -108739,10 +108942,10 @@ index 000000000..9e90afa10
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelBodies.cpp b/src/FirstPerson/FirstPersonVoxelBodies.cpp
 new file mode 100644
-index 000000000..fdb6ab448
+index 000000000..e87d9e611
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelBodies.cpp
-@@ -0,0 +1,7113 @@
+@@ -0,0 +1,7120 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -108890,8 +109093,13 @@ index 000000000..fdb6ab448
 +/// The last death frame's shape leans back at least this many degrees, those before it in even steps; a low picture's
 +/// at most FallMostLean (flat, it would lie half as long again as it is drawn).
 +constexpr float FallLastLean = 50.0f, FallMostLean = 65.0f;
-+/// A big unit's wreck (see makeFalls) is never pressed lower than this much of its body's height.
-+constexpr float WreckLowest = 0.35f;
++/// A big unit's wreck (see makeFalls) is never pressed lower than this much of its body's height; and a unit two tiles
++/// by two stands at most WreckTallest voxels as a wreck (half a level), a little under a soldier kneeling (a soldier's
++/// body stands 25 voxels, kneels about 16), however tall its wreck's picture stands (a tester, GitHub issue #291: "Stuff
++/// like sectopods, FMP obliterators ... still maintain a pretty high corpse ... cap the height at, what 20 voxels? a
++/// little under kneeling height ... for ALL 2x2": a Sectopod's wreck stood 20 voxels, Final Mod Pack's Obliterator's
++/// 16); the unit table's "wreck: tall" keeps one as before.
++constexpr float WreckLowest = 0.35f, WreckTallest = 12.0f;
 +/// A big animal's wreck (a unit the table names a beast or gives legs) is this much of its body's height at most: its
 +/// wreck's picture stands as tall as its own, and dead on its feet at seven tenths of its height a spider queen looked
 +/// alive ("bigspiders on the map don't QUITE look dead enough", a player, GitHub issue #250).
@@ -112739,7 +112947,7 @@ index 000000000..fdb6ab448
 +/// the map's floor). The owner: "deaths should not be like planks! The body should organically collapse like in
 +/// sprites - and the death should be like a dead body sprite (in equipment menu - just voxelised to give volume!)".
 +void makeFalls(VoxelUnitModel &model, const std::vector<std::vector<Uint8>> &deaths, const std::vector<Uint8> &corpse, const HeldItem &lying, const SDL_Color *palette, bool big, bool hull,
-+	bool animal = false)
++	bool animal = false, float tallest = 0.0f)
 +{
 +	// The standing body's height and depth: the fall's shapes are as thick as it stood deep, and it lies as long as it
 +	// stood tall (not much longer than its tile: it lies in the tile's middle, not through the walls round it).
@@ -112809,7 +113017,8 @@ index 000000000..fdb6ab448
 +		int wreckFrom = FrameSize;
 +		for (int i = 0; i < FrameSize * FrameSize && wreckFrom == FrameSize; ++i) if (corpse[i]) wreckFrom = i / FrameSize;
 +		const float tall = std::max(1.0f, highest - drop), lost = std::max(0.0f, wreckFrom - standsFrom - drop);
-+		const float squash = std::clamp((tall - lost) / tall, WreckLowest, animal ? AnimalWreckMost : 1.0f);
++		// (and at most tallest high, if that is said: see WreckTallest)
++		const float squash = std::min(std::clamp((tall - lost) / tall, WreckLowest, animal ? AnimalWreckMost : 1.0f), tallest > 0.0f ? tallest / tall : 1.0f);
 +		std::unordered_set<long long> taken; // (two cubes pressed into one cell are one)
 +		for (size_t k = 0; k < own; ++k)
 +		{
@@ -115769,7 +115978,8 @@ index 000000000..fdb6ab448
 +	makeWalk(*model, routine, leftHolds, rightHolds, walks, beast);
 +	// (a small turret's wreck is its own block too, as a big turret's: its corpse's picture laid flat on the floor as a
 +	// body's is was "a big metal smear", the same issue)
-+	makeFalls(*model, deaths, corpse, lying, palette, routine.big || smallTurret, bigHull || smallTurret, routine.beast || legsASide);
++	makeFalls(*model, deaths, corpse, lying, palette, routine.big || smallTurret, bigHull || smallTurret, routine.beast || legsASide,
++		routine.big && !(routine.traits & 16777216) ? WreckTallest * VOXELSCALE : 0.0f);
 +	return model;
 +}
 +
@@ -116686,10 +116896,10 @@ index 000000000..2b8e58cc7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.cpp b/src/FirstPerson/FirstPersonVoxelUnits.cpp
 new file mode 100644
-index 000000000..13937256f
+index 000000000..31e9f39c9
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.cpp
-@@ -0,0 +1,1470 @@
+@@ -0,0 +1,1525 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -116810,6 +117020,45 @@ index 000000000..13937256f
 +const int ReliefAlike = 75;
 +/// A unit that can't move is a mount (see modelFor) when this many of its eight drawings are the same picture.
 +const int MountAlike = 3;
++/// A unit is drawn as an outline (see modelFor) when its drawings' pixels are under this many in a hundred of the pixels
++/// their outlines enclose: the X-Com Files' Poltergeist 45, any other unit of the five games 89 at least.
++const int OutlineDrawnMost = 60;
++
++/**
++ * How much of what a unit's drawings enclose they draw, in hundredths: a picture filled in, 100; an outline round an empty
++ * inside, far less (what isn't reached from the frame's edge through empty pixels is enclosed).
++ * @param frames Its eight drawings (FrameSize square).
++ * @return The share; 100 for nothing drawn.
++ */
++static int drawnShare(const std::vector<Uint8> (&frames)[8])
++{
++	long long drawn = 0, enclosed = 0;
++	std::vector<char> outside;
++	std::vector<int> toVisit;
++	for (const std::vector<Uint8> &frame : frames)
++	{
++		if ((int)frame.size() != FrameSize * FrameSize) continue;
++		outside.assign(frame.size(), 0);
++		toVisit.clear();
++		for (int i = 0; i < FrameSize; ++i)
++			for (const int at : { i, (FrameSize - 1) * FrameSize + i, i * FrameSize, i * FrameSize + FrameSize - 1 })
++				if (!frame[at] && !outside[at]) { outside[at] = 1; toVisit.push_back(at); }
++		while (!toVisit.empty())
++		{
++			const int at = toVisit.back();
++			toVisit.pop_back();
++			const int x = at % FrameSize, y = at / FrameSize;
++			for (const int next : { x > 0 ? at - 1 : -1, x + 1 < FrameSize ? at + 1 : -1, y > 0 ? at - FrameSize : -1, y + 1 < FrameSize ? at + FrameSize : -1 })
++				if (next >= 0 && !frame[next] && !outside[next]) { outside[next] = 1; toVisit.push_back(next); }
++		}
++		for (size_t at = 0; at < frame.size(); ++at)
++		{
++			drawn += frame[at] != 0;
++			enclosed += !outside[at];
++		}
++	}
++	return enclosed > 0 ? (int)(drawn * 100 / enclosed) : 100;
++}
 +/// A tank's turret tops out this many voxels up (see modelFor): the owner's number.
 +const int TankTop = 20;
 +
@@ -117403,6 +117652,14 @@ index 000000000..13937256f
 +		ditherHoles(lying.picture, lying.width, lying.height, drawn, holes);
 +		if (drawn > 0 && holes * 100 >= drawn * DitherShare) fillDither(lying.picture, lying.width, lying.height);
 +	}
++	// A unit drawn as an outline (the X-Com Files' Poltergeist, a ghost: a line of light round nothing) has no body to make:
++	// carved from outlines it was a thin stick. It is drawn as its picture, as with the setting off, as the map draws it; the
++	// unit table's "shape: picture" draws any unit so, any other shape makes one a body.
++	if (look.picture == 1 || (look.picture == -1 && !routine->big && drawnShare(routine->whole ? parts[0].frame : composite) < OutlineDrawnMost))
++	{
++		_models[key] = nullptr;
++		return nullptr;
++	}
 +
 +	// The items in hand: their inventory pictures as the game draws them in a hand (with their own recolouring).
 +	HeldItem items[2];
@@ -117558,6 +117815,12 @@ index 000000000..13937256f
 +		const Uint8 pieces[2] = { 'P', 1 };
 +		hashBytes(hash, pieces, 2);
 +	}
++	// (a big unit's wreck as tall as its picture stands, by the unit table: the same)
++	if (look.wreckTall == 1)
++	{
++		const Uint8 wreck[2] = { 'W', 1 };
++		hashBytes(hash, wreck, 2);
++	}
 +	// (a smooth back, by the unit table: only said of a unit hashed in, as above)
 +	if (look.smoothBack == 1)
 +	{
@@ -117631,6 +117894,8 @@ index 000000000..13937256f
 +		if (look.gunSides == 1) job->traits |= 4194304;
 +		// (a cut-off piece of the legs dropped, as before 1.18, by the unit table: see makeModel in FirstPersonVoxelBodies.cpp)
 +		if (look.piecesDropped == 1) job->traits |= 8388608;
++		// (a big unit's wreck as tall as its picture stands, as before 1.18, by the unit table: see makeFalls there)
++		if (look.wreckTall == 1) job->traits |= 16777216;
 +		job->tankHull = tankHull;
 +		job->tankTop = tankTop;
 +		job->flatTop = flatTop / 100.0f;
@@ -126083,10 +126348,10 @@ index 000000000..f3fca9a33
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 000000000..8e10fd99b
+index 000000000..a7c190aea
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,715 @@
+@@ -0,0 +1,721 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -126225,6 +126490,7 @@ index 000000000..8e10fd99b
 +		int frontal = -1; // (the body kept to its front and back drawings' outlines: 1; a big walker cut by its four drawings from front, back and sides: 2; as ever: 0)
 +		int animated = -1; // (a body for each frame of the sprite's own animation, if it has one: 1 or nothing said; one body: 0; one body that rises, sinks and swells in a slow beat: 2)
 +		int relief = -1; // (the body is its one drawing given volume: 1; carved from its drawings: 0; nothing said: by what its drawings are)
++		int picture = -1; // (no body: drawn as its picture, as with the setting off: 1; a body: 0; nothing said: by what its drawings are, see OutlineDrawnMost)
 +		int arms = -1; // (a bit each: 1 its arms outside the body, 2 coloured along their length, 4 painted by their own drawing alone, 8 posed on their bones, 16 the elbow of an arm that holds its item up where its drawing ends, 32 an arm that holds an item as long as its own drawing is; 0 as drawn)
 +		int standard = -1; // (a person: its body made the standard humanoid: 1; as its drawings alone leave it, as ever: 0)
 +		int roundTrunk = -1; // (a long body's trunk as broad as it is tall: 1; as broad as its frontal drawings have it, as ever: 0)
@@ -126246,6 +126512,7 @@ index 000000000..8e10fd99b
 +		int earsApart = -1; // (an animal's ears stand apart as its front drawing has them, however thick its side drawing draws them: 1; only thin ones, as ever: 0)
 +		int neckNone = -1; // (no big head on a narrow torso is looked for: what is drawn under the shoulders is the trunk as drawn, no chin and thin neck: 1; looked for, as ever: 0)
 +		int piecesDropped = -1; // (a piece of its legs the carving cut off goes, as it went before 1.18: 1; joined back on, as every unit is: 0)
++		int wreckTall = -1; // (a unit two tiles by two: its wreck as tall as its picture stands, as before 1.18: 1; at most 12 voxels, as every one's: 0)
 +	};
 +	/// Does a name hold a word of the unit table? A name's words are its runs of letters (STR_GHOST_GAL: STR, GHOST,
 +	/// GAL; BLACK_CAT.PCK: BLACK, CAT, PCK), and a pattern is a word (CAT: not CATGIRL), a word's start (GHOST*:
@@ -126547,7 +126814,7 @@ index 000000000..8e10fd99b
 +			for (const auto& entry : units.children())
 +			{
 +				std::vector<std::string> names;
-+				std::string shape, top, sculpt, animation, arms, humanoid, trunk, head, tail, paint, kneel, hover, back, stands, waist, ears, neck, figure, gun, pieces;
++				std::string shape, top, sculpt, animation, arms, humanoid, trunk, head, tail, paint, kneel, hover, back, stands, waist, ears, neck, figure, gun, pieces, wreck;
 +				int seeThrough = 0, torsoDepth = 0, flat = 100, flatUnder = 100, legs = 0, barrels = 0;
 +				UnitLook look;
 +				entry.tryRead("names", names);
@@ -126557,6 +126824,7 @@ index 000000000..8e10fd99b
 +					look.relief = shape == "relief" ? 1 : 0;
 +					look.smallTurret = shape == "turret" ? 1 : 0;
 +					look.boxTank = shape == "tank" ? 1 : 0;
++					look.picture = shape == "picture" ? 1 : 0;
 +				}
 +				if (entry.tryRead("seeThrough", seeThrough)) look.shows = 100 - std::clamp(seeThrough, 0, 90);
 +				if (entry.tryRead("torsoDepth", torsoDepth)) look.torsoDepth = std::clamp(torsoDepth, 0, 200);
@@ -126587,6 +126855,7 @@ index 000000000..8e10fd99b
 +				if (entry.tryRead("ears", ears)) look.earsApart = ears == "apart" ? 1 : 0;
 +				if (entry.tryRead("neck", neck)) look.neckNone = neck == "none" ? 1 : 0;
 +				if (entry.tryRead("pieces", pieces)) look.piecesDropped = pieces == "dropped" ? 1 : 0;
++				if (entry.tryRead("wreck", wreck)) look.wreckTall = wreck == "tall" ? 1 : 0;
 +				if (entry.tryRead("figure", figure)) look.feminine = figure == "feminine" ? 1 : 0;
 +				if (entry.tryRead("legs", legs)) look.legs = std::clamp(legs, 0, 14);
 +				if (entry.tryRead("barrels", barrels)) look.barrels = std::clamp(barrels, 0, 4);
@@ -126704,6 +126973,7 @@ index 000000000..8e10fd99b
 +			if (entry.second.frontal != -1) look.frontal = entry.second.frontal;
 +			if (entry.second.animated != -1) look.animated = entry.second.animated;
 +			if (entry.second.relief != -1) look.relief = entry.second.relief;
++			if (entry.second.picture != -1) look.picture = entry.second.picture;
 +			if (entry.second.arms != -1) look.arms = entry.second.arms;
 +			if (entry.second.standard != -1) look.standard = entry.second.standard;
 +			if (entry.second.roundTrunk != -1) look.roundTrunk = entry.second.roundTrunk;
@@ -126726,6 +126996,7 @@ index 000000000..8e10fd99b
 +			if (entry.second.earsApart != -1) look.earsApart = entry.second.earsApart;
 +			if (entry.second.neckNone != -1) look.neckNone = entry.second.neckNone;
 +			if (entry.second.piecesDropped != -1) look.piecesDropped = entry.second.piecesDropped;
++			if (entry.second.wreckTall != -1) look.wreckTall = entry.second.wreckTall;
 +		}
 +		return look;
 +	}
@@ -127375,7 +127646,7 @@ index 0a825f760..a753621bb 100644
  	/// Name of class used in script.
  	static constexpr const char *ScriptName = "BattleItem";
 diff --git a/src/Savegame/BattleUnit.cpp b/src/Savegame/BattleUnit.cpp
-index 46fbf1ffd..00b6b234f 100644
+index 46fbf1ffd..2e0f7dce6 100644
 --- a/src/Savegame/BattleUnit.cpp
 +++ b/src/Savegame/BattleUnit.cpp
 @@ -53,6 +53,7 @@
@@ -127464,6 +127735,17 @@ index 46fbf1ffd..00b6b234f 100644
  		setValueMax(_health, - std::get<toHealth>(args.data), std::min(overKillMinimum, _health), _stats.health); // `std::min` required because of script that could set `_health = -100`, if we do not have "overkill" `-100` become min value allowed by this line, if "overkill" then this line can go lower than this.
  
  		setValueMax(_mana, - std::get<toMana>(args.data), 0, _stats.mana);
+@@ -1853,8 +1881,10 @@ int BattleUnit::damage(Position relative, int damage, const RuleDamageType *type
+ 
+ 		if (isWoundable())
+ 		{
++			const int woundsBefore = _fatalWounds[bodypart]; // OpenXcom3D add-on: setting "Blood trails", a drop for each wound the hit gives
+ 			setValueMax(_fatalWounds[bodypart], std::get<toWound>(args.data), 0, UnitStats::BaseStatLimit);
+ 			moraleChange(-std::get<toWound>(args.data));
++			FirstPerson::bleedHit(save, this, _fatalWounds[bodypart] - woundsBefore);
+ 		}
+ 
+ 		setValueMax(_currentArmor[side], - std::get<toArmor>(args.data), 0, _maxArmor[side]);
 diff --git a/src/Savegame/BattleUnit.h b/src/Savegame/BattleUnit.h
 index ecc040fb6..e4005c700 100644
 --- a/src/Savegame/BattleUnit.h

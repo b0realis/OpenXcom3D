@@ -437,6 +437,10 @@ void noteHealthDamage(int health);
 /// Setting "Blood trails": a unit with fatal wounds leaves blood on the floor, by its wounds: a step's drops (UnitWalkBState,
 /// each step finished) or, as its side's turn starts, the pool it bleeds where it stays (SavedBattleGame). See FirstPersonApi.cpp.
 void bleed(SavedBattleGame *save, BattleUnit *unit, bool turn);
+/// Setting "Blood trails": a hit's fatal wounds leave a drop each under the unit as it is hit (BattleUnit::damage). See FirstPersonApi.cpp.
+void bleedHit(SavedBattleGame *save, BattleUnit *unit, int wounds);
+/// Setting "Blood trails": a unit killed by a hit leaves a pool where it lies (UnitDieBState, its corpse down). See FirstPersonApi.cpp.
+void bleedDeath(SavedBattleGame *save, BattleUnit *unit, const RuleDamageType *damage);
 /// A hit-log entry the game makes (SavedBattleGame::appendToHitLog, either side's turn: its own log keeps only the player's),
 /// kept for the Live command feed's hit log tab (the current turn's). See FirstPersonApi.cpp.
 void hitLogged(BattlescapeState *state, int type, int faction, const std::string &text);
@@ -561,6 +565,8 @@ inline float overKillShare(float armorShare) { return armorShare; }
 inline bool solidGroundBelow(const Mod *, const Tile *) { return false; }
 inline void noteHealthDamage(int) { }
 inline void bleed(SavedBattleGame *, BattleUnit *, bool) { }
+inline void bleedHit(SavedBattleGame *, BattleUnit *, int) { }
+inline void bleedDeath(SavedBattleGame *, BattleUnit *, const RuleDamageType *) { }
 inline void hitLogged(BattlescapeState *, int, int, const std::string &) { }
 inline int lastHealthDamage() { return 0; }
 inline std::string hitLogDetail(BattlescapeState *, const BattleUnit *, int, int, bool) { return std::string(); }

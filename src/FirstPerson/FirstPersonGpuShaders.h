@@ -2182,7 +2182,7 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 	// (the part itself, as the tile has it: a steady UFO model's open faces and its lights' pulse)
 	uvec4 partInfo = hit.part >= 0 ? texelFetch(uModelInfo, int(parts[hit.part])) : uvec4(0u);
 	bool onSteadyUfo = partInfo.w != 0u;
-	uint ufoMarks = texelFetch(uTiles, hitTile * 4 + 2).z; // which UFO's light reaches the tile (+1) | its pulse phase and marks << 8
+	uint ufoMarks = texelFetch(uTiles, hitTile * 4 + 2).z; // which UFO's light reaches the tile (+1) | its pulse phase and marks << 8 | its UFO parts << 16
 	if (onSteadyUfo)
 	{
 		uint openFaces = exposedAt(partInfo, hit.voxel);
@@ -2310,7 +2310,8 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 	// on a face turned halfway between it and the eye (on the face as "Surface relief" tilts it, if that is on: the
 	// glint slides over panels and seams); a face looked along shows the sky's light; and the light of lamps, the
 	// flashlight and flares gleams on a face turned to the eye.
-	bool metal = uMetal != 0 && onUfo && !hit.emissive && !unseen && !hit.ghost && !onSea;
+	// (only the parts of the UFO's own data sets: not the ground under its outer wall, GitHub issue #291)
+	bool metal = uMetal != 0 && onUfo && ((ufoMarks >> uint(16 + clamp(hit.part, 0, 3))) & 1u) != 0u && !hit.emissive && !unseen && !hit.ghost && !onSea;
 	vec3 metalNormal = normal;
 	float metalFacing = 1.0; // (how squarely the face is turned to the eye)
 	if (metal)

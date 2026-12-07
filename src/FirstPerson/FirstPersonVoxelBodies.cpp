@@ -145,8 +145,13 @@ constexpr float FallUpright = 0.85f, FallFlat = 0.4f;
 /// The last death frame's shape leans back at least this many degrees, those before it in even steps; a low picture's
 /// at most FallMostLean (flat, it would lie half as long again as it is drawn).
 constexpr float FallLastLean = 50.0f, FallMostLean = 65.0f;
-/// A big unit's wreck (see makeFalls) is never pressed lower than this much of its body's height.
-constexpr float WreckLowest = 0.35f;
+/// A big unit's wreck (see makeFalls) is never pressed lower than this much of its body's height; and a unit two tiles
+/// by two stands at most WreckTallest voxels as a wreck (half a level), a little under a soldier kneeling (a soldier's
+/// body stands 25 voxels, kneels about 16), however tall its wreck's picture stands (a tester, GitHub issue #291: "Stuff
+/// like sectopods, FMP obliterators ... still maintain a pretty high corpse ... cap the height at, what 20 voxels? a
+/// little under kneeling height ... for ALL 2x2": a Sectopod's wreck stood 20 voxels, Final Mod Pack's Obliterator's
+/// 16); the unit table's "wreck: tall" keeps one as before.
+constexpr float WreckLowest = 0.35f, WreckTallest = 12.0f;
 /// A big animal's wreck (a unit the table names a beast or gives legs) is this much of its body's height at most: its
 /// wreck's picture stands as tall as its own, and dead on its feet at seven tenths of its height a spider queen looked
 /// alive ("bigspiders on the map don't QUITE look dead enough", a player, GitHub issue #250).
@@ -3994,7 +3999,7 @@ constexpr float WreckSkinDepth = 1.5f * VOXELSCALE;
 /// the map's floor). The owner: "deaths should not be like planks! The body should organically collapse like in
 /// sprites - and the death should be like a dead body sprite (in equipment menu - just voxelised to give volume!)".
 void makeFalls(VoxelUnitModel &model, const std::vector<std::vector<Uint8>> &deaths, const std::vector<Uint8> &corpse, const HeldItem &lying, const SDL_Color *palette, bool big, bool hull,
-	bool animal = false)
+	bool animal = false, float tallest = 0.0f)
 {
 	// The standing body's height and depth: the fall's shapes are as thick as it stood deep, and it lies as long as it
 	// stood tall (not much longer than its tile: it lies in the tile's middle, not through the walls round it).
@@ -4064,7 +4069,8 @@ void makeFalls(VoxelUnitModel &model, const std::vector<std::vector<Uint8>> &dea
 		int wreckFrom = FrameSize;
 		for (int i = 0; i < FrameSize * FrameSize && wreckFrom == FrameSize; ++i) if (corpse[i]) wreckFrom = i / FrameSize;
 		const float tall = std::max(1.0f, highest - drop), lost = std::max(0.0f, wreckFrom - standsFrom - drop);
-		const float squash = std::clamp((tall - lost) / tall, WreckLowest, animal ? AnimalWreckMost : 1.0f);
+		// (and at most tallest high, if that is said: see WreckTallest)
+		const float squash = std::min(std::clamp((tall - lost) / tall, WreckLowest, animal ? AnimalWreckMost : 1.0f), tallest > 0.0f ? tallest / tall : 1.0f);
 		std::unordered_set<long long> taken; // (two cubes pressed into one cell are one)
 		for (size_t k = 0; k < own; ++k)
 		{
@@ -7024,7 +7030,8 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	makeWalk(*model, routine, leftHolds, rightHolds, walks, beast);
 	// (a small turret's wreck is its own block too, as a big turret's: its corpse's picture laid flat on the floor as a
 	// body's is was "a big metal smear", the same issue)
-	makeFalls(*model, deaths, corpse, lying, palette, routine.big || smallTurret, bigHull || smallTurret, routine.beast || legsASide);
+	makeFalls(*model, deaths, corpse, lying, palette, routine.big || smallTurret, bigHull || smallTurret, routine.beast || legsASide,
+		routine.big && !(routine.traits & 16777216) ? WreckTallest * VOXELSCALE : 0.0f);
 	return model;
 }
 

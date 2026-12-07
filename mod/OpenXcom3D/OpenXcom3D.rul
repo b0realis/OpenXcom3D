@@ -281,7 +281,9 @@ firstPerson:
   #          big, at least 1.2 times as long as wide), turret (one tile big and unable to move: a plain block standing
   #          on the floor, with its gun, as the big turrets are), tank (two tiles by two, drawn on one frame: a hull box
   #          and a turret box on its deck, their sizes the ones whose outlines best match its eight drawings, with its
-  #          gun), or upright (as ever: to take a unit out of an earlier entry)
+  #          gun), picture (no body: drawn as its picture, as with the setting off; a unit drawn as an outline round
+  #          nothing, a ghost, is drawn so unless told otherwise), or upright (as ever: to take a unit out of an earlier
+  #          entry)
   #   torsoDepth: the most a torso is deep below the shoulders, in hundredths of its width (80), cut at the front; 0: no limit
   #   top: back (what faces up is painted by the back drawing: the top of a head is hair), or slant (as ever)
   #   sculpt: frontal (nothing of the body stands outside what its front and back drawings show: the gap between an arm
@@ -349,6 +351,8 @@ firstPerson:
   #   pieces: dropped (a piece of its legs that the carving by its drawings cut off goes, as before 1.18: where its
   #           drawings don't agree on where a leg stands), or joined (as every unit: the piece, a foot, a leg below the
   #           knee, is joined back on to the legs above it, a slice a row as wide as its front drawing draws the leg)
+  #   wreck: tall (a unit two tiles by two: its wreck stands as tall as its wreck's picture, as before 1.18), or low
+  #           (as every such unit: at most 12 voxels high, half a level, a little under a soldier kneeling)
   # A name of one star, "*", is every unit.
   # A later entry (or a later mod's) overrides what it sets.
   units:

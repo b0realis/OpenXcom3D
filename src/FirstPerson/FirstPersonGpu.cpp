@@ -1693,7 +1693,8 @@ void FirstPersonGpu::State::encodeTiles(const Frame &frame)
 		uints[5] = (Uint32)(tile.swing[0] + 1) | (Uint32)(tile.swing[1] + 1) << 16;
 		uints[6] = (tile.discovered ? 1 : 0) | tile.smoke << 8 | (tile.burning ? 1 << 16 : 0) | (frame.roofed[index] ? 1 << 17 : 0) | (Uint32)(tile.seenDoors & 6) << 17;
 		uints[7] = index < perLevel && frame.waterAtEdge ? frame.waterAtEdge[index] : 0;
-		uints[10] = (frame.ufoOfTile ? frame.ufoOfTile[index] : 0) | (frame.ufoPhaseOfTile ? frame.ufoPhaseOfTile[index] << 8 : 0);
+		uints[10] = (frame.ufoOfTile ? frame.ufoOfTile[index] : 0) | (frame.ufoPhaseOfTile ? frame.ufoPhaseOfTile[index] << 8 : 0)
+			| (frame.ufoPartsOfTile ? (Uint32)frame.ufoPartsOfTile[index] << 16 : 0);
 		// (Each wall's paint while the wall stands as it was found, in whichever frame of its animation; not its rubble. See
 		// FirstPersonView::showsWall.)
 		Uint32 paints = 0;

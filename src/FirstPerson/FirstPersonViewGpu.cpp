@@ -558,6 +558,7 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 	frame.ufoLightsOn = view._ufoLightsOn;
 	frame.ufoOfTile = view._ufoOfTile.size() == tileCount ? view._ufoOfTile.data() : nullptr;
 	frame.ufoPhaseOfTile = view._ufoPhaseOfTile.size() == tileCount ? view._ufoPhaseOfTile.data() : nullptr;
+	frame.ufoPartsOfTile = view._ufoPartsOfTile.size() == tileCount ? view._ufoPartsOfTile.data() : nullptr;
 	std::copy(&view._ufoPulse[0][0], &view._ufoPulse[0][0] + 32, frame.ufoPulse);
 	frame.ufoBreath = view._ufoBreath;
 	std::copy(view._ufoFaceShade, view._ufoFaceShade + 64, frame.ufoFaceShade);

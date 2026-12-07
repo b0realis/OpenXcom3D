@@ -150,6 +150,7 @@ public:
 		float muzzleFlashLight, muzzleFlashPos[3];
 		// UFO lights (the option), crafts' mirrored sides and the wall paint (setting).
 		const Uint8 *ufoOfTile, *ufoPhaseOfTile;  // a byte per tile each, or null
+		const Uint8 *ufoPartsOfTile;              // a byte per tile: which of its parts are a UFO's (bit 1 << part), or null
 		bool ufoLightsOn;
 		float ufoPulse[32], ufoBreath, ufoFaceShade[64], ufoRoofedFaceShade[64];
 		int ufoCount;                             // at most 8

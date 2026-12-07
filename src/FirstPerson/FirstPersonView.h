@@ -2425,6 +2425,7 @@ private:
 	std::vector<UfoSpot> _ufos;          // the UFOs on the map
 	std::vector<Uint8> _ufoOfTile;       // per tile: which UFO's light reaches it (its index + 1), 0 none
 	std::vector<Uint8> _ufoPhaseOfTile;  // per tile of a UFO: its lights' pulse phase (bits 0-3, by its angle round the UFO), UFO tile and outer skin marks
+	std::vector<Uint8> _ufoPartsOfTile;  // per tile: which of its parts are of a UFO's data sets (bit 1 << part): the metal of setting "Metallic surfaces"
 	std::vector<Uint8> _ufoGlowOfTile;   // per tile: how brightly its UFO's light falls there (0..255 at the tile's middle)
 	bool _ufoLightsOn = false;           // the option is on and the map has UFOs (this frame)
 	float _ufoPulse[2][16] = {};         // this frame's shade of a UFO light: [small light, big panel][phase]
