@@ -1815,6 +1815,69 @@ const int OutlineShade = 13;
 /// Setting "Obliteration": a body's blood is the colour groups that are BloodGroupLeast or more of its corpse's picture and
 /// under BloodLiveMost of the living unit's, all of its sprite sheet (see bloodOf).
 const float BloodGroupLeast = 0.02f, BloodLiveMost = 0.01f;
+/// Setting "Obliteration": the colour of blood (see bloodGroup): a palette group whose middle shades (BloodShadesFrom to
+/// BloodShadesTo) are mostly (BloodShadesLeast of them) at least BloodSaturationLeast saturated and BloodBrightnessLeast
+/// bright, and not between BloodNotHueFrom and BloodNotHueTo degrees of hue (orange, gold and brown: skin, hair, cloth,
+/// leather, fire); and all one colour, its hue within BloodHueSpreadMost degrees across them (counting each shade at
+/// least BloodColouredLeast saturated and BloodHueBrightnessLeast bright). A colour of it under BloodColouredLeast
+/// saturated (a ramp's whitish or greyish end) is no blood either.
+const int BloodShadesFrom = 2, BloodShadesTo = 11, BloodShadesLeast = 6;
+const double BloodSaturationLeast = 0.5, BloodBrightnessLeast = 0.25, BloodNotHueFrom = 12.0, BloodNotHueTo = 70.0;
+const double BloodHueSpreadMost = 90.0, BloodColouredLeast = 0.3, BloodHueBrightnessLeast = 0.15;
+
+/**
+ * A palette colour's hue (in degrees), saturation and brightness (each 0 to 1), as an artist's colour picker has them.
+ * @param colour The colour.
+ * @param hue, saturation, brightness Set to its own.
+ */
+static void colourHsv(const SDL_Color &colour, double &hue, double &saturation, double &brightness)
+{
+	const double r = colour.r / 255.0, g = colour.g / 255.0, b = colour.b / 255.0;
+	const double most = std::max({ r, g, b }), least = std::min({ r, g, b }), range = most - least;
+	brightness = most;
+	saturation = most > 0.0 ? range / most : 0.0;
+	if (range <= 0.0) { hue = 0.0; return; }
+	hue = most == r ? 60.0 * std::fmod((g - b) / range + 6.0, 6.0) : most == g ? 60.0 * ((b - r) / range + 2.0) : 60.0 * ((r - g) / range + 4.0);
+}
+
+/**
+ * Setting "Obliteration": whether a palette group is blood's colour (see the constants above): red, green, purple,
+ * blue, but not the orange, gold, brown and pink of skin, hair and clothes, nor grey; and a group of one colour, as the
+ * original games' battle palette has them all (Terror from the Deep's mixes colours in a group: it bleeds the game's red).
+ * @param palette The palette.
+ * @param group The group (a colour's index over 16).
+ * @return True if it is.
+ */
+static bool bloodGroup(const SDL_Color *palette, int group)
+{
+	int bloodShades = 0;
+	std::vector<double> hues;
+	for (int shade = BloodShadesFrom; shade <= BloodShadesTo; ++shade)
+	{
+		double hue, saturation, brightness;
+		colourHsv(palette[group * 16 + shade], hue, saturation, brightness);
+		if (saturation >= BloodColouredLeast && brightness >= BloodHueBrightnessLeast) hues.push_back(hue);
+		if (saturation >= BloodSaturationLeast && brightness >= BloodBrightnessLeast && !(hue >= BloodNotHueFrom && hue <= BloodNotHueTo)) ++bloodShades;
+	}
+	// (the hues' spread round the circle: the narrowest arc holding them all, measured from each in turn)
+	double spread = 0.0;
+	if (hues.size() > 1)
+	{
+		spread = 360.0;
+		for (const double from : hues)
+		{
+			double low = 0.0, high = 0.0;
+			for (const double hue : hues)
+			{
+				const double off = std::remainder(hue - from, 360.0);
+				low = std::min(low, off);
+				high = std::max(high, off);
+			}
+			spread = std::min(spread, high - low);
+		}
+	}
+	return bloodShades >= BloodShadesLeast && spread <= BloodHueSpreadMost;
+}
 
 /**
  * Setting "Obliteration": the colours a body bleeds, read off its corpse's picture as the map draws it lying in its blood
@@ -1823,7 +1886,10 @@ const float BloodGroupLeast = 0.02f, BloodLiveMost = 0.01f;
  * body is a picture or of voxels: the corpse's pixels in the colour groups it shows and the living unit's sprite sheet
  * hardly does (see BloodGroupLeast), its dark outline left out. X-COM's: the armoured soldiers' red, the Sectoid's, the
  * Snakeman's and the Chryssalid's green, the Floater's purple; none on the soldier without armour (that corpse's red is
- * on the sheet too), so the game's red. Found once for an armour and corpse, and kept for the battle.
+ * on the sheet too), so the game's red. Only colours of blood (see bloodGroup): the big mods draw many a corpse in
+ * colours its living unit hardly shows (a shirt, a skin, a robe), and a body bled those, an XPiratez Humanist brown and
+ * gold, X-COM's Ethereal its robe's gold and its lilac skin (a tester, GitHub issue #291: "Blood seems to occasionally
+ * stain brown/ yellow?"). Found once for an armour and corpse, and kept for the battle.
  * @param armor The unit's armour (its sprite sheet: the living unit), or null.
  * @param corpses Its corpse's parts (a big unit's four).
  * @return The blood's colours, each as often as the corpse shows it; empty for none found (the game's red, then).
@@ -1870,14 +1936,20 @@ const std::vector<Uint8> &FirstPersonView::bloodOf(const Armor *armor, const std
 				++deadCounts[color >> 4];
 			}
 	}
-	if (!live || dead.empty())
+	const SDL_Color *palette = getPalette();
+	if (!live || dead.empty() || !palette)
 	{
 		return blood;
 	}
+	bool bloodColoured[16];
+	for (int group = 0; group < 16; ++group) bloodColoured[group] = bloodGroup(palette, group);
 	for (const Uint8 color : dead)
 	{
 		const int group = color >> 4;
-		if (deadCounts[group] >= BloodGroupLeast * dead.size() && liveCounts[group] < BloodLiveMost * live) blood.push_back(color);
+		double hue, saturation, brightness;
+		colourHsv(palette[color], hue, saturation, brightness);
+		if (deadCounts[group] >= BloodGroupLeast * dead.size() && liveCounts[group] < BloodLiveMost * live && bloodColoured[group]
+			&& saturation >= BloodColouredLeast) blood.push_back(color);
 	}
 	return blood;
 }

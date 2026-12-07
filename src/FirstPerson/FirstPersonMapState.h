@@ -218,6 +218,7 @@ private:
 	std::string kindOf(const BattleUnit *unit) const;
 	int numberOf(const BattleUnit *unit) const;
 	bool shows(const BattleUnit *unit) const;
+	bool known(const BattleUnit *unit) const;
 	const Dot *dotAt(int x, int y) const;
 	const Button *buttonAt(int x, int y) const;
 	void press(ButtonKind kind);

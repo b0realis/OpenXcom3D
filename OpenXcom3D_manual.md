@@ -988,6 +988,8 @@ Smoke costs what it covers. A smoke grenade's cloud (about 90 tiles over two lev
 
 So a full 1920×1080 view, which the CPU draws at about 25 frames a second, runs at 60 and more on the card. On built-in graphics the gain is smaller: the same laptop's Intel Arc casts a 1920×1080 view's rays in about 20 ms (the whole 3D view in 23–24 ms, about 40 frames a second), so there *Pixel size* 2 or a smaller *Battlescape scale* still helps. The picture is the CPU's: in every test save the two differ in under 0.1% of the pixels (a voxel's edge here and there, where the two round a number differently).
 
+**How fast it runs for you.** While the 3D view or 3DIso shows, the log (`openxcom.log`) notes once a minute how many frames a second it drew, how long each took, at what size, and whether the rays were cast on the card (at what *Render scale*) or the processor, for example `3DIso at 320x200, the last minute: 61.9 frames a second, each drawn in 5.0 ms (rays on the card, Render scale 100%)`. When the game feels slow, play a minute in the slow view and send that log with your report.
+
 ## 9. Known limits and ideas
 
 - **A real-time mode** will be attempted in the future: the battle running continuously instead of turn by turn, for those who want it, as a setting like everything else. Doom mode's real-time grenades are the first piece of it.
@@ -1139,6 +1141,13 @@ What `FirstPersonView` draws:
 | `OpenXcom.2010.vcxproj{,.filters}` | The add-on's files |
 
 ## 11. Version history
+
+### 1.18 (not released)
+
+- **The tactical map keeps unseen enemies unknown in a bug hunt** (a tester, GitHub issue #292: "if you dont SEE see them yet, it shouldn't reveal show what kinda unit / weapon, maybe just say ??? next to tac map icons"). In the hunt for the last enemies the game shows where the unseen ones are, and the tactical map showed that and more: their kind beside the dot, their weapon, the way they faced, their name and weapon along the bottom, and the kind in the helmet camera's title. Now an unseen one is "???" and its distance and level, as the game's own map tells; one seen, or with the game's debug view, as before.
+- **Blood the colour of blood** (a tester, GitHub issue #291, XPiratez: "Blood seems to occasionally stain brown/ yellow?"). A body's blood comes from its corpse's picture, the colours there that the living unit hardly shows (a soldier's red, a Sectoid's green, a Floater's purple). The big mods draw many a corpse in colours of its own, a shirt, a skin, a robe, and the body bled those: an XPiratez Humanist brown and gold, the cyberdog brown, X-COM's Ethereal its robe's gold and its lilac skin. Now only colours of blood count: clearly coloured, not orange, gold or brown, and in palette groups of one colour; a body with none bleeds the game's red. X-COM's soldiers, civilians, Sectoids, Snakemen, Chryssalids, Reapers and Floaters bleed as before; Mutons keep their purple without the gold; Terror from the Deep, whose palette mixes colours within a group, bleeds the game's red. Checked for every armour of X-COM, Terror from the Deep and XPiratez. The stains a burst already left in a saved battle (*Obliteration gore*) keep their colour.
+- **Two backs whole again** (*Voxel units*; a tester, GitHub issue #291: "This unit has its back cut open, like a segment was removed", XPiratez's castle: the Xenforcer armour and the Humanist Super Soldier in black). As with the government men (#264): the helmet over narrower shoulders was taken for a big head, and the back under it cut to a neck. Both named in the unit table with them (`neck: none`). Proof: the back between hood and backpack was cut to 0.2 and 3.2 cells behind the middle, 10.8 now as above and below; every other body of the tester's save byte for byte as before.
+- **The log tells how fast 3D and 3DIso draw** (GitHub issue #288: a log from a laggy 3DIso session with no number in it): once a minute while either shows, its frames a second, each frame's drawing time, its size, and where the rays were cast (see *8. Performance*).
 
 ### 1.18-experimental (2026-12-06, a pre-release)
 

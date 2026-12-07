@@ -881,12 +881,18 @@ void FirstPersonView::draw()
 	// (The frame's start, for the Android build's frame probe.)
 	const Uint64 drawStart = SDL_GetPerformanceCounter();
 #endif
-	// (Setting "Render scale" on Auto goes by how long the frame took: see noteDrawTime.)
+	// (Setting "Render scale" on Auto goes by how long the frame took: see noteDrawTime; and the log's frame rate counts it,
+	// see noteFrameRate.)
 	struct ScaleTimer
 	{
 		FirstPersonView *view;
 		std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
-		~ScaleTimer() { if (!view->_iso && !view->_isoTurned) view->noteDrawTime(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count()); }
+		~ScaleTimer()
+		{
+			const double milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+			if (!view->_iso && !view->_isoTurned) view->noteDrawTime(milliseconds);
+			if (view->_frameRateName) view->noteFrameRate(milliseconds);
+		}
 	} scaleTimer { this };
 	_gpuCastRays = false;
 	// The frame's shared work, then its one picture (VR's renderEyes draws two of them from the one shared part): all

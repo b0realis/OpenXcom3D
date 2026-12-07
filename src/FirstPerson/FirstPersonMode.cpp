@@ -276,6 +276,7 @@ void FirstPersonMode::createView()
 	// The state adds a surface at the end (on top of everything): move it to right after the
 	// isometric map instead.
 	_view = new FirstPersonView(_game, viewWidth, viewHeight, 0, 0);
+	_view->setFrameRateLog("the 3D view"); // (the log notes its frame rate once a minute it shows)
 	_view->useVoxelUnits(_voxelUnits.get());
 	_view->setUiScale(std::max(1, (int)std::lround(viewWidth / (double)canvasWidth())));
 	_state->add(_view);
@@ -1224,6 +1225,7 @@ void FirstPersonMode::remakeViewIfResized()
 		return;
 	}
 	FirstPersonView *newView = new FirstPersonView(_game, viewWidth, viewHeight, 0, 0);
+	newView->setFrameRateLog("the 3D view");
 	newView->setUiScale(std::max(1, (int)std::lround(viewWidth / (double)canvasWidth())));
 	newView->setPalette(_state->getPalette());
 	newView->useVoxelUnits(_voxelUnits.get());
@@ -4271,6 +4273,7 @@ void FirstPersonMode::updateIsoView()
 	if (!_isoView || _isoView->getWidth() != isoWidth || _isoView->getHeight() != isoHeight)
 	{
 		FirstPersonView *view = new FirstPersonView(_game, isoWidth, isoHeight, map->getX(), map->getY());
+		view->setFrameRateLog("3DIso"); // (the log notes its frame rate once a minute it shows)
 		view->setPalette(_state->getPalette());
 		view->shareCache(_view);
 		view->useVoxelUnits(_voxelUnits.get());

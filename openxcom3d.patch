@@ -1854,10 +1854,10 @@ index 000000000..0423c5d91
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..4209c22c2
+index 000000000..439976bdc
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,660 @@
+@@ -0,0 +1,662 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2370,8 +2370,10 @@ index 000000000..4209c22c2
 +    # drawing in four colourings): the helmet over the narrower shoulders was taken for a big head, and the back under it
 +    # cut to a thin neck, a notch between the backpack and the helmet (a player, GitHub issue #264: "my crosshair SHOULD
 +    # be on backpack, but its like a chunk was removed"); and the Osiron Security, their shape's twin (SCI_1: GitHub
-+    # issue #259, "like a 7x7x7 segment was removed")
-+    - names: [GOV_2.PCK, GOV_3.PCK, GOV_10.PCK, GOV_11.PCK, SCI_1.PCK]
++    # issue #259, "like a 7x7x7 segment was removed"); and the same between the hood and the backpack of XPiratez's
++    # Xenforcer armour and of the Humanist Super Soldier in black (a tester, GitHub issue #291: "This unit has its back cut
++    # open, like a segment was removed")
++    - names: [GOV_2.PCK, GOV_3.PCK, GOV_10.PCK, GOV_11.PCK, SCI_1.PCK, XENFORCER.PCK, NAZ_8.PCK]
 +      neck: none
 +    # big creatures whose eight drawings together leave a lump with no legs to tell (The X-Com Files' Bullfrog)
 +    # (and set down on the floor: cut so, its feet go and its belly hangs three voxels over the ground; and its back
@@ -41448,10 +41450,10 @@ index 000000000..eaa9f409a
 +#endif
 diff --git a/src/FirstPerson/FirstPersonMapState.cpp b/src/FirstPerson/FirstPersonMapState.cpp
 new file mode 100644
-index 000000000..0cd3e82f4
+index 000000000..3a95796a4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMapState.cpp
-@@ -0,0 +1,1251 @@
+@@ -0,0 +1,1267 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -41859,6 +41861,19 @@ index 000000000..0cd3e82f4
 +}
 +
 +/**
++ * Whether the map tells more of a unit than where it is (its kind, its weapon, the way it faces): one of ours, one
++ * seen, or any with the game's debug view. The hunt for the last aliens shows where the unseen ones are and no more,
++ * as the game's own map does; the map told what they were and held (a tester, GitHub issue #292: "if you dont SEE
++ * see them yet, it shouldn't reveal show what kinda unit / weapon, maybe just say ??? next to tac map icons").
++ * @param unit The unit.
++ * @return True if it does.
++ */
++bool FirstPersonMapState::known(const BattleUnit *unit) const
++{
++	return unit->getFaction() == FACTION_PLAYER || unit->getVisible() || _save->getDebugMode();
++}
++
++/**
 + * A soldier's number: its place among the squad's buttons in the 3D view.
 + * @param unit The unit.
 + * @return The number from 1, or 0 for a unit that has no button.
@@ -41871,12 +41886,13 @@ index 000000000..0cd3e82f4
 +
 +/**
 + * A unit's kind in a few letters: its race's name (its own name, without a race or a name for it), the first three
-+ * letters and a full stop ("Sec." for a Sectoid); a name of four letters or fewer whole.
++ * letters and a full stop ("Sec." for a Sectoid); a name of four letters or fewer whole. One unseen: "???" (see known).
 + * @param unit The unit.
 + * @return The letters.
 + */
 +std::string FirstPersonMapState::kindOf(const BattleUnit *unit) const
 +{
++	if (!known(unit)) return "???";
 +	std::string name;
 +	const std::string race = unit->getUnitRules() ? unit->getUnitRules()->getRace() : std::string();
 +	if (!race.empty())
@@ -41979,7 +41995,8 @@ index 000000000..0cd3e82f4
 +/**
 + * What a unit holds, in a few letters: its right hand's weapon, else its left's; a name of nine letters or fewer
 + * whole, a longer one its words' first letters and its last word ("H.Plasma" for a Heavy Plasma). An enemy's only if
-+ * the game would name the item (researched): nothing is told that the game doesn't tell.
++ * the game would name the item (researched), and an unseen one's never (see known): nothing is told that the game
++ * doesn't tell.
 + * @param unit The unit.
 + * @param whole The whole name, however long (the line along the bottom).
 + * @return The letters, or nothing.
@@ -41987,7 +42004,7 @@ index 000000000..0cd3e82f4
 +std::string FirstPersonMapState::weaponOf(const BattleUnit *unit, bool whole) const
 +{
 +	const BattleItem *item = unit->getRightHandWeapon() ? unit->getRightHandWeapon() : unit->getLeftHandWeapon();
-+	if (!item) return std::string();
++	if (!item || !known(unit)) return std::string();
 +	if (unit->getFaction() != FACTION_PLAYER && _game->getSavedGame() && !_game->getSavedGame()->isResearched(item->getRules()->getRequirements())) return std::string();
 +	const std::string name = tr(item->getRules()->getName());
 +	const UString letters = Unicode::convUtf8ToUtf32(name);
@@ -42007,8 +42024,8 @@ index 000000000..0cd3e82f4
 + * What the line along the bottom says of a unit, piece by piece, each in its colour (the owner: "soldier name,
 + * health, TU remaining and his/hers weapon - all in colored text as in hud"). One of ours: its number and name, its
 + * health, its time units and the weapon in hand, each in the colour the 3D view's panel has it in. Anyone else: its
-+ * name in its dot's colour, what it holds if the game would name it, and how far it is from the selected soldier.
-+ * Anyone on another level than the one looked at: which.
++ * name in its dot's colour, what it holds if the game would name it, and how far it is from the selected soldier; one
++ * unseen only "???" and how far (see known). Anyone on another level than the one looked at: which.
 + * @param unit The unit.
 + * @param brief How much about the weapon: 0 as the 3D view's panel words it, with its rounds; 1 its name; 2 the few
 + *   letters under the dots.
@@ -42018,7 +42035,7 @@ index 000000000..0cd3e82f4
 +{
 +	std::vector<Piece> pieces;
 +	const bool ours = unit->getFaction() == FACTION_PLAYER;
-+	std::string name = unit->getName(_game->getLanguage());
++	std::string name = known(unit) ? unit->getName(_game->getLanguage()) : "???";
 +	if (const int number = numberOf(unit)) name = std::to_string(number) + " " + name;
 +	pieces.push_back({ name, ours ? _nameColour : unit->getFaction() == FACTION_HOSTILE ? _enemy : _other });
 +	if (ours)
@@ -42212,6 +42229,7 @@ index 000000000..0cd3e82f4
 +	for (const Dot &dot : _dots)
 +	{
 +		if (!Cones) break;
++		if (!known(dot.unit)) continue; // (the way an unseen one faces isn't told)
 +		// (the selected soldier's the way the 3D view looks, which turns freely; anyone else's the way they face)
 +		const double degrees = dot.unit == selected && _setup.hasViewYaw ? _setup.viewYawDegrees : (dot.unit->getDirection() - 2) * 45.0;
 +		drawCone(dot.x, dot.y, dot.radius + 1, degrees, dot.radius + std::max(big(9), size * 5 / 2), colourOf(dot.unit));
@@ -42705,10 +42723,10 @@ index 000000000..0cd3e82f4
 +}
 diff --git a/src/FirstPerson/FirstPersonMapState.h b/src/FirstPerson/FirstPersonMapState.h
 new file mode 100644
-index 000000000..1115e02a2
+index 000000000..e88a6cd5e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMapState.h
-@@ -0,0 +1,236 @@
+@@ -0,0 +1,237 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -42929,6 +42947,7 @@ index 000000000..1115e02a2
 +	std::string kindOf(const BattleUnit *unit) const;
 +	int numberOf(const BattleUnit *unit) const;
 +	bool shows(const BattleUnit *unit) const;
++	bool known(const BattleUnit *unit) const;
 +	const Dot *dotAt(int x, int y) const;
 +	const Button *buttonAt(int x, int y) const;
 +	void press(ButtonKind kind);
@@ -42947,10 +42966,10 @@ index 000000000..1115e02a2
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..c9b06c373
+index 000000000..e251913b9
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5657 @@
+@@ -0,0 +1,5660 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -43229,6 +43248,7 @@ index 000000000..c9b06c373
 +	// The state adds a surface at the end (on top of everything): move it to right after the
 +	// isometric map instead.
 +	_view = new FirstPersonView(_game, viewWidth, viewHeight, 0, 0);
++	_view->setFrameRateLog("the 3D view"); // (the log notes its frame rate once a minute it shows)
 +	_view->useVoxelUnits(_voxelUnits.get());
 +	_view->setUiScale(std::max(1, (int)std::lround(viewWidth / (double)canvasWidth())));
 +	_state->add(_view);
@@ -44177,6 +44197,7 @@ index 000000000..c9b06c373
 +		return;
 +	}
 +	FirstPersonView *newView = new FirstPersonView(_game, viewWidth, viewHeight, 0, 0);
++	newView->setFrameRateLog("the 3D view");
 +	newView->setUiScale(std::max(1, (int)std::lround(viewWidth / (double)canvasWidth())));
 +	newView->setPalette(_state->getPalette());
 +	newView->useVoxelUnits(_voxelUnits.get());
@@ -47224,6 +47245,7 @@ index 000000000..c9b06c373
 +	if (!_isoView || _isoView->getWidth() != isoWidth || _isoView->getHeight() != isoHeight)
 +	{
 +		FirstPersonView *view = new FirstPersonView(_game, isoWidth, isoHeight, map->getX(), map->getY());
++		view->setFrameRateLog("3DIso"); // (the log notes its frame rate once a minute it shows)
 +		view->setPalette(_state->getPalette());
 +		view->shareCache(_view);
 +		view->useVoxelUnits(_voxelUnits.get());
@@ -74304,10 +74326,10 @@ index 000000000..d43f8ffe8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..5d4c32ae1
+index 000000000..66dd668b1
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2274 @@
+@@ -0,0 +1,2280 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -75191,12 +75213,18 @@ index 000000000..5d4c32ae1
 +	// (The frame's start, for the Android build's frame probe.)
 +	const Uint64 drawStart = SDL_GetPerformanceCounter();
 +#endif
-+	// (Setting "Render scale" on Auto goes by how long the frame took: see noteDrawTime.)
++	// (Setting "Render scale" on Auto goes by how long the frame took: see noteDrawTime; and the log's frame rate counts it,
++	// see noteFrameRate.)
 +	struct ScaleTimer
 +	{
 +		FirstPersonView *view;
 +		std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
-+		~ScaleTimer() { if (!view->_iso && !view->_isoTurned) view->noteDrawTime(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count()); }
++		~ScaleTimer()
++		{
++			const double milliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
++			if (!view->_iso && !view->_isoTurned) view->noteDrawTime(milliseconds);
++			if (view->_frameRateName) view->noteFrameRate(milliseconds);
++		}
 +	} scaleTimer { this };
 +	_gpuCastRays = false;
 +	// The frame's shared work, then its one picture (VR's renderEyes draws two of them from the one shared part): all
@@ -76584,10 +76612,10 @@ index 000000000..5d4c32ae1
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..208c76e17
+index 000000000..510f6f6f1
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2398 @@
+@@ -0,0 +1,2409 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -77394,6 +77422,9 @@ index 000000000..208c76e17
 +	/// (the hardest missions, on the aliens' own ground). The setting "Camera artifacts" makes
 +	/// it and the static spells lighter and shorter (Light) or leaves them out (None).
 +	void setSignalGlitches(int level) { _signalGlitches = level; }
++	/// The log notes how fast this view draws, once a minute while it shows (see noteFrameRate), under this name (the
++	/// main 3D view's and 3DIso's: not the helmet cameras'); null, never.
++	void setFrameRateLog(const char *name) { _frameRateName = name; }
 +	/// Where a shotgun's pellet struck: sparks, chunks and a bullet hole, as for a round (see FirstPerson::pelletLanded).
 +	void markPelletImpact(const Position &at, const Position &from, const BattleItem *weapon, const BattleItem *ammo);
 +
@@ -78305,6 +78336,14 @@ index 000000000..208c76e17
 +	int renderScalePercent() const;
 +	/// Takes a frame's drawing time for the render scale on Auto.
 +	void noteDrawTime(double milliseconds);
++	// The log's frame rate (see setFrameRateLog, noteFrameRate): the view's name there, when the minute being counted
++	// began, its last frame, its frames and their drawing time so far, and whether the card cast their rays.
++	const char *_frameRateName = nullptr;
++	Uint32 _frameRateStart = 0, _frameRateLast = 0;
++	int _frameRateFrames = 0, _frameRateCardFrames = 0;
++	double _frameRateDrawMs = 0.0;
++	/// Counts a frame drawn for the log's frame rate, and writes it once a minute.
++	void noteFrameRate(double milliseconds);
 +	/// Whether this frame's units and effects go to the card (with its rays).
 +	int gpuEffectsWanted() const;
 +	/// Starts recording the frame's units and effects.
@@ -81005,10 +81044,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..8cf99faaf
+index 000000000..19fca3ab2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1494 @@
+@@ -0,0 +1,1541 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -81876,6 +81915,53 @@ index 000000000..8cf99faaf
 +		return 100;
 +	}
 +	return Options::fpsRenderScale == 0 ? RenderScaleSteps[std::clamp(_renderScaleStep, 0, RenderScaleStepCount - 1)] : std::clamp(Options::fpsRenderScale, 50, 100);
++}
++
++/// The log's frame rate (see noteFrameRate): written after FrameRateLogMs of the view showing; a gap of FrameRateGapMs
++/// without a frame (the view hidden, a menu over it) begins the count again.
++const Uint32 FrameRateLogMs = 60000, FrameRateGapMs = 1000;
++
++/**
++ * Counts a frame for the log's frame rate (see setFrameRateLog) and, once the view has shown for a minute, writes it:
++ * how many frames a second, how long each took to draw on average, how big the view is, and where its rays were cast
++ * (the card, at what Render scale, or the processor). A player's log then tells how slow a laggy session was (GitHub
++ * issue #288: a log of 3DIso lagging at the display's size, with no number in it). A gap in the frames (the view
++ * hidden, a menu over it) begins the count again.
++ * @param milliseconds This frame's drawing time.
++ */
++void FirstPersonView::noteFrameRate(double milliseconds)
++{
++	const Uint32 now = SDL_GetTicks();
++	if (_frameRateFrames == 0 || now - _frameRateLast > FrameRateGapMs)
++	{
++		_frameRateStart = now;
++		_frameRateFrames = _frameRateCardFrames = 0;
++		_frameRateDrawMs = 0.0;
++	}
++	_frameRateLast = now;
++	++_frameRateFrames;
++	if (_gpuCastRays) ++_frameRateCardFrames;
++	_frameRateDrawMs += milliseconds;
++	if (now - _frameRateStart < FrameRateLogMs || _frameRateFrames < 2)
++	{
++		return;
++	}
++	const double seconds = (now - _frameRateStart) / 1000.0;
++	std::ostringstream line;
++	line.setf(std::ios::fixed);
++	line.precision(1);
++	line << "OpenXcom3D: " << _frameRateName << " at " << getWidth() << "x" << getHeight() << ", the last minute: "
++		<< (_frameRateFrames - 1) / seconds << " frames a second, each drawn in " << _frameRateDrawMs / _frameRateFrames << " ms";
++	if (_frameRateCardFrames * 2 > _frameRateFrames)
++	{
++		line << " (rays on the card, Render scale " << renderScalePercent() << "%" << (Options::fpsRenderScale == 0 ? " on Auto)" : ")");
++	}
++	else
++	{
++		line << " (rays on the processor)";
++	}
++	Log(LOG_INFO) << line.str();
++	_frameRateFrames = 0;
 +}
 +
 +/**
@@ -91040,10 +91126,10 @@ index 000000000..0eb014634
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..c5b8af337
+index 000000000..b26cf25fd
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,5646 @@
+@@ -0,0 +1,5718 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -92861,6 +92947,69 @@ index 000000000..c5b8af337
 +/// Setting "Obliteration": a body's blood is the colour groups that are BloodGroupLeast or more of its corpse's picture and
 +/// under BloodLiveMost of the living unit's, all of its sprite sheet (see bloodOf).
 +const float BloodGroupLeast = 0.02f, BloodLiveMost = 0.01f;
++/// Setting "Obliteration": the colour of blood (see bloodGroup): a palette group whose middle shades (BloodShadesFrom to
++/// BloodShadesTo) are mostly (BloodShadesLeast of them) at least BloodSaturationLeast saturated and BloodBrightnessLeast
++/// bright, and not between BloodNotHueFrom and BloodNotHueTo degrees of hue (orange, gold and brown: skin, hair, cloth,
++/// leather, fire); and all one colour, its hue within BloodHueSpreadMost degrees across them (counting each shade at
++/// least BloodColouredLeast saturated and BloodHueBrightnessLeast bright). A colour of it under BloodColouredLeast
++/// saturated (a ramp's whitish or greyish end) is no blood either.
++const int BloodShadesFrom = 2, BloodShadesTo = 11, BloodShadesLeast = 6;
++const double BloodSaturationLeast = 0.5, BloodBrightnessLeast = 0.25, BloodNotHueFrom = 12.0, BloodNotHueTo = 70.0;
++const double BloodHueSpreadMost = 90.0, BloodColouredLeast = 0.3, BloodHueBrightnessLeast = 0.15;
++
++/**
++ * A palette colour's hue (in degrees), saturation and brightness (each 0 to 1), as an artist's colour picker has them.
++ * @param colour The colour.
++ * @param hue, saturation, brightness Set to its own.
++ */
++static void colourHsv(const SDL_Color &colour, double &hue, double &saturation, double &brightness)
++{
++	const double r = colour.r / 255.0, g = colour.g / 255.0, b = colour.b / 255.0;
++	const double most = std::max({ r, g, b }), least = std::min({ r, g, b }), range = most - least;
++	brightness = most;
++	saturation = most > 0.0 ? range / most : 0.0;
++	if (range <= 0.0) { hue = 0.0; return; }
++	hue = most == r ? 60.0 * std::fmod((g - b) / range + 6.0, 6.0) : most == g ? 60.0 * ((b - r) / range + 2.0) : 60.0 * ((r - g) / range + 4.0);
++}
++
++/**
++ * Setting "Obliteration": whether a palette group is blood's colour (see the constants above): red, green, purple,
++ * blue, but not the orange, gold, brown and pink of skin, hair and clothes, nor grey; and a group of one colour, as the
++ * original games' battle palette has them all (Terror from the Deep's mixes colours in a group: it bleeds the game's red).
++ * @param palette The palette.
++ * @param group The group (a colour's index over 16).
++ * @return True if it is.
++ */
++static bool bloodGroup(const SDL_Color *palette, int group)
++{
++	int bloodShades = 0;
++	std::vector<double> hues;
++	for (int shade = BloodShadesFrom; shade <= BloodShadesTo; ++shade)
++	{
++		double hue, saturation, brightness;
++		colourHsv(palette[group * 16 + shade], hue, saturation, brightness);
++		if (saturation >= BloodColouredLeast && brightness >= BloodHueBrightnessLeast) hues.push_back(hue);
++		if (saturation >= BloodSaturationLeast && brightness >= BloodBrightnessLeast && !(hue >= BloodNotHueFrom && hue <= BloodNotHueTo)) ++bloodShades;
++	}
++	// (the hues' spread round the circle: the narrowest arc holding them all, measured from each in turn)
++	double spread = 0.0;
++	if (hues.size() > 1)
++	{
++		spread = 360.0;
++		for (const double from : hues)
++		{
++			double low = 0.0, high = 0.0;
++			for (const double hue : hues)
++			{
++				const double off = std::remainder(hue - from, 360.0);
++				low = std::min(low, off);
++				high = std::max(high, off);
++			}
++			spread = std::min(spread, high - low);
++		}
++	}
++	return bloodShades >= BloodShadesLeast && spread <= BloodHueSpreadMost;
++}
 +
 +/**
 + * Setting "Obliteration": the colours a body bleeds, read off its corpse's picture as the map draws it lying in its blood
@@ -92869,7 +93018,10 @@ index 000000000..c5b8af337
 + * body is a picture or of voxels: the corpse's pixels in the colour groups it shows and the living unit's sprite sheet
 + * hardly does (see BloodGroupLeast), its dark outline left out. X-COM's: the armoured soldiers' red, the Sectoid's, the
 + * Snakeman's and the Chryssalid's green, the Floater's purple; none on the soldier without armour (that corpse's red is
-+ * on the sheet too), so the game's red. Found once for an armour and corpse, and kept for the battle.
++ * on the sheet too), so the game's red. Only colours of blood (see bloodGroup): the big mods draw many a corpse in
++ * colours its living unit hardly shows (a shirt, a skin, a robe), and a body bled those, an XPiratez Humanist brown and
++ * gold, X-COM's Ethereal its robe's gold and its lilac skin (a tester, GitHub issue #291: "Blood seems to occasionally
++ * stain brown/ yellow?"). Found once for an armour and corpse, and kept for the battle.
 + * @param armor The unit's armour (its sprite sheet: the living unit), or null.
 + * @param corpses Its corpse's parts (a big unit's four).
 + * @return The blood's colours, each as often as the corpse shows it; empty for none found (the game's red, then).
@@ -92916,14 +93068,20 @@ index 000000000..c5b8af337
 +				++deadCounts[color >> 4];
 +			}
 +	}
-+	if (!live || dead.empty())
++	const SDL_Color *palette = getPalette();
++	if (!live || dead.empty() || !palette)
 +	{
 +		return blood;
 +	}
++	bool bloodColoured[16];
++	for (int group = 0; group < 16; ++group) bloodColoured[group] = bloodGroup(palette, group);
 +	for (const Uint8 color : dead)
 +	{
 +		const int group = color >> 4;
-+		if (deadCounts[group] >= BloodGroupLeast * dead.size() && liveCounts[group] < BloodLiveMost * live) blood.push_back(color);
++		double hue, saturation, brightness;
++		colourHsv(palette[color], hue, saturation, brightness);
++		if (deadCounts[group] >= BloodGroupLeast * dead.size() && liveCounts[group] < BloodLiveMost * live && bloodColoured[group]
++			&& saturation >= BloodColouredLeast) blood.push_back(color);
 +	}
 +	return blood;
 +}

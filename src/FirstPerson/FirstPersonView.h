@@ -804,6 +804,9 @@ public:
 	/// (the hardest missions, on the aliens' own ground). The setting "Camera artifacts" makes
 	/// it and the static spells lighter and shorter (Light) or leaves them out (None).
 	void setSignalGlitches(int level) { _signalGlitches = level; }
+	/// The log notes how fast this view draws, once a minute while it shows (see noteFrameRate), under this name (the
+	/// main 3D view's and 3DIso's: not the helmet cameras'); null, never.
+	void setFrameRateLog(const char *name) { _frameRateName = name; }
 	/// Where a shotgun's pellet struck: sparks, chunks and a bullet hole, as for a round (see FirstPerson::pelletLanded).
 	void markPelletImpact(const Position &at, const Position &from, const BattleItem *weapon, const BattleItem *ammo);
 
@@ -1715,6 +1718,14 @@ private:
 	int renderScalePercent() const;
 	/// Takes a frame's drawing time for the render scale on Auto.
 	void noteDrawTime(double milliseconds);
+	// The log's frame rate (see setFrameRateLog, noteFrameRate): the view's name there, when the minute being counted
+	// began, its last frame, its frames and their drawing time so far, and whether the card cast their rays.
+	const char *_frameRateName = nullptr;
+	Uint32 _frameRateStart = 0, _frameRateLast = 0;
+	int _frameRateFrames = 0, _frameRateCardFrames = 0;
+	double _frameRateDrawMs = 0.0;
+	/// Counts a frame drawn for the log's frame rate, and writes it once a minute.
+	void noteFrameRate(double milliseconds);
 	/// Whether this frame's units and effects go to the card (with its rays).
 	int gpuEffectsWanted() const;
 	/// Starts recording the frame's units and effects.

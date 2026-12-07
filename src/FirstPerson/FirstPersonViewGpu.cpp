@@ -867,6 +867,53 @@ int FirstPersonView::renderScalePercent() const
 	return Options::fpsRenderScale == 0 ? RenderScaleSteps[std::clamp(_renderScaleStep, 0, RenderScaleStepCount - 1)] : std::clamp(Options::fpsRenderScale, 50, 100);
 }
 
+/// The log's frame rate (see noteFrameRate): written after FrameRateLogMs of the view showing; a gap of FrameRateGapMs
+/// without a frame (the view hidden, a menu over it) begins the count again.
+const Uint32 FrameRateLogMs = 60000, FrameRateGapMs = 1000;
+
+/**
+ * Counts a frame for the log's frame rate (see setFrameRateLog) and, once the view has shown for a minute, writes it:
+ * how many frames a second, how long each took to draw on average, how big the view is, and where its rays were cast
+ * (the card, at what Render scale, or the processor). A player's log then tells how slow a laggy session was (GitHub
+ * issue #288: a log of 3DIso lagging at the display's size, with no number in it). A gap in the frames (the view
+ * hidden, a menu over it) begins the count again.
+ * @param milliseconds This frame's drawing time.
+ */
+void FirstPersonView::noteFrameRate(double milliseconds)
+{
+	const Uint32 now = SDL_GetTicks();
+	if (_frameRateFrames == 0 || now - _frameRateLast > FrameRateGapMs)
+	{
+		_frameRateStart = now;
+		_frameRateFrames = _frameRateCardFrames = 0;
+		_frameRateDrawMs = 0.0;
+	}
+	_frameRateLast = now;
+	++_frameRateFrames;
+	if (_gpuCastRays) ++_frameRateCardFrames;
+	_frameRateDrawMs += milliseconds;
+	if (now - _frameRateStart < FrameRateLogMs || _frameRateFrames < 2)
+	{
+		return;
+	}
+	const double seconds = (now - _frameRateStart) / 1000.0;
+	std::ostringstream line;
+	line.setf(std::ios::fixed);
+	line.precision(1);
+	line << "OpenXcom3D: " << _frameRateName << " at " << getWidth() << "x" << getHeight() << ", the last minute: "
+		<< (_frameRateFrames - 1) / seconds << " frames a second, each drawn in " << _frameRateDrawMs / _frameRateFrames << " ms";
+	if (_frameRateCardFrames * 2 > _frameRateFrames)
+	{
+		line << " (rays on the card, Render scale " << renderScalePercent() << "%" << (Options::fpsRenderScale == 0 ? " on Auto)" : ")");
+	}
+	else
+	{
+		line << " (rays on the processor)";
+	}
+	Log(LOG_INFO) << line.str();
+	_frameRateFrames = 0;
+}
+
 /**
  * Setting "Render scale" on Auto (dynamic resolution): the card's rays as fine as the frame
  * rate allows. A frame's time is the game's limit on the frame rate (60 a second if it has

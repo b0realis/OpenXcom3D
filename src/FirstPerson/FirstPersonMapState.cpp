@@ -405,6 +405,19 @@ bool FirstPersonMapState::shows(const BattleUnit *unit) const
 }
 
 /**
+ * Whether the map tells more of a unit than where it is (its kind, its weapon, the way it faces): one of ours, one
+ * seen, or any with the game's debug view. The hunt for the last aliens shows where the unseen ones are and no more,
+ * as the game's own map does; the map told what they were and held (a tester, GitHub issue #292: "if you dont SEE
+ * see them yet, it shouldn't reveal show what kinda unit / weapon, maybe just say ??? next to tac map icons").
+ * @param unit The unit.
+ * @return True if it does.
+ */
+bool FirstPersonMapState::known(const BattleUnit *unit) const
+{
+	return unit->getFaction() == FACTION_PLAYER || unit->getVisible() || _save->getDebugMode();
+}
+
+/**
  * A soldier's number: its place among the squad's buttons in the 3D view.
  * @param unit The unit.
  * @return The number from 1, or 0 for a unit that has no button.
@@ -417,12 +430,13 @@ int FirstPersonMapState::numberOf(const BattleUnit *unit) const
 
 /**
  * A unit's kind in a few letters: its race's name (its own name, without a race or a name for it), the first three
- * letters and a full stop ("Sec." for a Sectoid); a name of four letters or fewer whole.
+ * letters and a full stop ("Sec." for a Sectoid); a name of four letters or fewer whole. One unseen: "???" (see known).
  * @param unit The unit.
  * @return The letters.
  */
 std::string FirstPersonMapState::kindOf(const BattleUnit *unit) const
 {
+	if (!known(unit)) return "???";
 	std::string name;
 	const std::string race = unit->getUnitRules() ? unit->getUnitRules()->getRace() : std::string();
 	if (!race.empty())
@@ -525,7 +539,8 @@ void FirstPersonMapState::drawDisc(int x, int y, int radius, Uint8 colour, bool 
 /**
  * What a unit holds, in a few letters: its right hand's weapon, else its left's; a name of nine letters or fewer
  * whole, a longer one its words' first letters and its last word ("H.Plasma" for a Heavy Plasma). An enemy's only if
- * the game would name the item (researched): nothing is told that the game doesn't tell.
+ * the game would name the item (researched), and an unseen one's never (see known): nothing is told that the game
+ * doesn't tell.
  * @param unit The unit.
  * @param whole The whole name, however long (the line along the bottom).
  * @return The letters, or nothing.
@@ -533,7 +548,7 @@ void FirstPersonMapState::drawDisc(int x, int y, int radius, Uint8 colour, bool 
 std::string FirstPersonMapState::weaponOf(const BattleUnit *unit, bool whole) const
 {
 	const BattleItem *item = unit->getRightHandWeapon() ? unit->getRightHandWeapon() : unit->getLeftHandWeapon();
-	if (!item) return std::string();
+	if (!item || !known(unit)) return std::string();
 	if (unit->getFaction() != FACTION_PLAYER && _game->getSavedGame() && !_game->getSavedGame()->isResearched(item->getRules()->getRequirements())) return std::string();
 	const std::string name = tr(item->getRules()->getName());
 	const UString letters = Unicode::convUtf8ToUtf32(name);
@@ -553,8 +568,8 @@ std::string FirstPersonMapState::weaponOf(const BattleUnit *unit, bool whole) co
  * What the line along the bottom says of a unit, piece by piece, each in its colour (the owner: "soldier name,
  * health, TU remaining and his/hers weapon - all in colored text as in hud"). One of ours: its number and name, its
  * health, its time units and the weapon in hand, each in the colour the 3D view's panel has it in. Anyone else: its
- * name in its dot's colour, what it holds if the game would name it, and how far it is from the selected soldier.
- * Anyone on another level than the one looked at: which.
+ * name in its dot's colour, what it holds if the game would name it, and how far it is from the selected soldier; one
+ * unseen only "???" and how far (see known). Anyone on another level than the one looked at: which.
  * @param unit The unit.
  * @param brief How much about the weapon: 0 as the 3D view's panel words it, with its rounds; 1 its name; 2 the few
  *   letters under the dots.
@@ -564,7 +579,7 @@ std::vector<FirstPersonMapState::Piece> FirstPersonMapState::statusOf(BattleUnit
 {
 	std::vector<Piece> pieces;
 	const bool ours = unit->getFaction() == FACTION_PLAYER;
-	std::string name = unit->getName(_game->getLanguage());
+	std::string name = known(unit) ? unit->getName(_game->getLanguage()) : "???";
 	if (const int number = numberOf(unit)) name = std::to_string(number) + " " + name;
 	pieces.push_back({ name, ours ? _nameColour : unit->getFaction() == FACTION_HOSTILE ? _enemy : _other });
 	if (ours)
@@ -758,6 +773,7 @@ void FirstPersonMapState::draw()
 	for (const Dot &dot : _dots)
 	{
 		if (!Cones) break;
+		if (!known(dot.unit)) continue; // (the way an unseen one faces isn't told)
 		// (the selected soldier's the way the 3D view looks, which turns freely; anyone else's the way they face)
 		const double degrees = dot.unit == selected && _setup.hasViewYaw ? _setup.viewYawDegrees : (dot.unit->getDirection() - 2) * 45.0;
 		drawCone(dot.x, dot.y, dot.radius + 1, degrees, dot.radius + std::max(big(9), size * 5 / 2), colourOf(dot.unit));
