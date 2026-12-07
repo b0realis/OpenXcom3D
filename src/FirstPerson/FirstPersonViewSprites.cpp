@@ -2469,9 +2469,13 @@ void FirstPersonView::drawUnits()
 	// can hit them"): round what the lines from the eye test, from the test's own cards (a player:
 	// "a visualization of the actual hitbox would help"), noted once the units are drawn and drawn
 	// over them (see noteTestedPictures, drawUnitOutlines).
-	// (3DIso, on the map's slant or turned: the box, the game's own measure of the unit; the picture the camera sees is not the
-	// one a soldier's shot meets there, and the turned view outlined it where the slant drew the box: a player, GitHub issue #280)
-	_outlining = hitboxOpacity > 0.05f && Options::fpsSpriteHitboxes && !_iso && !_isoTurned;
+	// (3DIso, on the map's slant or turned: a picture's is the box, the game's own measure of the unit; the picture the camera
+	// sees is not the one a soldier's shot meets there, and the turned view outlined it where the slant drew the box: a player,
+	// GitHub issue #280. A voxel body is the same solid whichever eye the shot comes from: outlined there too, as in first
+	// person, round the pixels it's drawn on: the same player, GitHub issue #298, "3diso doesn't respect realistic hitbox
+	// outlines, always shows cylinder hitbox".)
+	const bool isoView = _iso || _isoTurned, bodiesHere = _iso ? (_isoExtras & IsoExtraVoxelUnits) != 0 : Options::fpsVoxelUnits;
+	_outlining = hitboxOpacity > 0.05f && Options::fpsSpriteHitboxes && (!isoView || bodiesHere);
 	_outlineColors.clear();
 	_outlinedUnits.clear();
 	_smoothPictures.clear(); // (noted afresh for the units drawn smooth this frame; a smooth picture unused for a frame may go)
@@ -2684,6 +2688,7 @@ void FirstPersonView::drawUnits()
 		// would show here; level for a camera near its height, along the isometric slant from higher than
 		// VoxelSlantAbove. Drawn as its sprite until it has been seen standing (the walk swings the standing body).
 		const VoxelUnitModel *body = nullptr;
+		bool bodyOutlined = false; // (its body drawn with the hitbox's outline round it: no box then, see below)
 		int walkPhase = -1;
 		double fall = 0.0;
 		const bool collapsing = unit->getStatus() == STATUS_COLLAPSING;
@@ -2800,6 +2805,7 @@ void FirstPersonView::drawUnits()
 			{
 				_outlineColors.push_back(_colors.hitbox[unit->getFaction() == FACTION_PLAYER ? 0 : unit->getFaction() == FACTION_HOSTILE ? 1 : 2]);
 				_drawList.back().voxelHitOutline = (Uint16)_outlineColors.size();
+				bodyOutlined = true;
 			}
 			// What the game draws over a unit's sprite, its flames when it burns and its breath's bubbles under the sea, is
 			// drawn over its body: the drawer's overlay alone (the unit's parts drawn nowhere), standing at the unit, nearer
@@ -2943,7 +2949,7 @@ void FirstPersonView::drawUnits()
 			// noteTestedPictures); not for one so close that it fades out, dithered (drawSprite: nearer
 			// than 10 voxels), where the holes would be outlined.
 			double screenX, screenY, screenDepth;
-			if (_outlining && hitboxForUnit(unit) && !fallingDown && _outlineColors.size() < 0xFFFF
+			if (_outlining && !isoView && hitboxForUnit(unit) && !fallingDown && _outlineColors.size() < 0xFFFF
 				&& projectToScreen(step.sprite.world, screenX, screenY, screenDepth) && screenDepth >= 10.0)
 			{
 				_outlineColors.push_back(_colors.hitbox[unit->getFaction() == FACTION_PLAYER ? 0 : unit->getFaction() == FACTION_HOSTILE ? 1 : 2]);
@@ -2954,7 +2960,7 @@ void FirstPersonView::drawUnits()
 			}
 			_drawList.push_back(step);
 		}
-		if (hitboxOpacity > 0.05f && hitboxForUnit(unit) && (!Options::fpsSpriteHitboxes || _iso || _isoTurned) && !fallingDown) // (with realistic hitboxes the picture is the hitbox, outlined above; one falling is down)
+		if (hitboxOpacity > 0.05f && hitboxForUnit(unit) && (!Options::fpsSpriteHitboxes || (isoView && !bodyOutlined)) && !fallingDown) // (with realistic hitboxes the picture is the hitbox, outlined above; one falling is down)
 		{
 			recordHitbox(unit, feet, hitboxOpacity);
 		}

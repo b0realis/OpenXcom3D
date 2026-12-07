@@ -124,10 +124,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..06f997271
+index 000000000..e20601143
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,863 @@
+@@ -0,0 +1,864 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -151,6 +151,7 @@ index 000000000..06f997271
 +  STR_FPS_SEARCH: "SEARCH:"
 +  STR_FPS_SEARCH_HINT: "Type to search every setting and key by name, description or section (all the words typed); Esc ends the search."
 +  STR_FPS_SEARCH_NONE: "NOTHING FOUND"
++  STR_FPS_SEARCH_HINT_ADVANCED: "Type to search both lists by name, description or section (all the words typed); Esc ends the search."
 +  STR_FPS_SEARCH_FIRST_PAGE: "SETTINGS (FIRST PAGE)"
 +  STR_FPS_SEARCH_OWN_KEYS: "3D VIEW KEYS"
 +  STR_FPS_PRESET: "Gameplay"
@@ -993,10 +994,10 @@ index 000000000..06f997271
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..7a550278e
+index 000000000..fc79b66a6
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,875 @@
+@@ -0,0 +1,876 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1020,6 +1021,7 @@ index 000000000..7a550278e
 +  STR_FPS_SEARCH: "SEARCH:"
 +  STR_FPS_SEARCH_HINT: "Type to search every setting and key by name, description or section (all the words typed); Esc ends the search."
 +  STR_FPS_SEARCH_NONE: "NOTHING FOUND"
++  STR_FPS_SEARCH_HINT_ADVANCED: "Type to search both lists by name, description or section (all the words typed); Esc ends the search."
 +  STR_FPS_SEARCH_FIRST_PAGE: "SETTINGS (FIRST PAGE)"
 +  STR_FPS_SEARCH_OWN_KEYS: "3D VIEW KEYS"
 +  STR_FPS_PRESET: "Gameplay"
@@ -92021,10 +92023,10 @@ index 000000000..88ca185f3
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..249d2f28a
+index 000000000..c3db2fe20
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,5964 @@
+@@ -0,0 +1,5970 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -94496,9 +94498,13 @@ index 000000000..249d2f28a
 +	// can hit them"): round what the lines from the eye test, from the test's own cards (a player:
 +	// "a visualization of the actual hitbox would help"), noted once the units are drawn and drawn
 +	// over them (see noteTestedPictures, drawUnitOutlines).
-+	// (3DIso, on the map's slant or turned: the box, the game's own measure of the unit; the picture the camera sees is not the
-+	// one a soldier's shot meets there, and the turned view outlined it where the slant drew the box: a player, GitHub issue #280)
-+	_outlining = hitboxOpacity > 0.05f && Options::fpsSpriteHitboxes && !_iso && !_isoTurned;
++	// (3DIso, on the map's slant or turned: a picture's is the box, the game's own measure of the unit; the picture the camera
++	// sees is not the one a soldier's shot meets there, and the turned view outlined it where the slant drew the box: a player,
++	// GitHub issue #280. A voxel body is the same solid whichever eye the shot comes from: outlined there too, as in first
++	// person, round the pixels it's drawn on: the same player, GitHub issue #298, "3diso doesn't respect realistic hitbox
++	// outlines, always shows cylinder hitbox".)
++	const bool isoView = _iso || _isoTurned, bodiesHere = _iso ? (_isoExtras & IsoExtraVoxelUnits) != 0 : Options::fpsVoxelUnits;
++	_outlining = hitboxOpacity > 0.05f && Options::fpsSpriteHitboxes && (!isoView || bodiesHere);
 +	_outlineColors.clear();
 +	_outlinedUnits.clear();
 +	_smoothPictures.clear(); // (noted afresh for the units drawn smooth this frame; a smooth picture unused for a frame may go)
@@ -94711,6 +94717,7 @@ index 000000000..249d2f28a
 +		// would show here; level for a camera near its height, along the isometric slant from higher than
 +		// VoxelSlantAbove. Drawn as its sprite until it has been seen standing (the walk swings the standing body).
 +		const VoxelUnitModel *body = nullptr;
++		bool bodyOutlined = false; // (its body drawn with the hitbox's outline round it: no box then, see below)
 +		int walkPhase = -1;
 +		double fall = 0.0;
 +		const bool collapsing = unit->getStatus() == STATUS_COLLAPSING;
@@ -94827,6 +94834,7 @@ index 000000000..249d2f28a
 +			{
 +				_outlineColors.push_back(_colors.hitbox[unit->getFaction() == FACTION_PLAYER ? 0 : unit->getFaction() == FACTION_HOSTILE ? 1 : 2]);
 +				_drawList.back().voxelHitOutline = (Uint16)_outlineColors.size();
++				bodyOutlined = true;
 +			}
 +			// What the game draws over a unit's sprite, its flames when it burns and its breath's bubbles under the sea, is
 +			// drawn over its body: the drawer's overlay alone (the unit's parts drawn nowhere), standing at the unit, nearer
@@ -94970,7 +94978,7 @@ index 000000000..249d2f28a
 +			// noteTestedPictures); not for one so close that it fades out, dithered (drawSprite: nearer
 +			// than 10 voxels), where the holes would be outlined.
 +			double screenX, screenY, screenDepth;
-+			if (_outlining && hitboxForUnit(unit) && !fallingDown && _outlineColors.size() < 0xFFFF
++			if (_outlining && !isoView && hitboxForUnit(unit) && !fallingDown && _outlineColors.size() < 0xFFFF
 +				&& projectToScreen(step.sprite.world, screenX, screenY, screenDepth) && screenDepth >= 10.0)
 +			{
 +				_outlineColors.push_back(_colors.hitbox[unit->getFaction() == FACTION_PLAYER ? 0 : unit->getFaction() == FACTION_HOSTILE ? 1 : 2]);
@@ -94981,7 +94989,7 @@ index 000000000..249d2f28a
 +			}
 +			_drawList.push_back(step);
 +		}
-+		if (hitboxOpacity > 0.05f && hitboxForUnit(unit) && (!Options::fpsSpriteHitboxes || _iso || _isoTurned) && !fallingDown) // (with realistic hitboxes the picture is the hitbox, outlined above; one falling is down)
++		if (hitboxOpacity > 0.05f && hitboxForUnit(unit) && (!Options::fpsSpriteHitboxes || (isoView && !bodyOutlined)) && !fallingDown) // (with realistic hitboxes the picture is the hitbox, outlined above; one falling is down)
 +		{
 +			recordHitbox(unit, feet, hitboxOpacity);
 +		}
@@ -127151,6 +127159,272 @@ index 543a45c0b..1900671fb 100644
  }
  
  void MainMenuState::init()
+diff --git a/src/Menu/OptionsAdvancedState.cpp b/src/Menu/OptionsAdvancedState.cpp
+index 0de4e4c88..f89e90105 100644
+--- a/src/Menu/OptionsAdvancedState.cpp
++++ b/src/Menu/OptionsAdvancedState.cpp
+@@ -26,6 +26,7 @@
+ #include "../Interface/Text.h"
+ #include "../Interface/TextButton.h"
+ #include "../Interface/TextList.h"
++#include "../Interface/TextEdit.h"
+ #include "../Engine/Options.h"
+ #include "../Engine/Action.h"
+ #include <algorithm>
+@@ -47,6 +48,9 @@ OptionsAdvancedState::OptionsAdvancedState(OptionsOrigin origin) : OptionsBaseSt
+ 	_btnOXCE = new TextButton(70, 16, 168, 8);
+ 	_btnOTHER = new TextButton(70, 16, 242, 8);
+ 	_lstOptions = new TextList(200, 120, 94, 26);
++	// (OpenXcom3D add-on: the search line, over the buttons while a search is on: its label, then what has been typed)
++	_txtSearch = new Text(80, 16, 94, 8);
++	_edtSearch = new TextEdit(this, 120, 16, 174, 8);
+ 
+ 	_owner = _btnOXC;
+ 
+@@ -77,6 +81,8 @@ OptionsAdvancedState::OptionsAdvancedState(OptionsOrigin origin) : OptionsBaseSt
+ 		_greyedOutColor = _game->getMod()->getInterface("battlescape")->getElement("disabledUserOption")->color;
+ 		add(_lstOptions, "optionLists", "battlescape");
+ 	}
++	add(_txtSearch);
++	add(_edtSearch);
+ 
+ 	centerAllSurfaces();
+ 
+@@ -116,6 +122,18 @@ OptionsAdvancedState::OptionsAdvancedState(OptionsOrigin origin) : OptionsBaseSt
+ 
+ 	_colorGroup = _lstOptions->getSecondaryColor();
+ 
++	// (OpenXcom3D add-on: the search line in the headings' colour, what's typed in the list's; in a battle, whose colours
++	// give its big font a dark shade on the window's picture, both in the headings' colour)
++	_txtSearch->setBig();
++	_txtSearch->setColor(_colorGroup);
++	_txtSearch->setText(tr("STR_FPS_SEARCH"));
++	_txtSearch->setVisible(false);
++	_edtSearch->setX(_txtSearch->getX() + _txtSearch->getTextWidth() + 6);
++	_edtSearch->setBig();
++	_edtSearch->setColor(origin == OPT_BATTLESCAPE ? _colorGroup : _lstOptions->getColor());
++	_edtSearch->onChange((ActionHandler)&OptionsAdvancedState::edtSearchChange);
++	_edtSearch->setVisible(false);
++
+ 	for (const auto& optionInfo : Options::getOptionInfo())
+ 	{
+ 		if (optionInfo.type() != OPTION_KEY && !optionInfo.description().empty())
+@@ -160,6 +178,7 @@ void OptionsAdvancedState::init()
+ 	OptionsBaseState::init();
+ 
+ 	updateList();
++	_txtTooltip->setText(tr("STR_FPS_SEARCH_HINT_ADVANCED")); // (OpenXcom3D add-on: till the mouse is on a row)
+ }
+ 
+ /**
+@@ -167,6 +186,11 @@ void OptionsAdvancedState::init()
+  */
+ void OptionsAdvancedState::updateList()
+ {
++	if (_searching)
++	{
++		listSearch(); // (OpenXcom3D add-on)
++		return;
++	}
+ 	OptionOwner idx = _owner == _btnOXC ? OPTION_OXC : _owner == _btnOXCE ? OPTION_OXCE : OPTION_OTHER;
+ 
+ 	_offsetGeneralMin = -1;
+@@ -278,6 +302,10 @@ void OptionsAdvancedState::addSettings(const std::vector<OptionInfo> &settings)
+  */
+ OptionInfo *OptionsAdvancedState::getSetting(size_t sel)
+ {
++	if (_searching)
++	{
++		return sel < _rowSettings.size() ? _rowSettings[sel] : nullptr; // (OpenXcom3D add-on)
++	}
+ 	int selInt = sel;
+ 	OptionOwner idx = _owner == _btnOXC ? OPTION_OXC : _owner == _btnOXCE ? OPTION_OXCE : OPTION_OTHER;
+ 
+@@ -472,4 +500,148 @@ void OptionsAdvancedState::btnGroupPress(Action*)
+ 	updateList();
+ }
+ 
++/**
++ * OpenXcom3D add-on: the search (a player, GitHub issue #297: "query options also apply to advanced oxc and oxce
++ * options?", as the 3D VIEW tab has it, GitHub issue #290). A letter, figure or sign typed starts it, and the list shows
++ * the settings of both lists whose name, description or section has all the words typed, under their list's and
++ * section's names, each changed there as in its list. Esc ends it (not the options: the Cancel button takes Esc too), as
++ * does rubbing it all out; Enter does nothing then (the OK button takes it too).
++ * @param action Pointer to an action.
++ */
++void OptionsAdvancedState::handle(Action *action)
++{
++	const SDL_Event &event = *action->getDetails();
++	if (event.type == SDL_KEYDOWN)
++	{
++		const SDLKey key = event.key.keysym.sym;
++		if (_searching && key == SDLK_ESCAPE)
++		{
++			endSearch();
++			return;
++		}
++		if (_searching && (key == SDLK_RETURN || key == SDLK_KP_ENTER))
++		{
++			return;
++		}
++		const unsigned typed = event.key.keysym.unicode;
++		if (!_searching && typed > ' ' && typed != 127 && !(SDL_GetModState() & (KMOD_CTRL | KMOD_ALT | KMOD_META)))
++		{
++			startSearch();
++		}
++		if (_searching) _edtSearch->setFocus(true, false); // (again, after the line was clicked: see below)
++	}
++	OptionsBaseState::handle(action);
++	// (a click on the search line focuses it for its keys alone, the list no longer clicked: back to sharing them)
++	if (_searching && event.type == SDL_MOUSEBUTTONDOWN && _edtSearch->isFocused())
++	{
++		_edtSearch->setFocus(false);
++		_edtSearch->setFocus(true, false);
++	}
++}
++
++/**
++ * OpenXcom3D add-on: starts a search (see handle): the search line, empty, in place of the list's buttons.
++ */
++void OptionsAdvancedState::startSearch()
++{
++	_searching = true;
++	_btnOXC->setVisible(false);
++	_btnOXCE->setVisible(false);
++	_txtSearch->setVisible(true);
++	_edtSearch->setVisible(true);
++	_edtSearch->setText("");
++	_edtSearch->setFocus(true, false);
++}
++
++/**
++ * OpenXcom3D add-on: ends the search: the buttons back in place of the search line, and the list of the one pressed.
++ */
++void OptionsAdvancedState::endSearch()
++{
++	_searching = false;
++	_edtSearch->setFocus(false);
++	_edtSearch->setText("");
++	_edtSearch->setVisible(false);
++	_txtSearch->setVisible(false);
++	_btnOXC->setVisible(true);
++	_btnOXCE->setVisible(true);
++	_rowSettings.clear();
++	updateList();
++}
++
++/**
++ * OpenXcom3D add-on: lists what the words typed find; all rubbed out, the search ends.
++ * @param action Pointer to an action.
++ */
++void OptionsAdvancedState::edtSearchChange(Action *)
++{
++	if (_edtSearch->getText().empty())
++	{
++		endSearch();
++		return;
++	}
++	updateList();
++}
++
++/**
++ * OpenXcom3D add-on: the search's list: the settings of both lists (and a fork's own) that have every word typed, in
++ * lower case, anywhere in their name, their description or their list's and section's names, under those names.
++ */
++void OptionsAdvancedState::listSearch()
++{
++	std::vector<std::string> words;
++	std::string word;
++	for (char character : _edtSearch->getText() + " ")
++	{
++		if (character != ' ')
++		{
++			word += (char)std::tolower((unsigned char)character);
++		}
++		else if (!word.empty())
++		{
++			words.push_back(word);
++			word.clear();
++		}
++	}
++	_lstOptions->clearList();
++	_rowSettings.clear();
++	const struct { OptionOwner owner; TextButton *button; } owners[] = { { OPTION_OXC, _btnOXC }, { OPTION_OXCE, _btnOXCE }, { OPTION_OTHER, _btnOTHER } };
++	const struct { std::vector<OptionInfo> *settings; const char *name; } sections[] = {
++		{ _settingsGeneral, "STR_GENERAL" }, { _settingsGeo, "STR_GEOSCAPE" }, { _settingsBase, "STR_BASESCAPE" },
++		{ _settingsBattle, "STR_BATTLESCAPE" }, { _settingsAI, "STR_AI" } };
++	for (const auto &owner : owners)
++	{
++		for (const auto &section : sections)
++		{
++			const std::string heading = owner.button->getText() + ": " + std::string(tr(section.name));
++			std::vector<OptionInfo> found;
++			std::vector<OptionInfo*> foundRows;
++			for (OptionInfo &setting : section.settings[owner.owner])
++			{
++				std::string text = std::string(tr(setting.description())) + " " + std::string(tr(setting.description() + "_DESC")) + " " + heading;
++				std::transform(text.begin(), text.end(), text.begin(), [](unsigned char character) { return (char)std::tolower(character); });
++				if (!std::all_of(words.begin(), words.end(), [&text](const std::string &w) { return text.find(w) != std::string::npos; })) continue;
++				found.push_back(setting);
++				foundRows.push_back(&setting);
++			}
++			if (found.empty()) continue;
++			if (!_rowSettings.empty())
++			{
++				_lstOptions->addRow(2, "", "");
++				_rowSettings.push_back(nullptr);
++			}
++			_lstOptions->addRow(2, heading.c_str(), "");
++			_lstOptions->setCellColor(_lstOptions->getLastRowIndex(), 0, _colorGroup);
++			_rowSettings.push_back(nullptr);
++			addSettings(found);
++			_rowSettings.insert(_rowSettings.end(), foundRows.begin(), foundRows.end());
++		}
++	}
++	if (_rowSettings.empty())
++	{
++		_lstOptions->addRow(2, tr("STR_FPS_SEARCH_NONE").c_str(), "");
++		_lstOptions->setCellColor(_lstOptions->getLastRowIndex(), 0, _colorGroup);
++	}
++}
++
+ }
+diff --git a/src/Menu/OptionsAdvancedState.h b/src/Menu/OptionsAdvancedState.h
+index 8467d7211..12cef64f1 100644
+--- a/src/Menu/OptionsAdvancedState.h
++++ b/src/Menu/OptionsAdvancedState.h
+@@ -26,6 +26,8 @@ namespace OpenXcom
+ 
+ class TextButton;
+ class TextList;
++class Text;
++class TextEdit;
+ 
+ /**
+  * Options window that displays the
+@@ -55,9 +57,22 @@ private:
+ 	int _offsetAIMin = -1;
+ 	int _offsetAIMax = -1;
+ 
++	// OpenXcom3D add-on: typing searches both lists at once, as the 3D VIEW tab does (a player, GitHub issue #297: "query
++	// options also apply to advanced oxc and oxce options?").
++	bool _searching = false;
++	Text *_txtSearch;
++	TextEdit *_edtSearch;
++	std::vector<OptionInfo*> _rowSettings; // (while searching: each row's setting, null for a heading or a blank)
++	void startSearch();
++	void endSearch();
++	void edtSearchChange(Action *action);
++	void listSearch();
++
+ 	void addSettings(const std::vector<OptionInfo> &settings);
+ 	OptionInfo *getSetting(size_t sel);
+ public:
++	/// Typing starts a search (OpenXcom3D add-on); Esc ends it.
++	void handle(Action *action) override;
+ 	/// Creates the Advanced state.
+ 	OptionsAdvancedState(OptionsOrigin origin);
+ 	/// Cleans up the Advanced state.
 diff --git a/src/Menu/OptionsBaseState.cpp b/src/Menu/OptionsBaseState.cpp
 index d1c00b63a..d37066871 100644
 --- a/src/Menu/OptionsBaseState.cpp
