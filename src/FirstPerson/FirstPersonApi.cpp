@@ -1645,6 +1645,9 @@ void createOptions(std::vector<OptionInfo> &options)
 	// (the blood of a burst stains the walls, floors and ceilings it lands on: the owner, on GitHub issue #284)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliterationGore", &fpsObliterationGore, true, "STR_FPS_OBLITERATION_GORE", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsBloodTrails", &fpsBloodTrails, false, "STR_FPS_BLOOD_TRAILS", category));
+	// Under water blood clouds in the water instead of lying on the floor (the owner: "if mission is underwater the bleeding should be
+	// a cloud instead of on the floor as blood diffuses in water", and "make water blood on/off on default"); off, as on land.
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsUnderwaterBlood", &fpsUnderwaterBlood, true, "STR_FPS_UNDERWATER_BLOOD", category));
 	// The original games' explosives, lasers and plasma (TFTD's Gauss and Sonic) with overkill, as the big mods give
 	// theirs (the owner: "make a setting ... obliteration in UEU and TFTD on/off. And replicate xpiratez and xcom files
 	// obliteration for og games also"): a unit they take past minus three quarters of its health (the owner: "Make it 75%") leaves no corpse (and with

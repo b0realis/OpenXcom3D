@@ -4659,13 +4659,13 @@ const FirstPersonView::SoftSmoke &FirstPersonView::softSmokeBlend(const Surface 
 
 /**
  * Under water blood doesn't fall and lie on the floor: it clouds in the water (the owner: "if mission is underwater the
- * bleeding should be a cloud instead of on the floor as blood diffuses in water"). A battle under the sea (its depth);
- * Terror from the Deep's missions on land keep their blood on the floor.
+ * bleeding should be a cloud instead of on the floor as blood diffuses in water"). A battle under the sea (its depth), with the
+ * setting "Blood in water" on (as it starts); Terror from the Deep's missions on land keep their blood on the floor.
  * @return True for clouds.
  */
 bool FirstPersonView::bloodInWater() const
 {
-	return _save && _save->getDepth() > 0;
+	return Options::fpsUnderwaterBlood && _save && _save->getDepth() > 0;
 }
 
 /**
