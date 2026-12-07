@@ -60671,10 +60671,10 @@ index 000000000..6060a0c36
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShared.h b/src/FirstPerson/FirstPersonModeShared.h
 new file mode 100644
-index 000000000..5b59de318
+index 000000000..30fb8232b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShared.h
-@@ -0,0 +1,592 @@
+@@ -0,0 +1,593 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -61130,8 +61130,9 @@ index 000000000..5b59de318
 +/// with NO VIDEO for the rest of the show (a camera blown apart has no static: "it sends like 2 more frames ..., freezes
 +/// on last frame, then signal is lost"). The card's fall (setting "Quick deaths") goes the same way, and so does a camera
 +/// card that showed the soldier as they burst. BurstFrozenTime from GitHub issue #291 (the player: "freeze longer on last
-+/// frame, so you get maybe 600 ms seeing their last moments in a frozen frame ... before cutting to no video").
-+const Uint32 BurstFreezeAfter = 60, BurstFrozenTime = 600;
++/// frame, so you get maybe 600 ms seeing their last moments in a frozen frame ... before cutting to no video"; the owner: a
++/// second).
++const Uint32 BurstFreezeAfter = 60, BurstFrozenTime = 1000;
 +/// ... the black feed's NO VIDEO tag: green, as a video feed's on-screen tags (red, green, blue).
 +const int NoVideoGreen[3] = { 90, 255, 90 };
 +/// Setting "Quick deaths": the soldier looked through going down plays on their helmet camera card (for AlertTime)

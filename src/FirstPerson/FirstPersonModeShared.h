@@ -453,8 +453,9 @@ const Uint32 DeathCamTime = 2600, FaintTime = 2400, ControlledTime = 2400, After
 /// with NO VIDEO for the rest of the show (a camera blown apart has no static: "it sends like 2 more frames ..., freezes
 /// on last frame, then signal is lost"). The card's fall (setting "Quick deaths") goes the same way, and so does a camera
 /// card that showed the soldier as they burst. BurstFrozenTime from GitHub issue #291 (the player: "freeze longer on last
-/// frame, so you get maybe 600 ms seeing their last moments in a frozen frame ... before cutting to no video").
-const Uint32 BurstFreezeAfter = 60, BurstFrozenTime = 600;
+/// frame, so you get maybe 600 ms seeing their last moments in a frozen frame ... before cutting to no video"; the owner: a
+/// second).
+const Uint32 BurstFreezeAfter = 60, BurstFrozenTime = 1000;
 /// ... the black feed's NO VIDEO tag: green, as a video feed's on-screen tags (red, green, blue).
 const int NoVideoGreen[3] = { 90, 255, 90 };
 /// Setting "Quick deaths": the soldier looked through going down plays on their helmet camera card (for AlertTime)
