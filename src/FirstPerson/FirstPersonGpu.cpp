@@ -538,8 +538,6 @@ std::string shaderConstants()
 	number("MetalFlake", MetalFlake);
 	number("MetalFlakeShine", MetalFlakeShine);
 	whole("MetalFlakeEvery", MetalFlakeEvery);
-	number("MetalReliefDull", MetalReliefDull);
-	number("MetalReliefDullMost", MetalReliefDullMost);
 	number("DarkOverflowFrom", DarkOverflowFrom);
 	number("DarkOverflowTo", DarkOverflowTo);
 	whole("DarkFadeSteps", FirstPersonView::DarkFadeSteps);
