@@ -4724,8 +4724,9 @@ static bool thinEnd(const PartFrames &part, int d, bool atRight, int &from, int 
 /// whose side drawings have no thin end has no gun, unless the unit table gives it barrels: then a gun of a plain
 /// size on its front, so that any turret can be given barrels by name. By the unit table ("gun: sides") its barrels lie
 /// on the turret's two sides instead, as rocket racks do (a player, GitHub issue #295: X-COM's rocket tank, whose
-/// drawings show its launcher as a box on each side of the turret: "Better fits the idea of 2 rocket racks"): as far out
-/// as the frontal drawing's widest row reaches, less half a barrel, two of them or as many as the table says.
+/// drawings show its launcher as a box on each side of the turret: "Better fits the idea of 2 rocket racks"): set into the
+/// turret's two sides (SideBarrelInset in from the frontal drawing's widest row's ends, and half a barrel), two of them or
+/// as many as the table says.
 /// @param part The turret's drawings.
 /// @param wanted How many barrels it has by the unit table (0: none, the turret as ever; under 0: as drawn).
 /// @param gun Set to the gun.
@@ -4733,6 +4734,9 @@ static bool thinEnd(const PartFrames &part, int d, bool atRight, int &from, int 
 /// @return True if it has a gun.
 constexpr float BarrelSeen = 1.2247449f, BarrelLeast = 1.0f * VOXELSCALE, BarrelPlainLong = 0.2f, BarrelPlainThick = 0.3f;
 constexpr float SideBarrelShare = 0.2f; // (barrels on the turret's sides: each at most this share of its width thick)
+// (... and set in from its sides by this share of its width, into the cupola: at its very sides they stood off it, "they
+// now look floaty", the owner on GitHub issue #295)
+constexpr float SideBarrelInset = 0.14f;
 static bool findGun(const PartFrames &part, int wanted, Gun &gun, bool sides = false)
 {
 	gun = Gun();
@@ -4834,7 +4838,7 @@ static bool findGun(const PartFrames &part, int wanted, Gun &gun, bool sides = f
 		while (widest < FrameSize && wide[widest] != most) ++widest;
 		gun.barrels = std::clamp(wanted > 0 ? wanted : 2, 2, MaxBarrels);
 		width = std::min(width, most * SideBarrelShare); // (a rack's tube: no fatter than a share of the turret's width)
-		const float left = first[widest] + width * 0.5f, right = last[widest] + 1 - width * 0.5f;
+		const float left = first[widest] + most * SideBarrelInset + width * 0.5f, right = last[widest] + 1 - most * SideBarrelInset - width * 0.5f;
 		for (int n = 0; n < gun.barrels; ++n) centres[n] = left + (right - left) * n / (gun.barrels - 1);
 	}
 	// (the unit table's count: that many, spread evenly over the gun's width where the drawing shows another number)
