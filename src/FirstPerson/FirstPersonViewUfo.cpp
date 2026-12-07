@@ -896,6 +896,9 @@ void FirstPersonView::findUfos()
 					for (int y = 0; y < Position::TileXY && !anyLight; ++y) anyLight = ufoModel.lit[z][y] != 0;
 				if (!ufoModel.model.empty && (anyLight || !modelsAnimate(mapData)) && turnedFrom(mapData) < 0)
 				{
+					// (the steady model is its record's as a wall's paint goes, see showsWall: a UFO's display's back and a
+					// show lent to a UFO's wall, GitHub issue #291, see findWallPaints)
+					ufoModel.model.frameOf = getModel(mapData, -1, false);
 					_frames[mapData].steady = &ufoModel.model;
 					++modelCount;
 				}

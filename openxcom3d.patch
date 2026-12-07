@@ -98542,10 +98542,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..9b8c18a7d
+index 000000000..a86c9f2da
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,7537 @@
+@@ -0,0 +1,7560 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -101788,10 +101788,13 @@ index 000000000..9b8c18a7d
 + *   only its show, as it plays, to a wall's hidden face straight across the room it looks into (the
 + *   panels line their room all round: GitHub issue #272), a display's back too; in a room lined
 + *   with displays (RoomLinedLeast) a hidden face with none straight across takes the nearest one's
-+ *   (a ring of a hallway: GitHub issue #291); else a display's back takes, whichever sides its
++ *   (a ring of a hallway: GitHub issue #291; a room with no walls of its kind facing into it goes by
++ *   the other kind's, a UFO's room with panels on its one straight wall); else a display's back takes, whichever sides its
 + *   faces look onto, the paint of the nearest plain wall made of the display's own frame (see
 + *   DisplayFrameMatch): the base's grey wall, not the cave's rock. A paint holds in every frame of
 + *   the wall's animation (see showsWall).
++ * A craft's or a UFO's walls keep their mirrored faces (see mirroredColor), but for a display's show lent to them and a
++ *   display's own back, as above (its back mirrored the show: GitHub issue #291).
 + * Coordinates are tiles. A wall blown away later leaves its rubble as the art has it (see
 + * wallPaintColor), and the rest keep theirs: the regions stay as they were found (a saved battle
 + * loaded finds them anew, from the map as it is then: a room blown open is the outdoors then).
@@ -101958,13 +101961,14 @@ index 000000000..9b8c18a7d
 +	};
 +
 +	// Every wall part: its tile (where its shown face looks), the tile its hidden face looks onto
-+	// (-1 off the map), and whether each is indoors. Not a craft's or a UFO's (mirrored), nor one
-+	// beside a big object that fills its tile.
-+	struct WallSide { int tile, hiddenTile, part; const MapData *data; bool shownIn, hiddenIn; };
++	// (-1 off the map), whether each is indoors, and whether it is a craft's or a UFO's (mirrored: its hidden faces
++	// mirror its craft's other side, see mirroredColor; of it only the displays' shows and backs are painted, below).
++	// Not one beside a big object that fills its tile.
++	struct WallSide { int tile, hiddenTile, part; const MapData *data; bool shownIn, hiddenIn, craft; };
 +	std::vector<WallSide> walls;
 +	for (int index = 0; index < tileCount; ++index)
 +	{
-+		if (!_mirrorOfTile.empty() && _mirrorOfTile[index] >= 0) continue;
++		const bool craft = !_mirrorOfTile.empty() && _mirrorOfTile[index] >= 0;
 +		const int x = index % mapSizeX, y = (index / mapSizeX) % mapSizeY, z = index / tilesPerLevel;
 +		for (int part = O_WESTWALL; part <= O_NORTHWALL; ++part)
 +		{
@@ -101973,7 +101977,7 @@ index 000000000..9b8c18a7d
 +			const int hiddenX = part == O_WESTWALL ? x - 1 : x, hiddenY = part == O_NORTHWALL ? y - 1 : y;
 +			const int hidden = hiddenX >= 0 && hiddenY >= 0 ? indexOf(hiddenX, hiddenY, z) : -1;
 +			if (region[index] < 0 || (hidden >= 0 && region[hidden] < 0)) continue;
-+			walls.push_back({ index, hidden, part, data, indoors(index), indoors(hidden) });
++			walls.push_back({ index, hidden, part, data, indoors(index), indoors(hidden), craft });
 +		}
 +	}
 +
@@ -101985,7 +101989,7 @@ index 000000000..9b8c18a7d
 +	for (int wall = 0; wall < (int)walls.size(); ++wall)
 +	{
 +		const WallSide &side = walls[wall];
-+		if (wallKind(side.data) != 2) continue;
++		if (wallKind(side.data) != 2 || side.craft) continue; // (a craft's walls lend a building none)
 +		if (!side.shownIn && side.hiddenIn) outsideOf[building[side.hiddenTile]].push_back(wall);
 +		if (side.shownIn && !side.hiddenIn)
 +		{
@@ -102096,7 +102100,7 @@ index 000000000..9b8c18a7d
 +		for (int wall = 0; wall < (int)walls.size(); ++wall)
 +		{
 +			const WallSide &from = walls[wall];
-+			if (wallKind(from.data) != 2) continue;
++			if (wallKind(from.data) != 2 || from.craft != to.craft) continue; // (a UFO's display backs the UFO's plain metal)
 +			const float match = frameMatch(from.data, groups);
 +			const int fromX = from.tile % mapSizeX, fromY = (from.tile / mapSizeX) % mapSizeY, fromZ = from.tile / tilesPerLevel;
 +			const long long score = (match >= DisplayFrameMatch ? 0LL : 1LL + (long long)((1.0f - match) * 20.0f)) * 100000000LL
@@ -102136,11 +102140,13 @@ index 000000000..9b8c18a7d
 +
 +	// The displays lining each room (a player, GitHub issue #291: the alien base's hallway running round a smaller room
 +	// like a ring, its panels on the ring's outer walls, to be "a continuous loop of panels"; straight across the ring
-+	// from its far outer walls stand the inner room's plain walls): by the room their shown face looks into and their
-+	// kind (west or north), with how many walls of that kind face into the room at all. A room whose walls of one kind
-+	// facing into it are displays, RoomLinedLeast of them at least and at least half of those walls, is lined with them:
-+	// a hidden face of that kind looking into it, with no display straight across, takes the show of the nearest of them
-+	// (on its level; see displayAcross for the rest). Not the outdoors.
++	// from its far outer walls stand the inner room's plain walls; and a UFO's room with panels on its one straight wall,
++	// the rest of it the hull's slant, "One wall is panels, the other is metal"): by the room their shown face looks into
++	// and their kind (west or north), with how many walls of that kind face into the room at all. A room is lined with
++	// displays when, of its walls of one kind facing into it, or of all of them, RoomLinedLeast at least are displays and
++	// at least half: a hidden face looking into it, with no display straight across, takes the show of the nearest of its
++	// own kind's displays there, or of the other kind's where it has none (on its level; see displayAcross for the rest).
++	// Not the outdoors.
 +	std::map<std::pair<int, int>, std::vector<int>> liningDisplays;
 +	std::map<std::pair<int, int>, int> liningWalls;
 +	for (int wall = 0; wall < (int)walls.size(); ++wall)
@@ -102153,15 +102159,20 @@ index 000000000..9b8c18a7d
 +	}
 +	auto displayLining = [&](const WallSide &to)
 +	{
-+		const auto lining = liningDisplays.find(std::make_pair(region[to.hiddenTile], to.part));
-+		if (lining == liningDisplays.end() || (int)lining->second.size() < RoomLinedLeast
-+			|| (int)lining->second.size() * 2 < liningWalls[lining->first])
++		const int room = region[to.hiddenTile];
++		const int other = to.part == O_WESTWALL ? O_NORTHWALL : O_WESTWALL;
++		auto displaysOf = [&](int kind) { const auto found = liningDisplays.find(std::make_pair(room, kind)); return found == liningDisplays.end() ? 0 : (int)found->second.size(); };
++		auto wallsOf = [&](int kind) { const auto found = liningWalls.find(std::make_pair(room, kind)); return found == liningWalls.end() ? 0 : found->second; };
++		const int ownDisplays = displaysOf(to.part), otherDisplays = displaysOf(other), ownWalls = wallsOf(to.part), otherWalls = wallsOf(other);
++		auto lined = [](int displays, int all) { return displays >= RoomLinedLeast && displays * 2 >= all; };
++		if (!lined(ownDisplays, ownWalls) && !lined(otherDisplays, otherWalls) && !lined(ownDisplays + otherDisplays, ownWalls + otherWalls))
 +		{
 +			return -1;
 +		}
++		const std::vector<int> &candidates = liningDisplays[std::make_pair(room, ownDisplays ? to.part : other)];
 +		const int x = to.hiddenTile % mapSizeX, y = (to.hiddenTile / mapSizeX) % mapSizeY;
 +		int best = -1, bestDistance = INT_MAX;
-+		for (const int wall : lining->second)
++		for (const int wall : candidates)
 +		{
 +			const int distance = std::abs(walls[wall].tile % mapSizeX - x) + std::abs((walls[wall].tile / mapSizeX) % mapSizeY - y);
 +			if (distance < bestDistance)
@@ -102184,6 +102195,10 @@ index 000000000..9b8c18a7d
 +		// alike; GitHub issue #291. Its back takes a plain wall's paint only where no display looks back at it.)
 +		int across = displayAcross(side);
 +		if (across < 0) across = displayLining(side);
++		// (a craft's or a UFO's wall keeps its mirrored faces but for a display's show lent it, and a display's own back:
++		// a UFO's panels showed on their backs too, out into the corridor and out of the hull where a panel wall meets
++		// it, "the trippy pannel color when it probably should be metalic", GitHub issue #291)
++		if (side.craft && across < 0 && !(wallKind(side.data) != 3 && isDisplay(side.data))) continue;
 +		if (across >= 0)
 +		{
 +			// Across the room from a display: its show, as the display shows it (a flat wall's face is painted with it: the
@@ -104692,7 +104707,7 @@ index 000000000..9b8c18a7d
 +
 +/**
 + * The floor of a tile under a UFO's hull: the UFO's map leaves the floor of the
-+ * tiles it doesn't cover whole, so where a diagonal piece of its hull stands, the tile's floor is
++ * tiles it doesn't cover whole (only a floor of the ground: one of a UFO's own sets is its floor already), so where a diagonal piece of its hull stands, the tile's floor is
 + * still the ground it landed on, and the 3D view showed grass (or road...) inside the UFO. (The
 + * map draws the inside of the hull over it in the hull's art: black.) So the UFO's floor goes on
 + * inside: from the tile's sides that border the UFO's floor (a neighbour on the same level whose
@@ -104711,6 +104726,14 @@ index 000000000..9b8c18a7d
 +	const Tile *tile = _save->getTile(index);
 +	const MapData *floorData = tile->getMapData(O_FLOOR);
 +	if (!floorData || !floorData->getDataset())
++	{
++		return nullptr;
++	}
++	// (A floor of one of the UFOs' own sets is the UFO's floor already, as the map draws it. Final Mod Pack's UFOs stand
++	// fittings of another of their sets on their own floors, and the floors round them were painted over each other's: a
++	// fuel pylon's purple floor grey, grey floors beside a fire pit purple; a player, GitHub issue #291: "3diso ... draws
++	// tiles where they shouldn't be ... Or removes others, like purple tile under the fuel pylon".)
++	if (_ufoDataSets.count(floorData->getDataset()->getName()))
 +	{
 +		return nullptr;
 +	}
@@ -106085,10 +106108,10 @@ index 000000000..9b8c18a7d
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewUfo.cpp b/src/FirstPerson/FirstPersonViewUfo.cpp
 new file mode 100644
-index 000000000..b75cc1b52
+index 000000000..c49812b13
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewUfo.cpp
-@@ -0,0 +1,1659 @@
+@@ -0,0 +1,1662 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -106987,6 +107010,9 @@ index 000000000..b75cc1b52
 +					for (int y = 0; y < Position::TileXY && !anyLight; ++y) anyLight = ufoModel.lit[z][y] != 0;
 +				if (!ufoModel.model.empty && (anyLight || !modelsAnimate(mapData)) && turnedFrom(mapData) < 0)
 +				{
++					// (the steady model is its record's as a wall's paint goes, see showsWall: a UFO's display's back and a
++					// show lent to a UFO's wall, GitHub issue #291, see findWallPaints)
++					ufoModel.model.frameOf = getModel(mapData, -1, false);
 +					_frames[mapData].steady = &ufoModel.model;
 +					++modelCount;
 +				}
