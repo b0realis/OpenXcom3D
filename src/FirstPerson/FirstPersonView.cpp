@@ -142,6 +142,7 @@ FirstPersonView::~FirstPersonView()
 	for (auto &entry : _softSmoke) delete entry.second.colors;
 	for (auto &entry : _stippleSmoke) delete entry.second.colors;
 	for (auto &entry : _softSmokeBlends) delete entry.second.colors;
+	for (auto &entry : _bloodSmoke) delete entry.second.colors;
 	clearArtOverlays();
 	// Tell the upscaling worker to stop (under its lock, so it can't miss the flag), wake it,
 	// and wait for it to end.
@@ -172,6 +173,8 @@ void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 	_stippleSmoke.clear();
 	for (auto &entry : _softSmokeBlends) delete entry.second.colors;
 	_softSmokeBlends.clear();
+	for (auto &entry : _bloodSmoke) delete entry.second.colors;
+	_bloodSmoke.clear();
 	gpuWarmUp();
 	gpuForgetModels();
 	_models.clear();

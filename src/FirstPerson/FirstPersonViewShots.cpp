@@ -561,6 +561,24 @@ const double BloodDropLeast = 0.5, BloodDropMore = 0.7, BloodScatter = 5.0;
 const double BloodPoolRadius = 1.5, BloodPoolGrowth = 0.8, BloodPoolRadiusMost = 6.5;
 
 /**
+ * Setting "Blood trails": the unit whose blood a place is, by its id (see drawBlood), from the battle's units by their ids,
+ * kept between frames: made again when the battle has more, a unit spawned or turned.
+ * @param id The unit's id.
+ * @return The unit, or null.
+ */
+const BattleUnit *FirstPersonView::bloodUnit(int id)
+{
+	if (_bloodUnitsCount != _save->getUnits()->size())
+	{
+		_bloodUnits.clear();
+		for (const BattleUnit *unit : *_save->getUnits()) _bloodUnits[unit->getId()] = unit;
+		_bloodUnitsCount = _save->getUnits()->size();
+	}
+	const auto found = _bloodUnits.find(id);
+	return found != _bloodUnits.end() ? found->second : nullptr;
+}
+
+/**
  * Setting "Blood trails": the blood the wounded left on the floors (FirstPerson::bleed; kept in the save,
  * SavedBattleGame::getBlood), each place drawn on its tile's floor in the colours of its unit's blood (see bloodOf;
  * the game's red for a unit whose corpse shows none), the ground's own light and shade kept: drops for the steps, and
@@ -572,16 +590,10 @@ const double BloodPoolRadius = 1.5, BloodPoolGrowth = 0.8, BloodPoolRadiusMost =
 void FirstPersonView::drawBlood()
 {
 	const std::vector<int> &blood = _save->getBlood();
-	if (blood.empty())
+	// (under water it hangs in the water as clouds instead: see bloodInWater, drawSeeThroughSmoke)
+	if (blood.empty() || bloodInWater())
 	{
 		return;
-	}
-	// (the units by their ids, kept between frames: made again when the battle has more, a unit spawned or turned)
-	if (_bloodUnitsCount != _save->getUnits()->size())
-	{
-		_bloodUnits.clear();
-		for (const BattleUnit *unit : *_save->getUnits()) _bloodUnits[unit->getId()] = unit;
-		_bloodUnitsCount = _save->getUnits()->size();
 	}
 	const std::vector<Uint8> none;
 	const int width = getWidth(), height = getHeight();
@@ -610,8 +622,7 @@ void FirstPersonView::drawBlood()
 				continue;
 			}
 		}
-		const auto found = _bloodUnits.find(blood[at + 1]);
-		const BattleUnit *unit = found != _bloodUnits.end() ? found->second : nullptr;
+		const BattleUnit *unit = bloodUnit(blood[at + 1]);
 		const std::vector<Uint8> &colors = unit ? bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()) : none;
 		Uint32 seed = (Uint32)blood[at] * 2654435761u ^ (Uint32)(blood[at + 1] + 1) * 40503u;
 		auto random = [&seed]() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.0; };

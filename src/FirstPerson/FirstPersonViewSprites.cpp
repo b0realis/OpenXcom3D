@@ -1683,6 +1683,20 @@ double FirstPersonView::lyingRise(const double world[3], double reach) const
 	return std::min(steepest, LyingSlopeMax);
 }
 
+/// Under water (see bloodInWater), blood clouds in the water: see-through puffs of the smoke's frames in its colour (see
+/// bloodSmoke), at most BloodCloudOpacity opaque as they begin, thinning out as they spread from BloodCloudScaleFrom to
+/// BloodCloudScaleTo of a smoke frame's size. A burst body (setting "Obliteration") clouds BloodCloudBurstPuffs a tile of it
+/// for BloodCloudBurstLifeLeast to BloodCloudBurstLifeMost seconds; a hit on flesh BloodCloudHitPuffs for BloodCloudHitLifeLeast
+/// to BloodCloudHitLifeMost seconds. Setting "Blood trails": each place's cloud hangs BloodTrailCloudOverFloor voxels over its
+/// floor, at most BloodTrailCloudOpacity opaque and BloodTrailCloudScale of a frame big, from BloodTrailCloudFull of blood (a
+/// place's blood: see FirstPerson::bleed), at the least BloodTrailCloudLeast of that.
+const float BloodCloudOpacity = 0.75f, BloodTrailCloudOpacity = 0.5f, BloodTrailCloudFull = 20.0f, BloodTrailCloudLeast = 0.35f;
+const double BloodCloudScaleFrom = 0.3, BloodCloudScaleTo = 1.3, BloodTrailCloudOverFloor = 7.0, BloodTrailCloudScale = 1.0;
+const int BloodCloudBurstPuffs = 24, BloodCloudHitPuffs = 3;
+/// Under water: a blood cloud is drawn with the smoke's frames for BloodCloudSmoke of smoke (thick, so its body isn't a few dots).
+const int BloodCloudSmoke = 10;
+const float BloodCloudBurstLifeLeast = 7.0f, BloodCloudBurstLifeMost = 11.0f, BloodCloudHitLifeLeast = 4.0f, BloodCloudHitLifeMost = 7.0f;
+
 /**
  * Watches the units for hits and kills, once a frame, by their health, their stun and whether
  * they are out (unconscious or dead) compared with the last frame. A hit unit flinches back from
@@ -1773,7 +1787,26 @@ void FirstPersonView::watchUnits()
 			watch.push[0] = straightAbove ? 0.0f : dx / flatDistance;
 			watch.push[1] = straightAbove ? 0.0f : dy / flatDistance;
 		}
-		if (seen && unit != _cameraUnit)
+		if (seen && unit != _cameraUnit && unit->isWoundable() && bloodInWater())
+		{
+			// Under water a hit on flesh clouds the water with its blood, drifting away from the camera (see bloodInWater).
+			const std::vector<Uint8> &blood = bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape());
+			for (int puff = 0; puff < BloodCloudHitPuffs; ++puff)
+			{
+				Particles::Particle cloud;
+				std::copy(chest, chest + 3, cloud.pos);
+				const float speed = _particles.random(2.0f, 7.0f);
+				cloud.vel[0] = dx / flatDistance * speed + _particles.random(-3.0f, 3.0f);
+				cloud.vel[1] = dy / flatDistance * speed + _particles.random(-3.0f, 3.0f);
+				cloud.vel[2] = _particles.random(-1.0f, 2.0f);
+				cloud.age = 0; cloud.life = _particles.random(BloodCloudHitLifeLeast, BloodCloudHitLifeMost); cloud.gravity = -0.5f; cloud.drag = 0.8f;
+				cloud.color = blood.empty() ? _colors.blood[1] : blood[std::min(blood.size() - 1, (size_t)(_particles.random() * blood.size()))];
+				cloud.size = (Uint8)_particles.random(0.0f, 3.99f);
+				cloud.kind = Particles::WISP; cloud.group = Particles::EFFECT;
+				_particles.add(cloud);
+			}
+		}
+		else if (seen && unit != _cameraUnit)
 		{
 			// Blood or sparks, thrown away from the camera: 14 particles of two colours,
 			// blood lit by the world, sparks shining by themselves, falling under gravity.
@@ -2227,7 +2260,27 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 		return;
 	}
 	const int tiles = size * size;
-	if (flesh)
+	if (flesh && bloodInWater())
+	{
+		// Under water the blood doesn't fly and land: it clouds out from where the body was into the water, drifting the
+		// way the pieces went, spreading and thinning out (see bloodInWater; no drops, stains or pool).
+		for (int puff = 0; puff < BloodCloudBurstPuffs * tiles; ++puff)
+		{
+			P::Particle cloud;
+			for (int axis = 0; axis < 3; ++axis)
+			{
+				cloud.pos[axis] = middle[axis] + _particles.random(-4.0f, 4.0f) * size;
+				cloud.vel[axis] = away[axis] * _particles.random(2.0f, 10.0f) * strength + _particles.random(-6.0f, 6.0f);
+			}
+			cloud.vel[2] += _particles.random(0.0f, 3.0f);
+			cloud.age = 0.0f; cloud.life = _particles.random(BloodCloudBurstLifeLeast, BloodCloudBurstLifeMost); cloud.gravity = -0.5f; cloud.drag = 0.7f;
+			cloud.color = blood.empty() ? _colors.blood[1] : blood[std::min(blood.size() - 1, (size_t)(_particles.random() * blood.size()))];
+			cloud.size = (Uint8)_particles.random(0.0f, 3.99f); // (which of the smoke's four frames it begins on)
+			cloud.kind = P::WISP; cloud.group = P::EFFECT;
+			_particles.add(cloud);
+		}
+	}
+	else if (flesh)
 	{
 		// Drops of blood, thrown the way the pieces go and every way, landing as the pieces do; and a mist of it hanging
 		// where the body was, fading within a second.
@@ -4363,6 +4416,8 @@ const FirstPersonView::SoftSmoke &FirstPersonView::softSmokeFrame(const Surface 
 		_stippleSmoke.clear();
 		for (auto &entry : _softSmokeBlends) delete entry.second.colors;
 		_softSmokeBlends.clear();
+		for (auto &entry : _bloodSmoke) delete entry.second.colors;
+		_bloodSmoke.clear();
 		_softSmokePalette = _colors.paletteHash;
 	}
 	auto made = _softSmoke.find(frame);
@@ -4603,6 +4658,69 @@ const FirstPersonView::SoftSmoke &FirstPersonView::softSmokeBlend(const Surface 
 }
 
 /**
+ * Under water blood doesn't fall and lie on the floor: it clouds in the water (the owner: "if mission is underwater the
+ * bleeding should be a cloud instead of on the floor as blood diffuses in water"). A battle under the sea (its depth);
+ * Terror from the Deep's missions on land keep their blood on the floor.
+ * @return True for clouds.
+ */
+bool FirstPersonView::bloodInWater() const
+{
+	return _save && _save->getDepth() > 0;
+}
+
+/**
+ * A see-through smoke frame made a cloud of blood (see bloodInWater): the smoke's shape, how densely it lies and its
+ * light and dark, in a blood's colour. Each colour of the frame becomes the blood's, as much lighter or darker than the
+ * blood as it is than the frame's middle, the palette's nearest to that (by its colours, not its groups: Terror from the
+ * Deep's palette mixes colours within a group). Made once for a frame and a blood, as long as the frames last.
+ * @param soft The smoke frame (a soft one, see softSmokeBlend).
+ * @param blood The blood's palette colour.
+ * @return The cloud's frame.
+ */
+const FirstPersonView::SoftSmoke &FirstPersonView::bloodSmoke(const SoftSmoke &soft, Uint8 blood)
+{
+	const auto key = std::make_pair(&soft, blood);
+	auto made = _bloodSmoke.find(key);
+	if (made != _bloodSmoke.end())
+	{
+		return made->second;
+	}
+	SoftSmoke &cloud = _bloodSmoke[key];
+	const SDL_Color *palette = getPalette();
+	const SDL_Surface *from = soft.colors->getSurface();
+	const int width = soft.colors->getWidth(), height = soft.colors->getHeight();
+	cloud.colors = new Surface(width, height);
+	cloud.opacity = soft.opacity;
+	cloud.smooth = soft.smooth;
+	auto brightness = [&](Uint8 color) { return 0.299 * palette[color].r + 0.587 * palette[color].g + 0.114 * palette[color].b; };
+	// (the frame's middle brightness: its coloured pixels' mean)
+	double sum = 0.0;
+	int count = 0;
+	for (int y = 0; y < height; ++y)
+	{
+		const Uint8 *row = (const Uint8 *)from->pixels + y * from->pitch;
+		for (int x = 0; x < width; ++x) if (row[x]) { sum += brightness(row[x]); ++count; }
+	}
+	const double middle = count ? std::max(1.0, sum / count) : 1.0;
+	Uint8 remap[256] = {};
+	for (int color = 1; color < 256; ++color)
+	{
+		const double share = brightness((Uint8)color) / middle;
+		auto fiveBits = [&](int channel) { return std::clamp((int)std::lround(channel * share * 31.0 / 255.0), 0, 31); };
+		remap[color] = _nearestRgb.empty() ? blood : _nearestRgb[(fiveBits(palette[blood].r) << 10) | (fiveBits(palette[blood].g) << 5) | fiveBits(palette[blood].b)];
+		if (!remap[color]) remap[color] = blood; // (never the see-through colour)
+	}
+	SDL_Surface *to = cloud.colors->getSurface();
+	for (int y = 0; y < height; ++y)
+	{
+		const Uint8 *row = (const Uint8 *)from->pixels + y * from->pitch;
+		Uint8 *out = (Uint8 *)to->pixels + y * to->pitch;
+		for (int x = 0; x < width; ++x) out[x] = row[x] ? remap[row[x]] : 0;
+	}
+	return cloud;
+}
+
+/**
  * The sight of the soldier the view looks through, for smoke drawn as the game's sight rules have
  * it (an enemy they don't see with smoke between isn't drawn, see drawUnits): the range in voxels, and how
  * much of the smoke and of the smoke over fire their eyes see through (the armor's heat vision,
@@ -4684,10 +4802,10 @@ void FirstPersonView::drawSeeThroughSmoke()
 
 	// Everything to draw: a puff of smoke, its anchor in the world (its frames' anchor pixel),
 	// the two frames it is between, how far, how opaque (and the most its light allows, see
-	// smokeOpacityAt), how big and how lit.
-	struct Puff { double depth; double world[3]; int anchorY; const Surface *from, *to; double blend; float opacity, cap; double scale; int shade; };
+	// smokeOpacityAt), how big and how lit; and a cloud of blood's colour (see bloodSmoke), or 0 for smoke.
+	struct Puff { double depth; double world[3]; int anchorY; const Surface *from, *to; double blend; float opacity, cap; double scale; int shade; Uint8 blood; };
 	std::vector<Puff> puffs;
-	auto addPuff = [&](const double world[3], int anchorY, int firstFrame, double frameTime, float opacity, float cap, double scale, int shade) {
+	auto addPuff = [&](const double world[3], int anchorY, int firstFrame, double frameTime, float opacity, float cap, double scale, int shade, Uint8 blood) {
 		const int phase = ((int)std::floor(frameTime) % 4 + 4) % 4;
 		Puff puff;
 		puff.depth = (world[0] - _eye[0]) * _forward[0] + (world[1] - _eye[1]) * _forward[1] + (world[2] - _eye[2]) * ZScale * _forward[2];
@@ -4701,6 +4819,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 		puff.cap = cap;
 		puff.scale = scale;
 		puff.shade = shade;
+		puff.blood = blood;
 		if (puff.from) puffs.push_back(puff);
 	};
 
@@ -4755,17 +4874,28 @@ void FirstPersonView::drawSeeThroughSmoke()
 		const float opacity = most;
 		const int firstFrame = firstSmokeFrame(tile->getSmoke());
 		const double frameTime = seconds / FrameSeconds + tile->getAnimationOffset() + variation[2], scale = 1.14 + variation[3] * 0.12;
-		addPuff(world, 32, firstFrame, frameTime, opacity, cap, scale, _tileViews[tileIndex].light);
+		addPuff(world, 32, firstFrame, frameTime, opacity, cap, scale, _tileViews[tileIndex].light, 0);
 	}
 	// The wisps: the thinnest smoke's frames, anchored at their middle, growing as they rise,
-	// fading in over their first quarter and away over their last half.
+	// fading in over their first quarter and away over their last half. And under water the clouds
+	// of blood (a wisp of a blood's colour, see bloodInWater): whatever the smoke's settings, spreading
+	// wider as they thin out.
 	for (const auto &particle : _particles.all())
 	{
-		if (particle.kind != Particles::WISP || original) // (wisps left from Modern are dropped)
+		if (particle.kind != Particles::WISP || (original && !particle.color)) // (smoke's wisps left from Modern are dropped)
 		{
 			continue;
 		}
 		const float age = particle.age / particle.life; // 0 new .. 1 gone
+		if (particle.color)
+		{
+			const double world[3] = { particle.pos[0], particle.pos[1], particle.pos[2] };
+			const int shade = (int)std::lround(std::clamp(lightAt(particle.pos[0], particle.pos[1], particle.pos[2]), 0.0f, 15.0f));
+			const float thin = std::min(std::clamp(age / 0.1f, 0.0f, 1.0f), std::pow(1.0f - age, 1.5f));
+			addPuff(world, 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.0) + particle.size, BloodCloudOpacity * thin, BloodCloudOpacity,
+				BloodCloudScaleFrom + (BloodCloudScaleTo - BloodCloudScaleFrom) * std::sqrt(age), shade, particle.color);
+			continue;
+		}
 		const float fade = std::min(std::clamp(age / 0.25f, 0.0f, 1.0f), std::clamp((1.0f - age) / 0.5f, 0.0f, 1.0f));
 		const double world[3] = { particle.pos[0], particle.pos[1], particle.pos[2] };
 		const int shade = (int)std::lround(std::clamp(lightAt(particle.pos[0], particle.pos[1], particle.pos[2]), 0.0f, 15.0f));
@@ -4775,7 +4905,46 @@ void FirstPersonView::drawSeeThroughSmoke()
 			continue;
 		}
 		addPuff(world, 20, firstSmokeFrame(1), seconds / (FrameSeconds * 1.5) + particle.size, cap * (0.45f / 0.85f) * fade * fade * (3.0f - 2.0f * fade),
-			cap, 0.35 + 0.4 * age, shade);
+			cap, 0.35 + 0.4 * age, shade, 0);
+	}
+	// Setting "Blood trails" under water: each place the wounded bled (see drawBlood) hangs as a faint cloud of their blood
+	// over its floor for the rest of the battle, as thick as the blood there, swaying as the smoke does (the owner's choice:
+	// "Linger for the battle", so blood still tells where the wounded went).
+	if (Options::fpsBloodTrails && bloodInWater())
+	{
+		const std::vector<int> &blood = _save->getBlood();
+		for (size_t at = 0; at + 2 < blood.size(); at += 3)
+		{
+			const Position tilePosition = _save->getTileCoords(blood[at]);
+			const Tile *tile = _save->getTile(tilePosition);
+			if (!tile || blood[at] < 0 || blood[at] >= (int)_tileViews.size() || !_tileViews[blood[at]].discovered) continue; // (as the floor's blood: once it's found)
+			const double ground[3] = { tilePosition.x * 16.0 + 8.0, tilePosition.y * 16.0 + 8.0, tilePosition.z * 24.0 - tile->getTerrainLevel() };
+			if ((!isoNoDistanceCull() && (std::abs(ground[0] - _eye[0]) > _maxDistance || std::abs(ground[1] - _eye[1]) > _maxDistance))
+				|| !isoLevelShown(tilePosition.z * 24.0 + 1.0))
+			{
+				continue;
+			}
+			// (its place's own variations, from its tile and its unit, as its drops on land: see drawBlood)
+			Uint32 hash = (Uint32)blood[at] * 2654435761u ^ (Uint32)(blood[at + 1] + 1) * 40503u;
+			float variation[4];
+			for (float &value : variation)
+			{
+				hash ^= hash >> 15; hash *= 2246822519u; hash ^= hash >> 13;
+				value = (hash & 0xFFFF) / 65535.0f;
+			}
+			const double world[3] = {
+				ground[0] + (variation[0] - 0.5) * 6.0 + 1.0 * std::sin(seconds * 0.3 + variation[1] * 2.0 * Pi),
+				ground[1] + (variation[1] - 0.5) * 6.0 + 1.0 * std::cos(seconds * 0.25 + variation[2] * 2.0 * Pi),
+				ground[2] + BloodTrailCloudOverFloor + 1.5 * std::sin(seconds * 0.4 + variation[3] * 2.0 * Pi) };
+			const float thick = std::clamp((float)blood[at + 2] / BloodTrailCloudFull, BloodTrailCloudLeast, 1.0f);
+			const int shade = (int)std::lround(std::clamp(lightAt((float)world[0], (float)world[1], (float)world[2]), 0.0f, 15.0f));
+			const BattleUnit *unit = bloodUnit(blood[at + 1]);
+			static const std::vector<Uint8> none;
+			const std::vector<Uint8> &colors = unit ? bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()) : none;
+			const Uint8 color = colors.empty() ? _colors.blood[1] : colors[colors.size() / 2];
+			addPuff(world, 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.5) + variation[2] * 4.0, BloodTrailCloudOpacity * thick, BloodTrailCloudOpacity,
+				BloodTrailCloudScale * (0.6 + 0.4 * thick), shade, color);
+		}
 	}
 
 	// Nearest first, so the smoke in front keeps its own shape and sway when the smoke behind
@@ -4791,7 +4960,8 @@ void FirstPersonView::drawSeeThroughSmoke()
 		_smokeDraws.clear();
 		for (const Puff &puff : puffs)
 		{
-			const SoftSmoke &soft = softSmokeBlend(puff.from, puff.to, std::min(SmokeBlendSteps - 1, (int)(puff.blend * SmokeBlendSteps)), original);
+			const int step = std::min(SmokeBlendSteps - 1, (int)(puff.blend * SmokeBlendSteps));
+			const SoftSmoke &soft = puff.blood ? bloodSmoke(softSmokeBlend(puff.from, puff.to, step, false), puff.blood) : softSmokeBlend(puff.from, puff.to, step, original);
 			soft.findRuns();
 			_smokeDraws.push_back({ &soft, { puff.world[0], puff.world[1], puff.world[2] }, puff.anchorY, puff.opacity, puff.cap, puff.scale, puff.shade });
 		}

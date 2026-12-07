@@ -71,7 +71,8 @@ public:
 		BLINK,   // Self-lit and blinking (fireflies).
 		BUBBLE,  // Lit; drawn as a little ring when close, wobbling as it rises.
 		MOTE,    // Self-lit and steady (a UFO's aura): full brightness for most of its life, fading only at the end.
-		WISP,    // A wisp of the game's smoke, drawn see-through with the smoke (see FirstPersonView::drawSeeThroughSmoke).
+		WISP,    // A wisp of the game's smoke, drawn see-through with the smoke (see FirstPersonView::drawSeeThroughSmoke);
+		         // with a colour, a cloud of blood of that colour under water (see FirstPersonView::bloodInWater).
 		FLAME,   // A tongue of flame: a round glow its size in voxels across, white-hot at first, reddening and shrinking as it ages.
 		CHUNK,   // A piece of a body blown apart (setting "Obliteration"): lit as LIT, a square as big as it is in the world (not a
 		         // dot of a few pixels at most), landing on the floor and bouncing off walls (see update).
