@@ -297,7 +297,7 @@ footer p { margin: 0; }
       <div class="term"><div class="term-bar"><span>Terminal</span><span class="copied"></span><button class="btn" type="button" data-copy>Copy</button></div><pre class="cmds">git clone https://github.com/b0realis/OpenXcom3D.git
 cd OpenXcom3D
 python3 install.py --from-source</pre></div>
-      <p>Then start it with <code>openxcom3d</code> (or <code>~/.local/share/openxcom3d/play.sh</code>). It keeps to the <a href="https://specifications.freedesktop.org/basedir/latest/">XDG base directories</a>: the game and your saves in <code>~/.local/share/openxcom3d</code>, the options in <code>~/.config/openxcom3d</code>, the log in <code>~/.local/state/openxcom3d</code>, the build in <code>~/.cache/openxcom3d</code> (delete it when you like); <code>python3 install.py --uninstall</code> takes it out again. Below is the same by hand, to see each part.</p>
+      <p>Then start it with <code>openxcom3d</code> (or <code>~/.local/share/openxcom3d/play.sh</code>). It keeps to the <a href="https://specifications.freedesktop.org/basedir/latest/">XDG base directories</a>: the game and your saves in <code>~/.local/share/openxcom3d</code>, the options in <code>~/.config/openxcom3d</code>, the log in <code>~/.local/state/openxcom3d</code>, the build in <code>~/.cache/openxcom3d</code> (delete it when you like); <code>python3 install.py --uninstall</code> takes it out again. <b>Everything in one folder instead:</b> <code>python3 install.py --from-source --portable --target ~/Games/OpenXcom3D</code>: the game, its profile (<code>user/</code>: options, saves, mods, log) and its build (<code>source/</code>), nothing outside it; start it with <code>play.sh</code> there. <b>A new version:</b> <code>git pull</code> and the same command again (your options and saves stay). Below is the same by hand, to see each part.</p>
     </div>
 
     <ol class="steps">
@@ -429,6 +429,15 @@ cp -r mod/OpenXcom3D ~/openxcom3d/mods/
 ln -s "$HOME/.local/share/Steam/steamapps/common/XCom UFO Defense/XCOM" ~/openxcom3d/UFO
 build/bin/openxcom -data build/bin/ -user ~/openxcom3d/ -cfg ~/openxcom3d/</pre></div>
             <p>For TFTD, link its folder as <code>~/openxcom3d/TFTD</code> the same way. Steam elsewhere (<code>~/.steam/steam</code>, a Flatpak, another disk) or a game from GOG: link (or copy) its folder, the one from step 1, as <code>UFO</code> or <code>TFTD</code>.</p>
+            <p><b>Or one portable folder</b>, everything local, started without any options: the game finds its data (<code>../data</code>) and its profile (<code>../user</code>, its options and log too) beside it.</p>
+            <div class="term"><div class="term-bar"><span>Terminal</span><span class="copied"></span><button class="btn" type="button" data-copy>Copy</button></div><pre class="cmds">G=~/Games/OpenXcom3D
+mkdir -p $G/bin $G/data $G/user/mods
+cp build/bin/openxcom $G/bin/
+cp -r build/bin/common build/bin/standard $G/data/
+cp -r mod/OpenXcom3D $G/user/mods/
+ln -s "$HOME/.local/share/Steam/steamapps/common/XCom UFO Defense/XCOM" $G/user/UFO
+$G/bin/openxcom</pre></div>
+            <p><b>A new version by hand:</b> back to the base commit and patch again (<code>git reset --hard</code> to the commit of step 3, <code>git clean -fd -e /build/</code>, then <code>git apply</code> the new patch and <code>cmake --build build</code>), and copy the new <code>openxcom</code> and <code>mod/OpenXcom3D</code> over the old ones.</p>
           </div>
           <div data-os="win">
             <div class="term"><div class="term-bar"><span>MSYS2 UCRT64</span><span class="copied"></span><button class="btn" type="button" data-copy>Copy</button></div><pre class="cmds">mkdir -p ~/openxcom3d/mods

@@ -24979,7 +24979,7 @@ index 839f80345..53340f307 100644
  # Pack libraries into bundle and link executable appropriately
  if ( APPLE AND CREATE_BUNDLE )
 diff --git a/src/Engine/CrossPlatform.cpp b/src/Engine/CrossPlatform.cpp
-index bea3b31f0..affea63c1 100644
+index bea3b31f0..0d3c6ac9d 100644
 --- a/src/Engine/CrossPlatform.cpp
 +++ b/src/Engine/CrossPlatform.cpp
 @@ -260,6 +260,9 @@ std::vector<std::string> findDataFolders()
@@ -25052,7 +25052,7 @@ index bea3b31f0..affea63c1 100644
  	const std::wstring usconst = pathToWindows("user/");
  
  	// Get Documents folder
-@@ -408,23 +426,23 @@ std::vector<std::string> findUserFolders()
+@@ -408,27 +426,32 @@ std::vector<std::string> findUserFolders()
  	char const *home = getHome();
  	char path[MAXPATHLEN];
  
@@ -25082,7 +25082,16 @@ index bea3b31f0..affea63c1 100644
  	list.push_back(path);
  
  	// Get working directory
-@@ -454,20 +472,36 @@ std::string findConfigFolder()
+ 	list.push_back("./user/");
++	// (OpenXcom3D: a portable game's own profile, user/ beside its bin/: looked for first, see findPortableUserFolder)
++	if (std::string portable = findPortableUserFolder(); !portable.empty())
++	{
++		list.push_back(portable);
++	}
+ #endif
+ 
+ 	return list;
+@@ -454,20 +477,57 @@ std::string findConfigFolder()
  #else
  	char const *home = getHome();
  	char path[MAXPATHLEN];
@@ -25105,6 +25114,27 @@ index bea3b31f0..affea63c1 100644
  }
  
 +/**
++ * OpenXcom3D: a portable game's profile, the user/ folder beside the folder its binary is in (the release unpacked, or
++ * installed with install.py --portable: bin/ and user/ side by side), when there is one; Linux only.
++ * @return The folder, with a slash at its end; empty for none.
++ */
++std::string findPortableUserFolder()
++{
++#if defined(__linux__) && !defined(__ANDROID__)
++	char buffer[PATH_MAX];
++	const ssize_t count = readlink("/proc/self/exe", buffer, PATH_MAX);
++	if (count <= 0) return "";
++	const std::string exe(buffer, count);
++	const size_t slash = exe.find_last_of('/');
++	if (slash == std::string::npos) return "";
++	const std::string user = exe.substr(0, slash) + "/../user/";
++	return folderExists(user) ? user : "";
++#else
++	return "";
++#endif
++}
++
++/**
 + * OpenXcom3D: the folder for the log on Linux, the XDG state folder ($XDG_STATE_HOME/openxcom3d/, ~/.local/state/openxcom3d/
 + * without it); elsewhere none (the log stays in the user folder).
 + * @return The folder, with a slash at its end; empty for none.
@@ -25124,15 +25154,17 @@ index bea3b31f0..affea63c1 100644
  {
  	// Correct folder separator
 diff --git a/src/Engine/CrossPlatform.h b/src/Engine/CrossPlatform.h
-index 101d6c2c9..5c7f19897 100644
+index 101d6c2c9..b616d4883 100644
 --- a/src/Engine/CrossPlatform.h
 +++ b/src/Engine/CrossPlatform.h
-@@ -190,6 +190,8 @@ namespace CrossPlatform
+@@ -190,6 +190,10 @@ namespace CrossPlatform
  	std::vector<std::string> findUserFolders();
  	/// Finds the game's config folder in the system.
  	std::string findConfigFolder();
 +	/// OpenXcom3D: the folder for the log (Linux: the XDG state folder), or empty.
 +	std::string findStateFolder();
++	/// OpenXcom3D: a portable game's profile, user/ beside its bin/ (Linux), or empty.
++	std::string findPortableUserFolder();
  	/// Searches the data folders and returns the full path for a data file
  	/// when given a relative path, like "units/zombie.pck".  returns the passed-in
  	/// filename if the file is not found
@@ -25347,7 +25379,7 @@ index 2ce728703..855c63ca2 100644
  			*(_ref.k) = SDLK_UNKNOWN;
  		}
 diff --git a/src/Engine/Options.cpp b/src/Engine/Options.cpp
-index 480f22791..875cb761c 100644
+index 480f22791..bd9a2236a 100644
 --- a/src/Engine/Options.cpp
 +++ b/src/Engine/Options.cpp
 @@ -18,6 +18,7 @@
@@ -25453,6 +25485,19 @@ index 480f22791..875cb761c 100644
  		std::vector<std::string> user = CrossPlatform::findUserFolders();
  
  		if (_configFolder.empty())
+@@ -1206,6 +1238,12 @@ void setFolders()
+ 			}
+ 		}
+ 	}
++	// (OpenXcom3D: a portable game's own profile, found by itself, keeps everything there: its options and its log too)
++	if (userFolderByDefault && !_userFolder.empty() && _userFolder == CrossPlatform::findPortableUserFolder())
++	{
++		_configFolder = _userFolder;
++		userFolderByDefault = false;
++	}
+ 	if (!_userFolder.empty())
+ 	{
+ 		// create mod folder if it doesn't already exist
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
 index a08796ced..e714fa60e 100644
 --- a/src/Engine/Options.inc.h

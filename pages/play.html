@@ -512,7 +512,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
           <div data-os="linux">
             <p class="lead">From the <a href="https://github.com/b0realis/OpenXcom3D/releases/latest">latest release</a>, take one of the two:</p>
             <ul>
-              <li><b><code>OpenXcom3D-&lt;version&gt;-x86_64.AppImage</code></b>: one file, the simplest. Its saves and options live in <code>~/.local/share/openxcom3d</code>.</li>
+              <li><b><code>OpenXcom3D-&lt;version&gt;-x86_64.AppImage</code></b>: one file, the simplest. Its saves live in <code>~/.local/share/openxcom3d</code>, its options in <code>~/.config/openxcom3d</code>, its log in <code>~/.local/state/openxcom3d</code>.</li>
               <li><b><code>OpenXcom3D-&lt;version&gt;-linux-x86_64.tar.gz</code></b>: a folder to unpack. Everything stays in it, its saves too (its <code>user</code> folder), and it comes with an installer that adds a menu entry.</li>
             </ul>
           </div>
@@ -548,7 +548,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
             <div class="term"><div class="term-bar"><span>Terminal</span><span class="copied"></span><button class="btn" type="button" data-copy>Copy</button></div><pre>tar xzf OpenXcom3D-*-linux-x86_64.tar.gz
 cd OpenXcom3D-*-linux-x86_64
 ./play.sh</pre></div>
-            <p>Or let its installer put it in <code>~/Games/OpenXcom3D</code>, with a menu entry: <code>python3 install.py --desktop</code> in that folder. It asks where your game data is, and finds Steam's by itself.</p>
+            <p>Unpacked like this it is portable: your options, saves and log stay in its <code>user/</code> folder. Or let its installer set it up, with a menu entry: <code>python3 install.py --desktop</code> in that folder. It asks where your game data is, finds Steam's by itself, and keeps to the <a href="https://specifications.freedesktop.org/basedir/latest/">XDG folders</a>: the game and your saves in <code>~/.local/share/openxcom3d</code>, the options in <code>~/.config/openxcom3d</code>, the log in <code>~/.local/state/openxcom3d</code>; start it with <code>openxcom3d</code>. Or everything in one folder you choose: <code>python3 install.py --portable --target ~/Games/OpenXcom3D</code>. The same command again updates it (your options and saves stay); <code>python3 install.py --uninstall</code> removes it.</p>
           </div>
           <div data-os="win">
             <p class="lead">Unpack the zip (right click → <i>Extract All</i>) into a folder of yours: <i>Documents</i>, the <i>Desktop</i> or <code>C:\Games</code>. <b>Not</b> <i>Program Files</i>: the game keeps its saves and options in its own <code>user</code> folder, and Windows doesn't let it write there.</p>
