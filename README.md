@@ -47,6 +47,7 @@ The third test build ahead of 1.18 on the [Releases page](https://github.com/b0r
 
 - **New in experimental-3:** a burst's quick, translucent cloud of its blood with the weapon's own hit, gore, a harder spray and *Blood on the lens*; the original games' aliens bleed their own colours (a `blood:` table for modders); one *Universal obliteration* setting; voxel Reptoids, Tasoths and the Chryssalid mother with their tails behind them, the gals' waists in one piece; palms full from every side; 3DIso scrolls smoothly and walks at the classic map's pace; the settings search ignores case, spaces and marks; the *FPS counter* by name.
 - **Fixed:** TFTD's blood black and white on dark floors; smoke, fire, lift glow and rain through floors and hulls; a dock running across the sea; big units through ceilings; the WINO billboard and the cinema marquee; a dying unit's reflection spinning; lost sounds in heavy bursts.
+- **Hot-fixed 2026-12-08:** `install.py` installs, reinstalls and uninstalls by the XDG base directories (the game in `~/.local/share/openxcom3d`, the launcher `openxcom3d`, `--uninstall` keeps your saves, `--purge` removes them), `--portable` keeps everything in one folder, `--from-source` builds again over an older build, and the game started by hand finds its data.
 
 ## 1.18-experimental-2 (a pre-release)
 
