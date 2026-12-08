@@ -105,6 +105,41 @@ inline int dualWieldCharge(int chosen, int other)
 /// Setting "Auto-equip guns first": the auto-equip's last pass (the rest of the kit), see autoEquipTakes.
 const int AutoEquipLeftoversPass = 5;
 
+/// The settings search (the 3D VIEW tab's and the game's Advanced tab's): a text's letters and digits alone, in lower case
+/// (see searchFinds).
+inline std::string searchFolded(const std::string &text)
+{
+	std::string folded;
+	folded.reserve(text.size());
+	for (unsigned char character : text)
+	{
+		if (character >= 'A' && character <= 'Z') folded += (char)(character - 'A' + 'a');
+		else if ((character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character >= 0x80) folded += (char)character;
+	}
+	return folded;
+}
+/// The settings search: does a row's text (its name, its description, its heading...) have every word typed? Fuzzy (the
+/// owner: "ignore lower upper case and find strings inside other strings"): a word in either case, anywhere inside the
+/// text, inside another word too ("light" finds "Flashlight"); and spaces and marks don't count on either side, so
+/// "seethrough" finds "See-through", "fps counter" "FPS counter" and "3d iso" "3DIso". Nothing typed finds everything.
+inline bool searchFinds(const std::string &text, const std::string &typed)
+{
+	const std::string folded = searchFolded(text);
+	std::string word;
+	for (size_t at = 0; at <= typed.size(); ++at)
+	{
+		if (at < typed.size() && typed[at] != ' ')
+		{
+			word += typed[at];
+			continue;
+		}
+		const std::string wanted = searchFolded(word);
+		word.clear();
+		if (!wanted.empty() && folded.find(wanted) == std::string::npos) return false;
+	}
+	return true;
+}
+
 #ifndef OXCE_NO_FIRSTPERSON
 
 // ---- Native controller support throughout the game ----

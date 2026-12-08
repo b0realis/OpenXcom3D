@@ -95,7 +95,7 @@ class OptionsFirstPersonState : public OptionsBaseState
 	/// Lists the rows found by what has been typed (ending the search once it's all rubbed out).
 	void edtSearchChange(Action *action);
 	/// Does a row match the search's words (its name, description, heading and key)?
-	bool searchMatches(const SearchEntry &entry, const std::vector<std::string> &words) const;
+	bool searchMatches(const SearchEntry &entry, const std::string &typed) const;
 
 	/// The options the sub-tab pressed now lists.
 	std::vector<OptionInfo> &shownOptions();

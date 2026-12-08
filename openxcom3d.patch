@@ -124,7 +124,7 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..e47ba89ee
+index 000000000..a071dd9c8
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
 @@ -0,0 +1,868 @@
@@ -802,7 +802,7 @@ index 000000000..e47ba89ee
 +  STR_FPS_KEY_PREV_UNIT_DESC: "Previous soldier (<)."
 +  STR_FPS_KEY_END_TURN: "End turn"
 +  STR_FPS_KEY_END_TURN_DESC: "Ends your turn (END)."
-+  STR_FPS_KEY_COUNTER: "Frame counter"
++  STR_FPS_KEY_COUNTER: "FPS counter"
 +  STR_FPS_KEY_COUNTER_DESC: "Frames per second, top left."
 +  STR_FPS_KEY_QUICK_SAVE: "Quick save"
 +  STR_FPS_KEY_QUICK_SAVE_DESC: "Saves to the quick save slot."
@@ -812,7 +812,7 @@ index 000000000..e47ba89ee
 +  STR_FPS_FRAME_LIMIT_DESC: "The game's frame rate cap (as in Advanced options)."
 +  STR_FPS_UNLIMITED: "Unlimited"
 +  STR_FPS_AUTO: "Auto"
-+  STR_FPS_FRAME_COUNTER: "Frame counter"
++  STR_FPS_FRAME_COUNTER: "FPS counter"
 +  STR_FPS_FRAME_COUNTER_DESC: "Frames per second, top left (as F7)."
 +  STR_FPS_CROSSHAIR: "Crosshair"
 +  STR_FPS_CROSSHAIR_DESC: "Shows the crosshair. Its shape tells the fire mode."
@@ -998,7 +998,7 @@ index 000000000..e47ba89ee
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..99f21dc97
+index 000000000..d8bb542a5
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
 @@ -0,0 +1,880 @@
@@ -1676,7 +1676,7 @@ index 000000000..99f21dc97
 +  STR_FPS_KEY_PREV_UNIT_DESC: "Previous soldier (<)."
 +  STR_FPS_KEY_END_TURN: "End turn"
 +  STR_FPS_KEY_END_TURN_DESC: "Ends your turn (END)."
-+  STR_FPS_KEY_COUNTER: "Frame counter"
++  STR_FPS_KEY_COUNTER: "FPS counter"
 +  STR_FPS_KEY_COUNTER_DESC: "Frames per second, top left."
 +  STR_FPS_KEY_QUICK_SAVE: "Quick save"
 +  STR_FPS_KEY_QUICK_SAVE_DESC: "Saves to the quick save slot."
@@ -1686,7 +1686,7 @@ index 000000000..99f21dc97
 +  STR_FPS_FRAME_LIMIT_DESC: "The game's frame rate cap (as in Advanced options)."
 +  STR_FPS_UNLIMITED: "Unlimited"
 +  STR_FPS_AUTO: "Auto"
-+  STR_FPS_FRAME_COUNTER: "Frame counter"
++  STR_FPS_FRAME_COUNTER: "FPS counter"
 +  STR_FPS_FRAME_COUNTER_DESC: "Frames per second, top left (as F7)."
 +  STR_FPS_CROSSHAIR: "Crosshair"
 +  STR_FPS_CROSSHAIR_DESC: "Shows the crosshair. Its shape tells the fire mode."
@@ -29471,10 +29471,10 @@ index 000000000..04f0c0a3f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..f57129e12
+index 000000000..0e7fe793e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,634 @@
+@@ -0,0 +1,669 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -29581,6 +29581,41 @@ index 000000000..f57129e12
 +
 +/// Setting "Auto-equip guns first": the auto-equip's last pass (the rest of the kit), see autoEquipTakes.
 +const int AutoEquipLeftoversPass = 5;
++
++/// The settings search (the 3D VIEW tab's and the game's Advanced tab's): a text's letters and digits alone, in lower case
++/// (see searchFinds).
++inline std::string searchFolded(const std::string &text)
++{
++	std::string folded;
++	folded.reserve(text.size());
++	for (unsigned char character : text)
++	{
++		if (character >= 'A' && character <= 'Z') folded += (char)(character - 'A' + 'a');
++		else if ((character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character >= 0x80) folded += (char)character;
++	}
++	return folded;
++}
++/// The settings search: does a row's text (its name, its description, its heading...) have every word typed? Fuzzy (the
++/// owner: "ignore lower upper case and find strings inside other strings"): a word in either case, anywhere inside the
++/// text, inside another word too ("light" finds "Flashlight"); and spaces and marks don't count on either side, so
++/// "seethrough" finds "See-through", "fps counter" "FPS counter" and "3d iso" "3DIso". Nothing typed finds everything.
++inline bool searchFinds(const std::string &text, const std::string &typed)
++{
++	const std::string folded = searchFolded(text);
++	std::string word;
++	for (size_t at = 0; at <= typed.size(); ++at)
++	{
++		if (at < typed.size() && typed[at] != ' ')
++		{
++			word += typed[at];
++			continue;
++		}
++		const std::string wanted = searchFolded(word);
++		word.clear();
++		if (!wanted.empty() && folded.find(wanted) == std::string::npos) return false;
++	}
++	return true;
++}
 +
 +#ifndef OXCE_NO_FIRSTPERSON
 +
@@ -126512,10 +126547,10 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..757a9b80e
+index 000000000..131ad5097
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
-@@ -0,0 +1,1624 @@
+@@ -0,0 +1,1611 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -127378,28 +127413,15 @@ index 000000000..757a9b80e
 +	_rowOptions.clear();
 +	_selectedKey = -1;
 +	_selKey = nullptr;
-+	// A search on: the rows of the pool that have every word typed (in lower case, see searchMatches), under their headings.
++	// A search on: the rows of the pool that have every word typed (see searchMatches), under their headings.
 +	if (_searching)
 +	{
-+		std::vector<std::string> words;
-+		std::string word;
-+		for (char character : _edtSearch->getText() + " ")
-+		{
-+			if (character != ' ')
-+			{
-+				word += (char)std::tolower((unsigned char)character);
-+			}
-+			else if (!word.empty())
-+			{
-+				words.push_back(word);
-+				word.clear();
-+			}
-+		}
++		const std::string typed = _edtSearch->getText();
 +		_found.clear();
 +		_foundHeadings.clear();
 +		for (const SearchEntry &entry : _searchPool)
 +		{
-+			if (!searchMatches(entry, words)) continue;
++			if (!searchMatches(entry, typed)) continue;
 +			if (_foundHeadings.empty() || _foundHeadings.back().second != entry.heading) _foundHeadings.push_back({ _found.size(), entry.heading });
 +			_found.push_back(entry.option);
 +		}
@@ -128039,11 +128061,12 @@ index 000000000..757a9b80e
 +/**
 + * Whether a row of the search's pool has every word typed, anywhere in its name, its description (as the tooltip shows
 + * it; a preset's and the graphics detail's go by the one chosen, so their names only), its heading, or a key's key: a
-+ * section found by its name shows all of it.
++ * section found by its name shows all of it. Fuzzy: either case, inside other words, spaces and marks not counted (see
++ * FirstPerson::searchFinds).
 + * @param entry The row.
-+ * @param words The words typed, in lower case.
++ * @param typed What is typed.
 + */
-+bool OptionsFirstPersonState::searchMatches(const SearchEntry &entry, const std::vector<std::string> &words) const
++bool OptionsFirstPersonState::searchMatches(const SearchEntry &entry, const std::string &typed) const
 +{
 +	const OptionInfo &option = entry.option;
 +	const std::string gameKeyLabel = gameKeyName(option.id());
@@ -128053,8 +128076,7 @@ index 000000000..757a9b80e
 +	else if (option.id() != "fpsPreset" && option.id() != "fpsGraphicsDetail") description = tr((gameKeyLabel.empty() ? option.description() : gameKeyLabel) + "_DESC");
 +	std::string text = label(option) + " " + description + " " + std::string(tr(entry.heading));
 +	if (option.type() == OPTION_KEY) text += " " + keyName(*option.asKey());
-+	std::transform(text.begin(), text.end(), text.begin(), [](unsigned char character) { return (char)std::tolower(character); });
-+	return std::all_of(words.begin(), words.end(), [&text](const std::string &word) { return text.find(word) != std::string::npos; });
++	return FirstPerson::searchFinds(text, typed);
 +}
 +
 +/**
@@ -128142,7 +128164,7 @@ index 000000000..757a9b80e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.h b/src/FirstPerson/OptionsFirstPersonState.h
 new file mode 100644
-index 000000000..f3fca9a33
+index 000000000..31873e0eb
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.h
 @@ -0,0 +1,135 @@
@@ -128243,7 +128265,7 @@ index 000000000..f3fca9a33
 +	/// Lists the rows found by what has been typed (ending the search once it's all rubbed out).
 +	void edtSearchChange(Action *action);
 +	/// Does a row match the search's words (its name, description, heading and key)?
-+	bool searchMatches(const SearchEntry &entry, const std::vector<std::string> &words) const;
++	bool searchMatches(const SearchEntry &entry, const std::string &typed) const;
 +
 +	/// The options the sub-tab pressed now lists.
 +	std::vector<OptionInfo> &shownOptions();
@@ -129152,18 +129174,21 @@ index 543a45c0b..1900671fb 100644
  
  void MainMenuState::init()
 diff --git a/src/Menu/OptionsAdvancedState.cpp b/src/Menu/OptionsAdvancedState.cpp
-index 0de4e4c88..9aa9336f2 100644
+index 0de4e4c88..412025389 100644
 --- a/src/Menu/OptionsAdvancedState.cpp
 +++ b/src/Menu/OptionsAdvancedState.cpp
-@@ -26,6 +26,7 @@
+@@ -26,8 +26,10 @@
  #include "../Interface/Text.h"
  #include "../Interface/TextButton.h"
  #include "../Interface/TextList.h"
 +#include "../Interface/TextEdit.h"
  #include "../Engine/Options.h"
  #include "../Engine/Action.h"
++#include "../FirstPerson/FirstPersonApi.h" // (OpenXcom3D add-on: the search, see FirstPerson::searchFinds)
  #include <algorithm>
-@@ -47,6 +48,9 @@ OptionsAdvancedState::OptionsAdvancedState(OptionsOrigin origin) : OptionsBaseSt
+ 
+ namespace OpenXcom
+@@ -47,6 +49,9 @@ OptionsAdvancedState::OptionsAdvancedState(OptionsOrigin origin) : OptionsBaseSt
  	_btnOXCE = new TextButton(70, 16, 168, 8);
  	_btnOTHER = new TextButton(70, 16, 242, 8);
  	_lstOptions = new TextList(200, 120, 94, 26);
@@ -129173,7 +129198,7 @@ index 0de4e4c88..9aa9336f2 100644
  
  	_owner = _btnOXC;
  
-@@ -77,6 +81,8 @@ OptionsAdvancedState::OptionsAdvancedState(OptionsOrigin origin) : OptionsBaseSt
+@@ -77,6 +82,8 @@ OptionsAdvancedState::OptionsAdvancedState(OptionsOrigin origin) : OptionsBaseSt
  		_greyedOutColor = _game->getMod()->getInterface("battlescape")->getElement("disabledUserOption")->color;
  		add(_lstOptions, "optionLists", "battlescape");
  	}
@@ -129182,7 +129207,7 @@ index 0de4e4c88..9aa9336f2 100644
  
  	centerAllSurfaces();
  
-@@ -116,6 +122,18 @@ OptionsAdvancedState::OptionsAdvancedState(OptionsOrigin origin) : OptionsBaseSt
+@@ -116,6 +123,18 @@ OptionsAdvancedState::OptionsAdvancedState(OptionsOrigin origin) : OptionsBaseSt
  
  	_colorGroup = _lstOptions->getSecondaryColor();
  
@@ -129201,7 +129226,7 @@ index 0de4e4c88..9aa9336f2 100644
  	for (const auto& optionInfo : Options::getOptionInfo())
  	{
  		if (optionInfo.type() != OPTION_KEY && !optionInfo.description().empty())
-@@ -160,6 +178,7 @@ void OptionsAdvancedState::init()
+@@ -160,6 +179,7 @@ void OptionsAdvancedState::init()
  	OptionsBaseState::init();
  
  	updateList();
@@ -129209,7 +129234,7 @@ index 0de4e4c88..9aa9336f2 100644
  }
  
  /**
-@@ -167,6 +186,11 @@ void OptionsAdvancedState::init()
+@@ -167,6 +187,11 @@ void OptionsAdvancedState::init()
   */
  void OptionsAdvancedState::updateList()
  {
@@ -129221,7 +129246,7 @@ index 0de4e4c88..9aa9336f2 100644
  	OptionOwner idx = _owner == _btnOXC ? OPTION_OXC : _owner == _btnOXCE ? OPTION_OXCE : OPTION_OTHER;
  
  	_offsetGeneralMin = -1;
-@@ -278,6 +302,10 @@ void OptionsAdvancedState::addSettings(const std::vector<OptionInfo> &settings)
+@@ -278,6 +303,10 @@ void OptionsAdvancedState::addSettings(const std::vector<OptionInfo> &settings)
   */
  OptionInfo *OptionsAdvancedState::getSetting(size_t sel)
  {
@@ -129232,7 +129257,7 @@ index 0de4e4c88..9aa9336f2 100644
  	int selInt = sel;
  	OptionOwner idx = _owner == _btnOXC ? OPTION_OXC : _owner == _btnOXCE ? OPTION_OXCE : OPTION_OTHER;
  
-@@ -472,4 +500,155 @@ void OptionsAdvancedState::btnGroupPress(Action*)
+@@ -472,4 +501,142 @@ void OptionsAdvancedState::btnGroupPress(Action*)
  	updateList();
  }
  
@@ -129332,20 +129357,7 @@ index 0de4e4c88..9aa9336f2 100644
 + */
 +void OptionsAdvancedState::listSearch()
 +{
-+	std::vector<std::string> words;
-+	std::string word;
-+	for (char character : _edtSearch->getText() + " ")
-+	{
-+		if (character != ' ')
-+		{
-+			word += (char)std::tolower((unsigned char)character);
-+		}
-+		else if (!word.empty())
-+		{
-+			words.push_back(word);
-+			word.clear();
-+		}
-+	}
++	const std::string typed = _edtSearch->getText();
 +	_lstOptions->clearList();
 +	_rowSettings.clear();
 +	const struct { OptionOwner owner; TextButton *button; } owners[] = { { OPTION_OXC, _btnOXC }, { OPTION_OXCE, _btnOXCE }, { OPTION_OTHER, _btnOTHER } };
@@ -129361,9 +129373,9 @@ index 0de4e4c88..9aa9336f2 100644
 +			std::vector<OptionInfo*> foundRows;
 +			for (OptionInfo &setting : section.settings[owner.owner])
 +			{
-+				std::string text = std::string(tr(setting.description())) + " " + std::string(tr(setting.description() + "_DESC")) + " " + heading;
-+				std::transform(text.begin(), text.end(), text.begin(), [](unsigned char character) { return (char)std::tolower(character); });
-+				if (!std::all_of(words.begin(), words.end(), [&text](const std::string &w) { return text.find(w) != std::string::npos; })) continue;
++				// (fuzzy, as the 3D VIEW tab's: either case, inside other words, spaces and marks not counted)
++				const std::string text = std::string(tr(setting.description())) + " " + std::string(tr(setting.description() + "_DESC")) + " " + heading;
++				if (!FirstPerson::searchFinds(text, typed)) continue;
 +				found.push_back(setting);
 +				foundRows.push_back(&setting);
 +			}

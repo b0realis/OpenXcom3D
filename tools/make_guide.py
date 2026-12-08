@@ -72,7 +72,7 @@ KEYS = [
         ('<kbd>H</kbd>', 'The classic HUD on/off: every button of it works in 3D.', 'The map\'s whole bottom bar, if you prefer it.'),
         ('<kbd>Wheel</kbd> over a soldier\'s button', 'With the cursor free: steps the soldier\'s card, or the SOLDIER CAM, through the squad one soldier at a time (over &#9664; and &#9654; it scrolls the bar).', 'Look through every soldier\'s eyes in a few turns of the wheel.'),
         ('<kbd>]</kbd>', 'The 3D HUD hidden; again, the crosshair too (a clean view); again, all back. On the map: the map camera on/off.', ''),
-        ('<kbd>F7</kbd>', 'The frame counter on/off (the game\'s key).', ''),
+        ('<kbd>F7</kbd>', 'The FPS counter on/off (the game\'s key).', ''),
     ]),
     ('3DIso', [
         ('<kbd>F11</kbd> or the axis button', 'At the original angle, switch between 3D and original art for this battle. From a rotated, tilted or free-camera view, reset the view first, keeping the chosen art.', 'The <i>3DIso art</i> setting chooses the starting art for new battles.'),

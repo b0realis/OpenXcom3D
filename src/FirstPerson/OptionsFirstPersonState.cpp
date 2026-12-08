@@ -860,28 +860,15 @@ void OptionsFirstPersonState::updateList()
 	_rowOptions.clear();
 	_selectedKey = -1;
 	_selKey = nullptr;
-	// A search on: the rows of the pool that have every word typed (in lower case, see searchMatches), under their headings.
+	// A search on: the rows of the pool that have every word typed (see searchMatches), under their headings.
 	if (_searching)
 	{
-		std::vector<std::string> words;
-		std::string word;
-		for (char character : _edtSearch->getText() + " ")
-		{
-			if (character != ' ')
-			{
-				word += (char)std::tolower((unsigned char)character);
-			}
-			else if (!word.empty())
-			{
-				words.push_back(word);
-				word.clear();
-			}
-		}
+		const std::string typed = _edtSearch->getText();
 		_found.clear();
 		_foundHeadings.clear();
 		for (const SearchEntry &entry : _searchPool)
 		{
-			if (!searchMatches(entry, words)) continue;
+			if (!searchMatches(entry, typed)) continue;
 			if (_foundHeadings.empty() || _foundHeadings.back().second != entry.heading) _foundHeadings.push_back({ _found.size(), entry.heading });
 			_found.push_back(entry.option);
 		}
@@ -1521,11 +1508,12 @@ void OptionsFirstPersonState::edtSearchChange(Action *)
 /**
  * Whether a row of the search's pool has every word typed, anywhere in its name, its description (as the tooltip shows
  * it; a preset's and the graphics detail's go by the one chosen, so their names only), its heading, or a key's key: a
- * section found by its name shows all of it.
+ * section found by its name shows all of it. Fuzzy: either case, inside other words, spaces and marks not counted (see
+ * FirstPerson::searchFinds).
  * @param entry The row.
- * @param words The words typed, in lower case.
+ * @param typed What is typed.
  */
-bool OptionsFirstPersonState::searchMatches(const SearchEntry &entry, const std::vector<std::string> &words) const
+bool OptionsFirstPersonState::searchMatches(const SearchEntry &entry, const std::string &typed) const
 {
 	const OptionInfo &option = entry.option;
 	const std::string gameKeyLabel = gameKeyName(option.id());
@@ -1535,8 +1523,7 @@ bool OptionsFirstPersonState::searchMatches(const SearchEntry &entry, const std:
 	else if (option.id() != "fpsPreset" && option.id() != "fpsGraphicsDetail") description = tr((gameKeyLabel.empty() ? option.description() : gameKeyLabel) + "_DESC");
 	std::string text = label(option) + " " + description + " " + std::string(tr(entry.heading));
 	if (option.type() == OPTION_KEY) text += " " + keyName(*option.asKey());
-	std::transform(text.begin(), text.end(), text.begin(), [](unsigned char character) { return (char)std::tolower(character); });
-	return std::all_of(words.begin(), words.end(), [&text](const std::string &word) { return text.find(word) != std::string::npos; });
+	return FirstPerson::searchFinds(text, typed);
 }
 
 /**
