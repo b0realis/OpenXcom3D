@@ -3935,6 +3935,64 @@ void FirstPersonView::colorModelHiddenSides(VoxelModel &model, const Surface *sp
 }
 
 /**
+ * Does a model stand as a diagonal wall: its voxels a band stepping across the tile at 45 degrees, as the games' own
+ * diagonal shapes are (a UFO's hull, our craft's, an X-COM base's diagonal walls; the voxel shapes of UFO, TFTD, XPiratez
+ * and X-Com Files have no other slant)? A mirror on its side reflects off the flat slanted face the steps go along, not
+ * off each voxel's face (the card's rays, see slantNormal in FirstPersonGpuShaders.h: a tester,
+ * GitHub issue #291, "Suggestion for DIAGONAL walls which stagger back and forth on voxels, to actually have reflection
+ * facing diagonal, as if the surface is flat reflective surface, even if the surface isn't actually flat?").
+ * Each layer with voxels must be such a band, all of them the same way: no more than DiagonalBandWidest diagonals across
+ * (the games' shapes are three), running at least DiagonalRunLeast diagonals along without a gap (a tile's diagonal is 31;
+ * a line one voxel thin steps every other one); and the band stands DiagonalLayersLeast layers high or more. Anything else
+ * in the model (a post, a floor, a corner where two walls meet) makes it no diagonal wall: its faces stay as they are.
+ * @param model The model.
+ * @return 0 no; 1 a band from the tile's north-west corner to its south-east (x - y the same along it); 2 from its
+ *         north-east corner to its south-west (x + y the same).
+ */
+int FirstPersonView::diagonalWallOf(const VoxelModel &model)
+{
+	const int DiagonalBandWidest = 5, DiagonalRunLeast = 12, DiagonalLayersLeast = 4;
+	if (model.empty)
+	{
+		return 0;
+	}
+	for (int slant = 1; slant <= 2; ++slant)
+	{
+		int layers = 0;
+		bool band = true;
+		for (int z = 0; z < 24 && band; ++z)
+		{
+			// (across: which diagonal of the slant a voxel is on; along: where on it)
+			int acrossLow = INT_MAX, acrossHigh = INT_MIN, alongLow = INT_MAX, alongHigh = INT_MIN;
+			bool along[31] = {};
+			for (int y = 0; y < 16; ++y)
+				for (int x = 0; x < 16; ++x)
+				{
+					if (!model.color[z][y][x]) continue;
+					const int across = slant == 1 ? x - y : x + y, at = slant == 1 ? x + y : x - y + 15;
+					acrossLow = std::min(acrossLow, across);
+					acrossHigh = std::max(acrossHigh, across);
+					alongLow = std::min(alongLow, at);
+					alongHigh = std::max(alongHigh, at);
+					along[at] = true;
+				}
+			if (alongLow == INT_MAX) continue;
+			++layers;
+			band = acrossHigh - acrossLow < DiagonalBandWidest && alongHigh - alongLow >= DiagonalRunLeast;
+			for (int at = alongLow + 1; band && at < alongHigh; ++at)
+			{
+				band = along[at] || along[at + 1]; // (a gap of two diagonals ends the run)
+			}
+		}
+		if (band && layers >= DiagonalLayersLeast)
+		{
+			return slant;
+		}
+	}
+	return 0;
+}
+
+/**
  * Gets the voxel colour model of a MapData record (a tile part) shown with a given sprite
  * (animation frame), building it on first use (see buildModel). A view that shares another
  * view's models (the small extra view) asks that view instead.

@@ -1454,6 +1454,32 @@ uint exposedAt(uvec4 info, ivec3 voxel)
 	return info.w == 0u ? 0u : texelFetch(uModelExposed, int(info.w) * 6144 + (voxel.z * 16 + voxel.y) * 16 + voxel.x).r;
 }
 
+// A diagonal wall's side as a mirror (a UFO's metal, window glass; a tester, GitHub issue #291: "Suggestion for DIAGONAL
+// walls which stagger back and forth on voxels, to actually have reflection facing diagonal, as if the surface is flat
+// reflective surface, even if the surface isn't actually flat?"): the flat slanted face its voxels step along, turned to
+// the eye, whichever voxel's face the ray met. Off each voxel's own face the mirrored picture was cut into steps.
+// slant: the model's (its info's bits 6 and 7, see FirstPersonView::diagonalWallOf), 1 or 2.
+vec3 slantNormal(uint slant, vec3 rayDirection)
+{
+	vec3 slanted = slant == 1u ? vec3(0.70710678, -0.70710678, 0.0) : vec3(0.70710678, 0.70710678, 0.0);
+	return dot(slanted, rayDirection) > 0.0 ? -slanted : slanted;
+}
+
+#ifdef REFLECTIONS
+// The slant of the diagonal pane whose glass is at a point (see slantNormal), 0 for other glass or none: the tile's
+// object's, the games' diagonal shapes being objects all. Looked up here, for a pane's mirror alone: kept by the voxel
+// walk, or looked for in all four parts, it cost every picture a hundredth of its rays' time, panes or none.
+uint paneSlant(vec3 point)
+{
+	ivec3 voxel = ivec3(floor(point)), tileAt = voxel / CellVoxels;
+	if (any(lessThan(voxel, ivec3(0))) || any(greaterThanEqual(tileAt, uSize))) return 0u;
+	ivec3 local = voxel - tileAt * CellVoxels;
+	uint object = texelFetch(uTiles, ((tileAt.z * uSize.y + tileAt.y) * uSize.x + tileAt.x) * 4).y >> 16;
+	if (object == 0u || ((modelRow(object, 0, local) >> uint(local.x)) & 1u) == 0u) return 0u;
+	return (texelFetch(uModelInfo, int(object)).x >> 6) & 3u;
+}
+#endif
+
 uint voxelColorAt(ivec3 world, bool nextFrame, int onlyPart, bool noWaysThrough)
 {
 	if (world.x < 0 || world.y < 0 || world.z < 0 || world.x >= uSize.x * 16 || world.y >= uSize.y * 16 || world.z >= uSize.z * 24) return 0u;
@@ -2376,7 +2402,9 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 	// relief" leaves a UFO's parts smooth (see above).
 	// (only the parts of the UFO's own data sets: not the ground under its outer wall, GitHub issue #291)
 	bool metal = uMetal != 0 && onUfo && ((ufoMarks >> uint(16 + clamp(hit.part, 0, 3))) & 1u) != 0u && !hit.emissive && !unseen && !hit.ghost && !onSea;
-	vec3 metalNormal = normal;
+	// (a diagonal wall's side is one flat slanted face of metal, its glint and its mirror: see slantNormal)
+	uint slant = hit.axis == 0 || hit.axis == 1 ? (partInfo.x >> 6) & 3u : 0u;
+	vec3 metalNormal = metal && slant != 0u ? slantNormal(slant, rayDirection) : normal;
 	float metalFacing = 1.0; // (how squarely the face is turned to the eye)
 	if (metal)
 	{
@@ -3159,8 +3187,21 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 			// issue #224, "I don't think I've noticed it, not once". Through the goggles too, in their colours.)
 			vec3 pane = rayOrigin + rayDirection * hit.glassT;
 			vec3 mirrored = rayDirection;
-			mirrored[hit.glassAxis] = -mirrored[hit.glassAxis];
-			float glancing = 1.0 - abs(rayDirection[hit.glassAxis]);
+			// (a diagonal pane: off the flat slanted face its voxels step along, see slantNormal; its glass just past where
+			// the ray went in)
+			uint slant = hit.glassAxis < 2 ? paneSlant(pane + rayDirection * 0.01) : 0u;
+			float glancing;
+			if (slant != 0u)
+			{
+				vec3 slanted = slantNormal(slant, rayDirection);
+				mirrored = reflect(rayDirection, slanted);
+				glancing = 1.0 - abs(dot(rayDirection, slanted));
+			}
+			else
+			{
+				mirrored[hit.glassAxis] = -mirrored[hit.glassAxis];
+				glancing = 1.0 - abs(rayDirection[hit.glassAxis]);
+			}
 			float share = min(GlassMirrorMost, GlassMirror + (1.0 - GlassMirror) * glancing * glancing);
 			if (uGoggles == 0) fullColor = through * 0.85 + vec3(150.0, 180.0, 205.0) * 0.15;
 			vec3 seen = mirrorSeen(pane + mirrored * 0.5, mirrored, min(uMaxDistance, 480.0), blockColumn, blockRow);

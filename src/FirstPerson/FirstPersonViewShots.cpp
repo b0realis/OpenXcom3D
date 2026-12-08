@@ -2108,11 +2108,20 @@ void FirstPersonView::drawTrajectoryPath(const std::vector<Position> &path, Traj
 	// then a share of the same pixels white (the dithering skips the rest), the bloom done already.
 	// (A refused shot's laser is dim: no white in it under night vision.)
 	const bool refused = look == TRAJECTORY_REFUSED_LINE;
+	// A forced path (yellow by day) is dotted under night vision; a straight one is a line.
+	const bool forced = look == TRAJECTORY_FORCED || look == TRAJECTORY_FORCED_LINE;
+	const bool away = look == TRAJECTORY_AWAY_LINE;
+	const bool straight = look == TRAJECTORY_STRAIGHT || look == TRAJECTORY_FORCED_LINE || refused || away;
+	const bool dotted = _nightVision && forced;
+	// A straight shot's laser stays red in the goggles (a player, GitHub issue #291: "the laser sight, which is force to be
+	// green instead of red?"; the owner: only the laser): drawn again over the green picture in its own colours, its glow
+	// round it green from the first time.
+	const bool keepRed = asNightLight && straight && !forced;
 	auto drawStretch = [&](const float from[3], const float to[3], Uint8 color, int thickness, float opacity)
 	{
-		if (!asNightLight)
+		if (!asNightLight || keepRed)
 		{
-			drawLine3D(from, to, color, thickness, opacity, 0.0f, 0, 1 << 30, Options::fpsGlowingOutlines && !refused);
+			drawLine3D(from, to, color, thickness, opacity, 0.0f, 0, 1 << 30, Options::fpsGlowingOutlines && !refused && !asNightLight);
 			return;
 		}
 		drawLine3D(from, to, nightGreen, thickness, opacity, 0.0f, 0, 1 << 30, false);
@@ -2140,26 +2149,20 @@ void FirstPersonView::drawTrajectoryPath(const std::vector<Position> &path, Traj
 			if (_gpuRecording)
 			{
 				// (A pixel each, hidden only by what is more than two voxels nearer.)
-				if (asNightLight) gpuRecordDot(pixelX, pixelY, 1, 1, depth, _colors.nightLight, 8, 2.0f, nightGreen, refused ? 0.0f : middle ? 2.0f : NightLightWhiteShare);
-				else gpuRecordDot(pixelX, pixelY, 1, 1, depth, middle ? middleColor : rimColor, 8 | (_nightVision && Options::fpsGlowingOutlines && !refused ? 1 : 0), 2.0f);
+				if (asNightLight && !keepRed) gpuRecordDot(pixelX, pixelY, 1, 1, depth, _colors.nightLight, 8, 2.0f, nightGreen, refused ? 0.0f : middle ? 2.0f : NightLightWhiteShare);
+				else gpuRecordDot(pixelX, pixelY, 1, 1, depth, middle ? middleColor : rimColor, 8 | (_nightVision && Options::fpsGlowingOutlines && !refused && !asNightLight ? 1 : 0), 2.0f);
 				if (_gpuRecordOnly) continue;
 			}
 			if (pixelX < 0 || pixelY < 0 || pixelX >= width || pixelY >= height || depth > _depthBuffer[pixelY * width + pixelX] + 2.0) continue;
-			if (asNightLight)
+			if (asNightLight && !keepRed)
 			{
 				*getRaw(pixelX, pixelY) = !refused && (middle || dither(pixelX, pixelY) < NightLightWhiteShare) ? _colors.nightLight : nightGreen;
 				continue;
 			}
 			*getRaw(pixelX, pixelY) = middle ? middleColor : rimColor;
-			if (_nightVision && Options::fpsGlowingOutlines && !refused) _glowMask[pixelY * width + pixelX] = 1;
+			if (_nightVision && Options::fpsGlowingOutlines && !refused && !asNightLight) _glowMask[pixelY * width + pixelX] = 1;
 		}
 	};
-	// A forced path (yellow by day) is dotted under night vision; a straight one is a line.
-	const bool forced = look == TRAJECTORY_FORCED || look == TRAJECTORY_FORCED_LINE;
-	const bool away = look == TRAJECTORY_AWAY_LINE;
-	const bool straight = look == TRAJECTORY_STRAIGHT || look == TRAJECTORY_FORCED_LINE || refused || away;
-	const bool dotted = _nightVision && forced;
-
 	// A straight shot: the laser from the weapon's muzzle on the screen (12 voxels out along the
 	// ray through it, where the view's own shots leave it), or without a weapon shown from past
 	// the hand along the game's line; to the end, then its dot. (The game's line starts almost

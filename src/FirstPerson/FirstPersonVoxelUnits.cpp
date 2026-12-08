@@ -916,8 +916,8 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 	// (a big unit's wreck as tall as its picture stands, by the unit table: the same)
 	if (look.wreckTall == 1)
 	{
-		const Uint8 wreck[2] = { 'W', 1 };
-		hashBytes(hash, wreck, 2);
+		const Uint8 wreckTall[2] = { 'W', 1 };
+		hashBytes(hash, wreckTall, 2);
 	}
 	// (a big unit that flies, which may be a saucer pressed flatter (see saucerCones), and whether the table presses it
 	// itself, even "flat: 100": the same)

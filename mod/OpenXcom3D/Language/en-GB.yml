@@ -357,6 +357,8 @@ en-GB:
   STR_FPS_AMBIENT_SOUNDS_OFF: "Off"
   STR_FPS_AMBIENT_SOUNDS_QUIET: "Quiet"
   STR_FPS_AMBIENT_SOUNDS_ON: "On"
+  STR_FPS_BURST_SOUND_FREEZE: "Burst sound freeze"
+  STR_FPS_BURST_SOUND_FREEZE_DESC: "When the soldier you look through bursts, the blow's sound stutters like a frozen computer, then stops. NO: it plays in full."
   STR_FPS_SMOKE: "Smoke"
   STR_FPS_SMOKE_DESC: "Original: the game's own smoke, as the map draws it. Modern: soft see-through clouds. Units as your soldier sees them."
   STR_FPS_SMOKE_OPACITY: "Smoke opacity"

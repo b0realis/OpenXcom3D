@@ -1696,6 +1696,12 @@ const int BloodCloudBurstPuffs = 24, BloodCloudHitPuffs = 3;
 /// Under water: a blood cloud is drawn with the smoke's frames for BloodCloudSmoke of smoke (thick, so its body isn't a few dots).
 const int BloodCloudSmoke = 10;
 const float BloodCloudBurstLifeLeast = 7.0f, BloodCloudBurstLifeMost = 11.0f, BloodCloudHitLifeLeast = 4.0f, BloodCloudHitLifeMost = 7.0f;
+/// On land a body bursting (setting "Obliteration") puffs out BloodSplashPuffs a tile of the same clouds where it stood, flung
+/// out and slowed at once, gone within BloodSplashLifeLeast to BloodSplashLifeMost seconds (see burstPieces).
+/// They are in the blood's middle colour BloodSplashBrighter as bright.
+const int BloodSplashPuffs = 14;
+const float BloodSplashLifeLeast = 0.6f, BloodSplashLifeMost = 1.0f;
+const double BloodSplashBrighter = 1.7;
 
 /**
  * Watches the units for hits and kills, once a frame, by their health, their stun and whether
@@ -2261,8 +2267,8 @@ void FirstPersonView::obliterateBody(const BattleItem *item, const float away[3]
  * the body's colours and char as they go, as the map burns a unit beyond its overkill over its fall (each piece by any
  * part of the burn, so some stay their colour: see drawParticles), down to its colour's darkest, gone beyond 26 shades;
  * from fire, a laser or plasma one that chars that far throws off a glowing ember. A body that bleeds also sprays drops of
- * blood in its own colours (see bloodOf), which land as the pieces do, and leaves a mist of it hanging; a machine throws
- * sparks and smoke. Fewer pieces when the particle system is near full (ObliterationRoomKept stay for the rest).
+ * blood in its own colours (see bloodOf), which land as the pieces do, puffs out a quick cloud of it and leaves a mist
+ * of it hanging; a machine throws sparks and smoke. Fewer pieces when the particle system is near full (ObliterationRoomKept stay for the rest).
  * @param pieces The pieces: where each is and its colour.
  * @param middle The middle of the body, in voxels.
  * @param away The way the pieces fly.
@@ -2381,6 +2387,36 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 		{
 			const float pool[3] = { middle[0], middle[1], floor };
 			addGore(pool, blood.empty() ? _colors.blood[1] : blood[blood.size() / 2], (float)(GorePoolRadius * size + _particles.random(0.0f, 0.6f)));
+		}
+		// And a quick cloud of it where the body burst, puffing out and gone within a second, drawn as the blood's clouds under
+		// water are (see drawSeeThroughSmoke): the owner, "upon impact a quickly dissipating cloud in blood colour should also
+		// appear to seal the shot and bring juice to the game besides gore we already have"; in 3D and in 3DIso with its
+		// effects.
+		// (its blood's middle colour, as its pool has, brighter (BloodSplashBrighter), the palette's nearest: a cloud of a dark blood read
+		// grey against the sky)
+		Uint8 splashColor = blood.empty() ? _colors.blood[1] : blood[blood.size() / 2];
+		if (const SDL_Color *palette = getPalette(); palette && !_nearestRgb.empty())
+		{
+			auto fiveBits = [](int channel) { return std::clamp((int)std::lround(channel * BloodSplashBrighter * 31.0 / 255.0), 0, 31); };
+			const SDL_Color &from = palette[splashColor];
+			splashColor = _nearestRgb[(fiveBits(from.r) << 10) | (fiveBits(from.g) << 5) | fiveBits(from.b)];
+		}
+		for (int puff = 0; puff < BloodSplashPuffs * tiles; ++puff)
+		{
+			P::Particle cloud;
+			float way[3];
+			anyWay(way);
+			for (int axis = 0; axis < 3; ++axis)
+			{
+				cloud.pos[axis] = middle[axis] + _particles.random(-3.0f, 3.0f) * size;
+				cloud.vel[axis] = away[axis] * _particles.random(10.0f, 40.0f) * strength + way[axis] * _particles.random(10.0f, 30.0f);
+			}
+			cloud.vel[2] = std::abs(cloud.vel[2]) * 0.5f + _particles.random(0.0f, 8.0f);
+			cloud.age = 0.0f; cloud.life = _particles.random(BloodSplashLifeLeast, BloodSplashLifeMost); cloud.gravity = -2.0f; cloud.drag = 3.0f;
+			cloud.color = splashColor;
+			cloud.size = (Uint8)_particles.random(0.0f, 3.99f); // (which of the smoke's four frames it begins on)
+			cloud.kind = P::WISP; cloud.group = P::EFFECT;
+			_particles.add(cloud);
 		}
 		for (int puff = 0; puff < 20 * tiles; ++puff)
 		{

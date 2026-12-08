@@ -521,6 +521,31 @@ void settleOptions()
 		}
 		Options::fpsKeyDefaults = 3;
 	}
+	// A player's default keys (GitHub issue #299, the owner's word): the 3D HUD on ] (P had it), en passant on P (~ had it),
+	// the previous soldier on ~ (next to Tab, the next soldier's: "for effortless swapping"), and the emergency climb on
+	// the comma, which the snap turns lose (the owner: "Comma climbs, snap turns unbound"; the period with it). Once, for
+	// a profile from before: a key still at its old default goes to its new one where no other control in a battle has that
+	// key (the 3D view's, the battlescape's and the game's general ones: P is the Geoscape's and the bases' too).
+	if (Options::fpsKeyDefaults < 4)
+	{
+		const auto taken = [](SDLKey key) {
+			for (const OptionInfo &option : Options::getOptionInfo())
+			{
+				const bool inBattle = option.owner() == OPTION_OTHER || option.category() == "STR_BATTLESCAPE" || option.category() == "STR_GENERAL";
+				if (option.type() == OPTION_KEY && inBattle && *option.asKey() == key) return true;
+			}
+			return false;
+		};
+		const struct { SDLKey *key; SDLKey was, now; } moves[] = { { &Options::keyFpsTurnLeft, SDLK_COMMA, SDLK_UNKNOWN },
+			{ &Options::keyFpsTurnRight, SDLK_PERIOD, SDLK_UNKNOWN }, { &Options::keyFpsHideHud, SDLK_p, SDLK_RIGHTBRACKET },
+			{ &Options::keyFpsEnPassant, SDLK_BACKQUOTE, SDLK_p }, { &Options::keyBattlePrevUnit, SDLK_UNKNOWN, SDLK_BACKQUOTE },
+			{ &Options::keyFpsEmergencyClimb, SDLK_UNKNOWN, SDLK_COMMA } };
+		for (const auto &move : moves)
+		{
+			if (*move.key == move.was && (move.now == SDLK_UNKNOWN || !taken(move.now))) *move.key = move.now;
+		}
+		Options::fpsKeyDefaults = 4;
+	}
 	// (both on one key, by the player's hand: it is the switch's, in the 3D view too)
 	if (Options::keyBattleFirstPerson2 != SDLK_UNKNOWN && Options::keyBattleFirstPerson2 == Options::keyFpsModeAuto)
 	{
@@ -787,8 +812,10 @@ namespace
 {
 
 /// Which tables of presets these are (see gameplaySwitches, settlePresets): 1 since the owner's rulings on GitHub
-/// issue #193; 2 since "See-through corpses" is off in every preset (the owner: "should be off by default everywhere").
-constexpr int PresetTables = 2;
+/// issue #193; 2 since "See-through corpses" is off in every preset (the owner: "should be off by default everywhere");
+/// 3 since a player's list of defaults on GitHub issue #299, all four parts on the owner's word (see gameplaySwitches,
+/// and "Graphics detail"'s Render scale, graphicsSwitches).
+constexpr int PresetTables = 3;
 
 /// A preset's value for a setting it leaves as it is (the player's, or what another group of presets has made it).
 constexpr int Kept = -9999;
@@ -809,7 +836,8 @@ struct PresetSwitch
 	std::vector<int> values;
 	std::vector<int> before = {};   // (in tables 0, where they weren't as in tables 1)
 	bool onChoice = false;
-	std::vector<int> inTables1 = {}; // (in tables 1, where they weren't as now)
+	std::vector<int> inTables1 = {}; // (in tables 1, where they weren't as in tables 2)
+	std::vector<int> inTables2 = {}; // (in tables 2, where they weren't as now; Kept for one not listed then)
 };
 
 /**
@@ -818,6 +846,7 @@ struct PresetSwitch
 int presetValueIn(const PresetSwitch &presetSwitch, int preset, int tables)
 {
 	int value = presetSwitch.values[preset];
+	if (tables < 3 && !presetSwitch.inTables2.empty()) value = presetSwitch.inTables2[preset];
 	if (tables < 2 && !presetSwitch.inTables1.empty()) value = presetSwitch.inTables1[preset];
 	if (tables < 1 && !presetSwitch.before.empty()) value = presetSwitch.before[preset];
 	return value;
@@ -837,6 +866,7 @@ struct Presets
 };
 
 // Thanks mumble for your dedication and work.
+// Thanks Spinx42 for extensive play-testing!
 /**
  * The settings the gameplay presets set (setting "Gameplay", the first page of the 3D VIEW tab;
  * after GitHub issue #168, each keeping what the one before it set unless it says otherwise),
@@ -874,13 +904,21 @@ struct Presets
  * no part of what makes XMbl, so a player on Low, or with a size of their own, is on XMbl
  * all the same. The same way XMbl, when it is chosen, makes the flashlight the far light (a
  * player, GitHub issue #245: "make far light preference for XMBL"): a profile on XMbl keeps
- * the flashlight it has.
+ * the flashlight it has; and, the same way, Render scale 50% (GitHub issue #299).
+ * A player's list of defaults (GitHub issue #299), all of it on the owner's word (tables 3): the
+ * see-through row on All, crops and corpses, in every preset but FAITHFUL; from TACTICUS on the
+ * blast radius as a bubble, damage numbers with the overkill, the detailed hit log and the
+ * tactical map in both views; 3DIso's flight Quick in every preset but FullQoL's Smooth ("cool
+ * looking, not as slow"); and XMbl turns on 3DIso, its weather, voxel units, obliteration in UFO
+ * and TFTD and in every mod, and blood trails. A preset that says nothing of them (Kept) leaves
+ * them as the player has them.
  * @return The settings.
  */
 const std::vector<PresetSwitch> &gameplaySwitches()
 {
 	using namespace Options;
 	const int plain = DefaultViewDistance;
+	const std::vector<int> newInTables3 = { Kept, Kept, Kept, Kept, Kept, Kept }; // (a setting first listed in tables 3)
 	static const std::vector<PresetSwitch> switches = {
 		//                                                  FAITHFUL  Ext+  TACT  XMbl  QoL   FPS
 		{ "fpsFaithfulTargeting", &fpsFaithfulTargeting, nullptr, { 1,    1,    1,    1,    1,    0 } },
@@ -911,13 +949,13 @@ const std::vector<PresetSwitch> &gameplaySwitches()
 		{ "fpsHitboxes",          nullptr, &fpsHitboxes,          { 3,    2,    1,    1,    1,    1 } },
 		{ "fpsAccuracyLine",      &fpsAccuracyLine,      nullptr, { 0,    0,    1,    1,    1,    1 } },
 		{ "fpsRangefinder",       nullptr, &fpsRangefinder,       { 0,    0,    1,    1,    1,    1 } },
-		{ "fpsDamageNumbers",     &fpsDamageNumbers,     nullptr, { 0,    0,    0,    1,    1,    1 } },
+		{ "fpsDamageNumbers",     &fpsDamageNumbers,     nullptr, { 0,    0,    1,    1,    1,    1 }, {}, false, {}, { 0, 0, 0, 1, 1, 1 } },
 		{ "fpsCrosshairDamage",   &fpsCrosshairDamage,   nullptr, { 0,    0,    0,    1,    1,    1 } },
 		{ "fpsGlowingOutlines",   &fpsGlowingOutlines,   nullptr, { 0,    0,    0,    1,    1,    1 } },
 		{ "fpsDownedIcons",       nullptr, &fpsDownedIcons,       { 1,    2,    2,    2,    2,    2 }, { 1, 1, 1, 1, 2, 2 } },
 		{ "fpsWallPaint",         nullptr, &fpsWallPaint,         { 2,    2,    2,    2,    2,    2 }, { 1, 1, 1, 1, 2, 2 } },
 		{ "fpsSeeThroughCrops",   &fpsSeeThroughCrops,   nullptr, { 0,    1,    1,    1,    1,    1 } },
-		{ "fpsSeeThroughCorpses", &fpsSeeThroughCorpses, nullptr, { 0,    0,    0,    0,    0,    0 }, {}, false, { 0, 1, 1, 1, 1, 1 } },
+		{ "fpsSeeThroughCorpses", &fpsSeeThroughCorpses, nullptr, { 0,    1,    1,    1,    1,    1 }, {}, false, { 0, 1, 1, 1, 1, 1 }, { 0, 0, 0, 0, 0, 0 } },
 		{ "fpsUnseenTerrain",     nullptr, &fpsUnseenTerrain,     { 0,    0,    2,    2,    2,    2 } },
 		{ "fpsSmoothLighting",    &fpsSmoothLighting,    nullptr, { Kept, Kept, Kept, 1,    1,    1 }, { Kept, Kept, Kept, Kept, Kept, Kept } },
 		{ "fpsPixelSize",         nullptr, &fpsPixelSize,         { Kept, Kept, Kept, 1,    Kept, Kept }, { Kept, Kept, Kept, Kept, Kept, Kept }, true },
@@ -931,6 +969,21 @@ const std::vector<PresetSwitch> &gameplaySwitches()
 		{ "fpsUfoLights",         &fpsUfoLights,         nullptr, { 0,    0,    0,    0,    1,    1 } },
 		{ "fpsHitSounds",         &fpsHitSounds,         nullptr, { 0,    0,    1,    0,    1,    1 } },
 		{ "fpsCombatMusic",       &fpsCombatMusic,       nullptr, { 0,    0,    0,    0,    1,    1 } },
+		// (tables 3, GitHub issue #299: not listed before)
+		{ "fpsRenderScale",       nullptr, &fpsRenderScale,       { Kept, Kept, Kept, 50,   Kept, Kept }, {}, true, {}, newInTables3 },
+		{ "fpsBlastRadius",       &fpsBlastRadius,       nullptr, { Kept, Kept, 1,    1,    1,    1 }, {}, false, {}, newInTables3 },
+		{ "fpsBlastBubble",       &fpsBlastBubble,       nullptr, { Kept, Kept, 1,    1,    1,    1 }, {}, false, {}, newInTables3 },
+		{ "fpsDamageOverkill",    &fpsDamageOverkill,    nullptr, { Kept, Kept, 1,    1,    1,    1 }, {}, false, {}, newInTables3 },
+		{ "fpsHitLogDetail",      &fpsHitLogDetail,      nullptr, { Kept, Kept, 1,    1,    1,    1 }, {}, false, {}, newInTables3 },
+		{ "fpsTacticalMap",       &fpsTacticalMap,       nullptr, { Kept, Kept, 1,    1,    1,    1 }, {}, false, {}, newInTables3 },
+		{ "fpsTacticalMapIso",    &fpsTacticalMapIso,    nullptr, { Kept, Kept, 1,    1,    1,    1 }, {}, false, {}, newInTables3 },
+		{ "fpsIsoFlight",         nullptr, &fpsIsoFlight,         { 1,    1,    1,    1,    2,    1 }, {}, false, {}, newInTables3 },
+		{ "fpsIso",               &fpsIso,               nullptr, { Kept, Kept, Kept, 1,    Kept, Kept }, {}, false, {}, newInTables3 },
+		{ "fpsIsoWeather",        &fpsIsoWeather,        nullptr, { Kept, Kept, Kept, 1,    Kept, Kept }, {}, false, {}, newInTables3 },
+		{ "fpsVoxelUnits",        &fpsVoxelUnits,        nullptr, { Kept, Kept, Kept, 1,    Kept, Kept }, {}, false, {}, newInTables3 },
+		{ "fpsObliterationClassic", &fpsObliterationClassic, nullptr, { Kept, Kept, Kept, 1,  Kept, Kept }, {}, false, {}, newInTables3 },
+		{ "fpsObliterationAllMods", &fpsObliterationAllMods, nullptr, { Kept, Kept, Kept, 1,  Kept, Kept }, {}, false, {}, newInTables3 },
+		{ "fpsBloodTrails",       &fpsBloodTrails,       nullptr, { Kept, Kept, Kept, 1,    Kept, Kept }, {}, false, {}, newInTables3 },
 	};
 	return switches;
 }
@@ -944,7 +997,9 @@ const std::vector<PresetSwitch> &gameplaySwitches()
  * CPU's Medium picture drawn fast, Medium the display's own resolution with "Render scale" on
  * Auto (as fine as the frame rate allows), High that with full colour, smooth light, soft
  * shadows, ambient occlusion and the lights' effects. Supersampling and Surface relief are Off
- * at every level.
+ * at every level. Render scale on the card (a player, GitHub issue #299: "i honestly don't even notice a damn difference
+ * between this and 100, and its just more efficient"; the owner's word, tables 3): 50% at Low, 67% at Medium, 100% at
+ * High; Medium and High had Auto before.
  * @return The settings, for the renderer chosen now.
  */
 const std::vector<PresetSwitch> &graphicsSwitches()
@@ -971,7 +1026,7 @@ const std::vector<PresetSwitch> &graphicsSwitches()
 		//                                                       Low   Med   High
 		{ "fpsViewResolution",  nullptr, &fpsViewResolution,   { 0,    2,    2 } },
 		{ "fpsPixelSize",       nullptr, &fpsPixelSize,        { 1,    1,    1 } },
-		{ "fpsRenderScale",     nullptr, &fpsRenderScale,      { 100,  0,    0 } },
+		{ "fpsRenderScale",     nullptr, &fpsRenderScale,      { 50,   67,   100 }, {}, false, {}, { 100, 0, 0 } },
 		{ "fpsShadows",         &fpsShadows,         nullptr,  { 1,    1,    1 } },
 		{ "fpsSupersampling",   nullptr, &fpsSupersampling,    { 0,    0,    0 } },
 		{ "fpsSoftShadows",     &fpsSoftShadows,     nullptr,  { 0,    0,    1 } },
@@ -1218,31 +1273,35 @@ void settlePresets()
 {
 	if (Options::fpsPresetTables < PresetTables)
 	{
-		const Presets &gameplay = presetsOf(PRESET_GAMEPLAY);
-		for (int preset = 0; preset < gameplay.count; ++preset)
+		// (both groups: "Graphics detail" changed in tables 3 too, its Render scale on the card)
+		for (PresetGroup group : { PRESET_GAMEPLAY, PRESET_GRAPHICS })
 		{
-			bool all = true, changes = false;
-			for (const PresetSwitch &presetSwitch : gameplay.switches())
+			const Presets &presets = presetsOf(group);
+			for (int preset = 0; preset < presets.count; ++preset)
 			{
-				// (a setting only set on a choice is no part of a preset; one not listed before, or left as it is, isn't asked;
-				// nor one the tab no longer lists at a fixed value: fixHiddenSettings gave it its value already, Wall paint's
-				// All rooms, which no old preset had)
-				HiddenAs hidden;
-				if (presetSwitch.onChoice || (hiddenAs(presetSwitch.id, hidden) && hidden == HIDDEN_FIXED)) continue;
-				const int now = presetSwitch.values[preset], was = presetValueIn(presetSwitch, preset, Options::fpsPresetTables);
-				if (was != Kept) all = all && switchValue(presetSwitch) == was;
-				changes = changes || (now != Kept && now != was);
-			}
-			if (!all) continue;
-			if (changes)
-			{
-				for (const PresetSwitch &presetSwitch : gameplay.switches())
+				bool all = true, changes = false;
+				for (const PresetSwitch &presetSwitch : presets.switches())
 				{
-					if (!presetSwitch.onChoice && presetSwitch.values[preset] != Kept) setSwitch(presetSwitch, presetSwitch.values[preset]);
+					// (a setting only set on a choice is no part of a preset; one not listed before, or left as it is, isn't asked;
+					// nor one the tab no longer lists at a fixed value: fixHiddenSettings gave it its value already, Wall paint's
+					// All rooms, which no old preset had)
+					HiddenAs hidden;
+					if (presetSwitch.onChoice || (hiddenAs(presetSwitch.id, hidden) && hidden == HIDDEN_FIXED)) continue;
+					const int now = presetSwitch.values[preset], was = presetValueIn(presetSwitch, preset, Options::fpsPresetTables);
+					if (was != Kept) all = all && switchValue(presetSwitch) == was;
+					changes = changes || (now != Kept && now != was);
 				}
-				Log(LOG_INFO) << "OpenXcom3D: the Gameplay preset " << preset << " as it is now (its settings were as it had them before)";
+				if (!all) continue;
+				if (changes)
+				{
+					for (const PresetSwitch &presetSwitch : presets.switches())
+					{
+						if (!presetSwitch.onChoice && presetSwitch.values[preset] != Kept) setSwitch(presetSwitch, presetSwitch.values[preset]);
+					}
+					Log(LOG_INFO) << "OpenXcom3D: the " << (group == PRESET_GRAPHICS ? "Graphics detail" : "Gameplay") << " preset " << preset << " as it is now (its settings were as it had them before)";
+				}
+				break;
 			}
-			break;
 		}
 		Options::fpsPresetTables = PresetTables;
 	}
@@ -1590,6 +1649,11 @@ void createOptions(std::vector<OptionInfo> &options)
 	// sound. Namely rain and wind. The fire burning in front of you should also have a sound"),
 	// made by the game (see FirstPersonAmbience): Off (0), Quiet (1, half as loud), On (2).
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsAmbientSounds", &fpsAmbientSounds, 2, "STR_FPS_AMBIENT_SOUNDS", category));
+	// The soldier looked through bursting (setting "Obliteration") freezes the sound as a hung computer does: the blow's sound
+	// plays its first tenth of a second, that over and over, then silence (a player, GitHub issue #291: "play maybe the
+	// first 100ms of it, before "freezing" audio ... before muting at 700ms ... Maybe have as setting under sounds though, for
+	// the sensory effected"; see FirstPersonMode::battleSoundPlayed). Off, it sounds as any other.
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsBurstSoundFreeze", &fpsBurstSoundFreeze, true, "STR_FPS_BURST_SOUND_FREEZE", category));
 	// The smoke: the original games' own frames, see-through where the soldier sees through the
 	// smoke and stacked where the sight runs out (1); soft clouds, solid where they block the
 	// soldier's sight (2). (1.0's Solid, 0, is gone.) Unset (-1) until settled (see settleOptions)
@@ -1622,7 +1686,7 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoArt", &fpsIsoArt, 0, "STR_FPS_ISO_ART", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoResolution", &fpsIsoResolution, 0, "STR_FPS_ISO_RESOLUTION", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoEffects", &fpsIsoEffects, true, "STR_FPS_ISO_EFFECTS", category));
-	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoFlight", &fpsIsoFlight, 2, "STR_FPS_ISO_FLIGHT", category)); // (0 off, 1 quick, 2 smooth)
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoFlight", &fpsIsoFlight, 1, "STR_FPS_ISO_FLIGHT", category)); // (0 off, 1 quick, 2 smooth; Quick since GitHub issue #299, see gameplaySwitches)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoShotCamera", &fpsIsoShotCamera, false, "STR_FPS_ISO_SHOT_CAMERA", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoWeather", &fpsIsoWeather, false, "STR_FPS_ISO_WEATHER", category));
 	// (3DIso's level changes and art switches gliding, or at once as on the map: a player, GitHub issue #281)
@@ -1687,7 +1751,7 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsSeeThroughCrops", &fpsSeeThroughCrops, true, "STR_FPS_SEE_THROUGH_CROPS", category));
 	// A corpse or item pointed at, the game's line passing it to something behind: drawn faint, at
 	// the ghost opacity (the game's shots pass through them). Off by default and in every preset (the owner).
-	options.push_back(OptionInfo(OPTION_OTHER, "fpsSeeThroughCorpses", &fpsSeeThroughCorpses, false, "STR_FPS_SEE_THROUGH_CORPSES", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsSeeThroughCorpses", &fpsSeeThroughCorpses, true, "STR_FPS_SEE_THROUGH_CORPSES", category)); // (Extended+'s since GitHub issue #299, see gameplaySwitches)
 	// The map's edge as small red dots on the floor, nothing beyond it, instead of the tape.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsDiscreetEdge", &fpsDiscreetEdge, false, "STR_FPS_DISCREET_EDGE", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsRenderer", &fpsRenderer, 0, "STR_FPS_RENDERER", category));
@@ -1895,7 +1959,7 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(keyOption(OPTION_OTHER, "keyBattleFirstPerson2", &keyBattleFirstPerson2, SDLK_v, "STR_FPS_KEY_TOGGLE_VIEW_2", category));
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsMouseMode", &keyFpsMouseMode, SDLK_c, "STR_FPS_KEY_MOUSE_MODE", category));
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsClassicHud", &keyFpsClassicHud, SDLK_h, "STR_FPS_KEY_CLASSIC_HUD", category));
-	options.push_back(keyOption(OPTION_OTHER, "keyFpsHideHud", &keyFpsHideHud, SDLK_p, "STR_FPS_KEY_HIDE_HUD", category));
+	options.push_back(keyOption(OPTION_OTHER, "keyFpsHideHud", &keyFpsHideHud, SDLK_RIGHTBRACKET, "STR_FPS_KEY_HIDE_HUD", category)); // (P before GitHub issue #299)
 	// Walking and strafing (W, A, S, D).
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsForward", &keyFpsForward, SDLK_w, "STR_FPS_KEY_FORWARD", category));
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsBack", &keyFpsBack, SDLK_s, "STR_FPS_KEY_BACK", category));
@@ -1912,7 +1976,7 @@ void createOptions(std::vector<OptionInfo> &options)
 	// Doom's own "always run" key; it walks on past enemies coming into sight too) and en passant
 	// (walking on past them, as Shift does on the map; the key left of 1, as Shift is the lean key).
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsSprint", &keyFpsSprint, SDLK_CAPSLOCK, "STR_FPS_KEY_SPRINT", category));
-	options.push_back(keyOption(OPTION_OTHER, "keyFpsEnPassant", &keyFpsEnPassant, SDLK_BACKQUOTE, "STR_FPS_KEY_EN_PASSANT", category));
+	options.push_back(keyOption(OPTION_OTHER, "keyFpsEnPassant", &keyFpsEnPassant, SDLK_p, "STR_FPS_KEY_EN_PASSANT", category)); // (~ before GitHub issue #299)
 	// Fire modes (the next one, or snap, aimed and auto directly) and switching hands. The next
 	// fire mode is J (the game's "reserve TUs for kneel", which keeps it on the map), as F is the
 	// flashlight. (1.0 saved it as keyFpsNextMode, on F: the new name leaves F behind, and a key
@@ -1928,8 +1992,8 @@ void createOptions(std::vector<OptionInfo> &options)
 	// Akimbo's style, both at once or in turn (setting "Akimbo in turn"): unbound unless the player binds one.
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsAkimboStyle", &keyFpsAkimboStyle, SDLK_UNKNOWN, "STR_FPS_KEY_AKIMBO_STYLE", category));
 	// Turning 45 degrees at a time, without stepping (comma and period: "<" and ">").
-	options.push_back(keyOption(OPTION_OTHER, "keyFpsTurnLeft", &keyFpsTurnLeft, SDLK_COMMA, "STR_FPS_KEY_SNAP_LEFT", category));
-	options.push_back(keyOption(OPTION_OTHER, "keyFpsTurnRight", &keyFpsTurnRight, SDLK_PERIOD, "STR_FPS_KEY_SNAP_RIGHT", category));
+	options.push_back(keyOption(OPTION_OTHER, "keyFpsTurnLeft", &keyFpsTurnLeft, SDLK_UNKNOWN, "STR_FPS_KEY_SNAP_LEFT", category)); // (the comma and the period before GitHub issue #299)
+	options.push_back(keyOption(OPTION_OTHER, "keyFpsTurnRight", &keyFpsTurnRight, SDLK_UNKNOWN, "STR_FPS_KEY_SNAP_RIGHT", category));
 	// Leaning out (setting "Lean"): the lean key held with a strafe key (Left Shift and A or D),
 	// so Q and E stay the game's hand keys; and a key of its own for each side, held, unbound
 	// unless the player binds one. (0.9's own lean keys, Q and E, were saved as keyFpsLeanLeft
@@ -1966,7 +2030,7 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsJump", &keyFpsJump, SDLK_SPACE, "STR_FPS_KEY_JUMP", category));
 	// The emergency climb (the owner: "a bindable key ... 50 TUs ... sometimes units can get stuck in level depressions
 	// with no way out"): out of a pit, up a ledge, over a fence (see FirstPersonMode::emergencyClimb). No key at first.
-	options.push_back(keyOption(OPTION_OTHER, "keyFpsEmergencyClimb", &keyFpsEmergencyClimb, SDLK_UNKNOWN, "STR_FPS_KEY_EMERGENCY_CLIMB", category));
+	options.push_back(keyOption(OPTION_OTHER, "keyFpsEmergencyClimb", &keyFpsEmergencyClimb, SDLK_COMMA, "STR_FPS_KEY_EMERGENCY_CLIMB", category)); // (none before GitHub issue #299)
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsNightVision", &keyFpsNightVision, SDLK_n, "STR_FPS_KEY_NIGHT_VISION", category));
 	// Zoom, held (U: free in the game and the add-on).
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsZoom", &keyFpsZoom, SDLK_u, "STR_FPS_KEY_ZOOM", category));
@@ -2238,6 +2302,15 @@ void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &
 bool deathCrySilenced(BattlescapeState *state, const BattleUnit *unit)
 {
 	return FirstPersonMode::burstSeen(state, unit);
+}
+
+/**
+ * Setting "Burst sound freeze": a battle sound the game played, on its channel (see FirstPersonApi.h,
+ * FirstPersonMode::battleSoundPlayed).
+ */
+void battleSoundPlayed(BattlescapeState *state, int channel)
+{
+	FirstPersonMode::battleSoundPlayed(state, channel);
 }
 
 /**

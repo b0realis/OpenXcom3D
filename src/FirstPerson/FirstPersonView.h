@@ -225,6 +225,10 @@ public:
 	/// Wall paint: does a tile's wall part, the model it shows this frame, still stand as the wall a paint was found
 	/// for (that wall's first frame's model), in any frame of its animation? Its rubble doesn't (see findWallPaints).
 	static bool showsWall(const VoxelModel *shown, const VoxelModel *wall) { return shown && (shown->frameOf ? shown->frameOf : shown) == wall; }
+	/// Does a model stand as a diagonal wall, its voxels stepping across the tile at 45 degrees (a mirror on it reflects
+	/// off the flat slanted face: see the function)? 0 no; 1 from the tile's north-west corner to its south-east; 2 from
+	/// its north-east corner to its south-west.
+	static int diagonalWallOf(const VoxelModel &model);
 	/// A tile's solid mask: for each row of voxels, [z][y], a bit for each x where any of the
 	/// tile's parts has a voxel (window glass included). See TileView::solid.
 	typedef const Uint16 (*SolidRows)[16];

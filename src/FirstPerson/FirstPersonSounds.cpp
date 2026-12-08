@@ -303,10 +303,11 @@ FirstPersonSounds::FirstPersonSounds()
 
 /**
  * Frees the sounds, stopping any that is still playing first (the samples a chunk plays from
- * go away with this object).
+ * go away with this object), the stutter of a burst too (the battle is over, or loaded anew).
  */
 FirstPersonSounds::~FirstPersonSounds()
 {
+	stopFreeze();
 	for (Mix_Chunk *chunk : _chunks)
 	{
 		if (chunk)
@@ -372,6 +373,111 @@ void FirstPersonSounds::play(Id id, int angle, float volume)
 	{
 		Mix_SetPosition(channel, (Sint16)angle, 0);
 	}
+}
+
+/**
+ * Setting "Burst sound freeze" (a player, GitHub issue #291: "play maybe the first 100ms of it, before "freezing" audio
+ * (like if a computer freezes up mid playing audio) before muting at 700ms"): the game's sound just started on a channel
+ * (the blow's that burst the soldier looked through) stutters there as a hung computer's sound card does, playing the
+ * stretch it has over and over: its first loopMs (all of it, if shorter), looped by the mixer for forMs and then stopped
+ * by it, so it stops on time even with the game's screen covered (the save screen, a popup) meanwhile. The stretch is a
+ * copy, freed by stopFreeze. It plays in the middle, at the sound's own volume: the camera's own sound, the feed hanging
+ * (the game had it at the soldier's tile, all but in the middle). The same sound started alongside it (the rest of a
+ * shotgun's pellets that landed with it) stops: the stutter is all of it heard.
+ * @param channel The channel the sound plays on.
+ * @param loopMs How long a stretch of it stutters, in ms.
+ * @param forMs How long it stutters, in ms.
+ * @param alongside The channels of the sounds started with it (the same sound on them stops; any other plays on).
+ * @return False if nothing plays on the channel (or the mixer can't take the stutter): it is left as it is.
+ */
+bool FirstPersonSounds::freeze(int channel, Uint32 loopMs, Uint32 forMs, const std::vector<int> &alongside)
+{
+	stopFreeze();
+	int rate = 0, channels = 0;
+	Uint16 format = 0;
+	Mix_Chunk *sound = channel >= 0 && Mix_Playing(channel) ? Mix_GetChunk(channel) : nullptr;
+	if (!sound || forMs == 0 || !Mix_QuerySpec(&rate, &format, &channels))
+	{
+		return false;
+	}
+	// The stretch, in whole sample frames of the mixer's format (each frame one sample per output channel, of its bits).
+	const Uint32 frameBytes = (Uint32)((format & 0xFF) / 8 * channels);
+	const Uint32 frames = frameBytes ? std::min<Uint32>(sound->alen / frameBytes, (Uint32)((Uint64)rate * loopMs / 1000)) : 0;
+	if (frames == 0)
+	{
+		return false;
+	}
+	_frozenSamples.assign(sound->abuf, sound->abuf + frames * frameBytes);
+	_frozenChunk = Mix_QuickLoad_RAW(_frozenSamples.data(), (Uint32)_frozenSamples.size());
+	if (!_frozenChunk)
+	{
+		stopFreeze();
+		return false;
+	}
+	Mix_VolumeChunk(_frozenChunk, Mix_VolumeChunk(sound, -1));
+	for (int other : alongside)
+	{
+		if (other != channel && Mix_Playing(other) && Mix_GetChunk(other) == sound) Mix_HaltChannel(other);
+	}
+	// On the sound's own channel, in its place (the mixer stops it first, its panning with it), looped (-1) until forMs.
+	_frozenSound = sound;
+	_frozenChannel = Mix_PlayChannelTimed(channel, _frozenChunk, -1, (int)forMs);
+	if (_frozenChannel == -1)
+	{
+		stopFreeze();
+		return false;
+	}
+	return true;
+}
+
+/**
+ * Setting "Burst sound freeze": is the stutter still playing (not stopped by the mixer at its time, or by stopFreeze)?
+ */
+bool FirstPersonSounds::stuttering() const
+{
+	return _frozenChunk && _frozenChannel >= 0 && Mix_Playing(_frozenChannel) && Mix_GetChunk(_frozenChannel) == _frozenChunk;
+}
+
+/**
+ * Setting "Burst sound freeze": while the stutter plays, the sound it froze started again on another channel (the rest of
+ * a shotgun's pellets landing just after, see FirstPersonMode::battleSoundPlayed) is stopped at once, before it is heard:
+ * the hung sound is all of it.
+ * @param channel The channel a game's sound was just started on.
+ * @return True if it was the frozen sound, and stopped.
+ */
+bool FirstPersonSounds::cutRepeat(int channel)
+{
+	if (channel < 0 || channel == _frozenChannel || !stuttering() || Mix_GetChunk(channel) != _frozenSound)
+	{
+		return false;
+	}
+	Mix_HaltChannel(channel);
+	return true;
+}
+
+/**
+ * Setting "Burst sound freeze": stops the stutter now, if it still plays (the view left the soldier's camera), and frees
+ * its stretch.
+ */
+void FirstPersonSounds::stopFreeze()
+{
+	if (_frozenChunk)
+	{
+		if (stuttering()) Mix_HaltChannel(_frozenChannel);
+		Mix_FreeChunk(_frozenChunk); // (the chunk only: its samples are ours, see Mix_QuickLoad_RAW)
+	}
+	_frozenChunk = nullptr;
+	_frozenSound = nullptr;
+	_frozenChannel = -1;
+	std::vector<Uint8>().swap(_frozenSamples);
+}
+
+/**
+ * Setting "Burst sound freeze": frees the stutter's stretch once the mixer has stopped it at its time.
+ */
+void FirstPersonSounds::tidyFreeze()
+{
+	if (_frozenChunk && !stuttering()) stopFreeze();
 }
 
 }

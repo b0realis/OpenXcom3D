@@ -42,9 +42,9 @@ struct ControllerApi
     const char *(*name)(void*) = nullptr;
     Uint32 scan = 0;
 
-    template<class T> bool symbol(T &target, const char *name)
+    template<class T> bool symbol(T &target, const char *symbolName)
     {
-        target = reinterpret_cast<T>(SDL_LoadFunction(library, name));
+        target = reinterpret_cast<T>(SDL_LoadFunction(library, symbolName));
         return target != nullptr;
     }
 
@@ -119,9 +119,9 @@ struct ScreenKeyboardApi
     const char *(*getHint)(const char*) = nullptr;
     int (*setHint)(const char*, const char*) = nullptr;
 
-    template<class T> bool symbol(T &target, const char *name)
+    template<class T> bool symbol(T &target, const char *symbolName)
     {
-        target = reinterpret_cast<T>(SDL_LoadFunction(library, name));
+        target = reinterpret_cast<T>(SDL_LoadFunction(library, symbolName));
         return target != nullptr;
     }
 

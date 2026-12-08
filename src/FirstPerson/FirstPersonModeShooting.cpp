@@ -4532,6 +4532,8 @@ void FirstPersonMode::unitObliterated(BattlescapeState *state, BattleUnit *unit,
 		mode->_cameraBurst.hot = burnsHot(type);
 		mode->_cameraBurst.blast = !type->isDirect();
 		mode->_burstSeen.insert(unit);
+		// (and the blow's sound, played just after, stutters; see battleSoundPlayed)
+		mode->_burstSoundAt = Options::fpsBurstSoundFreeze ? mode->_cameraBurstAt : 0;
 	}
 	// ... and a camera card showing them (a popped-up camera in the aliens' turn, say) holds its picture the same way.
 	if (mode->_preview && mode->_preview->getVisible() && mode->_preview->getCameraUnit() == unit)
@@ -4568,6 +4570,82 @@ bool FirstPersonMode::burstSeen(BattlescapeState *state, const BattleUnit *unit)
 {
 	const FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
 	return mode && unit && mode->_burstSeen.count(unit) != 0;
+}
+
+/**
+ * Setting "Burst sound freeze" (a player, GitHub issue #291: "instead of playing sound of impact normally, play maybe the
+ * first 100ms of it, before "freezing" audio (like if a computer freezes up mid playing audio) before muting at 700ms ...
+ * ONLY trigger this audio when in first person"): the game played a battle sound (BattlescapeGame::playSound: a hit's, a
+ * blast's, a blow's, a grenade's pin...) on a mixer channel. The first one after the soldier looked through burst in the
+ * 3D view (see unitObliterated), in the same frame, is the blow's that burst them: the game deals a shot's, a blast's or a
+ * blow's damage and then plays its sound (ExplosionBState::init, ProjectileFlyBState::pelletLands). It hangs as a frozen
+ * computer's sound does (see FirstPersonSounds::freeze, BurstSoundLoop). The same sound started again within
+ * PelletSoundWindow of the burst (the rest of a shotgun's pellets landing with it, as a volley's do) is stopped at once;
+ * later, or another sound, plays as ever. Each is noted among the frame's sounds: the same sound of the volley that
+ * landed before the burst stops with it, and the last is taken for a burst right after it (a round of a volley sounds
+ * before it strikes: ProjectileFlyBState::landGroupRound; see settleBurstSound).
+ * @param state The battlescape screen.
+ * @param channel The channel it plays on (-1: none, sound muted or no channel free).
+ */
+void FirstPersonMode::battleSoundPlayed(BattlescapeState *state, int channel)
+{
+	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
+	if (!mode || channel < 0)
+	{
+		return;
+	}
+	const Uint32 now = SDL_GetTicks();
+	if (mode->_cameraBurstAt && now - mode->_cameraBurstAt < PelletSoundWindow && mode->_sounds->cutRepeat(channel))
+	{
+		return;
+	}
+	if (mode->_burstSoundAt)
+	{
+		mode->freezeBurstSound(channel, now);
+		return;
+	}
+	mode->_frameSounds.push_back(channel);
+}
+
+/**
+ * Setting "Burst sound freeze": the sound of the blow that burst the soldier looked through, on its channel, stutters for
+ * what is left of BurstSoundSilentAt since the burst, then stops (see FirstPersonSounds::freeze); the same sound started
+ * earlier in the frame (the volley's pellets that landed before it) stops. No more awaited.
+ * @param channel The channel it plays on.
+ * @param now SDL ticks, in ms.
+ */
+void FirstPersonMode::freezeBurstSound(int channel, Uint32 now)
+{
+	const Uint32 since = now - _burstSoundAt;
+	if (since < BurstSoundSilentAt)
+	{
+		_sounds->freeze(channel, BurstSoundLoop, BurstSoundSilentAt - since, _frameSounds);
+	}
+	_burstSoundAt = 0;
+}
+
+/**
+ * Setting "Burst sound freeze", at the start of each frame (see think): a burst of the soldier looked through with no
+ * sound after it in its frame had its blow sound before it (a round of a volley: ProjectileFlyBState::landGroupRound plays
+ * the hit, then strikes): that, the frame's last battle sound, stutters now, a frame late, from its start. (One after the
+ * burst is taken first: an earlier one may be the shot's own, a close shot fired and landing in one frame as the battle
+ * catches up.) Then the frame's notes are done with. The stutter stops when the 3D view gives way (to the map, or 3DIso)
+ * before its time, and is freed once it has stopped.
+ * @param now SDL ticks, in ms.
+ */
+void FirstPersonMode::settleBurstSound(Uint32 now)
+{
+	if (_burstSoundAt && !_frameSounds.empty())
+	{
+		freezeBurstSound(_frameSounds.back(), now);
+	}
+	_burstSoundAt = 0;
+	_frameSounds.clear();
+	if (!isActive())
+	{
+		_sounds->stopFreeze();
+	}
+	_sounds->tidyFreeze();
 }
 
 /**

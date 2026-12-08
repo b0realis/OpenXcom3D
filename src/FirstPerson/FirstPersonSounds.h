@@ -56,7 +56,8 @@ namespace OpenXcom
  * to ship): a crisp tick for a hit, a deeper one for a kill, a heartbeat when badly hurt, the
  * dry click of a gun that can't fire, the hiss of a flare, the flashlight's switch, window glass
  * shattering. They play through the game's sound
- * channels at its sound volume, and not at all when sound is muted.
+ * channels at its sound volume, and not at all when sound is muted. Also the one change made to
+ * a game's sound: the stutter of the blow that burst the soldier looked through (see freeze).
  */
 class FirstPersonSounds
 {
@@ -77,10 +78,25 @@ public:
 	~FirstPersonSounds();
 	/// Plays a sound, panned to an angle (0 ahead, 90 right) at a volume (0..1).
 	void play(Id id, int angle = 0, float volume = 1.0f);
+	/// Setting "Burst sound freeze": the game's sound just started on a channel stutters there, its first loopMs over and
+	/// over, for forMs; then silence. The same sound on the `alongside` channels stops. False if nothing plays there.
+	bool freeze(int channel, Uint32 loopMs, Uint32 forMs, const std::vector<int> &alongside);
+	/// ... while it stutters, the same sound started again on another channel is stopped at once; true if it was.
+	bool cutRepeat(int channel);
+	/// ... stops the stutter now, and frees it.
+	void stopFreeze();
+	/// ... frees the stutter once it has stopped by itself.
+	void tidyFreeze();
 private:
 	bool _ready = false;                 // True once the sounds are made (they never are when the mixer isn't 16-bit).
 	std::vector<Sint16> _samples[COUNT]; // Each sound's samples in the mixer's format; its chunk plays straight from them.
 	Mix_Chunk *_chunks[COUNT] = {};      // Each sound as a chunk the mixer can play (null if not made).
+	std::vector<Uint8> _frozenSamples;   // The stutter's stretch, copied from the start of the sound it froze; its chunk plays from it.
+	Mix_Chunk *_frozenChunk = nullptr;   // The stretch as a chunk the mixer loops (null: no stutter).
+	const Mix_Chunk *_frozenSound = nullptr; // The game's sound it froze (only compared: the same sound started again).
+	int _frozenChannel = -1;             // The channel it stutters on.
+	/// Is the stutter still playing?
+	bool stuttering() const;
 	/// Turns a mono sound (-1..1) into a chunk in the mixer's format.
 	void make(Id id, const std::vector<float> &mono);
 };

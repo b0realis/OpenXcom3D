@@ -456,6 +456,11 @@ const Uint32 DeathCamTime = 2600, FaintTime = 2400, ControlledTime = 2400, After
 /// frame, so you get maybe 600 ms seeing their last moments in a frozen frame ... before cutting to no video"; the owner: a
 /// second).
 const Uint32 BurstFreezeAfter = 60, BurstFrozenTime = 1000;
+/// ... and with the setting "Burst sound freeze" the sound of the blow that burst them hangs as a frozen computer's does (a
+/// player, GitHub issue #291: "play maybe the first 100ms of it, before "freezing" audio (like if a computer freezes up mid
+/// playing audio) before muting at 700ms"): its first BurstSoundLoop over and over until BurstSoundSilentAt after the
+/// burst, then silence.
+const Uint32 BurstSoundLoop = 100, BurstSoundSilentAt = 700;
 /// ... the black feed's NO VIDEO tag: green, as a video feed's on-screen tags (red, green, blue).
 const int NoVideoGreen[3] = { 90, 255, 90 };
 /// Setting "Quick deaths": the soldier looked through going down plays on their helmet camera card (for AlertTime)

@@ -212,6 +212,8 @@ public:
 	static void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type);
 	/// ...and was it seen to burst, in 3D or in 3DIso with its effects (no death cry then, see FirstPerson::deathCrySilenced)?
 	static bool burstSeen(BattlescapeState *state, const BattleUnit *unit);
+	/// Setting "Burst sound freeze": a battle sound the game played, on its channel (see FirstPerson::battleSoundPlayed).
+	static void battleSoundPlayed(BattlescapeState *state, int channel);
 	std::unordered_set<const BattleUnit*> _burstSeen;
 	/// Setting "Obliteration": a body on the floor a blast destroyed bursts in the 3D view (see FirstPerson::itemBlasted).
 	static void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type);
@@ -1701,6 +1703,16 @@ private:
 
 	/// Stays with a soldier who went down a moment; true while it's showing.
 	bool deathCam(Uint32 now, double elapsedSeconds);
+
+	// ---- setting "Burst sound freeze": the sound of the blow that burst the soldier looked through stutters, then stops ----
+
+	Uint32 _burstSoundAt = 0;              // when they burst, the blow's sound not heard yet this frame (0: none awaited)
+	std::vector<int> _frameSounds;         // the channels of this frame's battle sounds, in order (the last for a burst right after it)
+
+	/// The blow's sound, on its channel, stutters for what is left of BurstSoundSilentAt.
+	void freezeBurstSound(int channel, Uint32 now);
+	/// Each frame: a burst whose blow sounded before it takes that sound; the stutter stops with the 3D view.
+	void settleBurstSound(Uint32 now);
 
 	// ---- setting "Quick deaths": the soldier looked through going down falls on their helmet
 	// camera card while the view goes on to the next soldier at once ----

@@ -1604,7 +1604,8 @@ bool FirstPersonGpu::State::buildUpscale()
  * The number the shader knows a model by, sending the model up the first time it is asked for
  * (and its own ghost with it). Per model: its colours; its masks (glass, look-only, holes,
  * lights); its sides (plan, east, south); and four numbers:
- *  flags (1 a ghost, 2 a solid ghost, 4 has lights, 8 water) | its ghost's number |
+ *  flags (1 a ghost, 2 a solid ghost, 4 has lights, 8 water, 16 a way through, 32 a pulse; a diagonal wall's slant << 6,
+ *  see FirstPersonView::diagonalWallOf; the still water's colour groups << 16) | its ghost's number |
  *  glowMinZ | ceiling << 8 | min z << 16 | pulseKind << 24 | a steady UFO model's block of open faces (0 none)
  */
 Uint32 FirstPersonGpu::State::modelId(const FirstPersonView::VoxelModel *model)
@@ -1649,6 +1650,7 @@ Uint32 FirstPersonGpu::State::modelId(const FirstPersonView::VoxelModel *model)
 	else std::memset(masks + MaskRows * 3, 0, MaskRows * 2);
 	Uint32 *info = &modelInfo[(size_t)id * 4];
 	info[0] = (model->ghostly ? 1 : 0) | (model->solidGhost ? 2 : 0) | (model->lit ? 4 : 0) | (model->water ? 8 : 0) | (model->wayThrough ? 16 : 0) | (model->pulse ? 32 : 0)
+		| (Uint32)FirstPersonView::diagonalWallOf(*model) << 6 // (a diagonal wall's slant: a mirror on it is flat, see slantNormal)
 		| (Uint32)model->stillWater << 16; // (the still water's colour groups: the high half)
 	info[1] = ghostId;
 	info[2] = model->glowMinZ | (Uint32)model->ceiling << 8 | (Uint32)model->min[2] << 16 | (Uint32)model->pulseKind << 24;

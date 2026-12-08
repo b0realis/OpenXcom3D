@@ -907,7 +907,11 @@ void FirstPersonView::spawnAmbient(float elapsedSeconds)
 		return;
 	}
 	const bool rain = _weather == "rain", snow = _weather == "snow";
-	const int target = weatherCount(rain ? 1500 : snow ? 1400 : 300);
+	// (3DIso's rain half as thick, in three shades: a player, GitHub issue #291, "Rain in 3d iso is a LITTLE thick, you
+	// could probably reduce particles by 50% ... all rain particles drawn the same makes it look like half the screen is
+	// rain"; the owner's word. The 3D view's, and snow and sand, as before.)
+	const bool isoRain = isoView && rain;
+	const int target = weatherCount(rain ? 1500 : snow ? 1400 : 300) / (isoRain ? 2 : 1);
 	const int have = _particles.count(P::WEATHER);
 	// Spread over time so they don't land together, but fill up at once after a jump.
 	const int toSpawn = have < target / 2 ? target - have : std::min(target - have, (int)(target * elapsedSeconds * 1.5f) + 1);
@@ -934,7 +938,12 @@ void FirstPersonView::spawnAmbient(float elapsedSeconds)
 			particle.vel[2] = -fallSpeed;
 			particle.life = (particle.pos[2] - GroundTop) / fallSpeed;
 			// Flakes in two tones, so they read against white clouds and snow as well as blue sky.
-			particle.color = rain ? _colors.rain : (_particles.random() < 0.5f ? _colors.snow : shadeColor(_colors.snow, 3));
+			if (isoRain)
+			{
+				const float tone = _particles.random();
+				particle.color = shadeColor(_colors.rain, tone < 0.5f ? 0 : tone < 0.8f ? 2 : 4);
+			}
+			else particle.color = rain ? _colors.rain : (_particles.random() < 0.5f ? _colors.snow : shadeColor(_colors.snow, 3));
 			particle.size = rain ? 1 : 5;
 			particle.kind = rain ? P::STREAK : P::LIT;
 		}

@@ -2663,6 +2663,7 @@ void FirstPersonMode::think()
 	// so a long pause doesn't make one huge step).
 	const Uint32 now = SDL_GetTicks();
 	lastThinkTicks = now;
+	settleBurstSound(now); // (the battle's sounds since the last frame: the blow's of a burst of the soldier looked through)
 	rememberChoices(); // (the fuses burning change all the time)
 	// The display follows "True colour" (with the card, at the display's size): opened in full colour
 	// when they ask for it, back as it was when they don't (see FirstPerson::wantsFullColorDisplay).
@@ -4776,6 +4777,7 @@ void FirstPersonMode::updateIsoView()
 	}
 	const bool show = _isoMode == 1 && !isActive() && !feedShown() && !map->showsHiddenMovement(); // (the map's HIDDEN MOVEMENT shows as it is)
 	_isoView->setVisible(show);
+	map->getCamera()->setScrollCatchUp(show); // (its scrolling at the map's speed, drawn slower: see Camera::scrollSteps)
 	if (!show)
 	{
 		// (the map shows as it is: its cursor, clicks and scrolling its own)

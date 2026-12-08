@@ -423,6 +423,10 @@ void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position
 /// falls (UnitDieBState::playDeathSound; a player, GitHub issue #284: "plaster a ratman to a farm wall as a fine paste,
 /// and he screams RIGHT after"). On the map, where it burns black as it falls, it cries as ever.
 bool deathCrySilenced(BattlescapeState *state, const BattleUnit *unit);
+/// Setting "Burst sound freeze": the game played a battle sound (BattlescapeGame::playSound: a hit's, a blast's, a blow's...)
+/// on a mixer channel (-1: none). The one of the blow that burst the soldier looked through in 3D stutters there, as a frozen
+/// computer's sound does, then stops (a player, GitHub issue #291); every other plays as ever.
+void battleSoundPlayed(BattlescapeState *state, int channel);
 /// Setting "Obliteration in UFO and TFTD": the damage type a hit goes by, an original game's explosion, laser or plasma
 /// with overkill (scratch holds the copy). See FirstPersonApi.cpp.
 const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch);
@@ -560,6 +564,7 @@ inline void unitDamaged(BattlescapeState *, const BattleUnit *, int, int, int, i
 inline void unitObliterated(BattlescapeState *, BattleUnit *, const Position &, const RuleDamageType *) { }
 inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *) { }
 inline bool deathCrySilenced(BattlescapeState *, const BattleUnit *) { return false; }
+inline void battleSoundPlayed(BattlescapeState *, int) { }
 inline const RuleDamageType *overkillDamageType(const Mod *, const RuleDamageType *type, RuleDamageType &) { return type; }
 inline float overKillShare(float armorShare) { return armorShare; }
 inline bool solidGroundBelow(const Mod *, const Tile *) { return false; }

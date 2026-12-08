@@ -22,9 +22,9 @@ BINDINGS = [
     ("0", "button_y", "key_press I"),              # inventory
     # the left trackpad, clicked (dpad): the fire modes and the door
     ("1", "dpad_north", "key_press Z"),            # snap shot
-    ("1", "dpad_east", "key_press X", "key_press PERIOD"),  # aimed shot; held: snap turn right
+    ("1", "dpad_east", "key_press X"),            # aimed shot (held: snap turn right before the snap turns lost their keys, GitHub issue #299)
     ("1", "dpad_south", "key_press V"),            # auto shot
-    ("1", "dpad_west", "key_press O", "key_press COMMA"),   # open the door ahead; held: snap turn left
+    ("1", "dpad_west", "key_press O", "key_press COMMA"),   # open the door ahead; held: emergency climb (the comma's since GitHub issue #299)
     # the right trackpad (absolute_mouse): look / the cursor, click = left button (as Valve's)
     ("2", "click", "mouse_button LEFT"),
     # the left stick (dpad): walk and step sideways, click = kneel
@@ -44,13 +44,13 @@ BINDINGS = [
     # the right stick (joystick_mouse): a finer look, click = left button (as Valve's)
     ("9", "click", "mouse_button LEFT"),
     # the switches: Menu (button_escape, the Deck's right one, Valve's Start) = the game's menu,
-    # View (button_menu, the left one, Valve's Select) = classic HUD (held: the 3D HUD on/off),
+    # View (button_menu, the left one, Valve's Select) = classic HUD (held: the 3D HUD on/off, on ] since GitHub issue #299),
     # L1 = mouse look / free cursor, R1 = isometric / 3D, back buttons: L4 / R4 held lean left /
     # right (setting "Lean": the lean key, Left Shift, with a strafe key, so Q and E stay the
     # hands), L5 night vision (held: the suit light, the game's personal light), R5 a flare (held:
     # end turn, so a press a little short of a long one never ends the turn)
     ("6", "button_escape", "key_press ESCAPE"),
-    ("6", "button_menu", "key_press H", "key_press P"),
+    ("6", "button_menu", "key_press H", "key_press RIGHT_BRACKET"),
     ("6", "left_bumper", "key_press C"),
     ("6", "right_bumper", "key_press F8"),
     ("6", "button_back_left_upper", ("key_press LEFT_SHIFT", "key_press A")),
@@ -66,7 +66,7 @@ DESCRIPTION = ("OpenXcom3D's first-person battlescape: left stick walks (WASD), 
                "(mouse), R2 fires, L2 cancels. L1 switches mouse look and the free cursor, R1 the "
                "isometric map and 3D. A jump, B reload, X fire mode, Y inventory; d-pad up/down "
                "flight and lifts, right next soldier (held: flashlight), left switch hand (held: akimbo); left trackpad "
-               "snap, aimed, auto, door (left/right held: snap turns); L4/R4 lean (setting Lean), "
+               "snap, aimed, auto, door (left held: emergency climb); L4/R4 lean (setting Lean), "
                "L5 night vision (held: suit light), R5 flare (held: end turn); View classic HUD (held: 3D HUD), Menu the game's menu.")
 
 

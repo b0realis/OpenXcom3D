@@ -124,10 +124,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..1346e4765
+index 000000000..9f301dce1
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,864 @@
+@@ -0,0 +1,866 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -487,6 +487,8 @@ index 000000000..1346e4765
 +  STR_FPS_AMBIENT_SOUNDS_OFF: "Off"
 +  STR_FPS_AMBIENT_SOUNDS_QUIET: "Quiet"
 +  STR_FPS_AMBIENT_SOUNDS_ON: "On"
++  STR_FPS_BURST_SOUND_FREEZE: "Burst sound freeze"
++  STR_FPS_BURST_SOUND_FREEZE_DESC: "When the soldier you look through bursts, the blow's sound stutters like a frozen computer, then stops. NO: it plays in full."
 +  STR_FPS_SMOKE: "Smoke"
 +  STR_FPS_SMOKE_DESC: "Original: the game's own smoke, as the map draws it. Modern: soft see-through clouds. Units as your soldier sees them."
 +  STR_FPS_SMOKE_OPACITY: "Smoke opacity"
@@ -994,10 +996,10 @@ index 000000000..1346e4765
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..9191671dc
+index 000000000..1118b18e9
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,876 @@
+@@ -0,0 +1,878 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1357,6 +1359,8 @@ index 000000000..9191671dc
 +  STR_FPS_AMBIENT_SOUNDS_OFF: "Off"
 +  STR_FPS_AMBIENT_SOUNDS_QUIET: "Quiet"
 +  STR_FPS_AMBIENT_SOUNDS_ON: "On"
++  STR_FPS_BURST_SOUND_FREEZE: "Burst sound freeze"
++  STR_FPS_BURST_SOUND_FREEZE_DESC: "When the soldier you look through bursts, the blow's sound stutters like a frozen computer, then stops. NO: it plays in full."
 +  STR_FPS_SMOKE: "Smoke"
 +  STR_FPS_SMOKE_DESC: "Original: the game's own smoke, as the map draws it. Modern: soft see-through clouds. Units as your soldier sees them."
 +  STR_FPS_SMOKE_OPACITY: "Smoke opacity"
@@ -2573,7 +2577,7 @@ index 000000000..678388850
 +        color: 144
 diff --git a/mod/OpenXcom3D/metadata.yml b/mod/OpenXcom3D/metadata.yml
 new file mode 100644
-index 000000000..6cee7272c
+index 000000000..61b591c17
 --- /dev/null
 +++ b/mod/OpenXcom3D/metadata.yml
 @@ -0,0 +1,11 @@
@@ -2581,7 +2585,7 @@ index 000000000..6cee7272c
 +# metadata.yml for OpenXcom3D
 +
 +name: "OpenXcom3D - First-Person View"
-+version: 1.18-experimental
++version: 1.18-experimental-2
 +description: "Adds a first-person 3D view of the battlescape (F8): mouse look, real-time movement paid with time units (WASD), firing from the crosshair, a squad bar with soldier camera cards, lights, shadows, flashlight, particles, weather, tactical flares, combat music and its own 3D View options tab. Needs the OpenXcom3D build of OXCE; on a standard OXCE build this mod reports an unsupported engine and stays off."
 +author: OpenXcom3D project
 +
@@ -19845,7 +19849,7 @@ index 0c2f2a1e3..d48165cfc 100644
  			else
  			{
 diff --git a/src/Battlescape/BattlescapeGame.cpp b/src/Battlescape/BattlescapeGame.cpp
-index b7e1111f3..3015a50ac 100644
+index b7e1111f3..d9413bf23 100644
 --- a/src/Battlescape/BattlescapeGame.cpp
 +++ b/src/Battlescape/BattlescapeGame.cpp
 @@ -59,6 +59,7 @@
@@ -19975,6 +19979,26 @@ index b7e1111f3..3015a50ac 100644
  			bool isCtrlPressed = Options::strafe && _save->isCtrlPressed(true);
  			bool isAltPressed = Options::strafe && _save->isAltPressed(true);
  			bool isShiftPressed = _save->isShiftPressed(true);
+@@ -3272,7 +3326,8 @@ void BattlescapeGame::playSound(int sound, const Position &pos)
+ {
+ 	if (sound != Mod::NO_SOUND)
+ 	{
+-		_parentState->getGame()->getMod()->getSoundByDepth(_save->getDepth(), sound)->play(-1, _parentState->getMap()->getSoundAngle(pos));
++		const int channel = _parentState->getGame()->getMod()->getSoundByDepth(_save->getDepth(), sound)->play(-1, _parentState->getMap()->getSoundAngle(pos));
++		FirstPerson::battleSoundPlayed(_parentState, channel); // (OpenXcom3D: setting "Burst sound freeze", the blow's sound that burst the soldier looked through)
+ 	}
+ }
+ 
+@@ -3283,7 +3338,8 @@ void BattlescapeGame::playSound(int sound)
+ {
+ 	if (sound != Mod::NO_SOUND)
+ 	{
+-		_parentState->getGame()->getMod()->getSoundByDepth(_save->getDepth(), sound)->play();
++		const int channel = _parentState->getGame()->getMod()->getSoundByDepth(_save->getDepth(), sound)->play();
++		FirstPerson::battleSoundPlayed(_parentState, channel); // (OpenXcom3D: setting "Burst sound freeze", as above)
+ 	}
+ }
+ 
 diff --git a/src/Battlescape/BattlescapeGame.h b/src/Battlescape/BattlescapeGame.h
 index 7af613cc7..11cbe2686 100644
 --- a/src/Battlescape/BattlescapeGame.h
@@ -20327,10 +20351,19 @@ index 746f3a4a5..0689e2e1b 100644
  	void mapOver(Action *action);
  	/// Handler for pressing the map.
 diff --git a/src/Battlescape/Camera.cpp b/src/Battlescape/Camera.cpp
-index 5a59f27fa..c990910bb 100644
+index 5a59f27fa..dcd91dd7b 100644
 --- a/src/Battlescape/Camera.cpp
 +++ b/src/Battlescape/Camera.cpp
-@@ -105,12 +105,14 @@ void Camera::mouseRelease(Action *action, State *)
+@@ -22,6 +22,8 @@
+ #include "../Engine/Options.h"
+ #include "../Engine/Timer.h"
+ #include "../fmath.h"
++#include <algorithm> // (OpenXcom3D: see scrollSteps)
++#include <SDL_timer.h>
+ 
+ namespace OpenXcom
+ {
+@@ -105,12 +107,14 @@ void Camera::mouseRelease(Action *action, State *)
  		_scrollMouseY = 0;
  		_scrollMouseTimer->stop();
  		_scrollTrigger = false;
@@ -20349,7 +20382,7 @@ index 5a59f27fa..c990910bb 100644
  			// A cheap hack to avoid handling this event as a click
  			// on the map when the mouse is on the scroll-border
  			action->getDetails()->button.button = 0;
-@@ -131,8 +133,10 @@ void Camera::mouseOver(Action *action, State *)
+@@ -131,8 +135,10 @@ void Camera::mouseOver(Action *action, State *)
  
  	if (Options::battleEdgeScroll == SCROLL_AUTO || _scrollTrigger)
  	{
@@ -20362,7 +20395,7 @@ index 5a59f27fa..c990910bb 100644
  		int scrollSpeed = Options::battleScrollSpeed;
  
  		//left scroll
-@@ -146,14 +150,14 @@ void Camera::mouseOver(Action *action, State *)
+@@ -146,14 +152,14 @@ void Camera::mouseOver(Action *action, State *)
  				_scrollMouseY = scrollSpeed/2;
  			}
  			//upleft
@@ -20379,7 +20412,7 @@ index 5a59f27fa..c990910bb 100644
  		{
  			_scrollMouseX = -scrollSpeed;
  			// if close to top or bottom, also scroll diagonally
-@@ -163,7 +167,7 @@ void Camera::mouseOver(Action *action, State *)
+@@ -163,7 +169,7 @@ void Camera::mouseOver(Action *action, State *)
  				_scrollMouseY = scrollSpeed/2;
  			}
  			//upright
@@ -20388,7 +20421,7 @@ index 5a59f27fa..c990910bb 100644
  			{
  				_scrollMouseY = -scrollSpeed/2;
  			}
-@@ -186,14 +190,14 @@ void Camera::mouseOver(Action *action, State *)
+@@ -186,14 +192,14 @@ void Camera::mouseOver(Action *action, State *)
  				_scrollMouseY /=2;
  			}
  			//up right
@@ -20405,7 +20438,7 @@ index 5a59f27fa..c990910bb 100644
  		{
  			_scrollMouseY = -scrollSpeed;
  			// if close to left or right edge, also scroll diagonally
-@@ -204,7 +208,7 @@ void Camera::mouseOver(Action *action, State *)
+@@ -204,7 +210,7 @@ void Camera::mouseOver(Action *action, State *)
  				_scrollMouseY /=2;
  			}
  			//down right
@@ -20414,7 +20447,52 @@ index 5a59f27fa..c990910bb 100644
  			{
  				_scrollMouseX = -scrollSpeed;
  				_scrollMouseY /=2;
-@@ -329,8 +333,10 @@ void Camera::scrollKey()
+@@ -312,7 +318,8 @@ void Camera::keyboardRelease(Action *action, State *)
+  */
+ void Camera::scrollMouse()
+ {
+-	scrollXY(_scrollMouseX, _scrollMouseY, true);
++	const int steps = scrollSteps(); // (OpenXcom3D: see there)
++	scrollXY(_scrollMouseX * steps, _scrollMouseY * steps, true);
+ }
+ 
+ /**
+@@ -320,7 +327,33 @@ void Camera::scrollMouse()
+  */
+ void Camera::scrollKey()
+ {
+-	scrollXY(_scrollKeyX, _scrollKeyY, true);
++	const int steps = scrollSteps(); // (OpenXcom3D: see there)
++	scrollXY(_scrollKeyX * steps, _scrollKeyY * steps, true);
++}
++
++/**
++ * (OpenXcom3D) How many of its steps a scroll's tick makes. The scroll timers tick at most once a frame, every
++ * Map::SCROLL_INTERVAL ms (15) at best: on the map's own 60 frames a second, about once each. 3DIso draws the map at the
++ * display's size more slowly (20 to 45 ms a frame), and the edge and key scrolling went at half its speed or less (a
++ * player, GitHub issue #288: "Edge scroll on display slowed down abnormally, even when moving charecters seemed ok?").
++ * While 3DIso shows the map (see setScrollCatchUp), a tick steps as often as its interval fits in the time since the
++ * last (at most four times: a frame of a few tenths of a second is a pause, one step); elsewhere once, as ever.
++ * @return The steps.
++ */
++int Camera::scrollSteps()
++{
++	const Uint32 now = SDL_GetTicks(), since = now - _scrollLastTick;
++	_scrollLastTick = now;
++	if (!_scrollCatchUp || since > 250)
++	{
++		_scrollOwed = 0;
++		return 1;
++	}
++	const Uint32 interval = 15; // (Map::SCROLL_INTERVAL, the scroll timers' own)
++	_scrollOwed += since;
++	const int steps = std::clamp((int)(_scrollOwed / interval), 1, 4);
++	_scrollOwed -= std::min(_scrollOwed, steps * interval);
++	return steps;
+ }
+ 
+ /**
+@@ -329,8 +362,10 @@ void Camera::scrollKey()
   * @param y Y deviation.
   * @param redraw Redraw map or not.
   */
@@ -20426,7 +20504,7 @@ index 5a59f27fa..c990910bb 100644
  	_mapOffset.x += x;
  	_mapOffset.y += y;
  
-@@ -338,7 +344,7 @@ void Camera::scrollXY(int x, int y, bool redraw)
+@@ -338,7 +373,7 @@ void Camera::scrollXY(int x, int y, bool redraw)
  	{
  		int xx = 0;
  		int yy = 0;
@@ -20435,7 +20513,7 @@ index 5a59f27fa..c990910bb 100644
  		_center.x = xx;
  		_center.y = yy;
  
-@@ -352,6 +358,8 @@ void Camera::scrollXY(int x, int y, bool redraw)
+@@ -352,6 +387,8 @@ void Camera::scrollXY(int x, int y, bool redraw)
  		break;
  	}
  	while (true);
@@ -20444,7 +20522,7 @@ index 5a59f27fa..c990910bb 100644
  
  	_map->refreshSelectorPosition();
  	if (redraw) _map->invalidate();
-@@ -369,7 +377,7 @@ void Camera::jumpXY(int x, int y)
+@@ -369,7 +406,7 @@ void Camera::jumpXY(int x, int y)
  	_mapOffset.y += y;
  	int xx = 0;
  	int yy = 0;
@@ -20453,7 +20531,7 @@ index 5a59f27fa..c990910bb 100644
  	_center.x = xx;
  	_center.y = yy;
  }
-@@ -425,8 +433,8 @@ void Camera::centerOnPosition(Position mapPos, bool redraw)
+@@ -425,8 +462,8 @@ void Camera::centerOnPosition(Position mapPos, bool redraw)
  	_center.y = Clamp<int>(_center.y, -1, _mapsize_y);
  	convertMapToScreen(_center, &screenPos);
  
@@ -20464,7 +20542,7 @@ index 5a59f27fa..c990910bb 100644
  
  	_mapOffset.z = _center.z;
  	if (redraw) _map->draw();
-@@ -583,6 +591,10 @@ bool Camera::isOnScreen(Position mapPos, const bool unitWalking, const int unitS
+@@ -583,6 +620,10 @@ bool Camera::isOnScreen(Position mapPos, const bool unitWalking, const int unitS
  	}
  	screenPos.x += _mapOffset.x + posx;
  	screenPos.y += _mapOffset.y + posy;
@@ -20475,7 +20553,7 @@ index 5a59f27fa..c990910bb 100644
  	if (unitWalking)
  	{
  /* pretty hardcoded hack to handle overlapping by icons
-@@ -601,20 +613,21 @@ __________
+@@ -601,20 +642,21 @@ __________
  			sizey += _spriteWidth/2;
  		}
  		if ( screenPos.x < 0 - sizex
@@ -20504,7 +20582,7 @@ index 5a59f27fa..c990910bb 100644
  	}
  }
  
-@@ -638,4 +651,52 @@ void Camera::stopMouseScrolling()
+@@ -638,4 +680,52 @@ void Camera::stopMouseScrolling()
  	_scrollMouseTimer->stop();
  }
  
@@ -20558,18 +20636,19 @@ index 5a59f27fa..c990910bb 100644
 +
  }
 diff --git a/src/Battlescape/Camera.h b/src/Battlescape/Camera.h
-index 49ac00209..c029e3d76 100644
+index 49ac00209..a3aecc53d 100644
 --- a/src/Battlescape/Camera.h
 +++ b/src/Battlescape/Camera.h
-@@ -18,6 +18,7 @@
+@@ -18,6 +18,8 @@
   * along with OpenXcom.  If not, see <http://www.gnu.org/licenses/>.
   */
  #include "Position.h"
 +#include <functional>
++#include <SDL_stdinc.h> // (OpenXcom3D: Uint32)
  
  namespace OpenXcom
  {
-@@ -32,8 +33,10 @@ class Map;
+@@ -32,8 +34,13 @@ class Map;
   */
  class Camera
  {
@@ -20577,10 +20656,13 @@ index 49ac00209..c029e3d76 100644
  private:
  	Timer *_scrollMouseTimer, *_scrollKeyTimer;
 +	Position _scrolledBy; // OpenXcom3D: what scrollXY moved the offset by since takeScrolled
++	bool _scrollCatchUp = false; // OpenXcom3D: 3DIso shows the map: a scroll's tick steps by the time gone (see scrollSteps)
++	Uint32 _scrollLastTick = 0, _scrollOwed = 0;
++	int scrollSteps();
  	int _spriteWidth, _spriteHeight;
  	int _mapsize_x, _mapsize_y, _mapsize_z;
  	int _screenWidth, _screenHeight;
-@@ -44,6 +47,11 @@ private:
+@@ -44,6 +51,11 @@ private:
  	bool _showAllLayers;
  	bool _showSingleLayer;
  	Map *_map;
@@ -20592,7 +20674,7 @@ index 49ac00209..c029e3d76 100644
  public:
  	static const int SCROLL_BORDER = 5;
  	static const int SCROLL_DIAGONAL_EDGE = 60;
-@@ -68,7 +76,11 @@ public:
+@@ -68,7 +80,13 @@ public:
  	/// Scrolls the view for keyboard-scrolling.
  	void scrollKey();
  	/// Scrolls the view a certain amount.
@@ -20602,10 +20684,12 @@ index 49ac00209..c029e3d76 100644
 +	/// (raw scrolls, its own, are left alone); none: as it is.
 +	void setScrollTransform(std::function<void(int&, int&)> transform) { _scrollTransform = std::move(transform); }
 +	bool hasScrollTransform() const { return (bool)_scrollTransform; }
++	/// OpenXcom3D: 3DIso shows the map (drawn slower than the map's own): the edge and key scrolling keep their speed (see scrollSteps).
++	void setScrollCatchUp(bool on) { _scrollCatchUp = on; }
  	/// Jumps the view (when projectile in motion).
  	void jumpXY(int x, int y);
  	/// Moves map layer up.
-@@ -97,6 +109,9 @@ public:
+@@ -97,6 +115,9 @@ public:
  	Position getMapOffset() const;
  	/// Sets the map x/y screen offset.
  	void setMapOffset(const Position& pos);
@@ -20615,7 +20699,7 @@ index 49ac00209..c029e3d76 100644
  	/// Toggles showing all map layers.
  	int toggleShowAllLayers();
  	/// Checks if the camera is showing all map layers.
-@@ -113,6 +128,10 @@ public:
+@@ -113,6 +134,10 @@ public:
  	void stopKeyScrolling();
  	/// stop mouse scrolling.
  	void stopMouseScrolling();
@@ -20805,7 +20889,7 @@ index c112ccbe8..0b212a6bc 100644
  	void optValue(int &oldValue, int newValue) const;
  public:
 diff --git a/src/Battlescape/Map.cpp b/src/Battlescape/Map.cpp
-index 3665cd199..7116e27bc 100644
+index 3665cd199..d09aec803 100644
 --- a/src/Battlescape/Map.cpp
 +++ b/src/Battlescape/Map.cpp
 @@ -17,6 +17,7 @@
@@ -20855,7 +20939,7 @@ index 3665cd199..7116e27bc 100644
  
  	Tile *t;
  
-@@ -356,16 +348,137 @@ void Map::draw()
+@@ -356,16 +348,143 @@ void Map::draw()
  		}
  	}
  
@@ -20863,7 +20947,7 @@ index 3665cd199..7116e27bc 100644
 +	// (OpenXcom3D: the hidden movement screen made easy on the eyes. A burst from an alien out of sight flipped the whole
 +	// screen between the map and the hidden movement screen with every round, and a unit seen for a moment flashed the map,
 +	// a flicker hard on the eyes and a hazard for photosensitive players (the owner's ask). Now the map stays up a second after
-+	// the last thing of the aliens' turn seen: while the same unit acts, the map as ever (what the shot just showed); once
++	// the last thing of the aliens' turn seen: while the same unit acts there, the map as ever (what the shot just showed); once
 +	// the game turns to another unit (its camera goes there, seen or not), the last picture kept as it is, nothing drawn
 +	// anew. And the two screens dissolve into each other over HiddenMovementFadeMs (an ordered dither, the original's own
 +	// look), so even a screen up for a frame only speckles the other: the screen never changes at once, and not more than
@@ -20871,14 +20955,20 @@ index 3665cd199..7116e27bc 100644
 +	// picture, see getHiddenVeil.)
 +	const Uint32 HiddenMovementHoldMs = 1000, HiddenMovementFadeMs = 250, now = SDL_GetTicks();
 +	const bool seenNow = (_save->getSelectedUnit() && _save->getSelectedUnit()->getVisible()) || _unitDying || _save->getSide() == FACTION_PLAYER || _save->getDebugMode() || _projectileInFOV || _explosionInFOV;
++	// (the camera's place, and its level in z: the map held up is drawn anew only while the camera stays where the last thing
++	// seen was; a unit walking out of sight takes it with it, and the map then showed where it went for the hold's second, an
++	// unseen unit's whereabouts: a player, GitHub issue #291, "he briefly saw units he should of, behind walls ... during mid
++	// fade out", "jumping around vision to unseen units". Now the last picture is kept then, as for another unit.)
++	const Position cameraNow = _camera->getMapOffset() + Position(0, 0, _camera->getViewLevel());
 +	if (seenNow)
 +	{
 +		_seenUntil = now + HiddenMovementHoldMs;
 +		_seenActor = _save->getSelectedUnit();
++		_seenCamera = cameraNow;
 +	}
-+	else if (_save->getSelectedUnit() != _seenActor)
++	else if (_save->getSelectedUnit() != _seenActor || cameraNow != _seenCamera)
 +	{
-+		_seenActor = nullptr; // (kept from now on, also if the game turns back to that unit: its camera may have moved)
++		_seenActor = nullptr; // (kept from now on, also if the game turns back to that unit, or the camera comes back)
 +	}
 +	const bool holding = !seenNow && (Sint32)(_seenUntil - now) > 0;
 +	const bool heldUp = holding && _seenActor;
@@ -20994,7 +21084,7 @@ index 3665cd199..7116e27bc 100644
  void Map::refreshAIProgress(int progress)
  {
  	if (_save->getSide() == FACTION_NEUTRAL)
-@@ -393,6 +506,7 @@ void Map::setPalette(const SDL_Color *colors, int firstcolor, int ncolors)
+@@ -393,6 +512,7 @@ void Map::setPalette(const SDL_Color *colors, int firstcolor, int ncolors)
  		mds->getSurfaceset()->setPalette(colors, firstcolor, ncolors);
  	}
  	_message->setPalette(colors, firstcolor, ncolors);
@@ -21002,7 +21092,7 @@ index 3665cd199..7116e27bc 100644
  	refreshHiddenMovementBackground();
  	_message->initText(_game->getMod()->getFont("FONT_BIG"), _game->getMod()->getFont("FONT_SMALL"), _game->getLanguage());
  	_message->setText(_game->getLanguage()->getString("STR_HIDDEN_MOVEMENT"), _game->getLanguage()->getString("STR_THINKING"));
-@@ -488,6 +602,7 @@ int getShadePulseForFrame(int shade, int frame)
+@@ -488,6 +608,7 @@ int getShadePulseForFrame(int shade, int frame)
   */
  void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Position currTileScreenPosition, bool topLayer, BattleUnit* movingUnit)
  {
@@ -21010,7 +21100,7 @@ index 3665cd199..7116e27bc 100644
  	const int tileFoorWidth = 32;
  	const int tileFoorHeight = 16;
  	const int tileHeight = 40;
-@@ -497,10 +612,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -497,10 +618,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  		return;
  	}
  	BattleUnit* bu = unitTile->getOverlappingUnit(_save, TUO_ALWAYS);
@@ -21038,7 +21128,7 @@ index 3665cd199..7116e27bc 100644
  	{
  		if (bu != unitTile->getUnit())
  		{
-@@ -726,6 +857,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -726,6 +863,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  	{
  		shade = std::min(+NIGHT_VISION_SHADE, shade);
  	}
@@ -21046,7 +21136,7 @@ index 3665cd199..7116e27bc 100644
  	unitSprite.draw(bu, part, tileScreenPosition.x + offsets.ScreenOffset.x, tileScreenPosition.y + offsets.ScreenOffset.y, shade, mask, _isAltPressed && !_isCtrlPressed);
  }
  
-@@ -758,8 +890,44 @@ void Map::drawTerrain(Surface *surface)
+@@ -758,8 +896,44 @@ void Map::drawTerrain(Surface *surface)
  
  	NumberText *_numWaypid = 0;
  
@@ -21092,7 +21182,7 @@ index 3665cd199..7116e27bc 100644
  	{
  		int part = _projectile->getItem() ? 0 : BULLET_SPRITES-1;
  		for (int i = 0; i <= part; ++i)
-@@ -790,10 +958,16 @@ void Map::drawTerrain(Surface *surface)
+@@ -790,10 +964,16 @@ void Map::drawTerrain(Surface *surface)
  
  		if (_projectileInFOV && _followProjectile)
  		{
@@ -21111,7 +21201,7 @@ index 3665cd199..7116e27bc 100644
  				if (_projectileInFOV)
  				{
  					_camera->setMapOffset(newCam);
-@@ -805,24 +979,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -805,24 +985,24 @@ void Map::drawTerrain(Surface *surface)
  				if (_launch)
  				{
  					_launch = false;
@@ -21142,7 +21232,7 @@ index 3665cd199..7116e27bc 100644
  				}
  			}
  			else
-@@ -831,24 +1005,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -831,24 +1011,24 @@ void Map::drawTerrain(Surface *surface)
  				do
  				{
  					enough = true;
@@ -21175,7 +21265,7 @@ index 3665cd199..7116e27bc 100644
  						enough = false;
  					}
  					_camera->convertVoxelToScreen(_projectile->getPosition(), &bulletPositionScreen);
-@@ -897,6 +1071,35 @@ void Map::drawTerrain(Surface *surface)
+@@ -897,6 +1077,35 @@ void Map::drawTerrain(Surface *surface)
  
  	surface->lock();
  	const Position cameraPos = _camera->getMapOffset();
@@ -21211,7 +21301,7 @@ index 3665cd199..7116e27bc 100644
  	for (int itZ = beginZ; itZ <= endZ; itZ++)
  	{
  		bool topLayer = itZ == endZ;
-@@ -913,6 +1116,26 @@ void Map::drawTerrain(Surface *surface)
+@@ -913,6 +1122,26 @@ void Map::drawTerrain(Surface *surface)
  				if (screenPosition.x > -_spriteWidth && screenPosition.x < surface->getWidth() + _spriteWidth &&
  					screenPosition.y > -_spriteHeight && screenPosition.y < surface->getHeight() + _spriteHeight )
  				{
@@ -21238,7 +21328,7 @@ index 3665cd199..7116e27bc 100644
  					bool isUnitMovingNearby = movingUnit && positionInRangeXY(movingUnitPosition, mapPosition, 2);
  
  					if (tile->isDiscovered(O_FLOOR))
-@@ -936,7 +1159,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -936,7 +1165,7 @@ void Map::drawTerrain(Surface *surface)
  					tileColor = tile->getMarkerColor();
  
  					// Draw floor
@@ -21247,7 +21337,7 @@ index 3665cd199..7116e27bc 100644
  					if (tmpSurface)
  					{
  						if (tile->getObstacle(O_FLOOR))
-@@ -948,7 +1171,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -948,7 +1177,7 @@ void Map::drawTerrain(Surface *surface)
  					auto* unit = tile->getUnit();
  
  					// Draw cursor back
@@ -21256,7 +21346,7 @@ index 3665cd199..7116e27bc 100644
  					{
  						if (_camera->getViewLevel() == itZ)
  						{
-@@ -977,6 +1200,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -977,6 +1206,8 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21265,7 +21355,7 @@ index 3665cd199..7116e27bc 100644
  					if (isUnitMovingNearby)
  					{
  						// special handling for a moving unit in background of tile.
-@@ -996,7 +1221,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -996,7 +1227,7 @@ void Map::drawTerrain(Surface *surface)
  					// Draw walls
  					{
  						// Draw west wall
@@ -21274,7 +21364,7 @@ index 3665cd199..7116e27bc 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_WESTWALL, tile);
-@@ -1006,7 +1231,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1006,7 +1237,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_WESTWALL), wallShade, false, _nvColor);
  						}
  						// Draw north wall
@@ -21283,7 +21373,7 @@ index 3665cd199..7116e27bc 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_NORTHWALL, tile);
-@@ -1016,7 +1241,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1016,7 +1247,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_NORTHWALL), wallShade, bool(tile->getSprite(O_WESTWALL)), _nvColor);
  						}
  						// Draw object
@@ -21292,7 +21382,7 @@ index 3665cd199..7116e27bc 100644
  						if (tmpSurface)
  						{
  							if (tile->isBackTileObject(O_OBJECT))
-@@ -1028,7 +1253,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1028,7 +1259,8 @@ void Map::drawTerrain(Surface *surface)
  							}
  						}
  						// draw an item on top of the floor (if any)
@@ -21302,7 +21392,7 @@ index 3665cd199..7116e27bc 100644
  						if (item)
  						{
  							itemSprite.draw(item,
-@@ -1074,8 +1300,56 @@ void Map::drawTerrain(Surface *surface)
+@@ -1074,8 +1306,56 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21360,7 +21450,7 @@ index 3665cd199..7116e27bc 100644
  					{
  						tmpSurface = nullptr;
  						BattleItem* item = _projectile->getItem();
-@@ -1122,52 +1396,20 @@ void Map::drawTerrain(Surface *surface)
+@@ -1122,52 +1402,20 @@ void Map::drawTerrain(Surface *surface)
  							// draw bullet on the correct tile
  							if (itX >= bulletLowX && itX <= bulletHighX && itY >= bulletLowY && itY <= bulletHighY)
  							{
@@ -21424,7 +21514,7 @@ index 3665cd199..7116e27bc 100644
  
  					//draw particle clouds
  					int pixelMaskArray[] = { 0, 2, 1, 3 };
-@@ -1177,6 +1419,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1177,6 +1425,7 @@ void Map::drawTerrain(Surface *surface)
  					const Uint8* const transparetPtr = _transparencies->data();
  
  					//draw particle clouds behind solder
@@ -21432,7 +21522,7 @@ index 3665cd199..7116e27bc 100644
  					for (const Particle& p : getVaporParticle(tile, 0))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1198,6 +1441,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1198,6 +1447,7 @@ void Map::drawTerrain(Surface *surface)
  						);
  					}
  
@@ -21440,7 +21530,7 @@ index 3665cd199..7116e27bc 100644
  					unit = tile->getUnit();
  					// Draw soldier from this tile, below or above
  					drawUnit(unitSprite, tile, tile, screenPosition, topLayer, isUnitMovingNearby ? movingUnit : nullptr);
-@@ -1221,7 +1465,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1221,7 +1471,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw smoke/fire
@@ -21449,7 +21539,7 @@ index 3665cd199..7116e27bc 100644
  					{
  						frameNumber = 0;
  						int shade = 0;
-@@ -1263,6 +1507,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1263,6 +1513,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					//draw particle clouds on front of solder
@@ -21457,7 +21547,7 @@ index 3665cd199..7116e27bc 100644
  					for (const Particle& p : getVaporParticle(tile, topLayer ? 3 : 1))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1285,7 +1530,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1285,7 +1536,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw Path Preview
@@ -21466,7 +21556,7 @@ index 3665cd199..7116e27bc 100644
  					{
  						if (itZ > 0 && tile->hasNoFloor(_save))
  						{
-@@ -1302,9 +1547,10 @@ void Map::drawTerrain(Surface *surface)
+@@ -1302,9 +1553,10 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21478,7 +21568,7 @@ index 3665cd199..7116e27bc 100644
  						if (tmpSurface)
  						{
  							if (!tile->isBackTileObject(O_OBJECT))
-@@ -1317,6 +1563,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1317,6 +1569,7 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  					// Draw cursor front
@@ -21486,7 +21576,7 @@ index 3665cd199..7116e27bc 100644
  					if (_cursorType != CT_NONE && _selectorX > itX - _cursorSize && _selectorY > itY - _cursorSize && _selectorX < itX+1 && _selectorY < itY+1 && !_save->getBattleState()->getMouseOverIcons())
  					{
  						if (_camera->getViewLevel() == itZ)
-@@ -1336,7 +1583,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1336,7 +1589,7 @@ void Map::drawTerrain(Surface *surface)
  									frameNumber = 6; // red static crosshairs
  							}
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -21495,7 +21585,7 @@ index 3665cd199..7116e27bc 100644
  
  							// UFO extender accuracy: display adjusted accuracy value on crosshair in real-time.
  							if (_cursorType >= CT_AIM && _showInfoOnCursor && (_cursorType != CT_THROW || !Options::oxceDisableInfoOnThrowCursor))
-@@ -1535,7 +1782,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1535,7 +1788,7 @@ void Map::drawTerrain(Surface *surface)
  						{
  							frameNumber = 5; // blue box
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -21504,7 +21594,7 @@ index 3665cd199..7116e27bc 100644
  						}
  						if (!_isAltPressed && _cursorType > CT_AIM && _camera->getViewLevel() == itZ)
  						{
-@@ -1558,7 +1805,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1558,7 +1811,7 @@ void Map::drawTerrain(Surface *surface)
  							{
  								int frame[6] = { 0, 0, 0, 11, 13, 15 };
  								tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frame[_cursorType] + (_animFrame / 4) % 2);
@@ -21513,7 +21603,7 @@ index 3665cd199..7116e27bc 100644
  							}
  						}
  					}
-@@ -1570,7 +1817,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1570,7 +1823,7 @@ void Map::drawTerrain(Surface *surface)
  
  					for (const auto& waypoint : _waypoints)
  					{
@@ -21522,7 +21612,7 @@ index 3665cd199..7116e27bc 100644
  						{
  							if (waypXOff == 2 && waypYOff == 2)
  							{
-@@ -1598,7 +1845,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1598,7 +1851,8 @@ void Map::drawTerrain(Surface *surface)
  			}
  		}
  	}
@@ -21532,7 +21622,7 @@ index 3665cd199..7116e27bc 100644
  	{
  		if (_numWaypid)
  		{
-@@ -1695,6 +1943,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1695,6 +1949,7 @@ void Map::drawTerrain(Surface *surface)
  	}
  
  	auto* selectedUnit = _save->getSelectedUnit();
@@ -21540,7 +21630,7 @@ index 3665cd199..7116e27bc 100644
  	if (selectedUnit && (_save->getSide() == FACTION_PLAYER || _save->getDebugMode()) && selectedUnit->getPosition().z <= _camera->getViewLevel())
  	{
  		_camera->convertMapToScreen(selectedUnit->getPosition(), &screenPosition);
-@@ -1709,9 +1958,12 @@ void Map::drawTerrain(Surface *surface)
+@@ -1709,9 +1964,12 @@ void Map::drawTerrain(Surface *surface)
  		{
  			offset.y -= 2;
  		}
@@ -21555,7 +21645,7 @@ index 3665cd199..7116e27bc 100644
  		}
  	}
  
-@@ -1807,7 +2059,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1807,7 +2065,7 @@ void Map::drawTerrain(Surface *surface)
  			}
  			_flashScreen = false;
  		}
@@ -21564,7 +21654,7 @@ index 3665cd199..7116e27bc 100644
  		{
  			for (const auto* explosion : _explosions)
  			{
-@@ -1834,6 +2086,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1834,6 +2092,8 @@ void Map::drawTerrain(Surface *surface)
  		}
  	}
  
@@ -21573,7 +21663,7 @@ index 3665cd199..7116e27bc 100644
  	surface->unlock();
  }
  
-@@ -2022,6 +2276,7 @@ void Map::mouseOver(Action *action, State *state)
+@@ -2022,6 +2282,7 @@ void Map::mouseOver(Action *action, State *state)
  void Map::setSelectorPosition(int mx, int my)
  {
  	int oldX = _selectorX, oldY = _selectorY;
@@ -21581,7 +21671,7 @@ index 3665cd199..7116e27bc 100644
  
  	_camera->convertScreenToMap(mx, my + _spriteHeight/4, &_selectorX, &_selectorY);
  
-@@ -2330,12 +2585,88 @@ CursorType Map::getCursorType() const
+@@ -2330,12 +2591,88 @@ CursorType Map::getCursorType() const
  void Map::setProjectile(Projectile *projectile)
  {
  	_projectile = projectile;
@@ -21670,7 +21760,7 @@ index 3665cd199..7116e27bc 100644
  /**
   * Gets the current projectile sprite on the map.
   * @return Projectile or 0 if there is no projectile sprite on the map.
-@@ -2432,7 +2763,7 @@ void Map::scrollKey()
+@@ -2432,7 +2769,7 @@ void Map::scrollKey()
   */
  void Map::fadeShade()
  {
@@ -21679,7 +21769,7 @@ index 3665cd199..7116e27bc 100644
  	if ((_nightVisionOn && !hold) || (!_nightVisionOn && hold))
  	{
  		_nvColor = Options::oxceNightVisionColor;
-@@ -2463,6 +2794,18 @@ void Map::fadeShade()
+@@ -2463,6 +2800,18 @@ void Map::fadeShade()
  	}
  }
  
@@ -21698,7 +21788,7 @@ index 3665cd199..7116e27bc 100644
  /**
   * Gets a list of waypoints on the map.
   * @return A list of waypoints.
-@@ -2555,6 +2898,10 @@ int Map::getIconWidth() const
+@@ -2555,6 +2904,10 @@ int Map::getIconWidth() const
   */
  int Map::getSoundAngle(const Position& pos) const
  {
@@ -21710,7 +21800,7 @@ index 3665cd199..7116e27bc 100644
  	Position relativePosition;
  
 diff --git a/src/Battlescape/Map.h b/src/Battlescape/Map.h
-index 0fdf2ca16..546abae0e 100644
+index 0fdf2ca16..786c827ee 100644
 --- a/src/Battlescape/Map.h
 +++ b/src/Battlescape/Map.h
 @@ -24,6 +24,7 @@
@@ -21741,7 +21831,7 @@ index 0fdf2ca16..546abae0e 100644
  struct UnitWalkingOffset
  {
  	Position ScreenOffset;
-@@ -60,17 +67,37 @@ struct UnitWalkingOffset
+@@ -60,17 +67,38 @@ struct UnitWalkingOffset
  class Map : public InteractiveSurface
  {
  private:
@@ -21757,6 +21847,7 @@ index 0fdf2ca16..546abae0e 100644
 +	// (OpenXcom3D: the hidden movement screen eased in and out, see draw)
 +	Uint32 _seenUntil = 0, _hiddenShareTick = 0;
 +	const BattleUnit *_seenActor = nullptr;
++	Position _seenCamera; // (OpenXcom3D: where the camera was when it was last seen, its level in z; see draw)
 +	double _hiddenShare = -1.0;
 +	bool _mapKept = false, _hiddenVeilShown = false;
 +	Surface *_hiddenVeil = nullptr;
@@ -21779,7 +21870,7 @@ index 0fdf2ca16..546abae0e 100644
  	Game *_game;
  	SavedBattleGame *_save;
  	bool _isTFTD;
-@@ -88,6 +115,15 @@ private:
+@@ -88,6 +116,15 @@ private:
  	int _cacheHasLOS; // -1 = unknown, 0 = no LOS, 1 = has LOS
  	int _animFrame;
  	Projectile *_projectile;
@@ -21795,7 +21886,7 @@ index 0fdf2ca16..546abae0e 100644
  	bool _followProjectile;
  	bool _projectileInFOV;
  	std::list<Explosion *> _explosions;
-@@ -155,10 +191,33 @@ public:
+@@ -155,10 +192,33 @@ public:
  	void setProjectile(Projectile *projectile);
  	/// Gets projectile.
  	Projectile *getProjectile() const;
@@ -21829,7 +21920,7 @@ index 0fdf2ca16..546abae0e 100644
  	/// Gets alt pressed flag.
  	bool isAltPressed() const { return _isAltPressed; }
  	/// Gets ctrl pressed flag.
-@@ -198,6 +257,11 @@ public:
+@@ -198,6 +258,11 @@ public:
  	int getIconWidth() const;
  	/// Convert a map position to a sound angle.
  	int getSoundAngle(const Position& pos) const;
@@ -21841,7 +21932,7 @@ index 0fdf2ca16..546abae0e 100644
  	/// Reset the camera smoothing bool.
  	void resetCameraSmoothing();
  	/// Set whether the screen should "flash" or not.
-@@ -206,11 +270,52 @@ public:
+@@ -206,11 +271,52 @@ public:
  	bool getBlastFlash() const;
  	/// Modify shade for fading
  	int reShade(Tile *tile) const;
@@ -25011,7 +25102,7 @@ index 2ce728703..855c63ca2 100644
  			*(_ref.k) = SDLK_UNKNOWN;
  		}
 diff --git a/src/Engine/Options.cpp b/src/Engine/Options.cpp
-index 480f22791..33fb51351 100644
+index 480f22791..8e714fb83 100644
 --- a/src/Engine/Options.cpp
 +++ b/src/Engine/Options.cpp
 @@ -18,6 +18,7 @@
@@ -25022,6 +25113,15 @@ index 480f22791..33fb51351 100644
  #include "../version.h"
  #include "../md5.h"
  #include <SDL.h>
+@@ -322,7 +323,7 @@ void createControlsOXC()
+ 	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleLevelUp", &keyBattleLevelUp, SDLK_PAGEUP, "STR_VIEW_LEVEL_ABOVE", "STR_BATTLESCAPE"));
+ 	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleLevelDown", &keyBattleLevelDown, SDLK_PAGEDOWN, "STR_VIEW_LEVEL_BELOW", "STR_BATTLESCAPE"));
+ 	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleCenterUnit", &keyBattleCenterUnit, SDLK_HOME, "STR_CENTER_SELECTED_UNIT", "STR_BATTLESCAPE"));
+-	_info.push_back(OptionInfo(OPTION_OXC, "keyBattlePrevUnit", &keyBattlePrevUnit, SDLK_UNKNOWN, "STR_PREVIOUS_UNIT", "STR_BATTLESCAPE")); // different default in OXCE
++	_info.push_back(OptionInfo(OPTION_OXC, "keyBattlePrevUnit", &keyBattlePrevUnit, SDLK_BACKQUOTE, "STR_PREVIOUS_UNIT", "STR_BATTLESCAPE")); // different default in OXCE (OpenXcom3D: ~, next to Tab, a player's ask, GitHub issue #299)
+ 	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleNextUnit", &keyBattleNextUnit, SDLK_TAB, "STR_NEXT_UNIT", "STR_BATTLESCAPE"));
+ 	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleDeselectUnit", &keyBattleDeselectUnit, SDLK_BACKSLASH, "STR_DESELECT_UNIT", "STR_BATTLESCAPE"));
+ 	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleUseLeftHand", &keyBattleUseLeftHand, SDLK_q, "STR_USE_LEFT_HAND", "STR_BATTLESCAPE"));
 @@ -365,6 +366,7 @@ void createOptionsOXCE()
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceModValidationLevel", &oxceModValidationLevel, (int)LOG_WARNING));
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceRawScreenShots", &oxceRawScreenShots, false));
@@ -25050,7 +25150,7 @@ index 480f22791..33fb51351 100644
  		{
  			// it doesn't matter what order the masters are in since
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
-index a08796ced..b90c39193 100644
+index a08796ced..4d8ce39de 100644
 --- a/src/Engine/Options.inc.h
 +++ b/src/Engine/Options.inc.h
 @@ -118,6 +118,7 @@ OPT int oxceCrashedOrLanded;
@@ -25067,7 +25167,7 @@ index a08796ced..b90c39193 100644
  OPT int battleAlienSpeedOrig;
 +
 +// OpenXcom3D first-person mode (only shown when the OpenXcom3D mod is active)
-+OPT bool fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble;
++OPT bool fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble, fpsBurstSoundFreeze;
 +OPT int fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight;
 +OPT std::string fpsCustomPreset, fpsCustomGraphics;
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
@@ -25214,7 +25314,7 @@ index e11f89dde..5658639bc 100644
  		}
  		else if (size_a < size_b)
 diff --git a/src/Engine/Sound.cpp b/src/Engine/Sound.cpp
-index e2d38c7df..435dcb233 100644
+index e2d38c7df..8e340a5a7 100644
 --- a/src/Engine/Sound.cpp
 +++ b/src/Engine/Sound.cpp
 @@ -17,6 +17,8 @@
@@ -25226,10 +25326,13 @@ index e2d38c7df..435dcb233 100644
  #include "Options.h"
  #include "Logger.h"
  #include "Unicode.h"
-@@ -73,11 +75,35 @@ void Sound::load(SDL_RWops *rw) {
+@@ -72,12 +74,37 @@ void Sound::load(SDL_RWops *rw) {
+ /**
   * Plays the contained sound effect.
   * @param channel Use specified channel, -1 to use any channel
++ * @return The channel it plays on, -1 if none (OpenXcom3D: for the setting "Burst sound freeze", see BattlescapeGame::playSound).
   */
+-void Sound::play(int channel, int angle, int distance) const
 +/**
 + * Packs a distance into a stereo angle: angles stay below DistanceStep (the map's own ones are
 + * 280..440), so a multiple of it can carry the distance through code that passes only an angle.
@@ -25241,7 +25344,7 @@ index e2d38c7df..435dcb233 100644
 +	return ((angle % 360) + 360) % 360 + DistanceStep * (1 + std::clamp(distance, 0, 255));
 +}
 +
- void Sound::play(int channel, int angle, int distance) const
++int Sound::play(int channel, int angle, int distance) const
   {
 +	const bool trace = std::getenv("OXC3D_COMBAT_TRACE") != nullptr;
 +	if (angle >= DistanceStep)
@@ -25262,25 +25365,32 @@ index e2d38c7df..435dcb233 100644
  		if (chan == -1)
  		{
  			Log(LOG_WARNING) << Mix_GetError();
-@@ -90,6 +116,10 @@ void Sound::play(int channel, int angle, int distance) const
+@@ -89,7 +116,13 @@ void Sound::play(int channel, int angle, int distance) const
+ 				Log(LOG_WARNING) << Mix_GetError();
  			}
  		}
- 	}
++		return chan;
++	}
 +	else if (trace)
 +	{
 +		Log(LOG_INFO) << "OpenXcom3D combat: sound skipped muted=" << Options::mute << " sample=" << (_sound != nullptr);
-+	}
+ 	}
++	return -1;
  }
  
  /**
 diff --git a/src/Engine/Sound.h b/src/Engine/Sound.h
-index 57d80d5af..b64d9dabb 100644
+index 57d80d5af..b76130783 100644
 --- a/src/Engine/Sound.h
 +++ b/src/Engine/Sound.h
-@@ -61,6 +61,11 @@ public:
+@@ -59,8 +59,13 @@ public:
+ 	void load(const std::string &filename);
+ 	/// Loads sound from SDL_RWops
  	void load(SDL_RWops *rw);
- 	/// Plays the sound.
- 	void play(int channel = -1, int angle = 0, int distance = 0) const;
+-	/// Plays the sound.
+-	void play(int channel = -1, int angle = 0, int distance = 0) const;
++	/// Plays the sound; returns the channel it plays on (-1: none).
++	int play(int channel = -1, int angle = 0, int distance = 0) const;
 +	/// Packs a distance (0 near .. 255 far) into a stereo angle, for callers that pass only an
 +	/// angle (Map::getSoundAngle with the first-person view as the listener); play() unpacks it.
 +	static int packDistance(int angle, int distance);
@@ -26443,10 +26553,10 @@ index 000000000..bff3b6898
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..42aa2076f
+index 000000000..82116c50e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,2795 @@
+@@ -0,0 +1,2868 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -26970,6 +27080,31 @@ index 000000000..42aa2076f
 +		}
 +		Options::fpsKeyDefaults = 3;
 +	}
++	// A player's default keys (GitHub issue #299, the owner's word): the 3D HUD on ] (P had it), en passant on P (~ had it),
++	// the previous soldier on ~ (next to Tab, the next soldier's: "for effortless swapping"), and the emergency climb on
++	// the comma, which the snap turns lose (the owner: "Comma climbs, snap turns unbound"; the period with it). Once, for
++	// a profile from before: a key still at its old default goes to its new one where no other control in a battle has that
++	// key (the 3D view's, the battlescape's and the game's general ones: P is the Geoscape's and the bases' too).
++	if (Options::fpsKeyDefaults < 4)
++	{
++		const auto taken = [](SDLKey key) {
++			for (const OptionInfo &option : Options::getOptionInfo())
++			{
++				const bool inBattle = option.owner() == OPTION_OTHER || option.category() == "STR_BATTLESCAPE" || option.category() == "STR_GENERAL";
++				if (option.type() == OPTION_KEY && inBattle && *option.asKey() == key) return true;
++			}
++			return false;
++		};
++		const struct { SDLKey *key; SDLKey was, now; } moves[] = { { &Options::keyFpsTurnLeft, SDLK_COMMA, SDLK_UNKNOWN },
++			{ &Options::keyFpsTurnRight, SDLK_PERIOD, SDLK_UNKNOWN }, { &Options::keyFpsHideHud, SDLK_p, SDLK_RIGHTBRACKET },
++			{ &Options::keyFpsEnPassant, SDLK_BACKQUOTE, SDLK_p }, { &Options::keyBattlePrevUnit, SDLK_UNKNOWN, SDLK_BACKQUOTE },
++			{ &Options::keyFpsEmergencyClimb, SDLK_UNKNOWN, SDLK_COMMA } };
++		for (const auto &move : moves)
++		{
++			if (*move.key == move.was && (move.now == SDLK_UNKNOWN || !taken(move.now))) *move.key = move.now;
++		}
++		Options::fpsKeyDefaults = 4;
++	}
 +	// (both on one key, by the player's hand: it is the switch's, in the 3D view too)
 +	if (Options::keyBattleFirstPerson2 != SDLK_UNKNOWN && Options::keyBattleFirstPerson2 == Options::keyFpsModeAuto)
 +	{
@@ -27236,8 +27371,10 @@ index 000000000..42aa2076f
 +{
 +
 +/// Which tables of presets these are (see gameplaySwitches, settlePresets): 1 since the owner's rulings on GitHub
-+/// issue #193; 2 since "See-through corpses" is off in every preset (the owner: "should be off by default everywhere").
-+constexpr int PresetTables = 2;
++/// issue #193; 2 since "See-through corpses" is off in every preset (the owner: "should be off by default everywhere");
++/// 3 since a player's list of defaults on GitHub issue #299, all four parts on the owner's word (see gameplaySwitches,
++/// and "Graphics detail"'s Render scale, graphicsSwitches).
++constexpr int PresetTables = 3;
 +
 +/// A preset's value for a setting it leaves as it is (the player's, or what another group of presets has made it).
 +constexpr int Kept = -9999;
@@ -27258,7 +27395,8 @@ index 000000000..42aa2076f
 +	std::vector<int> values;
 +	std::vector<int> before = {};   // (in tables 0, where they weren't as in tables 1)
 +	bool onChoice = false;
-+	std::vector<int> inTables1 = {}; // (in tables 1, where they weren't as now)
++	std::vector<int> inTables1 = {}; // (in tables 1, where they weren't as in tables 2)
++	std::vector<int> inTables2 = {}; // (in tables 2, where they weren't as now; Kept for one not listed then)
 +};
 +
 +/**
@@ -27267,6 +27405,7 @@ index 000000000..42aa2076f
 +int presetValueIn(const PresetSwitch &presetSwitch, int preset, int tables)
 +{
 +	int value = presetSwitch.values[preset];
++	if (tables < 3 && !presetSwitch.inTables2.empty()) value = presetSwitch.inTables2[preset];
 +	if (tables < 2 && !presetSwitch.inTables1.empty()) value = presetSwitch.inTables1[preset];
 +	if (tables < 1 && !presetSwitch.before.empty()) value = presetSwitch.before[preset];
 +	return value;
@@ -27286,6 +27425,7 @@ index 000000000..42aa2076f
 +};
 +
 +// Thanks mumble for your dedication and work.
++// Thanks Spinx42 for extensive play-testing!
 +/**
 + * The settings the gameplay presets set (setting "Gameplay", the first page of the 3D VIEW tab;
 + * after GitHub issue #168, each keeping what the one before it set unless it says otherwise),
@@ -27323,13 +27463,21 @@ index 000000000..42aa2076f
 + * no part of what makes XMbl, so a player on Low, or with a size of their own, is on XMbl
 + * all the same. The same way XMbl, when it is chosen, makes the flashlight the far light (a
 + * player, GitHub issue #245: "make far light preference for XMBL"): a profile on XMbl keeps
-+ * the flashlight it has.
++ * the flashlight it has; and, the same way, Render scale 50% (GitHub issue #299).
++ * A player's list of defaults (GitHub issue #299), all of it on the owner's word (tables 3): the
++ * see-through row on All, crops and corpses, in every preset but FAITHFUL; from TACTICUS on the
++ * blast radius as a bubble, damage numbers with the overkill, the detailed hit log and the
++ * tactical map in both views; 3DIso's flight Quick in every preset but FullQoL's Smooth ("cool
++ * looking, not as slow"); and XMbl turns on 3DIso, its weather, voxel units, obliteration in UFO
++ * and TFTD and in every mod, and blood trails. A preset that says nothing of them (Kept) leaves
++ * them as the player has them.
 + * @return The settings.
 + */
 +const std::vector<PresetSwitch> &gameplaySwitches()
 +{
 +	using namespace Options;
 +	const int plain = DefaultViewDistance;
++	const std::vector<int> newInTables3 = { Kept, Kept, Kept, Kept, Kept, Kept }; // (a setting first listed in tables 3)
 +	static const std::vector<PresetSwitch> switches = {
 +		//                                                  FAITHFUL  Ext+  TACT  XMbl  QoL   FPS
 +		{ "fpsFaithfulTargeting", &fpsFaithfulTargeting, nullptr, { 1,    1,    1,    1,    1,    0 } },
@@ -27360,13 +27508,13 @@ index 000000000..42aa2076f
 +		{ "fpsHitboxes",          nullptr, &fpsHitboxes,          { 3,    2,    1,    1,    1,    1 } },
 +		{ "fpsAccuracyLine",      &fpsAccuracyLine,      nullptr, { 0,    0,    1,    1,    1,    1 } },
 +		{ "fpsRangefinder",       nullptr, &fpsRangefinder,       { 0,    0,    1,    1,    1,    1 } },
-+		{ "fpsDamageNumbers",     &fpsDamageNumbers,     nullptr, { 0,    0,    0,    1,    1,    1 } },
++		{ "fpsDamageNumbers",     &fpsDamageNumbers,     nullptr, { 0,    0,    1,    1,    1,    1 }, {}, false, {}, { 0, 0, 0, 1, 1, 1 } },
 +		{ "fpsCrosshairDamage",   &fpsCrosshairDamage,   nullptr, { 0,    0,    0,    1,    1,    1 } },
 +		{ "fpsGlowingOutlines",   &fpsGlowingOutlines,   nullptr, { 0,    0,    0,    1,    1,    1 } },
 +		{ "fpsDownedIcons",       nullptr, &fpsDownedIcons,       { 1,    2,    2,    2,    2,    2 }, { 1, 1, 1, 1, 2, 2 } },
 +		{ "fpsWallPaint",         nullptr, &fpsWallPaint,         { 2,    2,    2,    2,    2,    2 }, { 1, 1, 1, 1, 2, 2 } },
 +		{ "fpsSeeThroughCrops",   &fpsSeeThroughCrops,   nullptr, { 0,    1,    1,    1,    1,    1 } },
-+		{ "fpsSeeThroughCorpses", &fpsSeeThroughCorpses, nullptr, { 0,    0,    0,    0,    0,    0 }, {}, false, { 0, 1, 1, 1, 1, 1 } },
++		{ "fpsSeeThroughCorpses", &fpsSeeThroughCorpses, nullptr, { 0,    1,    1,    1,    1,    1 }, {}, false, { 0, 1, 1, 1, 1, 1 }, { 0, 0, 0, 0, 0, 0 } },
 +		{ "fpsUnseenTerrain",     nullptr, &fpsUnseenTerrain,     { 0,    0,    2,    2,    2,    2 } },
 +		{ "fpsSmoothLighting",    &fpsSmoothLighting,    nullptr, { Kept, Kept, Kept, 1,    1,    1 }, { Kept, Kept, Kept, Kept, Kept, Kept } },
 +		{ "fpsPixelSize",         nullptr, &fpsPixelSize,         { Kept, Kept, Kept, 1,    Kept, Kept }, { Kept, Kept, Kept, Kept, Kept, Kept }, true },
@@ -27380,6 +27528,21 @@ index 000000000..42aa2076f
 +		{ "fpsUfoLights",         &fpsUfoLights,         nullptr, { 0,    0,    0,    0,    1,    1 } },
 +		{ "fpsHitSounds",         &fpsHitSounds,         nullptr, { 0,    0,    1,    0,    1,    1 } },
 +		{ "fpsCombatMusic",       &fpsCombatMusic,       nullptr, { 0,    0,    0,    0,    1,    1 } },
++		// (tables 3, GitHub issue #299: not listed before)
++		{ "fpsRenderScale",       nullptr, &fpsRenderScale,       { Kept, Kept, Kept, 50,   Kept, Kept }, {}, true, {}, newInTables3 },
++		{ "fpsBlastRadius",       &fpsBlastRadius,       nullptr, { Kept, Kept, 1,    1,    1,    1 }, {}, false, {}, newInTables3 },
++		{ "fpsBlastBubble",       &fpsBlastBubble,       nullptr, { Kept, Kept, 1,    1,    1,    1 }, {}, false, {}, newInTables3 },
++		{ "fpsDamageOverkill",    &fpsDamageOverkill,    nullptr, { Kept, Kept, 1,    1,    1,    1 }, {}, false, {}, newInTables3 },
++		{ "fpsHitLogDetail",      &fpsHitLogDetail,      nullptr, { Kept, Kept, 1,    1,    1,    1 }, {}, false, {}, newInTables3 },
++		{ "fpsTacticalMap",       &fpsTacticalMap,       nullptr, { Kept, Kept, 1,    1,    1,    1 }, {}, false, {}, newInTables3 },
++		{ "fpsTacticalMapIso",    &fpsTacticalMapIso,    nullptr, { Kept, Kept, 1,    1,    1,    1 }, {}, false, {}, newInTables3 },
++		{ "fpsIsoFlight",         nullptr, &fpsIsoFlight,         { 1,    1,    1,    1,    2,    1 }, {}, false, {}, newInTables3 },
++		{ "fpsIso",               &fpsIso,               nullptr, { Kept, Kept, Kept, 1,    Kept, Kept }, {}, false, {}, newInTables3 },
++		{ "fpsIsoWeather",        &fpsIsoWeather,        nullptr, { Kept, Kept, Kept, 1,    Kept, Kept }, {}, false, {}, newInTables3 },
++		{ "fpsVoxelUnits",        &fpsVoxelUnits,        nullptr, { Kept, Kept, Kept, 1,    Kept, Kept }, {}, false, {}, newInTables3 },
++		{ "fpsObliterationClassic", &fpsObliterationClassic, nullptr, { Kept, Kept, Kept, 1,  Kept, Kept }, {}, false, {}, newInTables3 },
++		{ "fpsObliterationAllMods", &fpsObliterationAllMods, nullptr, { Kept, Kept, Kept, 1,  Kept, Kept }, {}, false, {}, newInTables3 },
++		{ "fpsBloodTrails",       &fpsBloodTrails,       nullptr, { Kept, Kept, Kept, 1,    Kept, Kept }, {}, false, {}, newInTables3 },
 +	};
 +	return switches;
 +}
@@ -27393,7 +27556,9 @@ index 000000000..42aa2076f
 + * CPU's Medium picture drawn fast, Medium the display's own resolution with "Render scale" on
 + * Auto (as fine as the frame rate allows), High that with full colour, smooth light, soft
 + * shadows, ambient occlusion and the lights' effects. Supersampling and Surface relief are Off
-+ * at every level.
++ * at every level. Render scale on the card (a player, GitHub issue #299: "i honestly don't even notice a damn difference
++ * between this and 100, and its just more efficient"; the owner's word, tables 3): 50% at Low, 67% at Medium, 100% at
++ * High; Medium and High had Auto before.
 + * @return The settings, for the renderer chosen now.
 + */
 +const std::vector<PresetSwitch> &graphicsSwitches()
@@ -27420,7 +27585,7 @@ index 000000000..42aa2076f
 +		//                                                       Low   Med   High
 +		{ "fpsViewResolution",  nullptr, &fpsViewResolution,   { 0,    2,    2 } },
 +		{ "fpsPixelSize",       nullptr, &fpsPixelSize,        { 1,    1,    1 } },
-+		{ "fpsRenderScale",     nullptr, &fpsRenderScale,      { 100,  0,    0 } },
++		{ "fpsRenderScale",     nullptr, &fpsRenderScale,      { 50,   67,   100 }, {}, false, {}, { 100, 0, 0 } },
 +		{ "fpsShadows",         &fpsShadows,         nullptr,  { 1,    1,    1 } },
 +		{ "fpsSupersampling",   nullptr, &fpsSupersampling,    { 0,    0,    0 } },
 +		{ "fpsSoftShadows",     &fpsSoftShadows,     nullptr,  { 0,    0,    1 } },
@@ -27667,31 +27832,35 @@ index 000000000..42aa2076f
 +{
 +	if (Options::fpsPresetTables < PresetTables)
 +	{
-+		const Presets &gameplay = presetsOf(PRESET_GAMEPLAY);
-+		for (int preset = 0; preset < gameplay.count; ++preset)
++		// (both groups: "Graphics detail" changed in tables 3 too, its Render scale on the card)
++		for (PresetGroup group : { PRESET_GAMEPLAY, PRESET_GRAPHICS })
 +		{
-+			bool all = true, changes = false;
-+			for (const PresetSwitch &presetSwitch : gameplay.switches())
++			const Presets &presets = presetsOf(group);
++			for (int preset = 0; preset < presets.count; ++preset)
 +			{
-+				// (a setting only set on a choice is no part of a preset; one not listed before, or left as it is, isn't asked;
-+				// nor one the tab no longer lists at a fixed value: fixHiddenSettings gave it its value already, Wall paint's
-+				// All rooms, which no old preset had)
-+				HiddenAs hidden;
-+				if (presetSwitch.onChoice || (hiddenAs(presetSwitch.id, hidden) && hidden == HIDDEN_FIXED)) continue;
-+				const int now = presetSwitch.values[preset], was = presetValueIn(presetSwitch, preset, Options::fpsPresetTables);
-+				if (was != Kept) all = all && switchValue(presetSwitch) == was;
-+				changes = changes || (now != Kept && now != was);
-+			}
-+			if (!all) continue;
-+			if (changes)
-+			{
-+				for (const PresetSwitch &presetSwitch : gameplay.switches())
++				bool all = true, changes = false;
++				for (const PresetSwitch &presetSwitch : presets.switches())
 +				{
-+					if (!presetSwitch.onChoice && presetSwitch.values[preset] != Kept) setSwitch(presetSwitch, presetSwitch.values[preset]);
++					// (a setting only set on a choice is no part of a preset; one not listed before, or left as it is, isn't asked;
++					// nor one the tab no longer lists at a fixed value: fixHiddenSettings gave it its value already, Wall paint's
++					// All rooms, which no old preset had)
++					HiddenAs hidden;
++					if (presetSwitch.onChoice || (hiddenAs(presetSwitch.id, hidden) && hidden == HIDDEN_FIXED)) continue;
++					const int now = presetSwitch.values[preset], was = presetValueIn(presetSwitch, preset, Options::fpsPresetTables);
++					if (was != Kept) all = all && switchValue(presetSwitch) == was;
++					changes = changes || (now != Kept && now != was);
 +				}
-+				Log(LOG_INFO) << "OpenXcom3D: the Gameplay preset " << preset << " as it is now (its settings were as it had them before)";
++				if (!all) continue;
++				if (changes)
++				{
++					for (const PresetSwitch &presetSwitch : presets.switches())
++					{
++						if (!presetSwitch.onChoice && presetSwitch.values[preset] != Kept) setSwitch(presetSwitch, presetSwitch.values[preset]);
++					}
++					Log(LOG_INFO) << "OpenXcom3D: the " << (group == PRESET_GRAPHICS ? "Graphics detail" : "Gameplay") << " preset " << preset << " as it is now (its settings were as it had them before)";
++				}
++				break;
 +			}
-+			break;
 +		}
 +		Options::fpsPresetTables = PresetTables;
 +	}
@@ -28039,6 +28208,11 @@ index 000000000..42aa2076f
 +	// sound. Namely rain and wind. The fire burning in front of you should also have a sound"),
 +	// made by the game (see FirstPersonAmbience): Off (0), Quiet (1, half as loud), On (2).
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsAmbientSounds", &fpsAmbientSounds, 2, "STR_FPS_AMBIENT_SOUNDS", category));
++	// The soldier looked through bursting (setting "Obliteration") freezes the sound as a hung computer does: the blow's sound
++	// plays its first tenth of a second, that over and over, then silence (a player, GitHub issue #291: "play maybe the
++	// first 100ms of it, before "freezing" audio ... before muting at 700ms ... Maybe have as setting under sounds though, for
++	// the sensory effected"; see FirstPersonMode::battleSoundPlayed). Off, it sounds as any other.
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsBurstSoundFreeze", &fpsBurstSoundFreeze, true, "STR_FPS_BURST_SOUND_FREEZE", category));
 +	// The smoke: the original games' own frames, see-through where the soldier sees through the
 +	// smoke and stacked where the sight runs out (1); soft clouds, solid where they block the
 +	// soldier's sight (2). (1.0's Solid, 0, is gone.) Unset (-1) until settled (see settleOptions)
@@ -28071,7 +28245,7 @@ index 000000000..42aa2076f
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoArt", &fpsIsoArt, 0, "STR_FPS_ISO_ART", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoResolution", &fpsIsoResolution, 0, "STR_FPS_ISO_RESOLUTION", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoEffects", &fpsIsoEffects, true, "STR_FPS_ISO_EFFECTS", category));
-+	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoFlight", &fpsIsoFlight, 2, "STR_FPS_ISO_FLIGHT", category)); // (0 off, 1 quick, 2 smooth)
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoFlight", &fpsIsoFlight, 1, "STR_FPS_ISO_FLIGHT", category)); // (0 off, 1 quick, 2 smooth; Quick since GitHub issue #299, see gameplaySwitches)
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoShotCamera", &fpsIsoShotCamera, false, "STR_FPS_ISO_SHOT_CAMERA", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoWeather", &fpsIsoWeather, false, "STR_FPS_ISO_WEATHER", category));
 +	// (3DIso's level changes and art switches gliding, or at once as on the map: a player, GitHub issue #281)
@@ -28136,7 +28310,7 @@ index 000000000..42aa2076f
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsSeeThroughCrops", &fpsSeeThroughCrops, true, "STR_FPS_SEE_THROUGH_CROPS", category));
 +	// A corpse or item pointed at, the game's line passing it to something behind: drawn faint, at
 +	// the ghost opacity (the game's shots pass through them). Off by default and in every preset (the owner).
-+	options.push_back(OptionInfo(OPTION_OTHER, "fpsSeeThroughCorpses", &fpsSeeThroughCorpses, false, "STR_FPS_SEE_THROUGH_CORPSES", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsSeeThroughCorpses", &fpsSeeThroughCorpses, true, "STR_FPS_SEE_THROUGH_CORPSES", category)); // (Extended+'s since GitHub issue #299, see gameplaySwitches)
 +	// The map's edge as small red dots on the floor, nothing beyond it, instead of the tape.
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsDiscreetEdge", &fpsDiscreetEdge, false, "STR_FPS_DISCREET_EDGE", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsRenderer", &fpsRenderer, 0, "STR_FPS_RENDERER", category));
@@ -28344,7 +28518,7 @@ index 000000000..42aa2076f
 +	options.push_back(keyOption(OPTION_OTHER, "keyBattleFirstPerson2", &keyBattleFirstPerson2, SDLK_v, "STR_FPS_KEY_TOGGLE_VIEW_2", category));
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsMouseMode", &keyFpsMouseMode, SDLK_c, "STR_FPS_KEY_MOUSE_MODE", category));
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsClassicHud", &keyFpsClassicHud, SDLK_h, "STR_FPS_KEY_CLASSIC_HUD", category));
-+	options.push_back(keyOption(OPTION_OTHER, "keyFpsHideHud", &keyFpsHideHud, SDLK_p, "STR_FPS_KEY_HIDE_HUD", category));
++	options.push_back(keyOption(OPTION_OTHER, "keyFpsHideHud", &keyFpsHideHud, SDLK_RIGHTBRACKET, "STR_FPS_KEY_HIDE_HUD", category)); // (P before GitHub issue #299)
 +	// Walking and strafing (W, A, S, D).
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsForward", &keyFpsForward, SDLK_w, "STR_FPS_KEY_FORWARD", category));
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsBack", &keyFpsBack, SDLK_s, "STR_FPS_KEY_BACK", category));
@@ -28361,7 +28535,7 @@ index 000000000..42aa2076f
 +	// Doom's own "always run" key; it walks on past enemies coming into sight too) and en passant
 +	// (walking on past them, as Shift does on the map; the key left of 1, as Shift is the lean key).
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsSprint", &keyFpsSprint, SDLK_CAPSLOCK, "STR_FPS_KEY_SPRINT", category));
-+	options.push_back(keyOption(OPTION_OTHER, "keyFpsEnPassant", &keyFpsEnPassant, SDLK_BACKQUOTE, "STR_FPS_KEY_EN_PASSANT", category));
++	options.push_back(keyOption(OPTION_OTHER, "keyFpsEnPassant", &keyFpsEnPassant, SDLK_p, "STR_FPS_KEY_EN_PASSANT", category)); // (~ before GitHub issue #299)
 +	// Fire modes (the next one, or snap, aimed and auto directly) and switching hands. The next
 +	// fire mode is J (the game's "reserve TUs for kneel", which keeps it on the map), as F is the
 +	// flashlight. (1.0 saved it as keyFpsNextMode, on F: the new name leaves F behind, and a key
@@ -28377,8 +28551,8 @@ index 000000000..42aa2076f
 +	// Akimbo's style, both at once or in turn (setting "Akimbo in turn"): unbound unless the player binds one.
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsAkimboStyle", &keyFpsAkimboStyle, SDLK_UNKNOWN, "STR_FPS_KEY_AKIMBO_STYLE", category));
 +	// Turning 45 degrees at a time, without stepping (comma and period: "<" and ">").
-+	options.push_back(keyOption(OPTION_OTHER, "keyFpsTurnLeft", &keyFpsTurnLeft, SDLK_COMMA, "STR_FPS_KEY_SNAP_LEFT", category));
-+	options.push_back(keyOption(OPTION_OTHER, "keyFpsTurnRight", &keyFpsTurnRight, SDLK_PERIOD, "STR_FPS_KEY_SNAP_RIGHT", category));
++	options.push_back(keyOption(OPTION_OTHER, "keyFpsTurnLeft", &keyFpsTurnLeft, SDLK_UNKNOWN, "STR_FPS_KEY_SNAP_LEFT", category)); // (the comma and the period before GitHub issue #299)
++	options.push_back(keyOption(OPTION_OTHER, "keyFpsTurnRight", &keyFpsTurnRight, SDLK_UNKNOWN, "STR_FPS_KEY_SNAP_RIGHT", category));
 +	// Leaning out (setting "Lean"): the lean key held with a strafe key (Left Shift and A or D),
 +	// so Q and E stay the game's hand keys; and a key of its own for each side, held, unbound
 +	// unless the player binds one. (0.9's own lean keys, Q and E, were saved as keyFpsLeanLeft
@@ -28415,7 +28589,7 @@ index 000000000..42aa2076f
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsJump", &keyFpsJump, SDLK_SPACE, "STR_FPS_KEY_JUMP", category));
 +	// The emergency climb (the owner: "a bindable key ... 50 TUs ... sometimes units can get stuck in level depressions
 +	// with no way out"): out of a pit, up a ledge, over a fence (see FirstPersonMode::emergencyClimb). No key at first.
-+	options.push_back(keyOption(OPTION_OTHER, "keyFpsEmergencyClimb", &keyFpsEmergencyClimb, SDLK_UNKNOWN, "STR_FPS_KEY_EMERGENCY_CLIMB", category));
++	options.push_back(keyOption(OPTION_OTHER, "keyFpsEmergencyClimb", &keyFpsEmergencyClimb, SDLK_COMMA, "STR_FPS_KEY_EMERGENCY_CLIMB", category)); // (none before GitHub issue #299)
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsNightVision", &keyFpsNightVision, SDLK_n, "STR_FPS_KEY_NIGHT_VISION", category));
 +	// Zoom, held (U: free in the game and the add-on).
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsZoom", &keyFpsZoom, SDLK_u, "STR_FPS_KEY_ZOOM", category));
@@ -28687,6 +28861,15 @@ index 000000000..42aa2076f
 +bool deathCrySilenced(BattlescapeState *state, const BattleUnit *unit)
 +{
 +	return FirstPersonMode::burstSeen(state, unit);
++}
++
++/**
++ * Setting "Burst sound freeze": a battle sound the game played, on its channel (see FirstPersonApi.h,
++ * FirstPersonMode::battleSoundPlayed).
++ */
++void battleSoundPlayed(BattlescapeState *state, int channel)
++{
++	FirstPersonMode::battleSoundPlayed(state, channel);
 +}
 +
 +/**
@@ -29244,10 +29427,10 @@ index 000000000..42aa2076f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..577fcdedc
+index 000000000..34367d5b5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,626 @@
+@@ -0,0 +1,631 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -29673,6 +29856,10 @@ index 000000000..577fcdedc
 +/// falls (UnitDieBState::playDeathSound; a player, GitHub issue #284: "plaster a ratman to a farm wall as a fine paste,
 +/// and he screams RIGHT after"). On the map, where it burns black as it falls, it cries as ever.
 +bool deathCrySilenced(BattlescapeState *state, const BattleUnit *unit);
++/// Setting "Burst sound freeze": the game played a battle sound (BattlescapeGame::playSound: a hit's, a blast's, a blow's...)
++/// on a mixer channel (-1: none). The one of the blow that burst the soldier looked through in 3D stutters there, as a frozen
++/// computer's sound does, then stops (a player, GitHub issue #291); every other plays as ever.
++void battleSoundPlayed(BattlescapeState *state, int channel);
 +/// Setting "Obliteration in UFO and TFTD": the damage type a hit goes by, an original game's explosion, laser or plasma
 +/// with overkill (scratch holds the copy). See FirstPersonApi.cpp.
 +const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch);
@@ -29810,6 +29997,7 @@ index 000000000..577fcdedc
 +inline void unitObliterated(BattlescapeState *, BattleUnit *, const Position &, const RuleDamageType *) { }
 +inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *) { }
 +inline bool deathCrySilenced(BattlescapeState *, const BattleUnit *) { return false; }
++inline void battleSoundPlayed(BattlescapeState *, int) { }
 +inline const RuleDamageType *overkillDamageType(const Mod *, const RuleDamageType *type, RuleDamageType &) { return type; }
 +inline float overKillShare(float armorShare) { return armorShare; }
 +inline bool solidGroundBelow(const Mod *, const Tile *) { return false; }
@@ -30484,7 +30672,7 @@ index 000000000..64df06a0f
 +}
 diff --git a/src/FirstPerson/FirstPersonController.cpp b/src/FirstPerson/FirstPersonController.cpp
 new file mode 100644
-index 000000000..3bb0433f0
+index 000000000..ee71b7a54
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonController.cpp
 @@ -0,0 +1,370 @@
@@ -30532,9 +30720,9 @@ index 000000000..3bb0433f0
 +    const char *(*name)(void*) = nullptr;
 +    Uint32 scan = 0;
 +
-+    template<class T> bool symbol(T &target, const char *name)
++    template<class T> bool symbol(T &target, const char *symbolName)
 +    {
-+        target = reinterpret_cast<T>(SDL_LoadFunction(library, name));
++        target = reinterpret_cast<T>(SDL_LoadFunction(library, symbolName));
 +        return target != nullptr;
 +    }
 +
@@ -30609,9 +30797,9 @@ index 000000000..3bb0433f0
 +    const char *(*getHint)(const char*) = nullptr;
 +    int (*setHint)(const char*, const char*) = nullptr;
 +
-+    template<class T> bool symbol(T &target, const char *name)
++    template<class T> bool symbol(T &target, const char *symbolName)
 +    {
-+        target = reinterpret_cast<T>(SDL_LoadFunction(library, name));
++        target = reinterpret_cast<T>(SDL_LoadFunction(library, symbolName));
 +        return target != nullptr;
 +    }
 +
@@ -31871,10 +32059,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..dc144a816
+index 000000000..09301e23d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,5043 @@
+@@ -0,0 +1,5045 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -33481,7 +33669,8 @@ index 000000000..dc144a816
 + * The number the shader knows a model by, sending the model up the first time it is asked for
 + * (and its own ghost with it). Per model: its colours; its masks (glass, look-only, holes,
 + * lights); its sides (plan, east, south); and four numbers:
-+ *  flags (1 a ghost, 2 a solid ghost, 4 has lights, 8 water) | its ghost's number |
++ *  flags (1 a ghost, 2 a solid ghost, 4 has lights, 8 water, 16 a way through, 32 a pulse; a diagonal wall's slant << 6,
++ *  see FirstPersonView::diagonalWallOf; the still water's colour groups << 16) | its ghost's number |
 + *  glowMinZ | ceiling << 8 | min z << 16 | pulseKind << 24 | a steady UFO model's block of open faces (0 none)
 + */
 +Uint32 FirstPersonGpu::State::modelId(const FirstPersonView::VoxelModel *model)
@@ -33526,6 +33715,7 @@ index 000000000..dc144a816
 +	else std::memset(masks + MaskRows * 3, 0, MaskRows * 2);
 +	Uint32 *info = &modelInfo[(size_t)id * 4];
 +	info[0] = (model->ghostly ? 1 : 0) | (model->solidGhost ? 2 : 0) | (model->lit ? 4 : 0) | (model->water ? 8 : 0) | (model->wayThrough ? 16 : 0) | (model->pulse ? 32 : 0)
++		| (Uint32)FirstPersonView::diagonalWallOf(*model) << 6 // (a diagonal wall's slant: a mirror on it is flat, see slantNormal)
 +		| (Uint32)model->stillWater << 16; // (the still water's colour groups: the high half)
 +	info[1] = ghostId;
 +	info[2] = model->glowMinZ | (Uint32)model->ceiling << 8 | (Uint32)model->min[2] << 16 | (Uint32)model->pulseKind << 24;
@@ -37530,10 +37720,10 @@ index 000000000..0d6f35f83
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..32f79c579
+index 000000000..32bcec344
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4330 @@
+@@ -0,0 +1,4371 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -38990,6 +39180,32 @@ index 000000000..32f79c579
 +	return info.w == 0u ? 0u : texelFetch(uModelExposed, int(info.w) * 6144 + (voxel.z * 16 + voxel.y) * 16 + voxel.x).r;
 +}
 +
++// A diagonal wall's side as a mirror (a UFO's metal, window glass; a tester, GitHub issue #291: "Suggestion for DIAGONAL
++// walls which stagger back and forth on voxels, to actually have reflection facing diagonal, as if the surface is flat
++// reflective surface, even if the surface isn't actually flat?"): the flat slanted face its voxels step along, turned to
++// the eye, whichever voxel's face the ray met. Off each voxel's own face the mirrored picture was cut into steps.
++// slant: the model's (its info's bits 6 and 7, see FirstPersonView::diagonalWallOf), 1 or 2.
++vec3 slantNormal(uint slant, vec3 rayDirection)
++{
++	vec3 slanted = slant == 1u ? vec3(0.70710678, -0.70710678, 0.0) : vec3(0.70710678, 0.70710678, 0.0);
++	return dot(slanted, rayDirection) > 0.0 ? -slanted : slanted;
++}
++
++#ifdef REFLECTIONS
++// The slant of the diagonal pane whose glass is at a point (see slantNormal), 0 for other glass or none: the tile's
++// object's, the games' diagonal shapes being objects all. Looked up here, for a pane's mirror alone: kept by the voxel
++// walk, or looked for in all four parts, it cost every picture a hundredth of its rays' time, panes or none.
++uint paneSlant(vec3 point)
++{
++	ivec3 voxel = ivec3(floor(point)), tileAt = voxel / CellVoxels;
++	if (any(lessThan(voxel, ivec3(0))) || any(greaterThanEqual(tileAt, uSize))) return 0u;
++	ivec3 local = voxel - tileAt * CellVoxels;
++	uint object = texelFetch(uTiles, ((tileAt.z * uSize.y + tileAt.y) * uSize.x + tileAt.x) * 4).y >> 16;
++	if (object == 0u || ((modelRow(object, 0, local) >> uint(local.x)) & 1u) == 0u) return 0u;
++	return (texelFetch(uModelInfo, int(object)).x >> 6) & 3u;
++}
++#endif
++
 +uint voxelColorAt(ivec3 world, bool nextFrame, int onlyPart, bool noWaysThrough)
 +{
 +	if (world.x < 0 || world.y < 0 || world.z < 0 || world.x >= uSize.x * 16 || world.y >= uSize.y * 16 || world.z >= uSize.z * 24) return 0u;
@@ -39912,7 +40128,9 @@ index 000000000..32f79c579
 +	// relief" leaves a UFO's parts smooth (see above).
 +	// (only the parts of the UFO's own data sets: not the ground under its outer wall, GitHub issue #291)
 +	bool metal = uMetal != 0 && onUfo && ((ufoMarks >> uint(16 + clamp(hit.part, 0, 3))) & 1u) != 0u && !hit.emissive && !unseen && !hit.ghost && !onSea;
-+	vec3 metalNormal = normal;
++	// (a diagonal wall's side is one flat slanted face of metal, its glint and its mirror: see slantNormal)
++	uint slant = hit.axis == 0 || hit.axis == 1 ? (partInfo.x >> 6) & 3u : 0u;
++	vec3 metalNormal = metal && slant != 0u ? slantNormal(slant, rayDirection) : normal;
 +	float metalFacing = 1.0; // (how squarely the face is turned to the eye)
 +	if (metal)
 +	{
@@ -40695,8 +40913,21 @@ index 000000000..32f79c579
 +			// issue #224, "I don't think I've noticed it, not once". Through the goggles too, in their colours.)
 +			vec3 pane = rayOrigin + rayDirection * hit.glassT;
 +			vec3 mirrored = rayDirection;
-+			mirrored[hit.glassAxis] = -mirrored[hit.glassAxis];
-+			float glancing = 1.0 - abs(rayDirection[hit.glassAxis]);
++			// (a diagonal pane: off the flat slanted face its voxels step along, see slantNormal; its glass just past where
++			// the ray went in)
++			uint slant = hit.glassAxis < 2 ? paneSlant(pane + rayDirection * 0.01) : 0u;
++			float glancing;
++			if (slant != 0u)
++			{
++				vec3 slanted = slantNormal(slant, rayDirection);
++				mirrored = reflect(rayDirection, slanted);
++				glancing = 1.0 - abs(dot(rayDirection, slanted));
++			}
++			else
++			{
++				mirrored[hit.glassAxis] = -mirrored[hit.glassAxis];
++				glancing = 1.0 - abs(rayDirection[hit.glassAxis]);
++			}
 +			float share = min(GlassMirrorMost, GlassMirror + (1.0 - GlassMirror) * glancing * glancing);
 +			if (uGoggles == 0) fullColor = through * 0.85 + vec3(150.0, 180.0, 205.0) * 0.15;
 +			vec3 seen = mirrorSeen(pane + mirrored * 0.5, mirrored, min(uMaxDistance, 480.0), blockColumn, blockRow);
@@ -43561,10 +43792,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..29cab1e4c
+index 000000000..84215b03f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5720 @@
+@@ -0,0 +1,5722 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -46230,6 +46461,7 @@ index 000000000..29cab1e4c
 +	// so a long pause doesn't make one huge step).
 +	const Uint32 now = SDL_GetTicks();
 +	lastThinkTicks = now;
++	settleBurstSound(now); // (the battle's sounds since the last frame: the blow's of a burst of the soldier looked through)
 +	rememberChoices(); // (the fuses burning change all the time)
 +	// The display follows "True colour" (with the card, at the display's size): opened in full colour
 +	// when they ask for it, back as it was when they don't (see FirstPerson::wantsFullColorDisplay).
@@ -48343,6 +48575,7 @@ index 000000000..29cab1e4c
 +	}
 +	const bool show = _isoMode == 1 && !isActive() && !feedShown() && !map->showsHiddenMovement(); // (the map's HIDDEN MOVEMENT shows as it is)
 +	_isoView->setVisible(show);
++	map->getCamera()->setScrollCatchUp(show); // (its scrolling at the map's speed, drawn slower: see Camera::scrollSteps)
 +	if (!show)
 +	{
 +		// (the map shows as it is: its cursor, clicks and scrolling its own)
@@ -49287,10 +49520,10 @@ index 000000000..29cab1e4c
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..7cfe68011
+index 000000000..5f951b011
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1871 @@
+@@ -0,0 +1,1883 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -49505,6 +49738,8 @@ index 000000000..7cfe68011
 +	static void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type);
 +	/// ...and was it seen to burst, in 3D or in 3DIso with its effects (no death cry then, see FirstPerson::deathCrySilenced)?
 +	static bool burstSeen(BattlescapeState *state, const BattleUnit *unit);
++	/// Setting "Burst sound freeze": a battle sound the game played, on its channel (see FirstPerson::battleSoundPlayed).
++	static void battleSoundPlayed(BattlescapeState *state, int channel);
 +	std::unordered_set<const BattleUnit*> _burstSeen;
 +	/// Setting "Obliteration": a body on the floor a blast destroyed bursts in the 3D view (see FirstPerson::itemBlasted).
 +	static void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type);
@@ -50994,6 +51229,16 @@ index 000000000..7cfe68011
 +
 +	/// Stays with a soldier who went down a moment; true while it's showing.
 +	bool deathCam(Uint32 now, double elapsedSeconds);
++
++	// ---- setting "Burst sound freeze": the sound of the blow that burst the soldier looked through stutters, then stops ----
++
++	Uint32 _burstSoundAt = 0;              // when they burst, the blow's sound not heard yet this frame (0: none awaited)
++	std::vector<int> _frameSounds;         // the channels of this frame's battle sounds, in order (the last for a burst right after it)
++
++	/// The blow's sound, on its channel, stutters for what is left of BurstSoundSilentAt.
++	void freezeBurstSound(int channel, Uint32 now);
++	/// Each frame: a burst whose blow sounded before it takes that sound; the stutter stops with the 3D view.
++	void settleBurstSound(Uint32 now);
 +
 +	// ---- setting "Quick deaths": the soldier looked through going down falls on their helmet
 +	// camera card while the view goes on to the next soldier at once ----
@@ -61095,10 +61340,10 @@ index 000000000..6060a0c36
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShared.h b/src/FirstPerson/FirstPersonModeShared.h
 new file mode 100644
-index 000000000..30fb8232b
+index 000000000..87ea6507d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShared.h
-@@ -0,0 +1,593 @@
+@@ -0,0 +1,598 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -61557,6 +61802,11 @@ index 000000000..30fb8232b
 +/// frame, so you get maybe 600 ms seeing their last moments in a frozen frame ... before cutting to no video"; the owner: a
 +/// second).
 +const Uint32 BurstFreezeAfter = 60, BurstFrozenTime = 1000;
++/// ... and with the setting "Burst sound freeze" the sound of the blow that burst them hangs as a frozen computer's does (a
++/// player, GitHub issue #291: "play maybe the first 100ms of it, before "freezing" audio (like if a computer freezes up mid
++/// playing audio) before muting at 700ms"): its first BurstSoundLoop over and over until BurstSoundSilentAt after the
++/// burst, then silence.
++const Uint32 BurstSoundLoop = 100, BurstSoundSilentAt = 700;
 +/// ... the black feed's NO VIDEO tag: green, as a video feed's on-screen tags (red, green, blue).
 +const int NoVideoGreen[3] = { 90, 255, 90 };
 +/// Setting "Quick deaths": the soldier looked through going down plays on their helmet camera card (for AlertTime)
@@ -61694,10 +61944,10 @@ index 000000000..30fb8232b
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..b0a7d69c0
+index 000000000..3faf60e56
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6077 @@
+@@ -0,0 +1,6155 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -66232,6 +66482,8 @@ index 000000000..b0a7d69c0
 +		mode->_cameraBurst.hot = burnsHot(type);
 +		mode->_cameraBurst.blast = !type->isDirect();
 +		mode->_burstSeen.insert(unit);
++		// (and the blow's sound, played just after, stutters; see battleSoundPlayed)
++		mode->_burstSoundAt = Options::fpsBurstSoundFreeze ? mode->_cameraBurstAt : 0;
 +	}
 +	// ... and a camera card showing them (a popped-up camera in the aliens' turn, say) holds its picture the same way.
 +	if (mode->_preview && mode->_preview->getVisible() && mode->_preview->getCameraUnit() == unit)
@@ -66268,6 +66520,82 @@ index 000000000..b0a7d69c0
 +{
 +	const FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
 +	return mode && unit && mode->_burstSeen.count(unit) != 0;
++}
++
++/**
++ * Setting "Burst sound freeze" (a player, GitHub issue #291: "instead of playing sound of impact normally, play maybe the
++ * first 100ms of it, before "freezing" audio (like if a computer freezes up mid playing audio) before muting at 700ms ...
++ * ONLY trigger this audio when in first person"): the game played a battle sound (BattlescapeGame::playSound: a hit's, a
++ * blast's, a blow's, a grenade's pin...) on a mixer channel. The first one after the soldier looked through burst in the
++ * 3D view (see unitObliterated), in the same frame, is the blow's that burst them: the game deals a shot's, a blast's or a
++ * blow's damage and then plays its sound (ExplosionBState::init, ProjectileFlyBState::pelletLands). It hangs as a frozen
++ * computer's sound does (see FirstPersonSounds::freeze, BurstSoundLoop). The same sound started again within
++ * PelletSoundWindow of the burst (the rest of a shotgun's pellets landing with it, as a volley's do) is stopped at once;
++ * later, or another sound, plays as ever. Each is noted among the frame's sounds: the same sound of the volley that
++ * landed before the burst stops with it, and the last is taken for a burst right after it (a round of a volley sounds
++ * before it strikes: ProjectileFlyBState::landGroupRound; see settleBurstSound).
++ * @param state The battlescape screen.
++ * @param channel The channel it plays on (-1: none, sound muted or no channel free).
++ */
++void FirstPersonMode::battleSoundPlayed(BattlescapeState *state, int channel)
++{
++	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
++	if (!mode || channel < 0)
++	{
++		return;
++	}
++	const Uint32 now = SDL_GetTicks();
++	if (mode->_cameraBurstAt && now - mode->_cameraBurstAt < PelletSoundWindow && mode->_sounds->cutRepeat(channel))
++	{
++		return;
++	}
++	if (mode->_burstSoundAt)
++	{
++		mode->freezeBurstSound(channel, now);
++		return;
++	}
++	mode->_frameSounds.push_back(channel);
++}
++
++/**
++ * Setting "Burst sound freeze": the sound of the blow that burst the soldier looked through, on its channel, stutters for
++ * what is left of BurstSoundSilentAt since the burst, then stops (see FirstPersonSounds::freeze); the same sound started
++ * earlier in the frame (the volley's pellets that landed before it) stops. No more awaited.
++ * @param channel The channel it plays on.
++ * @param now SDL ticks, in ms.
++ */
++void FirstPersonMode::freezeBurstSound(int channel, Uint32 now)
++{
++	const Uint32 since = now - _burstSoundAt;
++	if (since < BurstSoundSilentAt)
++	{
++		_sounds->freeze(channel, BurstSoundLoop, BurstSoundSilentAt - since, _frameSounds);
++	}
++	_burstSoundAt = 0;
++}
++
++/**
++ * Setting "Burst sound freeze", at the start of each frame (see think): a burst of the soldier looked through with no
++ * sound after it in its frame had its blow sound before it (a round of a volley: ProjectileFlyBState::landGroupRound plays
++ * the hit, then strikes): that, the frame's last battle sound, stutters now, a frame late, from its start. (One after the
++ * burst is taken first: an earlier one may be the shot's own, a close shot fired and landing in one frame as the battle
++ * catches up.) Then the frame's notes are done with. The stutter stops when the 3D view gives way (to the map, or 3DIso)
++ * before its time, and is freed once it has stopped.
++ * @param now SDL ticks, in ms.
++ */
++void FirstPersonMode::settleBurstSound(Uint32 now)
++{
++	if (_burstSoundAt && !_frameSounds.empty())
++	{
++		freezeBurstSound(_frameSounds.back(), now);
++	}
++	_burstSoundAt = 0;
++	_frameSounds.clear();
++	if (!isActive())
++	{
++		_sounds->stopFreeze();
++	}
++	_sounds->tidyFreeze();
 +}
 +
 +/**
@@ -73531,10 +73859,10 @@ index 000000000..00faa3cbf
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonSounds.cpp b/src/FirstPerson/FirstPersonSounds.cpp
 new file mode 100644
-index 000000000..f218575b4
+index 000000000..f49331df7
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonSounds.cpp
-@@ -0,0 +1,379 @@
+@@ -0,0 +1,485 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -73840,10 +74168,11 @@ index 000000000..f218575b4
 +
 +/**
 + * Frees the sounds, stopping any that is still playing first (the samples a chunk plays from
-+ * go away with this object).
++ * go away with this object), the stutter of a burst too (the battle is over, or loaded anew).
 + */
 +FirstPersonSounds::~FirstPersonSounds()
 +{
++	stopFreeze();
 +	for (Mix_Chunk *chunk : _chunks)
 +	{
 +		if (chunk)
@@ -73911,15 +74240,120 @@ index 000000000..f218575b4
 +	}
 +}
 +
++/**
++ * Setting "Burst sound freeze" (a player, GitHub issue #291: "play maybe the first 100ms of it, before "freezing" audio
++ * (like if a computer freezes up mid playing audio) before muting at 700ms"): the game's sound just started on a channel
++ * (the blow's that burst the soldier looked through) stutters there as a hung computer's sound card does, playing the
++ * stretch it has over and over: its first loopMs (all of it, if shorter), looped by the mixer for forMs and then stopped
++ * by it, so it stops on time even with the game's screen covered (the save screen, a popup) meanwhile. The stretch is a
++ * copy, freed by stopFreeze. It plays in the middle, at the sound's own volume: the camera's own sound, the feed hanging
++ * (the game had it at the soldier's tile, all but in the middle). The same sound started alongside it (the rest of a
++ * shotgun's pellets that landed with it) stops: the stutter is all of it heard.
++ * @param channel The channel the sound plays on.
++ * @param loopMs How long a stretch of it stutters, in ms.
++ * @param forMs How long it stutters, in ms.
++ * @param alongside The channels of the sounds started with it (the same sound on them stops; any other plays on).
++ * @return False if nothing plays on the channel (or the mixer can't take the stutter): it is left as it is.
++ */
++bool FirstPersonSounds::freeze(int channel, Uint32 loopMs, Uint32 forMs, const std::vector<int> &alongside)
++{
++	stopFreeze();
++	int rate = 0, channels = 0;
++	Uint16 format = 0;
++	Mix_Chunk *sound = channel >= 0 && Mix_Playing(channel) ? Mix_GetChunk(channel) : nullptr;
++	if (!sound || forMs == 0 || !Mix_QuerySpec(&rate, &format, &channels))
++	{
++		return false;
++	}
++	// The stretch, in whole sample frames of the mixer's format (each frame one sample per output channel, of its bits).
++	const Uint32 frameBytes = (Uint32)((format & 0xFF) / 8 * channels);
++	const Uint32 frames = frameBytes ? std::min<Uint32>(sound->alen / frameBytes, (Uint32)((Uint64)rate * loopMs / 1000)) : 0;
++	if (frames == 0)
++	{
++		return false;
++	}
++	_frozenSamples.assign(sound->abuf, sound->abuf + frames * frameBytes);
++	_frozenChunk = Mix_QuickLoad_RAW(_frozenSamples.data(), (Uint32)_frozenSamples.size());
++	if (!_frozenChunk)
++	{
++		stopFreeze();
++		return false;
++	}
++	Mix_VolumeChunk(_frozenChunk, Mix_VolumeChunk(sound, -1));
++	for (int other : alongside)
++	{
++		if (other != channel && Mix_Playing(other) && Mix_GetChunk(other) == sound) Mix_HaltChannel(other);
++	}
++	// On the sound's own channel, in its place (the mixer stops it first, its panning with it), looped (-1) until forMs.
++	_frozenSound = sound;
++	_frozenChannel = Mix_PlayChannelTimed(channel, _frozenChunk, -1, (int)forMs);
++	if (_frozenChannel == -1)
++	{
++		stopFreeze();
++		return false;
++	}
++	return true;
++}
++
++/**
++ * Setting "Burst sound freeze": is the stutter still playing (not stopped by the mixer at its time, or by stopFreeze)?
++ */
++bool FirstPersonSounds::stuttering() const
++{
++	return _frozenChunk && _frozenChannel >= 0 && Mix_Playing(_frozenChannel) && Mix_GetChunk(_frozenChannel) == _frozenChunk;
++}
++
++/**
++ * Setting "Burst sound freeze": while the stutter plays, the sound it froze started again on another channel (the rest of
++ * a shotgun's pellets landing just after, see FirstPersonMode::battleSoundPlayed) is stopped at once, before it is heard:
++ * the hung sound is all of it.
++ * @param channel The channel a game's sound was just started on.
++ * @return True if it was the frozen sound, and stopped.
++ */
++bool FirstPersonSounds::cutRepeat(int channel)
++{
++	if (channel < 0 || channel == _frozenChannel || !stuttering() || Mix_GetChunk(channel) != _frozenSound)
++	{
++		return false;
++	}
++	Mix_HaltChannel(channel);
++	return true;
++}
++
++/**
++ * Setting "Burst sound freeze": stops the stutter now, if it still plays (the view left the soldier's camera), and frees
++ * its stretch.
++ */
++void FirstPersonSounds::stopFreeze()
++{
++	if (_frozenChunk)
++	{
++		if (stuttering()) Mix_HaltChannel(_frozenChannel);
++		Mix_FreeChunk(_frozenChunk); // (the chunk only: its samples are ours, see Mix_QuickLoad_RAW)
++	}
++	_frozenChunk = nullptr;
++	_frozenSound = nullptr;
++	_frozenChannel = -1;
++	std::vector<Uint8>().swap(_frozenSamples);
++}
++
++/**
++ * Setting "Burst sound freeze": frees the stutter's stretch once the mixer has stopped it at its time.
++ */
++void FirstPersonSounds::tidyFreeze()
++{
++	if (_frozenChunk && !stuttering()) stopFreeze();
++}
++
 +}
 +
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonSounds.h b/src/FirstPerson/FirstPersonSounds.h
 new file mode 100644
-index 000000000..44a6559e0
+index 000000000..c323ae1c3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonSounds.h
-@@ -0,0 +1,90 @@
+@@ -0,0 +1,106 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -73978,7 +74412,8 @@ index 000000000..44a6559e0
 + * to ship): a crisp tick for a hit, a deeper one for a kill, a heartbeat when badly hurt, the
 + * dry click of a gun that can't fire, the hiss of a flare, the flashlight's switch, window glass
 + * shattering. They play through the game's sound
-+ * channels at its sound volume, and not at all when sound is muted.
++ * channels at its sound volume, and not at all when sound is muted. Also the one change made to
++ * a game's sound: the stutter of the blow that burst the soldier looked through (see freeze).
 + */
 +class FirstPersonSounds
 +{
@@ -73999,10 +74434,25 @@ index 000000000..44a6559e0
 +	~FirstPersonSounds();
 +	/// Plays a sound, panned to an angle (0 ahead, 90 right) at a volume (0..1).
 +	void play(Id id, int angle = 0, float volume = 1.0f);
++	/// Setting "Burst sound freeze": the game's sound just started on a channel stutters there, its first loopMs over and
++	/// over, for forMs; then silence. The same sound on the `alongside` channels stops. False if nothing plays there.
++	bool freeze(int channel, Uint32 loopMs, Uint32 forMs, const std::vector<int> &alongside);
++	/// ... while it stutters, the same sound started again on another channel is stopped at once; true if it was.
++	bool cutRepeat(int channel);
++	/// ... stops the stutter now, and frees it.
++	void stopFreeze();
++	/// ... frees the stutter once it has stopped by itself.
++	void tidyFreeze();
 +private:
 +	bool _ready = false;                 // True once the sounds are made (they never are when the mixer isn't 16-bit).
 +	std::vector<Sint16> _samples[COUNT]; // Each sound's samples in the mixer's format; its chunk plays straight from them.
 +	Mix_Chunk *_chunks[COUNT] = {};      // Each sound as a chunk the mixer can play (null if not made).
++	std::vector<Uint8> _frozenSamples;   // The stutter's stretch, copied from the start of the sound it froze; its chunk plays from it.
++	Mix_Chunk *_frozenChunk = nullptr;   // The stretch as a chunk the mixer loops (null: no stutter).
++	const Mix_Chunk *_frozenSound = nullptr; // The game's sound it froze (only compared: the same sound started again).
++	int _frozenChannel = -1;             // The channel it stutters on.
++	/// Is the stutter still playing?
++	bool stuttering() const;
 +	/// Turns a mono sound (-1..1) into a chunk in the mixer's format.
 +	void make(Id id, const std::vector<float> &mono);
 +};
@@ -77666,10 +78116,10 @@ index 000000000..7337152c8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..4ac30c050
+index 000000000..5ed2ffdd3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2477 @@
+@@ -0,0 +1,2481 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -77897,6 +78347,10 @@ index 000000000..4ac30c050
 +	/// Wall paint: does a tile's wall part, the model it shows this frame, still stand as the wall a paint was found
 +	/// for (that wall's first frame's model), in any frame of its animation? Its rubble doesn't (see findWallPaints).
 +	static bool showsWall(const VoxelModel *shown, const VoxelModel *wall) { return shown && (shown->frameOf ? shown->frameOf : shown) == wall; }
++	/// Does a model stand as a diagonal wall, its voxels stepping across the tile at 45 degrees (a mirror on it reflects
++	/// off the flat slanted face: see the function)? 0 no; 1 from the tile's north-west corner to its south-east; 2 from
++	/// its north-east corner to its south-west.
++	static int diagonalWallOf(const VoxelModel &model);
 +	/// A tile's solid mask: for each row of voxels, [z][y], a bit for each x where any of the
 +	/// tile's parts has a voxel (window glass included). See TileView::solid.
 +	typedef const Uint16 (*SolidRows)[16];
@@ -80149,10 +80603,10 @@ index 000000000..4ac30c050
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewEffects.cpp b/src/FirstPerson/FirstPersonViewEffects.cpp
 new file mode 100644
-index 000000000..a84a6e00e
+index 000000000..306e15513
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewEffects.cpp
-@@ -0,0 +1,1564 @@
+@@ -0,0 +1,1573 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -81062,7 +81516,11 @@ index 000000000..a84a6e00e
 +		return;
 +	}
 +	const bool rain = _weather == "rain", snow = _weather == "snow";
-+	const int target = weatherCount(rain ? 1500 : snow ? 1400 : 300);
++	// (3DIso's rain half as thick, in three shades: a player, GitHub issue #291, "Rain in 3d iso is a LITTLE thick, you
++	// could probably reduce particles by 50% ... all rain particles drawn the same makes it look like half the screen is
++	// rain"; the owner's word. The 3D view's, and snow and sand, as before.)
++	const bool isoRain = isoView && rain;
++	const int target = weatherCount(rain ? 1500 : snow ? 1400 : 300) / (isoRain ? 2 : 1);
 +	const int have = _particles.count(P::WEATHER);
 +	// Spread over time so they don't land together, but fill up at once after a jump.
 +	const int toSpawn = have < target / 2 ? target - have : std::min(target - have, (int)(target * elapsedSeconds * 1.5f) + 1);
@@ -81089,7 +81547,12 @@ index 000000000..a84a6e00e
 +			particle.vel[2] = -fallSpeed;
 +			particle.life = (particle.pos[2] - GroundTop) / fallSpeed;
 +			// Flakes in two tones, so they read against white clouds and snow as well as blue sky.
-+			particle.color = rain ? _colors.rain : (_particles.random() < 0.5f ? _colors.snow : shadeColor(_colors.snow, 3));
++			if (isoRain)
++			{
++				const float tone = _particles.random();
++				particle.color = shadeColor(_colors.rain, tone < 0.5f ? 0 : tone < 0.8f ? 2 : 4);
++			}
++			else particle.color = rain ? _colors.rain : (_particles.random() < 0.5f ? _colors.snow : shadeColor(_colors.snow, 3));
 +			particle.size = rain ? 1 : 5;
 +			particle.kind = rain ? P::STREAK : P::LIT;
 +		}
@@ -89669,10 +90132,10 @@ index 000000000..7ea970b57
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 000000000..88ca185f3
+index 000000000..1e916586e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
-@@ -0,0 +1,2861 @@
+@@ -0,0 +1,2864 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -91783,11 +92246,20 @@ index 000000000..88ca185f3
 +	// then a share of the same pixels white (the dithering skips the rest), the bloom done already.
 +	// (A refused shot's laser is dim: no white in it under night vision.)
 +	const bool refused = look == TRAJECTORY_REFUSED_LINE;
++	// A forced path (yellow by day) is dotted under night vision; a straight one is a line.
++	const bool forced = look == TRAJECTORY_FORCED || look == TRAJECTORY_FORCED_LINE;
++	const bool away = look == TRAJECTORY_AWAY_LINE;
++	const bool straight = look == TRAJECTORY_STRAIGHT || look == TRAJECTORY_FORCED_LINE || refused || away;
++	const bool dotted = _nightVision && forced;
++	// A straight shot's laser stays red in the goggles (a player, GitHub issue #291: "the laser sight, which is force to be
++	// green instead of red?"; the owner: only the laser): drawn again over the green picture in its own colours, its glow
++	// round it green from the first time.
++	const bool keepRed = asNightLight && straight && !forced;
 +	auto drawStretch = [&](const float from[3], const float to[3], Uint8 color, int thickness, float opacity)
 +	{
-+		if (!asNightLight)
++		if (!asNightLight || keepRed)
 +		{
-+			drawLine3D(from, to, color, thickness, opacity, 0.0f, 0, 1 << 30, Options::fpsGlowingOutlines && !refused);
++			drawLine3D(from, to, color, thickness, opacity, 0.0f, 0, 1 << 30, Options::fpsGlowingOutlines && !refused && !asNightLight);
 +			return;
 +		}
 +		drawLine3D(from, to, nightGreen, thickness, opacity, 0.0f, 0, 1 << 30, false);
@@ -91815,26 +92287,20 @@ index 000000000..88ca185f3
 +			if (_gpuRecording)
 +			{
 +				// (A pixel each, hidden only by what is more than two voxels nearer.)
-+				if (asNightLight) gpuRecordDot(pixelX, pixelY, 1, 1, depth, _colors.nightLight, 8, 2.0f, nightGreen, refused ? 0.0f : middle ? 2.0f : NightLightWhiteShare);
-+				else gpuRecordDot(pixelX, pixelY, 1, 1, depth, middle ? middleColor : rimColor, 8 | (_nightVision && Options::fpsGlowingOutlines && !refused ? 1 : 0), 2.0f);
++				if (asNightLight && !keepRed) gpuRecordDot(pixelX, pixelY, 1, 1, depth, _colors.nightLight, 8, 2.0f, nightGreen, refused ? 0.0f : middle ? 2.0f : NightLightWhiteShare);
++				else gpuRecordDot(pixelX, pixelY, 1, 1, depth, middle ? middleColor : rimColor, 8 | (_nightVision && Options::fpsGlowingOutlines && !refused && !asNightLight ? 1 : 0), 2.0f);
 +				if (_gpuRecordOnly) continue;
 +			}
 +			if (pixelX < 0 || pixelY < 0 || pixelX >= width || pixelY >= height || depth > _depthBuffer[pixelY * width + pixelX] + 2.0) continue;
-+			if (asNightLight)
++			if (asNightLight && !keepRed)
 +			{
 +				*getRaw(pixelX, pixelY) = !refused && (middle || dither(pixelX, pixelY) < NightLightWhiteShare) ? _colors.nightLight : nightGreen;
 +				continue;
 +			}
 +			*getRaw(pixelX, pixelY) = middle ? middleColor : rimColor;
-+			if (_nightVision && Options::fpsGlowingOutlines && !refused) _glowMask[pixelY * width + pixelX] = 1;
++			if (_nightVision && Options::fpsGlowingOutlines && !refused && !asNightLight) _glowMask[pixelY * width + pixelX] = 1;
 +		}
 +	};
-+	// A forced path (yellow by day) is dotted under night vision; a straight one is a line.
-+	const bool forced = look == TRAJECTORY_FORCED || look == TRAJECTORY_FORCED_LINE;
-+	const bool away = look == TRAJECTORY_AWAY_LINE;
-+	const bool straight = look == TRAJECTORY_STRAIGHT || look == TRAJECTORY_FORCED_LINE || refused || away;
-+	const bool dotted = _nightVision && forced;
-+
 +	// A straight shot: the laser from the weapon's muzzle on the screen (12 voxels out along the
 +	// ray through it, where the view's own shots leave it), or without a weapon shown from past
 +	// the hand along the game's line; to the end, then its dot. (The game's line starts almost
@@ -92536,10 +93002,10 @@ index 000000000..88ca185f3
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..668f6b9ac
+index 000000000..d8182eedd
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,5972 @@
+@@ -0,0 +1,6008 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -94238,6 +94704,12 @@ index 000000000..668f6b9ac
 +/// Under water: a blood cloud is drawn with the smoke's frames for BloodCloudSmoke of smoke (thick, so its body isn't a few dots).
 +const int BloodCloudSmoke = 10;
 +const float BloodCloudBurstLifeLeast = 7.0f, BloodCloudBurstLifeMost = 11.0f, BloodCloudHitLifeLeast = 4.0f, BloodCloudHitLifeMost = 7.0f;
++/// On land a body bursting (setting "Obliteration") puffs out BloodSplashPuffs a tile of the same clouds where it stood, flung
++/// out and slowed at once, gone within BloodSplashLifeLeast to BloodSplashLifeMost seconds (see burstPieces).
++/// They are in the blood's middle colour BloodSplashBrighter as bright.
++const int BloodSplashPuffs = 14;
++const float BloodSplashLifeLeast = 0.6f, BloodSplashLifeMost = 1.0f;
++const double BloodSplashBrighter = 1.7;
 +
 +/**
 + * Watches the units for hits and kills, once a frame, by their health, their stun and whether
@@ -94803,8 +95275,8 @@ index 000000000..668f6b9ac
 + * the body's colours and char as they go, as the map burns a unit beyond its overkill over its fall (each piece by any
 + * part of the burn, so some stay their colour: see drawParticles), down to its colour's darkest, gone beyond 26 shades;
 + * from fire, a laser or plasma one that chars that far throws off a glowing ember. A body that bleeds also sprays drops of
-+ * blood in its own colours (see bloodOf), which land as the pieces do, and leaves a mist of it hanging; a machine throws
-+ * sparks and smoke. Fewer pieces when the particle system is near full (ObliterationRoomKept stay for the rest).
++ * blood in its own colours (see bloodOf), which land as the pieces do, puffs out a quick cloud of it and leaves a mist
++ * of it hanging; a machine throws sparks and smoke. Fewer pieces when the particle system is near full (ObliterationRoomKept stay for the rest).
 + * @param pieces The pieces: where each is and its colour.
 + * @param middle The middle of the body, in voxels.
 + * @param away The way the pieces fly.
@@ -94923,6 +95395,36 @@ index 000000000..668f6b9ac
 +		{
 +			const float pool[3] = { middle[0], middle[1], floor };
 +			addGore(pool, blood.empty() ? _colors.blood[1] : blood[blood.size() / 2], (float)(GorePoolRadius * size + _particles.random(0.0f, 0.6f)));
++		}
++		// And a quick cloud of it where the body burst, puffing out and gone within a second, drawn as the blood's clouds under
++		// water are (see drawSeeThroughSmoke): the owner, "upon impact a quickly dissipating cloud in blood colour should also
++		// appear to seal the shot and bring juice to the game besides gore we already have"; in 3D and in 3DIso with its
++		// effects.
++		// (its blood's middle colour, as its pool has, brighter (BloodSplashBrighter), the palette's nearest: a cloud of a dark blood read
++		// grey against the sky)
++		Uint8 splashColor = blood.empty() ? _colors.blood[1] : blood[blood.size() / 2];
++		if (const SDL_Color *palette = getPalette(); palette && !_nearestRgb.empty())
++		{
++			auto fiveBits = [](int channel) { return std::clamp((int)std::lround(channel * BloodSplashBrighter * 31.0 / 255.0), 0, 31); };
++			const SDL_Color &from = palette[splashColor];
++			splashColor = _nearestRgb[(fiveBits(from.r) << 10) | (fiveBits(from.g) << 5) | fiveBits(from.b)];
++		}
++		for (int puff = 0; puff < BloodSplashPuffs * tiles; ++puff)
++		{
++			P::Particle cloud;
++			float way[3];
++			anyWay(way);
++			for (int axis = 0; axis < 3; ++axis)
++			{
++				cloud.pos[axis] = middle[axis] + _particles.random(-3.0f, 3.0f) * size;
++				cloud.vel[axis] = away[axis] * _particles.random(10.0f, 40.0f) * strength + way[axis] * _particles.random(10.0f, 30.0f);
++			}
++			cloud.vel[2] = std::abs(cloud.vel[2]) * 0.5f + _particles.random(0.0f, 8.0f);
++			cloud.age = 0.0f; cloud.life = _particles.random(BloodSplashLifeLeast, BloodSplashLifeMost); cloud.gravity = -2.0f; cloud.drag = 3.0f;
++			cloud.color = splashColor;
++			cloud.size = (Uint8)_particles.random(0.0f, 3.99f); // (which of the smoke's four frames it begins on)
++			cloud.kind = P::WISP; cloud.group = P::EFFECT;
++			_particles.add(cloud);
 +		}
 +		for (int puff = 0; puff < 20 * tiles; ++puff)
 +		{
@@ -99505,10 +100007,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..7499ba3f2
+index 000000000..72fc8df8b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,7560 @@
+@@ -0,0 +1,7618 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -103443,6 +103945,64 @@ index 000000000..7499ba3f2
 +void FirstPersonView::colorModelHiddenSides(VoxelModel &model, const Surface *sprite)
 +{
 +	colorHiddenSides(model, sprite);
++}
++
++/**
++ * Does a model stand as a diagonal wall: its voxels a band stepping across the tile at 45 degrees, as the games' own
++ * diagonal shapes are (a UFO's hull, our craft's, an X-COM base's diagonal walls; the voxel shapes of UFO, TFTD, XPiratez
++ * and X-Com Files have no other slant)? A mirror on its side reflects off the flat slanted face the steps go along, not
++ * off each voxel's face (the card's rays, see slantNormal in FirstPersonGpuShaders.h: a tester,
++ * GitHub issue #291, "Suggestion for DIAGONAL walls which stagger back and forth on voxels, to actually have reflection
++ * facing diagonal, as if the surface is flat reflective surface, even if the surface isn't actually flat?").
++ * Each layer with voxels must be such a band, all of them the same way: no more than DiagonalBandWidest diagonals across
++ * (the games' shapes are three), running at least DiagonalRunLeast diagonals along without a gap (a tile's diagonal is 31;
++ * a line one voxel thin steps every other one); and the band stands DiagonalLayersLeast layers high or more. Anything else
++ * in the model (a post, a floor, a corner where two walls meet) makes it no diagonal wall: its faces stay as they are.
++ * @param model The model.
++ * @return 0 no; 1 a band from the tile's north-west corner to its south-east (x - y the same along it); 2 from its
++ *         north-east corner to its south-west (x + y the same).
++ */
++int FirstPersonView::diagonalWallOf(const VoxelModel &model)
++{
++	const int DiagonalBandWidest = 5, DiagonalRunLeast = 12, DiagonalLayersLeast = 4;
++	if (model.empty)
++	{
++		return 0;
++	}
++	for (int slant = 1; slant <= 2; ++slant)
++	{
++		int layers = 0;
++		bool band = true;
++		for (int z = 0; z < 24 && band; ++z)
++		{
++			// (across: which diagonal of the slant a voxel is on; along: where on it)
++			int acrossLow = INT_MAX, acrossHigh = INT_MIN, alongLow = INT_MAX, alongHigh = INT_MIN;
++			bool along[31] = {};
++			for (int y = 0; y < 16; ++y)
++				for (int x = 0; x < 16; ++x)
++				{
++					if (!model.color[z][y][x]) continue;
++					const int across = slant == 1 ? x - y : x + y, at = slant == 1 ? x + y : x - y + 15;
++					acrossLow = std::min(acrossLow, across);
++					acrossHigh = std::max(acrossHigh, across);
++					alongLow = std::min(alongLow, at);
++					alongHigh = std::max(alongHigh, at);
++					along[at] = true;
++				}
++			if (alongLow == INT_MAX) continue;
++			++layers;
++			band = acrossHigh - acrossLow < DiagonalBandWidest && alongHigh - alongLow >= DiagonalRunLeast;
++			for (int at = alongLow + 1; band && at < alongHigh; ++at)
++			{
++				band = along[at] || along[at + 1]; // (a gap of two diagonals ends the run)
++			}
++		}
++		if (band && layers >= DiagonalLayersLeast)
++		{
++			return slant;
++		}
++	}
++	return 0;
 +}
 +
 +/**
@@ -117484,7 +118044,7 @@ index 000000000..2b8e58cc7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.cpp b/src/FirstPerson/FirstPersonVoxelUnits.cpp
 new file mode 100644
-index 000000000..bb36c8579
+index 000000000..f2f218eaa
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.cpp
 @@ -0,0 +1,1536 @@
@@ -118406,8 +118966,8 @@ index 000000000..bb36c8579
 +	// (a big unit's wreck as tall as its picture stands, by the unit table: the same)
 +	if (look.wreckTall == 1)
 +	{
-+		const Uint8 wreck[2] = { 'W', 1 };
-+		hashBytes(hash, wreck, 2);
++		const Uint8 wreckTall[2] = { 'W', 1 };
++		hashBytes(hash, wreckTall, 2);
 +	}
 +	// (a big unit that flies, which may be a saucer pressed flatter (see saucerCones), and whether the table presses it
 +	// itself, even "flat: 100": the same)
@@ -125184,7 +125744,7 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..fde908a6f
+index 000000000..997c8a961
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
 @@ -0,0 +1,1624 @@
@@ -125602,7 +126162,7 @@ index 000000000..fde908a6f
 +			"fpsGhostParts", "fpsGhostOpacity", "fpsGhostOpenDoors", "fpsLiftBeams", "fpsSeeThroughCrops", "fpsSeeThroughCorpses", "fpsDiscreetEdge" } },
 +		{ "STR_FPS_SECTION_HUD", { "fpsCrosshair", "fpsCrosshairInfo", "fpsCrosshairCosts", "fpsCrosshairDamage", "fpsRangefinder", "fpsAccuracyLine", "fpsBlastRadius", "fpsUnitNames", "fpsStatBars", "fpsCraftIcons",
 +			"fpsHitboxes", "fpsGlowingOutlines", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
-+		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds" } },
++		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds", "fpsBurstSoundFreeze" } },
 +		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsCommandFeed" } },
 +		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
 +		{ "STR_FPS_SECTION_VR", { "fpsVrMode", "fpsVrEyeSize", "fpsVrWeapon", "fpsVrTurning", "fpsVrLaser", "fpsVrSmoothing", "fpsVrFoveation" } },
