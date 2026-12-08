@@ -69,6 +69,7 @@ struct AmbientScene
 	float fireFocus = 0.0f;         // how much they lie to one side: 1 all one way, 0 all round the soldier
 	float fireDistance = 0.0f;      // the nearest one, in tiles
 	float fireThroughWalls = 1.0f;  // how much of the loudest one comes through: 1 nothing between, 0.5 a window, 0 a wall
+	bool hushed = false;            // the soldier looked through burst (setting "Burst sound freeze"): every loop silent at once
 };
 
 /**

@@ -1884,10 +1884,10 @@ index 000000000..99f21dc97
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..73fd86899
+index 000000000..2fec56cf8
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,699 @@
+@@ -0,0 +1,712 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -1943,6 +1943,9 @@ index 000000000..73fd86899
 +  # The area of the part's art it covers, in its pixels: [left, top, right, bottom]. UFO: the Skyranger's X.
 +  decals:
 +    - { game: xcom1, dataSet: PLANE, records: [9], side: east, area: [14, 13, 23, 24] }
++    # Final Mod Pack's cinema marquee, its lettering across two north walls (a player, GitHub issue #291: "X WARS" "is
++    # illegible in voxel mode").
++    - { game: xcom1, dataSet: COMBITS, records: [4, 5], side: south, area: [16, 0, 31, 39] }
 +  # Weather particles (only where the sky is open above), by the battle's environment (its
 +  # enviroEffects, as the big mods name them) or else by terrain data set. Rain and snow fall from
 +  # clouds that cover the sky.
@@ -2092,6 +2095,16 @@ index 000000000..73fd86899
 +    - { dataSet: USOENTRY, records: [3], from: 4 }
 +    - { dataSet: LAM_WALL02, records: [45], from: 4 }
 +    - { dataSet: DAGON_WALL02, records: [45], from: 4 }
++  # Blood, by armour (for modders: a unit's blood where its corpse's picture doesn't tell it, or tells it wrong): the
++  # colour it bursts, pools, stains and trails in, as red, green and blue (the palette's nearest colour and the shades
++  # round it), and whether it bursts into blood or, as a machine, into sparks and smoke (bleeds: true / false). Either
++  # left out is as the 3D view finds it (the colours of the blood its corpse's picture shows, else the game's red;
++  # bleed-immune armour sparks). `{ armors: [...], color: [r, g, b], bleeds: true }`. A later entry for an armour
++  # replaces it, a later mod's too.
++  # Final Mod Pack's Chaser: a dull brown-orange, as its autopsy shows (its corpse has none of it; a player, GitHub
++  # issue #296).
++  blood:
++    - { armors: [STR_CHASER_STANDARD_ARMOR], color: [200, 128, 48] }
 +  # Palms: a palm whose crown the map draws on three tiles of the level over its trunk, its middle over the trunk and its
 +  # fronds on the tiles south and east of it, records of one terrain data set: in 3D the crown is turned to all four sides
 +  # of the trunk (the fronds on the tiles north and west too, where those have no object) and each frond joined to it.
@@ -23918,7 +23931,7 @@ index 849787736..4a810ad85 100644
  	void voxelCheckFlush();
  	/// Blows this tile up.
 diff --git a/src/Battlescape/UnitDieBState.cpp b/src/Battlescape/UnitDieBState.cpp
-index b353c8db4..171cc0b6a 100644
+index b353c8db4..fea70551a 100644
 --- a/src/Battlescape/UnitDieBState.cpp
 +++ b/src/Battlescape/UnitDieBState.cpp
 @@ -28,11 +28,14 @@
@@ -23936,7 +23949,7 @@ index b353c8db4..171cc0b6a 100644
  #include "InfoboxState.h"
  #include "../Savegame/Node.h"
  
-@@ -47,10 +50,32 @@ namespace OpenXcom
+@@ -47,10 +50,34 @@ namespace OpenXcom
   * @param noSound Whether to disable the death sound.
   */
  UnitDieBState::UnitDieBState(BattlescapeGame *parent, BattleUnit *unit, const RuleDamageType* damageType, bool noSound) : BattleState(parent),
@@ -23949,8 +23962,10 @@ index b353c8db4..171cc0b6a 100644
 +	// that turns into another as it dies (a Zombie: its death is the Chryssalid hatching, and the
 +	// Chryssalid comes once it has played; a player, GitHub issue #80: down at once, it hatched at
 +	// once, unseen).)
++	// (And with "Obliteration" one that burst before the squad's eyes, see FirstPerson::burstDownAtOnce.)
 +	_quick = _damageType->isDirect() && _unit->getStatus() != STATUS_UNCONSCIOUS && !_parent->getSave()->isBeforeGame()
-+		&& !_unit->getSpawnUnit() && FirstPerson::quickDeaths(_parent->getSave()->getBattleState());
++		&& !_unit->getSpawnUnit() && (FirstPerson::quickDeaths(_parent->getSave()->getBattleState())
++		|| FirstPerson::burstDownAtOnce(_parent->getSave()->getBattleState(), _unit));
 +	// (OpenXcom3D: a unit going down as it hovers over no floor comes down to the ground in 3D,
 +	// falling, see FirstPerson::noteAirFall; the game has it there at once, as ever.)
 +	if (!_parent->getSave()->isBeforeGame())
@@ -23971,7 +23986,7 @@ index b353c8db4..171cc0b6a 100644
  	{
  
  		/********************************************************
-@@ -67,6 +92,7 @@ UnitDieBState::UnitDieBState(BattlescapeGame *parent, BattleUnit *unit, const Ru
+@@ -67,6 +94,7 @@ UnitDieBState::UnitDieBState(BattlescapeGame *parent, BattleUnit *unit, const Ru
  
  
  		_unit->instaFalling();
@@ -23979,7 +23994,7 @@ index b353c8db4..171cc0b6a 100644
  		if (_parent->getSave()->isBeforeGame())
  		{
  			convertUnitToCorpse();
-@@ -115,6 +141,12 @@ UnitDieBState::~UnitDieBState()
+@@ -115,6 +143,12 @@ UnitDieBState::~UnitDieBState()
  
  void UnitDieBState::init()
  {
@@ -23992,7 +24007,7 @@ index b353c8db4..171cc0b6a 100644
  	// check for presence of battlestate to ensure that we're not pre-battle
  	// check for the unit's tile to make sure we're not trying to kill a dead guy
  	if (_parent->getSave()->getBattleState() && !_unit->getTile())
-@@ -150,7 +182,7 @@ void UnitDieBState::think()
+@@ -150,7 +184,7 @@ void UnitDieBState::think()
  		_parent->popState();
  		return;
  	}
@@ -24001,7 +24016,7 @@ index b353c8db4..171cc0b6a 100644
  	{
  		int dir = _unit->getDirection() + 1;
  		if (dir == 8)
-@@ -171,6 +203,7 @@ void UnitDieBState::think()
+@@ -171,6 +205,7 @@ void UnitDieBState::think()
  	else if (!_unit->isOut())
  	{
  		_unit->startFalling();
@@ -24009,7 +24024,7 @@ index b353c8db4..171cc0b6a 100644
  
  		if (!_noSound)
  		{
-@@ -235,8 +268,8 @@ void UnitDieBState::think()
+@@ -235,8 +270,8 @@ void UnitDieBState::think()
  	}
  	else if (_unit->isOut())
  	{
@@ -24020,7 +24035,7 @@ index b353c8db4..171cc0b6a 100644
  		{
  			playDeathSound();
  		}
-@@ -256,6 +289,7 @@ void UnitDieBState::think()
+@@ -256,6 +291,7 @@ void UnitDieBState::think()
  		else
  		{
  			convertUnitToCorpse();
@@ -24028,7 +24043,7 @@ index b353c8db4..171cc0b6a 100644
  		}
  
  		_parent->getSave()->clearUnitSelection(_unit);
-@@ -347,10 +381,20 @@ void UnitDieBState::convertUnitToCorpse()
+@@ -347,10 +383,20 @@ void UnitDieBState::convertUnitToCorpse()
   */
  void UnitDieBState::playDeathSound()
  {
@@ -25710,10 +25725,10 @@ index 000000000..ba1fc8909
 +}
 diff --git a/src/FirstPerson/FirstPersonAmbience.cpp b/src/FirstPerson/FirstPersonAmbience.cpp
 new file mode 100644
-index 000000000..f2b4d8b18
+index 000000000..6dde2cf63
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonAmbience.cpp
-@@ -0,0 +1,731 @@
+@@ -0,0 +1,734 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -26419,11 +26434,14 @@ index 000000000..f2b4d8b18
 +		target[FIRE_FAR] = fire * std::sqrt(farShare);
 +	}
 +	const float ease = 1.0f - (float)std::exp(-elapsedSeconds / 0.3);
++	// (hushed: at once, as the frozen feed's sound goes; a player, GitHub issue #291: the fire's hiss "plays normally even
++	// when audio should be hiccupping")
++	const bool hushed = scene && scene->hushed;
 +	for (int loop = 0; loop < LOOP_COUNT; ++loop)
 +	{
 +		if (!_chunks[loop]) continue;
-+		const float wanted = target[loop] * level;
-+		_gain[loop] += (wanted - _gain[loop]) * ease;
++		const float wanted = hushed ? 0.0f : target[loop] * level;
++		_gain[loop] = hushed ? 0.0f : _gain[loop] + (wanted - _gain[loop]) * ease;
 +		if (wanted == 0.0f && _gain[loop] < 0.004f) _gain[loop] = 0.0f;
 +		Mix_VolumeChunk(_chunks[loop], (int)std::lround(std::clamp(_gain[loop], 0.0f, 1.0f) * MIX_MAX_VOLUME));
 +	}
@@ -26447,10 +26465,10 @@ index 000000000..f2b4d8b18
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonAmbience.h b/src/FirstPerson/FirstPersonAmbience.h
 new file mode 100644
-index 000000000..bff3b6898
+index 000000000..70ee86f05
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonAmbience.h
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,113 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -26522,6 +26540,7 @@ index 000000000..bff3b6898
 +	float fireFocus = 0.0f;         // how much they lie to one side: 1 all one way, 0 all round the soldier
 +	float fireDistance = 0.0f;      // the nearest one, in tiles
 +	float fireThroughWalls = 1.0f;  // how much of the loudest one comes through: 1 nothing between, 0.5 a window, 0 a wall
++	bool hushed = false;            // the soldier looked through burst (setting "Burst sound freeze"): every loop silent at once
 +};
 +
 +/**
@@ -26565,10 +26584,10 @@ index 000000000..bff3b6898
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..9420c9a71
+index 000000000..04f0c0a3f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,2870 @@
+@@ -0,0 +1,2881 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -28878,6 +28897,17 @@ index 000000000..9420c9a71
 +}
 +
 +/**
++ * Setting "Obliteration": a unit that burst before the squad's eyes goes down at once, as with "Quick deaths" (see
++ * FirstPersonApi.h): its body is gone, and the game's turn and fall it went through unseen held the kill back (a player,
++ * GitHub issue #291: obliterated enemies "have a white hit marker, spray, brief pause, then red hit marker"; a big
++ * flier's death "took strangely long to actually engage").
++ */
++bool burstDownAtOnce(BattlescapeState *state, const BattleUnit *unit)
++{
++	return FirstPersonMode::burstSeen(state, unit);
++}
++
++/**
 + * Setting "Burst sound freeze": a battle sound the game played, on its channel (see FirstPersonApi.h,
 + * FirstPersonMode::battleSoundPlayed).
 + */
@@ -29441,10 +29471,10 @@ index 000000000..9420c9a71
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..34367d5b5
+index 000000000..f57129e12
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,631 @@
+@@ -0,0 +1,634 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -29870,6 +29900,8 @@ index 000000000..34367d5b5
 +/// falls (UnitDieBState::playDeathSound; a player, GitHub issue #284: "plaster a ratman to a farm wall as a fine paste,
 +/// and he screams RIGHT after"). On the map, where it burns black as it falls, it cries as ever.
 +bool deathCrySilenced(BattlescapeState *state, const BattleUnit *unit);
++/// Setting "Obliteration": does a unit that burst before the squad's eyes go down at once (its body gone: no fall to wait for)?
++bool burstDownAtOnce(BattlescapeState *state, const BattleUnit *unit);
 +/// Setting "Burst sound freeze": the game played a battle sound (BattlescapeGame::playSound: a hit's, a blast's, a blow's...)
 +/// on a mixer channel (-1: none). The one of the blow that burst the soldier looked through in 3D stutters there, as a frozen
 +/// computer's sound does, then stops (a player, GitHub issue #291); every other plays as ever.
@@ -30011,6 +30043,7 @@ index 000000000..34367d5b5
 +inline void unitObliterated(BattlescapeState *, BattleUnit *, const Position &, const RuleDamageType *) { }
 +inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *) { }
 +inline bool deathCrySilenced(BattlescapeState *, const BattleUnit *) { return false; }
++inline bool burstDownAtOnce(BattlescapeState *, const BattleUnit *) { return false; }
 +inline void battleSoundPlayed(BattlescapeState *, int) { }
 +inline const RuleDamageType *overkillDamageType(const Mod *, const RuleDamageType *type, RuleDamageType &) { return type; }
 +inline float overKillShare(float armorShare) { return armorShare; }
@@ -43823,10 +43856,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..84215b03f
+index 000000000..628961398
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5722 @@
+@@ -0,0 +1,5725 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -46528,6 +46561,9 @@ index 000000000..84215b03f
 +	if (isActive())
 +	{
 +		_view->ambientScene(ambientScene);
++		// (setting "Burst sound freeze": silent from the burst of the soldier looked through till the view goes on, the blow's
++		// sound stuttering alone; see battleSoundPlayed)
++		ambientScene.hushed = Options::fpsBurstSoundFreeze && _cameraBurstAt != 0;
 +	}
 +	_ambience->update(ambientScene.ready ? &ambientScene : nullptr, elapsedSeconds);
 +
@@ -74493,10 +74529,10 @@ index 000000000..c323ae1c3
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonSpriteHits.cpp b/src/FirstPerson/FirstPersonSpriteHits.cpp
 new file mode 100644
-index 000000000..bddcbb05e
+index 000000000..8f2b6993f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonSpriteHits.cpp
-@@ -0,0 +1,1151 @@
+@@ -0,0 +1,1156 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -75113,6 +75149,7 @@ index 000000000..bddcbb05e
 +	double along;  // where the line crosses the card, in voxels from its start
 +	bool solid;    // on a solid pixel of the picture
 +	LineBody body; // with "Voxel units": its body (body.body set), tested voxel by voxel instead of the card
++	double ceiling = std::numeric_limits<double>::max(); // nothing of it met at or above this height (the floor over its head, see hitCeiling)
 +};
 +struct LineContext
 +{
@@ -75251,6 +75288,9 @@ index 000000000..bddcbb05e
 +		if (asideX * asideX + asideY * asideY > reach * reach) continue;
 +		LineCard lineCard;
 +		lineCard.unit = unit;
++		// (nothing of it above the floor over its head, where it isn't drawn: see FirstPersonView::unitCeiling)
++		const double ceiling = FirstPersonView::unitCeiling(save, unit, anchor[2]);
++		if (ceiling - anchor[2] >= UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight())) lineCard.ceiling = ceiling;
 +		const VoxelUnitModel::FallShape *fall;
 +		int facing;
 +		if (const VoxelUnitModel *body = hitBody(save, unit, fall, facing))
@@ -75318,6 +75358,7 @@ index 000000000..bddcbb05e
 +	for (const LineCard &lineCard : line.cards)
 +	{
 +		if (onlyVisible && !lineCard.unit->getVisible()) continue;
++		if (middle[2] >= lineCard.ceiling) continue; // (above the floor over its head, where it isn't drawn)
 +		double along;
 +		if (lineCard.body.body)
 +		{
@@ -78152,10 +78193,10 @@ index 000000000..ece629dc4
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..b2c7704c4
+index 000000000..45f1fa1c2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2506 @@
+@@ -0,0 +1,2509 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -78387,6 +78428,11 @@ index 000000000..b2c7704c4
 +	/// off the flat slanted face: see the function)? 0 no; 1 from the tile's north-west corner to its south-east; 2 from
 +	/// its north-east corner to its south-west.
 +	static int diagonalWallOf(const VoxelModel &model);
++	/// The floor over a unit's head (see UnitCeilingLevels): the first level above it where half its tiles or more have a
++	/// floor (a lift's pad too, which the map draws over it), as its picture and body are drawn cut off and as the lines of sight and
++	/// fire meet them; none (NoCeilingCut) where that would leave less than UnitCeilingCutLeast of its height.
++	/// @param feetZ Where it stands, in voxels.
++	static double unitCeiling(const SavedBattleGame *save, const BattleUnit *unit, double feetZ);
 +	/// A tile's solid mask: for each row of voxels, [z][y], a bit for each x where any of the
 +	/// tile's parts has a voxel (window glass included). See TileView::solid.
 +	typedef const Uint16 (*SolidRows)[16];
@@ -79864,8 +79910,6 @@ index 000000000..b2c7704c4
 +	static constexpr double NoFloorCut = -1e9;
 +	/// A standing sprite isn't cut off under any ceiling (see SpriteDraw::ceilingCut, ceilingAbove).
 +	static constexpr double NoCeilingCut = 1e9;
-+	/// ... nor under one that would leave less than this much of its height (see ceilingOver).
-+	static constexpr double CeilingCutLeast = 0.65;
 +	/// One sprite to draw standing in the world (see drawSprite).
 +	struct SpriteDraw
 +	{
@@ -89377,10 +89421,10 @@ index 000000000..1608b0182
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..f1807a1ea
+index 000000000..8b5255d04
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,850 @@
+@@ -0,0 +1,857 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -89861,6 +89905,13 @@ index 000000000..f1807a1ea
 +/// voxels within PalmCoreHalf of the trunk's axis each way, by a stem PalmStemDarker shades darker than the frond.
 +const float PalmCoreHalf = 4.5f;
 +const int PalmStemDarker = 2;
++/// A unit's picture or voxel body is cut off at the floor over its head, the first one above it through the levels open
++/// between (a UFO's hall two levels high), as the map draws that floor over it; looked for up to UnitCeilingLevels levels
++/// up, and not where it would leave less than UnitCeilingCutLeast of the unit's height. Drawn so (FirstPersonView::ceilingOver)
++/// and met so by the lines of sight and fire (FirstPersonSpriteHits.cpp: a player, GitHub issue #291, of a Final Mod Pack
++/// Salamandron two levels down, "HUGE units ... clip THROUGH ceilings, and CAN be both spotted, and killed this way").
++const double UnitCeilingCutLeast = 0.65;
++const int UnitCeilingLevels = 3;
 +const float ScatterLoneShare = 0.9f;
 +const float FoliageGreenShare = 0.6f, FoliageBulkShare = 0.4f;
 +const int FoliageGreenMargin = 4;
@@ -93130,10 +93181,10 @@ index 000000000..b55e2e92f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..69670cc30
+index 000000000..efdd083d3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,6088 @@
+@@ -0,0 +1,6146 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -94647,22 +94698,28 @@ index 000000000..69670cc30
 + * (the ceiling of the room the point is in). A unit's picture and its voxel body are cut off there: a unit's art is
 + * often taller than a level (a hat, a helmet's crest, a unit on a raised floor), the map draws the floor above over
 + * it, and in 3D its top stood out of the roof for anyone up there to see (a player, GitHub issue #206, "head stuck in
-+ * roof"). Under the open sky, a stairwell or a hole nothing is cut.
++ * roof"). The first floor up, through levels open between (see UnitCeilingLevels). Under the open sky, a stairwell or a
++ * hole nothing is cut.
 + * @param world The point it stands at, in voxels.
 + * @return The height of the ceiling, in voxels; NoCeilingCut without a floor above.
 + */
 +double FirstPersonView::ceilingAbove(const double world[3]) const
 +{
-+	const int level = (int)std::floor(world[2] / Position::TileZ) + 1;
-+	if (!_save || level >= _save->getMapSizeZ())
++	if (!_save)
 +	{
 +		return NoCeilingCut;
 +	}
-+	return solidVoxel((int)std::floor(world[0]), (int)std::floor(world[1]), level * Position::TileZ) ? level * (double)Position::TileZ : NoCeilingCut;
++	// (the first floor up, through the levels open between: under a hall two levels high the roof, see UnitCeilingLevels)
++	const int above = (int)std::floor(world[2] / Position::TileZ) + 1;
++	for (int level = above; level < _save->getMapSizeZ() && level < above + UnitCeilingLevels; ++level)
++	{
++		if (solidVoxel((int)std::floor(world[0]), (int)std::floor(world[1]), level * Position::TileZ)) return level * (double)Position::TileZ;
++	}
++	return NoCeilingCut;
 +}
 +
 +/**
-+ * The ceiling a unit is cut off at (see ceilingAbove): none where that would leave less than CeilingCutLeast of its
++ * The ceiling a unit is cut off at (see ceilingAbove): none where that would leave less than UnitCeilingCutLeast of its
 + * height. A unit on a raised floor under a low roof, the deck of a transport, has half its height above the floor
 + * over it: the map draws it whole over the roof, and cut off it was a stump ("the element to make voxel units NOT
 + * appear through roofs goes a little too far ... if a unit is, say, above 35% 'reduced' under a roof ... just draw
@@ -94673,8 +94730,33 @@ index 000000000..69670cc30
 + */
 +double FirstPersonView::ceilingOver(const double world[3], const BattleUnit *unit) const
 +{
-+	const double ceiling = ceilingAbove(world);
-+	return ceiling - world[2] < CeilingCutLeast * (unit->getHeight() + unit->getFloatHeight()) ? NoCeilingCut : ceiling;
++	// (the view's floor over the point, or the map's over any of its tiles, the lower: a big unit under a lift's pad,
++	// which has no voxels, stood up through the shaft into the room above, seen and shot there)
++	const double ceiling = std::min(ceilingAbove(world), unitCeiling(_save, unit, world[2]));
++	return ceiling - world[2] < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight()) ? NoCeilingCut : ceiling;
++}
++
++double FirstPersonView::unitCeiling(const SavedBattleGame *save, const BattleUnit *unit, double feetZ)
++{
++	if (!save || !unit)
++	{
++		return NoCeilingCut;
++	}
++	const Position at = unit->getPosition();
++	const int size = unit->getArmor()->getSize(), above = (int)std::floor(feetZ / Position::TileZ) + 1;
++	for (int level = above; level < save->getMapSizeZ() && level < above + UnitCeilingLevels; ++level)
++	{
++		// (at least half its tiles under a floor: a big unit with a corner under a balcony stands whole in the open)
++		int covered = 0;
++		for (int dy = 0; dy < size; ++dy)
++			for (int dx = 0; dx < size; ++dx)
++			{
++				const Tile *tile = const_cast<SavedBattleGame*>(save)->getTile(Position(at.x + dx, at.y + dy, level));
++				covered += tile && tile->getMapData(O_FLOOR) ? 1 : 0;
++			}
++		if (covered * 2 >= size * size) return level * (double)Position::TileZ;
++	}
++	return NoCeilingCut;
 +}
 +
 +/**
@@ -95106,6 +95188,27 @@ index 000000000..69670cc30
 +		return found->second;
 +	}
 +	std::vector<Uint8> &blood = _bloodColors[key];
++	// (named in the mod's table `blood:`: the palette's colour nearest the one it gives, and the shades round it in its group)
++	const RuleFirstPerson::Blood *named = armor ? _game->getMod()->getFirstPerson().getBlood(armor->getType()) : nullptr;
++	if (named && !named->color.empty())
++	{
++		if (const SDL_Color *palette = getPalette())
++		{
++			int nearest = 1, nearestDistance = INT_MAX;
++			for (int color = 1; color < 256; ++color)
++			{
++				const int dr = palette[color].r - named->color[0], dg = palette[color].g - named->color[1], db = palette[color].b - named->color[2];
++				const int distance = dr * dr + dg * dg + db * db;
++				if (distance < nearestDistance) { nearestDistance = distance; nearest = color; }
++			}
++			for (int shade = -1; shade <= 2; ++shade)
++			{
++				const int color = nearest + shade;
++				if (color > 0 && color < 256 && color >> 4 == nearest >> 4) blood.push_back((Uint8)color);
++			}
++		}
++		return blood;
++	}
 +	SurfaceSet *floorSprites = _game->getMod()->getSurfaceSet("FLOOROB.PCK", false);
 +	SurfaceSet *sheet = armor ? _game->getMod()->getSurfaceSet(armor->getSpriteSheet(), false) : nullptr;
 +	if (!floorSprites || !sheet)
@@ -95224,8 +95327,11 @@ index 000000000..69670cc30
 + * @param unit The unit.
 + * @return True for flesh.
 + */
-+static bool bleedsWhenBurst(const BattleUnit *unit)
++static bool bleedsWhenBurst(const RuleFirstPerson &rules, const BattleUnit *unit)
 +{
++	// (as the mod's table `blood:` names its armour, else a hull, a tank's, or bleed-immune armour bursts as a machine)
++	const RuleFirstPerson::Blood *named = rules.getBlood(unit->getArmor()->getType());
++	if (named && named->bleeds >= 0) return named->bleeds == 1;
 +	return FirstPerson::hullLayBack(unit) <= 0.0 && !unit->getArmor()->getBleedImmune(false);
 +}
 +
@@ -95340,7 +95446,7 @@ index 000000000..69670cc30
 +	}
 +	const float middle[3] = { (float)feet[0], (float)feet[1], (float)(feet[2] + 0.5 * unit->getHeight() * unitScale) };
 +	_burstLookedThrough = lookedThrough;
-+	burstPieces(pieces, middle, away, burn, hot, blast, bleedsWhenBurst(unit), size, bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()), (float)(feet[2] - lift));
++	burstPieces(pieces, middle, away, burn, hot, blast, bleedsWhenBurst(_game->getMod()->getFirstPerson(), unit), size, bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()), (float)(feet[2] - lift));
 +	_burstLookedThrough = false;
 +	return true;
 +}
@@ -95416,7 +95522,7 @@ index 000000000..69670cc30
 +		_spriteBuffer->clear();
 +	}
 +	const float middle[3] = { (float)ground[0], (float)ground[1], (float)ground[2] + 3.0f };
-+	burstPieces(pieces, middle, away, burn, hot, blast, owner ? bleedsWhenBurst(owner) : true, 1, bloodOf(owner ? owner->getArmor() : nullptr, { item->getRules() }), (float)ground[2]);
++	burstPieces(pieces, middle, away, burn, hot, blast, owner ? bleedsWhenBurst(_game->getMod()->getFirstPerson(), owner) : true, 1, bloodOf(owner ? owner->getArmor() : nullptr, { item->getRules() }), (float)ground[2]);
 +}
 +
 +/**
@@ -95577,7 +95683,9 @@ index 000000000..69670cc30
 +		if (const SDL_Color *palette = getPalette(); palette && !_nearestRgb.empty())
 +		{
 +			const SDL_Color &from = palette[splashColor];
-+			const double brighter = std::max(BloodSplashBrighter, BloodSplashLeastTop / std::max({ 1, (int)from.r, (int)from.g, (int)from.b }));
++			// (never past the brightest channel's full, where the others would go on and the hue turn: an orange cloud went yellow)
++			const int top = std::max({ 1, (int)from.r, (int)from.g, (int)from.b });
++			const double brighter = std::min(255.0 / top, std::max(BloodSplashBrighter, BloodSplashLeastTop / top));
 +			auto fiveBits = [brighter](int channel) { return std::clamp((int)std::lround(channel * brighter * 31.0 / 255.0), 0, 31); };
 +			splashColor = _nearestRgb[(fiveBits(from.r) << 10) | (fiveBits(from.g) << 5) | fiveBits(from.b)];
 +		}
@@ -99222,6 +99330,7 @@ index 000000000..69670cc30
 +}
 +
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
++
 diff --git a/src/FirstPerson/FirstPersonViewStereo.cpp b/src/FirstPerson/FirstPersonViewStereo.cpp
 new file mode 100644
 index 000000000..6786e4c99
@@ -128174,10 +128283,10 @@ index 000000000..f3fca9a33
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 000000000..8c847b940
+index 000000000..962e85a81
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,753 @@
+@@ -0,0 +1,786 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -128386,6 +128495,12 @@ index 000000000..8c847b940
 +	struct Palm { int crown = -1, south = -1, east = -1; };
 +private:
 +	std::map<std::string, std::vector<Palm>> _palms; // terrain data set -> its palms (see getPalms)
++public:
++	/// A unit's blood as a mod names it (the table `blood:`): its colour as red, green and blue (empty: as its corpse shows
++	/// it), and whether it bursts into blood (1) or, as a machine, into sparks and smoke (0); -1: as the game has it.
++	struct Blood { std::vector<int> color; int bleeds = -1; };
++private:
++	std::map<std::string, Blood> _blood; // armour type -> its blood (see getBlood)
 +	std::map<std::string, std::set<int>> _waterRecords; // terrain data set -> its records that are water (the sea round a ship, among its parts)
 +	struct StillWater { Uint16 groups = 0; std::set<int> records; }; // the palette's colour groups (a bit each) that are water on a data set's floors; its records, or all
 +	std::map<std::string, StillWater> _stillWater;  // terrain data set -> its still water (a pond, a swamp, a paddy)
@@ -128598,6 +128713,27 @@ index 000000000..8c847b940
 +				entry.tryRead("records", records);
 +				entry.tryRead("from", from);
 +				for (const int record : records) _turned[std::make_pair(dataSet, record)] = from;
++			}
++		}
++
++		// Blood (a player, GitHub issue #296: "having paths for modders to fix their own stuff (set if bleed, set bleed color,
++		// ect) would be good"): by armour, the colour its blood is, as red, green and blue (the palette's nearest colour and the
++		// shades round it, on bursts, pools, stains and trails), and whether it bursts into blood or, as a machine, into sparks
++		// and smoke. Each `{ armors: [...], color: [r, g, b], bleeds: true / false }`; either left out is as the 3D view finds
++		// it (the colours its corpse's picture shows; bleed-immune armour sparks). A later entry for an armour replaces it.
++		if (const auto& bloods = reader["blood"])
++		{
++			for (const auto& entry : bloods.children())
++			{
++				std::vector<std::string> armors;
++				Blood blood;
++				std::string bleeds;
++				entry.tryRead("armors", armors);
++				entry.tryRead("color", blood.color);
++				entry.tryRead("bleeds", bleeds);
++				if (blood.color.size() != 3) blood.color.clear();
++				blood.bleeds = bleeds == "true" || bleeds == "yes" ? 1 : bleeds == "false" || bleeds == "no" ? 0 : -1;
++				for (const std::string &armor : armors) _blood[armor] = blood;
 +			}
 +		}
 +
@@ -128863,6 +128999,12 @@ index 000000000..8c847b940
 +	{
 +		auto found = _signalLevels.find(mission);
 +		return found != _signalLevels.end() ? found->second : 1;
++	}
++	/// An armour's blood as the mod names it (the table `blood:`), or null.
++	const Blood *getBlood(const std::string &armor) const
++	{
++		auto found = _blood.find(armor);
++		return found != _blood.end() ? &found->second : nullptr;
 +	}
 +	/// The palms of a terrain data set (the table `palms:`), or null for none.
 +	const std::vector<Palm> *getPalms(const std::string &dataSet) const

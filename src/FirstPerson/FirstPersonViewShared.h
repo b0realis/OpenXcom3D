@@ -478,6 +478,13 @@ const int ScatterLeastPins = 3, ScatterLeastLayers = 5, ScatterLeafHalf = 1;
 /// voxels within PalmCoreHalf of the trunk's axis each way, by a stem PalmStemDarker shades darker than the frond.
 const float PalmCoreHalf = 4.5f;
 const int PalmStemDarker = 2;
+/// A unit's picture or voxel body is cut off at the floor over its head, the first one above it through the levels open
+/// between (a UFO's hall two levels high), as the map draws that floor over it; looked for up to UnitCeilingLevels levels
+/// up, and not where it would leave less than UnitCeilingCutLeast of the unit's height. Drawn so (FirstPersonView::ceilingOver)
+/// and met so by the lines of sight and fire (FirstPersonSpriteHits.cpp: a player, GitHub issue #291, of a Final Mod Pack
+/// Salamandron two levels down, "HUGE units ... clip THROUGH ceilings, and CAN be both spotted, and killed this way").
+const double UnitCeilingCutLeast = 0.65;
+const int UnitCeilingLevels = 3;
 const float ScatterLoneShare = 0.9f;
 const float FoliageGreenShare = 0.6f, FoliageBulkShare = 0.4f;
 const int FoliageGreenMargin = 4;

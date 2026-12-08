@@ -231,7 +231,7 @@ SETTINGS = [
         ('Dynamic music', 'NO', 'YES / NO', 'Tenser music while aliens are in sight.', ''),
         ('Hit, kill and swing sounds', 'NO', 'YES / NO', 'A tick for a hit, a duller one for a hit that did no harm, a double tick for a kill, a swoosh for your swings, your heartbeat once hurt below half health, and window glass shattering.', "The optional hit/kill confirmation sounds work in first person and 3DIso. The game's own sounds, including alien death cries and weapon sounds, play with this on or off."),
         ('Ambient sounds', 'On', 'On / Quiet / Off', 'Rain and wind in the weather that has them, muffled under a roof, and the fires near you crackling from their side, louder as you come closer. Made by the game; Quiet: half as loud.', 'Hear the storm outside, and a fire before you see it.'),
-        ('Burst sound freeze', 'YES', 'YES / NO', 'When the soldier you look through bursts (Obliteration), the blow\'s sound hangs like a frozen computer\'s: its first tenth of a second stutters until about 0.7 s, then silence. First person only.', 'Their camera dies with them, sound and all. NO: the sound plays in full.'),
+        ('Burst sound freeze', 'YES', 'YES / NO', 'When the soldier you look through bursts (Obliteration), the blow\'s sound hangs like a frozen computer\'s: its first tenth of a second stutters until about 0.7 s, then silence; rain, wind and fires hush with it. First person only.', 'Their camera dies with them, sound and all. NO: the sound plays in full.'),
     ]),
     ('Screen', [
         ('Renderer', 'CPU', 'CPU / GPU', 'GPU: the graphics card casts the 3D world\'s rays, the same picture as the CPU\'s. Proved on Linux and on an Apple silicon Mac, new on Windows; the CPU draws by itself wherever the card can\'t.',

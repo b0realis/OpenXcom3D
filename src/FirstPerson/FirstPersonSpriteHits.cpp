@@ -614,6 +614,7 @@ struct LineCard
 	double along;  // where the line crosses the card, in voxels from its start
 	bool solid;    // on a solid pixel of the picture
 	LineBody body; // with "Voxel units": its body (body.body set), tested voxel by voxel instead of the card
+	double ceiling = std::numeric_limits<double>::max(); // nothing of it met at or above this height (the floor over its head, see hitCeiling)
 };
 struct LineContext
 {
@@ -752,6 +753,9 @@ void prepareLine(SavedBattleGame *save, const Position &origin, const Position &
 		if (asideX * asideX + asideY * asideY > reach * reach) continue;
 		LineCard lineCard;
 		lineCard.unit = unit;
+		// (nothing of it above the floor over its head, where it isn't drawn: see FirstPersonView::unitCeiling)
+		const double ceiling = FirstPersonView::unitCeiling(save, unit, anchor[2]);
+		if (ceiling - anchor[2] >= UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight())) lineCard.ceiling = ceiling;
 		const VoxelUnitModel::FallShape *fall;
 		int facing;
 		if (const VoxelUnitModel *body = hitBody(save, unit, fall, facing))
@@ -819,6 +823,7 @@ BattleUnit *spriteHitAt(SavedBattleGame *save, const Position &voxel, const Posi
 	for (const LineCard &lineCard : line.cards)
 	{
 		if (onlyVisible && !lineCard.unit->getVisible()) continue;
+		if (middle[2] >= lineCard.ceiling) continue; // (above the floor over its head, where it isn't drawn)
 		double along;
 		if (lineCard.body.body)
 		{

@@ -53,6 +53,9 @@ firstPerson:
   # The area of the part's art it covers, in its pixels: [left, top, right, bottom]. UFO: the Skyranger's X.
   decals:
     - { game: xcom1, dataSet: PLANE, records: [9], side: east, area: [14, 13, 23, 24] }
+    # Final Mod Pack's cinema marquee, its lettering across two north walls (a player, GitHub issue #291: "X WARS" "is
+    # illegible in voxel mode").
+    - { game: xcom1, dataSet: COMBITS, records: [4, 5], side: south, area: [16, 0, 31, 39] }
   # Weather particles (only where the sky is open above), by the battle's environment (its
   # enviroEffects, as the big mods name them) or else by terrain data set. Rain and snow fall from
   # clouds that cover the sky.
@@ -202,6 +205,16 @@ firstPerson:
     - { dataSet: USOENTRY, records: [3], from: 4 }
     - { dataSet: LAM_WALL02, records: [45], from: 4 }
     - { dataSet: DAGON_WALL02, records: [45], from: 4 }
+  # Blood, by armour (for modders: a unit's blood where its corpse's picture doesn't tell it, or tells it wrong): the
+  # colour it bursts, pools, stains and trails in, as red, green and blue (the palette's nearest colour and the shades
+  # round it), and whether it bursts into blood or, as a machine, into sparks and smoke (bleeds: true / false). Either
+  # left out is as the 3D view finds it (the colours of the blood its corpse's picture shows, else the game's red;
+  # bleed-immune armour sparks). `{ armors: [...], color: [r, g, b], bleeds: true }`. A later entry for an armour
+  # replaces it, a later mod's too.
+  # Final Mod Pack's Chaser: a dull brown-orange, as its autopsy shows (its corpse has none of it; a player, GitHub
+  # issue #296).
+  blood:
+    - { armors: [STR_CHASER_STANDARD_ARMOR], color: [200, 128, 48] }
   # Palms: a palm whose crown the map draws on three tiles of the level over its trunk, its middle over the trunk and its
   # fronds on the tiles south and east of it, records of one terrain data set: in 3D the crown is turned to all four sides
   # of the trunk (the fronds on the tiles north and west too, where those have no object) and each frond joined to it.

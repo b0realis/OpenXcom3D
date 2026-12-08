@@ -2699,6 +2699,9 @@ void FirstPersonMode::think()
 	if (isActive())
 	{
 		_view->ambientScene(ambientScene);
+		// (setting "Burst sound freeze": silent from the burst of the soldier looked through till the view goes on, the blow's
+		// sound stuttering alone; see battleSoundPlayed)
+		ambientScene.hushed = Options::fpsBurstSoundFreeze && _cameraBurstAt != 0;
 	}
 	_ambience->update(ambientScene.ready ? &ambientScene : nullptr, elapsedSeconds);
 

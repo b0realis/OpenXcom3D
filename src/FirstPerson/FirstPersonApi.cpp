@@ -2307,6 +2307,17 @@ bool deathCrySilenced(BattlescapeState *state, const BattleUnit *unit)
 }
 
 /**
+ * Setting "Obliteration": a unit that burst before the squad's eyes goes down at once, as with "Quick deaths" (see
+ * FirstPersonApi.h): its body is gone, and the game's turn and fall it went through unseen held the kill back (a player,
+ * GitHub issue #291: obliterated enemies "have a white hit marker, spray, brief pause, then red hit marker"; a big
+ * flier's death "took strangely long to actually engage").
+ */
+bool burstDownAtOnce(BattlescapeState *state, const BattleUnit *unit)
+{
+	return FirstPersonMode::burstSeen(state, unit);
+}
+
+/**
  * Setting "Burst sound freeze": a battle sound the game played, on its channel (see FirstPersonApi.h,
  * FirstPersonMode::battleSoundPlayed).
  */

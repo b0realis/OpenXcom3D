@@ -229,6 +229,11 @@ public:
 	/// off the flat slanted face: see the function)? 0 no; 1 from the tile's north-west corner to its south-east; 2 from
 	/// its north-east corner to its south-west.
 	static int diagonalWallOf(const VoxelModel &model);
+	/// The floor over a unit's head (see UnitCeilingLevels): the first level above it where half its tiles or more have a
+	/// floor (a lift's pad too, which the map draws over it), as its picture and body are drawn cut off and as the lines of sight and
+	/// fire meet them; none (NoCeilingCut) where that would leave less than UnitCeilingCutLeast of its height.
+	/// @param feetZ Where it stands, in voxels.
+	static double unitCeiling(const SavedBattleGame *save, const BattleUnit *unit, double feetZ);
 	/// A tile's solid mask: for each row of voxels, [z][y], a bit for each x where any of the
 	/// tile's parts has a voxel (window glass included). See TileView::solid.
 	typedef const Uint16 (*SolidRows)[16];
@@ -1706,8 +1711,6 @@ private:
 	static constexpr double NoFloorCut = -1e9;
 	/// A standing sprite isn't cut off under any ceiling (see SpriteDraw::ceilingCut, ceilingAbove).
 	static constexpr double NoCeilingCut = 1e9;
-	/// ... nor under one that would leave less than this much of its height (see ceilingOver).
-	static constexpr double CeilingCutLeast = 0.65;
 	/// One sprite to draw standing in the world (see drawSprite).
 	struct SpriteDraw
 	{

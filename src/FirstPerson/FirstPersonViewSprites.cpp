@@ -1511,22 +1511,28 @@ double FirstPersonView::floorUnderside(const double world[3]) const
  * (the ceiling of the room the point is in). A unit's picture and its voxel body are cut off there: a unit's art is
  * often taller than a level (a hat, a helmet's crest, a unit on a raised floor), the map draws the floor above over
  * it, and in 3D its top stood out of the roof for anyone up there to see (a player, GitHub issue #206, "head stuck in
- * roof"). Under the open sky, a stairwell or a hole nothing is cut.
+ * roof"). The first floor up, through levels open between (see UnitCeilingLevels). Under the open sky, a stairwell or a
+ * hole nothing is cut.
  * @param world The point it stands at, in voxels.
  * @return The height of the ceiling, in voxels; NoCeilingCut without a floor above.
  */
 double FirstPersonView::ceilingAbove(const double world[3]) const
 {
-	const int level = (int)std::floor(world[2] / Position::TileZ) + 1;
-	if (!_save || level >= _save->getMapSizeZ())
+	if (!_save)
 	{
 		return NoCeilingCut;
 	}
-	return solidVoxel((int)std::floor(world[0]), (int)std::floor(world[1]), level * Position::TileZ) ? level * (double)Position::TileZ : NoCeilingCut;
+	// (the first floor up, through the levels open between: under a hall two levels high the roof, see UnitCeilingLevels)
+	const int above = (int)std::floor(world[2] / Position::TileZ) + 1;
+	for (int level = above; level < _save->getMapSizeZ() && level < above + UnitCeilingLevels; ++level)
+	{
+		if (solidVoxel((int)std::floor(world[0]), (int)std::floor(world[1]), level * Position::TileZ)) return level * (double)Position::TileZ;
+	}
+	return NoCeilingCut;
 }
 
 /**
- * The ceiling a unit is cut off at (see ceilingAbove): none where that would leave less than CeilingCutLeast of its
+ * The ceiling a unit is cut off at (see ceilingAbove): none where that would leave less than UnitCeilingCutLeast of its
  * height. A unit on a raised floor under a low roof, the deck of a transport, has half its height above the floor
  * over it: the map draws it whole over the roof, and cut off it was a stump ("the element to make voxel units NOT
  * appear through roofs goes a little too far ... if a unit is, say, above 35% 'reduced' under a roof ... just draw
@@ -1537,8 +1543,33 @@ double FirstPersonView::ceilingAbove(const double world[3]) const
  */
 double FirstPersonView::ceilingOver(const double world[3], const BattleUnit *unit) const
 {
-	const double ceiling = ceilingAbove(world);
-	return ceiling - world[2] < CeilingCutLeast * (unit->getHeight() + unit->getFloatHeight()) ? NoCeilingCut : ceiling;
+	// (the view's floor over the point, or the map's over any of its tiles, the lower: a big unit under a lift's pad,
+	// which has no voxels, stood up through the shaft into the room above, seen and shot there)
+	const double ceiling = std::min(ceilingAbove(world), unitCeiling(_save, unit, world[2]));
+	return ceiling - world[2] < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight()) ? NoCeilingCut : ceiling;
+}
+
+double FirstPersonView::unitCeiling(const SavedBattleGame *save, const BattleUnit *unit, double feetZ)
+{
+	if (!save || !unit)
+	{
+		return NoCeilingCut;
+	}
+	const Position at = unit->getPosition();
+	const int size = unit->getArmor()->getSize(), above = (int)std::floor(feetZ / Position::TileZ) + 1;
+	for (int level = above; level < save->getMapSizeZ() && level < above + UnitCeilingLevels; ++level)
+	{
+		// (at least half its tiles under a floor: a big unit with a corner under a balcony stands whole in the open)
+		int covered = 0;
+		for (int dy = 0; dy < size; ++dy)
+			for (int dx = 0; dx < size; ++dx)
+			{
+				const Tile *tile = const_cast<SavedBattleGame*>(save)->getTile(Position(at.x + dx, at.y + dy, level));
+				covered += tile && tile->getMapData(O_FLOOR) ? 1 : 0;
+			}
+		if (covered * 2 >= size * size) return level * (double)Position::TileZ;
+	}
+	return NoCeilingCut;
 }
 
 /**
@@ -1970,6 +2001,27 @@ const std::vector<Uint8> &FirstPersonView::bloodOf(const Armor *armor, const std
 		return found->second;
 	}
 	std::vector<Uint8> &blood = _bloodColors[key];
+	// (named in the mod's table `blood:`: the palette's colour nearest the one it gives, and the shades round it in its group)
+	const RuleFirstPerson::Blood *named = armor ? _game->getMod()->getFirstPerson().getBlood(armor->getType()) : nullptr;
+	if (named && !named->color.empty())
+	{
+		if (const SDL_Color *palette = getPalette())
+		{
+			int nearest = 1, nearestDistance = INT_MAX;
+			for (int color = 1; color < 256; ++color)
+			{
+				const int dr = palette[color].r - named->color[0], dg = palette[color].g - named->color[1], db = palette[color].b - named->color[2];
+				const int distance = dr * dr + dg * dg + db * db;
+				if (distance < nearestDistance) { nearestDistance = distance; nearest = color; }
+			}
+			for (int shade = -1; shade <= 2; ++shade)
+			{
+				const int color = nearest + shade;
+				if (color > 0 && color < 256 && color >> 4 == nearest >> 4) blood.push_back((Uint8)color);
+			}
+		}
+		return blood;
+	}
 	SurfaceSet *floorSprites = _game->getMod()->getSurfaceSet("FLOOROB.PCK", false);
 	SurfaceSet *sheet = armor ? _game->getMod()->getSurfaceSet(armor->getSpriteSheet(), false) : nullptr;
 	if (!floorSprites || !sheet)
@@ -2088,8 +2140,11 @@ const std::vector<Uint8> &FirstPersonView::bloodOf(const Armor *armor, const std
  * @param unit The unit.
  * @return True for flesh.
  */
-static bool bleedsWhenBurst(const BattleUnit *unit)
+static bool bleedsWhenBurst(const RuleFirstPerson &rules, const BattleUnit *unit)
 {
+	// (as the mod's table `blood:` names its armour, else a hull, a tank's, or bleed-immune armour bursts as a machine)
+	const RuleFirstPerson::Blood *named = rules.getBlood(unit->getArmor()->getType());
+	if (named && named->bleeds >= 0) return named->bleeds == 1;
 	return FirstPerson::hullLayBack(unit) <= 0.0 && !unit->getArmor()->getBleedImmune(false);
 }
 
@@ -2204,7 +2259,7 @@ bool FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int 
 	}
 	const float middle[3] = { (float)feet[0], (float)feet[1], (float)(feet[2] + 0.5 * unit->getHeight() * unitScale) };
 	_burstLookedThrough = lookedThrough;
-	burstPieces(pieces, middle, away, burn, hot, blast, bleedsWhenBurst(unit), size, bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()), (float)(feet[2] - lift));
+	burstPieces(pieces, middle, away, burn, hot, blast, bleedsWhenBurst(_game->getMod()->getFirstPerson(), unit), size, bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()), (float)(feet[2] - lift));
 	_burstLookedThrough = false;
 	return true;
 }
@@ -2280,7 +2335,7 @@ void FirstPersonView::obliterateBody(const BattleItem *item, const float away[3]
 		_spriteBuffer->clear();
 	}
 	const float middle[3] = { (float)ground[0], (float)ground[1], (float)ground[2] + 3.0f };
-	burstPieces(pieces, middle, away, burn, hot, blast, owner ? bleedsWhenBurst(owner) : true, 1, bloodOf(owner ? owner->getArmor() : nullptr, { item->getRules() }), (float)ground[2]);
+	burstPieces(pieces, middle, away, burn, hot, blast, owner ? bleedsWhenBurst(_game->getMod()->getFirstPerson(), owner) : true, 1, bloodOf(owner ? owner->getArmor() : nullptr, { item->getRules() }), (float)ground[2]);
 }
 
 /**
@@ -2441,7 +2496,9 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 		if (const SDL_Color *palette = getPalette(); palette && !_nearestRgb.empty())
 		{
 			const SDL_Color &from = palette[splashColor];
-			const double brighter = std::max(BloodSplashBrighter, BloodSplashLeastTop / std::max({ 1, (int)from.r, (int)from.g, (int)from.b }));
+			// (never past the brightest channel's full, where the others would go on and the hue turn: an orange cloud went yellow)
+			const int top = std::max({ 1, (int)from.r, (int)from.g, (int)from.b });
+			const double brighter = std::min(255.0 / top, std::max(BloodSplashBrighter, BloodSplashLeastTop / top));
 			auto fiveBits = [brighter](int channel) { return std::clamp((int)std::lround(channel * brighter * 31.0 / 255.0), 0, 31); };
 			splashColor = _nearestRgb[(fiveBits(from.r) << 10) | (fiveBits(from.g) << 5) | fiveBits(from.b)];
 		}
@@ -6086,3 +6143,4 @@ void FirstPersonView::drawIsoLayer()
 }
 
 // Thanks mom and dad! You were the ones who exposed me to my first comp.
+

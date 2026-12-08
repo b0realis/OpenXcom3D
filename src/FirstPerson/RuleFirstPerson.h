@@ -206,6 +206,12 @@ public:
 	struct Palm { int crown = -1, south = -1, east = -1; };
 private:
 	std::map<std::string, std::vector<Palm>> _palms; // terrain data set -> its palms (see getPalms)
+public:
+	/// A unit's blood as a mod names it (the table `blood:`): its colour as red, green and blue (empty: as its corpse shows
+	/// it), and whether it bursts into blood (1) or, as a machine, into sparks and smoke (0); -1: as the game has it.
+	struct Blood { std::vector<int> color; int bleeds = -1; };
+private:
+	std::map<std::string, Blood> _blood; // armour type -> its blood (see getBlood)
 	std::map<std::string, std::set<int>> _waterRecords; // terrain data set -> its records that are water (the sea round a ship, among its parts)
 	struct StillWater { Uint16 groups = 0; std::set<int> records; }; // the palette's colour groups (a bit each) that are water on a data set's floors; its records, or all
 	std::map<std::string, StillWater> _stillWater;  // terrain data set -> its still water (a pond, a swamp, a paddy)
@@ -418,6 +424,27 @@ public:
 				entry.tryRead("records", records);
 				entry.tryRead("from", from);
 				for (const int record : records) _turned[std::make_pair(dataSet, record)] = from;
+			}
+		}
+
+		// Blood (a player, GitHub issue #296: "having paths for modders to fix their own stuff (set if bleed, set bleed color,
+		// ect) would be good"): by armour, the colour its blood is, as red, green and blue (the palette's nearest colour and the
+		// shades round it, on bursts, pools, stains and trails), and whether it bursts into blood or, as a machine, into sparks
+		// and smoke. Each `{ armors: [...], color: [r, g, b], bleeds: true / false }`; either left out is as the 3D view finds
+		// it (the colours its corpse's picture shows; bleed-immune armour sparks). A later entry for an armour replaces it.
+		if (const auto& bloods = reader["blood"])
+		{
+			for (const auto& entry : bloods.children())
+			{
+				std::vector<std::string> armors;
+				Blood blood;
+				std::string bleeds;
+				entry.tryRead("armors", armors);
+				entry.tryRead("color", blood.color);
+				entry.tryRead("bleeds", bleeds);
+				if (blood.color.size() != 3) blood.color.clear();
+				blood.bleeds = bleeds == "true" || bleeds == "yes" ? 1 : bleeds == "false" || bleeds == "no" ? 0 : -1;
+				for (const std::string &armor : armors) _blood[armor] = blood;
 			}
 		}
 
@@ -683,6 +710,12 @@ public:
 	{
 		auto found = _signalLevels.find(mission);
 		return found != _signalLevels.end() ? found->second : 1;
+	}
+	/// An armour's blood as the mod names it (the table `blood:`), or null.
+	const Blood *getBlood(const std::string &armor) const
+	{
+		auto found = _blood.find(armor);
+		return found != _blood.end() ? &found->second : nullptr;
 	}
 	/// The palms of a terrain data set (the table `palms:`), or null for none.
 	const std::vector<Palm> *getPalms(const std::string &dataSet) const

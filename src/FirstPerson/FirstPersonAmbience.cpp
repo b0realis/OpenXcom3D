@@ -703,11 +703,14 @@ void FirstPersonAmbience::update(const AmbientScene *scene, double elapsedSecond
 		target[FIRE_FAR] = fire * std::sqrt(farShare);
 	}
 	const float ease = 1.0f - (float)std::exp(-elapsedSeconds / 0.3);
+	// (hushed: at once, as the frozen feed's sound goes; a player, GitHub issue #291: the fire's hiss "plays normally even
+	// when audio should be hiccupping")
+	const bool hushed = scene && scene->hushed;
 	for (int loop = 0; loop < LOOP_COUNT; ++loop)
 	{
 		if (!_chunks[loop]) continue;
-		const float wanted = target[loop] * level;
-		_gain[loop] += (wanted - _gain[loop]) * ease;
+		const float wanted = hushed ? 0.0f : target[loop] * level;
+		_gain[loop] = hushed ? 0.0f : _gain[loop] + (wanted - _gain[loop]) * ease;
 		if (wanted == 0.0f && _gain[loop] < 0.004f) _gain[loop] = 0.0f;
 		Mix_VolumeChunk(_chunks[loop], (int)std::lround(std::clamp(_gain[loop], 0.0f, 1.0f) * MIX_MAX_VOLUME));
 	}
