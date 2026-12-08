@@ -1704,16 +1704,14 @@ const float BloodCloudBurstLifeLeast = 7.0f, BloodCloudBurstLifeMost = 11.0f, Bl
 const int BloodSplashPuffs = 32;
 const float BloodSplashLifeLeast = 0.35f, BloodSplashLifeMost = 0.6f;
 const double BloodSplashBrighter = 1.7, BloodSplashLeastTop = 160.0;
-/// ... drawn thicker than the clouds of blood in water and growing faster (see drawSeeThroughSmoke): BloodSplashOpacity at
-/// most, from BloodSplashScaleFrom of the smoke's size to BloodSplashScaleTo, full within BloodSplashIn of its life (the
-/// owner: "The visceral obliteration cloud should be blood colour. And appear and dissipate quite quickly").
-const float BloodSplashOpacity = 0.9f, BloodSplashIn = 0.12f;
+/// ... drawn see-through, the sky showing through it (the owner: "The cloud should be more translucent"), and growing faster
+/// than the clouds of blood in water (see drawSeeThroughSmoke): BloodSplashOpacity at most, from BloodSplashScaleFrom of the
+/// smoke's size to BloodSplashScaleTo, full within BloodSplashIn of its life (the owner: "The visceral obliteration cloud
+/// should be blood colour. And appear and dissipate quite quickly").
+const float BloodSplashOpacity = 0.75f, BloodSplashIn = 0.12f;
 /// ... its smoke's darker pixels no darker than BloodSplashLeastShare of the blood's colour: darker still, the palette's
 /// nearest colours were no longer the blood's hue (a green cloud went navy and grey over the sky).
 const double BloodSplashLeastShare = 0.75;
-/// ... and each pixel BloodSplashThicker as thick as the smoke's (at most solid): as thin as smoke, the cloud showed the sky
-/// through it, a green one blue over the sky.
-const double BloodSplashThicker = 1.8;
 const double BloodSplashScaleFrom = 0.6, BloodSplashScaleTo = 1.3;
 /// A burst's body (the owner: "Make the whole obliteration visceral"): ObliterationGoreShare of its pieces are meat, in its
 /// blood's shades ObliterationGoreDarker darker, and one piece in ObliterationDripEvery drips ObliterationDrips drops of its
@@ -4888,10 +4886,6 @@ const FirstPersonView::SoftSmoke &FirstPersonView::bloodSmoke(const SoftSmoke &s
 	const int width = soft.colors->getWidth(), height = soft.colors->getHeight();
 	cloud.colors = new Surface(width, height);
 	cloud.opacity = soft.opacity;
-	if (vivid)
-	{
-		for (Uint8 &opacity : cloud.opacity) opacity = (Uint8)std::min(255.0, opacity * BloodSplashThicker);
-	}
 	cloud.smooth = soft.smooth;
 	auto brightness = [&](Uint8 color) { return 0.299 * palette[color].r + 0.587 * palette[color].g + 0.114 * palette[color].b; };
 	// (the frame's middle brightness: its coloured pixels' mean)
