@@ -41,6 +41,13 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 **But be careful!** It can be a traumatic experience.
 
+## 1.18-experimental-3 (a pre-release)
+
+The third test build ahead of 1.18 on the [Releases page](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.18-experimental-3); 1.17 stays the stable release. A more visceral *Obliteration*, blood that keeps its colour in every game, and 3DIso scrolling smoothly.
+
+- **New in experimental-3:** a burst's quick, translucent cloud of its blood with the weapon's own hit, gore, a harder spray and *Blood on the lens*; the original games' aliens bleed their own colours (a `blood:` table for modders); one *Universal obliteration* setting; voxel Reptoids, Tasoths and the Chryssalid mother with their tails behind them, the gals' waists in one piece; palms full from every side; 3DIso scrolls smoothly and walks at the classic map's pace; the settings search ignores case, spaces and marks; the *FPS counter* by name.
+- **Fixed:** TFTD's blood black and white on dark floors; smoke, fire, lift glow and rain through floors and hulls; a dock running across the sea; big units through ceilings; the WINO billboard and the cinema marquee; a dying unit's reflection spinning; lost sounds in heavy bursts.
+
 ## 1.18-experimental-2 (a pre-release)
 
 The second test build ahead of 1.18 on the [Releases page](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.18-experimental-2); 1.17 stays the stable release. 3DIso faster at the display's size (it keeps its shadows from frame to frame) and steady through shots, the 3D VIEW tab searches as you type, and the Steam Deck's black faces and water on SteamOS's preview driver fixed. Tell us what looks wrong: [open an issue](https://github.com/b0realis/OpenXcom3D/issues/new) with a screenshot and the save.
