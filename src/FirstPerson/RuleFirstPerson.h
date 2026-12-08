@@ -200,6 +200,12 @@ private:
 	std::map<std::string, std::string> _enviroSkies, _missionSkies, _terrainSkies; // environment, mission type, terrain -> its sky (space, moon, ...)
 	std::set<std::string> _water;                // terrain data sets whose floors are water (the sea)
 	std::map<std::pair<std::string, int>, int> _turned; // (terrain data set, record) -> the height from which its frames are turned from their art (see getTurnedFrom)
+public:
+	/// A palm whose crown the map draws on three tiles of the level over its trunk (the table `palms:`): the crown's middle
+	/// over the trunk and its fronds on the tiles south and east of it, records of one terrain data set.
+	struct Palm { int crown = -1, south = -1, east = -1; };
+private:
+	std::map<std::string, std::vector<Palm>> _palms; // terrain data set -> its palms (see getPalms)
 	std::map<std::string, std::set<int>> _waterRecords; // terrain data set -> its records that are water (the sea round a ship, among its parts)
 	struct StillWater { Uint16 groups = 0; std::set<int> records; }; // the palette's colour groups (a bit each) that are water on a data set's floors; its records, or all
 	std::map<std::string, StillWater> _stillWater;  // terrain data set -> its still water (a pond, a swamp, a paddy)
@@ -412,6 +418,26 @@ public:
 				entry.tryRead("records", records);
 				entry.tryRead("from", from);
 				for (const int record : records) _turned[std::make_pair(dataSet, record)] = from;
+			}
+		}
+
+		// Palms (a player, GitHub issue #291: the crown, built from its art, was a thin sheet seen from any side but the map's,
+		// its fronds floating: "you could probably apply this effect on EACH cardinal side (rotate, apply, rotate, apply) and
+		// the leaves should probably still all connect to the tree"): the crown's three records, whose fronds the 3D view
+		// turns to all four sides of the trunk and joins to it (FirstPersonView::buildPalmCrowns). Named one by one:
+		// { dataSet, crown, south, east }. A list replaces the earlier one.
+		if (const auto& palms = reader["palms"])
+		{
+			_palms.clear();
+			for (const auto& entry : palms.children())
+			{
+				std::string dataSet;
+				Palm palm;
+				entry.tryRead("dataSet", dataSet);
+				entry.tryRead("crown", palm.crown);
+				entry.tryRead("south", palm.south);
+				entry.tryRead("east", palm.east);
+				if (!dataSet.empty() && palm.crown >= 0 && palm.south >= 0 && palm.east >= 0) _palms[dataSet].push_back(palm);
 			}
 		}
 
@@ -657,6 +683,12 @@ public:
 	{
 		auto found = _signalLevels.find(mission);
 		return found != _signalLevels.end() ? found->second : 1;
+	}
+	/// The palms of a terrain data set (the table `palms:`), or null for none.
+	const std::vector<Palm> *getPalms(const std::string &dataSet) const
+	{
+		auto found = _palms.find(dataSet);
+		return found != _palms.end() ? &found->second : nullptr;
 	}
 	/// The height from which a terrain record's frames are turned from their art (the table `turned:`), or -1 if it isn't named.
 	int getTurnedFrom(const std::string &dataSet, int record) const

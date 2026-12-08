@@ -2766,6 +2766,215 @@ void FirstPersonView::buildCraftCopies()
 }
 
 /**
+ * Palms (the mod's table `palms:`; a player, GitHub issue #291: "you could probably apply this effect on EACH cardinal side
+ * (rotate, apply, rotate, apply) and the leaves should probably still all connect to the tree in some way"; the owner's word,
+ * a crown full from every side). The map draws a palm's crown on three tiles of the level over its trunk: its middle over the
+ * trunk, and fronds hanging on the tiles south and east of it; built from that art, seen from any side but the map's the crown
+ * was a thin sheet and its fronds floated. So the three parts' voxels are taken together round the trunk's axis, and turned
+ * to its other three sides with it, a quarter turn at a time, filling only where there is nothing yet (the art's own voxels
+ * keep their colours): the fronds then hang on all four sides, the north and west ones on the tiles there, which had no
+ * object (a tile that has one keeps it). And a frond that touches nothing leading to the crown's middle (PalmCoreHalf of the
+ * axis) is joined to it by a stem, a line of voxels a shade darker than the frond, from the frond's voxel nearest the axis to
+ * the crown's voxel nearest that. Only a picture: shots and sight go by the game's own shapes. Each view its own, made once
+ * a battle, after the models (see snapshotTile, which shows them while the palm's three records stand where they were).
+ */
+void FirstPersonView::buildPalmCrowns()
+{
+	_palmParts.clear();
+	_palmModels.clear();
+	// (OXC3D_NOPALMS: the crowns as the art has them, for comparing)
+	static const bool noPalms = getenv("OXC3D_NOPALMS") && *getenv("OXC3D_NOPALMS");
+	if (!_save || !_game || noPalms) return;
+	const RuleFirstPerson &firstPerson = _game->getMod()->getFirstPerson();
+	constexpr int Grid = 3 * Position::TileXY, Layers = Position::TileZ; // (the crown's three tiles by three, the middle one over the trunk)
+	// (where each of the five tiles lies in the grid: the middle, south, east, north, west)
+	const int corner[5][2] = { { 16, 16 }, { 16, 32 }, { 32, 16 }, { 16, 0 }, { 0, 16 } };
+	struct Crown { const MapData *parts[3]; const VoxelModel *models[5]; };
+	std::vector<Crown> crowns;
+	std::set<const MapDataSet*> done;
+	for (MapDataSet *dataSet : *_save->getMapDataSets())
+	{
+		const std::vector<RuleFirstPerson::Palm> *palms = firstPerson.getPalms(dataSet->getName());
+		if (!palms || !done.insert(dataSet).second) continue;
+		for (const RuleFirstPerson::Palm &palm : *palms)
+		{
+			if (std::max({ palm.crown, palm.south, palm.east }) >= (int)dataSet->getSize()) continue;
+			Crown crown;
+			crown.parts[0] = dataSet->getObject(palm.crown);
+			crown.parts[1] = dataSet->getObject(palm.south);
+			crown.parts[2] = dataSet->getObject(palm.east);
+			bool usable = true;
+			const VoxelModel *own[3] = {};
+			for (int which = 0; which < 3 && usable; ++which)
+			{
+				const MapData *mapData = crown.parts[which];
+				const Frames &frames = getFrames(mapData);
+				usable = mapData->getObjectType() == O_OBJECT && !frames.animated;
+				if (!usable) break;
+				// (as snapshotTile shows it on a tile with no floor under it, as a crown's are: leafy where it is foliage)
+				own[which] = getModel(mapData, frames.sprite[0], false);
+				if (own[which]->foliage) own[which] = leafyModel(mapData, frames.sprite[0]);
+			}
+			if (!usable) continue;
+			// The three parts' voxels together.
+			std::vector<Uint8> grid((size_t)Grid * Grid * Layers, 0);
+			auto at = [&](int x, int y, int z) -> Uint8 & { return grid[((size_t)z * Grid + y) * Grid + x]; };
+			for (int which = 0; which < 3; ++which)
+				for (int z = 0; z < Layers; ++z)
+					for (int y = 0; y < Position::TileXY; ++y)
+						for (int x = 0; x < Position::TileXY; ++x)
+							if (own[which]->color[z][y][x]) at(corner[which][0] + x, corner[which][1] + y, z) = own[which]->color[z][y][x];
+			// Turned a quarter, a half and three quarters round the trunk's axis (the middle tile's centre).
+			const std::vector<Uint8> art = grid;
+			for (int z = 0; z < Layers; ++z)
+				for (int y = 0; y < Grid; ++y)
+					for (int x = 0; x < Grid; ++x)
+					{
+						const Uint8 color = art[((size_t)z * Grid + y) * Grid + x];
+						if (!color) continue;
+						const int turned[3][2] = { { Grid - 1 - y, x }, { Grid - 1 - x, Grid - 1 - y }, { y, Grid - 1 - x } };
+						for (const auto &to : turned)
+							if (!at(to[0], to[1], z)) at(to[0], to[1], z) = color;
+					}
+			// Each frond joined to the crown's middle: the pieces (voxels touching, edges and corners too) that reach no voxel
+			// within PalmCoreHalf of the axis, each from its voxel nearest the axis to the middle's voxel nearest that.
+			std::vector<int> piece(grid.size(), -1);
+			std::vector<int> stack;
+			std::vector<std::array<int, 3>> core;
+			const float axis = Grid / 2.0f - 0.5f;
+			auto inCore = [&](int x, int y) { return std::abs(x - axis) <= PalmCoreHalf && std::abs(y - axis) <= PalmCoreHalf; };
+			for (int z = 0; z < Layers; ++z)
+				for (int y = 0; y < Grid; ++y)
+					for (int x = 0; x < Grid; ++x)
+						if (at(x, y, z) && inCore(x, y)) core.push_back({ x, y, z });
+			int pieces = 0;
+			for (size_t start = 0; start < grid.size() && !core.empty(); ++start)
+			{
+				if (!grid[start] || piece[start] >= 0) continue;
+				// (the piece, and whether it reaches the middle; its voxel nearest the axis, the highest of the nearest)
+				bool reaches = false;
+				int nearest[3] = { 0, 0, -1 };
+				float nearestDistance = 1e9f;
+				piece[start] = pieces;
+				stack.assign(1, (int)start);
+				while (!stack.empty())
+				{
+					const int cell = stack.back();
+					stack.pop_back();
+					const int x = cell % Grid, y = (cell / Grid) % Grid, z = cell / (Grid * Grid);
+					reaches = reaches || inCore(x, y);
+					const float distance = (x - axis) * (x - axis) + (y - axis) * (y - axis);
+					if (distance < nearestDistance || (distance == nearestDistance && z > nearest[2]))
+					{
+						nearestDistance = distance;
+						nearest[0] = x; nearest[1] = y; nearest[2] = z;
+					}
+					for (int dz = -1; dz <= 1; ++dz)
+						for (int dy = -1; dy <= 1; ++dy)
+							for (int dx = -1; dx <= 1; ++dx)
+							{
+								const int nx = x + dx, ny = y + dy, nz = z + dz;
+								if (nx < 0 || ny < 0 || nz < 0 || nx >= Grid || ny >= Grid || nz >= Layers) continue;
+								const size_t next = ((size_t)nz * Grid + ny) * Grid + nx;
+								if (!grid[next] || piece[next] >= 0) continue;
+								piece[next] = pieces;
+								stack.push_back((int)next);
+							}
+				}
+				++pieces;
+				if (reaches) continue;
+				const std::array<int, 3> *to = nullptr;
+				int toDistance = INT_MAX;
+				for (const auto &voxel : core)
+				{
+					const int dx = voxel[0] - nearest[0], dy = voxel[1] - nearest[1], dz = voxel[2] - nearest[2];
+					if (dx * dx + dy * dy + dz * dz < toDistance) { toDistance = dx * dx + dy * dy + dz * dz; to = &voxel; }
+				}
+				const Uint8 frond = at(nearest[0], nearest[1], nearest[2]);
+				const Uint8 stem = (Uint8)((frond & 0xF0) | std::min(15, (frond & 15) + PalmStemDarker));
+				const int steps = std::max({ std::abs((*to)[0] - nearest[0]), std::abs((*to)[1] - nearest[1]), std::abs((*to)[2] - nearest[2]) });
+				for (int step = 1; step < steps; ++step)
+				{
+					const int x = nearest[0] + (int)std::lround(((*to)[0] - nearest[0]) * (double)step / steps);
+					const int y = nearest[1] + (int)std::lround(((*to)[1] - nearest[1]) * (double)step / steps);
+					const int z = nearest[2] + (int)std::lround(((*to)[2] - nearest[2]) * (double)step / steps);
+					if (!at(x, y, z)) at(x, y, z) = stem;
+				}
+			}
+			// The five tiles' models.
+			const Surface *sprite = crown.parts[0]->getDataset()->getSurfaceset()->getFrame(getFrames(crown.parts[0]).sprite[0]);
+			for (int which = 0; which < 5; ++which)
+			{
+				VoxelModel &model = _palmModels.emplace_back();
+				clearModel(model);
+				for (int z = 0; z < Layers; ++z)
+					for (int y = 0; y < Position::TileXY; ++y)
+						for (int x = 0; x < Position::TileXY; ++x)
+						{
+							const Uint8 color = at(corner[which][0] + x, corner[which][1] + y, z);
+							if (!color) continue;
+							model.color[z][y][x] = color;
+							model.empty = false;
+							const int place[3] = { x, y, z };
+							for (int axisIndex = 0; axisIndex < 3; ++axisIndex)
+							{
+								model.min[axisIndex] = std::min<int>(model.min[axisIndex], place[axisIndex]);
+								model.max[axisIndex] = std::max<int>(model.max[axisIndex], place[axisIndex]);
+							}
+						}
+				colorHiddenSides(model, sprite);
+				crown.models[which] = &model;
+			}
+			crowns.push_back(crown);
+		}
+	}
+	if (crowns.empty()) return;
+	// The palms standing on the map: each crown's middle with its fronds south and east of it.
+	const int mapSizeX = _save->getMapSizeX(), mapSizeY = _save->getMapSizeY(), mapSizeZ = _save->getMapSizeZ();
+	auto objectAt = [&](int x, int y, int z) -> const MapData* {
+		if (x < 0 || y < 0 || x >= mapSizeX || y >= mapSizeY) return nullptr;
+		const Tile *tile = _save->getTile(Position(x, y, z));
+		return tile ? tile->getMapData(O_OBJECT) : nullptr;
+	};
+	int placed = 0;
+	for (int z = 0; z < mapSizeZ; ++z)
+		for (int y = 0; y < mapSizeY; ++y)
+			for (int x = 0; x < mapSizeX; ++x)
+			{
+				const MapData *middle = objectAt(x, y, z);
+				if (!middle) continue;
+				for (const Crown &crown : crowns)
+				{
+					if (middle != crown.parts[0] || objectAt(x, y + 1, z) != crown.parts[1] || objectAt(x + 1, y, z) != crown.parts[2]) continue;
+					const int tiles[5][2] = { { x, y }, { x, y + 1 }, { x + 1, y }, { x, y - 1 }, { x - 1, y } };
+					PalmPart part;
+					for (int which = 0; which < 3; ++which)
+					{
+						part.tiles[which] = (z * mapSizeY + tiles[which][1]) * mapSizeX + tiles[which][0];
+						part.parts[which] = crown.parts[which];
+					}
+					for (int which = 0; which < 5; ++which)
+					{
+						const int tileX = tiles[which][0], tileY = tiles[which][1];
+						if (tileX < 0 || tileY < 0 || tileX >= mapSizeX || tileY >= mapSizeY) continue;
+						const int index = (z * mapSizeY + tileY) * mapSizeX + tileX;
+						part.own = which < 3 ? crown.parts[which] : nullptr;
+						part.model = crown.models[which];
+						// (north and west: a tile with an object of its own keeps it, and another palm's part stays that palm's)
+						if ((which >= 3 && objectAt(tileX, tileY, z)) || crown.models[which]->empty || _palmParts.count(index)) continue;
+						_palmParts[index] = part;
+					}
+					++placed;
+					break;
+				}
+			}
+	if (placed)
+	{
+		Log(LOG_INFO) << "OpenXcom3D: " << placed << " palms' crowns turned to all four sides of their trunks";
+	}
+}
+
+/**
  * A model mirrored along an axis (see buildCraftCopies): its voxels, glass and open faces, its view from above and from the
  * side the art shows; made once per model and axis.
  */
@@ -6133,6 +6342,35 @@ void FirstPersonView::snapshotTile(int index, Tile *tile, bool trackWalls)
 							tileView.max[axis] = std::max(tileView.max[axis], grown->max[axis]);
 						}
 					}
+				}
+			}
+		}
+	}
+
+	// A palm's crown turned to all four sides of its trunk (see buildPalmCrowns), while the palm's three crown records stand
+	// where they were, and the tile's own object as built; watched every frame for that.
+	if (!_palmParts.empty())
+	{
+		const auto found = _palmParts.find(index);
+		if (found != _palmParts.end())
+		{
+			restless = true;
+			const PalmPart &palm = found->second;
+			bool holds = _leftOutParts.empty() && _ghostedParts.empty() && tile->getMapData(O_OBJECT) == palm.own;
+			for (int which = 0; which < 3 && holds; ++which)
+			{
+				const Tile *crownTile = _save->getTile(palm.tiles[which]);
+				holds = crownTile && crownTile->getMapData(O_OBJECT) == palm.parts[which];
+			}
+			if (holds)
+			{
+				tileView.part[O_OBJECT] = palm.model;
+				tileView.next[O_OBJECT] = nullptr;
+				tileView.empty = false;
+				for (int axis = 0; axis < 3; ++axis)
+				{
+					tileView.min[axis] = std::min(tileView.min[axis], palm.model->min[axis]);
+					tileView.max[axis] = std::max(tileView.max[axis], palm.model->max[axis]);
 				}
 			}
 		}

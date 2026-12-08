@@ -202,6 +202,14 @@ firstPerson:
     - { dataSet: USOENTRY, records: [3], from: 4 }
     - { dataSet: LAM_WALL02, records: [45], from: 4 }
     - { dataSet: DAGON_WALL02, records: [45], from: 4 }
+  # Palms: a palm whose crown the map draws on three tiles of the level over its trunk, its middle over the trunk and its
+  # fronds on the tiles south and east of it, records of one terrain data set: in 3D the crown is turned to all four sides
+  # of the trunk (the fronds on the tiles north and west too, where those have no object) and each frond joined to it.
+  # `{ dataSet, crown, south, east }`. A list replaces the earlier one.
+  # The commercial district's and the crib's palms (XPiratez's sets, which The X-Com Files and Final Mod Pack carry too).
+  palms:
+    - { dataSet: COMDECOR, crown: 13, south: 11, east: 12 }
+    - { dataSet: CRIBDECOR, crown: 14, south: 12, east: 13 }
   # The helmet cameras' bad signal, by mission (alien deployment) type: 1 a glitch now and then
   # (any mission not listed), 2 a lot (the aliens' own ground, where their machinery jams the
   # feed), 0 none. A later entry (or a later mod's) overrides.

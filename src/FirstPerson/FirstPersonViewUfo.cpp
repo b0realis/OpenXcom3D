@@ -72,6 +72,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <cstring>
 #include <SDL.h>
 #include "../Engine/Logger.h"
 #include "../Engine/Game.h"
@@ -309,6 +310,185 @@ void FirstPersonView::recolorCoveredJoints(VoxelModel &model, const MapData *map
 					if (!coveredAcross(innerX, innerY, z)) { model.color[z][y][x] = colors[z][innerY][innerX]; break; }
 				}
 			}
+}
+
+/**
+ * The seams of the terrain's things drawn over several tiles (a player, GitHub issue #291: a two-tile pin-up's blue frame showed
+ * in 3D between its halves, "Sprites should check how they tile with neighbors"), evened as our craft's hull joints are (see
+ * recolorCoveredJoints): on the map the next tile east or south is drawn over this one's edge, so the art's pixels it covers
+ * never show, and their paint (the thing's own end, a frame, a side) went on the voxels at the joint. A wall's or object's voxel
+ * near such a joint (its four rows) whose pixel a wall or object of the same data set next to it covers takes the colour of the
+ * nearest voxel inward whose pixel shows, as long as the part is solid on the way; the sides the art never shows follow it. Per
+ * record, as its model is: only the voxels every one of its places on the map has covered so (the last tile of a billboard,
+ * with nothing of its set next to it, keeps its frame). Not floors, doors, animated or turned parts, parts with glass or holes in
+ * their art, nor the parts of crafts (their joints are evened with their own models, see findUfos) and UFOs.
+ */
+void FirstPersonView::evenTerrainSeams()
+{
+	if (!_save || _sharedModelsOwner)
+	{
+		return;
+	}
+	const Uint32 startTick = SDL_GetTicks();
+	const int mapSizeX = _save->getMapSizeX(), mapSizeY = _save->getMapSizeY(), mapSizeZ = _save->getMapSizeZ();
+	// Per record: what stands next to each of its places, the walls and object of its set east [0] and south [1] (the next
+	// tile's floor, drawn after it too, covers only its foot, by the drawing order).
+	using NextParts = std::array<std::set<const MapData*>, 2>;
+	std::unordered_map<const MapData*, std::set<NextParts>> places;
+	for (int z = 0; z < mapSizeZ; ++z)
+		for (int y = 0; y < mapSizeY; ++y)
+			for (int x = 0; x < mapSizeX; ++x)
+			{
+				const Tile *tile = _save->getTile(Position(x, y, z));
+				if (!tile) continue;
+				const Tile *next[2] = { x + 1 < mapSizeX ? _save->getTile(Position(x + 1, y, z)) : nullptr, y + 1 < mapSizeY ? _save->getTile(Position(x, y + 1, z)) : nullptr };
+				for (int part = O_WESTWALL; part < 4; ++part)
+				{
+					const MapData *mapData = tile->getMapData((TilePart)part);
+					if (!mapData || !mapData->getDataset()) continue;
+					NextParts nextParts;
+					for (int side = 0; side < 2; ++side)
+						for (int nextPart = O_WESTWALL; nextPart < 4 && next[side]; ++nextPart)
+						{
+							const MapData *nextData = next[side]->getMapData((TilePart)nextPart);
+							if (nextData && nextData->getDataset() == mapData->getDataset()) nextParts[side].insert(nextData);
+						}
+					places[mapData].insert(nextParts);
+				}
+			}
+	int evened = 0;
+	for (const auto &entry : places)
+	{
+		const MapData *mapData = entry.first;
+		const std::set<NextParts> &nexts = entry.second;
+		const std::string &setName = mapData->getDataset()->getName();
+		if (std::any_of(nexts.begin(), nexts.end(), [](const NextParts &nextParts) { return nextParts[0].empty() && nextParts[1].empty(); })
+			|| mapData->isDoor() || mapData->isUFODoor() || mapData->getAltMCD() != 0 || _craftDataSets.count(setName) || _ufoDataSets.count(setName)
+			|| modelsAnimate(mapData) || turnedFrom(mapData) >= 0)
+		{
+			continue;
+		}
+		const Frames &frames = getFrames(mapData);
+		if (frames.steady)
+		{
+			continue;
+		}
+		VoxelModel &model = const_cast<VoxelModel&>(*getModel(mapData, frames.sprite[0], false));
+		if (model.empty || model.ghostly)
+		{
+			continue;
+		}
+		bool seeThrough = false;
+		for (int z = 0; z < Position::TileZ && !seeThrough; ++z)
+			for (int y = 0; y < Position::TileXY && !seeThrough; ++y) seeThrough = model.glass[z][y] || model.lookOnly[z][y] || model.clear[z][y];
+		if (seeThrough)
+		{
+			continue;
+		}
+		// (each place's next parts' first frames, and how much lower than this part the map draws them)
+		struct Next { const Surface *sprite; int lower; };
+		std::vector<std::array<std::vector<Next>, 2>> placeNexts;
+		for (const NextParts &nextParts : nexts)
+		{
+			std::array<std::vector<Next>, 2> sides;
+			for (int side = 0; side < 2; ++side)
+				for (const MapData *next : nextParts[side])
+				{
+					SurfaceSet *surfaceSet = next->getDataset()->getSurfaceset();
+					const Surface *sprite = surfaceSet ? surfaceSet->getFrame(next->getSprite(0)) : nullptr;
+					if (sprite) sides[side].push_back({ sprite, mapData->getYOffset() - next->getYOffset() });
+				}
+			placeNexts.push_back(sides);
+		}
+		// (the next tile east draws its pixel (x, y) at (x + 16, y + 8) of this one's art, south at (x - 16, y + 8))
+		auto coveredBy = [](const std::vector<Next> &side, int east, int spriteX, int spriteY)
+		{
+			for (const Next &next : side)
+			{
+				const int nextX = spriteX + (east ? -16 : 16), nextY = spriteY - 8 - next.lower;
+				if (nextX >= 0 && nextY >= 0 && nextX < next.sprite->getWidth() && nextY < next.sprite->getHeight() && next.sprite->getPixel(nextX, nextY)) return true;
+			}
+			return false;
+		};
+		// (a wall read as a plane, every layer as the one on the tile's edge (see buildModel's wallPlane): each row across it
+		// one colour; its voxels' pixels are that layer's)
+		int planeAxis = -1;
+		const int thinAxis = mapData->getObjectType() == O_WESTWALL ? 0 : mapData->getObjectType() == O_NORTHWALL ? 1 : -1;
+		if (thinAxis >= 0)
+		{
+			int rows = 0, even = 0;
+			for (int z = 0; z < Position::TileZ; ++z)
+				for (int along = 0; along < Position::TileXY; ++along)
+				{
+					Uint8 first = 0;
+					int solid = 0;
+					bool same = true;
+					for (int across = 0; across < Position::TileXY; ++across)
+					{
+						const Uint8 color = thinAxis == 1 ? model.color[z][across][along] : model.color[z][along][across];
+						if (!color) continue;
+						if (!solid++) first = color;
+						else same = same && color == first;
+					}
+					if (solid < 2) continue;
+					++rows;
+					even += same;
+				}
+			if (rows && even >= rows * 9 / 10) planeAxis = thinAxis;
+		}
+		// (covered at every place: 2 by the part south, 1 by the part east, as recolorCoveredJoints has it at the first place; 0 not)
+		const int yOffset = mapData->getYOffset();
+		auto coveredAcross = [&](int x, int y, int z) -> int
+		{
+			const int artX = planeAxis == 0 ? 0 : x, artY = planeAxis == 1 ? 0 : y;
+			const int spriteX = 16 + artX - artY, spriteY = 24 + (artX + artY) / 2 - z + yOffset;
+			int first = 0;
+			for (const auto &sides : placeNexts)
+			{
+				const int across = y >= 12 && coveredBy(sides[1], 0, spriteX, spriteY) ? 2 : x >= 12 && coveredBy(sides[0], 1, spriteX, spriteY) ? 1 : 0;
+				if (!across) return 0;
+				if (!first) first = across;
+			}
+			return first;
+		};
+		Uint8 colors[24][16][16];
+		std::memcpy(colors, model.color, sizeof(colors));
+		int changed = 0;
+		for (int z = 0; z < 24; ++z)
+			for (int y = 0; y < 16; ++y)
+				for (int x = 0; x < 16; ++x)
+				{
+					if (!colors[z][y][x]) continue;
+					const int across = coveredAcross(x, y, z);
+					if (!across) continue;
+					for (int inward = 1; inward < 16; ++inward)
+					{
+						const int innerX = across == 1 ? x - inward : x, innerY = across == 2 ? y - inward : y;
+						if (innerX < 0 || innerY < 0 || !colors[z][innerY][innerX]) break;
+						if (!coveredAcross(innerX, innerY, z))
+						{
+							const Uint8 was = colors[z][y][x], now = colors[z][innerY][innerX];
+							if (now == was) break;
+							model.color[z][y][x] = now;
+							++changed;
+							// (the sides the art never shows, where they took this voxel's colour: see colorHiddenSides)
+							bool top = true, eastmost = true, southmost = true;
+							for (int above = z + 1; above < 24 && top; ++above) top = !colors[above][y][x];
+							for (int further = x + 1; further < 16 && eastmost; ++further) eastmost = !colors[z][y][further];
+							for (int further = y + 1; further < 16 && southmost; ++further) southmost = !colors[z][further][x];
+							if (top && model.plan[y][x] == was) model.plan[y][x] = now;
+							if (eastmost && model.east[z][y] == was) model.east[z][y] = now;
+							if (southmost && model.south[z][x] == was) model.south[z][x] = now;
+							break;
+						}
+					}
+				}
+		if (changed) ++evened;
+	}
+	if (evened)
+	{
+		Log(LOG_INFO) << "OpenXcom3D: " << evened << " walls and objects drawn over several tiles take their own colour at the seams the map hides (" << SDL_GetTicks() - startTick << " ms)";
+	}
 }
 
 /**

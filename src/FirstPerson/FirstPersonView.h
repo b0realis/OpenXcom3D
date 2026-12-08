@@ -1335,6 +1335,18 @@ private:
 	bool _craftCopiesUfoLights = false;                // the UFO lights as they were when the copies were made (see buildCraftCopies)
 	struct FlippedModel { VoxelModel model; std::vector<Uint8> exposed; std::vector<Uint16> lit; };
 	std::deque<FlippedModel> _craftCopyModels;         // the copies' models (kept where they are: the card knows a model by its place)
+	/// Palms (the mod's table `palms:`): the object a tile of a palm's crown shows, the crown turned to all four sides of the
+	/// trunk and joined to it (see buildPalmCrowns), while the palm's three crown records stand where they were.
+	struct PalmPart
+	{
+		int tiles[3];            // the tiles of the crown's middle, its south fronds and its east fronds
+		const MapData *parts[3]; // ... and their objects as built
+		const MapData *own;      // this tile's own object as built (null: the tile north or west of the middle, which had none)
+		const VoxelModel *model; // what it shows
+	};
+	std::unordered_map<int, PalmPart> _palmParts;      // by tile index
+	std::deque<VoxelModel> _palmModels;                // the crowns' models (kept where they are: the card knows a model by its place)
+	void buildPalmCrowns();
 	std::map<const VoxelModel*, VoxelModel> _decalModels; // a part's model with its decal painted straight (see decalModel), by the model
 	std::unordered_map<const MapData*, const void*> _decalOf; // a part's decal by the mod's table (a RuleFirstPerson::Decal; null: none)
 	std::unordered_set<int> _decalTiles;                // the tiles showing a part with a decal
@@ -1573,6 +1585,7 @@ private:
 	int _bandWorkRows = 0, _bandWorkSize = BandRows;
 	std::function<void(int, const std::function<void(int, int)> &)> _cardBands; // (forEachBand, for the card's copies: see FirstPersonGpu::Output::bands)
 	static void recolorCoveredJoints(VoxelModel &model, const MapData *mapData, const std::array<std::set<const MapData*>, 2> &nextParts); // (see findUfos: a hull's joints as the map shows them)
+	void evenTerrainSeams(); // the seams of walls and objects drawn over several tiles, as the map shows them (see recolorCoveredJoints)
 	void gpuDropPendingRead(); // (a 3DIso frame started on the card, forgotten unread: see startCardFrame)
 	std::vector<Uint8> _isoKeysObjectSlot; // (isoKeysFromCard: each tile's object's slot, and the frame's constants for isoKeysBands)
 	float _isoKeysFloorBack = 0.0f;

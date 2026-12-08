@@ -474,6 +474,10 @@ const float CropBlockMatch = 0.92f, CropBlockVoxelShare = 0.5f;
 /// ScatterLeastPins voxels, ScatterLoneShare of them touching no other; at least ScatterLeastLayers such layers and the
 /// object is made from its art on them, as leaves ScatterLeafHalf voxels either side of their line's middle.
 const int ScatterLeastPins = 3, ScatterLeastLayers = 5, ScatterLeafHalf = 1;
+/// Palms (the mod's table `palms:`, see FirstPersonView::buildPalmCrowns): a frond is joined to the crown's middle, the
+/// voxels within PalmCoreHalf of the trunk's axis each way, by a stem PalmStemDarker shades darker than the frond.
+const float PalmCoreHalf = 4.5f;
+const int PalmStemDarker = 2;
 const float ScatterLoneShare = 0.9f;
 const float FoliageGreenShare = 0.6f, FoliageBulkShare = 0.4f;
 const int FoliageGreenMargin = 4;
