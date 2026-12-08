@@ -127,9 +127,26 @@ void FirstPersonParticles::update(float elapsedSeconds, const std::function<bool
 		}
 		if (particle.kind != CHUNK || !solid)
 		{
+			// Anything else ends where it moves out of the air into something solid (a player, GitHub issue #291: "Particles
+			// from lifts, fire, smoke, can penetrate through floors (see fire / smoke from inside a ufo). Rain, and snow
+			// occasionally fly in through corners of UFO"): a floor or a ceiling over smoke rising, a hull in the rain's way.
+			// One born inside a solid (smoke off a burning object) moves out of it as ever. The end of its move and, for a
+			// move over a voxel, its middle.
+			const float from[3] = { particle.pos[0], particle.pos[1], particle.pos[2] };
 			for (int axis = 0; axis < 3; ++axis)
 			{
 				particle.pos[axis] += particle.vel[axis] * elapsedSeconds;
+			}
+			if (solid && particle.age < particle.life)
+			{
+				auto filled = [&solid](float x, float y, float z) { return solid((int)std::floor(x), (int)std::floor(y), (int)std::floor(z)); };
+				const float moved = std::abs(particle.pos[0] - from[0]) + std::abs(particle.pos[1] - from[1]) + std::abs(particle.pos[2] - from[2]);
+				if (!filled(from[0], from[1], from[2])
+					&& (filled(particle.pos[0], particle.pos[1], particle.pos[2])
+						|| (moved > 1.0f && filled((from[0] + particle.pos[0]) * 0.5f, (from[1] + particle.pos[1]) * 0.5f, (from[2] + particle.pos[2]) * 0.5f))))
+				{
+					particle.age = particle.life;
+				}
 			}
 			continue;
 		}
