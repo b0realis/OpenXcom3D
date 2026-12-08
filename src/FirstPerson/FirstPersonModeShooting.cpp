@@ -4519,17 +4519,33 @@ void FirstPersonMode::unitObliterated(BattlescapeState *state, BattleUnit *unit,
 	const bool isoEffects = mode->isoShowsEffects();
 	FirstPersonView *view = isoEffects ? mode->_isoView : mode->_view;
 	const bool effects = mode->isActive() || isoEffects;
-	// The soldier looked through: their helmet camera goes with them, from the burst on (see BurstFreezeAfter and deathCam).
-	if (mode->isActive() && unit == mode->_trackedUnit) mode->_cameraBurstAt = SDL_GetTicks();
+	// The soldier looked through: their helmet camera goes with them, from the burst on (see BurstFreezeAfter and deathCam);
+	// their body bursts as the feed is held, out of its picture, and they cry no more than any burst the squad saw (a
+	// player, GitHub issue #291: "Deaths in first person currently DO NOT generate gib spray, meaning theres no bloody
+	// evidence left of a first person death, it also plays death scream").
+	if (mode->isActive() && unit == mode->_trackedUnit && unit->getStatus() != STATUS_UNCONSCIOUS)
+	{
+		mode->_cameraBurstAt = SDL_GetTicks();
+		mode->_cameraBurst.unit = unit;
+		std::copy(away, away + 3, mode->_cameraBurst.away);
+		mode->_cameraBurst.burn = burn;
+		mode->_cameraBurst.hot = burnsHot(type);
+		mode->_cameraBurst.blast = !type->isDirect();
+		mode->_burstSeen.insert(unit);
+	}
 	// ... and a camera card showing them (a popped-up camera in the aliens' turn, say) holds its picture the same way.
 	if (mode->_preview && mode->_preview->getVisible() && mode->_preview->getCameraUnit() == unit)
 	{
 		mode->_cardBurstUnit = unit;
 		mode->_cardBurstAt = SDL_GetTicks();
 	}
-	// Both views remember the removal, so changing camera cannot bring the falling unit back.
-	mode->_view->hideObliterated(unit);
-	if (mode->_isoView) mode->_isoView->hideObliterated(unit);
+	// Every view remembers the removal, so changing camera cannot bring the falling unit back; the camera cards' too (a
+	// player, GitHub issue #291: a burst in 3DIso left "the first person minicamera version of enemy briefly standing, before
+	// they fall over": a card drew the unit on through the game's fall).
+	for (FirstPersonView *each : { mode->_view, mode->_isoView, mode->_preview, mode->_soldierCam, mode->_mapCamera })
+	{
+		if (each) each->hideObliterated(unit);
+	}
 	if (unit->getStatus() == STATUS_UNCONSCIOUS)
 	{
 		// (out cold: its body on the floor, every part of a big unit's (a Reaper's four); one carried has none to burst)

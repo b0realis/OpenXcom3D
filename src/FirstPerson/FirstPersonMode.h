@@ -1684,6 +1684,7 @@ private:
 	BattleUnit *_deathUnit = nullptr;      // the soldier who went down (null: none)
 	bool _deathBurst = false;              // ... killed by a burst (setting "Obliteration"): the feed held, then black (see BurstFreezeAfter)
 	Uint32 _cameraBurstAt = 0;             // when the soldier looked through burst (0: not): the feed held from shortly after, before the game has them dead
+	struct CameraBurst { BattleUnit *unit = nullptr; float away[3] = {}; int burn = 0; bool hot = false, blast = false; } _cameraBurst; // ... their body's burst, made as the feed is held (see deathCam)
 	bool _burstBeforeQuick = false;        // ... and with "Quick deaths", the held picture stays in the view a while before it goes on (see deathCam)
 	const BattleUnit *_cardBurstUnit = nullptr; // a soldier who burst while the camera card showed them (null: none): its picture held, then black
 	Uint32 _cardBurstAt = 0;               // ... when (see updateSoldierCard)

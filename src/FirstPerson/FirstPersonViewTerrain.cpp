@@ -3616,7 +3616,7 @@ void FirstPersonView::findWallPaints()
 		auto displaysOf = [&](int kind) { const auto found = liningDisplays.find(std::make_pair(room, kind)); return found == liningDisplays.end() ? 0 : (int)found->second.size(); };
 		auto wallsOf = [&](int kind) { const auto found = liningWalls.find(std::make_pair(room, kind)); return found == liningWalls.end() ? 0 : found->second; };
 		const int ownDisplays = displaysOf(to.part), otherDisplays = displaysOf(other), ownWalls = wallsOf(to.part), otherWalls = wallsOf(other);
-		auto lined = [](int displays, int all) { return displays >= RoomLinedLeast && displays * 2 >= all; };
+		auto lined = [](int shows, int all) { return shows >= RoomLinedLeast && shows * 2 >= all; };
 		if (!lined(ownDisplays, ownWalls) && !lined(otherDisplays, otherWalls) && !lined(ownDisplays + otherDisplays, ownWalls + otherWalls))
 		{
 			return -1;

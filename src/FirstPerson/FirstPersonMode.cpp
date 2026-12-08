@@ -754,6 +754,7 @@ void FirstPersonMode::createSoldierCard()
 	_preview->shareCache(_view); // (first: then the battle doesn't build models of its own)
 	_preview->useVoxelUnits(_voxelUnits.get());
 	_preview->setSavedBattleGame(_save);
+	_preview->copyObliterationFrom(*_view); // (setting "Obliteration": the units blown apart before it was made)
 	_preview->setMap(_state->_map);
 	_preview->setMaxDistance(std::min(30, mod->getFirstPerson().getMaxViewDistance()));
 	_preview->setParticles(false);
@@ -894,6 +895,7 @@ void FirstPersonMode::makeSoldierCamView()
 	camera->shareCache(_view); // (first: then the battle doesn't build models of its own)
 	camera->useVoxelUnits(_voxelUnits.get());
 	camera->setSavedBattleGame(_save);
+	camera->copyObliterationFrom(*_view); // (setting "Obliteration": the units blown apart before it was made)
 	camera->setMap(_state->_map);
 	camera->setMaxDistance(std::min(30, mod->getFirstPerson().getMaxViewDistance()));
 	camera->setParticles(false);
@@ -1007,6 +1009,7 @@ void FirstPersonMode::makeMapCamera(int size)
 	camera->shareCache(_view); // (first: then the battle doesn't build models of its own)
 	camera->useVoxelUnits(_voxelUnits.get());
 	camera->setSavedBattleGame(_save);
+	camera->copyObliterationFrom(*_view); // (setting "Obliteration": the units blown apart before it was made)
 	camera->setMap(_state->_map);
 	camera->setMaxDistance(std::min(30, mod->getFirstPerson().getMaxViewDistance()));
 	camera->setParticles(false);

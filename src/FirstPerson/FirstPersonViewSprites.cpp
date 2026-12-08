@@ -2072,7 +2072,8 @@ static bool bleedsWhenBurst(const BattleUnit *unit)
  * (setting "Voxel units"), turned as it faces; else the pixels of its picture on its card, turned to the eye as drawn,
  * given a little depth. Each piece keeps its colour (a head's pieces are skin and hair, a Muton's green), charred as the
  * map chars it; see burstPieces for how they fly. One out of the squad's sight, or the one looked through, shows nothing,
- * and with particles off nothing flies. It isn't drawn again either way (see isObliterated): the game takes it down and
+ * and with particles off nothing flies; the one looked through bursts when asked, once its camera's picture is held
+ * (see FirstPersonMode::deathCam). It isn't drawn again either way (see isObliterated): the game takes it down and
  * leaves no body, as on the map.
  * @param unit The unit.
  * @param away The way the pieces fly: away from the side struck (see FirstPersonMode::unitObliterated).
@@ -2080,11 +2081,12 @@ static bool bleedsWhenBurst(const BattleUnit *unit)
  * @param hot Fire, a laser or plasma: what it chars glows as it flies.
  * @param blast A blast's (they fly harder).
  * @param effects The 3D view shows: the pieces fly.
+ * @param lookedThrough The one looked through bursts too.
  */
-bool FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects)
+bool FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects, bool lookedThrough)
 {
 	_obliterated.insert(unit);
-	if (!effects || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit || (!unit->getVisible() && !_save->getDebugMode()))
+	if (!effects || !_particlesOn || Options::fpsParticles == 0 || (unit == _cameraUnit && !lookedThrough) || (!unit->getVisible() && !_save->getDebugMode()))
 	{
 		return false;
 	}

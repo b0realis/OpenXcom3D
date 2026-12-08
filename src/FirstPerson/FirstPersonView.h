@@ -860,7 +860,7 @@ public:
 	/// Setting "Obliteration": a unit beyond the game's overkill (it leaves no corpse) bursts into the pieces of its body,
 	/// thrown `away`, charred by `burn` (the map's, 0..16), glowing (`hot`) from fire and beams (see obliterateUnit); with
 	/// `effects` (the 3D view shows) the pieces fly. It isn't drawn again either way.
-	bool obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects); // (true: the pieces fly, the squad sees it)
+	bool obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects, bool lookedThrough = false); // (true: the pieces fly, the squad sees it; lookedThrough: the one looked through bursts too)
 	/// Setting "Obliteration": a body lying on the floor (a corpse, or one out cold) bursts the same way (see obliterateBody).
 	void obliterateBody(const BattleItem *item, const float away[3], int burn, bool hot, bool blast, bool effects);
 	/// Setting "Obliteration": a unit blown apart isn't drawn again, nor its body lying on the floor.

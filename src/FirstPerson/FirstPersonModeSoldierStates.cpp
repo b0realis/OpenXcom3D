@@ -382,6 +382,13 @@ bool FirstPersonMode::deathCam(Uint32 now, double elapsedSeconds)
 	// (blown apart: the helmet camera's picture is held from shortly after the burst, while the game plays the blast out and
 	// only then has the soldier dead; see BurstFreezeAfter)
 	if (_cameraBurstAt && !_deathUnit && now - _cameraBurstAt >= BurstFreezeAfter) _view->setFeedCut(FirstPersonView::FeedFrozen);
+	// (and their body bursts once the picture is held, out of it: its pieces wait with the held view and fly when it goes on
+	// to the next soldier, leaving their blood where they land; see unitObliterated)
+	if (_cameraBurst.unit && (!_cameraBurstAt || now - _cameraBurstAt >= BurstFreezeAfter))
+	{
+		_view->obliterateUnit(_cameraBurst.unit, _cameraBurst.away, _cameraBurst.burn, _cameraBurst.hot, _cameraBurst.blast, true, true);
+		_cameraBurst.unit = nullptr;
+	}
 	const bool wentDown = unit && unit->isOut();
 	const bool takenOver = unit && !wentDown && unit->getOriginalFaction() == FACTION_PLAYER && unit->getFaction() != FACTION_PLAYER;
 	if (!_deathUnit && (wentDown || takenOver) && isActive())

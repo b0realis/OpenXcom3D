@@ -43561,10 +43561,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..a4df1e5a1
+index 000000000..29cab1e4c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5717 @@
+@@ -0,0 +1,5720 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -44321,6 +44321,7 @@ index 000000000..a4df1e5a1
 +	_preview->shareCache(_view); // (first: then the battle doesn't build models of its own)
 +	_preview->useVoxelUnits(_voxelUnits.get());
 +	_preview->setSavedBattleGame(_save);
++	_preview->copyObliterationFrom(*_view); // (setting "Obliteration": the units blown apart before it was made)
 +	_preview->setMap(_state->_map);
 +	_preview->setMaxDistance(std::min(30, mod->getFirstPerson().getMaxViewDistance()));
 +	_preview->setParticles(false);
@@ -44461,6 +44462,7 @@ index 000000000..a4df1e5a1
 +	camera->shareCache(_view); // (first: then the battle doesn't build models of its own)
 +	camera->useVoxelUnits(_voxelUnits.get());
 +	camera->setSavedBattleGame(_save);
++	camera->copyObliterationFrom(*_view); // (setting "Obliteration": the units blown apart before it was made)
 +	camera->setMap(_state->_map);
 +	camera->setMaxDistance(std::min(30, mod->getFirstPerson().getMaxViewDistance()));
 +	camera->setParticles(false);
@@ -44574,6 +44576,7 @@ index 000000000..a4df1e5a1
 +	camera->shareCache(_view); // (first: then the battle doesn't build models of its own)
 +	camera->useVoxelUnits(_voxelUnits.get());
 +	camera->setSavedBattleGame(_save);
++	camera->copyObliterationFrom(*_view); // (setting "Obliteration": the units blown apart before it was made)
 +	camera->setMap(_state->_map);
 +	camera->setMaxDistance(std::min(30, mod->getFirstPerson().getMaxViewDistance()));
 +	camera->setParticles(false);
@@ -49284,10 +49287,10 @@ index 000000000..a4df1e5a1
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..4a925463a
+index 000000000..7cfe68011
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1870 @@
+@@ -0,0 +1,1871 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -50974,6 +50977,7 @@ index 000000000..4a925463a
 +	BattleUnit *_deathUnit = nullptr;      // the soldier who went down (null: none)
 +	bool _deathBurst = false;              // ... killed by a burst (setting "Obliteration"): the feed held, then black (see BurstFreezeAfter)
 +	Uint32 _cameraBurstAt = 0;             // when the soldier looked through burst (0: not): the feed held from shortly after, before the game has them dead
++	struct CameraBurst { BattleUnit *unit = nullptr; float away[3] = {}; int burn = 0; bool hot = false, blast = false; } _cameraBurst; // ... their body's burst, made as the feed is held (see deathCam)
 +	bool _burstBeforeQuick = false;        // ... and with "Quick deaths", the held picture stays in the view a while before it goes on (see deathCam)
 +	const BattleUnit *_cardBurstUnit = nullptr; // a soldier who burst while the camera card showed them (null: none): its picture held, then black
 +	Uint32 _cardBurstAt = 0;               // ... when (see updateSoldierCard)
@@ -61690,10 +61694,10 @@ index 000000000..30fb8232b
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..f0467240a
+index 000000000..b0a7d69c0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6061 @@
+@@ -0,0 +1,6077 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -66215,17 +66219,33 @@ index 000000000..f0467240a
 +	const bool isoEffects = mode->isoShowsEffects();
 +	FirstPersonView *view = isoEffects ? mode->_isoView : mode->_view;
 +	const bool effects = mode->isActive() || isoEffects;
-+	// The soldier looked through: their helmet camera goes with them, from the burst on (see BurstFreezeAfter and deathCam).
-+	if (mode->isActive() && unit == mode->_trackedUnit) mode->_cameraBurstAt = SDL_GetTicks();
++	// The soldier looked through: their helmet camera goes with them, from the burst on (see BurstFreezeAfter and deathCam);
++	// their body bursts as the feed is held, out of its picture, and they cry no more than any burst the squad saw (a
++	// player, GitHub issue #291: "Deaths in first person currently DO NOT generate gib spray, meaning theres no bloody
++	// evidence left of a first person death, it also plays death scream").
++	if (mode->isActive() && unit == mode->_trackedUnit && unit->getStatus() != STATUS_UNCONSCIOUS)
++	{
++		mode->_cameraBurstAt = SDL_GetTicks();
++		mode->_cameraBurst.unit = unit;
++		std::copy(away, away + 3, mode->_cameraBurst.away);
++		mode->_cameraBurst.burn = burn;
++		mode->_cameraBurst.hot = burnsHot(type);
++		mode->_cameraBurst.blast = !type->isDirect();
++		mode->_burstSeen.insert(unit);
++	}
 +	// ... and a camera card showing them (a popped-up camera in the aliens' turn, say) holds its picture the same way.
 +	if (mode->_preview && mode->_preview->getVisible() && mode->_preview->getCameraUnit() == unit)
 +	{
 +		mode->_cardBurstUnit = unit;
 +		mode->_cardBurstAt = SDL_GetTicks();
 +	}
-+	// Both views remember the removal, so changing camera cannot bring the falling unit back.
-+	mode->_view->hideObliterated(unit);
-+	if (mode->_isoView) mode->_isoView->hideObliterated(unit);
++	// Every view remembers the removal, so changing camera cannot bring the falling unit back; the camera cards' too (a
++	// player, GitHub issue #291: a burst in 3DIso left "the first person minicamera version of enemy briefly standing, before
++	// they fall over": a card drew the unit on through the game's fall).
++	for (FirstPersonView *each : { mode->_view, mode->_isoView, mode->_preview, mode->_soldierCam, mode->_mapCamera })
++	{
++		if (each) each->hideObliterated(unit);
++	}
 +	if (unit->getStatus() == STATUS_UNCONSCIOUS)
 +	{
 +		// (out cold: its body on the floor, every part of a big unit's (a Reaper's four); one carried has none to burst)
@@ -67757,10 +67777,10 @@ index 000000000..f0467240a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeSoldierStates.cpp b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
 new file mode 100644
-index 000000000..32035fdb2
+index 000000000..2551ff20e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
-@@ -0,0 +1,1235 @@
+@@ -0,0 +1,1242 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -68145,6 +68165,13 @@ index 000000000..32035fdb2
 +	// (blown apart: the helmet camera's picture is held from shortly after the burst, while the game plays the blast out and
 +	// only then has the soldier dead; see BurstFreezeAfter)
 +	if (_cameraBurstAt && !_deathUnit && now - _cameraBurstAt >= BurstFreezeAfter) _view->setFeedCut(FirstPersonView::FeedFrozen);
++	// (and their body bursts once the picture is held, out of it: its pieces wait with the held view and fly when it goes on
++	// to the next soldier, leaving their blood where they land; see unitObliterated)
++	if (_cameraBurst.unit && (!_cameraBurstAt || now - _cameraBurstAt >= BurstFreezeAfter))
++	{
++		_view->obliterateUnit(_cameraBurst.unit, _cameraBurst.away, _cameraBurst.burn, _cameraBurst.hot, _cameraBurst.blast, true, true);
++		_cameraBurst.unit = nullptr;
++	}
 +	const bool wentDown = unit && unit->isOut();
 +	const bool takenOver = unit && !wentDown && unit->getOriginalFaction() == FACTION_PLAYER && unit->getFaction() != FACTION_PLAYER;
 +	if (!_deathUnit && (wentDown || takenOver) && isActive())
@@ -77639,7 +77666,7 @@ index 000000000..7337152c8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..89f53db40
+index 000000000..4ac30c050
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
 @@ -0,0 +1,2477 @@
@@ -78505,7 +78532,7 @@ index 000000000..89f53db40
 +	/// Setting "Obliteration": a unit beyond the game's overkill (it leaves no corpse) bursts into the pieces of its body,
 +	/// thrown `away`, charred by `burn` (the map's, 0..16), glowing (`hot`) from fire and beams (see obliterateUnit); with
 +	/// `effects` (the 3D view shows) the pieces fly. It isn't drawn again either way.
-+	bool obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects); // (true: the pieces fly, the squad sees it)
++	bool obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects, bool lookedThrough = false); // (true: the pieces fly, the squad sees it; lookedThrough: the one looked through bursts too)
 +	/// Setting "Obliteration": a body lying on the floor (a corpse, or one out cold) bursts the same way (see obliterateBody).
 +	void obliterateBody(const BattleItem *item, const float away[3], int burn, bool hot, bool blast, bool effects);
 +	/// Setting "Obliteration": a unit blown apart isn't drawn again, nor its body lying on the floor.
@@ -92509,10 +92536,10 @@ index 000000000..88ca185f3
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..c3db2fe20
+index 000000000..668f6b9ac
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,5970 @@
+@@ -0,0 +1,5972 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -94587,7 +94614,8 @@ index 000000000..c3db2fe20
 + * (setting "Voxel units"), turned as it faces; else the pixels of its picture on its card, turned to the eye as drawn,
 + * given a little depth. Each piece keeps its colour (a head's pieces are skin and hair, a Muton's green), charred as the
 + * map chars it; see burstPieces for how they fly. One out of the squad's sight, or the one looked through, shows nothing,
-+ * and with particles off nothing flies. It isn't drawn again either way (see isObliterated): the game takes it down and
++ * and with particles off nothing flies; the one looked through bursts when asked, once its camera's picture is held
++ * (see FirstPersonMode::deathCam). It isn't drawn again either way (see isObliterated): the game takes it down and
 + * leaves no body, as on the map.
 + * @param unit The unit.
 + * @param away The way the pieces fly: away from the side struck (see FirstPersonMode::unitObliterated).
@@ -94595,11 +94623,12 @@ index 000000000..c3db2fe20
 + * @param hot Fire, a laser or plasma: what it chars glows as it flies.
 + * @param blast A blast's (they fly harder).
 + * @param effects The 3D view shows: the pieces fly.
++ * @param lookedThrough The one looked through bursts too.
 + */
-+bool FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects)
++bool FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects, bool lookedThrough)
 +{
 +	_obliterated.insert(unit);
-+	if (!effects || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit || (!unit->getVisible() && !_save->getDebugMode()))
++	if (!effects || !_particlesOn || Options::fpsParticles == 0 || (unit == _cameraUnit && !lookedThrough) || (!unit->getVisible() && !_save->getDebugMode()))
 +	{
 +		return false;
 +	}
@@ -99476,7 +99505,7 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..a86c9f2da
+index 000000000..7499ba3f2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
 @@ -0,0 +1,7560 @@
@@ -103098,7 +103127,7 @@ index 000000000..a86c9f2da
 +		auto displaysOf = [&](int kind) { const auto found = liningDisplays.find(std::make_pair(room, kind)); return found == liningDisplays.end() ? 0 : (int)found->second.size(); };
 +		auto wallsOf = [&](int kind) { const auto found = liningWalls.find(std::make_pair(room, kind)); return found == liningWalls.end() ? 0 : found->second; };
 +		const int ownDisplays = displaysOf(to.part), otherDisplays = displaysOf(other), ownWalls = wallsOf(to.part), otherWalls = wallsOf(other);
-+		auto lined = [](int displays, int all) { return displays >= RoomLinedLeast && displays * 2 >= all; };
++		auto lined = [](int shows, int all) { return shows >= RoomLinedLeast && shows * 2 >= all; };
 +		if (!lined(ownDisplays, ownWalls) && !lined(otherDisplays, otherWalls) && !lined(ownDisplays + otherDisplays, ownWalls + otherWalls))
 +		{
 +			return -1;
