@@ -6,7 +6,7 @@
 
 ![Night, through a soldier's eyes](docs/screenshots/night.png)
 
-*UFO: Enemy Unknown* (X-COM: UFO Defense, 1994) is perhaps the greatest game of all time. OpenXcom3D adds a first-person 3D battlescape to **OpenXcom Extended**: you can switch between the isometric map and your soldier's view at any moment, and walk, fight and die in it. This is version **1.17**, for Linux, Windows, the Steam Deck and macOS. See [New in 1.17](#new-in-117).
+*UFO: Enemy Unknown* (X-COM: UFO Defense, 1994) is perhaps the greatest game of all time. OpenXcom3D adds a first-person 3D battlescape to **OpenXcom Extended**: you can switch between the isometric map and your soldier's view at any moment, and walk, fight and die in it. The latest release is **1.17**, for Linux, Windows, the Steam Deck and macOS (see [New in 1.17](#new-in-117)); this repository is a step ahead, at the test build 1.18-experimental-3.
 
 **Both games are supported,** *UFO: Enemy Unknown* and *X-COM: Terror From The Deep*, and the big mods built on OXCE run in it too (XPiratez is played and tested here).
 
@@ -47,7 +47,7 @@ The third test build ahead of 1.18 on the [Releases page](https://github.com/b0r
 
 - **New in experimental-3:** a burst's quick, translucent cloud of its blood with the weapon's own hit, gore, a harder spray and *Blood on the lens*; the original games' aliens bleed their own colours (a `blood:` table for modders); one *Universal obliteration* setting; voxel Reptoids, Tasoths and the Chryssalid mother with their tails behind them, the gals' waists in one piece; palms full from every side; 3DIso scrolls smoothly and walks at the classic map's pace; the settings search ignores case, spaces and marks; the *FPS counter* by name.
 - **Fixed:** TFTD's blood black and white on dark floors; smoke, fire, lift glow and rain through floors and hulls; a dock running across the sea; big units through ceilings; the WINO billboard and the cinema marquee; a dying unit's reflection spinning; lost sounds in heavy bursts.
-- **Hot-fixed 2026-12-08:** `install.py` installs, reinstalls and uninstalls by the XDG base directories (the game in `~/.local/share/openxcom3d`, the launcher `openxcom3d`, `--uninstall` keeps your saves, `--purge` removes them), `--portable` keeps everything in one folder, `--from-source` builds again over an older build, and the game started by hand finds its data.
+- **Hot-fixed 2026-12-08:** `install.py` installs, reinstalls and uninstalls by the XDG base directories (the game in `~/.local/share/openxcom3d`, the launcher `openxcom3d`, `--uninstall` keeps your saves, `--purge` removes them), `--portable` keeps everything in one folder, `--from-source` builds again over an older build, the game started by hand finds its data, building by hand works as the manual says (checked from fresh clones), and the installer installs again without being told the games again.
 
 ## 1.18-experimental-2 (a pre-release)
 
@@ -156,7 +156,7 @@ You need your own copy of the original game data (*UFO: Enemy Unknown / X-COM: U
 - **Windows 10 and 11 (64-bit):** take the **zip**, unpack it into a folder of yours (not *Program Files*) and double-click `play.bat`. It's not signed, so Windows may warn the first time: *More info*, then *Run anyway*.
 - **Steam Deck:** the Linux archive, set up once in Desktop Mode and added to Steam, played in Game Mode with its own controller layout.
 - **macOS (Apple silicon and Intel, macOS 11 and newer):** the **macOS zip** from the latest release: unpack it and open **OpenXcom3D.app**. Made by the [automatic builds](https://github.com/b0realis/OpenXcom3D/actions/workflows/build.yml?query=branch%3Amain) and played on an Apple silicon Mac; an Intel Mac hasn't been tried yet.
-- **Install on Linux (from the archive or this repository):** `python3 install.py` installs it by the [XDG base directories](https://specifications.freedesktop.org/basedir/latest/) (the game and your saves in `~/.local/share/openxcom3d`, the options in `~/.config/openxcom3d`, the log in `~/.local/state/openxcom3d`, a launcher `openxcom3d` in `~/.local/bin`); `python3 install.py --portable` puts everything in one folder instead (default `~/Games/OpenXcom3D`). Installing again updates it and keeps your options and saves; `--uninstall` takes it out again (`--purge` your profile too).
+- **Install on Linux:** in the unpacked archive, `python3 install.py` installs it by the [XDG base directories](https://specifications.freedesktop.org/basedir/latest/) (the game and your saves in `~/.local/share/openxcom3d`, the options in `~/.config/openxcom3d`, the log in `~/.local/state/openxcom3d`, a launcher `openxcom3d` in `~/.local/bin`); `python3 install.py --portable` puts everything in one folder instead (default `~/Games/OpenXcom3D`). Installing again updates it and keeps your options and saves; `--uninstall` takes it out again (`--purge` your profile too). From this repository, add `--from-source` (below).
 - **From source:** `git clone https://github.com/b0realis/OpenXcom3D.git && cd OpenXcom3D && python3 install.py --from-source` (add `--portable` for one folder) clones OXCE at the commit below, applies the patch, builds and installs; the [manual](OpenXcom3D_manual.md#option-b-build-from-source) has the short path and patching by hand, and the **[build guide](https://b0realis.github.io/OpenXcom3D/)** every step, for Linux and for Windows.
 - **Meta Quest 3 (experimental, *VR game design experimentation — not for gaming at the moment*):** a standalone headset build from source, installed with adb: [quest3/README.md](quest3/README.md).
 
@@ -182,7 +182,7 @@ OpenXcom3D stems from **OpenXcom Extended** at exactly this commit:
 All changes on top of it are in one file, [`openxcom3d.patch`](openxcom3d.patch) (it applies with `git apply` to a clean checkout of that commit):
 
 - [`src/FirstPerson/`](src/FirstPerson): the 3D view, an engine add-on (renderer, controller, sounds, options), one file per topic and commented throughout;
-- hooks in the core (56 files, about 2,300 lines, two fifths of them the shot's own in `ProjectileFlyBState`): see the patch;
+- hooks in the core (69 files, about 3,800 lines, a quarter of them the shot's own in `ProjectileFlyBState`): see the patch;
 - [`mod/OpenXcom3D/`](mod/OpenXcom3D): the data mod that switches it on.
 
 `src/` and `mod/` in this repository are the same files as in the patch, for reading. Built with `-DOXCE_FIRSTPERSON=OFF`, it is plain OXCE again.

@@ -67,6 +67,7 @@ system's own display, sound and OpenGL, which every desktop and the Steam Deck h
 import argparse
 import multiprocessing
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -77,7 +78,7 @@ from pathlib import Path
 def mod_version(default="1.18"):
     """The version the OpenXcom3D mod next to this script says it is (its metadata.yml), so the installer never names
     another (a release has the mod in user/mods/, the repository in mod/ or OpenXcom/mod/)."""
-    for folder in ["user/mods/OpenXcom3D", "mod/OpenXcom3D", "OpenXcom/mod/OpenXcom3D"]:
+    for folder in ["user/mods/OpenXcom3D", "mod/OpenXcom3D", "OpenXcom/mod/OpenXcom3D", "defaults/mods/OpenXcom3D"]:
         metadata = Path(__file__).resolve().parent / folder / "metadata.yml"
         if metadata.is_file():
             for line in metadata.read_text(errors="replace").splitlines():
@@ -114,7 +115,7 @@ LOCAL_BIN = Path.home() / ".local" / "bin"   # (the specification's place for a 
 GAME_HOME = DATA_HOME / "openxcom3d"           # the game, by default, and its profile (saves, mods, links to the games)
 MARKER = ".openxcom3d-installed"               # in an install folder: what install.py put there (see uninstall)
 # What an install folder holds of the game (replaced by an install, removed by --uninstall); the profile is elsewhere.
-GAME_PARTS = ["bin", "lib", "data", "defaults", "source", "play.sh", "README.md", "OpenXcom3D_manual.md", "openxcom3d.png", MARKER]
+GAME_PARTS = ["bin", "lib", "data", "defaults", "source", "play.sh", "install.py", "README.md", "OpenXcom3D_manual.md", "openxcom3d.png", MARKER]
 PORTABLE_HOME = Path.home() / "Games" / "OpenXcom3D"  # a portable install's folder, by default (everything in it)
 
 # ---- What building from source needs ----
@@ -427,23 +428,56 @@ def looks_like_game(folder, kind):
     return all(find_child(folder, name) is not None for name in needed)
 
 
-def find_game(given, kind, assume_yes):
+def steam_libraries():
+    """
+    Steam's libraries, as the launcher finds them: Steam's own folder (installed natively, as a
+    Flatpak or as a Snap) and the other ones it lists (another disk, the Steam Deck's SD card).
+    """
+    home = Path.home()
+    libraries = []
+    for steam in [home / ".local/share/Steam", home / ".steam/steam", home / ".steam/debian-installation",
+                  home / ".var/app/com.valvesoftware.Steam/.local/share/Steam", home / "snap/steam/common/.local/share/Steam"]:
+        if not (steam / "steamapps").is_dir():
+            continue
+        libraries.append(steam)
+        try:
+            listed = (steam / "steamapps" / "libraryfolders.vdf").read_text(errors="replace")
+        except OSError:
+            continue
+        libraries += [Path(path) for path in re.findall(r'^\s*"path"\s*"(.*)"\s*$', listed, re.M)]
+    return libraries
+
+
+def default_jobs():
+    """Compiles at once: one per processor, at most 8, and one per GB of free memory (the add-on's biggest files take
+    half a GB each to compile, some of OXCE's more: too many at once and the compiler is killed)."""
+    jobs = min(8, multiprocessing.cpu_count())
+    try:
+        with open("/proc/meminfo") as meminfo:
+            for line in meminfo:
+                if line.startswith("MemAvailable:"):
+                    jobs = min(jobs, max(1, int(line.split()[1]) // (1024 * 1024)))
+    except (OSError, ValueError):
+        pass
+    return jobs
+
+
+def find_game(given, kind, assume_yes, profile):
     """
     Works out (or asks for) the folder of one of the original games ("UFO" or "TFTD").
     Returns None to install without it.
     """
-    # Where to look: the folder given on the command line, or the usual places (next to this
-    # script, Steam's library, the home folder).
+    # Where to look: the folder given on the command line, or the usual places (the game the
+    # profile links already, when installing again; next to this script; Steam's libraries; the
+    # home folder).
     candidates = []
     if given:
         candidates.append(Path(given).expanduser())
     else:
-        home = Path.home()
-        steam = home / ".local/share/Steam/steamapps/common"
-        if kind == "UFO":
-            candidates += [HERE / "UFO", HERE.parent / "UFO", steam / "XCom UFO Defense/XCOM", home / "UFO"]
-        else:
-            candidates += [HERE / "TFTD", HERE.parent / "TFTD", steam / "X-COM Terror from the Deep/TFD", home / "TFTD"]
+        steam_folder = "XCom UFO Defense/XCOM" if kind == "UFO" else "X-COM Terror from the Deep/TFD"
+        candidates += [profile / kind, HERE / kind, HERE.parent / kind]
+        candidates += [library / "steamapps" / "common" / steam_folder for library in steam_libraries()]
+        candidates.append(Path.home() / kind)
 
     # The first one that holds the game's data, confirmed by the user (unless given or --yes).
     for folder in candidates:
@@ -674,7 +708,7 @@ def install(target, binary_dir, data_dir, mod_dir, ufo, tftd, desktop, portable=
     play = target / "play.sh"
     play.write_text(PLAY_SH if portable else PLAY_SH.replace("\nINSTALLED=0\n", "\nINSTALLED=1\n", 1))
     os.chmod(play, 0o755)
-    for doc in ["README.md", "OpenXcom3D_manual.md"]:
+    for doc in ["README.md", "OpenXcom3D_manual.md", "install.py"]:
         if (HERE / doc).is_file() and (HERE / doc).resolve() != (target / doc).resolve():
             shutil.copy2(HERE / doc, target / doc)
     icon = target / "data" / "common" / "openxcom.png"
@@ -799,7 +833,7 @@ def main():
     parser.add_argument("--from-source", action="store_true", help="build from the OXCE base commit plus the OpenXcom3D patch")
     parser.add_argument("--workdir", help="where to clone and build with --from-source (default $XDG_CACHE_HOME/openxcom3d/build, ~/.cache/openxcom3d/build without it); it can be deleted after the install")
     parser.add_argument("--repo", default=BASE_REPO, help="OXCE repository to clone (default %(default)s)")
-    parser.add_argument("--jobs", type=int, default=min(8, multiprocessing.cpu_count()), help="parallel build jobs")
+    parser.add_argument("--jobs", type=int, default=default_jobs(), help="parallel build jobs (default %(default)s: one per processor and per GB of free memory, at most 8)")
     parser.add_argument("--desktop", action="store_true", help="also add a menu entry")
     parser.add_argument("--portable", action="store_true", help="everything in the install folder (default ~/Games/OpenXcom3D): the game, its profile (options, saves, mods, log) and the source build; nothing in the XDG places, no launcher")
     parser.add_argument("--check", action="store_true", help="only check the build tools and libraries (and what the prebuilt game needs)")
@@ -818,14 +852,28 @@ def main():
         runnable = check_runtime(found[0] / "openxcom") if found else True
         sys.exit(0 if check_tools() and runnable else 1)
     if args.uninstall or args.purge:
-        uninstall(Path(args.target or (PORTABLE_HOME if args.portable else GAME_HOME)).expanduser().resolve(), args.purge, args.yes, args.portable)
+        # (the installer's copy in an install takes out the install it is in)
+        here = HERE if (HERE / MARKER).exists() else None
+        uninstall(Path(args.target or here or (PORTABLE_HOME if args.portable else GAME_HOME)).expanduser().resolve(), args.purge, args.yes, args.portable)
         return
+
+    # The prebuilt game next to this script (a release unpacked), unless it's built from source: looked for before
+    # anything is asked.
+    found = None
+    if not args.from_source:
+        found = find_release()
+        if not found:
+            fail("no prebuilt game next to this script (in the source repository, build it: python3 install.py --from-source)")
 
     # Where to install, and the original games (at least one; neither may contain the install
     # folder, nor sit inside it, since their folders are never written to).
     target = Path(args.target or ask("Install folder", str(PORTABLE_HOME if args.portable else GAME_HOME), args.yes)).expanduser().resolve()
-    ufo = find_game(args.ufo, "UFO", args.yes)
-    tftd = find_game(args.tftd, "TFTD", args.yes)
+    if found and target == HERE.resolve():
+        fail("%s is the folder this installer runs from: unpacked, the release plays from there as it is (./play.sh). "
+             "To install it, choose another folder (--target)." % target)
+    profile = target / "user" if args.portable else GAME_HOME
+    ufo = find_game(args.ufo, "UFO", args.yes, profile)
+    tftd = find_game(args.tftd, "TFTD", args.yes, profile)
     if not ufo and not tftd:
         fail("at least one of the original games is needed (--ufo or --tftd)")
     for name, folder in [("UFO", ufo), ("TFTD", tftd)]:
@@ -839,9 +887,6 @@ def main():
         binary_dir, mod_dir = build_from_source(workdir, args.repo, max(1, args.jobs))
         data_dir = binary_dir
     else:
-        found = find_release()
-        if not found:
-            fail("no prebuilt release found next to this script; use --from-source to build one")
         binary_dir, data_dir, mod_dir = found
 
     # Install it, and say how to start.

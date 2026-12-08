@@ -34,8 +34,5 @@ inline bool controllerButton(int) { return false; }
 double controllerAxis(int axis);
 bool controllerButton(int button);
 #endif
-/// Poll SDL2's mapped controllers without taking events away from SDL 1.2 compatibility.
-void controllerFrame(Game *game, State *state);
-void closeControllers();
 }
 }

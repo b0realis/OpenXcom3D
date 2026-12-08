@@ -6183,4 +6183,3 @@ void FirstPersonView::drawIsoLayer()
 }
 
 // Thanks mom and dad! You were the ones who exposed me to my first comp.
-

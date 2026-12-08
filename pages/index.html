@@ -429,7 +429,8 @@ cp -r mod/OpenXcom3D ~/openxcom3d/mods/
 ln -s "$HOME/.local/share/Steam/steamapps/common/XCom UFO Defense/XCOM" ~/openxcom3d/UFO
 build/bin/openxcom -data build/bin/ -user ~/openxcom3d/ -cfg ~/openxcom3d/</pre></div>
             <p>For TFTD, link its folder as <code>~/openxcom3d/TFTD</code> the same way. Steam elsewhere (<code>~/.steam/steam</code>, a Flatpak, another disk) or a game from GOG: link (or copy) its folder, the one from step 1, as <code>UFO</code> or <code>TFTD</code>.</p>
-            <p><b>Or one portable folder</b>, everything local, started without any options: the game finds its data (<code>../data</code>) and its profile (<code>../user</code>, its options and log too) beside it.</p>
+            <p>To play again later: in the <code>OpenXcom</code> folder, the last line again.</p>
+            <p><b>Or one portable folder</b>, everything local, started from anywhere without any options: the game finds its data (<code>../data</code>) and its profile (<code>../user</code>, its options and log too) beside it.</p>
             <div class="term"><div class="term-bar"><span>Terminal</span><span class="copied"></span><button class="btn" type="button" data-copy>Copy</button></div><pre class="cmds">G=~/Games/OpenXcom3D
 mkdir -p $G/bin $G/data $G/user/mods
 cp build/bin/openxcom $G/bin/
@@ -437,14 +438,33 @@ cp -r build/bin/common build/bin/standard $G/data/
 cp -r mod/OpenXcom3D $G/user/mods/
 ln -s "$HOME/.local/share/Steam/steamapps/common/XCom UFO Defense/XCOM" $G/user/UFO
 $G/bin/openxcom</pre></div>
-            <p><b>A new version by hand:</b> back to the base commit and patch again (<code>git reset --hard</code> to the commit of step 3, <code>git clean -fd -e /build/</code>, then <code>git apply</code> the new patch and <code>cmake --build build</code>), and copy the new <code>openxcom</code> and <code>mod/OpenXcom3D</code> over the old ones.</p>
+            <p><b>A new version by hand:</b> still in the <code>OpenXcom</code> folder, back to the commit of step 3, the new patch on it, and a build (only what changed compiles again). Then the new mod into your profile folder:</p>
+            <div class="term"><div class="term-bar"><span>Terminal</span><span class="copied"></span><button class="btn" type="button" data-copy>Copy</button></div><pre class="cmds">git fetch
+git reset --hard f0134ef8065799c7723953d64b565f7832bfd782
+git clean -fd -e /build/
+curl -LO https://raw.githubusercontent.com/b0realis/OpenXcom3D/main/openxcom3d.patch
+git apply openxcom3d.patch
+cmake --build build -j 4
+rm -r ~/openxcom3d/mods/OpenXcom3D &amp;&amp; cp -r mod/OpenXcom3D ~/openxcom3d/mods/</pre></div>
+            <p>For the portable folder, copy as you made it: <code>cp build/bin/openxcom $G/bin/</code>, <code>cp -r build/bin/common build/bin/standard $G/data/</code>, and the mod after <code>rm -r $G/user/mods/OpenXcom3D</code>. Your options and saves stay. The patch's first lines name the commit it is for: if that is another one, <code>git fetch</code> and reset to it instead.</p>
           </div>
           <div data-os="win">
             <div class="term"><div class="term-bar"><span>MSYS2 UCRT64</span><span class="copied"></span><button class="btn" type="button" data-copy>Copy</button></div><pre class="cmds">mkdir -p ~/openxcom3d/mods
 cp -r mod/OpenXcom3D ~/openxcom3d/mods/
 cp -r "/c/Program Files (x86)/Steam/steamapps/common/XCom UFO Defense/XCOM" ~/openxcom3d/UFO
 build/bin/openxcom.exe -data build/bin/ -user ~/openxcom3d/ -cfg ~/openxcom3d/</pre></div>
-            <p>For TFTD, copy its folder to <code>~/openxcom3d/TFTD</code> the same way. In MSYS2, <code>~</code> is <code>C:\msys64\home\</code><i>you</i>, and <code>/c/</code> is drive C.</p>
+            <p>For TFTD, copy its folder to <code>~/openxcom3d/TFTD</code> the same way; a game from GOG or elsewhere too: its folder, the one with <code>GEODATA</code>, <code>GEOGRAPH</code>, <code>MAPS</code> and <code>UFOGRAPH</code> in it. In MSYS2, <code>~</code> is <code>C:\msys64\home\</code><i>you</i>, and <code>/c/</code> is drive C.</p>
+            <p>To play again later: open <b>MSYS2 UCRT64</b>, <code>cd OpenXcom</code>, and the last line again.</p>
+            <p><b>A new version by hand:</b> in the <code>OpenXcom</code> folder, back to the commit of step 3, the new patch on it, a build (only what changed compiles again) with any new DLLs beside it, and the new mod into your profile folder:</p>
+            <div class="term"><div class="term-bar"><span>MSYS2 UCRT64</span><span class="copied"></span><button class="btn" type="button" data-copy>Copy</button></div><pre class="cmds">git fetch
+git reset --hard f0134ef8065799c7723953d64b565f7832bfd782
+git clean -fd -e /build/
+curl -LO https://raw.githubusercontent.com/b0realis/OpenXcom3D/main/openxcom3d.patch
+git apply openxcom3d.patch
+cmake --build build
+ldd build/bin/openxcom.exe | grep -o '/ucrt64/bin/[^ ]*' | xargs -r cp -t build/bin/
+rm -r ~/openxcom3d/mods/OpenXcom3D &amp;&amp; cp -r mod/OpenXcom3D ~/openxcom3d/mods/</pre></div>
+            <p>Your options and saves stay. The patch's first lines name the commit it is for: if that is another one, reset to it instead.</p>
           </div>
           <div data-os="linux win">
             <p>The OpenXcom3D mod switches itself on the first time the game finds it. Start a game, or <b>New Battle</b>, and in battle press <kbd>F8</kbd> (or the <b>3D</b> button at the top left). Mouse to look, <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to walk, the left button to fire, <kbd>F8</kbd> back to the map.</p>
@@ -484,6 +504,10 @@ build/bin/openxcom.exe -data build/bin/ -user ~/openxcom3d/ -cfg ~/openxcom3d/</
         <p data-os="win">The window isn't the UCRT64 one (its prompt says <code>MSYS</code> or <code>MINGW64</code>), or the packages aren't installed. Open <b>MSYS2 UCRT64</b> and run the <code>pacman -S</code> line from step 2.</p>
         <p data-os="cross">Run <code>tools/windows/build_libs.sh</code> before <code>configure.sh</code>.</p>
       </div>
+    </details>
+    <details data-os="linux win">
+      <summary>The build stops with “cc1plus: Killed signal terminated program”</summary>
+      <div><p>The machine ran out of memory: each compile takes up to a GB. Build with fewer at once, <code>cmake --build build -j 2</code> (or <code>-j 1</code>), and it goes on where it stopped.</p></div>
     </details>
     <details data-os="win">
       <summary>Linking fails: “undefined reference to png_…, jpeg_…, TIFF…, FLAC__…”</summary>

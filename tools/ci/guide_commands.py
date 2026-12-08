@@ -16,7 +16,9 @@ each change:
   tested before it's merged; the cross route builds in this checkout ($GUIDE_REPO) instead of a
   fresh clone of it;
 - there's no game data here: the line that links or copies it is left out, and the game is
-  started with -version (it says its version and quits), which shows it runs.
+  started with -version (it says its version and quits), which shows it runs; the portable
+  folder's game runs on SDL's dummy screen, and its log must name its own data and profile
+  folders and show it went on to look for the games.
 """
 import html.parser
 import os
@@ -111,6 +113,15 @@ def unattended(line, route, root):
         changed = ["# (no game data on this machine: left out)"]
     elif command.startswith("build/bin/openxcom"):
         changed = [command + " -version"]
+    elif route == "linux" and command.endswith("/bin/openxcom"):
+        # The portable folder's game, started with nothing: on SDL's dummy screen it chooses its
+        # folders, finds no game and waits (stopped after 30 s); its log says what it chose
+        log = command[:-len("/bin/openxcom")] + "/user/openxcom.log"
+        changed = ["# (no screen and no game data here: the game's log shows the folders it found)",
+                   "env SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 30 " + command + " || [ $? = 124 ]",
+                   'grep "User folder is: .*/bin/\\.\\./user/$" "%s"' % log,
+                   'grep "Scanning standard mods in .*/bin/\\.\\./data/" "%s"' % log,
+                   'grep "No X-COM installations found" "%s"' % log]
     if not changed:
         return [command] if command == original else ["# guide: " + original, command]
     return ["# guide: " + original] + changed

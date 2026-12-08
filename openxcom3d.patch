@@ -1,3 +1,8 @@
+OpenXcom3D 1.18-experimental-3: every change it makes to OpenXcom Extended (OXCE), with its add-on and its mod.
+It applies to OXCE (https://github.com/MeridianOXC/OpenXcom.git, branch oxce-plus) at exactly this commit:
+    f0134ef8065799c7723953d64b565f7832bfd782
+In a clean checkout of it: git apply openxcom3d.patch
+
 diff --git a/CMakeLists.txt b/CMakeLists.txt
 index 31faa5c79..7e45307af 100644
 --- a/CMakeLists.txt
@@ -31459,10 +31464,10 @@ index 000000000..ee71b7a54
 +#endif
 diff --git a/src/FirstPerson/FirstPersonController.h b/src/FirstPerson/FirstPersonController.h
 new file mode 100644
-index 000000000..84a7c2c79
+index 000000000..260782a25
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonController.h
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,38 @@
 +#pragma once
 +// GPL-3.0-or-later. Native, mapped gamepad input shared by all game screens.
 +#include <array>
@@ -31499,9 +31504,6 @@ index 000000000..84a7c2c79
 +double controllerAxis(int axis);
 +bool controllerButton(int button);
 +#endif
-+/// Poll SDL2's mapped controllers without taking events away from SDL 1.2 compatibility.
-+void controllerFrame(Game *game, State *state);
-+void closeControllers();
 +}
 +}
 diff --git a/src/FirstPerson/FirstPersonCrashLog.cpp b/src/FirstPerson/FirstPersonCrashLog.cpp
@@ -93653,10 +93655,10 @@ index 000000000..ecfdca3d6
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..2816343d3
+index 000000000..12287071d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,6186 @@
+@@ -0,0 +1,6185 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -99842,7 +99844,6 @@ index 000000000..2816343d3
 +}
 +
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
-+
 diff --git a/src/FirstPerson/FirstPersonViewStereo.cpp b/src/FirstPerson/FirstPersonViewStereo.cpp
 new file mode 100644
 index 000000000..6786e4c99

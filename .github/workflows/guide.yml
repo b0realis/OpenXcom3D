@@ -111,7 +111,7 @@ jobs:
           GUIDE_PATCH="$W/openxcom3d.patch" sh "$W/guide/win.sh"
 
   installer:
-    name: Linux, install.py --from-source
+    name: Linux, install.py --from-source, installed and portable
     needs: commands
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -127,12 +127,51 @@ jobs:
         run: |
           sh guide/linux-Ubuntu-tools.sh
           DEBIAN_FRONTEND=noninteractive apt-get install -y python3
-      # The installer needs one of the games: a stand-in with their four folders (the game
-      # isn't started, only built, installed and asked its version)
-      - name: python3 install.py --from-source
+      # The installer needs one of the games: a stand-in with their four folders (the game isn't
+      # played: built, installed, and started through its launcher with -version, which sets up
+      # the profile, says the version and quits). As the manual says, in the XDG places first.
+      - name: python3 install.py --from-source (the XDG places)
         run: |
+          out=$(python3 install.py --yes 2>&1) && exit 1; echo "$out" | grep "install.py --from-source"
           for part in GEODATA GEOGRAPH MAPS UFOGRAPH; do mkdir -p "$RUNNER_TEMP/UFO/$part"; done
-          python3 install.py --from-source --yes --ufo "$RUNNER_TEMP/UFO" --target "$RUNNER_TEMP/OpenXcom3D" --workdir "$RUNNER_TEMP/build" --jobs 4
-          test -x "$RUNNER_TEMP/OpenXcom3D/play.sh"
-          test -f "$RUNNER_TEMP/OpenXcom3D/user/mods/OpenXcom3D/metadata.yml"
-          "$RUNNER_TEMP/OpenXcom3D/bin/openxcom" -version
+          python3 install.py --from-source --yes --ufo "$RUNNER_TEMP/UFO" --workdir "$RUNNER_TEMP/build" --jobs 4
+          D="$HOME/.local/share/openxcom3d"
+          test -x "$HOME/.local/bin/openxcom3d"
+          test -f "$D/defaults/mods/OpenXcom3D/metadata.yml"
+          test -L "$D/UFO"
+          "$HOME/.local/bin/openxcom3d" -version
+          test -f "$D/mods/OpenXcom3D/metadata.yml"
+          test -f "$HOME/.config/openxcom3d/options.cfg"
+          mkdir -p "$D/xcom1" && echo "a save" > "$D/xcom1/ci.sav"
+      # Installed again with what a player types: no game given (the profile links one)
+      - name: Installed again, the save kept
+        run: |
+          python3 install.py --from-source --yes --workdir "$RUNNER_TEMP/build" --jobs 4
+          "$HOME/.local/bin/openxcom3d" -version
+          test -f "$HOME/.local/share/openxcom3d/xcom1/ci.sav"
+      # Everything in one folder, beside it (the build reused)
+      - name: python3 install.py --from-source --portable
+        run: |
+          P="$RUNNER_TEMP/Portable"
+          python3 install.py --from-source --portable --yes --ufo "$RUNNER_TEMP/UFO" --target "$P" --workdir "$RUNNER_TEMP/build" --jobs 4
+          test -L "$P/user/UFO"
+          "$P/play.sh" -version
+          test -f "$P/user/mods/OpenXcom3D/metadata.yml"
+          test -f "$P/user/options.cfg"
+          test ! -e "$P/defaults"
+          grep -q "$HOME/.local/share/openxcom3d/play.sh" "$HOME/.local/bin/openxcom3d"
+      # (each install's own copy of the installer first, then the repository's)
+      - name: --uninstall keeps the saves, --purge takes them, the games' folders untouched
+        run: |
+          D="$HOME/.local/share/openxcom3d"
+          P="$RUNNER_TEMP/Portable"
+          python3 "$D/install.py" --uninstall --yes
+          test ! -e "$HOME/.local/bin/openxcom3d" && test ! -e "$D/bin" && test ! -e "$D/play.sh" && test ! -e "$D/install.py"
+          test -f "$D/xcom1/ci.sav" && test -f "$HOME/.config/openxcom3d/options.cfg"
+          python3 install.py --uninstall --purge --yes
+          test ! -e "$D/xcom1/ci.sav" && test ! -e "$HOME/.config/openxcom3d/options.cfg"
+          python3 "$P/install.py" --uninstall --yes
+          test ! -e "$P/bin" && test ! -e "$P/play.sh" && test -f "$P/user/options.cfg"
+          python3 install.py --uninstall --purge --portable --target "$P" --yes
+          test ! -e "$P/user/options.cfg"
+          for part in GEODATA GEOGRAPH MAPS UFOGRAPH; do test -d "$RUNNER_TEMP/UFO/$part"; done
