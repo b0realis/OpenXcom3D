@@ -89,6 +89,7 @@ public:
 	void tidyFreeze();
 private:
 	bool _ready = false;                 // True once the sounds are made (they never are when the mixer isn't 16-bit).
+	int _addedChannels = 0;              // The mixer channels added for them (see the constructor), given back as they go.
 	std::vector<Sint16> _samples[COUNT]; // Each sound's samples in the mixer's format; its chunk plays straight from them.
 	Mix_Chunk *_chunks[COUNT] = {};      // Each sound as a chunk the mixer can play (null if not made).
 	std::vector<Uint8> _frozenSamples;   // The stutter's stretch, copied from the start of the sound it froze; its chunk plays from it.

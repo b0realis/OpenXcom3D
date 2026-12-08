@@ -54,8 +54,17 @@ firstPerson:
   decals:
     - { game: xcom1, dataSet: PLANE, records: [9], side: east, area: [14, 13, 23, 24] }
     # Final Mod Pack's cinema marquee, its lettering across two north walls (a player, GitHub issue #291: "X WARS" "is
-    # illegible in voxel mode").
-    - { game: xcom1, dataSet: COMBITS, records: [4, 5], side: south, area: [16, 0, 31, 39] }
+    # illegible in voxel mode"). `joined: true`: the picture goes on into the next tile's part along the wall, and the strip of
+    # the part's end its art ends in (the map hides it under that part) is left out: no bar where the two halves meet.
+    - { game: xcom1, dataSet: COMBITS, records: [4, 5], side: south, area: [16, 0, 31, 39], joined: true }
+  # Parts a map sets in a tile's object place over its walls (a second wall on a tile that has one): the map draws a tile's
+  # object after its walls, so where its art has a pixel no wall of the tile shows. In 3D such a tile's walls keep only the
+  # voxels the map shows of them: none under the object's art, none past their own art. Per game, data set and record
+  # numbers in its MCD. Final Mod Pack's "WINO" billboard, its two west walls hung on a wooden post (COMMERCE 10, a west
+  # wall) whose top stood through the lettering (a player, GitHub issue #291: "the wooden posts cut off some of the text
+  # compared to normal iso").
+  overWalls:
+    - { game: xcom1, dataSet: COMBITS, records: [2, 3] }
   # Weather particles (only where the sky is open above), by the battle's environment (its
   # enviroEffects, as the big mods name them) or else by terrain data set. Rain and snow fall from
   # clouds that cover the sky.

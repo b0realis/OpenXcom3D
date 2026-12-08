@@ -60,6 +60,8 @@ namespace
 {
 /// Pi, for the sine waves.
 const float Pi = 3.14159265f;
+/// The mixer channels the 3D view's sounds add to the game's (see the constructor).
+const int ExtraChannels = 16;
 }
 
 /**
@@ -299,6 +301,18 @@ FirstPersonSounds::FirstPersonSounds()
 	make(GLASS, glass);
 	// All made: play() may play them from now on.
 	_ready = true;
+	// Channels of their own: the game opens 16 and keeps 5 (and the ambience its loops), and the game's sounds and ours
+	// took the rest between them, a burst of pellets, its hits and casings filling them: the game's own sounds then went
+	// unplayed ("No free channels available" 28 times in a player's log, GitHub issue #288). Added at the end, at the
+	// game's sound volume as its others have it; given back when the sounds go.
+	const int channelCount = Mix_AllocateChannels(-1);
+	if (channelCount > 0)
+	{
+		const int soundVolume = Mix_Volume(channelCount - 1, -1);
+		Mix_AllocateChannels(channelCount + ExtraChannels);
+		for (int channel = channelCount; channel < channelCount + ExtraChannels; ++channel) Mix_Volume(channel, soundVolume);
+		_addedChannels = ExtraChannels;
+	}
 }
 
 /**
@@ -321,6 +335,7 @@ FirstPersonSounds::~FirstPersonSounds()
 			Mix_FreeChunk(chunk);
 		}
 	}
+	if (_addedChannels > 0) Mix_AllocateChannels(std::max(0, Mix_AllocateChannels(-1) - _addedChannels));
 }
 
 /**

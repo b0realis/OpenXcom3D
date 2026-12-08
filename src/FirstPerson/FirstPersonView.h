@@ -1361,6 +1361,12 @@ private:
 	const VoxelModel *decalModel(const MapData *mapData, const VoxelModel *model);
 	/// Has a part a decal by the mod's table?
 	bool hasDecal(const MapData *mapData);
+	std::unordered_map<const MapData*, bool> _overWallsOf; // a part the map draws over its tile's walls in the object's place (the mod's table `overWalls:`)
+	std::map<std::tuple<const VoxelModel*, const Surface*, int, const Surface*, int>, VoxelModel> _wallsUnderObjects; // a wall's model as the map shows it under an object's art (see wallUnderObject)
+	/// Does the map draw a part, in a tile's object place, over the tile's walls (the mod's table `overWalls:`)?
+	bool overWalls(const MapData *mapData);
+	/// A wall's model with only what the map shows of it round its tile's object (the mod's table `overWalls:`).
+	const VoxelModel *wallUnderObject(const VoxelModel *wall, const Surface *wallArt, int wallYOffset, const Surface *objectArt, int objectYOffset);
 	std::map<std::pair<const VoxelModel*, int>, const VoxelModel*> _craftFlipped; // a model mirrored along an axis
 	std::map<std::pair<const VoxelModel*, const VoxelModel*>, const VoxelModel*> _craftMerged; // two models in one
 	void buildCraftCopies();
@@ -2408,11 +2414,6 @@ private:
 	/// (ms), and its colours (inside, rim).
 	struct LensDrop { float x, y, r, speed; Uint32 start, life; Uint8 inner, rim; };
 	std::vector<LensDrop> _lensDrops;
-	/// The places a hit burst a body this battle, lately (see burstPieces): the game's hit animation there (its smoke, a
-	/// railgun's cloud) isn't drawn, the blood's cloud is there instead; the hit animations found so (see drawShots).
-	struct BurstSpot { float pos[3]; float reach; Uint32 at; };
-	std::vector<BurstSpot> _burstSpots;
-	std::set<const Explosion*> _burstHidden;
 	bool _burstLookedThrough = false; // the burst being made is of the one looked through (see obliterateUnit): no blood on the lens
 	Uint32 _bloodStart = 0;          // when it splattered
 	float _bloodAmount = 0.0f;       // how much (it fades)

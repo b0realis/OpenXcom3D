@@ -983,7 +983,7 @@ bool mirrorCard(SavedBattleGame *save, const BattleUnit *unit, MirrorCard &card)
 /**
  * A unit's picture from one of its eight sides, in its colours (see FirstPersonSpriteHits.h).
  */
-const std::vector<Uint8> &spriteColorsOf(SavedBattleGame *save, const BattleUnit *unit, int side)
+const std::vector<Uint8> &spriteColorsOf(SavedBattleGame *save, const BattleUnit *unit, int side, bool hold)
 {
 	// Kept apart from the lines' pictures, which are made anew every animation frame: a mirror asks for all eight
 	// sides of a dozen units every frame drawn, and composing those ten times a second cost half a millisecond a
@@ -1007,7 +1007,8 @@ const std::vector<Uint8> &spriteColorsOf(SavedBattleGame *save, const BattleUnit
 	Kept &kept = keptPictures[{ unit, side }];
 	const Pose pose(unit);
 	const Uint32 now = SDL_GetTicks();
-	if (kept.colors.empty() || !(kept.pose == pose) || now - kept.made >= MirrorPictureLasts)
+	// (held: the picture it had, a unit going down whose body holds its last facing while the game turns it round)
+	if (kept.colors.empty() || (!hold && (!(kept.pose == pose) || now - kept.made >= MirrorPictureLasts)))
 	{
 		const int rotation = 3 - side;
 		spriteOf(save, unit, rotation); // (made now, or kept from a line's test of it)

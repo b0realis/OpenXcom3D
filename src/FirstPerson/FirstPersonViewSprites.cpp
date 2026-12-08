@@ -1544,8 +1544,10 @@ double FirstPersonView::ceilingAbove(const double world[3]) const
 double FirstPersonView::ceilingOver(const double world[3], const BattleUnit *unit) const
 {
 	// (the view's floor over the point, or the map's over any of its tiles, the lower: a big unit under a lift's pad,
-	// which has no voxels, stood up through the shaft into the room above, seen and shot there)
-	const double ceiling = std::min(ceilingAbove(world), unitCeiling(_save, unit, world[2]));
+	// which has no voxels, stood up through the shaft into the room above, seen and shot there. A big unit by the map's
+	// floors over half its tiles alone, as its hits go (FirstPersonSpriteHits: see unitCeiling): its point is the corner its
+	// four tiles share, and a balcony over that one corner cut it as drawn while the shots still met it whole.)
+	const double ceiling = unit->getArmor()->getSize() > 1 ? unitCeiling(_save, unit, world[2]) : std::min(ceilingAbove(world), unitCeiling(_save, unit, world[2]));
 	return ceiling - world[2] < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight()) ? NoCeilingCut : ceiling;
 }
 
@@ -2393,15 +2395,9 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 		way[0] = flat * std::cos(yaw); way[1] = flat * std::sin(yaw); way[2] = z;
 	};
 	// (one of its blood's colours, as its corpse's picture shows it, at random: see bloodOf; else the game's red)
+	const bool inWater = flesh && bloodInWater();
 	int bloodPick = 0;
 	auto bloodColor = [&]() { return blood.empty() ? _colors.blood[bloodPick++ & 1] : blood[std::min(blood.size() - 1, (size_t)(_particles.random() * blood.size()))]; };
-	// (where a hit burst it, its hit animation drawn no more: see drawShots)
-	if (flesh && !blast)
-	{
-		const Uint32 now = SDL_GetTicks();
-		_burstSpots.erase(std::remove_if(_burstSpots.begin(), _burstSpots.end(), [now](const BurstSpot &spot) { return now - spot.at > 2000; }), _burstSpots.end());
-		_burstSpots.push_back({ { middle[0], middle[1], middle[2] }, 14.0f * size, now });
-	}
 	for (size_t index = 0; index < taken; ++index)
 	{
 		// (an even share of all the pieces when not all fit)
@@ -2431,7 +2427,8 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 		// (charred as it flies, each piece by any part of the burn, some hardly, some all the way: see drawParticles)
 		chunk.burn = (Uint8)std::lround(burn * _particles.random());
 		_particles.add(chunk);
-		for (int drip = 0; flesh && index % ObliterationDripEvery == 0 && drip < ObliterationDrips; ++drip)
+		// (not under water: the blood clouds there, no drops, stains or pool, see below)
+		for (int drip = 0; flesh && !inWater && index % ObliterationDripEvery == 0 && drip < ObliterationDrips; ++drip)
 		{
 			P::Particle drop = chunk;
 			for (float &component : drop.vel) component *= 1.0f - ObliterationDripLag * (drip + 1);
@@ -2532,7 +2529,16 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 			const double dx = world[0] - _eye[0], dy = world[1] - _eye[1], dz = world[2] - _eye[2];
 			const double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
 			double screenX = 0.0, screenY = 0.0, depth = 0.0;
-			if (distance < LensBurstReach && projectToScreen(world, screenX, screenY, depth) && getWidth() > 0 && getHeight() > 0)
+			// (and only one the eye sees: no wall, floor or ceiling between; a burst in the next room, seen by another soldier,
+			// left blood on this one's view)
+			bool seen = true;
+			const int steps = (int)std::ceil(distance);
+			for (int step = 1; step < steps && seen; ++step)
+			{
+				const double share = (double)step / steps;
+				seen = !solidVoxel((int)std::floor(_eye[0] + dx * share), (int)std::floor(_eye[1] + dy * share), (int)std::floor(_eye[2] + dz * share));
+			}
+			if (seen && distance < LensBurstReach && projectToScreen(world, screenX, screenY, depth) && getWidth() > 0 && getHeight() > 0)
 			{
 				const float closeness = 1.0f - (float)distance / LensBurstReach;
 				const int drops = LensDropsLeast + (int)std::lround((LensDropsMost - LensDropsLeast) * closeness);
@@ -3350,9 +3356,14 @@ void FirstPersonView::mirrorUnits(std::vector<Sint32> &numbers) const
 		record[3] = (Sint32)std::lround(card.scale * 1024.0);
 		record[4] = card.anchorX | (card.anchorY << 8) | (card.rowsBelow ? 1 << 16 : 0) | (shade << 20);
 		record[5] = (Sint32)numbers.size(); // (counted from the first number, the count)
+		// (a unit going down, its body drawn holding the way it faced while the game turns it round to fall, see
+		// VoxelUnits::lastFacing: its pictures held too, so its reflection doesn't turn round and round where it stands; a
+		// player, GitHub issue #291: a dying alien's reflection "spins around in place before dying")
+		const bool voxelBodies = _iso ? (_isoExtras & IsoExtraVoxelUnits) != 0 : Options::fpsVoxelUnits;
+		const bool held = voxelBodies && unit->isOutThresholdExceed();
 		for (int side = 0; side < 8; ++side)
 		{
-			const std::vector<Uint8> &colors = FirstPerson::spriteColorsOf(_save, unit, side);
+			const std::vector<Uint8> &colors = FirstPerson::spriteColorsOf(_save, unit, side, held);
 			const size_t at = numbers.size();
 			numbers.resize(at + pictureNumbers, 0);
 			if (colors.size() == pictureNumbers * 4)

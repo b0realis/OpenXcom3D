@@ -181,6 +181,8 @@ void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 	_decalModels.clear();
 	_decalOf.clear();
 	_decalTiles.clear();
+	_overWallsOf.clear();
+	_wallsUnderObjects.clear();
 	_sameArtModels.clear();
 	_ghostModels.clear();
 	_voxelUnits->forBattle(save);
@@ -223,8 +225,6 @@ void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 	_flares.clear();
 	_watchedUnits.clear();
 	_obliterated.clear();
-	_burstSpots.clear();
-	_burstHidden.clear();
 	_lensDrops.clear();
 	_bloodColors.clear();
 	std::fill(std::begin(_bloodColorFlags), std::end(_bloodColorFlags), (Uint8)0);

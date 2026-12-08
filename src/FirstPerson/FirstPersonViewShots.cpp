@@ -426,11 +426,6 @@ void FirstPersonView::drawProjectilesAndExplosions()
 		entry = std::find(explosions.begin(), explosions.end(), entry->first) == explosions.end()
 			? _explosionClocks.erase(entry) : std::next(entry);
 	}
-	for (auto hidden = _burstHidden.begin(); hidden != _burstHidden.end(); )
-	{
-		const auto &explosions = *_map->getExplosions();
-		hidden = std::find(explosions.begin(), explosions.end(), *hidden) == explosions.end() ? _burstHidden.erase(hidden) : std::next(hidden);
-	}
 	for (const Explosion *explosion : *_map->getExplosions())
 	{
 		const int frame = explosion->getCurrentFrame();
@@ -438,28 +433,8 @@ void FirstPersonView::drawProjectilesAndExplosions()
 		{
 			continue; // not started yet
 		}
-		// A hit that burst a body (setting "Obliteration") shows no hit animation of its own, its smoke or a railgun's cloud: the
-		// body's blood's cloud is there instead (the owner: "The visceral obliteration cloud should be blood colour"; a player,
-		// GitHub issue #291: "Blood cloud APPEARS to be grey when shooting sectoids with heavy raingun in FMP"; see burstPieces).
-		// A blast's fireball stays.
-		if (!explosion->isBig() && !_burstSpots.empty())
-		{
-			if (!_burstHidden.count(explosion))
-			{
-				const Position at = explosion->getPosition();
-				const Uint32 ticks = SDL_GetTicks();
-				for (const BurstSpot &spot : _burstSpots)
-				{
-					const float dx = at.x - spot.pos[0], dy = at.y - spot.pos[1], dz = at.z - spot.pos[2];
-					if (ticks - spot.at <= 1000 && dx * dx + dy * dy <= spot.reach * spot.reach && std::abs(dz) <= 30.0f)
-					{
-						_burstHidden.insert(explosion);
-						break;
-					}
-				}
-			}
-			if (_burstHidden.count(explosion)) continue;
-		}
+		// (a hit that burst a body, setting "Obliteration", shows its hit animation too, with the body's blood's cloud round
+		// it: a player, GitHub issue #291, "id revert the removed impact"; the owner: "Bring it back, along with blood cloud")
 		// When the frame changes, note how long the last one lasted (15..250 ms): the next
 		// frame takes as long to dissolve in. The blend is how far into that dissolve we are.
 		FrameClock &clock = _explosionClocks.try_emplace(explosion, FrameClock{ frame, now, 0 }).first->second;

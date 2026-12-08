@@ -101,6 +101,7 @@ public:
 		std::string game;
 		bool south = false;
 		std::array<int, 4> area = {};
+		bool joined = false; // the picture goes on along the wall into the next tile's part: its end strip, which the map hides under that part, not shown (see paintDecal)
 	};
 	/// How an item's picture is given volume in 3D: worked out (AUTO), rounded (CUSHION) or flat (PLATE: a blade).
 	enum HeldShape { HELD_AUTO = -1, HELD_CUSHION, HELD_PLATE };
@@ -195,6 +196,7 @@ private:
 	std::map<std::string, Windows> _windows;     // terrain data set -> its windows
 	std::map<std::pair<std::string, int>, std::vector<Shape>> _shapes; // (terrain data set, record) -> its shapes, one per game
 	std::map<std::pair<std::string, int>, std::vector<Decal>> _decals; // (terrain data set, record) -> its decals, one per game
+	std::map<std::pair<std::string, int>, std::set<std::string>> _overWalls; // (terrain data set, record) -> the games it is drawn over its tile's walls in (see isOverWalls)
 	std::map<std::string, std::string> _weather; // terrain data set -> rain, snow, dust, ...
 	std::map<std::string, std::string> _enviroWeather; // battle environment (enviroEffects type) -> rain, snow, dust, ... (before the data sets')
 	std::map<std::string, std::string> _enviroSkies, _missionSkies, _terrainSkies; // environment, mission type, terrain -> its sky (space, moon, ...)
@@ -297,6 +299,7 @@ public:
 				entry.tryRead("records", records);
 				entry.tryRead("side", side);
 				entry.tryRead("area", area);
+				entry.tryRead("joined", decal.joined);
 				if (area.size() != 4) continue;
 				decal.south = side == "south";
 				decal.area = { area[0], area[1], area[2], area[3] };
@@ -306,6 +309,21 @@ public:
 					recordDecals.erase(std::remove_if(recordDecals.begin(), recordDecals.end(), [&](const Decal &old) { return old.game == decal.game; }), recordDecals.end());
 					recordDecals.push_back(decal);
 				}
+			}
+		}
+
+		// Over walls: per game and terrain data set, records the map draws over the walls of their own tile, standing in its
+		// object's place (see FirstPersonView::wallUnderObject).
+		if (const auto& overWalls = reader["overWalls"])
+		{
+			for (const auto& entry : overWalls.children())
+			{
+				std::string game, dataSet;
+				std::vector<int> records;
+				entry.tryRead("game", game);
+				entry.tryRead("dataSet", dataSet);
+				entry.tryRead("records", records);
+				for (int record : records) _overWalls[std::make_pair(dataSet, record)].insert(game);
 			}
 		}
 
@@ -647,6 +665,12 @@ public:
 			if (decal.game == game) return &decal;
 		}
 		return nullptr;
+	}
+	/// Does the map draw a terrain record, standing in a tile's object place, over the tile's walls, for a game (xcom1, xcom2)?
+	bool isOverWalls(const std::string &dataSet, int record, const std::string &game) const
+	{
+		auto found = _overWalls.find(std::make_pair(dataSet, record));
+		return found != _overWalls.end() && found->second.count(game) > 0;
 	}
 	/// Tense music tracks for when aliens are in sight (the first one the game has is played).
 	const std::vector<std::string> &getCombatMusic() const { return _combatMusic; }

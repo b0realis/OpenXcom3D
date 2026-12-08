@@ -708,6 +708,17 @@ static void paintDecal(FirstPersonView::VoxelModel &model, const Surface *sprite
 			if (z >= end[across] || !painted(z, across, spriteX, spriteY, panelX, panelY)) continue;
 			if (const Uint8 color = sprite->getPixel(panelX, panelY)) voxelAt(z, across, shown[z][across]) = color;
 		}
+	// A picture that goes on into the next tile's part along the wall (`joined`): the art ends in a strip of the part's end, a
+	// wall's east (a west wall's south) end two pixels wide, which the map hides under the next part, drawn after it; the
+	// side's last voxel on each row lands on it and stood as a bar across the picture where the two meet (Final Mod Pack's
+	// cinema marquee: a player, GitHub issue #291). It takes the colour of the voxel beside it, as the liquid screens' ends
+	// do (see liquidScreenFace).
+	for (int z = 0; decal.joined && z < 24; ++z)
+	{
+		int spriteX, spriteY, panelX, panelY;
+		if (z >= end[15] || z >= end[14] || shown[z][14] < 0 || !painted(z, 15, spriteX, spriteY, panelX, panelY)) continue;
+		if (const Uint8 beside = voxelAt(z, 14, shown[z][14])) voxelAt(z, 15, shown[z][15]) = beside;
+	}
 }
 
 /**
@@ -2533,6 +2544,90 @@ const FirstPersonView::VoxelModel *FirstPersonView::decalModel(const MapData *ma
 	}
 	painted.frameOf = model->frameOf ? model->frameOf : model; // (the same part's: its wall paint goes by the model it was made from)
 	return &painted;
+}
+
+/**
+ * Does the map draw a part, standing in a tile's object place, over the tile's walls (the mod's table `overWalls:`, by its data
+ * set, record and the game; see wallUnderObject)? Kept per part.
+ * @param mapData The part.
+ * @return True if it does.
+ */
+bool FirstPersonView::overWalls(const MapData *mapData)
+{
+	const auto found = _overWallsOf.find(mapData);
+	if (found != _overWallsOf.end()) return found->second;
+	bool listed = false;
+	if (MapDataSet *dataSet = mapData ? mapData->getDataset() : nullptr)
+	{
+		for (size_t record = 0; record < dataSet->getSize(); ++record)
+			if (dataSet->getObject(record) == mapData)
+			{
+				listed = _game->getMod()->getFirstPerson().isOverWalls(dataSet->getName(), (int)record, Options::getActiveMaster());
+				break;
+			}
+	}
+	_overWallsOf[mapData] = listed;
+	return listed;
+}
+
+/**
+ * A wall's model with only what the map shows of it round its tile's object (the mod's table `overWalls:`). The map draws a
+ * tile's object after its walls, so where the object's art has a pixel no wall of the tile shows, whatever stands in front.
+ * In 3D a wall's voxels in the object's (two walls in one tile: the one in the object's place shares their corner) or in front
+ * of it showed the wall there instead (Final Mod Pack's "WINO" billboard, hung on a wooden post whose top stood through its
+ * lettering: a player, GitHub issue #291, "the wooden posts cut off some of the text compared to normal iso"). So each of the
+ * wall's voxels stays only where it lands (see buildModel) on a pixel of the wall's own art, not of the object's: the rest
+ * the map never shows (a post's voxels past its art, beside the billboard's end). Made once per wall model and the two arts,
+ * and kept (the card knows a model by its place).
+ * @param wall The wall's model.
+ * @param wallArt The wall's art, in the frame of that model.
+ * @param wallYOffset How many pixels higher than usual the map draws the wall's art.
+ * @param objectArt The object's art, in the frame it shows.
+ * @param objectYOffset How many pixels higher than usual the map draws the object's art.
+ * @return The wall's model with only those voxels (empty when none are left).
+ */
+const FirstPersonView::VoxelModel *FirstPersonView::wallUnderObject(const VoxelModel *wall, const Surface *wallArt, int wallYOffset, const Surface *objectArt, int objectYOffset)
+{
+	const auto key = std::make_tuple(wall, wallArt, wallYOffset, objectArt, objectYOffset);
+	const auto known = _wallsUnderObjects.find(key);
+	if (known != _wallsUnderObjects.end()) return &known->second;
+	// (a pixel of a part's art drawn, where a voxel of the tile lands: buildModel's projection)
+	auto drawn = [](const Surface *art, int yOffset, int x, int y, int z) {
+		const int spriteX = 16 + x - y, spriteY = 24 + (x + y) / 2 - z + yOffset;
+		return spriteX >= 0 && spriteY >= 0 && spriteX < art->getWidth() && spriteY < art->getHeight() && art->getPixel(spriteX, spriteY) != 0;
+	};
+	VoxelModel &shown = _wallsUnderObjects[key];
+	shown = *wall;
+	shown.empty = true;
+	for (int axis = 0; axis < 3; ++axis)
+	{
+		shown.min[axis] = 255;
+		shown.max[axis] = 0;
+	}
+	for (int z = 0; z < Position::TileZ; ++z)
+		for (int y = 0; y < Position::TileXY; ++y)
+			for (int x = 0; x < Position::TileXY; ++x)
+			{
+				if (!shown.color[z][y][x]) continue;
+				if (drawn(objectArt, objectYOffset, x, y, z) || !drawn(wallArt, wallYOffset, x, y, z))
+				{
+					shown.color[z][y][x] = 0;
+					const Uint16 others = (Uint16)~(1 << x);
+					shown.glass[z][y] &= others;
+					shown.lookOnly[z][y] &= others;
+					shown.clear[z][y] &= others;
+					continue;
+				}
+				shown.empty = false;
+				const int voxel[3] = { x, y, z };
+				for (int axis = 0; axis < 3; ++axis)
+				{
+					shown.min[axis] = std::min<int>(shown.min[axis], voxel[axis]);
+					shown.max[axis] = std::max<int>(shown.max[axis], voxel[axis]);
+				}
+			}
+	shown.frameOf = wall->frameOf ? wall->frameOf : wall; // (the same wall's: its paint goes by the model it was made from)
+	return &shown;
 }
 
 /**
@@ -6324,6 +6419,31 @@ void FirstPersonView::snapshotTile(int index, Tile *tile, bool trackWalls)
 				tileView.min[axis] = std::min(tileView.min[axis], grown->min[axis]);
 				tileView.max[axis] = std::max(tileView.max[axis], grown->max[axis]);
 			}
+		}
+	}
+
+	// An object the map draws over its tile's walls (the mod's table `overWalls:`): of the walls only what the map shows of them
+	// round it, so its art shows there as on the map (see wallUnderObject).
+	if (tileView.part[O_OBJECT] && (tileView.part[O_WESTWALL] || tileView.part[O_NORTHWALL]))
+	{
+		const PartMemo &objectMemo = _partMemos[index][O_OBJECT];
+		const MapData *object = objectMemo.mapData;
+		const SurfaceSet *objectArts = object && overWalls(object) ? object->getDataset()->getSurfaceset() : nullptr;
+		const Surface *objectArt = objectArts ? objectArts->getFrame(objectMemo.frames->sprite[objectMemo.frame]) : nullptr;
+		for (int wall = O_WESTWALL; objectArt && wall <= O_NORTHWALL; ++wall)
+		{
+			const PartMemo &wallMemo = _partMemos[index][wall];
+			const SurfaceSet *wallArts = tileView.part[wall] ? wallMemo.mapData->getDataset()->getSurfaceset() : nullptr;
+			for (int ahead = 0; wallArts && ahead < 2; ++ahead)
+			{
+				// (the frame shown, and the one it dissolves into)
+				const VoxelModel *&model = ahead ? tileView.next[wall] : tileView.part[wall];
+				const Surface *wallArt = model ? wallArts->getFrame(wallMemo.frames->sprite[(wallMemo.frame + ahead) % 8]) : nullptr;
+				if (!wallArt) continue;
+				const VoxelModel *shown = wallUnderObject(model, wallArt, wallMemo.mapData->getYOffset(), objectArt, object->getYOffset());
+				model = shown->empty ? nullptr : shown;
+			}
+			if (!tileView.part[wall]) tileView.next[wall] = nullptr;
 		}
 	}
 

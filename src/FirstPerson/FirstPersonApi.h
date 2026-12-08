@@ -53,6 +53,7 @@
  * stock OXCE. Built with it, the add-on still only switches on when an active mod declares
  * `firstPerson: enabled: true` (the OpenXcom3D mod does).
  */
+#include "../Engine/Unicode.h" // (the settings search: see searchFolded)
 #include <map>
 #include <string>
 #include <vector>
@@ -109,9 +110,12 @@ const int AutoEquipLeftoversPass = 5;
 /// (see searchFinds).
 inline std::string searchFolded(const std::string &text)
 {
+	// (lower case in every language first, as OXCE's own searches fold both sides: "звук" finds "Звук", "über" "Über")
+	std::string lowered = text;
+	Unicode::lowerCase(lowered);
 	std::string folded;
-	folded.reserve(text.size());
-	for (unsigned char character : text)
+	folded.reserve(lowered.size());
+	for (unsigned char character : lowered)
 	{
 		if (character >= 'A' && character <= 'Z') folded += (char)(character - 'A' + 'a');
 		else if ((character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character >= 0x80) folded += (char)character;

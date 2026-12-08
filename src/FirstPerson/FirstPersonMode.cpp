@@ -4245,6 +4245,7 @@ void FirstPersonMode::updateIsoView()
 		_state->_map->setSelectorTransform(nullptr);
 		_state->_map->setOverlayLeaves(false, false, false);
 		_state->_map->getCamera()->setScrollTransform(nullptr);
+		_state->_map->getCamera()->setScrollCatchUp(false); // (the map's own scrolling, at its own timers: see Camera::scrollTick)
 		_isoOverlayWanted = false;
 		_isoZoomTick = 0;
 		cancelIsoCameraMotion();
@@ -5506,52 +5507,33 @@ bool FirstPersonMode::iso3DOn() const
 	return !feedWanted() && !feedShown() && (getenv("OXC3D_ISO3D") || Options::fpsIso) && _isoMode == 1 && _isoView;
 }
 
-/// 3DIso: how many more of the battle's ticks a frame may run to catch up while a side's unit walks (see paceIsoWalk) with
-/// the game's frame rate unlimited: the quickest walking speed (a step's phase a millisecond) at 25 frames a second.
+/// 3DIso: how many more of the battle's ticks a frame may run to catch up while a side's unit walks (see paceIsoWalk):
+/// the quickest walking speed (a step's phase a millisecond) at 25 frames a second.
 const int IsoWalkCatchUpTicks = 40;
 
 /**
  * Each frame before the battle's think: with 3DIso shown, while the selected unit of the side whose turn it is walks
- * (and turns on the way), not in a panic, the battle runs as many ticks in a frame as the classic map would have run in
- * the time since the last: a walk goes at the classic map's pace, the player's units at the player's speed, the aliens
- * and the civilians on their turns (the unit the game moves is the selected one) at the aliens' (the owner: "In 3DIso
- * make the units walk with the same speed as in classical iso at the same settings! And be in sync! (Same with
- * enemies)"). The classic map runs a tick a frame (and OXCE's "Frame skip" more), at the game's frame rate limit (60):
- * at a fast walking speed (a step's phase in 8 ms) its walk goes at the frames' pace, and 3DIso, catching up with the
- * clock, walked twice as fast (5 tiles in 0.4 s; the map 0.67 s); at its own frame rate, under 60, 3DIso walked slower
- * (a player, GitHub issue #291: "Movement speed of units in 3d iso seems less influenced by battlescape movement speed
- * setting"). With the frame rate unlimited, as the clock gives. The player's own frame skip comes back as the walk
- * ends, and with the map, the 3D view or the mode gone.
+ * (and turns on the way), not in a panic, the battle's timers may run several ticks in a frame to catch up with the
+ * clock (Timer's frame skipping, OXCE's "Frame skip" option, off by default). The classic map's walk goes at its
+ * timer's pace, the Battlescape speed setting (a step's phase each so many ms), the game's loop going round every
+ * millisecond or two between its frames: measured, a phase in 8.9 ms at the setting's 8. 3DIso's loop goes round more
+ * slowly, its frames drawn on the card and taken back, and at one tick a time round it walked behind (11.3 ms a phase);
+ * caught up with the clock, it walks at the setting's pace, the player's units at the player's speed, the aliens and
+ * the civilians on their turns (the unit the game moves is the selected one) at the aliens' (a player, GitHub issue
+ * #291: "Movement speed of units in 3d iso seems less influenced by battlescape movement speed setting", "should
+ * probably ALSO be applied to monster speed"; the owner: "In 3DIso make the units walk with the same speed as in
+ * classical iso at the same settings! And be in sync!"). The player's own frame skip comes back as the walk ends, and
+ * with the map, the 3D view or the mode gone.
  */
 void FirstPersonMode::paceIsoWalk()
 {
 	const BattleUnit *unit = _save ? _save->getSelectedUnit() : nullptr;
 	const bool walking = unit && iso3DOn() && !isActive() && unit->getFaction() == _save->getSide() && _state->_battleGame->getPanicHandled()
 		&& (unit->getStatus() == STATUS_WALKING || unit->getStatus() == STATUS_FLYING || unit->getStatus() == STATUS_TURNING);
-	const Uint32 now = SDL_GetTicks();
 	// (every frame of the walk: each Timer made, anywhere, sets the shared count back to the player's option)
-	if (walking && Options::FPS > 0)
-	{
-		// (the classic map's frames since the last, each a tick and its frame skip's more; at least one this frame, and no
-		// more than a moment's owed, as the map drops what it can't catch up)
-		const Uint32 since = _isoWalkCatchUp ? std::min<Uint32>(250, now - _isoWalkLast) : 0;
-		const int perFrame = 1 + std::max(0, Options::maxFrameSkip);
-		_isoWalkTicks = std::min(_isoWalkTicks + since * Options::FPS / 1000.0 * perFrame, 4.0 * perFrame);
-		const int ticks = std::max(1, (int)_isoWalkTicks);
-		_isoWalkTicks -= ticks;
-		Timer::maxFrameSkip = ticks - 1;
-	}
-	else if (walking)
-	{
-		Timer::maxFrameSkip = std::max(Options::maxFrameSkip, IsoWalkCatchUpTicks);
-	}
-	else if (_isoWalkCatchUp)
-	{
-		Timer::maxFrameSkip = Options::maxFrameSkip;
-		_isoWalkTicks = 0.0;
-	}
+	if (walking) Timer::maxFrameSkip = std::max(Options::maxFrameSkip, IsoWalkCatchUpTicks);
+	else if (_isoWalkCatchUp) Timer::maxFrameSkip = Options::maxFrameSkip;
 	_isoWalkCatchUp = walking;
-	_isoWalkLast = now;
 }
 
 /**

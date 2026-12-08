@@ -597,6 +597,7 @@ const struct { const char *id; HiddenAs as; } HiddenSettings[] = {
 	{ "fpsHitFlash", HIDDEN_FIXED },            // a unit hit flashes, with "Muzzle flashes" (which says so: flashes from gunfire, hits and blasts)
 	{ "fpsForceArcing", HIDDEN_FIXED },         // an arcing shot the game would refuse fires anyway (the owner's call)
 	{ "fpsRightClickDoors", HIDDEN_FIXED },     // a right click on a door opens it, as on the map (the owner's call)
+	{ "fpsObliterationAllMods", HIDDEN_FIXED }, // folded into "Universal obliteration" (GitHub issue #296: "no need for 2 settings"; a profile with it on has that one on)
 	{ "fpsWallPaint", HIDDEN_FIXED },           // All rooms: every wall's face the map never shows in the paint of the side it faces (GitHub issue #264: "lets have All rooms always")
 	{ "fpsTacticalMapIso", HIDDEN_FOLDED },     // into "Tactical map": Off, In 3D, Both views
 	{ "fpsCrosshairCosts", HIDDEN_FOLDED },     // into "Shot info": Off, Basic, Costs, Damage, Full
@@ -703,7 +704,7 @@ static bool modHasOverkill(const Mod *mod)
  */
 float overKillShare(float armorShare)
 {
-	return (Options::fpsObliterationClassic || Options::fpsObliterationAllMods) && ClassicOverkillHere ? ClassicOverKill : armorShare;
+	return Options::fpsObliterationClassic && ClassicOverkillHere ? ClassicOverKill : armorShare;
 }
 
 /// A block below a hole is ground when every layer of its shape has at least this many of its 256 voxels solid (see solidGroundBelow).
@@ -749,10 +750,9 @@ bool solidGroundBelow(const Mod *mod, const Tile *below)
 }
 
 /**
- * Setting "Obliteration in UFO and TFTD": the damage type a hit goes by (see TileEngine::hitUnit). With the setting on,
- * where no loaded mod gives any weapon overkill of its own (the original games, and mods that leave it as they have it),
- * an explosion's, a laser's and plasma's damage types (TFTD's Gauss is the laser's, Sonic the plasma's; with "Obliteration
- * in every mod" a bullet's too, armour-piercing) don't ignore overkill, as XPiratez and The X-Com Files give theirs (their overkill is on 137 of XPiratez's 200 explosives, 52 of its
+ * Setting "Universal obliteration" (once "Obliteration in UFO and TFTD"): the damage type a hit goes by (see
+ * TileEngine::hitUnit). With the setting on, in every game and mod, an explosion's, a laser's and plasma's damage types
+ * (TFTD's Gauss is the laser's, Sonic the plasma's) and an armour-piercing bullet's don't ignore overkill, as XPiratez and The X-Com Files give theirs (their overkill is on 137 of XPiratez's 200 explosives, 52 of its
  * 69 plasma weapons, 19 of its 83 lasers; The X-Com Files': 54 of 94, 33 of 38, 40 of 50; seldom a bullet, a blade or
  * a stun): a unit they take below minus ClassicOverKill of its health (see overKillShare) dies leaving no corpse, as
  * the map burns it, and with "Obliteration" bursts in 3D. Only with OpenXcom3D's mod on.
@@ -763,20 +763,21 @@ bool solidGroundBelow(const Mod *mod, const Tile *below)
  */
 const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch)
 {
-	if (!(Options::fpsObliterationClassic || Options::fpsObliterationAllMods) || !type || !mod || !mod->getFirstPerson().isEnabled())
+	if (!Options::fpsObliterationClassic || !type || !mod || !mod->getFirstPerson().isEnabled())
 	{
 		ClassicOverkillHere = false; // (without the setting, or OpenXcom3D's mod off: the game's own rules, see overKillShare)
 		return type;
 	}
-	// (Setting "Obliteration in every mod": where a loaded mod has overkill of its own too, for its explosives, lasers and
-	// plasma that have none; its armours' shares as it sets them, see overKillShare: the owner, GitHub issue #284.)
-	const bool modOwn = modHasOverkill(mod); // (also notes whether the original games' share holds here: see overKillShare)
-	if ((modOwn && !Options::fpsObliterationAllMods) || !type->IgnoreOverKill) return type;
-	// (with "Obliteration in every mod" bullets too, armour-piercing: a rail gun's, a gauss gun's, a heavy cannon's shell; a
+	// (Where a loaded mod has overkill of its own too, for its explosives, lasers and plasma that have none; its armours'
+	// shares as it sets them, see overKillShare: the owner, GitHub issue #284. Once the setting "Obliteration in every mod";
+	// one setting since GitHub issue #296, a player: "just have 'universal obliterations' too, no need for 2 settings".)
+	modHasOverkill(mod); // (notes whether the original games' share holds here: see overKillShare)
+	if (!type->IgnoreOverKill) return type;
+	// (bullets too, armour-piercing: a rail gun's, a gauss gun's, a heavy cannon's shell; a
 	// player, GitHub issue #296: Final Mod Pack's heavy railgun "cannot, even when rolling upwards of 200 damage", where
 	// XPiratez's heavy gauss bursts a unit; the owner: "Add bullets only". The overkill share still takes a hit far below
 	// 0 health: a rifle's rarely gets there, a rail gun's does.)
-	const bool bullet = Options::fpsObliterationAllMods && type->ResistType == DT_AP;
+	const bool bullet = type->ResistType == DT_AP;
 	if (type->ResistType != DT_HE && type->ResistType != DT_LASER && type->ResistType != DT_PLASMA && !bullet) return type;
 	scratch = *type;
 	scratch.IgnoreOverKill = false;
@@ -801,6 +802,8 @@ bool isHiddenSetting(const std::string &id)
 void fixHiddenSettings()
 {
 	if (allSettingsListed()) return;
+	// ("Obliteration in every mod", folded into "Universal obliteration": a profile with it on has the one on, once)
+	if (Options::fpsObliterationAllMods) Options::fpsObliterationClassic = true;
 	for (const OptionInfo &option : Options::getOptionInfo())
 	{
 		HiddenAs as;

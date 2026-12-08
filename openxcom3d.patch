@@ -124,7 +124,7 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..a071dd9c8
+index 000000000..48a7275bb
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
 @@ -0,0 +1,868 @@
@@ -634,8 +634,8 @@ index 000000000..a071dd9c8
 +  STR_FPS_BLOOD_TRAILS_DESC: "Wounded units leave blood where they stand and on the tiles they walk, in their own blood's colour, until a medikit patches them up."
 +  STR_FPS_UNDERWATER_BLOOD: "Blood in water"
 +  STR_FPS_UNDERWATER_BLOOD_DESC: "Under water, blood clouds the water instead of lying on the floor: hits, bursts and Blood trails spread as clouds."
-+  STR_FPS_OBLITERATION_CLASSIC: "Obliteration in UFO and TFTD"
-+  STR_FPS_OBLITERATION_CLASSIC_DESC: "UFO and TFTD: explosives, lasers and plasma leave no corpse of a unit hit far past its health; a blast destroys its gear too."
++  STR_FPS_OBLITERATION_CLASSIC: "Universal obliteration"
++  STR_FPS_OBLITERATION_CLASSIC_DESC: "Every game and mod: explosives, lasers, plasma and AP bullets leave no corpse of a unit hit far past its health."
 +  STR_FPS_OBLITERATION_ALL_MODS: "Obliteration in every mod"
 +  STR_FPS_OBLITERATION_ALL_MODS_DESC: "Obliteration in UFO and TFTD in every game, mods with overkill of their own too: explosives, lasers, plasma and bullets get it."
 +  STR_FPS_SMOOTH_FIRE: "Smooth fire"
@@ -998,7 +998,7 @@ index 000000000..a071dd9c8
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..d8bb542a5
+index 000000000..c74eeb2e5
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
 @@ -0,0 +1,880 @@
@@ -1508,8 +1508,8 @@ index 000000000..d8bb542a5
 +  STR_FPS_BLOOD_TRAILS_DESC: "Wounded units leave blood where they stand and on the tiles they walk, in their own blood's colour, until a medikit patches them up."
 +  STR_FPS_UNDERWATER_BLOOD: "Blood in water"
 +  STR_FPS_UNDERWATER_BLOOD_DESC: "Under water, blood clouds the water instead of lying on the floor: hits, bursts and Blood trails spread as clouds."
-+  STR_FPS_OBLITERATION_CLASSIC: "Obliteration in UFO and TFTD"
-+  STR_FPS_OBLITERATION_CLASSIC_DESC: "UFO and TFTD: explosives, lasers and plasma leave no corpse of a unit hit far past its health; a blast destroys its gear too."
++  STR_FPS_OBLITERATION_CLASSIC: "Universal obliteration"
++  STR_FPS_OBLITERATION_CLASSIC_DESC: "Every game and mod: explosives, lasers, plasma and AP bullets leave no corpse of a unit hit far past its health."
 +  STR_FPS_OBLITERATION_ALL_MODS: "Obliteration in every mod"
 +  STR_FPS_OBLITERATION_ALL_MODS_DESC: "Obliteration in UFO and TFTD in every game, mods with overkill of their own too: explosives, lasers, plasma and bullets get it."
 +  STR_FPS_SMOOTH_FIRE: "Smooth fire"
@@ -1884,10 +1884,10 @@ index 000000000..d8bb542a5
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..6e9f5ed31
+index 000000000..2bb612583
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,747 @@
+@@ -0,0 +1,756 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -1944,8 +1944,17 @@ index 000000000..6e9f5ed31
 +  decals:
 +    - { game: xcom1, dataSet: PLANE, records: [9], side: east, area: [14, 13, 23, 24] }
 +    # Final Mod Pack's cinema marquee, its lettering across two north walls (a player, GitHub issue #291: "X WARS" "is
-+    # illegible in voxel mode").
-+    - { game: xcom1, dataSet: COMBITS, records: [4, 5], side: south, area: [16, 0, 31, 39] }
++    # illegible in voxel mode"). `joined: true`: the picture goes on into the next tile's part along the wall, and the strip of
++    # the part's end its art ends in (the map hides it under that part) is left out: no bar where the two halves meet.
++    - { game: xcom1, dataSet: COMBITS, records: [4, 5], side: south, area: [16, 0, 31, 39], joined: true }
++  # Parts a map sets in a tile's object place over its walls (a second wall on a tile that has one): the map draws a tile's
++  # object after its walls, so where its art has a pixel no wall of the tile shows. In 3D such a tile's walls keep only the
++  # voxels the map shows of them: none under the object's art, none past their own art. Per game, data set and record
++  # numbers in its MCD. Final Mod Pack's "WINO" billboard, its two west walls hung on a wooden post (COMMERCE 10, a west
++  # wall) whose top stood through the lettering (a player, GitHub issue #291: "the wooden posts cut off some of the text
++  # compared to normal iso").
++  overWalls:
++    - { game: xcom1, dataSet: COMBITS, records: [2, 3] }
 +  # Weather particles (only where the sky is open above), by the battle's environment (its
 +  # enviroEffects, as the big mods name them) or else by terrain data set. Rain and snow fall from
 +  # clouds that cover the sky.
@@ -20411,7 +20420,7 @@ index 746f3a4a5..0689e2e1b 100644
  	void mapOver(Action *action);
  	/// Handler for pressing the map.
 diff --git a/src/Battlescape/Camera.cpp b/src/Battlescape/Camera.cpp
-index 5a59f27fa..80081eb99 100644
+index 5a59f27fa..5f67dfcab 100644
 --- a/src/Battlescape/Camera.cpp
 +++ b/src/Battlescape/Camera.cpp
 @@ -22,6 +22,8 @@
@@ -20540,7 +20549,7 @@ index 5a59f27fa..80081eb99 100644
  }
  
  /**
-@@ -320,7 +329,86 @@ void Camera::scrollMouse()
+@@ -320,7 +329,85 @@ void Camera::scrollMouse()
   */
  void Camera::scrollKey()
  {
@@ -20558,7 +20567,7 @@ index 5a59f27fa..80081eb99 100644
 + * 8, 8 (players: "3DIso scrolling is jagged compared to classical iso"). With the timers ticking each time round the
 + * game's loop (see setScrollCatchUp), the picture moves by the time between its frames: as far a frame, frame after
 + * frame, at the map's speed. Through the picture's zoom and turn (see setScrollTransform) before the parts carried, so
-+ * that small moves aren't rounded away. A pause (a tick a quarter of a second after the last) moves nothing.
++ * that small moves aren't rounded away. A slow frame moves a tenth of a second's worth at most.
 + * @param x The step across.
 + * @param y The step down.
 + */
@@ -20571,15 +20580,14 @@ index 5a59f27fa..80081eb99 100644
 +	}
 +	const Uint32 now = SDL_GetTicks(), since = now - _scrollLastTick;
 +	_scrollLastTick = now;
-+	if (since > 250)
-+	{
-+		_scrollCarry[0] = _scrollCarry[1] = 0.0;
-+		return;
-+	}
 +	// (the classic map's step: a tick of its scroll timers, 15 ms apart at least and checked each time round the game's loop,
-+	// comes once a frame at the game's frame rate limit, 60: a step in 16.7 ms; above it, in 15 and the loop's millisecond)
-+	const double stepTime = Options::FPS > 0 ? std::max(16.0, 1000.0 / Options::FPS) : 16.0;
-+	double moveX = x * (since / stepTime), moveY = y * (since / stepTime);
++	// which goes round every millisecond or two whatever the frame rate: a step in 16 ms, measured)
++	const double stepTime = 16.0;
++	// (a frame of over a tenth of a second moves as far as a tenth's: at 3 frames a second the picture still scrolls, and a
++	// pause in the game doesn't throw it far; the first tick after a timer started moves by the time since, see
++	// scrollTimerStarted)
++	const double moved = std::min<Uint32>(since, 100);
++	double moveX = x * (moved / stepTime), moveY = y * (moved / stepTime);
 +	if (_scrollTransform) _scrollTransform(moveX, moveY);
 +	_scrollCarry[0] += moveX;
 +	_scrollCarry[1] += moveY;
@@ -20628,7 +20636,7 @@ index 5a59f27fa..80081eb99 100644
  }
  
  /**
-@@ -329,8 +417,17 @@ void Camera::scrollKey()
+@@ -329,8 +416,17 @@ void Camera::scrollKey()
   * @param y Y deviation.
   * @param redraw Redraw map or not.
   */
@@ -20647,7 +20655,7 @@ index 5a59f27fa..80081eb99 100644
  	_mapOffset.x += x;
  	_mapOffset.y += y;
  
-@@ -338,7 +435,7 @@ void Camera::scrollXY(int x, int y, bool redraw)
+@@ -338,7 +434,7 @@ void Camera::scrollXY(int x, int y, bool redraw)
  	{
  		int xx = 0;
  		int yy = 0;
@@ -20656,7 +20664,7 @@ index 5a59f27fa..80081eb99 100644
  		_center.x = xx;
  		_center.y = yy;
  
-@@ -352,6 +449,8 @@ void Camera::scrollXY(int x, int y, bool redraw)
+@@ -352,6 +448,8 @@ void Camera::scrollXY(int x, int y, bool redraw)
  		break;
  	}
  	while (true);
@@ -20665,7 +20673,7 @@ index 5a59f27fa..80081eb99 100644
  
  	_map->refreshSelectorPosition();
  	if (redraw) _map->invalidate();
-@@ -369,7 +468,7 @@ void Camera::jumpXY(int x, int y)
+@@ -369,7 +467,7 @@ void Camera::jumpXY(int x, int y)
  	_mapOffset.y += y;
  	int xx = 0;
  	int yy = 0;
@@ -20674,7 +20682,7 @@ index 5a59f27fa..80081eb99 100644
  	_center.x = xx;
  	_center.y = yy;
  }
-@@ -425,8 +524,8 @@ void Camera::centerOnPosition(Position mapPos, bool redraw)
+@@ -425,8 +523,8 @@ void Camera::centerOnPosition(Position mapPos, bool redraw)
  	_center.y = Clamp<int>(_center.y, -1, _mapsize_y);
  	convertMapToScreen(_center, &screenPos);
  
@@ -20685,7 +20693,7 @@ index 5a59f27fa..80081eb99 100644
  
  	_mapOffset.z = _center.z;
  	if (redraw) _map->draw();
-@@ -583,6 +682,10 @@ bool Camera::isOnScreen(Position mapPos, const bool unitWalking, const int unitS
+@@ -583,6 +681,10 @@ bool Camera::isOnScreen(Position mapPos, const bool unitWalking, const int unitS
  	}
  	screenPos.x += _mapOffset.x + posx;
  	screenPos.y += _mapOffset.y + posy;
@@ -20696,7 +20704,7 @@ index 5a59f27fa..80081eb99 100644
  	if (unitWalking)
  	{
  /* pretty hardcoded hack to handle overlapping by icons
-@@ -601,20 +704,21 @@ __________
+@@ -601,20 +703,21 @@ __________
  			sizey += _spriteWidth/2;
  		}
  		if ( screenPos.x < 0 - sizex
@@ -20725,7 +20733,7 @@ index 5a59f27fa..80081eb99 100644
  	}
  }
  
-@@ -638,4 +742,52 @@ void Camera::stopMouseScrolling()
+@@ -638,4 +741,52 @@ void Camera::stopMouseScrolling()
  	_scrollMouseTimer->stop();
  }
  
@@ -26706,10 +26714,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..04f0c0a3f
+index 000000000..4d623163c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,2881 @@
+@@ -0,0 +1,2884 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -27309,6 +27317,7 @@ index 000000000..04f0c0a3f
 +	{ "fpsHitFlash", HIDDEN_FIXED },            // a unit hit flashes, with "Muzzle flashes" (which says so: flashes from gunfire, hits and blasts)
 +	{ "fpsForceArcing", HIDDEN_FIXED },         // an arcing shot the game would refuse fires anyway (the owner's call)
 +	{ "fpsRightClickDoors", HIDDEN_FIXED },     // a right click on a door opens it, as on the map (the owner's call)
++	{ "fpsObliterationAllMods", HIDDEN_FIXED }, // folded into "Universal obliteration" (GitHub issue #296: "no need for 2 settings"; a profile with it on has that one on)
 +	{ "fpsWallPaint", HIDDEN_FIXED },           // All rooms: every wall's face the map never shows in the paint of the side it faces (GitHub issue #264: "lets have All rooms always")
 +	{ "fpsTacticalMapIso", HIDDEN_FOLDED },     // into "Tactical map": Off, In 3D, Both views
 +	{ "fpsCrosshairCosts", HIDDEN_FOLDED },     // into "Shot info": Off, Basic, Costs, Damage, Full
@@ -27415,7 +27424,7 @@ index 000000000..04f0c0a3f
 + */
 +float overKillShare(float armorShare)
 +{
-+	return (Options::fpsObliterationClassic || Options::fpsObliterationAllMods) && ClassicOverkillHere ? ClassicOverKill : armorShare;
++	return Options::fpsObliterationClassic && ClassicOverkillHere ? ClassicOverKill : armorShare;
 +}
 +
 +/// A block below a hole is ground when every layer of its shape has at least this many of its 256 voxels solid (see solidGroundBelow).
@@ -27461,10 +27470,9 @@ index 000000000..04f0c0a3f
 +}
 +
 +/**
-+ * Setting "Obliteration in UFO and TFTD": the damage type a hit goes by (see TileEngine::hitUnit). With the setting on,
-+ * where no loaded mod gives any weapon overkill of its own (the original games, and mods that leave it as they have it),
-+ * an explosion's, a laser's and plasma's damage types (TFTD's Gauss is the laser's, Sonic the plasma's; with "Obliteration
-+ * in every mod" a bullet's too, armour-piercing) don't ignore overkill, as XPiratez and The X-Com Files give theirs (their overkill is on 137 of XPiratez's 200 explosives, 52 of its
++ * Setting "Universal obliteration" (once "Obliteration in UFO and TFTD"): the damage type a hit goes by (see
++ * TileEngine::hitUnit). With the setting on, in every game and mod, an explosion's, a laser's and plasma's damage types
++ * (TFTD's Gauss is the laser's, Sonic the plasma's) and an armour-piercing bullet's don't ignore overkill, as XPiratez and The X-Com Files give theirs (their overkill is on 137 of XPiratez's 200 explosives, 52 of its
 + * 69 plasma weapons, 19 of its 83 lasers; The X-Com Files': 54 of 94, 33 of 38, 40 of 50; seldom a bullet, a blade or
 + * a stun): a unit they take below minus ClassicOverKill of its health (see overKillShare) dies leaving no corpse, as
 + * the map burns it, and with "Obliteration" bursts in 3D. Only with OpenXcom3D's mod on.
@@ -27475,20 +27483,21 @@ index 000000000..04f0c0a3f
 + */
 +const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch)
 +{
-+	if (!(Options::fpsObliterationClassic || Options::fpsObliterationAllMods) || !type || !mod || !mod->getFirstPerson().isEnabled())
++	if (!Options::fpsObliterationClassic || !type || !mod || !mod->getFirstPerson().isEnabled())
 +	{
 +		ClassicOverkillHere = false; // (without the setting, or OpenXcom3D's mod off: the game's own rules, see overKillShare)
 +		return type;
 +	}
-+	// (Setting "Obliteration in every mod": where a loaded mod has overkill of its own too, for its explosives, lasers and
-+	// plasma that have none; its armours' shares as it sets them, see overKillShare: the owner, GitHub issue #284.)
-+	const bool modOwn = modHasOverkill(mod); // (also notes whether the original games' share holds here: see overKillShare)
-+	if ((modOwn && !Options::fpsObliterationAllMods) || !type->IgnoreOverKill) return type;
-+	// (with "Obliteration in every mod" bullets too, armour-piercing: a rail gun's, a gauss gun's, a heavy cannon's shell; a
++	// (Where a loaded mod has overkill of its own too, for its explosives, lasers and plasma that have none; its armours'
++	// shares as it sets them, see overKillShare: the owner, GitHub issue #284. Once the setting "Obliteration in every mod";
++	// one setting since GitHub issue #296, a player: "just have 'universal obliterations' too, no need for 2 settings".)
++	modHasOverkill(mod); // (notes whether the original games' share holds here: see overKillShare)
++	if (!type->IgnoreOverKill) return type;
++	// (bullets too, armour-piercing: a rail gun's, a gauss gun's, a heavy cannon's shell; a
 +	// player, GitHub issue #296: Final Mod Pack's heavy railgun "cannot, even when rolling upwards of 200 damage", where
 +	// XPiratez's heavy gauss bursts a unit; the owner: "Add bullets only". The overkill share still takes a hit far below
 +	// 0 health: a rifle's rarely gets there, a rail gun's does.)
-+	const bool bullet = Options::fpsObliterationAllMods && type->ResistType == DT_AP;
++	const bool bullet = type->ResistType == DT_AP;
 +	if (type->ResistType != DT_HE && type->ResistType != DT_LASER && type->ResistType != DT_PLASMA && !bullet) return type;
 +	scratch = *type;
 +	scratch.IgnoreOverKill = false;
@@ -27513,6 +27522,8 @@ index 000000000..04f0c0a3f
 +void fixHiddenSettings()
 +{
 +	if (allSettingsListed()) return;
++	// ("Obliteration in every mod", folded into "Universal obliteration": a profile with it on has the one on, once)
++	if (Options::fpsObliterationAllMods) Options::fpsObliterationClassic = true;
 +	for (const OptionInfo &option : Options::getOptionInfo())
 +	{
 +		HiddenAs as;
@@ -29593,10 +29604,10 @@ index 000000000..04f0c0a3f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..0e7fe793e
+index 000000000..5f8cab342
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,669 @@
+@@ -0,0 +1,673 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -29652,6 +29663,7 @@ index 000000000..0e7fe793e
 + * stock OXCE. Built with it, the add-on still only switches on when an active mod declares
 + * `firstPerson: enabled: true` (the OpenXcom3D mod does).
 + */
++#include "../Engine/Unicode.h" // (the settings search: see searchFolded)
 +#include <map>
 +#include <string>
 +#include <vector>
@@ -29708,9 +29720,12 @@ index 000000000..0e7fe793e
 +/// (see searchFinds).
 +inline std::string searchFolded(const std::string &text)
 +{
++	// (lower case in every language first, as OXCE's own searches fold both sides: "звук" finds "Звук", "über" "Über")
++	std::string lowered = text;
++	Unicode::lowerCase(lowered);
 +	std::string folded;
-+	folded.reserve(text.size());
-+	for (unsigned char character : text)
++	folded.reserve(lowered.size());
++	for (unsigned char character : lowered)
 +	{
 +		if (character >= 'A' && character <= 'Z') folded += (char)(character - 'A' + 'a');
 +		else if ((character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') || character >= 0x80) folded += (char)character;
@@ -44028,10 +44043,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..680f01f85
+index 000000000..5aff5d051
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5756 @@
+@@ -0,0 +1,5738 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -48279,6 +48294,7 @@ index 000000000..680f01f85
 +		_state->_map->setSelectorTransform(nullptr);
 +		_state->_map->setOverlayLeaves(false, false, false);
 +		_state->_map->getCamera()->setScrollTransform(nullptr);
++		_state->_map->getCamera()->setScrollCatchUp(false); // (the map's own scrolling, at its own timers: see Camera::scrollTick)
 +		_isoOverlayWanted = false;
 +		_isoZoomTick = 0;
 +		cancelIsoCameraMotion();
@@ -49540,52 +49556,33 @@ index 000000000..680f01f85
 +	return !feedWanted() && !feedShown() && (getenv("OXC3D_ISO3D") || Options::fpsIso) && _isoMode == 1 && _isoView;
 +}
 +
-+/// 3DIso: how many more of the battle's ticks a frame may run to catch up while a side's unit walks (see paceIsoWalk) with
-+/// the game's frame rate unlimited: the quickest walking speed (a step's phase a millisecond) at 25 frames a second.
++/// 3DIso: how many more of the battle's ticks a frame may run to catch up while a side's unit walks (see paceIsoWalk):
++/// the quickest walking speed (a step's phase a millisecond) at 25 frames a second.
 +const int IsoWalkCatchUpTicks = 40;
 +
 +/**
 + * Each frame before the battle's think: with 3DIso shown, while the selected unit of the side whose turn it is walks
-+ * (and turns on the way), not in a panic, the battle runs as many ticks in a frame as the classic map would have run in
-+ * the time since the last: a walk goes at the classic map's pace, the player's units at the player's speed, the aliens
-+ * and the civilians on their turns (the unit the game moves is the selected one) at the aliens' (the owner: "In 3DIso
-+ * make the units walk with the same speed as in classical iso at the same settings! And be in sync! (Same with
-+ * enemies)"). The classic map runs a tick a frame (and OXCE's "Frame skip" more), at the game's frame rate limit (60):
-+ * at a fast walking speed (a step's phase in 8 ms) its walk goes at the frames' pace, and 3DIso, catching up with the
-+ * clock, walked twice as fast (5 tiles in 0.4 s; the map 0.67 s); at its own frame rate, under 60, 3DIso walked slower
-+ * (a player, GitHub issue #291: "Movement speed of units in 3d iso seems less influenced by battlescape movement speed
-+ * setting"). With the frame rate unlimited, as the clock gives. The player's own frame skip comes back as the walk
-+ * ends, and with the map, the 3D view or the mode gone.
++ * (and turns on the way), not in a panic, the battle's timers may run several ticks in a frame to catch up with the
++ * clock (Timer's frame skipping, OXCE's "Frame skip" option, off by default). The classic map's walk goes at its
++ * timer's pace, the Battlescape speed setting (a step's phase each so many ms), the game's loop going round every
++ * millisecond or two between its frames: measured, a phase in 8.9 ms at the setting's 8. 3DIso's loop goes round more
++ * slowly, its frames drawn on the card and taken back, and at one tick a time round it walked behind (11.3 ms a phase);
++ * caught up with the clock, it walks at the setting's pace, the player's units at the player's speed, the aliens and
++ * the civilians on their turns (the unit the game moves is the selected one) at the aliens' (a player, GitHub issue
++ * #291: "Movement speed of units in 3d iso seems less influenced by battlescape movement speed setting", "should
++ * probably ALSO be applied to monster speed"; the owner: "In 3DIso make the units walk with the same speed as in
++ * classical iso at the same settings! And be in sync!"). The player's own frame skip comes back as the walk ends, and
++ * with the map, the 3D view or the mode gone.
 + */
 +void FirstPersonMode::paceIsoWalk()
 +{
 +	const BattleUnit *unit = _save ? _save->getSelectedUnit() : nullptr;
 +	const bool walking = unit && iso3DOn() && !isActive() && unit->getFaction() == _save->getSide() && _state->_battleGame->getPanicHandled()
 +		&& (unit->getStatus() == STATUS_WALKING || unit->getStatus() == STATUS_FLYING || unit->getStatus() == STATUS_TURNING);
-+	const Uint32 now = SDL_GetTicks();
 +	// (every frame of the walk: each Timer made, anywhere, sets the shared count back to the player's option)
-+	if (walking && Options::FPS > 0)
-+	{
-+		// (the classic map's frames since the last, each a tick and its frame skip's more; at least one this frame, and no
-+		// more than a moment's owed, as the map drops what it can't catch up)
-+		const Uint32 since = _isoWalkCatchUp ? std::min<Uint32>(250, now - _isoWalkLast) : 0;
-+		const int perFrame = 1 + std::max(0, Options::maxFrameSkip);
-+		_isoWalkTicks = std::min(_isoWalkTicks + since * Options::FPS / 1000.0 * perFrame, 4.0 * perFrame);
-+		const int ticks = std::max(1, (int)_isoWalkTicks);
-+		_isoWalkTicks -= ticks;
-+		Timer::maxFrameSkip = ticks - 1;
-+	}
-+	else if (walking)
-+	{
-+		Timer::maxFrameSkip = std::max(Options::maxFrameSkip, IsoWalkCatchUpTicks);
-+	}
-+	else if (_isoWalkCatchUp)
-+	{
-+		Timer::maxFrameSkip = Options::maxFrameSkip;
-+		_isoWalkTicks = 0.0;
-+	}
++	if (walking) Timer::maxFrameSkip = std::max(Options::maxFrameSkip, IsoWalkCatchUpTicks);
++	else if (_isoWalkCatchUp) Timer::maxFrameSkip = Options::maxFrameSkip;
 +	_isoWalkCatchUp = walking;
-+	_isoWalkLast = now;
 +}
 +
 +/**
@@ -49790,10 +49787,10 @@ index 000000000..680f01f85
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..9a22f1ac4
+index 000000000..5f951b011
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1885 @@
+@@ -0,0 +1,1883 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -51246,8 +51243,6 @@ index 000000000..9a22f1ac4
 +	bool iso3DOn() const;
 +	/// 3DIso: the battle's timers catch up while the player's unit walks (see paceIsoWalk); whether they were let to.
 +	bool _isoWalkCatchUp = false;
-+	double _isoWalkTicks = 0.0;            // 3DIso: the classic map's ticks owed to the walk, a share of one carried over (see paceIsoWalk)
-+	Uint32 _isoWalkLast = 0;               // ... when they were last counted
 +	void paceIsoWalk();
 +	void startIsoFlight(BattleUnit *unit, bool to3D);
 +	bool drawIsoFlight(Uint32 now); // a frame of it; false once it's over
@@ -74131,10 +74126,10 @@ index 000000000..00faa3cbf
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonSounds.cpp b/src/FirstPerson/FirstPersonSounds.cpp
 new file mode 100644
-index 000000000..f49331df7
+index 000000000..65a24f4b1
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonSounds.cpp
-@@ -0,0 +1,485 @@
+@@ -0,0 +1,500 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -74197,6 +74192,8 @@ index 000000000..f49331df7
 +{
 +/// Pi, for the sine waves.
 +const float Pi = 3.14159265f;
++/// The mixer channels the 3D view's sounds add to the game's (see the constructor).
++const int ExtraChannels = 16;
 +}
 +
 +/**
@@ -74436,6 +74433,18 @@ index 000000000..f49331df7
 +	make(GLASS, glass);
 +	// All made: play() may play them from now on.
 +	_ready = true;
++	// Channels of their own: the game opens 16 and keeps 5 (and the ambience its loops), and the game's sounds and ours
++	// took the rest between them, a burst of pellets, its hits and casings filling them: the game's own sounds then went
++	// unplayed ("No free channels available" 28 times in a player's log, GitHub issue #288). Added at the end, at the
++	// game's sound volume as its others have it; given back when the sounds go.
++	const int channelCount = Mix_AllocateChannels(-1);
++	if (channelCount > 0)
++	{
++		const int soundVolume = Mix_Volume(channelCount - 1, -1);
++		Mix_AllocateChannels(channelCount + ExtraChannels);
++		for (int channel = channelCount; channel < channelCount + ExtraChannels; ++channel) Mix_Volume(channel, soundVolume);
++		_addedChannels = ExtraChannels;
++	}
 +}
 +
 +/**
@@ -74458,6 +74467,7 @@ index 000000000..f49331df7
 +			Mix_FreeChunk(chunk);
 +		}
 +	}
++	if (_addedChannels > 0) Mix_AllocateChannels(std::max(0, Mix_AllocateChannels(-1) - _addedChannels));
 +}
 +
 +/**
@@ -74622,10 +74632,10 @@ index 000000000..f49331df7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonSounds.h b/src/FirstPerson/FirstPersonSounds.h
 new file mode 100644
-index 000000000..c323ae1c3
+index 000000000..4a2d8a195
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonSounds.h
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,107 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -74717,6 +74727,7 @@ index 000000000..c323ae1c3
 +	void tidyFreeze();
 +private:
 +	bool _ready = false;                 // True once the sounds are made (they never are when the mixer isn't 16-bit).
++	int _addedChannels = 0;              // The mixer channels added for them (see the constructor), given back as they go.
 +	std::vector<Sint16> _samples[COUNT]; // Each sound's samples in the mixer's format; its chunk plays straight from them.
 +	Mix_Chunk *_chunks[COUNT] = {};      // Each sound as a chunk the mixer can play (null if not made).
 +	std::vector<Uint8> _frozenSamples;   // The stutter's stretch, copied from the start of the sound it froze; its chunk plays from it.
@@ -74734,10 +74745,10 @@ index 000000000..c323ae1c3
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonSpriteHits.cpp b/src/FirstPerson/FirstPersonSpriteHits.cpp
 new file mode 100644
-index 000000000..8f2b6993f
+index 000000000..2aca82074
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonSpriteHits.cpp
-@@ -0,0 +1,1156 @@
+@@ -0,0 +1,1157 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -75723,7 +75734,7 @@ index 000000000..8f2b6993f
 +/**
 + * A unit's picture from one of its eight sides, in its colours (see FirstPersonSpriteHits.h).
 + */
-+const std::vector<Uint8> &spriteColorsOf(SavedBattleGame *save, const BattleUnit *unit, int side)
++const std::vector<Uint8> &spriteColorsOf(SavedBattleGame *save, const BattleUnit *unit, int side, bool hold)
 +{
 +	// Kept apart from the lines' pictures, which are made anew every animation frame: a mirror asks for all eight
 +	// sides of a dozen units every frame drawn, and composing those ten times a second cost half a millisecond a
@@ -75747,7 +75758,8 @@ index 000000000..8f2b6993f
 +	Kept &kept = keptPictures[{ unit, side }];
 +	const Pose pose(unit);
 +	const Uint32 now = SDL_GetTicks();
-+	if (kept.colors.empty() || !(kept.pose == pose) || now - kept.made >= MirrorPictureLasts)
++	// (held: the picture it had, a unit going down whose body holds its last facing while the game turns it round)
++	if (kept.colors.empty() || (!hold && (!(kept.pose == pose) || now - kept.made >= MirrorPictureLasts)))
 +	{
 +		const int rotation = 3 - side;
 +		spriteOf(save, unit, rotation); // (made now, or kept from a line's test of it)
@@ -75896,10 +75908,10 @@ index 000000000..8f2b6993f
 +}
 diff --git a/src/FirstPerson/FirstPersonSpriteHits.h b/src/FirstPerson/FirstPersonSpriteHits.h
 new file mode 100644
-index 000000000..d43f8ffe8
+index 000000000..11b71b68c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonSpriteHits.h
-@@ -0,0 +1,177 @@
+@@ -0,0 +1,178 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -76035,9 +76047,10 @@ index 000000000..d43f8ffe8
 + * @param save The battle.
 + * @param unit The unit.
 + * @param side The side it is seen from: the game's direction from the unit to the one looking (0 north ... 7).
++ * @param hold The picture it had kept, however the unit's pose changed since (a unit going down; made if there is none).
 + * @return SpriteBufferSize square of palette colours, row by row; 0 where there is nothing.
 + */
-+const std::vector<Uint8> &spriteColorsOf(SavedBattleGame *save, const BattleUnit *unit, int side);
++const std::vector<Uint8> &spriteColorsOf(SavedBattleGame *save, const BattleUnit *unit, int side, bool hold = false);
 +/// How far a unit's card lies back whatever the view's pitch, in radians: a hull's (two tiles by two, a vehicle or a
 +/// turret) HullLayBack, any other unit's 0.
 +double hullLayBack(const BattleUnit *unit);
@@ -76079,7 +76092,7 @@ index 000000000..d43f8ffe8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..855305d87
+index 000000000..d51f58fcf
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
 @@ -0,0 +1,2316 @@
@@ -76266,6 +76279,8 @@ index 000000000..855305d87
 +	_decalModels.clear();
 +	_decalOf.clear();
 +	_decalTiles.clear();
++	_overWallsOf.clear();
++	_wallsUnderObjects.clear();
 +	_sameArtModels.clear();
 +	_ghostModels.clear();
 +	_voxelUnits->forBattle(save);
@@ -76308,8 +76323,6 @@ index 000000000..855305d87
 +	_flares.clear();
 +	_watchedUnits.clear();
 +	_obliterated.clear();
-+	_burstSpots.clear();
-+	_burstHidden.clear();
 +	_lensDrops.clear();
 +	_bloodColors.clear();
 +	std::fill(std::begin(_bloodColorFlags), std::end(_bloodColorFlags), (Uint8)0);
@@ -78401,10 +78414,10 @@ index 000000000..855305d87
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..c0820dddb
+index 000000000..815feaa25
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2524 @@
+@@ -0,0 +1,2525 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -79768,6 +79781,12 @@ index 000000000..c0820dddb
 +	const VoxelModel *decalModel(const MapData *mapData, const VoxelModel *model);
 +	/// Has a part a decal by the mod's table?
 +	bool hasDecal(const MapData *mapData);
++	std::unordered_map<const MapData*, bool> _overWallsOf; // a part the map draws over its tile's walls in the object's place (the mod's table `overWalls:`)
++	std::map<std::tuple<const VoxelModel*, const Surface*, int, const Surface*, int>, VoxelModel> _wallsUnderObjects; // a wall's model as the map shows it under an object's art (see wallUnderObject)
++	/// Does the map draw a part, in a tile's object place, over the tile's walls (the mod's table `overWalls:`)?
++	bool overWalls(const MapData *mapData);
++	/// A wall's model with only what the map shows of it round its tile's object (the mod's table `overWalls:`).
++	const VoxelModel *wallUnderObject(const VoxelModel *wall, const Surface *wallArt, int wallYOffset, const Surface *objectArt, int objectYOffset);
 +	std::map<std::pair<const VoxelModel*, int>, const VoxelModel*> _craftFlipped; // a model mirrored along an axis
 +	std::map<std::pair<const VoxelModel*, const VoxelModel*>, const VoxelModel*> _craftMerged; // two models in one
 +	void buildCraftCopies();
@@ -80815,11 +80834,6 @@ index 000000000..c0820dddb
 +	/// (ms), and its colours (inside, rim).
 +	struct LensDrop { float x, y, r, speed; Uint32 start, life; Uint8 inner, rim; };
 +	std::vector<LensDrop> _lensDrops;
-+	/// The places a hit burst a body this battle, lately (see burstPieces): the game's hit animation there (its smoke, a
-+	/// railgun's cloud) isn't drawn, the blood's cloud is there instead; the hit animations found so (see drawShots).
-+	struct BurstSpot { float pos[3]; float reach; Uint32 at; };
-+	std::vector<BurstSpot> _burstSpots;
-+	std::set<const Explosion*> _burstHidden;
 +	bool _burstLookedThrough = false; // the burst being made is of the one looked through (see obliterateUnit): no blood on the lens
 +	Uint32 _bloodStart = 0;          // when it splattered
 +	float _bloodAmount = 0.0f;       // how much (it fades)
@@ -90553,10 +90567,10 @@ index 000000000..c3956a275
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 000000000..8e756f2ab
+index 000000000..ecfdca3d6
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
-@@ -0,0 +1,2896 @@
+@@ -0,0 +1,2871 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -90985,11 +90999,6 @@ index 000000000..8e756f2ab
 +		entry = std::find(explosions.begin(), explosions.end(), entry->first) == explosions.end()
 +			? _explosionClocks.erase(entry) : std::next(entry);
 +	}
-+	for (auto hidden = _burstHidden.begin(); hidden != _burstHidden.end(); )
-+	{
-+		const auto &explosions = *_map->getExplosions();
-+		hidden = std::find(explosions.begin(), explosions.end(), *hidden) == explosions.end() ? _burstHidden.erase(hidden) : std::next(hidden);
-+	}
 +	for (const Explosion *explosion : *_map->getExplosions())
 +	{
 +		const int frame = explosion->getCurrentFrame();
@@ -90997,28 +91006,8 @@ index 000000000..8e756f2ab
 +		{
 +			continue; // not started yet
 +		}
-+		// A hit that burst a body (setting "Obliteration") shows no hit animation of its own, its smoke or a railgun's cloud: the
-+		// body's blood's cloud is there instead (the owner: "The visceral obliteration cloud should be blood colour"; a player,
-+		// GitHub issue #291: "Blood cloud APPEARS to be grey when shooting sectoids with heavy raingun in FMP"; see burstPieces).
-+		// A blast's fireball stays.
-+		if (!explosion->isBig() && !_burstSpots.empty())
-+		{
-+			if (!_burstHidden.count(explosion))
-+			{
-+				const Position at = explosion->getPosition();
-+				const Uint32 ticks = SDL_GetTicks();
-+				for (const BurstSpot &spot : _burstSpots)
-+				{
-+					const float dx = at.x - spot.pos[0], dy = at.y - spot.pos[1], dz = at.z - spot.pos[2];
-+					if (ticks - spot.at <= 1000 && dx * dx + dy * dy <= spot.reach * spot.reach && std::abs(dz) <= 30.0f)
-+					{
-+						_burstHidden.insert(explosion);
-+						break;
-+					}
-+				}
-+			}
-+			if (_burstHidden.count(explosion)) continue;
-+		}
++		// (a hit that burst a body, setting "Obliteration", shows its hit animation too, with the body's blood's cloud round
++		// it: a player, GitHub issue #291, "id revert the removed impact"; the owner: "Bring it back, along with blood cloud")
 +		// When the frame changes, note how long the last one lasted (15..250 ms): the next
 +		// frame takes as long to dissolve in. The blend is how far into that dissolve we are.
 +		FrameClock &clock = _explosionClocks.try_emplace(explosion, FrameClock{ frame, now, 0 }).first->second;
@@ -93455,10 +93444,10 @@ index 000000000..8e756f2ab
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..e70df4e67
+index 000000000..2816343d3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,6175 @@
+@@ -0,0 +1,6186 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -95005,8 +94994,10 @@ index 000000000..e70df4e67
 +double FirstPersonView::ceilingOver(const double world[3], const BattleUnit *unit) const
 +{
 +	// (the view's floor over the point, or the map's over any of its tiles, the lower: a big unit under a lift's pad,
-+	// which has no voxels, stood up through the shaft into the room above, seen and shot there)
-+	const double ceiling = std::min(ceilingAbove(world), unitCeiling(_save, unit, world[2]));
++	// which has no voxels, stood up through the shaft into the room above, seen and shot there. A big unit by the map's
++	// floors over half its tiles alone, as its hits go (FirstPersonSpriteHits: see unitCeiling): its point is the corner its
++	// four tiles share, and a balcony over that one corner cut it as drawn while the shots still met it whole.)
++	const double ceiling = unit->getArmor()->getSize() > 1 ? unitCeiling(_save, unit, world[2]) : std::min(ceilingAbove(world), unitCeiling(_save, unit, world[2]));
 +	return ceiling - world[2] < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight()) ? NoCeilingCut : ceiling;
 +}
 +
@@ -95854,15 +95845,9 @@ index 000000000..e70df4e67
 +		way[0] = flat * std::cos(yaw); way[1] = flat * std::sin(yaw); way[2] = z;
 +	};
 +	// (one of its blood's colours, as its corpse's picture shows it, at random: see bloodOf; else the game's red)
++	const bool inWater = flesh && bloodInWater();
 +	int bloodPick = 0;
 +	auto bloodColor = [&]() { return blood.empty() ? _colors.blood[bloodPick++ & 1] : blood[std::min(blood.size() - 1, (size_t)(_particles.random() * blood.size()))]; };
-+	// (where a hit burst it, its hit animation drawn no more: see drawShots)
-+	if (flesh && !blast)
-+	{
-+		const Uint32 now = SDL_GetTicks();
-+		_burstSpots.erase(std::remove_if(_burstSpots.begin(), _burstSpots.end(), [now](const BurstSpot &spot) { return now - spot.at > 2000; }), _burstSpots.end());
-+		_burstSpots.push_back({ { middle[0], middle[1], middle[2] }, 14.0f * size, now });
-+	}
 +	for (size_t index = 0; index < taken; ++index)
 +	{
 +		// (an even share of all the pieces when not all fit)
@@ -95892,7 +95877,8 @@ index 000000000..e70df4e67
 +		// (charred as it flies, each piece by any part of the burn, some hardly, some all the way: see drawParticles)
 +		chunk.burn = (Uint8)std::lround(burn * _particles.random());
 +		_particles.add(chunk);
-+		for (int drip = 0; flesh && index % ObliterationDripEvery == 0 && drip < ObliterationDrips; ++drip)
++		// (not under water: the blood clouds there, no drops, stains or pool, see below)
++		for (int drip = 0; flesh && !inWater && index % ObliterationDripEvery == 0 && drip < ObliterationDrips; ++drip)
 +		{
 +			P::Particle drop = chunk;
 +			for (float &component : drop.vel) component *= 1.0f - ObliterationDripLag * (drip + 1);
@@ -95993,7 +95979,16 @@ index 000000000..e70df4e67
 +			const double dx = world[0] - _eye[0], dy = world[1] - _eye[1], dz = world[2] - _eye[2];
 +			const double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
 +			double screenX = 0.0, screenY = 0.0, depth = 0.0;
-+			if (distance < LensBurstReach && projectToScreen(world, screenX, screenY, depth) && getWidth() > 0 && getHeight() > 0)
++			// (and only one the eye sees: no wall, floor or ceiling between; a burst in the next room, seen by another soldier,
++			// left blood on this one's view)
++			bool seen = true;
++			const int steps = (int)std::ceil(distance);
++			for (int step = 1; step < steps && seen; ++step)
++			{
++				const double share = (double)step / steps;
++				seen = !solidVoxel((int)std::floor(_eye[0] + dx * share), (int)std::floor(_eye[1] + dy * share), (int)std::floor(_eye[2] + dz * share));
++			}
++			if (seen && distance < LensBurstReach && projectToScreen(world, screenX, screenY, depth) && getWidth() > 0 && getHeight() > 0)
 +			{
 +				const float closeness = 1.0f - (float)distance / LensBurstReach;
 +				const int drops = LensDropsLeast + (int)std::lround((LensDropsMost - LensDropsLeast) * closeness);
@@ -96811,9 +96806,14 @@ index 000000000..e70df4e67
 +		record[3] = (Sint32)std::lround(card.scale * 1024.0);
 +		record[4] = card.anchorX | (card.anchorY << 8) | (card.rowsBelow ? 1 << 16 : 0) | (shade << 20);
 +		record[5] = (Sint32)numbers.size(); // (counted from the first number, the count)
++		// (a unit going down, its body drawn holding the way it faced while the game turns it round to fall, see
++		// VoxelUnits::lastFacing: its pictures held too, so its reflection doesn't turn round and round where it stands; a
++		// player, GitHub issue #291: a dying alien's reflection "spins around in place before dying")
++		const bool voxelBodies = _iso ? (_isoExtras & IsoExtraVoxelUnits) != 0 : Options::fpsVoxelUnits;
++		const bool held = voxelBodies && unit->isOutThresholdExceed();
 +		for (int side = 0; side < 8; ++side)
 +		{
-+			const std::vector<Uint8> &colors = FirstPerson::spriteColorsOf(_save, unit, side);
++			const std::vector<Uint8> &colors = FirstPerson::spriteColorsOf(_save, unit, side, held);
 +			const size_t at = numbers.size();
 +			numbers.resize(at + pictureNumbers, 0);
 +			if (colors.size() == pictureNumbers * 4)
@@ -100627,10 +100627,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..0a4d89a25
+index 000000000..2fee1eb57
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,7884 @@
+@@ -0,0 +1,8004 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -101341,6 +101341,17 @@ index 000000000..0a4d89a25
 +			if (z >= end[across] || !painted(z, across, spriteX, spriteY, panelX, panelY)) continue;
 +			if (const Uint8 color = sprite->getPixel(panelX, panelY)) voxelAt(z, across, shown[z][across]) = color;
 +		}
++	// A picture that goes on into the next tile's part along the wall (`joined`): the art ends in a strip of the part's end, a
++	// wall's east (a west wall's south) end two pixels wide, which the map hides under the next part, drawn after it; the
++	// side's last voxel on each row lands on it and stood as a bar across the picture where the two meet (Final Mod Pack's
++	// cinema marquee: a player, GitHub issue #291). It takes the colour of the voxel beside it, as the liquid screens' ends
++	// do (see liquidScreenFace).
++	for (int z = 0; decal.joined && z < 24; ++z)
++	{
++		int spriteX, spriteY, panelX, panelY;
++		if (z >= end[15] || z >= end[14] || shown[z][14] < 0 || !painted(z, 15, spriteX, spriteY, panelX, panelY)) continue;
++		if (const Uint8 beside = voxelAt(z, 14, shown[z][14])) voxelAt(z, 15, shown[z][15]) = beside;
++	}
 +}
 +
 +/**
@@ -103166,6 +103177,90 @@ index 000000000..0a4d89a25
 +	}
 +	painted.frameOf = model->frameOf ? model->frameOf : model; // (the same part's: its wall paint goes by the model it was made from)
 +	return &painted;
++}
++
++/**
++ * Does the map draw a part, standing in a tile's object place, over the tile's walls (the mod's table `overWalls:`, by its data
++ * set, record and the game; see wallUnderObject)? Kept per part.
++ * @param mapData The part.
++ * @return True if it does.
++ */
++bool FirstPersonView::overWalls(const MapData *mapData)
++{
++	const auto found = _overWallsOf.find(mapData);
++	if (found != _overWallsOf.end()) return found->second;
++	bool listed = false;
++	if (MapDataSet *dataSet = mapData ? mapData->getDataset() : nullptr)
++	{
++		for (size_t record = 0; record < dataSet->getSize(); ++record)
++			if (dataSet->getObject(record) == mapData)
++			{
++				listed = _game->getMod()->getFirstPerson().isOverWalls(dataSet->getName(), (int)record, Options::getActiveMaster());
++				break;
++			}
++	}
++	_overWallsOf[mapData] = listed;
++	return listed;
++}
++
++/**
++ * A wall's model with only what the map shows of it round its tile's object (the mod's table `overWalls:`). The map draws a
++ * tile's object after its walls, so where the object's art has a pixel no wall of the tile shows, whatever stands in front.
++ * In 3D a wall's voxels in the object's (two walls in one tile: the one in the object's place shares their corner) or in front
++ * of it showed the wall there instead (Final Mod Pack's "WINO" billboard, hung on a wooden post whose top stood through its
++ * lettering: a player, GitHub issue #291, "the wooden posts cut off some of the text compared to normal iso"). So each of the
++ * wall's voxels stays only where it lands (see buildModel) on a pixel of the wall's own art, not of the object's: the rest
++ * the map never shows (a post's voxels past its art, beside the billboard's end). Made once per wall model and the two arts,
++ * and kept (the card knows a model by its place).
++ * @param wall The wall's model.
++ * @param wallArt The wall's art, in the frame of that model.
++ * @param wallYOffset How many pixels higher than usual the map draws the wall's art.
++ * @param objectArt The object's art, in the frame it shows.
++ * @param objectYOffset How many pixels higher than usual the map draws the object's art.
++ * @return The wall's model with only those voxels (empty when none are left).
++ */
++const FirstPersonView::VoxelModel *FirstPersonView::wallUnderObject(const VoxelModel *wall, const Surface *wallArt, int wallYOffset, const Surface *objectArt, int objectYOffset)
++{
++	const auto key = std::make_tuple(wall, wallArt, wallYOffset, objectArt, objectYOffset);
++	const auto known = _wallsUnderObjects.find(key);
++	if (known != _wallsUnderObjects.end()) return &known->second;
++	// (a pixel of a part's art drawn, where a voxel of the tile lands: buildModel's projection)
++	auto drawn = [](const Surface *art, int yOffset, int x, int y, int z) {
++		const int spriteX = 16 + x - y, spriteY = 24 + (x + y) / 2 - z + yOffset;
++		return spriteX >= 0 && spriteY >= 0 && spriteX < art->getWidth() && spriteY < art->getHeight() && art->getPixel(spriteX, spriteY) != 0;
++	};
++	VoxelModel &shown = _wallsUnderObjects[key];
++	shown = *wall;
++	shown.empty = true;
++	for (int axis = 0; axis < 3; ++axis)
++	{
++		shown.min[axis] = 255;
++		shown.max[axis] = 0;
++	}
++	for (int z = 0; z < Position::TileZ; ++z)
++		for (int y = 0; y < Position::TileXY; ++y)
++			for (int x = 0; x < Position::TileXY; ++x)
++			{
++				if (!shown.color[z][y][x]) continue;
++				if (drawn(objectArt, objectYOffset, x, y, z) || !drawn(wallArt, wallYOffset, x, y, z))
++				{
++					shown.color[z][y][x] = 0;
++					const Uint16 others = (Uint16)~(1 << x);
++					shown.glass[z][y] &= others;
++					shown.lookOnly[z][y] &= others;
++					shown.clear[z][y] &= others;
++					continue;
++				}
++				shown.empty = false;
++				const int voxel[3] = { x, y, z };
++				for (int axis = 0; axis < 3; ++axis)
++				{
++					shown.min[axis] = std::min<int>(shown.min[axis], voxel[axis]);
++					shown.max[axis] = std::max<int>(shown.max[axis], voxel[axis]);
++				}
++			}
++	shown.frameOf = wall->frameOf ? wall->frameOf : wall; // (the same wall's: its paint goes by the model it was made from)
++	return &shown;
 +}
 +
 +/**
@@ -106957,6 +107052,31 @@ index 000000000..0a4d89a25
 +				tileView.min[axis] = std::min(tileView.min[axis], grown->min[axis]);
 +				tileView.max[axis] = std::max(tileView.max[axis], grown->max[axis]);
 +			}
++		}
++	}
++
++	// An object the map draws over its tile's walls (the mod's table `overWalls:`): of the walls only what the map shows of them
++	// round it, so its art shows there as on the map (see wallUnderObject).
++	if (tileView.part[O_OBJECT] && (tileView.part[O_WESTWALL] || tileView.part[O_NORTHWALL]))
++	{
++		const PartMemo &objectMemo = _partMemos[index][O_OBJECT];
++		const MapData *object = objectMemo.mapData;
++		const SurfaceSet *objectArts = object && overWalls(object) ? object->getDataset()->getSurfaceset() : nullptr;
++		const Surface *objectArt = objectArts ? objectArts->getFrame(objectMemo.frames->sprite[objectMemo.frame]) : nullptr;
++		for (int wall = O_WESTWALL; objectArt && wall <= O_NORTHWALL; ++wall)
++		{
++			const PartMemo &wallMemo = _partMemos[index][wall];
++			const SurfaceSet *wallArts = tileView.part[wall] ? wallMemo.mapData->getDataset()->getSurfaceset() : nullptr;
++			for (int ahead = 0; wallArts && ahead < 2; ++ahead)
++			{
++				// (the frame shown, and the one it dissolves into)
++				const VoxelModel *&model = ahead ? tileView.next[wall] : tileView.part[wall];
++				const Surface *wallArt = model ? wallArts->getFrame(wallMemo.frames->sprite[(wallMemo.frame + ahead) % 8]) : nullptr;
++				if (!wallArt) continue;
++				const VoxelModel *shown = wallUnderObject(model, wallArt, wallMemo.mapData->getYOffset(), objectArt, object->getYOffset());
++				model = shown->empty ? nullptr : shown;
++			}
++			if (!tileView.part[wall]) tileView.next[wall] = nullptr;
 +		}
 +	}
 +
@@ -128882,10 +129002,10 @@ index 000000000..31873e0eb
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 000000000..e6bc9b4ab
+index 000000000..60f364394
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,786 @@
+@@ -0,0 +1,810 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -128989,6 +129109,7 @@ index 000000000..e6bc9b4ab
 +		std::string game;
 +		bool south = false;
 +		std::array<int, 4> area = {};
++		bool joined = false; // the picture goes on along the wall into the next tile's part: its end strip, which the map hides under that part, not shown (see paintDecal)
 +	};
 +	/// How an item's picture is given volume in 3D: worked out (AUTO), rounded (CUSHION) or flat (PLATE: a blade).
 +	enum HeldShape { HELD_AUTO = -1, HELD_CUSHION, HELD_PLATE };
@@ -129083,6 +129204,7 @@ index 000000000..e6bc9b4ab
 +	std::map<std::string, Windows> _windows;     // terrain data set -> its windows
 +	std::map<std::pair<std::string, int>, std::vector<Shape>> _shapes; // (terrain data set, record) -> its shapes, one per game
 +	std::map<std::pair<std::string, int>, std::vector<Decal>> _decals; // (terrain data set, record) -> its decals, one per game
++	std::map<std::pair<std::string, int>, std::set<std::string>> _overWalls; // (terrain data set, record) -> the games it is drawn over its tile's walls in (see isOverWalls)
 +	std::map<std::string, std::string> _weather; // terrain data set -> rain, snow, dust, ...
 +	std::map<std::string, std::string> _enviroWeather; // battle environment (enviroEffects type) -> rain, snow, dust, ... (before the data sets')
 +	std::map<std::string, std::string> _enviroSkies, _missionSkies, _terrainSkies; // environment, mission type, terrain -> its sky (space, moon, ...)
@@ -129185,6 +129307,7 @@ index 000000000..e6bc9b4ab
 +				entry.tryRead("records", records);
 +				entry.tryRead("side", side);
 +				entry.tryRead("area", area);
++				entry.tryRead("joined", decal.joined);
 +				if (area.size() != 4) continue;
 +				decal.south = side == "south";
 +				decal.area = { area[0], area[1], area[2], area[3] };
@@ -129194,6 +129317,21 @@ index 000000000..e6bc9b4ab
 +					recordDecals.erase(std::remove_if(recordDecals.begin(), recordDecals.end(), [&](const Decal &old) { return old.game == decal.game; }), recordDecals.end());
 +					recordDecals.push_back(decal);
 +				}
++			}
++		}
++
++		// Over walls: per game and terrain data set, records the map draws over the walls of their own tile, standing in its
++		// object's place (see FirstPersonView::wallUnderObject).
++		if (const auto& overWalls = reader["overWalls"])
++		{
++			for (const auto& entry : overWalls.children())
++			{
++				std::string game, dataSet;
++				std::vector<int> records;
++				entry.tryRead("game", game);
++				entry.tryRead("dataSet", dataSet);
++				entry.tryRead("records", records);
++				for (int record : records) _overWalls[std::make_pair(dataSet, record)].insert(game);
 +			}
 +		}
 +
@@ -129535,6 +129673,12 @@ index 000000000..e6bc9b4ab
 +			if (decal.game == game) return &decal;
 +		}
 +		return nullptr;
++	}
++	/// Does the map draw a terrain record, standing in a tile's object place, over the tile's walls, for a game (xcom1, xcom2)?
++	bool isOverWalls(const std::string &dataSet, int record, const std::string &game) const
++	{
++		auto found = _overWalls.find(std::make_pair(dataSet, record));
++		return found != _overWalls.end() && found->second.count(game) > 0;
 +	}
 +	/// Tense music tracks for when aliens are in sight (the first one the game has is played).
 +	const std::vector<std::string> &getCombatMusic() const { return _combatMusic; }
