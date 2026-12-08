@@ -201,13 +201,16 @@ std::vector<FirstPersonScanner::Blip> FirstPersonScanner::findBlips(double beari
  * colour with two fading circles behind it; each movement the ring has reached (a pip as it
  * does: higher the nearer, from its side, at most one every ScannerPipSpacingMs), as the game
  * draws its blip (its frame, flickering between two as the game's do), fading over
- * ScannerBlipFadeMs; and in the middle the game's arrow pointing up, the way the view looks. All
- * drawn at the art's own size, then scaled onto the panel (pixel for pixel, the nearest).
+ * ScannerBlipFadeMs; and in the middle the game's arrow pointing up, the way the view looks (or the
+ * way the soldier faces, on a screen turned to a map). All drawn at the art's own size, then scaled
+ * onto the panel (pixel for pixel, the nearest).
  * @param panel The surface to draw on (square).
  * @param bearingDegrees The way the view looks (0 north, clockwise).
  * @param rimColor The rim's colour.
+ * @param soldierFacing Whether the arrow points the way the soldier faces, the nearest of its eight to it on the
+ * screen turned (3DIso's: up is the map's way up, not the soldier's).
  */
-void FirstPersonScanner::draw(Surface *panel, double bearingDegrees, Uint8 rimColor)
+void FirstPersonScanner::draw(Surface *panel, double bearingDegrees, Uint8 rimColor, bool soldierFacing)
 {
 	const Uint32 now = SDL_GetTicks(), sinceOpened = now - _opened;
 	const double bearingRadians = bearingDegrees * Pi / 180.0;
@@ -290,8 +293,15 @@ void FirstPersonScanner::draw(Surface *panel, double bearingDegrees, Uint8 rimCo
 		Surface *frame = blipFrames->getFrame(blip.frame + flicker);
 		frame->blitNShade(_screen, middle + (int)std::lround(blip.x) - frame->getWidth() / 2, middle + (int)std::lround(blip.y) - frame->getHeight() / 2, shade);
 	}
-	// The soldier's arrow, pointing up (the game's frame for north).
-	Surface *arrow = blipFrames->getFrame(7);
+	// The soldier's arrow, pointing up (the game's frame for north); or the way they face, turned with the screen (a
+	// player, GitHub issue #291: 3DIso's "always has center indicator face up, regardless of how YOU rotate").
+	int arrowTurn = 0;
+	if (soldierFacing && _soldier)
+	{
+		arrowTurn = (int)std::lround((_soldier->getDirection() * 45.0 - bearingDegrees) / 45.0) % 8;
+		if (arrowTurn < 0) arrowTurn += 8;
+	}
+	Surface *arrow = blipFrames->getFrame(7 + arrowTurn);
 	arrow->blitNShade(_screen, middle - arrow->getWidth() / 2, middle - arrow->getHeight() / 2, 0);
 
 	// Onto the panel, scaled: each of its pixels the nearest of the round screen's.

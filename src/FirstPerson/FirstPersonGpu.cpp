@@ -1069,8 +1069,14 @@ struct FirstPersonGpu::State
 	void readPendingAt(int width, int height) { if (pendingRead.on && !packed.on && pendingRead.blockColumns == width && pendingRead.blockRows == height) readPending(nullptr); }
 	// (such a frame's pictures copied on the card as soon as they are drawn, into pixel pack buffers, the CPU not waiting
 	// for it: readPending takes them from there. Its pictures may then be drawn over meanwhile. Off: as before, where the
-	// driver can't, or after a failure.)
-	struct PackedRead { Gl::UInt buffers[5] = {}; Gl::SizeiPtr sizes[5] = {}; bool on = false, off = false; } packed;
+	// driver can't, or after a failure. Kept: the buffers in the computer's memory, mapped for good, the pictures copied
+	// into them in bands of rows with a fence after each, see packPending; checked once, and given up after a failure.)
+	struct PackedRead
+	{
+		static const int MaxBands = 8;
+		Gl::UInt buffers[5] = {}; Gl::SizeiPtr sizes[5] = {}; bool on = false, off = false;
+		int kept = -1; const Uint8 *mapped[5] = {}; void *fences[MaxBands] = {}; int bands = 0, bandRows = 0;
+	} packed;
 	bool packPending(const Output &output, int columns, int rows);
 	bool readPacked(const Output &output, int columns, int rows, Timing *timing);
 
@@ -4556,11 +4562,16 @@ void FirstPersonGpu::State::readPending(Timing *timing)
  * the frame is finished (some 50 MB a frame at 2560x1440, which a plain read copied while the game waited). Not where the
  * driver can't map a buffer, on OpenGL ES (its reads may need converting, see readPicture), for a picture in blocks of
  * pixels, or with the check's results (none of them 3DIso's).
+ * With OpenGL 4.4 (or GL_ARB_buffer_storage) the buffers are kept in the computer's own memory, mapped for good, and the
+ * pictures are copied there in bands of rows, a fence after each: readPacked copies a band on into the view's buffers as
+ * soon as it is in, while the card copies the next. (At 2560x1440 the card took some 4 ms over its copies, after 9 ms of
+ * rays, and the game came for the frame 10 ms after sending it: it waited some 3.4 ms, then copied for 3.1 ms more.)
  * @return Whether they were copied so (else readPending reads them as before).
  */
 bool FirstPersonGpu::State::packPending(const Output &output, int columns, int rows)
 {
 	static const bool unpacked = getenv("OPENXCOM3D_GPU_NO_PACK") != nullptr; // (read as before, to compare)
+	static const bool unkept = getenv("OPENXCOM3D_GPU_NO_KEPT_PACK") != nullptr; // (mapped as read, as before, to compare)
 	packed.on = false;
 	packed.off = packed.off || unpacked;
 	const bool blocks = pendingRead.pixelSize > 1 && !output.perRay;
@@ -4568,24 +4579,115 @@ bool FirstPersonGpu::State::packPending(const Output &output, int columns, int r
 	{
 		return false;
 	}
+	if (packed.kept < 0)
+	{
+		// (OpenGL 4.4, or the extension: NVIDIA's driver gives the 3.3 context asked for, with the extension)
+		Gl::Int major = 0, minor = 0, extensions = 0;
+		Gl::GetIntegerv(Gl::MAJOR_VERSION, &major);
+		Gl::GetIntegerv(Gl::MINOR_VERSION, &minor);
+		bool storage = major > 4 || (major == 4 && minor >= 4);
+		if (!storage && Gl::GetStringi)
+		{
+			Gl::GetIntegerv(Gl::NUM_EXTENSIONS, &extensions);
+			for (Gl::Int which = 0; which < extensions && !storage; ++which)
+			{
+				const char *const name = (const char *)Gl::GetStringi(Gl::EXTENSIONS, (Gl::UInt)which);
+				storage = name && !strcmp(name, "GL_ARB_buffer_storage");
+			}
+		}
+		while (Gl::GetError() != Gl::NoError) { } // (nothing else is waiting to be told: the frame's own errors were asked first)
+		packed.kept = !unkept && storage && Gl::BufferStorage && Gl::ClientWaitSync ? 1 : 0;
+	}
 	if (!packed.buffers[0]) Gl::GenBuffers(5, packed.buffers);
+	// (kept mapped no more, after a failure: the buffers made anew, mapped as read from now on)
+	const auto giveUpKept = [&](const char *why) {
+		for (int which = 0; which < 5; ++which)
+		{
+			if (packed.mapped[which])
+			{
+				Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, packed.buffers[which]);
+				Gl::UnmapBuffer(Gl::PIXEL_PACK_BUFFER);
+			}
+			packed.mapped[which] = nullptr;
+			packed.sizes[which] = 0;
+		}
+		Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, 0);
+		Gl::DeleteBuffers(5, packed.buffers);
+		Gl::GenBuffers(5, packed.buffers);
+		for (void *&fence : packed.fences)
+		{
+			if (fence) Gl::DeleteSync(fence);
+			fence = nullptr;
+		}
+		packed.kept = 0;
+		while (Gl::GetError() != Gl::NoError) { }
+		Log(LOG_WARNING) << "OpenXcom3D GPU: 3DIso's pictures can't be read through buffers kept mapped (" << why << "): mapped as read, as before";
+	};
 	// (as readBack reads them: attachment, kind, bytes a pixel, wanted)
 	struct Picture { int attachment, kind, bytes; bool wanted; };
 	const Picture pictures[5] = { { 0, 0, 1, true }, { 1, 1, 4, true }, { 2, 0, 1, true }, { 4, 4, 4, output.isoResults != nullptr }, { 3, 2, 4, output.trueColor != nullptr } };
-	Gl::PixelStorei(Gl::PACK_ROW_LENGTH, 0);
-	for (int which = 0; which < 5; ++which)
+	// The buffers made at the pictures' size (kept mapped: a buffer's storage is made once, so one of another size is a new
+	// buffer); tried again mapped as read, if keeping them mapped fails.
+	for (int attempt = 0; attempt < 2; ++attempt)
 	{
-		if (!pictures[which].wanted) continue;
-		const Gl::SizeiPtr size = (Gl::SizeiPtr)columns * rows * pictures[which].bytes;
-		Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, packed.buffers[which]);
-		if (packed.sizes[which] != size)
+		bool made = false, mapped = true;
+		for (int which = 0; which < 5; ++which)
 		{
-			Gl::BufferData(Gl::PIXEL_PACK_BUFFER, size, nullptr, Gl::STREAM_READ);
+			const Gl::SizeiPtr size = (Gl::SizeiPtr)columns * rows * pictures[which].bytes;
+			if (!pictures[which].wanted || packed.sizes[which] == size) continue;
+			made = true;
+			if (packed.kept == 1)
+			{
+				if (packed.mapped[which])
+				{
+					Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, packed.buffers[which]);
+					Gl::UnmapBuffer(Gl::PIXEL_PACK_BUFFER);
+					packed.mapped[which] = nullptr;
+				}
+				Gl::DeleteBuffers(1, &packed.buffers[which]);
+				Gl::GenBuffers(1, &packed.buffers[which]);
+				Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, packed.buffers[which]);
+				const Gl::UInt access = Gl::MAP_READ_BIT | Gl::MAP_PERSISTENT_BIT | Gl::MAP_COHERENT_BIT;
+				Gl::BufferStorage(Gl::PIXEL_PACK_BUFFER, size, nullptr, access | Gl::CLIENT_STORAGE_BIT);
+				packed.mapped[which] = (const Uint8 *)Gl::MapBufferRange(Gl::PIXEL_PACK_BUFFER, 0, size, access);
+				mapped = mapped && packed.mapped[which];
+			}
+			else
+			{
+				Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, packed.buffers[which]);
+				Gl::BufferData(Gl::PIXEL_PACK_BUFFER, size, nullptr, Gl::STREAM_READ);
+			}
 			packed.sizes[which] = size;
 		}
-		Gl::ReadBuffer(Gl::COLOR_ATTACHMENT0 + pictures[which].attachment);
-		Gl::ReadPixels(0, 0, columns, rows, ReadFormats[pictures[which].kind], ReadTypes[pictures[which].kind], nullptr);
+		if (packed.kept != 1 || !made) break;
+		const Gl::Enum error = Gl::GetError();
+		if (mapped && error == Gl::NoError) break;
+		giveUpKept(mapped ? "an OpenGL error" : "not mapped");
 	}
+	// The copies, band by band where they are kept mapped (a band half a million pixels or more: copied on the view's
+	// threads, see forEachBand), each band's rows where the whole picture has them, a fence after each band.
+	const int bands = packed.kept == 1 ? std::max(1, std::min(PackedRead::MaxBands, (int)((size_t)columns * rows >> 19))) : 1;
+	const int bandRows = (rows + bands - 1) / bands;
+	for (void *&fence : packed.fences)
+	{
+		if (fence) Gl::DeleteSync(fence);
+		fence = nullptr;
+	}
+	Gl::PixelStorei(Gl::PACK_ROW_LENGTH, 0);
+	for (int band = 0; band < bands; ++band)
+	{
+		const int first = band * bandRows, count = std::min(rows, first + bandRows) - first;
+		for (int which = 0; which < 5 && count > 0; ++which)
+		{
+			if (!pictures[which].wanted) continue;
+			Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, packed.buffers[which]);
+			Gl::ReadBuffer(Gl::COLOR_ATTACHMENT0 + pictures[which].attachment);
+			Gl::ReadPixels(0, first, columns, count, ReadFormats[pictures[which].kind], ReadTypes[pictures[which].kind], (void *)((size_t)first * columns * pictures[which].bytes));
+		}
+		if (packed.kept == 1) packed.fences[band] = Gl::FenceSync(Gl::SYNC_GPU_COMMANDS_COMPLETE, 0);
+	}
+	packed.bands = bands;
+	packed.bandRows = bandRows;
 	Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, 0);
 	if (Gl::GetError() != Gl::NoError)
 	{
@@ -4600,8 +4702,8 @@ bool FirstPersonGpu::State::packPending(const Output &output, int columns, int r
 
 /**
  * packPending's pictures, taken from its buffers into the view's: all of them mapped into memory (the card waited for
- * only where it hasn't finished them yet), then copied band by band on the view's threads where it gives them (see
- * Output::bands), then given back.
+ * only where it hasn't finished them yet), or already mapped, the card's fence waited for; then copied band by band on
+ * the view's threads where it gives them (see Output::bands), then given back (not those kept mapped).
  * @return Whether all of them were read.
  */
 bool FirstPersonGpu::State::readPacked(const Output &output, int columns, int rows, Timing *timing)
@@ -4610,9 +4712,22 @@ bool FirstPersonGpu::State::readPacked(const Output &output, int columns, int ro
 	struct Picture { Uint8 *pixels; int bytes; bool wanted; const Uint8 *mapped; };
 	Picture pictures[5] = { { output.color, 1, true, nullptr }, { (Uint8 *)output.depth, 4, true, nullptr }, { output.glow, 1, true, nullptr },
 		{ (Uint8 *)output.isoResults, 4, output.isoResults != nullptr, nullptr }, { (Uint8 *)output.trueColor, 4, output.trueColor != nullptr, nullptr } };
+	const bool kept = packed.kept == 1;
 	bool read = true;
+	// (kept mapped: a band's copies done when its fence is; lost after 5 s)
+	const auto bandIn = [&](int band) {
+		void *const fence = band < packed.bands ? packed.fences[band] : nullptr;
+		for (int tries = 0; fence; ++tries)
+		{
+			const Gl::Enum waited = Gl::ClientWaitSync(fence, Gl::SYNC_FLUSH_COMMANDS_BIT, 100000000u);
+			if (waited == Gl::ALREADY_SIGNALED || waited == Gl::CONDITION_SATISFIED) return true;
+			if (waited != Gl::TIMEOUT_EXPIRED || tries >= 50) return false;
+		}
+		return false;
+	};
 	for (Picture &picture : pictures)
 	{
+		if (!read) break;
 		if (!picture.wanted) continue;
 		const int which = (int)(&picture - pictures);
 		const size_t size = (size_t)columns * rows * picture.bytes;
@@ -4621,8 +4736,15 @@ bool FirstPersonGpu::State::readPacked(const Output &output, int columns, int ro
 			read = false;
 			break;
 		}
-		Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, packed.buffers[which]);
-		picture.mapped = (const Uint8 *)Gl::MapBufferRange(Gl::PIXEL_PACK_BUFFER, 0, (Gl::SizeiPtr)size, Gl::MAP_READ_BIT);
+		if (kept)
+		{
+			picture.mapped = packed.mapped[which];
+		}
+		else
+		{
+			Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, packed.buffers[which]);
+			picture.mapped = (const Uint8 *)Gl::MapBufferRange(Gl::PIXEL_PACK_BUFFER, 0, (Gl::SizeiPtr)size, Gl::MAP_READ_BIT);
+		}
 		if (!picture.mapped)
 		{
 			read = false;
@@ -4654,12 +4776,34 @@ bool FirstPersonGpu::State::readPacked(const Output &output, int columns, int ro
 				std::memcpy(pictures[3].pixels + (size_t)first * columns * 4, pictures[3].mapped + (size_t)first * columns * 4, (size_t)(end - first) * columns * 4);
 			}
 		};
-		if (output.bands && *output.bands) (*output.bands)(rows, copy);
-		else copy(0, rows);
+		// (rows first to end, on the view's threads where it gives them)
+		const auto copyRows = [&](int first, int end) {
+			if (output.bands && *output.bands) (*output.bands)(end - first, [&](int from, int to) { copy(first + from, first + to); });
+			else copy(first, end);
+		};
+		if (kept)
+		{
+			// (each band as soon as the card has copied it)
+			for (int band = 0; band < packed.bands && read; ++band)
+			{
+				read = bandIn(band);
+				const int first = band * packed.bandRows, end = std::min(rows, first + packed.bandRows);
+				if (read && end > first) copyRows(first, end);
+			}
+		}
+		else
+		{
+			copyRows(0, rows);
+		}
+	}
+	for (void *&fence : packed.fences)
+	{
+		if (fence) Gl::DeleteSync(fence);
+		fence = nullptr;
 	}
 	for (Picture &picture : pictures)
 	{
-		if (!picture.mapped) continue;
+		if (!picture.mapped || kept) continue;
 		Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, packed.buffers[&picture - pictures]);
 		read = Gl::UnmapBuffer(Gl::PIXEL_PACK_BUFFER) != 0 && read;
 	}

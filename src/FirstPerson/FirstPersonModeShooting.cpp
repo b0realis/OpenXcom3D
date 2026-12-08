@@ -3959,9 +3959,10 @@ void FirstPersonMode::updateScanner(BattleUnit *unit)
 	}
 	else
 	{
-		// (turned with the map: up on it is up on the screen, the map's slant and 3DIso's turn, as its compass has it)
+		// (turned with the map: up on it is up on the screen, the map's slant and 3DIso's turn, as its compass has it; its
+		// arrow the way the soldier faces)
 		_scannerPanel->setY(std::max(BarY + BarH, (int)toCanvasY(_state->_icons->getY()) - _scannerPanel->getHeight() - 4));
-		_scanner->draw(_scannerPanel, -45.0 + _isoTurnNow, _scannerRimColor);
+		_scanner->draw(_scannerPanel, -45.0 + _isoTurnNow, _scannerRimColor, true);
 	}
 }
 

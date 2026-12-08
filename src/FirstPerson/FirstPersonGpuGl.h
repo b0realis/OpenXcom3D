@@ -59,6 +59,7 @@ const Enum RED = 0x1903, RED_INTEGER = 0x8D94, RG_INTEGER = 0x8228, RGBA_INTEGER
 const Enum UNSIGNED_BYTE = 0x1401, UNSIGNED_SHORT = 0x1403, UNSIGNED_INT = 0x1405, FLOAT = 0x1406;
 const Enum ARRAY_BUFFER = 0x8892, STREAM_DRAW = 0x88E0, DYNAMIC_DRAW = 0x88E8;
 const Enum PIXEL_PACK_BUFFER = 0x88EB, STREAM_READ = 0x88E1, READ_ONLY = 0x88B8, MAP_READ_BIT = 0x0001;
+const UInt MAP_PERSISTENT_BIT = 0x0040, MAP_COHERENT_BIT = 0x0080, CLIENT_STORAGE_BIT = 0x0200;
 const Enum FRAMEBUFFER = 0x8D40, COLOR_ATTACHMENT0 = 0x8CE0, FRAMEBUFFER_COMPLETE = 0x8CD5;
 const Enum FRAGMENT_SHADER = 0x8B30, VERTEX_SHADER = 0x8B31, COMPILE_STATUS = 0x8B81, LINK_STATUS = 0x8B82, INFO_LOG_LENGTH = 0x8B84;
 const Enum TRIANGLES = 0x0004, DEPTH_TEST = 0x0B71, BLEND = 0x0BE2, DITHER = 0x0BD0, SCISSOR_TEST = 0x0C11;
@@ -67,7 +68,9 @@ const Enum MAX_TEXTURE_BUFFER_SIZE = 0x8C2B, MAX_DRAW_BUFFERS = 0x8824, MAX_COLO
 const Enum TIME_ELAPSED = 0x88BF, QUERY_RESULT = 0x8866, QUERY_RESULT_AVAILABLE = 0x8867, GPU_DISJOINT = 0x8FBB;
 const Enum EXTENSIONS = 0x1F03;
 const Enum IMPLEMENTATION_COLOR_READ_TYPE = 0x8B9A, IMPLEMENTATION_COLOR_READ_FORMAT = 0x8B9B;
-const Enum SYNC_GPU_COMMANDS_COMPLETE = 0x9117;
+const Enum SYNC_GPU_COMMANDS_COMPLETE = 0x9117, ALREADY_SIGNALED = 0x911A, TIMEOUT_EXPIRED = 0x911B, CONDITION_SATISFIED = 0x911C;
+const UInt SYNC_FLUSH_COMMANDS_BIT = 0x0001;
+const Enum MAJOR_VERSION = 0x821B, MINOR_VERSION = 0x821C, NUM_EXTENSIONS = 0x821D;
 const Enum DEPTH_ATTACHMENT = 0x8D00, DEPTH_COMPONENT = 0x1902, DEPTH_COMPONENT32F = 0x8CAC, COLOR = 0x1800, DEPTH = 0x1801, LESS = 0x0201;
 
 // The functions used: one line each, as OpenGL declares them. GL_FUNCTIONS(X) lists them for the
@@ -150,7 +153,9 @@ const Enum DEPTH_ATTACHMENT = 0x8D00, DEPTH_COMPONENT = 0x1902, DEPTH_COMPONENT3
 // GL_EXT_disjoint_timer_query); and the call that tells a tile-based chip a picture's old contents aren't needed
 // (OpenGL ES 3 and OpenGL 4.3 have it; for OPENXCOM3D_GPU_FORGET_TARGETS, see FirstPersonGpu.cpp, drawOver).
 // And the pictures read back through a buffer mapped into memory (3DIso's frame read back without waiting for the
-// card, see FirstPersonGpu.cpp, packPending; OpenGL 3.0 and OpenGL ES 3.0 have it).
+// card, see FirstPersonGpu.cpp, packPending; OpenGL 3.0 and OpenGL ES 3.0 have it); and buffers kept mapped for good, a
+// fence telling when the card has copied into them (OpenGL 4.4's buffer storage, or GL_ARB_buffer_storage on an older
+// context, the extensions asked one by one; the wait is OpenGL 3.2's).
 #define GL_OPTIONAL_FUNCTIONS(X) \
 	X(void, GenQueries, (Sizei count, UInt *queries)) \
 	X(void, BeginQuery, (Enum target, UInt query)) \
@@ -158,7 +163,10 @@ const Enum DEPTH_ATTACHMENT = 0x8D00, DEPTH_COMPONENT = 0x1902, DEPTH_COMPONENT3
 	X(void, GetQueryObjectuiv, (UInt query, Enum name, UInt *value)) \
 	X(void, InvalidateFramebuffer, (Enum target, Sizei count, const Enum *attachments)) \
 	X(void *, MapBufferRange, (Enum target, IntPtr offset, SizeiPtr length, UInt access)) \
-	X(Boolean, UnmapBuffer, (Enum target))
+	X(Boolean, UnmapBuffer, (Enum target)) \
+	X(void, BufferStorage, (Enum target, SizeiPtr size, const void *data, UInt flags)) \
+	X(Enum, ClientWaitSync, (void *sync, UInt flags, std::uint64_t timeout)) \
+	X(const unsigned char *, GetStringi, (Enum name, UInt index))
 
 // Each function as a pointer, filled in by GpuContext::loadFunctions: Gl::Finish(), Gl::BindBuffer(...).
 #define GL_DECLARE(result, name, arguments) extern result (GL_CALL *name) arguments;

@@ -92,7 +92,7 @@ public:
 	/// The scanner held up, or null.
 	const BattleItem *item() const { return _item; }
 	/// Draws the round screen for now onto the panel (scaled to its size), the view looking the way of bearingDegrees.
-	void draw(Surface *panel, double bearingDegrees, Uint8 rimColor);
+	void draw(Surface *panel, double bearingDegrees, Uint8 rimColor, bool soldierFacing = false);
 	/// The round screen's size across, in pixels of the game's scanner art.
 	static int size();
 private:

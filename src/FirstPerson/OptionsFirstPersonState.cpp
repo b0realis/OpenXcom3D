@@ -1454,7 +1454,15 @@ void OptionsFirstPersonState::handle(Action *action)
 			return;
 		}
 		const unsigned typed = event.key.keysym.unicode;
-		if (!_searching && typed > ' ' && typed != 127 && !(SDL_GetModState() & (KMOD_CTRL | KMOD_ALT | KMOD_META)))
+		const bool plain = !(SDL_GetModState() & (KMOD_CTRL | KMOD_ALT | KMOD_META));
+		// (the game's quick search key, Q, as its lists have it: the search started empty, the key not typed into it; a
+		// player, #291: "Q key also types q in query first ... you must press backspace first")
+		if (!_searching && plain && key == Options::keyToggleQuickSearch)
+		{
+			startSearch();
+			return;
+		}
+		if (!_searching && typed > ' ' && typed != 127 && plain)
 		{
 			startSearch();
 		}
