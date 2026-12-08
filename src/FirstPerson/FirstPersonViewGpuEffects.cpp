@@ -429,7 +429,7 @@ void FirstPersonView::gpuRecordGroundShade(const double centre[3], double radius
 	}
 	float *texels = _gpuEffects->add(FirstPersonGpu::Effects::GroundShade, left, top, right + 1, bottom + 1);
 	texels[1] = (stretched ? 1.0f : 0.0f) + (paint ? 2.0f : 0.0f);
-	texels[2] = paint ? (float)paint : (float)steps;
+	texels[2] = paint ? (float)(paint | 0x1000 | _colors.runDarkest[paint] << 8) : (float)steps; // (a blood's colour, its run's darkest shade: see bloodPainted)
 	texels[3] = density;
 	texels[8] = (float)(centre[0] - _eye[0]);
 	texels[9] = (float)(centre[1] - _eye[1]);
@@ -458,7 +458,7 @@ void FirstPersonView::gpuRecordDecal(double screenX, double screenY, double dept
 	float *texels = _gpuEffects->add(FirstPersonGpu::Effects::Decal, left, top, right, bottom);
 	// (a bloodstain, setting "Obliteration gore": flag 2, its colour and the shades its middle is darker by in the place of the shades)
 	texels[1] = (reach > 1 ? 1.0f : 0.0f) + (stain ? 2.0f : 0.0f);
-	texels[2] = stain ? (float)stain : (float)coreShades;
+	texels[2] = stain ? (float)(stain | 0x1000 | _colors.runDarkest[stain] << 8) : (float)coreShades; // (its run's darkest shade too: see bloodShaded)
 	texels[3] = stain ? (float)coreShades : (float)edgeShades;
 	texels[8] = (float)centreX; texels[9] = (float)centreY; texels[10] = (float)depth; texels[11] = (float)radius;
 	texels[12] = (float)markRight; texels[13] = (float)markUp; texels[14] = (float)pixelSpan; texels[15] = (float)drawnRadius;

@@ -2016,10 +2016,15 @@ const std::vector<Uint8> &FirstPersonView::bloodOf(const Armor *armor, const std
 			}
 			for (int shade = -1; shade <= 2; ++shade)
 			{
+				// (within its run of shades: a mixed group's next shade may be another colour, see SceneColors::runDarkest)
 				const int color = nearest + shade;
-				if (color > 0 && color < 256 && color >> 4 == nearest >> 4) blood.push_back((Uint8)color);
+				if (color > 0 && color < 256 && color >> 4 == nearest >> 4 && (color & 15) >= _colors.runLightest[nearest] && (color & 15) <= _colors.runDarkest[nearest])
+				{
+					blood.push_back((Uint8)color);
+				}
 			}
 		}
+		for (const Uint8 color : blood) flagBlood(color);
 		return blood;
 	}
 	SurfaceSet *floorSprites = _game->getMod()->getSurfaceSet("FLOOROB.PCK", false);
@@ -2129,7 +2134,23 @@ const std::vector<Uint8> &FirstPersonView::bloodOf(const Armor *armor, const std
 	{
 		blood.erase(std::remove_if(blood.begin(), blood.end(), [&](Uint8 color) { return color >> 4 != chosen; }), blood.end());
 	}
+	for (const Uint8 color : blood) flagBlood(color);
 	return blood;
+}
+
+/**
+ * A blood's colour so many shades darker (by the light, the distance, a stain's middle), no darker than its run of shades
+ * goes (SceneColors::runDarkest): the last shade of its group that is still its colour. A group of one colour, X-COM's red,
+ * runs to its darkest, as shadeColor has it; Terror from the Deep's red in its mixed group 0 stops at shade 13, before the
+ * group's bright red and black.
+ * @param color The blood's colour.
+ * @param shades How many shades darker.
+ * @return The colour.
+ */
+Uint8 FirstPersonView::bloodShaded(Uint8 color, int shades) const
+{
+	if (shades <= 0) return color;
+	return (Uint8)((color & 0xF0) | std::min<int>(_colors.runDarkest[color], (color & 15) + shades));
 }
 
 /**
@@ -2406,7 +2427,7 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 		chunk.color = piece.color;
 		// (a body that bleeds: some of it is meat, its blood's colours darker, and some of it drips blood as it flies, a trail
 		// of drops each a little slower, landing behind it)
-		if (flesh && _particles.random() < ObliterationGoreShare) chunk.color = shadeColor(bloodColor(), ObliterationGoreDarker);
+		if (flesh && _particles.random() < ObliterationGoreShare) chunk.color = bloodShaded(bloodColor(), ObliterationGoreDarker);
 		// (charred as it flies, each piece by any part of the burn, some hardly, some all the way: see drawParticles)
 		chunk.burn = (Uint8)std::lround(burn * _particles.random());
 		_particles.add(chunk);
@@ -2527,7 +2548,7 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 					lens.start = now;
 					lens.life = (Uint32)_particles.random((float)LensDropLifeLeast, (float)LensDropLifeMost);
 					lens.rim = splashColor;
-					lens.inner = shadeColor(splashColor, 3);
+					lens.inner = bloodShaded(splashColor, 3);
 					_lensDrops.push_back(lens);
 				}
 			}
@@ -2559,7 +2580,7 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 				mist.vel[axis] = away[axis] * _particles.random(5.0f, 20.0f) + _particles.random(-8.0f, 8.0f);
 			}
 			mist.age = 0.0f; mist.life = _particles.random(0.5f, 1.1f); mist.gravity = -3.0f; mist.drag = 2.0f;
-			mist.color = shadeColor(blood.empty() ? _colors.blood[1] : bloodColor(), (int)_particles.random(0.0f, 3.99f)); mist.size = (Uint8)_particles.random(6.0f, 8.99f);
+			mist.color = bloodShaded(blood.empty() ? _colors.blood[1] : bloodColor(), (int)_particles.random(0.0f, 3.99f)); mist.size = (Uint8)_particles.random(6.0f, 8.99f);
 			mist.kind = P::LIT; mist.group = P::EFFECT;
 			_particles.add(mist);
 		}
@@ -3763,7 +3784,7 @@ void FirstPersonView::drawGroundShade(const double centre[3], double radius, int
 			// darkened within its colour group.
 			if (closeness * density > dither(pixelX, pixelY) && pixelRow[pixelX])
 			{
-				pixelRow[pixelX] = paint ? (Uint8)((paint & 0xF0) | std::max(paint & 15, pixelRow[pixelX] & 15))
+				pixelRow[pixelX] = paint ? bloodPainted(paint, pixelRow[pixelX])
 					: (Uint8)((pixelRow[pixelX] & 0xF0) | std::min(15, (pixelRow[pixelX] & 15) + steps));
 			}
 		}
@@ -4911,13 +4932,16 @@ const FirstPersonView::SoftSmoke &FirstPersonView::softSmokeBlend(const Surface 
 
 /**
  * Under water blood doesn't fall and lie on the floor: it clouds in the water (the owner: "if mission is underwater the
- * bleeding should be a cloud instead of on the floor as blood diffuses in water"). A battle under the sea (its depth), with the
- * setting "Blood in water" on (as it starts); Terror from the Deep's missions on land keep their blood on the floor.
+ * bleeding should be a cloud instead of on the floor as blood diffuses in water"). A battle under the sea (its depth), or one
+ * the 3D view shows under the sea's sky (see chooseSky: a sea floor the game keeps dry, the big mods' undersea missions;
+ * a player, GitHub issue #291: "Levels in piratez or xcf, or anywhere deamed "underwater" with bubbles and stuff, should
+ * have underwater blood effects"), with the setting "Blood in water" on (as it starts); Terror from the Deep's missions on
+ * land keep their blood on the floor.
  * @return True for clouds.
  */
 bool FirstPersonView::bloodInWater() const
 {
-	return Options::fpsUnderwaterBlood && _save && _save->getDepth() > 0;
+	return Options::fpsUnderwaterBlood && _save && (_save->getDepth() > 0 || _sky == SkySea);
 }
 
 /**
@@ -5276,17 +5300,22 @@ void FirstPersonView::cullSmokeDraws()
 	const int width = getWidth(), height = getHeight();
 	const int blockColumns = (width + SmokeCullBlock - 1) / SmokeCullBlock, blockRows = (height + SmokeCullBlock - 1) / SmokeCullBlock;
 	// The farthest depth drawn in each block (the sky's is infinite: nothing in front of it hides).
+	// (Band by band on the view's threads, a band being whole rows of blocks: no two bands touch the same block, and each
+	// block's farthest depth is found in the same order as on one thread. A thick cloud at the display's size: millions of
+	// pixels a frame, a player's lag with smoke, GitHub issue #288.)
 	_smokeCullDepth.assign(blockColumns * blockRows, 0.0f);
-	for (int pixelY = 0; pixelY < height; ++pixelY)
-	{
-		const float *depthRow = &_depthBuffer[pixelY * width];
-		float *blockRow = &_smokeCullDepth[(pixelY / SmokeCullBlock) * blockColumns];
-		for (int pixelX = 0; pixelX < width; ++pixelX)
+	forEachBand(height, [&](int first, int end) {
+		for (int pixelY = first; pixelY < end; ++pixelY)
 		{
-			float &farthest = blockRow[pixelX / SmokeCullBlock];
-			farthest = std::max(farthest, depthRow[pixelX]);
+			const float *depthRow = &_depthBuffer[pixelY * width];
+			float *blockRow = &_smokeCullDepth[(pixelY / SmokeCullBlock) * blockColumns];
+			for (int pixelX = 0; pixelX < width; ++pixelX)
+			{
+				float &farthest = blockRow[pixelX / SmokeCullBlock];
+				farthest = std::max(farthest, depthRow[pixelX]);
+			}
 		}
-	}
+	}, SmokeCullBlock * SmokeCullBands);
 	const double focalLength = focalPixels();
 	const double level[2] = { std::cos(_yaw), std::sin(_yaw) };
 	auto dot = [](const double a[3], const double b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };

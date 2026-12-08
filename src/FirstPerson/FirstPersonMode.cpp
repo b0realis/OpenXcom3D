@@ -2411,6 +2411,15 @@ void FirstPersonMode::makeVoxelBodies(double milliseconds)
 		// (its frames were gathered: is there time for another's?)
 		if (builds == 0 && std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count() >= milliseconds) break;
 	}
+	// Then, in the time left, the bodies they take as they aim (see VoxelUnits::prepareAiming): there at their first shot.
+	for (BattleUnit *unit : *_save->getUnits())
+	{
+		if (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count() >= milliseconds) break;
+		if (!VoxelUnits::suits(unit) || unit->isOut() || !_voxelUnits->lastBody(unit)) continue;
+		int builds = 1;
+		_voxelUnits->prepareAiming(unit, unitSprite, _game->getMod()->getSurfaceSet("BIGOBS.PCK"), _game->getMod()->getSurfaceSet("FLOOROB.PCK"), _save,
+			_state->getPalette(), builds);
+	}
 	_bodySurface->clear();
 }
 

@@ -736,6 +736,12 @@ inline float ditherFixed(int x, int y) { return Bayer[y & 3][x & 3]; }
  * @param color The palette index.
  * @param shade How many steps darker (0 or less: unchanged).
  */
+/// A colour's run of shades (see FirstPersonView::bloodShaded): it ends at a shade near black (its channels adding up to
+/// under BloodRunBlackest), at one brighter than the shade before, or at one of another hue, more than BloodRunHueMost
+/// degrees off (both coloured).
+const int BloodRunBlackest = 12;
+const double BloodRunHueMost = 45.0;
+
 inline Uint8 shadeColor(Uint8 color, int shade)
 {
 	if (shade <= 0)

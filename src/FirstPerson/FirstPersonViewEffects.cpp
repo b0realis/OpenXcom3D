@@ -1079,15 +1079,18 @@ void FirstPersonView::drawLightHalos()
 	// The glow grid: one cell for every 4x4 pixels of the view.
 	const int width = getWidth(), height = getHeight();
 	const int cellSize = 4, gridWidth = (width + cellSize - 1) / cellSize, gridHeight = (height + cellSize - 1) / cellSize;
-	_glowBuffer.assign(gridWidth * gridHeight, 0.0f);
-	_glowScratch.assign(gridWidth * gridHeight, 0.0f);
-	_glowDepth.assign(gridWidth * gridHeight, 0.0f);
-	_glowDepthScratch.assign(gridWidth * gridHeight, 0.0f);
 	// The glow's colour: the shining pixels' red, green and blue (weighted) and their weight, in
 	// a grid half as fine (a cell for every 8x8 pixels).
 	const int hueCellSize = cellSize * 2, hueWidth = (width + hueCellSize - 1) / hueCellSize, hueHeight = (height + hueCellSize - 1) / hueCellSize;
-	_glowHue.assign(hueWidth * hueHeight * 4, 0.0f);
-	_glowHueScratch.assign(hueWidth * hueHeight * 4, 0.0f);
+	// (All of them cleared band by band on the view's threads: at the display's size some 5 MB a frame. A band of the glow
+	// grid's rows clears the hue rows that begin in it.)
+	std::vector<float> *const grids[4] = { &_glowBuffer, &_glowScratch, &_glowDepth, &_glowDepthScratch }, *const hues[2] = { &_glowHue, &_glowHueScratch };
+	for (std::vector<float> *grid : grids) grid->resize((size_t)gridWidth * gridHeight);
+	for (std::vector<float> *hue : hues) hue->resize((size_t)hueWidth * hueHeight * 4);
+	forEachBand(gridHeight, [&](int first, int end) {
+		for (std::vector<float> *grid : grids) std::fill(grid->begin() + (size_t)first * gridWidth, grid->begin() + (size_t)end * gridWidth, 0.0f);
+		for (std::vector<float> *hue : hues) std::fill(hue->begin() + (size_t)((first + 1) / 2) * hueWidth * 4, hue->begin() + (size_t)((end + 1) / 2) * hueWidth * 4, 0.0f);
+	});
 	const SDL_Color *palette = getPalette();
 	// Gather: each cell holds the share of its pixels that shine (0..1; a UFO's light, marked
 	// 3, counts three times). Nothing shining, nothing to do.
@@ -1426,7 +1429,8 @@ void FirstPersonView::drawParticles()
 		{
 			const int charred = (particle.color & 15) + (int)std::lround(particle.burn * std::min(1.0f, particle.age / ChunkBurnSeconds));
 			if (charred > 26) continue;
-			baseColor = (Uint8)((particle.color & 0xF0) | std::min(15, charred));
+			baseColor = _bloodColorFlags[particle.color] ? bloodShaded(particle.color, charred - (particle.color & 15))
+				: (Uint8)((particle.color & 0xF0) | std::min(15, charred));
 		}
 		// Its shade (0 brightest .. 15 darkest within its colour group).
 		const float fade = particle.age / particle.life; // how far through its life: 0 new .. 1 gone
@@ -1456,7 +1460,7 @@ void FirstPersonView::drawParticles()
 				shade += (int)((1.0f - pulse) * 5.0f);
 			}
 		}
-		const Uint8 color = shadeColor(baseColor, shade);
+		const Uint8 color = _bloodColorFlags[particle.color] ? bloodShaded(baseColor, shade) : shadeColor(baseColor, shade); // (blood within its run of shades, see bloodShaded)
 		if (particle.kind == P::STREAK)
 		{
 			// A streak (rain): a line from the particle back to where it was 0.03 seconds ago.

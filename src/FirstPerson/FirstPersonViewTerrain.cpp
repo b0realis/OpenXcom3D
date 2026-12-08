@@ -5584,7 +5584,8 @@ bool FirstPersonView::isDoorMoving(const Position &pos, int part)
  *   mods' copy of it, the sea round TFTD's ships among their parts) reaches
  *   the border, the sea goes on beyond that stretch of it, the most common water floor of the
  *   ring (an island's shore runs on out of the map, the sea round a ship); the ground runs on
- *   past the rest. A ring of water alone (round a ship) is the ground too. The sea's colours
+ *   past the rest, but for a stretch at most NarrowLandMost tiles wide between water on both sides (a pier, a dock
+ *   reaching the edge), which has the sea beyond it too. A ring of water alone (round a ship) is the ground too. The sea's colours
  *   for its waves (see waterColor) come from that floor's top, or with no water at the edge
  *   from the commonest water floor on the map.
  * In space (a station, a ship: see chooseSky) none of it: only space lies past the map's edge,
@@ -5593,6 +5594,10 @@ bool FirstPersonView::isDoorMoving(const Position &pos, int part)
  * _waterModel, _waterAtEdge, _waterColors and _groundChosen; then finds the walls' paints (see
  * findWallPaints), which go by the levels under rock.
  */
+/// The widest stretch of the map's border, in tiles, that isn't water between water on both sides and has the sea beyond
+/// it all the same (a pier, a dock: see chooseGround).
+const int NarrowLandMost = 4;
+
 void FirstPersonView::chooseGround()
 {
 	_groundChosen = true;
@@ -5727,6 +5732,29 @@ void FirstPersonView::chooseGround()
 			_waterAtEdge[tile->getPosition().y * mapSizeX + tile->getPosition().x] = water;
 		}
 	});
+
+	// A narrow stretch of the border that isn't water, between water on both sides of it along the border (a pier or a
+	// dock reaching the edge: TFTD's ports), has the sea beyond it too: the ground ran on beyond it to the horizon as a
+	// strip across the sea (a player, GitHub issue #291: "Docks extension into the ether looks....WEIRD....like a train
+	// track across the sea?"). A wider stretch is land: the shore runs on.
+	auto closeNarrowLand = [&](int count, auto at)
+	{
+		for (int start = 0; start < count;)
+		{
+			if (_waterAtEdge[at(start)]) { ++start; continue; }
+			int end = start;
+			while (end < count && !_waterAtEdge[at(end)]) ++end;
+			if (start > 0 && end < count && end - start <= NarrowLandMost)
+			{
+				for (int i = start; i < end; ++i) _waterAtEdge[at(i)] = 1;
+			}
+			start = end;
+		}
+	};
+	closeNarrowLand(mapSizeX, [&](int x) { return x; });
+	closeNarrowLand(mapSizeX, [&](int x) { return (mapSizeY - 1) * mapSizeX + x; });
+	closeNarrowLand(mapSizeY, [&](int y) { return y * mapSizeX; });
+	closeNarrowLand(mapSizeY, [&](int y) { return y * mapSizeX + mapSizeX - 1; });
 
 	// Of each, the most common one with a model that lies on the ground (a ghost never does).
 	auto commonest = [&](const std::map<const MapData*, int> &counts) -> const VoxelModel*

@@ -214,6 +214,9 @@ public:
 	/// walking before it was ever seen standing). walkPhase: out, the walk's phase to draw (or -1).
 	const VoxelUnitModel *modelFor(BattleUnit *unit, UnitSprite &unitSprite, const SurfaceSet *inventorySprites, SurfaceSet *floorSprites,
 		const SavedBattleGame *save, const SDL_Color *palette, int &builds, int &walkPhase);
+	/// The body a standing unit holding something takes as it aims, asked for ahead (see prepareAiming in the .cpp).
+	void prepareAiming(BattleUnit *unit, UnitSprite &unitSprite, const SurfaceSet *inventorySprites, SurfaceSet *floorSprites,
+		const SavedBattleGame *save, const SDL_Color *palette, int &builds);
 	/// The body a unit was last drawn with (for its fall, and its corpse lying where it fell), or null.
 	const VoxelUnitModel *lastBody(const BattleUnit *unit) const;
 	/// What a unit's mod makes of each palette colour of its sprite at a frame of the battle's animation (its armor's

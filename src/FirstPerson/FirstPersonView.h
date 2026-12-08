@@ -320,6 +320,7 @@ public:
 		Uint32 paletteHash;   // palette the tint table was built for
 		Uint8 fire[4];        // white-hot .. dark red
 		Uint8 blood[2];       // splatter on the screen: dark, bright
+		Uint8 runDarkest[256], runLightest[256]; // each colour's run of shades in its group that are still its colour (see bloodShaded)
 		Uint8 smoke, spark, dust, rain, snow, sand, firefly, bubble;
 		Uint8 speck;           // the white specks a rocket leaves hanging along its path
 		Uint8 glassShard[3];   // a window's shards (see spawnGlassShards): pale cyan, white, grey-blue
@@ -1641,6 +1642,19 @@ private:
 	/// Setting "Blood trails": the unit whose blood a place is, by its id (or null).
 	const BattleUnit *bloodUnit(int id);
 	const std::vector<Uint8> &bloodOf(const Armor *armor, const std::vector<const RuleItem*> &corpses);
+	Uint8 _bloodColorFlags[256] = {};  // the palette colours some blood has, and their darker shades in its run (see bloodOf, bloodShaded)
+	/// Flags a blood's colour and its run's darker shades as blood's (see _bloodColorFlags).
+	void flagBlood(Uint8 color)
+	{
+		for (int shade = color & 15; shade <= _colors.runDarkest[color]; ++shade) _bloodColorFlags[(color & 0xF0) | shade] = 1;
+	}
+	/// A blood's colour so many shades darker, no darker than the last shade of its group that is still its colour.
+	Uint8 bloodShaded(Uint8 color, int shades) const;
+	/// A blood's colour painted over a pixel: its group, as dark as it or the pixel, whichever is darker, within its run.
+	Uint8 bloodPainted(Uint8 paint, Uint8 pixel) const
+	{
+		return (Uint8)((paint & 0xF0) | std::min<int>(_colors.runDarkest[paint], std::max(paint & 15, pixel & 15)));
+	}
 	/// Throws the pieces of a body out from its middle (setting "Obliteration", see burstPieces).
 	void burstPieces(const std::vector<BodyPiece> &pieces, const float middle[3], const float away[3], int burn, bool hot, bool blast, bool flesh, int size, const std::vector<Uint8> &blood, float floor);
 	Uint32 _hitMarkTick = 0;                            // when an enemy in sight was last hit
@@ -2029,6 +2043,7 @@ private:
 	static constexpr double SmokeDepthBias = 2.0;
 	/// The see-through smoke leaves out puffs wholly behind what's drawn, by the farthest depth in each block of this many pixels square.
 	static constexpr int SmokeCullBlock = 8;
+	static constexpr int SmokeCullBands = 4; // rows of SmokeCullBlock blocks a thread takes at a time, finding their farthest depths
 	std::vector<float> _smokeCullDepth; // this frame's farthest depth in each block of the view (see cullSmokeDraws)
 	/// Leaves out of this frame's see-through smoke the puffs that can't show, and notes the rows each may reach.
 	void cullSmokeDraws();

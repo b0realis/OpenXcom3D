@@ -1884,10 +1884,10 @@ index 000000000..d8bb542a5
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..374be8fdb
+index 000000000..6e9f5ed31
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,729 @@
+@@ -0,0 +1,747 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2103,8 +2103,20 @@ index 000000000..374be8fdb
 +  # replaces it, a later mod's too.
 +  # Final Mod Pack's Chaser: a dull brown-orange, as its autopsy shows (its corpse has none of it; a player, GitHub
 +  # issue #296).
++  # The original games' aliens, in the colours their corpses and autopsies give them (a player, GitHub issue #291: "the
++  # vanilla UFO and TFTD blood things should be altered to fit corpses"): X-COM's Ethereals milk white, Mutons and the
++  # Silacoid orange, the Celatid blue; Terror from the Deep's Gillmen, Aquatoids, Xarquids, Tentaculats and Triscenes
++  # orange, Lobstermen and Calcinites cyan, Tasoths a creamy pink, Deep Ones a swamp green. A mod that carries these
++  # armours (the Final Mod Pack's Mutons) bleeds the same, unless it names its own.
 +  blood:
 +    - { armors: [STR_CHASER_STANDARD_ARMOR], color: [200, 128, 48] }
++    - { armors: [ETHEREAL_ARMOR0, ETHEREAL_ARMOR1, ETHEREAL_ARMOR2], color: [236, 234, 222] }
++    - { armors: [MUTON_ARMOR0, MUTON_ARMOR1, MUTON_ARMOR2, SILACOID_ARMOR], color: [232, 128, 24] }
++    - { armors: [CELATID_ARMOR], color: [56, 112, 232] }
++    - { armors: [GILLMAN_ARMOR0, AQUATOID_ARMOR0, XARQUID_ARMOR0, TENTACULAT_ARMOR0, TRISCENE_ARMOR0], color: [232, 128, 24] }
++    - { armors: [LOBSTERMAN_ARMOR0, LOBSTERMAN_ARMOR1, LOBSTERMAN_ARMOR2, CALCINITE_ARMOR0], color: [24, 208, 216] }
++    - { armors: [TASOTH_ARMOR0], color: [240, 172, 188] }
++    - { armors: [DEEP_ONE_ARMOR0], color: [96, 124, 44] }
 +  # Palms: a palm whose crown the map draws on three tiles of the level over its trunk, its middle over the trunk and its
 +  # fronds on the tiles south and east of it, records of one terrain data set: in 3D the crown is turned to all four sides
 +  # of the trunk (the fronds on the tiles north and west too, where those have no object) and each frond joined to it.
@@ -2341,6 +2353,12 @@ index 000000000..374be8fdb
 +    # eight it was "just smoothing it all into a potato" (tester mumble, GitHub issue #291; the owner's word, by name)
 +    - names: [BADASS_CHRYSSALID.PCK]
 +      sculpt: profiles
++    # TFTD's Tasoths (sheet TASOTHS.PCK): an arm on a gun has its elbow low, the forearm up to it, as their aiming
++    # frames draw the gun at the snout with the hand under it. Reaching from the shoulder, the arm stood straight out to
++    # the gun and down to its grip: "tsoth is trying to gangster aim his gun? (his arm comes straight forward, then down
++    # to the pistol)" (tester mumble, GitHub issue #291; by name)
++    - names: [TASOTHS.PCK]
++      arms: posed elbow
 +    # the bats (XPiratez's vampire bat, The X-Com Files' shadowbat: a script flaps their wings as they hover); any unit whose
 +    # standing sprite is animated has a body for each frame without being named (animation: none switches that off)
 +    - names: [BAT, SHADOWBAT]
@@ -37923,10 +37941,10 @@ index 000000000..0d6f35f83
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..32bcec344
+index 000000000..631eed958
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4371 @@
+@@ -0,0 +1,4386 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -41605,7 +41623,22 @@ index 000000000..32bcec344
 +	return shaded > 255u || ((shaded ^ color) & 0xF0u) != 0u ? 15u : shaded;
 +}
 +uint darkened(uint color, int shades) { return color == 0u ? color : (color & 0xF0u) | uint(min(15, int(color & 15u) + shades)); }
-+uint painted(uint color, uint paint) { return color == 0u ? color : (paint & 0xF0u) | max(paint & 15u, color & 15u); }
++// (a blood's colour over a pixel: as dark as it or the pixel, no darker than its run's darkest shade, paint >> 8 & 15 when
++// paint & 0x1000, as FirstPersonView::bloodPainted; then so many shades darker within it, as bloodShaded)
++uint painted(uint color, uint paint)
++{
++	if (color == 0u) return color;
++	uint shade = max(paint & 15u, color & 15u);
++	if ((paint & 0x1000u) != 0u) shade = min(shade, (paint >> 8) & 15u);
++	return (paint & 0xF0u) | shade;
++}
++uint stained(uint color, uint paint, int shades)
++{
++	uint over = painted(color, paint);
++	if (over == 0u || shades <= 0) return over;
++	uint darkest = (paint & 0x1000u) != 0u ? (paint >> 8) & 15u : 15u;
++	return (over & 0xF0u) | min(darkest, (over & 15u) + uint(shades));
++}
 +uint seeThrough(int level, uint over, uint under)
 +{
 +	if (level >= SeeThroughLevels) return over;
@@ -41886,12 +41919,12 @@ index 000000000..32bcec344
 +			bool stain = (flags & 2) != 0;
 +			if (pixel == ivec2(int(t2.x), int(t2.y)))
 +			{
-+				if (fromMark <= t2.w + 2.0 * t3.z + 1.0) color = stain ? darkened(painted(color, uint(head.z)), int(head.w)) : darkened(color, int(head.z));
++				if (fromMark <= t2.w + 2.0 * t3.z + 1.0) color = stain ? stained(color, uint(head.z), int(head.w)) : darkened(color, int(head.z));
 +				continue;
 +			}
 +			if (t2.w < t3.z * 0.5 || fromMark > t3.w) continue;
 +			if ((flags & 1) != 0 && fromMark > t3.w * 0.6 && dither(pixel.x, pixel.y) > 0.5) continue; // (a ragged edge)
-+			if (stain) color = darkened(painted(color, uint(head.z)), fromMark <= t3.w * 0.5 ? int(head.w) : 0);
++			if (stain) color = stained(color, uint(head.z), fromMark <= t3.w * 0.5 ? int(head.w) : 0);
 +			else color = darkened(color, fromMark <= t3.w * 0.5 ? int(head.z) : int(head.w));
 +		}
 +		else if (kind == EffectLine)
@@ -43995,10 +44028,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..8b2d416b3
+index 000000000..680f01f85
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5747 @@
+@@ -0,0 +1,5756 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -46411,6 +46444,15 @@ index 000000000..8b2d416b3
 +			_state->getPalette(), builds, walkPhase);
 +		// (its frames were gathered: is there time for another's?)
 +		if (builds == 0 && std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count() >= milliseconds) break;
++	}
++	// Then, in the time left, the bodies they take as they aim (see VoxelUnits::prepareAiming): there at their first shot.
++	for (BattleUnit *unit : *_save->getUnits())
++	{
++		if (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count() >= milliseconds) break;
++		if (!VoxelUnits::suits(unit) || unit->isOut() || !_voxelUnits->lastBody(unit)) continue;
++		int builds = 1;
++		_voxelUnits->prepareAiming(unit, unitSprite, _game->getMod()->getSurfaceSet("BIGOBS.PCK"), _game->getMod()->getSurfaceSet("FLOOROB.PCK"), _save,
++			_state->getPalette(), builds);
 +	}
 +	_bodySurface->clear();
 +}
@@ -76037,10 +76079,10 @@ index 000000000..d43f8ffe8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..ece629dc4
+index 000000000..855305d87
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2313 @@
+@@ -0,0 +1,2316 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -76270,6 +76312,9 @@ index 000000000..ece629dc4
 +	_burstHidden.clear();
 +	_lensDrops.clear();
 +	_bloodColors.clear();
++	std::fill(std::begin(_bloodColorFlags), std::end(_bloodColorFlags), (Uint8)0);
++	flagBlood(_colors.blood[0]);
++	flagBlood(_colors.blood[1]);
 +	_bloodUnits.clear();
 +	_bloodUnitsCount = 0;
 +	_decals.clear();
@@ -78356,10 +78401,10 @@ index 000000000..ece629dc4
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..45f1fa1c2
+index 000000000..c0820dddb
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2509 @@
+@@ -0,0 +1,2524 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -78682,6 +78727,7 @@ index 000000000..45f1fa1c2
 +		Uint32 paletteHash;   // palette the tint table was built for
 +		Uint8 fire[4];        // white-hot .. dark red
 +		Uint8 blood[2];       // splatter on the screen: dark, bright
++		Uint8 runDarkest[256], runLightest[256]; // each colour's run of shades in its group that are still its colour (see bloodShaded)
 +		Uint8 smoke, spark, dust, rain, snow, sand, firefly, bubble;
 +		Uint8 speck;           // the white specks a rocket leaves hanging along its path
 +		Uint8 glassShard[3];   // a window's shards (see spawnGlassShards): pale cyan, white, grey-blue
@@ -80003,6 +80049,19 @@ index 000000000..45f1fa1c2
 +	/// Setting "Blood trails": the unit whose blood a place is, by its id (or null).
 +	const BattleUnit *bloodUnit(int id);
 +	const std::vector<Uint8> &bloodOf(const Armor *armor, const std::vector<const RuleItem*> &corpses);
++	Uint8 _bloodColorFlags[256] = {};  // the palette colours some blood has, and their darker shades in its run (see bloodOf, bloodShaded)
++	/// Flags a blood's colour and its run's darker shades as blood's (see _bloodColorFlags).
++	void flagBlood(Uint8 color)
++	{
++		for (int shade = color & 15; shade <= _colors.runDarkest[color]; ++shade) _bloodColorFlags[(color & 0xF0) | shade] = 1;
++	}
++	/// A blood's colour so many shades darker, no darker than the last shade of its group that is still its colour.
++	Uint8 bloodShaded(Uint8 color, int shades) const;
++	/// A blood's colour painted over a pixel: its group, as dark as it or the pixel, whichever is darker, within its run.
++	Uint8 bloodPainted(Uint8 paint, Uint8 pixel) const
++	{
++		return (Uint8)((paint & 0xF0) | std::min<int>(_colors.runDarkest[paint], std::max(paint & 15, pixel & 15)));
++	}
 +	/// Throws the pieces of a body out from its middle (setting "Obliteration", see burstPieces).
 +	void burstPieces(const std::vector<BodyPiece> &pieces, const float middle[3], const float away[3], int burn, bool hot, bool blast, bool flesh, int size, const std::vector<Uint8> &blood, float floor);
 +	Uint32 _hitMarkTick = 0;                            // when an enemy in sight was last hit
@@ -80391,6 +80450,7 @@ index 000000000..45f1fa1c2
 +	static constexpr double SmokeDepthBias = 2.0;
 +	/// The see-through smoke leaves out puffs wholly behind what's drawn, by the farthest depth in each block of this many pixels square.
 +	static constexpr int SmokeCullBlock = 8;
++	static constexpr int SmokeCullBands = 4; // rows of SmokeCullBlock blocks a thread takes at a time, finding their farthest depths
 +	std::vector<float> _smokeCullDepth; // this frame's farthest depth in each block of the view (see cullSmokeDraws)
 +	/// Leaves out of this frame's see-through smoke the puffs that can't show, and notes the rows each may reach.
 +	void cullSmokeDraws();
@@ -80871,10 +80931,10 @@ index 000000000..45f1fa1c2
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewEffects.cpp b/src/FirstPerson/FirstPersonViewEffects.cpp
 new file mode 100644
-index 000000000..306e15513
+index 000000000..ef3b56113
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewEffects.cpp
-@@ -0,0 +1,1573 @@
+@@ -0,0 +1,1577 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -81956,15 +82016,18 @@ index 000000000..306e15513
 +	// The glow grid: one cell for every 4x4 pixels of the view.
 +	const int width = getWidth(), height = getHeight();
 +	const int cellSize = 4, gridWidth = (width + cellSize - 1) / cellSize, gridHeight = (height + cellSize - 1) / cellSize;
-+	_glowBuffer.assign(gridWidth * gridHeight, 0.0f);
-+	_glowScratch.assign(gridWidth * gridHeight, 0.0f);
-+	_glowDepth.assign(gridWidth * gridHeight, 0.0f);
-+	_glowDepthScratch.assign(gridWidth * gridHeight, 0.0f);
 +	// The glow's colour: the shining pixels' red, green and blue (weighted) and their weight, in
 +	// a grid half as fine (a cell for every 8x8 pixels).
 +	const int hueCellSize = cellSize * 2, hueWidth = (width + hueCellSize - 1) / hueCellSize, hueHeight = (height + hueCellSize - 1) / hueCellSize;
-+	_glowHue.assign(hueWidth * hueHeight * 4, 0.0f);
-+	_glowHueScratch.assign(hueWidth * hueHeight * 4, 0.0f);
++	// (All of them cleared band by band on the view's threads: at the display's size some 5 MB a frame. A band of the glow
++	// grid's rows clears the hue rows that begin in it.)
++	std::vector<float> *const grids[4] = { &_glowBuffer, &_glowScratch, &_glowDepth, &_glowDepthScratch }, *const hues[2] = { &_glowHue, &_glowHueScratch };
++	for (std::vector<float> *grid : grids) grid->resize((size_t)gridWidth * gridHeight);
++	for (std::vector<float> *hue : hues) hue->resize((size_t)hueWidth * hueHeight * 4);
++	forEachBand(gridHeight, [&](int first, int end) {
++		for (std::vector<float> *grid : grids) std::fill(grid->begin() + (size_t)first * gridWidth, grid->begin() + (size_t)end * gridWidth, 0.0f);
++		for (std::vector<float> *hue : hues) std::fill(hue->begin() + (size_t)((first + 1) / 2) * hueWidth * 4, hue->begin() + (size_t)((end + 1) / 2) * hueWidth * 4, 0.0f);
++	});
 +	const SDL_Color *palette = getPalette();
 +	// Gather: each cell holds the share of its pixels that shine (0..1; a UFO's light, marked
 +	// 3, counts three times). Nothing shining, nothing to do.
@@ -82303,7 +82366,8 @@ index 000000000..306e15513
 +		{
 +			const int charred = (particle.color & 15) + (int)std::lround(particle.burn * std::min(1.0f, particle.age / ChunkBurnSeconds));
 +			if (charred > 26) continue;
-+			baseColor = (Uint8)((particle.color & 0xF0) | std::min(15, charred));
++			baseColor = _bloodColorFlags[particle.color] ? bloodShaded(particle.color, charred - (particle.color & 15))
++				: (Uint8)((particle.color & 0xF0) | std::min(15, charred));
 +		}
 +		// Its shade (0 brightest .. 15 darkest within its colour group).
 +		const float fade = particle.age / particle.life; // how far through its life: 0 new .. 1 gone
@@ -82333,7 +82397,7 @@ index 000000000..306e15513
 +				shade += (int)((1.0f - pulse) * 5.0f);
 +			}
 +		}
-+		const Uint8 color = shadeColor(baseColor, shade);
++		const Uint8 color = _bloodColorFlags[particle.color] ? bloodShaded(baseColor, shade) : shadeColor(baseColor, shade); // (blood within its run of shades, see bloodShaded)
 +		if (particle.kind == P::STREAK)
 +		{
 +			// A streak (rain): a line from the particle back to where it was 0.03 seconds ago.
@@ -84445,7 +84509,7 @@ index 000000000..93eeb1dd5
 +}
 diff --git a/src/FirstPerson/FirstPersonViewGpuEffects.cpp b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 new file mode 100644
-index 000000000..595062669
+index 000000000..d8418382c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 @@ -0,0 +1,1070 @@
@@ -84880,7 +84944,7 @@ index 000000000..595062669
 +	}
 +	float *texels = _gpuEffects->add(FirstPersonGpu::Effects::GroundShade, left, top, right + 1, bottom + 1);
 +	texels[1] = (stretched ? 1.0f : 0.0f) + (paint ? 2.0f : 0.0f);
-+	texels[2] = paint ? (float)paint : (float)steps;
++	texels[2] = paint ? (float)(paint | 0x1000 | _colors.runDarkest[paint] << 8) : (float)steps; // (a blood's colour, its run's darkest shade: see bloodPainted)
 +	texels[3] = density;
 +	texels[8] = (float)(centre[0] - _eye[0]);
 +	texels[9] = (float)(centre[1] - _eye[1]);
@@ -84909,7 +84973,7 @@ index 000000000..595062669
 +	float *texels = _gpuEffects->add(FirstPersonGpu::Effects::Decal, left, top, right, bottom);
 +	// (a bloodstain, setting "Obliteration gore": flag 2, its colour and the shades its middle is darker by in the place of the shades)
 +	texels[1] = (reach > 1 ? 1.0f : 0.0f) + (stain ? 2.0f : 0.0f);
-+	texels[2] = stain ? (float)stain : (float)coreShades;
++	texels[2] = stain ? (float)(stain | 0x1000 | _colors.runDarkest[stain] << 8) : (float)coreShades; // (its run's darkest shade too: see bloodShaded)
 +	texels[3] = stain ? (float)coreShades : (float)edgeShades;
 +	texels[8] = (float)centreX; texels[9] = (float)centreY; texels[10] = (float)depth; texels[11] = (float)radius;
 +	texels[12] = (float)markRight; texels[13] = (float)markUp; texels[14] = (float)pixelSpan; texels[15] = (float)drawnRadius;
@@ -85521,10 +85585,10 @@ index 000000000..595062669
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..9e947af84
+index 000000000..82bcd3685
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2705 @@
+@@ -0,0 +1,2741 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -85888,6 +85952,42 @@ index 000000000..9e947af84
 +	_colors.spark = nearest(255, 240, 160);
 +	_colors.blood[0] = nearest(90, 0, 0);
 +	_colors.blood[1] = nearest(160, 12, 8);
++	// Each colour's run of shades: from it, the shades of its group on either side that are still its colour (see
++	// BloodRunHueMost): Terror from the Deep's battle palettes have the game's red in group 0, shades 9 to 13, between
++	// white, blue and black (shade 14 a bright red again, 15 black), and blood darkened by the floor's shade or by the
++	// light stood there in black and bright red (a player, GitHub issue #291: TFTD's blood on pavement "red and black").
++	// X-COM's red, its own group, runs on to its darkest.
++	for (int color = 0; color < 256; ++color)
++	{
++		const int group = color & 0xF0;
++		auto sameColour = [&](int from, int to)
++		{
++			const SDL_Color &a = palette[group | from], &b = palette[group | to];
++			if (b.r + b.g + b.b < BloodRunBlackest) return false;
++			const int brightA = std::max({ a.r, a.g, a.b }), brightB = std::max({ b.r, b.g, b.b });
++			// (each shade on is no brighter: a run darkens)
++			if (to > from ? brightB > brightA + 5 : brightB + 5 < brightA) return false;
++			auto hue = [](const SDL_Color &c, double &h, double &saturation)
++			{
++				const int most = std::max({ c.r, c.g, c.b }), least = std::min({ c.r, c.g, c.b }), range = most - least;
++				saturation = most > 0 ? (double)range / most : 0.0;
++				h = range == 0 ? 0.0 : most == c.r ? 60.0 * std::fmod((double)(c.g - c.b) / range + 6.0, 6.0)
++					: most == c.g ? 60.0 * ((double)(c.b - c.r) / range + 2.0) : 60.0 * ((double)(c.r - c.g) / range + 4.0);
++			};
++			double hueA, saturationA, hueB, saturationB;
++			hue(a, hueA, saturationA);
++			hue(b, hueB, saturationB);
++			const bool colouredA = saturationA >= 0.3 && brightA >= 31, colouredB = saturationB >= 0.3 && brightB >= 31;
++			return !(colouredA && colouredB && std::abs(std::remainder(hueA - hueB, 360.0)) > BloodRunHueMost);
++		};
++		int darkest = color & 15, lightest = color & 15;
++		while (darkest < 15 && sameColour(darkest, darkest + 1)) ++darkest;
++		while (lightest > 0 && sameColour(lightest, lightest - 1)) --lightest;
++		_colors.runDarkest[color] = (Uint8)darkest;
++		_colors.runLightest[color] = (Uint8)lightest;
++	}
++	flagBlood(_colors.blood[0]);
++	flagBlood(_colors.blood[1]);
 +	_colors.dust = nearest(200, 190, 170);
 +	_colors.rain = nearestSky(150, 170, 200);
 +	_colors.snow = nearestSky(240, 240, 250);
@@ -89584,10 +89684,10 @@ index 000000000..1608b0182
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..8b5255d04
+index 000000000..c3956a275
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,857 @@
+@@ -0,0 +1,863 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -90326,6 +90426,12 @@ index 000000000..8b5255d04
 + * @param color The palette index.
 + * @param shade How many steps darker (0 or less: unchanged).
 + */
++/// A colour's run of shades (see FirstPersonView::bloodShaded): it ends at a shade near black (its channels adding up to
++/// under BloodRunBlackest), at one brighter than the shade before, or at one of another hue, more than BloodRunHueMost
++/// degrees off (both coloured).
++const int BloodRunBlackest = 12;
++const double BloodRunHueMost = 45.0;
++
 +inline Uint8 shadeColor(Uint8 color, int shade)
 +{
 +	if (shade <= 0)
@@ -90447,10 +90553,10 @@ index 000000000..8b5255d04
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 000000000..b55e2e92f
+index 000000000..8e756f2ab
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
-@@ -0,0 +1,2891 @@
+@@ -0,0 +1,2896 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -91189,7 +91295,12 @@ index 000000000..b55e2e92f
 +		{
 +			Uint8 &pixel = *getRaw(x, y);
 +			if (!pixel) return;
-+			if (stain) pixel = (Uint8)((stain & 0xF0) | std::max(stain & 15, pixel & 15));
++			if (stain)
++			{
++				// (within the blood's run of shades: see bloodShaded)
++				pixel = bloodShaded(bloodPainted(stain, pixel), shades);
++				return;
++			}
 +			pixel = (Uint8)((pixel & 0xF0) | std::min(15, (pixel & 15) + shades));
 +		};
 +		if (_gpuRecording)
@@ -93344,10 +93455,10 @@ index 000000000..b55e2e92f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..efdd083d3
+index 000000000..e70df4e67
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,6146 @@
+@@ -0,0 +1,6175 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -95366,10 +95477,15 @@ index 000000000..efdd083d3
 +			}
 +			for (int shade = -1; shade <= 2; ++shade)
 +			{
++				// (within its run of shades: a mixed group's next shade may be another colour, see SceneColors::runDarkest)
 +				const int color = nearest + shade;
-+				if (color > 0 && color < 256 && color >> 4 == nearest >> 4) blood.push_back((Uint8)color);
++				if (color > 0 && color < 256 && color >> 4 == nearest >> 4 && (color & 15) >= _colors.runLightest[nearest] && (color & 15) <= _colors.runDarkest[nearest])
++				{
++					blood.push_back((Uint8)color);
++				}
 +			}
 +		}
++		for (const Uint8 color : blood) flagBlood(color);
 +		return blood;
 +	}
 +	SurfaceSet *floorSprites = _game->getMod()->getSurfaceSet("FLOOROB.PCK", false);
@@ -95479,7 +95595,23 @@ index 000000000..efdd083d3
 +	{
 +		blood.erase(std::remove_if(blood.begin(), blood.end(), [&](Uint8 color) { return color >> 4 != chosen; }), blood.end());
 +	}
++	for (const Uint8 color : blood) flagBlood(color);
 +	return blood;
++}
++
++/**
++ * A blood's colour so many shades darker (by the light, the distance, a stain's middle), no darker than its run of shades
++ * goes (SceneColors::runDarkest): the last shade of its group that is still its colour. A group of one colour, X-COM's red,
++ * runs to its darkest, as shadeColor has it; Terror from the Deep's red in its mixed group 0 stops at shade 13, before the
++ * group's bright red and black.
++ * @param color The blood's colour.
++ * @param shades How many shades darker.
++ * @return The colour.
++ */
++Uint8 FirstPersonView::bloodShaded(Uint8 color, int shades) const
++{
++	if (shades <= 0) return color;
++	return (Uint8)((color & 0xF0) | std::min<int>(_colors.runDarkest[color], (color & 15) + shades));
 +}
 +
 +/**
@@ -95756,7 +95888,7 @@ index 000000000..efdd083d3
 +		chunk.color = piece.color;
 +		// (a body that bleeds: some of it is meat, its blood's colours darker, and some of it drips blood as it flies, a trail
 +		// of drops each a little slower, landing behind it)
-+		if (flesh && _particles.random() < ObliterationGoreShare) chunk.color = shadeColor(bloodColor(), ObliterationGoreDarker);
++		if (flesh && _particles.random() < ObliterationGoreShare) chunk.color = bloodShaded(bloodColor(), ObliterationGoreDarker);
 +		// (charred as it flies, each piece by any part of the burn, some hardly, some all the way: see drawParticles)
 +		chunk.burn = (Uint8)std::lround(burn * _particles.random());
 +		_particles.add(chunk);
@@ -95877,7 +96009,7 @@ index 000000000..efdd083d3
 +					lens.start = now;
 +					lens.life = (Uint32)_particles.random((float)LensDropLifeLeast, (float)LensDropLifeMost);
 +					lens.rim = splashColor;
-+					lens.inner = shadeColor(splashColor, 3);
++					lens.inner = bloodShaded(splashColor, 3);
 +					_lensDrops.push_back(lens);
 +				}
 +			}
@@ -95909,7 +96041,7 @@ index 000000000..efdd083d3
 +				mist.vel[axis] = away[axis] * _particles.random(5.0f, 20.0f) + _particles.random(-8.0f, 8.0f);
 +			}
 +			mist.age = 0.0f; mist.life = _particles.random(0.5f, 1.1f); mist.gravity = -3.0f; mist.drag = 2.0f;
-+			mist.color = shadeColor(blood.empty() ? _colors.blood[1] : bloodColor(), (int)_particles.random(0.0f, 3.99f)); mist.size = (Uint8)_particles.random(6.0f, 8.99f);
++			mist.color = bloodShaded(blood.empty() ? _colors.blood[1] : bloodColor(), (int)_particles.random(0.0f, 3.99f)); mist.size = (Uint8)_particles.random(6.0f, 8.99f);
 +			mist.kind = P::LIT; mist.group = P::EFFECT;
 +			_particles.add(mist);
 +		}
@@ -97113,7 +97245,7 @@ index 000000000..efdd083d3
 +			// darkened within its colour group.
 +			if (closeness * density > dither(pixelX, pixelY) && pixelRow[pixelX])
 +			{
-+				pixelRow[pixelX] = paint ? (Uint8)((paint & 0xF0) | std::max(paint & 15, pixelRow[pixelX] & 15))
++				pixelRow[pixelX] = paint ? bloodPainted(paint, pixelRow[pixelX])
 +					: (Uint8)((pixelRow[pixelX] & 0xF0) | std::min(15, (pixelRow[pixelX] & 15) + steps));
 +			}
 +		}
@@ -98261,13 +98393,16 @@ index 000000000..efdd083d3
 +
 +/**
 + * Under water blood doesn't fall and lie on the floor: it clouds in the water (the owner: "if mission is underwater the
-+ * bleeding should be a cloud instead of on the floor as blood diffuses in water"). A battle under the sea (its depth), with the
-+ * setting "Blood in water" on (as it starts); Terror from the Deep's missions on land keep their blood on the floor.
++ * bleeding should be a cloud instead of on the floor as blood diffuses in water"). A battle under the sea (its depth), or one
++ * the 3D view shows under the sea's sky (see chooseSky: a sea floor the game keeps dry, the big mods' undersea missions;
++ * a player, GitHub issue #291: "Levels in piratez or xcf, or anywhere deamed "underwater" with bubbles and stuff, should
++ * have underwater blood effects"), with the setting "Blood in water" on (as it starts); Terror from the Deep's missions on
++ * land keep their blood on the floor.
 + * @return True for clouds.
 + */
 +bool FirstPersonView::bloodInWater() const
 +{
-+	return Options::fpsUnderwaterBlood && _save && _save->getDepth() > 0;
++	return Options::fpsUnderwaterBlood && _save && (_save->getDepth() > 0 || _sky == SkySea);
 +}
 +
 +/**
@@ -98626,17 +98761,22 @@ index 000000000..efdd083d3
 +	const int width = getWidth(), height = getHeight();
 +	const int blockColumns = (width + SmokeCullBlock - 1) / SmokeCullBlock, blockRows = (height + SmokeCullBlock - 1) / SmokeCullBlock;
 +	// The farthest depth drawn in each block (the sky's is infinite: nothing in front of it hides).
++	// (Band by band on the view's threads, a band being whole rows of blocks: no two bands touch the same block, and each
++	// block's farthest depth is found in the same order as on one thread. A thick cloud at the display's size: millions of
++	// pixels a frame, a player's lag with smoke, GitHub issue #288.)
 +	_smokeCullDepth.assign(blockColumns * blockRows, 0.0f);
-+	for (int pixelY = 0; pixelY < height; ++pixelY)
-+	{
-+		const float *depthRow = &_depthBuffer[pixelY * width];
-+		float *blockRow = &_smokeCullDepth[(pixelY / SmokeCullBlock) * blockColumns];
-+		for (int pixelX = 0; pixelX < width; ++pixelX)
++	forEachBand(height, [&](int first, int end) {
++		for (int pixelY = first; pixelY < end; ++pixelY)
 +		{
-+			float &farthest = blockRow[pixelX / SmokeCullBlock];
-+			farthest = std::max(farthest, depthRow[pixelX]);
++			const float *depthRow = &_depthBuffer[pixelY * width];
++			float *blockRow = &_smokeCullDepth[(pixelY / SmokeCullBlock) * blockColumns];
++			for (int pixelX = 0; pixelX < width; ++pixelX)
++			{
++				float &farthest = blockRow[pixelX / SmokeCullBlock];
++				farthest = std::max(farthest, depthRow[pixelX]);
++			}
 +		}
-+	}
++	}, SmokeCullBlock * SmokeCullBands);
 +	const double focalLength = focalPixels();
 +	const double level[2] = { std::cos(_yaw), std::sin(_yaw) };
 +	auto dot = [](const double a[3], const double b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
@@ -100487,10 +100627,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..5eddfcc1d
+index 000000000..0a4d89a25
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,7856 @@
+@@ -0,0 +1,7884 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -106077,7 +106217,8 @@ index 000000000..5eddfcc1d
 + *   mods' copy of it, the sea round TFTD's ships among their parts) reaches
 + *   the border, the sea goes on beyond that stretch of it, the most common water floor of the
 + *   ring (an island's shore runs on out of the map, the sea round a ship); the ground runs on
-+ *   past the rest. A ring of water alone (round a ship) is the ground too. The sea's colours
++ *   past the rest, but for a stretch at most NarrowLandMost tiles wide between water on both sides (a pier, a dock
++ *   reaching the edge), which has the sea beyond it too. A ring of water alone (round a ship) is the ground too. The sea's colours
 + *   for its waves (see waterColor) come from that floor's top, or with no water at the edge
 + *   from the commonest water floor on the map.
 + * In space (a station, a ship: see chooseSky) none of it: only space lies past the map's edge,
@@ -106086,6 +106227,10 @@ index 000000000..5eddfcc1d
 + * _waterModel, _waterAtEdge, _waterColors and _groundChosen; then finds the walls' paints (see
 + * findWallPaints), which go by the levels under rock.
 + */
++/// The widest stretch of the map's border, in tiles, that isn't water between water on both sides and has the sea beyond
++/// it all the same (a pier, a dock: see chooseGround).
++const int NarrowLandMost = 4;
++
 +void FirstPersonView::chooseGround()
 +{
 +	_groundChosen = true;
@@ -106220,6 +106365,29 @@ index 000000000..5eddfcc1d
 +			_waterAtEdge[tile->getPosition().y * mapSizeX + tile->getPosition().x] = water;
 +		}
 +	});
++
++	// A narrow stretch of the border that isn't water, between water on both sides of it along the border (a pier or a
++	// dock reaching the edge: TFTD's ports), has the sea beyond it too: the ground ran on beyond it to the horizon as a
++	// strip across the sea (a player, GitHub issue #291: "Docks extension into the ether looks....WEIRD....like a train
++	// track across the sea?"). A wider stretch is land: the shore runs on.
++	auto closeNarrowLand = [&](int count, auto at)
++	{
++		for (int start = 0; start < count;)
++		{
++			if (_waterAtEdge[at(start)]) { ++start; continue; }
++			int end = start;
++			while (end < count && !_waterAtEdge[at(end)]) ++end;
++			if (start > 0 && end < count && end - start <= NarrowLandMost)
++			{
++				for (int i = start; i < end; ++i) _waterAtEdge[at(i)] = 1;
++			}
++			start = end;
++		}
++	};
++	closeNarrowLand(mapSizeX, [&](int x) { return x; });
++	closeNarrowLand(mapSizeX, [&](int x) { return (mapSizeY - 1) * mapSizeX + x; });
++	closeNarrowLand(mapSizeY, [&](int y) { return y * mapSizeX; });
++	closeNarrowLand(mapSizeY, [&](int y) { return y * mapSizeX + mapSizeX - 1; });
 +
 +	// Of each, the most common one with a model that lies on the ground (a ghost never does).
 +	auto commonest = [&](const std::map<const MapData*, int> &counts) -> const VoxelModel*
@@ -119211,10 +119379,10 @@ index 000000000..2b8e58cc7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.cpp b/src/FirstPerson/FirstPersonVoxelUnits.cpp
 new file mode 100644
-index 000000000..91b261527
+index 000000000..f9256f7a9
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.cpp
-@@ -0,0 +1,1541 @@
+@@ -0,0 +1,1578 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -120265,6 +120433,43 @@ index 000000000..91b261527
 +}
 +
 +/**
++ * The body a standing unit holding something takes as it aims (its arms up on what it holds), asked for ahead, as its body
++ * for how it stands is (see FirstPersonMode::makeVoxelBodies): made at its first shot, it wasn't there as the shot went,
++ * and the unit fired in the body it stood in, the aim showing a moment after (a player, GitHub issue #291: "shooting
++ * animation for voxel of pointing gun forward seems delayed, past when the shot actually occurs, unlike sprites"). The
++ * unit is put in its aim for the time its frames are drawn and stands again; the body it is drawn and hit with stays.
++ * Nothing for a unit drawn the same aiming or not (see aimingShows), or one with its aiming body asked for already.
++ * @param unit The unit.
++ * @param unitSprite, inventorySprites, floorSprites, save, palette, builds As for modelFor.
++ */
++void VoxelUnits::prepareAiming(BattleUnit *unit, UnitSprite &unitSprite, const SurfaceSet *inventorySprites, SurfaceSet *floorSprites,
++	const SavedBattleGame *save, const SDL_Color *palette, int &builds)
++{
++	if (builds <= 0 || unit->getStatus() != STATUS_STANDING || !aimingShows(unit->getArmor()->getDrawingRoutine())
++		|| (!unit->getRightHandWeapon() && !unit->getLeftHandWeapon()))
++	{
++		return;
++	}
++	unit->aim(true);
++	const Key key = keyFor(unit, false);
++	if (!_models.count(key) && !_waiting.count(key))
++	{
++		// (as it is drawn now: modelFor remembers the body it gives, and the unit is drawn and hit with the one it stands in)
++		auto lastBody = _lastBodies.find(unit->getId());
++		const std::shared_ptr<VoxelUnitModel> keptBody = lastBody != _lastBodies.end() ? lastBody->second : nullptr;
++		auto lastFacing = _lastFacings.find(unit->getId());
++		const int keptFacing = lastFacing != _lastFacings.end() ? lastFacing->second : -1;
++		int walkPhase;
++		modelFor(unit, unitSprite, inventorySprites, floorSprites, save, palette, builds, walkPhase);
++		if (keptBody) _lastBodies[unit->getId()] = keptBody;
++		else _lastBodies.erase(unit->getId());
++		if (keptFacing >= 0) _lastFacings[unit->getId()] = keptFacing;
++		else _lastFacings.erase(unit->getId());
++	}
++	unit->aim(false);
++}
++
++/**
 + * The way a unit faced when it was last drawn as a body, up (see lastBody).
 + * @param unit The unit.
 + * @return The direction (0-7); its own now if it was never drawn as one.
@@ -120758,10 +120963,10 @@ index 000000000..91b261527
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.h b/src/FirstPerson/FirstPersonVoxelUnits.h
 new file mode 100644
-index 000000000..2d418dc9d
+index 000000000..11fd22f41
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.h
-@@ -0,0 +1,286 @@
+@@ -0,0 +1,289 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -120978,6 +121183,9 @@ index 000000000..2d418dc9d
 +	/// walking before it was ever seen standing). walkPhase: out, the walk's phase to draw (or -1).
 +	const VoxelUnitModel *modelFor(BattleUnit *unit, UnitSprite &unitSprite, const SurfaceSet *inventorySprites, SurfaceSet *floorSprites,
 +		const SavedBattleGame *save, const SDL_Color *palette, int &builds, int &walkPhase);
++	/// The body a standing unit holding something takes as it aims, asked for ahead (see prepareAiming in the .cpp).
++	void prepareAiming(BattleUnit *unit, UnitSprite &unitSprite, const SurfaceSet *inventorySprites, SurfaceSet *floorSprites,
++		const SavedBattleGame *save, const SDL_Color *palette, int &builds);
 +	/// The body a unit was last drawn with (for its fall, and its corpse lying where it fell), or null.
 +	const VoxelUnitModel *lastBody(const BattleUnit *unit) const;
 +	/// What a unit's mod makes of each palette colour of its sprite at a frame of the battle's animation (its armor's

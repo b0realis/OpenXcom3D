@@ -361,6 +361,42 @@ void FirstPersonView::updateColors()
 	_colors.spark = nearest(255, 240, 160);
 	_colors.blood[0] = nearest(90, 0, 0);
 	_colors.blood[1] = nearest(160, 12, 8);
+	// Each colour's run of shades: from it, the shades of its group on either side that are still its colour (see
+	// BloodRunHueMost): Terror from the Deep's battle palettes have the game's red in group 0, shades 9 to 13, between
+	// white, blue and black (shade 14 a bright red again, 15 black), and blood darkened by the floor's shade or by the
+	// light stood there in black and bright red (a player, GitHub issue #291: TFTD's blood on pavement "red and black").
+	// X-COM's red, its own group, runs on to its darkest.
+	for (int color = 0; color < 256; ++color)
+	{
+		const int group = color & 0xF0;
+		auto sameColour = [&](int from, int to)
+		{
+			const SDL_Color &a = palette[group | from], &b = palette[group | to];
+			if (b.r + b.g + b.b < BloodRunBlackest) return false;
+			const int brightA = std::max({ a.r, a.g, a.b }), brightB = std::max({ b.r, b.g, b.b });
+			// (each shade on is no brighter: a run darkens)
+			if (to > from ? brightB > brightA + 5 : brightB + 5 < brightA) return false;
+			auto hue = [](const SDL_Color &c, double &h, double &saturation)
+			{
+				const int most = std::max({ c.r, c.g, c.b }), least = std::min({ c.r, c.g, c.b }), range = most - least;
+				saturation = most > 0 ? (double)range / most : 0.0;
+				h = range == 0 ? 0.0 : most == c.r ? 60.0 * std::fmod((double)(c.g - c.b) / range + 6.0, 6.0)
+					: most == c.g ? 60.0 * ((double)(c.b - c.r) / range + 2.0) : 60.0 * ((double)(c.r - c.g) / range + 4.0);
+			};
+			double hueA, saturationA, hueB, saturationB;
+			hue(a, hueA, saturationA);
+			hue(b, hueB, saturationB);
+			const bool colouredA = saturationA >= 0.3 && brightA >= 31, colouredB = saturationB >= 0.3 && brightB >= 31;
+			return !(colouredA && colouredB && std::abs(std::remainder(hueA - hueB, 360.0)) > BloodRunHueMost);
+		};
+		int darkest = color & 15, lightest = color & 15;
+		while (darkest < 15 && sameColour(darkest, darkest + 1)) ++darkest;
+		while (lightest > 0 && sameColour(lightest, lightest - 1)) --lightest;
+		_colors.runDarkest[color] = (Uint8)darkest;
+		_colors.runLightest[color] = (Uint8)lightest;
+	}
+	flagBlood(_colors.blood[0]);
+	flagBlood(_colors.blood[1]);
 	_colors.dust = nearest(200, 190, 170);
 	_colors.rain = nearestSky(150, 170, 200);
 	_colors.snow = nearestSky(240, 240, 250);

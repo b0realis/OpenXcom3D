@@ -1048,6 +1048,43 @@ const VoxelUnitModel *VoxelUnits::remember(const BattleUnit *unit, const std::sh
 }
 
 /**
+ * The body a standing unit holding something takes as it aims (its arms up on what it holds), asked for ahead, as its body
+ * for how it stands is (see FirstPersonMode::makeVoxelBodies): made at its first shot, it wasn't there as the shot went,
+ * and the unit fired in the body it stood in, the aim showing a moment after (a player, GitHub issue #291: "shooting
+ * animation for voxel of pointing gun forward seems delayed, past when the shot actually occurs, unlike sprites"). The
+ * unit is put in its aim for the time its frames are drawn and stands again; the body it is drawn and hit with stays.
+ * Nothing for a unit drawn the same aiming or not (see aimingShows), or one with its aiming body asked for already.
+ * @param unit The unit.
+ * @param unitSprite, inventorySprites, floorSprites, save, palette, builds As for modelFor.
+ */
+void VoxelUnits::prepareAiming(BattleUnit *unit, UnitSprite &unitSprite, const SurfaceSet *inventorySprites, SurfaceSet *floorSprites,
+	const SavedBattleGame *save, const SDL_Color *palette, int &builds)
+{
+	if (builds <= 0 || unit->getStatus() != STATUS_STANDING || !aimingShows(unit->getArmor()->getDrawingRoutine())
+		|| (!unit->getRightHandWeapon() && !unit->getLeftHandWeapon()))
+	{
+		return;
+	}
+	unit->aim(true);
+	const Key key = keyFor(unit, false);
+	if (!_models.count(key) && !_waiting.count(key))
+	{
+		// (as it is drawn now: modelFor remembers the body it gives, and the unit is drawn and hit with the one it stands in)
+		auto lastBody = _lastBodies.find(unit->getId());
+		const std::shared_ptr<VoxelUnitModel> keptBody = lastBody != _lastBodies.end() ? lastBody->second : nullptr;
+		auto lastFacing = _lastFacings.find(unit->getId());
+		const int keptFacing = lastFacing != _lastFacings.end() ? lastFacing->second : -1;
+		int walkPhase;
+		modelFor(unit, unitSprite, inventorySprites, floorSprites, save, palette, builds, walkPhase);
+		if (keptBody) _lastBodies[unit->getId()] = keptBody;
+		else _lastBodies.erase(unit->getId());
+		if (keptFacing >= 0) _lastFacings[unit->getId()] = keptFacing;
+		else _lastFacings.erase(unit->getId());
+	}
+	unit->aim(false);
+}
+
+/**
  * The way a unit faced when it was last drawn as a body, up (see lastBody).
  * @param unit The unit.
  * @return The direction (0-7); its own now if it was never drawn as one.

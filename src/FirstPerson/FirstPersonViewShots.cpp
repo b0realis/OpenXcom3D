@@ -736,7 +736,12 @@ void FirstPersonView::drawDecals()
 		{
 			Uint8 &pixel = *getRaw(x, y);
 			if (!pixel) return;
-			if (stain) pixel = (Uint8)((stain & 0xF0) | std::max(stain & 15, pixel & 15));
+			if (stain)
+			{
+				// (within the blood's run of shades: see bloodShaded)
+				pixel = bloodShaded(bloodPainted(stain, pixel), shades);
+				return;
+			}
 			pixel = (Uint8)((pixel & 0xF0) | std::min(15, (pixel & 15) + shades));
 		};
 		if (_gpuRecording)

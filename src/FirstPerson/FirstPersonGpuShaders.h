@@ -3676,7 +3676,22 @@ uint shadeColor(uint color, int shade)
 	return shaded > 255u || ((shaded ^ color) & 0xF0u) != 0u ? 15u : shaded;
 }
 uint darkened(uint color, int shades) { return color == 0u ? color : (color & 0xF0u) | uint(min(15, int(color & 15u) + shades)); }
-uint painted(uint color, uint paint) { return color == 0u ? color : (paint & 0xF0u) | max(paint & 15u, color & 15u); }
+// (a blood's colour over a pixel: as dark as it or the pixel, no darker than its run's darkest shade, paint >> 8 & 15 when
+// paint & 0x1000, as FirstPersonView::bloodPainted; then so many shades darker within it, as bloodShaded)
+uint painted(uint color, uint paint)
+{
+	if (color == 0u) return color;
+	uint shade = max(paint & 15u, color & 15u);
+	if ((paint & 0x1000u) != 0u) shade = min(shade, (paint >> 8) & 15u);
+	return (paint & 0xF0u) | shade;
+}
+uint stained(uint color, uint paint, int shades)
+{
+	uint over = painted(color, paint);
+	if (over == 0u || shades <= 0) return over;
+	uint darkest = (paint & 0x1000u) != 0u ? (paint >> 8) & 15u : 15u;
+	return (over & 0xF0u) | min(darkest, (over & 15u) + uint(shades));
+}
 uint seeThrough(int level, uint over, uint under)
 {
 	if (level >= SeeThroughLevels) return over;
@@ -3957,12 +3972,12 @@ void main()
 			bool stain = (flags & 2) != 0;
 			if (pixel == ivec2(int(t2.x), int(t2.y)))
 			{
-				if (fromMark <= t2.w + 2.0 * t3.z + 1.0) color = stain ? darkened(painted(color, uint(head.z)), int(head.w)) : darkened(color, int(head.z));
+				if (fromMark <= t2.w + 2.0 * t3.z + 1.0) color = stain ? stained(color, uint(head.z), int(head.w)) : darkened(color, int(head.z));
 				continue;
 			}
 			if (t2.w < t3.z * 0.5 || fromMark > t3.w) continue;
 			if ((flags & 1) != 0 && fromMark > t3.w * 0.6 && dither(pixel.x, pixel.y) > 0.5) continue; // (a ragged edge)
-			if (stain) color = darkened(painted(color, uint(head.z)), fromMark <= t3.w * 0.5 ? int(head.w) : 0);
+			if (stain) color = stained(color, uint(head.z), fromMark <= t3.w * 0.5 ? int(head.w) : 0);
 			else color = darkened(color, fromMark <= t3.w * 0.5 ? int(head.z) : int(head.w));
 		}
 		else if (kind == EffectLine)

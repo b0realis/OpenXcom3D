@@ -213,8 +213,20 @@ firstPerson:
   # replaces it, a later mod's too.
   # Final Mod Pack's Chaser: a dull brown-orange, as its autopsy shows (its corpse has none of it; a player, GitHub
   # issue #296).
+  # The original games' aliens, in the colours their corpses and autopsies give them (a player, GitHub issue #291: "the
+  # vanilla UFO and TFTD blood things should be altered to fit corpses"): X-COM's Ethereals milk white, Mutons and the
+  # Silacoid orange, the Celatid blue; Terror from the Deep's Gillmen, Aquatoids, Xarquids, Tentaculats and Triscenes
+  # orange, Lobstermen and Calcinites cyan, Tasoths a creamy pink, Deep Ones a swamp green. A mod that carries these
+  # armours (the Final Mod Pack's Mutons) bleeds the same, unless it names its own.
   blood:
     - { armors: [STR_CHASER_STANDARD_ARMOR], color: [200, 128, 48] }
+    - { armors: [ETHEREAL_ARMOR0, ETHEREAL_ARMOR1, ETHEREAL_ARMOR2], color: [236, 234, 222] }
+    - { armors: [MUTON_ARMOR0, MUTON_ARMOR1, MUTON_ARMOR2, SILACOID_ARMOR], color: [232, 128, 24] }
+    - { armors: [CELATID_ARMOR], color: [56, 112, 232] }
+    - { armors: [GILLMAN_ARMOR0, AQUATOID_ARMOR0, XARQUID_ARMOR0, TENTACULAT_ARMOR0, TRISCENE_ARMOR0], color: [232, 128, 24] }
+    - { armors: [LOBSTERMAN_ARMOR0, LOBSTERMAN_ARMOR1, LOBSTERMAN_ARMOR2, CALCINITE_ARMOR0], color: [24, 208, 216] }
+    - { armors: [TASOTH_ARMOR0], color: [240, 172, 188] }
+    - { armors: [DEEP_ONE_ARMOR0], color: [96, 124, 44] }
   # Palms: a palm whose crown the map draws on three tiles of the level over its trunk, its middle over the trunk and its
   # fronds on the tiles south and east of it, records of one terrain data set: in 3D the crown is turned to all four sides
   # of the trunk (the fronds on the tiles north and west too, where those have no object) and each frond joined to it.
@@ -451,6 +463,12 @@ firstPerson:
     # eight it was "just smoothing it all into a potato" (tester mumble, GitHub issue #291; the owner's word, by name)
     - names: [BADASS_CHRYSSALID.PCK]
       sculpt: profiles
+    # TFTD's Tasoths (sheet TASOTHS.PCK): an arm on a gun has its elbow low, the forearm up to it, as their aiming
+    # frames draw the gun at the snout with the hand under it. Reaching from the shoulder, the arm stood straight out to
+    # the gun and down to its grip: "tsoth is trying to gangster aim his gun? (his arm comes straight forward, then down
+    # to the pistol)" (tester mumble, GitHub issue #291; by name)
+    - names: [TASOTHS.PCK]
+      arms: posed elbow
     # the bats (XPiratez's vampire bat, The X-Com Files' shadowbat: a script flaps their wings as they hover); any unit whose
     # standing sprite is animated has a body for each frame without being named (animation: none switches that off)
     - names: [BAT, SHADOWBAT]
