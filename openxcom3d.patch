@@ -32059,10 +32059,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..09301e23d
+index 000000000..dc8245083
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,5045 @@
+@@ -0,0 +1,5062 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -33024,6 +33024,7 @@ index 000000000..09301e23d
 +	};
 +	bool setMirrorFlags(int width, int height);
 +	bool mirrorGoesBroken = false; // this card won't draw the marks' picture, or build the two goes' programs: "Reflections" in one go
++	bool mirrorsInOneGo() const; // "Reflections" drawn in one go from the start on this card (see castRays): prebuild builds that program
 +	void freeTargets(Targets &sized);
 +	bool keepTargets = false; // setTargets leaves the pictures it has, however many
 +	std::map<std::array<int, 3>, Targets> targets; // by width, height, and which of a frame's pictures (0 the frame's own, 1.. one for each of several rays a pixel)
@@ -33503,6 +33504,18 @@ index 000000000..09301e23d
 +	// (3DIso's kept shading, the last frame's: on the next unit, which no other picture shares with the rays)
 +	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uIsoKept"), BufferCount + 5);
 +	return true;
++}
++
++/**
++ * Whether "Reflections" are drawn in one go on this card from the first frame (see castRays): on Mesa's driver for AMD's
++ * cards, radeonsi, the Steam Deck's, where in two goes a paddy's mirror went out a second or two after the 3D view opened,
++ * and in one go it stays (a player, GitHub issue #261, who tried both). (OPENXCOM3D_GPU_ONE_GO_MIRRORS: in one go on any
++ * card, as it was; for comparing the two.)
++ */
++bool FirstPersonGpu::State::mirrorsInOneGo() const
++{
++	static const bool asked = getenv("OPENXCOM3D_GPU_ONE_GO_MIRRORS") != nullptr;
++	return asked || context.name().find("radeonsi") != std::string::npos;
 +}
 +
 +/**
@@ -34410,17 +34423,16 @@ index 000000000..09301e23d
 +	// Setting "Reflections" in two goes, where a pixel has one ray and the picture isn't thinned for a headset: the program
 +	// with the mirrors' rays in it is slow for every pixel, mirror or none (see MIRROR_FLAGS in the shader), so every pixel
 +	// is drawn by the program without them, and the few that want a mirror again by the one with them.
-+	// (OPENXCOM3D_GPU_ONE_GO_MIRRORS: in one go, as it was; for comparing the two.)
-+	static const bool oneGoMirrors = getenv("OPENXCOM3D_GPU_ONE_GO_MIRRORS") != nullptr;
-+	// (Mesa's driver for AMD's cards, radeonsi, the Steam Deck's: in two goes a paddy's mirror went out a second or two
-+	// after the 3D view opened, and in one go it stays (a player, GitHub issue #261, who tried both). Its frames are drawn
-+	// in one go.)
-+	if (!mirrorGoesBroken && frame.reflections && context.name().find("radeonsi") != std::string::npos)
++	// (Mesa's driver for AMD's cards, radeonsi, the Steam Deck's: in one go, see mirrorsInOneGo.)
++	if (!mirrorGoesBroken && frame.reflections && mirrorsInOneGo())
 +	{
 +		mirrorGoesBroken = true;
-+		Log(LOG_INFO) << "OpenXcom3D GPU: Mesa's AMD driver (radeonsi): \"Reflections\" in one go";
++		if (context.name().find("radeonsi") != std::string::npos)
++		{
++			Log(LOG_INFO) << "OpenXcom3D GPU: Mesa's AMD driver (radeonsi): \"Reflections\" in one go";
++		}
 +	}
-+	bool mirrorGoes = frame.reflections && frame.palette && !resultsKind && !foveaNow && !oneGoMirrors && !mirrorGoesBroken
++	bool mirrorGoes = frame.reflections && frame.palette && !resultsKind && !foveaNow && !mirrorGoesBroken
 +		&& !(resolveProgram && frame.samples >= 2);
 +	Program *mirrorProgram = mirrorGoes ? programFor(frame, false, false, 2) : nullptr;
 +	program = programFor(frame, resultsKind, false, mirrorGoes ? 1 : 0);
@@ -36486,13 +36498,18 @@ index 000000000..09301e23d
 +			wanted.colorLightCount = mask & 1;
 +			wanted.reflections = (mask & 2) != 0;
 +			wanted.lightShafts = (mask & 8) != 0;
-+			// ("Reflections": the two programs of its two goes; the one of a single go only for several rays a pixel.)
-+			if (mask & 2)
++			// ("Reflections": the two programs of its two goes; the one of a single go only for several rays a pixel, and for
++			// every frame on a card that draws them in one go: the Steam Deck built the two goes' programs here, which it never
++			// uses, and then the one go's when the first frames were drawn, a minute each time the game was new to its driver:
++			// a tester, GitHub issue #291, "strange, excessive boot lag".)
++			const bool oneGo = state.mirrorsInOneGo();
++			if ((mask & 2) && !oneGo)
 +			{
 +				build(wanted, false, false, 1);
 +				build(wanted, false, false, 2);
 +			}
-+			if ((mask || (extras & (16 | 128))) && (!(mask & 2) || (extras & 4))) build(wanted, false);
++			if ((mask || (extras & (16 | 128))) && (!(mask & 2) || oneGo || (extras & 4))) build(wanted, false);
++			if ((mask & 2) && oneGo) progressMade(RaysWeight * ((extras & 4) ? 2 : 1)); // (counted by beginProgress, which doesn't know the card)
 +			if (extras & 4) build(wanted, false, true);
 +		}
 +		// (3DIso's, research: its program, a big one (9 s to build here with no cache, the game standing still at its first
@@ -78116,10 +78133,10 @@ index 000000000..7337152c8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..5ed2ffdd3
+index 000000000..a360c548e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2481 @@
+@@ -0,0 +1,2482 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -80561,6 +80578,7 @@ index 000000000..5ed2ffdd3
 +	Uint32 _ufoPaletteHash = 0;          // the palette the UFOs' light colours were picked for
 +	std::set<std::string> _ufoDataSets;     // the map data sets UFOs are built from (less the ones nearly every terrain uses)
 +	std::set<std::string> _ufoOnlyDataSets; // of those, the ones no ordinary terrain uses (a UFO's hull)
++	std::set<std::string> _hullUfoDataSets; // the sets of the UFOs with a hull of their own, a set no ordinary terrain uses (the metal, see findUfos)
 +	std::set<std::string> _craftDataSets;   // the map data sets X-COM's craft are built from (less those, and the ones nearly every terrain uses)
 +	/// Lists the map data sets UFOs are built from (_ufoDataSets, _ufoOnlyDataSets).
 +	void collectUfoDataSets();
@@ -93002,10 +93020,10 @@ index 000000000..1e916586e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..d8182eedd
+index 000000000..efd59df82
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,6008 @@
+@@ -0,0 +1,6011 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -94706,10 +94724,12 @@ index 000000000..d8182eedd
 +const float BloodCloudBurstLifeLeast = 7.0f, BloodCloudBurstLifeMost = 11.0f, BloodCloudHitLifeLeast = 4.0f, BloodCloudHitLifeMost = 7.0f;
 +/// On land a body bursting (setting "Obliteration") puffs out BloodSplashPuffs a tile of the same clouds where it stood, flung
 +/// out and slowed at once, gone within BloodSplashLifeLeast to BloodSplashLifeMost seconds (see burstPieces).
-+/// They are in the blood's middle colour BloodSplashBrighter as bright.
++/// They are in the blood's middle colour BloodSplashBrighter as bright, or brighter, till its brightest channel is
++/// BloodSplashLeastTop: a dark blood's cloud read grey against the ground and the sky (a tester, GitHub issue #291, of Final
++/// Mod Pack's sectoids, whose blood is a dark green: "Blood cloud APPEARS to be grey").
 +const int BloodSplashPuffs = 14;
 +const float BloodSplashLifeLeast = 0.6f, BloodSplashLifeMost = 1.0f;
-+const double BloodSplashBrighter = 1.7;
++const double BloodSplashBrighter = 1.7, BloodSplashLeastTop = 160.0;
 +
 +/**
 + * Watches the units for hits and kills, once a frame, by their health, their stun and whether
@@ -95405,8 +95425,9 @@ index 000000000..d8182eedd
 +		Uint8 splashColor = blood.empty() ? _colors.blood[1] : blood[blood.size() / 2];
 +		if (const SDL_Color *palette = getPalette(); palette && !_nearestRgb.empty())
 +		{
-+			auto fiveBits = [](int channel) { return std::clamp((int)std::lround(channel * BloodSplashBrighter * 31.0 / 255.0), 0, 31); };
 +			const SDL_Color &from = palette[splashColor];
++			const double brighter = std::max(BloodSplashBrighter, BloodSplashLeastTop / std::max({ 1, (int)from.r, (int)from.g, (int)from.b }));
++			auto fiveBits = [brighter](int channel) { return std::clamp((int)std::lround(channel * brighter * 31.0 / 255.0), 0, 31); };
 +			splashColor = _nearestRgb[(fiveBits(from.r) << 10) | (fiveBits(from.g) << 5) | fiveBits(from.b)];
 +		}
 +		for (int puff = 0; puff < BloodSplashPuffs * tiles; ++puff)
@@ -107631,10 +107652,10 @@ index 000000000..72fc8df8b
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewUfo.cpp b/src/FirstPerson/FirstPersonViewUfo.cpp
 new file mode 100644
-index 000000000..35c5f2d97
+index 000000000..77a68ebaf
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewUfo.cpp
-@@ -0,0 +1,1668 @@
+@@ -0,0 +1,1701 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -107833,6 +107854,7 @@ index 000000000..35c5f2d97
 +{
 +	_ufoDataSets.clear();
 +	_ufoOnlyDataSets.clear();
++	_hullUfoDataSets.clear();
 +	_craftDataSets.clear();
 +	const Mod *mod = _save ? _save->getMod() : nullptr;
 +	if (!mod)
@@ -107845,25 +107867,33 @@ index 000000000..35c5f2d97
 +		if (!terrain) return;
 +		for (const MapDataSet *dataSet : *terrain->getMapDataSets()) into.insert(dataSet->getName());
 +	};
-+	for (const auto &type : mod->getUfosList())
-+	{
-+		const RuleUfo *ufo = mod->getUfo(type);
-+		if (ufo->getStats().damageMax > UfoSiteDamageMax)
-+		{
-+			collect(ufo->getBattlescapeTerrainData(), _ufoDataSets);
-+		}
-+	}
-+	for (const auto &type : mod->getCraftsList())
-+	{
-+		const RuleCraft *craft = mod->getCraft(type);
-+		if (craft) collect(craft->getBattlescapeTerrainData(), _craftDataSets);
-+	}
 +	const int terrainCount = (int)mod->getTerrainList().size();
 +	for (const auto &type : mod->getTerrainList())
 +	{
 +		std::set<std::string> terrainSets;
 +		collect(mod->getTerrain(type), terrainSets);
 +		for (const auto &setName : terrainSets) terrainsUsing[setName]++;
++	}
++	for (const auto &type : mod->getUfosList())
++	{
++		const RuleUfo *ufo = mod->getUfo(type);
++		if (ufo->getStats().damageMax <= UfoSiteDamageMax)
++		{
++			continue;
++		}
++		std::set<std::string> ufoSets;
++		collect(ufo->getBattlescapeTerrainData(), ufoSets);
++		_ufoDataSets.insert(ufoSets.begin(), ufoSets.end());
++		// (and the sets of the UFOs with a hull of their own, a set no ordinary terrain uses: the metal, see findUfos)
++		if (std::any_of(ufoSets.begin(), ufoSets.end(), [&](const std::string &setName) { return !terrainsUsing.count(setName); }))
++		{
++			_hullUfoDataSets.insert(ufoSets.begin(), ufoSets.end());
++		}
++	}
++	for (const auto &type : mod->getCraftsList())
++	{
++		const RuleCraft *craft = mod->getCraft(type);
++		if (craft) collect(craft->getBattlescapeTerrainData(), _craftDataSets);
 +	}
 +	for (auto setName = _ufoDataSets.begin(); setName != _ufoDataSets.end();)
 +	{
@@ -108324,6 +108354,30 @@ index 000000000..35c5f2d97
 +	// gain metal shiny effect on ground?").
 +	const int mapSizeX = _save->getMapSizeX(), mapSizeY = _save->getMapSizeY(), mapSizeZ = _save->getMapSizeZ(),
 +		tileCount = mapSizeX * mapSizeY * mapSizeZ;
++	// The metal of setting "Metallic surfaces" is on the parts of the UFOs this map has; not on the parts of an ordinary
++	// terrain it is built from that no UFO on it has, and no UFO with a hull of its own: a mod's mission site with a UFO's
++	// rules counts among its UFOs, and the terrain's sets it is built from with it (Final Mod Pack's keep: the farm's
++	// and the barn's; a tester, GitHub issue #291: on a farm with a crashed UFO, "MANY areas of that map falsely get shiny
++	// metal effect", the mud outside and in the barn, the barn's doors). (Which terrain or UFO each block of the map
++	// came from is in the battle's save; one without it, all as before.)
++	std::set<std::string> notMetal;
++	{
++		std::set<std::string> placedUfoSets, placedTerrainSets;
++		auto collect = [](RuleTerrain *terrain, std::set<std::string> &into) {
++			if (terrain) for (const MapDataSet *dataSet : *terrain->getMapDataSets()) into.insert(dataSet->getName());
++		};
++		for (const auto &column : _save->getFlattenedMapTerrainNames())
++			for (const std::string &name : column)
++			{
++				if (name.empty()) continue;
++				if (RuleUfo *ufo = mod->getUfo(name, false)) collect(ufo->getBattlescapeTerrainData(), placedUfoSets);
++				else collect(mod->getTerrain(name, false), placedTerrainSets);
++			}
++		for (const std::string &setName : placedTerrainSets)
++		{
++			if (!placedUfoSets.count(setName) && !_hullUfoDataSets.count(setName)) notMetal.insert(setName);
++		}
++	}
 +	std::vector<char> isUfoTile(tileCount, 0);
 +	_ufoPartsOfTile.assign(tileCount, 0);
 +	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
@@ -108334,7 +108388,7 @@ index 000000000..35c5f2d97
 +			const MapData *mapData = tile->getMapData((TilePart)part);
 +			if (!mapData || !mapData->getDataset() || !ufoSets.count(mapData->getDataset()->getName())) continue;
 +			isUfoTile[tileIndex] = std::max<char>(isUfoTile[tileIndex], exclusiveSets.count(mapData->getDataset()->getName()) ? 2 : 1);
-+			_ufoPartsOfTile[tileIndex] |= (Uint8)(1 << part);
++			if (!notMetal.count(mapData->getDataset()->getName())) _ufoPartsOfTile[tileIndex] |= (Uint8)(1 << part);
 +		}
 +	}
 +

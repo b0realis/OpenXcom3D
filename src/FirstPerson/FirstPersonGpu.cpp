@@ -959,6 +959,7 @@ struct FirstPersonGpu::State
 	};
 	bool setMirrorFlags(int width, int height);
 	bool mirrorGoesBroken = false; // this card won't draw the marks' picture, or build the two goes' programs: "Reflections" in one go
+	bool mirrorsInOneGo() const; // "Reflections" drawn in one go from the start on this card (see castRays): prebuild builds that program
 	void freeTargets(Targets &sized);
 	bool keepTargets = false; // setTargets leaves the pictures it has, however many
 	std::map<std::array<int, 3>, Targets> targets; // by width, height, and which of a frame's pictures (0 the frame's own, 1.. one for each of several rays a pixel)
@@ -1438,6 +1439,18 @@ bool FirstPersonGpu::State::build(Program &built, bool results, int extras)
 	// (3DIso's kept shading, the last frame's: on the next unit, which no other picture shares with the rays)
 	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uIsoKept"), BufferCount + 5);
 	return true;
+}
+
+/**
+ * Whether "Reflections" are drawn in one go on this card from the first frame (see castRays): on Mesa's driver for AMD's
+ * cards, radeonsi, the Steam Deck's, where in two goes a paddy's mirror went out a second or two after the 3D view opened,
+ * and in one go it stays (a player, GitHub issue #261, who tried both). (OPENXCOM3D_GPU_ONE_GO_MIRRORS: in one go on any
+ * card, as it was; for comparing the two.)
+ */
+bool FirstPersonGpu::State::mirrorsInOneGo() const
+{
+	static const bool asked = getenv("OPENXCOM3D_GPU_ONE_GO_MIRRORS") != nullptr;
+	return asked || context.name().find("radeonsi") != std::string::npos;
 }
 
 /**
@@ -2345,17 +2358,16 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 	// Setting "Reflections" in two goes, where a pixel has one ray and the picture isn't thinned for a headset: the program
 	// with the mirrors' rays in it is slow for every pixel, mirror or none (see MIRROR_FLAGS in the shader), so every pixel
 	// is drawn by the program without them, and the few that want a mirror again by the one with them.
-	// (OPENXCOM3D_GPU_ONE_GO_MIRRORS: in one go, as it was; for comparing the two.)
-	static const bool oneGoMirrors = getenv("OPENXCOM3D_GPU_ONE_GO_MIRRORS") != nullptr;
-	// (Mesa's driver for AMD's cards, radeonsi, the Steam Deck's: in two goes a paddy's mirror went out a second or two
-	// after the 3D view opened, and in one go it stays (a player, GitHub issue #261, who tried both). Its frames are drawn
-	// in one go.)
-	if (!mirrorGoesBroken && frame.reflections && context.name().find("radeonsi") != std::string::npos)
+	// (Mesa's driver for AMD's cards, radeonsi, the Steam Deck's: in one go, see mirrorsInOneGo.)
+	if (!mirrorGoesBroken && frame.reflections && mirrorsInOneGo())
 	{
 		mirrorGoesBroken = true;
-		Log(LOG_INFO) << "OpenXcom3D GPU: Mesa's AMD driver (radeonsi): \"Reflections\" in one go";
+		if (context.name().find("radeonsi") != std::string::npos)
+		{
+			Log(LOG_INFO) << "OpenXcom3D GPU: Mesa's AMD driver (radeonsi): \"Reflections\" in one go";
+		}
 	}
-	bool mirrorGoes = frame.reflections && frame.palette && !resultsKind && !foveaNow && !oneGoMirrors && !mirrorGoesBroken
+	bool mirrorGoes = frame.reflections && frame.palette && !resultsKind && !foveaNow && !mirrorGoesBroken
 		&& !(resolveProgram && frame.samples >= 2);
 	Program *mirrorProgram = mirrorGoes ? programFor(frame, false, false, 2) : nullptr;
 	program = programFor(frame, resultsKind, false, mirrorGoes ? 1 : 0);
@@ -4421,13 +4433,18 @@ void FirstPersonGpu::prebuild(int extras)
 			wanted.colorLightCount = mask & 1;
 			wanted.reflections = (mask & 2) != 0;
 			wanted.lightShafts = (mask & 8) != 0;
-			// ("Reflections": the two programs of its two goes; the one of a single go only for several rays a pixel.)
-			if (mask & 2)
+			// ("Reflections": the two programs of its two goes; the one of a single go only for several rays a pixel, and for
+			// every frame on a card that draws them in one go: the Steam Deck built the two goes' programs here, which it never
+			// uses, and then the one go's when the first frames were drawn, a minute each time the game was new to its driver:
+			// a tester, GitHub issue #291, "strange, excessive boot lag".)
+			const bool oneGo = state.mirrorsInOneGo();
+			if ((mask & 2) && !oneGo)
 			{
 				build(wanted, false, false, 1);
 				build(wanted, false, false, 2);
 			}
-			if ((mask || (extras & (16 | 128))) && (!(mask & 2) || (extras & 4))) build(wanted, false);
+			if ((mask || (extras & (16 | 128))) && (!(mask & 2) || oneGo || (extras & 4))) build(wanted, false);
+			if ((mask & 2) && oneGo) progressMade(RaysWeight * ((extras & 4) ? 2 : 1)); // (counted by beginProgress, which doesn't know the card)
 			if (extras & 4) build(wanted, false, true);
 		}
 		// (3DIso's, research: its program, a big one (9 s to build here with no cache, the game standing still at its first

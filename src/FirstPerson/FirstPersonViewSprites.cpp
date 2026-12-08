@@ -1698,10 +1698,12 @@ const int BloodCloudSmoke = 10;
 const float BloodCloudBurstLifeLeast = 7.0f, BloodCloudBurstLifeMost = 11.0f, BloodCloudHitLifeLeast = 4.0f, BloodCloudHitLifeMost = 7.0f;
 /// On land a body bursting (setting "Obliteration") puffs out BloodSplashPuffs a tile of the same clouds where it stood, flung
 /// out and slowed at once, gone within BloodSplashLifeLeast to BloodSplashLifeMost seconds (see burstPieces).
-/// They are in the blood's middle colour BloodSplashBrighter as bright.
+/// They are in the blood's middle colour BloodSplashBrighter as bright, or brighter, till its brightest channel is
+/// BloodSplashLeastTop: a dark blood's cloud read grey against the ground and the sky (a tester, GitHub issue #291, of Final
+/// Mod Pack's sectoids, whose blood is a dark green: "Blood cloud APPEARS to be grey").
 const int BloodSplashPuffs = 14;
 const float BloodSplashLifeLeast = 0.6f, BloodSplashLifeMost = 1.0f;
-const double BloodSplashBrighter = 1.7;
+const double BloodSplashBrighter = 1.7, BloodSplashLeastTop = 160.0;
 
 /**
  * Watches the units for hits and kills, once a frame, by their health, their stun and whether
@@ -2397,8 +2399,9 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 		Uint8 splashColor = blood.empty() ? _colors.blood[1] : blood[blood.size() / 2];
 		if (const SDL_Color *palette = getPalette(); palette && !_nearestRgb.empty())
 		{
-			auto fiveBits = [](int channel) { return std::clamp((int)std::lround(channel * BloodSplashBrighter * 31.0 / 255.0), 0, 31); };
 			const SDL_Color &from = palette[splashColor];
+			const double brighter = std::max(BloodSplashBrighter, BloodSplashLeastTop / std::max({ 1, (int)from.r, (int)from.g, (int)from.b }));
+			auto fiveBits = [brighter](int channel) { return std::clamp((int)std::lround(channel * brighter * 31.0 / 255.0), 0, 31); };
 			splashColor = _nearestRgb[(fiveBits(from.r) << 10) | (fiveBits(from.g) << 5) | fiveBits(from.b)];
 		}
 		for (int puff = 0; puff < BloodSplashPuffs * tiles; ++puff)

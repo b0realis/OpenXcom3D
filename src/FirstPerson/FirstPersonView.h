@@ -2439,6 +2439,7 @@ private:
 	Uint32 _ufoPaletteHash = 0;          // the palette the UFOs' light colours were picked for
 	std::set<std::string> _ufoDataSets;     // the map data sets UFOs are built from (less the ones nearly every terrain uses)
 	std::set<std::string> _ufoOnlyDataSets; // of those, the ones no ordinary terrain uses (a UFO's hull)
+	std::set<std::string> _hullUfoDataSets; // the sets of the UFOs with a hull of their own, a set no ordinary terrain uses (the metal, see findUfos)
 	std::set<std::string> _craftDataSets;   // the map data sets X-COM's craft are built from (less those, and the ones nearly every terrain uses)
 	/// Lists the map data sets UFOs are built from (_ufoDataSets, _ufoOnlyDataSets).
 	void collectUfoDataSets();

@@ -196,6 +196,7 @@ void FirstPersonView::collectUfoDataSets()
 {
 	_ufoDataSets.clear();
 	_ufoOnlyDataSets.clear();
+	_hullUfoDataSets.clear();
 	_craftDataSets.clear();
 	const Mod *mod = _save ? _save->getMod() : nullptr;
 	if (!mod)
@@ -208,25 +209,33 @@ void FirstPersonView::collectUfoDataSets()
 		if (!terrain) return;
 		for (const MapDataSet *dataSet : *terrain->getMapDataSets()) into.insert(dataSet->getName());
 	};
-	for (const auto &type : mod->getUfosList())
-	{
-		const RuleUfo *ufo = mod->getUfo(type);
-		if (ufo->getStats().damageMax > UfoSiteDamageMax)
-		{
-			collect(ufo->getBattlescapeTerrainData(), _ufoDataSets);
-		}
-	}
-	for (const auto &type : mod->getCraftsList())
-	{
-		const RuleCraft *craft = mod->getCraft(type);
-		if (craft) collect(craft->getBattlescapeTerrainData(), _craftDataSets);
-	}
 	const int terrainCount = (int)mod->getTerrainList().size();
 	for (const auto &type : mod->getTerrainList())
 	{
 		std::set<std::string> terrainSets;
 		collect(mod->getTerrain(type), terrainSets);
 		for (const auto &setName : terrainSets) terrainsUsing[setName]++;
+	}
+	for (const auto &type : mod->getUfosList())
+	{
+		const RuleUfo *ufo = mod->getUfo(type);
+		if (ufo->getStats().damageMax <= UfoSiteDamageMax)
+		{
+			continue;
+		}
+		std::set<std::string> ufoSets;
+		collect(ufo->getBattlescapeTerrainData(), ufoSets);
+		_ufoDataSets.insert(ufoSets.begin(), ufoSets.end());
+		// (and the sets of the UFOs with a hull of their own, a set no ordinary terrain uses: the metal, see findUfos)
+		if (std::any_of(ufoSets.begin(), ufoSets.end(), [&](const std::string &setName) { return !terrainsUsing.count(setName); }))
+		{
+			_hullUfoDataSets.insert(ufoSets.begin(), ufoSets.end());
+		}
+	}
+	for (const auto &type : mod->getCraftsList())
+	{
+		const RuleCraft *craft = mod->getCraft(type);
+		if (craft) collect(craft->getBattlescapeTerrainData(), _craftDataSets);
 	}
 	for (auto setName = _ufoDataSets.begin(); setName != _ufoDataSets.end();)
 	{
@@ -687,6 +696,30 @@ void FirstPersonView::findUfos()
 	// gain metal shiny effect on ground?").
 	const int mapSizeX = _save->getMapSizeX(), mapSizeY = _save->getMapSizeY(), mapSizeZ = _save->getMapSizeZ(),
 		tileCount = mapSizeX * mapSizeY * mapSizeZ;
+	// The metal of setting "Metallic surfaces" is on the parts of the UFOs this map has; not on the parts of an ordinary
+	// terrain it is built from that no UFO on it has, and no UFO with a hull of its own: a mod's mission site with a UFO's
+	// rules counts among its UFOs, and the terrain's sets it is built from with it (Final Mod Pack's keep: the farm's
+	// and the barn's; a tester, GitHub issue #291: on a farm with a crashed UFO, "MANY areas of that map falsely get shiny
+	// metal effect", the mud outside and in the barn, the barn's doors). (Which terrain or UFO each block of the map
+	// came from is in the battle's save; one without it, all as before.)
+	std::set<std::string> notMetal;
+	{
+		std::set<std::string> placedUfoSets, placedTerrainSets;
+		auto collect = [](RuleTerrain *terrain, std::set<std::string> &into) {
+			if (terrain) for (const MapDataSet *dataSet : *terrain->getMapDataSets()) into.insert(dataSet->getName());
+		};
+		for (const auto &column : _save->getFlattenedMapTerrainNames())
+			for (const std::string &name : column)
+			{
+				if (name.empty()) continue;
+				if (RuleUfo *ufo = mod->getUfo(name, false)) collect(ufo->getBattlescapeTerrainData(), placedUfoSets);
+				else collect(mod->getTerrain(name, false), placedTerrainSets);
+			}
+		for (const std::string &setName : placedTerrainSets)
+		{
+			if (!placedUfoSets.count(setName) && !_hullUfoDataSets.count(setName)) notMetal.insert(setName);
+		}
+	}
 	std::vector<char> isUfoTile(tileCount, 0);
 	_ufoPartsOfTile.assign(tileCount, 0);
 	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
@@ -697,7 +730,7 @@ void FirstPersonView::findUfos()
 			const MapData *mapData = tile->getMapData((TilePart)part);
 			if (!mapData || !mapData->getDataset() || !ufoSets.count(mapData->getDataset()->getName())) continue;
 			isUfoTile[tileIndex] = std::max<char>(isUfoTile[tileIndex], exclusiveSets.count(mapData->getDataset()->getName()) ? 2 : 1);
-			_ufoPartsOfTile[tileIndex] |= (Uint8)(1 << part);
+			if (!notMetal.count(mapData->getDataset()->getName())) _ufoPartsOfTile[tileIndex] |= (Uint8)(1 << part);
 		}
 	}
 
