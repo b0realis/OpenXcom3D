@@ -1714,6 +1714,8 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliteration", &fpsObliteration, true, "STR_FPS_OBLITERATION", category));
 	// (the blood of a burst stains the walls, floors and ceilings it lands on: the owner, on GitHub issue #284)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliterationGore", &fpsObliterationGore, true, "STR_FPS_OBLITERATION_GORE", category));
+	// (a burst close before the eye spatters the 3D view with its blood, running down: the owner, "Make the whole obliteration visceral")
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliterationLens", &fpsObliterationLens, true, "STR_FPS_OBLITERATION_LENS", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsBloodTrails", &fpsBloodTrails, false, "STR_FPS_BLOOD_TRAILS", category));
 	// Under water blood clouds in the water instead of lying on the floor (the owner: "if mission is underwater the bleeding should be
 	// a cloud instead of on the floor as blood diffuses in water", and "make water blood on/off on default"); off, as on land.

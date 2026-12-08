@@ -798,7 +798,7 @@ public:
 	void addShake(float amount) { _shake = std::max(_shake, amount); }
 	/// Wipes the hurt off the view at once: the blood on it, the arc towards where a hit came
 	/// from, and the shake (the view handed on to another soldier, see FirstPersonMode::quickHandOver).
-	void clearHurt() { _bloodSplats.clear(); _bloodAmount = 0.0f; _hurtStart = 0; _hurtDirectionKnown = false; _shake = 0.0f; }
+	void clearHurt() { _bloodSplats.clear(); _lensDrops.clear(); _bloodAmount = 0.0f; _hurtStart = 0; _hurtDirectionKnown = false; _shake = 0.0f; }
 	/// Washes the view with a colour (0 none .. 1 full): 0 red (hurt, killed), 1 dark blue (unconscious),
 	/// 2 orange (mind control), 3 white (a breakdown), 4 sickly green (turning into a zombie); `red`
 	/// is the share of the washed pixels washed red instead.
@@ -2011,8 +2011,8 @@ private:
 	/// Under water, blood clouds in the water instead of lying on the floor (see bloodSmoke).
 	bool bloodInWater() const;
 	/// A see-through smoke frame made a cloud of blood: its shape and its light and dark, in a blood's colour.
-	const SoftSmoke &bloodSmoke(const SoftSmoke &soft, Uint8 blood);
-	std::map<std::pair<const SoftSmoke*, Uint8>, SoftSmoke> _bloodSmoke; // the frames made so far, by frame and blood (soft ones only)
+	const SoftSmoke &bloodSmoke(const SoftSmoke &soft, Uint8 blood, bool vivid = false);
+	std::map<std::pair<const SoftSmoke*, int>, SoftSmoke> _bloodSmoke; // the frames made so far, by frame and blood (+256 vivid; soft ones only)
 	/// The first of the four smoke frames the map shows for a density of smoke.
 	int firstSmokeFrame(int smoke) const;
 	/// The colour of the game's smoke (its thickest frames' dots mixed, mostly grey).
@@ -2385,6 +2385,17 @@ private:
 	bool _hurtDirectionKnown = false; // the last hit came from somewhere known
 	struct Splat { float x, y, r; };
 	std::vector<Splat> _bloodSplats; // blood drops on the view
+	/// Setting "Blood on the lens": a burst's blood on the view (see burstPieces, drawHurt), where it landed (shares of the
+	/// view; its radius of the width), how fast it runs down (view heights a second, 0: it stays), when and for how long
+	/// (ms), and its colours (inside, rim).
+	struct LensDrop { float x, y, r, speed; Uint32 start, life; Uint8 inner, rim; };
+	std::vector<LensDrop> _lensDrops;
+	/// The places a hit burst a body this battle, lately (see burstPieces): the game's hit animation there (its smoke, a
+	/// railgun's cloud) isn't drawn, the blood's cloud is there instead; the hit animations found so (see drawShots).
+	struct BurstSpot { float pos[3]; float reach; Uint32 at; };
+	std::vector<BurstSpot> _burstSpots;
+	std::set<const Explosion*> _burstHidden;
+	bool _burstLookedThrough = false; // the burst being made is of the one looked through (see obliterateUnit): no blood on the lens
 	Uint32 _bloodStart = 0;          // when it splattered
 	float _bloodAmount = 0.0f;       // how much (it fades)
 	Uint32 _bloodSeed = 12345;       // random seed for the drops

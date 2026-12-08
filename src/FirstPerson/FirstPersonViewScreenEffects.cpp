@@ -340,6 +340,9 @@ void FirstPersonView::drawBurning()
  * on the view after a heavy or close hit (fading over 1.8 seconds); both fade by dithering, so
  * fewer and fewer of their pixels are drawn. See showHurt.
  */
+/// Setting "Blood on the lens": a drop holds whole for this share of its life before it fades (see drawHurt).
+const float LensDropHold = 0.4f;
+
 void FirstPersonView::drawHurt()
 {
 	const Uint32 now = SDL_GetTicks();
@@ -396,6 +399,39 @@ void FirstPersonView::drawHurt()
 				}
 			}
 		}
+	}
+	// Setting "Blood on the lens": a burst's blood on the view (see burstPieces), each drop a round blob in its blood's
+	// colours, darker inside; a big one runs down, slowing, a thin streak behind it. They fade by dithering, the streak and
+	// the rim first.
+	for (auto drop = _lensDrops.begin(); drop != _lensDrops.end(); )
+	{
+		const Uint32 age = now - drop->start;
+		if (age >= drop->life)
+		{
+			drop = _lensDrops.erase(drop);
+			continue;
+		}
+		// (whole for the first LensDropHold of its life, then fading)
+		const float fade = std::min(1.0f, (1.0f - age / (float)drop->life) / (1.0f - LensDropHold)), seconds = age / 1000.0f;
+		const float run = drop->speed * seconds * std::max(0.0f, 1.0f - 0.25f * seconds);
+		const float dropX = drop->x * viewWidth, startY = drop->y * viewHeight, dropY = (drop->y + run) * viewHeight, radius = std::max(1.0f, drop->r * viewWidth);
+		if (dropY > startY)
+		{
+			const float halfWidth = std::max(0.6f, radius * 0.3f);
+			for (int y = std::max(0, (int)startY); y < std::min(viewHeight, (int)dropY); ++y)
+				for (int x = std::max(0, (int)(dropX - halfWidth)); x <= std::min(viewWidth - 1, (int)(dropX + halfWidth)); ++x)
+					if (dither(x + 3, y + 1) < fade * 0.6f) *getRaw(x, y) = drop->inner;
+		}
+		for (int y = std::max(0, (int)(dropY - radius)); y < std::min(viewHeight, (int)(dropY + radius) + 1); ++y)
+		{
+			for (int x = std::max(0, (int)(dropX - radius)); x < std::min(viewWidth, (int)(dropX + radius) + 1); ++x)
+			{
+				const float distanceShare = std::sqrt((x - dropX) * (x - dropX) + (y - dropY) * (y - dropY)) / radius;
+				if (distanceShare > 1.0f || dither(x + 1, y + 2) >= fade * (1.3f - distanceShare)) continue;
+				*getRaw(x, y) = distanceShare < 0.55f ? drop->inner : drop->rim;
+			}
+		}
+		++drop;
 	}
 }
 

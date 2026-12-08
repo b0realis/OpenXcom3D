@@ -1701,9 +1701,30 @@ const float BloodCloudBurstLifeLeast = 7.0f, BloodCloudBurstLifeMost = 11.0f, Bl
 /// They are in the blood's middle colour BloodSplashBrighter as bright, or brighter, till its brightest channel is
 /// BloodSplashLeastTop: a dark blood's cloud read grey against the ground and the sky (a tester, GitHub issue #291, of Final
 /// Mod Pack's sectoids, whose blood is a dark green: "Blood cloud APPEARS to be grey").
-const int BloodSplashPuffs = 14;
-const float BloodSplashLifeLeast = 0.6f, BloodSplashLifeMost = 1.0f;
+const int BloodSplashPuffs = 32;
+const float BloodSplashLifeLeast = 0.35f, BloodSplashLifeMost = 0.6f;
 const double BloodSplashBrighter = 1.7, BloodSplashLeastTop = 160.0;
+/// ... drawn thicker than the clouds of blood in water and growing faster (see drawSeeThroughSmoke): BloodSplashOpacity at
+/// most, from BloodSplashScaleFrom of the smoke's size to BloodSplashScaleTo, full within BloodSplashIn of its life (the
+/// owner: "The visceral obliteration cloud should be blood colour. And appear and dissipate quite quickly").
+const float BloodSplashOpacity = 0.9f, BloodSplashIn = 0.12f;
+/// ... its smoke's darker pixels no darker than BloodSplashLeastShare of the blood's colour: darker still, the palette's
+/// nearest colours were no longer the blood's hue (a green cloud went navy and grey over the sky).
+const double BloodSplashLeastShare = 0.75;
+/// ... and each pixel BloodSplashThicker as thick as the smoke's (at most solid): as thin as smoke, the cloud showed the sky
+/// through it, a green one blue over the sky.
+const double BloodSplashThicker = 1.8;
+const double BloodSplashScaleFrom = 0.6, BloodSplashScaleTo = 1.3;
+/// A burst's body (the owner: "Make the whole obliteration visceral"): ObliterationGoreShare of its pieces are meat, in its
+/// blood's shades ObliterationGoreDarker darker, and one piece in ObliterationDripEvery drips ObliterationDrips drops of its
+/// blood behind it as it flies, each ObliterationDripLag slower; a body that bleeds sprays ObliterationSprayDrops drops a
+/// tile. A burst within LensBurstReach voxels before the eye spatters the view (setting "Blood on the lens", see
+/// drawHurt): LensDropsLeast drops at the reach's end, LensDropsMost at the eye, for LensDropLifeLeast to LensDropLifeMost ms.
+const float ObliterationGoreShare = 0.33f, ObliterationDripLag = 0.09f;
+const int ObliterationGoreDarker = 2, ObliterationDripEvery = 4, ObliterationDrips = 2, ObliterationSprayDrops = 200;
+const float LensBurstReach = 48.0f;
+const int LensDropsLeast = 8, LensDropsMost = 40;
+const Uint32 LensDropLifeLeast = 1600, LensDropLifeMost = 2400;
 
 /**
  * Watches the units for hits and kills, once a frame, by their health, their stun and whether
@@ -2184,7 +2205,9 @@ bool FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int 
 		}
 	}
 	const float middle[3] = { (float)feet[0], (float)feet[1], (float)(feet[2] + 0.5 * unit->getHeight() * unitScale) };
+	_burstLookedThrough = lookedThrough;
 	burstPieces(pieces, middle, away, burn, hot, blast, bleedsWhenBurst(unit), size, bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()), (float)(feet[2] - lift));
+	_burstLookedThrough = false;
 	return true;
 }
 
@@ -2288,13 +2311,23 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 	typedef FirstPersonParticles P;
 	const float strength = blast ? 1.3f : 1.0f;
 	const size_t room = _particles.room() > ObliterationRoomKept ? _particles.room() - ObliterationRoomKept : 0;
-	const size_t extras = (size_t)(90 * size * size);
+	const size_t extras = (size_t)((ObliterationSprayDrops + BloodSplashPuffs + 20 + ObliterationPieces * ObliterationDrips / ObliterationDripEvery) * size * size);
 	const size_t taken = std::min(pieces.size(), room > extras ? room - extras : 0);
 	// A random way in all directions (spread evenly over a sphere), for the pieces at the body's very middle and the spray.
 	auto anyWay = [this](float way[3]) {
 		const float yaw = _particles.random(0.0f, 6.2831853f), z = _particles.random(-1.0f, 1.0f), flat = std::sqrt(std::max(0.0f, 1.0f - z * z));
 		way[0] = flat * std::cos(yaw); way[1] = flat * std::sin(yaw); way[2] = z;
 	};
+	// (one of its blood's colours, as its corpse's picture shows it, at random: see bloodOf; else the game's red)
+	int bloodPick = 0;
+	auto bloodColor = [&]() { return blood.empty() ? _colors.blood[bloodPick++ & 1] : blood[std::min(blood.size() - 1, (size_t)(_particles.random() * blood.size()))]; };
+	// (where a hit burst it, its hit animation drawn no more: see drawShots)
+	if (flesh && !blast)
+	{
+		const Uint32 now = SDL_GetTicks();
+		_burstSpots.erase(std::remove_if(_burstSpots.begin(), _burstSpots.end(), [now](const BurstSpot &spot) { return now - spot.at > 2000; }), _burstSpots.end());
+		_burstSpots.push_back({ { middle[0], middle[1], middle[2] }, 14.0f * size, now });
+	}
 	for (size_t index = 0; index < taken; ++index)
 	{
 		// (an even share of all the pieces when not all fit)
@@ -2318,9 +2351,21 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 		chunk.kind = P::CHUNK;
 		chunk.group = P::EFFECT;
 		chunk.color = piece.color;
+		// (a body that bleeds: some of it is meat, its blood's colours darker, and some of it drips blood as it flies, a trail
+		// of drops each a little slower, landing behind it)
+		if (flesh && _particles.random() < ObliterationGoreShare) chunk.color = shadeColor(bloodColor(), ObliterationGoreDarker);
 		// (charred as it flies, each piece by any part of the burn, some hardly, some all the way: see drawParticles)
 		chunk.burn = (Uint8)std::lround(burn * _particles.random());
 		_particles.add(chunk);
+		for (int drip = 0; flesh && index % ObliterationDripEvery == 0 && drip < ObliterationDrips; ++drip)
+		{
+			P::Particle drop = chunk;
+			for (float &component : drop.vel) component *= 1.0f - ObliterationDripLag * (drip + 1);
+			drop.vel[2] += _particles.random(-4.0f, 4.0f);
+			drop.color = bloodColor(); drop.burn = 0; drop.size = (Uint8)_particles.random(3.0f, 5.99f);
+			drop.stain = Options::fpsObliterationGore ? 1 : 0;
+			_particles.add(drop);
+		}
 		if ((piece.color & 15) + chunk.burn > 15 && hot && _particles.random() < 0.5f)
 		{
 			// (an ember off it, glowing in the fire's colours and drifting as it cools)
@@ -2360,25 +2405,23 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 	{
 		// Drops of blood, thrown the way the pieces go and every way, landing as the pieces do; and a mist of it hanging
 		// where the body was, fading within a second.
-		// (the colours of its own blood, as its corpse's picture shows it, at random: see bloodOf; else the game's red)
-		int pick = 0;
-		auto bloodColor = [&]() { return blood.empty() ? _colors.blood[pick++ & 1] : blood[std::min(blood.size() - 1, (size_t)(_particles.random() * blood.size()))]; };
 		// (Slower than the pieces and wider, on a bell curve: most of it splashes out behind them as they fly on, a little
 		// of it far; it read as too little among the bigger pieces, which flew with it and covered it: a player, GitHub
 		// issue #284, "think of how the blood splashes BEHIND a car impact, while the body keeps flying".)
 		auto bell = [&](float low, float high) { return low + (high - low) * (_particles.random() + _particles.random() + _particles.random()) / 3.0f; };
-		for (int spray = 0; spray < 100 * tiles; ++spray)
+		// (harder, the owner: "Make the whole obliteration visceral": twice the drops, flung faster and further)
+		for (int spray = 0; spray < ObliterationSprayDrops * tiles; ++spray)
 		{
 			P::Particle drop;
 			float way[3];
 			anyWay(way);
-			const float along = bell(10.0f, 75.0f) * strength, spread = bell(20.0f, 80.0f);
+			const float along = bell(20.0f, 110.0f) * strength, spread = bell(30.0f, 110.0f);
 			for (int axis = 0; axis < 3; ++axis)
 			{
 				drop.pos[axis] = middle[axis] + _particles.random(-3.0f, 3.0f) * size;
 				drop.vel[axis] = away[axis] * along + way[axis] * spread;
 			}
-			drop.vel[2] += _particles.random(5.0f, 35.0f);
+			drop.vel[2] += _particles.random(10.0f, 45.0f);
 			drop.age = 0.0f; drop.life = _particles.random(1.4f, 2.8f); drop.gravity = 200.0f; drop.drag = 0.5f;
 			drop.color = bloodColor(); drop.size = (Uint8)_particles.random(4.0f, 7.99f); drop.kind = P::CHUNK; drop.group = P::EFFECT;
 			drop.stain = Options::fpsObliterationGore ? 1 : 0; // (setting "Obliteration gore": it stains what it meets, see addGore)
@@ -2404,6 +2447,36 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 			auto fiveBits = [brighter](int channel) { return std::clamp((int)std::lround(channel * brighter * 31.0 / 255.0), 0, 31); };
 			splashColor = _nearestRgb[(fiveBits(from.r) << 10) | (fiveBits(from.g) << 5) | fiveBits(from.b)];
 		}
+		// Setting "Blood on the lens": a burst close before the eye spatters the view with its blood, more the closer, round where
+		// it is on the view, the bigger drops running down (see drawHurt). Not in 3DIso, nor from the one looked through, whose
+		// camera holds its last picture clear (see FirstPersonMode::deathCam).
+		if (Options::fpsObliterationLens && !_burstLookedThrough && !_iso && !_isoTurned)
+		{
+			const double world[3] = { middle[0], middle[1], middle[2] };
+			const double dx = world[0] - _eye[0], dy = world[1] - _eye[1], dz = world[2] - _eye[2];
+			const double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+			double screenX = 0.0, screenY = 0.0, depth = 0.0;
+			if (distance < LensBurstReach && projectToScreen(world, screenX, screenY, depth) && getWidth() > 0 && getHeight() > 0)
+			{
+				const float closeness = 1.0f - (float)distance / LensBurstReach;
+				const int drops = LensDropsLeast + (int)std::lround((LensDropsMost - LensDropsLeast) * closeness);
+				const Uint32 now = SDL_GetTicks();
+				auto bellAround = [&](float spread) { return (_particles.random() + _particles.random() + _particles.random() - 1.5f) * spread; };
+				for (int drop = 0; drop < drops; ++drop)
+				{
+					LensDrop lens;
+					lens.x = std::clamp((float)(screenX / getWidth()) + bellAround(0.35f), 0.02f, 0.98f);
+					lens.y = std::clamp((float)(screenY / getHeight()) + bellAround(0.3f), 0.02f, 0.95f);
+					lens.r = _particles.random(0.008f, 0.04f) * (0.7f + 0.6f * closeness);
+					lens.speed = lens.r > 0.02f ? _particles.random(0.03f, 0.1f) : 0.0f;
+					lens.start = now;
+					lens.life = (Uint32)_particles.random((float)LensDropLifeLeast, (float)LensDropLifeMost);
+					lens.rim = splashColor;
+					lens.inner = shadeColor(splashColor, 3);
+					_lensDrops.push_back(lens);
+				}
+			}
+		}
 		for (int puff = 0; puff < BloodSplashPuffs * tiles; ++puff)
 		{
 			P::Particle cloud;
@@ -2412,11 +2485,12 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 			for (int axis = 0; axis < 3; ++axis)
 			{
 				cloud.pos[axis] = middle[axis] + _particles.random(-3.0f, 3.0f) * size;
-				cloud.vel[axis] = away[axis] * _particles.random(10.0f, 40.0f) * strength + way[axis] * _particles.random(10.0f, 30.0f);
+				cloud.vel[axis] = away[axis] * _particles.random(20.0f, 60.0f) * strength + way[axis] * _particles.random(20.0f, 45.0f);
 			}
-			cloud.vel[2] = std::abs(cloud.vel[2]) * 0.5f + _particles.random(0.0f, 8.0f);
-			cloud.age = 0.0f; cloud.life = _particles.random(BloodSplashLifeLeast, BloodSplashLifeMost); cloud.gravity = -2.0f; cloud.drag = 3.0f;
+			cloud.vel[2] = cloud.vel[2] * 0.4f + _particles.random(0.0f, 5.0f);
+			cloud.age = 0.0f; cloud.life = _particles.random(BloodSplashLifeLeast, BloodSplashLifeMost); cloud.gravity = 0.0f; cloud.drag = 5.0f;
 			cloud.color = splashColor;
+			cloud.burn = 1; // (a burst's: drawn thicker and growing faster than blood in water, see drawSeeThroughSmoke)
 			cloud.size = (Uint8)_particles.random(0.0f, 3.99f); // (which of the smoke's four frames it begins on)
 			cloud.kind = P::WISP; cloud.group = P::EFFECT;
 			_particles.add(cloud);
@@ -4800,9 +4874,9 @@ bool FirstPersonView::bloodInWater() const
  * @param blood The blood's palette colour.
  * @return The cloud's frame.
  */
-const FirstPersonView::SoftSmoke &FirstPersonView::bloodSmoke(const SoftSmoke &soft, Uint8 blood)
+const FirstPersonView::SoftSmoke &FirstPersonView::bloodSmoke(const SoftSmoke &soft, Uint8 blood, bool vivid)
 {
-	const auto key = std::make_pair(&soft, blood);
+	const auto key = std::make_pair(&soft, blood | (vivid ? 256 : 0));
 	auto made = _bloodSmoke.find(key);
 	if (made != _bloodSmoke.end())
 	{
@@ -4814,6 +4888,10 @@ const FirstPersonView::SoftSmoke &FirstPersonView::bloodSmoke(const SoftSmoke &s
 	const int width = soft.colors->getWidth(), height = soft.colors->getHeight();
 	cloud.colors = new Surface(width, height);
 	cloud.opacity = soft.opacity;
+	if (vivid)
+	{
+		for (Uint8 &opacity : cloud.opacity) opacity = (Uint8)std::min(255.0, opacity * BloodSplashThicker);
+	}
 	cloud.smooth = soft.smooth;
 	auto brightness = [&](Uint8 color) { return 0.299 * palette[color].r + 0.587 * palette[color].g + 0.114 * palette[color].b; };
 	// (the frame's middle brightness: its coloured pixels' mean)
@@ -4828,7 +4906,7 @@ const FirstPersonView::SoftSmoke &FirstPersonView::bloodSmoke(const SoftSmoke &s
 	Uint8 remap[256] = {};
 	for (int color = 1; color < 256; ++color)
 	{
-		const double share = brightness((Uint8)color) / middle;
+		const double share = std::max(vivid ? BloodSplashLeastShare : 0.0, brightness((Uint8)color) / middle);
 		auto fiveBits = [&](int channel) { return std::clamp((int)std::lround(channel * share * 31.0 / 255.0), 0, 31); };
 		remap[color] = _nearestRgb.empty() ? blood : _nearestRgb[(fiveBits(palette[blood].r) << 10) | (fiveBits(palette[blood].g) << 5) | fiveBits(palette[blood].b)];
 		if (!remap[color]) remap[color] = blood; // (never the see-through colour)
@@ -4926,9 +5004,9 @@ void FirstPersonView::drawSeeThroughSmoke()
 	// Everything to draw: a puff of smoke, its anchor in the world (its frames' anchor pixel),
 	// the two frames it is between, how far, how opaque (and the most its light allows, see
 	// smokeOpacityAt), how big and how lit; and a cloud of blood's colour (see bloodSmoke), or 0 for smoke.
-	struct Puff { double depth; double world[3]; int anchorY; const Surface *from, *to; double blend; float opacity, cap; double scale; int shade; Uint8 blood; };
+	struct Puff { double depth; double world[3]; int anchorY; const Surface *from, *to; double blend; float opacity, cap; double scale; int shade; Uint8 blood; bool vivid; };
 	std::vector<Puff> puffs;
-	auto addPuff = [&](const double world[3], int anchorY, int firstFrame, double frameTime, float opacity, float cap, double scale, int shade, Uint8 blood) {
+	auto addPuff = [&](const double world[3], int anchorY, int firstFrame, double frameTime, float opacity, float cap, double scale, int shade, Uint8 blood, bool vivid) {
 		const int phase = ((int)std::floor(frameTime) % 4 + 4) % 4;
 		Puff puff;
 		puff.depth = (world[0] - _eye[0]) * _forward[0] + (world[1] - _eye[1]) * _forward[1] + (world[2] - _eye[2]) * ZScale * _forward[2];
@@ -4943,6 +5021,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 		puff.scale = scale;
 		puff.shade = shade;
 		puff.blood = blood;
+		puff.vivid = vivid;
 		if (puff.from) puffs.push_back(puff);
 	};
 
@@ -4997,7 +5076,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 		const float opacity = most;
 		const int firstFrame = firstSmokeFrame(tile->getSmoke());
 		const double frameTime = seconds / FrameSeconds + tile->getAnimationOffset() + variation[2], scale = 1.14 + variation[3] * 0.12;
-		addPuff(world, 32, firstFrame, frameTime, opacity, cap, scale, _tileViews[tileIndex].light, 0);
+		addPuff(world, 32, firstFrame, frameTime, opacity, cap, scale, _tileViews[tileIndex].light, 0, false);
 	}
 	// The wisps: the thinnest smoke's frames, anchored at their middle, growing as they rise,
 	// fading in over their first quarter and away over their last half. And under water the clouds
@@ -5014,9 +5093,13 @@ void FirstPersonView::drawSeeThroughSmoke()
 		{
 			const double world[3] = { particle.pos[0], particle.pos[1], particle.pos[2] };
 			const int shade = (int)std::lround(std::clamp(lightAt(particle.pos[0], particle.pos[1], particle.pos[2]), 0.0f, 15.0f));
-			const float thin = std::min(std::clamp(age / 0.1f, 0.0f, 1.0f), std::pow(1.0f - age, 1.5f));
-			addPuff(world, 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.0) + particle.size, BloodCloudOpacity * thin, BloodCloudOpacity,
-				BloodCloudScaleFrom + (BloodCloudScaleTo - BloodCloudScaleFrom) * std::sqrt(age), shade, particle.color);
+			// (a burst's quick cloud on land, see burstPieces: in at once, thick, swelling fast and thinning out)
+			const bool splash = particle.burn == 1;
+			const float in = splash ? BloodSplashIn : 0.1f, most = splash ? BloodSplashOpacity : BloodCloudOpacity;
+			const float thin = std::min(std::clamp(age / in, 0.0f, 1.0f), std::pow(1.0f - age, splash ? 1.2f : 1.5f));
+			const double scaleFrom = splash ? BloodSplashScaleFrom : BloodCloudScaleFrom, scaleTo = splash ? BloodSplashScaleTo : BloodCloudScaleTo;
+			addPuff(world, 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.0) + particle.size, most * thin, most,
+				scaleFrom + (scaleTo - scaleFrom) * std::sqrt(age), shade, particle.color, splash);
 			continue;
 		}
 		const float fade = std::min(std::clamp(age / 0.25f, 0.0f, 1.0f), std::clamp((1.0f - age) / 0.5f, 0.0f, 1.0f));
@@ -5028,7 +5111,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 			continue;
 		}
 		addPuff(world, 20, firstSmokeFrame(1), seconds / (FrameSeconds * 1.5) + particle.size, cap * (0.45f / 0.85f) * fade * fade * (3.0f - 2.0f * fade),
-			cap, 0.35 + 0.4 * age, shade, 0);
+			cap, 0.35 + 0.4 * age, shade, 0, false);
 	}
 	// Setting "Blood trails" under water: each place the wounded bled (see drawBlood) hangs as a faint cloud of their blood
 	// over its floor for the rest of the battle, as thick as the blood there, swaying as the smoke does (the owner's choice:
@@ -5066,7 +5149,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 			const std::vector<Uint8> &colors = unit ? bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()) : none;
 			const Uint8 color = colors.empty() ? _colors.blood[1] : colors[colors.size() / 2];
 			addPuff(world, 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.5) + variation[2] * 4.0, BloodTrailCloudOpacity * thick, BloodTrailCloudOpacity,
-				BloodTrailCloudScale * (0.6 + 0.4 * thick), shade, color);
+				BloodTrailCloudScale * (0.6 + 0.4 * thick), shade, color, false);
 		}
 	}
 
@@ -5084,7 +5167,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 		for (const Puff &puff : puffs)
 		{
 			const int step = std::min(SmokeBlendSteps - 1, (int)(puff.blend * SmokeBlendSteps));
-			const SoftSmoke &soft = puff.blood ? bloodSmoke(softSmokeBlend(puff.from, puff.to, step, false), puff.blood) : softSmokeBlend(puff.from, puff.to, step, original);
+			const SoftSmoke &soft = puff.blood ? bloodSmoke(softSmokeBlend(puff.from, puff.to, step, false), puff.blood, puff.vivid) : softSmokeBlend(puff.from, puff.to, step, original);
 			soft.findRuns();
 			_smokeDraws.push_back({ &soft, { puff.world[0], puff.world[1], puff.world[2] }, puff.anchorY, puff.opacity, puff.cap, puff.scale, puff.shade });
 		}

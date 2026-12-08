@@ -223,6 +223,9 @@ void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 	_flares.clear();
 	_watchedUnits.clear();
 	_obliterated.clear();
+	_burstSpots.clear();
+	_burstHidden.clear();
+	_lensDrops.clear();
 	_bloodColors.clear();
 	_bloodUnits.clear();
 	_bloodUnitsCount = 0;

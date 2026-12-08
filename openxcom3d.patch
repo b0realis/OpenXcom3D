@@ -124,10 +124,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..9f301dce1
+index 000000000..e47ba89ee
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,866 @@
+@@ -0,0 +1,868 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -628,6 +628,8 @@ index 000000000..9f301dce1
 +  STR_FPS_OBLITERATION_DESC: "A unit killed beyond its overkill (no corpse, as on the map) bursts into pieces of its body; so do bodies a blast destroys."
 +  STR_FPS_OBLITERATION_GORE: "Obliteration gore"
 +  STR_FPS_OBLITERATION_GORE_DESC: "Obliteration's blood stains the walls, floors and ceilings it lands on, in the unit's blood's colour, for the whole battle."
++  STR_FPS_OBLITERATION_LENS: "Blood on the lens"
++  STR_FPS_OBLITERATION_LENS_DESC: "A body bursting within three tiles before you spatters the 3D view with its blood, which runs down and fades in about two seconds."
 +  STR_FPS_BLOOD_TRAILS: "Blood trails"
 +  STR_FPS_BLOOD_TRAILS_DESC: "Wounded units leave blood where they stand and on the tiles they walk, in their own blood's colour, until a medikit patches them up."
 +  STR_FPS_UNDERWATER_BLOOD: "Blood in water"
@@ -996,10 +998,10 @@ index 000000000..9f301dce1
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..1118b18e9
+index 000000000..99f21dc97
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,878 @@
+@@ -0,0 +1,880 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1500,6 +1502,8 @@ index 000000000..1118b18e9
 +  STR_FPS_OBLITERATION_DESC: "A unit killed beyond its overkill bursts into pieces; so do bodies a blast destroys. Needs Particles (in 3DIso its Effects too)."
 +  STR_FPS_OBLITERATION_GORE: "Obliteration gore"
 +  STR_FPS_OBLITERATION_GORE_DESC: "Obliteration's blood stains the walls, floors and ceilings it lands on, in the unit's blood's colour, for the whole battle."
++  STR_FPS_OBLITERATION_LENS: "Blood on the lens"
++  STR_FPS_OBLITERATION_LENS_DESC: "A body bursting within three tiles before you spatters the 3D view with its blood, which runs down and fades in about two seconds."
 +  STR_FPS_BLOOD_TRAILS: "Blood trails"
 +  STR_FPS_BLOOD_TRAILS_DESC: "Wounded units leave blood where they stand and on the tiles they walk, in their own blood's colour, until a medikit patches them up."
 +  STR_FPS_UNDERWATER_BLOOD: "Blood in water"
@@ -25158,7 +25162,7 @@ index 480f22791..8e714fb83 100644
  		{
  			// it doesn't matter what order the masters are in since
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
-index a08796ced..4d8ce39de 100644
+index a08796ced..e714fa60e 100644
 --- a/src/Engine/Options.inc.h
 +++ b/src/Engine/Options.inc.h
 @@ -118,6 +118,7 @@ OPT int oxceCrashedOrLanded;
@@ -25175,7 +25179,7 @@ index a08796ced..4d8ce39de 100644
  OPT int battleAlienSpeedOrig;
 +
 +// OpenXcom3D first-person mode (only shown when the OpenXcom3D mod is active)
-+OPT bool fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble, fpsBurstSoundFreeze;
++OPT bool fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble, fpsBurstSoundFreeze, fpsObliterationLens;
 +OPT int fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight;
 +OPT std::string fpsCustomPreset, fpsCustomGraphics;
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
@@ -26561,10 +26565,10 @@ index 000000000..bff3b6898
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..82116c50e
+index 000000000..9420c9a71
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,2868 @@
+@@ -0,0 +1,2870 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -28281,6 +28285,8 @@ index 000000000..82116c50e
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliteration", &fpsObliteration, true, "STR_FPS_OBLITERATION", category));
 +	// (the blood of a burst stains the walls, floors and ceilings it lands on: the owner, on GitHub issue #284)
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliterationGore", &fpsObliterationGore, true, "STR_FPS_OBLITERATION_GORE", category));
++	// (a burst close before the eye spatters the 3D view with its blood, running down: the owner, "Make the whole obliteration visceral")
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliterationLens", &fpsObliterationLens, true, "STR_FPS_OBLITERATION_LENS", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsBloodTrails", &fpsBloodTrails, false, "STR_FPS_BLOOD_TRAILS", category));
 +	// Under water blood clouds in the water instead of lying on the floor (the owner: "if mission is underwater the bleeding should be
 +	// a cloud instead of on the floor as blood diffuses in water", and "make water blood on/off on default"); off, as on land.
@@ -75827,10 +75833,10 @@ index 000000000..d43f8ffe8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..cd4530ba7
+index 000000000..ece629dc4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2310 @@
+@@ -0,0 +1,2313 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -76056,6 +76062,9 @@ index 000000000..cd4530ba7
 +	_flares.clear();
 +	_watchedUnits.clear();
 +	_obliterated.clear();
++	_burstSpots.clear();
++	_burstHidden.clear();
++	_lensDrops.clear();
 +	_bloodColors.clear();
 +	_bloodUnits.clear();
 +	_bloodUnitsCount = 0;
@@ -78143,10 +78152,10 @@ index 000000000..cd4530ba7
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..6b98ee14d
+index 000000000..b2c7704c4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2495 @@
+@@ -0,0 +1,2506 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -78947,7 +78956,7 @@ index 000000000..6b98ee14d
 +	void addShake(float amount) { _shake = std::max(_shake, amount); }
 +	/// Wipes the hurt off the view at once: the blood on it, the arc towards where a hit came
 +	/// from, and the shake (the view handed on to another soldier, see FirstPersonMode::quickHandOver).
-+	void clearHurt() { _bloodSplats.clear(); _bloodAmount = 0.0f; _hurtStart = 0; _hurtDirectionKnown = false; _shake = 0.0f; }
++	void clearHurt() { _bloodSplats.clear(); _lensDrops.clear(); _bloodAmount = 0.0f; _hurtStart = 0; _hurtDirectionKnown = false; _shake = 0.0f; }
 +	/// Washes the view with a colour (0 none .. 1 full): 0 red (hurt, killed), 1 dark blue (unconscious),
 +	/// 2 orange (mind control), 3 white (a breakdown), 4 sickly green (turning into a zombie); `red`
 +	/// is the share of the washed pixels washed red instead.
@@ -80160,8 +80169,8 @@ index 000000000..6b98ee14d
 +	/// Under water, blood clouds in the water instead of lying on the floor (see bloodSmoke).
 +	bool bloodInWater() const;
 +	/// A see-through smoke frame made a cloud of blood: its shape and its light and dark, in a blood's colour.
-+	const SoftSmoke &bloodSmoke(const SoftSmoke &soft, Uint8 blood);
-+	std::map<std::pair<const SoftSmoke*, Uint8>, SoftSmoke> _bloodSmoke; // the frames made so far, by frame and blood (soft ones only)
++	const SoftSmoke &bloodSmoke(const SoftSmoke &soft, Uint8 blood, bool vivid = false);
++	std::map<std::pair<const SoftSmoke*, int>, SoftSmoke> _bloodSmoke; // the frames made so far, by frame and blood (+256 vivid; soft ones only)
 +	/// The first of the four smoke frames the map shows for a density of smoke.
 +	int firstSmokeFrame(int smoke) const;
 +	/// The colour of the game's smoke (its thickest frames' dots mixed, mostly grey).
@@ -80534,6 +80543,17 @@ index 000000000..6b98ee14d
 +	bool _hurtDirectionKnown = false; // the last hit came from somewhere known
 +	struct Splat { float x, y, r; };
 +	std::vector<Splat> _bloodSplats; // blood drops on the view
++	/// Setting "Blood on the lens": a burst's blood on the view (see burstPieces, drawHurt), where it landed (shares of the
++	/// view; its radius of the width), how fast it runs down (view heights a second, 0: it stays), when and for how long
++	/// (ms), and its colours (inside, rim).
++	struct LensDrop { float x, y, r, speed; Uint32 start, life; Uint8 inner, rim; };
++	std::vector<LensDrop> _lensDrops;
++	/// The places a hit burst a body this battle, lately (see burstPieces): the game's hit animation there (its smoke, a
++	/// railgun's cloud) isn't drawn, the blood's cloud is there instead; the hit animations found so (see drawShots).
++	struct BurstSpot { float pos[3]; float reach; Uint32 at; };
++	std::vector<BurstSpot> _burstSpots;
++	std::set<const Explosion*> _burstHidden;
++	bool _burstLookedThrough = false; // the burst being made is of the one looked through (see obliterateUnit): no blood on the lens
 +	Uint32 _bloodStart = 0;          // when it splattered
 +	float _bloodAmount = 0.0f;       // how much (it fades)
 +	Uint32 _bloodSeed = 12345;       // random seed for the drops
@@ -88580,10 +88600,10 @@ index 000000000..b476b3b31
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewScreenEffects.cpp b/src/FirstPerson/FirstPersonViewScreenEffects.cpp
 new file mode 100644
-index 000000000..5ee90296f
+index 000000000..1608b0182
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewScreenEffects.cpp
-@@ -0,0 +1,735 @@
+@@ -0,0 +1,771 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -88926,6 +88946,9 @@ index 000000000..5ee90296f
 + * on the view after a heavy or close hit (fading over 1.8 seconds); both fade by dithering, so
 + * fewer and fewer of their pixels are drawn. See showHurt.
 + */
++/// Setting "Blood on the lens": a drop holds whole for this share of its life before it fades (see drawHurt).
++const float LensDropHold = 0.4f;
++
 +void FirstPersonView::drawHurt()
 +{
 +	const Uint32 now = SDL_GetTicks();
@@ -88982,6 +89005,39 @@ index 000000000..5ee90296f
 +				}
 +			}
 +		}
++	}
++	// Setting "Blood on the lens": a burst's blood on the view (see burstPieces), each drop a round blob in its blood's
++	// colours, darker inside; a big one runs down, slowing, a thin streak behind it. They fade by dithering, the streak and
++	// the rim first.
++	for (auto drop = _lensDrops.begin(); drop != _lensDrops.end(); )
++	{
++		const Uint32 age = now - drop->start;
++		if (age >= drop->life)
++		{
++			drop = _lensDrops.erase(drop);
++			continue;
++		}
++		// (whole for the first LensDropHold of its life, then fading)
++		const float fade = std::min(1.0f, (1.0f - age / (float)drop->life) / (1.0f - LensDropHold)), seconds = age / 1000.0f;
++		const float run = drop->speed * seconds * std::max(0.0f, 1.0f - 0.25f * seconds);
++		const float dropX = drop->x * viewWidth, startY = drop->y * viewHeight, dropY = (drop->y + run) * viewHeight, radius = std::max(1.0f, drop->r * viewWidth);
++		if (dropY > startY)
++		{
++			const float halfWidth = std::max(0.6f, radius * 0.3f);
++			for (int y = std::max(0, (int)startY); y < std::min(viewHeight, (int)dropY); ++y)
++				for (int x = std::max(0, (int)(dropX - halfWidth)); x <= std::min(viewWidth - 1, (int)(dropX + halfWidth)); ++x)
++					if (dither(x + 3, y + 1) < fade * 0.6f) *getRaw(x, y) = drop->inner;
++		}
++		for (int y = std::max(0, (int)(dropY - radius)); y < std::min(viewHeight, (int)(dropY + radius) + 1); ++y)
++		{
++			for (int x = std::max(0, (int)(dropX - radius)); x < std::min(viewWidth, (int)(dropX + radius) + 1); ++x)
++			{
++				const float distanceShare = std::sqrt((x - dropX) * (x - dropX) + (y - dropY) * (y - dropY)) / radius;
++				if (distanceShare > 1.0f || dither(x + 1, y + 2) >= fade * (1.3f - distanceShare)) continue;
++				*getRaw(x, y) = distanceShare < 0.55f ? drop->inner : drop->rim;
++			}
++		}
++		++drop;
 +	}
 +}
 +
@@ -90177,10 +90233,10 @@ index 000000000..f1807a1ea
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 000000000..1e916586e
+index 000000000..b55e2e92f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
-@@ -0,0 +1,2864 @@
+@@ -0,0 +1,2891 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -90609,12 +90665,39 @@ index 000000000..1e916586e
 +		entry = std::find(explosions.begin(), explosions.end(), entry->first) == explosions.end()
 +			? _explosionClocks.erase(entry) : std::next(entry);
 +	}
++	for (auto hidden = _burstHidden.begin(); hidden != _burstHidden.end(); )
++	{
++		const auto &explosions = *_map->getExplosions();
++		hidden = std::find(explosions.begin(), explosions.end(), *hidden) == explosions.end() ? _burstHidden.erase(hidden) : std::next(hidden);
++	}
 +	for (const Explosion *explosion : *_map->getExplosions())
 +	{
 +		const int frame = explosion->getCurrentFrame();
 +		if (frame < 0)
 +		{
 +			continue; // not started yet
++		}
++		// A hit that burst a body (setting "Obliteration") shows no hit animation of its own, its smoke or a railgun's cloud: the
++		// body's blood's cloud is there instead (the owner: "The visceral obliteration cloud should be blood colour"; a player,
++		// GitHub issue #291: "Blood cloud APPEARS to be grey when shooting sectoids with heavy raingun in FMP"; see burstPieces).
++		// A blast's fireball stays.
++		if (!explosion->isBig() && !_burstSpots.empty())
++		{
++			if (!_burstHidden.count(explosion))
++			{
++				const Position at = explosion->getPosition();
++				const Uint32 ticks = SDL_GetTicks();
++				for (const BurstSpot &spot : _burstSpots)
++				{
++					const float dx = at.x - spot.pos[0], dy = at.y - spot.pos[1], dz = at.z - spot.pos[2];
++					if (ticks - spot.at <= 1000 && dx * dx + dy * dy <= spot.reach * spot.reach && std::abs(dz) <= 30.0f)
++					{
++						_burstHidden.insert(explosion);
++						break;
++					}
++				}
++			}
++			if (_burstHidden.count(explosion)) continue;
 +		}
 +		// When the frame changes, note how long the last one lasted (15..250 ms): the next
 +		// frame takes as long to dissolve in. The blend is how far into that dissolve we are.
@@ -93047,10 +93130,10 @@ index 000000000..1e916586e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..efd59df82
+index 000000000..ed72c2baf
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,6011 @@
+@@ -0,0 +1,6094 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -94754,9 +94837,30 @@ index 000000000..efd59df82
 +/// They are in the blood's middle colour BloodSplashBrighter as bright, or brighter, till its brightest channel is
 +/// BloodSplashLeastTop: a dark blood's cloud read grey against the ground and the sky (a tester, GitHub issue #291, of Final
 +/// Mod Pack's sectoids, whose blood is a dark green: "Blood cloud APPEARS to be grey").
-+const int BloodSplashPuffs = 14;
-+const float BloodSplashLifeLeast = 0.6f, BloodSplashLifeMost = 1.0f;
++const int BloodSplashPuffs = 32;
++const float BloodSplashLifeLeast = 0.35f, BloodSplashLifeMost = 0.6f;
 +const double BloodSplashBrighter = 1.7, BloodSplashLeastTop = 160.0;
++/// ... drawn thicker than the clouds of blood in water and growing faster (see drawSeeThroughSmoke): BloodSplashOpacity at
++/// most, from BloodSplashScaleFrom of the smoke's size to BloodSplashScaleTo, full within BloodSplashIn of its life (the
++/// owner: "The visceral obliteration cloud should be blood colour. And appear and dissipate quite quickly").
++const float BloodSplashOpacity = 0.9f, BloodSplashIn = 0.12f;
++/// ... its smoke's darker pixels no darker than BloodSplashLeastShare of the blood's colour: darker still, the palette's
++/// nearest colours were no longer the blood's hue (a green cloud went navy and grey over the sky).
++const double BloodSplashLeastShare = 0.75;
++/// ... and each pixel BloodSplashThicker as thick as the smoke's (at most solid): as thin as smoke, the cloud showed the sky
++/// through it, a green one blue over the sky.
++const double BloodSplashThicker = 1.8;
++const double BloodSplashScaleFrom = 0.6, BloodSplashScaleTo = 1.3;
++/// A burst's body (the owner: "Make the whole obliteration visceral"): ObliterationGoreShare of its pieces are meat, in its
++/// blood's shades ObliterationGoreDarker darker, and one piece in ObliterationDripEvery drips ObliterationDrips drops of its
++/// blood behind it as it flies, each ObliterationDripLag slower; a body that bleeds sprays ObliterationSprayDrops drops a
++/// tile. A burst within LensBurstReach voxels before the eye spatters the view (setting "Blood on the lens", see
++/// drawHurt): LensDropsLeast drops at the reach's end, LensDropsMost at the eye, for LensDropLifeLeast to LensDropLifeMost ms.
++const float ObliterationGoreShare = 0.33f, ObliterationDripLag = 0.09f;
++const int ObliterationGoreDarker = 2, ObliterationDripEvery = 4, ObliterationDrips = 2, ObliterationSprayDrops = 200;
++const float LensBurstReach = 48.0f;
++const int LensDropsLeast = 8, LensDropsMost = 40;
++const Uint32 LensDropLifeLeast = 1600, LensDropLifeMost = 2400;
 +
 +/**
 + * Watches the units for hits and kills, once a frame, by their health, their stun and whether
@@ -95237,7 +95341,9 @@ index 000000000..efd59df82
 +		}
 +	}
 +	const float middle[3] = { (float)feet[0], (float)feet[1], (float)(feet[2] + 0.5 * unit->getHeight() * unitScale) };
++	_burstLookedThrough = lookedThrough;
 +	burstPieces(pieces, middle, away, burn, hot, blast, bleedsWhenBurst(unit), size, bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()), (float)(feet[2] - lift));
++	_burstLookedThrough = false;
 +	return true;
 +}
 +
@@ -95341,13 +95447,23 @@ index 000000000..efd59df82
 +	typedef FirstPersonParticles P;
 +	const float strength = blast ? 1.3f : 1.0f;
 +	const size_t room = _particles.room() > ObliterationRoomKept ? _particles.room() - ObliterationRoomKept : 0;
-+	const size_t extras = (size_t)(90 * size * size);
++	const size_t extras = (size_t)((ObliterationSprayDrops + BloodSplashPuffs + 20 + ObliterationPieces * ObliterationDrips / ObliterationDripEvery) * size * size);
 +	const size_t taken = std::min(pieces.size(), room > extras ? room - extras : 0);
 +	// A random way in all directions (spread evenly over a sphere), for the pieces at the body's very middle and the spray.
 +	auto anyWay = [this](float way[3]) {
 +		const float yaw = _particles.random(0.0f, 6.2831853f), z = _particles.random(-1.0f, 1.0f), flat = std::sqrt(std::max(0.0f, 1.0f - z * z));
 +		way[0] = flat * std::cos(yaw); way[1] = flat * std::sin(yaw); way[2] = z;
 +	};
++	// (one of its blood's colours, as its corpse's picture shows it, at random: see bloodOf; else the game's red)
++	int bloodPick = 0;
++	auto bloodColor = [&]() { return blood.empty() ? _colors.blood[bloodPick++ & 1] : blood[std::min(blood.size() - 1, (size_t)(_particles.random() * blood.size()))]; };
++	// (where a hit burst it, its hit animation drawn no more: see drawShots)
++	if (flesh && !blast)
++	{
++		const Uint32 now = SDL_GetTicks();
++		_burstSpots.erase(std::remove_if(_burstSpots.begin(), _burstSpots.end(), [now](const BurstSpot &spot) { return now - spot.at > 2000; }), _burstSpots.end());
++		_burstSpots.push_back({ { middle[0], middle[1], middle[2] }, 14.0f * size, now });
++	}
 +	for (size_t index = 0; index < taken; ++index)
 +	{
 +		// (an even share of all the pieces when not all fit)
@@ -95371,9 +95487,21 @@ index 000000000..efd59df82
 +		chunk.kind = P::CHUNK;
 +		chunk.group = P::EFFECT;
 +		chunk.color = piece.color;
++		// (a body that bleeds: some of it is meat, its blood's colours darker, and some of it drips blood as it flies, a trail
++		// of drops each a little slower, landing behind it)
++		if (flesh && _particles.random() < ObliterationGoreShare) chunk.color = shadeColor(bloodColor(), ObliterationGoreDarker);
 +		// (charred as it flies, each piece by any part of the burn, some hardly, some all the way: see drawParticles)
 +		chunk.burn = (Uint8)std::lround(burn * _particles.random());
 +		_particles.add(chunk);
++		for (int drip = 0; flesh && index % ObliterationDripEvery == 0 && drip < ObliterationDrips; ++drip)
++		{
++			P::Particle drop = chunk;
++			for (float &component : drop.vel) component *= 1.0f - ObliterationDripLag * (drip + 1);
++			drop.vel[2] += _particles.random(-4.0f, 4.0f);
++			drop.color = bloodColor(); drop.burn = 0; drop.size = (Uint8)_particles.random(3.0f, 5.99f);
++			drop.stain = Options::fpsObliterationGore ? 1 : 0;
++			_particles.add(drop);
++		}
 +		if ((piece.color & 15) + chunk.burn > 15 && hot && _particles.random() < 0.5f)
 +		{
 +			// (an ember off it, glowing in the fire's colours and drifting as it cools)
@@ -95413,25 +95541,23 @@ index 000000000..efd59df82
 +	{
 +		// Drops of blood, thrown the way the pieces go and every way, landing as the pieces do; and a mist of it hanging
 +		// where the body was, fading within a second.
-+		// (the colours of its own blood, as its corpse's picture shows it, at random: see bloodOf; else the game's red)
-+		int pick = 0;
-+		auto bloodColor = [&]() { return blood.empty() ? _colors.blood[pick++ & 1] : blood[std::min(blood.size() - 1, (size_t)(_particles.random() * blood.size()))]; };
 +		// (Slower than the pieces and wider, on a bell curve: most of it splashes out behind them as they fly on, a little
 +		// of it far; it read as too little among the bigger pieces, which flew with it and covered it: a player, GitHub
 +		// issue #284, "think of how the blood splashes BEHIND a car impact, while the body keeps flying".)
 +		auto bell = [&](float low, float high) { return low + (high - low) * (_particles.random() + _particles.random() + _particles.random()) / 3.0f; };
-+		for (int spray = 0; spray < 100 * tiles; ++spray)
++		// (harder, the owner: "Make the whole obliteration visceral": twice the drops, flung faster and further)
++		for (int spray = 0; spray < ObliterationSprayDrops * tiles; ++spray)
 +		{
 +			P::Particle drop;
 +			float way[3];
 +			anyWay(way);
-+			const float along = bell(10.0f, 75.0f) * strength, spread = bell(20.0f, 80.0f);
++			const float along = bell(20.0f, 110.0f) * strength, spread = bell(30.0f, 110.0f);
 +			for (int axis = 0; axis < 3; ++axis)
 +			{
 +				drop.pos[axis] = middle[axis] + _particles.random(-3.0f, 3.0f) * size;
 +				drop.vel[axis] = away[axis] * along + way[axis] * spread;
 +			}
-+			drop.vel[2] += _particles.random(5.0f, 35.0f);
++			drop.vel[2] += _particles.random(10.0f, 45.0f);
 +			drop.age = 0.0f; drop.life = _particles.random(1.4f, 2.8f); drop.gravity = 200.0f; drop.drag = 0.5f;
 +			drop.color = bloodColor(); drop.size = (Uint8)_particles.random(4.0f, 7.99f); drop.kind = P::CHUNK; drop.group = P::EFFECT;
 +			drop.stain = Options::fpsObliterationGore ? 1 : 0; // (setting "Obliteration gore": it stains what it meets, see addGore)
@@ -95457,6 +95583,36 @@ index 000000000..efd59df82
 +			auto fiveBits = [brighter](int channel) { return std::clamp((int)std::lround(channel * brighter * 31.0 / 255.0), 0, 31); };
 +			splashColor = _nearestRgb[(fiveBits(from.r) << 10) | (fiveBits(from.g) << 5) | fiveBits(from.b)];
 +		}
++		// Setting "Blood on the lens": a burst close before the eye spatters the view with its blood, more the closer, round where
++		// it is on the view, the bigger drops running down (see drawHurt). Not in 3DIso, nor from the one looked through, whose
++		// camera holds its last picture clear (see FirstPersonMode::deathCam).
++		if (Options::fpsObliterationLens && !_burstLookedThrough && !_iso && !_isoTurned)
++		{
++			const double world[3] = { middle[0], middle[1], middle[2] };
++			const double dx = world[0] - _eye[0], dy = world[1] - _eye[1], dz = world[2] - _eye[2];
++			const double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
++			double screenX = 0.0, screenY = 0.0, depth = 0.0;
++			if (distance < LensBurstReach && projectToScreen(world, screenX, screenY, depth) && getWidth() > 0 && getHeight() > 0)
++			{
++				const float closeness = 1.0f - (float)distance / LensBurstReach;
++				const int drops = LensDropsLeast + (int)std::lround((LensDropsMost - LensDropsLeast) * closeness);
++				const Uint32 now = SDL_GetTicks();
++				auto bellAround = [&](float spread) { return (_particles.random() + _particles.random() + _particles.random() - 1.5f) * spread; };
++				for (int drop = 0; drop < drops; ++drop)
++				{
++					LensDrop lens;
++					lens.x = std::clamp((float)(screenX / getWidth()) + bellAround(0.35f), 0.02f, 0.98f);
++					lens.y = std::clamp((float)(screenY / getHeight()) + bellAround(0.3f), 0.02f, 0.95f);
++					lens.r = _particles.random(0.008f, 0.04f) * (0.7f + 0.6f * closeness);
++					lens.speed = lens.r > 0.02f ? _particles.random(0.03f, 0.1f) : 0.0f;
++					lens.start = now;
++					lens.life = (Uint32)_particles.random((float)LensDropLifeLeast, (float)LensDropLifeMost);
++					lens.rim = splashColor;
++					lens.inner = shadeColor(splashColor, 3);
++					_lensDrops.push_back(lens);
++				}
++			}
++		}
 +		for (int puff = 0; puff < BloodSplashPuffs * tiles; ++puff)
 +		{
 +			P::Particle cloud;
@@ -95465,11 +95621,12 @@ index 000000000..efd59df82
 +			for (int axis = 0; axis < 3; ++axis)
 +			{
 +				cloud.pos[axis] = middle[axis] + _particles.random(-3.0f, 3.0f) * size;
-+				cloud.vel[axis] = away[axis] * _particles.random(10.0f, 40.0f) * strength + way[axis] * _particles.random(10.0f, 30.0f);
++				cloud.vel[axis] = away[axis] * _particles.random(20.0f, 60.0f) * strength + way[axis] * _particles.random(20.0f, 45.0f);
 +			}
-+			cloud.vel[2] = std::abs(cloud.vel[2]) * 0.5f + _particles.random(0.0f, 8.0f);
-+			cloud.age = 0.0f; cloud.life = _particles.random(BloodSplashLifeLeast, BloodSplashLifeMost); cloud.gravity = -2.0f; cloud.drag = 3.0f;
++			cloud.vel[2] = cloud.vel[2] * 0.4f + _particles.random(0.0f, 5.0f);
++			cloud.age = 0.0f; cloud.life = _particles.random(BloodSplashLifeLeast, BloodSplashLifeMost); cloud.gravity = 0.0f; cloud.drag = 5.0f;
 +			cloud.color = splashColor;
++			cloud.burn = 1; // (a burst's: drawn thicker and growing faster than blood in water, see drawSeeThroughSmoke)
 +			cloud.size = (Uint8)_particles.random(0.0f, 3.99f); // (which of the smoke's four frames it begins on)
 +			cloud.kind = P::WISP; cloud.group = P::EFFECT;
 +			_particles.add(cloud);
@@ -97853,9 +98010,9 @@ index 000000000..efd59df82
 + * @param blood The blood's palette colour.
 + * @return The cloud's frame.
 + */
-+const FirstPersonView::SoftSmoke &FirstPersonView::bloodSmoke(const SoftSmoke &soft, Uint8 blood)
++const FirstPersonView::SoftSmoke &FirstPersonView::bloodSmoke(const SoftSmoke &soft, Uint8 blood, bool vivid)
 +{
-+	const auto key = std::make_pair(&soft, blood);
++	const auto key = std::make_pair(&soft, blood | (vivid ? 256 : 0));
 +	auto made = _bloodSmoke.find(key);
 +	if (made != _bloodSmoke.end())
 +	{
@@ -97867,6 +98024,10 @@ index 000000000..efd59df82
 +	const int width = soft.colors->getWidth(), height = soft.colors->getHeight();
 +	cloud.colors = new Surface(width, height);
 +	cloud.opacity = soft.opacity;
++	if (vivid)
++	{
++		for (Uint8 &opacity : cloud.opacity) opacity = (Uint8)std::min(255.0, opacity * BloodSplashThicker);
++	}
 +	cloud.smooth = soft.smooth;
 +	auto brightness = [&](Uint8 color) { return 0.299 * palette[color].r + 0.587 * palette[color].g + 0.114 * palette[color].b; };
 +	// (the frame's middle brightness: its coloured pixels' mean)
@@ -97881,7 +98042,7 @@ index 000000000..efd59df82
 +	Uint8 remap[256] = {};
 +	for (int color = 1; color < 256; ++color)
 +	{
-+		const double share = brightness((Uint8)color) / middle;
++		const double share = std::max(vivid ? BloodSplashLeastShare : 0.0, brightness((Uint8)color) / middle);
 +		auto fiveBits = [&](int channel) { return std::clamp((int)std::lround(channel * share * 31.0 / 255.0), 0, 31); };
 +		remap[color] = _nearestRgb.empty() ? blood : _nearestRgb[(fiveBits(palette[blood].r) << 10) | (fiveBits(palette[blood].g) << 5) | fiveBits(palette[blood].b)];
 +		if (!remap[color]) remap[color] = blood; // (never the see-through colour)
@@ -97979,9 +98140,9 @@ index 000000000..efd59df82
 +	// Everything to draw: a puff of smoke, its anchor in the world (its frames' anchor pixel),
 +	// the two frames it is between, how far, how opaque (and the most its light allows, see
 +	// smokeOpacityAt), how big and how lit; and a cloud of blood's colour (see bloodSmoke), or 0 for smoke.
-+	struct Puff { double depth; double world[3]; int anchorY; const Surface *from, *to; double blend; float opacity, cap; double scale; int shade; Uint8 blood; };
++	struct Puff { double depth; double world[3]; int anchorY; const Surface *from, *to; double blend; float opacity, cap; double scale; int shade; Uint8 blood; bool vivid; };
 +	std::vector<Puff> puffs;
-+	auto addPuff = [&](const double world[3], int anchorY, int firstFrame, double frameTime, float opacity, float cap, double scale, int shade, Uint8 blood) {
++	auto addPuff = [&](const double world[3], int anchorY, int firstFrame, double frameTime, float opacity, float cap, double scale, int shade, Uint8 blood, bool vivid) {
 +		const int phase = ((int)std::floor(frameTime) % 4 + 4) % 4;
 +		Puff puff;
 +		puff.depth = (world[0] - _eye[0]) * _forward[0] + (world[1] - _eye[1]) * _forward[1] + (world[2] - _eye[2]) * ZScale * _forward[2];
@@ -97996,6 +98157,7 @@ index 000000000..efd59df82
 +		puff.scale = scale;
 +		puff.shade = shade;
 +		puff.blood = blood;
++		puff.vivid = vivid;
 +		if (puff.from) puffs.push_back(puff);
 +	};
 +
@@ -98050,7 +98212,7 @@ index 000000000..efd59df82
 +		const float opacity = most;
 +		const int firstFrame = firstSmokeFrame(tile->getSmoke());
 +		const double frameTime = seconds / FrameSeconds + tile->getAnimationOffset() + variation[2], scale = 1.14 + variation[3] * 0.12;
-+		addPuff(world, 32, firstFrame, frameTime, opacity, cap, scale, _tileViews[tileIndex].light, 0);
++		addPuff(world, 32, firstFrame, frameTime, opacity, cap, scale, _tileViews[tileIndex].light, 0, false);
 +	}
 +	// The wisps: the thinnest smoke's frames, anchored at their middle, growing as they rise,
 +	// fading in over their first quarter and away over their last half. And under water the clouds
@@ -98067,9 +98229,13 @@ index 000000000..efd59df82
 +		{
 +			const double world[3] = { particle.pos[0], particle.pos[1], particle.pos[2] };
 +			const int shade = (int)std::lround(std::clamp(lightAt(particle.pos[0], particle.pos[1], particle.pos[2]), 0.0f, 15.0f));
-+			const float thin = std::min(std::clamp(age / 0.1f, 0.0f, 1.0f), std::pow(1.0f - age, 1.5f));
-+			addPuff(world, 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.0) + particle.size, BloodCloudOpacity * thin, BloodCloudOpacity,
-+				BloodCloudScaleFrom + (BloodCloudScaleTo - BloodCloudScaleFrom) * std::sqrt(age), shade, particle.color);
++			// (a burst's quick cloud on land, see burstPieces: in at once, thick, swelling fast and thinning out)
++			const bool splash = particle.burn == 1;
++			const float in = splash ? BloodSplashIn : 0.1f, most = splash ? BloodSplashOpacity : BloodCloudOpacity;
++			const float thin = std::min(std::clamp(age / in, 0.0f, 1.0f), std::pow(1.0f - age, splash ? 1.2f : 1.5f));
++			const double scaleFrom = splash ? BloodSplashScaleFrom : BloodCloudScaleFrom, scaleTo = splash ? BloodSplashScaleTo : BloodCloudScaleTo;
++			addPuff(world, 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.0) + particle.size, most * thin, most,
++				scaleFrom + (scaleTo - scaleFrom) * std::sqrt(age), shade, particle.color, splash);
 +			continue;
 +		}
 +		const float fade = std::min(std::clamp(age / 0.25f, 0.0f, 1.0f), std::clamp((1.0f - age) / 0.5f, 0.0f, 1.0f));
@@ -98081,7 +98247,7 @@ index 000000000..efd59df82
 +			continue;
 +		}
 +		addPuff(world, 20, firstSmokeFrame(1), seconds / (FrameSeconds * 1.5) + particle.size, cap * (0.45f / 0.85f) * fade * fade * (3.0f - 2.0f * fade),
-+			cap, 0.35 + 0.4 * age, shade, 0);
++			cap, 0.35 + 0.4 * age, shade, 0, false);
 +	}
 +	// Setting "Blood trails" under water: each place the wounded bled (see drawBlood) hangs as a faint cloud of their blood
 +	// over its floor for the rest of the battle, as thick as the blood there, swaying as the smoke does (the owner's choice:
@@ -98119,7 +98285,7 @@ index 000000000..efd59df82
 +			const std::vector<Uint8> &colors = unit ? bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()) : none;
 +			const Uint8 color = colors.empty() ? _colors.blood[1] : colors[colors.size() / 2];
 +			addPuff(world, 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.5) + variation[2] * 4.0, BloodTrailCloudOpacity * thick, BloodTrailCloudOpacity,
-+				BloodTrailCloudScale * (0.6 + 0.4 * thick), shade, color);
++				BloodTrailCloudScale * (0.6 + 0.4 * thick), shade, color, false);
 +		}
 +	}
 +
@@ -98137,7 +98303,7 @@ index 000000000..efd59df82
 +		for (const Puff &puff : puffs)
 +		{
 +			const int step = std::min(SmokeBlendSteps - 1, (int)(puff.blend * SmokeBlendSteps));
-+			const SoftSmoke &soft = puff.blood ? bloodSmoke(softSmokeBlend(puff.from, puff.to, step, false), puff.blood) : softSmokeBlend(puff.from, puff.to, step, original);
++			const SoftSmoke &soft = puff.blood ? bloodSmoke(softSmokeBlend(puff.from, puff.to, step, false), puff.blood, puff.vivid) : softSmokeBlend(puff.from, puff.to, step, original);
 +			soft.findRuns();
 +			_smokeDraws.push_back({ &soft, { puff.world[0], puff.world[1], puff.world[2] }, puff.anchorY, puff.opacity, puff.cap, puff.scale, puff.shade });
 +		}
@@ -126243,7 +126409,7 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..997c8a961
+index 000000000..757a9b80e
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
 @@ -0,0 +1,1624 @@
@@ -126657,7 +126823,7 @@ index 000000000..997c8a961
 +			"fpsMeleeFloors", "fpsAimExact", "fpsCloseEyeShots", "fpsTrajectory", "fpsConfirmFire", "fpsForceArcing", "fpsForceBlocked", "fpsPelletsInFlight",
 +			"fpsEachPellet", "fpsInstantChains", "fpsSpriteHitboxes", "fpsQuickDeaths", "fpsLiveScanner", "fpsAutoEquipGunsFirst", "fpsObliterationClassic", "fpsObliterationAllMods" } },
 +		{ "STR_FPS_SECTION_GRAPHICS", { "fpsSmoothLighting", "fpsHaze", "fpsUnseenTerrain", "fpsViewDistance", "fpsFogOfWar", "fpsWallPaint", "fpsSmoke", "fpsSmokeOpacity",
-+			"fpsNightSmokeOpacity", "fpsViewModel", "fpsSpriteUpscale", "fpsUnitSize", "fpsMuzzleFlash", "fpsFlashlightReach", "fpsHitFlash", "fpsObliteration", "fpsObliterationGore", "fpsBloodTrails", "fpsUnderwaterBlood", "fpsSmoothFire", "fpsScreenShake", "fpsNightVisionUnits", "fpsParticles", "fpsUfoLights",
++			"fpsNightSmokeOpacity", "fpsViewModel", "fpsSpriteUpscale", "fpsUnitSize", "fpsMuzzleFlash", "fpsFlashlightReach", "fpsHitFlash", "fpsObliteration", "fpsObliterationGore", "fpsObliterationLens", "fpsBloodTrails", "fpsUnderwaterBlood", "fpsSmoothFire", "fpsScreenShake", "fpsNightVisionUnits", "fpsParticles", "fpsUfoLights",
 +			"fpsGhostParts", "fpsGhostOpacity", "fpsGhostOpenDoors", "fpsLiftBeams", "fpsSeeThroughCrops", "fpsSeeThroughCorpses", "fpsDiscreetEdge" } },
 +		{ "STR_FPS_SECTION_HUD", { "fpsCrosshair", "fpsCrosshairInfo", "fpsCrosshairCosts", "fpsCrosshairDamage", "fpsRangefinder", "fpsAccuracyLine", "fpsBlastRadius", "fpsUnitNames", "fpsStatBars", "fpsCraftIcons",
 +			"fpsHitboxes", "fpsGlowingOutlines", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
