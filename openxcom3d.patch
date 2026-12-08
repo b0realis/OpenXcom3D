@@ -20376,14 +20376,14 @@ index 746f3a4a5..0689e2e1b 100644
  	void mapOver(Action *action);
  	/// Handler for pressing the map.
 diff --git a/src/Battlescape/Camera.cpp b/src/Battlescape/Camera.cpp
-index 5a59f27fa..328365241 100644
+index 5a59f27fa..80081eb99 100644
 --- a/src/Battlescape/Camera.cpp
 +++ b/src/Battlescape/Camera.cpp
 @@ -22,6 +22,8 @@
  #include "../Engine/Options.h"
  #include "../Engine/Timer.h"
  #include "../fmath.h"
-+#include <algorithm> // (OpenXcom3D: see scrollSteps)
++#include <algorithm> // (OpenXcom3D: see scrollTick)
 +#include <SDL_timer.h>
  
  namespace OpenXcom
@@ -20472,67 +20472,147 @@ index 5a59f27fa..328365241 100644
  			{
  				_scrollMouseX = -scrollSpeed;
  				_scrollMouseY /=2;
-@@ -312,7 +318,8 @@ void Camera::keyboardRelease(Action *action, State *)
+@@ -218,6 +224,7 @@ void Camera::mouseOver(Action *action, State *)
+ 		if ((_scrollMouseX || _scrollMouseY) && !_scrollMouseTimer->isRunning() && !_scrollKeyTimer->isRunning() && 0==(SDL_GetMouseState(0,0)&SDL_BUTTON(Options::battleDragScrollButton)))
+ 		{
+ 			_scrollMouseTimer->start();
++			scrollTimerStarted(); // (OpenXcom3D: see scrollTick)
+ 		}
+ 		else if ((!_scrollMouseX && !_scrollMouseY) && _scrollMouseTimer->isRunning())
+ 		{
+@@ -260,6 +267,7 @@ void Camera::keyboardPress(Action *action, State *)
+ 	if ((_scrollKeyX || _scrollKeyY) && !_scrollKeyTimer->isRunning() && !_scrollMouseTimer->isRunning() && 0==(SDL_GetMouseState(0,0)&SDL_BUTTON(Options::battleDragScrollButton)))
+ 	{
+ 		_scrollKeyTimer->start();
++		scrollTimerStarted(); // (OpenXcom3D: see scrollTick)
+ 	}
+ 	else if ((!_scrollKeyX && !_scrollKeyY) && _scrollKeyTimer->isRunning())
+ 	{
+@@ -300,6 +308,7 @@ void Camera::keyboardRelease(Action *action, State *)
+ 	if ((_scrollKeyX || _scrollKeyY) && !_scrollKeyTimer->isRunning() && !_scrollMouseTimer->isRunning() && 0==(SDL_GetMouseState(0,0)&SDL_BUTTON(Options::battleDragScrollButton)))
+ 	{
+ 		_scrollKeyTimer->start();
++		scrollTimerStarted(); // (OpenXcom3D: see scrollTick)
+ 	}
+ 	else if ((!_scrollKeyX && !_scrollKeyY) && _scrollKeyTimer->isRunning())
+ 	{
+@@ -312,7 +321,7 @@ void Camera::keyboardRelease(Action *action, State *)
   */
  void Camera::scrollMouse()
  {
 -	scrollXY(_scrollMouseX, _scrollMouseY, true);
-+	const int steps = scrollSteps(); // (OpenXcom3D: see there)
-+	scrollXY(_scrollMouseX * steps, _scrollMouseY * steps, true);
++	scrollTick(_scrollMouseX, _scrollMouseY); // (OpenXcom3D: see there)
  }
  
  /**
-@@ -320,7 +327,36 @@ void Camera::scrollMouse()
+@@ -320,7 +329,86 @@ void Camera::scrollMouse()
   */
  void Camera::scrollKey()
  {
 -	scrollXY(_scrollKeyX, _scrollKeyY, true);
-+	const int steps = scrollSteps(); // (OpenXcom3D: see there)
-+	scrollXY(_scrollKeyX * steps, _scrollKeyY * steps, true);
++	scrollTick(_scrollKeyX, _scrollKeyY); // (OpenXcom3D: see there)
++}
++
++
++/**
++ * (OpenXcom3D) A scroll timer's tick: the map moved a step (as ever), or with 3DIso showing the map (see setScrollCatchUp)
++ * by as much of the step as the time since the last tick is of the classic map's step, the parts of
++ * a pixel carried over. The classic map moves its step at its scroll timers' ticks, 15 ms apart at least, about one a
++ * frame at its 60 frames a second, steadily. 3DIso's frames are drawn slower, and unevenly: whole steps at the timers'
++ * ticks, and those caught up with the clock, moved its picture 8, 0, 16, 8, 24, 0 pixels a frame where the map moves 8,
++ * 8, 8 (players: "3DIso scrolling is jagged compared to classical iso"). With the timers ticking each time round the
++ * game's loop (see setScrollCatchUp), the picture moves by the time between its frames: as far a frame, frame after
++ * frame, at the map's speed. Through the picture's zoom and turn (see setScrollTransform) before the parts carried, so
++ * that small moves aren't rounded away. A pause (a tick a quarter of a second after the last) moves nothing.
++ * @param x The step across.
++ * @param y The step down.
++ */
++void Camera::scrollTick(int x, int y)
++{
++	if (!_scrollCatchUp)
++	{
++		scrollXY(x, y, true);
++		return;
++	}
++	const Uint32 now = SDL_GetTicks(), since = now - _scrollLastTick;
++	_scrollLastTick = now;
++	if (since > 250)
++	{
++		_scrollCarry[0] = _scrollCarry[1] = 0.0;
++		return;
++	}
++	// (the classic map's step: a tick of its scroll timers, 15 ms apart at least and checked each time round the game's loop,
++	// comes once a frame at the game's frame rate limit, 60: a step in 16.7 ms; above it, in 15 and the loop's millisecond)
++	const double stepTime = Options::FPS > 0 ? std::max(16.0, 1000.0 / Options::FPS) : 16.0;
++	double moveX = x * (since / stepTime), moveY = y * (since / stepTime);
++	if (_scrollTransform) _scrollTransform(moveX, moveY);
++	_scrollCarry[0] += moveX;
++	_scrollCarry[1] += moveY;
++	const int byX = (int)_scrollCarry[0], byY = (int)_scrollCarry[1]; // (whole pixels, toward nothing: the rest carried)
++	_scrollCarry[0] -= byX;
++	_scrollCarry[1] -= byY;
++	if (byX || byY) scrollXY(byX, byY, true, true);
 +}
 +
 +/**
-+ * (OpenXcom3D) How many of its steps a scroll's tick makes. The scroll timers tick at most once a frame, every
-+ * Map::SCROLL_INTERVAL ms (15) at best: on the map's own 60 frames a second, about once each. 3DIso draws the map at the
-+ * display's size more slowly (20 to 45 ms a frame), and the edge and key scrolling went at half its speed or less (a
-+ * player, GitHub issue #288: "Edge scroll on display slowed down abnormally, even when moving charecters seemed ok?").
-+ * While 3DIso shows the map (see setScrollCatchUp), a tick steps as often as the classic map would have stepped in the time
-+ * since the last (at most eight times: a frame of a few tenths of a second is a pause, one step); elsewhere once, as ever.
-+ * @return The steps.
++ * (OpenXcom3D) With 3DIso showing the map, the edge or key scrolling moved on to now, as 3DIso takes the camera for its
++ * frame (see FirstPersonMode::updateIsoView): the timers tick first in the battle's think, and the rest of a slow think
++ * showed in the next frame's move.
 + */
-+int Camera::scrollSteps()
++void Camera::scrollNow()
 +{
-+	const Uint32 now = SDL_GetTicks(), since = now - _scrollLastTick;
-+	_scrollLastTick = now;
-+	if (!_scrollCatchUp || since > 250)
++	if (!_scrollCatchUp) return;
++	if (_scrollMouseTimer && _scrollMouseTimer->isRunning()) scrollTick(_scrollMouseX, _scrollMouseY);
++	else if (_scrollKeyTimer && _scrollKeyTimer->isRunning()) scrollTick(_scrollKeyX, _scrollKeyY);
++}
++
++/**
++ * (OpenXcom3D) A scroll timer started: its first tick moves by the time since now (see scrollTick), not since the last
++ * scroll's.
++ */
++void Camera::scrollTimerStarted()
++{
++	_scrollLastTick = SDL_GetTicks();
++	_scrollCarry[0] = _scrollCarry[1] = 0.0;
++}
++
++/**
++ * (OpenXcom3D) 3DIso shows the map, or not: its edge and key scrolling move by the time gone (see scrollTick), the scroll
++ * timers ticking each time round the game's loop (a timer ticks once a time at most); the map's own, at their interval.
++ * @param on Whether 3DIso shows the map.
++ */
++void Camera::setScrollCatchUp(bool on)
++{
++	if (on == _scrollCatchUp) return;
++	_scrollCatchUp = on;
++	for (Timer *timer : { _scrollMouseTimer, _scrollKeyTimer })
 +	{
-+		_scrollOwed = 0;
-+		return 1;
++		if (timer) timer->setInterval(on ? 1 : 15); // (the map's own: Map::SCROLL_INTERVAL)
 +	}
-+	// (a step each of the scroll timers' ticks, Map::SCROLL_INTERVAL, 15 ms, which the classic map runs at most once a
-+	// frame: at the game's frame rate limit, 60, a step in 16.7 ms; 3DIso stepped every 15 ms and scrolled a tenth faster
-+	// than the map: the owner, "Same with map scroll speed!")
-+	const Uint32 interval = Options::FPS > 0 ? std::max<Uint32>(15, (Uint32)(1000 / Options::FPS)) : 15;
-+	_scrollOwed += since;
-+	const int steps = std::clamp((int)(_scrollOwed / interval), 1, 8);
-+	_scrollOwed -= std::min(_scrollOwed, steps * interval);
-+	return steps;
++	scrollTimerStarted();
  }
  
  /**
-@@ -329,8 +365,10 @@ void Camera::scrollKey()
+@@ -329,8 +417,17 @@ void Camera::scrollKey()
   * @param y Y deviation.
   * @param redraw Redraw map or not.
   */
 -void Camera::scrollXY(int x, int y, bool redraw)
 +void Camera::scrollXY(int x, int y, bool redraw, bool raw)
  {
-+	if (_scrollTransform && !raw) _scrollTransform(x, y); // (3DIso research: its picture zoomed or turned)
++	if (_scrollTransform && !raw)
++	{
++		// (3DIso research: its picture zoomed or turned)
++		double moveX = x, moveY = y;
++		_scrollTransform(moveX, moveY);
++		x = (int)std::lround(moveX);
++		y = (int)std::lround(moveY);
++	}
 +	const Position before = _mapOffset; // (OpenXcom3D: see takeScrolled)
  	_mapOffset.x += x;
  	_mapOffset.y += y;
  
-@@ -338,7 +376,7 @@ void Camera::scrollXY(int x, int y, bool redraw)
+@@ -338,7 +435,7 @@ void Camera::scrollXY(int x, int y, bool redraw)
  	{
  		int xx = 0;
  		int yy = 0;
@@ -20541,7 +20621,7 @@ index 5a59f27fa..328365241 100644
  		_center.x = xx;
  		_center.y = yy;
  
-@@ -352,6 +390,8 @@ void Camera::scrollXY(int x, int y, bool redraw)
+@@ -352,6 +449,8 @@ void Camera::scrollXY(int x, int y, bool redraw)
  		break;
  	}
  	while (true);
@@ -20550,7 +20630,7 @@ index 5a59f27fa..328365241 100644
  
  	_map->refreshSelectorPosition();
  	if (redraw) _map->invalidate();
-@@ -369,7 +409,7 @@ void Camera::jumpXY(int x, int y)
+@@ -369,7 +468,7 @@ void Camera::jumpXY(int x, int y)
  	_mapOffset.y += y;
  	int xx = 0;
  	int yy = 0;
@@ -20559,7 +20639,7 @@ index 5a59f27fa..328365241 100644
  	_center.x = xx;
  	_center.y = yy;
  }
-@@ -425,8 +465,8 @@ void Camera::centerOnPosition(Position mapPos, bool redraw)
+@@ -425,8 +524,8 @@ void Camera::centerOnPosition(Position mapPos, bool redraw)
  	_center.y = Clamp<int>(_center.y, -1, _mapsize_y);
  	convertMapToScreen(_center, &screenPos);
  
@@ -20570,7 +20650,7 @@ index 5a59f27fa..328365241 100644
  
  	_mapOffset.z = _center.z;
  	if (redraw) _map->draw();
-@@ -583,6 +623,10 @@ bool Camera::isOnScreen(Position mapPos, const bool unitWalking, const int unitS
+@@ -583,6 +682,10 @@ bool Camera::isOnScreen(Position mapPos, const bool unitWalking, const int unitS
  	}
  	screenPos.x += _mapOffset.x + posx;
  	screenPos.y += _mapOffset.y + posy;
@@ -20581,7 +20661,7 @@ index 5a59f27fa..328365241 100644
  	if (unitWalking)
  	{
  /* pretty hardcoded hack to handle overlapping by icons
-@@ -601,20 +645,21 @@ __________
+@@ -601,20 +704,21 @@ __________
  			sizey += _spriteWidth/2;
  		}
  		if ( screenPos.x < 0 - sizex
@@ -20610,7 +20690,7 @@ index 5a59f27fa..328365241 100644
  	}
  }
  
-@@ -638,4 +683,52 @@ void Camera::stopMouseScrolling()
+@@ -638,4 +742,52 @@ void Camera::stopMouseScrolling()
  	_scrollMouseTimer->stop();
  }
  
@@ -20664,7 +20744,7 @@ index 5a59f27fa..328365241 100644
 +
  }
 diff --git a/src/Battlescape/Camera.h b/src/Battlescape/Camera.h
-index 49ac00209..a3aecc53d 100644
+index 49ac00209..83bfb74c1 100644
 --- a/src/Battlescape/Camera.h
 +++ b/src/Battlescape/Camera.h
 @@ -18,6 +18,8 @@
@@ -20676,21 +20756,23 @@ index 49ac00209..a3aecc53d 100644
  
  namespace OpenXcom
  {
-@@ -32,8 +34,13 @@ class Map;
+@@ -32,8 +34,15 @@ class Map;
   */
  class Camera
  {
-+	std::function<void(int&, int&)> _scrollTransform; // (3DIso research: see setScrollTransform)
++	std::function<void(double&, double&)> _scrollTransform; // (3DIso research: see setScrollTransform)
  private:
  	Timer *_scrollMouseTimer, *_scrollKeyTimer;
 +	Position _scrolledBy; // OpenXcom3D: what scrollXY moved the offset by since takeScrolled
-+	bool _scrollCatchUp = false; // OpenXcom3D: 3DIso shows the map: a scroll's tick steps by the time gone (see scrollSteps)
-+	Uint32 _scrollLastTick = 0, _scrollOwed = 0;
-+	int scrollSteps();
++	bool _scrollCatchUp = false; // OpenXcom3D: 3DIso shows the map: the edge and key scrolling move by the time gone (see scrollTick)
++	Uint32 _scrollLastTick = 0;
++	double _scrollCarry[2] = { 0.0, 0.0 }; // OpenXcom3D: ... the parts of a pixel not moved yet, on the map
++	void scrollTick(int x, int y);
++	void scrollTimerStarted();
  	int _spriteWidth, _spriteHeight;
  	int _mapsize_x, _mapsize_y, _mapsize_z;
  	int _screenWidth, _screenHeight;
-@@ -44,6 +51,11 @@ private:
+@@ -44,6 +53,11 @@ private:
  	bool _showAllLayers;
  	bool _showSingleLayer;
  	Map *_map;
@@ -20702,7 +20784,7 @@ index 49ac00209..a3aecc53d 100644
  public:
  	static const int SCROLL_BORDER = 5;
  	static const int SCROLL_DIAGONAL_EDGE = 60;
-@@ -68,7 +80,13 @@ public:
+@@ -68,7 +82,15 @@ public:
  	/// Scrolls the view for keyboard-scrolling.
  	void scrollKey();
  	/// Scrolls the view a certain amount.
@@ -20710,14 +20792,16 @@ index 49ac00209..a3aecc53d 100644
 +	void scrollXY(int x, int y, bool redraw, bool raw = false);
 +	/// 3DIso research: how a scroll asked for on the screen becomes the map's own, when 3DIso shows the map zoomed or turned
 +	/// (raw scrolls, its own, are left alone); none: as it is.
-+	void setScrollTransform(std::function<void(int&, int&)> transform) { _scrollTransform = std::move(transform); }
++	void setScrollTransform(std::function<void(double&, double&)> transform) { _scrollTransform = std::move(transform); }
 +	bool hasScrollTransform() const { return (bool)_scrollTransform; }
-+	/// OpenXcom3D: 3DIso shows the map (drawn slower than the map's own): the edge and key scrolling keep their speed (see scrollSteps).
-+	void setScrollCatchUp(bool on) { _scrollCatchUp = on; }
++	/// OpenXcom3D: 3DIso shows the map (drawn slower than the map's own): the edge and key scrolling keep their speed, smoothly (see scrollTick).
++	void setScrollCatchUp(bool on);
++	/// OpenXcom3D: with 3DIso showing the map, the edge or key scrolling moved on to now (see scrollTick).
++	void scrollNow();
  	/// Jumps the view (when projectile in motion).
  	void jumpXY(int x, int y);
  	/// Moves map layer up.
-@@ -97,6 +115,9 @@ public:
+@@ -97,6 +119,9 @@ public:
  	Position getMapOffset() const;
  	/// Sets the map x/y screen offset.
  	void setMapOffset(const Position& pos);
@@ -20727,7 +20811,7 @@ index 49ac00209..a3aecc53d 100644
  	/// Toggles showing all map layers.
  	int toggleShowAllLayers();
  	/// Checks if the camera is showing all map layers.
-@@ -113,6 +134,10 @@ public:
+@@ -113,6 +138,10 @@ public:
  	void stopKeyScrolling();
  	/// stop mouse scrolling.
  	void stopMouseScrolling();
@@ -43894,7 +43978,7 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..a6c5ec32a
+index 000000000..8b2d416b3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
 @@ -0,0 +1,5747 @@
@@ -48692,11 +48776,8 @@ index 000000000..a6c5ec32a
 +		// Scrolling as the picture shows the map: as fast on the screen at any zoom, and the way the arrows point on a turned or
 +		// tilted picture (see isoMoveOnMap).
 +		const double turn = _isoTurnNow, tilt = _isoTiltNow, zoom = _isoZoom;
-+		map->getCamera()->setScrollTransform([turn, tilt, zoom](int &x, int &y) {
-+			double moveX = x, moveY = y;
-+			isoMoveOnMap(turn, tilt, zoom, moveX, moveY);
-+			x = (int)std::lround(moveX);
-+			y = (int)std::lround(moveY);
++		map->getCamera()->setScrollTransform([turn, tilt, zoom](double &x, double &y) {
++			isoMoveOnMap(turn, tilt, zoom, x, y);
 +		});
 +	}
 +	else map->getCamera()->setScrollTransform(nullptr);
@@ -48709,6 +48790,9 @@ index 000000000..a6c5ec32a
 +	map->setOverlayTarget(overlayWanted ? _isoOverlay : nullptr);
 +	if (!show && !dump) return;
 +	Camera *camera = map->getCamera();
++	// (the edge or key scrolling moved on to now, as the camera is taken for the frame: its tick comes first in the battle's
++	// think, and a slow think showed its time in the next frame's move, see Camera::scrollTick)
++	if (_game->isState(_state) && _state->_popups.empty()) camera->scrollNow();
 +	_isoView->setPalette(map->getPalette());
 +	// (the map's levels: up to the view level; all of them with "show all layers"; the view level alone with "single layer")
 +	const int lowLevel = camera->getShowSingleLayer() ? camera->getViewLevel() : 0;

@@ -4792,11 +4792,8 @@ void FirstPersonMode::updateIsoView()
 		// Scrolling as the picture shows the map: as fast on the screen at any zoom, and the way the arrows point on a turned or
 		// tilted picture (see isoMoveOnMap).
 		const double turn = _isoTurnNow, tilt = _isoTiltNow, zoom = _isoZoom;
-		map->getCamera()->setScrollTransform([turn, tilt, zoom](int &x, int &y) {
-			double moveX = x, moveY = y;
-			isoMoveOnMap(turn, tilt, zoom, moveX, moveY);
-			x = (int)std::lround(moveX);
-			y = (int)std::lround(moveY);
+		map->getCamera()->setScrollTransform([turn, tilt, zoom](double &x, double &y) {
+			isoMoveOnMap(turn, tilt, zoom, x, y);
 		});
 	}
 	else map->getCamera()->setScrollTransform(nullptr);
@@ -4809,6 +4806,9 @@ void FirstPersonMode::updateIsoView()
 	map->setOverlayTarget(overlayWanted ? _isoOverlay : nullptr);
 	if (!show && !dump) return;
 	Camera *camera = map->getCamera();
+	// (the edge or key scrolling moved on to now, as the camera is taken for the frame: its tick comes first in the battle's
+	// think, and a slow think showed its time in the next frame's move, see Camera::scrollTick)
+	if (_game->isState(_state) && _state->_popups.empty()) camera->scrollNow();
 	_isoView->setPalette(map->getPalette());
 	// (the map's levels: up to the view level; all of them with "show all layers"; the view level alone with "single layer")
 	const int lowLevel = camera->getShowSingleLayer() ? camera->getViewLevel() : 0;
