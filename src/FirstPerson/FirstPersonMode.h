@@ -1450,6 +1450,8 @@ private:
 	bool iso3DOn() const;
 	/// 3DIso: the battle's timers catch up while the player's unit walks (see paceIsoWalk); whether they were let to.
 	bool _isoWalkCatchUp = false;
+	double _isoWalkTicks = 0.0;            // 3DIso: the classic map's ticks owed to the walk, a share of one carried over (see paceIsoWalk)
+	Uint32 _isoWalkLast = 0;               // ... when they were last counted
 	void paceIsoWalk();
 	void startIsoFlight(BattleUnit *unit, bool to3D);
 	bool drawIsoFlight(Uint32 now); // a frame of it; false once it's over
