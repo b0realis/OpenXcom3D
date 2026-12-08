@@ -462,16 +462,17 @@ def build_from_source(workdir, repo, jobs):
     if not source.exists():
         run(["git", "clone", "--branch", BASE_BRANCH, repo, source])
     run(["git", "-C", source, "fetch", "--quiet", "origin", BASE_COMMIT])
-    run(["git", "-C", source, "checkout", "--quiet", "--detach", BASE_COMMIT])
+    # (exactly the base commit, whatever an earlier run left in this clone: an older version's patch, its added files;
+    # they made the new patch fail to apply, "CMakeLists.txt: patch does not apply", "... already exists in working
+    # directory". The build folder stays, so a rebuild only compiles what changed.)
+    run(["git", "-C", source, "checkout", "--quiet", "--force", "--detach", BASE_COMMIT])
+    run(["git", "-C", source, "reset", "--quiet", "--hard", BASE_COMMIT])
+    run(["git", "-C", source, "clean", "-fdq", "-e", "/build/"])
 
-    # The patch on top (a source tree that already has it, from an earlier run, is fine).
-    check = subprocess.run(["git", "-C", str(source), "apply", "--check", str(patch)])
-    if check.returncode == 0:
-        run(["git", "-C", source, "apply", patch])
-    elif subprocess.run(["git", "-C", str(source), "apply", "--check", "--reverse", str(patch)]).returncode == 0:
-        say("  the patch is already applied")
-    else:
+    # The patch on top.
+    if subprocess.run(["git", "-C", str(source), "apply", "--check", str(patch)]).returncode != 0:
         fail("the patch doesn't apply to %s at %s" % (source, BASE_COMMIT))
+    run(["git", "-C", source, "apply", patch])
 
     # A release build.
     build = source / "build"
@@ -572,7 +573,7 @@ def main():
     parser.add_argument("--ufo", help="folder with the original UFO: Enemy Unknown / UFO Defense data")
     parser.add_argument("--tftd", help="folder with the original Terror From The Deep data")
     parser.add_argument("--from-source", action="store_true", help="build from the OXCE base commit plus the OpenXcom3D patch")
-    parser.add_argument("--workdir", help="where to clone and build with --from-source (default ~/.cache/openxcom3d-build)")
+    parser.add_argument("--workdir", help="where to clone and build with --from-source (default $XDG_CACHE_HOME/openxcom3d-build, ~/.cache/openxcom3d-build without it); it can be deleted after the install")
     parser.add_argument("--repo", default=BASE_REPO, help="OXCE repository to clone (default %(default)s)")
     parser.add_argument("--jobs", type=int, default=min(8, multiprocessing.cpu_count()), help="parallel build jobs")
     parser.add_argument("--desktop", action="store_true", help="also add a menu entry")
@@ -603,7 +604,9 @@ def main():
 
     # The game: built from source, or the prebuilt release next to this script.
     if args.from_source:
-        workdir = Path(args.workdir or Path.home() / ".cache" / "openxcom3d-build").expanduser().resolve()
+        cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+        workdir = Path(args.workdir or cache / "openxcom3d-build").expanduser().resolve()
+        say("Building in %s (a cache: it can be deleted after the install; --workdir puts it elsewhere)" % workdir)
         binary_dir, mod_dir = build_from_source(workdir, args.repo, max(1, args.jobs))
         data_dir = binary_dir
     else:

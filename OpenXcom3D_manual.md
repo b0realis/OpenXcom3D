@@ -185,15 +185,15 @@ Every command, step by step, for Linux, for Windows with MinGW (MSYS2), and for 
 #### With the installer
 
 ```sh
-python3 install.py --from-source [--workdir ~/.cache/openxcom3d-build] [--jobs 8]
+python3 install.py --from-source [--workdir DIR] [--jobs 8]
 ```
 
 1. It checks the build tools; if something is missing it prints the install command for Debian/Ubuntu, Arch or Fedora.
-2. It clones `oxce-plus` from GitHub and checks out the commit above.
+2. It clones `oxce-plus` from GitHub into its work folder, a cache (`$XDG_CACHE_HOME/openxcom3d-build`, `~/.cache/openxcom3d-build` without it; `--workdir` puts it elsewhere), and checks out the commit above, exactly: whatever an earlier run left there (an older version's patch) is reset first, its build folder kept.
 3. It applies `openxcom3d.patch` and builds with CMake (Release).
-4. It installs the result like option A.
+4. It installs the result like option A. The work folder can be deleted after that; a later run clones again.
 
-`--repo` uses another clone, e.g. a local mirror.
+`--repo` uses another clone, e.g. a local mirror. The game is started by `play.sh` in the install folder (it passes the data folder, the profile and your games); started by hand, `bin/openxcom` finds the data folder beside it (`../data`) by itself.
 
 #### By hand
 
@@ -1180,6 +1180,13 @@ What `FirstPersonView` draws:
 | `OpenXcom.2010.vcxproj{,.filters}` | The add-on's files |
 
 ## 11. Version history
+
+### 1.18 (not released)
+
+On main, after 1.18-experimental-3:
+
+- **The installer builds again over an older build** (a player on the OpenXcom forum: `python3 install.py --from-source` stopped with "CMakeLists.txt: patch does not apply" and "... already exists in working directory", until he deleted its cache). The clone it builds in, kept from an earlier run, still had the older version's patch, and the new one didn't apply over it. It now resets the clone to the base commit exactly before patching (keeping its build folder, so a rebuild compiles only what changed), and takes its work folder from `$XDG_CACHE_HOME` (the XDG place for a cache), saying where it is and that it can be deleted.
+- **The game finds its data started by hand** (the same player: "VFS::map_common(): failed to map 'common'", "FileRecord::at(openxcom.png): requested file not found", the game started as `./openxcom` in its `bin` folder without `play.sh`). The packages and the installer lay the game out as `bin/` and `data/` side by side, and only `play.sh` (`play.bat`) told the game where its data is; the game looked beside itself and in the system's folders. Now it looks in `../data` beside its binary too, on Linux and Windows.
 
 ### 1.18-experimental-3 (2026-12-08, a pre-release)
 

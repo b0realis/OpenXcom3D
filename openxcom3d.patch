@@ -24979,10 +24979,31 @@ index 839f80345..53340f307 100644
  # Pack libraries into bundle and link executable appropriately
  if ( APPLE AND CREATE_BUNDLE )
 diff --git a/src/Engine/CrossPlatform.cpp b/src/Engine/CrossPlatform.cpp
-index bea3b31f0..2c7eb8682 100644
+index bea3b31f0..e7674ec80 100644
 --- a/src/Engine/CrossPlatform.cpp
 +++ b/src/Engine/CrossPlatform.cpp
-@@ -351,6 +351,16 @@ std::vector<std::string> findDataFolders()
+@@ -260,6 +260,9 @@ std::vector<std::string> findDataFolders()
+ 		path.push_back('/');
+ 		Log(LOG_DEBUG) << "findDataFolders(): GetModuleFileNameW/PathRemoveFileSpecW: " << path;
+ 		if (seen.end() == seen.find(path)) { seen.insert(path); list.push_back(path); }
++		// (OpenXcom3D: its zip's layout, bin\ and data\ side by side: the binary started by hand, without play.bat's -data)
++		const std::string beside = path + "../data/";
++		if (seen.end() == seen.find(beside)) { seen.insert(beside); list.push_back(beside); }
+ 	}
+ 
+ 	// Get working directory
+@@ -338,8 +341,10 @@ std::vector<std::string> findDataFolders()
+ 			const size_t dir_pos = exe_path.find_last_of("/");
+ 			if (dir_pos != std::string::npos) {
+ 				std::string dir = exe_path.substr(0, dir_pos);
++				const std::string beside = dir + "/../data/"; // OpenXcom3D: its packages' and installer's layout, bin/ and data/ side by side (the binary started by hand, without play.sh's -data)
+ 				list.push_back( dir.append("/") );
+ 				list.push_back( dir.append("/../share/openxcom/") ); // Relative FHS
++				list.push_back( beside );
+ 			}
+ 		}
+ 	}
+@@ -351,6 +356,16 @@ std::vector<std::string> findDataFolders()
  	return list;
  }
  
@@ -24999,7 +25020,7 @@ index bea3b31f0..2c7eb8682 100644
  /**
   * Builds a list of predefined paths for the User folder
   * according to the running system.
-@@ -368,7 +378,7 @@ std::vector<std::string> findUserFolders()
+@@ -368,7 +383,7 @@ std::vector<std::string> findUserFolders()
  #ifdef _WIN32
  	std::unordered_set<std::string> seen;
  	wchar_t pathW[MAX_PATH+1];
@@ -25008,7 +25029,7 @@ index bea3b31f0..2c7eb8682 100644
  	const std::wstring usconst = pathToWindows("user/");
  
  	// Get Documents folder
-@@ -411,20 +421,20 @@ std::vector<std::string> findUserFolders()
+@@ -411,20 +426,20 @@ std::vector<std::string> findUserFolders()
  	// Get user folders
  	if (char const *const xdg_data_home = getenv("XDG_DATA_HOME"))
   	{
@@ -25033,7 +25054,7 @@ index bea3b31f0..2c7eb8682 100644
  	list.push_back(path);
  
  	// Get working directory
-@@ -457,12 +467,12 @@ std::string findConfigFolder()
+@@ -457,12 +472,12 @@ std::string findConfigFolder()
  	// Get config folders
  	if (char const *const xdg_config_home = getenv("XDG_CONFIG_HOME"))
  	{
