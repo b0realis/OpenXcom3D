@@ -25,16 +25,15 @@ Step by step, for each system: the [play guide](https://b0realis.github.io/OpenX
 
 Add-on builds keep their own user and config folders, so an existing OXCE profile is never touched:
 
-- the release's `user/` folder, when started with `play.sh` (or `play.bat` on Windows);
-- `~/.local/share/openxcom3d` for the AppImage;
-- `~/Library/Application Support/OpenXcom3D` for the macOS app;
-- otherwise `~/.local/share/openxcom3d` and `~/.config/openxcom3d`.
+- the release's `user/` folder, when it is unpacked and started there with `play.sh` (or `play.bat` on Windows): everything stays in that folder;
+- installed with `install.py`, as the AppImage, or the game started by hand on Linux: the [XDG base directories](https://specifications.freedesktop.org/basedir/latest/): saves, mods and the links to your games in `$XDG_DATA_HOME/openxcom3d` (`~/.local/share/openxcom3d`), the options in `$XDG_CONFIG_HOME/openxcom3d` (`~/.config/openxcom3d`), the log in `$XDG_STATE_HOME/openxcom3d` (`~/.local/state/openxcom3d`); each variable only when it is an absolute path, as the specification says;
+- `~/Library/Application Support/OpenXcom3D` for the macOS app.
 
 ### Option A: the prebuilt release (Linux x86-64)
 
 Download it from the project's [Releases](https://github.com/b0realis/OpenXcom3D/releases) page, in either form:
 
-- **`OpenXcom3D-<version>-x86_64.AppImage`**: a single file. Make it executable (`chmod +x OpenXcom3D-*-x86_64.AppImage`, or *Properties → Permissions → executable* in a file manager) and run it. Its profile is in `~/.local/share/openxcom3d`.
+- **`OpenXcom3D-<version>-x86_64.AppImage`**: a single file. Make it executable (`chmod +x OpenXcom3D-*-x86_64.AppImage`, or *Properties → Permissions → executable* in a file manager) and run it. Its profile is in `~/.local/share/openxcom3d`, its options in `~/.config/openxcom3d`, its log in `~/.local/state/openxcom3d`.
 - **`OpenXcom3D-<version>-linux-x86_64.tar.gz`**: unpack it anywhere and run `./play.sh`. Its profile is the `user/` folder inside.
 
 **Nothing needs installing.** The game comes with its own libraries: SDL 1.2 (sdl12-compat on SDL2), SDL_image and SDL_mixer in `lib/`, with SDL_gfx built in. All it takes from the system is glibc 2.34 or newer (2021 on: Ubuntu 22.04 and newer, Debian 12, Fedora 35 and newer, RHEL 9, Mint 21, every current Arch, Manjaro or other rolling system, and SteamOS), plus the display, sound and OpenGL every desktop has. SDL opens X11 or Wayland and PulseAudio, PipeWire or ALSA when the game starts. On a system older than glibc 2.34, build it from source (option B).
@@ -57,7 +56,7 @@ install.py, README.md, OpenXcom3D_manual.md, openxcom3d.patch, LICENSE.txt
 
 `play.sh` (and the AppImage) finds the original games by itself the first time, and links them into the profile. It never copies or changes them. It looks, in this order, for:
 
-1. a `UFO` or `TFTD` folder already in the profile (`user/UFO`, or `~/.local/share/openxcom3d/UFO` for the AppImage);
+1. a `UFO` or `TFTD` folder already in the profile (`user/UFO`, or `~/.local/share/openxcom3d/UFO` installed or for the AppImage);
 2. a `UFO` or `TFTD` folder in the game's folder, next to it, or in your home folder;
 3. *X-COM: UFO Defense* and *X-COM: Terror From The Deep* in a Steam library. That covers Steam itself, installed natively, as a Flatpak or as a Snap, and every other library it lists, such as a second disk or the Steam Deck's SD card.
 
@@ -71,19 +70,31 @@ python3 install.py
 
 It asks for:
 
-- the install folder (default `~/Games/OpenXcom3D`);
+- the install folder (default `$XDG_DATA_HOME/openxcom3d`, `~/.local/share/openxcom3d`);
 - the original UFO data folder;
 - the TFTD data folder.
 
 Common Steam locations are found on their own.
 
-It then copies the game and its libraries, **links** the game data folders into the profile, writes `options.cfg` and creates `play.sh`. Without asking:
+It then copies the game and its libraries, **links** the game data folders into the profile, and puts a launcher in `~/.local/bin/openxcom3d` (start the game with `openxcom3d`). It keeps to the XDG base directories:
 
-```sh
-python3 install.py --target ~/Games/OpenXcom3D --ufo /path/to/UFO --tftd /path/to/TFTD --yes [--desktop]
+```
+~/.local/share/openxcom3d/   the game (bin/, lib/, data/, defaults/, play.sh) and your profile: saves, mods, links to the games
+~/.config/openxcom3d/        options.cfg
+~/.local/state/openxcom3d/   openxcom.log
+~/.cache/openxcom3d/         the source build (--from-source), which can be deleted
+~/.local/bin/openxcom3d      the launcher
 ```
 
-`--desktop` also adds a menu entry.
+(each under its `XDG_*_HOME` variable when that is set to an absolute path). Installing again replaces the game and its mod, nothing of an older version left, and keeps your options, saves, mods and links. An older version's profile is taken over the first time the game starts: the AppImage's, already in `~/.local/share/openxcom3d`, has its options copied to `~/.config/openxcom3d`; an older install's (`~/Games/OpenXcom3D/user`) is copied over; the old one is left as it was. Without asking:
+
+```sh
+python3 install.py --ufo /path/to/UFO --tftd /path/to/TFTD --yes [--desktop] [--target DIR]
+```
+
+`--desktop` also adds a menu entry (`~/.local/share/applications`, its icon in `~/.local/share/icons`).
+
+To remove it: `python3 install.py --uninstall` takes out the game, the launcher, the menu entry and the build cache, and keeps your options, saves and logs; `--purge` as well removes those too (never the original games' folders: the profile only links to them).
 
 #### By hand
 
@@ -189,11 +200,11 @@ python3 install.py --from-source [--workdir DIR] [--jobs 8]
 ```
 
 1. It checks the build tools; if something is missing it prints the install command for Debian/Ubuntu, Arch or Fedora.
-2. It clones `oxce-plus` from GitHub into its work folder, a cache (`$XDG_CACHE_HOME/openxcom3d-build`, `~/.cache/openxcom3d-build` without it; `--workdir` puts it elsewhere), and checks out the commit above, exactly: whatever an earlier run left there (an older version's patch) is reset first, its build folder kept.
+2. It clones `oxce-plus` from GitHub into its work folder, a cache (`$XDG_CACHE_HOME/openxcom3d/build`, `~/.cache/openxcom3d/build` without it; `--workdir` puts it elsewhere), and checks out the commit above, exactly: whatever an earlier run left there (an older version's patch) is reset first, its build folder kept.
 3. It applies `openxcom3d.patch` and builds with CMake (Release).
 4. It installs the result like option A. The work folder can be deleted after that; a later run clones again.
 
-`--repo` uses another clone, e.g. a local mirror. The game is started by `play.sh` in the install folder (it passes the data folder, the profile and your games); started by hand, `bin/openxcom` finds the data folder beside it (`../data`) by itself.
+`--repo` uses another clone, e.g. a local mirror. The game is started by `openxcom3d` (the launcher) or `play.sh` in the install folder; started by hand, `bin/openxcom` finds the data folder beside it (`../data`) by itself, and keeps to the same XDG places.
 
 #### By hand
 
@@ -1171,12 +1182,12 @@ What `FirstPersonView` draws:
 | `Explosion.{h,cpp}` | `getLastFrame()`: the last frame of an explosion's own animation (the 3D view's frame blend stops there); `setMiss()`/`isMiss()`: a missed blow's animation (no sparks in 3D) |
 | `State.h`, `Game.{h,cpp}` | Generic hook: the top state may ask for mouse capture (relative mouse look); released with the cursor centred for every other state, each release counted (`getMouseReleases`) so the 3D view can ignore the cursor's jump |
 | `UnitSprite.{h,cpp}` | `setViewRotation()`: draw a unit from any side |
-| `Options.cpp` / `Options.inc.h` | `createOptionsOTHER()` → `FirstPerson::createOptions(_info)`; declarations at the end of the file |
+| `Options.cpp` / `Options.inc.h` | `createOptionsOTHER()` → `FirstPerson::createOptions(_info)`; declarations at the end of the file; the log in `OPENXCOM3D_LOG_FOLDER` when `play.sh` gives one, else (the user folder found by the game itself) in the XDG state folder on Linux |
 | `OptionInfo.cpp` | Loading a key binding clears Shift, Alt and Ctrl, except for `keyFpsLeanHold` (the lean key, held with the strafe keys, Left Shift by default) |
 | `OptionsBaseState.{h,cpp}` | 3D VIEW tab via `FirstPerson::hasOptionsTab/createOptionsTab` |
 | `Mod.{h,cpp}` | Parses `firstPerson:` at the end of `Mod::loadFile` |
 | `ModInfo.cpp` | Engine row `{"OpenXcom3D", 1.0.18}` (add-on builds only; 1.18) |
-| `CrossPlatform.cpp` | Add-on builds use their own user/config folders (`~/.local/share/openxcom3d`, `~/.config/openxcom3d`, `Documents/OpenXcom3D`, …). Data folders are shared with stock OXCE |
+| `CrossPlatform.cpp` | Add-on builds use their own user/config folders (`~/.local/share/openxcom3d`, `~/.config/openxcom3d`, `Documents/OpenXcom3D`, …). Data folders are shared with stock OXCE, and `../data` beside the binary is searched too (the release's layout); the `XDG_*` variables only when absolute paths; `findStateFolder()` (Linux: `$XDG_STATE_HOME/openxcom3d/`) |
 | `OpenXcom.2010.vcxproj{,.filters}` | The add-on's files |
 
 ## 11. Version history
@@ -1185,6 +1196,7 @@ What `FirstPersonView` draws:
 
 On main, after 1.18-experimental-3:
 
+- **Install, reinstall and uninstall by the XDG base directories** (the owner: "Lets follow the install reinstall routine according to: https://specifications.freedesktop.org/basedir/latest/"; a player on the OpenXcom forum asked for it). `install.py` installs the game into `$XDG_DATA_HOME/openxcom3d` with a launcher `~/.local/bin/openxcom3d`, and the game keeps its profile there, its options in `$XDG_CONFIG_HOME/openxcom3d`, its log in `$XDG_STATE_HOME/openxcom3d`, the source build in `$XDG_CACHE_HOME/openxcom3d` (each variable only when it is an absolute path; folders it makes are private). The AppImage keeps to the same places, and so does the game started by hand (its profile, its options and now its log); the release unpacked and started in its folder stays portable, in its own `user/`. Installing again replaces the game and its mod (nothing of an older version left) and keeps the options, saves, mods and links; an older version's profile is taken over the first time (the AppImage's options copied to the config folder; an older install's profile from `~/Games/OpenXcom3D/user` copied over), the old one left as it was. `--uninstall` takes out the game, its launcher, menu entry, icon and build cache and keeps the options, saves and logs; `--purge` removes those too (a real UFO or TFTD folder put in the profile by hand is kept). And the installer names the version it installs from the mod's own metadata (it said "1.18-experimental" since).
 - **The installer builds again over an older build** (a player on the OpenXcom forum: `python3 install.py --from-source` stopped with "CMakeLists.txt: patch does not apply" and "... already exists in working directory", until he deleted its cache). The clone it builds in, kept from an earlier run, still had the older version's patch, and the new one didn't apply over it. It now resets the clone to the base commit exactly before patching (keeping its build folder, so a rebuild compiles only what changed), and takes its work folder from `$XDG_CACHE_HOME` (the XDG place for a cache), saying where it is and that it can be deleted.
 - **The game finds its data started by hand** (the same player: "VFS::map_common(): failed to map 'common'", "FileRecord::at(openxcom.png): requested file not found", the game started as `./openxcom` in its `bin` folder without `play.sh`). The packages and the installer lay the game out as `bin/` and `data/` side by side, and only `play.sh` (`play.bat`) told the game where its data is; the game looked beside itself and in the system's folders. Now it looks in `../data` beside its binary too, on Linux and Windows.
 

@@ -37,13 +37,25 @@ data mod. This script installs it with your own copy of the original games' data
 The original game folders (UFO: Enemy Unknown / X-COM: UFO Defense, and Terror From The
 Deep) are never modified: the installed profile only links to them.
 
-An installation looks like this:
+  python3 install.py --uninstall           remove the game, its launcher, menu entry and cache
+                                           (keeps the options, saves and logs; --purge removes them too)
 
-  <target>/bin/openxcom        the game
-  <target>/lib/                the SDL libraries it comes with (the prebuilt release)
-  <target>/data/               the engine's own data (common/, standard/)
-  <target>/user/               the profile: options.cfg, the OpenXcom3D mod, links to the games
-  <target>/play.sh             starts the game with that data and profile
+It follows the XDG Base Directory specification (https://specifications.freedesktop.org/basedir/latest/):
+
+  $XDG_DATA_HOME/openxcom3d/         the game (--target puts it elsewhere): bin/openxcom, lib/ (the SDL
+                                     libraries the prebuilt release comes with), data/ (the engine's own),
+                                     defaults/ (the mod and starting options), play.sh; and the profile:
+                                     saves, mods (the OpenXcom3D mod), links to the original games
+  $XDG_CONFIG_HOME/openxcom3d/       options.cfg
+  $XDG_STATE_HOME/openxcom3d/        openxcom.log
+  $XDG_CACHE_HOME/openxcom3d/build/  the source build (--from-source); it can be deleted
+  ~/.local/bin/openxcom3d            starts the game
+  $XDG_DATA_HOME/applications/       the menu entry (--desktop), its icon in $XDG_DATA_HOME/icons/
+
+(each variable unset, empty or not an absolute path: ~/.local/share, ~/.config, ~/.local/state, ~/.cache).
+Installing again replaces the game and its mod and keeps the options, saves and links. A profile from an older
+version is taken over on the first start: the AppImage's (already here) has its options copied to the config folder,
+an older install's (~/Games/OpenXcom3D/user) is copied over; the old one is left as it was. The release unpacked and started in its folder keeps everything there instead (user/).
 
 The prebuilt release needs nothing installed: only glibc 2.34 or newer (2021 on) and the
 system's own display, sound and OpenGL, which every desktop and the Steam Deck have.
@@ -59,7 +71,19 @@ from pathlib import Path
 
 # ---- What is installed, and what it is built from ----
 
-VERSION = "1.18-experimental"
+def mod_version(default="1.18"):
+    """The version the OpenXcom3D mod next to this script says it is (its metadata.yml), so the installer never names
+    another (a release has the mod in user/mods/, the repository in mod/ or OpenXcom/mod/)."""
+    for folder in ["user/mods/OpenXcom3D", "mod/OpenXcom3D", "OpenXcom/mod/OpenXcom3D"]:
+        metadata = Path(__file__).resolve().parent / folder / "metadata.yml"
+        if metadata.is_file():
+            for line in metadata.read_text(errors="replace").splitlines():
+                if line.startswith("version:"):
+                    return line.split(":", 1)[1].strip().strip('"')
+    return default
+
+
+VERSION = mod_version()
 # OpenXcom3D is a patch on one exact commit of OpenXcom Extended (OXCE).
 BASE_REPO = "https://github.com/MeridianOXC/OpenXcom.git"
 BASE_BRANCH = "oxce-plus"
@@ -70,6 +94,24 @@ RELEASE_NAME = "OpenXcom3D-%s-linux-x86_64" % VERSION
 
 # The folder this script is in (a release, or a copy of the repository).
 HERE = Path(__file__).resolve().parent
+
+
+def xdg_home(variable, default):
+    """An XDG base directory: the variable's value if it is an absolute path, else the default under the home folder
+    (unset, empty or relative, the specification says to ignore it)."""
+    value = os.environ.get(variable, "")
+    return Path(value) if value.startswith("/") else Path.home() / default
+
+
+DATA_HOME = xdg_home("XDG_DATA_HOME", ".local/share")
+CONFIG_HOME = xdg_home("XDG_CONFIG_HOME", ".config")
+STATE_HOME = xdg_home("XDG_STATE_HOME", ".local/state")
+CACHE_HOME = xdg_home("XDG_CACHE_HOME", ".cache")
+LOCAL_BIN = Path.home() / ".local" / "bin"   # (the specification's place for a user's programs; it has no variable)
+GAME_HOME = DATA_HOME / "openxcom3d"           # the game, by default, and its profile (saves, mods, links to the games)
+MARKER = ".openxcom3d-installed"               # in an install folder: what install.py put there (see uninstall)
+# What an install folder holds of the game (replaced by an install, removed by --uninstall); the profile is elsewhere.
+GAME_PARTS = ["bin", "lib", "data", "defaults", "play.sh", "README.md", "OpenXcom3D_manual.md", "openxcom3d.png", MARKER]
 
 # ---- What building from source needs ----
 
@@ -118,8 +160,9 @@ options:
 # The starter script: runs the game with this installation's data and profile, after saying
 # plainly what the system lacks, if anything (the release's play.sh is this one too).
 PLAY_SH = r"""#!/bin/sh
-# Starts OpenXcom3D. Run from its folder, it plays with the data and the profile there (user/);
-# run as the AppImage, its profile is in ~/.local/share/openxcom3d. The first time, it links the
+# Starts OpenXcom3D. Unpacked from the release, it plays with the data and the profile in its
+# folder (user/); installed (install.py) or as the AppImage, with the profile in the XDG places
+# (see below). The first time, it links the
 # original games' data into the profile: a UFO or TFTD folder in this folder, next to it or in
 # the home folder, or X-COM: UFO Defense and Terror From The Deep from a Steam library.
 # Extra arguments are passed on, e.g.  ./play.sh -load mysave.sav
@@ -135,19 +178,74 @@ tell() {
 		kdialog --title OpenXcom3D --error "$1" 2>/dev/null || xmessage -center "$1" 2>/dev/null
 }
 
-# The profile, and where else to look for the games' data.
+# The installer writes 1 here: an installed game plays with the XDG profile (see below).
+INSTALLED=0
+
+# The XDG base directories (https://specifications.freedesktop.org/basedir/latest/): a variable set to an absolute
+# path, else its default (unset, empty or relative, it is ignored).
+xdg() { case "$1" in /*) echo "$1" ;; *) echo "$HOME/$2" ;; esac; }
+DATA_HOME=$(xdg "$XDG_DATA_HOME" .local/share)
+CONFIG_HOME=$(xdg "$XDG_CONFIG_HOME" .config)
+STATE_HOME=$(xdg "$XDG_STATE_HOME" .local/state)
+
+# The profile, and where else to look for the games' data. Unpacked from the release, the game is portable: its
+# options, saves and mods stay in its own user/ folder. Installed (install.py) or as the AppImage, it keeps them
+# in the XDG places: the options in $XDG_CONFIG_HOME/openxcom3d, the saves, mods and links to the games in
+# $XDG_DATA_HOME/openxcom3d (where the game started by hand keeps them too), the log in $XDG_STATE_HOME/openxcom3d.
 if [ -n "$APPIMAGE" ] && [ -n "$APPDIR" ]; then
-	# The AppImage can't be written to: the profile is in the home folder. It gets the mod that
-	# goes with this game every time, and the starting options the first time.
 	HERE="$APPDIR"
-	PROFILE="${XDG_DATA_HOME:-$HOME/.local/share}/openxcom3d"
+	STARTERS="$APPDIR/user"
 	NEXT_TO="$(dirname "$APPIMAGE")"
-	mkdir -p "$PROFILE/mods/OpenXcom3D"
-	cp -R "$APPDIR/user/mods/OpenXcom3D/." "$PROFILE/mods/OpenXcom3D/"
-	[ -f "$PROFILE/options.cfg" ] || cp "$APPDIR/user/options.cfg" "$PROFILE/options.cfg"
+elif [ "$INSTALLED" = 1 ]; then
+	STARTERS="$HERE/defaults"
+	NEXT_TO="$(dirname "$HERE")"
+else
+	STARTERS=""
+	NEXT_TO="$(dirname "$HERE")"
+fi
+if [ -n "$STARTERS" ]; then
+	PROFILE="$DATA_HOME/openxcom3d"
+	CONFIG="$CONFIG_HOME/openxcom3d"
+	LOGS="$STATE_HOME/openxcom3d"
+	(umask 077 && mkdir -p "$PROFILE/mods" "$CONFIG" "$LOGS")
+	# The first start of this version: the options of a profile from before go to the config folder (the AppImage's,
+	# already in $XDG_DATA_HOME/openxcom3d, keeps the rest there); an installed game's (its folder's user/, the old
+	# default install's ~/Games/OpenXcom3D/user) is copied over once, the options and the rest apart (the player's
+	# own mods too). The old one is left as it was.
+	if [ ! -f "$CONFIG/options.cfg" ]; then
+		if [ -f "$PROFILE/options.cfg" ]; then
+			cp "$PROFILE/options.cfg" "$CONFIG/options.cfg"
+			echo "OpenXcom3D: your options are now in $CONFIG"
+		else
+			for old in "$HERE/user" "$HOME/Games/OpenXcom3D/user"; do
+				[ -f "$old/options.cfg" ] || continue
+				cp "$old/options.cfg" "$CONFIG/options.cfg"
+				for entry in "$old"/* "$old"/.[!.]*; do
+					[ -e "$entry" ] || [ -L "$entry" ] || continue
+					name=$(basename "$entry")
+					case $name in options.cfg|openxcom.log) continue ;; esac
+					if [ "$name" = mods ]; then
+						# (the player's own mods; OpenXcom3D's comes new below)
+						for mod in "$entry"/*; do
+							[ -e "$mod" ] && [ "$(basename "$mod")" != OpenXcom3D ] && [ ! -e "$PROFILE/mods/$(basename "$mod")" ] && cp -a "$mod" "$PROFILE/mods/"
+						done
+						continue
+					fi
+					[ -e "$PROFILE/$name" ] || [ -L "$PROFILE/$name" ] || cp -a "$entry" "$PROFILE/$name"
+				done
+				echo "OpenXcom3D: copied your profile from $old (left there as it was)"
+				break
+			done
+		fi
+	fi
+	# The mod that goes with this game, every time (an older one's files gone); the starting options the first time.
+	rm -rf "$PROFILE/mods/OpenXcom3D"
+	cp -R "$STARTERS/mods/OpenXcom3D" "$PROFILE/mods/OpenXcom3D"
+	[ -f "$CONFIG/options.cfg" ] || cp "$STARTERS/options.cfg" "$CONFIG/options.cfg"
+	export OPENXCOM3D_LOG_FOLDER="$LOGS/"
 else
 	PROFILE="$HERE/user"
-	NEXT_TO="$(dirname "$HERE")"
+	CONFIG="$HERE/user"
 fi
 
 # What this system lacks to start the game, if anything (it comes with its SDL libraries).
@@ -214,15 +312,15 @@ fi
 
 # A profile the game hasn't written yet (only the starting options): switch on the game that's
 # there (UFO if both), and play fullscreen on the Steam Deck.
-if [ "$(wc -l < "$PROFILE/options.cfg")" -lt 25 ]; then
+if [ "$(wc -l < "$CONFIG/options.cfg")" -lt 25 ]; then
 	if [ ! -e "$PROFILE/UFO" ]; then
 		awk '{ line[NR] = $0 } /id: xcom1$/ { sub(/true/, "false", line[NR-1]) } /id: xcom2$/ { sub(/false/, "true", line[NR-1]) }
-			END { for (i = 1; i <= NR; i++) print line[i] }' "$PROFILE/options.cfg" > "$PROFILE/options.cfg.new" &&
-			mv "$PROFILE/options.cfg.new" "$PROFILE/options.cfg"
+			END { for (i = 1; i <= NR; i++) print line[i] }' "$CONFIG/options.cfg" > "$CONFIG/options.cfg.new" &&
+			mv "$CONFIG/options.cfg.new" "$CONFIG/options.cfg"
 	fi
 	if grep -qs '^ID=steamos' /etc/os-release; then
-		sed 's/^  fullscreen: false/  fullscreen: true/' "$PROFILE/options.cfg" > "$PROFILE/options.cfg.new" &&
-			mv "$PROFILE/options.cfg.new" "$PROFILE/options.cfg"
+		sed 's/^  fullscreen: false/  fullscreen: true/' "$CONFIG/options.cfg" > "$CONFIG/options.cfg.new" &&
+			mv "$CONFIG/options.cfg.new" "$CONFIG/options.cfg"
 	fi
 fi
 
@@ -258,7 +356,7 @@ if [ -n "$unknown" ]; then
 (Steam's launch options: NAME=value, with or without %command%.)"
 fi
 
-exec "$HERE/bin/openxcom" -data "$HERE/data/" -user "$PROFILE/" -cfg "$PROFILE/" "$@"
+exec "$HERE/bin/openxcom" -data "$HERE/data/" -user "$PROFILE/" -cfg "$CONFIG/" "$@"
 """
 
 # A desktop menu entry (with --desktop).
@@ -497,87 +595,180 @@ def find_release():
 
 # ---- Installing ----
 
+def remove(path):
+    """Removes a file, a link or a folder (a link to a folder only the link, never what it points to)."""
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    elif path.is_dir():
+        shutil.rmtree(path)
+
+
 def install(target, binary_dir, data_dir, mod_dir, ufo, tftd, desktop):
-    """Lays out bin/, data/, user/ (mod, links to the games, options) and play.sh in the target."""
-    # The game itself, and the libraries the prebuilt one comes with (lib/ next to bin/; a game
-    # built from source uses the system's).
+    """
+    Installs the game into the target (bin/, lib/, data/, defaults/, play.sh), replacing what an earlier install put
+    there, and its profile's links to the original games in the XDG data place; the launcher in ~/.local/bin and, if
+    asked, the menu entry. The options, saves and the player's mods stay as they are (play.sh brings the new mod and,
+    the first time, the starting options or an older profile; see PLAY_SH).
+    """
+    # (a folder of something else is never written into: only an empty one, or one with this game in it)
+    if target.is_dir() and any(target.iterdir()) and not (target / MARKER).exists() and not (target / "bin" / "openxcom").exists() \
+            and target != GAME_HOME:
+        fail("%s isn't empty and holds no OpenXcom3D: choose an empty folder or the one it is installed in" % target)
     target.mkdir(parents=True, exist_ok=True)
-    (target / "bin").mkdir(exist_ok=True)
+    # The game: what an earlier install put here goes first, so nothing of an older version stays.
+    for part in ["bin", "lib", "data", "defaults"]:
+        remove(target / part)
+    (target / "bin").mkdir()
     shutil.copy2(binary_dir / "openxcom", target / "bin" / "openxcom")
     os.chmod(target / "bin" / "openxcom", 0o755)
     if (binary_dir.parent / "lib" / "libSDL2-2.0.so.0").exists():
-        shutil.copytree(binary_dir.parent / "lib", target / "lib", dirs_exist_ok=True)
-
-    # The engine's own data.
+        shutil.copytree(binary_dir.parent / "lib", target / "lib")
     for part in ["common", "standard"]:
         data_source = data_dir / part
         if not data_source.is_dir():
             fail("missing %s" % data_source)
-        shutil.copytree(data_source, target / "data" / part, dirs_exist_ok=True)
+        shutil.copytree(data_source, target / "data" / part)
 
-    # The profile: the OpenXcom3D mod, and links to the original games (never copies, so their
-    # folders are never written to). A real folder already there is kept.
-    user = target / "user"
-    (user / "mods").mkdir(parents=True, exist_ok=True)
-    shutil.copytree(mod_dir, user / "mods" / "OpenXcom3D", dirs_exist_ok=True)
+    # What a profile starts with (play.sh copies them in): the OpenXcom3D mod, and the options with the games found on.
+    shutil.copytree(mod_dir, target / "defaults" / "mods" / "OpenXcom3D")
+    (target / "defaults" / "options.cfg").write_text(OPTIONS_CFG % {"ufo": "true" if ufo or not tftd else "false",
+                                                                    "tftd": "true" if tftd and not ufo else "false"})
+
+    # The profile's links to the original games (never copies, so their folders are never written to); a real folder
+    # already there is kept.
+    profile = GAME_HOME
+    profile.mkdir(mode=0o700, parents=True, exist_ok=True)
     for name, folder in [("UFO", ufo), ("TFTD", tftd)]:
-        link = user / name
+        link = profile / name
         if folder is None:
             continue
-        if link.is_symlink() or link.exists():
-            if link.is_symlink():
-                link.unlink()
-            else:
-                say("  keeping the existing %s (not a link)" % link)
-                continue
+        if link.is_symlink():
+            link.unlink()
+        elif link.exists():
+            say("  keeping the existing %s (not a link)" % link)
+            continue
         link.symlink_to(folder, target_is_directory=True)
         say("  linked %s -> %s" % (link, folder))
 
-    # The options, only for a new profile (an existing one keeps the player's settings).
-    options = user / "options.cfg"
-    if options.exists():
-        say("  keeping the existing %s (enable OpenXcom3D in Mods if it isn't)" % options)
-    else:
-        options.write_text(OPTIONS_CFG % {"ufo": "true" if ufo or not tftd else "false",
-                                          "tftd": "true" if tftd and not ufo else "false"})
-
-    # The starter script, the documentation, and (if asked) a menu entry.
+    # The starter script (installed: the XDG profile), the documentation and the logo.
     play = target / "play.sh"
-    play.write_text(PLAY_SH)
+    play.write_text(PLAY_SH.replace("\nINSTALLED=0\n", "\nINSTALLED=1\n", 1))
     os.chmod(play, 0o755)
     for doc in ["README.md", "OpenXcom3D_manual.md"]:
         if (HERE / doc).is_file() and (HERE / doc).resolve() != (target / doc).resolve():
             shutil.copy2(HERE / doc, target / doc)
+    icon = target / "data" / "common" / "openxcom.png"
+    for logo in [HERE / "openxcom3d.png", HERE / "docs" / "logo" / "openxcom3d_icon_256.png"]:
+        if logo.is_file():
+            icon = target / "openxcom3d.png"
+            if logo.resolve() != icon.resolve():
+                shutil.copy2(logo, icon)
+            break
+
+    # The launcher, in the specification's place for a user's programs.
+    installed = []
+    LOCAL_BIN.mkdir(parents=True, exist_ok=True)
+    launcher = LOCAL_BIN / "openxcom3d"
+    if launcher.exists() and "OpenXcom3D" not in launcher.read_text(errors="replace"):
+        say("  keeping %s: it isn't OpenXcom3D's" % launcher)
+    else:
+        launcher.write_text("#!/bin/sh\n# Starts OpenXcom3D (installed by its install.py)\nexec \"%s\" \"$@\"\n" % play)
+        os.chmod(launcher, 0o755)
+        installed.append(launcher)
+        say("  launcher: %s" % launcher)
+        if str(LOCAL_BIN) not in os.environ.get("PATH", "").split(":"):
+            say("  (%s isn't on your PATH: start it as %s, or add the folder to PATH)" % (LOCAL_BIN, launcher))
+
+    # The menu entry, and its icon in the icon theme's folder (if asked).
     if desktop:
-        # The logo for it: the archive's openxcom3d.png (or the repository's), copied next to
-        # the game; built from source without either, the game's own window icon.
-        icon = target / "data" / "common" / "openxcom.png"
-        for logo in [HERE / "openxcom3d.png", HERE / "docs" / "logo" / "openxcom3d_icon_256.png"]:
-            if logo.is_file():
-                icon = target / "openxcom3d.png"
-                if logo.resolve() != icon.resolve():
-                    shutil.copy2(logo, icon)
-                break
-        apps = Path.home() / ".local/share/applications"
+        icons = DATA_HOME / "icons" / "hicolor" / "256x256" / "apps"
+        icons.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(icon, icons / "openxcom3d.png")
+        apps = DATA_HOME / "applications"
         apps.mkdir(parents=True, exist_ok=True)
-        (apps / "openxcom3d.desktop").write_text(DESKTOP % {"play": play, "dir": target, "icon": icon})
-        say("  menu entry: %s" % (apps / "openxcom3d.desktop"))
+        entry = apps / "openxcom3d.desktop"
+        entry.write_text(DESKTOP % {"play": play, "dir": target, "icon": icons / "openxcom3d.png"})
+        installed += [entry, icons / "openxcom3d.png"]
+        say("  menu entry: %s" % entry)
+
+    # What install.py put where (for --uninstall).
+    (target / MARKER).write_text("OpenXcom3D %s\n%s\n" % (VERSION, "\n".join(str(path) for path in installed)))
+    old = Path.home() / "Games" / "OpenXcom3D"
+    if (old / "user" / "options.cfg").exists() and old.resolve() != target.resolve():
+        say("  an older install in %s: its profile is copied over on the first start; delete it once you've played" % old)
     return play
+
+
+def uninstall(target, purge, assume_yes):
+    """
+    Removes the game from the target (what install.py put there, by its marker), the launcher and the menu entry it
+    made, and the source build's cache; with purge the profile too: options, saves, mods, logs. The original games'
+    folders are never touched (the profile only links to them).
+    """
+    marker = target / MARKER
+    doomed = []
+    if marker.exists():
+        doomed += [target / part for part in GAME_PARTS if (target / part).exists() or (target / part).is_symlink()]
+        for line in marker.read_text(errors="replace").splitlines()[1:]:
+            path = Path(line.strip())
+            if line.strip() and path.is_absolute() and (path.exists() or path.is_symlink()):
+                doomed.append(path)
+    else:
+        say("  no OpenXcom3D installed in %s (no %s there)" % (target, MARKER))
+    # (the launcher, menu entry and icon in their usual places too, whatever the last install noted: each only if it is
+    # OpenXcom3D's)
+    entry, icon = DATA_HOME / "applications" / "openxcom3d.desktop", DATA_HOME / "icons" / "hicolor" / "256x256" / "apps" / "openxcom3d.png"
+    for path in [LOCAL_BIN / "openxcom3d", entry]:
+        if path.is_file() and "OpenXcom3D" in path.read_text(errors="replace") and path not in doomed:
+            doomed.append(path)
+    if icon.is_file() and (entry in doomed or not entry.exists()) and icon not in doomed:
+        doomed.append(icon)
+    for cache in [CACHE_HOME / "openxcom3d", CACHE_HOME / "openxcom3d-build"]:
+        if cache.exists():
+            doomed.append(cache)
+    if purge:
+        doomed += [folder for folder in [CONFIG_HOME / "openxcom3d", STATE_HOME / "openxcom3d"] if folder.exists()]
+        # (the profile: everything in it but a real UFO or TFTD folder put there by hand, the games' own data)
+        if GAME_HOME.is_dir():
+            for entry in sorted(GAME_HOME.iterdir()):
+                if entry.name in ("UFO", "TFTD") and entry.is_dir() and not entry.is_symlink():
+                    say("  keeping %s: the game's own data" % entry)
+                elif entry not in doomed:
+                    doomed.append(entry)
+    if not doomed:
+        say("Nothing to remove.")
+        return
+    say("To be removed:")
+    for path in doomed:
+        say("  %s" % path)
+    if not purge:
+        say("Kept: the options (%s), saves and mods (%s) and logs (%s); --purge removes them too."
+            % (CONFIG_HOME / "openxcom3d", GAME_HOME, STATE_HOME / "openxcom3d"))
+    if not assume_yes and ask("Remove these? (yes/no)", "no", False).lower() not in ("y", "yes"):
+        fail("nothing removed")
+    for path in doomed:
+        remove(path)
+    for folder in [target, GAME_HOME]:
+        if folder.is_dir() and not any(folder.iterdir()):
+            folder.rmdir()
+    say("Removed.")
 
 
 def main():
     """Reads the command line, finds the games and the game (prebuilt or built), and installs."""
     # The command line.
     parser = argparse.ArgumentParser(description="Install OpenXcom3D %s (based on %s, %s@%s)" % (VERSION, BASE_VERSION, BASE_BRANCH, BASE_COMMIT[:10]))
-    parser.add_argument("--target", help="install folder (default ~/Games/OpenXcom3D)")
+    parser.add_argument("--target", help="install folder (default $XDG_DATA_HOME/openxcom3d, ~/.local/share/openxcom3d without it)")
     parser.add_argument("--ufo", help="folder with the original UFO: Enemy Unknown / UFO Defense data")
     parser.add_argument("--tftd", help="folder with the original Terror From The Deep data")
     parser.add_argument("--from-source", action="store_true", help="build from the OXCE base commit plus the OpenXcom3D patch")
-    parser.add_argument("--workdir", help="where to clone and build with --from-source (default $XDG_CACHE_HOME/openxcom3d-build, ~/.cache/openxcom3d-build without it); it can be deleted after the install")
+    parser.add_argument("--workdir", help="where to clone and build with --from-source (default $XDG_CACHE_HOME/openxcom3d/build, ~/.cache/openxcom3d/build without it); it can be deleted after the install")
     parser.add_argument("--repo", default=BASE_REPO, help="OXCE repository to clone (default %(default)s)")
     parser.add_argument("--jobs", type=int, default=min(8, multiprocessing.cpu_count()), help="parallel build jobs")
     parser.add_argument("--desktop", action="store_true", help="also add a menu entry")
     parser.add_argument("--check", action="store_true", help="only check the build tools and libraries (and what the prebuilt game needs)")
+    parser.add_argument("--uninstall", action="store_true", help="remove the game, its launcher, menu entry and cache (keeps the options, saves and logs)")
+    parser.add_argument("--purge", action="store_true", help="with --uninstall: remove the options, saves, mods and logs too")
     parser.add_argument("--yes", action="store_true", help="don't ask, use the defaults and what was given")
     args = parser.parse_args()
 
@@ -590,10 +781,13 @@ def main():
         found = find_release()
         runnable = check_runtime(found[0] / "openxcom") if found else True
         sys.exit(0 if check_tools() and runnable else 1)
+    if args.uninstall or args.purge:
+        uninstall(Path(args.target or GAME_HOME).expanduser().resolve(), args.purge, args.yes)
+        return
 
     # Where to install, and the original games (at least one; neither may contain the install
     # folder, nor sit inside it, since their folders are never written to).
-    target = Path(args.target or ask("Install folder", str(Path.home() / "Games" / "OpenXcom3D"), args.yes)).expanduser().resolve()
+    target = Path(args.target or ask("Install folder", str(GAME_HOME), args.yes)).expanduser().resolve()
     ufo = find_game(args.ufo, "UFO", args.yes)
     tftd = find_game(args.tftd, "TFTD", args.yes)
     if not ufo and not tftd:
@@ -604,8 +798,7 @@ def main():
 
     # The game: built from source, or the prebuilt release next to this script.
     if args.from_source:
-        cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-        workdir = Path(args.workdir or cache / "openxcom3d-build").expanduser().resolve()
+        workdir = Path(args.workdir or CACHE_HOME / "openxcom3d" / "build").expanduser().resolve()
         say("Building in %s (a cache: it can be deleted after the install; --workdir puts it elsewhere)" % workdir)
         binary_dir, mod_dir = build_from_source(workdir, args.repo, max(1, args.jobs))
         data_dir = binary_dir
@@ -622,7 +815,7 @@ def main():
     say("")
     if not runnable:
         say("Installed, but install what's missing (above) before playing.")
-    say("Done. Start the game with:\n  %s" % play)
+    say("Done. Start the game with:\n  openxcom3d   (or %s)" % play)
     say("In battle press F8 (or click the 3D button at the top left) for the first-person view.")
 
 

@@ -83,8 +83,8 @@ cp "$ROOT/docs/logo/openxcom3d_logo.png" "$R/openxcom3d_logo.png"
 # user name in every header.
 (cd "$ROOT/release" && tar --owner=0 --group=0 --numeric-owner -czf "$NAME.tar.gz" "$NAME")
 
-# The AppImage: the same files, with play.sh as its AppRun (the profile goes to
-# ~/.local/share/openxcom3d), made with a pinned appimagetool and runtime.
+# The AppImage: the same files, with play.sh as its AppRun (the profile in the XDG places: ~/.local/share/openxcom3d,
+# the options in ~/.config/openxcom3d, the log in ~/.local/state/openxcom3d), made with a pinned appimagetool and runtime.
 A="$W/appimage"
 mkdir -p "$A"
 fetch() { # file URL SHA-256

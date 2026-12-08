@@ -24979,7 +24979,7 @@ index 839f80345..53340f307 100644
  # Pack libraries into bundle and link executable appropriately
  if ( APPLE AND CREATE_BUNDLE )
 diff --git a/src/Engine/CrossPlatform.cpp b/src/Engine/CrossPlatform.cpp
-index bea3b31f0..e7674ec80 100644
+index bea3b31f0..affea63c1 100644
 --- a/src/Engine/CrossPlatform.cpp
 +++ b/src/Engine/CrossPlatform.cpp
 @@ -260,6 +260,9 @@ std::vector<std::string> findDataFolders()
@@ -24992,7 +24992,30 @@ index bea3b31f0..e7674ec80 100644
  	}
  
  	// Get working directory
-@@ -338,8 +341,10 @@ std::vector<std::string> findDataFolders()
+@@ -282,7 +285,7 @@ std::vector<std::string> findDataFolders()
+ 
+ 	// Get user-specific data folders
+ 	char const *const xdg_data_home = getenv("XDG_DATA_HOME");
+-	if (xdg_data_home && *xdg_data_home)
++	if (xdg_data_home && xdg_data_home[0] == '/') // (OpenXcom3D: only an absolute path, as the XDG specification has it)
+  	{
+ 		snprintf(path, MAXPATHLEN, "%s/openxcom/", xdg_data_home);
+  	}
+@@ -308,8 +311,11 @@ std::vector<std::string> findDataFolders()
+ 		char *dir = strtok(xdg_data_dirs_copy, ":");
+ 		while (dir != 0)
+ 		{
+-			snprintf(path, MAXPATHLEN, "%s/openxcom/", dir);
+-			list.push_back(path);
++			if (dir[0] == '/') // (OpenXcom3D: only absolute paths, as the XDG specification has it)
++			{
++				snprintf(path, MAXPATHLEN, "%s/openxcom/", dir);
++				list.push_back(path);
++			}
+ 			dir = strtok(0, ":");
+ 		}
+ 	}
+@@ -338,8 +344,10 @@ std::vector<std::string> findDataFolders()
  			const size_t dir_pos = exe_path.find_last_of("/");
  			if (dir_pos != std::string::npos) {
  				std::string dir = exe_path.substr(0, dir_pos);
@@ -25003,7 +25026,7 @@ index bea3b31f0..e7674ec80 100644
  			}
  		}
  	}
-@@ -351,6 +356,16 @@ std::vector<std::string> findDataFolders()
+@@ -351,6 +359,16 @@ std::vector<std::string> findDataFolders()
  	return list;
  }
  
@@ -25020,7 +25043,7 @@ index bea3b31f0..e7674ec80 100644
  /**
   * Builds a list of predefined paths for the User folder
   * according to the running system.
-@@ -368,7 +383,7 @@ std::vector<std::string> findUserFolders()
+@@ -368,7 +386,7 @@ std::vector<std::string> findUserFolders()
  #ifdef _WIN32
  	std::unordered_set<std::string> seen;
  	wchar_t pathW[MAX_PATH+1];
@@ -25029,9 +25052,14 @@ index bea3b31f0..e7674ec80 100644
  	const std::wstring usconst = pathToWindows("user/");
  
  	// Get Documents folder
-@@ -411,20 +426,20 @@ std::vector<std::string> findUserFolders()
- 	// Get user folders
- 	if (char const *const xdg_data_home = getenv("XDG_DATA_HOME"))
+@@ -408,23 +426,23 @@ std::vector<std::string> findUserFolders()
+ 	char const *home = getHome();
+ 	char path[MAXPATHLEN];
+ 
+-	// Get user folders
+-	if (char const *const xdg_data_home = getenv("XDG_DATA_HOME"))
++	// Get user folders (OpenXcom3D: an XDG variable only when it is an absolute path, as the specification has it)
++	if (char const *const xdg_data_home = getenv("XDG_DATA_HOME"); xdg_data_home && xdg_data_home[0] == '/')
   	{
 -		snprintf(path, MAXPATHLEN, "%s/openxcom/", xdg_data_home);
 +		snprintf(path, MAXPATHLEN, "%s/" OXCE_USER_DIR "/", xdg_data_home);
@@ -25054,9 +25082,14 @@ index bea3b31f0..e7674ec80 100644
  	list.push_back(path);
  
  	// Get working directory
-@@ -457,12 +472,12 @@ std::string findConfigFolder()
- 	// Get config folders
- 	if (char const *const xdg_config_home = getenv("XDG_CONFIG_HOME"))
+@@ -454,20 +472,36 @@ std::string findConfigFolder()
+ #else
+ 	char const *home = getHome();
+ 	char path[MAXPATHLEN];
+-	// Get config folders
+-	if (char const *const xdg_config_home = getenv("XDG_CONFIG_HOME"))
++	// Get config folders (OpenXcom3D: an XDG variable only when it is an absolute path, as the specification has it)
++	if (char const *const xdg_config_home = getenv("XDG_CONFIG_HOME"); xdg_config_home && xdg_config_home[0] == '/')
  	{
 -		snprintf(path, MAXPATHLEN, "%s/openxcom/", xdg_config_home);
 +		snprintf(path, MAXPATHLEN, "%s/" OXCE_USER_DIR "/", xdg_config_home);
@@ -25069,6 +25102,40 @@ index bea3b31f0..e7674ec80 100644
  		return path;
  	}
  #endif
+ }
+ 
++/**
++ * OpenXcom3D: the folder for the log on Linux, the XDG state folder ($XDG_STATE_HOME/openxcom3d/, ~/.local/state/openxcom3d/
++ * without it); elsewhere none (the log stays in the user folder).
++ * @return The folder, with a slash at its end; empty for none.
++ */
++std::string findStateFolder()
++{
++#if defined(__linux__) && !defined(__ANDROID__)
++	char const *const xdg_state_home = getenv("XDG_STATE_HOME");
++	if (xdg_state_home && xdg_state_home[0] == '/') return std::string(xdg_state_home) + "/" OXCE_USER_DIR "/";
++	return std::string(getHome()) + "/.local/state/" OXCE_USER_DIR "/";
++#else
++	return "";
++#endif
++}
++
+ std::string searchDataFile(const std::string &filename)
+ {
+ 	// Correct folder separator
+diff --git a/src/Engine/CrossPlatform.h b/src/Engine/CrossPlatform.h
+index 101d6c2c9..5c7f19897 100644
+--- a/src/Engine/CrossPlatform.h
++++ b/src/Engine/CrossPlatform.h
+@@ -190,6 +190,8 @@ namespace CrossPlatform
+ 	std::vector<std::string> findUserFolders();
+ 	/// Finds the game's config folder in the system.
+ 	std::string findConfigFolder();
++	/// OpenXcom3D: the folder for the log (Linux: the XDG state folder), or empty.
++	std::string findStateFolder();
+ 	/// Searches the data folders and returns the full path for a data file
+ 	/// when given a relative path, like "units/zombie.pck".  returns the passed-in
+ 	/// filename if the file is not found
 diff --git a/src/Engine/Game.cpp b/src/Engine/Game.cpp
 index f3533971d..791e373c2 100644
 --- a/src/Engine/Game.cpp
@@ -25280,7 +25347,7 @@ index 2ce728703..855c63ca2 100644
  			*(_ref.k) = SDLK_UNKNOWN;
  		}
 diff --git a/src/Engine/Options.cpp b/src/Engine/Options.cpp
-index 480f22791..8e714fb83 100644
+index 480f22791..875cb761c 100644
 --- a/src/Engine/Options.cpp
 +++ b/src/Engine/Options.cpp
 @@ -18,6 +18,7 @@
@@ -25291,7 +25358,28 @@ index 480f22791..8e714fb83 100644
  #include "../version.h"
  #include "../md5.h"
  #include <SDL.h>
-@@ -322,7 +323,7 @@ void createControlsOXC()
+@@ -27,6 +28,9 @@
+ #include <sstream>
+ #include <iostream>
+ #include <algorithm>
++#if defined(__linux__) && !defined(__ANDROID__)
++#include <sys/stat.h> // (OpenXcom3D: the log's XDG state folder, made private)
++#endif
+ #include "../Engine/Yaml.h"
+ #include "Exception.h"
+ #include "Logger.h"
+@@ -40,6 +44,10 @@ namespace OpenXcom
+ 
+ namespace Options
+ {
++
++/// OpenXcom3D: the user folder was found by the game itself, not given (-user): its log then goes to the XDG state folder.
++static bool userFolderByDefault = false;
++
+ #define OPT
+ #include "Options.inc.h"
+ #undef OPT
+@@ -322,7 +330,7 @@ void createControlsOXC()
  	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleLevelUp", &keyBattleLevelUp, SDLK_PAGEUP, "STR_VIEW_LEVEL_ABOVE", "STR_BATTLESCAPE"));
  	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleLevelDown", &keyBattleLevelDown, SDLK_PAGEDOWN, "STR_VIEW_LEVEL_BELOW", "STR_BATTLESCAPE"));
  	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleCenterUnit", &keyBattleCenterUnit, SDLK_HOME, "STR_CENTER_SELECTED_UNIT", "STR_BATTLESCAPE"));
@@ -25300,7 +25388,7 @@ index 480f22791..8e714fb83 100644
  	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleNextUnit", &keyBattleNextUnit, SDLK_TAB, "STR_NEXT_UNIT", "STR_BATTLESCAPE"));
  	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleDeselectUnit", &keyBattleDeselectUnit, SDLK_BACKSLASH, "STR_DESELECT_UNIT", "STR_BATTLESCAPE"));
  	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleUseLeftHand", &keyBattleUseLeftHand, SDLK_q, "STR_USE_LEFT_HAND", "STR_BATTLESCAPE"));
-@@ -365,6 +366,7 @@ void createOptionsOXCE()
+@@ -365,6 +373,7 @@ void createOptionsOXCE()
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceModValidationLevel", &oxceModValidationLevel, (int)LOG_WARNING));
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceRawScreenShots", &oxceRawScreenShots, false));
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceFirstPersonViewFisheyeProjection", &oxceFirstPersonViewFisheyeProjection, false));
@@ -25308,7 +25396,7 @@ index 480f22791..8e714fb83 100644
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceThumbButtons", &oxceThumbButtons, true));
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceThrottleMouseMoveEvent", &oxceThrottleMouseMoveEvent, 0));
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceDisableThinkingProgressBar", &oxceDisableThinkingProgressBar, false));
-@@ -572,6 +574,7 @@ void createControlsOXCE()
+@@ -572,6 +581,7 @@ void createControlsOXCE()
  void createOptionsOTHER()
  {
  	// your fork's hidden options here
@@ -25316,7 +25404,37 @@ index 480f22791..8e714fb83 100644
  }
  
  void createAdvancedOptionsOTHER()
-@@ -1007,8 +1010,8 @@ void refreshMods()
+@@ -847,7 +857,28 @@ bool init()
+ 		Logger::reportingLevel() = LOG_VERBOSE;
+ 
+ 	// this enables writes to the log file and filters already emitted messages
+-	CrossPlatform::setLogFileName(getUserFolder() + "openxcom.log");
++	{
++		// (OpenXcom3D: play.sh's log folder, its XDG state folder $XDG_STATE_HOME/openxcom3d/, when it gives one: an absolute path)
++		// (else, the user folder found by the game itself, not given: the XDG state folder on Linux, $XDG_STATE_HOME/openxcom3d/,
++		// made private if it is new, as the specification asks; the user folder otherwise, as ever)
++		const char *logFolder = getenv("OPENXCOM3D_LOG_FOLDER");
++		std::string folder = logFolder && logFolder[0] == '/' ? std::string(logFolder) : getUserFolder();
++		if (!(logFolder && logFolder[0] == '/') && userFolderByDefault)
++		{
++			const std::string state = CrossPlatform::findStateFolder();
++			bool made = !state.empty();
++#if defined(__linux__) && !defined(__ANDROID__)
++			for (size_t at = state.find('/', 1); made && at != std::string::npos; at = state.find('/', at + 1))
++			{
++				const std::string part = state.substr(0, at);
++				made = CrossPlatform::folderExists(part) || mkdir(part.c_str(), 0700) == 0;
++			}
++#endif
++			if (made && CrossPlatform::folderExists(state)) folder = state;
++		}
++		if (!folder.empty() && folder.back() != '/') folder.push_back('/');
++		CrossPlatform::setLogFileName(folder + "openxcom.log");
++	}
+ 
+ 	Log(LOG_INFO) << "OpenXcom Version: " << OPENXCOM_VERSION_SHORT << OPENXCOM_VERSION_GIT;
+ #ifdef _WIN64
+@@ -1007,8 +1038,8 @@ void refreshMods()
  			continue;
  		}
  
@@ -25327,6 +25445,14 @@ index 480f22791..8e714fb83 100644
  		if (i->second.isMaster())
  		{
  			// it doesn't matter what order the masters are in since
+@@ -1176,6 +1207,7 @@ void setFolders()
+ 	}
+ 	if (_userFolder.empty())
+ 	{
++		userFolderByDefault = true; // (OpenXcom3D: see the log's folder)
+ 		std::vector<std::string> user = CrossPlatform::findUserFolders();
+ 
+ 		if (_configFolder.empty())
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
 index a08796ced..e714fa60e 100644
 --- a/src/Engine/Options.inc.h
