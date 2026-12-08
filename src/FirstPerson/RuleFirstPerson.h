@@ -133,7 +133,7 @@ public:
 		int shows = -1;
 		int torsoDepth = -1;
 		int backTop = -1;
-		int frontal = -1; // (the body kept to its front and back drawings' outlines: 1; a big walker cut by its four drawings from front, back and sides: 2; as ever: 0)
+		int frontal = -1; // (the body kept to its front and back drawings' outlines: 1; a big walker cut by its four drawings from front, back and sides: 2; a body shaped by those four, the diagonal ones rounding it: 3; as ever: 0)
 		int animated = -1; // (a body for each frame of the sprite's own animation, if it has one: 1 or nothing said; one body: 0; one body that rises, sinks and swells in a slow beat: 2)
 		int relief = -1; // (the body is its one drawing given volume: 1; carved from its drawings: 0; nothing said: by what its drawings are)
 		int picture = -1; // (no body: drawn as its picture, as with the setting off: 1; a body: 0; nothing said: by what its drawings are, see OutlineDrawnMost)
@@ -154,7 +154,7 @@ public:
 		int boxTank = -1; // (a tank drawn in one picture a side: a hull box and a turret box fitted to its drawings, with its gun: 1; as ever: 0)
 		int feminine = -1; // (a person, a standard humanoid, given a feminine figure: leaner, narrower shoulders and waist, a bust: 1; as drawn: 0)
 		int onFloor = -1; // (standing, its body's lowest cube is on the floor: 1; as high over it as its drawings leave it, as ever: 0)
-		int waistDrawn = -1; // (the rows where its trunk meets its legs are as its drawings have them: 1; filled out to the trunk's fullest row near its foot, as ever: 0)
+		int waistDrawn = -1; // (the rows where its trunk meets its legs are as its drawings have them: 1; so, but no thinner than a share of the hips and the chest: 2; filled out to the trunk's fullest row near its foot, as ever: 0)
 		int earsApart = -1; // (an animal's ears stand apart as its front drawing has them, however thick its side drawing draws them: 1; only thin ones, as ever: 0)
 		int neckNone = -1; // (no big head on a narrow torso is looked for: what is drawn under the shoulders is the trunk as drawn, no chin and thin neck: 1; looked for, as ever: 0)
 		int piecesDropped = -1; // (a piece of its legs the carving cut off goes, as it went before 1.18: 1; joined back on, as every unit is: 0)
@@ -528,7 +528,7 @@ public:
 				if (entry.tryRead("seeThrough", seeThrough)) look.shows = 100 - std::clamp(seeThrough, 0, 90);
 				if (entry.tryRead("torsoDepth", torsoDepth)) look.torsoDepth = std::clamp(torsoDepth, 0, 200);
 				if (entry.tryRead("top", top)) look.backTop = top == "back" ? 1 : 0;
-				if (entry.tryRead("sculpt", sculpt)) look.frontal = sculpt == "frontal" ? 1 : sculpt == "sides" ? 2 : 0;
+				if (entry.tryRead("sculpt", sculpt)) look.frontal = sculpt == "frontal" ? 1 : sculpt == "sides" ? 2 : sculpt == "profiles" ? 3 : 0;
 				if (entry.tryRead("animation", animation)) look.animated = animation == "sprite" ? 1 : animation == "pulse" ? 2 : 0;
 				if (entry.tryRead("arms", arms))
 				{
@@ -550,7 +550,7 @@ public:
 				if (entry.tryRead("hover", hover)) look.sparks = hover == "sparks" ? 1 : 0;
 				if (entry.tryRead("back", back)) look.smoothBack = back == "smooth" ? 1 : 0;
 				if (entry.tryRead("stands", stands)) look.onFloor = stands == "floor" ? 1 : 0;
-				if (entry.tryRead("waist", waist)) look.waistDrawn = waist == "drawn" ? 1 : 0;
+				if (entry.tryRead("waist", waist)) look.waistDrawn = waist == "drawn" ? 1 : waist == "slim" ? 2 : 0;
 				if (entry.tryRead("ears", ears)) look.earsApart = ears == "apart" ? 1 : 0;
 				if (entry.tryRead("neck", neck)) look.neckNone = neck == "none" ? 1 : 0;
 				if (entry.tryRead("pieces", pieces)) look.piecesDropped = pieces == "dropped" ? 1 : 0;

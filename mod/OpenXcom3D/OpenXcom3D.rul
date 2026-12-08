@@ -310,7 +310,13 @@ firstPerson:
   #   sculpt: frontal (nothing of the body stands outside what its front and back drawings show: the gap between an arm
   #           and the waist, the legs apart, as drawn), sides (a big walking creature, two tiles by two: its shape is
   #           its drawings' from front, back and sides alone, rounded between them, its legs and the gap under it as
-  #           drawn), or all (as ever: by all eight drawings, a little forgiving)
+  #           drawn), profiles (its shape is its drawings' from front, back and sides; the diagonal ones only round it
+  #           off, a voxel at most, and never where a part is thinner than that; a tail drawn with the legs, or behind a
+  #           big walker's middle, is what the side drawings draw behind the trunk), or all (as ever: by all eight
+  #           drawings, a little forgiving)
+  #   waist: drawn (the rows where its trunk meets its legs are as its drawings have them), slim (the same, but no
+  #           thinner across or deep than 75 in 100 of the narrower of its hips and its chest: one piece), or filled
+  #           (as ever: filled out to the trunk's fullest row near its foot)
   #   animation: sprite (a unit whose standing sprite changes shape with the battle's animation, by a script of its mod,
   #           has a body for each of the 8 frames, played as the sprite is: a bat flaps; a unit two tiles by two only
   #           when it is named so here), pulse (one body that rises, sinks and swells in a slow beat: a jellyfish), or
@@ -405,9 +411,11 @@ firstPerson:
     # filled out to the trunk's fullest row, which was a block from chest to crotch: a belly); and their faces are high
     # on the head (skin on the crown, painted along the slant)
     # (and no hollow across the back under a head of hair standing out behind the neck)
+    # (the waist as drawn but one piece, no thinner than three quarters of the hips and the chest: "Waist looked like it
+    # was toothpick, like torso and hips not actually 1 piece. Also applies to syn", a player, GitHub issue #259)
     - names: [PIR]
       torsoDepth: 80
-      waist: drawn
+      waist: slim
       top: back
       sculpt: frontal
       back: smooth
@@ -432,8 +440,17 @@ firstPerson:
     # legs' frames, down behind them and off to one side, and the side drawing's tail was taken for a leg: "tails seem
     # to merge with leg", a Tasoth's "one weird, deformed tail leg" (a player, GitHub issue #267). Not the Pharaoh nor the
     # reptoid VIP's disguise (no tail drawn)
+    # (and shaped by their drawings from front, back and sides, the tail by the side drawings behind the trunk: the
+    # tail was "between their legs, while their back juts out into where tail should be", tester mumble on GitHub issue
+    # #291, of Final Mod Pack's Reptoids (sheet REPTOID.PCK too) and the Tasoths; the owner's word, by name)
     - names: [REPTOID.PCK, CROC.PCK, REPTOID_COMMANDO.PCK, REPTOID_SHADOW.PCK, REPTOID_DRAKE.PCK, TASOTH.PCK, TASOTHS.PCK, DEEP_8.PCK]
       tail: swept
+      sculpt: profiles
+    # The X-Com Files' Chryssalid mother (sheet BADASS_CHRYSSALID.PCK, two tiles by two: a xenomorph): shaped by its
+    # drawings from front, back and sides, its long head and its tail by the side drawings behind its middle; cut by all
+    # eight it was "just smoothing it all into a potato" (tester mumble, GitHub issue #291; the owner's word, by name)
+    - names: [BADASS_CHRYSSALID.PCK]
+      sculpt: profiles
     # the bats (XPiratez's vampire bat, The X-Com Files' shadowbat: a script flaps their wings as they hover); any unit whose
     # standing sprite is animated has a body for each frame without being named (animation: none switches that off)
     - names: [BAT, SHADOWBAT]

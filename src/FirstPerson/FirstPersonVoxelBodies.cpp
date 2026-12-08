@@ -286,6 +286,20 @@ const int MendLeast = 8 * VOXELSCALE * VOXELSCALE * VOXELSCALE, MendRounds = 8;
 /// went.
 const int Cardinals = 1 << Front | 1 << ((Front + 4) % 8) | 1 << RightSide | 1 << LeftSide;
 
+/// The unit table's "sculpt: profiles" (Routine::traits, see makeModel): a body shaped by its drawings from front, back and
+/// sides alone, the diagonal ones only rounding it off by at most a voxel (see roundByDiagonals).
+constexpr int ProfilesTrait = 134217728;
+/// The unit table's "waist: slim" (Routine::traits, see slimWaist): a waist as drawn, no thinner across or deep than
+/// WaistLeast of the narrower of the hips and the chest.
+constexpr int SlimWaistTrait = 268435456;
+const float WaistLeast = 0.75f;
+/// A tail drawn with the legs of a body the unit table names "sculpt: profiles" begins so far behind the hindmost of its
+/// torso's side drawings (voxels): the hips' back stays the legs' (see profileTail).
+const float ProfileTailGap = 0.5f;
+/// A trunk the unit table names "sculpt: profiles" is cut by all eight of its drawings, as ever, where its four from
+/// front, back and sides leave under this share of what those eight leave (see makeModel).
+const float ProfilesKept = 0.5f;
+
 /// How far inside a slice's edge its cells' middles stay (see fillSlice), voxels.
 const float SliceInset = 0.25f;
 
@@ -2640,6 +2654,23 @@ void sideExtent(const std::pair<int, int> &first, const std::pair<int, int> &las
 	}
 }
 
+/// The back of a torso as its side drawings draw it (see sideExtent): the hindmost of what either of them shows, on the
+/// unit's ahead axis; 0 if they show nothing.
+float torsoBack(const PartFrames &torso)
+{
+	float back = 1e9f;
+	for (int side : { RightSide, LeftSide })
+		for (int row = 0; row < FrameSize; ++row)
+		{
+			const auto profile = runs(torso, side, row);
+			if (profile.empty()) continue;
+			float rowBack, rowFore;
+			sideExtent(profile.front(), profile.back(), side, rowBack, rowFore);
+			back = std::min(back, rowBack);
+		}
+	return back < 1e8f ? back : 0.0f;
+}
+
 /// The first row of a torso's frontal drawing nearly as wide as its widest (9 tenths): the shoulders, the head above
 /// them; FrameSize if nothing is drawn.
 int shouldersRow(const PartFrames &torso)
@@ -2828,6 +2859,133 @@ std::vector<Uint8> limb(const PartFrames &part, int side, int tail = 0)
 	}
 	return cells;
 }
+/// A shape cut by a part's drawings from front, back and sides (the unit table's "sculpt: profiles"), rounded off by its
+/// diagonal drawings: a cell one of those leaves out goes only where it lies within a voxel of the shape's surface, so a
+/// diagonal drawing rounds a limb's or a tail's edge and never cuts into it, joins it to another or lengthens it (a player,
+/// GitHub issue #291: "MAYBE use diagonal profile to get a better idea of leg / tail shape once they are roughly
+/// determined, but only like rough rounding of the limbs, not joining / merging / extending them more than a voxel, and
+/// never trying to contradict the side / front profile determinations"; the owner's word, by name). Only where the shape
+/// is thicker than that, beside a cell deeper in it than a voxel: a part thinner, a tail lying along the floor that the
+/// diagonal drawings draw elsewhere, stays whole.
+void roundByDiagonals(const PartFrames &part, std::vector<Uint8> &shape, int reach = 0)
+{
+	const std::vector<Uint8> diagonal = carve(part, 0, shape, reach, false, 0xFF & ~Cardinals);
+	const int depth = VOXELSCALE;
+	auto inShape = [&](int a, int b, int c) { return a >= 0 && b >= 0 && c >= 0 && a < GridAcross && b < GridAlong && c < GridUp && shape[cellIndex(a, b, c)]; };
+	// (the shape's core: its cells no nearer its surface than a voxel, along the grid's three axes)
+	std::vector<Uint8> core(GridCells, 0);
+	for (int across = 0; across < GridAcross; ++across)
+		for (int along = 0; along < GridAlong; ++along)
+			for (int up = 0; up < GridUp; ++up)
+			{
+				if (!shape[cellIndex(across, along, up)]) continue;
+				bool surface = false;
+				for (int axis = 0; axis < 3 && !surface; ++axis)
+					for (int step = -depth; step <= depth && !surface; ++step)
+						if (step) surface = !inShape(across + (axis == 0 ? step : 0), along + (axis == 1 ? step : 0), up + (axis == 2 ? step : 0));
+				core[cellIndex(across, along, up)] = !surface;
+			}
+	std::vector<Uint8> rounded = shape;
+	for (int across = 0; across < GridAcross; ++across)
+		for (int along = 0; along < GridAlong; ++along)
+			for (int up = 0; up < GridUp; ++up)
+			{
+				const int i = cellIndex(across, along, up);
+				if (!shape[i] || diagonal[i] || core[i]) continue;
+				bool besideCore = false;
+				for (int axis = 0; axis < 3 && !besideCore; ++axis)
+					for (int step = -depth; step <= depth && !besideCore; ++step)
+					{
+						const int a = across + (axis == 0 ? step : 0), b = along + (axis == 1 ? step : 0), c = up + (axis == 2 ? step : 0);
+						besideCore = step && a >= 0 && b >= 0 && c >= 0 && a < GridAcross && b < GridAlong && c < GridUp && core[cellIndex(a, b, c)];
+					}
+				if (besideCore) rounded[i] = 0;
+			}
+	shape.swap(rounded);
+}
+
+/// A waist as drawn, but whole (the unit table's "waist: slim", for the units it names; a player, GitHub issue #259, of
+/// XPiratez's gals and Synths: "Waist looked like it was toothpick, like torso and hips not actually 1 piece"). Their
+/// waists draw in under the chest to hips wider again (see "waist: drawn"), and the drawings' narrowest rows left them a
+/// waist two fifths of the hips across. Each row between the hips (the legs' widest near their top) and the chest (the
+/// trunk's widest below its middle) is made no narrower across, nor shallower, than WaistLeast of the narrower of the
+/// two: an oval about the row's own middle, so the waist stays where it is drawn, in under the chest and the seat; no
+/// belly (the oval no wider or deeper than the hips and the chest).
+void slimWaist(std::vector<Uint8> &owner)
+{
+	struct Row { int count = 0; float across[2] = { 1e9f, -1e9f }, along[2] = { 1e9f, -1e9f }; };
+	std::vector<Row> torso(GridUp), legs(GridUp);
+	for (int across = 0; across < GridAcross; ++across)
+		for (int along = 0; along < GridAlong; ++along)
+			for (int up = 0; up < GridUp; ++up)
+			{
+				const Uint8 part = owner[cellIndex(across, along, up)];
+				Row *row = part == VoxelUnitModel::Torso ? &torso[up] : part == VoxelUnitModel::Legs ? &legs[up] : nullptr;
+				if (!row) continue;
+				++row->count;
+				row->across[0] = std::min(row->across[0], cellRight(across)); row->across[1] = std::max(row->across[1], cellRight(across));
+				row->along[0] = std::min(row->along[0], cellAhead(along)); row->along[1] = std::max(row->along[1], cellAhead(along));
+			}
+	int torsoLow = 0, torsoHigh = GridUp - 1, legsHigh = GridUp - 1;
+	while (torsoLow < GridUp && !torso[torsoLow].count) ++torsoLow;
+	while (torsoHigh >= 0 && !torso[torsoHigh].count) --torsoHigh;
+	while (legsHigh >= 0 && !legs[legsHigh].count) --legsHigh;
+	if (torsoLow >= GridUp || legsHigh < 0 || torsoHigh <= torsoLow) return;
+	auto width = [](const Row &row) { return row.across[1] - row.across[0]; };
+	auto depth = [](const Row &row) { return row.along[1] - row.along[0]; };
+	// (the hips: the legs' widest within three voxels under their top; the chest: the trunk's widest in its lower half)
+	const int look = 6 * VOXELSCALE;
+	int hips = legsHigh, chest = torsoLow;
+	for (int up = legsHigh; up >= std::max(0, legsHigh - look); --up) if (legs[up].count && width(legs[up]) > width(legs[hips])) hips = up;
+	for (int up = torsoLow; up <= (torsoLow + torsoHigh) / 2; ++up) if (torso[up].count && width(torso[up]) > width(torso[chest])) chest = up;
+	if (chest <= hips + 1) return;
+	const float leastAcross = WaistLeast * std::min(width(legs[hips]), width(torso[chest])), leastAlong = WaistLeast * std::min(depth(legs[hips]), depth(torso[chest]));
+	for (int up = hips + 1; up < chest; ++up)
+	{
+		const Row &row = torso[up].count ? torso[up] : legs[up];
+		if (!row.count) continue;
+		const float halfAcross = 0.5f * std::max(leastAcross, row.across[1] - row.across[0]), halfAlong = 0.5f * std::max(leastAlong, row.along[1] - row.along[0]);
+		const float middleAcross = 0.5f * (row.across[0] + row.across[1]), middleAlong = 0.5f * (row.along[0] + row.along[1]);
+		const Uint8 part = up <= legsHigh && !torso[up].count ? VoxelUnitModel::Legs : VoxelUnitModel::Torso;
+		for (int across = 0; across < GridAcross; ++across)
+			for (int along = 0; along < GridAlong; ++along)
+			{
+				const float x = (cellRight(across) - middleAcross) / halfAcross, y = (cellAhead(along) - middleAlong) / halfAlong;
+				Uint8 &cell = owner[cellIndex(across, along, up)];
+				if (!cell && x * x + y * y <= 1.0f) cell = part;
+			}
+	}
+}
+
+/// A tail drawn with the legs, of a body the table names "sculpt: profiles" (see makeModel): of the cells behind its torso
+/// (behind), those both side drawings draw, its length and its curve; across, where the front and back drawings have it
+/// at that height and depth, or where they have the rest of it, no wider than SweptTailHalf about its middle: seen from
+/// the game's slant, a tail lying far behind a body is drawn higher in the front drawing than its artist drew it, and a
+/// cut by that drawing took all but its root. The diagonal drawings round it off (see roundByDiagonals).
+std::vector<Uint8> profileTail(const PartFrames &legs, const std::vector<Uint8> &behind)
+{
+	const int sides = 1 << RightSide | 1 << LeftSide;
+	std::vector<Uint8> tail = carve(legs, 0, behind, 0, false, sides);
+	const std::vector<Uint8> seen = carve(legs, 0, tail, 0, false, Cardinals);
+	float sum = 0.0f;
+	int count = 0;
+	for (int i = 0; i < GridCells; ++i) if (seen[i]) { sum += cellRight(i / (GridUp * GridAlong)); ++count; }
+	if (!count) return std::vector<Uint8>(GridCells, 0);
+	const float rest = sum / count;
+	for (int along = 0; along < GridAlong; ++along)
+		for (int up = 0; up < GridUp; ++up)
+		{
+			float here = 0.0f;
+			int hereCount = 0;
+			for (int across = 0; across < GridAcross; ++across) if (seen[cellIndex(across, along, up)]) { here += cellRight(across); ++hereCount; }
+			const float middle = hereCount ? here / hereCount : rest;
+			for (int across = 0; across < GridAcross; ++across)
+				if (std::abs(cellRight(across) - middle) > SweptTailHalf) tail[cellIndex(across, along, up)] = 0;
+		}
+	roundByDiagonals(legs, tail);
+	return tail;
+}
+
 /// A tail drawn with the legs and swept off to one side as it goes down behind them (the unit table's "tail: swept",
 /// for the units it names: The X-Com Files' reptoids, TFTD's Tasoths): what the side drawings draw as the tail (in a
 /// row of either side drawing every run but the widest, the legs'; see limb), wherever across the body all eight
@@ -5821,6 +5979,10 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	const bool fourSided = routine.big && !bigHull && routine.sides;
 	SlantOnly = routine.big && !bigHull;
 	RoundTrunk = (routine.traits & 1) != 0;
+	// (the unit table's "sculpt: profiles": shaped by the drawings from front, back and sides, see roundByDiagonals)
+	// (and a big walker drawn on one frame so named: XCF's Chryssalid mother, see the tail below)
+	const bool profiles = (routine.traits & ProfilesTrait) != 0 && (!routine.big || (routine.whole && !bigHull && !boxed));
+	const bool bigProfiles = profiles && routine.big;
 	EarsApart = (routine.traits & 131072) != 0;
 	Feminine = (routine.traits & 1048576) != 0;
 	SweptTailCells.clear();
@@ -5899,10 +6061,12 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		// (Only for a person, a unit the table names "humanoid: standard": the owner, "For humanoids i ment only
 		// people!", "Leave old units as they were before!", "Make fixes on per unit basis always". Every other body on
 		// one frame is cut by all eight of its drawings, one forgiven, as it always was.)
-		const bool humanoid = routine.standard && !routine.big && !beast && !thin;
+		// (And a body the table names "sculpt: profiles", the same way, the diagonal drawings then rounding it off by a
+		// voxel at most: see roundByDiagonals.)
+		const bool humanoid = (routine.standard || profiles) && !routine.big && !beast && !thin;
 		const int lowCardinals = Cardinals & ~(1 << ((Front + 4) % 8));
 		std::vector<Uint8> hull = beast ? std::vector<Uint8>(GridCells, 1) : humanoid ? carve(solid, 0, shape, 0, false, Cardinals, lowCardinals, FeetZone)
-			: fourSided ? carve(solid, 0, shape, 0, false, Cardinals)
+			: fourSided || bigProfiles ? carve(solid, 0, shape, 0, false, Cardinals)
 			: carve(solid, bigHull || smallTurret ? 0 : 1, shape, thin ? LimbCarveReach : 0);
 		// (An upright creature that the cut leaves headless: its drawings are read level as well. Some are drawn as a
 		// thing standing is looked at, not as the views' slant would show it: a head held forward no lower from the
@@ -5916,16 +6080,35 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 			hull = carve(solid, 0, shape, 0, true, Cardinals, lowCardinals, FeetZone);
 			leaning = true;
 		}
+		if (humanoid && profiles) roundByDiagonals(solid, hull);
 		else if (!routine.standard && !beast && !routine.big && !thin && upright(solid) && topShown(solid, hull) < HeadKept)
 		{
 			hull = carve(solid, 1, shape, 0, true);
 		}
 		if (fourSided) roundPlan(hull);
+		if (bigProfiles) roundByDiagonals(solid, hull);
 		if (turret) levelOff(solid, hull);
 		// (a turret's gun: found in its drawings here, made once the body is done: see findGun and mountBarrels)
 		if (turret && (gunFound = findGun(solid, barrelsWanted, mounted, gunSides))) gunFrames = solid;
 		if (tank) flattenHull(hull);
 		for (int i = 0; i < GridCells; ++i) if (shape[i] && hull[i]) owner[i] = PartCodes[0];
+		// (A big walker the table names "sculpt: profiles": what its side drawings draw behind its middle, its tail and
+		// the back of its head, is its own, as a tail drawn with the legs is (see profileTail): a tail on the ground far
+		// behind is drawn along the floor in the front and back drawings, not up the slant as it would be seen, and the
+		// cut by those drawings left the body without it, a lump; tester mumble on GitHub issue #291, of X-Com Files'
+		// Chryssalid mother: "its overly relying on side profile contradictions and just smoothing it all into a potato".)
+		if (bigProfiles)
+		{
+			std::vector<Uint8> behind(GridCells, 0);
+			for (int along = 0; along < GridAlong; ++along)
+			{
+				if (cellAhead(along) >= 0.0f) continue;
+				for (int across = 0; across < GridAcross; ++across)
+					for (int up = 0; up < GridUp; ++up) behind[cellIndex(across, along, up)] = 1;
+			}
+			const std::vector<Uint8> tail = profileTail(solid, behind);
+			for (int i = 0; i < GridCells; ++i) if (tail[i] && !owner[i]) owner[i] = PartCodes[0];
+		}
 		if (tank)
 		{
 			// the turret: its own drawings' block (its barrel is fine detail: nothing of it is left out), standing on
@@ -5984,7 +6167,17 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		// board with the model forming algo".)
 		const bool chinLooked = !(routine.traits & 262144) && !routine.standard;
 		headAndTorso(parts[0], chinLooked ? chinEnd(parts[0], parts[1], parts[2]) : -1, torso, neck, routine.torsoDepth);
-		const std::vector<Uint8> hull = routine.standard ? carve(parts[0], 0, torso, 0, false, Cardinals) : carve(parts[0], 1, torso);
+		// (and a body the table names "sculpt: profiles": by its drawings from front, back and sides, the diagonal ones
+		// rounding it, see roundByDiagonals; unless those four leave under ProfilesKept of what all eight do: drawings
+		// that disagree so, XPiratez's Tasoths' trunks drawn turned from the front, left no trunk at all)
+		std::vector<Uint8> hull = routine.standard || profiles ? carve(parts[0], 0, torso, 0, false, Cardinals) : carve(parts[0], 1, torso);
+		if (profiles && !routine.standard)
+		{
+			const std::vector<Uint8> eight = carve(parts[0], 1, torso);
+			auto filled = [](const std::vector<Uint8> &cells) { return (float)std::count_if(cells.begin(), cells.end(), [](Uint8 cell) { return cell != 0; }); };
+			if (filled(hull) < ProfilesKept * filled(eight)) hull = eight;
+			else roundByDiagonals(parts[0], hull);
+		}
 		for (int i = 0; i < GridCells; ++i) if ((torso[i] && hull[i]) || neck[i]) owner[i] = PartCodes[0];
 	}
 	// The items in hand, where their frames show them, and the arms' skeletons (see ArmFrames): each from the top of its
@@ -6148,6 +6341,18 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		// (a tail drawn with the legs, by the unit table: "tail: drawn" in the body's middle, "tail: swept" apart, see sweptTail)
 		const int tail = PartCodes[p] != VoxelUnitModel::Legs ? 0 : (routine.traits & 2097152) ? 2 : (routine.traits & 4) ? 1 : 0;
 		std::vector<Uint8> shape = limb(parts[p], PartCodes[p] == VoxelUnitModel::LeftArm ? LeftSide : RightSide, tail);
+		// (With "sculpt: profiles" a tail drawn with the legs is what of the legs' drawings lies behind the torso's back,
+		// by the drawings from front, back and sides, the diagonal ones rounding it: see profileTail. The legs end at the
+		// torso's back: taken from the side drawings' runs, the tail's long one was taken for a leg's where it was the
+		// widest in its row, and stood between the legs, short, the back jutting out over it.)
+		const float tailFrom = profiles && tail ? torsoBack(parts[0]) - ProfileTailGap : -1e9f;
+		if (profiles && tail)
+			for (int along = 0; along < GridAlong; ++along)
+			{
+				if (cellAhead(along) >= tailFrom) continue;
+				for (int across = 0; across < GridAcross; ++across)
+					for (int up = 0; up < GridUp; ++up) shape[cellIndex(across, along, up)] = 0;
+			}
 		// (cut by the front and back drawings alone: see Cardinals)
 		// (A limb drawn as a part of its own is still cut by all eight of its drawings, two of them forgiven: an arm
 		// laid across the chest on a weapon is a bar slanting through the body, and its front and side drawings alone
@@ -6155,7 +6360,10 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		// drawings from front, back and sides only, as the rest of a humanoid is, the limbs came out a fifth fatter
 		// (the body's pixels outside its drawings 24.7% to 28.7% on 74 bodies), or, cut strictly, lost a soldier's left
 		// arm a third and a Skeleton its feet.)
-		const std::vector<Uint8> hull = carve(parts[p], 2, shape, LimbCarveReach);
+		// (with "sculpt: profiles", by the four drawings from front, back and sides, none forgiven, the diagonal ones
+		// rounding it off by a voxel at most: see roundByDiagonals)
+		std::vector<Uint8> hull = profiles ? carve(parts[p], 0, shape, LimbCarveReach, false, Cardinals) : carve(parts[p], 2, shape, LimbCarveReach);
+		if (profiles) roundByDiagonals(parts[p], hull, LimbCarveReach);
 		const bool skeleton = !skeletons[p].empty();
 		// (Posed arms, the unit table's "arms: posed" for the units it names: an arm that has bones is where its bones
 		// are, shoulder to elbow to the hand on what it holds; of what its drawings make of it, only what lies close to
@@ -6184,9 +6392,21 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		for (int i = 0; i < GridCells; ++i) if (((shape[i] && hull[i] && (!posed || byBones(i))) || (skeleton && skeletons[p][i])) && !owner[i]) owner[i] = PartCodes[p];
 		// (a swept tail is the legs' while the body is made, resting on the ground with them: joined to them, left where it
 		// is by a body sat low; the body's once it is made, see SweptTailCells)
-		if (tail == 2)
+		if (tail == 2 || (tail && profiles))
 		{
-			const std::vector<Uint8> swept = sweptTail(parts[p]);
+			std::vector<Uint8> swept;
+			if (profiles)
+			{
+				std::vector<Uint8> behind(GridCells, 0);
+				for (int along = 0; along < GridAlong; ++along)
+				{
+					if (cellAhead(along) >= tailFrom) continue;
+					for (int across = 0; across < GridAcross; ++across)
+						for (int up = 0; up < GridUp; ++up) behind[cellIndex(across, along, up)] = 1;
+				}
+				swept = profileTail(parts[p], behind);
+			}
+			else swept = sweptTail(parts[p]);
 			SweptTailCells.assign(GridCells, 0);
 			for (int i = 0; i < GridCells; ++i) if (swept[i] && !owner[i]) { owner[i] = VoxelUnitModel::Legs; SweptTailCells[i] = 1; }
 		}
@@ -6200,15 +6420,22 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	// the back drawing has drawn there (all the parts as the game lays them, along each drawing's own slant). The side
 	// drawings give it its depth and no more: where they left the gap between an arm and the waist filled, or the legs
 	// joined below the hips, the frontal outline cuts it open again.
-	if (routine.frontal && !routine.big)
+	// (and a body the table names "sculpt: profiles": its front and back drawings set its outline, its side ones its depth)
+	// (Only so far for it: a part the cut leaves under ProfilesKept of stays as it was. XPiratez's Tasoths' trunks and
+	// arms, drawn turned from the front, went whole.)
+	if ((routine.frontal || profiles) && !routine.big)
 	{
 		const int Back = (Front + 4) % 8;
+		const std::vector<Uint8> uncut = profiles && !routine.frontal ? owner : std::vector<Uint8>();
 		for (int across = 0; across < GridAcross; ++across)
 			for (int along = 0; along < GridAlong; ++along)
 				for (int up = 0; up < GridUp; ++up)
 				{
 					Uint8 &cell = owner[cellIndex(across, along, up)];
 					if (!cell) continue;
+					// (not a tail made by the side drawings, see profileTail: lying behind, it is drawn higher in the front
+					// drawing than its artist drew it)
+					if (profiles && (int)SweptTailCells.size() == GridCells && SweptTailCells[cellIndex(across, along, up)]) continue;
 					for (int d : { Front, Back })
 					{
 						float column, row, nearness;
@@ -6217,6 +6444,13 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 						if (c < 0 || r < 0 || c >= FrameSize || r >= FrameSize || onTop[d][r * FrameSize + c] < 0) { cell = 0; break; }
 					}
 				}
+		if (!uncut.empty())
+		{
+			int before[256] = {}, after[256] = {};
+			for (int i = 0; i < GridCells; ++i) { ++before[uncut[i]]; ++after[owner[i]]; }
+			for (int i = 0; i < GridCells; ++i)
+				if (uncut[i] && !owner[i] && after[uncut[i]] < ProfilesKept * before[uncut[i]]) owner[i] = uncut[i];
+		}
 	}
 	// A smooth back (the unit table's "back: smooth", for the units it names): a head of hair, a helmet's crest or a
 	// collar stands out behind the neck, and so does a jacket or a pack lower down; the rows between them, the nape and
@@ -6492,6 +6726,8 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		}
 		standardBody(owner, routine.whole, !routine.kneeling, standardArms, (routine.arms & 1) != 0, parts[routine.whole ? 0 : 3], headBottom);
 	}
+	// (a waist as drawn but whole, by the unit table: see slimWaist)
+	if ((routine.traits & SlimWaistTrait) && !routine.whole && !routine.big) slimWaist(owner);
 
 	// The voxels: each a filled cell of the grid, a little cube; drawn side by side they pack without a gap. Kept are the
 	// cells of the body's skin: those with an empty cell beside them, and those that are skin in some view. (Seen from

@@ -878,9 +878,9 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		hashBytes(hash, beat, 2);
 	}
 	// (a waist as drawn, by the unit table: only said of a unit hashed in, as above)
-	if (look.waistDrawn == 1)
+	if (look.waistDrawn == 1 || look.waistDrawn == 2)
 	{
-		const Uint8 waist[2] = { 'w', 1 };
+		const Uint8 waist[2] = { 'w', (Uint8)look.waistDrawn };
 		hashBytes(hash, waist, 2);
 	}
 	// (set down on the floor, by the unit table: only said of a unit hashed in, as above)
@@ -984,7 +984,12 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		// (a small turret, by the unit table: see makeModel)
 		if (look.smallTurret == 1 && !unit->getArmor()->allowsMoving()) job->traits |= 32768;
 		// (a waist as drawn, by the unit table: see makeModel)
-		if (look.waistDrawn == 1) job->traits |= 65536;
+		if (look.waistDrawn == 1 || look.waistDrawn == 2) job->traits |= 65536;
+		// (a waist as drawn but no thinner than a share of the hips and the chest, by the unit table: see slimWaist in
+		// FirstPersonVoxelBodies.cpp)
+		if (look.waistDrawn == 2) job->traits |= 268435456;
+		// (shaped by the drawings from front, back and sides, by the unit table: see roundByDiagonals there)
+		if (look.frontal == 3) job->traits |= 134217728;
 		// (ears apart, by the unit table: see profile in FirstPersonVoxelBodies.cpp)
 		if (look.earsApart == 1) job->traits |= 131072;
 		// (no chin and neck looked for, by the unit table: see makeModel in FirstPersonVoxelBodies.cpp)
