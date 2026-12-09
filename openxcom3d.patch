@@ -1,4 +1,4 @@
-OpenXcom3D 1.18-experimental-3: every change it makes to OpenXcom Extended (OXCE), with its add-on and its mod.
+OpenXcom3D 1.18-experimental-4: every change it makes to OpenXcom Extended (OXCE), with its add-on and its mod.
 It applies to OXCE (https://github.com/MeridianOXC/OpenXcom.git, branch oxce-plus) at exactly this commit:
     f0134ef8065799c7723953d64b565f7832bfd782
 In a clean checkout of it: git apply openxcom3d.patch
@@ -2709,7 +2709,7 @@ index 000000000..92adc0a07
 +        color: 144
 diff --git a/mod/OpenXcom3D/metadata.yml b/mod/OpenXcom3D/metadata.yml
 new file mode 100644
-index 000000000..80da8d945
+index 000000000..18d8ccd84
 --- /dev/null
 +++ b/mod/OpenXcom3D/metadata.yml
 @@ -0,0 +1,11 @@
@@ -2717,7 +2717,7 @@ index 000000000..80da8d945
 +# metadata.yml for OpenXcom3D
 +
 +name: "OpenXcom3D - First-Person View"
-+version: 1.18-experimental-3
++version: 1.18-experimental-4
 +description: "Adds a first-person 3D view of the battlescape (F8): mouse look, real-time movement paid with time units (WASD), firing from the crosshair, a squad bar with soldier camera cards, lights, shadows, flashlight, particles, weather, tactical flares, combat music and its own 3D View options tab. Needs the OpenXcom3D build of OXCE; on a standard OXCE build this mod reports an unsupported engine and stays off."
 +author: OpenXcom3D project
 +

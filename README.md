@@ -6,7 +6,7 @@
 
 ![Night, through a soldier's eyes](docs/screenshots/night.png)
 
-*UFO: Enemy Unknown* (X-COM: UFO Defense, 1994) is perhaps the greatest game of all time. OpenXcom3D adds a first-person 3D battlescape to **OpenXcom Extended**: you can switch between the isometric map and your soldier's view at any moment, and walk, fight and die in it. The latest release is **1.17**, for Linux, Windows, the Steam Deck and macOS (see [New in 1.17](#new-in-117)); this repository is a step ahead, at the test build 1.18-experimental-3.
+*UFO: Enemy Unknown* (X-COM: UFO Defense, 1994) is perhaps the greatest game of all time. OpenXcom3D adds a first-person 3D battlescape to **OpenXcom Extended**: you can switch between the isometric map and your soldier's view at any moment, and walk, fight and die in it. The latest release is **1.17**, for Linux, Windows, the Steam Deck and macOS (see [New in 1.17](#new-in-117)); this repository is a step ahead, at the test build 1.18-experimental-4.
 
 **Both games are supported,** *UFO: Enemy Unknown* and *X-COM: Terror From The Deep*, and the big mods built on OXCE run in it too (XPiratez is played and tested here).
 
@@ -40,6 +40,13 @@ The research and testing goal of this project was to bring the battlescape into 
 The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×40 pixel sprites, terrain is 16×16×24 voxels, and there are 256 colours. Good ideas for that are welcome (a few are listed in the manual, under [Known limits and ideas](OpenXcom3D_manual.md#9-known-limits-and-ideas)). Nevertheless the gameplay turned out to be quite engaging and deep: a dark UFO corridor, a door that slides open, a shape you can't make out yet, and your squad's time units ticking away.
 
 **But be careful!** It can be a traumatic experience.
+
+## 1.18-experimental-4 (a pre-release)
+
+The fourth test build ahead of 1.18 on the [Releases page](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.18-experimental-4); 1.17 stays the stable release. A player's thorough test of experimental-3 worked through, falls that hurt in every view, and 3DIso at twice the battlescape's size by default, fast on big displays.
+
+- **New in experimental-4:** *Flash what's in the way* (what blocks a refused shot or throw pulses, as on the map); falls hurt on the map and in 3DIso as in 3D, four levels or more kill, and *Fall when flight stops*; *3DIso resolution* 2x, 3x and 4x (2x by default); blood by race, and the big creatures bleed; blood on the lens for a close kill, a few drops from each wounding hit, a chip off armour where a round strikes; *Water warble*; liquid UFO screens; enemies seen through smoke as faint silhouettes; every kill marked red as the blow lands.
+- **Fixed:** a crash in the settings search (Q); UFO undersides, door ends and hull edges; our crafts' unseen faces; storeys on pillars, white siding in shade, room ceilings; 3DIso muddy below 100% *Render scale*, outlines through decks, the CRT shader's corner buttons; soldiers flickering under the sea, and bursts there throwing no pieces; *Renderer* shown twice; a 3DIso debug log.
 
 ## 1.18-experimental-3 (a pre-release)
 
