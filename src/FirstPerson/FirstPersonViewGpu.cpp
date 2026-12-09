@@ -595,9 +595,9 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 			sent.start[axis] = mirror.start[axis].data();
 			sent.startCount[axis] = mirror.start[axis].size();
 			// (along an axis our own craft doesn't mirror, its far skin in place of the open faces: see FirstPersonView::mirroredColor)
-			const bool farSkin = !mirror.symmetric[axis] && mirror.ownCraft && mirror.hull && !mirror.far[axis].empty();
-			sent.pos[axis] = farSkin ? mirror.far[axis].data() : mirror.pos[axis].data();
-			sent.posCount[axis] = farSkin ? mirror.far[axis].size() : mirror.pos[axis].size();
+			const bool farSkin = !mirror.symmetric[axis] && mirror.ownCraft && mirror.hull && !mirror.farEnd[axis].empty();
+			sent.pos[axis] = farSkin ? mirror.farEnd[axis].data() : mirror.pos[axis].data();
+			sent.posCount[axis] = farSkin ? mirror.farEnd[axis].size() : mirror.pos[axis].size();
 			sent.outer[axis] = mirror.outer[axis].data();
 			sent.outerCount[axis] = mirror.outer[axis].size();
 		}

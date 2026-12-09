@@ -2572,12 +2572,12 @@ void FirstPersonView::findMirrors()
 			mirror.start[axis].assign(rowCount + 1, 0);
 			mirror.pos[axis].clear();
 			mirror.outer[axis].assign(rowCount, -1);
-			mirror.far[axis].clear();
+			mirror.farEnd[axis].clear();
 			// (our own craft that doesn't mirror this way: its skins alone, from the west (north), whose faces the art never
 			// shows, and from the east (south), the side it does: see the hull colour below and mirroredColor)
 			const bool skinsAlone = !mirror.symmetric[axis] && mirror.ownCraft;
 			if (!mirror.symmetric[axis] && !skinsAlone) continue;
-			if (skinsAlone) mirror.far[axis].assign(rowCount, -1);
+			if (skinsAlone) mirror.farEnd[axis].assign(rowCount, -1);
 			for (int row = 0; row < rowCount; ++row)
 			{
 				mirror.start[axis][row] = (int)mirror.pos[axis].size();
@@ -2593,7 +2593,7 @@ void FirstPersonView::findMirrors()
 					if (mirror.outer[axis][row] < 0) mirror.outer[axis][row] = (Sint16)worldVoxel[axis];
 					if (skinsAlone)
 					{
-						mirror.far[axis][row] = (Sint16)worldVoxel[axis];
+						mirror.farEnd[axis][row] = (Sint16)worldVoxel[axis];
 						continue;
 					}
 					// A solid voxel with nothing at all east (south) of it has an open face there.
@@ -3683,7 +3683,7 @@ Uint8 FirstPersonView::mirroredColor(const Hit &hit, int axis, bool skinOnly, bo
 	const int craftId = _mirrorOfTile.empty() ? -1 : _mirrorOfTile[hit.tile];
 	// (our own craft that doesn't mirror this way: its outside its hull, its inside the inside, see below)
 	const bool hullAlone = craftId >= 0 && !_mirrors[craftId].symmetric[axis] && _mirrors[craftId].ownCraft && _mirrors[craftId].hull
-		&& !_mirrors[craftId].far[axis].empty();
+		&& !_mirrors[craftId].farEnd[axis].empty();
 	if (craftId < 0 || (!_mirrors[craftId].symmetric[axis] && !hullAlone))
 	{
 		return 0;
@@ -3785,7 +3785,7 @@ Uint8 FirstPersonView::mirroredColor(const Hit &hit, int axis, bool skinOnly, bo
 			int end = 15;
 			while (end >= 0 && !(axis == 0 ? own->color[voxelZ][voxelY][end] : own->color[voxelZ][end][voxelX])) --end;
 			const int tileStart = axis == 0 ? (hit.tile % mapSizeX) * 16 : ((hit.tile / mapSizeX) % mapSizeY) * 16;
-			if (end >= 0 && mirror.far[axis][upPos * acrossSize + acrossPos] == tileStart + end) return 0;
+			if (end >= 0 && mirror.farEnd[axis][upPos * acrossSize + acrossPos] == tileStart + end) return 0;
 		}
 		if (ownSkin) *ownSkin = true;
 		return mirror.hull;

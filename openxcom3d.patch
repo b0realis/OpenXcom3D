@@ -79562,7 +79562,7 @@ index 000000000..2246b3411
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..0db28b1b6
+index 000000000..e028990a7
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
 @@ -0,0 +1,2650 @@
@@ -80917,7 +80917,7 @@ index 000000000..0db28b1b6
 +		std::vector<int> start[2];    // per voxel row along x / y: where its surfaces begin in pos
 +		std::vector<Sint16> pos[2];   // voxels on those rows whose east / south face is open, in order
 +		std::vector<Sint16> outer[2]; // per row: the craft's first voxel from the west / north, -1 none (also along an axis our own craft doesn't mirror, see hull: there a way in's, its ramp's, as -2 - its place)
-+		std::vector<Sint16> far[2];   // along an axis our own craft doesn't mirror: per row its last voxel (its skin on the side the art shows), -1 none
++		std::vector<Sint16> farEnd[2]; // (not "far": a macro in windows.h) along an axis our own craft doesn't mirror: per row its last voxel (its skin on the side the art shows), -1 none
 +		Uint8 hull = 0;               // our own craft's hull colour, for its faces the art never shows along an axis it doesn't mirror (0: none; see findMirrors)
 +	};
 +	std::vector<Mirror> _mirrors;      // the crafts and UFOs on the map
@@ -84280,7 +84280,7 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..ac2f4f26a
+index 000000000..7a7fe5453
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
 @@ -0,0 +1,1545 @@
@@ -84881,9 +84881,9 @@ index 000000000..ac2f4f26a
 +			sent.start[axis] = mirror.start[axis].data();
 +			sent.startCount[axis] = mirror.start[axis].size();
 +			// (along an axis our own craft doesn't mirror, its far skin in place of the open faces: see FirstPersonView::mirroredColor)
-+			const bool farSkin = !mirror.symmetric[axis] && mirror.ownCraft && mirror.hull && !mirror.far[axis].empty();
-+			sent.pos[axis] = farSkin ? mirror.far[axis].data() : mirror.pos[axis].data();
-+			sent.posCount[axis] = farSkin ? mirror.far[axis].size() : mirror.pos[axis].size();
++			const bool farSkin = !mirror.symmetric[axis] && mirror.ownCraft && mirror.hull && !mirror.farEnd[axis].empty();
++			sent.pos[axis] = farSkin ? mirror.farEnd[axis].data() : mirror.pos[axis].data();
++			sent.posCount[axis] = farSkin ? mirror.farEnd[axis].size() : mirror.pos[axis].size();
 +			sent.outer[axis] = mirror.outer[axis].data();
 +			sent.outerCount[axis] = mirror.outer[axis].size();
 +		}
@@ -102920,7 +102920,7 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..98d66fa74
+index 000000000..b4f26349e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
 @@ -0,0 +1,8716 @@
@@ -105498,12 +105498,12 @@ index 000000000..98d66fa74
 +			mirror.start[axis].assign(rowCount + 1, 0);
 +			mirror.pos[axis].clear();
 +			mirror.outer[axis].assign(rowCount, -1);
-+			mirror.far[axis].clear();
++			mirror.farEnd[axis].clear();
 +			// (our own craft that doesn't mirror this way: its skins alone, from the west (north), whose faces the art never
 +			// shows, and from the east (south), the side it does: see the hull colour below and mirroredColor)
 +			const bool skinsAlone = !mirror.symmetric[axis] && mirror.ownCraft;
 +			if (!mirror.symmetric[axis] && !skinsAlone) continue;
-+			if (skinsAlone) mirror.far[axis].assign(rowCount, -1);
++			if (skinsAlone) mirror.farEnd[axis].assign(rowCount, -1);
 +			for (int row = 0; row < rowCount; ++row)
 +			{
 +				mirror.start[axis][row] = (int)mirror.pos[axis].size();
@@ -105519,7 +105519,7 @@ index 000000000..98d66fa74
 +					if (mirror.outer[axis][row] < 0) mirror.outer[axis][row] = (Sint16)worldVoxel[axis];
 +					if (skinsAlone)
 +					{
-+						mirror.far[axis][row] = (Sint16)worldVoxel[axis];
++						mirror.farEnd[axis][row] = (Sint16)worldVoxel[axis];
 +						continue;
 +					}
 +					// A solid voxel with nothing at all east (south) of it has an open face there.
@@ -106609,7 +106609,7 @@ index 000000000..98d66fa74
 +	const int craftId = _mirrorOfTile.empty() ? -1 : _mirrorOfTile[hit.tile];
 +	// (our own craft that doesn't mirror this way: its outside its hull, its inside the inside, see below)
 +	const bool hullAlone = craftId >= 0 && !_mirrors[craftId].symmetric[axis] && _mirrors[craftId].ownCraft && _mirrors[craftId].hull
-+		&& !_mirrors[craftId].far[axis].empty();
++		&& !_mirrors[craftId].farEnd[axis].empty();
 +	if (craftId < 0 || (!_mirrors[craftId].symmetric[axis] && !hullAlone))
 +	{
 +		return 0;
@@ -106711,7 +106711,7 @@ index 000000000..98d66fa74
 +			int end = 15;
 +			while (end >= 0 && !(axis == 0 ? own->color[voxelZ][voxelY][end] : own->color[voxelZ][end][voxelX])) --end;
 +			const int tileStart = axis == 0 ? (hit.tile % mapSizeX) * 16 : ((hit.tile / mapSizeX) % mapSizeY) * 16;
-+			if (end >= 0 && mirror.far[axis][upPos * acrossSize + acrossPos] == tileStart + end) return 0;
++			if (end >= 0 && mirror.farEnd[axis][upPos * acrossSize + acrossPos] == tileStart + end) return 0;
 +		}
 +		if (ownSkin) *ownSkin = true;
 +		return mirror.hull;
