@@ -25599,7 +25599,7 @@ index 2ce728703..855c63ca2 100644
  			*(_ref.k) = SDLK_UNKNOWN;
  		}
 diff --git a/src/Engine/Options.cpp b/src/Engine/Options.cpp
-index 480f22791..bd9a2236a 100644
+index 480f22791..529bee64e 100644
 --- a/src/Engine/Options.cpp
 +++ b/src/Engine/Options.cpp
 @@ -18,6 +18,7 @@
@@ -25697,7 +25697,15 @@ index 480f22791..bd9a2236a 100644
  		if (i->second.isMaster())
  		{
  			// it doesn't matter what order the masters are in since
-@@ -1176,6 +1207,7 @@ void setFolders()
+@@ -1168,6 +1199,7 @@ void expendLoadLastSave()
+  */
+ void setFolders()
+ {
++	const bool configGiven = !_configFolder.empty(); // (OpenXcom3D: -cfg on the command line, kept as given)
+ 	_dataList = CrossPlatform::findDataFolders();
+ 	if (!_dataFolder.empty())
+ 	{
+@@ -1176,6 +1208,7 @@ void setFolders()
  	}
  	if (_userFolder.empty())
  	{
@@ -25705,14 +25713,15 @@ index 480f22791..bd9a2236a 100644
  		std::vector<std::string> user = CrossPlatform::findUserFolders();
  
  		if (_configFolder.empty())
-@@ -1206,6 +1238,12 @@ void setFolders()
+@@ -1206,6 +1239,13 @@ void setFolders()
  			}
  		}
  	}
-+	// (OpenXcom3D: a portable game's own profile, found by itself, keeps everything there: its options and its log too)
++	// (OpenXcom3D: a portable game's own profile, found by itself, keeps everything there: its options, unless -cfg says
++	// where they are, and its log too)
 +	if (userFolderByDefault && !_userFolder.empty() && _userFolder == CrossPlatform::findPortableUserFolder())
 +	{
-+		_configFolder = _userFolder;
++		if (!configGiven) _configFolder = _userFolder;
 +		userFolderByDefault = false;
 +	}
  	if (!_userFolder.empty())
@@ -27126,10 +27135,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..b2afc3f51
+index 000000000..8fc01c592
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,2968 @@
+@@ -0,0 +1,2995 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -28117,7 +28126,9 @@ index 000000000..b2afc3f51
 +		{ "fpsIsoWeather",        &fpsIsoWeather,        nullptr, { Kept, Kept, Kept, 1,    Kept, Kept }, {}, false, {}, newInTables3 },
 +		{ "fpsVoxelUnits",        &fpsVoxelUnits,        nullptr, { Kept, Kept, Kept, 1,    Kept, Kept }, {}, false, {}, newInTables3 },
 +		{ "fpsObliterationClassic", &fpsObliterationClassic, nullptr, { Kept, Kept, Kept, 1,  Kept, Kept }, {}, false, {}, newInTables3 },
-+		{ "fpsObliterationAllMods", &fpsObliterationAllMods, nullptr, { Kept, Kept, Kept, 1,  Kept, Kept }, {}, false, {}, newInTables3 },
++		// (hidden at its default since GitHub issue #296 folded it into the one above: no preset asks for it, or XMbl, which
++		// had it on, would never be met again and its profiles turn Custom)
++		{ "fpsObliterationAllMods", &fpsObliterationAllMods, nullptr, { Kept, Kept, Kept, Kept, Kept, Kept }, {}, false, {}, newInTables3 },
 +		{ "fpsBloodTrails",       &fpsBloodTrails,       nullptr, { Kept, Kept, Kept, 1,    Kept, Kept }, {}, false, {}, newInTables3 },
 +	};
 +	return switches;
@@ -28394,6 +28405,28 @@ index 000000000..b2afc3f51
 +}
 +
 +/**
++ * Whether a setting the tables a profile saw didn't list is still as it started in the version before (1.17, tables 2):
++ * the player never chose it, so the profile's preset may set it now. One at another value was chosen by hand and stays
++ * (players of 1.17 kept their Tactical map off, their 3DIso flight as they set it: the owner, "Really take care we dont
++ * break the installs ... of players of previous versions"). A setting 1.17 didn't have starts as it does now.
++ * @param presetSwitch The setting.
++ * @return True if it is as it started.
++ */
++static bool asItStarted(const PresetSwitch &presetSwitch)
++{
++	static const std::map<std::string, int> started = {
++		{ "fpsRenderScale", 100 }, { "fpsDamageOverkill", 0 }, { "fpsHitLogDetail", 0 }, { "fpsTacticalMap", 1 }, { "fpsTacticalMapIso", 0 },
++		{ "fpsIsoFlight", 2 }, { "fpsIso", 0 }, { "fpsIsoWeather", 0 }, { "fpsVoxelUnits", 0 }, { "fpsObliterationClassic", 0 }, { "fpsBloodTrails", 0 },
++		{ "fpsBlastRadius", 1 }, { "fpsBlastBubble", 0 }, // (not in 1.17)
++	};
++	// (the isometric view's tactical map is the other half of one setting, "Tactical map": Off, In 3D, Both views; with
++	// the 3D view's off by the player's hand it stays off too, or the next start would turn the 3D view's back on)
++	if (std::string(presetSwitch.id) == "fpsTacticalMapIso" && !Options::fpsTacticalMap) return false;
++	const auto found = started.find(presetSwitch.id);
++	return found == started.end() || switchValue(presetSwitch) == found->second;
++}
++
++/**
 + * Settles the presets with the settings as they are (a profile from before them, or one edited
 + * by hand): each group says the preset its settings make, or Custom, keeping them as the mix.
 + * Nothing but the two names changes: no setting of the player's is touched.
@@ -28431,7 +28464,10 @@ index 000000000..b2afc3f51
 +				{
 +					for (const PresetSwitch &presetSwitch : presets.switches())
 +					{
-+						if (!presetSwitch.onChoice && presetSwitch.values[preset] != Kept) setSwitch(presetSwitch, presetSwitch.values[preset]);
++						// (one the tables the profile saw didn't list only where the player never chose it: see asItStarted)
++						if (presetSwitch.onChoice || presetSwitch.values[preset] == Kept) continue;
++						if (presetValueIn(presetSwitch, preset, Options::fpsPresetTables) == Kept && !asItStarted(presetSwitch)) continue;
++						setSwitch(presetSwitch, presetSwitch.values[preset]);
 +					}
 +					Log(LOG_INFO) << "OpenXcom3D: the " << (group == PRESET_GRAPHICS ? "Graphics detail" : "Gameplay") << " preset " << preset << " as it is now (its settings were as it had them before)";
 +				}
@@ -133191,10 +133227,10 @@ index 543a45c0b..1900671fb 100644
  
  void MainMenuState::init()
 diff --git a/src/Menu/OptionsAdvancedState.cpp b/src/Menu/OptionsAdvancedState.cpp
-index 0de4e4c88..a5c1bd9c4 100644
+index 0de4e4c88..e1b74bcd8 100644
 --- a/src/Menu/OptionsAdvancedState.cpp
 +++ b/src/Menu/OptionsAdvancedState.cpp
-@@ -26,8 +26,10 @@
+@@ -26,13 +26,29 @@
  #include "../Interface/Text.h"
  #include "../Interface/TextButton.h"
  #include "../Interface/TextList.h"
@@ -133205,7 +133241,26 @@ index 0de4e4c88..a5c1bd9c4 100644
  #include <algorithm>
  
  namespace OpenXcom
-@@ -47,6 +49,9 @@ OptionsAdvancedState::OptionsAdvancedState(OptionsOrigin origin) : OptionsBaseSt
+ {
+ 
++/**
++ * (OpenXcom3D add-on) One of the search's words: they are in the OpenXcom3D mod's languages; with that mod switched off,
++ * in English, not their ids.
++ * @param state The screen, for its language.
++ * @param id The word's id.
++ * @param english It in English.
++ * @return The word.
++ */
++static std::string searchWord(const State *state, const char *id, const char *english)
++{
++	const std::string word = state->tr(id);
++	return word == id ? std::string(english) : word;
++}
++
+ /**
+  * Initializes all the elements in the Advanced Options window.
+  * @param game Pointer to the core game.
+@@ -47,6 +63,9 @@ OptionsAdvancedState::OptionsAdvancedState(OptionsOrigin origin) : OptionsBaseSt
  	_btnOXCE = new TextButton(70, 16, 168, 8);
  	_btnOTHER = new TextButton(70, 16, 242, 8);
  	_lstOptions = new TextList(200, 120, 94, 26);
@@ -133215,7 +133270,7 @@ index 0de4e4c88..a5c1bd9c4 100644
  
  	_owner = _btnOXC;
  
-@@ -77,6 +82,8 @@ OptionsAdvancedState::OptionsAdvancedState(OptionsOrigin origin) : OptionsBaseSt
+@@ -77,6 +96,8 @@ OptionsAdvancedState::OptionsAdvancedState(OptionsOrigin origin) : OptionsBaseSt
  		_greyedOutColor = _game->getMod()->getInterface("battlescape")->getElement("disabledUserOption")->color;
  		add(_lstOptions, "optionLists", "battlescape");
  	}
@@ -133224,7 +133279,7 @@ index 0de4e4c88..a5c1bd9c4 100644
  
  	centerAllSurfaces();
  
-@@ -116,6 +123,18 @@ OptionsAdvancedState::OptionsAdvancedState(OptionsOrigin origin) : OptionsBaseSt
+@@ -116,6 +137,18 @@ OptionsAdvancedState::OptionsAdvancedState(OptionsOrigin origin) : OptionsBaseSt
  
  	_colorGroup = _lstOptions->getSecondaryColor();
  
@@ -133232,7 +133287,7 @@ index 0de4e4c88..a5c1bd9c4 100644
 +	// give its big font a dark shade on the window's picture, both in the headings' colour)
 +	_txtSearch->setBig();
 +	_txtSearch->setColor(_colorGroup);
-+	_txtSearch->setText(tr("STR_FPS_SEARCH"));
++	_txtSearch->setText(searchWord(this, "STR_FPS_SEARCH", "SEARCH:"));
 +	_txtSearch->setVisible(false);
 +	_edtSearch->setX(_txtSearch->getX() + _txtSearch->getTextWidth() + 6);
 +	_edtSearch->setBig();
@@ -133243,15 +133298,15 @@ index 0de4e4c88..a5c1bd9c4 100644
  	for (const auto& optionInfo : Options::getOptionInfo())
  	{
  		if (optionInfo.type() != OPTION_KEY && !optionInfo.description().empty())
-@@ -160,6 +179,7 @@ void OptionsAdvancedState::init()
+@@ -160,6 +193,7 @@ void OptionsAdvancedState::init()
  	OptionsBaseState::init();
  
  	updateList();
-+	_txtTooltip->setText(tr("STR_FPS_SEARCH_HINT_ADVANCED")); // (OpenXcom3D add-on: till the mouse is on a row)
++	_txtTooltip->setText(searchWord(this, "STR_FPS_SEARCH_HINT_ADVANCED", "Type to search both lists by name, description or section (all the words typed); Esc ends the search.")); // (OpenXcom3D add-on: till the mouse is on a row)
  }
  
  /**
-@@ -167,6 +187,11 @@ void OptionsAdvancedState::init()
+@@ -167,6 +201,11 @@ void OptionsAdvancedState::init()
   */
  void OptionsAdvancedState::updateList()
  {
@@ -133263,7 +133318,7 @@ index 0de4e4c88..a5c1bd9c4 100644
  	OptionOwner idx = _owner == _btnOXC ? OPTION_OXC : _owner == _btnOXCE ? OPTION_OXCE : OPTION_OTHER;
  
  	_offsetGeneralMin = -1;
-@@ -278,6 +303,10 @@ void OptionsAdvancedState::addSettings(const std::vector<OptionInfo> &settings)
+@@ -278,6 +317,10 @@ void OptionsAdvancedState::addSettings(const std::vector<OptionInfo> &settings)
   */
  OptionInfo *OptionsAdvancedState::getSetting(size_t sel)
  {
@@ -133274,7 +133329,7 @@ index 0de4e4c88..a5c1bd9c4 100644
  	int selInt = sel;
  	OptionOwner idx = _owner == _btnOXC ? OPTION_OXC : _owner == _btnOXCE ? OPTION_OXCE : OPTION_OTHER;
  
-@@ -472,4 +501,143 @@ void OptionsAdvancedState::btnGroupPress(Action*)
+@@ -472,4 +515,143 @@ void OptionsAdvancedState::btnGroupPress(Action*)
  	updateList();
  }
  
@@ -133412,7 +133467,7 @@ index 0de4e4c88..a5c1bd9c4 100644
 +	}
 +	if (_rowSettings.empty())
 +	{
-+		_lstOptions->addRow(2, tr("STR_FPS_SEARCH_NONE").c_str(), "");
++		_lstOptions->addRow(2, searchWord(this, "STR_FPS_SEARCH_NONE", "NOTHING FOUND").c_str(), "");
 +		_lstOptions->setCellColor(_lstOptions->getLastRowIndex(), 0, _colorGroup);
 +	}
 +}

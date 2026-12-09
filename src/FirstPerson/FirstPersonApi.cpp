@@ -985,7 +985,9 @@ const std::vector<PresetSwitch> &gameplaySwitches()
 		{ "fpsIsoWeather",        &fpsIsoWeather,        nullptr, { Kept, Kept, Kept, 1,    Kept, Kept }, {}, false, {}, newInTables3 },
 		{ "fpsVoxelUnits",        &fpsVoxelUnits,        nullptr, { Kept, Kept, Kept, 1,    Kept, Kept }, {}, false, {}, newInTables3 },
 		{ "fpsObliterationClassic", &fpsObliterationClassic, nullptr, { Kept, Kept, Kept, 1,  Kept, Kept }, {}, false, {}, newInTables3 },
-		{ "fpsObliterationAllMods", &fpsObliterationAllMods, nullptr, { Kept, Kept, Kept, 1,  Kept, Kept }, {}, false, {}, newInTables3 },
+		// (hidden at its default since GitHub issue #296 folded it into the one above: no preset asks for it, or XMbl, which
+		// had it on, would never be met again and its profiles turn Custom)
+		{ "fpsObliterationAllMods", &fpsObliterationAllMods, nullptr, { Kept, Kept, Kept, Kept, Kept, Kept }, {}, false, {}, newInTables3 },
 		{ "fpsBloodTrails",       &fpsBloodTrails,       nullptr, { Kept, Kept, Kept, 1,    Kept, Kept }, {}, false, {}, newInTables3 },
 	};
 	return switches;
@@ -1262,6 +1264,28 @@ void optionsLoaded()
 }
 
 /**
+ * Whether a setting the tables a profile saw didn't list is still as it started in the version before (1.17, tables 2):
+ * the player never chose it, so the profile's preset may set it now. One at another value was chosen by hand and stays
+ * (players of 1.17 kept their Tactical map off, their 3DIso flight as they set it: the owner, "Really take care we dont
+ * break the installs ... of players of previous versions"). A setting 1.17 didn't have starts as it does now.
+ * @param presetSwitch The setting.
+ * @return True if it is as it started.
+ */
+static bool asItStarted(const PresetSwitch &presetSwitch)
+{
+	static const std::map<std::string, int> started = {
+		{ "fpsRenderScale", 100 }, { "fpsDamageOverkill", 0 }, { "fpsHitLogDetail", 0 }, { "fpsTacticalMap", 1 }, { "fpsTacticalMapIso", 0 },
+		{ "fpsIsoFlight", 2 }, { "fpsIso", 0 }, { "fpsIsoWeather", 0 }, { "fpsVoxelUnits", 0 }, { "fpsObliterationClassic", 0 }, { "fpsBloodTrails", 0 },
+		{ "fpsBlastRadius", 1 }, { "fpsBlastBubble", 0 }, // (not in 1.17)
+	};
+	// (the isometric view's tactical map is the other half of one setting, "Tactical map": Off, In 3D, Both views; with
+	// the 3D view's off by the player's hand it stays off too, or the next start would turn the 3D view's back on)
+	if (std::string(presetSwitch.id) == "fpsTacticalMapIso" && !Options::fpsTacticalMap) return false;
+	const auto found = started.find(presetSwitch.id);
+	return found == started.end() || switchValue(presetSwitch) == found->second;
+}
+
+/**
  * Settles the presets with the settings as they are (a profile from before them, or one edited
  * by hand): each group says the preset its settings make, or Custom, keeping them as the mix.
  * Nothing but the two names changes: no setting of the player's is touched.
@@ -1299,7 +1323,10 @@ void settlePresets()
 				{
 					for (const PresetSwitch &presetSwitch : presets.switches())
 					{
-						if (!presetSwitch.onChoice && presetSwitch.values[preset] != Kept) setSwitch(presetSwitch, presetSwitch.values[preset]);
+						// (one the tables the profile saw didn't list only where the player never chose it: see asItStarted)
+						if (presetSwitch.onChoice || presetSwitch.values[preset] == Kept) continue;
+						if (presetValueIn(presetSwitch, preset, Options::fpsPresetTables) == Kept && !asItStarted(presetSwitch)) continue;
+						setSwitch(presetSwitch, presetSwitch.values[preset]);
 					}
 					Log(LOG_INFO) << "OpenXcom3D: the " << (group == PRESET_GRAPHICS ? "Graphics detail" : "Gameplay") << " preset " << preset << " as it is now (its settings were as it had them before)";
 				}

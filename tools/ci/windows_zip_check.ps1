@@ -7,7 +7,9 @@
 #     (from Steam's libraryfolders.vdf), links both as junctions, writes the starting options
 #     and starts the game;
 #  3. when the data moves (Steam's UFO gone, a UFO folder next to the game's folder instead),
-#     the old link goes and the new place is found.
+#     the old link goes and the new place is found;
+#  4. an older version unpacked next to it lends the data its profile holds (copied in, as the
+#     older version's README said).
 # The games' data is a stand-in (their four folders, empty): the game then stops at loading it,
 # which is as far as a machine without the real data gets. The original folders are only read.
 # Usage: windows_zip_check.ps1 -Zip OpenXcom3D-<version>-windows-x86_64.zip
@@ -115,8 +117,18 @@ $ufoLink = Get-Item (Join-Path $profileDir 'UFO') -ErrorAction SilentlyContinue
 Check ($result.Code -eq 0 -and $ufoLink -and "$($ufoLink.Target)" -eq $nextToUfo) "moved: user\UFO now links the UFO folder next to the game ($($ufoLink.Target))"
 Stop-Game
 
+# 4. An older version next to it, TFTD copied into its profile: found once this profile has no TFTD
+$olderTftd = Join-Path $work 'OpenXcom3D-1.17-windows-x86_64\user\TFTD'
+New-GameData $olderTftd
+$tftdPath = Join-Path $profileDir 'TFTD'
+& cmd.exe /d /c "rmdir `"$tftdPath`"" | Out-Null
+$result = Run-PlayBat $game
+$tftdLink = Get-Item $tftdPath -ErrorAction SilentlyContinue
+Check ($result.Code -eq 0 -and $tftdLink -and "$($tftdLink.Target)" -eq $olderTftd) "older version: user\TFTD links the TFTD in its profile ($($tftdLink.Target))"
+Stop-Game
+
 # The originals were only read
-Check ((Test-Path (Join-Path $steamTftd 'GEODATA\stand-in.txt')) -and (Test-Path (Join-Path $nextToUfo 'GEODATA\stand-in.txt'))) 'the games'' folders are as they were'
+Check ((Test-Path (Join-Path $steamTftd 'GEODATA\stand-in.txt')) -and (Test-Path (Join-Path $nextToUfo 'GEODATA\stand-in.txt')) -and (Test-Path (Join-Path $olderTftd 'GEODATA\stand-in.txt'))) 'the games'' folders are as they were'
 
 if ($script:failures -gt 0) { Write-Host "$($script:failures) check(s) failed"; exit 1 }
 Write-Host 'all checks passed'

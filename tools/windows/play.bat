@@ -1,7 +1,8 @@
 @echo off
 rem Starts OpenXcom3D on Windows. It plays with the data and the profile in this folder (user\).
 rem The first time, it links the original games' data into the profile: a UFO or TFTD folder in
-rem this folder or next to it, or X-COM: UFO Defense and Terror From The Deep from a Steam library.
+rem this folder or next to it, the data an older version unpacked next to it has in its profile,
+rem or X-COM: UFO Defense and Terror From The Deep from a Steam library.
 rem Extra arguments are passed on, e.g.  play.bat -load mysave.sav
 rem (make_release_windows.sh gives it Windows line ends; paths are always in quotes, since
 rem Steam's own folder has brackets in it)
@@ -72,6 +73,9 @@ if exist "%PROFILE%\%~1\GEODATA\" exit /b 0
 if exist "%PROFILE%\%~1" rmdir "%PROFILE%\%~1" > nul 2>&1
 call :try_folder %1 "%HERE%\%~1" && exit /b 0
 call :try_folder %1 "%NEXT_TO%\%~1" && exit /b 0
+rem (an older version unpacked next to this one, OpenXcom3D-1.17-windows-x86_64 say: the data its
+rem profile holds, copied in as its README said, or links)
+for /d %%D in ("%NEXT_TO%\OpenXcom3D*") do if /i not "%%~fD"=="%HERE%" call :try_folder %1 "%%~fD\user\%~1" && exit /b 0
 call :find_steam
 if not defined STEAM exit /b 1
 call :try_folder %1 "%STEAM%\steamapps\common\%~2" && exit /b 0

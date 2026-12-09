@@ -56,9 +56,10 @@ It follows the XDG Base Directory specification (https://specifications.freedesk
   $XDG_DATA_HOME/applications/       the menu entry (--desktop), its icon in $XDG_DATA_HOME/icons/
 
 (each variable unset, empty or not an absolute path: ~/.local/share, ~/.config, ~/.local/state, ~/.cache).
-Installing again replaces the game and its mod and keeps the options, saves and links. A profile from an older
+Installing again replaces the game, updates its mod (files you added to it stay) and keeps the options, saves and links. A profile from an older
 version is taken over on the first start: the AppImage's (already here) has its options copied to the config folder,
-an older install's (~/Games/OpenXcom3D/user) is copied over; the old one is left as it was. The release unpacked and started in its folder keeps everything there instead (user/).
+an older install's (~/Games/OpenXcom3D/user, or the folder its menu entry started) is copied over, and the games its profile links
+are the ones installed with; the old one is left as it was. The release unpacked and started in its folder keeps everything there instead (user/).
 
 The prebuilt release needs nothing installed: only glibc 2.34 or newer (2021 on) and the
 system's own display, sound and OpenGL, which every desktop and the Steam Deck have.
@@ -185,6 +186,8 @@ tell() {
 
 # The installer writes 1 here: an installed game plays with the XDG profile (see below).
 INSTALLED=0
+# And here the profile of an older install it found by its menu entry, in a folder of the player's choosing (see below).
+OLDER=""
 
 # The XDG base directories (https://specifications.freedesktop.org/basedir/latest/): a variable set to an absolute
 # path, else its default (unset, empty or relative, it is ignored).
@@ -214,15 +217,15 @@ if [ -n "$STARTERS" ]; then
 	LOGS="$STATE_HOME/openxcom3d"
 	(umask 077 && mkdir -p "$PROFILE/mods" "$CONFIG" "$LOGS")
 	# The first start of this version: the options of a profile from before go to the config folder (the AppImage's,
-	# already in $XDG_DATA_HOME/openxcom3d, keeps the rest there); an installed game's (its folder's user/, the old
-	# default install's ~/Games/OpenXcom3D/user) is copied over once, the options and the rest apart (the player's
-	# own mods too). The old one is left as it was.
+	# already in $XDG_DATA_HOME/openxcom3d, keeps the rest there); an installed game's (its folder's user/, an older
+	# install's in the folder its menu entry started, the old default install's ~/Games/OpenXcom3D/user) is copied
+	# over once, the options and the rest apart (the player's own mods too). The old one is left as it was.
 	if [ ! -f "$CONFIG/options.cfg" ]; then
 		if [ -f "$PROFILE/options.cfg" ]; then
 			cp "$PROFILE/options.cfg" "$CONFIG/options.cfg"
 			echo "OpenXcom3D: your options are now in $CONFIG"
 		else
-			for old in "$HERE/user" "$HOME/Games/OpenXcom3D/user"; do
+			for old in "$HERE/user" ${OLDER:+"$OLDER"} "$HOME/Games/OpenXcom3D/user"; do
 				[ -f "$old/options.cfg" ] || continue
 				cp "$old/options.cfg" "$CONFIG/options.cfg"
 				for entry in "$old"/* "$old"/.[!.]*; do
@@ -230,9 +233,9 @@ if [ -n "$STARTERS" ]; then
 					name=$(basename "$entry")
 					case $name in options.cfg|openxcom.log) continue ;; esac
 					if [ "$name" = mods ]; then
-						# (the player's own mods; OpenXcom3D's comes new below)
+						# (the player's own mods, and what they put in OpenXcom3D's: its own files come new below)
 						for mod in "$entry"/*; do
-							[ -e "$mod" ] && [ "$(basename "$mod")" != OpenXcom3D ] && [ ! -e "$PROFILE/mods/$(basename "$mod")" ] && cp -a "$mod" "$PROFILE/mods/"
+							[ -e "$mod" ] && [ ! -e "$PROFILE/mods/$(basename "$mod")" ] && cp -a "$mod" "$PROFILE/mods/"
 						done
 						continue
 					fi
@@ -243,9 +246,11 @@ if [ -n "$STARTERS" ]; then
 			done
 		fi
 	fi
-	# The mod that goes with this game, every time (an older one's files gone); the starting options the first time.
-	rm -rf "$PROFILE/mods/OpenXcom3D"
-	cp -R "$STARTERS/mods/OpenXcom3D" "$PROFILE/mods/OpenXcom3D"
+	# The mod that goes with this game, every time: its files copied over the folder's, so what a player put in it stays,
+	# as it always has (no file of the mod has ever been dropped: one that is must be deleted here by its name); the
+	# starting options the first time.
+	mkdir -p "$PROFILE/mods/OpenXcom3D"
+	cp -R "$STARTERS/mods/OpenXcom3D/." "$PROFILE/mods/OpenXcom3D/"
 	[ -f "$CONFIG/options.cfg" ] || cp "$STARTERS/options.cfg" "$CONFIG/options.cfg"
 	export OPENXCOM3D_LOG_FOLDER="$LOGS/"
 else
@@ -291,11 +296,16 @@ steam_libraries() {
 }
 
 # Links one game's data into the profile unless it's there: the game's name (UFO or TFTD) and
-# its folder in a Steam library. A link left pointing nowhere (the data moved) is replaced.
+# its folder in a Steam library. A link left pointing nowhere (the data moved) is replaced. An
+# older version unpacked next to this one (OpenXcom3D-1.17-linux-x86_64, say) lends its data too:
+# what its profile links to, or the folder a player copied into it, linked as the real folder.
 link_game() {
 	[ -e "$PROFILE/$1" ] && return
 	{
 		echo "$HERE/$1"; echo "$NEXT_TO/$1"; echo "$HOME/$1"
+		for older in "$NEXT_TO"/OpenXcom3D*/user/"$1"; do
+			[ "$older" = "$PROFILE/$1" ] || readlink -f "$older" 2>/dev/null || echo "$older"
+		done
 		steam_libraries | while read -r library; do echo "$library/steamapps/common/$2"; done
 	} | while read -r folder; do
 		if is_game "$folder"; then
@@ -462,20 +472,43 @@ def default_jobs():
     return jobs
 
 
-def find_game(given, kind, assume_yes, profile):
+def older_profiles():
+    """
+    The profiles OpenXcom3D was played with before, newest kinds first (those with options in them): an install of 1.17
+    or older (~/Games/OpenXcom3D/user by default, else in the folder its menu entry starts, which this install's entry
+    replaces), the release this script is in as it was played unpacked, and older versions unpacked next to it. Their
+    links to the original games are the games to install with; PLAY_SH takes an older install's profile over.
+    """
+    candidates = [Path.home() / "Games" / "OpenXcom3D" / "user"]
+    try:
+        entry = (DATA_HOME / "applications" / "openxcom3d.desktop").read_text(errors="replace")
+        if "OpenXcom3D" in entry:
+            candidates += [Path(line[5:].strip()) / "user" for line in entry.splitlines() if line.startswith("Path=") and line[5:].strip()]
+    except OSError:
+        pass
+    candidates.append(HERE / "user")
+    candidates += sorted(HERE.parent.glob("OpenXcom3D*/user"), reverse=True)
+    found = []
+    for folder in candidates:
+        if (folder / "options.cfg").is_file() and all(folder.resolve() != other.resolve() for other in found):
+            found.append(folder)
+    return found
+
+
+def find_game(given, kind, assume_yes, profile, older=()):
     """
     Works out (or asks for) the folder of one of the original games ("UFO" or "TFTD").
     Returns None to install without it.
     """
     # Where to look: the folder given on the command line, or the usual places (the game the
-    # profile links already, when installing again; next to this script; Steam's libraries; the
-    # home folder).
+    # profile links already, when installing again; the games an older version's profile links,
+    # see older_profiles; next to this script; Steam's libraries; the home folder).
     candidates = []
     if given:
         candidates.append(Path(given).expanduser())
     else:
         steam_folder = "XCom UFO Defense/XCOM" if kind == "UFO" else "X-COM Terror from the Deep/TFD"
-        candidates += [profile / kind, HERE / kind, HERE.parent / kind]
+        candidates += [profile / kind] + [folder / kind for folder in older] + [HERE / kind, HERE.parent / kind]
         candidates += [library / "steamapps" / "common" / steam_folder for library in steam_libraries()]
         candidates.append(Path.home() / kind)
 
@@ -641,7 +674,7 @@ def remove(path):
         shutil.rmtree(path)
 
 
-def install(target, binary_dir, data_dir, mod_dir, ufo, tftd, desktop, portable=False):
+def install(target, binary_dir, data_dir, mod_dir, ufo, tftd, desktop, portable=False, older=None):
     """
     Installs the game into the target (bin/, lib/, data/, defaults/, play.sh), replacing what an earlier install put
     there, and its profile's links to the original games in the XDG data place; the launcher in ~/.local/bin and, if
@@ -660,8 +693,6 @@ def install(target, binary_dir, data_dir, mod_dir, ufo, tftd, desktop, portable=
     # The game: what an earlier install put here goes first, so nothing of an older version stays.
     for part in ["bin", "lib", "data", "defaults"]:
         remove(target / part)
-    if portable:
-        remove(target / "user" / "mods" / "OpenXcom3D")
     (target / "bin").mkdir()
     shutil.copy2(binary_dir / "openxcom", target / "bin" / "openxcom")
     os.chmod(target / "bin" / "openxcom", 0o755)
@@ -679,7 +710,8 @@ def install(target, binary_dir, data_dir, mod_dir, ufo, tftd, desktop, portable=
     if portable:
         profile = target / "user"
         (profile / "mods").mkdir(parents=True, exist_ok=True)
-        shutil.copytree(mod_dir, profile / "mods" / "OpenXcom3D")
+        # (copied over the mod's folder: what the player put in it stays, as it always has)
+        shutil.copytree(mod_dir, profile / "mods" / "OpenXcom3D", dirs_exist_ok=True)
         if (profile / "options.cfg").exists():
             say("  keeping the existing %s" % (profile / "options.cfg"))
         else:
@@ -706,7 +738,11 @@ def install(target, binary_dir, data_dir, mod_dir, ufo, tftd, desktop, portable=
 
     # The starter script (installed: the XDG profile), the documentation and the logo.
     play = target / "play.sh"
-    play.write_text(PLAY_SH if portable else PLAY_SH.replace("\nINSTALLED=0\n", "\nINSTALLED=1\n", 1))
+    starter = PLAY_SH if portable else PLAY_SH.replace("\nINSTALLED=0\n", "\nINSTALLED=1\n", 1)
+    if older and not portable and not any(sign in str(older) for sign in '"$`\\\n'):
+        starter = starter.replace('\nOLDER=""\n', '\nOLDER="%s"\n' % older, 1)
+        say("  an older install's profile in %s: copied over on the first start" % older)
+    play.write_text(starter)
     os.chmod(play, 0o755)
     for doc in ["README.md", "OpenXcom3D_manual.md", "install.py"]:
         if (HERE / doc).is_file() and (HERE / doc).resolve() != (target / doc).resolve():
@@ -872,8 +908,9 @@ def main():
         fail("%s is the folder this installer runs from: unpacked, the release plays from there as it is (./play.sh). "
              "To install it, choose another folder (--target)." % target)
     profile = target / "user" if args.portable else GAME_HOME
-    ufo = find_game(args.ufo, "UFO", args.yes, profile)
-    tftd = find_game(args.tftd, "TFTD", args.yes, profile)
+    older = older_profiles()  # (before this install's menu entry replaces an older one's)
+    ufo = find_game(args.ufo, "UFO", args.yes, profile, older)
+    tftd = find_game(args.tftd, "TFTD", args.yes, profile, older)
     if not ufo and not tftd:
         fail("at least one of the original games is needed (--ufo or --tftd)")
     for name, folder in [("UFO", ufo), ("TFTD", tftd)]:
@@ -891,7 +928,10 @@ def main():
 
     # Install it, and say how to start.
     say("Installing into %s" % target)
-    play = install(target, binary_dir, data_dir, mod_dir, ufo, tftd, args.desktop, args.portable)
+    # (an older install the launcher can't know of: one in a folder of the player's choosing, found by its menu entry)
+    chosen = [folder for folder in older if folder.parent != HERE and folder.parent.parent != HERE.parent
+              and folder != Path.home() / "Games" / "OpenXcom3D" / "user" and folder.resolve() != (target / "user").resolve()]
+    play = install(target, binary_dir, data_dir, mod_dir, ufo, tftd, args.desktop, args.portable, chosen[0] if chosen else None)
     runnable = args.from_source or check_runtime(target / "bin" / "openxcom")
     say("")
     if not runnable:
