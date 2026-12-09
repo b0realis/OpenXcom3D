@@ -299,6 +299,14 @@ const float ProfileTailGap = 0.5f;
 /// A trunk the unit table names "sculpt: profiles" is cut by all eight of its drawings, as ever, where its four from
 /// front, back and sides leave under this share of what those eight leave (see makeModel).
 const float ProfilesKept = 0.5f;
+/// The unit table's "tail: tube" (Routine::traits, see tubeTail): a tail drawn with the legs in a colour of its own, taken
+/// out of the legs' drawings and made as a round tail apart from the back and the legs, as its drawings curve it.
+constexpr int TubeTailTrait = 536870912;
+/// A tube tail (see tubeTail) is at most this far across to either side of its middle (body units: two pixels of the
+/// drawings, as a swept tail); its colour is the one the side drawings' rows below the hips end in behind, in at least
+/// TubeTailLeast of them (see splitTail).
+const float TubeTailHalf = 2.0f * VOXELSCALE / PixelsAcross;
+const int TubeTailLeast = 6 * VOXELSCALE;
 
 /// How far inside a slice's edge its cells' middles stay (see fillSlice), voxels.
 const float SliceInset = 0.25f;
@@ -3039,6 +3047,79 @@ std::vector<Uint8> sweptTail(const PartFrames &part)
 	return tail;
 }
 
+
+/// The unit table's "tail: tube" (for the units it names: TFTD's Tasoths): a tail drawn with the legs, down behind them
+/// and off to one side, in a colour group of its own (a Tasoth's orange tail and crest on its yellow body). Of the legs'
+/// drawings it is that group's pixels below the torso's drawings (above them it is the crest down the back, the body's);
+/// legs: the drawings without them, tail: those pixels alone. The tail's colour group is the one the side drawings' rows
+/// below the hips end in behind, the tail being the hindmost there; false (nothing made) where fewer than TubeTailLeast
+/// rows do. Made from the legs' drawings with the tail in them, as "tail: swept" and "sculpt: profiles" make it, the
+/// tail was "the tumor looking lump on leg" (a player, GitHub issue #300: "ideally tail should completely separate from
+/// back and legs, and droop down").
+bool splitTail(const PartFrames &legs, const PartFrames &torso, PartFrames &rest, PartFrames &tail)
+{
+	// (only below the hips, the torso's drawings' lowest row: above them the tail's colour is the crest down the back)
+	int hips[8];
+	for (int d = 0; d < 8; ++d)
+	{
+		hips[d] = -1;
+		for (int i = 0; i < (int)torso.frame[d].size(); ++i) if (torso.frame[d][i]) hips[d] = std::max(hips[d], i / FrameSize);
+	}
+	// (the colour group of the hindmost pixel of the side drawings' rows below the hips: the tail behind the legs)
+	int counts[16] = {};
+	for (int side : { RightSide, LeftSide })
+	{
+		float behindColumn, aheadColumn, row, nearness;
+		project(0.0f, -8.0f, 0.0f, side, false, behindColumn, row, nearness);
+		project(0.0f, 8.0f, 0.0f, side, false, aheadColumn, row, nearness);
+		for (int r = hips[side] + 1; r < FrameSize; ++r)
+		{
+			const auto drawn = runs(legs, side, r);
+			if (drawn.empty()) continue;
+			const int hindmost = behindColumn < aheadColumn ? drawn.front().first : drawn.back().second;
+			++counts[legs.at(side, hindmost, r) >> 4];
+		}
+	}
+	int group = 0;
+	for (int g = 1; g < 16; ++g) if (counts[g] > counts[group]) group = g;
+	if (counts[group] < TubeTailLeast) return false;
+	rest = legs;
+	tail = legs;
+	for (int d = 0; d < 8; ++d)
+	{
+		if (legs.frame[d].empty()) continue;
+		// (below the torso's lowest drawn row in this drawing: the hips, where the crest down the back becomes the tail)
+		for (int i = 0; i < FrameSize * FrameSize; ++i)
+		{
+			const bool tailPixel = legs.frame[d][i] && (legs.frame[d][i] >> 4) == group && i / FrameSize > hips[d];
+			if (tailPixel) rest.frame[d][i] = 0;
+			else tail.frame[d][i] = 0;
+		}
+	}
+	return true;
+}
+
+/// A tube tail (see splitTail) from its own pixels: where the back drawing has it (nothing stands before it from behind)
+/// and one side drawing at least (the far one may draw a leg over it), its curve as the side drawings draw it down to the
+/// floor and its sweep to a side as the back drawing has it; no wider across than TubeTailHalf about its middle at each
+/// height and depth, so a round tail and not a sheet. Apart from the legs: they are made from their drawings without it.
+std::vector<Uint8> tubeTail(const PartFrames &tail)
+{
+	const int Back = (Front + 4) % 8;
+	std::vector<Uint8> tube = carve(tail, 1, carve(tail, 0, std::vector<Uint8>(GridCells, 1), LimbCarveReach, false, 1 << Back), LimbCarveReach, false,
+		1 << RightSide | 1 << LeftSide);
+	for (int along = 0; along < GridAlong; ++along)
+		for (int up = 0; up < GridUp; ++up)
+		{
+			float sum = 0.0f;
+			int count = 0;
+			for (int across = 0; across < GridAcross; ++across) if (tube[cellIndex(across, along, up)]) { sum += cellRight(across); ++count; }
+			if (!count) continue;
+			const float middle = sum / count;
+			for (int across = 0; across < GridAcross; ++across) if (std::abs(cellRight(across) - middle) > TubeTailHalf) tube[cellIndex(across, along, up)] = 0;
+		}
+	return tube;
+}
 
 /// Where a body with a big head on a narrow torso has its chin's end (the row its body starts: two below the
 /// shoulders, where the arms' frames begin), or -1 for a body without (a soldier's head on its neck, a Muton's).
@@ -6339,8 +6420,14 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		if (!parts[p].any || tank) continue;
 		// the left arm is nearest the camera in direction 5, the right arm and the legs in 1; an arm's skeleton joins it
 		// (a tail drawn with the legs, by the unit table: "tail: drawn" in the body's middle, "tail: swept" apart, see sweptTail)
-		const int tail = PartCodes[p] != VoxelUnitModel::Legs ? 0 : (routine.traits & 2097152) ? 2 : (routine.traits & 4) ? 1 : 0;
-		std::vector<Uint8> shape = limb(parts[p], PartCodes[p] == VoxelUnitModel::LeftArm ? LeftSide : RightSide, tail);
+		// ("tail: tube": the tail's own pixels taken out of the legs' drawings, and made apart, see splitTail and tubeTail)
+		PartFrames tubeLegs, tubeOnly;
+		const bool tube = PartCodes[p] == VoxelUnitModel::Legs && (routine.traits & TubeTailTrait) && splitTail(parts[p], parts[0], tubeLegs, tubeOnly);
+		const PartFrames &drawnPart = tube ? tubeLegs : parts[p];
+		const int tail = PartCodes[p] != VoxelUnitModel::Legs || tube ? 0 : (routine.traits & 2097152) ? 2 : (routine.traits & 4) ? 1 : 0;
+		// (a tube tail's legs as a swept tail's: a side drawing's row is the widest of its runs, the other leg's stride and
+		// what is left of the tail beside it no second leg)
+		std::vector<Uint8> shape = limb(drawnPart, PartCodes[p] == VoxelUnitModel::LeftArm ? LeftSide : RightSide, tube ? 2 : tail);
 		// (With "sculpt: profiles" a tail drawn with the legs is what of the legs' drawings lies behind the torso's back,
 		// by the drawings from front, back and sides, the diagonal ones rounding it: see profileTail. The legs end at the
 		// torso's back: taken from the side drawings' runs, the tail's long one was taken for a leg's where it was the
@@ -6362,6 +6449,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		// arm a third and a Skeleton its feet.)
 		// (with "sculpt: profiles", by the four drawings from front, back and sides, none forgiven, the diagonal ones
 		// rounding it off by a voxel at most: see roundByDiagonals)
+		// (a tube tail's legs are cut by their drawings with the tail in them: it hides the legs behind it there)
 		std::vector<Uint8> hull = profiles ? carve(parts[p], 0, shape, LimbCarveReach, false, Cardinals) : carve(parts[p], 2, shape, LimbCarveReach);
 		if (profiles) roundByDiagonals(parts[p], hull, LimbCarveReach);
 		const bool skeleton = !skeletons[p].empty();
@@ -6409,6 +6497,12 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 			else swept = sweptTail(parts[p]);
 			SweptTailCells.assign(GridCells, 0);
 			for (int i = 0; i < GridCells; ++i) if (swept[i] && !owner[i]) { owner[i] = VoxelUnitModel::Legs; SweptTailCells[i] = 1; }
+		}
+		if (tube)
+		{
+			const std::vector<Uint8> cells = tubeTail(tubeOnly);
+			SweptTailCells.assign(GridCells, 0);
+			for (int i = 0; i < GridCells; ++i) if (cells[i] && !owner[i]) { owner[i] = VoxelUnitModel::Legs; SweptTailCells[i] = 1; }
 		}
 		// (arms outside the body, see above: the bones lie over the body where they touch it)
 		if ((routine.arms & 1) && skeleton && (PartCodes[p] == VoxelUnitModel::LeftArm || PartCodes[p] == VoxelUnitModel::RightArm))

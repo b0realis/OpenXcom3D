@@ -299,7 +299,7 @@ void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
 		return;
 	}
 	const SeeThroughSprite *seeThroughSprite = draw.seeThrough;
-	const float opacity = (float)std::clamp((viewDepth - 4.0) / 6.0, 0.0, 1.0);
+	const float opacity = (float)std::clamp((viewDepth - 4.0) / 6.0, 0.0, 1.0) * draw.faint; // (a silhouette's faint share too, see drawSmokeSilhouettes)
 	const float seeThroughOpacity = seeThroughSprite ? seeThroughSprite->opacity * opacity : 1.0f;
 	if (opacity <= 0.0f || seeThroughOpacity * SeeThroughLevels < 0.5f)
 	{
@@ -934,6 +934,9 @@ void FirstPersonView::gpuPresent(Uint8 background)
 	frame.pixels = _cardPicture.data();
 	if (presenting == 1)
 	{
+		// (setting "Water warble": the card bends its picture under the overlay, see waterWarble)
+		static_assert(FirstPersonGpu::Present::Warps == WaterPatches, "the card's patches of stirred water are the view's");
+		frame.warps = waterWarble(frame.warpPlace, frame.warpWave);
 		frame.flameGlow = _gpuFlameGlow;
 		frame.flameTint = _colors.orangeTint;
 		frame.overlay = getRaw(0, 0);

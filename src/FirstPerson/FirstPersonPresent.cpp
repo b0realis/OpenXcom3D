@@ -80,7 +80,7 @@ const Uint32 *fullToPresent = nullptr;  // ... and its pixels in full colour (0x
  * breaks hud buttons in corners"). Found in the shader's own source, by what bends in RetroArch's shaders: CURVATURE
  * defined, or a distortion or a warp above 0; read once for each shader chosen.
  */
-static bool displayFilterBends()
+bool displayFilterBends()
 {
 #ifdef __NO_OPENGL
 	return false;
@@ -252,10 +252,17 @@ void presentAtFlip(SDL_Surface *display, int x, int y, int width, int height)
 	const Uint32 *fullColors = fullToPresent;
 	viewToPresent = nullptr;
 	fullToPresent = nullptr;
-	if (!view || !display || view->getWidth() != width || view->getHeight() != height || x < 0 || y < 0 || x + width > display->w || y + height > display->h)
+	// (the picture area's size, or smaller of its shape (setting "3DIso resolution" 2x to 4x): each of the area's pixels the
+	// nearest of the view's; a bigger one, from before the display changed, not at all)
+	if (!view || !display || view->getWidth() > width || view->getHeight() > height || view->getWidth() <= 0 || view->getHeight() <= 0
+		|| x < 0 || y < 0 || x + width > display->w || y + height > display->h)
 	{
 		return;
 	}
+	const int viewWidth = view->getWidth(), viewHeight = view->getHeight();
+	static std::vector<int> viewColumn;
+	viewColumn.resize(width);
+	for (int column = 0; column < width; ++column) viewColumn[column] = (int)((long long)column * viewWidth / width);
 	const int bytes = display->format->BytesPerPixel;
 	if (bytes != 1 && bytes != 4)
 	{
@@ -272,10 +279,10 @@ void presentAtFlip(SDL_Surface *display, int x, int y, int width, int height)
 			for (int row = first; row < end; ++row)
 			{
 				Uint8 *shown = (Uint8 *)display->pixels + (size_t)(y + row) * display->pitch + x;
-				const Uint8 *seen = view->getRaw(0, row);
+				const Uint8 *seen = view->getRaw(0, (int)((long long)row * viewHeight / height));
 				for (int column = 0; column < width; ++column)
 				{
-					if (!shown[column]) shown[column] = seen[column];
+					if (!shown[column]) shown[column] = seen[viewColumn[column]];
 				}
 			}
 		});
@@ -298,13 +305,15 @@ void presentAtFlip(SDL_Surface *display, int x, int y, int width, int height)
 			for (int row = first; row < end; ++row)
 			{
 				Uint32 *shown = (Uint32 *)((Uint8 *)display->pixels + (size_t)(y + row) * display->pitch) + x;
-				const Uint8 *seen = view->getRaw(0, row);
-				const Uint32 *full = fullColors ? fullColors + (size_t)row * width : nullptr;
+				const int viewRow = (int)((long long)row * viewHeight / height);
+				const Uint8 *seen = view->getRaw(0, viewRow);
+				const Uint32 *full = fullColors ? fullColors + (size_t)viewRow * viewWidth : nullptr;
 				for (int column = 0; column < width; ++column)
 				{
 					if ((shown[column] & colorBits) != key) continue;
-					const Uint32 fullColor = full ? full[column] : 0;
-					shown[column] = !fullColor ? colors[seen[column]] : sameOrder ? (fullColor & 0xFFFFFFu)
+					const int at = viewColumn[column];
+					const Uint32 fullColor = full ? full[at] : 0;
+					shown[column] = !fullColor ? colors[seen[at]] : sameOrder ? (fullColor & 0xFFFFFFu)
 						: ((fullColor >> 16) & 255u) << format->Rshift | ((fullColor >> 8) & 255u) << format->Gshift | (fullColor & 255u) << format->Bshift;
 				}
 			}
@@ -330,16 +339,24 @@ void presentAtFlipOpenGl(SDL_Surface *screen, int x, int y, int width, int heigh
 	const Uint32 *fullColors = fullToPresent;
 	viewToPresent = nullptr;
 	fullToPresent = nullptr;
-	if (!view || !screen || screen->format->BytesPerPixel != 4 || view->getWidth() != width || view->getHeight() != height || width <= 0 || height <= 0)
+	// (the picture area's size, or smaller of its shape: setting "3DIso resolution" 2x to 4x, see presentAtFlip)
+	if (!view || !screen || screen->format->BytesPerPixel != 4 || view->getWidth() > width || view->getHeight() > height || view->getWidth() <= 0
+		|| view->getHeight() <= 0 || width <= 0 || height <= 0)
 	{
 		return;
 	}
-	// The view's picture as OpenGL takes it (blue, green, red, opacity: a byte each).
+	const int viewWidth = view->getWidth(), viewHeight = view->getHeight();
+	// The view's picture as OpenGL takes it (blue, green, red, opacity: a byte each), the picture area's size.
 	static std::vector<Uint32> picture;
-	static std::vector<int> screenColumn;
+	static std::vector<int> screenColumn, viewColumn;
 	picture.resize((size_t)width * height);
 	screenColumn.resize(width);
-	for (int column = 0; column < width; ++column) screenColumn[column] = (int)((long long)column * screen->w / width);
+	viewColumn.resize(width);
+	for (int column = 0; column < width; ++column)
+	{
+		screenColumn[column] = (int)((long long)column * screen->w / width);
+		viewColumn[column] = (int)((long long)column * viewWidth / width);
+	}
 	Uint32 colors[256];
 	const SDL_Color *palette = view->getPalette();
 	for (int index = 0; index < 256; ++index)
@@ -351,14 +368,16 @@ void presentAtFlipOpenGl(SDL_Surface *screen, int x, int y, int width, int heigh
 	for (int row = 0; row < height; ++row)
 	{
 		const Uint32 *screenRow = (const Uint32 *)((const Uint8 *)screen->pixels + (size_t)((long long)row * screen->h / height) * screen->pitch);
-		const Uint8 *seen = view->getRaw(0, row);
+		const int viewRow = (int)((long long)row * viewHeight / height);
+		const Uint8 *seen = view->getRaw(0, viewRow);
 		Uint32 *made = &picture[(size_t)row * width];
-		const Uint32 *full = fullColors ? fullColors + (size_t)row * width : nullptr;
+		const Uint32 *full = fullColors ? fullColors + (size_t)viewRow * viewWidth : nullptr;
 		for (int column = 0; column < width; ++column)
 		{
 			// (a full colour opaque, whatever its top byte holds: 3DIso's have none there, and drawn with their own as the
 			// opacity the picture was see-through, the key's black showing: the owner's Mac, OpenGL output with True colour)
-			made[column] = (screenRow[screenColumn[column]] & colorBits) != key ? 0 : full && full[column] ? 0xFF000000u | (full[column] & 0xFFFFFFu) : colors[seen[column]];
+			const int at = viewColumn[column];
+			made[column] = (screenRow[screenColumn[column]] & colorBits) != key ? 0 : full && full[at] ? 0xFF000000u | (full[at] & 0xFFFFFFu) : colors[seen[at]];
 		}
 	}
 

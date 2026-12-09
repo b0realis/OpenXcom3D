@@ -70,6 +70,7 @@ struct BattleAction;
 class BattlescapeState;
 class BattleUnit;
 class Camera;
+class Explosion;
 class FirstPersonView;
 struct FirstPersonEyeCamera;
 struct FirstPersonHeldModel;
@@ -196,6 +197,8 @@ public:
 	static void unitStruck(BattlescapeState *state, const BattleUnit *unit, int healthBefore, int stunBefore);
 	/// A shot, a blow or a blast hurt a unit (setting "Damage numbers"): its numbers to rise over it, if the squad sees it.
 	static void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt);
+	/// A hit took armour off a unit: a chip or two of it flies from where it was struck (see FirstPerson::armourChipped).
+	static void armourChipped(BattlescapeState *state, const BattleUnit *unit, int armorLost, const Position &relative, const RuleDamageType *type);
 	/// Setting "Damage numbers": draws the numbers rising over the units hit on the isometric map.
 	static void drawMapDamageNumbers(BattlescapeState *state, Surface *surface, const Camera *camera);
 	/// Do a shotgun's pellets and a volley's two rounds each land on their own (setting "Each pellet on its own")?
@@ -210,11 +213,18 @@ public:
 	static void blastReached(BattlescapeState *state, const Position &center, const std::map<Tile*, int> &tiles);
 	/// Setting "Obliteration": a unit beyond the game's overkill bursts in the 3D view (see FirstPerson::unitObliterated).
 	static void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type);
+	/// Setting "Blood trails": a hit's blood drops thrown off a unit fly in the view showing the battle (see FirstPerson::bleedHit).
+	static void bloodThrown(BattlescapeState *state, const BattleUnit *unit, const float landings[][2], int count);
 	/// ...and was it seen to burst, in 3D or in 3DIso with its effects (no death cry then, see FirstPerson::deathCrySilenced)?
 	static bool burstSeen(BattlescapeState *state, const BattleUnit *unit);
+	/// ...a death cry the game played: one fading out in 3DIso without its effects is cut short with it (see FirstPerson::deathCryPlayed).
+	static void deathCryPlayed(BattlescapeState *state, const BattleUnit *unit, int channel);
 	/// Setting "Burst sound freeze": a battle sound the game played, on its channel (see FirstPerson::battleSoundPlayed).
 	static void battleSoundPlayed(BattlescapeState *state, int channel);
 	std::unordered_set<const BattleUnit*> _burstSeen;
+	std::unordered_map<const BattleUnit*, Position> _burstMiddles; // where each unit burst, the middle of its body (voxels; see blastPlaced)
+	/// Setting "Obliteration": the game put a blast's sprite on the map; a burst unit's own blast is shown where it burst (see FirstPerson::blastPlaced).
+	static void blastPlaced(BattlescapeState *state, const Explosion *explosion, const BattleUnit *selfDestructed, const Position &center);
 	/// Setting "Obliteration": a body on the floor a blast destroyed bursts in the 3D view (see FirstPerson::itemBlasted).
 	static void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type, const BattleUnit *selfDestructed);
 	/// A hit-log entry the game makes, kept for the Live command feed's hit log tab, the current turn's (see FirstPersonModeFeed.cpp).
@@ -774,7 +784,10 @@ private:
 	const BattleUnit *_landingUnit = nullptr;           // the soldier landing (also while interrupted: another soldier looked through)
 	int _landingResumeTurn = 0;                         // held up (blocked, out of time units): the landing goes on from this turn
 	bool _landAfterStep = false;                        // flight off, stepping off a ramp's edge: land once there
-	int _fallFromZ = -1;                                // a step off a ledge: the level it was taken from (fall damage on landing)
+	int _fallFromZ = -1;                                // a step off a ledge: the level it was taken from (the game's fall is started for it)
+	BattleUnit *_dropUnit = nullptr;                    // setting "Fall when flight stops": a flyer falling, its flight off (see startDrop)
+	struct Fall { int from, at; };                      // a fall watched: the level the faller went into the air at, the level they are at
+	std::map<const BattleUnit *, Fall> _falls;          // every fall of ours under way, in either view (see watchFalls)
 
 	/// Can this unit fly (or swim) at all?
 	bool canFly(const BattleUnit *unit) const;
@@ -794,6 +807,14 @@ private:
 	void updateFlight(BattleUnit *unit);
 	/// Hurts the soldier for a fall of some levels.
 	void fallDamage(BattleUnit *unit, int levels);
+	/// Every fall of ours, in either view: hurts the faller on landing; on the map and in 3DIso the camera follows them down.
+	void watchFalls();
+	/// Setting "Fall when flight stops": a flyer in the air with its flight off falls, as a step off a ledge does.
+	void startDrop(BattleUnit *unit);
+public:
+	/// ... and is this the flyer falling (see FirstPerson::fallsWithFlightOff)?
+	static bool fallsWithFlightOff(BattlescapeState *state, const BattleUnit *unit);
+private:
 
 	// ---- spotting a new enemy stops the walk, like it interrupts a move on the isometric map ----
 
@@ -1337,6 +1358,9 @@ private:
 	int _soldierCamWidth = 0, _soldierCamHeight = 0; // the picture's size, in canvas pixels
 	/// Points a helmet camera (the card's, the soldier cam, the map camera) through a soldier's eyes, the way they face, at a unit or at a point.
 	void aimHelmetCamera(FirstPersonView *camera, BattleUnit *unit, const BattleUnit *lookAt = nullptr, const double *lookAtPoint = nullptr);
+	/// When each camera's card was last asked for a new picture (see aimHelmetCamera: CameraCardEveryMs apart at least).
+	std::unordered_map<const FirstPersonView*, Uint32> _cameraAsked;
+	static constexpr Uint32 CameraCardEveryMs = 30;
 	/// Where a soldier's helmet camera is: at their eyes, on the move as far along the step as they are.
 	void helmetEye(const BattleUnit *unit, double eye[3]) const;
 	/// Glides a helmet camera just aimed to where it was aimed, between the game's small steps and turns.
@@ -1599,6 +1623,11 @@ private:
 	void refreshSquad();
 	/// Lays out the squad buttons that are in use.
 	void layoutTopBar();
+	/// Under a display filter that bends the picture, the top bar and what sits under it pulled in from the corners (see applyBendInset).
+	int _bendInset[2] = { 0, 0 };
+	void applyBendInset();
+	/// The soldier card's and the map camera's row: under the top bar, lower with it pulled in (see applyBendInset).
+	int cardY() const;
 	/// Scrolls the squad buttons.
 	void scrollSquad(int step);
 	/// Moves the soldier card (and soldier cam) on to the next or previous soldier: the wheel over the squad bar.

@@ -448,7 +448,7 @@ void FirstPersonView::drawProjectilesAndExplosions()
 		// The game's sprite for this frame and the next: none after the explosion's own last
 		// frame (the frames after it in the set are another animation's: a bullet's hit fading
 		// into the start of another weapon's looked like a second explosion).
-		const Position position = explosion->getPosition();
+		const Position position = shownAt(explosion); // (a burst unit's own blast where it burst, see shiftExplosion)
 		const double world[3] = { (double)position.x, (double)position.y, (double)position.z };
 		SurfaceSet *spriteSet = mod->getSurfaceSet(explosion->isBig() ? "X1.PCK" : explosion->isHit() ? "HIT.PCK" : "SMOKE.PCK");
 		const Surface *sprite = spriteSet->getFrame(frame);
@@ -630,7 +630,7 @@ void FirstPersonView::drawBlood()
 			}
 		}
 		const BattleUnit *unit = bloodUnit(blood[at + 1]);
-		const std::vector<Uint8> &colors = unit ? bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()) : none;
+		const std::vector<Uint8> &colors = unit ? bloodOf(unit) : none;
 		Uint32 seed = (Uint32)blood[at] * 2654435761u ^ (Uint32)(blood[at + 1] + 1) * 40503u;
 		auto random = [&seed]() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.0; };
 		auto color = [&]() { return colors.empty() ? _colors.blood[random() < 0.5 ? 0 : 1] : colors[std::min(colors.size() - 1, (size_t)(random() * colors.size()))]; };
@@ -1206,9 +1206,15 @@ void FirstPersonView::spawnTrailSegment(const float from[3], const float to[3])
  * @param overEverything Drawn over whatever is there, not depth-tested (a marker such as the
  *        units' facing rings, see drawFacing).
  * @param mark A mark, not part of the world (a hitbox's line): night vision leaves its colour (a player, GitHub issue #152).
+ * @param isoLevel 3DIso: the level the line is on, not drawn where the map draws something of a level above it (see
+ *        isoAboveLevel): a hitbox's, its unit's level; -1, each point its own (see isoLevelOf). Its depth alone let it through the
+ *        floor of the room above: a floor's art is pushed back so that it hides no unit on its own level (see isoArtAlong),
+ *        and a unit under it showed through it as its outline and the outline's glow, where the map shows the floor whole
+ *        (a player, GitHub issue #300: "view showing moving units through walls still seems to happen, seems more likely in
+ *        DEEP interiors"). Not for a line over everything.
  */
 void FirstPersonView::drawLine3D(const float from[3], const float to[3], Uint8 color, int thickness, float opacity, float worldWidth, int bandTop, int bandBottom, bool glows,
-	bool overEverything, bool mark)
+	bool overEverything, bool mark, int isoLevel)
 {
 	const int width = getWidth(), height = getHeight();
 	const double focalLength = focalPixels(); // in pixels
@@ -1240,9 +1246,13 @@ void FirstPersonView::drawLine3D(const float from[3], const float to[3], Uint8 c
 		if (_gpuRecordOnly) return;
 	}
 	if (!overEverything) gpuNeedDepth();
+	// (3DIso: the map's order by levels, see isoAboveLevel; on the map's slant the picture is parallel, so a point's height
+	// goes along the line on the screen as in the world)
+	const bool levelled = _iso && !overEverything;
 	for (int step = 0; step <= steps; ++step)
 	{
 		const double progress = (double)step / steps;
+		const int pointLevel = !levelled ? -1 : isoLevel >= 0 ? isoLevel : isoLevelOf(start[2] + (end[2] - start[2]) * progress);
 		const int x = (int)(startX + (endX - startX) * progress), y = (int)(startY + (endY - startY) * progress);
 		const float depth = (float)(1.0 / (1.0 / startZ + (1.0 / endZ - 1.0 / startZ) * progress)); // depth is linear in 1/z on screen
 		// How thick it is here: the set thickness, or its width in the world as it looks here.
@@ -1256,6 +1266,7 @@ void FirstPersonView::drawLine3D(const float from[3], const float to[3], Uint8 c
 				const int pixelX = x + offsetX - pointThickness / 2, pixelY = y + offsetY - pointThickness / 2;
 				if (pixelX < 0 || pixelY < std::max(0, bandTop) || pixelX >= width || pixelY >= std::min(height, bandBottom)
 					|| (!overEverything && depth >= _depthBuffer[pixelY * width + pixelX] + 1.0f)) continue;
+				if (pointLevel >= 0 && isoAboveLevel((size_t)pixelY * width + pixelX, pointLevel)) continue;
 				if (opacity < 1.0f && dither(pixelX, pixelY) >= opacity) continue;
 				*getRaw(pixelX, pixelY) = color;
 				_glowMask[pixelY * width + pixelX] = glows ? 1 : 0;
@@ -1959,8 +1970,10 @@ bool FirstPersonView::blastFilled(const float at[3])
  * of a grid over it tested once (every BlastContactsAge at most, and as its tile or reach changes) by blastFilled, a line
  * wherever two of them, one filled and one not, meet (found to within a few percent of their spacing, and lifted
  * BlastContactLift off it, as the ring is off the floor, and over a floor up to the drawn ground's top: what the view
- * draws stands a little over the game's own voxels); none along the ring's floor (its foot there is the ring), none under
- * it. Nothing of it is drawn inside what is there. Under night vision, as the ring.
+ * draws stands a little over the game's own voxels); none along the ring's floor (its foot there is the ring). Under that
+ * floor its lower half, where the blast reaches the level below (the owner: "add a faint lower half below the floor"): its
+ * rim and its lines where it meets what is there, as faint as the band inside the rim (nothing of it under the map's
+ * ground, all filled). Nothing of it is drawn inside what is there. Under night vision, as the ring.
  * @param centre The middle of its foot: the ring's, on the floor, voxels.
  * @param radius How far it reaches across, voxels.
  * @param floorTop The drawn top of the floor it stands on (voxels up): its lines along that floor are left to the ring.
@@ -1973,7 +1986,7 @@ void FirstPersonView::drawBlastBubble(const float centre[3], float radius, float
 {
 	// (how much taller it is in voxels than across: its height a share of its reach as the view shows it, a voxel up ZScale)
 	const float tall = (float)(BlastDomeHeight / ZScale);
-	const float base = centre[2] - BlastDomeUnder; // (nothing of it under the floor it stands on)
+	const float base = centre[2] - BlastDomeUnder; // (under the floor it stands on, its lower half, faint)
 	auto filled = [&](const float at[3]) { return blastFilled(at); };
 	// (a point of it in voxels from where it is a sphere: its height stretched back)
 	const double sphere[3] = { centre[0], centre[1], centre[2] / tall };
@@ -2003,6 +2016,7 @@ void FirstPersonView::drawBlastBubble(const float centre[3], float radius, float
 		_blastContactsRadius = radius;
 		_blastContactsAt = SDL_GetTicks();
 		_blastContacts.clear();
+		_blastContactsBelow.clear();
 		const float spacing = std::clamp(radius / BlastBubbleSamples, BlastBubbleSpacingLeast, BlastBubbleSpacingMost);
 		const int rings = std::max(8, (int)std::ceil(Pi * radius / spacing)), around = std::max(16, (int)std::ceil(2.0 * Pi * radius / spacing));
 		auto directionOf = [&](double latitude, double longitude, double out[3])
@@ -2066,16 +2080,23 @@ void FirstPersonView::drawBlastBubble(const float centre[3], float radius, float
 				}
 				for (int pair = 0; pair + 1 < crossings; pair += 2)
 				{
-					// (none under the floor, and none along it: the ring is the dome's foot there)
-					if (found[pair][2] < floorTop + BlastDomeFloorBand && found[pair + 1][2] < floorTop + BlastDomeFloorBand) continue;
-					_blastContacts.insert(_blastContacts.end(), found[pair], found[pair] + 3);
-					_blastContacts.insert(_blastContacts.end(), found[pair + 1], found[pair + 1] + 3);
+					// (none along the floor: the ring is the dome's foot there; under the floor's slab, the lower half's, faint)
+					const float slabBottom = floorTop - GroundTop;
+					const bool below = found[pair][2] < slabBottom && found[pair + 1][2] < slabBottom;
+					if (!below && found[pair][2] < floorTop + BlastDomeFloorBand && found[pair + 1][2] < floorTop + BlastDomeFloorBand) continue;
+					std::vector<float> &lines = below ? _blastContactsBelow : _blastContacts;
+					lines.insert(lines.end(), found[pair], found[pair] + 3);
+					lines.insert(lines.end(), found[pair + 1], found[pair + 1] + 3);
 				}
 			}
 	}
 	for (size_t at = 0; at + 6 <= _blastContacts.size(); at += 6)
 	{
 		line(&_blastContacts[at], &_blastContacts[at + 3], thickness, 1.0f, false);
+	}
+	for (size_t at = 0; at + 6 <= _blastContactsBelow.size(); at += 6)
+	{
+		line(&_blastContactsBelow[at], &_blastContactsBelow[at + 3], thickness, BlastBubbleBandOpacity[0], false);
 	}
 	// The rim and the bands: circles on the sphere round the line from its middle to the eye (none with the eye inside it).
 	const double eye[3] = { _eye[0], _eye[1], _eye[2] / tall };
@@ -2101,7 +2122,7 @@ void FirstPersonView::drawBlastBubble(const float centre[3], float radius, float
 		const float opacity = band == 0 ? 1.0f : BlastBubbleBandOpacity[band - 1];
 		const int bandThickness = band == 0 ? thickness + 1 : thickness;
 		float previous[3] = {};
-		bool previousOpen = false;
+		bool previousOpen = false, previousBelow = false;
 		for (int segment = 0; segment <= segments; ++segment)
 		{
 			const double turn = 2.0 * Pi * segment / segments, sideways = std::sin(angle), along = std::cos(angle);
@@ -2109,10 +2130,16 @@ void FirstPersonView::drawBlastBubble(const float centre[3], float radius, float
 			for (int axis = 0; axis < 3; ++axis) direction[axis] = toEye[axis] * along + (across[axis] * std::cos(turn) + upon[axis] * std::sin(turn)) * sideways;
 			float point[3];
 			place(direction, point);
-			const bool open = point[2] >= base && !filled(point);
-			if (segment > 0 && open && previousOpen) line(previous, point, bandThickness, opacity, band == 0);
+			// (under the floor it stands on, the lower half: its rim only, as faint as the band; never across the floor)
+			const bool below = point[2] < base;
+			const bool open = (!below || band == 0) && !filled(point);
+			if (segment > 0 && open && previousOpen && below == previousBelow)
+			{
+				line(previous, point, bandThickness, below ? BlastBubbleBandOpacity[0] : opacity, band == 0 && !below);
+			}
 			std::copy(point, point + 3, previous);
 			previousOpen = open;
+			previousBelow = below;
 		}
 	}
 }

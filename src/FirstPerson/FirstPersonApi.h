@@ -69,6 +69,7 @@ class BattleItem;
 class BattlescapeState;
 class BattleUnit;
 class Camera;
+class Explosion;
 class FirstPersonMode;
 class Game;
 class Mod;
@@ -157,6 +158,8 @@ void closeControllers();
 enum ViewResolution { ViewResolutionHud, ViewResolutionBattlescape, ViewResolutionDisplay };
 /// Whether a view the display's own size can be shown.
 bool canPresentAtDisplaySize();
+/// Whether the game's OpenGL output draws the screen through a shader that bends it (a CRT's curved glass; see FirstPersonPresent.cpp).
+bool displayFilterBends();
 /// Whether the display has a byte for each of red, green and blue (a frame in full colour can be laid into it).
 bool displayTakesFullColor();
 /// The value to fill the game's screen with where a view the display's size is to show through (see presentView).
@@ -450,6 +453,9 @@ void unitStruck(BattlescapeState *state, const BattleUnit *unit, int healthBefor
 /// (the side struck), the stun it took and what its energy shield lost, to rise over it in 3D and on
 /// the map if the squad sees it (see FirstPersonDamageNumbers.cpp).
 void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt);
+/// A hit took armour off a unit (TileEngine::hitUnit, after the damage; `relative` where it struck from its middle, as the game
+/// gives it): a chip or two of it flies from there in 3D (FirstPersonMode::armourChipped).
+void armourChipped(BattlescapeState *state, const BattleUnit *unit, int armorLost, const Position &relative, const RuleDamageType *type);
 /// Setting "Obliteration": a hit took a unit beyond the game's own overkill (TileEngine::hitUnit, after the damage:
 /// BattleUnit::getOverKillDamage above 0, the game's rule for a unit that leaves no corpse), in either view: in 3D its body
 /// bursts into its pieces, away from the side struck (`relative`, where the hit met it from its middle, as the game gives
@@ -459,12 +465,22 @@ void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &
 /// where it went off, voxels; `selfDestructed` the unit whose own death blast it is, else null): a body (a corpse) bursts in
 /// 3D as a unit beyond its overkill does, away from the blast.
 void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type, const BattleUnit *selfDestructed);
+/// Setting "Obliteration": the game put a blast's sprite on the map (ExplosionBState::init; `selfDestructed` the unit whose own
+/// death blast it is, else null; `center` where the game sets the blast off, voxels): a unit's own blast, its body burst, is
+/// shown in 3D round where it burst (FirstPersonMode::blastPlaced). Only the look.
+void blastPlaced(BattlescapeState *state, const Explosion *explosion, const BattleUnit *selfDestructed, const Position &center);
 /// Setting "Obliteration": a unit the squad saw burst into its pieces (in 3D, or 3DIso with its effects) cries no more as it
 /// falls (UnitDieBState::playDeathSound; a player, GitHub issue #284: "plaster a ratman to a farm wall as a fine paste,
 /// and he screams RIGHT after"). On the map, where it burns black as it falls, it cries as ever.
 bool deathCrySilenced(BattlescapeState *state, const BattleUnit *unit);
+/// Setting "Obliteration": the game played a unit's death cry on a channel (UnitDieBState::playDeathSound): one blown apart in
+/// 3DIso without its 3D effects, fading out as its death plays, is cut short as it fades (FirstPersonMode::deathCryPlayed).
+void deathCryPlayed(BattlescapeState *state, const BattleUnit *unit, int channel);
 /// Setting "Obliteration": does a unit that burst before the squad's eyes go down at once (its body gone: no fall to wait for)?
 bool burstDownAtOnce(BattlescapeState *state, const BattleUnit *unit);
+/// Setting "Fall when flight stops": does a unit that can fly fall all the same (UnitFallBState: a flyer never falls), its
+/// flight switched off in the air in 3D (FirstPersonMode::startDrop)?
+bool fallsWithFlightOff(BattlescapeState *state, const BattleUnit *unit);
 /// Setting "Burst sound freeze": the game played a battle sound (BattlescapeGame::playSound: a hit's, a blast's, a blow's...)
 /// on a mixer channel (-1: none). The one of the blow that burst the soldier looked through in 3D stutters there, as a frozen
 /// computer's sound does, then stops (a player, GitHub issue #291); every other plays as ever.
@@ -483,8 +499,9 @@ void noteHealthDamage(int health);
 /// Setting "Blood trails": a unit with fatal wounds leaves blood on the floor, by its wounds: a step's drops (UnitWalkBState,
 /// each step finished) or, as its side's turn starts, the pool it bleeds where it stays (SavedBattleGame). See FirstPersonApi.cpp.
 void bleed(SavedBattleGame *save, BattleUnit *unit, bool turn);
-/// Setting "Blood trails": a hit's fatal wounds leave a drop each under the unit as it is hit (BattleUnit::damage). See FirstPersonApi.cpp.
-void bleedHit(SavedBattleGame *save, BattleUnit *unit, int wounds);
+/// Setting "Blood trails": a hit's fatal wounds leave a drop each, thrown off the unit away from where it was struck (relative:
+/// where the hit met it, from its middle) as it is hit (BattleUnit::damage). See FirstPersonApi.cpp.
+void bleedHit(SavedBattleGame *save, BattleUnit *unit, int wounds, const Position &relative);
 /// Setting "Blood trails": a unit killed by a hit leaves a pool where it lies (UnitDieBState, its corpse down). See FirstPersonApi.cpp.
 void bleedDeath(SavedBattleGame *save, BattleUnit *unit, const RuleDamageType *damage);
 /// A hit-log entry the game makes (SavedBattleGame::appendToHitLog, either side's turn: its own log keeps only the player's),
@@ -603,17 +620,21 @@ inline unsigned aimCallOffs() { return 0; }
 inline void reactionFiredAt(BattlescapeState *, const BattleUnit *) { }
 inline void unitStruck(BattlescapeState *, const BattleUnit *, int, int) { }
 inline void unitDamaged(BattlescapeState *, const BattleUnit *, int, int, int, int, int) { }
+inline void armourChipped(BattlescapeState *, const BattleUnit *, int, const Position &, const RuleDamageType *) { }
 inline void unitObliterated(BattlescapeState *, BattleUnit *, const Position &, const RuleDamageType *) { }
 inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *, const BattleUnit *) { }
+inline void blastPlaced(BattlescapeState *, const Explosion *, const BattleUnit *, const Position &) { }
 inline bool deathCrySilenced(BattlescapeState *, const BattleUnit *) { return false; }
+inline void deathCryPlayed(BattlescapeState *, const BattleUnit *, int) { }
 inline bool burstDownAtOnce(BattlescapeState *, const BattleUnit *) { return false; }
+inline bool fallsWithFlightOff(BattlescapeState *, const BattleUnit *) { return false; }
 inline void battleSoundPlayed(BattlescapeState *, int) { }
 inline const RuleDamageType *overkillDamageType(const Mod *, const RuleDamageType *type, RuleDamageType &) { return type; }
 inline float overKillShare(float armorShare) { return armorShare; }
 inline bool solidGroundBelow(const Mod *, const Tile *) { return false; }
 inline void noteHealthDamage(int) { }
 inline void bleed(SavedBattleGame *, BattleUnit *, bool) { }
-inline void bleedHit(SavedBattleGame *, BattleUnit *, int) { }
+inline void bleedHit(SavedBattleGame *, BattleUnit *, int, const Position &) { }
 inline void bleedDeath(SavedBattleGame *, BattleUnit *, const RuleDamageType *) { }
 inline void hitLogged(BattlescapeState *, int, int, const std::string &) { }
 inline int lastHealthDamage() { return 0; }

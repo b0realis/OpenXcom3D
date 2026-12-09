@@ -202,7 +202,7 @@ void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 	_solidMasks.clear();
 	_paintedFloors.clear();
 	_hullUndersides.clear();
-	_outsideUndersideOf.clear();
+	_undersidePaintOf.clear();
 	_anyGlass = false;
 	_wallPaints.clear();
 	_wallPaintOf.clear();
@@ -248,6 +248,7 @@ void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 	buildCraftCopies(); // (after the crafts' steady models)
 	evenTerrainSeams(); // (after the crafts' and the UFOs' steady models, which keep their own)
 	buildPalmCrowns();
+	buildSignBacks(); // (after the seams evened: the models the tiles show)
 	findLifts();
 	// (OPENXCOM3D_ANIMATION_CHECK=file: a developer's list of every animated record and how it shows; see checkAnimatedParts.)
 	static const char *const animationCheck = getenv("OPENXCOM3D_ANIMATION_CHECK");
@@ -537,6 +538,7 @@ void FirstPersonView::setIsoCamera(double mapOffsetX, double mapOffsetY, int vie
 	_isoTop = (float)((highLevel + 1) * Position::TileZ);
 	_isoOffset[0] = mapOffsetX;
 	_isoKeys.resize((size_t)getWidth() * getHeight());
+	_isoTilesPerLevel = (Uint32)std::max(1, _save->getMapSizeX() * _save->getMapSizeY());
 	_isoMarkDepth.resize((size_t)getWidth() * getHeight());
 	_isoOffset[1] = mapOffsetY;
 	_yaw = -0.75 * Pi + _isoTurn * Pi / 180.0; // (turned: see setIsoTurn)
@@ -1022,6 +1024,7 @@ void FirstPersonView::draw()
 	isoLap(5);
 	const Uint8 isoBackground = (_iso || _isoTurned) && _map ? (Uint8)_map->backgroundColor() : 0;
 	fillIsoBackground(isoBackground);
+	if (_iso) warpWater(true); // (setting "Water warble": the map's picture bent too, under its marks; see warpWater)
 	if (_iso)
 	{
 		// 3DIso's extras over everything, as in 3D: the icons over the downed, then the markers.
@@ -1185,10 +1188,12 @@ void FirstPersonView::prepareIsoSmoothArt()
 	const Uint32 now = SDL_GetTicks();
 	const float step = _isoSmoothTick ? std::min(1.0f, (float)(now - _isoSmoothTick) / IsoSmoothFade) : 1.0f;
 	_isoSmoothTick = now;
-	// (counted in the picture's own pixels, its rays: with "Render scale" under 100% at the display's resolution a map pixel
-	// spans fewer rays than view pixels, at normal size on a display twice the map's (50%) one, and smooth frames sampled
-	// once a pixel only blurred the art, GitHub issue #300)
-	const bool wanted = Options::fpsSpriteUpscale > 0 && isoRayGrid() >= UpscaleFrom && _isoVoxelShare < 1.0f;
+	// (Never, the owner's ruling, GitHub issue #300: zoomed in, 3DIso's original art stays crisp as the map's, whatever
+	// "Sprite upscaling" says; a player: "zooming in shows that "true iso" has filtering on pixels even when I have filters
+	// disabled". The smooth frames are kept for the 3D view's sprites, and our 3D art goes as it did. Kept, not taken out:
+	// with the ruling turned the condition was Options::fpsSpriteUpscale > 0 && isoRayGrid() >= UpscaleFrom && _isoVoxelShare
+	// < 1.0f, counted in the picture's rays.)
+	const bool wanted = false;
 	if (!wanted)
 	{
 		_isoSmoothWaitSince = 0;
@@ -1483,8 +1488,8 @@ void FirstPersonView::drawPass()
 	// (OPENXCOM3D_PASS_TIME: the log gets each pass's share of the main view's drawing time, averaged over 120 frames;
 	// the facing rings, which the caller draws after this, are not among them.)
 	static const bool passTime = getenv("OPENXCOM3D_PASS_TIME") != nullptr;
-	static const char *const passNames[] = { "castAllRays", "watchUnits", "drawDecals", "drawFloorItems", "drawEdgeDots", "drawUnits", "drawFire", "drawProjectilesAndExplosions", "drawFlares", "drawBeams", "drawPellets", "drawTrajectory", "drawSeeThroughSmoke", "findUnitAtPointer", "drawParticles", "drawLightHalos", "applyScreenWash", "drawTrajectory", "applySignalGlitches", "drawBurning", "drawHurt", "drawDamageNumbers", "drawDownedIcons", "drawMarkers", "drawSprayMarks", "gpuDrawEffects" };
-	static double passSums[26] = {};
+	static const char *const passNames[] = { "castAllRays", "watchUnits", "drawDecals", "drawFloorItems", "drawEdgeDots", "drawUnits", "drawFire", "drawProjectilesAndExplosions", "drawFlares", "drawBeams", "drawPellets", "drawTrajectory", "drawSeeThroughSmoke", "findUnitAtPointer", "drawParticles", "drawLightHalos", "applyScreenWash", "drawTrajectory", "applySignalGlitches", "drawBurning", "drawHurt", "drawDamageNumbers", "drawDownedIcons", "drawMarkers", "drawSprayMarks", "gpuDrawEffects", "warpWater" };
+	static double passSums[27] = {};
 	static int passFrames = 0;
 	double *const passTimes = passTime && getWidth() >= 320 ? passSums : nullptr;
 	// Draw straight into the surface's pixels.
@@ -1553,7 +1558,7 @@ void FirstPersonView::drawPass()
 	{ PassTimer pass(passTimes, 9); drawBeams(); }
 	{ PassTimer pass(passTimes, 10); drawPellets(); }
 	{ PassTimer pass(passTimes, 11); drawTrajectory(false); }
-	{ PassTimer pass(passTimes, 12); drawSeeThroughSmoke(); }
+	{ PassTimer pass(passTimes, 12); drawSeeThroughSmoke(); drawSmokeSilhouettes(); }
 	{ PassTimer pass(passTimes, 14); drawParticles(); }
 	// The passes so far were recorded for the graphics card (setting "Renderer": GPU): it draws them over its rays' picture now,
 	// and the bloom over that, and gives the finished one back. (Its check: the CPU's own bloom first, then the two compared.)
@@ -1572,6 +1577,9 @@ void FirstPersonView::drawPass()
 	}
 	// (VR's second eye: the unit pointed at is the first eye's, where the crosshair is)
 	if (!_replayPass) { PassTimer pass(passTimes, 13); findUnitAtPointer(); }
+	// Setting "Water warble": under the sea the picture bends where patches of stirred water drift, under the marks: here
+	// when the picture is on the CPU, else by the card as it puts the frame together (see gpuPresent).
+	if (_gpuPresenting == 0) { PassTimer pass(passTimes, 26); warpWater(false); }
 	drawLastMarks(passTimes);
 	if (passTimes && ++passFrames == 120)
 	{

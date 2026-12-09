@@ -1534,7 +1534,8 @@ uint mirroredColor(Hit hit, int hitTile, int axis, bool skinOnly, bool nextFrame
 	}
 	// The craft's mirror: lo[3], size[3], sum[2], symmetric[2], then per axis where its start, pos and outer rows begin.
 	int header = craftId * 16;
-	if (texelFetch(uMirrors, header + 8 + axis).r == 0)
+	int mirrorKind = texelFetch(uMirrors, header + 8 + axis).r;
+	if (mirrorKind == 0)
 	{
 		return 0u;
 	}
@@ -1560,6 +1561,65 @@ uint mirroredColor(Hit hit, int hitTile, int axis, bool skinOnly, bool nextFrame
 	if (skinOnly && !onSkin)
 	{
 		return 0u;
+	}
+	// (our own craft that doesn't mirror this way: inside the paint straight across, outside its hull's colour but for the
+	// hull's own colour group, a part that shines and the craft's outside seen through a part; its pos rows are its far skin.
+	// See FirstPersonView::mirroredColor.)
+	if ((mirrorKind & 255) == 3)
+	{
+		if (skinOnly || hit.part < 0) return 0u;
+		if (texelFetch(uMirrors, outerRows + upPos * acrossSize + acrossPos).r == -2 - worldVoxel[axis]) return 0u; // (a way in on the outside, the ramp: its own look)
+		uvec4 partsHere = texelFetch(uTiles, hitTile * 4);
+		uint own = hit.part == 0 ? partsHere.x & 0xFFFFu : hit.part == 1 ? partsHere.x >> 16 : hit.part == 2 ? partsHere.y & 0xFFFFu : partsHere.y >> 16;
+		if (own == 0u) return 0u;
+		// (inside: the space straight in front a floor of the craft under a roof of the craft, a voxel of each under and over that
+		// very spot, up to the face it looks at, or for at least CraftCabinDepth voxels with none met; then the paint straight
+		// across, else its own)
+		int tilesPerLevel = uSize.x * uSize.y;
+		ivec3 across = worldVoxel;
+		int depth;
+		for (depth = 0; depth < CraftAcrossReach; ++depth)
+		{
+			across[axis] -= 1;
+			if (across[axis] < lo[axis]) break;
+			int acrossTile = ((across.z / 24) * uSize.y + across.y / 16) * uSize.x + across.x / 16;
+			if (int(texelFetch(uTiles, acrossTile * 4 + 3).x) - 1 != craftId) break;
+			if (voxelColorAt(across, nextFrame, -1, false) != 0u)
+			{
+				uint acrossColor = voxelColorAt(across, nextFrame, -1, true);
+				if (acrossColor == 0u || table(BlackRow, acrossColor) != 0u) return 0u;
+				mirrorOwnSkin = true;
+				return acrossColor;
+			}
+			uint floorUnder = texelFetch(uTiles, acrossTile * 4).x & 0xFFFFu;
+			bool roofed = false;
+			if (floorUnder != 0u && texelFetch(uModelSides, int(floorUnder) * 1024 + (across.y % 16) * 16 + across.x % 16).r != 0u)
+			{
+				for (int above = acrossTile + tilesPerLevel; above < tilesPerLevel * uSize.z && !roofed; above += tilesPerLevel)
+				{
+					uint roof = int(texelFetch(uTiles, above * 4 + 3).x) - 1 == craftId ? texelFetch(uTiles, above * 4).x & 0xFFFFu : 0u;
+					roofed = roof != 0u && texelFetch(uModelSides, int(roof) * 1024 + (across.y % 16) * 16 + across.x % 16).r != 0u; // (a voxel of the roof over that spot: its plan)
+				}
+			}
+			if (!roofed) break;
+		}
+		if (depth >= CraftCabinDepth) return 0u;
+		uint hullColor = uint(mirrorKind >> 8) & 0xFFu;
+		uvec4 ownInfo = texelFetch(uModelInfo, int(own));
+		ivec3 voxel = hit.voxel;
+		bool ownAllRound = (exposedAt(ownInfo, voxel) & 0x15u) != 0u;
+		uint paint = ownAllRound ? modelColor(own, voxel) : axis == 0 ? texelFetch(uModelSides, int(own) * 1024 + 256 + voxel.z * 16 + voxel.y).r
+			: texelFetch(uModelSides, int(own) * 1024 + 640 + voxel.z * 16 + voxel.x).r;
+		if (paint == 0u || (paint >> 4) == (hullColor >> 4) || ((texelFetch(uTiles, hitTile * 4 + 1).x >> uint(16 + hit.part)) & 1u) != 0u) return 0u;
+		if (!ownAllRound)
+		{
+			int end = 15;
+			while (end >= 0 && modelColor(own, axis == 0 ? ivec3(end, voxel.y, voxel.z) : ivec3(voxel.x, end, voxel.z)) == 0u) --end;
+			int tileStart = axis == 0 ? (hitTile % uSize.x) * 16 : ((hitTile / uSize.x) % uSize.y) * 16;
+			if (end >= 0 && texelFetch(uMirrors, posRows + upPos * acrossSize + acrossPos).r == tileStart + end) return 0u;
+		}
+		mirrorOwnSkin = true;
+		return hullColor;
 	}
 	int mirroredPos = sum - worldVoxel[axis];
 	for (int nearby = 0; nearby < 9; ++nearby)
@@ -2616,20 +2676,25 @@ const float ShaftReach = 320.0;   // ... over this far at most (voxels)
 const float ShaftSmoke = 0.001;   // how much of the light a voxel of smoke throws towards the eye, for each of a tile's units of smoke
 const float ShaftMost = 0.45;     // the most the air's light adds to a pixel, of full white
 
-// The smoke at a point: blended between the eight tiles round it, so a cloud's light has no tile's edges.
+// The smoke at a point: blended between the four tiles round it on its level, so a cloud's light has no tile's edges.
 float smokeAt(vec3 point)
 {
-	vec3 grid = point / CellSize - 0.5;
-	ivec3 low = ivec3(floor(grid));
-	vec3 along = grid - vec3(low);
+	// (across the level only: the level's own smoke, blended between its tiles' middles. Blended up and down too, a level's
+	// smoke filled half the level above and below with it, glowing in the light over the floor of the room above, where
+	// the smoke itself is cut off: a player, GitHub issue #300, "smoke in 2nd floor displays in 3rd floor".)
+	int level = int(floor(point.z / CellSize.z));
+	if (level < 0 || level >= uSize.z) return 0.0;
+	vec2 grid = point.xy / CellSize.xy - 0.5;
+	ivec2 low = ivec2(floor(grid));
+	vec2 along = grid - vec2(low);
 	float smoke = 0.0;
-	for (int corner = 0; corner < 8; ++corner)
+	for (int corner = 0; corner < 4; ++corner)
 	{
-		ivec3 tile = low + ivec3(corner & 1, (corner >> 1) & 1, corner >> 2);
-		if (tile.x < 0 || tile.y < 0 || tile.z < 0 || tile.x >= uSize.x || tile.y >= uSize.y || tile.z >= uSize.z) continue;
-		float held = float((tileLightTexel((tile.z * uSize.y + tile.y) * uSize.x + tile.x).z >> 8) & 0xFFu);
-		vec3 share = mix(1.0 - along, along, vec3(corner & 1, (corner >> 1) & 1, corner >> 2));
-		smoke += held * share.x * share.y * share.z;
+		ivec2 tile = low + ivec2(corner & 1, corner >> 1);
+		if (tile.x < 0 || tile.y < 0 || tile.x >= uSize.x || tile.y >= uSize.y) continue;
+		float held = float((tileLightTexel((level * uSize.y + tile.y) * uSize.x + tile.x).z >> 8) & 0xFFu);
+		vec2 share = mix(1.0 - along, along, vec2(corner & 1, corner >> 1));
+		smoke += held * share.x * share.y;
 	}
 	return smoke;
 }
@@ -4289,6 +4354,8 @@ uniform int uFull, uShafts;                            // 1: in full colour; 1: 
 uniform usampler2D uFlameTint;                         // each colour in the flames' orange light
 uniform float uFlameGlow;                              // a burning soldier's flames light the lower part of the view this strongly (0: none; see FirstPersonView::drawBurning)
 uniform ivec2 uViewSize;
+uniform int uWarps;                        // setting "Water warble": the patches of stirred water bending the picture (0: none; FirstPersonView::waterWarble)
+uniform vec4 uWarpPlace[3], uWarpWave[3];  // ... each one's middle and one over its half width and height; its bend, waves' number and two phases
 layout(location = 0) out vec4 outPixel;
 
 const float Bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -4296,14 +4363,32 @@ uniform ivec2 uDitherShift; // where the pattern starts (3DIso: carried along wi
 float dither(int x, int y) { return Bayer[((y + uDitherShift.y) & 3) * 4 + ((x + uDitherShift.x) & 3)] / 16.0; }
 vec3 paletteColor(uint color) { return texelFetch(uPalette, ivec2(int(color), 0), 0).rgb; }
 
+// The pixel of the world's picture a pixel shows, bent by the patches of stirred water: the CPU's sums (see
+// FirstPersonView::warpWater), the patches' bends added up and rounded.
+ivec2 warped(ivec2 pixel)
+{
+	vec2 move = vec2(0.0);
+	for (int spot = 0; spot < 3; ++spot) // (not "patch": a word of the newer languages)
+	{
+		if (spot >= uWarps) break;
+		vec2 along = vec2(pixel) - uWarpPlace[spot].xy, share = along * uWarpPlace[spot].zw;
+		float bend = 1.0 - (share.x * share.x + share.y * share.y);
+		if (bend <= 0.0) continue;
+		bend *= bend * uWarpWave[spot].x;
+		move += vec2(bend * sin(along.y * uWarpWave[spot].y + uWarpWave[spot].z), 0.5 * bend * sin(along.x * uWarpWave[spot].y * 1.3 + uWarpWave[spot].w));
+	}
+	return clamp(pixel + ivec2(floor(move + 0.5)), ivec2(0), uViewSize - 1);
+}
+
 void main()
 {
 	ivec2 pixel = ivec2(gl_FragCoord.xy);
+	ivec2 bent = uWarps > 0 ? warped(pixel) : pixel; // (the world's picture bent; the overlay, the CPU's marks, stays)
 	uint made = texelFetch(uOverlay, pixel, 0).r;
 	bool overlaid = made != 0u; // (the overlay's pixel is the overlay's, whatever its colour: never the ray's full colour)
 	if (made == 0u)
 	{
-		made = texelFetch(uColor, pixel, 0).r;
+		made = texelFetch(uColor, bent, 0).r;
 		// The flames' light from below, on the picture under them: the bottom 30% of the view, more the lower, dithered in.
 		int glowRows = int(float(uViewSize.y) * 0.3), firstRow = uViewSize.y - glowRows;
 		if (uFlameGlow > 0.0 && pixel.y >= firstRow && dither(pixel.x, pixel.y) < pow(float(pixel.y - firstRow) / float(glowRows), 1.6) * uFlameGlow)
@@ -4320,8 +4405,8 @@ void main()
 		// light in its air; not where something solid was drawn over the ray, bit 16 of the glow. A body the colour of the
 		// ground behind it took the ground's light, through night vision its green, in patches; and a unit in lit smoke
 		// took the light of the wall behind it and stood there as a ghost. A player, GitHub issues #242 and #243.)
-		uint ray = texelFetch(uRayColor, pixel, 0).r, drawn = texelFetch(uGlow, pixel, 0).r;
-		vec3 full = texelFetch(uRayTrue, pixel, 0).rgb;
+		uint ray = texelFetch(uRayColor, bent, 0).r, drawn = texelFetch(uGlow, bent, 0).r;
+		vec3 full = texelFetch(uRayTrue, bent, 0).rgb;
 		if (overlaid || (drawn & 16u) != 0u) { }
 		else if (made == ray) shown = full;
 		else if (uShafts != 0 && (drawn & 64u) != 0u) shown = min(vec3(1.0), shown + max(vec3(0.0), full - paletteColor(ray)));

@@ -1571,6 +1571,10 @@ void createOptions(std::vector<OptionInfo> &options)
 	// Fall damage, on its own (a player, GitHub issue #137: "Falling" off to play without the
 	// damage also stopped every step off a ledge): off, a landing only jolts the view.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsFallDamage", &fpsFallDamage, false, "STR_FPS_FALL_DAMAGE", category));
+	// Flight switched off in the air drops a soldier as a step off a ledge does, hurt by the levels fallen with "Fall
+	// damage" (the owner, GitHub issue #300: a player found a fall from a high floor did no harm, his soldier flying);
+	// off, the soldier comes down a level at a time, flying, unhurt.
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsFallWhenFlightStops", &fpsFallWhenFlightStops, false, "STR_FPS_FALL_WHEN_FLIGHT_STOPS", category));
 	// A step off a ledge onto ground no one can walk on, or where no step leads out (a player's
 	// report: X-Com Files' blood moat, which the map never lets a soldier into, soft-locked one),
 	// stops at the edge with a warning; pushing that way again (or jumping) goes over.
@@ -1687,7 +1691,9 @@ void createOptions(std::vector<OptionInfo> &options)
 	// (3DIso, research: the isometric map drawn by the 3D renderer, see FirstPersonMode::updateIsoView)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIso", &fpsIso, false, "STR_FPS_ISO", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoArt", &fpsIsoArt, 0, "STR_FPS_ISO_ART", category));
-	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoResolution", &fpsIsoResolution, 0, "STR_FPS_ISO_RESOLUTION", category));
+	// (2x the battlescape by default: as sharp as the display nearly, as fast as the battlescape's size; the owner's word, GitHub
+	// issue #288: at 2560x1440 57 frames a second against 36 at the display's)
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoResolution", &fpsIsoResolution, 2, "STR_FPS_ISO_RESOLUTION", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoEffects", &fpsIsoEffects, true, "STR_FPS_ISO_EFFECTS", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoFlight", &fpsIsoFlight, 1, "STR_FPS_ISO_FLIGHT", category)); // (0 off, 1 quick, 2 smooth; Quick since GitHub issue #299, see gameplaySwitches)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoShotCamera", &fpsIsoShotCamera, false, "STR_FPS_ISO_SHOT_CAMERA", category));
@@ -1723,6 +1729,10 @@ void createOptions(std::vector<OptionInfo> &options)
 	// Under water blood clouds in the water instead of lying on the floor (the owner: "if mission is underwater the bleeding should be
 	// a cloud instead of on the floor as blood diffuses in water", and "make water blood on/off on default"); off, as on land.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsUnderwaterBlood", &fpsUnderwaterBlood, true, "STR_FPS_UNDERWATER_BLOOD", category));
+	// Under the sea, slow drifting patches of stirred water bend the picture a little (the owner, on a sprite flicker a player
+	// took for one, GitHub issue #300: "looks like a nice effect ... introduce some random water mixing/warble effects around
+	// soldiers or anywhere in the underwater map - but it should be lean and performant"). On by default.
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsWaterWarble", &fpsWaterWarble, true, "STR_FPS_WATER_WARBLE", category));
 	// The original games' explosives, lasers and plasma (TFTD's Gauss and Sonic) with overkill, as the big mods give
 	// theirs (the owner: "make a setting ... obliteration in UEU and TFTD on/off. And replicate xpiratez and xcom files
 	// obliteration for og games also"): a unit they take past minus three quarters of its health (the owner: "Make it 75%") leaves no corpse (and with
@@ -1819,6 +1829,10 @@ void createOptions(std::vector<OptionInfo> &options)
 	// ... as a bubble of the reach instead, its rim and where it meets what is there bright (a player, GitHub issue #291, a
 	// game's shield bubbles; the owner: a choice, Off, Ring or Bubble): the row "Blast radius" sets it (see foldedChoice).
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsBlastBubble", &fpsBlastBubble, false, "STR_FPS_BLAST_BUBBLE", category));
+	// A shot or throw the game refuses: what is in the way pulses in the first-person view as OXCE's map flashes it (a player,
+	// GitHub issue #300: "Terrain will flash rapidly to clue you in ... Its basically an indicator of WHY you cannot make a
+	// shot"; the owner: a setting, off). The map and 3DIso flash it whatever this says, as OXCE does.
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsObstacleFlash", &fpsObstacleFlash, false, "STR_FPS_OBSTACLE_FLASH", category));
 	// The name of the unit under the crosshair (or the free cursor), as the game names it.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsUnitNames", &fpsUnitNames, true, "STR_FPS_UNIT_NAMES", category));
 	// How the stat bars read, on the map and in 3D (a player's report: a 300-HP unit's bar looked
@@ -2294,6 +2308,15 @@ void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost
 }
 
 /**
+ * A hit took armour off a unit: a chip or two of it flies from where it was struck (see FirstPersonApi.h,
+ * FirstPersonMode::armourChipped).
+ */
+void armourChipped(BattlescapeState *state, const BattleUnit *unit, int armorLost, const Position &relative, const RuleDamageType *type)
+{
+	FirstPersonMode::armourChipped(state, unit, armorLost, relative, type);
+}
+
+/**
  * Setting "Obliteration": a unit beyond the game's overkill bursts in 3D (see FirstPersonApi.h, FirstPersonMode::unitObliterated).
  */
 void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type)
@@ -2310,6 +2333,14 @@ bool deathCrySilenced(BattlescapeState *state, const BattleUnit *unit)
 }
 
 /**
+ * Setting "Obliteration": a death cry the game played, cut short with a unit fading out in 3DIso (see FirstPersonApi.h).
+ */
+void deathCryPlayed(BattlescapeState *state, const BattleUnit *unit, int channel)
+{
+	FirstPersonMode::deathCryPlayed(state, unit, channel);
+}
+
+/**
  * Setting "Obliteration": a unit that burst before the squad's eyes goes down at once, as with "Quick deaths" (see
  * FirstPersonApi.h): its body is gone, and the game's turn and fall it went through unseen held the kill back (a player,
  * GitHub issue #291: obliterated enemies "have a white hit marker, spray, brief pause, then red hit marker"; a big
@@ -2318,6 +2349,15 @@ bool deathCrySilenced(BattlescapeState *state, const BattleUnit *unit)
 bool burstDownAtOnce(BattlescapeState *state, const BattleUnit *unit)
 {
 	return FirstPersonMode::burstSeen(state, unit);
+}
+
+/**
+ * Setting "Fall when flight stops": does this flyer fall all the same, its flight switched off in the air (see
+ * FirstPersonApi.h, FirstPersonMode::startDrop)?
+ */
+bool fallsWithFlightOff(BattlescapeState *state, const BattleUnit *unit)
+{
+	return FirstPersonMode::fallsWithFlightOff(state, unit);
 }
 
 /**
@@ -2335,6 +2375,15 @@ void battleSoundPlayed(BattlescapeState *state, int channel)
 void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type, const BattleUnit *selfDestructed)
 {
 	FirstPersonMode::itemBlasted(state, item, center, type, selfDestructed);
+}
+
+/**
+ * Setting "Obliteration": the game put a blast's sprite on the map; a burst unit's own blast is shown where it burst (see
+ * FirstPersonApi.h, FirstPersonMode::blastPlaced).
+ */
+void blastPlaced(BattlescapeState *state, const Explosion *explosion, const BattleUnit *selfDestructed, const Position &center)
+{
+	FirstPersonMode::blastPlaced(state, explosion, selfDestructed, center);
 }
 
 /**
@@ -2558,15 +2607,27 @@ static std::vector<Tile*> bodyTiles(SavedBattleGame *save, const BattleUnit *uni
 /// Setting "Blood trails": the blood a unit killed by a hit leaves where it lies (on each of its tiles; see bleedDeath).
 const int BloodDeathPool = 24;
 
+/// Setting "Blood trails": a hit's drops are thrown (see bleedHit) BloodThrownLeast to BloodThrownMost voxels from the
+/// unit's middle, BloodThrownPerWound further for each wound past the first the blow gave, up to BloodThrownSpread radians
+/// to either side of straight away from where it was struck.
+const float BloodThrownLeast = 2.0f, BloodThrownMost = 8.5f, BloodThrownPerWound = 0.1f, BloodThrownSpread = 0.6f;
+
 /**
- * Setting "Blood trails": a hit that gives a unit fatal wounds leaves a drop for each (at most three) under it at once,
- * where it stands or lies (a tester, GitHub issue #291: "individual hits, if drawing blood, should probably leave a
- * droplet per fatal at time of impact"); the wounds bleed on as ever (see bleed).
+ * Setting "Blood trails": a hit that gives a unit fatal wounds leaves a drop for each (at most three) at once (a tester,
+ * GitHub issue #291: "individual hits, if drawing blood, should probably leave a droplet per fatal at time of impact"), and
+ * the wounds bleed on as ever (see bleed). A standing unit's drops are thrown off it, away from where it was struck, as a
+ * burst's pieces fly (the spray goes on with the blow, out of the far side), a little to either side, and land on the tile
+ * they reach: mostly its own, now and then the next (a tester, GitHub issue #300: "Blood from hits should shoot out
+ * SLIGHTLY with velocity ... increase velocity by 10% per fatal wound taken in a single blow ... Normal bullet wound should
+ * probably barely cross over into next square at most, with most still landing in their square"); the view shows them
+ * fly (FirstPersonMode::bloodThrown). One lying where it is (out cold), and one struck from right under or over, as before.
+ * Their way and length come from the unit and the hit, not the game's random numbers, which the battle's own rolls use.
  * @param save The battle.
  * @param unit The unit hit.
  * @param wounds The fatal wounds the hit gave it.
+ * @param relative Where the hit met it, from its middle (see TileEngine::hitUnit).
  */
-void bleedHit(SavedBattleGame *save, BattleUnit *unit, int wounds)
+void bleedHit(SavedBattleGame *save, BattleUnit *unit, int wounds, const Position &relative)
 {
 	if (!Options::fpsBloodTrails || !save || !unit || wounds <= 0 || unit->getStatus() == STATUS_IGNORE_ME || !bleedsOnFloor(unit))
 	{
@@ -2586,6 +2647,29 @@ void bleedHit(SavedBattleGame *save, BattleUnit *unit, int wounds)
 				Tile *part = save->getTile(unit->getPosition() + Position(x, y, 0));
 				if (part) tiles.push_back(part);
 			}
+		const float awayX = (float)-relative.x, awayY = (float)-relative.y, across = std::sqrt(awayX * awayX + awayY * awayY);
+		if (across >= 0.5f)
+		{
+			const int drops = std::min(wounds, 3);
+			const Position at = unit->getPosition();
+			const float middle[2] = { at.x * 16.0f + 8.0f * size, at.y * 16.0f + 8.0f * size };
+			// (a number for each drop from the unit, its health and the hit, as random as the view needs)
+			Uint32 seed = (Uint32)unit->getId() * 2654435761u ^ (Uint32)(unit->getHealth() + 1) * 40503u ^ (Uint32)(relative.x * 73 + relative.y * 151 + relative.z * 283);
+			auto random = [&seed]() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.0f; };
+			float landings[3][2];
+			for (int drop = 0; drop < drops; ++drop)
+			{
+				const float turn = (random() * 2.0f - 1.0f) * BloodThrownSpread, c = std::cos(turn), s = std::sin(turn);
+				const float wayX = (awayX * c - awayY * s) / across, wayY = (awayX * s + awayY * c) / across;
+				const float reach = (BloodThrownLeast + (BloodThrownMost - BloodThrownLeast) * random()) * (1.0f + BloodThrownPerWound * (wounds - 1));
+				landings[drop][0] = middle[0] + wayX * reach;
+				landings[drop][1] = middle[1] + wayY * reach;
+				Tile *landed = save->getTile(Position((int)std::floor(landings[drop][0] / 16.0f), (int)std::floor(landings[drop][1] / 16.0f), at.z));
+				spill(save, unit, std::vector<Tile*>(1, landed ? landed : unit->getTile()), 1);
+			}
+			FirstPersonMode::bloodThrown(save->getBattleState(), unit, landings, drops);
+			return;
+		}
 	}
 	spill(save, unit, tiles, std::min(wounds, 3));
 }

@@ -594,12 +594,15 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 			sent.symmetric[axis] = mirror.symmetric[axis];
 			sent.start[axis] = mirror.start[axis].data();
 			sent.startCount[axis] = mirror.start[axis].size();
-			sent.pos[axis] = mirror.pos[axis].data();
-			sent.posCount[axis] = mirror.pos[axis].size();
+			// (along an axis our own craft doesn't mirror, its far skin in place of the open faces: see FirstPersonView::mirroredColor)
+			const bool farSkin = !mirror.symmetric[axis] && mirror.ownCraft && mirror.hull && !mirror.far[axis].empty();
+			sent.pos[axis] = farSkin ? mirror.far[axis].data() : mirror.pos[axis].data();
+			sent.posCount[axis] = farSkin ? mirror.far[axis].size() : mirror.pos[axis].size();
 			sent.outer[axis] = mirror.outer[axis].data();
 			sent.outerCount[axis] = mirror.outer[axis].size();
 		}
 		sent.ownCraft = mirror.ownCraft;
+		sent.hull = mirror.hull;
 		mirrors.push_back(sent);
 	}
 	frame.mirrorOfTile = view._mirrorOfTile.size() == tileCount ? view._mirrorOfTile.data() : nullptr;
@@ -1504,7 +1507,7 @@ void FirstPersonView::gatherColouredLights(float lights[][8], int &count, int mo
 	{
 		const int step = explosion->getCurrentFrame();
 		if (step < 0) continue;
-		const Position at = explosion->getPosition();
+		const Position at = shownAt(explosion); // (a burst unit's own blast where it burst, see shiftExplosion)
 		const float fading = std::max(0.15f, 1.0f - step / 8.0f);
 		if (explosion->isBig()) add((float)at.x, (float)at.y, (float)at.z + 6.0f, 176.0f, 255, 170, 70, 1.6f * fading);
 		else add((float)at.x, (float)at.y, (float)at.z, 44.0f, 255, 215, 150, 0.6f * fading);

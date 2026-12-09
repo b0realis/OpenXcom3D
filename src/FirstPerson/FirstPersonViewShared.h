@@ -79,6 +79,8 @@ const int SpriteBufferSize = 64;
 /// screen pixels per sprite pixel on it is used (further away the original looks as good).
 const int UpscaleFactor = 4;
 const double UpscaleFrom = 1.6;
+const double UpscaleFromSmooth = 1.35;   // ...a unit drawn smooth goes back to its pixels only below this (see useSmoothVersion)
+const Uint32 SmoothHoldMs = 500;         // ...and its last smooth picture stands in for a new one being made, if drawn this recently (ms)
 /// With "Finest", units', items' and effects' copies are this many times bigger (finer up close,
 /// 2.25 times the memory); the soft smoke frames keep UpscaleFactor.
 const int FinestUpscaleFactor = 6;
@@ -277,6 +279,13 @@ const Uint32 PulseTime = 1800;
 /// A UFO rule whose most damage is no more than this is a mission site set on the map with a UFO's rules (X-Com Files'
 /// museum, bank, barn...), not a craft: its terrain's sets aren't UFO hulls (see FirstPersonView::collectUfoDataSets).
 const int UfoSiteDamageMax = 1;
+/// Our own craft's face the art never shows, along the way the craft doesn't mirror, looks inside when more of the craft is
+/// no further than this many voxels in front of it (see FirstPersonView::mirroredColor).
+const int CraftAcrossReach = 48;
+/// ... and the space in front of such a face is the craft's cabin when its roofed floor goes on at least this many voxels
+/// (half a tile) with no face met: less is the lip of a plate jutting out past a diagonal wall, outside (the Lightning's
+/// corners; see FirstPersonView::mirroredColor).
+const int CraftCabinDepth = 8;
 /// A pane of glass (see paneOfGlass): a wall whose art's holes join into a patch of at least this many pixels (a fence's
 /// gaps and a chain-link mesh are smaller). Broken, its edges stay: a band BrokenPaneEdgeMin to BrokenPaneEdgeMin +
 /// BrokenPaneEdgeExtra voxels wide round the inside of its frame (see FirstPersonView::addBrokenPaneEdges).
@@ -367,9 +376,29 @@ inline double cardTilt(double pitch, double elevation, double layBack)
 /// How far the view can look up or down, in degrees: all but straight up and down (the camera
 /// keeps its heading there).
 const double MaxPitch = 89.0;
+/// Setting "Obliteration", 3DIso without its 3D effects (see FirstPersonView::fadeObliterated): a unit blown apart goes its
+/// burst's colour over ObliterationTintMs from the hit, and fades out over its fall (its death frames, the game's
+/// animation step each); one not falling ObliterationFallWait ms after the hit fades out as if it fell then. Its death
+/// cry fades out with it (see FirstPersonMode::deathCryPlayed).
+const Uint32 ObliterationTintMs = 600, ObliterationFallWait = 1500;
 /// See-through smoke over a unit the soldier sees veils it by at most this many see-through steps
 /// (of FirstPersonView::SeeThroughLevels) in all, however much smoke lies in front: it stays clear.
 const int UnitVeilMax = 5;
+/// Setting "Water warble": under the sea, up to FirstPersonView::WaterPatches patches of stirred water at a time, each a spot in the world
+/// WaterPatchRadius voxels round (give or take a third) drifting WaterPatchDrift voxels a second, living WaterPatchLife ms
+/// (up to half as long again) and fading in and out over WaterPatchFade ms; on the picture it moves the pixels round its
+/// middle sideways (and half as much up and down) in waves WaterWaveShare of its radius long, by up to WaterBendMost pixels
+/// (WaterBendShare of its radius on the screen, at least WaterBendLeast). Its radius on the screen is at most
+/// WaterPatchWidest of the picture's height (see FirstPersonView::waterWarble).
+const double WaterPatchRadius = 14.0, WaterPatchDrift = 1.8;
+const Uint32 WaterPatchLife = 6000, WaterPatchFade = 1500;
+const double WaterWaveShare = 0.6, WaterBendShare = 0.03, WaterBendLeast = 1.2, WaterBendMost = 2.5, WaterPatchWidest = 0.22;
+/// ...in 3DIso at least WaterIsoLeast of the picture's height round (the map's own projection draws a tile small: round a
+/// soldier the patch was a few pixels, and its bend a pixel in its middle only).
+const double WaterIsoLeast = 0.09;
+/// A unit the game sees that the smoke hides is drawn over the smoke as a white silhouette, this share of its pixels (see
+/// FirstPersonView::drawSmokeSilhouettes).
+const float SmokeSilhouetteShare = 0.35f;
 /// Through night vision smoke's shade (0 brightest .. 15 darkest, of the goggles' colours) is kept between these, and is
 /// mixed with the shade of what is behind it by the numbers (see drawSprite). Mixed by the see-through tables, it came
 /// out as the nearest colour of any group, and the goggles show a colour by its shade alone, which says nothing of how

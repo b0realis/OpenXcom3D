@@ -442,19 +442,20 @@ void upscaleFrame(const std::vector<Uint8> &pixels, int width, int height, const
  */
 bool FirstPersonView::upscaleHere(const double world[3], double scale) const
 {
-	if (Options::fpsSpriteUpscale <= 0)
-	{
-		return false;
-	}
-	// Where the point is on the screen, and how far in front of the camera (behind it: no).
+	return Options::fpsSpriteUpscale > 0 && upscaleRatio(world, scale) >= UpscaleFrom;
+}
+
+double FirstPersonView::upscaleRatio(const double world[3], double scale) const
+{
+	// Where the point is on the screen, and how far in front of the camera (behind it: none).
 	double screenX, screenY, depth;
 	if (!projectToScreen(world, screenX, screenY, depth))
 	{
-		return false;
+		return 0.0;
 	}
 	// Screen pixels per sprite pixel across, as drawSprite works it out (an isometric pixel is
 	// 1/sqrt(2) of a voxel across).
-	return focalPixels() / depth * scale * SpritePixelX >= UpscaleFrom;
+	return focalPixels() / depth * scale * SpritePixelX;
 }
 
 /**
@@ -500,19 +501,44 @@ void FirstPersonView::drawSpriteSmooth(const Surface *sprite, int anchorX, int a
  * anchor scaled up to match (the factor: see spriteUpscaleFactor). Otherwise it stays as it is.
  * @param draw The sprite to draw (see SpriteDraw); its sprite, anchor and scale may change.
  */
-void FirstPersonView::useSmoothVersion(SpriteDraw &draw)
+void FirstPersonView::useSmoothVersion(SpriteDraw &draw, bool holdSmooth)
 {
-	if (draw.sprite && upscaleHere(draw.world, 1.0))
+	// (3DIso showing the map's original art: its units and items crisp as the map's too, the owner's ruling, GitHub issue
+	// #300; with our 3D art as in 3D)
+	if (_iso && _isoVoxelShare < 1.0f) return;
+	if (!draw.sprite || Options::fpsSpriteUpscale <= 0) return;
+	// A unit's picture drawn smooth stays smooth (holdSmooth: a player, GitHub issue #300, the "watery 'warble' effect that
+	// occasionally hits on sprites", his clip: soldiers under the sea flicking between their pixels and their smooth
+	// picture). Its picture is composed anew each frame, with what the game draws over it: under the sea its breath's
+	// bubbles (UnitSprite::draw, a new picture each animation frame of a breath), flames when it burns, a step of its walk,
+	// another side as the view turns. A new picture is made bigger on the upscaler's thread, and until that was done the
+	// unit was drawn in its pixels: on a slow machine a whole breath. Now its smooth picture last shown stands in while the
+	// new one is made (the bubbles a moment late, never a blocky soldier); and once smooth it goes back to its pixels only
+	// further off (UpscaleFromSmooth, a step nearer or further no longer switching it at UpscaleFrom). A unit not drawn
+	// smooth a while (SmoothHoldMs) waits for its picture as before: it turns smooth once.
+	const int factor = spriteUpscaleFactor();
+	const Uint32 now = SDL_GetTicks();
+	auto shown = holdSmooth && draw.unit ? _smoothShown.find(draw.unit) : _smoothShown.end();
+	const bool wasSmooth = shown != _smoothShown.end() && now - shown->second.tick <= SmoothHoldMs && shown->second.factor == factor;
+	if (upscaleRatio(draw.world, 1.0) < (wasSmooth ? UpscaleFromSmooth : UpscaleFrom)) return;
+	Uint64 key = 0;
+	const Surface *bigSprite = upscaled(draw.sprite, factor, &key);
+	if (!bigSprite && wasSmooth)
 	{
-		const int factor = spriteUpscaleFactor();
-		if (const Surface *bigSprite = upscaled(draw.sprite, factor))
+		auto kept = _upscaledSprites.find(shown->second.key);
+		if (kept != _upscaledSprites.end())
 		{
-			draw.sprite = bigSprite;
-			draw.anchorX *= factor;
-			draw.anchorY *= factor;
-			draw.scale /= factor;
+			kept->second.used = ++_upscaleClock; // (used this frame: kept, see upscaledRaw)
+			bigSprite = kept->second.surface;
+			key = shown->second.key;
 		}
 	}
+	if (!bigSprite) return;
+	draw.sprite = bigSprite;
+	draw.anchorX *= factor;
+	draw.anchorY *= factor;
+	draw.scale /= factor;
+	if (holdSmooth && draw.unit) _smoothShown[draw.unit] = { key, now, factor };
 }
 
 /**
@@ -544,16 +570,16 @@ void FirstPersonView::useSmoothVersion(SpriteDraw &draw)
  * for the soft smoke frames.
  * @return The upscaled frame, owned by the cache; null while it's not ready yet.
  */
-const Surface *FirstPersonView::upscaled(const Surface *sprite, int factor)
+const Surface *FirstPersonView::upscaled(const Surface *sprite, int factor, Uint64 *keyOut)
 {
 	const SDL_Surface *source = const_cast<Surface*>(sprite)->getSurface(); // read only
-	return upscaledRaw((const Uint8 *)source->pixels, source->pitch, source->w, source->h, factor);
+	return upscaledRaw((const Uint8 *)source->pixels, source->pitch, source->w, source->h, factor, keyOut);
 }
 
 /**
  * The same for a frame given as its pixels (3DIso's terrain frames: see prepareIsoSmoothArt).
  */
-const Surface *FirstPersonView::upscaledRaw(const Uint8 *pixels, int pitch, int width, int height, int factor)
+const Surface *FirstPersonView::upscaledRaw(const Uint8 *pixels, int pitch, int width, int height, int factor, Uint64 *keyOut)
 {
 	const bool detail = Options::fpsSpriteUpscale >= 2, keepFeatures = Options::fpsSpriteUpscale >= 3;
 
@@ -566,6 +592,7 @@ const Surface *FirstPersonView::upscaledRaw(const Uint8 *pixels, int pitch, int 
 		for (auto &entry : _upscaledSprites) delete entry.second.surface;
 		_upscaledSprites.clear();
 		_smoothPictures.clear(); // (setting "Realistic hitboxes": the pictures drawn smooth are gone too)
+		_smoothShown.clear(); // (and the units' last smooth pictures, see useSmoothVersion)
 		_upscaleDone.clear();
 		_upscaleQueued.clear();
 		_upscaleJobs.clear();
@@ -583,6 +610,7 @@ const Surface *FirstPersonView::upscaledRaw(const Uint8 *pixels, int pitch, int 
 		const Uint8 *row = pixels + y * pitch;
 		for (int x = 0; x < width; ++x) key = (key ^ row[x]) * 1099511628211ULL;
 	}
+	if (keyOut) *keyOut = key;
 
 	// Made before: mark it as just used and hand it out.
 	auto cached = _upscaledSprites.find(key);

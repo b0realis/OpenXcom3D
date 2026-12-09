@@ -403,20 +403,20 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 		{ "STR_FPS_SECTION_VIEW", { "fpsSoldierPreview", "fpsMapCamera", "fpsTacticalMap", "fpsTacticalMapIso", "fpsMapWheelLevels", "fpsCameraEyes", "fpsCameraArtifacts", "fpsMouseSensitivity", "fpsInvertMouse", "fpsFieldOfView",
 			"fpsStartInFirstPerson", "fpsAlienTurn3D", "fpsAlienTurnCameras", "fpsAlienTurnFacing", "fpsFallenSoldierCamera", "fpsEyeLower", "fpsHeadBob" } },
 		{ "STR_FPS_SECTION_MOVEMENT", { "fpsTurnCost", "fpsSidestepFaceView", "fpsMovement", "fpsWalkSpeed", "fpsFlightCost", "fpsFlightCostOverride", "fpsVault",
-			"fpsFalling", "fpsSafeLanding", "fpsFallDamage", "fpsRightClickDoors" } },
+			"fpsFalling", "fpsSafeLanding", "fpsFallDamage", "fpsFallWhenFlightStops", "fpsRightClickDoors" } },
 		{ "STR_FPS_SECTION_COMBAT", { "fpsFaithfulTargeting", "fpsRecoil", "fpsAkimbo", "fpsAkimboVolley", "fpsLeanShots", "fpsThrowing", "fpsLean", "fpsMeleeTerrain",
 			"fpsMeleeFloors", "fpsAimExact", "fpsCloseEyeShots", "fpsTrajectory", "fpsConfirmFire", "fpsForceArcing", "fpsForceBlocked", "fpsPelletsInFlight",
 			"fpsEachPellet", "fpsInstantChains", "fpsSpriteHitboxes", "fpsQuickDeaths", "fpsLiveScanner", "fpsAutoEquipGunsFirst", "fpsObliterationClassic", "fpsObliterationAllMods" } },
 		{ "STR_FPS_SECTION_GRAPHICS", { "fpsSmoothLighting", "fpsHaze", "fpsUnseenTerrain", "fpsViewDistance", "fpsFogOfWar", "fpsWallPaint", "fpsSmoke", "fpsSmokeOpacity",
-			"fpsNightSmokeOpacity", "fpsViewModel", "fpsSpriteUpscale", "fpsUnitSize", "fpsMuzzleFlash", "fpsFlashlightReach", "fpsHitFlash", "fpsObliteration", "fpsObliterationGore", "fpsObliterationLens", "fpsBloodTrails", "fpsUnderwaterBlood", "fpsSmoothFire", "fpsScreenShake", "fpsNightVisionUnits", "fpsParticles", "fpsUfoLights",
+			"fpsNightSmokeOpacity", "fpsViewModel", "fpsSpriteUpscale", "fpsUnitSize", "fpsMuzzleFlash", "fpsFlashlightReach", "fpsHitFlash", "fpsObliteration", "fpsObliterationGore", "fpsObliterationLens", "fpsBloodTrails", "fpsUnderwaterBlood", "fpsWaterWarble", "fpsSmoothFire", "fpsScreenShake", "fpsNightVisionUnits", "fpsParticles", "fpsUfoLights",
 			"fpsGhostParts", "fpsGhostOpacity", "fpsGhostOpenDoors", "fpsLiftBeams", "fpsSeeThroughCrops", "fpsSeeThroughCorpses", "fpsDiscreetEdge" } },
-		{ "STR_FPS_SECTION_HUD", { "fpsCrosshair", "fpsCrosshairInfo", "fpsCrosshairCosts", "fpsCrosshairDamage", "fpsRangefinder", "fpsAccuracyLine", "fpsBlastRadius", "fpsUnitNames", "fpsStatBars", "fpsCraftIcons",
+		{ "STR_FPS_SECTION_HUD", { "fpsCrosshair", "fpsCrosshairInfo", "fpsCrosshairCosts", "fpsCrosshairDamage", "fpsRangefinder", "fpsAccuracyLine", "fpsBlastRadius", "fpsObstacleFlash", "fpsUnitNames", "fpsStatBars", "fpsCraftIcons",
 			"fpsHitboxes", "fpsGlowingOutlines", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
 		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds", "fpsBurstSoundFreeze" } },
 		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsCommandFeed" } },
 		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
 		{ "STR_FPS_SECTION_VR", { "fpsVrMode", "fpsVrEyeSize", "fpsVrWeapon", "fpsVrTurning", "fpsVrLaser", "fpsVrSmoothing", "fpsVrFoveation" } },
-		{ "STR_FPS_SECTION_GPU", { "fpsRenderer", "fpsViewResolution", "fpsHudScale", "fpsRenderScale", "fpsPixelSize", "fpsShadows", "fpsSupersampling", "fpsSoftShadows", "fpsAllLightShadows", "fpsAmbientOcclusion",
+		{ "STR_FPS_SECTION_GPU", { "fpsViewResolution", "fpsHudScale", "fpsRenderScale", "fpsPixelSize", "fpsShadows", "fpsSupersampling", "fpsSoftShadows", "fpsAllLightShadows", "fpsAmbientOcclusion",
 			"fpsTrueColor", "fpsSmoothLight", "fpsColoredLights", "fpsReflections", "fpsLiquidScreens", "fpsLightShafts", "fpsSurfaceRelief", "fpsMetallic", "fpsVrCardEyes", "FPS", "fpsCounter" } },
 	};
 	struct Section { std::string heading, name; std::vector<OptionInfo> options; };
@@ -424,7 +424,10 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 	std::vector<bool> placed(gathered.size(), false);
 	for (size_t index = 0; index < gathered.size(); ++index)
 	{
-		placed[index] = gathered[index].id() == "fpsPreset" || gathered[index].id() == "fpsGraphicsDetail" || gathered[index].id() == "fpsGameOptions"; // (the first page's alone)
+		// (the first page's alone; the renderer too, so it is seen in one place only: the owner, after a player took the two
+		// rows for two renderers, GitHub issue #288)
+		placed[index] = gathered[index].id() == "fpsPreset" || gathered[index].id() == "fpsGraphicsDetail" || gathered[index].id() == "fpsGameOptions"
+			|| gathered[index].id() == "fpsRenderer";
 	}
 	for (const auto &section : sections)
 	{
@@ -654,7 +657,10 @@ std::string OptionsFirstPersonState::valueText(const OptionInfo &option) const
 		}
 		if (option.id() == "fpsIsoResolution")
 		{
-			return std::string(tr(*option.asInt() == 1 ? "STR_FPS_ISO_RESOLUTION_DISPLAY" : "STR_FPS_ISO_RESOLUTION_MAP"));
+			// (the map's size, 2 to 4 times it, or the display's: 1, kept from when there were two)
+			const int resolution = *option.asInt();
+			if (resolution >= 2) return std::string(tr("STR_FPS_ISO_RESOLUTION_TIMES").arg(std::min(resolution, 4)));
+			return std::string(tr(resolution == 1 ? "STR_FPS_ISO_RESOLUTION_DISPLAY" : "STR_FPS_ISO_RESOLUTION_MAP"));
 		}
 		// The surface relief is a choice of three, shown by name.
 		if (option.id() == "fpsSurfaceRelief")
@@ -1114,8 +1120,20 @@ void OptionsFirstPersonState::lstOptionsClick(Action *action)
 		{
 			*value = (std::clamp(*value, 0, 2) + direction + 3) % 3;
 		}
-		// 3DIso's art and resolution (research): either button switches.
-		else if (value == &Options::fpsIsoArt || value == &Options::fpsIsoResolution)
+		// 3DIso's resolution: the map's size, 2x, 3x, 4x, the display's, round and round (1 the display's, as it was).
+		else if (value == &Options::fpsIsoResolution)
+		{
+			static const int steps[] = { 0, 2, 3, 4, 1 };
+			const int count = (int)(sizeof(steps) / sizeof(steps[0]));
+			int at = 0;
+			for (int step = 0; step < count; ++step)
+			{
+				if (steps[step] == *value) at = step;
+			}
+			*value = steps[(at + direction + count) % count];
+		}
+		// 3DIso's art (research): either button switches.
+		else if (value == &Options::fpsIsoArt)
 		{
 			*value = *value == 1 ? 0 : 1;
 		}

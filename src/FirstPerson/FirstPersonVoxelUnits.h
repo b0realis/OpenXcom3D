@@ -217,6 +217,9 @@ public:
 	/// The body a standing unit holding something takes as it aims, asked for ahead (see prepareAiming in the .cpp).
 	void prepareAiming(BattleUnit *unit, UnitSprite &unitSprite, const SurfaceSet *inventorySprites, SurfaceSet *floorSprites,
 		const SavedBattleGame *save, const SDL_Color *palette, int &builds);
+	/// The body a kneeling unit walks in (it stands up first), asked for ahead (see prepareStanding in the .cpp).
+	void prepareStanding(BattleUnit *unit, UnitSprite &unitSprite, const SurfaceSet *inventorySprites, SurfaceSet *floorSprites,
+		const SavedBattleGame *save, const SDL_Color *palette, int &builds);
 	/// The body a unit was last drawn with (for its fall, and its corpse lying where it fell), or null.
 	const VoxelUnitModel *lastBody(const BattleUnit *unit) const;
 	/// What a unit's mod makes of each palette colour of its sprite at a frame of the battle's animation (its armor's
@@ -239,6 +242,9 @@ public:
 	/// Forgets every body, and those being made (a new battle).
 	void clear();
 private:
+	/// Asks for the body of a unit as it is posed for the moment, the body it is drawn with kept (see askAhead in the .cpp).
+	void askAhead(BattleUnit *unit, UnitSprite &unitSprite, const SurfaceSet *inventorySprites, SurfaceSet *floorSprites,
+		const SavedBattleGame *save, const SDL_Color *palette, int &builds);
 	struct RestFrame { int frame = 0; bool scripted = false; Uint8 table[256]; }; // (table: what the unit's script made of each colour there, when found)
 	std::map<int, RestFrame> _restFrames; // each unit's (by its id), found again when its sprite is no longer at rest there (see restFrame)
 	std::map<int, float> _handLongest; // by hand drawing: the longest inventory picture among the melee weapons that use it (see handShare)

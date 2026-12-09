@@ -520,7 +520,7 @@ void FirstPersonMode::placeCompass()
 	_compassCostsPlaced = Options::fpsCompassCosts;
 	const int roomX = _compassCostsPlaced ? CompassCostRoomX : 0, roomY = _compassCostsPlaced ? CompassCostRoomY : 0;
 	// (The numbers above the dial clear the heading arrow, which the dial's surface already has room for.)
-	const int compassX = canvasWidth() - CompassSize - 4 - roomX, compassY = BarY + BarH + CompassGap + std::max(0, roomY - CompassArrowH);
+	const int compassX = canvasWidth() - CompassSize - 4 - roomX - _bendInset[0], compassY = BarY + _bendInset[1] + BarH + CompassGap + std::max(0, roomY - CompassArrowH);
 	_compass->setX(compassX);
 	_compass->setY(compassY);
 	const int arrowsX = compassX - roomX - ClimbArrowW - ClimbArrowsGap, arrowsY = compassY + CompassArrowH + CompassSize / 2 - ClimbArrowsH / 2;
@@ -1450,6 +1450,43 @@ void FirstPersonMode::makeCanvas()
  * @param widthChange How much wider the canvas got, in canvas pixels.
  * @param heightChange How much taller the canvas got, in canvas pixels.
  */
+/**
+ * Under a display filter that bends the picture (the game's OpenGL output with a CRT's curved glass, see
+ * FirstPerson::displayFilterBends), our corner buttons pulled in, BendInsetX from each side and BendInsetY down: the
+ * engine doesn't take the mouse through the shader's bend, so a click on a button near a corner, where it shows, landed
+ * where it would be unbent (OXCE's CRT shader: the 3D button some 27 screen pixels to its left and 17 above at 1280x800,
+ * END as far the other way; a player, GitHub issue #300: "crt filter finally works, it seems, but breaks hud buttons in
+ * corners"; the owner's ruling: pull them in). The top bar moves, with what sits under it at the top: what keeps to the
+ * top left in, what keeps to the top right in from its side, both down; the bar's own layout and the cards under it take
+ * the inset where they are placed (see layoutTopBar, updateTopBar, cardY, placeCompass). Without such a filter nothing
+ * moves. Checked each frame: the filter can be changed in the options during a battle.
+ */
+void FirstPersonMode::applyBendInset()
+{
+	const int BendInsetX = 48, BendInsetY = 8; // (canvas pixels: the owner's)
+	const bool bends = FirstPerson::displayFilterBends();
+	const int wanted[2] = { bends ? BendInsetX : 0, bends ? BendInsetY : 0 };
+	const int moveX = wanted[0] - _bendInset[0], moveY = wanted[1] - _bendInset[1];
+	if (!moveX && !moveY)
+	{
+		return;
+	}
+	_bendInset[0] = wanted[0];
+	_bendInset[1] = wanted[1];
+	// (what sits at the top, the bar and the small things under it: not the views, nor anything as wide as half the canvas)
+	for (Surface *surface : _ownSurfaces)
+	{
+		if (surface == _view || surface == _isoView || surface->getY() >= canvasHeight() / 3 || surface->getWidth() >= canvasWidth() / 2) continue;
+		auto found = _anchors.find(surface);
+		const Anchor anchor = found != _anchors.end() ? found->second : TOP_LEFT;
+		if (anchor != TOP_LEFT && anchor != TOP_RIGHT) continue;
+		surface->setX(surface->getX() + (anchor == TOP_RIGHT ? -moveX : moveX));
+		surface->setY(surface->getY() + moveY);
+	}
+	placeCompass();
+	layoutTopBar();
+}
+
 void FirstPersonMode::shiftAnchored(int widthChange, int heightChange)
 {
 	for (Surface *surface : _ownSurfaces)
@@ -2411,13 +2448,16 @@ void FirstPersonMode::makeVoxelBodies(double milliseconds)
 		// (its frames were gathered: is there time for another's?)
 		if (builds == 0 && std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count() >= milliseconds) break;
 	}
-	// Then, in the time left, the bodies they take as they aim (see VoxelUnits::prepareAiming): there at their first shot.
+	// Then, in the time left, the bodies they take as they aim (see VoxelUnits::prepareAiming): there at their first shot;
+	// and those a kneeling unit walks in (see VoxelUnits::prepareStanding): there at its first step.
 	for (BattleUnit *unit : *_save->getUnits())
 	{
 		if (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count() >= milliseconds) break;
 		if (!VoxelUnits::suits(unit) || unit->isOut() || !_voxelUnits->lastBody(unit)) continue;
 		int builds = 1;
 		_voxelUnits->prepareAiming(unit, unitSprite, _game->getMod()->getSurfaceSet("BIGOBS.PCK"), _game->getMod()->getSurfaceSet("FLOOROB.PCK"), _save,
+			_state->getPalette(), builds);
+		_voxelUnits->prepareStanding(unit, unitSprite, _game->getMod()->getSurfaceSet("BIGOBS.PCK"), _game->getMod()->getSurfaceSet("FLOOROB.PCK"), _save,
 			_state->getPalette(), builds);
 	}
 	_bodySurface->clear();
@@ -2752,6 +2792,8 @@ void FirstPersonMode::think()
 	// IDCLIP switched off lets those it left in the air fall.
 	applyGodMode();
 	applyNoclipEnd();
+	// Every fall of ours, on the map, in 3DIso and in 3D alike (after IDCLIP's end: those it lets fall are falling now).
+	watchFalls();
 
 	// A soldier going down or breaking down: their camera has the frame, unzoomed (the scope
 	// goes).
@@ -3788,7 +3830,11 @@ bool FirstPersonMode::blit()
 	int pictureX = 0, pictureY = 0, pictureWidth = 0, pictureHeight = 0;
 	if (isoShown) _game->getScreen()->getPictureArea(pictureX, pictureY, pictureWidth, pictureHeight);
 	const bool isoMapSized = isoShown && _isoView->getWidth() == _state->_map->getWidth() && _isoView->getHeight() == _state->_map->getHeight();
-	const bool isoPresented = isoShown && _isoView->getWidth() == pictureWidth && _isoView->getHeight() == pictureHeight
+	// (or, setting "3DIso resolution" 2x to 4x, a multiple of the map's size smaller than the display, of its shape: laid in all
+	// the same, each of the display's pixels the nearest of its, see presentAtFlip)
+	const bool isoScaledUp = isoShown && !isoMapSized && _isoView->getWidth() < pictureWidth && _isoView->getHeight() < pictureHeight
+		&& std::abs(_isoView->getWidth() * pictureHeight - _isoView->getHeight() * pictureWidth) <= pictureWidth;
+	const bool isoPresented = isoShown && ((_isoView->getWidth() == pictureWidth && _isoView->getHeight() == pictureHeight) || isoScaledUp)
 		&& (!isoMapSized || _isoView->isoFullColours());
 	if (isoPresented) SDL_FillRect(screen, nullptr, FirstPerson::presentKey(screen));
 	// 3DIso on the card: its rays sent first, the card drawing them while the map's overlays and the HUD are drawn here (the
@@ -4258,7 +4304,7 @@ void FirstPersonMode::updateIsoView()
 	static const char *extrasAsked = getenv("OXC3D_ISO3D_EXTRAS");
 	if (!extrasAsked)
 	{
-		const bool effects = Options::fpsIsoEffects, display = Options::fpsIsoResolution == 1;
+		const bool effects = Options::fpsIsoEffects, display = Options::fpsIsoResolution != 0; // (the display's, or a multiple of the map's laid into it)
 		_isoExtras = FirstPersonView::IsoExtraTurn | (Options::fpsHitboxes > 0 ? FirstPersonView::IsoExtraOutlines : 0) | (display ? FirstPersonView::IsoExtraDisplay : 0) | (display && Options::fpsTrueColor ? FirstPersonView::IsoExtraTrueColour : 0);
 		if (effects)
 		{
@@ -4306,6 +4352,18 @@ void FirstPersonMode::updateIsoView()
 		{
 			isoWidth = pictureWidth;
 			isoHeight = pictureHeight;
+			// Setting "3DIso resolution" 2x, 3x, 4x: that many times the map's own size, the art's pixels each that many of the
+			// picture's, laid into the display as it is (each of the display's pixels the nearest of its, see presentAtFlip): at
+			// 2560x1440, a quarter of the rays and of the drawing at 2x on a display four times the map's. No bigger than the
+			// display; its own size when no step fits (the owner, GitHub issue #288: "what about 2x, 3x, 4x battlescape instead of
+			// screen?").
+			for (int times = Options::fpsIsoResolution; times >= 2; --times)
+			{
+				if (map->getWidth() * times > pictureWidth || map->getHeight() * times > pictureHeight) continue;
+				isoWidth = map->getWidth() * times;
+				isoHeight = map->getHeight() * times;
+				break;
+			}
 		}
 	}
 	if (!_isoView || _isoView->getWidth() != isoWidth || _isoView->getHeight() != isoHeight)
@@ -5185,7 +5243,7 @@ bool FirstPersonMode::handleIsoFreeCamera(Action *action)
 		if (event.type == SDL_MOUSEBUTTONDOWN) setIsoFree(false);
 		return true;
 	}
-	const bool overMap = canvasY >= BarY + BarH && mouseY < _state->_icons->getY() && !onMapCamera((int)canvasX, (int)canvasY);
+	const bool overMap = canvasY >= BarY + _bendInset[1] + BarH && mouseY < _state->_icons->getY() && !onMapCamera((int)canvasX, (int)canvasY);
 	// (the free camera's controls first: the wheel zooms, Ctrl and the wheel change the level. A player, GitHub issue #291, "Free
 	// cam, when on, should default to camera controls (swap the ctrl mouse wheel effect when active)"; before, on #286, the
 	// wheel alone changed the level as everywhere on the map; FREE off now keeps the camera, the wheel the map's levels.)
@@ -5378,7 +5436,7 @@ void FirstPersonMode::updateIsoFreeMarks()
 		return;
 	}
 	// (under the map camera's window while it shows: it would cover them, and take their clicks)
-	const int marksY = _mapCameraFrame && _mapCameraFrame->getVisible() ? _mapCameraFrame->getY() + _mapCameraFrame->getHeight() + 2 : BarY + BarH + 2;
+	const int marksY = _mapCameraFrame && _mapCameraFrame->getVisible() ? _mapCameraFrame->getY() + _mapCameraFrame->getHeight() + 2 : BarY + _bendInset[1] + BarH + 2;
 	if (_isoFreeMarks->getY() != marksY) _isoFreeMarks->setY(marksY);
 	const bool wheeled = SDL_GetTicks() - _isoFreeWheelTick < 300;
 	const int lit = _isoFreeDrag.moved ? (_isoFreeDrag.button == SDL_BUTTON_MIDDLE ? 1 : 2) : wheeled ? 3 : 0;

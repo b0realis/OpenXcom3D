@@ -542,6 +542,8 @@ std::string shaderConstants()
 	number("DarkOverflowTo", DarkOverflowTo);
 	whole("DarkFadeSteps", FirstPersonView::DarkFadeSteps);
 	whole("WallPaintWhole", WallPaintWhole);
+	whole("CraftAcrossReach", CraftAcrossReach);
+	whole("CraftCabinDepth", CraftCabinDepth);
 	whole("MirrorUnitNumbers", MirrorUnitNumbers);
 	whole("SpriteBufferSize", SpriteBufferSize);
 	number("SpritePixelX", SpritePixelX);
@@ -1882,7 +1884,8 @@ void FirstPersonGpu::State::sendWallPaints(const Frame &frame)
 
 /**
  * The crafts' mirrors, as one row of numbers: sixteen for each mirror (lo[3], size[3], sum[2],
- * symmetric[2] (2: one of our own crafts), then per axis where its start, pos and outer rows begin in this row), then all
+ * symmetric[2] (2: one of our own crafts; 3 | its hull colour << 8: our own craft that doesn't mirror that way, its pos rows
+ * then its far skin, see FirstPersonView::mirroredColor), then per axis where its start, pos and outer rows begin in this row), then all
  * their rows. Put together every frame (some hundreds of numbers) and sent only when they are
  * other numbers than the card has: told by what they hold, not by where the view keeps them (a
  * mirror made anew in the same memory looked unchanged by its addresses, and the card kept the
@@ -1895,8 +1898,9 @@ void FirstPersonGpu::State::sendMirrors(const Frame &frame)
 	for (int index = 0; index < frame.mirrorCount; ++index)
 	{
 		const Mirror &mirror = frame.mirrors[index];
+		const Sint32 hullAlone = mirror.ownCraft && mirror.hull ? 3 | (Sint32)mirror.hull << 8 : 0;
 		Sint32 header[16] = { mirror.lo[0], mirror.lo[1], mirror.lo[2], mirror.size[0], mirror.size[1], mirror.size[2], mirror.sum[0], mirror.sum[1],
-			mirror.symmetric[0] ? (mirror.ownCraft ? 2 : 1) : 0, mirror.symmetric[1] ? (mirror.ownCraft ? 2 : 1) : 0 };
+			mirror.symmetric[0] ? (mirror.ownCraft ? 2 : 1) : hullAlone, mirror.symmetric[1] ? (mirror.ownCraft ? 2 : 1) : hullAlone };
 		for (int axis = 0; axis < 2; ++axis)
 		{
 			header[10 + axis * 3] = (Sint32)numbers.size();
@@ -3704,6 +3708,12 @@ bool FirstPersonGpu::State::present(const Present &frame)
 	Gl::Uniform1f(Gl::GetUniformLocation(presentProgram, "uFlameGlow"), frame.flameTint ? frame.flameGlow : 0.0f);
 	Gl::Uniform2i(Gl::GetUniformLocation(presentProgram, "uViewSize"), frame.width, frame.height);
 	Gl::Uniform2i(Gl::GetUniformLocation(presentProgram, "uDitherShift"), frame.ditherShift[0], frame.ditherShift[1]);
+	Gl::Uniform1i(Gl::GetUniformLocation(presentProgram, "uWarps"), frame.warps);
+	if (frame.warps > 0)
+	{
+		Gl::Uniform4fv(Gl::GetUniformLocation(presentProgram, "uWarpPlace"), Present::Warps, &frame.warpPlace[0][0]);
+		Gl::Uniform4fv(Gl::GetUniformLocation(presentProgram, "uWarpWave"), Present::Warps, &frame.warpWave[0][0]);
+	}
 	drawOver(1);
 	if (frame.pixels)
 	{

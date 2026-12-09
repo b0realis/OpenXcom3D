@@ -71,6 +71,7 @@
 #include "../Mod/Mod.h"
 #include "../Mod/RuleEnviroEffects.h"
 #include "../Mod/RuleItem.h"
+#include "../Mod/Unit.h"
 #include "../Savegame/BattleItem.h"
 #include "../Savegame/BattleUnit.h"
 #include "../Savegame/SavedBattleGame.h"
@@ -184,8 +185,8 @@ void FirstPersonView::drawSprite(const SpriteDraw &draw, int bandTop, int bandBo
 	}
 	// Right in front of the camera a sprite is a wall of huge pixels: fade it out (dithered),
 	// but not a unit on the next tile (melee range), which stays solid. A see-through sprite
-	// fades out instead (its opacity times this).
-	const float opacity = (float)std::clamp((viewDepth - 4.0) / 6.0, 0.0, 1.0);
+	// fades out instead (its opacity times this). A faint one (a silhouette) is drawn so all along.
+	const float opacity = (float)std::clamp((viewDepth - 4.0) / 6.0, 0.0, 1.0) * draw.faint;
 	const float seeThroughOpacity = seeThroughSprite ? seeThroughSprite->opacity * opacity : 1.0f;
 	if (opacity <= 0.0f || seeThroughOpacity * SeeThroughLevels < 0.5f)
 	{
@@ -277,6 +278,12 @@ void FirstPersonView::drawSprite(const SpriteDraw &draw, int bandTop, int bandBo
 	Uint32 isoPartAboveKeys[4] = {};      // (3DIso: a part drawn again from the tile above, see below; 0: not)
 	int isoPartAboveBox[4][4] = {};
 	int isoPixel = -1; // (the sprite pixel being plotted, for a big unit's part: see isoParts)
+	// (3DIso, a sprite on a level, every one going by depth alone (the smoke, fire, explosions, shots): not where the map
+	// draws something of a level above it, see isoAboveLevel. Its depth alone let it through the floor of the room above, a
+	// floor's art being pushed back so that it hides nothing on its own level: the thin smoke of a room showed on the floor
+	// over it in the original art, where the map draws the floor whole; a player, GitHub issue #300. A unit or a pile goes by
+	// its keys, the map's order itself.)
+	const int isoLevel = !_iso || draw.unit || draw.pile ? -1 : draw.isoLevel >= 0 ? draw.isoLevel : isoLevelOf(draw.world[2]);
 	// (a big unit's parts were found on its frame in the sprite buffer; drawn smooth, its pixels are that many times smaller)
 	auto isoPartsPixel = [](int spriteX, int spriteY, int frameWidth) {
 		if (frameWidth <= SpriteBufferSize) return spriteY * frameWidth + spriteX;
@@ -357,6 +364,7 @@ void FirstPersonView::drawSprite(const SpriteDraw &draw, int bandTop, int bandBo
 			if (pixelKey < _isoKeys[index]) return;
 		}
 		else if (depth >= depthHere) return;
+		if (isoLevel >= 0 && isoAboveLevel(index, isoLevel)) return;
 		// A pile's picture near the pointer, over the world behind it, solid or faint: noted on its own
 		// (what's drawn after it doesn't take it back), so a faint pile stays faint with a unit behind.
 		if (draw.pile)
@@ -653,7 +661,7 @@ void FirstPersonView::replayDrawList()
 				drawGroundShade(step.centre, step.radius, step.steps, step.density, 0, 1 << 30, step.away, step.length);
 				break;
 			case DrawStep::Line:
-				drawLine3D(step.from, step.to, step.color, step.thickness, step.opacity, 0.0f, 0, 1 << 30, step.glows, false, true);
+				drawLine3D(step.from, step.to, step.color, step.thickness, step.opacity, 0.0f, 0, 1 << 30, step.glows, false, true, step.lineIsoLevel);
 				break;
 			case DrawStep::VoxelUnit:
 				gpuRecordBody(step);
@@ -700,7 +708,7 @@ void FirstPersonView::drawListBands()
 				drawGroundShade(step.centre, step.radius, step.steps, step.density, bandTop, bandBottom, step.away, step.length);
 				break;
 			case DrawStep::Line:
-				drawLine3D(step.from, step.to, step.color, step.thickness, step.opacity, 0.0f, bandTop, bandBottom, step.glows, false, true);
+				drawLine3D(step.from, step.to, step.color, step.thickness, step.opacity, 0.0f, bandTop, bandBottom, step.glows, false, true, step.lineIsoLevel);
 				break;
 			case DrawStep::VoxelUnit:
 				drawVoxelUnit(step, bandTop, bandBottom);
@@ -1551,6 +1559,26 @@ double FirstPersonView::ceilingOver(const double world[3], const BattleUnit *uni
 	return ceiling - world[2] < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight()) ? NoCeilingCut : ceiling;
 }
 
+/**
+ * The ceiling a unit is cut off at as this view shows it (see ceilingOver). In 3DIso as the map: the map draws the floor
+ * over a unit's head after the unit, hiding the top of its art (a soldier's art reaches above his level's 24 voxels),
+ * wherever that floor's level is shown (a floor not found yet too, in black: Map::drawTerrain's shade 16); with the levels
+ * above cut away it draws the unit whole. 3DIso drew it whole everywhere, its head standing out of the floor of the room
+ * above, as the smoke did (a player, GitHub issue #300: "smoke in 2nd floor displays in 3rd floor").
+ * @param world The point it stands at, in voxels.
+ * @param unit The unit.
+ * @return The height of the ceiling, in voxels; NoCeilingCut where it isn't cut.
+ */
+double FirstPersonView::shownCeilingOver(const double world[3], const BattleUnit *unit) const
+{
+	const double ceiling = ceilingOver(world, unit);
+	if (!_iso || ceiling >= NoCeilingCut)
+	{
+		return ceiling;
+	}
+	return isoLevelShown(ceiling + 1.0) ? ceiling : NoCeilingCut;
+}
+
 double FirstPersonView::unitCeiling(const SavedBattleGame *save, const BattleUnit *unit, double feetZ)
 {
 	if (!save || !unit)
@@ -1754,6 +1782,15 @@ const double BloodSplashScaleFrom = 0.6, BloodSplashScaleTo = 1.3;
 const float ObliterationGoreShare = 0.33f, ObliterationDripLag = 0.09f;
 const int ObliterationGoreDarker = 2, ObliterationDripEvery = 4, ObliterationDrips = 2, ObliterationSprayDrops = 200;
 const float LensBurstReach = 48.0f;
+/// ... and a kill as close as the next tile (one of a unit that bleeds, by a blow or a hit that takes its health, not stun:
+/// a blade, a fist, a gun's muzzle at it) spatters it with LensKillShare of the drops a burst there throws; a shot of which
+/// LensPelletsLeast pellets or more meet a unit that bleeds as close as LensPelletTiles tiles, with LensPelletShare (a
+/// tester, GitHub issue #300: "blood spray on lens for melee kills (or any bleeding causing kill in directly adjacent tile)
+/// ... OR multi shot weapons (shotguns) within 2 tiles ... if 3 or more pellets connect").
+const float LensKillShare = 0.6f, LensPelletShare = 0.45f;
+const int LensPelletsLeast = 3, LensKillTiles = 1, LensPelletTiles = 2;
+/// Setting "Blood trails": a hit's thrown drops fall as these, voxels per second squared (see throwBlood).
+const float BloodThrownGravity = 160.0f;
 const int LensDropsLeast = 8, LensDropsMost = 40;
 const Uint32 LensDropLifeLeast = 1600, LensDropLifeMost = 2400;
 
@@ -1767,6 +1804,7 @@ const Uint32 LensDropLifeLeast = 1600, LensDropLifeMost = 2400;
  * stun, which counts as a hit now, for standing units too.)
  */
 extern int WatchedAlone; // (FirstPersonViewTerrain.cpp: the developer's camera on one unit)
+static bool bleedsWhenBurst(const RuleFirstPerson &rules, const BattleUnit *unit);
 
 void FirstPersonView::watchUnits()
 {
@@ -1789,11 +1827,11 @@ void FirstPersonView::watchUnits()
 		const bool wasDown = watch.out;
 		const bool wasHit = unit->getHealth() < watch.health || unit->getStunlevel() > watch.stun;
 		const bool killed = (isOut && !watch.out) || (dead && !watch.dead);
-		// A blow that bursts it (setting "Obliteration": the unit is marked burst as the hit lands, before it's seen here)
-		// marks the kill as it lands, and the game's taking it down after marks nothing more (a player, GitHub issue #300:
-		// a white mark, then a red one, for the one shot that burst it). Other kills as before: hit, then the kill as it
-		// falls.
-		const bool downingBlow = wasHit && isObliterated(unit) && (unit->getHealth() <= 0 || (!wasDown && unit->getStunlevel() >= unit->getHealth()));
+		// A blow that takes its health to nothing (or a standing one's stun up to its health) downs it: it marks the kill as it
+		// lands, and the game's taking it down after (its fall, or none for one that burst, setting "Obliteration") marks
+		// nothing more (a player, GitHub issue #300: a white mark, then a red one, for the one shot that burst it; the owner:
+		// every kill so).
+		const bool downingBlow = wasHit && (unit->getHealth() <= 0 || (!wasDown && unit->getStunlevel() >= unit->getHealth()));
 		const bool markedAlready = killed && !wasHit && watch.killMarked;
 		watch.health = unit->getHealth();
 		watch.stun = unit->getStunlevel();
@@ -1860,7 +1898,7 @@ void FirstPersonView::watchUnits()
 		if (seen && unit != _cameraUnit && unit->isWoundable() && bloodInWater())
 		{
 			// Under water a hit on flesh clouds the water with its blood, drifting away from the camera (see bloodInWater).
-			const std::vector<Uint8> &blood = bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape());
+			const std::vector<Uint8> &blood = bloodOf(unit);
 			for (int puff = 0; puff < BloodCloudHitPuffs; ++puff)
 			{
 				Particles::Particle cloud;
@@ -1897,6 +1935,27 @@ void FirstPersonView::watchUnits()
 				_particles.add(particle);
 			}
 		}
+		// Setting "Blood on the lens": a kill of a unit that bleeds in the next tile, a blow or a hit that takes its health (not
+		// stun), or a shot of which LensPelletsLeast pellets met it, as close as LensPelletTiles (see LensKillShare). The
+		// tiles counted from the one looked through to the unit's nearest; on the same level.
+		if (Options::fpsObliterationLens && seen && _cameraUnit && unit != _cameraUnit && !wasDown && !isObliterated(unit))
+		{
+			const auto pellets = _pelletHits.find(unit);
+			const int pelletCount = pellets != _pelletHits.end() ? pellets->second : 0;
+			const bool closeKill = downingBlow && unit->getHealth() <= 0; // (the blow that takes its health, as it lands)
+			if (closeKill || pelletCount >= LensPelletsLeast)
+			{
+				const Position at = unit->getPosition(), from = _cameraUnit->getPosition();
+				const int size = std::max(1, unit->getArmor()->getSize());
+				const int tilesX = std::max({ 0, at.x - from.x, from.x - (at.x + size - 1) }), tilesY = std::max({ 0, at.y - from.y, from.y - (at.y + size - 1) });
+				const int tiles = std::max(tilesX, tilesY);
+				const bool close = at.z == from.z && (closeKill ? tiles <= LensKillTiles : tiles <= LensPelletTiles);
+				if (close && bleedsWhenBurst(_game->getMod()->getFirstPerson(), unit))
+				{
+					spatterLens(chest, splashColorOf(bloodOf(unit)), closeKill ? LensKillShare : LensPelletShare);
+				}
+			}
+		}
 		// An enemy hit, downed or killed in sight: the hitmarker on the crosshair (a kill marked once, see downingBlow).
 		if (seen && unit->getFaction() == FACTION_HOSTILE && !markedAlready)
 		{
@@ -1905,6 +1964,7 @@ void FirstPersonView::watchUnits()
 			watch.killMarked = watch.killMarked || _hitMarkKill;
 		}
 	}
+	_pelletHits.clear(); // (this frame's: see noteHit)
 }
 
 /// Setting "Obliteration": how many pieces a body one tile big bursts into (a big unit's, of four tiles, four times as many).
@@ -1999,23 +2059,33 @@ static bool bloodGroup(const SDL_Color *palette, int group)
  * colours its living unit hardly shows (a shirt, a skin, a robe), and a body bled those, an XPiratez Humanist brown and
  * gold, X-COM's Ethereal its robe's gold and its lilac skin (a tester, GitHub issue #291: "Blood seems to occasionally
  * stain brown/ yellow?"). And one colour of them (see BloodRedHueNear): a corpse lying in its blood shows its body's colours
- * too, and Final Mod Pack's Salamandron, green in red blood, bled both. Found once for an armour and corpse, and kept for
- * the battle.
+ * too, and Final Mod Pack's Salamandron, green in red blood, bled both. Where the map's corpse shows none, a unit of a race
+ * (not a soldier) bleeds what the corpse's inventory picture shows by the same rules. Found once for an armour and corpse,
+ * and kept for the battle.
  * @param armor The unit's armour (its sprite sheet: the living unit), or null.
  * @param corpses Its corpse's parts (a big unit's four).
+ * @param race The unit's race (Unit::getRace; none for a soldier), for a colour the mod names by race (see below).
  * @return The blood's shades, each as often as the corpse shows it; empty for none found (the game's red, then).
  */
-const std::vector<Uint8> &FirstPersonView::bloodOf(const Armor *armor, const std::vector<const RuleItem*> &corpses)
+const std::vector<Uint8> &FirstPersonView::bloodOf(const Armor *armor, const std::vector<const RuleItem*> &corpses, const std::string &race)
 {
-	const auto key = std::make_pair(armor, corpses.empty() ? (const RuleItem*)nullptr : corpses.front());
+	const auto key = std::make_tuple(armor, corpses.empty() ? (const RuleItem*)nullptr : corpses.front(), race);
 	auto found = _bloodColors.find(key);
 	if (found != _bloodColors.end())
 	{
 		return found->second;
 	}
 	std::vector<Uint8> &blood = _bloodColors[key];
-	// (named in the mod's table `blood:`: the palette's colour nearest the one it gives, and the shades round it in its group)
-	const RuleFirstPerson::Blood *named = armor ? _game->getMod()->getFirstPerson().getBlood(armor->getType()) : nullptr;
+	// (named in the mod's table `blood:`: the palette's colour nearest the one it gives, and the shades round it in its group;
+	// by its armour, else by its race: a mod's unit of one of the original games' races in armour of its own bleeds as that
+	// race, Final Mod Pack's Mutons orange, not the purple of their armour on the corpse, GitHub issue #300)
+	const RuleFirstPerson &rules = _game->getMod()->getFirstPerson();
+	const RuleFirstPerson::Blood *named = armor ? rules.getBlood(armor->getType()) : nullptr;
+	if (!named || named->color.empty())
+	{
+		const RuleFirstPerson::Blood *byRace = rules.getBloodByRace(race);
+		if (byRace && !byRace->color.empty()) named = byRace;
+	}
 	if (named && !named->color.empty())
 	{
 		if (const SDL_Color *palette = getPalette())
@@ -2068,87 +2138,105 @@ const std::vector<Uint8> &FirstPersonView::bloodOf(const Armor *armor, const std
 				if (saturation >= BloodColouredLeast && brightness >= BloodHueBrightnessLeast) ++liveHues[std::min(359, (int)hue)];
 			}
 	}
-	std::vector<Uint8> dead;
-	int deadCounts[16] = {};
-	for (const RuleItem *corpse : corpses)
+	// (read off a corpse's pictures: as the map draws it lying (FLOOROB.PCK); big: its inventory picture (BIGOBS.PCK))
+	auto readCorpse = [&](SurfaceSet *pictures, bool big)
 	{
-		const Surface *picture = corpse && corpse->getFloorSprite() >= 0 ? floorSprites->getFrame(corpse->getFloorSprite()) : nullptr;
-		for (int y = 0; picture && y < picture->getHeight(); ++y)
-			for (int x = 0; x < picture->getWidth(); ++x)
-			{
-				const Uint8 color = picture->getPixel(x, y);
-				if (!color || (color & 15) >= OutlineShade) continue;
-				dead.push_back(color);
-				++deadCounts[color >> 4];
-			}
-	}
-	if (!live || dead.empty())
-	{
-		return blood;
-	}
-	bool bloodColoured[16];
-	for (int group = 0; group < 16; ++group) bloodColoured[group] = bloodGroup(palette, group);
-	int bloodCounts[16] = {};
-	for (const Uint8 color : dead)
-	{
-		const int group = color >> 4;
-		double hue, saturation, brightness;
-		colourHsv(palette[color], hue, saturation, brightness);
-		if (deadCounts[group] >= BloodGroupLeast * dead.size() && liveCounts[group] < BloodLiveMost * live && bloodColoured[group]
-			&& saturation >= BloodColouredLeast)
+		std::vector<Uint8> dead;
+		int deadCounts[16] = {};
+		for (const RuleItem *corpse : corpses)
 		{
-			blood.push_back(color);
-			++bloodCounts[group];
+			const int index = !corpse ? -1 : big ? corpse->getBigSprite() : corpse->getFloorSprite();
+			const Surface *picture = pictures && index >= 0 ? pictures->getFrame(index) : nullptr;
+			for (int y = 0; picture && y < picture->getHeight(); ++y)
+				for (int x = 0; x < picture->getWidth(); ++x)
+				{
+					const Uint8 color = picture->getPixel(x, y);
+					if (!color || (color & 15) >= OutlineShade) continue;
+					dead.push_back(color);
+					++deadCounts[color >> 4];
+				}
 		}
-	}
-	// One colour (a tester, GitHub issue #291: Final Mod Pack's Salamandron, a green body lying in red blood, bled "green, AND
-	// red ... it should be picking only 1 color"): red, people and most beasts lying in red blood, unless the living unit is
-	// red; else the group whose hue the living unit shows least (see BloodRedHueNear, BloodBodyHueNear).
-	int chosen = -1, red = -1;
-	double chosenShare = 0.0;
-	auto liveNear = [&](double hue, double near)
-	{
-		int count = 0;
-		for (int at = 0; at < 360; ++at)
+		if (!live || dead.empty())
 		{
-			if (std::abs(std::remainder(at - hue, 360.0)) <= near) count += liveHues[at];
+			return;
 		}
-		return (double)count / live;
-	};
-	for (int group = 0; group < 16; ++group)
-	{
-		if (!bloodCounts[group]) continue;
-		// (the group's hue: the mean round the circle of its coloured middle shades)
-		double sine = 0.0, cosine = 0.0;
-		for (int shade = BloodShadesFrom; shade <= BloodShadesTo; ++shade)
+		bool bloodColoured[16];
+		for (int group = 0; group < 16; ++group) bloodColoured[group] = bloodGroup(palette, group);
+		int bloodCounts[16] = {};
+		for (const Uint8 color : dead)
 		{
+			const int group = color >> 4;
 			double hue, saturation, brightness;
-			colourHsv(palette[group * 16 + shade], hue, saturation, brightness);
-			if (saturation < BloodColouredLeast || brightness < BloodHueBrightnessLeast) continue;
-			sine += std::sin(hue * Pi / 180.0);
-			cosine += std::cos(hue * Pi / 180.0);
+			colourHsv(palette[color], hue, saturation, brightness);
+			if (deadCounts[group] >= BloodGroupLeast * dead.size() && liveCounts[group] < BloodLiveMost * live && bloodColoured[group]
+				&& saturation >= BloodColouredLeast)
+			{
+				blood.push_back(color);
+				++bloodCounts[group];
+			}
 		}
-		const double groupHue = std::atan2(sine, cosine) * 180.0 / Pi, share = liveNear(groupHue, BloodBodyHueNear);
-		if (std::abs(groupHue) <= BloodRedHueNear && liveNear(groupHue, BloodRedHueNear) < BloodRedBodyMost && (red < 0 || bloodCounts[group] > bloodCounts[red]))
+		// One colour (a tester, GitHub issue #291: Final Mod Pack's Salamandron, a green body lying in red blood, bled "green, AND
+		// red ... it should be picking only 1 color"): red, people and most beasts lying in red blood, unless the living unit is
+		// red; else the group whose hue the living unit shows least (see BloodRedHueNear, BloodBodyHueNear).
+		int chosen = -1, red = -1;
+		double chosenShare = 0.0;
+		auto liveNear = [&](double hue, double near)
 		{
-			red = group;
-		}
-		if (chosen < 0 || share < chosenShare - BloodBodyShareTie || (share <= chosenShare + BloodBodyShareTie && bloodCounts[group] > bloodCounts[chosen]))
+			int count = 0;
+			for (int at = 0; at < 360; ++at)
+			{
+				if (std::abs(std::remainder(at - hue, 360.0)) <= near) count += liveHues[at];
+			}
+			return (double)count / live;
+		};
+		for (int group = 0; group < 16; ++group)
 		{
-			chosen = group;
-			chosenShare = share;
+			if (!bloodCounts[group]) continue;
+			// (the group's hue: the mean round the circle of its coloured middle shades)
+			double sine = 0.0, cosine = 0.0;
+			for (int shade = BloodShadesFrom; shade <= BloodShadesTo; ++shade)
+			{
+				double hue, saturation, brightness;
+				colourHsv(palette[group * 16 + shade], hue, saturation, brightness);
+				if (saturation < BloodColouredLeast || brightness < BloodHueBrightnessLeast) continue;
+				sine += std::sin(hue * Pi / 180.0);
+				cosine += std::cos(hue * Pi / 180.0);
+			}
+			const double groupHue = std::atan2(sine, cosine) * 180.0 / Pi, share = liveNear(groupHue, BloodBodyHueNear);
+			if (std::abs(groupHue) <= BloodRedHueNear && liveNear(groupHue, BloodRedHueNear) < BloodRedBodyMost && (red < 0 || bloodCounts[group] > bloodCounts[red]))
+			{
+				red = group;
+			}
+			if (chosen < 0 || share < chosenShare - BloodBodyShareTie || (share <= chosenShare + BloodBodyShareTie && bloodCounts[group] > bloodCounts[chosen]))
+			{
+				chosen = group;
+				chosenShare = share;
+			}
 		}
-	}
-	if (red >= 0)
-	{
-		chosen = red;
-	}
-	if (chosen >= 0 && bloodCounts[chosen] < (int)blood.size())
-	{
-		blood.erase(std::remove_if(blood.begin(), blood.end(), [&](Uint8 color) { return color >> 4 != chosen; }), blood.end());
-	}
+		if (red >= 0)
+		{
+			chosen = red;
+		}
+		if (chosen >= 0 && bloodCounts[chosen] < (int)blood.size())
+		{
+			blood.erase(std::remove_if(blood.begin(), blood.end(), [&](Uint8 color) { return color >> 4 != chosen; }), blood.end());
+		}
+	};
+	readCorpse(floorSprites, false);
+	// (the map's corpse showing no blood: what its inventory picture shows, the corpse lying on the ground of the inventory,
+	// by the same rules (the owner's ruling on a tester's "match blood present in corpse object", GitHub issue #300). Not
+	// a soldier's (no race): TFTD's divers' corpses show their suits' sea green there, which their living sheets hardly do)
+	if (blood.empty() && !race.empty()) readCorpse(_game->getMod()->getSurfaceSet("BIGOBS.PCK", false), true);
 	for (const Uint8 color : blood) flagBlood(color);
 	return blood;
+}
+
+/**
+ * A unit's blood (see bloodOf above): by its armour, its corpse and its race (a soldier has none).
+ */
+const std::vector<Uint8> &FirstPersonView::bloodOf(const BattleUnit *unit)
+{
+	return bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape(), unit->getUnitRules() ? unit->getUnitRules()->getRace() : std::string());
 }
 
 /**
@@ -2183,7 +2271,125 @@ static bool bleedsWhenBurst(const RuleFirstPerson &rules, const BattleUnit *unit
 	// (as the mod's table `blood:` names its armour, else a hull, a tank's, or bleed-immune armour bursts as a machine)
 	const RuleFirstPerson::Blood *named = rules.getBlood(unit->getArmor()->getType());
 	if (named && named->bleeds >= 0) return named->bleeds == 1;
+	const RuleFirstPerson::Blood *byRace = unit->getUnitRules() ? rules.getBloodByRace(unit->getUnitRules()->getRace()) : nullptr;
+	if (byRace && byRace->bleeds >= 0) return byRace->bleeds == 1;
 	return FirstPerson::hullLayBack(unit) <= 0.0 && !unit->getArmor()->getBleedImmune(false);
+}
+
+/**
+ * A blood's colour for its clouds and the lens (setting "Obliteration", "Blood on the lens"): its middle colour, brighter
+ * (BloodSplashBrighter), the palette's nearest: a cloud of a dark blood read grey against the sky. Never past the brightest
+ * channel's full, where the others would go on and the hue turn: an orange cloud went yellow.
+ * @param blood The blood's shades (see bloodOf), empty for the game's red.
+ * @return The colour.
+ */
+Uint8 FirstPersonView::splashColorOf(const std::vector<Uint8> &blood) const
+{
+	Uint8 splashColor = blood.empty() ? _colors.blood[1] : blood[blood.size() / 2];
+	if (const SDL_Color *palette = getPalette(); palette && !_nearestRgb.empty())
+	{
+		const SDL_Color &from = palette[splashColor];
+		const int top = std::max({ 1, (int)from.r, (int)from.g, (int)from.b });
+		const double brighter = std::min(255.0 / top, std::max(BloodSplashBrighter, BloodSplashLeastTop / top));
+		auto fiveBits = [brighter](int channel) { return std::clamp((int)std::lround(channel * brighter * 31.0 / 255.0), 0, 31); };
+		splashColor = _nearestRgb[(fiveBits(from.r) << 10) | (fiveBits(from.g) << 5) | fiveBits(from.b)];
+	}
+	return splashColor;
+}
+
+/**
+ * Setting "Blood on the lens": blood close before the eye spatters the view, more the closer, round where it is on the view,
+ * the bigger drops running down (see drawHurt): a body bursting (setting "Obliteration"), a kill or a shotgun's pellets
+ * close by (see watchUnits). Only blood the eye sees: no wall, floor or ceiling between (a burst in the next room, seen by
+ * another soldier, left blood on this one's view). Not in 3DIso.
+ * @param middle Where the blood is, in voxels.
+ * @param splashColor Its colour (see splashColorOf).
+ * @param share Of the drops a burst there throws, how many (a burst's 1).
+ */
+void FirstPersonView::spatterLens(const float middle[3], Uint8 splashColor, float share)
+{
+	if (_iso || _isoTurned)
+	{
+		return;
+	}
+	const double world[3] = { middle[0], middle[1], middle[2] };
+	const double dx = world[0] - _eye[0], dy = world[1] - _eye[1], dz = world[2] - _eye[2];
+	const double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+	double screenX = 0.0, screenY = 0.0, depth = 0.0;
+	bool seen = true;
+	const int steps = (int)std::ceil(distance);
+	for (int step = 1; step < steps && seen; ++step)
+	{
+		const double along = (double)step / steps;
+		seen = !solidVoxel((int)std::floor(_eye[0] + dx * along), (int)std::floor(_eye[1] + dy * along), (int)std::floor(_eye[2] + dz * along));
+	}
+	if (!seen || distance >= LensBurstReach || !projectToScreen(world, screenX, screenY, depth) || getWidth() <= 0 || getHeight() <= 0)
+	{
+		return;
+	}
+	const float closeness = 1.0f - (float)distance / LensBurstReach;
+	const int drops = std::max(1, (int)std::lround((LensDropsLeast + (LensDropsMost - LensDropsLeast) * closeness) * share));
+	const Uint32 now = SDL_GetTicks();
+	auto bellAround = [&](float spread) { return (_particles.random() + _particles.random() + _particles.random() - 1.5f) * spread; };
+	for (int drop = 0; drop < drops; ++drop)
+	{
+		LensDrop lens;
+		lens.x = std::clamp((float)(screenX / getWidth()) + bellAround(0.35f), 0.02f, 0.98f);
+		lens.y = std::clamp((float)(screenY / getHeight()) + bellAround(0.3f), 0.02f, 0.95f);
+		lens.r = _particles.random(0.008f, 0.04f) * (0.7f + 0.6f * closeness);
+		lens.speed = lens.r > 0.02f ? _particles.random(0.03f, 0.1f) : 0.0f;
+		lens.start = now;
+		lens.life = (Uint32)_particles.random((float)LensDropLifeLeast, (float)LensDropLifeMost);
+		lens.rim = splashColor;
+		lens.inner = bloodShaded(splashColor, 3);
+		_lensDrops.push_back(lens);
+	}
+}
+
+/**
+ * Setting "Blood trails": a hit's blood thrown off the unit (see FirstPerson::bleedHit, where its drops land): a drop for
+ * each, flying from its chest (a body's, from where it lies) to where it lands, falling as the other drops do, with two
+ * smaller ones beside it a little slower or faster and to a side; in its blood's colours. Only one the squad sees, and
+ * none under water (its blood clouds the water there, see bloodInWater) or with particles off.
+ * @param unit The unit hit.
+ * @param landings Where its drops land, in voxels (x, y: the floor's height is the world's).
+ * @param count How many.
+ */
+void FirstPersonView::throwBlood(const BattleUnit *unit, const float landings[][2], int count)
+{
+	typedef FirstPersonParticles Particles;
+	if (!unit || count <= 0 || !_particlesOn || Options::fpsParticles == 0 || bloodInWater() || unit == _cameraUnit
+		|| (!unit->getVisible() && !_save->getDebugMode()))
+	{
+		return;
+	}
+	const Position at = unit->getPosition();
+	const int size = std::max(1, unit->getArmor()->getSize());
+	const Tile *tile = _save->getTile(at);
+	const float floor = at.z * 24.0f - (tile ? tile->getTerrainLevel() : 0);
+	const float chest[3] = { at.x * 16.0f + 8.0f * size, at.y * 16.0f + 8.0f * size,
+		unit->isOut() ? floor + BodySprayHeight : at.z * 24.0f + unit->getFloatHeight() + unit->getHeight() * 0.6f };
+	// (as long as a fall from the chest takes; the way across that long to land where it lands)
+	const float fall = std::sqrt(2.0f * std::max(1.0f, chest[2] - floor) / BloodThrownGravity);
+	const std::vector<Uint8> &blood = bloodOf(unit);
+	for (int k = 0; k < count; ++k)
+	{
+		for (int drop = 0; drop < 3; ++drop)
+		{
+			Particles::Particle particle;
+			std::copy(chest, chest + 3, particle.pos);
+			const float pace = drop == 0 ? 1.0f : _particles.random(0.75f, 1.2f), aside = drop == 0 ? 0.0f : _particles.random(-0.25f, 0.25f);
+			const float across = (landings[k][0] - chest[0]) / fall, along = (landings[k][1] - chest[1]) / fall;
+			particle.vel[0] = (across - along * aside) * pace;
+			particle.vel[1] = (along + across * aside) * pace;
+			particle.vel[2] = _particles.random(0.0f, 6.0f);
+			particle.age = 0.0f; particle.life = fall + _particles.random(0.3f, 0.6f); particle.gravity = BloodThrownGravity; particle.drag = 0.0f;
+			particle.color = blood.empty() ? _colors.blood[drop & 1] : blood[std::min(blood.size() - 1, (size_t)(_particles.random() * blood.size()))];
+			particle.size = (Uint8)(drop == 0 ? _particles.random(3.0f, 4.99f) : _particles.random(2.0f, 3.99f));
+			particle.kind = Particles::CHUNK; particle.group = Particles::EFFECT;
+			_particles.add(particle);
+		}
+	}
 }
 
 /**
@@ -2211,95 +2417,127 @@ bool FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int 
 		return false;
 	}
 	const int size = unit->getArmor()->getSize();
-	const int wanted = ObliterationPieces * size * size;
 	const double unitScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
-	// Where its feet are drawn (it eases between the game's steps, and a body is lifted to its float height: see
-	// drawUnits); a unit not drawn of late, the middle of its tiles.
 	double feet[3];
 	double lift = 0.0;
-	auto glide = _unitGlides.find(unit);
-	if (glide != _unitGlides.end() && SDL_GetTicks() - glide->second.seen < 250)
-	{
-		std::copy(glide->second.pos, glide->second.pos + 3, feet);
-		lift = glide->second.lift;
-	}
-	else
-	{
-		const Position at = unit->getPosition();
-		const Tile *tile = _save->getTile(at);
-		feet[0] = at.x * 16.0 + 8.0 * size;
-		feet[1] = at.y * 16.0 + 8.0 * size;
-		feet[2] = at.z * 24.0 - (tile ? tile->getTerrainLevel() : 0);
-	}
-	feet[2] = (_iso ? feet[2] : standingHeight(feet)) + lift;
 	std::vector<BodyPiece> pieces;
-	pieces.reserve(wanted);
-	const bool voxelBodies = _iso ? (_isoExtras & IsoExtraVoxelUnits) != 0 : Options::fpsVoxelUnits;
-	const VoxelUnitModel *body = voxelBodies && _voxelUnits ? _voxelUnits->lastBody(unit) : nullptr;
-	if (body && !body->right.empty() && body->colours.size() >= body->right.size() * 16)
-	{
-		// Its voxel body as it stood, turned the way it faced (last seen well: see drawUnits), each piece a cube of it at
-		// random (not what it held: that falls as the game drops it), in the cube's colour.
-		auto well = _facingsWell.find(unit);
-		const double angle = (well != _facingsWell.end() ? well->second : unit->getDirection()) * Pi / 4.0, cosine = std::cos(angle), sine = std::sin(angle);
-		const double measure = body->unit * unitScale;
-		const size_t cubes = std::min(body->right.size(), body->addedFrom);
-		for (int piece = 0; piece < wanted && cubes > 0; ++piece)
-		{
-			size_t k = 0;
-			for (int tries = 0; tries < 4; ++tries)
-			{
-				k = std::min(cubes - 1, (size_t)(_particles.random() * cubes));
-				if (body->part.empty() || body->part[k] != VoxelUnitModel::Item) break;
-			}
-			if (!body->part.empty() && body->part[k] == VoxelUnitModel::Item) continue;
-			const Uint8 color = body->colours[k * 16];
-			if (!color) continue;
-			pieces.push_back({ { (float)(feet[0] + (body->right[k] * cosine + body->ahead[k] * sine) * measure),
-				(float)(feet[1] + (body->right[k] * sine - body->ahead[k] * cosine) * measure), (float)(feet[2] + body->up[k] * measure) }, color });
-		}
-	}
-	else
-	{
-		// Its picture on its card, square to the eye across the map (see FirstPerson::mirrorCard): a picture pixel is
-		// SpritePixelX of the card's scale across and the scale up; the art below the feet only for a unit drawn in the
-		// air (on a floor it lies flat there). Each piece a pixel of it at random, a little before or behind the card.
-		FirstPerson::MirrorCard card;
-		if (FirstPerson::mirrorCard(_save, unit, card))
-		{
-			card.anchor[0] = feet[0];
-			card.anchor[1] = feet[1];
-			double towardsX = _steadyEye[0] - card.anchor[0], towardsY = _steadyEye[1] - card.anchor[1];
-			if (std::hypot(towardsX, towardsY) < 1.0)
-			{
-				towardsX = towardsY = 1.0; // (straight above it: from the south-east, as the map shows it)
-			}
-			const double length = std::hypot(towardsX, towardsY);
-			towardsX /= length;
-			towardsY /= length;
-			const int side = ((3 - FirstPerson::unitViewRotation(_steadyEye, card.anchor)) % 8 + 8) % 8;
-			const std::vector<Uint8> &picture = FirstPerson::spriteColorsOf(_save, unit, side);
-			// (not the drawing's dark outline, its darkest shades: it is no part of the body, and its pieces were all black)
-			std::vector<int> drawn;
-			for (int pixel = 0; pixel < (int)picture.size(); ++pixel)
-			{
-				if (picture[pixel] && (picture[pixel] & 15) < OutlineShade && (card.rowsBelow || pixel / SpriteBufferSize < card.anchorY)) drawn.push_back(pixel);
-			}
-			for (int piece = 0; piece < wanted && !drawn.empty(); ++piece)
-			{
-				const int pixel = drawn[std::min(drawn.size() - 1, (size_t)(_particles.random() * drawn.size()))];
-				const double across = (pixel % SpriteBufferSize + _particles.random() - card.anchorX) * SpritePixelX * card.scale;
-				const double depth = _particles.random(-2.5f, 2.5f) * size;
-				pieces.push_back({ { (float)(card.anchor[0] + towardsY * across + towardsX * depth), (float)(card.anchor[1] - towardsX * across + towardsY * depth),
-					(float)(card.anchor[2] + (card.anchorY - pixel / SpriteBufferSize - _particles.random()) * card.scale) }, picture[pixel] });
-			}
-		}
-	}
+	bodyPieces(unit, ObliterationPieces * size * size, pieces, feet, lift);
 	const float middle[3] = { (float)feet[0], (float)feet[1], (float)(feet[2] + 0.5 * unit->getHeight() * unitScale) };
 	_burstLookedThrough = lookedThrough;
-	burstPieces(pieces, middle, away, burn, hot, blast, bleedsWhenBurst(_game->getMod()->getFirstPerson(), unit), size, bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()), (float)(feet[2] - lift));
+	burstPieces(pieces, middle, away, burn, hot, blast, bleedsWhenBurst(_game->getMod()->getFirstPerson(), unit), size, bloodOf(unit), (float)(feet[2] - lift));
 	_burstLookedThrough = false;
 	return true;
+}
+
+/**
+ * Setting "Obliteration" in 3DIso without its 3D effects (the key "3DIso: 3D effects"): no pieces fly there, and the unit
+ * vanished at once as it was hit, its death cry heard after (a player, GitHub issue #300: "with effects off, the unit
+ * instantly vanishes, followed by death scream. Instead it should do OXCE death animation while fading black / red /
+ * green and fading mid scream, just so theres a placeholder when 3d doesn't work"; the owner: as in first person). Now the
+ * game's own death plays on (its turn to the screen and its fall, burning black as the map burns it): from the hit a
+ * growing share of its pixels in its burst's colour over ObliterationTintMs (as its pieces would go, see burstPieces: one
+ * that bleeds its blood's, each pixel keeping its shade; a machine, or a body fire, a laser or plasma charred through,
+ * black), and over its fall the rest of it going, dithered, gone as it lands (see obliterationFading); its death cry,
+ * which starts with the fall, fades out with it (see FirstPersonMode::deathCryPlayed). Then it isn't drawn, as one blown
+ * apart; the game leaves no body.
+ * @param unit The unit.
+ * @param burn How much the hit chars it, 0 to 16 shades (the map's burn, see FirstPersonMode::unitObliterated).
+ * @param hot Fire, a laser or plasma.
+ */
+void FirstPersonView::fadeObliterated(const BattleUnit *unit, int burn, bool hot)
+{
+	_obliterated.insert(unit);
+	const bool flesh = bleedsWhenBurst(_game->getMod()->getFirstPerson(), unit) && !(hot && burn >= 16);
+	Uint8 tint = _colors.tapeBlack;
+	if (flesh)
+	{
+		const std::vector<Uint8> &blood = bloodOf(unit);
+		tint = blood.empty() ? _colors.blood[0] : blood.front();
+	}
+	_obliterationFades[unit] = { SDL_GetTicks(), tint, flesh };
+}
+
+/**
+ * How long a unit blown apart has still to fade (see fadeObliterated), for its death cry to fade with it.
+ * @param unit The unit.
+ * @return Milliseconds (0: over), or -1 if it never faded.
+ */
+int FirstPersonView::obliterationFadeLeft(const BattleUnit *unit) const
+{
+	const auto fade = _obliterationFades.find(unit);
+	if (fade == _obliterationFades.end()) return -1;
+	// (from its fall's start: as noted, or now, as it falls from now on; one not falling yet, from when it will fade anyway)
+	const Uint32 now = SDL_GetTicks();
+	const Uint32 from = fade->second.fallStart ? fade->second.fallStart
+		: unit->getStatus() == STATUS_COLLAPSING ? now : std::max(now, fade->second.start + ObliterationFallWait);
+	const Uint32 end = from + obliterationFallMs(unit);
+	return end > now ? (int)(end - now) : 0;
+}
+
+/**
+ * A unit's fall as the game plays it: its death frames, the game's animation step each (UnitDieBState::think).
+ * @param unit The unit.
+ * @return Milliseconds.
+ */
+Uint32 FirstPersonView::obliterationFallMs(const BattleUnit *unit)
+{
+	return (Uint32)std::max(1, unit->getArmor()->getDeathFrames()) * BattlescapeState::DEFAULT_ANIM_SPEED;
+}
+
+/**
+ * Is a unit blown apart still fading out (see fadeObliterated)? It goes its burst's colour from the hit on, over
+ * ObliterationTintMs; it fades out over its fall, from when it is first seen falling (the game's fall, or the one "Quick
+ * deaths" plays), or ObliterationFallWait after the hit if it hasn't begun by then; once down it isn't drawn (it leaves
+ * no body).
+ * @param unit The unit.
+ * @param now The time (SDL_GetTicks).
+ * @param tinted Set to how far it has gone its burst's colour, 0 to 1.
+ * @param gone Set to how far it has faded out, 0 to 1.
+ * @return True while it fades.
+ */
+bool FirstPersonView::obliterationFading(const BattleUnit *unit, Uint32 now, float &tinted, float &gone)
+{
+	const auto fade = _obliterationFades.find(unit);
+	if (fade == _obliterationFades.end()) return false;
+	ObliterationFade &fading = fade->second;
+	const bool quickFalling = unit->isOut() && FirstPerson::quickFallPhase(unit) >= 0;
+	if (unit->isOut() && !quickFalling) return false;
+	if (!fading.fallStart && (unit->getStatus() == STATUS_COLLAPSING || quickFalling)) fading.fallStart = now;
+	tinted = std::min(1.0f, (float)(now - fading.start) / ObliterationTintMs);
+	const Uint32 from = fading.fallStart ? fading.fallStart : fading.start + ObliterationFallWait;
+	if ((Sint32)(now - from) < 0)
+	{
+		gone = 0.0f;
+		return true;
+	}
+	const Uint32 fallMs = obliterationFallMs(unit);
+	if (now - from >= fallMs) return false;
+	gone = (float)(now - from) / fallMs;
+	return true;
+}
+
+/**
+ * A unit fading out as it goes down (see fadeObliterated): of its picture composed in the sprite buffer, a share of the
+ * pixels (by the dither, so they stay put from frame to frame) turned its fade's colour: its blood's, each keeping its
+ * own shade, or the char's black.
+ * @param unit The unit.
+ * @param tinted The share, 0 to 1 (see obliterationFading).
+ */
+void FirstPersonView::tintFading(const BattleUnit *unit, float tinted)
+{
+	const auto fade = _obliterationFades.find(unit);
+	if (fade == _obliterationFades.end()) return;
+	SDL_Surface *buffer = _spriteBuffer->getSurface();
+	for (int y = 0; y < buffer->h; ++y)
+	{
+		Uint8 *row = (Uint8 *)buffer->pixels + y * buffer->pitch;
+		for (int x = 0; x < buffer->w; ++x)
+		{
+			if (!row[x] || ditherFixed(x, y) >= tinted) continue;
+			const Uint8 color = fade->second.blood ? (Uint8)((fade->second.tint & 0xF0) | (row[x] & 15)) : fade->second.tint;
+			row[x] = color ? color : fade->second.tint; // (never the see-through 0)
+		}
+	}
 }
 
 /**
@@ -2373,7 +2611,193 @@ void FirstPersonView::obliterateBody(const BattleItem *item, const float away[3]
 		_spriteBuffer->clear();
 	}
 	const float middle[3] = { (float)ground[0], (float)ground[1], (float)ground[2] + 3.0f };
-	burstPieces(pieces, middle, away, burn, hot, blast, owner ? bleedsWhenBurst(_game->getMod()->getFirstPerson(), owner) : true, 1, bloodOf(owner ? owner->getArmor() : nullptr, { item->getRules() }), (float)ground[2]);
+	burstPieces(pieces, middle, away, burn, hot, blast, owner ? bleedsWhenBurst(_game->getMod()->getFirstPerson(), owner) : true, 1, bloodOf(owner ? owner->getArmor() : nullptr, { item->getRules() }, owner && owner->getUnitRules() ? owner->getUnitRules()->getRace() : std::string()), (float)ground[2]);
+}
+
+/**
+ * Pieces of a standing unit's body as the view draws it (setting "Obliteration", see obliterateUnit; armour chipped, see
+ * armourChips): the cubes of its voxel body (setting "Voxel units"), turned as it faces, not what it holds; else the pixels
+ * of its picture on its card, turned to the eye as drawn, given a little depth (not the drawing's dark outline). Each where
+ * it is and in its colour, `wanted` of them at random.
+ * @param unit The unit.
+ * @param wanted How many.
+ * @param pieces Given them.
+ * @param feet Set to where its feet are drawn, voxels.
+ * @param lift Set to how much its voxel body is lifted off the floor (see hoverLift).
+ */
+void FirstPersonView::bodyPieces(const BattleUnit *unit, int wanted, std::vector<BodyPiece> &pieces, double feet[3], double &lift)
+{
+	const int size = unit->getArmor()->getSize();
+	const double unitScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
+	// Where its feet are drawn (it eases between the game's steps, and a body is lifted to its float height: see
+	// drawUnits); a unit not drawn of late, the middle of its tiles.
+	lift = 0.0;
+	auto glide = _unitGlides.find(unit);
+	if (glide != _unitGlides.end() && SDL_GetTicks() - glide->second.seen < 250)
+	{
+		std::copy(glide->second.pos, glide->second.pos + 3, feet);
+		lift = glide->second.lift;
+	}
+	else
+	{
+		const Position at = unit->getPosition();
+		const Tile *tile = _save->getTile(at);
+		feet[0] = at.x * 16.0 + 8.0 * size;
+		feet[1] = at.y * 16.0 + 8.0 * size;
+		feet[2] = at.z * 24.0 - (tile ? tile->getTerrainLevel() : 0);
+	}
+	feet[2] = (_iso ? feet[2] : standingHeight(feet)) + lift;
+	pieces.reserve(pieces.size() + wanted);
+	const bool voxelBodies = _iso ? (_isoExtras & IsoExtraVoxelUnits) != 0 : Options::fpsVoxelUnits;
+	const VoxelUnitModel *body = voxelBodies && _voxelUnits ? _voxelUnits->lastBody(unit) : nullptr;
+	if (body && !body->right.empty() && body->colours.size() >= body->right.size() * 16)
+	{
+		// Its voxel body as it stood, turned the way it faced (last seen well: see drawUnits), each piece a cube of it at
+		// random (not what it held: that falls as the game drops it), in the cube's colour.
+		auto well = _facingsWell.find(unit);
+		const double angle = (well != _facingsWell.end() ? well->second : unit->getDirection()) * Pi / 4.0, cosine = std::cos(angle), sine = std::sin(angle);
+		const double measure = body->unit * unitScale;
+		const size_t cubes = std::min(body->right.size(), body->addedFrom);
+		for (int piece = 0; piece < wanted && cubes > 0; ++piece)
+		{
+			size_t k = 0;
+			for (int tries = 0; tries < 4; ++tries)
+			{
+				k = std::min(cubes - 1, (size_t)(_particles.random() * cubes));
+				if (body->part.empty() || body->part[k] != VoxelUnitModel::Item) break;
+			}
+			if (!body->part.empty() && body->part[k] == VoxelUnitModel::Item) continue;
+			const Uint8 color = body->colours[k * 16];
+			if (!color) continue;
+			pieces.push_back({ { (float)(feet[0] + (body->right[k] * cosine + body->ahead[k] * sine) * measure),
+				(float)(feet[1] + (body->right[k] * sine - body->ahead[k] * cosine) * measure), (float)(feet[2] + body->up[k] * measure) }, color });
+		}
+	}
+	else
+	{
+		// Its picture on its card, square to the eye across the map (see FirstPerson::mirrorCard): a picture pixel is
+		// SpritePixelX of the card's scale across and the scale up; the art below the feet only for a unit drawn in the
+		// air (on a floor it lies flat there). Each piece a pixel of it at random, a little before or behind the card.
+		FirstPerson::MirrorCard card;
+		if (FirstPerson::mirrorCard(_save, unit, card))
+		{
+			card.anchor[0] = feet[0];
+			card.anchor[1] = feet[1];
+			double towardsX = _steadyEye[0] - card.anchor[0], towardsY = _steadyEye[1] - card.anchor[1];
+			if (std::hypot(towardsX, towardsY) < 1.0)
+			{
+				towardsX = towardsY = 1.0; // (straight above it: from the south-east, as the map shows it)
+			}
+			const double length = std::hypot(towardsX, towardsY);
+			towardsX /= length;
+			towardsY /= length;
+			const int side = ((3 - FirstPerson::unitViewRotation(_steadyEye, card.anchor)) % 8 + 8) % 8;
+			const std::vector<Uint8> &picture = FirstPerson::spriteColorsOf(_save, unit, side);
+			// (not the drawing's dark outline, its darkest shades: it is no part of the body, and its pieces were all black)
+			std::vector<int> drawn;
+			for (int pixel = 0; pixel < (int)picture.size(); ++pixel)
+			{
+				if (picture[pixel] && (picture[pixel] & 15) < OutlineShade && (card.rowsBelow || pixel / SpriteBufferSize < card.anchorY)) drawn.push_back(pixel);
+			}
+			for (int piece = 0; piece < wanted && !drawn.empty(); ++piece)
+			{
+				const int pixel = drawn[std::min(drawn.size() - 1, (size_t)(_particles.random() * drawn.size()))];
+				const double across = (pixel % SpriteBufferSize + _particles.random() - card.anchorX) * SpritePixelX * card.scale;
+				const double depth = _particles.random(-2.5f, 2.5f) * size;
+				pieces.push_back({ { (float)(card.anchor[0] + towardsY * across + towardsX * depth), (float)(card.anchor[1] - towardsX * across + towardsY * depth),
+					(float)(card.anchor[2] + (card.anchorY - pixel / SpriteBufferSize - _particles.random()) * card.scale) }, picture[pixel] });
+			}
+		}
+	}
+}
+
+/// Armour chipped by a hit (the owner: "much fewer armour chips compared to obliteration :) (just around the shot)"): a chip
+/// flies for every ArmourChipPer points the hit took off (the rest a chip's odds among them; a player, GitHub issue #300:
+/// "every 10 armor damage is 1 voxel chunk flying out, sub 10 rolls odds"), at most ArmourChipsMost; taken from the
+/// ArmourChipSampled pieces of the body nearest where it was struck (see armourChips).
+const int ArmourChipPer = 10, ArmourChipsMost = 3, ArmourChipSampled = 80;
+
+/**
+ * Armour chipped by a hit (see FirstPersonMode::armourChipped): a chip or two of the unit's body (its voxel body's cubes with
+ * "Voxel units", else its picture's pixels: see bodyPieces) nearest where it was struck flies a short way out from there, in
+ * their colours, and falls: a round's from its point of impact; a blast's from the side turned to it. Smaller and far fewer
+ * than a burst's pieces (see ArmourChipPer): a light hit mostly none. Only a unit in sight, standing, not the one looked
+ * through, and not one bursting into its pieces anyway (setting "Obliteration").
+ * @param unit The unit hit.
+ * @param armourLost The armour the hit took off it.
+ * @param relative Where it was struck from its middle, as the game gives it: voxels for a shot or a blow, a way in tiles for a blast.
+ * @param direct A shot's or a blow's (else a blast's).
+ */
+void FirstPersonView::armourChips(const BattleUnit *unit, int armourLost, const Position &relative, bool direct)
+{
+	typedef FirstPersonParticles P;
+	if (!unit || armourLost <= 0 || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit || unit->isOut() || isObliterated(unit)
+		|| (unit->getHealth() <= 0 && unit->getOverKillDamage() > 0) || (!unit->getVisible() && !_save->getDebugMode()))
+	{
+		return;
+	}
+	int count = armourLost / ArmourChipPer;
+	if (_particles.random(0.0f, (float)ArmourChipPer) < (float)(armourLost % ArmourChipPer)) ++count;
+	count = std::min(count, ArmourChipsMost);
+	if (count <= 0 || _particles.room() <= ObliterationRoomKept)
+	{
+		return;
+	}
+	std::vector<BodyPiece> pieces;
+	double feet[3];
+	double lift = 0.0;
+	bodyPieces(unit, ArmourChipSampled, pieces, feet, lift);
+	if (pieces.empty())
+	{
+		return;
+	}
+	// Where it was struck: a round's point of impact (the game's middle of the unit, its float height up, and the way to the
+	// point), up its body; a blast's, its body's middle moved a little towards the blast.
+	const double unitScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0, height = unit->getHeight() * unitScale;
+	const float middle[3] = { (float)feet[0], (float)feet[1], (float)(feet[2] + 0.5 * height) };
+	float struck[3];
+	if (direct)
+	{
+		struck[0] = (float)feet[0] + relative.x;
+		struck[1] = (float)feet[1] + relative.y;
+		struck[2] = (float)std::clamp(feet[2] - lift + unit->getFloatHeight() + relative.z, feet[2], feet[2] + height);
+	}
+	else
+	{
+		const float way[3] = { (float)relative.x, (float)relative.y, (float)relative.z };
+		const float length = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
+		for (int axis = 0; axis < 3; ++axis) struck[axis] = middle[axis] + (length > 0.01f ? way[axis] / length * 6.0f : 0.0f);
+	}
+	// (the pieces nearest it)
+	auto apart = [&](const BodyPiece &piece) {
+		const float dx = piece.pos[0] - struck[0], dy = piece.pos[1] - struck[1], dz = piece.pos[2] - struck[2];
+		return dx * dx + dy * dy + dz * dz;
+	};
+	const size_t taken = std::min(pieces.size(), (size_t)count);
+	std::partial_sort(pieces.begin(), pieces.begin() + taken, pieces.end(), [&](const BodyPiece &a, const BodyPiece &b) { return apart(a) < apart(b); });
+	// (out from the body's middle through where it was struck, flat, and a little up: a short way)
+	float out[3] = { struck[0] - middle[0], struck[1] - middle[1], 0.0f };
+	const float across = std::sqrt(out[0] * out[0] + out[1] * out[1]);
+	if (across > 0.01f) { out[0] /= across; out[1] /= across; }
+	for (size_t index = 0; index < taken; ++index)
+	{
+		const BodyPiece &piece = pieces[index];
+		const float speed = _particles.random(15.0f, 35.0f);
+		P::Particle chip;
+		std::copy(piece.pos, piece.pos + 3, chip.pos);
+		chip.vel[0] = out[0] * speed + _particles.random(-8.0f, 8.0f);
+		chip.vel[1] = out[1] * speed + _particles.random(-8.0f, 8.0f);
+		chip.vel[2] = _particles.random(10.0f, 25.0f);
+		chip.age = 0.0f;
+		chip.life = _particles.random(0.8f, 1.6f);
+		chip.gravity = 190.0f;
+		chip.drag = 0.6f;
+		chip.size = (Uint8)_particles.random(3.0f, 5.99f); // (a burst's are 5 to 12; 8 is about a voxel)
+		chip.kind = P::CHUNK;
+		chip.group = P::EFFECT;
+		chip.color = piece.color;
+		_particles.add(chip);
+	}
 }
 
 /**
@@ -2525,55 +2949,10 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 		// effects.
 		// (its blood's middle colour, as its pool has, brighter (BloodSplashBrighter), the palette's nearest: a cloud of a dark blood read
 		// grey against the sky)
-		Uint8 splashColor = blood.empty() ? _colors.blood[1] : blood[blood.size() / 2];
-		if (const SDL_Color *palette = getPalette(); palette && !_nearestRgb.empty())
-		{
-			const SDL_Color &from = palette[splashColor];
-			// (never past the brightest channel's full, where the others would go on and the hue turn: an orange cloud went yellow)
-			const int top = std::max({ 1, (int)from.r, (int)from.g, (int)from.b });
-			const double brighter = std::min(255.0 / top, std::max(BloodSplashBrighter, BloodSplashLeastTop / top));
-			auto fiveBits = [brighter](int channel) { return std::clamp((int)std::lround(channel * brighter * 31.0 / 255.0), 0, 31); };
-			splashColor = _nearestRgb[(fiveBits(from.r) << 10) | (fiveBits(from.g) << 5) | fiveBits(from.b)];
-		}
-		// Setting "Blood on the lens": a burst close before the eye spatters the view with its blood, more the closer, round where
-		// it is on the view, the bigger drops running down (see drawHurt). Not in 3DIso, nor from the one looked through, whose
-		// camera holds its last picture clear (see FirstPersonMode::deathCam).
-		if (Options::fpsObliterationLens && !_burstLookedThrough && !_iso && !_isoTurned)
-		{
-			const double world[3] = { middle[0], middle[1], middle[2] };
-			const double dx = world[0] - _eye[0], dy = world[1] - _eye[1], dz = world[2] - _eye[2];
-			const double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
-			double screenX = 0.0, screenY = 0.0, depth = 0.0;
-			// (and only one the eye sees: no wall, floor or ceiling between; a burst in the next room, seen by another soldier,
-			// left blood on this one's view)
-			bool seen = true;
-			const int steps = (int)std::ceil(distance);
-			for (int step = 1; step < steps && seen; ++step)
-			{
-				const double share = (double)step / steps;
-				seen = !solidVoxel((int)std::floor(_eye[0] + dx * share), (int)std::floor(_eye[1] + dy * share), (int)std::floor(_eye[2] + dz * share));
-			}
-			if (seen && distance < LensBurstReach && projectToScreen(world, screenX, screenY, depth) && getWidth() > 0 && getHeight() > 0)
-			{
-				const float closeness = 1.0f - (float)distance / LensBurstReach;
-				const int drops = LensDropsLeast + (int)std::lround((LensDropsMost - LensDropsLeast) * closeness);
-				const Uint32 now = SDL_GetTicks();
-				auto bellAround = [&](float spread) { return (_particles.random() + _particles.random() + _particles.random() - 1.5f) * spread; };
-				for (int drop = 0; drop < drops; ++drop)
-				{
-					LensDrop lens;
-					lens.x = std::clamp((float)(screenX / getWidth()) + bellAround(0.35f), 0.02f, 0.98f);
-					lens.y = std::clamp((float)(screenY / getHeight()) + bellAround(0.3f), 0.02f, 0.95f);
-					lens.r = _particles.random(0.008f, 0.04f) * (0.7f + 0.6f * closeness);
-					lens.speed = lens.r > 0.02f ? _particles.random(0.03f, 0.1f) : 0.0f;
-					lens.start = now;
-					lens.life = (Uint32)_particles.random((float)LensDropLifeLeast, (float)LensDropLifeMost);
-					lens.rim = splashColor;
-					lens.inner = bloodShaded(splashColor, 3);
-					_lensDrops.push_back(lens);
-				}
-			}
-		}
+		const Uint8 splashColor = splashColorOf(blood);
+		// Setting "Blood on the lens": a burst close before the eye spatters the view with its blood (see spatterLens). Not from the
+		// one looked through, whose camera holds its last picture clear (see FirstPersonMode::deathCam).
+		if (Options::fpsObliterationLens && !_burstLookedThrough) spatterLens(middle, splashColor, 1.0f);
 		for (int puff = 0; puff < BloodSplashPuffs * tiles; ++puff)
 		{
 			P::Particle cloud;
@@ -2654,6 +3033,7 @@ bool FirstPersonView::hitboxForUnit(const BattleUnit *unit) const
  */
 void FirstPersonView::drawUnits()
 {
+	_smokeSilhouettes.clear();
 	if (_arena.ready) return; // (a developer's arena shows the map's parts alone: see arenaStep)
 	// The sprite drawer, with the diving helmets on under the sea, on the game's own animation
 	// counter (a frame every 100 ms), as the map draws: the 8-frame cycles, and the mods'
@@ -2726,7 +3106,11 @@ void FirstPersonView::drawUnits()
 	for (BattleUnit *unit : *_save->getUnits())
 	{
 		if (WatchedAlone != -1 && unit->getId() != WatchedAlone) continue; // (the developer's camera on one unit: see arenaStep)
-		if (isObliterated(unit)) continue; // (setting "Obliteration": blown apart, see obliterateUnit)
+		// (setting "Obliteration": blown apart, see obliterateUnit; or in 3DIso without its 3D effects, the game's own death
+		// playing on as it fades, see fadeObliterated)
+		float fadeTinted = 0.0f, fadeGone = 0.0f;
+		const bool fading = isObliterated(unit) && obliterationFading(unit, now, fadeTinted, fadeGone);
+		if (isObliterated(unit) && !fading) continue;
 		// Only units still in the fight (not dead or unconscious), not the one looked through,
 		// and in sight (any unit in debug mode). And one down a moment ago with "Quick deaths",
 		// still falling (on its own, see FirstPerson::quickFallPhase): drawn in that fall. And one
@@ -2851,16 +3235,18 @@ void FirstPersonView::drawUnits()
 			noteMarkers(unit, overHead);
 		}
 		// An enemy the squad sees but the soldier looked through doesn't, with smoke on the line to
-		// it: not drawn, only its marker, as for one behind a wall (a player's report, GitHub issue
-		// #98: "if a unit is visible, let me see it, if a unit is invisible, don't let me see it").
-		// Enemies the soldier sees stay clear of the smoke (see _unitVeil).
+		// it: not drawn, as for one behind a wall (a player's report, GitHub issue #98: "if a unit is
+		// visible, let me see it, if a unit is invisible, don't let me see it"), but as a faint white
+		// silhouette through the smoke, over it, as a hit's flash whitens a unit (the owner's ruling,
+		// GitHub issue #300: "Units which are hidden by smoke shouldn't be drawn as invisible, but as a
+		// white silhouette"; the game sees it, so nothing is told that the game doesn't). Its picture,
+		// not its voxel body; see drawSmokeSilhouettes. Enemies the soldier sees stay clear of the
+		// smoke (see _unitVeil).
+		bool smokeHidden = false;
 		if (_cameraUnit && !debug && !fallingDown && unit->getFaction() == FACTION_HOSTILE && !_cameraUnit->hasVisibleUnit(unit))
 		{
 			const double middle[3] = { feet[0], feet[1], feet[2] + unit->getFloatHeight() + unit->getHeight() * 0.5 };
-			if (smokeSightUsedTo(middle) > 0.0f)
-			{
-				continue;
-			}
+			smokeHidden = smokeSightUsedTo(middle) > 0.0f;
 		}
 
 		// The isometric sprites show units as seen from the south-east (direction 3).
@@ -2949,6 +3335,7 @@ void FirstPersonView::drawUnits()
 			unitSprite.setViewRotation(viewRotation);
 			_spriteBuffer->clear(); // (anything the drawer drew there while the body was made: its sprite, if drawn instead, starts clean)
 		}
+		if (smokeHidden || fading) body = nullptr; // (a silhouette, or one fading as it goes down: its picture)
 		if (body)
 		{
 			// The way it faces: the game turns a unit going down to face the screen first (its fall frames face it, see
@@ -3001,7 +3388,7 @@ void FirstPersonView::drawUnits()
 			const size_t stepsBefore = _drawList.size();
 			// (a wreck coming down faces the way the unit did, as it will lie: see drawFloorItems)
 			recordVoxelUnit(*body, walkPhase, facing, direction, level, standing, _iso ? -1e9 : floorUnderside(feet), shade, bodyScale, unit, fall,
-				true, nullptr, nullptr, body->opacity, _iso ? 1e9 : ceilingOver(feet, unit));
+				true, nullptr, nullptr, body->opacity, shownCeilingOver(feet, unit));
 			if (_iso && _drawList.size() > stepsBefore)
 			{
 				// (3DIso: drawn when the map draws its front tile's unit, over what the map drew before it, see drawVoxelUnit)
@@ -3054,7 +3441,7 @@ void FirstPersonView::drawUnits()
 					std::copy(standing, standing + 3, step.sprite.world);
 					step.sprite.depthBias = VoxelOverlayNearer;
 					step.sprite.floorCut = floorUnderside(feet);
-					step.sprite.ceilingCut = ceilingOver(feet, unit);
+					step.sprite.ceilingCut = shownCeilingOver(feet, unit);
 					step.sprite.scale = unitScale;
 					step.sprite.unit = unit;
 					step.sprite.layBack = FirstPerson::hullLayBack(unit);
@@ -3108,6 +3495,7 @@ void FirstPersonView::drawUnits()
 					}
 				}
 			}
+			if (fading) tintFading(unit, fadeTinted); // (its burst's colour coming over it, see fadeObliterated)
 			DrawStep step;
 			step.kind = DrawStep::Sprite;
 			step.sprite.sprite = keepComposedFrame(framesUsed);
@@ -3117,7 +3505,7 @@ void FirstPersonView::drawUnits()
 			step.sprite.world[1] = feet[1];
 			step.sprite.world[2] = _iso ? feet[2] : feet[2] + (standingHeight(feet) - feet[2]) * (1.0 - slantShare); // (3DIso turned: towards the 3D view's away from the map's slant)
 			step.sprite.floorCut = _iso ? -1e9 : floorUnderside(feet); // (its art below its feet stays out of the room below)
-			step.sprite.ceilingCut = _iso ? 1e9 : ceilingOver(feet, unit); // (and its top out of the room above, or off the roof)
+			step.sprite.ceilingCut = shownCeilingOver(feet, unit); // (and its top out of the room above, or off the roof; in 3DIso where the map hides it)
 			step.sprite.shade = shade;
 			step.sprite.scale = unitScale;
 			// The art below its feet (the front half of the floor's diamond: a snake's tail, a long
@@ -3133,7 +3521,9 @@ void FirstPersonView::drawUnits()
 			if (_iso && unitSize == 2) step.sprite.isoParts = &_isoParts[unit];
 			step.sprite.layBack = _iso ? 0.0 : FirstPerson::hullLayBack(unit);
 			step.sprite.leanRoom = _iso || _isoTurned ? NoLeanLimit : cardLeanRoom(step.sprite.world);
-			useSmoothVersion(step.sprite);
+			useSmoothVersion(step.sprite, !fading); // (smooth once, smooth while it's near: see useSmoothVersion; one fading, each frame its own)
+			// (fading out over its fall, dithered, gone as it lands)
+			if (fading) step.sprite.faint = 1.0f - fadeGone * fadeGone * (3.0f - 2.0f * fadeGone);
 			// With realistic hitboxes, a picture drawn smooth (upscaled, up close) is the one the lines of the
 			// soldier looked through meet: noted with the frame it is (see smoothPicture).
 			if (Options::fpsSpriteHitboxes)
@@ -3161,7 +3551,7 @@ void FirstPersonView::drawUnits()
 			// noteTestedPictures); not for one so close that it fades out, dithered (drawSprite: nearer
 			// than 10 voxels), where the holes would be outlined.
 			double screenX, screenY, screenDepth;
-			if (_outlining && !isoView && hitboxForUnit(unit) && !fallingDown && _outlineColors.size() < 0xFFFF
+			if (_outlining && !isoView && !smokeHidden && hitboxForUnit(unit) && !fallingDown && _outlineColors.size() < 0xFFFF
 				&& projectToScreen(step.sprite.world, screenX, screenY, screenDepth) && screenDepth >= 10.0)
 			{
 				_outlineColors.push_back(_colors.hitbox[unit->getFaction() == FACTION_PLAYER ? 0 : unit->getFaction() == FACTION_HOSTILE ? 1 : 2]);
@@ -3170,9 +3560,30 @@ void FirstPersonView::drawUnits()
 				outlined.outline = (Uint16)_outlineColors.size();
 				_outlinedUnits.push_back(outlined);
 			}
-			_drawList.push_back(step);
+			if (smokeHidden)
+			{
+				// (white, as a hit's flash whitens it, in a picture of its own: the smooth one is shared; see drawSmokeSilhouettes)
+				const SDL_Surface *picture = const_cast<Surface*>(step.sprite.sprite)->getSurface();
+				const size_t number = _smokeSilhouettes.size();
+				if (_silhouetteFrames.size() <= number) _silhouetteFrames.emplace_back();
+				std::unique_ptr<Surface> &white = _silhouetteFrames[number];
+				if (!white || white->getWidth() != picture->w || white->getHeight() != picture->h) white.reset(new Surface(picture->w, picture->h));
+				SDL_Surface *whiteSurface = white->getSurface();
+				for (int y = 0; y < picture->h; ++y)
+				{
+					const Uint8 *from = (const Uint8 *)picture->pixels + y * picture->pitch;
+					Uint8 *to = (Uint8 *)whiteSurface->pixels + y * whiteSurface->pitch;
+					for (int x = 0; x < picture->w; ++x) to[x] = from[x] ? _colors.whiteTint[from[x]] : 0;
+				}
+				step.sprite.sprite = white.get();
+				step.sprite.shade = 0;
+				step.sprite.faint = SmokeSilhouetteShare;
+				step.sprite.pose = SpritePose::Standing; // (nothing of it lying on the floor in front)
+				_smokeSilhouettes.push_back(step.sprite);
+			}
+			else _drawList.push_back(step);
 		}
-		if (hitboxOpacity > 0.05f && hitboxForUnit(unit) && (!Options::fpsSpriteHitboxes || (isoView && !bodyOutlined)) && !fallingDown) // (with realistic hitboxes the picture is the hitbox, outlined above; one falling is down)
+		if (hitboxOpacity > 0.05f && hitboxForUnit(unit) && (!Options::fpsSpriteHitboxes || (isoView && !bodyOutlined)) && !fallingDown && !fading) // (with realistic hitboxes the picture is the hitbox, outlined above; one falling is down; one blown apart, fading, has none)
 		{
 			recordHitbox(unit, feet, hitboxOpacity);
 		}
@@ -3530,6 +3941,7 @@ void FirstPersonView::recordHitbox(const BattleUnit *unit, const double feet[3],
 		step.thickness = 1;
 		step.opacity = opacity;
 		step.glows = Options::fpsGlowingOutlines; // (setting "Glowing outlines")
+		step.lineIsoLevel = _iso ? unit->getPosition().z : -1; // (3DIso: under what the map draws on the levels above it, see drawLine3D)
 		_drawList.push_back(step);
 	};
 
@@ -5094,6 +5506,17 @@ void FirstPersonView::setSmokeSight(float sightVoxels, int throughSmoke, int thr
  * off from the middle, and swaying and bobbing gently. A wisp is a small puff of the thinnest smoke that rises,
  * grows and thins out, fading in and away.
  */
+/**
+ * The units the game sees that this view's smoke hides (see drawUnits): their pictures in white, a faint share of their
+ * pixels, over the smoke (drawn after it), behind what's solid in front of them as ever. The owner's ruling, GitHub issue
+ * #300: "faint silhouettes".
+ */
+void FirstPersonView::drawSmokeSilhouettes()
+{
+	for (const SpriteDraw &silhouette : _smokeSilhouettes) drawSprite(silhouette);
+	_smokeSilhouettes.clear();
+}
+
 void FirstPersonView::drawSeeThroughSmoke()
 {
 	SurfaceSet *smokeSprites = _game->getMod()->getSurfaceSet("SMOKE.PCK", false);
@@ -5111,7 +5534,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 	// Everything to draw: a puff of smoke, its anchor in the world (its frames' anchor pixel),
 	// the two frames it is between, how far, how opaque (and the most its light allows, see
 	// smokeOpacityAt), how big and how lit; and a cloud of blood's colour (see bloodSmoke), or 0 for smoke.
-	struct Puff { double depth; double world[3]; int anchorY; const Surface *from, *to; double blend; float opacity, cap; double scale; int shade; Uint8 blood; bool vivid; double floorCut, ceilingCut; };
+	struct Puff { double depth; double world[3]; int anchorY; const Surface *from, *to; double blend; float opacity, cap; double scale; int shade; Uint8 blood; bool vivid; double floorCut, ceilingCut; int level; };
 	std::vector<Puff> puffs;
 	// What of a puff's card stays on its level (a player, GitHub issue #300: "smoke in 2nd floor displays in 3rd floor
 	// (just noclip up there)"). The game's smoke frames reach up to some 30 of their rows over the floor they stand on, a
@@ -5120,14 +5543,14 @@ void FirstPersonView::drawSeeThroughSmoke()
 	// through the ceiling of the room below. Cut as a unit's picture is (see SpriteDraw::ceilingCut, floorCut): at the
 	// floor over the puff's tile where the map has one (a lift's pad too, which has no voxels), and under its own floor
 	// (in 3D only: 3DIso draws the frame's lower rows over its floor's edge, as the map does). In 3DIso the floor above cuts
-	// only where the map draws it: found, and on a level it shows (above the levels' cut the map draws the smoke whole).
+	// only where the map draws it: on a level it shows (above the levels' cut the map draws the smoke whole).
 	const bool isoPicture = _iso || _isoTurned || _flight;
 	auto puffCuts = [&](const double world[3], int level, double &floorCut, double &ceilingCut) {
 		const int tileX = (int)std::floor(world[0] / Position::TileXY), tileY = (int)std::floor(world[1] / Position::TileXY);
 		const Tile *above = _save->getTile(Position(tileX, tileY, level + 1));
 		const double ceiling = (level + 1) * (double)Position::TileZ;
-		const bool covered = above && above->getMapData(O_FLOOR)
-			&& (!isoPicture || (_tileViews[_save->getTileIndex(above->getPosition())].discovered && isoLevelShown(ceiling + 1.0)));
+		// (in 3DIso where its level shows: the map draws a floor not found yet too, in black, over what's below it)
+		const bool covered = above && above->getMapData(O_FLOOR) && (!isoPicture || isoLevelShown(ceiling + 1.0));
 		ceilingCut = covered ? ceiling : NoCeilingCut;
 		const double underside[3] = { world[0], world[1], level * (double)Position::TileZ };
 		floorCut = isoPicture ? NoFloorCut : floorUnderside(underside);
@@ -5149,6 +5572,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 		puff.blood = blood;
 		puff.vivid = vivid;
 		puffCuts(world, level, puff.floorCut, puff.ceilingCut);
+		puff.level = level;
 		if (puff.from) puffs.push_back(puff);
 	};
 
@@ -5273,7 +5697,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 			const int shade = (int)std::lround(std::clamp(lightAt((float)world[0], (float)world[1], (float)world[2]), 0.0f, 15.0f));
 			const BattleUnit *unit = bloodUnit(blood[at + 1]);
 			static const std::vector<Uint8> none;
-			const std::vector<Uint8> &colors = unit ? bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()) : none;
+			const std::vector<Uint8> &colors = unit ? bloodOf(unit) : none;
 			const Uint8 color = colors.empty() ? _colors.blood[1] : colors[colors.size() / 2];
 			addPuff(world, tilePosition.z, 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.5) + variation[2] * 4.0, BloodTrailCloudOpacity * thick, BloodTrailCloudOpacity,
 				BloodTrailCloudScale * (0.6 + 0.4 * thick), shade, color, false);
@@ -5296,7 +5720,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 			const int step = std::min(SmokeBlendSteps - 1, (int)(puff.blend * SmokeBlendSteps));
 			const SoftSmoke &soft = puff.blood ? bloodSmoke(softSmokeBlend(puff.from, puff.to, step, false), puff.blood, puff.vivid) : softSmokeBlend(puff.from, puff.to, step, original);
 			soft.findRuns();
-			_smokeDraws.push_back({ &soft, { puff.world[0], puff.world[1], puff.world[2] }, puff.anchorY, puff.opacity, puff.cap, puff.scale, puff.shade, 0, 0, puff.floorCut, puff.ceilingCut });
+			_smokeDraws.push_back({ &soft, { puff.world[0], puff.world[1], puff.world[2] }, puff.anchorY, puff.opacity, puff.cap, puff.scale, puff.shade, 0, 0, puff.floorCut, puff.ceilingCut, puff.level });
 		}
 	} while (_smokeUpgrades != upgradesBefore);
 	// Only what can show, each puff in the rows it may reach (see cullSmokeDraws); then drawn on
@@ -5451,6 +5875,7 @@ void FirstPersonView::drawSmokeBands()
 			draw.seeThrough = &seeThroughSprite;
 			draw.floorCut = smoke.floorCut; // (on its own level, see drawSeeThroughSmoke)
 			draw.ceilingCut = smoke.ceilingCut;
+			draw.isoLevel = smoke.level; // (3DIso: under the levels above, see drawSprite)
 			drawSprite(draw, band * BandRows, (band + 1) * BandRows);
 		}
 	}

@@ -323,8 +323,12 @@ VoxelUnits::Key VoxelUnits::keyFor(const BattleUnit *unit, bool standing)
 
 /**
  * The body for a unit as it is now, made from its sprites the first time it's seen so (a unit drawn just like one
- * seen before shares its body). A walking unit takes the body it stands in (and the walk's phase), if it was ever
- * seen standing; else there's none yet (it's drawn as its sprite meanwhile). While the body for how a unit is now
+ * seen before shares its body). A walking unit takes the body it stands in (and the walk's phase), made as it stood
+ * (asked for ahead as it knelt: see prepareStanding) and taken here too once the builder has it; until then the body it
+ * was last drawn with walks (a player, GitHub issue #288: "sometimes enemies showing as sprites, before becoming
+ * models": an alien that took up another weapon and walked off had its body asked for as it stood and made while it
+ * walked, and only a unit standing took a body made meanwhile: it walked as its flat picture to the end of its move).
+ * One never drawn as a body walks as its sprite. While the body for how a unit is now
  * is still to be made or being made (it kneels, raises its weapon to aim, takes another in hand for the first time),
  * it keeps the body it was last drawn with: it showed as its flat picture for those frames, a flash at a soldier's
  * first shot (GitHub issue #228). One never drawn as a body is its sprite meanwhile.
@@ -346,9 +350,26 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 	collect();
 	if (unit->getStatus() == STATUS_WALKING || unit->getStatus() == STATUS_FLYING)
 	{
-		auto found = _models.find(keyFor(unit, true));
-		if (found == _models.end() || !found->second) return nullptr;
+		const Key standing = keyFor(unit, true);
+		auto found = _models.find(standing);
+		if (found == _models.end())
+		{
+			auto waiting = _waiting.find(standing);
+			auto made = waiting != _waiting.end() ? _byFrames.find(waiting->second) : _byFrames.end();
+			if (made != _byFrames.end())
+			{
+				found = _models.emplace(standing, made->second).first;
+				_waiting.erase(waiting);
+			}
+		}
 		walkPhase = ((unit->getWalkingPhase() % 8) + 8) % 8;
+		if (found == _models.end())
+		{
+			const VoxelUnitModel *last = lastBody(unit);
+			if (!last) walkPhase = -1;
+			return last;
+		}
+		if (!found->second) { walkPhase = -1; return nullptr; } // (frames that make no body: its sprite)
 		return remember(unit, found->second);
 	}
 	const Key key = keyFor(unit, false);
@@ -865,10 +886,10 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		const Uint8 figure[2] = { 'f', 1 };
 		hashBytes(hash, figure, 2);
 	}
-	// (a tail swept off to a side, by the unit table: only said of a unit hashed in, as above)
-	if (look.tail == 2)
+	// (a tail swept off to a side, or made as a tube, by the unit table: only said of a unit hashed in, as above)
+	if (look.tail == 2 || look.tail == 3)
 	{
-		const Uint8 swept[2] = { 'T', 2 };
+		const Uint8 swept[2] = { 'T', (Uint8)look.tail };
 		hashBytes(hash, swept, 2);
 	}
 	// (beating, by the unit table: only said of a unit hashed in, as above)
@@ -1000,6 +1021,8 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		if (look.feminine == 1) job->traits |= 1048576;
 		// (a tail swept off to a side, by the unit table: see sweptTail in FirstPersonVoxelBodies.cpp)
 		if (look.tail == 2) job->traits |= 2097152;
+		// (a tail in a colour of its own made as a tube apart from the back and the legs, by the unit table: see tubeTail there)
+		if (look.tail == 3) job->traits |= 536870912;
 		// (a turret's barrels on its sides, as rocket racks, by the unit table: see findGun)
 		if (look.gunSides == 1) job->traits |= 4194304;
 		// (a cut-off piece of the legs dropped, as before 1.18, by the unit table: see makeModel in FirstPersonVoxelBodies.cpp)
@@ -1066,22 +1089,52 @@ void VoxelUnits::prepareAiming(BattleUnit *unit, UnitSprite &unitSprite, const S
 		return;
 	}
 	unit->aim(true);
-	const Key key = keyFor(unit, false);
-	if (!_models.count(key) && !_waiting.count(key))
-	{
-		// (as it is drawn now: modelFor remembers the body it gives, and the unit is drawn and hit with the one it stands in)
-		auto lastBody = _lastBodies.find(unit->getId());
-		const std::shared_ptr<VoxelUnitModel> keptBody = lastBody != _lastBodies.end() ? lastBody->second : nullptr;
-		auto lastFacing = _lastFacings.find(unit->getId());
-		const int keptFacing = lastFacing != _lastFacings.end() ? lastFacing->second : -1;
-		int walkPhase;
-		modelFor(unit, unitSprite, inventorySprites, floorSprites, save, palette, builds, walkPhase);
-		if (keptBody) _lastBodies[unit->getId()] = keptBody;
-		else _lastBodies.erase(unit->getId());
-		if (keptFacing >= 0) _lastFacings[unit->getId()] = keptFacing;
-		else _lastFacings.erase(unit->getId());
-	}
+	askAhead(unit, unitSprite, inventorySprites, floorSprites, save, palette, builds);
 	unit->aim(false);
+}
+
+/**
+ * The body a kneeling unit walks in (it stands up first), asked for ahead, as its aiming body is (see prepareAiming): a
+ * walk swings the body the unit stands in (see modelFor), and one that knelt as the bodies were made had none, so its
+ * walk showed it as its flat picture, or as its kneeling body (a player, GitHub issue #288). The unit is stood up for
+ * the time its frames are drawn and kneels again; the body it is drawn and hit with stays.
+ * @param unit The unit.
+ * @param unitSprite, inventorySprites, floorSprites, save, palette, builds As for modelFor.
+ */
+void VoxelUnits::prepareStanding(BattleUnit *unit, UnitSprite &unitSprite, const SurfaceSet *inventorySprites, SurfaceSet *floorSprites,
+	const SavedBattleGame *save, const SDL_Color *palette, int &builds)
+{
+	if (builds <= 0 || unit->getStatus() != STATUS_STANDING || !unit->isKneeled())
+	{
+		return;
+	}
+	unit->kneel(false);
+	askAhead(unit, unitSprite, inventorySprites, floorSprites, save, palette, builds);
+	unit->kneel(true);
+}
+
+/**
+ * Asks for the body of a unit as it is posed for the moment (see prepareAiming, prepareStanding), unless asked for
+ * already: modelFor remembers the body it gives, so the body (and facing) the unit is drawn and hit with are kept.
+ */
+void VoxelUnits::askAhead(BattleUnit *unit, UnitSprite &unitSprite, const SurfaceSet *inventorySprites, SurfaceSet *floorSprites,
+	const SavedBattleGame *save, const SDL_Color *palette, int &builds)
+{
+	const Key key = keyFor(unit, false);
+	if (_models.count(key) || _waiting.count(key))
+	{
+		return;
+	}
+	auto lastBody = _lastBodies.find(unit->getId());
+	const std::shared_ptr<VoxelUnitModel> keptBody = lastBody != _lastBodies.end() ? lastBody->second : nullptr;
+	auto lastFacing = _lastFacings.find(unit->getId());
+	const int keptFacing = lastFacing != _lastFacings.end() ? lastFacing->second : -1;
+	int walkPhase;
+	modelFor(unit, unitSprite, inventorySprites, floorSprites, save, palette, builds, walkPhase);
+	if (keptBody) _lastBodies[unit->getId()] = keptBody;
+	else _lastBodies.erase(unit->getId());
+	if (keptFacing >= 0) _lastFacings[unit->getId()] = keptFacing;
+	else _lastFacings.erase(unit->getId());
 }
 
 /**

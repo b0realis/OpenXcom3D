@@ -58,9 +58,11 @@
 #include "FirstPersonView.h"
 #include "../Battlescape/BattlescapeGame.h"
 #include "../Battlescape/BattlescapeState.h"
+#include "../Battlescape/Camera.h"
 #include "../Battlescape/Map.h"
 #include "../Battlescape/Pathfinding.h"
 #include "../Battlescape/TileEngine.h"
+#include "../Battlescape/UnitFallBState.h"
 #include "../Battlescape/UnitTurnBState.h"
 #include "../Battlescape/UnitWalkBState.h"
 #include "../Engine/Game.h"
@@ -76,6 +78,7 @@
 #include "../Savegame/SavedBattleGame.h"
 #include "../Savegame/Tile.h"
 #include "FirstPersonModeShared.h"
+#include "FirstPersonApi.h"
 
 namespace OpenXcom
 {
@@ -639,7 +642,7 @@ bool FirstPersonMode::commitStep(BattleUnit *unit, int stepX, int stepY)
 		pathfinding->abortPath();
 		return false;
 	}
-	_fallFromZ = stepsOffLedge ? from.z : -1; // The level the fall starts from, for the damage on landing.
+	_fallFromZ = stepsOffLedge ? from.z : -1; // The level the fall starts from (the game's fall is started for it, see updateCamera).
 	_unsafeDirection = -1; // (an unsafe landing's go-ahead is used, or no longer needed)
 	_unsafeConfirmed = false;
 
@@ -2348,20 +2351,28 @@ int FirstPersonMode::liftArrowAt(double x, double y) const
 	return isOver(_liftUp) ? 1 : isOver(_liftDown) ? -1 : 0;
 }
 
+/// A fall of this many levels or more kills past the game's overkill (the owner, GitHub issue #300: "multi story fall 4
+/// stories + ends in obliteration"; a player: "Falling that many stories is definitely a closed casket").
+const int FallKillsLevels = 4;
+
 /**
- * The landing after a fall of one or more levels (a step off a ledge, setting "Falling"): the
- * view jolts, a footfall sounds, and the fall hurts by its height. One level does 2 to 6 points
- * of damage, two levels 12 to 20, three 22 to 30, and so on (10 more for each level). It hits a
+ * The landing after a fall of one or more levels (any fall of ours, see watchFalls): the view
+ * jolts (the soldier looked through in 3D), a footfall sounds, and the fall hurts by its height. One level does 2 to 6 points
+ * of damage, two levels 12 to 20, three 22 to 30 (10 more for each level). It hits a
  * leg from below: the armor counts for half and isn't worn down, half the power also stuns, and
  * from two levels up the leg may be wounded. Then the game checks for casualties, as after any
- * hit (the fall can kill or knock out).
+ * hit (the fall can kill or knock out). With "Damage numbers", the damage rises over the soldier as a hit's does; under
+ * FallKillsLevels a fall never bursts a body (setting "Obliteration": the owner, GitHub issue #300, "Number only").
+ * From FallKillsLevels up it kills, as a hit past the game's overkill does (the armour doesn't count, its resistance to
+ * the blow does): no body is left, and with "Obliteration" it bursts from below, its pieces flying straight up (see
+ * unitObliterated). Doom IDDQD still keeps the soldier whole.
  * With the setting "Fall damage" off, only the jolt and the footfall.
  * @param levels How many levels the soldier fell.
  */
 void FirstPersonMode::fallDamage(BattleUnit *unit, int levels)
 {
 	// The landing: a jolt (harder from higher up) and a footfall.
-	_view->addShake(1.5f + levels);
+	if (isActive() && unit == _trackedUnit) _view->addShake(1.5f + levels);
 	playFootsteps(unit, 8.0);
 	if (unit->isOut() || !Options::fpsFallDamage)
 	{
@@ -2369,19 +2380,117 @@ void FirstPersonMode::fallDamage(BattleUnit *unit, int levels)
 	}
 
 	// The fall as a kind of damage, based on the mod's melee damage (so the armor's resistance
-	// to melee applies).
-	RuleDamageType fall = *_game->getMod()->getDamageType(DT_MELEE);
+	// to melee applies). Kept past this call: a death it causes is played later by UnitDieBState,
+	// which keeps a pointer to it (a copy on the stack is gone by then).
+	static RuleDamageType fall;
+	fall = *_game->getMod()->getDamageType(DT_MELEE);
 	fall.RandomType = DRT_FLAT;     // The power below, as it is (no random spread).
 	fall.IgnoreDirection = true;    // The side and body part given below count as they are.
 	fall.ArmorEffectiveness = 0.5f;
 	fall.ToArmor = 0.0f;
 	fall.ToWound = levels >= 2 ? 0.5f : 0.0f;
 	fall.ToStun = 0.5f;
+	const bool kills = levels >= FallKillsLevels;
+	if (kills)
+	{
+		fall.IgnoreOverKill = false;
+		fall.ArmorEffectiveness = 0.0f;
+		fall.ToWound = 0.0f;
+	}
 
-	// How hard it hits, then the hit itself: from below (the under armor), on a random leg.
-	const int power = levels == 1 ? RNG::generate(2, 6) : levels * 10 - 8 + RNG::generate(0, 8);
+	// How hard it hits, then the hit itself: from below (the under armor), on a random leg. A fall that kills takes the
+	// health below minus the overkill share of the full health (BattleUnit::getOverKillDamage), through the armour's
+	// resistance to the blow.
+	int power = levels == 1 ? RNG::generate(2, 6) : levels * 10 - 8 + RNG::generate(0, 8);
+	const float toHealth = unit->getArmor()->getDamageModifier(fall.ResistType) * fall.ToHealth;
+	if (kills && toHealth > 0.0f)
+	{
+		const int past = unit->getHealth() + (int)std::ceil(unit->getBaseStats()->health * FirstPerson::overKillShare(unit->getArmor()->getOverKill())) + 1;
+		power = std::max(power, (int)std::ceil(past / toHealth) + 1);
+	}
+	const int healthBefore = unit->getHealth(), stunBefore = unit->getStunlevel(), shieldBefore = FirstPerson::shieldPoints(_state, unit);
+	FirstPerson::noteHealthDamage(0);
 	unit->damage(Position(0, 0, 0), power, &fall, _save, BattleActionAttack{}, SIDE_UNDER, RNG::generate(0, 1) ? BODYPART_LEFTLEG : BODYPART_RIGHTLEG);
+	unitDamaged(_state, unit, healthBefore - unit->getHealth(), 0, unit->getStunlevel() - stunBefore, shieldBefore - FirstPerson::shieldPoints(_state, unit), FirstPerson::lastHealthDamage());
+	_state->updateSoldierInfo(false); // (the map's panel too: a fall seen on the map or in 3DIso showed the health from before it)
+	if (kills && unit->getHealth() <= 0 && unit->getOverKillDamage() > 0)
+	{
+		unitObliterated(_state, unit, Position(0, 0, 0), &fall); // (from below: as TileEngine::hitUnit has a hit past overkill)
+	}
 	_state->_battleGame->checkForCasualties(&fall, BattleActionAttack{}, false, false);
+}
+
+/**
+ * Every fall of ours, in either view (a player, GitHub issue #300: a fall from a tower "kills them VERY dead in first person,
+ * but in iso, it lags out, and they just reach the ground without harm"; the owner: "In 3DIso should behave like first
+ * person"). Only a step off a ledge in 3D was hurt (and the drop of setting "Fall when flight stops"); the game's own falls
+ * weren't: a walk on the map or in 3DIso that goes off a ledge, a floor blown away, IDCLIP switched off over the void. A
+ * unit of the player's side in the air (nothing under it to stand on, not on a ladder; not flying, unless it's the flyer
+ * dropping with its flight off; not floating by IDCLIP) is falling, from the level it is first seen in the air at. Once
+ * the game is done (nothing busy) and it stands again, it is hurt by the levels fallen (see fallDamage). On the map and in
+ * 3DIso the game's camera goes down with it a level at a time, centred on it (the player: "probably should ALSO follow him
+ * on the way down"; the game's camera kept the level it was on, and the faller dropped out of the picture for the whole
+ * fall); in 3D the view drops with the soldier looked through (see isFalling).
+ */
+void FirstPersonMode::watchFalls()
+{
+	const bool busy = _state->_battleGame->isBusy();
+	for (BattleUnit *unit : *_save->getUnits())
+	{
+		const auto known = _falls.find(unit);
+		const Tile *tile = unit->getTile();
+		if (unit->isOut() || !tile || noclipFloats(_state, unit))
+		{
+			if (known != _falls.end()) _falls.erase(known); // (one floating by IDCLIP, or moved through floors by it, falls no more)
+			continue;
+		}
+		const Position at = unit->getPosition();
+		const Tile *below = _save->getBelowTile(tile);
+		const bool inAir = unit->getFaction() == FACTION_PLAYER && at.z > 0 && unit->haveNoFloorBelow()
+			&& (unit->getMovementType() != MT_FLY || unit == _dropUnit) && !(below && below->hasLadder());
+		if (inAir)
+		{
+			if (known != _falls.end() && known->second.at == at.z) continue;
+			if (known == _falls.end()) _falls[unit] = { at.z, at.z };
+			else known->second.at = at.z;
+			if (!isActive()) _state->_map->getCamera()->centerOnPosition(at);
+			continue;
+		}
+		if (known == _falls.end() || busy)
+		{
+			continue; // (not falling; or not done yet: the game may still be bringing it down)
+		}
+		const int levels = known->second.from - at.z;
+		_falls.erase(known);
+		if (levels > 0) fallDamage(unit, levels);
+	}
+}
+
+/**
+ * Setting "Fall when flight stops" (the owner, GitHub issue #300: a player's soldier, flying, came down from a high floor
+ * unhurt): a flyer in the air with its flight switched off (the flight key, a float off a ramp's edge, any other way up
+ * there) falls, as a step off a ledge does, instead of coming down a level at a time: the game's own fall takes it down
+ * (UnitFallBState, which lets a flyer fall only while this is the one; see fallsWithFlightOff), the view drops with it as
+ * by gravity (see isFalling), and on landing it is hurt by the levels fallen (see watchFalls and fallDamage; with "Fall
+ * damage" on). The fall costs no time units, as a step's fall doesn't.
+ * @param unit The soldier.
+ */
+void FirstPersonMode::startDrop(BattleUnit *unit)
+{
+	_landing = false;
+	_landingUnit = nullptr;
+	_dropUnit = unit;
+	_save->addFallingUnit(unit);
+	_state->_battleGame->statePushFront(new UnitFallBState(_state->_battleGame));
+}
+
+/**
+ * Setting "Fall when flight stops": is this the flyer falling, its flight switched off in the air (see startDrop)?
+ */
+bool FirstPersonMode::fallsWithFlightOff(BattlescapeState *state, const BattleUnit *unit)
+{
+	const FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
+	return mode && unit && mode->_dropUnit == unit;
 }
 
 /**
@@ -2584,6 +2693,13 @@ void FirstPersonMode::moveUpDown(BattleUnit *unit, int direction, Action *action
  */
 void FirstPersonMode::updateFlight(BattleUnit *unit)
 {
+	// Setting "Fall when flight stops": a fall is over once the game has the faller down (see startDrop); it hurts by the
+	// levels fallen, as every fall does (see watchFalls).
+	if (_dropUnit && !_state->_battleGame->isBusy() && !isFalling(_dropUnit))
+	{
+		_dropUnit = nullptr;
+	}
+
 	// A flyer up in the air whose flight was never switched (taken up by the map's own up button
 	// or path, or from a save made before the switch was kept) has it switched on, as if by B: so
 	// touching down keeps flight on, and only Page Down on the ground (or B) switches it off (a
@@ -2621,7 +2737,7 @@ void FirstPersonMode::updateFlight(BattleUnit *unit)
 	// In the air with flight switched off all the same, and not coming down (nor held up): land.
 	// Flight switched off in the air and floating off a ledge start the landing themselves; this
 	// catches any other way up there, so a soldier is never left hanging where no key works.
-	if (unit && !_landing && unit != _landingUnit && !_landAfterStep && !_stepPending && canFly(unit) && !flightOn(unit) && unit->isFloating())
+	if (unit && !_landing && unit != _landingUnit && !_landAfterStep && !_stepPending && unit != _dropUnit && canFly(unit) && !flightOn(unit) && unit->isFloating())
 	{
 		_landing = true;
 		_landingUnit = unit;
@@ -2637,6 +2753,12 @@ void FirstPersonMode::updateFlight(BattleUnit *unit)
 	// Landing: whenever the game is idle and the soldier stands (hovers) ready, one more level down.
 	if (_landing && canAct() && unit->getStatus() == STATUS_STANDING && !_state->_battleGame->isBusy())
 	{
+		// (setting "Fall when flight stops": no landing, the soldier falls)
+		if (Options::fpsFallWhenFlightStops)
+		{
+			startDrop(unit);
+			return;
+		}
 		Pathfinding *pathfinding = _save->getPathfinding();
 		const int downCost = pathfinding->getTUCost(unit->getPosition(), Pathfinding::DIR_DOWN, unit, nullptr, BAM_NORMAL).cost.time;
 		if (!pathfinding->validateUpDown(unit, unit->getPosition(), Pathfinding::DIR_DOWN))

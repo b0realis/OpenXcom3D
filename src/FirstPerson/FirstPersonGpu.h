@@ -65,6 +65,7 @@ public:
 		int lo[3], size[3], sum[2];
 		bool symmetric[2];
 		bool ownCraft = false; // one of our own crafts (sent as symmetric 2: see sendMirrors)
+		Uint8 hull = 0;        // ...its hull colour, along an axis it doesn't mirror (sent as 3 | hull << 8, its rows the far skin's)
 		const int *start[2];
 		const Sint16 *pos[2], *outer[2];
 		size_t startCount[2], posCount[2], outerCount[2];
@@ -284,6 +285,9 @@ public:
 		float flameGlow = 0.0f;        // a burning soldier's flames light the lower part of the view this strongly (0: none)
 		const Uint8 *flameTint = nullptr; // ... each colour in that light (256)
 		Uint32 *pixels = nullptr;      // where the frame goes, a 0xFFRRGGBB number a pixel, rows from the top; null: it stays on the card (see presentedTexture)
+		static constexpr int Warps = 3; // setting "Water warble": at most this many patches of stirred water bend the picture (FirstPersonView::WaterPatches)
+		int warps = 0;                 // ... this frame's (0: none); each one's middle (pixels) and one over its half width and height, and its bend
+		float warpPlace[Warps][4] = {}, warpWave[Warps][4] = {}; // ... (pixels), waves' number (radians a pixel) and two phases (see FirstPersonView::waterWarble)
 	};
 	/// An eye's picture finished on the card and left there, for a headset's display on a context that shares the
 	/// renderer's textures (VR on the Meta Quest; see FirstPersonView::presentEyesOnCard): the last drawEffects' picture

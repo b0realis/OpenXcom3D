@@ -1646,7 +1646,7 @@ void FirstPersonMode::updateSoldierCard()
 	for (const auto &part : _cardParts)
 	{
 		part.surface->setX(cardX + part.dx);
-		part.surface->setY(CardY + part.dy);
+		part.surface->setY(cardY() + part.dy);
 	}
 	// Redraw the card's frame and background only when its height changes (taller with the
 	// camera view). The colours come from the mod's "firstPerson" interface, element "panel",
@@ -1816,7 +1816,16 @@ void FirstPersonMode::aimHelmetCamera(FirstPersonView *camera, BattleUnit *unit,
 	camera->setSmokeSight(_save->getTileEngine()->getMaxViewDistance() * 16.0f, Options::fpsCameraEyes ? unit->getVisibilityThroughSmoke() : 0,
 		Options::fpsCameraEyes ? unit->getVisibilityThroughFire() : 0);
 	camera->setControlHaze(controlHaze(unit, SDL_GetTicks())); // (a unit under our mind control: purple edges)
-	camera->invalidate();
+	// A new picture at most every CameraCardEveryMs (about thirty a second, every other frame at sixty): a card's own frame
+	// costs as much as a big view's fixed part (its world sent to the card, its picture back), the map camera's and the
+	// soldier's cards in 3DIso near 3 ms of a frame at any size (GitHub issue #288, a frame at 2560x1440 timed part by part).
+	const Uint32 now = SDL_GetTicks();
+	Uint32 &asked = _cameraAsked[camera];
+	if (now - asked >= CameraCardEveryMs)
+	{
+		asked = now;
+		camera->invalidate();
+	}
 }
 
 /**
@@ -1930,18 +1939,18 @@ void FirstPersonMode::updateSoldierCam(BattleUnit *unit, int frameX)
 	}
 
 	_soldierCamFrame->setX(frameX);
-	_soldierCamFrame->setY(CardY);
+	_soldierCamFrame->setY(cardY());
 	_soldierCam->setX(frameX + 4);
-	_soldierCam->setY(CardY + 16);
+	_soldierCam->setY(cardY() + 16);
 	_soldierCamDot->setX(frameX + 5);
-	_soldierCamDot->setY(CardY + 5);
+	_soldierCamDot->setY(cardY() + 5);
 	// The soldier's rank before the title (after the red dot), the title after it.
 	const bool camRank = drawRankIcon(_soldierCamRank, unit);
 	_soldierCamRank->setVisible(camRank);
 	_soldierCamRank->setX(frameX + 13);
-	_soldierCamRank->setY(CardY + 4 - RankIconRise);
+	_soldierCamRank->setY(cardY() + 4 - RankIconRise);
 	_txtSoldierCam->setX(frameX + 13 + (camRank ? RankIconW + RankIconGap : 0));
-	_txtSoldierCam->setY(CardY + 4);
+	_txtSoldierCam->setY(cardY() + 4);
 	const std::string title = _state->tr("STR_FPS_SOLDIER_CAM").arg(unit->getName(_game->getLanguage(), false));
 	if (_txtSoldierCam->getText() != title)
 	{
@@ -2069,19 +2078,19 @@ void FirstPersonMode::updateMapCamera()
 	// Its place: at the left under the top bar, or right of the touch buttons (screen pixels).
 	const int frameX = _state->_btnCtrl->getVisible() ? (int)std::ceil(toCanvasX(MapCameraTouchClear)) : 1;
 	_mapCameraFrame->setX(frameX);
-	_mapCameraFrame->setY(CardY);
+	_mapCameraFrame->setY(cardY());
 	_mapCamera->setX(frameX + MapCameraBorder);
-	_mapCamera->setY(CardY + MapCameraBorder + MapCameraTitleH);
+	_mapCamera->setY(cardY() + MapCameraBorder + MapCameraTitleH);
 	_mapCameraDot->setX(frameX + 4);
-	_mapCameraDot->setY(CardY + 4);
+	_mapCameraDot->setY(cardY() + 4);
 	_txtMapCamera->setX(frameX + 12);
-	_txtMapCamera->setY(CardY + 2);
+	_txtMapCamera->setY(cardY() + 2);
 
 	// The soldier cam opened from it closes when the map camera goes, when a squad button's
 	// soldier cam shows (see updateSoldierCard, just before), or when the cursor leaves it.
 	const bool squadSoldierCam = _soldierCamFrame->getVisible();
 	const bool cursorOnSoldierCam = _cursorX >= frameX && _cursorX < frameX + _soldierCamFrame->getWidth()
-		&& _cursorY >= CardY && _cursorY < CardY + _soldierCamFrame->getHeight();
+		&& _cursorY >= cardY() && _cursorY < cardY() + _soldierCamFrame->getHeight();
 	if (!show || squadSoldierCam || !cursorOnSoldierCam)
 	{
 		_mapSoldierCamOpen = false;
@@ -2161,7 +2170,7 @@ bool FirstPersonMode::onMapCamera(int canvasX, int canvasY) const
  */
 void FirstPersonMode::placeGameLine()
 {
-	int x = _gameLineX, y = toScreenY(BarY + BarH + GameLineGap);
+	int x = _gameLineX, y = toScreenY(BarY + _bendInset[1] + BarH + GameLineGap);
 	if (_mapCameraFrame->getVisible())
 	{
 		x = toScreenX(_mapCameraFrame->getX());
@@ -2382,14 +2391,14 @@ void FirstPersonMode::layoutTopBar()
 	TextButton *suitButtons[5] = { _btnFly, _btnLight, _btnNight, _btnSpecial, _btnTurret };
 	// Previous's leftmost place: after INV, wherever INV stands (in HUD's place on the map, see
 	// updateTopBar).
-	const int squadX = SquadX - (InventoryButtonX - (_isoArtButtonShown ? InventoryButtonX : _btnInventory->getX())) // (3DIso's ART stands in INV's 3D place)
+	const int squadX = SquadX - (InventoryButtonX - (_isoArtButtonShown ? InventoryButtonX + _bendInset[0] : _btnInventory->getX())) // (3DIso's ART stands in INV's 3D place)
 		+ (_isoFreeButtonShown ? ToolButtonW + 1 : 0) // (and FREE after it)
 		+ (_isoTurnButtonsShown ? 2 * (IsoTurnButtonW + 1) : 0); // (and the two quarter turns)
 	const int squadLeft = squadX + PrevNextW + 1;
 	int freeRight = 0;
 	for (int pass = 0; pass < 2; ++pass)
 	{
-		freeRight = canvasWidth() - 1 - EndTurnW - 2;
+		freeRight = canvasWidth() - 1 - EndTurnW - 2 - _bendInset[0];
 		for (int suitIndex = 0; suitIndex < 5; ++suitIndex)
 		{
 			if (!suitButtons[suitIndex]->getVisible()) continue;
@@ -2570,8 +2579,14 @@ void FirstPersonMode::drawSquadIcon(Surface *icon, SquadState state)
  * and the view button saying where a click takes you (Iso or 3D).
  * @param selected The selected unit, or null.
  */
+int FirstPersonMode::cardY() const
+{
+	return CardY + _bendInset[1];
+}
+
 void FirstPersonMode::updateTopBar(BattleUnit *selected)
 {
+	applyBendInset();
 	refreshSquad();
 	// The window of squad buttons follows the selected soldier: when another soldier is
 	// selected, scroll just far enough to bring their button into the window.
@@ -2609,7 +2624,7 @@ void FirstPersonMode::updateTopBar(BattleUnit *selected)
 	// takes its place, no gap left, and the bar is laid out again). The view button
 	// names the view a click switches to.
 	const bool active = isActive();
-	const int inventoryX = active ? InventoryButtonX : HudButtonX;
+	const int inventoryX = (active ? InventoryButtonX : HudButtonX) + _bendInset[0];
 	// (3DIso research: ART after INV on the map while 3DIso shows, see updateIsoView)
 	const bool artShown = !active && iso3DOn() && _isoView->getVisible();
 	_btnIsoArt->setVisible(artShown);
@@ -2968,6 +2983,8 @@ bool FirstPersonMode::clearLineOfFire(BattleUnit *viewer, BattleUnit *enemy) con
 void FirstPersonMode::unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt)
 {
 	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
+	// (setting "Blood on the lens": every hit that hurts counted for its frame, a shotgun's pellets each; see watchUnits)
+	if (mode && mode->_view && unit && healthLost > 0) mode->_view->noteHit(unit);
 	if (!mode || !Options::fpsDamageNumbers || !unit)
 	{
 		return;

@@ -643,13 +643,8 @@ void FirstPersonMode::updateCamera(BattleUnit *unit, bool canMove, double elapse
 				_trackedTile = unitTile;
 				return updateCamera(unit, canMove, elapsedSeconds);
 			}
-			if (_fallFromZ >= 0)
-			{
-				// Landed after stepping off a ledge: fall damage for every level fallen.
-				const int levelsFallen = _fallFromZ - unitTile.z;
-				_fallFromZ = -1;
-				if (levelsFallen > 0) fallDamage(unit, levelsFallen);
-			}
+			// Landed after stepping off a ledge: the fall hurts by the levels fallen, as every fall does (see watchFalls).
+			_fallFromZ = -1;
 			if (_vaulting && (unitTile.x != (int)std::floor(_vaultTo[0] / 16.0) || unitTile.y != (int)std::floor(_vaultTo[1] / 16.0)))
 			{
 				// The vault was cut short (reaction fire, out of energy, ...): the camera goes

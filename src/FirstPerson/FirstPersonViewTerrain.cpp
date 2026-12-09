@@ -438,10 +438,63 @@ static std::vector<char> animatedPixels(const MapData *mapData, int &width, int 
 }
 
 /**
+ * A liquid screen's show on its art (setting "Liquid screens"): the pixels its animation changes (see animatedPixels),
+ * and the still pixels joined to them, side by side, in one of their colour groups that isn't the frame's (a group of
+ * the art's outline, a pixel beside a transparent one or the sprite's edge, is the frame's). A computer's screen plays a
+ * few glyphs blinking on a show that stands still (a player, GitHub issue #300: X-COM's UFO navigation screens, 37 to 46
+ * of their 175 to 188 green pixels change): the show is the whole screen, as the entertainment panels' is (whose
+ * animation changes nearly all of it: they gain a few pixels inside it, of their own colours).
+ * @param mapData The wall's record.
+ * @param width Set to the sprite's width.
+ * @param height Set to its height.
+ * @param firstFrame Set to its first frame's sprite (null without one).
+ * @param movingGroups Set to the colour groups of the changing pixels, in any of the frames, a bit each.
+ * @return A flag per pixel of its first frame's sprite, row by row; empty for art that doesn't animate.
+ */
+static std::vector<char> screenPixels(const MapData *mapData, int &width, int &height, const Surface **firstFrame = nullptr, Uint16 *movingGroups = nullptr)
+{
+	const Surface *first = nullptr;
+	Uint16 moved = 0;
+	std::vector<char> show = animatedPixels(mapData, width, height, &first, &moved);
+	if (firstFrame) *firstFrame = first;
+	if (movingGroups) *movingGroups = moved;
+	if (!first || show.empty())
+	{
+		return show;
+	}
+	auto drawn = [&](int x, int y) { return x >= 0 && y >= 0 && x < width && y < height && first->getPixel(x, y) != 0; };
+	Uint16 outline = 0;
+	for (int y = 0; y < height; ++y)
+		for (int x = 0; x < width; ++x)
+		{
+			const Uint8 color = first->getPixel(x, y);
+			if (color && !(drawn(x + 1, y) && drawn(x - 1, y) && drawn(x, y + 1) && drawn(x, y - 1))) outline |= (Uint16)(1 << (color >> 4));
+		}
+	const Uint16 joining = moved & (Uint16)~outline;
+	std::vector<int> next;
+	for (int pixel = 0; pixel < width * height; ++pixel)
+		if (show[pixel]) next.push_back(pixel);
+	while (!next.empty())
+	{
+		const int pixel = next.back(), x = pixel % width, y = pixel / width;
+		next.pop_back();
+		static const int Sides[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+		for (const auto &side : Sides)
+		{
+			const int sideX = x + side[0], sideY = y + side[1];
+			if (!drawn(sideX, sideY) || show[sideY * width + sideX] || !((joining >> (first->getPixel(sideX, sideY) >> 4)) & 1)) continue;
+			show[sideY * width + sideX] = 1;
+			next.push_back(sideY * width + sideX);
+		}
+	}
+	return show;
+}
+
+/**
  * The colour groups of a liquid screen (setting "Liquid screens", the mod's table `liquidScreens:`): those of the
- * pixels of a wall's art that its animation changes, in any of its frames, less those of its still frame (a group is
- * the frame's when DisplayFrameGroupShare of the pixels no frame changes are in it). The alien entertainment panels:
- * the yellow show's six groups, the blue one's blues and pinks; not the grey pedestal round them.
+ * pixels of its show (see screenPixels) in any of its frames, less those of its frame (a group is the frame's when
+ * DisplayFrameGroupShare of the still pixels outside the show are in it). The alien entertainment panels: the yellow
+ * show's six groups, the blue one's blues and pinks; not the grey pedestal round them. A computer's screen: its green.
  * @param mapData The wall's record.
  * @return The groups, a bit each; 0 for a wall whose art doesn't animate.
  */
@@ -450,7 +503,7 @@ static Uint16 screenGroups(const MapData *mapData)
 	int width = 0, height = 0;
 	const Surface *first = nullptr;
 	Uint16 movingGroups = 0;
-	const std::vector<char> moving = animatedPixels(mapData, width, height, &first, &movingGroups);
+	const std::vector<char> moving = screenPixels(mapData, width, height, &first, &movingGroups);
 	if (!first || moving.empty())
 	{
 		return 0;
@@ -472,7 +525,7 @@ static Uint16 screenGroups(const MapData *mapData)
 
 /**
  * A liquid screen's show on its shown face (setting "Liquid screens"; a player, GitHub issue #272): each voxel of the face
- * whose pixel the animation changes is the show (VoxelModel::screen), whatever its colour group. The blue panels' show has
+ * whose pixel is the show (see screenPixels) is the show (VoxelModel::screen), whatever its colour group. The blue panels' show has
  * pinks and purples their still frame has too, and the groups alone (see screenGroups) left those flat and unmirrored
  * ("blue panels seem to lose reflection on pink / purple pixels"). And the panel's end along the wall: its art has a strip
  * of the frame's purple two pixels wide there, which the map hides under the next panel along the wall; in 3D it stood as a
@@ -485,7 +538,7 @@ static Uint16 screenGroups(const MapData *mapData)
 static void liquidScreenFace(FirstPersonView::VoxelModel &model, const MapData *mapData, int yOffset)
 {
 	int width = 0, height = 0;
-	const std::vector<char> moving = animatedPixels(mapData, width, height);
+	const std::vector<char> moving = screenPixels(mapData, width, height);
 	if (moving.empty())
 	{
 		return;
@@ -2317,13 +2370,33 @@ void FirstPersonView::findMirrors()
 	for (const auto &type : mod->getTerrainList()) collect(mod->getTerrain(type), terrainSets);
 	for (const auto &setName : terrainSets) craftSets.erase(setName); // (BLANKS and the like are everywhere)
 	for (const auto &setName : terrainSets) ownCraftSets.erase(setName);
-	if (craftSets.empty())
+	// The map's columns the battle built from a UFO's own map blocks (the battle's save says which UFO or terrain each block
+	// came from; not a mission site's "UFO", see collectUfoDataSets): there a part of a UFO's set is the UFO's though an
+	// ordinary terrain uses that set too (a tester, GitHub issue #300, the owner's word: Final Mod Pack builds its alien base
+	// from the Battleship's sets, so they were nobody's craft here and the Battleship was never mirrored; as findUfos finds a
+	// UFO). A battle saved without it: by the sets alone, as before.
+	std::vector<char> ufoBlockColumn((size_t)mapSizeX * mapSizeY, 0);
+	bool anyUfoBlock = false;
+	{
+		const auto &blockNames = _save->getFlattenedMapTerrainNames();
+		for (size_t blockX = 0; blockX < blockNames.size(); ++blockX)
+			for (size_t blockY = 0; blockY < blockNames[blockX].size(); ++blockY)
+			{
+				const RuleUfo *blockUfo = blockNames[blockX][blockY].empty() ? nullptr : mod->getUfo(blockNames[blockX][blockY], false);
+				if (!blockUfo || blockUfo->getStats().damageMax <= UfoSiteDamageMax) continue;
+				anyUfoBlock = true;
+				for (int y = (int)blockY * 10; y < std::min(mapSizeY, (int)blockY * 10 + 10); ++y)
+					for (int x = (int)blockX * 10; x < std::min(mapSizeX, (int)blockX * 10 + 10); ++x) ufoBlockColumn[(size_t)y * mapSizeX + x] = 1;
+			}
+	}
+	if (craftSets.empty() && !anyUfoBlock)
 	{
 		return;
 	}
 
 	// Each tile's parts as first drawn (null for none, an empty model or a ghost, which is never
-	// solid); a tile is part of a craft if any of its parts comes from a craft's data set.
+	// solid); a tile is part of a craft if any of its parts comes from a craft's data set (or, on a UFO's own map blocks,
+	// from a UFO's).
 	std::vector<std::array<const VoxelModel*, 4>> tileModels(tileCount);
 	std::vector<char> isCraftTile(tileCount, 0);
 	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
@@ -2334,8 +2407,9 @@ void FirstPersonView::findMirrors()
 			const MapData *mapData = tile->getMapData((TilePart)part);
 			const VoxelModel *model = mapData ? getModel(mapData, -1, false) : nullptr;
 			tileModels[tileIndex][part] = model && !model->empty && !model->ghostly ? model : nullptr;
-			if (tileModels[tileIndex][part] && mapData->getDataset() && craftSets.count(mapData->getDataset()->getName()))
-				isCraftTile[tileIndex] = 1;
+			if (!tileModels[tileIndex][part] || !mapData->getDataset()) continue;
+			const std::string setName = mapData->getDataset()->getName();
+			if (craftSets.count(setName) || (ufoBlockColumn[tileIndex % (mapSizeX * mapSizeY)] && _ufoDataSets.count(setName))) isCraftTile[tileIndex] = 1;
 		}
 	}
 
@@ -2350,6 +2424,23 @@ void FirstPersonView::findMirrors()
 		for (const VoxelModel *model : tileModels[tileIndex])
 		{
 			if (model && model->color[worldZ % 24][worldY % 16][worldX % 16]) return true;
+		}
+		return false;
+	};
+
+	// Is a world voxel a way into a craft: a door's or a curtain's, or an object's one climbs, its ramp or steps (one walks on it
+	// and it lifts the walker: not a post one merely walks past, the Avenger's back corners)? Such a part keeps its own look on
+	// the outside of our own craft along an axis it doesn't mirror (see the hull colour below and mirroredColor).
+	auto wayInAt = [&](const int world[3])
+	{
+		const int tileIndex = ((world[2] / 24) * mapSizeY + world[1] / 16) * mapSizeX + world[0] / 16;
+		for (int part = 0; part < 4; ++part)
+		{
+			const VoxelModel *model = tileModels[tileIndex][part];
+			if (!model || !model->color[world[2] % 24][world[1] % 16][world[0] % 16]) continue;
+			const MapData *mapData = _save->getTile(tileIndex)->getMapData((TilePart)part);
+			return model->wayThrough || (part == O_OBJECT && mapData && mapData->getTUCost(MT_WALK) < Pathfinding::INVALID_MOVE_COST
+				&& mapData->getTerrainLevel() < 0);
 		}
 		return false;
 	};
@@ -2481,7 +2572,12 @@ void FirstPersonView::findMirrors()
 			mirror.start[axis].assign(rowCount + 1, 0);
 			mirror.pos[axis].clear();
 			mirror.outer[axis].assign(rowCount, -1);
-			if (!mirror.symmetric[axis]) continue;
+			mirror.far[axis].clear();
+			// (our own craft that doesn't mirror this way: its skins alone, from the west (north), whose faces the art never
+			// shows, and from the east (south), the side it does: see the hull colour below and mirroredColor)
+			const bool skinsAlone = !mirror.symmetric[axis] && mirror.ownCraft;
+			if (!mirror.symmetric[axis] && !skinsAlone) continue;
+			if (skinsAlone) mirror.far[axis].assign(rowCount, -1);
 			for (int row = 0; row < rowCount; ++row)
 			{
 				mirror.start[axis][row] = (int)mirror.pos[axis].size();
@@ -2495,6 +2591,11 @@ void FirstPersonView::findMirrors()
 					if (!solidAt(worldVoxel[0], worldVoxel[1], worldVoxel[2], craftId)) continue;
 					// The first solid voxel is the craft's outer skin on the west (north).
 					if (mirror.outer[axis][row] < 0) mirror.outer[axis][row] = (Sint16)worldVoxel[axis];
+					if (skinsAlone)
+					{
+						mirror.far[axis][row] = (Sint16)worldVoxel[axis];
+						continue;
+					}
 					// A solid voxel with nothing at all east (south) of it has an open face there.
 					int nextVoxel[3] = { worldVoxel[0], worldVoxel[1], worldVoxel[2] };
 					++nextVoxel[axis];
@@ -2502,9 +2603,83 @@ void FirstPersonView::findMirrors()
 				}
 			}
 			mirror.start[axis][rowCount] = (int)mirror.pos[axis].size();
+			// (a way in on the outside, a door or the ramp, keeps its own look: its skin kept as -2 - its place, see mirroredColor)
+			for (int row = 0; skinsAlone && row < rowCount; ++row)
+			{
+				if (mirror.outer[axis][row] < 0) continue;
+				int worldVoxel[3];
+				worldVoxel[2] = voxelLow[2] + row / acrossSize;
+				worldVoxel[1 - axis] = voxelLow[1 - axis] + row % acrossSize;
+				worldVoxel[axis] = mirror.outer[axis][row];
+				if (wayInAt(worldVoxel)) mirror.outer[axis][row] = (Sint16)(-2 - mirror.outer[axis][row]);
+			}
+		}
+		// Our own craft's hull colour, for its faces the art never shows along an axis it doesn't mirror (a tester, GitHub
+		// issue #300, the Avenger's back: "a lot of pink ... rest should probably be metalic grey like the rest"; the owner:
+		// "outside hull, inside should reflect inside"; see mirroredColor). Of the last voxel of every row from the west and
+		// from the north, its skin on the sides the art shows (not the ways in), the colour group most of them have, and in it
+		// the colour nearest their average (as a plate's underside, see colorHiddenSides).
+		mirror.hull = 0;
+		if (mirror.ownCraft && !(mirror.symmetric[0] && mirror.symmetric[1]))
+		{
+			const SDL_Color *palette = getPalette();
+			int paletteBrightness = 0;
+			for (int index = 0; palette && index < 256; ++index) paletteBrightness += palette[index].r + palette[index].g + palette[index].b;
+			if (!paletteBrightness)
+			{
+				const Palette *modPalette = _game->getMod()->getPalette("PAL_BATTLESCAPE", false);
+				palette = modPalette ? modPalette->getColors() : nullptr;
+			}
+			int counts[256] = {};
+			for (int axis = 0; axis < 2; ++axis)
+			{
+				const int acrossSize = mirror.size[1 - axis];
+				for (int row = 0; row < acrossSize * mirror.size[2]; ++row)
+				{
+					int world[3];
+					world[2] = voxelLow[2] + row / acrossSize;
+					world[1 - axis] = voxelLow[1 - axis] + row % acrossSize;
+					for (int offset = mirror.size[axis] - 1; offset >= 0; --offset)
+					{
+						world[axis] = voxelLow[axis] + offset;
+						if (!solidAt(world[0], world[1], world[2], craftId)) continue;
+						if (wayInAt(world)) break;
+						const int tileIndex = ((world[2] / 24) * mapSizeY + world[1] / 16) * mapSizeX + world[0] / 16;
+						for (const VoxelModel *model : tileModels[tileIndex])
+						{
+							const Uint8 color = model ? model->color[world[2] % 24][world[1] % 16][world[0] % 16] : 0;
+							if (color) { ++counts[color]; break; }
+						}
+						break;
+					}
+				}
+			}
+			int groups[16] = {};
+			for (int color = 1; color < 256; ++color) groups[color >> 4] += counts[color];
+			const int group = (int)(std::max_element(groups, groups + 16) - groups);
+			if (palette && groups[group])
+			{
+				long sum[3] = {};
+				for (int color = std::max(1, group * 16); color < group * 16 + 16; ++color)
+				{
+					sum[0] += (long)palette[color].r * counts[color]; sum[1] += (long)palette[color].g * counts[color]; sum[2] += (long)palette[color].b * counts[color];
+				}
+				long bestDistance = LONG_MAX;
+				for (int color = std::max(1, group * 16); color < group * 16 + 16; ++color)
+				{
+					if (!counts[color]) continue;
+					const long distance = std::abs(palette[color].r * (long)groups[group] - sum[0]) + std::abs(palette[color].g * (long)groups[group] - sum[1])
+						+ std::abs(palette[color].b * (long)groups[group] - sum[2]);
+					if (distance < bestDistance)
+					{
+						bestDistance = distance;
+						mirror.hull = (Uint8)color;
+					}
+				}
+			}
 		}
 		Log(LOG_INFO) << "OpenXcom3D: craft/UFO of " << craftTiles.size() << " tiles, mirrors east-west: " << (mirror.symmetric[0] ? "yes" : "no")
-			<< ", north-south: " << (mirror.symmetric[1] ? "yes" : "no");
+			<< ", north-south: " << (mirror.symmetric[1] ? "yes" : "no") << (mirror.hull ? ", the other way outside its hull, inside its inside" : "");
 	}
 	if (!_mirrors.empty())
 	{
@@ -3080,6 +3255,85 @@ void FirstPersonView::buildPalmCrowns()
 }
 
 /**
+ * Two-sided signs (the owner, of a player's report, GitHub issue #300: Final Mod Pack's "WINO" billboard on its wooden posts
+ * read back to front from behind, "flip them so it reads normally on that side"): walls a map sets in a tile's object place
+ * (a wall's record there: the billboard hangs its two over the posts, see the mod's `overWalls:`), not animated. The face
+ * the art never shows took the row of the face it shows (see colorHiddenSides), so from behind the picture was its mirror
+ * image, the whole sign back to front. Now it reads as from the front: each tile's back shows, the other way round, the
+ * front of the tile as far from the sign's other end, the sign being the run of such walls side by side whose records follow
+ * one another as the map shows them from the left (a west wall's run northwards, seen from the east; a north wall's
+ * eastwards); a sign of one tile its own front. Its walls' voxels, and so shots and sight, as they were: only the colours
+ * of that face. Each view its own, made once a battle after the models (see snapshotTile, which shows them while the sign's
+ * records stand where they were).
+ */
+void FirstPersonView::buildSignBacks()
+{
+	_signBacks.clear();
+	_signBackModels.clear();
+	if (!_save || !_game) return;
+	std::map<const MapData*, int> recordOf;
+	for (MapDataSet *dataSet : *_save->getMapDataSets())
+		for (size_t record = 0; record < dataSet->getSize(); ++record) recordOf.emplace(dataSet->getObject(record), (int)record);
+	const int mapSizeX = _save->getMapSizeX(), mapSizeY = _save->getMapSizeY(), mapSizeZ = _save->getMapSizeZ();
+	// (a wall in a tile's object place, not animated: its record; else null)
+	auto signAt = [&](int x, int y, int z) -> const MapData* {
+		if (x < 0 || y < 0 || x >= mapSizeX || y >= mapSizeY) return nullptr;
+		const MapData *object = _save->getTile(Position(x, y, z))->getMapData(O_OBJECT);
+		if (!object || (object->getObjectType() != O_WESTWALL && object->getObjectType() != O_NORTHWALL) || getFrames(object).animated) return nullptr;
+		return object;
+	};
+	// (the right one's record follows the left one's, of the same kind and data set)
+	auto follows = [&](const MapData *left, const MapData *right) {
+		const auto a = recordOf.find(left), b = recordOf.find(right);
+		return left->getObjectType() == right->getObjectType() && left->getDataset() == right->getDataset() && a != recordOf.end()
+			&& b != recordOf.end() && b->second == a->second + 1;
+	};
+	int made = 0;
+	for (int z = 0; z < mapSizeZ; ++z)
+		for (int y = 0; y < mapSizeY; ++y)
+			for (int x = 0; x < mapSizeX; ++x)
+			{
+				const MapData *first = signAt(x, y, z);
+				if (!first) continue;
+				const bool west = first->getObjectType() == O_WESTWALL;
+				const int stepX = west ? 0 : 1, stepY = west ? -1 : 0; // (from the left to the right, as the map shows it)
+				const MapData *left = signAt(x - stepX, y - stepY, z);
+				if (left && follows(left, first)) continue; // (not the sign's first tile)
+				std::vector<std::pair<int, const MapData*>> sign;
+				for (int atX = x, atY = y; ; atX += stepX, atY += stepY)
+				{
+					const MapData *at = signAt(atX, atY, z);
+					if (!at || (!sign.empty() && !follows(sign.back().second, at))) break;
+					sign.emplace_back((z * mapSizeY + atY) * mapSizeX + atX, at);
+				}
+				const size_t count = sign.size();
+				for (size_t i = 0; i < count; ++i)
+				{
+					const auto &own = sign[i], &partner = sign[count - 1 - i];
+					const VoxelModel *plain = getModel(own.second, getFrames(own.second).sprite[0], false);
+					const VoxelModel *front = getModel(partner.second, getFrames(partner.second).sprite[0], false);
+					if (plain->empty || plain->ghostly || front->empty) continue;
+					VoxelModel &model = _signBackModels.emplace_back(*plain);
+					for (int voxelZ = 0; voxelZ < Position::TileZ; ++voxelZ)
+						for (int along = 0; along < Position::TileXY; ++along)
+						{
+							// (seen from behind, its left end on the left: the front's row the other way round)
+							const Uint8 color = west ? front->east[voxelZ][Position::TileXY - 1 - along] : front->south[voxelZ][Position::TileXY - 1 - along];
+							if (!color) continue;
+							if (west) model.east[voxelZ][along] = color;
+							else model.south[voxelZ][along] = color;
+						}
+					_signBacks[own.first] = { own.second, partner.first, partner.second, plain, &model };
+					++made;
+				}
+			}
+	if (made)
+	{
+		Log(LOG_INFO) << "OpenXcom3D: " << made << " tiles of two-sided signs read the right way round from behind";
+	}
+}
+
+/**
  * A model mirrored along an axis (see buildCraftCopies): its voxels, glass and open faces, its view from above and from the
  * side the art shows; made once per model and axis.
  */
@@ -3419,14 +3673,18 @@ Uint8 FirstPersonView::voxelColorAt(int worldX, int worldY, int worldZ, bool nex
  * @param ownSkin Set if the colour is for the outer skin of one of our own crafts (its face then shows it, whatever the
  *        voxel shows on its other faces: see shadeHit), else cleared; null: not asked.
  * @return The mirrored colour; 0 if the hit is not on a craft, the craft doesn't mirror that
- *         way, or no row nearby has anything to borrow.
+ *         way, or no row nearby has anything to borrow. On our own craft that doesn't mirror that way: outside, its hull's
+ *         colour (see findMirrors), inside the paint straight across; 0 where the face keeps its own (GitHub issue #300).
  */
 Uint8 FirstPersonView::mirroredColor(const Hit &hit, int axis, bool skinOnly, bool nextFrame, bool *ownSkin) const
 {
 	if (ownSkin) *ownSkin = false;
 	// Which craft is the hit tile part of, and does that craft mirror along this axis?
 	const int craftId = _mirrorOfTile.empty() ? -1 : _mirrorOfTile[hit.tile];
-	if (craftId < 0 || !_mirrors[craftId].symmetric[axis])
+	// (our own craft that doesn't mirror this way: its outside its hull, its inside the inside, see below)
+	const bool hullAlone = craftId >= 0 && !_mirrors[craftId].symmetric[axis] && _mirrors[craftId].ownCraft && _mirrors[craftId].hull
+		&& !_mirrors[craftId].far[axis].empty();
+	if (craftId < 0 || (!_mirrors[craftId].symmetric[axis] && !hullAlone))
 	{
 		return 0;
 	}
@@ -3467,6 +3725,71 @@ Uint8 FirstPersonView::mirroredColor(const Hit &hit, int axis, bool skinOnly, bo
 	// Black, to the eye (darker than 14 of 255), in the view's palette.
 	const SDL_Color *palette = getPalette();
 	auto isBlack = [palette](Uint8 color) { return palette && palette[color].r * 299 + palette[color].g * 587 + palette[color].b * 114 < 14000; };
+
+	// Our own craft that doesn't mirror this way (the Avenger's back, the Lightning's west end): no shown side across the
+	// craft to borrow from, and each face took its own row's paint seen from the other side, the cargo bay's lilac on the
+	// outside (a tester, GitHub issue #300). The owner: "outside hull, inside should reflect inside".
+	if (hullAlone)
+	{
+		if (skinOnly || hit.part < 0) return 0;
+		// (a way in on the outside, the ramp: its own look, see findMirrors)
+		if (mirror.outer[axis][upPos * acrossSize + acrossPos] == -2 - worldVoxel[axis]) return 0;
+		const TileView &tileView = _tileViews[hit.tile];
+		const VoxelModel *own = tileView.part[hit.part];
+		if (!own) return 0;
+		// Inside: a face looking into the craft's cabin, the space straight in front of it a floor of the craft under a roof of
+		// the craft (a voxel of a floor of the craft under that very spot and of one over it: a diagonal hull's tile is half
+		// outside, its plates triangles, and the space under a wing has no floor) up to the face it looks at, or for at least
+		// CraftCabinDepth voxels with none met (less is the lip of a plate jutting out past a diagonal wall: the Lightning's
+		// corners); else that space is the outside, or a notch of it between the craft's parts. Inside, it shows the paint of what
+		// it looks at, the face straight across no further than CraftAcrossReach, as a house's wall shows the paint of the room
+		// it looks into (see Wall paint); with nothing there, or a door's or curtain's look, or black, its own paint.
+		const int tilesPerLevel = mapSizeX * mapSizeY;
+		int across[3] = { worldVoxel[0], worldVoxel[1], worldVoxel[2] };
+		int depth = 0;
+		for (; depth < CraftAcrossReach; ++depth)
+		{
+			--across[axis];
+			if (across[axis] < mirror.lo[axis]) break;
+			const int acrossTile = ((across[2] / 24) * mapSizeY + across[1] / 16) * mapSizeX + across[0] / 16;
+			if (_mirrorOfTile[acrossTile] != craftId) break;
+			if (voxelColorAt(across[0], across[1], across[2], nextFrame, -1, false))
+			{
+				const Uint8 color = voxelColorAt(across[0], across[1], across[2], nextFrame, -1, true);
+				if (!color || isBlack(color)) return 0;
+				if (ownSkin) *ownSkin = true;
+				return color;
+			}
+			const VoxelModel *floorUnder = _tileViews[acrossTile].part[O_FLOOR];
+			bool roofed = false;
+			if (floorUnder && !floorUnder->empty && floorUnder->plan[across[1] % 16][across[0] % 16] != 0)
+			{
+				for (int above = acrossTile + tilesPerLevel; above < (int)_tileViews.size() && !roofed; above += tilesPerLevel)
+				{
+					const VoxelModel *roof = _mirrorOfTile[above] == craftId ? _tileViews[above].part[O_FLOOR] : nullptr;
+					roofed = roof && !roof->empty && roof->plan[across[1] % 16][across[0] % 16] != 0;
+				}
+			}
+			if (!roofed) break;
+		}
+		if (depth >= CraftCabinDepth) return 0;
+		// Outside: the hull's colour, but for paint of the hull's own colour group
+		// (its grey detail), a part that shines, and paint from the craft's outside on the other side (a part whose row ends on
+		// the craft's skin there: an engine's glow on its back); the ways in keep theirs (see findMirrors).
+		const int voxelX = hit.voxel[0], voxelY = hit.voxel[1], voxelZ = hit.voxel[2];
+		const bool ownAllRound = own->exposed && (own->exposed[voxelZ][voxelY][voxelX] & 0x15);
+		const Uint8 paint = ownAllRound ? own->color[voxelZ][voxelY][voxelX] : axis == 0 ? own->east[voxelZ][voxelY] : own->south[voxelZ][voxelX];
+		if (!paint || (paint >> 4) == (mirror.hull >> 4) || ((tileView.emissive >> hit.part) & 1)) return 0;
+		if (!ownAllRound)
+		{
+			int end = 15;
+			while (end >= 0 && !(axis == 0 ? own->color[voxelZ][voxelY][end] : own->color[voxelZ][end][voxelX])) --end;
+			const int tileStart = axis == 0 ? (hit.tile % mapSizeX) * 16 : ((hit.tile / mapSizeX) % mapSizeY) * 16;
+			if (end >= 0 && mirror.far[axis][upPos * acrossSize + acrossPos] == tileStart + end) return 0;
+		}
+		if (ownSkin) *ownSkin = true;
+		return mirror.hull;
+	}
 
 	// Look on the hit voxel's own row first, then on the rows beside it (across, then up and
 	// down, then further across): offsets as { across, up }.
@@ -4222,22 +4545,28 @@ void FirstPersonView::findWallPaints()
 		pocketOpen.push_back(openEdges >= walledEdges);
 	}
 	std::vector<Uint8> hangingOver(tileCount, 0);
-	std::map<int, Uint8> outsideColors; // by building: the colour most of its outer walls' faces looking outdoors show, 0 none
-	auto outsideColor = [&](int which)
+	// (the colour most of some walls' shown faces show, the paint they lend; 0 none)
+	auto mostShown = [&](std::initializer_list<const std::vector<int>*> lists)
 	{
-		auto found = outsideColors.find(which);
-		if (found != outsideColors.end()) return found->second;
 		int counts[256] = {};
-		if (const std::vector<int> *list = listOf(outsideOf, which))
-			for (const int wall : *list)
+		for (const std::vector<int> *list : lists)
+			for (size_t at = 0; list && at < list->size(); ++at)
 			{
+				const int wall = (*list)[at];
 				const VoxelModel *model = getModel(walls[wall].data, -1, false);
 				const bool west = walls[wall].part == O_WESTWALL;
 				for (int z = 0; z < Position::TileZ; ++z)
 					for (int along = 0; along < Position::TileXY; ++along) ++counts[west ? model->east[z][along] : model->south[z][along]];
 			}
 		const int most = (int)(std::max_element(counts + 1, counts + 256) - counts);
-		return outsideColors[which] = counts[most] ? (Uint8)most : (Uint8)0;
+		return counts[most] ? (Uint8)most : (Uint8)0;
+	};
+	std::map<int, Uint8> outsideColors; // by building: the colour most of its outer walls' faces looking outdoors show, 0 none
+	auto outsideColor = [&](int which)
+	{
+		auto found = outsideColors.find(which);
+		if (found != outsideColors.end()) return found->second;
+		return outsideColors[which] = mostShown({ listOf(outsideOf, which) });
 	};
 	int hangingCount = 0;
 	for (int index = tilesPerLevel; index < tileCount; ++index)
@@ -4254,12 +4583,44 @@ void FirstPersonView::findWallPaints()
 			_tileMemos[index].restless = true;
 		}
 	}
-	if (hangingCount) _outsideUndersideOf.swap(hangingOver);
-	else _outsideUndersideOf.clear();
+	// And the ceilings: a floor over a room, its underside looking into it, takes the paint of the room it looks into, as a
+	// wall's hidden face does (the owner, GitHub issue #300: "a ceiling takes the paint of the room it looks into"; it showed
+	// its top's colour, the carpet or the tiles of the room above, a roof's tar, a terrace's paving: Final Mod Pack's green
+	// carpet over a plastered room): the colour most of the room's plain walls show into it as the map draws them (its outer walls'
+	// inside and the walls between it and the next rooms, the walls lending its paint above), else most of its building's
+	// outer walls' inside. A craft's and a UFO's rooms keep theirs (their walls lend no paint; a UFO's floors are its own, see
+	// hullUndersideFloor), and so does a room the outdoors reaches into (an open door) and one without a plain wall, and a
+	// room under rock (an alien base, X-COM's base, a hideout: its ceiling the rock over it, its texture shown, see underRock).
+	std::map<int, Uint8> roomColors; // by room: the colour most of its walls show into it, else its building's, 0 none
+	auto roomColor = [&](int room, int house)
+	{
+		auto found = roomColors.find(room);
+		if (found != roomColors.end()) return found->second;
+		Uint8 color = mostShown({ listOf(outerInsideOfRoom, room), listOf(partitionsOfRoom, room) });
+		if (!color) color = mostShown({ listOf(outerInsideOfBuilding, house) });
+		return roomColors[room] = color;
+	};
+	int ceilingCount = 0;
+	for (int index = tilesPerLevel; index < tileCount; ++index)
+	{
+		const int below = index - tilesPerLevel;
+		if (hangingOver[index] || !indoors(below) || !_save->getTile(index)->getMapData(O_FLOOR)) continue;
+		if (!_mirrorOfTile.empty() && (_mirrorOfTile[index] >= 0 || _mirrorOfTile[below] >= 0)) continue;
+		if (_enclosed || below / tilesPerLevel < _surfaceLevel) continue; // (under rock: the rock's texture, see underRock)
+		if (!(hangingOver[index] = roomColor(region[below], building[below]))) continue;
+		++ceilingCount;
+		if (index < (int)_tileMemos.size())
+		{
+			_tileMemos[index].hullFloorOf = nullptr;
+			_tileMemos[index].restless = true;
+		}
+	}
+	if (hangingCount || ceilingCount) _undersidePaintOf.swap(hangingOver);
+	else _undersidePaintOf.clear();
 	Log(LOG_INFO) << "OpenXcom3D: wall paint: " << buildingCount << " buildings, " << outerCount << " outer walls and " << betweenCount
 		<< " walls between rooms take the paint of the side they face, " << displayCount << " displays' backs a plain wall's, " << acrossCount
 		<< " walls across a room from a display its show (" << kept
-		<< " keep theirs; " << pictures.size() << " pictures over walls, " << picturesLent << " lent whole), " << hangingCount << " floors over the outdoors the building's outside underneath, found in " << SDL_GetTicks() - startTick << " ms";
+		<< " keep theirs; " << pictures.size() << " pictures over walls, " << picturesLent << " lent whole), " << hangingCount << " floors over the outdoors the building's outside underneath, " << ceilingCount << " ceilings their room's paint, found in " << SDL_GetTicks() - startTick << " ms";
 }
 
 /**
@@ -6379,7 +6740,7 @@ void FirstPersonView::shareCache(FirstPersonView *owner)
 	_solidMasks.clear();
 	_paintedFloors.clear();
 	_hullUndersides.clear();
-	_outsideUndersideOf.clear();
+	_undersidePaintOf.clear();
 	_anyGlass = false;
 	_wallPaints.clear(); // (found again with the ground, among the new owner's models)
 	_wallPaintOf.clear();
@@ -6818,6 +7179,23 @@ void FirstPersonView::snapshotTile(int index, Tile *tile, bool trackWalls)
 		}
 	}
 
+	// A two-sided sign's back the right way round (see buildSignBacks), while it and the tile whose front it shows stand as
+	// built, as the tile shows them; watched every frame for that.
+	if (!_signBacks.empty())
+	{
+		const auto found = _signBacks.find(index);
+		if (found != _signBacks.end())
+		{
+			restless = true;
+			const SignBack &sign = found->second;
+			const Tile *partnerTile = _save->getTile(sign.partnerTile);
+			if (tileView.part[O_OBJECT] == sign.plain && tile->getMapData(O_OBJECT) == sign.own && partnerTile && partnerTile->getMapData(O_OBJECT) == sign.partner)
+			{
+				tileView.part[O_OBJECT] = sign.model;
+			}
+		}
+	}
+
 	// The floor under a UFO's hull, with the UFO's floor going on inside (see paintedFloor):
 	// looked up only when the tile's parts changed since the last frame.
 	TileMemo &memo = _tileMemos[index];
@@ -6836,9 +7214,9 @@ void FirstPersonView::snapshotTile(int index, Tile *tile, bool trackWalls)
 		}
 	}
 
-	// A UFO's floor hanging over the outside, its underside the craft's hull, and a building's the building's outside (see
-	// hullUndersideFloor): looked up only when the floor changed since the last frame.
-	if (tileView.part[O_FLOOR] && (!_ufos.empty() || !_outsideUndersideOf.empty()))
+	// A UFO's floor hanging over the outside, its underside the craft's hull, a building's the building's outside, and a floor
+	// over a room the room's paint (see hullUndersideFloor): looked up only when the floor changed since the last frame.
+	if (tileView.part[O_FLOOR] && (!_ufos.empty() || !_undersidePaintOf.empty()))
 	{
 		if (memo.hullFloorOf != tileView.part[O_FLOOR])
 		{
@@ -6879,8 +7257,9 @@ void FirstPersonView::snapshotTileLight(int index, Tile *tile)
 	// NightVisionShade, and the map's debug vision: see mapShade), and the fog of war: the floor
 	// and the object are seen with the floor, each wall on its own (a wall is seen from either
 	// side, as on the isometric map).
-	// (a tile in the way of a shot the game refused pulses while OXCE shows the obstacles, as on the map: see Map::obstacleTileShade)
-	tileView.light = (Uint8)mapShade(_map->obstacleTileShade(tile, tile->getShade()));
+	// (a tile in the way of a shot the game refused pulses while OXCE shows the obstacles, as on the map, with the setting "Flash
+	// what's in the way", and in 3DIso, which is the map: see Map::obstacleTileShade)
+	tileView.light = (Uint8)mapShade(Options::fpsObstacleFlash || _iso ? _map->obstacleTileShade(tile, tile->getShade()) : tile->getShade());
 	// A UFO's light (the UFO lights option), once that UFO has been seen (see findUfos).
 	tileView.ufoGlow = _ufoLightsOn && _ufoOfTile[index] && _ufos[_ufoOfTile[index] - 1].seen ? _ufoGlowOfTile[index] : 0;
 	tileView.discovered = debug || tile->isDiscovered(O_FLOOR);
@@ -7096,9 +7475,13 @@ const int PlateTopLayerMost = 3;
  * hull: the colour most of the UFO's floors over the outside show from below (its hull plates, see hullUndersideOf). A
  * lift's pad there is a whole plate, its art on top as the map draws it, the rest of the plate the hull's: no hole to
  * look through. The UFO's floors over its own rooms and over the ground (its lowest level) stay as they are; a tile under
- * it that holds only the UFO's outer walls, standing on the ground's own floor, is outside (see overUfoRoom).
- * Likewise a building's room hanging over the outdoors: its floor's underside is the building's outside (see
- * findWallPaints, _outsideUndersideOf; GitHub issue #300).
+ * it that holds only the UFO's outer walls, standing on the ground's own floor, is outside (see overUfoRoom). But for a
+ * lift's pad at the bottom of its shaft, a lift over it and none under it (see liftAt): the game floats no one down from it,
+ * so over a room of the UFO too it is a whole plate with the hull's underside (a tester, GitHub issue #300, "lifts still
+ * display underside opening where there should be none": the Harvester's two lifts from its middle deck up stand over
+ * rooms of its lowest, which looked up through the pad's see-through ghost into the deck above).
+ * Likewise a building's room hanging over the outdoors: its floor's underside is the building's outside; and a floor over a
+ * room, its ceiling: the room's paint (see findWallPaints, _undersidePaintOf; GitHub issue #300).
  * @param index The tile's index in the map.
  * @param floor The floor the tile shows.
  * @return That floor with the hull's underside, or null for as it is.
@@ -7110,15 +7493,18 @@ const FirstPersonView::VoxelModel *FirstPersonView::hullUndersideFloor(int index
 	if (index >= tilesPerLevel && index < (int)_ufoPhaseOfTile.size() && index < (int)_ufoOfTile.size()
 		&& (_ufoPhaseOfTile[index] & UfoTileBit) && _ufoOfTile[index])
 	{
-		if (overUfoRoom(index) || floor->empty || floor->max[2] > PlateTopLayerMost)
+		const MapData *floorUnder = _save->getTile(index - tilesPerLevel)->getMapData(O_FLOOR);
+		const bool shaftBottom = floor->ghostly && liftAt(index) && !(floorUnder && floorUnder->isGravLift());
+		if ((overUfoRoom(index) && !shaftBottom) || floor->empty || floor->max[2] > PlateTopLayerMost)
 		{
 			return nullptr;
 		}
 		hull = hullUndersideOf(_ufoOfTile[index]);
+		if (!hull && shaftBottom) hull = floor->ceiling; // (a UFO with no floor over the outside to tell its hull: the pad's own)
 	}
-	else if (index >= 0 && index < (int)_outsideUndersideOf.size())
+	else if (index >= 0 && index < (int)_undersidePaintOf.size() && !floor->ghostly)
 	{
-		hull = _outsideUndersideOf[index];
+		hull = _undersidePaintOf[index]; // (a building's: its see-through floors, a lift's pad, stay so)
 	}
 	if (floor->empty || floor->max[2] > PlateTopLayerMost)
 	{

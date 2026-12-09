@@ -1213,7 +1213,7 @@ bool FirstPersonView::isoArtAlong(const float origin[3], const float direction[3
 	const int offsetX = (int)_isoOffset[0], offsetY = (int)_isoOffset[1];
 	// (OXC3D_ISO3D_PROBE "x y": which candidates a pixel of the map met, in the log; read once, safely on every thread)
 	static const std::pair<int, int> probe = [] { int x = -1, y = -1; if (const char *asked = getenv("OXC3D_ISO3D_PROBE")) sscanf(asked, "%d %d", &x, &y); return std::make_pair(x, y); }();
-	const bool probing = pixelX == probe.first && pixelY == probe.second;
+	const bool probing = probe.first >= 0 && pixelX == probe.first && pixelY == probe.second; // (none asked: never; the map's pixel -1,-1, just off its top left, logged every ray there, GitHub issue #288's log)
 	// A part's art at the pixel (0: none there): the frame as the map blits it (its tile's place, less its y offset; a north
 	// wall beside a west wall only its right half), its smooth version taken at the point itself.
 	auto artAt = [&](const IsoPartArt &art, bool halfHidden, int originX, int originY) -> Uint8 {

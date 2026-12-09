@@ -142,7 +142,7 @@ public:
 		int standard = -1; // (a person: its body made the standard humanoid: 1; as its drawings alone leave it, as ever: 0)
 		int roundTrunk = -1; // (a long body's trunk as broad as it is tall: 1; as broad as its frontal drawings have it, as ever: 0)
 		int faceHead = -1; // (its head painted as a face on hair or a helmet: 1; by its front and back drawings as the rest of it, as ever: 0)
-		int tail = -1; // (its legs' frames draw a tail too: 1, in the body's middle; 2, swept off to a side as its drawings have it; every run of theirs is a leg's, as ever: 0)
+		int tail = -1; // (its legs' frames draw a tail too: 1, in the body's middle; 2, swept off to a side as its drawings have it; 3, in a colour of its own, made as a tube apart; every run of theirs is a leg's, as ever: 0)
 		int legs = -1; // (thin legs spread round its body, made anew: how many, all told; 0 none, as ever)
 		int barrels = -1; // (a turret's or a tank's gun: how many barrels it is made with; 0 none, the turret as its drawings leave it)
 		int gunSides = -1; // (its barrels on the turret's two sides, as rocket racks are: 1; where its drawings show the gun, as ever: 0)
@@ -214,6 +214,7 @@ public:
 	struct Blood { std::vector<int> color; int bleeds = -1; };
 private:
 	std::map<std::string, Blood> _blood; // armour type -> its blood (see getBlood)
+	std::map<std::string, Blood> _bloodByRace; // a unit's race -> its blood, for an armour not named (see getBloodByRace)
 	std::map<std::string, std::set<int>> _waterRecords; // terrain data set -> its records that are water (the sea round a ship, among its parts)
 	struct StillWater { Uint16 groups = 0; std::set<int> records; }; // the palette's colour groups (a bit each) that are water on a data set's floors; its records, or all
 	std::map<std::string, StillWater> _stillWater;  // terrain data set -> its still water (a pond, a swamp, a paddy)
@@ -450,19 +451,24 @@ public:
 		// shades round it, on bursts, pools, stains and trails), and whether it bursts into blood or, as a machine, into sparks
 		// and smoke. Each `{ armors: [...], color: [r, g, b], bleeds: true / false }`; either left out is as the 3D view finds
 		// it (the colours its corpse's picture shows; bleed-immune armour sparks). A later entry for an armour replaces it.
+		// `races: [...]` names it for the units of those races whose armour no entry names (a tester, GitHub issue #300: "Blood
+		// color should transfer to mods for races with same name : IE, FMP muton still bleeds purple, despite being named
+		// muton too").
 		if (const auto& bloods = reader["blood"])
 		{
 			for (const auto& entry : bloods.children())
 			{
-				std::vector<std::string> armors;
+				std::vector<std::string> armors, races;
 				Blood blood;
 				std::string bleeds;
 				entry.tryRead("armors", armors);
+				entry.tryRead("races", races);
 				entry.tryRead("color", blood.color);
 				entry.tryRead("bleeds", bleeds);
 				if (blood.color.size() != 3) blood.color.clear();
 				blood.bleeds = bleeds == "true" || bleeds == "yes" ? 1 : bleeds == "false" || bleeds == "no" ? 0 : -1;
 				for (const std::string &armor : armors) _blood[armor] = blood;
+				for (const std::string &race : races) _bloodByRace[race] = blood;
 			}
 		}
 
@@ -562,7 +568,7 @@ public:
 				}
 				if (entry.tryRead("trunk", trunk)) look.roundTrunk = trunk == "round" ? 1 : 0;
 				if (entry.tryRead("head", head)) look.faceHead = head == "face" ? 1 : 0;
-				if (entry.tryRead("tail", tail)) look.tail = tail == "drawn" ? 1 : tail == "swept" ? 2 : 0;
+				if (entry.tryRead("tail", tail)) look.tail = tail == "drawn" ? 1 : tail == "swept" ? 2 : tail == "tube" ? 3 : 0;
 				if (entry.tryRead("paint", paint)) look.hullPaint = paint == "hull" ? 1 : 0;
 				if (entry.tryRead("kneel", kneel)) look.kneelLow = kneel == "low" ? 1 : 0;
 				if (entry.tryRead("hover", hover)) look.sparks = hover == "sparks" ? 1 : 0;
@@ -740,6 +746,12 @@ public:
 	{
 		auto found = _blood.find(armor);
 		return found != _blood.end() ? &found->second : nullptr;
+	}
+	/// A race's blood as the mod names it (the table `blood:`, its `races:`), for a unit whose armour isn't named; or null.
+	const Blood *getBloodByRace(const std::string &race) const
+	{
+		auto found = race.empty() ? _bloodByRace.end() : _bloodByRace.find(race);
+		return found != _bloodByRace.end() ? &found->second : nullptr;
 	}
 	/// The palms of a terrain data set (the table `palms:`), or null for none.
 	const std::vector<Palm> *getPalms(const std::string &dataSet) const

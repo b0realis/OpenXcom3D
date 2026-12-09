@@ -368,6 +368,31 @@ void FirstPersonView::spawnBattleEffects(float elapsedSeconds)
 }
 
 /**
+ * Setting "Obliteration": a sprite of a blast the game put on the map is shown moved (see FirstPersonMode::blastPlaced): where
+ * its particles spring from, its light and its picture (see shownAt). Kept while it is on the map (see spawnExplosionEffects).
+ * @param explosion The sprite.
+ * @param by How far it is moved, voxels.
+ */
+void FirstPersonView::shiftExplosion(const Explosion *explosion, const Position &by)
+{
+	if (explosion) _explosionShifts[explosion] = { explosion->getPosition(), by };
+}
+
+/**
+ * Where the view shows a blast's sprite: where the game has it, or moved by shiftExplosion (only while the game still has it
+ * where it was when moved: a sprite made later in the same place in memory is another's).
+ * @param explosion The sprite.
+ * @return Its place, voxels.
+ */
+Position FirstPersonView::shownAt(const Explosion *explosion) const
+{
+	const Position at = explosion->getPosition();
+	if (_explosionShifts.empty()) return at;
+	const auto shift = _explosionShifts.find(explosion);
+	return shift != _explosionShifts.end() && shift->second.at == at ? at + shift->second.by : at;
+}
+
+/**
  * Reacts to the explosions that appeared on the map since the last frame (each one only
  * once), and to the fireballs of a chain of explosions settled at once that started since
  * (setting "Instant chain explosions": each sprite as a blown-up tile's, see
@@ -386,12 +411,17 @@ void FirstPersonView::spawnExplosionEffects()
 			{
 				continue;
 			}
-			const Position position = explosion->getPosition();
+			const Position position = shownAt(explosion);
 			const float centre[3] = { (float)position.x, (float)position.y, (float)position.z };
 			spawnBlastEffects(centre, explosion->isBig(), explosion->isMiss());
 		}
 	}
 	_seenExplosions.swap(currentExplosions);
+	// (the moved sprites' notes go with them; see shiftExplosion)
+	for (auto shift = _explosionShifts.begin(); shift != _explosionShifts.end(); )
+	{
+		shift = _seenExplosions.count(shift->first) ? std::next(shift) : _explosionShifts.erase(shift);
+	}
 	// A chain's fireball sprites come in the order they start: those after the last one seen are new.
 	for (const FirstPerson::ChainFireball &fireball : _chainFireballs)
 	{
@@ -1421,6 +1451,8 @@ void FirstPersonView::drawParticles()
 			continue;
 		}
 		depth = std::max(0.5, depth - chunkHalf);
+		// (3DIso: not where the map draws a level above the particle's, see isoAboveLevel)
+		const int isoLevel = _iso ? isoLevelOf(world[2]) : -1;
 		// A piece of a body chars as it flies, as the map burns a unit beyond its overkill over its fall (UnitSprite's
 		// burn, BurnShade): darker, down to the darkest of its own colour (the map's black, piece after piece, was a
 		// cloud of black squares), and gone, as the map's darkest pixels of it, once its own shade and the burn pass 26.
@@ -1478,7 +1510,7 @@ void FirstPersonView::drawParticles()
 			for (int step = 0; step <= steps; ++step)
 			{
 				const int x = (int)(screenX + (tailX - screenX) * step / steps), y = (int)(screenY + (tailY - screenY) * step / steps);
-				if (x < 0 || y < 0 || x >= width || y >= height || depth >= _depthBuffer[y * width + x]) continue;
+				if (x < 0 || y < 0 || x >= width || y >= height || depth >= _depthBuffer[y * width + x] || isoAboveLevel((size_t)y * width + x, isoLevel)) continue;
 				*getRaw(x, y) = color;
 			}
 			continue;
@@ -1503,7 +1535,7 @@ void FirstPersonView::drawParticles()
 				for (int x = (int)(screenX - radius); x <= (int)(screenX + radius); ++x)
 				{
 					// (it starts on the body's surface: it licks in front of it, FlameNearer voxels nearer)
-					if (x < 0 || y < 0 || x >= width || y >= height || depth - FlameNearer >= _depthBuffer[y * width + x]) continue;
+					if (x < 0 || y < 0 || x >= width || y >= height || depth - FlameNearer >= _depthBuffer[y * width + x] || isoAboveLevel((size_t)y * width + x, isoLevel)) continue;
 					const double distance = std::hypot((x + 0.5 - screenX) / radius, (y + 0.5 - screenY) / tall);
 					if (distance > 1.0 || (distance > 0.6 && dither(x, y) < (distance - 0.6) * 2.5)) continue;
 					const bool hot = distance < 0.4;
@@ -1532,7 +1564,7 @@ void FirstPersonView::drawParticles()
 			{
 				for (int x = (int)(screenX - ringRadius) - 1; x <= (int)(screenX + ringRadius) + 1; ++x)
 				{
-					if (x < 0 || y < 0 || x >= width || y >= height || depth >= _depthBuffer[y * width + x]) continue;
+					if (x < 0 || y < 0 || x >= width || y >= height || depth >= _depthBuffer[y * width + x] || isoAboveLevel((size_t)y * width + x, isoLevel)) continue;
 					// Only the pixels whose centres lie within a pixel of the ring's edge.
 					const double distance = std::sqrt((x + 0.5 - screenX) * (x + 0.5 - screenX)
 						+ (y + 0.5 - screenY) * (y + 0.5 - screenY));
@@ -1544,7 +1576,7 @@ void FirstPersonView::drawParticles()
 			}
 			// The glint: one pixel three shades brighter, up and left of the centre.
 			const int glintX = (int)(screenX - ringRadius * 0.35), glintY = (int)(screenY - ringRadius * 0.35);
-			if (glintX >= 0 && glintY >= 0 && glintX < width && glintY < height && depth < _depthBuffer[glintY * width + glintX])
+			if (glintX >= 0 && glintY >= 0 && glintX < width && glintY < height && depth < _depthBuffer[glintY * width + glintX] && !isoAboveLevel((size_t)glintY * width + glintX, isoLevel))
 			{
 				*getRaw(glintX, glintY) = shadeColor(particle.color, std::max(0, shade - 3));
 			}
@@ -1564,7 +1596,7 @@ void FirstPersonView::drawParticles()
 			{
 				// Round off the corners (of a dot 3 pixels or more across).
 				if (rounded && (x == left || x == left + dotSize - 1) && (y == top || y == top + dotSize - 1)) continue;
-				if (x < 0 || y < 0 || x >= width || y >= height || depth >= _depthBuffer[y * width + x]) continue;
+				if (x < 0 || y < 0 || x >= width || y >= height || depth >= _depthBuffer[y * width + x] || isoAboveLevel((size_t)y * width + x, isoLevel)) continue;
 				*getRaw(x, y) = color;
 				if (particle.kind == P::GLOW || particle.kind == P::BLINK || particle.kind == P::MOTE) _glowMask[y * width + x] = 1; // sparks, embers and motes bloom too
 			}

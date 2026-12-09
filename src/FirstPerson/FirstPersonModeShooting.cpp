@@ -78,6 +78,7 @@
 #include "../Engine/Action.h"
 #include "../Engine/Game.h"
 #include "../Engine/InteractiveSurface.h"
+#include "../Engine/Logger.h"
 #include "../Engine/Options.h"
 #include "../Engine/RNG.h"
 #include "../Engine/Sound.h"
@@ -3961,7 +3962,7 @@ void FirstPersonMode::updateScanner(BattleUnit *unit)
 	{
 		// (turned with the map: up on it is up on the screen, the map's slant and 3DIso's turn, as its compass has it; its
 		// arrow the way the soldier faces)
-		_scannerPanel->setY(std::max(BarY + BarH, (int)toCanvasY(_state->_icons->getY()) - _scannerPanel->getHeight() - 4));
+		_scannerPanel->setY(std::max(BarY + _bendInset[1] + BarH, (int)toCanvasY(_state->_icons->getY()) - _scannerPanel->getHeight() - 4));
 		_scanner->draw(_scannerPanel, -45.0 + _isoTurnNow, _scannerRimColor, true);
 	}
 }
@@ -4477,6 +4478,28 @@ void FirstPersonMode::blastReached(BattlescapeState *state, const Position &cent
 /// Setting "Obliteration": how steeply the pieces of a body blown apart rise as they fly away from the side struck (the
 /// upward part of the way they go, the part across the map being 1): from a shot or a blow, and from a blast.
 const float ObliterationShotRise = 0.25f, ObliterationBlastRise = 0.6f;
+/// A death cry cut short as its unit fades out in 3DIso fades over this many ms at least (see deathCryPlayed).
+const int ObliterationCryLeast = 250;
+
+/**
+ * Setting "Blood trails": a hit's blood drops thrown off a unit (see FirstPerson::bleedHit) fly in the view that shows the
+ * battle: the first-person view, or 3DIso with its effects.
+ * @param state The battlescape screen.
+ * @param unit The unit hit.
+ * @param landings Where its drops land (x, y, voxels).
+ * @param count How many.
+ */
+void FirstPersonMode::bloodThrown(BattlescapeState *state, const BattleUnit *unit, const float landings[][2], int count)
+{
+	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
+	if (!mode || !unit)
+	{
+		return;
+	}
+	const bool isoEffects = mode->isoShowsEffects();
+	FirstPersonView *view = isoEffects ? mode->_isoView : mode->_view;
+	if (view && (mode->isActive() || isoEffects)) view->throwBlood(unit, landings, count);
+}
 
 /**
  * The damage types that burn as they kill (fire, lasers, plasma): what they char of a body blown apart glows as it flies
@@ -4553,12 +4576,25 @@ void FirstPersonMode::unitObliterated(BattlescapeState *state, BattleUnit *unit,
 		mode->_cardBurstUnit = unit;
 		mode->_cardBurstAt = SDL_GetTicks();
 	}
+	// (where it burst: the middle of its body, for its own death blast, see blastPlaced)
+	{
+		const Position at = unit->getPosition();
+		const Tile *tile = mode->_save->getTile(at);
+		const int size = unit->getArmor()->getSize();
+		mode->_burstMiddles[unit] = Position(at.x * 16 + 8 * size, at.y * 16 + 8 * size,
+			at.z * 24 - (tile ? tile->getTerrainLevel() : 0) + unit->getFloatHeight() + unit->getHeight() / 2);
+	}
 	// Every view remembers the removal, so changing camera cannot bring the falling unit back; the camera cards' too (a
 	// player, GitHub issue #291: a burst in 3DIso left "the first person minicamera version of enemy briefly standing, before
-	// they fall over": a card drew the unit on through the game's fall).
+	// they fall over": a card drew the unit on through the game's fall). But 3DIso showing without its 3D effects, where no
+	// pieces fly: the game's death plays on there, the unit fading out toward its burst's colour, its cry cut short with it
+	// (a player, GitHub issue #300: "just so theres a placeholder when 3d doesn't work"; see FirstPersonView::fadeObliterated).
+	const bool isoFades = !isoEffects && !mode->isActive() && mode->_isoView && mode->_isoView->getVisible();
 	for (FirstPersonView *each : { mode->_view, mode->_isoView, mode->_preview, mode->_soldierCam, mode->_mapCamera })
 	{
-		if (each) each->hideObliterated(unit);
+		if (!each) continue;
+		if (each == mode->_isoView && isoFades && unit->getStatus() != STATUS_UNCONSCIOUS) each->fadeObliterated(unit, burn, burnsHot(type));
+		else each->hideObliterated(unit);
 	}
 	if (unit->getStatus() == STATUS_UNCONSCIOUS)
 	{
@@ -4573,6 +4609,76 @@ void FirstPersonMode::unitObliterated(BattlescapeState *state, BattleUnit *unit,
 		return;
 	}
 	if (view->obliterateUnit(unit, away, burn, burnsHot(type), !type->isDirect(), effects)) mode->_burstSeen.insert(unit);
+}
+
+/**
+ * Setting "Obliteration": the game put a sprite of a blast on the map (ExplosionBState::init, see FirstPerson::blastPlaced). A
+ * unit's own death blast (a Cyberdisc's), its body burst into its pieces, is shown in the 3D views round where it burst, the
+ * middle of its body (see unitObliterated), not where the game sets it off, its first tile's north-west corner at that tile's
+ * floor: one flying went off under the air it hung in, low down, a moment after its pieces flew (the owner: "show the game's
+ * blast where it burst"; a player, GitHub issue #300). Only the look: its damage, where and when, and its sprites' timing are
+ * the game's.
+ * @param state The battlescape screen.
+ * @param explosion The sprite put on the map.
+ * @param selfDestructed The unit whose own death blast it is, else null.
+ * @param center Where the game sets the blast off, voxels.
+ */
+void FirstPersonMode::blastPlaced(BattlescapeState *state, const Explosion *explosion, const BattleUnit *selfDestructed, const Position &center)
+{
+	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
+	if (!mode || !explosion || !selfDestructed)
+	{
+		return;
+	}
+	const auto burst = mode->_burstMiddles.find(selfDestructed);
+	if (burst == mode->_burstMiddles.end())
+	{
+		return;
+	}
+	const Position by = burst->second - center;
+	for (FirstPersonView *each : { mode->_view, mode->_isoView, mode->_preview, mode->_soldierCam, mode->_mapCamera })
+	{
+		if (each) each->shiftExplosion(explosion, by);
+	}
+}
+
+/**
+ * A hit took armour off a unit (TileEngine::hitUnit, see FirstPerson::armourChipped): a chip or two of it flies from where it
+ * was struck, in the 3D view, or in 3DIso with its effects (see FirstPersonView::armourChips).
+ * @param state The battlescape screen.
+ * @param unit The unit hit.
+ * @param armorLost The armour the hit took off it (the side struck).
+ * @param relative Where it was struck from its middle, as the game gives it.
+ * @param type The hit's damage type.
+ */
+void FirstPersonMode::armourChipped(BattlescapeState *state, const BattleUnit *unit, int armorLost, const Position &relative, const RuleDamageType *type)
+{
+	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
+	if (!mode || !mode->_view || !unit || !type || armorLost <= 0) return;
+	const bool isoEffects = mode->isoShowsEffects();
+	if (!mode->isActive() && !isoEffects) return;
+	(isoEffects ? mode->_isoView : mode->_view)->armourChips(unit, armorLost, relative, type->isDirect());
+}
+
+/**
+ * Setting "Obliteration": the death cry of a unit blown apart, in 3DIso without its 3D effects, fading out as the unit
+ * does (see FirstPersonView::fadeObliterated): cut short mid cry, over what is left of the fade (ObliterationCryLeast at
+ * least). Any other cry plays as ever.
+ * @param state The battlescape screen.
+ * @param unit The unit crying.
+ * @param channel The channel it plays on (-1: none).
+ */
+void FirstPersonMode::deathCryPlayed(BattlescapeState *state, const BattleUnit *unit, int channel)
+{
+	const FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
+	if (!mode || !mode->_isoView || !unit || channel < 0) return;
+	const int left = mode->_isoView->obliterationFadeLeft(unit);
+	if (left < 0) return;
+	Mix_FadeOutChannel(channel, std::max(left, ObliterationCryLeast));
+	if (std::getenv("OXC3D_COMBAT_TRACE"))
+	{
+		Log(LOG_INFO) << "OpenXcom3D combat: death cry of unit " << unit->getId() << " fades out over " << std::max(left, ObliterationCryLeast) << " ms";
+	}
 }
 
 /**

@@ -180,8 +180,9 @@ firstPerson:
     - { dataSet: MADDECOR, groups: [8, 13], records: [54, 59, 65, 67] }
     - { dataSet: XB3BITZ3, groups: [8, 13], records: [10, 11, 12, 13] }
     - { dataSet: HAVIRABASE, groups: [8, 13], records: [0, 1, 2, 3] }
-  # Liquid screens (setting "Liquid screens"): wall records whose screen, the pixels their animation changes less the
-  # colours of their still frame, is still water standing on end: it ripples and mirrors the room (with "Reflections").
+  # Liquid screens (setting "Liquid screens"): wall records whose screen, the pixels their animation changes and the still
+  # pixels of those colours joined to them inside the frame, is still water standing on end: it ripples and mirrors the
+  # room (with "Reflections").
   # `{ dataSet, records: [...] }`. A list replaces the earlier one.
   # The alien entertainment panels, yellow and blue (X-COM's alien base, and the same panels in XPiratez's and The
   # X-Com Files' sets: a scan of every wall shaped like them whose whole screen animates).
@@ -201,6 +202,24 @@ firstPerson:
     - { dataSet: UFOAA_INT, records: [25, 26, 34, 35] }
     - { dataSet: SGR_TRAIN, records: [51] }
     - { dataSet: SGR_TRAIN2, records: [51] }
+  # The UFOs' green navigation screens, in the panels' frame (a player, GitHub issue #300: "Found case of NOT liquid
+  # screens"): X-COM's, and the same screens in Final Mod Pack's and The X-Com Files' sets (a scan of every wall shaped
+  # like the panels whose show, its blinking glyphs and the still green round them, is 150 pixels or more).
+    - { dataSet: U_WALL02, records: [31, 32] }
+    - { dataSet: U_WALL02GOLD, records: [31, 32] }
+    - { dataSet: U_WALL02_STATION, records: [31, 32] }
+    - { dataSet: U_WALL_G, records: [31, 32] }
+    - { dataSet: C_WALL02, records: [31, 32] }
+    - { dataSet: CRAFTBIT, records: [31, 32] }
+    - { dataSet: CRAFTBIT_GREY, records: [31, 32] }
+    - { dataSet: CRAFTBIT_ALLOY, records: [31, 32] }
+    - { dataSet: CHTONITE_WALL02, records: [31, 32] }
+    - { dataSet: CHTONITE_INT, records: [2, 3, 12, 14] }
+    - { dataSet: MIB_WALL02, records: [31, 32] }
+    - { dataSet: U_EMBASSY_FINNIK, records: [31, 32] }
+    - { dataSet: UFOL83, records: [17, 19] }
+    - { dataSet: UFOL83DIO_B, records: [17, 19] }
+    - { dataSet: MIB_L83, records: [17, 19] }
   # Tile parts that are a thing in motion round its own upright axis: from the height `from` (voxels) up, each
   # frame's shape is turned from that frame's art, as on a lathe, where the game has one shape for all the frames.
   # A list replaces the earlier one.
@@ -232,18 +251,22 @@ firstPerson:
   # Silacoid orange, the Celatid blue; Terror from the Deep's Gillmen, Aquatoids, Xarquids, Tentaculats and Triscenes
   # orange, Lobstermen and Calcinites cyan, Tasoths a creamy pink, Deep Ones a swamp green, Bio-Drones yellow (GitHub issue
   # #300: "TFTD biodrone should be yellow"; its corpse's own orange is the living drone's too, so the 3D view finds none and
-  # it bled the game's red). A mod that carries these armours bleeds the same, unless it names its own.
+  # it bled the game's red). A mod that carries these armours bleeds the same, unless it names its own; and its own units
+  # of these races, in armour of their own, bleed so too (`races:`; GitHub issue #300: Final Mod Pack's Mutons bled the
+  # purple of their armour on the corpse). Not the races the 3D view finds from their corpses (Sectoids, Floaters,
+  # Snakemen, Chryssalids, Reapers: a mod's own corpse picture tells), nor STR_CIVILIAN and STR_ZOMBIE (both games').
   blood:
     - { armors: [STR_CHASER_STANDARD_ARMOR], color: [200, 128, 48] }
-    - { armors: [REAPER_ARMOR, STR_REAPER_ARMOR, SECTOPOD_ARMOR, HALLUCINOID_ARMOR0], bleeds: true }
-    - { armors: [ETHEREAL_ARMOR0, ETHEREAL_ARMOR1, ETHEREAL_ARMOR2], color: [236, 234, 222] }
-    - { armors: [MUTON_ARMOR0, MUTON_ARMOR1, MUTON_ARMOR2, SILACOID_ARMOR], color: [232, 128, 24] }
-    - { armors: [CELATID_ARMOR], color: [56, 112, 232] }
-    - { armors: [GILLMAN_ARMOR0, AQUATOID_ARMOR0, XARQUID_ARMOR0, TENTACULAT_ARMOR0, TRISCENE_ARMOR0], color: [232, 128, 24], bleeds: true }
-    - { armors: [LOBSTERMAN_ARMOR0, LOBSTERMAN_ARMOR1, LOBSTERMAN_ARMOR2, CALCINITE_ARMOR0], color: [24, 208, 216] }
-    - { armors: [TASOTH_ARMOR0], color: [240, 172, 188] }
-    - { armors: [DEEP_ONE_ARMOR0], color: [96, 124, 44] }
-    - { armors: [BIODRONE_ARMOR0], color: [224, 192, 24] }
+    - { armors: [REAPER_ARMOR, STR_REAPER_ARMOR, SECTOPOD_ARMOR], bleeds: true }
+    - { armors: [ETHEREAL_ARMOR0, ETHEREAL_ARMOR1, ETHEREAL_ARMOR2], races: [STR_ETHEREAL], color: [236, 234, 222] }
+    - { armors: [MUTON_ARMOR0, MUTON_ARMOR1, MUTON_ARMOR2, SILACOID_ARMOR], races: [STR_MUTON, STR_SILACOID], color: [232, 128, 24] }
+    - { armors: [CELATID_ARMOR], races: [STR_CELATID], color: [56, 112, 232] }
+    # (TFTD's Hallucinoid orange too: a tester, GitHub issue #300, "Halucanoid from TFTD needs orange blood")
+    - { armors: [GILLMAN_ARMOR0, AQUATOID_ARMOR0, XARQUID_ARMOR0, TENTACULAT_ARMOR0, TRISCENE_ARMOR0, HALLUCINOID_ARMOR0], races: [STR_GILLMAN, STR_AQUATOID, STR_XARQUID, STR_TENTACULAT, STR_TRISCENE, STR_HALLUCINOID], color: [232, 128, 24], bleeds: true }
+    - { armors: [LOBSTERMAN_ARMOR0, LOBSTERMAN_ARMOR1, LOBSTERMAN_ARMOR2, CALCINITE_ARMOR0], races: [STR_LOBSTERMAN, STR_CALCINITE], color: [24, 208, 216] }
+    - { armors: [TASOTH_ARMOR0], races: [STR_TASOTH], color: [240, 172, 188] }
+    - { armors: [DEEP_ONE_ARMOR0], races: [STR_DEEP_ONE], color: [96, 124, 44] }
+    - { armors: [BIODRONE_ARMOR0], races: [STR_BIODRONE], color: [224, 192, 24] }
   # Palms: a palm whose crown the map draws on three tiles of the level over its trunk, its middle over the trunk and its
   # fronds on the tiles south and east of it, records of one terrain data set: in 3D the crown is turned to all four sides
   # of the trunk (the fronds on the tiles north and west too, where those have no object) and each frond joined to it.
@@ -486,6 +509,19 @@ firstPerson:
     # to the pistol)" (tester mumble, GitHub issue #291; by name)
     - names: [TASOTHS.PCK]
       arms: posed elbow
+    # and their tail, drawn with the legs in an orange of its own (the crest down the back above the hips): taken out of the
+    # legs' drawings and made as a tail apart, hanging from the hips and down to the floor as the side drawings curve it,
+    # swept to a side as the back drawing has it. Made with the legs, swept and cut by the drawings from front, back and
+    # sides, it was "the tumor looking lump on leg ... ideally tail should completely separate from back and legs, and
+    # droop down" (a tester, GitHub issue #300; by name)
+    - names: [TASOTHS.PCK]
+      tail: tube
+    # TFTD's Lobstermen (sheet LOBSTER.PCK): their upper claws, drawn on the torso's frames wide to both sides at the head,
+    # were cut away by the diagonal drawings, which draw them short or behind the shell ("Lobstermen lack upper claws set in
+    # voxel ... upper claws are around head height, poised to pinch?", a tester, GitHub issue #300): shaped by the drawings
+    # from front, back and sides, the diagonal ones only rounding off (by name)
+    - names: [LOBSTER.PCK]
+      sculpt: profiles
     # the bats (XPiratez's vampire bat, The X-Com Files' shadowbat: a script flaps their wings as they hover); any unit whose
     # standing sprite is animated has a body for each frame without being named (animation: none switches that off)
     - names: [BAT, SHADOWBAT]

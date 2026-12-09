@@ -434,6 +434,16 @@ public:
 	/// colour of the ground behind it took the ground's light, through night vision its green, in patches; a unit in lit
 	/// smoke the light of the wall behind it, and stood there as a ghost. A player, GitHub issues #242 and #243.)
 	bool drawnOver(size_t pixel) const { return _ownColours[pixel] != 0 || _unitVeil[pixel] != 255; }
+	/// 3DIso on the map's slant: does the map draw something of a level above this one at a pixel (see _isoKeys)? The map
+	/// draws the levels one after another, each over everything of those below; 3DIso's floors are pushed back from the
+	/// depth test (IsoFloorBehind, see isoArtAlong), so what goes by depth alone keeps the map's rule by this. False in 3D.
+	bool isoAboveLevel(size_t pixel, int level) const
+	{
+		if (!_iso || level < 0 || pixel >= _isoKeys.size() || !_isoKeys[pixel]) return false;
+		return (int)(_isoKeys[pixel] / 16 / _isoTilesPerLevel) > level;
+	}
+	/// 3DIso: the level a point is on, by its height in voxels (a voxel's slack up: what stands on a floor is on its level).
+	static int isoLevelOf(double z) { return (int)std::floor((z + 1.0) / Position::TileZ); }
 	/// This frame as the graphics card put it together (see gpuPresent), if it did: a 0xFFRRGGBB number a pixel. The view's own
 	/// surface then holds only what the CPU drew last (0 elsewhere).
 	bool cardPicture(const Uint32 *&pixels) const
@@ -877,13 +887,27 @@ public:
 	/// Setting "Obliteration": a unit beyond the game's overkill (it leaves no corpse) bursts into the pieces of its body,
 	/// thrown `away`, charred by `burn` (the map's, 0..16), glowing (`hot`) from fire and beams (see obliterateUnit); with
 	/// `effects` (the 3D view shows) the pieces fly. It isn't drawn again either way.
-	bool obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects, bool lookedThrough = false); // (true: the pieces fly, the squad sees it; lookedThrough: the one looked through bursts too)
+	bool obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects, bool lookedThrough = false);
+	/// A hit that hurt a unit (setting "Blood on the lens": a shot's pellets that met it, counted this frame; see watchUnits).
+	void noteHit(const BattleUnit *unit) { ++_pelletHits[unit]; }
+	/// Setting "Blood trails": a hit's blood drops thrown off a unit, landing there (x, y in voxels; see FirstPerson::bleedHit).
+	void throwBlood(const BattleUnit *unit, const float landings[][2], int count); // (true: the pieces fly, the squad sees it; lookedThrough: the one looked through bursts too)
 	/// Setting "Obliteration": a body lying on the floor (a corpse, or one out cold) bursts the same way (see obliterateBody).
 	void obliterateBody(const BattleItem *item, const float away[3], int burn, bool hot, bool blast, bool effects);
+	/// Armour chipped by a hit: a chip or two of the unit flies from where it was struck (see armourChips).
+	void armourChips(const BattleUnit *unit, int armourLost, const Position &relative, bool direct);
 	/// Setting "Obliteration": a unit blown apart isn't drawn again, nor its body lying on the floor.
 	void hideObliterated(const BattleUnit *unit) { _obliterated.insert(unit); }
+	/// ...3DIso without its 3D effects (no pieces fly there): the game's own death plays on, the unit fading out as it goes
+	/// down, toward its burst's colour (see fadeObliterated); then it isn't drawn either.
+	void fadeObliterated(const BattleUnit *unit, int burn, bool hot);
+	/// ...how long its fade has still to go (ms; 0: over), or -1 if it never faded (its death cry is cut short with it).
+	int obliterationFadeLeft(const BattleUnit *unit) const;
+	/// Setting "Obliteration": a sprite of a blast the game put on the map is shown moved by `by` (voxels): a burst unit's own
+	/// blast, round where it burst (see FirstPersonMode::blastPlaced, shownAt).
+	void shiftExplosion(const Explosion *explosion, const Position &by);
 	/// A new or resized view inherits which units have already burst in this battle.
-	void copyObliterationFrom(const FirstPersonView &other) { _obliterated = other._obliterated; }
+	void copyObliterationFrom(const FirstPersonView &other) { _obliterated = other._obliterated; _obliterationFades = other._obliterationFades; }
 	/// When window glass last broke in sight (0 never), for its sound: where (voxels), and how loud (0..1, returned).
 	Uint32 getGlassBreakTick() const { return _glassBreakTick; }
 	float getGlassBreak(float at[3]) const { std::copy(_glassBreakAt, _glassBreakAt + 3, at); return _glassBreakLoudness; }
@@ -976,6 +1000,7 @@ private:
 	void finishFlightDissolve();                       // applies the saved colours after the live GPU/CPU frame is composed
 	Surface *_isoOverlay = nullptr;                     // ...the map's overlays (see setIsoOverlay)
 	std::vector<Uint32> _isoKeys;                       // ...when the map would have drawn each pixel (see Map::overlayKeys)
+	Uint32 _isoTilesPerLevel = 1;                       // ...the map's tiles a level, to read a key's level (see isoAboveLevel)
 	float _isoLights[16][8] = {};                       // ...its coloured lights this frame (extra "coloured light", see gatherColouredLights)
 	int _isoLightCount = 0;
 	std::vector<Uint8> _isoNearest;                     // ...the palette's colour nearest each colour (32 steps a channel), for the coloured light in the palette
@@ -1287,9 +1312,9 @@ private:
 	Uint8 hullUndersideOf(int ufoNumber);
 	/// Is a UFO's tile over one of its rooms (the tile under it the UFO's, on the UFO's own floor or on none; see hullUndersideFloor)?
 	bool overUfoRoom(int index) const;
-	/// Per tile, a building's room hanging over the outdoors: the colour its floor's underside takes, the building's outside
-	/// (see findWallPaints, hullUndersideFloor); 0 as it is. Empty when no floor hangs so.
-	std::vector<Uint8> _outsideUndersideOf;
+	/// Per tile, the colour its floor's underside takes (see findWallPaints, hullUndersideFloor): over a room the room's paint (a
+	/// ceiling), a building's room hanging over the outdoors the building's outside; 0 as it is. Empty when none takes one.
+	std::vector<Uint8> _undersidePaintOf;
 	/// What a tile part was last frame, so its models are looked up again only when something changed (see snapshotTile).
 	struct PartMemo
 	{
@@ -1323,7 +1348,9 @@ private:
 		bool ownCraft = false;        // one of X-COM's own crafts (not a UFO): its hidden half is the shown half's mirror image (see buildCraftCopies)
 		std::vector<int> start[2];    // per voxel row along x / y: where its surfaces begin in pos
 		std::vector<Sint16> pos[2];   // voxels on those rows whose east / south face is open, in order
-		std::vector<Sint16> outer[2]; // per row: the craft's first voxel from the west / north, -1 none
+		std::vector<Sint16> outer[2]; // per row: the craft's first voxel from the west / north, -1 none (also along an axis our own craft doesn't mirror, see hull: there a way in's, its ramp's, as -2 - its place)
+		std::vector<Sint16> far[2];   // along an axis our own craft doesn't mirror: per row its last voxel (its skin on the side the art shows), -1 none
+		Uint8 hull = 0;               // our own craft's hull colour, for its faces the art never shows along an axis it doesn't mirror (0: none; see findMirrors)
 	};
 	std::vector<Mirror> _mirrors;      // the crafts and UFOs on the map
 	std::vector<Sint16> _mirrorOfTile; // per tile: its craft in _mirrors, -1 none
@@ -1366,6 +1393,20 @@ private:
 	std::unordered_map<int, PalmPart> _palmParts;      // by tile index
 	std::deque<VoxelModel> _palmModels;                // the crowns' models (kept where they are: the card knows a model by its place)
 	void buildPalmCrowns();
+	/// Two-sided signs (walls a map sets in a tile's object place, standing free: Final Mod Pack's "WINO" billboard on its
+	/// posts): the model a tile of one shows instead of its own, its back the picture the right way round (see buildSignBacks),
+	/// while it and the tile whose front its back shows stand as built.
+	struct SignBack
+	{
+		const MapData *own;      // this tile's object as built
+		int partnerTile;         // the tile whose front its back shows (the sign's tile as far from the other end)
+		const MapData *partner;  // ...and its object as built
+		const VoxelModel *plain; // the model the tile shows as built
+		const VoxelModel *model; // what it shows instead
+	};
+	std::unordered_map<int, SignBack> _signBacks;      // by tile index
+	std::deque<VoxelModel> _signBackModels;            // their models (kept where they are: the card knows a model by its place)
+	void buildSignBacks();
 	std::map<const VoxelModel*, VoxelModel> _decalModels; // a part's model with its decal painted straight (see decalModel), by the model
 	std::unordered_map<const MapData*, const void*> _decalOf; // a part's decal by the mod's table (a RuleFirstPerson::Decal; null: none)
 	std::unordered_set<int> _decalTiles;                // the tiles showing a part with a decal
@@ -1666,14 +1707,26 @@ private:
 	std::unordered_set<const BattleUnit*> _obliterated; // units blown apart (setting "Obliteration"): neither they nor their bodies are drawn
 	/// Whether a unit was blown apart (setting "Obliteration", see obliterateUnit).
 	bool isObliterated(const BattleUnit *unit) const { return !_obliterated.empty() && _obliterated.count(unit) != 0; }
+	/// A unit fading out as it goes down (see fadeObliterated): when it began, the colour it fades toward, and whether that is
+	/// its blood's (each pixel keeping its shade) or the char's (black).
+	struct ObliterationFade { Uint32 start; Uint8 tint; bool blood; Uint32 fallStart = 0; }; // (fallStart: when it was first seen falling)
+	std::unordered_map<const BattleUnit*, ObliterationFade> _obliterationFades;
+	/// Is a unit blown apart still fading (see fadeObliterated)? How far it has gone its burst's colour, and how far gone, 0 to 1.
+	bool obliterationFading(const BattleUnit *unit, Uint32 now, float &tinted, float &gone);
+	/// ...its fall's length: its death frames, the game's animation step each (ms).
+	static Uint32 obliterationFallMs(const BattleUnit *unit);
+	/// Its picture composed in the sprite buffer, a share of its pixels turned its fade's colour (see fadeObliterated).
+	void tintFading(const BattleUnit *unit, float tinted);
 	/// A piece of a body blown apart: where it is (voxels) and its colour.
 	struct BodyPiece { float pos[3]; Uint8 color; };
-	std::map<std::pair<const Armor*, const RuleItem*>, std::vector<Uint8>> _bloodColors; // a body's blood, by its armour and its corpse (see bloodOf)
+	std::map<std::tuple<const Armor*, const RuleItem*, std::string>, std::vector<Uint8>> _bloodColors; // a body's blood, by its armour, its corpse and its race (see bloodOf)
 	std::map<int, const BattleUnit*> _bloodUnits; // setting "Blood trails": the battle's units by their ids (see drawBlood), made again when one is added
 	size_t _bloodUnitsCount = 0;
 	/// Setting "Blood trails": the unit whose blood a place is, by its id (or null).
 	const BattleUnit *bloodUnit(int id);
-	const std::vector<Uint8> &bloodOf(const Armor *armor, const std::vector<const RuleItem*> &corpses);
+	const std::vector<Uint8> &bloodOf(const Armor *armor, const std::vector<const RuleItem*> &corpses, const std::string &race = std::string());
+	/// A unit's blood (see bloodOf): by its armour, its corpse and its race.
+	const std::vector<Uint8> &bloodOf(const BattleUnit *unit);
 	Uint8 _bloodColorFlags[256] = {};  // the palette colours some blood has, and their darker shades in its run (see bloodOf, bloodShaded)
 	/// Flags a blood's colour and its run's darker shades as blood's (see _bloodColorFlags).
 	void flagBlood(Uint8 color)
@@ -1687,6 +1740,8 @@ private:
 	{
 		return (Uint8)((paint & 0xF0) | std::min<int>(_colors.runDarkest[paint], std::max(paint & 15, pixel & 15)));
 	}
+	/// Pieces of a standing unit's body as the view draws it, and where its feet are (see bodyPieces).
+	void bodyPieces(const BattleUnit *unit, int wanted, std::vector<BodyPiece> &pieces, double feet[3], double &lift);
 	/// Throws the pieces of a body out from its middle (setting "Obliteration", see burstPieces).
 	void burstPieces(const std::vector<BodyPiece> &pieces, const float middle[3], const float away[3], int burn, bool hot, bool blast, bool flesh, int size, const std::vector<Uint8> &blood, float floor);
 	Uint32 _hitMarkTick = 0;                            // when an enemy in sight was last hit
@@ -1778,6 +1833,8 @@ private:
 		double leanRoom = NoLeanLimit;    // a unit's card leans back no further, in radians (see cardLeanRoom: found once, as the frame's draw list is made)
 		double floorCut = NoFloorCut;     // no part of a standing sprite below this height, in voxels: the underside of the floor a unit stands on (see floorUnderside)
 		double ceilingCut = NoCeilingCut; // no part of a standing sprite at or above this height, in voxels: the floor over a unit's head (see ceilingAbove)
+		float faint = 1.0f;               // the share of its pixels drawn (dithered): a unit's silhouette through smoke (see drawSmokeSilhouettes)
+		int isoLevel = -1;                // 3DIso: the level it stands on, under what the map draws on the levels above (see drawSprite); -1 its anchor's (a unit, a pile: by their keys)
 		bool steady = false;              // its pixels stay as they are and where they are through the frame (a picture the view keeps, see drawSpriteBlend): the card looks them up by their address, not by their bytes
 	};
 	/// A unit card's lean back with nothing behind it to limit it (see cardLeanRoom), in radians: more than any card leans.
@@ -1890,6 +1947,7 @@ private:
 		double centre[3]; double radius; int steps; float density;        // GroundShade (see drawGroundShade)
 		double away[2]; double length;                                    // ... stretched away from a light that long (0: a disc)
 		float from[3], to[3]; Uint8 color; int thickness; float opacity; bool glows; // Line (see drawLine3D)
+		int lineIsoLevel = -1;                                            // ... 3DIso: the level of the unit it outlines (see drawLine3D); -1 none
 	};
 	std::vector<DrawStep> _drawList;    // the steps recorded so far
 	std::vector<Surface*> _composedFrames; // the frames composed for the recorded sprites (a unit's or an item's), one each, reused by each stage
@@ -1962,6 +2020,8 @@ private:
 	double ceilingAbove(const double world[3]) const;
 	/// The ceiling a unit standing at a point is cut off at: ceilingAbove, or none where that would leave too little of it.
 	double ceilingOver(const double world[3], const BattleUnit *unit) const;
+	/// The same as this view draws it: in 3DIso only where the map draws that floor over the unit (its level shown).
+	double shownCeilingOver(const double world[3], const BattleUnit *unit) const;
 	/// Whether a voxel is filled by the view's terrain (off the map: no).
 	bool solidVoxel(int voxelX, int voxelY, int voxelZ) const;
 	/// The ground under something lying at a point: the plane through its surface round it, its height there and its slope.
@@ -2059,6 +2119,26 @@ private:
 	const SoftSmoke &softSmokeBlend(const Surface *from, const Surface *to, int step, bool original);
 	/// Under water, blood clouds in the water instead of lying on the floor (see bloodSmoke).
 	bool bloodInWater() const;
+	/// Setting "Water warble" (FirstPersonViewScreenEffects.cpp): under the sea, patches of stirred water drifting through the
+	/// world bend the picture a little. A patch: where it started in the world (voxels), its drift (voxels a second, across),
+	/// its radius (voxels), when it was born and how long it lives (ms), its waves' phases; or when the next is born.
+	static constexpr int WaterPatches = 3; // (at most at a time)
+	struct WaterPatch { bool alive = false; double at[3] = {}, drift[2] = {}, radius = 0.0; Uint32 born = 0, life = 0, nextBirth = 0; float phase[2] = {}; };
+	WaterPatch _waterPatches[WaterPatches];
+	const SavedBattleGame *_waterBattle = nullptr; // (the battle the patches are in: another starts them anew)
+	Uint32 _waterRandom = 0x2545F491u;              // (their own random numbers: the game's are never touched)
+	std::vector<Uint8> _waterCopy;                  // (the pixels under the patches as they were, while they're moved)
+	std::vector<float> _waterTables;                // (each patch's rows' and columns' share of the bend)
+	/// The patches on the picture now, moved on (born, faded, gone): for each, its middle on the picture and one over its
+	/// radius across and down (pixels), and its bend (pixels), wave number and the two waves' phases. How many there are.
+	int waterWarble(float place[WaterPatches][4], float wave[WaterPatches][4]);
+	/// The patches' own random numbers (xorshift): the game's are never touched.
+	Uint32 waterRandom() { _waterRandom ^= _waterRandom << 13; _waterRandom ^= _waterRandom >> 17; _waterRandom ^= _waterRandom << 5; return _waterRandom; }
+	/// A patch born somewhere on the picture: round a unit the player sees, or anywhere near; false if no place was found.
+	bool bornWaterPatch(WaterPatch &patch, Uint32 now);
+	/// The patches' bend laid on the finished picture, on the CPU (the card's: see PresentSource): its palette colours, and its
+	/// full colours as the frame has them (3D: the card's, see trueColor; 3DIso: isoFullColours).
+	void warpWater(bool iso);
 	/// A see-through smoke frame made a cloud of blood: its shape and its light and dark, in a blood's colour.
 	const SoftSmoke &bloodSmoke(const SoftSmoke &soft, Uint8 blood, bool vivid = false);
 	std::map<std::pair<const SoftSmoke*, int>, SoftSmoke> _bloodSmoke; // the frames made so far, by frame and blood (+256 vivid; soft ones only)
@@ -2068,8 +2148,12 @@ private:
 	void smokeRgb(float rgb[3]) const;
 	/// Draws the smoke on discovered tiles see-through, and its rising wisps (setting "Smoke": Original, Modern).
 	void drawSeeThroughSmoke();
+	/// Units the game sees and this view's smoke hides, as faint white silhouettes over the smoke (see drawUnits).
+	void drawSmokeSilhouettes();
+	std::vector<SpriteDraw> _smokeSilhouettes;          // this frame's (see drawUnits), drawn after the smoke
+	std::vector<std::unique_ptr<Surface>> _silhouetteFrames; // their white pictures, kept for reuse
 	/// One see-through smoke sprite to draw this frame (see drawSeeThroughSmoke).
-	struct SmokeDraw { const SoftSmoke *soft; double world[3]; int anchorY; float opacity, cap; double scale; int shade; int top = 0, bottom = 0; double floorCut = NoFloorCut, ceilingCut = NoCeilingCut; }; // (top, bottom: the screen rows it may reach; the cuts: on its own level, see SpriteDraw)
+	struct SmokeDraw { const SoftSmoke *soft; double world[3]; int anchorY; float opacity, cap; double scale; int shade; int top = 0, bottom = 0; double floorCut = NoFloorCut, ceilingCut = NoCeilingCut; int level = -1; }; // (top, bottom: the screen rows it may reach; the cuts: on its own level, see SpriteDraw)
 	std::vector<SmokeDraw> _smokeDraws; // this frame's, nearest first
 	/// How much nearer than its point a puff of see-through smoke counts for the depth test, in voxels.
 	static constexpr double SmokeDepthBias = 2.0;
@@ -2115,9 +2199,14 @@ private:
 
 	/// The upscaling worker thread: makes the bigger versions of queued sprite frames.
 	void upscaleWorker();
-	/// A sprite frame's upscaled version (factor times bigger), or null until it's ready.
-	const Surface *upscaled(const Surface *sprite, int factor);
-	const Surface *upscaledRaw(const Uint8 *pixels, int pitch, int width, int height, int factor);
+	/// A sprite frame's upscaled version (factor times bigger), or null until it's ready; its key in the cache if asked.
+	const Surface *upscaled(const Surface *sprite, int factor, Uint64 *keyOut = nullptr);
+	const Surface *upscaledRaw(const Uint8 *pixels, int pitch, int width, int height, int factor, Uint64 *keyOut = nullptr);
+	/// A unit's picture drawn smooth (see useSmoothVersion): the cache key of the smooth frame last shown for it, when, at what factor.
+	struct SmoothShown { Uint64 key; Uint32 tick; int factor; };
+	std::unordered_map<const BattleUnit*, SmoothShown> _smoothShown;
+	/// Screen pixels across a sprite pixel at a point (0 behind the camera): upscaled from UpscaleFrom (see upscaleHere).
+	double upscaleRatio(const double world[3], double scale) const;
 	/// How much bigger units', items' and effects' frames are made for the setting (4, or 6 with "Finest").
 	int spriteUpscaleFactor() const;
 	/// Is a sprite at this point big enough on screen to be worth upscaling?
@@ -2126,7 +2215,7 @@ private:
 	void drawSpriteSmooth(const Surface *sprite, int anchorX, int anchorY, const double world[3], double depthBias, int shade, double scale = 1.0,
 		SpritePose pose = SpritePose::Standing);
 	/// Swaps a sprite to draw for its upscaled version when it's close and that's ready (see drawSpriteSmooth).
-	void useSmoothVersion(SpriteDraw &draw);
+	void useSmoothVersion(SpriteDraw &draw, bool holdSmooth = false);
 
 	// =====================================================================================
 	// Particles: explosions, fire, smoke, weather, UFO devices, glows (FirstPersonViewEffects.cpp)
@@ -2144,6 +2233,10 @@ private:
 	std::vector<int> _glowFirstReached, _glowLastReached; // the first and last cell of each row of the glow's grid the glow reached (first > last: none)
 	float _glowGain = 0.0f, _glowLuminance[256] = {};   // how strongly the glow brightens this frame; each palette colour's luminance
 	std::set<const Explosion*> _seenExplosions;        // explosions already seen (each spawns its particles once)
+	struct ExplosionShift { Position at, by; };        // a blast's sprite shown moved (see shiftExplosion): where the game has it, and by how much
+	std::unordered_map<const Explosion*, ExplosionShift> _explosionShifts;
+	/// Where the view shows a blast's sprite (voxels): where the game has it, or moved (see shiftExplosion).
+	Position shownAt(const Explosion *explosion) const;
 	FirstPerson::ChainHeldTiles _chainHeld;            // this frame: the tiles a chain of explosions' ripple hasn't passed over yet, as they were (setting "Instant chain explosions")
 	std::vector<FirstPerson::ChainFireball> _chainFireballs; // this frame: the chain's fireballs showing
 	Uint32 _chainFireballsSeen = 0;                    // the last of its fireball sprites seen (each spawns its particles once)
@@ -2321,6 +2414,7 @@ private:
 	/// The bubble's lines where it meets floors, walls and units (see drawBlastBubble): pairs of points, voxels, six floats a
 	/// line; for the blast's tile and reach they were worked out for, and when.
 	std::vector<float> _blastContacts;
+	std::vector<float> _blastContactsBelow;               // ...those of its lower half, under the floor it stands on (faint)
 	Position _blastContactsTile = Position(-1, -1, -1);
 	float _blastContactsRadius = -1.0f;
 	Uint32 _blastContactsAt = 0;
@@ -2342,7 +2436,7 @@ private:
 	/// Draws a line in the world, depth-tested (all of it, or only the screen rows from bandTop up to bandBottom),
 	/// a set number of pixels thick, or as thick as worldWidth voxels look where it is (at most thickness); glowing, or plain.
 	void drawLine3D(const float from[3], const float to[3], Uint8 color, int thickness, float opacity, float worldWidth = 0.0f, int bandTop = 0, int bandBottom = 1 << 30, bool glows = true,
-		bool overEverything = false, bool mark = false);
+		bool overEverything = false, bool mark = false, int isoLevel = -1);
 	/// Leaves a bullet hole or scorch mark.
 	void addDecal(const float pos[3], int size, int darkness);
 	/// Setting "Obliteration gore": a drop of a burst's blood met a wall, a floor or a ceiling there: it stains it (see drawDecals).
@@ -2440,6 +2534,11 @@ private:
 	/// (ms), and its colours (inside, rim).
 	struct LensDrop { float x, y, r, speed; Uint32 start, life; Uint8 inner, rim; };
 	std::vector<LensDrop> _lensDrops;
+	/// Setting "Blood on the lens": blood close before the eye spatters the view (a burst's, a close kill's, a shotgun's).
+	void spatterLens(const float middle[3], Uint8 splashColor, float share);
+	/// A blood's colour for its clouds and the lens: its middle colour, brighter.
+	Uint8 splashColorOf(const std::vector<Uint8> &blood) const;
+	std::unordered_map<const BattleUnit*, int> _pelletHits; // (the hits each unit took this frame: a shotgun's pellets, see noteHit)
 	bool _burstLookedThrough = false; // the burst being made is of the one looked through (see obliterateUnit): no blood on the lens
 	Uint32 _bloodStart = 0;          // when it splattered
 	float _bloodAmount = 0.0f;       // how much (it fades)

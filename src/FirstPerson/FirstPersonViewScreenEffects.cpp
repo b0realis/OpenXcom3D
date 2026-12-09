@@ -766,6 +766,324 @@ void FirstPersonView::applySignalGlitches()
 	}
 }
 
+
+/**
+ * Setting "Water warble": under the sea (a battle at a depth) the water is never quite still. Patches of stirred water
+ * drift through the world, now round a soldier, now anywhere near (see bornWaterPatch), each a few seconds, fading in and
+ * out; where one is, the picture bends a little: its pixels moved sideways (and half as much up and down) by a wave
+ * that runs through the patch, most in its middle, none at its edge (the owner, on a sprite flicker a player took for
+ * water, GitHub issue #300: "introduce some random water mixing/warble effects around soldiers or anywhere in the
+ * underwater map - but it should be lean and performant"). The patches are moved on here, and given as the picture
+ * has them: the card bends its picture with them as it puts the frame together (see PresentSource, gpuPresent), the CPU
+ * the few pixels under them (see warpWater). The same sums both ways: a pixel takes the pixel at its own place moved by
+ *   bend * (1 - s)^2 * sin(dy * waves + phase 0) across and half of bend * (1 - s)^2 * sin(dx * waves * 1.3 + phase 1) down,
+ * the sums of all patches rounded, where dx, dy is the pixel from the patch's middle and s = (dx / wide)^2 + (dy / high)^2
+ * (under 1 inside it). Not in a headset's eyes (the two would bend apart).
+ * @param place Set to each patch's middle on the picture (x, y) and one over its half width and height (pixels).
+ * @param wave Set to each patch's bend (pixels), its waves' number (radians a pixel) and the two waves' phases.
+ * @return How many patches there are on the picture (0: no bend).
+ */
+int FirstPersonView::waterWarble(float place[WaterPatches][4], float wave[WaterPatches][4])
+{
+	if (!Options::fpsWaterWarble || !_save || _save->getDepth() <= 0 || _eyePass || getWidth() < 64 || getHeight() < 64)
+	{
+		return 0;
+	}
+	const Uint32 now = SDL_GetTicks();
+	if (_waterBattle != _save)
+	{
+		// (a new battle: its patches born one after another from now on)
+		_waterBattle = _save;
+		for (int index = 0; index < WaterPatches; ++index)
+		{
+			_waterPatches[index] = WaterPatch();
+			_waterPatches[index].nextBirth = now + (Uint32)index * WaterPatchFade;
+		}
+	}
+	const double width = getWidth(), height = getHeight(), widest = WaterPatchWidest * height;
+	int count = 0;
+	for (WaterPatch &patch : _waterPatches)
+	{
+		if (!patch.alive)
+		{
+			if ((Sint32)(now - patch.nextBirth) < 0) continue;
+			if (!bornWaterPatch(patch, now))
+			{
+				patch.nextBirth = now + 250; // (nowhere to be seen now: tried again in a moment)
+				continue;
+			}
+		}
+		const Uint32 age = now - patch.born;
+		if (age >= patch.life)
+		{
+			patch.alive = false;
+			patch.nextBirth = now + 500 + waterRandom() % 2500;
+			continue;
+		}
+		// Where it is now on the picture, and how big: its radius each way in the world, the widest seen.
+		const double seconds = age / 1000.0;
+		const double middle[3] = { patch.at[0] + patch.drift[0] * seconds, patch.at[1] + patch.drift[1] * seconds, patch.at[2] };
+		double screenX, screenY, depth;
+		if (!projectToScreen(middle, screenX, screenY, depth))
+		{
+			continue;
+		}
+		double radius = 0.0;
+		for (int axis = 0; axis < 3; ++axis)
+		{
+			double edge[3] = { middle[0], middle[1], middle[2] }, edgeX, edgeY, edgeDepth;
+			edge[axis] += patch.radius;
+			if (projectToScreen(edge, edgeX, edgeY, edgeDepth)) radius = std::max(radius, std::hypot(edgeX - screenX, edgeY - screenY));
+		}
+		if (_iso) radius = std::max(radius, WaterIsoLeast * height); // (3DIso: as big round a soldier as in 3D up close)
+		radius = std::min(radius, widest);
+		const double wide = radius * 1.25;
+		if (radius < 4.0 || screenX + wide < 0.0 || screenX - wide >= width || screenY + radius < 0.0 || screenY - radius >= height)
+		{
+			continue;
+		}
+		// Faded in and out; its bend a share of its size on the picture, within bounds (none under half a pixel: nothing moves).
+		const double faded = std::min(1.0, std::min((double)age, (double)(patch.life - age)) / WaterPatchFade), strength = faded * faded * (3.0 - 2.0 * faded);
+		const double bend = std::clamp(radius * WaterBendShare, WaterBendLeast, WaterBendMost) * strength;
+		if (bend < 0.5)
+		{
+			continue;
+		}
+		place[count][0] = (float)screenX;
+		place[count][1] = (float)screenY;
+		place[count][2] = (float)(1.0 / wide);
+		place[count][3] = (float)(1.0 / radius);
+		wave[count][0] = (float)bend;
+		wave[count][1] = (float)(2.0 * Pi / std::max(12.0, radius * WaterWaveShare));
+		wave[count][2] = (float)std::fmod(patch.phase[0] + seconds * 2.2, 2.0 * Pi);
+		wave[count][3] = (float)std::fmod(patch.phase[1] + seconds * 1.7, 2.0 * Pi);
+		++count;
+	}
+	return count;
+}
+
+/**
+ * A patch of stirred water born (setting "Water warble", see waterWarble): half the time round a unit the player sees
+ * (one of his own, or one the squad sees: never one he doesn't, a patch round it would tell where it is), else
+ * anywhere near (3D: within eight tiles of the eye, on its level; 3DIso: on the map's shown level); a spot that shows on
+ * the picture. Its drift, size, life and waves' phases at random.
+ * @param patch The patch.
+ * @param now The time (SDL_GetTicks).
+ * @return False if no such spot was found in a few tries.
+ */
+bool FirstPersonView::bornWaterPatch(WaterPatch &patch, Uint32 now)
+{
+	const int sizeX = _save->getMapSizeX(), sizeY = _save->getMapSizeY(), sizeZ = _save->getMapSizeZ();
+	std::vector<const BattleUnit*> seen;
+	if (waterRandom() % 2 == 0)
+	{
+		for (const BattleUnit *unit : *_save->getUnits())
+		{
+			if (!unit->isOut() && unit->getTile() && (unit->getFaction() == FACTION_PLAYER || unit->getVisible())) seen.push_back(unit);
+		}
+	}
+	for (int tries = 0; tries < 4; ++tries)
+	{
+		double at[3];
+		if (!seen.empty())
+		{
+			const Position tile = seen[waterRandom() % seen.size()]->getPosition();
+			at[0] = tile.x * 16.0 + 8.0 + (int)(waterRandom() % 17) - 8;
+			at[1] = tile.y * 16.0 + 8.0 + (int)(waterRandom() % 17) - 8;
+			at[2] = tile.z * 24.0 + 6.0 + waterRandom() % 14;
+		}
+		else
+		{
+			int x, y, z;
+			if (_iso)
+			{
+				x = (int)(waterRandom() % (Uint32)sizeX);
+				y = (int)(waterRandom() % (Uint32)sizeY);
+				z = std::clamp(_isoViewLevel, 0, sizeZ - 1);
+			}
+			else
+			{
+				x = (int)std::floor(_eye[0] / 16.0) + (int)(waterRandom() % 17) - 8;
+				y = (int)std::floor(_eye[1] / 16.0) + (int)(waterRandom() % 17) - 8;
+				z = std::clamp((int)std::floor(_eye[2] / 24.0), 0, sizeZ - 1);
+			}
+			if (x < 0 || y < 0 || x >= sizeX || y >= sizeY) continue;
+			at[0] = x * 16.0 + 8.0;
+			at[1] = y * 16.0 + 8.0;
+			at[2] = z * 24.0 + 4.0 + waterRandom() % 14;
+		}
+		double screenX, screenY, depth;
+		if (!projectToScreen(at, screenX, screenY, depth) || screenX < 0.0 || screenY < 0.0 || screenX >= getWidth() || screenY >= getHeight()) continue;
+		patch.alive = true;
+		std::copy(at, at + 3, patch.at);
+		const double heading = (waterRandom() % 6283) / 1000.0, speed = WaterPatchDrift * (0.6 + (waterRandom() % 800) / 1000.0);
+		patch.drift[0] = std::cos(heading) * speed;
+		patch.drift[1] = std::sin(heading) * speed;
+		patch.radius = WaterPatchRadius * (0.67 + (waterRandom() % 667) / 1000.0);
+		patch.born = now;
+		patch.life = WaterPatchLife + waterRandom() % (WaterPatchLife / 2);
+		patch.phase[0] = (waterRandom() % 6283) / 1000.0f;
+		patch.phase[1] = (waterRandom() % 6283) / 1000.0f;
+		return true;
+	}
+	return false;
+}
+
+/**
+ * The patches of stirred water bending the finished picture on the CPU (setting "Water warble", see waterWarble for the
+ * sums; the card's own picture is bent by the card, see PresentSource): only the pixels inside a patch, each taking the
+ * pixel its bend points at as the picture was (the patches' parts of it copied first). With the palette colours the
+ * frame's full colours and what tells which of its pixels show them move along: in 3D the card's (see trueColor and
+ * drawnOver), in 3DIso its own (see isoFullColours). Before the marks drawn over everything: they stay where they are.
+ * @param iso True for 3DIso on the map's slant.
+ */
+void FirstPersonView::warpWater(bool iso)
+{
+	float place[WaterPatches][4], wave[WaterPatches][4];
+	const int count = waterWarble(place, wave);
+	if (count == 0)
+	{
+		return;
+	}
+	const int width = getWidth(), height = getHeight();
+	const size_t pixels = (size_t)width * height;
+
+	// The pictures that move: rows of pixels of a number of bytes each.
+	struct Plane { Uint8 *data; size_t pitch; int bytes; };
+	Plane planes[7];
+	int planeCount = 0;
+	planes[planeCount++] = { getRaw(0, 0), (size_t)getPitch(), 1 };
+	auto add = [&](auto &picture) {
+		if (picture.size() == pixels) planes[planeCount++] = { (Uint8 *)picture.data(), (size_t)width * sizeof(picture[0]), (int)sizeof(picture[0]) };
+	};
+	if (iso)
+	{
+		if (_isoFull.size() == pixels && _isoPainted.size() == pixels) { add(_isoFull); add(_isoPainted); }
+	}
+	else if (_hasTrueColor && _trueColor.size() == pixels && _rayColors.size() == pixels)
+	{
+		add(_trueColor);
+		add(_rayColors);
+		add(_ownColours);
+		add(_unitVeil);
+		if (_hasLightShafts) add(_smokeVeil);
+	}
+
+	// Each patch's box on the picture, the part of it its pixels may come from (as far round as all the bends together
+	// reach), where that part's copy of each picture starts, and its columns' and rows' shares of the sums.
+	int reach = 1;
+	for (int index = 0; index < count; ++index) reach += (int)std::ceil(wave[index][0]);
+	struct Box { int left, top, right, bottom, fromLeft, fromTop, fromRight, fromBottom; size_t copyAt[7], tableAt; };
+	Box boxes[WaterPatches];
+	size_t copySize = 0, tableSize = 0;
+	for (int index = 0; index < count; ++index)
+	{
+		Box &box = boxes[index];
+		const float wide = 1.0f / place[index][2], high = 1.0f / place[index][3];
+		box.left = std::max(0, (int)std::floor(place[index][0] - wide));
+		box.right = std::max(box.left, std::min(width, (int)std::ceil(place[index][0] + wide) + 1));
+		box.top = std::max(0, (int)std::floor(place[index][1] - high));
+		box.bottom = std::max(box.top, std::min(height, (int)std::ceil(place[index][1] + high) + 1));
+		box.fromLeft = std::max(0, box.left - reach);
+		box.fromRight = std::min(width, box.right + reach);
+		box.fromTop = std::max(0, box.top - reach);
+		box.fromBottom = std::min(height, box.bottom + reach);
+		for (int plane = 0; plane < planeCount; ++plane)
+		{
+			box.copyAt[plane] = copySize;
+			copySize += (size_t)(box.fromRight - box.fromLeft) * (box.fromBottom - box.fromTop) * planes[plane].bytes;
+		}
+		box.tableAt = tableSize;
+		tableSize += 2 * (size_t)(box.right - box.left) + 2 * (size_t)(box.bottom - box.top);
+	}
+	_waterCopy.resize(copySize);
+	_waterTables.resize(tableSize);
+	for (int index = 0; index < count; ++index)
+	{
+		const Box &box = boxes[index];
+		const int fromWidth = box.fromRight - box.fromLeft;
+		for (int plane = 0; plane < planeCount; ++plane)
+		{
+			const int bytes = planes[plane].bytes;
+			for (int y = box.fromTop; y < box.fromBottom; ++y)
+			{
+				std::copy(planes[plane].data + y * planes[plane].pitch + (size_t)box.fromLeft * bytes, planes[plane].data + y * planes[plane].pitch + (size_t)box.fromRight * bytes,
+					_waterCopy.data() + box.copyAt[plane] + (size_t)(y - box.fromTop) * fromWidth * bytes);
+			}
+		}
+		// (columns: their share of s, then the down wave; rows: their share of s, then the across wave)
+		float *table = _waterTables.data() + box.tableAt;
+		const int boxWidth = box.right - box.left, boxHeight = box.bottom - box.top;
+		for (int x = box.left; x < box.right; ++x)
+		{
+			const float along = (float)x - place[index][0], share = along * place[index][2];
+			table[x - box.left] = share * share;
+			table[boxWidth + x - box.left] = std::sin(along * wave[index][1] * 1.3f + wave[index][3]);
+		}
+		for (int y = box.top; y < box.bottom; ++y)
+		{
+			const float along = (float)y - place[index][1], share = along * place[index][3];
+			table[2 * boxWidth + y - box.top] = share * share;
+			table[2 * boxWidth + boxHeight + y - box.top] = std::sin(along * wave[index][1] + wave[index][2]);
+		}
+	}
+
+	// Each pixel inside a patch takes the pixel its bend points at, from the copies (a pixel in two patches gets the same
+	// twice): row by row, each patch's part of the row inside its outline only (its box's corners never bend); all the
+	// patches' rows band by band on the view's threads, in one go.
+	int top = height, bottom = 0;
+	for (int index = 0; index < count; ++index)
+	{
+		top = std::min(top, boxes[index].top);
+		bottom = std::max(bottom, boxes[index].bottom);
+	}
+	forEachBand(bottom - top, [&](int first, int end) {
+		for (int y = top + first; y < top + end; ++y)
+		{
+			for (int index = 0; index < count; ++index)
+			{
+				const Box &box = boxes[index];
+				if (y < box.top || y >= box.bottom) continue;
+				const int boxWidth = box.right - box.left, fromWidth = box.fromRight - box.fromLeft;
+				const float rowShare = _waterTables[box.tableAt + 2 * boxWidth + (y - box.top)];
+				if (rowShare >= 1.0f) continue;
+				// (the row inside the outline: where its columns' share is under what the row's leaves, a pixel to spare)
+				const float half = std::sqrt(1.0f - rowShare) / place[index][2];
+				const int left = std::max(box.left, (int)std::floor(place[index][0] - half) - 1);
+				const int right = std::min(box.right, (int)std::ceil(place[index][0] + half) + 2);
+				for (int x = left; x < right; ++x)
+				{
+					float acrossMove = 0.0f, downMove = 0.0f;
+					for (int other = 0; other < count; ++other)
+					{
+						const Box &its = boxes[other];
+						if (x < its.left || x >= its.right || y < its.top || y >= its.bottom) continue;
+						const float *table = _waterTables.data() + its.tableAt;
+						const int itsWidth = its.right - its.left, itsHeight = its.bottom - its.top;
+						float bend = 1.0f - (table[x - its.left] + table[2 * itsWidth + y - its.top]);
+						if (bend <= 0.0f) continue;
+						bend *= bend * wave[other][0];
+						acrossMove += bend * table[2 * itsWidth + itsHeight + y - its.top];
+						downMove += 0.5f * bend * table[itsWidth + x - its.left];
+					}
+					const int fromX = std::clamp(x + (int)std::floor(acrossMove + 0.5f), box.fromLeft, box.fromRight - 1);
+					const int fromY = std::clamp(y + (int)std::floor(downMove + 0.5f), box.fromTop, box.fromBottom - 1);
+					if (fromX == x && fromY == y) continue;
+					const size_t from = (size_t)(fromY - box.fromTop) * fromWidth + (fromX - box.fromLeft);
+					for (int plane = 0; plane < planeCount; ++plane)
+					{
+						const Plane &picture = planes[plane];
+						Uint8 *to = picture.data + y * picture.pitch + (size_t)x * picture.bytes;
+						const Uint8 *source = _waterCopy.data() + box.copyAt[plane] + from * picture.bytes;
+						if (picture.bytes == 1) *to = *source;
+						else std::copy(source, source + picture.bytes, to);
+					}
+				}
+			}
+		}
+	});
+}
+
 }
 
 // Thanks mom and dad! You were the ones who exposed me to my first comp.
