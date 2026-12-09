@@ -73277,10 +73277,10 @@ index 000000000..16362d2b7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonParticles.cpp b/src/FirstPerson/FirstPersonParticles.cpp
 new file mode 100644
-index 000000000..f568464e4
+index 000000000..9870f8a16
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonParticles.cpp
-@@ -0,0 +1,292 @@
+@@ -0,0 +1,317 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -73355,10 +73355,35 @@ index 000000000..f568464e4
 + */
 +void FirstPersonParticles::add(const Particle &particle)
 +{
-+	if (_accepting && _particles.size() < Max)
++	// (the life around the camera and the weather leave EffectsHeadroom places free for the battle's effects)
++	const size_t limit = particle.group == EFFECT ? Max : Max - EffectsHeadroom;
++	if (_accepting && _particles.size() < limit)
 +	{
 +		_particles.push_back(particle);
 +	}
++}
++
++/**
++ * Makes room for more particles if there isn't enough: the oldest of the life around the camera (AMBIENT) and the weather
++ * (WEATHER) are taken out, as many as are needed, never the battle's effects (they come again: bubbles rise anew, the rain
++ * falls on). For a burst that wants room for all its pieces (see FirstPersonView::burstPieces).
++ * @param wanted The room wanted.
++ * @return The room there is now.
++ */
++size_t FirstPersonParticles::makeRoom(size_t wanted)
++{
++	if (room() >= wanted)
++	{
++		return room();
++	}
++	size_t needed = wanted - room();
++	// (the oldest first: the list keeps the order they were added in)
++	_particles.erase(std::remove_if(_particles.begin(), _particles.end(), [&needed](const Particle &particle) {
++		if (needed == 0 || particle.group == EFFECT) return false;
++		--needed;
++		return true;
++	}), _particles.end());
++	return room();
 +}
 +
 +/**
@@ -73575,10 +73600,10 @@ index 000000000..f568464e4
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonParticles.h b/src/FirstPerson/FirstPersonParticles.h
 new file mode 100644
-index 000000000..410a8d434
+index 000000000..0b126e99b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonParticles.h
-@@ -0,0 +1,139 @@
+@@ -0,0 +1,146 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -73683,6 +73708,10 @@ index 000000000..410a8d434
 +	Uint32 _seed;                     // State of the particles' own random number generator (never zero).
 +	bool _accepting = true;           // New particles are taken in (not while particles are off: see setAccepting).
 +	static constexpr size_t Max = 6000; // The most particles there can be at once; more are dropped. (constexpr: a definition too, which std::min by reference needs where nothing is inlined: the ASan build)
++	/// The places the life around the camera and the weather leave free for the battle's effects: bubbles, marine snow, rain
++	/// and dust stop at Max less this, so a burst or a blast always finds room (the owner, GitHub issue #300: under the sea the
++	/// bubbles filled the pool and a body burst into no pieces at all, "keep the bubbles lower so there is always headroom").
++	static constexpr size_t EffectsHeadroom = 2000;
 +public:
 +	/// Creates an empty particle system.
 +	FirstPersonParticles();
@@ -73702,6 +73731,9 @@ index 000000000..410a8d434
 +	void cull(Group group, float centerX, float centerY, float radius);
 +	/// How many particles of a group there are.
 +	int count(Group group) const;
++	/// Makes room for `wanted` more particles if there isn't: the oldest of the life around the camera and the weather go
++	/// first (they come again), never the battle's effects. Returns the room there is then.
++	size_t makeRoom(size_t wanted);
 +	/// How many more particles there is room for.
 +	size_t room() const { return Max - std::min(Max, _particles.size()); }
 +	/// All the particles.
@@ -95233,10 +95265,10 @@ index 000000000..8168082e2
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..b6c404961
+index 000000000..2fd0ca89f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,6655 @@
+@@ -0,0 +1,6658 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -98064,8 +98096,11 @@ index 000000000..b6c404961
 +{
 +	typedef FirstPersonParticles P;
 +	const float strength = blast ? 1.3f : 1.0f;
-+	const size_t room = _particles.room() > ObliterationRoomKept ? _particles.room() - ObliterationRoomKept : 0;
 +	const size_t extras = (size_t)((ObliterationSprayDrops + BloodSplashPuffs + 20 + ObliterationPieces * ObliterationDrips / ObliterationDripEvery) * size * size);
++	// (room for all of it, the life around the camera and the weather making way: under the sea the bubbles had filled the
++	// pool and a body burst into nothing, GitHub issue #300)
++	_particles.makeRoom(ObliterationRoomKept + extras + pieces.size());
++	const size_t room = _particles.room() > ObliterationRoomKept ? _particles.room() - ObliterationRoomKept : 0;
 +	const size_t taken = std::min(pieces.size(), room > extras ? room - extras : 0);
 +	// A random way in all directions (spread evenly over a sphere), for the pieces at the body's very middle and the spray.
 +	auto anyWay = [this](float way[3]) {

@@ -2825,8 +2825,11 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 {
 	typedef FirstPersonParticles P;
 	const float strength = blast ? 1.3f : 1.0f;
-	const size_t room = _particles.room() > ObliterationRoomKept ? _particles.room() - ObliterationRoomKept : 0;
 	const size_t extras = (size_t)((ObliterationSprayDrops + BloodSplashPuffs + 20 + ObliterationPieces * ObliterationDrips / ObliterationDripEvery) * size * size);
+	// (room for all of it, the life around the camera and the weather making way: under the sea the bubbles had filled the
+	// pool and a body burst into nothing, GitHub issue #300)
+	_particles.makeRoom(ObliterationRoomKept + extras + pieces.size());
+	const size_t room = _particles.room() > ObliterationRoomKept ? _particles.room() - ObliterationRoomKept : 0;
 	const size_t taken = std::min(pieces.size(), room > extras ? room - extras : 0);
 	// A random way in all directions (spread evenly over a sphere), for the pieces at the body's very middle and the spray.
 	auto anyWay = [this](float way[3]) {

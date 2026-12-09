@@ -72,10 +72,35 @@ FirstPersonParticles::FirstPersonParticles() : _seed(0x9E3779B9u)
  */
 void FirstPersonParticles::add(const Particle &particle)
 {
-	if (_accepting && _particles.size() < Max)
+	// (the life around the camera and the weather leave EffectsHeadroom places free for the battle's effects)
+	const size_t limit = particle.group == EFFECT ? Max : Max - EffectsHeadroom;
+	if (_accepting && _particles.size() < limit)
 	{
 		_particles.push_back(particle);
 	}
+}
+
+/**
+ * Makes room for more particles if there isn't enough: the oldest of the life around the camera (AMBIENT) and the weather
+ * (WEATHER) are taken out, as many as are needed, never the battle's effects (they come again: bubbles rise anew, the rain
+ * falls on). For a burst that wants room for all its pieces (see FirstPersonView::burstPieces).
+ * @param wanted The room wanted.
+ * @return The room there is now.
+ */
+size_t FirstPersonParticles::makeRoom(size_t wanted)
+{
+	if (room() >= wanted)
+	{
+		return room();
+	}
+	size_t needed = wanted - room();
+	// (the oldest first: the list keeps the order they were added in)
+	_particles.erase(std::remove_if(_particles.begin(), _particles.end(), [&needed](const Particle &particle) {
+		if (needed == 0 || particle.group == EFFECT) return false;
+		--needed;
+		return true;
+	}), _particles.end());
+	return room();
 }
 
 /**

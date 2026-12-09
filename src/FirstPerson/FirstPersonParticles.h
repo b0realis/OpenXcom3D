@@ -102,6 +102,10 @@ private:
 	Uint32 _seed;                     // State of the particles' own random number generator (never zero).
 	bool _accepting = true;           // New particles are taken in (not while particles are off: see setAccepting).
 	static constexpr size_t Max = 6000; // The most particles there can be at once; more are dropped. (constexpr: a definition too, which std::min by reference needs where nothing is inlined: the ASan build)
+	/// The places the life around the camera and the weather leave free for the battle's effects: bubbles, marine snow, rain
+	/// and dust stop at Max less this, so a burst or a blast always finds room (the owner, GitHub issue #300: under the sea the
+	/// bubbles filled the pool and a body burst into no pieces at all, "keep the bubbles lower so there is always headroom").
+	static constexpr size_t EffectsHeadroom = 2000;
 public:
 	/// Creates an empty particle system.
 	FirstPersonParticles();
@@ -121,6 +125,9 @@ public:
 	void cull(Group group, float centerX, float centerY, float radius);
 	/// How many particles of a group there are.
 	int count(Group group) const;
+	/// Makes room for `wanted` more particles if there isn't: the oldest of the life around the camera and the weather go
+	/// first (they come again), never the battle's effects. Returns the room there is then.
+	size_t makeRoom(size_t wanted);
 	/// How many more particles there is room for.
 	size_t room() const { return Max - std::min(Max, _particles.size()); }
 	/// All the particles.
