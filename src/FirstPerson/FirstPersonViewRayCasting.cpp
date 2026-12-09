@@ -84,6 +84,33 @@
 namespace OpenXcom
 {
 
+/// The terrain's shades (SceneColors::shaded): a step down a colour's ramp turns a white or a grey into a colour when the
+/// colour itself darkened to the step's brightness reads as a neutral, its CIELAB saturation (chroma over lightness) under
+/// ShadeNeutralSaturation, and the step as a colour, its CIELAB chroma at least ShadeTintedChroma and ShadeTintedTimes the
+/// darkened colour's. Final Mod Pack's white siding (UFO's colour 176, the top of a pink ramp): saturation 0.12, its third
+/// step down chroma 23 against 9 darkened. A colour that reads as a colour keeps its ramp, its hue drifting as the artist drew
+/// it (the UFOs' lavender, saturation 0.37, its ramp to a purple), and so do the greys whose ramp only warms a little into
+/// the dark (UFO's group 5: chroma 14 at most).
+static const float ShadeNeutralSaturation = 0.2f, ShadeTintedChroma = 15.0f, ShadeTintedTimes = 2.0f;
+
+/**
+ * A colour's CIELAB lightness and chroma, for the terrain's shades (see ShadeNeutralSaturation).
+ * @param red, green, blue The colour, sRGB, 0 .. 255.
+ * @param lightness Set to its lightness L* (0 .. 100).
+ * @param chroma Set to its chroma C*ab.
+ */
+static void labChroma(float red, float green, float blue, float &lightness, float &chroma)
+{
+	auto linear = [](float value) { value /= 255.0f; return value <= 0.04045f ? value / 12.92f : std::pow((value + 0.055f) / 1.055f, 2.4f); };
+	const float r = linear(red), g = linear(green), b = linear(blue);
+	auto f = [](float t) { return t > 216.0f / 24389.0f ? std::cbrt(t) : (24389.0f / 27.0f * t + 16.0f) / 116.0f; };
+	const float fx = f((0.4124f * r + 0.3576f * g + 0.1805f * b) / 0.95047f), fy = f(0.2126f * r + 0.7152f * g + 0.0722f * b),
+		fz = f((0.0193f * r + 0.1192f * g + 0.9505f * b) / 1.08883f);
+	lightness = 116.0f * fy - 16.0f;
+	const float a = 500.0f * (fx - fy), bLab = 200.0f * (fy - fz);
+	chroma = std::sqrt(a * a + bLab * bLab);
+}
+
 /// One turn of the sine in WaveSineSteps steps, for the sea's waves (see waveHeight).
 static const std::array<float, WaveSineSteps> WaveSine = []
 {
@@ -545,6 +572,55 @@ void FirstPersonView::updateColors()
 		_colors.flareTint[0] = 0;
 		_colors.unseenTint[0] = 0;
 		for (int step = 0; step < DarkFadeSteps; ++step) _colors.darkFade[step][0] = 0;
+		// Each colour's shades (see SceneColors::shaded): its ramp's, but where a step turns a white or a grey into a colour
+		// (see ShadeNeutralSaturation), the palette's colour nearest the colour itself darkened to the step's brightness.
+		// Through night vision the ramp. Which steps, judged in the palette the art was drawn in, the battlescape's own: an
+		// environment (the big mods' Mars, heat, cold, acid, the sea) or the sea's depth (TFTD's) recolours every colour, its
+		// whites and greys too, into its light, which the map shows alike; judged in its colours, its tint was taken out of
+		// every shadow (TFTD's depths: 15, 12 and 9 colours against the surface's 3, picked lavender, olive and brown). The colour
+		// taken there: the battle's palette's nearest to its own colour darkened, as the full-colour picture shows it.
+		const Palette *artPalette = _save->getMod()->getPalette("BACKUP_PAL_BATTLESCAPE", false);
+		const SDL_Color *art = artPalette ? artPalette->getColors() : palette;
+		for (int index = 0; index < 256; ++index)
+		{
+			_colors.shadedKept[0][index] = _colors.shadedKept[1][index] = 0;
+			const SDL_Color &own = art[index];
+			const float ownLuminance = own.r * 0.3f + own.g * 0.59f + own.b * 0.11f;
+			const int steps = 15 - (index & 15);
+			for (int step = 1; step <= 15; ++step)
+			{
+				if (step > steps)
+				{
+					// (past the group's darkest: as its darkest, see shadedColor)
+					_colors.shaded[step - 1][index] = steps ? _colors.shaded[steps - 1][index] : (Uint8)index;
+					if (steps && ((_colors.shadedKept[(steps - 1) / 8][index] >> ((steps - 1) % 8)) & 1))
+						_colors.shadedKept[(step - 1) / 8][index] |= (Uint8)(1 << ((step - 1) % 8));
+					continue;
+				}
+				const Uint8 ramp = (Uint8)(index + step);
+				_colors.shaded[step - 1][index] = ramp;
+				const SDL_Color &next = art[ramp];
+				const float rampLuminance = next.r * 0.3f + next.g * 0.59f + next.b * 0.11f;
+				// (a step no darker than the colour isn't a shade of it: a group that is no ramp, UFO's last with its
+				// yellows, as the map shades it too)
+				if (!index || goggles || ownLuminance <= 0.0f || rampLuminance <= 0.0f || rampLuminance >= ownLuminance) continue;
+				const float kept = rampLuminance / ownLuminance;
+				const float darkened[3] = { std::min(255.0f, own.r * kept), std::min(255.0f, own.g * kept), std::min(255.0f, own.b * kept) };
+				float darkenedLightness, darkenedChroma, rampLightness, rampChroma;
+				labChroma(darkened[0], darkened[1], darkened[2], darkenedLightness, darkenedChroma);
+				labChroma(next.r, next.g, next.b, rampLightness, rampChroma);
+				if (darkenedChroma >= ShadeNeutralSaturation * std::max(darkenedLightness, 1e-6f) || rampChroma < ShadeTintedChroma
+					|| rampChroma < ShadeTintedTimes * darkenedChroma)
+				{
+					continue;
+				}
+				const SDL_Color &shownOwn = palette[index], &shownNext = palette[ramp];
+				const float shownOwnLuminance = shownOwn.r * 0.3f + shownOwn.g * 0.59f + shownOwn.b * 0.11f;
+				const float shownKept = shownOwnLuminance > 0.0f ? (shownNext.r * 0.3f + shownNext.g * 0.59f + shownNext.b * 0.11f) / shownOwnLuminance : 0.0f;
+				_colors.shaded[step - 1][index] = nearest(std::min(255.0f, shownOwn.r * shownKept), std::min(255.0f, shownOwn.g * shownKept), std::min(255.0f, shownOwn.b * shownKept));
+				_colors.shadedKept[(step - 1) / 8][index] |= (Uint8)(1 << ((step - 1) % 8));
+			}
+		}
 	}
 
 	// The sun stands high in the north-west by day; at night there is only the moon, and the
@@ -999,14 +1075,44 @@ Uint8 FirstPersonView::isoColouredLight(Uint8 shaded, Uint8 raw, const float poi
 	return _isoNearest[((red >> 3) << 10) | ((green >> 3) << 5) | (blue >> 3)];
 }
 
-Uint32 FirstPersonView::isoFullColour(Uint8 raw, float shade, float flare, const float point[3], bool coloured) const
+void FirstPersonView::shadedRgb(Uint8 color, int shades, float rgb[3]) const
+{
+	const SDL_Color *palette = getPalette();
+	const SDL_Color &shown = palette[shadedOrBlack(color, shades)];
+	rgb[0] = shown.r;
+	rgb[1] = shown.g;
+	rgb[2] = shown.b;
+	if (shades <= 0 || (color & 15) + shades > 15 || !((_colors.shadedKept[(shades - 1) / 8][color] >> ((shades - 1) % 8)) & 1)) return;
+	// (the colour itself darkened to the ramp's step's brightness, as the table's nearest was picked: see updateColors)
+	const SDL_Color &own = palette[color], &next = palette[color + shades];
+	const float ownLuminance = own.r * 0.3f + own.g * 0.59f + own.b * 0.11f, rampLuminance = next.r * 0.3f + next.g * 0.59f + next.b * 0.11f;
+	if (ownLuminance <= 0.0f) return;
+	const float kept = rampLuminance / ownLuminance;
+	rgb[0] = std::min(255.0f, own.r * kept);
+	rgb[1] = std::min(255.0f, own.g * kept);
+	rgb[2] = std::min(255.0f, own.b * kept);
+}
+
+Uint32 FirstPersonView::isoFullColour(Uint8 raw, float shade, float flare, const float point[3], bool coloured, bool ownArt) const
 {
 	const SDL_Color *palette = getPalette();
 	const float clamped = std::clamp(shade, 0.0f, 15.0f);
 	const int lower = (int)clamped;
 	const float between = clamped - lower;
-	const SDL_Color &from = palette[isoShaded(raw, lower)], &to = palette[isoShaded(raw, std::min(15, lower + 1))];
-	float rgb[3] = { from.r + (to.r - from.r) * between, from.g + (to.g - from.g) * between, from.b + (to.b - from.b) * between };
+	float from[3], to[3];
+	if (ownArt)
+	{
+		// (our 3D art, as the 3D view shades it: see SceneColors::shaded)
+		shadedRgb(raw, lower, from);
+		shadedRgb(raw, std::min(15, lower + 1), to);
+	}
+	else
+	{
+		const SDL_Color &fromColor = palette[isoShaded(raw, lower)], &toColor = palette[isoShaded(raw, std::min(15, lower + 1))];
+		from[0] = fromColor.r; from[1] = fromColor.g; from[2] = fromColor.b;
+		to[0] = toColor.r; to[1] = toColor.g; to[2] = toColor.b;
+	}
+	float rgb[3] = { from[0] + (to[0] - from[0]) * between, from[1] + (to[1] - from[1]) * between, from[2] + (to[2] - from[2]) * between };
 	if (flare > 0.0f)
 	{
 		// (a flare's light is red, as the 3D view's: see flareTint)
@@ -1545,7 +1651,8 @@ Uint8 FirstPersonView::shadeHit(Hit &hit, const float rayOrigin[3], const float 
 	}
 	// (The sea stops short of its groups' last shades, all but black, see WaterDarkestShade.)
 	const int darkest = onSea ? std::max(baseColor & 15, WaterDarkestShade) : 15;
-	Uint8 color = darkEnoughForBlack ? shadeColor(baseColor, wholeShades) : (Uint8)((baseColor & 0xF0) | std::min(darkest, (baseColor & 15) + wholeShades));
+	// (down the colour's ramp, a white or a grey kept as it is where the ramp would turn it into a colour: see SceneColors::shaded)
+	Uint8 color = darkEnoughForBlack ? shadedOrBlack(baseColor, wholeShades) : shadedColor(baseColor, std::min(darkest, (baseColor & 15) + wholeShades) - (baseColor & 15));
 	if (!onSea && !onSteadyUfo && (baseColor & 15) + wholeShades > 15)
 	{
 		// Past its group's end it goes to black by way of the palette's darker colours, the
@@ -1759,7 +1866,7 @@ Uint8 FirstPersonView::colorOutsideMap(const float rayOrigin[3], const float ray
 			const int darkest = ground->water ? std::max(color & 15, WaterDarkestShade) : 15;
 			const bool pastGroup = !ground->water && (color & 15) + shades > 15;
 			color = pastGroup ? fadedToBlack((Uint8)(color | 15), blackShare, dither(pixelX + 1, pixelY + 2)) // (by way of the palette's darker colours: see DarkFadeSteps)
-				: blackShare > dither(pixelX + 1, pixelY + 2) ? shadeColor(color, shades) : (Uint8)((color & 0xF0) | std::min(darkest, (color & 15) + std::max(0, shades)));
+				: blackShare > dither(pixelX + 1, pixelY + 2) ? shadedOrBlack(color, shades) : shadedColor(color, std::min(darkest, (color & 15) + std::max(0, shades)) - (color & 15));
 			// The haze closes in towards the horizon, spread over a longer distance than on the
 			// map so the ground fades out gradually; under the sea the murk closes in as on the map.
 			const float haze = _colors.underwater ? smoothstep(_maxDistance * 0.12f, _maxDistance * 0.65f, groundDistance)
@@ -2383,7 +2490,7 @@ void FirstPersonView::renderRows()
 					if (coloured) color = isoColouredLight(color, shading.raw, shading.point, leftColumn, topRow);
 					if ((_isoExtras & IsoExtraTrueColour) && _isoFull.size() == (size_t)width * height && shading.valid && !_map->getNightVisionColor())
 					{
-						_isoFull[at] = isoFullColour(shading.raw, shading.shade, shading.flare, shading.point, coloured);
+						_isoFull[at] = isoFullColour(shading.raw, shading.shade, shading.flare, shading.point, coloured, true);
 						_isoPainted[at] = color;
 					}
 				}
@@ -2448,7 +2555,7 @@ void FirstPersonView::renderRows()
 						if (trueColour)
 						{
 							const size_t at = (size_t)topRow * width + leftColumn;
-							_isoFull[at] = isoFullColour(artRaw, shade, flare, point, coloured); // (shade: the light there less the flare's, above)
+							_isoFull[at] = isoFullColour(artRaw, shade, flare, point, coloured, false); // (shade: the light there less the flare's, above)
 							_isoPainted[at] = color;
 						}
 					}

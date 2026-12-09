@@ -528,18 +528,22 @@ const size_t GoreStainsMost = 3000;
  * bigger (its area by the drop's) instead: a spray's drops pool into splashes, and a battle keeps few marks. The owner,
  * on GitHub issue #284 (a player: "blood stains from obliteration blood on ceilings, walls, and especially floors would
  * do good, and leave some notable evidence of death without a corpse").
+ * The way the face looks is kept with the colour (its bits from 8 up, see drawDecals): a stain shows only where its face can
+ * be seen, not through a thin wall on the face behind it.
  * @param pos The point on the face it met, in voxels.
  * @param color The blood's palette colour.
  * @param radius The stain's radius, in voxels (a drop's see GoreDropRadius; a burst's pool on the floor, GorePoolRadius).
+ * @param face The way the face looks (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z), or -1 if not known.
  */
-void FirstPersonView::addGore(const float pos[3], Uint8 color, float radius)
+void FirstPersonView::addGore(const float pos[3], Uint8 color, float radius, int face)
 {
 	if (!_save || !color) return;
 	std::vector<int> &gore = _save->getGore();
 	const int x = (int)std::lround(pos[0] * 8.0), y = (int)std::lround(pos[1] * 8.0), z = (int)std::lround(pos[2] * 8.0);
+	const int colorAndFace = (int)color | (face >= 0 && face < 6 ? face + 1 : 0) << 8;
 	for (size_t at = 0; at + 4 < gore.size(); at += 5)
 	{
-		if (gore[at + 3] != color) continue;
+		if (gore[at + 3] != colorAndFace) continue; // (the same blood on the same way of face)
 		const double was = gore[at + 4] / 8.0, dx = (gore[at] - x) / 8.0, dy = (gore[at + 1] - y) / 8.0, dz = (gore[at + 2] - z) / 8.0;
 		const double join = (was + radius) * GoreJoin;
 		if (dx * dx + dy * dy + dz * dz <= join * join)
@@ -552,7 +556,7 @@ void FirstPersonView::addGore(const float pos[3], Uint8 color, float radius)
 	{
 		gore.erase(gore.begin(), gore.begin() + 5);
 	}
-	gore.insert(gore.end(), { x, y, z, (int)color, (int)std::lround(radius * 8.0) });
+	gore.insert(gore.end(), { x, y, z, colorAndFace, (int)std::lround(radius * 8.0) });
 }
 
 /// Setting "Blood trails" (see drawBlood): a step's drops, at most BloodDropsMost to a place, each BloodDropLeast to
@@ -768,10 +772,32 @@ void FirstPersonView::drawDecals()
 	// Setting "Obliteration gore": the bursts' bloodstains (kept in the save, see addGore), under the newer marks.
 	if (Options::fpsObliterationGore)
 	{
+		// (only a stain on a face the eye is in front of: a mark is a ball round its point, and a stain on the inside of a hull
+		// showed on its outside too, in 3DIso on the art outside, which lies a voxel into the wall's tile, and in 3D through a
+		// thin wall, and a ceiling's on the floor above in 3DIso (a tester, GitHub issue #300: "blood when on "true
+		// isometric", has blood on wrong sides of tiles, the blood on outside of hull sprayed the inside"); the way its face
+		// looks is kept from bit 8 up; a stain saved before it was lies on the face between a solid voxel and an open one,
+		// found from the voxels as they are now: none found, drawn as it was)
+		auto faceOf = [this](const double world[3])
+		{
+			for (int axis = 0; axis < 3; ++axis)
+			{
+				const double onFace = std::round(world[axis]);
+				if (std::abs(world[axis] - onFace) > 0.01) continue;
+				int voxel[3] = { (int)std::floor(world[0]), (int)std::floor(world[1]), (int)std::floor(world[2]) };
+				voxel[axis] = (int)onFace;
+				const bool ahead = solidVoxel(voxel[0], voxel[1], voxel[2]);
+				--voxel[axis];
+				if (ahead != solidVoxel(voxel[0], voxel[1], voxel[2])) return axis * 2 + (ahead ? 1 : 0);
+			}
+			return -1;
+		};
 		const std::vector<int> &gore = _save->getGore();
 		for (size_t at = 0; at + 4 < gore.size(); at += 5)
 		{
 			const double world[3] = { gore[at] / 8.0, gore[at + 1] / 8.0, gore[at + 2] / 8.0 };
+			const int face = gore[at + 3] >> 8 ? (gore[at + 3] >> 8) - 1 : faceOf(world);
+			if (face >= 0 && face < 6 && (_eye[face / 2] - world[face / 2]) * ((face & 1) ? -1.0 : 1.0) <= 0.0) continue;
 			drawMark(world, gore[at + 4] / 8.0, 1, 0, (Uint8)gore[at + 3]);
 		}
 	}

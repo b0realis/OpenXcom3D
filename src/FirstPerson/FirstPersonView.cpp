@@ -202,6 +202,7 @@ void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 	_solidMasks.clear();
 	_paintedFloors.clear();
 	_hullUndersides.clear();
+	_outsideUndersideOf.clear();
 	_anyGlass = false;
 	_wallPaints.clear();
 	_wallPaintOf.clear();
@@ -1184,7 +1185,10 @@ void FirstPersonView::prepareIsoSmoothArt()
 	const Uint32 now = SDL_GetTicks();
 	const float step = _isoSmoothTick ? std::min(1.0f, (float)(now - _isoSmoothTick) / IsoSmoothFade) : 1.0f;
 	_isoSmoothTick = now;
-	const bool wanted = Options::fpsSpriteUpscale > 0 && _isoZoomTotal >= UpscaleFrom && _isoVoxelShare < 1.0f;
+	// (counted in the picture's own pixels, its rays: with "Render scale" under 100% at the display's resolution a map pixel
+	// spans fewer rays than view pixels, at normal size on a display twice the map's (50%) one, and smooth frames sampled
+	// once a pixel only blurred the art, GitHub issue #300)
+	const bool wanted = Options::fpsSpriteUpscale > 0 && isoRayGrid() >= UpscaleFrom && _isoVoxelShare < 1.0f;
 	if (!wanted)
 	{
 		_isoSmoothWaitSince = 0;

@@ -986,7 +986,7 @@ void FirstPersonMode::alienTurnMapCameras(Uint32 now)
 	{
 		// Still in sight: kept up, looking at the alien.
 		_alertUntil = now + AlertTime;
-		_alertLookAt = acting;
+		if (_alertLookAt != acting && chestPoint(acting, _alertLookPoint)) _alertLookAt = acting;
 	}
 	else if (!cameraUp || now - _alertSince >= AlienCameraHold)
 	{
@@ -1233,6 +1233,7 @@ void FirstPersonMode::popUpCamera(const BattleUnit *soldier, const std::string &
 	}
 	_alertUnit = soldier;
 	_alertLookAt = lookAt;
+	if (lookAt && !chestPoint(lookAt, _alertLookPoint)) _alertLookAt = nullptr; // (where it is now: a shooter nobody sees, where the fire comes from)
 	_alertText = why;
 	_alertUntil = now + AlertTime;
 }

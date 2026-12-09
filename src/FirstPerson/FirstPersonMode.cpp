@@ -4292,11 +4292,12 @@ void FirstPersonMode::updateIsoView()
 	Map *map = _state->_map;
 	followIsoPivotLevel();
 	// (extra "display": the display's own resolution, laid into it under the HUD, see blit; else the map's. "true colour" with
-	// it: the display in full colour, see FirstPerson::wantsFullColorDisplay)
-	const bool isoDisplay = _isoExtrasOn && (_isoExtras & FirstPersonView::IsoExtraDisplay);
+	// it: the display in full colour, see FirstPerson::wantsFullColorDisplay. Neither where nothing can be laid into the
+	// display, or only bent away from the HUD by the game's display filter: see FirstPerson::canPresentAtDisplaySize)
+	const bool isoDisplay = _isoExtrasOn && (_isoExtras & FirstPersonView::IsoExtraDisplay) && FirstPerson::canPresentAtDisplaySize();
 	FirstPerson::setIsoFullColour(isoDisplay && (_isoExtras & FirstPersonView::IsoExtraTrueColour) && _isoMode == 1);
 	int isoWidth = map->getWidth(), isoHeight = map->getHeight();
-	if (isoDisplay && FirstPerson::canPresentAtDisplaySize())
+	if (isoDisplay)
 	{
 		// (the picture is scaled alike both ways, see setIsoScale: only a display picture of the map's shape, square pixels)
 		int pictureX, pictureY, pictureWidth, pictureHeight;
@@ -4350,7 +4351,10 @@ void FirstPersonMode::updateIsoView()
 	const bool flareKey = held(Options::keyFpsFlare);
 	if (flareKey && !_isoFlareKeyDown && _isoMode == 1 && !isActive() && !_isoFlight.on) throwIsoFlare();
 	_isoFlareKeyDown = flareKey;
-	const int extrasNow = _isoExtrasOn ? _isoExtras : 0;
+	int extrasNow = _isoExtrasOn ? _isoExtras : 0;
+	// (nothing laid into the display, see isoDisplay above: the map's size and the palette's colours, the render scale's
+	// rays only for a picture at the display's size, see FirstPersonGpu's rayScale)
+	if (!FirstPerson::canPresentAtDisplaySize()) extrasNow &= ~(FirstPersonView::IsoExtraDisplay | FirstPersonView::IsoExtraTrueColour);
 	_isoView->setIsoExtras(extrasNow);
 	_isoView->setParticles((extrasNow & FirstPersonView::IsoExtraEffects) != 0); // (its own sparks, blood, debris)
 	_isoView->setShowFacing((extrasNow & FirstPersonView::IsoExtraFacing) && isKeyHeld(Options::keyFpsShowFacing));
@@ -4856,8 +4860,8 @@ void FirstPersonMode::updateIsoView()
 		_isoView->setIsoDissolve(posed && now - _isoTurnMeltStart < IsoTurnMeltTime && Options::fpsIsoSmooth ? (float)((now - _isoTurnMeltStart) / IsoTurnMeltTime) : 1.0f);
 	}
 	// (the map keeping its last picture in the aliens' turn, see Map::draw: 3DIso keeps its own too, not drawn anew where the
-	// game's camera went)
-	if (!_state->_map->showsKeptPicture() || dump) _isoView->invalidate();
+	// game's camera went; asked for now, the map's draw being still to come this frame, see Map::keepsPictureNow)
+	if (!_state->_map->keepsPictureNow() || dump) _isoView->invalidate();
 	if (dump)
 	{
 		const std::string folder = dumpFolder;

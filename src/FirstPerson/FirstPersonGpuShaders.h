@@ -643,7 +643,8 @@ uniform float uUfoPulse[32], uUfoBreath, uUfoFaceShade[64], uUfoRoofedFaceShade[
 
 const int SkyEarth = 0, SkySpace = 1, SkyOrbit = 2, SkyMoon = 3, SkyMars = 4, SkySea = 5, SkyVoid = 6;
 // The rows of uTables.
-const int HazeRow = 0, GlassRow = 9, UnseenRow = 10, FlareRow = 11, SceneRow = 12, BlackRow = 13, DarkFadeRow = 14, ReliefRow = 14 + DarkFadeSteps, UfoRows = 15 + DarkFadeSteps, RowsPerUfo = 14;
+const int HazeRow = 0, GlassRow = 9, UnseenRow = 10, FlareRow = 11, SceneRow = 12, BlackRow = 13, DarkFadeRow = 14, ReliefRow = 14 + DarkFadeSteps,
+	ShadedRow = 15 + DarkFadeSteps, ShadedKeptRow = 30 + DarkFadeSteps, UfoRows = 32 + DarkFadeSteps, RowsPerUfo = 14;
 // Where the scene's colours sit in their row.
 const int SceneSky = 0, SceneCloud = 32, SceneHaze = 40, SceneStar = 41, SceneMoon = 42, SceneSun = 43, SceneTapeYellow = 44, SceneTapeBlack = 45,
 	ScenePost = 46, SceneFaintStar = 47, SceneEarth = 48, SceneUnexplored = 52, SceneRock = 53, SceneWater = 54, SceneRockBase = 57;
@@ -653,6 +654,27 @@ const int TapeTextLength = 7;
 
 uint table(int row, uint color) { return texelFetch(uTables, row * 256 + int(color)).r; }
 uint scene(int index) { return texelFetch(uTables, SceneRow * 256 + index).r; }
+// A terrain colour so many shades darker within its group, no further than its group's darkest: down the palette's ramp, but
+// where the ramp would turn a white or a grey into a colour, the palette's colour nearest the colour itself darkened (see
+// FirstPersonView::SceneColors::shaded; a player, GitHub issue #300: white siding pink in a wall's shade).
+uint shadedColor(uint color, int shades) { return shades <= 0 ? color : table(ShadedRow + min(shades, 15) - 1, color); }
+// ... past its group's end black (as shadeColor).
+uint shadedOrBlack(uint color, int shades) { return shades > 0 && int(color & 15u) + shades > 15 ? 15u : shadedColor(color, shades); }
+// ... in full colour, no further than its group's darkest: the palette's colour, but the colour itself darkened to the ramp's
+// step's brightness where the ramp turns it into another colour (FirstPersonView::SceneColors::shadedKept).
+vec3 shadedRgb(uint color, int shades)
+{
+	shades = min(shades, 15 - int(color & 15u));
+	if (shades <= 0) return paletteRgb(color);
+	uint ramp = color + uint(shades);
+	if (((table(ShadedKeptRow + (shades - 1) / 8, color) >> uint((shades - 1) % 8)) & 1u) == 0u) return paletteRgb(ramp);
+	const vec3 Luminance = vec3(0.3, 0.59, 0.11);
+	vec3 own = paletteRgb(color);
+	float ownLuminance = dot(own, Luminance);
+	return ownLuminance > 0.0 ? min(vec3(255.0), own * (dot(paletteRgb(ramp), Luminance) / ownLuminance)) : paletteRgb(ramp);
+}
+// ... past its group's end black (as shadeColor).
+vec3 shadedOrBlackRgb(uint color, int shades) { return shades > 0 && int(color & 15u) + shades > 15 ? paletteRgb(15u) : shadedRgb(color, shades); }
 // A group's darkest colour on its way to black by how dark the place is, through the palette's darker colours (see the view's fadedToBlack).
 uint fadedToBlack(uint groupEnd, float blackShare, float threshold)
 {
@@ -1393,7 +1415,7 @@ uint colorOutsideMap(vec3 rayOrigin, vec3 rayDirection, float tExit, int exitAxi
 			uint unlit = color;
 			bool pastGroup = !groundIsWater && int(color & 15u) + shades > 15;
 			color = pastGroup ? fadedToBlack(color | 15u, blackShare, dither(pixelX + 1, pixelY + 2))
-				: blackShare > dither(pixelX + 1, pixelY + 2) ? shadeColor(color, shades) : ((color & 0xF0u) | uint(min(darkest, int(color & 15u) + max(0, shades))));
+				: blackShare > dither(pixelX + 1, pixelY + 2) ? shadedOrBlack(color, shades) : shadedColor(color, min(darkest, int(color & 15u) + max(0, shades)) - int(color & 15u));
 			float haze = uUnderwater != 0 ? smoothStep(uMaxDistance * 0.12, uMaxDistance * 0.65, groundDistance)
 				: smoothStep(uMaxDistance * hazeStart() * 0.67, uMaxDistance * 1.6, groundDistance);
 #ifdef REFLECTIONS
@@ -1411,8 +1433,8 @@ uint colorOutsideMap(vec3 rayOrigin, vec3 rayDirection, float tExit, int exitAxi
 				float exact = max(0.0, float(uAmbient) + uFaceShade[4] + waveShade + distanceShade(groundDistance));
 				if (uSmoothLight == 0) exact = floor(exact + dither(pixelX, pixelY));
 				int low = int(exact);
-				vec3 rgb = mix(paletteRgb((unlit & 0xF0u) | uint(min(darkest, int(unlit & 15u) + low))), paletteRgb((unlit & 0xF0u) | uint(min(darkest, int(unlit & 15u) + low + 1))), exact - float(low));
-				if (blackShare > 0.0) rgb = mix(rgb, mix(paletteRgb(shadeColor(unlit, low)), paletteRgb(shadeColor(unlit, low + 1)), exact - float(low)), blackShare);
+				vec3 rgb = mix(shadedRgb(unlit, min(darkest, int(unlit & 15u) + low) - int(unlit & 15u)), shadedRgb(unlit, min(darkest, int(unlit & 15u) + low + 1) - int(unlit & 15u)), exact - float(low));
+				if (blackShare > 0.0) rgb = mix(rgb, mix(shadedOrBlackRgb(unlit, low), shadedOrBlackRgb(unlit, low + 1), exact - float(low)), blackShare);
 #ifdef REFLECTIONS
 				if (mirrors)
 				{
@@ -2016,8 +2038,7 @@ vec3 mirrorSeen(vec3 from, vec3 direction, float reach, int pixelX, int pixelY)
 			metShade = pulseKind != 0 ? uUfoPulse[(pulseKind - 1) * 16 + int((tileNext.z >> 8) & 15u)] : min(metShade, 0.5);
 		}
 		metShade = max(0.0, metShade + 1.5);
-		seen = mix(paletteRgb((color & 0xF0u) | uint(min(15, int(color & 15u) + int(metShade)))),
-			paletteRgb((color & 0xF0u) | uint(min(15, int(color & 15u) + int(metShade) + 1))), metShade - floor(metShade));
+		seen = mix(shadedRgb(color, int(metShade)), shadedRgb(color, int(metShade) + 1), metShade - floor(metShade));
 		unitReach = met.t;
 	}
 	else
@@ -2451,7 +2472,8 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 		wholeShades = min(wholeShades, max(0, 15 - RockMottleShades - rockCeilingMiddle));
 	}
 	int darkest = onSea ? max(int(baseColor & 15u), WaterDarkestShade) : 15;
-	uint color = darkEnoughForBlack ? shadeColor(baseColor, wholeShades) : ((baseColor & 0xF0u) | uint(min(darkest, int(baseColor & 15u) + wholeShades)));
+	// (down the colour's ramp, a white or a grey kept as it is where the ramp would turn it into a colour: see shadedColor)
+	uint color = darkEnoughForBlack ? shadedOrBlack(baseColor, wholeShades) : shadedColor(baseColor, min(darkest, int(baseColor & 15u) + wholeShades) - int(baseColor & 15u));
 	if (!onSea && !onSteadyUfo && int(baseColor & 15u) + wholeShades > 15)
 	{
 		color = fadedToBlack(baseColor | 15u, blackShare, dither(pixelX + 1, pixelY + 2));
@@ -2517,9 +2539,9 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 			int low = int(exact);
 			float share = exact - float(low);
 			int cap = rockCeilingMiddle >= 0 ? max(0, 15 - RockMottleShades - rockCeilingMiddle) : 99;
-			uint lowLit = (baseColor & 0xF0u) | uint(min(darkest, int(baseColor & 15u) + min(low, cap)));
-			uint highLit = (baseColor & 0xF0u) | uint(min(darkest, int(baseColor & 15u) + min(low + 1, cap)));
-			rgb = mix(paletteRgb(lowLit), paletteRgb(highLit), share);
+			int lowSteps = min(darkest, int(baseColor & 15u) + min(low, cap)) - int(baseColor & 15u), highSteps = min(darkest, int(baseColor & 15u) + min(low + 1, cap)) - int(baseColor & 15u);
+			uint lowLit = shadedColor(baseColor, lowSteps), highLit = shadedColor(baseColor, highSteps);
+			rgb = mix(shadedRgb(baseColor, lowSteps), shadedRgb(baseColor, highSteps), share);
 #ifdef METAL
 			if (metal && shade < 0.0)
 			{
@@ -2533,13 +2555,12 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 			if (fadeColor != 0u && fadeColor != baseColor)
 			{
 				// (an animated part between two frames: the other frame's colour in the same light, mixed in)
-				uint lowFade = (fadeColor & 0xF0u) | uint(min(darkest, int(fadeColor & 15u) + min(low, cap)));
-				uint highFade = (fadeColor & 0xF0u) | uint(min(darkest, int(fadeColor & 15u) + min(low + 1, cap)));
-				rgb = mix(rgb, mix(paletteRgb(lowFade), paletteRgb(highFade), share), fadeShare);
+				rgb = mix(rgb, mix(shadedRgb(fadeColor, min(darkest, int(fadeColor & 15u) + min(low, cap)) - int(fadeColor & 15u)),
+					shadedRgb(fadeColor, min(darkest, int(fadeColor & 15u) + min(low + 1, cap)) - int(fadeColor & 15u)), share), fadeShare);
 			}
 			if (!onSteadyUfo && blackShare > 0.0)
 			{
-				rgb = mix(rgb, mix(paletteRgb(shadeColor(baseColor, low)), paletteRgb(shadeColor(baseColor, low + 1)), share), blackShare);
+				rgb = mix(rgb, mix(shadedOrBlackRgb(baseColor, low), shadedOrBlackRgb(baseColor, low + 1), share), blackShare);
 			}
 			float red = clamp(flare * 1.5 - 0.04, 0.0, 1.0);
 			if (red > 0.0)
@@ -3463,7 +3484,8 @@ void main()
  * it lies in (nothing is mixed: a palette colour is no number to mix, and a depth between a
  * wall's and the sky's is nowhere), and for the full-colour picture (setting "True colour") the
  * mix of the four rays round it by how near each is, leaving out those that hit something at
- * another depth than its own ray: surfaces come out smooth, their edges stay sharp.
+ * another depth than its own ray: surfaces come out smooth, their edges stay sharp. 3DIso's frames
+ * (ISO_RESULTS) take their own ray's full colour too: the map's art stays in squares.
  */
 const char *const UpscaleSource = R"(
 uniform usampler2D uColor, uGlow;
@@ -3491,7 +3513,11 @@ void main()
 	outGlow = texelFetch(uGlow, own, 0).r;
 #ifdef ISO_RESULTS
 	outIsoResult = texelFetch(uIsoResults, own, 0).r;
-#endif
+	// (3DIso: its own ray's full colour too, as its palette colour, never a mix. The map draws its art's pixels as squares,
+	// and at the map's size on a display twice as big, Render scale 50% casts a ray for each of its pixels: mixed with their
+	// neighbours, the art's fine dither went to mud; a player, GitHub issue #300: the ground "MUDDY" in normal zoom.)
+	outTrue = ownTrue;
+#else
 	vec2 between = place - 0.5;
 	ivec2 low = ivec2(floor(between));
 	vec2 along = between - vec2(low);
@@ -3509,6 +3535,7 @@ void main()
 		weights += weight;
 	}
 	outTrue = vec4(weights > 0.001 ? mixed / weights : ownTrue.rgb, ownTrue.a);
+#endif
 }
 )";
 
@@ -3941,7 +3968,10 @@ void main()
 			if (voxelRay.z / voxelLength > -1e-4) continue;
 			float along = t2.z / ray.z; // (how far along the ray, which reaches one unit ahead: the view depth there too)
 			if (along <= 0.0) continue;
-			vec2 offset = ray.xy * along - t2.xy;
+			// (where the pixel's ray ends: on the ground plane, or nearer, on what stands on it there, a wall's foot: see
+			// FirstPersonView::drawGroundShade)
+			float shown = depth < along - GroundShadeInFront ? depth : along;
+			vec2 offset = ray.xy * shown - t2.xy;
 			float closeness;
 			if ((flags & 1) != 0)
 			{

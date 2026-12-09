@@ -320,8 +320,11 @@ void FirstPersonView::recolorCoveredJoints(VoxelModel &model, const MapData *map
  * near such a joint (its four rows) whose pixel a wall or object of the same data set next to it covers takes the colour of the
  * nearest voxel inward whose pixel shows, as long as the part is solid on the way; the sides the art never shows follow it. Per
  * record, as its model is: only the voxels every one of its places on the map has covered so (the last tile of a billboard,
- * with nothing of its set next to it, keeps its frame). Not floors, doors, animated or turned parts, parts with glass or holes in
- * their art, nor the parts of crafts (their joints are evened with their own models, see findUfos) and UFOs.
+ * with nothing of its set next to it, keeps its frame). Not floors, swinging doors, animated or turned parts, parts with glass or
+ * holes in their art, nor the parts of crafts (their joints are evened with their own models, see findUfos). A UFO's parts are
+ * evened so too, in every model they show (a tester, GitHub issue #300: every UFO's outer door has a lilac crescent at its end
+ * that the hull next to it covers on the map, and in 3D a third of the door was lilac, "almost like the door is half on"):
+ * a sliding door in each frame of its opening, a part with a steady model (the UFO lights option) in that one too.
  */
 void FirstPersonView::evenTerrainSeams()
 {
@@ -362,25 +365,40 @@ void FirstPersonView::evenTerrainSeams()
 		const MapData *mapData = entry.first;
 		const std::set<NextParts> &nexts = entry.second;
 		const std::string &setName = mapData->getDataset()->getName();
+		// (a UFO's sliding door: its frames are its opening, not an animation, and the hull next to it stays where it is)
+		const bool slidingDoor = mapData->isUFODoor();
 		if (std::any_of(nexts.begin(), nexts.end(), [](const NextParts &nextParts) { return nextParts[0].empty() && nextParts[1].empty(); })
-			|| mapData->isDoor() || mapData->isUFODoor() || mapData->getAltMCD() != 0 || _craftDataSets.count(setName) || _ufoDataSets.count(setName)
-			|| modelsAnimate(mapData) || turnedFrom(mapData) >= 0)
+			|| mapData->isDoor() || (mapData->getAltMCD() != 0 && !slidingDoor) || _craftDataSets.count(setName)
+			|| (!slidingDoor && modelsAnimate(mapData)) || turnedFrom(mapData) >= 0)
 		{
 			continue;
 		}
+		// The models it shows: its first frame's; a sliding door's every frame, shut and cut out as it slides open; a UFO
+		// part's steady model (see findUfos; our craft's keep their own, see recolorCoveredJoints).
 		const Frames &frames = getFrames(mapData);
-		if (frames.steady)
+		if (frames.steady && frames.steadyAlways)
 		{
 			continue;
 		}
-		VoxelModel &model = const_cast<VoxelModel&>(*getModel(mapData, frames.sprite[0], false));
-		if (model.empty || model.ghostly)
+		std::vector<VoxelModel*> shownModels;
+		auto addShown = [&shownModels](const VoxelModel *shown)
 		{
-			continue;
+			if (shown && !shown->empty && !shown->ghostly && std::find(shownModels.begin(), shownModels.end(), shown) == shownModels.end())
+			{
+				shownModels.push_back(const_cast<VoxelModel*>(shown));
+			}
+		};
+		addShown(getModel(mapData, frames.sprite[0], false));
+		for (int frame = 1; slidingDoor && frame < 8; ++frame)
+		{
+			addShown(getModel(mapData, frames.sprite[frame], false));
+			addShown(getModel(mapData, frames.sprite[frame], true));
 		}
-		bool seeThrough = false;
-		for (int z = 0; z < Position::TileZ && !seeThrough; ++z)
-			for (int y = 0; y < Position::TileXY && !seeThrough; ++y) seeThrough = model.glass[z][y] || model.lookOnly[z][y] || model.clear[z][y];
+		addShown(frames.steady);
+		bool seeThrough = shownModels.empty();
+		for (const VoxelModel *shown : shownModels)
+			for (int z = 0; z < Position::TileZ && !seeThrough; ++z)
+				for (int y = 0; y < Position::TileXY && !seeThrough; ++y) seeThrough = shown->glass[z][y] || shown->lookOnly[z][y] || shown->clear[z][y];
 		if (seeThrough)
 		{
 			continue;
@@ -410,79 +428,119 @@ void FirstPersonView::evenTerrainSeams()
 			}
 			return false;
 		};
-		// (a wall read as a plane, every layer as the one on the tile's edge (see buildModel's wallPlane): each row across it
-		// one colour; its voxels' pixels are that layer's)
-		int planeAxis = -1;
-		const int thinAxis = mapData->getObjectType() == O_WESTWALL ? 0 : mapData->getObjectType() == O_NORTHWALL ? 1 : -1;
-		if (thinAxis >= 0)
-		{
-			int rows = 0, even = 0;
-			for (int z = 0; z < Position::TileZ; ++z)
-				for (int along = 0; along < Position::TileXY; ++along)
-				{
-					Uint8 first = 0;
-					int solid = 0;
-					bool same = true;
-					for (int across = 0; across < Position::TileXY; ++across)
-					{
-						const Uint8 color = thinAxis == 1 ? model.color[z][across][along] : model.color[z][along][across];
-						if (!color) continue;
-						if (!solid++) first = color;
-						else same = same && color == first;
-					}
-					if (solid < 2) continue;
-					++rows;
-					even += same;
-				}
-			if (rows && even >= rows * 9 / 10) planeAxis = thinAxis;
-		}
-		// (covered at every place: 2 by the part south, 1 by the part east, as recolorCoveredJoints has it at the first place; 0 not)
-		const int yOffset = mapData->getYOffset();
-		auto coveredAcross = [&](int x, int y, int z) -> int
-		{
-			const int artX = planeAxis == 0 ? 0 : x, artY = planeAxis == 1 ? 0 : y;
-			const int spriteX = 16 + artX - artY, spriteY = 24 + (artX + artY) / 2 - z + yOffset;
-			int first = 0;
-			for (const auto &sides : placeNexts)
-			{
-				const int across = y >= 12 && coveredBy(sides[1], 0, spriteX, spriteY) ? 2 : x >= 12 && coveredBy(sides[0], 1, spriteX, spriteY) ? 1 : 0;
-				if (!across) return 0;
-				if (!first) first = across;
-			}
-			return first;
-		};
-		Uint8 colors[24][16][16];
-		std::memcpy(colors, model.color, sizeof(colors));
 		int changed = 0;
-		for (int z = 0; z < 24; ++z)
-			for (int y = 0; y < 16; ++y)
-				for (int x = 0; x < 16; ++x)
-				{
-					if (!colors[z][y][x]) continue;
-					const int across = coveredAcross(x, y, z);
-					if (!across) continue;
-					for (int inward = 1; inward < 16; ++inward)
+		for (VoxelModel *shownModel : shownModels)
+		{
+			VoxelModel &model = *shownModel;
+			// (a wall read as a plane, every layer as the one on the tile's edge (see buildModel's wallPlane): each row across it
+			// one colour; its voxels' pixels are that layer's)
+			int planeAxis = -1;
+			const int thinAxis = mapData->getObjectType() == O_WESTWALL ? 0 : mapData->getObjectType() == O_NORTHWALL ? 1 : -1;
+			if (thinAxis >= 0)
+			{
+				int rows = 0, even = 0;
+				for (int z = 0; z < Position::TileZ; ++z)
+					for (int along = 0; along < Position::TileXY; ++along)
 					{
-						const int innerX = across == 1 ? x - inward : x, innerY = across == 2 ? y - inward : y;
-						if (innerX < 0 || innerY < 0 || !colors[z][innerY][innerX]) break;
-						if (!coveredAcross(innerX, innerY, z))
+						Uint8 first = 0;
+						int solid = 0;
+						bool same = true;
+						for (int across = 0; across < Position::TileXY; ++across)
 						{
-							const Uint8 was = colors[z][y][x], now = colors[z][innerY][innerX];
-							if (now == was) break;
-							model.color[z][y][x] = now;
-							++changed;
-							// (the sides the art never shows, where they took this voxel's colour: see colorHiddenSides)
-							bool top = true, eastmost = true, southmost = true;
-							for (int above = z + 1; above < 24 && top; ++above) top = !colors[above][y][x];
-							for (int further = x + 1; further < 16 && eastmost; ++further) eastmost = !colors[z][y][further];
-							for (int further = y + 1; further < 16 && southmost; ++further) southmost = !colors[z][further][x];
-							if (top && model.plan[y][x] == was) model.plan[y][x] = now;
-							if (eastmost && model.east[z][y] == was) model.east[z][y] = now;
-							if (southmost && model.south[z][x] == was) model.south[z][x] = now;
-							break;
+							const Uint8 color = thinAxis == 1 ? model.color[z][across][along] : model.color[z][along][across];
+							if (!color) continue;
+							if (!solid++) first = color;
+							else same = same && color == first;
+						}
+						if (solid < 2) continue;
+						++rows;
+						even += same;
+					}
+				if (rows && even >= rows * 9 / 10) planeAxis = thinAxis;
+			}
+			// (covered at every place: 2 by the part south, 1 by the part east, as recolorCoveredJoints has it at the first place; 0 not)
+			const int yOffset = mapData->getYOffset();
+			auto coveredAcross = [&](int x, int y, int z) -> int
+			{
+				const int artX = planeAxis == 0 ? 0 : x, artY = planeAxis == 1 ? 0 : y;
+				const int spriteX = 16 + artX - artY, spriteY = 24 + (artX + artY) / 2 - z + yOffset;
+				int first = 0;
+				for (const auto &sides : placeNexts)
+				{
+					const int across = y >= 12 && coveredBy(sides[1], 0, spriteX, spriteY) ? 2 : x >= 12 && coveredBy(sides[0], 1, spriteX, spriteY) ? 1 : 0;
+					if (!across) return 0;
+					if (!first) first = across;
+				}
+				return first;
+			};
+			Uint8 colors[24][16][16];
+			std::memcpy(colors, model.color, sizeof(colors));
+			for (int z = 0; z < 24; ++z)
+				for (int y = 0; y < 16; ++y)
+					for (int x = 0; x < 16; ++x)
+					{
+						// (a light of a UFO's steady model keeps its glow: see buildUfoModel)
+						if (!colors[z][y][x] || (model.lit && ((model.lit[z][y] >> x) & 1))) continue;
+						const int across = coveredAcross(x, y, z);
+						if (!across) continue;
+						for (int inward = 1; inward < 16; ++inward)
+						{
+							const int innerX = across == 1 ? x - inward : x, innerY = across == 2 ? y - inward : y;
+							if (innerX < 0 || innerY < 0 || !colors[z][innerY][innerX]) break;
+							if (!coveredAcross(innerX, innerY, z))
+							{
+								const Uint8 was = colors[z][y][x], now = colors[z][innerY][innerX];
+								if (now == was) break;
+								model.color[z][y][x] = now;
+								++changed;
+								// (the sides the art never shows, where they took this voxel's colour: see colorHiddenSides)
+								bool top = true, eastmost = true, southmost = true;
+								for (int above = z + 1; above < 24 && top; ++above) top = !colors[above][y][x];
+								for (int further = x + 1; further < 16 && eastmost; ++further) eastmost = !colors[z][y][further];
+								for (int further = y + 1; further < 16 && southmost; ++further) southmost = !colors[z][further][x];
+								if (top && model.plan[y][x] == was) model.plan[y][x] = now;
+								if (eastmost && model.east[z][y] == was) model.east[z][y] = now;
+								if (southmost && model.south[z][x] == was) model.south[z][x] = now;
+								break;
+							}
 						}
 					}
+			// The faces the art never shows take a row's colour seen from the east (south), its end voxel's (see
+			// colorHiddenSides). Where the map hides that end under the next part, the row as the map shows it begins at the
+			// first voxel inward the next part leaves in sight, whatever its row (a tester, GitHub issue #300: a UFO door's
+			// lilac end, hidden under the hull next to it, went on showing on the door's other end in a strip down its back
+			// rows, which by the art's slant reach the hidden end further in than the four rows evened above).
+			auto coveredAt = [&](int x, int y, int z, int side) -> bool
+			{
+				const int artX = planeAxis == 0 ? 0 : x, artY = planeAxis == 1 ? 0 : y;
+				const int spriteX = 16 + artX - artY, spriteY = 24 + (artX + artY) / 2 - z + yOffset;
+				for (const auto &sides : placeNexts)
+				{
+					if (!coveredBy(sides[side == 0 ? 0 : 1], side == 0 ? 1 : 0, spriteX, spriteY)) return false;
 				}
+				return !placeNexts.empty();
+			};
+			for (int z = 0; z < 24; ++z)
+				for (int row = 0; row < 16; ++row)
+					for (int side = 0; side < 2; ++side)
+					{
+						// (side 0: the row along x at y = row, seen from the east; 1: along y at x = row, seen from the south)
+						auto colorAt = [&](int along) { return side == 0 ? model.color[z][row][along] : model.color[z][along][row]; };
+						auto hidden = [&](int along) { return side == 0 ? coveredAt(along, row, z, 0) : coveredAt(row, along, z, 1); };
+						int end = 15;
+						while (end >= 0 && !colorAt(end)) --end;
+						if (end < 0 || !hidden(end)) continue;
+						int inner = end - 1;
+						while (inner >= 0 && colorAt(inner) && hidden(inner)) --inner;
+						if (inner < 0 || !colorAt(inner)) continue;
+						Uint8 &rowColor = side == 0 ? model.east[z][row] : model.south[z][row];
+						if (rowColor != colorAt(inner))
+						{
+							rowColor = colorAt(inner);
+							++changed;
+						}
+					}
+		}
 		if (changed) ++evened;
 	}
 	if (evened)
@@ -900,6 +958,24 @@ void FirstPersonView::findUfos()
 			if (!placedUfoSets.count(setName) && !_hullUfoDataSets.count(setName)) notMetal.insert(setName);
 		}
 	}
+	// Which columns of the map the battle built from a UFO's own map blocks (its save says which UFO or terrain each block
+	// came from; not a mission site's "UFO", see collectUfoDataSets): a group of UFO tiles there is a UFO's hull even where all
+	// its sets are an ordinary terrain's too (a tester, GitHub issue #300: Final Mod Pack builds its alien base from the
+	// Battleship's sets, U_EXT02, U_WALL02, U_PODS and U_BITS, so a Battleship's map without the pack's own UFOL83 parts
+	// counted as an alien base and nothing of a UFO showed on it: its rooms' purple floor panels hanging over the ground were
+	// its underside, "entire underside hull per floor should be one color"). A battle saved without it: by its sets, as before.
+	std::vector<char> ufoBlockColumn((size_t)mapSizeX * mapSizeY, 0);
+	{
+		const auto &blockNames = _save->getFlattenedMapTerrainNames();
+		for (size_t blockX = 0; blockX < blockNames.size(); ++blockX)
+			for (size_t blockY = 0; blockY < blockNames[blockX].size(); ++blockY)
+			{
+				const RuleUfo *blockUfo = blockNames[blockX][blockY].empty() ? nullptr : mod->getUfo(blockNames[blockX][blockY], false);
+				if (!blockUfo || blockUfo->getStats().damageMax <= UfoSiteDamageMax) continue;
+				for (int y = (int)blockY * 10; y < std::min(mapSizeY, (int)blockY * 10 + 10); ++y)
+					for (int x = (int)blockX * 10; x < std::min(mapSizeX, (int)blockX * 10 + 10); ++x) ufoBlockColumn[(size_t)y * mapSizeX + x] = 1;
+			}
+	}
 	std::vector<char> isUfoTile(tileCount, 0);
 	_ufoPartsOfTile.assign(tileCount, 0);
 	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
@@ -939,7 +1015,7 @@ void FirstPersonView::findUfos()
 			const int tileIndex = toVisit.back();
 			toVisit.pop_back();
 			ufo.tiles.push_back(tileIndex);
-			hull |= isUfoTile[tileIndex] == 2;
+			hull |= isUfoTile[tileIndex] == 2 || ufoBlockColumn[tileIndex % (mapSizeX * mapSizeY)];
 			const int cell[3] = { tileIndex % mapSizeX, (tileIndex / mapSizeX) % mapSizeY, tileIndex / (mapSizeX * mapSizeY) };
 			for (int axis = 0; axis < 3; ++axis)
 			{
@@ -961,7 +1037,8 @@ void FirstPersonView::findUfos()
 						}
 					}
 		}
-		// Too small to be a UFO (stray debris), or without a UFO's hull (an alien base).
+		// Too small to be a UFO (stray debris), or without a UFO's hull (an alien base): none of its sets only UFOs use, and
+		// none of it on a UFO's own map blocks.
 		if (ufo.tiles.size() < UfoMinTiles || !hull) continue;
 		// A building the mod's rules list among its UFOs (XPiratez lands its enemies in plants,
 		// mansions and bunkers that way: a player saw the UFO's coloured light dithered over and

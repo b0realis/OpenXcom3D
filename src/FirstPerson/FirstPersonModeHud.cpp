@@ -1745,7 +1745,13 @@ void FirstPersonMode::updateSoldierCard()
 	}
 	else if (preview && live)
 	{
-		aimHelmetCamera(_preview, unit, poppedUp ? _alertLookAt : nullptr);
+		// (a camera popped up looks at its unit while the squad sees it, then where it was last seen: it went on turning to
+		// follow an alien walking out of sight behind the walls for AlertTime, showing the way it went; a player, GitHub
+		// issue #300, after #291: "view showing moving units through walls still seems to happen, seems more likely in DEEP
+		// interiors", where every few steps take an alien out of a soldier's sight)
+		const BattleUnit *lookAt = poppedUp ? _alertLookAt : nullptr;
+		if (lookAt && (lookAt->getVisible() || _save->getDebugMode())) chestPoint(lookAt, _alertLookPoint);
+		aimHelmetCamera(_preview, unit, nullptr, lookAt && lookAt != unit ? _alertLookPoint : nullptr);
 	}
 	else if (preview && deathFeed)
 	{

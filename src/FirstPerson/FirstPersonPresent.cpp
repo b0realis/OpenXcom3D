@@ -44,8 +44,12 @@
  */
 #include "FirstPersonApi.h"
 #include <algorithm>
+#include <istream>
+#include <sstream>
+#include <string>
 #include <vector>
 #include <SDL.h>
+#include "../Engine/FileMap.h"
 #include "../Engine/Options.h"
 #include "../Engine/Screen.h"
 #include "../Engine/Surface.h"
@@ -67,16 +71,58 @@ const Uint32 *fullToPresent = nullptr;  // ... and its pixels in full colour (0x
 }
 
 /**
+ * Whether the engine's OpenGL output draws the game's screen through a shader that bends it (the game's Display Filter:
+ * a CRT's curved glass, OXCE's CRT, CRT-interlaced, CRT-simple, CRT-Lottes-Warp and Curvature): a pixel of the window then
+ * shows the screen's pixel from somewhere else, the more the nearer a corner, and the glass's corners are cut off. A view
+ * laid in after the shader (presentAtFlipOpenGl) is opaque where the screen held the key before the bending, while the
+ * HUD drawn into the screen shows bent away from there: the view covered the corner buttons, and the holes it left where
+ * they were showed the bent picture's dark edge (a player, GitHub issue #300: "crt filter finally works, it seems, but
+ * breaks hud buttons in corners"). Found in the shader's own source, by what bends in RetroArch's shaders: CURVATURE
+ * defined, or a distortion or a warp above 0; read once for each shader chosen.
+ */
+static bool displayFilterBends()
+{
+#ifdef __NO_OPENGL
+	return false;
+#else
+	static std::string checked;
+	static bool bends = false;
+	if (!Screen::useOpenGL() || Options::useOpenGLShader.empty())
+	{
+		return false;
+	}
+	if (Options::useOpenGLShader != checked)
+	{
+		checked = Options::useOpenGLShader;
+		bends = false;
+		std::unique_ptr<std::istream> source = FileMap::fileExists(checked) ? FileMap::getIStream(checked) : nullptr;
+		for (std::string line; source && !bends && std::getline(*source, line);)
+		{
+			std::istringstream words(line);
+			std::string define, name;
+			double amount = 1.0;
+			if (!(words >> define >> name) || define != "#define") continue;
+			words >> amount; // (CURVATURE has none: it bends)
+			bends = name == "CURVATURE" || ((name == "distortion" || name == "warpX" || name == "warpY") && amount > 0.0);
+		}
+	}
+	return bends;
+#endif
+}
+
+/**
  * On SDL 1.2 the engine's display is a surface the view is laid into (the hooks above). The SDL2
  * build (Android) shows its frame through a renderer and has no such surface: there the view
- * keeps the game's screen's sizes, and nothing is asked of the display.
+ * keeps the game's screen's sizes, and nothing is asked of the display. Nor through a shader that
+ * bends the picture (see displayFilterBends): the view is drawn into the game's screen then, and
+ * bent with the HUD and everything else, as the map is.
  */
 bool canPresentAtDisplaySize()
 {
 #if SDL_VERSION_ATLEAST(2, 0, 0)
 	return false;
 #else
-	return true;
+	return !displayFilterBends();
 #endif
 }
 

@@ -1361,8 +1361,8 @@ void FirstPersonView::updateParticles()
 		if (z < 0) return true;
 		if (x < 0 || y < 0 || x >= mapWidth || y >= mapLength) return z < (int)GroundTop;
 		return solidVoxel(x, y, z);
-	}, [this](const FirstPersonParticles::Particle &drop, const float at[3]) {
-		if (Options::fpsObliterationGore) addGore(at, drop.color, std::max(0.5f, drop.size * GoreDropRadius * _particles.random(0.8f, 1.2f)));
+	}, [this](const FirstPersonParticles::Particle &drop, const float at[3], int face) {
+		if (Options::fpsObliterationGore) addGore(at, drop.color, std::max(0.5f, drop.size * GoreDropRadius * _particles.random(0.8f, 1.2f)), face);
 	});
 	updateFlares(elapsedSeconds);
 	spawnBattleEffects(elapsedSeconds);

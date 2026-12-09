@@ -550,6 +550,9 @@ const float GoreDropRadius = 0.16f, GorePoolRadius = 4.0f;
 /// line a few tiles ahead, "the dark explosion patches on the ground are cut off at a certain distance", and a unit's
 /// shadow was gone beyond seven tiles.)
 const double GroundShadeDepth = 3.0, GroundShadeHeight = 2.0;
+/// A shade on the ground lies where a pixel's ray meets its plane, unless the scene there is more than GroundShadeInFront
+/// (along the view, true proportions) nearer: then where the ray ends, on what stands on the ground (see drawGroundShade).
+const double GroundShadeInFront = 0.25;
 const double MarkMostOfView = 0.25;
 const int BulletHoleCoreShades = 7;
 /// Unexplored terrain turns misty with distance (see shadeHit): blended towards the haze from

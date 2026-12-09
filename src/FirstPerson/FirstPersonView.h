@@ -343,6 +343,13 @@ public:
 		Uint8 glitchGreen[2];  // a digital feed's broken blocks: bright and dark green
 		Uint8 flareTint[256];  // each colour in a flare's red light
 		Uint8 darkFade[DarkFadeSteps][256]; // each colour on its way to black: dimmed by 1 .. DarkFadeSteps of the DarkFadeSteps + 1 steps there
+		// Each colour 1 .. 15 shades darker within its group (no further than its group's darkest): its group's shade so many
+		// steps on, as the palette's ramp and the map have it; but where that step turns a white or a grey into a colour, the
+		// palette's colour nearest the colour itself darkened to the step's brightness (see shadedColor; a player, GitHub
+		// issue #300: Final Mod Pack's white siding, the top of a pink ramp, pink in a wall's shade). Through night vision the
+		// ramp, as ever (the goggles show a colour by its shade alone).
+		Uint8 shaded[15][256];
+		Uint8 shadedKept[2][256]; // ... which of those steps are the colour darkened: shades 1 .. 8 a bit each in the first row, 9 .. 15 in the second (the full-colour picture takes the colour itself darkened there, see shadedRgb)
 		Uint8 unseenTint[256]; // each colour as unexplored terrain shows it, drawn ("Unseen terrain": Visible): toned towards slate grey
 		Uint8 flareFire[3];    // flare flame: red, orange, yellow
 		static constexpr int HazeSteps = 8; // the distance haze blends colours towards the haze in this many steps
@@ -1002,8 +1009,9 @@ private:
 	/// 3DIso: a pixel's colour with the coloured lights at its point added (none near: as it is); x, y for the dither.
 	Uint8 isoColouredLight(Uint8 shaded, Uint8 raw, const float point[3], int x, int y) const;
 	/// 3DIso, extra "true colour": a pixel of the art in full colour: its colour shaded by a fractional shade (between its
-	/// two nearest shades, as the 3D view's smooth light in full colour), a flare's red, the coloured lights.
-	Uint32 isoFullColour(Uint8 raw, float shade, float flare, const float point[3], bool coloured) const;
+	/// two nearest shades, as the 3D view's smooth light in full colour), a flare's red, the coloured lights. ownArt: a voxel of
+	/// our 3D art, shaded as the 3D view shades it (see shadedRgb); else the map's art, shaded as the map shades it.
+	Uint32 isoFullColour(Uint8 raw, float shade, float flare, const float point[3], bool coloured, bool ownArt) const;
 	double _isoCentre[3] = { 0.0, 0.0, 0.0 };           // ...the point the view's middle shows (voxels), for the card's parallel rays
 	std::vector<Uint32> _isoCardResults;               // ...what each of the card's rays met (FirstPersonGpu::RayResult, four numbers each)
 	double _isoMiddle[2] = { 0.0, 0.0 };              // ...the point the view's middle shows on the view level (x, y), what's near counts from (debris, shards)
@@ -1277,6 +1285,11 @@ private:
 	const VoxelModel *hullUndersideFloor(int index, const VoxelModel *floor);
 	/// The colour a UFO's floors hanging over the outside show from below, most of them (0: none; see hullUndersideFloor).
 	Uint8 hullUndersideOf(int ufoNumber);
+	/// Is a UFO's tile over one of its rooms (the tile under it the UFO's, on the UFO's own floor or on none; see hullUndersideFloor)?
+	bool overUfoRoom(int index) const;
+	/// Per tile, a building's room hanging over the outdoors: the colour its floor's underside takes, the building's outside
+	/// (see findWallPaints, hullUndersideFloor); 0 as it is. Empty when no floor hangs so.
+	std::vector<Uint8> _outsideUndersideOf;
 	/// What a tile part was last frame, so its models are looked up again only when something changed (see snapshotTile).
 	struct PartMemo
 	{
@@ -1342,13 +1355,13 @@ private:
 	struct FlippedModel { VoxelModel model; std::vector<Uint8> exposed; std::vector<Uint16> lit; };
 	std::deque<FlippedModel> _craftCopyModels;         // the copies' models (kept where they are: the card knows a model by its place)
 	/// Palms (the mod's table `palms:`): the object a tile of a palm's crown shows, the crown turned to all four sides of the
-	/// trunk and joined to it (see buildPalmCrowns), while the palm's three crown records stand where they were.
+	/// trunk and joined to it (see buildPalmCrowns), made of those of the palm's three crown records that stand where they were.
 	struct PalmPart
 	{
-		int tiles[3];            // the tiles of the crown's middle, its south fronds and its east fronds
-		const MapData *parts[3]; // ... and their objects as built
-		const MapData *own;      // this tile's own object as built (null: the tile north or west of the middle, which had none)
-		const VoxelModel *model; // what it shows
+		int tiles[3];               // the tiles of the crown's middle, its south fronds and its east fronds
+		const MapData *parts[3];    // ... and their objects as built
+		const MapData *own;         // this tile's own object as built (null: the tile north or west of the middle, which had none)
+		const VoxelModel *models[8]; // what it shows, by the records standing (bit 0 the middle, 1 the south fronds, 2 the east); [0] none
 	};
 	std::unordered_map<int, PalmPart> _palmParts;      // by tile index
 	std::deque<VoxelModel> _palmModels;                // the crowns' models (kept where they are: the card knows a model by its place)
@@ -1429,8 +1442,8 @@ private:
 	/// Forgets them (a new battle).
 	void clearArtOverlays();
 	std::set<const MapData*> _flameParts;              // the records drawn as flames: their own art as a sprite standing on the tile (see partKind, drawFire)
-	/// What a pane of glass breaks into keeps the pane's edges in its frame (see paneOfGlass).
-	void addBrokenPaneEdges(const MapData *mapData, VoxelModel &model) const;
+	/// What a pane of glass breaks into keeps the pane's edges in its frame (see paneOfGlass): into `edges`, where `own` has none.
+	void addBrokenPaneEdges(const MapData *mapData, const VoxelModel &own, VoxelModel &edges) const;
 	/// A pane of glass's openings in the game's shape filled with glass, a look only.
 	void fillPaneOpenings(const MapData *mapData, const Surface *sprite, const std::vector<char> &pane, Uint8 fallbackColor, VoxelModel &model) const;
 	/// Gets the sprite frames of a MapData record, and whether it animates.
@@ -1540,6 +1553,19 @@ private:
 		const int step = (int)(blackShare * (DarkFadeSteps + 1) + threshold);
 		return step <= 0 ? groupEnd : step > DarkFadeSteps ? (Uint8)0x0F : _colors.darkFade[step - 1][groupEnd];
 	}
+	/// A terrain colour so many shades darker within its group, no further than its group's darkest (see SceneColors::shaded).
+	Uint8 shadedColor(Uint8 color, int shades) const
+	{
+		return shades <= 0 ? color : _colors.shaded[std::min(shades, 15) - 1][color];
+	}
+	/// ... past its group's end black (as shadeColor).
+	Uint8 shadedOrBlack(Uint8 color, int shades) const
+	{
+		return shades > 0 && (color & 15) + shades > 15 ? (Uint8)0x0F : shadedColor(color, shades);
+	}
+	/// ... in full colour (3DIso's "true colour" in our 3D art): the palette's colour, but the colour itself darkened where the
+	/// ramp turns it into another colour (see SceneColors::shadedKept); past its group's end black.
+	void shadedRgb(Uint8 color, int shades, float rgb[3]) const;
 	/// A colour faded into the distance haze by an amount (0 none .. 1 all haze), dithered between neighbouring blend steps.
 	Uint8 hazeColor(Uint8 color, float haze, int pixelX, int pixelY) const;
 	/// How much of the soldier's sight the smoke on the line from the eye to a point uses up (1 or more: they can't see through it).
@@ -1635,7 +1661,7 @@ private:
 	struct Glide { double pos[3]; Uint32 seen; double lift = 0.0; }; // (lift: how much its voxel body was lifted off the floor, see hoverLift)
 	std::unordered_map<const BattleUnit*, Glide> _unitGlides; // where each unit is drawn: eases after the game's steps
 	Uint32 _unitLastTick = 0;                           // when the units' glides were last advanced
-	struct UnitWatch { int health; int stun; bool out; bool dead; Uint32 hitTick; float push[2]; };
+	struct UnitWatch { int health; int stun; bool out; bool dead; Uint32 hitTick; float push[2]; bool killMarked = false; };
 	std::unordered_map<const BattleUnit*, UnitWatch> _watchedUnits; // hits and kills, for flinches and hitmarkers
 	std::unordered_set<const BattleUnit*> _obliterated; // units blown apart (setting "Obliteration"): neither they nor their bodies are drawn
 	/// Whether a unit was blown apart (setting "Obliteration", see obliterateUnit).
@@ -2043,7 +2069,7 @@ private:
 	/// Draws the smoke on discovered tiles see-through, and its rising wisps (setting "Smoke": Original, Modern).
 	void drawSeeThroughSmoke();
 	/// One see-through smoke sprite to draw this frame (see drawSeeThroughSmoke).
-	struct SmokeDraw { const SoftSmoke *soft; double world[3]; int anchorY; float opacity, cap; double scale; int shade; int top = 0, bottom = 0; }; // (top, bottom: the screen rows it may reach)
+	struct SmokeDraw { const SoftSmoke *soft; double world[3]; int anchorY; float opacity, cap; double scale; int shade; int top = 0, bottom = 0; double floorCut = NoFloorCut, ceilingCut = NoCeilingCut; }; // (top, bottom: the screen rows it may reach; the cuts: on its own level, see SpriteDraw)
 	std::vector<SmokeDraw> _smokeDraws; // this frame's, nearest first
 	/// How much nearer than its point a puff of see-through smoke counts for the depth test, in voxels.
 	static constexpr double SmokeDepthBias = 2.0;
@@ -2320,7 +2346,7 @@ private:
 	/// Leaves a bullet hole or scorch mark.
 	void addDecal(const float pos[3], int size, int darkness);
 	/// Setting "Obliteration gore": a drop of a burst's blood met a wall, a floor or a ceiling there: it stains it (see drawDecals).
-	void addGore(const float pos[3], Uint8 color, float radius);
+	void addGore(const float pos[3], Uint8 color, float radius, int face = -1);
 	/// The screen rectangle round a shade on the ground.
 	bool groundShadeBox(const double centre[3], double reach, double endX, double endY, int &left, int &top, int &right, int &bottom) const;
 	/// Draws the bullet holes, scorch marks and blackened ground.

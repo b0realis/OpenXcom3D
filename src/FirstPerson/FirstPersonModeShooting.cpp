@@ -4387,7 +4387,8 @@ double FirstPersonMode::statBarScale(BattlescapeState *state, int stat, int maxi
  * A shotgun's pellet landed (ProjectileFlyBState::pelletLands), in 3D or on the map (the owner:
  * "at least cosmetically all pellets should impact, play sound and show bulletholes"): its ammo's
  * hit sound where it struck (at most PelletSoundsAtOnce within PelletSoundWindow: a volley's
- * pellets land together, and the mixer's channels are few), and, while the 3D view shows, sparks,
+ * pellets land together, and the mixer's channels are few; each quieter the more the volley has,
+ * see PelletVolleyShare), and, while the 3D view shows, sparks,
  * chunks and a bullet hole there, as for the round (none on a unit: it bleeds or sparks its own way).
  * @param state The battlescape screen.
  * @param at Where it struck, in voxels.
@@ -4411,10 +4412,21 @@ void FirstPersonMode::pelletLanded(BattlescapeState *state, const Position &at, 
 		mode->_pelletSoundsFrom = now;
 		mode->_pelletSounds = 0;
 	}
-	if (heard && mode->_pelletSounds < PelletSoundsAtOnce)
+	// (each of the volley's pellets heard at PelletVolleyShare over their number, by the mixer's distance, which takes a
+	// sound's loudness off linearly: 0 none, 255 all; on top of the distance it is heard from. Without the game's stereo
+	// sound the mixer's distance isn't set, and the round alone is heard, as the game has it.)
+	const int sound = ammo->getRules()->getHitSound();
+	if (heard && mode->_pelletSounds < PelletSoundsAtOnce && Options::StereoSound && sound != Mod::NO_SOUND)
 	{
 		++mode->_pelletSounds;
-		state->_battleGame->playSound(ammo->getRules()->getHitSound(), at.toTile());
+		const int pellets = std::clamp(ammo->getRules()->getShotgunPellets() - 1, 1, PelletSoundsAtOnce);
+		const float share = PelletVolleyShare / pellets;
+		const int angle = state->_map->getSoundAngle(at.toTile());
+		const int distance = angle >= Sound::DistanceStep ? angle / Sound::DistanceStep - 1 : 0;
+		const int quieter = 255 - (int)std::lround((255 - distance) * share);
+		const Mod *mod = state->getGame()->getMod();
+		const int channel = mod->getSoundByDepth(state->_battleGame->getDepth(), sound)->play(-1, Sound::packDistance(angle % Sound::DistanceStep, quieter));
+		battleSoundPlayed(state, channel); // (setting "Burst sound freeze", as BattlescapeGame::playSound tells it)
 	}
 	// Marked in the 3D view, while it shows (as the round's mark: on the map its world may not even
 	// be built yet, a battle loaded there).
@@ -4656,8 +4668,9 @@ void FirstPersonMode::settleBurstSound(Uint32 now)
  * @param item The item.
  * @param center Where the blast went off, in voxels.
  * @param type The blast's damage type.
+ * @param selfDestructed The unit whose own death blast it is (a Cyberdisc's), else null.
  */
-void FirstPersonMode::itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type)
+void FirstPersonMode::itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type, const BattleUnit *selfDestructed)
 {
 	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
 	if (!mode || !mode->_view || !item || !Options::fpsObliteration || item->getRules()->getBattleType() != BT_CORPSE || !item->getTile()
@@ -4665,8 +4678,21 @@ void FirstPersonMode::itemBlasted(BattlescapeState *state, const BattleItem *ite
 	{
 		return;
 	}
+	// Where the blast reaches out from: the middle of the tile it went off on, as the game spreads it (TileEngine::explode,
+	// from its tile's middle; a terrain explosion's point is its tile's north-west corner); a unit's own death blast from the
+	// middle of all its tiles (the game sets it off at the north-west corner of its first tile, so every piece of a big
+	// unit's body, all south-east of that corner, flew south-east: a player, GitHub issue #300, "Cyberdisk, and 2x2 exploding
+	// units seem to always send explosive debris southeast").
+	float from[2] = { (center.x / Position::TileXY) * 16.0f + 8.0f, (center.y / Position::TileXY) * 16.0f + 8.0f };
+	if (selfDestructed && selfDestructed->getArmor())
+	{
+		const Position unitAt = selfDestructed->getPosition();
+		const int size = selfDestructed->getArmor()->getSize();
+		from[0] = unitAt.x * 16.0f + 8.0f * size;
+		from[1] = unitAt.y * 16.0f + 8.0f * size;
+	}
 	const Position at = item->getTile()->getPosition();
-	float away[3] = { at.x * 16.0f + 8.0f - center.x, at.y * 16.0f + 8.0f - center.y, 0.0f };
+	float away[3] = { at.x * 16.0f + 8.0f - from[0], at.y * 16.0f + 8.0f - from[1], 0.0f };
 	const float across = std::sqrt(away[0] * away[0] + away[1] * away[1]); // (not std::hypot: on floats that is hypotf, which asks for glibc 2.35)
 	if (across < 4.0f)
 	{

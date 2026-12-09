@@ -456,8 +456,9 @@ void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost
 /// it: voxels for a shot or a blow, tiles for a blast), and isn't drawn again.
 void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type);
 /// Setting "Obliteration": a blast destroyed an item lying on the floor (TileEngine::explode, before it is removed; `center`
-/// where it went off, voxels): a body (a corpse) bursts in 3D as a unit beyond its overkill does, away from the blast.
-void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type);
+/// where it went off, voxels; `selfDestructed` the unit whose own death blast it is, else null): a body (a corpse) bursts in
+/// 3D as a unit beyond its overkill does, away from the blast.
+void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type, const BattleUnit *selfDestructed);
 /// Setting "Obliteration": a unit the squad saw burst into its pieces (in 3D, or 3DIso with its effects) cries no more as it
 /// falls (UnitDieBState::playDeathSound; a player, GitHub issue #284: "plaster a ratman to a farm wall as a fine paste,
 /// and he screams RIGHT after"). On the map, where it burns black as it falls, it cries as ever.
@@ -603,7 +604,7 @@ inline void reactionFiredAt(BattlescapeState *, const BattleUnit *) { }
 inline void unitStruck(BattlescapeState *, const BattleUnit *, int, int) { }
 inline void unitDamaged(BattlescapeState *, const BattleUnit *, int, int, int, int, int) { }
 inline void unitObliterated(BattlescapeState *, BattleUnit *, const Position &, const RuleDamageType *) { }
-inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *) { }
+inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *, const BattleUnit *) { }
 inline bool deathCrySilenced(BattlescapeState *, const BattleUnit *) { return false; }
 inline bool burstDownAtOnce(BattlescapeState *, const BattleUnit *) { return false; }
 inline void battleSoundPlayed(BattlescapeState *, int) { }

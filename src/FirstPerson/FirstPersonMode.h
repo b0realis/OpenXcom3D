@@ -216,7 +216,7 @@ public:
 	static void battleSoundPlayed(BattlescapeState *state, int channel);
 	std::unordered_set<const BattleUnit*> _burstSeen;
 	/// Setting "Obliteration": a body on the floor a blast destroyed bursts in the 3D view (see FirstPerson::itemBlasted).
-	static void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type);
+	static void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type, const BattleUnit *selfDestructed);
 	/// A hit-log entry the game makes, kept for the Live command feed's hit log tab, the current turn's (see FirstPersonModeFeed.cpp).
 	static void hitLogged(BattlescapeState *state, int type, int faction, const std::string &text);
 	/// A soldier panics or goes berserk, asked by the game (see FirstPerson::breakdown).
@@ -1744,7 +1744,8 @@ private:
 	const BattleUnit *_alienTurnWatched = nullptr;        // the alien the view last turned to...
 	Position _alienTurnWatchedTile = Position(-1, -1, -1); // ...where it stood then (the view turns to it again when it moves on)
 	const BattleUnit *_alertUnit = nullptr;               // the soldier the popped-up camera shows
-	const BattleUnit *_alertLookAt = nullptr;             // the unit it looks at (null: the way the soldier faces)
+	const BattleUnit *_alertLookAt = nullptr;             // the unit it looks at (null: the way the soldier faces)...
+	double _alertLookPoint[3] = { 0.0, 0.0, 0.0 };        // ...where: its chest, followed only while the squad sees it (see popUpCamera)
 	Uint32 _alertSince = 0;                               // since when (SDL ticks)
 	Uint32 _alertUntil = 0;                               // until when
 	std::string _alertText;                               // why ("TARGETED", "HIT") as a string id, shown as their status; empty: their own status

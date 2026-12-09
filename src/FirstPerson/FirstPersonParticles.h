@@ -113,9 +113,10 @@ public:
 	void setAccepting(bool accepting) { _accepting = accepting; }
 	/// Moves particles along and removes the expired ones; `elapsedSeconds` is the time since the last frame. `solid`, if
 	/// given, says whether a voxel is filled: a CHUNK meets it (lands on it, bounces off it). `met`, if given, is told where a
-	/// CHUNK that stains first met something (the point on the face it met, in voxels; once a particle).
+	/// CHUNK that stains first met something (the point on the face it met, in voxels, and which way that face looks:
+	/// 0 +x, 1 -x, 2 +y, 3 -y, 4 +z (a floor), 5 -z (a ceiling); once a particle).
 	void update(float elapsedSeconds, const std::function<bool(int, int, int)> &solid = nullptr,
-		const std::function<void(const Particle &, const float[3])> &met = nullptr);
+		const std::function<void(const Particle &, const float[3], int)> &met = nullptr);
 	/// Removes the particles of a group farther than `radius` (horizontally) from a point, all in voxels.
 	void cull(Group group, float centerX, float centerY, float radius);
 	/// How many particles of a group there are.

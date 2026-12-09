@@ -1889,10 +1889,10 @@ index 000000000..c74eeb2e5
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..2bb612583
+index 000000000..2f620bb2e
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,756 @@
+@@ -0,0 +1,764 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2117,20 +2117,28 @@ index 000000000..2bb612583
 +  # replaces it, a later mod's too.
 +  # Final Mod Pack's Chaser: a dull brown-orange, as its autopsy shows (its corpse has none of it; a player, GitHub
 +  # issue #296).
++  # The original games' big creatures bleed, in the colours their corpses show (a tester, GitHub issue #300: "Reapers are
++  # bloodless? Killed reapers gibbed should be green blood to match corpse object"): the game makes every armour bigger
++  # than one tile immune to bleeding by its size, and the 3D view burst them into sparks as machines. X-COM's Reaper (and
++  # Final Mod Pack's) and Sectopod (a cyborg, the owner's ruling), Terror from the Deep's Hallucinoid; the Xarquid and the
++  # Triscene below. The big mods' own big units as their armour says (bleedImmune).
 +  # The original games' aliens, in the colours their corpses and autopsies give them (a player, GitHub issue #291: "the
 +  # vanilla UFO and TFTD blood things should be altered to fit corpses"): X-COM's Ethereals milk white, Mutons and the
 +  # Silacoid orange, the Celatid blue; Terror from the Deep's Gillmen, Aquatoids, Xarquids, Tentaculats and Triscenes
-+  # orange, Lobstermen and Calcinites cyan, Tasoths a creamy pink, Deep Ones a swamp green. A mod that carries these
-+  # armours (the Final Mod Pack's Mutons) bleeds the same, unless it names its own.
++  # orange, Lobstermen and Calcinites cyan, Tasoths a creamy pink, Deep Ones a swamp green, Bio-Drones yellow (GitHub issue
++  # #300: "TFTD biodrone should be yellow"; its corpse's own orange is the living drone's too, so the 3D view finds none and
++  # it bled the game's red). A mod that carries these armours bleeds the same, unless it names its own.
 +  blood:
 +    - { armors: [STR_CHASER_STANDARD_ARMOR], color: [200, 128, 48] }
++    - { armors: [REAPER_ARMOR, STR_REAPER_ARMOR, SECTOPOD_ARMOR, HALLUCINOID_ARMOR0], bleeds: true }
 +    - { armors: [ETHEREAL_ARMOR0, ETHEREAL_ARMOR1, ETHEREAL_ARMOR2], color: [236, 234, 222] }
 +    - { armors: [MUTON_ARMOR0, MUTON_ARMOR1, MUTON_ARMOR2, SILACOID_ARMOR], color: [232, 128, 24] }
 +    - { armors: [CELATID_ARMOR], color: [56, 112, 232] }
-+    - { armors: [GILLMAN_ARMOR0, AQUATOID_ARMOR0, XARQUID_ARMOR0, TENTACULAT_ARMOR0, TRISCENE_ARMOR0], color: [232, 128, 24] }
++    - { armors: [GILLMAN_ARMOR0, AQUATOID_ARMOR0, XARQUID_ARMOR0, TENTACULAT_ARMOR0, TRISCENE_ARMOR0], color: [232, 128, 24], bleeds: true }
 +    - { armors: [LOBSTERMAN_ARMOR0, LOBSTERMAN_ARMOR1, LOBSTERMAN_ARMOR2, CALCINITE_ARMOR0], color: [24, 208, 216] }
 +    - { armors: [TASOTH_ARMOR0], color: [240, 172, 188] }
 +    - { armors: [DEEP_ONE_ARMOR0], color: [96, 124, 44] }
++    - { armors: [BIODRONE_ARMOR0], color: [224, 192, 24] }
 +  # Palms: a palm whose crown the map draws on three tiles of the level over its trunk, its middle over the trunk and its
 +  # fronds on the tiles south and east of it, records of one terrain data set: in 3D the crown is turned to all four sides
 +  # of the trunk (the fronds on the tiles north and west too, where those have no object) and each frond joined to it.
@@ -21049,7 +21057,7 @@ index c112ccbe8..0b212a6bc 100644
  	void optValue(int &oldValue, int newValue) const;
  public:
 diff --git a/src/Battlescape/Map.cpp b/src/Battlescape/Map.cpp
-index 3665cd199..d09aec803 100644
+index 3665cd199..0916a6750 100644
 --- a/src/Battlescape/Map.cpp
 +++ b/src/Battlescape/Map.cpp
 @@ -17,6 +17,7 @@
@@ -21099,7 +21107,7 @@ index 3665cd199..d09aec803 100644
  
  	Tile *t;
  
-@@ -356,16 +348,143 @@ void Map::draw()
+@@ -356,16 +348,187 @@ void Map::draw()
  		}
  	}
  
@@ -21114,7 +21122,7 @@ index 3665cd199..d09aec803 100644
 +	// once a second each way. The hidden movement screen is a veil over the map, see blit; 3DIso lays it over its own
 +	// picture, see getHiddenVeil.)
 +	const Uint32 HiddenMovementHoldMs = 1000, HiddenMovementFadeMs = 250, now = SDL_GetTicks();
-+	const bool seenNow = (_save->getSelectedUnit() && _save->getSelectedUnit()->getVisible()) || _unitDying || _save->getSide() == FACTION_PLAYER || _save->getDebugMode() || _projectileInFOV || _explosionInFOV;
++	const bool seenNow = seenInAliensTurn();
 +	// (the camera's place, and its level in z: the map held up is drawn anew only while the camera stays where the last thing
 +	// seen was; a unit walking out of sight takes it with it, and the map then showed where it went for the hold's second, an
 +	// unseen unit's whereabouts: a player, GitHub issue #291, "he briefly saw units he should of, behind walls ... during mid
@@ -21197,6 +21205,50 @@ index 3665cd199..d09aec803 100644
 +}
 +
 +/**
++ * (OpenXcom3D) Is anything of the aliens' turn in sight now: the unit acting, a unit dying, a shot or a blast (as draw
++ * finds _projectileInFOV and _explosionInFOV), or it isn't the aliens' turn at all.
++ */
++bool Map::seenInAliensTurn() const
++{
++	if ((_save->getSelectedUnit() && _save->getSelectedUnit()->getVisible()) || _unitDying || _save->getSide() == FACTION_PLAYER || _save->getDebugMode())
++	{
++		return true;
++	}
++	if (_projectile)
++	{
++		const Tile *tile = _save->getTile(_projectile->getPosition(0).toTile());
++		if (tile && tile->getVisible()) return true;
++	}
++	for (const auto *explosion : _explosions)
++	{
++		if (explosion->isBig()) return true;
++		const Tile *tile = _save->getTile(explosion->getPosition().toTile());
++		if (tile && tile->getVisible()) return true;
++	}
++	return false;
++}
++
++/**
++ * (OpenXcom3D) Would draw keep the last picture if the map were drawn now (see draw: nothing seen, and not held up on the
++ * unit and the camera last seen)? 3DIso decides whether to draw anew in the battle's think, after the game has moved on
++ * (turned to the next unit and its camera there, a level up after an unseen unit) and before the map's draw finds out:
++ * asked showsKeptPicture, last frame's answer, it drew one frame where the game's camera went, and kept that one as its
++ * picture through the hold and the hidden movement screen coming in (a player, GitHub issue #300: "view showing moving
++ * units through walls still seems to happen", after #291).
++ */
++bool Map::keepsPictureNow() const
++{
++	if (seenInAliensTurn())
++	{
++		return false;
++	}
++	const Uint32 now = SDL_GetTicks();
++	const Position cameraNow = _camera->getMapOffset() + Position(0, 0, _camera->getViewLevel());
++	const bool heldUp = (Sint32)(_seenUntil - now) > 0 && _seenActor && _save->getSelectedUnit() == _seenActor && cameraNow == _seenCamera;
++	return !heldUp;
++}
++
++/**
 + * (OpenXcom3D) The hidden movement screen's veil: its pixels where an ordered dither (4x4, the original's own look) takes
 + * them at the share the screen is eased to (see draw), see-through elsewhere. Made while the share is above none; at all
 + * of it the map is the screen itself, and the veil only for 3DIso: it decides to show before the map is drawn, so on the
@@ -21244,7 +21296,7 @@ index 3665cd199..d09aec803 100644
  void Map::refreshAIProgress(int progress)
  {
  	if (_save->getSide() == FACTION_NEUTRAL)
-@@ -393,6 +512,7 @@ void Map::setPalette(const SDL_Color *colors, int firstcolor, int ncolors)
+@@ -393,6 +556,7 @@ void Map::setPalette(const SDL_Color *colors, int firstcolor, int ncolors)
  		mds->getSurfaceset()->setPalette(colors, firstcolor, ncolors);
  	}
  	_message->setPalette(colors, firstcolor, ncolors);
@@ -21252,7 +21304,7 @@ index 3665cd199..d09aec803 100644
  	refreshHiddenMovementBackground();
  	_message->initText(_game->getMod()->getFont("FONT_BIG"), _game->getMod()->getFont("FONT_SMALL"), _game->getLanguage());
  	_message->setText(_game->getLanguage()->getString("STR_HIDDEN_MOVEMENT"), _game->getLanguage()->getString("STR_THINKING"));
-@@ -488,6 +608,7 @@ int getShadePulseForFrame(int shade, int frame)
+@@ -488,6 +652,7 @@ int getShadePulseForFrame(int shade, int frame)
   */
  void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Position currTileScreenPosition, bool topLayer, BattleUnit* movingUnit)
  {
@@ -21260,7 +21312,7 @@ index 3665cd199..d09aec803 100644
  	const int tileFoorWidth = 32;
  	const int tileFoorHeight = 16;
  	const int tileHeight = 40;
-@@ -497,10 +618,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -497,10 +662,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  		return;
  	}
  	BattleUnit* bu = unitTile->getOverlappingUnit(_save, TUO_ALWAYS);
@@ -21288,7 +21340,7 @@ index 3665cd199..d09aec803 100644
  	{
  		if (bu != unitTile->getUnit())
  		{
-@@ -726,6 +863,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -726,6 +907,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  	{
  		shade = std::min(+NIGHT_VISION_SHADE, shade);
  	}
@@ -21296,7 +21348,7 @@ index 3665cd199..d09aec803 100644
  	unitSprite.draw(bu, part, tileScreenPosition.x + offsets.ScreenOffset.x, tileScreenPosition.y + offsets.ScreenOffset.y, shade, mask, _isAltPressed && !_isCtrlPressed);
  }
  
-@@ -758,8 +896,44 @@ void Map::drawTerrain(Surface *surface)
+@@ -758,8 +940,44 @@ void Map::drawTerrain(Surface *surface)
  
  	NumberText *_numWaypid = 0;
  
@@ -21342,7 +21394,7 @@ index 3665cd199..d09aec803 100644
  	{
  		int part = _projectile->getItem() ? 0 : BULLET_SPRITES-1;
  		for (int i = 0; i <= part; ++i)
-@@ -790,10 +964,16 @@ void Map::drawTerrain(Surface *surface)
+@@ -790,10 +1008,16 @@ void Map::drawTerrain(Surface *surface)
  
  		if (_projectileInFOV && _followProjectile)
  		{
@@ -21361,7 +21413,7 @@ index 3665cd199..d09aec803 100644
  				if (_projectileInFOV)
  				{
  					_camera->setMapOffset(newCam);
-@@ -805,24 +985,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -805,24 +1029,24 @@ void Map::drawTerrain(Surface *surface)
  				if (_launch)
  				{
  					_launch = false;
@@ -21392,7 +21444,7 @@ index 3665cd199..d09aec803 100644
  				}
  			}
  			else
-@@ -831,24 +1011,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -831,24 +1055,24 @@ void Map::drawTerrain(Surface *surface)
  				do
  				{
  					enough = true;
@@ -21425,7 +21477,7 @@ index 3665cd199..d09aec803 100644
  						enough = false;
  					}
  					_camera->convertVoxelToScreen(_projectile->getPosition(), &bulletPositionScreen);
-@@ -897,6 +1077,35 @@ void Map::drawTerrain(Surface *surface)
+@@ -897,6 +1121,35 @@ void Map::drawTerrain(Surface *surface)
  
  	surface->lock();
  	const Position cameraPos = _camera->getMapOffset();
@@ -21461,7 +21513,7 @@ index 3665cd199..d09aec803 100644
  	for (int itZ = beginZ; itZ <= endZ; itZ++)
  	{
  		bool topLayer = itZ == endZ;
-@@ -913,6 +1122,26 @@ void Map::drawTerrain(Surface *surface)
+@@ -913,6 +1166,26 @@ void Map::drawTerrain(Surface *surface)
  				if (screenPosition.x > -_spriteWidth && screenPosition.x < surface->getWidth() + _spriteWidth &&
  					screenPosition.y > -_spriteHeight && screenPosition.y < surface->getHeight() + _spriteHeight )
  				{
@@ -21488,7 +21540,7 @@ index 3665cd199..d09aec803 100644
  					bool isUnitMovingNearby = movingUnit && positionInRangeXY(movingUnitPosition, mapPosition, 2);
  
  					if (tile->isDiscovered(O_FLOOR))
-@@ -936,7 +1165,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -936,7 +1209,7 @@ void Map::drawTerrain(Surface *surface)
  					tileColor = tile->getMarkerColor();
  
  					// Draw floor
@@ -21497,7 +21549,7 @@ index 3665cd199..d09aec803 100644
  					if (tmpSurface)
  					{
  						if (tile->getObstacle(O_FLOOR))
-@@ -948,7 +1177,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -948,7 +1221,7 @@ void Map::drawTerrain(Surface *surface)
  					auto* unit = tile->getUnit();
  
  					// Draw cursor back
@@ -21506,7 +21558,7 @@ index 3665cd199..d09aec803 100644
  					{
  						if (_camera->getViewLevel() == itZ)
  						{
-@@ -977,6 +1206,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -977,6 +1250,8 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21515,7 +21567,7 @@ index 3665cd199..d09aec803 100644
  					if (isUnitMovingNearby)
  					{
  						// special handling for a moving unit in background of tile.
-@@ -996,7 +1227,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -996,7 +1271,7 @@ void Map::drawTerrain(Surface *surface)
  					// Draw walls
  					{
  						// Draw west wall
@@ -21524,7 +21576,7 @@ index 3665cd199..d09aec803 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_WESTWALL, tile);
-@@ -1006,7 +1237,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1006,7 +1281,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_WESTWALL), wallShade, false, _nvColor);
  						}
  						// Draw north wall
@@ -21533,7 +21585,7 @@ index 3665cd199..d09aec803 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_NORTHWALL, tile);
-@@ -1016,7 +1247,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1016,7 +1291,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_NORTHWALL), wallShade, bool(tile->getSprite(O_WESTWALL)), _nvColor);
  						}
  						// Draw object
@@ -21542,7 +21594,7 @@ index 3665cd199..d09aec803 100644
  						if (tmpSurface)
  						{
  							if (tile->isBackTileObject(O_OBJECT))
-@@ -1028,7 +1259,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1028,7 +1303,8 @@ void Map::drawTerrain(Surface *surface)
  							}
  						}
  						// draw an item on top of the floor (if any)
@@ -21552,7 +21604,7 @@ index 3665cd199..d09aec803 100644
  						if (item)
  						{
  							itemSprite.draw(item,
-@@ -1074,8 +1306,56 @@ void Map::drawTerrain(Surface *surface)
+@@ -1074,8 +1350,56 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21610,7 +21662,7 @@ index 3665cd199..d09aec803 100644
  					{
  						tmpSurface = nullptr;
  						BattleItem* item = _projectile->getItem();
-@@ -1122,52 +1402,20 @@ void Map::drawTerrain(Surface *surface)
+@@ -1122,52 +1446,20 @@ void Map::drawTerrain(Surface *surface)
  							// draw bullet on the correct tile
  							if (itX >= bulletLowX && itX <= bulletHighX && itY >= bulletLowY && itY <= bulletHighY)
  							{
@@ -21674,7 +21726,7 @@ index 3665cd199..d09aec803 100644
  
  					//draw particle clouds
  					int pixelMaskArray[] = { 0, 2, 1, 3 };
-@@ -1177,6 +1425,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1177,6 +1469,7 @@ void Map::drawTerrain(Surface *surface)
  					const Uint8* const transparetPtr = _transparencies->data();
  
  					//draw particle clouds behind solder
@@ -21682,7 +21734,7 @@ index 3665cd199..d09aec803 100644
  					for (const Particle& p : getVaporParticle(tile, 0))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1198,6 +1447,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1198,6 +1491,7 @@ void Map::drawTerrain(Surface *surface)
  						);
  					}
  
@@ -21690,7 +21742,7 @@ index 3665cd199..d09aec803 100644
  					unit = tile->getUnit();
  					// Draw soldier from this tile, below or above
  					drawUnit(unitSprite, tile, tile, screenPosition, topLayer, isUnitMovingNearby ? movingUnit : nullptr);
-@@ -1221,7 +1471,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1221,7 +1515,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw smoke/fire
@@ -21699,7 +21751,7 @@ index 3665cd199..d09aec803 100644
  					{
  						frameNumber = 0;
  						int shade = 0;
-@@ -1263,6 +1513,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1263,6 +1557,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					//draw particle clouds on front of solder
@@ -21707,7 +21759,7 @@ index 3665cd199..d09aec803 100644
  					for (const Particle& p : getVaporParticle(tile, topLayer ? 3 : 1))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1285,7 +1536,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1285,7 +1580,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw Path Preview
@@ -21716,7 +21768,7 @@ index 3665cd199..d09aec803 100644
  					{
  						if (itZ > 0 && tile->hasNoFloor(_save))
  						{
-@@ -1302,9 +1553,10 @@ void Map::drawTerrain(Surface *surface)
+@@ -1302,9 +1597,10 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21728,7 +21780,7 @@ index 3665cd199..d09aec803 100644
  						if (tmpSurface)
  						{
  							if (!tile->isBackTileObject(O_OBJECT))
-@@ -1317,6 +1569,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1317,6 +1613,7 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  					// Draw cursor front
@@ -21736,7 +21788,7 @@ index 3665cd199..d09aec803 100644
  					if (_cursorType != CT_NONE && _selectorX > itX - _cursorSize && _selectorY > itY - _cursorSize && _selectorX < itX+1 && _selectorY < itY+1 && !_save->getBattleState()->getMouseOverIcons())
  					{
  						if (_camera->getViewLevel() == itZ)
-@@ -1336,7 +1589,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1336,7 +1633,7 @@ void Map::drawTerrain(Surface *surface)
  									frameNumber = 6; // red static crosshairs
  							}
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -21745,7 +21797,7 @@ index 3665cd199..d09aec803 100644
  
  							// UFO extender accuracy: display adjusted accuracy value on crosshair in real-time.
  							if (_cursorType >= CT_AIM && _showInfoOnCursor && (_cursorType != CT_THROW || !Options::oxceDisableInfoOnThrowCursor))
-@@ -1535,7 +1788,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1535,7 +1832,7 @@ void Map::drawTerrain(Surface *surface)
  						{
  							frameNumber = 5; // blue box
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -21754,7 +21806,7 @@ index 3665cd199..d09aec803 100644
  						}
  						if (!_isAltPressed && _cursorType > CT_AIM && _camera->getViewLevel() == itZ)
  						{
-@@ -1558,7 +1811,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1558,7 +1855,7 @@ void Map::drawTerrain(Surface *surface)
  							{
  								int frame[6] = { 0, 0, 0, 11, 13, 15 };
  								tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frame[_cursorType] + (_animFrame / 4) % 2);
@@ -21763,7 +21815,7 @@ index 3665cd199..d09aec803 100644
  							}
  						}
  					}
-@@ -1570,7 +1823,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1570,7 +1867,7 @@ void Map::drawTerrain(Surface *surface)
  
  					for (const auto& waypoint : _waypoints)
  					{
@@ -21772,7 +21824,7 @@ index 3665cd199..d09aec803 100644
  						{
  							if (waypXOff == 2 && waypYOff == 2)
  							{
-@@ -1598,7 +1851,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1598,7 +1895,8 @@ void Map::drawTerrain(Surface *surface)
  			}
  		}
  	}
@@ -21782,7 +21834,7 @@ index 3665cd199..d09aec803 100644
  	{
  		if (_numWaypid)
  		{
-@@ -1695,6 +1949,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1695,6 +1993,7 @@ void Map::drawTerrain(Surface *surface)
  	}
  
  	auto* selectedUnit = _save->getSelectedUnit();
@@ -21790,7 +21842,7 @@ index 3665cd199..d09aec803 100644
  	if (selectedUnit && (_save->getSide() == FACTION_PLAYER || _save->getDebugMode()) && selectedUnit->getPosition().z <= _camera->getViewLevel())
  	{
  		_camera->convertMapToScreen(selectedUnit->getPosition(), &screenPosition);
-@@ -1709,9 +1964,12 @@ void Map::drawTerrain(Surface *surface)
+@@ -1709,9 +2008,12 @@ void Map::drawTerrain(Surface *surface)
  		{
  			offset.y -= 2;
  		}
@@ -21805,7 +21857,7 @@ index 3665cd199..d09aec803 100644
  		}
  	}
  
-@@ -1807,7 +2065,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1807,7 +2109,7 @@ void Map::drawTerrain(Surface *surface)
  			}
  			_flashScreen = false;
  		}
@@ -21814,7 +21866,7 @@ index 3665cd199..d09aec803 100644
  		{
  			for (const auto* explosion : _explosions)
  			{
-@@ -1834,6 +2092,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1834,6 +2136,8 @@ void Map::drawTerrain(Surface *surface)
  		}
  	}
  
@@ -21823,7 +21875,7 @@ index 3665cd199..d09aec803 100644
  	surface->unlock();
  }
  
-@@ -2022,6 +2282,7 @@ void Map::mouseOver(Action *action, State *state)
+@@ -2022,6 +2326,7 @@ void Map::mouseOver(Action *action, State *state)
  void Map::setSelectorPosition(int mx, int my)
  {
  	int oldX = _selectorX, oldY = _selectorY;
@@ -21831,7 +21883,7 @@ index 3665cd199..d09aec803 100644
  
  	_camera->convertScreenToMap(mx, my + _spriteHeight/4, &_selectorX, &_selectorY);
  
-@@ -2330,12 +2591,88 @@ CursorType Map::getCursorType() const
+@@ -2330,12 +2635,88 @@ CursorType Map::getCursorType() const
  void Map::setProjectile(Projectile *projectile)
  {
  	_projectile = projectile;
@@ -21920,7 +21972,7 @@ index 3665cd199..d09aec803 100644
  /**
   * Gets the current projectile sprite on the map.
   * @return Projectile or 0 if there is no projectile sprite on the map.
-@@ -2432,7 +2769,7 @@ void Map::scrollKey()
+@@ -2432,7 +2813,7 @@ void Map::scrollKey()
   */
  void Map::fadeShade()
  {
@@ -21929,7 +21981,7 @@ index 3665cd199..d09aec803 100644
  	if ((_nightVisionOn && !hold) || (!_nightVisionOn && hold))
  	{
  		_nvColor = Options::oxceNightVisionColor;
-@@ -2463,6 +2800,18 @@ void Map::fadeShade()
+@@ -2463,6 +2844,18 @@ void Map::fadeShade()
  	}
  }
  
@@ -21948,7 +22000,7 @@ index 3665cd199..d09aec803 100644
  /**
   * Gets a list of waypoints on the map.
   * @return A list of waypoints.
-@@ -2555,6 +2904,10 @@ int Map::getIconWidth() const
+@@ -2555,6 +2948,10 @@ int Map::getIconWidth() const
   */
  int Map::getSoundAngle(const Position& pos) const
  {
@@ -21959,8 +22011,27 @@ index 3665cd199..d09aec803 100644
  	int midPoint = getWidth() / 2;
  	Position relativePosition;
  
+@@ -2599,6 +2996,18 @@ bool Map::getBlastFlash() const
+ 	return _flashScreen;
+ }
+ 
++/**
++ * OpenXcom3D: the shade the first-person view lights a tile with, given its own (the game's): a tile with an obstacle to a
++ * shot, while OXCE shows them, pulses as drawTerrain pulses all of its parts (a player, GitHub issue #300: "can't make shot
++ * no longer flashes offending terrain in the way").
++ * @param tile The tile.
++ * @param shade Its shade otherwise.
++ */
++int Map::obstacleTileShade(Tile *tile, int shade) const
++{
++	return _showObstacles && tile->isObstacle() && tile->isDiscovered(O_FLOOR) ? getShadePulseForFrame(shade, _animFrame) : shade;
++}
++
+ /**
+  * Resets obstacle markers.
+  */
 diff --git a/src/Battlescape/Map.h b/src/Battlescape/Map.h
-index 0fdf2ca16..786c827ee 100644
+index 0fdf2ca16..74603b212 100644
 --- a/src/Battlescape/Map.h
 +++ b/src/Battlescape/Map.h
 @@ -24,6 +24,7 @@
@@ -21991,7 +22062,7 @@ index 0fdf2ca16..786c827ee 100644
  struct UnitWalkingOffset
  {
  	Position ScreenOffset;
-@@ -60,17 +67,38 @@ struct UnitWalkingOffset
+@@ -60,17 +67,40 @@ struct UnitWalkingOffset
  class Map : public InteractiveSurface
  {
  private:
@@ -22012,6 +22083,8 @@ index 0fdf2ca16..786c827ee 100644
 +	bool _mapKept = false, _hiddenVeilShown = false;
 +	Surface *_hiddenVeil = nullptr;
 +	void drawHiddenVeil();
++	/// (OpenXcom3D) Is anything of the aliens' turn in sight now (see draw)?
++	bool seenInAliensTurn() const;
  	static const int SCROLL_INTERVAL = 15;
  	static const int FADE_INTERVAL = 23;
  	static const int NIGHT_VISION_SHADE = 4;
@@ -22030,7 +22103,7 @@ index 0fdf2ca16..786c827ee 100644
  	Game *_game;
  	SavedBattleGame *_save;
  	bool _isTFTD;
-@@ -88,6 +116,15 @@ private:
+@@ -88,6 +118,15 @@ private:
  	int _cacheHasLOS; // -1 = unknown, 0 = no LOS, 1 = has LOS
  	int _animFrame;
  	Projectile *_projectile;
@@ -22046,7 +22119,7 @@ index 0fdf2ca16..786c827ee 100644
  	bool _followProjectile;
  	bool _projectileInFOV;
  	std::list<Explosion *> _explosions;
-@@ -155,10 +192,33 @@ public:
+@@ -155,10 +194,33 @@ public:
  	void setProjectile(Projectile *projectile);
  	/// Gets projectile.
  	Projectile *getProjectile() const;
@@ -22080,7 +22153,7 @@ index 0fdf2ca16..786c827ee 100644
  	/// Gets alt pressed flag.
  	bool isAltPressed() const { return _isAltPressed; }
  	/// Gets ctrl pressed flag.
-@@ -198,6 +258,11 @@ public:
+@@ -198,6 +260,11 @@ public:
  	int getIconWidth() const;
  	/// Convert a map position to a sound angle.
  	int getSoundAngle(const Position& pos) const;
@@ -22092,7 +22165,7 @@ index 0fdf2ca16..786c827ee 100644
  	/// Reset the camera smoothing bool.
  	void resetCameraSmoothing();
  	/// Set whether the screen should "flash" or not.
-@@ -206,11 +271,52 @@ public:
+@@ -206,11 +273,56 @@ public:
  	bool getBlastFlash() const;
  	/// Modify shade for fading
  	int reShade(Tile *tile) const;
@@ -22116,6 +22189,8 @@ index 0fdf2ca16..786c827ee 100644
 +	int backgroundColor() const { return _bgColor; }
 +	/// 3DIso research: the shade a tile part is drawn in when OXCE shows the obstacles to a shot (pulsing), else its own.
 +	int obstacleShadeOf(Tile *tile, int part, int shade) const;
++	/// OpenXcom3D: the shade the first-person view lights a tile with, given its own: pulsing while OXCE shows the obstacles to a shot.
++	int obstacleTileShade(Tile *tile, int shade) const;
 +	/// 3DIso research: where on the map's own picture a point of the screen is, when 3DIso shows it zoomed or turned (the
 +	/// cursor and the clicks then go to the tile under the mouse in 3DIso's picture); none: as it is.
 +	void setSelectorTransform(std::function<void(int&, int&)> transform) { _selectorTransform = std::move(transform); }
@@ -22133,6 +22208,8 @@ index 0fdf2ca16..786c827ee 100644
 +	bool showsHiddenMovement() const { return _hiddenMovementShown; }
 +	/// (OpenXcom3D) Does the map keep its last picture, not drawn anew (in the aliens' turn after the game turned to another unit, or under the hidden movement screen coming in, see draw)?
 +	bool showsKeptPicture() const { return _mapKept; }
++	/// (OpenXcom3D) Would draw keep the last picture if the map were drawn now? 3DIso asks before the map's draw in a frame.
++	bool keepsPictureNow() const;
 +	/// (OpenXcom3D) The hidden movement screen's veil while it and the map dissolve into each other (see draw), or null.
 +	Surface *getHiddenVeil() const { return _hiddenVeilShown ? _hiddenVeil : nullptr; }
 +	/// (OpenXcom3D) Blits the map, and the hidden movement screen's veil over it.
@@ -22303,7 +22380,7 @@ index 861c7702a..c27a96c33 100644
  	const std::vector<int> &getPath() const;
  	/// Makes a copy to the path.
 diff --git a/src/Battlescape/Projectile.cpp b/src/Battlescape/Projectile.cpp
-index 7f7697c1d..cbc23aadd 100644
+index 7f7697c1d..491ebb85b 100644
 --- a/src/Battlescape/Projectile.cpp
 +++ b/src/Battlescape/Projectile.cpp
 @@ -31,6 +31,7 @@
@@ -22332,7 +22409,7 @@ index 7f7697c1d..cbc23aadd 100644
  	if ((targetVoxel.x - origin.x) + (targetVoxel.y - origin.y) >= 0)
  	{
  		_reversed = true;
-@@ -132,9 +142,11 @@ int Projectile::calculateTrajectory(double accuracy, const Position& originVoxel
+@@ -132,11 +142,22 @@ int Projectile::calculateTrajectory(double accuracy, const Position& originVoxel
  		_action.actor->getFaction() == FACTION_PLAYER &&
  		_action.autoShotCounter == 1 &&
  		(!_save->isCtrlPressed(true) || !Options::forceFire) &&
@@ -22344,8 +22421,55 @@ index 7f7697c1d..cbc23aadd 100644
 +		!_action.freeAim) // an FPS-style shot hits whatever is in the way
  	{
  		Position hitPos = _trajectory.at(0).toTile();
++		// (OpenXcom3D: a shot at an exact point, the first-person crosshair's, skips the game's own aim, whose line checks
++		// mark what is in the way for the map to pulse (TileEngine::canTargetUnit): refused, the part this line meets first
++		// is marked instead; a player, GitHub issue #300: "can't make shot no longer flashes offending terrain in the way")
++		Tile *const firstMet = _action.targetVoxel.x >= 0 ? _save->getTile(hitPos) : nullptr;
++		auto refuse = [&]() {
++			if (firstMet) firstMet->setObstacle(test);
++			_trajectory.clear();
++			return V_EMPTY;
++		};
  		if (test == V_UNIT && _save->getTile(hitPos) && _save->getTile(hitPos)->getUnit() == 0) //no unit? must be lower
-@@ -198,7 +210,17 @@ int Projectile::calculateTrajectory(double accuracy, const Position& originVoxel
+ 		{
+ 			hitPos = Position(hitPos.x, hitPos.y, hitPos.z-1);
+@@ -148,16 +169,14 @@ int Projectile::calculateTrajectory(double accuracy, const Position& originVoxel
+ 			{
+ 				if (hitPos.y - 1 != _action.target.y)
+ 				{
+-					_trajectory.clear();
+-					return V_EMPTY;
++					return refuse();
+ 				}
+ 			}
+ 			else if (test == V_WESTWALL)
+ 			{
+ 				if (hitPos.x - 1 != _action.target.x)
+ 				{
+-					_trajectory.clear();
+-					return V_EMPTY;
++					return refuse();
+ 				}
+ 			}
+ 			else if (test == V_UNIT)
+@@ -166,14 +185,12 @@ int Projectile::calculateTrajectory(double accuracy, const Position& originVoxel
+ 				BattleUnit *targetUnit = targetTile->getUnit(); // Note: hitPos could be 1 tile lower and hitUnit could be on both tiles; change in OXC?
+ 				if (hitUnit != targetUnit)
+ 				{
+-					_trajectory.clear();
+-					return V_EMPTY;
++					return refuse();
+ 				}
+ 			}
+ 			else
+ 			{
+-				_trajectory.clear();
+-				return V_EMPTY;
++				return refuse();
+ 			}
+ 		}
+ 	}
+@@ -198,7 +215,17 @@ int Projectile::calculateTrajectory(double accuracy, const Position& originVoxel
  
  	// apply some accuracy modifiers.
  	// This will results in a new target voxel
@@ -22364,7 +22488,7 @@ index 7f7697c1d..cbc23aadd 100644
  
  	// finally do a line calculation and store this trajectory.
  	return _save->getTileEngine()->calculateLineVoxel(originVoxel, _targetVoxel, true, &_trajectory, bu);
-@@ -223,20 +245,26 @@ int Projectile::calculateThrow(double accuracy)
+@@ -223,20 +250,26 @@ int Projectile::calculateThrow(double accuracy)
  
  	if (_action.type == BA_THROW)
  	{
@@ -22393,7 +22517,7 @@ index 7f7697c1d..cbc23aadd 100644
  			targets.push_back(targetVoxel + Position(0, 0, tu->getHeight()/2 + 1));
  			targets.push_back(targetVoxel + Position(0, 0, 2));
  			targets.push_back(targetVoxel + Position(0, 0, tu->getHeight() - 1));
-@@ -269,6 +297,11 @@ int Projectile::calculateThrow(double accuracy)
+@@ -269,6 +302,11 @@ int Projectile::calculateThrow(double accuracy)
  		{
  			targets.push_back(targetVoxel);
  		}
@@ -22405,7 +22529,7 @@ index 7f7697c1d..cbc23aadd 100644
  	}
  
  	_distance = 0.0f;
-@@ -305,7 +338,18 @@ int Projectile::calculateThrow(double accuracy)
+@@ -305,7 +343,18 @@ int Projectile::calculateThrow(double accuracy)
  
  
  		test = _save->getTileEngine()->calculateParabolaVoxel(originVoxel, targetVoxel, true, &_trajectory, _action.actor, curvature, deltas);
@@ -22425,7 +22549,7 @@ index 7f7697c1d..cbc23aadd 100644
  		Position endPoint = getPositionFromEnd(_trajectory, ItemDropVoxelOffset).toTile();
  		Tile *endTile = _save->getTile(endPoint);
  		// check if the item would land on a tile with a blocking object
-@@ -503,6 +547,9 @@ bool Projectile::move()
+@@ -503,6 +552,9 @@ bool Projectile::move()
  		}
  
  		_distance += TileEngine::trajectoryStepSize(_trajectory, _position);
@@ -23676,7 +23800,7 @@ index 067c7b3ba..61a8b856f 100644
  public:
  	/// Creates a new ProjectileFly class
 diff --git a/src/Battlescape/TileEngine.cpp b/src/Battlescape/TileEngine.cpp
-index 6e6846977..c52e10fd9 100644
+index 6e6846977..152d2230a 100644
 --- a/src/Battlescape/TileEngine.cpp
 +++ b/src/Battlescape/TileEngine.cpp
 @@ -43,6 +43,7 @@
@@ -23850,7 +23974,7 @@ index 6e6846977..c52e10fd9 100644
  						}
  						for (auto* bi : toRemove)
  						{
-+							FirstPerson::itemBlasted(_save->getBattleState(), bi, center, type); // (OpenXcom3D: setting "Obliteration", a body on the floor bursts in 3D)
++							FirstPerson::itemBlasted(_save->getBattleState(), bi, center, type, attack.type == BA_SELF_DESTRUCT ? attack.attacker : nullptr); // (OpenXcom3D: setting "Obliteration", a body on the floor bursts in 3D)
  							_save->removeItem(bi);
  						}
  
@@ -26911,7 +27035,7 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..4d623163c
+index 000000000..e3564851c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
 @@ -0,0 +1,2884 @@
@@ -29249,9 +29373,9 @@ index 000000000..4d623163c
 +/**
 + * Setting "Obliteration": a body on the floor a blast destroyed bursts in 3D (see FirstPersonApi.h, FirstPersonMode::itemBlasted).
 + */
-+void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type)
++void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type, const BattleUnit *selfDestructed)
 +{
-+	FirstPersonMode::itemBlasted(state, item, center, type);
++	FirstPersonMode::itemBlasted(state, item, center, type, selfDestructed);
 +}
 +
 +/**
@@ -29801,10 +29925,10 @@ index 000000000..4d623163c
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..5f8cab342
+index 000000000..0c4840437
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,673 @@
+@@ -0,0 +1,674 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -30263,8 +30387,9 @@ index 000000000..5f8cab342
 +/// it: voxels for a shot or a blow, tiles for a blast), and isn't drawn again.
 +void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type);
 +/// Setting "Obliteration": a blast destroyed an item lying on the floor (TileEngine::explode, before it is removed; `center`
-+/// where it went off, voxels): a body (a corpse) bursts in 3D as a unit beyond its overkill does, away from the blast.
-+void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type);
++/// where it went off, voxels; `selfDestructed` the unit whose own death blast it is, else null): a body (a corpse) bursts in
++/// 3D as a unit beyond its overkill does, away from the blast.
++void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type, const BattleUnit *selfDestructed);
 +/// Setting "Obliteration": a unit the squad saw burst into its pieces (in 3D, or 3DIso with its effects) cries no more as it
 +/// falls (UnitDieBState::playDeathSound; a player, GitHub issue #284: "plaster a ratman to a farm wall as a fine paste,
 +/// and he screams RIGHT after"). On the map, where it burns black as it falls, it cries as ever.
@@ -30410,7 +30535,7 @@ index 000000000..5f8cab342
 +inline void unitStruck(BattlescapeState *, const BattleUnit *, int, int) { }
 +inline void unitDamaged(BattlescapeState *, const BattleUnit *, int, int, int, int, int) { }
 +inline void unitObliterated(BattlescapeState *, BattleUnit *, const Position &, const RuleDamageType *) { }
-+inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *) { }
++inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *, const BattleUnit *) { }
 +inline bool deathCrySilenced(BattlescapeState *, const BattleUnit *) { return false; }
 +inline bool burstDownAtOnce(BattlescapeState *, const BattleUnit *) { return false; }
 +inline void battleSoundPlayed(BattlescapeState *, int) { }
@@ -32472,10 +32597,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..dc8245083
+index 000000000..4c63c837f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,5062 @@
+@@ -0,0 +1,5067 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -32965,7 +33090,7 @@ index 000000000..dc8245083
 +const int ModelSideBytes = 1024;      // a model's colours for the faces the art never shows: plan, east, south
 +const int MaxSwings = 16;             // the doors swinging at once the shader takes
 +const int TileUints = 16;             // a tile's numbers (four texels of four)
-+const int TableRows = 15 + FirstPersonView::DarkFadeSteps;             // the rows of 256 bytes in the colour tables (see encodeTables)
++const int TableRows = 32 + FirstPersonView::DarkFadeSteps;             // the rows of 256 bytes in the colour tables (see encodeTables)
 +const int UfoTableRows = 14;          // ... and for each UFO after them: its two tints and twelve soft tints
 +const int MaxUfos = 8;
 +const int BufferCount = 15;
@@ -34246,7 +34371,9 @@ index 000000000..dc8245083
 + * The scene's colour tables, rows of 256 bytes: 0-8 the haze's steps, 9 through glass, 10 unseen
 + * terrain's tone, 11 a flare's red; 12 the scene's single colours (the sky's 32, the clouds' 8,
 + * then the rest, in the order of the shader's Scene... constants); 13 which colours are all but
-+ * black, 14 on a colour's steps to black (darkFade); then fourteen rows for each UFO: its inner and outer tints, and its twelve soft tints.
++ * black, 14 on a colour's steps to black (darkFade), each colour's brightness (the relief's), each colour 1 .. 15 shades darker
++ * (SceneColors::shaded) and which of those are the colour itself darkened (two rows, SceneColors::shadedKept); then fourteen rows
++ * for each UFO: its inner and outer tints, and its twelve soft tints.
 + */
 +void FirstPersonGpu::State::encodeTables(const Frame &frame)
 +{
@@ -34276,6 +34403,8 @@ index 000000000..dc8245083
 +			brightness[index] = (Uint8)(color.r * 0.3f + color.g * 0.59f + color.b * 0.11f + 0.5f);
 +		}
 +	}
++	std::memcpy(&tables[(15 + FirstPersonView::DarkFadeSteps) * 256], colors.shaded, 15 * 256);
++	std::memcpy(&tables[(30 + FirstPersonView::DarkFadeSteps) * 256], colors.shadedKept, 2 * 256);
 +	for (int ufo = 0; ufo < ufoCount; ++ufo)
 +	{
 +		Uint8 *rows = &tables[(TableRows + ufo * UfoTableRows) * 256];
@@ -35223,6 +35352,7 @@ index 000000000..dc8245083
 +	number("FlareShadowWidening", FlareShadowWidening);
 +	number("GroundShadeDepth", GroundShadeDepth);
 +	number("GroundShadeHeight", GroundShadeHeight);
++	number("GroundShadeInFront", GroundShadeInFront);
 +	whole("UnitVeilMax", UnitVeilMax);
 +	whole("SmokeNightBrightest", SmokeNightBrightest);
 +	whole("SmokeNightDarkest", SmokeNightDarkest);
@@ -38150,10 +38280,10 @@ index 000000000..0d6f35f83
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..631eed958
+index 000000000..837249302
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4386 @@
+@@ -0,0 +1,4416 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -38799,7 +38929,8 @@ index 000000000..631eed958
 +
 +const int SkyEarth = 0, SkySpace = 1, SkyOrbit = 2, SkyMoon = 3, SkyMars = 4, SkySea = 5, SkyVoid = 6;
 +// The rows of uTables.
-+const int HazeRow = 0, GlassRow = 9, UnseenRow = 10, FlareRow = 11, SceneRow = 12, BlackRow = 13, DarkFadeRow = 14, ReliefRow = 14 + DarkFadeSteps, UfoRows = 15 + DarkFadeSteps, RowsPerUfo = 14;
++const int HazeRow = 0, GlassRow = 9, UnseenRow = 10, FlareRow = 11, SceneRow = 12, BlackRow = 13, DarkFadeRow = 14, ReliefRow = 14 + DarkFadeSteps,
++	ShadedRow = 15 + DarkFadeSteps, ShadedKeptRow = 30 + DarkFadeSteps, UfoRows = 32 + DarkFadeSteps, RowsPerUfo = 14;
 +// Where the scene's colours sit in their row.
 +const int SceneSky = 0, SceneCloud = 32, SceneHaze = 40, SceneStar = 41, SceneMoon = 42, SceneSun = 43, SceneTapeYellow = 44, SceneTapeBlack = 45,
 +	ScenePost = 46, SceneFaintStar = 47, SceneEarth = 48, SceneUnexplored = 52, SceneRock = 53, SceneWater = 54, SceneRockBase = 57;
@@ -38809,6 +38940,27 @@ index 000000000..631eed958
 +
 +uint table(int row, uint color) { return texelFetch(uTables, row * 256 + int(color)).r; }
 +uint scene(int index) { return texelFetch(uTables, SceneRow * 256 + index).r; }
++// A terrain colour so many shades darker within its group, no further than its group's darkest: down the palette's ramp, but
++// where the ramp would turn a white or a grey into a colour, the palette's colour nearest the colour itself darkened (see
++// FirstPersonView::SceneColors::shaded; a player, GitHub issue #300: white siding pink in a wall's shade).
++uint shadedColor(uint color, int shades) { return shades <= 0 ? color : table(ShadedRow + min(shades, 15) - 1, color); }
++// ... past its group's end black (as shadeColor).
++uint shadedOrBlack(uint color, int shades) { return shades > 0 && int(color & 15u) + shades > 15 ? 15u : shadedColor(color, shades); }
++// ... in full colour, no further than its group's darkest: the palette's colour, but the colour itself darkened to the ramp's
++// step's brightness where the ramp turns it into another colour (FirstPersonView::SceneColors::shadedKept).
++vec3 shadedRgb(uint color, int shades)
++{
++	shades = min(shades, 15 - int(color & 15u));
++	if (shades <= 0) return paletteRgb(color);
++	uint ramp = color + uint(shades);
++	if (((table(ShadedKeptRow + (shades - 1) / 8, color) >> uint((shades - 1) % 8)) & 1u) == 0u) return paletteRgb(ramp);
++	const vec3 Luminance = vec3(0.3, 0.59, 0.11);
++	vec3 own = paletteRgb(color);
++	float ownLuminance = dot(own, Luminance);
++	return ownLuminance > 0.0 ? min(vec3(255.0), own * (dot(paletteRgb(ramp), Luminance) / ownLuminance)) : paletteRgb(ramp);
++}
++// ... past its group's end black (as shadeColor).
++vec3 shadedOrBlackRgb(uint color, int shades) { return shades > 0 && int(color & 15u) + shades > 15 ? paletteRgb(15u) : shadedRgb(color, shades); }
 +// A group's darkest colour on its way to black by how dark the place is, through the palette's darker colours (see the view's fadedToBlack).
 +uint fadedToBlack(uint groupEnd, float blackShare, float threshold)
 +{
@@ -39549,7 +39701,7 @@ index 000000000..631eed958
 +			uint unlit = color;
 +			bool pastGroup = !groundIsWater && int(color & 15u) + shades > 15;
 +			color = pastGroup ? fadedToBlack(color | 15u, blackShare, dither(pixelX + 1, pixelY + 2))
-+				: blackShare > dither(pixelX + 1, pixelY + 2) ? shadeColor(color, shades) : ((color & 0xF0u) | uint(min(darkest, int(color & 15u) + max(0, shades))));
++				: blackShare > dither(pixelX + 1, pixelY + 2) ? shadedOrBlack(color, shades) : shadedColor(color, min(darkest, int(color & 15u) + max(0, shades)) - int(color & 15u));
 +			float haze = uUnderwater != 0 ? smoothStep(uMaxDistance * 0.12, uMaxDistance * 0.65, groundDistance)
 +				: smoothStep(uMaxDistance * hazeStart() * 0.67, uMaxDistance * 1.6, groundDistance);
 +#ifdef REFLECTIONS
@@ -39567,8 +39719,8 @@ index 000000000..631eed958
 +				float exact = max(0.0, float(uAmbient) + uFaceShade[4] + waveShade + distanceShade(groundDistance));
 +				if (uSmoothLight == 0) exact = floor(exact + dither(pixelX, pixelY));
 +				int low = int(exact);
-+				vec3 rgb = mix(paletteRgb((unlit & 0xF0u) | uint(min(darkest, int(unlit & 15u) + low))), paletteRgb((unlit & 0xF0u) | uint(min(darkest, int(unlit & 15u) + low + 1))), exact - float(low));
-+				if (blackShare > 0.0) rgb = mix(rgb, mix(paletteRgb(shadeColor(unlit, low)), paletteRgb(shadeColor(unlit, low + 1)), exact - float(low)), blackShare);
++				vec3 rgb = mix(shadedRgb(unlit, min(darkest, int(unlit & 15u) + low) - int(unlit & 15u)), shadedRgb(unlit, min(darkest, int(unlit & 15u) + low + 1) - int(unlit & 15u)), exact - float(low));
++				if (blackShare > 0.0) rgb = mix(rgb, mix(shadedOrBlackRgb(unlit, low), shadedOrBlackRgb(unlit, low + 1), exact - float(low)), blackShare);
 +#ifdef REFLECTIONS
 +				if (mirrors)
 +				{
@@ -40172,8 +40324,7 @@ index 000000000..631eed958
 +			metShade = pulseKind != 0 ? uUfoPulse[(pulseKind - 1) * 16 + int((tileNext.z >> 8) & 15u)] : min(metShade, 0.5);
 +		}
 +		metShade = max(0.0, metShade + 1.5);
-+		seen = mix(paletteRgb((color & 0xF0u) | uint(min(15, int(color & 15u) + int(metShade)))),
-+			paletteRgb((color & 0xF0u) | uint(min(15, int(color & 15u) + int(metShade) + 1))), metShade - floor(metShade));
++		seen = mix(shadedRgb(color, int(metShade)), shadedRgb(color, int(metShade) + 1), metShade - floor(metShade));
 +		unitReach = met.t;
 +	}
 +	else
@@ -40607,7 +40758,8 @@ index 000000000..631eed958
 +		wholeShades = min(wholeShades, max(0, 15 - RockMottleShades - rockCeilingMiddle));
 +	}
 +	int darkest = onSea ? max(int(baseColor & 15u), WaterDarkestShade) : 15;
-+	uint color = darkEnoughForBlack ? shadeColor(baseColor, wholeShades) : ((baseColor & 0xF0u) | uint(min(darkest, int(baseColor & 15u) + wholeShades)));
++	// (down the colour's ramp, a white or a grey kept as it is where the ramp would turn it into a colour: see shadedColor)
++	uint color = darkEnoughForBlack ? shadedOrBlack(baseColor, wholeShades) : shadedColor(baseColor, min(darkest, int(baseColor & 15u) + wholeShades) - int(baseColor & 15u));
 +	if (!onSea && !onSteadyUfo && int(baseColor & 15u) + wholeShades > 15)
 +	{
 +		color = fadedToBlack(baseColor | 15u, blackShare, dither(pixelX + 1, pixelY + 2));
@@ -40673,9 +40825,9 @@ index 000000000..631eed958
 +			int low = int(exact);
 +			float share = exact - float(low);
 +			int cap = rockCeilingMiddle >= 0 ? max(0, 15 - RockMottleShades - rockCeilingMiddle) : 99;
-+			uint lowLit = (baseColor & 0xF0u) | uint(min(darkest, int(baseColor & 15u) + min(low, cap)));
-+			uint highLit = (baseColor & 0xF0u) | uint(min(darkest, int(baseColor & 15u) + min(low + 1, cap)));
-+			rgb = mix(paletteRgb(lowLit), paletteRgb(highLit), share);
++			int lowSteps = min(darkest, int(baseColor & 15u) + min(low, cap)) - int(baseColor & 15u), highSteps = min(darkest, int(baseColor & 15u) + min(low + 1, cap)) - int(baseColor & 15u);
++			uint lowLit = shadedColor(baseColor, lowSteps), highLit = shadedColor(baseColor, highSteps);
++			rgb = mix(shadedRgb(baseColor, lowSteps), shadedRgb(baseColor, highSteps), share);
 +#ifdef METAL
 +			if (metal && shade < 0.0)
 +			{
@@ -40689,13 +40841,12 @@ index 000000000..631eed958
 +			if (fadeColor != 0u && fadeColor != baseColor)
 +			{
 +				// (an animated part between two frames: the other frame's colour in the same light, mixed in)
-+				uint lowFade = (fadeColor & 0xF0u) | uint(min(darkest, int(fadeColor & 15u) + min(low, cap)));
-+				uint highFade = (fadeColor & 0xF0u) | uint(min(darkest, int(fadeColor & 15u) + min(low + 1, cap)));
-+				rgb = mix(rgb, mix(paletteRgb(lowFade), paletteRgb(highFade), share), fadeShare);
++				rgb = mix(rgb, mix(shadedRgb(fadeColor, min(darkest, int(fadeColor & 15u) + min(low, cap)) - int(fadeColor & 15u)),
++					shadedRgb(fadeColor, min(darkest, int(fadeColor & 15u) + min(low + 1, cap)) - int(fadeColor & 15u)), share), fadeShare);
 +			}
 +			if (!onSteadyUfo && blackShare > 0.0)
 +			{
-+				rgb = mix(rgb, mix(paletteRgb(shadeColor(baseColor, low)), paletteRgb(shadeColor(baseColor, low + 1)), share), blackShare);
++				rgb = mix(rgb, mix(shadedOrBlackRgb(baseColor, low), shadedOrBlackRgb(baseColor, low + 1), share), blackShare);
 +			}
 +			float red = clamp(flare * 1.5 - 0.04, 0.0, 1.0);
 +			if (red > 0.0)
@@ -41619,7 +41770,8 @@ index 000000000..631eed958
 + * it lies in (nothing is mixed: a palette colour is no number to mix, and a depth between a
 + * wall's and the sky's is nowhere), and for the full-colour picture (setting "True colour") the
 + * mix of the four rays round it by how near each is, leaving out those that hit something at
-+ * another depth than its own ray: surfaces come out smooth, their edges stay sharp.
++ * another depth than its own ray: surfaces come out smooth, their edges stay sharp. 3DIso's frames
++ * (ISO_RESULTS) take their own ray's full colour too: the map's art stays in squares.
 + */
 +const char *const UpscaleSource = R"(
 +uniform usampler2D uColor, uGlow;
@@ -41647,7 +41799,11 @@ index 000000000..631eed958
 +	outGlow = texelFetch(uGlow, own, 0).r;
 +#ifdef ISO_RESULTS
 +	outIsoResult = texelFetch(uIsoResults, own, 0).r;
-+#endif
++	// (3DIso: its own ray's full colour too, as its palette colour, never a mix. The map draws its art's pixels as squares,
++	// and at the map's size on a display twice as big, Render scale 50% casts a ray for each of its pixels: mixed with their
++	// neighbours, the art's fine dither went to mud; a player, GitHub issue #300: the ground "MUDDY" in normal zoom.)
++	outTrue = ownTrue;
++#else
 +	vec2 between = place - 0.5;
 +	ivec2 low = ivec2(floor(between));
 +	vec2 along = between - vec2(low);
@@ -41665,6 +41821,7 @@ index 000000000..631eed958
 +		weights += weight;
 +	}
 +	outTrue = vec4(weights > 0.001 ? mixed / weights : ownTrue.rgb, ownTrue.a);
++#endif
 +}
 +)";
 +
@@ -42097,7 +42254,10 @@ index 000000000..631eed958
 +			if (voxelRay.z / voxelLength > -1e-4) continue;
 +			float along = t2.z / ray.z; // (how far along the ray, which reaches one unit ahead: the view depth there too)
 +			if (along <= 0.0) continue;
-+			vec2 offset = ray.xy * along - t2.xy;
++			// (where the pixel's ray ends: on the ground plane, or nearer, on what stands on it there, a wall's foot: see
++			// FirstPersonView::drawGroundShade)
++			float shown = depth < along - GroundShadeInFront ? depth : along;
++			vec2 offset = ray.xy * shown - t2.xy;
 +			float closeness;
 +			if ((flags & 1) != 0)
 +			{
@@ -44237,10 +44397,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..5aff5d051
+index 000000000..a868ba2e2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5738 @@
+@@ -0,0 +1,5742 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -48535,11 +48695,12 @@ index 000000000..5aff5d051
 +	Map *map = _state->_map;
 +	followIsoPivotLevel();
 +	// (extra "display": the display's own resolution, laid into it under the HUD, see blit; else the map's. "true colour" with
-+	// it: the display in full colour, see FirstPerson::wantsFullColorDisplay)
-+	const bool isoDisplay = _isoExtrasOn && (_isoExtras & FirstPersonView::IsoExtraDisplay);
++	// it: the display in full colour, see FirstPerson::wantsFullColorDisplay. Neither where nothing can be laid into the
++	// display, or only bent away from the HUD by the game's display filter: see FirstPerson::canPresentAtDisplaySize)
++	const bool isoDisplay = _isoExtrasOn && (_isoExtras & FirstPersonView::IsoExtraDisplay) && FirstPerson::canPresentAtDisplaySize();
 +	FirstPerson::setIsoFullColour(isoDisplay && (_isoExtras & FirstPersonView::IsoExtraTrueColour) && _isoMode == 1);
 +	int isoWidth = map->getWidth(), isoHeight = map->getHeight();
-+	if (isoDisplay && FirstPerson::canPresentAtDisplaySize())
++	if (isoDisplay)
 +	{
 +		// (the picture is scaled alike both ways, see setIsoScale: only a display picture of the map's shape, square pixels)
 +		int pictureX, pictureY, pictureWidth, pictureHeight;
@@ -48593,7 +48754,10 @@ index 000000000..5aff5d051
 +	const bool flareKey = held(Options::keyFpsFlare);
 +	if (flareKey && !_isoFlareKeyDown && _isoMode == 1 && !isActive() && !_isoFlight.on) throwIsoFlare();
 +	_isoFlareKeyDown = flareKey;
-+	const int extrasNow = _isoExtrasOn ? _isoExtras : 0;
++	int extrasNow = _isoExtrasOn ? _isoExtras : 0;
++	// (nothing laid into the display, see isoDisplay above: the map's size and the palette's colours, the render scale's
++	// rays only for a picture at the display's size, see FirstPersonGpu's rayScale)
++	if (!FirstPerson::canPresentAtDisplaySize()) extrasNow &= ~(FirstPersonView::IsoExtraDisplay | FirstPersonView::IsoExtraTrueColour);
 +	_isoView->setIsoExtras(extrasNow);
 +	_isoView->setParticles((extrasNow & FirstPersonView::IsoExtraEffects) != 0); // (its own sparks, blood, debris)
 +	_isoView->setShowFacing((extrasNow & FirstPersonView::IsoExtraFacing) && isKeyHeld(Options::keyFpsShowFacing));
@@ -49099,8 +49263,8 @@ index 000000000..5aff5d051
 +		_isoView->setIsoDissolve(posed && now - _isoTurnMeltStart < IsoTurnMeltTime && Options::fpsIsoSmooth ? (float)((now - _isoTurnMeltStart) / IsoTurnMeltTime) : 1.0f);
 +	}
 +	// (the map keeping its last picture in the aliens' turn, see Map::draw: 3DIso keeps its own too, not drawn anew where the
-+	// game's camera went)
-+	if (!_state->_map->showsKeptPicture() || dump) _isoView->invalidate();
++	// game's camera went; asked for now, the map's draw being still to come this frame, see Map::keepsPictureNow)
++	if (!_state->_map->keepsPictureNow() || dump) _isoView->invalidate();
 +	if (dump)
 +	{
 +		const std::string folder = dumpFolder;
@@ -49981,10 +50145,10 @@ index 000000000..5aff5d051
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..5f951b011
+index 000000000..6c83469d5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1883 @@
+@@ -0,0 +1,1884 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -50203,7 +50367,7 @@ index 000000000..5f951b011
 +	static void battleSoundPlayed(BattlescapeState *state, int channel);
 +	std::unordered_set<const BattleUnit*> _burstSeen;
 +	/// Setting "Obliteration": a body on the floor a blast destroyed bursts in the 3D view (see FirstPerson::itemBlasted).
-+	static void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type);
++	static void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type, const BattleUnit *selfDestructed);
 +	/// A hit-log entry the game makes, kept for the Live command feed's hit log tab, the current turn's (see FirstPersonModeFeed.cpp).
 +	static void hitLogged(BattlescapeState *state, int type, int faction, const std::string &text);
 +	/// A soldier panics or goes berserk, asked by the game (see FirstPerson::breakdown).
@@ -51731,7 +51895,8 @@ index 000000000..5f951b011
 +	const BattleUnit *_alienTurnWatched = nullptr;        // the alien the view last turned to...
 +	Position _alienTurnWatchedTile = Position(-1, -1, -1); // ...where it stood then (the view turns to it again when it moves on)
 +	const BattleUnit *_alertUnit = nullptr;               // the soldier the popped-up camera shows
-+	const BattleUnit *_alertLookAt = nullptr;             // the unit it looks at (null: the way the soldier faces)
++	const BattleUnit *_alertLookAt = nullptr;             // the unit it looks at (null: the way the soldier faces)...
++	double _alertLookPoint[3] = { 0.0, 0.0, 0.0 };        // ...where: its chest, followed only while the squad sees it (see popUpCamera)
 +	Uint32 _alertSince = 0;                               // since when (SDL ticks)
 +	Uint32 _alertUntil = 0;                               // until when
 +	std::string _alertText;                               // why ("TARGETED", "HIT") as a string id, shown as their status; empty: their own status
@@ -55813,10 +55978,10 @@ index 000000000..cf68ebf82
 +}
 diff --git a/src/FirstPerson/FirstPersonModeHud.cpp b/src/FirstPerson/FirstPersonModeHud.cpp
 new file mode 100644
-index 000000000..a3350b2aa
+index 000000000..18fbb3712
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeHud.cpp
-@@ -0,0 +1,3057 @@
+@@ -0,0 +1,3063 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -57564,7 +57729,13 @@ index 000000000..a3350b2aa
 +	}
 +	else if (preview && live)
 +	{
-+		aimHelmetCamera(_preview, unit, poppedUp ? _alertLookAt : nullptr);
++		// (a camera popped up looks at its unit while the squad sees it, then where it was last seen: it went on turning to
++		// follow an alien walking out of sight behind the walls for AlertTime, showing the way it went; a player, GitHub
++		// issue #300, after #291: "view showing moving units through walls still seems to happen, seems more likely in DEEP
++		// interiors", where every few steps take an alien out of a soldier's sight)
++		const BattleUnit *lookAt = poppedUp ? _alertLookAt : nullptr;
++		if (lookAt && (lookAt->getVisible() || _save->getDebugMode())) chestPoint(lookAt, _alertLookPoint);
++		aimHelmetCamera(_preview, unit, nullptr, lookAt && lookAt != unit ? _alertLookPoint : nullptr);
 +	}
 +	else if (preview && deathFeed)
 +	{
@@ -61801,10 +61972,10 @@ index 000000000..6060a0c36
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShared.h b/src/FirstPerson/FirstPersonModeShared.h
 new file mode 100644
-index 000000000..87ea6507d
+index 000000000..f424425ec
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShared.h
-@@ -0,0 +1,598 @@
+@@ -0,0 +1,603 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -61908,6 +62079,11 @@ index 000000000..87ea6507d
 +/// and two shotguns' sixteen pellets at once would take them all (see FirstPersonMode::pelletLanded).
 +const int PelletSoundsAtOnce = 4;
 +const Uint32 PelletSoundWindow = 60;
++/// ... and the pellets heard with a volley's round share this much of one sound's loudness between them (the round sounds as
++/// the game plays it): the same sound started at once, each at full volume, adds up, so a toxigun's five at point blank
++/// were five times as loud as one shot (a player, GitHub issue #300: "Harshly loud"). Now a volley is at most 1 +
++/// PelletVolleyShare times as loud as a single round, however many pellets it has.
++const float PelletVolleyShare = 0.5f;
 +/// The info panel, bottom left, and the width of a line of text in it.
 +const int PanelW = 150, PanelH = 54, PanelLineW = PanelW - 6;
 +/// The info panel's mana bar (a mod's mana, GitHub issue #77): a thin bar across both stat columns, in the gap between the
@@ -62405,10 +62581,10 @@ index 000000000..87ea6507d
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..3faf60e56
+index 000000000..651b8a8b2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6155 @@
+@@ -0,0 +1,6181 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -66798,7 +66974,8 @@ index 000000000..3faf60e56
 + * A shotgun's pellet landed (ProjectileFlyBState::pelletLands), in 3D or on the map (the owner:
 + * "at least cosmetically all pellets should impact, play sound and show bulletholes"): its ammo's
 + * hit sound where it struck (at most PelletSoundsAtOnce within PelletSoundWindow: a volley's
-+ * pellets land together, and the mixer's channels are few), and, while the 3D view shows, sparks,
++ * pellets land together, and the mixer's channels are few; each quieter the more the volley has,
++ * see PelletVolleyShare), and, while the 3D view shows, sparks,
 + * chunks and a bullet hole there, as for the round (none on a unit: it bleeds or sparks its own way).
 + * @param state The battlescape screen.
 + * @param at Where it struck, in voxels.
@@ -66822,10 +66999,21 @@ index 000000000..3faf60e56
 +		mode->_pelletSoundsFrom = now;
 +		mode->_pelletSounds = 0;
 +	}
-+	if (heard && mode->_pelletSounds < PelletSoundsAtOnce)
++	// (each of the volley's pellets heard at PelletVolleyShare over their number, by the mixer's distance, which takes a
++	// sound's loudness off linearly: 0 none, 255 all; on top of the distance it is heard from. Without the game's stereo
++	// sound the mixer's distance isn't set, and the round alone is heard, as the game has it.)
++	const int sound = ammo->getRules()->getHitSound();
++	if (heard && mode->_pelletSounds < PelletSoundsAtOnce && Options::StereoSound && sound != Mod::NO_SOUND)
 +	{
 +		++mode->_pelletSounds;
-+		state->_battleGame->playSound(ammo->getRules()->getHitSound(), at.toTile());
++		const int pellets = std::clamp(ammo->getRules()->getShotgunPellets() - 1, 1, PelletSoundsAtOnce);
++		const float share = PelletVolleyShare / pellets;
++		const int angle = state->_map->getSoundAngle(at.toTile());
++		const int distance = angle >= Sound::DistanceStep ? angle / Sound::DistanceStep - 1 : 0;
++		const int quieter = 255 - (int)std::lround((255 - distance) * share);
++		const Mod *mod = state->getGame()->getMod();
++		const int channel = mod->getSoundByDepth(state->_battleGame->getDepth(), sound)->play(-1, Sound::packDistance(angle % Sound::DistanceStep, quieter));
++		battleSoundPlayed(state, channel); // (setting "Burst sound freeze", as BattlescapeGame::playSound tells it)
 +	}
 +	// Marked in the 3D view, while it shows (as the round's mark: on the map its world may not even
 +	// be built yet, a battle loaded there).
@@ -67067,8 +67255,9 @@ index 000000000..3faf60e56
 + * @param item The item.
 + * @param center Where the blast went off, in voxels.
 + * @param type The blast's damage type.
++ * @param selfDestructed The unit whose own death blast it is (a Cyberdisc's), else null.
 + */
-+void FirstPersonMode::itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type)
++void FirstPersonMode::itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type, const BattleUnit *selfDestructed)
 +{
 +	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
 +	if (!mode || !mode->_view || !item || !Options::fpsObliteration || item->getRules()->getBattleType() != BT_CORPSE || !item->getTile()
@@ -67076,8 +67265,21 @@ index 000000000..3faf60e56
 +	{
 +		return;
 +	}
++	// Where the blast reaches out from: the middle of the tile it went off on, as the game spreads it (TileEngine::explode,
++	// from its tile's middle; a terrain explosion's point is its tile's north-west corner); a unit's own death blast from the
++	// middle of all its tiles (the game sets it off at the north-west corner of its first tile, so every piece of a big
++	// unit's body, all south-east of that corner, flew south-east: a player, GitHub issue #300, "Cyberdisk, and 2x2 exploding
++	// units seem to always send explosive debris southeast").
++	float from[2] = { (center.x / Position::TileXY) * 16.0f + 8.0f, (center.y / Position::TileXY) * 16.0f + 8.0f };
++	if (selfDestructed && selfDestructed->getArmor())
++	{
++		const Position unitAt = selfDestructed->getPosition();
++		const int size = selfDestructed->getArmor()->getSize();
++		from[0] = unitAt.x * 16.0f + 8.0f * size;
++		from[1] = unitAt.y * 16.0f + 8.0f * size;
++	}
 +	const Position at = item->getTile()->getPosition();
-+	float away[3] = { at.x * 16.0f + 8.0f - center.x, at.y * 16.0f + 8.0f - center.y, 0.0f };
++	float away[3] = { at.x * 16.0f + 8.0f - from[0], at.y * 16.0f + 8.0f - from[1], 0.0f };
 +	const float across = std::sqrt(away[0] * away[0] + away[1] * away[1]); // (not std::hypot: on floats that is hypotf, which asks for glibc 2.35)
 +	if (across < 4.0f)
 +	{
@@ -68566,10 +68768,10 @@ index 000000000..3faf60e56
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeSoldierStates.cpp b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
 new file mode 100644
-index 000000000..2551ff20e
+index 000000000..f63111f82
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
-@@ -0,0 +1,1242 @@
+@@ -0,0 +1,1243 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -69558,7 +69760,7 @@ index 000000000..2551ff20e
 +	{
 +		// Still in sight: kept up, looking at the alien.
 +		_alertUntil = now + AlertTime;
-+		_alertLookAt = acting;
++		if (_alertLookAt != acting && chestPoint(acting, _alertLookPoint)) _alertLookAt = acting;
 +	}
 +	else if (!cameraUp || now - _alertSince >= AlienCameraHold)
 +	{
@@ -69805,6 +70007,7 @@ index 000000000..2551ff20e
 +	}
 +	_alertUnit = soldier;
 +	_alertLookAt = lookAt;
++	if (lookAt && !chestPoint(lookAt, _alertLookPoint)) _alertLookAt = nullptr; // (where it is now: a shooter nobody sees, where the fire comes from)
 +	_alertText = why;
 +	_alertUntil = now + AlertTime;
 +}
@@ -72452,10 +72655,10 @@ index 000000000..16362d2b7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonParticles.cpp b/src/FirstPerson/FirstPersonParticles.cpp
 new file mode 100644
-index 000000000..cd5500b54
+index 000000000..f568464e4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonParticles.cpp
-@@ -0,0 +1,290 @@
+@@ -0,0 +1,292 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -72565,10 +72768,11 @@ index 000000000..cd5500b54
 + * @param elapsedSeconds Seconds since the last frame.
 + * @param solid Whether the voxel at x, y, z is filled; none: nothing is met.
 + * @param met Told where a CHUNK that stains (a drop of blood: setting "Obliteration gore") first met something: the point
-+ * on the face between the voxel it was in and the one it met.
++ * on the face between the voxel it was in and the one it met, and the way that face looks (0 +x, 1 -x, 2 +y, 3 -y, 4 +z,
++ * 5 -z: back towards where the drop came from).
 + */
 +void FirstPersonParticles::update(float elapsedSeconds, const std::function<bool(int, int, int)> &solid,
-+	const std::function<void(const Particle &, const float[3])> &met)
++	const std::function<void(const Particle &, const float[3], int)> &met)
 +{
 +	// Age, slow down and move each particle.
 +	for (auto &particle : _particles)
@@ -72628,10 +72832,11 @@ index 000000000..cd5500b54
 +				// Met: the rest of this frame's move along that axis is lost.
 +				if (particle.stain && met)
 +				{
-+					// (the point on the face between the two voxels, the rest of it where the particle is)
++					// (the point on the face between the two voxels, the rest of it where the particle is; the face looks back
++					// against the move)
 +					float face[3] = { particle.pos[0], particle.pos[1], particle.pos[2] };
 +					face[axis] = move[axis] > 0.0f ? std::floor(next[axis]) : std::floor(particle.pos[axis]);
-+					met(particle, face);
++					met(particle, face, axis * 2 + (move[axis] > 0.0f ? 1 : 0));
 +					particle.stain = 0;
 +				}
 +				move[axis] = 0.0f;
@@ -72748,10 +72953,10 @@ index 000000000..cd5500b54
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonParticles.h b/src/FirstPerson/FirstPersonParticles.h
 new file mode 100644
-index 000000000..f4eed51d8
+index 000000000..410a8d434
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonParticles.h
-@@ -0,0 +1,138 @@
+@@ -0,0 +1,139 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -72867,9 +73072,10 @@ index 000000000..f4eed51d8
 +	void setAccepting(bool accepting) { _accepting = accepting; }
 +	/// Moves particles along and removes the expired ones; `elapsedSeconds` is the time since the last frame. `solid`, if
 +	/// given, says whether a voxel is filled: a CHUNK meets it (lands on it, bounces off it). `met`, if given, is told where a
-+	/// CHUNK that stains first met something (the point on the face it met, in voxels; once a particle).
++	/// CHUNK that stains first met something (the point on the face it met, in voxels, and which way that face looks:
++	/// 0 +x, 1 -x, 2 +y, 3 -y, 4 +z (a floor), 5 -z (a ceiling); once a particle).
 +	void update(float elapsedSeconds, const std::function<bool(int, int, int)> &solid = nullptr,
-+		const std::function<void(const Particle &, const float[3])> &met = nullptr);
++		const std::function<void(const Particle &, const float[3], int)> &met = nullptr);
 +	/// Removes the particles of a group farther than `radius` (horizontally) from a point, all in voxels.
 +	void cull(Group group, float centerX, float centerY, float radius);
 +	/// How many particles of a group there are.
@@ -72892,10 +73098,10 @@ index 000000000..f4eed51d8
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonPresent.cpp b/src/FirstPerson/FirstPersonPresent.cpp
 new file mode 100644
-index 000000000..b5ddd3d8f
+index 000000000..85ebad152
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonPresent.cpp
-@@ -0,0 +1,366 @@
+@@ -0,0 +1,412 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -72942,8 +73148,12 @@ index 000000000..b5ddd3d8f
 + */
 +#include "FirstPersonApi.h"
 +#include <algorithm>
++#include <istream>
++#include <sstream>
++#include <string>
 +#include <vector>
 +#include <SDL.h>
++#include "../Engine/FileMap.h"
 +#include "../Engine/Options.h"
 +#include "../Engine/Screen.h"
 +#include "../Engine/Surface.h"
@@ -72965,16 +73175,58 @@ index 000000000..b5ddd3d8f
 +}
 +
 +/**
++ * Whether the engine's OpenGL output draws the game's screen through a shader that bends it (the game's Display Filter:
++ * a CRT's curved glass, OXCE's CRT, CRT-interlaced, CRT-simple, CRT-Lottes-Warp and Curvature): a pixel of the window then
++ * shows the screen's pixel from somewhere else, the more the nearer a corner, and the glass's corners are cut off. A view
++ * laid in after the shader (presentAtFlipOpenGl) is opaque where the screen held the key before the bending, while the
++ * HUD drawn into the screen shows bent away from there: the view covered the corner buttons, and the holes it left where
++ * they were showed the bent picture's dark edge (a player, GitHub issue #300: "crt filter finally works, it seems, but
++ * breaks hud buttons in corners"). Found in the shader's own source, by what bends in RetroArch's shaders: CURVATURE
++ * defined, or a distortion or a warp above 0; read once for each shader chosen.
++ */
++static bool displayFilterBends()
++{
++#ifdef __NO_OPENGL
++	return false;
++#else
++	static std::string checked;
++	static bool bends = false;
++	if (!Screen::useOpenGL() || Options::useOpenGLShader.empty())
++	{
++		return false;
++	}
++	if (Options::useOpenGLShader != checked)
++	{
++		checked = Options::useOpenGLShader;
++		bends = false;
++		std::unique_ptr<std::istream> source = FileMap::fileExists(checked) ? FileMap::getIStream(checked) : nullptr;
++		for (std::string line; source && !bends && std::getline(*source, line);)
++		{
++			std::istringstream words(line);
++			std::string define, name;
++			double amount = 1.0;
++			if (!(words >> define >> name) || define != "#define") continue;
++			words >> amount; // (CURVATURE has none: it bends)
++			bends = name == "CURVATURE" || ((name == "distortion" || name == "warpX" || name == "warpY") && amount > 0.0);
++		}
++	}
++	return bends;
++#endif
++}
++
++/**
 + * On SDL 1.2 the engine's display is a surface the view is laid into (the hooks above). The SDL2
 + * build (Android) shows its frame through a renderer and has no such surface: there the view
-+ * keeps the game's screen's sizes, and nothing is asked of the display.
++ * keeps the game's screen's sizes, and nothing is asked of the display. Nor through a shader that
++ * bends the picture (see displayFilterBends): the view is drawn into the game's screen then, and
++ * bent with the HUD and everything else, as the map is.
 + */
 +bool canPresentAtDisplaySize()
 +{
 +#if SDL_VERSION_ATLEAST(2, 0, 0)
 +	return false;
 +#else
-+	return true;
++	return !displayFilterBends();
 +#endif
 +}
 +
@@ -76303,10 +76555,10 @@ index 000000000..11b71b68c
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..d51f58fcf
+index 000000000..c3b4007bd
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2316 @@
+@@ -0,0 +1,2320 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -76511,6 +76763,7 @@ index 000000000..d51f58fcf
 +	_solidMasks.clear();
 +	_paintedFloors.clear();
 +	_hullUndersides.clear();
++	_outsideUndersideOf.clear();
 +	_anyGlass = false;
 +	_wallPaints.clear();
 +	_wallPaintOf.clear();
@@ -77493,7 +77746,10 @@ index 000000000..d51f58fcf
 +	const Uint32 now = SDL_GetTicks();
 +	const float step = _isoSmoothTick ? std::min(1.0f, (float)(now - _isoSmoothTick) / IsoSmoothFade) : 1.0f;
 +	_isoSmoothTick = now;
-+	const bool wanted = Options::fpsSpriteUpscale > 0 && _isoZoomTotal >= UpscaleFrom && _isoVoxelShare < 1.0f;
++	// (counted in the picture's own pixels, its rays: with "Render scale" under 100% at the display's resolution a map pixel
++	// spans fewer rays than view pixels, at normal size on a display twice the map's (50%) one, and smooth frames sampled
++	// once a pixel only blurred the art, GitHub issue #300)
++	const bool wanted = Options::fpsSpriteUpscale > 0 && isoRayGrid() >= UpscaleFrom && _isoVoxelShare < 1.0f;
 +	if (!wanted)
 +	{
 +		_isoSmoothWaitSince = 0;
@@ -78625,10 +78881,10 @@ index 000000000..d51f58fcf
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..815feaa25
+index 000000000..b4da5675b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2525 @@
+@@ -0,0 +1,2551 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -78974,6 +79230,13 @@ index 000000000..815feaa25
 +		Uint8 glitchGreen[2];  // a digital feed's broken blocks: bright and dark green
 +		Uint8 flareTint[256];  // each colour in a flare's red light
 +		Uint8 darkFade[DarkFadeSteps][256]; // each colour on its way to black: dimmed by 1 .. DarkFadeSteps of the DarkFadeSteps + 1 steps there
++		// Each colour 1 .. 15 shades darker within its group (no further than its group's darkest): its group's shade so many
++		// steps on, as the palette's ramp and the map have it; but where that step turns a white or a grey into a colour, the
++		// palette's colour nearest the colour itself darkened to the step's brightness (see shadedColor; a player, GitHub
++		// issue #300: Final Mod Pack's white siding, the top of a pink ramp, pink in a wall's shade). Through night vision the
++		// ramp, as ever (the goggles show a colour by its shade alone).
++		Uint8 shaded[15][256];
++		Uint8 shadedKept[2][256]; // ... which of those steps are the colour darkened: shades 1 .. 8 a bit each in the first row, 9 .. 15 in the second (the full-colour picture takes the colour itself darkened there, see shadedRgb)
 +		Uint8 unseenTint[256]; // each colour as unexplored terrain shows it, drawn ("Unseen terrain": Visible): toned towards slate grey
 +		Uint8 flareFire[3];    // flare flame: red, orange, yellow
 +		static constexpr int HazeSteps = 8; // the distance haze blends colours towards the haze in this many steps
@@ -79633,8 +79896,9 @@ index 000000000..815feaa25
 +	/// 3DIso: a pixel's colour with the coloured lights at its point added (none near: as it is); x, y for the dither.
 +	Uint8 isoColouredLight(Uint8 shaded, Uint8 raw, const float point[3], int x, int y) const;
 +	/// 3DIso, extra "true colour": a pixel of the art in full colour: its colour shaded by a fractional shade (between its
-+	/// two nearest shades, as the 3D view's smooth light in full colour), a flare's red, the coloured lights.
-+	Uint32 isoFullColour(Uint8 raw, float shade, float flare, const float point[3], bool coloured) const;
++	/// two nearest shades, as the 3D view's smooth light in full colour), a flare's red, the coloured lights. ownArt: a voxel of
++	/// our 3D art, shaded as the 3D view shades it (see shadedRgb); else the map's art, shaded as the map shades it.
++	Uint32 isoFullColour(Uint8 raw, float shade, float flare, const float point[3], bool coloured, bool ownArt) const;
 +	double _isoCentre[3] = { 0.0, 0.0, 0.0 };           // ...the point the view's middle shows (voxels), for the card's parallel rays
 +	std::vector<Uint32> _isoCardResults;               // ...what each of the card's rays met (FirstPersonGpu::RayResult, four numbers each)
 +	double _isoMiddle[2] = { 0.0, 0.0 };              // ...the point the view's middle shows on the view level (x, y), what's near counts from (debris, shards)
@@ -79908,6 +80172,11 @@ index 000000000..815feaa25
 +	const VoxelModel *hullUndersideFloor(int index, const VoxelModel *floor);
 +	/// The colour a UFO's floors hanging over the outside show from below, most of them (0: none; see hullUndersideFloor).
 +	Uint8 hullUndersideOf(int ufoNumber);
++	/// Is a UFO's tile over one of its rooms (the tile under it the UFO's, on the UFO's own floor or on none; see hullUndersideFloor)?
++	bool overUfoRoom(int index) const;
++	/// Per tile, a building's room hanging over the outdoors: the colour its floor's underside takes, the building's outside
++	/// (see findWallPaints, hullUndersideFloor); 0 as it is. Empty when no floor hangs so.
++	std::vector<Uint8> _outsideUndersideOf;
 +	/// What a tile part was last frame, so its models are looked up again only when something changed (see snapshotTile).
 +	struct PartMemo
 +	{
@@ -79973,13 +80242,13 @@ index 000000000..815feaa25
 +	struct FlippedModel { VoxelModel model; std::vector<Uint8> exposed; std::vector<Uint16> lit; };
 +	std::deque<FlippedModel> _craftCopyModels;         // the copies' models (kept where they are: the card knows a model by its place)
 +	/// Palms (the mod's table `palms:`): the object a tile of a palm's crown shows, the crown turned to all four sides of the
-+	/// trunk and joined to it (see buildPalmCrowns), while the palm's three crown records stand where they were.
++	/// trunk and joined to it (see buildPalmCrowns), made of those of the palm's three crown records that stand where they were.
 +	struct PalmPart
 +	{
-+		int tiles[3];            // the tiles of the crown's middle, its south fronds and its east fronds
-+		const MapData *parts[3]; // ... and their objects as built
-+		const MapData *own;      // this tile's own object as built (null: the tile north or west of the middle, which had none)
-+		const VoxelModel *model; // what it shows
++		int tiles[3];               // the tiles of the crown's middle, its south fronds and its east fronds
++		const MapData *parts[3];    // ... and their objects as built
++		const MapData *own;         // this tile's own object as built (null: the tile north or west of the middle, which had none)
++		const VoxelModel *models[8]; // what it shows, by the records standing (bit 0 the middle, 1 the south fronds, 2 the east); [0] none
 +	};
 +	std::unordered_map<int, PalmPart> _palmParts;      // by tile index
 +	std::deque<VoxelModel> _palmModels;                // the crowns' models (kept where they are: the card knows a model by its place)
@@ -80060,8 +80329,8 @@ index 000000000..815feaa25
 +	/// Forgets them (a new battle).
 +	void clearArtOverlays();
 +	std::set<const MapData*> _flameParts;              // the records drawn as flames: their own art as a sprite standing on the tile (see partKind, drawFire)
-+	/// What a pane of glass breaks into keeps the pane's edges in its frame (see paneOfGlass).
-+	void addBrokenPaneEdges(const MapData *mapData, VoxelModel &model) const;
++	/// What a pane of glass breaks into keeps the pane's edges in its frame (see paneOfGlass): into `edges`, where `own` has none.
++	void addBrokenPaneEdges(const MapData *mapData, const VoxelModel &own, VoxelModel &edges) const;
 +	/// A pane of glass's openings in the game's shape filled with glass, a look only.
 +	void fillPaneOpenings(const MapData *mapData, const Surface *sprite, const std::vector<char> &pane, Uint8 fallbackColor, VoxelModel &model) const;
 +	/// Gets the sprite frames of a MapData record, and whether it animates.
@@ -80171,6 +80440,19 @@ index 000000000..815feaa25
 +		const int step = (int)(blackShare * (DarkFadeSteps + 1) + threshold);
 +		return step <= 0 ? groupEnd : step > DarkFadeSteps ? (Uint8)0x0F : _colors.darkFade[step - 1][groupEnd];
 +	}
++	/// A terrain colour so many shades darker within its group, no further than its group's darkest (see SceneColors::shaded).
++	Uint8 shadedColor(Uint8 color, int shades) const
++	{
++		return shades <= 0 ? color : _colors.shaded[std::min(shades, 15) - 1][color];
++	}
++	/// ... past its group's end black (as shadeColor).
++	Uint8 shadedOrBlack(Uint8 color, int shades) const
++	{
++		return shades > 0 && (color & 15) + shades > 15 ? (Uint8)0x0F : shadedColor(color, shades);
++	}
++	/// ... in full colour (3DIso's "true colour" in our 3D art): the palette's colour, but the colour itself darkened where the
++	/// ramp turns it into another colour (see SceneColors::shadedKept); past its group's end black.
++	void shadedRgb(Uint8 color, int shades, float rgb[3]) const;
 +	/// A colour faded into the distance haze by an amount (0 none .. 1 all haze), dithered between neighbouring blend steps.
 +	Uint8 hazeColor(Uint8 color, float haze, int pixelX, int pixelY) const;
 +	/// How much of the soldier's sight the smoke on the line from the eye to a point uses up (1 or more: they can't see through it).
@@ -80266,7 +80548,7 @@ index 000000000..815feaa25
 +	struct Glide { double pos[3]; Uint32 seen; double lift = 0.0; }; // (lift: how much its voxel body was lifted off the floor, see hoverLift)
 +	std::unordered_map<const BattleUnit*, Glide> _unitGlides; // where each unit is drawn: eases after the game's steps
 +	Uint32 _unitLastTick = 0;                           // when the units' glides were last advanced
-+	struct UnitWatch { int health; int stun; bool out; bool dead; Uint32 hitTick; float push[2]; };
++	struct UnitWatch { int health; int stun; bool out; bool dead; Uint32 hitTick; float push[2]; bool killMarked = false; };
 +	std::unordered_map<const BattleUnit*, UnitWatch> _watchedUnits; // hits and kills, for flinches and hitmarkers
 +	std::unordered_set<const BattleUnit*> _obliterated; // units blown apart (setting "Obliteration"): neither they nor their bodies are drawn
 +	/// Whether a unit was blown apart (setting "Obliteration", see obliterateUnit).
@@ -80674,7 +80956,7 @@ index 000000000..815feaa25
 +	/// Draws the smoke on discovered tiles see-through, and its rising wisps (setting "Smoke": Original, Modern).
 +	void drawSeeThroughSmoke();
 +	/// One see-through smoke sprite to draw this frame (see drawSeeThroughSmoke).
-+	struct SmokeDraw { const SoftSmoke *soft; double world[3]; int anchorY; float opacity, cap; double scale; int shade; int top = 0, bottom = 0; }; // (top, bottom: the screen rows it may reach)
++	struct SmokeDraw { const SoftSmoke *soft; double world[3]; int anchorY; float opacity, cap; double scale; int shade; int top = 0, bottom = 0; double floorCut = NoFloorCut, ceilingCut = NoCeilingCut; }; // (top, bottom: the screen rows it may reach; the cuts: on its own level, see SpriteDraw)
 +	std::vector<SmokeDraw> _smokeDraws; // this frame's, nearest first
 +	/// How much nearer than its point a puff of see-through smoke counts for the depth test, in voxels.
 +	static constexpr double SmokeDepthBias = 2.0;
@@ -80951,7 +81233,7 @@ index 000000000..815feaa25
 +	/// Leaves a bullet hole or scorch mark.
 +	void addDecal(const float pos[3], int size, int darkness);
 +	/// Setting "Obliteration gore": a drop of a burst's blood met a wall, a floor or a ceiling there: it stains it (see drawDecals).
-+	void addGore(const float pos[3], Uint8 color, float radius);
++	void addGore(const float pos[3], Uint8 color, float radius, int face = -1);
 +	/// The screen rectangle round a shade on the ground.
 +	bool groundShadeBox(const double centre[3], double reach, double endX, double endY, int &left, int &top, int &right, int &bottom) const;
 +	/// Draws the bullet holes, scorch marks and blackened ground.
@@ -81156,7 +81438,7 @@ index 000000000..815feaa25
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewEffects.cpp b/src/FirstPerson/FirstPersonViewEffects.cpp
 new file mode 100644
-index 000000000..ef3b56113
+index 000000000..7a98f0a44
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewEffects.cpp
 @@ -0,0 +1,1577 @@
@@ -82523,8 +82805,8 @@ index 000000000..ef3b56113
 +		if (z < 0) return true;
 +		if (x < 0 || y < 0 || x >= mapWidth || y >= mapLength) return z < (int)GroundTop;
 +		return solidVoxel(x, y, z);
-+	}, [this](const FirstPersonParticles::Particle &drop, const float at[3]) {
-+		if (Options::fpsObliterationGore) addGore(at, drop.color, std::max(0.5f, drop.size * GoreDropRadius * _particles.random(0.8f, 1.2f)));
++	}, [this](const FirstPersonParticles::Particle &drop, const float at[3], int face) {
++		if (Options::fpsObliterationGore) addGore(at, drop.color, std::max(0.5f, drop.size * GoreDropRadius * _particles.random(0.8f, 1.2f)), face);
 +	});
 +	updateFlares(elapsedSeconds);
 +	spawnBattleEffects(elapsedSeconds);
@@ -85810,10 +86092,10 @@ index 000000000..d8418382c
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..82bcd3685
+index 000000000..369d16e54
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2741 @@
+@@ -0,0 +1,2848 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -85899,6 +86181,33 @@ index 000000000..82bcd3685
 +
 +namespace OpenXcom
 +{
++
++/// The terrain's shades (SceneColors::shaded): a step down a colour's ramp turns a white or a grey into a colour when the
++/// colour itself darkened to the step's brightness reads as a neutral, its CIELAB saturation (chroma over lightness) under
++/// ShadeNeutralSaturation, and the step as a colour, its CIELAB chroma at least ShadeTintedChroma and ShadeTintedTimes the
++/// darkened colour's. Final Mod Pack's white siding (UFO's colour 176, the top of a pink ramp): saturation 0.12, its third
++/// step down chroma 23 against 9 darkened. A colour that reads as a colour keeps its ramp, its hue drifting as the artist drew
++/// it (the UFOs' lavender, saturation 0.37, its ramp to a purple), and so do the greys whose ramp only warms a little into
++/// the dark (UFO's group 5: chroma 14 at most).
++static const float ShadeNeutralSaturation = 0.2f, ShadeTintedChroma = 15.0f, ShadeTintedTimes = 2.0f;
++
++/**
++ * A colour's CIELAB lightness and chroma, for the terrain's shades (see ShadeNeutralSaturation).
++ * @param red, green, blue The colour, sRGB, 0 .. 255.
++ * @param lightness Set to its lightness L* (0 .. 100).
++ * @param chroma Set to its chroma C*ab.
++ */
++static void labChroma(float red, float green, float blue, float &lightness, float &chroma)
++{
++	auto linear = [](float value) { value /= 255.0f; return value <= 0.04045f ? value / 12.92f : std::pow((value + 0.055f) / 1.055f, 2.4f); };
++	const float r = linear(red), g = linear(green), b = linear(blue);
++	auto f = [](float t) { return t > 216.0f / 24389.0f ? std::cbrt(t) : (24389.0f / 27.0f * t + 16.0f) / 116.0f; };
++	const float fx = f((0.4124f * r + 0.3576f * g + 0.1805f * b) / 0.95047f), fy = f(0.2126f * r + 0.7152f * g + 0.0722f * b),
++		fz = f((0.0193f * r + 0.1192f * g + 0.9505f * b) / 1.08883f);
++	lightness = 116.0f * fy - 16.0f;
++	const float a = 500.0f * (fx - fy), bLab = 200.0f * (fy - fz);
++	chroma = std::sqrt(a * a + bLab * bLab);
++}
 +
 +/// One turn of the sine in WaveSineSteps steps, for the sea's waves (see waveHeight).
 +static const std::array<float, WaveSineSteps> WaveSine = []
@@ -86361,6 +86670,55 @@ index 000000000..82bcd3685
 +		_colors.flareTint[0] = 0;
 +		_colors.unseenTint[0] = 0;
 +		for (int step = 0; step < DarkFadeSteps; ++step) _colors.darkFade[step][0] = 0;
++		// Each colour's shades (see SceneColors::shaded): its ramp's, but where a step turns a white or a grey into a colour
++		// (see ShadeNeutralSaturation), the palette's colour nearest the colour itself darkened to the step's brightness.
++		// Through night vision the ramp. Which steps, judged in the palette the art was drawn in, the battlescape's own: an
++		// environment (the big mods' Mars, heat, cold, acid, the sea) or the sea's depth (TFTD's) recolours every colour, its
++		// whites and greys too, into its light, which the map shows alike; judged in its colours, its tint was taken out of
++		// every shadow (TFTD's depths: 15, 12 and 9 colours against the surface's 3, picked lavender, olive and brown). The colour
++		// taken there: the battle's palette's nearest to its own colour darkened, as the full-colour picture shows it.
++		const Palette *artPalette = _save->getMod()->getPalette("BACKUP_PAL_BATTLESCAPE", false);
++		const SDL_Color *art = artPalette ? artPalette->getColors() : palette;
++		for (int index = 0; index < 256; ++index)
++		{
++			_colors.shadedKept[0][index] = _colors.shadedKept[1][index] = 0;
++			const SDL_Color &own = art[index];
++			const float ownLuminance = own.r * 0.3f + own.g * 0.59f + own.b * 0.11f;
++			const int steps = 15 - (index & 15);
++			for (int step = 1; step <= 15; ++step)
++			{
++				if (step > steps)
++				{
++					// (past the group's darkest: as its darkest, see shadedColor)
++					_colors.shaded[step - 1][index] = steps ? _colors.shaded[steps - 1][index] : (Uint8)index;
++					if (steps && ((_colors.shadedKept[(steps - 1) / 8][index] >> ((steps - 1) % 8)) & 1))
++						_colors.shadedKept[(step - 1) / 8][index] |= (Uint8)(1 << ((step - 1) % 8));
++					continue;
++				}
++				const Uint8 ramp = (Uint8)(index + step);
++				_colors.shaded[step - 1][index] = ramp;
++				const SDL_Color &next = art[ramp];
++				const float rampLuminance = next.r * 0.3f + next.g * 0.59f + next.b * 0.11f;
++				// (a step no darker than the colour isn't a shade of it: a group that is no ramp, UFO's last with its
++				// yellows, as the map shades it too)
++				if (!index || goggles || ownLuminance <= 0.0f || rampLuminance <= 0.0f || rampLuminance >= ownLuminance) continue;
++				const float kept = rampLuminance / ownLuminance;
++				const float darkened[3] = { std::min(255.0f, own.r * kept), std::min(255.0f, own.g * kept), std::min(255.0f, own.b * kept) };
++				float darkenedLightness, darkenedChroma, rampLightness, rampChroma;
++				labChroma(darkened[0], darkened[1], darkened[2], darkenedLightness, darkenedChroma);
++				labChroma(next.r, next.g, next.b, rampLightness, rampChroma);
++				if (darkenedChroma >= ShadeNeutralSaturation * std::max(darkenedLightness, 1e-6f) || rampChroma < ShadeTintedChroma
++					|| rampChroma < ShadeTintedTimes * darkenedChroma)
++				{
++					continue;
++				}
++				const SDL_Color &shownOwn = palette[index], &shownNext = palette[ramp];
++				const float shownOwnLuminance = shownOwn.r * 0.3f + shownOwn.g * 0.59f + shownOwn.b * 0.11f;
++				const float shownKept = shownOwnLuminance > 0.0f ? (shownNext.r * 0.3f + shownNext.g * 0.59f + shownNext.b * 0.11f) / shownOwnLuminance : 0.0f;
++				_colors.shaded[step - 1][index] = nearest(std::min(255.0f, shownOwn.r * shownKept), std::min(255.0f, shownOwn.g * shownKept), std::min(255.0f, shownOwn.b * shownKept));
++				_colors.shadedKept[(step - 1) / 8][index] |= (Uint8)(1 << ((step - 1) % 8));
++			}
++		}
 +	}
 +
 +	// The sun stands high in the north-west by day; at night there is only the moon, and the
@@ -86815,14 +87173,44 @@ index 000000000..82bcd3685
 +	return _isoNearest[((red >> 3) << 10) | ((green >> 3) << 5) | (blue >> 3)];
 +}
 +
-+Uint32 FirstPersonView::isoFullColour(Uint8 raw, float shade, float flare, const float point[3], bool coloured) const
++void FirstPersonView::shadedRgb(Uint8 color, int shades, float rgb[3]) const
++{
++	const SDL_Color *palette = getPalette();
++	const SDL_Color &shown = palette[shadedOrBlack(color, shades)];
++	rgb[0] = shown.r;
++	rgb[1] = shown.g;
++	rgb[2] = shown.b;
++	if (shades <= 0 || (color & 15) + shades > 15 || !((_colors.shadedKept[(shades - 1) / 8][color] >> ((shades - 1) % 8)) & 1)) return;
++	// (the colour itself darkened to the ramp's step's brightness, as the table's nearest was picked: see updateColors)
++	const SDL_Color &own = palette[color], &next = palette[color + shades];
++	const float ownLuminance = own.r * 0.3f + own.g * 0.59f + own.b * 0.11f, rampLuminance = next.r * 0.3f + next.g * 0.59f + next.b * 0.11f;
++	if (ownLuminance <= 0.0f) return;
++	const float kept = rampLuminance / ownLuminance;
++	rgb[0] = std::min(255.0f, own.r * kept);
++	rgb[1] = std::min(255.0f, own.g * kept);
++	rgb[2] = std::min(255.0f, own.b * kept);
++}
++
++Uint32 FirstPersonView::isoFullColour(Uint8 raw, float shade, float flare, const float point[3], bool coloured, bool ownArt) const
 +{
 +	const SDL_Color *palette = getPalette();
 +	const float clamped = std::clamp(shade, 0.0f, 15.0f);
 +	const int lower = (int)clamped;
 +	const float between = clamped - lower;
-+	const SDL_Color &from = palette[isoShaded(raw, lower)], &to = palette[isoShaded(raw, std::min(15, lower + 1))];
-+	float rgb[3] = { from.r + (to.r - from.r) * between, from.g + (to.g - from.g) * between, from.b + (to.b - from.b) * between };
++	float from[3], to[3];
++	if (ownArt)
++	{
++		// (our 3D art, as the 3D view shades it: see SceneColors::shaded)
++		shadedRgb(raw, lower, from);
++		shadedRgb(raw, std::min(15, lower + 1), to);
++	}
++	else
++	{
++		const SDL_Color &fromColor = palette[isoShaded(raw, lower)], &toColor = palette[isoShaded(raw, std::min(15, lower + 1))];
++		from[0] = fromColor.r; from[1] = fromColor.g; from[2] = fromColor.b;
++		to[0] = toColor.r; to[1] = toColor.g; to[2] = toColor.b;
++	}
++	float rgb[3] = { from[0] + (to[0] - from[0]) * between, from[1] + (to[1] - from[1]) * between, from[2] + (to[2] - from[2]) * between };
 +	if (flare > 0.0f)
 +	{
 +		// (a flare's light is red, as the 3D view's: see flareTint)
@@ -87361,7 +87749,8 @@ index 000000000..82bcd3685
 +	}
 +	// (The sea stops short of its groups' last shades, all but black, see WaterDarkestShade.)
 +	const int darkest = onSea ? std::max(baseColor & 15, WaterDarkestShade) : 15;
-+	Uint8 color = darkEnoughForBlack ? shadeColor(baseColor, wholeShades) : (Uint8)((baseColor & 0xF0) | std::min(darkest, (baseColor & 15) + wholeShades));
++	// (down the colour's ramp, a white or a grey kept as it is where the ramp would turn it into a colour: see SceneColors::shaded)
++	Uint8 color = darkEnoughForBlack ? shadedOrBlack(baseColor, wholeShades) : shadedColor(baseColor, std::min(darkest, (baseColor & 15) + wholeShades) - (baseColor & 15));
 +	if (!onSea && !onSteadyUfo && (baseColor & 15) + wholeShades > 15)
 +	{
 +		// Past its group's end it goes to black by way of the palette's darker colours, the
@@ -87575,7 +87964,7 @@ index 000000000..82bcd3685
 +			const int darkest = ground->water ? std::max(color & 15, WaterDarkestShade) : 15;
 +			const bool pastGroup = !ground->water && (color & 15) + shades > 15;
 +			color = pastGroup ? fadedToBlack((Uint8)(color | 15), blackShare, dither(pixelX + 1, pixelY + 2)) // (by way of the palette's darker colours: see DarkFadeSteps)
-+				: blackShare > dither(pixelX + 1, pixelY + 2) ? shadeColor(color, shades) : (Uint8)((color & 0xF0) | std::min(darkest, (color & 15) + std::max(0, shades)));
++				: blackShare > dither(pixelX + 1, pixelY + 2) ? shadedOrBlack(color, shades) : shadedColor(color, std::min(darkest, (color & 15) + std::max(0, shades)) - (color & 15));
 +			// The haze closes in towards the horizon, spread over a longer distance than on the
 +			// map so the ground fades out gradually; under the sea the murk closes in as on the map.
 +			const float haze = _colors.underwater ? smoothstep(_maxDistance * 0.12f, _maxDistance * 0.65f, groundDistance)
@@ -88199,7 +88588,7 @@ index 000000000..82bcd3685
 +					if (coloured) color = isoColouredLight(color, shading.raw, shading.point, leftColumn, topRow);
 +					if ((_isoExtras & IsoExtraTrueColour) && _isoFull.size() == (size_t)width * height && shading.valid && !_map->getNightVisionColor())
 +					{
-+						_isoFull[at] = isoFullColour(shading.raw, shading.shade, shading.flare, shading.point, coloured);
++						_isoFull[at] = isoFullColour(shading.raw, shading.shade, shading.flare, shading.point, coloured, true);
 +						_isoPainted[at] = color;
 +					}
 +				}
@@ -88264,7 +88653,7 @@ index 000000000..82bcd3685
 +						if (trueColour)
 +						{
 +							const size_t at = (size_t)topRow * width + leftColumn;
-+							_isoFull[at] = isoFullColour(artRaw, shade, flare, point, coloured); // (shade: the light there less the flare's, above)
++							_isoFull[at] = isoFullColour(artRaw, shade, flare, point, coloured, false); // (shade: the light there less the flare's, above)
 +							_isoPainted[at] = color;
 +						}
 +					}
@@ -89909,10 +90298,10 @@ index 000000000..1608b0182
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..c3956a275
+index 000000000..bb9f8bd7e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,863 @@
+@@ -0,0 +1,866 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -90465,6 +90854,9 @@ index 000000000..c3956a275
 +/// line a few tiles ahead, "the dark explosion patches on the ground are cut off at a certain distance", and a unit's
 +/// shadow was gone beyond seven tiles.)
 +const double GroundShadeDepth = 3.0, GroundShadeHeight = 2.0;
++/// A shade on the ground lies where a pixel's ray meets its plane, unless the scene there is more than GroundShadeInFront
++/// (along the view, true proportions) nearer: then where the ray ends, on what stands on the ground (see drawGroundShade).
++const double GroundShadeInFront = 0.25;
 +const double MarkMostOfView = 0.25;
 +const int BulletHoleCoreShades = 7;
 +/// Unexplored terrain turns misty with distance (see shadeHit): blended towards the haze from
@@ -90778,10 +91170,10 @@ index 000000000..c3956a275
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 000000000..ecfdca3d6
+index 000000000..316331327
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
-@@ -0,0 +1,2871 @@
+@@ -0,0 +1,2897 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -91312,18 +91704,22 @@ index 000000000..ecfdca3d6
 + * bigger (its area by the drop's) instead: a spray's drops pool into splashes, and a battle keeps few marks. The owner,
 + * on GitHub issue #284 (a player: "blood stains from obliteration blood on ceilings, walls, and especially floors would
 + * do good, and leave some notable evidence of death without a corpse").
++ * The way the face looks is kept with the colour (its bits from 8 up, see drawDecals): a stain shows only where its face can
++ * be seen, not through a thin wall on the face behind it.
 + * @param pos The point on the face it met, in voxels.
 + * @param color The blood's palette colour.
 + * @param radius The stain's radius, in voxels (a drop's see GoreDropRadius; a burst's pool on the floor, GorePoolRadius).
++ * @param face The way the face looks (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z), or -1 if not known.
 + */
-+void FirstPersonView::addGore(const float pos[3], Uint8 color, float radius)
++void FirstPersonView::addGore(const float pos[3], Uint8 color, float radius, int face)
 +{
 +	if (!_save || !color) return;
 +	std::vector<int> &gore = _save->getGore();
 +	const int x = (int)std::lround(pos[0] * 8.0), y = (int)std::lround(pos[1] * 8.0), z = (int)std::lround(pos[2] * 8.0);
++	const int colorAndFace = (int)color | (face >= 0 && face < 6 ? face + 1 : 0) << 8;
 +	for (size_t at = 0; at + 4 < gore.size(); at += 5)
 +	{
-+		if (gore[at + 3] != color) continue;
++		if (gore[at + 3] != colorAndFace) continue; // (the same blood on the same way of face)
 +		const double was = gore[at + 4] / 8.0, dx = (gore[at] - x) / 8.0, dy = (gore[at + 1] - y) / 8.0, dz = (gore[at + 2] - z) / 8.0;
 +		const double join = (was + radius) * GoreJoin;
 +		if (dx * dx + dy * dy + dz * dz <= join * join)
@@ -91336,7 +91732,7 @@ index 000000000..ecfdca3d6
 +	{
 +		gore.erase(gore.begin(), gore.begin() + 5);
 +	}
-+	gore.insert(gore.end(), { x, y, z, (int)color, (int)std::lround(radius * 8.0) });
++	gore.insert(gore.end(), { x, y, z, colorAndFace, (int)std::lround(radius * 8.0) });
 +}
 +
 +/// Setting "Blood trails" (see drawBlood): a step's drops, at most BloodDropsMost to a place, each BloodDropLeast to
@@ -91552,10 +91948,32 @@ index 000000000..ecfdca3d6
 +	// Setting "Obliteration gore": the bursts' bloodstains (kept in the save, see addGore), under the newer marks.
 +	if (Options::fpsObliterationGore)
 +	{
++		// (only a stain on a face the eye is in front of: a mark is a ball round its point, and a stain on the inside of a hull
++		// showed on its outside too, in 3DIso on the art outside, which lies a voxel into the wall's tile, and in 3D through a
++		// thin wall, and a ceiling's on the floor above in 3DIso (a tester, GitHub issue #300: "blood when on "true
++		// isometric", has blood on wrong sides of tiles, the blood on outside of hull sprayed the inside"); the way its face
++		// looks is kept from bit 8 up; a stain saved before it was lies on the face between a solid voxel and an open one,
++		// found from the voxels as they are now: none found, drawn as it was)
++		auto faceOf = [this](const double world[3])
++		{
++			for (int axis = 0; axis < 3; ++axis)
++			{
++				const double onFace = std::round(world[axis]);
++				if (std::abs(world[axis] - onFace) > 0.01) continue;
++				int voxel[3] = { (int)std::floor(world[0]), (int)std::floor(world[1]), (int)std::floor(world[2]) };
++				voxel[axis] = (int)onFace;
++				const bool ahead = solidVoxel(voxel[0], voxel[1], voxel[2]);
++				--voxel[axis];
++				if (ahead != solidVoxel(voxel[0], voxel[1], voxel[2])) return axis * 2 + (ahead ? 1 : 0);
++			}
++			return -1;
++		};
 +		const std::vector<int> &gore = _save->getGore();
 +		for (size_t at = 0; at + 4 < gore.size(); at += 5)
 +		{
 +			const double world[3] = { gore[at] / 8.0, gore[at + 1] / 8.0, gore[at + 2] / 8.0 };
++			const int face = gore[at + 3] >> 8 ? (gore[at + 3] >> 8) - 1 : faceOf(world);
++			if (face >= 0 && face < 6 && (_eye[face / 2] - world[face / 2]) * ((face & 1) ? -1.0 : 1.0) <= 0.0) continue;
 +			drawMark(world, gore[at + 4] / 8.0, 1, 0, (Uint8)gore[at + 3]);
 +		}
 +	}
@@ -93655,10 +94073,10 @@ index 000000000..ecfdca3d6
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..12287071d
+index 000000000..531543241
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,6185 @@
+@@ -0,0 +1,6230 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -95450,10 +95868,20 @@ index 000000000..12287071d
 +		const bool wasDown = watch.out;
 +		const bool wasHit = unit->getHealth() < watch.health || unit->getStunlevel() > watch.stun;
 +		const bool killed = (isOut && !watch.out) || (dead && !watch.dead);
++		// A blow that bursts it (setting "Obliteration": the unit is marked burst as the hit lands, before it's seen here)
++		// marks the kill as it lands, and the game's taking it down after marks nothing more (a player, GitHub issue #300:
++		// a white mark, then a red one, for the one shot that burst it). Other kills as before: hit, then the kill as it
++		// falls.
++		const bool downingBlow = wasHit && isObliterated(unit) && (unit->getHealth() <= 0 || (!wasDown && unit->getStunlevel() >= unit->getHealth()));
++		const bool markedAlready = killed && !wasHit && watch.killMarked;
 +		watch.health = unit->getHealth();
 +		watch.stun = unit->getStunlevel();
 +		watch.out = isOut;
 +		watch.dead = dead;
++		if (!isOut && unit->getHealth() > 0 && unit->getStunlevel() < unit->getHealth())
++		{
++			watch.killMarked = false; // (up again)
++		}
 +		if (!wasHit && !killed)
 +		{
 +			continue;
@@ -95548,11 +95976,12 @@ index 000000000..12287071d
 +				_particles.add(particle);
 +			}
 +		}
-+		// An enemy hit, downed or killed in sight: the hitmarker on the crosshair.
-+		if (seen && unit->getFaction() == FACTION_HOSTILE)
++		// An enemy hit, downed or killed in sight: the hitmarker on the crosshair (a kill marked once, see downingBlow).
++		if (seen && unit->getFaction() == FACTION_HOSTILE && !markedAlready)
 +		{
 +			_hitMarkTick = now;
-+			_hitMarkKill = killed;
++			_hitMarkKill = killed || downingBlow;
++			watch.killMarked = watch.killMarked || _hitMarkKill;
 +		}
 +	}
 +}
@@ -95820,7 +96249,11 @@ index 000000000..12287071d
 + * Setting "Obliteration": whether a unit's body bleeds as it bursts, or throws sparks and smoke: flesh, unless it is a
 + * vehicle (a hull: tanks, hover tanks, the Cyberdisc, TFTD's tanks, turrets; see FirstPerson::hullLayBack) or its armour
 + * is named immune to bleeding (the big mods' robots and drones). (Not the game's own test, BattleUnit::isWoundable: without
-+ * the option that makes aliens bleed it takes every alien for one that doesn't, and a Sectoid burst into sparks.)
++ * the option that makes aliens bleed it takes every alien for one that doesn't, and a Sectoid burst into sparks.) The game
++ * makes every armour bigger than one tile immune by its size (Armor::load), so every big unit is a machine here unless its
++ * ruleset says `bleedImmune: false` or the table `blood:` says it bleeds: the original games' big creatures are named
++ * there (GitHub issue #300: the Reaper burst into sparks); the big mods' big machines on a walker's routine (XPiratez's
++ * tanks, bikes, turrets) say nothing and stay machines.
 + * @param unit The unit.
 + * @return True for flesh.
 + */
@@ -96163,7 +96596,7 @@ index 000000000..12287071d
 +		if (Options::fpsObliterationGore)
 +		{
 +			const float pool[3] = { middle[0], middle[1], floor };
-+			addGore(pool, blood.empty() ? _colors.blood[1] : blood[blood.size() / 2], (float)(GorePoolRadius * size + _particles.random(0.0f, 0.6f)));
++			addGore(pool, blood.empty() ? _colors.blood[1] : blood[blood.size() / 2], (float)(GorePoolRadius * size + _particles.random(0.0f, 0.6f)), 4);
 +		}
 +		// And a quick cloud of it where the body burst, puffing out and gone within a second, drawn as the blood's clouds under
 +		// water are (see drawSeeThroughSmoke): the owner, "upon impact a quickly dissipating cloud in blood colour should also
@@ -97425,9 +97858,18 @@ index 000000000..12287071d
 +			if (rayDirection[2] > -1e-4) continue;
 +			const double distanceAlongRay = (groundZ - _eye[2]) / rayDirection[2];
 +			if (distanceAlongRay <= 0.0) continue;
-+			// Where it meets the ground, from the disc's centre (offsetX, offsetY in voxels).
-+			const double offsetX = _eye[0] + rayDirection[0] * distanceAlongRay - centre[0],
-+				offsetY = _eye[1] + rayDirection[1] * distanceAlongRay - centre[1];
++			// Its depth along the view axis, in true proportions like the depth buffer's, for a step of the ray and where it
++			// meets the ground plane.
++			const double depthPerStep = rayDirection[0] * _forward[0] + rayDirection[1] * _forward[1] + rayDirection[2] * ZScale * _forward[2];
++			const double viewDepth = distanceAlongRay * depthPerStep; // true depth
++			// Where the pixel's ray ends, from the disc's centre (offsetX, offsetY in voxels): on the ground plane, or nearer,
++			// where something stands on it (a wall's foot, a step, a slope rising), at that. Not the plane behind it: a
++			// pool on the far side of a wall painted the foot of the wall's near face (a tester, GitHub issue #300: "Blood
++			// pools bleed THROUGH walls in a strange way"). A floor lies under the plane: as before.
++			const double sceneHere = sceneDepth[pixelY * width + pixelX];
++			const double shownAlong = sceneHere < viewDepth - GroundShadeInFront ? sceneHere / depthPerStep : distanceAlongRay;
++			const double offsetX = _eye[0] + rayDirection[0] * shownAlong - centre[0],
++				offsetY = _eye[1] + rayDirection[1] * shownAlong - centre[1];
 +			// How close to the middle (0 at the edge .. 1): of the disc; of a stretched patch,
 +			// across it (as wide as the disc at its start, FlareShadowWidening times at its end)
 +			// and fading along it (the disc under the unit covers its start).
@@ -97446,12 +97888,9 @@ index 000000000..12287071d
 +				if (distanceFromCentre > radius) continue;
 +				closeness = (float)(1.0 - distanceFromCentre / radius);
 +			}
-+			// Its depth along the view axis, in true proportions like the depth buffer's.
-+			const double viewDepth = distanceAlongRay * (rayDirection[0] * _forward[0] + rayDirection[1] * _forward[1]
-+				+ rayDirection[2] * ZScale * _forward[2]); // true depth
 +			// (only on the floor right there: within GroundShadeHeight of the ground's height, see there)
 +			const double slack = std::max(GroundShadeDepth, GroundShadeHeight * viewDepth / std::max(1.0, _eye[2] - groundZ));
-+			if (std::abs(sceneDepth[pixelY * width + pixelX] - viewDepth) > slack) continue;
++			if (std::abs(sceneHere - viewDepth) > slack) continue;
 +			// Darker towards the middle: more of the pixels get the shade (dithered), each
 +			// darkened within its colour group.
 +			if (closeness * density > dither(pixelX, pixelY) && pixelRow[pixelX])
@@ -98751,9 +99190,28 @@ index 000000000..12287071d
 +	// Everything to draw: a puff of smoke, its anchor in the world (its frames' anchor pixel),
 +	// the two frames it is between, how far, how opaque (and the most its light allows, see
 +	// smokeOpacityAt), how big and how lit; and a cloud of blood's colour (see bloodSmoke), or 0 for smoke.
-+	struct Puff { double depth; double world[3]; int anchorY; const Surface *from, *to; double blend; float opacity, cap; double scale; int shade; Uint8 blood; bool vivid; };
++	struct Puff { double depth; double world[3]; int anchorY; const Surface *from, *to; double blend; float opacity, cap; double scale; int shade; Uint8 blood; bool vivid; double floorCut, ceilingCut; };
 +	std::vector<Puff> puffs;
-+	auto addPuff = [&](const double world[3], int anchorY, int firstFrame, double frameTime, float opacity, float cap, double scale, int shade, Uint8 blood, bool vivid) {
++	// What of a puff's card stays on its level (a player, GitHub issue #300: "smoke in 2nd floor displays in 3rd floor
++	// (just noclip up there)"). The game's smoke frames reach up to some 30 of their rows over the floor they stand on, a
++	// fifth bigger here, a level being 24 voxels: the map draws the level above's floor over their tops, while in 3D they
++	// stood 10 voxels and more out of that floor, for anyone up there to see; and their few rows below the floor hung
++	// through the ceiling of the room below. Cut as a unit's picture is (see SpriteDraw::ceilingCut, floorCut): at the
++	// floor over the puff's tile where the map has one (a lift's pad too, which has no voxels), and under its own floor
++	// (in 3D only: 3DIso draws the frame's lower rows over its floor's edge, as the map does). In 3DIso the floor above cuts
++	// only where the map draws it: found, and on a level it shows (above the levels' cut the map draws the smoke whole).
++	const bool isoPicture = _iso || _isoTurned || _flight;
++	auto puffCuts = [&](const double world[3], int level, double &floorCut, double &ceilingCut) {
++		const int tileX = (int)std::floor(world[0] / Position::TileXY), tileY = (int)std::floor(world[1] / Position::TileXY);
++		const Tile *above = _save->getTile(Position(tileX, tileY, level + 1));
++		const double ceiling = (level + 1) * (double)Position::TileZ;
++		const bool covered = above && above->getMapData(O_FLOOR)
++			&& (!isoPicture || (_tileViews[_save->getTileIndex(above->getPosition())].discovered && isoLevelShown(ceiling + 1.0)));
++		ceilingCut = covered ? ceiling : NoCeilingCut;
++		const double underside[3] = { world[0], world[1], level * (double)Position::TileZ };
++		floorCut = isoPicture ? NoFloorCut : floorUnderside(underside);
++	};
++	auto addPuff = [&](const double world[3], int level, int anchorY, int firstFrame, double frameTime, float opacity, float cap, double scale, int shade, Uint8 blood, bool vivid) {
 +		const int phase = ((int)std::floor(frameTime) % 4 + 4) % 4;
 +		Puff puff;
 +		puff.depth = (world[0] - _eye[0]) * _forward[0] + (world[1] - _eye[1]) * _forward[1] + (world[2] - _eye[2]) * ZScale * _forward[2];
@@ -98769,6 +99227,7 @@ index 000000000..12287071d
 +		puff.shade = shade;
 +		puff.blood = blood;
 +		puff.vivid = vivid;
++		puffCuts(world, level, puff.floorCut, puff.ceilingCut);
 +		if (puff.from) puffs.push_back(puff);
 +	};
 +
@@ -98823,7 +99282,7 @@ index 000000000..12287071d
 +		const float opacity = most;
 +		const int firstFrame = firstSmokeFrame(tile->getSmoke());
 +		const double frameTime = seconds / FrameSeconds + tile->getAnimationOffset() + variation[2], scale = 1.14 + variation[3] * 0.12;
-+		addPuff(world, 32, firstFrame, frameTime, opacity, cap, scale, _tileViews[tileIndex].light, 0, false);
++		addPuff(world, tilePosition.z, 32, firstFrame, frameTime, opacity, cap, scale, _tileViews[tileIndex].light, 0, false);
 +	}
 +	// The wisps: the thinnest smoke's frames, anchored at their middle, growing as they rise,
 +	// fading in over their first quarter and away over their last half. And under water the clouds
@@ -98845,7 +99304,7 @@ index 000000000..12287071d
 +			const float in = splash ? BloodSplashIn : 0.1f, most = splash ? BloodSplashOpacity : BloodCloudOpacity;
 +			const float thin = std::min(std::clamp(age / in, 0.0f, 1.0f), std::pow(1.0f - age, splash ? 1.2f : 1.5f));
 +			const double scaleFrom = splash ? BloodSplashScaleFrom : BloodCloudScaleFrom, scaleTo = splash ? BloodSplashScaleTo : BloodCloudScaleTo;
-+			addPuff(world, 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.0) + particle.size, most * thin, most,
++			addPuff(world, (int)std::floor(particle.pos[2] / Position::TileZ), 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.0) + particle.size, most * thin, most,
 +				scaleFrom + (scaleTo - scaleFrom) * std::sqrt(age), shade, particle.color, splash);
 +			continue;
 +		}
@@ -98857,7 +99316,7 @@ index 000000000..12287071d
 +		{
 +			continue;
 +		}
-+		addPuff(world, 20, firstSmokeFrame(1), seconds / (FrameSeconds * 1.5) + particle.size, cap * (0.45f / 0.85f) * fade * fade * (3.0f - 2.0f * fade),
++		addPuff(world, (int)std::floor(particle.pos[2] / Position::TileZ), 20, firstSmokeFrame(1), seconds / (FrameSeconds * 1.5) + particle.size, cap * (0.45f / 0.85f) * fade * fade * (3.0f - 2.0f * fade),
 +			cap, 0.35 + 0.4 * age, shade, 0, false);
 +	}
 +	// Setting "Blood trails" under water: each place the wounded bled (see drawBlood) hangs as a faint cloud of their blood
@@ -98895,7 +99354,7 @@ index 000000000..12287071d
 +			static const std::vector<Uint8> none;
 +			const std::vector<Uint8> &colors = unit ? bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()) : none;
 +			const Uint8 color = colors.empty() ? _colors.blood[1] : colors[colors.size() / 2];
-+			addPuff(world, 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.5) + variation[2] * 4.0, BloodTrailCloudOpacity * thick, BloodTrailCloudOpacity,
++			addPuff(world, tilePosition.z, 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.5) + variation[2] * 4.0, BloodTrailCloudOpacity * thick, BloodTrailCloudOpacity,
 +				BloodTrailCloudScale * (0.6 + 0.4 * thick), shade, color, false);
 +		}
 +	}
@@ -98916,7 +99375,7 @@ index 000000000..12287071d
 +			const int step = std::min(SmokeBlendSteps - 1, (int)(puff.blend * SmokeBlendSteps));
 +			const SoftSmoke &soft = puff.blood ? bloodSmoke(softSmokeBlend(puff.from, puff.to, step, false), puff.blood, puff.vivid) : softSmokeBlend(puff.from, puff.to, step, original);
 +			soft.findRuns();
-+			_smokeDraws.push_back({ &soft, { puff.world[0], puff.world[1], puff.world[2] }, puff.anchorY, puff.opacity, puff.cap, puff.scale, puff.shade });
++			_smokeDraws.push_back({ &soft, { puff.world[0], puff.world[1], puff.world[2] }, puff.anchorY, puff.opacity, puff.cap, puff.scale, puff.shade, 0, 0, puff.floorCut, puff.ceilingCut });
 +		}
 +	} while (_smokeUpgrades != upgradesBefore);
 +	// Only what can show, each puff in the rows it may reach (see cullSmokeDraws); then drawn on
@@ -98936,6 +99395,8 @@ index 000000000..12287071d
 +			draw.shade = smoke.shade;
 +			draw.scale = smoke.scale / UpscaleFactor;
 +			draw.seeThrough = &seeThroughSprite;
++			draw.floorCut = smoke.floorCut; // (on its own level, see drawSeeThroughSmoke)
++			draw.ceilingCut = smoke.ceilingCut;
 +			gpuRecordSprite(draw);
 +		}
 +		if (_gpuRecordOnly) return;
@@ -99067,6 +99528,8 @@ index 000000000..12287071d
 +			draw.shade = smoke.shade;
 +			draw.scale = smoke.scale / UpscaleFactor;
 +			draw.seeThrough = &seeThroughSprite;
++			draw.floorCut = smoke.floorCut; // (on its own level, see drawSeeThroughSmoke)
++			draw.ceilingCut = smoke.ceilingCut;
 +			drawSprite(draw, band * BandRows, (band + 1) * BandRows);
 +		}
 +	}
@@ -100837,10 +101300,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..2fee1eb57
+index 000000000..f9902df00
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,8004 @@
+@@ -0,0 +1,8330 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -100912,6 +101375,7 @@ index 000000000..2fee1eb57
 +#include "../Engine/Palette.h"
 +#include "../Engine/Surface.h"
 +#include "../Engine/SurfaceSet.h"
++#include "../Battlescape/Map.h"
 +#include "../Battlescape/Pathfinding.h"
 +#include "../Battlescape/TileEngine.h"
 +#include "../Mod/MapData.h"
@@ -103715,6 +104179,9 @@ index 000000000..2fee1eb57
 + * axis) is joined to it by a stem, a line of voxels a shade darker than the frond, from the frond's voxel nearest the axis to
 + * the crown's voxel nearest that. Only a picture: shots and sight go by the game's own shapes. Each view its own, made once
 + * a battle, after the models (see snapshotTile, which shows them while the palm's three records stand where they were).
++ * Made for each set of the three records that may stand (a frond shot away takes its own art and its turned copies with it,
++ * the rest of the crown staying as it was: as on the map, where it leaves the others. A player, GitHub issue #300: "palm
++ * tree leaves lose multiple leaves, when you shoot only 1?"; all five tiles had gone back to the bare art).
 + */
 +void FirstPersonView::buildPalmCrowns()
 +{
@@ -103727,7 +104194,7 @@ index 000000000..2fee1eb57
 +	constexpr int Grid = 3 * Position::TileXY, Layers = Position::TileZ; // (the crown's three tiles by three, the middle one over the trunk)
 +	// (where each of the five tiles lies in the grid: the middle, south, east, north, west)
 +	const int corner[5][2] = { { 16, 16 }, { 16, 32 }, { 32, 16 }, { 16, 0 }, { 0, 16 } };
-+	struct Crown { const MapData *parts[3]; const VoxelModel *models[5]; };
++	struct Crown { const MapData *parts[3]; const VoxelModel *models[5][8]; };
 +	std::vector<Crown> crowns;
 +	std::set<const MapDataSet*> done;
 +	for (MapDataSet *dataSet : *_save->getMapDataSets())
@@ -103754,114 +104221,120 @@ index 000000000..2fee1eb57
 +				if (own[which]->foliage) own[which] = leafyModel(mapData, frames.sprite[0]);
 +			}
 +			if (!usable) continue;
-+			// The three parts' voxels together.
-+			std::vector<Uint8> grid((size_t)Grid * Grid * Layers, 0);
-+			auto at = [&](int x, int y, int z) -> Uint8 & { return grid[((size_t)z * Grid + y) * Grid + x]; };
-+			for (int which = 0; which < 3; ++which)
-+				for (int z = 0; z < Layers; ++z)
-+					for (int y = 0; y < Position::TileXY; ++y)
-+						for (int x = 0; x < Position::TileXY; ++x)
-+							if (own[which]->color[z][y][x]) at(corner[which][0] + x, corner[which][1] + y, z) = own[which]->color[z][y][x];
-+			// Turned a quarter, a half and three quarters round the trunk's axis (the middle tile's centre).
-+			const std::vector<Uint8> art = grid;
-+			for (int z = 0; z < Layers; ++z)
-+				for (int y = 0; y < Grid; ++y)
-+					for (int x = 0; x < Grid; ++x)
-+					{
-+						const Uint8 color = art[((size_t)z * Grid + y) * Grid + x];
-+						if (!color) continue;
-+						const int turned[3][2] = { { Grid - 1 - y, x }, { Grid - 1 - x, Grid - 1 - y }, { y, Grid - 1 - x } };
-+						for (const auto &to : turned)
-+							if (!at(to[0], to[1], z)) at(to[0], to[1], z) = color;
-+					}
-+			// Each frond joined to the crown's middle: the pieces (voxels touching, edges and corners too) that reach no voxel
-+			// within PalmCoreHalf of the axis, each from its voxel nearest the axis to the middle's voxel nearest that.
-+			std::vector<int> piece(grid.size(), -1);
-+			std::vector<int> stack;
-+			std::vector<std::array<int, 3>> core;
-+			const float axis = Grid / 2.0f - 0.5f;
-+			auto inCore = [&](int x, int y) { return std::abs(x - axis) <= PalmCoreHalf && std::abs(y - axis) <= PalmCoreHalf; };
-+			for (int z = 0; z < Layers; ++z)
-+				for (int y = 0; y < Grid; ++y)
-+					for (int x = 0; x < Grid; ++x)
-+						if (at(x, y, z) && inCore(x, y)) core.push_back({ x, y, z });
-+			int pieces = 0;
-+			for (size_t start = 0; start < grid.size() && !core.empty(); ++start)
++			for (auto &models : crown.models) std::fill(models, models + 8, nullptr);
++			// For each set of the three that may stand (bits as in PalmPart::models):
++			for (int standing = 1; standing < 8; ++standing)
 +			{
-+				if (!grid[start] || piece[start] >= 0) continue;
-+				// (the piece, and whether it reaches the middle; its voxel nearest the axis, the highest of the nearest)
-+				bool reaches = false;
-+				int nearest[3] = { 0, 0, -1 };
-+				float nearestDistance = 1e9f;
-+				piece[start] = pieces;
-+				stack.assign(1, (int)start);
-+				while (!stack.empty())
-+				{
-+					const int cell = stack.back();
-+					stack.pop_back();
-+					const int x = cell % Grid, y = (cell / Grid) % Grid, z = cell / (Grid * Grid);
-+					reaches = reaches || inCore(x, y);
-+					const float distance = (x - axis) * (x - axis) + (y - axis) * (y - axis);
-+					if (distance < nearestDistance || (distance == nearestDistance && z > nearest[2]))
-+					{
-+						nearestDistance = distance;
-+						nearest[0] = x; nearest[1] = y; nearest[2] = z;
-+					}
-+					for (int dz = -1; dz <= 1; ++dz)
-+						for (int dy = -1; dy <= 1; ++dy)
-+							for (int dx = -1; dx <= 1; ++dx)
-+							{
-+								const int nx = x + dx, ny = y + dy, nz = z + dz;
-+								if (nx < 0 || ny < 0 || nz < 0 || nx >= Grid || ny >= Grid || nz >= Layers) continue;
-+								const size_t next = ((size_t)nz * Grid + ny) * Grid + nx;
-+								if (!grid[next] || piece[next] >= 0) continue;
-+								piece[next] = pieces;
-+								stack.push_back((int)next);
-+							}
-+				}
-+				++pieces;
-+				if (reaches) continue;
-+				const std::array<int, 3> *to = nullptr;
-+				int toDistance = INT_MAX;
-+				for (const auto &voxel : core)
-+				{
-+					const int dx = voxel[0] - nearest[0], dy = voxel[1] - nearest[1], dz = voxel[2] - nearest[2];
-+					if (dx * dx + dy * dy + dz * dz < toDistance) { toDistance = dx * dx + dy * dy + dz * dz; to = &voxel; }
-+				}
-+				const Uint8 frond = at(nearest[0], nearest[1], nearest[2]);
-+				const Uint8 stem = (Uint8)((frond & 0xF0) | std::min(15, (frond & 15) + PalmStemDarker));
-+				const int steps = std::max({ std::abs((*to)[0] - nearest[0]), std::abs((*to)[1] - nearest[1]), std::abs((*to)[2] - nearest[2]) });
-+				for (int step = 1; step < steps; ++step)
-+				{
-+					const int x = nearest[0] + (int)std::lround(((*to)[0] - nearest[0]) * (double)step / steps);
-+					const int y = nearest[1] + (int)std::lround(((*to)[1] - nearest[1]) * (double)step / steps);
-+					const int z = nearest[2] + (int)std::lround(((*to)[2] - nearest[2]) * (double)step / steps);
-+					if (!at(x, y, z)) at(x, y, z) = stem;
-+				}
-+			}
-+			// The five tiles' models.
-+			const Surface *sprite = crown.parts[0]->getDataset()->getSurfaceset()->getFrame(getFrames(crown.parts[0]).sprite[0]);
-+			for (int which = 0; which < 5; ++which)
-+			{
-+				VoxelModel &model = _palmModels.emplace_back();
-+				clearModel(model);
++				// The standing parts' voxels together.
++				std::vector<Uint8> grid((size_t)Grid * Grid * Layers, 0);
++				auto at = [&](int x, int y, int z) -> Uint8 & { return grid[((size_t)z * Grid + y) * Grid + x]; };
++				for (int which = 0; which < 3; ++which)
++					if ((standing >> which) & 1)
++						for (int z = 0; z < Layers; ++z)
++							for (int y = 0; y < Position::TileXY; ++y)
++								for (int x = 0; x < Position::TileXY; ++x)
++									if (own[which]->color[z][y][x]) at(corner[which][0] + x, corner[which][1] + y, z) = own[which]->color[z][y][x];
++				// Turned a quarter, a half and three quarters round the trunk's axis (the middle tile's centre).
++				const std::vector<Uint8> art = grid;
 +				for (int z = 0; z < Layers; ++z)
-+					for (int y = 0; y < Position::TileXY; ++y)
-+						for (int x = 0; x < Position::TileXY; ++x)
++					for (int y = 0; y < Grid; ++y)
++						for (int x = 0; x < Grid; ++x)
 +						{
-+							const Uint8 color = at(corner[which][0] + x, corner[which][1] + y, z);
++							const Uint8 color = art[((size_t)z * Grid + y) * Grid + x];
 +							if (!color) continue;
-+							model.color[z][y][x] = color;
-+							model.empty = false;
-+							const int place[3] = { x, y, z };
-+							for (int axisIndex = 0; axisIndex < 3; ++axisIndex)
-+							{
-+								model.min[axisIndex] = std::min<int>(model.min[axisIndex], place[axisIndex]);
-+								model.max[axisIndex] = std::max<int>(model.max[axisIndex], place[axisIndex]);
-+							}
++							const int turned[3][2] = { { Grid - 1 - y, x }, { Grid - 1 - x, Grid - 1 - y }, { y, Grid - 1 - x } };
++							for (const auto &to : turned)
++								if (!at(to[0], to[1], z)) at(to[0], to[1], z) = color;
 +						}
-+				colorHiddenSides(model, sprite);
-+				crown.models[which] = &model;
++				// Each frond joined to the crown's middle: the pieces (voxels touching, edges and corners too) that reach no voxel
++				// within PalmCoreHalf of the axis, each from its voxel nearest the axis to the middle's voxel nearest that.
++				std::vector<int> piece(grid.size(), -1);
++				std::vector<int> stack;
++				std::vector<std::array<int, 3>> core;
++				const float axis = Grid / 2.0f - 0.5f;
++				auto inCore = [&](int x, int y) { return std::abs(x - axis) <= PalmCoreHalf && std::abs(y - axis) <= PalmCoreHalf; };
++				for (int z = 0; z < Layers; ++z)
++					for (int y = 0; y < Grid; ++y)
++						for (int x = 0; x < Grid; ++x)
++							if (at(x, y, z) && inCore(x, y)) core.push_back({ x, y, z });
++				int pieces = 0;
++				for (size_t start = 0; start < grid.size() && !core.empty(); ++start)
++				{
++					if (!grid[start] || piece[start] >= 0) continue;
++					// (the piece, and whether it reaches the middle; its voxel nearest the axis, the highest of the nearest)
++					bool reaches = false;
++					int nearest[3] = { 0, 0, -1 };
++					float nearestDistance = 1e9f;
++					piece[start] = pieces;
++					stack.assign(1, (int)start);
++					while (!stack.empty())
++					{
++						const int cell = stack.back();
++						stack.pop_back();
++						const int x = cell % Grid, y = (cell / Grid) % Grid, z = cell / (Grid * Grid);
++						reaches = reaches || inCore(x, y);
++						const float distance = (x - axis) * (x - axis) + (y - axis) * (y - axis);
++						if (distance < nearestDistance || (distance == nearestDistance && z > nearest[2]))
++						{
++							nearestDistance = distance;
++							nearest[0] = x; nearest[1] = y; nearest[2] = z;
++						}
++						for (int dz = -1; dz <= 1; ++dz)
++							for (int dy = -1; dy <= 1; ++dy)
++								for (int dx = -1; dx <= 1; ++dx)
++								{
++									const int nx = x + dx, ny = y + dy, nz = z + dz;
++									if (nx < 0 || ny < 0 || nz < 0 || nx >= Grid || ny >= Grid || nz >= Layers) continue;
++									const size_t next = ((size_t)nz * Grid + ny) * Grid + nx;
++									if (!grid[next] || piece[next] >= 0) continue;
++									piece[next] = pieces;
++									stack.push_back((int)next);
++								}
++					}
++					++pieces;
++					if (reaches) continue;
++					const std::array<int, 3> *to = nullptr;
++					int toDistance = INT_MAX;
++					for (const auto &voxel : core)
++					{
++						const int dx = voxel[0] - nearest[0], dy = voxel[1] - nearest[1], dz = voxel[2] - nearest[2];
++						if (dx * dx + dy * dy + dz * dz < toDistance) { toDistance = dx * dx + dy * dy + dz * dz; to = &voxel; }
++					}
++					const Uint8 frond = at(nearest[0], nearest[1], nearest[2]);
++					const Uint8 stem = (Uint8)((frond & 0xF0) | std::min(15, (frond & 15) + PalmStemDarker));
++					const int steps = std::max({ std::abs((*to)[0] - nearest[0]), std::abs((*to)[1] - nearest[1]), std::abs((*to)[2] - nearest[2]) });
++					for (int step = 1; step < steps; ++step)
++					{
++						const int x = nearest[0] + (int)std::lround(((*to)[0] - nearest[0]) * (double)step / steps);
++						const int y = nearest[1] + (int)std::lround(((*to)[1] - nearest[1]) * (double)step / steps);
++						const int z = nearest[2] + (int)std::lround(((*to)[2] - nearest[2]) * (double)step / steps);
++						if (!at(x, y, z)) at(x, y, z) = stem;
++					}
++				}
++				// The five tiles' models.
++				const Surface *sprite = crown.parts[0]->getDataset()->getSurfaceset()->getFrame(getFrames(crown.parts[0]).sprite[0]);
++				for (int which = 0; which < 5; ++which)
++				{
++					VoxelModel &model = _palmModels.emplace_back();
++					clearModel(model);
++					for (int z = 0; z < Layers; ++z)
++						for (int y = 0; y < Position::TileXY; ++y)
++							for (int x = 0; x < Position::TileXY; ++x)
++							{
++								const Uint8 color = at(corner[which][0] + x, corner[which][1] + y, z);
++								if (!color) continue;
++								model.color[z][y][x] = color;
++								model.empty = false;
++								const int place[3] = { x, y, z };
++								for (int axisIndex = 0; axisIndex < 3; ++axisIndex)
++								{
++									model.min[axisIndex] = std::min<int>(model.min[axisIndex], place[axisIndex]);
++									model.max[axisIndex] = std::max<int>(model.max[axisIndex], place[axisIndex]);
++								}
++							}
++					colorHiddenSides(model, sprite);
++					crown.models[which][standing] = &model;
++				}
 +			}
 +			crowns.push_back(crown);
 +		}
@@ -103897,9 +104370,9 @@ index 000000000..2fee1eb57
 +						if (tileX < 0 || tileY < 0 || tileX >= mapSizeX || tileY >= mapSizeY) continue;
 +						const int index = (z * mapSizeY + tileY) * mapSizeX + tileX;
 +						part.own = which < 3 ? crown.parts[which] : nullptr;
-+						part.model = crown.models[which];
++						std::copy(crown.models[which], crown.models[which] + 8, part.models);
 +						// (north and west: a tile with an object of its own keeps it, and another palm's part stays that palm's)
-+						if ((which >= 3 && objectAt(tileX, tileY, z)) || crown.models[which]->empty || _palmParts.count(index)) continue;
++						if ((which >= 3 && objectAt(tileX, tileY, z)) || crown.models[which][7]->empty || _palmParts.count(index)) continue;
 +						_palmParts[index] = part;
 +					}
 +					++placed;
@@ -104602,9 +105075,52 @@ index 000000000..2fee1eb57
 +		auto found = lists.find(key);
 +		return found == lists.end() ? nullptr : &found->second;
 +	};
++	// Pictures spanning walls side by side (a shop's sign, a poster, a mural; a player, GitHub issue #300, Final Mod Pack's
++	// "X-WARS" sign over a shop front, two north walls, shown halved and back to front on the building's far side): a run of
++	// walls of one kind on one level, of one data set, whose records follow one another as the map shows them from the left
++	// (a north wall's eastwards, its face seen from the south; a west wall's northwards, seen from the east). A picture lends
++	// its art whole or not at all, the right way round (see after the walls' paints below). Its walls, from the left.
++	std::map<const MapData*, int> recordOf;
++	for (MapDataSet *dataSet : *_save->getMapDataSets())
++		for (size_t record = 0; record < dataSet->getSize(); ++record) recordOf.emplace(dataSet->getObject(record), (int)record);
++	std::vector<int> wallAt(tileCount * 2, -1);
++	for (int wall = 0; wall < (int)walls.size(); ++wall) wallAt[walls[wall].tile * 2 + walls[wall].part - O_WESTWALL] = wall;
++	auto rightOf = [&](int wall) // the wall right of it, as the map shows it (-1 none)
++	{
++		const WallSide &side = walls[wall];
++		const int x = side.tile % mapSizeX + (side.part == O_NORTHWALL ? 1 : 0), y = (side.tile / mapSizeX) % mapSizeY - (side.part == O_WESTWALL ? 1 : 0);
++		return x < mapSizeX && y >= 0 ? wallAt[indexOf(x, y, side.tile / tilesPerLevel) * 2 + side.part - O_WESTWALL] : -1;
++	};
++	auto continues = [&](int left, int right) // the right wall's record follows the left one's, in its data set (no door)
++	{
++		const MapData *a = walls[left].data, *b = walls[right].data;
++		const auto ra = recordOf.find(a), rb = recordOf.find(b);
++		return a->getDataset() == b->getDataset() && ra != recordOf.end() && rb != recordOf.end() && rb->second == ra->second + 1
++			&& wallKind(a) != 0 && wallKind(b) != 0;
++	};
++	std::vector<int> pictureOf(walls.size(), -1);
++	std::vector<std::vector<int>> pictures;
++	{
++		std::vector<char> leftHas(walls.size(), 0);
++		for (int wall = 0; wall < (int)walls.size(); ++wall)
++		{
++			const int right = rightOf(wall);
++			if (right >= 0 && continues(wall, right)) leftHas[right] = 1;
++		}
++		for (int wall = 0; wall < (int)walls.size(); ++wall)
++		{
++			if (leftHas[wall] || walls[wall].craft) continue;
++			std::vector<int> run(1, wall);
++			for (int right = rightOf(wall); right >= 0 && continues(run.back(), right); right = rightOf(right)) run.push_back(right);
++			if (run.size() < 2) continue;
++			for (const int each : run) pictureOf[each] = (int)pictures.size();
++			pictures.push_back(run);
++		}
++	}
++
 +	// The nearest wall in a list to another: on the same level first, then the fewest tiles away;
-+	// of the same kind (west or north) only, or of either. -1 for none.
-+	auto nearestIn = [&](const WallSide &to, const std::vector<int> *list, bool sameKindOnly)
++	// of the same kind (west or north) only, or of either; with noPictures, none of a picture. -1 for none.
++	auto nearestIn = [&](const WallSide &to, const std::vector<int> *list, bool sameKindOnly, bool noPictures)
 +	{
 +		int best = -1, bestScore = INT_MAX;
 +		if (!list) return best;
@@ -104612,7 +105128,7 @@ index 000000000..2fee1eb57
 +		for (const int wall : *list)
 +		{
 +			const WallSide &from = walls[wall];
-+			if (sameKindOnly && from.part != to.part) continue;
++			if ((sameKindOnly && from.part != to.part) || (noPictures && pictureOf[wall] >= 0)) continue;
 +			const int fromX = from.tile % mapSizeX, fromY = (from.tile / mapSizeX) % mapSizeY, fromZ = from.tile / tilesPerLevel;
 +			const int score = std::abs(fromZ - z) * 1000 + std::abs(fromX - x) + std::abs(fromY - y);
 +			if (score < bestScore)
@@ -104625,12 +105141,12 @@ index 000000000..2fee1eb57
 +	};
 +	// The nearest of the same kind from the first list that has one, else of either kind from the
 +	// first that has any.
-+	auto nearest = [&](const WallSide &to, std::initializer_list<const std::vector<int>*> lists)
++	auto nearest = [&](const WallSide &to, std::initializer_list<const std::vector<int>*> lists, bool noPictures = false)
 +	{
 +		for (const bool sameKindOnly : { true, false })
 +			for (const std::vector<int> *list : lists)
 +			{
-+				const int found = nearestIn(to, list, sameKindOnly);
++				const int found = nearestIn(to, list, sameKindOnly, noPictures);
 +				if (found >= 0) return found;
 +			}
 +		return -1;
@@ -104718,8 +105234,6 @@ index 000000000..2fee1eb57
 +	// entertainment panels lining their room, "so looking on either end looks identical"): going from the hidden face across
 +	// that room, the first wall of the same kind (west or north) met, if it is a display whose shown face looks into the
 +	// room. Its show is lent in whichever frame the display shows (see WallPaint::donorTile). -1 for none.
-+	std::vector<int> wallAt(tileCount * 2, -1);
-+	for (int wall = 0; wall < (int)walls.size(); ++wall) wallAt[walls[wall].tile * 2 + walls[wall].part - O_WESTWALL] = wall;
 +	auto displayAcross = [&](const WallSide &to)
 +	{
 +		const int room = region[to.hiddenTile];
@@ -104785,60 +105299,39 @@ index 000000000..2fee1eb57
 +
 +	// Each wall whose two faces look onto different sides, and each display: its donor, and the paint of its own side.
 +	int kept = 0, outerCount = 0, betweenCount = 0, displayCount = 0, acrossCount = 0;
-+	for (const WallSide &side : walls)
++	// (the donor of a wall whose faces look onto different sides, by the kind of wall it is; with noPictures none of a picture)
++	auto plainDonor = [&](const WallSide &side, bool noPictures, int &donor, int &reference, Uint8 &kind)
 +	{
-+		if (!wallKind(side.data) || side.hiddenTile < 0) continue;
-+		int donor = -1, reference = -1; // the wall lending its paint; a plain wall on this wall's own side, for its paint
-+		Uint8 kind = 0;
-+		// (A display's back too: a room lined with displays shows them all round, its walls' backs between two such rooms
-+		// alike; GitHub issue #291. Its back takes a plain wall's paint only where no display looks back at it.)
-+		int across = displayAcross(side);
-+		if (across < 0) across = displayLining(side);
-+		// (a craft's or a UFO's wall keeps its mirrored faces but for a display's show lent it, and a display's own back:
-+		// a UFO's panels showed on their backs too, out into the corridor and out of the hull where a panel wall meets
-+		// it, "the trippy pannel color when it probably should be metalic", GitHub issue #291)
-+		if (side.craft && across < 0 && !(wallKind(side.data) != 3 && isDisplay(side.data))) continue;
-+		if (across >= 0)
-+		{
-+			// Across the room from a display: its show, as the display shows it (a flat wall's face is painted with it: the
-+			// panel's lip stays the panel's own; a wall with holes in its art or a window, on its own paint's voxels only).
-+			kind = side.shownIn != side.hiddenIn ? WallPaintEachSide : WallPaintAllRooms;
-+			donor = across;
-+		}
-+		else if (wallKind(side.data) != 3 && isDisplay(side.data))
-+		{
-+			// A display's back: a plain wall's paint, whichever sides its two faces look onto (a ring of the alien base's
-+			// panels has the show inside and out; see displayDonor).
-+			kind = side.shownIn != side.hiddenIn ? WallPaintEachSide : WallPaintAllRooms;
-+			donor = displayDonor(side);
-+		}
-+		else if (side.shownIn && !side.hiddenIn)
++		if (side.shownIn && !side.hiddenIn)
 +		{
 +			// A building's west or north outer wall, drawn in the room's paint: outdoors, the building's outside.
 +			kind = 1;
-+			donor = nearest(side, { listOf(outsideOf, building[side.tile]) });
++			donor = nearest(side, { listOf(outsideOf, building[side.tile]) }, noPictures);
 +			reference = nearest(side, { listOf(outerInsideOfRoom, region[side.tile]), listOf(outerInsideOfBuilding, building[side.tile]) });
 +		}
 +		else if (!side.shownIn && side.hiddenIn)
 +		{
 +			// An east or south outer wall, drawn in the outside paint: inside, that room's outer walls' paint, else the building's.
 +			kind = 1;
-+			donor = nearest(side, { listOf(outerInsideOfRoom, region[side.hiddenTile]), listOf(outerInsideOfBuilding, building[side.hiddenTile]) });
++			donor = nearest(side, { listOf(outerInsideOfRoom, region[side.hiddenTile]), listOf(outerInsideOfBuilding, building[side.hiddenTile]) }, noPictures);
 +			reference = nearest(side, { listOf(outsideOf, building[side.hiddenTile]) });
 +		}
 +		else if (side.shownIn && side.hiddenIn && region[side.tile] != region[side.hiddenTile])
 +		{
 +			// A wall between two rooms: the paint of the walls between rooms of the room it faces.
 +			kind = 2;
-+			donor = nearest(side, { listOf(partitionsOfRoom, region[side.hiddenTile]) });
++			donor = nearest(side, { listOf(partitionsOfRoom, region[side.hiddenTile]) }, noPictures);
 +			reference = nearest(side, { listOf(partitionsOfRoom, region[side.tile]) });
 +		}
-+		if (!kind) continue;
++	};
++	// (the paint given: the donor's, on the voxels of the wall's own side's paint)
++	auto paintWall = [&](const WallSide &side, int donor, int reference, Uint8 kind, int across)
++	{
 +		// (A display's back across the room from a display of its own kind still takes that one's show, as it plays there.)
 +		if (donor < 0 || (walls[donor].data == side.data && across < 0) || (reference < 0 && wallKind(side.data) == 3 && across < 0) || _wallPaints.size() >= 0xFFFF)
 +		{
 +			++kept;
-+			continue;
++			return;
 +		}
 +		// The paint of the wall's own side: the colour group most of the reference's shown face is
 +		// in (a wall with none goes by its own).
@@ -104872,11 +105365,207 @@ index 000000000..2fee1eb57
 +		else if (wallKind(side.data) != 3 && isDisplay(side.data)) ++displayCount;
 +		else if (kind == 1) ++outerCount;
 +		else ++betweenCount;
++	};
++	struct Taker { int wall, donor, reference; Uint8 kind; };
++	std::map<int, std::vector<Taker>> lent; // the walls whose nearest donor is a picture's, by the picture
++	int picturesLent = 0;
++	for (int index = 0; index < (int)walls.size(); ++index)
++	{
++		const WallSide &side = walls[index];
++		if (!wallKind(side.data) || side.hiddenTile < 0) continue;
++		int donor = -1, reference = -1; // the wall lending its paint; a plain wall on this wall's own side, for its paint
++		Uint8 kind = 0;
++		// (A display's back too: a room lined with displays shows them all round, its walls' backs between two such rooms
++		// alike; GitHub issue #291. Its back takes a plain wall's paint only where no display looks back at it.)
++		int across = displayAcross(side);
++		if (across < 0) across = displayLining(side);
++		// (a craft's or a UFO's wall keeps its mirrored faces but for a display's show lent it, and a display's own back:
++		// a UFO's panels showed on their backs too, out into the corridor and out of the hull where a panel wall meets
++		// it, "the trippy pannel color when it probably should be metalic", GitHub issue #291)
++		if (side.craft && across < 0 && !(wallKind(side.data) != 3 && isDisplay(side.data))) continue;
++		if (across >= 0)
++		{
++			// Across the room from a display: its show, as the display shows it (a flat wall's face is painted with it: the
++			// panel's lip stays the panel's own; a wall with holes in its art or a window, on its own paint's voxels only).
++			kind = side.shownIn != side.hiddenIn ? WallPaintEachSide : WallPaintAllRooms;
++			donor = across;
++		}
++		else if (wallKind(side.data) != 3 && isDisplay(side.data))
++		{
++			// A display's back: a plain wall's paint, whichever sides its two faces look onto (a ring of the alien base's
++			// panels has the show inside and out; see displayDonor).
++			kind = side.shownIn != side.hiddenIn ? WallPaintEachSide : WallPaintAllRooms;
++			donor = displayDonor(side);
++		}
++		else
++		{
++			plainDonor(side, false, donor, reference, kind);
++			// (one of a picture's walls: the picture is lent whole or not at all, below)
++			if (kind && donor >= 0 && pictureOf[donor] >= 0 && walls[donor].data != side.data)
++			{
++				lent[pictureOf[donor]].push_back({ index, donor, reference, kind });
++				continue;
++			}
++		}
++		if (!kind) continue;
++		paintWall(side, donor, reference, kind, across);
 +	}
++	// The pictures lent. The walls that took one's walls as their nearest donors show it if they stand side by side as many
++	// as it has, of one kind, on one level in one line (of more such, those nearest to it): each the picture's wall in the
++	// place it reads from the left, seen from that side (a north wall's hidden face is seen from the north, east on the left;
++	// a west wall's from the west, north on the left; see wallPaintColor, which reads each wall's own columns the right way
++	// round). The rest take the nearest donor that is no picture's, if there is one (the player: "check if enough room, and if
++	// not room for BOTH ALL tiles of 'poster', don't use, and 2, flip them so it reads normally on that side").
++	for (auto &taken : lent)
++	{
++		const std::vector<int> &picture = pictures[taken.first];
++		std::vector<Taker> &takers = taken.second;
++		auto placeOf = [&](const Taker &taker) // (its line, and its place along it from the left as its hidden face is seen)
++		{
++			const WallSide &side = walls[taker.wall];
++			const int x = side.tile % mapSizeX, y = (side.tile / mapSizeX) % mapSizeY, z = side.tile / tilesPerLevel;
++			const long long line = ((long long)side.part * mapSizeZ + z) * (mapSizeX + mapSizeY) + (side.part == O_NORTHWALL ? y : x);
++			return std::make_pair(line, side.part == O_NORTHWALL ? -x : y);
++		};
++		std::sort(takers.begin(), takers.end(), [&](const Taker &a, const Taker &b) { return placeOf(a) < placeOf(b); });
++		const size_t length = picture.size();
++		std::vector<char> shows(takers.size(), 0);
++		// (only a picture whose every wall is a plain one can be lent whole: one with a window in it never is)
++		bool whole = true;
++		for (const int wall : picture) whole = whole && wallKind(walls[wall].data) == 2;
++		for (size_t first = 0; first < takers.size() && whole; )
++		{
++			// (a run side by side in one line)
++			size_t last = first;
++			while (last + 1 < takers.size() && placeOf(takers[last + 1]).first == placeOf(takers[first]).first
++				&& placeOf(takers[last + 1]).second == placeOf(takers[last]).second + 1) ++last;
++			if (last - first + 1 >= length)
++			{
++				// (of a longer run, the stretch nearest the picture, each to its wall)
++				size_t best = first;
++				int bestDistance = INT_MAX;
++				for (size_t start = first; start + length <= last + 1; ++start)
++				{
++					int distance = 0;
++					for (size_t i = 0; i < length; ++i)
++					{
++						const int a = walls[takers[start + i].wall].tile, b = walls[picture[i]].tile;
++						distance += std::abs(a % mapSizeX - b % mapSizeX) + std::abs((a / mapSizeX) % mapSizeY - (b / mapSizeX) % mapSizeY);
++					}
++					if (distance < bestDistance)
++					{
++						bestDistance = distance;
++						best = start;
++					}
++				}
++				for (size_t i = 0; i < length; ++i)
++				{
++					const Taker &taker = takers[best + i];
++					paintWall(walls[taker.wall], picture[i], taker.reference, taker.kind, -1);
++					shows[best + i] = 1;
++				}
++				++picturesLent;
++			}
++			first = last + 1;
++		}
++		for (size_t i = 0; i < takers.size(); ++i)
++		{
++			if (shows[i]) continue;
++			int donor = -1, reference = -1;
++			Uint8 kind = 0;
++			plainDonor(walls[takers[i].wall], true, donor, reference, kind);
++			if (kind) paintWall(walls[takers[i].wall], donor >= 0 ? donor : takers[i].donor, takers[i].reference, takers[i].kind, -1);
++		}
++	}
++
++	// The floors of a building's rooms hanging over the outdoors (a storey jutting out, a room up on pillars): their
++	// undersides are the building's outside, as the map shows it, not its rooms' floors (a player, GitHub issue #300,
++	// Final Mod Pack's city: a glass room on pillars showed its green carpet as one green plane overhead, "mismatched
++	// ceilings"; as a UFO's floors hanging over the ground show its hull, GitHub issue #291, see hullUndersideFloor). The
++	// colour most of the building's outer walls show outdoors (the plain walls lending its outside paint, above); a
++	// building without one keeps its floors' own. Not a craft's or a UFO's tiles, nor a floor over a room. Open air is a
++	// roofed pocket of the outdoors (its tiles with a roof over them, joined without a wall between) whose edges are open,
++	// to a tile with no roof over it or off the map, at least as often as walled: under a storey on pillars, a raised
++	// cabin. A room the outdoors reaches into (an open door, a barn's doorway, a blown wall: the outdoors, as the regions
++	// go) is no open air: its ceilings stay as they are.
++	std::vector<int> pocket(tileCount, -1);
++	std::vector<char> pocketOpen;
++	for (int seed = 0; seed < tileCount; ++seed)
++	{
++		if (pocket[seed] >= 0 || region[seed] < 0 || !outdoors[region[seed]] || !roofed[seed]) continue;
++		const int id = (int)pocketOpen.size();
++		pocket[seed] = id;
++		stack.assign(1, seed);
++		int openEdges = 0, walledEdges = 0;
++		while (!stack.empty())
++		{
++			const int index = stack.back();
++			stack.pop_back();
++			const int x = index % mapSizeX, y = (index / mapSizeX) % mapSizeY, z = index / tilesPerLevel;
++			for (const auto &step : Steps)
++			{
++				if (walled(x, y, z, step[0], step[1]))
++				{
++					++walledEdges;
++					continue;
++				}
++				const int nx = x + step[0], ny = y + step[1];
++				if (nx < 0 || ny < 0 || nx >= mapSizeX || ny >= mapSizeY)
++				{
++					++openEdges;
++					continue;
++				}
++				const int next = indexOf(nx, ny, z);
++				if (fillsTile(next)) ++walledEdges;
++				else if (!roofed[next]) ++openEdges;
++				else if (pocket[next] < 0)
++				{
++					pocket[next] = id;
++					stack.push_back(next);
++				}
++			}
++		}
++		pocketOpen.push_back(openEdges >= walledEdges);
++	}
++	std::vector<Uint8> hangingOver(tileCount, 0);
++	std::map<int, Uint8> outsideColors; // by building: the colour most of its outer walls' faces looking outdoors show, 0 none
++	auto outsideColor = [&](int which)
++	{
++		auto found = outsideColors.find(which);
++		if (found != outsideColors.end()) return found->second;
++		int counts[256] = {};
++		if (const std::vector<int> *list = listOf(outsideOf, which))
++			for (const int wall : *list)
++			{
++				const VoxelModel *model = getModel(walls[wall].data, -1, false);
++				const bool west = walls[wall].part == O_WESTWALL;
++				for (int z = 0; z < Position::TileZ; ++z)
++					for (int along = 0; along < Position::TileXY; ++along) ++counts[west ? model->east[z][along] : model->south[z][along]];
++			}
++		const int most = (int)(std::max_element(counts + 1, counts + 256) - counts);
++		return outsideColors[which] = counts[most] ? (Uint8)most : (Uint8)0;
++	};
++	int hangingCount = 0;
++	for (int index = tilesPerLevel; index < tileCount; ++index)
++	{
++		const int below = index - tilesPerLevel;
++		if (!indoors(index) || building[index] < 0 || pocket[below] < 0 || !pocketOpen[pocket[below]]) continue;
++		if (!_mirrorOfTile.empty() && (_mirrorOfTile[index] >= 0 || _mirrorOfTile[below] >= 0)) continue;
++		if (!(hangingOver[index] = outsideColor(building[index]))) continue;
++		++hangingCount;
++		// (the first frame's snapshot was taken before this: the floor is looked at again, see snapshotTile)
++		if (index < (int)_tileMemos.size())
++		{
++			_tileMemos[index].hullFloorOf = nullptr;
++			_tileMemos[index].restless = true;
++		}
++	}
++	if (hangingCount) _outsideUndersideOf.swap(hangingOver);
++	else _outsideUndersideOf.clear();
 +	Log(LOG_INFO) << "OpenXcom3D: wall paint: " << buildingCount << " buildings, " << outerCount << " outer walls and " << betweenCount
 +		<< " walls between rooms take the paint of the side they face, " << displayCount << " displays' backs a plain wall's, " << acrossCount
 +		<< " walls across a room from a display its show (" << kept
-+		<< " keep theirs), found in " << SDL_GetTicks() - startTick << " ms";
++		<< " keep theirs; " << pictures.size() << " pictures over walls, " << picturesLent << " lent whole), " << hangingCount << " floors over the outdoors the building's outside underneath, found in " << SDL_GetTicks() - startTick << " ms";
 +}
 +
 +/**
@@ -105237,6 +105926,23 @@ index 000000000..2fee1eb57
 +				buildCropBlock(ghost, sprite, found->second.cropBlock, mapData->getYOffset());
 +			}
 +			found->second.ghost = ghost.empty ? nullptr : &ghost;
++		}
++		// A pane of glass broken (its "die" record): the edges left standing in its frame (see addBrokenPaneEdges) are its
++		// ghost, seen through and never in the way, as the parts without shape are: the game's shape there is only the shards
++		// on the floor, shots and sight pass (a player, GitHub issue #300: "Broken glass wall remains, should be ghost object
++		// effect, since they don't exist hitbox wise"). With "Parts without shape" off, solid as before (see buildModel).
++		if (!cutout && Options::fpsGhostParts != 0 && !found->second.ghostly && !found->second.ghost)
++		{
++			auto edges = std::make_unique<VoxelModel>();
++			clearModel(*edges);
++			addBrokenPaneEdges(mapData, found->second, *edges);
++			if (!edges->empty)
++			{
++				VoxelModel &ghost = _ghostModels.insert_or_assign(key, std::move(*edges)).first->second; // (over an empty ghost of its own)
++				ghost.ghostly = true;
++				colorHiddenSides(ghost, mapData->getDataset()->getSurfaceset()->getFrame(spriteIndex));
++				found->second.ghost = &ghost;
++			}
 +		}
 +	}
 +	return &found->second;
@@ -105754,6 +106460,44 @@ index 000000000..2fee1eb57
 +		}
 +	}
 +
++	// The art's top edge (a tester, GitHub issue #300, "Jagged metal on a ufo siding"). Where x + y is even a voxel's middle lands
++	// between two rows of the art: it took the lower one, where its side is drawn, and its top face is drawn in the row above.
++	// The art draws a wall's top as a rim a pixel thin, stepping a row every two pixels; where its steps fall the other way
++	// from the voxels', every other voxel of the top layer took the rim and the next the darker hull under it: teeth along the
++	// top of every UFO's hull pieces on its west side (U_EXT02's records 2 and 8 in UFO and in mods: the pods and the siding of
++	// Final Mod Pack's Battleship), though the map draws one unbroken rim. So a voxel on top of its column whose middle lands
++	// between two rows takes the row above where that colour is its neighbours' (those on top of theirs, on its layer) more
++	// often than the one it took: a rim runs on as the map draws it, and art that already ran on keeps its look. Not floors
++	// (their edges, see below), nor glass and the holes in the art.
++	if (mapData->getObjectType() != O_FLOOR && !model.empty)
++	{
++		Uint8 taken[24][16][16];
++		std::memcpy(taken, model.color, sizeof(taken));
++		auto onTop = [&taken](int x, int y, int z) { return taken[z][y][x] && (z == Position::TileZ - 1 || !taken[z + 1][y][x]); };
++		auto alike = [](Uint8 one, Uint8 other) { return one && other && (one >> 4) == (other >> 4) && std::abs((one & 15) - (other & 15)) <= 1; };
++		static const int Beside[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
++		for (int z = model.min[2]; z <= model.max[2]; ++z)
++			for (int y = 0; y < Position::TileXY; ++y)
++				for (int x = 0; x < Position::TileXY; ++x)
++				{
++					const int artX = wallPlane == 0 ? 0 : x, artY = wallPlane == 1 ? 0 : y;
++					if (!onTop(x, y, z) || ((artX + artY) & 1) || (((model.glass[z][y] | model.clear[z][y] | model.lookOnly[z][y]) >> x) & 1)) continue;
++					const int spriteX = std::clamp(16 + artX - artY, 0, sprite->getWidth() - 1), spriteY = 24 + (artX + artY) / 2 - z + yOffset;
++					if (spriteY < 1 || spriteY > sprite->getHeight()) continue;
++					const Uint8 above = sprite->getPixel(spriteX, spriteY - 1), own = taken[z][y][x];
++					if (!above || above == own) continue;
++					int forAbove = 0, forOwn = 0;
++					for (const auto &step : Beside)
++					{
++						const int besideX = x + step[0], besideY = y + step[1];
++						if (besideX < 0 || besideY < 0 || besideX >= Position::TileXY || besideY >= Position::TileXY || !onTop(besideX, besideY, z)) continue;
++						forAbove += alike(taken[z][besideY][besideX], above);
++						forOwn += alike(taken[z][besideY][besideX], own);
++					}
++					if (forAbove > forOwn) model.color[z][y][x] = above;
++				}
++	}
++
 +	// A floor's border lines. The art's diamond is 32 pixels wide and 16 high, and a tile's top 16 voxels by 16: each
 +	// voxel takes one pixel of the two it lies under, and along three of the tile's four edges the pixel taken is the
 +	// next one inwards for every other voxel or for all of them (only the north edge's voxels land on the diamond's
@@ -105787,10 +106531,19 @@ index 000000000..2fee1eb57
 +		fillPaneOpenings(mapData, sprite, pane, fallbackColor, model);
 +	}
 +
-+	// What a pane of glass breaks into: its edges stay in the frame (see addBrokenPaneEdges).
-+	if (!cutout)
++	// What a pane of glass breaks into: its edges stay in the frame (see addBrokenPaneEdges); with "Parts without shape" on,
++	// as its ghost (made in getModel; its shards on the floor are then no part lying in the slab, below: the remains stand).
++	bool paneEdges = false;
++	if (!cutout && Options::fpsGhostParts == 0)
 +	{
-+		addBrokenPaneEdges(mapData, model);
++		addBrokenPaneEdges(mapData, model, model);
++	}
++	else if (!cutout)
++	{
++		auto edges = std::make_unique<VoxelModel>();
++		clearModel(*edges);
++		addBrokenPaneEdges(mapData, model, *edges);
++		paneEdges = !edges->empty;
 +	}
 +
 +	// A wall or an object whose shape lies wholly inside a floor's slab (the two bottom rows of voxels: the remains
@@ -105801,7 +106554,7 @@ index 000000000..2fee1eb57
 +	// is whose art is low (see buildRelief): what lies in the floor's diamond laid on the slab, what rises from it
 +	// standing up. If its art is nowhere near the ground (sparks in the air over a plate) nothing is made: where it
 +	// animates, it is drawn as a sprite (see artOverlay); where it doesn't, the game's shape is kept.
-+	const bool inSlab = !model.empty && !cutout && !shape && !glassPane && Options::fpsGhostParts != 0 && mapData->getObjectType() != O_FLOOR
++	const bool inSlab = !model.empty && !cutout && !shape && !glassPane && !paneEdges && Options::fpsGhostParts != 0 && mapData->getObjectType() != O_FLOOR
 +		&& model.max[2] < LowArtFlatLayer;
 +	VoxelModel slabModel;
 +	if (inSlab)
@@ -106321,15 +107074,17 @@ index 000000000..2fee1eb57
 +/**
 + * The record a pane of glass turns into when broken (its "die" record, see paneOfGlass) keeps
 + * the pane's edges: a jagged band of glass, one to three voxels wide, all round the inside of the
-+ * frame (and the frame itself), solid, as shards left standing; the middle is open (the owner,
++ * frame (and the frame itself), as shards left standing; the middle is open (the owner,
 + * GitHub issue #75: "when broken only voxels on the edges shown"). Its own voxels (the shards on
-+ * the floor) stay. Only a pane, at least half the game's own glass: a wall with a window in it
++ * the floor) stay. The edges have no shape in the game: they are the record's ghost (see getModel; solid, in its own
++ * model, with "Parts without shape" off). Only a pane, at least half the game's own glass: a wall with a window in it
 + * breaks into its rubble alone. The pane's model is built here, not taken from the models kept (that cache may
 + * grow while this one is being built).
 + * @param mapData The record being built.
-+ * @param model Its model, its own voxels already in.
++ * @param own Its model, its own voxels already in: the edges go where it has none.
++ * @param model The model the edges go into (its own, or its ghost).
 + */
-+void FirstPersonView::addBrokenPaneEdges(const MapData *mapData, VoxelModel &model) const
++void FirstPersonView::addBrokenPaneEdges(const MapData *mapData, const VoxelModel &own, VoxelModel &model) const
 +{
 +	static thread_local bool searching = false; // (a pane's own model isn't searched again)
 +	MapDataSet *dataSet = mapData->getDataset();
@@ -106383,7 +107138,7 @@ index 000000000..2fee1eb57
 +				for (int x = 0; x < Position::TileXY; ++x)
 +				{
 +					const Uint8 color = paneModel->color[z][y][x];
-+					if (!color || model.color[z][y][x] || ((paneModel->lookOnly[z][y] >> x) & 1)) continue; // (glass filled into an opening isn't the game's: no shards)
++					if (!color || own.color[z][y][x] || model.color[z][y][x] || ((paneModel->lookOnly[z][y] >> x) & 1)) continue; // (glass filled into an opening isn't the game's: no shards)
 +					if ((paneModel->glass[z][y] >> x) & 1)
 +					{
 +						const int along = westWall ? y : x;
@@ -106930,6 +107685,7 @@ index 000000000..2fee1eb57
 +	_solidMasks.clear();
 +	_paintedFloors.clear();
 +	_hullUndersides.clear();
++	_outsideUndersideOf.clear();
 +	_anyGlass = false;
 +	_wallPaints.clear(); // (found again with the ground, among the new owner's models)
 +	_wallPaintOf.clear();
@@ -107338,8 +108094,8 @@ index 000000000..2fee1eb57
 +		}
 +	}
 +
-+	// A palm's crown turned to all four sides of its trunk (see buildPalmCrowns), while the palm's three crown records stand
-+	// where they were, and the tile's own object as built; watched every frame for that.
++	// A palm's crown turned to all four sides of its trunk (see buildPalmCrowns), of those of the palm's three crown records that
++	// stand where they were, while the tile's own object is as built; watched every frame for that.
 +	if (!_palmParts.empty())
 +	{
 +		const auto found = _palmParts.find(index);
@@ -107347,21 +108103,22 @@ index 000000000..2fee1eb57
 +		{
 +			restless = true;
 +			const PalmPart &palm = found->second;
-+			bool holds = _leftOutParts.empty() && _ghostedParts.empty() && tile->getMapData(O_OBJECT) == palm.own;
-+			for (int which = 0; which < 3 && holds; ++which)
++			int standing = 0;
++			for (int which = 0; which < 3; ++which)
 +			{
 +				const Tile *crownTile = _save->getTile(palm.tiles[which]);
-+				holds = crownTile && crownTile->getMapData(O_OBJECT) == palm.parts[which];
++				if (crownTile && crownTile->getMapData(O_OBJECT) == palm.parts[which]) standing |= 1 << which;
 +			}
-+			if (holds)
++			const VoxelModel *shown = _leftOutParts.empty() && _ghostedParts.empty() && tile->getMapData(O_OBJECT) == palm.own ? palm.models[standing] : nullptr;
++			if (shown && !shown->empty)
 +			{
-+				tileView.part[O_OBJECT] = palm.model;
++				tileView.part[O_OBJECT] = shown;
 +				tileView.next[O_OBJECT] = nullptr;
 +				tileView.empty = false;
 +				for (int axis = 0; axis < 3; ++axis)
 +				{
-+					tileView.min[axis] = std::min(tileView.min[axis], palm.model->min[axis]);
-+					tileView.max[axis] = std::max(tileView.max[axis], palm.model->max[axis]);
++					tileView.min[axis] = std::min(tileView.min[axis], shown->min[axis]);
++					tileView.max[axis] = std::max(tileView.max[axis], shown->max[axis]);
 +				}
 +			}
 +		}
@@ -107385,9 +108142,9 @@ index 000000000..2fee1eb57
 +		}
 +	}
 +
-+	// A UFO's floor hanging over the outside, its underside the craft's hull (see hullUndersideFloor): looked up only when
-+	// the floor changed since the last frame.
-+	if (tileView.part[O_FLOOR] && !_ufos.empty())
++	// A UFO's floor hanging over the outside, its underside the craft's hull, and a building's the building's outside (see
++	// hullUndersideFloor): looked up only when the floor changed since the last frame.
++	if (tileView.part[O_FLOOR] && (!_ufos.empty() || !_outsideUndersideOf.empty()))
 +	{
 +		if (memo.hullFloorOf != tileView.part[O_FLOOR])
 +		{
@@ -107428,7 +108185,8 @@ index 000000000..2fee1eb57
 +	// NightVisionShade, and the map's debug vision: see mapShade), and the fog of war: the floor
 +	// and the object are seen with the floor, each wall on its own (a wall is seen from either
 +	// side, as on the isometric map).
-+	tileView.light = (Uint8)mapShade(tile->getShade());
++	// (a tile in the way of a shot the game refused pulses while OXCE shows the obstacles, as on the map: see Map::obstacleTileShade)
++	tileView.light = (Uint8)mapShade(_map->obstacleTileShade(tile, tile->getShade()));
 +	// A UFO's light (the UFO lights option), once that UFO has been seen (see findUfos).
 +	tileView.ufoGlow = _ufoLightsOn && _ufoOfTile[index] && _ufos[_ufoOfTile[index] - 1].seen ? _ufoGlowOfTile[index] : 0;
 +	tileView.discovered = debug || tile->isDiscovered(O_FLOOR);
@@ -107643,7 +108401,10 @@ index 000000000..2fee1eb57
 + * there, a ghost seen through on some pixels, was a hole in the hull to look in by). Its underside is the craft's outer
 + * hull: the colour most of the UFO's floors over the outside show from below (its hull plates, see hullUndersideOf). A
 + * lift's pad there is a whole plate, its art on top as the map draws it, the rest of the plate the hull's: no hole to
-+ * look through. The UFO's floors over its own rooms and over the ground (its lowest level) stay as they are.
++ * look through. The UFO's floors over its own rooms and over the ground (its lowest level) stay as they are; a tile under
++ * it that holds only the UFO's outer walls, standing on the ground's own floor, is outside (see overUfoRoom).
++ * Likewise a building's room hanging over the outdoors: its floor's underside is the building's outside (see
++ * findWallPaints, _outsideUndersideOf; GitHub issue #300).
 + * @param index The tile's index in the map.
 + * @param floor The floor the tile shows.
 + * @return That floor with the hull's underside, or null for as it is.
@@ -107651,16 +108412,24 @@ index 000000000..2fee1eb57
 +const FirstPersonView::VoxelModel *FirstPersonView::hullUndersideFloor(int index, const VoxelModel *floor)
 +{
 +	const int tilesPerLevel = _save->getMapSizeX() * _save->getMapSizeY();
-+	if (index < tilesPerLevel || index >= (int)_ufoPhaseOfTile.size() || index >= (int)_ufoOfTile.size()
-+		|| !(_ufoPhaseOfTile[index] & UfoTileBit) || (_ufoPhaseOfTile[index - tilesPerLevel] & UfoTileBit) || !_ufoOfTile[index])
++	Uint8 hull = 0;
++	if (index >= tilesPerLevel && index < (int)_ufoPhaseOfTile.size() && index < (int)_ufoOfTile.size()
++		&& (_ufoPhaseOfTile[index] & UfoTileBit) && _ufoOfTile[index])
 +	{
-+		return nullptr;
++		if (overUfoRoom(index) || floor->empty || floor->max[2] > PlateTopLayerMost)
++		{
++			return nullptr;
++		}
++		hull = hullUndersideOf(_ufoOfTile[index]);
++	}
++	else if (index >= 0 && index < (int)_outsideUndersideOf.size())
++	{
++		hull = _outsideUndersideOf[index];
 +	}
 +	if (floor->empty || floor->max[2] > PlateTopLayerMost)
 +	{
 +		return nullptr;
 +	}
-+	const Uint8 hull = hullUndersideOf(_ufoOfTile[index]);
 +	if (!hull || (!floor->ghostly && floor->ceiling == hull))
 +	{
 +		return nullptr;
@@ -107716,7 +108485,7 @@ index 000000000..2fee1eb57
 +	int counts[256] = {};
 +	for (const int tileIndex : ufo.tiles)
 +	{
-+		if (tileIndex < tilesPerLevel || (_ufoPhaseOfTile[tileIndex - tilesPerLevel] & UfoTileBit)) continue;
++		if (tileIndex < tilesPerLevel || overUfoRoom(tileIndex)) continue;
 +		const MapData *floorData = _save->getTile(tileIndex)->getMapData(O_FLOOR);
 +		const VoxelModel *plate = floorData ? getModel(floorData, -1, false) : nullptr;
 +		if (plate && !plate->empty && !plate->ghostly && plate->ceiling && plate->max[2] <= PlateTopLayerMost) ++counts[plate->ceiling];
@@ -107724,6 +108493,26 @@ index 000000000..2fee1eb57
 +	const int most = (int)(std::max_element(counts + 1, counts + 256) - counts);
 +	ufo.hullUnderside = counts[most] ? most : 0;
 +	return (Uint8)ufo.hullUnderside;
++}
++
++/**
++ * Is a UFO's tile over one of the UFO's rooms: is the tile under it the UFO's, and on the UFO's own floor (or on none)? The
++ * map closes a room with walls on its tiles' west and north edges, so the tile just past a room's east or south wall holds
++ * that wall and stands on the ground round the UFO: it is the outside (a tester, GitHub issue #300, Final Mod Pack's
++ * Battleship: the floors over its pods' outer walls, a ring of the rooms' purple panels round every pod, showed from below
++ * while the rest of the underside was the hull: "entire underside hull per floor should be one color").
++ * @param index The tile's index in the map (on a level above the lowest).
++ * @return True if a room of the UFO is under it.
++ */
++bool FirstPersonView::overUfoRoom(int index) const
++{
++	const int below = index - _save->getMapSizeX() * _save->getMapSizeY();
++	if (below < 0 || below >= (int)_ufoPhaseOfTile.size() || !(_ufoPhaseOfTile[below] & UfoTileBit))
++	{
++		return false;
++	}
++	const MapData *floor = _save->getTile(below)->getMapData(O_FLOOR);
++	return !floor || !floor->getDataset() || _ufoDataSets.count(floor->getDataset()->getName()) > 0;
 +}
 +
 +/**
@@ -108847,10 +109636,10 @@ index 000000000..2fee1eb57
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewUfo.cpp b/src/FirstPerson/FirstPersonViewUfo.cpp
 new file mode 100644
-index 000000000..1b37a3f7a
+index 000000000..17936fd85
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewUfo.cpp
-@@ -0,0 +1,1881 @@
+@@ -0,0 +1,1958 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -109173,8 +109962,11 @@ index 000000000..1b37a3f7a
 + * near such a joint (its four rows) whose pixel a wall or object of the same data set next to it covers takes the colour of the
 + * nearest voxel inward whose pixel shows, as long as the part is solid on the way; the sides the art never shows follow it. Per
 + * record, as its model is: only the voxels every one of its places on the map has covered so (the last tile of a billboard,
-+ * with nothing of its set next to it, keeps its frame). Not floors, doors, animated or turned parts, parts with glass or holes in
-+ * their art, nor the parts of crafts (their joints are evened with their own models, see findUfos) and UFOs.
++ * with nothing of its set next to it, keeps its frame). Not floors, swinging doors, animated or turned parts, parts with glass or
++ * holes in their art, nor the parts of crafts (their joints are evened with their own models, see findUfos). A UFO's parts are
++ * evened so too, in every model they show (a tester, GitHub issue #300: every UFO's outer door has a lilac crescent at its end
++ * that the hull next to it covers on the map, and in 3D a third of the door was lilac, "almost like the door is half on"):
++ * a sliding door in each frame of its opening, a part with a steady model (the UFO lights option) in that one too.
 + */
 +void FirstPersonView::evenTerrainSeams()
 +{
@@ -109215,25 +110007,40 @@ index 000000000..1b37a3f7a
 +		const MapData *mapData = entry.first;
 +		const std::set<NextParts> &nexts = entry.second;
 +		const std::string &setName = mapData->getDataset()->getName();
++		// (a UFO's sliding door: its frames are its opening, not an animation, and the hull next to it stays where it is)
++		const bool slidingDoor = mapData->isUFODoor();
 +		if (std::any_of(nexts.begin(), nexts.end(), [](const NextParts &nextParts) { return nextParts[0].empty() && nextParts[1].empty(); })
-+			|| mapData->isDoor() || mapData->isUFODoor() || mapData->getAltMCD() != 0 || _craftDataSets.count(setName) || _ufoDataSets.count(setName)
-+			|| modelsAnimate(mapData) || turnedFrom(mapData) >= 0)
++			|| mapData->isDoor() || (mapData->getAltMCD() != 0 && !slidingDoor) || _craftDataSets.count(setName)
++			|| (!slidingDoor && modelsAnimate(mapData)) || turnedFrom(mapData) >= 0)
 +		{
 +			continue;
 +		}
++		// The models it shows: its first frame's; a sliding door's every frame, shut and cut out as it slides open; a UFO
++		// part's steady model (see findUfos; our craft's keep their own, see recolorCoveredJoints).
 +		const Frames &frames = getFrames(mapData);
-+		if (frames.steady)
++		if (frames.steady && frames.steadyAlways)
 +		{
 +			continue;
 +		}
-+		VoxelModel &model = const_cast<VoxelModel&>(*getModel(mapData, frames.sprite[0], false));
-+		if (model.empty || model.ghostly)
++		std::vector<VoxelModel*> shownModels;
++		auto addShown = [&shownModels](const VoxelModel *shown)
 +		{
-+			continue;
++			if (shown && !shown->empty && !shown->ghostly && std::find(shownModels.begin(), shownModels.end(), shown) == shownModels.end())
++			{
++				shownModels.push_back(const_cast<VoxelModel*>(shown));
++			}
++		};
++		addShown(getModel(mapData, frames.sprite[0], false));
++		for (int frame = 1; slidingDoor && frame < 8; ++frame)
++		{
++			addShown(getModel(mapData, frames.sprite[frame], false));
++			addShown(getModel(mapData, frames.sprite[frame], true));
 +		}
-+		bool seeThrough = false;
-+		for (int z = 0; z < Position::TileZ && !seeThrough; ++z)
-+			for (int y = 0; y < Position::TileXY && !seeThrough; ++y) seeThrough = model.glass[z][y] || model.lookOnly[z][y] || model.clear[z][y];
++		addShown(frames.steady);
++		bool seeThrough = shownModels.empty();
++		for (const VoxelModel *shown : shownModels)
++			for (int z = 0; z < Position::TileZ && !seeThrough; ++z)
++				for (int y = 0; y < Position::TileXY && !seeThrough; ++y) seeThrough = shown->glass[z][y] || shown->lookOnly[z][y] || shown->clear[z][y];
 +		if (seeThrough)
 +		{
 +			continue;
@@ -109263,79 +110070,119 @@ index 000000000..1b37a3f7a
 +			}
 +			return false;
 +		};
-+		// (a wall read as a plane, every layer as the one on the tile's edge (see buildModel's wallPlane): each row across it
-+		// one colour; its voxels' pixels are that layer's)
-+		int planeAxis = -1;
-+		const int thinAxis = mapData->getObjectType() == O_WESTWALL ? 0 : mapData->getObjectType() == O_NORTHWALL ? 1 : -1;
-+		if (thinAxis >= 0)
-+		{
-+			int rows = 0, even = 0;
-+			for (int z = 0; z < Position::TileZ; ++z)
-+				for (int along = 0; along < Position::TileXY; ++along)
-+				{
-+					Uint8 first = 0;
-+					int solid = 0;
-+					bool same = true;
-+					for (int across = 0; across < Position::TileXY; ++across)
-+					{
-+						const Uint8 color = thinAxis == 1 ? model.color[z][across][along] : model.color[z][along][across];
-+						if (!color) continue;
-+						if (!solid++) first = color;
-+						else same = same && color == first;
-+					}
-+					if (solid < 2) continue;
-+					++rows;
-+					even += same;
-+				}
-+			if (rows && even >= rows * 9 / 10) planeAxis = thinAxis;
-+		}
-+		// (covered at every place: 2 by the part south, 1 by the part east, as recolorCoveredJoints has it at the first place; 0 not)
-+		const int yOffset = mapData->getYOffset();
-+		auto coveredAcross = [&](int x, int y, int z) -> int
-+		{
-+			const int artX = planeAxis == 0 ? 0 : x, artY = planeAxis == 1 ? 0 : y;
-+			const int spriteX = 16 + artX - artY, spriteY = 24 + (artX + artY) / 2 - z + yOffset;
-+			int first = 0;
-+			for (const auto &sides : placeNexts)
-+			{
-+				const int across = y >= 12 && coveredBy(sides[1], 0, spriteX, spriteY) ? 2 : x >= 12 && coveredBy(sides[0], 1, spriteX, spriteY) ? 1 : 0;
-+				if (!across) return 0;
-+				if (!first) first = across;
-+			}
-+			return first;
-+		};
-+		Uint8 colors[24][16][16];
-+		std::memcpy(colors, model.color, sizeof(colors));
 +		int changed = 0;
-+		for (int z = 0; z < 24; ++z)
-+			for (int y = 0; y < 16; ++y)
-+				for (int x = 0; x < 16; ++x)
-+				{
-+					if (!colors[z][y][x]) continue;
-+					const int across = coveredAcross(x, y, z);
-+					if (!across) continue;
-+					for (int inward = 1; inward < 16; ++inward)
++		for (VoxelModel *shownModel : shownModels)
++		{
++			VoxelModel &model = *shownModel;
++			// (a wall read as a plane, every layer as the one on the tile's edge (see buildModel's wallPlane): each row across it
++			// one colour; its voxels' pixels are that layer's)
++			int planeAxis = -1;
++			const int thinAxis = mapData->getObjectType() == O_WESTWALL ? 0 : mapData->getObjectType() == O_NORTHWALL ? 1 : -1;
++			if (thinAxis >= 0)
++			{
++				int rows = 0, even = 0;
++				for (int z = 0; z < Position::TileZ; ++z)
++					for (int along = 0; along < Position::TileXY; ++along)
 +					{
-+						const int innerX = across == 1 ? x - inward : x, innerY = across == 2 ? y - inward : y;
-+						if (innerX < 0 || innerY < 0 || !colors[z][innerY][innerX]) break;
-+						if (!coveredAcross(innerX, innerY, z))
++						Uint8 first = 0;
++						int solid = 0;
++						bool same = true;
++						for (int across = 0; across < Position::TileXY; ++across)
 +						{
-+							const Uint8 was = colors[z][y][x], now = colors[z][innerY][innerX];
-+							if (now == was) break;
-+							model.color[z][y][x] = now;
-+							++changed;
-+							// (the sides the art never shows, where they took this voxel's colour: see colorHiddenSides)
-+							bool top = true, eastmost = true, southmost = true;
-+							for (int above = z + 1; above < 24 && top; ++above) top = !colors[above][y][x];
-+							for (int further = x + 1; further < 16 && eastmost; ++further) eastmost = !colors[z][y][further];
-+							for (int further = y + 1; further < 16 && southmost; ++further) southmost = !colors[z][further][x];
-+							if (top && model.plan[y][x] == was) model.plan[y][x] = now;
-+							if (eastmost && model.east[z][y] == was) model.east[z][y] = now;
-+							if (southmost && model.south[z][x] == was) model.south[z][x] = now;
-+							break;
++							const Uint8 color = thinAxis == 1 ? model.color[z][across][along] : model.color[z][along][across];
++							if (!color) continue;
++							if (!solid++) first = color;
++							else same = same && color == first;
++						}
++						if (solid < 2) continue;
++						++rows;
++						even += same;
++					}
++				if (rows && even >= rows * 9 / 10) planeAxis = thinAxis;
++			}
++			// (covered at every place: 2 by the part south, 1 by the part east, as recolorCoveredJoints has it at the first place; 0 not)
++			const int yOffset = mapData->getYOffset();
++			auto coveredAcross = [&](int x, int y, int z) -> int
++			{
++				const int artX = planeAxis == 0 ? 0 : x, artY = planeAxis == 1 ? 0 : y;
++				const int spriteX = 16 + artX - artY, spriteY = 24 + (artX + artY) / 2 - z + yOffset;
++				int first = 0;
++				for (const auto &sides : placeNexts)
++				{
++					const int across = y >= 12 && coveredBy(sides[1], 0, spriteX, spriteY) ? 2 : x >= 12 && coveredBy(sides[0], 1, spriteX, spriteY) ? 1 : 0;
++					if (!across) return 0;
++					if (!first) first = across;
++				}
++				return first;
++			};
++			Uint8 colors[24][16][16];
++			std::memcpy(colors, model.color, sizeof(colors));
++			for (int z = 0; z < 24; ++z)
++				for (int y = 0; y < 16; ++y)
++					for (int x = 0; x < 16; ++x)
++					{
++						// (a light of a UFO's steady model keeps its glow: see buildUfoModel)
++						if (!colors[z][y][x] || (model.lit && ((model.lit[z][y] >> x) & 1))) continue;
++						const int across = coveredAcross(x, y, z);
++						if (!across) continue;
++						for (int inward = 1; inward < 16; ++inward)
++						{
++							const int innerX = across == 1 ? x - inward : x, innerY = across == 2 ? y - inward : y;
++							if (innerX < 0 || innerY < 0 || !colors[z][innerY][innerX]) break;
++							if (!coveredAcross(innerX, innerY, z))
++							{
++								const Uint8 was = colors[z][y][x], now = colors[z][innerY][innerX];
++								if (now == was) break;
++								model.color[z][y][x] = now;
++								++changed;
++								// (the sides the art never shows, where they took this voxel's colour: see colorHiddenSides)
++								bool top = true, eastmost = true, southmost = true;
++								for (int above = z + 1; above < 24 && top; ++above) top = !colors[above][y][x];
++								for (int further = x + 1; further < 16 && eastmost; ++further) eastmost = !colors[z][y][further];
++								for (int further = y + 1; further < 16 && southmost; ++further) southmost = !colors[z][further][x];
++								if (top && model.plan[y][x] == was) model.plan[y][x] = now;
++								if (eastmost && model.east[z][y] == was) model.east[z][y] = now;
++								if (southmost && model.south[z][x] == was) model.south[z][x] = now;
++								break;
++							}
 +						}
 +					}
++			// The faces the art never shows take a row's colour seen from the east (south), its end voxel's (see
++			// colorHiddenSides). Where the map hides that end under the next part, the row as the map shows it begins at the
++			// first voxel inward the next part leaves in sight, whatever its row (a tester, GitHub issue #300: a UFO door's
++			// lilac end, hidden under the hull next to it, went on showing on the door's other end in a strip down its back
++			// rows, which by the art's slant reach the hidden end further in than the four rows evened above).
++			auto coveredAt = [&](int x, int y, int z, int side) -> bool
++			{
++				const int artX = planeAxis == 0 ? 0 : x, artY = planeAxis == 1 ? 0 : y;
++				const int spriteX = 16 + artX - artY, spriteY = 24 + (artX + artY) / 2 - z + yOffset;
++				for (const auto &sides : placeNexts)
++				{
++					if (!coveredBy(sides[side == 0 ? 0 : 1], side == 0 ? 1 : 0, spriteX, spriteY)) return false;
 +				}
++				return !placeNexts.empty();
++			};
++			for (int z = 0; z < 24; ++z)
++				for (int row = 0; row < 16; ++row)
++					for (int side = 0; side < 2; ++side)
++					{
++						// (side 0: the row along x at y = row, seen from the east; 1: along y at x = row, seen from the south)
++						auto colorAt = [&](int along) { return side == 0 ? model.color[z][row][along] : model.color[z][along][row]; };
++						auto hidden = [&](int along) { return side == 0 ? coveredAt(along, row, z, 0) : coveredAt(row, along, z, 1); };
++						int end = 15;
++						while (end >= 0 && !colorAt(end)) --end;
++						if (end < 0 || !hidden(end)) continue;
++						int inner = end - 1;
++						while (inner >= 0 && colorAt(inner) && hidden(inner)) --inner;
++						if (inner < 0 || !colorAt(inner)) continue;
++						Uint8 &rowColor = side == 0 ? model.east[z][row] : model.south[z][row];
++						if (rowColor != colorAt(inner))
++						{
++							rowColor = colorAt(inner);
++							++changed;
++						}
++					}
++		}
 +		if (changed) ++evened;
 +	}
 +	if (evened)
@@ -109753,6 +110600,24 @@ index 000000000..1b37a3f7a
 +			if (!placedUfoSets.count(setName) && !_hullUfoDataSets.count(setName)) notMetal.insert(setName);
 +		}
 +	}
++	// Which columns of the map the battle built from a UFO's own map blocks (its save says which UFO or terrain each block
++	// came from; not a mission site's "UFO", see collectUfoDataSets): a group of UFO tiles there is a UFO's hull even where all
++	// its sets are an ordinary terrain's too (a tester, GitHub issue #300: Final Mod Pack builds its alien base from the
++	// Battleship's sets, U_EXT02, U_WALL02, U_PODS and U_BITS, so a Battleship's map without the pack's own UFOL83 parts
++	// counted as an alien base and nothing of a UFO showed on it: its rooms' purple floor panels hanging over the ground were
++	// its underside, "entire underside hull per floor should be one color"). A battle saved without it: by its sets, as before.
++	std::vector<char> ufoBlockColumn((size_t)mapSizeX * mapSizeY, 0);
++	{
++		const auto &blockNames = _save->getFlattenedMapTerrainNames();
++		for (size_t blockX = 0; blockX < blockNames.size(); ++blockX)
++			for (size_t blockY = 0; blockY < blockNames[blockX].size(); ++blockY)
++			{
++				const RuleUfo *blockUfo = blockNames[blockX][blockY].empty() ? nullptr : mod->getUfo(blockNames[blockX][blockY], false);
++				if (!blockUfo || blockUfo->getStats().damageMax <= UfoSiteDamageMax) continue;
++				for (int y = (int)blockY * 10; y < std::min(mapSizeY, (int)blockY * 10 + 10); ++y)
++					for (int x = (int)blockX * 10; x < std::min(mapSizeX, (int)blockX * 10 + 10); ++x) ufoBlockColumn[(size_t)y * mapSizeX + x] = 1;
++			}
++	}
 +	std::vector<char> isUfoTile(tileCount, 0);
 +	_ufoPartsOfTile.assign(tileCount, 0);
 +	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
@@ -109792,7 +110657,7 @@ index 000000000..1b37a3f7a
 +			const int tileIndex = toVisit.back();
 +			toVisit.pop_back();
 +			ufo.tiles.push_back(tileIndex);
-+			hull |= isUfoTile[tileIndex] == 2;
++			hull |= isUfoTile[tileIndex] == 2 || ufoBlockColumn[tileIndex % (mapSizeX * mapSizeY)];
 +			const int cell[3] = { tileIndex % mapSizeX, (tileIndex / mapSizeX) % mapSizeY, tileIndex / (mapSizeX * mapSizeY) };
 +			for (int axis = 0; axis < 3; ++axis)
 +			{
@@ -109814,7 +110679,8 @@ index 000000000..1b37a3f7a
 +						}
 +					}
 +		}
-+		// Too small to be a UFO (stray debris), or without a UFO's hull (an alien base).
++		// Too small to be a UFO (stray debris), or without a UFO's hull (an alien base): none of its sets only UFOs use, and
++		// none of it on a UFO's own map blocks.
 +		if (ufo.tiles.size() < UfoMinTiles || !hull) continue;
 +		// A building the mod's rules list among its UFOs (XPiratez lands its enemies in plants,
 +		// mansions and bunkers that way: a player saw the UFO's coloured light dithered over and
@@ -127454,10 +128320,10 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..131ad5097
+index 000000000..62758dd7e
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
-@@ -0,0 +1,1611 @@
+@@ -0,0 +1,1614 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -128398,7 +129264,7 @@ index 000000000..131ad5097
 +OptionInfo *OptionsFirstPersonState::getEntry(int row, bool *isKey)
 +{
 +	*isKey = !_searching && _owner == _btnControlsList;
-+	if (row < 0 || row >= (int)_rowOptions.size() || _rowOptions[row] < 0)
++	if (row < 0 || row >= (int)_rowOptions.size() || _rowOptions[row] < 0 || _rowOptions[row] >= (int)shownOptions().size())
 +	{
 +		return nullptr;
 +	}
@@ -128936,6 +129802,9 @@ index 000000000..131ad5097
 +	_edtSearch->setVisible(true);
 +	_edtSearch->setText("");
 +	_edtSearch->setFocus(true, false);
++	// (the list at once: a search started by Q has nothing typed yet, so no change of the line lists it, and the rows
++	// shown would still be the sub-tab's, read as the search's: a player, GitHub issue #300, crashed hovering them)
++	updateList();
 +}
 +
 +/**
@@ -130105,7 +130974,7 @@ index 543a45c0b..1900671fb 100644
  
  void MainMenuState::init()
 diff --git a/src/Menu/OptionsAdvancedState.cpp b/src/Menu/OptionsAdvancedState.cpp
-index 0de4e4c88..412025389 100644
+index 0de4e4c88..a5c1bd9c4 100644
 --- a/src/Menu/OptionsAdvancedState.cpp
 +++ b/src/Menu/OptionsAdvancedState.cpp
 @@ -26,8 +26,10 @@
@@ -130188,7 +131057,7 @@ index 0de4e4c88..412025389 100644
  	int selInt = sel;
  	OptionOwner idx = _owner == _btnOXC ? OPTION_OXC : _owner == _btnOXCE ? OPTION_OXCE : OPTION_OTHER;
  
-@@ -472,4 +501,142 @@ void OptionsAdvancedState::btnGroupPress(Action*)
+@@ -472,4 +501,143 @@ void OptionsAdvancedState::btnGroupPress(Action*)
  	updateList();
  }
  
@@ -130250,6 +131119,7 @@ index 0de4e4c88..412025389 100644
 +	_edtSearch->setVisible(true);
 +	_edtSearch->setText("");
 +	_edtSearch->setFocus(true, false);
++	updateList(); // (at once: a search started by Q has nothing typed yet, and the rows shown would be the old list's, #300)
 +}
 +
 +/**

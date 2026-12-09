@@ -2332,9 +2332,9 @@ void battleSoundPlayed(BattlescapeState *state, int channel)
 /**
  * Setting "Obliteration": a body on the floor a blast destroyed bursts in 3D (see FirstPersonApi.h, FirstPersonMode::itemBlasted).
  */
-void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type)
+void itemBlasted(BattlescapeState *state, const BattleItem *item, const Position &center, const RuleDamageType *type, const BattleUnit *selfDestructed)
 {
-	FirstPersonMode::itemBlasted(state, item, center, type);
+	FirstPersonMode::itemBlasted(state, item, center, type, selfDestructed);
 }
 
 /**

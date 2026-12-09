@@ -69,6 +69,7 @@
 #include "../Engine/Palette.h"
 #include "../Engine/Surface.h"
 #include "../Engine/SurfaceSet.h"
+#include "../Battlescape/Map.h"
 #include "../Battlescape/Pathfinding.h"
 #include "../Battlescape/TileEngine.h"
 #include "../Mod/MapData.h"
@@ -2872,6 +2873,9 @@ void FirstPersonView::buildCraftCopies()
  * axis) is joined to it by a stem, a line of voxels a shade darker than the frond, from the frond's voxel nearest the axis to
  * the crown's voxel nearest that. Only a picture: shots and sight go by the game's own shapes. Each view its own, made once
  * a battle, after the models (see snapshotTile, which shows them while the palm's three records stand where they were).
+ * Made for each set of the three records that may stand (a frond shot away takes its own art and its turned copies with it,
+ * the rest of the crown staying as it was: as on the map, where it leaves the others. A player, GitHub issue #300: "palm
+ * tree leaves lose multiple leaves, when you shoot only 1?"; all five tiles had gone back to the bare art).
  */
 void FirstPersonView::buildPalmCrowns()
 {
@@ -2884,7 +2888,7 @@ void FirstPersonView::buildPalmCrowns()
 	constexpr int Grid = 3 * Position::TileXY, Layers = Position::TileZ; // (the crown's three tiles by three, the middle one over the trunk)
 	// (where each of the five tiles lies in the grid: the middle, south, east, north, west)
 	const int corner[5][2] = { { 16, 16 }, { 16, 32 }, { 32, 16 }, { 16, 0 }, { 0, 16 } };
-	struct Crown { const MapData *parts[3]; const VoxelModel *models[5]; };
+	struct Crown { const MapData *parts[3]; const VoxelModel *models[5][8]; };
 	std::vector<Crown> crowns;
 	std::set<const MapDataSet*> done;
 	for (MapDataSet *dataSet : *_save->getMapDataSets())
@@ -2911,114 +2915,120 @@ void FirstPersonView::buildPalmCrowns()
 				if (own[which]->foliage) own[which] = leafyModel(mapData, frames.sprite[0]);
 			}
 			if (!usable) continue;
-			// The three parts' voxels together.
-			std::vector<Uint8> grid((size_t)Grid * Grid * Layers, 0);
-			auto at = [&](int x, int y, int z) -> Uint8 & { return grid[((size_t)z * Grid + y) * Grid + x]; };
-			for (int which = 0; which < 3; ++which)
-				for (int z = 0; z < Layers; ++z)
-					for (int y = 0; y < Position::TileXY; ++y)
-						for (int x = 0; x < Position::TileXY; ++x)
-							if (own[which]->color[z][y][x]) at(corner[which][0] + x, corner[which][1] + y, z) = own[which]->color[z][y][x];
-			// Turned a quarter, a half and three quarters round the trunk's axis (the middle tile's centre).
-			const std::vector<Uint8> art = grid;
-			for (int z = 0; z < Layers; ++z)
-				for (int y = 0; y < Grid; ++y)
-					for (int x = 0; x < Grid; ++x)
-					{
-						const Uint8 color = art[((size_t)z * Grid + y) * Grid + x];
-						if (!color) continue;
-						const int turned[3][2] = { { Grid - 1 - y, x }, { Grid - 1 - x, Grid - 1 - y }, { y, Grid - 1 - x } };
-						for (const auto &to : turned)
-							if (!at(to[0], to[1], z)) at(to[0], to[1], z) = color;
-					}
-			// Each frond joined to the crown's middle: the pieces (voxels touching, edges and corners too) that reach no voxel
-			// within PalmCoreHalf of the axis, each from its voxel nearest the axis to the middle's voxel nearest that.
-			std::vector<int> piece(grid.size(), -1);
-			std::vector<int> stack;
-			std::vector<std::array<int, 3>> core;
-			const float axis = Grid / 2.0f - 0.5f;
-			auto inCore = [&](int x, int y) { return std::abs(x - axis) <= PalmCoreHalf && std::abs(y - axis) <= PalmCoreHalf; };
-			for (int z = 0; z < Layers; ++z)
-				for (int y = 0; y < Grid; ++y)
-					for (int x = 0; x < Grid; ++x)
-						if (at(x, y, z) && inCore(x, y)) core.push_back({ x, y, z });
-			int pieces = 0;
-			for (size_t start = 0; start < grid.size() && !core.empty(); ++start)
+			for (auto &models : crown.models) std::fill(models, models + 8, nullptr);
+			// For each set of the three that may stand (bits as in PalmPart::models):
+			for (int standing = 1; standing < 8; ++standing)
 			{
-				if (!grid[start] || piece[start] >= 0) continue;
-				// (the piece, and whether it reaches the middle; its voxel nearest the axis, the highest of the nearest)
-				bool reaches = false;
-				int nearest[3] = { 0, 0, -1 };
-				float nearestDistance = 1e9f;
-				piece[start] = pieces;
-				stack.assign(1, (int)start);
-				while (!stack.empty())
-				{
-					const int cell = stack.back();
-					stack.pop_back();
-					const int x = cell % Grid, y = (cell / Grid) % Grid, z = cell / (Grid * Grid);
-					reaches = reaches || inCore(x, y);
-					const float distance = (x - axis) * (x - axis) + (y - axis) * (y - axis);
-					if (distance < nearestDistance || (distance == nearestDistance && z > nearest[2]))
-					{
-						nearestDistance = distance;
-						nearest[0] = x; nearest[1] = y; nearest[2] = z;
-					}
-					for (int dz = -1; dz <= 1; ++dz)
-						for (int dy = -1; dy <= 1; ++dy)
-							for (int dx = -1; dx <= 1; ++dx)
-							{
-								const int nx = x + dx, ny = y + dy, nz = z + dz;
-								if (nx < 0 || ny < 0 || nz < 0 || nx >= Grid || ny >= Grid || nz >= Layers) continue;
-								const size_t next = ((size_t)nz * Grid + ny) * Grid + nx;
-								if (!grid[next] || piece[next] >= 0) continue;
-								piece[next] = pieces;
-								stack.push_back((int)next);
-							}
-				}
-				++pieces;
-				if (reaches) continue;
-				const std::array<int, 3> *to = nullptr;
-				int toDistance = INT_MAX;
-				for (const auto &voxel : core)
-				{
-					const int dx = voxel[0] - nearest[0], dy = voxel[1] - nearest[1], dz = voxel[2] - nearest[2];
-					if (dx * dx + dy * dy + dz * dz < toDistance) { toDistance = dx * dx + dy * dy + dz * dz; to = &voxel; }
-				}
-				const Uint8 frond = at(nearest[0], nearest[1], nearest[2]);
-				const Uint8 stem = (Uint8)((frond & 0xF0) | std::min(15, (frond & 15) + PalmStemDarker));
-				const int steps = std::max({ std::abs((*to)[0] - nearest[0]), std::abs((*to)[1] - nearest[1]), std::abs((*to)[2] - nearest[2]) });
-				for (int step = 1; step < steps; ++step)
-				{
-					const int x = nearest[0] + (int)std::lround(((*to)[0] - nearest[0]) * (double)step / steps);
-					const int y = nearest[1] + (int)std::lround(((*to)[1] - nearest[1]) * (double)step / steps);
-					const int z = nearest[2] + (int)std::lround(((*to)[2] - nearest[2]) * (double)step / steps);
-					if (!at(x, y, z)) at(x, y, z) = stem;
-				}
-			}
-			// The five tiles' models.
-			const Surface *sprite = crown.parts[0]->getDataset()->getSurfaceset()->getFrame(getFrames(crown.parts[0]).sprite[0]);
-			for (int which = 0; which < 5; ++which)
-			{
-				VoxelModel &model = _palmModels.emplace_back();
-				clearModel(model);
+				// The standing parts' voxels together.
+				std::vector<Uint8> grid((size_t)Grid * Grid * Layers, 0);
+				auto at = [&](int x, int y, int z) -> Uint8 & { return grid[((size_t)z * Grid + y) * Grid + x]; };
+				for (int which = 0; which < 3; ++which)
+					if ((standing >> which) & 1)
+						for (int z = 0; z < Layers; ++z)
+							for (int y = 0; y < Position::TileXY; ++y)
+								for (int x = 0; x < Position::TileXY; ++x)
+									if (own[which]->color[z][y][x]) at(corner[which][0] + x, corner[which][1] + y, z) = own[which]->color[z][y][x];
+				// Turned a quarter, a half and three quarters round the trunk's axis (the middle tile's centre).
+				const std::vector<Uint8> art = grid;
 				for (int z = 0; z < Layers; ++z)
-					for (int y = 0; y < Position::TileXY; ++y)
-						for (int x = 0; x < Position::TileXY; ++x)
+					for (int y = 0; y < Grid; ++y)
+						for (int x = 0; x < Grid; ++x)
 						{
-							const Uint8 color = at(corner[which][0] + x, corner[which][1] + y, z);
+							const Uint8 color = art[((size_t)z * Grid + y) * Grid + x];
 							if (!color) continue;
-							model.color[z][y][x] = color;
-							model.empty = false;
-							const int place[3] = { x, y, z };
-							for (int axisIndex = 0; axisIndex < 3; ++axisIndex)
-							{
-								model.min[axisIndex] = std::min<int>(model.min[axisIndex], place[axisIndex]);
-								model.max[axisIndex] = std::max<int>(model.max[axisIndex], place[axisIndex]);
-							}
+							const int turned[3][2] = { { Grid - 1 - y, x }, { Grid - 1 - x, Grid - 1 - y }, { y, Grid - 1 - x } };
+							for (const auto &to : turned)
+								if (!at(to[0], to[1], z)) at(to[0], to[1], z) = color;
 						}
-				colorHiddenSides(model, sprite);
-				crown.models[which] = &model;
+				// Each frond joined to the crown's middle: the pieces (voxels touching, edges and corners too) that reach no voxel
+				// within PalmCoreHalf of the axis, each from its voxel nearest the axis to the middle's voxel nearest that.
+				std::vector<int> piece(grid.size(), -1);
+				std::vector<int> stack;
+				std::vector<std::array<int, 3>> core;
+				const float axis = Grid / 2.0f - 0.5f;
+				auto inCore = [&](int x, int y) { return std::abs(x - axis) <= PalmCoreHalf && std::abs(y - axis) <= PalmCoreHalf; };
+				for (int z = 0; z < Layers; ++z)
+					for (int y = 0; y < Grid; ++y)
+						for (int x = 0; x < Grid; ++x)
+							if (at(x, y, z) && inCore(x, y)) core.push_back({ x, y, z });
+				int pieces = 0;
+				for (size_t start = 0; start < grid.size() && !core.empty(); ++start)
+				{
+					if (!grid[start] || piece[start] >= 0) continue;
+					// (the piece, and whether it reaches the middle; its voxel nearest the axis, the highest of the nearest)
+					bool reaches = false;
+					int nearest[3] = { 0, 0, -1 };
+					float nearestDistance = 1e9f;
+					piece[start] = pieces;
+					stack.assign(1, (int)start);
+					while (!stack.empty())
+					{
+						const int cell = stack.back();
+						stack.pop_back();
+						const int x = cell % Grid, y = (cell / Grid) % Grid, z = cell / (Grid * Grid);
+						reaches = reaches || inCore(x, y);
+						const float distance = (x - axis) * (x - axis) + (y - axis) * (y - axis);
+						if (distance < nearestDistance || (distance == nearestDistance && z > nearest[2]))
+						{
+							nearestDistance = distance;
+							nearest[0] = x; nearest[1] = y; nearest[2] = z;
+						}
+						for (int dz = -1; dz <= 1; ++dz)
+							for (int dy = -1; dy <= 1; ++dy)
+								for (int dx = -1; dx <= 1; ++dx)
+								{
+									const int nx = x + dx, ny = y + dy, nz = z + dz;
+									if (nx < 0 || ny < 0 || nz < 0 || nx >= Grid || ny >= Grid || nz >= Layers) continue;
+									const size_t next = ((size_t)nz * Grid + ny) * Grid + nx;
+									if (!grid[next] || piece[next] >= 0) continue;
+									piece[next] = pieces;
+									stack.push_back((int)next);
+								}
+					}
+					++pieces;
+					if (reaches) continue;
+					const std::array<int, 3> *to = nullptr;
+					int toDistance = INT_MAX;
+					for (const auto &voxel : core)
+					{
+						const int dx = voxel[0] - nearest[0], dy = voxel[1] - nearest[1], dz = voxel[2] - nearest[2];
+						if (dx * dx + dy * dy + dz * dz < toDistance) { toDistance = dx * dx + dy * dy + dz * dz; to = &voxel; }
+					}
+					const Uint8 frond = at(nearest[0], nearest[1], nearest[2]);
+					const Uint8 stem = (Uint8)((frond & 0xF0) | std::min(15, (frond & 15) + PalmStemDarker));
+					const int steps = std::max({ std::abs((*to)[0] - nearest[0]), std::abs((*to)[1] - nearest[1]), std::abs((*to)[2] - nearest[2]) });
+					for (int step = 1; step < steps; ++step)
+					{
+						const int x = nearest[0] + (int)std::lround(((*to)[0] - nearest[0]) * (double)step / steps);
+						const int y = nearest[1] + (int)std::lround(((*to)[1] - nearest[1]) * (double)step / steps);
+						const int z = nearest[2] + (int)std::lround(((*to)[2] - nearest[2]) * (double)step / steps);
+						if (!at(x, y, z)) at(x, y, z) = stem;
+					}
+				}
+				// The five tiles' models.
+				const Surface *sprite = crown.parts[0]->getDataset()->getSurfaceset()->getFrame(getFrames(crown.parts[0]).sprite[0]);
+				for (int which = 0; which < 5; ++which)
+				{
+					VoxelModel &model = _palmModels.emplace_back();
+					clearModel(model);
+					for (int z = 0; z < Layers; ++z)
+						for (int y = 0; y < Position::TileXY; ++y)
+							for (int x = 0; x < Position::TileXY; ++x)
+							{
+								const Uint8 color = at(corner[which][0] + x, corner[which][1] + y, z);
+								if (!color) continue;
+								model.color[z][y][x] = color;
+								model.empty = false;
+								const int place[3] = { x, y, z };
+								for (int axisIndex = 0; axisIndex < 3; ++axisIndex)
+								{
+									model.min[axisIndex] = std::min<int>(model.min[axisIndex], place[axisIndex]);
+									model.max[axisIndex] = std::max<int>(model.max[axisIndex], place[axisIndex]);
+								}
+							}
+					colorHiddenSides(model, sprite);
+					crown.models[which][standing] = &model;
+				}
 			}
 			crowns.push_back(crown);
 		}
@@ -3054,9 +3064,9 @@ void FirstPersonView::buildPalmCrowns()
 						if (tileX < 0 || tileY < 0 || tileX >= mapSizeX || tileY >= mapSizeY) continue;
 						const int index = (z * mapSizeY + tileY) * mapSizeX + tileX;
 						part.own = which < 3 ? crown.parts[which] : nullptr;
-						part.model = crown.models[which];
+						std::copy(crown.models[which], crown.models[which] + 8, part.models);
 						// (north and west: a tile with an object of its own keeps it, and another palm's part stays that palm's)
-						if ((which >= 3 && objectAt(tileX, tileY, z)) || crown.models[which]->empty || _palmParts.count(index)) continue;
+						if ((which >= 3 && objectAt(tileX, tileY, z)) || crown.models[which][7]->empty || _palmParts.count(index)) continue;
 						_palmParts[index] = part;
 					}
 					++placed;
@@ -3759,9 +3769,52 @@ void FirstPersonView::findWallPaints()
 		auto found = lists.find(key);
 		return found == lists.end() ? nullptr : &found->second;
 	};
+	// Pictures spanning walls side by side (a shop's sign, a poster, a mural; a player, GitHub issue #300, Final Mod Pack's
+	// "X-WARS" sign over a shop front, two north walls, shown halved and back to front on the building's far side): a run of
+	// walls of one kind on one level, of one data set, whose records follow one another as the map shows them from the left
+	// (a north wall's eastwards, its face seen from the south; a west wall's northwards, seen from the east). A picture lends
+	// its art whole or not at all, the right way round (see after the walls' paints below). Its walls, from the left.
+	std::map<const MapData*, int> recordOf;
+	for (MapDataSet *dataSet : *_save->getMapDataSets())
+		for (size_t record = 0; record < dataSet->getSize(); ++record) recordOf.emplace(dataSet->getObject(record), (int)record);
+	std::vector<int> wallAt(tileCount * 2, -1);
+	for (int wall = 0; wall < (int)walls.size(); ++wall) wallAt[walls[wall].tile * 2 + walls[wall].part - O_WESTWALL] = wall;
+	auto rightOf = [&](int wall) // the wall right of it, as the map shows it (-1 none)
+	{
+		const WallSide &side = walls[wall];
+		const int x = side.tile % mapSizeX + (side.part == O_NORTHWALL ? 1 : 0), y = (side.tile / mapSizeX) % mapSizeY - (side.part == O_WESTWALL ? 1 : 0);
+		return x < mapSizeX && y >= 0 ? wallAt[indexOf(x, y, side.tile / tilesPerLevel) * 2 + side.part - O_WESTWALL] : -1;
+	};
+	auto continues = [&](int left, int right) // the right wall's record follows the left one's, in its data set (no door)
+	{
+		const MapData *a = walls[left].data, *b = walls[right].data;
+		const auto ra = recordOf.find(a), rb = recordOf.find(b);
+		return a->getDataset() == b->getDataset() && ra != recordOf.end() && rb != recordOf.end() && rb->second == ra->second + 1
+			&& wallKind(a) != 0 && wallKind(b) != 0;
+	};
+	std::vector<int> pictureOf(walls.size(), -1);
+	std::vector<std::vector<int>> pictures;
+	{
+		std::vector<char> leftHas(walls.size(), 0);
+		for (int wall = 0; wall < (int)walls.size(); ++wall)
+		{
+			const int right = rightOf(wall);
+			if (right >= 0 && continues(wall, right)) leftHas[right] = 1;
+		}
+		for (int wall = 0; wall < (int)walls.size(); ++wall)
+		{
+			if (leftHas[wall] || walls[wall].craft) continue;
+			std::vector<int> run(1, wall);
+			for (int right = rightOf(wall); right >= 0 && continues(run.back(), right); right = rightOf(right)) run.push_back(right);
+			if (run.size() < 2) continue;
+			for (const int each : run) pictureOf[each] = (int)pictures.size();
+			pictures.push_back(run);
+		}
+	}
+
 	// The nearest wall in a list to another: on the same level first, then the fewest tiles away;
-	// of the same kind (west or north) only, or of either. -1 for none.
-	auto nearestIn = [&](const WallSide &to, const std::vector<int> *list, bool sameKindOnly)
+	// of the same kind (west or north) only, or of either; with noPictures, none of a picture. -1 for none.
+	auto nearestIn = [&](const WallSide &to, const std::vector<int> *list, bool sameKindOnly, bool noPictures)
 	{
 		int best = -1, bestScore = INT_MAX;
 		if (!list) return best;
@@ -3769,7 +3822,7 @@ void FirstPersonView::findWallPaints()
 		for (const int wall : *list)
 		{
 			const WallSide &from = walls[wall];
-			if (sameKindOnly && from.part != to.part) continue;
+			if ((sameKindOnly && from.part != to.part) || (noPictures && pictureOf[wall] >= 0)) continue;
 			const int fromX = from.tile % mapSizeX, fromY = (from.tile / mapSizeX) % mapSizeY, fromZ = from.tile / tilesPerLevel;
 			const int score = std::abs(fromZ - z) * 1000 + std::abs(fromX - x) + std::abs(fromY - y);
 			if (score < bestScore)
@@ -3782,12 +3835,12 @@ void FirstPersonView::findWallPaints()
 	};
 	// The nearest of the same kind from the first list that has one, else of either kind from the
 	// first that has any.
-	auto nearest = [&](const WallSide &to, std::initializer_list<const std::vector<int>*> lists)
+	auto nearest = [&](const WallSide &to, std::initializer_list<const std::vector<int>*> lists, bool noPictures = false)
 	{
 		for (const bool sameKindOnly : { true, false })
 			for (const std::vector<int> *list : lists)
 			{
-				const int found = nearestIn(to, list, sameKindOnly);
+				const int found = nearestIn(to, list, sameKindOnly, noPictures);
 				if (found >= 0) return found;
 			}
 		return -1;
@@ -3875,8 +3928,6 @@ void FirstPersonView::findWallPaints()
 	// entertainment panels lining their room, "so looking on either end looks identical"): going from the hidden face across
 	// that room, the first wall of the same kind (west or north) met, if it is a display whose shown face looks into the
 	// room. Its show is lent in whichever frame the display shows (see WallPaint::donorTile). -1 for none.
-	std::vector<int> wallAt(tileCount * 2, -1);
-	for (int wall = 0; wall < (int)walls.size(); ++wall) wallAt[walls[wall].tile * 2 + walls[wall].part - O_WESTWALL] = wall;
 	auto displayAcross = [&](const WallSide &to)
 	{
 		const int room = region[to.hiddenTile];
@@ -3942,60 +3993,39 @@ void FirstPersonView::findWallPaints()
 
 	// Each wall whose two faces look onto different sides, and each display: its donor, and the paint of its own side.
 	int kept = 0, outerCount = 0, betweenCount = 0, displayCount = 0, acrossCount = 0;
-	for (const WallSide &side : walls)
+	// (the donor of a wall whose faces look onto different sides, by the kind of wall it is; with noPictures none of a picture)
+	auto plainDonor = [&](const WallSide &side, bool noPictures, int &donor, int &reference, Uint8 &kind)
 	{
-		if (!wallKind(side.data) || side.hiddenTile < 0) continue;
-		int donor = -1, reference = -1; // the wall lending its paint; a plain wall on this wall's own side, for its paint
-		Uint8 kind = 0;
-		// (A display's back too: a room lined with displays shows them all round, its walls' backs between two such rooms
-		// alike; GitHub issue #291. Its back takes a plain wall's paint only where no display looks back at it.)
-		int across = displayAcross(side);
-		if (across < 0) across = displayLining(side);
-		// (a craft's or a UFO's wall keeps its mirrored faces but for a display's show lent it, and a display's own back:
-		// a UFO's panels showed on their backs too, out into the corridor and out of the hull where a panel wall meets
-		// it, "the trippy pannel color when it probably should be metalic", GitHub issue #291)
-		if (side.craft && across < 0 && !(wallKind(side.data) != 3 && isDisplay(side.data))) continue;
-		if (across >= 0)
-		{
-			// Across the room from a display: its show, as the display shows it (a flat wall's face is painted with it: the
-			// panel's lip stays the panel's own; a wall with holes in its art or a window, on its own paint's voxels only).
-			kind = side.shownIn != side.hiddenIn ? WallPaintEachSide : WallPaintAllRooms;
-			donor = across;
-		}
-		else if (wallKind(side.data) != 3 && isDisplay(side.data))
-		{
-			// A display's back: a plain wall's paint, whichever sides its two faces look onto (a ring of the alien base's
-			// panels has the show inside and out; see displayDonor).
-			kind = side.shownIn != side.hiddenIn ? WallPaintEachSide : WallPaintAllRooms;
-			donor = displayDonor(side);
-		}
-		else if (side.shownIn && !side.hiddenIn)
+		if (side.shownIn && !side.hiddenIn)
 		{
 			// A building's west or north outer wall, drawn in the room's paint: outdoors, the building's outside.
 			kind = 1;
-			donor = nearest(side, { listOf(outsideOf, building[side.tile]) });
+			donor = nearest(side, { listOf(outsideOf, building[side.tile]) }, noPictures);
 			reference = nearest(side, { listOf(outerInsideOfRoom, region[side.tile]), listOf(outerInsideOfBuilding, building[side.tile]) });
 		}
 		else if (!side.shownIn && side.hiddenIn)
 		{
 			// An east or south outer wall, drawn in the outside paint: inside, that room's outer walls' paint, else the building's.
 			kind = 1;
-			donor = nearest(side, { listOf(outerInsideOfRoom, region[side.hiddenTile]), listOf(outerInsideOfBuilding, building[side.hiddenTile]) });
+			donor = nearest(side, { listOf(outerInsideOfRoom, region[side.hiddenTile]), listOf(outerInsideOfBuilding, building[side.hiddenTile]) }, noPictures);
 			reference = nearest(side, { listOf(outsideOf, building[side.hiddenTile]) });
 		}
 		else if (side.shownIn && side.hiddenIn && region[side.tile] != region[side.hiddenTile])
 		{
 			// A wall between two rooms: the paint of the walls between rooms of the room it faces.
 			kind = 2;
-			donor = nearest(side, { listOf(partitionsOfRoom, region[side.hiddenTile]) });
+			donor = nearest(side, { listOf(partitionsOfRoom, region[side.hiddenTile]) }, noPictures);
 			reference = nearest(side, { listOf(partitionsOfRoom, region[side.tile]) });
 		}
-		if (!kind) continue;
+	};
+	// (the paint given: the donor's, on the voxels of the wall's own side's paint)
+	auto paintWall = [&](const WallSide &side, int donor, int reference, Uint8 kind, int across)
+	{
 		// (A display's back across the room from a display of its own kind still takes that one's show, as it plays there.)
 		if (donor < 0 || (walls[donor].data == side.data && across < 0) || (reference < 0 && wallKind(side.data) == 3 && across < 0) || _wallPaints.size() >= 0xFFFF)
 		{
 			++kept;
-			continue;
+			return;
 		}
 		// The paint of the wall's own side: the colour group most of the reference's shown face is
 		// in (a wall with none goes by its own).
@@ -4029,11 +4059,207 @@ void FirstPersonView::findWallPaints()
 		else if (wallKind(side.data) != 3 && isDisplay(side.data)) ++displayCount;
 		else if (kind == 1) ++outerCount;
 		else ++betweenCount;
+	};
+	struct Taker { int wall, donor, reference; Uint8 kind; };
+	std::map<int, std::vector<Taker>> lent; // the walls whose nearest donor is a picture's, by the picture
+	int picturesLent = 0;
+	for (int index = 0; index < (int)walls.size(); ++index)
+	{
+		const WallSide &side = walls[index];
+		if (!wallKind(side.data) || side.hiddenTile < 0) continue;
+		int donor = -1, reference = -1; // the wall lending its paint; a plain wall on this wall's own side, for its paint
+		Uint8 kind = 0;
+		// (A display's back too: a room lined with displays shows them all round, its walls' backs between two such rooms
+		// alike; GitHub issue #291. Its back takes a plain wall's paint only where no display looks back at it.)
+		int across = displayAcross(side);
+		if (across < 0) across = displayLining(side);
+		// (a craft's or a UFO's wall keeps its mirrored faces but for a display's show lent it, and a display's own back:
+		// a UFO's panels showed on their backs too, out into the corridor and out of the hull where a panel wall meets
+		// it, "the trippy pannel color when it probably should be metalic", GitHub issue #291)
+		if (side.craft && across < 0 && !(wallKind(side.data) != 3 && isDisplay(side.data))) continue;
+		if (across >= 0)
+		{
+			// Across the room from a display: its show, as the display shows it (a flat wall's face is painted with it: the
+			// panel's lip stays the panel's own; a wall with holes in its art or a window, on its own paint's voxels only).
+			kind = side.shownIn != side.hiddenIn ? WallPaintEachSide : WallPaintAllRooms;
+			donor = across;
+		}
+		else if (wallKind(side.data) != 3 && isDisplay(side.data))
+		{
+			// A display's back: a plain wall's paint, whichever sides its two faces look onto (a ring of the alien base's
+			// panels has the show inside and out; see displayDonor).
+			kind = side.shownIn != side.hiddenIn ? WallPaintEachSide : WallPaintAllRooms;
+			donor = displayDonor(side);
+		}
+		else
+		{
+			plainDonor(side, false, donor, reference, kind);
+			// (one of a picture's walls: the picture is lent whole or not at all, below)
+			if (kind && donor >= 0 && pictureOf[donor] >= 0 && walls[donor].data != side.data)
+			{
+				lent[pictureOf[donor]].push_back({ index, donor, reference, kind });
+				continue;
+			}
+		}
+		if (!kind) continue;
+		paintWall(side, donor, reference, kind, across);
 	}
+	// The pictures lent. The walls that took one's walls as their nearest donors show it if they stand side by side as many
+	// as it has, of one kind, on one level in one line (of more such, those nearest to it): each the picture's wall in the
+	// place it reads from the left, seen from that side (a north wall's hidden face is seen from the north, east on the left;
+	// a west wall's from the west, north on the left; see wallPaintColor, which reads each wall's own columns the right way
+	// round). The rest take the nearest donor that is no picture's, if there is one (the player: "check if enough room, and if
+	// not room for BOTH ALL tiles of 'poster', don't use, and 2, flip them so it reads normally on that side").
+	for (auto &taken : lent)
+	{
+		const std::vector<int> &picture = pictures[taken.first];
+		std::vector<Taker> &takers = taken.second;
+		auto placeOf = [&](const Taker &taker) // (its line, and its place along it from the left as its hidden face is seen)
+		{
+			const WallSide &side = walls[taker.wall];
+			const int x = side.tile % mapSizeX, y = (side.tile / mapSizeX) % mapSizeY, z = side.tile / tilesPerLevel;
+			const long long line = ((long long)side.part * mapSizeZ + z) * (mapSizeX + mapSizeY) + (side.part == O_NORTHWALL ? y : x);
+			return std::make_pair(line, side.part == O_NORTHWALL ? -x : y);
+		};
+		std::sort(takers.begin(), takers.end(), [&](const Taker &a, const Taker &b) { return placeOf(a) < placeOf(b); });
+		const size_t length = picture.size();
+		std::vector<char> shows(takers.size(), 0);
+		// (only a picture whose every wall is a plain one can be lent whole: one with a window in it never is)
+		bool whole = true;
+		for (const int wall : picture) whole = whole && wallKind(walls[wall].data) == 2;
+		for (size_t first = 0; first < takers.size() && whole; )
+		{
+			// (a run side by side in one line)
+			size_t last = first;
+			while (last + 1 < takers.size() && placeOf(takers[last + 1]).first == placeOf(takers[first]).first
+				&& placeOf(takers[last + 1]).second == placeOf(takers[last]).second + 1) ++last;
+			if (last - first + 1 >= length)
+			{
+				// (of a longer run, the stretch nearest the picture, each to its wall)
+				size_t best = first;
+				int bestDistance = INT_MAX;
+				for (size_t start = first; start + length <= last + 1; ++start)
+				{
+					int distance = 0;
+					for (size_t i = 0; i < length; ++i)
+					{
+						const int a = walls[takers[start + i].wall].tile, b = walls[picture[i]].tile;
+						distance += std::abs(a % mapSizeX - b % mapSizeX) + std::abs((a / mapSizeX) % mapSizeY - (b / mapSizeX) % mapSizeY);
+					}
+					if (distance < bestDistance)
+					{
+						bestDistance = distance;
+						best = start;
+					}
+				}
+				for (size_t i = 0; i < length; ++i)
+				{
+					const Taker &taker = takers[best + i];
+					paintWall(walls[taker.wall], picture[i], taker.reference, taker.kind, -1);
+					shows[best + i] = 1;
+				}
+				++picturesLent;
+			}
+			first = last + 1;
+		}
+		for (size_t i = 0; i < takers.size(); ++i)
+		{
+			if (shows[i]) continue;
+			int donor = -1, reference = -1;
+			Uint8 kind = 0;
+			plainDonor(walls[takers[i].wall], true, donor, reference, kind);
+			if (kind) paintWall(walls[takers[i].wall], donor >= 0 ? donor : takers[i].donor, takers[i].reference, takers[i].kind, -1);
+		}
+	}
+
+	// The floors of a building's rooms hanging over the outdoors (a storey jutting out, a room up on pillars): their
+	// undersides are the building's outside, as the map shows it, not its rooms' floors (a player, GitHub issue #300,
+	// Final Mod Pack's city: a glass room on pillars showed its green carpet as one green plane overhead, "mismatched
+	// ceilings"; as a UFO's floors hanging over the ground show its hull, GitHub issue #291, see hullUndersideFloor). The
+	// colour most of the building's outer walls show outdoors (the plain walls lending its outside paint, above); a
+	// building without one keeps its floors' own. Not a craft's or a UFO's tiles, nor a floor over a room. Open air is a
+	// roofed pocket of the outdoors (its tiles with a roof over them, joined without a wall between) whose edges are open,
+	// to a tile with no roof over it or off the map, at least as often as walled: under a storey on pillars, a raised
+	// cabin. A room the outdoors reaches into (an open door, a barn's doorway, a blown wall: the outdoors, as the regions
+	// go) is no open air: its ceilings stay as they are.
+	std::vector<int> pocket(tileCount, -1);
+	std::vector<char> pocketOpen;
+	for (int seed = 0; seed < tileCount; ++seed)
+	{
+		if (pocket[seed] >= 0 || region[seed] < 0 || !outdoors[region[seed]] || !roofed[seed]) continue;
+		const int id = (int)pocketOpen.size();
+		pocket[seed] = id;
+		stack.assign(1, seed);
+		int openEdges = 0, walledEdges = 0;
+		while (!stack.empty())
+		{
+			const int index = stack.back();
+			stack.pop_back();
+			const int x = index % mapSizeX, y = (index / mapSizeX) % mapSizeY, z = index / tilesPerLevel;
+			for (const auto &step : Steps)
+			{
+				if (walled(x, y, z, step[0], step[1]))
+				{
+					++walledEdges;
+					continue;
+				}
+				const int nx = x + step[0], ny = y + step[1];
+				if (nx < 0 || ny < 0 || nx >= mapSizeX || ny >= mapSizeY)
+				{
+					++openEdges;
+					continue;
+				}
+				const int next = indexOf(nx, ny, z);
+				if (fillsTile(next)) ++walledEdges;
+				else if (!roofed[next]) ++openEdges;
+				else if (pocket[next] < 0)
+				{
+					pocket[next] = id;
+					stack.push_back(next);
+				}
+			}
+		}
+		pocketOpen.push_back(openEdges >= walledEdges);
+	}
+	std::vector<Uint8> hangingOver(tileCount, 0);
+	std::map<int, Uint8> outsideColors; // by building: the colour most of its outer walls' faces looking outdoors show, 0 none
+	auto outsideColor = [&](int which)
+	{
+		auto found = outsideColors.find(which);
+		if (found != outsideColors.end()) return found->second;
+		int counts[256] = {};
+		if (const std::vector<int> *list = listOf(outsideOf, which))
+			for (const int wall : *list)
+			{
+				const VoxelModel *model = getModel(walls[wall].data, -1, false);
+				const bool west = walls[wall].part == O_WESTWALL;
+				for (int z = 0; z < Position::TileZ; ++z)
+					for (int along = 0; along < Position::TileXY; ++along) ++counts[west ? model->east[z][along] : model->south[z][along]];
+			}
+		const int most = (int)(std::max_element(counts + 1, counts + 256) - counts);
+		return outsideColors[which] = counts[most] ? (Uint8)most : (Uint8)0;
+	};
+	int hangingCount = 0;
+	for (int index = tilesPerLevel; index < tileCount; ++index)
+	{
+		const int below = index - tilesPerLevel;
+		if (!indoors(index) || building[index] < 0 || pocket[below] < 0 || !pocketOpen[pocket[below]]) continue;
+		if (!_mirrorOfTile.empty() && (_mirrorOfTile[index] >= 0 || _mirrorOfTile[below] >= 0)) continue;
+		if (!(hangingOver[index] = outsideColor(building[index]))) continue;
+		++hangingCount;
+		// (the first frame's snapshot was taken before this: the floor is looked at again, see snapshotTile)
+		if (index < (int)_tileMemos.size())
+		{
+			_tileMemos[index].hullFloorOf = nullptr;
+			_tileMemos[index].restless = true;
+		}
+	}
+	if (hangingCount) _outsideUndersideOf.swap(hangingOver);
+	else _outsideUndersideOf.clear();
 	Log(LOG_INFO) << "OpenXcom3D: wall paint: " << buildingCount << " buildings, " << outerCount << " outer walls and " << betweenCount
 		<< " walls between rooms take the paint of the side they face, " << displayCount << " displays' backs a plain wall's, " << acrossCount
 		<< " walls across a room from a display its show (" << kept
-		<< " keep theirs), found in " << SDL_GetTicks() - startTick << " ms";
+		<< " keep theirs; " << pictures.size() << " pictures over walls, " << picturesLent << " lent whole), " << hangingCount << " floors over the outdoors the building's outside underneath, found in " << SDL_GetTicks() - startTick << " ms";
 }
 
 /**
@@ -4394,6 +4620,23 @@ const FirstPersonView::VoxelModel *FirstPersonView::getModel(const MapData *mapD
 				buildCropBlock(ghost, sprite, found->second.cropBlock, mapData->getYOffset());
 			}
 			found->second.ghost = ghost.empty ? nullptr : &ghost;
+		}
+		// A pane of glass broken (its "die" record): the edges left standing in its frame (see addBrokenPaneEdges) are its
+		// ghost, seen through and never in the way, as the parts without shape are: the game's shape there is only the shards
+		// on the floor, shots and sight pass (a player, GitHub issue #300: "Broken glass wall remains, should be ghost object
+		// effect, since they don't exist hitbox wise"). With "Parts without shape" off, solid as before (see buildModel).
+		if (!cutout && Options::fpsGhostParts != 0 && !found->second.ghostly && !found->second.ghost)
+		{
+			auto edges = std::make_unique<VoxelModel>();
+			clearModel(*edges);
+			addBrokenPaneEdges(mapData, found->second, *edges);
+			if (!edges->empty)
+			{
+				VoxelModel &ghost = _ghostModels.insert_or_assign(key, std::move(*edges)).first->second; // (over an empty ghost of its own)
+				ghost.ghostly = true;
+				colorHiddenSides(ghost, mapData->getDataset()->getSurfaceset()->getFrame(spriteIndex));
+				found->second.ghost = &ghost;
+			}
 		}
 	}
 	return &found->second;
@@ -4911,6 +5154,44 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 		}
 	}
 
+	// The art's top edge (a tester, GitHub issue #300, "Jagged metal on a ufo siding"). Where x + y is even a voxel's middle lands
+	// between two rows of the art: it took the lower one, where its side is drawn, and its top face is drawn in the row above.
+	// The art draws a wall's top as a rim a pixel thin, stepping a row every two pixels; where its steps fall the other way
+	// from the voxels', every other voxel of the top layer took the rim and the next the darker hull under it: teeth along the
+	// top of every UFO's hull pieces on its west side (U_EXT02's records 2 and 8 in UFO and in mods: the pods and the siding of
+	// Final Mod Pack's Battleship), though the map draws one unbroken rim. So a voxel on top of its column whose middle lands
+	// between two rows takes the row above where that colour is its neighbours' (those on top of theirs, on its layer) more
+	// often than the one it took: a rim runs on as the map draws it, and art that already ran on keeps its look. Not floors
+	// (their edges, see below), nor glass and the holes in the art.
+	if (mapData->getObjectType() != O_FLOOR && !model.empty)
+	{
+		Uint8 taken[24][16][16];
+		std::memcpy(taken, model.color, sizeof(taken));
+		auto onTop = [&taken](int x, int y, int z) { return taken[z][y][x] && (z == Position::TileZ - 1 || !taken[z + 1][y][x]); };
+		auto alike = [](Uint8 one, Uint8 other) { return one && other && (one >> 4) == (other >> 4) && std::abs((one & 15) - (other & 15)) <= 1; };
+		static const int Beside[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+		for (int z = model.min[2]; z <= model.max[2]; ++z)
+			for (int y = 0; y < Position::TileXY; ++y)
+				for (int x = 0; x < Position::TileXY; ++x)
+				{
+					const int artX = wallPlane == 0 ? 0 : x, artY = wallPlane == 1 ? 0 : y;
+					if (!onTop(x, y, z) || ((artX + artY) & 1) || (((model.glass[z][y] | model.clear[z][y] | model.lookOnly[z][y]) >> x) & 1)) continue;
+					const int spriteX = std::clamp(16 + artX - artY, 0, sprite->getWidth() - 1), spriteY = 24 + (artX + artY) / 2 - z + yOffset;
+					if (spriteY < 1 || spriteY > sprite->getHeight()) continue;
+					const Uint8 above = sprite->getPixel(spriteX, spriteY - 1), own = taken[z][y][x];
+					if (!above || above == own) continue;
+					int forAbove = 0, forOwn = 0;
+					for (const auto &step : Beside)
+					{
+						const int besideX = x + step[0], besideY = y + step[1];
+						if (besideX < 0 || besideY < 0 || besideX >= Position::TileXY || besideY >= Position::TileXY || !onTop(besideX, besideY, z)) continue;
+						forAbove += alike(taken[z][besideY][besideX], above);
+						forOwn += alike(taken[z][besideY][besideX], own);
+					}
+					if (forAbove > forOwn) model.color[z][y][x] = above;
+				}
+	}
+
 	// A floor's border lines. The art's diamond is 32 pixels wide and 16 high, and a tile's top 16 voxels by 16: each
 	// voxel takes one pixel of the two it lies under, and along three of the tile's four edges the pixel taken is the
 	// next one inwards for every other voxel or for all of them (only the north edge's voxels land on the diamond's
@@ -4944,10 +5225,19 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 		fillPaneOpenings(mapData, sprite, pane, fallbackColor, model);
 	}
 
-	// What a pane of glass breaks into: its edges stay in the frame (see addBrokenPaneEdges).
-	if (!cutout)
+	// What a pane of glass breaks into: its edges stay in the frame (see addBrokenPaneEdges); with "Parts without shape" on,
+	// as its ghost (made in getModel; its shards on the floor are then no part lying in the slab, below: the remains stand).
+	bool paneEdges = false;
+	if (!cutout && Options::fpsGhostParts == 0)
 	{
-		addBrokenPaneEdges(mapData, model);
+		addBrokenPaneEdges(mapData, model, model);
+	}
+	else if (!cutout)
+	{
+		auto edges = std::make_unique<VoxelModel>();
+		clearModel(*edges);
+		addBrokenPaneEdges(mapData, model, *edges);
+		paneEdges = !edges->empty;
 	}
 
 	// A wall or an object whose shape lies wholly inside a floor's slab (the two bottom rows of voxels: the remains
@@ -4958,7 +5248,7 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 	// is whose art is low (see buildRelief): what lies in the floor's diamond laid on the slab, what rises from it
 	// standing up. If its art is nowhere near the ground (sparks in the air over a plate) nothing is made: where it
 	// animates, it is drawn as a sprite (see artOverlay); where it doesn't, the game's shape is kept.
-	const bool inSlab = !model.empty && !cutout && !shape && !glassPane && Options::fpsGhostParts != 0 && mapData->getObjectType() != O_FLOOR
+	const bool inSlab = !model.empty && !cutout && !shape && !glassPane && !paneEdges && Options::fpsGhostParts != 0 && mapData->getObjectType() != O_FLOOR
 		&& model.max[2] < LowArtFlatLayer;
 	VoxelModel slabModel;
 	if (inSlab)
@@ -5478,15 +5768,17 @@ void FirstPersonView::fillPaneOpenings(const MapData *mapData, const Surface *sp
 /**
  * The record a pane of glass turns into when broken (its "die" record, see paneOfGlass) keeps
  * the pane's edges: a jagged band of glass, one to three voxels wide, all round the inside of the
- * frame (and the frame itself), solid, as shards left standing; the middle is open (the owner,
+ * frame (and the frame itself), as shards left standing; the middle is open (the owner,
  * GitHub issue #75: "when broken only voxels on the edges shown"). Its own voxels (the shards on
- * the floor) stay. Only a pane, at least half the game's own glass: a wall with a window in it
+ * the floor) stay. The edges have no shape in the game: they are the record's ghost (see getModel; solid, in its own
+ * model, with "Parts without shape" off). Only a pane, at least half the game's own glass: a wall with a window in it
  * breaks into its rubble alone. The pane's model is built here, not taken from the models kept (that cache may
  * grow while this one is being built).
  * @param mapData The record being built.
- * @param model Its model, its own voxels already in.
+ * @param own Its model, its own voxels already in: the edges go where it has none.
+ * @param model The model the edges go into (its own, or its ghost).
  */
-void FirstPersonView::addBrokenPaneEdges(const MapData *mapData, VoxelModel &model) const
+void FirstPersonView::addBrokenPaneEdges(const MapData *mapData, const VoxelModel &own, VoxelModel &model) const
 {
 	static thread_local bool searching = false; // (a pane's own model isn't searched again)
 	MapDataSet *dataSet = mapData->getDataset();
@@ -5540,7 +5832,7 @@ void FirstPersonView::addBrokenPaneEdges(const MapData *mapData, VoxelModel &mod
 				for (int x = 0; x < Position::TileXY; ++x)
 				{
 					const Uint8 color = paneModel->color[z][y][x];
-					if (!color || model.color[z][y][x] || ((paneModel->lookOnly[z][y] >> x) & 1)) continue; // (glass filled into an opening isn't the game's: no shards)
+					if (!color || own.color[z][y][x] || model.color[z][y][x] || ((paneModel->lookOnly[z][y] >> x) & 1)) continue; // (glass filled into an opening isn't the game's: no shards)
 					if ((paneModel->glass[z][y] >> x) & 1)
 					{
 						const int along = westWall ? y : x;
@@ -6087,6 +6379,7 @@ void FirstPersonView::shareCache(FirstPersonView *owner)
 	_solidMasks.clear();
 	_paintedFloors.clear();
 	_hullUndersides.clear();
+	_outsideUndersideOf.clear();
 	_anyGlass = false;
 	_wallPaints.clear(); // (found again with the ground, among the new owner's models)
 	_wallPaintOf.clear();
@@ -6495,8 +6788,8 @@ void FirstPersonView::snapshotTile(int index, Tile *tile, bool trackWalls)
 		}
 	}
 
-	// A palm's crown turned to all four sides of its trunk (see buildPalmCrowns), while the palm's three crown records stand
-	// where they were, and the tile's own object as built; watched every frame for that.
+	// A palm's crown turned to all four sides of its trunk (see buildPalmCrowns), of those of the palm's three crown records that
+	// stand where they were, while the tile's own object is as built; watched every frame for that.
 	if (!_palmParts.empty())
 	{
 		const auto found = _palmParts.find(index);
@@ -6504,21 +6797,22 @@ void FirstPersonView::snapshotTile(int index, Tile *tile, bool trackWalls)
 		{
 			restless = true;
 			const PalmPart &palm = found->second;
-			bool holds = _leftOutParts.empty() && _ghostedParts.empty() && tile->getMapData(O_OBJECT) == palm.own;
-			for (int which = 0; which < 3 && holds; ++which)
+			int standing = 0;
+			for (int which = 0; which < 3; ++which)
 			{
 				const Tile *crownTile = _save->getTile(palm.tiles[which]);
-				holds = crownTile && crownTile->getMapData(O_OBJECT) == palm.parts[which];
+				if (crownTile && crownTile->getMapData(O_OBJECT) == palm.parts[which]) standing |= 1 << which;
 			}
-			if (holds)
+			const VoxelModel *shown = _leftOutParts.empty() && _ghostedParts.empty() && tile->getMapData(O_OBJECT) == palm.own ? palm.models[standing] : nullptr;
+			if (shown && !shown->empty)
 			{
-				tileView.part[O_OBJECT] = palm.model;
+				tileView.part[O_OBJECT] = shown;
 				tileView.next[O_OBJECT] = nullptr;
 				tileView.empty = false;
 				for (int axis = 0; axis < 3; ++axis)
 				{
-					tileView.min[axis] = std::min(tileView.min[axis], palm.model->min[axis]);
-					tileView.max[axis] = std::max(tileView.max[axis], palm.model->max[axis]);
+					tileView.min[axis] = std::min(tileView.min[axis], shown->min[axis]);
+					tileView.max[axis] = std::max(tileView.max[axis], shown->max[axis]);
 				}
 			}
 		}
@@ -6542,9 +6836,9 @@ void FirstPersonView::snapshotTile(int index, Tile *tile, bool trackWalls)
 		}
 	}
 
-	// A UFO's floor hanging over the outside, its underside the craft's hull (see hullUndersideFloor): looked up only when
-	// the floor changed since the last frame.
-	if (tileView.part[O_FLOOR] && !_ufos.empty())
+	// A UFO's floor hanging over the outside, its underside the craft's hull, and a building's the building's outside (see
+	// hullUndersideFloor): looked up only when the floor changed since the last frame.
+	if (tileView.part[O_FLOOR] && (!_ufos.empty() || !_outsideUndersideOf.empty()))
 	{
 		if (memo.hullFloorOf != tileView.part[O_FLOOR])
 		{
@@ -6585,7 +6879,8 @@ void FirstPersonView::snapshotTileLight(int index, Tile *tile)
 	// NightVisionShade, and the map's debug vision: see mapShade), and the fog of war: the floor
 	// and the object are seen with the floor, each wall on its own (a wall is seen from either
 	// side, as on the isometric map).
-	tileView.light = (Uint8)mapShade(tile->getShade());
+	// (a tile in the way of a shot the game refused pulses while OXCE shows the obstacles, as on the map: see Map::obstacleTileShade)
+	tileView.light = (Uint8)mapShade(_map->obstacleTileShade(tile, tile->getShade()));
 	// A UFO's light (the UFO lights option), once that UFO has been seen (see findUfos).
 	tileView.ufoGlow = _ufoLightsOn && _ufoOfTile[index] && _ufos[_ufoOfTile[index] - 1].seen ? _ufoGlowOfTile[index] : 0;
 	tileView.discovered = debug || tile->isDiscovered(O_FLOOR);
@@ -6800,7 +7095,10 @@ const int PlateTopLayerMost = 3;
  * there, a ghost seen through on some pixels, was a hole in the hull to look in by). Its underside is the craft's outer
  * hull: the colour most of the UFO's floors over the outside show from below (its hull plates, see hullUndersideOf). A
  * lift's pad there is a whole plate, its art on top as the map draws it, the rest of the plate the hull's: no hole to
- * look through. The UFO's floors over its own rooms and over the ground (its lowest level) stay as they are.
+ * look through. The UFO's floors over its own rooms and over the ground (its lowest level) stay as they are; a tile under
+ * it that holds only the UFO's outer walls, standing on the ground's own floor, is outside (see overUfoRoom).
+ * Likewise a building's room hanging over the outdoors: its floor's underside is the building's outside (see
+ * findWallPaints, _outsideUndersideOf; GitHub issue #300).
  * @param index The tile's index in the map.
  * @param floor The floor the tile shows.
  * @return That floor with the hull's underside, or null for as it is.
@@ -6808,16 +7106,24 @@ const int PlateTopLayerMost = 3;
 const FirstPersonView::VoxelModel *FirstPersonView::hullUndersideFloor(int index, const VoxelModel *floor)
 {
 	const int tilesPerLevel = _save->getMapSizeX() * _save->getMapSizeY();
-	if (index < tilesPerLevel || index >= (int)_ufoPhaseOfTile.size() || index >= (int)_ufoOfTile.size()
-		|| !(_ufoPhaseOfTile[index] & UfoTileBit) || (_ufoPhaseOfTile[index - tilesPerLevel] & UfoTileBit) || !_ufoOfTile[index])
+	Uint8 hull = 0;
+	if (index >= tilesPerLevel && index < (int)_ufoPhaseOfTile.size() && index < (int)_ufoOfTile.size()
+		&& (_ufoPhaseOfTile[index] & UfoTileBit) && _ufoOfTile[index])
 	{
-		return nullptr;
+		if (overUfoRoom(index) || floor->empty || floor->max[2] > PlateTopLayerMost)
+		{
+			return nullptr;
+		}
+		hull = hullUndersideOf(_ufoOfTile[index]);
+	}
+	else if (index >= 0 && index < (int)_outsideUndersideOf.size())
+	{
+		hull = _outsideUndersideOf[index];
 	}
 	if (floor->empty || floor->max[2] > PlateTopLayerMost)
 	{
 		return nullptr;
 	}
-	const Uint8 hull = hullUndersideOf(_ufoOfTile[index]);
 	if (!hull || (!floor->ghostly && floor->ceiling == hull))
 	{
 		return nullptr;
@@ -6873,7 +7179,7 @@ Uint8 FirstPersonView::hullUndersideOf(int ufoNumber)
 	int counts[256] = {};
 	for (const int tileIndex : ufo.tiles)
 	{
-		if (tileIndex < tilesPerLevel || (_ufoPhaseOfTile[tileIndex - tilesPerLevel] & UfoTileBit)) continue;
+		if (tileIndex < tilesPerLevel || overUfoRoom(tileIndex)) continue;
 		const MapData *floorData = _save->getTile(tileIndex)->getMapData(O_FLOOR);
 		const VoxelModel *plate = floorData ? getModel(floorData, -1, false) : nullptr;
 		if (plate && !plate->empty && !plate->ghostly && plate->ceiling && plate->max[2] <= PlateTopLayerMost) ++counts[plate->ceiling];
@@ -6881,6 +7187,26 @@ Uint8 FirstPersonView::hullUndersideOf(int ufoNumber)
 	const int most = (int)(std::max_element(counts + 1, counts + 256) - counts);
 	ufo.hullUnderside = counts[most] ? most : 0;
 	return (Uint8)ufo.hullUnderside;
+}
+
+/**
+ * Is a UFO's tile over one of the UFO's rooms: is the tile under it the UFO's, and on the UFO's own floor (or on none)? The
+ * map closes a room with walls on its tiles' west and north edges, so the tile just past a room's east or south wall holds
+ * that wall and stands on the ground round the UFO: it is the outside (a tester, GitHub issue #300, Final Mod Pack's
+ * Battleship: the floors over its pods' outer walls, a ring of the rooms' purple panels round every pod, showed from below
+ * while the rest of the underside was the hull: "entire underside hull per floor should be one color").
+ * @param index The tile's index in the map (on a level above the lowest).
+ * @return True if a room of the UFO is under it.
+ */
+bool FirstPersonView::overUfoRoom(int index) const
+{
+	const int below = index - _save->getMapSizeX() * _save->getMapSizeY();
+	if (below < 0 || below >= (int)_ufoPhaseOfTile.size() || !(_ufoPhaseOfTile[below] & UfoTileBit))
+	{
+		return false;
+	}
+	const MapData *floor = _save->getTile(below)->getMapData(O_FLOOR);
+	return !floor || !floor->getDataset() || _ufoDataSets.count(floor->getDataset()->getName()) > 0;
 }
 
 /**

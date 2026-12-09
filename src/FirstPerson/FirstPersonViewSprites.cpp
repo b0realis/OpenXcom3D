@@ -1789,10 +1789,20 @@ void FirstPersonView::watchUnits()
 		const bool wasDown = watch.out;
 		const bool wasHit = unit->getHealth() < watch.health || unit->getStunlevel() > watch.stun;
 		const bool killed = (isOut && !watch.out) || (dead && !watch.dead);
+		// A blow that bursts it (setting "Obliteration": the unit is marked burst as the hit lands, before it's seen here)
+		// marks the kill as it lands, and the game's taking it down after marks nothing more (a player, GitHub issue #300:
+		// a white mark, then a red one, for the one shot that burst it). Other kills as before: hit, then the kill as it
+		// falls.
+		const bool downingBlow = wasHit && isObliterated(unit) && (unit->getHealth() <= 0 || (!wasDown && unit->getStunlevel() >= unit->getHealth()));
+		const bool markedAlready = killed && !wasHit && watch.killMarked;
 		watch.health = unit->getHealth();
 		watch.stun = unit->getStunlevel();
 		watch.out = isOut;
 		watch.dead = dead;
+		if (!isOut && unit->getHealth() > 0 && unit->getStunlevel() < unit->getHealth())
+		{
+			watch.killMarked = false; // (up again)
+		}
 		if (!wasHit && !killed)
 		{
 			continue;
@@ -1887,11 +1897,12 @@ void FirstPersonView::watchUnits()
 				_particles.add(particle);
 			}
 		}
-		// An enemy hit, downed or killed in sight: the hitmarker on the crosshair.
-		if (seen && unit->getFaction() == FACTION_HOSTILE)
+		// An enemy hit, downed or killed in sight: the hitmarker on the crosshair (a kill marked once, see downingBlow).
+		if (seen && unit->getFaction() == FACTION_HOSTILE && !markedAlready)
 		{
 			_hitMarkTick = now;
-			_hitMarkKill = killed;
+			_hitMarkKill = killed || downingBlow;
+			watch.killMarked = watch.killMarked || _hitMarkKill;
 		}
 	}
 }
@@ -2159,7 +2170,11 @@ Uint8 FirstPersonView::bloodShaded(Uint8 color, int shades) const
  * Setting "Obliteration": whether a unit's body bleeds as it bursts, or throws sparks and smoke: flesh, unless it is a
  * vehicle (a hull: tanks, hover tanks, the Cyberdisc, TFTD's tanks, turrets; see FirstPerson::hullLayBack) or its armour
  * is named immune to bleeding (the big mods' robots and drones). (Not the game's own test, BattleUnit::isWoundable: without
- * the option that makes aliens bleed it takes every alien for one that doesn't, and a Sectoid burst into sparks.)
+ * the option that makes aliens bleed it takes every alien for one that doesn't, and a Sectoid burst into sparks.) The game
+ * makes every armour bigger than one tile immune by its size (Armor::load), so every big unit is a machine here unless its
+ * ruleset says `bleedImmune: false` or the table `blood:` says it bleeds: the original games' big creatures are named
+ * there (GitHub issue #300: the Reaper burst into sparks); the big mods' big machines on a walker's routine (XPiratez's
+ * tanks, bikes, turrets) say nothing and stay machines.
  * @param unit The unit.
  * @return True for flesh.
  */
@@ -2502,7 +2517,7 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 		if (Options::fpsObliterationGore)
 		{
 			const float pool[3] = { middle[0], middle[1], floor };
-			addGore(pool, blood.empty() ? _colors.blood[1] : blood[blood.size() / 2], (float)(GorePoolRadius * size + _particles.random(0.0f, 0.6f)));
+			addGore(pool, blood.empty() ? _colors.blood[1] : blood[blood.size() / 2], (float)(GorePoolRadius * size + _particles.random(0.0f, 0.6f)), 4);
 		}
 		// And a quick cloud of it where the body burst, puffing out and gone within a second, drawn as the blood's clouds under
 		// water are (see drawSeeThroughSmoke): the owner, "upon impact a quickly dissipating cloud in blood colour should also
@@ -3764,9 +3779,18 @@ void FirstPersonView::drawGroundShade(const double centre[3], double radius, int
 			if (rayDirection[2] > -1e-4) continue;
 			const double distanceAlongRay = (groundZ - _eye[2]) / rayDirection[2];
 			if (distanceAlongRay <= 0.0) continue;
-			// Where it meets the ground, from the disc's centre (offsetX, offsetY in voxels).
-			const double offsetX = _eye[0] + rayDirection[0] * distanceAlongRay - centre[0],
-				offsetY = _eye[1] + rayDirection[1] * distanceAlongRay - centre[1];
+			// Its depth along the view axis, in true proportions like the depth buffer's, for a step of the ray and where it
+			// meets the ground plane.
+			const double depthPerStep = rayDirection[0] * _forward[0] + rayDirection[1] * _forward[1] + rayDirection[2] * ZScale * _forward[2];
+			const double viewDepth = distanceAlongRay * depthPerStep; // true depth
+			// Where the pixel's ray ends, from the disc's centre (offsetX, offsetY in voxels): on the ground plane, or nearer,
+			// where something stands on it (a wall's foot, a step, a slope rising), at that. Not the plane behind it: a
+			// pool on the far side of a wall painted the foot of the wall's near face (a tester, GitHub issue #300: "Blood
+			// pools bleed THROUGH walls in a strange way"). A floor lies under the plane: as before.
+			const double sceneHere = sceneDepth[pixelY * width + pixelX];
+			const double shownAlong = sceneHere < viewDepth - GroundShadeInFront ? sceneHere / depthPerStep : distanceAlongRay;
+			const double offsetX = _eye[0] + rayDirection[0] * shownAlong - centre[0],
+				offsetY = _eye[1] + rayDirection[1] * shownAlong - centre[1];
 			// How close to the middle (0 at the edge .. 1): of the disc; of a stretched patch,
 			// across it (as wide as the disc at its start, FlareShadowWidening times at its end)
 			// and fading along it (the disc under the unit covers its start).
@@ -3785,12 +3809,9 @@ void FirstPersonView::drawGroundShade(const double centre[3], double radius, int
 				if (distanceFromCentre > radius) continue;
 				closeness = (float)(1.0 - distanceFromCentre / radius);
 			}
-			// Its depth along the view axis, in true proportions like the depth buffer's.
-			const double viewDepth = distanceAlongRay * (rayDirection[0] * _forward[0] + rayDirection[1] * _forward[1]
-				+ rayDirection[2] * ZScale * _forward[2]); // true depth
 			// (only on the floor right there: within GroundShadeHeight of the ground's height, see there)
 			const double slack = std::max(GroundShadeDepth, GroundShadeHeight * viewDepth / std::max(1.0, _eye[2] - groundZ));
-			if (std::abs(sceneDepth[pixelY * width + pixelX] - viewDepth) > slack) continue;
+			if (std::abs(sceneHere - viewDepth) > slack) continue;
 			// Darker towards the middle: more of the pixels get the shade (dithered), each
 			// darkened within its colour group.
 			if (closeness * density > dither(pixelX, pixelY) && pixelRow[pixelX])
@@ -5090,9 +5111,28 @@ void FirstPersonView::drawSeeThroughSmoke()
 	// Everything to draw: a puff of smoke, its anchor in the world (its frames' anchor pixel),
 	// the two frames it is between, how far, how opaque (and the most its light allows, see
 	// smokeOpacityAt), how big and how lit; and a cloud of blood's colour (see bloodSmoke), or 0 for smoke.
-	struct Puff { double depth; double world[3]; int anchorY; const Surface *from, *to; double blend; float opacity, cap; double scale; int shade; Uint8 blood; bool vivid; };
+	struct Puff { double depth; double world[3]; int anchorY; const Surface *from, *to; double blend; float opacity, cap; double scale; int shade; Uint8 blood; bool vivid; double floorCut, ceilingCut; };
 	std::vector<Puff> puffs;
-	auto addPuff = [&](const double world[3], int anchorY, int firstFrame, double frameTime, float opacity, float cap, double scale, int shade, Uint8 blood, bool vivid) {
+	// What of a puff's card stays on its level (a player, GitHub issue #300: "smoke in 2nd floor displays in 3rd floor
+	// (just noclip up there)"). The game's smoke frames reach up to some 30 of their rows over the floor they stand on, a
+	// fifth bigger here, a level being 24 voxels: the map draws the level above's floor over their tops, while in 3D they
+	// stood 10 voxels and more out of that floor, for anyone up there to see; and their few rows below the floor hung
+	// through the ceiling of the room below. Cut as a unit's picture is (see SpriteDraw::ceilingCut, floorCut): at the
+	// floor over the puff's tile where the map has one (a lift's pad too, which has no voxels), and under its own floor
+	// (in 3D only: 3DIso draws the frame's lower rows over its floor's edge, as the map does). In 3DIso the floor above cuts
+	// only where the map draws it: found, and on a level it shows (above the levels' cut the map draws the smoke whole).
+	const bool isoPicture = _iso || _isoTurned || _flight;
+	auto puffCuts = [&](const double world[3], int level, double &floorCut, double &ceilingCut) {
+		const int tileX = (int)std::floor(world[0] / Position::TileXY), tileY = (int)std::floor(world[1] / Position::TileXY);
+		const Tile *above = _save->getTile(Position(tileX, tileY, level + 1));
+		const double ceiling = (level + 1) * (double)Position::TileZ;
+		const bool covered = above && above->getMapData(O_FLOOR)
+			&& (!isoPicture || (_tileViews[_save->getTileIndex(above->getPosition())].discovered && isoLevelShown(ceiling + 1.0)));
+		ceilingCut = covered ? ceiling : NoCeilingCut;
+		const double underside[3] = { world[0], world[1], level * (double)Position::TileZ };
+		floorCut = isoPicture ? NoFloorCut : floorUnderside(underside);
+	};
+	auto addPuff = [&](const double world[3], int level, int anchorY, int firstFrame, double frameTime, float opacity, float cap, double scale, int shade, Uint8 blood, bool vivid) {
 		const int phase = ((int)std::floor(frameTime) % 4 + 4) % 4;
 		Puff puff;
 		puff.depth = (world[0] - _eye[0]) * _forward[0] + (world[1] - _eye[1]) * _forward[1] + (world[2] - _eye[2]) * ZScale * _forward[2];
@@ -5108,6 +5148,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 		puff.shade = shade;
 		puff.blood = blood;
 		puff.vivid = vivid;
+		puffCuts(world, level, puff.floorCut, puff.ceilingCut);
 		if (puff.from) puffs.push_back(puff);
 	};
 
@@ -5162,7 +5203,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 		const float opacity = most;
 		const int firstFrame = firstSmokeFrame(tile->getSmoke());
 		const double frameTime = seconds / FrameSeconds + tile->getAnimationOffset() + variation[2], scale = 1.14 + variation[3] * 0.12;
-		addPuff(world, 32, firstFrame, frameTime, opacity, cap, scale, _tileViews[tileIndex].light, 0, false);
+		addPuff(world, tilePosition.z, 32, firstFrame, frameTime, opacity, cap, scale, _tileViews[tileIndex].light, 0, false);
 	}
 	// The wisps: the thinnest smoke's frames, anchored at their middle, growing as they rise,
 	// fading in over their first quarter and away over their last half. And under water the clouds
@@ -5184,7 +5225,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 			const float in = splash ? BloodSplashIn : 0.1f, most = splash ? BloodSplashOpacity : BloodCloudOpacity;
 			const float thin = std::min(std::clamp(age / in, 0.0f, 1.0f), std::pow(1.0f - age, splash ? 1.2f : 1.5f));
 			const double scaleFrom = splash ? BloodSplashScaleFrom : BloodCloudScaleFrom, scaleTo = splash ? BloodSplashScaleTo : BloodCloudScaleTo;
-			addPuff(world, 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.0) + particle.size, most * thin, most,
+			addPuff(world, (int)std::floor(particle.pos[2] / Position::TileZ), 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.0) + particle.size, most * thin, most,
 				scaleFrom + (scaleTo - scaleFrom) * std::sqrt(age), shade, particle.color, splash);
 			continue;
 		}
@@ -5196,7 +5237,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 		{
 			continue;
 		}
-		addPuff(world, 20, firstSmokeFrame(1), seconds / (FrameSeconds * 1.5) + particle.size, cap * (0.45f / 0.85f) * fade * fade * (3.0f - 2.0f * fade),
+		addPuff(world, (int)std::floor(particle.pos[2] / Position::TileZ), 20, firstSmokeFrame(1), seconds / (FrameSeconds * 1.5) + particle.size, cap * (0.45f / 0.85f) * fade * fade * (3.0f - 2.0f * fade),
 			cap, 0.35 + 0.4 * age, shade, 0, false);
 	}
 	// Setting "Blood trails" under water: each place the wounded bled (see drawBlood) hangs as a faint cloud of their blood
@@ -5234,7 +5275,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 			static const std::vector<Uint8> none;
 			const std::vector<Uint8> &colors = unit ? bloodOf(unit->getArmor(), unit->getArmor()->getCorpseBattlescape()) : none;
 			const Uint8 color = colors.empty() ? _colors.blood[1] : colors[colors.size() / 2];
-			addPuff(world, 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.5) + variation[2] * 4.0, BloodTrailCloudOpacity * thick, BloodTrailCloudOpacity,
+			addPuff(world, tilePosition.z, 20, firstSmokeFrame(BloodCloudSmoke), seconds / (FrameSeconds * 2.5) + variation[2] * 4.0, BloodTrailCloudOpacity * thick, BloodTrailCloudOpacity,
 				BloodTrailCloudScale * (0.6 + 0.4 * thick), shade, color, false);
 		}
 	}
@@ -5255,7 +5296,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 			const int step = std::min(SmokeBlendSteps - 1, (int)(puff.blend * SmokeBlendSteps));
 			const SoftSmoke &soft = puff.blood ? bloodSmoke(softSmokeBlend(puff.from, puff.to, step, false), puff.blood, puff.vivid) : softSmokeBlend(puff.from, puff.to, step, original);
 			soft.findRuns();
-			_smokeDraws.push_back({ &soft, { puff.world[0], puff.world[1], puff.world[2] }, puff.anchorY, puff.opacity, puff.cap, puff.scale, puff.shade });
+			_smokeDraws.push_back({ &soft, { puff.world[0], puff.world[1], puff.world[2] }, puff.anchorY, puff.opacity, puff.cap, puff.scale, puff.shade, 0, 0, puff.floorCut, puff.ceilingCut });
 		}
 	} while (_smokeUpgrades != upgradesBefore);
 	// Only what can show, each puff in the rows it may reach (see cullSmokeDraws); then drawn on
@@ -5275,6 +5316,8 @@ void FirstPersonView::drawSeeThroughSmoke()
 			draw.shade = smoke.shade;
 			draw.scale = smoke.scale / UpscaleFactor;
 			draw.seeThrough = &seeThroughSprite;
+			draw.floorCut = smoke.floorCut; // (on its own level, see drawSeeThroughSmoke)
+			draw.ceilingCut = smoke.ceilingCut;
 			gpuRecordSprite(draw);
 		}
 		if (_gpuRecordOnly) return;
@@ -5406,6 +5449,8 @@ void FirstPersonView::drawSmokeBands()
 			draw.shade = smoke.shade;
 			draw.scale = smoke.scale / UpscaleFactor;
 			draw.seeThrough = &seeThroughSprite;
+			draw.floorCut = smoke.floorCut; // (on its own level, see drawSeeThroughSmoke)
+			draw.ceilingCut = smoke.ceilingCut;
 			drawSprite(draw, band * BandRows, (band + 1) * BandRows);
 		}
 	}

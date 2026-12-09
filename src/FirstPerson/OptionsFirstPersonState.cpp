@@ -938,7 +938,7 @@ void OptionsFirstPersonState::updateList()
 OptionInfo *OptionsFirstPersonState::getEntry(int row, bool *isKey)
 {
 	*isKey = !_searching && _owner == _btnControlsList;
-	if (row < 0 || row >= (int)_rowOptions.size() || _rowOptions[row] < 0)
+	if (row < 0 || row >= (int)_rowOptions.size() || _rowOptions[row] < 0 || _rowOptions[row] >= (int)shownOptions().size())
 	{
 		return nullptr;
 	}
@@ -1476,6 +1476,9 @@ void OptionsFirstPersonState::startSearch()
 	_edtSearch->setVisible(true);
 	_edtSearch->setText("");
 	_edtSearch->setFocus(true, false);
+	// (the list at once: a search started by Q has nothing typed yet, so no change of the line lists it, and the rows
+	// shown would still be the sub-tab's, read as the search's: a player, GitHub issue #300, crashed hovering them)
+	updateList();
 }
 
 /**

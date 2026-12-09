@@ -222,20 +222,28 @@ firstPerson:
   # replaces it, a later mod's too.
   # Final Mod Pack's Chaser: a dull brown-orange, as its autopsy shows (its corpse has none of it; a player, GitHub
   # issue #296).
+  # The original games' big creatures bleed, in the colours their corpses show (a tester, GitHub issue #300: "Reapers are
+  # bloodless? Killed reapers gibbed should be green blood to match corpse object"): the game makes every armour bigger
+  # than one tile immune to bleeding by its size, and the 3D view burst them into sparks as machines. X-COM's Reaper (and
+  # Final Mod Pack's) and Sectopod (a cyborg, the owner's ruling), Terror from the Deep's Hallucinoid; the Xarquid and the
+  # Triscene below. The big mods' own big units as their armour says (bleedImmune).
   # The original games' aliens, in the colours their corpses and autopsies give them (a player, GitHub issue #291: "the
   # vanilla UFO and TFTD blood things should be altered to fit corpses"): X-COM's Ethereals milk white, Mutons and the
   # Silacoid orange, the Celatid blue; Terror from the Deep's Gillmen, Aquatoids, Xarquids, Tentaculats and Triscenes
-  # orange, Lobstermen and Calcinites cyan, Tasoths a creamy pink, Deep Ones a swamp green. A mod that carries these
-  # armours (the Final Mod Pack's Mutons) bleeds the same, unless it names its own.
+  # orange, Lobstermen and Calcinites cyan, Tasoths a creamy pink, Deep Ones a swamp green, Bio-Drones yellow (GitHub issue
+  # #300: "TFTD biodrone should be yellow"; its corpse's own orange is the living drone's too, so the 3D view finds none and
+  # it bled the game's red). A mod that carries these armours bleeds the same, unless it names its own.
   blood:
     - { armors: [STR_CHASER_STANDARD_ARMOR], color: [200, 128, 48] }
+    - { armors: [REAPER_ARMOR, STR_REAPER_ARMOR, SECTOPOD_ARMOR, HALLUCINOID_ARMOR0], bleeds: true }
     - { armors: [ETHEREAL_ARMOR0, ETHEREAL_ARMOR1, ETHEREAL_ARMOR2], color: [236, 234, 222] }
     - { armors: [MUTON_ARMOR0, MUTON_ARMOR1, MUTON_ARMOR2, SILACOID_ARMOR], color: [232, 128, 24] }
     - { armors: [CELATID_ARMOR], color: [56, 112, 232] }
-    - { armors: [GILLMAN_ARMOR0, AQUATOID_ARMOR0, XARQUID_ARMOR0, TENTACULAT_ARMOR0, TRISCENE_ARMOR0], color: [232, 128, 24] }
+    - { armors: [GILLMAN_ARMOR0, AQUATOID_ARMOR0, XARQUID_ARMOR0, TENTACULAT_ARMOR0, TRISCENE_ARMOR0], color: [232, 128, 24], bleeds: true }
     - { armors: [LOBSTERMAN_ARMOR0, LOBSTERMAN_ARMOR1, LOBSTERMAN_ARMOR2, CALCINITE_ARMOR0], color: [24, 208, 216] }
     - { armors: [TASOTH_ARMOR0], color: [240, 172, 188] }
     - { armors: [DEEP_ONE_ARMOR0], color: [96, 124, 44] }
+    - { armors: [BIODRONE_ARMOR0], color: [224, 192, 24] }
   # Palms: a palm whose crown the map draws on three tiles of the level over its trunk, its middle over the trunk and its
   # fronds on the tiles south and east of it, records of one terrain data set: in 3D the crown is turned to all four sides
   # of the trunk (the fronds on the tiles north and west too, where those have no object) and each frond joined to it.
