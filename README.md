@@ -50,7 +50,7 @@ The fourth test build ahead of 1.18 on the [Releases page](https://github.com/b0
 
 ## 1.18-experimental-3 (a pre-release)
 
-The third test build ahead of 1.18 on the [Releases page](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.18-experimental-3); 1.17 stays the stable release. A more visceral *Obliteration*, blood that keeps its colour in every game, and 3DIso scrolling smoothly.
+The third test build ahead of 1.18 (its release is gone, replaced by 1.18-experimental-4; its [notes](docs/releases/v1.18-experimental-3.md) stay). A more visceral *Obliteration*, blood that keeps its colour in every game, and 3DIso scrolling smoothly.
 
 - **New in experimental-3:** a burst's quick, translucent cloud of its blood with the weapon's own hit, gore, a harder spray and *Blood on the lens*; the original games' aliens bleed their own colours (a `blood:` table for modders); one *Universal obliteration* setting; voxel Reptoids, Tasoths and the Chryssalid mother with their tails behind them, the gals' waists in one piece; palms full from every side; 3DIso scrolls smoothly and walks at the classic map's pace; the settings search ignores case, spaces and marks; the *FPS counter* by name.
 - **Fixed:** TFTD's blood black and white on dark floors; smoke, fire, lift glow and rain through floors and hulls; a dock running across the sea; big units through ceilings; the WINO billboard and the cinema marquee; a dying unit's reflection spinning; lost sounds in heavy bursts.
