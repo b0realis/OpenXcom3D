@@ -200,6 +200,7 @@ public:
 		Uint16 stillWater;       // a floor with still water on it (RuleFirstPerson::getStillWater: a pond, a swamp): the palette's colour groups, a bit each, whose pixels on its top are water and mirror; on a wall, a liquid screen's on its shown face (RuleFirstPerson::isLiquidScreen); 0 for none
 		Uint16 screen[24];        // a liquid screen's show on its shown face (see liquidScreenFace): [z], bit along the wall (y on a west wall, x on a north wall): the pixels its animation changes, colour group or not; all 0 on other models
 		bool screenWest;          // ... on a west wall's face, along y (else a north wall's, along x)
+		bool glassScreen;         // ... behind glass (RuleFirstPerson::isGlassScreen): the show mirrors flat as a window pane does, without the liquid's ripples
 		Uint8 liquidHeight;       // a floor the art draws as a box of liquid (XPiratez's sewer sludge, see liquidHeightOf): its surface's height in voxels; 0 for none
 		bool artFill;             // a floor or wall whose voxels leave out most of its art (a catwalk's grating, a fence: see sparseArt)
 		bool openingGlass;        // glass filled into an opening of the game's shape (lookOnly bits, see fillPaneOpenings): a round going through breaks it (see breakGlassAt)

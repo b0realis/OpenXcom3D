@@ -1666,6 +1666,7 @@ Uint32 FirstPersonGpu::State::modelId(const FirstPersonView::VoxelModel *model)
 	Uint32 *info = &modelInfo[(size_t)id * 4];
 	info[0] = (model->ghostly ? 1 : 0) | (model->solidGhost ? 2 : 0) | (model->lit ? 4 : 0) | (model->water ? 8 : 0) | (model->wayThrough ? 16 : 0) | (model->pulse ? 32 : 0)
 		| (Uint32)FirstPersonView::diagonalWallOf(*model) << 6 // (a diagonal wall's slant: a mirror on it is flat, see slantNormal)
+		| (model->glassScreen ? 256u : 0u) // (a screen behind glass, not liquid: see glassScreenMirror)
 		| (Uint32)model->stillWater << 16; // (the still water's colour groups: the high half)
 	info[1] = ghostId;
 	info[2] = model->glowMinZ | (Uint32)model->ceiling << 8 | (Uint32)model->min[2] << 16 | (Uint32)model->pulseKind << 24;

@@ -546,6 +546,14 @@ void settleOptions()
 		}
 		Options::fpsKeyDefaults = 4;
 	}
+	// U opens the UFOpedia in 3D as on the map (a player, GitHub issue #301: "U key in first person should open
+	// ufopedia, not zoom"; the owner's word): the zoom key, U by default until then, has none; the right button zooms.
+	// Once, for a profile from before: the zoom key still on the UFOpedia's key is taken off it.
+	if (Options::fpsKeyDefaults < 5)
+	{
+		if (Options::keyFpsZoom != SDLK_UNKNOWN && Options::keyFpsZoom == Options::keyGeoUfopedia) Options::keyFpsZoom = SDLK_UNKNOWN;
+		Options::fpsKeyDefaults = 5;
+	}
 	// (both on one key, by the player's hand: it is the switch's, in the 3D view too)
 	if (Options::keyBattleFirstPerson2 != SDLK_UNKNOWN && Options::keyBattleFirstPerson2 == Options::keyFpsModeAuto)
 	{
@@ -2078,8 +2086,9 @@ void createOptions(std::vector<OptionInfo> &options)
 	// with no way out"): out of a pit, up a ledge, over a fence (see FirstPersonMode::emergencyClimb). No key at first.
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsEmergencyClimb", &keyFpsEmergencyClimb, SDLK_COMMA, "STR_FPS_KEY_EMERGENCY_CLIMB", category)); // (none before GitHub issue #299)
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsNightVision", &keyFpsNightVision, SDLK_n, "STR_FPS_KEY_NIGHT_VISION", category));
-	// Zoom, held (U: free in the game and the add-on).
-	options.push_back(keyOption(OPTION_OTHER, "keyFpsZoom", &keyFpsZoom, SDLK_u, "STR_FPS_KEY_ZOOM", category));
+	// Zoom, held: no key until the player gives it one; the right button zooms in mouse look. (U had it until GitHub
+	// issue #301: U is the game's UFOpedia key on the map, and in 3D too now. On a profile from before: see settleOptions.)
+	options.push_back(keyOption(OPTION_OTHER, "keyFpsZoom", &keyFpsZoom, SDLK_UNKNOWN, "STR_FPS_KEY_ZOOM", category));
 	// The rangefinder on demand, held (setting "Rangefinder"; GitHub issue #139): no key until the
 	// player gives it one (every letter is taken by the game or the add-on).
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsRange", &keyFpsRange, SDLK_UNKNOWN, "STR_FPS_KEY_RANGE", category));

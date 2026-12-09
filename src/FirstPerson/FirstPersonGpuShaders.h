@@ -1295,6 +1295,23 @@ vec3 screenMirror(vec3 rayDirection, vec3 faceNormal, vec3 point, float span, ou
 }
 
 /**
+ * The way a glass screen mirrors a ray (the mod's table `glassScreens:`, with "Reflections"; a player, GitHub issue #301,
+ * of the UFOs' navigation screens: "reflective like glass, but NOT trippy"): off its flat face, as a window pane does,
+ * a little of the mirrored picture straight on and more looked along (GlassMirror, GlassMirrorMost); the show under the
+ * glass stands still.
+ */
+vec3 glassScreenMirror(vec3 rayDirection, vec3 faceNormal, out float share)
+{
+	vec3 ray = normalize(rayDirection);
+	vec3 mirrored = reflect(ray, faceNormal);
+	float outward = dot(mirrored, faceNormal);
+	if (outward < 0.03) mirrored += faceNormal * (0.03 - outward); // (never into the wall)
+	float glancing = 1.0 - clamp(-dot(ray, faceNormal), 0.0, 1.0);
+	share = min(GlassMirrorMost, GlassMirror + (1.0 - GlassMirror) * glancing * glancing);
+	return normalize(mirrored);
+}
+
+/**
  * A unit in a mirror (setting "Reflections": window glass, still water and metal mirror the units as well as the world):
  * the nearest unit a mirrored ray meets before what it met of the world. Each unit is an upright card through the middle
  * of where it stands, turned square to where the ray comes from across the map, with the unit's own drawing of the side
@@ -2203,6 +2220,7 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 	bool onSea = false;
 	bool onPond = false; // (on still water: a pixel of a pond's, a swamp's or a paddy's face, see VoxelModel::stillWater)
 	bool onScreen = false; // (... and of a liquid screen's, still water standing on end: see screenMirror)
+	bool glassScreen = false; // (... a glass screen's, whose show mirrors flat: see glassScreenMirror)
 	if (hit.part >= 0 && parts[hit.part] != 0u)
 	{
 		uint part = parts[hit.part];
@@ -2246,20 +2264,26 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 			// (still water: the floor's top where its own colour is one of the water's groups)
 			onPond = (((info.x >> 16) >> (baseColor >> 4)) & 1u) != 0u;
 		}
-		else if ((info.x >> 16) != 0u && uLiquidScreens != 0 && ((hit.part == 1 && faceIndex == 0) || (hit.part == 2 && faceIndex == 2)) && !hit.ghost)
+		else if ((info.x >> 16) != 0u && (uLiquidScreens != 0 || (info.x & 256u) != 0u) && ((hit.part == 1 && faceIndex == 0) || (hit.part == 2 && faceIndex == 2)) && !hit.ghost)
 		{
-			// (a liquid screen: a wall's shown face, the east of a west wall's, the south of a north wall's, where its own
-			// colour is one of the screen's groups; its back, in a plain wall's paint, never is)
+			// (a liquid or glass screen: a wall's shown face, the east of a west wall's, the south of a north wall's, where
+			// its own colour is one of the screen's groups; its back, in a plain wall's paint, never is. A glass screen
+			// mirrors with "Reflections" alone, as window glass does.)
 			onScreen = screenShows(model, info, baseColor, voxel);
 			onPond = onScreen;
+			glassScreen = (info.x & 256u) != 0u;
 		}
-		else if (uLiquidScreens != 0 && look.from == 4 && !hit.ghost && (texelFetch(uModelInfo, int(paintedDonor)).x >> 16) != 0u)
+		else if (look.from == 4 && !hit.ghost)
 		{
-			// (a wall's hidden face in a liquid screen's show across the room: it ripples and mirrors as the screen does, where
+			// (a wall's hidden face in a liquid or glass screen's show across the room: it mirrors as the screen does, where
 			// the show is; GitHub issue #272)
-			onScreen = screenShows(paintedDonor, texelFetch(uModelInfo, int(paintedDonor)), baseColor,
-				paintedDonorWest ? ivec3(0, paintedAlong, voxel.z) : ivec3(paintedAlong, 0, voxel.z));
-			onPond = onScreen;
+			uvec4 donorInfo = texelFetch(uModelInfo, int(paintedDonor));
+			if ((donorInfo.x >> 16) != 0u && (uLiquidScreens != 0 || (donorInfo.x & 256u) != 0u))
+			{
+				onScreen = screenShows(paintedDonor, donorInfo, baseColor, paintedDonorWest ? ivec3(0, paintedAlong, voxel.z) : ivec3(paintedAlong, 0, voxel.z));
+				onPond = onScreen;
+				glassScreen = (donorInfo.x & 256u) != 0u;
+			}
 		}
 #ifdef RELIEF
 		// The face's tilt: the slope of its drawing's brightness there, from the voxel's four neighbours along the face.
@@ -2647,7 +2671,8 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 			}
 			else
 #endif
-			if (onScreen) mirrored = screenMirror(rayDirection, normal, surfacePoint, hit.t, share);
+			if (onScreen && glassScreen) mirrored = glassScreenMirror(rayDirection, normal, share);
+			else if (onScreen) mirrored = screenMirror(rayDirection, normal, surfacePoint, hit.t, share);
 			else mirrored = seaMirror(rayDirection, surfacePoint.x, surfacePoint.y, hit.t, onPond ? PondSwell : 1.0, share);
 			vec3 seen = mirrorSeen(surfacePoint, mirrored, min(uMaxDistance, 640.0), pixelX, pixelY);
 #ifdef METAL
@@ -3976,11 +4001,11 @@ void main()
 				bool ownOverNight = ownColours != 0u && uOwnOverNight != 0;
 				if (ownOverNight && own == 0u && color != 0u) color = uint((uOwnOverNight - 1) * 16) | (color & 15u);
 				uint over = shadeColor(spriteColor, shade);
-				if (uSmokeNight != 0 && smokeCap > 0 && own == 0u && color != 0u)
+				if (uSmokeNight != 0 && smokeCap > 0 && own == 0u)
 				{
 					// (smoke through the goggles, see SmokeNightBrightest: its shade, no brighter than that, mixed with
-					// the shade of what is behind it, by the numbers, in the goggles' colours)
-					int smoke = clamp(int(over & 15u), SmokeNightBrightest, SmokeNightDarkest), behind = int(color & 15u);
+					// the shade of what is behind it, by the numbers, in the goggles' colours; 3DIso's black, colour 0, as the darkest)
+					int smoke = clamp(int(over & 15u), SmokeNightBrightest, SmokeNightDarkest), behind = color == 0u ? 15 : int(color & 15u);
 					color = uint((uSmokeNight - 1) * 16) | uint((behind * (SeeThroughLevels - mixLevel) + smoke * mixLevel + SeeThroughLevels / 2) / SeeThroughLevels);
 				}
 				else

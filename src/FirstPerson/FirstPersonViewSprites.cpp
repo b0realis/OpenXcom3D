@@ -403,12 +403,14 @@ void FirstPersonView::drawSprite(const SpriteDraw &draw, int bandTop, int bandBo
 			// the wash after (see washBands).
 			if (ownOverNight && !_ownColours[index] && *pixel) *pixel = nightGroup | (*pixel & 15);
 			const Uint8 over = shadeColor(color, shade);
-			if (_nightVision && smokeCap > 0 && !_ownColours[index] && *pixel)
+			if (_nightVision && smokeCap > 0 && !_ownColours[index])
 			{
 				// (Smoke through the goggles, see SmokeNightBrightest: they show a colour by its shade alone, so the smoke's
 				// shade, no brighter than that, is mixed with the shade of what is behind it, by the numbers: the mixing
-				// table gives the nearest colour of any group, whose shade says nothing of how bright it is.)
-				const int smoke = std::clamp((int)(over & 15), SmokeNightBrightest, SmokeNightDarkest), behind = *pixel & 15;
+				// table gives the nearest colour of any group, whose shade says nothing of how bright it is. Colour 0, 3DIso's
+				// black round the map, is behind as the darkest shade: by the table smoke over it glowed bright green, GitHub
+				// issue #301.)
+				const int smoke = std::clamp((int)(over & 15), SmokeNightBrightest, SmokeNightDarkest), behind = *pixel ? *pixel & 15 : 15;
 				*pixel = nightGroup | (Uint8)((behind * (SeeThroughLevels - mixLevel) + smoke * mixLevel + SeeThroughLevels / 2) / SeeThroughLevels);
 			}
 			else

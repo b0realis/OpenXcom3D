@@ -219,6 +219,7 @@ private:
 	struct StillWater { Uint16 groups = 0; std::set<int> records; }; // the palette's colour groups (a bit each) that are water on a data set's floors; its records, or all
 	std::map<std::string, StillWater> _stillWater;  // terrain data set -> its still water (a pond, a swamp, a paddy)
 	std::map<std::string, std::set<int>> _liquidScreens; // terrain data set -> its walls whose screens are still water standing on end (the alien entertainment panels)
+	std::map<std::string, std::set<int>> _glassScreens;  // terrain data set -> its walls whose screens are behind glass (the UFOs' navigation screens)
 	std::map<std::string, std::set<int>> _filler;   // terrain data set -> the palette colours its art fills where the map never shows it
 	std::vector<std::string> _combatMusic;       // tense tracks to try, first one the game has wins
 	std::set<std::string> _undergroundMissions;  // missions underground all the way up, whatever their map's edges show
@@ -371,18 +372,24 @@ public:
 		// at"): wall records whose screen, the pixels their animation changes, is still water standing on end: it
 		// ripples and mirrors the room (setting "Reflections"). Each `{ dataSet, records: [...] }`. A list replaces the
 		// earlier one.
-		if (const auto& screens = reader["liquidScreens"])
+		// Glass screens (a player, GitHub issue #301, of the UFOs' navigation screens made liquid: "that effect is VERY
+		// SPECIFICALLY the trippy lava lamp effect ... have them reflective like glass, but NOT trippy"): wall records
+		// whose screen, found as a liquid screen's is, is behind glass: it mirrors the room as a window pane does, flat,
+		// and the show stands still (setting "Reflections"). The same form; a list replaces the earlier one.
+		const auto readScreens = [](const YAML::YamlNodeReader &screens, std::map<std::string, std::set<int>> &into)
 		{
-			_liquidScreens.clear();
+			into.clear();
 			for (const auto& entry : screens.children())
 			{
 				std::string dataSet;
 				std::vector<int> records;
 				entry.tryRead("dataSet", dataSet);
 				entry.tryRead("records", records);
-				_liquidScreens[dataSet].insert(records.begin(), records.end());
+				into[dataSet].insert(records.begin(), records.end());
 			}
-		}
+		};
+		if (const auto& screens = reader["liquidScreens"]) readScreens(screens, _liquidScreens);
+		if (const auto& screens = reader["glassScreens"]) readScreens(screens, _glassScreens);
 
 		// Filler: terrain data sets whose art paints, where the map never shows it (covered by the tiles beside it), a
 		// colour of no meaning (XPiratez's craft noses: a pink); seen in 3D from that side, such a part showed the pink
@@ -782,6 +789,12 @@ public:
 	{
 		auto found = _liquidScreens.find(dataSet);
 		return found != _liquidScreens.end() && found->second.count(record) > 0;
+	}
+	/// Is a terrain record a wall whose screen is behind glass (`glassScreens:`)?
+	bool isGlassScreen(const std::string &dataSet, int record) const
+	{
+		auto found = _glassScreens.find(dataSet);
+		return found != _glassScreens.end() && found->second.count(record) > 0;
 	}
 	/// Is a terrain record's floor water (the sea round islands, ports and ships)?
 	bool isWater(const std::string &dataSet, int record) const

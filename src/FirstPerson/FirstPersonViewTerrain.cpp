@@ -260,6 +260,7 @@ void clearModel(FirstPersonView::VoxelModel &model)
 	model.stillWater = 0;
 	std::fill(model.screen, model.screen + 24, (Uint16)0);
 	model.screenWest = false;
+	model.glassScreen = false;
 	model.liquidHeight = 0;
 	model.artFill = false;
 	model.openingGlass = false;
@@ -5880,10 +5881,14 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 	// Liquid screens (the mod's table `liquidScreens:`, the alien entertainment panels; a player, GitHub issue #261:
 	// "could this trippy water effect apply to [them]?"): a wall whose screen is still water standing on end. The
 	// voxels of its shown face in the screen's colour groups (see screenGroups) ripple and mirror the room (setting
-	// "Liquid screens", with "Reflections": see the shaders' onScreen); kept as a floor's still water is.
+	// "Liquid screens", with "Reflections": see the shaders' onScreen); kept as a floor's still water is. A glass
+	// screen's show (`glassScreens:`, the UFOs' navigation screens; GitHub issue #301) is found the same way, and
+	// mirrors flat, as glass (with "Reflections" alone: see the shaders' glassScreenMirror).
+	const bool glassScreen = firstPerson.isGlassScreen(dataSet->getName(), record);
 	if (!model.empty && !cutout && (mapData->getObjectType() == O_WESTWALL || mapData->getObjectType() == O_NORTHWALL)
-		&& firstPerson.isLiquidScreen(dataSet->getName(), record))
+		&& (glassScreen || firstPerson.isLiquidScreen(dataSet->getName(), record)))
 	{
+		model.glassScreen = glassScreen;
 		model.stillWater = firstFrame ? firstFrame->stillWater : screenGroups(mapData);
 		if (model.stillWater) _anyGlass = true; // (a model that mirrors: the card's program with the reflections is wanted)
 		if (model.stillWater) liquidScreenFace(model, mapData, yOffset);

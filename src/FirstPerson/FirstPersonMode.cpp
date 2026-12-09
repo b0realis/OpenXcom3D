@@ -5305,6 +5305,9 @@ bool FirstPersonMode::handleIsoFreeCamera(Action *action)
 				_isoFreeDrag.lastY = _isoFreeDrag.startY;
 			}
 		}
+		// (the map's selector under the pointer, as the map's own move puts it: the map doesn't see this one, and the tile's
+		// box stayed where the drag began; a player, GitHub issue #301, "Mouse comes off cursor")
+		_state->_map->keepSelectorAt((int)_isoFreeDrag.lastX, (int)_isoFreeDrag.lastY);
 		if (turningDrag)
 		{
 			// (a third of a degree a pixel across; tilted between 10 and 80 degrees down)

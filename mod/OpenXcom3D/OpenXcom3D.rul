@@ -202,9 +202,14 @@ firstPerson:
     - { dataSet: UFOAA_INT, records: [25, 26, 34, 35] }
     - { dataSet: SGR_TRAIN, records: [51] }
     - { dataSet: SGR_TRAIN2, records: [51] }
+  # Glass screens: wall records whose screen, found as a liquid screen's is, is behind glass: it mirrors the room flat,
+  # as a window pane does (with "Reflections"), and the show stands still. `{ dataSet, records: [...] }`. A list
+  # replaces the earlier one.
   # The UFOs' green navigation screens, in the panels' frame (a player, GitHub issue #300: "Found case of NOT liquid
-  # screens"): X-COM's, and the same screens in Final Mod Pack's and The X-Com Files' sets (a scan of every wall shaped
-  # like the panels whose show, its blinking glyphs and the still green round them, is 150 pixels or more).
+  # screens"; and #301: "reflective like glass, but NOT trippy"): X-COM's, and the same screens in Final Mod Pack's and
+  # The X-Com Files' sets (a scan of every wall shaped like the panels whose show, its blinking glyphs and the still
+  # green round them, is 150 pixels or more).
+  glassScreens:
     - { dataSet: U_WALL02, records: [31, 32] }
     - { dataSet: U_WALL02GOLD, records: [31, 32] }
     - { dataSet: U_WALL02_STATION, records: [31, 32] }

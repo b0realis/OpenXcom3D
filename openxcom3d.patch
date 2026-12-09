@@ -1903,10 +1903,10 @@ index 000000000..0c1afb631
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..92adc0a07
+index 000000000..0b5b5e910
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,800 @@
+@@ -0,0 +1,805 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2111,9 +2111,14 @@ index 000000000..92adc0a07
 +    - { dataSet: UFOAA_INT, records: [25, 26, 34, 35] }
 +    - { dataSet: SGR_TRAIN, records: [51] }
 +    - { dataSet: SGR_TRAIN2, records: [51] }
++  # Glass screens: wall records whose screen, found as a liquid screen's is, is behind glass: it mirrors the room flat,
++  # as a window pane does (with "Reflections"), and the show stands still. `{ dataSet, records: [...] }`. A list
++  # replaces the earlier one.
 +  # The UFOs' green navigation screens, in the panels' frame (a player, GitHub issue #300: "Found case of NOT liquid
-+  # screens"): X-COM's, and the same screens in Final Mod Pack's and The X-Com Files' sets (a scan of every wall shaped
-+  # like the panels whose show, its blinking glyphs and the still green round them, is 150 pixels or more).
++  # screens"; and #301: "reflective like glass, but NOT trippy"): X-COM's, and the same screens in Final Mod Pack's and
++  # The X-Com Files' sets (a scan of every wall shaped like the panels whose show, its blinking glyphs and the still
++  # green round them, is 150 pixels or more).
++  glassScreens:
 +    - { dataSet: U_WALL02, records: [31, 32] }
 +    - { dataSet: U_WALL02GOLD, records: [31, 32] }
 +    - { dataSet: U_WALL02_STATION, records: [31, 32] }
@@ -20215,7 +20220,7 @@ index 1951ba749..45aa0e792 100644
  						{
  							iter = craftInv->erase(iter);
 diff --git a/src/Battlescape/BattlescapeState.cpp b/src/Battlescape/BattlescapeState.cpp
-index 7cd494130..63271c77f 100644
+index 7cd494130..080ef731e 100644
 --- a/src/Battlescape/BattlescapeState.cpp
 +++ b/src/Battlescape/BattlescapeState.cpp
 @@ -22,6 +22,7 @@
@@ -20326,7 +20331,21 @@ index 7cd494130..63271c77f 100644
  			{
  				_totalMouseMoveX = (int) (delta2.x * action->getXScale());
  				_totalMouseMoveY = (int) (delta2.y * action->getYScale());
-@@ -1140,6 +1166,7 @@ void BattlescapeState::mapIn(Action *)
+@@ -975,8 +1001,11 @@ void BattlescapeState::mapOver(Action *action)
+ 
+ 			int barWidth = _game->getScreen()->getCursorLeftBlackBand();
+ 			int barHeight = _game->getScreen()->getCursorTopBlackBand();
+-			int cursorX = _cursorPosition.x + Round(delta.x * action->getXScale());
+-			int cursorY = _cursorPosition.y + Round(delta.y * action->getYScale());
++			// (OpenXcom3D: the picture's move on the screen, the map's own but where 3DIso shows it zoomed or turned)
++			double moveX = delta.x, moveY = delta.y;
++			_map->getCamera()->screenMoveOf(moveX, moveY);
++			int cursorX = _cursorPosition.x + Round(moveX * action->getXScale());
++			int cursorY = _cursorPosition.y + Round(moveY * action->getYScale());
+ 			_cursorPosition.x = Clamp(cursorX, barWidth, _game->getScreen()->getWidth() - barWidth - (int)(Round(action->getXScale())));
+ 			_cursorPosition.y = Clamp(cursorY, barHeight, _game->getScreen()->getHeight() - barHeight - (int)(Round(action->getYScale())));
+ 
+@@ -1140,6 +1169,7 @@ void BattlescapeState::mapIn(Action *)
   */
  void BattlescapeState::btnUnitUpClick(Action *)
  {
@@ -20334,7 +20353,7 @@ index 7cd494130..63271c77f 100644
  	if (playableUnitSelected() && _save->getPathfinding()->validateUpDown(_save->getSelectedUnit(), _save->getSelectedUnit()->getPosition(), Pathfinding::DIR_UP))
  	{
  		_battleGame->cancelAllActions();
-@@ -1153,6 +1180,7 @@ void BattlescapeState::btnUnitUpClick(Action *)
+@@ -1153,6 +1183,7 @@ void BattlescapeState::btnUnitUpClick(Action *)
   */
  void BattlescapeState::btnUnitDownClick(Action *)
  {
@@ -20342,7 +20361,7 @@ index 7cd494130..63271c77f 100644
  	if (playableUnitSelected() && _save->getPathfinding()->validateUpDown(_save->getSelectedUnit(), _save->getSelectedUnit()->getPosition(), Pathfinding::DIR_DOWN))
  	{
  		_battleGame->cancelAllActions();
-@@ -1189,6 +1217,7 @@ void BattlescapeState::btnShowMapClick(Action *)
+@@ -1189,6 +1220,7 @@ void BattlescapeState::btnShowMapClick(Action *)
  	//MiniMapState
  	if (allowButtons())
  	{
@@ -20350,7 +20369,7 @@ index 7cd494130..63271c77f 100644
  		int maxShade = _map->reShadeMinimap(7); // 7 = vanilla
  		_game->pushState (new MiniMapState (_map->getCamera(), _save, maxShade));
  	}
-@@ -1545,6 +1574,11 @@ void BattlescapeState::btnLeftHandItemClick(Action *action)
+@@ -1545,6 +1577,11 @@ void BattlescapeState::btnLeftHandItemClick(Action *action)
  {
  	if (playableUnitSelected())
  	{
@@ -20362,7 +20381,7 @@ index 7cd494130..63271c77f 100644
  		// concession for touch devices:
  		// click on the item to cancel action, and don't pop up a menu to select a new one
  		// TODO: wrap this in an IFDEF ?
-@@ -1594,6 +1628,11 @@ void BattlescapeState::btnRightHandItemClick(Action *action)
+@@ -1594,6 +1631,11 @@ void BattlescapeState::btnRightHandItemClick(Action *action)
  {
  	if (playableUnitSelected())
  	{
@@ -20374,7 +20393,7 @@ index 7cd494130..63271c77f 100644
  		// concession for touch devices:
  		// click on the item to cancel action, and don't pop up a menu to select a new one
  		// TODO: wrap this in an IFDEF ?
-@@ -2111,6 +2150,7 @@ void BattlescapeState::drawHandsItems()
+@@ -2111,6 +2153,7 @@ void BattlescapeState::drawHandsItems()
  	}
  	drawItem(leftHandItem, _btnLeftHandItem, _numAmmoLeft, _numMedikitLeft, _numTwoHandedIndicatorLeft, left, left2);
  	drawItem(rightHandItem, _btnRightHandItem, _numAmmoRight, _numMedikitRight, _numTwoHandedIndicatorRight, right, right2);
@@ -20382,7 +20401,7 @@ index 7cd494130..63271c77f 100644
  }
  
  /**
-@@ -2282,7 +2322,13 @@ void BattlescapeState::updateSoldierInfo(bool checkFOV)
+@@ -2282,7 +2325,13 @@ void BattlescapeState::updateSoldierInfo(bool checkFOV)
  	{
  		_barMana->setMax(battleUnit->getBaseStats()->mana);
  		_barMana->setValue(battleUnit->getMana());
@@ -20396,7 +20415,7 @@ index 7cd494130..63271c77f 100644
  
  	toggleKneelButton(battleUnit);
  
-@@ -2547,6 +2593,25 @@ void BattlescapeState::animate()
+@@ -2547,6 +2596,25 @@ void BattlescapeState::animate()
  	}
  }
  
@@ -20422,7 +20441,7 @@ index 7cd494130..63271c77f 100644
  /**
   * Handles the battle game state.
   */
-@@ -2698,6 +2763,11 @@ inline void BattlescapeState::handle(Action *action)
+@@ -2698,13 +2766,20 @@ inline void BattlescapeState::handle(Action *action)
  {
  	if (!_firstInit)
  	{
@@ -20434,7 +20453,17 @@ index 7cd494130..63271c77f 100644
  		if (_game->getCursor()->getVisible() || ((action->getDetails()->type == SDL_MOUSEBUTTONDOWN || action->getDetails()->type == SDL_MOUSEBUTTONUP) && _game->isRightClick(action)))
  		{
  			State::handle(action);
-@@ -3510,6 +3580,7 @@ void BattlescapeState::popup(State *state)
+ 
+ 			if (Options::touchEnabled == false && _isMouseScrolling && !Options::battleDragScrollInvert)
+ 			{
+-				_map->setSelectorPosition((_cursorPosition.x - _game->getScreen()->getCursorLeftBlackBand()) / action->getXScale(), (_cursorPosition.y - _game->getScreen()->getCursorTopBlackBand()) / action->getYScale());
++				// (OpenXcom3D: kept there, as the mouse's place, for a refresh of the selector: 3DIso refreshes it every frame,
++				// which put it back under the pointer, set back to the screen's middle; GitHub issue #301)
++				_map->keepSelectorAt((_cursorPosition.x - _game->getScreen()->getCursorLeftBlackBand()) / action->getXScale(), (_cursorPosition.y - _game->getScreen()->getCursorTopBlackBand()) / action->getYScale());
+ 			}
+ 
+ 			if (Options::oxceThumbButtons && action->getDetails()->type == SDL_MOUSEBUTTONDOWN)
+@@ -3510,6 +3585,7 @@ void BattlescapeState::popup(State *state)
   */
  void BattlescapeState::finishBattle(bool abort, int inExitArea)
  {
@@ -20442,7 +20471,7 @@ index 7cd494130..63271c77f 100644
  	bool isPreview = _save->isPreview();
  
  	while (!_game->isState(this))
-@@ -4078,6 +4149,7 @@ void BattlescapeState::resize(int &dX, int &dY)
+@@ -4078,6 +4154,7 @@ void BattlescapeState::resize(int &dX, int &dY)
  	{
  		pos += dX;
  	}
@@ -20483,7 +20512,7 @@ index 746f3a4a5..0689e2e1b 100644
  	void mapOver(Action *action);
  	/// Handler for pressing the map.
 diff --git a/src/Battlescape/Camera.cpp b/src/Battlescape/Camera.cpp
-index 5a59f27fa..5f67dfcab 100644
+index 5a59f27fa..c9f74deb0 100644
 --- a/src/Battlescape/Camera.cpp
 +++ b/src/Battlescape/Camera.cpp
 @@ -22,6 +22,8 @@
@@ -20612,7 +20641,7 @@ index 5a59f27fa..5f67dfcab 100644
  }
  
  /**
-@@ -320,7 +329,85 @@ void Camera::scrollMouse()
+@@ -320,7 +329,107 @@ void Camera::scrollMouse()
   */
  void Camera::scrollKey()
  {
@@ -20683,6 +20712,28 @@ index 5a59f27fa..5f67dfcab 100644
 +}
 +
 +/**
++ * (OpenXcom3D) The move on the screen that moved the map by (x, y): through the inverse of the scroll transform, which is
++ * linear (3DIso's picture zoomed and turned: see setScrollTransform), measured on the screen's two axes. OXCE's drag
++ * scroll keeps its cursor on the grabbed point by the map's move; under the transform that is not the picture's move,
++ * and the cursor fell behind it, or went sideways on a turned picture (a player, GitHub issue #301: "Mouse comes off
++ * cursor when middle mouse click scrolling battlescape").
++ * @param x The map's move across, in its pixels; set to the screen's.
++ * @param y ... and down.
++ */
++void Camera::screenMoveOf(double &x, double &y) const
++{
++	if (!_scrollTransform) return;
++	double acrossX = 1.0, acrossY = 0.0, downX = 0.0, downY = 1.0;
++	_scrollTransform(acrossX, acrossY);
++	_scrollTransform(downX, downY);
++	const double determinant = acrossX * downY - downX * acrossY;
++	if (std::abs(determinant) < 1e-9) return;
++	const double screenX = (downY * x - downX * y) / determinant, screenY = (acrossX * y - acrossY * x) / determinant;
++	x = screenX;
++	y = screenY;
++}
++
++/**
 + * (OpenXcom3D) 3DIso shows the map, or not: its edge and key scrolling move by the time gone (see scrollTick), the scroll
 + * timers ticking each time round the game's loop (a timer ticks once a time at most); the map's own, at their interval.
 + * @param on Whether 3DIso shows the map.
@@ -20699,7 +20750,7 @@ index 5a59f27fa..5f67dfcab 100644
  }
  
  /**
-@@ -329,8 +416,17 @@ void Camera::scrollKey()
+@@ -329,8 +438,17 @@ void Camera::scrollKey()
   * @param y Y deviation.
   * @param redraw Redraw map or not.
   */
@@ -20718,7 +20769,7 @@ index 5a59f27fa..5f67dfcab 100644
  	_mapOffset.x += x;
  	_mapOffset.y += y;
  
-@@ -338,7 +434,7 @@ void Camera::scrollXY(int x, int y, bool redraw)
+@@ -338,7 +456,7 @@ void Camera::scrollXY(int x, int y, bool redraw)
  	{
  		int xx = 0;
  		int yy = 0;
@@ -20727,7 +20778,7 @@ index 5a59f27fa..5f67dfcab 100644
  		_center.x = xx;
  		_center.y = yy;
  
-@@ -352,6 +448,8 @@ void Camera::scrollXY(int x, int y, bool redraw)
+@@ -352,6 +470,8 @@ void Camera::scrollXY(int x, int y, bool redraw)
  		break;
  	}
  	while (true);
@@ -20736,7 +20787,7 @@ index 5a59f27fa..5f67dfcab 100644
  
  	_map->refreshSelectorPosition();
  	if (redraw) _map->invalidate();
-@@ -369,7 +467,7 @@ void Camera::jumpXY(int x, int y)
+@@ -369,7 +489,7 @@ void Camera::jumpXY(int x, int y)
  	_mapOffset.y += y;
  	int xx = 0;
  	int yy = 0;
@@ -20745,7 +20796,7 @@ index 5a59f27fa..5f67dfcab 100644
  	_center.x = xx;
  	_center.y = yy;
  }
-@@ -425,8 +523,8 @@ void Camera::centerOnPosition(Position mapPos, bool redraw)
+@@ -425,8 +545,8 @@ void Camera::centerOnPosition(Position mapPos, bool redraw)
  	_center.y = Clamp<int>(_center.y, -1, _mapsize_y);
  	convertMapToScreen(_center, &screenPos);
  
@@ -20756,7 +20807,7 @@ index 5a59f27fa..5f67dfcab 100644
  
  	_mapOffset.z = _center.z;
  	if (redraw) _map->draw();
-@@ -583,6 +681,10 @@ bool Camera::isOnScreen(Position mapPos, const bool unitWalking, const int unitS
+@@ -583,6 +703,10 @@ bool Camera::isOnScreen(Position mapPos, const bool unitWalking, const int unitS
  	}
  	screenPos.x += _mapOffset.x + posx;
  	screenPos.y += _mapOffset.y + posy;
@@ -20767,7 +20818,7 @@ index 5a59f27fa..5f67dfcab 100644
  	if (unitWalking)
  	{
  /* pretty hardcoded hack to handle overlapping by icons
-@@ -601,20 +703,21 @@ __________
+@@ -601,20 +725,21 @@ __________
  			sizey += _spriteWidth/2;
  		}
  		if ( screenPos.x < 0 - sizex
@@ -20796,7 +20847,7 @@ index 5a59f27fa..5f67dfcab 100644
  	}
  }
  
-@@ -638,4 +741,52 @@ void Camera::stopMouseScrolling()
+@@ -638,4 +763,52 @@ void Camera::stopMouseScrolling()
  	_scrollMouseTimer->stop();
  }
  
@@ -20850,7 +20901,7 @@ index 5a59f27fa..5f67dfcab 100644
 +
  }
 diff --git a/src/Battlescape/Camera.h b/src/Battlescape/Camera.h
-index 49ac00209..83bfb74c1 100644
+index 49ac00209..bdb3801f4 100644
 --- a/src/Battlescape/Camera.h
 +++ b/src/Battlescape/Camera.h
 @@ -18,6 +18,8 @@
@@ -20890,7 +20941,7 @@ index 49ac00209..83bfb74c1 100644
  public:
  	static const int SCROLL_BORDER = 5;
  	static const int SCROLL_DIAGONAL_EDGE = 60;
-@@ -68,7 +82,15 @@ public:
+@@ -68,7 +82,18 @@ public:
  	/// Scrolls the view for keyboard-scrolling.
  	void scrollKey();
  	/// Scrolls the view a certain amount.
@@ -20900,6 +20951,9 @@ index 49ac00209..83bfb74c1 100644
 +	/// (raw scrolls, its own, are left alone); none: as it is.
 +	void setScrollTransform(std::function<void(double&, double&)> transform) { _scrollTransform = std::move(transform); }
 +	bool hasScrollTransform() const { return (bool)_scrollTransform; }
++	/// OpenXcom3D: the move on the screen that moved the map by this much: the scroll transform's inverse (the picture's own
++	/// move when 3DIso shows the map zoomed or turned); without a transform, the same.
++	void screenMoveOf(double &x, double &y) const;
 +	/// OpenXcom3D: 3DIso shows the map (drawn slower than the map's own): the edge and key scrolling keep their speed, smoothly (see scrollTick).
 +	void setScrollCatchUp(bool on);
 +	/// OpenXcom3D: with 3DIso showing the map, the edge or key scrolling moved on to now (see scrollTick).
@@ -20907,7 +20961,7 @@ index 49ac00209..83bfb74c1 100644
  	/// Jumps the view (when projectile in motion).
  	void jumpXY(int x, int y);
  	/// Moves map layer up.
-@@ -97,6 +119,9 @@ public:
+@@ -97,6 +122,9 @@ public:
  	Position getMapOffset() const;
  	/// Sets the map x/y screen offset.
  	void setMapOffset(const Position& pos);
@@ -20917,7 +20971,7 @@ index 49ac00209..83bfb74c1 100644
  	/// Toggles showing all map layers.
  	int toggleShowAllLayers();
  	/// Checks if the camera is showing all map layers.
-@@ -113,6 +138,10 @@ public:
+@@ -113,6 +141,10 @@ public:
  	void stopKeyScrolling();
  	/// stop mouse scrolling.
  	void stopMouseScrolling();
@@ -22090,7 +22144,7 @@ index 3665cd199..c89873d98 100644
   * Resets obstacle markers.
   */
 diff --git a/src/Battlescape/Map.h b/src/Battlescape/Map.h
-index 0fdf2ca16..74603b212 100644
+index 0fdf2ca16..af10823c7 100644
 --- a/src/Battlescape/Map.h
 +++ b/src/Battlescape/Map.h
 @@ -24,6 +24,7 @@
@@ -22178,7 +22232,16 @@ index 0fdf2ca16..74603b212 100644
  	bool _followProjectile;
  	bool _projectileInFOV;
  	std::list<Explosion *> _explosions;
-@@ -155,10 +194,33 @@ public:
+@@ -142,6 +181,8 @@ public:
+ 	void animate(bool redraw);
+ 	/// Sets the battlescape selector position relative to mouse position.
+ 	void setSelectorPosition(int mx, int my);
++	/// OpenXcom3D: sets the selector to a point and keeps it as the mouse's place (see refreshSelectorPosition): OXCE's drag scroll's cursor.
++	void keepSelectorAt(int mx, int my) { _mouseX = mx; _mouseY = my; setSelectorPosition(mx, my); }
+ 	/// Gets the currently selected position.
+ 	void getSelectorPosition(Position *pos) const;
+ 	/// Calculates the offset of a soldier, when it is walking in the middle of 2 tiles.
+@@ -155,10 +196,33 @@ public:
  	void setProjectile(Projectile *projectile);
  	/// Gets projectile.
  	Projectile *getProjectile() const;
@@ -22212,7 +22275,7 @@ index 0fdf2ca16..74603b212 100644
  	/// Gets alt pressed flag.
  	bool isAltPressed() const { return _isAltPressed; }
  	/// Gets ctrl pressed flag.
-@@ -198,6 +260,11 @@ public:
+@@ -198,6 +262,11 @@ public:
  	int getIconWidth() const;
  	/// Convert a map position to a sound angle.
  	int getSoundAngle(const Position& pos) const;
@@ -22224,7 +22287,7 @@ index 0fdf2ca16..74603b212 100644
  	/// Reset the camera smoothing bool.
  	void resetCameraSmoothing();
  	/// Set whether the screen should "flash" or not.
-@@ -206,11 +273,56 @@ public:
+@@ -206,11 +275,56 @@ public:
  	bool getBlastFlash() const;
  	/// Modify shade for fading
  	int reShade(Tile *tile) const;
@@ -27135,10 +27198,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..8fc01c592
+index 000000000..654c36a61
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,2995 @@
+@@ -0,0 +1,3004 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -27686,6 +27749,14 @@ index 000000000..8fc01c592
 +			if (*move.key == move.was && (move.now == SDLK_UNKNOWN || !taken(move.now))) *move.key = move.now;
 +		}
 +		Options::fpsKeyDefaults = 4;
++	}
++	// U opens the UFOpedia in 3D as on the map (a player, GitHub issue #301: "U key in first person should open
++	// ufopedia, not zoom"; the owner's word): the zoom key, U by default until then, has none; the right button zooms.
++	// Once, for a profile from before: the zoom key still on the UFOpedia's key is taken off it.
++	if (Options::fpsKeyDefaults < 5)
++	{
++		if (Options::keyFpsZoom != SDLK_UNKNOWN && Options::keyFpsZoom == Options::keyGeoUfopedia) Options::keyFpsZoom = SDLK_UNKNOWN;
++		Options::fpsKeyDefaults = 5;
 +	}
 +	// (both on one key, by the player's hand: it is the switch's, in the 3D view too)
 +	if (Options::keyBattleFirstPerson2 != SDLK_UNKNOWN && Options::keyBattleFirstPerson2 == Options::keyFpsModeAuto)
@@ -29219,8 +29290,9 @@ index 000000000..8fc01c592
 +	// with no way out"): out of a pit, up a ledge, over a fence (see FirstPersonMode::emergencyClimb). No key at first.
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsEmergencyClimb", &keyFpsEmergencyClimb, SDLK_COMMA, "STR_FPS_KEY_EMERGENCY_CLIMB", category)); // (none before GitHub issue #299)
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsNightVision", &keyFpsNightVision, SDLK_n, "STR_FPS_KEY_NIGHT_VISION", category));
-+	// Zoom, held (U: free in the game and the add-on).
-+	options.push_back(keyOption(OPTION_OTHER, "keyFpsZoom", &keyFpsZoom, SDLK_u, "STR_FPS_KEY_ZOOM", category));
++	// Zoom, held: no key until the player gives it one; the right button zooms in mouse look. (U had it until GitHub
++	// issue #301: U is the game's UFOpedia key on the map, and in 3D too now. On a profile from before: see settleOptions.)
++	options.push_back(keyOption(OPTION_OTHER, "keyFpsZoom", &keyFpsZoom, SDLK_UNKNOWN, "STR_FPS_KEY_ZOOM", category));
 +	// The rangefinder on demand, held (setting "Rangefinder"; GitHub issue #139): no key until the
 +	// player gives it one (every letter is taken by the game or the add-on).
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsRange", &keyFpsRange, SDLK_UNKNOWN, "STR_FPS_KEY_RANGE", category));
@@ -32829,10 +32901,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..a7fe85136
+index 000000000..0aff1bead
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,5077 @@
+@@ -0,0 +1,5078 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -34501,6 +34573,7 @@ index 000000000..a7fe85136
 +	Uint32 *info = &modelInfo[(size_t)id * 4];
 +	info[0] = (model->ghostly ? 1 : 0) | (model->solidGhost ? 2 : 0) | (model->lit ? 4 : 0) | (model->water ? 8 : 0) | (model->wayThrough ? 16 : 0) | (model->pulse ? 32 : 0)
 +		| (Uint32)FirstPersonView::diagonalWallOf(*model) << 6 // (a diagonal wall's slant: a mirror on it is flat, see slantNormal)
++		| (model->glassScreen ? 256u : 0u) // (a screen behind glass, not liquid: see glassScreenMirror)
 +		| (Uint32)model->stillWater << 16; // (the still water's colour groups: the high half)
 +	info[1] = ghostId;
 +	info[2] = model->glowMinZ | (Uint32)model->ceiling << 8 | (Uint32)model->min[2] << 16 | (Uint32)model->pulseKind << 24;
@@ -38526,10 +38599,10 @@ index 000000000..0d6f35f83
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..725f75a8f
+index 000000000..37ce5ccfa
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4501 @@
+@@ -0,0 +1,4526 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -39827,6 +39900,23 @@ index 000000000..725f75a8f
 +}
 +
 +/**
++ * The way a glass screen mirrors a ray (the mod's table `glassScreens:`, with "Reflections"; a player, GitHub issue #301,
++ * of the UFOs' navigation screens: "reflective like glass, but NOT trippy"): off its flat face, as a window pane does,
++ * a little of the mirrored picture straight on and more looked along (GlassMirror, GlassMirrorMost); the show under the
++ * glass stands still.
++ */
++vec3 glassScreenMirror(vec3 rayDirection, vec3 faceNormal, out float share)
++{
++	vec3 ray = normalize(rayDirection);
++	vec3 mirrored = reflect(ray, faceNormal);
++	float outward = dot(mirrored, faceNormal);
++	if (outward < 0.03) mirrored += faceNormal * (0.03 - outward); // (never into the wall)
++	float glancing = 1.0 - clamp(-dot(ray, faceNormal), 0.0, 1.0);
++	share = min(GlassMirrorMost, GlassMirror + (1.0 - GlassMirror) * glancing * glancing);
++	return normalize(mirrored);
++}
++
++/**
 + * A unit in a mirror (setting "Reflections": window glass, still water and metal mirror the units as well as the world):
 + * the nearest unit a mirrored ray meets before what it met of the world. Each unit is an upright card through the middle
 + * of where it stands, turned square to where the ray comes from across the map, with the unit's own drawing of the side
@@ -40735,6 +40825,7 @@ index 000000000..725f75a8f
 +	bool onSea = false;
 +	bool onPond = false; // (on still water: a pixel of a pond's, a swamp's or a paddy's face, see VoxelModel::stillWater)
 +	bool onScreen = false; // (... and of a liquid screen's, still water standing on end: see screenMirror)
++	bool glassScreen = false; // (... a glass screen's, whose show mirrors flat: see glassScreenMirror)
 +	if (hit.part >= 0 && parts[hit.part] != 0u)
 +	{
 +		uint part = parts[hit.part];
@@ -40778,20 +40869,26 @@ index 000000000..725f75a8f
 +			// (still water: the floor's top where its own colour is one of the water's groups)
 +			onPond = (((info.x >> 16) >> (baseColor >> 4)) & 1u) != 0u;
 +		}
-+		else if ((info.x >> 16) != 0u && uLiquidScreens != 0 && ((hit.part == 1 && faceIndex == 0) || (hit.part == 2 && faceIndex == 2)) && !hit.ghost)
++		else if ((info.x >> 16) != 0u && (uLiquidScreens != 0 || (info.x & 256u) != 0u) && ((hit.part == 1 && faceIndex == 0) || (hit.part == 2 && faceIndex == 2)) && !hit.ghost)
 +		{
-+			// (a liquid screen: a wall's shown face, the east of a west wall's, the south of a north wall's, where its own
-+			// colour is one of the screen's groups; its back, in a plain wall's paint, never is)
++			// (a liquid or glass screen: a wall's shown face, the east of a west wall's, the south of a north wall's, where
++			// its own colour is one of the screen's groups; its back, in a plain wall's paint, never is. A glass screen
++			// mirrors with "Reflections" alone, as window glass does.)
 +			onScreen = screenShows(model, info, baseColor, voxel);
 +			onPond = onScreen;
++			glassScreen = (info.x & 256u) != 0u;
 +		}
-+		else if (uLiquidScreens != 0 && look.from == 4 && !hit.ghost && (texelFetch(uModelInfo, int(paintedDonor)).x >> 16) != 0u)
++		else if (look.from == 4 && !hit.ghost)
 +		{
-+			// (a wall's hidden face in a liquid screen's show across the room: it ripples and mirrors as the screen does, where
++			// (a wall's hidden face in a liquid or glass screen's show across the room: it mirrors as the screen does, where
 +			// the show is; GitHub issue #272)
-+			onScreen = screenShows(paintedDonor, texelFetch(uModelInfo, int(paintedDonor)), baseColor,
-+				paintedDonorWest ? ivec3(0, paintedAlong, voxel.z) : ivec3(paintedAlong, 0, voxel.z));
-+			onPond = onScreen;
++			uvec4 donorInfo = texelFetch(uModelInfo, int(paintedDonor));
++			if ((donorInfo.x >> 16) != 0u && (uLiquidScreens != 0 || (donorInfo.x & 256u) != 0u))
++			{
++				onScreen = screenShows(paintedDonor, donorInfo, baseColor, paintedDonorWest ? ivec3(0, paintedAlong, voxel.z) : ivec3(paintedAlong, 0, voxel.z));
++				onPond = onScreen;
++				glassScreen = (donorInfo.x & 256u) != 0u;
++			}
 +		}
 +#ifdef RELIEF
 +		// The face's tilt: the slope of its drawing's brightness there, from the voxel's four neighbours along the face.
@@ -41179,7 +41276,8 @@ index 000000000..725f75a8f
 +			}
 +			else
 +#endif
-+			if (onScreen) mirrored = screenMirror(rayDirection, normal, surfacePoint, hit.t, share);
++			if (onScreen && glassScreen) mirrored = glassScreenMirror(rayDirection, normal, share);
++			else if (onScreen) mirrored = screenMirror(rayDirection, normal, surfacePoint, hit.t, share);
 +			else mirrored = seaMirror(rayDirection, surfacePoint.x, surfacePoint.y, hit.t, onPond ? PondSwell : 1.0, share);
 +			vec3 seen = mirrorSeen(surfacePoint, mirrored, min(uMaxDistance, 640.0), pixelX, pixelY);
 +#ifdef METAL
@@ -42508,11 +42606,11 @@ index 000000000..725f75a8f
 +				bool ownOverNight = ownColours != 0u && uOwnOverNight != 0;
 +				if (ownOverNight && own == 0u && color != 0u) color = uint((uOwnOverNight - 1) * 16) | (color & 15u);
 +				uint over = shadeColor(spriteColor, shade);
-+				if (uSmokeNight != 0 && smokeCap > 0 && own == 0u && color != 0u)
++				if (uSmokeNight != 0 && smokeCap > 0 && own == 0u)
 +				{
 +					// (smoke through the goggles, see SmokeNightBrightest: its shade, no brighter than that, mixed with
-+					// the shade of what is behind it, by the numbers, in the goggles' colours)
-+					int smoke = clamp(int(over & 15u), SmokeNightBrightest, SmokeNightDarkest), behind = int(color & 15u);
++					// the shade of what is behind it, by the numbers, in the goggles' colours; 3DIso's black, colour 0, as the darkest)
++					int smoke = clamp(int(over & 15u), SmokeNightBrightest, SmokeNightDarkest), behind = color == 0u ? 15 : int(color & 15u);
 +					color = uint((uSmokeNight - 1) * 16) | uint((behind * (SeeThroughLevels - mixLevel) + smoke * mixLevel + SeeThroughLevels / 2) / SeeThroughLevels);
 +				}
 +				else
@@ -44728,10 +44826,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..fe0211388
+index 000000000..e2414d829
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5800 @@
+@@ -0,0 +1,5803 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -50039,6 +50137,9 @@ index 000000000..fe0211388
 +				_isoFreeDrag.lastY = _isoFreeDrag.startY;
 +			}
 +		}
++		// (the map's selector under the pointer, as the map's own move puts it: the map doesn't see this one, and the tile's
++		// box stayed where the drag began; a player, GitHub issue #301, "Mouse comes off cursor")
++		_state->_map->keepSelectorAt((int)_isoFreeDrag.lastX, (int)_isoFreeDrag.lastY);
 +		if (turningDrag)
 +		{
 +			// (a third of a degree a pixel across; tilted between 10 and 80 degrees down)
@@ -79598,10 +79699,10 @@ index 000000000..2246b3411
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..e028990a7
+index 000000000..91b1ec8b2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2650 @@
+@@ -0,0 +1,2651 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -79804,6 +79905,7 @@ index 000000000..e028990a7
 +		Uint16 stillWater;       // a floor with still water on it (RuleFirstPerson::getStillWater: a pond, a swamp): the palette's colour groups, a bit each, whose pixels on its top are water and mirror; on a wall, a liquid screen's on its shown face (RuleFirstPerson::isLiquidScreen); 0 for none
 +		Uint16 screen[24];        // a liquid screen's show on its shown face (see liquidScreenFace): [z], bit along the wall (y on a west wall, x on a north wall): the pixels its animation changes, colour group or not; all 0 on other models
 +		bool screenWest;          // ... on a west wall's face, along y (else a north wall's, along x)
++		bool glassScreen;         // ... behind glass (RuleFirstPerson::isGlassScreen): the show mirrors flat as a window pane does, without the liquid's ripples
 +		Uint8 liquidHeight;       // a floor the art draws as a box of liquid (XPiratez's sewer sludge, see liquidHeightOf): its surface's height in voxels; 0 for none
 +		bool artFill;             // a floor or wall whose voxels leave out most of its art (a catwalk's grating, a fence: see sparseArt)
 +		bool openingGlass;        // glass filled into an opening of the game's shape (lookOnly bits, see fillPaneOpenings): a round going through breaks it (see breakGlassAt)
@@ -95301,10 +95403,10 @@ index 000000000..8168082e2
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..2fd0ca89f
+index 000000000..edbe733bb
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,6658 @@
+@@ -0,0 +1,6660 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -95710,12 +95812,14 @@ index 000000000..2fd0ca89f
 +			// the wash after (see washBands).
 +			if (ownOverNight && !_ownColours[index] && *pixel) *pixel = nightGroup | (*pixel & 15);
 +			const Uint8 over = shadeColor(color, shade);
-+			if (_nightVision && smokeCap > 0 && !_ownColours[index] && *pixel)
++			if (_nightVision && smokeCap > 0 && !_ownColours[index])
 +			{
 +				// (Smoke through the goggles, see SmokeNightBrightest: they show a colour by its shade alone, so the smoke's
 +				// shade, no brighter than that, is mixed with the shade of what is behind it, by the numbers: the mixing
-+				// table gives the nearest colour of any group, whose shade says nothing of how bright it is.)
-+				const int smoke = std::clamp((int)(over & 15), SmokeNightBrightest, SmokeNightDarkest), behind = *pixel & 15;
++				// table gives the nearest colour of any group, whose shade says nothing of how bright it is. Colour 0, 3DIso's
++				// black round the map, is behind as the darkest shade: by the table smoke over it glowed bright green, GitHub
++				// issue #301.)
++				const int smoke = std::clamp((int)(over & 15), SmokeNightBrightest, SmokeNightDarkest), behind = *pixel ? *pixel & 15 : 15;
 +				*pixel = nightGroup | (Uint8)((behind * (SeeThroughLevels - mixLevel) + smoke * mixLevel + SeeThroughLevels / 2) / SeeThroughLevels);
 +			}
 +			else
@@ -102956,10 +103060,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..b4f26349e
+index 000000000..47f0110a4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,8716 @@
+@@ -0,0 +1,8721 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -103222,6 +103326,7 @@ index 000000000..b4f26349e
 +	model.stillWater = 0;
 +	std::fill(model.screen, model.screen + 24, (Uint16)0);
 +	model.screenWest = false;
++	model.glassScreen = false;
 +	model.liquidHeight = 0;
 +	model.artFill = false;
 +	model.openingGlass = false;
@@ -108842,10 +108947,14 @@ index 000000000..b4f26349e
 +	// Liquid screens (the mod's table `liquidScreens:`, the alien entertainment panels; a player, GitHub issue #261:
 +	// "could this trippy water effect apply to [them]?"): a wall whose screen is still water standing on end. The
 +	// voxels of its shown face in the screen's colour groups (see screenGroups) ripple and mirror the room (setting
-+	// "Liquid screens", with "Reflections": see the shaders' onScreen); kept as a floor's still water is.
++	// "Liquid screens", with "Reflections": see the shaders' onScreen); kept as a floor's still water is. A glass
++	// screen's show (`glassScreens:`, the UFOs' navigation screens; GitHub issue #301) is found the same way, and
++	// mirrors flat, as glass (with "Reflections" alone: see the shaders' glassScreenMirror).
++	const bool glassScreen = firstPerson.isGlassScreen(dataSet->getName(), record);
 +	if (!model.empty && !cutout && (mapData->getObjectType() == O_WESTWALL || mapData->getObjectType() == O_NORTHWALL)
-+		&& firstPerson.isLiquidScreen(dataSet->getName(), record))
++		&& (glassScreen || firstPerson.isLiquidScreen(dataSet->getName(), record)))
 +	{
++		model.glassScreen = glassScreen;
 +		model.stillWater = firstFrame ? firstFrame->stillWater : screenGroups(mapData);
 +		if (model.stillWater) _anyGlass = true; // (a model that mirrors: the card's program with the reflections is wanted)
 +		if (model.stillWater) liquidScreenFace(model, mapData, yOffset);
@@ -132322,10 +132431,10 @@ index 000000000..31873e0eb
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 000000000..063a5b943
+index 000000000..045a48367
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,822 @@
+@@ -0,0 +1,835 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -132547,6 +132656,7 @@ index 000000000..063a5b943
 +	struct StillWater { Uint16 groups = 0; std::set<int> records; }; // the palette's colour groups (a bit each) that are water on a data set's floors; its records, or all
 +	std::map<std::string, StillWater> _stillWater;  // terrain data set -> its still water (a pond, a swamp, a paddy)
 +	std::map<std::string, std::set<int>> _liquidScreens; // terrain data set -> its walls whose screens are still water standing on end (the alien entertainment panels)
++	std::map<std::string, std::set<int>> _glassScreens;  // terrain data set -> its walls whose screens are behind glass (the UFOs' navigation screens)
 +	std::map<std::string, std::set<int>> _filler;   // terrain data set -> the palette colours its art fills where the map never shows it
 +	std::vector<std::string> _combatMusic;       // tense tracks to try, first one the game has wins
 +	std::set<std::string> _undergroundMissions;  // missions underground all the way up, whatever their map's edges show
@@ -132699,18 +132809,24 @@ index 000000000..063a5b943
 +		// at"): wall records whose screen, the pixels their animation changes, is still water standing on end: it
 +		// ripples and mirrors the room (setting "Reflections"). Each `{ dataSet, records: [...] }`. A list replaces the
 +		// earlier one.
-+		if (const auto& screens = reader["liquidScreens"])
++		// Glass screens (a player, GitHub issue #301, of the UFOs' navigation screens made liquid: "that effect is VERY
++		// SPECIFICALLY the trippy lava lamp effect ... have them reflective like glass, but NOT trippy"): wall records
++		// whose screen, found as a liquid screen's is, is behind glass: it mirrors the room as a window pane does, flat,
++		// and the show stands still (setting "Reflections"). The same form; a list replaces the earlier one.
++		const auto readScreens = [](const YAML::YamlNodeReader &screens, std::map<std::string, std::set<int>> &into)
 +		{
-+			_liquidScreens.clear();
++			into.clear();
 +			for (const auto& entry : screens.children())
 +			{
 +				std::string dataSet;
 +				std::vector<int> records;
 +				entry.tryRead("dataSet", dataSet);
 +				entry.tryRead("records", records);
-+				_liquidScreens[dataSet].insert(records.begin(), records.end());
++				into[dataSet].insert(records.begin(), records.end());
 +			}
-+		}
++		};
++		if (const auto& screens = reader["liquidScreens"]) readScreens(screens, _liquidScreens);
++		if (const auto& screens = reader["glassScreens"]) readScreens(screens, _glassScreens);
 +
 +		// Filler: terrain data sets whose art paints, where the map never shows it (covered by the tiles beside it), a
 +		// colour of no meaning (XPiratez's craft noses: a pink); seen in 3D from that side, such a part showed the pink
@@ -133110,6 +133226,12 @@ index 000000000..063a5b943
 +	{
 +		auto found = _liquidScreens.find(dataSet);
 +		return found != _liquidScreens.end() && found->second.count(record) > 0;
++	}
++	/// Is a terrain record a wall whose screen is behind glass (`glassScreens:`)?
++	bool isGlassScreen(const std::string &dataSet, int record) const
++	{
++		auto found = _glassScreens.find(dataSet);
++		return found != _glassScreens.end() && found->second.count(record) > 0;
 +	}
 +	/// Is a terrain record's floor water (the sea round islands, ports and ships)?
 +	bool isWater(const std::string &dataSet, int record) const
