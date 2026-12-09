@@ -170,6 +170,14 @@ jobs:
           test -f "$HOME/Library/Application Support/OpenXcom3D/mods/OpenXcom3D/metadata.yml"
           test -f "$HOME/Library/Application Support/OpenXcom3D/options.cfg"
           echo "the starter set up the profile and said where the game data goes"
+          # Game data where plain OpenXcom keeps it (an empty stand-in): the starter finds it, links it
+          # into the profile and starts the game (which says its version and stops)
+          for part in GEODATA GEOGRAPH MAPS UFOGRAPH; do mkdir -p "$HOME/Library/Application Support/OpenXcom/UFO/$part"; done
+          out=$(OPENXCOM3D_NO_DIALOG=1 "$APP/Contents/MacOS/openxcom3d" -version 2>&1)
+          echo "$out"
+          echo "$out" | grep -q "using the UFO data in $HOME/Library/Application Support/OpenXcom/UFO"
+          test -L "$HOME/Library/Application Support/OpenXcom3D/UFO"
+          echo "the starter found the game data in plain OpenXcom's folder"
       - uses: actions/upload-artifact@v7
         with:
           name: macos-release

@@ -200,7 +200,7 @@ To get it: from the [latest release](https://github.com/b0realis/OpenXcom3D/rele
 
 **Nothing needs installing.** The app holds the game (OXCE 8.7.1 + OpenXcom3D), SDL 1.2 (sdl12-compat) and SDL2 in `Contents/Frameworks`, with SDL_image, SDL_mixer and SDL_gfx built in, OXCE's data and the mod; zlib is the system's.
 
-**The game data:** the first time, it looks for the games in a `UFO` or `TFTD` folder next to the app or in your home folder, in your Steam libraries, and in apps named after them in Applications (GOG's keep the DOS game inside), and links what it finds into its profile, changing nothing there. Otherwise copy the game's folder to `~/Library/Application Support/OpenXcom3D/UFO` (or `TFTD`); the app says so in a window if it finds none. Your saves, the options and the log (`openxcom.log`) are in `~/Library/Application Support/OpenXcom3D`.
+**The game data:** the first time, it looks for the games in a `UFO` or `TFTD` folder next to the app or in your home folder, in plain OpenXcom's folder (`~/Library/Application Support/OpenXcom`, or `data` in it), in your Steam libraries, and in apps named after them in Applications (GOG's keep the DOS game inside), and links what it finds into its profile, changing nothing there. Otherwise copy the game's folder to `~/Library/Application Support/OpenXcom3D/UFO` (or `TFTD`); the app says so in a window if it finds none. Your saves, the options and the log (`openxcom.log`) are in `~/Library/Application Support/OpenXcom3D`.
 
 ### Option B: build from source
 

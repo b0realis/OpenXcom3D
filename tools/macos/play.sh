@@ -3,7 +3,8 @@
 # make_release_macos.sh puts it there). The profile (saves, options, the log) is in
 # ~/Library/Application Support/OpenXcom3D: it gets the mod that goes with this game every time,
 # and the starting options the first time. The first time, it also links the original games'
-# data into the profile: a UFO or TFTD folder there, next to the app or in the home folder, or
+# data into the profile: a UFO or TFTD folder there, next to the app, in the home folder or in
+# plain OpenXcom's own folder (~/Library/Application Support/OpenXcom, or its data folder), or
 # X-COM: UFO Defense and Terror From The Deep from a Steam library or a GOG app.
 # --game selects one of ufo, tftd, xcom-files or xpiratez (the package's .command scripts).
 # Extra arguments are passed on, e.g.  .../openxcom3d -load mysave.sav
@@ -63,15 +64,18 @@ data_inside() {
 	done
 }
 
-# Links one game's data into the profile unless it's there: the game's name (UFO or TFTD), its
-# folder in a Steam library, and a word in the name of its macOS app (GOG's, say). A link left
-# pointing nowhere (the data moved) is replaced.
+# Links one game's data into the profile unless it's there (the profile's own UFO or TFTD folder
+# comes first, as always): the game's name (UFO or TFTD), its folder in a Steam library, and a
+# word in the name of its macOS app (GOG's, say). A link left pointing nowhere (the data moved) is
+# replaced. Plain OpenXcom keeps the games in ~/Library/Application Support/OpenXcom (its data
+# folder, or data/ in it in older versions): a player of it finds them there.
 link_game() {
 	is_game "$PROFILE/$1" && return
 	[ -L "$PROFILE/$1" ] && rm "$PROFILE/$1"
 	[ -e "$PROFILE/$1" ] && return
 	{
 		echo "$NEXT_TO/$1"; echo "$HOME/$1"
+		echo "$HOME/Library/Application Support/OpenXcom/$1"; echo "$HOME/Library/Application Support/OpenXcom/data/$1"
 		steam_libraries | while read -r library; do
 			echo "$library/steamapps/common/$2"
 			data_inside "$library/steamapps/common/$(dirname "$2")"
