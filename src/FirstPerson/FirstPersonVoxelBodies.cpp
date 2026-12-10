@@ -295,6 +295,9 @@ constexpr int ProfilesTrait = 134217728;
 /// The unit table's "waist: slim" (Routine::traits, see slimWaist): a waist as drawn, no thinner across or deep than
 /// WaistLeast of the narrower of the hips and the chest.
 constexpr int SlimWaistTrait = 268435456;
+/// The unit table's "shape: relief" said of a unit (Routine::traits, see reliefModel): an upright walker drawn on one frame so named
+/// walks on legs as one carved does.
+constexpr int NamedReliefTrait = 1073741824;
 const float WaistLeast = 0.75f;
 /// A tail drawn with the legs of a body the unit table names "sculpt: profiles" begins so far behind the hindmost of its
 /// torso's side drawings (voxels): the hips' back stays the legs' (see profileTail).
@@ -4981,7 +4984,7 @@ constexpr float ReliefHalfMost = 4.5f * VOXELSCALE, ReliefRound = 0.7f;
 /// has on both sides of its middle: X-Com Files' Abomination, a cluster of bubbles off to one side, was left "flat
 /// looking puddles", a player, GitHub issue #203.)
 static std::unique_ptr<VoxelUnitModel> reliefModel(const PartFrames &part, const std::vector<std::vector<Uint8>> &deaths, const std::vector<Uint8> &corpse,
-	const HeldItem &lying, const SDL_Color *palette)
+	const HeldItem &lying, const SDL_Color *palette, const Routine &routine, const WalkFrames &walks)
 {
 	const std::vector<Uint8> picture = withoutOutline(part.frame[Front], FrameSize, FrameSize, palette);
 	const std::vector<int> depth = insideDepth(picture, FrameSize, FrameSize, (int)std::ceil(ReliefHalfMost / ReliefRound) + 1);
@@ -5029,11 +5032,25 @@ static std::unique_ptr<VoxelUnitModel> reliefModel(const PartFrames &part, const
 	model->right = std::move(shape.right);
 	model->ahead = std::move(shape.ahead);
 	model->up = std::move(shape.up);
-	for (int phase = 0; phase < 8; ++phase)
+	// (Named so, an upright walker, the 40k mod's Tyranid: its legs, as a carved one-frame walker's, below WholeHip of its
+	// height and off its middle, swung as its walk frames have them (see makeWalk); made from its front drawing it stood
+	// still as it walked. One the mod makes so by itself, drawn the same from every side, stands as it is.)
+	if ((routine.traits & NamedReliefTrait) && routine.humanoid)
 	{
-		model->walkRight[phase] = model->right;
-		model->walkAhead[phase] = model->ahead;
-		model->walkUp[phase] = model->up;
+		float top = 0.0f, side = 0.0f;
+		for (size_t k = 0; k < count; ++k) top = std::max(top, model->up[k]);
+		for (size_t k = 0; k < count; ++k) if (model->up[k] < top * WholeHip) side = std::max(side, std::abs(model->right[k]));
+		for (size_t k = 0; k < count; ++k) if (model->up[k] < top * WholeHip && std::abs(model->right[k]) > side * WholeMiddle) model->part[k] = VoxelUnitModel::Legs;
+		makeWalk(*model, routine, false, false, walks, false);
+	}
+	else
+	{
+		for (int phase = 0; phase < 8; ++phase)
+		{
+			model->walkRight[phase] = model->right;
+			model->walkAhead[phase] = model->ahead;
+			model->walkUp[phase] = model->up;
+		}
 	}
 	makeFalls(*model, deaths, corpse, lying, palette, false, false);
 	return model;
@@ -6096,7 +6113,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 {
 	if (!parts[0].any) return nullptr;
 	useGrid(routine.big ? 2 : 1);
-	if (routine.relief && routine.whole && !routine.big) return reliefModel(parts[0], deaths, corpse, lying, palette);
+	if (routine.relief && routine.whole && !routine.big) return reliefModel(parts[0], deaths, corpse, lying, palette, routine, walks);
 	// (A tank the unit table names "shape: tank", hull, turret and gun drawn in one picture a side: two boxes fitted to
 	// its drawings, see boxTank. Drawn by a walker's routine, it walks on no legs.)
 	const bool boxed = routine.big && routine.whole && (routine.traits & 524288) != 0;

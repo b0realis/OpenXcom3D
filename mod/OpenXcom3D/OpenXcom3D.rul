@@ -805,7 +805,8 @@ firstPerson:
     # four arms and two legs as that drawing has them. Carved by its eight drawings, turned and foreshortened from the sides,
     # it was a lump of discs (a player, GitHub issue #305: "Areas cut out of legs because the gap in sprite, huge disk like
     # mouth because of the upper claws side profile, disk like stomach because of side profile"; the owner: "simplify
-    # Tyranid - build as humanoid and only from frontal and add four arms as in the frontal sprite")
+    # Tyranid - build as humanoid and only from frontal and add four arms as in the frontal sprite"). It walks on legs as a
+    # carved one-frame walker does (see reliefModel)
     - names: [GENE4.PCK]
       shape: relief
 

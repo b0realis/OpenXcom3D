@@ -1915,10 +1915,10 @@ index 000000000..00de0b6c7
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..ae742a74a
+index 000000000..b57dd3230
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,828 @@
+@@ -0,0 +1,829 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2726,7 +2726,8 @@ index 000000000..ae742a74a
 +    # four arms and two legs as that drawing has them. Carved by its eight drawings, turned and foreshortened from the sides,
 +    # it was a lump of discs (a player, GitHub issue #305: "Areas cut out of legs because the gap in sprite, huge disk like
 +    # mouth because of the upper claws side profile, disk like stomach because of side profile"; the owner: "simplify
-+    # Tyranid - build as humanoid and only from frontal and add four arms as in the frontal sprite")
++    # Tyranid - build as humanoid and only from frontal and add four arms as in the frontal sprite"). It walks on legs as a
++    # carved one-frame walker does (see reliefModel)
 +    - names: [GENE4.PCK]
 +      shape: relief
 +
@@ -114853,10 +114854,10 @@ index 000000000..f8f230f0c
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelBodies.cpp b/src/FirstPerson/FirstPersonVoxelBodies.cpp
 new file mode 100644
-index 000000000..7074247c2
+index 000000000..58b7dbbf3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelBodies.cpp
-@@ -0,0 +1,7601 @@
+@@ -0,0 +1,7618 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -115154,6 +115155,9 @@ index 000000000..7074247c2
 +/// The unit table's "waist: slim" (Routine::traits, see slimWaist): a waist as drawn, no thinner across or deep than
 +/// WaistLeast of the narrower of the hips and the chest.
 +constexpr int SlimWaistTrait = 268435456;
++/// The unit table's "shape: relief" said of a unit (Routine::traits, see reliefModel): an upright walker drawn on one frame so named
++/// walks on legs as one carved does.
++constexpr int NamedReliefTrait = 1073741824;
 +const float WaistLeast = 0.75f;
 +/// A tail drawn with the legs of a body the unit table names "sculpt: profiles" begins so far behind the hindmost of its
 +/// torso's side drawings (voxels): the hips' back stays the legs' (see profileTail).
@@ -119840,7 +119844,7 @@ index 000000000..7074247c2
 +/// has on both sides of its middle: X-Com Files' Abomination, a cluster of bubbles off to one side, was left "flat
 +/// looking puddles", a player, GitHub issue #203.)
 +static std::unique_ptr<VoxelUnitModel> reliefModel(const PartFrames &part, const std::vector<std::vector<Uint8>> &deaths, const std::vector<Uint8> &corpse,
-+	const HeldItem &lying, const SDL_Color *palette)
++	const HeldItem &lying, const SDL_Color *palette, const Routine &routine, const WalkFrames &walks)
 +{
 +	const std::vector<Uint8> picture = withoutOutline(part.frame[Front], FrameSize, FrameSize, palette);
 +	const std::vector<int> depth = insideDepth(picture, FrameSize, FrameSize, (int)std::ceil(ReliefHalfMost / ReliefRound) + 1);
@@ -119888,11 +119892,25 @@ index 000000000..7074247c2
 +	model->right = std::move(shape.right);
 +	model->ahead = std::move(shape.ahead);
 +	model->up = std::move(shape.up);
-+	for (int phase = 0; phase < 8; ++phase)
++	// (Named so, an upright walker, the 40k mod's Tyranid: its legs, as a carved one-frame walker's, below WholeHip of its
++	// height and off its middle, swung as its walk frames have them (see makeWalk); made from its front drawing it stood
++	// still as it walked. One the mod makes so by itself, drawn the same from every side, stands as it is.)
++	if ((routine.traits & NamedReliefTrait) && routine.humanoid)
 +	{
-+		model->walkRight[phase] = model->right;
-+		model->walkAhead[phase] = model->ahead;
-+		model->walkUp[phase] = model->up;
++		float top = 0.0f, side = 0.0f;
++		for (size_t k = 0; k < count; ++k) top = std::max(top, model->up[k]);
++		for (size_t k = 0; k < count; ++k) if (model->up[k] < top * WholeHip) side = std::max(side, std::abs(model->right[k]));
++		for (size_t k = 0; k < count; ++k) if (model->up[k] < top * WholeHip && std::abs(model->right[k]) > side * WholeMiddle) model->part[k] = VoxelUnitModel::Legs;
++		makeWalk(*model, routine, false, false, walks, false);
++	}
++	else
++	{
++		for (int phase = 0; phase < 8; ++phase)
++		{
++			model->walkRight[phase] = model->right;
++			model->walkAhead[phase] = model->ahead;
++			model->walkUp[phase] = model->up;
++		}
 +	}
 +	makeFalls(*model, deaths, corpse, lying, palette, false, false);
 +	return model;
@@ -120955,7 +120973,7 @@ index 000000000..7074247c2
 +{
 +	if (!parts[0].any) return nullptr;
 +	useGrid(routine.big ? 2 : 1);
-+	if (routine.relief && routine.whole && !routine.big) return reliefModel(parts[0], deaths, corpse, lying, palette);
++	if (routine.relief && routine.whole && !routine.big) return reliefModel(parts[0], deaths, corpse, lying, palette, routine, walks);
 +	// (A tank the unit table names "shape: tank", hull, turret and gun drawn in one picture a side: two boxes fitted to
 +	// its drawings, see boxTank. Drawn by a walker's routine, it walks on no legs.)
 +	const bool boxed = routine.big && routine.whole && (routine.traits & 524288) != 0;
@@ -123288,10 +123306,10 @@ index 000000000..2b8e58cc7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.cpp b/src/FirstPerson/FirstPersonVoxelUnits.cpp
 new file mode 100644
-index 000000000..b9f925a3e
+index 000000000..b931310da
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.cpp
-@@ -0,0 +1,1701 @@
+@@ -0,0 +1,1702 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -124297,6 +124315,7 @@ index 000000000..b9f925a3e
 +		job->standard = look.standard == 1;
 +		job->sides = look.frontal == 2;
 +		job->traits = (look.roundTrunk == 1 ? 1 : 0) | (look.faceHead == 1 ? 2 : 0) | (look.tail == 1 ? 4 : 0) | (look.hullPaint == 1 ? 8 : 0) | (look.legs > 0 ? (look.legs / 2) << 4 : 0);
++		if (relief && look.relief == 1) job->traits |= 1073741824; // (named so: an upright walker walks, see reliefModel)
 +		// (and a turret's barrels by the unit table, one more than the count: 0 nothing said; a tank's turret's turn
 +		// from its hull: see VoxelBodies::makeModel)
 +		job->traits |= (look.barrels >= 0 ? (std::min(look.barrels, 4) + 1) << 8 : 0) | (std::get<7>(key) & 7) << 11;

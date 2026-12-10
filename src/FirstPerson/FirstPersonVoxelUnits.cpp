@@ -1003,6 +1003,7 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		job->standard = look.standard == 1;
 		job->sides = look.frontal == 2;
 		job->traits = (look.roundTrunk == 1 ? 1 : 0) | (look.faceHead == 1 ? 2 : 0) | (look.tail == 1 ? 4 : 0) | (look.hullPaint == 1 ? 8 : 0) | (look.legs > 0 ? (look.legs / 2) << 4 : 0);
+		if (relief && look.relief == 1) job->traits |= 1073741824; // (named so: an upright walker walks, see reliefModel)
 		// (and a turret's barrels by the unit table, one more than the count: 0 nothing said; a tank's turret's turn
 		// from its hull: see VoxelBodies::makeModel)
 		job->traits |= (look.barrels >= 0 ? (std::min(look.barrels, 4) + 1) << 8 : 0) | (std::get<7>(key) & 7) << 11;
