@@ -461,19 +461,26 @@ public:
 		// `races: [...]` names it for the units of those races whose armour no entry names (a tester, GitHub issue #300: "Blood
 		// color should transfer to mods for races with same name : IE, FMP muton still bleeds purple, despite being named
 		// muton too").
+		// (a blood as an entry gives it: its colour, [r, g, b], and whether it bleeds; either may be left out)
+		const auto readBlood = [](const YAML::YamlNodeReader &entry) {
+			Blood blood;
+			std::string bleeds;
+			entry.tryRead("color", blood.color);
+			entry.tryRead("bleeds", bleeds);
+			if (blood.color.size() != 3) blood.color.clear();
+			blood.bleeds = bleeds == "true" || bleeds == "yes" ? 1 : bleeds == "false" || bleeds == "no" ? 0 : -1;
+			return blood;
+		};
+		// (The table `blood:` of before: armours and races with their blood. Ours is in the unit table now, each unit's blood with
+		// the rest of what is said of it, see `units:`; read still for a mod that names its own this way.)
 		if (const auto& bloods = reader["blood"])
 		{
 			for (const auto& entry : bloods.children())
 			{
 				std::vector<std::string> armors, races;
-				Blood blood;
-				std::string bleeds;
 				entry.tryRead("armors", armors);
 				entry.tryRead("races", races);
-				entry.tryRead("color", blood.color);
-				entry.tryRead("bleeds", bleeds);
-				if (blood.color.size() != 3) blood.color.clear();
-				blood.bleeds = bleeds == "true" || bleeds == "yes" ? 1 : bleeds == "false" || bleeds == "no" ? 0 : -1;
+				const Blood blood = readBlood(entry);
 				for (const std::string &armor : armors) _blood[armor] = blood;
 				for (const std::string &race : races) _bloodByRace[race] = blood;
 			}
@@ -594,6 +601,17 @@ public:
 				if (entry.tryRead("flat", flat)) look.flatTop = std::clamp(flat, 10, 100);
 				if (entry.tryRead("flatUnder", flatUnder)) look.flatUnder = std::clamp(flatUnder, 10, 100);
 				if (!names.empty()) _unitLooks.push_back({ names, look });
+				// (its blood, the unit table being the master table of what is said of a unit: its body, its corpse, its blood;
+				// the names taken whole, as armour types and races, as the table `blood:` had them, not as words)
+				if (const auto& blood = entry["blood"])
+				{
+					const Blood given = readBlood(blood);
+					for (const std::string &name : names)
+					{
+						_blood[name] = given;
+						_bloodByRace[name] = given;
+					}
+				}
 			}
 		}
 

@@ -662,8 +662,12 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 	// Celatid or a Silacoid, which stay carved as they were; of X-Com Files' Abomination, bubbles off to one side,
 	// "flat looking puddles" (a player, GitHub issue #203). Lopsided: under ReliefAlike of the drawing's pixels have
 	// their mirror pixel drawn too. The unit table's shape says otherwise for the units it names (relief, upright).
-	bool relief = false;
-	if (routine->whole && !routine->big && look.relief != 0)
+	// (Named so, "shape: relief", a unit drawn otherwise from each side is its front drawing given volume too: the 40k mod's
+	// Tyranid, drawn with four arms and two legs from the front and turned and foreshortened from the others, was carved
+	// by all eight into a lump of discs; the owner: "build as humanoid and only from frontal and add four arms as in the
+	// frontal sprite", GitHub issue #305.)
+	bool relief = routine->whole && !routine->big && look.relief == 1;
+	if (!relief && routine->whole && !routine->big && look.relief != 0)
 	{
 		bool allRound = true;
 		for (int d = 1; d < 8 && allRound; ++d) allRound = parts[0].frame[d] == parts[0].frame[0];

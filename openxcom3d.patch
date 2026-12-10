@@ -1915,10 +1915,10 @@ index 000000000..00de0b6c7
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..3dd64c110
+index 000000000..ae742a74a
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,813 @@
+@@ -0,0 +1,828 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2159,40 +2159,6 @@ index 000000000..3dd64c110
 +    - { dataSet: USOENTRY, records: [3], from: 4 }
 +    - { dataSet: LAM_WALL02, records: [45], from: 4 }
 +    - { dataSet: DAGON_WALL02, records: [45], from: 4 }
-+  # Blood, by armour (for modders: a unit's blood where its corpse's picture doesn't tell it, or tells it wrong): the
-+  # colour it bursts, pools, stains and trails in, as red, green and blue (the palette's nearest colour and the shades
-+  # round it), and whether it bursts into blood or, as a machine, into sparks and smoke (bleeds: true / false). Either
-+  # left out is as the 3D view finds it (the colours of the blood its corpse's picture shows, else the game's red;
-+  # bleed-immune armour sparks). `{ armors: [...], color: [r, g, b], bleeds: true }`. A later entry for an armour
-+  # replaces it, a later mod's too.
-+  # Final Mod Pack's Chaser: a dull brown-orange, as its autopsy shows (its corpse has none of it; a player, GitHub
-+  # issue #296).
-+  # The original games' big creatures bleed, in the colours their corpses show (a tester, GitHub issue #300: "Reapers are
-+  # bloodless? Killed reapers gibbed should be green blood to match corpse object"): the game makes every armour bigger
-+  # than one tile immune to bleeding by its size, and the 3D view burst them into sparks as machines. X-COM's Reaper (and
-+  # Final Mod Pack's) and Sectopod (a cyborg, the owner's ruling), Terror from the Deep's Hallucinoid; the Xarquid and the
-+  # Triscene below. The big mods' own big units as their armour says (bleedImmune).
-+  # The original games' aliens, in the colours their corpses and autopsies give them (a player, GitHub issue #291: "the
-+  # vanilla UFO and TFTD blood things should be altered to fit corpses"): X-COM's Ethereals milk white, Mutons and the
-+  # Silacoid orange, the Celatid blue; Terror from the Deep's Gillmen, Aquatoids, Xarquids, Tentaculats and Triscenes
-+  # orange, Lobstermen and Calcinites cyan, Tasoths a creamy pink, Deep Ones a swamp green, Bio-Drones yellow (GitHub issue
-+  # #300: "TFTD biodrone should be yellow"; its corpse's own orange is the living drone's too, so the 3D view finds none and
-+  # it bled the game's red). A mod that carries these armours bleeds the same, unless it names its own; and its own units
-+  # of these races, in armour of their own, bleed so too (`races:`; GitHub issue #300: Final Mod Pack's Mutons bled the
-+  # purple of their armour on the corpse). Not the races the 3D view finds from their corpses (Sectoids, Floaters,
-+  # Snakemen, Chryssalids, Reapers: a mod's own corpse picture tells), nor STR_CIVILIAN and STR_ZOMBIE (both games').
-+  blood:
-+    - { armors: [STR_CHASER_STANDARD_ARMOR], color: [200, 128, 48] }
-+    - { armors: [REAPER_ARMOR, STR_REAPER_ARMOR, SECTOPOD_ARMOR], bleeds: true }
-+    - { armors: [ETHEREAL_ARMOR0, ETHEREAL_ARMOR1, ETHEREAL_ARMOR2], races: [STR_ETHEREAL], color: [236, 234, 222] }
-+    - { armors: [MUTON_ARMOR0, MUTON_ARMOR1, MUTON_ARMOR2, SILACOID_ARMOR], races: [STR_MUTON, STR_SILACOID], color: [232, 128, 24] }
-+    - { armors: [CELATID_ARMOR], races: [STR_CELATID], color: [56, 112, 232] }
-+    # (TFTD's Hallucinoid orange too: a tester, GitHub issue #300, "Halucanoid from TFTD needs orange blood")
-+    - { armors: [GILLMAN_ARMOR0, AQUATOID_ARMOR0, XARQUID_ARMOR0, TENTACULAT_ARMOR0, TRISCENE_ARMOR0, HALLUCINOID_ARMOR0], races: [STR_GILLMAN, STR_AQUATOID, STR_XARQUID, STR_TENTACULAT, STR_TRISCENE, STR_HALLUCINOID], color: [232, 128, 24], bleeds: true }
-+    - { armors: [LOBSTERMAN_ARMOR0, LOBSTERMAN_ARMOR1, LOBSTERMAN_ARMOR2, CALCINITE_ARMOR0], races: [STR_LOBSTERMAN, STR_CALCINITE], color: [24, 208, 216] }
-+    - { armors: [TASOTH_ARMOR0], races: [STR_TASOTH], color: [240, 172, 188] }
-+    - { armors: [DEEP_ONE_ARMOR0], races: [STR_DEEP_ONE], color: [96, 124, 44] }
-+    - { armors: [BIODRONE_ARMOR0], races: [STR_BIODRONE], color: [224, 192, 24] }
 +  # Palms: a palm whose crown the map draws on three tiles of the level over its trunk, its middle over the trunk and its
 +  # fronds on the tiles south and east of it, records of one terrain data set: in 3D the crown is turned to all four sides
 +  # of the trunk (the fronds on the tiles north and west too, where those have no object) and each frond joined to it.
@@ -2271,7 +2237,9 @@ index 000000000..3dd64c110
 +    # The X-Com Files: the P90 (its sight stands out a pixel further than its grip)
 +    - types: [STR_FN_P90]
 +      underside: right
-+  # The unit table: units told by their names, for the voxel bodies (setting "Voxel units"). What the voxel bodies do
++  # The unit table, the master table of units (the owner: "one monster master table where all voxel gen rules apply and
++  # also corpse gen rules and also blood selection"): their voxel bodies, their corpses and wrecks, their blood.
++  # Units told by their names, for the voxel bodies (setting "Voxel units"). What the voxel bodies do
 +  # for one kind of unit, they do for the units named here and for no others: a unit the table doesn't name is made by
 +  # the general rules, as ever. Each entry lists words to look for in a unit's names (its type, its armor's, the
 +  # armor's sprite sheet, its race, a soldier's type; and the routine the game draws it with, as the whole name
@@ -2284,7 +2252,10 @@ index 000000000..3dd64c110
 +  #          on the floor, with its gun, as the big turrets are), tank (two tiles by two, drawn on one frame: a hull box
 +  #          and a turret box on its deck, their sizes the ones whose outlines best match its eight drawings, with its
 +  #          gun), picture (no body: drawn as its picture, as with the setting off; a unit drawn as an outline round
-+  #          nothing, a ghost, is drawn so unless told otherwise), or upright (as ever: to take a unit out of an earlier
++  #          nothing, a ghost, is drawn so unless told otherwise), relief (drawn on one frame, one tile big: its front
++  #          drawing alone given volume, thicker inside its outline, rounded at its edges, standing through its feet and
++  #          turning with it; what the drawing has apart, arms and legs, stays apart; a unit drawn the same from every
++  #          side and lopsided is made so without being named), or upright (as ever: to take a unit out of an earlier
 +  #          entry)
 +  #   torsoDepth: the most a torso is deep below the shoulders, in hundredths of its width (80), cut at the front; 0: no limit
 +  #   top: back (what faces up is painted by the back drawing: the top of a head is hair), or slant (as ever)
@@ -2364,9 +2335,46 @@ index 000000000..3dd64c110
 +  #           knee, is joined back on to the legs above it, a slice a row as wide as its front drawing draws the leg)
 +  #   wreck: tall (a unit two tiles by two: its wreck stands as tall as its wreck's picture, as before 1.18), or low
 +  #           (as every such unit: at most 12 voxels high, half a level, a little under a soldier kneeling)
++  #   blood: { color: [r, g, b], bleeds: true } (its blood: see the blood entries at the table's head; the names of an
++  #           entry with blood are taken whole, as armour types and races)
 +  # A name of one star, "*", is every unit.
 +  # A later entry (or a later mod's) overrides what it sets.
 +  units:
++    # Blood (the table `blood:` of before, in the master table): a unit's names here are taken whole, as its armour type
++    # and its race, not as words. `blood: { color: [r, g, b], bleeds: true }`, either left out to leave it as it is.
++    # Blood, by armour and race (for modders: a unit's blood where its corpse's picture doesn't tell it, or tells it wrong): the
++    # colour it bursts, pools, stains and trails in, as red, green and blue (the palette's nearest colour and the shades
++    # round it), and whether it bursts into blood or, as a machine, into sparks and smoke (bleeds: true / false). Either
++    # left out is as the 3D view finds it (the colours of the blood its corpse's picture shows, else the game's red;
++    # bleed-immune armour sparks). A later entry for an armour or a race replaces it,
++    # a later mod's too.
++    # Final Mod Pack's Chaser: a dull brown-orange, as its autopsy shows (its corpse has none of it; a player, GitHub
++    # issue #296).
++    # The original games' big creatures bleed, in the colours their corpses show (a tester, GitHub issue #300: "Reapers are
++    # bloodless? Killed reapers gibbed should be green blood to match corpse object"): the game makes every armour bigger
++    # than one tile immune to bleeding by its size, and the 3D view burst them into sparks as machines. X-COM's Reaper (and
++    # Final Mod Pack's) and Sectopod (a cyborg, the owner's ruling), Terror from the Deep's Hallucinoid; the Xarquid and the
++    # Triscene below. The big mods' own big units as their armour says (bleedImmune).
++    # The original games' aliens, in the colours their corpses and autopsies give them (a player, GitHub issue #291: "the
++    # vanilla UFO and TFTD blood things should be altered to fit corpses"): X-COM's Ethereals milk white, Mutons and the
++    # Silacoid orange, the Celatid blue; Terror from the Deep's Gillmen, Aquatoids, Xarquids, Tentaculats and Triscenes
++    # orange, Lobstermen and Calcinites cyan, Tasoths a creamy pink, Deep Ones a swamp green, Bio-Drones yellow (GitHub issue
++    # #300: "TFTD biodrone should be yellow"; its corpse's own orange is the living drone's too, so the 3D view finds none and
++    # it bled the game's red). A mod that carries these armours bleeds the same, unless it names its own; and its own units
++    # of these races, in armour of their own, bleed so too (their races named; GitHub issue #300: Final Mod Pack's Mutons bled the
++    # purple of their armour on the corpse). Not the races the 3D view finds from their corpses (Sectoids, Floaters,
++    # Snakemen, Chryssalids, Reapers: a mod's own corpse picture tells), nor STR_CIVILIAN and STR_ZOMBIE (both games').
++    - { names: [STR_CHASER_STANDARD_ARMOR], blood: { color: [200, 128, 48] } }
++    - { names: [REAPER_ARMOR, STR_REAPER_ARMOR, SECTOPOD_ARMOR], blood: { bleeds: true } }
++    - { names: [ETHEREAL_ARMOR0, ETHEREAL_ARMOR1, ETHEREAL_ARMOR2, STR_ETHEREAL], blood: { color: [236, 234, 222] } }
++    - { names: [MUTON_ARMOR0, MUTON_ARMOR1, MUTON_ARMOR2, SILACOID_ARMOR, STR_MUTON, STR_SILACOID], blood: { color: [232, 128, 24] } }
++    - { names: [CELATID_ARMOR, STR_CELATID], blood: { color: [56, 112, 232] } }
++    # (TFTD's Hallucinoid orange too: a tester, GitHub issue #300, "Halucanoid from TFTD needs orange blood")
++    - { names: [GILLMAN_ARMOR0, AQUATOID_ARMOR0, XARQUID_ARMOR0, TENTACULAT_ARMOR0, TRISCENE_ARMOR0, HALLUCINOID_ARMOR0, STR_GILLMAN, STR_AQUATOID, STR_XARQUID, STR_TENTACULAT, STR_TRISCENE, STR_HALLUCINOID], blood: { color: [232, 128, 24], bleeds: true } }
++    - { names: [LOBSTERMAN_ARMOR0, LOBSTERMAN_ARMOR1, LOBSTERMAN_ARMOR2, CALCINITE_ARMOR0, STR_LOBSTERMAN, STR_CALCINITE], blood: { color: [24, 208, 216] } }
++    - { names: [TASOTH_ARMOR0, STR_TASOTH], blood: { color: [240, 172, 188] } }
++    - { names: [DEEP_ONE_ARMOR0, STR_DEEP_ONE], blood: { color: [96, 124, 44] } }
++    - { names: [BIODRONE_ARMOR0, STR_BIODRONE], blood: { color: [224, 192, 24] } }
 +    # every unit that kneels: it sits low (take this entry out, or say kneel: drawn of a unit, for the kneeling
 +    # drawings' own height)
 +    - names: ["*"]
@@ -2714,6 +2722,13 @@ index 000000000..3dd64c110
 +    # mods' own). A creature that flies, a gate, a walker, a jellyfish in the sea has nothing under it
 +    - names: [CYBERDISC, "*DISC", HOVERTANK, "HOVER*", DISPLACER]
 +      hover: sparks
++    # The 40k mod's Tyranid (sheet GENE4.PCK, drawn on one frame): its front drawing alone given volume, standing upright, its
++    # four arms and two legs as that drawing has them. Carved by its eight drawings, turned and foreshortened from the sides,
++    # it was a lump of discs (a player, GitHub issue #305: "Areas cut out of legs because the gap in sprite, huge disk like
++    # mouth because of the upper claws side profile, disk like stomach because of side profile"; the owner: "simplify
++    # Tyranid - build as humanoid and only from frontal and add four arms as in the frontal sprite")
++    - names: [GENE4.PCK]
++      shape: relief
 +
 +interfaces:
 +  - type: firstPerson
@@ -123273,10 +123288,10 @@ index 000000000..2b8e58cc7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.cpp b/src/FirstPerson/FirstPersonVoxelUnits.cpp
 new file mode 100644
-index 000000000..3ba1bbc6c
+index 000000000..b9f925a3e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.cpp
-@@ -0,0 +1,1697 @@
+@@ -0,0 +1,1701 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -123941,8 +123956,12 @@ index 000000000..3ba1bbc6c
 +	// Celatid or a Silacoid, which stay carved as they were; of X-Com Files' Abomination, bubbles off to one side,
 +	// "flat looking puddles" (a player, GitHub issue #203). Lopsided: under ReliefAlike of the drawing's pixels have
 +	// their mirror pixel drawn too. The unit table's shape says otherwise for the units it names (relief, upright).
-+	bool relief = false;
-+	if (routine->whole && !routine->big && look.relief != 0)
++	// (Named so, "shape: relief", a unit drawn otherwise from each side is its front drawing given volume too: the 40k mod's
++	// Tyranid, drawn with four arms and two legs from the front and turned and foreshortened from the others, was carved
++	// by all eight into a lump of discs; the owner: "build as humanoid and only from frontal and add four arms as in the
++	// frontal sprite", GitHub issue #305.)
++	bool relief = routine->whole && !routine->big && look.relief == 1;
++	if (!relief && routine->whole && !routine->big && look.relief != 0)
 +	{
 +		bool allRound = true;
 +		for (int d = 1; d < 8 && allRound; ++d) allRound = parts[0].frame[d] == parts[0].frame[0];
@@ -132952,10 +132971,10 @@ index 000000000..31873e0eb
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 000000000..045a48367
+index 000000000..837f24897
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,835 @@
+@@ -0,0 +1,853 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -133419,19 +133438,26 @@ index 000000000..045a48367
 +		// `races: [...]` names it for the units of those races whose armour no entry names (a tester, GitHub issue #300: "Blood
 +		// color should transfer to mods for races with same name : IE, FMP muton still bleeds purple, despite being named
 +		// muton too").
++		// (a blood as an entry gives it: its colour, [r, g, b], and whether it bleeds; either may be left out)
++		const auto readBlood = [](const YAML::YamlNodeReader &entry) {
++			Blood blood;
++			std::string bleeds;
++			entry.tryRead("color", blood.color);
++			entry.tryRead("bleeds", bleeds);
++			if (blood.color.size() != 3) blood.color.clear();
++			blood.bleeds = bleeds == "true" || bleeds == "yes" ? 1 : bleeds == "false" || bleeds == "no" ? 0 : -1;
++			return blood;
++		};
++		// (The table `blood:` of before: armours and races with their blood. Ours is in the unit table now, each unit's blood with
++		// the rest of what is said of it, see `units:`; read still for a mod that names its own this way.)
 +		if (const auto& bloods = reader["blood"])
 +		{
 +			for (const auto& entry : bloods.children())
 +			{
 +				std::vector<std::string> armors, races;
-+				Blood blood;
-+				std::string bleeds;
 +				entry.tryRead("armors", armors);
 +				entry.tryRead("races", races);
-+				entry.tryRead("color", blood.color);
-+				entry.tryRead("bleeds", bleeds);
-+				if (blood.color.size() != 3) blood.color.clear();
-+				blood.bleeds = bleeds == "true" || bleeds == "yes" ? 1 : bleeds == "false" || bleeds == "no" ? 0 : -1;
++				const Blood blood = readBlood(entry);
 +				for (const std::string &armor : armors) _blood[armor] = blood;
 +				for (const std::string &race : races) _bloodByRace[race] = blood;
 +			}
@@ -133552,6 +133578,17 @@ index 000000000..045a48367
 +				if (entry.tryRead("flat", flat)) look.flatTop = std::clamp(flat, 10, 100);
 +				if (entry.tryRead("flatUnder", flatUnder)) look.flatUnder = std::clamp(flatUnder, 10, 100);
 +				if (!names.empty()) _unitLooks.push_back({ names, look });
++				// (its blood, the unit table being the master table of what is said of a unit: its body, its corpse, its blood;
++				// the names taken whole, as armour types and races, as the table `blood:` had them, not as words)
++				if (const auto& blood = entry["blood"])
++				{
++					const Blood given = readBlood(blood);
++					for (const std::string &name : names)
++					{
++						_blood[name] = given;
++						_bloodByRace[name] = given;
++					}
++				}
 +			}
 +		}
 +
