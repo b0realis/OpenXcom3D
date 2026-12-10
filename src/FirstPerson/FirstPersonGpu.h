@@ -330,8 +330,8 @@ public:
 	static std::unique_ptr<FirstPersonGpu> openAny();
 	/// The card getting ready: begun, for the settings (prebuild's extras), and how far it has got (0 to 99; -1 nothing to tell).
 	static void beginProgress(int extras, bool opening = true);
-	/// The kinds of frame (a coloured light in it, light in the air) in one program, switched frame by frame, where each is
-	/// one more program the driver finishes at its first frame (Apple's; OPENXCOM3D_GPU_KINDS=one or split to compare).
+	/// The kinds of frame (a coloured light in it, light in the air) in one program, switched frame by frame (each its own
+	/// with OPENXCOM3D_GPU_KINDS=split, to compare).
 	static bool kindsInOneProgram();
 	static int openingProgress();
 	~FirstPersonGpu();

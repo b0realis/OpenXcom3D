@@ -160,6 +160,8 @@ public:
 		int neckNone = -1; // (no big head on a narrow torso is looked for: what is drawn under the shoulders is the trunk as drawn, no chin and thin neck: 1; looked for, as ever: 0)
 		int piecesDropped = -1; // (a piece of its legs the carving cut off goes, as it went before 1.18: 1; joined back on, as every unit is: 0)
 		int wreckTall = -1; // (a unit two tiles by two: its wreck as tall as its picture stands, as before 1.18: 1; at most 12 voxels, as every one's: 0)
+		int legsByWalk = -1; // (drawn on one frame, one tile big, a walker: its legs are what its walk frames move, seen from the front and the side: 1; below 42 in 100 of its height, off its middle, as ever: 0)
+		int colourParts = -1; // (drawn on one frame: a colour group its walk frames don't move where its legs are drawn, a shell, a tail, claws, is a part of its own that never swings with a leg: 1; as ever: 0)
 	};
 	/// Does a name hold a word of the unit table? A name's words are its runs of letters (STR_GHOST_GAL: STR, GHOST,
 	/// GAL; BLACK_CAT.PCK: BLACK, CAT, PCK), and a pattern is a word (CAT: not CATGIRL), a word's start (GHOST*:
@@ -551,7 +553,7 @@ public:
 			for (const auto& entry : units.children())
 			{
 				std::vector<std::string> names;
-				std::string shape, top, sculpt, animation, arms, humanoid, trunk, head, tail, paint, kneel, hover, back, stands, waist, ears, neck, figure, gun, pieces, wreck;
+				std::string shape, top, sculpt, animation, arms, humanoid, trunk, head, tail, paint, kneel, hover, back, stands, waist, ears, neck, figure, gun, pieces, wreck, walk, partsBy;
 				int seeThrough = 0, torsoDepth = 0, flat = 100, flatUnder = 100, legs = 0, barrels = 0;
 				UnitLook look;
 				entry.tryRead("names", names);
@@ -593,6 +595,8 @@ public:
 				if (entry.tryRead("neck", neck)) look.neckNone = neck == "none" ? 1 : 0;
 				if (entry.tryRead("pieces", pieces)) look.piecesDropped = pieces == "dropped" ? 1 : 0;
 				if (entry.tryRead("wreck", wreck)) look.wreckTall = wreck == "tall" ? 1 : 0;
+				if (entry.tryRead("walk", walk)) look.legsByWalk = walk == "frames" ? 1 : 0;
+				if (entry.tryRead("parts", partsBy)) look.colourParts = partsBy == "colours" || partsBy == "colors" ? 1 : 0;
 				if (entry.tryRead("figure", figure)) look.feminine = figure == "feminine" ? 1 : 0;
 				if (entry.tryRead("legs", legs)) look.legs = std::clamp(legs, 0, 14);
 				if (entry.tryRead("barrels", barrels)) look.barrels = std::clamp(barrels, 0, 4);
@@ -751,6 +755,8 @@ public:
 			if (entry.second.neckNone != -1) look.neckNone = entry.second.neckNone;
 			if (entry.second.piecesDropped != -1) look.piecesDropped = entry.second.piecesDropped;
 			if (entry.second.wreckTall != -1) look.wreckTall = entry.second.wreckTall;
+			if (entry.second.legsByWalk != -1) look.legsByWalk = entry.second.legsByWalk;
+			if (entry.second.colourParts != -1) look.colourParts = entry.second.colourParts;
 		}
 		return look;
 	}

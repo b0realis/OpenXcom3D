@@ -129,10 +129,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..b2e090f13
+index 000000000..71ddf9f83
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,882 @@
+@@ -0,0 +1,886 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -568,6 +568,10 @@ index 000000000..b2e090f13
 +  STR_FPS_ISO_FLASHLIGHT_OFF: "Off"
 +  STR_FPS_ISO_FLASHLIGHT_SOLDIER: "Soldier"
 +  STR_FPS_ISO_FLASHLIGHT_CURSOR: "Cursor"
++  STR_FPS_ISO_LASER: "3DIso laser sight"
++  STR_FPS_ISO_LASER_DESC: "While the map aims a shot: a red line to where it goes, as in 3D (with Aim at exact point, the point under the cursor)."
++  STR_FPS_ISO_ARCS: "3DIso arc preview"
++  STR_FPS_ISO_ARCS_DESC: "While the map aims a throw or an arcing shot: its curve and where it lands, as in 3D."
 +  STR_FPS_ISO_SMOOTH: "3DIso smooth transitions"
 +  STR_FPS_ISO_SMOOTH_DESC: "YES: a level's floors glide in and dissolve, and the art cross-fades when switched or turned. NO: all at once, as the map does."
 +  STR_FPS_ISO_SHOT_CAMERA_DESC: "3DIso zooms in on a shot, all of it in sight if it fits, else followed to where it hits; a moment on the blast, then glides back."
@@ -1017,10 +1021,10 @@ index 000000000..b2e090f13
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..d59616ea2
+index 000000000..4c89f9115
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,894 @@
+@@ -0,0 +1,898 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1456,6 +1460,10 @@ index 000000000..d59616ea2
 +  STR_FPS_ISO_FLASHLIGHT_OFF: "Off"
 +  STR_FPS_ISO_FLASHLIGHT_SOLDIER: "Soldier"
 +  STR_FPS_ISO_FLASHLIGHT_CURSOR: "Cursor"
++  STR_FPS_ISO_LASER: "3DIso laser sight"
++  STR_FPS_ISO_LASER_DESC: "While the map aims a shot: a red line to where it goes, as in 3D (with Aim at exact point, the point under the cursor)."
++  STR_FPS_ISO_ARCS: "3DIso arc preview"
++  STR_FPS_ISO_ARCS_DESC: "While the map aims a throw or an arcing shot: its curve and where it lands, as in 3D."
 +  STR_FPS_ISO_SMOOTH: "3DIso smooth transitions"
 +  STR_FPS_ISO_SMOOTH_DESC: "YES: a level's floors glide in and dissolve, and the art cross-fades when switched or turned. NO: all at once, as the map does."
 +  STR_FPS_ISO_SHOT_CAMERA_DESC: "3DIso zooms in on a shot, all of it in sight if it fits, else followed to where it hits; a moment on the blast, then glides back."
@@ -1917,10 +1925,10 @@ index 000000000..d59616ea2
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..b57dd3230
+index 000000000..b0d76551f
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,829 @@
+@@ -0,0 +1,851 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2337,6 +2345,20 @@ index 000000000..b57dd3230
 +  #           knee, is joined back on to the legs above it, a slice a row as wide as its front drawing draws the leg)
 +  #   wreck: tall (a unit two tiles by two: its wreck stands as tall as its wreck's picture, as before 1.18), or low
 +  #           (as every such unit: at most 12 voxels high, half a level, a little under a soldier kneeling)
++  #   walk: frames (a unit drawn on one frame, one tile big, that walks: its legs are what its walk frames move. Each
++  #           walk frame, seen from the front and from its right side, is laid over its standing drawing seen the same
++  #           way, shifted as their upper halves agree best (the bob); a pixel drawn in the one and not in the other
++  #           in two frames or more moves. The rows from its feet up on which the walk moves the most are its legs'
++  #           (the highest is its hip), and its legs are the cubes standing on what moves there, seen from the front and
++  #           from the side (a relief, shape: relief, from the front alone): arms or claws hanging beside its legs stay
++  #           with its body, and each leg swings as one. A unit whose walk moves more than one pixel in twenty in its
++  #           drawing's top third sways all over as it walks: its legs are as ever), or hip (as ever: what is below 42
++  #           in 100 of its height, off its middle)
++  #   parts: colours (a unit drawn on one frame: a colour group, a palette block of 16 shades, drawn where its legs are
++  #           (below 42 in 100 of its height, seen from its right side and its front right) that its walk frames move
++  #           under a quarter as much as the rest there, a shell, a tail, claws hanging low, is a part of its own: its
++  #           cubes are the body's and never swing with a leg. What is drawn in the legs' own colours stays theirs),
++  #           or drawn (as ever: the legs are whatever their colours)
 +  #   blood: { color: [r, g, b], bleeds: true } (its blood: see the blood entries at the table's head; the names of an
 +  #           entry with blood are taken whole, as armour types and races)
 +  # A name of one star, "*", is every unit.
@@ -2730,8 +2752,16 @@ index 000000000..b57dd3230
 +    # mouth because of the upper claws side profile, disk like stomach because of side profile"; the owner: "simplify
 +    # Tyranid - build as humanoid and only from frontal and add four arms as in the frontal sprite"). It walks on legs as a
 +    # carved one-frame walker does (see reliefModel)
++    # (and its legs are what its walk frames move: below 42 in 100 of its height, the lower claws hanging beside its legs
++    # swung with them as thighs, and its legs began above their hip)
 +    - names: [GENE4.PCK]
 +      shape: relief
++      walk: frames
++    # The X-Com Files' Spitter (sheet SPITTER.PCK, drawn on one frame): its shell, a colour of its own on its back from the
++    # top nearly to the ground, which its walk frames don't move. Its lower part was taken for legs (below 42 in 100 of
++    # its height) and swung away from the rest as it walked: the shell is a part of its own, and stays whole on its back
++    - names: [SPITTER.PCK]
++      parts: colours
 +
 +interfaces:
 +  - type: firstPerson
@@ -25960,7 +25990,7 @@ index 480f22791..529bee64e 100644
  	{
  		// create mod folder if it doesn't already exist
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
-index a08796ced..c7af935b9 100644
+index a08796ced..c31eaf1aa 100644
 --- a/src/Engine/Options.inc.h
 +++ b/src/Engine/Options.inc.h
 @@ -118,6 +118,7 @@ OPT int oxceCrashedOrLanded;
@@ -25977,7 +26007,7 @@ index a08796ced..c7af935b9 100644
  OPT int battleAlienSpeedOrig;
 +
 +// OpenXcom3D first-person mode (only shown when the OpenXcom3D mod is active)
-+OPT bool fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFallWhenFlightStops, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble, fpsBurstSoundFreeze, fpsObliterationLens, fpsObstacleFlash, fpsWaterWarble;
++OPT bool fpsIsoLaser, fpsIsoArcs, fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFallWhenFlightStops, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble, fpsBurstSoundFreeze, fpsObliterationLens, fpsObstacleFlash, fpsWaterWarble;
 +OPT int fpsIsoFlashlight, fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight;
 +OPT std::string fpsCustomPreset, fpsCustomGraphics;
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
@@ -27367,10 +27397,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..67c79df17
+index 000000000..4351f76bc
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3057 @@
+@@ -0,0 +1,3063 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -29131,6 +29161,12 @@ index 000000000..67c79df17
 +	// flashlight on cursor", then "a third 3DIso flashlight option - 'cursor flashlight' that is just a general point light at
 +	// the cursor location on the press of F"). Off by default.
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoFlashlight", &fpsIsoFlashlight, 0, "STR_FPS_ISO_FLASHLIGHT", category));
++	// 3DIso's laser sight and arc preview (a player, GitHub issue #306: "Line drawn to shoot point at all times, not just when
++	// confirming fire. Arc previews, which do the same"; the owner: "yes a laser sight but a setting for 3DIso on/off", "Laser
++	// should be when targeting. And all laser and arcs preview etc are on/off settings"): while the map aims a straight shot, its
++	// line to where it goes; a throw or an arcing shot, its curve and landing (see FirstPersonMode::updateIsoTrajectory). On.
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoLaser", &fpsIsoLaser, true, "STR_FPS_ISO_LASER", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoArcs", &fpsIsoArcs, true, "STR_FPS_ISO_ARCS", category));
 +	// (3DIso's level changes and art switches gliding, or at once as on the map: a player, GitHub issue #281)
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoSmooth", &fpsIsoSmooth, true, "STR_FPS_ISO_SMOOTH", category));
 +	// The isometric map as a command post's screens (see CommandFeed; the owner: "Live command feed - herein the iso mode
@@ -33141,10 +33177,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..90e73243b
+index 000000000..dc23232cd
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,5118 @@
+@@ -0,0 +1,5115 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -34082,19 +34118,16 @@ index 000000000..90e73243b
 + * its uniforms (uColorLightCount, uLightShaftsOn), or each in a program of its own. Apple's driver finishes a program only
 + * when something is first drawn with it, a dozen seconds and more for each of ours: on the owner's Mac (Apple M5 Max) the
 + * four kinds of frame took 104 s to draw ahead the first time, and the first turn of 3DIso's camera stood still for 19 s
-+ * more. There they are one program. Elsewhere each its own, built as the card opens: with the coloured lights' code merely
-+ * in it NVIDIA's program ran at half the speed (see programFor). OPENXCOM3D_GPU_KINDS=one or split: either, to compare.
++ * more. One program on every card (the owner: "One program everywhere? - yes !!"): a quarter as many for a driver to build,
++ * Intel's Arc ready in a second where it took six minutes with no cache; NVIDIA's frame about 2% slower, Intel's the same
++ * (with the coloured lights' code merely in it NVIDIA's program once ran at half the speed: no more).
++ * OPENXCOM3D_GPU_KINDS=split: each kind its own program, to compare.
 + */
 +bool FirstPersonGpu::kindsInOneProgram()
 +{
 +	static const bool one = [] {
 +		const char *asked = getenv("OPENXCOM3D_GPU_KINDS");
-+		if (asked && *asked) return strcmp(asked, "split") != 0;
-+#ifdef __APPLE__
-+		return true;
-+#else
-+		return false;
-+#endif
++		return !(asked && *asked && strcmp(asked, "split") == 0);
 +	}();
 +	return one;
 +}
@@ -38265,7 +38298,7 @@ index 000000000..90e73243b
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..3025e1f71
+index 000000000..d3fd89aeb
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
 @@ -0,0 +1,388 @@
@@ -38601,8 +38634,8 @@ index 000000000..3025e1f71
 +	static std::unique_ptr<FirstPersonGpu> openAny();
 +	/// The card getting ready: begun, for the settings (prebuild's extras), and how far it has got (0 to 99; -1 nothing to tell).
 +	static void beginProgress(int extras, bool opening = true);
-+	/// The kinds of frame (a coloured light in it, light in the air) in one program, switched frame by frame, where each is
-+	/// one more program the driver finishes at its first frame (Apple's; OPENXCOM3D_GPU_KINDS=one or split to compare).
++	/// The kinds of frame (a coloured light in it, light in the air) in one program, switched frame by frame (each its own
++	/// with OPENXCOM3D_GPU_KINDS=split, to compare).
 +	static bool kindsInOneProgram();
 +	static int openingProgress();
 +	~FirstPersonGpu();
@@ -38883,7 +38916,7 @@ index 000000000..0d6f35f83
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..40dbfec63
+index 000000000..af980289c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
 @@ -0,0 +1,4540 @@
@@ -39436,7 +39469,7 @@ index 000000000..40dbfec63
 +uniform int uColorLightCount;
 +#endif
 +#ifdef LIGHT_SHAFTS
-+uniform int uLightShaftsOn;     // this frame has light in the air to show (the program has them whenever the setting is on where the kinds of frame are one program, a Mac's: see FirstPersonGpu.cpp, kindsInOneProgram)
++uniform int uLightShaftsOn;     // this frame has light in the air to show (the program has them whenever the setting is on: see FirstPersonGpu.cpp, kindsInOneProgram)
 +uniform int uShaftSmoke;        // setting "Light shafts": there is smoke on the map (else only the sea's water scatters light)
 +uniform float uShaftAir;        // ... how much of the light a voxel of clear air or water throws towards the eye (0 above the sea)
 +#endif
@@ -39447,8 +39480,8 @@ index 000000000..40dbfec63
 +// (The coloured lights, the reflections and the light shafts are built into the program only when their settings are on
 +// (COLORED_LIGHTS, REFLECTIONS, LIGHT_SHAFTS; see FirstPersonGpu.cpp, programFor): with their code merely present, one driver's program ran at half
 +// the speed for everything else, ambient occlusion above all, though none of it was reached. The coloured lights and the
-+// light shafts only in a frame that has them, each kind of frame its own program, but where the driver finishes a program at
-+// its first frame, Apple's: there one program, uColorLightCount and uLightShaftsOn switching them, see kindsInOneProgram.)
++// light shafts are in one program with the settings on, uColorLightCount and uLightShaftsOn switching them frame by frame:
++// a quarter as many programs for a driver to build, see kindsInOneProgram.)
 +// The pixel in full colour, where the shading worked one out that the palette hasn't (see shadeHit); else it is the palette colour's own.
 +vec3 fullColor;
 +bool fullColorSet;
@@ -45124,7 +45157,7 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..4e4bd5979
+index 000000000..2957e9100
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
 @@ -0,0 +1,5933 @@
@@ -48115,7 +48148,7 @@ index 000000000..4e4bd5979
 +	updateFeed(); // (the Live command feed, in the map's place with its setting on)
 +	updateIsoView(); // (3DIso, research)
 +	updateIsoBlastRing(); // (setting "Blast radius" in 3DIso)
-+	updateIsoTrajectory(); // (setting "Show trajectory" in 3DIso, GitHub issue #306)
++	updateIsoTrajectory(); // (settings "3DIso laser sight" and "3DIso arc preview", GitHub issue #306)
 +	updateHitSounds(); // (combat feedback also follows 3DIso, independently of the first-person crosshair)
 +	updateDoomCheats(selected, now); // (before the map/3DIso return too: the same cheats in either 3D view)
 +	watchMapLayers();
@@ -51063,7 +51096,7 @@ index 000000000..4e4bd5979
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..c2cffe4e4
+index 000000000..3bbc2ebf9
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
 @@ -0,0 +1,1926 @@
@@ -51997,7 +52030,7 @@ index 000000000..c2cffe4e4
 +	/// Setting "Blast radius" in 3DIso: its ring for the game's own aim at the map's cursor (see updateIsoView).
 +	void updateIsoBlastRing();
 +	std::vector<int> _isoBlastKey;                      // ...what it was last worked out for (empty: none shown)
-+	/// Setting "Show trajectory" in 3DIso (GitHub issue #306): the path the map's aim takes, whenever it aims (see updateIsoView).
++	/// Settings "3DIso laser sight" and "3DIso arc preview" (GitHub issue #306): the path the map's aim takes while it aims.
 +	void updateIsoTrajectory();
 +	std::vector<int> _isoTrajectoryKey;                 // ...what it was last worked out for (empty: none shown)
 +	/// Setting "Aim at exact point" in 3DIso (GitHub issue #306): the point under the cursor a shot goes for, if any.
@@ -63685,10 +63718,10 @@ index 000000000..f424425ec
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..521261850
+index 000000000..5351f2f76
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6437 @@
+@@ -0,0 +1,6438 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -66101,10 +66134,11 @@ index 000000000..521261850
 +}
 +
 +/**
-+ * Setting "Show trajectory" in 3DIso (a player, GitHub issue #306: "Line drawn to shoot point at all times, not just when
-+ * confirming fire. Arc previews, which do the same"; the owner: "Implement also all from #306!"): while the game aims a shot or
-+ * a throw on the map (its cursor aiming or throwing), the path it would take, drawn as in 3D (FirstPersonView::drawTrajectory;
-+ * on the map's own slant over its overlays): a throw's or an arcing shot's curve (Arcs and All), a straight shot's line (All):
++ * Settings "3DIso laser sight" and "3DIso arc preview" (a player, GitHub issue #306: "Line drawn to shoot point at all times, not
++ * just when confirming fire. Arc previews, which do the same"; the owner: "yes a laser sight but a setting for 3DIso on/off",
++ * "Laser should be when targeting"): while the game aims a shot or a throw on the map (its cursor aiming or throwing), the path
++ * it would take, drawn as in 3D (FirstPersonView::drawTrajectory; on the map's own slant over its overlays): a throw's or an
++ * arcing shot's curve (arc preview), a straight shot's line (laser sight):
 + * to the point under the cursor with "Aim at exact point" where the game lets the line fly there (see isoExactPoint), else the
 + * game's own aim at the tile, dimmed where it finds no line of fire. Worked out again only when what it depends on changes.
 + */
@@ -66116,7 +66150,7 @@ index 000000000..521261850
 +	}
 +	const BattleAction *action = _state->_battleGame->getCurrentAction();
 +	const CursorType cursor = _state->_map->getCursorType();
-+	const bool aiming = Options::fpsTrajectory >= 1 && !isActive() && iso3DOn() && _isoView->getVisible() && _save->getSide() == FACTION_PLAYER
++	const bool aiming = (Options::fpsIsoLaser || Options::fpsIsoArcs) && !isActive() && iso3DOn() && _isoView->getVisible() && _save->getSide() == FACTION_PLAYER
 +		&& action->targeting && action->actor && action->weapon && (cursor == CT_AIM || cursor == CT_THROW)
 +		&& (action->type == BA_THROW || isShot(action->type)) && !_state->getMouseOverIcons();
 +	if (!aiming)
@@ -66138,7 +66172,7 @@ index 000000000..521261850
 +	const Position from = action->actor->getPosition();
 +	const std::vector<int> key = { target.x, target.y, target.z, from.x, from.y, from.z, action->actor->getDirection(), action->actor->isKneeled() ? 1 : 0,
 +		action->weapon->getId(), (int)action->type, targetUnit ? targetUnit->getId() : -1, targetUnit && targetUnit->getVisible() ? 1 : 0,
-+		exact.x, exact.y, exact.z, Options::fpsTrajectory };
++		exact.x, exact.y, exact.z, Options::fpsIsoLaser ? 1 : 0, Options::fpsIsoArcs ? 1 : 0 };
 +	if (key == _isoTrajectoryKey)
 +	{
 +		return;
@@ -66146,7 +66180,7 @@ index 000000000..521261850
 +	_isoTrajectoryKey = key;
 +	std::vector<Position> path;
 +	FirstPersonView::TrajectoryLook look = arc ? FirstPersonView::TRAJECTORY_ARC : FirstPersonView::TRAJECTORY_STRAIGHT;
-+	if (targetTile && (arc || Options::fpsTrajectory >= 2))
++	if (targetTile && (arc ? Options::fpsIsoArcs : Options::fpsIsoLaser))
 +	{
 +		BattleAction preview;
 +		preview.actor = action->actor;
@@ -85221,7 +85255,7 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..691751289
+index 000000000..4ee84da90
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
 @@ -0,0 +1,1548 @@
@@ -86363,8 +86397,8 @@ index 000000000..691751289
 +	// Each kind of frame the settings can ask for is drawn once before the first frame that is shown: with a coloured
 +	// light, with light in the air, with both. A driver finishes a program the first time something is drawn with
 +	// it (Apple's takes a second or more over each), and the game would stand still at the first shot, the first
-+	// lamp in smoke. So it waits here instead, where a battle begins. The real frame is drawn over these. (Where the kinds of
-+	// frame are one program, a Mac's, see FirstPersonGpu::kindsInOneProgram, the driver finishes it at the first of them.)
++	// lamp in smoke. So it waits here instead, where a battle begins. The real frame is drawn over these. (The kinds of frame
++	// are one program, see FirstPersonGpu::kindsInOneProgram: the driver finishes it at the first of them.)
 +	{
 +		static std::set<int> warmed; // (the card is one for every view)
 +		const bool shaftsOn = Options::fpsLightShafts && _wantsTrueColor;
@@ -115396,10 +115430,10 @@ index 000000000..f8f230f0c
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelBodies.cpp b/src/FirstPerson/FirstPersonVoxelBodies.cpp
 new file mode 100644
-index 000000000..58b7dbbf3
+index 000000000..fc98adddf
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelBodies.cpp
-@@ -0,0 +1,7618 @@
+@@ -0,0 +1,7879 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -118788,7 +118822,9 @@ index 000000000..58b7dbbf3
 +/// the bob, whose outlines in the two views (WalkFrames) agree best with the frames'. Otherwise a stride of LegSwing either
 +/// way (the right leg forward at phase 0), the knee bending while its leg swings forward, the arms against the legs, the
 +/// routine's bob (see Routine).
-+void makeWalk(VoxelUnitModel &model, const Routine &routine, bool leftHolds, bool rightHolds, const WalkFrames &frames, bool beast)
++/// LegSplit: where across the legs part (voxels right of the body's middle): the leg points right of it are the right
++/// leg's, the rest the left's. 0 but for legs found by the walk (see walkLegsApart).
++void makeWalk(VoxelUnitModel &model, const Routine &routine, bool leftHolds, bool rightHolds, const WalkFrames &frames, bool beast, float legSplit = 0.0f)
 +{
 +	const size_t count = model.part.size(), own = std::min(count, model.addedFrom); // (the pieces added for a view: posed along, not fitted)
 +	if (beast)
@@ -118848,7 +118884,7 @@ index 000000000..58b7dbbf3
 +		leg[side].resize(count); shin[side].resize(count); arm[side].resize(count);
 +		for (size_t k = 0; k < count; ++k)
 +		{
-+			leg[side][k] = model.part[k] == VoxelUnitModel::Legs && (model.right[k] > 0) == (side == 0);
++			leg[side][k] = model.part[k] == VoxelUnitModel::Legs && (model.right[k] > legSplit) == (side == 0);
 +			shin[side][k] = leg[side][k] && model.up[k] < knee;
 +			arm[side][k] = model.part[k] == armParts[side];
 +			if (arm[side][k] && k < own) shoulder[side] = std::max(shoulder[side], model.up[k]);
@@ -118977,6 +119013,232 @@ index 000000000..58b7dbbf3
 +		model.walkAhead[phase] = std::move(ahead);
 +		model.walkUp[phase] = std::move(up);
 +	}
++}
++
++// ---- The unit table's "walk: frames" and "parts: colours", for a body drawn on one frame (see Routine::legsByWalk and
++// Routine::colourParts): what its walk frames move ----
++
++/// A walk frame is laid over the standing drawing seen the same way, shifted as the upper half of that drawing agrees
++/// with it best (the bob, or the whole drawing drawn a pixel aside: up to WalkShiftAcross sprite pixels across and
++/// WalkShiftUp up or down); a pixel drawn in the one and not in the other moves in that phase, and the walk moves it if
++/// it does in WalkMovesLeast phases or more. (Colours alone change with the shading as a drawing is redrawn for each
++/// phase: they are no movement.)
++constexpr int WalkShiftAcross = 2, WalkShiftUp = 3, WalkMovesLeast = 2;
++/// What the walk moves is the legs unless more than WalkTopMost of its moving pixels lie in the drawing's top third: the
++/// whole body sways as it walks (XPiratez's Imp: an eighth to a fifth of them there; the 40k mod's Tyranid: none to one in
++/// sixty).
++/// Then, and where the walk moves under WalkMovingLeast sprite pixels, the legs are below WholeHip as ever.
++constexpr float WalkTopMost = 0.05f;
++constexpr int WalkMovingLeast = 8;
++/// The legs' rows: from the lowest row with WalkRowLeast of the most moving pixels any row has, up, each with as many or
++/// more; the highest is the hip (above it the walk moves no more than an arm's or a claw's edge). That lowest row lies
++/// within WalkFeetReach of the drawing's height of its foot, or the walk moves no legs.
++constexpr float WalkRowLeast = 0.25f, WalkFeetReach = 0.25f;
++/// A leg's pixel, on the legs' rows: a pixel of the standing drawing that the walk moves, or that lies between two it
++/// moves on its row no more than WalkFill sprite pixels apart, or that is of a stretch of its row's drawing no longer
++/// than WalkRunMost sprite pixels which the walk moves at both ends (a leg's middle, drawn alike in every phase, its
++/// edges moving).
++constexpr int WalkFill = 4, WalkRunMost = 12;
++
++/// The drawn rows of a frame, top and bottom; false if nothing is drawn.
++bool drawnRows(const std::vector<Uint8> &frame, int &top, int &bottom)
++{
++	top = FrameSize; bottom = -1;
++	for (int i = 0; i < (int)frame.size(); ++i) if (frame[i]) { top = std::min(top, i / FrameSize); bottom = std::max(bottom, i / FrameSize); }
++	return bottom >= 0;
++}
++
++/// What a view's walk moves (see WalkMovesLeast), a byte a pixel: from the standing drawing seen that way and the walk's
++/// 8 frames from there; false where a frame is missing or nothing is drawn.
++bool walkMoving(const std::vector<Uint8> &stand, const std::vector<Uint8> *const walk[8], std::vector<Uint8> &moving)
++{
++	int top, bottom;
++	if ((int)stand.size() != FrameSize * FrameSize || !drawnRows(stand, top, bottom)) return false;
++	const int upper = top + (bottom - top + 1) / 2; // (the rows the shift is matched on)
++	std::vector<Uint8> moves((size_t)FrameSize * FrameSize, 0);
++	for (int phase = 0; phase < 8; ++phase)
++	{
++		const std::vector<Uint8> &frame = *walk[phase];
++		if ((int)frame.size() != FrameSize * FrameSize) return false;
++		auto drawn = [&](int column, int row) { return column >= 0 && row >= 0 && column < FrameSize && row < FrameSize && frame[row * FrameSize + column] != 0; };
++		int fewest = -1, shiftAcross = 0, shiftUp = 0;
++		for (int dy = -WalkShiftUp; dy <= WalkShiftUp; ++dy)
++			for (int dx = -WalkShiftAcross; dx <= WalkShiftAcross; ++dx)
++			{
++				int differ = 0;
++				for (int row = 0; row < upper; ++row)
++					for (int column = 0; column < FrameSize; ++column)
++						differ += drawn(column - dx * VOXELSCALE, row - dy * VOXELSCALE) != (stand[row * FrameSize + column] != 0);
++				// (the fewest differences; of shifts as good, the smallest)
++				if (fewest < 0 || differ < fewest || (differ == fewest && std::abs(dx) + std::abs(dy) < std::abs(shiftAcross) + std::abs(shiftUp)))
++				{
++					fewest = differ; shiftAcross = dx; shiftUp = dy;
++				}
++			}
++		for (int row = 0; row < FrameSize; ++row)
++			for (int column = 0; column < FrameSize; ++column)
++				if (drawn(column - shiftAcross * VOXELSCALE, row - shiftUp * VOXELSCALE) != (stand[row * FrameSize + column] != 0)) ++moves[row * FrameSize + column];
++	}
++	moving.assign((size_t)FrameSize * FrameSize, 0);
++	for (int i = 0; i < FrameSize * FrameSize; ++i) moving[i] = moves[i] >= WalkMovesLeast;
++	return true;
++}
++
++/// The legs in a view's standing drawing, by what its walk moves (see walkMoving, WalkTopMost, WalkRowLeast, WalkFill),
++/// a byte a pixel; false where the walk moves no legs, the whole body swaying or nothing to read.
++bool walkLegPixels(const std::vector<Uint8> &stand, const std::vector<Uint8> &moving, std::vector<Uint8> &legs)
++{
++	int top, bottom;
++	if (!drawnRows(stand, top, bottom)) return false;
++	const int height = bottom - top + 1;
++	std::vector<int> count(FrameSize, 0);
++	int total = 0, onTop = 0, most = 0;
++	for (int i = 0; i < FrameSize * FrameSize; ++i)
++	{
++		if (!moving[i]) continue;
++		++total;
++		++count[i / FrameSize];
++		if (i / FrameSize < top + height / 3) ++onTop;
++	}
++	for (int row = 0; row < FrameSize; ++row) most = std::max(most, count[row]);
++	if (total < WalkMovingLeast * VOXELSCALE * VOXELSCALE || onTop > WalkTopMost * total) return false;
++	int lowest = FrameSize - 1;
++	while (lowest >= 0 && count[lowest] < WalkRowLeast * most) --lowest;
++	if (lowest < 0 || lowest < bottom - WalkFeetReach * height) return false;
++	int hip = lowest;
++	while (hip > 0 && count[hip - 1] >= WalkRowLeast * most) --hip;
++	legs.assign((size_t)FrameSize * FrameSize, 0);
++	const int fill = WalkFill * VOXELSCALE, runMost = WalkRunMost * VOXELSCALE;
++	for (int row = hip; row < FrameSize; ++row)
++	{
++		const Uint8 *moved = &moving[row * FrameSize], *drawn = &stand[row * FrameSize];
++		auto movedAt = [&](int column) { return column >= 0 && column < FrameSize && moved[column]; };
++		for (int column = 0; column < FrameSize; ++column)
++		{
++			if (!drawn[column]) continue;
++			int left = -1, right = -1; // (the nearest moving pixels on either side, within reach)
++			for (int c = column; c >= std::max(0, column - fill) && left < 0; --c) if (moved[c]) left = c;
++			for (int c = column; c <= std::min(FrameSize - 1, column + fill) && right < 0; ++c) if (moved[c]) right = c;
++			if (left >= 0 && right >= 0 && right - left <= fill) legs[row * FrameSize + column] = 1;
++		}
++		// (a stretch of the row's drawing moving at both ends, a leg's width or less: all of it)
++		for (int first = 0; first < FrameSize;)
++		{
++			if (!drawn[first]) { ++first; continue; }
++			int last = first;
++			while (last + 1 < FrameSize && drawn[last + 1]) ++last;
++			if (last - first + 1 <= runMost && (movedAt(first) || movedAt(first - 1)) && (movedAt(last) || movedAt(last + 1)))
++				for (int column = first; column <= last; ++column) legs[row * FrameSize + column] = 1;
++			first = last + 1;
++		}
++	}
++	return true;
++}
++
++/// The legs of a body drawn on one frame that the unit table names "walk: frames", by what its walk moves: from the
++/// front (its walk's frames seen from there, see WalkFrames::front) and, unless `frontOnly`, from its right side;
++/// `legs[0]` the front's leg pixels, `legs[1]` the side's. False where either moves no legs (see walkLegPixels): the
++/// legs are then below WholeHip as ever.
++bool walkLegsOf(const PartFrames &whole, const WalkFrames &walks, bool frontOnly, std::vector<Uint8> legs[2])
++{
++	if (!walks.any) return false;
++	const std::vector<Uint8> *front[8], *side[8];
++	for (int phase = 0; phase < 8; ++phase)
++	{
++		front[phase] = &walks.front[phase];
++		side[phase] = &walks.legs[phase][0]; // (WalkViews[0]: the right side)
++	}
++	std::vector<Uint8> moving;
++	if (!walkMoving(whole.frame[Front], front, moving) || !walkLegPixels(whole.frame[Front], moving, legs[0])) return false;
++	if (frontOnly) return true;
++	return walkMoving(whole.frame[RightSide], side, moving) && walkLegPixels(whole.frame[RightSide], moving, legs[1]);
++}
++
++/// Whether a leg pixel of a view (see walkLegPixels) is where a point of the body is seen from there along the views'
++/// slant, or a pixel beside it (a cube's middle may lie a pixel off its drawing: the carving forgives a drawing).
++bool onWalkLegs(const std::vector<Uint8> &legs, int d, float right, float ahead, float up)
++{
++	float column, row, nearness;
++	project(right, ahead, up, d, false, column, row, nearness);
++	const int c = (int)std::floor(column), r = (int)std::floor(row);
++	for (int dr = -VOXELSCALE; dr <= VOXELSCALE; ++dr)
++		for (int dc = -VOXELSCALE; dc <= VOXELSCALE; ++dc)
++		{
++			const int x = c + dc, y = r + dr;
++			if (x >= 0 && y >= 0 && x < FrameSize && y < FrameSize && legs[y * FrameSize + x]) return true;
++		}
++	return false;
++}
++
++/// Where across the legs found by the walk part (see makeWalk's legSplit): in the lower half of the legs, where they
++/// stand apart, the middle of the widest gap across between their voxels, if it is a voxel or more wide; else the body's
++/// middle.
++float walkLegsApart(const VoxelUnitModel &model)
++{
++	float hip = -1e9f, foot = 1e9f;
++	for (size_t k = 0; k < model.part.size(); ++k)
++	{
++		if (model.part[k] != VoxelUnitModel::Legs) continue;
++		hip = std::max(hip, model.up[k]);
++		foot = std::min(foot, model.up[k]);
++	}
++	std::vector<float> across;
++	for (size_t k = 0; k < model.part.size(); ++k)
++		if (model.part[k] == VoxelUnitModel::Legs && model.up[k] < (hip + foot) * 0.5f) across.push_back(model.right[k]);
++	std::sort(across.begin(), across.end());
++	float widest = 0.0f, split = 0.0f;
++	for (size_t i = 1; i < across.size(); ++i)
++		if (across[i] - across[i - 1] > widest) { widest = across[i] - across[i - 1]; split = (across[i] + across[i - 1]) * 0.5f; }
++	return widest >= 1.0f * VOXELSCALE ? split : 0.0f;
++}
++
++/// "parts: colours": a colour group (a block of 16 palette shades) is a part of its own if its walk views' standing
++/// drawings (see WalkViews) draw ColourPartLeast sprite pixels of it or more in their legs' zone (below WholeHip of each
++/// drawing's height), and its walk moves under ColourPartStill as large a share of those as of all the zone's pixels: a
++/// shell, a tail, claws hanging there that the legs walk past (The X-Com Files' Spitter: its shell on its back, none of
++/// it moving where three fifths of the rest there does). A part drawn in the legs' own colours stays a leg's: by colour,
++/// the 40k mod's Obliterator's gun arm, flesh in its own colours but its metal the grey of its legs, came apart.
++constexpr int ColourPartLeast = 12;
++constexpr float ColourPartStill = 0.25f;
++
++/// The colour groups of a body drawn on one frame that are parts of their own (see ColourPartLeast), a bit each.
++Uint16 colourPartGroups(const PartFrames &whole, const WalkFrames &walks)
++{
++	if (!walks.any) return 0;
++	int drawn[16] = {}, moved[16] = {}, allDrawn = 0, allMoved = 0;
++	for (int view = 0; view < 2; ++view)
++	{
++		const int d = WalkViews[view];
++		const std::vector<Uint8> *frames[8];
++		for (int phase = 0; phase < 8; ++phase) frames[phase] = &walks.legs[phase][view];
++		std::vector<Uint8> moving;
++		int top, bottom;
++		if (!walkMoving(whole.frame[d], frames, moving) || !drawnRows(whole.frame[d], top, bottom)) continue;
++		const int zone = bottom + 1 - (int)(WholeHip * (bottom - top + 1));
++		for (int i = std::max(0, zone) * FrameSize; i < FrameSize * FrameSize; ++i)
++		{
++			const Uint8 colour = whole.frame[d][i];
++			if (!colour) continue;
++			++drawn[colour >> 4];
++			++allDrawn;
++			if (moving[i]) { ++moved[colour >> 4]; ++allMoved; }
++		}
++	}
++	Uint16 groups = 0;
++	for (int group = 0; group < 16 && allDrawn; ++group)
++	{
++		if (drawn[group] < ColourPartLeast * VOXELSCALE * VOXELSCALE) continue;
++		if ((float)moved[group] / drawn[group] < ColourPartStill * allMoved / allDrawn) groups |= (Uint16)(1u << group);
++	}
++	return groups;
++}
++
++/// A body's legs as "parts: colours" leaves them: a cube of a leg painted in a colour group that is a part of its own
++/// (see colourPartGroups) is the body's, as a tail made apart is, and doesn't swing with the leg.
++void keepColourParts(VoxelUnitModel &model, Uint16 groups)
++{
++	for (size_t k = 0; groups && k < model.part.size(); ++k)
++		if (model.part[k] == VoxelUnitModel::Legs && (groups >> (model.colours[k * 16] >> 4) & 1)) model.part[k] = VoxelUnitModel::Torso;
 +}
 +
 +/// Where the 8 frames of a part agree its middle is (right, ahead, up): the point whose projections come nearest the
@@ -120443,7 +120705,22 @@ index 000000000..58b7dbbf3
 +		for (size_t k = 0; k < count; ++k) top = std::max(top, model->up[k]);
 +		for (size_t k = 0; k < count; ++k) if (model->up[k] < top * WholeHip) side = std::max(side, std::abs(model->right[k]));
 +		for (size_t k = 0; k < count; ++k) if (model->up[k] < top * WholeHip && std::abs(model->right[k]) > side * WholeMiddle) model->part[k] = VoxelUnitModel::Legs;
-+		makeWalk(*model, routine, false, false, walks, false);
++		// (Named "walk: frames" too: its legs are the cubes whose pixels of the front drawing its walk seen from the front
++		// moves, see walkLegsOf. Below WholeHip, the Tyranid's lower claws, hanging beside its legs, swung with them as
++		// thighs, and so did its belly over its hip.)
++		std::vector<Uint8> walkLegs[2];
++		const bool legsWalked = routine.legsByWalk && routine.legsSwing && walkLegsOf(part, walks, true, walkLegs);
++		for (size_t k = 0; legsWalked && k < count; ++k)
++		{
++			float column, row, nearness;
++			project(model->right[k], 0.0f, model->up[k], Front, true, column, row, nearness); // (the pixel it was made from)
++			const int x = (int)std::floor(column), y = (int)std::floor(row);
++			const bool walked = x >= 0 && y >= 0 && x < FrameSize && y < FrameSize && walkLegs[0][y * FrameSize + x];
++			model->part[k] = walked ? VoxelUnitModel::Legs : VoxelUnitModel::Torso;
++		}
++		// (and "parts: colours", see colourPartGroups)
++		if (routine.colourParts) keepColourParts(*model, colourPartGroups(part, walks));
++		makeWalk(*model, routine, false, false, walks, false, legsWalked ? walkLegsApart(*model) : 0.0f);
 +	}
 +	else
 +	{
@@ -121516,6 +121793,12 @@ index 000000000..58b7dbbf3
 +	if (!parts[0].any) return nullptr;
 +	useGrid(routine.big ? 2 : 1);
 +	if (routine.relief && routine.whole && !routine.big) return reliefModel(parts[0], deaths, corpse, lying, palette, routine, walks);
++	// (The unit table's "walk: frames" and "parts: colours", for a body drawn on one frame, one tile big, by name: its legs
++	// by what its walk moves, from the front and the right side, and the colour groups that are parts of their own;
++	// read from its drawings as drawn, before their outlines go. See walkLegsOf and colourPartGroups.)
++	std::vector<Uint8> walkLegs[2];
++	const bool legsWalked = routine.legsByWalk && routine.whole && !routine.big && routine.humanoid && routine.legsSwing && walkLegsOf(parts[0], walks, false, walkLegs);
++	const Uint16 partGroups = routine.colourParts && routine.whole && !routine.big ? colourPartGroups(parts[0], walks) : 0;
 +	// (A tank the unit table names "shape: tank", hull, turret and gun drawn in one picture a side: two boxes fitted to
 +	// its drawings, see boxTank. Drawn by a walker's routine, it walks on no legs.)
 +	const bool boxed = routine.big && routine.whole && (routine.traits & 524288) != 0;
@@ -122519,6 +122802,13 @@ index 000000000..58b7dbbf3
 +		{
 +			if (model->up[k] < wholeTop * WholeHip && std::abs(model->right[k]) > wholeSide * WholeMiddle) model->part[k] = VoxelUnitModel::Legs;
 +		}
++		// ("walk: frames": the legs are the cubes its walk moves both seen from the front and from the side, see walkLegsOf;
++		// below WholeHip, what hangs beside the legs there, a hand, a claw, swung with them, and so did a belly over the hip)
++		for (size_t k = 0; legsWalked && k < count; ++k)
++		{
++			const bool walked = onWalkLegs(walkLegs[0], Front, model->right[k], model->ahead[k], model->up[k]) && onWalkLegs(walkLegs[1], RightSide, model->right[k], model->ahead[k], model->up[k]);
++			model->part[k] = walked ? VoxelUnitModel::Legs : VoxelUnitModel::Torso;
++		}
 +	}
 +	// The items in hand; the body matched to its drawings view by view; and the walk (an arm holding something held still,
 +	// as the game's frames do: an item in both hands holds both).
@@ -122883,7 +123173,9 @@ index 000000000..58b7dbbf3
 +	// (a one-frame walker's pieces over its legs are legs too: they swing with them)
 +	for (size_t k = model->addedFrom; wholeTop > 0.0f && k < model->part.size(); ++k)
 +	{
-+		if (model->part[k] != VoxelUnitModel::Item && model->up[k] < wholeTop * WholeHip && std::abs(model->right[k]) > wholeSide * WholeMiddle) model->part[k] = VoxelUnitModel::Legs;
++		if (model->part[k] == VoxelUnitModel::Item) continue;
++		const bool walked = legsWalked && onWalkLegs(walkLegs[0], Front, model->right[k], model->ahead[k], model->up[k]) && onWalkLegs(walkLegs[1], RightSide, model->right[k], model->ahead[k], model->up[k]);
++		if (legsWalked ? walked : (model->up[k] < wholeTop * WholeHip && std::abs(model->right[k]) > wholeSide * WholeMiddle)) model->part[k] = VoxelUnitModel::Legs;
 +	}
 +	if (!OneBody)
 +	{
@@ -122927,7 +123219,10 @@ index 000000000..58b7dbbf3
 +		if (across >= 0 && along >= 0 && up >= 0 && across < GridAcross && along < GridAlong && up < GridUp && SweptTailCells[cellIndex(across, along, up)])
 +			model->part[k] = VoxelUnitModel::Torso;
 +	}
-+	makeWalk(*model, routine, leftHolds, rightHolds, walks, beast);
++	// ("parts: colours": what of the legs is painted in a part's colours is the body's, see colourPartGroups)
++	keepColourParts(*model, partGroups);
++	// (legs found by the walk swing each as one, about where they stand apart: see walkLegsApart)
++	makeWalk(*model, routine, leftHolds, rightHolds, walks, beast, legsWalked ? walkLegsApart(*model) : 0.0f);
 +	// (a small turret's wreck is its own block too, as a big turret's: its corpse's picture laid flat on the floor as a
 +	// body's is was "a big metal smear", the same issue)
 +	makeFalls(*model, deaths, corpse, lying, palette, routine.big || smallTurret, bigHull || smallTurret, routine.beast || legsASide,
@@ -123020,10 +123315,10 @@ index 000000000..58b7dbbf3
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelBodies.h b/src/FirstPerson/FirstPersonVoxelBodies.h
 new file mode 100644
-index 000000000..eece060a0
+index 000000000..f0fbedd35
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelBodies.h
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,174 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -123137,7 +123432,11 @@ index 000000000..eece060a0
 +/// VoxelUnits::modelFor): its one drawing given volume is its body (see reliefModel).
 +/// FlatTop, flatUnder: the unit table names it "flat:" or "flatUnder:": what of the body stands above its widest
 +/// level, and what hangs under it, is pressed to that share of its height and rounded off (see pressFlat); 1: as ever.
-+struct Routine { int number; bool whole, humanoid, legsSwing, armsSwing; int bob[8]; bool big = false; bool still = false; bool beast = false; float torsoDepth = 0.0f; bool backTop = false; bool frontal = false; bool relief = false; int arms = 0; float tankHull = 0.0f, tankTop = 0.0f; bool kneeling = false; bool standard = false; bool sides = false; int traits = 0; float flatTop = 1.0f, flatUnder = 1.0f; };
++/// LegsByWalk: the unit table names it "walk: frames": a walker drawn on one frame has for its legs what its walk frames
++/// move, not all below WholeHip of its height (see walkLegsOf in FirstPersonVoxelBodies.cpp). ColourParts: the unit table
++/// names it "parts: colours": what of a body drawn on one frame is drawn in colours its walk doesn't move is a part of
++/// its own, which never swings with a leg (see colourPartGroups there). Both false for every unit the table doesn't name so.
++struct Routine { int number; bool whole, humanoid, legsSwing, armsSwing; int bob[8]; bool big = false; bool still = false; bool beast = false; float torsoDepth = 0.0f; bool backTop = false; bool frontal = false; bool relief = false; int arms = 0; float tankHull = 0.0f, tankTop = 0.0f; bool kneeling = false; bool standard = false; bool sides = false; int traits = 0; float flatTop = 1.0f, flatUnder = 1.0f; bool legsByWalk = false; bool colourParts = false; };
 +/// The routine's way of drawing, or null for one not given a voxel body.
 +const Routine *routineFor(int number);
 +
@@ -123156,10 +123455,13 @@ index 000000000..eece060a0
 +/// matched in (WalkViews: the right side, where a leg swings across the view, and the front right, where the near leg
 +/// and the far one part), the frame of its legs (of all of it, for a body drawn on one frame) and of each arm (right,
 +/// left). Empty for a unit that doesn't walk in its own frames.
++/// Front: each phase's frame of all of it seen from the front (Front), for a walker drawn on one frame that the unit
++/// table names "walk: frames" (its legs are what the walk moves, see Routine::legsByWalk); empty for every other unit.
 +constexpr int WalkViews[2] = { RightSide, 2 };
 +struct WalkFrames
 +{
 +	std::vector<Uint8> legs[8][2], arms[8][2][2];
++	std::vector<Uint8> front[8];
 +	bool any = false;
 +};
 +
@@ -123193,10 +123495,10 @@ index 000000000..eece060a0
 +}
 diff --git a/src/FirstPerson/FirstPersonVoxelBodiesFine.cpp b/src/FirstPerson/FirstPersonVoxelBodiesFine.cpp
 new file mode 100644
-index 000000000..920ee9c99
+index 000000000..0c73b77bc
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelBodiesFine.cpp
-@@ -0,0 +1,113 @@
+@@ -0,0 +1,116 @@
 +/*
 + * FirstPersonVoxelBodiesFine.cpp: the voxel bodies' builder a second time, twice as fine (see
 + * FirstPersonVoxelBodiesFine.h): the same source, FirstPersonVoxelBodies.cpp, with VOXELSCALE 2 and under a name of its
@@ -123288,6 +123590,7 @@ index 000000000..920ee9c99
 +			for (int side = 0; side < 2; ++side) walks.arms[phase][view][side] = enlarged(source.walkArms[phase][view][side]);
 +		}
 +	}
++	for (int phase = 0; phase < 8; ++phase) walks.front[phase] = enlarged(source.walkFront[phase]);
 +	Routine made = *routine;
 +	made.still = source.still;
 +	made.beast = source.beast;
@@ -123304,6 +123607,8 @@ index 000000000..920ee9c99
 +	made.tankTop = source.tankTop;
 +	made.flatTop = source.flatTop;
 +	made.flatUnder = source.flatUnder;
++	made.legsByWalk = source.legsByWalk;
++	made.colourParts = source.colourParts;
 +	std::unique_ptr<VoxelUnitModel> model = makeModel(parts, composite, items, deaths, corpse, lying, walks, source.aiming, made, palette);
 +	if (model) model->unit = 1.0f / VOXELSCALE;
 +	return model;
@@ -123312,10 +123617,10 @@ index 000000000..920ee9c99
 +}
 diff --git a/src/FirstPerson/FirstPersonVoxelBodiesFine.h b/src/FirstPerson/FirstPersonVoxelBodiesFine.h
 new file mode 100644
-index 000000000..b9d9fffaf
+index 000000000..895a72186
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelBodiesFine.h
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,55 @@
 +#pragma once
 +/*
 + * FirstPersonVoxelBodiesFine.h: the voxel bodies made twice as fine (see FineBodies): the builder of
@@ -123362,6 +123667,9 @@ index 000000000..b9d9fffaf
 +	int arms = 0; // (its arms outside the body, coloured along their length, by the mod's rules: see Routine)
 +	float tankHull = 0.0f, tankTop = 0.0f; // (a tank's deck and top, voxels: see Routine)
 +	float flatTop = 1.0f, flatUnder = 1.0f; // (pressed flatter above and under its widest level, by the mod's rules: see Routine)
++	std::vector<Uint8> walkFront[8]; // (the walk's frames seen from the front, for a unit named "walk: frames": see WalkFrames)
++	bool legsByWalk = false; // (its legs by what its walk moves, by the mod's rules: see Routine)
++	bool colourParts = false; // (its colour groups its walk doesn't move parts of their own, by the mod's rules: see Routine)
 +};
 +
 +/// Makes a body twice as fine from a unit's frames; null if it has no torso (or its routine has no bodies).
@@ -123848,10 +124156,10 @@ index 000000000..2b8e58cc7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.cpp b/src/FirstPerson/FirstPersonVoxelUnits.cpp
 new file mode 100644
-index 000000000..b931310da
+index 000000000..50adbc112
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.cpp
-@@ -0,0 +1,1702 @@
+@@ -0,0 +1,1752 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -124105,6 +124413,8 @@ index 000000000..b931310da
 +	int traits = 0; // (a round trunk, a head of face and hair, by the unit table: see Routine)
 +	float tankHull = 0.0f, tankTop = 0.0f; // (a tank's deck and top, voxels: see Routine)
 +	float flatTop = 1.0f, flatUnder = 1.0f; // (pressed flatter above and under its widest level, by the unit table: see Routine)
++	bool legsByWalk = false; // (its legs by what its walk moves, by the unit table: see Routine)
++	bool colourParts = false; // (its colour groups its walk doesn't move parts of their own, by the unit table: see Routine)
 +	bool fine = false; // (made twice as fine: see FineBodies)
 +	const Routine *routine = nullptr;
 +	int unitId = 0, status = 0; // (the unit's, for dump's file names)
@@ -124451,6 +124761,19 @@ index 000000000..b931310da
 +					walks.arms[phase][view][1] = pixelsOf(frames[1].get());
 +				}
 +			}
++			// (and from the front, all of it, for a walker drawn on one frame that the unit table names "walk: frames": its
++			// legs are what its walk moves, see VoxelBodies::Routine::legsByWalk; no other unit's frames are drawn so)
++			if (look.legsByWalk == 1 && routine->whole && !routine->big)
++			{
++				for (auto &frame : frames) frame->clear();
++				unitSprite.setViewRotation(Front - unit->getDirection());
++				unitSprite.setWalkOverride(phase);
++				unitSprite.setPartCapture(capture);
++				unitSprite.draw(unit, 0, 16, 8, 0, mask, false);
++				unitSprite.setPartCapture(nullptr);
++				unitSprite.setWalkOverride(-1);
++				walks.front[phase] = pixelsOf(frames[0].get());
++			}
 +		}
 +		walks.any = true;
 +	}
@@ -124625,6 +124948,7 @@ index 000000000..b931310da
 +			for (auto &phase : walks.arms)
 +				for (auto &view : phase)
 +					for (auto &side : view) fillDither(side, FrameSize, FrameSize);
++			for (auto &frame : walks.front) fillDither(frame, FrameSize, FrameSize);
 +		}
 +		drawn = holes = 0;
 +		ditherHoles(corpse, FrameSize, FrameSize, drawn, holes);
@@ -124821,6 +125145,20 @@ index 000000000..b931310da
 +		const Uint8 kneel[2] = { 'k', 1 };
 +		hashBytes(hash, kneel, 2);
 +	}
++	// (its legs by what its walk moves, by the unit table, and its walk's frames from the front drawn for it: only said of
++	// a unit hashed in, as above)
++	if (look.legsByWalk == 1)
++	{
++		const Uint8 walked[2] = { 'L', 1 };
++		hashBytes(hash, walked, 2);
++		for (const auto &frame : walks.front) hashBytes(hash, frame.data(), frame.size());
++	}
++	// (its colour groups its walk doesn't move parts of their own, by the unit table: the same)
++	if (look.colourParts == 1)
++	{
++		const Uint8 coloured[2] = { 'C', 1 };
++		hashBytes(hash, coloured, 2);
++	}
 +	_byQuick[quick] = hash;
 +	auto alike = _byFrames.find(hash);
 +	if (alike != _byFrames.end())
@@ -124900,6 +125238,10 @@ index 000000000..b931310da
 +		job->tankTop = tankTop;
 +		job->flatTop = flatTop / 100.0f;
 +		job->flatUnder = flatUnder / 100.0f;
++		// (its legs by what its walk moves, and its colour groups its walk doesn't move parts of their own, by the unit
++		// table: see VoxelBodies::Routine)
++		job->legsByWalk = look.legsByWalk == 1;
++		job->colourParts = look.colourParts == 1;
 +		job->fine = FineBodies;
 +		job->routine = routine;
 +		std::copy(palette, palette + 256, job->palette);
@@ -125334,6 +125676,9 @@ index 000000000..b931310da
 +					for (int side = 0; side < 2; ++side) source.walkArms[phase][view][side] = job->walks.arms[phase][view][side];
 +				}
 +			source.walkAny = job->walks.any;
++			for (int phase = 0; phase < 8; ++phase) source.walkFront[phase] = job->walks.front[phase];
++			source.legsByWalk = job->legsByWalk;
++			source.colourParts = job->colourParts;
 +			source.aiming = job->aiming;
 +			source.still = job->still;
 +			source.beast = job->beast;
@@ -125371,6 +125716,8 @@ index 000000000..b931310da
 +			routine.tankTop = job->tankTop;
 +			routine.flatTop = job->flatTop;
 +			routine.flatUnder = job->flatUnder;
++			routine.legsByWalk = job->legsByWalk;
++			routine.colourParts = job->colourParts;
 +			model = makeModel(parts, job->composite, job->items, job->deaths, job->corpse, job->lying, job->walks, job->aiming, routine, job->palette);
 +		}
 +		if (model)
@@ -125462,7 +125809,8 @@ index 000000000..b931310da
 + * A developer's aid (the environment variable OXC3D_VOXELDUMP names a folder): writes what a body was made from and
 + * what it is, as unit<id>_<status>[k] (k: kneeling) and these endings: .frames (the parts' frames, 6 parts x 8
 + * directions x 64x64, then the two items' pictures: width, height, pixels), .deaths (the death frames and the corpse's
-+ * picture), .walkframes (the walk's frames: phase x view x legs, right arm, left arm), .composite (the parts laid over
++ * picture), .walkframes (the walk's frames: phase x view x legs, right arm, left arm; .walkfront, of a unit the unit
++ * table names "walk: frames", each phase's from the front), .composite (the parts laid over
 + * each other, as the game draws them, for each direction: a unit drawn in parts), .job (its drawing routine, pose and
 + * items, its death frames' count and the palette), and the body (see writeModel: .points, .walk, .fall). The viewers
 + * in tools/voxel_units read them, and tools/voxel_units/rebuild makes the body again from them.
@@ -125512,8 +125860,8 @@ index 000000000..b931310da
 +
 +	if (FILE *file = std::fopen((base + ".job").c_str(), "w"))
 +	{
-+		std::fprintf(file, "routine %d whole %d big %d aiming %d twoHanded %d %d deaths %d corpse %d beast %d torso %d top %d frontal %d relief %d melee %d %d arms %d tank %d %d standard %d sides %d traits %d share %d %d flat %d %d\n", job.routine->number, job.routine->whole, job.routine->big,
-+			job.aiming, job.items[0].twoHanded, job.items[1].twoHanded, (int)job.deaths.size(), (int)!job.corpse.empty(), (int)job.beast, (int)std::lround(job.torsoDepth * 100.0f), (int)job.backTop, (int)job.frontal, (int)job.relief, (int)job.items[0].melee, (int)job.items[1].melee, job.arms, (int)job.tankHull, (int)job.tankTop, (int)job.standard, (int)job.sides, job.traits, (int)std::lround(job.items[0].share * 100.0f), (int)std::lround(job.items[1].share * 100.0f), (int)std::lround(job.flatTop * 100.0f), (int)std::lround(job.flatUnder * 100.0f));
++		std::fprintf(file, "routine %d whole %d big %d aiming %d twoHanded %d %d deaths %d corpse %d beast %d torso %d top %d frontal %d relief %d melee %d %d arms %d tank %d %d standard %d sides %d traits %d share %d %d flat %d %d walk %d parts %d\n", job.routine->number, job.routine->whole, job.routine->big,
++			job.aiming, job.items[0].twoHanded, job.items[1].twoHanded, (int)job.deaths.size(), (int)!job.corpse.empty(), (int)job.beast, (int)std::lround(job.torsoDepth * 100.0f), (int)job.backTop, (int)job.frontal, (int)job.relief, (int)job.items[0].melee, (int)job.items[1].melee, job.arms, (int)job.tankHull, (int)job.tankTop, (int)job.standard, (int)job.sides, job.traits, (int)std::lround(job.items[0].share * 100.0f), (int)std::lround(job.items[1].share * 100.0f), (int)std::lround(job.flatTop * 100.0f), (int)std::lround(job.flatUnder * 100.0f), (int)job.legsByWalk, (int)job.colourParts);
 +		for (int i = 0; i < 256; ++i) std::fprintf(file, "%d %d %d\n", job.palette[i].r, job.palette[i].g, job.palette[i].b);
 +		std::fclose(file);
 +	}
@@ -125528,6 +125876,16 @@ index 000000000..b931310da
 +					const std::vector<Uint8> *frames[3] = { &job.walks.legs[phase][view], &job.walks.arms[phase][view][0], &job.walks.arms[phase][view][1] };
 +					for (const auto *frame : frames) std::fwrite(frame->empty() ? none.data() : frame->data(), 1, FrameSize * FrameSize, file);
 +				}
++			std::fclose(file);
++		}
++	}
++	// (the walk's frames from the front, phase by phase, of a unit the unit table names "walk: frames")
++	if (job.walks.any && !job.walks.front[0].empty())
++	{
++		if (FILE *file = std::fopen((base + ".walkfront").c_str(), "wb"))
++		{
++			const std::vector<Uint8> none(FrameSize * FrameSize, 0);
++			for (const auto &frame : job.walks.front) std::fwrite(frame.empty() ? none.data() : frame.data(), 1, FrameSize * FrameSize, file);
 +			std::fclose(file);
 +		}
 +	}
@@ -131734,7 +132092,7 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..6d9e1428d
+index 000000000..e8191b21c
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
 @@ -0,0 +1,1651 @@
@@ -132154,7 +132512,7 @@ index 000000000..6d9e1428d
 +			"fpsHitboxes", "fpsGlowingOutlines", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
 +		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds", "fpsBurstSoundFreeze" } },
 +		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsCommandFeed" } },
-+		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
++		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoLaser", "fpsIsoArcs", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
 +		{ "STR_FPS_SECTION_VR", { "fpsVrMode", "fpsVrEyeSize", "fpsVrWeapon", "fpsVrTurning", "fpsVrLaser", "fpsVrSmoothing", "fpsVrFoveation" } },
 +		{ "STR_FPS_SECTION_GPU", { "fpsViewResolution", "fpsHudScale", "fpsRenderScale", "fpsPixelSize", "fpsShadows", "fpsSupersampling", "fpsSoftShadows", "fpsAllLightShadows", "fpsAmbientOcclusion",
 +			"fpsTrueColor", "fpsSmoothLight", "fpsColoredLights", "fpsReflections", "fpsLiquidScreens", "fpsLightShafts", "fpsSurfaceRelief", "fpsMetallic", "fpsVrCardEyes", "FPS", "fpsCounter" } },
@@ -133532,10 +133890,10 @@ index 000000000..31873e0eb
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 000000000..837f24897
+index 000000000..617300af5
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,853 @@
+@@ -0,0 +1,859 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -133698,6 +134056,8 @@ index 000000000..837f24897
 +		int neckNone = -1; // (no big head on a narrow torso is looked for: what is drawn under the shoulders is the trunk as drawn, no chin and thin neck: 1; looked for, as ever: 0)
 +		int piecesDropped = -1; // (a piece of its legs the carving cut off goes, as it went before 1.18: 1; joined back on, as every unit is: 0)
 +		int wreckTall = -1; // (a unit two tiles by two: its wreck as tall as its picture stands, as before 1.18: 1; at most 12 voxels, as every one's: 0)
++		int legsByWalk = -1; // (drawn on one frame, one tile big, a walker: its legs are what its walk frames move, seen from the front and the side: 1; below 42 in 100 of its height, off its middle, as ever: 0)
++		int colourParts = -1; // (drawn on one frame: a colour group its walk frames don't move where its legs are drawn, a shell, a tail, claws, is a part of its own that never swings with a leg: 1; as ever: 0)
 +	};
 +	/// Does a name hold a word of the unit table? A name's words are its runs of letters (STR_GHOST_GAL: STR, GHOST,
 +	/// GAL; BLACK_CAT.PCK: BLACK, CAT, PCK), and a pattern is a word (CAT: not CATGIRL), a word's start (GHOST*:
@@ -134089,7 +134449,7 @@ index 000000000..837f24897
 +			for (const auto& entry : units.children())
 +			{
 +				std::vector<std::string> names;
-+				std::string shape, top, sculpt, animation, arms, humanoid, trunk, head, tail, paint, kneel, hover, back, stands, waist, ears, neck, figure, gun, pieces, wreck;
++				std::string shape, top, sculpt, animation, arms, humanoid, trunk, head, tail, paint, kneel, hover, back, stands, waist, ears, neck, figure, gun, pieces, wreck, walk, partsBy;
 +				int seeThrough = 0, torsoDepth = 0, flat = 100, flatUnder = 100, legs = 0, barrels = 0;
 +				UnitLook look;
 +				entry.tryRead("names", names);
@@ -134131,6 +134491,8 @@ index 000000000..837f24897
 +				if (entry.tryRead("neck", neck)) look.neckNone = neck == "none" ? 1 : 0;
 +				if (entry.tryRead("pieces", pieces)) look.piecesDropped = pieces == "dropped" ? 1 : 0;
 +				if (entry.tryRead("wreck", wreck)) look.wreckTall = wreck == "tall" ? 1 : 0;
++				if (entry.tryRead("walk", walk)) look.legsByWalk = walk == "frames" ? 1 : 0;
++				if (entry.tryRead("parts", partsBy)) look.colourParts = partsBy == "colours" || partsBy == "colors" ? 1 : 0;
 +				if (entry.tryRead("figure", figure)) look.feminine = figure == "feminine" ? 1 : 0;
 +				if (entry.tryRead("legs", legs)) look.legs = std::clamp(legs, 0, 14);
 +				if (entry.tryRead("barrels", barrels)) look.barrels = std::clamp(barrels, 0, 4);
@@ -134289,6 +134651,8 @@ index 000000000..837f24897
 +			if (entry.second.neckNone != -1) look.neckNone = entry.second.neckNone;
 +			if (entry.second.piecesDropped != -1) look.piecesDropped = entry.second.piecesDropped;
 +			if (entry.second.wreckTall != -1) look.wreckTall = entry.second.wreckTall;
++			if (entry.second.legsByWalk != -1) look.legsByWalk = entry.second.legsByWalk;
++			if (entry.second.colourParts != -1) look.colourParts = entry.second.colourParts;
 +		}
 +		return look;
 +	}

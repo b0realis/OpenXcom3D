@@ -1758,6 +1758,12 @@ void createOptions(std::vector<OptionInfo> &options)
 	// flashlight on cursor", then "a third 3DIso flashlight option - 'cursor flashlight' that is just a general point light at
 	// the cursor location on the press of F"). Off by default.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoFlashlight", &fpsIsoFlashlight, 0, "STR_FPS_ISO_FLASHLIGHT", category));
+	// 3DIso's laser sight and arc preview (a player, GitHub issue #306: "Line drawn to shoot point at all times, not just when
+	// confirming fire. Arc previews, which do the same"; the owner: "yes a laser sight but a setting for 3DIso on/off", "Laser
+	// should be when targeting. And all laser and arcs preview etc are on/off settings"): while the map aims a straight shot, its
+	// line to where it goes; a throw or an arcing shot, its curve and landing (see FirstPersonMode::updateIsoTrajectory). On.
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoLaser", &fpsIsoLaser, true, "STR_FPS_ISO_LASER", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoArcs", &fpsIsoArcs, true, "STR_FPS_ISO_ARCS", category));
 	// (3DIso's level changes and art switches gliding, or at once as on the map: a player, GitHub issue #281)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoSmooth", &fpsIsoSmooth, true, "STR_FPS_ISO_SMOOTH", category));
 	// The isometric map as a command post's screens (see CommandFeed; the owner: "Live command feed - herein the iso mode

@@ -111,7 +111,11 @@ constexpr int PartCount = 6, BodyParts = 4, RightItem = 4, LeftItem = 5;
 /// VoxelUnits::modelFor): its one drawing given volume is its body (see reliefModel).
 /// FlatTop, flatUnder: the unit table names it "flat:" or "flatUnder:": what of the body stands above its widest
 /// level, and what hangs under it, is pressed to that share of its height and rounded off (see pressFlat); 1: as ever.
-struct Routine { int number; bool whole, humanoid, legsSwing, armsSwing; int bob[8]; bool big = false; bool still = false; bool beast = false; float torsoDepth = 0.0f; bool backTop = false; bool frontal = false; bool relief = false; int arms = 0; float tankHull = 0.0f, tankTop = 0.0f; bool kneeling = false; bool standard = false; bool sides = false; int traits = 0; float flatTop = 1.0f, flatUnder = 1.0f; };
+/// LegsByWalk: the unit table names it "walk: frames": a walker drawn on one frame has for its legs what its walk frames
+/// move, not all below WholeHip of its height (see walkLegsOf in FirstPersonVoxelBodies.cpp). ColourParts: the unit table
+/// names it "parts: colours": what of a body drawn on one frame is drawn in colours its walk doesn't move is a part of
+/// its own, which never swings with a leg (see colourPartGroups there). Both false for every unit the table doesn't name so.
+struct Routine { int number; bool whole, humanoid, legsSwing, armsSwing; int bob[8]; bool big = false; bool still = false; bool beast = false; float torsoDepth = 0.0f; bool backTop = false; bool frontal = false; bool relief = false; int arms = 0; float tankHull = 0.0f, tankTop = 0.0f; bool kneeling = false; bool standard = false; bool sides = false; int traits = 0; float flatTop = 1.0f, flatUnder = 1.0f; bool legsByWalk = false; bool colourParts = false; };
 /// The routine's way of drawing, or null for one not given a voxel body.
 const Routine *routineFor(int number);
 
@@ -130,10 +134,13 @@ struct PartFrames
 /// matched in (WalkViews: the right side, where a leg swings across the view, and the front right, where the near leg
 /// and the far one part), the frame of its legs (of all of it, for a body drawn on one frame) and of each arm (right,
 /// left). Empty for a unit that doesn't walk in its own frames.
+/// Front: each phase's frame of all of it seen from the front (Front), for a walker drawn on one frame that the unit
+/// table names "walk: frames" (its legs are what the walk moves, see Routine::legsByWalk); empty for every other unit.
 constexpr int WalkViews[2] = { RightSide, 2 };
 struct WalkFrames
 {
 	std::vector<Uint8> legs[8][2], arms[8][2][2];
+	std::vector<Uint8> front[8];
 	bool any = false;
 };
 

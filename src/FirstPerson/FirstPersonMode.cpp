@@ -2985,7 +2985,7 @@ void FirstPersonMode::think()
 	updateFeed(); // (the Live command feed, in the map's place with its setting on)
 	updateIsoView(); // (3DIso, research)
 	updateIsoBlastRing(); // (setting "Blast radius" in 3DIso)
-	updateIsoTrajectory(); // (setting "Show trajectory" in 3DIso, GitHub issue #306)
+	updateIsoTrajectory(); // (settings "3DIso laser sight" and "3DIso arc preview", GitHub issue #306)
 	updateHitSounds(); // (combat feedback also follows 3DIso, independently of the first-person crosshair)
 	updateDoomCheats(selected, now); // (before the map/3DIso return too: the same cheats in either 3D view)
 	watchMapLayers();

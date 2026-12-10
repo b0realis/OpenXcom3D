@@ -928,7 +928,7 @@ private:
 	/// Setting "Blast radius" in 3DIso: its ring for the game's own aim at the map's cursor (see updateIsoView).
 	void updateIsoBlastRing();
 	std::vector<int> _isoBlastKey;                      // ...what it was last worked out for (empty: none shown)
-	/// Setting "Show trajectory" in 3DIso (GitHub issue #306): the path the map's aim takes, whenever it aims (see updateIsoView).
+	/// Settings "3DIso laser sight" and "3DIso arc preview" (GitHub issue #306): the path the map's aim takes while it aims.
 	void updateIsoTrajectory();
 	std::vector<int> _isoTrajectoryKey;                 // ...what it was last worked out for (empty: none shown)
 	/// Setting "Aim at exact point" in 3DIso (GitHub issue #306): the point under the cursor a shot goes for, if any.

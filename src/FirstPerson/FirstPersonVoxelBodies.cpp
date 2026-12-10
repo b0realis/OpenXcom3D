@@ -3386,7 +3386,9 @@ struct WalkPose
 /// the bob, whose outlines in the two views (WalkFrames) agree best with the frames'. Otherwise a stride of LegSwing either
 /// way (the right leg forward at phase 0), the knee bending while its leg swings forward, the arms against the legs, the
 /// routine's bob (see Routine).
-void makeWalk(VoxelUnitModel &model, const Routine &routine, bool leftHolds, bool rightHolds, const WalkFrames &frames, bool beast)
+/// LegSplit: where across the legs part (voxels right of the body's middle): the leg points right of it are the right
+/// leg's, the rest the left's. 0 but for legs found by the walk (see walkLegsApart).
+void makeWalk(VoxelUnitModel &model, const Routine &routine, bool leftHolds, bool rightHolds, const WalkFrames &frames, bool beast, float legSplit = 0.0f)
 {
 	const size_t count = model.part.size(), own = std::min(count, model.addedFrom); // (the pieces added for a view: posed along, not fitted)
 	if (beast)
@@ -3446,7 +3448,7 @@ void makeWalk(VoxelUnitModel &model, const Routine &routine, bool leftHolds, boo
 		leg[side].resize(count); shin[side].resize(count); arm[side].resize(count);
 		for (size_t k = 0; k < count; ++k)
 		{
-			leg[side][k] = model.part[k] == VoxelUnitModel::Legs && (model.right[k] > 0) == (side == 0);
+			leg[side][k] = model.part[k] == VoxelUnitModel::Legs && (model.right[k] > legSplit) == (side == 0);
 			shin[side][k] = leg[side][k] && model.up[k] < knee;
 			arm[side][k] = model.part[k] == armParts[side];
 			if (arm[side][k] && k < own) shoulder[side] = std::max(shoulder[side], model.up[k]);
@@ -3575,6 +3577,232 @@ void makeWalk(VoxelUnitModel &model, const Routine &routine, bool leftHolds, boo
 		model.walkAhead[phase] = std::move(ahead);
 		model.walkUp[phase] = std::move(up);
 	}
+}
+
+// ---- The unit table's "walk: frames" and "parts: colours", for a body drawn on one frame (see Routine::legsByWalk and
+// Routine::colourParts): what its walk frames move ----
+
+/// A walk frame is laid over the standing drawing seen the same way, shifted as the upper half of that drawing agrees
+/// with it best (the bob, or the whole drawing drawn a pixel aside: up to WalkShiftAcross sprite pixels across and
+/// WalkShiftUp up or down); a pixel drawn in the one and not in the other moves in that phase, and the walk moves it if
+/// it does in WalkMovesLeast phases or more. (Colours alone change with the shading as a drawing is redrawn for each
+/// phase: they are no movement.)
+constexpr int WalkShiftAcross = 2, WalkShiftUp = 3, WalkMovesLeast = 2;
+/// What the walk moves is the legs unless more than WalkTopMost of its moving pixels lie in the drawing's top third: the
+/// whole body sways as it walks (XPiratez's Imp: an eighth to a fifth of them there; the 40k mod's Tyranid: none to one in
+/// sixty).
+/// Then, and where the walk moves under WalkMovingLeast sprite pixels, the legs are below WholeHip as ever.
+constexpr float WalkTopMost = 0.05f;
+constexpr int WalkMovingLeast = 8;
+/// The legs' rows: from the lowest row with WalkRowLeast of the most moving pixels any row has, up, each with as many or
+/// more; the highest is the hip (above it the walk moves no more than an arm's or a claw's edge). That lowest row lies
+/// within WalkFeetReach of the drawing's height of its foot, or the walk moves no legs.
+constexpr float WalkRowLeast = 0.25f, WalkFeetReach = 0.25f;
+/// A leg's pixel, on the legs' rows: a pixel of the standing drawing that the walk moves, or that lies between two it
+/// moves on its row no more than WalkFill sprite pixels apart, or that is of a stretch of its row's drawing no longer
+/// than WalkRunMost sprite pixels which the walk moves at both ends (a leg's middle, drawn alike in every phase, its
+/// edges moving).
+constexpr int WalkFill = 4, WalkRunMost = 12;
+
+/// The drawn rows of a frame, top and bottom; false if nothing is drawn.
+bool drawnRows(const std::vector<Uint8> &frame, int &top, int &bottom)
+{
+	top = FrameSize; bottom = -1;
+	for (int i = 0; i < (int)frame.size(); ++i) if (frame[i]) { top = std::min(top, i / FrameSize); bottom = std::max(bottom, i / FrameSize); }
+	return bottom >= 0;
+}
+
+/// What a view's walk moves (see WalkMovesLeast), a byte a pixel: from the standing drawing seen that way and the walk's
+/// 8 frames from there; false where a frame is missing or nothing is drawn.
+bool walkMoving(const std::vector<Uint8> &stand, const std::vector<Uint8> *const walk[8], std::vector<Uint8> &moving)
+{
+	int top, bottom;
+	if ((int)stand.size() != FrameSize * FrameSize || !drawnRows(stand, top, bottom)) return false;
+	const int upper = top + (bottom - top + 1) / 2; // (the rows the shift is matched on)
+	std::vector<Uint8> moves((size_t)FrameSize * FrameSize, 0);
+	for (int phase = 0; phase < 8; ++phase)
+	{
+		const std::vector<Uint8> &frame = *walk[phase];
+		if ((int)frame.size() != FrameSize * FrameSize) return false;
+		auto drawn = [&](int column, int row) { return column >= 0 && row >= 0 && column < FrameSize && row < FrameSize && frame[row * FrameSize + column] != 0; };
+		int fewest = -1, shiftAcross = 0, shiftUp = 0;
+		for (int dy = -WalkShiftUp; dy <= WalkShiftUp; ++dy)
+			for (int dx = -WalkShiftAcross; dx <= WalkShiftAcross; ++dx)
+			{
+				int differ = 0;
+				for (int row = 0; row < upper; ++row)
+					for (int column = 0; column < FrameSize; ++column)
+						differ += drawn(column - dx * VOXELSCALE, row - dy * VOXELSCALE) != (stand[row * FrameSize + column] != 0);
+				// (the fewest differences; of shifts as good, the smallest)
+				if (fewest < 0 || differ < fewest || (differ == fewest && std::abs(dx) + std::abs(dy) < std::abs(shiftAcross) + std::abs(shiftUp)))
+				{
+					fewest = differ; shiftAcross = dx; shiftUp = dy;
+				}
+			}
+		for (int row = 0; row < FrameSize; ++row)
+			for (int column = 0; column < FrameSize; ++column)
+				if (drawn(column - shiftAcross * VOXELSCALE, row - shiftUp * VOXELSCALE) != (stand[row * FrameSize + column] != 0)) ++moves[row * FrameSize + column];
+	}
+	moving.assign((size_t)FrameSize * FrameSize, 0);
+	for (int i = 0; i < FrameSize * FrameSize; ++i) moving[i] = moves[i] >= WalkMovesLeast;
+	return true;
+}
+
+/// The legs in a view's standing drawing, by what its walk moves (see walkMoving, WalkTopMost, WalkRowLeast, WalkFill),
+/// a byte a pixel; false where the walk moves no legs, the whole body swaying or nothing to read.
+bool walkLegPixels(const std::vector<Uint8> &stand, const std::vector<Uint8> &moving, std::vector<Uint8> &legs)
+{
+	int top, bottom;
+	if (!drawnRows(stand, top, bottom)) return false;
+	const int height = bottom - top + 1;
+	std::vector<int> count(FrameSize, 0);
+	int total = 0, onTop = 0, most = 0;
+	for (int i = 0; i < FrameSize * FrameSize; ++i)
+	{
+		if (!moving[i]) continue;
+		++total;
+		++count[i / FrameSize];
+		if (i / FrameSize < top + height / 3) ++onTop;
+	}
+	for (int row = 0; row < FrameSize; ++row) most = std::max(most, count[row]);
+	if (total < WalkMovingLeast * VOXELSCALE * VOXELSCALE || onTop > WalkTopMost * total) return false;
+	int lowest = FrameSize - 1;
+	while (lowest >= 0 && count[lowest] < WalkRowLeast * most) --lowest;
+	if (lowest < 0 || lowest < bottom - WalkFeetReach * height) return false;
+	int hip = lowest;
+	while (hip > 0 && count[hip - 1] >= WalkRowLeast * most) --hip;
+	legs.assign((size_t)FrameSize * FrameSize, 0);
+	const int fill = WalkFill * VOXELSCALE, runMost = WalkRunMost * VOXELSCALE;
+	for (int row = hip; row < FrameSize; ++row)
+	{
+		const Uint8 *moved = &moving[row * FrameSize], *drawn = &stand[row * FrameSize];
+		auto movedAt = [&](int column) { return column >= 0 && column < FrameSize && moved[column]; };
+		for (int column = 0; column < FrameSize; ++column)
+		{
+			if (!drawn[column]) continue;
+			int left = -1, right = -1; // (the nearest moving pixels on either side, within reach)
+			for (int c = column; c >= std::max(0, column - fill) && left < 0; --c) if (moved[c]) left = c;
+			for (int c = column; c <= std::min(FrameSize - 1, column + fill) && right < 0; ++c) if (moved[c]) right = c;
+			if (left >= 0 && right >= 0 && right - left <= fill) legs[row * FrameSize + column] = 1;
+		}
+		// (a stretch of the row's drawing moving at both ends, a leg's width or less: all of it)
+		for (int first = 0; first < FrameSize;)
+		{
+			if (!drawn[first]) { ++first; continue; }
+			int last = first;
+			while (last + 1 < FrameSize && drawn[last + 1]) ++last;
+			if (last - first + 1 <= runMost && (movedAt(first) || movedAt(first - 1)) && (movedAt(last) || movedAt(last + 1)))
+				for (int column = first; column <= last; ++column) legs[row * FrameSize + column] = 1;
+			first = last + 1;
+		}
+	}
+	return true;
+}
+
+/// The legs of a body drawn on one frame that the unit table names "walk: frames", by what its walk moves: from the
+/// front (its walk's frames seen from there, see WalkFrames::front) and, unless `frontOnly`, from its right side;
+/// `legs[0]` the front's leg pixels, `legs[1]` the side's. False where either moves no legs (see walkLegPixels): the
+/// legs are then below WholeHip as ever.
+bool walkLegsOf(const PartFrames &whole, const WalkFrames &walks, bool frontOnly, std::vector<Uint8> legs[2])
+{
+	if (!walks.any) return false;
+	const std::vector<Uint8> *front[8], *side[8];
+	for (int phase = 0; phase < 8; ++phase)
+	{
+		front[phase] = &walks.front[phase];
+		side[phase] = &walks.legs[phase][0]; // (WalkViews[0]: the right side)
+	}
+	std::vector<Uint8> moving;
+	if (!walkMoving(whole.frame[Front], front, moving) || !walkLegPixels(whole.frame[Front], moving, legs[0])) return false;
+	if (frontOnly) return true;
+	return walkMoving(whole.frame[RightSide], side, moving) && walkLegPixels(whole.frame[RightSide], moving, legs[1]);
+}
+
+/// Whether a leg pixel of a view (see walkLegPixels) is where a point of the body is seen from there along the views'
+/// slant, or a pixel beside it (a cube's middle may lie a pixel off its drawing: the carving forgives a drawing).
+bool onWalkLegs(const std::vector<Uint8> &legs, int d, float right, float ahead, float up)
+{
+	float column, row, nearness;
+	project(right, ahead, up, d, false, column, row, nearness);
+	const int c = (int)std::floor(column), r = (int)std::floor(row);
+	for (int dr = -VOXELSCALE; dr <= VOXELSCALE; ++dr)
+		for (int dc = -VOXELSCALE; dc <= VOXELSCALE; ++dc)
+		{
+			const int x = c + dc, y = r + dr;
+			if (x >= 0 && y >= 0 && x < FrameSize && y < FrameSize && legs[y * FrameSize + x]) return true;
+		}
+	return false;
+}
+
+/// Where across the legs found by the walk part (see makeWalk's legSplit): in the lower half of the legs, where they
+/// stand apart, the middle of the widest gap across between their voxels, if it is a voxel or more wide; else the body's
+/// middle.
+float walkLegsApart(const VoxelUnitModel &model)
+{
+	float hip = -1e9f, foot = 1e9f;
+	for (size_t k = 0; k < model.part.size(); ++k)
+	{
+		if (model.part[k] != VoxelUnitModel::Legs) continue;
+		hip = std::max(hip, model.up[k]);
+		foot = std::min(foot, model.up[k]);
+	}
+	std::vector<float> across;
+	for (size_t k = 0; k < model.part.size(); ++k)
+		if (model.part[k] == VoxelUnitModel::Legs && model.up[k] < (hip + foot) * 0.5f) across.push_back(model.right[k]);
+	std::sort(across.begin(), across.end());
+	float widest = 0.0f, split = 0.0f;
+	for (size_t i = 1; i < across.size(); ++i)
+		if (across[i] - across[i - 1] > widest) { widest = across[i] - across[i - 1]; split = (across[i] + across[i - 1]) * 0.5f; }
+	return widest >= 1.0f * VOXELSCALE ? split : 0.0f;
+}
+
+/// "parts: colours": a colour group (a block of 16 palette shades) is a part of its own if its walk views' standing
+/// drawings (see WalkViews) draw ColourPartLeast sprite pixels of it or more in their legs' zone (below WholeHip of each
+/// drawing's height), and its walk moves under ColourPartStill as large a share of those as of all the zone's pixels: a
+/// shell, a tail, claws hanging there that the legs walk past (The X-Com Files' Spitter: its shell on its back, none of
+/// it moving where three fifths of the rest there does). A part drawn in the legs' own colours stays a leg's: by colour,
+/// the 40k mod's Obliterator's gun arm, flesh in its own colours but its metal the grey of its legs, came apart.
+constexpr int ColourPartLeast = 12;
+constexpr float ColourPartStill = 0.25f;
+
+/// The colour groups of a body drawn on one frame that are parts of their own (see ColourPartLeast), a bit each.
+Uint16 colourPartGroups(const PartFrames &whole, const WalkFrames &walks)
+{
+	if (!walks.any) return 0;
+	int drawn[16] = {}, moved[16] = {}, allDrawn = 0, allMoved = 0;
+	for (int view = 0; view < 2; ++view)
+	{
+		const int d = WalkViews[view];
+		const std::vector<Uint8> *frames[8];
+		for (int phase = 0; phase < 8; ++phase) frames[phase] = &walks.legs[phase][view];
+		std::vector<Uint8> moving;
+		int top, bottom;
+		if (!walkMoving(whole.frame[d], frames, moving) || !drawnRows(whole.frame[d], top, bottom)) continue;
+		const int zone = bottom + 1 - (int)(WholeHip * (bottom - top + 1));
+		for (int i = std::max(0, zone) * FrameSize; i < FrameSize * FrameSize; ++i)
+		{
+			const Uint8 colour = whole.frame[d][i];
+			if (!colour) continue;
+			++drawn[colour >> 4];
+			++allDrawn;
+			if (moving[i]) { ++moved[colour >> 4]; ++allMoved; }
+		}
+	}
+	Uint16 groups = 0;
+	for (int group = 0; group < 16 && allDrawn; ++group)
+	{
+		if (drawn[group] < ColourPartLeast * VOXELSCALE * VOXELSCALE) continue;
+		if ((float)moved[group] / drawn[group] < ColourPartStill * allMoved / allDrawn) groups |= (Uint16)(1u << group);
+	}
+	return groups;
+}
+
+/// A body's legs as "parts: colours" leaves them: a cube of a leg painted in a colour group that is a part of its own
+/// (see colourPartGroups) is the body's, as a tail made apart is, and doesn't swing with the leg.
+void keepColourParts(VoxelUnitModel &model, Uint16 groups)
+{
+	for (size_t k = 0; groups && k < model.part.size(); ++k)
+		if (model.part[k] == VoxelUnitModel::Legs && (groups >> (model.colours[k * 16] >> 4) & 1)) model.part[k] = VoxelUnitModel::Torso;
 }
 
 /// Where the 8 frames of a part agree its middle is (right, ahead, up): the point whose projections come nearest the
@@ -5041,7 +5269,22 @@ static std::unique_ptr<VoxelUnitModel> reliefModel(const PartFrames &part, const
 		for (size_t k = 0; k < count; ++k) top = std::max(top, model->up[k]);
 		for (size_t k = 0; k < count; ++k) if (model->up[k] < top * WholeHip) side = std::max(side, std::abs(model->right[k]));
 		for (size_t k = 0; k < count; ++k) if (model->up[k] < top * WholeHip && std::abs(model->right[k]) > side * WholeMiddle) model->part[k] = VoxelUnitModel::Legs;
-		makeWalk(*model, routine, false, false, walks, false);
+		// (Named "walk: frames" too: its legs are the cubes whose pixels of the front drawing its walk seen from the front
+		// moves, see walkLegsOf. Below WholeHip, the Tyranid's lower claws, hanging beside its legs, swung with them as
+		// thighs, and so did its belly over its hip.)
+		std::vector<Uint8> walkLegs[2];
+		const bool legsWalked = routine.legsByWalk && routine.legsSwing && walkLegsOf(part, walks, true, walkLegs);
+		for (size_t k = 0; legsWalked && k < count; ++k)
+		{
+			float column, row, nearness;
+			project(model->right[k], 0.0f, model->up[k], Front, true, column, row, nearness); // (the pixel it was made from)
+			const int x = (int)std::floor(column), y = (int)std::floor(row);
+			const bool walked = x >= 0 && y >= 0 && x < FrameSize && y < FrameSize && walkLegs[0][y * FrameSize + x];
+			model->part[k] = walked ? VoxelUnitModel::Legs : VoxelUnitModel::Torso;
+		}
+		// (and "parts: colours", see colourPartGroups)
+		if (routine.colourParts) keepColourParts(*model, colourPartGroups(part, walks));
+		makeWalk(*model, routine, false, false, walks, false, legsWalked ? walkLegsApart(*model) : 0.0f);
 	}
 	else
 	{
@@ -6114,6 +6357,12 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	if (!parts[0].any) return nullptr;
 	useGrid(routine.big ? 2 : 1);
 	if (routine.relief && routine.whole && !routine.big) return reliefModel(parts[0], deaths, corpse, lying, palette, routine, walks);
+	// (The unit table's "walk: frames" and "parts: colours", for a body drawn on one frame, one tile big, by name: its legs
+	// by what its walk moves, from the front and the right side, and the colour groups that are parts of their own;
+	// read from its drawings as drawn, before their outlines go. See walkLegsOf and colourPartGroups.)
+	std::vector<Uint8> walkLegs[2];
+	const bool legsWalked = routine.legsByWalk && routine.whole && !routine.big && routine.humanoid && routine.legsSwing && walkLegsOf(parts[0], walks, false, walkLegs);
+	const Uint16 partGroups = routine.colourParts && routine.whole && !routine.big ? colourPartGroups(parts[0], walks) : 0;
 	// (A tank the unit table names "shape: tank", hull, turret and gun drawn in one picture a side: two boxes fitted to
 	// its drawings, see boxTank. Drawn by a walker's routine, it walks on no legs.)
 	const bool boxed = routine.big && routine.whole && (routine.traits & 524288) != 0;
@@ -7117,6 +7366,13 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		{
 			if (model->up[k] < wholeTop * WholeHip && std::abs(model->right[k]) > wholeSide * WholeMiddle) model->part[k] = VoxelUnitModel::Legs;
 		}
+		// ("walk: frames": the legs are the cubes its walk moves both seen from the front and from the side, see walkLegsOf;
+		// below WholeHip, what hangs beside the legs there, a hand, a claw, swung with them, and so did a belly over the hip)
+		for (size_t k = 0; legsWalked && k < count; ++k)
+		{
+			const bool walked = onWalkLegs(walkLegs[0], Front, model->right[k], model->ahead[k], model->up[k]) && onWalkLegs(walkLegs[1], RightSide, model->right[k], model->ahead[k], model->up[k]);
+			model->part[k] = walked ? VoxelUnitModel::Legs : VoxelUnitModel::Torso;
+		}
 	}
 	// The items in hand; the body matched to its drawings view by view; and the walk (an arm holding something held still,
 	// as the game's frames do: an item in both hands holds both).
@@ -7481,7 +7737,9 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	// (a one-frame walker's pieces over its legs are legs too: they swing with them)
 	for (size_t k = model->addedFrom; wholeTop > 0.0f && k < model->part.size(); ++k)
 	{
-		if (model->part[k] != VoxelUnitModel::Item && model->up[k] < wholeTop * WholeHip && std::abs(model->right[k]) > wholeSide * WholeMiddle) model->part[k] = VoxelUnitModel::Legs;
+		if (model->part[k] == VoxelUnitModel::Item) continue;
+		const bool walked = legsWalked && onWalkLegs(walkLegs[0], Front, model->right[k], model->ahead[k], model->up[k]) && onWalkLegs(walkLegs[1], RightSide, model->right[k], model->ahead[k], model->up[k]);
+		if (legsWalked ? walked : (model->up[k] < wholeTop * WholeHip && std::abs(model->right[k]) > wholeSide * WholeMiddle)) model->part[k] = VoxelUnitModel::Legs;
 	}
 	if (!OneBody)
 	{
@@ -7525,7 +7783,10 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		if (across >= 0 && along >= 0 && up >= 0 && across < GridAcross && along < GridAlong && up < GridUp && SweptTailCells[cellIndex(across, along, up)])
 			model->part[k] = VoxelUnitModel::Torso;
 	}
-	makeWalk(*model, routine, leftHolds, rightHolds, walks, beast);
+	// ("parts: colours": what of the legs is painted in a part's colours is the body's, see colourPartGroups)
+	keepColourParts(*model, partGroups);
+	// (legs found by the walk swing each as one, about where they stand apart: see walkLegsApart)
+	makeWalk(*model, routine, leftHolds, rightHolds, walks, beast, legsWalked ? walkLegsApart(*model) : 0.0f);
 	// (a small turret's wreck is its own block too, as a big turret's: its corpse's picture laid flat on the floor as a
 	// body's is was "a big metal smear", the same issue)
 	makeFalls(*model, deaths, corpse, lying, palette, routine.big || smallTurret, bigHull || smallTurret, routine.beast || legsASide,

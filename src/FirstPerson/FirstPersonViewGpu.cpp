@@ -1136,8 +1136,8 @@ bool FirstPersonView::gpuCastAllRays()
 	// Each kind of frame the settings can ask for is drawn once before the first frame that is shown: with a coloured
 	// light, with light in the air, with both. A driver finishes a program the first time something is drawn with
 	// it (Apple's takes a second or more over each), and the game would stand still at the first shot, the first
-	// lamp in smoke. So it waits here instead, where a battle begins. The real frame is drawn over these. (Where the kinds of
-	// frame are one program, a Mac's, see FirstPersonGpu::kindsInOneProgram, the driver finishes it at the first of them.)
+	// lamp in smoke. So it waits here instead, where a battle begins. The real frame is drawn over these. (The kinds of frame
+	// are one program, see FirstPersonGpu::kindsInOneProgram: the driver finishes it at the first of them.)
 	{
 		static std::set<int> warmed; // (the card is one for every view)
 		const bool shaftsOn = Options::fpsLightShafts && _wantsTrueColor;

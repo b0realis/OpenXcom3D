@@ -414,6 +414,20 @@ firstPerson:
   #           knee, is joined back on to the legs above it, a slice a row as wide as its front drawing draws the leg)
   #   wreck: tall (a unit two tiles by two: its wreck stands as tall as its wreck's picture, as before 1.18), or low
   #           (as every such unit: at most 12 voxels high, half a level, a little under a soldier kneeling)
+  #   walk: frames (a unit drawn on one frame, one tile big, that walks: its legs are what its walk frames move. Each
+  #           walk frame, seen from the front and from its right side, is laid over its standing drawing seen the same
+  #           way, shifted as their upper halves agree best (the bob); a pixel drawn in the one and not in the other
+  #           in two frames or more moves. The rows from its feet up on which the walk moves the most are its legs'
+  #           (the highest is its hip), and its legs are the cubes standing on what moves there, seen from the front and
+  #           from the side (a relief, shape: relief, from the front alone): arms or claws hanging beside its legs stay
+  #           with its body, and each leg swings as one. A unit whose walk moves more than one pixel in twenty in its
+  #           drawing's top third sways all over as it walks: its legs are as ever), or hip (as ever: what is below 42
+  #           in 100 of its height, off its middle)
+  #   parts: colours (a unit drawn on one frame: a colour group, a palette block of 16 shades, drawn where its legs are
+  #           (below 42 in 100 of its height, seen from its right side and its front right) that its walk frames move
+  #           under a quarter as much as the rest there, a shell, a tail, claws hanging low, is a part of its own: its
+  #           cubes are the body's and never swing with a leg. What is drawn in the legs' own colours stays theirs),
+  #           or drawn (as ever: the legs are whatever their colours)
   #   blood: { color: [r, g, b], bleeds: true } (its blood: see the blood entries at the table's head; the names of an
   #           entry with blood are taken whole, as armour types and races)
   # A name of one star, "*", is every unit.
@@ -807,8 +821,16 @@ firstPerson:
     # mouth because of the upper claws side profile, disk like stomach because of side profile"; the owner: "simplify
     # Tyranid - build as humanoid and only from frontal and add four arms as in the frontal sprite"). It walks on legs as a
     # carved one-frame walker does (see reliefModel)
+    # (and its legs are what its walk frames move: below 42 in 100 of its height, the lower claws hanging beside its legs
+    # swung with them as thighs, and its legs began above their hip)
     - names: [GENE4.PCK]
       shape: relief
+      walk: frames
+    # The X-Com Files' Spitter (sheet SPITTER.PCK, drawn on one frame): its shell, a colour of its own on its back from the
+    # top nearly to the ground, which its walk frames don't move. Its lower part was taken for legs (below 42 in 100 of
+    # its height) and swung away from the rest as it walked: the shell is a part of its own, and stays whole on its back
+    - names: [SPITTER.PCK]
+      parts: colours
 
 interfaces:
   - type: firstPerson

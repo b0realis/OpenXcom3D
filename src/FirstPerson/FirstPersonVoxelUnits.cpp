@@ -251,6 +251,8 @@ struct VoxelUnits::Job
 	int traits = 0; // (a round trunk, a head of face and hair, by the unit table: see Routine)
 	float tankHull = 0.0f, tankTop = 0.0f; // (a tank's deck and top, voxels: see Routine)
 	float flatTop = 1.0f, flatUnder = 1.0f; // (pressed flatter above and under its widest level, by the unit table: see Routine)
+	bool legsByWalk = false; // (its legs by what its walk moves, by the unit table: see Routine)
+	bool colourParts = false; // (its colour groups its walk doesn't move parts of their own, by the unit table: see Routine)
 	bool fine = false; // (made twice as fine: see FineBodies)
 	const Routine *routine = nullptr;
 	int unitId = 0, status = 0; // (the unit's, for dump's file names)
@@ -597,6 +599,19 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 					walks.arms[phase][view][1] = pixelsOf(frames[1].get());
 				}
 			}
+			// (and from the front, all of it, for a walker drawn on one frame that the unit table names "walk: frames": its
+			// legs are what its walk moves, see VoxelBodies::Routine::legsByWalk; no other unit's frames are drawn so)
+			if (look.legsByWalk == 1 && routine->whole && !routine->big)
+			{
+				for (auto &frame : frames) frame->clear();
+				unitSprite.setViewRotation(Front - unit->getDirection());
+				unitSprite.setWalkOverride(phase);
+				unitSprite.setPartCapture(capture);
+				unitSprite.draw(unit, 0, 16, 8, 0, mask, false);
+				unitSprite.setPartCapture(nullptr);
+				unitSprite.setWalkOverride(-1);
+				walks.front[phase] = pixelsOf(frames[0].get());
+			}
 		}
 		walks.any = true;
 	}
@@ -771,6 +786,7 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 			for (auto &phase : walks.arms)
 				for (auto &view : phase)
 					for (auto &side : view) fillDither(side, FrameSize, FrameSize);
+			for (auto &frame : walks.front) fillDither(frame, FrameSize, FrameSize);
 		}
 		drawn = holes = 0;
 		ditherHoles(corpse, FrameSize, FrameSize, drawn, holes);
@@ -967,6 +983,20 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		const Uint8 kneel[2] = { 'k', 1 };
 		hashBytes(hash, kneel, 2);
 	}
+	// (its legs by what its walk moves, by the unit table, and its walk's frames from the front drawn for it: only said of
+	// a unit hashed in, as above)
+	if (look.legsByWalk == 1)
+	{
+		const Uint8 walked[2] = { 'L', 1 };
+		hashBytes(hash, walked, 2);
+		for (const auto &frame : walks.front) hashBytes(hash, frame.data(), frame.size());
+	}
+	// (its colour groups its walk doesn't move parts of their own, by the unit table: the same)
+	if (look.colourParts == 1)
+	{
+		const Uint8 coloured[2] = { 'C', 1 };
+		hashBytes(hash, coloured, 2);
+	}
 	_byQuick[quick] = hash;
 	auto alike = _byFrames.find(hash);
 	if (alike != _byFrames.end())
@@ -1046,6 +1076,10 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		job->tankTop = tankTop;
 		job->flatTop = flatTop / 100.0f;
 		job->flatUnder = flatUnder / 100.0f;
+		// (its legs by what its walk moves, and its colour groups its walk doesn't move parts of their own, by the unit
+		// table: see VoxelBodies::Routine)
+		job->legsByWalk = look.legsByWalk == 1;
+		job->colourParts = look.colourParts == 1;
 		job->fine = FineBodies;
 		job->routine = routine;
 		std::copy(palette, palette + 256, job->palette);
@@ -1480,6 +1514,9 @@ void VoxelUnits::build()
 					for (int side = 0; side < 2; ++side) source.walkArms[phase][view][side] = job->walks.arms[phase][view][side];
 				}
 			source.walkAny = job->walks.any;
+			for (int phase = 0; phase < 8; ++phase) source.walkFront[phase] = job->walks.front[phase];
+			source.legsByWalk = job->legsByWalk;
+			source.colourParts = job->colourParts;
 			source.aiming = job->aiming;
 			source.still = job->still;
 			source.beast = job->beast;
@@ -1517,6 +1554,8 @@ void VoxelUnits::build()
 			routine.tankTop = job->tankTop;
 			routine.flatTop = job->flatTop;
 			routine.flatUnder = job->flatUnder;
+			routine.legsByWalk = job->legsByWalk;
+			routine.colourParts = job->colourParts;
 			model = makeModel(parts, job->composite, job->items, job->deaths, job->corpse, job->lying, job->walks, job->aiming, routine, job->palette);
 		}
 		if (model)
@@ -1608,7 +1647,8 @@ void VoxelUnits::build()
  * A developer's aid (the environment variable OXC3D_VOXELDUMP names a folder): writes what a body was made from and
  * what it is, as unit<id>_<status>[k] (k: kneeling) and these endings: .frames (the parts' frames, 6 parts x 8
  * directions x 64x64, then the two items' pictures: width, height, pixels), .deaths (the death frames and the corpse's
- * picture), .walkframes (the walk's frames: phase x view x legs, right arm, left arm), .composite (the parts laid over
+ * picture), .walkframes (the walk's frames: phase x view x legs, right arm, left arm; .walkfront, of a unit the unit
+ * table names "walk: frames", each phase's from the front), .composite (the parts laid over
  * each other, as the game draws them, for each direction: a unit drawn in parts), .job (its drawing routine, pose and
  * items, its death frames' count and the palette), and the body (see writeModel: .points, .walk, .fall). The viewers
  * in tools/voxel_units read them, and tools/voxel_units/rebuild makes the body again from them.
@@ -1658,8 +1698,8 @@ void VoxelUnits::dump(const Job &job, const VoxelUnitModel *model, const char *f
 
 	if (FILE *file = std::fopen((base + ".job").c_str(), "w"))
 	{
-		std::fprintf(file, "routine %d whole %d big %d aiming %d twoHanded %d %d deaths %d corpse %d beast %d torso %d top %d frontal %d relief %d melee %d %d arms %d tank %d %d standard %d sides %d traits %d share %d %d flat %d %d\n", job.routine->number, job.routine->whole, job.routine->big,
-			job.aiming, job.items[0].twoHanded, job.items[1].twoHanded, (int)job.deaths.size(), (int)!job.corpse.empty(), (int)job.beast, (int)std::lround(job.torsoDepth * 100.0f), (int)job.backTop, (int)job.frontal, (int)job.relief, (int)job.items[0].melee, (int)job.items[1].melee, job.arms, (int)job.tankHull, (int)job.tankTop, (int)job.standard, (int)job.sides, job.traits, (int)std::lround(job.items[0].share * 100.0f), (int)std::lround(job.items[1].share * 100.0f), (int)std::lround(job.flatTop * 100.0f), (int)std::lround(job.flatUnder * 100.0f));
+		std::fprintf(file, "routine %d whole %d big %d aiming %d twoHanded %d %d deaths %d corpse %d beast %d torso %d top %d frontal %d relief %d melee %d %d arms %d tank %d %d standard %d sides %d traits %d share %d %d flat %d %d walk %d parts %d\n", job.routine->number, job.routine->whole, job.routine->big,
+			job.aiming, job.items[0].twoHanded, job.items[1].twoHanded, (int)job.deaths.size(), (int)!job.corpse.empty(), (int)job.beast, (int)std::lround(job.torsoDepth * 100.0f), (int)job.backTop, (int)job.frontal, (int)job.relief, (int)job.items[0].melee, (int)job.items[1].melee, job.arms, (int)job.tankHull, (int)job.tankTop, (int)job.standard, (int)job.sides, job.traits, (int)std::lround(job.items[0].share * 100.0f), (int)std::lround(job.items[1].share * 100.0f), (int)std::lround(job.flatTop * 100.0f), (int)std::lround(job.flatUnder * 100.0f), (int)job.legsByWalk, (int)job.colourParts);
 		for (int i = 0; i < 256; ++i) std::fprintf(file, "%d %d %d\n", job.palette[i].r, job.palette[i].g, job.palette[i].b);
 		std::fclose(file);
 	}
@@ -1674,6 +1714,16 @@ void VoxelUnits::dump(const Job &job, const VoxelUnitModel *model, const char *f
 					const std::vector<Uint8> *frames[3] = { &job.walks.legs[phase][view], &job.walks.arms[phase][view][0], &job.walks.arms[phase][view][1] };
 					for (const auto *frame : frames) std::fwrite(frame->empty() ? none.data() : frame->data(), 1, FrameSize * FrameSize, file);
 				}
+			std::fclose(file);
+		}
+	}
+	// (the walk's frames from the front, phase by phase, of a unit the unit table names "walk: frames")
+	if (job.walks.any && !job.walks.front[0].empty())
+	{
+		if (FILE *file = std::fopen((base + ".walkfront").c_str(), "wb"))
+		{
+			const std::vector<Uint8> none(FrameSize * FrameSize, 0);
+			for (const auto &frame : job.walks.front) std::fwrite(frame.empty() ? none.data() : frame.data(), 1, FrameSize * FrameSize, file);
 			std::fclose(file);
 		}
 	}

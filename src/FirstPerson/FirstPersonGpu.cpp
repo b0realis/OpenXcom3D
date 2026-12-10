@@ -935,19 +935,16 @@ bool maskBuilt(int mask, int extras)
  * its uniforms (uColorLightCount, uLightShaftsOn), or each in a program of its own. Apple's driver finishes a program only
  * when something is first drawn with it, a dozen seconds and more for each of ours: on the owner's Mac (Apple M5 Max) the
  * four kinds of frame took 104 s to draw ahead the first time, and the first turn of 3DIso's camera stood still for 19 s
- * more. There they are one program. Elsewhere each its own, built as the card opens: with the coloured lights' code merely
- * in it NVIDIA's program ran at half the speed (see programFor). OPENXCOM3D_GPU_KINDS=one or split: either, to compare.
+ * more. One program on every card (the owner: "One program everywhere? - yes !!"): a quarter as many for a driver to build,
+ * Intel's Arc ready in a second where it took six minutes with no cache; NVIDIA's frame about 2% slower, Intel's the same
+ * (with the coloured lights' code merely in it NVIDIA's program once ran at half the speed: no more).
+ * OPENXCOM3D_GPU_KINDS=split: each kind its own program, to compare.
  */
 bool FirstPersonGpu::kindsInOneProgram()
 {
 	static const bool one = [] {
 		const char *asked = getenv("OPENXCOM3D_GPU_KINDS");
-		if (asked && *asked) return strcmp(asked, "split") != 0;
-#ifdef __APPLE__
-		return true;
-#else
-		return false;
-#endif
+		return !(asked && *asked && strcmp(asked, "split") == 0);
 	}();
 	return one;
 }

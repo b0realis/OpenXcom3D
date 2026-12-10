@@ -89,6 +89,7 @@ std::unique_ptr<VoxelUnitModel> makeFineModel(const FineBodySource &source, cons
 			for (int side = 0; side < 2; ++side) walks.arms[phase][view][side] = enlarged(source.walkArms[phase][view][side]);
 		}
 	}
+	for (int phase = 0; phase < 8; ++phase) walks.front[phase] = enlarged(source.walkFront[phase]);
 	Routine made = *routine;
 	made.still = source.still;
 	made.beast = source.beast;
@@ -105,6 +106,8 @@ std::unique_ptr<VoxelUnitModel> makeFineModel(const FineBodySource &source, cons
 	made.tankTop = source.tankTop;
 	made.flatTop = source.flatTop;
 	made.flatUnder = source.flatUnder;
+	made.legsByWalk = source.legsByWalk;
+	made.colourParts = source.colourParts;
 	std::unique_ptr<VoxelUnitModel> model = makeModel(parts, composite, items, deaths, corpse, lying, walks, source.aiming, made, palette);
 	if (model) model->unit = 1.0f / VOXELSCALE;
 	return model;

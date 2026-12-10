@@ -2410,10 +2410,11 @@ void FirstPersonMode::updateIsoBlastRing()
 }
 
 /**
- * Setting "Show trajectory" in 3DIso (a player, GitHub issue #306: "Line drawn to shoot point at all times, not just when
- * confirming fire. Arc previews, which do the same"; the owner: "Implement also all from #306!"): while the game aims a shot or
- * a throw on the map (its cursor aiming or throwing), the path it would take, drawn as in 3D (FirstPersonView::drawTrajectory;
- * on the map's own slant over its overlays): a throw's or an arcing shot's curve (Arcs and All), a straight shot's line (All):
+ * Settings "3DIso laser sight" and "3DIso arc preview" (a player, GitHub issue #306: "Line drawn to shoot point at all times, not
+ * just when confirming fire. Arc previews, which do the same"; the owner: "yes a laser sight but a setting for 3DIso on/off",
+ * "Laser should be when targeting"): while the game aims a shot or a throw on the map (its cursor aiming or throwing), the path
+ * it would take, drawn as in 3D (FirstPersonView::drawTrajectory; on the map's own slant over its overlays): a throw's or an
+ * arcing shot's curve (arc preview), a straight shot's line (laser sight):
  * to the point under the cursor with "Aim at exact point" where the game lets the line fly there (see isoExactPoint), else the
  * game's own aim at the tile, dimmed where it finds no line of fire. Worked out again only when what it depends on changes.
  */
@@ -2425,7 +2426,7 @@ void FirstPersonMode::updateIsoTrajectory()
 	}
 	const BattleAction *action = _state->_battleGame->getCurrentAction();
 	const CursorType cursor = _state->_map->getCursorType();
-	const bool aiming = Options::fpsTrajectory >= 1 && !isActive() && iso3DOn() && _isoView->getVisible() && _save->getSide() == FACTION_PLAYER
+	const bool aiming = (Options::fpsIsoLaser || Options::fpsIsoArcs) && !isActive() && iso3DOn() && _isoView->getVisible() && _save->getSide() == FACTION_PLAYER
 		&& action->targeting && action->actor && action->weapon && (cursor == CT_AIM || cursor == CT_THROW)
 		&& (action->type == BA_THROW || isShot(action->type)) && !_state->getMouseOverIcons();
 	if (!aiming)
@@ -2447,7 +2448,7 @@ void FirstPersonMode::updateIsoTrajectory()
 	const Position from = action->actor->getPosition();
 	const std::vector<int> key = { target.x, target.y, target.z, from.x, from.y, from.z, action->actor->getDirection(), action->actor->isKneeled() ? 1 : 0,
 		action->weapon->getId(), (int)action->type, targetUnit ? targetUnit->getId() : -1, targetUnit && targetUnit->getVisible() ? 1 : 0,
-		exact.x, exact.y, exact.z, Options::fpsTrajectory };
+		exact.x, exact.y, exact.z, Options::fpsIsoLaser ? 1 : 0, Options::fpsIsoArcs ? 1 : 0 };
 	if (key == _isoTrajectoryKey)
 	{
 		return;
@@ -2455,7 +2456,7 @@ void FirstPersonMode::updateIsoTrajectory()
 	_isoTrajectoryKey = key;
 	std::vector<Position> path;
 	FirstPersonView::TrajectoryLook look = arc ? FirstPersonView::TRAJECTORY_ARC : FirstPersonView::TRAJECTORY_STRAIGHT;
-	if (targetTile && (arc || Options::fpsTrajectory >= 2))
+	if (targetTile && (arc ? Options::fpsIsoArcs : Options::fpsIsoLaser))
 	{
 		BattleAction preview;
 		preview.actor = action->actor;

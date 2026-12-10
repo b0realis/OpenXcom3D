@@ -547,7 +547,7 @@ uniform vec4 uColorLightOf[16]; // ... its colour (0..1 each) and strength
 uniform int uColorLightCount;
 #endif
 #ifdef LIGHT_SHAFTS
-uniform int uLightShaftsOn;     // this frame has light in the air to show (the program has them whenever the setting is on where the kinds of frame are one program, a Mac's: see FirstPersonGpu.cpp, kindsInOneProgram)
+uniform int uLightShaftsOn;     // this frame has light in the air to show (the program has them whenever the setting is on: see FirstPersonGpu.cpp, kindsInOneProgram)
 uniform int uShaftSmoke;        // setting "Light shafts": there is smoke on the map (else only the sea's water scatters light)
 uniform float uShaftAir;        // ... how much of the light a voxel of clear air or water throws towards the eye (0 above the sea)
 #endif
@@ -558,8 +558,8 @@ uniform int uSmoothLight; // setting "Smooth light": the full-colour picture ble
 // (The coloured lights, the reflections and the light shafts are built into the program only when their settings are on
 // (COLORED_LIGHTS, REFLECTIONS, LIGHT_SHAFTS; see FirstPersonGpu.cpp, programFor): with their code merely present, one driver's program ran at half
 // the speed for everything else, ambient occlusion above all, though none of it was reached. The coloured lights and the
-// light shafts only in a frame that has them, each kind of frame its own program, but where the driver finishes a program at
-// its first frame, Apple's: there one program, uColorLightCount and uLightShaftsOn switching them, see kindsInOneProgram.)
+// light shafts are in one program with the settings on, uColorLightCount and uLightShaftsOn switching them frame by frame:
+// a quarter as many programs for a driver to build, see kindsInOneProgram.)
 // The pixel in full colour, where the shading worked one out that the palette hasn't (see shadeHit); else it is the palette colour's own.
 vec3 fullColor;
 bool fullColorSet;
