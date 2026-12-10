@@ -280,6 +280,9 @@ firstPerson:
   palms:
     - { dataSet: COMDECOR, crown: 13, south: 11, east: 12 }
     - { dataSet: CRIBDECOR, crown: 14, south: 12, east: 13 }
+    # Terror from the Deep's island palms (a player, GitHub issue #303: "palms on island attack still use the halfway done
+    # palms method, where only 1 side was modeled, and not connected")
+    - { dataSet: ISLAND2, crown: 47, south: 45, east: 46 }
   # The helmet cameras' bad signal, by mission (alien deployment) type: 1 a glitch now and then
   # (any mission not listed), 2 a lot (the aliens' own ground, where their machinery jams the
   # feed), 0 none. A later entry (or a later mod's) overrides.
@@ -384,7 +387,8 @@ firstPerson:
   #           on a shirt), posed (an arm is where its bones are, shoulder to the hand on what it holds; what its
   #           drawings add away from them, a second forearm, is left out), elbow (with posed: an arm that holds its
   #           item up, its drawing ending well below its hand, has its elbow there: the upper arm down, the forearm up
-  #           to the item)
+  #           to the item), reach (an arm whose hand holds its item well under the shoulder hangs to the hand's height
+  #           and reaches across to it; with elbow, an elbow its drawing gives is kept)
   #   head: face (only what of the head is turned to the front is painted by the front drawing; its sides, back and
   #           top by the back drawing: hair, a helmet), or drawn (as ever)
   #   trunk: round (a long body, shape: beast, is as broad as it is tall, whatever its frontal drawings show; what
@@ -512,8 +516,11 @@ firstPerson:
     # frames draw the gun at the snout with the hand under it. Reaching from the shoulder, the arm stood straight out to
     # the gun and down to its grip: "tsoth is trying to gangster aim his gun? (his arm comes straight forward, then down
     # to the pistol)" (tester mumble, GitHub issue #291; by name)
+    # (and a pistol, held at the chest under the shoulder, reached for with the upper arm down to the hand's height and
+    # the forearm across to it: the arm a free arm's length on a pistol so near the shoulder folded out ahead, "Arm still
+    # wonky holding 1 handed pistols, applies to deep ones too", a player, GitHub issue #303)
     - names: [TASOTHS.PCK]
-      arms: posed elbow
+      arms: posed elbow reach
     # and their tail, drawn with the legs in an orange of its own (the crest down the back above the hips): taken out of the
     # legs' drawings and made as a tail apart, hanging from the hips and down to the floor as the side drawings curve it,
     # swept to a side as the back drawing has it. Made with the legs, swept and cut by the drawings from front, back and
@@ -610,10 +617,11 @@ firstPerson:
     - names: [HUMAN]
       arms: own posed elbow
       head: face
-    # Deep Ones (TFTD's and The X-Com Files'): arms on their bones, as above
+    # Deep Ones (TFTD's and The X-Com Files'): arms on their bones, as above, and reaching for a pistol at the chest as
+    # the Tasoths do (GitHub issue #303)
     # (DEEP_3.PCK: XPiratez's, the same drawings)
     - names: [DEEPONE, DEEP_ONE.PCK, DEEP_3.PCK]
-      arms: posed
+      arms: posed reach
     # The X-Com Files' Gilldog: drawn from the front crouching, its legs out beside its trunk
     # (and the big hounds drawn the same way: The X-Com Files' bloodhound and XPiratez's slime dog are the Gilldog's
     # drawings in other colours; XPiratez's blood dog and bloodhound soldier, sheet BAN_6.PCK, and its armoured one,

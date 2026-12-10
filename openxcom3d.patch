@@ -1915,10 +1915,10 @@ index 000000000..00de0b6c7
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..0b5b5e910
+index 000000000..3dd64c110
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,805 @@
+@@ -0,0 +1,813 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2201,6 +2201,9 @@ index 000000000..0b5b5e910
 +  palms:
 +    - { dataSet: COMDECOR, crown: 13, south: 11, east: 12 }
 +    - { dataSet: CRIBDECOR, crown: 14, south: 12, east: 13 }
++    # Terror from the Deep's island palms (a player, GitHub issue #303: "palms on island attack still use the halfway done
++    # palms method, where only 1 side was modeled, and not connected")
++    - { dataSet: ISLAND2, crown: 47, south: 45, east: 46 }
 +  # The helmet cameras' bad signal, by mission (alien deployment) type: 1 a glitch now and then
 +  # (any mission not listed), 2 a lot (the aliens' own ground, where their machinery jams the
 +  # feed), 0 none. A later entry (or a later mod's) overrides.
@@ -2305,7 +2308,8 @@ index 000000000..0b5b5e910
 +  #           on a shirt), posed (an arm is where its bones are, shoulder to the hand on what it holds; what its
 +  #           drawings add away from them, a second forearm, is left out), elbow (with posed: an arm that holds its
 +  #           item up, its drawing ending well below its hand, has its elbow there: the upper arm down, the forearm up
-+  #           to the item)
++  #           to the item), reach (an arm whose hand holds its item well under the shoulder hangs to the hand's height
++  #           and reaches across to it; with elbow, an elbow its drawing gives is kept)
 +  #   head: face (only what of the head is turned to the front is painted by the front drawing; its sides, back and
 +  #           top by the back drawing: hair, a helmet), or drawn (as ever)
 +  #   trunk: round (a long body, shape: beast, is as broad as it is tall, whatever its frontal drawings show; what
@@ -2433,8 +2437,11 @@ index 000000000..0b5b5e910
 +    # frames draw the gun at the snout with the hand under it. Reaching from the shoulder, the arm stood straight out to
 +    # the gun and down to its grip: "tsoth is trying to gangster aim his gun? (his arm comes straight forward, then down
 +    # to the pistol)" (tester mumble, GitHub issue #291; by name)
++    # (and a pistol, held at the chest under the shoulder, reached for with the upper arm down to the hand's height and
++    # the forearm across to it: the arm a free arm's length on a pistol so near the shoulder folded out ahead, "Arm still
++    # wonky holding 1 handed pistols, applies to deep ones too", a player, GitHub issue #303)
 +    - names: [TASOTHS.PCK]
-+      arms: posed elbow
++      arms: posed elbow reach
 +    # and their tail, drawn with the legs in an orange of its own (the crest down the back above the hips): taken out of the
 +    # legs' drawings and made as a tail apart, hanging from the hips and down to the floor as the side drawings curve it,
 +    # swept to a side as the back drawing has it. Made with the legs, swept and cut by the drawings from front, back and
@@ -2531,10 +2538,11 @@ index 000000000..0b5b5e910
 +    - names: [HUMAN]
 +      arms: own posed elbow
 +      head: face
-+    # Deep Ones (TFTD's and The X-Com Files'): arms on their bones, as above
++    # Deep Ones (TFTD's and The X-Com Files'): arms on their bones, as above, and reaching for a pistol at the chest as
++    # the Tasoths do (GitHub issue #303)
 +    # (DEEP_3.PCK: XPiratez's, the same drawings)
 +    - names: [DEEPONE, DEEP_ONE.PCK, DEEP_3.PCK]
-+      arms: posed
++      arms: posed reach
 +    # The X-Com Files' Gilldog: drawn from the front crouching, its legs out beside its trunk
 +    # (and the big hounds drawn the same way: The X-Com Files' bloodhound and XPiratez's slime dog are the Gilldog's
 +    # drawings in other colours; XPiratez's blood dog and bloodhound soldier, sheet BAN_6.PCK, and its armoured one,
@@ -114788,10 +114796,10 @@ index 000000000..f8f230f0c
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelBodies.cpp b/src/FirstPerson/FirstPersonVoxelBodies.cpp
 new file mode 100644
-index 000000000..148eb14a0
+index 000000000..7074247c2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelBodies.cpp
-@@ -0,0 +1,7515 @@
+@@ -0,0 +1,7601 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -114895,6 +114903,9 @@ index 000000000..148eb14a0
 +/// body sat low, see sitLow), and the body's own once it is made, so it doesn't swing with either leg as the unit walks
 +/// (see makeModel, before makeWalk). Empty for any other body.
 +thread_local std::vector<Uint8> SweptTailCells;
++/// A tube tail's colour group (see splitTail) in the body being made, -1 for none: the legs it is drawn over aren't
++/// painted with it (see makeModel). Cleared for each body.
++thread_local int TubeTailGroup = -1;
 +/// With "ears: apart", how many rows over the front drawing's top a side drawing's ear may reach (see profile).
 +const int EarsReach = 4;
 +
@@ -115101,6 +115112,12 @@ index 000000000..148eb14a0
 +/// TubeTailLeast of them (see splitTail).
 +const float TubeTailHalf = 2.0f * VOXELSCALE / PixelsAcross;
 +const int TubeTailLeast = 6 * VOXELSCALE;
++/// A tube tail (see tubeTail) narrows from TubeTailHalf at the hips to this at its tip; its ends are where its drawings'
++/// top and lowest TubeTailEndRows rows are; its curve's middle point is TubeTailBack of the way back from its top to its
++/// tip and TubeTailLow of the way up from the tip, so it hangs from the hips and runs back along the floor; it is moved
++/// back a cell at a time, TubeTailClearSteps at most, till it is clear of the legs below the hips.
++const float TubeTailTip = 0.6f * VOXELSCALE / PixelsAcross, TubeTailBack = 0.2f, TubeTailLow = 0.15f;
++const int TubeTailEndRows = 1 * VOXELSCALE, TubeTailClearSteps = 6 * VOXELSCALE;
 +
 +/// How far inside a slice's edge its cells' middles stay (see fillSlice), voxels.
 +const float SliceInset = 0.25f;
@@ -117877,6 +117894,7 @@ index 000000000..148eb14a0
 +	int group = 0;
 +	for (int g = 1; g < 16; ++g) if (counts[g] > counts[group]) group = g;
 +	if (counts[group] < TubeTailLeast) return false;
++	TubeTailGroup = group;
 +	rest = legs;
 +	tail = legs;
 +	for (int d = 0; d < 8; ++d)
@@ -117893,25 +117911,82 @@ index 000000000..148eb14a0
 +	return true;
 +}
 +
-+/// A tube tail (see splitTail) from its own pixels: where the back drawing has it (nothing stands before it from behind)
-+/// and one side drawing at least (the far one may draw a leg over it), its curve as the side drawings draw it down to the
-+/// floor and its sweep to a side as the back drawing has it; no wider across than TubeTailHalf about its middle at each
-+/// height and depth, so a round tail and not a sheet. Apart from the legs: they are made from their drawings without it.
-+std::vector<Uint8> tubeTail(const PartFrames &tail)
++bool partMiddle(const PartFrames &part, float middle[3]);
++void fillCapsule(std::vector<Uint8> &cells, const float a[3], const float b[3], float radius);
++
++/// The middle of a tail's (see splitTail) top or lowest TubeTailEndRows drawn rows in each of its drawings, where the
++/// drawings agree it is (see partMiddle); false where fewer than two drawings draw it.
++bool tailEnd(const PartFrames &tail, bool top, float point[3])
 +{
-+	const int Back = (Front + 4) % 8;
-+	std::vector<Uint8> tube = carve(tail, 1, carve(tail, 0, std::vector<Uint8>(GridCells, 1), LimbCarveReach, false, 1 << Back), LimbCarveReach, false,
-+		1 << RightSide | 1 << LeftSide);
-+	for (int along = 0; along < GridAlong; ++along)
-+		for (int up = 0; up < GridUp; ++up)
++	PartFrames end = tail;
++	for (int d = 0; d < 8; ++d)
++	{
++		std::vector<Uint8> &frame = end.frame[d];
++		if (frame.empty()) continue;
++		int first = FrameSize, last = -1;
++		for (int i = 0; i < FrameSize * FrameSize; ++i) if (frame[i]) { first = std::min(first, i / FrameSize); last = std::max(last, i / FrameSize); }
++		for (int i = 0; i < FrameSize * FrameSize; ++i)
 +		{
-+			float sum = 0.0f;
-+			int count = 0;
-+			for (int across = 0; across < GridAcross; ++across) if (tube[cellIndex(across, along, up)]) { sum += cellRight(across); ++count; }
-+			if (!count) continue;
-+			const float middle = sum / count;
-+			for (int across = 0; across < GridAcross; ++across) if (std::abs(cellRight(across) - middle) > TubeTailHalf) tube[cellIndex(across, along, up)] = 0;
++			const int row = i / FrameSize;
++			if (top ? row > first + TubeTailEndRows : row < last - TubeTailEndRows) frame[i] = 0;
 +		}
++	}
++	return partMiddle(end, point);
++}
++
++/// A tube tail (see splitTail): a round tail from the back of the hips to its tip on the floor, each end where its eight
++/// drawings agree it is (see tailEnd), narrowing from TubeTailHalf to TubeTailTip; it hangs from the hips and runs back
++/// along the floor to its tip (see TubeTailBack), and is moved back till it is clear of the legs (`owner`: the body's
++/// cells so far) below the hips. Carved from the back and side drawings, it lay in their outline right behind the legs,
++/// on the back of one, with a fork at its end where the two side drawings drew it apart: "Tail has 2 tips, and still
++/// halfway blends to leg (should CLEANLY separate from the crotch down)", a player, GitHub issue #303. Empty where its
++/// drawings don't say where it is.
++std::vector<Uint8> tubeTail(const PartFrames &tail, const std::vector<Uint8> &owner)
++{
++	std::vector<Uint8> tube(GridCells, 0);
++	float top[3], tip[3];
++	if (!tailEnd(tail, true, top) || !tailEnd(tail, false, tip) || tip[2] >= top[2]) return tube;
++	tip[2] = std::max(tip[2], TubeTailTip); // (on the floor, not in it)
++	float bend[3] = { (top[0] + tip[0]) * 0.5f, top[1] + (tip[1] - top[1]) * TubeTailBack, tip[2] + (top[2] - tip[2]) * TubeTailLow };
++	const int Samples = 32;
++	auto at = [&](int k, float point[3], float &radius) {
++		const float t = (float)k / Samples;
++		for (int i = 0; i < 3; ++i) point[i] = (1.0f - t) * (1.0f - t) * top[i] + 2.0f * t * (1.0f - t) * bend[i] + t * t * tip[i];
++		radius = TubeTailHalf + (TubeTailTip - TubeTailHalf) * t;
++	};
++	// (a leg's cell within its radius and a cell of it, below the hips: where it hangs from them it is the body's)
++	auto touchesLegs = [&]() {
++		for (int k = 0; k <= Samples; ++k)
++		{
++			float point[3], radius;
++			at(k, point, radius);
++			if (point[2] > top[2] - 2.0f * TubeTailHalf) continue;
++			const float reach = radius + Cell;
++			for (int across = std::max(0, (int)std::floor((point[0] - reach - AcrossFrom) / Cell)); across < GridAcross && cellRight(across) <= point[0] + reach; ++across)
++				for (int along = std::max(0, (int)std::floor((point[1] - reach - AlongFrom) / Cell)); along < GridAlong && cellAhead(along) <= point[1] + reach; ++along)
++					for (int up = std::max(0, (int)std::floor((point[2] - reach - UpFrom) / Cell)); up < GridUp && cellUp(up) <= point[2] + reach; ++up)
++					{
++						const float off[3] = { cellRight(across) - point[0], cellAhead(along) - point[1], cellUp(up) - point[2] };
++						if (owner[cellIndex(across, along, up)] == VoxelUnitModel::Legs && off[0] * off[0] + off[1] * off[1] + off[2] * off[2] <= reach * reach) return true;
++					}
++		}
++		return false;
++	};
++	for (int step = 0; step < TubeTailClearSteps && touchesLegs(); ++step)
++	{
++		bend[1] -= Cell;
++		tip[1] -= Cell;
++	}
++	float from[3], fromRadius;
++	at(0, from, fromRadius);
++	for (int k = 1; k <= Samples; ++k)
++	{
++		float to[3], toRadius;
++		at(k, to, toRadius);
++		fillCapsule(tube, from, to, (fromRadius + toRadius) * 0.5f);
++		std::copy(to, to + 3, from);
++		fromRadius = toRadius;
++	}
 +	return tube;
 +}
 +
@@ -120861,6 +120936,7 @@ index 000000000..148eb14a0
 +	EarsApart = (routine.traits & 131072) != 0;
 +	Feminine = (routine.traits & 1048576) != 0;
 +	SweptTailCells.clear();
++	TubeTailGroup = -1;
 +	// (A long body on four legs, a dog or a cat, named so by the mod's rules: made from its side drawings, see longBody
 +	// and profile.)
 +	// (a long body: a beast the mod's rules name; and any thin thing drawn longer than wide, a snake: see profile)
@@ -121159,7 +121235,8 @@ index 000000000..148eb14a0
 +			// ... for that gun position, elbow should be facing almost straight down, with forearm up to hold gun", a
 +			// player, GitHub issue #240.)
 +			float drawnEnd[3];
-+			if ((routine.arms & 24) == 24 && arm.holds && armEnd(parts[arm.part], arm.right, false, drawnEnd) && drawnEnd[2] < hand[2] - PosedElbowUnder && drawnEnd[2] < shoulder[2])
++			const bool elbowDrawn = (routine.arms & 24) == 24 && arm.holds && armEnd(parts[arm.part], arm.right, false, drawnEnd) && drawnEnd[2] < hand[2] - PosedElbowUnder && drawnEnd[2] < shoulder[2];
++			if (elbowDrawn)
 +			{
 +				std::copy(drawnEnd, drawnEnd + 3, elbow);
 +				elbow[1] = std::min(elbow[1], shoulder[1]);
@@ -121170,7 +121247,9 @@ index 000000000..148eb14a0
 +			// knee, and the arm on a pistol at the waist bent short from the front, hanging from the side: on two bones
 +			// of the free arm's length the elbow went down to the thigh and the forearm came back up to the pistol, an
 +			// arm hanging under a gun in the air: "Arm jank", a player, GitHub issue #249.)
-+			if ((routine.arms & 32) && arm.holds && hand[2] < shoulder[2] - ReachUnder)
++			// (With "elbow" too, an elbow its drawing gives, under an item held up, is kept: TFTD's Tasoths reach for a pistol
++			// held at the chest, and hold a rifle up at the snout on the elbow their drawings end at.)
++			if ((routine.arms & 32) && !elbowDrawn && arm.holds && hand[2] < shoulder[2] - ReachUnder)
 +			{
 +				elbow[0] = shoulder[0];
 +				elbow[1] = std::min(shoulder[1], hand[1]);
@@ -121294,7 +121373,7 @@ index 000000000..148eb14a0
 +		}
 +		if (tube)
 +		{
-+			const std::vector<Uint8> cells = tubeTail(tubeOnly);
++			const std::vector<Uint8> cells = tubeTail(tubeOnly, owner);
 +			SweptTailCells.assign(GridCells, 0);
 +			for (int i = 0; i < GridCells; ++i) if (cells[i] && !owner[i]) { owner[i] = VoxelUnitModel::Legs; SweptTailCells[i] = 1; }
 +		}
@@ -121850,18 +121929,33 @@ index 000000000..148eb14a0
 +		model->views.assign(model->part.size(), 0xFFFF);
 +		model->addedFrom = model->part.size();
 +		const int Back = (Front + 4) % 8, reach = 2 * VOXELSCALE;
++		// (a cube of a tail made apart, see SweptTailCells: the legs' till the body is made)
++		auto tailPoint = [&](size_t k) {
++			const int across = (int)std::floor((model->right[k] - AcrossFrom) / Cell), along = (int)std::floor((model->ahead[k] - AlongFrom) / Cell),
++				up = (int)std::floor((model->up[k] - UpFrom) / Cell);
++			return (int)SweptTailCells.size() == GridCells && across >= 0 && along >= 0 && up >= 0 && across < GridAcross && along < GridAlong && up < GridUp
++				&& SweptTailCells[cellIndex(across, along, up)] != 0;
++		};
 +		auto drawnColour = [&](size_t k, int d, int painting) -> Uint8 {
 +			float column, row, nearness;
 +			project(model->right[k], model->ahead[k], model->up[k], d, painting == 0, column, row, nearness);
 +			const int c = (int)std::floor(column), r = (int)std::floor(row);
 +			if (c < 0 || r < 0 || c >= FrameSize || r >= FrameSize) return 0;
 +			const int pixel = r * FrameSize + c, part = (int)(std::find(PartCodes, PartCodes + BodyParts, model->part[k]) - PartCodes);
-+			Uint8 colour = part < BodyParts && parts[part].any ? parts[part].frame[d][pixel] : 0;
++			// (A leg isn't painted with a tube tail drawn over it, see TubeTailGroup: the next drawing paints it. The back
++			// drawing lays the tail over a leg, which went the tail's orange from hip to foot behind the tail made apart:
++			// "still halfway blends to leg", a player, GitHub issue #303.)
++			const bool leg = TubeTailGroup >= 0 && model->part[k] == VoxelUnitModel::Legs && !tailPoint(k);
++			auto drawn = [&](int p) -> Uint8 {
++				const Uint8 colour = parts[p].frame[d][pixel];
++				return leg && (colour >> 4) == TubeTailGroup ? 0 : colour;
++			};
++			Uint8 colour = part < BodyParts && parts[part].any ? drawn(part) : 0;
 +			// (off its own part's drawing: the body part on top there. Never an item's: where a weapon is drawn over the
 +			// body, the cubes behind it took the weapon's grey, a patch of gun metal on a robe: a player, GitHub issue
 +			// #197, "gun model merges into body, dying voxels of body grey".)
-+			if (!colour && onTop[d][pixel] >= 0 && onTop[d][pixel] < BodyParts) colour = parts[onTop[d][pixel]].frame[d][pixel];
-+			for (int other = 0; !colour && other < BodyParts; ++other) if (parts[other].any) colour = parts[other].frame[d][pixel];
++			if (!colour && onTop[d][pixel] >= 0 && onTop[d][pixel] < BodyParts) colour = drawn(onTop[d][pixel]);
++			for (int other = 0; !colour && other < BodyParts; ++other) if (parts[other].any) colour = drawn(other);
 +			return colour;
 +		};
 +		// (the body's skin seen from the front and from the back: the nearest of its voxels on each pixel)

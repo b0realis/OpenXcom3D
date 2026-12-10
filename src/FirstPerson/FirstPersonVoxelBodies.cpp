@@ -101,6 +101,9 @@ thread_local bool Feminine = false; // (a person the unit table names "figure: f
 /// body sat low, see sitLow), and the body's own once it is made, so it doesn't swing with either leg as the unit walks
 /// (see makeModel, before makeWalk). Empty for any other body.
 thread_local std::vector<Uint8> SweptTailCells;
+/// A tube tail's colour group (see splitTail) in the body being made, -1 for none: the legs it is drawn over aren't
+/// painted with it (see makeModel). Cleared for each body.
+thread_local int TubeTailGroup = -1;
 /// With "ears: apart", how many rows over the front drawing's top a side drawing's ear may reach (see profile).
 const int EarsReach = 4;
 
@@ -307,6 +310,12 @@ constexpr int TubeTailTrait = 536870912;
 /// TubeTailLeast of them (see splitTail).
 const float TubeTailHalf = 2.0f * VOXELSCALE / PixelsAcross;
 const int TubeTailLeast = 6 * VOXELSCALE;
+/// A tube tail (see tubeTail) narrows from TubeTailHalf at the hips to this at its tip; its ends are where its drawings'
+/// top and lowest TubeTailEndRows rows are; its curve's middle point is TubeTailBack of the way back from its top to its
+/// tip and TubeTailLow of the way up from the tip, so it hangs from the hips and runs back along the floor; it is moved
+/// back a cell at a time, TubeTailClearSteps at most, till it is clear of the legs below the hips.
+const float TubeTailTip = 0.6f * VOXELSCALE / PixelsAcross, TubeTailBack = 0.2f, TubeTailLow = 0.15f;
+const int TubeTailEndRows = 1 * VOXELSCALE, TubeTailClearSteps = 6 * VOXELSCALE;
 
 /// How far inside a slice's edge its cells' middles stay (see fillSlice), voxels.
 const float SliceInset = 0.25f;
@@ -3083,6 +3092,7 @@ bool splitTail(const PartFrames &legs, const PartFrames &torso, PartFrames &rest
 	int group = 0;
 	for (int g = 1; g < 16; ++g) if (counts[g] > counts[group]) group = g;
 	if (counts[group] < TubeTailLeast) return false;
+	TubeTailGroup = group;
 	rest = legs;
 	tail = legs;
 	for (int d = 0; d < 8; ++d)
@@ -3099,25 +3109,82 @@ bool splitTail(const PartFrames &legs, const PartFrames &torso, PartFrames &rest
 	return true;
 }
 
-/// A tube tail (see splitTail) from its own pixels: where the back drawing has it (nothing stands before it from behind)
-/// and one side drawing at least (the far one may draw a leg over it), its curve as the side drawings draw it down to the
-/// floor and its sweep to a side as the back drawing has it; no wider across than TubeTailHalf about its middle at each
-/// height and depth, so a round tail and not a sheet. Apart from the legs: they are made from their drawings without it.
-std::vector<Uint8> tubeTail(const PartFrames &tail)
+bool partMiddle(const PartFrames &part, float middle[3]);
+void fillCapsule(std::vector<Uint8> &cells, const float a[3], const float b[3], float radius);
+
+/// The middle of a tail's (see splitTail) top or lowest TubeTailEndRows drawn rows in each of its drawings, where the
+/// drawings agree it is (see partMiddle); false where fewer than two drawings draw it.
+bool tailEnd(const PartFrames &tail, bool top, float point[3])
 {
-	const int Back = (Front + 4) % 8;
-	std::vector<Uint8> tube = carve(tail, 1, carve(tail, 0, std::vector<Uint8>(GridCells, 1), LimbCarveReach, false, 1 << Back), LimbCarveReach, false,
-		1 << RightSide | 1 << LeftSide);
-	for (int along = 0; along < GridAlong; ++along)
-		for (int up = 0; up < GridUp; ++up)
+	PartFrames end = tail;
+	for (int d = 0; d < 8; ++d)
+	{
+		std::vector<Uint8> &frame = end.frame[d];
+		if (frame.empty()) continue;
+		int first = FrameSize, last = -1;
+		for (int i = 0; i < FrameSize * FrameSize; ++i) if (frame[i]) { first = std::min(first, i / FrameSize); last = std::max(last, i / FrameSize); }
+		for (int i = 0; i < FrameSize * FrameSize; ++i)
 		{
-			float sum = 0.0f;
-			int count = 0;
-			for (int across = 0; across < GridAcross; ++across) if (tube[cellIndex(across, along, up)]) { sum += cellRight(across); ++count; }
-			if (!count) continue;
-			const float middle = sum / count;
-			for (int across = 0; across < GridAcross; ++across) if (std::abs(cellRight(across) - middle) > TubeTailHalf) tube[cellIndex(across, along, up)] = 0;
+			const int row = i / FrameSize;
+			if (top ? row > first + TubeTailEndRows : row < last - TubeTailEndRows) frame[i] = 0;
 		}
+	}
+	return partMiddle(end, point);
+}
+
+/// A tube tail (see splitTail): a round tail from the back of the hips to its tip on the floor, each end where its eight
+/// drawings agree it is (see tailEnd), narrowing from TubeTailHalf to TubeTailTip; it hangs from the hips and runs back
+/// along the floor to its tip (see TubeTailBack), and is moved back till it is clear of the legs (`owner`: the body's
+/// cells so far) below the hips. Carved from the back and side drawings, it lay in their outline right behind the legs,
+/// on the back of one, with a fork at its end where the two side drawings drew it apart: "Tail has 2 tips, and still
+/// halfway blends to leg (should CLEANLY separate from the crotch down)", a player, GitHub issue #303. Empty where its
+/// drawings don't say where it is.
+std::vector<Uint8> tubeTail(const PartFrames &tail, const std::vector<Uint8> &owner)
+{
+	std::vector<Uint8> tube(GridCells, 0);
+	float top[3], tip[3];
+	if (!tailEnd(tail, true, top) || !tailEnd(tail, false, tip) || tip[2] >= top[2]) return tube;
+	tip[2] = std::max(tip[2], TubeTailTip); // (on the floor, not in it)
+	float bend[3] = { (top[0] + tip[0]) * 0.5f, top[1] + (tip[1] - top[1]) * TubeTailBack, tip[2] + (top[2] - tip[2]) * TubeTailLow };
+	const int Samples = 32;
+	auto at = [&](int k, float point[3], float &radius) {
+		const float t = (float)k / Samples;
+		for (int i = 0; i < 3; ++i) point[i] = (1.0f - t) * (1.0f - t) * top[i] + 2.0f * t * (1.0f - t) * bend[i] + t * t * tip[i];
+		radius = TubeTailHalf + (TubeTailTip - TubeTailHalf) * t;
+	};
+	// (a leg's cell within its radius and a cell of it, below the hips: where it hangs from them it is the body's)
+	auto touchesLegs = [&]() {
+		for (int k = 0; k <= Samples; ++k)
+		{
+			float point[3], radius;
+			at(k, point, radius);
+			if (point[2] > top[2] - 2.0f * TubeTailHalf) continue;
+			const float reach = radius + Cell;
+			for (int across = std::max(0, (int)std::floor((point[0] - reach - AcrossFrom) / Cell)); across < GridAcross && cellRight(across) <= point[0] + reach; ++across)
+				for (int along = std::max(0, (int)std::floor((point[1] - reach - AlongFrom) / Cell)); along < GridAlong && cellAhead(along) <= point[1] + reach; ++along)
+					for (int up = std::max(0, (int)std::floor((point[2] - reach - UpFrom) / Cell)); up < GridUp && cellUp(up) <= point[2] + reach; ++up)
+					{
+						const float off[3] = { cellRight(across) - point[0], cellAhead(along) - point[1], cellUp(up) - point[2] };
+						if (owner[cellIndex(across, along, up)] == VoxelUnitModel::Legs && off[0] * off[0] + off[1] * off[1] + off[2] * off[2] <= reach * reach) return true;
+					}
+		}
+		return false;
+	};
+	for (int step = 0; step < TubeTailClearSteps && touchesLegs(); ++step)
+	{
+		bend[1] -= Cell;
+		tip[1] -= Cell;
+	}
+	float from[3], fromRadius;
+	at(0, from, fromRadius);
+	for (int k = 1; k <= Samples; ++k)
+	{
+		float to[3], toRadius;
+		at(k, to, toRadius);
+		fillCapsule(tube, from, to, (fromRadius + toRadius) * 0.5f);
+		std::copy(to, to + 3, from);
+		fromRadius = toRadius;
+	}
 	return tube;
 }
 
@@ -6067,6 +6134,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	EarsApart = (routine.traits & 131072) != 0;
 	Feminine = (routine.traits & 1048576) != 0;
 	SweptTailCells.clear();
+	TubeTailGroup = -1;
 	// (A long body on four legs, a dog or a cat, named so by the mod's rules: made from its side drawings, see longBody
 	// and profile.)
 	// (a long body: a beast the mod's rules name; and any thin thing drawn longer than wide, a snake: see profile)
@@ -6365,7 +6433,8 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 			// ... for that gun position, elbow should be facing almost straight down, with forearm up to hold gun", a
 			// player, GitHub issue #240.)
 			float drawnEnd[3];
-			if ((routine.arms & 24) == 24 && arm.holds && armEnd(parts[arm.part], arm.right, false, drawnEnd) && drawnEnd[2] < hand[2] - PosedElbowUnder && drawnEnd[2] < shoulder[2])
+			const bool elbowDrawn = (routine.arms & 24) == 24 && arm.holds && armEnd(parts[arm.part], arm.right, false, drawnEnd) && drawnEnd[2] < hand[2] - PosedElbowUnder && drawnEnd[2] < shoulder[2];
+			if (elbowDrawn)
 			{
 				std::copy(drawnEnd, drawnEnd + 3, elbow);
 				elbow[1] = std::min(elbow[1], shoulder[1]);
@@ -6376,7 +6445,9 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 			// knee, and the arm on a pistol at the waist bent short from the front, hanging from the side: on two bones
 			// of the free arm's length the elbow went down to the thigh and the forearm came back up to the pistol, an
 			// arm hanging under a gun in the air: "Arm jank", a player, GitHub issue #249.)
-			if ((routine.arms & 32) && arm.holds && hand[2] < shoulder[2] - ReachUnder)
+			// (With "elbow" too, an elbow its drawing gives, under an item held up, is kept: TFTD's Tasoths reach for a pistol
+			// held at the chest, and hold a rifle up at the snout on the elbow their drawings end at.)
+			if ((routine.arms & 32) && !elbowDrawn && arm.holds && hand[2] < shoulder[2] - ReachUnder)
 			{
 				elbow[0] = shoulder[0];
 				elbow[1] = std::min(shoulder[1], hand[1]);
@@ -6500,7 +6571,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		}
 		if (tube)
 		{
-			const std::vector<Uint8> cells = tubeTail(tubeOnly);
+			const std::vector<Uint8> cells = tubeTail(tubeOnly, owner);
 			SweptTailCells.assign(GridCells, 0);
 			for (int i = 0; i < GridCells; ++i) if (cells[i] && !owner[i]) { owner[i] = VoxelUnitModel::Legs; SweptTailCells[i] = 1; }
 		}
@@ -7056,18 +7127,33 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		model->views.assign(model->part.size(), 0xFFFF);
 		model->addedFrom = model->part.size();
 		const int Back = (Front + 4) % 8, reach = 2 * VOXELSCALE;
+		// (a cube of a tail made apart, see SweptTailCells: the legs' till the body is made)
+		auto tailPoint = [&](size_t k) {
+			const int across = (int)std::floor((model->right[k] - AcrossFrom) / Cell), along = (int)std::floor((model->ahead[k] - AlongFrom) / Cell),
+				up = (int)std::floor((model->up[k] - UpFrom) / Cell);
+			return (int)SweptTailCells.size() == GridCells && across >= 0 && along >= 0 && up >= 0 && across < GridAcross && along < GridAlong && up < GridUp
+				&& SweptTailCells[cellIndex(across, along, up)] != 0;
+		};
 		auto drawnColour = [&](size_t k, int d, int painting) -> Uint8 {
 			float column, row, nearness;
 			project(model->right[k], model->ahead[k], model->up[k], d, painting == 0, column, row, nearness);
 			const int c = (int)std::floor(column), r = (int)std::floor(row);
 			if (c < 0 || r < 0 || c >= FrameSize || r >= FrameSize) return 0;
 			const int pixel = r * FrameSize + c, part = (int)(std::find(PartCodes, PartCodes + BodyParts, model->part[k]) - PartCodes);
-			Uint8 colour = part < BodyParts && parts[part].any ? parts[part].frame[d][pixel] : 0;
+			// (A leg isn't painted with a tube tail drawn over it, see TubeTailGroup: the next drawing paints it. The back
+			// drawing lays the tail over a leg, which went the tail's orange from hip to foot behind the tail made apart:
+			// "still halfway blends to leg", a player, GitHub issue #303.)
+			const bool leg = TubeTailGroup >= 0 && model->part[k] == VoxelUnitModel::Legs && !tailPoint(k);
+			auto drawn = [&](int p) -> Uint8 {
+				const Uint8 colour = parts[p].frame[d][pixel];
+				return leg && (colour >> 4) == TubeTailGroup ? 0 : colour;
+			};
+			Uint8 colour = part < BodyParts && parts[part].any ? drawn(part) : 0;
 			// (off its own part's drawing: the body part on top there. Never an item's: where a weapon is drawn over the
 			// body, the cubes behind it took the weapon's grey, a patch of gun metal on a robe: a player, GitHub issue
 			// #197, "gun model merges into body, dying voxels of body grey".)
-			if (!colour && onTop[d][pixel] >= 0 && onTop[d][pixel] < BodyParts) colour = parts[onTop[d][pixel]].frame[d][pixel];
-			for (int other = 0; !colour && other < BodyParts; ++other) if (parts[other].any) colour = parts[other].frame[d][pixel];
+			if (!colour && onTop[d][pixel] >= 0 && onTop[d][pixel] < BodyParts) colour = drawn(onTop[d][pixel]);
+			for (int other = 0; !colour && other < BodyParts; ++other) if (parts[other].any) colour = drawn(other);
 			return colour;
 		};
 		// (the body's skin seen from the front and from the back: the nearest of its voxels on each pixel)

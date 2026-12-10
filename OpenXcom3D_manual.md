@@ -915,7 +915,7 @@ firstPerson:
     - { dataSet: COMDECOR, crown: 13, south: 11, east: 12 }
 ```
 
-Ours names XPiratez's commercial district and crib palms (also in The X-Com Files and Final Mod Pack). A list replaces the one before it.
+Ours names XPiratez's commercial district and crib palms (also in The X-Com Files and Final Mod Pack) and Terror from the Deep's island palms (`ISLAND2`). A list replaces the one before it.
 
 ### Skies and weather
 
@@ -1257,6 +1257,10 @@ What `FirstPersonView` draws:
 
 - **the settings search finds first person's 2x to 4x** (a player, GitHub issue #302: "First person scale not showing in options?"): the row is *3D resolution* under Screen on the 3D VIEW tab's Advanced page (HUD, Battle, 2x, 3x, 4x, Display; new in 1.18, not in its test builds), but neither its name nor its description said first person or scale. Its description now starts "First person scale", so typing *first person*, *scale* or *2x* finds it. The guide's 3DIso steps also give 2x as *3DIso resolution*'s default (it said Battlescape).
 - **3DIso's fire and effects in the night vision's colours** (a player, GitHub issue #304: "Firebug was only SOME fires having nv filter (only in default iso orient)"): on the map's own side, 3DIso tints the world into the goggles' colours, then draws its fire, shots, smoke, sparks, light, blood marks and flares after that tint, so they kept their own colours. Turned, the 3D view's screen wash put them in the goggles' colours. Each of those passes now moves what it drew into the goggles' colour group, keeping each pixel's shade, as the wash does (a mark's colours are kept, and a unit's with *Futuristic night vision*). On the player's save the fire's pixels outside the goggles' sixteen colours went from about 7,800 to none, on the CPU and the card alike; the turned view and the picture without night vision are unchanged.
+- **Tasoths and Deep Ones holding a pistol, the Tasoth's tail, TFTD's island palms** (a player, GitHub issue #303: "Arm still wonky holding 1 handed pistols, applies to deep ones too. Tail has 2 tips, and still halfway blends to leg (should CLEANLY separate from the crotch down)", and "palms on island attack still use the halfway done palms method, where only 1 side was modeled, and not connected"):
+  - **the arm on a pistol** (by name, the unit table's `arms: reach` for TFTD's Tasoths and the Deep Ones of every game): the game holds a pistol at the chest just under the shoulder, and two bones as long as the free arm, which hangs to the thigh, folded out ahead at the shoulder's height and came back down to the grip. The arm now hangs to the hand's height and the forearm reaches across to the grip. With `elbow` too, an elbow the drawing gives under a weapon held up stays, so the Tasoth's rifle is held as before.
+  - **the Tasoth's tail** (by name, `tail: tube`): carved from the back and side drawings, it lay right behind the legs, on the back of one, and forked at its end where the two side drawings disagree. It is now one round tail, narrowing from the back of the hips to its tip on the floor, both ends where the eight drawings agree they are. It hangs from the hips, runs back along the floor, and is moved back until it is clear of the legs. A leg is no longer painted with the tail's colour where the back drawing draws the tail over it. Every other unit of the TFTD zoo is built exactly as before (47 of 49 bodies identical; the two that differ are the Tasoth standing and aiming).
+  - **TFTD's island palms** (`palms:`, set ISLAND2: the crown 47 over the trunk, its fronds 45 south and 46 east): the crown turned to all four sides of the trunk and joined to it, as XPiratez's palms; 25 of them on the island test map.
 
 ### 1.18 (2026-12-10)
 
