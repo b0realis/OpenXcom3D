@@ -2160,6 +2160,8 @@ void FirstPersonView::drawTrajectoryPath(const std::vector<Position> &path, Traj
 		return;
 	}
 	const float TrajectoryDash = 6.0f;
+	// (3DIso: as wide as its zoom makes a pixel of the map, as its other marks; GitHub issue #306)
+	const int lineWidth = _iso || _isoTurned ? std::max(1, (int)std::lround(_isoZoomTotal)) : 1;
 	auto voxelCentreOf = [](const Position &voxel, float out[3]) { out[0] = voxel.x + 0.5f; out[1] = voxel.y + 0.5f; out[2] = voxel.z + 0.5f; };
 	// The goggles' brightest green (night vision moves every colour into its group, keeping the shade).
 	const Uint8 nightGreen = _nightVision ? (Uint8)((_nightVision - 1) * 16) : 0;
@@ -2252,7 +2254,7 @@ void FirstPersonView::drawTrajectoryPath(const std::vector<Position> &path, Traj
 			voxelCentreOf(path[first], start);
 		}
 		const Uint8 lineColor = forced ? _colors.trajectoryForced : refused ? _colors.laserRefused : _colors.laserSight;
-		drawStretch(start, end, lineColor, 1, refused || away ? RefusedLineOpacity : 1.0f);
+		drawStretch(start, end, lineColor, lineWidth, refused || away ? RefusedLineOpacity : 1.0f);
 		drawEndDot(end, forced ? _colors.forcedDot : refused ? _colors.laserRefused : _colors.laserDot, lineColor);
 		return;
 	}
@@ -2290,7 +2292,7 @@ void FirstPersonView::drawTrajectoryPath(const std::vector<Position> &path, Traj
 		if (inDash && (!dashHere || point + 1 == path.size()))
 		{
 			const float opacity = 1.0f - 0.4f * std::min(1.0f, travelled / totalLength);
-			drawStretch(dashStart, dashHere ? current : previous, color, 2, opacity);
+			drawStretch(dashStart, dashHere ? current : previous, color, std::max(2, lineWidth), opacity);
 		}
 		inDash = dashHere;
 		std::copy(current, current + 3, previous);

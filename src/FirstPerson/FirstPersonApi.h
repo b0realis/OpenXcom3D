@@ -468,6 +468,9 @@ bool movesAvoidFalls(const SavedBattleGame *save);
 /// The player holds Ctrl over the map with a move to make: the move takes the shortest way, falls and all (see
 /// Pathfinding::setForceShortest), and the cursor says so ("force shortest", small and red).
 bool forceShortestHeld(const SavedBattleGame *save);
+/// A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "Aim at exact
+/// point", at the point under the cursor (a unit's at its middle's height), where the game lets the line fly (GitHub issue #306).
+void isoExactAim(BattlescapeState *state, BattleAction &action);
 /// Setting "Obliteration": a hit took a unit beyond the game's own overkill (TileEngine::hitUnit, after the damage:
 /// BattleUnit::getOverKillDamage above 0, the game's rule for a unit that leaves no corpse), in either view: in 3D its body
 /// bursts into its pieces, away from the side struck (`relative`, where the hit met it from its middle, as the game gives
@@ -635,6 +638,7 @@ inline void unitDamaged(BattlescapeState *, const BattleUnit *, int, int, int, i
 inline void armourChipped(BattlescapeState *, const BattleUnit *, int, const Position &, const RuleDamageType *) { }
 inline bool movesAvoidFalls(const SavedBattleGame *) { return false; }
 inline bool forceShortestHeld(const SavedBattleGame *) { return false; }
+inline void isoExactAim(BattlescapeState *, BattleAction &) { }
 inline void unitObliterated(BattlescapeState *, BattleUnit *, const Position &, const RuleDamageType *) { }
 inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *, const BattleUnit *) { }
 inline void blastPlaced(BattlescapeState *, const Explosion *, const BattleUnit *, const Position &) { }

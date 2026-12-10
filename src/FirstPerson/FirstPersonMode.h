@@ -199,6 +199,8 @@ public:
 	static void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt, const RuleDamageType *type);
 	/// A hit took armour off a unit: a chip or two of it flies from where it was struck (see FirstPerson::armourChipped).
 	static void armourChipped(BattlescapeState *state, const BattleUnit *unit, int damage, const Position &relative, const RuleDamageType *type);
+	/// A shot fired from the map at 3DIso's picture: at the point under the cursor, with "Aim at exact point" (see FirstPerson::isoExactAim).
+	static void isoExactAim(BattlescapeState *state, BattleAction &action);
 	/// Setting "Damage numbers": draws the numbers rising over the units hit on the isometric map.
 	static void drawMapDamageNumbers(BattlescapeState *state, Surface *surface, const Camera *camera);
 	/// Do a shotgun's pellets and a volley's two rounds each land on their own (setting "Each pellet on its own")?
@@ -926,6 +928,13 @@ private:
 	/// Setting "Blast radius" in 3DIso: its ring for the game's own aim at the map's cursor (see updateIsoView).
 	void updateIsoBlastRing();
 	std::vector<int> _isoBlastKey;                      // ...what it was last worked out for (empty: none shown)
+	/// Setting "Show trajectory" in 3DIso (GitHub issue #306): the path the map's aim takes, whenever it aims (see updateIsoView).
+	void updateIsoTrajectory();
+	std::vector<int> _isoTrajectoryKey;                 // ...what it was last worked out for (empty: none shown)
+	/// Setting "Aim at exact point" in 3DIso (GitHub issue #306): the point under the cursor a shot goes for, if any.
+	bool isoExactPoint(BattleUnit *actor, Position &voxel) const;
+	/// ... and whether the game lets a straight shot fly there (its target tile set to the point's).
+	bool isoExactFlies(BattleAction &shot, const Position &voxel, Position &origin);
 	/// The curve the game's own aim finds for a throw or an arcing shot at a tile, if any (its path, if asked for).
 	bool gameArcFound(BattleAction &shot, const Position &targetTile, std::vector<Position> *path);
 	/// The curve of an arcing shot forced at a tile (as with Ctrl held), if any (its path, if asked for).
@@ -1072,7 +1081,7 @@ private:
 	/// barrel (see vrUpdateRifle). The direction in the voxel grid, a unit vector.
 	void aimRay(int pixelX, int pixelY, double origin[3], double direction[3]) const;
 	/// The first voxel along a ray (from a point, in voxels; a unit direction in the voxel grid), as a shot would see it.
-	bool aimAlong(const double origin[3], const double rayDirection[3], BattleUnit *unit, Position &voxel, int *voxelType) const;
+	bool aimAlong(const double origin[3], const double rayDirection[3], BattleUnit *unit, Position &voxel, int *voxelType, const FirstPersonView *seen = nullptr) const;
 	/// Does a line through a point, carried on past it, meet the shot's target first (its tile, a wall on its near side, or its unit)?
 	bool lineThroughMeetsTarget(BattleAction &shot, const Position &origin, const Position &point, const Position &targetTile, Position &hit);
 	/// How far along the crosshair's ray a shot at the open sky aims, in voxels (see aimAt).

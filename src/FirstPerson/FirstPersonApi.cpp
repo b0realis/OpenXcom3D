@@ -2379,6 +2379,14 @@ void armourChipped(BattlescapeState *state, const BattleUnit *unit, int damage, 
 }
 
 /**
+ * A shot fired from the map at 3DIso's picture: at the point under the cursor (see FirstPersonApi.h, FirstPersonMode::isoExactAim).
+ */
+void isoExactAim(BattlescapeState *state, BattleAction &action)
+{
+	FirstPersonMode::isoExactAim(state, action);
+}
+
+/**
  * Whether a move of the player's own walks round a fall where it can (see Pathfinding::calculate): with OpenXcom3D's mod on.
  */
 bool movesAvoidFalls(const SavedBattleGame *save)

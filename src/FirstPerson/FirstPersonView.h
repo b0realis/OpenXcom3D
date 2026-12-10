@@ -787,6 +787,10 @@ public:
 	enum TrajectoryLook { TRAJECTORY_ARC, TRAJECTORY_FORCED, TRAJECTORY_STRAIGHT, TRAJECTORY_FORCED_LINE, TRAJECTORY_REFUSED_LINE,
 		TRAJECTORY_AWAY_LINE }; // (AWAY_LINE: a straight shot that will fly, but not to the point under the crosshair: dimmed, and marked at the crosshair)
 	void setTrajectory(const std::vector<Position> &path, TrajectoryLook look = TRAJECTORY_ARC) { _trajectory = path; _trajectoryLook = look; }
+	/// 3DIso: the cursor's pixel in its picture (see FirstPersonMode::updateIsoSelector), and the ray a shot's exact aim takes through
+	/// it (setting "Aim at exact point"; GitHub issue #306): from where it comes into the map under the levels cut away.
+	void noteIsoCursorPixel(double x, double y) { _isoCursorPixel[0] = x; _isoCursorPixel[1] = y; }
+	bool isoAimRay(double origin[3], double direction[3]) const;
 	/// Setting "Blast radius": the ring round the tile where the explosive a throw or shot aimed now would set off goes off
 	/// (see FirstPersonMode::blastRingOf), as far as its blast reaches in the open (voxels from the tile's middle), in its
 	/// damage's colour (damage: the ItemDamageType it goes by); drawn with the aimed path (see drawBlastRing).
@@ -997,6 +1001,7 @@ private:
 	double _isoBack = IsoFarBack;                       // ...its eye's distance back (see isoBack)
 	bool _isoVoxelArt = false;                          // ...in our 3D art, on some pixels at least (see setIsoVoxelArt)
 	float _isoVoxelShare = 0.0f;                       // ...on what share of them (see setIsoVoxelShare)
+	double _isoCursorPixel[2] = { -1.0, -1.0 };         // 3DIso: the cursor's pixel in the picture (see noteIsoCursorPixel)
 	double _isoShift[2] = { 0.0, 0.0 };                 // ...scrolled smoothly (see setIsoShift)
 	int _isoOverlayMoved[2] = { 0, 0 };                 // ...the map's overlay drawn so many map pixels on (see setIsoOverlayMoved)
 	int _isoDitherShift[2] = { 0, 0 };                  // ...the dither pattern's start, carried along as it scrolls (see setIsoCamera, DitherShift): in its rays

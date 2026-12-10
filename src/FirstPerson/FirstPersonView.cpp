@@ -1014,7 +1014,13 @@ void FirstPersonView::draw()
 	}
 	if (_iso && _isoMapSpritesNow && !(_isoExtras & IsoExtraSmoke) && _isoOverlay) drawIsoMapSmoke();
 	isoLap(3); // (the overlays laid in, the dissolve)
-	if (_iso) drawBlastRing(false); // (setting "Blast radius": over the map's overlays, under the effects and the cursor; turned, see drawPass)
+	// (setting "Show trajectory", GitHub issue #306: the path the map's aim takes, whenever it aims; setting "Blast radius": where
+	// it goes off. Over the map's overlays, under the effects and the cursor; turned, see drawPass.)
+	if (_iso)
+	{
+		drawTrajectoryPath(_trajectory, _trajectoryLook, _muzzleScreen, false, false);
+		drawBlastRing(false);
+	}
 	if (_isoTurned) drawIsoTurnedMarks();
 	if (_iso)
 	{
@@ -1154,6 +1160,43 @@ void FirstPersonView::finishFlightDissolve()
 			(*shown)[at] = keptFull ? _keptFullPicture[at]
 				: 0xFF000000u | (Uint32)color.r << 16 | (Uint32)color.g << 8 | color.b;
 		}
+}
+
+/**
+ * 3DIso: the ray a shot's exact aim takes through the cursor's pixel (setting "Aim at exact point"; a player, GitHub issue
+ * #306: "Aim at exact point applying to 3diso as well"): the picture's own ray through it, from where it comes into the map,
+ * under the levels the picture cuts away (see _isoTop): the game's line of fire is followed from there, as in 3D from the eye.
+ * @param origin Set to where the ray comes into the map, in voxels.
+ * @param direction Set to its way, a unit vector in the voxel grid.
+ * @return False if the cursor isn't on the picture or the ray misses the map.
+ */
+bool FirstPersonView::isoAimRay(double origin[3], double direction[3]) const
+{
+	if (!(_iso || _isoTurned) || !_save || _isoCursorPixel[0] < 0.0 || _isoCursorPixel[1] < 0.0)
+	{
+		return false;
+	}
+	rayDirectionThrough(_isoCursorPixel[0], _isoCursorPixel[1], direction);
+	const double end[3] = { _save->getMapSizeX() * 16.0, _save->getMapSizeY() * 16.0, std::min((double)_isoTop, _save->getMapSizeZ() * 24.0) };
+	double enter = 0.0, leave = 1e12;
+	for (int axis = 0; axis < 3; ++axis)
+	{
+		if (std::abs(direction[axis]) < 1e-9)
+		{
+			if (_eye[axis] < 0.0 || _eye[axis] >= end[axis]) return false;
+			continue;
+		}
+		double inward = -_eye[axis] / direction[axis], outward = (end[axis] - _eye[axis]) / direction[axis];
+		if (inward > outward) std::swap(inward, outward);
+		enter = std::max(enter, inward);
+		leave = std::min(leave, outward);
+	}
+	if (enter + 1.0 >= leave)
+	{
+		return false;
+	}
+	for (int axis = 0; axis < 3; ++axis) origin[axis] = _eye[axis] + direction[axis] * (enter + 0.5);
+	return true;
 }
 
 bool FirstPersonView::isoTileAt(double viewX, double viewY, int level, int &tileX, int &tileY) const

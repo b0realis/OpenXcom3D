@@ -2985,6 +2985,7 @@ void FirstPersonMode::think()
 	updateFeed(); // (the Live command feed, in the map's place with its setting on)
 	updateIsoView(); // (3DIso, research)
 	updateIsoBlastRing(); // (setting "Blast radius" in 3DIso)
+	updateIsoTrajectory(); // (setting "Show trajectory" in 3DIso, GitHub issue #306)
 	updateHitSounds(); // (combat feedback also follows 3DIso, independently of the first-person crosshair)
 	updateDoomCheats(selected, now); // (before the map/3DIso return too: the same cheats in either 3D view)
 	watchMapLayers();
@@ -5166,6 +5167,7 @@ void FirstPersonMode::updateIsoSelector()
 		const double toView = (double)_isoView->getWidth() / map->getWidth();
 		Camera *mapCamera = map->getCamera();
 		map->setSelectorTransform([view, toView, mapCamera](int &x, int &y) {
+			view->noteIsoCursorPixel((x + 0.5) * toView, (y + 0.5) * toView); // (a shot's exact aim, see FirstPersonView::isoAimRay)
 			const Position offset = mapCamera->getMapOffset();
 			const int viewLevel = mapCamera->getViewLevel();
 			int tileX, tileY;
@@ -5181,6 +5183,7 @@ void FirstPersonMode::updateIsoSelector()
 		FirstPersonView *view = _isoView;
 		const double toView = (double)_isoView->getWidth() / map->getWidth();
 		map->setSelectorTransform([view, toView](int &x, int &y) {
+			view->noteIsoCursorPixel((x + 0.5) * toView, (y + 0.5) * toView); // (a shot's exact aim, see FirstPersonView::isoAimRay)
 			x = (int)std::floor(view->isoMapX((x + 0.5) * toView - 0.5));
 			y = (int)std::floor(view->isoMapY((y + 0.5) * toView - 0.5));
 		});

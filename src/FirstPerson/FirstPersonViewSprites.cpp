@@ -6645,7 +6645,7 @@ void FirstPersonView::drawIsoLayer()
 			for (int corner = 0; corner < 4; ++corner) drawLine3D(corners[corner], corners[(corner + 1) % 4], gold, 2, 1.0f, 0.0f, 0, 1 << 30, false, true);
 			const float foot[3] = { middle[0], middle[1], floor };
 			drawLine3D(foot, middle, gold, 1, 0.6f, 0.0f, 0, 1 << 30, false, true);
-			if (haveFrom) drawLine3D(from, middle, gold, 1, 0.6f, 0.0f, 0, 1 << 30, false, true);
+			if (haveFrom && _trajectory.empty()) drawLine3D(from, middle, gold, 1, 0.6f, 0.0f, 0, 1 << 30, false, true); // (the aimed path drawn instead, see FirstPersonMode::updateIsoTrajectory)
 			std::copy(middle, middle + 3, from);
 			haveFrom = true;
 			double screenX, screenY, depth;

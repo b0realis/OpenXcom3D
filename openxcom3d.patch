@@ -20024,7 +20024,7 @@ index 0c2f2a1e3..d48165cfc 100644
  			else
  			{
 diff --git a/src/Battlescape/BattlescapeGame.cpp b/src/Battlescape/BattlescapeGame.cpp
-index b7e1111f3..d782ac2ca 100644
+index b7e1111f3..09612ea3f 100644
 --- a/src/Battlescape/BattlescapeGame.cpp
 +++ b/src/Battlescape/BattlescapeGame.cpp
 @@ -59,6 +59,7 @@
@@ -20127,12 +20127,13 @@ index b7e1111f3..d782ac2ca 100644
  				_currentAction.sprayTargeting = false;
  				_currentAction.waypoints.clear();
  			}
-@@ -1926,8 +1971,16 @@ void BattlescapeGame::primaryAction(Position pos)
+@@ -1926,8 +1971,18 @@ void BattlescapeGame::primaryAction(Position pos)
  
  			_parentState->getGame()->getCursor()->setVisible(false);
  			_currentAction.cameraPosition = getMap()->getCamera()->getMapOffset();
 -			_states.push_back(new ProjectileFlyBState(this, _currentAction));
 -			statePushFront(new UnitTurnBState(this, _currentAction)); // first of all turn towards the target
++			FirstPerson::isoExactAim(_parentState, _currentAction); // (OpenXcom3D: "Aim at exact point" on 3DIso's picture, GitHub issue #306)
 +			FirstPerson::mapAkimbo(_parentState, _currentAction); // (OpenXcom3D: the other hand's gun along, marked on the map)
 +			if (FirstPerson::shotKeepsFacing(_parentState, _currentAction)) // (OpenXcom3D: VR mode turns the soldier by the stick alone)
 +			{
@@ -20143,10 +20144,11 @@ index b7e1111f3..d782ac2ca 100644
 +				_states.push_back(new ProjectileFlyBState(this, _currentAction));
 +				statePushFront(new UnitTurnBState(this, _currentAction)); // first of all turn towards the target
 +			}
++			_currentAction.targetVoxel = Position(-1, -1, -1); // (OpenXcom3D: the point for this shot only)
  		}
  	}
  	else
-@@ -1953,13 +2006,20 @@ void BattlescapeGame::primaryAction(Position pos)
+@@ -1953,13 +2008,20 @@ void BattlescapeGame::primaryAction(Position pos)
  		}
  		else if (playableUnitSelected())
  		{
@@ -20168,7 +20170,7 @@ index b7e1111f3..d782ac2ca 100644
  			{
  				_save->getPathfinding()->removePreview();
  			}
-@@ -3272,7 +3332,8 @@ void BattlescapeGame::playSound(int sound, const Position &pos)
+@@ -3272,7 +3334,8 @@ void BattlescapeGame::playSound(int sound, const Position &pos)
  {
  	if (sound != Mod::NO_SOUND)
  	{
@@ -20178,7 +20180,7 @@ index b7e1111f3..d782ac2ca 100644
  	}
  }
  
-@@ -3283,7 +3344,8 @@ void BattlescapeGame::playSound(int sound)
+@@ -3283,7 +3346,8 @@ void BattlescapeGame::playSound(int sound)
  {
  	if (sound != Mod::NO_SOUND)
  	{
@@ -27365,10 +27367,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..c138b0489
+index 000000000..67c79df17
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3049 @@
+@@ -0,0 +1,3057 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -29750,6 +29752,14 @@ index 000000000..c138b0489
 +}
 +
 +/**
++ * A shot fired from the map at 3DIso's picture: at the point under the cursor (see FirstPersonApi.h, FirstPersonMode::isoExactAim).
++ */
++void isoExactAim(BattlescapeState *state, BattleAction &action)
++{
++	FirstPersonMode::isoExactAim(state, action);
++}
++
++/**
 + * Whether a move of the player's own walks round a fall where it can (see Pathfinding::calculate): with OpenXcom3D's mod on.
 + */
 +bool movesAvoidFalls(const SavedBattleGame *save)
@@ -30420,10 +30430,10 @@ index 000000000..c138b0489
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..8342e8d6d
+index 000000000..0efebb687
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,709 @@
+@@ -0,0 +1,713 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -30894,6 +30904,9 @@ index 000000000..8342e8d6d
 +/// The player holds Ctrl over the map with a move to make: the move takes the shortest way, falls and all (see
 +/// Pathfinding::setForceShortest), and the cursor says so ("force shortest", small and red).
 +bool forceShortestHeld(const SavedBattleGame *save);
++/// A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "Aim at exact
++/// point", at the point under the cursor (a unit's at its middle's height), where the game lets the line fly (GitHub issue #306).
++void isoExactAim(BattlescapeState *state, BattleAction &action);
 +/// Setting "Obliteration": a hit took a unit beyond the game's own overkill (TileEngine::hitUnit, after the damage:
 +/// BattleUnit::getOverKillDamage above 0, the game's rule for a unit that leaves no corpse), in either view: in 3D its body
 +/// bursts into its pieces, away from the side struck (`relative`, where the hit met it from its middle, as the game gives
@@ -31061,6 +31074,7 @@ index 000000000..8342e8d6d
 +inline void armourChipped(BattlescapeState *, const BattleUnit *, int, const Position &, const RuleDamageType *) { }
 +inline bool movesAvoidFalls(const SavedBattleGame *) { return false; }
 +inline bool forceShortestHeld(const SavedBattleGame *) { return false; }
++inline void isoExactAim(BattlescapeState *, BattleAction &) { }
 +inline void unitObliterated(BattlescapeState *, BattleUnit *, const Position &, const RuleDamageType *) { }
 +inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *, const BattleUnit *) { }
 +inline void blastPlaced(BattlescapeState *, const Explosion *, const BattleUnit *, const Position &) { }
@@ -45110,10 +45124,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..cac34fc8f
+index 000000000..4e4bd5979
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5930 @@
+@@ -0,0 +1,5933 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -48101,6 +48115,7 @@ index 000000000..cac34fc8f
 +	updateFeed(); // (the Live command feed, in the map's place with its setting on)
 +	updateIsoView(); // (3DIso, research)
 +	updateIsoBlastRing(); // (setting "Blast radius" in 3DIso)
++	updateIsoTrajectory(); // (setting "Show trajectory" in 3DIso, GitHub issue #306)
 +	updateHitSounds(); // (combat feedback also follows 3DIso, independently of the first-person crosshair)
 +	updateDoomCheats(selected, now); // (before the map/3DIso return too: the same cheats in either 3D view)
 +	watchMapLayers();
@@ -50282,6 +50297,7 @@ index 000000000..cac34fc8f
 +		const double toView = (double)_isoView->getWidth() / map->getWidth();
 +		Camera *mapCamera = map->getCamera();
 +		map->setSelectorTransform([view, toView, mapCamera](int &x, int &y) {
++			view->noteIsoCursorPixel((x + 0.5) * toView, (y + 0.5) * toView); // (a shot's exact aim, see FirstPersonView::isoAimRay)
 +			const Position offset = mapCamera->getMapOffset();
 +			const int viewLevel = mapCamera->getViewLevel();
 +			int tileX, tileY;
@@ -50297,6 +50313,7 @@ index 000000000..cac34fc8f
 +		FirstPersonView *view = _isoView;
 +		const double toView = (double)_isoView->getWidth() / map->getWidth();
 +		map->setSelectorTransform([view, toView](int &x, int &y) {
++			view->noteIsoCursorPixel((x + 0.5) * toView, (y + 0.5) * toView); // (a shot's exact aim, see FirstPersonView::isoAimRay)
 +			x = (int)std::floor(view->isoMapX((x + 0.5) * toView - 0.5));
 +			y = (int)std::floor(view->isoMapY((y + 0.5) * toView - 0.5));
 +		});
@@ -51046,10 +51063,10 @@ index 000000000..cac34fc8f
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..bc743864f
+index 000000000..c2cffe4e4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1917 @@
+@@ -0,0 +1,1926 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -51251,6 +51268,8 @@ index 000000000..bc743864f
 +	static void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt, const RuleDamageType *type);
 +	/// A hit took armour off a unit: a chip or two of it flies from where it was struck (see FirstPerson::armourChipped).
 +	static void armourChipped(BattlescapeState *state, const BattleUnit *unit, int damage, const Position &relative, const RuleDamageType *type);
++	/// A shot fired from the map at 3DIso's picture: at the point under the cursor, with "Aim at exact point" (see FirstPerson::isoExactAim).
++	static void isoExactAim(BattlescapeState *state, BattleAction &action);
 +	/// Setting "Damage numbers": draws the numbers rising over the units hit on the isometric map.
 +	static void drawMapDamageNumbers(BattlescapeState *state, Surface *surface, const Camera *camera);
 +	/// Do a shotgun's pellets and a volley's two rounds each land on their own (setting "Each pellet on its own")?
@@ -51978,6 +51997,13 @@ index 000000000..bc743864f
 +	/// Setting "Blast radius" in 3DIso: its ring for the game's own aim at the map's cursor (see updateIsoView).
 +	void updateIsoBlastRing();
 +	std::vector<int> _isoBlastKey;                      // ...what it was last worked out for (empty: none shown)
++	/// Setting "Show trajectory" in 3DIso (GitHub issue #306): the path the map's aim takes, whenever it aims (see updateIsoView).
++	void updateIsoTrajectory();
++	std::vector<int> _isoTrajectoryKey;                 // ...what it was last worked out for (empty: none shown)
++	/// Setting "Aim at exact point" in 3DIso (GitHub issue #306): the point under the cursor a shot goes for, if any.
++	bool isoExactPoint(BattleUnit *actor, Position &voxel) const;
++	/// ... and whether the game lets a straight shot fly there (its target tile set to the point's).
++	bool isoExactFlies(BattleAction &shot, const Position &voxel, Position &origin);
 +	/// The curve the game's own aim finds for a throw or an arcing shot at a tile, if any (its path, if asked for).
 +	bool gameArcFound(BattleAction &shot, const Position &targetTile, std::vector<Position> *path);
 +	/// The curve of an arcing shot forced at a tile (as with Ctrl held), if any (its path, if asked for).
@@ -52124,7 +52150,7 @@ index 000000000..bc743864f
 +	/// barrel (see vrUpdateRifle). The direction in the voxel grid, a unit vector.
 +	void aimRay(int pixelX, int pixelY, double origin[3], double direction[3]) const;
 +	/// The first voxel along a ray (from a point, in voxels; a unit direction in the voxel grid), as a shot would see it.
-+	bool aimAlong(const double origin[3], const double rayDirection[3], BattleUnit *unit, Position &voxel, int *voxelType) const;
++	bool aimAlong(const double origin[3], const double rayDirection[3], BattleUnit *unit, Position &voxel, int *voxelType, const FirstPersonView *seen = nullptr) const;
 +	/// Does a line through a point, carried on past it, meet the shot's target first (its tile, a wall on its near side, or its unit)?
 +	bool lineThroughMeetsTarget(BattleAction &shot, const Position &origin, const Position &point, const Position &targetTile, Position &hit);
 +	/// How far along the crosshair's ray a shot at the open sky aims, in voxels (see aimAt).
@@ -63659,10 +63685,10 @@ index 000000000..f424425ec
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..610a8121d
+index 000000000..521261850
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6287 @@
+@@ -0,0 +1,6437 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -65235,9 +65261,10 @@ index 000000000..610a8121d
 + * @param unit The soldier looking (left out of the line).
 + * @param voxel Set to the voxel hit, or to the point of open air on the ray.
 + * @param voxelType If given, set to what was hit.
++ * @param seen The view whose glass the aim stops on (null: the 3D view's; 3DIso's own, see isoExactPoint).
 + * @return True if something was hit.
 + */
-+bool FirstPersonMode::aimAlong(const double eye[3], const double rayDirection[3], BattleUnit *unit, Position &voxel, int *voxelType) const
++bool FirstPersonMode::aimAlong(const double eye[3], const double rayDirection[3], BattleUnit *unit, Position &voxel, int *voxelType, const FirstPersonView *seen) const
 +{
 +	const Position rayOrigin((int)eye[0], (int)eye[1], (int)eye[2]);
 +	const Position farPoint(rayOrigin.x + (int)(rayDirection[0] * 1500), rayOrigin.y + (int)(rayDirection[1] * 1500),
@@ -65267,7 +65294,7 @@ index 000000000..610a8121d
 +		const float along[3] = { (float)rayDirection[0], (float)rayDirection[1], (float)rayDirection[2] };
 +		float glassPoint[3];
 +		int glassTile = -1, glassPart = -1;
-+		if (_view->glassAlong(from, along, (float)gameDistance, glassPoint, glassTile, glassPart))
++		if ((seen ? seen : _view)->glassAlong(from, along, (float)gameDistance, glassPoint, glassTile, glassPart))
 +		{
 +			voxel = Position((int)std::floor(glassPoint[0] + along[0] * 0.5f), (int)std::floor(glassPoint[1] + along[1] * 0.5f),
 +				(int)std::floor(glassPoint[2] + along[2] * 0.5f));
@@ -66070,6 +66097,155 @@ index 000000000..610a8121d
 +	else
 +	{
 +		_isoView->clearBlastRing();
++	}
++}
++
++/**
++ * Setting "Show trajectory" in 3DIso (a player, GitHub issue #306: "Line drawn to shoot point at all times, not just when
++ * confirming fire. Arc previews, which do the same"; the owner: "Implement also all from #306!"): while the game aims a shot or
++ * a throw on the map (its cursor aiming or throwing), the path it would take, drawn as in 3D (FirstPersonView::drawTrajectory;
++ * on the map's own slant over its overlays): a throw's or an arcing shot's curve (Arcs and All), a straight shot's line (All):
++ * to the point under the cursor with "Aim at exact point" where the game lets the line fly there (see isoExactPoint), else the
++ * game's own aim at the tile, dimmed where it finds no line of fire. Worked out again only when what it depends on changes.
++ */
++void FirstPersonMode::updateIsoTrajectory()
++{
++	if (!_isoView)
++	{
++		return;
++	}
++	const BattleAction *action = _state->_battleGame->getCurrentAction();
++	const CursorType cursor = _state->_map->getCursorType();
++	const bool aiming = Options::fpsTrajectory >= 1 && !isActive() && iso3DOn() && _isoView->getVisible() && _save->getSide() == FACTION_PLAYER
++		&& action->targeting && action->actor && action->weapon && (cursor == CT_AIM || cursor == CT_THROW)
++		&& (action->type == BA_THROW || isShot(action->type)) && !_state->getMouseOverIcons();
++	if (!aiming)
++	{
++		if (!_isoTrajectoryKey.empty())
++		{
++			_isoTrajectoryKey.clear();
++			_isoView->setTrajectory({});
++		}
++		return;
++	}
++	Position target;
++	_state->_map->getSelectorPosition(&target);
++	const Tile *targetTile = _save->getTile(target);
++	const BattleUnit *targetUnit = targetTile ? targetTile->getUnit() : nullptr;
++	const bool arc = action->type == BA_THROW || action->weapon->getArcingShot(action->type);
++	Position exact(-1, -1, -1);
++	if (!arc && Options::fpsAimExact && !isoExactPoint(action->actor, exact)) exact = Position(-1, -1, -1);
++	const Position from = action->actor->getPosition();
++	const std::vector<int> key = { target.x, target.y, target.z, from.x, from.y, from.z, action->actor->getDirection(), action->actor->isKneeled() ? 1 : 0,
++		action->weapon->getId(), (int)action->type, targetUnit ? targetUnit->getId() : -1, targetUnit && targetUnit->getVisible() ? 1 : 0,
++		exact.x, exact.y, exact.z, Options::fpsTrajectory };
++	if (key == _isoTrajectoryKey)
++	{
++		return;
++	}
++	_isoTrajectoryKey = key;
++	std::vector<Position> path;
++	FirstPersonView::TrajectoryLook look = arc ? FirstPersonView::TRAJECTORY_ARC : FirstPersonView::TRAJECTORY_STRAIGHT;
++	if (targetTile && (arc || Options::fpsTrajectory >= 2))
++	{
++		BattleAction preview;
++		preview.actor = action->actor;
++		preview.weapon = action->weapon;
++		preview.type = action->type;
++		preview.target = target;
++		preview.relativeOrigin = BattleActionOrigin::CENTRE;
++		Position origin, voxel;
++		if (arc)
++		{
++			gameArcFound(preview, target, &path);
++		}
++		else if (exact.x >= 0 && isoExactFlies(preview, exact, origin))
++		{
++			_save->getTileEngine()->calculateLineVoxel(origin, exact, true, &path, action->actor);
++		}
++		else
++		{
++			preview.target = target;
++			if (gameAimFound(preview, target, origin, voxel))
++			{
++				_save->getTileEngine()->calculateLineVoxel(origin, voxel, true, &path, action->actor);
++			}
++			else
++			{
++				// (no line of fire: the game won't shoot; the line to the tile's middle, dimmed, where it is stopped)
++				origin = _save->getTileEngine()->getOriginVoxel(preview, action->actor->getTile());
++				_save->getTileEngine()->calculateLineVoxel(origin, target.toVoxel() + TileEngine::voxelTileCenter, true, &path, action->actor);
++				look = FirstPersonView::TRAJECTORY_REFUSED_LINE;
++			}
++		}
++	}
++	_isoView->setTrajectory(path, look);
++}
++
++/**
++ * Setting "Aim at exact point" in 3DIso (a player, GitHub issue #306: "Aim at exact point applying to 3diso as well? But
++ * targetting voxels of that floor, with verticality normalized on center mass of unit"): what a shot would hit along the
++ * picture's ray through the cursor, under the levels it cuts away (see FirstPersonView::isoAimRay), by the game's own line
++ * of fire as in 3D (see aimAlong); on a unit, at the height of its middle, wherever on it the cursor is.
++ * @param actor The soldier aiming (left out of the line).
++ * @param voxel Set to the point.
++ * @return False where the ray meets nothing (the game's own aim at the tile then).
++ */
++bool FirstPersonMode::isoExactPoint(BattleUnit *actor, Position &voxel) const
++{
++	double origin[3], direction[3];
++	int voxelType = V_EMPTY;
++	if (!_isoView || !_isoView->isoAimRay(origin, direction) || !aimAlong(origin, direction, actor, voxel, &voxelType, _isoView))
++	{
++		return false;
++	}
++	if (voxelType == V_UNIT)
++	{
++		const Tile *tile = _save->getTile(voxel.toTile());
++		const BattleUnit *unit = tile ? tile->getOverlappingUnit(_save) : nullptr;
++		if (unit && unit->getTile())
++		{
++			voxel.z = unit->getPosition().z * Position::TileZ - unit->getTile()->getTerrainLevel() + unit->getFloatHeight() + unit->getHeight() / 2;
++		}
++	}
++	return true;
++}
++
++/**
++ * Whether the game lets a straight shot fly to an exact point (see isoExactPoint, gameLetsLineFly): its target the point's tile.
++ * @param shot The shot (its target set to the point's tile).
++ * @param voxel The point.
++ * @param origin Set to where the game's line starts.
++ */
++bool FirstPersonMode::isoExactFlies(BattleAction &shot, const Position &voxel, Position &origin)
++{
++	const Position tile = aimedTile(voxel);
++	shot.target = tile;
++	origin = _save->getTileEngine()->getOriginVoxel(shot, shot.actor->getTile());
++	return gameLetsLineFly(shot, origin, voxel, tile);
++}
++
++/**
++ * A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "Aim at exact
++ * point", a straight shot goes for the point under the cursor (see isoExactPoint) where the game lets its line fly there, as
++ * the path drawn shows it (see updateIsoTrajectory); else the game's own aim at the tile, as ever. GitHub issue #306.
++ * @param state The battlescape screen.
++ * @param action The shot (its target and exact point set).
++ */
++void FirstPersonMode::isoExactAim(BattlescapeState *state, BattleAction &action)
++{
++	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
++	if (!mode || !Options::fpsAimExact || mode->isActive() || !mode->iso3DOn() || !mode->_isoView || !mode->_isoView->getVisible()
++		|| !action.actor || !action.weapon || !isShot(action.type) || action.weapon->getArcingShot(action.type))
++	{
++		return;
++	}
++	Position voxel, origin;
++	BattleAction shot = action;
++	if (mode->isoExactPoint(action.actor, voxel) && mode->isoExactFlies(shot, voxel, origin))
++	{
++		action.target = shot.target;
++		action.targetVoxel = voxel;
 +	}
 +}
 +
@@ -77841,10 +78017,10 @@ index 000000000..11b71b68c
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..d51433a38
+index 000000000..18121fb5a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2408 @@
+@@ -0,0 +1,2451 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -78861,7 +79037,13 @@ index 000000000..d51433a38
 +	}
 +	if (_iso && _isoMapSpritesNow && !(_isoExtras & IsoExtraSmoke) && _isoOverlay) drawIsoMapSmoke();
 +	isoLap(3); // (the overlays laid in, the dissolve)
-+	if (_iso) drawBlastRing(false); // (setting "Blast radius": over the map's overlays, under the effects and the cursor; turned, see drawPass)
++	// (setting "Show trajectory", GitHub issue #306: the path the map's aim takes, whenever it aims; setting "Blast radius": where
++	// it goes off. Over the map's overlays, under the effects and the cursor; turned, see drawPass.)
++	if (_iso)
++	{
++		drawTrajectoryPath(_trajectory, _trajectoryLook, _muzzleScreen, false, false);
++		drawBlastRing(false);
++	}
 +	if (_isoTurned) drawIsoTurnedMarks();
 +	if (_iso)
 +	{
@@ -79001,6 +79183,43 @@ index 000000000..d51433a38
 +			(*shown)[at] = keptFull ? _keptFullPicture[at]
 +				: 0xFF000000u | (Uint32)color.r << 16 | (Uint32)color.g << 8 | color.b;
 +		}
++}
++
++/**
++ * 3DIso: the ray a shot's exact aim takes through the cursor's pixel (setting "Aim at exact point"; a player, GitHub issue
++ * #306: "Aim at exact point applying to 3diso as well"): the picture's own ray through it, from where it comes into the map,
++ * under the levels the picture cuts away (see _isoTop): the game's line of fire is followed from there, as in 3D from the eye.
++ * @param origin Set to where the ray comes into the map, in voxels.
++ * @param direction Set to its way, a unit vector in the voxel grid.
++ * @return False if the cursor isn't on the picture or the ray misses the map.
++ */
++bool FirstPersonView::isoAimRay(double origin[3], double direction[3]) const
++{
++	if (!(_iso || _isoTurned) || !_save || _isoCursorPixel[0] < 0.0 || _isoCursorPixel[1] < 0.0)
++	{
++		return false;
++	}
++	rayDirectionThrough(_isoCursorPixel[0], _isoCursorPixel[1], direction);
++	const double end[3] = { _save->getMapSizeX() * 16.0, _save->getMapSizeY() * 16.0, std::min((double)_isoTop, _save->getMapSizeZ() * 24.0) };
++	double enter = 0.0, leave = 1e12;
++	for (int axis = 0; axis < 3; ++axis)
++	{
++		if (std::abs(direction[axis]) < 1e-9)
++		{
++			if (_eye[axis] < 0.0 || _eye[axis] >= end[axis]) return false;
++			continue;
++		}
++		double inward = -_eye[axis] / direction[axis], outward = (end[axis] - _eye[axis]) / direction[axis];
++		if (inward > outward) std::swap(inward, outward);
++		enter = std::max(enter, inward);
++		leave = std::min(leave, outward);
++	}
++	if (enter + 1.0 >= leave)
++	{
++		return false;
++	}
++	for (int axis = 0; axis < 3; ++axis) origin[axis] = _eye[axis] + direction[axis] * (enter + 0.5);
++	return true;
 +}
 +
 +bool FirstPersonView::isoTileAt(double viewX, double viewY, int level, int &tileX, int &tileY) const
@@ -80255,10 +80474,10 @@ index 000000000..d51433a38
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..38e16f17d
+index 000000000..4dc69cf58
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2674 @@
+@@ -0,0 +1,2679 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -81048,6 +81267,10 @@ index 000000000..38e16f17d
 +	enum TrajectoryLook { TRAJECTORY_ARC, TRAJECTORY_FORCED, TRAJECTORY_STRAIGHT, TRAJECTORY_FORCED_LINE, TRAJECTORY_REFUSED_LINE,
 +		TRAJECTORY_AWAY_LINE }; // (AWAY_LINE: a straight shot that will fly, but not to the point under the crosshair: dimmed, and marked at the crosshair)
 +	void setTrajectory(const std::vector<Position> &path, TrajectoryLook look = TRAJECTORY_ARC) { _trajectory = path; _trajectoryLook = look; }
++	/// 3DIso: the cursor's pixel in its picture (see FirstPersonMode::updateIsoSelector), and the ray a shot's exact aim takes through
++	/// it (setting "Aim at exact point"; GitHub issue #306): from where it comes into the map under the levels cut away.
++	void noteIsoCursorPixel(double x, double y) { _isoCursorPixel[0] = x; _isoCursorPixel[1] = y; }
++	bool isoAimRay(double origin[3], double direction[3]) const;
 +	/// Setting "Blast radius": the ring round the tile where the explosive a throw or shot aimed now would set off goes off
 +	/// (see FirstPersonMode::blastRingOf), as far as its blast reaches in the open (voxels from the tile's middle), in its
 +	/// damage's colour (damage: the ItemDamageType it goes by); drawn with the aimed path (see drawBlastRing).
@@ -81258,6 +81481,7 @@ index 000000000..38e16f17d
 +	double _isoBack = IsoFarBack;                       // ...its eye's distance back (see isoBack)
 +	bool _isoVoxelArt = false;                          // ...in our 3D art, on some pixels at least (see setIsoVoxelArt)
 +	float _isoVoxelShare = 0.0f;                       // ...on what share of them (see setIsoVoxelShare)
++	double _isoCursorPixel[2] = { -1.0, -1.0 };         // 3DIso: the cursor's pixel in the picture (see noteIsoCursorPixel)
 +	double _isoShift[2] = { 0.0, 0.0 };                 // ...scrolled smoothly (see setIsoShift)
 +	int _isoOverlayMoved[2] = { 0, 0 };                 // ...the map's overlay drawn so many map pixels on (see setIsoOverlayMoved)
 +	int _isoDitherShift[2] = { 0, 0 };                  // ...the dither pattern's start, carried along as it scrolls (see setIsoCamera, DitherShift): in its rays
@@ -93083,10 +93307,10 @@ index 000000000..43ea99813
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 000000000..8168082e2
+index 000000000..dad9062fb
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
-@@ -0,0 +1,2924 @@
+@@ -0,0 +1,2926 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -95249,6 +95473,8 @@ index 000000000..8168082e2
 +		return;
 +	}
 +	const float TrajectoryDash = 6.0f;
++	// (3DIso: as wide as its zoom makes a pixel of the map, as its other marks; GitHub issue #306)
++	const int lineWidth = _iso || _isoTurned ? std::max(1, (int)std::lround(_isoZoomTotal)) : 1;
 +	auto voxelCentreOf = [](const Position &voxel, float out[3]) { out[0] = voxel.x + 0.5f; out[1] = voxel.y + 0.5f; out[2] = voxel.z + 0.5f; };
 +	// The goggles' brightest green (night vision moves every colour into its group, keeping the shade).
 +	const Uint8 nightGreen = _nightVision ? (Uint8)((_nightVision - 1) * 16) : 0;
@@ -95341,7 +95567,7 @@ index 000000000..8168082e2
 +			voxelCentreOf(path[first], start);
 +		}
 +		const Uint8 lineColor = forced ? _colors.trajectoryForced : refused ? _colors.laserRefused : _colors.laserSight;
-+		drawStretch(start, end, lineColor, 1, refused || away ? RefusedLineOpacity : 1.0f);
++		drawStretch(start, end, lineColor, lineWidth, refused || away ? RefusedLineOpacity : 1.0f);
 +		drawEndDot(end, forced ? _colors.forcedDot : refused ? _colors.laserRefused : _colors.laserDot, lineColor);
 +		return;
 +	}
@@ -95379,7 +95605,7 @@ index 000000000..8168082e2
 +		if (inDash && (!dashHere || point + 1 == path.size()))
 +		{
 +			const float opacity = 1.0f - 0.4f * std::min(1.0f, travelled / totalLength);
-+			drawStretch(dashStart, dashHere ? current : previous, color, 2, opacity);
++			drawStretch(dashStart, dashHere ? current : previous, color, std::max(2, lineWidth), opacity);
 +		}
 +		inDash = dashHere;
 +		std::copy(current, current + 3, previous);
@@ -96013,7 +96239,7 @@ index 000000000..8168082e2
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..e29c4009e
+index 000000000..7ca1aec5a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
 @@ -0,0 +1,6715 @@
@@ -102664,7 +102890,7 @@ index 000000000..e29c4009e
 +			for (int corner = 0; corner < 4; ++corner) drawLine3D(corners[corner], corners[(corner + 1) % 4], gold, 2, 1.0f, 0.0f, 0, 1 << 30, false, true);
 +			const float foot[3] = { middle[0], middle[1], floor };
 +			drawLine3D(foot, middle, gold, 1, 0.6f, 0.0f, 0, 1 << 30, false, true);
-+			if (haveFrom) drawLine3D(from, middle, gold, 1, 0.6f, 0.0f, 0, 1 << 30, false, true);
++			if (haveFrom && _trajectory.empty()) drawLine3D(from, middle, gold, 1, 0.6f, 0.0f, 0, 1 << 30, false, true); // (the aimed path drawn instead, see FirstPersonMode::updateIsoTrajectory)
 +			std::copy(middle, middle + 3, from);
 +			haveFrom = true;
 +			double screenX, screenY, depth;

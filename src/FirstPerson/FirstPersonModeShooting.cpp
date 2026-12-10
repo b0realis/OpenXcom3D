@@ -1570,9 +1570,10 @@ void FirstPersonMode::aimRay(int pixelX, int pixelY, double origin[3], double di
  * @param unit The soldier looking (left out of the line).
  * @param voxel Set to the voxel hit, or to the point of open air on the ray.
  * @param voxelType If given, set to what was hit.
+ * @param seen The view whose glass the aim stops on (null: the 3D view's; 3DIso's own, see isoExactPoint).
  * @return True if something was hit.
  */
-bool FirstPersonMode::aimAlong(const double eye[3], const double rayDirection[3], BattleUnit *unit, Position &voxel, int *voxelType) const
+bool FirstPersonMode::aimAlong(const double eye[3], const double rayDirection[3], BattleUnit *unit, Position &voxel, int *voxelType, const FirstPersonView *seen) const
 {
 	const Position rayOrigin((int)eye[0], (int)eye[1], (int)eye[2]);
 	const Position farPoint(rayOrigin.x + (int)(rayDirection[0] * 1500), rayOrigin.y + (int)(rayDirection[1] * 1500),
@@ -1602,7 +1603,7 @@ bool FirstPersonMode::aimAlong(const double eye[3], const double rayDirection[3]
 		const float along[3] = { (float)rayDirection[0], (float)rayDirection[1], (float)rayDirection[2] };
 		float glassPoint[3];
 		int glassTile = -1, glassPart = -1;
-		if (_view->glassAlong(from, along, (float)gameDistance, glassPoint, glassTile, glassPart))
+		if ((seen ? seen : _view)->glassAlong(from, along, (float)gameDistance, glassPoint, glassTile, glassPart))
 		{
 			voxel = Position((int)std::floor(glassPoint[0] + along[0] * 0.5f), (int)std::floor(glassPoint[1] + along[1] * 0.5f),
 				(int)std::floor(glassPoint[2] + along[2] * 0.5f));
@@ -2405,6 +2406,155 @@ void FirstPersonMode::updateIsoBlastRing()
 	else
 	{
 		_isoView->clearBlastRing();
+	}
+}
+
+/**
+ * Setting "Show trajectory" in 3DIso (a player, GitHub issue #306: "Line drawn to shoot point at all times, not just when
+ * confirming fire. Arc previews, which do the same"; the owner: "Implement also all from #306!"): while the game aims a shot or
+ * a throw on the map (its cursor aiming or throwing), the path it would take, drawn as in 3D (FirstPersonView::drawTrajectory;
+ * on the map's own slant over its overlays): a throw's or an arcing shot's curve (Arcs and All), a straight shot's line (All):
+ * to the point under the cursor with "Aim at exact point" where the game lets the line fly there (see isoExactPoint), else the
+ * game's own aim at the tile, dimmed where it finds no line of fire. Worked out again only when what it depends on changes.
+ */
+void FirstPersonMode::updateIsoTrajectory()
+{
+	if (!_isoView)
+	{
+		return;
+	}
+	const BattleAction *action = _state->_battleGame->getCurrentAction();
+	const CursorType cursor = _state->_map->getCursorType();
+	const bool aiming = Options::fpsTrajectory >= 1 && !isActive() && iso3DOn() && _isoView->getVisible() && _save->getSide() == FACTION_PLAYER
+		&& action->targeting && action->actor && action->weapon && (cursor == CT_AIM || cursor == CT_THROW)
+		&& (action->type == BA_THROW || isShot(action->type)) && !_state->getMouseOverIcons();
+	if (!aiming)
+	{
+		if (!_isoTrajectoryKey.empty())
+		{
+			_isoTrajectoryKey.clear();
+			_isoView->setTrajectory({});
+		}
+		return;
+	}
+	Position target;
+	_state->_map->getSelectorPosition(&target);
+	const Tile *targetTile = _save->getTile(target);
+	const BattleUnit *targetUnit = targetTile ? targetTile->getUnit() : nullptr;
+	const bool arc = action->type == BA_THROW || action->weapon->getArcingShot(action->type);
+	Position exact(-1, -1, -1);
+	if (!arc && Options::fpsAimExact && !isoExactPoint(action->actor, exact)) exact = Position(-1, -1, -1);
+	const Position from = action->actor->getPosition();
+	const std::vector<int> key = { target.x, target.y, target.z, from.x, from.y, from.z, action->actor->getDirection(), action->actor->isKneeled() ? 1 : 0,
+		action->weapon->getId(), (int)action->type, targetUnit ? targetUnit->getId() : -1, targetUnit && targetUnit->getVisible() ? 1 : 0,
+		exact.x, exact.y, exact.z, Options::fpsTrajectory };
+	if (key == _isoTrajectoryKey)
+	{
+		return;
+	}
+	_isoTrajectoryKey = key;
+	std::vector<Position> path;
+	FirstPersonView::TrajectoryLook look = arc ? FirstPersonView::TRAJECTORY_ARC : FirstPersonView::TRAJECTORY_STRAIGHT;
+	if (targetTile && (arc || Options::fpsTrajectory >= 2))
+	{
+		BattleAction preview;
+		preview.actor = action->actor;
+		preview.weapon = action->weapon;
+		preview.type = action->type;
+		preview.target = target;
+		preview.relativeOrigin = BattleActionOrigin::CENTRE;
+		Position origin, voxel;
+		if (arc)
+		{
+			gameArcFound(preview, target, &path);
+		}
+		else if (exact.x >= 0 && isoExactFlies(preview, exact, origin))
+		{
+			_save->getTileEngine()->calculateLineVoxel(origin, exact, true, &path, action->actor);
+		}
+		else
+		{
+			preview.target = target;
+			if (gameAimFound(preview, target, origin, voxel))
+			{
+				_save->getTileEngine()->calculateLineVoxel(origin, voxel, true, &path, action->actor);
+			}
+			else
+			{
+				// (no line of fire: the game won't shoot; the line to the tile's middle, dimmed, where it is stopped)
+				origin = _save->getTileEngine()->getOriginVoxel(preview, action->actor->getTile());
+				_save->getTileEngine()->calculateLineVoxel(origin, target.toVoxel() + TileEngine::voxelTileCenter, true, &path, action->actor);
+				look = FirstPersonView::TRAJECTORY_REFUSED_LINE;
+			}
+		}
+	}
+	_isoView->setTrajectory(path, look);
+}
+
+/**
+ * Setting "Aim at exact point" in 3DIso (a player, GitHub issue #306: "Aim at exact point applying to 3diso as well? But
+ * targetting voxels of that floor, with verticality normalized on center mass of unit"): what a shot would hit along the
+ * picture's ray through the cursor, under the levels it cuts away (see FirstPersonView::isoAimRay), by the game's own line
+ * of fire as in 3D (see aimAlong); on a unit, at the height of its middle, wherever on it the cursor is.
+ * @param actor The soldier aiming (left out of the line).
+ * @param voxel Set to the point.
+ * @return False where the ray meets nothing (the game's own aim at the tile then).
+ */
+bool FirstPersonMode::isoExactPoint(BattleUnit *actor, Position &voxel) const
+{
+	double origin[3], direction[3];
+	int voxelType = V_EMPTY;
+	if (!_isoView || !_isoView->isoAimRay(origin, direction) || !aimAlong(origin, direction, actor, voxel, &voxelType, _isoView))
+	{
+		return false;
+	}
+	if (voxelType == V_UNIT)
+	{
+		const Tile *tile = _save->getTile(voxel.toTile());
+		const BattleUnit *unit = tile ? tile->getOverlappingUnit(_save) : nullptr;
+		if (unit && unit->getTile())
+		{
+			voxel.z = unit->getPosition().z * Position::TileZ - unit->getTile()->getTerrainLevel() + unit->getFloatHeight() + unit->getHeight() / 2;
+		}
+	}
+	return true;
+}
+
+/**
+ * Whether the game lets a straight shot fly to an exact point (see isoExactPoint, gameLetsLineFly): its target the point's tile.
+ * @param shot The shot (its target set to the point's tile).
+ * @param voxel The point.
+ * @param origin Set to where the game's line starts.
+ */
+bool FirstPersonMode::isoExactFlies(BattleAction &shot, const Position &voxel, Position &origin)
+{
+	const Position tile = aimedTile(voxel);
+	shot.target = tile;
+	origin = _save->getTileEngine()->getOriginVoxel(shot, shot.actor->getTile());
+	return gameLetsLineFly(shot, origin, voxel, tile);
+}
+
+/**
+ * A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "Aim at exact
+ * point", a straight shot goes for the point under the cursor (see isoExactPoint) where the game lets its line fly there, as
+ * the path drawn shows it (see updateIsoTrajectory); else the game's own aim at the tile, as ever. GitHub issue #306.
+ * @param state The battlescape screen.
+ * @param action The shot (its target and exact point set).
+ */
+void FirstPersonMode::isoExactAim(BattlescapeState *state, BattleAction &action)
+{
+	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
+	if (!mode || !Options::fpsAimExact || mode->isActive() || !mode->iso3DOn() || !mode->_isoView || !mode->_isoView->getVisible()
+		|| !action.actor || !action.weapon || !isShot(action.type) || action.weapon->getArcingShot(action.type))
+	{
+		return;
+	}
+	Position voxel, origin;
+	BattleAction shot = action;
+	if (mode->isoExactPoint(action.actor, voxel) && mode->isoExactFlies(shot, voxel, origin))
+	{
+		action.target = shot.target;
+		action.targetVoxel = voxel;
 	}
 }
 
