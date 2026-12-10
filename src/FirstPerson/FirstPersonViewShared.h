@@ -546,6 +546,13 @@ const float StillWaterLeast = 0.15f;
 /// of it (six tiles: a small flare's pool), AimLightPower shades at its middle, and the line is followed this far at
 /// most (voxels).
 const float AimLightOff = 6.0f, AimLightLift = 10.0f, AimLightReach = 96.0f, AimLightPower = 12.0f, AimLightFarthest = 16.0f * 300.0f;
+/// Setting "3DIso flashlight": Cursor (see FirstPersonView::pointLight): a light standing at the cursor, lighting round it as a
+/// lamp does, brightest at its middle (CursorLightPower shades, as the far light's) and falling off by a light's square law
+/// beyond a core of CursorLightCore voxels, faded smoothly to nothing at CursorLightReach (seven tiles), down to a twentieth of a
+/// shade (CursorLightLeast), so no rim. It was the far light's (see above), a shelf of light two tiles round and cut off at a
+/// quarter of a shade five tiles out (the owner: "can the cursor flashlight in 3DIso make a natural light that decays from the
+/// cursor center (not an evenly lighted circle?)").
+const float CursorLightCore = 20.0f, CursorLightReach = 112.0f, CursorLightPower = 12.0f, CursorLightLeast = 0.05f;
 /// A wall drawn flat reads its art as on the tile's edge through all its thickness (see buildModel, wallPlane): its
 /// art may reach this many pixels over the sprite's middle, and the game's shape of it this many voxels from the edge.
 const int WallPlaneSlack = 2, WallPlaneThick = 5;

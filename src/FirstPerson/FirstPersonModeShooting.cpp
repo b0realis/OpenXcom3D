@@ -4643,21 +4643,21 @@ void FirstPersonMode::blastPlaced(BattlescapeState *state, const Explosion *expl
 }
 
 /**
- * A hit took armour off a unit (TileEngine::hitUnit, see FirstPerson::armourChipped): a chip or two of it flies from where it
- * was struck, in the 3D view, or in 3DIso with its effects (see FirstPersonView::armourChips).
+ * A hit hurt a unit (TileEngine::hitUnit, see FirstPerson::armourChipped): a chip of it flies from where it was struck for every
+ * 10 points the hit took off it, in the 3D view, or in 3DIso with its effects (see FirstPersonView::armourChips).
  * @param state The battlescape screen.
  * @param unit The unit hit.
- * @param armorLost The armour the hit took off it (the side struck).
+ * @param damage What the hit took off it: its health's and its armour's points (the side struck).
  * @param relative Where it was struck from its middle, as the game gives it.
  * @param type The hit's damage type.
  */
-void FirstPersonMode::armourChipped(BattlescapeState *state, const BattleUnit *unit, int armorLost, const Position &relative, const RuleDamageType *type)
+void FirstPersonMode::armourChipped(BattlescapeState *state, const BattleUnit *unit, int damage, const Position &relative, const RuleDamageType *type)
 {
 	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-	if (!mode || !mode->_view || !unit || !type || armorLost <= 0) return;
+	if (!mode || !mode->_view || !unit || !type || damage <= 0) return;
 	const bool isoEffects = mode->isoShowsEffects();
 	if (!mode->isActive() && !isoEffects) return;
-	(isoEffects ? mode->_isoView : mode->_view)->armourChips(unit, armorLost, relative, type->isDirect());
+	(isoEffects ? mode->_isoView : mode->_view)->armourChips(unit, damage, relative, type->isDirect());
 }
 
 /**

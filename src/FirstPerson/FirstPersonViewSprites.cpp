@@ -2719,10 +2719,12 @@ void FirstPersonView::bodyPieces(const BattleUnit *unit, int wanted, std::vector
 }
 
 /// Armour chipped by a hit (the owner: "much fewer armour chips compared to obliteration :) (just around the shot)"): a chip
-/// flies for every ArmourChipPer points the hit took off (the rest a chip's odds among them; a player, GitHub issue #300:
-/// "every 10 armor damage is 1 voxel chunk flying out, sub 10 rolls odds"), at most ArmourChipsMost; taken from the
+/// flies for every ArmourChipPer points the hit took off the unit, its health's and its armour's, rounded down (a player,
+/// GitHub issue #306: "Long las in 40k can frequently deal 25 damage, which SHOULD be a garenteed 2 chunks"; the owner: "lets
+/// go for Mumbles suggestion at chunk per 10 Damage rounded down"; it was the armour's points alone, the rest a chip's odds,
+/// at most 3: a long las's 25 took off 2 or 3 of armour, mostly none), at most ArmourChipsMost; taken from the
 /// ArmourChipSampled pieces of the body nearest where it was struck (see armourChips).
-const int ArmourChipPer = 10, ArmourChipsMost = 3, ArmourChipSampled = 80;
+const int ArmourChipPer = 10, ArmourChipsMost = 10, ArmourChipSampled = 80;
 
 /**
  * Armour chipped by a hit (see FirstPersonMode::armourChipped): a chip or two of the unit's body (its voxel body's cubes with
@@ -2731,21 +2733,19 @@ const int ArmourChipPer = 10, ArmourChipsMost = 3, ArmourChipSampled = 80;
  * than a burst's pieces (see ArmourChipPer): a light hit mostly none. Only a unit in sight, standing, not the one looked
  * through, and not one bursting into its pieces anyway (setting "Obliteration").
  * @param unit The unit hit.
- * @param armourLost The armour the hit took off it.
+ * @param damage What the hit took off it: its health's and its armour's points.
  * @param relative Where it was struck from its middle, as the game gives it: voxels for a shot or a blow, a way in tiles for a blast.
  * @param direct A shot's or a blow's (else a blast's).
  */
-void FirstPersonView::armourChips(const BattleUnit *unit, int armourLost, const Position &relative, bool direct)
+void FirstPersonView::armourChips(const BattleUnit *unit, int damage, const Position &relative, bool direct)
 {
 	typedef FirstPersonParticles P;
-	if (!unit || armourLost <= 0 || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit || unit->isOut() || isObliterated(unit)
+	if (!unit || damage < ArmourChipPer || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit || unit->isOut() || isObliterated(unit)
 		|| (unit->getHealth() <= 0 && unit->getOverKillDamage() > 0) || (!unit->getVisible() && !_save->getDebugMode()))
 	{
 		return;
 	}
-	int count = armourLost / ArmourChipPer;
-	if (_particles.random(0.0f, (float)ArmourChipPer) < (float)(armourLost % ArmourChipPer)) ++count;
-	count = std::min(count, ArmourChipsMost);
+	const int count = std::min(damage / ArmourChipPer, ArmourChipsMost);
 	if (count <= 0 || _particles.room() <= ObliterationRoomKept)
 	{
 		return;

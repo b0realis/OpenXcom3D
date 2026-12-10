@@ -531,7 +531,7 @@ uniform vec3 uSunDir, uMoonDir;
 uniform float uWaveSteps[18]; // this frame's wave trains (FirstPersonView::_waveSteps)
 uniform vec4 uLamps[16];      // the lamps nearby: position, strength
 uniform int uLampCount;
-uniform int uFlashlight;      // 0 off, 1 the shoulder flashlight, 2 the dynamic one, 3 a light where the crosshair's line meets the world (setting "Flashlight": Far light)
+uniform int uFlashlight;      // 0 off, 1 the shoulder flashlight, 2 the dynamic one, 3 a light where the crosshair's line meets the world (setting "Flashlight": Far light), 4 a light standing at 3DIso's cursor ("3DIso flashlight": Cursor)
 uniform vec3 uFlashlightPos, uForwardInVoxels;
 uniform vec4 uFlares[8];      // the flares' lights: position, fade
 uniform float uFlareFlicker[8];
@@ -894,16 +894,27 @@ float pointLight(vec3 point, vec3 normal, bool shadows)
 	}
 	// The flashlight: the dynamic one a tight spot on the crosshair, the shoulder one a cone; the far light a light
 	// standing where the crosshair's line meets the world (FirstPersonView::pointLight has the same).
-	if (uFlashlight == 3)
+	// (4: 3DIso's cursor light, as a lamp: brightest at its middle, a light's square law beyond its core, see CursorLightPower)
+	if (uFlashlight == 3 || uFlashlight == 4)
 	{
 		vec3 fromLight = point - uFlashlightPos;
 		float span = sqrt(fromLight.x * fromLight.x + fromLight.y * fromLight.y + fromLight.z * fromLight.z);
-		if (span < AimLightReach)
+		if (span < (uFlashlight == 4 ? CursorLightReach : AimLightReach))
 		{
-			float closeness = 1.0 - span / AimLightReach;
+			float strength;
+			if (uFlashlight == 4)
+			{
+				float outward = span / CursorLightReach, fade = (1.0 - outward * outward) * (1.0 - outward * outward);
+				strength = CursorLightPower * CursorLightCore * CursorLightCore / (span * span + CursorLightCore * CursorLightCore) * fade;
+			}
+			else
+			{
+				float closeness = 1.0 - span / AimLightReach;
+				strength = closeness * closeness * AimLightPower;
+			}
 			float facing = span > 0.5 ? -(normal.x * fromLight.x + normal.y * fromLight.y + normal.z * fromLight.z) / span : 1.0;
-			float power = closeness * closeness * AimLightPower * (0.4 + 0.6 * max(0.0, facing));
-			if (power > 0.25 && facing > 0.0 && !(shadows && shadowed(point, uFlashlightPos)))
+			float power = strength * (0.4 + 0.6 * max(0.0, facing));
+			if (power > (uFlashlight == 4 ? CursorLightLeast : 0.25) && facing > 0.0 && !(shadows && shadowed(point, uFlashlightPos)))
 			{
 				light += power;
 			}

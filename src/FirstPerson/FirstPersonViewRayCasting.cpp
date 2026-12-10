@@ -932,12 +932,25 @@ float FirstPersonView::pointLight(const float point[3], const float normal[3], b
 		// the same however far off, on what faces it and nothing stands before.)
 		const float fromLight[3] = { point[0] - _flashlightPos[0], point[1] - _flashlightPos[1], point[2] - _flashlightPos[2] };
 		const float distance = std::sqrt(fromLight[0] * fromLight[0] + fromLight[1] * fromLight[1] + fromLight[2] * fromLight[2]);
-		if (_aimLight == 1 && distance < AimLightReach)
+		// (Setting "3DIso flashlight": Cursor, a light standing at the cursor, _aimLight 3: as a lamp, brightest at its
+		// middle and falling off by a light's square law beyond its core, see CursorLightPower.)
+		const float reach = _aimLight == 3 ? CursorLightReach : AimLightReach;
+		if ((_aimLight == 1 || _aimLight == 3) && distance < reach)
 		{
-			const float closeness = 1.0f - distance / AimLightReach;
 			const float facing = normal && distance > 0.5f ? -(normal[0] * fromLight[0] + normal[1] * fromLight[1] + normal[2] * fromLight[2]) / distance : 1.0f;
-			const float power = closeness * closeness * AimLightPower * (0.4f + 0.6f * std::max(0.0f, facing));
-			if (power > 0.25f && facing > 0.0f && !(shadows && shadowed(point, _flashlightPos)))
+			float strength;
+			if (_aimLight == 3)
+			{
+				const float core = CursorLightCore * CursorLightCore, outward = distance / CursorLightReach, fade = (1.0f - outward * outward) * (1.0f - outward * outward);
+				strength = CursorLightPower * core / (distance * distance + core) * fade;
+			}
+			else
+			{
+				const float closeness = 1.0f - distance / AimLightReach;
+				strength = closeness * closeness * AimLightPower;
+			}
+			const float power = strength * (0.4f + 0.6f * std::max(0.0f, facing));
+			if (power > (_aimLight == 3 ? CursorLightLeast : 0.25f) && facing > 0.0f && !(shadows && shadowed(point, _flashlightPos)))
 			{
 				light += power;
 			}

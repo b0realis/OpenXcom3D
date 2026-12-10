@@ -557,6 +557,10 @@ std::string shaderConstants()
 	number("FlareReach", FlareReach);
 	number("AimLightReach", AimLightReach);
 	number("AimLightPower", AimLightPower);
+	number("CursorLightCore", CursorLightCore);
+	number("CursorLightReach", CursorLightReach);
+	number("CursorLightPower", CursorLightPower);
+	number("CursorLightLeast", CursorLightLeast);
 	whole("AnimatedNearShades", AnimatedNearShades);
 	number("UfoInsideTint", UfoInsideTint);
 	number("UfoInsideTintNight", UfoInsideTintNight);

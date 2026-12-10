@@ -75,6 +75,8 @@
 #include "../Mod/MapDataSet.h"
 #include "../Engine/SurfaceSet.h"
 #include "../Engine/Game.h"
+#include "../Engine/Language.h"
+#include "FirstPersonApi.h"
 #include "../Mod/Mod.h"
 #include "../Mod/RuleInterface.h"
 #include "../Savegame/BattleUnit.h"
@@ -1497,12 +1499,13 @@ void FirstPersonView::beginFrame()
 			_aimLight = 1;
 		}
 	}
-	// (a light standing at a point, see aimFlashlight: lighting all round it as the far light does, AimLightLift over it)
+	// (a light standing at a point, see aimFlashlight: lighting all round it as a lamp does, AimLightLift over it, see
+	// CursorLightPower)
 	if (_flashlight && _flashlightAimed && _flashlightStanding)
 	{
 		std::copy(_flashlightTo, _flashlightTo + 3, _flashlightPos);
 		_flashlightPos[2] += AimLightLift;
-		_aimLight = 1;
+		_aimLight = 3;
 	}
 	// A chain of explosions settled at once (setting "Instant chain explosions"): its fireballs
 	// showing now, and the tiles its ripple hasn't passed over yet, as they were (see
@@ -2020,7 +2023,7 @@ void FirstPersonView::drawIsoCursor()
 			}
 		}
 	if (!spritesExact && areaFound && cursor != CT_NONE && cursor != CT_NORMAL) drawIsoCursorSign(cursor, selected, cursorSize, level, areaFloor, areaSeen);
-	if (_isoTurned && areaFound && cursor >= CT_AIM) drawIsoCursorNumber(cursor, selected, cursorSize, level);
+	if (_isoTurned && areaFound && (cursor >= CT_AIM || (cursor == CT_NORMAL && FirstPerson::forceShortestHeld(_save)))) drawIsoCursorNumber(cursor, selected, cursorSize, level);
 	// (no number this frame, the aim given up: its line of sight looked for anew the next time, as the map does whenever its
 	// cursor changes; a soldier that walked into sight of the tile, a door opened, see the tile now)
 	else _isoNumberActor = nullptr;
@@ -2036,9 +2039,16 @@ void FirstPersonView::drawIsoCursor()
 void FirstPersonView::drawIsoCursorNumber(int cursorType, const Position &selected, int cursorSize, int level)
 {
 	const CursorType cursor = (CursorType)cursorType;
+	// (the move cursor with Ctrl held: "force shortest", small and red, as the map has it: see FirstPerson::forceShortestHeld)
+	const bool forced = cursor == CT_NORMAL;
 	BattlescapeGame *battle = _save->getBattleGame();
 	BattleAction *action = battle ? battle->getCurrentAction() : nullptr;
 	Tile *tile = _save->getTile(Position(selected.x, selected.y, level));
+	if (forced)
+	{
+		drawIsoCursorText(_game->getLanguage()->getString("STR_FPS_FORCE_SHORTEST"), (Uint8)(Palette::blockOffset(Pathfinding::red - 1) - 1), selected, cursorSize, level);
+		return;
+	}
 	if (!action || !action->actor || !action->weapon || !tile) return;
 	const RuleItem *weapon = action->weapon->getRules();
 	const int distanceSq = action->actor->distance3dToPositionSq(tile->getPosition());
@@ -2080,7 +2090,16 @@ void FirstPersonView::drawIsoCursorNumber(int cursorType, const Position &select
 		colour = red;
 	}
 	if (text.empty()) return;
-	Text number(44, 18, 0, 0);
+	drawIsoCursorText(text, colour, selected, cursorSize, level);
+}
+
+/**
+ * 3DIso turned or tilted: a text over the cursor's box, centred, at 3DIso's zoom, small and high-contrast as the map's number
+ * (see drawIsoCursorNumber).
+ */
+void FirstPersonView::drawIsoCursorText(const std::string &text, Uint8 colour, const Position &selected, int cursorSize, int level)
+{
+	Text number(TextWidest, 18, 0, 0);
 	number.setSmall();
 	number.setPalette(getPalette());
 	number.setHighContrast(true);
@@ -2093,7 +2112,7 @@ void FirstPersonView::drawIsoCursorNumber(int cursorType, const Position &select
 	double screenX, screenY, depth;
 	if (!projectToScreen(overBox, screenX, screenY, depth)) return;
 	const int scale = std::max(1, (int)std::lround(_isoZoomTotal));
-	const int textWidth = std::min(44, number.getTextWidth()), textHeight = std::min(18, number.getTextHeight());
+	const int textWidth = std::min(TextWidest, number.getTextWidth()), textHeight = std::min(18, number.getTextHeight());
 	const int left = (int)std::lround(screenX) - textWidth * scale / 2, top = (int)std::lround(screenY) - textHeight * scale;
 	const SDL_Surface *drawn = number.getSurface();
 	for (int y = 0; y < textHeight; ++y)

@@ -458,9 +458,16 @@ void unitStruck(BattlescapeState *state, const BattleUnit *unit, int healthBefor
 /// (the side struck), the stun it took and what its energy shield lost, to rise over it in 3D and on
 /// the map if the squad sees it (see FirstPersonDamageNumbers.cpp); and with its damage type, whether the hit wounds (its blood).
 void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt, const RuleDamageType *type);
-/// A hit took armour off a unit (TileEngine::hitUnit, after the damage; `relative` where it struck from its middle, as the game
-/// gives it): a chip or two of it flies from there in 3D (FirstPersonMode::armourChipped).
-void armourChipped(BattlescapeState *state, const BattleUnit *unit, int armorLost, const Position &relative, const RuleDamageType *type);
+/// A hit hurt a unit (TileEngine::hitUnit, after the damage; `damage` its health's and armour's points lost, `relative` where it
+/// struck from its middle, as the game gives it): a chip of it flies from there in 3D for every 10 (FirstPersonMode::armourChipped).
+void armourChipped(BattlescapeState *state, const BattleUnit *unit, int damage, const Position &relative, const RuleDamageType *type);
+/// A move of the player's own (Pathfinding::calculate) walks round a fall where it can: no step off a ledge into the air while
+/// stairs, a ramp, a lift or a ladder lead down; with OpenXcom3D's mod on (the owner: "if i am on the roof and click to go down
+/// my soldier always just jumps of the roof the quickest way. He should go via stairs as in classic ISO").
+bool movesAvoidFalls(const SavedBattleGame *save);
+/// The player holds Ctrl over the map with a move to make: the move takes the shortest way, falls and all (see
+/// Pathfinding::setForceShortest), and the cursor says so ("force shortest", small and red).
+bool forceShortestHeld(const SavedBattleGame *save);
 /// Setting "Obliteration": a hit took a unit beyond the game's own overkill (TileEngine::hitUnit, after the damage:
 /// BattleUnit::getOverKillDamage above 0, the game's rule for a unit that leaves no corpse), in either view: in 3D its body
 /// bursts into its pieces, away from the side struck (`relative`, where the hit met it from its middle, as the game gives
@@ -492,7 +499,7 @@ bool fallsWithFlightOff(BattlescapeState *state, const BattleUnit *unit);
 void battleSoundPlayed(BattlescapeState *state, int channel);
 /// Setting "Obliteration in UFO and TFTD": the damage type a hit goes by, an original game's explosion, laser or plasma
 /// with overkill (scratch holds the copy). See FirstPersonApi.cpp.
-const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch);
+const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch, int roundPower);
 /// Setting "Obliteration in UFO and TFTD": the share of its full health a unit's health must go below for it to leave no
 /// corpse (BattleUnit::getOverKillDamage): the setting's own where it holds, else the armour's.
 float overKillShare(float armorShare);
@@ -626,6 +633,8 @@ inline void reactionFiredAt(BattlescapeState *, const BattleUnit *) { }
 inline void unitStruck(BattlescapeState *, const BattleUnit *, int, int) { }
 inline void unitDamaged(BattlescapeState *, const BattleUnit *, int, int, int, int, int, const RuleDamageType *) { }
 inline void armourChipped(BattlescapeState *, const BattleUnit *, int, const Position &, const RuleDamageType *) { }
+inline bool movesAvoidFalls(const SavedBattleGame *) { return false; }
+inline bool forceShortestHeld(const SavedBattleGame *) { return false; }
 inline void unitObliterated(BattlescapeState *, BattleUnit *, const Position &, const RuleDamageType *) { }
 inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *, const BattleUnit *) { }
 inline void blastPlaced(BattlescapeState *, const Explosion *, const BattleUnit *, const Position &) { }
@@ -634,7 +643,7 @@ inline void deathCryPlayed(BattlescapeState *, const BattleUnit *, int) { }
 inline bool burstDownAtOnce(BattlescapeState *, const BattleUnit *) { return false; }
 inline bool fallsWithFlightOff(BattlescapeState *, const BattleUnit *) { return false; }
 inline void battleSoundPlayed(BattlescapeState *, int) { }
-inline const RuleDamageType *overkillDamageType(const Mod *, const RuleDamageType *type, RuleDamageType &) { return type; }
+inline const RuleDamageType *overkillDamageType(const Mod *, const RuleDamageType *type, RuleDamageType &, int) { return type; }
 inline float overKillShare(float armorShare) { return armorShare; }
 inline bool solidGroundBelow(const Mod *, const Tile *) { return false; }
 inline void noteHealthDamage(int) { }

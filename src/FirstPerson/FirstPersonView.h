@@ -907,7 +907,7 @@ public:
 	/// Setting "Obliteration": a body lying on the floor (a corpse, or one out cold) bursts the same way (see obliterateBody).
 	void obliterateBody(const BattleItem *item, const float away[3], int burn, bool hot, bool blast, bool effects);
 	/// Armour chipped by a hit: a chip or two of the unit flies from where it was struck (see armourChips).
-	void armourChips(const BattleUnit *unit, int armourLost, const Position &relative, bool direct);
+	void armourChips(const BattleUnit *unit, int damage, const Position &relative, bool direct);
 	/// Setting "Obliteration": a unit blown apart isn't drawn again, nor its body lying on the floor.
 	void hideObliterated(const BattleUnit *unit) { _obliterated.insert(unit); }
 	/// ...3DIso without its 3D effects (no pieces fly there): the game's own death plays on, the unit fading out as it goes
@@ -1067,6 +1067,9 @@ private:
 	void drawIsoCursorSign(int cursorType, const Position &selected, int cursorSize, int level, float floor, bool unitSeen); // (cursorType: the map's CursorType)
 	/// 3DIso turned or tilted: the map's number on its cursor (the accuracy), which only its overlay has, see Map::drawTerrain.
 	void drawIsoCursorNumber(int cursorType, const Position &selected, int cursorSize, int level);
+	/// 3DIso turned or tilted: a text over the cursor's box, centred, at its zoom (see drawIsoCursorNumber); TextWidest pixels at most.
+	void drawIsoCursorText(const std::string &text, Uint8 colour, const Position &selected, int cursorSize, int level);
+	static const int TextWidest = 96;
 	Position _isoNumberAt = Position(-1, -1, -1);       // ...the tile its line of sight was last looked at for, by whom, and the answer
 	const BattleUnit *_isoNumberActor = nullptr;
 	bool _isoNumberSight = false;

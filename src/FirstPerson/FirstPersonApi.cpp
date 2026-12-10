@@ -770,16 +770,24 @@ bool solidGroundBelow(const Mod *mod, const Tile *below)
 /**
  * Setting "Universal obliteration" (once "Obliteration in UFO and TFTD"): the damage type a hit goes by (see
  * TileEngine::hitUnit). With the setting on, in every game and mod, an explosion's, a laser's and plasma's damage types
- * (TFTD's Gauss is the laser's, Sonic the plasma's) and an armour-piercing bullet's don't ignore overkill, as XPiratez and The X-Com Files give theirs (their overkill is on 137 of XPiratez's 200 explosives, 52 of its
+ * (TFTD's Gauss is the laser's, Sonic the plasma's) and a heavy armour-piercing bullet's don't ignore overkill, as XPiratez and The X-Com Files give theirs (their overkill is on 137 of XPiratez's 200 explosives, 52 of its
  * 69 plasma weapons, 19 of its 83 lasers; The X-Com Files': 54 of 94, 33 of 38, 40 of 50; seldom a bullet, a blade or
  * a stun): a unit they take below minus ClassicOverKill of its health (see overKillShare) dies leaving no corpse, as
  * the map burns it, and with "Obliteration" bursts in 3D. Only with OpenXcom3D's mod on.
  * @param mod The game's rules.
  * @param type The hit's damage type.
  * @param scratch Room for an altered copy.
+ * @param roundPower The power of the round that hit (its ammunition's, or the weapon's own; 0 none): an armour-piercing bullet's
+ *   has overkill from BulletBurstsFromPower.
  * @return The type to go by: the hit's own, or the copy with overkill.
  */
-const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch)
+/// The least power of the round (its ammunition's, or the weapon's own) whose armour-piercing bullet "Universal obliteration"
+/// lets burst a unit (see overkillDamageType): a heavy cannon's shell (56), TFTD's gas cannon's (60) and hydro-jet cannon's (52),
+/// a mod's rail gun's; not a rifle's (30), a pistol's (26), TFTD's dart guns' (26) or jet harpoon's (32), nor the
+/// auto-cannon's (42). The owner: "normal rifles/pistols should not cause obliterations!"
+const int BulletBurstsFromPower = 50;
+
+const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch, int roundPower)
 {
 	if (!Options::fpsObliterationClassic || !type || !mod || !mod->getFirstPerson().isEnabled())
 	{
@@ -794,8 +802,9 @@ const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *t
 	// (bullets too, armour-piercing: a rail gun's, a gauss gun's, a heavy cannon's shell; a
 	// player, GitHub issue #296: Final Mod Pack's heavy railgun "cannot, even when rolling upwards of 200 damage", where
 	// XPiratez's heavy gauss bursts a unit; the owner: "Add bullets only". The overkill share still takes a hit far below
-	// 0 health: a rifle's rarely gets there, a rail gun's does.)
-	const bool bullet = type->ResistType == DT_AP;
+	// 0 health: a rifle's rarely gets there, a rail gun's does. Only a heavy round's, BulletBurstsFromPower and more: a
+	// rifle's or a pistol's burst a unit now and then, the owner: "normal rifles/pistols should not cause obliterations!")
+	const bool bullet = type->ResistType == DT_AP && roundPower >= BulletBurstsFromPower;
 	if (type->ResistType != DT_HE && type->ResistType != DT_LASER && type->ResistType != DT_PLASMA && !bullet) return type;
 	scratch = *type;
 	scratch.IgnoreOverKill = false;
@@ -2364,9 +2373,28 @@ void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost
  * A hit took armour off a unit: a chip or two of it flies from where it was struck (see FirstPersonApi.h,
  * FirstPersonMode::armourChipped).
  */
-void armourChipped(BattlescapeState *state, const BattleUnit *unit, int armorLost, const Position &relative, const RuleDamageType *type)
+void armourChipped(BattlescapeState *state, const BattleUnit *unit, int damage, const Position &relative, const RuleDamageType *type)
 {
-	FirstPersonMode::armourChipped(state, unit, armorLost, relative, type);
+	FirstPersonMode::armourChipped(state, unit, damage, relative, type);
+}
+
+/**
+ * Whether a move of the player's own walks round a fall where it can (see Pathfinding::calculate): with OpenXcom3D's mod on.
+ */
+bool movesAvoidFalls(const SavedBattleGame *save)
+{
+	return save && save->getMod() && save->getMod()->getFirstPerson().isEnabled();
+}
+
+/**
+ * Whether the player holds Ctrl over the map with a move to make, one of our units selected in our turn (see
+ * Pathfinding::setForceShortest): the cursor says "force shortest".
+ */
+bool forceShortestHeld(const SavedBattleGame *save)
+{
+	const BattleUnit *unit = save ? save->getSelectedUnit() : nullptr;
+	return unit && movesAvoidFalls(save) && save->isCtrlPressed(true) && save->getSide() == FACTION_PLAYER && unit->getFaction() == FACTION_PLAYER
+		&& !unit->isOut();
 }
 
 /**
