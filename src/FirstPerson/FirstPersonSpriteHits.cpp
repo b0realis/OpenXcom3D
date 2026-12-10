@@ -66,6 +66,7 @@
 #include "FirstPersonViewShared.h"
 #include "FirstPersonVoxelUnits.h"
 #include "../Battlescape/BattlescapeState.h"
+#include "../Battlescape/TileEngine.h"
 #include "../Battlescape/UnitSprite.h"
 #include "../Engine/GraphSubset.h"
 #include "../Engine/Options.h"
@@ -536,7 +537,37 @@ struct LineBody
 	double scale = 1.0;              // the setting "Unit size"
 	int direction = 0;               // the side it shows (its frames' direction, 0-7)
 	bool level = true;               // seen level with it, or from above
+	int shut = 0;                    // the tiles round it a wall or a closed door shuts off from it (see shutOffTiles)
+	int footX = 0, footY = 0, size = 1; // its tiles: the first, and how many across
 };
+
+/**
+ * The tiles round a unit (a ring a tile wide round its own: bit (y + 1) * (size + 2) + x + 1 for the tile x, y off its
+ * first) that a wall or a closed door shuts off from its own, as sight has them (see TileEngine::horizontalBlockage; an
+ * open door, a window's glass, an object standing there shut nothing). Nothing of its body is met there: a body reaching
+ * past its tile through a closed door was met behind it, the crosshair's shot readout jumping with an Ooze's pulse on the
+ * far side of a door no one could see through, and a shot at the door could hit it (a player, GitHub issue #304: "the
+ * slime model partially clipped through the door, revealing it strangely ... Should have check to prevent this").
+ * @param save The battle.
+ * @param unit The unit.
+ * @return The tiles shut off.
+ */
+int shutOffTiles(SavedBattleGame *save, const BattleUnit *unit)
+{
+	const Position at = unit->getPosition();
+	const int size = std::clamp(unit->getArmor()->getSize(), 1, 2);
+	int shut = 0;
+	for (int y = -1; y <= size; ++y)
+		for (int x = -1; x <= size; ++x)
+		{
+			if (x >= 0 && y >= 0 && x < size && y < size) continue;
+			// (from the tile of its own nearest that one)
+			Tile *from = save->getTile(Position(at.x + std::clamp(x, 0, size - 1), at.y + std::clamp(y, 0, size - 1), at.z));
+			Tile *to = save->getTile(Position(at.x + x, at.y + y, at.z));
+			if (from && to && save->getTileEngine()->horizontalBlockage(from, to, DT_NONE, true) > 0) shut |= 1 << ((y + 1) * (size + 2) + x + 1);
+		}
+	return shut;
+}
 
 /**
  * Where a unit's body stands for a line, and what of it shows to the line (see LineBody), as the 3D view draws it (see
@@ -560,6 +591,10 @@ void bodyStance(SavedBattleGame *save, const BattleUnit *unit, const VoxelUnitMo
 {
 	stance.body = body;
 	stance.fall = fall;
+	stance.shut = shutOffTiles(save, unit);
+	stance.footX = unit->getPosition().x;
+	stance.footY = unit->getPosition().y;
+	stance.size = std::clamp(unit->getArmor()->getSize(), 1, 2);
 	SpriteCard card;
 	stance.scale = startCard(save, unit, card);
 	std::copy(card.anchor, card.anchor + 3, stance.feet);
@@ -592,6 +627,12 @@ void bodyStance(SavedBattleGame *save, const BattleUnit *unit, const VoxelUnitMo
  */
 bool bodyHit(const LineBody &stance, const double point[3])
 {
+	// (not in a tile a wall or a closed door shuts off from its own, see shutOffTiles)
+	if (stance.shut)
+	{
+		const int x = (int)std::floor(point[0] / Position::TileXY) - stance.footX, y = (int)std::floor(point[1] / Position::TileXY) - stance.footY;
+		if (x >= -1 && y >= -1 && x <= stance.size && y <= stance.size && (stance.shut >> ((y + 1) * (stance.size + 2) + x + 1) & 1)) return false;
+	}
 	const double relativeX = point[0] - stance.feet[0], relativeY = point[1] - stance.feet[1];
 	const double measure = stance.scale * stance.body->unit; // (voxels to one of the body's own measures: half for a fine body)
 	const float right = (float)((relativeX * stance.cosine + relativeY * stance.sine) / measure);
