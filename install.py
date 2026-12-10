@@ -472,14 +472,17 @@ def default_jobs():
     return jobs
 
 
-def older_profiles():
+def older_profiles(named=None):
     """
     The profiles OpenXcom3D was played with before, newest kinds first (those with options in them): an install of 1.17
-    or older (~/Games/OpenXcom3D/user by default, else in the folder its menu entry starts, which this install's entry
-    replaces), the release this script is in as it was played unpacked, and older versions unpacked next to it. Their
-    links to the original games are the games to install with; PLAY_SH takes an older install's profile over.
+    or older in the folder named with --target (named: its user folder; 1.17 kept the game and its profile together), at
+    ~/Games/OpenXcom3D/user by default, else in the folder its menu entry starts (which this install's entry replaces),
+    the release this script is in as it was played unpacked, and older versions unpacked next to it. Their links to the
+    original games are the games to install with; PLAY_SH takes an older install's profile over.
+    (A 1.17 install in a folder of the player's own with no menu entry can't be known but by that folder, as 1.17's
+    installer took it: the release checks of 1.18 found it asking for the games again, its saves left behind.)
     """
-    candidates = [Path.home() / "Games" / "OpenXcom3D" / "user"]
+    candidates = ([named] if named else []) + [Path.home() / "Games" / "OpenXcom3D" / "user"]
     try:
         entry = (DATA_HOME / "applications" / "openxcom3d.desktop").read_text(errors="replace")
         if "OpenXcom3D" in entry:
@@ -908,11 +911,13 @@ def main():
         fail("%s is the folder this installer runs from: unpacked, the release plays from there as it is (./play.sh). "
              "To install it, choose another folder (--target)." % target)
     profile = target / "user" if args.portable else GAME_HOME
-    older = older_profiles()  # (before this install's menu entry replaces an older one's)
+    named = None if args.portable else target / "user"  # (a portable install's own profile is its profile, not an older one)
+    older = older_profiles(named)  # (before this install's menu entry replaces an older one's)
     ufo = find_game(args.ufo, "UFO", args.yes, profile, older)
     tftd = find_game(args.tftd, "TFTD", args.yes, profile, older)
     if not ufo and not tftd:
-        fail("at least one of the original games is needed (--ufo or --tftd)")
+        fail("at least one of the original games is needed (--ufo or --tftd); an older version installed in a folder of your own: "
+             "name that folder with --target, and the games and the profile it has are taken over")
     for name, folder in [("UFO", ufo), ("TFTD", tftd)]:
         if folder and (folder == target or target in folder.parents or folder in target.parents):
             fail("the install folder must be outside the %s data folder (%s), which is never written to" % (name, folder))
@@ -929,8 +934,10 @@ def main():
     # Install it, and say how to start.
     say("Installing into %s" % target)
     # (an older install the launcher can't know of: one in a folder of the player's choosing, found by its menu entry)
-    chosen = [folder for folder in older if folder.parent != HERE and folder.parent.parent != HERE.parent
-              and folder != Path.home() / "Games" / "OpenXcom3D" / "user" and folder.resolve() != (target / "user").resolve()]
+    # (and one in the folder named with --target, the game going in beside it, wherever that folder is: its profile copied
+    # over all the same)
+    chosen = [folder for folder in older if folder == named or (folder.parent != HERE and folder.parent.parent != HERE.parent
+              and folder != Path.home() / "Games" / "OpenXcom3D" / "user" and folder.resolve() != (target / "user").resolve())]
     play = install(target, binary_dir, data_dir, mod_dir, ufo, tftd, args.desktop, args.portable, chosen[0] if chosen else None)
     runnable = args.from_source or check_runtime(target / "bin" / "openxcom")
     say("")
