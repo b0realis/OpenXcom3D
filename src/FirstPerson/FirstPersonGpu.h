@@ -138,6 +138,7 @@ public:
 		bool reflections;                         // setting "Reflections" (in full colour): the sea and still water mirror the sky and what stands by them, window glass what is in front of it, a UFO's metal (setting "Metallic surfaces") its surroundings
 		bool liquidScreens;                       // setting "Liquid screens" (with Reflections): the alien entertainment panels' screens mirror as still water standing on end
 		bool lightShafts, shaftSmoke;             // setting "Light shafts": this frame has light in smoke or water to show (in full colour); there is smoke on the map
+		bool lightShaftsOn = false;               // ... the setting is on for this view (where the kinds of frame are one program, see kindsInOneProgram: built into it)
 		float shaftAir;                           // ... how much of the light a voxel of clear water throws towards the eye (0 above the sea)
 		bool smoothLight;                         // setting "Smooth light": the full-colour picture blends where the palette's dithers
 		float relief;                             // setting "Surface relief": how far a step of one shade's brightness in a face's drawing tilts it (0: off)
@@ -329,6 +330,9 @@ public:
 	static std::unique_ptr<FirstPersonGpu> openAny();
 	/// The card getting ready: begun, for the settings (prebuild's extras), and how far it has got (0 to 99; -1 nothing to tell).
 	static void beginProgress(int extras, bool opening = true);
+	/// The kinds of frame (a coloured light in it, light in the air) in one program, switched frame by frame, where each is
+	/// one more program the driver finishes at its first frame (Apple's; OPENXCOM3D_GPU_KINDS=one or split to compare).
+	static bool kindsInOneProgram();
 	static int openingProgress();
 	~FirstPersonGpu();
 	/// The graphics card's name.

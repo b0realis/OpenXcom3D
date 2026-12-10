@@ -211,7 +211,7 @@ void leaveOut(FirstPersonGpu::Frame &frame, int parts)
 	if (parts & PartRelief) frame.relief = 0.0f;
 	if (parts & PartReflections) frame.reflections = false;
 	if (parts & PartMetal) frame.metal = 0;
-	if (parts & PartLightShafts) frame.lightShafts = false;
+	if (parts & PartLightShafts) frame.lightShafts = frame.lightShaftsOn = false;
 	if (parts & PartColouredLights)
 	{
 		frame.colorLightsOn = false;
@@ -536,7 +536,8 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 	// on the map or the sea all round, and a light to show (else the plain program draws, at its own speed).
 	frame.lightShafts = frame.shaftSmoke = false;
 	frame.shaftAir = view._colors.underwater ? 0.0005f : 0.0f;
-	if (Options::fpsLightShafts && view._wantsTrueColor)
+	frame.lightShaftsOn = Options::fpsLightShafts && view._wantsTrueColor;
+	if (frame.lightShaftsOn)
 	{
 		const size_t tileCount = (size_t)view._save->getMapSizeXYZ();
 		for (size_t tile = 0; tile < tileCount && !frame.shaftSmoke; ++tile)
@@ -1135,7 +1136,8 @@ bool FirstPersonView::gpuCastAllRays()
 	// Each kind of frame the settings can ask for is drawn once before the first frame that is shown: with a coloured
 	// light, with light in the air, with both. A driver finishes a program the first time something is drawn with
 	// it (Apple's takes a second or more over each), and the game would stand still at the first shot, the first
-	// lamp in smoke. So it waits here instead, where a battle begins. The real frame is drawn over these.
+	// lamp in smoke. So it waits here instead, where a battle begins. The real frame is drawn over these. (Where the kinds of
+	// frame are one program, a Mac's, see FirstPersonGpu::kindsInOneProgram, the driver finishes it at the first of them.)
 	{
 		static std::set<int> warmed; // (the card is one for every view)
 		const bool shaftsOn = Options::fpsLightShafts && _wantsTrueColor;

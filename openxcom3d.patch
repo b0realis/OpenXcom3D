@@ -32959,10 +32959,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..41399a82a
+index 000000000..a9ba77a6c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,5077 @@
+@@ -0,0 +1,5114 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -33880,6 +33880,37 @@ index 000000000..41399a82a
 +constexpr int RaysWeight = 4, IsoRaysWeight = 8;
 +constexpr int OpeningWeight = 1 + 1 + 2 + RaysWeight * 2 + 1 + 3 + 1 + 1; // (the card, supersampling, render scale (3DIso's too), the rays twice, the effects, the bloom's three, the wash, the frame)
 +void progressMade(int weight) { progressDone += weight; }
++/// The programs built ahead (prebuild, counted by beginProgress) for these settings' parts: 1 coloured lights, 2 reflections,
++/// 8 light shafts (4, a pixel's later rays, is built beside each). With the kinds of frame in one program, the coloured lights and
++/// the light shafts are in each as the settings have them.
++bool maskBuilt(int mask, int extras)
++{
++	if ((mask & 4) || (mask & extras) != mask) return false;
++	return !FirstPersonGpu::kindsInOneProgram() || (mask & 9) == (extras & 9) || mask == 0; // (the plain one: the small cameras', in the palette's colours)
++}
++}
++
++/**
++ * The kinds of frame that draw with more than the plain program, a coloured light in it or light in the air (settings
++ * "Coloured lights", "Light shafts"), in one program with them both where the settings are on, switched frame by frame by
++ * its uniforms (uColorLightCount, uLightShaftsOn), or each in a program of its own. Apple's driver finishes a program only
++ * when something is first drawn with it, a dozen seconds and more for each of ours: on the owner's Mac (Apple M5 Max) the
++ * four kinds of frame took 104 s to draw ahead the first time, and the first turn of 3DIso's camera stood still for 19 s
++ * more. There they are one program. Elsewhere each its own, built as the card opens: with the coloured lights' code merely
++ * in it NVIDIA's program ran at half the speed (see programFor). OPENXCOM3D_GPU_KINDS=one or split: either, to compare.
++ */
++bool FirstPersonGpu::kindsInOneProgram()
++{
++	static const bool one = [] {
++		const char *asked = getenv("OPENXCOM3D_GPU_KINDS");
++		if (asked && *asked) return strcmp(asked, "split") != 0;
++#ifdef __APPLE__
++		return true;
++#else
++		return false;
++#endif
++	}();
++	return one;
 +}
 +
 +struct FirstPersonGpu::State
@@ -34490,7 +34521,12 @@ index 000000000..41399a82a
 +	}
 +	// ("Reflections" in two goes, see castRays: the first is the program without the mirrors that marks who wants one
 +	// (32), the second the one with them, for those pixels only (2 and 64). In one go: the program with them (2).)
-+	const int mirrors = (!frame.reflections ? 0 : mirrorGo == 1 ? 32 : mirrorGo == 2 ? 2 | 64 : 2) | (laterRays ? 4 : 0) | (frame.lightShafts ? 8 : 0) | relief;
++	// (The kinds of frame in one program, see kindsInOneProgram: the coloured lights and the light shafts in it as the
++	// settings have them, whatever this frame shows.)
++	const bool one = kindsInOneProgram();
++	const bool shafts = frame.lightShafts || (one && frame.lightShaftsOn);
++	const int mirrors = (!frame.reflections ? 0 : mirrorGo == 1 ? 32 : mirrorGo == 2 ? 2 | 64 : 2) | (laterRays ? 4 : 0) | (shafts ? 8 : 0) | relief;
++	if (one) return built(mirrors | (frame.colorLightsOn || frame.colorLightCount > 0 ? 1 : 0));
 +	if (frame.colorLightsOn) built(mirrors | 1);
 +	return built(mirrors | (frame.colorLightCount > 0 ? 1 : 0));
 +}
@@ -35015,6 +35051,7 @@ index 000000000..41399a82a
 +	Gl::Uniform1i(location("uReflections"), frame.reflections && frame.palette ? 1 : 0);
 +	Gl::Uniform1i(location("uLiquidScreens"), frame.liquidScreens ? 1 : 0);
 +	Gl::Uniform1i(location("uMirrorUnits"), mirrorUnitsAt);
++	Gl::Uniform1i(location("uLightShaftsOn"), frame.lightShafts ? 1 : 0); // (where the program has them, see kindsInOneProgram)
 +	Gl::Uniform1i(location("uShaftSmoke"), frame.shaftSmoke ? 1 : 0);
 +	Gl::Uniform1f(location("uShaftAir"), frame.shaftAir);
 +	const int colorLightCount = frame.palette ? std::clamp(frame.colorLightCount, 0, 16) : 0;
@@ -37408,11 +37445,11 @@ index 000000000..41399a82a
 +		wanted.metal = (extras & 128) ? 1 : 0;       // (setting "Metallic surfaces": likewise)
 +		for (int mask = 0; mask <= 11; ++mask)
 +		{
-+			if ((mask & 4) || (mask & extras) != mask) continue; // (only what the settings can ask for)
++			if (!maskBuilt(mask, extras)) continue; // (only what the settings can ask for)
 +			wanted.colorLightsOn = false;
 +			wanted.colorLightCount = mask & 1;
 +			wanted.reflections = (mask & 2) != 0;
-+			wanted.lightShafts = (mask & 8) != 0;
++			wanted.lightShafts = wanted.lightShaftsOn = (mask & 8) != 0;
 +			// ("Reflections": the two programs of its two goes; the one of a single go only for several rays a pixel, and for
 +			// every frame on a card that draws them in one go: the Steam Deck built the two goes' programs here, which it never
 +			// uses, and then the one go's when the first frames were drawn, a minute each time the game was new to its driver:
@@ -37447,7 +37484,7 @@ index 000000000..41399a82a
 +	for (int mask = 0; mask <= 11; ++mask)
 +	{
 +		// (as prebuild goes through them)
-+		if ((mask & 4) || (mask & extras) != mask) continue;
++		if (!maskBuilt(mask, extras)) continue;
 +		if (mask & 2) total += 2 * RaysWeight;
 +		if ((mask || (extras & (16 | 128))) && (!(mask & 2) || (extras & 4))) total += RaysWeight;
 +		if (extras & 4) total += RaysWeight;
@@ -38042,10 +38079,10 @@ index 000000000..41399a82a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..d0422f21a
+index 000000000..3025e1f71
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
-@@ -0,0 +1,384 @@
+@@ -0,0 +1,388 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -38186,6 +38223,7 @@ index 000000000..d0422f21a
 +		bool reflections;                         // setting "Reflections" (in full colour): the sea and still water mirror the sky and what stands by them, window glass what is in front of it, a UFO's metal (setting "Metallic surfaces") its surroundings
 +		bool liquidScreens;                       // setting "Liquid screens" (with Reflections): the alien entertainment panels' screens mirror as still water standing on end
 +		bool lightShafts, shaftSmoke;             // setting "Light shafts": this frame has light in smoke or water to show (in full colour); there is smoke on the map
++		bool lightShaftsOn = false;               // ... the setting is on for this view (where the kinds of frame are one program, see kindsInOneProgram: built into it)
 +		float shaftAir;                           // ... how much of the light a voxel of clear water throws towards the eye (0 above the sea)
 +		bool smoothLight;                         // setting "Smooth light": the full-colour picture blends where the palette's dithers
 +		float relief;                             // setting "Surface relief": how far a step of one shade's brightness in a face's drawing tilts it (0: off)
@@ -38377,6 +38415,9 @@ index 000000000..d0422f21a
 +	static std::unique_ptr<FirstPersonGpu> openAny();
 +	/// The card getting ready: begun, for the settings (prebuild's extras), and how far it has got (0 to 99; -1 nothing to tell).
 +	static void beginProgress(int extras, bool opening = true);
++	/// The kinds of frame (a coloured light in it, light in the air) in one program, switched frame by frame, where each is
++	/// one more program the driver finishes at its first frame (Apple's; OPENXCOM3D_GPU_KINDS=one or split to compare).
++	static bool kindsInOneProgram();
 +	static int openingProgress();
 +	~FirstPersonGpu();
 +	/// The graphics card's name.
@@ -38656,10 +38697,10 @@ index 000000000..0d6f35f83
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..b2bad4567
+index 000000000..6d831ff3e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4526 @@
+@@ -0,0 +1,4529 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -39209,6 +39250,7 @@ index 000000000..b2bad4567
 +uniform int uColorLightCount;
 +#endif
 +#ifdef LIGHT_SHAFTS
++uniform int uLightShaftsOn;     // this frame has light in the air to show (the program has them whenever the setting is on where the kinds of frame are one program, a Mac's: see FirstPersonGpu.cpp, kindsInOneProgram)
 +uniform int uShaftSmoke;        // setting "Light shafts": there is smoke on the map (else only the sea's water scatters light)
 +uniform float uShaftAir;        // ... how much of the light a voxel of clear air or water throws towards the eye (0 above the sea)
 +#endif
@@ -39218,7 +39260,9 @@ index 000000000..b2bad4567
 +uniform int uSmoothLight; // setting "Smooth light": the full-colour picture blends between the palette's shades (and into the haze) where the palette's picture dithers
 +// (The coloured lights, the reflections and the light shafts are built into the program only when their settings are on
 +// (COLORED_LIGHTS, REFLECTIONS, LIGHT_SHAFTS; see FirstPersonGpu.cpp, programFor): with their code merely present, one driver's program ran at half
-+// the speed for everything else, ambient occlusion above all, though none of it was reached.)
++// the speed for everything else, ambient occlusion above all, though none of it was reached. The coloured lights and the
++// light shafts only in a frame that has them, each kind of frame its own program, but where the driver finishes a program at
++// its first frame, Apple's: there one program, uColorLightCount and uLightShaftsOn switching them, see kindsInOneProgram.)
 +// The pixel in full colour, where the shading worked one out that the palette hasn't (see shadeHit); else it is the palette colour's own.
 +vec3 fullColor;
 +bool fullColorSet;
@@ -41985,7 +42029,7 @@ index 000000000..b2bad4567
 +	}
 +	rayFullColor = fullColorSet ? fullColor : paletteRgb(color);
 +#ifdef LIGHT_SHAFTS
-+	rayFullColor = lightShafts(rayFullColor, rayDirection, distanceAlongRay);
++	if (uLightShaftsOn != 0) rayFullColor = lightShafts(rayFullColor, rayDirection, distanceAlongRay);
 +#endif
 +	rayColor = color;
 +	rayDepth = (distanceAlongRay + skipped) / directionLength;
@@ -44883,10 +44927,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..abe93afbc
+index 000000000..cac34fc8f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5885 @@
+@@ -0,0 +1,5930 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -47596,6 +47640,28 @@ index 000000000..abe93afbc
 +	Log(LOG_INFO) << "OpenXcom3D: the 3D view's first frame drawn ahead in "
 +		<< (int)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - frameBegan).count() << " ms (the card waited for "
 +		<< (int)cardWait << " ms, the units' bodies " << (int)bodiesWait << " ms)";
++	// The cameras' kind of frame too, unseen, as the soldier card's shows it from the soldier's helmet (the cameras draw in the
++	// palette's colours, a ray a pixel: the soldier's, the map's and a helmet camera's frames are of its kind): Apple's driver
++	// finishes a program at the first frame drawn with it, and the first camera stood the game still (the owner's Mac, 1.18).
++	// (once a run of the game, as the card's kinds of frame are drawn ahead once, see FirstPersonView::gpuCastAllRays)
++	static bool camerasPrimed = false;
++	if (!camerasPrimed && _preview && _preview->feedCut() == FirstPersonView::FeedLive)
++	{
++		camerasPrimed = true;
++		const auto cameraBegan = std::chrono::steady_clock::now();
++		double eye[3];
++		helmetEye(unit, eye);
++		_preview->setCameraUnit(unit);
++		_preview->setEye(eye[0], eye[1], eye[2]);
++		_preview->lookAlong(unit->getDirection());
++		_preview->setFieldOfView(Options::fpsFieldOfView);
++		_preview->setSmoothLighting(Options::fpsSmoothLighting);
++		_preview->setNightVision(_state->_map->getNightVisionColor());
++		_preview->invalidate();
++		_preview->draw();
++		Log(LOG_INFO) << "OpenXcom3D: the cameras' first frame drawn ahead in "
++			<< (int)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - cameraBegan).count() << " ms";
++	}
 +	progressTo(stageTo);
 +	stageFrom = stageTo;
 +	stageTo = 100;
@@ -47614,6 +47680,29 @@ index 000000000..abe93afbc
 +			_isoView->draw();
 +			Log(LOG_INFO) << "OpenXcom3D: 3DIso's first frame drawn ahead in "
 +				<< (int)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - isoBegan).count() << " ms";
++			// ... and turned, as the camera's first turn draws it: in 3D, as the flight draws (other kinds of frame, whose programs
++			// Apple's driver finished at that first turn: the game stood still for 19 s on the owner's Mac, 1.18). Then back.
++			static bool turnPrimed = false; // (once a run of the game, likewise)
++			if (!turnPrimed && _isoExtrasOn && (_isoExtras & FirstPersonView::IsoExtraTurn))
++			{
++				turnPrimed = true;
++				const auto turnBegan = std::chrono::steady_clock::now();
++				Camera *camera = _state->_map->getCamera();
++				const int lowLevel = camera->getShowSingleLayer() ? camera->getViewLevel() : 0;
++				const int highLevel = camera->getShowSingleLayer() ? camera->getViewLevel() : camera->getShowAllLayers() ? _save->getMapSizeZ() - 1 : camera->getViewLevel();
++				auto aim = [&](double turn, float voxelShare) {
++					_isoView->setIsoTurn(turn);
++					_isoView->setIsoVoxelShare(voxelShare);
++					_isoView->setIsoCamera(camera->getMapOffset().x, camera->getMapOffset().y, _isoPivotLevel, lowLevel, highLevel);
++					_isoView->invalidate();
++				};
++				aim(_isoTurnNow + 45.0, 1.0f);
++				_isoView->draw();
++				aim(_isoTurnNow, (float)_isoVoxelShare);
++				_state->_map->invalidate();
++				Log(LOG_INFO) << "OpenXcom3D: 3DIso turned, its first frame drawn ahead in "
++					<< (int)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - turnBegan).count() << " ms";
++			}
 +		}
 +		progressTo(100);
 +	}
@@ -84703,10 +84792,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..92ea5e035
+index 000000000..9a23c0b27
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1546 @@
+@@ -0,0 +1,1548 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -84920,7 +85009,7 @@ index 000000000..92ea5e035
 +	if (parts & PartRelief) frame.relief = 0.0f;
 +	if (parts & PartReflections) frame.reflections = false;
 +	if (parts & PartMetal) frame.metal = 0;
-+	if (parts & PartLightShafts) frame.lightShafts = false;
++	if (parts & PartLightShafts) frame.lightShafts = frame.lightShaftsOn = false;
 +	if (parts & PartColouredLights)
 +	{
 +		frame.colorLightsOn = false;
@@ -85245,7 +85334,8 @@ index 000000000..92ea5e035
 +	// on the map or the sea all round, and a light to show (else the plain program draws, at its own speed).
 +	frame.lightShafts = frame.shaftSmoke = false;
 +	frame.shaftAir = view._colors.underwater ? 0.0005f : 0.0f;
-+	if (Options::fpsLightShafts && view._wantsTrueColor)
++	frame.lightShaftsOn = Options::fpsLightShafts && view._wantsTrueColor;
++	if (frame.lightShaftsOn)
 +	{
 +		const size_t tileCount = (size_t)view._save->getMapSizeXYZ();
 +		for (size_t tile = 0; tile < tileCount && !frame.shaftSmoke; ++tile)
@@ -85844,7 +85934,8 @@ index 000000000..92ea5e035
 +	// Each kind of frame the settings can ask for is drawn once before the first frame that is shown: with a coloured
 +	// light, with light in the air, with both. A driver finishes a program the first time something is drawn with
 +	// it (Apple's takes a second or more over each), and the game would stand still at the first shot, the first
-+	// lamp in smoke. So it waits here instead, where a battle begins. The real frame is drawn over these.
++	// lamp in smoke. So it waits here instead, where a battle begins. The real frame is drawn over these. (Where the kinds of
++	// frame are one program, a Mac's, see FirstPersonGpu::kindsInOneProgram, the driver finishes it at the first of them.)
 +	{
 +		static std::set<int> warmed; // (the card is one for every view)
 +		const bool shaftsOn = Options::fpsLightShafts && _wantsTrueColor;

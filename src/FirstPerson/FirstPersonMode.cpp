@@ -2707,6 +2707,28 @@ void FirstPersonMode::primeView(BattleUnit *unit)
 	Log(LOG_INFO) << "OpenXcom3D: the 3D view's first frame drawn ahead in "
 		<< (int)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - frameBegan).count() << " ms (the card waited for "
 		<< (int)cardWait << " ms, the units' bodies " << (int)bodiesWait << " ms)";
+	// The cameras' kind of frame too, unseen, as the soldier card's shows it from the soldier's helmet (the cameras draw in the
+	// palette's colours, a ray a pixel: the soldier's, the map's and a helmet camera's frames are of its kind): Apple's driver
+	// finishes a program at the first frame drawn with it, and the first camera stood the game still (the owner's Mac, 1.18).
+	// (once a run of the game, as the card's kinds of frame are drawn ahead once, see FirstPersonView::gpuCastAllRays)
+	static bool camerasPrimed = false;
+	if (!camerasPrimed && _preview && _preview->feedCut() == FirstPersonView::FeedLive)
+	{
+		camerasPrimed = true;
+		const auto cameraBegan = std::chrono::steady_clock::now();
+		double eye[3];
+		helmetEye(unit, eye);
+		_preview->setCameraUnit(unit);
+		_preview->setEye(eye[0], eye[1], eye[2]);
+		_preview->lookAlong(unit->getDirection());
+		_preview->setFieldOfView(Options::fpsFieldOfView);
+		_preview->setSmoothLighting(Options::fpsSmoothLighting);
+		_preview->setNightVision(_state->_map->getNightVisionColor());
+		_preview->invalidate();
+		_preview->draw();
+		Log(LOG_INFO) << "OpenXcom3D: the cameras' first frame drawn ahead in "
+			<< (int)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - cameraBegan).count() << " ms";
+	}
 	progressTo(stageTo);
 	stageFrom = stageTo;
 	stageTo = 100;
@@ -2725,6 +2747,29 @@ void FirstPersonMode::primeView(BattleUnit *unit)
 			_isoView->draw();
 			Log(LOG_INFO) << "OpenXcom3D: 3DIso's first frame drawn ahead in "
 				<< (int)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - isoBegan).count() << " ms";
+			// ... and turned, as the camera's first turn draws it: in 3D, as the flight draws (other kinds of frame, whose programs
+			// Apple's driver finished at that first turn: the game stood still for 19 s on the owner's Mac, 1.18). Then back.
+			static bool turnPrimed = false; // (once a run of the game, likewise)
+			if (!turnPrimed && _isoExtrasOn && (_isoExtras & FirstPersonView::IsoExtraTurn))
+			{
+				turnPrimed = true;
+				const auto turnBegan = std::chrono::steady_clock::now();
+				Camera *camera = _state->_map->getCamera();
+				const int lowLevel = camera->getShowSingleLayer() ? camera->getViewLevel() : 0;
+				const int highLevel = camera->getShowSingleLayer() ? camera->getViewLevel() : camera->getShowAllLayers() ? _save->getMapSizeZ() - 1 : camera->getViewLevel();
+				auto aim = [&](double turn, float voxelShare) {
+					_isoView->setIsoTurn(turn);
+					_isoView->setIsoVoxelShare(voxelShare);
+					_isoView->setIsoCamera(camera->getMapOffset().x, camera->getMapOffset().y, _isoPivotLevel, lowLevel, highLevel);
+					_isoView->invalidate();
+				};
+				aim(_isoTurnNow + 45.0, 1.0f);
+				_isoView->draw();
+				aim(_isoTurnNow, (float)_isoVoxelShare);
+				_state->_map->invalidate();
+				Log(LOG_INFO) << "OpenXcom3D: 3DIso turned, its first frame drawn ahead in "
+					<< (int)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - turnBegan).count() << " ms";
+			}
 		}
 		progressTo(100);
 	}

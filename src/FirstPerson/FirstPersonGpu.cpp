@@ -915,6 +915,37 @@ std::atomic<int> progressDone{ 0 }, progressTotal{ 0 };
 constexpr int RaysWeight = 4, IsoRaysWeight = 8;
 constexpr int OpeningWeight = 1 + 1 + 2 + RaysWeight * 2 + 1 + 3 + 1 + 1; // (the card, supersampling, render scale (3DIso's too), the rays twice, the effects, the bloom's three, the wash, the frame)
 void progressMade(int weight) { progressDone += weight; }
+/// The programs built ahead (prebuild, counted by beginProgress) for these settings' parts: 1 coloured lights, 2 reflections,
+/// 8 light shafts (4, a pixel's later rays, is built beside each). With the kinds of frame in one program, the coloured lights and
+/// the light shafts are in each as the settings have them.
+bool maskBuilt(int mask, int extras)
+{
+	if ((mask & 4) || (mask & extras) != mask) return false;
+	return !FirstPersonGpu::kindsInOneProgram() || (mask & 9) == (extras & 9) || mask == 0; // (the plain one: the small cameras', in the palette's colours)
+}
+}
+
+/**
+ * The kinds of frame that draw with more than the plain program, a coloured light in it or light in the air (settings
+ * "Coloured lights", "Light shafts"), in one program with them both where the settings are on, switched frame by frame by
+ * its uniforms (uColorLightCount, uLightShaftsOn), or each in a program of its own. Apple's driver finishes a program only
+ * when something is first drawn with it, a dozen seconds and more for each of ours: on the owner's Mac (Apple M5 Max) the
+ * four kinds of frame took 104 s to draw ahead the first time, and the first turn of 3DIso's camera stood still for 19 s
+ * more. There they are one program. Elsewhere each its own, built as the card opens: with the coloured lights' code merely
+ * in it NVIDIA's program ran at half the speed (see programFor). OPENXCOM3D_GPU_KINDS=one or split: either, to compare.
+ */
+bool FirstPersonGpu::kindsInOneProgram()
+{
+	static const bool one = [] {
+		const char *asked = getenv("OPENXCOM3D_GPU_KINDS");
+		if (asked && *asked) return strcmp(asked, "split") != 0;
+#ifdef __APPLE__
+		return true;
+#else
+		return false;
+#endif
+	}();
+	return one;
 }
 
 struct FirstPersonGpu::State
@@ -1525,7 +1556,12 @@ FirstPersonGpu::State::Program *FirstPersonGpu::State::programFor(const Frame &f
 	}
 	// ("Reflections" in two goes, see castRays: the first is the program without the mirrors that marks who wants one
 	// (32), the second the one with them, for those pixels only (2 and 64). In one go: the program with them (2).)
-	const int mirrors = (!frame.reflections ? 0 : mirrorGo == 1 ? 32 : mirrorGo == 2 ? 2 | 64 : 2) | (laterRays ? 4 : 0) | (frame.lightShafts ? 8 : 0) | relief;
+	// (The kinds of frame in one program, see kindsInOneProgram: the coloured lights and the light shafts in it as the
+	// settings have them, whatever this frame shows.)
+	const bool one = kindsInOneProgram();
+	const bool shafts = frame.lightShafts || (one && frame.lightShaftsOn);
+	const int mirrors = (!frame.reflections ? 0 : mirrorGo == 1 ? 32 : mirrorGo == 2 ? 2 | 64 : 2) | (laterRays ? 4 : 0) | (shafts ? 8 : 0) | relief;
+	if (one) return built(mirrors | (frame.colorLightsOn || frame.colorLightCount > 0 ? 1 : 0));
 	if (frame.colorLightsOn) built(mirrors | 1);
 	return built(mirrors | (frame.colorLightCount > 0 ? 1 : 0));
 }
@@ -2050,6 +2086,7 @@ void FirstPersonGpu::State::setScene(const Frame &frame)
 	Gl::Uniform1i(location("uReflections"), frame.reflections && frame.palette ? 1 : 0);
 	Gl::Uniform1i(location("uLiquidScreens"), frame.liquidScreens ? 1 : 0);
 	Gl::Uniform1i(location("uMirrorUnits"), mirrorUnitsAt);
+	Gl::Uniform1i(location("uLightShaftsOn"), frame.lightShafts ? 1 : 0); // (where the program has them, see kindsInOneProgram)
 	Gl::Uniform1i(location("uShaftSmoke"), frame.shaftSmoke ? 1 : 0);
 	Gl::Uniform1f(location("uShaftAir"), frame.shaftAir);
 	const int colorLightCount = frame.palette ? std::clamp(frame.colorLightCount, 0, 16) : 0;
@@ -4443,11 +4480,11 @@ void FirstPersonGpu::prebuild(int extras)
 		wanted.metal = (extras & 128) ? 1 : 0;       // (setting "Metallic surfaces": likewise)
 		for (int mask = 0; mask <= 11; ++mask)
 		{
-			if ((mask & 4) || (mask & extras) != mask) continue; // (only what the settings can ask for)
+			if (!maskBuilt(mask, extras)) continue; // (only what the settings can ask for)
 			wanted.colorLightsOn = false;
 			wanted.colorLightCount = mask & 1;
 			wanted.reflections = (mask & 2) != 0;
-			wanted.lightShafts = (mask & 8) != 0;
+			wanted.lightShafts = wanted.lightShaftsOn = (mask & 8) != 0;
 			// ("Reflections": the two programs of its two goes; the one of a single go only for several rays a pixel, and for
 			// every frame on a card that draws them in one go: the Steam Deck built the two goes' programs here, which it never
 			// uses, and then the one go's when the first frames were drawn, a minute each time the game was new to its driver:
@@ -4482,7 +4519,7 @@ void FirstPersonGpu::beginProgress(int extras, bool opening)
 	for (int mask = 0; mask <= 11; ++mask)
 	{
 		// (as prebuild goes through them)
-		if ((mask & 4) || (mask & extras) != mask) continue;
+		if (!maskBuilt(mask, extras)) continue;
 		if (mask & 2) total += 2 * RaysWeight;
 		if ((mask || (extras & (16 | 128))) && (!(mask & 2) || (extras & 4))) total += RaysWeight;
 		if (extras & 4) total += RaysWeight;
