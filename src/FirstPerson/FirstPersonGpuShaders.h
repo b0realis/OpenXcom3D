@@ -4067,7 +4067,7 @@ void main()
 			{
 				float alongPatch = dot(offset, t3.xy), aside = abs(offset.x * t3.y - offset.y * t3.x);
 				if (alongPatch < 0.0 || alongPatch > t3.z) continue;
-				float share = alongPatch / t3.z, halfWidth = t2.w * (1.0 + (FlareShadowWidening - 1.0) * share);
+				float share = alongPatch / t3.z, halfWidth = t2.w * (1.0 + (t3.w - 1.0) * share); // (t3.w: how many times its start's width at its end)
 				if (aside > halfWidth) continue;
 				closeness = (1.0 - aside / halfWidth) * (1.0 - share);
 			}

@@ -187,6 +187,11 @@ const size_t FlareMax = 8;
 /// light at the feet, 0..1, times FlareShadowShades), and none from a flare fainter than this there.
 const double FlareShadowMaxLength = 48.0, FlareShadowWidening = 1.6;
 const int FlareShadowMaxSteps = 5;
+/// A unit's shadow from the sun (see FirstPersonView::recordSunShadow): SunShadowShades shades dark in full daylight (the
+/// terrain's sun shadow, RoofShade), solid but for its rim and its far end (SunShadowDensity), and SunShadowWidening
+/// times its width at the feet at its far end: a body narrowing to its head, the sun's light coming in parallel.
+const float SunShadowShades = 2.0f, SunShadowDensity = 2.2f;
+const double SunShadowWidening = 0.7;
 const float FlareShadowShades = 8.0f, FlareShadowMinPower = 0.06f;
 /// Pixel size Auto (the option at 0): views up to this size get full detail, bigger ones blocks
 /// of 2. A 1920x1080 screen at the default battlescape scale makes a 960x540 view, which ran at

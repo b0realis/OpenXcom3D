@@ -456,8 +456,8 @@ void unitStruck(BattlescapeState *state, const BattleUnit *unit, int healthBefor
 /// Setting "Damage numbers": a shot, a blow or a blast hurt a unit, in either view (TileEngine::hitUnit,
 /// the one place each of them deals its damage, after it): the health it lost, the armour it took off
 /// (the side struck), the stun it took and what its energy shield lost, to rise over it in 3D and on
-/// the map if the squad sees it (see FirstPersonDamageNumbers.cpp).
-void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt);
+/// the map if the squad sees it (see FirstPersonDamageNumbers.cpp); and with its damage type, whether the hit wounds (its blood).
+void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt, const RuleDamageType *type);
 /// A hit took armour off a unit (TileEngine::hitUnit, after the damage; `relative` where it struck from its middle, as the game
 /// gives it): a chip or two of it flies from there in 3D (FirstPersonMode::armourChipped).
 void armourChipped(BattlescapeState *state, const BattleUnit *unit, int armorLost, const Position &relative, const RuleDamageType *type);
@@ -624,7 +624,7 @@ inline void closeGpu() { }
 inline unsigned aimCallOffs() { return 0; }
 inline void reactionFiredAt(BattlescapeState *, const BattleUnit *) { }
 inline void unitStruck(BattlescapeState *, const BattleUnit *, int, int) { }
-inline void unitDamaged(BattlescapeState *, const BattleUnit *, int, int, int, int, int) { }
+inline void unitDamaged(BattlescapeState *, const BattleUnit *, int, int, int, int, int, const RuleDamageType *) { }
 inline void armourChipped(BattlescapeState *, const BattleUnit *, int, const Position &, const RuleDamageType *) { }
 inline void unitObliterated(BattlescapeState *, BattleUnit *, const Position &, const RuleDamageType *) { }
 inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *, const BattleUnit *) { }

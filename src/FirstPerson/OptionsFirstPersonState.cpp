@@ -414,7 +414,7 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 			"fpsHitboxes", "fpsGlowingOutlines", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
 		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds", "fpsBurstSoundFreeze" } },
 		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsCommandFeed" } },
-		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
+		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
 		{ "STR_FPS_SECTION_VR", { "fpsVrMode", "fpsVrEyeSize", "fpsVrWeapon", "fpsVrTurning", "fpsVrLaser", "fpsVrSmoothing", "fpsVrFoveation" } },
 		{ "STR_FPS_SECTION_GPU", { "fpsViewResolution", "fpsHudScale", "fpsRenderScale", "fpsPixelSize", "fpsShadows", "fpsSupersampling", "fpsSoftShadows", "fpsAllLightShadows", "fpsAmbientOcclusion",
 			"fpsTrueColor", "fpsSmoothLight", "fpsColoredLights", "fpsReflections", "fpsLiquidScreens", "fpsLightShafts", "fpsSurfaceRelief", "fpsMetallic", "fpsVrCardEyes", "FPS", "fpsCounter" } },
@@ -654,6 +654,11 @@ std::string OptionsFirstPersonState::valueText(const OptionInfo &option) const
 		if (option.id() == "fpsIsoArt")
 		{
 			return std::string(tr(*option.asInt() == 1 ? "STR_FPS_ISO_ART_ORIGINAL" : "STR_FPS_ISO_ART_3D"));
+		}
+		if (option.id() == "fpsIsoFlashlight")
+		{
+			static const char *const flashlightNames[] = { "STR_FPS_ISO_FLASHLIGHT_OFF", "STR_FPS_ISO_FLASHLIGHT_SOLDIER", "STR_FPS_ISO_FLASHLIGHT_CURSOR" };
+			return std::string(tr(flashlightNames[std::clamp(*option.asInt(), 0, 2)]));
 		}
 		if (option.id() == "fpsIsoFlight")
 		{
@@ -1130,7 +1135,7 @@ void OptionsFirstPersonState::lstOptionsClick(Action *action)
 			*value = (std::clamp(*value, 0, 2) + direction + 3) % 3;
 		}
 		// Surface relief (off, subtle, strong), 3DIso's flight (off, quick, smooth): round and round.
-		else if (value == &Options::fpsSurfaceRelief || value == &Options::fpsIsoFlight)
+		else if (value == &Options::fpsSurfaceRelief || value == &Options::fpsIsoFlight || value == &Options::fpsIsoFlashlight)
 		{
 			*value = (std::clamp(*value, 0, 2) + direction + 3) % 3;
 		}

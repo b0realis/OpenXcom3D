@@ -549,7 +549,7 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 	for (int axis = 0; axis < 3; ++axis)
 	{
 		frame.flashlightPos[axis] = view._flashlightPos[axis];
-		frame.forwardInVoxels[axis] = (float)view._forwardInVoxels[axis];
+		frame.forwardInVoxels[axis] = view._flashlightAim[axis]; // (the flashlight's way: the camera's forward, or aimed, see aimFlashlight)
 		frame.muzzleFlashPos[axis] = view._muzzleFlashPos[axis];
 	}
 	frame.muzzleFlashLight = view._muzzleFlashLight;

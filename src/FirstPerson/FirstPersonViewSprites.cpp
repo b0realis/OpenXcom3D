@@ -660,7 +660,7 @@ void FirstPersonView::replayDrawList()
 				drawSprite(step.sprite);
 				break;
 			case DrawStep::GroundShade:
-				drawGroundShade(step.centre, step.radius, step.steps, step.density, 0, 1 << 30, step.away, step.length);
+				drawGroundShade(step.centre, step.radius, step.steps, step.density, 0, 1 << 30, step.away, step.length, 0, step.widening);
 				break;
 			case DrawStep::Line:
 				drawLine3D(step.from, step.to, step.color, step.thickness, step.opacity, 0.0f, 0, 1 << 30, step.glows, false, true, step.lineIsoLevel);
@@ -707,7 +707,7 @@ void FirstPersonView::drawListBands()
 				drawSprite(step.sprite, bandTop, bandBottom);
 				break;
 			case DrawStep::GroundShade:
-				drawGroundShade(step.centre, step.radius, step.steps, step.density, bandTop, bandBottom, step.away, step.length);
+				drawGroundShade(step.centre, step.radius, step.steps, step.density, bandTop, bandBottom, step.away, step.length, 0, step.widening);
 				break;
 			case DrawStep::Line:
 				drawLine3D(step.from, step.to, step.color, step.thickness, step.opacity, 0.0f, bandTop, bandBottom, step.glows, false, true, step.lineIsoLevel);
@@ -1823,8 +1823,13 @@ void FirstPersonView::watchUnits()
 			continue;
 		}
 		// Did it lose health or take stun, go down (knocked out or killed) or die where it lay,
-		// since the last frame?
+		// since the last frame? And was it hit (see noteHit), and did a hit wound it? A flinch is a hit's, and blood or
+		// sparks are a wounding hit's: not stun alone, nor what takes health without a hit, drowning, heat, cold, fire, the
+		// game's bleeding (a player, GitHub issue #301: "underwater piratez stun, from drowning, causes bleeding lol ...
+		// generally omitting bleeding in cases of no fatal damage, would be good practice?").
 		UnitWatch &watch = found->second;
+		const auto noted = _pelletHits.find(unit);
+		const bool struck = noted != _pelletHits.end(), wounded = struck && noted->second > 0;
 		const bool dead = unit->getStatus() == STATUS_DEAD;
 		const bool wasDown = watch.out;
 		const bool wasHit = unit->getHealth() < watch.health || unit->getStunlevel() > watch.stun;
@@ -1890,14 +1895,14 @@ void FirstPersonView::watchUnits()
 		const float flatDistance = std::max(0.01f, std::sqrt(dx * dx + dy * dy));
 		// A hit starts the flinch, pushing it away from the camera (straight above or below it, no
 		// way across the map is away from the camera: none, see FirstPerson::unitViewRotation).
-		if (wasHit)
+		if (wasHit && struck)
 		{
 			const bool straightAbove = flatDistance < 1.0f;
 			watch.hitTick = now;
 			watch.push[0] = straightAbove ? 0.0f : dx / flatDistance;
 			watch.push[1] = straightAbove ? 0.0f : dy / flatDistance;
 		}
-		if (seen && unit != _cameraUnit && unit->isWoundable() && bloodInWater())
+		if (wounded && seen && unit != _cameraUnit && unit->isWoundable() && bloodInWater())
 		{
 			// Under water a hit on flesh clouds the water with its blood, drifting away from the camera (see bloodInWater).
 			const std::vector<Uint8> &blood = bloodOf(unit);
@@ -1916,7 +1921,7 @@ void FirstPersonView::watchUnits()
 				_particles.add(cloud);
 			}
 		}
-		else if (seen && unit != _cameraUnit)
+		else if (wounded && seen && unit != _cameraUnit)
 		{
 			// Blood or sparks, thrown away from the camera: 14 particles of two colours,
 			// blood lit by the world, sparks shining by themselves, falling under gravity.
@@ -1944,7 +1949,7 @@ void FirstPersonView::watchUnits()
 		{
 			const auto pellets = _pelletHits.find(unit);
 			const int pelletCount = pellets != _pelletHits.end() ? pellets->second : 0;
-			const bool closeKill = downingBlow && unit->getHealth() <= 0; // (the blow that takes its health, as it lands)
+			const bool closeKill = wounded && downingBlow && unit->getHealth() <= 0; // (the blow that takes its health, as it lands)
 			if (closeKill || pelletCount >= LensPelletsLeast)
 			{
 				const Position at = unit->getPosition(), from = _cameraUnit->getPosition();
@@ -3281,10 +3286,12 @@ void FirstPersonView::drawUnits()
 			if (mapShade < 16 && !_flares.empty()) mapShade = std::clamp(mapShade - (int)std::lround(flareLight(chest, nullptr, false) * 8.0f), 0, 15); // (a tactical flare's light, as in 3D)
 			shade = _iso || mapShade == 16 ? mapShade : (int)std::lround(shade + (mapShade - shade) * slantShare);
 		}
-		if (Options::fpsShadows && !_iso)
+		if (Options::fpsShadows)
 		{
-			recordUnitShadow(feet, 5.5 * unitSize); // flying units too: the shadow on the ground shows where they hover
+			if (!_iso) recordUnitShadow(feet, 5.5 * unitSize); // flying units too: the shadow on the ground shows where they hover
+			// (the flares' and the sun's in 3DIso too, as its terrain has theirs; the disc under the feet not, as the map has none)
 			recordFlareShadow(unit, feet, 5.5 * unitSize);
+			recordSunShadow(unit, feet, 4.0 * unitSize);
 		}
 		// Setting "Voxel units": a unit (soldiers, aliens, civilians; one tile big or two by two) as its body made from
 		// its own sprites (see VoxelUnits), turned to its facing and painted by the frame of the direction its sprite
@@ -4108,6 +4115,51 @@ void FirstPersonView::recordFlareShadow(const BattleUnit *unit, const double fee
 }
 
 /**
+ * A unit's shadow from the sun (setting "Shadows"; a player, GitHub issue #288: "voxel models deserve the shadows too, actual
+ * shadows like terrain get"; the owner: "Simplest possible and leanest and performant but still nice looking voxel unit
+ * shadows"): a soft dark patch on the ground, away from the sun, as long as the sun throws the unit's height (its rise over
+ * its run), about as wide as the unit and narrowing towards the head's end (SunShadowWidening), as dark as the terrain's sun
+ * shadows. A unit hovering throws it from where its feet's shadow falls. Only where the terrain has sun shadows: by day, out
+ * of doors, not under the sea, rain or snow clouds, or in a void; none for a unit in shade already (a ray from its chest to
+ * the sun, as the terrain's). Recorded, to be drawn with the units (see drawGroundShade); one ray a unit drawn.
+ * @param unit The unit.
+ * @param feet The point on the ground under the unit's middle, in voxels.
+ * @param radius The shadow's half width at the feet, in voxels.
+ */
+void FirstPersonView::recordSunShadow(const BattleUnit *unit, const double feet[3], double radius)
+{
+	const float daylight = _colors.underwater || _colors.overcast || _sky == SkyVoid ? 0.0f : 1.0f - _colors.night;
+	const float *sun = _colors.sunDir;
+	const double run = std::hypot((double)sun[0], (double)sun[1]);
+	if (daylight <= 0.3f || sun[2] <= 0.05f || run < 1e-3)
+	{
+		return;
+	}
+	const float chest[3] = { (float)feet[0], (float)feet[1], (float)feet[2] + unit->getFloatHeight() + 12.0f };
+	const float towardsSun[3] = { chest[0] + sun[0] * 260.0f, chest[1] + sun[1] * 260.0f, chest[2] + sun[2] * 260.0f };
+	if (shadowed(chest, towardsSun))
+	{
+		return;
+	}
+	const double scale = Options::fpsUnitSize / 100.0, throwOut = run / sun[2]; // (how far the sun throws a voxel of height)
+	const double away[2] = { -sun[0] / run, -sun[1] / run }, hover = unit->getFloatHeight() * scale * throwOut;
+	DrawStep step;
+	step.kind = DrawStep::GroundShade;
+	step.centre[0] = feet[0] + away[0] * hover;
+	step.centre[1] = feet[1] + away[1] * hover;
+	step.centre[2] = feet[2];
+	step.centre[2] = standingHeight(step.centre); // (on the floor's surface, see recordUnitShadow)
+	step.radius = radius;
+	step.steps = std::max(1, (int)std::lround(SunShadowShades * daylight));
+	step.density = SunShadowDensity;
+	step.away[0] = away[0];
+	step.away[1] = away[1];
+	step.length = std::max(radius, unit->getHeight() * scale * throwOut);
+	step.widening = SunShadowWidening;
+	_drawList.push_back(step);
+}
+
+/**
  * The screen rectangle round a shade on the ground (see drawGroundShade): the four corners of the box round its disc,
  * or round a stretched patch from its start to its end at its widest, projected. With a corner behind the eye (the
  * eye stands on the shade, or beside a big one) the box is the whole view below nothing: each pixel is asked. (Such a
@@ -4159,13 +4211,16 @@ bool FirstPersonView::groundShadeBox(const double centre[3], double reach, doubl
  * @param away The direction a stretched patch runs along the ground (x, y; a unit vector), or null for a disc.
  * @param length How far a stretched patch runs, in voxels.
  * @param paint The colour it paints the ground, or 0 to darken it by `steps`.
+ * @param widening How many times its start's width a stretched patch is at its end (a flare's spreads, the sun's tapers;
+ *        0: a flare's, FlareShadowWidening).
  */
 void FirstPersonView::drawGroundShade(const double centre[3], double radius, int steps, float density, int bandTop, int bandBottom,
-	const double *away, double length, Uint8 paint)
+	const double *away, double length, Uint8 paint, double widening)
 {
+	if (widening <= 0.0) widening = FlareShadowWidening;
 	if (_gpuRecording)
 	{
-		gpuRecordGroundShade(centre, radius, steps, density, away, length, paint);
+		gpuRecordGroundShade(centre, radius, steps, density, away, length, paint, widening);
 		if (_gpuRecordOnly) return;
 	}
 	// (3DIso: on the art's floor, which lies at its tile's bottom, where its marks' depth is: see _isoMarkDepth)
@@ -4175,7 +4230,7 @@ void FirstPersonView::drawGroundShade(const double centre[3], double radius, int
 	// stretched patch from its start to its end at its widest, projected (nothing drawn if any is
 	// behind the camera), cut to the view.
 	const bool stretched = away && length > 0.0;
-	const double reach = stretched ? radius * FlareShadowWidening : radius;
+	const double reach = stretched ? radius * std::max(1.0, widening) : radius;
 	const double endX = stretched ? centre[0] + away[0] * length : centre[0], endY = stretched ? centre[1] + away[1] * length : centre[1];
 	const int width = getWidth(), height = getHeight();
 	int left = width, top = height, right = -1, bottom = -1;
@@ -4209,14 +4264,14 @@ void FirstPersonView::drawGroundShade(const double centre[3], double radius, int
 			const double offsetX = _eye[0] + rayDirection[0] * shownAlong - centre[0],
 				offsetY = _eye[1] + rayDirection[1] * shownAlong - centre[1];
 			// How close to the middle (0 at the edge .. 1): of the disc; of a stretched patch,
-			// across it (as wide as the disc at its start, FlareShadowWidening times at its end)
+			// across it (as wide as the disc at its start, `widening` times at its end)
 			// and fading along it (the disc under the unit covers its start).
 			float closeness;
 			if (stretched)
 			{
 				const double along = offsetX * away[0] + offsetY * away[1], aside = std::abs(offsetX * away[1] - offsetY * away[0]);
 				if (along < 0.0 || along > length) continue;
-				const double share = along / length, halfWidth = radius * (1.0 + (FlareShadowWidening - 1.0) * share);
+				const double share = along / length, halfWidth = radius * (1.0 + (widening - 1.0) * share);
 				if (aside > halfWidth) continue;
 				closeness = (float)((1.0 - aside / halfWidth) * (1.0 - share));
 			}

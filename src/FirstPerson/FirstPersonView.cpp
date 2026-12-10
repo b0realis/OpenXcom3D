@@ -1424,13 +1424,25 @@ void FirstPersonView::beginFrame()
 	{
 		_flashlightPos[axis] = _dynamicFlashlight ? (float)(_eye[axis] - _up[axis] * 1.5 + _forward[axis] * 1.0)
 			: (float)(_eye[axis] + _right[axis] * 4.0 - _up[axis] * 4.0 + _forward[axis] * 2.0);
+		_flashlightAim[axis] = (float)_forwardInVoxels[axis];
+	}
+	// (held elsewhere, see aimFlashlight: there, towards its point; a light standing at its point, see below)
+	if (_flashlightAimed && !_flashlightStanding)
+	{
+		const float way[3] = { _flashlightTo[0] - _flashlightFrom[0], _flashlightTo[1] - _flashlightFrom[1], _flashlightTo[2] - _flashlightFrom[2] };
+		const float length = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
+		for (int axis = 0; axis < 3 && length > 0.5f; ++axis)
+		{
+			_flashlightPos[axis] = _flashlightFrom[axis];
+			_flashlightAim[axis] = way[axis] / length;
+		}
 	}
 	// Setting "Flashlight": Far light. Its light stands where the crosshair's line first meets the world (terrain, as the
 	// view draws it), AimLightOff voxels this side of it, however far that is: found anew every frame. (And
 	// AimLightLift off a floor or a ceiling the line meets at a slant: a light a voxel above the ground the line skims
 	// lights next to nothing of it.)
 	_aimLight = 0;
-	if (_flashlight && _dynamicFlashlight && Options::fpsFlashlightReach == 1)
+	if (_flashlight && _dynamicFlashlight && !_flashlightAimed && Options::fpsFlashlightReach == 1)
 	{
 		const float from[3] = { (float)_eye[0], (float)_eye[1], (float)_eye[2] };
 		const float direction[3] = { (float)_forwardInVoxels[0], (float)_forwardInVoxels[1], (float)_forwardInVoxels[2] };
@@ -1442,6 +1454,13 @@ void FirstPersonView::beginFrame()
 			if (std::abs(direction[2]) > 0.05f) _flashlightPos[2] += direction[2] < 0.0f ? AimLightLift : -AimLightLift;
 			_aimLight = 1;
 		}
+	}
+	// (a light standing at a point, see aimFlashlight: lighting all round it as the far light does, AimLightLift over it)
+	if (_flashlight && _flashlightAimed && _flashlightStanding)
+	{
+		std::copy(_flashlightTo, _flashlightTo + 3, _flashlightPos);
+		_flashlightPos[2] += AimLightLift;
+		_aimLight = 1;
 	}
 	// A chain of explosions settled at once (setting "Instant chain explosions"): its fireballs
 	// showing now, and the tiles its ripple hasn't passed over yet, as they were (see

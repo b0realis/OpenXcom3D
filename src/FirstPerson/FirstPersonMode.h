@@ -196,7 +196,7 @@ public:
 	/// A round or a blow struck a unit: an enemy in sight it did no harm marks the crosshair.
 	static void unitStruck(BattlescapeState *state, const BattleUnit *unit, int healthBefore, int stunBefore);
 	/// A shot, a blow or a blast hurt a unit (setting "Damage numbers"): its numbers to rise over it, if the squad sees it.
-	static void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt);
+	static void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt, const RuleDamageType *type);
 	/// A hit took armour off a unit: a chip or two of it flies from where it was struck (see FirstPerson::armourChipped).
 	static void armourChipped(BattlescapeState *state, const BattleUnit *unit, int armorLost, const Position &relative, const RuleDamageType *type);
 	/// Setting "Damage numbers": draws the numbers rising over the units hit on the isometric map.
@@ -1431,6 +1431,10 @@ private:
 	double _isoTurnEased = 0.0, _isoTiltEased = 0.0; // the turn and tilt targets the easing set off for (see updateIsoView)
 	void setIsoFree(bool on);
 	void cancelIsoCameraMotion();
+	/// Setting "3DIso flashlight": the selected soldier's flashlight on the tile under the cursor, each frame (see there).
+	void aimIsoFlashlight();
+	float _isoFlashlightTo[3] = {};   // ...the point it shines on (voxels), the last the cursor gave on the map
+	bool _isoFlashlightToSet = false;
 	void updateIsoSelector();
 	bool handleIsoFreeCamera(Action *action);
 	void updateIsoFreeMarks();

@@ -3298,6 +3298,7 @@ bool FirstPersonMode::handleKey(Action *action, bool active)
 		if (shown && key == Options::keyFpsIsoEffects) { if (pressed) _isoExtrasOn = !_isoExtrasOn; return true; }
 		if (shown && key == Options::keyFpsIsoReset) { if (pressed) _isoResetAsked = true; return true; }
 		if (shown && key == Options::keyFpsIsoFree) { if (pressed) setIsoFree(!_isoFree); return true; }
+		if (shown && Options::fpsIsoFlashlight != 0 && key == Options::keyFpsFlashlight) { if (pressed) toggleFlashlight(); return true; } // (setting "3DIso flashlight")
 	}
 	// The cheat switch belongs to both 3D views, including 3DIso's classic HUD.
 	if (key == Options::keyFpsDoomMode && (active || iso3DOn())) { if (pressed) toggleCheats(); return true; }
@@ -4914,10 +4915,10 @@ void FirstPersonMode::updateIsoView()
 	const int lowLevel = camera->getShowSingleLayer() ? camera->getViewLevel() : 0;
 	const int highLevel = camera->getShowSingleLayer() ? camera->getViewLevel() : camera->getShowAllLayers() ? _save->getMapSizeZ() - 1 : camera->getViewLevel();
 	_isoView->setNightVision(map->getNightVisionColor()); // (the map's night vision, as it is now)
-	_isoView->setFlashlight(false, true);
 	_isoView->setIsoVoxelShare(dump ? (_isoArt3D == 1 ? 1.0f : 0.0f) : (float)_isoVoxelShare);
 	_isoView->setIsoCamera(camera->getMapOffset().x, camera->getMapOffset().y, _isoPivotLevel, lowLevel, highLevel); // (turned about the pivot level, see followIsoPivotLevel)
 	updateIsoSelector();
+	aimIsoFlashlight();
 	{
 		// Smooth level changes: the cut slides to the new level's top, in 3D and on the original art alike (the art below the
 		// cut, see FirstPersonView::isoArtAlong).
@@ -5146,6 +5147,55 @@ void FirstPersonMode::updateIsoSelector()
 	map->getSelectorPosition(&selected);
 	const bool cursorShown = map->getCursorType() != CT_NONE && !_state->getMouseOverIcons();
 	_isoView->setIsoCursor(cursorShown ? selected.x : -1, selected.y, map->getCamera()->getViewLevel());
+}
+
+/**
+ * Setting "3DIso flashlight", switched on (F, as in 3D): Soldier, the selected soldier's flashlight shines a Half-Life spot on
+ * the cursor, from just under their head; Cursor, a light stands at the cursor and lights round it, a small flare's pool (the
+ * far light's, see AimLightReach). The cursor's point is its tile at the level the map shows, on its floor, or in the air
+ * where it has none: the tiles round it are lit, a roof beside it as well as the ground (the owner: "if ... placed in air
+ * cursor level up it should still light the neighboring tiles if present"). The last point the cursor gave while it is on
+ * the HUD. Soldier: ours in our turn, none for one out cold (a player, GitHub issue #288: "maybe looking should have the
+ * flashlight effect (halflife version) shine on cursor?"; the owner: "An optional half-life flashlight on cursor", and "a
+ * third 3DIso flashlight option - 'cursor flashlight' that is just a general point light at the cursor location").
+ */
+void FirstPersonMode::aimIsoFlashlight()
+{
+	Map *map = _state->_map;
+	Position pointed;
+	map->getSelectorPosition(&pointed);
+	pointed.z = map->getCamera()->getViewLevel();
+	if (const Tile *tile = _save->getTile(pointed))
+	{
+		if (map->getCursorType() != CT_NONE && !_state->getMouseOverIcons())
+		{
+			_isoFlashlightTo[0] = pointed.x * 16.0f + 8.0f;
+			_isoFlashlightTo[1] = pointed.y * 16.0f + 8.0f;
+			_isoFlashlightTo[2] = pointed.z * 24.0f - tile->getTerrainLevel() + 1.0f;
+			_isoFlashlightToSet = true;
+		}
+	}
+	const BattleUnit *holder = _save->getSelectedUnit();
+	const bool soldier = Options::fpsIsoFlashlight == 1 && holder && !holder->isOut() && holder->getTile()
+		&& holder->getFaction() == FACTION_PLAYER && _save->getSide() == FACTION_PLAYER;
+	const bool on = _flashlightOn && _isoFlashlightToSet && (soldier || Options::fpsIsoFlashlight == 2);
+	_isoView->setFlashlight(on, true);
+	if (!on)
+	{
+		_isoView->aimFlashlight(nullptr, nullptr);
+	}
+	else if (soldier)
+	{
+		const Position at = holder->getPosition();
+		const int size = std::max(1, holder->getArmor()->getSize());
+		const float from[3] = { at.x * 16.0f + 8.0f * size, at.y * 16.0f + 8.0f * size,
+			at.z * 24.0f - holder->getTile()->getTerrainLevel() + holder->getFloatHeight() + holder->getHeight() - 2.0f };
+		_isoView->aimFlashlight(from, _isoFlashlightTo);
+	}
+	else
+	{
+		_isoView->aimFlashlight(nullptr, _isoFlashlightTo); // (standing there)
+	}
 }
 
 /** End an interrupted camera gesture without changing the saved camera pose. */
@@ -5755,6 +5805,7 @@ bool FirstPersonMode::drawIsoFlight(Uint32 now)
 	_isoView->setMaxDistance(FirstPerson::viewDistance(_game->getMod()));
 	_isoView->setNightVision(map->getNightVisionColor());
 	_isoView->setFlashlight(_flashlightOn, true);
+	_isoView->aimFlashlight(nullptr, nullptr); // (the flight's camera holds it, as the 3D view's does)
 	// (our 3D art: the flight's first picture is 3DIso's own, no dissolve; the original art dissolves into it)
 	const float shown3D = _isoArt3D == 1 ? 1.0f : (float)std::clamp(s / IsoFlightDissolve, 0.0, 1.0);
 	_isoView->setFlightCamera(eye, yaw, pitch, halfFovTangent, cutTop, headDistance < 20.0 ? _isoFlight.unit : nullptr, shown3D);

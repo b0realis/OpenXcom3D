@@ -412,12 +412,14 @@ void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
  * Records a shade on the ground (drawGroundShade: a unit's, a scorch): its box as there.
  * Texel 0: kind, flags (1 stretched away from a light, 2 painted), the shades (or the colour it paints), the density.
  * Texel 2: its centre from the eye (across the map), the ground's height from the eye in true proportions, its radius.
- * Texel 3: the way it stretches, and how long.
+ * Texel 3: the way it stretches, how long, and how many times its start's width at its end.
  */
-void FirstPersonView::gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, const double *away, double length, Uint8 paint)
+void FirstPersonView::gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, const double *away, double length, Uint8 paint,
+	double widening)
 {
+	if (widening <= 0.0) widening = FlareShadowWidening; // (a flare's)
 	const bool stretched = away && length > 0.0;
-	const double reach = stretched ? radius * FlareShadowWidening : radius;
+	const double reach = stretched ? radius * std::max(1.0, widening) : radius;
 	const double endX = stretched ? centre[0] + away[0] * length : centre[0], endY = stretched ? centre[1] + away[1] * length : centre[1];
 	const int width = getWidth(), height = getHeight();
 	int left = width, top = height, right = -1, bottom = -1;
@@ -438,6 +440,7 @@ void FirstPersonView::gpuRecordGroundShade(const double centre[3], double radius
 	texels[12] = stretched ? (float)away[0] : 0.0f;
 	texels[13] = stretched ? (float)away[1] : 0.0f;
 	texels[14] = stretched ? (float)length : 1.0f;
+	texels[15] = (float)widening;
 }
 
 /**

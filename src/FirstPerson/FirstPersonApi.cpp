@@ -1743,6 +1743,12 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoFlight", &fpsIsoFlight, 1, "STR_FPS_ISO_FLIGHT", category)); // (0 off, 1 quick, 2 smooth; Quick since GitHub issue #299, see gameplaySwitches)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoShotCamera", &fpsIsoShotCamera, false, "STR_FPS_ISO_SHOT_CAMERA", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoWeather", &fpsIsoWeather, false, "STR_FPS_ISO_WEATHER", category));
+	// 3DIso's flashlight, switched on and off with F as in 3D: 0 none; 1 Soldier, the selected soldier's, a Half-Life spot on the
+	// tile under the cursor; 2 Cursor, a light standing at the cursor (a player, GitHub issue #288: "maybe looking should have
+	// the flashlight effect (halflife version) shine on cursor? As an option of course"; the owner: "An optional half-life
+	// flashlight on cursor", then "a third 3DIso flashlight option - 'cursor flashlight' that is just a general point light at
+	// the cursor location on the press of F"). Off by default.
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoFlashlight", &fpsIsoFlashlight, 0, "STR_FPS_ISO_FLASHLIGHT", category));
 	// (3DIso's level changes and art switches gliding, or at once as on the map: a player, GitHub issue #281)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoSmooth", &fpsIsoSmooth, true, "STR_FPS_ISO_SMOOTH", category));
 	// The isometric map as a command post's screens (see CommandFeed; the owner: "Live command feed - herein the iso mode
@@ -2347,10 +2353,11 @@ void unitStruck(BattlescapeState *state, const BattleUnit *unit, int healthBefor
  * @param stunTaken The stun it took.
  * @param shieldLost The points its energy shield lost (see shieldPoints).
  * @param healthDealt The health the hit took before the game's floor (see noteHealthDamage).
+ * @param type The hit's damage type.
  */
-void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt)
+void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt, const RuleDamageType *type)
 {
-	FirstPersonMode::unitDamaged(state, unit, healthLost, armorLost, stunTaken, shieldLost, healthDealt);
+	FirstPersonMode::unitDamaged(state, unit, healthLost, armorLost, stunTaken, shieldLost, healthDealt, type);
 }
 
 /**

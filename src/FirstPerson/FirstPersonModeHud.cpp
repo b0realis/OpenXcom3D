@@ -81,6 +81,7 @@
 #include "../Interface/TextButton.h"
 #include "../Mod/Armor.h"
 #include "../Mod/Mod.h"
+#include "../Mod/RuleDamageType.h" // (a hit that wounds: see unitDamaged)
 #include "../Mod/RuleItem.h"
 #include "../Mod/RuleInterface.h"
 #include "../Mod/RuleInventory.h"
@@ -2979,12 +2980,21 @@ bool FirstPersonMode::clearLineOfFire(BattleUnit *viewer, BattleUnit *enemy) con
  * issue #262: "show the ACTUAL raw damage roll, to know how much overkill was done").
  * @param shieldLost The points its energy shield lost (a mod's, see FirstPerson::shieldPoints).
  * @param healthDealt The health the hit took before the game's floor (see FirstPerson::noteHealthDamage).
+ * @param type The hit's damage type.
  */
-void FirstPersonMode::unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt)
+void FirstPersonMode::unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt, const RuleDamageType *type)
 {
 	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-	// (setting "Blood on the lens": every hit that hurts counted for its frame, a shotgun's pellets each; see watchUnits)
-	if (mode && mode->_view && unit && healthLost > 0) mode->_view->noteHit(unit);
+	// (each hit noted for its frame, in 3D and 3DIso, a shotgun's pellets each: its flinch, and the blood or sparks of one that
+	// wounds, one taking health with a damage type that can wound; see FirstPersonView::watchUnits)
+	if (mode && unit && (healthLost > 0 || stunTaken > 0))
+	{
+		const bool wounds = healthLost > 0 && type && type->ToWound > 0.0f;
+		for (FirstPersonView *view : { mode->_view, mode->_isoView })
+		{
+			if (view) view->noteHit(unit, wounds);
+		}
+	}
 	if (!mode || !Options::fpsDamageNumbers || !unit)
 	{
 		return;

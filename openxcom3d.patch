@@ -129,10 +129,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..325a9aa65
+index 000000000..eb701575f
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,876 @@
+@@ -0,0 +1,881 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -563,6 +563,11 @@ index 000000000..325a9aa65
 +  STR_FPS_ISO_SHOT_CAMERA: "3DIso shot camera"
 +  STR_FPS_ISO_WEATHER: "3DIso weather"
 +  STR_FPS_ISO_WEATHER_DESC: "The 3D view's rain, snow and blowing sand, and the sea's specks and bubbles, over 3DIso (with its 3D effects)."
++  STR_FPS_ISO_FLASHLIGHT: "3DIso flashlight"
++  STR_FPS_ISO_FLASHLIGHT_DESC: "Soldier: the selected soldier's flashlight shines on the cursor, as in Half-Life. Cursor: a light at the cursor. {ALT}F switches it."
++  STR_FPS_ISO_FLASHLIGHT_OFF: "Off"
++  STR_FPS_ISO_FLASHLIGHT_SOLDIER: "Soldier"
++  STR_FPS_ISO_FLASHLIGHT_CURSOR: "Cursor"
 +  STR_FPS_ISO_SMOOTH: "3DIso smooth transitions"
 +  STR_FPS_ISO_SMOOTH_DESC: "YES: a level's floors glide in and dissolve, and the art cross-fades when switched or turned. NO: all at once, as the map does."
 +  STR_FPS_ISO_SHOT_CAMERA_DESC: "3DIso zooms in on a shot, all of it in sight if it fits, else followed to where it hits; a moment on the blast, then glides back."
@@ -1011,10 +1016,10 @@ index 000000000..325a9aa65
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..0e558bbec
+index 000000000..210169beb
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,888 @@
+@@ -0,0 +1,893 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1445,6 +1450,11 @@ index 000000000..0e558bbec
 +  STR_FPS_ISO_SHOT_CAMERA: "3DIso shot camera"
 +  STR_FPS_ISO_WEATHER: "3DIso weather"
 +  STR_FPS_ISO_WEATHER_DESC: "The 3D view's rain, snow and blowing sand, and the sea's specks and bubbles, over 3DIso (with its 3D effects)."
++  STR_FPS_ISO_FLASHLIGHT: "3DIso flashlight"
++  STR_FPS_ISO_FLASHLIGHT_DESC: "Soldier: the selected soldier's flashlight shines on the cursor, as in Half-Life. Cursor: a light at the cursor. {ALT}F switches it."
++  STR_FPS_ISO_FLASHLIGHT_OFF: "Off"
++  STR_FPS_ISO_FLASHLIGHT_SOLDIER: "Soldier"
++  STR_FPS_ISO_FLASHLIGHT_CURSOR: "Cursor"
 +  STR_FPS_ISO_SMOOTH: "3DIso smooth transitions"
 +  STR_FPS_ISO_SMOOTH_DESC: "YES: a level's floors glide in and dissolve, and the art cross-fades when switched or turned. NO: all at once, as the map does."
 +  STR_FPS_ISO_SHOT_CAMERA_DESC: "3DIso zooms in on a shot, all of it in sight if it fits, else followed to where it hits; a moment on the blast, then glides back."
@@ -23924,7 +23934,7 @@ index 067c7b3ba..61a8b856f 100644
  public:
  	/// Creates a new ProjectileFly class
 diff --git a/src/Battlescape/TileEngine.cpp b/src/Battlescape/TileEngine.cpp
-index 6e6846977..435edd855 100644
+index 6e6846977..4951c05ab 100644
 --- a/src/Battlescape/TileEngine.cpp
 +++ b/src/Battlescape/TileEngine.cpp
 @@ -43,6 +43,7 @@
@@ -24029,7 +24039,7 @@ index 6e6846977..435edd855 100644
  
  	const int healthDamage = healthOrig - target->getHealth();
  	const int stunDamage = target->getStunlevel() - stunLevelOrig;
-+	FirstPerson::unitDamaged(_save->getBattleState(), target, healthDamage, armorOrig - FirstPerson::armorPoints(target), stunDamage, shieldOrig - FirstPerson::shieldPoints(_save->getBattleState(), target), FirstPerson::lastHealthDamage()); // (OpenXcom3D: setting "Damage numbers")
++	FirstPerson::unitDamaged(_save->getBattleState(), target, healthDamage, armorOrig - FirstPerson::armorPoints(target), stunDamage, shieldOrig - FirstPerson::shieldPoints(_save->getBattleState(), target), FirstPerson::lastHealthDamage(), type); // (OpenXcom3D: setting "Damage numbers", and the hit's blood)
 +	FirstPerson::armourChipped(_save->getBattleState(), target, armorOrig - FirstPerson::armorPoints(target), relative, type); // (OpenXcom3D: a chip or two of armour flies from where it was struck)
 +	if (target->getHealth() <= 0 && target->getOverKillDamage() > 0)
 +	{
@@ -25793,7 +25803,7 @@ index 480f22791..529bee64e 100644
  	{
  		// create mod folder if it doesn't already exist
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
-index a08796ced..d19de7309 100644
+index a08796ced..c7af935b9 100644
 --- a/src/Engine/Options.inc.h
 +++ b/src/Engine/Options.inc.h
 @@ -118,6 +118,7 @@ OPT int oxceCrashedOrLanded;
@@ -25811,7 +25821,7 @@ index a08796ced..d19de7309 100644
 +
 +// OpenXcom3D first-person mode (only shown when the OpenXcom3D mod is active)
 +OPT bool fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFallWhenFlightStops, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble, fpsBurstSoundFreeze, fpsObliterationLens, fpsObstacleFlash, fpsWaterWarble;
-+OPT int fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight;
++OPT int fpsIsoFlashlight, fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight;
 +OPT std::string fpsCustomPreset, fpsCustomGraphics;
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
 +OPT SDLKey keyFpsNextFireMode, keyFpsModeSnap, keyFpsModeAimed, keyFpsModeAuto, keyFpsSwitchHand, keyFpsUp, keyFpsDown, keyFpsOpenDoor, keyFpsFlare, keyFpsFlight, keyFpsTurret, keyFpsJump, keyFpsEmergencyClimb, keyFpsNightVision, keyFpsAkimbo, keyFpsTurnLeft, keyFpsTurnRight, keyFpsHideHud, keyFpsLeanHold, keyFpsLeanLeftOwn, keyFpsLeanRightOwn, keyFpsZoom, keyFpsRange, keyFpsFlashlight, keyFpsNextMode, keyFpsSprint, keyFpsEnPassant, keyFpsShowFacing, keyFpsAkimboStyle, keyFpsGrabItem, keyFpsIsoToggle, keyFpsIsoArt, keyFpsIsoEffects, keyFpsIsoZoomIn, keyFpsIsoZoomOut, keyFpsIsoTurnLeft, keyFpsIsoTurnRight, keyFpsIsoTiltFlatter, keyFpsIsoTiltSteeper, keyFpsIsoReset, keyFpsIsoFree;
@@ -27200,10 +27210,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..cba41b414
+index 000000000..b73c89e87
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3014 @@
+@@ -0,0 +1,3021 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -28949,6 +28959,12 @@ index 000000000..cba41b414
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoFlight", &fpsIsoFlight, 1, "STR_FPS_ISO_FLIGHT", category)); // (0 off, 1 quick, 2 smooth; Quick since GitHub issue #299, see gameplaySwitches)
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoShotCamera", &fpsIsoShotCamera, false, "STR_FPS_ISO_SHOT_CAMERA", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoWeather", &fpsIsoWeather, false, "STR_FPS_ISO_WEATHER", category));
++	// 3DIso's flashlight, switched on and off with F as in 3D: 0 none; 1 Soldier, the selected soldier's, a Half-Life spot on the
++	// tile under the cursor; 2 Cursor, a light standing at the cursor (a player, GitHub issue #288: "maybe looking should have
++	// the flashlight effect (halflife version) shine on cursor? As an option of course"; the owner: "An optional half-life
++	// flashlight on cursor", then "a third 3DIso flashlight option - 'cursor flashlight' that is just a general point light at
++	// the cursor location on the press of F"). Off by default.
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoFlashlight", &fpsIsoFlashlight, 0, "STR_FPS_ISO_FLASHLIGHT", category));
 +	// (3DIso's level changes and art switches gliding, or at once as on the map: a player, GitHub issue #281)
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoSmooth", &fpsIsoSmooth, true, "STR_FPS_ISO_SMOOTH", category));
 +	// The isometric map as a command post's screens (see CommandFeed; the owner: "Live command feed - herein the iso mode
@@ -29553,10 +29569,11 @@ index 000000000..cba41b414
 + * @param stunTaken The stun it took.
 + * @param shieldLost The points its energy shield lost (see shieldPoints).
 + * @param healthDealt The health the hit took before the game's floor (see noteHealthDamage).
++ * @param type The hit's damage type.
 + */
-+void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt)
++void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt, const RuleDamageType *type)
 +{
-+	FirstPersonMode::unitDamaged(state, unit, healthLost, armorLost, stunTaken, shieldLost, healthDealt);
++	FirstPersonMode::unitDamaged(state, unit, healthLost, armorLost, stunTaken, shieldLost, healthDealt, type);
 +}
 +
 +/**
@@ -30220,7 +30237,7 @@ index 000000000..cba41b414
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..cc836f811
+index 000000000..2a4d4769e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
 @@ -0,0 +1,700 @@
@@ -30682,8 +30699,8 @@ index 000000000..cc836f811
 +/// Setting "Damage numbers": a shot, a blow or a blast hurt a unit, in either view (TileEngine::hitUnit,
 +/// the one place each of them deals its damage, after it): the health it lost, the armour it took off
 +/// (the side struck), the stun it took and what its energy shield lost, to rise over it in 3D and on
-+/// the map if the squad sees it (see FirstPersonDamageNumbers.cpp).
-+void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt);
++/// the map if the squad sees it (see FirstPersonDamageNumbers.cpp); and with its damage type, whether the hit wounds (its blood).
++void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt, const RuleDamageType *type);
 +/// A hit took armour off a unit (TileEngine::hitUnit, after the damage; `relative` where it struck from its middle, as the game
 +/// gives it): a chip or two of it flies from there in 3D (FirstPersonMode::armourChipped).
 +void armourChipped(BattlescapeState *state, const BattleUnit *unit, int armorLost, const Position &relative, const RuleDamageType *type);
@@ -30850,7 +30867,7 @@ index 000000000..cc836f811
 +inline unsigned aimCallOffs() { return 0; }
 +inline void reactionFiredAt(BattlescapeState *, const BattleUnit *) { }
 +inline void unitStruck(BattlescapeState *, const BattleUnit *, int, int) { }
-+inline void unitDamaged(BattlescapeState *, const BattleUnit *, int, int, int, int, int) { }
++inline void unitDamaged(BattlescapeState *, const BattleUnit *, int, int, int, int, int, const RuleDamageType *) { }
 +inline void armourChipped(BattlescapeState *, const BattleUnit *, int, const Position &, const RuleDamageType *) { }
 +inline void unitObliterated(BattlescapeState *, BattleUnit *, const Position &, const RuleDamageType *) { }
 +inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *, const BattleUnit *) { }
@@ -32918,10 +32935,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..3c0f478e0
+index 000000000..41399a82a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,5078 @@
+@@ -0,0 +1,5077 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -35675,7 +35692,6 @@ index 000000000..3c0f478e0
 +	auto number = [&](const char *name, double value) { constants += std::string("const float ") + name + " = " + glslFloat(value) + ";\n"; };
 +	auto whole = [&](const char *name, int value) { constants += std::string("const int ") + name + " = " + std::to_string(value) + ";\n"; };
 +	number("ZScale", ZScale);
-+	number("FlareShadowWidening", FlareShadowWidening);
 +	number("GroundShadeDepth", GroundShadeDepth);
 +	number("GroundShadeHeight", GroundShadeHeight);
 +	number("GroundShadeInFront", GroundShadeInFront);
@@ -38616,7 +38632,7 @@ index 000000000..0d6f35f83
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..37ce5ccfa
+index 000000000..b2bad4567
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
 @@ -0,0 +1,4526 @@
@@ -42689,7 +42705,7 @@ index 000000000..37ce5ccfa
 +			{
 +				float alongPatch = dot(offset, t3.xy), aside = abs(offset.x * t3.y - offset.y * t3.x);
 +				if (alongPatch < 0.0 || alongPatch > t3.z) continue;
-+				float share = alongPatch / t3.z, halfWidth = t2.w * (1.0 + (FlareShadowWidening - 1.0) * share);
++				float share = alongPatch / t3.z, halfWidth = t2.w * (1.0 + (t3.w - 1.0) * share); // (t3.w: how many times its start's width at its end)
 +				if (aside > halfWidth) continue;
 +				closeness = (1.0 - aside / halfWidth) * (1.0 - share);
 +			}
@@ -44843,10 +44859,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..1d0ebc90f
+index 000000000..abe93afbc
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5834 @@
+@@ -0,0 +1,5885 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -48147,6 +48163,7 @@ index 000000000..1d0ebc90f
 +		if (shown && key == Options::keyFpsIsoEffects) { if (pressed) _isoExtrasOn = !_isoExtrasOn; return true; }
 +		if (shown && key == Options::keyFpsIsoReset) { if (pressed) _isoResetAsked = true; return true; }
 +		if (shown && key == Options::keyFpsIsoFree) { if (pressed) setIsoFree(!_isoFree); return true; }
++		if (shown && Options::fpsIsoFlashlight != 0 && key == Options::keyFpsFlashlight) { if (pressed) toggleFlashlight(); return true; } // (setting "3DIso flashlight")
 +	}
 +	// The cheat switch belongs to both 3D views, including 3DIso's classic HUD.
 +	if (key == Options::keyFpsDoomMode && (active || iso3DOn())) { if (pressed) toggleCheats(); return true; }
@@ -49763,10 +49780,10 @@ index 000000000..1d0ebc90f
 +	const int lowLevel = camera->getShowSingleLayer() ? camera->getViewLevel() : 0;
 +	const int highLevel = camera->getShowSingleLayer() ? camera->getViewLevel() : camera->getShowAllLayers() ? _save->getMapSizeZ() - 1 : camera->getViewLevel();
 +	_isoView->setNightVision(map->getNightVisionColor()); // (the map's night vision, as it is now)
-+	_isoView->setFlashlight(false, true);
 +	_isoView->setIsoVoxelShare(dump ? (_isoArt3D == 1 ? 1.0f : 0.0f) : (float)_isoVoxelShare);
 +	_isoView->setIsoCamera(camera->getMapOffset().x, camera->getMapOffset().y, _isoPivotLevel, lowLevel, highLevel); // (turned about the pivot level, see followIsoPivotLevel)
 +	updateIsoSelector();
++	aimIsoFlashlight();
 +	{
 +		// Smooth level changes: the cut slides to the new level's top, in 3D and on the original art alike (the art below the
 +		// cut, see FirstPersonView::isoArtAlong).
@@ -49995,6 +50012,55 @@ index 000000000..1d0ebc90f
 +	map->getSelectorPosition(&selected);
 +	const bool cursorShown = map->getCursorType() != CT_NONE && !_state->getMouseOverIcons();
 +	_isoView->setIsoCursor(cursorShown ? selected.x : -1, selected.y, map->getCamera()->getViewLevel());
++}
++
++/**
++ * Setting "3DIso flashlight", switched on (F, as in 3D): Soldier, the selected soldier's flashlight shines a Half-Life spot on
++ * the cursor, from just under their head; Cursor, a light stands at the cursor and lights round it, a small flare's pool (the
++ * far light's, see AimLightReach). The cursor's point is its tile at the level the map shows, on its floor, or in the air
++ * where it has none: the tiles round it are lit, a roof beside it as well as the ground (the owner: "if ... placed in air
++ * cursor level up it should still light the neighboring tiles if present"). The last point the cursor gave while it is on
++ * the HUD. Soldier: ours in our turn, none for one out cold (a player, GitHub issue #288: "maybe looking should have the
++ * flashlight effect (halflife version) shine on cursor?"; the owner: "An optional half-life flashlight on cursor", and "a
++ * third 3DIso flashlight option - 'cursor flashlight' that is just a general point light at the cursor location").
++ */
++void FirstPersonMode::aimIsoFlashlight()
++{
++	Map *map = _state->_map;
++	Position pointed;
++	map->getSelectorPosition(&pointed);
++	pointed.z = map->getCamera()->getViewLevel();
++	if (const Tile *tile = _save->getTile(pointed))
++	{
++		if (map->getCursorType() != CT_NONE && !_state->getMouseOverIcons())
++		{
++			_isoFlashlightTo[0] = pointed.x * 16.0f + 8.0f;
++			_isoFlashlightTo[1] = pointed.y * 16.0f + 8.0f;
++			_isoFlashlightTo[2] = pointed.z * 24.0f - tile->getTerrainLevel() + 1.0f;
++			_isoFlashlightToSet = true;
++		}
++	}
++	const BattleUnit *holder = _save->getSelectedUnit();
++	const bool soldier = Options::fpsIsoFlashlight == 1 && holder && !holder->isOut() && holder->getTile()
++		&& holder->getFaction() == FACTION_PLAYER && _save->getSide() == FACTION_PLAYER;
++	const bool on = _flashlightOn && _isoFlashlightToSet && (soldier || Options::fpsIsoFlashlight == 2);
++	_isoView->setFlashlight(on, true);
++	if (!on)
++	{
++		_isoView->aimFlashlight(nullptr, nullptr);
++	}
++	else if (soldier)
++	{
++		const Position at = holder->getPosition();
++		const int size = std::max(1, holder->getArmor()->getSize());
++		const float from[3] = { at.x * 16.0f + 8.0f * size, at.y * 16.0f + 8.0f * size,
++			at.z * 24.0f - holder->getTile()->getTerrainLevel() + holder->getFloatHeight() + holder->getHeight() - 2.0f };
++		_isoView->aimFlashlight(from, _isoFlashlightTo);
++	}
++	else
++	{
++		_isoView->aimFlashlight(nullptr, _isoFlashlightTo); // (standing there)
++	}
 +}
 +
 +/** End an interrupted camera gesture without changing the saved camera pose. */
@@ -50604,6 +50670,7 @@ index 000000000..1d0ebc90f
 +	_isoView->setMaxDistance(FirstPerson::viewDistance(_game->getMod()));
 +	_isoView->setNightVision(map->getNightVisionColor());
 +	_isoView->setFlashlight(_flashlightOn, true);
++	_isoView->aimFlashlight(nullptr, nullptr); // (the flight's camera holds it, as the 3D view's does)
 +	// (our 3D art: the flight's first picture is 3DIso's own, no dissolve; the original art dissolves into it)
 +	const float shown3D = _isoArt3D == 1 ? 1.0f : (float)std::clamp(s / IsoFlightDissolve, 0.0, 1.0);
 +	_isoView->setFlightCamera(eye, yaw, pitch, halfFovTangent, cutTop, headDistance < 20.0 ? _isoFlight.unit : nullptr, shown3D);
@@ -50683,10 +50750,10 @@ index 000000000..1d0ebc90f
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..cb021bc1b
+index 000000000..87171d344
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1913 @@
+@@ -0,0 +1,1917 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -50885,7 +50952,7 @@ index 000000000..cb021bc1b
 +	/// A round or a blow struck a unit: an enemy in sight it did no harm marks the crosshair.
 +	static void unitStruck(BattlescapeState *state, const BattleUnit *unit, int healthBefore, int stunBefore);
 +	/// A shot, a blow or a blast hurt a unit (setting "Damage numbers"): its numbers to rise over it, if the squad sees it.
-+	static void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt);
++	static void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt, const RuleDamageType *type);
 +	/// A hit took armour off a unit: a chip or two of it flies from where it was struck (see FirstPerson::armourChipped).
 +	static void armourChipped(BattlescapeState *state, const BattleUnit *unit, int armorLost, const Position &relative, const RuleDamageType *type);
 +	/// Setting "Damage numbers": draws the numbers rising over the units hit on the isometric map.
@@ -52120,6 +52187,10 @@ index 000000000..cb021bc1b
 +	double _isoTurnEased = 0.0, _isoTiltEased = 0.0; // the turn and tilt targets the easing set off for (see updateIsoView)
 +	void setIsoFree(bool on);
 +	void cancelIsoCameraMotion();
++	/// Setting "3DIso flashlight": the selected soldier's flashlight on the tile under the cursor, each frame (see there).
++	void aimIsoFlashlight();
++	float _isoFlashlightTo[3] = {};   // ...the point it shines on (voxels), the last the cursor gave on the map
++	bool _isoFlashlightToSet = false;
 +	void updateIsoSelector();
 +	bool handleIsoFreeCamera(Action *action);
 +	void updateIsoFreeMarks();
@@ -56540,10 +56611,10 @@ index 000000000..cf68ebf82
 +}
 diff --git a/src/FirstPerson/FirstPersonModeHud.cpp b/src/FirstPerson/FirstPersonModeHud.cpp
 new file mode 100644
-index 000000000..a19218f73
+index 000000000..aa0c42112
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeHud.cpp
-@@ -0,0 +1,3080 @@
+@@ -0,0 +1,3090 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -56627,6 +56698,7 @@ index 000000000..a19218f73
 +#include "../Interface/TextButton.h"
 +#include "../Mod/Armor.h"
 +#include "../Mod/Mod.h"
++#include "../Mod/RuleDamageType.h" // (a hit that wounds: see unitDamaged)
 +#include "../Mod/RuleItem.h"
 +#include "../Mod/RuleInterface.h"
 +#include "../Mod/RuleInventory.h"
@@ -59525,12 +59597,21 @@ index 000000000..a19218f73
 + * issue #262: "show the ACTUAL raw damage roll, to know how much overkill was done").
 + * @param shieldLost The points its energy shield lost (a mod's, see FirstPerson::shieldPoints).
 + * @param healthDealt The health the hit took before the game's floor (see FirstPerson::noteHealthDamage).
++ * @param type The hit's damage type.
 + */
-+void FirstPersonMode::unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt)
++void FirstPersonMode::unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt, const RuleDamageType *type)
 +{
 +	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-+	// (setting "Blood on the lens": every hit that hurts counted for its frame, a shotgun's pellets each; see watchUnits)
-+	if (mode && mode->_view && unit && healthLost > 0) mode->_view->noteHit(unit);
++	// (each hit noted for its frame, in 3D and 3DIso, a shotgun's pellets each: its flinch, and the blood or sparks of one that
++	// wounds, one taking health with a damage type that can wound; see FirstPersonView::watchUnits)
++	if (mode && unit && (healthLost > 0 || stunTaken > 0))
++	{
++		const bool wounds = healthLost > 0 && type && type->ToWound > 0.0f;
++		for (FirstPersonView *view : { mode->_view, mode->_isoView })
++		{
++			if (view) view->noteHit(unit, wounds);
++		}
++	}
 +	if (!mode || !Options::fpsDamageNumbers || !unit)
 +	{
 +		return;
@@ -59626,7 +59707,7 @@ index 000000000..a19218f73
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeMovement.cpp b/src/FirstPerson/FirstPersonModeMovement.cpp
 new file mode 100644
-index 000000000..e4c4c1cfb
+index 000000000..6a75df971
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeMovement.cpp
 @@ -0,0 +1,3041 @@
@@ -62043,7 +62124,7 @@ index 000000000..e4c4c1cfb
 +	const int healthBefore = unit->getHealth(), stunBefore = unit->getStunlevel(), shieldBefore = FirstPerson::shieldPoints(_state, unit);
 +	FirstPerson::noteHealthDamage(0);
 +	unit->damage(Position(0, 0, 0), power, &fall, _save, BattleActionAttack{}, SIDE_UNDER, RNG::generate(0, 1) ? BODYPART_LEFTLEG : BODYPART_RIGHTLEG);
-+	unitDamaged(_state, unit, healthBefore - unit->getHealth(), 0, unit->getStunlevel() - stunBefore, shieldBefore - FirstPerson::shieldPoints(_state, unit), FirstPerson::lastHealthDamage());
++	unitDamaged(_state, unit, healthBefore - unit->getHealth(), 0, unit->getStunlevel() - stunBefore, shieldBefore - FirstPerson::shieldPoints(_state, unit), FirstPerson::lastHealthDamage(), &fall);
 +	_state->updateSoldierInfo(false); // (the map's panel too: a fall seen on the map or in 3DIso showed the health from before it)
 +	if (kills && unit->getHealth() <= 0 && unit->getOverKillDamage() > 0)
 +	{
@@ -77423,10 +77504,10 @@ index 000000000..11b71b68c
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..2246b3411
+index 000000000..571166d9e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2328 @@
+@@ -0,0 +1,2347 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -78853,13 +78934,25 @@ index 000000000..2246b3411
 +	{
 +		_flashlightPos[axis] = _dynamicFlashlight ? (float)(_eye[axis] - _up[axis] * 1.5 + _forward[axis] * 1.0)
 +			: (float)(_eye[axis] + _right[axis] * 4.0 - _up[axis] * 4.0 + _forward[axis] * 2.0);
++		_flashlightAim[axis] = (float)_forwardInVoxels[axis];
++	}
++	// (held elsewhere, see aimFlashlight: there, towards its point; a light standing at its point, see below)
++	if (_flashlightAimed && !_flashlightStanding)
++	{
++		const float way[3] = { _flashlightTo[0] - _flashlightFrom[0], _flashlightTo[1] - _flashlightFrom[1], _flashlightTo[2] - _flashlightFrom[2] };
++		const float length = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
++		for (int axis = 0; axis < 3 && length > 0.5f; ++axis)
++		{
++			_flashlightPos[axis] = _flashlightFrom[axis];
++			_flashlightAim[axis] = way[axis] / length;
++		}
 +	}
 +	// Setting "Flashlight": Far light. Its light stands where the crosshair's line first meets the world (terrain, as the
 +	// view draws it), AimLightOff voxels this side of it, however far that is: found anew every frame. (And
 +	// AimLightLift off a floor or a ceiling the line meets at a slant: a light a voxel above the ground the line skims
 +	// lights next to nothing of it.)
 +	_aimLight = 0;
-+	if (_flashlight && _dynamicFlashlight && Options::fpsFlashlightReach == 1)
++	if (_flashlight && _dynamicFlashlight && !_flashlightAimed && Options::fpsFlashlightReach == 1)
 +	{
 +		const float from[3] = { (float)_eye[0], (float)_eye[1], (float)_eye[2] };
 +		const float direction[3] = { (float)_forwardInVoxels[0], (float)_forwardInVoxels[1], (float)_forwardInVoxels[2] };
@@ -78871,6 +78964,13 @@ index 000000000..2246b3411
 +			if (std::abs(direction[2]) > 0.05f) _flashlightPos[2] += direction[2] < 0.0f ? AimLightLift : -AimLightLift;
 +			_aimLight = 1;
 +		}
++	}
++	// (a light standing at a point, see aimFlashlight: lighting all round it as the far light does, AimLightLift over it)
++	if (_flashlight && _flashlightAimed && _flashlightStanding)
++	{
++		std::copy(_flashlightTo, _flashlightTo + 3, _flashlightPos);
++		_flashlightPos[2] += AimLightLift;
++		_aimLight = 1;
 +	}
 +	// A chain of explosions settled at once (setting "Instant chain explosions"): its fireballs
 +	// showing now, and the tiles its ripple hasn't passed over yet, as they were (see
@@ -79757,10 +79857,10 @@ index 000000000..2246b3411
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..91b1ec8b2
+index 000000000..0f8fa12ff
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2651 @@
+@@ -0,0 +1,2668 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -80524,6 +80624,14 @@ index 000000000..91b1ec8b2
 +	void setGhostedParts(const std::vector<std::pair<int, int>> &parts) { _ghostedParts = parts; std::sort(_ghostedParts.begin(), _ghostedParts.end()); }
 +	/// Turns the flashlight on or off: the shoulder one, or the dynamic one (a tight spot on the crosshair).
 +	void setFlashlight(bool on, bool dynamic = false) { _flashlight = on; _dynamicFlashlight = dynamic; }
++	/// The flashlight held elsewhere than at the camera (setting "3DIso flashlight", voxels): a beam from `from` to `to` (Soldier:
++	/// from their eye to the cursor), a light standing over `to` with no `from` (Cursor), or (both null) at the camera, along its view.
++	void aimFlashlight(const float *from, const float *to)
++	{
++		_flashlightAimed = to != nullptr;
++		_flashlightStanding = to && !from;
++		for (int axis = 0; axis < 3 && to; ++axis) { _flashlightFrom[axis] = from ? from[axis] : to[axis]; _flashlightTo[axis] = to[axis]; }
++	}
 +	/// Night vision like the isometric map's: brighter, in one colour (group + 1, 0 off).
 +	void setNightVision(int color) { _nightVision = color; }
 +	/// The sight of the soldier the view looks through, for the smoke: their range, and how much of the smoke (and smoke over fire) they see through.
@@ -80652,8 +80760,9 @@ index 000000000..91b1ec8b2
 +	/// thrown `away`, charred by `burn` (the map's, 0..16), glowing (`hot`) from fire and beams (see obliterateUnit); with
 +	/// `effects` (the 3D view shows) the pieces fly. It isn't drawn again either way.
 +	bool obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects, bool lookedThrough = false);
-+	/// A hit that hurt a unit (setting "Blood on the lens": a shot's pellets that met it, counted this frame; see watchUnits).
-+	void noteHit(const BattleUnit *unit) { ++_pelletHits[unit]; }
++	/// A hit that hurt a unit, health or stun, this frame (see watchUnits: its flinch), and whether it wounds (its blood or sparks;
++	/// setting "Blood on the lens": a shot's pellets that wound it, counted).
++	void noteHit(const BattleUnit *unit, bool wounds) { int &count = _pelletHits[unit]; if (wounds) ++count; }
 +	/// Setting "Blood trails": a hit's blood drops thrown off a unit, landing there (x, y in voxels; see FirstPerson::bleedHit).
 +	void throwBlood(const BattleUnit *unit, const float landings[][2], int count); // (true: the pieces fly, the squad sees it; lookedThrough: the one looked through bursts too)
 +	/// Setting "Obliteration": a body lying on the floor (a corpse, or one out cold) bursts the same way (see obliterateBody).
@@ -81317,6 +81426,10 @@ index 000000000..91b1ec8b2
 +	bool _flashlight = false;       // flashlight on (its key; the shoulder one only in dark battles)
 +	bool _dynamicFlashlight = false; // it's the dynamic flashlight (the one the game uses; off: a wide beam from the shoulder): from under the eye, a tight spot on the crosshair
 +	float _flashlightPos[3] = {};   // where it is this frame
++	float _flashlightAim[3] = {};   // ... and the way it shines (a unit vector in the voxel grid): the camera's forward, or aimed (see aimFlashlight)
++	bool _flashlightAimed = false;  // held elsewhere than at the camera: from _flashlightFrom to _flashlightTo (see aimFlashlight)
++	bool _flashlightStanding = false; // ... a light standing at _flashlightTo, all round (as the far light, see _aimLight)
++	float _flashlightFrom[3] = {}, _flashlightTo[3] = {};
 +	int _aimLight = 0;              // setting "Flashlight": Far light, with the flashlight on: 1 its light stands at _flashlightPos, where the crosshair's line meets the world; 2 the line meets nothing (no light); 0 the beam
 +	float _muzzleFlashPos[3] = {};  // where the last shot flashed, lighting its surroundings for a moment
 +	Uint32 _muzzleFlashTick = 0;    // when it flashed
@@ -81646,7 +81759,8 @@ index 000000000..91b1ec8b2
 +	/// Records a sprite standing in the world (see drawSprite).
 +	void gpuRecordSprite(const SpriteDraw &draw);
 +	/// Records a shade on the ground (see drawGroundShade).
-+	void gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, const double *away, double length, Uint8 paint = 0);
++	void gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, const double *away, double length, Uint8 paint = 0,
++		double widening = 0.0);
 +	/// Records a bullet hole or a scorch mark (see drawDecals).
 +	void gpuRecordDecal(double screenX, double screenY, double depth, double markRight, double markUp, double radius, double pixelSpan,
 +		double drawnRadius, int reach, int coreShades, int edgeShades, Uint8 stain = 0);
@@ -81710,6 +81824,7 @@ index 000000000..91b1ec8b2
 +		bool voxelOutline = false;                                        // ... whether the cubes are cut to their outlines (else the boxes round them)
 +		double centre[3]; double radius; int steps; float density;        // GroundShade (see drawGroundShade)
 +		double away[2]; double length;                                    // ... stretched away from a light that long (0: a disc)
++		double widening = 0.0;                                            // ... how many times its start's width it is at its end (0: a flare's, FlareShadowWidening)
 +		float from[3], to[3]; Uint8 color; int thickness; float opacity; bool glows; // Line (see drawLine3D)
 +		int lineIsoLevel = -1;                                            // ... 3DIso: the level of the unit it outlines (see drawLine3D); -1 none
 +	};
@@ -81808,6 +81923,8 @@ index 000000000..91b1ec8b2
 +	void recordUnitShadow(const double feet[3], double radius);
 +	/// A unit's soft shadow from the flare lighting it most, stretched away from it (recorded like recordUnitShadow).
 +	void recordFlareShadow(const BattleUnit *unit, const double feet[3], double radius);
++	/// A unit's shadow from the sun, by day, out of doors (see there).
++	void recordSunShadow(const BattleUnit *unit, const double feet[3], double radius);
 +	/// Records the outline of the voxels the game counts as a unit when it's hit (setting "Hitboxes"), to be drawn with the units.
 +	void recordHitbox(const BattleUnit *unit, const double feet[3], float opacity);
 +	/// With "Realistic hitboxes" the hitbox is the unit's picture (setting "Hitboxes"): once the units
@@ -81850,7 +81967,7 @@ index 000000000..91b1ec8b2
 +	void outlineBands();
 +	/// Darkens the ground in a soft disc (all of it, or only the screen rows from bandTop up to bandBottom), or paints it a colour.
 +	void drawGroundShade(const double centre[3], double radius, int steps, float density, int bandTop = 0, int bandBottom = 1 << 30,
-+		const double *away = nullptr, double length = 0.0, Uint8 paint = 0);
++		const double *away = nullptr, double length = 0.0, Uint8 paint = 0, double widening = 0.0);
 +	/// Draws the top item lying on each discovered tile.
 +	void drawFloorItems();
 +	/// The discreet map edge (setting): small red dots on the floor along the edge.
@@ -82302,7 +82419,7 @@ index 000000000..91b1ec8b2
 +	void spatterLens(const float middle[3], Uint8 splashColor, float share);
 +	/// A blood's colour for its clouds and the lens: its middle colour, brighter.
 +	Uint8 splashColorOf(const std::vector<Uint8> &blood) const;
-+	std::unordered_map<const BattleUnit*, int> _pelletHits; // (the hits each unit took this frame: a shotgun's pellets, see noteHit)
++	std::unordered_map<const BattleUnit*, int> _pelletHits; // (the units hit this frame, and how many hits wounded each: a shotgun's pellets, see noteHit)
 +	bool _burstLookedThrough = false; // the burst being made is of the one looked through (see obliterateUnit): no blood on the lens
 +	Uint32 _bloodStart = 0;          // when it splattered
 +	float _bloodAmount = 0.0f;       // how much (it fades)
@@ -84476,7 +84593,7 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..7a7fe5453
+index 000000000..ece84bdcf
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
 @@ -0,0 +1,1545 @@
@@ -85031,7 +85148,7 @@ index 000000000..7a7fe5453
 +	for (int axis = 0; axis < 3; ++axis)
 +	{
 +		frame.flashlightPos[axis] = view._flashlightPos[axis];
-+		frame.forwardInVoxels[axis] = (float)view._forwardInVoxels[axis];
++		frame.forwardInVoxels[axis] = view._flashlightAim[axis]; // (the flashlight's way: the camera's forward, or aimed, see aimFlashlight)
 +		frame.muzzleFlashPos[axis] = view._muzzleFlashPos[axis];
 +	}
 +	frame.muzzleFlashLight = view._muzzleFlashLight;
@@ -86027,10 +86144,10 @@ index 000000000..7a7fe5453
 +}
 diff --git a/src/FirstPerson/FirstPersonViewGpuEffects.cpp b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 new file mode 100644
-index 000000000..f94f82a1f
+index 000000000..e6907cab4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
-@@ -0,0 +1,1073 @@
+@@ -0,0 +1,1076 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -86445,12 +86562,14 @@ index 000000000..f94f82a1f
 + * Records a shade on the ground (drawGroundShade: a unit's, a scorch): its box as there.
 + * Texel 0: kind, flags (1 stretched away from a light, 2 painted), the shades (or the colour it paints), the density.
 + * Texel 2: its centre from the eye (across the map), the ground's height from the eye in true proportions, its radius.
-+ * Texel 3: the way it stretches, and how long.
++ * Texel 3: the way it stretches, how long, and how many times its start's width at its end.
 + */
-+void FirstPersonView::gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, const double *away, double length, Uint8 paint)
++void FirstPersonView::gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, const double *away, double length, Uint8 paint,
++	double widening)
 +{
++	if (widening <= 0.0) widening = FlareShadowWidening; // (a flare's)
 +	const bool stretched = away && length > 0.0;
-+	const double reach = stretched ? radius * FlareShadowWidening : radius;
++	const double reach = stretched ? radius * std::max(1.0, widening) : radius;
 +	const double endX = stretched ? centre[0] + away[0] * length : centre[0], endY = stretched ? centre[1] + away[1] * length : centre[1];
 +	const int width = getWidth(), height = getHeight();
 +	int left = width, top = height, right = -1, bottom = -1;
@@ -86471,6 +86590,7 @@ index 000000000..f94f82a1f
 +	texels[12] = stretched ? (float)away[0] : 0.0f;
 +	texels[13] = stretched ? (float)away[1] : 0.0f;
 +	texels[14] = stretched ? (float)length : 1.0f;
++	texels[15] = (float)widening;
 +}
 +
 +/**
@@ -87106,7 +87226,7 @@ index 000000000..f94f82a1f
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..7f95e1950
+index 000000000..7756191ec
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 @@ -0,0 +1,2848 @@
@@ -88064,8 +88184,8 @@ index 000000000..7f95e1950
 +		{
 +			// How close the point is to the beam's axis (the cosine of the angle off it): the spot
 +			// from 0.974 (13 degrees) to full at 0.990 (8 degrees), the halo from 0.914 (24 degrees).
-+			const float cosine = (fromLight[0] * (float)_forwardInVoxels[0] + fromLight[1] * (float)_forwardInVoxels[1]
-+				+ fromLight[2] * (float)_forwardInVoxels[2]) / distance;
++			const float cosine = (fromLight[0] * _flashlightAim[0] + fromLight[1] * _flashlightAim[1]
++				+ fromLight[2] * _flashlightAim[2]) / distance;
 +			if (cosine > 0.914f)
 +			{
 +				const float beam = smoothstep(0.974f, 0.990f, cosine) + 0.18f * smoothstep(0.914f, 0.974f, cosine);
@@ -88090,8 +88210,8 @@ index 000000000..7f95e1950
 +		{
 +			// How close the point is to the cone's axis: inside the cone when the angle's cosine
 +			// is over 0.8 (about 37 degrees off the axis), full strength from 0.96 (16 degrees).
-+			const float cosine = (fromLight[0] * (float)_forwardInVoxels[0] + fromLight[1] * (float)_forwardInVoxels[1]
-+				+ fromLight[2] * (float)_forwardInVoxels[2]) / distance;
++			const float cosine = (fromLight[0] * _flashlightAim[0] + fromLight[1] * _flashlightAim[1]
++				+ fromLight[2] * _flashlightAim[2]) / distance;
 +			if (cosine > 0.8f)
 +			{
 +				const float cone = smoothstep(0.8f, 0.96f, cosine);
@@ -91630,10 +91750,10 @@ index 000000000..53f66bdec
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..c5b168559
+index 000000000..6b12be711
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,895 @@
+@@ -0,0 +1,900 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -91823,6 +91943,11 @@ index 000000000..c5b168559
 +/// light at the feet, 0..1, times FlareShadowShades), and none from a flare fainter than this there.
 +const double FlareShadowMaxLength = 48.0, FlareShadowWidening = 1.6;
 +const int FlareShadowMaxSteps = 5;
++/// A unit's shadow from the sun (see FirstPersonView::recordSunShadow): SunShadowShades shades dark in full daylight (the
++/// terrain's sun shadow, RoofShade), solid but for its rim and its far end (SunShadowDensity), and SunShadowWidening
++/// times its width at the feet at its far end: a body narrowing to its head, the sun's light coming in parallel.
++const float SunShadowShades = 2.0f, SunShadowDensity = 2.2f;
++const double SunShadowWidening = 0.7;
 +const float FlareShadowShades = 8.0f, FlareShadowMinPower = 0.06f;
 +/// Pixel size Auto (the option at 0): views up to this size get full detail, bigger ones blocks
 +/// of 2. A 1920x1080 screen at the default battlescape scale makes a 960x540 view, which ran at
@@ -95461,10 +95586,10 @@ index 000000000..8168082e2
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..edbe733bb
+index 000000000..5397db6ad
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,6660 @@
+@@ -0,0 +1,6715 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -96127,7 +96252,7 @@ index 000000000..edbe733bb
 +				drawSprite(step.sprite);
 +				break;
 +			case DrawStep::GroundShade:
-+				drawGroundShade(step.centre, step.radius, step.steps, step.density, 0, 1 << 30, step.away, step.length);
++				drawGroundShade(step.centre, step.radius, step.steps, step.density, 0, 1 << 30, step.away, step.length, 0, step.widening);
 +				break;
 +			case DrawStep::Line:
 +				drawLine3D(step.from, step.to, step.color, step.thickness, step.opacity, 0.0f, 0, 1 << 30, step.glows, false, true, step.lineIsoLevel);
@@ -96174,7 +96299,7 @@ index 000000000..edbe733bb
 +				drawSprite(step.sprite, bandTop, bandBottom);
 +				break;
 +			case DrawStep::GroundShade:
-+				drawGroundShade(step.centre, step.radius, step.steps, step.density, bandTop, bandBottom, step.away, step.length);
++				drawGroundShade(step.centre, step.radius, step.steps, step.density, bandTop, bandBottom, step.away, step.length, 0, step.widening);
 +				break;
 +			case DrawStep::Line:
 +				drawLine3D(step.from, step.to, step.color, step.thickness, step.opacity, 0.0f, bandTop, bandBottom, step.glows, false, true, step.lineIsoLevel);
@@ -97290,8 +97415,13 @@ index 000000000..edbe733bb
 +			continue;
 +		}
 +		// Did it lose health or take stun, go down (knocked out or killed) or die where it lay,
-+		// since the last frame?
++		// since the last frame? And was it hit (see noteHit), and did a hit wound it? A flinch is a hit's, and blood or
++		// sparks are a wounding hit's: not stun alone, nor what takes health without a hit, drowning, heat, cold, fire, the
++		// game's bleeding (a player, GitHub issue #301: "underwater piratez stun, from drowning, causes bleeding lol ...
++		// generally omitting bleeding in cases of no fatal damage, would be good practice?").
 +		UnitWatch &watch = found->second;
++		const auto noted = _pelletHits.find(unit);
++		const bool struck = noted != _pelletHits.end(), wounded = struck && noted->second > 0;
 +		const bool dead = unit->getStatus() == STATUS_DEAD;
 +		const bool wasDown = watch.out;
 +		const bool wasHit = unit->getHealth() < watch.health || unit->getStunlevel() > watch.stun;
@@ -97357,14 +97487,14 @@ index 000000000..edbe733bb
 +		const float flatDistance = std::max(0.01f, std::sqrt(dx * dx + dy * dy));
 +		// A hit starts the flinch, pushing it away from the camera (straight above or below it, no
 +		// way across the map is away from the camera: none, see FirstPerson::unitViewRotation).
-+		if (wasHit)
++		if (wasHit && struck)
 +		{
 +			const bool straightAbove = flatDistance < 1.0f;
 +			watch.hitTick = now;
 +			watch.push[0] = straightAbove ? 0.0f : dx / flatDistance;
 +			watch.push[1] = straightAbove ? 0.0f : dy / flatDistance;
 +		}
-+		if (seen && unit != _cameraUnit && unit->isWoundable() && bloodInWater())
++		if (wounded && seen && unit != _cameraUnit && unit->isWoundable() && bloodInWater())
 +		{
 +			// Under water a hit on flesh clouds the water with its blood, drifting away from the camera (see bloodInWater).
 +			const std::vector<Uint8> &blood = bloodOf(unit);
@@ -97383,7 +97513,7 @@ index 000000000..edbe733bb
 +				_particles.add(cloud);
 +			}
 +		}
-+		else if (seen && unit != _cameraUnit)
++		else if (wounded && seen && unit != _cameraUnit)
 +		{
 +			// Blood or sparks, thrown away from the camera: 14 particles of two colours,
 +			// blood lit by the world, sparks shining by themselves, falling under gravity.
@@ -97411,7 +97541,7 @@ index 000000000..edbe733bb
 +		{
 +			const auto pellets = _pelletHits.find(unit);
 +			const int pelletCount = pellets != _pelletHits.end() ? pellets->second : 0;
-+			const bool closeKill = downingBlow && unit->getHealth() <= 0; // (the blow that takes its health, as it lands)
++			const bool closeKill = wounded && downingBlow && unit->getHealth() <= 0; // (the blow that takes its health, as it lands)
 +			if (closeKill || pelletCount >= LensPelletsLeast)
 +			{
 +				const Position at = unit->getPosition(), from = _cameraUnit->getPosition();
@@ -98748,10 +98878,12 @@ index 000000000..edbe733bb
 +			if (mapShade < 16 && !_flares.empty()) mapShade = std::clamp(mapShade - (int)std::lround(flareLight(chest, nullptr, false) * 8.0f), 0, 15); // (a tactical flare's light, as in 3D)
 +			shade = _iso || mapShade == 16 ? mapShade : (int)std::lround(shade + (mapShade - shade) * slantShare);
 +		}
-+		if (Options::fpsShadows && !_iso)
++		if (Options::fpsShadows)
 +		{
-+			recordUnitShadow(feet, 5.5 * unitSize); // flying units too: the shadow on the ground shows where they hover
++			if (!_iso) recordUnitShadow(feet, 5.5 * unitSize); // flying units too: the shadow on the ground shows where they hover
++			// (the flares' and the sun's in 3DIso too, as its terrain has theirs; the disc under the feet not, as the map has none)
 +			recordFlareShadow(unit, feet, 5.5 * unitSize);
++			recordSunShadow(unit, feet, 4.0 * unitSize);
 +		}
 +		// Setting "Voxel units": a unit (soldiers, aliens, civilians; one tile big or two by two) as its body made from
 +		// its own sprites (see VoxelUnits), turned to its facing and painted by the frame of the direction its sprite
@@ -99575,6 +99707,51 @@ index 000000000..edbe733bb
 +}
 +
 +/**
++ * A unit's shadow from the sun (setting "Shadows"; a player, GitHub issue #288: "voxel models deserve the shadows too, actual
++ * shadows like terrain get"; the owner: "Simplest possible and leanest and performant but still nice looking voxel unit
++ * shadows"): a soft dark patch on the ground, away from the sun, as long as the sun throws the unit's height (its rise over
++ * its run), about as wide as the unit and narrowing towards the head's end (SunShadowWidening), as dark as the terrain's sun
++ * shadows. A unit hovering throws it from where its feet's shadow falls. Only where the terrain has sun shadows: by day, out
++ * of doors, not under the sea, rain or snow clouds, or in a void; none for a unit in shade already (a ray from its chest to
++ * the sun, as the terrain's). Recorded, to be drawn with the units (see drawGroundShade); one ray a unit drawn.
++ * @param unit The unit.
++ * @param feet The point on the ground under the unit's middle, in voxels.
++ * @param radius The shadow's half width at the feet, in voxels.
++ */
++void FirstPersonView::recordSunShadow(const BattleUnit *unit, const double feet[3], double radius)
++{
++	const float daylight = _colors.underwater || _colors.overcast || _sky == SkyVoid ? 0.0f : 1.0f - _colors.night;
++	const float *sun = _colors.sunDir;
++	const double run = std::hypot((double)sun[0], (double)sun[1]);
++	if (daylight <= 0.3f || sun[2] <= 0.05f || run < 1e-3)
++	{
++		return;
++	}
++	const float chest[3] = { (float)feet[0], (float)feet[1], (float)feet[2] + unit->getFloatHeight() + 12.0f };
++	const float towardsSun[3] = { chest[0] + sun[0] * 260.0f, chest[1] + sun[1] * 260.0f, chest[2] + sun[2] * 260.0f };
++	if (shadowed(chest, towardsSun))
++	{
++		return;
++	}
++	const double scale = Options::fpsUnitSize / 100.0, throwOut = run / sun[2]; // (how far the sun throws a voxel of height)
++	const double away[2] = { -sun[0] / run, -sun[1] / run }, hover = unit->getFloatHeight() * scale * throwOut;
++	DrawStep step;
++	step.kind = DrawStep::GroundShade;
++	step.centre[0] = feet[0] + away[0] * hover;
++	step.centre[1] = feet[1] + away[1] * hover;
++	step.centre[2] = feet[2];
++	step.centre[2] = standingHeight(step.centre); // (on the floor's surface, see recordUnitShadow)
++	step.radius = radius;
++	step.steps = std::max(1, (int)std::lround(SunShadowShades * daylight));
++	step.density = SunShadowDensity;
++	step.away[0] = away[0];
++	step.away[1] = away[1];
++	step.length = std::max(radius, unit->getHeight() * scale * throwOut);
++	step.widening = SunShadowWidening;
++	_drawList.push_back(step);
++}
++
++/**
 + * The screen rectangle round a shade on the ground (see drawGroundShade): the four corners of the box round its disc,
 + * or round a stretched patch from its start to its end at its widest, projected. With a corner behind the eye (the
 + * eye stands on the shade, or beside a big one) the box is the whole view below nothing: each pixel is asked. (Such a
@@ -99626,13 +99803,16 @@ index 000000000..edbe733bb
 + * @param away The direction a stretched patch runs along the ground (x, y; a unit vector), or null for a disc.
 + * @param length How far a stretched patch runs, in voxels.
 + * @param paint The colour it paints the ground, or 0 to darken it by `steps`.
++ * @param widening How many times its start's width a stretched patch is at its end (a flare's spreads, the sun's tapers;
++ *        0: a flare's, FlareShadowWidening).
 + */
 +void FirstPersonView::drawGroundShade(const double centre[3], double radius, int steps, float density, int bandTop, int bandBottom,
-+	const double *away, double length, Uint8 paint)
++	const double *away, double length, Uint8 paint, double widening)
 +{
++	if (widening <= 0.0) widening = FlareShadowWidening;
 +	if (_gpuRecording)
 +	{
-+		gpuRecordGroundShade(centre, radius, steps, density, away, length, paint);
++		gpuRecordGroundShade(centre, radius, steps, density, away, length, paint, widening);
 +		if (_gpuRecordOnly) return;
 +	}
 +	// (3DIso: on the art's floor, which lies at its tile's bottom, where its marks' depth is: see _isoMarkDepth)
@@ -99642,7 +99822,7 @@ index 000000000..edbe733bb
 +	// stretched patch from its start to its end at its widest, projected (nothing drawn if any is
 +	// behind the camera), cut to the view.
 +	const bool stretched = away && length > 0.0;
-+	const double reach = stretched ? radius * FlareShadowWidening : radius;
++	const double reach = stretched ? radius * std::max(1.0, widening) : radius;
 +	const double endX = stretched ? centre[0] + away[0] * length : centre[0], endY = stretched ? centre[1] + away[1] * length : centre[1];
 +	const int width = getWidth(), height = getHeight();
 +	int left = width, top = height, right = -1, bottom = -1;
@@ -99676,14 +99856,14 @@ index 000000000..edbe733bb
 +			const double offsetX = _eye[0] + rayDirection[0] * shownAlong - centre[0],
 +				offsetY = _eye[1] + rayDirection[1] * shownAlong - centre[1];
 +			// How close to the middle (0 at the edge .. 1): of the disc; of a stretched patch,
-+			// across it (as wide as the disc at its start, FlareShadowWidening times at its end)
++			// across it (as wide as the disc at its start, `widening` times at its end)
 +			// and fading along it (the disc under the unit covers its start).
 +			float closeness;
 +			if (stretched)
 +			{
 +				const double along = offsetX * away[0] + offsetY * away[1], aside = std::abs(offsetX * away[1] - offsetY * away[0]);
 +				if (along < 0.0 || along > length) continue;
-+				const double share = along / length, halfWidth = radius * (1.0 + (FlareShadowWidening - 1.0) * share);
++				const double share = along / length, halfWidth = radius * (1.0 + (widening - 1.0) * share);
 +				if (aside > halfWidth) continue;
 +				closeness = (float)((1.0 - aside / halfWidth) * (1.0 - share));
 +			}
@@ -130716,10 +130896,10 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..bfb490660
+index 000000000..6d9e1428d
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
-@@ -0,0 +1,1646 @@
+@@ -0,0 +1,1651 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -131136,7 +131316,7 @@ index 000000000..bfb490660
 +			"fpsHitboxes", "fpsGlowingOutlines", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
 +		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds", "fpsBurstSoundFreeze" } },
 +		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsCommandFeed" } },
-+		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
++		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
 +		{ "STR_FPS_SECTION_VR", { "fpsVrMode", "fpsVrEyeSize", "fpsVrWeapon", "fpsVrTurning", "fpsVrLaser", "fpsVrSmoothing", "fpsVrFoveation" } },
 +		{ "STR_FPS_SECTION_GPU", { "fpsViewResolution", "fpsHudScale", "fpsRenderScale", "fpsPixelSize", "fpsShadows", "fpsSupersampling", "fpsSoftShadows", "fpsAllLightShadows", "fpsAmbientOcclusion",
 +			"fpsTrueColor", "fpsSmoothLight", "fpsColoredLights", "fpsReflections", "fpsLiquidScreens", "fpsLightShafts", "fpsSurfaceRelief", "fpsMetallic", "fpsVrCardEyes", "FPS", "fpsCounter" } },
@@ -131376,6 +131556,11 @@ index 000000000..bfb490660
 +		if (option.id() == "fpsIsoArt")
 +		{
 +			return std::string(tr(*option.asInt() == 1 ? "STR_FPS_ISO_ART_ORIGINAL" : "STR_FPS_ISO_ART_3D"));
++		}
++		if (option.id() == "fpsIsoFlashlight")
++		{
++			static const char *const flashlightNames[] = { "STR_FPS_ISO_FLASHLIGHT_OFF", "STR_FPS_ISO_FLASHLIGHT_SOLDIER", "STR_FPS_ISO_FLASHLIGHT_CURSOR" };
++			return std::string(tr(flashlightNames[std::clamp(*option.asInt(), 0, 2)]));
 +		}
 +		if (option.id() == "fpsIsoFlight")
 +		{
@@ -131852,7 +132037,7 @@ index 000000000..bfb490660
 +			*value = (std::clamp(*value, 0, 2) + direction + 3) % 3;
 +		}
 +		// Surface relief (off, subtle, strong), 3DIso's flight (off, quick, smooth): round and round.
-+		else if (value == &Options::fpsSurfaceRelief || value == &Options::fpsIsoFlight)
++		else if (value == &Options::fpsSurfaceRelief || value == &Options::fpsIsoFlight || value == &Options::fpsIsoFlashlight)
 +		{
 +			*value = (std::clamp(*value, 0, 2) + direction + 3) % 3;
 +		}

@@ -761,6 +761,14 @@ public:
 	void setGhostedParts(const std::vector<std::pair<int, int>> &parts) { _ghostedParts = parts; std::sort(_ghostedParts.begin(), _ghostedParts.end()); }
 	/// Turns the flashlight on or off: the shoulder one, or the dynamic one (a tight spot on the crosshair).
 	void setFlashlight(bool on, bool dynamic = false) { _flashlight = on; _dynamicFlashlight = dynamic; }
+	/// The flashlight held elsewhere than at the camera (setting "3DIso flashlight", voxels): a beam from `from` to `to` (Soldier:
+	/// from their eye to the cursor), a light standing over `to` with no `from` (Cursor), or (both null) at the camera, along its view.
+	void aimFlashlight(const float *from, const float *to)
+	{
+		_flashlightAimed = to != nullptr;
+		_flashlightStanding = to && !from;
+		for (int axis = 0; axis < 3 && to; ++axis) { _flashlightFrom[axis] = from ? from[axis] : to[axis]; _flashlightTo[axis] = to[axis]; }
+	}
 	/// Night vision like the isometric map's: brighter, in one colour (group + 1, 0 off).
 	void setNightVision(int color) { _nightVision = color; }
 	/// The sight of the soldier the view looks through, for the smoke: their range, and how much of the smoke (and smoke over fire) they see through.
@@ -889,8 +897,9 @@ public:
 	/// thrown `away`, charred by `burn` (the map's, 0..16), glowing (`hot`) from fire and beams (see obliterateUnit); with
 	/// `effects` (the 3D view shows) the pieces fly. It isn't drawn again either way.
 	bool obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects, bool lookedThrough = false);
-	/// A hit that hurt a unit (setting "Blood on the lens": a shot's pellets that met it, counted this frame; see watchUnits).
-	void noteHit(const BattleUnit *unit) { ++_pelletHits[unit]; }
+	/// A hit that hurt a unit, health or stun, this frame (see watchUnits: its flinch), and whether it wounds (its blood or sparks;
+	/// setting "Blood on the lens": a shot's pellets that wound it, counted).
+	void noteHit(const BattleUnit *unit, bool wounds) { int &count = _pelletHits[unit]; if (wounds) ++count; }
 	/// Setting "Blood trails": a hit's blood drops thrown off a unit, landing there (x, y in voxels; see FirstPerson::bleedHit).
 	void throwBlood(const BattleUnit *unit, const float landings[][2], int count); // (true: the pieces fly, the squad sees it; lookedThrough: the one looked through bursts too)
 	/// Setting "Obliteration": a body lying on the floor (a corpse, or one out cold) bursts the same way (see obliterateBody).
@@ -1554,6 +1563,10 @@ private:
 	bool _flashlight = false;       // flashlight on (its key; the shoulder one only in dark battles)
 	bool _dynamicFlashlight = false; // it's the dynamic flashlight (the one the game uses; off: a wide beam from the shoulder): from under the eye, a tight spot on the crosshair
 	float _flashlightPos[3] = {};   // where it is this frame
+	float _flashlightAim[3] = {};   // ... and the way it shines (a unit vector in the voxel grid): the camera's forward, or aimed (see aimFlashlight)
+	bool _flashlightAimed = false;  // held elsewhere than at the camera: from _flashlightFrom to _flashlightTo (see aimFlashlight)
+	bool _flashlightStanding = false; // ... a light standing at _flashlightTo, all round (as the far light, see _aimLight)
+	float _flashlightFrom[3] = {}, _flashlightTo[3] = {};
 	int _aimLight = 0;              // setting "Flashlight": Far light, with the flashlight on: 1 its light stands at _flashlightPos, where the crosshair's line meets the world; 2 the line meets nothing (no light); 0 the beam
 	float _muzzleFlashPos[3] = {};  // where the last shot flashed, lighting its surroundings for a moment
 	Uint32 _muzzleFlashTick = 0;    // when it flashed
@@ -1883,7 +1896,8 @@ private:
 	/// Records a sprite standing in the world (see drawSprite).
 	void gpuRecordSprite(const SpriteDraw &draw);
 	/// Records a shade on the ground (see drawGroundShade).
-	void gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, const double *away, double length, Uint8 paint = 0);
+	void gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, const double *away, double length, Uint8 paint = 0,
+		double widening = 0.0);
 	/// Records a bullet hole or a scorch mark (see drawDecals).
 	void gpuRecordDecal(double screenX, double screenY, double depth, double markRight, double markUp, double radius, double pixelSpan,
 		double drawnRadius, int reach, int coreShades, int edgeShades, Uint8 stain = 0);
@@ -1947,6 +1961,7 @@ private:
 		bool voxelOutline = false;                                        // ... whether the cubes are cut to their outlines (else the boxes round them)
 		double centre[3]; double radius; int steps; float density;        // GroundShade (see drawGroundShade)
 		double away[2]; double length;                                    // ... stretched away from a light that long (0: a disc)
+		double widening = 0.0;                                            // ... how many times its start's width it is at its end (0: a flare's, FlareShadowWidening)
 		float from[3], to[3]; Uint8 color; int thickness; float opacity; bool glows; // Line (see drawLine3D)
 		int lineIsoLevel = -1;                                            // ... 3DIso: the level of the unit it outlines (see drawLine3D); -1 none
 	};
@@ -2045,6 +2060,8 @@ private:
 	void recordUnitShadow(const double feet[3], double radius);
 	/// A unit's soft shadow from the flare lighting it most, stretched away from it (recorded like recordUnitShadow).
 	void recordFlareShadow(const BattleUnit *unit, const double feet[3], double radius);
+	/// A unit's shadow from the sun, by day, out of doors (see there).
+	void recordSunShadow(const BattleUnit *unit, const double feet[3], double radius);
 	/// Records the outline of the voxels the game counts as a unit when it's hit (setting "Hitboxes"), to be drawn with the units.
 	void recordHitbox(const BattleUnit *unit, const double feet[3], float opacity);
 	/// With "Realistic hitboxes" the hitbox is the unit's picture (setting "Hitboxes"): once the units
@@ -2087,7 +2104,7 @@ private:
 	void outlineBands();
 	/// Darkens the ground in a soft disc (all of it, or only the screen rows from bandTop up to bandBottom), or paints it a colour.
 	void drawGroundShade(const double centre[3], double radius, int steps, float density, int bandTop = 0, int bandBottom = 1 << 30,
-		const double *away = nullptr, double length = 0.0, Uint8 paint = 0);
+		const double *away = nullptr, double length = 0.0, Uint8 paint = 0, double widening = 0.0);
 	/// Draws the top item lying on each discovered tile.
 	void drawFloorItems();
 	/// The discreet map edge (setting): small red dots on the floor along the edge.
@@ -2539,7 +2556,7 @@ private:
 	void spatterLens(const float middle[3], Uint8 splashColor, float share);
 	/// A blood's colour for its clouds and the lens: its middle colour, brighter.
 	Uint8 splashColorOf(const std::vector<Uint8> &blood) const;
-	std::unordered_map<const BattleUnit*, int> _pelletHits; // (the hits each unit took this frame: a shotgun's pellets, see noteHit)
+	std::unordered_map<const BattleUnit*, int> _pelletHits; // (the units hit this frame, and how many hits wounded each: a shotgun's pellets, see noteHit)
 	bool _burstLookedThrough = false; // the burst being made is of the one looked through (see obliterateUnit): no blood on the lens
 	Uint32 _bloodStart = 0;          // when it splattered
 	float _bloodAmount = 0.0f;       // how much (it fades)

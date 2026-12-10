@@ -2411,7 +2411,7 @@ void FirstPersonMode::fallDamage(BattleUnit *unit, int levels)
 	const int healthBefore = unit->getHealth(), stunBefore = unit->getStunlevel(), shieldBefore = FirstPerson::shieldPoints(_state, unit);
 	FirstPerson::noteHealthDamage(0);
 	unit->damage(Position(0, 0, 0), power, &fall, _save, BattleActionAttack{}, SIDE_UNDER, RNG::generate(0, 1) ? BODYPART_LEFTLEG : BODYPART_RIGHTLEG);
-	unitDamaged(_state, unit, healthBefore - unit->getHealth(), 0, unit->getStunlevel() - stunBefore, shieldBefore - FirstPerson::shieldPoints(_state, unit), FirstPerson::lastHealthDamage());
+	unitDamaged(_state, unit, healthBefore - unit->getHealth(), 0, unit->getStunlevel() - stunBefore, shieldBefore - FirstPerson::shieldPoints(_state, unit), FirstPerson::lastHealthDamage(), &fall);
 	_state->updateSoldierInfo(false); // (the map's panel too: a fall seen on the map or in 3DIso showed the health from before it)
 	if (kills && unit->getHealth() <= 0 && unit->getOverKillDamage() > 0)
 	{

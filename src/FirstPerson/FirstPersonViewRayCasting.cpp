@@ -952,8 +952,8 @@ float FirstPersonView::pointLight(const float point[3], const float normal[3], b
 		{
 			// How close the point is to the beam's axis (the cosine of the angle off it): the spot
 			// from 0.974 (13 degrees) to full at 0.990 (8 degrees), the halo from 0.914 (24 degrees).
-			const float cosine = (fromLight[0] * (float)_forwardInVoxels[0] + fromLight[1] * (float)_forwardInVoxels[1]
-				+ fromLight[2] * (float)_forwardInVoxels[2]) / distance;
+			const float cosine = (fromLight[0] * _flashlightAim[0] + fromLight[1] * _flashlightAim[1]
+				+ fromLight[2] * _flashlightAim[2]) / distance;
 			if (cosine > 0.914f)
 			{
 				const float beam = smoothstep(0.974f, 0.990f, cosine) + 0.18f * smoothstep(0.914f, 0.974f, cosine);
@@ -978,8 +978,8 @@ float FirstPersonView::pointLight(const float point[3], const float normal[3], b
 		{
 			// How close the point is to the cone's axis: inside the cone when the angle's cosine
 			// is over 0.8 (about 37 degrees off the axis), full strength from 0.96 (16 degrees).
-			const float cosine = (fromLight[0] * (float)_forwardInVoxels[0] + fromLight[1] * (float)_forwardInVoxels[1]
-				+ fromLight[2] * (float)_forwardInVoxels[2]) / distance;
+			const float cosine = (fromLight[0] * _flashlightAim[0] + fromLight[1] * _flashlightAim[1]
+				+ fromLight[2] * _flashlightAim[2]) / distance;
 			if (cosine > 0.8f)
 			{
 				const float cone = smoothstep(0.8f, 0.96f, cosine);

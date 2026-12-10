@@ -2751,7 +2751,6 @@ bool FirstPersonGpu::State::buildEffects()
 	auto number = [&](const char *name, double value) { constants += std::string("const float ") + name + " = " + glslFloat(value) + ";\n"; };
 	auto whole = [&](const char *name, int value) { constants += std::string("const int ") + name + " = " + std::to_string(value) + ";\n"; };
 	number("ZScale", ZScale);
-	number("FlareShadowWidening", FlareShadowWidening);
 	number("GroundShadeDepth", GroundShadeDepth);
 	number("GroundShadeHeight", GroundShadeHeight);
 	number("GroundShadeInFront", GroundShadeInFront);

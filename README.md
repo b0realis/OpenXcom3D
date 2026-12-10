@@ -48,6 +48,7 @@ A bugfix release: players' reports worked through in four test builds (their not
 - **Fixed:** black faces and water on the Steam Deck's preview driver; a crash in the settings search; UFO undersides, door ends and hull edges, and our crafts' unseen sides; storeys on pillars and white siding in shade; smoke, fire and rain through floors and hulls; blood in the colours of blood; voxel units' legs, backs and tails; big units through ceilings; lost sounds in heavy bursts; 3DIso's cursor, accuracy, night vision and drag scroll, and it jumps straight to a shot that leaves the picture, animates terrain at the map's pace and resets its zoom with the view; U opens the UFOpedia in first person, as on the map; upgrading keeps your saves, settings, game data and mod files; lots of work on robustness.
 - **Faster:** 3DIso at twice the battlescape's size by default, sharp and about half again as fast as at the display's size; first person can be drawn at 2x, 3x or 4x the battlescape too.
 - **New:** a search on the 3D VIEW tab; *Blast radius*; *Flash what's in the way*; falls that hurt in every view; blood by race, in water and on the lens; the UFOs' navigation screens behind glass; installing by the XDG base directories, or portable.
+- **Hot-fixed 2026-12-10:** only hits that wound draw blood (a stun, drowning, heat or cold no longer do); units cast soft shadows in the sun; a *3DIso flashlight* following the cursor, the soldier's Half-Life beam or a light of its own (F).
 
 ## New in 1.17
 
