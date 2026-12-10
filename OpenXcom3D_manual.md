@@ -1253,6 +1253,11 @@ What `FirstPersonView` draws:
 
 ## 11. Version history
 
+### After 1.18 (on main, not released yet)
+
+- **the settings search finds first person's 2x to 4x** (a player, GitHub issue #302: "First person scale not showing in options?"): the row is *3D resolution* under Screen on the 3D VIEW tab's Advanced page (HUD, Battle, 2x, 3x, 4x, Display; new in 1.18, not in its test builds), but neither its name nor its description said first person or scale. Its description now starts "First person scale", so typing *first person*, *scale* or *2x* finds it. The guide's 3DIso steps also give 2x as *3DIso resolution*'s default (it said Battlescape).
+- **3DIso's fire and effects in the night vision's colours** (a player, GitHub issue #304: "Firebug was only SOME fires having nv filter (only in default iso orient)"): on the map's own side, 3DIso tints the world into the goggles' colours, then draws its fire, shots, smoke, sparks, light, blood marks and flares after that tint, so they kept their own colours. Turned, the 3D view's screen wash put them in the goggles' colours. Each of those passes now moves what it drew into the goggles' colour group, keeping each pixel's shade, as the wash does (a mark's colours are kept, and a unit's with *Futuristic night vision*). On the player's save the fire's pixels outside the goggles' sixteen colours went from about 7,800 to none, on the CPU and the card alike; the turned view and the picture without night vision are unchanged.
+
 ### 1.18 (2026-12-10)
 
 Hot-fixed 2026-12-10 (the first three entries, folded into the release; the owner: "Go baby", then "hotpatch 1.18 release"):

@@ -615,6 +615,8 @@ public:
 	void keepPicture();
 	/// 3DIso: the 3D view's shots, smoke, fire and effects over the map's overlays (see IsoExtra), depth-tested.
 	void drawIsoEffects();
+	/// 3DIso under the map's night vision: what `draw` puts on the picture, in the goggles' colours (see there).
+	void drawInIsoGoggles(const std::function<void()> &draw);
 	/// Ends a flight: back to 3DIso or to nothing.
 	void endFlight() { _flight = false; }
 	bool inFlight() const { return _flight; }
@@ -1116,6 +1118,7 @@ private:
 	std::vector<Uint8> _unitVeil;                       // per pixel, how much more see-through smoke may veil the unit seen there (in SeeThroughLevels; 255: no unit)
 	std::vector<Uint8> _smokeVeil;                      // per pixel, how much see-through smoke veils what's seen there this frame (in SeeThroughLevels; up to its cap)
 	std::vector<Uint8> _ownColours;                     // per pixel, 1: a unit's, a body's or an item's picture shows there (futuristic night vision leaves its colours, see washBands); 2: a mark's (a hitbox's outline: every night vision leaves its colours)
+	std::vector<Uint8> _isoGogglesBefore;               // 3DIso under night vision: the picture before an effects pass, to find what it drew (see drawInIsoGoggles)
 
 	/// Works out the camera's axes from its yaw and pitch.
 	void updateBasis();

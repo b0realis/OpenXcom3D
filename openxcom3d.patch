@@ -129,7 +129,7 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..eb701575f
+index 000000000..c3a0db6e6
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
 @@ -0,0 +1,881 @@
@@ -375,7 +375,7 @@ index 000000000..eb701575f
 +  STR_FPS_VR_CARD_EYES: "VR eyes kept on the card"
 +  STR_FPS_VR_CARD_EYES_DESC: "VR with Renderer GPU. YES: each eye's picture goes to the headset straight from the graphics chip. NO: it is read back first."
 +  STR_FPS_VIEW_RESOLUTION: "3D resolution"
-+  STR_FPS_VIEW_RESOLUTION_DESC: "The 3D world as fine as its HUD, the battlescape, 2 to 4 times it or the display. The game's Display Filter does not reach it past Battle."
++  STR_FPS_VIEW_RESOLUTION_DESC: "First person scale: as fine as its HUD, the battlescape, 2x to 4x it or the display. The Display Filter does not reach it past Battle."
 +  STR_FPS_VIEW_RESOLUTION_HUD: "HUD"
 +  STR_FPS_VIEW_RESOLUTION_BATTLESCAPE: "Battle"
 +  STR_FPS_VIEW_RESOLUTION_DISPLAY: "Display"
@@ -1016,7 +1016,7 @@ index 000000000..eb701575f
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..210169beb
+index 000000000..00de0b6c7
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
 @@ -0,0 +1,893 @@
@@ -1262,7 +1262,7 @@ index 000000000..210169beb
 +  STR_FPS_VR_CARD_EYES: "VR eyes kept on the card"
 +  STR_FPS_VR_CARD_EYES_DESC: "VR with Renderer GPU. YES: each eye's picture goes to the headset straight from the graphics chip. NO: it is read back first."
 +  STR_FPS_VIEW_RESOLUTION: "3D resolution"
-+  STR_FPS_VIEW_RESOLUTION_DESC: "The 3D world as fine as its HUD, the battlescape, 2 to 4 times it or the display. The game's Display Filter does not reach it past Battle."
++  STR_FPS_VIEW_RESOLUTION_DESC: "First person scale: as fine as its HUD, the battlescape, 2x to 4x it or the display. The Display Filter does not reach it past Battle."
 +  STR_FPS_VIEW_RESOLUTION_HUD: "HUD"
 +  STR_FPS_VIEW_RESOLUTION_BATTLESCAPE: "Battle"
 +  STR_FPS_VIEW_RESOLUTION_DISPLAY: "Display"
@@ -77504,10 +77504,10 @@ index 000000000..11b71b68c
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..571166d9e
+index 000000000..d099b2688
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2347 @@
+@@ -0,0 +1,2389 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -78895,19 +78895,61 @@ index 000000000..571166d9e
 +{
 +	// In the 3D view's own order (see drawPass), over the map's overlays: what's in front of the world hides them, as the
 +	// map draws its own smoke and shots over its cursor and items.
-+	if (_isoExtras & IsoExtraSmoke) drawFire();
-+	if (_isoExtras & IsoExtraShots)
++	drawInIsoGoggles([this] {
++		if (_isoExtras & IsoExtraSmoke) drawFire();
++		if (_isoExtras & IsoExtraShots)
++		{
++			drawProjectilesAndExplosions();
++			drawBeams();
++			drawPellets();
++		}
++		if (_isoExtras & IsoExtraSmoke) drawSeeThroughSmoke();
++		if (_isoExtras & IsoExtraEffects)
++		{
++			drawParticles();
++			drawLightHalos();
++		}
++	});
++}
++
++/**
++ * 3DIso under the map's night vision: what `draw` puts on the picture is moved into the goggles' colour group, each pixel
++ * keeping its shade, as the 3D view's screen wash moves everything (see washBands), which 3DIso on the map's own side
++ * doesn't get: its fire, shots and sparks kept their own colours in the goggles while the world round them and the map's
++ * own art had theirs, and turned (the 3D view's way, washed) they had them too (a player, GitHub issue #304). What it
++ * leaves alone is left as the wash leaves it (a mark's colours, a unit's with futuristic night vision) and as the world's
++ * tint does (the map's black). Without night vision it only draws.
++ * @param draw The drawing, on the view's picture.
++ */
++void FirstPersonView::drawInIsoGoggles(const std::function<void()> &draw)
++{
++	const int nightVision = _iso && _map ? _map->getNightVisionColor() : 0;
++	if (!nightVision)
 +	{
-+		drawProjectilesAndExplosions();
-+		drawBeams();
-+		drawPellets();
++		draw();
++		return;
 +	}
-+	if (_isoExtras & IsoExtraSmoke) drawSeeThroughSmoke();
-+	if (_isoExtras & IsoExtraEffects)
-+	{
-+		drawParticles();
-+		drawLightHalos();
-+	}
++	const size_t width = getWidth();
++	_isoGogglesBefore.resize(width * getHeight());
++	forEachBand(getHeight(), [&](int first, int end) {
++		for (int y = first; y < end; ++y) std::copy(getRaw(0, y), getRaw(0, y) + width, &_isoGogglesBefore[y * width]);
++	});
++	draw();
++	const Uint8 nightGroup = (Uint8)((nightVision - 1) << 4);
++	const bool ownColours = Options::fpsNightVisionUnits;
++	forEachBand(getHeight(), [&](int first, int end) {
++		for (int y = first; y < end; ++y)
++		{
++			Uint8 *row = getRaw(0, y);
++			const Uint8 *before = &_isoGogglesBefore[y * width];
++			for (size_t x = 0; x < width; ++x)
++			{
++				const size_t i = y * width + x;
++				const Uint8 own = i < _ownColours.size() ? _ownColours[i] : 0;
++				if (row[x] != before[x] && row[x] && row[x] != 15 && !(own == 2 || (ownColours && own))) row[x] = nightGroup | (row[x] & 15);
++			}
++		}
++	});
 +}
 +
 +/**
@@ -79071,10 +79113,10 @@ index 000000000..571166d9e
 +		// explosions, the cursor) is the map's own sprites in its overlay (see Map::setOverlayTarget). What only
 +		// the 3D view has is an extra (see IsoExtra): the marks on walls and floors here, on the world, under the
 +		// map's overlays; its shots, smoke and effects over them (see drawIsoEffects).
-+		if (_isoExtras & IsoExtraEffects) drawDecals();
++		if (_isoExtras & IsoExtraEffects) drawInIsoGoggles([this] { drawDecals(); }); // (blood and scorch in the goggles' colours too, as the world)
 +		if ((_isoExtras & IsoExtraLayer) || _isoMapSpritesNow) drawFloorItems(); // (extra "layer", or the art smooth: the items in 3D, not the map's)
 +		drawUnits();
-+		if (!_flares.empty()) drawFlares(); // (3DIso's tactical flares)
++		if (!_flares.empty()) drawInIsoGoggles([this] { drawFlares(); }); // (3DIso's tactical flares)
 +		return;
 +	}
 +	{ PassTimer pass(passTimes, 2); drawDecals(); }
@@ -79857,10 +79899,10 @@ index 000000000..571166d9e
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..0f8fa12ff
+index 000000000..cfbe479dd
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2668 @@
+@@ -0,0 +1,2671 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -80478,6 +80520,8 @@ index 000000000..0f8fa12ff
 +	void keepPicture();
 +	/// 3DIso: the 3D view's shots, smoke, fire and effects over the map's overlays (see IsoExtra), depth-tested.
 +	void drawIsoEffects();
++	/// 3DIso under the map's night vision: what `draw` puts on the picture, in the goggles' colours (see there).
++	void drawInIsoGoggles(const std::function<void()> &draw);
 +	/// Ends a flight: back to 3DIso or to nothing.
 +	void endFlight() { _flight = false; }
 +	bool inFlight() const { return _flight; }
@@ -80979,6 +81023,7 @@ index 000000000..0f8fa12ff
 +	std::vector<Uint8> _unitVeil;                       // per pixel, how much more see-through smoke may veil the unit seen there (in SeeThroughLevels; 255: no unit)
 +	std::vector<Uint8> _smokeVeil;                      // per pixel, how much see-through smoke veils what's seen there this frame (in SeeThroughLevels; up to its cap)
 +	std::vector<Uint8> _ownColours;                     // per pixel, 1: a unit's, a body's or an item's picture shows there (futuristic night vision leaves its colours, see washBands); 2: a mark's (a hitbox's outline: every night vision leaves its colours)
++	std::vector<Uint8> _isoGogglesBefore;               // 3DIso under night vision: the picture before an effects pass, to find what it drew (see drawInIsoGoggles)
 +
 +	/// Works out the camera's axes from its yaw and pitch.
 +	void updateBasis();

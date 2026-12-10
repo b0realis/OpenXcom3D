@@ -1385,19 +1385,61 @@ void FirstPersonView::drawIsoEffects()
 {
 	// In the 3D view's own order (see drawPass), over the map's overlays: what's in front of the world hides them, as the
 	// map draws its own smoke and shots over its cursor and items.
-	if (_isoExtras & IsoExtraSmoke) drawFire();
-	if (_isoExtras & IsoExtraShots)
+	drawInIsoGoggles([this] {
+		if (_isoExtras & IsoExtraSmoke) drawFire();
+		if (_isoExtras & IsoExtraShots)
+		{
+			drawProjectilesAndExplosions();
+			drawBeams();
+			drawPellets();
+		}
+		if (_isoExtras & IsoExtraSmoke) drawSeeThroughSmoke();
+		if (_isoExtras & IsoExtraEffects)
+		{
+			drawParticles();
+			drawLightHalos();
+		}
+	});
+}
+
+/**
+ * 3DIso under the map's night vision: what `draw` puts on the picture is moved into the goggles' colour group, each pixel
+ * keeping its shade, as the 3D view's screen wash moves everything (see washBands), which 3DIso on the map's own side
+ * doesn't get: its fire, shots and sparks kept their own colours in the goggles while the world round them and the map's
+ * own art had theirs, and turned (the 3D view's way, washed) they had them too (a player, GitHub issue #304). What it
+ * leaves alone is left as the wash leaves it (a mark's colours, a unit's with futuristic night vision) and as the world's
+ * tint does (the map's black). Without night vision it only draws.
+ * @param draw The drawing, on the view's picture.
+ */
+void FirstPersonView::drawInIsoGoggles(const std::function<void()> &draw)
+{
+	const int nightVision = _iso && _map ? _map->getNightVisionColor() : 0;
+	if (!nightVision)
 	{
-		drawProjectilesAndExplosions();
-		drawBeams();
-		drawPellets();
+		draw();
+		return;
 	}
-	if (_isoExtras & IsoExtraSmoke) drawSeeThroughSmoke();
-	if (_isoExtras & IsoExtraEffects)
-	{
-		drawParticles();
-		drawLightHalos();
-	}
+	const size_t width = getWidth();
+	_isoGogglesBefore.resize(width * getHeight());
+	forEachBand(getHeight(), [&](int first, int end) {
+		for (int y = first; y < end; ++y) std::copy(getRaw(0, y), getRaw(0, y) + width, &_isoGogglesBefore[y * width]);
+	});
+	draw();
+	const Uint8 nightGroup = (Uint8)((nightVision - 1) << 4);
+	const bool ownColours = Options::fpsNightVisionUnits;
+	forEachBand(getHeight(), [&](int first, int end) {
+		for (int y = first; y < end; ++y)
+		{
+			Uint8 *row = getRaw(0, y);
+			const Uint8 *before = &_isoGogglesBefore[y * width];
+			for (size_t x = 0; x < width; ++x)
+			{
+				const size_t i = y * width + x;
+				const Uint8 own = i < _ownColours.size() ? _ownColours[i] : 0;
+				if (row[x] != before[x] && row[x] && row[x] != 15 && !(own == 2 || (ownColours && own))) row[x] = nightGroup | (row[x] & 15);
+			}
+		}
+	});
 }
 
 /**
@@ -1561,10 +1603,10 @@ void FirstPersonView::drawPass()
 		// explosions, the cursor) is the map's own sprites in its overlay (see Map::setOverlayTarget). What only
 		// the 3D view has is an extra (see IsoExtra): the marks on walls and floors here, on the world, under the
 		// map's overlays; its shots, smoke and effects over them (see drawIsoEffects).
-		if (_isoExtras & IsoExtraEffects) drawDecals();
+		if (_isoExtras & IsoExtraEffects) drawInIsoGoggles([this] { drawDecals(); }); // (blood and scorch in the goggles' colours too, as the world)
 		if ((_isoExtras & IsoExtraLayer) || _isoMapSpritesNow) drawFloorItems(); // (extra "layer", or the art smooth: the items in 3D, not the map's)
 		drawUnits();
-		if (!_flares.empty()) drawFlares(); // (3DIso's tactical flares)
+		if (!_flares.empty()) drawInIsoGoggles([this] { drawFlares(); }); // (3DIso's tactical flares)
 		return;
 	}
 	{ PassTimer pass(passTimes, 2); drawDecals(); }
