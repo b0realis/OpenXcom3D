@@ -154,8 +154,13 @@ void closeControllers();
 
 // ---- A 3D view at the display's own size (FirstPersonPresent.cpp; hooks in Screen::flip and Zoom::flipWithZoom) ----
 
-/// Setting "3D resolution": the 3D view the size of its HUD's canvas (magnified with it), of the battlescape, or of the display.
-enum ViewResolution { ViewResolutionHud, ViewResolutionBattlescape, ViewResolutionDisplay };
+/// Setting "3D resolution": the 3D view the size of its HUD's canvas (magnified with it), of the battlescape, or of the display;
+/// or 2, 3 or 4 times the battlescape's size (the values after, since 1.18: see viewResolutionTimes).
+enum ViewResolution { ViewResolutionHud, ViewResolutionBattlescape, ViewResolutionDisplay, ViewResolution2x, ViewResolution3x, ViewResolution4x };
+/// Setting "3D resolution" 2x to 4x: how many times the battlescape's size the 3D view is; 0 for the others.
+int viewResolutionTimes();
+/// Whether setting "3D resolution" lays the 3D view into the display past the game's screen: Display, or 2x to 4x.
+bool viewResolutionOnDisplay();
 /// Whether a view the display's own size can be shown.
 bool canPresentAtDisplaySize();
 /// Whether the game's OpenGL output draws the screen through a shader that bends it (a CRT's curved glass; see FirstPersonPresent.cpp).

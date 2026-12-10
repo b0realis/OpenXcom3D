@@ -148,7 +148,17 @@ static bool isoFullColour = false; // (3DIso research: see setIsoFullColour)
 
 bool wantsFullColorDisplay()
 {
-	return (Options::fpsTrueColor && Options::fpsRenderer == 1 && Options::fpsViewResolution == ViewResolutionDisplay) || isoFullColour;
+	return (Options::fpsTrueColor && Options::fpsRenderer == 1 && viewResolutionOnDisplay()) || isoFullColour;
+}
+
+int viewResolutionTimes()
+{
+	return Options::fpsViewResolution >= ViewResolution2x && Options::fpsViewResolution <= ViewResolution4x ? Options::fpsViewResolution - ViewResolution2x + 2 : 0;
+}
+
+bool viewResolutionOnDisplay()
+{
+	return Options::fpsViewResolution == ViewResolutionDisplay || viewResolutionTimes() > 0;
 }
 
 void setIsoFullColour(bool wanted)

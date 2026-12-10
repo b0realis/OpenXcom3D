@@ -69,6 +69,7 @@
 #include "../Engine/Palette.h"
 #include "../Engine/Surface.h"
 #include "../Engine/SurfaceSet.h"
+#include "../Battlescape/BattlescapeState.h" // (DEFAULT_ANIM_SPEED: 3DIso steps animated terrain at the map's pace)
 #include "../Battlescape/Map.h"
 #include "../Battlescape/Pathfinding.h"
 #include "../Battlescape/TileEngine.h"
@@ -6634,10 +6635,15 @@ void FirstPersonView::snapshotTiles()
 
 	// Animated tiles run on the view's own calm clock rather than the game's 100 ms tick (see
 	// CalmFrameTime): the frame they show now, and how far (eased in and out) they have
-	// dissolved into the next one.
+	// dissolved into the next one. 3DIso's at the game's own tick, as the map it stands for
+	// steps them: on the calm clock its fuel pods, lift bars and entertainment panels ran at a
+	// third of the map's pace (a player, GitHub issue #301: "all seem to run at half speed in 3d
+	// iso"; the owner: "fix this!"). The calm clock is for the 3D view, where one lit panel up
+	// close fills the view.
 	const Uint32 now = SDL_GetTicks();
-	_calmFrame = (int)((now / CalmFrameTime) % 8);
-	_animationBlend = smoothstep(0.0f, 1.0f, (now % CalmFrameTime) / (float)CalmFrameTime);
+	const Uint32 frameTime = _iso || _isoTurned ? (Uint32)BattlescapeState::DEFAULT_ANIM_SPEED : CalmFrameTime;
+	_calmFrame = (int)((now / frameTime) % 8);
+	_animationBlend = smoothstep(0.0f, 1.0f, (now % frameTime) / (float)frameTime);
 	// UFO parts show their steady models when the UFO lights option is on (see findUfos).
 	_ufoLightsOn = Options::fpsUfoLights && !_ufos.empty();
 

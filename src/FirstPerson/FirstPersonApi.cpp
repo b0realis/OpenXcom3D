@@ -475,6 +475,7 @@ void resized(FirstPersonMode *mode, int widthChange, int heightChange)
  */
 void settleOptions()
 {
+	const int keyDefaultsLoaded = Options::fpsKeyDefaults; // (how far the profile had come: see the 3DIso resolution below)
 	Options::fpsSmoke = smokeMode();
 	Options::fpsAkimbo = akimboChoice();
 	if (Options::fpsAkimbo == 0)
@@ -553,6 +554,15 @@ void settleOptions()
 	{
 		if (Options::keyFpsZoom != SDLK_UNKNOWN && Options::keyFpsZoom == Options::keyGeoUfopedia) Options::keyFpsZoom = SDLK_UNKNOWN;
 		Options::fpsKeyDefaults = 5;
+	}
+	// 3DIso at 2x the Battlescape's size by default (the owner, GitHub issue #288: "lets have 3DIso default resolution at
+	// 2x"; for 1.18, "Move to 2x once"): a profile from 1.17 or before, which had no 2x, still on the Battlescape's size
+	// (1.17's default) is given 2x, once; the display's size stays. Such a profile had at most the third of these steps
+	// (1.18-experimental-2 brought the fourth, experimental-4 the 2x); a later one on the Battlescape's size chose it.
+	if (Options::fpsKeyDefaults < 6)
+	{
+		if (keyDefaultsLoaded < 4 && Options::fpsIsoResolution == 0) Options::fpsIsoResolution = 2;
+		Options::fpsKeyDefaults = 6;
 	}
 	// (both on one key, by the player's hand: it is the switch's, in the 3D view too)
 	if (Options::keyBattleFirstPerson2 != SDLK_UNKNOWN && Options::keyBattleFirstPerson2 == Options::keyFpsModeAuto)

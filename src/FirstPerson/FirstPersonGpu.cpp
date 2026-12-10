@@ -1076,7 +1076,7 @@ struct FirstPersonGpu::State
 	// into them in bands of rows with a fence after each, see packPending; checked once, and given up after a failure.)
 	struct PackedRead
 	{
-		static const int MaxBands = 8;
+		static constexpr int MaxBands = 8; // (constexpr: std::min takes it by reference, and a plain const member had no definition for an unoptimised build to link)
 		Gl::UInt buffers[5] = {}; Gl::SizeiPtr sizes[5] = {}; bool on = false, off = false;
 		int kept = -1; const Uint8 *mapped[5] = {}; void *fences[MaxBands] = {}; int bands = 0, bandRows = 0;
 	} packed;

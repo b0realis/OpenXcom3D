@@ -1,4 +1,4 @@
-OpenXcom3D 1.18-experimental-4: every change it makes to OpenXcom Extended (OXCE), with its add-on and its mod.
+OpenXcom3D 1.18: every change it makes to OpenXcom Extended (OXCE), with its add-on and its mod.
 It applies to OXCE (https://github.com/MeridianOXC/OpenXcom.git, branch oxce-plus) at exactly this commit:
     f0134ef8065799c7723953d64b565f7832bfd782
 In a clean checkout of it: git apply openxcom3d.patch
@@ -129,10 +129,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..6c10d83ac
+index 000000000..325a9aa65
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,875 @@
+@@ -0,0 +1,876 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -375,10 +375,11 @@ index 000000000..6c10d83ac
 +  STR_FPS_VR_CARD_EYES: "VR eyes kept on the card"
 +  STR_FPS_VR_CARD_EYES_DESC: "VR with Renderer GPU. YES: each eye's picture goes to the headset straight from the graphics chip. NO: it is read back first."
 +  STR_FPS_VIEW_RESOLUTION: "3D resolution"
-+  STR_FPS_VIEW_RESOLUTION_DESC: "The 3D world as fine as its HUD, the battlescape or the display itself. The game's Display Filter does not reach it at Display."
++  STR_FPS_VIEW_RESOLUTION_DESC: "The 3D world as fine as its HUD, the battlescape, 2 to 4 times it or the display. The game's Display Filter does not reach it past Battle."
 +  STR_FPS_VIEW_RESOLUTION_HUD: "HUD"
 +  STR_FPS_VIEW_RESOLUTION_BATTLESCAPE: "Battle"
 +  STR_FPS_VIEW_RESOLUTION_DISPLAY: "Display"
++  STR_FPS_VIEW_RESOLUTION_TIMES: "{0}x"
 +  STR_FPS_PIXEL_SIZE: "Pixel size"
 +  STR_FPS_PIXEL_SIZE_DESC: "Auto: 2 for views over 640x400. 1: full detail. 2, 3: faster."
 +  STR_FPS_SOLDIER_PREVIEW: "Soldier camera preview"
@@ -1010,10 +1011,10 @@ index 000000000..6c10d83ac
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..0c1afb631
+index 000000000..0e558bbec
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,887 @@
+@@ -0,0 +1,888 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1256,10 +1257,11 @@ index 000000000..0c1afb631
 +  STR_FPS_VR_CARD_EYES: "VR eyes kept on the card"
 +  STR_FPS_VR_CARD_EYES_DESC: "VR with Renderer GPU. YES: each eye's picture goes to the headset straight from the graphics chip. NO: it is read back first."
 +  STR_FPS_VIEW_RESOLUTION: "3D resolution"
-+  STR_FPS_VIEW_RESOLUTION_DESC: "The 3D world as fine as its HUD, the battlescape or the display itself. The game's Display Filter does not reach it at Display."
++  STR_FPS_VIEW_RESOLUTION_DESC: "The 3D world as fine as its HUD, the battlescape, 2 to 4 times it or the display. The game's Display Filter does not reach it past Battle."
 +  STR_FPS_VIEW_RESOLUTION_HUD: "HUD"
 +  STR_FPS_VIEW_RESOLUTION_BATTLESCAPE: "Battle"
 +  STR_FPS_VIEW_RESOLUTION_DISPLAY: "Display"
++  STR_FPS_VIEW_RESOLUTION_TIMES: "{0}x"
 +  STR_FPS_PIXEL_SIZE: "Pixel size"
 +  STR_FPS_PIXEL_SIZE_DESC: "Auto: 2 for views over 640x400. 1: full detail. 2, 3: faster."
 +  STR_FPS_SOLDIER_PREVIEW: "Soldier camera preview"
@@ -2714,7 +2716,7 @@ index 000000000..0b5b5e910
 +        color: 144
 diff --git a/mod/OpenXcom3D/metadata.yml b/mod/OpenXcom3D/metadata.yml
 new file mode 100644
-index 000000000..18d8ccd84
+index 000000000..cdf29afbb
 --- /dev/null
 +++ b/mod/OpenXcom3D/metadata.yml
 @@ -0,0 +1,11 @@
@@ -2722,7 +2724,7 @@ index 000000000..18d8ccd84
 +# metadata.yml for OpenXcom3D
 +
 +name: "OpenXcom3D - First-Person View"
-+version: 1.18-experimental-4
++version: 1.18
 +description: "Adds a first-person 3D view of the battlescape (F8): mouse look, real-time movement paid with time units (WASD), firing from the crosshair, a squad bar with soldier camera cards, lights, shadows, flashlight, particles, weather, tactical flares, combat music and its own 3D View options tab. Needs the OpenXcom3D build of OXCE; on a standard OXCE build this mod reports an unsupported engine and stays off."
 +author: OpenXcom3D project
 +
@@ -27198,10 +27200,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..654c36a61
+index 000000000..cba41b414
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3004 @@
+@@ -0,0 +1,3014 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -27679,6 +27681,7 @@ index 000000000..654c36a61
 + */
 +void settleOptions()
 +{
++	const int keyDefaultsLoaded = Options::fpsKeyDefaults; // (how far the profile had come: see the 3DIso resolution below)
 +	Options::fpsSmoke = smokeMode();
 +	Options::fpsAkimbo = akimboChoice();
 +	if (Options::fpsAkimbo == 0)
@@ -27757,6 +27760,15 @@ index 000000000..654c36a61
 +	{
 +		if (Options::keyFpsZoom != SDLK_UNKNOWN && Options::keyFpsZoom == Options::keyGeoUfopedia) Options::keyFpsZoom = SDLK_UNKNOWN;
 +		Options::fpsKeyDefaults = 5;
++	}
++	// 3DIso at 2x the Battlescape's size by default (the owner, GitHub issue #288: "lets have 3DIso default resolution at
++	// 2x"; for 1.18, "Move to 2x once"): a profile from 1.17 or before, which had no 2x, still on the Battlescape's size
++	// (1.17's default) is given 2x, once; the display's size stays. Such a profile had at most the third of these steps
++	// (1.18-experimental-2 brought the fourth, experimental-4 the 2x); a later one on the Battlescape's size chose it.
++	if (Options::fpsKeyDefaults < 6)
++	{
++		if (keyDefaultsLoaded < 4 && Options::fpsIsoResolution == 0) Options::fpsIsoResolution = 2;
++		Options::fpsKeyDefaults = 6;
 +	}
 +	// (both on one key, by the player's hand: it is the switch's, in the 3D view too)
 +	if (Options::keyBattleFirstPerson2 != SDLK_UNKNOWN && Options::keyBattleFirstPerson2 == Options::keyFpsModeAuto)
@@ -30208,10 +30220,10 @@ index 000000000..654c36a61
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..b04b7e610
+index 000000000..cc836f811
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,695 @@
+@@ -0,0 +1,700 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -30368,8 +30380,13 @@ index 000000000..b04b7e610
 +
 +// ---- A 3D view at the display's own size (FirstPersonPresent.cpp; hooks in Screen::flip and Zoom::flipWithZoom) ----
 +
-+/// Setting "3D resolution": the 3D view the size of its HUD's canvas (magnified with it), of the battlescape, or of the display.
-+enum ViewResolution { ViewResolutionHud, ViewResolutionBattlescape, ViewResolutionDisplay };
++/// Setting "3D resolution": the 3D view the size of its HUD's canvas (magnified with it), of the battlescape, or of the display;
++/// or 2, 3 or 4 times the battlescape's size (the values after, since 1.18: see viewResolutionTimes).
++enum ViewResolution { ViewResolutionHud, ViewResolutionBattlescape, ViewResolutionDisplay, ViewResolution2x, ViewResolution3x, ViewResolution4x };
++/// Setting "3D resolution" 2x to 4x: how many times the battlescape's size the 3D view is; 0 for the others.
++int viewResolutionTimes();
++/// Whether setting "3D resolution" lays the 3D view into the display past the game's screen: Display, or 2x to 4x.
++bool viewResolutionOnDisplay();
 +/// Whether a view the display's own size can be shown.
 +bool canPresentAtDisplaySize();
 +/// Whether the game's OpenGL output draws the screen through a shader that bends it (a CRT's curved glass; see FirstPersonPresent.cpp).
@@ -32901,7 +32918,7 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..0aff1bead
+index 000000000..3c0f478e0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
 @@ -0,0 +1,5078 @@
@@ -33983,7 +34000,7 @@ index 000000000..0aff1bead
 +	// into them in bands of rows with a fence after each, see packPending; checked once, and given up after a failure.)
 +	struct PackedRead
 +	{
-+		static const int MaxBands = 8;
++		static constexpr int MaxBands = 8; // (constexpr: std::min takes it by reference, and a plain const member had no definition for an unoptimised build to link)
 +		Gl::UInt buffers[5] = {}; Gl::SizeiPtr sizes[5] = {}; bool on = false, off = false;
 +		int kept = -1; const Uint8 *mapped[5] = {}; void *fences[MaxBands] = {}; int bands = 0, bandRows = 0;
 +	} packed;
@@ -44826,10 +44843,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..e2414d829
+index 000000000..1d0ebc90f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5803 @@
+@@ -0,0 +1,5834 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -45988,20 +46005,38 @@ index 000000000..e2414d829
 +	width = Options::baseXResolution;
 +	height = Options::baseYResolution;
 +	// (not with the Live command feed: it draws all of the game's screen itself, the 3D view in its window, see blitFeed)
-+	if (!active || feedWanted() || Options::fpsViewResolution != FirstPerson::ViewResolutionDisplay || !FirstPerson::canPresentAtDisplaySize())
++	if (!active || feedWanted() || !FirstPerson::viewResolutionOnDisplay() || !FirstPerson::canPresentAtDisplaySize())
 +	{
 +		return false;
 +	}
 +	int x, y, pictureWidth, pictureHeight;
 +	_game->getScreen()->getPictureArea(x, y, pictureWidth, pictureHeight);
-+	// (A picture area the screen's own size needs no laying in, but for the full-colour picture, which the 8-bit screen can't hold.)
-+	const bool fullColor = Options::fpsTrueColor && Options::fpsRenderer == 1;
-+	if (pictureWidth <= 0 || pictureHeight <= 0 || (pictureWidth == width && pictureHeight == height && !fullColor))
++	if (pictureWidth <= 0 || pictureHeight <= 0)
 +	{
 +		return false;
 +	}
-+	width = pictureWidth;
-+	height = pictureHeight;
++	// Setting "3D resolution" 2x, 3x, 4x: that many times the battlescape's size across, of the picture's shape, no bigger than
++	// it: the view and its overlays are put together at that size and laid into the display, each of its pixels the nearest
++	// of theirs (see FirstPerson::presentAtFlip), as 3DIso's own 2x to 4x; at 2560x1440 2x draws a quarter of Display's
++	// pixels. The display's size where no step fits. (A player, GitHub issue #301: "Can 2, 3, 4x apply to first person camera
++	// too"; the owner: "2x, 3x, 4x, screen res should be available also for First person view!")
++	int targetWidth = pictureWidth, targetHeight = pictureHeight;
++	for (int times = FirstPerson::viewResolutionTimes(); times >= 2; --times)
++	{
++		const int timesWidth = width * times, timesHeight = (int)std::lround((double)pictureHeight * timesWidth / pictureWidth);
++		if (timesWidth > pictureWidth || timesHeight > pictureHeight) continue;
++		targetWidth = timesWidth;
++		targetHeight = timesHeight;
++		break;
++	}
++	// (A picture area the screen's own size needs no laying in, but for the full-colour picture, which the 8-bit screen can't hold.)
++	const bool fullColor = Options::fpsTrueColor && Options::fpsRenderer == 1;
++	if (targetWidth == width && targetHeight == height && !fullColor)
++	{
++		return false;
++	}
++	width = targetWidth;
++	height = targetHeight;
 +	return true;
 +}
 +
@@ -46128,7 +46163,9 @@ index 000000000..e2414d829
 + *  - Battlescape: the game's own screen's, the canvas's times the UI scale: only the overlays are magnified;
 + *  - Display: the display's own (its picture area, inside any black bands), whatever the
 + *    battlescape's size: the view is then shown past the game's screen (see blit and
-+ *    FirstPerson::presentView).
++ *    FirstPerson::presentView);
++ *  - 2x, 3x, 4x: that many times the battlescape's, shown past the game's screen as at Display,
++ *    magnified (see canvasTargetWhen).
 + */
 +void FirstPersonMode::wantedViewSize(int &width, int &height) const
 +{
@@ -46139,10 +46176,14 @@ index 000000000..e2414d829
 +	}
 +	width = canvasWidth();
 +	height = canvasHeight();
-+	if (Options::fpsViewResolution == FirstPerson::ViewResolutionDisplay && FirstPerson::canPresentAtDisplaySize())
++	if (FirstPerson::viewResolutionOnDisplay() && FirstPerson::canPresentAtDisplaySize())
 +	{
-+		int x, y;
-+		_game->getScreen()->getPictureArea(x, y, width, height);
++		// (the size the canvas is laid into the display at: the display's own, or 2x to 4x the battlescape's)
++		if (!canvasTargetWhen(true, width, height))
++		{
++			int x, y;
++			_game->getScreen()->getPictureArea(x, y, width, height);
++		}
 +	}
 +	else if (Options::fpsViewResolution != FirstPerson::ViewResolutionHud)
 +	{
@@ -46186,13 +46227,15 @@ index 000000000..e2414d829
 + */
 +bool FirstPersonMode::viewAtDisplaySize() const
 +{
-+	if (Options::fpsViewResolution != FirstPerson::ViewResolutionDisplay || !FirstPerson::canPresentAtDisplaySize())
++	if (!FirstPerson::viewResolutionOnDisplay() || !FirstPerson::canPresentAtDisplaySize())
 +	{
 +		return false;
 +	}
 +	int x, y, width, height;
 +	_game->getScreen()->getPictureArea(x, y, width, height);
-+	return _view->getWidth() == width && _view->getHeight() == height && (width != Options::baseXResolution || height != Options::baseYResolution);
++	// (the display's size, or 2x to 4x the battlescape's, magnified as it is laid in: see FirstPerson::presentAtFlip)
++	const int viewWidth = _view->getWidth(), viewHeight = _view->getHeight();
++	return viewWidth <= width && viewHeight <= height && (viewWidth != Options::baseXResolution || viewHeight != Options::baseYResolution);
 +}
 +
 +/**
@@ -49290,8 +49333,9 @@ index 000000000..e2414d829
 +		// (after the round itself with OXCE's "Smooth bullet camera"). The map cuts there and back; 3DIso glided both ways.
 +		// From a shot's first round to its last blast it stays on the map's offset from before the shot while every round's
 +		// way and every blast is on its picture (zoomed or turned, not the map's) and on a level it shows; one off it, it follows
-+		// the game's camera again till the shot is over, at once with "Smooth bullet camera" off, as the map does (GitHub #289:
-+		// "3diso should respect smooth bullet camera"). (The shot camera, which shows a shot itself, keeps it: see isoShotFrame.)
++		// the game's camera again till the shot is over, at once, as the map does with "Smooth bullet camera" off (GitHub #289;
++		// with it on, gliding after it went to the shooter, the round, the hit: #301, the owner: "Snap in 3DIso"). (The shot
++		// camera, which shows a shot itself, keeps it: see isoShotFrame.)
 +		// Meanwhile the game's camera is held too, by the engine's own switch for a shot not followed (Map::setFollowProjectile,
 +		// as Alt held or a weapon's own rule has it): it doesn't move for the shot, so the map's overlay is drawn where the
 +		// picture is (with "3DIso effects" off a strip of it was missing a moment), and the player's own scrolling moves the
@@ -49430,12 +49474,13 @@ index 000000000..e2414d829
 +			const Position actual = map->getCamera()->getMapOffset();
 +			const double target[2] = { (double)actual.x, (double)actual.y };
 +			if (!_isoShownSet) { _isoShown[0] = target[0]; _isoShown[1] = target[1]; _isoShownSet = true; }
-+			// (a shot holding the picture: on the offset from before it; one gone off it, as the map, at once with OXCE's
-+			// "Smooth bullet camera" off, see above)
++			// (a shot holding the picture: on the offset from before it; one gone off it, at once, whatever OXCE's "Smooth bullet
++			// camera" says: gliding with it, the picture went to the shooter, then the round, then the hit; a player, GitHub
++			// issue #301, "snapping right onto shots is less jarring"; the owner: "Snap in 3DIso")
 +			// (the player dragging the map: the picture on the offset at once, the point taken staying under the mouse, as on the
 +			// map; a player, GitHub issue #291: the unit's marker and the mouse moved ahead of the picture gliding after them)
 +			const bool holding = _isoHold.on && !_isoHold.released;
-+			const bool cut = (_isoHold.on && _isoHold.released && !Options::battleSmoothCamera) || (!holding && _state->_isMouseScrolling);
++			const bool cut = (_isoHold.on && _isoHold.released) || (!holding && _state->_isMouseScrolling);
 +			const double shownBefore[2] = { _isoShown[0], _isoShown[1] };
 +			for (int axis = 0; axis < 2; ++axis)
 +			{
@@ -49982,9 +50027,12 @@ index 000000000..e2414d829
 +	// and size, smoothly, in the art it was left in (a turned view shows our 3D art whichever is chosen: back on the slant the
 +	// chosen one shows again): a reset. On the map's own side and slant: our 3D art or the original, the other one. (The
 +	// owner's word, as a toggle: "if the view was rotated from iso graphic it returns the view to iso graphic. If the view was
-+	// rotated from 3D graphic it resets the view on 3D graphic".)
++	// rotated from 3D graphic it resets the view on 3D graphic".) Zoomed in or out counts too: the click takes the zoom back
++	// to the map's own size, where it switched the art and left the zoom (a player, GitHub issue #301: "it should also reset
++	// any zoom if present to the default iso values").
 +	const bool posed = _isoFree || std::abs(_isoTurnTarget - std::round(_isoTurnTarget / 360.0) * 360.0) > 1e-6 || std::abs(_isoTiltTarget) > 1e-6
-+		|| std::abs(_isoTurnNow - std::round(_isoTurnNow / 360.0) * 360.0) > 0.5 || std::abs(_isoTiltNow) > 0.5;
++		|| std::abs(_isoTurnNow - std::round(_isoTurnNow / 360.0) * 360.0) > 0.5 || std::abs(_isoTiltNow) > 0.5
++		|| std::abs(_isoZoomTarget - 1.0) > 1e-6 || std::abs(_isoZoom - 1.0) > 1e-3;
 +	if (posed)
 +	{
 +		setIsoFree(false);
@@ -73889,10 +73937,10 @@ index 000000000..0b126e99b
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonPresent.cpp b/src/FirstPerson/FirstPersonPresent.cpp
 new file mode 100644
-index 000000000..56c712629
+index 000000000..8250ee590
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonPresent.cpp
-@@ -0,0 +1,431 @@
+@@ -0,0 +1,441 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -74043,7 +74091,17 @@ index 000000000..56c712629
 +
 +bool wantsFullColorDisplay()
 +{
-+	return (Options::fpsTrueColor && Options::fpsRenderer == 1 && Options::fpsViewResolution == ViewResolutionDisplay) || isoFullColour;
++	return (Options::fpsTrueColor && Options::fpsRenderer == 1 && viewResolutionOnDisplay()) || isoFullColour;
++}
++
++int viewResolutionTimes()
++{
++	return Options::fpsViewResolution >= ViewResolution2x && Options::fpsViewResolution <= ViewResolution4x ? Options::fpsViewResolution - ViewResolution2x + 2 : 0;
++}
++
++bool viewResolutionOnDisplay()
++{
++	return Options::fpsViewResolution == ViewResolutionDisplay || viewResolutionTimes() > 0;
 +}
 +
 +void setIsoFullColour(bool wanted)
@@ -103060,10 +103118,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..47f0110a4
+index 000000000..062157512
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,8721 @@
+@@ -0,0 +1,8727 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -103135,6 +103193,7 @@ index 000000000..47f0110a4
 +#include "../Engine/Palette.h"
 +#include "../Engine/Surface.h"
 +#include "../Engine/SurfaceSet.h"
++#include "../Battlescape/BattlescapeState.h" // (DEFAULT_ANIM_SPEED: 3DIso steps animated terrain at the map's pace)
 +#include "../Battlescape/Map.h"
 +#include "../Battlescape/Pathfinding.h"
 +#include "../Battlescape/TileEngine.h"
@@ -109700,10 +109759,15 @@ index 000000000..47f0110a4
 +
 +	// Animated tiles run on the view's own calm clock rather than the game's 100 ms tick (see
 +	// CalmFrameTime): the frame they show now, and how far (eased in and out) they have
-+	// dissolved into the next one.
++	// dissolved into the next one. 3DIso's at the game's own tick, as the map it stands for
++	// steps them: on the calm clock its fuel pods, lift bars and entertainment panels ran at a
++	// third of the map's pace (a player, GitHub issue #301: "all seem to run at half speed in 3d
++	// iso"; the owner: "fix this!"). The calm clock is for the 3D view, where one lit panel up
++	// close fills the view.
 +	const Uint32 now = SDL_GetTicks();
-+	_calmFrame = (int)((now / CalmFrameTime) % 8);
-+	_animationBlend = smoothstep(0.0f, 1.0f, (now % CalmFrameTime) / (float)CalmFrameTime);
++	const Uint32 frameTime = _iso || _isoTurned ? (Uint32)BattlescapeState::DEFAULT_ANIM_SPEED : CalmFrameTime;
++	_calmFrame = (int)((now / frameTime) % 8);
++	_animationBlend = smoothstep(0.0f, 1.0f, (now % frameTime) / (float)frameTime);
 +	// UFO parts show their steady models when the UFO lights option is on (see findUfos).
 +	_ufoLightsOn = Options::fpsUfoLights && !_ufos.empty();
 +
@@ -130652,10 +130716,10 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..051ce92d1
+index 000000000..bfb490660
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
-@@ -0,0 +1,1632 @@
+@@ -0,0 +1,1646 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -131280,9 +131344,14 @@ index 000000000..051ce92d1
 +		{
 +			return std::string(tr(*option.asInt() == 1 ? "STR_FPS_FOG_OF_WAR_MAP" : "STR_FPS_FOG_OF_WAR_OFF"));
 +		}
-+		// The 3D view's resolution is a choice of three, shown by name.
++		// The 3D view's resolution: HUD, the battlescape's, 2 to 4 times it, or the display's.
 +		if (option.id() == "fpsViewResolution")
 +		{
++			const int resolution = *option.asInt();
++			if (resolution >= FirstPerson::ViewResolution2x && resolution <= FirstPerson::ViewResolution4x)
++			{
++				return std::string(tr("STR_FPS_VIEW_RESOLUTION_TIMES").arg(resolution - FirstPerson::ViewResolution2x + 2));
++			}
 +			static const char *const resolutionNames[] = { "STR_FPS_VIEW_RESOLUTION_HUD", "STR_FPS_VIEW_RESOLUTION_BATTLESCAPE", "STR_FPS_VIEW_RESOLUTION_DISPLAY" };
 +			return std::string(tr(resolutionNames[std::clamp(*option.asInt(), 0, 2)]));
 +		}
@@ -131746,10 +131815,19 @@ index 000000000..051ce92d1
 +		{
 +			*value = *value == 1 ? 0 : 1;
 +		}
-+		// The 3D view's resolution (HUD, battlescape, display): round and round.
++		// The 3D view's resolution: HUD, the battlescape's, 2x, 3x, 4x, the display's, round and round (the display's is 2, as
++		// it was; 2x to 4x are 3 to 5).
 +		else if (value == &Options::fpsViewResolution)
 +		{
-+			*value = (std::clamp(*value, 0, 2) + direction + 3) % 3;
++			static const int steps[] = { FirstPerson::ViewResolutionHud, FirstPerson::ViewResolutionBattlescape, FirstPerson::ViewResolution2x,
++				FirstPerson::ViewResolution3x, FirstPerson::ViewResolution4x, FirstPerson::ViewResolutionDisplay };
++			const int count = (int)(sizeof(steps) / sizeof(steps[0]));
++			int at = 0;
++			for (int step = 0; step < count; ++step)
++			{
++				if (steps[step] == *value) at = step;
++			}
++			*value = steps[(at + direction + count) % count];
 +		}
 +		// The HUD's scale (Auto, x1 .. x4): round and round.
 +		else if (value == &Options::fpsHudScale)

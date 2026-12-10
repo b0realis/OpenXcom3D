@@ -622,9 +622,14 @@ std::string OptionsFirstPersonState::valueText(const OptionInfo &option) const
 		{
 			return std::string(tr(*option.asInt() == 1 ? "STR_FPS_FOG_OF_WAR_MAP" : "STR_FPS_FOG_OF_WAR_OFF"));
 		}
-		// The 3D view's resolution is a choice of three, shown by name.
+		// The 3D view's resolution: HUD, the battlescape's, 2 to 4 times it, or the display's.
 		if (option.id() == "fpsViewResolution")
 		{
+			const int resolution = *option.asInt();
+			if (resolution >= FirstPerson::ViewResolution2x && resolution <= FirstPerson::ViewResolution4x)
+			{
+				return std::string(tr("STR_FPS_VIEW_RESOLUTION_TIMES").arg(resolution - FirstPerson::ViewResolution2x + 2));
+			}
 			static const char *const resolutionNames[] = { "STR_FPS_VIEW_RESOLUTION_HUD", "STR_FPS_VIEW_RESOLUTION_BATTLESCAPE", "STR_FPS_VIEW_RESOLUTION_DISPLAY" };
 			return std::string(tr(resolutionNames[std::clamp(*option.asInt(), 0, 2)]));
 		}
@@ -1088,10 +1093,19 @@ void OptionsFirstPersonState::lstOptionsClick(Action *action)
 		{
 			*value = *value == 1 ? 0 : 1;
 		}
-		// The 3D view's resolution (HUD, battlescape, display): round and round.
+		// The 3D view's resolution: HUD, the battlescape's, 2x, 3x, 4x, the display's, round and round (the display's is 2, as
+		// it was; 2x to 4x are 3 to 5).
 		else if (value == &Options::fpsViewResolution)
 		{
-			*value = (std::clamp(*value, 0, 2) + direction + 3) % 3;
+			static const int steps[] = { FirstPerson::ViewResolutionHud, FirstPerson::ViewResolutionBattlescape, FirstPerson::ViewResolution2x,
+				FirstPerson::ViewResolution3x, FirstPerson::ViewResolution4x, FirstPerson::ViewResolutionDisplay };
+			const int count = (int)(sizeof(steps) / sizeof(steps[0]));
+			int at = 0;
+			for (int step = 0; step < count; ++step)
+			{
+				if (steps[step] == *value) at = step;
+			}
+			*value = steps[(at + direction + count) % count];
 		}
 		// The HUD's scale (Auto, x1 .. x4): round and round.
 		else if (value == &Options::fpsHudScale)

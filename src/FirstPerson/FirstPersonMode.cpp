@@ -1156,20 +1156,38 @@ bool FirstPersonMode::canvasTargetWhen(bool active, int &width, int &height) con
 	width = Options::baseXResolution;
 	height = Options::baseYResolution;
 	// (not with the Live command feed: it draws all of the game's screen itself, the 3D view in its window, see blitFeed)
-	if (!active || feedWanted() || Options::fpsViewResolution != FirstPerson::ViewResolutionDisplay || !FirstPerson::canPresentAtDisplaySize())
+	if (!active || feedWanted() || !FirstPerson::viewResolutionOnDisplay() || !FirstPerson::canPresentAtDisplaySize())
 	{
 		return false;
 	}
 	int x, y, pictureWidth, pictureHeight;
 	_game->getScreen()->getPictureArea(x, y, pictureWidth, pictureHeight);
-	// (A picture area the screen's own size needs no laying in, but for the full-colour picture, which the 8-bit screen can't hold.)
-	const bool fullColor = Options::fpsTrueColor && Options::fpsRenderer == 1;
-	if (pictureWidth <= 0 || pictureHeight <= 0 || (pictureWidth == width && pictureHeight == height && !fullColor))
+	if (pictureWidth <= 0 || pictureHeight <= 0)
 	{
 		return false;
 	}
-	width = pictureWidth;
-	height = pictureHeight;
+	// Setting "3D resolution" 2x, 3x, 4x: that many times the battlescape's size across, of the picture's shape, no bigger than
+	// it: the view and its overlays are put together at that size and laid into the display, each of its pixels the nearest
+	// of theirs (see FirstPerson::presentAtFlip), as 3DIso's own 2x to 4x; at 2560x1440 2x draws a quarter of Display's
+	// pixels. The display's size where no step fits. (A player, GitHub issue #301: "Can 2, 3, 4x apply to first person camera
+	// too"; the owner: "2x, 3x, 4x, screen res should be available also for First person view!")
+	int targetWidth = pictureWidth, targetHeight = pictureHeight;
+	for (int times = FirstPerson::viewResolutionTimes(); times >= 2; --times)
+	{
+		const int timesWidth = width * times, timesHeight = (int)std::lround((double)pictureHeight * timesWidth / pictureWidth);
+		if (timesWidth > pictureWidth || timesHeight > pictureHeight) continue;
+		targetWidth = timesWidth;
+		targetHeight = timesHeight;
+		break;
+	}
+	// (A picture area the screen's own size needs no laying in, but for the full-colour picture, which the 8-bit screen can't hold.)
+	const bool fullColor = Options::fpsTrueColor && Options::fpsRenderer == 1;
+	if (targetWidth == width && targetHeight == height && !fullColor)
+	{
+		return false;
+	}
+	width = targetWidth;
+	height = targetHeight;
 	return true;
 }
 
@@ -1296,7 +1314,9 @@ int FirstPersonMode::canvasHeight() const
  *  - Battlescape: the game's own screen's, the canvas's times the UI scale: only the overlays are magnified;
  *  - Display: the display's own (its picture area, inside any black bands), whatever the
  *    battlescape's size: the view is then shown past the game's screen (see blit and
- *    FirstPerson::presentView).
+ *    FirstPerson::presentView);
+ *  - 2x, 3x, 4x: that many times the battlescape's, shown past the game's screen as at Display,
+ *    magnified (see canvasTargetWhen).
  */
 void FirstPersonMode::wantedViewSize(int &width, int &height) const
 {
@@ -1307,10 +1327,14 @@ void FirstPersonMode::wantedViewSize(int &width, int &height) const
 	}
 	width = canvasWidth();
 	height = canvasHeight();
-	if (Options::fpsViewResolution == FirstPerson::ViewResolutionDisplay && FirstPerson::canPresentAtDisplaySize())
+	if (FirstPerson::viewResolutionOnDisplay() && FirstPerson::canPresentAtDisplaySize())
 	{
-		int x, y;
-		_game->getScreen()->getPictureArea(x, y, width, height);
+		// (the size the canvas is laid into the display at: the display's own, or 2x to 4x the battlescape's)
+		if (!canvasTargetWhen(true, width, height))
+		{
+			int x, y;
+			_game->getScreen()->getPictureArea(x, y, width, height);
+		}
 	}
 	else if (Options::fpsViewResolution != FirstPerson::ViewResolutionHud)
 	{
@@ -1354,13 +1378,15 @@ int FirstPersonMode::toScreenY(int canvasY) const
  */
 bool FirstPersonMode::viewAtDisplaySize() const
 {
-	if (Options::fpsViewResolution != FirstPerson::ViewResolutionDisplay || !FirstPerson::canPresentAtDisplaySize())
+	if (!FirstPerson::viewResolutionOnDisplay() || !FirstPerson::canPresentAtDisplaySize())
 	{
 		return false;
 	}
 	int x, y, width, height;
 	_game->getScreen()->getPictureArea(x, y, width, height);
-	return _view->getWidth() == width && _view->getHeight() == height && (width != Options::baseXResolution || height != Options::baseYResolution);
+	// (the display's size, or 2x to 4x the battlescape's, magnified as it is laid in: see FirstPerson::presentAtFlip)
+	const int viewWidth = _view->getWidth(), viewHeight = _view->getHeight();
+	return viewWidth <= width && viewHeight <= height && (viewWidth != Options::baseXResolution || viewHeight != Options::baseYResolution);
 }
 
 /**
@@ -4458,8 +4484,9 @@ void FirstPersonMode::updateIsoView()
 		// (after the round itself with OXCE's "Smooth bullet camera"). The map cuts there and back; 3DIso glided both ways.
 		// From a shot's first round to its last blast it stays on the map's offset from before the shot while every round's
 		// way and every blast is on its picture (zoomed or turned, not the map's) and on a level it shows; one off it, it follows
-		// the game's camera again till the shot is over, at once with "Smooth bullet camera" off, as the map does (GitHub #289:
-		// "3diso should respect smooth bullet camera"). (The shot camera, which shows a shot itself, keeps it: see isoShotFrame.)
+		// the game's camera again till the shot is over, at once, as the map does with "Smooth bullet camera" off (GitHub #289;
+		// with it on, gliding after it went to the shooter, the round, the hit: #301, the owner: "Snap in 3DIso"). (The shot
+		// camera, which shows a shot itself, keeps it: see isoShotFrame.)
 		// Meanwhile the game's camera is held too, by the engine's own switch for a shot not followed (Map::setFollowProjectile,
 		// as Alt held or a weapon's own rule has it): it doesn't move for the shot, so the map's overlay is drawn where the
 		// picture is (with "3DIso effects" off a strip of it was missing a moment), and the player's own scrolling moves the
@@ -4598,12 +4625,13 @@ void FirstPersonMode::updateIsoView()
 			const Position actual = map->getCamera()->getMapOffset();
 			const double target[2] = { (double)actual.x, (double)actual.y };
 			if (!_isoShownSet) { _isoShown[0] = target[0]; _isoShown[1] = target[1]; _isoShownSet = true; }
-			// (a shot holding the picture: on the offset from before it; one gone off it, as the map, at once with OXCE's
-			// "Smooth bullet camera" off, see above)
+			// (a shot holding the picture: on the offset from before it; one gone off it, at once, whatever OXCE's "Smooth bullet
+			// camera" says: gliding with it, the picture went to the shooter, then the round, then the hit; a player, GitHub
+			// issue #301, "snapping right onto shots is less jarring"; the owner: "Snap in 3DIso")
 			// (the player dragging the map: the picture on the offset at once, the point taken staying under the mouse, as on the
 			// map; a player, GitHub issue #291: the unit's marker and the mouse moved ahead of the picture gliding after them)
 			const bool holding = _isoHold.on && !_isoHold.released;
-			const bool cut = (_isoHold.on && _isoHold.released && !Options::battleSmoothCamera) || (!holding && _state->_isMouseScrolling);
+			const bool cut = (_isoHold.on && _isoHold.released) || (!holding && _state->_isMouseScrolling);
 			const double shownBefore[2] = { _isoShown[0], _isoShown[1] };
 			for (int axis = 0; axis < 2; ++axis)
 			{
@@ -5150,9 +5178,12 @@ void FirstPersonMode::toggleIsoArt()
 	// and size, smoothly, in the art it was left in (a turned view shows our 3D art whichever is chosen: back on the slant the
 	// chosen one shows again): a reset. On the map's own side and slant: our 3D art or the original, the other one. (The
 	// owner's word, as a toggle: "if the view was rotated from iso graphic it returns the view to iso graphic. If the view was
-	// rotated from 3D graphic it resets the view on 3D graphic".)
+	// rotated from 3D graphic it resets the view on 3D graphic".) Zoomed in or out counts too: the click takes the zoom back
+	// to the map's own size, where it switched the art and left the zoom (a player, GitHub issue #301: "it should also reset
+	// any zoom if present to the default iso values").
 	const bool posed = _isoFree || std::abs(_isoTurnTarget - std::round(_isoTurnTarget / 360.0) * 360.0) > 1e-6 || std::abs(_isoTiltTarget) > 1e-6
-		|| std::abs(_isoTurnNow - std::round(_isoTurnNow / 360.0) * 360.0) > 0.5 || std::abs(_isoTiltNow) > 0.5;
+		|| std::abs(_isoTurnNow - std::round(_isoTurnNow / 360.0) * 360.0) > 0.5 || std::abs(_isoTiltNow) > 0.5
+		|| std::abs(_isoZoomTarget - 1.0) > 1e-6 || std::abs(_isoZoom - 1.0) > 1e-3;
 	if (posed)
 	{
 		setIsoFree(false);
