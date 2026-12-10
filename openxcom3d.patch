@@ -84646,10 +84646,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..ece84bdcf
+index 000000000..92ea5e035
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1545 @@
+@@ -0,0 +1,1546 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -85568,6 +85568,7 @@ index 000000000..ece84bdcf
 +	}
 +	Log(LOG_INFO) << line.str();
 +	_frameRateFrames = 0;
++	if (_voxelUnits) _voxelUnits->noteMinute(); // (units drawn as their sprites till their bodies were made: see there)
 +}
 +
 +/**
@@ -123231,10 +123232,10 @@ index 000000000..2b8e58cc7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.cpp b/src/FirstPerson/FirstPersonVoxelUnits.cpp
 new file mode 100644
-index 000000000..98678c8e1
+index 000000000..3ba1bbc6c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.cpp
-@@ -0,0 +1,1631 @@
+@@ -0,0 +1,1697 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -123314,6 +123315,7 @@ index 000000000..98678c8e1
 +#include "FirstPersonVoxelBodiesFine.h"
 +#include "FirstPersonVoxelModel.h"
 +#include "../Engine/Exception.h"
++#include "../Engine/Logger.h"
 +#include "../Engine/Options.h"
 +#include "../Battlescape/UnitSprite.h"
 +#include "../Engine/GraphSubset.h"
@@ -123355,6 +123357,9 @@ index 000000000..98678c8e1
 +const int ReliefAlike = 75;
 +/// A unit that can't move is a mount (see modelFor) when this many of its eight drawings are the same picture.
 +const int MountAlike = 3;
++/// A unit waiting for its first body that hasn't been asked for this long (ms: out of sight) is no longer counted (see
++/// VoxelUnits::noteMinute).
++const Uint32 SpriteWaitForgotten = 5000;
 +/// A unit is drawn as an outline (see modelFor) when its drawings' pixels are under this many in a hundred of the pixels
 +/// their outlines enclose: the X-Com Files' Poltergeist 45, any other unit of the five games 89 at least.
 +const int OutlineDrawnMost = 60;
@@ -123602,7 +123607,7 @@ index 000000000..98678c8e1
 +		walkPhase = ((unit->getWalkingPhase() % 8) + 8) % 8;
 +		if (found == _models.end())
 +		{
-+			const VoxelUnitModel *last = lastBody(unit);
++			const VoxelUnitModel *last = _waiting.count(standing) ? waitingFor(unit) : lastBody(unit);
 +			if (!last) walkPhase = -1;
 +			return last;
 +		}
@@ -123616,7 +123621,7 @@ index 000000000..98678c8e1
 +	if (waiting != _waiting.end())
 +	{
 +		auto made = _byFrames.find(waiting->second);
-+		if (made == _byFrames.end()) return lastBody(unit); // (still being made)
++		if (made == _byFrames.end()) return waitingFor(unit); // (still being made)
 +		_models[key] = made->second;
 +		_waiting.erase(waiting);
 +		return remember(unit, made->second);
@@ -124284,11 +124289,59 @@ index 000000000..98678c8e1
 +		// (a builder's thread more for each body waiting, up to BuilderThreads: a squad's bodies are made side by side)
 +		std::lock_guard<std::mutex> lock(_mutex);
 +		job->battle = _battle;
-+		_jobs.push_back(std::move(job));
++		// (A unit down first: its corpse lies as its flat picture till its body is made, behind every body asked for
++		// before it, a squad's at a battle's start: "2x corpses ... OCCASIONALLY spawns corpse looking like a manhole
++		// cover, but often goes away", a player, GitHub issue #304.)
++		if (unit->isOut()) _jobs.push_front(std::move(job));
++		else _jobs.push_back(std::move(job));
 +		if (_builders.size() < std::min(_jobs.size() + _building, builderThreads())) _builders.emplace_back(&VoxelUnits::build, this);
 +		_wake.notify_one();
 +	}
-+	return lastBody(unit);
++	return waitingFor(unit);
++}
++
++/**
++ * The body a unit whose own is asked for and still to be made is drawn with meanwhile: the one it was last drawn with;
++ * where it has none, it is its sprite (a corpse its flat picture) till then, and the wait is noted for the log (see
++ * noteMinute; a player, GitHub issue #304: "I've notice this here and there elsewhere of voxel models not loading while
++ * other models do ... Maybe a log feature for voxel loads could help?").
++ * @param unit The unit.
++ * @return The body it keeps, or null.
++ */
++const VoxelUnitModel *VoxelUnits::waitingFor(const BattleUnit *unit)
++{
++	const VoxelUnitModel *last = lastBody(unit);
++	if (!last)
++	{
++		const Uint32 now = SDL_GetTicks();
++		auto wait = _spriteWaits.emplace(unit->getId(), SpriteWait{ now, now });
++		wait.first->second.asked = now;
++	}
++	return last;
++}
++
++/**
++ * Writes to the log, once a minute, how many units were drawn as their sprite (a corpse as its flat picture) till their
++ * first body was made, how many still are, and the longest wait; nothing in a minute without any. A unit no longer asked
++ * for (out of sight) is forgotten.
++ */
++void VoxelUnits::noteMinute()
++{
++	const Uint32 now = SDL_GetTicks();
++	int still = 0;
++	Uint32 longest = _spriteWaitLongest;
++	for (auto wait = _spriteWaits.begin(); wait != _spriteWaits.end();)
++	{
++		if (now - wait->second.asked > SpriteWaitForgotten) { wait = _spriteWaits.erase(wait); continue; }
++		++still;
++		longest = std::max(longest, now - wait->second.since);
++		++wait;
++	}
++	if (_spriteWaitsDone == 0 && still == 0) return;
++	Log(LOG_INFO) << "OpenXcom3D: the last minute, " << _spriteWaitsDone << " units drawn as their sprite till their voxel body was made, "
++		<< still << " still waiting; the longest wait " << longest << " ms";
++	_spriteWaitsDone = 0;
++	_spriteWaitLongest = 0;
 +}
 +
 +/**
@@ -124299,6 +124352,17 @@ index 000000000..98678c8e1
 + */
 +const VoxelUnitModel *VoxelUnits::remember(const BattleUnit *unit, const std::shared_ptr<VoxelUnitModel> &body)
 +{
++	// (a unit drawn as its sprite meanwhile: how long it waited, for the log; one whose frames make no body has none)
++	auto wait = _spriteWaits.find(unit->getId());
++	if (wait != _spriteWaits.end())
++	{
++		if (body)
++		{
++			++_spriteWaitsDone;
++			_spriteWaitLongest = std::max(_spriteWaitLongest, SDL_GetTicks() - wait->second.since);
++		}
++		_spriteWaits.erase(wait);
++	}
 +	if (body)
 +	{
 +		_lastBodies[unit->getId()] = body;
@@ -124588,6 +124652,9 @@ index 000000000..98678c8e1
 +	_lastBodies.clear();
 +	_lastFacings.clear();
 +	_restFrames.clear();
++	_spriteWaits.clear();
++	_spriteWaitsDone = 0;
++	_spriteWaitLongest = 0;
 +}
 +
 +/**
@@ -124868,10 +124935,10 @@ index 000000000..98678c8e1
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.h b/src/FirstPerson/FirstPersonVoxelUnits.h
 new file mode 100644
-index 000000000..fe13bf87d
+index 000000000..6ac70493b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.h
-@@ -0,0 +1,295 @@
+@@ -0,0 +1,306 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -125115,7 +125182,18 @@ index 000000000..fe13bf87d
 +	void forBattle(const SavedBattleGame *save);
 +	/// Forgets every body, and those being made (a new battle).
 +	void clear();
++	/// Writes to the log, once a minute, how many units were drawn as their sprite (a corpse as its flat picture) till
++	/// their first body was made, and the longest wait (see waitingFor; called with the 3D view's frame rate line).
++	void noteMinute();
 +private:
++	/// A unit drawn as its sprite while its first body is made: since when, and when it was last asked for (see
++	/// waitingFor, noteMinute; by its id).
++	struct SpriteWait { Uint32 since, asked; };
++	std::map<int, SpriteWait> _spriteWaits;
++	int _spriteWaitsDone = 0;        // (since the last note: how many got their body)
++	Uint32 _spriteWaitLongest = 0;   // (... and the longest any waited)
++	/// The body a unit whose own is still to be made keeps meanwhile (see lastBody), a wait noted where it has none.
++	const VoxelUnitModel *waitingFor(const BattleUnit *unit);
 +	/// Asks for the body of a unit as it is posed for the moment, the body it is drawn with kept (see askAhead in the .cpp).
 +	void askAhead(BattleUnit *unit, UnitSprite &unitSprite, const SurfaceSet *inventorySprites, SurfaceSet *floorSprites,
 +		const SavedBattleGame *save, const SDL_Color *palette, int &builds);

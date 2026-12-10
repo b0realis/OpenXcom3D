@@ -241,7 +241,18 @@ public:
 	void forBattle(const SavedBattleGame *save);
 	/// Forgets every body, and those being made (a new battle).
 	void clear();
+	/// Writes to the log, once a minute, how many units were drawn as their sprite (a corpse as its flat picture) till
+	/// their first body was made, and the longest wait (see waitingFor; called with the 3D view's frame rate line).
+	void noteMinute();
 private:
+	/// A unit drawn as its sprite while its first body is made: since when, and when it was last asked for (see
+	/// waitingFor, noteMinute; by its id).
+	struct SpriteWait { Uint32 since, asked; };
+	std::map<int, SpriteWait> _spriteWaits;
+	int _spriteWaitsDone = 0;        // (since the last note: how many got their body)
+	Uint32 _spriteWaitLongest = 0;   // (... and the longest any waited)
+	/// The body a unit whose own is still to be made keeps meanwhile (see lastBody), a wait noted where it has none.
+	const VoxelUnitModel *waitingFor(const BattleUnit *unit);
 	/// Asks for the body of a unit as it is posed for the moment, the body it is drawn with kept (see askAhead in the .cpp).
 	void askAhead(BattleUnit *unit, UnitSprite &unitSprite, const SurfaceSet *inventorySprites, SurfaceSet *floorSprites,
 		const SavedBattleGame *save, const SDL_Color *palette, int &builds);

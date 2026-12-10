@@ -916,6 +916,7 @@ void FirstPersonView::noteFrameRate(double milliseconds)
 	}
 	Log(LOG_INFO) << line.str();
 	_frameRateFrames = 0;
+	if (_voxelUnits) _voxelUnits->noteMinute(); // (units drawn as their sprites till their bodies were made: see there)
 }
 
 /**

@@ -77,6 +77,7 @@
 #include "FirstPersonVoxelBodiesFine.h"
 #include "FirstPersonVoxelModel.h"
 #include "../Engine/Exception.h"
+#include "../Engine/Logger.h"
 #include "../Engine/Options.h"
 #include "../Battlescape/UnitSprite.h"
 #include "../Engine/GraphSubset.h"
@@ -118,6 +119,9 @@ const int DitherShare = 33;
 const int ReliefAlike = 75;
 /// A unit that can't move is a mount (see modelFor) when this many of its eight drawings are the same picture.
 const int MountAlike = 3;
+/// A unit waiting for its first body that hasn't been asked for this long (ms: out of sight) is no longer counted (see
+/// VoxelUnits::noteMinute).
+const Uint32 SpriteWaitForgotten = 5000;
 /// A unit is drawn as an outline (see modelFor) when its drawings' pixels are under this many in a hundred of the pixels
 /// their outlines enclose: the X-Com Files' Poltergeist 45, any other unit of the five games 89 at least.
 const int OutlineDrawnMost = 60;
@@ -365,7 +369,7 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		walkPhase = ((unit->getWalkingPhase() % 8) + 8) % 8;
 		if (found == _models.end())
 		{
-			const VoxelUnitModel *last = lastBody(unit);
+			const VoxelUnitModel *last = _waiting.count(standing) ? waitingFor(unit) : lastBody(unit);
 			if (!last) walkPhase = -1;
 			return last;
 		}
@@ -379,7 +383,7 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 	if (waiting != _waiting.end())
 	{
 		auto made = _byFrames.find(waiting->second);
-		if (made == _byFrames.end()) return lastBody(unit); // (still being made)
+		if (made == _byFrames.end()) return waitingFor(unit); // (still being made)
 		_models[key] = made->second;
 		_waiting.erase(waiting);
 		return remember(unit, made->second);
@@ -1047,11 +1051,59 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		// (a builder's thread more for each body waiting, up to BuilderThreads: a squad's bodies are made side by side)
 		std::lock_guard<std::mutex> lock(_mutex);
 		job->battle = _battle;
-		_jobs.push_back(std::move(job));
+		// (A unit down first: its corpse lies as its flat picture till its body is made, behind every body asked for
+		// before it, a squad's at a battle's start: "2x corpses ... OCCASIONALLY spawns corpse looking like a manhole
+		// cover, but often goes away", a player, GitHub issue #304.)
+		if (unit->isOut()) _jobs.push_front(std::move(job));
+		else _jobs.push_back(std::move(job));
 		if (_builders.size() < std::min(_jobs.size() + _building, builderThreads())) _builders.emplace_back(&VoxelUnits::build, this);
 		_wake.notify_one();
 	}
-	return lastBody(unit);
+	return waitingFor(unit);
+}
+
+/**
+ * The body a unit whose own is asked for and still to be made is drawn with meanwhile: the one it was last drawn with;
+ * where it has none, it is its sprite (a corpse its flat picture) till then, and the wait is noted for the log (see
+ * noteMinute; a player, GitHub issue #304: "I've notice this here and there elsewhere of voxel models not loading while
+ * other models do ... Maybe a log feature for voxel loads could help?").
+ * @param unit The unit.
+ * @return The body it keeps, or null.
+ */
+const VoxelUnitModel *VoxelUnits::waitingFor(const BattleUnit *unit)
+{
+	const VoxelUnitModel *last = lastBody(unit);
+	if (!last)
+	{
+		const Uint32 now = SDL_GetTicks();
+		auto wait = _spriteWaits.emplace(unit->getId(), SpriteWait{ now, now });
+		wait.first->second.asked = now;
+	}
+	return last;
+}
+
+/**
+ * Writes to the log, once a minute, how many units were drawn as their sprite (a corpse as its flat picture) till their
+ * first body was made, how many still are, and the longest wait; nothing in a minute without any. A unit no longer asked
+ * for (out of sight) is forgotten.
+ */
+void VoxelUnits::noteMinute()
+{
+	const Uint32 now = SDL_GetTicks();
+	int still = 0;
+	Uint32 longest = _spriteWaitLongest;
+	for (auto wait = _spriteWaits.begin(); wait != _spriteWaits.end();)
+	{
+		if (now - wait->second.asked > SpriteWaitForgotten) { wait = _spriteWaits.erase(wait); continue; }
+		++still;
+		longest = std::max(longest, now - wait->second.since);
+		++wait;
+	}
+	if (_spriteWaitsDone == 0 && still == 0) return;
+	Log(LOG_INFO) << "OpenXcom3D: the last minute, " << _spriteWaitsDone << " units drawn as their sprite till their voxel body was made, "
+		<< still << " still waiting; the longest wait " << longest << " ms";
+	_spriteWaitsDone = 0;
+	_spriteWaitLongest = 0;
 }
 
 /**
@@ -1062,6 +1114,17 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
  */
 const VoxelUnitModel *VoxelUnits::remember(const BattleUnit *unit, const std::shared_ptr<VoxelUnitModel> &body)
 {
+	// (a unit drawn as its sprite meanwhile: how long it waited, for the log; one whose frames make no body has none)
+	auto wait = _spriteWaits.find(unit->getId());
+	if (wait != _spriteWaits.end())
+	{
+		if (body)
+		{
+			++_spriteWaitsDone;
+			_spriteWaitLongest = std::max(_spriteWaitLongest, SDL_GetTicks() - wait->second.since);
+		}
+		_spriteWaits.erase(wait);
+	}
 	if (body)
 	{
 		_lastBodies[unit->getId()] = body;
@@ -1351,6 +1414,9 @@ void VoxelUnits::clear()
 	_lastBodies.clear();
 	_lastFacings.clear();
 	_restFrames.clear();
+	_spriteWaits.clear();
+	_spriteWaitsDone = 0;
+	_spriteWaitLongest = 0;
 }
 
 /**
