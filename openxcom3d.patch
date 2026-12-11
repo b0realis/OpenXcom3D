@@ -33236,10 +33236,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..8bbf0d65a
+index 000000000..5dfa38994
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,6484 @@
+@@ -0,0 +1,6497 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -34313,6 +34313,7 @@ index 000000000..8bbf0d65a
 +	bool setMirrorFlags(int width, int height);
 +	bool mirrorGoesBroken = false; // this card won't draw the marks' picture, or build the two goes' programs: "Reflections" in one go
 +	bool mirrorPassBroken = false; // ... nor the mirror pass's (see castRays): the second go, as without the passes
++	bool leanLightBroken = false;  // the lean light pass won't build (see lightFirst): the one built from the whole shading
 +	bool mirrorsInOneGo() const; // "Reflections" drawn in one go from the start on this card (see castRays): prebuild builds that program
 +	void freeTargets(Targets &sized);
 +	bool keepTargets = false; // setTargets leaves the pictures it has, however many
@@ -34898,7 +34899,7 @@ index 000000000..8bbf0d65a
 +		+ ((extras & 128) ? "#define METAL\n" : "")
 +		+ (passes ? "#define FIRST_SURFACES\n" : "") + (passes && !(extras & 1024) ? "#define WALKED\n" : "") + ((extras & 1024) ? "#define WALK_PASS\n" : "")
 +		+ ((extras & 2048) ? "#define LIGHT_PASS\n#define SUN_LOOKUP\n" : "") + ((extras & 8192) ? "#define LAMP_PASS\n" : "") + ((extras & 4096) ? "#define PASSES\n" : "")
-+		+ ((extras & 16384) ? "#define MIRROR_RECORD\n" : "") + ((extras & 32768) ? "#define MIRROR_WALK\n" : "")
++		+ ((extras & 16384) ? "#define MIRROR_RECORD\n" : "") + ((extras & 32768) ? "#define MIRROR_WALK\n" : "") + ((extras & 65536) ? "#define LEAN_LIGHT\n" : "")
 +		+ HeaderSource + shaderConstants() + WalkSource + ShadeSource;
 +	const std::string vertexSource = shaderHead() + VertexSource;
 +	const char *sources[2] = { vertexSource.c_str(), raySource.c_str() };
@@ -35573,7 +35574,7 @@ index 000000000..8bbf0d65a
 +	{
 +		return nullptr;
 +	}
-+	const int kind = (extras & ~(4 | (mirrorGo ? 0 : 64) | 1024 | 2048 | 4096 | 8192 | 32768)) | which;
++	const int kind = (extras & ~(4 | (mirrorGo ? 0 : 64) | 1024 | 2048 | 4096 | 8192 | 32768 | 65536)) | which;
 +	auto found = variantPrograms.find(kind);
 +	if (found == variantPrograms.end())
 +	{
@@ -35604,7 +35605,17 @@ index 000000000..8bbf0d65a
 + */
 +bool FirstPersonGpu::State::lightFirst(const Frame &rays, int columns, int rows, int extras)
 +{
-+	Program *const lighting = lightBroken ? nullptr : variantFor(extras, 2048);
++	// (The lean light pass where it can: first person's plain frame, its rays from the eye; else the one built from the
++	// whole shading. OPENXCOM3D_GPU_LEAN_LIGHT=0: that one, to compare.)
++	static const char *const leanAsked = getenv("OPENXCOM3D_GPU_LEAN_LIGHT");
++	const bool leanWanted = !leanLightBroken && rays.ortho == 0 && rays.clipTop <= 0.0f && rays.isoTurned == 0 && !(leanAsked && std::strcmp(leanAsked, "0") == 0);
++	Program *lighting = nullptr;
++	if (leanWanted && !lightBroken)
++	{
++		lighting = variantFor(extras, 2048 | 65536);
++		if (!lighting) leanLightBroken = true;
++	}
++	if (!lighting) lighting = lightBroken ? nullptr : variantFor(extras, 2048);
 +	if (!lighting || !lightPass(rays, columns, rows, *lighting, false))
 +	{
 +		return false;
@@ -39017,12 +39028,14 @@ index 000000000..8bbf0d65a
 +			if (kind & 64)
 +			{
 +				if (!buildingStopped) state.variantFor(kind, 4096, true); // (the mirrors' second go's, see castRays)
++				if (!buildingStopped) state.variantFor(kind & ~64, 32768); // (... and the mirror pass's)
 +				continue;
 +			}
-+			for (int which : { 2048, 8192, 4096 })
++			for (int which : { 2048 | 65536, 2048, 8192, 4096 })
 +			{
 +				if (!buildingStopped) state.variantFor(kind, which);
 +			}
++			if ((kind & 32) && !buildingStopped) state.variantFor(kind | 2 | 16384, 4096); // (the first go that notes the mirrors' rays)
 +		}
 +		// (3DIso's, research: its program, a big one (9 s to build here with no cache, the game standing still at its first
 +		// frame), and its sun map's; the CPU draws 3DIso meanwhile, as it draws the 3D view)
@@ -40382,10 +40395,10 @@ index 000000000..bab98a04e
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..6afa7c9d3
+index 000000000..b86bf4989
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,5001 @@
+@@ -0,0 +1,5060 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -42760,6 +42773,35 @@ index 000000000..6afa7c9d3
 +}
 +#endif
 +
++/**
++ * The share of the sun's rays from a point that are blocked (see shadeHit), added to `blocked`: `sunRays` of them, one, or
++ * with "Soft sun shadows" four round the sun's disc, turned from pixel to pixel, the rim's two first (where both agree,
++ * all four would: the inner two aren't cast). (One loop, so a program holds the shadow ray's walk once here.)
++ */
++float sunRaysBlocked(vec3 surfacePoint, int pixelX, int pixelY, int sunRays, float blocked)
++{
++	vec3 across = normalize(cross(uSunDir, abs(uSunDir.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)));
++	vec3 along = cross(uSunDir, across);
++	float turn = dither(pixelX + 1, pixelY + 3) * 1.5707963;
++	for (int turnOf = 0; turnOf < sunRays; ++turnOf)
++	{
++		int sunRay = turnOf < 2 ? turnOf * 2 + 1 : (turnOf - 2) * 2; // (the rim's two, then the inner two)
++		vec3 towardsSun = uSunDir;
++		if (sunRays > 1)
++		{
++			float angle = turn + float(sunRay) * 1.5707963;
++			towardsSun += (cos(angle) * across + sin(angle) * along) * (SunDiscRadius * ((sunRay & 1) != 0 ? 1.0 : 0.55));
++		}
++		if (sunShadowed(surfacePoint, surfacePoint + towardsSun * 260.0)) blocked += 1.0 / float(sunRays);
++		if (turnOf == 1 && blocked != 1.0 / float(sunRays))
++		{
++			blocked *= 2.0; // (both rim rays agree: all four would)
++			break;
++		}
++	}
++	return blocked;
++}
++
 +uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int pixelX, int pixelY)
 +{
 +#ifdef RELIEF
@@ -43017,9 +43059,6 @@ index 000000000..6afa7c9d3
 +			// does, the point is clear of a shadow's edge and the other two are not cast (most of a picture).
 +			// (One loop for all of it, so the shader holds the shadow ray's walk once here.)
 +			int sunRays = uSoftShadows != 0 ? 4 : 1;
-+			vec3 across = normalize(cross(uSunDir, abs(uSunDir.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)));
-+			vec3 along = cross(uSunDir, across);
-+			float turn = dither(pixelX + 1, pixelY + 3) * 1.5707963;
 +			float blocked = 0.0;
 +#ifdef ISO_KEPT
 +			if (keptBlocked >= 0.0) { blocked = keptBlocked; sunRays = 0; } // (as the last frame found it here)
@@ -43033,23 +43072,7 @@ index 000000000..6afa7c9d3
 +			blocked = max(0.0, sunBlockedFound); // (as the light pass found it)
 +			sunRays = 0;
 +#endif
-+
-+			for (int turnOf = 0; turnOf < sunRays; ++turnOf)
-+			{
-+				int sunRay = turnOf < 2 ? turnOf * 2 + 1 : (turnOf - 2) * 2; // (the rim's two, then the inner two)
-+				vec3 towardsSun = uSunDir;
-+				if (sunRays > 1)
-+				{
-+					float angle = turn + float(sunRay) * 1.5707963;
-+					towardsSun += (cos(angle) * across + sin(angle) * along) * (SunDiscRadius * ((sunRay & 1) != 0 ? 1.0 : 0.55));
-+				}
-+				if (sunShadowed(surfacePoint, surfacePoint + towardsSun * 260.0)) blocked += 1.0 / float(sunRays);
-+				if (turnOf == 1 && blocked != 1.0 / float(sunRays))
-+				{
-+					blocked *= 2.0; // (both rim rays agree: all four would)
-+					break;
-+				}
-+			}
++			blocked = sunRaysBlocked(surfacePoint, pixelX, pixelY, sunRays, blocked);
 +
 +#ifdef ISO_KEPT
 +			if (isoKept.x != 0u) isoKept.y = (isoKept.y & ~(15u << 13)) | 1u << 13 | uint(blocked * 4.0 + 0.5) << 14;
@@ -44112,7 +44135,7 @@ index 000000000..6afa7c9d3
 +	return away < uFovea.x ? 1 : away < uFovea.y ? 2 : 4;
 +}
 +
-+#ifndef MIRROR_WALK
++#if !defined(MIRROR_WALK) && !defined(LEAN_LIGHT)
 +void main()
 +{
 +	// With "VR foveation", away from the eye's view axis only the first pixel of each 2 x 2 or 4 x 4 casts a ray, through
@@ -44210,7 +44233,7 @@ index 000000000..6afa7c9d3
 +	outFlags = mirrorWanted ? 1u : 0u;
 +#endif
 +}
-+#else
++#elif defined(MIRROR_WALK)
 +// The mirror pass (see MIRROR_RECORD): the pixels the first go noted a mirror's ray for; that ray walked, and what it meets
 +// (mirrorSeen), as much as the pixel takes of it, added to the pixel's full colour (blended so by the card).
 +void main()
@@ -44227,6 +44250,55 @@ index 000000000..6afa7c9d3
 +	vec3 seen = mirrorSeen(from, way, min(uMaxDistance, (noted >> 24) == 2u ? 480.0 : 640.0), at.x, at.y);
 +	vec3 share = vec3(float(noted & 255u), float((noted >> 8) & 255u), float((noted >> 16) & 255u)) / 255.0;
 +	outAdded = vec4(seen * share / 255.0, 0.0);
++}
++#elif defined(LEAN_LIGHT)
++// The light pass, lean (see FirstPersonGpu.cpp, lightFirst): each pixel's ray as shadeRay sets it up in first person (one a
++// pixel, no foveation, no cut), the walk pass's hit, and from them alone the two things the light pass finds: the share of
++// the sun's rays blocked (the sun map first, as shadeHit) and the crease, as shadeHit finds them, wherever shadeHit may ask
++// (a little more often: it takes them only where it gets to them). The whole shading, which the light pass was built from,
++// isn't in it: a card runs it with few registers.
++void main()
++{
++	rayPixel = ivec2(gl_FragCoord.xy);
++	outLight = uvec4(floatBitsToUint(-1.0), floatBitsToUint(-1.0), 0u, 0u);
++	int blockColumn = rayPixel.x, blockRow = rayPixel.y;
++	int topRow = blockRow * uPixelSize, leftColumn = blockColumn * uPixelSize;
++	vec2 offset = uRayOffset;
++	float planeV = uEyePlane.z > 0.0 ? (uEyePlane.y - (float(topRow) + float(uPixelSize) * (0.5 + offset.y))) / uEyePlane.z
++		: (1.0 - (float(topRow) + float(uPixelSize) * (0.5 + offset.y)) * 2.0 / float(uViewSize.y)) * uHalfPlane.y;
++	float planeU = uEyePlane.z > 0.0 ? ((float(leftColumn) + float(uPixelSize) * (0.5 + offset.x)) - uEyePlane.x) / uEyePlane.z
++		: ((float(leftColumn) + float(uPixelSize) * (0.5 + offset.x)) * 2.0 / float(uViewSize.x) - 1.0) * uHalfPlane.x;
++	vec3 rayDirection = uForward + planeU * uRight + planeV * uUp;
++	rayDirection.z /= ZScale;
++	rayDirection /= sqrt(rayDirection.x * rayDirection.x + rayDirection.y * rayDirection.y + rayDirection.z * rayDirection.z);
++	vec3 rayOrigin = uEye;
++	uvec4 walked = texelFetch(uWalkedHit, rayPixel, 0);
++	if ((walked.y >> 31) == 0u) return;
++	Hit hit;
++	hit.color = 0u; hit.t = 0.0; hit.axis = -1; hit.part = 0; hit.voxel = ivec3(0); hit.glassT = 0.0; hit.glassAxis = -1;
++	int hitTile, endAxis;
++	float endDistance;
++	if (walkedHit(walked, hit, hitTile, endDistance, endAxis) != RAY_HIT) return;
++	vec3 normal = vec3(0.0, 0.0, 1.0);
++	if (hit.axis >= 0)
++	{
++		normal.z = 0.0;
++		normal[hit.axis] = rayDirection[hit.axis] > 0.0 ? -1.0 : 1.0;
++	}
++	float closed = -1.0, blocked = -1.0;
++	if (uAmbientOcclusion != 0 && !hit.emissive && hit.t < CreaseFadeTo) closed = crease(rayOrigin + rayDirection * hit.t + normal * 0.5, normal);
++	float daylight = uUnderwater != 0 || uOvercast != 0 || uSky == SkyVoid ? 0.0 : 1.0 - uNight;
++	if (daylight > 0.3 && dot(normal, uSunDir) > 0.05 && hit.t < 640.0)
++	{
++		vec3 surfacePoint = rayOrigin + rayDirection * hit.t + normal * 1.5;
++		int sunRays = uSoftShadows != 0 ? 4 : 1;
++		float found = 0.0;
++		int sunSays = sunRays == 1 ? sunMapSays(surfacePoint, normal) : 0; // (surely in the sun or its shadow: no ray)
++		if (sunSays != 0) sunRays = 0;
++		if (sunSays < 0) found = 1.0;
++		blocked = sunRaysBlocked(surfacePoint, blockColumn, blockRow, sunRays, found);
++	}
++	outLight = uvec4(floatBitsToUint(blocked), floatBitsToUint(closed), 0u, 0u);
 +}
 +#endif
 +)";

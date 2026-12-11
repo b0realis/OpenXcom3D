@@ -2372,6 +2372,35 @@ vec3 mirrorSeen(vec3 from, vec3 direction, float reach, int pixelX, int pixelY)
 }
 #endif
 
+/**
+ * The share of the sun's rays from a point that are blocked (see shadeHit), added to `blocked`: `sunRays` of them, one, or
+ * with "Soft sun shadows" four round the sun's disc, turned from pixel to pixel, the rim's two first (where both agree,
+ * all four would: the inner two aren't cast). (One loop, so a program holds the shadow ray's walk once here.)
+ */
+float sunRaysBlocked(vec3 surfacePoint, int pixelX, int pixelY, int sunRays, float blocked)
+{
+	vec3 across = normalize(cross(uSunDir, abs(uSunDir.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)));
+	vec3 along = cross(uSunDir, across);
+	float turn = dither(pixelX + 1, pixelY + 3) * 1.5707963;
+	for (int turnOf = 0; turnOf < sunRays; ++turnOf)
+	{
+		int sunRay = turnOf < 2 ? turnOf * 2 + 1 : (turnOf - 2) * 2; // (the rim's two, then the inner two)
+		vec3 towardsSun = uSunDir;
+		if (sunRays > 1)
+		{
+			float angle = turn + float(sunRay) * 1.5707963;
+			towardsSun += (cos(angle) * across + sin(angle) * along) * (SunDiscRadius * ((sunRay & 1) != 0 ? 1.0 : 0.55));
+		}
+		if (sunShadowed(surfacePoint, surfacePoint + towardsSun * 260.0)) blocked += 1.0 / float(sunRays);
+		if (turnOf == 1 && blocked != 1.0 / float(sunRays))
+		{
+			blocked *= 2.0; // (both rim rays agree: all four would)
+			break;
+		}
+	}
+	return blocked;
+}
+
 uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int pixelX, int pixelY)
 {
 #ifdef RELIEF
@@ -2629,9 +2658,6 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 			// does, the point is clear of a shadow's edge and the other two are not cast (most of a picture).
 			// (One loop for all of it, so the shader holds the shadow ray's walk once here.)
 			int sunRays = uSoftShadows != 0 ? 4 : 1;
-			vec3 across = normalize(cross(uSunDir, abs(uSunDir.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)));
-			vec3 along = cross(uSunDir, across);
-			float turn = dither(pixelX + 1, pixelY + 3) * 1.5707963;
 			float blocked = 0.0;
 #ifdef ISO_KEPT
 			if (keptBlocked >= 0.0) { blocked = keptBlocked; sunRays = 0; } // (as the last frame found it here)
@@ -2645,23 +2671,7 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 			blocked = max(0.0, sunBlockedFound); // (as the light pass found it)
 			sunRays = 0;
 #endif
-
-			for (int turnOf = 0; turnOf < sunRays; ++turnOf)
-			{
-				int sunRay = turnOf < 2 ? turnOf * 2 + 1 : (turnOf - 2) * 2; // (the rim's two, then the inner two)
-				vec3 towardsSun = uSunDir;
-				if (sunRays > 1)
-				{
-					float angle = turn + float(sunRay) * 1.5707963;
-					towardsSun += (cos(angle) * across + sin(angle) * along) * (SunDiscRadius * ((sunRay & 1) != 0 ? 1.0 : 0.55));
-				}
-				if (sunShadowed(surfacePoint, surfacePoint + towardsSun * 260.0)) blocked += 1.0 / float(sunRays);
-				if (turnOf == 1 && blocked != 1.0 / float(sunRays))
-				{
-					blocked *= 2.0; // (both rim rays agree: all four would)
-					break;
-				}
-			}
+			blocked = sunRaysBlocked(surfacePoint, pixelX, pixelY, sunRays, blocked);
 
 #ifdef ISO_KEPT
 			if (isoKept.x != 0u) isoKept.y = (isoKept.y & ~(15u << 13)) | 1u << 13 | uint(blocked * 4.0 + 0.5) << 14;
@@ -3724,7 +3734,7 @@ int foveaStep(ivec2 at)
 	return away < uFovea.x ? 1 : away < uFovea.y ? 2 : 4;
 }
 
-#ifndef MIRROR_WALK
+#if !defined(MIRROR_WALK) && !defined(LEAN_LIGHT)
 void main()
 {
 	// With "VR foveation", away from the eye's view axis only the first pixel of each 2 x 2 or 4 x 4 casts a ray, through
@@ -3822,7 +3832,7 @@ void main()
 	outFlags = mirrorWanted ? 1u : 0u;
 #endif
 }
-#else
+#elif defined(MIRROR_WALK)
 // The mirror pass (see MIRROR_RECORD): the pixels the first go noted a mirror's ray for; that ray walked, and what it meets
 // (mirrorSeen), as much as the pixel takes of it, added to the pixel's full colour (blended so by the card).
 void main()
@@ -3839,6 +3849,55 @@ void main()
 	vec3 seen = mirrorSeen(from, way, min(uMaxDistance, (noted >> 24) == 2u ? 480.0 : 640.0), at.x, at.y);
 	vec3 share = vec3(float(noted & 255u), float((noted >> 8) & 255u), float((noted >> 16) & 255u)) / 255.0;
 	outAdded = vec4(seen * share / 255.0, 0.0);
+}
+#elif defined(LEAN_LIGHT)
+// The light pass, lean (see FirstPersonGpu.cpp, lightFirst): each pixel's ray as shadeRay sets it up in first person (one a
+// pixel, no foveation, no cut), the walk pass's hit, and from them alone the two things the light pass finds: the share of
+// the sun's rays blocked (the sun map first, as shadeHit) and the crease, as shadeHit finds them, wherever shadeHit may ask
+// (a little more often: it takes them only where it gets to them). The whole shading, which the light pass was built from,
+// isn't in it: a card runs it with few registers.
+void main()
+{
+	rayPixel = ivec2(gl_FragCoord.xy);
+	outLight = uvec4(floatBitsToUint(-1.0), floatBitsToUint(-1.0), 0u, 0u);
+	int blockColumn = rayPixel.x, blockRow = rayPixel.y;
+	int topRow = blockRow * uPixelSize, leftColumn = blockColumn * uPixelSize;
+	vec2 offset = uRayOffset;
+	float planeV = uEyePlane.z > 0.0 ? (uEyePlane.y - (float(topRow) + float(uPixelSize) * (0.5 + offset.y))) / uEyePlane.z
+		: (1.0 - (float(topRow) + float(uPixelSize) * (0.5 + offset.y)) * 2.0 / float(uViewSize.y)) * uHalfPlane.y;
+	float planeU = uEyePlane.z > 0.0 ? ((float(leftColumn) + float(uPixelSize) * (0.5 + offset.x)) - uEyePlane.x) / uEyePlane.z
+		: ((float(leftColumn) + float(uPixelSize) * (0.5 + offset.x)) * 2.0 / float(uViewSize.x) - 1.0) * uHalfPlane.x;
+	vec3 rayDirection = uForward + planeU * uRight + planeV * uUp;
+	rayDirection.z /= ZScale;
+	rayDirection /= sqrt(rayDirection.x * rayDirection.x + rayDirection.y * rayDirection.y + rayDirection.z * rayDirection.z);
+	vec3 rayOrigin = uEye;
+	uvec4 walked = texelFetch(uWalkedHit, rayPixel, 0);
+	if ((walked.y >> 31) == 0u) return;
+	Hit hit;
+	hit.color = 0u; hit.t = 0.0; hit.axis = -1; hit.part = 0; hit.voxel = ivec3(0); hit.glassT = 0.0; hit.glassAxis = -1;
+	int hitTile, endAxis;
+	float endDistance;
+	if (walkedHit(walked, hit, hitTile, endDistance, endAxis) != RAY_HIT) return;
+	vec3 normal = vec3(0.0, 0.0, 1.0);
+	if (hit.axis >= 0)
+	{
+		normal.z = 0.0;
+		normal[hit.axis] = rayDirection[hit.axis] > 0.0 ? -1.0 : 1.0;
+	}
+	float closed = -1.0, blocked = -1.0;
+	if (uAmbientOcclusion != 0 && !hit.emissive && hit.t < CreaseFadeTo) closed = crease(rayOrigin + rayDirection * hit.t + normal * 0.5, normal);
+	float daylight = uUnderwater != 0 || uOvercast != 0 || uSky == SkyVoid ? 0.0 : 1.0 - uNight;
+	if (daylight > 0.3 && dot(normal, uSunDir) > 0.05 && hit.t < 640.0)
+	{
+		vec3 surfacePoint = rayOrigin + rayDirection * hit.t + normal * 1.5;
+		int sunRays = uSoftShadows != 0 ? 4 : 1;
+		float found = 0.0;
+		int sunSays = sunRays == 1 ? sunMapSays(surfacePoint, normal) : 0; // (surely in the sun or its shadow: no ray)
+		if (sunSays != 0) sunRays = 0;
+		if (sunSays < 0) found = 1.0;
+		blocked = sunRaysBlocked(surfacePoint, blockColumn, blockRow, sunRays, found);
+	}
+	outLight = uvec4(floatBitsToUint(blocked), floatBitsToUint(closed), 0u, 0u);
 }
 #endif
 )";

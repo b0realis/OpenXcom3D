@@ -1071,6 +1071,7 @@ struct FirstPersonGpu::State
 	bool setMirrorFlags(int width, int height);
 	bool mirrorGoesBroken = false; // this card won't draw the marks' picture, or build the two goes' programs: "Reflections" in one go
 	bool mirrorPassBroken = false; // ... nor the mirror pass's (see castRays): the second go, as without the passes
+	bool leanLightBroken = false;  // the lean light pass won't build (see lightFirst): the one built from the whole shading
 	bool mirrorsInOneGo() const; // "Reflections" drawn in one go from the start on this card (see castRays): prebuild builds that program
 	void freeTargets(Targets &sized);
 	bool keepTargets = false; // setTargets leaves the pictures it has, however many
@@ -1656,7 +1657,7 @@ bool FirstPersonGpu::State::buildOnce(Program &built, bool results, int extras, 
 		+ ((extras & 128) ? "#define METAL\n" : "")
 		+ (passes ? "#define FIRST_SURFACES\n" : "") + (passes && !(extras & 1024) ? "#define WALKED\n" : "") + ((extras & 1024) ? "#define WALK_PASS\n" : "")
 		+ ((extras & 2048) ? "#define LIGHT_PASS\n#define SUN_LOOKUP\n" : "") + ((extras & 8192) ? "#define LAMP_PASS\n" : "") + ((extras & 4096) ? "#define PASSES\n" : "")
-		+ ((extras & 16384) ? "#define MIRROR_RECORD\n" : "") + ((extras & 32768) ? "#define MIRROR_WALK\n" : "")
+		+ ((extras & 16384) ? "#define MIRROR_RECORD\n" : "") + ((extras & 32768) ? "#define MIRROR_WALK\n" : "") + ((extras & 65536) ? "#define LEAN_LIGHT\n" : "")
 		+ HeaderSource + shaderConstants() + WalkSource + ShadeSource;
 	const std::string vertexSource = shaderHead() + VertexSource;
 	const char *sources[2] = { vertexSource.c_str(), raySource.c_str() };
@@ -2331,7 +2332,7 @@ FirstPersonGpu::State::Program *FirstPersonGpu::State::variantFor(int extras, in
 	{
 		return nullptr;
 	}
-	const int kind = (extras & ~(4 | (mirrorGo ? 0 : 64) | 1024 | 2048 | 4096 | 8192 | 32768)) | which;
+	const int kind = (extras & ~(4 | (mirrorGo ? 0 : 64) | 1024 | 2048 | 4096 | 8192 | 32768 | 65536)) | which;
 	auto found = variantPrograms.find(kind);
 	if (found == variantPrograms.end())
 	{
@@ -2362,7 +2363,17 @@ FirstPersonGpu::State::Program *FirstPersonGpu::State::variantFor(int extras, in
  */
 bool FirstPersonGpu::State::lightFirst(const Frame &rays, int columns, int rows, int extras)
 {
-	Program *const lighting = lightBroken ? nullptr : variantFor(extras, 2048);
+	// (The lean light pass where it can: first person's plain frame, its rays from the eye; else the one built from the
+	// whole shading. OPENXCOM3D_GPU_LEAN_LIGHT=0: that one, to compare.)
+	static const char *const leanAsked = getenv("OPENXCOM3D_GPU_LEAN_LIGHT");
+	const bool leanWanted = !leanLightBroken && rays.ortho == 0 && rays.clipTop <= 0.0f && rays.isoTurned == 0 && !(leanAsked && std::strcmp(leanAsked, "0") == 0);
+	Program *lighting = nullptr;
+	if (leanWanted && !lightBroken)
+	{
+		lighting = variantFor(extras, 2048 | 65536);
+		if (!lighting) leanLightBroken = true;
+	}
+	if (!lighting) lighting = lightBroken ? nullptr : variantFor(extras, 2048);
 	if (!lighting || !lightPass(rays, columns, rows, *lighting, false))
 	{
 		return false;
@@ -5775,12 +5786,14 @@ void FirstPersonGpu::prebuild(int extras)
 			if (kind & 64)
 			{
 				if (!buildingStopped) state.variantFor(kind, 4096, true); // (the mirrors' second go's, see castRays)
+				if (!buildingStopped) state.variantFor(kind & ~64, 32768); // (... and the mirror pass's)
 				continue;
 			}
-			for (int which : { 2048, 8192, 4096 })
+			for (int which : { 2048 | 65536, 2048, 8192, 4096 })
 			{
 				if (!buildingStopped) state.variantFor(kind, which);
 			}
+			if ((kind & 32) && !buildingStopped) state.variantFor(kind | 2 | 16384, 4096); // (the first go that notes the mirrors' rays)
 		}
 		// (3DIso's, research: its program, a big one (9 s to build here with no cache, the game standing still at its first
 		// frame), and its sun map's; the CPU draws 3DIso meanwhile, as it draws the 3D view)
