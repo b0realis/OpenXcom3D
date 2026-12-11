@@ -269,6 +269,8 @@ public:
 		Uint32 *notes = nullptr;       // four numbers a pixel: the unit veil left, own colours | smoke veil << 1, 1 + the last solid sprite's number, 1 + the last pile's; null: not asked
 		int patch[4] = {};             // ... or only those of a patch of the view (left, top, width, height; none wide: no patch), row by row from its top:
 		Uint32 *patchNotes = nullptr;  // what the player points at is read from the notes round the pointer
+		int *patchLateAt = nullptr;    // set: the patch comes back a frame late (the game's thread needn't wait for the card to finish the
+		                               // frame): patchNotes gets the last frame's patch, and this its left, top, width, height (width 0: none)
 	};
 	/// The frame as shown, put together on the card after the units and effects (see present): for a display fed
 	/// straight from the card (a headset's), nothing of the picture need come back at all.
@@ -373,6 +375,21 @@ public:
 	/// VR shell's context joins it too, and so reads the eyes' textures; made the first time either asks, never
 	/// current anywhere, kept for the game's life); null elsewhere, or if it can't be made. An EGLContext.
 	static void *shareContext();
+	/// Linux: the game window's EGL display, context and config (the engine's OpenGL output, where it draws through EGL),
+	/// noted on the main thread before the card opens (noteWindowContext); the card then opens in its share group, and a
+	/// frame put together stays on the card for the window to show (see Present::pixels, takePresentFence). All null
+	/// where there is none (software output; GLX; OPENXCOM3D_GPU_DIRECT=0).
+	struct WindowContext { void *display = nullptr, *context = nullptr; int config = 0; };
+	static void noteWindowContext();
+	static WindowContext windowContext();
+	/// Whether the context the game's window draws with now is still the one noted (a display made anew has another: the
+	/// card's frames are no longer in its share group).
+	static bool windowContextCurrent();
+	/// The fence after the last frame put together that stays on the card (null: none): the window waits for it before it
+	/// shows the frame. Taken once.
+	void *takePresentFence();
+	/// The window has drawn the frame: its fence, which the next frame put together waits for before it draws over it.
+	void frameShown(void *fence);
 	/// The depth of the units and effects last drawn for a view of this size, read back after all (see Effects::readDepth).
 	bool readEffectsDepth(int width, int height, float *depth);
 	/// One pixel of that depth (the column and the row from the top): for a mark that asks about a single spot, so the

@@ -104,6 +104,7 @@ FirstPersonGpu *sharedGpu(bool open, bool *opened = nullptr)
 	if (open && !shared.tried)
 	{
 		shared.tried = true;
+		FirstPersonGpu::noteWindowContext(); // (the game window's context, current on this thread: the card may join its share group)
 		shared.opening = std::thread([&shared] {
 			const char *device = getenv("OPENXCOM3D_GPU_DEVICE");
 			// (The programs for "Coloured lights", "Reflections", "Light shafts" and "Surface relief", if those are on, before the card is called ready.)

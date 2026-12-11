@@ -44,6 +44,8 @@
  */
 #include "FirstPersonApi.h"
 #include <algorithm>
+#include <cstdlib>
+#include <cstring>
 #include <istream>
 #include <sstream>
 #include <string>
@@ -54,6 +56,8 @@
 #include "../Engine/Screen.h"
 #include "../Engine/Surface.h"
 #include "FirstPersonView.h"
+#include "FirstPersonGpu.h"
+#include "../Engine/Logger.h"
 #ifndef __NO_OPENGL
 #include <SDL_opengl.h>
 #endif
@@ -332,6 +336,284 @@ void presentAtFlip(SDL_Surface *display, int x, int y, int width, int height)
 	if (SDL_MUSTLOCK(display)) SDL_UnlockSurface(display);
 }
 
+namespace
+{
+// A frame left on the card for this flip (see presentOnCard), and whether showing one ever failed (then never again).
+struct OnCard
+{
+	bool set = false;
+	unsigned texture = 0;
+	void *fence = nullptr;
+	const SDL_Surface *canvas = nullptr;
+	int scale = 1;
+	SDL_Color palette[256];
+} onCard;
+bool onCardBroken = false;
+
+#ifndef __NO_OPENGL
+// The few calls of OpenGL 2.0 and sync objects the drawing needs, which the engine's OpenGL output (1.1's own calls)
+// doesn't declare everywhere: from SDL, once.
+typedef GLuint (APIENTRY *CreateShaderCall)(GLenum);
+typedef void (APIENTRY *ShaderSourceCall)(GLuint, GLsizei, const char *const *, const GLint *);
+typedef void (APIENTRY *CompileShaderCall)(GLuint);
+typedef void (APIENTRY *GetShaderivCall)(GLuint, GLenum, GLint *);
+typedef void (APIENTRY *GetInfoLogCall)(GLuint, GLsizei, GLsizei *, char *);
+typedef GLuint (APIENTRY *CreateProgramCall)();
+typedef void (APIENTRY *AttachShaderCall)(GLuint, GLuint);
+typedef void (APIENTRY *LinkProgramCall)(GLuint);
+typedef void (APIENTRY *UseProgramCall)(GLuint);
+typedef GLint (APIENTRY *GetUniformLocationCall)(GLuint, const char *);
+typedef void (APIENTRY *Uniform1iCall)(GLint, GLint);
+typedef void (APIENTRY *Uniform2fCall)(GLint, GLfloat, GLfloat);
+typedef void (APIENTRY *ActiveTextureCall)(GLenum);
+typedef void *(APIENTRY *FenceSyncCall)(GLenum, GLbitfield);
+typedef void (APIENTRY *WaitSyncCall)(void *, GLbitfield, Uint64);
+typedef void (APIENTRY *DeleteSyncCall)(void *);
+struct OnCardGl
+{
+	bool loaded = false, ok = false;
+	CreateShaderCall createShader; ShaderSourceCall shaderSource; CompileShaderCall compileShader; GetShaderivCall getShaderiv; GetInfoLogCall getShaderInfoLog;
+	CreateProgramCall createProgram; AttachShaderCall attachShader; LinkProgramCall linkProgram; GetShaderivCall getProgramiv; GetInfoLogCall getProgramInfoLog;
+	UseProgramCall useProgram; GetUniformLocationCall uniformLocation; Uniform1iCall uniform1i; Uniform2fCall uniform2f; ActiveTextureCall activeTexture;
+	FenceSyncCall fenceSync; WaitSyncCall waitSync; DeleteSyncCall deleteSync;
+	GLuint program = 0, canvasTexture = 0, paletteTexture = 0;
+	int canvasWidth = 0, canvasHeight = 0;
+} gl;
+
+// The frame's pixel where the game's screen holds the key (the screen's own pixel at the same place, as presentAtFlip finds
+// it), else nothing (the screen, drawn already, shows): the overlays' canvas where it has a colour, through the palette,
+// else the card's frame. The picture area's corners are 0..1 in vAt, from the top left.
+const char *const OnCardVertex = R"(#version 120
+varying vec2 vAt;
+void main() { gl_Position = ftransform(); vAt = gl_MultiTexCoord0.xy; }
+)";
+const char *const OnCardFragment = R"(#version 120
+uniform sampler2D uScreen, uCard, uCanvas, uPalette;
+uniform vec2 uScreenTo;   // the screen's share of its texture
+uniform vec2 uPicture;    // the picture area, pixels
+uniform vec2 uCanvasSize; // the canvas texture, pixels (its pixels: uScale of the area's each way)
+uniform vec2 uCanvasUsed; // ... of it the canvas, pixels
+uniform float uScale;
+varying vec2 vAt;
+void main()
+{
+	vec3 screen = texture2D(uScreen, vAt * uScreenTo).rgb * 255.0;
+	if (screen.r > 0.5 || screen.g > 0.5 || abs(screen.b - 1.0) > 0.5) discard;
+	vec2 canvasPixel = floor(floor(vAt * uPicture) / uScale);
+	float index = 0.0;
+	if (canvasPixel.x < uCanvasUsed.x && canvasPixel.y < uCanvasUsed.y) index = floor(texture2D(uCanvas, (canvasPixel + 0.5) / uCanvasSize).r * 255.0 + 0.5);
+	gl_FragColor = vec4(index > 0.5 ? texture2D(uPalette, vec2((index + 0.5) / 256.0, 0.5)).rgb : texture2D(uCard, vAt).rgb, 1.0);
+}
+)";
+
+bool loadOnCardGl()
+{
+	if (gl.loaded) return gl.ok;
+	gl.loaded = true;
+	auto get = [](const char *name) { return SDL_GL_GetProcAddress(name); };
+	gl.createShader = (CreateShaderCall)get("glCreateShader"); gl.shaderSource = (ShaderSourceCall)get("glShaderSource");
+	gl.compileShader = (CompileShaderCall)get("glCompileShader"); gl.getShaderiv = (GetShaderivCall)get("glGetShaderiv");
+	gl.getShaderInfoLog = (GetInfoLogCall)get("glGetShaderInfoLog"); gl.createProgram = (CreateProgramCall)get("glCreateProgram");
+	gl.attachShader = (AttachShaderCall)get("glAttachShader"); gl.linkProgram = (LinkProgramCall)get("glLinkProgram");
+	gl.getProgramiv = (GetShaderivCall)get("glGetProgramiv"); gl.getProgramInfoLog = (GetInfoLogCall)get("glGetProgramInfoLog");
+	gl.useProgram = (UseProgramCall)get("glUseProgram"); gl.uniformLocation = (GetUniformLocationCall)get("glGetUniformLocation");
+	gl.uniform1i = (Uniform1iCall)get("glUniform1i"); gl.uniform2f = (Uniform2fCall)get("glUniform2f"); gl.activeTexture = (ActiveTextureCall)get("glActiveTexture");
+	gl.fenceSync = (FenceSyncCall)get("glFenceSync"); gl.waitSync = (WaitSyncCall)get("glWaitSync"); gl.deleteSync = (DeleteSyncCall)get("glDeleteSync");
+	if (!gl.createShader || !gl.shaderSource || !gl.compileShader || !gl.getShaderiv || !gl.getShaderInfoLog || !gl.createProgram || !gl.attachShader || !gl.linkProgram
+		|| !gl.getProgramiv || !gl.getProgramInfoLog || !gl.useProgram || !gl.uniformLocation || !gl.uniform1i || !gl.uniform2f || !gl.activeTexture || !gl.fenceSync
+		|| !gl.waitSync || !gl.deleteSync)
+	{
+		Log(LOG_INFO) << "OpenXcom3D: the window's OpenGL lacks what showing the card's frames takes: they come back to be shown";
+		return false;
+	}
+	const char *sources[2] = { OnCardVertex, OnCardFragment };
+	const GLenum kinds[2] = { 0x8B31, 0x8B30 }; // (vertex, fragment)
+	gl.program = gl.createProgram();
+	for (int which = 0; which < 2; ++which)
+	{
+		const GLuint shader = gl.createShader(kinds[which]);
+		gl.shaderSource(shader, 1, &sources[which], nullptr);
+		gl.compileShader(shader);
+		GLint compiled = 0;
+		gl.getShaderiv(shader, 0x8B81, &compiled);
+		if (!compiled)
+		{
+			char log[1024] = "";
+			gl.getShaderInfoLog(shader, sizeof(log), nullptr, log);
+			Log(LOG_WARNING) << "OpenXcom3D: the window's shader for the card's frames would not compile: " << log;
+			return false;
+		}
+		gl.attachShader(gl.program, shader);
+	}
+	gl.linkProgram(gl.program);
+	GLint linked = 0;
+	gl.getProgramiv(gl.program, 0x8B82, &linked);
+	if (!linked)
+	{
+		char log[1024] = "";
+		gl.getProgramInfoLog(gl.program, sizeof(log), nullptr, log);
+		Log(LOG_WARNING) << "OpenXcom3D: the window's shader for the card's frames would not link: " << log;
+		return false;
+	}
+	gl.ok = true;
+	return true;
+}
+
+/// The frame left on the card, shown over the picture area (see presentOnCard): false if it can't be (then never again).
+bool showOnCard(SDL_Surface *screen, const Surface *view, int x, int y, int width, int height, int displayHeight)
+{
+	if (!view || !screen || !onCard.canvas || width <= 0 || height <= 0 || !FirstPersonGpu::windowContextCurrent() || !loadOnCardGl())
+	{
+		return false;
+	}
+	// The card's frame drawn: waited for on the card, not here.
+	gl.waitSync(onCard.fence, 0, ~(Uint64)0);
+	gl.deleteSync(onCard.fence);
+	onCard.fence = nullptr;
+	GLint screenTexture = 0, program = 0, minFilter = 0, magFilter = 0, screenTextureWidth = 0, screenTextureHeight = 0;
+	glGetIntegerv(GL_TEXTURE_BINDING_2D, &screenTexture);
+	glGetIntegerv(0x8B8D, &program); // (GL_CURRENT_PROGRAM: the engine's display filter's, given back after)
+	glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, &minFilter);
+	glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, &magFilter);
+	glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &screenTextureWidth);
+	glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &screenTextureHeight);
+	if (!screenTexture || screenTextureWidth <= 0 || screenTextureHeight <= 0)
+	{
+		return false;
+	}
+	// (the screen's own pixels, for the key: not smoothed)
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	// The canvas (a byte a pixel) and the palette, sent up.
+	const SDL_Surface *canvas = onCard.canvas;
+	gl.activeTexture(0x84C2);
+	if (!gl.canvasTexture || gl.canvasWidth < canvas->w || gl.canvasHeight < canvas->h)
+	{
+		if (!gl.canvasTexture) glGenTextures(1, &gl.canvasTexture);
+		glBindTexture(GL_TEXTURE_2D, gl.canvasTexture);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		gl.canvasWidth = canvas->w;
+		gl.canvasHeight = canvas->h;
+		glTexImage2D(GL_TEXTURE_2D, 0, 0x8040, gl.canvasWidth, gl.canvasHeight, 0, GL_LUMINANCE, GL_UNSIGNED_BYTE, nullptr);
+	}
+	glBindTexture(GL_TEXTURE_2D, gl.canvasTexture);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	glPixelStorei(GL_UNPACK_ROW_LENGTH, canvas->pitch);
+	glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, canvas->w, canvas->h, GL_LUMINANCE, GL_UNSIGNED_BYTE, canvas->pixels);
+	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+	gl.activeTexture(0x84C3);
+	if (!gl.paletteTexture)
+	{
+		glGenTextures(1, &gl.paletteTexture);
+		glBindTexture(GL_TEXTURE_2D, gl.paletteTexture);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		glTexImage2D(GL_TEXTURE_2D, 0, 0x8058, 256, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+	}
+	Uint8 colors[256 * 4];
+	for (int index = 0; index < 256; ++index)
+	{
+		colors[index * 4] = onCard.palette[index].r; colors[index * 4 + 1] = onCard.palette[index].g; colors[index * 4 + 2] = onCard.palette[index].b; colors[index * 4 + 3] = 255;
+	}
+	glBindTexture(GL_TEXTURE_2D, gl.paletteTexture);
+	glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 256, 1, GL_RGBA, GL_UNSIGNED_BYTE, colors);
+	gl.activeTexture(0x84C1);
+	glBindTexture(GL_TEXTURE_2D, (GLuint)onCard.texture);
+	gl.activeTexture(0x84C0);
+	gl.useProgram(gl.program);
+	gl.uniform1i(gl.uniformLocation(gl.program, "uScreen"), 0);
+	gl.uniform1i(gl.uniformLocation(gl.program, "uCard"), 1);
+	gl.uniform1i(gl.uniformLocation(gl.program, "uCanvas"), 2);
+	gl.uniform1i(gl.uniformLocation(gl.program, "uPalette"), 3);
+	gl.uniform2f(gl.uniformLocation(gl.program, "uScreenTo"), (float)screen->w / screenTextureWidth, (float)screen->h / screenTextureHeight);
+	gl.uniform2f(gl.uniformLocation(gl.program, "uPicture"), (float)width, (float)height);
+	gl.uniform2f(gl.uniformLocation(gl.program, "uCanvasSize"), (float)gl.canvasWidth, (float)gl.canvasHeight);
+	gl.uniform2f(gl.uniformLocation(gl.program, "uCanvasUsed"), (float)canvas->w, (float)canvas->h);
+	typedef void (APIENTRY *Uniform1fCall)(GLint, GLfloat);
+	static const Uniform1fCall uniform1f = (Uniform1fCall)SDL_GL_GetProcAddress("glUniform1f");
+	if (uniform1f) uniform1f(gl.uniformLocation(gl.program, "uScale"), (float)onCard.scale);
+	const int left = x, right = x + width, top = displayHeight - y, bottom = displayHeight - y - height;
+	glEnable(GL_TEXTURE_2D);
+	glDisable(GL_BLEND);
+	glBegin(GL_TRIANGLE_STRIP);
+	glTexCoord2f(0, 0); glVertex3i(left, top, 0);
+	glTexCoord2f(1, 0); glVertex3i(right, top, 0);
+	glTexCoord2f(0, 1); glVertex3i(left, bottom, 0);
+	glTexCoord2f(1, 1); glVertex3i(right, bottom, 0);
+	glEnd();
+	// Everything as the engine had it; and the card told when it may draw over the frame again.
+	gl.useProgram((GLuint)program);
+	gl.activeTexture(0x84C3); glBindTexture(GL_TEXTURE_2D, 0);
+	gl.activeTexture(0x84C2); glBindTexture(GL_TEXTURE_2D, 0);
+	gl.activeTexture(0x84C1); glBindTexture(GL_TEXTURE_2D, 0);
+	gl.activeTexture(0x84C0);
+	glBindTexture(GL_TEXTURE_2D, (GLuint)screenTexture);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, minFilter);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, magFilter);
+	if (FirstPersonGpu *gpu = readyFirstPersonGpu()) gpu->frameShown(gl.fenceSync(0x9117, 0)); // (GL_SYNC_GPU_COMMANDS_COMPLETE)
+	const GLenum error = glGetError();
+	while (glGetError() != GL_NO_ERROR); // (nothing of ours may trip the engine's own checks)
+	if (error != GL_NO_ERROR)
+	{
+		Log(LOG_WARNING) << "OpenXcom3D: showing the card's frame in the window failed (OpenGL error " << std::hex << error << "): they come back to be shown";
+		return false;
+	}
+	return true;
+}
+#endif
+}
+
+bool canPresentOnCard()
+{
+#ifdef __NO_OPENGL
+	return false;
+#else
+	return Screen::useOpenGL() && !onCardBroken;
+#endif
+}
+
+void grabAtFlipOpenGl(int width, int height)
+{
+#ifndef __NO_OPENGL
+	static const char *const asked = getenv("OPENXCOM3D_SHOT");
+	static long frames = 0;
+	const char *const file = asked ? std::strchr(asked, ':') : nullptr;
+	if (!file || ++frames != std::atol(asked) || width <= 0 || height <= 0)
+	{
+		return;
+	}
+	std::vector<Uint8> rows((size_t)width * height * 4);
+	glPixelStorei(GL_PACK_ALIGNMENT, 1);
+	glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rows.data());
+	SDL_Surface *grabbed = SDL_CreateRGBSurface(SDL_SWSURFACE, width, height, 32, 0x000000FF, 0x0000FF00, 0x00FF0000, 0);
+	if (!grabbed) return;
+	for (int row = 0; row < height; ++row) // (OpenGL's rows from the bottom)
+	{
+		std::memcpy((Uint8 *)grabbed->pixels + (size_t)row * grabbed->pitch, &rows[(size_t)(height - 1 - row) * width * 4], (size_t)width * 4);
+	}
+	SDL_SaveBMP(grabbed, file + 1);
+	SDL_FreeSurface(grabbed);
+	Log(LOG_INFO) << "OpenXcom3D: the window's picture at frame " << frames << " written to " << (file + 1) << " (OPENXCOM3D_SHOT)";
+#else
+	(void)width; (void)height;
+#endif
+}
+
+void presentOnCard(unsigned texture, void *fence, const SDL_Surface *canvas, int scale, const SDL_Color *palette)
+{
+	if (onCard.fence)
+	{
+		if (FirstPersonGpu *gpu = readyFirstPersonGpu()) gpu->frameShown(onCard.fence); // (one not shown: gone, on the card)
+	}
+	onCard.set = true;
+	onCard.texture = texture;
+	onCard.fence = fence;
+	onCard.canvas = canvas;
+	onCard.scale = std::max(1, scale);
+	for (int index = 0; index < 256; ++index) onCard.palette[index] = palette[index];
+}
+
 /**
  * The same with the engine's OpenGL output: it has just drawn the game's screen over the window
  * as a texture; the view goes over that as a texture of its own, the display's size, opaque
@@ -345,6 +627,24 @@ void presentAtFlip(SDL_Surface *display, int x, int y, int width, int height)
 void presentAtFlipOpenGl(SDL_Surface *screen, int x, int y, int width, int height, int displayHeight)
 {
 #ifndef __NO_OPENGL
+	if (onCard.set)
+	{
+		// The frame left on the card (see presentOnCard): shown from there. Failing, never again: the frames come back.
+		onCard.set = false;
+		const Surface *shown = viewToPresent;
+		viewToPresent = nullptr;
+		fullToPresent = nullptr;
+		if (!showOnCard(screen, shown, x, y, width, height, displayHeight))
+		{
+			onCardBroken = true;
+			if (onCard.fence)
+			{
+				if (FirstPersonGpu *gpu = readyFirstPersonGpu()) gpu->frameShown(onCard.fence);
+				onCard.fence = nullptr;
+			}
+		}
+		return;
+	}
 	const Surface *view = viewToPresent;
 	const Uint32 *fullColors = fullToPresent;
 	viewToPresent = nullptr;

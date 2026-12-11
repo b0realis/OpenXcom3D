@@ -76,6 +76,7 @@
 #include <pthread.h>
 #endif
 #include "../Engine/Logger.h"
+#include "../Engine/Options.h"
 #include "FirstPersonViewShared.h"
 
 namespace OpenXcom
@@ -184,6 +185,10 @@ bool GpuContext::create(int device, bool es)
 #else
 	const bool defaultDisplay = getenv("OPENXCOM3D_GPU_DEFAULT_DISPLAY") != nullptr;
 	const char *const libraryName = "libEGL.so.1";
+	// The game's window draws through EGL (its OpenGL output; SDL's offscreen driver, Wayland, X11 with EGL): the context
+	// goes on that window's display, in its share group, so the window can show the frames it finishes without their
+	// coming back (see FirstPersonGpu::noteWindowContext, presentAtFlipOpenGl). The card is then the window's.
+	const FirstPersonGpu::WindowContext window = es ? FirstPersonGpu::WindowContext() : FirstPersonGpu::windowContext();
 #endif
 	// EGL's own types and constants (its values), kept local: nothing else needs them.
 	typedef void *(*GetDisplay)(void *);
@@ -221,6 +226,34 @@ bool GpuContext::create(int device, bool es)
 	const auto queryString = (QueryString)symbol("eglQueryString");
 	const auto getError = (GetError)symbol("eglGetError");
 	_getProcAddress = (void *(*)(const char *))symbol("eglGetProcAddress");
+#ifndef __ANDROID__
+	if (window.context && device <= 0 && getDisplay && initialize && bindApi && chooseConfig && createContext && makeCurrent)
+	{
+		int major = 0, minor = 0;
+		const int configById[] = { 0x3028, window.config, 0x3038 }; // (EGL_CONFIG_ID: the window's own)
+		void *config = nullptr;
+		int configCount = 0;
+		const int coreWanted[] = { 0x3098, 3, 0x30FB, 3, 0x30FD, 1, 0x3038 }; // (3.3, core)
+		if (initialize(window.display, &major, &minor) && bindApi(0x30A2) && chooseConfig(window.display, configById, &config, 1, &configCount) && configCount == 1)
+		{
+			_context = createContext(window.display, config, window.context, coreWanted);
+		}
+		if (_context && makeCurrent(window.display, nullptr, nullptr, _context))
+		{
+			_display = window.display;
+			_borrowedDisplay = true;
+			_shared = true;
+			_es = false;
+			if (!loadFunctions()) return false;
+			const std::string version = (const char *)Gl::GetString(Gl::VERSION);
+			_name = std::string((const char *)Gl::GetString(Gl::RENDERER)) + " (OpenGL " + version + ", the game window's)";
+			Log(LOG_INFO) << "OpenXcom3D GPU: in the game window's share group: its frames are shown from the card";
+			return true;
+		}
+		Log(LOG_INFO) << "OpenXcom3D GPU: the game window's context would not share its textures (EGL error " << std::hex << getError() << "): a context of its own";
+		_context = nullptr;
+	}
+#endif
 	if (!getDisplay || !initialize || !bindApi || !chooseConfig || !createContext || !createPbuffer || !makeCurrent || !queryString || !getError || !_getProcAddress)
 	{
 		Log(LOG_WARNING) << "OpenXcom3D GPU: " << libraryName << " lacks a function";
@@ -343,7 +376,7 @@ void GpuContext::destroy()
 		if (makeCurrent) makeCurrent(_display, nullptr, nullptr, nullptr);
 		if (_surface && destroySurface) destroySurface(_display, _surface);
 		if (_context && destroyContext) destroyContext(_display, _context);
-		if (terminate) terminate(_display);
+		if (terminate && !_borrowedDisplay) terminate(_display); // (the window's is SDL's)
 	}
 	_display = _context = _surface = nullptr;
 	// The library stays loaded: drivers leave threads and handlers behind that outlive a dlclose.
@@ -976,6 +1009,7 @@ struct FirstPersonGpu::State
 	struct Program
 	{
 		Gl::UInt id = 0;
+		int extras = 0; // what it was built with (see build)
 		std::unordered_map<std::string, Gl::Int> locations; // its uniforms, by name
 	};
 	// ... and again with the coloured lights and the reflections in it, when their settings are on (see programFor).
@@ -1047,14 +1081,17 @@ struct FirstPersonGpu::State
 	// which the rays' program has already): else they are left out of the programs and the rays walk from the eye.
 	bool extraSamplers = false;
 	bool walkFirst(const Frame &rays, int columns, int rows, bool iso);
-	// The light pass (see lightFirst): the programs that do only the shading's walks at the sun and round the creases
-	// (LIGHT_PASS; 1: with "Surface relief"), what they found by the rays' picture's size, and whether this frame's shading
-	// takes it (the shader's uLit).
-	Program lightPrograms[2];
+	// The light pass (see lightFirst) and the shading after it: for a kind of frame's program (its extras), the light pass's
+	// (LIGHT_PASS: the same kind, only its shadow tests and crease) and the shading's that takes those and walks nothing
+	// (PASSES); built with the kinds (see prebuild), else the first time asked for. What the light pass found, by the rays'
+	// picture's size; whether this frame's shading took it.
+	std::map<int, Program> variantPrograms;
+	Program *variantFor(int extras, int which); // (which: 2048 the light pass, 8192 the lamp pass, 4096 the shading after them)
 	struct LightTarget { Gl::UInt framebuffer = 0, picture = 0; };
-	std::map<std::pair<int, int>, LightTarget> lightTargets;
-	bool litOn = false, lightBroken = false;
-	bool lightFirst(const Frame &rays, int columns, int rows);
+	std::map<std::pair<int, int>, LightTarget> lightTargets, lampTargets;
+	bool litOn = false, lightBroken = false, lampsPassed = false;
+	bool lightPass(const Frame &rays, int columns, int rows, Program &lighter, std::map<std::pair<int, int>, LightTarget> &pictures, int unit);
+	bool lightFirst(const Frame &rays, int columns, int rows, int extras); // (extras: the kind of frame's, see variantFor)
 	void resetSurfaces();
 	void groupSurfaceTiles(const Frame &frame);
 	bool buildFirstSurfaces();
@@ -1224,6 +1261,16 @@ struct FirstPersonGpu::State
 	};
 	std::map<std::array<int, 2>, PresentTargets> presentTargets;
 	bool present(const Present &frame);
+	// A frame that stays on the card for the game's window (see takePresentFence): the fence after it, and the window's
+	// after showing the last one (see frameShown), which the next one waits for before drawing over it.
+	void *presentFence = nullptr;
+	// The notes round the pointer read a frame late (see Effects::patchLateAt): two pack buffers in turn, each with its
+	// fence and the patch it holds.
+	struct LatePatch { Gl::UInt buffer = 0; void *fence = nullptr; int at[4] = {}; bool pending = false; };
+	LatePatch latePatches[2];
+	int latePatchNext = 0;
+	std::mutex shownMutex;
+	void *shownFence = nullptr;
 	// The eyes' pictures finished and kept on the card (see presentEye): the program, the pictures the CPU's part goes
 	// up in (by size of view), the finished pictures (by size, slot and eye), and each slot's fence.
 	Gl::UInt eyeProgram = 0;
@@ -1408,11 +1455,7 @@ bool FirstPersonGpu::State::start(int device)
 		walkBroken = true;
 		Log(LOG_INFO) << "OpenXcom3D GPU: no walk pass on this card: each pixel's shading walks its own ray";
 	}
-	if (extraSamplers && !walkBroken && (!build(lightPrograms[0], false, 2048) || !build(lightPrograms[1], false, 2048 | 16)))
-	{
-		lightBroken = true;
-		Log(LOG_INFO) << "OpenXcom3D GPU: no light pass on this card: each pixel's shading walks at the sun and round its creases itself";
-	}
+
 	// The waves' sine table, as FirstPersonViewRayCasting.cpp makes its own.
 	std::vector<float> sines(WaveSineSteps);
 	for (int step = 0; step < WaveSineSteps; ++step) sines[step] = (float)std::sin(step * 2.0 * Pi / WaveSineSteps);
@@ -1493,11 +1536,12 @@ bool FirstPersonGpu::State::build(Program &built, bool results, int extras)
 		+ ((extras & 32) ? "#define MIRROR_FLAGS\n" : "") + ((extras & 256) ? "#define ISO_RESULTS\n" : "") + ((extras & 512) ? "#define ISO_KEPT\n" : "") + ((extras & 64) ? "#define MIRROR_PASS\n" : "")
 		+ ((extras & 128) ? "#define METAL\n" : "")
 		+ (extraSamplers ? "#define FIRST_SURFACES\n" : "") + (extraSamplers && !(extras & 1024) ? "#define WALKED\n" : "") + ((extras & 1024) ? "#define WALK_PASS\n" : "")
-		+ ((extras & 2048) ? "#define LIGHT_PASS\n" : "") + (extraSamplers && !(extras & (1024 | 2048)) ? "#define LIT\n" : "")
+		+ ((extras & 2048) ? "#define LIGHT_PASS\n" : "") + ((extras & 8192) ? "#define LAMP_PASS\n" : "") + ((extras & 4096) ? "#define PASSES\n" : "")
 		+ HeaderSource + shaderConstants() + WalkSource + ShadeSource;
 	const std::string vertexSource = shaderHead() + VertexSource;
 	const char *sources[2] = { vertexSource.c_str(), raySource.c_str() };
 	const Gl::Enum kinds[2] = { Gl::VERTEX_SHADER, Gl::FRAGMENT_SHADER };
+	built.extras = extras;
 	built.id = Gl::CreateProgram();
 	for (int which = 0; which < 2; ++which)
 	{
@@ -1548,7 +1592,8 @@ bool FirstPersonGpu::State::build(Program &built, bool results, int extras)
 	// (the walk pass's findings, see walkFirst: the two units after)
 	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uWalkedHit"), BufferCount + 7);
 	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uWalkedGlass"), BufferCount + 8);
-	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uLight"), BufferCount + 9); // (the light pass's, see lightFirst)
+	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uLight"), BufferCount + 9);  // (the light pass's, see lightFirst)
+	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uLampAnswers"), BufferCount + 10); // (the lamp pass's)
 	return true;
 }
 
@@ -2164,35 +2209,81 @@ bool FirstPersonGpu::State::walkFirst(const Frame &rays, int columns, int rows, 
 }
 
 /**
- * The light pass: the shading's own walks at the sun ("Soft sun shadows": four of them) and round each pixel's crease
- * ("Ambient occlusion"), done by a program built from the shading with nothing else to show (LIGHT_PASS: the compiler
- * leaves the colours out), on the walk pass's findings; what they came to into a picture of the rays' size on the unit
- * BufferCount + 9, for the shading to take instead of walking (uLit). In the whole program those walks were half the
- * first person view's time (2026-12-11, X-Com Files' downtown at 2304x1440: 34 of 66 ms). After walkFirst, whose
- * findings must be bound. The framebuffer bound before is bound again.
+ * A kind of frame's program's light pass (LIGHT_PASS) or shading after it (PASSES), built the first time asked for: the kind
+ * as it is, but a pixel's later rays' and the mirrors' second go (they walk their own). Null if it won't build (then never).
+ */
+FirstPersonGpu::State::Program *FirstPersonGpu::State::variantFor(int extras, int which)
+{
+	if (!extraSamplers || walkBroken)
+	{
+		return nullptr;
+	}
+	const int kind = (extras & ~(4 | 64 | 1024 | 2048 | 4096 | 8192)) | which;
+	auto found = variantPrograms.find(kind);
+	if (found == variantPrograms.end())
+	{
+		found = variantPrograms.emplace(kind, Program()).first;
+		if (!build(found->second, false, kind))
+		{
+			Log(LOG_INFO) << "OpenXcom3D GPU: no " << (which == 2048 ? "light pass" : which == 8192 ? "lamp pass" : "shading on the passes' findings") << " for this kind of frame on this card";
+			found->second.id = 0;
+		}
+	}
+	return found->second.id ? &found->second : nullptr;
+}
+
+/**
+ * The light pass: every shadow test the shading makes (the sun's rays, "Soft sun shadows": four; the lamps', the
+ * flashlight's, the flares', the coloured lights') and each pixel's crease ("Ambient occlusion"), done by a program built
+ * from the same kind of frame's shading with nothing else to show (LIGHT_PASS: the compiler leaves the colours out), on the
+ * walk pass's findings: the tests' answers in order, a bit each, and the crease, into a picture of the rays' size on the
+ * unit BufferCount + 9, for the shading after it (PASSES) to take instead of walking: that shading has no walk in it at
+ * all, and a card runs it with far fewer registers (2026-12-11, X-Com Files' downtown, first person at 2304x1440: the
+ * shading with walks 18.9 ms, without 4.5). After walkFirst, whose findings must be bound. The framebuffer bound before is
+ * bound again.
  * @param rays The frame as the rays' program has it.
  * @param columns The rays' picture's width, a pixel a ray.
  * @param rows ... its height.
  * @return Lit: the shading may take it.
  */
-bool FirstPersonGpu::State::lightFirst(const Frame &rays, int columns, int rows)
+bool FirstPersonGpu::State::lightFirst(const Frame &rays, int columns, int rows, int extras)
 {
-	Program &lighter = lightPrograms[rays.relief > 0.0f ? 1 : 0];
-	if (lightBroken || !lighter.id)
+	Program *const lighting = lightBroken ? nullptr : variantFor(extras, 2048);
+	if (!lighting || !lightPass(rays, columns, rows, *lighting, lightTargets, BufferCount + 9))
 	{
 		return false;
 	}
+	// (the lamp pass only in a frame with something it would test: else the shading's tests of them never come)
+	lampsPassed = false;
+	if (rays.lampCount > 0 || rays.flashlight != 0 || rays.flareCount > 0 || rays.colorLightCount > 0)
+	{
+		Program *const lamping = variantFor(extras, 8192);
+		if (!lamping || !lightPass(rays, columns, rows, *lamping, lampTargets, BufferCount + 10))
+		{
+			return false;
+		}
+		lampsPassed = true;
+	}
+	return true;
+}
+
+/**
+ * One light pass (see lightFirst) into its picture of the rays' size (made the first time), bound on its unit after.
+ * The framebuffer bound before is bound again.
+ */
+bool FirstPersonGpu::State::lightPass(const Frame &rays, int columns, int rows, Program &lighter, std::map<std::pair<int, int>, LightTarget> &pictures, int unit)
+{
 	Gl::Int bound = 0;
 	Gl::GetIntegerv(0x8CA6, &bound); // (GL_DRAW_FRAMEBUFFER_BINDING: before a new target's is made and bound)
-	LightTarget &target = lightTargets[{ columns, rows }];
+	LightTarget &target = pictures[{ columns, rows }];
 	if (!target.framebuffer)
 	{
 		Gl::GenFramebuffers(1, &target.framebuffer);
 		Gl::BindFramebuffer(Gl::FRAMEBUFFER, target.framebuffer);
 		Gl::GenTextures(1, &target.picture);
-		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 9);
+		Gl::ActiveTexture(Gl::TEXTURE0 + unit);
 		Gl::BindTexture(Gl::TEXTURE_2D, target.picture);
-		Gl::TexImage2D(Gl::TEXTURE_2D, 0, (Gl::Int)Gl::RG32F, columns, rows, 0, Gl::RG, Gl::FLOAT, nullptr);
+		Gl::TexImage2D(Gl::TEXTURE_2D, 0, (Gl::Int)Gl::RGBA32UI, columns, rows, 0, Gl::RGBA_INTEGER, Gl::UNSIGNED_INT, nullptr);
 		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, (Gl::Int)Gl::NEAREST);
 		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, (Gl::Int)Gl::NEAREST);
 		Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0, Gl::TEXTURE_2D, target.picture, 0);
@@ -2201,7 +2292,7 @@ bool FirstPersonGpu::State::lightFirst(const Frame &rays, int columns, int rows)
 		{
 			lightBroken = true;
 			Gl::BindFramebuffer(Gl::FRAMEBUFFER, (Gl::UInt)bound);
-			Log(LOG_WARNING) << "OpenXcom3D GPU: this card can't keep the light pass's findings: each pixel's shading walks at the sun itself";
+			Log(LOG_WARNING) << "OpenXcom3D GPU: this card can't keep the light passes' findings: each pixel's shading walks its own shadows";
 			return false;
 		}
 	}
@@ -2218,14 +2309,14 @@ bool FirstPersonGpu::State::lightFirst(const Frame &rays, int columns, int rows)
 	program = shading;
 	Gl::UseProgram(shading->id);
 	Gl::BindFramebuffer(Gl::FRAMEBUFFER, (Gl::UInt)bound);
-	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 9);
+	Gl::ActiveTexture(Gl::TEXTURE0 + unit);
 	Gl::BindTexture(Gl::TEXTURE_2D, target.picture);
 	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
 	const Gl::Enum error = Gl::GetError();
 	if (error != Gl::NoError)
 	{
 		lightBroken = true;
-		Log(LOG_WARNING) << "OpenXcom3D GPU: the light pass failed (GL error " << error << "): each pixel's shading walks at the sun itself";
+		Log(LOG_WARNING) << "OpenXcom3D GPU: a light pass failed (GL error " << error << "): each pixel's shading walks its own shadows";
 		return false;
 	}
 	return true;
@@ -2554,7 +2645,7 @@ void FirstPersonGpu::State::setScene(const Frame &frame)
 	Gl::Uniform1i(location("uOrtho"), frame.ortho);
 	Gl::Uniform1i(location("uPrimeOn"), primeOn ? 1 : 0); // (set again for the first program once the first surfaces are drawn)
 	Gl::Uniform1i(location("uWalked"), walkedOn ? 1 : 0); // (the same, once the walk pass has walked)
-	Gl::Uniform1i(location("uLit"), litOn ? 1 : 0);       // (... and the light pass has lit)
+	Gl::Uniform1i(location("uLampsPassed"), lampsPassed ? 1 : 0); // (... and the lamp pass)
 	Gl::Uniform3f(location("uOrthoCentre"), frame.orthoCentre[0], frame.orthoCentre[1], frame.orthoCentre[2]);
 	Gl::Uniform1f(location("uOrthoSpan"), frame.orthoSpan);
 	Gl::Uniform1f(location("uClipBottom"), frame.clipBottom);
@@ -2873,7 +2964,7 @@ void FirstPersonGpu::State::readPicture(int attachment, int width, int height, i
  */
 bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timing *timing)
 {
-	struct PrimeOff { bool &on, &walked, &lit; ~PrimeOff() { on = walked = lit = false; } } primeOff{ primeOn, walkedOn, litOn }; // (this frame's first surfaces, walk and light: only for its rays)
+	struct PrimeOff { bool &on, &walked, &lit, &lamps; ~PrimeOff() { on = walked = lit = lamps = false; } } primeOff{ primeOn, walkedOn, litOn, lampsPassed }; // (this frame's first surfaces, walk and light: only for its rays)
 	// Setting "Render scale": fewer rays than the view has blocks of pixels, each through the middle of its share of
 	// the picture, and the pictures they make magnified to the view's size on the card (see UpscaleSource): all that
 	// comes after (the units and effects, the bloom, the frame) finds pictures of the view's size, as with a ray a block.
@@ -3100,8 +3191,20 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 		// OPENXCOM3D_GPU_LIGHT_PASS=0: the shading walks them itself, to compare.
 		static const char *const lightAsked = getenv("OPENXCOM3D_GPU_LIGHT_PASS");
 		stages.begin(StageLightPass);
-		litOn = walkedOn && resultsKind == 0 && !(lightAsked && std::strcmp(lightAsked, "0") == 0) && lightFirst(rays, rayColumnsCast, rayRowsCast);
-		Gl::Uniform1i(location("uLit"), litOn ? 1 : 0);
+		litOn = walkedOn && resultsKind == 0 && !(lightAsked && std::strcmp(lightAsked, "0") == 0) && lightFirst(rays, rayColumnsCast, rayRowsCast, program->extras);
+		if (litOn)
+		{
+			// (the shading that walks nothing, taking the walk pass's and the light pass's findings: see PASSES)
+			Program *const passes = variantFor(program->extras, 4096);
+			if (passes)
+			{
+				program = passes;
+				Gl::UseProgram(program->id);
+				setScene(rays);
+				Gl::Uniform2f(location("uRayOffset"), 0.0f, 0.0f);
+			}
+			else litOn = false;
+		}
 		stages.begin(StageRays); // (the shading, with what the passes found)
 		drawOver(marked || resultsKind ? 5 : 4);
 		if (keeping)
@@ -4225,6 +4328,16 @@ bool FirstPersonGpu::State::present(const Present &frame)
 	PresentTargets &kept = found->second;
 	stages.picture(frame.width, frame.height, false);
 	stages.begin(StagePresent);
+	{
+		// (the game's window may still be showing the last frame from this texture: the card waits for that first)
+		void *shown = nullptr;
+		{
+			std::lock_guard<std::mutex> lock(shownMutex);
+			std::swap(shown, shownFence);
+		}
+		if (shown && Gl::WaitSync) Gl::WaitSync(shown, 0, ~(std::uint64_t)0);
+		if (shown) Gl::DeleteSync(shown);
+	}
 	if (!presentProgram && !buildPresent())
 	{
 		return false;
@@ -4307,6 +4420,13 @@ bool FirstPersonGpu::State::present(const Present &frame)
 	if (frame.pixels)
 	{
 		readPicture(0, frame.width, frame.height, 2, frame.pixels, frame.width);
+	}
+	else if (context.shared() && !context.es())
+	{
+		// (it stays on the card for the game's window: the window waits for this fence, see takePresentFence)
+		if (presentFence) Gl::DeleteSync(presentFence);
+		presentFence = Gl::FenceSync(Gl::SYNC_GPU_COMMANDS_COMPLETE, 0);
+		Gl::Flush();
 	}
 	stages.end();
 	Gl::UseProgram(program->id);
@@ -4919,7 +5039,8 @@ bool FirstPersonGpu::State::drawEffects(const Effects &effects, const Output &ou
 		start = std::chrono::steady_clock::now();
 	}
 	// The finished pictures, back to the view.
-	const bool reads = effects.readColor || effects.readGlow || effects.readDepth || effects.notes || (effects.patchNotes && effects.patch[2] > 0 && effects.patch[3] > 0)
+	const bool late = effects.patchLateAt && Gl::MapBufferRange && Gl::UnmapBuffer && Gl::ClientWaitSync;
+	const bool reads = effects.readColor || effects.readGlow || effects.readDepth || effects.notes || (effects.patchNotes && !late && effects.patch[2] > 0 && effects.patch[3] > 0)
 		|| ((output.trueColor || effects.rayColors) && rayPixelSize == 1);
 	if (reads) stages.begin(StageReadBack);
 	if (washed && effects.readColor)
@@ -4945,7 +5066,44 @@ bool FirstPersonGpu::State::drawEffects(const Effects &effects, const Output &ou
 	{
 		readPicture(3, effects.width, effects.height, 3, effects.notes, effects.width);
 	}
-	if (effects.patchNotes && effects.patch[2] > 0 && effects.patch[3] > 0)
+	if (effects.patchNotes && late)
+	{
+		// The last frame's patch (done on the card by now, or waited for here: a frame behind at most), then this frame's
+		// read into a pack buffer, to be taken next frame.
+		effects.patchLateAt[2] = 0;
+		LatePatch &last = latePatches[latePatchNext ^ 1];
+		if (last.pending)
+		{
+			last.pending = false;
+			Gl::ClientWaitSync(last.fence, Gl::SYNC_FLUSH_COMMANDS_BIT, ~(std::uint64_t)0);
+			Gl::DeleteSync(last.fence);
+			last.fence = nullptr;
+			const size_t patchBytes = (size_t)last.at[2] * last.at[3] * 16;
+			Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, last.buffer);
+			if (const void *mapped = Gl::MapBufferRange(Gl::PIXEL_PACK_BUFFER, 0, (Gl::SizeiPtr)patchBytes, Gl::MAP_READ_BIT))
+			{
+				std::memcpy(effects.patchNotes, mapped, patchBytes);
+				std::copy(last.at, last.at + 4, effects.patchLateAt);
+				Gl::UnmapBuffer(Gl::PIXEL_PACK_BUFFER);
+			}
+			Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, 0);
+		}
+		if (effects.patch[2] > 0 && effects.patch[3] > 0)
+		{
+			LatePatch &now = latePatches[latePatchNext];
+			if (!now.buffer) Gl::GenBuffers(1, &now.buffer);
+			Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, now.buffer);
+			Gl::BufferData(Gl::PIXEL_PACK_BUFFER, (Gl::SizeiPtr)effects.patch[2] * effects.patch[3] * 16, nullptr, Gl::STREAM_READ);
+			Gl::ReadBuffer(Gl::COLOR_ATTACHMENT0 + 3);
+			Gl::ReadPixels(effects.patch[0], effects.patch[1], effects.patch[2], effects.patch[3], Gl::RGBA_INTEGER, Gl::UNSIGNED_INT, nullptr);
+			Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, 0);
+			now.fence = Gl::FenceSync(Gl::SYNC_GPU_COMMANDS_COMPLETE, 0);
+			std::copy(effects.patch, effects.patch + 4, now.at);
+			now.pending = true;
+			latePatchNext ^= 1;
+		}
+	}
+	else if (effects.patchNotes && effects.patch[2] > 0 && effects.patch[3] > 0)
 	{
 		Gl::ReadBuffer(Gl::COLOR_ATTACHMENT0 + 3);
 		Gl::ReadPixels(effects.patch[0], effects.patch[1], effects.patch[2], effects.patch[3], Gl::RGBA_INTEGER, Gl::UNSIGNED_INT, effects.patchNotes);
@@ -5050,6 +5208,18 @@ void FirstPersonGpu::prebuild(int extras)
 			if ((mask || (extras & (16 | 128))) && (!(mask & 2) || oneGo || (extras & 4))) build(wanted, false);
 			if ((mask & 2) && oneGo) progressMade(RaysWeight * ((extras & 4) ? 2 : 1)); // (counted by beginProgress, which doesn't know the card)
 			if (extras & 4) build(wanted, false, true);
+		}
+		// (first person's light pass and the shading on the passes' findings, for each kind built above that a frame's first
+		// go uses: see variantFor)
+		std::vector<int> kinds = { 0 };
+		for (const auto &built : state.extraPrograms) kinds.push_back(built.first);
+		for (int kind : kinds)
+		{
+			if (kind & (4 | 64 | 256)) continue;
+			for (int which : { 2048, 8192, 4096 })
+			{
+				if (!buildingStopped) state.variantFor(kind, which);
+			}
 		}
 		// (3DIso's, research: its program, a big one (9 s to build here with no cache, the game standing still at its first
 		// frame), and its sun map's; the CPU draws 3DIso meanwhile, as it draws the 3D view)
@@ -5576,6 +5746,81 @@ void *FirstPersonGpu::shareContext()
 	return root;
 #else
 	return nullptr;
+#endif
+}
+
+void *FirstPersonGpu::takePresentFence()
+{
+	void *fence = nullptr;
+	_state->run([&] { std::swap(fence, _state->presentFence); });
+	return fence;
+}
+
+void FirstPersonGpu::frameShown(void *fence)
+{
+	State &state = *_state;
+	std::lock_guard<std::mutex> lock(state.shownMutex);
+	if (state.shownFence) std::swap(state.shownFence, fence); // (an older one not waited for yet: deleted below, on the card's thread)
+	else state.shownFence = fence, fence = nullptr;
+	if (fence) state.run([fence] { Gl::DeleteSync(fence); });
+}
+
+namespace
+{
+std::mutex windowNoting;
+FirstPersonGpu::WindowContext windowNoted;
+}
+
+void FirstPersonGpu::noteWindowContext()
+{
+	WindowContext found;
+#if defined(__linux__) && !defined(__ANDROID__)
+	static const char *const asked = getenv("OPENXCOM3D_GPU_DIRECT");
+	if (Options::useOpenGL && !(asked && std::strcmp(asked, "0") == 0))
+	{
+		// (SDL's libEGL, opened again: the same one; a window that draws through GLX has no EGL context current)
+		if (void *const library = dlopen("libEGL.so.1", RTLD_NOW | RTLD_LOCAL))
+		{
+			typedef void *(*GetCurrent)();
+			typedef unsigned (*QueryContext)(void *, void *, int, int *);
+			const auto currentContext = (GetCurrent)dlsym(library, "eglGetCurrentContext");
+			const auto currentDisplay = (GetCurrent)dlsym(library, "eglGetCurrentDisplay");
+			const auto queryContext = (QueryContext)dlsym(library, "eglQueryContext");
+			void *const context = currentContext ? currentContext() : nullptr, *const display = currentDisplay ? currentDisplay() : nullptr;
+			int config = 0;
+			if (context && display && queryContext && queryContext(display, context, 0x3028, &config)) // (EGL_CONFIG_ID)
+			{
+				found.display = display;
+				found.context = context;
+				found.config = config;
+			}
+		}
+	}
+#endif
+	std::lock_guard<std::mutex> lock(windowNoting);
+	windowNoted = found;
+}
+
+FirstPersonGpu::WindowContext FirstPersonGpu::windowContext()
+{
+	std::lock_guard<std::mutex> lock(windowNoting);
+	return windowNoted;
+}
+
+bool FirstPersonGpu::windowContextCurrent()
+{
+#if defined(__linux__) && !defined(__ANDROID__)
+	static void *(*currentContext)() = nullptr;
+	if (!currentContext)
+	{
+		void *const library = dlopen("libEGL.so.1", RTLD_NOW | RTLD_LOCAL);
+		currentContext = library ? (void *(*)())dlsym(library, "eglGetCurrentContext") : nullptr;
+		if (!currentContext) return false;
+	}
+	const void *const now = currentContext();
+	return now && now == windowContext().context;
+#else
+	return false;
 #endif
 }
 

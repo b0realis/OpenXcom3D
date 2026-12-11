@@ -4072,6 +4072,17 @@ void FirstPersonMode::drawOverlays(SDL_Surface *target, bool forHud, bool compos
 		// over it at their own scale, the display's size, and that is what is laid into the
 		// display under whatever the game's screen holds (its warnings, windows and pointer).
 		SDL_Surface *picture = _composed->getSurface();
+		// The frame left on the card (see FirstPersonView::cardOnCard): the game's window shows it with the overlays' canvas
+		// over it (see FirstPerson::presentOnCard), nothing put together here.
+		unsigned cardTexture = 0;
+		void *cardFence = nullptr;
+		if (_view->shown() && _view->getWidth() == picture->w && _view->getHeight() == picture->h && _view->cardOnCard(cardTexture, cardFence))
+		{
+			_composed->setPalette(_state->getPalette());
+			FirstPerson::presentOnCard(cardTexture, cardFence, _canvas->getSurface(), std::max(1, _uiScale), _state->getPalette());
+			FirstPerson::presentView(_composed, nullptr);
+			return;
+		}
 		if (_view->shown() && _view->getWidth() == picture->w && _view->getHeight() == picture->h)
 		{
 			SDL_Surface *seen = _view->getSurface();

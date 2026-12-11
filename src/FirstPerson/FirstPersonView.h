@@ -453,6 +453,19 @@ public:
 		pixels = _cardPicture.data();
 		return true;
 	}
+	/// This frame as the graphics card put it together and left there for the game's window to show (first person on the
+	/// engine's OpenGL output, see gpuPresent): its texture, and the fence the window waits for before showing it. Taken once.
+	bool cardOnCard(unsigned &texture, void *&fence)
+	{
+		if (!_cardOnCard) return false;
+		texture = _cardTexture;
+		fence = _cardFence;
+		_cardOnCard = false;
+		_cardFence = nullptr;
+		return true;
+	}
+	/// Whether this frame was left on the card (see cardOnCard), not taken yet.
+	bool cardOnCardWaiting() const { return _cardOnCard; }
 	/// Uses another view's voxel models instead of building its own (a small extra view). Set
 	/// before the battle, so the models aren't built twice.
 	void shareCache(FirstPersonView *owner);
@@ -1932,6 +1945,9 @@ private:
 	int _gpuPresenting = 0;              // this frame: 0 no; 1 yes; 2 beside the usual way, the two compared
 	float _gpuFlameGlow = 0.0f;          // ... a burning soldier's flames light the lower part of the picture this strongly (see drawBurning)
 	bool _hasCardPicture = false;        // the frame drawn last was put together on the card
+	bool _cardOnCard = false;            // ... and left there for the game's window (see cardOnCard): its texture and fence
+	unsigned _cardTexture = 0;
+	void *_cardFence = nullptr;
 	std::vector<Uint32> _cardPicture;    // ... it, a 0xFFRRGGBB number a pixel
 	std::vector<Uint8> _gpuBeforeLast;   // (the check) the picture before the CPU's last passes
 	/// Puts the frame together on the card, once the CPU's last passes are drawn.

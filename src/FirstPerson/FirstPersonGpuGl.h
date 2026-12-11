@@ -171,7 +171,8 @@ const Enum SHORT = 0x1402, DEPTH_CLAMP = 0x864F, CULL_FACE = 0x0B44, RG32F = 0x8
 	X(void, VertexAttribIPointer, (UInt index, Int size, Enum type, Sizei stride, const void *pointer)) \
 	X(void, EnableVertexAttribArray, (UInt index)) \
 	X(void, VertexAttribDivisor, (UInt index, UInt divisor)) \
-	X(void, DrawArraysInstanced, (Enum mode, Int first, Sizei count, Sizei instances))
+	X(void, DrawArraysInstanced, (Enum mode, Int first, Sizei count, Sizei instances)) \
+	X(void, WaitSync, (void *sync, UInt flags, std::uint64_t timeout))
 
 // Each function as a pointer, filled in by GpuContext::loadFunctions: Gl::Finish(), Gl::BindBuffer(...).
 #define GL_DECLARE(result, name, arguments) extern result (GL_CALL *name) arguments;
@@ -214,6 +215,7 @@ private:
 	void *_display = nullptr;
 	void *_context = nullptr;
 	void *_surface = nullptr;
+	bool _borrowedDisplay = false; // Linux: the game window's EGL display, which is SDL's to close (see FirstPersonGpu::noteWindowContext)
 	void *(*_getProcAddress)(const char *) = nullptr;
 	std::string _name;
 	bool _es = false;

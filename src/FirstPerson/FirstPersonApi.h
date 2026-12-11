@@ -186,6 +186,16 @@ bool keepsVideoMode();
 void flipFullColor(SDL_Surface *screen, SDL_Surface *display, int x, int y, int width, int height);
 /// Zoom::flipWithZoom's hook, with the engine's OpenGL output: draws the view asked for over the window.
 void presentAtFlipOpenGl(SDL_Surface *screen, int x, int y, int width, int height, int displayHeight);
+/// Whether a frame put together on the card may stay there for the window to show (the engine's OpenGL output, and showing
+/// such a frame has not failed): see presentOnCard.
+bool canPresentOnCard();
+/// Zoom::flipWithZoom's hook, before the engine's OpenGL output swaps: with OPENXCOM3D_SHOT=<frame>:<file.bmp> (a developer
+/// switch, for checks on a machine with no display: SDL's offscreen driver), the window's picture at that frame into that file.
+void grabAtFlipOpenGl(int width, int height);
+/// Asks for the view's frame, as the card put it together and left it there (its texture, in the window's share group, and
+/// the fence to wait for: see FirstPersonView::cardOnCard), to be shown at this frame's flip with the overlays' canvas (8-bit,
+/// each of its pixels `scale` of the display's, 0 where nothing) over it through the palette; with presentView for its size.
+void presentOnCard(unsigned texture, void *fence, const SDL_Surface *canvas, int scale, const SDL_Color *palette);
 
 
 // ---- The game's end (main.cpp) ----
@@ -599,6 +609,9 @@ inline void setIsoFullColour(bool) { }
 inline bool keepsVideoMode() { return false; }
 inline void flipFullColor(SDL_Surface *, SDL_Surface *, int, int, int, int) { }
 inline void presentAtFlipOpenGl(SDL_Surface *, int, int, int, int, int) { }
+inline bool canPresentOnCard() { return false; }
+inline void grabAtFlipOpenGl(int, int) { }
+inline void presentOnCard(unsigned, void *, const SDL_Surface *, int, const SDL_Color *) { }
 inline FirstPersonMode *create(Game *, BattlescapeState *) { return nullptr; }
 inline void destroy(FirstPersonMode *) { }
 inline void think(FirstPersonMode *) { }

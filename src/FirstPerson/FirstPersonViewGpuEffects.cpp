@@ -133,6 +133,8 @@ struct GpuEffectList
 	std::vector<Pictured> pictured;                        // per primitive: whose picture it is
 	std::vector<Uint32> notes;                             // the card's notes, four numbers a pixel
 	std::vector<Uint32> patchNotes;                        // ... or only those round the pointer
+	std::vector<Pictured> lastPictured;                    // the last frame's pictured (not cleared): whose a late patch's numbers are
+	int lateAt[4] = {};                                    // a late patch's place (see FirstPersonGpu::Effects::patchLateAt)
 	std::vector<int> binCounts;
 	std::vector<float> outlines;                           // the outlined pictures' records, if the frame has outlines (see gpuRecordOutlines)
 
@@ -768,6 +770,10 @@ bool FirstPersonView::gpuDrawEffects()
 	effects.readColor = !onCard;
 	effects.readGlow = shaftSmoke;
 	effects.readDepth = false;
+	// (The frame stays on the card: what is under the pointer comes a frame late, so the game's thread need not wait for the
+	// card to finish the frame. It is what the last frame showed there: the player sees that one till this one is up.)
+	const bool lateNotes = onCard && patched && !_eyeOnCard;
+	effects.patchLateAt = lateNotes ? list.lateAt : nullptr;
 	FirstPersonGpu *gpu = readyFirstPersonGpu();
 	// (OPENXCOM3D_GPU_TIMING: the effects' share of the card's time, in the log every 60 frames.)
 	static const bool timed = getenv("OPENXCOM3D_GPU_TIMING") != nullptr;
@@ -812,6 +818,10 @@ bool FirstPersonView::gpuDrawEffects()
 			smoke[column] = (Uint8)(notes[1] >> 1);
 		}
 	}
+	// (a late patch: the last frame's, where it was, with the last frame's pictured)
+	const std::vector<GpuEffectList::Pictured> &pictured = lateNotes ? list.lastPictured : list.pictured;
+	const int notesLeft = lateNotes ? list.lateAt[0] : patchLeft, notesTop = lateNotes ? list.lateAt[1] : patchTop;
+	const int notesWidth = lateNotes ? list.lateAt[2] : effects.patch[2], notesHeight = lateNotes ? list.lateAt[3] : effects.patch[3];
 	for (int patchY = 0; patchY <= 2 * PointerReach; ++patchY)
 	{
 		for (int patchX = 0; patchX <= 2 * PointerReach; ++patchX)
@@ -819,19 +829,21 @@ bool FirstPersonView::gpuDrawEffects()
 			const int pixelX = _pointerX - PointerReach + patchX, pixelY = _pointerY - PointerReach + patchY;
 			if (pixelX < 0 || pixelY < 0 || pixelX >= width || pixelY >= height) continue;
 			if (!allNotes && !patched) continue;
+			if (!allNotes && (pixelX < notesLeft || pixelY < notesTop || pixelX >= notesLeft + notesWidth || pixelY >= notesTop + notesHeight)) continue;
 			const Uint32 *notes = allNotes ? &list.notes[((size_t)pixelY * width + pixelX) * 4]
-				: &list.patchNotes[((size_t)(pixelY - patchTop) * effects.patch[2] + (pixelX - patchLeft)) * 4];
-			if (notes[2] && notes[2] <= list.pictured.size())
+				: &list.patchNotes[((size_t)(pixelY - notesTop) * notesWidth + (pixelX - notesLeft)) * 4];
+			if (notes[2] && notes[2] <= pictured.size())
 			{
-				_pointerUnits[patchY][patchX] = list.pictured[notes[2] - 1].unit;
-				_pointerBodies[patchY][patchX] = list.pictured[notes[2] - 1].body;
+				_pointerUnits[patchY][patchX] = pictured[notes[2] - 1].unit;
+				_pointerBodies[patchY][patchX] = pictured[notes[2] - 1].body;
 			}
-			if (notes[3] && notes[3] <= list.pictured.size())
+			if (notes[3] && notes[3] <= pictured.size())
 			{
-				_pointerPiles[patchY][patchX] = list.pictured[notes[3] - 1].pile;
+				_pointerPiles[patchY][patchX] = pictured[notes[3] - 1].pile;
 			}
 		}
 	}
+	if (lateNotes) list.lastPictured = list.pictured; // (this frame's patch comes back next frame)
 	// In full colour with light in the air (setting "Light shafts"), the mode lays that light on see-through smoke:
 	// where smoke lies over a pixel is the glow's bit 64.
 	if (shaftSmoke)
@@ -924,6 +936,13 @@ void FirstPersonView::gpuPresent(Uint8 background)
 	}
 	const int width = getWidth(), height = getHeight();
 	const size_t pixels = (size_t)width * height;
+	// First person on the engine's OpenGL output, the card in the game window's share group (see
+	// FirstPersonGpu::noteWindowContext): the frame stays on the card and the window shows it from there (see cardOnCard,
+	// FirstPerson::presentOnCard); nothing comes back. Not 3DIso, its flight or turned view (their passes after are the CPU's).
+	if (_cardFence) gpu->frameShown(_cardFence); // (one left untaken: the card waits on it, harmless, and it is gone)
+	_cardFence = nullptr;
+	_cardOnCard = false;
+	const bool onCard = presenting == 1 && !_iso && !_isoTurned && !_flight && width >= 320 && gpu->sharesContext() && FirstPerson::canPresentOnCard();
 	FirstPersonGpu::Present frame;
 	frame.width = width;
 	frame.height = height;
@@ -933,8 +952,8 @@ void FirstPersonView::gpuPresent(Uint8 background)
 	frame.shafts = _hasLightShafts;
 	frame.palette = getPalette();
 	frame.paletteHash = _colors.paletteHash;
-	_cardPicture.resize(pixels);
-	frame.pixels = _cardPicture.data();
+	if (!onCard) _cardPicture.resize(pixels);
+	frame.pixels = onCard ? nullptr : _cardPicture.data();
 	if (presenting == 1)
 	{
 		// (setting "Water warble": the card bends its picture under the overlay, see waterWarble)
@@ -945,6 +964,13 @@ void FirstPersonView::gpuPresent(Uint8 background)
 		frame.overlay = getRaw(0, 0);
 		frame.overlayPitch = getPitch();
 		_hasCardPicture = gpu->present(frame);
+		if (onCard && _hasCardPicture)
+		{
+			_hasCardPicture = false;
+			_cardTexture = gpu->presentedTexture(width, height);
+			_cardFence = gpu->takePresentFence();
+			_cardOnCard = _cardTexture && _cardFence;
+		}
 		return;
 	}
 	// The check: the overlay is what the last passes changed.
