@@ -75,6 +75,7 @@
 #include "../Savegame/BattleItem.h"
 #include "../Savegame/BattleUnit.h"
 #include "../Savegame/SavedBattleGame.h"
+#include "../Battlescape/Pathfinding.h"
 #include "../Savegame/Tile.h"
 #include "../Battlescape/Map.h"
 #include "../Battlescape/BattlescapeState.h"
@@ -6888,7 +6889,11 @@ void FirstPersonView::drawIsoLayer()
 	const int preview = Options::traceAI ? (int)PATH_ARROW_TU : (int)Options::battleNewPreviewPath;
 	const bool previewArrows = (preview & PATH_ARROWS) != 0, previewTu = (preview & PATH_TU_COST) != 0, previewEnergy = (preview & PATH_ENERGY_COST) != 0;
 	static const int stepX[8] = { 0, 1, 1, 1, 0, -1, -1, -1 }, stepY[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
-	for (int z = _isoLowLevel; z <= topLevel; ++z)
+	const bool flat = _isoLayerPart != 1; // (the numbers, see _isoLayerPart)
+	// (the map's tiles walked for the path's marks only while a path is shown, or the AI's traced: a walk over every tile of the
+	// levels shown, every frame, for nothing the rest of the time, a player, GitHub issue #309)
+	const bool pathShown = Options::traceAI || (_save->getPathfinding() && _save->getPathfinding()->isPathPreviewed());
+	for (int z = _isoLowLevel; z <= (pathShown ? topLevel : _isoLowLevel - 1); ++z)
 		for (int y = 0; y < sizeY; ++y)
 			for (int x = 0; x < sizeX; ++x)
 			{
@@ -6925,7 +6930,7 @@ void FirstPersonView::drawIsoLayer()
 					}
 				}
 				const bool showTu = previewTu && tile->getTUMarker() > -1, showEnergy = previewEnergy && tile->getEnergyMarker() > -1;
-				if (font && (showTu || showEnergy))
+				if (flat && font && (showTu || showEnergy))
 				{
 					double screenX, screenY, depth;
 					const double at[3] = { middle[0], middle[1], middle[2] };
@@ -6977,7 +6982,7 @@ void FirstPersonView::drawIsoLayer()
 			haveFrom = true;
 			double screenX, screenY, depth;
 			const double above[3] = { middle[0], middle[1], middle[2] + 6.0 };
-			if (font && projectToScreen(above, screenX, screenY, depth))
+			if (flat && font && projectToScreen(above, screenX, screenY, depth))
 			{
 				FirstPerson::DamageNumber label = {};
 				label.health = number;
@@ -7005,7 +7010,7 @@ void FirstPersonView::drawIsoLayer()
 		const Position offset = _map->getCamera()->getMapOffset();
 		drawIsoMapSprite(mapArrow, arrowX - offset.x + (int)_isoOffset[0], arrowY - offset.y + (int)_isoOffset[1], 0xFFFFFFF0u, 0, false, false);
 	}
-	const BattleUnit *soldier = _iso ? nullptr : _save->getSelectedUnit();
+	const BattleUnit *soldier = _iso || !flat ? nullptr : _save->getSelectedUnit();
 	if (soldier && cursor != CT_NONE && (_save->getSide() == FACTION_PLAYER || _save->getDebugMode()) && soldier->getPosition().z <= _isoViewLevel && soldier->getTile())
 	{
 		const int size = soldier->getArmor()->getSize();

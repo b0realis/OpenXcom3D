@@ -64,6 +64,7 @@
 #include "FirstPersonScanner.h"
 #include "FirstPersonSounds.h"
 #include "FirstPersonView.h"
+#include "FirstPersonGpu.h"
 #include "FirstPersonVoxelBodies.h"
 #include "FirstPersonVoxelUnits.h"
 #include "RuleFirstPerson.h"
@@ -3907,8 +3908,10 @@ bool FirstPersonMode::blit()
 	// the same, each of the display's pixels the nearest of its, see presentAtFlip)
 	const bool isoScaledUp = isoShown && !isoMapSized && _isoView->getWidth() < pictureWidth && _isoView->getHeight() < pictureHeight
 		&& std::abs(_isoView->getWidth() * pictureHeight - _isoView->getHeight() * pictureWidth) <= pictureWidth;
-	const bool isoPresented = isoShown && ((_isoView->getWidth() == pictureWidth && _isoView->getHeight() == pictureHeight) || isoScaledUp)
-		&& (!isoMapSized || _isoView->isoFullColours());
+	// (3DIso drawn on the card whole: laid in from there at any size, see FirstPersonView::setIsoOnCard)
+	const bool isoCardWhole = isoShown && _isoView->isoOnCard();
+	const bool isoPresented = isoShown && (isoCardWhole || (((_isoView->getWidth() == pictureWidth && _isoView->getHeight() == pictureHeight) || isoScaledUp)
+		&& (!isoMapSized || _isoView->isoFullColours())));
 	if (isoPresented) SDL_FillRect(screen, nullptr, FirstPerson::presentKey(screen));
 	// 3DIso on the card: its rays sent first, the card drawing them while the map's overlays and the HUD are drawn here (the
 	// owner's choice), the picture taken after: at the display's size after the HUD and our overlays (it is laid in under them
@@ -3955,7 +3958,29 @@ bool FirstPersonMode::blit()
 			if (isoPresented && !isoAhead)
 			{
 				_isoView->drawIfAsked();
-				FirstPerson::presentView(_isoView, _isoView->isoFullColours());
+				// (on the card whole: its new frame shown from there, the window waiting for the card to finish it; with no new
+				// frame, the last one again, as the processor's picture stays when it isn't drawn anew)
+				unsigned cardTexture = 0;
+				void *cardFence = nullptr;
+				const bool cardNew = isoCardWhole && _isoView->cardOnCard(cardTexture, cardFence);
+				if (cardNew)
+				{
+					_isoCardTexture = cardTexture;
+					_isoCardSize[0] = _isoView->getWidth();
+					_isoCardSize[1] = _isoView->getHeight();
+				}
+				if (isoCardWhole && _isoCardTexture && _isoCardSize[0] == _isoView->getWidth() && _isoCardSize[1] == _isoView->getHeight())
+				{
+					static Surface *noCanvas = nullptr; // (no canvas over it: 3DIso's marks are in its frame, and the HUD is the screen's)
+					if (!noCanvas)
+					{
+						noCanvas = new Surface(1, 1);
+						noCanvas->clear();
+					}
+					FirstPerson::presentOnCard(_isoCardTexture, cardNew ? cardFence : nullptr, noCanvas->getSurface(), 1, _state->getPalette());
+					FirstPerson::presentView(_isoView, nullptr);
+				}
+				else FirstPerson::presentView(_isoView, _isoView->isoFullColours());
 			}
 			else if (isoMapSized && !isoPresented)
 			{
@@ -4958,7 +4983,21 @@ void FirstPersonMode::updateIsoView()
 	_isoOverlay->setPalette(map->getPalette());
 	// (the map's overlay pass, labelled for 3DIso, only while the picture shows on the map's own slant: turned or tilted it
 	// isn't used, and the map's drawing costs half as much; back on the slant, drawn afresh at once)
-	const bool overlayWanted = (show && _isoTurnNow == 0.0 && _isoTiltNow == 0.0) || dump;
+	// 3DIso drawn and shown on the card, the whole frame (a player, GitHub issue #309, on a Steam Deck: "3diso strangely,
+	// doesn't feel effected? ... Seems like 3diso resolution doesn't matter"; the owner: "It should be drawn from the card and
+	// no ping-pong with the cpu"): our 3D art with the 3D effects, on a card whose frames the game's window shows (see
+	// FirstPersonView::setIsoOnCard). Its frames came back to the processor every frame, 14 bytes a pixel, to have the units,
+	// the effects and the map's overlays drawn over them there, and went up again to be shown. Else as it was: the original
+	// art, the map's own sprites, the processor's renderer, a Mac (its window shows only frames that come back).
+	// (OXC3D_ISO3D_CARD=0: as it was, to compare)
+	static const bool cardWholeAsked = !(getenv("OXC3D_ISO3D_CARD") && std::strcmp(getenv("OXC3D_ISO3D_CARD"), "0") == 0);
+	FirstPersonGpu *const isoGpu = readyFirstPersonGpu();
+	const bool cardWhole = cardWholeAsked && show && !dump && Options::fpsRenderer == 1 && _isoVoxelShare >= 1.0 && _isoExtrasOn
+		&& (_isoExtras & FirstPersonView::IsoExtraEffects) && isoGpu && isoGpu->sharesContext() && FirstPerson::canPresentOnCard();
+	_isoView->setIsoOnCard(cardWhole);
+	if (cardWhole) _isoView->setWantsTrueColor(true); // (the card puts frames together in full colour only, at any 3DIso resolution)
+	// (the map's overlay pass only for the processor's frames on the map's slant: on the card, 3DIso's own marks, as turned)
+	const bool overlayWanted = (show && _isoTurnNow == 0.0 && _isoTiltNow == 0.0 && !cardWhole) || dump;
 	if (overlayWanted && !_isoOverlayWanted) map->invalidate();
 	_isoOverlayWanted = overlayWanted;
 	map->setOverlayTarget(overlayWanted ? _isoOverlay : nullptr);

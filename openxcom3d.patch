@@ -21261,7 +21261,7 @@ index c112ccbe8..0b212a6bc 100644
  	void optValue(int &oldValue, int newValue) const;
  public:
 diff --git a/src/Battlescape/Map.cpp b/src/Battlescape/Map.cpp
-index 3665cd199..61230eaba 100644
+index 3665cd199..59ae5de1e 100644
 --- a/src/Battlescape/Map.cpp
 +++ b/src/Battlescape/Map.cpp
 @@ -17,6 +17,7 @@
@@ -21312,7 +21312,7 @@ index 3665cd199..61230eaba 100644
  
  	Tile *t;
  
-@@ -356,16 +349,194 @@ void Map::draw()
+@@ -356,16 +349,200 @@ void Map::draw()
  		}
  	}
  
@@ -21357,8 +21357,8 @@ index 3665cd199..61230eaba 100644
 +	drawHiddenVeil();
 +	// (OpenXcom3D, 3DIso: only the overlay pass while the map's own picture is hidden, see setOwnPictureHidden; a picture left
 +	// stale so is never the one kept, it is drawn afresh first)
-+	const bool overlayOnly = _ownPictureHidden && _overlayTarget;
-+	if (_mapKept && !(_ownPictureStale && !overlayOnly))
++	const bool overlayOnly = _ownPictureHidden && _overlayTarget, nothingDrawn = _ownPictureHidden && !_overlayTarget;
++	if (_mapKept && !(_ownPictureStale && !overlayOnly && !nothingDrawn))
 +	{
 +		return; // (the last picture kept, the veil over it)
 +	}
@@ -21366,7 +21366,7 @@ index 3665cd199..61230eaba 100644
 +	// but we don't want to clear the background with colour 0, which is transparent (aka black)
 +	// we use colour 15 because that actually corresponds to the colour we DO want in all variations of the xcom and tftd palettes.
 +	// Note: un-hardcoded the color from 15 to ruleset value, default 15
-+	if (!overlayOnly)
++	if (!overlayOnly && !nothingDrawn)
 +	{
 +		ShaderDrawFunc(
 +			[](Uint8& dest, Uint8 color)
@@ -21377,11 +21377,17 @@ index 3665cd199..61230eaba 100644
 +			ShaderScalar<Uint8>(Palette::blockOffset(0) + _bgColor)
 +		);
 +	}
-+	_ownPictureStale = overlayOnly;
++	_ownPictureStale = overlayOnly || nothingDrawn;
 +	if (!_hiddenMovementShown) // (OpenXcom3D: see above)
  	{
 -		drawTerrain(this);
-+		if (!overlayOnly) drawTerrain(this);
++		if (nothingDrawn)
++		{
++			_maskPass = 4; // (the camera following a shot, as the drawing moves it, and nothing drawn: see drawTerrain)
++			drawTerrain(this);
++			_maskPass = 0;
++		}
++		else if (!overlayOnly) drawTerrain(this);
 +		// (OpenXcom3D: the units, items and effects alone, for the Live command feed's drone: see setMaskTarget)
 +		if (_maskTarget)
 +		{
@@ -21414,9 +21420,9 @@ index 3665cd199..61230eaba 100644
  		_message->blit(this->getSurface());
 +		if (_maskTarget) _maskTarget->clear(); // (OpenXcom3D)
 +		if (_overlayTarget) _overlayTarget->clear(); // (3DIso research)
- 	}
- }
- 
++	}
++}
++
 +/**
 + * (OpenXcom3D) Is anything of the aliens' turn in sight now: the unit acting, a unit dying, a shot or a blast (as draw
 + * finds _projectileInFOV and _explosionInFOV), or it isn't the aliens' turn at all.
@@ -21494,9 +21500,9 @@ index 3665cd199..61230eaba 100644
 +		{
 +			if (Bayer[y & 3][x & 3] >= taken) row[x] = 0;
 +		}
-+	}
-+}
-+
+ 	}
+ }
+ 
 +/**
 + * (OpenXcom3D) The map, and over it the hidden movement screen's veil while the two dissolve into each other (see draw).
 + */
@@ -21509,7 +21515,7 @@ index 3665cd199..61230eaba 100644
  void Map::refreshAIProgress(int progress)
  {
  	if (_save->getSide() == FACTION_NEUTRAL)
-@@ -393,6 +564,7 @@ void Map::setPalette(const SDL_Color *colors, int firstcolor, int ncolors)
+@@ -393,6 +570,7 @@ void Map::setPalette(const SDL_Color *colors, int firstcolor, int ncolors)
  		mds->getSurfaceset()->setPalette(colors, firstcolor, ncolors);
  	}
  	_message->setPalette(colors, firstcolor, ncolors);
@@ -21517,7 +21523,7 @@ index 3665cd199..61230eaba 100644
  	refreshHiddenMovementBackground();
  	_message->initText(_game->getMod()->getFont("FONT_BIG"), _game->getMod()->getFont("FONT_SMALL"), _game->getLanguage());
  	_message->setText(_game->getLanguage()->getString("STR_HIDDEN_MOVEMENT"), _game->getLanguage()->getString("STR_THINKING"));
-@@ -488,6 +660,7 @@ int getShadePulseForFrame(int shade, int frame)
+@@ -488,6 +666,7 @@ int getShadePulseForFrame(int shade, int frame)
   */
  void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Position currTileScreenPosition, bool topLayer, BattleUnit* movingUnit)
  {
@@ -21525,7 +21531,7 @@ index 3665cd199..61230eaba 100644
  	const int tileFoorWidth = 32;
  	const int tileFoorHeight = 16;
  	const int tileHeight = 40;
-@@ -497,10 +670,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -497,10 +676,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  		return;
  	}
  	BattleUnit* bu = unitTile->getOverlappingUnit(_save, TUO_ALWAYS);
@@ -21553,7 +21559,7 @@ index 3665cd199..61230eaba 100644
  	{
  		if (bu != unitTile->getUnit())
  		{
-@@ -726,6 +915,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -726,6 +921,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  	{
  		shade = std::min(+NIGHT_VISION_SHADE, shade);
  	}
@@ -21561,7 +21567,7 @@ index 3665cd199..61230eaba 100644
  	unitSprite.draw(bu, part, tileScreenPosition.x + offsets.ScreenOffset.x, tileScreenPosition.y + offsets.ScreenOffset.y, shade, mask, _isAltPressed && !_isCtrlPressed);
  }
  
-@@ -758,8 +948,44 @@ void Map::drawTerrain(Surface *surface)
+@@ -758,8 +954,44 @@ void Map::drawTerrain(Surface *surface)
  
  	NumberText *_numWaypid = 0;
  
@@ -21607,7 +21613,7 @@ index 3665cd199..61230eaba 100644
  	{
  		int part = _projectile->getItem() ? 0 : BULLET_SPRITES-1;
  		for (int i = 0; i <= part; ++i)
-@@ -790,10 +1016,16 @@ void Map::drawTerrain(Surface *surface)
+@@ -790,10 +1022,16 @@ void Map::drawTerrain(Surface *surface)
  
  		if (_projectileInFOV && _followProjectile)
  		{
@@ -21626,7 +21632,7 @@ index 3665cd199..61230eaba 100644
  				if (_projectileInFOV)
  				{
  					_camera->setMapOffset(newCam);
-@@ -805,24 +1037,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -805,24 +1043,24 @@ void Map::drawTerrain(Surface *surface)
  				if (_launch)
  				{
  					_launch = false;
@@ -21657,7 +21663,7 @@ index 3665cd199..61230eaba 100644
  				}
  			}
  			else
-@@ -831,24 +1063,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -831,24 +1069,24 @@ void Map::drawTerrain(Surface *surface)
  				do
  				{
  					enough = true;
@@ -21690,7 +21696,15 @@ index 3665cd199..61230eaba 100644
  						enough = false;
  					}
  					_camera->convertVoxelToScreen(_projectile->getPosition(), &bulletPositionScreen);
-@@ -897,6 +1129,35 @@ void Map::drawTerrain(Surface *surface)
+@@ -858,6 +1096,7 @@ void Map::drawTerrain(Surface *surface)
+ 		}
+ 	}
+ 
++	if (_maskPass == 4) return; // (OpenXcom3D, 3DIso: the camera moved with the shot, nothing drawn, see setOwnPictureHidden)
+ 	// get corner map coordinates to give rough boundaries in which tiles to redraw are
+ 	_camera->convertScreenToMap(0, 0, &beginX, &dummy);
+ 	_camera->convertScreenToMap(surface->getWidth(), 0, &dummy, &beginY);
+@@ -897,6 +1136,35 @@ void Map::drawTerrain(Surface *surface)
  
  	surface->lock();
  	const Position cameraPos = _camera->getMapOffset();
@@ -21726,7 +21740,7 @@ index 3665cd199..61230eaba 100644
  	for (int itZ = beginZ; itZ <= endZ; itZ++)
  	{
  		bool topLayer = itZ == endZ;
-@@ -913,6 +1174,26 @@ void Map::drawTerrain(Surface *surface)
+@@ -913,6 +1181,26 @@ void Map::drawTerrain(Surface *surface)
  				if (screenPosition.x > -_spriteWidth && screenPosition.x < surface->getWidth() + _spriteWidth &&
  					screenPosition.y > -_spriteHeight && screenPosition.y < surface->getHeight() + _spriteHeight )
  				{
@@ -21753,7 +21767,7 @@ index 3665cd199..61230eaba 100644
  					bool isUnitMovingNearby = movingUnit && positionInRangeXY(movingUnitPosition, mapPosition, 2);
  
  					if (tile->isDiscovered(O_FLOOR))
-@@ -936,7 +1217,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -936,7 +1224,7 @@ void Map::drawTerrain(Surface *surface)
  					tileColor = tile->getMarkerColor();
  
  					// Draw floor
@@ -21762,7 +21776,7 @@ index 3665cd199..61230eaba 100644
  					if (tmpSurface)
  					{
  						if (tile->getObstacle(O_FLOOR))
-@@ -948,7 +1229,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -948,7 +1236,7 @@ void Map::drawTerrain(Surface *surface)
  					auto* unit = tile->getUnit();
  
  					// Draw cursor back
@@ -21771,7 +21785,7 @@ index 3665cd199..61230eaba 100644
  					{
  						if (_camera->getViewLevel() == itZ)
  						{
-@@ -977,6 +1258,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -977,6 +1265,8 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21780,7 +21794,7 @@ index 3665cd199..61230eaba 100644
  					if (isUnitMovingNearby)
  					{
  						// special handling for a moving unit in background of tile.
-@@ -996,7 +1279,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -996,7 +1286,7 @@ void Map::drawTerrain(Surface *surface)
  					// Draw walls
  					{
  						// Draw west wall
@@ -21789,7 +21803,7 @@ index 3665cd199..61230eaba 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_WESTWALL, tile);
-@@ -1006,7 +1289,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1006,7 +1296,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_WESTWALL), wallShade, false, _nvColor);
  						}
  						// Draw north wall
@@ -21798,7 +21812,7 @@ index 3665cd199..61230eaba 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_NORTHWALL, tile);
-@@ -1016,7 +1299,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1016,7 +1306,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_NORTHWALL), wallShade, bool(tile->getSprite(O_WESTWALL)), _nvColor);
  						}
  						// Draw object
@@ -21807,7 +21821,7 @@ index 3665cd199..61230eaba 100644
  						if (tmpSurface)
  						{
  							if (tile->isBackTileObject(O_OBJECT))
-@@ -1028,7 +1311,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1028,7 +1318,8 @@ void Map::drawTerrain(Surface *surface)
  							}
  						}
  						// draw an item on top of the floor (if any)
@@ -21817,7 +21831,7 @@ index 3665cd199..61230eaba 100644
  						if (item)
  						{
  							itemSprite.draw(item,
-@@ -1074,8 +1358,56 @@ void Map::drawTerrain(Surface *surface)
+@@ -1074,8 +1365,56 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21875,7 +21889,7 @@ index 3665cd199..61230eaba 100644
  					{
  						tmpSurface = nullptr;
  						BattleItem* item = _projectile->getItem();
-@@ -1122,52 +1454,20 @@ void Map::drawTerrain(Surface *surface)
+@@ -1122,52 +1461,20 @@ void Map::drawTerrain(Surface *surface)
  							// draw bullet on the correct tile
  							if (itX >= bulletLowX && itX <= bulletHighX && itY >= bulletLowY && itY <= bulletHighY)
  							{
@@ -21939,7 +21953,7 @@ index 3665cd199..61230eaba 100644
  
  					//draw particle clouds
  					int pixelMaskArray[] = { 0, 2, 1, 3 };
-@@ -1177,6 +1477,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1177,6 +1484,7 @@ void Map::drawTerrain(Surface *surface)
  					const Uint8* const transparetPtr = _transparencies->data();
  
  					//draw particle clouds behind solder
@@ -21947,7 +21961,7 @@ index 3665cd199..61230eaba 100644
  					for (const Particle& p : getVaporParticle(tile, 0))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1198,6 +1499,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1198,6 +1506,7 @@ void Map::drawTerrain(Surface *surface)
  						);
  					}
  
@@ -21955,7 +21969,7 @@ index 3665cd199..61230eaba 100644
  					unit = tile->getUnit();
  					// Draw soldier from this tile, below or above
  					drawUnit(unitSprite, tile, tile, screenPosition, topLayer, isUnitMovingNearby ? movingUnit : nullptr);
-@@ -1221,7 +1523,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1221,7 +1530,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw smoke/fire
@@ -21964,7 +21978,7 @@ index 3665cd199..61230eaba 100644
  					{
  						frameNumber = 0;
  						int shade = 0;
-@@ -1263,6 +1565,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1263,6 +1572,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					//draw particle clouds on front of solder
@@ -21972,7 +21986,7 @@ index 3665cd199..61230eaba 100644
  					for (const Particle& p : getVaporParticle(tile, topLayer ? 3 : 1))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1285,7 +1588,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1285,7 +1595,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw Path Preview
@@ -21981,7 +21995,7 @@ index 3665cd199..61230eaba 100644
  					{
  						if (itZ > 0 && tile->hasNoFloor(_save))
  						{
-@@ -1302,9 +1605,10 @@ void Map::drawTerrain(Surface *surface)
+@@ -1302,9 +1612,10 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21993,7 +22007,7 @@ index 3665cd199..61230eaba 100644
  						if (tmpSurface)
  						{
  							if (!tile->isBackTileObject(O_OBJECT))
-@@ -1317,6 +1621,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1317,6 +1628,7 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  					// Draw cursor front
@@ -22001,7 +22015,7 @@ index 3665cd199..61230eaba 100644
  					if (_cursorType != CT_NONE && _selectorX > itX - _cursorSize && _selectorY > itY - _cursorSize && _selectorX < itX+1 && _selectorY < itY+1 && !_save->getBattleState()->getMouseOverIcons())
  					{
  						if (_camera->getViewLevel() == itZ)
-@@ -1336,7 +1641,26 @@ void Map::drawTerrain(Surface *surface)
+@@ -1336,7 +1648,26 @@ void Map::drawTerrain(Surface *surface)
  									frameNumber = 6; // red static crosshairs
  							}
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -22029,7 +22043,7 @@ index 3665cd199..61230eaba 100644
  
  							// UFO extender accuracy: display adjusted accuracy value on crosshair in real-time.
  							if (_cursorType >= CT_AIM && _showInfoOnCursor && (_cursorType != CT_THROW || !Options::oxceDisableInfoOnThrowCursor))
-@@ -1535,7 +1859,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1535,7 +1866,7 @@ void Map::drawTerrain(Surface *surface)
  						{
  							frameNumber = 5; // blue box
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -22038,7 +22052,7 @@ index 3665cd199..61230eaba 100644
  						}
  						if (!_isAltPressed && _cursorType > CT_AIM && _camera->getViewLevel() == itZ)
  						{
-@@ -1558,7 +1882,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1558,7 +1889,7 @@ void Map::drawTerrain(Surface *surface)
  							{
  								int frame[6] = { 0, 0, 0, 11, 13, 15 };
  								tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frame[_cursorType] + (_animFrame / 4) % 2);
@@ -22047,7 +22061,7 @@ index 3665cd199..61230eaba 100644
  							}
  						}
  					}
-@@ -1570,7 +1894,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1570,7 +1901,7 @@ void Map::drawTerrain(Surface *surface)
  
  					for (const auto& waypoint : _waypoints)
  					{
@@ -22056,7 +22070,7 @@ index 3665cd199..61230eaba 100644
  						{
  							if (waypXOff == 2 && waypYOff == 2)
  							{
-@@ -1598,7 +1922,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1598,7 +1929,8 @@ void Map::drawTerrain(Surface *surface)
  			}
  		}
  	}
@@ -22066,7 +22080,7 @@ index 3665cd199..61230eaba 100644
  	{
  		if (_numWaypid)
  		{
-@@ -1695,6 +2020,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1695,6 +2027,7 @@ void Map::drawTerrain(Surface *surface)
  	}
  
  	auto* selectedUnit = _save->getSelectedUnit();
@@ -22074,7 +22088,7 @@ index 3665cd199..61230eaba 100644
  	if (selectedUnit && (_save->getSide() == FACTION_PLAYER || _save->getDebugMode()) && selectedUnit->getPosition().z <= _camera->getViewLevel())
  	{
  		_camera->convertMapToScreen(selectedUnit->getPosition(), &screenPosition);
-@@ -1709,9 +2035,12 @@ void Map::drawTerrain(Surface *surface)
+@@ -1709,9 +2042,12 @@ void Map::drawTerrain(Surface *surface)
  		{
  			offset.y -= 2;
  		}
@@ -22089,7 +22103,7 @@ index 3665cd199..61230eaba 100644
  		}
  	}
  
-@@ -1807,7 +2136,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1807,7 +2143,7 @@ void Map::drawTerrain(Surface *surface)
  			}
  			_flashScreen = false;
  		}
@@ -22098,7 +22112,7 @@ index 3665cd199..61230eaba 100644
  		{
  			for (const auto* explosion : _explosions)
  			{
-@@ -1834,6 +2163,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1834,6 +2170,8 @@ void Map::drawTerrain(Surface *surface)
  		}
  	}
  
@@ -22107,7 +22121,7 @@ index 3665cd199..61230eaba 100644
  	surface->unlock();
  }
  
-@@ -2022,6 +2353,7 @@ void Map::mouseOver(Action *action, State *state)
+@@ -2022,6 +2360,7 @@ void Map::mouseOver(Action *action, State *state)
  void Map::setSelectorPosition(int mx, int my)
  {
  	int oldX = _selectorX, oldY = _selectorY;
@@ -22115,7 +22129,7 @@ index 3665cd199..61230eaba 100644
  
  	_camera->convertScreenToMap(mx, my + _spriteHeight/4, &_selectorX, &_selectorY);
  
-@@ -2330,12 +2662,88 @@ CursorType Map::getCursorType() const
+@@ -2330,12 +2669,88 @@ CursorType Map::getCursorType() const
  void Map::setProjectile(Projectile *projectile)
  {
  	_projectile = projectile;
@@ -22204,7 +22218,7 @@ index 3665cd199..61230eaba 100644
  /**
   * Gets the current projectile sprite on the map.
   * @return Projectile or 0 if there is no projectile sprite on the map.
-@@ -2432,7 +2840,7 @@ void Map::scrollKey()
+@@ -2432,7 +2847,7 @@ void Map::scrollKey()
   */
  void Map::fadeShade()
  {
@@ -22213,7 +22227,7 @@ index 3665cd199..61230eaba 100644
  	if ((_nightVisionOn && !hold) || (!_nightVisionOn && hold))
  	{
  		_nvColor = Options::oxceNightVisionColor;
-@@ -2463,6 +2871,19 @@ void Map::fadeShade()
+@@ -2463,6 +2878,19 @@ void Map::fadeShade()
  	}
  }
  
@@ -22233,7 +22247,7 @@ index 3665cd199..61230eaba 100644
  /**
   * Gets a list of waypoints on the map.
   * @return A list of waypoints.
-@@ -2555,6 +2976,10 @@ int Map::getIconWidth() const
+@@ -2555,6 +2983,10 @@ int Map::getIconWidth() const
   */
  int Map::getSoundAngle(const Position& pos) const
  {
@@ -22244,7 +22258,7 @@ index 3665cd199..61230eaba 100644
  	int midPoint = getWidth() / 2;
  	Position relativePosition;
  
-@@ -2599,6 +3024,18 @@ bool Map::getBlastFlash() const
+@@ -2599,6 +3031,18 @@ bool Map::getBlastFlash() const
  	return _flashScreen;
  }
  
@@ -22264,7 +22278,7 @@ index 3665cd199..61230eaba 100644
   * Resets obstacle markers.
   */
 diff --git a/src/Battlescape/Map.h b/src/Battlescape/Map.h
-index 0fdf2ca16..2c1a0946f 100644
+index 0fdf2ca16..74cfa8720 100644
 --- a/src/Battlescape/Map.h
 +++ b/src/Battlescape/Map.h
 @@ -24,6 +24,7 @@
@@ -22416,7 +22430,7 @@ index 0fdf2ca16..2c1a0946f 100644
  	/// Reset the camera smoothing bool.
  	void resetCameraSmoothing();
  	/// Set whether the screen should "flash" or not.
-@@ -206,11 +277,60 @@ public:
+@@ -206,11 +277,61 @@ public:
  	bool getBlastFlash() const;
  	/// Modify shade for fading
  	int reShade(Tile *tile) const;
@@ -22438,7 +22452,8 @@ index 0fdf2ca16..2c1a0946f 100644
 +	void setOverlayTarget(Surface *target) { if (target != _overlayTarget) _redraw = true; _overlayTarget = target; }
 +	/// 3DIso: the map's own picture isn't shown, 3DIso's is in its place: with an overlay target only the overlay pass is
 +	/// drawn, not the whole map under it as well (twice the map's drawing a frame for one picture, on a slow processor
-+	/// milliseconds whatever 3DIso's resolution: a player, GitHub issue #309). Shown again, it is drawn afresh.
++	/// milliseconds whatever 3DIso's resolution: a player, GitHub issue #309); without one nothing is drawn, only what the
++	/// drawing does besides (the camera following a shot, the hidden movement screen). Shown again, it is drawn afresh.
 +	void setOwnPictureHidden(bool hidden) { if (hidden != _ownPictureHidden) _redraw = true; _ownPictureHidden = hidden; }
 +	/// 3DIso research: the colour the map's picture is cleared with (its background: black, or TFTD's dark blue).
 +	int backgroundColor() const { return _bgColor; }
@@ -47444,10 +47459,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..5e5dd8020
+index 000000000..2a3070e92
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5945 @@
+@@ -0,0 +1,5984 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -47514,6 +47529,7 @@ index 000000000..5e5dd8020
 +#include "FirstPersonScanner.h"
 +#include "FirstPersonSounds.h"
 +#include "FirstPersonView.h"
++#include "FirstPersonGpu.h"
 +#include "FirstPersonVoxelBodies.h"
 +#include "FirstPersonVoxelUnits.h"
 +#include "RuleFirstPerson.h"
@@ -51357,8 +51373,10 @@ index 000000000..5e5dd8020
 +	// the same, each of the display's pixels the nearest of its, see presentAtFlip)
 +	const bool isoScaledUp = isoShown && !isoMapSized && _isoView->getWidth() < pictureWidth && _isoView->getHeight() < pictureHeight
 +		&& std::abs(_isoView->getWidth() * pictureHeight - _isoView->getHeight() * pictureWidth) <= pictureWidth;
-+	const bool isoPresented = isoShown && ((_isoView->getWidth() == pictureWidth && _isoView->getHeight() == pictureHeight) || isoScaledUp)
-+		&& (!isoMapSized || _isoView->isoFullColours());
++	// (3DIso drawn on the card whole: laid in from there at any size, see FirstPersonView::setIsoOnCard)
++	const bool isoCardWhole = isoShown && _isoView->isoOnCard();
++	const bool isoPresented = isoShown && (isoCardWhole || (((_isoView->getWidth() == pictureWidth && _isoView->getHeight() == pictureHeight) || isoScaledUp)
++		&& (!isoMapSized || _isoView->isoFullColours())));
 +	if (isoPresented) SDL_FillRect(screen, nullptr, FirstPerson::presentKey(screen));
 +	// 3DIso on the card: its rays sent first, the card drawing them while the map's overlays and the HUD are drawn here (the
 +	// owner's choice), the picture taken after: at the display's size after the HUD and our overlays (it is laid in under them
@@ -51405,7 +51423,29 @@ index 000000000..5e5dd8020
 +			if (isoPresented && !isoAhead)
 +			{
 +				_isoView->drawIfAsked();
-+				FirstPerson::presentView(_isoView, _isoView->isoFullColours());
++				// (on the card whole: its new frame shown from there, the window waiting for the card to finish it; with no new
++				// frame, the last one again, as the processor's picture stays when it isn't drawn anew)
++				unsigned cardTexture = 0;
++				void *cardFence = nullptr;
++				const bool cardNew = isoCardWhole && _isoView->cardOnCard(cardTexture, cardFence);
++				if (cardNew)
++				{
++					_isoCardTexture = cardTexture;
++					_isoCardSize[0] = _isoView->getWidth();
++					_isoCardSize[1] = _isoView->getHeight();
++				}
++				if (isoCardWhole && _isoCardTexture && _isoCardSize[0] == _isoView->getWidth() && _isoCardSize[1] == _isoView->getHeight())
++				{
++					static Surface *noCanvas = nullptr; // (no canvas over it: 3DIso's marks are in its frame, and the HUD is the screen's)
++					if (!noCanvas)
++					{
++						noCanvas = new Surface(1, 1);
++						noCanvas->clear();
++					}
++					FirstPerson::presentOnCard(_isoCardTexture, cardNew ? cardFence : nullptr, noCanvas->getSurface(), 1, _state->getPalette());
++					FirstPerson::presentView(_isoView, nullptr);
++				}
++				else FirstPerson::presentView(_isoView, _isoView->isoFullColours());
 +			}
 +			else if (isoMapSized && !isoPresented)
 +			{
@@ -52408,7 +52448,21 @@ index 000000000..5e5dd8020
 +	_isoOverlay->setPalette(map->getPalette());
 +	// (the map's overlay pass, labelled for 3DIso, only while the picture shows on the map's own slant: turned or tilted it
 +	// isn't used, and the map's drawing costs half as much; back on the slant, drawn afresh at once)
-+	const bool overlayWanted = (show && _isoTurnNow == 0.0 && _isoTiltNow == 0.0) || dump;
++	// 3DIso drawn and shown on the card, the whole frame (a player, GitHub issue #309, on a Steam Deck: "3diso strangely,
++	// doesn't feel effected? ... Seems like 3diso resolution doesn't matter"; the owner: "It should be drawn from the card and
++	// no ping-pong with the cpu"): our 3D art with the 3D effects, on a card whose frames the game's window shows (see
++	// FirstPersonView::setIsoOnCard). Its frames came back to the processor every frame, 14 bytes a pixel, to have the units,
++	// the effects and the map's overlays drawn over them there, and went up again to be shown. Else as it was: the original
++	// art, the map's own sprites, the processor's renderer, a Mac (its window shows only frames that come back).
++	// (OXC3D_ISO3D_CARD=0: as it was, to compare)
++	static const bool cardWholeAsked = !(getenv("OXC3D_ISO3D_CARD") && std::strcmp(getenv("OXC3D_ISO3D_CARD"), "0") == 0);
++	FirstPersonGpu *const isoGpu = readyFirstPersonGpu();
++	const bool cardWhole = cardWholeAsked && show && !dump && Options::fpsRenderer == 1 && _isoVoxelShare >= 1.0 && _isoExtrasOn
++		&& (_isoExtras & FirstPersonView::IsoExtraEffects) && isoGpu && isoGpu->sharesContext() && FirstPerson::canPresentOnCard();
++	_isoView->setIsoOnCard(cardWhole);
++	if (cardWhole) _isoView->setWantsTrueColor(true); // (the card puts frames together in full colour only, at any 3DIso resolution)
++	// (the map's overlay pass only for the processor's frames on the map's slant: on the card, 3DIso's own marks, as turned)
++	const bool overlayWanted = (show && _isoTurnNow == 0.0 && _isoTiltNow == 0.0 && !cardWhole) || dump;
 +	if (overlayWanted && !_isoOverlayWanted) map->invalidate();
 +	_isoOverlayWanted = overlayWanted;
 +	map->setOverlayTarget(overlayWanted ? _isoOverlay : nullptr);
@@ -53395,10 +53449,10 @@ index 000000000..5e5dd8020
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..51e5dce60
+index 000000000..e0b36e49b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1935 @@
+@@ -0,0 +1,1937 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -54878,6 +54932,8 @@ index 000000000..51e5dce60
 +	/// 3DIso (research) shows now, with the 3D view's effects on it (see IsoExtraEffects): glass breaking there.
 +	bool isoShowsEffects() const;
 +	Surface *_isoOverlay = nullptr; // the map's overlays for it
++	unsigned _isoCardTexture = 0; // (3DIso drawn on the card whole: its last frame's texture there, shown again until a new one comes, see blit)
++	int _isoCardSize[2] = { 0, 0 };
 +	bool _isoOverlayWanted = false; // ...drawn into it the last frame (see updateIsoView)
 +	int _isoMode = -1;          // 0: the map as ever; 1: 3DIso over it (the key "3DIso or map" switches)
 +	int _isoExtras = -1;        // 3DIso's extras (FirstPersonView::IsoExtra bits: OXC3D_ISO3D_EXTRAS); the key "3DIso: 3D effects" switches them off and on
@@ -76971,7 +77027,7 @@ index 000000000..0b126e99b
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonPresent.cpp b/src/FirstPerson/FirstPersonPresent.cpp
 new file mode 100644
-index 000000000..b5ab2e219
+index 000000000..0708c26d2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonPresent.cpp
 @@ -0,0 +1,949 @@
@@ -77493,9 +77549,9 @@ index 000000000..b5ab2e219
 +	{
 +		return false;
 +	}
-+	if (card)
++	if (card && onCard.fence)
 +	{
-+		// The card's frame drawn: waited for on the card, not here.
++		// The card's frame drawn: waited for on the card, not here. (None: a frame shown before, again: 3DIso not drawn anew.)
 +		gl.waitSync(onCard.fence, 0, ~(Uint64)0);
 +		gl.deleteSync(onCard.fence);
 +		onCard.fence = nullptr;
@@ -81006,10 +81062,10 @@ index 000000000..11b71b68c
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..39539474b
+index 000000000..fc16bf2f6
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2464 @@
+@@ -0,0 +1,2483 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -81565,7 +81621,8 @@ index 000000000..39539474b
 +	const double z = viewLevel * (double)Position::TileZ;
 +	const double across = mapWidth / 2.0 + _isoShift[0] - mapOffsetX - 16.0, down = mapHeight / 2.0 + _isoShift[1] - mapOffsetY - 24.0 + z; // (the art: a tile's north corner at its sprite's (16, 24), on a pixel edge; scrolled smoothly, see setIsoShift)
 +	double middle[3] = { down + across / 2.0, down - across / 2.0, z };
-+	const bool turned = std::abs(_isoTurn) > 1e-6 || std::abs(_isoTilt) > 1e-6;
++	// (turned or tilted, or the whole frame on the card on the map's slant too: the card's passes, see setIsoOnCard)
++	const bool turned = _isoOnCard || std::abs(_isoTurn) > 1e-6 || std::abs(_isoTilt) > 1e-6;
 +	static const bool subPixel = getenv("OXC3D_ISO3D_SUBPIXEL") != nullptr; // (compares: as before, see FirstPersonMode::updateIsoView)
 +	// (the picture's middle in its own pixels: on the map's slant along the map's canvas, turned along the camera's right and up)
 +	const double grid = isoRayGrid();
@@ -82229,7 +82286,11 @@ index 000000000..39539474b
 + */
 +void FirstPersonView::drawIsoTurnedMarks()
 +{
++	// (its lines recorded for the card already, see drawPass: the flat parts alone here)
++	_isoLayerPart = _isoLayerLinesRecorded ? 2 : 0;
 +	drawIsoLayer();
++	_isoLayerPart = 0;
++	_isoLayerLinesRecorded = false;
 +	if (_isoExtras & IsoExtraDowned) drawDownedIcons();
 +	if (_isoExtras & IsoExtraMarkers) drawMarkers();
 +}
@@ -82696,6 +82757,16 @@ index 000000000..39539474b
 +	// and the bloom over that, and gives the finished one back. (Its check: the CPU's own bloom first, then the two compared.)
 +	if (_gpuRecording && !_gpuChecking)
 +	{
++		// (3DIso turned, or drawn on the card whole: its layer's lines recorded too, drawn by the card against its own depth; the
++		// flat parts after, over the empty picture, see drawIsoTurnedMarks and _isoLayerPart)
++		_isoLayerLinesRecorded = false;
++		if (_isoTurned && _gpuRecordOnly)
++		{
++			_isoLayerPart = 1;
++			drawIsoLayer();
++			_isoLayerPart = 0;
++			_isoLayerLinesRecorded = true;
++		}
 +		// (Its own time, apart from the rays': the bins made, the primitives sent, and the wait for the card where anything is read back.)
 +		PassTimer pass(passTimes, 25);
 +		gpuDrawEffects(); // (the bloom and the screen wash with them)
@@ -82887,6 +82958,7 @@ index 000000000..39539474b
 +
 +void FirstPersonView::drawIsoMapSprite(const Surface *frame, int originX, int originY, Uint32 key, int shade, bool mapShaded, bool overlayCounts, Uint8 tint)
 +{
++	if (_isoLayerPart == 1) return; // (3DIso's layer, its lines' go on the card: the flat parts come after, see _isoLayerPart)
 +	if (!frame) return;
 +	const bool overlay = overlayCounts && _isoOverlayKeys.size() == (size_t)getWidth() * getHeight();
 +	const SurfaceRaw<const Uint8> plain(frame);
@@ -83106,6 +83178,7 @@ index 000000000..39539474b
 + */
 +void FirstPersonView::drawIsoCursorNumber(int cursorType, const Position &selected, int cursorSize, int level)
 +{
++	if (_isoLayerPart == 1) return; // (3DIso's layer, its lines' go on the card: the flat parts come after, see _isoLayerPart)
 +	const CursorType cursor = (CursorType)cursorType;
 +	// (the move cursor with Ctrl held: "force shortest", small and red, as the map has it: see FirstPerson::forceShortestHeld)
 +	const bool forced = cursor == CT_NORMAL;
@@ -83167,6 +83240,7 @@ index 000000000..39539474b
 + */
 +void FirstPersonView::drawIsoCursorText(const std::string &text, Uint8 colour, const Position &selected, int cursorSize, int level)
 +{
++	if (_isoLayerPart == 1) return; // (3DIso's layer, its lines' go on the card: the flat parts come after, see _isoLayerPart)
 +	Text number(TextWidest, 18, 0, 0);
 +	number.setSmall();
 +	number.setPalette(getPalette());
@@ -83435,6 +83509,7 @@ index 000000000..39539474b
 + */
 +void FirstPersonView::drawIsoCursorFrame(const Surface *frame, const double floorMiddle[3])
 +{
++	if (_isoLayerPart == 1) return; // (3DIso's layer, its lines' go on the card: the flat parts come after, see _isoLayerPart)
 +	double screenX, screenY, depth;
 +	if (!frame || !projectToScreen(floorMiddle, screenX, screenY, depth)) return;
 +	const double scale = std::max(1.0, _isoZoomTotal);
@@ -83476,10 +83551,10 @@ index 000000000..39539474b
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..2d7f69208
+index 000000000..bd09f75d8
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2716 @@
+@@ -0,0 +1,2728 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -83948,6 +84023,11 @@ index 000000000..2d7f69208
 +	}
 +	/// Whether this frame was left on the card (see cardOnCard), not taken yet.
 +	bool cardOnCardWaiting() const { return _cardOnCard; }
++	/// 3DIso drawn and shown on the card, the whole frame (a player, GitHub issue #309; the owner: "It should be drawn from the
++	/// card and no ping-pong with the cpu"): its rays, units, items and effects by the card's passes, as the turned view's, on
++	/// the map's own slant too; its frame left on the card for the game's window (see gpuPresent, FirstPersonMode::blit).
++	void setIsoOnCard(bool on) { _isoOnCard = on; }
++	bool isoOnCard() const { return _isoOnCard; }
 +	/// Uses another view's voxel models instead of building its own (a small extra view). Set
 +	/// before the battle, so the models aren't built twice.
 +	void shareCache(FirstPersonView *owner);
@@ -84542,6 +84622,12 @@ index 000000000..2d7f69208
 +	void drawIsoTurnedMarks();
 +	/// 3DIso: the map's own marks drawn by us (extra "layer"; always turned): the path, the cursor, the selected soldier's arrow.
 +	void drawIsoLayer();
++	/// 3DIso's layer drawn in two goes on the card (see drawPass): 1 its lines alone, recorded with the units and effects and
++	/// drawn by the card against its own depth; 2 then its flat parts alone (numbers, frames, the soldier's arrow) over the
++	/// empty picture. 0: all of it at once. Its lines drawn on the processor after the card's passes fetched the card's whole
++	/// depth every frame (8 ms at 1280x800 on a slow processor: a player, GitHub issue #309).
++	int _isoLayerPart = 0;
++	bool _isoLayerLinesRecorded = false;
 +	/// 3DIso: the smooth versions of the terrain frames in sight, when a map pixel is big enough on the view for them (see upscaled).
 +	void prepareIsoSmoothArt();
 +	/// 3DIso on the card: the map's order of each pixel from what its ray met (see FirstPersonViewGpu.cpp).
@@ -85224,6 +85310,7 @@ index 000000000..2d7f69208
 +	bool _gpuLogged = false; // the log has this view's line about the graphics card
 +	bool _hasLightShafts = false;                        // ... and it has light in the air in it (setting "Light shafts")
 +	bool _wantsTrueColor = false, _hasTrueColor = false; // the world in full colour too: asked for, and had for the frame drawn last
++	bool _isoOnCard = false; // (3DIso, the whole frame on the card: see setIsoOnCard)
 +	std::vector<Uint32> _trueColor;                      // ... a pixel each, from the card
 +	std::vector<Uint8> _rayColors;                       // ... and the palette colour each pixel had from its ray
 +	/// Opens the graphics card's renderer ahead of its first frame, if the setting asks for it.
@@ -89831,10 +89918,10 @@ index 000000000..e82c7fb96
 +}
 diff --git a/src/FirstPerson/FirstPersonViewGpuEffects.cpp b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 new file mode 100644
-index 000000000..04364df89
+index 000000000..d5e5c29d5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
-@@ -0,0 +1,1102 @@
+@@ -0,0 +1,1103 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -90775,11 +90862,12 @@ index 000000000..04364df89
 +	const size_t pixels = (size_t)width * height;
 +	// First person on the engine's OpenGL output, the card in the game window's share group (see
 +	// FirstPersonGpu::noteWindowContext): the frame stays on the card and the window shows it from there (see cardOnCard,
-+	// FirstPerson::presentOnCard); nothing comes back. Not 3DIso, its flight or turned view (their passes after are the CPU's).
++	// FirstPerson::presentOnCard); nothing comes back. 3DIso's too, drawn on the card whole (see setIsoOnCard); not the flight.
 +	if (_cardFence) gpu->frameShown(_cardFence); // (one left untaken: the card waits on it, harmless, and it is gone)
 +	_cardFence = nullptr;
 +	_cardOnCard = false;
-+	const bool onCard = presenting == 1 && !_iso && !_isoTurned && !_flight && width >= 320 && gpu->sharesContext() && FirstPerson::canPresentOnCard();
++	const bool onCard = presenting == 1 && ((!_iso && !_isoTurned && !_flight) || (_isoTurned && _isoOnCard)) && width >= 320 && gpu->sharesContext()
++		&& FirstPerson::canPresentOnCard();
 +	FirstPersonGpu::Present frame;
 +	frame.width = width;
 +	frame.height = height;
@@ -96389,10 +96477,10 @@ index 000000000..43ea99813
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 000000000..dad9062fb
+index 000000000..bc1c4edb8
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
-@@ -0,0 +1,2926 @@
+@@ -0,0 +1,2927 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -97611,6 +97699,7 @@ index 000000000..dad9062fb
 +void FirstPersonView::drawLine3D(const float from[3], const float to[3], Uint8 color, int thickness, float opacity, float worldWidth, int bandTop, int bandBottom, bool glows,
 +	bool overEverything, bool mark, int isoLevel)
 +{
++	if (_isoLayerPart == 2) return; // (3DIso's layer, its flat parts' go: its lines are drawn by the card, see _isoLayerPart)
 +	const int width = getWidth(), height = getHeight();
 +	const double focalLength = focalPixels(); // in pixels
 +	// Clip the line against a near plane 3 voxels in front of the eye (depth along the view
@@ -99321,10 +99410,10 @@ index 000000000..dad9062fb
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..1abf745fb
+index 000000000..58be2d174
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7042 @@
+@@ -0,0 +1,7047 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -99402,6 +99491,7 @@ index 000000000..1abf745fb
 +#include "../Savegame/BattleItem.h"
 +#include "../Savegame/BattleUnit.h"
 +#include "../Savegame/SavedBattleGame.h"
++#include "../Battlescape/Pathfinding.h"
 +#include "../Savegame/Tile.h"
 +#include "../Battlescape/Map.h"
 +#include "../Battlescape/BattlescapeState.h"
@@ -106215,7 +106305,11 @@ index 000000000..1abf745fb
 +	const int preview = Options::traceAI ? (int)PATH_ARROW_TU : (int)Options::battleNewPreviewPath;
 +	const bool previewArrows = (preview & PATH_ARROWS) != 0, previewTu = (preview & PATH_TU_COST) != 0, previewEnergy = (preview & PATH_ENERGY_COST) != 0;
 +	static const int stepX[8] = { 0, 1, 1, 1, 0, -1, -1, -1 }, stepY[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
-+	for (int z = _isoLowLevel; z <= topLevel; ++z)
++	const bool flat = _isoLayerPart != 1; // (the numbers, see _isoLayerPart)
++	// (the map's tiles walked for the path's marks only while a path is shown, or the AI's traced: a walk over every tile of the
++	// levels shown, every frame, for nothing the rest of the time, a player, GitHub issue #309)
++	const bool pathShown = Options::traceAI || (_save->getPathfinding() && _save->getPathfinding()->isPathPreviewed());
++	for (int z = _isoLowLevel; z <= (pathShown ? topLevel : _isoLowLevel - 1); ++z)
 +		for (int y = 0; y < sizeY; ++y)
 +			for (int x = 0; x < sizeX; ++x)
 +			{
@@ -106252,7 +106346,7 @@ index 000000000..1abf745fb
 +					}
 +				}
 +				const bool showTu = previewTu && tile->getTUMarker() > -1, showEnergy = previewEnergy && tile->getEnergyMarker() > -1;
-+				if (font && (showTu || showEnergy))
++				if (flat && font && (showTu || showEnergy))
 +				{
 +					double screenX, screenY, depth;
 +					const double at[3] = { middle[0], middle[1], middle[2] };
@@ -106304,7 +106398,7 @@ index 000000000..1abf745fb
 +			haveFrom = true;
 +			double screenX, screenY, depth;
 +			const double above[3] = { middle[0], middle[1], middle[2] + 6.0 };
-+			if (font && projectToScreen(above, screenX, screenY, depth))
++			if (flat && font && projectToScreen(above, screenX, screenY, depth))
 +			{
 +				FirstPerson::DamageNumber label = {};
 +				label.health = number;
@@ -106332,7 +106426,7 @@ index 000000000..1abf745fb
 +		const Position offset = _map->getCamera()->getMapOffset();
 +		drawIsoMapSprite(mapArrow, arrowX - offset.x + (int)_isoOffset[0], arrowY - offset.y + (int)_isoOffset[1], 0xFFFFFFF0u, 0, false, false);
 +	}
-+	const BattleUnit *soldier = _iso ? nullptr : _save->getSelectedUnit();
++	const BattleUnit *soldier = _iso || !flat ? nullptr : _save->getSelectedUnit();
 +	if (soldier && cursor != CT_NONE && (_save->getSide() == FACTION_PLAYER || _save->getDebugMode()) && soldier->getPosition().z <= _isoViewLevel && soldier->getTile())
 +	{
 +		const int size = soldier->getArmor()->getSize();

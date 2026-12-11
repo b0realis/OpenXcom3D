@@ -516,9 +516,9 @@ bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32
 	{
 		return false;
 	}
-	if (card)
+	if (card && onCard.fence)
 	{
-		// The card's frame drawn: waited for on the card, not here.
+		// The card's frame drawn: waited for on the card, not here. (None: a frame shown before, again: 3DIso not drawn anew.)
 		gl.waitSync(onCard.fence, 0, ~(Uint64)0);
 		gl.deleteSync(onCard.fence);
 		onCard.fence = nullptr;

@@ -1216,6 +1216,7 @@ void FirstPersonView::spawnTrailSegment(const float from[3], const float to[3])
 void FirstPersonView::drawLine3D(const float from[3], const float to[3], Uint8 color, int thickness, float opacity, float worldWidth, int bandTop, int bandBottom, bool glows,
 	bool overEverything, bool mark, int isoLevel)
 {
+	if (_isoLayerPart == 2) return; // (3DIso's layer, its flat parts' go: its lines are drawn by the card, see _isoLayerPart)
 	const int width = getWidth(), height = getHeight();
 	const double focalLength = focalPixels(); // in pixels
 	// Clip the line against a near plane 3 voxels in front of the eye (depth along the view

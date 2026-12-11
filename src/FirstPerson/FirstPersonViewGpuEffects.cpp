@@ -938,11 +938,12 @@ void FirstPersonView::gpuPresent(Uint8 background)
 	const size_t pixels = (size_t)width * height;
 	// First person on the engine's OpenGL output, the card in the game window's share group (see
 	// FirstPersonGpu::noteWindowContext): the frame stays on the card and the window shows it from there (see cardOnCard,
-	// FirstPerson::presentOnCard); nothing comes back. Not 3DIso, its flight or turned view (their passes after are the CPU's).
+	// FirstPerson::presentOnCard); nothing comes back. 3DIso's too, drawn on the card whole (see setIsoOnCard); not the flight.
 	if (_cardFence) gpu->frameShown(_cardFence); // (one left untaken: the card waits on it, harmless, and it is gone)
 	_cardFence = nullptr;
 	_cardOnCard = false;
-	const bool onCard = presenting == 1 && !_iso && !_isoTurned && !_flight && width >= 320 && gpu->sharesContext() && FirstPerson::canPresentOnCard();
+	const bool onCard = presenting == 1 && ((!_iso && !_isoTurned && !_flight) || (_isoTurned && _isoOnCard)) && width >= 320 && gpu->sharesContext()
+		&& FirstPerson::canPresentOnCard();
 	FirstPersonGpu::Present frame;
 	frame.width = width;
 	frame.height = height;

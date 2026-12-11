@@ -1477,6 +1477,8 @@ private:
 	/// 3DIso (research) shows now, with the 3D view's effects on it (see IsoExtraEffects): glass breaking there.
 	bool isoShowsEffects() const;
 	Surface *_isoOverlay = nullptr; // the map's overlays for it
+	unsigned _isoCardTexture = 0; // (3DIso drawn on the card whole: its last frame's texture there, shown again until a new one comes, see blit)
+	int _isoCardSize[2] = { 0, 0 };
 	bool _isoOverlayWanted = false; // ...drawn into it the last frame (see updateIsoView)
 	int _isoMode = -1;          // 0: the map as ever; 1: 3DIso over it (the key "3DIso or map" switches)
 	int _isoExtras = -1;        // 3DIso's extras (FirstPersonView::IsoExtra bits: OXC3D_ISO3D_EXTRAS); the key "3DIso: 3D effects" switches them off and on

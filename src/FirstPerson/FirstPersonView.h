@@ -466,6 +466,11 @@ public:
 	}
 	/// Whether this frame was left on the card (see cardOnCard), not taken yet.
 	bool cardOnCardWaiting() const { return _cardOnCard; }
+	/// 3DIso drawn and shown on the card, the whole frame (a player, GitHub issue #309; the owner: "It should be drawn from the
+	/// card and no ping-pong with the cpu"): its rays, units, items and effects by the card's passes, as the turned view's, on
+	/// the map's own slant too; its frame left on the card for the game's window (see gpuPresent, FirstPersonMode::blit).
+	void setIsoOnCard(bool on) { _isoOnCard = on; }
+	bool isoOnCard() const { return _isoOnCard; }
 	/// Uses another view's voxel models instead of building its own (a small extra view). Set
 	/// before the battle, so the models aren't built twice.
 	void shareCache(FirstPersonView *owner);
@@ -1060,6 +1065,12 @@ private:
 	void drawIsoTurnedMarks();
 	/// 3DIso: the map's own marks drawn by us (extra "layer"; always turned): the path, the cursor, the selected soldier's arrow.
 	void drawIsoLayer();
+	/// 3DIso's layer drawn in two goes on the card (see drawPass): 1 its lines alone, recorded with the units and effects and
+	/// drawn by the card against its own depth; 2 then its flat parts alone (numbers, frames, the soldier's arrow) over the
+	/// empty picture. 0: all of it at once. Its lines drawn on the processor after the card's passes fetched the card's whole
+	/// depth every frame (8 ms at 1280x800 on a slow processor: a player, GitHub issue #309).
+	int _isoLayerPart = 0;
+	bool _isoLayerLinesRecorded = false;
 	/// 3DIso: the smooth versions of the terrain frames in sight, when a map pixel is big enough on the view for them (see upscaled).
 	void prepareIsoSmoothArt();
 	/// 3DIso on the card: the map's order of each pixel from what its ray met (see FirstPersonViewGpu.cpp).
@@ -1742,6 +1753,7 @@ private:
 	bool _gpuLogged = false; // the log has this view's line about the graphics card
 	bool _hasLightShafts = false;                        // ... and it has light in the air in it (setting "Light shafts")
 	bool _wantsTrueColor = false, _hasTrueColor = false; // the world in full colour too: asked for, and had for the frame drawn last
+	bool _isoOnCard = false; // (3DIso, the whole frame on the card: see setIsoOnCard)
 	std::vector<Uint32> _trueColor;                      // ... a pixel each, from the card
 	std::vector<Uint8> _rayColors;                       // ... and the palette colour each pixel had from its ray
 	/// Opens the graphics card's renderer ahead of its first frame, if the setting asks for it.

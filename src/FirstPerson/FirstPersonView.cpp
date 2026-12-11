@@ -553,7 +553,8 @@ void FirstPersonView::setIsoCamera(double mapOffsetX, double mapOffsetY, int vie
 	const double z = viewLevel * (double)Position::TileZ;
 	const double across = mapWidth / 2.0 + _isoShift[0] - mapOffsetX - 16.0, down = mapHeight / 2.0 + _isoShift[1] - mapOffsetY - 24.0 + z; // (the art: a tile's north corner at its sprite's (16, 24), on a pixel edge; scrolled smoothly, see setIsoShift)
 	double middle[3] = { down + across / 2.0, down - across / 2.0, z };
-	const bool turned = std::abs(_isoTurn) > 1e-6 || std::abs(_isoTilt) > 1e-6;
+	// (turned or tilted, or the whole frame on the card on the map's slant too: the card's passes, see setIsoOnCard)
+	const bool turned = _isoOnCard || std::abs(_isoTurn) > 1e-6 || std::abs(_isoTilt) > 1e-6;
 	static const bool subPixel = getenv("OXC3D_ISO3D_SUBPIXEL") != nullptr; // (compares: as before, see FirstPersonMode::updateIsoView)
 	// (the picture's middle in its own pixels: on the map's slant along the map's canvas, turned along the camera's right and up)
 	const double grid = isoRayGrid();
@@ -1217,7 +1218,11 @@ bool FirstPersonView::isoTileAt(double viewX, double viewY, int level, int &tile
  */
 void FirstPersonView::drawIsoTurnedMarks()
 {
+	// (its lines recorded for the card already, see drawPass: the flat parts alone here)
+	_isoLayerPart = _isoLayerLinesRecorded ? 2 : 0;
 	drawIsoLayer();
+	_isoLayerPart = 0;
+	_isoLayerLinesRecorded = false;
 	if (_isoExtras & IsoExtraDowned) drawDownedIcons();
 	if (_isoExtras & IsoExtraMarkers) drawMarkers();
 }
@@ -1684,6 +1689,16 @@ void FirstPersonView::drawPass()
 	// and the bloom over that, and gives the finished one back. (Its check: the CPU's own bloom first, then the two compared.)
 	if (_gpuRecording && !_gpuChecking)
 	{
+		// (3DIso turned, or drawn on the card whole: its layer's lines recorded too, drawn by the card against its own depth; the
+		// flat parts after, over the empty picture, see drawIsoTurnedMarks and _isoLayerPart)
+		_isoLayerLinesRecorded = false;
+		if (_isoTurned && _gpuRecordOnly)
+		{
+			_isoLayerPart = 1;
+			drawIsoLayer();
+			_isoLayerPart = 0;
+			_isoLayerLinesRecorded = true;
+		}
 		// (Its own time, apart from the rays': the bins made, the primitives sent, and the wait for the card where anything is read back.)
 		PassTimer pass(passTimes, 25);
 		gpuDrawEffects(); // (the bloom and the screen wash with them)
@@ -1875,6 +1890,7 @@ void FirstPersonView::drawIsoMapSmoke()
 
 void FirstPersonView::drawIsoMapSprite(const Surface *frame, int originX, int originY, Uint32 key, int shade, bool mapShaded, bool overlayCounts, Uint8 tint)
 {
+	if (_isoLayerPart == 1) return; // (3DIso's layer, its lines' go on the card: the flat parts come after, see _isoLayerPart)
 	if (!frame) return;
 	const bool overlay = overlayCounts && _isoOverlayKeys.size() == (size_t)getWidth() * getHeight();
 	const SurfaceRaw<const Uint8> plain(frame);
@@ -2094,6 +2110,7 @@ void FirstPersonView::drawIsoCursor()
  */
 void FirstPersonView::drawIsoCursorNumber(int cursorType, const Position &selected, int cursorSize, int level)
 {
+	if (_isoLayerPart == 1) return; // (3DIso's layer, its lines' go on the card: the flat parts come after, see _isoLayerPart)
 	const CursorType cursor = (CursorType)cursorType;
 	// (the move cursor with Ctrl held: "force shortest", small and red, as the map has it: see FirstPerson::forceShortestHeld)
 	const bool forced = cursor == CT_NORMAL;
@@ -2155,6 +2172,7 @@ void FirstPersonView::drawIsoCursorNumber(int cursorType, const Position &select
  */
 void FirstPersonView::drawIsoCursorText(const std::string &text, Uint8 colour, const Position &selected, int cursorSize, int level)
 {
+	if (_isoLayerPart == 1) return; // (3DIso's layer, its lines' go on the card: the flat parts come after, see _isoLayerPart)
 	Text number(TextWidest, 18, 0, 0);
 	number.setSmall();
 	number.setPalette(getPalette());
@@ -2423,6 +2441,7 @@ void FirstPersonView::drawIsoCursorSign(int cursorType, const Position &selected
  */
 void FirstPersonView::drawIsoCursorFrame(const Surface *frame, const double floorMiddle[3])
 {
+	if (_isoLayerPart == 1) return; // (3DIso's layer, its lines' go on the card: the flat parts come after, see _isoLayerPart)
 	double screenX, screenY, depth;
 	if (!frame || !projectToScreen(floorMiddle, screenX, screenY, depth)) return;
 	const double scale = std::max(1.0, _isoZoomTotal);
