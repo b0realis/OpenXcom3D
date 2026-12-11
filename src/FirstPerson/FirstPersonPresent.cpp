@@ -58,6 +58,9 @@
 #include "FirstPersonView.h"
 #include "FirstPersonGpu.h"
 #include "../Engine/Logger.h"
+#if defined(__linux__) && !defined(__ANDROID__)
+#include <dlfcn.h>
+#endif
 #ifndef __NO_OPENGL
 #include <SDL_opengl.h>
 #endif
@@ -679,6 +682,80 @@ void presentOnCard(unsigned texture, void *fence, const SDL_Surface *canvas, int
 	for (int index = 0; index < 256; ++index) onCard.palette[index] = palette[index];
 }
 
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(__NO_OPENGL)
+namespace
+{
+bool eglAsked = false, eglRefused = false; // (beforeWindowOpens asked SDL for EGL; a window would not open that way)
+}
+#endif
+
+void beforeWindowOpens(bool openGl)
+{
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(__NO_OPENGL)
+	// SDL 2's hint and SDL 3's (through sdl2-compat), read from the environment as the window's OpenGL is loaded; one the
+	// player set is left alone. (Wayland and SDL's offscreen driver draw through EGL anyway.)
+	static const char *const direct = getenv("OPENXCOM3D_GPU_DIRECT");
+	static const bool playerSet = getenv("SDL_VIDEO_X11_FORCE_EGL") || getenv("SDL_VIDEO_FORCE_EGL");
+	const bool wanted = openGl && Options::fpsRenderer == 1 && !eglRefused && !playerSet && !(direct && std::strcmp(direct, "0") == 0);
+	if (wanted && !eglAsked)
+	{
+		setenv("SDL_VIDEO_X11_FORCE_EGL", "1", 1);
+		setenv("SDL_VIDEO_FORCE_EGL", "1", 1);
+		eglAsked = true;
+	}
+	else if (!wanted && eglAsked)
+	{
+		unsetenv("SDL_VIDEO_X11_FORCE_EGL");
+		unsetenv("SDL_VIDEO_FORCE_EGL");
+		eglAsked = false;
+	}
+#else
+	(void)openGl;
+#endif
+}
+
+bool windowWouldNotOpen()
+{
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(__NO_OPENGL)
+	if (!eglAsked) return false;
+	Log(LOG_WARNING) << "OpenXcom3D: the window would not open drawing through EGL: SDL's own way (the 3D view's frames come back to be shown)";
+	eglRefused = true;
+	beforeWindowOpens(false);
+	return true;
+#else
+	return false;
+#endif
+}
+
+bool setEglSwapInterval(int interval)
+{
+#if defined(__linux__) && !defined(__ANDROID__)
+	typedef void *(*GetCurrent)();
+	typedef void *(*GetSurface)(int);
+	typedef unsigned (*SwapInterval)(void *, int);
+	static GetCurrent currentDisplay = nullptr;
+	static GetSurface currentSurface = nullptr;
+	static SwapInterval swapInterval = nullptr;
+	static bool looked = false;
+	if (!looked)
+	{
+		looked = true;
+		if (void *const library = dlopen("libEGL.so.1", RTLD_NOW | RTLD_LOCAL)) // (SDL's, opened again: the same one)
+		{
+			currentDisplay = (GetCurrent)dlsym(library, "eglGetCurrentDisplay");
+			currentSurface = (GetSurface)dlsym(library, "eglGetCurrentSurface");
+			swapInterval = (SwapInterval)dlsym(library, "eglSwapInterval");
+		}
+	}
+	void *const display = currentDisplay ? currentDisplay() : nullptr;
+	// (EGL_DRAW: the window's surface; none with a context made current without one)
+	return display && currentSurface && currentSurface(0x3059) && swapInterval && swapInterval(display, interval);
+#else
+	(void)interval;
+	return false;
+#endif
+}
+
 /**
  * The same with the engine's OpenGL output: it has just drawn the game's screen over the window
  * as a texture; the view goes over that as a texture of its own, the display's size, opaque
@@ -699,7 +776,14 @@ void presentAtFlipOpenGl(SDL_Surface *screen, int x, int y, int width, int heigh
 		const Surface *shown = viewToPresent;
 		viewToPresent = nullptr;
 		fullToPresent = nullptr;
-		if (!showFrame(true, screen, shown, nullptr, x, y, width, height, displayHeight))
+		const bool shownFromCard = showFrame(true, screen, shown, nullptr, x, y, width, height, displayHeight);
+		static bool told = false;
+		if (shownFromCard && !told)
+		{
+			told = true;
+			Log(LOG_INFO) << "OpenXcom3D: the 3D view is shown from the card (its frames don't come back to the CPU)";
+		}
+		if (!shownFromCard)
 		{
 			onCardBroken = true;
 			if (onCard.fence)

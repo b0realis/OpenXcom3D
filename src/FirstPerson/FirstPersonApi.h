@@ -196,6 +196,15 @@ void grabAtFlipOpenGl(int width, int height);
 /// the fence to wait for: see FirstPersonView::cardOnCard), to be shown at this frame's flip with the overlays' canvas (8-bit,
 /// each of its pixels `scale` of the display's, 0 where nothing) over it through the palette; with presentView for its size.
 void presentOnCard(unsigned texture, void *fence, const SDL_Surface *canvas, int scale, const SDL_Color *palette);
+/// Screen::resetDisplay's hook, before the game's window opens: on Linux with the engine's OpenGL output (`openGl`) and the
+/// GPU renderer, asks SDL to draw it through EGL on X11 too, so the renderer can join its share group (see
+/// FirstPersonGpu::noteWindowContext); else leaves SDL as it was.
+void beforeWindowOpens(bool openGl);
+/// The same, after the window would not open: true if that was through EGL as asked (SDL is left to its own way after,
+/// for good: try again).
+bool windowWouldNotOpen();
+/// OpenGL::setVSync's hook, where the window draws through EGL (no GLX, no WGL): its swap interval; false where it doesn't.
+bool setEglSwapInterval(int interval);
 
 
 // ---- The game's end (main.cpp) ----
@@ -612,6 +621,9 @@ inline void presentAtFlipOpenGl(SDL_Surface *, int, int, int, int, int) { }
 inline bool canPresentOnCard() { return false; }
 inline void grabAtFlipOpenGl(int, int) { }
 inline void presentOnCard(unsigned, void *, const SDL_Surface *, int, const SDL_Color *) { }
+inline void beforeWindowOpens(bool) { }
+inline bool windowWouldNotOpen() { return false; }
+inline bool setEglSwapInterval(int) { return false; }
 inline FirstPersonMode *create(Game *, BattlescapeState *) { return nullptr; }
 inline void destroy(FirstPersonMode *) { }
 inline void think(FirstPersonMode *) { }

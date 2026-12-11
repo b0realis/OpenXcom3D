@@ -32,6 +32,7 @@
 #endif
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "FirstPersonGpu.h"
 #include "FirstPersonGpuGl.h"
 #include "../Engine/Logger.h"
 
@@ -70,6 +71,22 @@ void *windowsFunction(const char *name)
  * plain context on it to ask the driver for the function that makes a core one, then that one.
  * Windows has one renderer to offer a program (the driver's choice): device 0.
  */
+bool windowsCurrentContext(void **deviceContext, void **context, int *pixelFormat)
+{
+	const HGLRC current = wglGetCurrentContext();
+	const HDC currentDevice = wglGetCurrentDC();
+	*context = current;
+	*deviceContext = currentDevice;
+	*pixelFormat = currentDevice ? GetPixelFormat(currentDevice) : 0;
+	return current && currentDevice && *pixelFormat > 0;
+}
+
+/**
+ * The renderer's context, on a hidden window. Where the game's window draws through OpenGL (the engine's OpenGL output, noted
+ * by FirstPersonGpu::noteWindowContext), the hidden window takes the game window's pixel format and the context joins its
+ * share group: the window shows the frames the card puts together without their coming back (see presentAtFlipOpenGl). If
+ * the driver won't share, a context of its own, as before.
+ */
 bool GpuContext::create(int device, bool es)
 {
 	if (es)
@@ -106,7 +123,14 @@ bool GpuContext::create(int device, bool es)
 	format.dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL;
 	format.iPixelType = PFD_TYPE_RGBA;
 	format.cColorBits = 24;
-	const int chosen = deviceContext ? ChoosePixelFormat(deviceContext, &format) : 0;
+	// (in the game window's share group: its own pixel format, which contexts sharing their textures must have alike)
+	const FirstPersonGpu::WindowContext game = FirstPersonGpu::windowContext();
+	int chosen = 0;
+	if (game.context && game.config > 0 && deviceContext && DescribePixelFormat((HDC)game.display, game.config, sizeof(format), &format))
+	{
+		chosen = game.config;
+	}
+	if (!chosen) chosen = deviceContext ? ChoosePixelFormat(deviceContext, &format) : 0;
 	if (!chosen || !SetPixelFormat(deviceContext, chosen, &format))
 	{
 		Log(LOG_WARNING) << "OpenXcom3D GPU: no window for an OpenGL context (error " << GetLastError() << ")";
@@ -124,7 +148,15 @@ bool GpuContext::create(int device, bool es)
 	const auto createContextAttribs = (CreateContextAttribs)(void *)wglGetProcAddress("wglCreateContextAttribsARB");
 	const int ContextMajor = 0x2091, ContextMinor = 0x2092, ContextProfile = 0x9126, CoreProfile = 1;
 	const int wanted[] = { ContextMajor, 3, ContextMinor, 3, ContextProfile, CoreProfile, 0 };
-	const HGLRC core = createContextAttribs ? createContextAttribs(deviceContext, nullptr, wanted) : nullptr;
+	HGLRC core = nullptr;
+	if (createContextAttribs && game.context && chosen == game.config)
+	{
+		core = createContextAttribs(deviceContext, (HGLRC)game.context, wanted);
+		_shared = core != nullptr;
+		if (_shared) Log(LOG_INFO) << "OpenXcom3D GPU: in the game window's share group: its frames are shown from the card";
+		else Log(LOG_INFO) << "OpenXcom3D GPU: the game window's context would not share its textures (error " << GetLastError() << "): a context of its own";
+	}
+	if (!core) core = createContextAttribs ? createContextAttribs(deviceContext, nullptr, wanted) : nullptr;
 	wglMakeCurrent(nullptr, nullptr);
 	wglDeleteContext(plain);
 	if (!core || !wglMakeCurrent(deviceContext, core))

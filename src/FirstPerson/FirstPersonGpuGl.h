@@ -184,6 +184,12 @@ GL_OPTIONAL_FUNCTIONS(GL_DECLARE)
 
 }
 
+#ifdef _WIN32
+/// Windows: the OpenGL context current on this thread (the game window's, its OpenGL output), its device context and that
+/// one's pixel format; false where none is (see FirstPersonGpuWindows.cpp).
+bool windowsCurrentContext(void **deviceContext, void **context, int *pixelFormat);
+#endif
+
 /**
  * The GPU renderer's own OpenGL context: hidden, with no window, on the graphics card asked for.
  * On Linux it comes from EGL (libEGL.so.1, opened at run time), on a device picked by number

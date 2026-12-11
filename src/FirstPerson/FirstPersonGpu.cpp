@@ -61,6 +61,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <cstring>
 #include <functional>
 #include <map>
@@ -227,7 +228,28 @@ bool GpuContext::create(int device, bool es)
 	const auto getError = (GetError)symbol("eglGetError");
 	_getProcAddress = (void *(*)(const char *))symbol("eglGetProcAddress");
 #ifndef __ANDROID__
-	if (window.context && device <= 0 && getDisplay && initialize && bindApi && chooseConfig && createContext && makeCurrent)
+	// (Only where the window is on the card the renderer would take on its own, EGL's first device: a laptop's window on its
+	// built-in chip leaves the renderer on the fast one, its frames coming back to be shown, as before.)
+	bool windowsCard = window.context != nullptr;
+	if (windowsCard && queryString && _getProcAddress)
+	{
+		const char *const listed = queryString(nullptr, EglExtensions);
+		typedef unsigned (*QueryDisplayAttrib)(void *, int, intptr_t *);
+		const auto queryDevices = (QueryDevices)_getProcAddress("eglQueryDevicesEXT");
+		const auto queryDisplayAttrib = (QueryDisplayAttrib)_getProcAddress("eglQueryDisplayAttribEXT");
+		void *devices[16];
+		int count = 0;
+		if (listed && std::strstr(listed, "EGL_EXT_device_enumeration") && queryDevices && queryDevices(16, devices, &count) && count > 1)
+		{
+			intptr_t windowDevice = 0;
+			windowsCard = queryDisplayAttrib && queryDisplayAttrib(window.display, 0x322C, &windowDevice) && (void *)windowDevice == devices[0]; // (EGL_DEVICE_EXT)
+			if (!windowsCard)
+			{
+				Log(LOG_INFO) << "OpenXcom3D GPU: the game window is on another graphics device than EGL's first: the renderer on that one, its frames come back to be shown";
+			}
+		}
+	}
+	if (windowsCard && device <= 0 && getDisplay && initialize && bindApi && chooseConfig && createContext && makeCurrent)
 	{
 		int major = 0, minor = 0;
 		const int configById[] = { 0x3028, window.config, 0x3038 }; // (EGL_CONFIG_ID: the window's own)
@@ -5874,6 +5896,13 @@ void FirstPersonGpu::noteWindowContext()
 			}
 		}
 	}
+#elif defined(_WIN32)
+	// (WGL: the window's device context, its context and its pixel format, see windowsCurrentContext)
+	static const char *const asked = getenv("OPENXCOM3D_GPU_DIRECT");
+	if (Options::useOpenGL && !(asked && std::strcmp(asked, "0") == 0))
+	{
+		windowsCurrentContext(&found.display, &found.context, &found.config);
+	}
 #endif
 	std::lock_guard<std::mutex> lock(windowNoting);
 	windowNoted = found;
@@ -5897,6 +5926,10 @@ bool FirstPersonGpu::windowContextCurrent()
 	}
 	const void *const now = currentContext();
 	return now && now == windowContext().context;
+#elif defined(_WIN32)
+	void *deviceContext = nullptr, *now = nullptr;
+	int pixelFormat = 0;
+	return windowsCurrentContext(&deviceContext, &now, &pixelFormat) && now == windowContext().context;
 #else
 	return false;
 #endif

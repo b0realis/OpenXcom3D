@@ -25845,6 +25845,26 @@ index cca815d3e..ae98864a4 100644
  	{ "", { 0, 0, 0, 0 } }, // assume that every engine support mods from base game, remove if its not true.
  };
  
+diff --git a/src/Engine/OpenGL.cpp b/src/Engine/OpenGL.cpp
+index f7d2ccaab..9d0f4d3ea 100644
+--- a/src/Engine/OpenGL.cpp
++++ b/src/Engine/OpenGL.cpp
+@@ -17,6 +17,7 @@
+ #include "Logger.h"
+ #include "Surface.h"
+ #include "FileMap.h"
++#include "../FirstPerson/FirstPersonApi.h" // OpenXcom3D: vsync through EGL (see setVSync)
+ 
+ namespace OpenXcom
+ {
+@@ -449,6 +450,7 @@ void OpenGL::init(int w, int h)
+ void OpenGL::setVSync(bool sync)
+ {
+ 	const int interval = sync ? 1 : 0;
++	if (FirstPerson::setEglSwapInterval(interval)) return; // OpenXcom3D: a window drawn through EGL (Wayland, X11 with EGL)
+ 	if (glXGetCurrentDisplay && glXGetCurrentDrawable && glXSwapIntervalEXT)
+ 	{
+ 		void *dpy = glXGetCurrentDisplay();
 diff --git a/src/Engine/OptionInfo.cpp b/src/Engine/OptionInfo.cpp
 index 2ce728703..855c63ca2 100644
 --- a/src/Engine/OptionInfo.cpp
@@ -26013,7 +26033,7 @@ index a08796ced..c31eaf1aa 100644
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
 +OPT SDLKey keyFpsNextFireMode, keyFpsModeSnap, keyFpsModeAimed, keyFpsModeAuto, keyFpsSwitchHand, keyFpsUp, keyFpsDown, keyFpsOpenDoor, keyFpsFlare, keyFpsFlight, keyFpsTurret, keyFpsJump, keyFpsEmergencyClimb, keyFpsNightVision, keyFpsAkimbo, keyFpsTurnLeft, keyFpsTurnRight, keyFpsHideHud, keyFpsLeanHold, keyFpsLeanLeftOwn, keyFpsLeanRightOwn, keyFpsZoom, keyFpsRange, keyFpsFlashlight, keyFpsNextMode, keyFpsSprint, keyFpsEnPassant, keyFpsShowFacing, keyFpsAkimboStyle, keyFpsGrabItem, keyFpsIsoToggle, keyFpsIsoArt, keyFpsIsoEffects, keyFpsIsoZoomIn, keyFpsIsoZoomOut, keyFpsIsoTurnLeft, keyFpsIsoTurnRight, keyFpsIsoTiltFlatter, keyFpsIsoTiltSteeper, keyFpsIsoReset, keyFpsIsoFree;
 diff --git a/src/Engine/Screen.cpp b/src/Engine/Screen.cpp
-index ae9083dcb..0f0a15466 100644
+index ae9083dcb..1cf285003 100644
 --- a/src/Engine/Screen.cpp
 +++ b/src/Engine/Screen.cpp
 @@ -17,6 +17,7 @@
@@ -26125,6 +26145,19 @@ index ae9083dcb..0f0a15466 100644
  	if (resetVideo || _screen->format->BitsPerPixel != _bpp)
  	{
  		Log(LOG_INFO) << "Attempting to set display to " << width << "x" << height << "x" << _bpp << "...";
+@@ -374,7 +417,12 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+ 			SDL_SetCursor(SDL_CreateCursor(&cursor, &cursor, 1,1,0,0));
+ 		}
+ #endif
++		FirstPerson::beforeWindowOpens((_flags & SDL_OPENGL) != 0); // OpenXcom3D: on X11 through EGL with the GPU renderer
+ 		_screen = SDL_SetVideoMode(width, height, _bpp, _flags);
++		if (_screen == 0 && FirstPerson::windowWouldNotOpen())
++		{
++			_screen = SDL_SetVideoMode(width, height, _bpp, _flags);
++		}
+ 		if (_screen == 0)
+ 		{
+ 			Log(LOG_ERROR) << SDL_GetError();
 diff --git a/src/Engine/Screen.h b/src/Engine/Screen.h
 index a9beefeb9..182897aee 100644
 --- a/src/Engine/Screen.h
@@ -30467,10 +30500,10 @@ index 000000000..4351f76bc
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..913b577da
+index 000000000..ad8cdf7d4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,726 @@
+@@ -0,0 +1,738 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -30669,6 +30702,15 @@ index 000000000..913b577da
 +/// the fence to wait for: see FirstPersonView::cardOnCard), to be shown at this frame's flip with the overlays' canvas (8-bit,
 +/// each of its pixels `scale` of the display's, 0 where nothing) over it through the palette; with presentView for its size.
 +void presentOnCard(unsigned texture, void *fence, const SDL_Surface *canvas, int scale, const SDL_Color *palette);
++/// Screen::resetDisplay's hook, before the game's window opens: on Linux with the engine's OpenGL output (`openGl`) and the
++/// GPU renderer, asks SDL to draw it through EGL on X11 too, so the renderer can join its share group (see
++/// FirstPersonGpu::noteWindowContext); else leaves SDL as it was.
++void beforeWindowOpens(bool openGl);
++/// The same, after the window would not open: true if that was through EGL as asked (SDL is left to its own way after,
++/// for good: try again).
++bool windowWouldNotOpen();
++/// OpenGL::setVSync's hook, where the window draws through EGL (no GLX, no WGL): its swap interval; false where it doesn't.
++bool setEglSwapInterval(int interval);
 +
 +
 +// ---- The game's end (main.cpp) ----
@@ -31085,6 +31127,9 @@ index 000000000..913b577da
 +inline bool canPresentOnCard() { return false; }
 +inline void grabAtFlipOpenGl(int, int) { }
 +inline void presentOnCard(unsigned, void *, const SDL_Surface *, int, const SDL_Color *) { }
++inline void beforeWindowOpens(bool) { }
++inline bool windowWouldNotOpen() { return false; }
++inline bool setEglSwapInterval(int) { return false; }
 +inline FirstPersonMode *create(Game *, BattlescapeState *) { return nullptr; }
 +inline void destroy(FirstPersonMode *) { }
 +inline void think(FirstPersonMode *) { }
@@ -33191,10 +33236,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..891fb7e27
+index 000000000..db8f62965
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,5990 @@
+@@ -0,0 +1,6023 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -33258,6 +33303,7 @@ index 000000000..891fb7e27
 +#include <atomic>
 +#include <chrono>
 +#include <condition_variable>
++#include <cstdint>
 +#include <cstring>
 +#include <functional>
 +#include <map>
@@ -33424,7 +33470,28 @@ index 000000000..891fb7e27
 +	const auto getError = (GetError)symbol("eglGetError");
 +	_getProcAddress = (void *(*)(const char *))symbol("eglGetProcAddress");
 +#ifndef __ANDROID__
-+	if (window.context && device <= 0 && getDisplay && initialize && bindApi && chooseConfig && createContext && makeCurrent)
++	// (Only where the window is on the card the renderer would take on its own, EGL's first device: a laptop's window on its
++	// built-in chip leaves the renderer on the fast one, its frames coming back to be shown, as before.)
++	bool windowsCard = window.context != nullptr;
++	if (windowsCard && queryString && _getProcAddress)
++	{
++		const char *const listed = queryString(nullptr, EglExtensions);
++		typedef unsigned (*QueryDisplayAttrib)(void *, int, intptr_t *);
++		const auto queryDevices = (QueryDevices)_getProcAddress("eglQueryDevicesEXT");
++		const auto queryDisplayAttrib = (QueryDisplayAttrib)_getProcAddress("eglQueryDisplayAttribEXT");
++		void *devices[16];
++		int count = 0;
++		if (listed && std::strstr(listed, "EGL_EXT_device_enumeration") && queryDevices && queryDevices(16, devices, &count) && count > 1)
++		{
++			intptr_t windowDevice = 0;
++			windowsCard = queryDisplayAttrib && queryDisplayAttrib(window.display, 0x322C, &windowDevice) && (void *)windowDevice == devices[0]; // (EGL_DEVICE_EXT)
++			if (!windowsCard)
++			{
++				Log(LOG_INFO) << "OpenXcom3D GPU: the game window is on another graphics device than EGL's first: the renderer on that one, its frames come back to be shown";
++			}
++		}
++	}
++	if (windowsCard && device <= 0 && getDisplay && initialize && bindApi && chooseConfig && createContext && makeCurrent)
 +	{
 +		int major = 0, minor = 0;
 +		const int configById[] = { 0x3028, window.config, 0x3038 }; // (EGL_CONFIG_ID: the window's own)
@@ -39071,6 +39138,13 @@ index 000000000..891fb7e27
 +			}
 +		}
 +	}
++#elif defined(_WIN32)
++	// (WGL: the window's device context, its context and its pixel format, see windowsCurrentContext)
++	static const char *const asked = getenv("OPENXCOM3D_GPU_DIRECT");
++	if (Options::useOpenGL && !(asked && std::strcmp(asked, "0") == 0))
++	{
++		windowsCurrentContext(&found.display, &found.context, &found.config);
++	}
 +#endif
 +	std::lock_guard<std::mutex> lock(windowNoting);
 +	windowNoted = found;
@@ -39094,6 +39168,10 @@ index 000000000..891fb7e27
 +	}
 +	const void *const now = currentContext();
 +	return now && now == windowContext().context;
++#elif defined(_WIN32)
++	void *deviceContext = nullptr, *now = nullptr;
++	int pixelFormat = 0;
++	return windowsCurrentContext(&deviceContext, &now, &pixelFormat) && now == windowContext().context;
 +#else
 +	return false;
 +#endif
@@ -39598,10 +39676,10 @@ index 000000000..e53400eee
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuGl.h b/src/FirstPerson/FirstPersonGpuGl.h
 new file mode 100644
-index 000000000..4f75b6de4
+index 000000000..9e84eda35
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuGl.h
-@@ -0,0 +1,227 @@
+@@ -0,0 +1,233 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -39787,6 +39865,12 @@ index 000000000..4f75b6de4
 +#undef GL_DECLARE
 +
 +}
++
++#ifdef _WIN32
++/// Windows: the OpenGL context current on this thread (the game window's, its OpenGL output), its device context and that
++/// one's pixel format; false where none is (see FirstPersonGpuWindows.cpp).
++bool windowsCurrentContext(void **deviceContext, void **context, int *pixelFormat);
++#endif
 +
 +/**
 + * The GPU renderer's own OpenGL context: hidden, with no window, on the graphics card asked for.
@@ -44638,10 +44722,10 @@ index 000000000..80db4806c
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuWindows.cpp b/src/FirstPerson/FirstPersonGpuWindows.cpp
 new file mode 100644
-index 000000000..eaa9f409a
+index 000000000..698d3c039
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuWindows.cpp
-@@ -0,0 +1,173 @@
+@@ -0,0 +1,205 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -44676,6 +44760,7 @@ index 000000000..eaa9f409a
 +#endif
 +#define WIN32_LEAN_AND_MEAN
 +#include <windows.h>
++#include "FirstPersonGpu.h"
 +#include "FirstPersonGpuGl.h"
 +#include "../Engine/Logger.h"
 +
@@ -44714,6 +44799,22 @@ index 000000000..eaa9f409a
 + * plain context on it to ask the driver for the function that makes a core one, then that one.
 + * Windows has one renderer to offer a program (the driver's choice): device 0.
 + */
++bool windowsCurrentContext(void **deviceContext, void **context, int *pixelFormat)
++{
++	const HGLRC current = wglGetCurrentContext();
++	const HDC currentDevice = wglGetCurrentDC();
++	*context = current;
++	*deviceContext = currentDevice;
++	*pixelFormat = currentDevice ? GetPixelFormat(currentDevice) : 0;
++	return current && currentDevice && *pixelFormat > 0;
++}
++
++/**
++ * The renderer's context, on a hidden window. Where the game's window draws through OpenGL (the engine's OpenGL output, noted
++ * by FirstPersonGpu::noteWindowContext), the hidden window takes the game window's pixel format and the context joins its
++ * share group: the window shows the frames the card puts together without their coming back (see presentAtFlipOpenGl). If
++ * the driver won't share, a context of its own, as before.
++ */
 +bool GpuContext::create(int device, bool es)
 +{
 +	if (es)
@@ -44750,7 +44851,14 @@ index 000000000..eaa9f409a
 +	format.dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL;
 +	format.iPixelType = PFD_TYPE_RGBA;
 +	format.cColorBits = 24;
-+	const int chosen = deviceContext ? ChoosePixelFormat(deviceContext, &format) : 0;
++	// (in the game window's share group: its own pixel format, which contexts sharing their textures must have alike)
++	const FirstPersonGpu::WindowContext game = FirstPersonGpu::windowContext();
++	int chosen = 0;
++	if (game.context && game.config > 0 && deviceContext && DescribePixelFormat((HDC)game.display, game.config, sizeof(format), &format))
++	{
++		chosen = game.config;
++	}
++	if (!chosen) chosen = deviceContext ? ChoosePixelFormat(deviceContext, &format) : 0;
 +	if (!chosen || !SetPixelFormat(deviceContext, chosen, &format))
 +	{
 +		Log(LOG_WARNING) << "OpenXcom3D GPU: no window for an OpenGL context (error " << GetLastError() << ")";
@@ -44768,7 +44876,15 @@ index 000000000..eaa9f409a
 +	const auto createContextAttribs = (CreateContextAttribs)(void *)wglGetProcAddress("wglCreateContextAttribsARB");
 +	const int ContextMajor = 0x2091, ContextMinor = 0x2092, ContextProfile = 0x9126, CoreProfile = 1;
 +	const int wanted[] = { ContextMajor, 3, ContextMinor, 3, ContextProfile, CoreProfile, 0 };
-+	const HGLRC core = createContextAttribs ? createContextAttribs(deviceContext, nullptr, wanted) : nullptr;
++	HGLRC core = nullptr;
++	if (createContextAttribs && game.context && chosen == game.config)
++	{
++		core = createContextAttribs(deviceContext, (HGLRC)game.context, wanted);
++		_shared = core != nullptr;
++		if (_shared) Log(LOG_INFO) << "OpenXcom3D GPU: in the game window's share group: its frames are shown from the card";
++		else Log(LOG_INFO) << "OpenXcom3D GPU: the game window's context would not share its textures (error " << GetLastError() << "): a context of its own";
++	}
++	if (!core) core = createContextAttribs ? createContextAttribs(deviceContext, nullptr, wanted) : nullptr;
 +	wglMakeCurrent(nullptr, nullptr);
 +	wglDeleteContext(plain);
 +	if (!core || !wglMakeCurrent(deviceContext, core))
@@ -75711,10 +75827,10 @@ index 000000000..0b126e99b
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonPresent.cpp b/src/FirstPerson/FirstPersonPresent.cpp
 new file mode 100644
-index 000000000..311dd3d25
+index 000000000..a2d9dea71
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonPresent.cpp
-@@ -0,0 +1,814 @@
+@@ -0,0 +1,898 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -75775,6 +75891,9 @@ index 000000000..311dd3d25
 +#include "FirstPersonView.h"
 +#include "FirstPersonGpu.h"
 +#include "../Engine/Logger.h"
++#if defined(__linux__) && !defined(__ANDROID__)
++#include <dlfcn.h>
++#endif
 +#ifndef __NO_OPENGL
 +#include <SDL_opengl.h>
 +#endif
@@ -76396,6 +76515,80 @@ index 000000000..311dd3d25
 +	for (int index = 0; index < 256; ++index) onCard.palette[index] = palette[index];
 +}
 +
++#if defined(__linux__) && !defined(__ANDROID__) && !defined(__NO_OPENGL)
++namespace
++{
++bool eglAsked = false, eglRefused = false; // (beforeWindowOpens asked SDL for EGL; a window would not open that way)
++}
++#endif
++
++void beforeWindowOpens(bool openGl)
++{
++#if defined(__linux__) && !defined(__ANDROID__) && !defined(__NO_OPENGL)
++	// SDL 2's hint and SDL 3's (through sdl2-compat), read from the environment as the window's OpenGL is loaded; one the
++	// player set is left alone. (Wayland and SDL's offscreen driver draw through EGL anyway.)
++	static const char *const direct = getenv("OPENXCOM3D_GPU_DIRECT");
++	static const bool playerSet = getenv("SDL_VIDEO_X11_FORCE_EGL") || getenv("SDL_VIDEO_FORCE_EGL");
++	const bool wanted = openGl && Options::fpsRenderer == 1 && !eglRefused && !playerSet && !(direct && std::strcmp(direct, "0") == 0);
++	if (wanted && !eglAsked)
++	{
++		setenv("SDL_VIDEO_X11_FORCE_EGL", "1", 1);
++		setenv("SDL_VIDEO_FORCE_EGL", "1", 1);
++		eglAsked = true;
++	}
++	else if (!wanted && eglAsked)
++	{
++		unsetenv("SDL_VIDEO_X11_FORCE_EGL");
++		unsetenv("SDL_VIDEO_FORCE_EGL");
++		eglAsked = false;
++	}
++#else
++	(void)openGl;
++#endif
++}
++
++bool windowWouldNotOpen()
++{
++#if defined(__linux__) && !defined(__ANDROID__) && !defined(__NO_OPENGL)
++	if (!eglAsked) return false;
++	Log(LOG_WARNING) << "OpenXcom3D: the window would not open drawing through EGL: SDL's own way (the 3D view's frames come back to be shown)";
++	eglRefused = true;
++	beforeWindowOpens(false);
++	return true;
++#else
++	return false;
++#endif
++}
++
++bool setEglSwapInterval(int interval)
++{
++#if defined(__linux__) && !defined(__ANDROID__)
++	typedef void *(*GetCurrent)();
++	typedef void *(*GetSurface)(int);
++	typedef unsigned (*SwapInterval)(void *, int);
++	static GetCurrent currentDisplay = nullptr;
++	static GetSurface currentSurface = nullptr;
++	static SwapInterval swapInterval = nullptr;
++	static bool looked = false;
++	if (!looked)
++	{
++		looked = true;
++		if (void *const library = dlopen("libEGL.so.1", RTLD_NOW | RTLD_LOCAL)) // (SDL's, opened again: the same one)
++		{
++			currentDisplay = (GetCurrent)dlsym(library, "eglGetCurrentDisplay");
++			currentSurface = (GetSurface)dlsym(library, "eglGetCurrentSurface");
++			swapInterval = (SwapInterval)dlsym(library, "eglSwapInterval");
++		}
++	}
++	void *const display = currentDisplay ? currentDisplay() : nullptr;
++	// (EGL_DRAW: the window's surface; none with a context made current without one)
++	return display && currentSurface && currentSurface(0x3059) && swapInterval && swapInterval(display, interval);
++#else
++	(void)interval;
++	return false;
++#endif
++}
++
 +/**
 + * The same with the engine's OpenGL output: it has just drawn the game's screen over the window
 + * as a texture; the view goes over that as a texture of its own, the display's size, opaque
@@ -76416,7 +76609,14 @@ index 000000000..311dd3d25
 +		const Surface *shown = viewToPresent;
 +		viewToPresent = nullptr;
 +		fullToPresent = nullptr;
-+		if (!showFrame(true, screen, shown, nullptr, x, y, width, height, displayHeight))
++		const bool shownFromCard = showFrame(true, screen, shown, nullptr, x, y, width, height, displayHeight);
++		static bool told = false;
++		if (shownFromCard && !told)
++		{
++			told = true;
++			Log(LOG_INFO) << "OpenXcom3D: the 3D view is shown from the card (its frames don't come back to the CPU)";
++		}
++		if (!shownFromCard)
 +		{
 +			onCardBroken = true;
 +			if (onCard.fence)
