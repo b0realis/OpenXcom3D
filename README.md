@@ -41,6 +41,10 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 **But be careful!** It can be a traumatic experience.
 
+## 1.19-experimental (a pre-release)
+
+A test build of the new renderer ([notes](docs/releases/v1.19-experimental.md)); 1.18 stays the stable release. On The X-Com Files' biggest city map at 2560x1440: **first person 9.7 -> 64 fps**, **3DIso 41 -> 91 fps**; the 3D view shown straight from the graphics card on Linux and Windows.
+
 ## New in 1.18
 
 A bugfix release: players' reports worked through in four test builds (their notes: [1](docs/releases/v1.18-experimental.md), [2](docs/releases/v1.18-experimental-2.md), [3](docs/releases/v1.18-experimental-3.md), [4](docs/releases/v1.18-experimental-4.md)).

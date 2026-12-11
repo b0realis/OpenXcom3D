@@ -201,8 +201,8 @@ void presentOnCard(unsigned texture, void *fence, const SDL_Surface *canvas, int
 /// FirstPersonGpu::noteWindowContext); else leaves SDL as it was.
 void beforeWindowOpens(bool openGl);
 /// Screen::resetDisplay's hook, before it takes the display's settings: with the GPU renderer the game's OpenGL output is
-/// switched on, once (the frames are shown from the card only through it), with the shader nearest the scaler the
-/// player had; one the player switches off after stays off.
+/// switched on, once (the frames are shown from the card only through it; not on a Mac, where they aren't yet), with the
+/// shader nearest the scaler the player had; one the player switches off after stays off.
 void beforeDisplay();
 /// The same, after the window would not open: true if that was through EGL as asked (SDL is left to its own way after,
 /// for good: try again).

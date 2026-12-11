@@ -714,7 +714,7 @@ void presentOnCard(unsigned texture, void *fence, const SDL_Surface *canvas, int
 
 void beforeDisplay()
 {
-#ifndef __NO_OPENGL
+#if !defined(__NO_OPENGL) && !defined(__APPLE__) // (a Mac's window shows the card's frames only after they come back, as without it: left as it is)
 	// (the owner, 2026-12-11: "Yes!" to the OpenGL output by default with the GPU renderer: in first person 64 fps at
 	// 2560x1440 against 14 without it on X-Com Files' downtown)
 	if (Options::fpsRenderer != 1 || Options::useOpenGL || Options::fpsOpenGLOutputSet) return;

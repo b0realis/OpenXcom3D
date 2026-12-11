@@ -1262,6 +1262,17 @@ What `FirstPersonView` draws:
 
 ## 11. Version history
 
+### 1.19-experimental (2026-12-11, a pre-release)
+
+A test build of the new renderer (the owner: "rewrite our engine ... to obtain 60 FPS and far beyond on even the largest maps", then "make 1.19 experimental release so I can test it"). Measured on The X-Com Files' downtown terror site (`v_com3.sav`), an RTX 4060 laptop, frame limit off, against 1.18 on the same machine and run:
+
+- **First person on the graphics card up to six times as fast:** 2560x1440 9.7 -> 64 fps; 3840x2160 4.8 -> 30, 67 with *Render scale* 60%. The rays start at the first surface they meet (each part drawn as a mesh), and the walk, the sun and creases, and the reflections are each a small program of their own; the card's frame and the game's work no longer take turns.
+- **3DIso about twice as fast:** at its own resolution (2x the battlescape) 41 -> 91 fps at 2560x1440 and 37 -> 90 at 3840x2160; at the display's resolution 48 fps (its picture still comes back to the CPU for the units and the map's overlays).
+- **The 3D view shown straight from the graphics card** on Linux and Windows: its frames no longer come back to the CPU to be shown. That goes through the game's OpenGL output, which the GPU renderer now switches on, once, with the shader nearest the scaler you had (none: the plain picture, its pixels sharp); switch it off in the video options and it stays off. Not on a Mac yet. A display that won't open through OpenGL opens with the plain output instead.
+- **Lamps, fires, flares and the flashlight cast their shadows from shadow maps** made once a light (the flashlight's each frame): no ray a pixel; the shadows' edges a little softer.
+- **A Mac's graphics card** runs every first-person pass (they fit its 16 textures).
+- After updating, the first start builds the card's programs anew: the CPU draws the 3D view meanwhile, a few minutes with NVIDIA's driver.
+
 ### 1.18 (2026-12-10)
 
 Hot-fixed 2026-12-10, three times (the first nine entries, folded into the release; the owner: "Go baby", then "hotpatch 1.18 release" for the first three, "Hotfix the release" for the next three, and "After all work hotfix 1.18!" for the next four, with "Build both diligently - the play must be smooth and no freezes upon first rotation! Then move tag and hitfix!" for the fourth; then "Include this alsi in the hotfix" for the next four, "Implement also all From #306!" for the next one, then the owner's answers ("yes !!", "yes!!", "yes!", "a setting for 3DIso on/off") for the last):

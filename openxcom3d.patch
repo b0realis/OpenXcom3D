@@ -1,4 +1,4 @@
-OpenXcom3D 1.18: every change it makes to OpenXcom Extended (OXCE), with its add-on and its mod.
+OpenXcom3D 1.19-experimental: every change it makes to OpenXcom Extended (OXCE), with its add-on and its mod.
 It applies to OXCE (https://github.com/MeridianOXC/OpenXcom.git, branch oxce-plus) at exactly this commit:
     f0134ef8065799c7723953d64b565f7832bfd782
 In a clean checkout of it: git apply openxcom3d.patch
@@ -2782,7 +2782,7 @@ index 000000000..b0d76551f
 +        color: 144
 diff --git a/mod/OpenXcom3D/metadata.yml b/mod/OpenXcom3D/metadata.yml
 new file mode 100644
-index 000000000..cdf29afbb
+index 000000000..1baf02aa0
 --- /dev/null
 +++ b/mod/OpenXcom3D/metadata.yml
 @@ -0,0 +1,11 @@
@@ -2790,13 +2790,13 @@ index 000000000..cdf29afbb
 +# metadata.yml for OpenXcom3D
 +
 +name: "OpenXcom3D - First-Person View"
-+version: 1.18
++version: 1.19-experimental
 +description: "Adds a first-person 3D view of the battlescape (F8): mouse look, real-time movement paid with time units (WASD), firing from the crosshair, a squad bar with soldier camera cards, lights, shadows, flashlight, particles, weather, tactical flares, combat music and its own 3D View options tab. Needs the OpenXcom3D build of OXCE; on a standard OXCE build this mod reports an unsupported engine and stays off."
 +author: OpenXcom3D project
 +
 +master: "*"
 +requiredExtendedEngine: OpenXcom3D
-+requiredExtendedVersion: "1.0.18"
++requiredExtendedVersion: "1.0.19"
 diff --git a/res/linux/icons/openxcom.svg b/res/linux/icons/openxcom.svg
 index 444f7387b..9196ac813 100644
 --- a/res/linux/icons/openxcom.svg
@@ -25859,7 +25859,7 @@ index a4c23b216..13d36e8f3 100644
  	{
  		_buttonsPressed |= SDL_BUTTON(button);
 diff --git a/src/Engine/ModInfo.cpp b/src/Engine/ModInfo.cpp
-index cca815d3e..ae98864a4 100644
+index cca815d3e..5361007a5 100644
 --- a/src/Engine/ModInfo.cpp
 +++ b/src/Engine/ModInfo.cpp
 @@ -181,6 +181,9 @@ struct EngineData
@@ -25867,7 +25867,7 @@ index cca815d3e..ae98864a4 100644
  const EngineData supportedEngines[] = {
  	{ OPENXCOM_VERSION_ENGINE, { OPENXCOM_VERSION_NUMBER }},
 +#ifndef OXCE_NO_FIRSTPERSON
-+	{ "OpenXcom3D", { 1, 0, 18, 0 } }, // first-person add-on 1.18, see src/FirstPerson
++	{ "OpenXcom3D", { 1, 0, 19, 0 } }, // first-person add-on 1.19, see src/FirstPerson
 +#endif
  	{ "", { 0, 0, 0, 0 } }, // assume that every engine support mods from base game, remove if its not true.
  };
@@ -30540,7 +30540,7 @@ index 000000000..eaa8adbdb
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..c6c05c669
+index 000000000..71513a312
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
 @@ -0,0 +1,743 @@
@@ -30747,8 +30747,8 @@ index 000000000..c6c05c669
 +/// FirstPersonGpu::noteWindowContext); else leaves SDL as it was.
 +void beforeWindowOpens(bool openGl);
 +/// Screen::resetDisplay's hook, before it takes the display's settings: with the GPU renderer the game's OpenGL output is
-+/// switched on, once (the frames are shown from the card only through it), with the shader nearest the scaler the
-+/// player had; one the player switches off after stays off.
++/// switched on, once (the frames are shown from the card only through it; not on a Mac, where they aren't yet), with the
++/// shader nearest the scaler the player had; one the player switches off after stays off.
 +void beforeDisplay();
 +/// The same, after the window would not open: true if that was through EGL as asked (SDL is left to its own way after,
 +/// for good: try again).
@@ -76709,7 +76709,7 @@ index 000000000..0b126e99b
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonPresent.cpp b/src/FirstPerson/FirstPersonPresent.cpp
 new file mode 100644
-index 000000000..16f819876
+index 000000000..b5ab2e219
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonPresent.cpp
 @@ -0,0 +1,949 @@
@@ -77429,7 +77429,7 @@ index 000000000..16f819876
 +
 +void beforeDisplay()
 +{
-+#ifndef __NO_OPENGL
++#if !defined(__NO_OPENGL) && !defined(__APPLE__) // (a Mac's window shows the card's frames only after they come back, as without it: left as it is)
 +	// (the owner, 2026-12-11: "Yes!" to the OpenGL output by default with the GPU renderer: in first person 64 fps at
 +	// 2560x1440 against 14 without it on X-Com Files' downtown)
 +	if (Options::fpsRenderer != 1 || Options::useOpenGL || Options::fpsOpenGLOutputSet) return;
