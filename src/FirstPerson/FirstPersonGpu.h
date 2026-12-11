@@ -131,6 +131,7 @@ public:
 		// The finer picture (settings, all off: the picture is the CPU's). See FirstPersonGpuShaders.h.
 		int samples;                              // rays a pixel, blended: 1, 2 or 4 (setting "Supersampling")
 		bool softShadows, allLightShadows, ambientOcclusion; // settings "Soft sun shadows", "Shadows from every light", "Ambient occlusion"
+		bool lightMaps = true;                    // the lights' shadows from their shadow maps (see updateLightMaps); off: their rays (the self-check's plain picture, the CPU's ray for ray)
 		const SDL_Color *palette;                 // the view's palette: what the samples' colours blend to (null: no blending)
 		float colorLights[16][8];                 // setting "Coloured lights": each light's place (voxels), its reach, its colour (0..1 each) and strength
 		int colorLightCount;                      // ... how many this frame (0: none, or the setting off)

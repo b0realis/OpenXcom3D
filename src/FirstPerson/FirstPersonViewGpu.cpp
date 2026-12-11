@@ -329,6 +329,7 @@ bool FirstPersonViewGpuAccess::checkPlain(FirstPersonView &view, FirstPersonGpu 
 	plain.samples = 1;
 	plain.softShadows = plain.allLightShadows = plain.ambientOcclusion = plain.smoothLight = false;
 	plain.liquidScreens = false;
+	plain.lightMaps = false; // (the lights' shadows by their rays, as the CPU's)
 	// (the CPU's rays: a ray a pixel or a block of them, as renderRows takes it; on Auto bigger blocks for a big view, where
 	// the card has a ray a pixel)
 	const int width = view.getWidth(), height = view.getHeight();

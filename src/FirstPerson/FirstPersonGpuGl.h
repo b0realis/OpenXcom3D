@@ -65,6 +65,8 @@ const Enum FRAGMENT_SHADER = 0x8B30, VERTEX_SHADER = 0x8B31, COMPILE_STATUS = 0x
 const Enum TRIANGLES = 0x0004, DEPTH_TEST = 0x0B71, BLEND = 0x0BE2, DITHER = 0x0BD0, SCISSOR_TEST = 0x0C11;
 const Enum PACK_ALIGNMENT = 0x0D05, UNPACK_ALIGNMENT = 0x0CF5, PACK_ROW_LENGTH = 0x0D02;
 const Enum MAX_TEXTURE_BUFFER_SIZE = 0x8C2B, MAX_DRAW_BUFFERS = 0x8824, MAX_COLOR_ATTACHMENTS = 0x8CDF, MAX_TEXTURE_IMAGE_UNITS = 0x8872;
+const Enum MAX_TEXTURE_SIZE = 0x0D33, R16F = 0x822D, LINEAR = 0x2601, DEPTH_COMPONENT16 = 0x81A5, ALWAYS = 0x0207, LEQUAL = 0x0203, NONE = 0;
+const Enum TEXTURE_COMPARE_MODE = 0x884C, TEXTURE_COMPARE_FUNC = 0x884D, COMPARE_REF_TO_TEXTURE = 0x884E;
 const Enum TIME_ELAPSED = 0x88BF, QUERY_RESULT = 0x8866, QUERY_RESULT_AVAILABLE = 0x8867, GPU_DISJOINT = 0x8FBB;
 const Enum EXTENSIONS = 0x1F03;
 const Enum IMPLEMENTATION_COLOR_READ_TYPE = 0x8B9A, IMPLEMENTATION_COLOR_READ_FORMAT = 0x8B9B;
@@ -136,7 +138,9 @@ const Enum SHORT = 0x1402, DEPTH_CLAMP = 0x864F, CULL_FACE = 0x0B44, RG32F = 0x8
 	X(void, Uniform1f, (Int location, Float a)) \
 	X(void, Uniform2f, (Int location, Float a, Float b)) \
 	X(void, Uniform3f, (Int location, Float a, Float b, Float c)) \
+	X(void, Uniform4f, (Int location, Float a, Float b, Float c, Float d)) \
 	X(void, Uniform1fv, (Int location, Sizei count, const Float *values)) \
+	X(void, Uniform1iv, (Int location, Sizei count, const Int *value)) \
 	X(void, Uniform4fv, (Int location, Sizei count, const Float *values)) \
 	X(void, GenVertexArrays, (Sizei count, UInt *arrays)) \
 	X(void, DeleteVertexArrays, (Sizei count, const UInt *arrays)) \

@@ -33236,10 +33236,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..db8f62965
+index 000000000..5e9cd594a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,6023 @@
+@@ -0,0 +1,6307 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -33784,6 +33784,11 @@ index 000000000..db8f62965
 +const int ModelSideBytes = 1024;      // a model's colours for the faces the art never shows: plan, east, south
 +const int MaxSwings = 16;             // the doors swinging at once the shader takes
 +const int TileUints = 16;             // a tile's numbers (four texels of four)
++const int LightMapSide = 256;         // the lights' shadow maps: a face's texels each way (see updateLightMaps)
++const int LightMapMostRows = 40;      // ... rows at most: every light a frame can have (16 lamps, 16 coloured lights, 8 flares)
++const int LightMapShape = 6;          // ... a tile's numbers that tell its shape (see updateLightMaps)
++const float LampMapReach = 120.0f;    // ... a lamp's reach (the shader's LampReach)
++const float LightMapDepth = 1024.0f;  // ... the distance (voxels) their depth's 1 stands for: farther than any light reaches
 +const int TableRows = 32 + FirstPersonView::DarkFadeSteps;             // the rows of 256 bytes in the colour tables (see encodeTables)
 +const int UfoTableRows = 14;          // ... and for each UFO after them: its two tints and twelve soft tints
 +const int MaxUfos = 8;
@@ -33859,6 +33864,7 @@ index 000000000..db8f62965
 +	number("UnexploredMistMax", UnexploredMistMax);
 +	number("FlareReach", FlareReach);
 +	number("AimLightReach", AimLightReach);
++	number("LightMapDepth", LightMapDepth);
 +	number("AimLightPower", AimLightPower);
 +	number("CursorLightCore", CursorLightCore);
 +	number("CursorLightReach", CursorLightReach);
@@ -33973,10 +33979,11 @@ index 000000000..db8f62965
 +	StageWalkPass,     // the walk pass (see walkFirst)
 +	StageLightPass,    // the light pass (see lightFirst)
 +	StageLampPass,     // ... and the lamp pass
++	StageLightMaps,    // the lights' shadow maps made (see updateLightMaps)
 +	StageCount
 +};
 +const char *const StageNames[StageCount] = { "the world sent", "rays", "fovea fill", "primitives sent", "units and effects", "bloom", "wash", "read back", "depth fetched for a mark", "depth asked at a spot",
-+	"an eye's marks and weapon sent", "eye finish", "frame put together", "pair's fence", "first surfaces", "walk pass", "light pass", "lamp pass" };
++	"an eye's marks and weapon sent", "eye finish", "frame put together", "pair's fence", "first surfaces", "walk pass", "light pass", "lamp pass", "light maps" };
 +
 +/**
 + * Where a picture's time goes on the card, stage by stage, for the log (OPENXCOM3D_GPU_STAGES; on Android from the
@@ -34078,7 +34085,7 @@ index 000000000..db8f62965
 +		_stage = stage;
 +		// (Only a stage that draws: one that sends or reads back gives the card nothing to time.)
 +		const bool draws = stage == StageRays || stage == StageFoveaFill || stage == StageEffects || stage == StageBloom || stage == StageWash || stage == StageEyeFinish
-+			|| stage == StagePresent || stage == StageFirstSurfaces || stage == StageWalkPass || stage == StageLightPass || stage == StageLampPass;
++			|| stage == StagePresent || stage == StageFirstSurfaces || stage == StageWalkPass || stage == StageLightPass || stage == StageLampPass || stage == StageLightMaps;
 +		if (_cardTimers && draws)
 +		{
 +			// A timer that isn't waiting to be read, if there is one (else this stage's work on the card goes untimed, once).
@@ -34366,6 +34373,7 @@ index 000000000..db8f62965
 +	std::vector<const void*> lastSolid;
 +	std::vector<Uint32> tileUints, tileUintsSent;
 +	std::vector<Uint8> tileFlagsSent, tablesSent;
++	std::vector<Uint8> blendBytes;        // the palette and its blend table, as sendBlend made them last
 +	std::vector<Uint32> wallPaintTexelsSent;
 +	std::vector<Uint8> tables;
 +	std::vector<Uint8> blendSent; // the palette the blending table was last made for (see sendBlend)
@@ -34397,6 +34405,26 @@ index 000000000..db8f62965
 +	bool sunMapOn = false; // this frame's sun map is there and true to the terrain (see updateSunMap, setSunMap)
 +	void setSunMap();
 +	bool buildSunProgram();
++	// The lamps', the coloured lights' and the flares' shadow maps (see updateLightMaps): a row of six faces each, in one
++	// texture; a row kept while its light stays put and the tiles in its reach keep their shapes.
++	struct LightMapRow
++	{
++		float at[3] = { 0.0f, 0.0f, 0.0f }, start = 0.0f, reach = 0.0f; // the light's place, where its own shape ends, its reach (voxels)
++		float cone[4] = { 0.0f, 0.0f, 0.0f, -2.0f };                      // a light that goes one way: that way and its least cosine (see LightMapSource)
++		bool made = false;                    // drawn, and true to the tiles
++		unsigned long used = 0;               // the frame that last had its light
++	};
++	std::vector<LightMapRow> lightMapRows;
++	Gl::UInt lightMapProgram = 0, lightMapTexture = 0, lightMapFramebuffer = 0;
++	bool lightMapBroken = false;          // this card won't make them: the rays as ever
++	unsigned long lightMapFrame = 0;      // frames that had lights, counted
++	std::vector<Uint32> lightMapTiles;    // the tiles' shapes the rows were made for (LightMapShape numbers a tile)
++	int lightMapSize[3] = { 0, 0, 0 };    // ... the map's size then
++	int lampMapRow[16], colorLightMapRow[16], flareMapRow[8], flashlightMapRow = -1; // this frame's lights' rows (-1: none, their rays)
++	bool lightMapsOn = false;             // this frame's lights have their rows
++	bool updateLightMaps(const Frame &frame);
++	void setLightMaps();
++	bool buildLightMapProgram();
 +	// 3DIso's kept shading (see ISO_KEPT in the shader and keepIsoShading): each pixel's shares of the sun's shadow and of
 +	// the creases, in two pictures by turns (the last frame's read, this one's drawn), and what the last was drawn with.
 +	struct IsoKept
@@ -34794,7 +34822,7 @@ index 000000000..db8f62965
 +std::string FirstPersonGpu::State::shaderHead() const
 +{
 +	return context.es() ? "#version 320 es\n#define GLES\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp usampler2D;\n"
-+		"precision highp samplerBuffer;\nprecision highp usamplerBuffer;\nprecision highp isamplerBuffer;\n" : "#version 330 core\n";
++		"precision highp samplerBuffer;\nprecision highp usamplerBuffer;\nprecision highp isamplerBuffer;\nprecision highp sampler2DShadow;\n" : "#version 330 core\n";
 +}
 +
 +/**
@@ -34915,6 +34943,8 @@ index 000000000..db8f62965
 +	// (the walk pass's findings, see walkFirst, and the light passes', see lightFirst: the units after)
 +	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uWalkedHit"), BufferCount + 7);
 +	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uLight"), BufferCount + 8);
++	// (the lights' shadow maps, see updateLightMaps: the unit after, set here for good, the maps there or not)
++	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uLightMaps"), BufferCount + 9);
 +	return true;
 +}
 +
@@ -35565,9 +35595,21 @@ index 000000000..db8f62965
 +	{
 +		return false;
 +	}
-+	// (the lamp pass only in a frame with something it would test: else the shading's tests of them never come)
++	// (the lamp pass only in a frame with a ray it would walk, as the shading tests them: the flashlight's, a lamp's at night
++	// or under water, a flare's, a coloured light's; none with the setting "Shadows" off, nor for a light with its shadow
++	// map, see updateLightMaps: else the shading's tests of them never come)
 +	lampsPassed = false;
-+	if (rays.lampCount > 0 || rays.flashlight != 0 || rays.flareCount > 0 || rays.colorLightCount > 0)
++	bool rayWalked = rays.shadows && rays.flashlight != 0 && (!lightMapsOn || flashlightMapRow < 0);
++	if (rays.shadows && rays.colors && (rays.colors->night > 0.3f || rays.colors->underwater))
++	{
++		for (int lamp = 0; lamp < std::min(rays.lampCount, 16) && !rayWalked; ++lamp) rayWalked = !lightMapsOn || lampMapRow[lamp] < 0;
++	}
++	for (int flare = 0; flare < std::min(rays.flareCount, 8) && rays.shadows && !rayWalked; ++flare) rayWalked = !lightMapsOn || flareMapRow[flare] < 0;
++	for (int light = 0; light < (rays.palette ? std::clamp(rays.colorLightCount, 0, 16) : 0) && rays.shadows && !rayWalked; ++light)
++	{
++		rayWalked = !lightMapsOn || colorLightMapRow[light] < 0;
++	}
++	if (rayWalked)
 +	{
 +		stages.begin(StageLampPass);
 +		Program *const lamping = variantFor(extras, 8192);
@@ -35812,6 +35854,8 @@ index 000000000..db8f62965
 +	Gl::BindBuffer(Gl::ARRAY_BUFFER, buffers[Blend]);
 +	Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)blend.size(), blend.data(), Gl::DYNAMIC_DRAW);
 +	blendSent.assign(blend.begin(), blend.begin() + 768);
++	blendBytes = std::move(blend); // (the rays' programs read it after the tables, see sendTables)
++	tablesSent.clear();
 +}
 +
 +/**
@@ -36058,6 +36102,8 @@ index 000000000..db8f62965
 +	Gl::Uniform4fv(location("uFlares"), 8, &frame.flares[0][0]);
 +	Gl::Uniform1fv(location("uFlareFlicker"), 8, frame.flareFlicker);
 +	Gl::Uniform1i(location("uFlareCount"), frame.flareCount);
++	Gl::Uniform1i(location("uBlendAt"), (Gl::Int)tables.size());
++	setLightMaps();
 +	Gl::Uniform1f(location("uMuzzleFlashLight"), frame.muzzleFlashLight);
 +	Gl::Uniform1i(location("uUfoLightsOn"), frame.ufoLightsOn ? 1 : 0);
 +	Gl::Uniform1i(location("uWallPaint"), frame.wallPaintOf ? frame.wallPaint : 0);
@@ -36399,10 +36445,14 @@ index 000000000..db8f62965
 +		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)(tileUints.size() * 4), tileUints.data(), Gl::DYNAMIC_DRAW);
 +		tileUintsSent = tileUints;
 +	}
++	if (frame.palette) sendBlend(frame); // (the palette: for the full-colour picture and for several rays a pixel; before the tables, which carry it too)
 +	if (tables != tablesSent)
 +	{
++		// (the palette's blend table after them, uBlendAt: the rays' programs read the palette there, a texture fewer)
 +		Gl::BindBuffer(Gl::ARRAY_BUFFER, buffers[Tables]);
-+		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)tables.size(), tables.data(), Gl::DYNAMIC_DRAW);
++		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)(tables.size() + blendBytes.size()), nullptr, Gl::DYNAMIC_DRAW);
++		Gl::BufferSubData(Gl::ARRAY_BUFFER, 0, (Gl::SizeiPtr)tables.size(), tables.data());
++		if (!blendBytes.empty()) Gl::BufferSubData(Gl::ARRAY_BUFFER, (Gl::IntPtr)tables.size(), (Gl::SizeiPtr)blendBytes.size(), blendBytes.data());
 +		tablesSent = tables;
 +	}
 +	sendModels();
@@ -36413,6 +36463,10 @@ index 000000000..db8f62965
 +		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)(solidRows.size() * 2), solidRows.data(), Gl::DYNAMIC_DRAW);
 +		solidsChanged = false;
 +	}
++	// The lights' shadow maps, made or brought up to date for this frame's lights, and handed to its program.
++	lightMapsOn = updateLightMaps(frame);
++	Gl::UseProgram(program->id);
++	setLightMaps();
 +	// (3DIso: the sun map, made or brought up to date for its frames, and handed to their program)
 +	if (resultsKind == 2)
 +	{
@@ -36470,7 +36524,6 @@ index 000000000..db8f62965
 +	// The rays: one a pixel through its middle; or (setting "Supersampling") two or four, each set drawn into
 +	// pictures of its own, and the frame's picture made of them (see ResolveSource). The check against the
 +	// CPU's rays is of one ray a pixel.
-+	if (frame.palette) sendBlend(frame); // (the palette: for the full-colour picture and for several rays a pixel)
 +	stages.begin(StageRays);
 +	Gl::Viewport(0, 0, rayColumnsCast, rayRowsCast);
 +	const int samples = resolveProgram && frame.palette && !resultsKind ? (frame.samples >= 4 ? 4 : frame.samples >= 2 ? 2 : 1) : 1;
@@ -37181,6 +37234,236 @@ index 000000000..db8f62965
 +			<< millisecondsSince(madeFrom) << " ms";
 +	}
 +	return sunReady = true;
++}
++
++/**
++ * The lights' shadow maps' program (see LightMapSource): the walk with its own end. Built once, when a frame first has a
++ * light; if it won't build, no maps: the lights' shadows cast their rays.
++ */
++bool FirstPersonGpu::State::buildLightMapProgram()
++{
++	if (lightMapProgram || lightMapBroken) return lightMapProgram != 0;
++	lightMapProgram = compileFragment(std::string("#define LIGHT_MAP\n") + HeaderSource + shaderConstants() + WalkSource + LightMapSource, "the lights' shadow maps' shader");
++	if (!lightMapProgram)
++	{
++		lightMapBroken = true;
++		Log(LOG_INFO) << "OpenXcom3D GPU: no shadow maps for the lights on this card: their shadows cast every ray";
++		return false;
++	}
++	Gl::UseProgram(lightMapProgram);
++	const char *const samplers[BufferCount] = { "uTileFlags", "uTiles", "uModelColor", "uModelBits", "uModelInfo", "uModelSides", "uSolid", "uTables", "uWaveSine",
++		"uModelExposed", "uWallPaints", "uMirrors", "uBlend", "uIsoArt", "uIsoFrames" };
++	for (int unit = 0; unit < BufferCount; ++unit) Gl::Uniform1i(Gl::GetUniformLocation(lightMapProgram, samplers[unit]), unit);
++	return true;
++}
++
++/**
++ * The lights' shadow maps (see lightMapShadow in FirstPersonGpuShaders.h) handed to the program in use: the texture on its
++ * unit (BufferCount + 9) and each light's row; or none (the lights' rays).
++ */
++void FirstPersonGpu::State::setLightMaps()
++{
++	const Gl::Int side = location("uLightMapSide");
++	if (side < 0) return; // (a program with no lights' shadows)
++	Gl::Uniform1i(side, lightMapsOn ? LightMapSide : 0);
++	if (!lightMapsOn) return;
++	Gl::Uniform1i(location("uLightMapRows"), (Gl::Int)lightMapRows.size());
++	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 9);
++	Gl::BindTexture(Gl::TEXTURE_2D, lightMapTexture);
++	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
++	Gl::Uniform1iv(location("uLampMap"), 16, lampMapRow);
++	Gl::Uniform1iv(location("uColorLightMap"), 16, colorLightMapRow);
++	Gl::Uniform1iv(location("uFlareMap"), 8, flareMapRow);
++	Gl::Uniform1i(location("uFlashlightMap"), flashlightMapRow);
++}
++
++/**
++ * The lights' shadow maps for this frame: each lamp's (at night), coloured light's and flare's row of six faces round it, a
++ * texel how far from the light its way first meets something (see LightMapSource). A light that stays put keeps its row
++ * from frame to frame until a tile in its reach changes shape (a wall blown away, a door, an animated part's frame), and a
++ * row is made again only then; one that moves (a shot in flight) is made each frame. With them, a pixel's shadow from one
++ * of those lights is four texels looked at, not a ray walked. Not with the setting "Shadows" off, nor for the
++ * self-check's plain picture (the CPU's, ray for ray). OPENXCOM3D_GPU_LIGHT_MAPS=0: the rays, to compare.
++ * @return Whether this frame's lights have their rows (else none has: the rays).
++ */
++bool FirstPersonGpu::State::updateLightMaps(const Frame &frame)
++{
++	std::fill(lampMapRow, lampMapRow + 16, -1);
++	std::fill(colorLightMapRow, colorLightMapRow + 16, -1);
++	std::fill(flareMapRow, flareMapRow + 8, -1);
++	flashlightMapRow = -1;
++	static const char *const asked = getenv("OPENXCOM3D_GPU_LIGHT_MAPS");
++	if ((asked && std::strcmp(asked, "0") == 0) || lightMapBroken || !frame.shadows || !frame.lightMaps || !frame.colors) return false;
++	// The lights the shading tests the shadows of, as it does (see pointLight, coloredLight, flareLight).
++	struct Wanted { int *row; float at[3], start, reach, cone[4]; };
++	std::vector<Wanted> wanted;
++	const FirstPersonView::SceneColors &colors = *frame.colors;
++	if (colors.night > 0.3f || colors.underwater)
++	{
++		for (int lamp = 0; lamp < std::min(frame.lampCount, 16); ++lamp)
++		{
++			wanted.push_back({ &lampMapRow[lamp], { frame.lamps[lamp][0], frame.lamps[lamp][1], frame.lamps[lamp][2] }, 4.0f, LampMapReach, { 0.0f, 0.0f, 0.0f, -2.0f } });
++		}
++	}
++	for (int light = 0; light < (frame.palette ? std::clamp(frame.colorLightCount, 0, 16) : 0); ++light)
++	{
++		const float *lit = frame.colorLights[light];
++		wanted.push_back({ &colorLightMapRow[light], { lit[0], lit[1], lit[2] }, 3.0f, lit[3], { 0.0f, 0.0f, 0.0f, -2.0f } });
++	}
++	for (int flare = 0; flare < std::min(frame.flareCount, 8); ++flare)
++	{
++		wanted.push_back({ &flareMapRow[flare], { frame.flares[flare][0], frame.flares[flare][1], frame.flares[flare][2] }, 0.0f, FlareReach, { 0.0f, 0.0f, 0.0f, -2.0f } });
++	}
++	// (the flashlight: the shoulder one's cone and the dynamic one's, a little wider; the far light's and 3DIso's cursor light
++	// every way; as pointLight has them)
++	if (frame.flashlight >= 1 && frame.flashlight <= 4)
++	{
++		const float *forward = frame.forwardInVoxels;
++		const float reach = frame.flashlight == 1 ? 16.0f * 14.0f : frame.flashlight == 2 ? 16.0f * 20.0f : frame.flashlight == 3 ? AimLightReach : CursorLightReach;
++		const float least = frame.flashlight == 1 ? 0.75f : frame.flashlight == 2 ? 0.88f : -2.0f;
++		wanted.push_back({ &flashlightMapRow, { frame.flashlightPos[0], frame.flashlightPos[1], frame.flashlightPos[2] }, 0.0f, reach, { forward[0], forward[1], forward[2], least } });
++	}
++	if (wanted.empty()) return false;
++	if (!lightMapProgram && !buildLightMapProgram()) return false;
++	if (!lightMapTexture)
++	{
++		// (as many rows as the card's textures are tall, up to one for every light a frame can have)
++		Gl::Int most = 0;
++		Gl::GetIntegerv(Gl::MAX_TEXTURE_SIZE, &most);
++		const int rows = std::min(LightMapMostRows, (int)most / LightMapSide);
++		if (rows < 1 || (int)most < LightMapSide * 6)
++		{
++			lightMapBroken = true;
++			return false;
++		}
++		lightMapRows.assign(rows, LightMapRow());
++		Gl::GenTextures(1, &lightMapTexture);
++		Gl::GenFramebuffers(1, &lightMapFramebuffer);
++		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 9);
++		Gl::BindTexture(Gl::TEXTURE_2D, lightMapTexture);
++		// (a depth a texel, 16 bits: a 64th of a voxel; the card compares as it reads, the four nearest weighed)
++		Gl::TexImage2D(Gl::TEXTURE_2D, 0, (Gl::Int)Gl::DEPTH_COMPONENT16, LightMapSide * 6, LightMapSide * rows, 0, Gl::DEPTH_COMPONENT, Gl::UNSIGNED_SHORT, nullptr);
++		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, (Gl::Int)Gl::LINEAR);
++		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, (Gl::Int)Gl::LINEAR);
++		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_WRAP_S, (Gl::Int)Gl::CLAMP_TO_EDGE);
++		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_WRAP_T, (Gl::Int)Gl::CLAMP_TO_EDGE);
++		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_COMPARE_MODE, (Gl::Int)Gl::COMPARE_REF_TO_TEXTURE);
++		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_COMPARE_FUNC, (Gl::Int)Gl::LEQUAL);
++		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
++	}
++	// The tiles whose shapes changed since (as 3DIso's kept shading counts them: their parts, box, mask, swinging doors and
++	// flags): the rows whose reach they're in are made again. A new map: all.
++	const size_t tileCount = (size_t)frame.size[0] * frame.size[1] * frame.size[2];
++	if (lightMapTiles.size() != tileCount * LightMapShape || !std::equal(frame.size, frame.size + 3, lightMapSize))
++	{
++		lightMapTiles.assign(tileCount * LightMapShape, 0);
++		std::copy(frame.size, frame.size + 3, lightMapSize);
++		for (LightMapRow &row : lightMapRows) row.made = false;
++	}
++	for (size_t tile = 0; tile < tileCount; ++tile)
++	{
++		const Uint32 *now = &tileUints[tile * TileUints];
++		const Uint32 shape[LightMapShape] = { now[0], now[1], now[2], now[3], now[5], frame.tileFlags[tile] };
++		Uint32 *was = &lightMapTiles[tile * LightMapShape];
++		if (std::memcmp(was, shape, sizeof(shape)) == 0) continue;
++		std::copy(shape, shape + LightMapShape, was);
++		const int x = (int)(tile % frame.size[0]), y = (int)((tile / frame.size[0]) % frame.size[1]), z = (int)(tile / ((size_t)frame.size[0] * frame.size[1]));
++		const float low[3] = { x * 16.0f, y * 16.0f, z * 24.0f }, high[3] = { low[0] + 16.0f, low[1] + 16.0f, low[2] + 24.0f };
++		for (LightMapRow &row : lightMapRows)
++		{
++			if (!row.made) continue;
++			float away = 0.0f; // (from the light to the tile's box, squared)
++			for (int axis = 0; axis < 3; ++axis)
++			{
++				const float outside = std::max(std::max(low[axis] - row.at[axis], row.at[axis] - high[axis]), 0.0f);
++				away += outside * outside;
++			}
++			if (away <= (row.reach + 1.0f) * (row.reach + 1.0f)) row.made = false;
++		}
++	}
++	// Each light its row: the one it had (the same place, start and reach), else one no light of this frame has (one not
++	// made first, else the longest unused). More lights than rows: the rest cast their rays.
++	++lightMapFrame;
++	for (Wanted &light : wanted)
++	{
++		int found = -1;
++		for (int row = 0; row < (int)lightMapRows.size() && found < 0; ++row)
++		{
++			const LightMapRow &kept = lightMapRows[row];
++			if (kept.used != lightMapFrame && kept.start == light.start && kept.reach == light.reach && std::equal(kept.at, kept.at + 3, light.at)
++				&& std::equal(kept.cone, kept.cone + 4, light.cone))
++			{
++				found = row;
++			}
++		}
++		if (found < 0)
++		{
++			for (int row = 0; row < (int)lightMapRows.size(); ++row)
++			{
++				const LightMapRow &kept = lightMapRows[row];
++				if (kept.used == lightMapFrame) continue;
++				if (found < 0 || (!kept.made && lightMapRows[found].made) || (kept.made == lightMapRows[found].made && kept.used < lightMapRows[found].used)) found = row;
++			}
++			if (found < 0) continue;
++			LightMapRow &taken = lightMapRows[found];
++			std::copy(light.at, light.at + 3, taken.at);
++			taken.start = light.start;
++			taken.reach = light.reach;
++			std::copy(light.cone, light.cone + 4, taken.cone);
++			taken.made = false;
++		}
++		lightMapRows[found].used = lightMapFrame;
++		*light.row = found;
++	}
++	// The rows to make, each in one go.
++	bool drawing = false;
++	for (int row = 0; row < (int)lightMapRows.size(); ++row)
++	{
++		LightMapRow &kept = lightMapRows[row];
++		if (kept.used != lightMapFrame || kept.made) continue;
++		if (!drawing)
++		{
++			drawing = true;
++			stages.begin(StageLightMaps);
++			Gl::BindFramebuffer(Gl::FRAMEBUFFER, lightMapFramebuffer);
++			const Gl::Enum none = Gl::NONE;
++			Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::DEPTH_ATTACHMENT, Gl::TEXTURE_2D, lightMapTexture, 0);
++			Gl::DrawBuffers(1, &none);
++			Gl::ReadBuffer(Gl::NONE);
++			if (Gl::CheckFramebufferStatus(Gl::FRAMEBUFFER) != Gl::FRAMEBUFFER_COMPLETE)
++			{
++				Gl::BindFramebuffer(Gl::FRAMEBUFFER, 0);
++				lightMapBroken = true;
++				Log(LOG_INFO) << "OpenXcom3D GPU: no shadow maps for the lights on this card (it won't draw into one): their shadows cast every ray";
++				return false;
++			}
++			Gl::UseProgram(lightMapProgram);
++			Gl::Uniform3i(Gl::GetUniformLocation(lightMapProgram, "uSize"), frame.size[0], frame.size[1], frame.size[2]);
++			Gl::Uniform1i(Gl::GetUniformLocation(lightMapProgram, "uLightMapSide"), LightMapSide);
++			Gl::Viewport(0, 0, LightMapSide * 6, LightMapSide * (Gl::Sizei)lightMapRows.size());
++			Gl::Enable(Gl::SCISSOR_TEST);
++			Gl::Enable(Gl::DEPTH_TEST); // (the depth written as it is: a depth is only written with the test on)
++			Gl::DepthFunc(Gl::ALWAYS);
++			Gl::DepthMask(1);
++		}
++		Gl::Scissor(0, row * LightMapSide, LightMapSide * 6, LightMapSide);
++		Gl::Uniform3f(Gl::GetUniformLocation(lightMapProgram, "uLightAt"), kept.at[0], kept.at[1], kept.at[2]);
++		Gl::Uniform1f(Gl::GetUniformLocation(lightMapProgram, "uLightStart"), kept.start);
++		Gl::Uniform1f(Gl::GetUniformLocation(lightMapProgram, "uLightReach"), kept.reach);
++		Gl::Uniform4f(Gl::GetUniformLocation(lightMapProgram, "uLightCone"), kept.cone[0], kept.cone[1], kept.cone[2], kept.cone[3]);
++		Gl::Uniform1i(Gl::GetUniformLocation(lightMapProgram, "uLightRow"), row);
++		Gl::DrawArrays(Gl::TRIANGLES, 0, 3);
++		kept.made = true;
++	}
++	if (drawing)
++	{
++		Gl::Disable(Gl::SCISSOR_TEST);
++		Gl::Disable(Gl::DEPTH_TEST);
++		Gl::DepthFunc(Gl::LESS);
++		Gl::BindFramebuffer(Gl::FRAMEBUFFER, 0);
++		stages.end();
++	}
++	return true;
 +}
 +
 +/**
@@ -38550,6 +38833,7 @@ index 000000000..db8f62965
 +		std::vector<int> kinds = { 0 };
 +		for (const auto &built : state.extraPrograms) kinds.push_back(built.first);
 +		if (!buildingStopped && state.extraSamplers) state.buildSunProgram(); // (the light pass reads the sun map: see setSunMap)
++		if (!buildingStopped) state.buildLightMapProgram(); // (the lights' shadow maps, see updateLightMaps)
 +		for (int kind : kinds)
 +		{
 +			if (kind & (4 | 256)) continue;
@@ -39265,10 +39549,10 @@ index 000000000..db8f62965
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..e53400eee
+index 000000000..97372ccde
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
-@@ -0,0 +1,405 @@
+@@ -0,0 +1,406 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -39402,6 +39686,7 @@ index 000000000..e53400eee
 +		// The finer picture (settings, all off: the picture is the CPU's). See FirstPersonGpuShaders.h.
 +		int samples;                              // rays a pixel, blended: 1, 2 or 4 (setting "Supersampling")
 +		bool softShadows, allLightShadows, ambientOcclusion; // settings "Soft sun shadows", "Shadows from every light", "Ambient occlusion"
++		bool lightMaps = true;                    // the lights' shadows from their shadow maps (see updateLightMaps); off: their rays (the self-check's plain picture, the CPU's ray for ray)
 +		const SDL_Color *palette;                 // the view's palette: what the samples' colours blend to (null: no blending)
 +		float colorLights[16][8];                 // setting "Coloured lights": each light's place (voxels), its reach, its colour (0..1 each) and strength
 +		int colorLightCount;                      // ... how many this frame (0: none, or the setting off)
@@ -39676,10 +39961,10 @@ index 000000000..e53400eee
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuGl.h b/src/FirstPerson/FirstPersonGpuGl.h
 new file mode 100644
-index 000000000..9e84eda35
+index 000000000..922a69104
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuGl.h
-@@ -0,0 +1,233 @@
+@@ -0,0 +1,237 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -39747,6 +40032,8 @@ index 000000000..9e84eda35
 +const Enum TRIANGLES = 0x0004, DEPTH_TEST = 0x0B71, BLEND = 0x0BE2, DITHER = 0x0BD0, SCISSOR_TEST = 0x0C11;
 +const Enum PACK_ALIGNMENT = 0x0D05, UNPACK_ALIGNMENT = 0x0CF5, PACK_ROW_LENGTH = 0x0D02;
 +const Enum MAX_TEXTURE_BUFFER_SIZE = 0x8C2B, MAX_DRAW_BUFFERS = 0x8824, MAX_COLOR_ATTACHMENTS = 0x8CDF, MAX_TEXTURE_IMAGE_UNITS = 0x8872;
++const Enum MAX_TEXTURE_SIZE = 0x0D33, R16F = 0x822D, LINEAR = 0x2601, DEPTH_COMPONENT16 = 0x81A5, ALWAYS = 0x0207, LEQUAL = 0x0203, NONE = 0;
++const Enum TEXTURE_COMPARE_MODE = 0x884C, TEXTURE_COMPARE_FUNC = 0x884D, COMPARE_REF_TO_TEXTURE = 0x884E;
 +const Enum TIME_ELAPSED = 0x88BF, QUERY_RESULT = 0x8866, QUERY_RESULT_AVAILABLE = 0x8867, GPU_DISJOINT = 0x8FBB;
 +const Enum EXTENSIONS = 0x1F03;
 +const Enum IMPLEMENTATION_COLOR_READ_TYPE = 0x8B9A, IMPLEMENTATION_COLOR_READ_FORMAT = 0x8B9B;
@@ -39818,7 +40105,9 @@ index 000000000..9e84eda35
 +	X(void, Uniform1f, (Int location, Float a)) \
 +	X(void, Uniform2f, (Int location, Float a, Float b)) \
 +	X(void, Uniform3f, (Int location, Float a, Float b, Float c)) \
++	X(void, Uniform4f, (Int location, Float a, Float b, Float c, Float d)) \
 +	X(void, Uniform1fv, (Int location, Sizei count, const Float *values)) \
++	X(void, Uniform1iv, (Int location, Sizei count, const Int *value)) \
 +	X(void, Uniform4fv, (Int location, Sizei count, const Float *values)) \
 +	X(void, GenVertexArrays, (Sizei count, UInt *arrays)) \
 +	X(void, DeleteVertexArrays, (Sizei count, const UInt *arrays)) \
@@ -39915,10 +40204,10 @@ index 000000000..9e84eda35
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..80db4806c
+index 000000000..3a5f67bdf
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4801 @@
+@@ -0,0 +1,4899 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -40026,7 +40315,9 @@ index 000000000..80db4806c
 +uniform usamplerBuffer uModelExposed; // 6144 bytes per steady UFO model: each voxel's open faces (the model's info says which block)
 +uniform usamplerBuffer uWallPaints; // a texel per wall paint: the wall's model, the donor's, flags, the wall's min x | min y << 8
 +uniform isamplerBuffer uMirrors;    // the crafts' mirrors: sixteen numbers each, then their rows (see FirstPersonGpu.cpp, encodeMirrors)
-+uniform usamplerBuffer uTables;     // rows of 256 bytes: the haze steps, the tints, the scene's colours (see FirstPersonGpu.cpp, encodeTables)
++uniform usamplerBuffer uTables;     // rows of 256 bytes: the haze steps, the tints, the scene's colours (see FirstPersonGpu.cpp, encodeTables); then uBlend's bytes
++uniform int uBlendAt;               // ... where those begin: the rays' programs read the palette there, a texture fewer (a Mac's program reads 16 at most)
++uint blendByte(int index) { return texelFetch(uTables, uBlendAt + index).r; }
 +uniform samplerBuffer uWaveSine;    // the waves' sine table
 +uniform usamplerBuffer uBlend;      // the palette (768 bytes: red, green, blue of each colour), then the palette colour nearest each colour of a 32 x 32 x 32 cube
 +
@@ -40135,6 +40426,8 @@ index 000000000..80db4806c
 +
 +#ifdef SUN_MAP
 +layout(location = 0) out float outSun;    // 3DIso's sun map (see SunMapSource): how high toward the sun its light first meets something
++#elif defined(LIGHT_MAP)
++// (a light's shadow map, see LightMapSource: its depth only)
 +#elif defined(WALK_PASS)
 +// The walk pass (see putHit): what each pixel's ray met, for the shading pass after it (uWalked) to take instead of walking.
 +layout(location = 0) out uvec4 outHit;
@@ -40553,6 +40846,17 @@ index 000000000..80db4806c
 +uniform vec4 uFlares[8];      // the flares' lights: position, fade
 +uniform float uFlareFlicker[8];
 +uniform int uFlareCount;
++// The lamps', the coloured lights', the flares' and the flashlight's shadow maps (see LightMapSource and FirstPersonGpu.cpp,
++// updateLightMaps): a row of six faces round each light, a texel how far from the light its way first meets something (in
++// LightMapDepth voxels, a depth texture the card compares with as it reads). A light with a row is shadowed by it
++// (lightShare), with no ray.
++uniform sampler2DShadow uLightMaps;
++uniform int uLightMapSide;      // a face's texels each way (0: no maps this frame: the rays)
++uniform int uLightMapRows;      // ... the texture's rows
++uniform int uLampMap[16];       // each lamp's row (-1: none, its ray)
++uniform int uColorLightMap[16]; // ... each coloured light's
++uniform int uFlareMap[8];       // ... each flare's
++uniform int uFlashlightMap;     // ... the flashlight's (made each frame, only the directions its light goes in)
 +uniform float uMuzzleFlashLight;
 +uniform vec3 uMuzzleFlashPos;
 +uniform int uUfoLightsOn, uWallPaint;
@@ -40588,7 +40892,7 @@ index 000000000..80db4806c
 +vec3 paletteRgb(uint color)
 +{
 +	int entry = int(uGoggles != 0 ? uint((uGoggles - 1) * 16) | (color & 15u) : color) * 3;
-+	return vec3(float(texelFetch(uBlend, entry).r), float(texelFetch(uBlend, entry + 1).r), float(texelFetch(uBlend, entry + 2).r));
++	return vec3(float(blendByte(entry)), float(blendByte(entry + 1)), float(blendByte(entry + 2)));
 +}
 +const float LampReach = 120.0;     // how far a lamp lights (voxels)
 +const float SunDiscRadius = 0.04;  // the sun as a disc this wide (the tangent of its half-angle): the width of a shadow's soft edge, a 25th of the way it fell
@@ -40862,6 +41166,32 @@ index 000000000..80db4806c
 +}
 +#endif
 +
++/**
++ * A light's shadow map (row `row` of uLightMaps): the share of the four texels round a point's way from the light that say
++ * the way meets something before it, each weighed as near the way it is (the card's own comparing, in one read; kept to
++ * the face's texels). Slack: half a voxel, and a texel's width where the point is, more on a face the light grazes (a
++ * texel's way meets that face a little off the point's).
++ * @param facing The cosine between the point's face and the way to the light.
++ */
++float lightMapShadow(int row, vec3 light, vec3 point, float facing)
++{
++	vec3 way = point - light;
++	vec3 size = abs(way);
++	// (the face the way goes through, as LightMapSource lays them out: its axis one way or the other, the next two across;
++	// picked with no vector indexed by a number the program works out, which a card's compiler may hold in slow memory)
++	vec3 across;
++	if (size.x >= size.y && size.x >= size.z) across = vec3(way.yz, way.x < 0.0 ? 1.0 : 0.0) / vec3(size.xx, 1.0);
++	else if (size.y >= size.z) across = vec3(way.zx, way.y < 0.0 ? 3.0 : 2.0) / vec3(size.yy, 1.0);
++	else across = vec3(way.xy, way.z < 0.0 ? 5.0 : 4.0) / vec3(max(size.zz, vec2(0.001)), 1.0);
++	float side = float(uLightMapSide);
++	vec2 texel = clamp((across.xy * 0.5 + 0.5) * side, vec2(0.5), vec2(side - 0.5));
++	vec2 at = (texel + vec2(across.z, float(row)) * side) / vec2(side * 6.0, side * float(uLightMapRows));
++	float span = length(way);
++	float grazing = min(sqrt(max(0.0, 1.0 - facing * facing)) / max(facing, 0.02), 24.0);
++	float before = span - (0.5 + span * 2.0 / side * (1.0 + grazing));
++	return 1.0 - texture(uLightMaps, vec3(at, before / LightMapDepth));
++}
++
 +/// Is the way from a point to a light blocked? A lamp's, the flashlight's, a flare's, a coloured light's (the sun's: see
 +/// sunShadowed). With the passes: the lamp pass walks and notes it, the shading takes its answer.
 +bool shadowed(vec3 from, vec3 to)
@@ -40891,6 +41221,17 @@ index 000000000..80db4806c
 +#else
 +	return walkShadow(from, to);
 +#endif
++}
++
++/// The share of a lamp's, a coloured light's or a flare's light that its shadow hides at a point: from its shadow map
++/// (its row, see lightMapShadow), or with none (-1, or no maps this frame) its ray (from the point to `rayTo`), all or none.
++float lightShare(int row, vec3 light, vec3 point, float facing, vec3 rayTo)
++{
++#ifdef LIGHT_PASS
++	return 0.0; // (not the light pass's: it finds the sun's share and the crease only; a Mac's program reads 16 textures at most)
++#endif
++	if (uLightMapSide > 0 && row >= 0) return lightMapShadow(row, light, point, facing);
++	return shadowed(point, rayTo) ? 1.0 : 0.0;
 +}
 +
 +float pointLight(vec3 point, vec3 normal, bool shadows)
@@ -40937,7 +41278,7 @@ index 000000000..80db4806c
 +			vec3 nearLamp = vec3(lampPos.x - towardsLamp.x * 4.0, lampPos.y - towardsLamp.y * 4.0, lampPos.z - towardsLamp.z * 4.0);
 +			if (facing <= 0.0) dark = max(dark, asDark);
 +			else if (everyLamp && asLit <= lit && asDark <= dark) continue; // (it would change nothing: no ray)
-+			else if (shadows && shadowed(point, nearLamp)) dark = max(dark, asDark);
++			else if (shadows && lightShare(uLampMap[lamp], lampPos, point, facing, nearLamp) >= 0.5) dark = max(dark, asDark);
 +			else lit = max(lit, asLit);
 +		}
 +		light += lit - dark;
@@ -40945,6 +41286,9 @@ index 000000000..80db4806c
 +	// The flashlight: the dynamic one a tight spot on the crosshair, the shoulder one a cone; the far light a light
 +	// standing where the crosshair's line meets the world (FirstPersonView::pointLight has the same).
 +	// (4: 3DIso's cursor light, as a lamp: brightest at its middle, a light's square law beyond its core, see CursorLightPower)
++	// (Its light and the face's turn to it found first, its shadow after, once for all four: the program holds the
++	// shadow's look-up once.)
++	float flashPower = 0.0, flashFacing = 0.0;
 +	if (uFlashlight == 3 || uFlashlight == 4)
 +	{
 +		vec3 fromLight = point - uFlashlightPos;
@@ -40964,9 +41308,10 @@ index 000000000..80db4806c
 +			}
 +			float facing = span > 0.5 ? -(normal.x * fromLight.x + normal.y * fromLight.y + normal.z * fromLight.z) / span : 1.0;
 +			float power = strength * (0.4 + 0.6 * max(0.0, facing));
-+			if (power > (uFlashlight == 4 ? CursorLightLeast : 0.25) && facing > 0.0 && !(shadows && shadowed(point, uFlashlightPos)))
++			if (power > (uFlashlight == 4 ? CursorLightLeast : 0.25) && facing > 0.0)
 +			{
-+				light += power;
++				flashPower = power;
++				flashFacing = facing;
 +			}
 +		}
 +	}
@@ -40987,9 +41332,10 @@ index 000000000..80db4806c
 +				if (facing > 0.0) facing = clamp(facing - dot(reliefTilt, fromLight) / span, 0.02, 1.0);
 +#endif
 +				float power = beam * falloff * falloff * 13.0 * (0.4 + 0.6 * max(0.0, facing));
-+				if (power > 0.25 && facing > 0.0 && !(shadows && shadowed(point, uFlashlightPos)))
++				if (power > 0.25 && facing > 0.0)
 +				{
-+					light += power;
++					flashPower = power;
++					flashFacing = facing;
 +				}
 +			}
 +		}
@@ -41011,13 +41357,15 @@ index 000000000..80db4806c
 +				if (facing > 0.0) facing = clamp(facing - dot(reliefTilt, fromLight) / span, 0.02, 1.0);
 +#endif
 +				float power = cone * falloff * falloff * 10.0 * (0.35 + 0.65 * max(0.0, facing));
-+				if (power > 0.25 && facing > 0.0 && !(shadows && shadowed(point, uFlashlightPos)))
++				if (power > 0.25 && facing > 0.0)
 +				{
-+					light += power;
++					flashPower = power;
++					flashFacing = facing;
 +				}
 +			}
 +		}
 +	}
++	if (flashPower > 0.0) light += flashPower * (1.0 - (shadows ? lightShare(uFlashlightMap, uFlashlightPos, point, flashFacing, uFlashlightPos) : 0.0));
 +	return light;
 +}
 +
@@ -41043,8 +41391,9 @@ index 000000000..80db4806c
 +#endif
 +		float power = (1.0 - span / reach) * (1.0 - span / reach) * uColorLightOf[light].w * (0.35 + 0.65 * facing);
 +		if (power < 0.02) continue;
-+		if (uShadows != 0 && span > 6.0 && shadowed(point, uColorLightAt[light].xyz - towards / span * 3.0)) continue;
-+		rgb += (surface * 0.9 + vec3(40.0)) * uColorLightOf[light].rgb * power;
++		float hidden = uShadows != 0 && span > 6.0 ? lightShare(uColorLightMap[light], uColorLightAt[light].xyz, point, facing, uColorLightAt[light].xyz - towards / span * 3.0) : 0.0;
++		if (hidden >= 1.0) continue;
++		rgb += (surface * 0.9 + vec3(40.0)) * uColorLightOf[light].rgb * power * (1.0 - hidden);
 +	}
 +	return min(rgb, vec3(255.0));
 +}
@@ -41083,7 +41432,8 @@ index 000000000..80db4806c
 +	}
 +	for (int rank = 0; rank < count && (rank < 2 || uAllLightShadows != 0); ++rank) // (setting "Shadows from every light": every flare gets its ray)
 +	{
-+		if (!shadows || powers[order[rank]] < 0.08 || !shadowed(point, uFlares[order[rank]].xyz))
++		vec3 flareAt = uFlares[order[rank]].xyz;
++		if (!shadows || powers[order[rank]] < 0.08 || lightShare(uFlareMap[order[rank]], flareAt, point, dot(normal, normalize(flareAt - point)), flareAt) < 0.5)
 +		{
 +			return powers[order[rank]];
 +		}
@@ -42910,7 +43260,7 @@ index 000000000..80db4806c
 +	if (!lit) return shaded;
 +	float wobble = (dither(pixelX, pixelY) - 0.5) * 8.0;
 +	ivec3 rgb = clamp(ivec3(paletteRgb(shaded) + added + vec3(wobble)), ivec3(0), ivec3(255));
-+	return texelFetch(uBlend, 768 + ((rgb.r >> 3) << 10 | (rgb.g >> 3) << 5 | (rgb.b >> 3))).r;
++	return blendByte(768 + ((rgb.r >> 3) << 10 | (rgb.g >> 3) << 5 | (rgb.b >> 3)));
 +}
 +
 +// A colour shaded as the map blits terrain: down its group by the shade, black past the group's end; under the map's
@@ -43648,6 +43998,43 @@ index 000000000..80db4806c
 +	float endDistance;
 +	// (as the shadows' rays walk: ghosts seen through, glass too, see shadowed)
 +	if (castRay(origin, direction, 4096.0, 2.0, 2.0, hit, hitTile, endDistance, endAxis) == RAY_HIT) outSun = uSunMapTop - (enter + hit.t);
++}
++)";
++
++// A light's shadow map (see lightMapShadow): its row of six faces, a texel a way out from the light (the face's axis one
++// way or the other, the next two axes across it); from where the light's own shape ends (uLightStart: the rays of the
++// lights' shadows stop short of it, see pointLight) the walk as the shadows' rays walk, to the light's reach.
++const char *const LightMapSource = R"(
++uniform vec3 uLightAt;
++uniform float uLightStart, uLightReach;
++uniform vec4 uLightCone; // a light that goes one way (the flashlight's): that way, and the least cosine with it (-2: every way)
++uniform int uLightRow, uLightMapSide;
++void main()
++{
++	ivec2 at = ivec2(gl_FragCoord.xy);
++	int face = at.x / uLightMapSide, axis = face / 2;
++	vec2 across = (vec2(at.x - face * uLightMapSide, at.y - uLightRow * uLightMapSide) + 0.5) / float(uLightMapSide) * 2.0 - 1.0;
++	vec3 way = vec3(0.0);
++	way[axis] = (face & 1) != 0 ? -1.0 : 1.0;
++	way[(axis + 1) % 3] = across.x;
++	way[(axis + 2) % 3] = across.y;
++	vec3 direction = normalize(way);
++	gl_FragDepth = 1.0; // (nothing met: far)
++	if (dot(direction, uLightCone.xyz) < uLightCone.w) return; // (no light that way: no shadow to find)
++	vec3 start = uLightAt + direction * uLightStart;
++	vec3 high = vec3(uSize) * CellSize;
++	float segmentStart = 0.0, segmentEnd = 1.0e9;
++	int enterAxis = -1;
++	if (!slab(start.x, direction.x, 0.0, high.x, segmentStart, segmentEnd, 0, enterAxis) || !slab(start.y, direction.y, 0.0, high.y, segmentStart, segmentEnd, 1, enterAxis)
++		|| !slab(start.z, direction.z, 0.0, high.z, segmentStart, segmentEnd, 2, enterAxis)) return;
++	float enter = max(segmentStart, 0.0), reach = uLightReach - uLightStart;
++	if (enter >= reach || enter >= segmentEnd) return;
++	vec3 origin = clamp(start + direction * enter, vec3(0.0), high - vec3(0.001));
++	Hit hit;
++	int hitTile, endAxis;
++	float endDistance;
++	// (as the shadows' rays walk: ghosts seen through, glass too, see walkShadow)
++	if (castRay(origin, direction, reach - enter, 2.0, 2.0, hit, hitTile, endDistance, endAxis) == RAY_HIT) gl_FragDepth = clamp((uLightStart + enter + hit.t) / LightMapDepth, 0.0, 1.0);
 +}
 +)";
 +
@@ -87031,10 +87418,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..22a012078
+index 000000000..d688d0f54
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1549 @@
+@@ -0,0 +1,1550 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -87366,6 +87753,7 @@ index 000000000..22a012078
 +	plain.samples = 1;
 +	plain.softShadows = plain.allLightShadows = plain.ambientOcclusion = plain.smoothLight = false;
 +	plain.liquidScreens = false;
++	plain.lightMaps = false; // (the lights' shadows by their rays, as the CPU's)
 +	// (the CPU's rays: a ray a pixel or a block of them, as renderRows takes it; on Auto bigger blocks for a big view, where
 +	// the card has a ray a pixel)
 +	const int width = view.getWidth(), height = view.getHeight();

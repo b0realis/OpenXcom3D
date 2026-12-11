@@ -105,7 +105,9 @@ uniform usamplerBuffer uSolid;      // 384 rows per solid mask: [z][y], bit x
 uniform usamplerBuffer uModelExposed; // 6144 bytes per steady UFO model: each voxel's open faces (the model's info says which block)
 uniform usamplerBuffer uWallPaints; // a texel per wall paint: the wall's model, the donor's, flags, the wall's min x | min y << 8
 uniform isamplerBuffer uMirrors;    // the crafts' mirrors: sixteen numbers each, then their rows (see FirstPersonGpu.cpp, encodeMirrors)
-uniform usamplerBuffer uTables;     // rows of 256 bytes: the haze steps, the tints, the scene's colours (see FirstPersonGpu.cpp, encodeTables)
+uniform usamplerBuffer uTables;     // rows of 256 bytes: the haze steps, the tints, the scene's colours (see FirstPersonGpu.cpp, encodeTables); then uBlend's bytes
+uniform int uBlendAt;               // ... where those begin: the rays' programs read the palette there, a texture fewer (a Mac's program reads 16 at most)
+uint blendByte(int index) { return texelFetch(uTables, uBlendAt + index).r; }
 uniform samplerBuffer uWaveSine;    // the waves' sine table
 uniform usamplerBuffer uBlend;      // the palette (768 bytes: red, green, blue of each colour), then the palette colour nearest each colour of a 32 x 32 x 32 cube
 
@@ -214,6 +216,8 @@ uniform vec3 uSunAcross, uSunAlong, uSunMapDir; // ...its ways: across the light
 
 #ifdef SUN_MAP
 layout(location = 0) out float outSun;    // 3DIso's sun map (see SunMapSource): how high toward the sun its light first meets something
+#elif defined(LIGHT_MAP)
+// (a light's shadow map, see LightMapSource: its depth only)
 #elif defined(WALK_PASS)
 // The walk pass (see putHit): what each pixel's ray met, for the shading pass after it (uWalked) to take instead of walking.
 layout(location = 0) out uvec4 outHit;
@@ -632,6 +636,17 @@ uniform vec3 uFlashlightPos, uForwardInVoxels;
 uniform vec4 uFlares[8];      // the flares' lights: position, fade
 uniform float uFlareFlicker[8];
 uniform int uFlareCount;
+// The lamps', the coloured lights', the flares' and the flashlight's shadow maps (see LightMapSource and FirstPersonGpu.cpp,
+// updateLightMaps): a row of six faces round each light, a texel how far from the light its way first meets something (in
+// LightMapDepth voxels, a depth texture the card compares with as it reads). A light with a row is shadowed by it
+// (lightShare), with no ray.
+uniform sampler2DShadow uLightMaps;
+uniform int uLightMapSide;      // a face's texels each way (0: no maps this frame: the rays)
+uniform int uLightMapRows;      // ... the texture's rows
+uniform int uLampMap[16];       // each lamp's row (-1: none, its ray)
+uniform int uColorLightMap[16]; // ... each coloured light's
+uniform int uFlareMap[8];       // ... each flare's
+uniform int uFlashlightMap;     // ... the flashlight's (made each frame, only the directions its light goes in)
 uniform float uMuzzleFlashLight;
 uniform vec3 uMuzzleFlashPos;
 uniform int uUfoLightsOn, uWallPaint;
@@ -667,7 +682,7 @@ bool fullColorSet;
 vec3 paletteRgb(uint color)
 {
 	int entry = int(uGoggles != 0 ? uint((uGoggles - 1) * 16) | (color & 15u) : color) * 3;
-	return vec3(float(texelFetch(uBlend, entry).r), float(texelFetch(uBlend, entry + 1).r), float(texelFetch(uBlend, entry + 2).r));
+	return vec3(float(blendByte(entry)), float(blendByte(entry + 1)), float(blendByte(entry + 2)));
 }
 const float LampReach = 120.0;     // how far a lamp lights (voxels)
 const float SunDiscRadius = 0.04;  // the sun as a disc this wide (the tangent of its half-angle): the width of a shadow's soft edge, a 25th of the way it fell
@@ -941,6 +956,32 @@ bool walkShadow(vec3 from, vec3 to)
 }
 #endif
 
+/**
+ * A light's shadow map (row `row` of uLightMaps): the share of the four texels round a point's way from the light that say
+ * the way meets something before it, each weighed as near the way it is (the card's own comparing, in one read; kept to
+ * the face's texels). Slack: half a voxel, and a texel's width where the point is, more on a face the light grazes (a
+ * texel's way meets that face a little off the point's).
+ * @param facing The cosine between the point's face and the way to the light.
+ */
+float lightMapShadow(int row, vec3 light, vec3 point, float facing)
+{
+	vec3 way = point - light;
+	vec3 size = abs(way);
+	// (the face the way goes through, as LightMapSource lays them out: its axis one way or the other, the next two across;
+	// picked with no vector indexed by a number the program works out, which a card's compiler may hold in slow memory)
+	vec3 across;
+	if (size.x >= size.y && size.x >= size.z) across = vec3(way.yz, way.x < 0.0 ? 1.0 : 0.0) / vec3(size.xx, 1.0);
+	else if (size.y >= size.z) across = vec3(way.zx, way.y < 0.0 ? 3.0 : 2.0) / vec3(size.yy, 1.0);
+	else across = vec3(way.xy, way.z < 0.0 ? 5.0 : 4.0) / vec3(max(size.zz, vec2(0.001)), 1.0);
+	float side = float(uLightMapSide);
+	vec2 texel = clamp((across.xy * 0.5 + 0.5) * side, vec2(0.5), vec2(side - 0.5));
+	vec2 at = (texel + vec2(across.z, float(row)) * side) / vec2(side * 6.0, side * float(uLightMapRows));
+	float span = length(way);
+	float grazing = min(sqrt(max(0.0, 1.0 - facing * facing)) / max(facing, 0.02), 24.0);
+	float before = span - (0.5 + span * 2.0 / side * (1.0 + grazing));
+	return 1.0 - texture(uLightMaps, vec3(at, before / LightMapDepth));
+}
+
 /// Is the way from a point to a light blocked? A lamp's, the flashlight's, a flare's, a coloured light's (the sun's: see
 /// sunShadowed). With the passes: the lamp pass walks and notes it, the shading takes its answer.
 bool shadowed(vec3 from, vec3 to)
@@ -970,6 +1011,17 @@ bool sunShadowed(vec3 from, vec3 to)
 #else
 	return walkShadow(from, to);
 #endif
+}
+
+/// The share of a lamp's, a coloured light's or a flare's light that its shadow hides at a point: from its shadow map
+/// (its row, see lightMapShadow), or with none (-1, or no maps this frame) its ray (from the point to `rayTo`), all or none.
+float lightShare(int row, vec3 light, vec3 point, float facing, vec3 rayTo)
+{
+#ifdef LIGHT_PASS
+	return 0.0; // (not the light pass's: it finds the sun's share and the crease only; a Mac's program reads 16 textures at most)
+#endif
+	if (uLightMapSide > 0 && row >= 0) return lightMapShadow(row, light, point, facing);
+	return shadowed(point, rayTo) ? 1.0 : 0.0;
 }
 
 float pointLight(vec3 point, vec3 normal, bool shadows)
@@ -1016,7 +1068,7 @@ float pointLight(vec3 point, vec3 normal, bool shadows)
 			vec3 nearLamp = vec3(lampPos.x - towardsLamp.x * 4.0, lampPos.y - towardsLamp.y * 4.0, lampPos.z - towardsLamp.z * 4.0);
 			if (facing <= 0.0) dark = max(dark, asDark);
 			else if (everyLamp && asLit <= lit && asDark <= dark) continue; // (it would change nothing: no ray)
-			else if (shadows && shadowed(point, nearLamp)) dark = max(dark, asDark);
+			else if (shadows && lightShare(uLampMap[lamp], lampPos, point, facing, nearLamp) >= 0.5) dark = max(dark, asDark);
 			else lit = max(lit, asLit);
 		}
 		light += lit - dark;
@@ -1024,6 +1076,9 @@ float pointLight(vec3 point, vec3 normal, bool shadows)
 	// The flashlight: the dynamic one a tight spot on the crosshair, the shoulder one a cone; the far light a light
 	// standing where the crosshair's line meets the world (FirstPersonView::pointLight has the same).
 	// (4: 3DIso's cursor light, as a lamp: brightest at its middle, a light's square law beyond its core, see CursorLightPower)
+	// (Its light and the face's turn to it found first, its shadow after, once for all four: the program holds the
+	// shadow's look-up once.)
+	float flashPower = 0.0, flashFacing = 0.0;
 	if (uFlashlight == 3 || uFlashlight == 4)
 	{
 		vec3 fromLight = point - uFlashlightPos;
@@ -1043,9 +1098,10 @@ float pointLight(vec3 point, vec3 normal, bool shadows)
 			}
 			float facing = span > 0.5 ? -(normal.x * fromLight.x + normal.y * fromLight.y + normal.z * fromLight.z) / span : 1.0;
 			float power = strength * (0.4 + 0.6 * max(0.0, facing));
-			if (power > (uFlashlight == 4 ? CursorLightLeast : 0.25) && facing > 0.0 && !(shadows && shadowed(point, uFlashlightPos)))
+			if (power > (uFlashlight == 4 ? CursorLightLeast : 0.25) && facing > 0.0)
 			{
-				light += power;
+				flashPower = power;
+				flashFacing = facing;
 			}
 		}
 	}
@@ -1066,9 +1122,10 @@ float pointLight(vec3 point, vec3 normal, bool shadows)
 				if (facing > 0.0) facing = clamp(facing - dot(reliefTilt, fromLight) / span, 0.02, 1.0);
 #endif
 				float power = beam * falloff * falloff * 13.0 * (0.4 + 0.6 * max(0.0, facing));
-				if (power > 0.25 && facing > 0.0 && !(shadows && shadowed(point, uFlashlightPos)))
+				if (power > 0.25 && facing > 0.0)
 				{
-					light += power;
+					flashPower = power;
+					flashFacing = facing;
 				}
 			}
 		}
@@ -1090,13 +1147,15 @@ float pointLight(vec3 point, vec3 normal, bool shadows)
 				if (facing > 0.0) facing = clamp(facing - dot(reliefTilt, fromLight) / span, 0.02, 1.0);
 #endif
 				float power = cone * falloff * falloff * 10.0 * (0.35 + 0.65 * max(0.0, facing));
-				if (power > 0.25 && facing > 0.0 && !(shadows && shadowed(point, uFlashlightPos)))
+				if (power > 0.25 && facing > 0.0)
 				{
-					light += power;
+					flashPower = power;
+					flashFacing = facing;
 				}
 			}
 		}
 	}
+	if (flashPower > 0.0) light += flashPower * (1.0 - (shadows ? lightShare(uFlashlightMap, uFlashlightPos, point, flashFacing, uFlashlightPos) : 0.0));
 	return light;
 }
 
@@ -1122,8 +1181,9 @@ vec3 coloredLight(vec3 rgb, vec3 surface, vec3 point, vec3 normal)
 #endif
 		float power = (1.0 - span / reach) * (1.0 - span / reach) * uColorLightOf[light].w * (0.35 + 0.65 * facing);
 		if (power < 0.02) continue;
-		if (uShadows != 0 && span > 6.0 && shadowed(point, uColorLightAt[light].xyz - towards / span * 3.0)) continue;
-		rgb += (surface * 0.9 + vec3(40.0)) * uColorLightOf[light].rgb * power;
+		float hidden = uShadows != 0 && span > 6.0 ? lightShare(uColorLightMap[light], uColorLightAt[light].xyz, point, facing, uColorLightAt[light].xyz - towards / span * 3.0) : 0.0;
+		if (hidden >= 1.0) continue;
+		rgb += (surface * 0.9 + vec3(40.0)) * uColorLightOf[light].rgb * power * (1.0 - hidden);
 	}
 	return min(rgb, vec3(255.0));
 }
@@ -1162,7 +1222,8 @@ float flareLight(vec3 point, vec3 normal, bool shadows)
 	}
 	for (int rank = 0; rank < count && (rank < 2 || uAllLightShadows != 0); ++rank) // (setting "Shadows from every light": every flare gets its ray)
 	{
-		if (!shadows || powers[order[rank]] < 0.08 || !shadowed(point, uFlares[order[rank]].xyz))
+		vec3 flareAt = uFlares[order[rank]].xyz;
+		if (!shadows || powers[order[rank]] < 0.08 || lightShare(uFlareMap[order[rank]], flareAt, point, dot(normal, normalize(flareAt - point)), flareAt) < 0.5)
 		{
 			return powers[order[rank]];
 		}
@@ -2989,7 +3050,7 @@ uint isoColouredLight(uint shaded, uint raw, vec3 point, int pixelX, int pixelY)
 	if (!lit) return shaded;
 	float wobble = (dither(pixelX, pixelY) - 0.5) * 8.0;
 	ivec3 rgb = clamp(ivec3(paletteRgb(shaded) + added + vec3(wobble)), ivec3(0), ivec3(255));
-	return texelFetch(uBlend, 768 + ((rgb.r >> 3) << 10 | (rgb.g >> 3) << 5 | (rgb.b >> 3))).r;
+	return blendByte(768 + ((rgb.r >> 3) << 10 | (rgb.g >> 3) << 5 | (rgb.b >> 3)));
 }
 
 // A colour shaded as the map blits terrain: down its group by the shade, black past the group's end; under the map's
@@ -3727,6 +3788,43 @@ void main()
 	float endDistance;
 	// (as the shadows' rays walk: ghosts seen through, glass too, see shadowed)
 	if (castRay(origin, direction, 4096.0, 2.0, 2.0, hit, hitTile, endDistance, endAxis) == RAY_HIT) outSun = uSunMapTop - (enter + hit.t);
+}
+)";
+
+// A light's shadow map (see lightMapShadow): its row of six faces, a texel a way out from the light (the face's axis one
+// way or the other, the next two axes across it); from where the light's own shape ends (uLightStart: the rays of the
+// lights' shadows stop short of it, see pointLight) the walk as the shadows' rays walk, to the light's reach.
+const char *const LightMapSource = R"(
+uniform vec3 uLightAt;
+uniform float uLightStart, uLightReach;
+uniform vec4 uLightCone; // a light that goes one way (the flashlight's): that way, and the least cosine with it (-2: every way)
+uniform int uLightRow, uLightMapSide;
+void main()
+{
+	ivec2 at = ivec2(gl_FragCoord.xy);
+	int face = at.x / uLightMapSide, axis = face / 2;
+	vec2 across = (vec2(at.x - face * uLightMapSide, at.y - uLightRow * uLightMapSide) + 0.5) / float(uLightMapSide) * 2.0 - 1.0;
+	vec3 way = vec3(0.0);
+	way[axis] = (face & 1) != 0 ? -1.0 : 1.0;
+	way[(axis + 1) % 3] = across.x;
+	way[(axis + 2) % 3] = across.y;
+	vec3 direction = normalize(way);
+	gl_FragDepth = 1.0; // (nothing met: far)
+	if (dot(direction, uLightCone.xyz) < uLightCone.w) return; // (no light that way: no shadow to find)
+	vec3 start = uLightAt + direction * uLightStart;
+	vec3 high = vec3(uSize) * CellSize;
+	float segmentStart = 0.0, segmentEnd = 1.0e9;
+	int enterAxis = -1;
+	if (!slab(start.x, direction.x, 0.0, high.x, segmentStart, segmentEnd, 0, enterAxis) || !slab(start.y, direction.y, 0.0, high.y, segmentStart, segmentEnd, 1, enterAxis)
+		|| !slab(start.z, direction.z, 0.0, high.z, segmentStart, segmentEnd, 2, enterAxis)) return;
+	float enter = max(segmentStart, 0.0), reach = uLightReach - uLightStart;
+	if (enter >= reach || enter >= segmentEnd) return;
+	vec3 origin = clamp(start + direction * enter, vec3(0.0), high - vec3(0.001));
+	Hit hit;
+	int hitTile, endAxis;
+	float endDistance;
+	// (as the shadows' rays walk: ghosts seen through, glass too, see walkShadow)
+	if (castRay(origin, direction, reach - enter, 2.0, 2.0, hit, hitTile, endDistance, endAxis) == RAY_HIT) gl_FragDepth = clamp((uLightStart + enter + hit.t) / LightMapDepth, 0.0, 1.0);
 }
 )";
 
