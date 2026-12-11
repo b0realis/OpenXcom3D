@@ -708,10 +708,11 @@ enum Stage
 	StageFirstSurfaces, // the first surfaces drawn, for the rays to start at (see drawFirstSurfaces)
 	StageWalkPass,     // the walk pass (see walkFirst)
 	StageLightPass,    // the light pass (see lightFirst)
+	StageLampPass,     // ... and the lamp pass
 	StageCount
 };
 const char *const StageNames[StageCount] = { "the world sent", "rays", "fovea fill", "primitives sent", "units and effects", "bloom", "wash", "read back", "depth fetched for a mark", "depth asked at a spot",
-	"an eye's marks and weapon sent", "eye finish", "frame put together", "pair's fence", "first surfaces", "walk pass", "light pass" };
+	"an eye's marks and weapon sent", "eye finish", "frame put together", "pair's fence", "first surfaces", "walk pass", "light pass", "lamp pass" };
 
 /**
  * Where a picture's time goes on the card, stage by stage, for the log (OPENXCOM3D_GPU_STAGES; on Android from the
@@ -813,7 +814,7 @@ public:
 		_stage = stage;
 		// (Only a stage that draws: one that sends or reads back gives the card nothing to time.)
 		const bool draws = stage == StageRays || stage == StageFoveaFill || stage == StageEffects || stage == StageBloom || stage == StageWash || stage == StageEyeFinish
-			|| stage == StagePresent || stage == StageFirstSurfaces || stage == StageWalkPass || stage == StageLightPass;
+			|| stage == StagePresent || stage == StageFirstSurfaces || stage == StageWalkPass || stage == StageLightPass || stage == StageLampPass;
 		if (_cardTimers && draws)
 		{
 			// A timer that isn't waiting to be read, if there is one (else this stage's work on the card goes untimed, once).
@@ -1086,7 +1087,7 @@ struct FirstPersonGpu::State
 	// (PASSES); built with the kinds (see prebuild), else the first time asked for. What the light pass found, by the rays'
 	// picture's size; whether this frame's shading took it.
 	std::map<int, Program> variantPrograms;
-	Program *variantFor(int extras, int which); // (which: 2048 the light pass, 8192 the lamp pass, 4096 the shading after them)
+	Program *variantFor(int extras, int which, bool mirrorGo = false); // (which: 2048 the light pass, 8192 the lamp pass, 4096 the shading after them; mirrorGo: the mirrors' second go's)
 	struct LightTarget { Gl::UInt framebuffer = 0, picture = 0; };
 	std::map<std::pair<int, int>, LightTarget> lightTargets, lampTargets;
 	bool litOn = false, lightBroken = false, lampsPassed = false;
@@ -1129,6 +1130,8 @@ struct FirstPersonGpu::State
 	std::vector<Uint8> sunFlags;          // ...and their flags (another view drawn between them, a camera's, isn't counted)
 	void noteSunTile(size_t tile, const Frame &frame);
 	bool updateSunMap(const Frame &frame);
+	bool sunMapOn = false; // this frame's sun map is there and true to the terrain (see updateSunMap, setSunMap)
+	void setSunMap();
 	bool buildSunProgram();
 	// 3DIso's kept shading (see ISO_KEPT in the shader and keepIsoShading): each pixel's shares of the sun's shadow and of
 	// the creases, in two pictures by turns (the last frame's read, this one's drawn), and what the last was drawn with.
@@ -1536,7 +1539,7 @@ bool FirstPersonGpu::State::build(Program &built, bool results, int extras)
 		+ ((extras & 32) ? "#define MIRROR_FLAGS\n" : "") + ((extras & 256) ? "#define ISO_RESULTS\n" : "") + ((extras & 512) ? "#define ISO_KEPT\n" : "") + ((extras & 64) ? "#define MIRROR_PASS\n" : "")
 		+ ((extras & 128) ? "#define METAL\n" : "")
 		+ (extraSamplers ? "#define FIRST_SURFACES\n" : "") + (extraSamplers && !(extras & 1024) ? "#define WALKED\n" : "") + ((extras & 1024) ? "#define WALK_PASS\n" : "")
-		+ ((extras & 2048) ? "#define LIGHT_PASS\n" : "") + ((extras & 8192) ? "#define LAMP_PASS\n" : "") + ((extras & 4096) ? "#define PASSES\n" : "")
+		+ ((extras & 2048) ? "#define LIGHT_PASS\n#define SUN_LOOKUP\n" : "") + ((extras & 8192) ? "#define LAMP_PASS\n" : "") + ((extras & 4096) ? "#define PASSES\n" : "")
 		+ HeaderSource + shaderConstants() + WalkSource + ShadeSource;
 	const std::string vertexSource = shaderHead() + VertexSource;
 	const char *sources[2] = { vertexSource.c_str(), raySource.c_str() };
@@ -2212,13 +2215,13 @@ bool FirstPersonGpu::State::walkFirst(const Frame &rays, int columns, int rows, 
  * A kind of frame's program's light pass (LIGHT_PASS) or shading after it (PASSES), built the first time asked for: the kind
  * as it is, but a pixel's later rays' and the mirrors' second go (they walk their own). Null if it won't build (then never).
  */
-FirstPersonGpu::State::Program *FirstPersonGpu::State::variantFor(int extras, int which)
+FirstPersonGpu::State::Program *FirstPersonGpu::State::variantFor(int extras, int which, bool mirrorGo)
 {
 	if (!extraSamplers || walkBroken)
 	{
 		return nullptr;
 	}
-	const int kind = (extras & ~(4 | 64 | 1024 | 2048 | 4096 | 8192)) | which;
+	const int kind = (extras & ~(4 | (mirrorGo ? 0 : 64) | 1024 | 2048 | 4096 | 8192)) | which;
 	auto found = variantPrograms.find(kind);
 	if (found == variantPrograms.end())
 	{
@@ -2257,6 +2260,7 @@ bool FirstPersonGpu::State::lightFirst(const Frame &rays, int columns, int rows,
 	lampsPassed = false;
 	if (rays.lampCount > 0 || rays.flashlight != 0 || rays.flareCount > 0 || rays.colorLightCount > 0)
 	{
+		stages.begin(StageLampPass);
 		Program *const lamping = variantFor(extras, 8192);
 		if (!lamping || !lightPass(rays, columns, rows, *lamping, lampTargets, BufferCount + 10))
 		{
@@ -2303,6 +2307,7 @@ bool FirstPersonGpu::State::lightPass(const Frame &rays, int columns, int rows, 
 	program = &lighter;
 	Gl::UseProgram(lighter.id);
 	setScene(rays);
+	setSunMap();
 	Gl::Uniform2f(location("uRayOffset"), 0.0f, 0.0f);
 	Gl::Uniform1i(location("uWalked"), 1);
 	Gl::DrawArrays(Gl::TRIANGLES, 0, 3);
@@ -3098,22 +3103,15 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 	// (3DIso: the sun map, made or brought up to date for its frames, and handed to their program)
 	if (resultsKind == 2)
 	{
-		const bool sunOn = updateSunMap(frame);
+		sunMapOn = updateSunMap(frame);
 		Gl::UseProgram(program->id);
-		Gl::Uniform1i(location("uSunMapOn"), sunOn ? 1 : 0);
-		if (sunOn)
-		{
-			Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 4);
-			Gl::BindTexture(Gl::TEXTURE_2D, sunTexture);
-			Gl::Uniform1i(location("uSunMap"), BufferCount + 4);
-			Gl::Uniform2f(location("uSunMapFrom"), sunFrom[0], sunFrom[1]);
-			Gl::Uniform1f(location("uSunMapStep"), sunStep);
-			Gl::Uniform2i(location("uSunMapSize"), sunTexels[0], sunTexels[1]);
-			Gl::Uniform3f(location("uSunAcross"), sunAxes[0][0], sunAxes[0][1], sunAxes[0][2]);
-			Gl::Uniform3f(location("uSunAlong"), sunAxes[1][0], sunAxes[1][1], sunAxes[1][2]);
-			Gl::Uniform3f(location("uSunMapDir"), sunAxes[2][0], sunAxes[2][1], sunAxes[2][2]);
-			Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount); // (as every binding here leaves it)
-		}
+		setSunMap();
+	}
+	// (first person: the sun map too, for the light pass, see lightFirst)
+	if (resultsKind == 0)
+	{
+		sunMapOn = extraSamplers && updateSunMap(frame);
+		Gl::UseProgram(program->id);
 	}
 	// The first surfaces, for the rays to start at (see drawFirstSurfaces): not for a VR eye or its foveation (their own
 	// image planes), 3DIso's flight from afar (uOrtho 2), nor while 3DIso's cut fades (some pixels see past it then).
@@ -3225,6 +3223,12 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 			Gl::DrawBuffers(4, drawn);
 			Program *const first = program;
 			program = mirrorProgram;
+			// (with the passes: the mirrors' program that takes their findings too, its only walk the mirrors' rays; the
+			// mirrors add no shadow test, so the light passes' answers are theirs in the same order: see variantFor)
+			if (litOn)
+			{
+				if (Program *const passes = variantFor(mirrorProgram->extras, 4096, true)) program = passes;
+			}
 			Gl::UseProgram(program->id);
 			setScene(rays);
 			Gl::Uniform2f(location("uRayOffset"), 0.0f, 0.0f);
@@ -3725,6 +3729,25 @@ bool FirstPersonGpu::State::buildSunProgram()
  * buffers' and pictures' (BufferCount + 4).
  * @return Whether it's there and true to the terrain: 3DIso's frames may read it.
  */
+/**
+ * The sun map (see updateSunMap) handed to the program in use: on its texture unit, with its place and ways; or off.
+ */
+void FirstPersonGpu::State::setSunMap()
+{
+	Gl::Uniform1i(location("uSunMapOn"), sunMapOn ? 1 : 0);
+	if (!sunMapOn) return;
+	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 4);
+	Gl::BindTexture(Gl::TEXTURE_2D, sunTexture);
+	Gl::Uniform1i(location("uSunMap"), BufferCount + 4);
+	Gl::Uniform2f(location("uSunMapFrom"), sunFrom[0], sunFrom[1]);
+	Gl::Uniform1f(location("uSunMapStep"), sunStep);
+	Gl::Uniform2i(location("uSunMapSize"), sunTexels[0], sunTexels[1]);
+	Gl::Uniform3f(location("uSunAcross"), sunAxes[0][0], sunAxes[0][1], sunAxes[0][2]);
+	Gl::Uniform3f(location("uSunAlong"), sunAxes[1][0], sunAxes[1][1], sunAxes[1][2]);
+	Gl::Uniform3f(location("uSunMapDir"), sunAxes[2][0], sunAxes[2][1], sunAxes[2][2]);
+	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount); // (as every binding here leaves it)
+}
+
 bool FirstPersonGpu::State::updateSunMap(const Frame &frame)
 {
 	static const bool sunMapOff = getenv("OXC3D_ISO3D_NOSUNMAP") && *getenv("OXC3D_ISO3D_NOSUNMAP"); // (the research's check: every ray, as before)
@@ -5213,9 +5236,15 @@ void FirstPersonGpu::prebuild(int extras)
 		// go uses: see variantFor)
 		std::vector<int> kinds = { 0 };
 		for (const auto &built : state.extraPrograms) kinds.push_back(built.first);
+		if (!buildingStopped && state.extraSamplers) state.buildSunProgram(); // (the light pass reads the sun map: see setSunMap)
 		for (int kind : kinds)
 		{
-			if (kind & (4 | 64 | 256)) continue;
+			if (kind & (4 | 256)) continue;
+			if (kind & 64)
+			{
+				if (!buildingStopped) state.variantFor(kind, 4096, true); // (the mirrors' second go's, see castRays)
+				continue;
+			}
 			for (int which : { 2048, 8192, 4096 })
 			{
 				if (!buildingStopped) state.variantFor(kind, which);

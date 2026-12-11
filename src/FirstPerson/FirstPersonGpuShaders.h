@@ -140,16 +140,16 @@ uniform usampler2D uWalkedHit;
 uniform sampler2D uWalkedGlass;
 uniform int uWalked;
 #endif
-// The light passes and the shading after them (PASSES): the light pass answers the shadow tests at the sun a pixel's shading
-// makes (sunShadowed), the lamp pass the others (shadowed: the lamps, the flashlight, the flares, the coloured lights), in
-// the order it makes them, a bit each (at most 64 of each), and the light pass finds its crease; the shading takes the
-// answers in that same order and the crease, and walks no ray at all (see FirstPersonGpu.cpp, lightFirst). Each pass is
+// The light passes and the shading after them (PASSES): the light pass finds the share of the sun's rays blocked (the sun
+// map first, see sunMapSays) and the crease; the lamp pass answers the other shadow tests the shading makes (shadowed: the
+// lamps, the flashlight, the flares, the coloured lights), in the order it makes them, a bit each (at most 64); the shading
+// takes the share, the crease and the answers in that same order, and walks no ray at all (see FirstPersonGpu.cpp, lightFirst). Each pass is
 // the shading with only its own tests in it (the other's answered no, which changes nothing it tests): the compiler leaves
 // the rest out, and a card runs it with few registers.
 #if defined(LIGHT_PASS) || defined(LAMP_PASS) || defined(PASSES)
 uvec2 sunAnswers = uvec2(0u), lampAnswers = uvec2(0u);
 int sunTests = 0, lampTests = 0;
-float creaseFound = -1.0;
+float creaseFound = -1.0, sunBlockedFound = -1.0;
 bool answered(uvec2 answers, int test) { return test < 64 && (((test < 32 ? answers.x >> uint(test) : answers.y >> uint(test - 32)) & 1u) != 0u); }
 void answer(inout uvec2 answers, int test, bool blocked)
 {
@@ -202,7 +202,9 @@ bool isoLitValid;
 // (3DIso, the original art while a door swings: window glass stops the walk, as the CPU's glassStops; glass filled into an
 // opening is passed untinted)
 bool isoGlassStops = false;
-// (3DIso: the sun map, see sunMapSays and FirstPersonGpu.cpp's updateSunMap)
+#endif
+// (3DIso, and first person's light pass (SUN_LOOKUP): the sun map, see sunMapSays and FirstPersonGpu.cpp's updateSunMap)
+#if defined(ISO_RESULTS) || defined(SUN_LOOKUP)
 uniform int uSunMapOn;
 uniform sampler2D uSunMap;
 uniform vec2 uSunMapFrom;          // ...its first texel's corner, across and along the sun's light (voxels)
@@ -670,7 +672,7 @@ vec3 paletteRgb(uint color)
 }
 const float LampReach = 120.0;     // how far a lamp lights (voxels)
 const float SunDiscRadius = 0.04;  // the sun as a disc this wide (the tangent of its half-angle): the width of a shadow's soft edge, a 25th of the way it fell
-#ifdef ISO_RESULTS
+#if defined(ISO_RESULTS) || defined(SUN_LOOKUP)
 // 3DIso (research): with one ray at the sun (not "Soft sun shadows", whose rays round the sun's disc reach further off), a
 // point surely in the sun or in its shadow is read from the sun map (FirstPersonGpu.cpp, updateSunMap: made anew only where
 // the terrain changed) instead of walking that ray. A texel holds how high toward the sun its column of the sun's light
@@ -963,17 +965,11 @@ bool shadowed(vec3 from, vec3 to)
 bool sunShadowed(vec3 from, vec3 to)
 {
 #if defined(PASSES)
-	bool taken = answered(sunAnswers, sunTests);
-	++sunTests;
-	return taken;
+	return false; // (never asked: the shading takes the light pass's share, see sunBlockedFound)
 #elif defined(LAMP_PASS)
 	return false; // (not the lamp pass's to test)
 #else
-	bool blocked = walkShadow(from, to);
-#ifdef LIGHT_PASS
-	answer(sunAnswers, sunTests++, blocked);
-#endif
-	return blocked;
+	return walkShadow(from, to);
 #endif
 }
 
@@ -2552,10 +2548,14 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 #ifdef ISO_KEPT
 			if (keptBlocked >= 0.0) { blocked = keptBlocked; sunRays = 0; } // (as the last frame found it here)
 #endif
-#ifdef ISO_RESULTS
+#if defined(ISO_RESULTS) || defined(SUN_LOOKUP)
 			int sunSays = sunRays == 1 ? sunMapSays(surfacePoint, normal) : 0; // (surely in the sun or its shadow: no ray)
 			if (sunSays != 0) sunRays = 0;
 			if (sunSays < 0) blocked = 1.0;
+#endif
+#ifdef PASSES
+			blocked = max(0.0, sunBlockedFound); // (as the light pass found it)
+			sunRays = 0;
 #endif
 
 			for (int turnOf = 0; turnOf < sunRays; ++turnOf)
@@ -2577,6 +2577,9 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 
 #ifdef ISO_KEPT
 			if (isoKept.x != 0u) isoKept.y = (isoKept.y & ~(15u << 13)) | 1u << 13 | uint(blocked * 4.0 + 0.5) << 14;
+#endif
+#ifdef LIGHT_PASS
+			sunBlockedFound = blocked;
 #endif
 			faceShading = mix(mix(openFaceShading, roofedFaceShading, roofed), roofedFaceShading, blocked);
 			sunShadowShare = daylight * blocked * (1.0 - roofed);
@@ -3400,8 +3403,8 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 #ifdef PASSES
 	{
 		uvec4 lit = texelFetch(uLight, rayPixel, 0);
-		sunAnswers = lit.xy;
-		creaseFound = uintBitsToFloat(lit.z);
+		sunBlockedFound = uintBitsToFloat(lit.x);
+		creaseFound = uintBitsToFloat(lit.y);
 		lampAnswers = uLampsPassed != 0 ? texelFetch(uLampAnswers, rayPixel, 0).xy : uvec2(0u);
 	}
 #endif
@@ -3672,7 +3675,7 @@ void main()
 	uint lightColor, lightGlow;
 	float lightDepth;
 	shadeRay(rayOffset, true, lightColor, lightDepth, lightGlow, rayFullColor);
-	outLight = uvec4(sunAnswers, floatBitsToUint(creaseFound), uint(sunTests));
+	outLight = uvec4(floatBitsToUint(sunBlockedFound), floatBitsToUint(creaseFound), 0u, uint(sunTests));
 #elif defined(LAMP_PASS)
 	uint lampColor, lampGlow;
 	float lampDepth;
