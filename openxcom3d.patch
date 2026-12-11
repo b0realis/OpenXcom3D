@@ -26037,7 +26037,7 @@ index 480f22791..529bee64e 100644
  	{
  		// create mod folder if it doesn't already exist
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
-index a08796ced..c31eaf1aa 100644
+index a08796ced..227056231 100644
 --- a/src/Engine/Options.inc.h
 +++ b/src/Engine/Options.inc.h
 @@ -118,6 +118,7 @@ OPT int oxceCrashedOrLanded;
@@ -26054,13 +26054,13 @@ index a08796ced..c31eaf1aa 100644
  OPT int battleAlienSpeedOrig;
 +
 +// OpenXcom3D first-person mode (only shown when the OpenXcom3D mod is active)
-+OPT bool fpsIsoLaser, fpsIsoArcs, fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFallWhenFlightStops, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble, fpsBurstSoundFreeze, fpsObliterationLens, fpsObstacleFlash, fpsWaterWarble;
++OPT bool fpsOpenGLOutputSet, fpsIsoLaser, fpsIsoArcs, fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFallWhenFlightStops, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble, fpsBurstSoundFreeze, fpsObliterationLens, fpsObstacleFlash, fpsWaterWarble;
 +OPT int fpsIsoFlashlight, fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight;
 +OPT std::string fpsCustomPreset, fpsCustomGraphics;
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
 +OPT SDLKey keyFpsNextFireMode, keyFpsModeSnap, keyFpsModeAimed, keyFpsModeAuto, keyFpsSwitchHand, keyFpsUp, keyFpsDown, keyFpsOpenDoor, keyFpsFlare, keyFpsFlight, keyFpsTurret, keyFpsJump, keyFpsEmergencyClimb, keyFpsNightVision, keyFpsAkimbo, keyFpsTurnLeft, keyFpsTurnRight, keyFpsHideHud, keyFpsLeanHold, keyFpsLeanLeftOwn, keyFpsLeanRightOwn, keyFpsZoom, keyFpsRange, keyFpsFlashlight, keyFpsNextMode, keyFpsSprint, keyFpsEnPassant, keyFpsShowFacing, keyFpsAkimboStyle, keyFpsGrabItem, keyFpsIsoToggle, keyFpsIsoArt, keyFpsIsoEffects, keyFpsIsoZoomIn, keyFpsIsoZoomOut, keyFpsIsoTurnLeft, keyFpsIsoTurnRight, keyFpsIsoTiltFlatter, keyFpsIsoTiltSteeper, keyFpsIsoReset, keyFpsIsoFree;
 diff --git a/src/Engine/Screen.cpp b/src/Engine/Screen.cpp
-index ae9083dcb..1cf285003 100644
+index ae9083dcb..5cd4a9fbc 100644
 --- a/src/Engine/Screen.cpp
 +++ b/src/Engine/Screen.cpp
 @@ -17,6 +17,7 @@
@@ -26151,15 +26151,16 @@ index ae9083dcb..1cf285003 100644
  /**
   * Clears all the contents out of the internal buffer.
   */
-@@ -328,6 +364,7 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -328,6 +364,8 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  
  	int width = Options::displayWidth;
  	int height = Options::displayHeight;
 +	const Uint32 flagsBefore = _flags; // OpenXcom3D add-on (see keepsVideoMode below)
++	FirstPerson::beforeDisplay(); // OpenXcom3D add-on: the OpenGL output with the GPU renderer
  	makeVideoFlags();
  
  	if (!_surface || (_surface->format->BitsPerPixel != _bpp ||
-@@ -350,6 +387,12 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -350,6 +388,12 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  	}
  	SDL_SetColorKey(_surface.get(), 0, 0); // turn off color key!
  
@@ -26172,7 +26173,7 @@ index ae9083dcb..1cf285003 100644
  	if (resetVideo || _screen->format->BitsPerPixel != _bpp)
  	{
  		Log(LOG_INFO) << "Attempting to set display to " << width << "x" << height << "x" << _bpp << "...";
-@@ -374,7 +417,12 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -374,7 +418,12 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  			SDL_SetCursor(SDL_CreateCursor(&cursor, &cursor, 1,1,0,0));
  		}
  #endif
@@ -26185,6 +26186,17 @@ index ae9083dcb..1cf285003 100644
  		if (_screen == 0)
  		{
  			Log(LOG_ERROR) << SDL_GetError();
+@@ -385,6 +434,10 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+ 				if (_flags & SDL_OPENGL)
+ 				{
+ 					Options::useOpenGL = false;
++					// OpenXcom3D add-on: no window through OpenGL: the plain output, rather than none
++					Log(LOG_ERROR) << "No window through OpenGL: the plain output instead";
++					resetDisplay(resetVideo, noShaders);
++					return;
+ 				}
+ 				throw Exception(SDL_GetError());
+ 			}
 diff --git a/src/Engine/Screen.h b/src/Engine/Screen.h
 index a9beefeb9..182897aee 100644
 --- a/src/Engine/Screen.h
@@ -27458,10 +27470,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..4351f76bc
+index 000000000..eaa8adbdb
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3063 @@
+@@ -0,0 +1,3064 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -29011,6 +29023,7 @@ index 000000000..4351f76bc
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsPreset", &fpsPreset, 1, "STR_FPS_PRESET", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsCustomPreset", &fpsCustomPreset, "", "", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsPresetTables", &fpsPresetTables, 0, "", category)); // (which tables of presets the profile has seen: see settlePresets; unlisted)
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsOpenGLOutputSet", &fpsOpenGLOutputSet, false, "", category)); // (the OpenGL output switched on for the GPU renderer, once: see FirstPerson::beforeDisplay; unlisted)
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsKeyDefaults", &fpsKeyDefaults, 0, "", category)); // (the defaults a profile from before was given, once each: see settleOptions; unlisted)
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsMapZoom", &fpsMapZoom, 0, "", category)); // (the tactical map's zoom as the player last had it; 0: not chosen yet; unlisted)
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsGraphicsDetail", &fpsGraphicsDetail, 1, "STR_FPS_GRAPHICS_DETAIL", category));
@@ -30527,10 +30540,10 @@ index 000000000..4351f76bc
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..ad8cdf7d4
+index 000000000..c6c05c669
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,738 @@
+@@ -0,0 +1,743 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -30733,6 +30746,10 @@ index 000000000..ad8cdf7d4
 +/// GPU renderer, asks SDL to draw it through EGL on X11 too, so the renderer can join its share group (see
 +/// FirstPersonGpu::noteWindowContext); else leaves SDL as it was.
 +void beforeWindowOpens(bool openGl);
++/// Screen::resetDisplay's hook, before it takes the display's settings: with the GPU renderer the game's OpenGL output is
++/// switched on, once (the frames are shown from the card only through it), with the shader nearest the scaler the
++/// player had; one the player switches off after stays off.
++void beforeDisplay();
 +/// The same, after the window would not open: true if that was through EGL as asked (SDL is left to its own way after,
 +/// for good: try again).
 +bool windowWouldNotOpen();
@@ -31155,6 +31172,7 @@ index 000000000..ad8cdf7d4
 +inline void grabAtFlipOpenGl(int, int) { }
 +inline void presentOnCard(unsigned, void *, const SDL_Surface *, int, const SDL_Color *) { }
 +inline void beforeWindowOpens(bool) { }
++inline void beforeDisplay() { }
 +inline bool windowWouldNotOpen() { return false; }
 +inline bool setEglSwapInterval(int) { return false; }
 +inline FirstPersonMode *create(Game *, BattlescapeState *) { return nullptr; }
@@ -76678,10 +76696,10 @@ index 000000000..0b126e99b
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonPresent.cpp b/src/FirstPerson/FirstPersonPresent.cpp
 new file mode 100644
-index 000000000..94858532d
+index 000000000..16f819876
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonPresent.cpp
-@@ -0,0 +1,928 @@
+@@ -0,0 +1,949 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -77394,6 +77412,27 @@ index 000000000..94858532d
 +	onCard.canvas = canvas;
 +	onCard.scale = std::max(1, scale);
 +	for (int index = 0; index < 256; ++index) onCard.palette[index] = palette[index];
++}
++
++void beforeDisplay()
++{
++#ifndef __NO_OPENGL
++	// (the owner, 2026-12-11: "Yes!" to the OpenGL output by default with the GPU renderer: in first person 64 fps at
++	// 2560x1440 against 14 without it on X-Com Files' downtown)
++	if (Options::fpsRenderer != 1 || Options::useOpenGL || Options::fpsOpenGLOutputSet) return;
++	Options::useOpenGL = true;
++	Options::fpsOpenGLOutputSet = true;
++	// (the shader nearest the SDL scaler the player had, where the shader is still the default one: the plain picture's
++	// pixels sharp, as the plain output draws them)
++	if (Options::useOpenGLShader == "Shaders/Raw.OpenGL.shader")
++	{
++		if (Options::useXBRZFilter) Options::useOpenGLShader = "Shaders/5xBR_Semi-Rounded.OpenGL.shader";
++		else if (Options::useHQXFilter) Options::useOpenGLShader = "Shaders/HQ2x.OpenGL.shader";
++		else if (Options::useScaleFilter) Options::useOpenGLShader = "Shaders/Scale2x.OpenGL.shader";
++		else Options::useOpenGLSmoothing = false;
++	}
++	Log(LOG_INFO) << "OpenXcom3D: the game's OpenGL output switched on for the GPU renderer (its frames shown from the card), with " << Options::useOpenGLShader;
++#endif
 +}
 +
 +#if defined(__linux__) && !defined(__ANDROID__) && !defined(__NO_OPENGL)

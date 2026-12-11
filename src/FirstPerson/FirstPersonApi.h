@@ -200,6 +200,10 @@ void presentOnCard(unsigned texture, void *fence, const SDL_Surface *canvas, int
 /// GPU renderer, asks SDL to draw it through EGL on X11 too, so the renderer can join its share group (see
 /// FirstPersonGpu::noteWindowContext); else leaves SDL as it was.
 void beforeWindowOpens(bool openGl);
+/// Screen::resetDisplay's hook, before it takes the display's settings: with the GPU renderer the game's OpenGL output is
+/// switched on, once (the frames are shown from the card only through it), with the shader nearest the scaler the
+/// player had; one the player switches off after stays off.
+void beforeDisplay();
 /// The same, after the window would not open: true if that was through EGL as asked (SDL is left to its own way after,
 /// for good: try again).
 bool windowWouldNotOpen();
@@ -622,6 +626,7 @@ inline bool canPresentOnCard() { return false; }
 inline void grabAtFlipOpenGl(int, int) { }
 inline void presentOnCard(unsigned, void *, const SDL_Surface *, int, const SDL_Color *) { }
 inline void beforeWindowOpens(bool) { }
+inline void beforeDisplay() { }
 inline bool windowWouldNotOpen() { return false; }
 inline bool setEglSwapInterval(int) { return false; }
 inline FirstPersonMode *create(Game *, BattlescapeState *) { return nullptr; }

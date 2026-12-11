@@ -712,6 +712,27 @@ void presentOnCard(unsigned texture, void *fence, const SDL_Surface *canvas, int
 	for (int index = 0; index < 256; ++index) onCard.palette[index] = palette[index];
 }
 
+void beforeDisplay()
+{
+#ifndef __NO_OPENGL
+	// (the owner, 2026-12-11: "Yes!" to the OpenGL output by default with the GPU renderer: in first person 64 fps at
+	// 2560x1440 against 14 without it on X-Com Files' downtown)
+	if (Options::fpsRenderer != 1 || Options::useOpenGL || Options::fpsOpenGLOutputSet) return;
+	Options::useOpenGL = true;
+	Options::fpsOpenGLOutputSet = true;
+	// (the shader nearest the SDL scaler the player had, where the shader is still the default one: the plain picture's
+	// pixels sharp, as the plain output draws them)
+	if (Options::useOpenGLShader == "Shaders/Raw.OpenGL.shader")
+	{
+		if (Options::useXBRZFilter) Options::useOpenGLShader = "Shaders/5xBR_Semi-Rounded.OpenGL.shader";
+		else if (Options::useHQXFilter) Options::useOpenGLShader = "Shaders/HQ2x.OpenGL.shader";
+		else if (Options::useScaleFilter) Options::useOpenGLShader = "Shaders/Scale2x.OpenGL.shader";
+		else Options::useOpenGLSmoothing = false;
+	}
+	Log(LOG_INFO) << "OpenXcom3D: the game's OpenGL output switched on for the GPU renderer (its frames shown from the card), with " << Options::useOpenGLShader;
+#endif
+}
+
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(__NO_OPENGL)
 namespace
 {
