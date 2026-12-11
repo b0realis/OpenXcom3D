@@ -504,6 +504,11 @@ std::string glslFloat(double value)
 	return result;
 }
 
+/// How far before the first surface a pixel's ray starts its walk, voxels (see drawFirstSurfaces): within this the walk
+/// crosses into the surface's voxel as it would have from the eye, whichever face it is; and a surface the pass placed a
+/// little too far (its depth told between pixels' middles, the card's rounding) is still met.
+const double FirstSurfaceMargin = 1.5;
+
 /**
  * The constants of FirstPersonViewShared.h the shaders use, written out as GLSL: one place for
  * each number, the C++.
@@ -514,6 +519,7 @@ std::string shaderConstants()
 	auto number = [&](const char *name, double value) { text += std::string("const float ") + name + " = " + glslFloat(value) + ";\n"; };
 	auto whole = [&](const char *name, int value) { text += std::string("const int ") + name + " = " + std::to_string(value) + ";\n"; };
 	number("ZScale", ZScale);
+	number("FirstSurfaceMargin", FirstSurfaceMargin);
 	number("StarCellsARadian", StarCellsARadian);
 	number("SeeThroughCropOpacity", SeeThroughCropOpacity);
 	number("DistanceShadeVoxels", DistanceShadeVoxels);
@@ -666,10 +672,13 @@ enum Stage
 	StageEyeFinish,    // ... and the eye finished
 	StagePresent,      // the flat view's frame put together (and read back)
 	StageFence,        // VR: a pair's fence made and the card told to get on with it
+	StageFirstSurfaces, // the first surfaces drawn, for the rays to start at (see drawFirstSurfaces)
+	StageWalkPass,     // the walk pass (see walkFirst)
+	StageLightPass,    // the light pass (see lightFirst)
 	StageCount
 };
 const char *const StageNames[StageCount] = { "the world sent", "rays", "fovea fill", "primitives sent", "units and effects", "bloom", "wash", "read back", "depth fetched for a mark", "depth asked at a spot",
-	"an eye's marks and weapon sent", "eye finish", "frame put together", "pair's fence" };
+	"an eye's marks and weapon sent", "eye finish", "frame put together", "pair's fence", "first surfaces", "walk pass", "light pass" };
 
 /**
  * Where a picture's time goes on the card, stage by stage, for the log (OPENXCOM3D_GPU_STAGES; on Android from the
@@ -771,7 +780,7 @@ public:
 		_stage = stage;
 		// (Only a stage that draws: one that sends or reads back gives the card nothing to time.)
 		const bool draws = stage == StageRays || stage == StageFoveaFill || stage == StageEffects || stage == StageBloom || stage == StageWash || stage == StageEyeFinish
-			|| stage == StagePresent;
+			|| stage == StagePresent || stage == StageFirstSurfaces || stage == StageWalkPass || stage == StageLightPass;
 		if (_cardTimers && draws)
 		{
 			// A timer that isn't waiting to be read, if there is one (else this stage's work on the card goes untimed, once).
@@ -1013,6 +1022,43 @@ struct FirstPersonGpu::State
 	std::unordered_map<const void*, Uint32> solidIds;
 	std::vector<Uint16> solidRows;
 	bool solidsChanged = false;
+	// The first surfaces (see drawFirstSurfaces): each solid mask's open faces, merged into as few rectangles as they make,
+	// one mask's after another in one buffer (number 0 a whole tile's block, for a door swinging through it), and where
+	// each one's begin and how many corners they have; this frame's tiles grouped by what they are drawn with.
+	std::vector<Sint16> surfaceCorners;                   // four numbers a corner: x, y, z in its tile, 0
+	std::vector<std::pair<Uint32, Uint32>> maskSurfaces;  // by mask number (0: the block): the first corner, how many
+	bool surfacesChanged = true;
+	std::vector<Uint32> surfaceKeys;                      // per tile, what it was drawn with: 0 nothing, 1 the block, a mask's number + 1
+	std::vector<Sint16> surfaceTiles;                     // the tiles grouped by their surfaces: x, y, level, 0 each
+	std::vector<std::pair<Uint32, Uint32>> surfaceGroups; // the groups in that order: the surfaces' number, how many tiles
+	bool surfaceTilesChanged = true;
+	Gl::UInt firstSurfaceProgram = 0, surfaceArray = 0, surfaceBuffers[2] = {};
+	bool firstSurfacesBroken = false;                     // the card won't draw them: every ray walks from the eye
+	struct FirstSurfaceTarget { Gl::UInt framebuffer = 0, depth = 0, picture = 0; };
+	std::map<std::pair<int, int>, FirstSurfaceTarget> firstSurfaceTargets; // by the rays' picture's size
+	bool primeOn = false;                                 // this frame's rays start at the first surfaces (the shader's uPrimeOn)
+	// The walk pass (see walkFirst): the programs that only walk each pixel's ray (WALK_PASS; 1: 3DIso's), what they found,
+	// by the rays' picture's size, and whether this frame's shading takes it (the shader's uWalked).
+	Program walkPrograms[2];
+	struct WalkTarget { Gl::UInt framebuffer = 0, hit = 0, glass = 0; };
+	std::map<std::pair<int, int>, WalkTarget> walkTargets;
+	bool walkedOn = false, walkBroken = false;
+	// The card has room in a program for the three textures the first surfaces and the walk pass add (a Mac's takes sixteen,
+	// which the rays' program has already): else they are left out of the programs and the rays walk from the eye.
+	bool extraSamplers = false;
+	bool walkFirst(const Frame &rays, int columns, int rows, bool iso);
+	// The light pass (see lightFirst): the programs that do only the shading's walks at the sun and round the creases
+	// (LIGHT_PASS; 1: with "Surface relief"), what they found by the rays' picture's size, and whether this frame's shading
+	// takes it (the shader's uLit).
+	Program lightPrograms[2];
+	struct LightTarget { Gl::UInt framebuffer = 0, picture = 0; };
+	std::map<std::pair<int, int>, LightTarget> lightTargets;
+	bool litOn = false, lightBroken = false;
+	bool lightFirst(const Frame &rays, int columns, int rows);
+	void resetSurfaces();
+	void groupSurfaceTiles(const Frame &frame);
+	bool buildFirstSurfaces();
+	bool drawFirstSurfaces(const Frame &rays, int columns, int rows);
 	// The tiles as sent last frame: a tile whose parts and mask are the same keeps their numbers.
 	std::vector<std::array<const FirstPersonView::VoxelModel*, 8>> lastParts;
 	std::vector<const void*> lastSolid;
@@ -1159,7 +1205,7 @@ struct FirstPersonGpu::State
 		Gl::UInt textures[6] = {};     // ... and the picture's glow
 	};
 	std::map<std::array<int, 2>, GlowTargets> glowTargets;
-	Gl::UInt compileFragment(const std::string &source, const char *what);
+	Gl::UInt compileFragment(const std::string &source, const char *what, const std::string &vertex = std::string());
 	// The screen wash after that (see drawWash): its program, the tint tables as a picture, the washed picture by size.
 	Gl::UInt washProgram = 0, tintsTexture = 0;
 	Uint32 tintsSent = 0;
@@ -1347,9 +1393,25 @@ bool FirstPersonGpu::State::start(int device)
 	{
 		Log(LOG_INFO) << "OpenXcom3D GPU: no render scale on this card";
 	}
+	{
+		// (the rays' programs read sixteen textures, 3DIso's and a pixel's later rays' some more: three more must fit)
+		Gl::Int units = 0;
+		Gl::GetIntegerv(Gl::MAX_TEXTURE_IMAGE_UNITS, &units);
+		extraSamplers = units >= 24 && !context.es();
+	}
 	if (!build(programs[0], false) || !build(programs[1], true))
 	{
 		return false;
+	}
+	if (extraSamplers && (!build(walkPrograms[0], false, 1024) || !build(walkPrograms[1], false, 1024 | 256)))
+	{
+		walkBroken = true;
+		Log(LOG_INFO) << "OpenXcom3D GPU: no walk pass on this card: each pixel's shading walks its own ray";
+	}
+	if (extraSamplers && !walkBroken && (!build(lightPrograms[0], false, 2048) || !build(lightPrograms[1], false, 2048 | 16)))
+	{
+		lightBroken = true;
+		Log(LOG_INFO) << "OpenXcom3D GPU: no light pass on this card: each pixel's shading walks at the sun and round its creases itself";
 	}
 	// The waves' sine table, as FirstPersonViewRayCasting.cpp makes its own.
 	std::vector<float> sines(WaveSineSteps);
@@ -1370,6 +1432,12 @@ bool FirstPersonGpu::State::start(int device)
 	modelExposed.assign(ModelVoxels, 0);
 	modelBits.assign(MaskRows * ModelMasks, 0);
 	modelInfo.assign(4, 0);
+	resetSurfaces();
+	if (!extraSamplers || !buildFirstSurfaces())
+	{
+		firstSurfacesBroken = true;
+		Log(LOG_INFO) << "OpenXcom3D GPU: no first surfaces on this card: every ray walks from the eye";
+	}
 	solidRows.assign(MaskRows, 0);
 	modelsChanged = solidsChanged = true;
 	if (Gl::GetError() != Gl::NoError)
@@ -1423,7 +1491,10 @@ bool FirstPersonGpu::State::build(Program &built, bool results, int extras)
 	const std::string raySource = shaderHead() + (results ? "#define RESULTS\n" : "") + ((extras & 1) ? "#define COLORED_LIGHTS\n" : "")
 		+ ((extras & 2) ? "#define REFLECTIONS\n" : "") + ((extras & 4) ? "#define LATER_RAYS\n" : "") + ((extras & 8) ? "#define LIGHT_SHAFTS\n" : "") + ((extras & 16) ? "#define RELIEF\n" : "")
 		+ ((extras & 32) ? "#define MIRROR_FLAGS\n" : "") + ((extras & 256) ? "#define ISO_RESULTS\n" : "") + ((extras & 512) ? "#define ISO_KEPT\n" : "") + ((extras & 64) ? "#define MIRROR_PASS\n" : "")
-		+ ((extras & 128) ? "#define METAL\n" : "") + HeaderSource + shaderConstants() + WalkSource + ShadeSource;
+		+ ((extras & 128) ? "#define METAL\n" : "")
+		+ (extraSamplers ? "#define FIRST_SURFACES\n" : "") + (extraSamplers && !(extras & 1024) ? "#define WALKED\n" : "") + ((extras & 1024) ? "#define WALK_PASS\n" : "")
+		+ ((extras & 2048) ? "#define LIGHT_PASS\n" : "") + (extraSamplers && !(extras & (1024 | 2048)) ? "#define LIT\n" : "")
+		+ HeaderSource + shaderConstants() + WalkSource + ShadeSource;
 	const std::string vertexSource = shaderHead() + VertexSource;
 	const char *sources[2] = { vertexSource.c_str(), raySource.c_str() };
 	const Gl::Enum kinds[2] = { Gl::VERTEX_SHADER, Gl::FRAGMENT_SHADER };
@@ -1472,6 +1543,12 @@ bool FirstPersonGpu::State::build(Program &built, bool results, int extras)
 	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uSunMap"), BufferCount + 4);
 	// (3DIso's kept shading, the last frame's: on the next unit, which no other picture shares with the rays)
 	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uIsoKept"), BufferCount + 5);
+	// (the first surfaces, see drawFirstSurfaces: the unit after the kept shading's)
+	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uPrimeDepth"), BufferCount + 6);
+	// (the walk pass's findings, see walkFirst: the two units after)
+	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uWalkedHit"), BufferCount + 7);
+	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uWalkedGlass"), BufferCount + 8);
+	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uLight"), BufferCount + 9); // (the light pass's, see lightFirst)
 	return true;
 }
 
@@ -1719,6 +1796,442 @@ Uint32 FirstPersonGpu::State::modelId(const FirstPersonView::VoxelModel *model)
 }
 
 /**
+ * The first surfaces of a solid mask (see drawFirstSurfaces): every face of a voxel in it whose neighbour that way
+ * isn't (the tile's edges count as open: the next tile may hold nothing), merged in each layer into as few rectangles
+ * as a greedy sweep finds; two triangles each, their corners added to `corners` (x, y, z in the tile, 0; voxels).
+ */
+static void maskFaces(FirstPersonView::SolidRows rows, std::vector<Sint16> &corners)
+{
+	const int size[3] = { 16, 16, 24 };
+	auto solid = [&](const int at[3])
+	{
+		return at[0] >= 0 && at[1] >= 0 && at[2] >= 0 && at[0] < size[0] && at[1] < size[1] && at[2] < size[2] && ((rows[at[2]][at[1]] >> at[0]) & 1) != 0;
+	};
+	for (int axis = 0; axis < 3; ++axis)
+	{
+		const int across = (axis + 1) % 3, along = (axis + 2) % 3;
+		for (int side = -1; side <= 1; side += 2)
+		{
+			for (int layer = 0; layer < size[axis]; ++layer)
+			{
+				bool open[24][24] = {}; // [across][along]: a face to show
+				for (int a = 0; a < size[across]; ++a)
+				{
+					for (int b = 0; b < size[along]; ++b)
+					{
+						int at[3], beyond[3];
+						at[axis] = layer; at[across] = a; at[along] = b;
+						beyond[0] = at[0]; beyond[1] = at[1]; beyond[2] = at[2];
+						beyond[axis] += side;
+						open[a][b] = solid(at) && !solid(beyond);
+					}
+				}
+				const int plane = layer + (side > 0 ? 1 : 0);
+				for (int a = 0; a < size[across]; ++a)
+				{
+					for (int b = 0; b < size[along]; ++b)
+					{
+						if (!open[a][b]) continue;
+						int width = 1, height = 1;
+						while (b + width < size[along] && open[a][b + width]) ++width;
+						for (bool whole = true; whole && a + height < size[across]; )
+						{
+							for (int k = 0; k < width; ++k) whole = whole && open[a + height][b + k];
+							if (whole) ++height;
+						}
+						for (int i = 0; i < height; ++i)
+							for (int k = 0; k < width; ++k) open[a + i][b + k] = false;
+						auto corner = [&](int upAcross, int upAlong)
+						{
+							Sint16 at[3];
+							at[axis] = (Sint16)plane; at[across] = (Sint16)(a + upAcross); at[along] = (Sint16)(b + upAlong);
+							corners.insert(corners.end(), { at[0], at[1], at[2], (Sint16)0 });
+						};
+						corner(0, 0); corner(height, 0); corner(height, width);
+						corner(0, 0); corner(height, width); corner(0, width);
+					}
+				}
+			}
+		}
+	}
+}
+
+/**
+ * The first surfaces start again (the card opened, or a new battle): only the block, number 0, a tile a door swings
+ * through drawn whole.
+ */
+void FirstPersonGpu::State::resetSurfaces()
+{
+	static Uint16 whole[24][16];
+	for (auto &row : whole) for (Uint16 &bits : row) bits = 0xFFFF;
+	surfaceCorners.clear();
+	maskFaces(whole, surfaceCorners);
+	maskSurfaces.assign(1, { 0u, (Uint32)(surfaceCorners.size() / 4) });
+	surfacesChanged = true;
+	surfaceKeys.clear();
+	surfaceTilesChanged = true;
+}
+
+/**
+ * This frame's tiles, by what each is drawn with among the first surfaces: a door swinging through it, its whole block;
+ * else its solid mask's surfaces. Grouped again only when a tile's changed.
+ */
+void FirstPersonGpu::State::groupSurfaceTiles(const Frame &frame)
+{
+	const size_t count = (size_t)frame.size[0] * frame.size[1] * frame.size[2];
+	if (surfaceKeys.size() != count)
+	{
+		surfaceKeys.assign(count, 0);
+		surfaceTilesChanged = true;
+	}
+	for (size_t index = 0; index < count; ++index)
+	{
+		const Uint32 *uints = &tileUints[index * TileUints];
+		const Uint32 key = uints[5] != 0 ? 1 : uints[3] != 0 ? uints[3] + 1 : 0;
+		if (key != surfaceKeys[index])
+		{
+			surfaceKeys[index] = key;
+			surfaceTilesChanged = true;
+		}
+	}
+	if (!surfaceTilesChanged)
+	{
+		return;
+	}
+	// (a counting sort by surfaces' number, the tiles of each in their order)
+	std::vector<Uint32> counts(maskSurfaces.size() + 1, 0);
+	for (const Uint32 key : surfaceKeys)
+	{
+		if (key && key - 1 < maskSurfaces.size()) ++counts[key - 1];
+	}
+	std::vector<Uint32> starts(counts.size(), 0);
+	surfaceGroups.clear();
+	Uint32 total = 0;
+	for (size_t which = 0; which < counts.size(); ++which)
+	{
+		starts[which] = total;
+		total += counts[which];
+		if (counts[which]) surfaceGroups.push_back({ (Uint32)which, counts[which] });
+	}
+	surfaceTiles.assign((size_t)total * 4, 0);
+	const int across = frame.size[0], perLevel = frame.size[0] * frame.size[1];
+	for (size_t index = 0; index < count; ++index)
+	{
+		const Uint32 key = surfaceKeys[index];
+		if (!key || key - 1 >= maskSurfaces.size()) continue;
+		Sint16 *tile = &surfaceTiles[(size_t)starts[key - 1]++ * 4];
+		tile[0] = (Sint16)((int)index % across);
+		tile[1] = (Sint16)((int)index % perLevel / across);
+		tile[2] = (Sint16)((int)index / perLevel);
+	}
+}
+
+/**
+ * Builds the first surfaces' program and the buffers they are drawn from (see drawFirstSurfaces). False if the card can't:
+ * it has no instanced drawing, or no depth clamping (OpenGL ES): the rays walk from the eye.
+ */
+bool FirstPersonGpu::State::buildFirstSurfaces()
+{
+	if (context.es() || !Gl::VertexAttribIPointer || !Gl::EnableVertexAttribArray || !Gl::VertexAttribDivisor || !Gl::DrawArraysInstanced)
+	{
+		return false;
+	}
+	const Gl::UInt built = compileFragment(FirstSurfaceSource, "the first surfaces' shader", shaderConstants() + FirstSurfaceVertexSource);
+	if (!built)
+	{
+		return false;
+	}
+	firstSurfaceProgram = built;
+	Gl::GenBuffers(2, surfaceBuffers);
+	Gl::GenVertexArrays(1, &surfaceArray);
+	Gl::BindVertexArray(surfaceArray);
+	Gl::BindBuffer(Gl::ARRAY_BUFFER, surfaceBuffers[0]);
+	Gl::VertexAttribIPointer(0, 4, Gl::SHORT, 8, nullptr);
+	Gl::EnableVertexAttribArray(0);
+	Gl::BindBuffer(Gl::ARRAY_BUFFER, surfaceBuffers[1]);
+	Gl::VertexAttribIPointer(1, 4, Gl::SHORT, 8, nullptr);
+	Gl::EnableVertexAttribArray(1);
+	Gl::VertexAttribDivisor(1, 1);
+	Gl::BindVertexArray(vertexArray);
+	Gl::UseProgram(program->id);
+	return Gl::GetError() == Gl::NoError;
+}
+
+/**
+ * The first surfaces: the nearest thing each pixel's ray could meet, so that the ray starts its walk just before it (see
+ * shadeRay) instead of walking every tile from the eye; in 3DIso, from over the map, that walk was half the rays' time.
+ * Every tile's solid voxels (the mask a ray's walk looks in first: whatever it stops at or looks at is in it) are drawn
+ * as the faces they show, each mask's merged once into rectangles (maskFaces), every tile drawn with its mask's; a tile a
+ * door swings through, as its whole block. The card keeps the nearest per pixel as the rays' depth (along the view axis),
+ * into a picture of the rays' size on the unit after the kept shading's (BufferCount + 6). 3DIso: nothing over its cut.
+ * @param rays The frame as the rays' program has it.
+ * @param columns The rays' picture's width, a pixel a ray.
+ * @param rows ... its height.
+ * @return Drawn: the rays may start there.
+ */
+bool FirstPersonGpu::State::drawFirstSurfaces(const Frame &rays, int columns, int rows)
+{
+	if (firstSurfacesBroken || !firstSurfaceProgram || surfaceGroups.empty())
+	{
+		return false;
+	}
+	FirstSurfaceTarget &target = firstSurfaceTargets[{ columns, rows }];
+	if (!target.framebuffer)
+	{
+		Gl::GenFramebuffers(1, &target.framebuffer);
+		Gl::BindFramebuffer(Gl::FRAMEBUFFER, target.framebuffer);
+		Gl::GenTextures(1, &target.picture);
+		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 6);
+		Gl::BindTexture(Gl::TEXTURE_2D, target.picture);
+		Gl::TexImage2D(Gl::TEXTURE_2D, 0, (Gl::Int)Gl::R32F, columns, rows, 0, Gl::RED, Gl::FLOAT, nullptr);
+		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, (Gl::Int)Gl::NEAREST);
+		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, (Gl::Int)Gl::NEAREST);
+		Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0, Gl::TEXTURE_2D, target.picture, 0);
+		Gl::GenTextures(1, &target.depth);
+		Gl::BindTexture(Gl::TEXTURE_2D, target.depth);
+		Gl::TexImage2D(Gl::TEXTURE_2D, 0, (Gl::Int)Gl::DEPTH_COMPONENT32F, columns, rows, 0, Gl::DEPTH_COMPONENT, Gl::FLOAT, nullptr);
+		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, (Gl::Int)Gl::NEAREST);
+		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, (Gl::Int)Gl::NEAREST);
+		Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::DEPTH_ATTACHMENT, Gl::TEXTURE_2D, target.depth, 0);
+		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
+		if (Gl::CheckFramebufferStatus(Gl::FRAMEBUFFER) != Gl::FRAMEBUFFER_COMPLETE)
+		{
+			firstSurfacesBroken = true;
+			Log(LOG_WARNING) << "OpenXcom3D GPU: this card can't draw the first surfaces: every ray walks from the eye";
+			return false;
+		}
+	}
+	if (surfacesChanged)
+	{
+		Gl::BindBuffer(Gl::ARRAY_BUFFER, surfaceBuffers[0]);
+		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)(surfaceCorners.size() * 2), surfaceCorners.data(), Gl::DYNAMIC_DRAW);
+		surfacesChanged = false;
+	}
+	if (surfaceTilesChanged)
+	{
+		Gl::BindBuffer(Gl::ARRAY_BUFFER, surfaceBuffers[1]);
+		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)(surfaceTiles.size() * 2), surfaceTiles.data(), Gl::DYNAMIC_DRAW);
+		surfaceTilesChanged = false;
+	}
+	Gl::BindFramebuffer(Gl::FRAMEBUFFER, target.framebuffer);
+	const Gl::Enum one[1] = { Gl::COLOR_ATTACHMENT0 };
+	Gl::DrawBuffers(1, one);
+	Gl::Viewport(0, 0, columns, rows);
+	const float nothing[4] = { 1e30f, 0.0f, 0.0f, 0.0f }, farthest = 1.0f;
+	Gl::ClearBufferfv(Gl::COLOR, 0, nothing);
+	Gl::ClearBufferfv(Gl::DEPTH, 0, &farthest);
+	Gl::Enable(Gl::DEPTH_TEST);
+	Gl::DepthFunc(Gl::LESS);
+	Gl::DepthMask(1);
+	Gl::Enable(Gl::DEPTH_CLAMP); // (nothing near the eye clipped away: a wall at arm's length still stops its rays)
+	Gl::UseProgram(firstSurfaceProgram);
+	auto at = [&](const char *name) { return Gl::GetUniformLocation(firstSurfaceProgram, name); };
+	// The camera's axes inverted: a point's depth, place across and place up from its offset (world units: z times ZScale).
+	const double f[3] = { rays.forward[0], rays.forward[1], rays.forward[2] }, r[3] = { rays.right[0], rays.right[1], rays.right[2] },
+		u[3] = { rays.up[0], rays.up[1], rays.up[2] };
+	auto cross = [](const double a[3], const double b[3], double out[3]) { out[0] = a[1] * b[2] - a[2] * b[1]; out[1] = a[2] * b[0] - a[0] * b[2]; out[2] = a[0] * b[1] - a[1] * b[0]; };
+	double toDepth[3], toAcross[3], toUp[3];
+	cross(r, u, toDepth);
+	cross(u, f, toAcross);
+	cross(f, r, toUp);
+	const double determinant = f[0] * toDepth[0] + f[1] * toDepth[1] + f[2] * toDepth[2];
+	if (std::fabs(determinant) < 1e-12)
+	{
+		Gl::Disable(Gl::DEPTH_TEST);
+		Gl::Disable(Gl::DEPTH_CLAMP);
+		Gl::UseProgram(program->id);
+		return false;
+	}
+	for (int axis = 0; axis < 3; ++axis) { toDepth[axis] /= determinant; toAcross[axis] /= determinant; toUp[axis] /= determinant; }
+	const bool ortho = rays.ortho == 1;
+	const float *base = ortho ? rays.orthoCentre : rays.eye;
+	Gl::Uniform3f(at("uBase"), base[0], base[1], base[2]);
+	Gl::Uniform3f(at("uToDepth"), (float)toDepth[0], (float)toDepth[1], (float)toDepth[2]);
+	Gl::Uniform3f(at("uToAcross"), (float)toAcross[0], (float)toAcross[1], (float)toAcross[2]);
+	Gl::Uniform3f(at("uToUp"), (float)toUp[0], (float)toUp[1], (float)toUp[2]);
+	Gl::Uniform1i(at("uOrthoPrime"), ortho ? 1 : 0);
+	Gl::Uniform1f(at("uSpan"), rays.orthoSpan);
+	Gl::Uniform2f(at("uHalf"), rays.halfPlaneWidth, rays.halfPlaneHeight);
+	Gl::Uniform2f(at("uViewPixels"), (float)rays.width, (float)rays.height);
+	Gl::Uniform1f(at("uPixels"), (float)rays.pixelSize);
+	Gl::Uniform2f(at("uTarget"), (float)columns, (float)rows);
+	Gl::Uniform1f(at("uCutTop"), rays.clipTop);
+	Gl::BindVertexArray(surfaceArray);
+	Gl::BindBuffer(Gl::ARRAY_BUFFER, surfaceBuffers[1]);
+	size_t tilesBefore = 0;
+	for (const auto &group : surfaceGroups)
+	{
+		const auto &surfaces = maskSurfaces[group.first];
+		if (surfaces.second)
+		{
+			Gl::VertexAttribIPointer(1, 4, Gl::SHORT, 8, (const void *)(tilesBefore * 8));
+			Gl::DrawArraysInstanced(Gl::TRIANGLES, (Gl::Int)surfaces.first, (Gl::Sizei)surfaces.second, (Gl::Sizei)group.second);
+		}
+		tilesBefore += group.second;
+	}
+	Gl::BindVertexArray(vertexArray);
+	Gl::Disable(Gl::DEPTH_TEST);
+	Gl::Disable(Gl::DEPTH_CLAMP);
+	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 6);
+	Gl::BindTexture(Gl::TEXTURE_2D, target.picture);
+	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
+	Gl::UseProgram(program->id);
+	const Gl::Enum error = Gl::GetError();
+	if (error != Gl::NoError)
+	{
+		firstSurfacesBroken = true;
+		Log(LOG_WARNING) << "OpenXcom3D GPU: the first surfaces failed (GL error " << error << "): every ray walks from the eye";
+		return false;
+	}
+	return true;
+}
+
+/**
+ * The walk pass: each pixel's ray walked by a program that does nothing else (WALK_PASS: the shading and its own walks
+ * left out), what it met put into two pictures of the rays' size (see putHit) on the units after the first surfaces'
+ * (BufferCount + 7 and 8); the shading's program then takes each pixel's instead of walking (uWalked, see walkedHit).
+ * A card runs a program's pixels with as many registers each as its biggest part needs, the fewer at a time the more:
+ * in the whole program the walk alone took five times as long (2026-12-11, 3DIso at 2304x1440 on X-Com Files' downtown:
+ * 23 ms against 4.5 in a program of its own). The framebuffer bound before is bound again.
+ * @param rays The frame as the rays' program has it.
+ * @param columns The rays' picture's width, a pixel a ray.
+ * @param rows ... its height.
+ * @param iso 3DIso's frame (its program: ISO_RESULTS).
+ * @return Walked: the shading may take it.
+ */
+bool FirstPersonGpu::State::walkFirst(const Frame &rays, int columns, int rows, bool iso)
+{
+	Program &walker = walkPrograms[iso ? 1 : 0];
+	if (walkBroken || !walker.id)
+	{
+		return false;
+	}
+	Gl::Int bound = 0;
+	Gl::GetIntegerv(0x8CA6, &bound); // (GL_DRAW_FRAMEBUFFER_BINDING: before a new target's is made and bound)
+	WalkTarget &target = walkTargets[{ columns, rows }];
+	if (!target.framebuffer)
+	{
+		Gl::GenFramebuffers(1, &target.framebuffer);
+		Gl::BindFramebuffer(Gl::FRAMEBUFFER, target.framebuffer);
+		Gl::UInt made[2];
+		Gl::GenTextures(2, made);
+		target.hit = made[0];
+		target.glass = made[1];
+		const Gl::Enum internal[2] = { Gl::RGBA32UI, Gl::R32F }, format[2] = { Gl::RGBA_INTEGER, Gl::RED }, type[2] = { Gl::UNSIGNED_INT, Gl::FLOAT };
+		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 7);
+		for (int which = 0; which < 2; ++which)
+		{
+			Gl::BindTexture(Gl::TEXTURE_2D, made[which]);
+			Gl::TexImage2D(Gl::TEXTURE_2D, 0, (Gl::Int)internal[which], columns, rows, 0, format[which], type[which], nullptr);
+			Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, (Gl::Int)Gl::NEAREST);
+			Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, (Gl::Int)Gl::NEAREST);
+			Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0 + which, Gl::TEXTURE_2D, made[which], 0);
+		}
+		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
+		if (Gl::CheckFramebufferStatus(Gl::FRAMEBUFFER) != Gl::FRAMEBUFFER_COMPLETE)
+		{
+			walkBroken = true;
+			Gl::BindFramebuffer(Gl::FRAMEBUFFER, (Gl::UInt)bound);
+			Log(LOG_WARNING) << "OpenXcom3D GPU: this card can't keep the walk pass's findings: each pixel's shading walks its own ray";
+			return false;
+		}
+	}
+	Gl::BindFramebuffer(Gl::FRAMEBUFFER, target.framebuffer);
+	const Gl::Enum two[2] = { Gl::COLOR_ATTACHMENT0, Gl::COLOR_ATTACHMENT0 + 1 };
+	Gl::DrawBuffers(2, two);
+	Program *const shading = program;
+	program = &walker;
+	Gl::UseProgram(walker.id);
+	setScene(rays);
+	Gl::Uniform2f(location("uRayOffset"), 0.0f, 0.0f);
+	Gl::DrawArrays(Gl::TRIANGLES, 0, 3);
+	program = shading;
+	Gl::UseProgram(shading->id);
+	Gl::BindFramebuffer(Gl::FRAMEBUFFER, (Gl::UInt)bound);
+	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 7);
+	Gl::BindTexture(Gl::TEXTURE_2D, target.hit);
+	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 8);
+	Gl::BindTexture(Gl::TEXTURE_2D, target.glass);
+	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
+	const Gl::Enum error = Gl::GetError();
+	if (error != Gl::NoError)
+	{
+		walkBroken = true;
+		Log(LOG_WARNING) << "OpenXcom3D GPU: the walk pass failed (GL error " << error << "): each pixel's shading walks its own ray";
+		return false;
+	}
+	return true;
+}
+
+/**
+ * The light pass: the shading's own walks at the sun ("Soft sun shadows": four of them) and round each pixel's crease
+ * ("Ambient occlusion"), done by a program built from the shading with nothing else to show (LIGHT_PASS: the compiler
+ * leaves the colours out), on the walk pass's findings; what they came to into a picture of the rays' size on the unit
+ * BufferCount + 9, for the shading to take instead of walking (uLit). In the whole program those walks were half the
+ * first person view's time (2026-12-11, X-Com Files' downtown at 2304x1440: 34 of 66 ms). After walkFirst, whose
+ * findings must be bound. The framebuffer bound before is bound again.
+ * @param rays The frame as the rays' program has it.
+ * @param columns The rays' picture's width, a pixel a ray.
+ * @param rows ... its height.
+ * @return Lit: the shading may take it.
+ */
+bool FirstPersonGpu::State::lightFirst(const Frame &rays, int columns, int rows)
+{
+	Program &lighter = lightPrograms[rays.relief > 0.0f ? 1 : 0];
+	if (lightBroken || !lighter.id)
+	{
+		return false;
+	}
+	Gl::Int bound = 0;
+	Gl::GetIntegerv(0x8CA6, &bound); // (GL_DRAW_FRAMEBUFFER_BINDING: before a new target's is made and bound)
+	LightTarget &target = lightTargets[{ columns, rows }];
+	if (!target.framebuffer)
+	{
+		Gl::GenFramebuffers(1, &target.framebuffer);
+		Gl::BindFramebuffer(Gl::FRAMEBUFFER, target.framebuffer);
+		Gl::GenTextures(1, &target.picture);
+		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 9);
+		Gl::BindTexture(Gl::TEXTURE_2D, target.picture);
+		Gl::TexImage2D(Gl::TEXTURE_2D, 0, (Gl::Int)Gl::RG32F, columns, rows, 0, Gl::RG, Gl::FLOAT, nullptr);
+		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, (Gl::Int)Gl::NEAREST);
+		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, (Gl::Int)Gl::NEAREST);
+		Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0, Gl::TEXTURE_2D, target.picture, 0);
+		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
+		if (Gl::CheckFramebufferStatus(Gl::FRAMEBUFFER) != Gl::FRAMEBUFFER_COMPLETE)
+		{
+			lightBroken = true;
+			Gl::BindFramebuffer(Gl::FRAMEBUFFER, (Gl::UInt)bound);
+			Log(LOG_WARNING) << "OpenXcom3D GPU: this card can't keep the light pass's findings: each pixel's shading walks at the sun itself";
+			return false;
+		}
+	}
+	Gl::BindFramebuffer(Gl::FRAMEBUFFER, target.framebuffer);
+	const Gl::Enum one[1] = { Gl::COLOR_ATTACHMENT0 };
+	Gl::DrawBuffers(1, one);
+	Program *const shading = program;
+	program = &lighter;
+	Gl::UseProgram(lighter.id);
+	setScene(rays);
+	Gl::Uniform2f(location("uRayOffset"), 0.0f, 0.0f);
+	Gl::Uniform1i(location("uWalked"), 1);
+	Gl::DrawArrays(Gl::TRIANGLES, 0, 3);
+	program = shading;
+	Gl::UseProgram(shading->id);
+	Gl::BindFramebuffer(Gl::FRAMEBUFFER, (Gl::UInt)bound);
+	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 9);
+	Gl::BindTexture(Gl::TEXTURE_2D, target.picture);
+	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
+	const Gl::Enum error = Gl::GetError();
+	if (error != Gl::NoError)
+	{
+		lightBroken = true;
+		Log(LOG_WARNING) << "OpenXcom3D GPU: the light pass failed (GL error " << error << "): each pixel's shading walks at the sun itself";
+		return false;
+	}
+	return true;
+}
+
+/**
  * The number the shader knows a solid mask by, sending it up the first time.
  */
 Uint32 FirstPersonGpu::State::solidId(FirstPersonView::SolidRows solid)
@@ -1737,6 +2250,12 @@ Uint32 FirstPersonGpu::State::solidId(FirstPersonView::SolidRows solid)
 	solidRows.resize((size_t)(id + 1) * MaskRows);
 	std::memcpy(&solidRows[(size_t)id * MaskRows], solid, MaskRows * 2);
 	solidsChanged = true;
+	// (its first surfaces, see drawFirstSurfaces)
+	if (maskSurfaces.size() <= id) maskSurfaces.resize(id + 1, { 0, 0 });
+	const Uint32 first = (Uint32)(surfaceCorners.size() / 4);
+	maskFaces(solid, surfaceCorners);
+	maskSurfaces[id] = { first, (Uint32)(surfaceCorners.size() / 4) - first };
+	surfacesChanged = true;
 	return id;
 }
 
@@ -2033,6 +2552,9 @@ void FirstPersonGpu::State::setScene(const Frame &frame)
 	Gl::Uniform1f(location("uClipSoftness"), frame.clipSoftness);
 	Gl::Uniform1i(location("uIsoTurned"), frame.isoTurned);
 	Gl::Uniform1i(location("uOrtho"), frame.ortho);
+	Gl::Uniform1i(location("uPrimeOn"), primeOn ? 1 : 0); // (set again for the first program once the first surfaces are drawn)
+	Gl::Uniform1i(location("uWalked"), walkedOn ? 1 : 0); // (the same, once the walk pass has walked)
+	Gl::Uniform1i(location("uLit"), litOn ? 1 : 0);       // (... and the light pass has lit)
 	Gl::Uniform3f(location("uOrthoCentre"), frame.orthoCentre[0], frame.orthoCentre[1], frame.orthoCentre[2]);
 	Gl::Uniform1f(location("uOrthoSpan"), frame.orthoSpan);
 	Gl::Uniform1f(location("uClipBottom"), frame.clipBottom);
@@ -2351,6 +2873,7 @@ void FirstPersonGpu::State::readPicture(int attachment, int width, int height, i
  */
 bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timing *timing)
 {
+	struct PrimeOff { bool &on, &walked, &lit; ~PrimeOff() { on = walked = lit = false; } } primeOff{ primeOn, walkedOn, litOn }; // (this frame's first surfaces, walk and light: only for its rays)
 	// Setting "Render scale": fewer rays than the view has blocks of pixels, each through the middle of its share of
 	// the picture, and the pictures they make magnified to the view's size on the card (see UpscaleSource): all that
 	// comes after (the units and effects, the bloom, the frame) finds pictures of the view's size, as with a ray a block.
@@ -2501,6 +3024,21 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 			Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount); // (as every binding here leaves it)
 		}
 	}
+	// The first surfaces, for the rays to start at (see drawFirstSurfaces): not for a VR eye or its foveation (their own
+	// image planes), 3DIso's flight from afar (uOrtho 2), nor while 3DIso's cut fades (some pixels see past it then).
+	// OPENXCOM3D_GPU_FIRST_SURFACES=0: every ray walks from the eye, to compare.
+	{
+		groupSurfaceTiles(frame);
+		static const char *const surfacesAsked = getenv("OPENXCOM3D_GPU_FIRST_SURFACES");
+		primeOn = false;
+		if (!(surfacesAsked && std::strcmp(surfacesAsked, "0") == 0) && !foveaNow && rays.eyeFocal <= 0.0f && rays.ortho != 2 && rays.cutFade <= 0.0f)
+		{
+			stages.begin(StageFirstSurfaces);
+			primeOn = drawFirstSurfaces(rays, rayColumnsCast, rayRowsCast);
+			stages.end();
+		}
+		Gl::Uniform1i(location("uPrimeOn"), primeOn ? 1 : 0);
+	}
 	const int blockColumns = (frame.width + frame.pixelSize - 1) / frame.pixelSize, blockRows = (frame.height + frame.pixelSize - 1) / frame.pixelSize;
 	// (With "VR foveation" the rays' own pictures are a set aside, with holes; the frame's are filled from them after.
 	// A foveated frame is never scaled: see `scaled`.)
@@ -2552,6 +3090,19 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 			mirrorGoesBroken = true; // (this frame has no mirrors; the next ones are drawn in one go)
 			Log(LOG_INFO) << "OpenXcom3D GPU: this card won't mark the pixels that want a mirror: \"Reflections\" in one go";
 		}
+		// The walk pass first (see walkFirst): the shading's program then takes each pixel's findings instead of walking.
+		// OPENXCOM3D_GPU_WALK_PASS=0: in one go, to compare.
+		static const char *const walkAsked = getenv("OPENXCOM3D_GPU_WALK_PASS");
+		stages.begin(StageWalkPass);
+		walkedOn = !(walkAsked && std::strcmp(walkAsked, "0") == 0) && !foveated && walkFirst(rays, rayColumnsCast, rayRowsCast, resultsKind == 2);
+		Gl::Uniform1i(location("uWalked"), walkedOn ? 1 : 0);
+		// The light pass after it (see lightFirst), not for 3DIso (it keeps its shadows and creases from frame to frame).
+		// OPENXCOM3D_GPU_LIGHT_PASS=0: the shading walks them itself, to compare.
+		static const char *const lightAsked = getenv("OPENXCOM3D_GPU_LIGHT_PASS");
+		stages.begin(StageLightPass);
+		litOn = walkedOn && resultsKind == 0 && !(lightAsked && std::strcmp(lightAsked, "0") == 0) && lightFirst(rays, rayColumnsCast, rayRowsCast);
+		Gl::Uniform1i(location("uLit"), litOn ? 1 : 0);
+		stages.begin(StageRays); // (the shading, with what the passes found)
 		drawOver(marked || resultsKind ? 5 : 4);
 		if (keeping)
 		{
@@ -3343,10 +3894,10 @@ void FirstPersonGpu::State::keepIsoShading(const Frame &rays, int columns, int r
 	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount); // (as every binding here leaves it)
 }
 
-Gl::UInt FirstPersonGpu::State::compileFragment(const std::string &source, const char *what)
+Gl::UInt FirstPersonGpu::State::compileFragment(const std::string &source, const char *what, const std::string &vertex)
 {
 	struct Made { ~Made() { progressMade(1); } } made; // (built or not: done)
-	const std::string vertexSource = shaderHead() + VertexSource, fragmentSource = shaderHead() + source;
+	const std::string vertexSource = shaderHead() + (vertex.empty() ? std::string(VertexSource) : vertex), fragmentSource = shaderHead() + source;
 	const char *sources[2] = { vertexSource.c_str(), fragmentSource.c_str() };
 	const Gl::Enum kinds[2] = { Gl::VERTEX_SHADER, Gl::FRAGMENT_SHADER };
 	const Gl::UInt built = Gl::CreateProgram();
@@ -4586,6 +5137,7 @@ void FirstPersonGpu::forgetModels()
 		state.modelBits.assign(MaskRows * ModelMasks, 0);
 		state.modelInfo.assign(4, 0);
 		state.solidRows.assign(MaskRows, 0);
+		state.resetSurfaces();
 		state.lastParts.clear();
 		state.lastSolid.clear();
 		state.modelsChanged = state.solidsChanged = true;

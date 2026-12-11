@@ -46,6 +46,54 @@ void main()
 }
 )";
 
+// The first surfaces: every tile's solid voxels (any part's, window glass too: everything a ray's walk can stop at or look
+// at, see traceTile) as the faces they show, each mask's made once (FirstPersonGpu.cpp, maskFaces), drawn for every tile
+// that has that mask; a swinging door's tile as a whole block. The card keeps the nearest per pixel: what the rays need to
+// start just before it (see shadeRay). The view as the rays have it: a point's depth and its place across and up come from
+// the camera's axes (uToDepth, uToAcross, uToUp: the inverse of forward, right, up), then as shadeRay's planeU and planeV.
+const char *const FirstSurfaceVertexSource = R"(
+layout(location = 0) in ivec4 aCorner; // a face's corner in its tile, voxels
+layout(location = 1) in ivec4 aTile;   // the tile: x, y, level
+uniform vec3 uBase;                    // the eye; in 3DIso (uOrthoPrime) the middle of the view
+uniform vec3 uToDepth, uToAcross, uToUp;
+uniform int uOrthoPrime;
+uniform float uSpan;                   // 3DIso: the view's half planes times this are its half width and height
+uniform vec2 uHalf;                    // the image plane's half width and height
+uniform vec2 uViewPixels;              // the view as the rays' program has it (uViewSize)
+uniform float uPixels;                 // pixels a ray (uPixelSize)
+uniform vec2 uTarget;                  // the rays' picture, a pixel a ray
+out float vDepth;
+out float vHeight;
+void main()
+{
+	vec3 voxel = vec3(aTile.xyz * ivec3(16, 16, 24) + aCorner.xyz);
+	vec3 apart = voxel - uBase;
+	apart.z *= ZScale;
+	float depth = dot(uToDepth, apart), across = dot(uToAcross, apart), up = dot(uToUp, apart);
+	// (as clip space wants it: times w, the depth with an eye, 1 in 3DIso)
+	float w = uOrthoPrime != 0 ? 1.0 : depth;
+	if (uOrthoPrime != 0) { across /= uSpan; up /= uSpan; }
+	float column = (across / uHalf.x + w) * uViewPixels.x * 0.5 / uPixels, row = (w - up / uHalf.y) * uViewPixels.y * 0.5 / uPixels;
+	const float near = 0.05, far = 8192.0;
+	float z = uOrthoPrime != 0 ? depth / 16384.0 : depth * (far + near) / (far - near) - 2.0 * far * near / (far - near);
+	gl_Position = vec4(column * 2.0 / uTarget.x - w, row * 2.0 / uTarget.y - w, z, w);
+	vDepth = uOrthoPrime != 0 ? depth + uSpan : depth; // (as the rays' depth: from the eye 3DIso's rays have, uOrthoSpan back)
+	vHeight = voxel.z;
+}
+)";
+
+const char *const FirstSurfaceSource = R"(
+in float vDepth;
+in float vHeight;
+uniform float uCutTop;                 // 3DIso: nothing above this is walked (uClipTop), 0 none
+layout(location = 0) out float outFirst;
+void main()
+{
+	if (uCutTop > 0.0 && vHeight > uCutTop + 0.5) discard;
+	outFirst = vDepth;
+}
+)";
+
 const char *const HeaderSource = R"(
 uniform usamplerBuffer uTileFlags;  // a byte per tile: FirstPersonView::TileFlag bits and the top
 uniform usamplerBuffer uTiles;      // four texels per tile (see FirstPersonGpu.cpp, encodeTiles)
@@ -79,6 +127,24 @@ uniform vec3 uEyePlane;      // an eye's picture (VR): where its view axis meets
 uniform ivec2 uViewSize;     // the view in pixels
 uniform int uPixelSize;      // pixels a ray colours each way
 uniform int uGoggles;        // night vision's colour group + 1 (0: off): the colours are the goggles' own
+// The first surfaces (see FirstSurfaceSource): where in each pixel's ray the nearest thing a ray could meet lies, as the
+// depth the rays give (along the view axis); a pixel's ray starts there. uPrimeOn 0: not this frame, each ray walks from the eye.
+// (FIRST_SURFACES, WALKED: on a card with room for three more textures in a program: see FirstPersonGpu.cpp, extraSamplers)
+#ifdef FIRST_SURFACES
+uniform sampler2D uPrimeDepth;
+uniform int uPrimeOn;
+#endif
+// The walk pass's findings (see putHit, walkedHit): uWalked 1, this frame's pixels' rays were walked by it, each takes its own.
+#ifdef WALKED
+uniform usampler2D uWalkedHit;
+uniform sampler2D uWalkedGlass;
+uniform int uWalked;
+#endif
+// The light pass's findings (see outLight): uLit 1, this frame's were found by it, each pixel takes its own.
+#ifdef LIT
+uniform sampler2D uLight;
+uniform int uLit;
+#endif
 #ifdef LATER_RAYS
 // For a pixel's second and further rays (setting "Supersampling"): the first ray's pictures. Where the first rays
 // show nothing to smooth (see main), the later ones aren't cast.
@@ -131,6 +197,15 @@ uniform vec3 uSunAcross, uSunAlong, uSunMapDir; // ...its ways: across the light
 
 #ifdef SUN_MAP
 layout(location = 0) out float outSun;    // 3DIso's sun map (see SunMapSource): how high toward the sun its light first meets something
+#elif defined(WALK_PASS)
+// The walk pass (see putHit): what each pixel's ray met, for the shading pass after it (uWalked) to take instead of walking.
+layout(location = 0) out uvec4 outHit;
+layout(location = 1) out float outGlassT;
+#elif defined(LIGHT_PASS)
+// The light pass: the shading's own walks toward the sun and round its creases, done by the shading's code with nothing
+// else to show (the compiler leaves the rest out), for the shading after it (uLit) to take: the share of the sun's rays
+// blocked, and how closed the crease is; -1 where it found none to do.
+layout(location = 0) out vec2 outLight;
 #else
 layout(location = 0) out uint outColor;   // the palette colour
 layout(location = 1) out float outDepth;  // along the view axis
@@ -188,6 +263,8 @@ void putResult(uvec4 result)
 #else
 void putResult(uvec4 result) { outResult = result; }
 #endif
+#elif defined(WALK_PASS)
+void putResult(uvec4 result) { }
 #endif
 const float GhostNearDistance = 24.0, GhostFarDistance = 112.0, GhostNearOpacity = 0.5, GhostFarOpacity = 0.3;
 const float Bayer[16] = float[16](0.0 / 16.0, 8.0 / 16.0, 2.0 / 16.0, 10.0 / 16.0, 12.0 / 16.0, 4.0 / 16.0, 14.0 / 16.0, 6.0 / 16.0,
@@ -2422,6 +2499,13 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 			if (sunSays != 0) sunRays = 0;
 			if (sunSays < 0) blocked = 1.0;
 #endif
+#ifdef LIT
+			if (uLit != 0)
+			{
+				float lit = texelFetch(uLight, ivec2(pixelX, pixelY), 0).x; // (this pixel: the block the ray colours)
+				if (lit >= 0.0) { blocked = lit; sunRays = 0; } // (as the light pass found it)
+			}
+#endif
 			for (int turnOf = 0; turnOf < sunRays; ++turnOf)
 			{
 				int sunRay = turnOf < 2 ? turnOf * 2 + 1 : (turnOf - 2) * 2; // (the rim's two, then the inner two)
@@ -2438,6 +2522,9 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 					break;
 				}
 			}
+#ifdef LIGHT_PASS
+			outLight.x = blocked;
+#endif
 #ifdef ISO_KEPT
 			if (isoKept.x != 0u) isoKept.y = (isoKept.y & ~(15u << 13)) | 1u << 13 | uint(blocked * 4.0 + 0.5) << 14;
 #endif
@@ -2509,7 +2596,14 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 			if (isoKept.x != 0u) isoKept.y = (isoKept.y & 0x1FFFFu) | 1u << 17 | share << 18;
 		}
 #else
-		float closed = crease(rayOrigin + rayDirection * hit.t + normal * 0.5, normal);
+		float closed = -1.0;
+#ifdef LIT
+		if (uLit != 0) closed = texelFetch(uLight, ivec2(pixelX, pixelY), 0).y; // (as the light pass found it)
+#endif
+		if (closed < 0.0) closed = crease(rayOrigin + rayDirection * hit.t + normal * 0.5, normal);
+#ifdef LIGHT_PASS
+		outLight.y = closed;
+#endif
 #endif
 		creaseShade = CreaseShades * closed * (1.0 - smoothStep(CreaseFadeFrom, CreaseFadeTo, hit.t));
 		shade += creaseShade;
@@ -3071,6 +3165,42 @@ ivec2 rayPixel;
  * @param offset Where in the block it goes, from the block's middle, in blocks (0, 0: the middle, the CPU's ray).
  * @param first The block's first ray: the one whose findings go to the check against the CPU's.
  */
+#ifdef WALK_PASS
+// The walk pass's findings for a pixel, all the walk leaves for the shading (the hit's fields, the tile, how the ray ended,
+// and its distances from where the walk would have begun without the first surfaces): the tile | the part + 1, the face
+// (or the side it left by) + 1 << 4, ghost << 8, glass << 9, emissive << 10, how it ended << 12, the colour << 16, the
+// glass's face + 1 << 24, 1 << 31 (written) | the voxel + 128, a byte each | the distance's bits; and where it went into glass.
+void putHit(int rayEnd, Hit hit, int hitTile, float endDistance, int endAxis, float shift)
+{
+	int axis = rayEnd == RAY_HIT ? hit.axis : endAxis;
+	outHit = uvec4(uint(hitTile),
+		uint(hit.part + 1) & 7u | uint(axis + 1) << 4 | uint(hit.ghost) << 8 | uint(hit.glass) << 9 | uint(hit.emissive) << 10 | uint(rayEnd) << 12
+			| (hit.color & 255u) << 16 | uint(hit.glassAxis + 1) << 24 | 1u << 31,
+		uint(hit.voxel.x + 128) & 255u | (uint(hit.voxel.y + 128) & 255u) << 8 | (uint(hit.voxel.z + 128) & 255u) << 16,
+		floatBitsToUint((rayEnd == RAY_HIT ? hit.t : endDistance) + shift));
+	outGlassT = hit.glassT + shift;
+}
+#elif defined(WALKED)
+// The shading pass: what the walk pass found for this pixel (see putHit), as the walk itself would have left it.
+int walkedHit(uvec4 walked, inout Hit hit, out int hitTile, out float endDistance, out int endAxis)
+{
+	hitTile = int(walked.x);
+	int rayEnd = int((walked.y >> 12) & 15u), axis = int((walked.y >> 4) & 15u) - 1;
+	float distance = uintBitsToFloat(walked.w);
+	hit.part = int(walked.y & 7u) - 1;
+	hit.ghost = ((walked.y >> 8) & 1u) != 0u;
+	hit.glass = ((walked.y >> 9) & 1u) != 0u;
+	hit.emissive = ((walked.y >> 10) & 1u) != 0u;
+	hit.color = (walked.y >> 16) & 255u;
+	hit.glassAxis = int((walked.y >> 24) & 3u) - 1;
+	hit.voxel = ivec3(int(walked.z & 255u), int((walked.z >> 8) & 255u), int((walked.z >> 16) & 255u)) - 128;
+	hit.glassT = texelFetch(uWalkedGlass, rayPixel, 0).r;
+	if (rayEnd == RAY_HIT) { hit.t = distance; hit.axis = axis; endDistance = 0.0; endAxis = -1; }
+	else { endDistance = distance; endAxis = axis; }
+	return rayEnd;
+}
+#endif
+
 void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, out uint rayGlow, out vec3 rayFullColor)
 {
 	fullColorSet = false;
@@ -3147,6 +3277,10 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 		}
 		if (leave <= enter + 0.02)
 		{
+#ifdef WALK_PASS
+			rayColor = 0u; rayDepth = 0.0; rayGlow = 0u; rayFullColor = vec3(0.0);
+			return; // (no walk: the shading pass sees the same and colours it)
+#endif
 #ifdef ISO_RESULTS
 			if (isoArtHere)
 			{
@@ -3193,6 +3327,10 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 #ifdef ISO_RESULTS
 	if (isoArtHere && uIsoSwings == 0)
 	{
+#ifdef WALK_PASS
+		rayColor = 0u; rayDepth = 0.0; rayGlow = 0u; rayFullColor = vec3(0.0);
+		return;
+#endif
 		// (no door swinging: the art needs no walk through the voxels)
 		isoArtOut(artFound, art, art.point - rayDirection * 2.0, art.distance + artSkipped, art.lightDistance + artSkipped, directionLength, leftColumn, topRow, first,
 			rayColor, rayDepth, rayGlow, rayFullColor);
@@ -3202,7 +3340,45 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 #ifdef ISO_RESULTS
 	isoGlassStops = isoArtHere;
 #endif
-	int rayEnd = castRay(rayOrigin, rayDirection, uMaxDistance, ghostThreshold, solidGhostThreshold, hit, hitTile, endDistance, endAxis);
+	// The walk from the first surface on (see FirstSurfaceSource): the nearest one this pixel and the eight round it show
+	// (a surface a pixel's middle just misses may still be in the way of this ray, a little off the middle with several
+	// rays a pixel), a little before it. Nothing in the way before there, so the ray meets what it would have met.
+	float reach = uMaxDistance, primeShift = 0.0;
+#ifdef WALKED
+	uvec4 walked = uWalked != 0 && first ? texelFetch(uWalkedHit, rayPixel, 0) : uvec4(0u);
+	bool takeWalked = (walked.y >> 31) != 0u;
+#else
+	const bool takeWalked = false;
+#endif
+#ifdef FIRST_SURFACES
+	if (uPrimeOn != 0 && first && !takeWalked)
+	{
+		ivec2 last = textureSize(uPrimeDepth, 0) - 1;
+		float nearest = Infinity;
+		for (int across = -1; across <= 1; ++across)
+			for (int down = -1; down <= 1; ++down)
+				nearest = min(nearest, texelFetch(uPrimeDepth, clamp(rayPixel + ivec2(across, down), ivec2(0), last), 0).r);
+		float primeStart = nearest * directionLength - skipped - FirstSurfaceMargin;
+		if (nearest < 1e29 && primeStart > 0.0)
+		{
+			rayOrigin += rayDirection * primeStart;
+			skipped += primeStart;
+			reach -= primeStart;
+			primeShift = primeStart;
+		}
+	}
+#endif
+#ifdef WALK_PASS
+	int rayEnd = castRay(rayOrigin, rayDirection, reach, ghostThreshold, solidGhostThreshold, hit, hitTile, endDistance, endAxis);
+	putHit(rayEnd, hit, hitTile, endDistance, endAxis, primeShift);
+	rayColor = 0u; rayDepth = 0.0; rayGlow = 0u; rayFullColor = vec3(0.0);
+	return;
+#elif defined(WALKED)
+	int rayEnd = takeWalked ? walkedHit(walked, hit, hitTile, endDistance, endAxis)
+		: castRay(rayOrigin, rayDirection, reach, ghostThreshold, solidGhostThreshold, hit, hitTile, endDistance, endAxis);
+#else
+	int rayEnd = castRay(rayOrigin, rayDirection, reach, ghostThreshold, solidGhostThreshold, hit, hitTile, endDistance, endAxis);
+#endif
 #ifdef ISO_RESULTS
 	isoGlassStops = false;
 #endif
@@ -3212,7 +3388,7 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 		uint(rayEnd == RAY_HIT ? (hit.part & 7) : 0) | uint((rayEnd == RAY_HIT ? hit.axis : endAxis) + 1) << 4 | uint(hit.ghost) << 8 | uint(hit.glass) << 9 | uint(hit.emissive) << 10 | uint(rayEnd) << 12
 			| hit.color << 16,
 		uint(hit.voxel.x) | uint(hit.voxel.y) << 8 | uint(hit.voxel.z) << 16,
-		floatBitsToUint(rayEnd == RAY_HIT ? hit.t : endDistance)));
+		floatBitsToUint((rayEnd == RAY_HIT ? hit.t : endDistance) + primeShift))); // (from where the walk would have begun)
 #endif
 
 #ifdef ISO_RESULTS
@@ -3423,8 +3599,21 @@ void main()
 #ifdef ISO_KEPT
 	isoKept = uvec2(0u);
 #endif
+#ifdef WALK_PASS
+	outHit = uvec4(0u); // (nothing walked: the shading pass walks or colours it itself)
+	outGlassT = 0.0;
+	uint walkColor, walkGlow;
+	float walkDepth;
+	shadeRay(rayOffset, true, walkColor, walkDepth, walkGlow, rayFullColor);
+#elif defined(LIGHT_PASS)
+	outLight = vec2(-1.0); // (none found: the shading finds its own)
+	uint lightColor, lightGlow;
+	float lightDepth;
+	shadeRay(rayOffset, true, lightColor, lightDepth, lightGlow, rayFullColor);
+#else
 	shadeRay(rayOffset, true, outColor, outDepth, outGlow, rayFullColor);
 	outTrue = vec4(rayFullColor / 255.0, float(outGlow) / 255.0);
+#endif
 #ifdef ISO_KEPT
 	outIsoKept = isoKept;
 #endif

@@ -72,6 +72,7 @@ const Enum SYNC_GPU_COMMANDS_COMPLETE = 0x9117, ALREADY_SIGNALED = 0x911A, TIMEO
 const UInt SYNC_FLUSH_COMMANDS_BIT = 0x0001;
 const Enum MAJOR_VERSION = 0x821B, MINOR_VERSION = 0x821C, NUM_EXTENSIONS = 0x821D;
 const Enum DEPTH_ATTACHMENT = 0x8D00, DEPTH_COMPONENT = 0x1902, DEPTH_COMPONENT32F = 0x8CAC, COLOR = 0x1800, DEPTH = 0x1801, LESS = 0x0201;
+const Enum SHORT = 0x1402, DEPTH_CLAMP = 0x864F, CULL_FACE = 0x0B44, RG32F = 0x8230, RG = 0x8227;
 
 // The functions used: one line each, as OpenGL declares them. GL_FUNCTIONS(X) lists them for the
 // declarations below and for the loader (GpuContext::loadFunctions).
@@ -166,7 +167,11 @@ const Enum DEPTH_ATTACHMENT = 0x8D00, DEPTH_COMPONENT = 0x1902, DEPTH_COMPONENT3
 	X(Boolean, UnmapBuffer, (Enum target)) \
 	X(void, BufferStorage, (Enum target, SizeiPtr size, const void *data, UInt flags)) \
 	X(Enum, ClientWaitSync, (void *sync, UInt flags, std::uint64_t timeout)) \
-	X(const unsigned char *, GetStringi, (Enum name, UInt index))
+	X(const unsigned char *, GetStringi, (Enum name, UInt index)) \
+	X(void, VertexAttribIPointer, (UInt index, Int size, Enum type, Sizei stride, const void *pointer)) \
+	X(void, EnableVertexAttribArray, (UInt index)) \
+	X(void, VertexAttribDivisor, (UInt index, UInt divisor)) \
+	X(void, DrawArraysInstanced, (Enum mode, Int first, Sizei count, Sizei instances))
 
 // Each function as a pointer, filled in by GpuContext::loadFunctions: Gl::Finish(), Gl::BindBuffer(...).
 #define GL_DECLARE(result, name, arguments) extern result (GL_CALL *name) arguments;
