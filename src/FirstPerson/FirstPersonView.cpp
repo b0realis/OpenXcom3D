@@ -1163,8 +1163,8 @@ void FirstPersonView::finishFlightDissolve()
 }
 
 /**
- * 3DIso: the ray a shot's exact aim takes through the cursor's pixel (setting "Aim at exact point"; a player, GitHub issue
- * #306: "Aim at exact point applying to 3diso as well"): the picture's own ray through it, from where it comes into the map,
+ * 3DIso: the ray a shot's exact aim takes through the cursor's pixel (setting "3DIso aim"; a player, GitHub issue #306:
+ * "Aim at exact point applying to 3diso as well"; #308): the picture's own ray through it, from where it comes into the map,
  * under the levels the picture cuts away (see _isoTop): the game's line of fire is followed from there, as in 3D from the eye.
  * @param origin Set to where the ray comes into the map, in voxels.
  * @param direction Set to its way, a unit vector in the voxel grid.

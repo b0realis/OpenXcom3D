@@ -129,10 +129,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..71ddf9f83
+index 000000000..174223ef6
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,886 @@
+@@ -0,0 +1,890 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -569,9 +569,13 @@ index 000000000..71ddf9f83
 +  STR_FPS_ISO_FLASHLIGHT_SOLDIER: "Soldier"
 +  STR_FPS_ISO_FLASHLIGHT_CURSOR: "Cursor"
 +  STR_FPS_ISO_LASER: "3DIso laser sight"
-+  STR_FPS_ISO_LASER_DESC: "While the map aims a shot: a red line to where it goes, as in 3D (with Aim at exact point, the point under the cursor)."
++  STR_FPS_ISO_LASER_DESC: "While the map aims a shot: a red line to where it goes, as in 3D (with 3DIso aim Exact or Alt held, the point under the cursor)."
 +  STR_FPS_ISO_ARCS: "3DIso arc preview"
 +  STR_FPS_ISO_ARCS_DESC: "While the map aims a throw or an arcing shot: its curve and where it lands, as in 3D."
++  STR_FPS_ISO_AIM: "3DIso aim"
++  STR_FPS_ISO_AIM_DESC: "Classic: as the game aims, at a unit's middle. Exact: at the point under the cursor. With Classic, hold Alt as you fire for exact aim."
++  STR_FPS_ISO_AIM_CLASSIC: "Classic"
++  STR_FPS_ISO_AIM_EXACT: "Exact"
 +  STR_FPS_ISO_SMOOTH: "3DIso smooth transitions"
 +  STR_FPS_ISO_SMOOTH_DESC: "YES: a level's floors glide in and dissolve, and the art cross-fades when switched or turned. NO: all at once, as the map does."
 +  STR_FPS_ISO_SHOT_CAMERA_DESC: "3DIso zooms in on a shot, all of it in sight if it fits, else followed to where it hits; a moment on the blast, then glides back."
@@ -656,7 +660,7 @@ index 000000000..71ddf9f83
 +  STR_FPS_WATER_WARBLE: "Water warble"
 +  STR_FPS_WATER_WARBLE_DESC: "Under the sea, slow patches of stirred water bend the picture gently as they drift by: now round a soldier, now elsewhere."
 +  STR_FPS_OBLITERATION_CLASSIC: "Universal obliteration"
-+  STR_FPS_OBLITERATION_CLASSIC_DESC: "Every game and mod: explosives, lasers, plasma and heavy rounds, not rifles, leave no corpse of a unit hit far past its health."
++  STR_FPS_OBLITERATION_CLASSIC_DESC: "Every game and mod: explosives, lasers, plasma (50+ damage) and heavy rounds leave no corpse of a unit hit far past its health."
 +  STR_FPS_OBLITERATION_ALL_MODS: "Obliteration in every mod"
 +  STR_FPS_OBLITERATION_ALL_MODS_DESC: "Obliteration in UFO and TFTD in every game, mods with overkill of their own too: explosives, lasers, plasma and bullets get it."
 +  STR_FPS_SMOOTH_FIRE: "Smooth fire"
@@ -1021,10 +1025,10 @@ index 000000000..71ddf9f83
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..4c89f9115
+index 000000000..ce7290d11
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,898 @@
+@@ -0,0 +1,902 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1461,9 +1465,13 @@ index 000000000..4c89f9115
 +  STR_FPS_ISO_FLASHLIGHT_SOLDIER: "Soldier"
 +  STR_FPS_ISO_FLASHLIGHT_CURSOR: "Cursor"
 +  STR_FPS_ISO_LASER: "3DIso laser sight"
-+  STR_FPS_ISO_LASER_DESC: "While the map aims a shot: a red line to where it goes, as in 3D (with Aim at exact point, the point under the cursor)."
++  STR_FPS_ISO_LASER_DESC: "While the map aims a shot: a red line to where it goes, as in 3D (with 3DIso aim Exact or Alt held, the point under the cursor)."
 +  STR_FPS_ISO_ARCS: "3DIso arc preview"
 +  STR_FPS_ISO_ARCS_DESC: "While the map aims a throw or an arcing shot: its curve and where it lands, as in 3D."
++  STR_FPS_ISO_AIM: "3DIso aim"
++  STR_FPS_ISO_AIM_DESC: "Classic: as the game aims, at a unit's middle. Exact: at the point under the cursor. With Classic, hold Alt as you fire for exact aim."
++  STR_FPS_ISO_AIM_CLASSIC: "Classic"
++  STR_FPS_ISO_AIM_EXACT: "Exact"
 +  STR_FPS_ISO_SMOOTH: "3DIso smooth transitions"
 +  STR_FPS_ISO_SMOOTH_DESC: "YES: a level's floors glide in and dissolve, and the art cross-fades when switched or turned. NO: all at once, as the map does."
 +  STR_FPS_ISO_SHOT_CAMERA_DESC: "3DIso zooms in on a shot, all of it in sight if it fits, else followed to where it hits; a moment on the blast, then glides back."
@@ -1548,7 +1556,7 @@ index 000000000..4c89f9115
 +  STR_FPS_WATER_WARBLE: "Water warble"
 +  STR_FPS_WATER_WARBLE_DESC: "Under the sea, slow patches of stirred water bend the picture gently as they drift by: now round a soldier, now elsewhere."
 +  STR_FPS_OBLITERATION_CLASSIC: "Universal obliteration"
-+  STR_FPS_OBLITERATION_CLASSIC_DESC: "Every game and mod: explosives, lasers, plasma and heavy rounds, not rifles, leave no corpse of a unit hit far past its health."
++  STR_FPS_OBLITERATION_CLASSIC_DESC: "Every game and mod: explosives, lasers, plasma (50+ damage) and heavy rounds leave no corpse of a unit hit far past its health."
 +  STR_FPS_OBLITERATION_ALL_MODS: "Obliteration in every mod"
 +  STR_FPS_OBLITERATION_ALL_MODS_DESC: "Obliteration in UFO and TFTD in every game, mods with overkill of their own too: explosives, lasers, plasma and bullets get it."
 +  STR_FPS_SMOOTH_FIRE: "Smooth fire"
@@ -20054,7 +20062,7 @@ index 0c2f2a1e3..d48165cfc 100644
  			else
  			{
 diff --git a/src/Battlescape/BattlescapeGame.cpp b/src/Battlescape/BattlescapeGame.cpp
-index b7e1111f3..09612ea3f 100644
+index b7e1111f3..5fff9d0d3 100644
 --- a/src/Battlescape/BattlescapeGame.cpp
 +++ b/src/Battlescape/BattlescapeGame.cpp
 @@ -59,6 +59,7 @@
@@ -20163,7 +20171,7 @@ index b7e1111f3..09612ea3f 100644
  			_currentAction.cameraPosition = getMap()->getCamera()->getMapOffset();
 -			_states.push_back(new ProjectileFlyBState(this, _currentAction));
 -			statePushFront(new UnitTurnBState(this, _currentAction)); // first of all turn towards the target
-+			FirstPerson::isoExactAim(_parentState, _currentAction); // (OpenXcom3D: "Aim at exact point" on 3DIso's picture, GitHub issue #306)
++			FirstPerson::isoExactAim(_parentState, _currentAction); // (OpenXcom3D: "3DIso aim" Exact or Alt held, on 3DIso's picture, GitHub issues #306, #308)
 +			FirstPerson::mapAkimbo(_parentState, _currentAction); // (OpenXcom3D: the other hand's gun along, marked on the map)
 +			if (FirstPerson::shotKeepsFacing(_parentState, _currentAction)) // (OpenXcom3D: VR mode turns the soldier by the stick alone)
 +			{
@@ -22915,7 +22923,7 @@ index a263ca287..6a06e0148 100644
  	void skipTrajectory();
  	/// Gets the Position of origin for the projectile.
 diff --git a/src/Battlescape/ProjectileFlyBState.cpp b/src/Battlescape/ProjectileFlyBState.cpp
-index 529b7f282..b10ba208c 100644
+index 529b7f282..59c313f93 100644
 --- a/src/Battlescape/ProjectileFlyBState.cpp
 +++ b/src/Battlescape/ProjectileFlyBState.cpp
 @@ -18,6 +18,7 @@
@@ -23001,7 +23009,7 @@ index 529b7f282..b10ba208c 100644
  				if (!foundLoF && Options::oxceEnableOffCentreShooting)
  				{
  					// If we can't target from the standard shooting position, try a bit left and right from the centre.
-@@ -391,6 +425,29 @@ void ProjectileFlyBState::init()
+@@ -391,10 +425,34 @@ void ProjectileFlyBState::init()
  		}
  	}
  
@@ -23031,7 +23039,13 @@ index 529b7f282..b10ba208c 100644
  	if (createNewProjectile())
  	{
  		auto* conf = weapon->getActionConf(_action.type);
-@@ -417,13 +474,30 @@ void ProjectileFlyBState::init()
+-		if (_parent->getMap()->isAltPressed() || (conf && !conf->followProjectiles))
++		// (OpenXcom3D: not Alt held for 3DIso's exact aim, "3DIso aim" Classic; GitHub issue #308)
++		if ((_parent->getMap()->isAltPressed() && !FirstPerson::isoAltAims(_parent->getSave()->getBattleState(), _action)) || (conf && !conf->followProjectiles))
+ 		{
+ 			// temporarily turn off camera following projectiles to prevent annoying flashing effects (e.g. on minigun-like weapons)
+ 			_parent->getMap()->setFollowProjectile(false);
+@@ -417,13 +475,30 @@ void ProjectileFlyBState::init()
   */
  bool ProjectileFlyBState::createNewProjectile()
  {
@@ -23063,7 +23077,7 @@ index 529b7f282..b10ba208c 100644
  		Position targetPosition = _targetVoxel.toTile();
  
  		// The waypoint targeting is possibly out of range of the gun, so move the voxel to the max range of the gun if it is
-@@ -444,7 +518,16 @@ bool ProjectileFlyBState::createNewProjectile()
+@@ -444,7 +519,16 @@ bool ProjectileFlyBState::createNewProjectile()
  			_unit->turn(_unit->getTurretType() != -1);
  		}
  
@@ -23081,7 +23095,7 @@ index 529b7f282..b10ba208c 100644
  	}
  
  	// create a new projectile
-@@ -465,6 +548,10 @@ bool ProjectileFlyBState::createNewProjectile()
+@@ -465,6 +549,10 @@ bool ProjectileFlyBState::createNewProjectile()
  	{
  		accuracyDivider = 200.0;
  	}
@@ -23092,7 +23106,7 @@ index 529b7f282..b10ba208c 100644
  
  	BattleActionAttack attack = BattleActionAttack::GetAferShoot(_action, _ammo);
  	if (_action.type == BA_THROW)
-@@ -588,9 +675,695 @@ bool ProjectileFlyBState::createNewProjectile()
+@@ -588,9 +676,695 @@ bool ProjectileFlyBState::createNewProjectile()
  		_parent->getSave()->appendToHitLog(HITLOG_NEW_SHOT, _action.actor->getFaction());
  	}
  
@@ -23788,7 +23802,7 @@ index 529b7f282..b10ba208c 100644
  /**
   * Deinitialize the state.
   */
-@@ -607,18 +1380,33 @@ void ProjectileFlyBState::deinit()
+@@ -607,18 +1381,33 @@ void ProjectileFlyBState::deinit()
  void ProjectileFlyBState::think()
  {
  	/// checks if a weapon has any more shots to fire.
@@ -23826,7 +23840,7 @@ index 529b7f282..b10ba208c 100644
  			&& (hasFloor || unitCanFly))
  		{
  			createNewProjectile();
-@@ -630,6 +1418,10 @@ void ProjectileFlyBState::think()
+@@ -630,6 +1419,10 @@ void ProjectileFlyBState::think()
  		}
  		else
  		{
@@ -23837,7 +23851,7 @@ index 529b7f282..b10ba208c 100644
  			if (_action.cameraPosition.z != -1 && _action.waypoints.size() <= 1)
  			{
  				_parent->getMap()->getCamera()->setMapOffset(_action.cameraPosition);
-@@ -651,16 +1443,39 @@ void ProjectileFlyBState::think()
+@@ -651,16 +1444,39 @@ void ProjectileFlyBState::think()
  			_parent->popState();
  		}
  	}
@@ -23878,7 +23892,7 @@ index 529b7f282..b10ba208c 100644
  			// impact !
  			if (_action.type == BA_THROW)
  			{
-@@ -742,6 +1557,7 @@ void ProjectileFlyBState::think()
+@@ -742,6 +1558,7 @@ void ProjectileFlyBState::think()
  						noMoreShotsToShoot(),
  						shotgun ? 0 : _range + _parent->getMap()->getProjectile()->getDistance()
  					));
@@ -23886,7 +23900,7 @@ index 529b7f282..b10ba208c 100644
  
  					if (_projectileImpact == V_UNIT)
  					{
-@@ -754,83 +1570,72 @@ void ProjectileFlyBState::think()
+@@ -754,83 +1571,72 @@ void ProjectileFlyBState::think()
  					// special shotgun behaviour: trace extra projectile paths, and add bullet hits at their termination points.
  					if (shotgun)
  					{
@@ -24022,7 +24036,7 @@ index 529b7f282..b10ba208c 100644
  					}
  
  					// nerf unit's XP values (gained via extra shotgun bullets)
-@@ -842,6 +1647,9 @@ void ProjectileFlyBState::think()
+@@ -842,6 +1648,9 @@ void ProjectileFlyBState::think()
  				}
  			}
  
@@ -24032,7 +24046,7 @@ index 529b7f282..b10ba208c 100644
  			delete _parent->getMap()->getProjectile();
  			_parent->getMap()->setProjectile(0);
  		}
-@@ -857,6 +1665,9 @@ void ProjectileFlyBState::cancel()
+@@ -857,6 +1666,9 @@ void ProjectileFlyBState::cancel()
  	if (_parent->getMap()->getProjectile())
  	{
  		_parent->getMap()->getProjectile()->skipTrajectory();
@@ -24121,7 +24135,7 @@ index 067c7b3ba..61a8b856f 100644
  public:
  	/// Creates a new ProjectileFly class
 diff --git a/src/Battlescape/TileEngine.cpp b/src/Battlescape/TileEngine.cpp
-index 6e6846977..dd45518b8 100644
+index 6e6846977..83933e1e8 100644
 --- a/src/Battlescape/TileEngine.cpp
 +++ b/src/Battlescape/TileEngine.cpp
 @@ -43,6 +43,7 @@
@@ -24213,7 +24227,7 @@ index 6e6846977..dd45518b8 100644
  		return false;
  	}
 +	RuleDamageType overkillType; // (OpenXcom3D: setting "Obliteration in UFO and TFTD", the original games' explosions, lasers and plasma with overkill)
-+	type = FirstPerson::overkillDamageType(_save->getMod(), type, overkillType, attack.damage_item ? attack.damage_item->getRules()->getPower() : 0); // (a heavy round's bullet: see BulletBurstsFromPower)
++	type = FirstPerson::overkillDamageType(_save->getMod(), type, overkillType, attack.damage_item ? attack.damage_item->getRules()->getPower() : 0, damage); // (a heavy round's bullet: see BulletBurstsFromPower; none under 50 damage)
  
  	const int healthOrig = target->getHealth();
  	const int stunLevelOrig = target->getStunlevel();
@@ -24227,11 +24241,11 @@ index 6e6846977..dd45518b8 100644
  	const int healthDamage = healthOrig - target->getHealth();
  	const int stunDamage = target->getStunlevel() - stunLevelOrig;
 +	FirstPerson::unitDamaged(_save->getBattleState(), target, healthDamage, armorOrig - FirstPerson::armorPoints(target), stunDamage, shieldOrig - FirstPerson::shieldPoints(_save->getBattleState(), target), FirstPerson::lastHealthDamage(), type); // (OpenXcom3D: setting "Damage numbers", and the hit's blood)
-+	FirstPerson::armourChipped(_save->getBattleState(), target, healthDamage + armorOrig - FirstPerson::armorPoints(target), relative, type); // (OpenXcom3D: a chip of the body flies from where it was struck for every 10 points the hit took off it)
-+	if (target->getHealth() <= 0 && target->getOverKillDamage() > 0)
++	if (target->getHealth() <= 0)
 +	{
-+		FirstPerson::unitObliterated(_save->getBattleState(), target, relative, type); // (OpenXcom3D: setting "Obliteration", no corpse: the body bursts in 3D)
++		FirstPerson::unitKilledByHit(_save, target, relative, type, damage, healthOrig, attack); // (OpenXcom3D: setting "Obliteration", past the overkill: the body bursts in 3D, softly under 50 damage)
 +	}
++	FirstPerson::armourChipped(_save->getBattleState(), target, healthDamage + armorOrig - FirstPerson::armorPoints(target), relative, type); // (OpenXcom3D: a chip of the body flies from where it was struck for every 10 points the hit took off it)
  
  	// hit log
  	if (attack.attacker)
@@ -26037,7 +26051,7 @@ index 480f22791..529bee64e 100644
  	{
  		// create mod folder if it doesn't already exist
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
-index a08796ced..227056231 100644
+index a08796ced..475942644 100644
 --- a/src/Engine/Options.inc.h
 +++ b/src/Engine/Options.inc.h
 @@ -118,6 +118,7 @@ OPT int oxceCrashedOrLanded;
@@ -26055,7 +26069,7 @@ index a08796ced..227056231 100644
 +
 +// OpenXcom3D first-person mode (only shown when the OpenXcom3D mod is active)
 +OPT bool fpsOpenGLOutputSet, fpsIsoLaser, fpsIsoArcs, fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFallWhenFlightStops, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble, fpsBurstSoundFreeze, fpsObliterationLens, fpsObstacleFlash, fpsWaterWarble;
-+OPT int fpsIsoFlashlight, fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight;
++OPT int fpsIsoFlashlight, fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight, fpsIsoAim;
 +OPT std::string fpsCustomPreset, fpsCustomGraphics;
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
 +OPT SDLKey keyFpsNextFireMode, keyFpsModeSnap, keyFpsModeAimed, keyFpsModeAuto, keyFpsSwitchHand, keyFpsUp, keyFpsDown, keyFpsOpenDoor, keyFpsFlare, keyFpsFlight, keyFpsTurret, keyFpsJump, keyFpsEmergencyClimb, keyFpsNightVision, keyFpsAkimbo, keyFpsTurnLeft, keyFpsTurnRight, keyFpsHideHud, keyFpsLeanHold, keyFpsLeanLeftOwn, keyFpsLeanRightOwn, keyFpsZoom, keyFpsRange, keyFpsFlashlight, keyFpsNextMode, keyFpsSprint, keyFpsEnPassant, keyFpsShowFacing, keyFpsAkimboStyle, keyFpsGrabItem, keyFpsIsoToggle, keyFpsIsoArt, keyFpsIsoEffects, keyFpsIsoZoomIn, keyFpsIsoZoomOut, keyFpsIsoTurnLeft, keyFpsIsoTurnRight, keyFpsIsoTiltFlatter, keyFpsIsoTiltSteeper, keyFpsIsoReset, keyFpsIsoFree;
@@ -27470,10 +27484,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..eaa8adbdb
+index 000000000..46c7b1bdd
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3064 @@
+@@ -0,0 +1,3132 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -28249,12 +28263,14 @@ index 000000000..eaa8adbdb
 + * (TFTD's Gauss is the laser's, Sonic the plasma's) and a heavy armour-piercing bullet's don't ignore overkill, as XPiratez and The X-Com Files give theirs (their overkill is on 137 of XPiratez's 200 explosives, 52 of its
 + * 69 plasma weapons, 19 of its 83 lasers; The X-Com Files': 54 of 94, 33 of 38, 40 of 50; seldom a bullet, a blade or
 + * a stun): a unit they take below minus ClassicOverKill of its health (see overKillShare) dies leaving no corpse, as
-+ * the map burns it, and with "Obliteration" bursts in 3D. Only with OpenXcom3D's mod on.
++ * the map burns it, and with "Obliteration" bursts in 3D. Only with OpenXcom3D's mod on. An explosion's, a laser's or
++ * plasma's hit with less damage than ObliterationDamageLeast gets none (see overkillHeldBack): the unit keeps its corpse.
 + * @param mod The game's rules.
 + * @param type The hit's damage type.
 + * @param scratch Room for an altered copy.
 + * @param roundPower The power of the round that hit (its ammunition's, or the weapon's own; 0 none): an armour-piercing bullet's
 + *   has overkill from BulletBurstsFromPower.
++ * @param damage The hit's damage, as the game rolled it (before the unit's resistance and armour).
 + * @return The type to go by: the hit's own, or the copy with overkill.
 + */
 +/// The least power of the round (its ammunition's, or the weapon's own) whose armour-piercing bullet "Universal obliteration"
@@ -28262,8 +28278,29 @@ index 000000000..eaa8adbdb
 +/// a mod's rail gun's; not a rifle's (30), a pistol's (26), TFTD's dart guns' (26) or jet harpoon's (32), nor the
 +/// auto-cannon's (42). The owner: "normal rifles/pistols should not cause obliterations!"
 +const int BulletBurstsFromPower = 50;
++/// The least damage of a hit (as the game rolled it, before the unit's resistance and armour) that bursts a unit past its
++/// overkill (a tester, GitHub issue #307: "Plasma, laser, explosive, don't gib under 50 ... better suits a lot of mods with
++/// lower power plasma or lasers"). Under it the explosions, lasers and plasma "Universal obliteration" gives overkill leave
++/// the unit its corpse (see overkillHeldBack), and a hit past the overkill threshold, the setting's or a mod's own, shows
++/// softly in 3D (see unitKilledByHit).
++const int ObliterationDamageLeast = 50;
 +
-+const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch, int roundPower)
++/**
++ * Setting "Universal obliteration": does it hold back the overkill it gives a hit's damage type (see overkillDamageType)? An
++ * explosion's, a laser's or plasma's (with none of the mod's own) under ObliterationDamageLeast of damage. Only with
++ * OpenXcom3D's mod on.
++ * @param mod The game's rules.
++ * @param type The hit's damage type, the mod's own.
++ * @param damage The hit's damage, as the game rolled it.
++ * @return True if the hit goes without overkill.
++ */
++static bool overkillHeldBack(const Mod *mod, const RuleDamageType *type, int damage)
++{
++	return Options::fpsObliterationClassic && mod && type && mod->getFirstPerson().isEnabled() && type->IgnoreOverKill && damage < ObliterationDamageLeast
++		&& (type->ResistType == DT_HE || type->ResistType == DT_LASER || type->ResistType == DT_PLASMA);
++}
++
++const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch, int roundPower, int damage)
 +{
 +	if (!Options::fpsObliterationClassic || !type || !mod || !mod->getFirstPerson().isEnabled())
 +	{
@@ -28282,6 +28319,7 @@ index 000000000..eaa8adbdb
 +	// rifle's or a pistol's burst a unit now and then, the owner: "normal rifles/pistols should not cause obliterations!")
 +	const bool bullet = type->ResistType == DT_AP && roundPower >= BulletBurstsFromPower;
 +	if (type->ResistType != DT_HE && type->ResistType != DT_LASER && type->ResistType != DT_PLASMA && !bullet) return type;
++	if (overkillHeldBack(mod, type, damage)) return type; // (a weak plasma pistol's shot, a blast's edge: GitHub issue #307)
 +	scratch = *type;
 +	scratch.IgnoreOverKill = false;
 +	return &scratch;
@@ -29241,6 +29279,12 @@ index 000000000..eaa8adbdb
 +	// line to where it goes; a throw or an arcing shot, its curve and landing (see FirstPersonMode::updateIsoTrajectory). On.
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoLaser", &fpsIsoLaser, true, "STR_FPS_ISO_LASER", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoArcs", &fpsIsoArcs, true, "STR_FPS_ISO_ARCS", category));
++	// 3DIso's aim (a player, GitHub issue #308: "having it on all the time is, functionally, more painful than I anticipated",
++	// "mouse on unit aims always at its center mass ... default off, while alt enables fine shooting"): 0 Classic, a straight
++	// shot fired from the map goes for its tile as the game aims it (a unit's middle), as before 1.18's exact aim; 1 Exact,
++	// for the point under the cursor; with Classic, Alt held as it fires gives the exact point (see FirstPersonMode::isoAimsExact).
++	// First person keeps its own "Aim at exact point". Classic for new and older profiles alike (the owner's word).
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoAim", &fpsIsoAim, 0, "STR_FPS_ISO_AIM", category));
 +	// (3DIso's level changes and art switches gliding, or at once as on the map: a player, GitHub issue #281)
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoSmooth", &fpsIsoSmooth, true, "STR_FPS_ISO_SMOOTH", category));
 +	// The isometric map as a command post's screens (see CommandFeed; the owner: "Live command feed - herein the iso mode
@@ -29870,6 +29914,14 @@ index 000000000..eaa8adbdb
 +}
 +
 +/**
++ * Alt held as a shot fired from the map at 3DIso's picture leaves, for its exact point (see FirstPersonApi.h, FirstPersonMode::isoAltAims).
++ */
++bool isoAltAims(BattlescapeState *state, const BattleAction &action)
++{
++	return FirstPersonMode::isoAltAims(state, action);
++}
++
++/**
 + * Whether a move of the player's own walks round a fall where it can (see Pathfinding::calculate): with OpenXcom3D's mod on.
 + */
 +bool movesAvoidFalls(const SavedBattleGame *save)
@@ -29889,11 +29941,41 @@ index 000000000..eaa8adbdb
 +}
 +
 +/**
-+ * Setting "Obliteration": a unit beyond the game's overkill bursts in 3D (see FirstPersonApi.h, FirstPersonMode::unitObliterated).
++ * Setting "Obliteration": a hit took a unit's health to nothing (TileEngine::hitUnit, after the damage; see FirstPersonApi.h).
++ * Past the game's overkill (BattleUnit::getOverKillDamage above 0, its rule for a unit that leaves no corpse) it bursts in 3D
++ * (see FirstPersonMode::unitObliterated); with less damage than ObliterationDamageLeast softly, the hit tearing through it as
++ * its body goes down (see FirstPersonMode::unitObliteratedSoftly). A hit whose overkill "Universal obliteration" held back (see
++ * overkillHeldBack) that took the health past where that overkill would have begun shows softly too, the unit keeping its
++ * corpse (the owner, GitHub issue #307: "Rules + look, ours only").
++ * @param save The battle.
++ * @param unit The unit hit.
++ * @param relative Where the hit met it, from its middle (see TileEngine::hitUnit).
++ * @param type The damage type the hit went by (see overkillDamageType).
++ * @param damage The hit's damage, as the game rolled it.
++ * @param healthBefore The unit's health before the hit.
++ * @param attack The attack: who struck, with what, and whether a blow (BA_HIT).
 + */
-+void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type)
++void unitKilledByHit(SavedBattleGame *save, BattleUnit *unit, const Position &relative, const RuleDamageType *type, int damage, int healthBefore, const BattleActionAttack &attack)
 +{
-+	FirstPersonMode::unitObliterated(state, unit, relative, type);
++	if (!save || !unit || !type || unit->getHealth() > 0)
++	{
++		return;
++	}
++	BattlescapeState *state = save->getBattleState();
++	const bool melee = attack.type == BA_HIT;
++	if (unit->getOverKillDamage() > 0)
++	{
++		if (damage < ObliterationDamageLeast) FirstPersonMode::unitObliteratedSoftly(state, unit, relative, type, attack.attacker, attack.weapon_item, melee, false);
++		else FirstPersonMode::unitObliterated(state, unit, relative, type);
++		return;
++	}
++	// (the health it lost before the game's floor at 0, see noteHealthDamage, against where the overkill would have begun: see
++	// BattleUnit::getOverKillDamage)
++	const int overkillFrom = (int)(unit->getBaseStats()->health * overKillShare(unit->getArmor()->getOverKill()));
++	if (overkillHeldBack(save->getMod(), type, damage) && lastHealthDamage() - healthBefore > overkillFrom)
++	{
++		FirstPersonMode::unitObliteratedSoftly(state, unit, relative, type, attack.attacker, attack.weapon_item, melee, true);
++	}
 +}
 +
 +/**
@@ -30540,10 +30622,10 @@ index 000000000..eaa8adbdb
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..71513a312
+index 000000000..3db425ec1
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,743 @@
+@@ -0,0 +1,751 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -30611,6 +30693,7 @@ index 000000000..71513a312
 +
 +class Action;
 +struct BattleAction;
++struct BattleActionAttack;
 +class BattleItem;
 +class BattlescapeState;
 +class BattleUnit;
@@ -31037,14 +31120,20 @@ index 000000000..71513a312
 +/// The player holds Ctrl over the map with a move to make: the move takes the shortest way, falls and all (see
 +/// Pathfinding::setForceShortest), and the cursor says so ("force shortest", small and red).
 +bool forceShortestHeld(const SavedBattleGame *save);
-+/// A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "Aim at exact
-+/// point", at the point under the cursor (a unit's at its middle's height), where the game lets the line fly (GitHub issue #306).
++/// A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "3DIso aim" Exact,
++/// or Classic and Alt held, at the point under the cursor (a unit's at its middle's height), where the game lets the line fly
++/// (GitHub issues #306, #308).
 +void isoExactAim(BattlescapeState *state, BattleAction &action);
-+/// Setting "Obliteration": a hit took a unit beyond the game's own overkill (TileEngine::hitUnit, after the damage:
-+/// BattleUnit::getOverKillDamage above 0, the game's rule for a unit that leaves no corpse), in either view: in 3D its body
-+/// bursts into its pieces, away from the side struck (`relative`, where the hit met it from its middle, as the game gives
-+/// it: voxels for a shot or a blow, tiles for a blast), and isn't drawn again.
-+void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type);
++/// Alt held as such a shot leaves (ProjectileFlyBState::init) with "3DIso aim" Classic: held for the exact point, not for the
++/// game's shot the camera doesn't follow (GitHub issue #308).
++bool isoAltAims(BattlescapeState *state, const BattleAction &action);
++/// Setting "Obliteration": a hit took a unit's health to nothing (TileEngine::hitUnit, after the damage; `damage` the hit's as
++/// rolled, `healthBefore` the unit's before it), in either view. Beyond the game's own overkill (BattleUnit::getOverKillDamage
++/// above 0, the game's rule for a unit that leaves no corpse) in 3D its body bursts into its pieces, away from the side struck
++/// (`relative`, where the hit met it from its middle, as the game gives it: voxels for a shot or a blow, tiles for a blast),
++/// and isn't drawn again; with a damage under 50 softly, the hit tearing through it as it goes down, as one with "Universal
++/// obliteration"'s overkill held back under 50 shows past it (it keeps its corpse). See FirstPersonApi.cpp.
++void unitKilledByHit(SavedBattleGame *save, BattleUnit *unit, const Position &relative, const RuleDamageType *type, int damage, int healthBefore, const BattleActionAttack &attack);
 +/// Setting "Obliteration": a blast destroyed an item lying on the floor (TileEngine::explode, before it is removed; `center`
 +/// where it went off, voxels; `selfDestructed` the unit whose own death blast it is, else null): a body (a corpse) bursts in
 +/// 3D as a unit beyond its overkill does, away from the blast.
@@ -31070,8 +31159,8 @@ index 000000000..71513a312
 +/// computer's sound does, then stops (a player, GitHub issue #291); every other plays as ever.
 +void battleSoundPlayed(BattlescapeState *state, int channel);
 +/// Setting "Obliteration in UFO and TFTD": the damage type a hit goes by, an original game's explosion, laser or plasma
-+/// with overkill (scratch holds the copy). See FirstPersonApi.cpp.
-+const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch, int roundPower);
++/// with overkill (scratch holds the copy), none for a hit with less damage than 50 (`damage`, as rolled). See FirstPersonApi.cpp.
++const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch, int roundPower, int damage);
 +/// Setting "Obliteration in UFO and TFTD": the share of its full health a unit's health must go below for it to leave no
 +/// corpse (BattleUnit::getOverKillDamage): the setting's own where it holds, else the armour's.
 +float overKillShare(float armorShare);
@@ -31215,7 +31304,8 @@ index 000000000..71513a312
 +inline bool movesAvoidFalls(const SavedBattleGame *) { return false; }
 +inline bool forceShortestHeld(const SavedBattleGame *) { return false; }
 +inline void isoExactAim(BattlescapeState *, BattleAction &) { }
-+inline void unitObliterated(BattlescapeState *, BattleUnit *, const Position &, const RuleDamageType *) { }
++inline bool isoAltAims(BattlescapeState *, const BattleAction &) { return false; }
++inline void unitKilledByHit(SavedBattleGame *, BattleUnit *, const Position &, const RuleDamageType *, int, int, const BattleActionAttack &) { }
 +inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *, const BattleUnit *) { }
 +inline void blastPlaced(BattlescapeState *, const Explosion *, const BattleUnit *, const Position &) { }
 +inline bool deathCrySilenced(BattlescapeState *, const BattleUnit *) { return false; }
@@ -31223,7 +31313,7 @@ index 000000000..71513a312
 +inline bool burstDownAtOnce(BattlescapeState *, const BattleUnit *) { return false; }
 +inline bool fallsWithFlightOff(BattlescapeState *, const BattleUnit *) { return false; }
 +inline void battleSoundPlayed(BattlescapeState *, int) { }
-+inline const RuleDamageType *overkillDamageType(const Mod *, const RuleDamageType *type, RuleDamageType &, int) { return type; }
++inline const RuleDamageType *overkillDamageType(const Mod *, const RuleDamageType *type, RuleDamageType &, int, int) { return type; }
 +inline float overKillShare(float armorShare) { return armorShare; }
 +inline bool solidGroundBelow(const Mod *, const Tile *) { return false; }
 +inline void noteHealthDamage(int) { }
@@ -53281,10 +53371,10 @@ index 000000000..1c495f3ea
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..3bbc2ebf9
+index 000000000..51e5dce60
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1926 @@
+@@ -0,0 +1,1935 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -53486,8 +53576,10 @@ index 000000000..3bbc2ebf9
 +	static void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt, const RuleDamageType *type);
 +	/// A hit took armour off a unit: a chip or two of it flies from where it was struck (see FirstPerson::armourChipped).
 +	static void armourChipped(BattlescapeState *state, const BattleUnit *unit, int damage, const Position &relative, const RuleDamageType *type);
-+	/// A shot fired from the map at 3DIso's picture: at the point under the cursor, with "Aim at exact point" (see FirstPerson::isoExactAim).
++	/// A shot fired from the map at 3DIso's picture: at the point under the cursor, with "3DIso aim" Exact or Alt held (see FirstPerson::isoExactAim).
 +	static void isoExactAim(BattlescapeState *state, BattleAction &action);
++	/// ... and Alt held as it leaves with "3DIso aim" Classic: Alt asked for that point, not for the shot unfollowed (see FirstPerson::isoAltAims).
++	static bool isoAltAims(BattlescapeState *state, const BattleAction &action);
 +	/// Setting "Damage numbers": draws the numbers rising over the units hit on the isometric map.
 +	static void drawMapDamageNumbers(BattlescapeState *state, Surface *surface, const Camera *camera);
 +	/// Do a shotgun's pellets and a volley's two rounds each land on their own (setting "Each pellet on its own")?
@@ -53500,8 +53592,11 @@ index 000000000..3bbc2ebf9
 +	static void roundPassed(BattlescapeState *state, const Position &voxel, const Position &from);
 +	/// A blast reached these tiles (see FirstPerson::blastReached): the glass in their windows' openings breaks in the 3D view.
 +	static void blastReached(BattlescapeState *state, const Position &center, const std::map<Tile*, int> &tiles);
-+	/// Setting "Obliteration": a unit beyond the game's overkill bursts in the 3D view (see FirstPerson::unitObliterated).
++	/// Setting "Obliteration": a unit beyond the game's overkill bursts in the 3D view (see FirstPerson::unitKilledByHit).
 +	static void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type);
++	/// ...one a hit with too little damage to burst it took past its overkill: the hit tears through it as it goes down (see
++	/// unitObliteratedSoftly); `bodyKept` where the game leaves its corpse.
++	static void unitObliteratedSoftly(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type, BattleUnit *striker, const BattleItem *weapon, bool melee, bool bodyKept);
 +	/// Setting "Blood trails": a hit's blood drops thrown off a unit fly in the view showing the battle (see FirstPerson::bleedHit).
 +	static void bloodThrown(BattlescapeState *state, const BattleUnit *unit, const float landings[][2], int count);
 +	/// ...and was it seen to burst, in 3D or in 3DIso with its effects (no death cry then, see FirstPerson::deathCrySilenced)?
@@ -54218,7 +54313,11 @@ index 000000000..3bbc2ebf9
 +	/// Settings "3DIso laser sight" and "3DIso arc preview" (GitHub issue #306): the path the map's aim takes while it aims.
 +	void updateIsoTrajectory();
 +	std::vector<int> _isoTrajectoryKey;                 // ...what it was last worked out for (empty: none shown)
-+	/// Setting "Aim at exact point" in 3DIso (GitHub issue #306): the point under the cursor a shot goes for, if any.
++	/// Setting "3DIso aim" (GitHub issue #308): does a straight shot from the map at 3DIso's picture go for the point under the cursor?
++	bool isoAimsExact() const;
++	/// ... and is this shot one it is for: a straight shot fired from the map at 3DIso's picture?
++	bool isoMapShot(const BattleAction &action) const;
++	/// The point under the cursor a shot goes for in 3DIso (GitHub issue #306), if any.
 +	bool isoExactPoint(BattleUnit *actor, Position &voxel) const;
 +	/// ... and whether the game lets a straight shot fly there (its target tile set to the point's).
 +	bool isoExactFlies(BattleAction &shot, const Position &voxel, Position &origin);
@@ -65903,10 +66002,10 @@ index 000000000..f424425ec
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..5351f2f76
+index 000000000..4accc9376
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6438 @@
+@@ -0,0 +1,6577 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -68251,9 +68350,10 @@ index 000000000..5351f2f76
 +
 +/**
 + * Setting "Blast radius" in 3DIso (the owner: "in 3D and 3DIso"): while the game aims a throw or a shot on the map (its
-+ * cursor aiming or throwing), the ring round where it goes off, for the game's own aim at the cursor's tile (no point on it
-+ * picked, as in 3D): a throw's or an arcing shot's curve (gameArcFound), a straight shot's line (gameAimFound: none where the
-+ * game finds no line of fire). Worked out again only when what it depends on changes.
++ * cursor aiming or throwing), the ring round where it goes off, for the aim the shot will take, as the laser sight's (see
++ * updateIsoTrajectory): a throw's or an arcing shot's curve at the cursor's tile (gameArcFound), a straight shot's line to
++ * the point under the cursor where it goes for that (see isoAimsExact), else the game's own aim at the tile (gameAimFound:
++ * none where the game finds no line of fire). Worked out again only when what it depends on changes.
 + */
 +void FirstPersonMode::updateIsoBlastRing()
 +{
@@ -68281,9 +68381,13 @@ index 000000000..5351f2f76
 +	_state->_map->getSelectorPosition(&target);
 +	const Tile *targetTile = _save->getTile(target);
 +	const BattleUnit *targetUnit = targetTile ? targetTile->getUnit() : nullptr;
++	const bool arc = action->type == BA_THROW || action->weapon->getArcingShot(action->type);
++	Position exact(-1, -1, -1);
++	if (!arc && isoAimsExact() && !isoExactPoint(action->actor, exact)) exact = Position(-1, -1, -1);
 +	const Position from = action->actor->getPosition();
 +	const std::vector<int> key = { target.x, target.y, target.z, from.x, from.y, from.z, action->actor->getDirection(), action->actor->isKneeled() ? 1 : 0,
-+		action->weapon->getId(), (int)action->type, targetUnit ? targetUnit->getId() : -1, targetUnit && targetUnit->getVisible() ? 1 : 0 };
++		action->weapon->getId(), (int)action->type, targetUnit ? targetUnit->getId() : -1, targetUnit && targetUnit->getVisible() ? 1 : 0,
++		exact.x, exact.y, exact.z };
 +	if (key == _isoBlastKey)
 +	{
 +		return;
@@ -68296,14 +68400,22 @@ index 000000000..5351f2f76
 +	preview.target = target;
 +	preview.relativeOrigin = BattleActionOrigin::CENTRE;
 +	std::vector<Position> path;
-+	if (targetTile && (action->type == BA_THROW || action->weapon->getArcingShot(action->type)))
++	if (targetTile && arc)
 +	{
 +		gameArcFound(preview, target, &path);
 +	}
 +	else if (targetTile)
 +	{
 +		Position origin, voxel;
-+		if (gameAimFound(preview, target, origin, voxel)) _save->getTileEngine()->calculateLineVoxel(origin, voxel, true, &path, action->actor);
++		if (exact.x >= 0 && isoExactFlies(preview, exact, origin))
++		{
++			_save->getTileEngine()->calculateLineVoxel(origin, exact, true, &path, action->actor);
++		}
++		else
++		{
++			preview.target = target;
++			if (gameAimFound(preview, target, origin, voxel)) _save->getTileEngine()->calculateLineVoxel(origin, voxel, true, &path, action->actor);
++		}
 +	}
 +	Position blastTile;
 +	float blastRadius = 0.0f;
@@ -68324,8 +68436,9 @@ index 000000000..5351f2f76
 + * "Laser should be when targeting"): while the game aims a shot or a throw on the map (its cursor aiming or throwing), the path
 + * it would take, drawn as in 3D (FirstPersonView::drawTrajectory; on the map's own slant over its overlays): a throw's or an
 + * arcing shot's curve (arc preview), a straight shot's line (laser sight):
-+ * to the point under the cursor with "Aim at exact point" where the game lets the line fly there (see isoExactPoint), else the
-+ * game's own aim at the tile, dimmed where it finds no line of fire. Worked out again only when what it depends on changes.
++ * to the point under the cursor with "3DIso aim" Exact or Alt held (see isoAimsExact) where the game lets the line fly there (see
++ * isoExactPoint), else the game's own aim at the tile, dimmed where it finds no line of fire: the aim the shot will take. Worked
++ * out again only when what it depends on changes.
 + */
 +void FirstPersonMode::updateIsoTrajectory()
 +{
@@ -68353,11 +68466,11 @@ index 000000000..5351f2f76
 +	const BattleUnit *targetUnit = targetTile ? targetTile->getUnit() : nullptr;
 +	const bool arc = action->type == BA_THROW || action->weapon->getArcingShot(action->type);
 +	Position exact(-1, -1, -1);
-+	if (!arc && Options::fpsAimExact && !isoExactPoint(action->actor, exact)) exact = Position(-1, -1, -1);
++	if (!arc && isoAimsExact() && !isoExactPoint(action->actor, exact)) exact = Position(-1, -1, -1);
 +	const Position from = action->actor->getPosition();
 +	const std::vector<int> key = { target.x, target.y, target.z, from.x, from.y, from.z, action->actor->getDirection(), action->actor->isKneeled() ? 1 : 0,
 +		action->weapon->getId(), (int)action->type, targetUnit ? targetUnit->getId() : -1, targetUnit && targetUnit->getVisible() ? 1 : 0,
-+		exact.x, exact.y, exact.z, Options::fpsIsoLaser ? 1 : 0, Options::fpsIsoArcs ? 1 : 0 };
++		exact.x, exact.y, exact.z, Options::fpsIsoLaser ? 1 : 0, Options::fpsIsoArcs ? 1 : 0 }; // (Alt pressed or let go: the exact point found or not)
 +	if (key == _isoTrajectoryKey)
 +	{
 +		return;
@@ -68402,8 +68515,32 @@ index 000000000..5351f2f76
 +}
 +
 +/**
-+ * Setting "Aim at exact point" in 3DIso (a player, GitHub issue #306: "Aim at exact point applying to 3diso as well? But
-+ * targetting voxels of that floor, with verticality normalized on center mass of unit"): what a shot would hit along the
++ * Setting "3DIso aim" (a player, GitHub issue #308: "having it on all the time is, functionally, more painful than I
++ * anticipated ... aiming at some unit's from some angles seems to miss far too often", "mouse on unit aims always at its center
++ * mass like not precision aim ... default off, while alt enables fine shooting"; the owner: Classic, the default, the game's own
++ * aim at the tile, a unit's middle, as before 1.18's exact aim; Exact, the point under the cursor; with Classic, Alt held as the
++ * shot is fired gives the exact point): does a straight shot fired from the map at 3DIso's picture go for the point under the
++ * cursor (see isoExactPoint)? Alt as the game reads it, the touch buttons' too. First person keeps "Aim at exact point".
++ */
++bool FirstPersonMode::isoAimsExact() const
++{
++	return Options::fpsIsoAim == 1 || _game->isAltPressed(true);
++}
++
++/**
++ * Is this the map's straight shot at 3DIso's picture, the one "3DIso aim" is for (see isoExactAim, isoAltAims)? Its picture
++ * showing, not the 3D view; a throw or an arcing shot goes as the game aims it at the tile.
++ * @param action The shot.
++ */
++bool FirstPersonMode::isoMapShot(const BattleAction &action) const
++{
++	return !isActive() && iso3DOn() && _isoView && _isoView->getVisible() && action.actor && action.weapon && isShot(action.type)
++		&& !action.weapon->getArcingShot(action.type);
++}
++
++/**
++ * Exact aim in 3DIso (a player, GitHub issue #306: "Aim at exact point applying to 3diso as well? But targetting voxels of
++ * that floor, with verticality normalized on center mass of unit"; when, see isoAimsExact): what a shot would hit along the
 + * picture's ray through the cursor, under the levels it cuts away (see FirstPersonView::isoAimRay), by the game's own line
 + * of fire as in 3D (see aimAlong); on a unit, at the height of its middle, wherever on it the cursor is.
 + * @param actor The soldier aiming (left out of the line).
@@ -68445,17 +68582,17 @@ index 000000000..5351f2f76
 +}
 +
 +/**
-+ * A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "Aim at exact
-+ * point", a straight shot goes for the point under the cursor (see isoExactPoint) where the game lets its line fly there, as
-+ * the path drawn shows it (see updateIsoTrajectory); else the game's own aim at the tile, as ever. GitHub issue #306.
++ * A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "3DIso aim"
++ * Exact, or Classic and Alt held (see isoAimsExact), a straight shot goes for the point under the cursor (see isoExactPoint)
++ * where the game lets its line fly there, as the path drawn shows it (see updateIsoTrajectory); else the game's own aim at the
++ * tile, as ever. GitHub issues #306, #308.
 + * @param state The battlescape screen.
 + * @param action The shot (its target and exact point set).
 + */
 +void FirstPersonMode::isoExactAim(BattlescapeState *state, BattleAction &action)
 +{
 +	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-+	if (!mode || !Options::fpsAimExact || mode->isActive() || !mode->iso3DOn() || !mode->_isoView || !mode->_isoView->getVisible()
-+		|| !action.actor || !action.weapon || !isShot(action.type) || action.weapon->getArcingShot(action.type))
++	if (!mode || !mode->isoMapShot(action) || !mode->isoAimsExact())
 +	{
 +		return;
 +	}
@@ -68466,6 +68603,20 @@ index 000000000..5351f2f76
 +		action.target = shot.target;
 +		action.targetVoxel = voxel;
 +	}
++}
++
++/**
++ * Alt held as a shot fired from the map at 3DIso's picture leaves (ProjectileFlyBState::init), with "3DIso aim" Classic: Alt was
++ * held for its exact point (see isoExactAim), not for the game's own Alt, a shot the camera doesn't follow (the 3DIso shot
++ * camera passed it over too). So it is followed as any other; with Exact, a throw or an arcing shot, Alt is the game's as ever.
++ * @param state The battlescape screen.
++ * @param action The shot.
++ */
++bool FirstPersonMode::isoAltAims(BattlescapeState *state, const BattleAction &action)
++{
++	const FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
++	return mode && Options::fpsIsoAim == 0 && mode->_save->getSide() == FACTION_PLAYER && action.actor && action.actor->getFaction() == FACTION_PLAYER
++		&& mode->isoMapShot(action) && state->getGame()->isAltPressed(true);
 +}
 +
 +/**
@@ -70574,7 +70725,7 @@ index 000000000..5351f2f76
 +
 +/**
 + * Setting "Obliteration" (a player, GitHub issue #257: "it would be SICK to gib a ratman with a sniper"): a hit took a unit
-+ * beyond the game's own overkill, its rule for a unit that leaves no corpse (see FirstPerson::unitObliterated). The map
++ * beyond the game's own overkill, its rule for a unit that leaves no corpse (see FirstPerson::unitKilledByHit). The map
 + * shows it burn black as it falls and leave nothing; the 3D view blows its body apart into its own pieces at the hit (see
 + * FirstPersonView::obliterateUnit), and they char as they fly, as the map chars it over that fall: by the share of its
 + * health the overkill is (all of it: 16 shades, see UnitSprite and BurnShade). The pieces fly away from the side struck, as the game
@@ -70669,6 +70820,93 @@ index 000000000..5351f2f76
 +		return;
 +	}
 +	if (view->obliterateUnit(unit, away, burn, burnsHot(type), !type->isDirect(), effects)) mode->_burstSeen.insert(unit);
++}
++
++/**
++ * Setting "Obliteration": a hit with less damage than a burst asks (FirstPerson::ObliterationDamageLeast) took a unit past its
++ * overkill (see FirstPerson::unitKilledByHit; a tester, GitHub issue #307: "emulate a round absolutely blowing through"). It
++ * doesn't burst: it goes down as a death does, and the hit tears through it (see FirstPersonView::softBurst): a round's
++ * blood spouts out of the side it went in by and the side it came out by, an armour-piercing one's harder out of the back,
++ * another's out of the front; a blast's sprays out of the side turned from it; a blow's is flung along the swing: the weapon
++ * in hand's in first person (from over its hand's shoulder down onto the crosshair, see drawWeaponPlate), else across the
++ * blow, as a right hand's swing goes. Where the game leaves no corpse (a mod's own overkill), every view plays its fall
++ * fading out toward its burst's colour, as one burst in 3DIso without its 3D effects does (see FirstPersonView::fadeObliterated),
++ * and it cries as ever; where it keeps its corpse (the overkill "Universal obliteration" held back), it falls and lies as
++ * any death. One out cold shows it from its body on the floor, gone at once with no corpse. The look only, in the active
++ * first-person or 3DIso view (with its effects); the soldier looked through goes down unseen, as ever.
++ * @param state The battlescape screen.
++ * @param unit The unit.
++ * @param relative Where the hit met it, from its middle (see TileEngine::hitUnit).
++ * @param type The hit's damage type.
++ * @param striker Who struck (null: none).
++ * @param weapon What they struck with (null: none).
++ * @param melee A blow (else a round or a blast).
++ * @param bodyKept The game keeps its corpse.
++ */
++void FirstPersonMode::unitObliteratedSoftly(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type, BattleUnit *striker, const BattleItem *weapon, bool melee, bool bodyKept)
++{
++	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
++	if (!mode || !mode->_view || !unit || !type || !Options::fpsObliteration)
++	{
++		return;
++	}
++	const bool lying = unit->getStatus() == STATUS_UNCONSCIOUS;
++	const int health = std::max(1, (int)unit->getBaseStats()->health), overkill = unit->getOverKillDamage();
++	const int burn = overkill >= health ? 16 : 16 * overkill / health;
++	if (!bodyKept)
++	{
++		for (FirstPersonView *each : { mode->_view, mode->_isoView, mode->_preview, mode->_soldierCam, mode->_mapCamera })
++		{
++			if (!each) continue;
++			if (lying) each->hideObliterated(unit);
++			else each->fadeObliterated(unit, burn, burnsHot(type));
++		}
++	}
++	const bool isoEffects = mode->isoShowsEffects();
++	if (!mode->isActive() && !isoEffects)
++	{
++		return;
++	}
++	FirstPersonView *view = isoEffects ? mode->_isoView : mode->_view;
++	// The way the hit went through it, across the map: a round's or a blow's from the striker's middle to its own (the line of
++	// fire: the point a round met, from its middle, is the side it met, sideways for one that grazed it); a blast's from the
++	// blast; else from the point it met to its middle; none from right under or over it (a blast at its feet): straight up.
++	const int size = unit->getArmor()->getSize();
++	float through[3] = { (float)-relative.x, (float)-relative.y, 0.0f };
++	if (type->isDirect() && striker && striker != unit)
++	{
++		const Position from = striker->getPosition(), to = unit->getPosition();
++		const int strikerSize = striker->getArmor()->getSize();
++		through[0] = to.x * 16.0f + 8.0f * size - (from.x * 16.0f + 8.0f * strikerSize);
++		through[1] = to.y * 16.0f + 8.0f * size - (from.y * 16.0f + 8.0f * strikerSize);
++	}
++	const float across = std::sqrt(through[0] * through[0] + through[1] * through[1]); // (not std::hypot: on floats that is hypotf, which asks for glibc 2.35)
++	if (across < 0.5f)
++	{
++		through[0] = through[1] = 0.0f;
++		through[2] = 1.0f;
++	}
++	else
++	{
++		through[0] /= across;
++		through[1] /= across;
++	}
++	// A blow's line: down from over the hand's shoulder, a little inwards, for the swing in first person; else across the
++	// blow, right to left. (The right of one looking along the blow, x east and y south: (-y, x).)
++	const float right[2] = { -through[1], through[0] };
++	float line[3] = { -right[0], -right[1], 0.0f };
++	if (melee && mode->isActive() && striker && striker == mode->_trackedUnit)
++	{
++		const float side = mode->handOf(striker, weapon) == 1 ? -1.0f : 1.0f;
++		line[0] = (float)(-side * MeleeUpright[0]) * right[0];
++		line[1] = (float)(-side * MeleeUpright[0]) * right[1];
++		line[2] = (float)MeleeUpright[1];
++		const float length = std::sqrt(line[0] * line[0] + line[1] * line[1] + line[2] * line[2]);
++		for (float &component : line) component /= length;
++	}
++	const FirstPersonView::SoftHit kind = !type->isDirect() ? FirstPersonView::SoftBlast : melee ? FirstPersonView::SoftCut
++		: type->ResistType == DT_AP ? FirstPersonView::SoftPierce : FirstPersonView::SoftShot;
++	view->softBurst(unit, relative, through, line, kind, burn);
 +}
 +
 +/**
@@ -80744,7 +80982,7 @@ index 000000000..11b71b68c
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..18121fb5a
+index 000000000..5f00e52f8
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
 @@ -0,0 +1,2451 @@
@@ -81913,8 +82151,8 @@ index 000000000..18121fb5a
 +}
 +
 +/**
-+ * 3DIso: the ray a shot's exact aim takes through the cursor's pixel (setting "Aim at exact point"; a player, GitHub issue
-+ * #306: "Aim at exact point applying to 3diso as well"): the picture's own ray through it, from where it comes into the map,
++ * 3DIso: the ray a shot's exact aim takes through the cursor's pixel (setting "3DIso aim"; a player, GitHub issue #306:
++ * "Aim at exact point applying to 3diso as well"; #308): the picture's own ray through it, from where it comes into the map,
 + * under the levels the picture cuts away (see _isoTop): the game's line of fire is followed from there, as in 3D from the eye.
 + * @param origin Set to where the ray comes into the map, in voxels.
 + * @param direction Set to its way, a unit vector in the voxel grid.
@@ -83201,10 +83439,10 @@ index 000000000..18121fb5a
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..e30346da0
+index 000000000..da5d10d5e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2704 @@
+@@ -0,0 +1,2711 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -84008,7 +84246,7 @@ index 000000000..e30346da0
 +		TRAJECTORY_AWAY_LINE }; // (AWAY_LINE: a straight shot that will fly, but not to the point under the crosshair: dimmed, and marked at the crosshair)
 +	void setTrajectory(const std::vector<Position> &path, TrajectoryLook look = TRAJECTORY_ARC) { _trajectory = path; _trajectoryLook = look; }
 +	/// 3DIso: the cursor's pixel in its picture (see FirstPersonMode::updateIsoSelector), and the ray a shot's exact aim takes through
-+	/// it (setting "Aim at exact point"; GitHub issue #306): from where it comes into the map under the levels cut away.
++	/// it (setting "3DIso aim"; GitHub issues #306, #308): from where it comes into the map under the levels cut away.
 +	void noteIsoCursorPixel(double x, double y) { _isoCursorPixel[0] = x; _isoCursorPixel[1] = y; }
 +	bool isoAimRay(double origin[3], double direction[3]) const;
 +	/// Setting "Blast radius": the ring round the tile where the explosive a throw or shot aimed now would set off goes off
@@ -84132,6 +84370,11 @@ index 000000000..e30346da0
 +	void obliterateBody(const BattleItem *item, const float away[3], int burn, bool hot, bool blast, bool effects);
 +	/// Armour chipped by a hit: a chip or two of the unit flies from where it was struck (see armourChips).
 +	void armourChips(const BattleUnit *unit, int damage, const Position &relative, bool direct);
++	/// Setting "Obliteration": the hits a soft burst shows (see softBurst): an armour-piercing round's, another round's, a blast's, a blow's.
++	enum SoftHit { SoftPierce, SoftShot, SoftBlast, SoftCut };
++	/// ...a hit with too little damage to burst a unit took it past its overkill: its blood and a few pieces of it fly as the hit
++	/// tore through it, the way it went (`through`; a blow's `line`, its swing), as it goes down (see softBurst).
++	void softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn);
 +	/// Setting "Obliteration": a unit blown apart isn't drawn again, nor its body lying on the floor.
 +	void hideObliterated(const BattleUnit *unit) { _obliterated.insert(unit); }
 +	/// ...3DIso without its 3D effects (no pieces fly there): the game's own death plays on, the unit fading out as it goes
@@ -84996,6 +85239,8 @@ index 000000000..e30346da0
 +	}
 +	/// Pieces of a standing unit's body as the view draws it, and where its feet are (see bodyPieces).
 +	void bodyPieces(const BattleUnit *unit, int wanted, std::vector<BodyPiece> &pieces, double feet[3], double &lift);
++	/// Pieces of a body lying on the floor as the view draws it, and the floor under it (see lyingPieces).
++	void lyingPieces(const BattleItem *item, int wanted, std::vector<BodyPiece> &pieces, double ground[3]);
 +	/// Throws the pieces of a body out from its middle (setting "Obliteration", see burstPieces).
 +	void burstPieces(const std::vector<BodyPiece> &pieces, const float middle[3], const float away[3], int burn, bool hot, bool blast, bool flesh, int size, const std::vector<Uint8> &blood, float floor);
 +	Uint32 _hitMarkTick = 0;                            // when an enemy in sight was last hit
@@ -99025,10 +99270,10 @@ index 000000000..dad9062fb
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..ef11e72f3
+index 000000000..a0bdc4f83
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,6717 @@
+@@ -0,0 +1,7022 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -100807,6 +101052,9 @@ index 000000000..ef11e72f3
 +/// nearest colours were no longer the blood's hue (a green cloud went navy and grey over the sky).
 +const double BloodSplashLeastShare = 0.75;
 +const double BloodSplashScaleFrom = 0.6, BloodSplashScaleTo = 1.3;
++/// A machine bursting (setting "Obliteration") throws MachineBurstSparks sparks a tile, and MachineBurstSmoke puffs of smoke
++/// (see burstPieces).
++const int MachineBurstSparks = 45, MachineBurstSmoke = 12;
 +/// A burst's body (the owner: "Make the whole obliteration visceral"): ObliterationGoreShare of its pieces are meat, in its
 +/// blood's shades ObliterationGoreDarker darker, and one piece in ObliterationDripEvery drips ObliterationDrips drops of its
 +/// blood behind it as it flies, each ObliterationDripLag slower; a body that bleeds sprays ObliterationSprayDrops drops a
@@ -100976,7 +101224,7 @@ index 000000000..ef11e72f3
 +		// Setting "Blood on the lens": a kill of a unit that bleeds in the next tile, a blow or a hit that takes its health (not
 +		// stun), or a shot of which LensPelletsLeast pellets met it, as close as LensPelletTiles (see LensKillShare). The
 +		// tiles counted from the one looked through to the unit's nearest; on the same level.
-+		if (Options::fpsObliterationLens && seen && _cameraUnit && unit != _cameraUnit && !wasDown && !isObliterated(unit))
++		if (Options::fpsObliterationLens && seen && _cameraUnit && unit != _cameraUnit && !wasDown && (!isObliterated(unit) || _obliterationFades.count(unit)))
 +		{
 +			const auto pellets = _pelletHits.find(unit);
 +			const int pelletCount = pellets != _pelletHits.end() ? pellets->second : 0;
@@ -101580,11 +101828,8 @@ index 000000000..ef11e72f3
 +
 +/**
 + * Setting "Obliteration": a body lying on the floor bursts the same way (see obliterateUnit): a corpse a blast destroyed
-+ * (see FirstPersonMode::itemBlasted), or one out cold a hit took beyond its overkill. Its pieces come from its voxel body
-+ * lying as it fell (setting "Voxel units", a unit one tile big), else from its picture as the map draws it on the floor
-+ * (the item's floor sprite, composed as drawFloorItems does): the art below the middle of the floor's diamond lying flat
-+ * on the floor, back where the isometric view puts each pixel (a pixel across the diamond is half a voxel along each of x
-+ * and y; one down it, a voxel along both), the rest standing on the diamond's middle line. Only on a tile the squad sees.
++ * (see FirstPersonMode::itemBlasted), or one out cold a hit took beyond its overkill. Its pieces come from its body as the
++ * view draws it lying there (see lyingPieces). Only on a tile the squad sees.
 + * @param item The body (the item on the floor).
 + * @param away The way the pieces fly (see obliterateUnit).
 + * @param burn How much the hit chars them, 0 to 16 shades.
@@ -101599,13 +101844,37 @@ index 000000000..ef11e72f3
 +	{
 +		return;
 +	}
++	const BattleUnit *owner = item->getUnit();
++	std::vector<BodyPiece> pieces;
++	double ground[3];
++	lyingPieces(item, ObliterationPieces, pieces, ground);
++	const float middle[3] = { (float)ground[0], (float)ground[1], (float)ground[2] + 3.0f };
++	burstPieces(pieces, middle, away, burn, hot, blast, owner ? bleedsWhenBurst(_game->getMod()->getFirstPerson(), owner) : true, 1, bloodOf(owner ? owner->getArmor() : nullptr, { item->getRules() }, owner && owner->getUnitRules() ? owner->getUnitRules()->getRace() : std::string()), (float)ground[2]);
++}
++
++/**
++ * Pieces of a body lying on the floor as the view draws it (setting "Obliteration", see obliterateBody; a soft burst, see
++ * softBurst): from its voxel body lying as it fell (setting "Voxel units", a unit one tile big), else from its picture as the
++ * map draws it on the floor (the item's floor sprite, composed as drawFloorItems does): the art below the middle of the
++ * floor's diamond lying flat on the floor, back where the isometric view puts each pixel (a pixel across the diamond is half
++ * a voxel along each of x and y; one down it, a voxel along both), the rest standing on the diamond's middle line. Each
++ * where it is and in its colour, `wanted` of them at random.
++ * @param item The body (the item on the floor, on a tile).
++ * @param wanted How many.
++ * @param pieces Given them.
++ * @param ground Set to the floor under it, at its tile's middle, voxels.
++ */
++void FirstPersonView::lyingPieces(const BattleItem *item, int wanted, std::vector<BodyPiece> &pieces, double ground[3])
++{
++	const Tile *tile = item->getTile();
 +	const Position at = tile->getPosition();
-+	double ground[3] = { at.x * 16.0 + 8.0, at.y * 16.0 + 8.0, at.z * 24.0 - tile->getTerrainLevel() };
++	ground[0] = at.x * 16.0 + 8.0;
++	ground[1] = at.y * 16.0 + 8.0;
++	ground[2] = at.z * 24.0 - tile->getTerrainLevel();
 +	if (!_iso) ground[2] = standingHeight(ground);
 +	const double itemScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
 +	const BattleUnit *owner = item->getUnit();
-+	std::vector<BodyPiece> pieces;
-+	pieces.reserve(ObliterationPieces);
++	pieces.reserve(pieces.size() + wanted);
 +	const bool voxelBodies = _iso ? (_isoExtras & IsoExtraVoxelUnits) != 0 : Options::fpsVoxelUnits;
 +	const VoxelUnitModel *body = voxelBodies && _voxelUnits && owner && owner->getArmor()->getSize() == 1 ? _voxelUnits->lastBody(owner) : nullptr;
 +	const VoxelUnitModel::FallShape *lying = body ? body->fallAt(1.0) : nullptr;
@@ -101614,7 +101883,7 @@ index 000000000..ef11e72f3
 +		auto well = _facingsWell.find(owner);
 +		const double angle = (well != _facingsWell.end() ? well->second : owner->getDirection()) * Pi / 4.0, cosine = std::cos(angle), sine = std::sin(angle);
 +		const double measure = body->unit * itemScale;
-+		for (int piece = 0; piece < ObliterationPieces; ++piece)
++		for (int piece = 0; piece < wanted; ++piece)
 +		{
 +			const size_t k = std::min(lying->right.size() - 1, (size_t)(_particles.random() * lying->right.size()));
 +			if (!lying->colour[k]) continue;
@@ -101636,7 +101905,7 @@ index 000000000..ef11e72f3
 +				if (color && (color & 15) < OutlineShade) drawn.push_back(y * SpriteBufferSize + x); // (not its dark outline)
 +			}
 +		}
-+		for (int piece = 0; piece < ObliterationPieces && !drawn.empty(); ++piece)
++		for (int piece = 0; piece < wanted && !drawn.empty(); ++piece)
 +		{
 +			const int pixel = drawn[std::min(drawn.size() - 1, (size_t)(_particles.random() * drawn.size()))];
 +			const double across = pixel % SpriteBufferSize + _particles.random() - 32.0, down = pixel / SpriteBufferSize + _particles.random() - 40.0;
@@ -101648,8 +101917,6 @@ index 000000000..ef11e72f3
 +		}
 +		_spriteBuffer->clear();
 +	}
-+	const float middle[3] = { (float)ground[0], (float)ground[1], (float)ground[2] + 3.0f };
-+	burstPieces(pieces, middle, away, burn, hot, blast, owner ? bleedsWhenBurst(_game->getMod()->getFirstPerson(), owner) : true, 1, bloodOf(owner ? owner->getArmor() : nullptr, { item->getRules() }, owner && owner->getUnitRules() ? owner->getUnitRules()->getRace() : std::string()), (float)ground[2]);
 +}
 +
 +/**
@@ -101762,7 +102029,8 @@ index 000000000..ef11e72f3
 + * "Voxel units", else its picture's pixels: see bodyPieces) nearest where it was struck flies a short way out from there, in
 + * their colours, and falls: a round's from its point of impact; a blast's from the side turned to it. Smaller and far fewer
 + * than a burst's pieces (see ArmourChipPer): a light hit mostly none. Only a unit in sight, standing, not the one looked
-+ * through, and not one bursting into its pieces anyway (setting "Obliteration").
++ * through, and not one bursting into its pieces anyway (setting "Obliteration"; one going down fading out, softly burst, as
++ * any: see FirstPersonMode::unitObliteratedSoftly).
 + * @param unit The unit hit.
 + * @param damage What the hit took off it: its health's and its armour's points.
 + * @param relative Where it was struck from its middle, as the game gives it: voxels for a shot or a blow, a way in tiles for a blast.
@@ -101771,8 +102039,9 @@ index 000000000..ef11e72f3
 +void FirstPersonView::armourChips(const BattleUnit *unit, int damage, const Position &relative, bool direct)
 +{
 +	typedef FirstPersonParticles P;
-+	if (!unit || damage < ArmourChipPer || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit || unit->isOut() || isObliterated(unit)
-+		|| (unit->getHealth() <= 0 && unit->getOverKillDamage() > 0) || (!unit->getVisible() && !_save->getDebugMode()))
++	if (!unit || damage < ArmourChipPer || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit || unit->isOut()
++		|| ((isObliterated(unit) || (unit->getHealth() <= 0 && unit->getOverKillDamage() > 0)) && _obliterationFades.count(unit) == 0)
++		|| (!unit->getVisible() && !_save->getDebugMode()))
 +	{
 +		return;
 +	}
@@ -101835,6 +102104,287 @@ index 000000000..ef11e72f3
 +		chip.group = P::EFFECT;
 +		chip.color = piece.color;
 +		_particles.add(chip);
++	}
++}
++
++/// Setting "Obliteration": a soft burst (see softBurst; a tester, GitHub issue #307: "For rounds that hit overkill threshold,
++/// but are under 50, provide blood spout 3 out front at 1/4 velocity, 5 out back, higher velocity, to emulate a round
++/// absolutely blowing through. few armor chunks flying out of back"). A round's blood spouts out of the side it went in by and
++/// the side it came out by: SoftSpoutsMany spouts on one side at SoftSpoutSpeed (voxels a second), SoftSpoutsFew on the other
++/// at SoftSpoutSlower of it (an armour-piercing round's many out of the back; another's out of the front, "reverse of armor
++/// piercing, spraying more out front, than back"), SoftSpoutDrops drops each, a spout up to SoftSpoutCone off its side's way;
++/// SoftRoundChunks pieces of the body fly out of the side of the many. A blast's ("sprays blood / few chunks in a wide spray
++/// behind, 1/5th the blood if gib, maybe 5 armor chunks") sprays SoftBurstShare of a burst's blood (ObliterationSprayDrops; a
++/// machine's sparks and smoke) and SoftBlastChunks pieces a tile across out of the side turned from it, up to SoftBlastSpread
++/// off that way. A blow's ("sprays in a line along common cut angle of swing") flings SoftCutDrops drops from along
++/// SoftCutLength voxels of the cut, along the swing: each flung along the cut, the faster the further along it (SoftCutFling
++/// voxels a second a cut's length on), counted from SoftCutLead of its length back from its middle (so more of it goes the way
++/// the edge went), and SoftCutOut out of the cut, back towards the striker: the blood flies out as a line drawn along the
++/// swing; and SoftCutChunks pieces along the swing. Each puffs SoftBurstShare of a burst's quick cloud of blood
++/// (BloodSplashPuffs) and throws as much of its blood on the lens (setting "Blood on the lens").
++const int SoftSpoutsMany = 5, SoftSpoutsFew = 3, SoftSpoutDrops = 8, SoftRoundChunks = 3, SoftBlastChunks = 5, SoftCutDrops = 30, SoftCutChunks = 3;
++const float SoftSpoutSpeed = 90.0f, SoftSpoutSlower = 0.25f, SoftSpoutCone = 0.45f, SoftBurstShare = 0.2f, SoftBlastSpread = 0.9f;
++const float SoftCutLength = 12.0f, SoftCutLead = 0.3f, SoftCutFling = 110.0f, SoftCutOut = 35.0f;
++/// ...a round comes out at least SoftExitLeast voxels on from where it went in (one that grazed the body).
++const float SoftExitLeast = 4.0f;
++/// ...the pieces are the ones nearest where they fly out of, of SoftPiecesSampled of the body.
++const int SoftPiecesSampled = 80;
++
++/**
++ * Setting "Obliteration": a hit with less damage than a burst asks took a unit past its overkill (see
++ * FirstPersonMode::unitObliteratedSoftly): it doesn't burst; the hit tears through it as it goes down. Its blood (a machine's
++ * sparks; under water a cloud of its blood for each spout, see bloodInWater) and a few pieces of its body (its voxel body's
++ * cubes or its picture's pixels, see bodyPieces; a body on the floor, see lyingPieces) fly out the way the hit went, as
++ * SoftSpoutsMany and the rest say: a round's spouting from where it went in, back towards the shooter, and from across the
++ * body, where it came out; a blast's spraying wide out of the side turned from it; a blow's flung out as a line along the
++ * swing.
++ * The blood stains what it meets (setting "Obliteration gore"). Only a unit in sight (a body on a tile in sight), not the
++ * one looked through; nothing with particles off.
++ * @param unit The unit.
++ * @param relative Where the hit met it, from its middle, as the game gives it (voxels for a round or a blow).
++ * @param through The way the hit went through it, across the map (straight up from under it).
++ * @param line A blow's swing: the way its edge went.
++ * @param kind The hit.
++ * @param burn How much the hit chars the pieces, 0 to 16 shades.
++ */
++void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn)
++{
++	typedef FirstPersonParticles P;
++	if (!unit || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit)
++	{
++		return;
++	}
++	// Its middle and where the hit met it (a blast's: its middle), and pieces of its body; one out cold, its body's middle
++	// on the floor.
++	std::vector<BodyPiece> pieces;
++	float middle[3], struck[3];
++	int size = std::max(1, unit->getArmor()->getSize());
++	if (unit->getStatus() == STATUS_UNCONSCIOUS)
++	{
++		const BattleItem *body = nullptr;
++		for (const BattleItem *item : *_save->getItems())
++		{
++			if (item->getUnit() == unit && item->getTile())
++			{
++				body = item;
++				break;
++			}
++		}
++		// (seen as the view draws it, on a tile seen before, as watchUnits takes a body: the game's sight may leave out one just
++		// below a ledge the soldier stands on)
++		if (!body || !(_tileViews[_save->getTileIndex(body->getTile()->getPosition())].discovered || body->getTile()->getVisible() > 0 || _save->getDebugMode()))
++		{
++			return;
++		}
++		double ground[3];
++		lyingPieces(body, SoftPiecesSampled, pieces, ground);
++		middle[0] = (float)ground[0];
++		middle[1] = (float)ground[1];
++		middle[2] = (float)ground[2] + BodySprayHeight;
++		std::copy(middle, middle + 3, struck);
++		size = 1;
++	}
++	else
++	{
++		if (!unit->getVisible() && !_save->getDebugMode())
++		{
++			return;
++		}
++		double feet[3];
++		double lift = 0.0;
++		bodyPieces(unit, SoftPiecesSampled, pieces, feet, lift);
++		const double unitScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0, height = unit->getHeight() * unitScale;
++		middle[0] = (float)feet[0];
++		middle[1] = (float)feet[1];
++		middle[2] = (float)(feet[2] + 0.5 * height);
++		std::copy(middle, middle + 3, struck);
++		if (kind != SoftBlast)
++		{
++			// (as a chip flies from it, see armourChips)
++			struck[0] = (float)feet[0] + relative.x;
++			struck[1] = (float)feet[1] + relative.y;
++			struck[2] = (float)std::clamp(feet[2] - lift + unit->getFloatHeight() + relative.z, feet[2], feet[2] + height);
++		}
++	}
++	const int tiles = size * size;
++	_particles.makeRoom(ObliterationRoomKept + (size_t)(100 * tiles));
++	if (_particles.room() <= ObliterationRoomKept)
++	{
++		return;
++	}
++	const bool flesh = bleedsWhenBurst(_game->getMod()->getFirstPerson(), unit);
++	const bool inWater = flesh && bloodInWater();
++	const std::vector<Uint8> &blood = bloodOf(unit);
++	int bloodPick = 0;
++	auto bloodColor = [&]() { return blood.empty() ? _colors.blood[bloodPick++ & 1] : blood[std::min(blood.size() - 1, (size_t)(_particles.random() * blood.size()))]; };
++	// (a random way in all directions, spread evenly over a sphere)
++	auto anyWay = [this](float way[3]) {
++		const float yaw = _particles.random(0.0f, 6.2831853f), z = _particles.random(-1.0f, 1.0f), flat = std::sqrt(std::max(0.0f, 1.0f - z * z));
++		way[0] = flat * std::cos(yaw); way[1] = flat * std::sin(yaw); way[2] = z;
++	};
++	auto normalized = [](float way[3]) {
++		const float length = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
++		if (length > 0.001f) for (int axis = 0; axis < 3; ++axis) way[axis] /= length;
++	};
++	// A drop of its blood flying `way` at `speed`, landing as a burst's do (a machine's spark; under water a cloud of its blood
++	// drifting that way).
++	auto drop = [&](const float from[3], const float way[3], float speed, float jitter) {
++		P::Particle particle;
++		for (int axis = 0; axis < 3; ++axis) particle.pos[axis] = from[axis] + _particles.random(-1.0f, 1.0f);
++		particle.age = 0.0f;
++		particle.group = P::EFFECT;
++		if (inWater)
++		{
++			for (int axis = 0; axis < 3; ++axis) particle.vel[axis] = way[axis] * speed * 0.1f + _particles.random(-3.0f, 3.0f);
++			particle.life = _particles.random(BloodCloudHitLifeLeast, BloodCloudHitLifeMost); particle.gravity = -0.5f; particle.drag = 0.8f;
++			particle.color = bloodColor(); particle.size = (Uint8)_particles.random(0.0f, 3.99f); // (which of the smoke's four frames it begins on)
++			particle.kind = P::WISP;
++		}
++		else if (flesh)
++		{
++			for (int axis = 0; axis < 3; ++axis) particle.vel[axis] = way[axis] * speed + _particles.random(-jitter, jitter);
++			particle.life = _particles.random(1.2f, 2.4f); particle.gravity = 200.0f; particle.drag = 0.5f;
++			particle.color = bloodColor(); particle.size = (Uint8)_particles.random(3.0f, 5.99f); particle.kind = P::CHUNK;
++			particle.stain = Options::fpsObliterationGore ? 1 : 0; // (setting "Obliteration gore": it stains what it meets, see addGore)
++		}
++		else
++		{
++			for (int axis = 0; axis < 3; ++axis) particle.vel[axis] = way[axis] * speed + _particles.random(-jitter, jitter);
++			particle.life = _particles.random(0.3f, 0.8f); particle.gravity = 150.0f; particle.drag = 0.6f;
++			particle.color = _particles.random() < 0.5f ? _colors.spark : _colors.fire[1]; particle.size = 2; particle.kind = P::GLOW;
++		}
++		_particles.add(particle);
++	};
++	// A spout: SoftSpoutDrops drops one after another along a way up to SoftSpoutCone off `side`, a little up, each slower
++	// than the last (a jet, strung out as it flies); under water one cloud.
++	auto spout = [&](const float from[3], const float side[3], float speed) {
++		float way[3], any[3];
++		anyWay(any);
++		for (int axis = 0; axis < 3; ++axis) way[axis] = side[axis] + any[axis] * SoftSpoutCone;
++		way[2] += _particles.random(0.1f, 0.4f);
++		normalized(way);
++		const float pace = speed * _particles.random(0.8f, 1.2f);
++		for (int k = 0; k < (inWater ? 1 : SoftSpoutDrops); ++k) drop(from, way, pace * (1.0f - 0.5f * k / SoftSpoutDrops), 3.0f);
++	};
++	// Pieces of its body, the `count` nearest `from`, flying out `side` and up, up to `spread` off it, charred by the hit.
++	auto chunks = [&](const float from[3], const float side[3], int count, float speedLeast, float speedMost, float spread) {
++		auto apart = [&](const BodyPiece &piece) {
++			const float dx = piece.pos[0] - from[0], dy = piece.pos[1] - from[1], dz = piece.pos[2] - from[2];
++			return dx * dx + dy * dy + dz * dz;
++		};
++		const size_t taken = std::min(pieces.size(), (size_t)std::max(0, count));
++		std::partial_sort(pieces.begin(), pieces.begin() + taken, pieces.end(), [&](const BodyPiece &a, const BodyPiece &b) { return apart(a) < apart(b); });
++		for (size_t index = 0; index < taken; ++index)
++		{
++			const BodyPiece &piece = pieces[index];
++			P::Particle chunk;
++			std::copy(piece.pos, piece.pos + 3, chunk.pos);
++			float any[3];
++			anyWay(any);
++			const float speed = _particles.random(speedLeast, speedMost);
++			for (int axis = 0; axis < 3; ++axis) chunk.vel[axis] = (side[axis] + any[axis] * spread) * speed;
++			chunk.vel[2] += _particles.random(10.0f, 35.0f);
++			chunk.age = 0.0f;
++			chunk.life = _particles.random(2.0f, 4.0f);
++			chunk.gravity = 190.0f;
++			chunk.drag = 0.4f;
++			chunk.size = (Uint8)_particles.random(5.0f, 9.99f); // (a burst's are 5 to 12; 8 is about a voxel)
++			chunk.kind = P::CHUNK;
++			chunk.group = P::EFFECT;
++			chunk.color = piece.color;
++			chunk.burn = (Uint8)std::lround(burn * _particles.random());
++			_particles.add(chunk);
++		}
++	};
++	// A quick cloud of its blood puffing out `side` and gone within a second, and its blood on the lens close before the eye:
++	// SoftBurstShare of a burst's (see burstPieces). Flesh on land only.
++	auto splash = [&](const float from[3], const float side[3]) {
++		if (!flesh || inWater)
++		{
++			return;
++		}
++		const Uint8 splashColor = splashColorOf(blood);
++		if (Options::fpsObliterationLens) spatterLens(from, splashColor, SoftBurstShare);
++		for (int puff = 0; puff < (int)(BloodSplashPuffs * SoftBurstShare) * tiles; ++puff)
++		{
++			P::Particle cloud;
++			float way[3];
++			anyWay(way);
++			for (int axis = 0; axis < 3; ++axis)
++			{
++				cloud.pos[axis] = from[axis] + _particles.random(-2.0f, 2.0f) * size;
++				cloud.vel[axis] = side[axis] * _particles.random(20.0f, 60.0f) + way[axis] * _particles.random(10.0f, 30.0f);
++			}
++			cloud.vel[2] = cloud.vel[2] * 0.4f + _particles.random(0.0f, 5.0f);
++			cloud.age = 0.0f; cloud.life = _particles.random(BloodSplashLifeLeast, BloodSplashLifeMost); cloud.gravity = 0.0f; cloud.drag = 5.0f;
++			cloud.color = splashColor;
++			cloud.burn = 1; // (a burst's: drawn thicker and growing faster than blood in water, see drawSeeThroughSmoke)
++			cloud.size = (Uint8)_particles.random(0.0f, 3.99f); // (which of the smoke's four frames it begins on)
++			cloud.kind = P::WISP; cloud.group = P::EFFECT;
++			_particles.add(cloud);
++		}
++	};
++	const float front[3] = { -through[0], -through[1], -through[2] };
++	if (kind == SoftPierce || kind == SoftShot)
++	{
++		// (where it came out: on along the way it went, as far past the body's middle as it went in before it, a few voxels at the
++		// least, at that height)
++		const float before = (middle[0] - struck[0]) * through[0] + (middle[1] - struck[1]) * through[1];
++		const float across = std::max(2.0f * before, SoftExitLeast * size);
++		const float out[3] = { struck[0] + through[0] * across, struck[1] + through[1] * across, struck[2] + through[2] * across };
++		const bool piercing = kind == SoftPierce;
++		const float *manyFrom = piercing ? out : struck, *fewFrom = piercing ? struck : out;
++		const float *manyWay = piercing ? through : front, *fewWay = piercing ? front : through;
++		for (int k = 0; k < SoftSpoutsMany; ++k) spout(manyFrom, manyWay, SoftSpoutSpeed);
++		for (int k = 0; k < SoftSpoutsFew; ++k) spout(fewFrom, fewWay, SoftSpoutSpeed * SoftSpoutSlower);
++		chunks(manyFrom, manyWay, SoftRoundChunks * size, 40.0f, 80.0f, 0.4f);
++		splash(manyFrom, manyWay);
++	}
++	else if (kind == SoftBlast)
++	{
++		// (out of the side turned from the blast, wide, on a bell curve as a burst's spray: see burstPieces)
++		float far[3];
++		for (int axis = 0; axis < 3; ++axis) far[axis] = middle[axis] + through[axis] * 4.0f * size;
++		auto bell = [&](float low, float high) { return low + (high - low) * (_particles.random() + _particles.random() + _particles.random()) / 3.0f; };
++		const int drops = (int)((inWater ? BloodCloudBurstPuffs : flesh ? ObliterationSprayDrops : MachineBurstSparks) * SoftBurstShare) * tiles;
++		for (int k = 0; k < drops; ++k)
++		{
++			float way[3], any[3];
++			anyWay(any);
++			for (int axis = 0; axis < 3; ++axis) way[axis] = through[axis] + any[axis] * SoftBlastSpread;
++			way[2] += _particles.random(0.1f, 0.5f);
++			normalized(way);
++			drop(far, way, bell(20.0f, 110.0f) * 1.3f, 6.0f);
++		}
++		if (!flesh)
++		{
++			const Uint8 smokeColors[2] = { _colors.smoke, shadeColor(_colors.smoke, 2) };
++			_particles.burst(far, std::max(1, (int)(MachineBurstSmoke * SoftBurstShare)) * tiles, P::LIT, P::EFFECT, smokeColors, 2, 3, 12, 0.7f, -8, 0.8f, 1.5f, 3.0f, 6);
++		}
++		chunks(far, through, SoftBlastChunks * size, 40.0f, 100.0f, SoftBlastSpread);
++		splash(far, through);
++	}
++	else
++	{
++		// (each drop from a point along the cut, flung along it, the further from the middle the faster, and out of it back
++		// towards the striker: a line along the swing, growing as it flies)
++		for (int k = 0; k < (inWater ? 3 : SoftCutDrops); ++k)
++		{
++			const float at = _particles.random(-0.5f, 0.5f);
++			const float fling = (at + SoftCutLead) * SoftCutFling * _particles.random(0.8f, 1.2f), out = SoftCutOut * _particles.random(0.6f, 1.4f);
++			float from[3], way[3];
++			for (int axis = 0; axis < 3; ++axis)
++			{
++				from[axis] = struck[axis] + line[axis] * at * SoftCutLength * size;
++				way[axis] = line[axis] * fling + front[axis] * out;
++			}
++			way[2] += _particles.random(5.0f, 20.0f);
++			const float speed = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
++			normalized(way);
++			drop(from, way, speed, 2.0f);
++		}
++		chunks(struck, line, SoftCutChunks * size, 30.0f, 60.0f, 0.3f);
++		splash(struck, front);
 +	}
 +}
 +
@@ -102030,9 +102580,9 @@ index 000000000..ef11e72f3
 +	{
 +		// A machine: sparks every way, falling, and a puff of smoke rising.
 +		const Uint8 sparkColors[2] = { _colors.spark, _colors.fire[1] };
-+		_particles.burst(middle, 45 * tiles, P::GLOW, P::EFFECT, sparkColors, 2, 40, 120, 0.4f, 150, 0.6f, 0.3f, 0.8f, 2);
++		_particles.burst(middle, MachineBurstSparks * tiles, P::GLOW, P::EFFECT, sparkColors, 2, 40, 120, 0.4f, 150, 0.6f, 0.3f, 0.8f, 2);
 +		const Uint8 smokeColors[2] = { _colors.smoke, shadeColor(_colors.smoke, 2) };
-+		_particles.burst(middle, 12 * tiles, P::LIT, P::EFFECT, smokeColors, 2, 3, 12, 0.7f, -8, 0.8f, 1.5f, 3.0f, 6);
++		_particles.burst(middle, MachineBurstSmoke * tiles, P::LIT, P::EFFECT, smokeColors, 2, 3, 12, 0.7f, -8, 0.8f, 1.5f, 3.0f, 6);
 +	}
 +}
 +
@@ -134913,10 +135463,10 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..e8191b21c
+index 000000000..10e07d34f
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
-@@ -0,0 +1,1651 @@
+@@ -0,0 +1,1655 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -135333,7 +135883,7 @@ index 000000000..e8191b21c
 +			"fpsHitboxes", "fpsGlowingOutlines", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
 +		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds", "fpsBurstSoundFreeze" } },
 +		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsCommandFeed" } },
-+		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoLaser", "fpsIsoArcs", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
++		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoLaser", "fpsIsoArcs", "fpsIsoAim", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
 +		{ "STR_FPS_SECTION_VR", { "fpsVrMode", "fpsVrEyeSize", "fpsVrWeapon", "fpsVrTurning", "fpsVrLaser", "fpsVrSmoothing", "fpsVrFoveation" } },
 +		{ "STR_FPS_SECTION_GPU", { "fpsViewResolution", "fpsHudScale", "fpsRenderScale", "fpsPixelSize", "fpsShadows", "fpsSupersampling", "fpsSoftShadows", "fpsAllLightShadows", "fpsAmbientOcclusion",
 +			"fpsTrueColor", "fpsSmoothLight", "fpsColoredLights", "fpsReflections", "fpsLiquidScreens", "fpsLightShafts", "fpsSurfaceRelief", "fpsMetallic", "fpsVrCardEyes", "FPS", "fpsCounter" } },
@@ -135583,6 +136133,10 @@ index 000000000..e8191b21c
 +		{
 +			static const char *const flightNames[] = { "STR_FPS_ISO_FLIGHT_OFF", "STR_FPS_ISO_FLIGHT_QUICK", "STR_FPS_ISO_FLIGHT_SMOOTH" };
 +			return std::string(tr(flightNames[std::clamp(*option.asInt(), 0, 2)]));
++		}
++		if (option.id() == "fpsIsoAim")
++		{
++			return std::string(tr(*option.asInt() == 1 ? "STR_FPS_ISO_AIM_EXACT" : "STR_FPS_ISO_AIM_CLASSIC"));
 +		}
 +		if (option.id() == "fpsIsoResolution")
 +		{
@@ -136070,8 +136624,8 @@ index 000000000..e8191b21c
 +			}
 +			*value = steps[(at + direction + count) % count];
 +		}
-+		// 3DIso's art (research): either button switches.
-+		else if (value == &Options::fpsIsoArt)
++		// 3DIso's art (research) and its aim (classic, exact): either button switches.
++		else if (value == &Options::fpsIsoArt || value == &Options::fpsIsoAim)
 +		{
 +			*value = *value == 1 ? 0 : 1;
 +		}

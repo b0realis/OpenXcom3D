@@ -773,12 +773,14 @@ bool solidGroundBelow(const Mod *mod, const Tile *below)
  * (TFTD's Gauss is the laser's, Sonic the plasma's) and a heavy armour-piercing bullet's don't ignore overkill, as XPiratez and The X-Com Files give theirs (their overkill is on 137 of XPiratez's 200 explosives, 52 of its
  * 69 plasma weapons, 19 of its 83 lasers; The X-Com Files': 54 of 94, 33 of 38, 40 of 50; seldom a bullet, a blade or
  * a stun): a unit they take below minus ClassicOverKill of its health (see overKillShare) dies leaving no corpse, as
- * the map burns it, and with "Obliteration" bursts in 3D. Only with OpenXcom3D's mod on.
+ * the map burns it, and with "Obliteration" bursts in 3D. Only with OpenXcom3D's mod on. An explosion's, a laser's or
+ * plasma's hit with less damage than ObliterationDamageLeast gets none (see overkillHeldBack): the unit keeps its corpse.
  * @param mod The game's rules.
  * @param type The hit's damage type.
  * @param scratch Room for an altered copy.
  * @param roundPower The power of the round that hit (its ammunition's, or the weapon's own; 0 none): an armour-piercing bullet's
  *   has overkill from BulletBurstsFromPower.
+ * @param damage The hit's damage, as the game rolled it (before the unit's resistance and armour).
  * @return The type to go by: the hit's own, or the copy with overkill.
  */
 /// The least power of the round (its ammunition's, or the weapon's own) whose armour-piercing bullet "Universal obliteration"
@@ -786,8 +788,29 @@ bool solidGroundBelow(const Mod *mod, const Tile *below)
 /// a mod's rail gun's; not a rifle's (30), a pistol's (26), TFTD's dart guns' (26) or jet harpoon's (32), nor the
 /// auto-cannon's (42). The owner: "normal rifles/pistols should not cause obliterations!"
 const int BulletBurstsFromPower = 50;
+/// The least damage of a hit (as the game rolled it, before the unit's resistance and armour) that bursts a unit past its
+/// overkill (a tester, GitHub issue #307: "Plasma, laser, explosive, don't gib under 50 ... better suits a lot of mods with
+/// lower power plasma or lasers"). Under it the explosions, lasers and plasma "Universal obliteration" gives overkill leave
+/// the unit its corpse (see overkillHeldBack), and a hit past the overkill threshold, the setting's or a mod's own, shows
+/// softly in 3D (see unitKilledByHit).
+const int ObliterationDamageLeast = 50;
 
-const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch, int roundPower)
+/**
+ * Setting "Universal obliteration": does it hold back the overkill it gives a hit's damage type (see overkillDamageType)? An
+ * explosion's, a laser's or plasma's (with none of the mod's own) under ObliterationDamageLeast of damage. Only with
+ * OpenXcom3D's mod on.
+ * @param mod The game's rules.
+ * @param type The hit's damage type, the mod's own.
+ * @param damage The hit's damage, as the game rolled it.
+ * @return True if the hit goes without overkill.
+ */
+static bool overkillHeldBack(const Mod *mod, const RuleDamageType *type, int damage)
+{
+	return Options::fpsObliterationClassic && mod && type && mod->getFirstPerson().isEnabled() && type->IgnoreOverKill && damage < ObliterationDamageLeast
+		&& (type->ResistType == DT_HE || type->ResistType == DT_LASER || type->ResistType == DT_PLASMA);
+}
+
+const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch, int roundPower, int damage)
 {
 	if (!Options::fpsObliterationClassic || !type || !mod || !mod->getFirstPerson().isEnabled())
 	{
@@ -806,6 +829,7 @@ const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *t
 	// rifle's or a pistol's burst a unit now and then, the owner: "normal rifles/pistols should not cause obliterations!")
 	const bool bullet = type->ResistType == DT_AP && roundPower >= BulletBurstsFromPower;
 	if (type->ResistType != DT_HE && type->ResistType != DT_LASER && type->ResistType != DT_PLASMA && !bullet) return type;
+	if (overkillHeldBack(mod, type, damage)) return type; // (a weak plasma pistol's shot, a blast's edge: GitHub issue #307)
 	scratch = *type;
 	scratch.IgnoreOverKill = false;
 	return &scratch;
@@ -1765,6 +1789,12 @@ void createOptions(std::vector<OptionInfo> &options)
 	// line to where it goes; a throw or an arcing shot, its curve and landing (see FirstPersonMode::updateIsoTrajectory). On.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoLaser", &fpsIsoLaser, true, "STR_FPS_ISO_LASER", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoArcs", &fpsIsoArcs, true, "STR_FPS_ISO_ARCS", category));
+	// 3DIso's aim (a player, GitHub issue #308: "having it on all the time is, functionally, more painful than I anticipated",
+	// "mouse on unit aims always at its center mass ... default off, while alt enables fine shooting"): 0 Classic, a straight
+	// shot fired from the map goes for its tile as the game aims it (a unit's middle), as before 1.18's exact aim; 1 Exact,
+	// for the point under the cursor; with Classic, Alt held as it fires gives the exact point (see FirstPersonMode::isoAimsExact).
+	// First person keeps its own "Aim at exact point". Classic for new and older profiles alike (the owner's word).
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoAim", &fpsIsoAim, 0, "STR_FPS_ISO_AIM", category));
 	// (3DIso's level changes and art switches gliding, or at once as on the map: a player, GitHub issue #281)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoSmooth", &fpsIsoSmooth, true, "STR_FPS_ISO_SMOOTH", category));
 	// The isometric map as a command post's screens (see CommandFeed; the owner: "Live command feed - herein the iso mode
@@ -2394,6 +2424,14 @@ void isoExactAim(BattlescapeState *state, BattleAction &action)
 }
 
 /**
+ * Alt held as a shot fired from the map at 3DIso's picture leaves, for its exact point (see FirstPersonApi.h, FirstPersonMode::isoAltAims).
+ */
+bool isoAltAims(BattlescapeState *state, const BattleAction &action)
+{
+	return FirstPersonMode::isoAltAims(state, action);
+}
+
+/**
  * Whether a move of the player's own walks round a fall where it can (see Pathfinding::calculate): with OpenXcom3D's mod on.
  */
 bool movesAvoidFalls(const SavedBattleGame *save)
@@ -2413,11 +2451,41 @@ bool forceShortestHeld(const SavedBattleGame *save)
 }
 
 /**
- * Setting "Obliteration": a unit beyond the game's overkill bursts in 3D (see FirstPersonApi.h, FirstPersonMode::unitObliterated).
+ * Setting "Obliteration": a hit took a unit's health to nothing (TileEngine::hitUnit, after the damage; see FirstPersonApi.h).
+ * Past the game's overkill (BattleUnit::getOverKillDamage above 0, its rule for a unit that leaves no corpse) it bursts in 3D
+ * (see FirstPersonMode::unitObliterated); with less damage than ObliterationDamageLeast softly, the hit tearing through it as
+ * its body goes down (see FirstPersonMode::unitObliteratedSoftly). A hit whose overkill "Universal obliteration" held back (see
+ * overkillHeldBack) that took the health past where that overkill would have begun shows softly too, the unit keeping its
+ * corpse (the owner, GitHub issue #307: "Rules + look, ours only").
+ * @param save The battle.
+ * @param unit The unit hit.
+ * @param relative Where the hit met it, from its middle (see TileEngine::hitUnit).
+ * @param type The damage type the hit went by (see overkillDamageType).
+ * @param damage The hit's damage, as the game rolled it.
+ * @param healthBefore The unit's health before the hit.
+ * @param attack The attack: who struck, with what, and whether a blow (BA_HIT).
  */
-void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type)
+void unitKilledByHit(SavedBattleGame *save, BattleUnit *unit, const Position &relative, const RuleDamageType *type, int damage, int healthBefore, const BattleActionAttack &attack)
 {
-	FirstPersonMode::unitObliterated(state, unit, relative, type);
+	if (!save || !unit || !type || unit->getHealth() > 0)
+	{
+		return;
+	}
+	BattlescapeState *state = save->getBattleState();
+	const bool melee = attack.type == BA_HIT;
+	if (unit->getOverKillDamage() > 0)
+	{
+		if (damage < ObliterationDamageLeast) FirstPersonMode::unitObliteratedSoftly(state, unit, relative, type, attack.attacker, attack.weapon_item, melee, false);
+		else FirstPersonMode::unitObliterated(state, unit, relative, type);
+		return;
+	}
+	// (the health it lost before the game's floor at 0, see noteHealthDamage, against where the overkill would have begun: see
+	// BattleUnit::getOverKillDamage)
+	const int overkillFrom = (int)(unit->getBaseStats()->health * overKillShare(unit->getArmor()->getOverKill()));
+	if (overkillHeldBack(save->getMod(), type, damage) && lastHealthDamage() - healthBefore > overkillFrom)
+	{
+		FirstPersonMode::unitObliteratedSoftly(state, unit, relative, type, attack.attacker, attack.weapon_item, melee, true);
+	}
 }
 
 /**

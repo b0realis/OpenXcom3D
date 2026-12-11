@@ -1776,6 +1776,9 @@ const float BloodSplashOpacity = 0.75f, BloodSplashIn = 0.12f;
 /// nearest colours were no longer the blood's hue (a green cloud went navy and grey over the sky).
 const double BloodSplashLeastShare = 0.75;
 const double BloodSplashScaleFrom = 0.6, BloodSplashScaleTo = 1.3;
+/// A machine bursting (setting "Obliteration") throws MachineBurstSparks sparks a tile, and MachineBurstSmoke puffs of smoke
+/// (see burstPieces).
+const int MachineBurstSparks = 45, MachineBurstSmoke = 12;
 /// A burst's body (the owner: "Make the whole obliteration visceral"): ObliterationGoreShare of its pieces are meat, in its
 /// blood's shades ObliterationGoreDarker darker, and one piece in ObliterationDripEvery drips ObliterationDrips drops of its
 /// blood behind it as it flies, each ObliterationDripLag slower; a body that bleeds sprays ObliterationSprayDrops drops a
@@ -1945,7 +1948,7 @@ void FirstPersonView::watchUnits()
 		// Setting "Blood on the lens": a kill of a unit that bleeds in the next tile, a blow or a hit that takes its health (not
 		// stun), or a shot of which LensPelletsLeast pellets met it, as close as LensPelletTiles (see LensKillShare). The
 		// tiles counted from the one looked through to the unit's nearest; on the same level.
-		if (Options::fpsObliterationLens && seen && _cameraUnit && unit != _cameraUnit && !wasDown && !isObliterated(unit))
+		if (Options::fpsObliterationLens && seen && _cameraUnit && unit != _cameraUnit && !wasDown && (!isObliterated(unit) || _obliterationFades.count(unit)))
 		{
 			const auto pellets = _pelletHits.find(unit);
 			const int pelletCount = pellets != _pelletHits.end() ? pellets->second : 0;
@@ -2549,11 +2552,8 @@ void FirstPersonView::tintFading(const BattleUnit *unit, float tinted)
 
 /**
  * Setting "Obliteration": a body lying on the floor bursts the same way (see obliterateUnit): a corpse a blast destroyed
- * (see FirstPersonMode::itemBlasted), or one out cold a hit took beyond its overkill. Its pieces come from its voxel body
- * lying as it fell (setting "Voxel units", a unit one tile big), else from its picture as the map draws it on the floor
- * (the item's floor sprite, composed as drawFloorItems does): the art below the middle of the floor's diamond lying flat
- * on the floor, back where the isometric view puts each pixel (a pixel across the diamond is half a voxel along each of x
- * and y; one down it, a voxel along both), the rest standing on the diamond's middle line. Only on a tile the squad sees.
+ * (see FirstPersonMode::itemBlasted), or one out cold a hit took beyond its overkill. Its pieces come from its body as the
+ * view draws it lying there (see lyingPieces). Only on a tile the squad sees.
  * @param item The body (the item on the floor).
  * @param away The way the pieces fly (see obliterateUnit).
  * @param burn How much the hit chars them, 0 to 16 shades.
@@ -2568,13 +2568,37 @@ void FirstPersonView::obliterateBody(const BattleItem *item, const float away[3]
 	{
 		return;
 	}
+	const BattleUnit *owner = item->getUnit();
+	std::vector<BodyPiece> pieces;
+	double ground[3];
+	lyingPieces(item, ObliterationPieces, pieces, ground);
+	const float middle[3] = { (float)ground[0], (float)ground[1], (float)ground[2] + 3.0f };
+	burstPieces(pieces, middle, away, burn, hot, blast, owner ? bleedsWhenBurst(_game->getMod()->getFirstPerson(), owner) : true, 1, bloodOf(owner ? owner->getArmor() : nullptr, { item->getRules() }, owner && owner->getUnitRules() ? owner->getUnitRules()->getRace() : std::string()), (float)ground[2]);
+}
+
+/**
+ * Pieces of a body lying on the floor as the view draws it (setting "Obliteration", see obliterateBody; a soft burst, see
+ * softBurst): from its voxel body lying as it fell (setting "Voxel units", a unit one tile big), else from its picture as the
+ * map draws it on the floor (the item's floor sprite, composed as drawFloorItems does): the art below the middle of the
+ * floor's diamond lying flat on the floor, back where the isometric view puts each pixel (a pixel across the diamond is half
+ * a voxel along each of x and y; one down it, a voxel along both), the rest standing on the diamond's middle line. Each
+ * where it is and in its colour, `wanted` of them at random.
+ * @param item The body (the item on the floor, on a tile).
+ * @param wanted How many.
+ * @param pieces Given them.
+ * @param ground Set to the floor under it, at its tile's middle, voxels.
+ */
+void FirstPersonView::lyingPieces(const BattleItem *item, int wanted, std::vector<BodyPiece> &pieces, double ground[3])
+{
+	const Tile *tile = item->getTile();
 	const Position at = tile->getPosition();
-	double ground[3] = { at.x * 16.0 + 8.0, at.y * 16.0 + 8.0, at.z * 24.0 - tile->getTerrainLevel() };
+	ground[0] = at.x * 16.0 + 8.0;
+	ground[1] = at.y * 16.0 + 8.0;
+	ground[2] = at.z * 24.0 - tile->getTerrainLevel();
 	if (!_iso) ground[2] = standingHeight(ground);
 	const double itemScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
 	const BattleUnit *owner = item->getUnit();
-	std::vector<BodyPiece> pieces;
-	pieces.reserve(ObliterationPieces);
+	pieces.reserve(pieces.size() + wanted);
 	const bool voxelBodies = _iso ? (_isoExtras & IsoExtraVoxelUnits) != 0 : Options::fpsVoxelUnits;
 	const VoxelUnitModel *body = voxelBodies && _voxelUnits && owner && owner->getArmor()->getSize() == 1 ? _voxelUnits->lastBody(owner) : nullptr;
 	const VoxelUnitModel::FallShape *lying = body ? body->fallAt(1.0) : nullptr;
@@ -2583,7 +2607,7 @@ void FirstPersonView::obliterateBody(const BattleItem *item, const float away[3]
 		auto well = _facingsWell.find(owner);
 		const double angle = (well != _facingsWell.end() ? well->second : owner->getDirection()) * Pi / 4.0, cosine = std::cos(angle), sine = std::sin(angle);
 		const double measure = body->unit * itemScale;
-		for (int piece = 0; piece < ObliterationPieces; ++piece)
+		for (int piece = 0; piece < wanted; ++piece)
 		{
 			const size_t k = std::min(lying->right.size() - 1, (size_t)(_particles.random() * lying->right.size()));
 			if (!lying->colour[k]) continue;
@@ -2605,7 +2629,7 @@ void FirstPersonView::obliterateBody(const BattleItem *item, const float away[3]
 				if (color && (color & 15) < OutlineShade) drawn.push_back(y * SpriteBufferSize + x); // (not its dark outline)
 			}
 		}
-		for (int piece = 0; piece < ObliterationPieces && !drawn.empty(); ++piece)
+		for (int piece = 0; piece < wanted && !drawn.empty(); ++piece)
 		{
 			const int pixel = drawn[std::min(drawn.size() - 1, (size_t)(_particles.random() * drawn.size()))];
 			const double across = pixel % SpriteBufferSize + _particles.random() - 32.0, down = pixel / SpriteBufferSize + _particles.random() - 40.0;
@@ -2617,8 +2641,6 @@ void FirstPersonView::obliterateBody(const BattleItem *item, const float away[3]
 		}
 		_spriteBuffer->clear();
 	}
-	const float middle[3] = { (float)ground[0], (float)ground[1], (float)ground[2] + 3.0f };
-	burstPieces(pieces, middle, away, burn, hot, blast, owner ? bleedsWhenBurst(_game->getMod()->getFirstPerson(), owner) : true, 1, bloodOf(owner ? owner->getArmor() : nullptr, { item->getRules() }, owner && owner->getUnitRules() ? owner->getUnitRules()->getRace() : std::string()), (float)ground[2]);
 }
 
 /**
@@ -2731,7 +2753,8 @@ const int ArmourChipPer = 10, ArmourChipsMost = 10, ArmourChipSampled = 80;
  * "Voxel units", else its picture's pixels: see bodyPieces) nearest where it was struck flies a short way out from there, in
  * their colours, and falls: a round's from its point of impact; a blast's from the side turned to it. Smaller and far fewer
  * than a burst's pieces (see ArmourChipPer): a light hit mostly none. Only a unit in sight, standing, not the one looked
- * through, and not one bursting into its pieces anyway (setting "Obliteration").
+ * through, and not one bursting into its pieces anyway (setting "Obliteration"; one going down fading out, softly burst, as
+ * any: see FirstPersonMode::unitObliteratedSoftly).
  * @param unit The unit hit.
  * @param damage What the hit took off it: its health's and its armour's points.
  * @param relative Where it was struck from its middle, as the game gives it: voxels for a shot or a blow, a way in tiles for a blast.
@@ -2740,8 +2763,9 @@ const int ArmourChipPer = 10, ArmourChipsMost = 10, ArmourChipSampled = 80;
 void FirstPersonView::armourChips(const BattleUnit *unit, int damage, const Position &relative, bool direct)
 {
 	typedef FirstPersonParticles P;
-	if (!unit || damage < ArmourChipPer || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit || unit->isOut() || isObliterated(unit)
-		|| (unit->getHealth() <= 0 && unit->getOverKillDamage() > 0) || (!unit->getVisible() && !_save->getDebugMode()))
+	if (!unit || damage < ArmourChipPer || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit || unit->isOut()
+		|| ((isObliterated(unit) || (unit->getHealth() <= 0 && unit->getOverKillDamage() > 0)) && _obliterationFades.count(unit) == 0)
+		|| (!unit->getVisible() && !_save->getDebugMode()))
 	{
 		return;
 	}
@@ -2804,6 +2828,287 @@ void FirstPersonView::armourChips(const BattleUnit *unit, int damage, const Posi
 		chip.group = P::EFFECT;
 		chip.color = piece.color;
 		_particles.add(chip);
+	}
+}
+
+/// Setting "Obliteration": a soft burst (see softBurst; a tester, GitHub issue #307: "For rounds that hit overkill threshold,
+/// but are under 50, provide blood spout 3 out front at 1/4 velocity, 5 out back, higher velocity, to emulate a round
+/// absolutely blowing through. few armor chunks flying out of back"). A round's blood spouts out of the side it went in by and
+/// the side it came out by: SoftSpoutsMany spouts on one side at SoftSpoutSpeed (voxels a second), SoftSpoutsFew on the other
+/// at SoftSpoutSlower of it (an armour-piercing round's many out of the back; another's out of the front, "reverse of armor
+/// piercing, spraying more out front, than back"), SoftSpoutDrops drops each, a spout up to SoftSpoutCone off its side's way;
+/// SoftRoundChunks pieces of the body fly out of the side of the many. A blast's ("sprays blood / few chunks in a wide spray
+/// behind, 1/5th the blood if gib, maybe 5 armor chunks") sprays SoftBurstShare of a burst's blood (ObliterationSprayDrops; a
+/// machine's sparks and smoke) and SoftBlastChunks pieces a tile across out of the side turned from it, up to SoftBlastSpread
+/// off that way. A blow's ("sprays in a line along common cut angle of swing") flings SoftCutDrops drops from along
+/// SoftCutLength voxels of the cut, along the swing: each flung along the cut, the faster the further along it (SoftCutFling
+/// voxels a second a cut's length on), counted from SoftCutLead of its length back from its middle (so more of it goes the way
+/// the edge went), and SoftCutOut out of the cut, back towards the striker: the blood flies out as a line drawn along the
+/// swing; and SoftCutChunks pieces along the swing. Each puffs SoftBurstShare of a burst's quick cloud of blood
+/// (BloodSplashPuffs) and throws as much of its blood on the lens (setting "Blood on the lens").
+const int SoftSpoutsMany = 5, SoftSpoutsFew = 3, SoftSpoutDrops = 8, SoftRoundChunks = 3, SoftBlastChunks = 5, SoftCutDrops = 30, SoftCutChunks = 3;
+const float SoftSpoutSpeed = 90.0f, SoftSpoutSlower = 0.25f, SoftSpoutCone = 0.45f, SoftBurstShare = 0.2f, SoftBlastSpread = 0.9f;
+const float SoftCutLength = 12.0f, SoftCutLead = 0.3f, SoftCutFling = 110.0f, SoftCutOut = 35.0f;
+/// ...a round comes out at least SoftExitLeast voxels on from where it went in (one that grazed the body).
+const float SoftExitLeast = 4.0f;
+/// ...the pieces are the ones nearest where they fly out of, of SoftPiecesSampled of the body.
+const int SoftPiecesSampled = 80;
+
+/**
+ * Setting "Obliteration": a hit with less damage than a burst asks took a unit past its overkill (see
+ * FirstPersonMode::unitObliteratedSoftly): it doesn't burst; the hit tears through it as it goes down. Its blood (a machine's
+ * sparks; under water a cloud of its blood for each spout, see bloodInWater) and a few pieces of its body (its voxel body's
+ * cubes or its picture's pixels, see bodyPieces; a body on the floor, see lyingPieces) fly out the way the hit went, as
+ * SoftSpoutsMany and the rest say: a round's spouting from where it went in, back towards the shooter, and from across the
+ * body, where it came out; a blast's spraying wide out of the side turned from it; a blow's flung out as a line along the
+ * swing.
+ * The blood stains what it meets (setting "Obliteration gore"). Only a unit in sight (a body on a tile in sight), not the
+ * one looked through; nothing with particles off.
+ * @param unit The unit.
+ * @param relative Where the hit met it, from its middle, as the game gives it (voxels for a round or a blow).
+ * @param through The way the hit went through it, across the map (straight up from under it).
+ * @param line A blow's swing: the way its edge went.
+ * @param kind The hit.
+ * @param burn How much the hit chars the pieces, 0 to 16 shades.
+ */
+void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn)
+{
+	typedef FirstPersonParticles P;
+	if (!unit || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit)
+	{
+		return;
+	}
+	// Its middle and where the hit met it (a blast's: its middle), and pieces of its body; one out cold, its body's middle
+	// on the floor.
+	std::vector<BodyPiece> pieces;
+	float middle[3], struck[3];
+	int size = std::max(1, unit->getArmor()->getSize());
+	if (unit->getStatus() == STATUS_UNCONSCIOUS)
+	{
+		const BattleItem *body = nullptr;
+		for (const BattleItem *item : *_save->getItems())
+		{
+			if (item->getUnit() == unit && item->getTile())
+			{
+				body = item;
+				break;
+			}
+		}
+		// (seen as the view draws it, on a tile seen before, as watchUnits takes a body: the game's sight may leave out one just
+		// below a ledge the soldier stands on)
+		if (!body || !(_tileViews[_save->getTileIndex(body->getTile()->getPosition())].discovered || body->getTile()->getVisible() > 0 || _save->getDebugMode()))
+		{
+			return;
+		}
+		double ground[3];
+		lyingPieces(body, SoftPiecesSampled, pieces, ground);
+		middle[0] = (float)ground[0];
+		middle[1] = (float)ground[1];
+		middle[2] = (float)ground[2] + BodySprayHeight;
+		std::copy(middle, middle + 3, struck);
+		size = 1;
+	}
+	else
+	{
+		if (!unit->getVisible() && !_save->getDebugMode())
+		{
+			return;
+		}
+		double feet[3];
+		double lift = 0.0;
+		bodyPieces(unit, SoftPiecesSampled, pieces, feet, lift);
+		const double unitScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0, height = unit->getHeight() * unitScale;
+		middle[0] = (float)feet[0];
+		middle[1] = (float)feet[1];
+		middle[2] = (float)(feet[2] + 0.5 * height);
+		std::copy(middle, middle + 3, struck);
+		if (kind != SoftBlast)
+		{
+			// (as a chip flies from it, see armourChips)
+			struck[0] = (float)feet[0] + relative.x;
+			struck[1] = (float)feet[1] + relative.y;
+			struck[2] = (float)std::clamp(feet[2] - lift + unit->getFloatHeight() + relative.z, feet[2], feet[2] + height);
+		}
+	}
+	const int tiles = size * size;
+	_particles.makeRoom(ObliterationRoomKept + (size_t)(100 * tiles));
+	if (_particles.room() <= ObliterationRoomKept)
+	{
+		return;
+	}
+	const bool flesh = bleedsWhenBurst(_game->getMod()->getFirstPerson(), unit);
+	const bool inWater = flesh && bloodInWater();
+	const std::vector<Uint8> &blood = bloodOf(unit);
+	int bloodPick = 0;
+	auto bloodColor = [&]() { return blood.empty() ? _colors.blood[bloodPick++ & 1] : blood[std::min(blood.size() - 1, (size_t)(_particles.random() * blood.size()))]; };
+	// (a random way in all directions, spread evenly over a sphere)
+	auto anyWay = [this](float way[3]) {
+		const float yaw = _particles.random(0.0f, 6.2831853f), z = _particles.random(-1.0f, 1.0f), flat = std::sqrt(std::max(0.0f, 1.0f - z * z));
+		way[0] = flat * std::cos(yaw); way[1] = flat * std::sin(yaw); way[2] = z;
+	};
+	auto normalized = [](float way[3]) {
+		const float length = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
+		if (length > 0.001f) for (int axis = 0; axis < 3; ++axis) way[axis] /= length;
+	};
+	// A drop of its blood flying `way` at `speed`, landing as a burst's do (a machine's spark; under water a cloud of its blood
+	// drifting that way).
+	auto drop = [&](const float from[3], const float way[3], float speed, float jitter) {
+		P::Particle particle;
+		for (int axis = 0; axis < 3; ++axis) particle.pos[axis] = from[axis] + _particles.random(-1.0f, 1.0f);
+		particle.age = 0.0f;
+		particle.group = P::EFFECT;
+		if (inWater)
+		{
+			for (int axis = 0; axis < 3; ++axis) particle.vel[axis] = way[axis] * speed * 0.1f + _particles.random(-3.0f, 3.0f);
+			particle.life = _particles.random(BloodCloudHitLifeLeast, BloodCloudHitLifeMost); particle.gravity = -0.5f; particle.drag = 0.8f;
+			particle.color = bloodColor(); particle.size = (Uint8)_particles.random(0.0f, 3.99f); // (which of the smoke's four frames it begins on)
+			particle.kind = P::WISP;
+		}
+		else if (flesh)
+		{
+			for (int axis = 0; axis < 3; ++axis) particle.vel[axis] = way[axis] * speed + _particles.random(-jitter, jitter);
+			particle.life = _particles.random(1.2f, 2.4f); particle.gravity = 200.0f; particle.drag = 0.5f;
+			particle.color = bloodColor(); particle.size = (Uint8)_particles.random(3.0f, 5.99f); particle.kind = P::CHUNK;
+			particle.stain = Options::fpsObliterationGore ? 1 : 0; // (setting "Obliteration gore": it stains what it meets, see addGore)
+		}
+		else
+		{
+			for (int axis = 0; axis < 3; ++axis) particle.vel[axis] = way[axis] * speed + _particles.random(-jitter, jitter);
+			particle.life = _particles.random(0.3f, 0.8f); particle.gravity = 150.0f; particle.drag = 0.6f;
+			particle.color = _particles.random() < 0.5f ? _colors.spark : _colors.fire[1]; particle.size = 2; particle.kind = P::GLOW;
+		}
+		_particles.add(particle);
+	};
+	// A spout: SoftSpoutDrops drops one after another along a way up to SoftSpoutCone off `side`, a little up, each slower
+	// than the last (a jet, strung out as it flies); under water one cloud.
+	auto spout = [&](const float from[3], const float side[3], float speed) {
+		float way[3], any[3];
+		anyWay(any);
+		for (int axis = 0; axis < 3; ++axis) way[axis] = side[axis] + any[axis] * SoftSpoutCone;
+		way[2] += _particles.random(0.1f, 0.4f);
+		normalized(way);
+		const float pace = speed * _particles.random(0.8f, 1.2f);
+		for (int k = 0; k < (inWater ? 1 : SoftSpoutDrops); ++k) drop(from, way, pace * (1.0f - 0.5f * k / SoftSpoutDrops), 3.0f);
+	};
+	// Pieces of its body, the `count` nearest `from`, flying out `side` and up, up to `spread` off it, charred by the hit.
+	auto chunks = [&](const float from[3], const float side[3], int count, float speedLeast, float speedMost, float spread) {
+		auto apart = [&](const BodyPiece &piece) {
+			const float dx = piece.pos[0] - from[0], dy = piece.pos[1] - from[1], dz = piece.pos[2] - from[2];
+			return dx * dx + dy * dy + dz * dz;
+		};
+		const size_t taken = std::min(pieces.size(), (size_t)std::max(0, count));
+		std::partial_sort(pieces.begin(), pieces.begin() + taken, pieces.end(), [&](const BodyPiece &a, const BodyPiece &b) { return apart(a) < apart(b); });
+		for (size_t index = 0; index < taken; ++index)
+		{
+			const BodyPiece &piece = pieces[index];
+			P::Particle chunk;
+			std::copy(piece.pos, piece.pos + 3, chunk.pos);
+			float any[3];
+			anyWay(any);
+			const float speed = _particles.random(speedLeast, speedMost);
+			for (int axis = 0; axis < 3; ++axis) chunk.vel[axis] = (side[axis] + any[axis] * spread) * speed;
+			chunk.vel[2] += _particles.random(10.0f, 35.0f);
+			chunk.age = 0.0f;
+			chunk.life = _particles.random(2.0f, 4.0f);
+			chunk.gravity = 190.0f;
+			chunk.drag = 0.4f;
+			chunk.size = (Uint8)_particles.random(5.0f, 9.99f); // (a burst's are 5 to 12; 8 is about a voxel)
+			chunk.kind = P::CHUNK;
+			chunk.group = P::EFFECT;
+			chunk.color = piece.color;
+			chunk.burn = (Uint8)std::lround(burn * _particles.random());
+			_particles.add(chunk);
+		}
+	};
+	// A quick cloud of its blood puffing out `side` and gone within a second, and its blood on the lens close before the eye:
+	// SoftBurstShare of a burst's (see burstPieces). Flesh on land only.
+	auto splash = [&](const float from[3], const float side[3]) {
+		if (!flesh || inWater)
+		{
+			return;
+		}
+		const Uint8 splashColor = splashColorOf(blood);
+		if (Options::fpsObliterationLens) spatterLens(from, splashColor, SoftBurstShare);
+		for (int puff = 0; puff < (int)(BloodSplashPuffs * SoftBurstShare) * tiles; ++puff)
+		{
+			P::Particle cloud;
+			float way[3];
+			anyWay(way);
+			for (int axis = 0; axis < 3; ++axis)
+			{
+				cloud.pos[axis] = from[axis] + _particles.random(-2.0f, 2.0f) * size;
+				cloud.vel[axis] = side[axis] * _particles.random(20.0f, 60.0f) + way[axis] * _particles.random(10.0f, 30.0f);
+			}
+			cloud.vel[2] = cloud.vel[2] * 0.4f + _particles.random(0.0f, 5.0f);
+			cloud.age = 0.0f; cloud.life = _particles.random(BloodSplashLifeLeast, BloodSplashLifeMost); cloud.gravity = 0.0f; cloud.drag = 5.0f;
+			cloud.color = splashColor;
+			cloud.burn = 1; // (a burst's: drawn thicker and growing faster than blood in water, see drawSeeThroughSmoke)
+			cloud.size = (Uint8)_particles.random(0.0f, 3.99f); // (which of the smoke's four frames it begins on)
+			cloud.kind = P::WISP; cloud.group = P::EFFECT;
+			_particles.add(cloud);
+		}
+	};
+	const float front[3] = { -through[0], -through[1], -through[2] };
+	if (kind == SoftPierce || kind == SoftShot)
+	{
+		// (where it came out: on along the way it went, as far past the body's middle as it went in before it, a few voxels at the
+		// least, at that height)
+		const float before = (middle[0] - struck[0]) * through[0] + (middle[1] - struck[1]) * through[1];
+		const float across = std::max(2.0f * before, SoftExitLeast * size);
+		const float out[3] = { struck[0] + through[0] * across, struck[1] + through[1] * across, struck[2] + through[2] * across };
+		const bool piercing = kind == SoftPierce;
+		const float *manyFrom = piercing ? out : struck, *fewFrom = piercing ? struck : out;
+		const float *manyWay = piercing ? through : front, *fewWay = piercing ? front : through;
+		for (int k = 0; k < SoftSpoutsMany; ++k) spout(manyFrom, manyWay, SoftSpoutSpeed);
+		for (int k = 0; k < SoftSpoutsFew; ++k) spout(fewFrom, fewWay, SoftSpoutSpeed * SoftSpoutSlower);
+		chunks(manyFrom, manyWay, SoftRoundChunks * size, 40.0f, 80.0f, 0.4f);
+		splash(manyFrom, manyWay);
+	}
+	else if (kind == SoftBlast)
+	{
+		// (out of the side turned from the blast, wide, on a bell curve as a burst's spray: see burstPieces)
+		float far[3];
+		for (int axis = 0; axis < 3; ++axis) far[axis] = middle[axis] + through[axis] * 4.0f * size;
+		auto bell = [&](float low, float high) { return low + (high - low) * (_particles.random() + _particles.random() + _particles.random()) / 3.0f; };
+		const int drops = (int)((inWater ? BloodCloudBurstPuffs : flesh ? ObliterationSprayDrops : MachineBurstSparks) * SoftBurstShare) * tiles;
+		for (int k = 0; k < drops; ++k)
+		{
+			float way[3], any[3];
+			anyWay(any);
+			for (int axis = 0; axis < 3; ++axis) way[axis] = through[axis] + any[axis] * SoftBlastSpread;
+			way[2] += _particles.random(0.1f, 0.5f);
+			normalized(way);
+			drop(far, way, bell(20.0f, 110.0f) * 1.3f, 6.0f);
+		}
+		if (!flesh)
+		{
+			const Uint8 smokeColors[2] = { _colors.smoke, shadeColor(_colors.smoke, 2) };
+			_particles.burst(far, std::max(1, (int)(MachineBurstSmoke * SoftBurstShare)) * tiles, P::LIT, P::EFFECT, smokeColors, 2, 3, 12, 0.7f, -8, 0.8f, 1.5f, 3.0f, 6);
+		}
+		chunks(far, through, SoftBlastChunks * size, 40.0f, 100.0f, SoftBlastSpread);
+		splash(far, through);
+	}
+	else
+	{
+		// (each drop from a point along the cut, flung along it, the further from the middle the faster, and out of it back
+		// towards the striker: a line along the swing, growing as it flies)
+		for (int k = 0; k < (inWater ? 3 : SoftCutDrops); ++k)
+		{
+			const float at = _particles.random(-0.5f, 0.5f);
+			const float fling = (at + SoftCutLead) * SoftCutFling * _particles.random(0.8f, 1.2f), out = SoftCutOut * _particles.random(0.6f, 1.4f);
+			float from[3], way[3];
+			for (int axis = 0; axis < 3; ++axis)
+			{
+				from[axis] = struck[axis] + line[axis] * at * SoftCutLength * size;
+				way[axis] = line[axis] * fling + front[axis] * out;
+			}
+			way[2] += _particles.random(5.0f, 20.0f);
+			const float speed = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
+			normalized(way);
+			drop(from, way, speed, 2.0f);
+		}
+		chunks(struck, line, SoftCutChunks * size, 30.0f, 60.0f, 0.3f);
+		splash(struck, front);
 	}
 }
 
@@ -2999,9 +3304,9 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 	{
 		// A machine: sparks every way, falling, and a puff of smoke rising.
 		const Uint8 sparkColors[2] = { _colors.spark, _colors.fire[1] };
-		_particles.burst(middle, 45 * tiles, P::GLOW, P::EFFECT, sparkColors, 2, 40, 120, 0.4f, 150, 0.6f, 0.3f, 0.8f, 2);
+		_particles.burst(middle, MachineBurstSparks * tiles, P::GLOW, P::EFFECT, sparkColors, 2, 40, 120, 0.4f, 150, 0.6f, 0.3f, 0.8f, 2);
 		const Uint8 smokeColors[2] = { _colors.smoke, shadeColor(_colors.smoke, 2) };
-		_particles.burst(middle, 12 * tiles, P::LIT, P::EFFECT, smokeColors, 2, 3, 12, 0.7f, -8, 0.8f, 1.5f, 3.0f, 6);
+		_particles.burst(middle, MachineBurstSmoke * tiles, P::LIT, P::EFFECT, smokeColors, 2, 3, 12, 0.7f, -8, 0.8f, 1.5f, 3.0f, 6);
 	}
 }
 

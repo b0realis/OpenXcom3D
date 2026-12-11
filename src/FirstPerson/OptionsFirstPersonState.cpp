@@ -414,7 +414,7 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 			"fpsHitboxes", "fpsGlowingOutlines", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
 		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds", "fpsBurstSoundFreeze" } },
 		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsCommandFeed" } },
-		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoLaser", "fpsIsoArcs", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
+		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoLaser", "fpsIsoArcs", "fpsIsoAim", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
 		{ "STR_FPS_SECTION_VR", { "fpsVrMode", "fpsVrEyeSize", "fpsVrWeapon", "fpsVrTurning", "fpsVrLaser", "fpsVrSmoothing", "fpsVrFoveation" } },
 		{ "STR_FPS_SECTION_GPU", { "fpsViewResolution", "fpsHudScale", "fpsRenderScale", "fpsPixelSize", "fpsShadows", "fpsSupersampling", "fpsSoftShadows", "fpsAllLightShadows", "fpsAmbientOcclusion",
 			"fpsTrueColor", "fpsSmoothLight", "fpsColoredLights", "fpsReflections", "fpsLiquidScreens", "fpsLightShafts", "fpsSurfaceRelief", "fpsMetallic", "fpsVrCardEyes", "FPS", "fpsCounter" } },
@@ -664,6 +664,10 @@ std::string OptionsFirstPersonState::valueText(const OptionInfo &option) const
 		{
 			static const char *const flightNames[] = { "STR_FPS_ISO_FLIGHT_OFF", "STR_FPS_ISO_FLIGHT_QUICK", "STR_FPS_ISO_FLIGHT_SMOOTH" };
 			return std::string(tr(flightNames[std::clamp(*option.asInt(), 0, 2)]));
+		}
+		if (option.id() == "fpsIsoAim")
+		{
+			return std::string(tr(*option.asInt() == 1 ? "STR_FPS_ISO_AIM_EXACT" : "STR_FPS_ISO_AIM_CLASSIC"));
 		}
 		if (option.id() == "fpsIsoResolution")
 		{
@@ -1151,8 +1155,8 @@ void OptionsFirstPersonState::lstOptionsClick(Action *action)
 			}
 			*value = steps[(at + direction + count) % count];
 		}
-		// 3DIso's art (research): either button switches.
-		else if (value == &Options::fpsIsoArt)
+		// 3DIso's art (research) and its aim (classic, exact): either button switches.
+		else if (value == &Options::fpsIsoArt || value == &Options::fpsIsoAim)
 		{
 			*value = *value == 1 ? 0 : 1;
 		}

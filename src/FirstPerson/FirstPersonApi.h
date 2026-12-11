@@ -65,6 +65,7 @@ namespace OpenXcom
 
 class Action;
 struct BattleAction;
+struct BattleActionAttack;
 class BattleItem;
 class BattlescapeState;
 class BattleUnit;
@@ -491,14 +492,20 @@ bool movesAvoidFalls(const SavedBattleGame *save);
 /// The player holds Ctrl over the map with a move to make: the move takes the shortest way, falls and all (see
 /// Pathfinding::setForceShortest), and the cursor says so ("force shortest", small and red).
 bool forceShortestHeld(const SavedBattleGame *save);
-/// A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "Aim at exact
-/// point", at the point under the cursor (a unit's at its middle's height), where the game lets the line fly (GitHub issue #306).
+/// A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "3DIso aim" Exact,
+/// or Classic and Alt held, at the point under the cursor (a unit's at its middle's height), where the game lets the line fly
+/// (GitHub issues #306, #308).
 void isoExactAim(BattlescapeState *state, BattleAction &action);
-/// Setting "Obliteration": a hit took a unit beyond the game's own overkill (TileEngine::hitUnit, after the damage:
-/// BattleUnit::getOverKillDamage above 0, the game's rule for a unit that leaves no corpse), in either view: in 3D its body
-/// bursts into its pieces, away from the side struck (`relative`, where the hit met it from its middle, as the game gives
-/// it: voxels for a shot or a blow, tiles for a blast), and isn't drawn again.
-void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type);
+/// Alt held as such a shot leaves (ProjectileFlyBState::init) with "3DIso aim" Classic: held for the exact point, not for the
+/// game's shot the camera doesn't follow (GitHub issue #308).
+bool isoAltAims(BattlescapeState *state, const BattleAction &action);
+/// Setting "Obliteration": a hit took a unit's health to nothing (TileEngine::hitUnit, after the damage; `damage` the hit's as
+/// rolled, `healthBefore` the unit's before it), in either view. Beyond the game's own overkill (BattleUnit::getOverKillDamage
+/// above 0, the game's rule for a unit that leaves no corpse) in 3D its body bursts into its pieces, away from the side struck
+/// (`relative`, where the hit met it from its middle, as the game gives it: voxels for a shot or a blow, tiles for a blast),
+/// and isn't drawn again; with a damage under 50 softly, the hit tearing through it as it goes down, as one with "Universal
+/// obliteration"'s overkill held back under 50 shows past it (it keeps its corpse). See FirstPersonApi.cpp.
+void unitKilledByHit(SavedBattleGame *save, BattleUnit *unit, const Position &relative, const RuleDamageType *type, int damage, int healthBefore, const BattleActionAttack &attack);
 /// Setting "Obliteration": a blast destroyed an item lying on the floor (TileEngine::explode, before it is removed; `center`
 /// where it went off, voxels; `selfDestructed` the unit whose own death blast it is, else null): a body (a corpse) bursts in
 /// 3D as a unit beyond its overkill does, away from the blast.
@@ -524,8 +531,8 @@ bool fallsWithFlightOff(BattlescapeState *state, const BattleUnit *unit);
 /// computer's sound does, then stops (a player, GitHub issue #291); every other plays as ever.
 void battleSoundPlayed(BattlescapeState *state, int channel);
 /// Setting "Obliteration in UFO and TFTD": the damage type a hit goes by, an original game's explosion, laser or plasma
-/// with overkill (scratch holds the copy). See FirstPersonApi.cpp.
-const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch, int roundPower);
+/// with overkill (scratch holds the copy), none for a hit with less damage than 50 (`damage`, as rolled). See FirstPersonApi.cpp.
+const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch, int roundPower, int damage);
 /// Setting "Obliteration in UFO and TFTD": the share of its full health a unit's health must go below for it to leave no
 /// corpse (BattleUnit::getOverKillDamage): the setting's own where it holds, else the armour's.
 float overKillShare(float armorShare);
@@ -669,7 +676,8 @@ inline void armourChipped(BattlescapeState *, const BattleUnit *, int, const Pos
 inline bool movesAvoidFalls(const SavedBattleGame *) { return false; }
 inline bool forceShortestHeld(const SavedBattleGame *) { return false; }
 inline void isoExactAim(BattlescapeState *, BattleAction &) { }
-inline void unitObliterated(BattlescapeState *, BattleUnit *, const Position &, const RuleDamageType *) { }
+inline bool isoAltAims(BattlescapeState *, const BattleAction &) { return false; }
+inline void unitKilledByHit(SavedBattleGame *, BattleUnit *, const Position &, const RuleDamageType *, int, int, const BattleActionAttack &) { }
 inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *, const BattleUnit *) { }
 inline void blastPlaced(BattlescapeState *, const Explosion *, const BattleUnit *, const Position &) { }
 inline bool deathCrySilenced(BattlescapeState *, const BattleUnit *) { return false; }
@@ -677,7 +685,7 @@ inline void deathCryPlayed(BattlescapeState *, const BattleUnit *, int) { }
 inline bool burstDownAtOnce(BattlescapeState *, const BattleUnit *) { return false; }
 inline bool fallsWithFlightOff(BattlescapeState *, const BattleUnit *) { return false; }
 inline void battleSoundPlayed(BattlescapeState *, int) { }
-inline const RuleDamageType *overkillDamageType(const Mod *, const RuleDamageType *type, RuleDamageType &, int) { return type; }
+inline const RuleDamageType *overkillDamageType(const Mod *, const RuleDamageType *type, RuleDamageType &, int, int) { return type; }
 inline float overKillShare(float armorShare) { return armorShare; }
 inline bool solidGroundBelow(const Mod *, const Tile *) { return false; }
 inline void noteHealthDamage(int) { }

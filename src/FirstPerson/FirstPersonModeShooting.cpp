@@ -2342,9 +2342,10 @@ bool FirstPersonMode::blastRingOf(BattleUnit *unit, BattleItem *weapon, BattleAc
 
 /**
  * Setting "Blast radius" in 3DIso (the owner: "in 3D and 3DIso"): while the game aims a throw or a shot on the map (its
- * cursor aiming or throwing), the ring round where it goes off, for the game's own aim at the cursor's tile (no point on it
- * picked, as in 3D): a throw's or an arcing shot's curve (gameArcFound), a straight shot's line (gameAimFound: none where the
- * game finds no line of fire). Worked out again only when what it depends on changes.
+ * cursor aiming or throwing), the ring round where it goes off, for the aim the shot will take, as the laser sight's (see
+ * updateIsoTrajectory): a throw's or an arcing shot's curve at the cursor's tile (gameArcFound), a straight shot's line to
+ * the point under the cursor where it goes for that (see isoAimsExact), else the game's own aim at the tile (gameAimFound:
+ * none where the game finds no line of fire). Worked out again only when what it depends on changes.
  */
 void FirstPersonMode::updateIsoBlastRing()
 {
@@ -2372,9 +2373,13 @@ void FirstPersonMode::updateIsoBlastRing()
 	_state->_map->getSelectorPosition(&target);
 	const Tile *targetTile = _save->getTile(target);
 	const BattleUnit *targetUnit = targetTile ? targetTile->getUnit() : nullptr;
+	const bool arc = action->type == BA_THROW || action->weapon->getArcingShot(action->type);
+	Position exact(-1, -1, -1);
+	if (!arc && isoAimsExact() && !isoExactPoint(action->actor, exact)) exact = Position(-1, -1, -1);
 	const Position from = action->actor->getPosition();
 	const std::vector<int> key = { target.x, target.y, target.z, from.x, from.y, from.z, action->actor->getDirection(), action->actor->isKneeled() ? 1 : 0,
-		action->weapon->getId(), (int)action->type, targetUnit ? targetUnit->getId() : -1, targetUnit && targetUnit->getVisible() ? 1 : 0 };
+		action->weapon->getId(), (int)action->type, targetUnit ? targetUnit->getId() : -1, targetUnit && targetUnit->getVisible() ? 1 : 0,
+		exact.x, exact.y, exact.z };
 	if (key == _isoBlastKey)
 	{
 		return;
@@ -2387,14 +2392,22 @@ void FirstPersonMode::updateIsoBlastRing()
 	preview.target = target;
 	preview.relativeOrigin = BattleActionOrigin::CENTRE;
 	std::vector<Position> path;
-	if (targetTile && (action->type == BA_THROW || action->weapon->getArcingShot(action->type)))
+	if (targetTile && arc)
 	{
 		gameArcFound(preview, target, &path);
 	}
 	else if (targetTile)
 	{
 		Position origin, voxel;
-		if (gameAimFound(preview, target, origin, voxel)) _save->getTileEngine()->calculateLineVoxel(origin, voxel, true, &path, action->actor);
+		if (exact.x >= 0 && isoExactFlies(preview, exact, origin))
+		{
+			_save->getTileEngine()->calculateLineVoxel(origin, exact, true, &path, action->actor);
+		}
+		else
+		{
+			preview.target = target;
+			if (gameAimFound(preview, target, origin, voxel)) _save->getTileEngine()->calculateLineVoxel(origin, voxel, true, &path, action->actor);
+		}
 	}
 	Position blastTile;
 	float blastRadius = 0.0f;
@@ -2415,8 +2428,9 @@ void FirstPersonMode::updateIsoBlastRing()
  * "Laser should be when targeting"): while the game aims a shot or a throw on the map (its cursor aiming or throwing), the path
  * it would take, drawn as in 3D (FirstPersonView::drawTrajectory; on the map's own slant over its overlays): a throw's or an
  * arcing shot's curve (arc preview), a straight shot's line (laser sight):
- * to the point under the cursor with "Aim at exact point" where the game lets the line fly there (see isoExactPoint), else the
- * game's own aim at the tile, dimmed where it finds no line of fire. Worked out again only when what it depends on changes.
+ * to the point under the cursor with "3DIso aim" Exact or Alt held (see isoAimsExact) where the game lets the line fly there (see
+ * isoExactPoint), else the game's own aim at the tile, dimmed where it finds no line of fire: the aim the shot will take. Worked
+ * out again only when what it depends on changes.
  */
 void FirstPersonMode::updateIsoTrajectory()
 {
@@ -2444,11 +2458,11 @@ void FirstPersonMode::updateIsoTrajectory()
 	const BattleUnit *targetUnit = targetTile ? targetTile->getUnit() : nullptr;
 	const bool arc = action->type == BA_THROW || action->weapon->getArcingShot(action->type);
 	Position exact(-1, -1, -1);
-	if (!arc && Options::fpsAimExact && !isoExactPoint(action->actor, exact)) exact = Position(-1, -1, -1);
+	if (!arc && isoAimsExact() && !isoExactPoint(action->actor, exact)) exact = Position(-1, -1, -1);
 	const Position from = action->actor->getPosition();
 	const std::vector<int> key = { target.x, target.y, target.z, from.x, from.y, from.z, action->actor->getDirection(), action->actor->isKneeled() ? 1 : 0,
 		action->weapon->getId(), (int)action->type, targetUnit ? targetUnit->getId() : -1, targetUnit && targetUnit->getVisible() ? 1 : 0,
-		exact.x, exact.y, exact.z, Options::fpsIsoLaser ? 1 : 0, Options::fpsIsoArcs ? 1 : 0 };
+		exact.x, exact.y, exact.z, Options::fpsIsoLaser ? 1 : 0, Options::fpsIsoArcs ? 1 : 0 }; // (Alt pressed or let go: the exact point found or not)
 	if (key == _isoTrajectoryKey)
 	{
 		return;
@@ -2493,8 +2507,32 @@ void FirstPersonMode::updateIsoTrajectory()
 }
 
 /**
- * Setting "Aim at exact point" in 3DIso (a player, GitHub issue #306: "Aim at exact point applying to 3diso as well? But
- * targetting voxels of that floor, with verticality normalized on center mass of unit"): what a shot would hit along the
+ * Setting "3DIso aim" (a player, GitHub issue #308: "having it on all the time is, functionally, more painful than I
+ * anticipated ... aiming at some unit's from some angles seems to miss far too often", "mouse on unit aims always at its center
+ * mass like not precision aim ... default off, while alt enables fine shooting"; the owner: Classic, the default, the game's own
+ * aim at the tile, a unit's middle, as before 1.18's exact aim; Exact, the point under the cursor; with Classic, Alt held as the
+ * shot is fired gives the exact point): does a straight shot fired from the map at 3DIso's picture go for the point under the
+ * cursor (see isoExactPoint)? Alt as the game reads it, the touch buttons' too. First person keeps "Aim at exact point".
+ */
+bool FirstPersonMode::isoAimsExact() const
+{
+	return Options::fpsIsoAim == 1 || _game->isAltPressed(true);
+}
+
+/**
+ * Is this the map's straight shot at 3DIso's picture, the one "3DIso aim" is for (see isoExactAim, isoAltAims)? Its picture
+ * showing, not the 3D view; a throw or an arcing shot goes as the game aims it at the tile.
+ * @param action The shot.
+ */
+bool FirstPersonMode::isoMapShot(const BattleAction &action) const
+{
+	return !isActive() && iso3DOn() && _isoView && _isoView->getVisible() && action.actor && action.weapon && isShot(action.type)
+		&& !action.weapon->getArcingShot(action.type);
+}
+
+/**
+ * Exact aim in 3DIso (a player, GitHub issue #306: "Aim at exact point applying to 3diso as well? But targetting voxels of
+ * that floor, with verticality normalized on center mass of unit"; when, see isoAimsExact): what a shot would hit along the
  * picture's ray through the cursor, under the levels it cuts away (see FirstPersonView::isoAimRay), by the game's own line
  * of fire as in 3D (see aimAlong); on a unit, at the height of its middle, wherever on it the cursor is.
  * @param actor The soldier aiming (left out of the line).
@@ -2536,17 +2574,17 @@ bool FirstPersonMode::isoExactFlies(BattleAction &shot, const Position &voxel, P
 }
 
 /**
- * A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "Aim at exact
- * point", a straight shot goes for the point under the cursor (see isoExactPoint) where the game lets its line fly there, as
- * the path drawn shows it (see updateIsoTrajectory); else the game's own aim at the tile, as ever. GitHub issue #306.
+ * A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "3DIso aim"
+ * Exact, or Classic and Alt held (see isoAimsExact), a straight shot goes for the point under the cursor (see isoExactPoint)
+ * where the game lets its line fly there, as the path drawn shows it (see updateIsoTrajectory); else the game's own aim at the
+ * tile, as ever. GitHub issues #306, #308.
  * @param state The battlescape screen.
  * @param action The shot (its target and exact point set).
  */
 void FirstPersonMode::isoExactAim(BattlescapeState *state, BattleAction &action)
 {
 	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-	if (!mode || !Options::fpsAimExact || mode->isActive() || !mode->iso3DOn() || !mode->_isoView || !mode->_isoView->getVisible()
-		|| !action.actor || !action.weapon || !isShot(action.type) || action.weapon->getArcingShot(action.type))
+	if (!mode || !mode->isoMapShot(action) || !mode->isoAimsExact())
 	{
 		return;
 	}
@@ -2557,6 +2595,20 @@ void FirstPersonMode::isoExactAim(BattlescapeState *state, BattleAction &action)
 		action.target = shot.target;
 		action.targetVoxel = voxel;
 	}
+}
+
+/**
+ * Alt held as a shot fired from the map at 3DIso's picture leaves (ProjectileFlyBState::init), with "3DIso aim" Classic: Alt was
+ * held for its exact point (see isoExactAim), not for the game's own Alt, a shot the camera doesn't follow (the 3DIso shot
+ * camera passed it over too). So it is followed as any other; with Exact, a throw or an arcing shot, Alt is the game's as ever.
+ * @param state The battlescape screen.
+ * @param action The shot.
+ */
+bool FirstPersonMode::isoAltAims(BattlescapeState *state, const BattleAction &action)
+{
+	const FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
+	return mode && Options::fpsIsoAim == 0 && mode->_save->getSide() == FACTION_PLAYER && action.actor && action.actor->getFaction() == FACTION_PLAYER
+		&& mode->isoMapShot(action) && state->getGame()->isAltPressed(true);
 }
 
 /**
@@ -4665,7 +4717,7 @@ static bool burnsHot(const RuleDamageType *type)
 
 /**
  * Setting "Obliteration" (a player, GitHub issue #257: "it would be SICK to gib a ratman with a sniper"): a hit took a unit
- * beyond the game's own overkill, its rule for a unit that leaves no corpse (see FirstPerson::unitObliterated). The map
+ * beyond the game's own overkill, its rule for a unit that leaves no corpse (see FirstPerson::unitKilledByHit). The map
  * shows it burn black as it falls and leave nothing; the 3D view blows its body apart into its own pieces at the hit (see
  * FirstPersonView::obliterateUnit), and they char as they fly, as the map chars it over that fall: by the share of its
  * health the overkill is (all of it: 16 shades, see UnitSprite and BurnShade). The pieces fly away from the side struck, as the game
@@ -4760,6 +4812,93 @@ void FirstPersonMode::unitObliterated(BattlescapeState *state, BattleUnit *unit,
 		return;
 	}
 	if (view->obliterateUnit(unit, away, burn, burnsHot(type), !type->isDirect(), effects)) mode->_burstSeen.insert(unit);
+}
+
+/**
+ * Setting "Obliteration": a hit with less damage than a burst asks (FirstPerson::ObliterationDamageLeast) took a unit past its
+ * overkill (see FirstPerson::unitKilledByHit; a tester, GitHub issue #307: "emulate a round absolutely blowing through"). It
+ * doesn't burst: it goes down as a death does, and the hit tears through it (see FirstPersonView::softBurst): a round's
+ * blood spouts out of the side it went in by and the side it came out by, an armour-piercing one's harder out of the back,
+ * another's out of the front; a blast's sprays out of the side turned from it; a blow's is flung along the swing: the weapon
+ * in hand's in first person (from over its hand's shoulder down onto the crosshair, see drawWeaponPlate), else across the
+ * blow, as a right hand's swing goes. Where the game leaves no corpse (a mod's own overkill), every view plays its fall
+ * fading out toward its burst's colour, as one burst in 3DIso without its 3D effects does (see FirstPersonView::fadeObliterated),
+ * and it cries as ever; where it keeps its corpse (the overkill "Universal obliteration" held back), it falls and lies as
+ * any death. One out cold shows it from its body on the floor, gone at once with no corpse. The look only, in the active
+ * first-person or 3DIso view (with its effects); the soldier looked through goes down unseen, as ever.
+ * @param state The battlescape screen.
+ * @param unit The unit.
+ * @param relative Where the hit met it, from its middle (see TileEngine::hitUnit).
+ * @param type The hit's damage type.
+ * @param striker Who struck (null: none).
+ * @param weapon What they struck with (null: none).
+ * @param melee A blow (else a round or a blast).
+ * @param bodyKept The game keeps its corpse.
+ */
+void FirstPersonMode::unitObliteratedSoftly(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type, BattleUnit *striker, const BattleItem *weapon, bool melee, bool bodyKept)
+{
+	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
+	if (!mode || !mode->_view || !unit || !type || !Options::fpsObliteration)
+	{
+		return;
+	}
+	const bool lying = unit->getStatus() == STATUS_UNCONSCIOUS;
+	const int health = std::max(1, (int)unit->getBaseStats()->health), overkill = unit->getOverKillDamage();
+	const int burn = overkill >= health ? 16 : 16 * overkill / health;
+	if (!bodyKept)
+	{
+		for (FirstPersonView *each : { mode->_view, mode->_isoView, mode->_preview, mode->_soldierCam, mode->_mapCamera })
+		{
+			if (!each) continue;
+			if (lying) each->hideObliterated(unit);
+			else each->fadeObliterated(unit, burn, burnsHot(type));
+		}
+	}
+	const bool isoEffects = mode->isoShowsEffects();
+	if (!mode->isActive() && !isoEffects)
+	{
+		return;
+	}
+	FirstPersonView *view = isoEffects ? mode->_isoView : mode->_view;
+	// The way the hit went through it, across the map: a round's or a blow's from the striker's middle to its own (the line of
+	// fire: the point a round met, from its middle, is the side it met, sideways for one that grazed it); a blast's from the
+	// blast; else from the point it met to its middle; none from right under or over it (a blast at its feet): straight up.
+	const int size = unit->getArmor()->getSize();
+	float through[3] = { (float)-relative.x, (float)-relative.y, 0.0f };
+	if (type->isDirect() && striker && striker != unit)
+	{
+		const Position from = striker->getPosition(), to = unit->getPosition();
+		const int strikerSize = striker->getArmor()->getSize();
+		through[0] = to.x * 16.0f + 8.0f * size - (from.x * 16.0f + 8.0f * strikerSize);
+		through[1] = to.y * 16.0f + 8.0f * size - (from.y * 16.0f + 8.0f * strikerSize);
+	}
+	const float across = std::sqrt(through[0] * through[0] + through[1] * through[1]); // (not std::hypot: on floats that is hypotf, which asks for glibc 2.35)
+	if (across < 0.5f)
+	{
+		through[0] = through[1] = 0.0f;
+		through[2] = 1.0f;
+	}
+	else
+	{
+		through[0] /= across;
+		through[1] /= across;
+	}
+	// A blow's line: down from over the hand's shoulder, a little inwards, for the swing in first person; else across the
+	// blow, right to left. (The right of one looking along the blow, x east and y south: (-y, x).)
+	const float right[2] = { -through[1], through[0] };
+	float line[3] = { -right[0], -right[1], 0.0f };
+	if (melee && mode->isActive() && striker && striker == mode->_trackedUnit)
+	{
+		const float side = mode->handOf(striker, weapon) == 1 ? -1.0f : 1.0f;
+		line[0] = (float)(-side * MeleeUpright[0]) * right[0];
+		line[1] = (float)(-side * MeleeUpright[0]) * right[1];
+		line[2] = (float)MeleeUpright[1];
+		const float length = std::sqrt(line[0] * line[0] + line[1] * line[1] + line[2] * line[2]);
+		for (float &component : line) component /= length;
+	}
+	const FirstPersonView::SoftHit kind = !type->isDirect() ? FirstPersonView::SoftBlast : melee ? FirstPersonView::SoftCut
+		: type->ResistType == DT_AP ? FirstPersonView::SoftPierce : FirstPersonView::SoftShot;
+	view->softBurst(unit, relative, through, line, kind, burn);
 }
 
 /**
