@@ -33191,10 +33191,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..abc04ec58
+index 000000000..891fb7e27
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,5941 @@
+@@ -0,0 +1,5990 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -34272,11 +34272,11 @@ index 000000000..abc04ec58
 +	// The walk pass (see walkFirst): the programs that only walk each pixel's ray (WALK_PASS; 1: 3DIso's), what they found,
 +	// by the rays' picture's size, and whether this frame's shading takes it (the shader's uWalked).
 +	Program walkPrograms[2];
-+	struct WalkTarget { Gl::UInt framebuffer = 0, hit = 0, glass = 0; };
++	struct WalkTarget { Gl::UInt framebuffer = 0, hit = 0; };
 +	std::map<std::pair<int, int>, WalkTarget> walkTargets;
 +	bool walkedOn = false, walkBroken = false;
-+	// The card has room in a program for the three textures the first surfaces and the walk pass add (a Mac's takes sixteen,
-+	// which the rays' program has already): else they are left out of the programs and the rays walk from the eye.
++	// The first surfaces and the passes, on every desktop card (not OpenGL ES); a program they'd make read more textures than
++	// the card lets it read is held to that (see build).
 +	bool extraSamplers = false;
 +	bool walkFirst(const Frame &rays, int columns, int rows, bool iso);
 +	// The light pass (see lightFirst) and the shading after it: for a kind of frame's program (its extras), the light pass's
@@ -34286,9 +34286,9 @@ index 000000000..abc04ec58
 +	std::map<int, Program> variantPrograms;
 +	Program *variantFor(int extras, int which, bool mirrorGo = false); // (which: 2048 the light pass, 8192 the lamp pass, 4096 the shading after them; mirrorGo: the mirrors' second go's)
 +	struct LightTarget { Gl::UInt framebuffer = 0, picture = 0; };
-+	std::map<std::pair<int, int>, LightTarget> lightTargets, lampTargets;
++	std::map<std::pair<int, int>, LightTarget> lightTargets;
 +	bool litOn = false, lightBroken = false, lampsPassed = false;
-+	bool lightPass(const Frame &rays, int columns, int rows, Program &lighter, std::map<std::pair<int, int>, LightTarget> &pictures, int unit);
++	bool lightPass(const Frame &rays, int columns, int rows, Program &lighter, bool lamps);
 +	bool lightFirst(const Frame &rays, int columns, int rows, int extras); // (extras: the kind of frame's, see variantFor)
 +	void resetSurfaces();
 +	void groupSurfaceTiles(const Frame &frame);
@@ -34350,6 +34350,9 @@ index 000000000..abc04ec58
 +	void run(const std::function<void()> &work);
 +	bool start(int device);
 +	bool build(Program &built, bool results, int extras = 0);
++	bool buildOnce(Program &built, bool results, int extras, bool lean);
++	int texturesRead(Gl::UInt id);
++	int textureUnits = 16; // how many textures a program may read on this card (GL_MAX_TEXTURE_IMAGE_UNITS; OPENXCOM3D_GPU_TEXTURE_UNITS)
 +	std::string shaderHead() const;
 +	void readPicture(int attachment, int width, int height, int kind, void *pixels, int rowLength);
 +	std::vector<Uint32> readScratch; // OpenGL ES: a picture read in the one format it must give, before it is narrowed
@@ -34641,10 +34644,13 @@ index 000000000..abc04ec58
 +		Log(LOG_INFO) << "OpenXcom3D GPU: no render scale on this card";
 +	}
 +	{
-+		// (the rays' programs read sixteen textures, 3DIso's and a pixel's later rays' some more: three more must fit)
++		// (how many textures a program may read: each program is held to it, see build; OPENXCOM3D_GPU_TEXTURE_UNITS: fewer,
++		// as a Mac's sixteen, to try that on another card)
 +		Gl::Int units = 0;
 +		Gl::GetIntegerv(Gl::MAX_TEXTURE_IMAGE_UNITS, &units);
-+		extraSamplers = units >= 24 && !context.es();
++		const char *const asked = getenv("OPENXCOM3D_GPU_TEXTURE_UNITS");
++		textureUnits = asked && std::atoi(asked) > 0 ? std::min((int)units, std::atoi(asked)) : (int)units;
++		extraSamplers = !context.es();
 +	}
 +	if (!build(programs[0], false) || !build(programs[1], true))
 +	{
@@ -34728,14 +34734,64 @@ index 000000000..abc04ec58
 + * Builds the rays' program: the picture-wide triangle, and the walk and the shading, with or
 + * without the check's results; its samplers are pointed at the buffers' textures.
 + */
++/**
++ * Builds a rays' program (see buildOnce) that reads no more textures than the card lets a program read (a Mac's: sixteen):
++ * one of the passes' own over that, none (its frames are drawn without that pass); a frame's own, built again without the
++ * passes' textures (it walks its own rays, as before them).
++ */
 +bool FirstPersonGpu::State::build(Program &built, bool results, int extras)
 +{
++	const bool variant = (extras & (1024 | 2048 | 4096 | 8192)) != 0;
++	if (!buildOnce(built, results, extras, false))
++	{
++		return false;
++	}
++	const int read = texturesRead(built.id);
++	if (read <= textureUnits)
++	{
++		return true;
++	}
++	Gl::DeleteProgram(built.id);
++	built.id = 0;
++	Log(LOG_INFO) << "OpenXcom3D GPU: a program of kind " << extras << " would read " << read << " textures, this card lets it read " << textureUnits << ": "
++		<< (variant ? "that pass left out" : "built without the passes' (it walks its own rays)");
++	return !variant && buildOnce(built, results, extras, true);
++}
++
++/**
++ * How many textures a linked program reads (its samplers in use: the driver leaves out the rest).
++ */
++int FirstPersonGpu::State::texturesRead(Gl::UInt id)
++{
++	if (!Gl::GetActiveUniform) return 0;
++	Gl::Int uniforms = 0;
++	Gl::GetProgramiv(id, 0x8B86, &uniforms); // (GL_ACTIVE_UNIFORMS)
++	int read = 0;
++	for (int index = 0; index < uniforms; ++index)
++	{
++		char name[64] = "";
++		Gl::Int size = 0;
++		Gl::Enum type = 0;
++		Gl::GetActiveUniform(id, (Gl::UInt)index, sizeof(name), nullptr, &size, &type, name);
++		// (the sampler types: 2D, the integer ones, the buffers')
++		if ((type >= 0x8B5D && type <= 0x8B62) || (type >= 0x8DC1 && type <= 0x8DD8) || type == 0x9108 || type == 0x910A || type == 0x910D) read += size;
++	}
++	return read;
++}
++
++/**
++ * Builds a rays' program, with the source's parts its extras ask for; `lean`: without the passes' textures (FIRST_SURFACES,
++ * WALKED: see build).
++ */
++bool FirstPersonGpu::State::buildOnce(Program &built, bool results, int extras, bool lean)
++{
 +	struct Made { int weight; ~Made() { progressMade(weight); } } made{ (extras & 256) ? IsoRaysWeight : RaysWeight }; // (built or not: done)
++	const bool passes = extraSamplers && !lean;
 +	const std::string raySource = shaderHead() + (results ? "#define RESULTS\n" : "") + ((extras & 1) ? "#define COLORED_LIGHTS\n" : "")
 +		+ ((extras & 2) ? "#define REFLECTIONS\n" : "") + ((extras & 4) ? "#define LATER_RAYS\n" : "") + ((extras & 8) ? "#define LIGHT_SHAFTS\n" : "") + ((extras & 16) ? "#define RELIEF\n" : "")
 +		+ ((extras & 32) ? "#define MIRROR_FLAGS\n" : "") + ((extras & 256) ? "#define ISO_RESULTS\n" : "") + ((extras & 512) ? "#define ISO_KEPT\n" : "") + ((extras & 64) ? "#define MIRROR_PASS\n" : "")
 +		+ ((extras & 128) ? "#define METAL\n" : "")
-+		+ (extraSamplers ? "#define FIRST_SURFACES\n" : "") + (extraSamplers && !(extras & 1024) ? "#define WALKED\n" : "") + ((extras & 1024) ? "#define WALK_PASS\n" : "")
++		+ (passes ? "#define FIRST_SURFACES\n" : "") + (passes && !(extras & 1024) ? "#define WALKED\n" : "") + ((extras & 1024) ? "#define WALK_PASS\n" : "")
 +		+ ((extras & 2048) ? "#define LIGHT_PASS\n#define SUN_LOOKUP\n" : "") + ((extras & 8192) ? "#define LAMP_PASS\n" : "") + ((extras & 4096) ? "#define PASSES\n" : "")
 +		+ HeaderSource + shaderConstants() + WalkSource + ShadeSource;
 +	const std::string vertexSource = shaderHead() + VertexSource;
@@ -34789,11 +34845,9 @@ index 000000000..abc04ec58
 +	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uIsoKept"), BufferCount + 5);
 +	// (the first surfaces, see drawFirstSurfaces: the unit after the kept shading's)
 +	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uPrimeDepth"), BufferCount + 6);
-+	// (the walk pass's findings, see walkFirst: the two units after)
++	// (the walk pass's findings, see walkFirst, and the light passes', see lightFirst: the units after)
 +	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uWalkedHit"), BufferCount + 7);
-+	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uWalkedGlass"), BufferCount + 8);
-+	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uLight"), BufferCount + 9);  // (the light pass's, see lightFirst)
-+	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uLampAnswers"), BufferCount + 10); // (the lamp pass's)
++	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uLight"), BufferCount + 8);
 +	return true;
 +}
 +
@@ -34830,7 +34884,7 @@ index 000000000..abc04ec58
 +			Gl::GetIntegerv(Gl::MAX_DRAW_BUFFERS, &drawBuffers);
 +			Gl::GetIntegerv(Gl::MAX_COLOR_ATTACHMENTS, &attachments);
 +			Gl::GetIntegerv(Gl::MAX_TEXTURE_IMAGE_UNITS, &units);
-+			isoKept.fits = !noKeep && drawBuffers >= 6 && attachments >= 6 && units >= 17 && build(isoResultsProgram, true, 256 | 512);
++			isoKept.fits = !noKeep && drawBuffers >= 6 && attachments >= 6 && units >= 17 && textureUnits >= 17 && build(isoResultsProgram, true, 256 | 512);
 +			if (!isoKept.fits && isoResultsProgram.id)
 +			{
 +				Gl::DeleteProgram(isoResultsProgram.id); // (built without it next)
@@ -35333,8 +35387,8 @@ index 000000000..abc04ec58
 +
 +/**
 + * The walk pass: each pixel's ray walked by a program that does nothing else (WALK_PASS: the shading and its own walks
-+ * left out), what it met put into two pictures of the rays' size (see putHit) on the units after the first surfaces'
-+ * (BufferCount + 7 and 8); the shading's program then takes each pixel's instead of walking (uWalked, see walkedHit).
++ * left out), what it met put into a picture of the rays' size (see putHit) on the unit after the first surfaces'
++ * (BufferCount + 7); the shading's program then takes each pixel's instead of walking (uWalked, see walkedHit).
 + * A card runs a program's pixels with as many registers each as its biggest part needs, the fewer at a time the more:
 + * in the whole program the walk alone took five times as long (2026-12-11, 3DIso at 2304x1440 on X-Com Files' downtown:
 + * 23 ms against 4.5 in a program of its own). The framebuffer bound before is bound again.
@@ -35358,20 +35412,13 @@ index 000000000..abc04ec58
 +	{
 +		Gl::GenFramebuffers(1, &target.framebuffer);
 +		Gl::BindFramebuffer(Gl::FRAMEBUFFER, target.framebuffer);
-+		Gl::UInt made[2];
-+		Gl::GenTextures(2, made);
-+		target.hit = made[0];
-+		target.glass = made[1];
-+		const Gl::Enum internal[2] = { Gl::RGBA32UI, Gl::R32F }, format[2] = { Gl::RGBA_INTEGER, Gl::RED }, type[2] = { Gl::UNSIGNED_INT, Gl::FLOAT };
++		Gl::GenTextures(1, &target.hit);
 +		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 7);
-+		for (int which = 0; which < 2; ++which)
-+		{
-+			Gl::BindTexture(Gl::TEXTURE_2D, made[which]);
-+			Gl::TexImage2D(Gl::TEXTURE_2D, 0, (Gl::Int)internal[which], columns, rows, 0, format[which], type[which], nullptr);
-+			Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, (Gl::Int)Gl::NEAREST);
-+			Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, (Gl::Int)Gl::NEAREST);
-+			Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0 + which, Gl::TEXTURE_2D, made[which], 0);
-+		}
++		Gl::BindTexture(Gl::TEXTURE_2D, target.hit);
++		Gl::TexImage2D(Gl::TEXTURE_2D, 0, (Gl::Int)Gl::RGBA32UI, columns, rows, 0, Gl::RGBA_INTEGER, Gl::UNSIGNED_INT, nullptr);
++		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, (Gl::Int)Gl::NEAREST);
++		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, (Gl::Int)Gl::NEAREST);
++		Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0, Gl::TEXTURE_2D, target.hit, 0);
 +		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
 +		if (Gl::CheckFramebufferStatus(Gl::FRAMEBUFFER) != Gl::FRAMEBUFFER_COMPLETE)
 +		{
@@ -35382,8 +35429,8 @@ index 000000000..abc04ec58
 +		}
 +	}
 +	Gl::BindFramebuffer(Gl::FRAMEBUFFER, target.framebuffer);
-+	const Gl::Enum two[2] = { Gl::COLOR_ATTACHMENT0, Gl::COLOR_ATTACHMENT0 + 1 };
-+	Gl::DrawBuffers(2, two);
++	const Gl::Enum one[1] = { Gl::COLOR_ATTACHMENT0 };
++	Gl::DrawBuffers(1, one);
 +	Program *const shading = program;
 +	program = &walker;
 +	Gl::UseProgram(walker.id);
@@ -35395,8 +35442,6 @@ index 000000000..abc04ec58
 +	Gl::BindFramebuffer(Gl::FRAMEBUFFER, (Gl::UInt)bound);
 +	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 7);
 +	Gl::BindTexture(Gl::TEXTURE_2D, target.hit);
-+	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 8);
-+	Gl::BindTexture(Gl::TEXTURE_2D, target.glass);
 +	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
 +	const Gl::Enum error = Gl::GetError();
 +	if (error != Gl::NoError)
@@ -35437,7 +35482,7 @@ index 000000000..abc04ec58
 + * flashlight's, the flares', the coloured lights') and each pixel's crease ("Ambient occlusion"), done by a program built
 + * from the same kind of frame's shading with nothing else to show (LIGHT_PASS: the compiler leaves the colours out), on the
 + * walk pass's findings: the tests' answers in order, a bit each, and the crease, into a picture of the rays' size on the
-+ * unit BufferCount + 9, for the shading after it (PASSES) to take instead of walking: that shading has no walk in it at
++ * unit BufferCount + 8, for the shading after it (PASSES) to take instead of walking: that shading has no walk in it at
 + * all, and a card runs it with far fewer registers (2026-12-11, X-Com Files' downtown, first person at 2304x1440: the
 + * shading with walks 18.9 ms, without 4.5). After walkFirst, whose findings must be bound. The framebuffer bound before is
 + * bound again.
@@ -35449,7 +35494,7 @@ index 000000000..abc04ec58
 +bool FirstPersonGpu::State::lightFirst(const Frame &rays, int columns, int rows, int extras)
 +{
 +	Program *const lighting = lightBroken ? nullptr : variantFor(extras, 2048);
-+	if (!lighting || !lightPass(rays, columns, rows, *lighting, lightTargets, BufferCount + 9))
++	if (!lighting || !lightPass(rays, columns, rows, *lighting, false))
 +	{
 +		return false;
 +	}
@@ -35459,7 +35504,7 @@ index 000000000..abc04ec58
 +	{
 +		stages.begin(StageLampPass);
 +		Program *const lamping = variantFor(extras, 8192);
-+		if (!lamping || !lightPass(rays, columns, rows, *lamping, lampTargets, BufferCount + 10))
++		if (!lamping || !lightPass(rays, columns, rows, *lamping, true))
 +		{
 +			return false;
 +		}
@@ -35469,14 +35514,16 @@ index 000000000..abc04ec58
 +}
 +
 +/**
-+ * One light pass (see lightFirst) into its picture of the rays' size (made the first time), bound on its unit after.
-+ * The framebuffer bound before is bound again.
++ * One light pass (see lightFirst) into the light passes' picture of the rays' size (made the first time; the light pass's
++ * findings in its first two numbers, the lamp pass's in the other two: a Mac's program reads sixteen textures at most), bound
++ * on its unit after (BufferCount + 8). The framebuffer bound before is bound again.
 + */
-+bool FirstPersonGpu::State::lightPass(const Frame &rays, int columns, int rows, Program &lighter, std::map<std::pair<int, int>, LightTarget> &pictures, int unit)
++bool FirstPersonGpu::State::lightPass(const Frame &rays, int columns, int rows, Program &lighter, bool lamps)
 +{
++	const int unit = BufferCount + 8;
 +	Gl::Int bound = 0;
 +	Gl::GetIntegerv(0x8CA6, &bound); // (GL_DRAW_FRAMEBUFFER_BINDING: before a new target's is made and bound)
-+	LightTarget &target = pictures[{ columns, rows }];
++	LightTarget &target = lightTargets[{ columns, rows }];
 +	if (!target.framebuffer)
 +	{
 +		Gl::GenFramebuffers(1, &target.framebuffer);
@@ -35507,7 +35554,9 @@ index 000000000..abc04ec58
 +	setSunMap();
 +	Gl::Uniform2f(location("uRayOffset"), 0.0f, 0.0f);
 +	Gl::Uniform1i(location("uWalked"), 1);
++	Gl::ColorMask(!lamps, !lamps, lamps, lamps); // (each pass its own two numbers)
 +	Gl::DrawArrays(Gl::TRIANGLES, 0, 3);
++	Gl::ColorMask(1, 1, 1, 1);
 +	program = shading;
 +	Gl::UseProgram(shading->id);
 +	Gl::BindFramebuffer(Gl::FRAMEBUFFER, (Gl::UInt)bound);
@@ -39549,10 +39598,10 @@ index 000000000..e53400eee
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuGl.h b/src/FirstPerson/FirstPersonGpuGl.h
 new file mode 100644
-index 000000000..c9db38d65
+index 000000000..4f75b6de4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuGl.h
-@@ -0,0 +1,225 @@
+@@ -0,0 +1,227 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -39646,6 +39695,7 @@ index 000000000..c9db38d65
 +	X(void, Enable, (Enum capability)) \
 +	X(void, Scissor, (Int x, Int y, Sizei width, Sizei height)) \
 +	X(void, Viewport, (Int x, Int y, Sizei width, Sizei height)) \
++	X(void, ColorMask, (Boolean red, Boolean green, Boolean blue, Boolean alpha)) \
 +	X(void, PixelStorei, (Enum name, Int value)) \
 +	X(void, GenBuffers, (Sizei count, UInt *buffers)) \
 +	X(void, DeleteBuffers, (Sizei count, const UInt *buffers)) \
@@ -39727,7 +39777,8 @@ index 000000000..c9db38d65
 +	X(void, EnableVertexAttribArray, (UInt index)) \
 +	X(void, VertexAttribDivisor, (UInt index, UInt divisor)) \
 +	X(void, DrawArraysInstanced, (Enum mode, Int first, Sizei count, Sizei instances)) \
-+	X(void, WaitSync, (void *sync, UInt flags, std::uint64_t timeout))
++	X(void, WaitSync, (void *sync, UInt flags, std::uint64_t timeout)) \
++	X(void, GetActiveUniform, (UInt program, UInt index, Sizei bufSize, Sizei *length, Int *size, Enum *type, Char *name))
 +
 +// Each function as a pointer, filled in by GpuContext::loadFunctions: Gl::Finish(), Gl::BindBuffer(...).
 +#define GL_DECLARE(result, name, arguments) extern result (GL_CALL *name) arguments;
@@ -39780,10 +39831,10 @@ index 000000000..c9db38d65
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..325b5f963
+index 000000000..80db4806c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4800 @@
+@@ -0,0 +1,4801 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -39923,7 +39974,6 @@ index 000000000..325b5f963
 +// The walk pass's findings (see putHit, walkedHit): uWalked 1, this frame's pixels' rays were walked by it, each takes its own.
 +#ifdef WALKED
 +uniform usampler2D uWalkedHit;
-+uniform sampler2D uWalkedGlass;
 +uniform int uWalked;
 +#endif
 +// The light passes and the shading after them (PASSES): the light pass finds the share of the sun's rays blocked (the sun
@@ -39944,7 +39994,7 @@ index 000000000..325b5f963
 +}
 +#endif
 +#ifdef PASSES
-+uniform usampler2D uLight, uLampAnswers;
++uniform usampler2D uLight;
 +uniform int uLampsPassed;   // 0: no lamp pass this frame (nothing it would test: no lamp, flashlight, flare or coloured light)
 +#endif
 +#ifdef LATER_RAYS
@@ -40004,13 +40054,13 @@ index 000000000..325b5f963
 +#elif defined(WALK_PASS)
 +// The walk pass (see putHit): what each pixel's ray met, for the shading pass after it (uWalked) to take instead of walking.
 +layout(location = 0) out uvec4 outHit;
-+layout(location = 1) out float outGlassT;
 +#elif defined(LIGHT_PASS)
-+// The light pass: the shading's own shadow tests at the sun and crease (see sunShadowed), for the shading after it (PASSES)
-+// to take: the tests' answers (two words of bits), the crease (its float's bits; -1: none found), how many tests.
++// The light pass: the share of the sun's rays blocked and the crease (their floats' bits; -1: none found), for the shading
++// after it (PASSES); the lamp pass's answers go into the same picture's other two (see FirstPersonGpu.cpp, lightPass).
 +layout(location = 0) out uvec4 outLight;
 +#elif defined(LAMP_PASS)
-+// The lamp pass: the shading's own other shadow tests (see shadowed): their answers, 0, how many.
++// The lamp pass: the shading's own other shadow tests (see shadowed): their answers (two words of bits), into the light
++// pass's picture beside its findings.
 +layout(location = 0) out uvec4 outLamps;
 +#else
 +layout(location = 0) out uint outColor;   // the palette colour
@@ -43009,18 +43059,21 @@ index 000000000..325b5f963
 + */
 +#ifdef WALK_PASS
 +// The walk pass's findings for a pixel, all the walk leaves for the shading (the hit's fields, the tile, how the ray ended,
-+// and its distances from where the walk would have begun without the first surfaces): the tile | the part + 1, the face
-+// (or the side it left by) + 1 << 4, ghost << 8, glass << 9, emissive << 10, how it ended << 12, the colour << 16, the
-+// glass's face + 1 << 24, 1 << 31 (written) | the voxel + 128, a byte each | the distance's bits; and where it went into glass.
++// and its distances from where the walk would have begun without the first surfaces), in one picture (a Mac's program
++// reads sixteen at most): the tile | the part + 1, the face (or the side it left by) + 1 << 4, ghost << 8, glass << 9,
++// emissive << 10, how it ended << 12, the colour << 16, the glass's face + 1 << 24, 1 << 31 (written) | the voxel, five bits
++// each, | where the ray went into glass, as a share of the distance in 65535ths, << 16 | the distance's bits.
 +void putHit(int rayEnd, Hit hit, int hitTile, float endDistance, int endAxis, float shift)
 +{
 +	int axis = rayEnd == RAY_HIT ? hit.axis : endAxis;
++	float distance = (rayEnd == RAY_HIT ? hit.t : endDistance) + shift;
++	uint glassShare = hit.glass && distance > 0.0 ? uint(clamp((hit.glassT + shift) / distance, 0.0, 1.0) * 65535.0 + 0.5) : 0u;
++	ivec3 voxel = clamp(hit.voxel, ivec3(0), ivec3(31));
 +	outHit = uvec4(uint(hitTile),
 +		uint(hit.part + 1) & 7u | uint(axis + 1) << 4 | uint(hit.ghost) << 8 | uint(hit.glass) << 9 | uint(hit.emissive) << 10 | uint(rayEnd) << 12
 +			| (hit.color & 255u) << 16 | uint(hit.glassAxis + 1) << 24 | 1u << 31,
-+		uint(hit.voxel.x + 128) & 255u | (uint(hit.voxel.y + 128) & 255u) << 8 | (uint(hit.voxel.z + 128) & 255u) << 16,
-+		floatBitsToUint((rayEnd == RAY_HIT ? hit.t : endDistance) + shift));
-+	outGlassT = hit.glassT + shift;
++		uint(voxel.x) | uint(voxel.y) << 5 | uint(voxel.z) << 10 | glassShare << 16,
++		floatBitsToUint(distance));
 +}
 +#elif defined(WALKED)
 +// The shading pass: what the walk pass found for this pixel (see putHit), as the walk itself would have left it.
@@ -43035,8 +43088,8 @@ index 000000000..325b5f963
 +	hit.emissive = ((walked.y >> 10) & 1u) != 0u;
 +	hit.color = (walked.y >> 16) & 255u;
 +	hit.glassAxis = int((walked.y >> 24) & 3u) - 1;
-+	hit.voxel = ivec3(int(walked.z & 255u), int((walked.z >> 8) & 255u), int((walked.z >> 16) & 255u)) - 128;
-+	hit.glassT = texelFetch(uWalkedGlass, rayPixel, 0).r;
++	hit.voxel = ivec3(int(walked.z & 31u), int((walked.z >> 5) & 31u), int((walked.z >> 10) & 31u));
++	hit.glassT = float(walked.z >> 16) / 65535.0 * distance;
 +	if (rayEnd == RAY_HIT) { hit.t = distance; hit.axis = axis; endDistance = 0.0; endAxis = -1; }
 +	else { endDistance = distance; endAxis = axis; }
 +	return rayEnd;
@@ -43191,7 +43244,7 @@ index 000000000..325b5f963
 +		uvec4 lit = texelFetch(uLight, rayPixel, 0);
 +		sunBlockedFound = uintBitsToFloat(lit.x);
 +		creaseFound = uintBitsToFloat(lit.y);
-+		lampAnswers = uLampsPassed != 0 ? texelFetch(uLampAnswers, rayPixel, 0).xy : uvec2(0u);
++		lampAnswers = uLampsPassed != 0 ? lit.zw : uvec2(0u);
 +	}
 +#endif
 +#ifdef WALKED
@@ -43453,7 +43506,6 @@ index 000000000..325b5f963
 +#endif
 +#ifdef WALK_PASS
 +	outHit = uvec4(0u); // (nothing walked: the shading pass walks or colours it itself)
-+	outGlassT = 0.0;
 +	uint walkColor, walkGlow;
 +	float walkDepth;
 +	shadeRay(rayOffset, true, walkColor, walkDepth, walkGlow, rayFullColor);
@@ -43461,12 +43513,12 @@ index 000000000..325b5f963
 +	uint lightColor, lightGlow;
 +	float lightDepth;
 +	shadeRay(rayOffset, true, lightColor, lightDepth, lightGlow, rayFullColor);
-+	outLight = uvec4(floatBitsToUint(sunBlockedFound), floatBitsToUint(creaseFound), 0u, uint(sunTests));
++	outLight = uvec4(floatBitsToUint(sunBlockedFound), floatBitsToUint(creaseFound), 0u, 0u);
 +#elif defined(LAMP_PASS)
 +	uint lampColor, lampGlow;
 +	float lampDepth;
 +	shadeRay(rayOffset, true, lampColor, lampDepth, lampGlow, rayFullColor);
-+	outLamps = uvec4(lampAnswers, 0u, uint(lampTests));
++	outLamps = uvec4(0u, 0u, lampAnswers);
 +#else
 +	shadeRay(rayOffset, true, outColor, outDepth, outGlow, rayFullColor);
 +	outTrue = vec4(rayFullColor / 255.0, float(outGlow) / 255.0);
@@ -75659,10 +75711,10 @@ index 000000000..0b126e99b
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonPresent.cpp b/src/FirstPerson/FirstPersonPresent.cpp
 new file mode 100644
-index 000000000..f56439fcc
+index 000000000..311dd3d25
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonPresent.cpp
-@@ -0,0 +1,815 @@
+@@ -0,0 +1,814 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -76158,14 +76210,13 @@ index 000000000..f56439fcc
 +}
 +
 +/**
-+ * The view over the picture area where the game's screen holds the key, drawn by the card (the window's OpenGL output): the
-+ * frame the card put together and left there with the overlays' canvas over it (onCard set, see presentOnCard: waited for on
-+ * the card); else the view's palette picture and its full colours sent up as they are, the card telling the key and the
++ * The view over the picture area where the game's screen holds the key, drawn by the card (the window's OpenGL output): with
++ * `card`, the frame the card put together and left there (see presentOnCard: waited for on the card) with the overlays'
++ * canvas over it; else the view's palette picture and its full colours sent up as they are, the card telling the key and the
 + * colour as presentAtFlip does on the CPU. False if it can't (then never again: the CPU's way).
 + */
-+bool showFrame(SDL_Surface *screen, const Surface *view, const Uint32 *fullColors, int x, int y, int width, int height, int displayHeight)
++bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32 *fullColors, int x, int y, int width, int height, int displayHeight)
 +{
-+	const bool card = onCard.set;
 +	if (!view || !screen || (card && !onCard.canvas) || width <= 0 || height <= 0 || (card && !FirstPersonGpu::windowContextCurrent()) || !loadOnCardGl())
 +	{
 +		return false;
@@ -76365,7 +76416,7 @@ index 000000000..f56439fcc
 +		const Surface *shown = viewToPresent;
 +		viewToPresent = nullptr;
 +		fullToPresent = nullptr;
-+		if (!showFrame(screen, shown, nullptr, x, y, width, height, displayHeight))
++		if (!showFrame(true, screen, shown, nullptr, x, y, width, height, displayHeight))
 +		{
 +			onCardBroken = true;
 +			if (onCard.fence)
@@ -76391,7 +76442,7 @@ index 000000000..f56439fcc
 +	static bool shownByCardBroken = getenv("OPENXCOM3D_GPU_FLIP") && std::strcmp(getenv("OPENXCOM3D_GPU_FLIP"), "0") == 0;
 +	if (!shownByCardBroken)
 +	{
-+		if (showFrame(screen, view, fullColors, x, y, width, height, displayHeight)) return;
++		if (showFrame(false, screen, view, fullColors, x, y, width, height, displayHeight)) return;
 +		shownByCardBroken = true;
 +	}
 +	const int viewWidth = view->getWidth(), viewHeight = view->getHeight();

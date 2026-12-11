@@ -493,14 +493,13 @@ void ownTexture(GLuint &texture, int &width, int &height, int wantedWidth, int w
 }
 
 /**
- * The view over the picture area where the game's screen holds the key, drawn by the card (the window's OpenGL output): the
- * frame the card put together and left there with the overlays' canvas over it (onCard set, see presentOnCard: waited for on
- * the card); else the view's palette picture and its full colours sent up as they are, the card telling the key and the
+ * The view over the picture area where the game's screen holds the key, drawn by the card (the window's OpenGL output): with
+ * `card`, the frame the card put together and left there (see presentOnCard: waited for on the card) with the overlays'
+ * canvas over it; else the view's palette picture and its full colours sent up as they are, the card telling the key and the
  * colour as presentAtFlip does on the CPU. False if it can't (then never again: the CPU's way).
  */
-bool showFrame(SDL_Surface *screen, const Surface *view, const Uint32 *fullColors, int x, int y, int width, int height, int displayHeight)
+bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32 *fullColors, int x, int y, int width, int height, int displayHeight)
 {
-	const bool card = onCard.set;
 	if (!view || !screen || (card && !onCard.canvas) || width <= 0 || height <= 0 || (card && !FirstPersonGpu::windowContextCurrent()) || !loadOnCardGl())
 	{
 		return false;
@@ -700,7 +699,7 @@ void presentAtFlipOpenGl(SDL_Surface *screen, int x, int y, int width, int heigh
 		const Surface *shown = viewToPresent;
 		viewToPresent = nullptr;
 		fullToPresent = nullptr;
-		if (!showFrame(screen, shown, nullptr, x, y, width, height, displayHeight))
+		if (!showFrame(true, screen, shown, nullptr, x, y, width, height, displayHeight))
 		{
 			onCardBroken = true;
 			if (onCard.fence)
@@ -726,7 +725,7 @@ void presentAtFlipOpenGl(SDL_Surface *screen, int x, int y, int width, int heigh
 	static bool shownByCardBroken = getenv("OPENXCOM3D_GPU_FLIP") && std::strcmp(getenv("OPENXCOM3D_GPU_FLIP"), "0") == 0;
 	if (!shownByCardBroken)
 	{
-		if (showFrame(screen, view, fullColors, x, y, width, height, displayHeight)) return;
+		if (showFrame(false, screen, view, fullColors, x, y, width, height, displayHeight)) return;
 		shownByCardBroken = true;
 	}
 	const int viewWidth = view->getWidth(), viewHeight = view->getHeight();

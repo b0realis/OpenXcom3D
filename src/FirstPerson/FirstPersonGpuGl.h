@@ -91,6 +91,7 @@ const Enum SHORT = 0x1402, DEPTH_CLAMP = 0x864F, CULL_FACE = 0x0B44, RG32F = 0x8
 	X(void, Enable, (Enum capability)) \
 	X(void, Scissor, (Int x, Int y, Sizei width, Sizei height)) \
 	X(void, Viewport, (Int x, Int y, Sizei width, Sizei height)) \
+	X(void, ColorMask, (Boolean red, Boolean green, Boolean blue, Boolean alpha)) \
 	X(void, PixelStorei, (Enum name, Int value)) \
 	X(void, GenBuffers, (Sizei count, UInt *buffers)) \
 	X(void, DeleteBuffers, (Sizei count, const UInt *buffers)) \
@@ -172,7 +173,8 @@ const Enum SHORT = 0x1402, DEPTH_CLAMP = 0x864F, CULL_FACE = 0x0B44, RG32F = 0x8
 	X(void, EnableVertexAttribArray, (UInt index)) \
 	X(void, VertexAttribDivisor, (UInt index, UInt divisor)) \
 	X(void, DrawArraysInstanced, (Enum mode, Int first, Sizei count, Sizei instances)) \
-	X(void, WaitSync, (void *sync, UInt flags, std::uint64_t timeout))
+	X(void, WaitSync, (void *sync, UInt flags, std::uint64_t timeout)) \
+	X(void, GetActiveUniform, (UInt program, UInt index, Sizei bufSize, Sizei *length, Int *size, Enum *type, Char *name))
 
 // Each function as a pointer, filled in by GpuContext::loadFunctions: Gl::Finish(), Gl::BindBuffer(...).
 #define GL_DECLARE(result, name, arguments) extern result (GL_CALL *name) arguments;

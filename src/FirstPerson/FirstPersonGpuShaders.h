@@ -137,7 +137,6 @@ uniform int uPrimeOn;
 // The walk pass's findings (see putHit, walkedHit): uWalked 1, this frame's pixels' rays were walked by it, each takes its own.
 #ifdef WALKED
 uniform usampler2D uWalkedHit;
-uniform sampler2D uWalkedGlass;
 uniform int uWalked;
 #endif
 // The light passes and the shading after them (PASSES): the light pass finds the share of the sun's rays blocked (the sun
@@ -158,7 +157,7 @@ void answer(inout uvec2 answers, int test, bool blocked)
 }
 #endif
 #ifdef PASSES
-uniform usampler2D uLight, uLampAnswers;
+uniform usampler2D uLight;
 uniform int uLampsPassed;   // 0: no lamp pass this frame (nothing it would test: no lamp, flashlight, flare or coloured light)
 #endif
 #ifdef LATER_RAYS
@@ -218,13 +217,13 @@ layout(location = 0) out float outSun;    // 3DIso's sun map (see SunMapSource):
 #elif defined(WALK_PASS)
 // The walk pass (see putHit): what each pixel's ray met, for the shading pass after it (uWalked) to take instead of walking.
 layout(location = 0) out uvec4 outHit;
-layout(location = 1) out float outGlassT;
 #elif defined(LIGHT_PASS)
-// The light pass: the shading's own shadow tests at the sun and crease (see sunShadowed), for the shading after it (PASSES)
-// to take: the tests' answers (two words of bits), the crease (its float's bits; -1: none found), how many tests.
+// The light pass: the share of the sun's rays blocked and the crease (their floats' bits; -1: none found), for the shading
+// after it (PASSES); the lamp pass's answers go into the same picture's other two (see FirstPersonGpu.cpp, lightPass).
 layout(location = 0) out uvec4 outLight;
 #elif defined(LAMP_PASS)
-// The lamp pass: the shading's own other shadow tests (see shadowed): their answers, 0, how many.
+// The lamp pass: the shading's own other shadow tests (see shadowed): their answers (two words of bits), into the light
+// pass's picture beside its findings.
 layout(location = 0) out uvec4 outLamps;
 #else
 layout(location = 0) out uint outColor;   // the palette colour
@@ -3223,18 +3222,21 @@ ivec2 rayPixel;
  */
 #ifdef WALK_PASS
 // The walk pass's findings for a pixel, all the walk leaves for the shading (the hit's fields, the tile, how the ray ended,
-// and its distances from where the walk would have begun without the first surfaces): the tile | the part + 1, the face
-// (or the side it left by) + 1 << 4, ghost << 8, glass << 9, emissive << 10, how it ended << 12, the colour << 16, the
-// glass's face + 1 << 24, 1 << 31 (written) | the voxel + 128, a byte each | the distance's bits; and where it went into glass.
+// and its distances from where the walk would have begun without the first surfaces), in one picture (a Mac's program
+// reads sixteen at most): the tile | the part + 1, the face (or the side it left by) + 1 << 4, ghost << 8, glass << 9,
+// emissive << 10, how it ended << 12, the colour << 16, the glass's face + 1 << 24, 1 << 31 (written) | the voxel, five bits
+// each, | where the ray went into glass, as a share of the distance in 65535ths, << 16 | the distance's bits.
 void putHit(int rayEnd, Hit hit, int hitTile, float endDistance, int endAxis, float shift)
 {
 	int axis = rayEnd == RAY_HIT ? hit.axis : endAxis;
+	float distance = (rayEnd == RAY_HIT ? hit.t : endDistance) + shift;
+	uint glassShare = hit.glass && distance > 0.0 ? uint(clamp((hit.glassT + shift) / distance, 0.0, 1.0) * 65535.0 + 0.5) : 0u;
+	ivec3 voxel = clamp(hit.voxel, ivec3(0), ivec3(31));
 	outHit = uvec4(uint(hitTile),
 		uint(hit.part + 1) & 7u | uint(axis + 1) << 4 | uint(hit.ghost) << 8 | uint(hit.glass) << 9 | uint(hit.emissive) << 10 | uint(rayEnd) << 12
 			| (hit.color & 255u) << 16 | uint(hit.glassAxis + 1) << 24 | 1u << 31,
-		uint(hit.voxel.x + 128) & 255u | (uint(hit.voxel.y + 128) & 255u) << 8 | (uint(hit.voxel.z + 128) & 255u) << 16,
-		floatBitsToUint((rayEnd == RAY_HIT ? hit.t : endDistance) + shift));
-	outGlassT = hit.glassT + shift;
+		uint(voxel.x) | uint(voxel.y) << 5 | uint(voxel.z) << 10 | glassShare << 16,
+		floatBitsToUint(distance));
 }
 #elif defined(WALKED)
 // The shading pass: what the walk pass found for this pixel (see putHit), as the walk itself would have left it.
@@ -3249,8 +3251,8 @@ int walkedHit(uvec4 walked, inout Hit hit, out int hitTile, out float endDistanc
 	hit.emissive = ((walked.y >> 10) & 1u) != 0u;
 	hit.color = (walked.y >> 16) & 255u;
 	hit.glassAxis = int((walked.y >> 24) & 3u) - 1;
-	hit.voxel = ivec3(int(walked.z & 255u), int((walked.z >> 8) & 255u), int((walked.z >> 16) & 255u)) - 128;
-	hit.glassT = texelFetch(uWalkedGlass, rayPixel, 0).r;
+	hit.voxel = ivec3(int(walked.z & 31u), int((walked.z >> 5) & 31u), int((walked.z >> 10) & 31u));
+	hit.glassT = float(walked.z >> 16) / 65535.0 * distance;
 	if (rayEnd == RAY_HIT) { hit.t = distance; hit.axis = axis; endDistance = 0.0; endAxis = -1; }
 	else { endDistance = distance; endAxis = axis; }
 	return rayEnd;
@@ -3405,7 +3407,7 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 		uvec4 lit = texelFetch(uLight, rayPixel, 0);
 		sunBlockedFound = uintBitsToFloat(lit.x);
 		creaseFound = uintBitsToFloat(lit.y);
-		lampAnswers = uLampsPassed != 0 ? texelFetch(uLampAnswers, rayPixel, 0).xy : uvec2(0u);
+		lampAnswers = uLampsPassed != 0 ? lit.zw : uvec2(0u);
 	}
 #endif
 #ifdef WALKED
@@ -3667,7 +3669,6 @@ void main()
 #endif
 #ifdef WALK_PASS
 	outHit = uvec4(0u); // (nothing walked: the shading pass walks or colours it itself)
-	outGlassT = 0.0;
 	uint walkColor, walkGlow;
 	float walkDepth;
 	shadeRay(rayOffset, true, walkColor, walkDepth, walkGlow, rayFullColor);
@@ -3675,12 +3676,12 @@ void main()
 	uint lightColor, lightGlow;
 	float lightDepth;
 	shadeRay(rayOffset, true, lightColor, lightDepth, lightGlow, rayFullColor);
-	outLight = uvec4(floatBitsToUint(sunBlockedFound), floatBitsToUint(creaseFound), 0u, uint(sunTests));
+	outLight = uvec4(floatBitsToUint(sunBlockedFound), floatBitsToUint(creaseFound), 0u, 0u);
 #elif defined(LAMP_PASS)
 	uint lampColor, lampGlow;
 	float lampDepth;
 	shadeRay(rayOffset, true, lampColor, lampDepth, lampGlow, rayFullColor);
-	outLamps = uvec4(lampAnswers, 0u, uint(lampTests));
+	outLamps = uvec4(0u, 0u, lampAnswers);
 #else
 	shadeRay(rayOffset, true, outColor, outDepth, outGlow, rayFullColor);
 	outTrue = vec4(rayFullColor / 255.0, float(outGlow) / 255.0);
