@@ -3828,6 +3828,21 @@ void main()
 }
 )";
 
+// The pointer's patch of the effects' notes (see FirstPersonGpu.cpp, packPatch): each note's four numbers as eight halves
+// of 16 bits, whole numbers a float holds exactly, in a small float picture: a card reads floats back while it goes on
+// drawing, where one (NVIDIA's) waits for its whole frame to give back whole numbers.
+const char *const PatchPackSource = R"(
+uniform usampler2D uNotes;
+uniform ivec2 uPatchAt;  // the patch's first pixel in the notes
+layout(location = 0) out vec4 outHalves;
+void main()
+{
+	ivec2 at = ivec2(gl_FragCoord.xy);
+	uvec4 note = texelFetch(uNotes, uPatchAt + ivec2(at.x / 2, at.y), 0);
+	outHalves = vec4((at.x & 1) == 0 ? note & uvec4(0xFFFFu) : note >> 16u);
+}
+)";
+
 const char *const FoveaFillSource = R"(
 uniform usampler2D uColor, uGlow, uColorHalf, uGlowHalf, uColorQuarter, uGlowQuarter;
 uniform sampler2D uDepth, uTrue, uDepthHalf, uTrueHalf, uDepthQuarter, uTrueQuarter;

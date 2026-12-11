@@ -1322,7 +1322,12 @@ struct FirstPersonGpu::State
 	void *presentFence = nullptr;
 	// The notes round the pointer read a frame late (see Effects::patchLateAt): two pack buffers in turn, each with its
 	// fence and the patch it holds.
-	struct LatePatch { Gl::UInt buffer = 0; void *fence = nullptr; int at[4] = {}; bool pending = false; };
+	struct LatePatch { Gl::UInt buffer = 0; void *fence = nullptr; int at[4] = {}; bool pending = false, halves = false; };
+	// The pointer's patch as halves in floats (see packPatch): its program, its small picture and how big that is.
+	Gl::UInt patchProgram = 0, patchTexture = 0, patchFramebuffer = 0;
+	int patchSize[2] = { 0, 0 };
+	bool patchBroken = false;
+	bool packPatch(Gl::UInt notes, const int *patch);
 	LatePatch latePatches[2];
 	int latePatchNext = 0;
 	std::mutex shownMutex;
@@ -3995,6 +4000,62 @@ bool FirstPersonGpu::State::updateSunMap(const Frame &frame)
 }
 
 /**
+ * The pointer's patch of the effects' notes (left, top, width, height in `patch`) drawn as halves of 16 bits into a small
+ * float picture (see PatchPackSource), its framebuffer left bound to be read: a card reads that back while it goes on
+ * drawing (NVIDIA's waited for its whole frame, 25 ms at 2560x1440, to give back the notes' whole numbers: the game's
+ * thread and the card took turns). False if this card won't: the notes are read as they are.
+ */
+bool FirstPersonGpu::State::packPatch(Gl::UInt notes, const int *patch)
+{
+	if (patchBroken) return false;
+	if (!patchProgram)
+	{
+		patchProgram = compileFragment(PatchPackSource, "the pointer's patch's shader");
+		if (!patchProgram)
+		{
+			patchBroken = true;
+			return false;
+		}
+		Gl::UseProgram(patchProgram);
+		Gl::Uniform1i(Gl::GetUniformLocation(patchProgram, "uNotes"), BufferCount + 10);
+	}
+	const int across = patch[2] * 2, down = patch[3];
+	if (across > patchSize[0] || down > patchSize[1])
+	{
+		patchSize[0] = std::max(across, patchSize[0]);
+		patchSize[1] = std::max(down, patchSize[1]);
+		if (!patchTexture) Gl::GenTextures(1, &patchTexture);
+		if (!patchFramebuffer) Gl::GenFramebuffers(1, &patchFramebuffer);
+		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 10);
+		Gl::BindTexture(Gl::TEXTURE_2D, patchTexture);
+		Gl::TexImage2D(Gl::TEXTURE_2D, 0, (Gl::Int)Gl::RGBA32F, patchSize[0], patchSize[1], 0, Gl::RGBA, Gl::FLOAT, nullptr);
+		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, (Gl::Int)Gl::NEAREST);
+		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, (Gl::Int)Gl::NEAREST);
+		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
+		Gl::BindFramebuffer(Gl::FRAMEBUFFER, patchFramebuffer);
+		Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0, Gl::TEXTURE_2D, patchTexture, 0);
+		if (Gl::CheckFramebufferStatus(Gl::FRAMEBUFFER) != Gl::FRAMEBUFFER_COMPLETE)
+		{
+			patchBroken = true;
+			Log(LOG_INFO) << "OpenXcom3D GPU: the pointer's patch comes back as it is (the card won't draw its halves)";
+			return false;
+		}
+	}
+	Gl::BindFramebuffer(Gl::FRAMEBUFFER, patchFramebuffer);
+	const Gl::Enum drawn = Gl::COLOR_ATTACHMENT0;
+	Gl::DrawBuffers(1, &drawn);
+	Gl::Viewport(0, 0, across, down);
+	Gl::UseProgram(patchProgram);
+	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 10);
+	Gl::BindTexture(Gl::TEXTURE_2D, notes);
+	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
+	Gl::Uniform2i(Gl::GetUniformLocation(patchProgram, "uPatchAt"), patch[0], patch[1]);
+	Gl::DrawArrays(Gl::TRIANGLES, 0, 3);
+	Gl::ReadBuffer(Gl::COLOR_ATTACHMENT0);
+	return true;
+}
+
+/**
  * The lights' shadow maps' program (see LightMapSource): the walk with its own end. Built once, when a frame first has a
  * light; if it won't build, no maps: the lights' shadows cast their rays.
  */
@@ -5446,7 +5507,8 @@ bool FirstPersonGpu::State::drawEffects(const Effects &effects, const Output &ou
 	if (effects.patchNotes && late)
 	{
 		// The last frame's patch (done on the card by now, or waited for here: a frame behind at most), then this frame's
-		// read into a pack buffer, to be taken next frame.
+		// read into a pack buffer, to be taken next frame: as halves in floats where the card can (see packPatch), else as
+		// they are.
 		effects.patchLateAt[2] = 0;
 		LatePatch &last = latePatches[latePatchNext ^ 1];
 		if (last.pending)
@@ -5455,11 +5517,24 @@ bool FirstPersonGpu::State::drawEffects(const Effects &effects, const Output &ou
 			Gl::ClientWaitSync(last.fence, Gl::SYNC_FLUSH_COMMANDS_BIT, ~(std::uint64_t)0);
 			Gl::DeleteSync(last.fence);
 			last.fence = nullptr;
-			const size_t patchBytes = (size_t)last.at[2] * last.at[3] * 16;
+			const size_t notes = (size_t)last.at[2] * last.at[3] * 4, patchBytes = notes * 4 * (last.halves ? 2 : 1);
 			Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, last.buffer);
 			if (const void *mapped = Gl::MapBufferRange(Gl::PIXEL_PACK_BUFFER, 0, (Gl::SizeiPtr)patchBytes, Gl::MAP_READ_BIT))
 			{
-				std::memcpy(effects.patchNotes, mapped, patchBytes);
+				if (last.halves)
+				{
+					// (a pixel's four notes: its even column's four floats the low halves, its odd one's the high)
+					const float *halves = (const float *)mapped;
+					for (size_t note = 0; note < notes; ++note)
+					{
+						const size_t pixel = note / 4, channel = note % 4;
+						effects.patchNotes[note] = (Uint32)halves[pixel * 8 + channel] | (Uint32)halves[pixel * 8 + 4 + channel] << 16;
+					}
+				}
+				else
+				{
+					std::memcpy(effects.patchNotes, mapped, patchBytes);
+				}
 				std::copy(last.at, last.at + 4, effects.patchLateAt);
 				Gl::UnmapBuffer(Gl::PIXEL_PACK_BUFFER);
 			}
@@ -5468,16 +5543,32 @@ bool FirstPersonGpu::State::drawEffects(const Effects &effects, const Output &ou
 		if (effects.patch[2] > 0 && effects.patch[3] > 0)
 		{
 			LatePatch &now = latePatches[latePatchNext];
+			Gl::Int bound = 0, viewport[4] = {};
+			Gl::GetIntegerv(0x8CA6, &bound); // (GL_DRAW_FRAMEBUFFER_BINDING)
+			Gl::GetIntegerv(Gl::VIEWPORT, viewport);
+			now.halves = packPatch(drawn.textures[3], effects.patch);
 			if (!now.buffer) Gl::GenBuffers(1, &now.buffer);
 			Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, now.buffer);
-			Gl::BufferData(Gl::PIXEL_PACK_BUFFER, (Gl::SizeiPtr)effects.patch[2] * effects.patch[3] * 16, nullptr, Gl::STREAM_READ);
-			Gl::ReadBuffer(Gl::COLOR_ATTACHMENT0 + 3);
-			Gl::ReadPixels(effects.patch[0], effects.patch[1], effects.patch[2], effects.patch[3], Gl::RGBA_INTEGER, Gl::UNSIGNED_INT, nullptr);
+			Gl::BufferData(Gl::PIXEL_PACK_BUFFER, (Gl::SizeiPtr)effects.patch[2] * effects.patch[3] * 16 * (now.halves ? 2 : 1), nullptr, Gl::STREAM_READ);
+			if (now.halves)
+			{
+				Gl::ReadPixels(0, 0, effects.patch[2] * 2, effects.patch[3], Gl::RGBA, Gl::FLOAT, nullptr);
+			}
+			else
+			{
+				Gl::ReadBuffer(Gl::COLOR_ATTACHMENT0 + 3);
+				Gl::ReadPixels(effects.patch[0], effects.patch[1], effects.patch[2], effects.patch[3], Gl::RGBA_INTEGER, Gl::UNSIGNED_INT, nullptr);
+			}
 			Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, 0);
 			now.fence = Gl::FenceSync(Gl::SYNC_GPU_COMMANDS_COMPLETE, 0);
 			std::copy(effects.patch, effects.patch + 4, now.at);
 			now.pending = true;
 			latePatchNext ^= 1;
+			if (now.halves)
+			{
+				Gl::BindFramebuffer(Gl::FRAMEBUFFER, (Gl::UInt)bound);
+				Gl::Viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+			}
 		}
 	}
 	else if (effects.patchNotes && effects.patch[2] > 0 && effects.patch[3] > 0)
