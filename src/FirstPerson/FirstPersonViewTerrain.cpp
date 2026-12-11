@@ -6683,6 +6683,7 @@ void FirstPersonView::snapshotTiles()
 	_nearbyDevices.clear();
 	_tileFlags.resize(tileCount);
 	_tileLights.resize(tileCount);
+	_objectBehind.resize(tileCount);
 	_fireAndSmokeTiles.clear();
 	// The quiet tiles (nearly all: walls, parts and fire as last frame's, nothing restless, no snapshot asked of every tile)
 	// only have their light taken: that on the view's threads, band by band (on X-Com Files' downtown, 64,000 tiles each far
@@ -6697,6 +6698,7 @@ void FirstPersonView::snapshotTiles()
 			for (int index = first; index < end; ++index)
 			{
 				Tile *tile = _save->getTile(index);
+				_objectBehind[index] = tile->isBackTileObject(O_OBJECT) ? 1 : 0; // (the tile at hand: see isoKeysSetup)
 				if (_tileMemos[index].restless || !quietTile(index, tile))
 				{
 					_snapshotQuiet[index] = 1;
@@ -6722,6 +6724,7 @@ void FirstPersonView::snapshotTiles()
 			continue;
 		}
 		Tile *tile = _save->getTile(index);
+		if (!threaded) _objectBehind[index] = tile->isBackTileObject(O_OBJECT) ? 1 : 0; // (the band above took it when threaded)
 		bool changed = true;
 		if (trackWalls)
 		{
@@ -6750,18 +6753,21 @@ void FirstPersonView::snapshotTiles()
 	}
 	// Which tiles have a roof over them (see indoorsAt): a floor or an object on any level above,
 	// as the game counts a roof when it takes the sun's light away (TileEngine::calculateSunShading).
-	// Each column from the top down.
+	// Each column from the top down, the columns in bands on the view's threads (a walk over every tile of the map, on the game's
+	// thread most of a millisecond of a 3DIso frame on a slow processor: a player, GitHub issue #309).
 	const int tilesPerLevel = _save->getMapSizeX() * _save->getMapSizeY();
-	for (int column = 0; column < tilesPerLevel; ++column)
-	{
-		bool roofAbove = false;
-		for (int index = column + tileCount - tilesPerLevel; index >= 0; index -= tilesPerLevel)
+	forEachBand(tilesPerLevel, [&](int first, int end) {
+		for (int column = first; column < end; ++column)
 		{
-			_tileLights[index].roofed = roofAbove;
-			const Tile *tile = _save->getTile(index);
-			roofAbove = roofAbove || tile->getMapData(O_FLOOR) || tile->getMapData(O_OBJECT);
+			bool roofAbove = false;
+			for (int index = column + tileCount - tilesPerLevel; index >= 0; index -= tilesPerLevel)
+			{
+				_tileLights[index].roofed = roofAbove;
+				const Tile *tile = _save->getTile(index);
+				roofAbove = roofAbove || tile->getMapData(O_FLOOR) || tile->getMapData(O_OBJECT);
+			}
 		}
-	}
+	}, 512);
 
 	// Then keep only the nearest lamps, and put the swinging doors into the snapshot (their
 	// tiles are marked in the flags too).

@@ -4962,6 +4962,7 @@ void FirstPersonMode::updateIsoView()
 	if (overlayWanted && !_isoOverlayWanted) map->invalidate();
 	_isoOverlayWanted = overlayWanted;
 	map->setOverlayTarget(overlayWanted ? _isoOverlay : nullptr);
+	map->setOwnPictureHidden(show && !dump); // (its overlay pass alone then, see Map::setOwnPictureHidden; the dump saves its picture)
 	if (!show && !dump) return;
 	Camera *camera = map->getCamera();
 	// (the edge or key scrolling moved on to now, as the camera is taken for the frame: its tick comes first in the battle's

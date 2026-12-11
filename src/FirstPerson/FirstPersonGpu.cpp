@@ -2080,19 +2080,16 @@ void FirstPersonGpu::State::resetSurfaces()
 void FirstPersonGpu::State::groupSurfaceTiles(const Frame &frame)
 {
 	const size_t count = (size_t)frame.size[0] * frame.size[1] * frame.size[2];
+	// (each tile's key: all of them afresh when the map's are new; else encodeTiles has set the keys of the tiles that changed,
+	// the only ones whose key can, instead of every tile's being read again here each frame: a player, GitHub issue #309)
 	if (surfaceKeys.size() != count)
 	{
 		surfaceKeys.assign(count, 0);
 		surfaceTilesChanged = true;
-	}
-	for (size_t index = 0; index < count; ++index)
-	{
-		const Uint32 *uints = &tileUints[index * TileUints];
-		const Uint32 key = uints[5] != 0 ? 1 : uints[3] != 0 ? uints[3] + 1 : 0;
-		if (key != surfaceKeys[index])
+		for (size_t index = 0; index < count; ++index)
 		{
-			surfaceKeys[index] = key;
-			surfaceTilesChanged = true;
+			const Uint32 *uints = &tileUints[index * TileUints];
+			surfaceKeys[index] = uints[5] != 0 ? 1 : uints[3] != 0 ? uints[3] + 1 : 0;
 		}
 	}
 	if (!surfaceTilesChanged)
@@ -2545,6 +2542,7 @@ void FirstPersonGpu::State::encodeTiles(const Frame &frame)
 		lastSolid.assign(count, nullptr);
 		tileUints.assign(count * TileUints, 0);
 		tilesWhole = true;
+		surfaceKeys.clear(); // (every tile's key found afresh, see groupSurfaceTiles)
 	}
 	// (Each tile's numbers made into a copy and compared with what they were: only the runs of tiles that changed are sent,
 	// see draw. Sent whole, 4 MB a frame on X-Com Files' downtown, compared and copied whole too, whatever changed.)
@@ -2595,6 +2593,16 @@ void FirstPersonGpu::State::encodeTiles(const Frame &frame)
 		uints[12] = frame.mirrorOfTile ? (Uint32)(frame.mirrorOfTile[index] + 1) : 0;
 		if (std::memcmp(uints, kept, sizeof(uints)) == 0) continue;
 		std::memcpy(kept, uints, sizeof(uints));
+		// (its key among the first surfaces, which only a tile that changed can change: see groupSurfaceTiles)
+		if (surfaceKeys.size() == count)
+		{
+			const Uint32 key = uints[5] != 0 ? 1 : uints[3] != 0 ? uints[3] + 1 : 0;
+			if (key != surfaceKeys[index])
+			{
+				surfaceKeys[index] = key;
+				surfaceTilesChanged = true;
+			}
+		}
 		if (tilesWhole) continue;
 		if (!tileRuns.empty() && index - tileRuns.back().second <= RunGap) tileRuns.back().second = index;
 		else if (tileRuns.size() < MostRuns) tileRuns.push_back({ index, index });

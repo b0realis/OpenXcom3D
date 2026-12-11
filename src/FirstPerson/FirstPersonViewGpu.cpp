@@ -712,10 +712,19 @@ bool FirstPersonView::isoKeysSetup(bool fullColor)
 	const size_t pixels = (size_t)getWidth() * getHeight();
 	if (_isoKeys.size() != pixels || _isoMarkDepth.size() != pixels || _isoCardResults.size() != pixels) return false;
 	if (fullColor) _isoPainted.resize(pixels);
-	// (each tile's object: behind the units or in front of them, see isoKeyOf; found once a frame)
+	// (each tile's object: behind the units or in front of them, see isoKeyOf; as the frame's snapshot found it, which took it
+	// with each tile at hand: walking the whole map again here, a tile at a time, was a millisecond of every 3DIso frame on the
+	// game's thread, more on a slow processor's, whatever the picture's size: a player, GitHub issue #309)
 	const int tiles = _save->getMapSizeXYZ();
 	_isoKeysObjectSlot.resize(tiles);
-	for (int tile = 0; tile < tiles; ++tile) _isoKeysObjectSlot[tile] = (Uint8)(isoKeyOf(tile, O_OBJECT) & 15);
+	if (_objectBehind.size() == (size_t)tiles)
+	{
+		for (int tile = 0; tile < tiles; ++tile) _isoKeysObjectSlot[tile] = _objectBehind[tile] ? 8 : 12;
+	}
+	else
+	{
+		for (int tile = 0; tile < tiles; ++tile) _isoKeysObjectSlot[tile] = (Uint8)(isoKeyOf(tile, O_OBJECT) & 15);
+	}
 	// (the art's floor lies 20 voxels in front of its depth, see paintIso: along the parallel rays that's 20 over their length
 	// in the voxel grid)
 	const double rayLength = std::sqrt(_forward[0] * _forward[0] + _forward[1] * _forward[1] + (_forward[2] / ZScale) * (_forward[2] / ZScale));

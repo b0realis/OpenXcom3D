@@ -1113,6 +1113,7 @@ private:
 	struct IsoPartArt { const Uint8 *pixels = nullptr; const SDL_Surface *smooth = nullptr; int width = 0, height = 0, pitch = 0, yOffset = 0, shade = 0; };
 	struct IsoTileArt { IsoPartArt part[4]; int top = 0, bottom = 0; bool westWall = false, any = false; }; // (top, bottom: the rows its frames cover, from its tile's place)
 	std::vector<IsoTileArt> _isoArt;
+	bool _isoArtCleared = false; // (our 3D art alone: the table emptied once, see prepareIsoTileArt)
 	void prepareIsoTileArt();
 	/// 3DIso on the card (research): the original art's painter there too (see paintIso in FirstPersonGpuShaders.h). The
 	/// frames the tiles show go up once into a store, a slot each (its pixels, and its smooth version at the store's
@@ -1557,6 +1558,7 @@ private:
 	/// Whether noteLightsAndDevices would note anything for a tile (reads, changes nothing).
 	bool hasLightsOrDevices(const Tile *tile, const TileView &tileView) const;
 	std::vector<Uint8> _snapshotQuiet; // per tile, a frame's snapshot on the view's threads: 1 left to the game's thread, 2 lights or devices to note there, 4 fire or smoke
+	std::vector<Uint8> _objectBehind; // per tile, at the frame's snapshot: its object drawn behind the units (Tile::isBackTileObject), for 3DIso's map order (see isoKeysSetup)
 	/// The part of a tile's snapshot that is read afresh every frame: its light, the fog of war, its smoke and fire.
 	void snapshotTileLight(int index, Tile *tile);
 	/// Notes a tile's parts and fire on the first frame, so later frames can tell changes.
@@ -2150,6 +2152,9 @@ private:
 		const double *away = nullptr, double length = 0.0, Uint8 paint = 0, double widening = 0.0);
 	/// Draws the top item lying on each discovered tile.
 	void drawFloorItems();
+	/// The tiles with something lying on them, in the map's order (see drawFloorItems, drawDownedIcons).
+	const std::vector<int> &tilesWithItems();
+	std::vector<int> _itemTiles; // (tilesWithItems's)
 	/// The discreet map edge (setting): small red dots on the floor along the edge.
 	void drawEdgeDots();
 	/// Draws smoke and fire on discovered tiles.

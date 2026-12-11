@@ -21261,7 +21261,7 @@ index c112ccbe8..0b212a6bc 100644
  	void optValue(int &oldValue, int newValue) const;
  public:
 diff --git a/src/Battlescape/Map.cpp b/src/Battlescape/Map.cpp
-index 3665cd199..9befe8aeb 100644
+index 3665cd199..61230eaba 100644
 --- a/src/Battlescape/Map.cpp
 +++ b/src/Battlescape/Map.cpp
 @@ -17,6 +17,7 @@
@@ -21312,7 +21312,7 @@ index 3665cd199..9befe8aeb 100644
  
  	Tile *t;
  
-@@ -356,14 +349,185 @@ void Map::draw()
+@@ -356,16 +349,194 @@ void Map::draw()
  		}
  	}
  
@@ -21355,7 +21355,10 @@ index 3665cd199..9befe8aeb 100644
 +	// (while it holds or eases, drawn every frame: nothing else may ask for it while the aliens think)
 +	if (holding || _hiddenShare != hiddenWanted) _redraw = true;
 +	drawHiddenVeil();
-+	if (_mapKept)
++	// (OpenXcom3D, 3DIso: only the overlay pass while the map's own picture is hidden, see setOwnPictureHidden; a picture left
++	// stale so is never the one kept, it is drawn afresh first)
++	const bool overlayOnly = _ownPictureHidden && _overlayTarget;
++	if (_mapKept && !(_ownPictureStale && !overlayOnly))
 +	{
 +		return; // (the last picture kept, the veil over it)
 +	}
@@ -21363,17 +21366,22 @@ index 3665cd199..9befe8aeb 100644
 +	// but we don't want to clear the background with colour 0, which is transparent (aka black)
 +	// we use colour 15 because that actually corresponds to the colour we DO want in all variations of the xcom and tftd palettes.
 +	// Note: un-hardcoded the color from 15 to ruleset value, default 15
-+	ShaderDrawFunc(
-+		[](Uint8& dest, Uint8 color)
-+		{
-+			dest = color;
-+		},
-+		ShaderSurface(this),
-+		ShaderScalar<Uint8>(Palette::blockOffset(0) + _bgColor)
-+	);
++	if (!overlayOnly)
++	{
++		ShaderDrawFunc(
++			[](Uint8& dest, Uint8 color)
++			{
++				dest = color;
++			},
++			ShaderSurface(this),
++			ShaderScalar<Uint8>(Palette::blockOffset(0) + _bgColor)
++		);
++	}
++	_ownPictureStale = overlayOnly;
 +	if (!_hiddenMovementShown) // (OpenXcom3D: see above)
  	{
- 		drawTerrain(this);
+-		drawTerrain(this);
++		if (!overlayOnly) drawTerrain(this);
 +		// (OpenXcom3D: the units, items and effects alone, for the Live command feed's drone: see setMaskTarget)
 +		if (_maskTarget)
 +		{
@@ -21406,9 +21414,9 @@ index 3665cd199..9befe8aeb 100644
  		_message->blit(this->getSurface());
 +		if (_maskTarget) _maskTarget->clear(); // (OpenXcom3D)
 +		if (_overlayTarget) _overlayTarget->clear(); // (3DIso research)
-+	}
-+}
-+
+ 	}
+ }
+ 
 +/**
 + * (OpenXcom3D) Is anything of the aliens' turn in sight now: the unit acting, a unit dying, a shot or a blast (as draw
 + * finds _projectileInFOV and _explosionInFOV), or it isn't the aliens' turn at all.
@@ -21446,7 +21454,7 @@ index 3665cd199..9befe8aeb 100644
 +	if (seenInAliensTurn())
 +	{
 +		return false;
- 	}
++	}
 +	const Uint32 now = SDL_GetTicks();
 +	const Position cameraNow = _camera->getMapOffset() + Position(0, 0, _camera->getViewLevel());
 +	const bool heldUp = (Sint32)(_seenUntil - now) > 0 && _seenActor && _save->getSelectedUnit() == _seenActor && cameraNow == _seenCamera;
@@ -21496,10 +21504,12 @@ index 3665cd199..9befe8aeb 100644
 +{
 +	InteractiveSurface::blit(surface);
 +	if (_hiddenVeilShown && _hiddenShare < 1.0 && _hiddenVeil && _visible && !_hidden) _hiddenVeil->blit(surface);
- }
- 
++}
++
  void Map::refreshAIProgress(int progress)
-@@ -393,6 +557,7 @@ void Map::setPalette(const SDL_Color *colors, int firstcolor, int ncolors)
+ {
+ 	if (_save->getSide() == FACTION_NEUTRAL)
+@@ -393,6 +564,7 @@ void Map::setPalette(const SDL_Color *colors, int firstcolor, int ncolors)
  		mds->getSurfaceset()->setPalette(colors, firstcolor, ncolors);
  	}
  	_message->setPalette(colors, firstcolor, ncolors);
@@ -21507,7 +21517,7 @@ index 3665cd199..9befe8aeb 100644
  	refreshHiddenMovementBackground();
  	_message->initText(_game->getMod()->getFont("FONT_BIG"), _game->getMod()->getFont("FONT_SMALL"), _game->getLanguage());
  	_message->setText(_game->getLanguage()->getString("STR_HIDDEN_MOVEMENT"), _game->getLanguage()->getString("STR_THINKING"));
-@@ -488,6 +653,7 @@ int getShadePulseForFrame(int shade, int frame)
+@@ -488,6 +660,7 @@ int getShadePulseForFrame(int shade, int frame)
   */
  void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Position currTileScreenPosition, bool topLayer, BattleUnit* movingUnit)
  {
@@ -21515,7 +21525,7 @@ index 3665cd199..9befe8aeb 100644
  	const int tileFoorWidth = 32;
  	const int tileFoorHeight = 16;
  	const int tileHeight = 40;
-@@ -497,10 +663,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -497,10 +670,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  		return;
  	}
  	BattleUnit* bu = unitTile->getOverlappingUnit(_save, TUO_ALWAYS);
@@ -21543,7 +21553,7 @@ index 3665cd199..9befe8aeb 100644
  	{
  		if (bu != unitTile->getUnit())
  		{
-@@ -726,6 +908,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -726,6 +915,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  	{
  		shade = std::min(+NIGHT_VISION_SHADE, shade);
  	}
@@ -21551,7 +21561,7 @@ index 3665cd199..9befe8aeb 100644
  	unitSprite.draw(bu, part, tileScreenPosition.x + offsets.ScreenOffset.x, tileScreenPosition.y + offsets.ScreenOffset.y, shade, mask, _isAltPressed && !_isCtrlPressed);
  }
  
-@@ -758,8 +941,44 @@ void Map::drawTerrain(Surface *surface)
+@@ -758,8 +948,44 @@ void Map::drawTerrain(Surface *surface)
  
  	NumberText *_numWaypid = 0;
  
@@ -21597,7 +21607,7 @@ index 3665cd199..9befe8aeb 100644
  	{
  		int part = _projectile->getItem() ? 0 : BULLET_SPRITES-1;
  		for (int i = 0; i <= part; ++i)
-@@ -790,10 +1009,16 @@ void Map::drawTerrain(Surface *surface)
+@@ -790,10 +1016,16 @@ void Map::drawTerrain(Surface *surface)
  
  		if (_projectileInFOV && _followProjectile)
  		{
@@ -21616,7 +21626,7 @@ index 3665cd199..9befe8aeb 100644
  				if (_projectileInFOV)
  				{
  					_camera->setMapOffset(newCam);
-@@ -805,24 +1030,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -805,24 +1037,24 @@ void Map::drawTerrain(Surface *surface)
  				if (_launch)
  				{
  					_launch = false;
@@ -21647,7 +21657,7 @@ index 3665cd199..9befe8aeb 100644
  				}
  			}
  			else
-@@ -831,24 +1056,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -831,24 +1063,24 @@ void Map::drawTerrain(Surface *surface)
  				do
  				{
  					enough = true;
@@ -21680,7 +21690,7 @@ index 3665cd199..9befe8aeb 100644
  						enough = false;
  					}
  					_camera->convertVoxelToScreen(_projectile->getPosition(), &bulletPositionScreen);
-@@ -897,6 +1122,35 @@ void Map::drawTerrain(Surface *surface)
+@@ -897,6 +1129,35 @@ void Map::drawTerrain(Surface *surface)
  
  	surface->lock();
  	const Position cameraPos = _camera->getMapOffset();
@@ -21716,7 +21726,7 @@ index 3665cd199..9befe8aeb 100644
  	for (int itZ = beginZ; itZ <= endZ; itZ++)
  	{
  		bool topLayer = itZ == endZ;
-@@ -913,6 +1167,26 @@ void Map::drawTerrain(Surface *surface)
+@@ -913,6 +1174,26 @@ void Map::drawTerrain(Surface *surface)
  				if (screenPosition.x > -_spriteWidth && screenPosition.x < surface->getWidth() + _spriteWidth &&
  					screenPosition.y > -_spriteHeight && screenPosition.y < surface->getHeight() + _spriteHeight )
  				{
@@ -21743,7 +21753,7 @@ index 3665cd199..9befe8aeb 100644
  					bool isUnitMovingNearby = movingUnit && positionInRangeXY(movingUnitPosition, mapPosition, 2);
  
  					if (tile->isDiscovered(O_FLOOR))
-@@ -936,7 +1210,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -936,7 +1217,7 @@ void Map::drawTerrain(Surface *surface)
  					tileColor = tile->getMarkerColor();
  
  					// Draw floor
@@ -21752,7 +21762,7 @@ index 3665cd199..9befe8aeb 100644
  					if (tmpSurface)
  					{
  						if (tile->getObstacle(O_FLOOR))
-@@ -948,7 +1222,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -948,7 +1229,7 @@ void Map::drawTerrain(Surface *surface)
  					auto* unit = tile->getUnit();
  
  					// Draw cursor back
@@ -21761,7 +21771,7 @@ index 3665cd199..9befe8aeb 100644
  					{
  						if (_camera->getViewLevel() == itZ)
  						{
-@@ -977,6 +1251,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -977,6 +1258,8 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21770,7 +21780,7 @@ index 3665cd199..9befe8aeb 100644
  					if (isUnitMovingNearby)
  					{
  						// special handling for a moving unit in background of tile.
-@@ -996,7 +1272,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -996,7 +1279,7 @@ void Map::drawTerrain(Surface *surface)
  					// Draw walls
  					{
  						// Draw west wall
@@ -21779,7 +21789,7 @@ index 3665cd199..9befe8aeb 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_WESTWALL, tile);
-@@ -1006,7 +1282,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1006,7 +1289,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_WESTWALL), wallShade, false, _nvColor);
  						}
  						// Draw north wall
@@ -21788,7 +21798,7 @@ index 3665cd199..9befe8aeb 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_NORTHWALL, tile);
-@@ -1016,7 +1292,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1016,7 +1299,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_NORTHWALL), wallShade, bool(tile->getSprite(O_WESTWALL)), _nvColor);
  						}
  						// Draw object
@@ -21797,7 +21807,7 @@ index 3665cd199..9befe8aeb 100644
  						if (tmpSurface)
  						{
  							if (tile->isBackTileObject(O_OBJECT))
-@@ -1028,7 +1304,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1028,7 +1311,8 @@ void Map::drawTerrain(Surface *surface)
  							}
  						}
  						// draw an item on top of the floor (if any)
@@ -21807,7 +21817,7 @@ index 3665cd199..9befe8aeb 100644
  						if (item)
  						{
  							itemSprite.draw(item,
-@@ -1074,8 +1351,56 @@ void Map::drawTerrain(Surface *surface)
+@@ -1074,8 +1358,56 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21865,7 +21875,7 @@ index 3665cd199..9befe8aeb 100644
  					{
  						tmpSurface = nullptr;
  						BattleItem* item = _projectile->getItem();
-@@ -1122,52 +1447,20 @@ void Map::drawTerrain(Surface *surface)
+@@ -1122,52 +1454,20 @@ void Map::drawTerrain(Surface *surface)
  							// draw bullet on the correct tile
  							if (itX >= bulletLowX && itX <= bulletHighX && itY >= bulletLowY && itY <= bulletHighY)
  							{
@@ -21929,7 +21939,7 @@ index 3665cd199..9befe8aeb 100644
  
  					//draw particle clouds
  					int pixelMaskArray[] = { 0, 2, 1, 3 };
-@@ -1177,6 +1470,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1177,6 +1477,7 @@ void Map::drawTerrain(Surface *surface)
  					const Uint8* const transparetPtr = _transparencies->data();
  
  					//draw particle clouds behind solder
@@ -21937,7 +21947,7 @@ index 3665cd199..9befe8aeb 100644
  					for (const Particle& p : getVaporParticle(tile, 0))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1198,6 +1492,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1198,6 +1499,7 @@ void Map::drawTerrain(Surface *surface)
  						);
  					}
  
@@ -21945,7 +21955,7 @@ index 3665cd199..9befe8aeb 100644
  					unit = tile->getUnit();
  					// Draw soldier from this tile, below or above
  					drawUnit(unitSprite, tile, tile, screenPosition, topLayer, isUnitMovingNearby ? movingUnit : nullptr);
-@@ -1221,7 +1516,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1221,7 +1523,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw smoke/fire
@@ -21954,7 +21964,7 @@ index 3665cd199..9befe8aeb 100644
  					{
  						frameNumber = 0;
  						int shade = 0;
-@@ -1263,6 +1558,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1263,6 +1565,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					//draw particle clouds on front of solder
@@ -21962,7 +21972,7 @@ index 3665cd199..9befe8aeb 100644
  					for (const Particle& p : getVaporParticle(tile, topLayer ? 3 : 1))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1285,7 +1581,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1285,7 +1588,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw Path Preview
@@ -21971,7 +21981,7 @@ index 3665cd199..9befe8aeb 100644
  					{
  						if (itZ > 0 && tile->hasNoFloor(_save))
  						{
-@@ -1302,9 +1598,10 @@ void Map::drawTerrain(Surface *surface)
+@@ -1302,9 +1605,10 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21983,7 +21993,7 @@ index 3665cd199..9befe8aeb 100644
  						if (tmpSurface)
  						{
  							if (!tile->isBackTileObject(O_OBJECT))
-@@ -1317,6 +1614,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1317,6 +1621,7 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  					// Draw cursor front
@@ -21991,7 +22001,7 @@ index 3665cd199..9befe8aeb 100644
  					if (_cursorType != CT_NONE && _selectorX > itX - _cursorSize && _selectorY > itY - _cursorSize && _selectorX < itX+1 && _selectorY < itY+1 && !_save->getBattleState()->getMouseOverIcons())
  					{
  						if (_camera->getViewLevel() == itZ)
-@@ -1336,7 +1634,26 @@ void Map::drawTerrain(Surface *surface)
+@@ -1336,7 +1641,26 @@ void Map::drawTerrain(Surface *surface)
  									frameNumber = 6; // red static crosshairs
  							}
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -22019,7 +22029,7 @@ index 3665cd199..9befe8aeb 100644
  
  							// UFO extender accuracy: display adjusted accuracy value on crosshair in real-time.
  							if (_cursorType >= CT_AIM && _showInfoOnCursor && (_cursorType != CT_THROW || !Options::oxceDisableInfoOnThrowCursor))
-@@ -1535,7 +1852,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1535,7 +1859,7 @@ void Map::drawTerrain(Surface *surface)
  						{
  							frameNumber = 5; // blue box
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -22028,7 +22038,7 @@ index 3665cd199..9befe8aeb 100644
  						}
  						if (!_isAltPressed && _cursorType > CT_AIM && _camera->getViewLevel() == itZ)
  						{
-@@ -1558,7 +1875,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1558,7 +1882,7 @@ void Map::drawTerrain(Surface *surface)
  							{
  								int frame[6] = { 0, 0, 0, 11, 13, 15 };
  								tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frame[_cursorType] + (_animFrame / 4) % 2);
@@ -22037,7 +22047,7 @@ index 3665cd199..9befe8aeb 100644
  							}
  						}
  					}
-@@ -1570,7 +1887,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1570,7 +1894,7 @@ void Map::drawTerrain(Surface *surface)
  
  					for (const auto& waypoint : _waypoints)
  					{
@@ -22046,7 +22056,7 @@ index 3665cd199..9befe8aeb 100644
  						{
  							if (waypXOff == 2 && waypYOff == 2)
  							{
-@@ -1598,7 +1915,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1598,7 +1922,8 @@ void Map::drawTerrain(Surface *surface)
  			}
  		}
  	}
@@ -22056,7 +22066,7 @@ index 3665cd199..9befe8aeb 100644
  	{
  		if (_numWaypid)
  		{
-@@ -1695,6 +2013,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1695,6 +2020,7 @@ void Map::drawTerrain(Surface *surface)
  	}
  
  	auto* selectedUnit = _save->getSelectedUnit();
@@ -22064,7 +22074,7 @@ index 3665cd199..9befe8aeb 100644
  	if (selectedUnit && (_save->getSide() == FACTION_PLAYER || _save->getDebugMode()) && selectedUnit->getPosition().z <= _camera->getViewLevel())
  	{
  		_camera->convertMapToScreen(selectedUnit->getPosition(), &screenPosition);
-@@ -1709,9 +2028,12 @@ void Map::drawTerrain(Surface *surface)
+@@ -1709,9 +2035,12 @@ void Map::drawTerrain(Surface *surface)
  		{
  			offset.y -= 2;
  		}
@@ -22079,7 +22089,7 @@ index 3665cd199..9befe8aeb 100644
  		}
  	}
  
-@@ -1807,7 +2129,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1807,7 +2136,7 @@ void Map::drawTerrain(Surface *surface)
  			}
  			_flashScreen = false;
  		}
@@ -22088,7 +22098,7 @@ index 3665cd199..9befe8aeb 100644
  		{
  			for (const auto* explosion : _explosions)
  			{
-@@ -1834,6 +2156,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1834,6 +2163,8 @@ void Map::drawTerrain(Surface *surface)
  		}
  	}
  
@@ -22097,7 +22107,7 @@ index 3665cd199..9befe8aeb 100644
  	surface->unlock();
  }
  
-@@ -2022,6 +2346,7 @@ void Map::mouseOver(Action *action, State *state)
+@@ -2022,6 +2353,7 @@ void Map::mouseOver(Action *action, State *state)
  void Map::setSelectorPosition(int mx, int my)
  {
  	int oldX = _selectorX, oldY = _selectorY;
@@ -22105,7 +22115,7 @@ index 3665cd199..9befe8aeb 100644
  
  	_camera->convertScreenToMap(mx, my + _spriteHeight/4, &_selectorX, &_selectorY);
  
-@@ -2330,12 +2655,88 @@ CursorType Map::getCursorType() const
+@@ -2330,12 +2662,88 @@ CursorType Map::getCursorType() const
  void Map::setProjectile(Projectile *projectile)
  {
  	_projectile = projectile;
@@ -22194,7 +22204,7 @@ index 3665cd199..9befe8aeb 100644
  /**
   * Gets the current projectile sprite on the map.
   * @return Projectile or 0 if there is no projectile sprite on the map.
-@@ -2432,7 +2833,7 @@ void Map::scrollKey()
+@@ -2432,7 +2840,7 @@ void Map::scrollKey()
   */
  void Map::fadeShade()
  {
@@ -22203,7 +22213,7 @@ index 3665cd199..9befe8aeb 100644
  	if ((_nightVisionOn && !hold) || (!_nightVisionOn && hold))
  	{
  		_nvColor = Options::oxceNightVisionColor;
-@@ -2463,6 +2864,19 @@ void Map::fadeShade()
+@@ -2463,6 +2871,19 @@ void Map::fadeShade()
  	}
  }
  
@@ -22223,7 +22233,7 @@ index 3665cd199..9befe8aeb 100644
  /**
   * Gets a list of waypoints on the map.
   * @return A list of waypoints.
-@@ -2555,6 +2969,10 @@ int Map::getIconWidth() const
+@@ -2555,6 +2976,10 @@ int Map::getIconWidth() const
   */
  int Map::getSoundAngle(const Position& pos) const
  {
@@ -22234,7 +22244,7 @@ index 3665cd199..9befe8aeb 100644
  	int midPoint = getWidth() / 2;
  	Position relativePosition;
  
-@@ -2599,6 +3017,18 @@ bool Map::getBlastFlash() const
+@@ -2599,6 +3024,18 @@ bool Map::getBlastFlash() const
  	return _flashScreen;
  }
  
@@ -22254,7 +22264,7 @@ index 3665cd199..9befe8aeb 100644
   * Resets obstacle markers.
   */
 diff --git a/src/Battlescape/Map.h b/src/Battlescape/Map.h
-index 0fdf2ca16..248c39f3f 100644
+index 0fdf2ca16..2c1a0946f 100644
 --- a/src/Battlescape/Map.h
 +++ b/src/Battlescape/Map.h
 @@ -24,6 +24,7 @@
@@ -22285,7 +22295,7 @@ index 0fdf2ca16..248c39f3f 100644
  struct UnitWalkingOffset
  {
  	Position ScreenOffset;
-@@ -60,17 +67,40 @@ struct UnitWalkingOffset
+@@ -60,17 +67,41 @@ struct UnitWalkingOffset
  class Map : public InteractiveSurface
  {
  private:
@@ -22293,6 +22303,7 @@ index 0fdf2ca16..248c39f3f 100644
 +	bool _maskItems = false;
 +	std::vector<Uint32> _overlayKeys; std::vector<Uint8> _overlayShadow; // (3DIso research: see overlayKeys)
 +	Surface *_overlayTarget = nullptr; // (3DIso research: see setOverlayTarget; drawn as _maskPass 3)
++	bool _ownPictureHidden = false, _ownPictureStale = false; // (3DIso: see setOwnPictureHidden)
 +	bool _overlayNoShots = false, _overlayNoSmoke = false, _overlayNoMarks = false, _overlayNoItems = false;
 +	bool _arrowShown = false; int _arrowAt[2] = { 0, 0 }; // (3DIso: see getSelectedArrow) // (3DIso research: see setOverlayLeaves: marks the cursor, the path, the items, the selected unit's arrow)
 +	std::function<void(int&, int&)> _selectorTransform; // (3DIso research: see setSelectorTransform)
@@ -22326,7 +22337,7 @@ index 0fdf2ca16..248c39f3f 100644
  	Game *_game;
  	SavedBattleGame *_save;
  	bool _isTFTD;
-@@ -88,6 +118,15 @@ private:
+@@ -88,6 +119,15 @@ private:
  	int _cacheHasLOS; // -1 = unknown, 0 = no LOS, 1 = has LOS
  	int _animFrame;
  	Projectile *_projectile;
@@ -22342,7 +22353,7 @@ index 0fdf2ca16..248c39f3f 100644
  	bool _followProjectile;
  	bool _projectileInFOV;
  	std::list<Explosion *> _explosions;
-@@ -102,6 +141,7 @@ private:
+@@ -102,6 +142,7 @@ private:
  	int _bgColor;
  	bool _previewSettingArrows, _previewSettingTu, _previewSettingEnergy;
  	Text *_txtAccuracy;
@@ -22350,7 +22361,7 @@ index 0fdf2ca16..248c39f3f 100644
  	SurfaceSet *_projectileSet;
  
  	void drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Position tileScreenPosition, bool topLayer, BattleUnit* movingUnit = nullptr);
-@@ -142,6 +182,8 @@ public:
+@@ -142,6 +183,8 @@ public:
  	void animate(bool redraw);
  	/// Sets the battlescape selector position relative to mouse position.
  	void setSelectorPosition(int mx, int my);
@@ -22359,7 +22370,7 @@ index 0fdf2ca16..248c39f3f 100644
  	/// Gets the currently selected position.
  	void getSelectorPosition(Position *pos) const;
  	/// Calculates the offset of a soldier, when it is walking in the middle of 2 tiles.
-@@ -155,10 +197,33 @@ public:
+@@ -155,10 +198,33 @@ public:
  	void setProjectile(Projectile *projectile);
  	/// Gets projectile.
  	Projectile *getProjectile() const;
@@ -22393,7 +22404,7 @@ index 0fdf2ca16..248c39f3f 100644
  	/// Gets alt pressed flag.
  	bool isAltPressed() const { return _isAltPressed; }
  	/// Gets ctrl pressed flag.
-@@ -198,6 +263,11 @@ public:
+@@ -198,6 +264,11 @@ public:
  	int getIconWidth() const;
  	/// Convert a map position to a sound angle.
  	int getSoundAngle(const Position& pos) const;
@@ -22405,7 +22416,7 @@ index 0fdf2ca16..248c39f3f 100644
  	/// Reset the camera smoothing bool.
  	void resetCameraSmoothing();
  	/// Set whether the screen should "flash" or not.
-@@ -206,11 +276,56 @@ public:
+@@ -206,11 +277,60 @@ public:
  	bool getBlastFlash() const;
  	/// Modify shade for fading
  	int reShade(Tile *tile) const;
@@ -22424,7 +22435,11 @@ index 0fdf2ca16..248c39f3f 100644
 +	/// vision). Null: not.
 +	void setMaskTarget(Surface *target, bool items) { _maskTarget = target; _maskItems = items; }
 +	/// 3DIso (research): a surface the map also draws its overlays alone into, each frame (the cursor, the arrows, the path, shots, explosions; no terrain, units, items or smoke); null: none.
-+	void setOverlayTarget(Surface *target) { _overlayTarget = target; }
++	void setOverlayTarget(Surface *target) { if (target != _overlayTarget) _redraw = true; _overlayTarget = target; }
++	/// 3DIso: the map's own picture isn't shown, 3DIso's is in its place: with an overlay target only the overlay pass is
++	/// drawn, not the whole map under it as well (twice the map's drawing a frame for one picture, on a slow processor
++	/// milliseconds whatever 3DIso's resolution: a player, GitHub issue #309). Shown again, it is drawn afresh.
++	void setOwnPictureHidden(bool hidden) { if (hidden != _ownPictureHidden) _redraw = true; _ownPictureHidden = hidden; }
 +	/// 3DIso research: the colour the map's picture is cleared with (its background: black, or TFTD's dark blue).
 +	int backgroundColor() const { return _bgColor; }
 +	/// 3DIso research: the shade a tile part is drawn in when OXCE shows the obstacles to a shot (pulsing), else its own.
@@ -33371,10 +33386,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..651a17dea
+index 000000000..eb0e05673
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,6588 @@
+@@ -0,0 +1,6596 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -35457,19 +35472,16 @@ index 000000000..651a17dea
 +void FirstPersonGpu::State::groupSurfaceTiles(const Frame &frame)
 +{
 +	const size_t count = (size_t)frame.size[0] * frame.size[1] * frame.size[2];
++	// (each tile's key: all of them afresh when the map's are new; else encodeTiles has set the keys of the tiles that changed,
++	// the only ones whose key can, instead of every tile's being read again here each frame: a player, GitHub issue #309)
 +	if (surfaceKeys.size() != count)
 +	{
 +		surfaceKeys.assign(count, 0);
 +		surfaceTilesChanged = true;
-+	}
-+	for (size_t index = 0; index < count; ++index)
-+	{
-+		const Uint32 *uints = &tileUints[index * TileUints];
-+		const Uint32 key = uints[5] != 0 ? 1 : uints[3] != 0 ? uints[3] + 1 : 0;
-+		if (key != surfaceKeys[index])
++		for (size_t index = 0; index < count; ++index)
 +		{
-+			surfaceKeys[index] = key;
-+			surfaceTilesChanged = true;
++			const Uint32 *uints = &tileUints[index * TileUints];
++			surfaceKeys[index] = uints[5] != 0 ? 1 : uints[3] != 0 ? uints[3] + 1 : 0;
 +		}
 +	}
 +	if (!surfaceTilesChanged)
@@ -35922,6 +35934,7 @@ index 000000000..651a17dea
 +		lastSolid.assign(count, nullptr);
 +		tileUints.assign(count * TileUints, 0);
 +		tilesWhole = true;
++		surfaceKeys.clear(); // (every tile's key found afresh, see groupSurfaceTiles)
 +	}
 +	// (Each tile's numbers made into a copy and compared with what they were: only the runs of tiles that changed are sent,
 +	// see draw. Sent whole, 4 MB a frame on X-Com Files' downtown, compared and copied whole too, whatever changed.)
@@ -35972,6 +35985,16 @@ index 000000000..651a17dea
 +		uints[12] = frame.mirrorOfTile ? (Uint32)(frame.mirrorOfTile[index] + 1) : 0;
 +		if (std::memcmp(uints, kept, sizeof(uints)) == 0) continue;
 +		std::memcpy(kept, uints, sizeof(uints));
++		// (its key among the first surfaces, which only a tile that changed can change: see groupSurfaceTiles)
++		if (surfaceKeys.size() == count)
++		{
++			const Uint32 key = uints[5] != 0 ? 1 : uints[3] != 0 ? uints[3] + 1 : 0;
++			if (key != surfaceKeys[index])
++			{
++				surfaceKeys[index] = key;
++				surfaceTilesChanged = true;
++			}
++		}
 +		if (tilesWhole) continue;
 +		if (!tileRuns.empty() && index - tileRuns.back().second <= RunGap) tileRuns.back().second = index;
 +		else if (tileRuns.size() < MostRuns) tileRuns.push_back({ index, index });
@@ -47421,10 +47444,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..1c495f3ea
+index 000000000..5e5dd8020
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5944 @@
+@@ -0,0 +1,5945 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -52389,6 +52412,7 @@ index 000000000..1c495f3ea
 +	if (overlayWanted && !_isoOverlayWanted) map->invalidate();
 +	_isoOverlayWanted = overlayWanted;
 +	map->setOverlayTarget(overlayWanted ? _isoOverlay : nullptr);
++	map->setOwnPictureHidden(show && !dump); // (its overlay pass alone then, see Map::setOwnPictureHidden; the dump saves its picture)
 +	if (!show && !dump) return;
 +	Camera *camera = map->getCamera();
 +	// (the edge or key scrolling moved on to now, as the camera is taken for the frame: its tick comes first in the battle's
@@ -80982,10 +81006,10 @@ index 000000000..11b71b68c
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..5f00e52f8
+index 000000000..39539474b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2451 @@
+@@ -0,0 +1,2464 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -82298,11 +82322,24 @@ index 000000000..5f00e52f8
 +void FirstPersonView::prepareIsoTileArt()
 +{
 +	const int sizeX = _save->getMapSizeX(), sizeY = _save->getMapSizeY(), sizeZ = _save->getMapSizeZ();
++	if (_isoArt.size() != (size_t)sizeX * sizeY * sizeZ) _isoArtCleared = false;
 +	_isoArt.resize((size_t)sizeX * sizeY * sizeZ);
 +	const bool needed = _isoVoxelShare < 1.0f;
 +	// (on the card too, the same table pointing into its store of frames: see IsoCardArt)
 +	IsoCardArt &card = _isoCardArt;
 +	card.wanted = needed && Options::fpsRenderer == 1;
++	// (our 3D art alone: no tile's art is read, the table emptied once and left so; emptied every frame, a walk over the whole
++	// map's tiles, it was most of a millisecond of every 3DIso frame on a slow processor: a player, GitHub issue #309)
++	if (!needed)
++	{
++		if (!_isoArtCleared)
++		{
++			for (IsoTileArt &tileArt : _isoArt) tileArt.any = false;
++			_isoArtCleared = true;
++		}
++		return;
++	}
++	_isoArtCleared = false;
 +	if (card.wanted)
 +	{
 +		// (the smooth versions made at another factor, from another palette or "Smooth sprites" level: begun anew below)
@@ -83439,10 +83476,10 @@ index 000000000..5f00e52f8
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..da5d10d5e
+index 000000000..2d7f69208
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2711 @@
+@@ -0,0 +1,2716 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -84558,6 +84595,7 @@ index 000000000..da5d10d5e
 +	struct IsoPartArt { const Uint8 *pixels = nullptr; const SDL_Surface *smooth = nullptr; int width = 0, height = 0, pitch = 0, yOffset = 0, shade = 0; };
 +	struct IsoTileArt { IsoPartArt part[4]; int top = 0, bottom = 0; bool westWall = false, any = false; }; // (top, bottom: the rows its frames cover, from its tile's place)
 +	std::vector<IsoTileArt> _isoArt;
++	bool _isoArtCleared = false; // (our 3D art alone: the table emptied once, see prepareIsoTileArt)
 +	void prepareIsoTileArt();
 +	/// 3DIso on the card (research): the original art's painter there too (see paintIso in FirstPersonGpuShaders.h). The
 +	/// frames the tiles show go up once into a store, a slot each (its pixels, and its smooth version at the store's
@@ -85002,6 +85040,7 @@ index 000000000..da5d10d5e
 +	/// Whether noteLightsAndDevices would note anything for a tile (reads, changes nothing).
 +	bool hasLightsOrDevices(const Tile *tile, const TileView &tileView) const;
 +	std::vector<Uint8> _snapshotQuiet; // per tile, a frame's snapshot on the view's threads: 1 left to the game's thread, 2 lights or devices to note there, 4 fire or smoke
++	std::vector<Uint8> _objectBehind; // per tile, at the frame's snapshot: its object drawn behind the units (Tile::isBackTileObject), for 3DIso's map order (see isoKeysSetup)
 +	/// The part of a tile's snapshot that is read afresh every frame: its light, the fog of war, its smoke and fire.
 +	void snapshotTileLight(int index, Tile *tile);
 +	/// Notes a tile's parts and fire on the first frame, so later frames can tell changes.
@@ -85595,6 +85634,9 @@ index 000000000..da5d10d5e
 +		const double *away = nullptr, double length = 0.0, Uint8 paint = 0, double widening = 0.0);
 +	/// Draws the top item lying on each discovered tile.
 +	void drawFloorItems();
++	/// The tiles with something lying on them, in the map's order (see drawFloorItems, drawDownedIcons).
++	const std::vector<int> &tilesWithItems();
++	std::vector<int> _itemTiles; // (tilesWithItems's)
 +	/// The discreet map edge (setting): small red dots on the floor along the edge.
 +	void drawEdgeDots();
 +	/// Draws smoke and fire on discovered tiles.
@@ -88219,10 +88261,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..38e8f0027
+index 000000000..e82c7fb96
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1555 @@
+@@ -0,0 +1,1564 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -88937,10 +88979,19 @@ index 000000000..38e8f0027
 +	const size_t pixels = (size_t)getWidth() * getHeight();
 +	if (_isoKeys.size() != pixels || _isoMarkDepth.size() != pixels || _isoCardResults.size() != pixels) return false;
 +	if (fullColor) _isoPainted.resize(pixels);
-+	// (each tile's object: behind the units or in front of them, see isoKeyOf; found once a frame)
++	// (each tile's object: behind the units or in front of them, see isoKeyOf; as the frame's snapshot found it, which took it
++	// with each tile at hand: walking the whole map again here, a tile at a time, was a millisecond of every 3DIso frame on the
++	// game's thread, more on a slow processor's, whatever the picture's size: a player, GitHub issue #309)
 +	const int tiles = _save->getMapSizeXYZ();
 +	_isoKeysObjectSlot.resize(tiles);
-+	for (int tile = 0; tile < tiles; ++tile) _isoKeysObjectSlot[tile] = (Uint8)(isoKeyOf(tile, O_OBJECT) & 15);
++	if (_objectBehind.size() == (size_t)tiles)
++	{
++		for (int tile = 0; tile < tiles; ++tile) _isoKeysObjectSlot[tile] = _objectBehind[tile] ? 8 : 12;
++	}
++	else
++	{
++		for (int tile = 0; tile < tiles; ++tile) _isoKeysObjectSlot[tile] = (Uint8)(isoKeyOf(tile, O_OBJECT) & 15);
++	}
 +	// (the art's floor lies 20 voxels in front of its depth, see paintIso: along the parallel rays that's 20 over their length
 +	// in the voxel grid)
 +	const double rayLength = std::sqrt(_forward[0] * _forward[0] + _forward[1] * _forward[1] + (_forward[2] / ZScale) * (_forward[2] / ZScale));
@@ -99270,10 +99321,10 @@ index 000000000..dad9062fb
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..a0bdc4f83
+index 000000000..1abf745fb
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7022 @@
+@@ -0,0 +1,7042 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -103933,10 +103984,31 @@ index 000000000..a0bdc4f83
 + * #35: very tall corpses, XPiratez's, hid what a shot reaches, though the game's shots pass
 + * through items; the owner: the whole picture faint): what's behind it shows.
 + */
++/**
++ * The tiles with something lying on them, in the map's order: from the battle's items, each of which knows the tile it lies on
++ * (Tile::addItem and removeItem keep the two together), instead of asking every tile of the map. Asking them all was a whole
++ * walk over the map's tiles a frame, twice (the items and the downed icons), over a millisecond of a 3DIso frame on a slow
++ * processor whatever the picture's size (a player, GitHub issue #309).
++ */
++const std::vector<int> &FirstPersonView::tilesWithItems()
++{
++	_itemTiles.clear();
++	const int tileCount = _save->getMapSizeXYZ();
++	for (const BattleItem *item : *_save->getItems())
++	{
++		const Tile *tile = item->getTile();
++		if (!tile) continue;
++		const int index = _save->getTileIndex(tile->getPosition());
++		if (index >= 0 && index < tileCount) _itemTiles.push_back(index);
++	}
++	std::sort(_itemTiles.begin(), _itemTiles.end());
++	_itemTiles.erase(std::unique(_itemTiles.begin(), _itemTiles.end()), _itemTiles.end());
++	return _itemTiles;
++}
++
 +void FirstPersonView::drawFloorItems()
 +{
 +	ItemSprite itemSprite(_spriteBuffer, _game->getMod(), _save, _save->getAnimFrame()); // on the game's animation counter, as the map draws
-+	const int tileCount = _save->getMapSizeXYZ();
 +	// The items' size: the units' (setting "Unit size"), so a unit going down doesn't grow into
 +	// a bigger corpse, and what lies by it keeps to the same scale.
 +	const double itemScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
@@ -103980,7 +104052,7 @@ index 000000000..a0bdc4f83
 +	// The items are recorded first, then drawn on all the view's threads at once (see
 +	// replayDrawList); each one's frame is composed in the sprite buffer and kept till then.
 +	int framesUsed = 0;
-+	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
++	for (const int tileIndex : tilesWithItems())
 +	{
 +		// Only tiles with something on them, that have been seen.
 +		// (Not while a quick fall plays there, nor while a body coming down from the air hasn't
@@ -105899,8 +105971,7 @@ index 000000000..a0bdc4f83
 +	// The body pointed at by its picture: with a standing unit pointed at too, only one whose
 +	// picture is right under the pointer (on top there: drawn nearer); else the one nearest it.
 +	const BattleUnit *pointedBody = _aimedUnit ? _pointerBodies[PointerReach][PointerReach] : _bodyAtPointer;
-+	const int tileCount = _save->getMapSizeXYZ();
-+	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
++	for (const int tileIndex : tilesWithItems())
 +	{
 +		Tile *tile = _save->getTile(tileIndex);
 +		if (tile->getInventory()->empty() || !_tileViews[tileIndex].discovered)
@@ -107289,10 +107360,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..0060772db
+index 000000000..3be97376f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,8794 @@
+@@ -0,0 +1,8800 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -113978,6 +114049,7 @@ index 000000000..0060772db
 +	_nearbyDevices.clear();
 +	_tileFlags.resize(tileCount);
 +	_tileLights.resize(tileCount);
++	_objectBehind.resize(tileCount);
 +	_fireAndSmokeTiles.clear();
 +	// The quiet tiles (nearly all: walls, parts and fire as last frame's, nothing restless, no snapshot asked of every tile)
 +	// only have their light taken: that on the view's threads, band by band (on X-Com Files' downtown, 64,000 tiles each far
@@ -113992,6 +114064,7 @@ index 000000000..0060772db
 +			for (int index = first; index < end; ++index)
 +			{
 +				Tile *tile = _save->getTile(index);
++				_objectBehind[index] = tile->isBackTileObject(O_OBJECT) ? 1 : 0; // (the tile at hand: see isoKeysSetup)
 +				if (_tileMemos[index].restless || !quietTile(index, tile))
 +				{
 +					_snapshotQuiet[index] = 1;
@@ -114017,6 +114090,7 @@ index 000000000..0060772db
 +			continue;
 +		}
 +		Tile *tile = _save->getTile(index);
++		if (!threaded) _objectBehind[index] = tile->isBackTileObject(O_OBJECT) ? 1 : 0; // (the band above took it when threaded)
 +		bool changed = true;
 +		if (trackWalls)
 +		{
@@ -114045,18 +114119,21 @@ index 000000000..0060772db
 +	}
 +	// Which tiles have a roof over them (see indoorsAt): a floor or an object on any level above,
 +	// as the game counts a roof when it takes the sun's light away (TileEngine::calculateSunShading).
-+	// Each column from the top down.
++	// Each column from the top down, the columns in bands on the view's threads (a walk over every tile of the map, on the game's
++	// thread most of a millisecond of a 3DIso frame on a slow processor: a player, GitHub issue #309).
 +	const int tilesPerLevel = _save->getMapSizeX() * _save->getMapSizeY();
-+	for (int column = 0; column < tilesPerLevel; ++column)
-+	{
-+		bool roofAbove = false;
-+		for (int index = column + tileCount - tilesPerLevel; index >= 0; index -= tilesPerLevel)
++	forEachBand(tilesPerLevel, [&](int first, int end) {
++		for (int column = first; column < end; ++column)
 +		{
-+			_tileLights[index].roofed = roofAbove;
-+			const Tile *tile = _save->getTile(index);
-+			roofAbove = roofAbove || tile->getMapData(O_FLOOR) || tile->getMapData(O_OBJECT);
++			bool roofAbove = false;
++			for (int index = column + tileCount - tilesPerLevel; index >= 0; index -= tilesPerLevel)
++			{
++				_tileLights[index].roofed = roofAbove;
++				const Tile *tile = _save->getTile(index);
++				roofAbove = roofAbove || tile->getMapData(O_FLOOR) || tile->getMapData(O_OBJECT);
++			}
 +		}
-+	}
++	}, 512);
 +
 +	// Then keep only the nearest lamps, and put the swinging doors into the snapshot (their
 +	// tiles are marked in the flags too).

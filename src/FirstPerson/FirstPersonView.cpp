@@ -1310,11 +1310,24 @@ bool FirstPersonView::isoSmoothHere(int x, int y) const
 void FirstPersonView::prepareIsoTileArt()
 {
 	const int sizeX = _save->getMapSizeX(), sizeY = _save->getMapSizeY(), sizeZ = _save->getMapSizeZ();
+	if (_isoArt.size() != (size_t)sizeX * sizeY * sizeZ) _isoArtCleared = false;
 	_isoArt.resize((size_t)sizeX * sizeY * sizeZ);
 	const bool needed = _isoVoxelShare < 1.0f;
 	// (on the card too, the same table pointing into its store of frames: see IsoCardArt)
 	IsoCardArt &card = _isoCardArt;
 	card.wanted = needed && Options::fpsRenderer == 1;
+	// (our 3D art alone: no tile's art is read, the table emptied once and left so; emptied every frame, a walk over the whole
+	// map's tiles, it was most of a millisecond of every 3DIso frame on a slow processor: a player, GitHub issue #309)
+	if (!needed)
+	{
+		if (!_isoArtCleared)
+		{
+			for (IsoTileArt &tileArt : _isoArt) tileArt.any = false;
+			_isoArtCleared = true;
+		}
+		return;
+	}
+	_isoArtCleared = false;
 	if (card.wanted)
 	{
 		// (the smooth versions made at another factor, from another palette or "Smooth sprites" level: begun anew below)

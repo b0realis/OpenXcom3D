@@ -4657,10 +4657,31 @@ static int bottomColouredRow(const Surface *sprite)
  * #35: very tall corpses, XPiratez's, hid what a shot reaches, though the game's shots pass
  * through items; the owner: the whole picture faint): what's behind it shows.
  */
+/**
+ * The tiles with something lying on them, in the map's order: from the battle's items, each of which knows the tile it lies on
+ * (Tile::addItem and removeItem keep the two together), instead of asking every tile of the map. Asking them all was a whole
+ * walk over the map's tiles a frame, twice (the items and the downed icons), over a millisecond of a 3DIso frame on a slow
+ * processor whatever the picture's size (a player, GitHub issue #309).
+ */
+const std::vector<int> &FirstPersonView::tilesWithItems()
+{
+	_itemTiles.clear();
+	const int tileCount = _save->getMapSizeXYZ();
+	for (const BattleItem *item : *_save->getItems())
+	{
+		const Tile *tile = item->getTile();
+		if (!tile) continue;
+		const int index = _save->getTileIndex(tile->getPosition());
+		if (index >= 0 && index < tileCount) _itemTiles.push_back(index);
+	}
+	std::sort(_itemTiles.begin(), _itemTiles.end());
+	_itemTiles.erase(std::unique(_itemTiles.begin(), _itemTiles.end()), _itemTiles.end());
+	return _itemTiles;
+}
+
 void FirstPersonView::drawFloorItems()
 {
 	ItemSprite itemSprite(_spriteBuffer, _game->getMod(), _save, _save->getAnimFrame()); // on the game's animation counter, as the map draws
-	const int tileCount = _save->getMapSizeXYZ();
 	// The items' size: the units' (setting "Unit size"), so a unit going down doesn't grow into
 	// a bigger corpse, and what lies by it keeps to the same scale.
 	const double itemScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
@@ -4704,7 +4725,7 @@ void FirstPersonView::drawFloorItems()
 	// The items are recorded first, then drawn on all the view's threads at once (see
 	// replayDrawList); each one's frame is composed in the sprite buffer and kept till then.
 	int framesUsed = 0;
-	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
+	for (const int tileIndex : tilesWithItems())
 	{
 		// Only tiles with something on them, that have been seen.
 		// (Not while a quick fall plays there, nor while a body coming down from the air hasn't
@@ -6623,8 +6644,7 @@ void FirstPersonView::drawDownedIcons()
 	// The body pointed at by its picture: with a standing unit pointed at too, only one whose
 	// picture is right under the pointer (on top there: drawn nearer); else the one nearest it.
 	const BattleUnit *pointedBody = _aimedUnit ? _pointerBodies[PointerReach][PointerReach] : _bodyAtPointer;
-	const int tileCount = _save->getMapSizeXYZ();
-	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
+	for (const int tileIndex : tilesWithItems())
 	{
 		Tile *tile = _save->getTile(tileIndex);
 		if (tile->getInventory()->empty() || !_tileViews[tileIndex].discovered)
