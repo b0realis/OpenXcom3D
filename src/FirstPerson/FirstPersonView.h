@@ -788,7 +788,7 @@ public:
 		TRAJECTORY_AWAY_LINE }; // (AWAY_LINE: a straight shot that will fly, but not to the point under the crosshair: dimmed, and marked at the crosshair)
 	void setTrajectory(const std::vector<Position> &path, TrajectoryLook look = TRAJECTORY_ARC) { _trajectory = path; _trajectoryLook = look; }
 	/// 3DIso: the cursor's pixel in its picture (see FirstPersonMode::updateIsoSelector), and the ray a shot's exact aim takes through
-	/// it (setting "Aim at exact point"; GitHub issue #306): from where it comes into the map under the levels cut away.
+	/// it (setting "3DIso aim"; GitHub issues #306, #308): from where it comes into the map under the levels cut away.
 	void noteIsoCursorPixel(double x, double y) { _isoCursorPixel[0] = x; _isoCursorPixel[1] = y; }
 	bool isoAimRay(double origin[3], double direction[3]) const;
 	/// Setting "Blast radius": the ring round the tile where the explosive a throw or shot aimed now would set off goes off
@@ -912,6 +912,11 @@ public:
 	void obliterateBody(const BattleItem *item, const float away[3], int burn, bool hot, bool blast, bool effects);
 	/// Armour chipped by a hit: a chip or two of the unit flies from where it was struck (see armourChips).
 	void armourChips(const BattleUnit *unit, int damage, const Position &relative, bool direct);
+	/// Setting "Obliteration": the hits a soft burst shows (see softBurst): an armour-piercing round's, another round's, a blast's, a blow's.
+	enum SoftHit { SoftPierce, SoftShot, SoftBlast, SoftCut };
+	/// ...a hit with too little damage to burst a unit took it past its overkill: its blood and a few pieces of it fly as the hit
+	/// tore through it, the way it went (`through`; a blow's `line`, its swing), as it goes down (see softBurst).
+	void softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn);
 	/// Setting "Obliteration": a unit blown apart isn't drawn again, nor its body lying on the floor.
 	void hideObliterated(const BattleUnit *unit) { _obliterated.insert(unit); }
 	/// ...3DIso without its 3D effects (no pieces fly there): the game's own death plays on, the unit fading out as it goes
@@ -1767,6 +1772,8 @@ private:
 	}
 	/// Pieces of a standing unit's body as the view draws it, and where its feet are (see bodyPieces).
 	void bodyPieces(const BattleUnit *unit, int wanted, std::vector<BodyPiece> &pieces, double feet[3], double &lift);
+	/// Pieces of a body lying on the floor as the view draws it, and the floor under it (see lyingPieces).
+	void lyingPieces(const BattleItem *item, int wanted, std::vector<BodyPiece> &pieces, double ground[3]);
 	/// Throws the pieces of a body out from its middle (setting "Obliteration", see burstPieces).
 	void burstPieces(const std::vector<BodyPiece> &pieces, const float middle[3], const float away[3], int burn, bool hot, bool blast, bool flesh, int size, const std::vector<Uint8> &blood, float floor);
 	Uint32 _hitMarkTick = 0;                            // when an enemy in sight was last hit

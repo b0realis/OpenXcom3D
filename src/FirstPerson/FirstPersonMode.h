@@ -199,8 +199,10 @@ public:
 	static void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt, const RuleDamageType *type);
 	/// A hit took armour off a unit: a chip or two of it flies from where it was struck (see FirstPerson::armourChipped).
 	static void armourChipped(BattlescapeState *state, const BattleUnit *unit, int damage, const Position &relative, const RuleDamageType *type);
-	/// A shot fired from the map at 3DIso's picture: at the point under the cursor, with "Aim at exact point" (see FirstPerson::isoExactAim).
+	/// A shot fired from the map at 3DIso's picture: at the point under the cursor, with "3DIso aim" Exact or Alt held (see FirstPerson::isoExactAim).
 	static void isoExactAim(BattlescapeState *state, BattleAction &action);
+	/// ... and Alt held as it leaves with "3DIso aim" Classic: Alt asked for that point, not for the shot unfollowed (see FirstPerson::isoAltAims).
+	static bool isoAltAims(BattlescapeState *state, const BattleAction &action);
 	/// Setting "Damage numbers": draws the numbers rising over the units hit on the isometric map.
 	static void drawMapDamageNumbers(BattlescapeState *state, Surface *surface, const Camera *camera);
 	/// Do a shotgun's pellets and a volley's two rounds each land on their own (setting "Each pellet on its own")?
@@ -213,8 +215,11 @@ public:
 	static void roundPassed(BattlescapeState *state, const Position &voxel, const Position &from);
 	/// A blast reached these tiles (see FirstPerson::blastReached): the glass in their windows' openings breaks in the 3D view.
 	static void blastReached(BattlescapeState *state, const Position &center, const std::map<Tile*, int> &tiles);
-	/// Setting "Obliteration": a unit beyond the game's overkill bursts in the 3D view (see FirstPerson::unitObliterated).
+	/// Setting "Obliteration": a unit beyond the game's overkill bursts in the 3D view (see FirstPerson::unitKilledByHit).
 	static void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type);
+	/// ...one a hit with too little damage to burst it took past its overkill: the hit tears through it as it goes down (see
+	/// unitObliteratedSoftly); `bodyKept` where the game leaves its corpse.
+	static void unitObliteratedSoftly(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type, BattleUnit *striker, const BattleItem *weapon, bool melee, bool bodyKept);
 	/// Setting "Blood trails": a hit's blood drops thrown off a unit fly in the view showing the battle (see FirstPerson::bleedHit).
 	static void bloodThrown(BattlescapeState *state, const BattleUnit *unit, const float landings[][2], int count);
 	/// ...and was it seen to burst, in 3D or in 3DIso with its effects (no death cry then, see FirstPerson::deathCrySilenced)?
@@ -931,7 +936,11 @@ private:
 	/// Settings "3DIso laser sight" and "3DIso arc preview" (GitHub issue #306): the path the map's aim takes while it aims.
 	void updateIsoTrajectory();
 	std::vector<int> _isoTrajectoryKey;                 // ...what it was last worked out for (empty: none shown)
-	/// Setting "Aim at exact point" in 3DIso (GitHub issue #306): the point under the cursor a shot goes for, if any.
+	/// Setting "3DIso aim" (GitHub issue #308): does a straight shot from the map at 3DIso's picture go for the point under the cursor?
+	bool isoAimsExact() const;
+	/// ... and is this shot one it is for: a straight shot fired from the map at 3DIso's picture?
+	bool isoMapShot(const BattleAction &action) const;
+	/// The point under the cursor a shot goes for in 3DIso (GitHub issue #306), if any.
 	bool isoExactPoint(BattleUnit *actor, Position &voxel) const;
 	/// ... and whether the game lets a straight shot fly there (its target tile set to the point's).
 	bool isoExactFlies(BattleAction &shot, const Position &voxel, Position &origin);
