@@ -3816,7 +3816,11 @@ void main()
 	outLamps = uvec4(0u, 0u, lampAnswers);
 #else
 	shadeRay(rayOffset, true, outColor, outDepth, outGlow, rayFullColor);
+#if defined(ISO_RESULTS) && !defined(GLES)
+	outTrue = vec4(rayFullColor.bgr / 255.0, float(outGlow) / 255.0); // (blue first, as the CPU keeps it: read back as it lies, see FirstPersonGpu.cpp's trueSwizzled)
+#else
 	outTrue = vec4(rayFullColor / 255.0, float(outGlow) / 255.0);
+#endif
 #endif
 #ifdef ISO_KEPT
 	outIsoKept = isoKept;

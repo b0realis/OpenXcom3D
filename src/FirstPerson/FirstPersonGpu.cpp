@@ -1252,7 +1252,10 @@ struct FirstPersonGpu::State
 	bool readBack(const Output &output, int blockColumns, int blockRows, int pixelSize, int width, int height, Timing *timing);
 	// (a frame cast with Output::deferRead: what readBack needs of it when finishRays asks; read early if anything is about to
 	// draw into its pictures, see readPendingAt; done and ok: read, and how that went)
-	struct PendingRead { bool on = false, done = false, ok = false, lost = false; Output output; int blockColumns = 0, blockRows = 0, pixelSize = 1, width = 0, height = 0; } pendingRead;
+	// 3DIso's full colours are drawn blue first (see ISO_RESULTS in the shader's main): read as the card holds them, no
+	// card's own turning round of every pixel on the way (a frame's 1 ms of 3DIso at 2560x1440); not on OpenGL ES
+	bool trueSwizzled = false;
+	struct PendingRead { bool on = false, done = false, ok = false, lost = false, trueSwizzled = false; Output output; int blockColumns = 0, blockRows = 0, pixelSize = 1, width = 0, height = 0; } pendingRead;
 	void readPending(Timing *timing);
 	void readPendingAt(int width, int height) { if (pendingRead.on && !packed.on && pendingRead.blockColumns == width && pendingRead.blockRows == height) readPending(nullptr); }
 	// (such a frame's pictures copied on the card as soon as they are drawn, into pixel pack buffers, the CPU not waiting
@@ -3129,8 +3132,9 @@ void FirstPersonGpu::State::readPicture(int attachment, int width, int height, i
 	}
 	if (direct)
 	{
+		const bool asLies = kind == 2 && trueSwizzled && !context.es(); // (3DIso's full colours, blue first already)
 		Gl::PixelStorei(Gl::PACK_ROW_LENGTH, rowLength == width ? 0 : rowLength);
-		Gl::ReadPixels(0, 0, width, height, formats[kind], types[kind], pixels);
+		Gl::ReadPixels(0, 0, width, height, asLies ? Gl::RGBA : formats[kind], asLies ? Gl::UNSIGNED_BYTE : types[kind], pixels);
 		Gl::PixelStorei(Gl::PACK_ROW_LENGTH, 0);
 		return;
 	}
@@ -3180,6 +3184,7 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 	const int fullColumns = (frame.width + frame.pixelSize - 1) / frame.pixelSize, fullRows = (frame.height + frame.pixelSize - 1) / frame.pixelSize;
 	// (Nor for a VR eye: its picture's size is the headset's, and "VR foveation" thins its rays its own way.)
 	const int resultsKind = output.isoResults ? 2 : output.results ? 1 : 0; // (the check's results, or 3DIso's packed: see Output)
+	trueSwizzled = resultsKind == 2 && !context.es(); // (3DIso's program draws its full colours blue first)
 	// (3DIso's frames too, at the display's resolution, the owner's word: its packed findings taken a pixel's own ray's, as the
 	// palette colours are)
 	const bool scaled = upscaleProgram && frame.rayScale > 1.001f && frame.palette && (!resultsKind || (resultsKind == 2 && upscaleIsoProgram))
@@ -3625,6 +3630,7 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 		{
 			pendingRead.on = true;
 			pendingRead.done = false;
+			pendingRead.trueSwizzled = trueSwizzled;
 			pendingRead.output = output;
 			pendingRead.blockColumns = blockColumns;
 			pendingRead.blockRows = blockRows;
@@ -5974,6 +5980,7 @@ void FirstPersonGpu::State::readPending(Timing *timing)
 		return;
 	}
 	Gl::BindFramebuffer(Gl::FRAMEBUFFER, found->second.framebuffer);
+	trueSwizzled = pendingRead.trueSwizzled;
 	pendingRead.ok = readBack(pendingRead.output, pendingRead.blockColumns, pendingRead.blockRows, pendingRead.pixelSize, pendingRead.width, pendingRead.height, timing);
 }
 
@@ -6103,7 +6110,9 @@ bool FirstPersonGpu::State::packPending(const Output &output, int columns, int r
 			if (!pictures[which].wanted) continue;
 			Gl::BindBuffer(Gl::PIXEL_PACK_BUFFER, packed.buffers[which]);
 			Gl::ReadBuffer(Gl::COLOR_ATTACHMENT0 + pictures[which].attachment);
-			Gl::ReadPixels(0, first, columns, count, ReadFormats[pictures[which].kind], ReadTypes[pictures[which].kind], (void *)((size_t)first * columns * pictures[which].bytes));
+			const bool asLies = pictures[which].kind == 2 && trueSwizzled; // (3DIso's full colours, blue first already)
+			Gl::ReadPixels(0, first, columns, count, asLies ? Gl::RGBA : ReadFormats[pictures[which].kind], asLies ? Gl::UNSIGNED_BYTE : ReadTypes[pictures[which].kind],
+				(void *)((size_t)first * columns * pictures[which].bytes));
 		}
 		if (packed.kept == 1) packed.fences[band] = Gl::FenceSync(Gl::SYNC_GPU_COMMANDS_COMPLETE, 0);
 	}
