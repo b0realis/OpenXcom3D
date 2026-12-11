@@ -3871,10 +3871,47 @@ void main()
 		: (1.0 - (float(topRow) + float(uPixelSize) * (0.5 + offset.y)) * 2.0 / float(uViewSize.y)) * uHalfPlane.y;
 	float planeU = uEyePlane.z > 0.0 ? ((float(leftColumn) + float(uPixelSize) * (0.5 + offset.x)) - uEyePlane.x) / uEyePlane.z
 		: ((float(leftColumn) + float(uPixelSize) * (0.5 + offset.x)) * 2.0 / float(uViewSize.x) - 1.0) * uHalfPlane.x;
-	vec3 rayDirection = uForward + planeU * uRight + planeV * uUp;
+	// (the ray as shadeRay starts it, the walk's distances counted from there: 3DIso's parallel rays or far eye each from its
+	// own place near the map, and with a cut from where it enters the map under it; see shadeRay)
+	vec3 orthoAcross = (planeU * uRight + planeV * uUp) * uOrthoSpan;
+	vec3 rayDirection = uOrtho == 1 ? uForward : uForward + planeU * uRight + planeV * uUp;
 	rayDirection.z /= ZScale;
-	rayDirection /= sqrt(rayDirection.x * rayDirection.x + rayDirection.y * rayDirection.y + rayDirection.z * rayDirection.z);
+	float directionLength = sqrt(rayDirection.x * rayDirection.x + rayDirection.y * rayDirection.y + rayDirection.z * rayDirection.z);
+	rayDirection /= directionLength;
 	vec3 rayOrigin = uEye;
+	const float OrthoBack = 4096.0;
+	if (uOrtho == 1)
+	{
+		vec3 start = orthoAcross - uForward * OrthoBack;
+		start.z /= ZScale;
+		rayOrigin = uOrthoCentre + start;
+	}
+	else if (uOrtho == 2)
+	{
+		vec3 crossing = orthoAcross;
+		crossing.z /= ZScale;
+		rayOrigin = uOrthoCentre + crossing - rayDirection * OrthoBack;
+	}
+	if (uClipTop > 0.0)
+	{
+		bool uncut = uCutFade > 0.0 && dither(blockColumn + 3, blockRow + 1) < uCutFade;
+		float softCut = uClipSoftness > 0.0 ? -dither(blockColumn + 1, blockRow + 2) * uClipSoftness : 0.0;
+		vec3 high = vec3(float(uSize.x) * 16.0, float(uSize.y) * 16.0, uncut ? float(uSize.z) * 24.0 : uClipTop + softCut), low = vec3(0.0, 0.0, uClipBottom);
+		float enter = 0.0, leave = 1e30;
+		for (int axis = 0; axis < 3; ++axis)
+		{
+			if (abs(rayDirection[axis]) < 1e-9) { if (rayOrigin[axis] < low[axis] || rayOrigin[axis] >= high[axis]) leave = -1.0; continue; }
+			float nearSide = (low[axis] - rayOrigin[axis]) / rayDirection[axis], farSide = (high[axis] - rayOrigin[axis]) / rayDirection[axis];
+			enter = max(enter, min(nearSide, farSide));
+			leave = min(leave, max(nearSide, farSide));
+		}
+		if (leave <= enter + 0.02) return; // (no walk: nothing met)
+		enter += 0.01;
+		rayOrigin = clamp(rayOrigin + rayDirection * enter, low, high - vec3(0.001));
+	}
+#ifdef ISO_KEPT
+	outIsoKept = uvec2(0u); // (nothing met: nothing kept)
+#endif
 	uvec4 walked = texelFetch(uWalkedHit, rayPixel, 0);
 	if ((walked.y >> 31) == 0u) return;
 	Hit hit;
@@ -3889,10 +3926,56 @@ void main()
 		normal[hit.axis] = rayDirection[hit.axis] > 0.0 ? -1.0 : 1.0;
 	}
 	float closed = -1.0, blocked = -1.0;
+#ifdef ISO_KEPT
+	// 3DIso drawn on the card whole (see FirstPersonGpu.cpp, keepIsoShading): this place's sun shadow and crease as the last
+	// frame found them, where its pixel showed the same place on the same face, as the old 3DIso program keeps them; found
+	// only where the picture shows something new. Kept in quarters and in 16383rds, found or taken alike.
+	float keptBlocked = -1.0, keptCrease = -1.0;
+	isoKept = uvec2(0u);
+	if (hit.axis >= 0 && hitTile < 0x1FFFFF)
+	{
+		ivec3 voxel = clamp(hit.voxel, ivec3(0), ivec3(15, 15, 23));
+		int perLevel = uSize.x * uSize.y;
+		ivec3 tileAt = ivec3(hitTile % uSize.x, (hitTile / uSize.x) % uSize.y, hitTile / perLevel);
+		vec3 within = clamp(rayOrigin + rayDirection * hit.t - vec3(tileAt * CellVoxels + voxel), 0.0, 0.999) * 4.0;
+		uint quarters = hit.axis == 0 ? uint(within.y) | uint(within.z) << 2 : hit.axis == 1 ? uint(within.x) | uint(within.z) << 2 : uint(within.x) | uint(within.y) << 2;
+		uint faceIndex = uint(hit.axis * 2 + (normal[hit.axis] < 0.0 ? 1 : 0));
+		uint turnStep = uint(((blockRow + 3 + uDitherShift.y) & 3) * 4 + ((blockColumn + 1 + uDitherShift.x) & 3)); // (as the sun's rays below)
+		isoKept = uvec2((uint(hitTile) + 1u) | quarters << 21 | faceIndex << 25 | turnStep << 28, uint(voxel.x) | uint(voxel.y) << 4 | uint(voxel.z) << 8);
+		ivec2 from = ivec2(gl_FragCoord.xy) + uIsoKeptShift;
+		if (uIsoKeptOn != 0 && all(greaterThanEqual(from, ivec2(0))) && all(lessThan(from, textureSize(uIsoKept, 0))))
+		{
+			uvec2 was = texelFetch(uIsoKept, from, 0).xy;
+			if ((was.x & 0x0FFFFFFFu) == (isoKept.x & 0x0FFFFFFFu) && (was.y & 0x1FFFu) == isoKept.y)
+			{
+				if ((was.y & (1u << 13)) != 0u && was.x == isoKept.x) keptBlocked = float((was.y >> 14) & 7u) * 0.25;
+				else was.y &= ~(15u << 13);
+				if ((was.y & (1u << 17)) != 0u) keptCrease = float(was.y >> 18) / 16383.0;
+				isoKept.y = was.y;
+			}
+		}
+	}
+	if (uAmbientOcclusion != 0 && !hit.emissive && hit.t < CreaseFadeTo)
+	{
+		closed = keptCrease;
+		if (closed < 0.0)
+		{
+			uint share = uint(clamp(crease(rayOrigin + rayDirection * hit.t + normal * 0.5, normal), 0.0, 1.0) * 16383.0 + 0.5);
+			closed = float(share) / 16383.0;
+			if (isoKept.x != 0u) isoKept.y = (isoKept.y & 0x1FFFFu) | 1u << 17 | share << 18;
+		}
+	}
+#else
 	if (uAmbientOcclusion != 0 && !hit.emissive && hit.t < CreaseFadeTo) closed = crease(rayOrigin + rayDirection * hit.t + normal * 0.5, normal);
+#endif
 	float daylight = uUnderwater != 0 || uOvercast != 0 || uSky == SkyVoid ? 0.0 : 1.0 - uNight;
 	if (daylight > 0.3 && dot(normal, uSunDir) > 0.05 && hit.t < 640.0)
 	{
+#ifdef ISO_KEPT
+		if (keptBlocked >= 0.0) blocked = keptBlocked;
+		else
+		{
+#endif
 		vec3 surfacePoint = rayOrigin + rayDirection * hit.t + normal * 1.5;
 		int sunRays = uSoftShadows != 0 ? 4 : 1;
 		float found = 0.0;
@@ -3900,8 +3983,16 @@ void main()
 		if (sunSays != 0) sunRays = 0;
 		if (sunSays < 0) found = 1.0;
 		blocked = sunRaysBlocked(surfacePoint, blockColumn, blockRow, sunRays, found);
+#ifdef ISO_KEPT
+		blocked = float(uint(clamp(blocked, 0.0, 1.0) * 4.0 + 0.5)) * 0.25;
+		if (isoKept.x != 0u) isoKept.y = (isoKept.y & ~(15u << 13)) | 1u << 13 | uint(blocked * 4.0 + 0.5) << 14;
+		}
+#endif
 	}
 	outLight = uvec4(floatBitsToUint(blocked), floatBitsToUint(closed), 0u, 0u);
+#ifdef ISO_KEPT
+	outIsoKept = isoKept;
+#endif
 }
 #endif
 )";

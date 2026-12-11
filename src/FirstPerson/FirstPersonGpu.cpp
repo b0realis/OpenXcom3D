@@ -1207,7 +1207,11 @@ struct FirstPersonGpu::State
 		bool shadows = false, soft = false, creases = false;
 		std::vector<Uint32> tiles;        // the tiles' shapes (see keepIsoShading)
 		int shift[2] = { 0, 0 };          // this frame's pixel + shift: the same place in the last one's
+		bool taken = false;               // this frame takes the last one's (see keepIsoShading)
 	} isoKept;
+	// 3DIso drawn on the card whole (the turned view's passes, see FirstPersonView::setIsoOnCard): its shading kept by the light
+	// pass, as the old 3DIso program keeps it (see keepIsoShading, ISO_KEPT in LEAN_LIGHT); this frame's, and broken for good.
+	bool lightKept = false, lightKeptBroken = false;
 	void keepIsoShading(const Frame &rays, int columns, int rows);
 
 	void threadLoop();
@@ -2396,9 +2400,21 @@ bool FirstPersonGpu::State::lightFirst(const Frame &rays, int columns, int rows,
 	// (The lean light pass where it can: first person's plain frame, its rays from the eye; else the one built from the
 	// whole shading. OPENXCOM3D_GPU_LEAN_LIGHT=0: that one, to compare.)
 	static const char *const leanAsked = getenv("OPENXCOM3D_GPU_LEAN_LIGHT");
-	const bool leanWanted = !leanLightBroken && rays.ortho == 0 && rays.clipTop <= 0.0f && rays.isoTurned == 0 && !(leanAsked && std::strcmp(leanAsked, "0") == 0);
+	// (3DIso turned, and on the card whole, too: its rays started as shadeRay starts them, see LEAN_LIGHT)
+	const bool leanWanted = !leanLightBroken && !(leanAsked && std::strcmp(leanAsked, "0") == 0);
 	Program *lighting = nullptr;
-	if (leanWanted && !lightBroken)
+	if (leanWanted && !lightBroken && lightKept)
+	{
+		lighting = variantFor(extras | 512, 2048 | 65536); // (keeping 3DIso's shading, see lightPass)
+		if (!lighting)
+		{
+			lightKeptBroken = true;
+			lightKept = false;
+			Log(LOG_INFO) << "OpenXcom3D GPU: no light pass keeping 3DIso's shading on this card: found every frame";
+		}
+	}
+	else lightKept = false;
+	if (!lighting && leanWanted && !lightBroken)
 	{
 		lighting = variantFor(extras, 2048 | 65536);
 		if (!lighting) leanLightBroken = true;
@@ -2468,7 +2484,16 @@ bool FirstPersonGpu::State::lightPass(const Frame &rays, int columns, int rows, 
 	}
 	Gl::BindFramebuffer(Gl::FRAMEBUFFER, target.framebuffer);
 	const Gl::Enum one[1] = { Gl::COLOR_ATTACHMENT0 };
-	Gl::DrawBuffers(1, one);
+	// (3DIso's shading kept, see keepIsoShading: this frame's into the other of the two, the last one's read where it is taken)
+	const bool keptHere = lightKept && !lamps && isoKept.textures[0] && isoKept.width == columns && isoKept.height == rows;
+	const int keptDrawn = isoKept.latest == 0 ? 1 : 0;
+	if (keptHere)
+	{
+		Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0 + 5, Gl::TEXTURE_2D, isoKept.textures[keptDrawn], 0);
+		const Gl::Enum six[6] = { Gl::COLOR_ATTACHMENT0, Gl::NONE, Gl::NONE, Gl::NONE, Gl::NONE, Gl::COLOR_ATTACHMENT0 + 5 };
+		Gl::DrawBuffers(6, six);
+	}
+	else Gl::DrawBuffers(1, one);
 	Program *const shading = program;
 	program = &lighter;
 	Gl::UseProgram(lighter.id);
@@ -2476,9 +2501,27 @@ bool FirstPersonGpu::State::lightPass(const Frame &rays, int columns, int rows, 
 	setSunMap();
 	Gl::Uniform2f(location("uRayOffset"), 0.0f, 0.0f);
 	Gl::Uniform1i(location("uWalked"), 1);
+	if (keptHere)
+	{
+		const bool taking = isoKept.taken && isoKept.latest >= 0;
+		Gl::Uniform1i(location("uIsoKeptOn"), taking ? 1 : 0);
+		Gl::Uniform2i(location("uIsoKeptShift"), isoKept.shift[0], isoKept.shift[1]);
+		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 5);
+		Gl::BindTexture(Gl::TEXTURE_2D, taking ? isoKept.textures[isoKept.latest] : 0);
+		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
+	}
 	Gl::ColorMask(!lamps, !lamps, lamps, lamps); // (each pass its own two numbers)
 	Gl::DrawArrays(Gl::TRIANGLES, 0, 3);
 	Gl::ColorMask(1, 1, 1, 1);
+	if (keptHere)
+	{
+		Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0 + 5, Gl::TEXTURE_2D, 0, 0);
+		Gl::DrawBuffers(1, one);
+		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 5);
+		Gl::BindTexture(Gl::TEXTURE_2D, 0);
+		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
+		isoKept.latest = keptDrawn;
+	}
 	program = shading;
 	Gl::UseProgram(shading->id);
 	Gl::BindFramebuffer(Gl::FRAMEBUFFER, (Gl::UInt)bound);
@@ -3369,6 +3412,13 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 	const bool foveated = foveaNow;
 	// (3DIso's kept shading, see keepIsoShading: the last frame's made ready to take from, this frame's drawn as a sixth picture)
 	const bool keeping = resultsKind == 2 && isoKept.fits && program == &isoResultsProgram && !foveated;
+	// (3DIso drawn on the card whole: its shading kept from frame to frame by the light pass, as the old program keeps it, see
+	// lightPass; the rays at the sun and the creases were most of its card's time, all of it every frame. OXC3D_ISO3D_NOKEEP:
+	// found every frame, to compare.)
+	static const bool noKeep = getenv("OXC3D_ISO3D_NOKEEP") && *getenv("OXC3D_ISO3D_NOKEEP");
+	static const bool keptRoom = [] { Gl::Int drawBuffers = 0, attachments = 0; Gl::GetIntegerv(Gl::MAX_DRAW_BUFFERS, &drawBuffers); Gl::GetIntegerv(Gl::MAX_COLOR_ATTACHMENTS, &attachments); return drawBuffers >= 6 && attachments >= 6; }();
+	lightKept = !keeping && !noKeep && keptRoom && !lightKeptBroken && resultsKind == 0 && rays.isoTurned != 0 && (rays.ortho == 1 || rays.ortho == 2) && !foveated && !context.es();
+	if (lightKept) keepIsoShading(rays, rayColumnsCast, rayRowsCast);
 	if (keeping) keepIsoShading(rays, rayColumnsCast, rayRowsCast);
 	if (!setTargets(rayColumnsCast, rayRowsCast, resultsKind, foveated ? FoveaLayer : 0))
 	{
@@ -4590,6 +4640,7 @@ void FirstPersonGpu::State::keepIsoShading(const Frame &rays, int columns, int r
 	kept.shadows = rays.shadows;
 	kept.soft = rays.softShadows;
 	kept.creases = rays.ambientOcclusion;
+	kept.taken = take;
 	// The program: the last frame's to take from, or none.
 	Gl::UseProgram(program->id);
 	Gl::Uniform1i(location("uIsoKeptOn"), take ? 1 : 0);
