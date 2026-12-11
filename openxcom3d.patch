@@ -33236,10 +33236,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..7cb51b05f
+index 000000000..8bbf0d65a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,6398 @@
+@@ -0,0 +1,6484 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -33980,10 +33980,11 @@ index 000000000..7cb51b05f
 +	StageLightPass,    // the light pass (see lightFirst)
 +	StageLampPass,     // ... and the lamp pass
 +	StageLightMaps,    // the lights' shadow maps made (see updateLightMaps)
++	StageMirrorPass,   // the mirror pass (see castRays)
 +	StageCount
 +};
 +const char *const StageNames[StageCount] = { "the world sent", "rays", "fovea fill", "primitives sent", "units and effects", "bloom", "wash", "read back", "depth fetched for a mark", "depth asked at a spot",
-+	"an eye's marks and weapon sent", "eye finish", "frame put together", "pair's fence", "first surfaces", "walk pass", "light pass", "lamp pass", "light maps" };
++	"an eye's marks and weapon sent", "eye finish", "frame put together", "pair's fence", "first surfaces", "walk pass", "light pass", "lamp pass", "light maps", "mirror pass" };
 +
 +/**
 + * Where a picture's time goes on the card, stage by stage, for the log (OPENXCOM3D_GPU_STAGES; on Android from the
@@ -34085,7 +34086,7 @@ index 000000000..7cb51b05f
 +		_stage = stage;
 +		// (Only a stage that draws: one that sends or reads back gives the card nothing to time.)
 +		const bool draws = stage == StageRays || stage == StageFoveaFill || stage == StageEffects || stage == StageBloom || stage == StageWash || stage == StageEyeFinish
-+			|| stage == StagePresent || stage == StageFirstSurfaces || stage == StageWalkPass || stage == StageLightPass || stage == StageLampPass || stage == StageLightMaps;
++			|| stage == StagePresent || stage == StageFirstSurfaces || stage == StageWalkPass || stage == StageLightPass || stage == StageLampPass || stage == StageLightMaps || stage == StageMirrorPass;
 +		if (_cardTimers && draws)
 +		{
 +			// A timer that isn't waiting to be read, if there is one (else this stage's work on the card goes untimed, once).
@@ -34305,9 +34306,13 @@ index 000000000..7cb51b05f
 +		// the framebuffer that go draws into (the four pictures and the marks; the second go draws into the four alone,
 +		// reading the marks).
 +		Gl::UInt flags = 0, flagsFramebuffer = 0;
++		// ... with the passes: each pixel's mirror's ray, noted by the first go for the mirror pass (MIRROR_RECORD); 0: the
++		// card has no room for a sixth picture to draw into (the second go, as without the passes)
++		Gl::UInt mirrorRays = 0;
 +	};
 +	bool setMirrorFlags(int width, int height);
 +	bool mirrorGoesBroken = false; // this card won't draw the marks' picture, or build the two goes' programs: "Reflections" in one go
++	bool mirrorPassBroken = false; // ... nor the mirror pass's (see castRays): the second go, as without the passes
 +	bool mirrorsInOneGo() const; // "Reflections" drawn in one go from the start on this card (see castRays): prebuild builds that program
 +	void freeTargets(Targets &sized);
 +	bool keepTargets = false; // setTargets leaves the pictures it has, however many
@@ -34358,7 +34363,7 @@ index 000000000..7cb51b05f
 +	// (PASSES); built with the kinds (see prebuild), else the first time asked for. What the light pass found, by the rays'
 +	// picture's size; whether this frame's shading took it.
 +	std::map<int, Program> variantPrograms;
-+	Program *variantFor(int extras, int which, bool mirrorGo = false); // (which: 2048 the light pass, 8192 the lamp pass, 4096 the shading after them; mirrorGo: the mirrors' second go's)
++	Program *variantFor(int extras, int which, bool mirrorGo = false); // (which: 2048 the light pass, 8192 the lamp pass, 4096 the shading after them, 32768 the mirror pass; mirrorGo: the mirrors' second go's)
 +	struct LightTarget { Gl::UInt framebuffer = 0, picture = 0; };
 +	std::map<std::pair<int, int>, LightTarget> lightTargets;
 +	bool litOn = false, lightBroken = false, lampsPassed = false;
@@ -34893,6 +34898,7 @@ index 000000000..7cb51b05f
 +		+ ((extras & 128) ? "#define METAL\n" : "")
 +		+ (passes ? "#define FIRST_SURFACES\n" : "") + (passes && !(extras & 1024) ? "#define WALKED\n" : "") + ((extras & 1024) ? "#define WALK_PASS\n" : "")
 +		+ ((extras & 2048) ? "#define LIGHT_PASS\n#define SUN_LOOKUP\n" : "") + ((extras & 8192) ? "#define LAMP_PASS\n" : "") + ((extras & 4096) ? "#define PASSES\n" : "")
++		+ ((extras & 16384) ? "#define MIRROR_RECORD\n" : "") + ((extras & 32768) ? "#define MIRROR_WALK\n" : "")
 +		+ HeaderSource + shaderConstants() + WalkSource + ShadeSource;
 +	const std::string vertexSource = shaderHead() + VertexSource;
 +	const char *sources[2] = { vertexSource.c_str(), raySource.c_str() };
@@ -34950,6 +34956,8 @@ index 000000000..7cb51b05f
 +	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uLight"), BufferCount + 8);
 +	// (the lights' shadow maps, see updateLightMaps: the unit after, set here for good, the maps there or not)
 +	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uLightMaps"), BufferCount + 9);
++	// (the mirror pass's rays, see castRays: a unit of their own)
++	Gl::Uniform1i(Gl::GetUniformLocation(built.id, "uMirrorRays"), BufferCount + 11);
 +	return true;
 +}
 +
@@ -35565,14 +35573,15 @@ index 000000000..7cb51b05f
 +	{
 +		return nullptr;
 +	}
-+	const int kind = (extras & ~(4 | (mirrorGo ? 0 : 64) | 1024 | 2048 | 4096 | 8192)) | which;
++	const int kind = (extras & ~(4 | (mirrorGo ? 0 : 64) | 1024 | 2048 | 4096 | 8192 | 32768)) | which;
 +	auto found = variantPrograms.find(kind);
 +	if (found == variantPrograms.end())
 +	{
 +		found = variantPrograms.emplace(kind, Program()).first;
 +		if (!build(found->second, false, kind))
 +		{
-+			Log(LOG_INFO) << "OpenXcom3D GPU: no " << (which == 2048 ? "light pass" : which == 8192 ? "lamp pass" : "shading on the passes' findings") << " for this kind of frame on this card";
++			Log(LOG_INFO) << "OpenXcom3D GPU: no " << (which == 2048 ? "light pass" : which == 8192 ? "lamp pass" : which == 32768 ? "mirror pass" : "shading on the passes' findings")
++				<< " for this kind of frame on this card";
 +			found->second.id = 0;
 +		}
 +	}
@@ -36209,7 +36218,7 @@ index 000000000..7cb51b05f
 +		Gl::GenTextures(1, &sized.flags);
 +		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
 +		Gl::BindTexture(Gl::TEXTURE_2D, sized.flags);
-+		Gl::TexImage2D(Gl::TEXTURE_2D, 0, (Gl::Int)Gl::R8UI, width, height, 0, Gl::RED_INTEGER, Gl::UNSIGNED_BYTE, nullptr);
++		Gl::TexImage2D(Gl::TEXTURE_2D, 0, (Gl::Int)Gl::R32UI, width, height, 0, Gl::RED_INTEGER, Gl::UNSIGNED_INT, nullptr);
 +		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, (Gl::Int)Gl::NEAREST);
 +		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, (Gl::Int)Gl::NEAREST);
 +		Gl::GenFramebuffers(1, &sized.flagsFramebuffer);
@@ -36226,6 +36235,25 @@ index 000000000..7cb51b05f
 +			sized.flags = sized.flagsFramebuffer = 0;
 +			Gl::BindFramebuffer(Gl::FRAMEBUFFER, sized.framebuffer);
 +			return false;
++		}
++		// (the mirrors' rays beside them, for the mirror pass: a sixth picture, where the card draws into that many)
++		Gl::Int drawBuffers = 0, attachments = 0;
++		Gl::GetIntegerv(Gl::MAX_DRAW_BUFFERS, &drawBuffers);
++		Gl::GetIntegerv(Gl::MAX_COLOR_ATTACHMENTS, &attachments);
++		if (drawBuffers >= 6 && attachments >= 6)
++		{
++			Gl::GenTextures(1, &sized.mirrorRays);
++			Gl::BindTexture(Gl::TEXTURE_2D, sized.mirrorRays);
++			Gl::TexImage2D(Gl::TEXTURE_2D, 0, (Gl::Int)Gl::RGBA32UI, width, height, 0, Gl::RGBA_INTEGER, Gl::UNSIGNED_INT, nullptr);
++			Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, (Gl::Int)Gl::NEAREST);
++			Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, (Gl::Int)Gl::NEAREST);
++			Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0 + 5, Gl::TEXTURE_2D, sized.mirrorRays, 0);
++			if (Gl::CheckFramebufferStatus(Gl::FRAMEBUFFER) != Gl::FRAMEBUFFER_COMPLETE)
++			{
++				Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0 + 5, Gl::TEXTURE_2D, 0, 0);
++				Gl::DeleteTextures(1, &sized.mirrorRays);
++				sized.mirrorRays = 0;
++			}
 +		}
 +	}
 +	Gl::BindFramebuffer(Gl::FRAMEBUFFER, sized.flagsFramebuffer);
@@ -36561,10 +36589,29 @@ index 000000000..7cb51b05f
 +		static const char *const lightAsked = getenv("OPENXCOM3D_GPU_LIGHT_PASS");
 +		stages.begin(StageLightPass);
 +		litOn = walkedOn && resultsKind == 0 && !(lightAsked && std::strcmp(lightAsked, "0") == 0) && lightFirst(rays, rayColumnsCast, rayRowsCast, program->extras);
++		// "Reflections" with the passes: the first go notes each pixel's mirror's ray (MIRROR_RECORD) and the mirror pass
++		// walks them alone (MIRROR_WALK), in place of the second go (the whole shading again, over the mirrors' pixels: of
++		// its 8.6 ms at 2560x1440 on X-Com Files' downtown, 6.1 the mirrors' rays walked in that big program). Not with a
++		// card that can't draw into a sixth picture or build either. OPENXCOM3D_GPU_MIRROR_PASS=0: the second go, to compare.
++		static const char *const mirrorPassAsked = getenv("OPENXCOM3D_GPU_MIRROR_PASS");
++		Program *mirrorWalker = nullptr;
++		const Targets &sizedNow = targets[{ rayColumnsCast, rayRowsCast, 0 }];
++		if (marked && litOn && !mirrorPassBroken && sizedNow.mirrorRays && !(mirrorPassAsked && std::strcmp(mirrorPassAsked, "0") == 0))
++		{
++			mirrorWalker = variantFor(mirrorProgram->extras & ~64, 32768);
++			if (!mirrorWalker) mirrorPassBroken = true;
++		}
 +		if (litOn)
 +		{
-+			// (the shading that walks nothing, taking the walk pass's and the light pass's findings: see PASSES)
-+			Program *const passes = variantFor(program->extras, 4096);
++			// (the shading that walks nothing, taking the walk pass's and the light pass's findings: see PASSES; with the
++			// mirror pass, the one with the mirrors that notes their rays)
++			Program *passes = mirrorWalker ? variantFor(program->extras | 2 | 16384, 4096) : nullptr;
++			if (mirrorWalker && !passes)
++			{
++				mirrorPassBroken = true;
++				mirrorWalker = nullptr;
++			}
++			if (!passes) passes = variantFor(program->extras, 4096);
 +			if (passes)
 +			{
 +				program = passes;
@@ -36572,10 +36619,19 @@ index 000000000..7cb51b05f
 +				setScene(rays);
 +				Gl::Uniform2f(location("uRayOffset"), 0.0f, 0.0f);
 +			}
-+			else litOn = false;
++			else
++			{
++				litOn = false;
++				mirrorWalker = nullptr;
++			}
 +		}
 +		stages.begin(StageRays); // (the shading, with what the passes found)
-+		drawOver(marked || resultsKind ? 5 : 4);
++		if (mirrorWalker)
++		{
++			const Gl::Enum six[6] = { Gl::COLOR_ATTACHMENT0, Gl::COLOR_ATTACHMENT0 + 1, Gl::COLOR_ATTACHMENT0 + 2, Gl::COLOR_ATTACHMENT0 + 3, Gl::COLOR_ATTACHMENT0 + 4, Gl::COLOR_ATTACHMENT0 + 5 };
++			Gl::DrawBuffers(6, six);
++		}
++		drawOver(mirrorWalker ? 6 : marked || resultsKind ? 5 : 4);
 +		if (keeping)
 +		{
 +			// (the rays' framebuffer as setTargets left it; what was drawn is the one to take from next)
@@ -36584,7 +36640,37 @@ index 000000000..7cb51b05f
 +			Gl::DrawBuffers(5, drawn);
 +			isoKept.latest = keptDrawn;
 +		}
-+		if (marked)
++		if (mirrorWalker)
++		{
++			// The mirror pass: the rays the first go noted walked, what they meet added to the full colours (blended: the
++			// full colour's picture alone drawn into, its glow left).
++			stages.begin(StageMirrorPass);
++			const Targets &own = targets[{ rayColumnsCast, rayRowsCast, 0 }];
++			Gl::BindFramebuffer(Gl::FRAMEBUFFER, own.framebuffer);
++			const Gl::Enum trueColor = Gl::COLOR_ATTACHMENT0 + 3;
++			Gl::DrawBuffers(1, &trueColor);
++			Program *const first = program;
++			program = mirrorWalker;
++			Gl::UseProgram(program->id);
++			setScene(rays);
++			Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 1);
++			Gl::BindTexture(Gl::TEXTURE_2D, own.flags);
++			Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 11);
++			Gl::BindTexture(Gl::TEXTURE_2D, own.mirrorRays);
++			Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
++			Gl::Enable(Gl::BLEND);
++			Gl::BlendFunc(Gl::ONE, Gl::ONE);
++			Gl::ColorMask(1, 1, 1, 0);
++			Gl::DrawArrays(Gl::TRIANGLES, 0, 3);
++			Gl::ColorMask(1, 1, 1, 1);
++			Gl::Disable(Gl::BLEND);
++			const Gl::Enum four[4] = { Gl::COLOR_ATTACHMENT0, Gl::COLOR_ATTACHMENT0 + 1, Gl::COLOR_ATTACHMENT0 + 2, Gl::COLOR_ATTACHMENT0 + 3 };
++			Gl::DrawBuffers(4, four);
++			program = first;
++			Gl::UseProgram(program->id);
++			stages.end();
++		}
++		else if (marked)
 +		{
 +			// The second go: the pixels the first marked, by the program with the mirrors in it, into the four pictures
 +			// alone (the marks are read meanwhile). Where it draws nothing the first go's pixel stands.
@@ -40052,10 +40138,10 @@ index 000000000..97372ccde
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuGl.h b/src/FirstPerson/FirstPersonGpuGl.h
 new file mode 100644
-index 000000000..adddf0a35
+index 000000000..bab98a04e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuGl.h
-@@ -0,0 +1,237 @@
+@@ -0,0 +1,238 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -40124,7 +40210,7 @@ index 000000000..adddf0a35
 +const Enum PACK_ALIGNMENT = 0x0D05, UNPACK_ALIGNMENT = 0x0CF5, PACK_ROW_LENGTH = 0x0D02;
 +const Enum MAX_TEXTURE_BUFFER_SIZE = 0x8C2B, MAX_DRAW_BUFFERS = 0x8824, MAX_COLOR_ATTACHMENTS = 0x8CDF, MAX_TEXTURE_IMAGE_UNITS = 0x8872;
 +const Enum VIEWPORT = 0x0BA2, MAX_TEXTURE_SIZE = 0x0D33, R16F = 0x822D, LINEAR = 0x2601, DEPTH_COMPONENT16 = 0x81A5, ALWAYS = 0x0207, LEQUAL = 0x0203, NONE = 0;
-+const Enum TEXTURE_COMPARE_MODE = 0x884C, TEXTURE_COMPARE_FUNC = 0x884D, COMPARE_REF_TO_TEXTURE = 0x884E;
++const Enum TEXTURE_COMPARE_MODE = 0x884C, TEXTURE_COMPARE_FUNC = 0x884D, COMPARE_REF_TO_TEXTURE = 0x884E, ONE = 1;
 +const Enum TIME_ELAPSED = 0x88BF, QUERY_RESULT = 0x8866, QUERY_RESULT_AVAILABLE = 0x8867, GPU_DISJOINT = 0x8FBB;
 +const Enum EXTENSIONS = 0x1F03;
 +const Enum IMPLEMENTATION_COLOR_READ_TYPE = 0x8B9A, IMPLEMENTATION_COLOR_READ_FORMAT = 0x8B9B;
@@ -40208,6 +40294,7 @@ index 000000000..adddf0a35
 +	X(void, ClearBufferfv, (Enum buffer, Int drawBuffer, const Float *value)) \
 +	X(void, DepthFunc, (Enum function)) \
 +	X(void, DepthMask, (Boolean writes)) \
++	X(void, BlendFunc, (Enum source, Enum destination)) \
 +	X(void *, FenceSync, (Enum condition, UInt flags)) \
 +	X(void, DeleteSync, (void *sync))
 +
@@ -40295,10 +40382,10 @@ index 000000000..adddf0a35
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..394b5c322
+index 000000000..6afa7c9d3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4914 @@
+@@ -0,0 +1,5001 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -40519,6 +40606,8 @@ index 000000000..394b5c322
 +layout(location = 0) out float outSun;    // 3DIso's sun map (see SunMapSource): how high toward the sun its light first meets something
 +#elif defined(LIGHT_MAP)
 +// (a light's shadow map, see LightMapSource: its depth only)
++#elif defined(MIRROR_WALK)
++layout(location = 0) out vec4 outAdded;  // the mirror pass (see MirrorWalkSource): what the mirror shows, as much as the pixel takes of it, added to its full colour
 +#elif defined(WALK_PASS)
 +// The walk pass (see putHit): what each pixel's ray met, for the shading pass after it (uWalked) to take instead of walking.
 +layout(location = 0) out uvec4 outHit;
@@ -40565,11 +40654,37 @@ index 000000000..394b5c322
 +// against 5.2 without). So the first go is the program without them, which also marks the pixels that want a mirror's
 +// ray (MIRROR_FLAGS: a pane of glass, the sea); the second is the program with them (MIRROR_PASS), over those pixels only.
 +#ifdef MIRROR_FLAGS
-+layout(location = 4) out uint outFlags;   // 1 where the pixel wants a mirror's ray
++layout(location = 4) out uint outFlags;   // 1 where the pixel wants a mirror's ray (MIRROR_RECORD: its share and its kind)
 +bool mirrorWanted;
 +#endif
-+#ifdef MIRROR_PASS
++#if defined(MIRROR_PASS) || defined(MIRROR_WALK)
 +uniform usampler2D uMirrorFlags;          // the first go's outFlags
++#endif
++// "Reflections" with the passes (see FirstPersonGpu.cpp, castRays): the first go has the mirrors in it but walks none of
++// their rays: it notes the pixel's one (MIRROR_RECORD: where from, which way, and how much of what it meets the pixel
++// takes, all that comes after the mirror's look being linear in it), and the mirror pass (MIRROR_WALK) walks those alone,
++// in a small program, and adds what they meet to the pixels' full colours. No second go of the whole shading.
++#ifdef MIRROR_RECORD
++layout(location = 5) out uvec4 outMirrorRay; // where the ray starts (21 bits a coordinate, 1024ths of a voxel) and its way (two floats, folded)
++uint mirrorKind = 0u;                     // 0: none; 1 the sea's, still water's, a screen's, metal's (reach 640); 2 a pane's (480)
++vec3 mirrorFrom, mirrorWay, mirrorShare;  // ... and the share of its colour the pixel takes, a colour channel each
++#endif
++#ifdef MIRROR_WALK
++uniform usampler2D uMirrorRays;           // the first go's outMirrorRay
++#endif
++#if defined(MIRROR_RECORD) || defined(MIRROR_WALK)
++// (a way folded onto the octahedron's two sides: two numbers, unfolded exactly enough for a ray's walk)
++vec2 foldWay(vec3 way)
++{
++	vec2 folded = way.xy / (abs(way.x) + abs(way.y) + abs(way.z));
++	return way.z >= 0.0 ? folded : (1.0 - abs(folded.yx)) * vec2(folded.x >= 0.0 ? 1.0 : -1.0, folded.y >= 0.0 ? 1.0 : -1.0);
++}
++vec3 unfoldWay(vec2 folded)
++{
++	vec3 way = vec3(folded, 1.0 - abs(folded.x) - abs(folded.y));
++	if (way.z < 0.0) way.xy = (1.0 - abs(way.yx)) * vec2(way.x >= 0.0 ? 1.0 : -1.0, way.y >= 0.0 ? 1.0 : -1.0);
++	return normalize(way);
++}
 +#endif
 +
 +const float Infinity = uintBitsToFloat(0x7F800000u);
@@ -43199,21 +43314,42 @@ index 000000000..394b5c322
 +			if (onScreen && glassScreen) mirrored = glassScreenMirror(rayDirection, normal, share);
 +			else if (onScreen) mirrored = screenMirror(rayDirection, normal, surfacePoint, hit.t, share);
 +			else mirrored = seaMirror(rayDirection, surfacePoint.x, surfacePoint.y, hit.t, onPond ? PondSwell : 1.0, share);
++#ifdef MIRROR_RECORD
++			// (noted for the mirror pass: nothing of it here; behind a pane, whose own mirror is the one noted, the sky's
++			// colour that way, no ray)
++			vec3 seen = vec3(0.0);
++			if (hit.glass) seen = skyRgbTowards(mirrored, pixelX, pixelY);
++			else
++			{
++				mirrorKind = 1u;
++				mirrorFrom = surfacePoint;
++				mirrorWay = mirrored;
++			}
++#else
 +			vec3 seen = mirrorSeen(surfacePoint, mirrored, min(uMaxDistance, 640.0), pixelX, pixelY);
++#endif
++			vec3 tint = vec3(1.0);
 +#ifdef METAL
 +			if (metalMirrors)
 +			{
 +				// (metal colours what it mirrors: by its own colour group's brightest)
 +				vec3 own = paletteRgb((baseColor & 0xF0u) | uint((baseColor & 0xF0u) == 0u ? 1 : 0));
-+				seen *= own / max(1.0, max(own.r, max(own.g, own.b)));
++				tint = own / max(1.0, max(own.r, max(own.g, own.b)));
++				seen *= tint;
 +			}
 +#endif
 +			rgb = mix(rgb, seen, share);
++#ifdef MIRROR_RECORD
++			mirrorShare = tint * share;
++#endif
 +		}
 +#endif
 +		float haze = terrainHaze(hit.t);
 +		if (uSmoothLight == 0) haze = float(clamp(int(haze * float(HazeSteps) + dither(pixelX + 2, pixelY + 1)), 0, HazeSteps)) / float(HazeSteps); // (in the palette's steps, dithered as there)
 +		if (haze > 0.0) rgb = mix(rgb, paletteRgb(scene(SceneHaze)), haze);
++#ifdef MIRROR_RECORD
++		if (haze > 0.0) mirrorShare *= 1.0 - haze;
++#endif
 +		fullColor = rgb;
 +		fullColorSet = true;
 +	}
@@ -43935,13 +44071,24 @@ index 000000000..394b5c322
 +			}
 +			float share = min(GlassMirrorMost, GlassMirror + (1.0 - GlassMirror) * glancing * glancing);
 +			if (uGoggles == 0) fullColor = through * 0.85 + vec3(150.0, 180.0, 205.0) * 0.15;
++#ifdef MIRROR_RECORD
++			mirrorKind = 2u;
++			mirrorFrom = pane + mirrored * 0.5;
++			mirrorWay = mirrored;
++			mirrorShare = vec3(share);
++			fullColor *= 1.0 - share;
++#else
 +			vec3 seen = mirrorSeen(pane + mirrored * 0.5, mirrored, min(uMaxDistance, 480.0), blockColumn, blockRow);
 +			fullColor = mix(fullColor, seen, share);
++#endif
 +			fullColorSet = true;
 +		}
 +#endif
 +	}
 +	rayFullColor = fullColorSet ? fullColor : paletteRgb(color);
++#ifdef MIRROR_RECORD
++	if (!fullColorSet) mirrorKind = 0u; // (the palette's colour shown: no mirror in it)
++#endif
 +#ifdef LIGHT_SHAFTS
 +	if (uLightShaftsOn != 0) rayFullColor = lightShafts(rayFullColor, rayDirection, distanceAlongRay);
 +#endif
@@ -43965,6 +44112,7 @@ index 000000000..394b5c322
 +	return away < uFovea.x ? 1 : away < uFovea.y ? 2 : 4;
 +}
 +
++#ifndef MIRROR_WALK
 +void main()
 +{
 +	// With "VR foveation", away from the eye's view axis only the first pixel of each 2 x 2 or 4 x 4 casts a ray, through
@@ -44051,10 +44199,36 @@ index 000000000..394b5c322
 +#ifdef ISO_KEPT
 +	outIsoKept = isoKept;
 +#endif
-+#ifdef MIRROR_FLAGS
++#ifdef MIRROR_RECORD
++	// (where from: 21 bits a coordinate, x | y << 21 | z << 42, in two numbers; the share: a byte a colour channel)
++	uvec3 fixedFrom = uvec3(clamp(mirrorFrom * 1024.0 + 0.5, vec3(0.0), vec3(2097151.0)));
++	uvec3 shareBytes = uvec3(clamp(mirrorShare, vec3(0.0), vec3(1.0)) * 255.0 + 0.5);
++	vec2 folded = foldWay(mirrorWay);
++	outFlags = mirrorKind == 0u ? 0u : shareBytes.r | shareBytes.g << 8 | shareBytes.b << 16 | mirrorKind << 24;
++	outMirrorRay = mirrorKind == 0u ? uvec4(0u) : uvec4(fixedFrom.x | fixedFrom.y << 21, fixedFrom.y >> 11 | fixedFrom.z << 10, floatBitsToUint(folded.x), floatBitsToUint(folded.y));
++#elif defined(MIRROR_FLAGS)
 +	outFlags = mirrorWanted ? 1u : 0u;
 +#endif
 +}
++#else
++// The mirror pass (see MIRROR_RECORD): the pixels the first go noted a mirror's ray for; that ray walked, and what it meets
++// (mirrorSeen), as much as the pixel takes of it, added to the pixel's full colour (blended so by the card).
++void main()
++{
++	ivec2 at = ivec2(gl_FragCoord.xy);
++	uint noted = texelFetch(uMirrorFlags, at, 0).r;
++	if ((noted >> 24) == 0u) discard;
++	uvec4 ray = texelFetch(uMirrorRays, at, 0);
++	vec3 from = vec3(float(ray.x & 0x1FFFFFu), float(ray.x >> 21 | (ray.y & 0x3FFu) << 11), float(ray.y >> 10)) / 1024.0;
++	vec3 way = unfoldWay(vec2(uintBitsToFloat(ray.z), uintBitsToFloat(ray.w)));
++	rayPixel = at;
++	fullColorSet = false;
++	fullColor = vec3(0.0);
++	vec3 seen = mirrorSeen(from, way, min(uMaxDistance, (noted >> 24) == 2u ? 480.0 : 640.0), at.x, at.y);
++	vec3 share = vec3(float(noted & 255u), float((noted >> 8) & 255u), float((noted >> 16) & 255u)) / 255.0;
++	outAdded = vec4(seen * share / 255.0, 0.0);
++}
++#endif
 +)";
 +
 +/**

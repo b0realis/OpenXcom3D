@@ -218,6 +218,8 @@ uniform vec3 uSunAcross, uSunAlong, uSunMapDir; // ...its ways: across the light
 layout(location = 0) out float outSun;    // 3DIso's sun map (see SunMapSource): how high toward the sun its light first meets something
 #elif defined(LIGHT_MAP)
 // (a light's shadow map, see LightMapSource: its depth only)
+#elif defined(MIRROR_WALK)
+layout(location = 0) out vec4 outAdded;  // the mirror pass (see MirrorWalkSource): what the mirror shows, as much as the pixel takes of it, added to its full colour
 #elif defined(WALK_PASS)
 // The walk pass (see putHit): what each pixel's ray met, for the shading pass after it (uWalked) to take instead of walking.
 layout(location = 0) out uvec4 outHit;
@@ -264,11 +266,37 @@ uvec2 isoKept;                 // this pixel's, as it goes out
 // against 5.2 without). So the first go is the program without them, which also marks the pixels that want a mirror's
 // ray (MIRROR_FLAGS: a pane of glass, the sea); the second is the program with them (MIRROR_PASS), over those pixels only.
 #ifdef MIRROR_FLAGS
-layout(location = 4) out uint outFlags;   // 1 where the pixel wants a mirror's ray
+layout(location = 4) out uint outFlags;   // 1 where the pixel wants a mirror's ray (MIRROR_RECORD: its share and its kind)
 bool mirrorWanted;
 #endif
-#ifdef MIRROR_PASS
+#if defined(MIRROR_PASS) || defined(MIRROR_WALK)
 uniform usampler2D uMirrorFlags;          // the first go's outFlags
+#endif
+// "Reflections" with the passes (see FirstPersonGpu.cpp, castRays): the first go has the mirrors in it but walks none of
+// their rays: it notes the pixel's one (MIRROR_RECORD: where from, which way, and how much of what it meets the pixel
+// takes, all that comes after the mirror's look being linear in it), and the mirror pass (MIRROR_WALK) walks those alone,
+// in a small program, and adds what they meet to the pixels' full colours. No second go of the whole shading.
+#ifdef MIRROR_RECORD
+layout(location = 5) out uvec4 outMirrorRay; // where the ray starts (21 bits a coordinate, 1024ths of a voxel) and its way (two floats, folded)
+uint mirrorKind = 0u;                     // 0: none; 1 the sea's, still water's, a screen's, metal's (reach 640); 2 a pane's (480)
+vec3 mirrorFrom, mirrorWay, mirrorShare;  // ... and the share of its colour the pixel takes, a colour channel each
+#endif
+#ifdef MIRROR_WALK
+uniform usampler2D uMirrorRays;           // the first go's outMirrorRay
+#endif
+#if defined(MIRROR_RECORD) || defined(MIRROR_WALK)
+// (a way folded onto the octahedron's two sides: two numbers, unfolded exactly enough for a ray's walk)
+vec2 foldWay(vec3 way)
+{
+	vec2 folded = way.xy / (abs(way.x) + abs(way.y) + abs(way.z));
+	return way.z >= 0.0 ? folded : (1.0 - abs(folded.yx)) * vec2(folded.x >= 0.0 ? 1.0 : -1.0, folded.y >= 0.0 ? 1.0 : -1.0);
+}
+vec3 unfoldWay(vec2 folded)
+{
+	vec3 way = vec3(folded, 1.0 - abs(folded.x) - abs(folded.y));
+	if (way.z < 0.0) way.xy = (1.0 - abs(way.yx)) * vec2(way.x >= 0.0 ? 1.0 : -1.0, way.y >= 0.0 ? 1.0 : -1.0);
+	return normalize(way);
+}
 #endif
 
 const float Infinity = uintBitsToFloat(0x7F800000u);
@@ -2898,21 +2926,42 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 			if (onScreen && glassScreen) mirrored = glassScreenMirror(rayDirection, normal, share);
 			else if (onScreen) mirrored = screenMirror(rayDirection, normal, surfacePoint, hit.t, share);
 			else mirrored = seaMirror(rayDirection, surfacePoint.x, surfacePoint.y, hit.t, onPond ? PondSwell : 1.0, share);
+#ifdef MIRROR_RECORD
+			// (noted for the mirror pass: nothing of it here; behind a pane, whose own mirror is the one noted, the sky's
+			// colour that way, no ray)
+			vec3 seen = vec3(0.0);
+			if (hit.glass) seen = skyRgbTowards(mirrored, pixelX, pixelY);
+			else
+			{
+				mirrorKind = 1u;
+				mirrorFrom = surfacePoint;
+				mirrorWay = mirrored;
+			}
+#else
 			vec3 seen = mirrorSeen(surfacePoint, mirrored, min(uMaxDistance, 640.0), pixelX, pixelY);
+#endif
+			vec3 tint = vec3(1.0);
 #ifdef METAL
 			if (metalMirrors)
 			{
 				// (metal colours what it mirrors: by its own colour group's brightest)
 				vec3 own = paletteRgb((baseColor & 0xF0u) | uint((baseColor & 0xF0u) == 0u ? 1 : 0));
-				seen *= own / max(1.0, max(own.r, max(own.g, own.b)));
+				tint = own / max(1.0, max(own.r, max(own.g, own.b)));
+				seen *= tint;
 			}
 #endif
 			rgb = mix(rgb, seen, share);
+#ifdef MIRROR_RECORD
+			mirrorShare = tint * share;
+#endif
 		}
 #endif
 		float haze = terrainHaze(hit.t);
 		if (uSmoothLight == 0) haze = float(clamp(int(haze * float(HazeSteps) + dither(pixelX + 2, pixelY + 1)), 0, HazeSteps)) / float(HazeSteps); // (in the palette's steps, dithered as there)
 		if (haze > 0.0) rgb = mix(rgb, paletteRgb(scene(SceneHaze)), haze);
+#ifdef MIRROR_RECORD
+		if (haze > 0.0) mirrorShare *= 1.0 - haze;
+#endif
 		fullColor = rgb;
 		fullColorSet = true;
 	}
@@ -3634,13 +3683,24 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 			}
 			float share = min(GlassMirrorMost, GlassMirror + (1.0 - GlassMirror) * glancing * glancing);
 			if (uGoggles == 0) fullColor = through * 0.85 + vec3(150.0, 180.0, 205.0) * 0.15;
+#ifdef MIRROR_RECORD
+			mirrorKind = 2u;
+			mirrorFrom = pane + mirrored * 0.5;
+			mirrorWay = mirrored;
+			mirrorShare = vec3(share);
+			fullColor *= 1.0 - share;
+#else
 			vec3 seen = mirrorSeen(pane + mirrored * 0.5, mirrored, min(uMaxDistance, 480.0), blockColumn, blockRow);
 			fullColor = mix(fullColor, seen, share);
+#endif
 			fullColorSet = true;
 		}
 #endif
 	}
 	rayFullColor = fullColorSet ? fullColor : paletteRgb(color);
+#ifdef MIRROR_RECORD
+	if (!fullColorSet) mirrorKind = 0u; // (the palette's colour shown: no mirror in it)
+#endif
 #ifdef LIGHT_SHAFTS
 	if (uLightShaftsOn != 0) rayFullColor = lightShafts(rayFullColor, rayDirection, distanceAlongRay);
 #endif
@@ -3664,6 +3724,7 @@ int foveaStep(ivec2 at)
 	return away < uFovea.x ? 1 : away < uFovea.y ? 2 : 4;
 }
 
+#ifndef MIRROR_WALK
 void main()
 {
 	// With "VR foveation", away from the eye's view axis only the first pixel of each 2 x 2 or 4 x 4 casts a ray, through
@@ -3750,10 +3811,36 @@ void main()
 #ifdef ISO_KEPT
 	outIsoKept = isoKept;
 #endif
-#ifdef MIRROR_FLAGS
+#ifdef MIRROR_RECORD
+	// (where from: 21 bits a coordinate, x | y << 21 | z << 42, in two numbers; the share: a byte a colour channel)
+	uvec3 fixedFrom = uvec3(clamp(mirrorFrom * 1024.0 + 0.5, vec3(0.0), vec3(2097151.0)));
+	uvec3 shareBytes = uvec3(clamp(mirrorShare, vec3(0.0), vec3(1.0)) * 255.0 + 0.5);
+	vec2 folded = foldWay(mirrorWay);
+	outFlags = mirrorKind == 0u ? 0u : shareBytes.r | shareBytes.g << 8 | shareBytes.b << 16 | mirrorKind << 24;
+	outMirrorRay = mirrorKind == 0u ? uvec4(0u) : uvec4(fixedFrom.x | fixedFrom.y << 21, fixedFrom.y >> 11 | fixedFrom.z << 10, floatBitsToUint(folded.x), floatBitsToUint(folded.y));
+#elif defined(MIRROR_FLAGS)
 	outFlags = mirrorWanted ? 1u : 0u;
 #endif
 }
+#else
+// The mirror pass (see MIRROR_RECORD): the pixels the first go noted a mirror's ray for; that ray walked, and what it meets
+// (mirrorSeen), as much as the pixel takes of it, added to the pixel's full colour (blended so by the card).
+void main()
+{
+	ivec2 at = ivec2(gl_FragCoord.xy);
+	uint noted = texelFetch(uMirrorFlags, at, 0).r;
+	if ((noted >> 24) == 0u) discard;
+	uvec4 ray = texelFetch(uMirrorRays, at, 0);
+	vec3 from = vec3(float(ray.x & 0x1FFFFFu), float(ray.x >> 21 | (ray.y & 0x3FFu) << 11), float(ray.y >> 10)) / 1024.0;
+	vec3 way = unfoldWay(vec2(uintBitsToFloat(ray.z), uintBitsToFloat(ray.w)));
+	rayPixel = at;
+	fullColorSet = false;
+	fullColor = vec3(0.0);
+	vec3 seen = mirrorSeen(from, way, min(uMaxDistance, (noted >> 24) == 2u ? 480.0 : 640.0), at.x, at.y);
+	vec3 share = vec3(float(noted & 255u), float((noted >> 8) & 255u), float((noted >> 16) & 255u)) / 255.0;
+	outAdded = vec4(seen * share / 255.0, 0.0);
+}
+#endif
 )";
 
 /**
