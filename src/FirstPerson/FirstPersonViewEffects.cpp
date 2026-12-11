@@ -515,8 +515,9 @@ void FirstPersonView::spawnTileFireAndSmoke(float elapsedSeconds)
 {
 	typedef FirstPersonParticles P; // short for the particle system: its kinds (P::GLOW...) and groups (P::EFFECT...)
 	const int tileCount = _save->getMapSizeXYZ();
-	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
+	for (int tileIndex : _fireAndSmokeTiles) // (the tiles seen that burn or smoke, see snapshotTiles)
 	{
+		if (tileIndex >= tileCount) continue;
 		Tile *tile = _save->getTile(tileIndex);
 		if ((!shownFire(tileIndex, tile) && !tile->getSmoke()) || !_tileViews[tileIndex].discovered)
 		{

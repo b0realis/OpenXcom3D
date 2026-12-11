@@ -1135,7 +1135,12 @@ struct FirstPersonGpu::State
 	// The tiles as sent last frame: a tile whose parts and mask are the same keeps their numbers.
 	std::vector<std::array<const FirstPersonView::VoxelModel*, 8>> lastParts;
 	std::vector<const void*> lastSolid;
-	std::vector<Uint32> tileUints, tileUintsSent;
+	std::vector<Uint32> tileUints;
+	// The tiles whose numbers changed since they were last sent (see encodeTiles): runs of them (first, last); all of them
+	// with tilesWhole (a new map, or too many runs)
+	std::vector<std::pair<size_t, size_t>> tileRuns;
+	bool tilesWhole = true;
+	size_t tilesSentSize = 0;
 	std::vector<Uint8> tileFlagsSent, tablesSent;
 	std::vector<Uint8> blendBytes;        // the palette and its blend table, as sendBlend made them last
 	std::vector<Uint32> wallPaintTexelsSent;
@@ -1207,6 +1212,9 @@ struct FirstPersonGpu::State
 
 	void threadLoop();
 	void run(const std::function<void()> &work);
+	void post(std::function<void()> work); // (a piece of work not waited for: see castRaysAhead)
+	void idle();                           // (... waits for it)
+	bool aheadFailed = false;              // the card failed at a frame sent on its way (see castRaysAhead)
 	bool start(int device);
 	bool build(Program &built, bool results, int extras = 0);
 	bool buildOnce(Program &built, bool results, int extras, bool lean);
@@ -1380,9 +1388,31 @@ void FirstPersonGpu::State::threadLoop()
 void FirstPersonGpu::State::run(const std::function<void()> &work)
 {
 	std::unique_lock<std::mutex> lock(mutex);
+	finished.wait(lock, [this] { return !hasJob; }); // (a piece sent on its way first: see post)
 	job = work;
 	hasJob = true;
 	wake.notify_one();
+	finished.wait(lock, [this] { return !hasJob; });
+}
+
+/**
+ * Does a piece of work on the renderer's thread, and doesn't wait for it: the next piece (run or post) waits for it first.
+ */
+void FirstPersonGpu::State::post(std::function<void()> work)
+{
+	std::unique_lock<std::mutex> lock(mutex);
+	finished.wait(lock, [this] { return !hasJob; });
+	job = std::move(work);
+	hasJob = true;
+	wake.notify_one();
+}
+
+/**
+ * Waits for a piece of work sent on its way (see post).
+ */
+void FirstPersonGpu::State::idle()
+{
+	std::unique_lock<std::mutex> lock(mutex);
 	finished.wait(lock, [this] { return !hasJob; });
 }
 
@@ -2511,11 +2541,17 @@ void FirstPersonGpu::State::encodeTiles(const Frame &frame)
 		lastParts.assign(count, { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr });
 		lastSolid.assign(count, nullptr);
 		tileUints.assign(count * TileUints, 0);
+		tilesWhole = true;
 	}
+	// (Each tile's numbers made into a copy and compared with what they were: only the runs of tiles that changed are sent,
+	// see draw. Sent whole, 4 MB a frame on X-Com Files' downtown, compared and copied whole too, whatever changed.)
+	const size_t MostRuns = 256, RunGap = 64;
 	for (size_t index = 0; index < count; ++index)
 	{
 		const FirstPersonView::TileView &tile = frame.tiles[index];
-		Uint32 *uints = &tileUints[index * TileUints];
+		Uint32 *const kept = &tileUints[index * TileUints];
+		Uint32 uints[TileUints];
+		std::memcpy(uints, kept, sizeof(uints));
 		// The parts' and the mask's numbers: looked up only when the tile shows other ones than last frame.
 		std::array<const FirstPersonView::VoxelModel*, 8> &parts = lastParts[index];
 		if (std::memcmp(&parts[0], tile.part, sizeof(tile.part)) != 0)
@@ -2554,6 +2590,12 @@ void FirstPersonGpu::State::encodeTiles(const Frame &frame)
 		}
 		uints[11] = paints;
 		uints[12] = frame.mirrorOfTile ? (Uint32)(frame.mirrorOfTile[index] + 1) : 0;
+		if (std::memcmp(uints, kept, sizeof(uints)) == 0) continue;
+		std::memcpy(kept, uints, sizeof(uints));
+		if (tilesWhole) continue;
+		if (!tileRuns.empty() && index - tileRuns.back().second <= RunGap) tileRuns.back().second = index;
+		else if (tileRuns.size() < MostRuns) tileRuns.push_back({ index, index });
+		else tilesWhole = true;
 	}
 }
 
@@ -3241,12 +3283,23 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)tileCount, frame.tileFlags, Gl::DYNAMIC_DRAW);
 		tileFlagsSent.assign(frame.tileFlags, frame.tileFlags + tileCount);
 	}
-	if (tileUints != tileUintsSent)
+	if (tilesWhole || tilesSentSize != tileUints.size())
 	{
 		Gl::BindBuffer(Gl::ARRAY_BUFFER, buffers[Tiles]);
 		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)(tileUints.size() * 4), tileUints.data(), Gl::DYNAMIC_DRAW);
-		tileUintsSent = tileUints;
+		tilesSentSize = tileUints.size();
+		tilesWhole = false;
 	}
+	else if (!tileRuns.empty())
+	{
+		// (the runs of tiles that changed, see encodeTiles)
+		Gl::BindBuffer(Gl::ARRAY_BUFFER, buffers[Tiles]);
+		for (const auto &run : tileRuns)
+		{
+			Gl::BufferSubData(Gl::ARRAY_BUFFER, (Gl::IntPtr)(run.first * TileUints * 4), (Gl::SizeiPtr)((run.second - run.first + 1) * TileUints * 4), &tileUints[run.first * TileUints]);
+		}
+	}
+	tileRuns.clear();
 	if (frame.palette) sendBlend(frame); // (the palette: for the full-colour picture and for several rays a pixel; before the tables, which carry it too)
 	if (tables != tablesSent)
 	{
@@ -6186,6 +6239,14 @@ bool FirstPersonGpu::State::readPacked(const Output &output, int columns, int ro
 bool FirstPersonGpu::finishRays(Timing *timing)
 {
 	State &state = *_state;
+	state.idle(); // (a frame sent on its way: drawn first, see castRaysAhead)
+	if (state.aheadFailed)
+	{
+		state.aheadFailed = false;
+		state.failed = true;
+		Log(LOG_WARNING) << "OpenXcom3D GPU: the graphics card failed: the CPU draws from now on";
+		return false;
+	}
 	if (state.failed || (!state.pendingRead.on && !state.pendingRead.done))
 	{
 		return false;
@@ -6209,8 +6270,29 @@ bool FirstPersonGpu::finishRays(Timing *timing)
 void FirstPersonGpu::dropPendingRead()
 {
 	State &state = *_state;
+	state.idle();
 	state.pendingRead.on = state.pendingRead.done = state.pendingRead.lost = false;
 	state.packed.on = false;
+}
+
+bool FirstPersonGpu::castRaysAhead(const Frame &frame, const Output &output)
+{
+	State &state = *_state;
+	if (state.failed)
+	{
+		return false;
+	}
+	// (the job holds its own copies; what they point to is the view's, left as it is until finishRays)
+	auto held = std::make_shared<std::pair<Frame, Output>>(frame, output);
+	state.post([&state, held] {
+		if (!state.draw(held->first, held->second, nullptr))
+		{
+			if (!state.overLimit) state.aheadFailed = true;
+			state.pendingRead.on = state.pendingRead.done = false;
+			state.pendingRead.lost = true; // (no pictures: the frame drawn again on the CPU, see finishRays)
+		}
+	});
+	return true;
 }
 
 bool FirstPersonGpu::castRays(const Frame &frame, const Output &output, Timing *timing)

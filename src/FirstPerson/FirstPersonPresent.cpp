@@ -371,6 +371,11 @@ typedef void (APIENTRY *Uniform2fCall)(GLint, GLfloat, GLfloat);
 typedef void (APIENTRY *Uniform1fCall)(GLint, GLfloat);
 typedef void (APIENTRY *ActiveTextureCall)(GLenum);
 typedef void *(APIENTRY *FenceSyncCall)(GLenum, GLbitfield);
+typedef void (APIENTRY *GenBuffersCall)(GLsizei, GLuint *);
+typedef void (APIENTRY *BindBufferCall)(GLenum, GLuint);
+typedef void (APIENTRY *BufferDataCall)(GLenum, std::ptrdiff_t, const void *, GLenum);
+typedef void *(APIENTRY *MapBufferCall)(GLenum, GLenum);
+typedef GLboolean (APIENTRY *UnmapBufferCall)(GLenum);
 typedef void (APIENTRY *WaitSyncCall)(void *, GLbitfield, Uint64);
 typedef void (APIENTRY *DeleteSyncCall)(void *);
 struct OnCardGl
@@ -380,6 +385,8 @@ struct OnCardGl
 	CreateProgramCall createProgram; AttachShaderCall attachShader; LinkProgramCall linkProgram; GetShaderivCall getProgramiv; GetInfoLogCall getProgramInfoLog;
 	UseProgramCall useProgram; GetUniformLocationCall uniformLocation; Uniform1iCall uniform1i; Uniform1fCall uniform1f; Uniform2fCall uniform2f; ActiveTextureCall activeTexture;
 	FenceSyncCall fenceSync; WaitSyncCall waitSync; DeleteSyncCall deleteSync;
+	GenBuffersCall genBuffers; BindBufferCall bindBuffer; BufferDataCall bufferData; MapBufferCall mapBuffer; UnmapBufferCall unmapBuffer; // (optional)
+	GLuint fullBuffer = 0; // the full colours' way up (see showFrame)
 	GLuint program = 0, canvasTexture = 0, paletteTexture = 0, indexTexture = 0, fullTexture = 0;
 	int canvasWidth = 0, canvasHeight = 0, indexWidth = 0, indexHeight = 0, fullWidth = 0, fullHeight = 0;
 } gl;
@@ -440,6 +447,8 @@ bool loadOnCardGl()
 	gl.useProgram = (UseProgramCall)get("glUseProgram"); gl.uniformLocation = (GetUniformLocationCall)get("glGetUniformLocation");
 	gl.uniform1i = (Uniform1iCall)get("glUniform1i"); gl.uniform1f = (Uniform1fCall)get("glUniform1f"); gl.uniform2f = (Uniform2fCall)get("glUniform2f"); gl.activeTexture = (ActiveTextureCall)get("glActiveTexture");
 	gl.fenceSync = (FenceSyncCall)get("glFenceSync"); gl.waitSync = (WaitSyncCall)get("glWaitSync"); gl.deleteSync = (DeleteSyncCall)get("glDeleteSync");
+	gl.genBuffers = (GenBuffersCall)get("glGenBuffers"); gl.bindBuffer = (BindBufferCall)get("glBindBuffer"); gl.bufferData = (BufferDataCall)get("glBufferData");
+	gl.mapBuffer = (MapBufferCall)get("glMapBuffer"); gl.unmapBuffer = (UnmapBufferCall)get("glUnmapBuffer");
 	if (!gl.createShader || !gl.shaderSource || !gl.compileShader || !gl.getShaderiv || !gl.getShaderInfoLog || !gl.createProgram || !gl.attachShader || !gl.linkProgram
 		|| !gl.getProgramiv || !gl.getProgramInfoLog || !gl.useProgram || !gl.uniformLocation || !gl.uniform1i || !gl.uniform1f || !gl.uniform2f || !gl.activeTexture || !gl.fenceSync
 		|| !gl.waitSync || !gl.deleteSync)
@@ -554,7 +563,28 @@ bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32
 			gl.activeTexture(0x84C5);
 			ownTexture(gl.fullTexture, gl.fullWidth, gl.fullHeight, seen->w, seen->h, 0x8058, 0x80E1);
 			glPixelStorei(GL_UNPACK_ROW_LENGTH, seen->w);
-			glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, seen->w, seen->h, 0x80E1, GL_UNSIGNED_BYTE, fullColors); // (GL_BGRA)
+			// (Through a buffer, copied into it on the view's threads, band by band: the card fetches it from there as the
+			// game goes on. Sent straight, the driver copied 13 MB a frame at 2560x1440 on the game's thread, 3.3 ms.)
+			bool sent = false;
+			if (gl.genBuffers && gl.bindBuffer && gl.bufferData && gl.mapBuffer && gl.unmapBuffer)
+			{
+				const std::ptrdiff_t bytes = (std::ptrdiff_t)seen->w * seen->h * 4;
+				if (!gl.fullBuffer) gl.genBuffers(1, &gl.fullBuffer);
+				gl.bindBuffer(0x88EC, gl.fullBuffer); // (GL_PIXEL_UNPACK_BUFFER)
+				gl.bufferData(0x88EC, bytes, nullptr, 0x88E0); // (GL_STREAM_DRAW: its old storage left to the card, a new one to fill)
+				if (Uint8 *const into = (Uint8 *)gl.mapBuffer(0x88EC, 0x88B9)) // (GL_WRITE_ONLY)
+				{
+					const size_t row = (size_t)seen->w * 4;
+					FirstPersonView::forEachBandOf(view, seen->h, [&](int first, int end) {
+						std::memcpy(into + first * row, (const Uint8 *)fullColors + first * row, (end - first) * row);
+					});
+					gl.unmapBuffer(0x88EC);
+					glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, seen->w, seen->h, 0x80E1, GL_UNSIGNED_BYTE, nullptr); // (GL_BGRA, from the buffer)
+					sent = true;
+				}
+				gl.bindBuffer(0x88EC, 0);
+			}
+			if (!sent) glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, seen->w, seen->h, 0x80E1, GL_UNSIGNED_BYTE, fullColors); // (GL_BGRA)
 		}
 	}
 	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);

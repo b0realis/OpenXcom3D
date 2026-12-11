@@ -1209,7 +1209,11 @@ bool FirstPersonView::gpuCastAllRays()
 	// (3DIso: its "Render scale" on Auto goes by the card's part alone, the rays and their reading back: the rest of its frame
 	// is the CPU's and no fewer rays make it shorter; see FirstPersonView.cpp's ScaleTimer for the 3D view's)
 	const auto castBegan = std::chrono::steady_clock::now();
-	if (!gpu->castRays(frame, output, timed ? &timing : nullptr))
+	// (3DIso started ahead: sent on its way, the renderer's thread drawing it while the game goes on to the screen's flip and
+	// the next frame's thinking; finished, waited for if need be, in its draw: see finishRays. Timed: as before, to compare.)
+	static const char *const aheadAsked = getenv("OPENXCOM3D_GPU_SEND_AHEAD");
+	const bool sentAhead = output.deferRead && !timed && !(aheadAsked && std::strcmp(aheadAsked, "0") == 0);
+	if (!(sentAhead ? gpu->castRaysAhead(frame, output) : gpu->castRays(frame, output, timed ? &timing : nullptr)))
 	{
 		return false;
 	}
@@ -1523,8 +1527,9 @@ void FirstPersonView::gatherColouredLights(float lights[][8], int &count, int mo
 	Fire nearest[8];
 	int fires = 0;
 	const int tileCount = _save->getMapSizeXYZ();
-	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
+	for (int tileIndex : _fireAndSmokeTiles) // (the tiles seen that burn or smoke, see snapshotTiles)
 	{
+		if (tileIndex >= tileCount) continue;
 		Tile *tile = _save->getTile(tileIndex);
 		if (!tile->getFire() || !_tileViews[tileIndex].discovered) continue;
 		const Position place = tile->getPosition();

@@ -5011,8 +5011,9 @@ void FirstPersonView::drawFire()
 	const int halfAnimFrame = (now / 200) % 4; // the map's name for it: a frame every second animation tick
 	const double blend = (now % 200) / 200.0;
 	const int tileCount = _save->getMapSizeXYZ();
-	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
+	for (int tileIndex : _fireAndSmokeTiles) // (the tiles seen that burn or smoke, see snapshotTiles)
 	{
+		if (tileIndex >= tileCount) continue;
 		// Only burning tiles (a burning tile has smoke too) that have been seen (a chain of
 		// explosions' fire once its ripple has passed over the tile: see shownFire).
 		Tile *tile = _save->getTile(tileIndex);
@@ -5638,8 +5639,9 @@ void FirstPersonView::drawSeeThroughSmoke()
 
 	// Each smoky tile seen (a burning one shows its fire instead), within the view's reach.
 	const int tileCount = _save->getMapSizeXYZ();
-	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
+	for (int tileIndex : _fireAndSmokeTiles) // (the tiles seen that burn or smoke, see snapshotTiles)
 	{
+		if (tileIndex >= tileCount) continue;
 		Tile *tile = _save->getTile(tileIndex);
 		if (!tile->getSmoke() || tile->getFire() || !_tileViews[tileIndex].discovered)
 		{

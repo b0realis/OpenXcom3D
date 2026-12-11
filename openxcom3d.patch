@@ -33263,10 +33263,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..5dfa38994
+index 000000000..84f44f9c3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,6497 @@
+@@ -0,0 +1,6579 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -34404,7 +34404,12 @@ index 000000000..5dfa38994
 +	// The tiles as sent last frame: a tile whose parts and mask are the same keeps their numbers.
 +	std::vector<std::array<const FirstPersonView::VoxelModel*, 8>> lastParts;
 +	std::vector<const void*> lastSolid;
-+	std::vector<Uint32> tileUints, tileUintsSent;
++	std::vector<Uint32> tileUints;
++	// The tiles whose numbers changed since they were last sent (see encodeTiles): runs of them (first, last); all of them
++	// with tilesWhole (a new map, or too many runs)
++	std::vector<std::pair<size_t, size_t>> tileRuns;
++	bool tilesWhole = true;
++	size_t tilesSentSize = 0;
 +	std::vector<Uint8> tileFlagsSent, tablesSent;
 +	std::vector<Uint8> blendBytes;        // the palette and its blend table, as sendBlend made them last
 +	std::vector<Uint32> wallPaintTexelsSent;
@@ -34476,6 +34481,9 @@ index 000000000..5dfa38994
 +
 +	void threadLoop();
 +	void run(const std::function<void()> &work);
++	void post(std::function<void()> work); // (a piece of work not waited for: see castRaysAhead)
++	void idle();                           // (... waits for it)
++	bool aheadFailed = false;              // the card failed at a frame sent on its way (see castRaysAhead)
 +	bool start(int device);
 +	bool build(Program &built, bool results, int extras = 0);
 +	bool buildOnce(Program &built, bool results, int extras, bool lean);
@@ -34649,9 +34657,31 @@ index 000000000..5dfa38994
 +void FirstPersonGpu::State::run(const std::function<void()> &work)
 +{
 +	std::unique_lock<std::mutex> lock(mutex);
++	finished.wait(lock, [this] { return !hasJob; }); // (a piece sent on its way first: see post)
 +	job = work;
 +	hasJob = true;
 +	wake.notify_one();
++	finished.wait(lock, [this] { return !hasJob; });
++}
++
++/**
++ * Does a piece of work on the renderer's thread, and doesn't wait for it: the next piece (run or post) waits for it first.
++ */
++void FirstPersonGpu::State::post(std::function<void()> work)
++{
++	std::unique_lock<std::mutex> lock(mutex);
++	finished.wait(lock, [this] { return !hasJob; });
++	job = std::move(work);
++	hasJob = true;
++	wake.notify_one();
++}
++
++/**
++ * Waits for a piece of work sent on its way (see post).
++ */
++void FirstPersonGpu::State::idle()
++{
++	std::unique_lock<std::mutex> lock(mutex);
 +	finished.wait(lock, [this] { return !hasJob; });
 +}
 +
@@ -35780,11 +35810,17 @@ index 000000000..5dfa38994
 +		lastParts.assign(count, { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr });
 +		lastSolid.assign(count, nullptr);
 +		tileUints.assign(count * TileUints, 0);
++		tilesWhole = true;
 +	}
++	// (Each tile's numbers made into a copy and compared with what they were: only the runs of tiles that changed are sent,
++	// see draw. Sent whole, 4 MB a frame on X-Com Files' downtown, compared and copied whole too, whatever changed.)
++	const size_t MostRuns = 256, RunGap = 64;
 +	for (size_t index = 0; index < count; ++index)
 +	{
 +		const FirstPersonView::TileView &tile = frame.tiles[index];
-+		Uint32 *uints = &tileUints[index * TileUints];
++		Uint32 *const kept = &tileUints[index * TileUints];
++		Uint32 uints[TileUints];
++		std::memcpy(uints, kept, sizeof(uints));
 +		// The parts' and the mask's numbers: looked up only when the tile shows other ones than last frame.
 +		std::array<const FirstPersonView::VoxelModel*, 8> &parts = lastParts[index];
 +		if (std::memcmp(&parts[0], tile.part, sizeof(tile.part)) != 0)
@@ -35823,6 +35859,12 @@ index 000000000..5dfa38994
 +		}
 +		uints[11] = paints;
 +		uints[12] = frame.mirrorOfTile ? (Uint32)(frame.mirrorOfTile[index] + 1) : 0;
++		if (std::memcmp(uints, kept, sizeof(uints)) == 0) continue;
++		std::memcpy(kept, uints, sizeof(uints));
++		if (tilesWhole) continue;
++		if (!tileRuns.empty() && index - tileRuns.back().second <= RunGap) tileRuns.back().second = index;
++		else if (tileRuns.size() < MostRuns) tileRuns.push_back({ index, index });
++		else tilesWhole = true;
 +	}
 +}
 +
@@ -36510,12 +36552,23 @@ index 000000000..5dfa38994
 +		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)tileCount, frame.tileFlags, Gl::DYNAMIC_DRAW);
 +		tileFlagsSent.assign(frame.tileFlags, frame.tileFlags + tileCount);
 +	}
-+	if (tileUints != tileUintsSent)
++	if (tilesWhole || tilesSentSize != tileUints.size())
 +	{
 +		Gl::BindBuffer(Gl::ARRAY_BUFFER, buffers[Tiles]);
 +		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)(tileUints.size() * 4), tileUints.data(), Gl::DYNAMIC_DRAW);
-+		tileUintsSent = tileUints;
++		tilesSentSize = tileUints.size();
++		tilesWhole = false;
 +	}
++	else if (!tileRuns.empty())
++	{
++		// (the runs of tiles that changed, see encodeTiles)
++		Gl::BindBuffer(Gl::ARRAY_BUFFER, buffers[Tiles]);
++		for (const auto &run : tileRuns)
++		{
++			Gl::BufferSubData(Gl::ARRAY_BUFFER, (Gl::IntPtr)(run.first * TileUints * 4), (Gl::SizeiPtr)((run.second - run.first + 1) * TileUints * 4), &tileUints[run.first * TileUints]);
++		}
++	}
++	tileRuns.clear();
 +	if (frame.palette) sendBlend(frame); // (the palette: for the full-colour picture and for several rays a pixel; before the tables, which carry it too)
 +	if (tables != tablesSent)
 +	{
@@ -39455,6 +39508,14 @@ index 000000000..5dfa38994
 +bool FirstPersonGpu::finishRays(Timing *timing)
 +{
 +	State &state = *_state;
++	state.idle(); // (a frame sent on its way: drawn first, see castRaysAhead)
++	if (state.aheadFailed)
++	{
++		state.aheadFailed = false;
++		state.failed = true;
++		Log(LOG_WARNING) << "OpenXcom3D GPU: the graphics card failed: the CPU draws from now on";
++		return false;
++	}
 +	if (state.failed || (!state.pendingRead.on && !state.pendingRead.done))
 +	{
 +		return false;
@@ -39478,8 +39539,29 @@ index 000000000..5dfa38994
 +void FirstPersonGpu::dropPendingRead()
 +{
 +	State &state = *_state;
++	state.idle();
 +	state.pendingRead.on = state.pendingRead.done = state.pendingRead.lost = false;
 +	state.packed.on = false;
++}
++
++bool FirstPersonGpu::castRaysAhead(const Frame &frame, const Output &output)
++{
++	State &state = *_state;
++	if (state.failed)
++	{
++		return false;
++	}
++	// (the job holds its own copies; what they point to is the view's, left as it is until finishRays)
++	auto held = std::make_shared<std::pair<Frame, Output>>(frame, output);
++	state.post([&state, held] {
++		if (!state.draw(held->first, held->second, nullptr))
++		{
++			if (!state.overLimit) state.aheadFailed = true;
++			state.pendingRead.on = state.pendingRead.done = false;
++			state.pendingRead.lost = true; // (no pictures: the frame drawn again on the CPU, see finishRays)
++		}
++	});
++	return true;
 +}
 +
 +bool FirstPersonGpu::castRays(const Frame &frame, const Output &output, Timing *timing)
@@ -39766,10 +39848,10 @@ index 000000000..5dfa38994
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..97372ccde
+index 000000000..44922f577
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
-@@ -0,0 +1,406 @@
+@@ -0,0 +1,409 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -40124,6 +40206,9 @@ index 000000000..97372ccde
 +	/// @param timing If not null, the card is waited for after each step and the times are noted (slower).
 +	/// @return False if the card failed (the caller keeps to the CPU).
 +	bool castRays(const Frame &frame, const Output &output, Timing *timing);
++	/// The same for a frame read later (Output::deferRead, 3DIso's started ahead), sent on its way: the renderer's thread
++	/// draws it while the game goes on (the frame and what it points to left as they are until finishRays, which waits for it).
++	bool castRaysAhead(const Frame &frame, const Output &output);
 +	/// The pictures of a frame cast with Output::deferRead, read back now (the card waited for, if it isn't done).
 +	bool finishRays(Timing *timing);
 +	/// A frame cast with Output::deferRead forgotten, unread: its view is going, or starting another.
@@ -76593,10 +76678,10 @@ index 000000000..0b126e99b
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonPresent.cpp b/src/FirstPerson/FirstPersonPresent.cpp
 new file mode 100644
-index 000000000..a2d9dea71
+index 000000000..94858532d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonPresent.cpp
-@@ -0,0 +1,898 @@
+@@ -0,0 +1,928 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -76970,6 +77055,11 @@ index 000000000..a2d9dea71
 +typedef void (APIENTRY *Uniform1fCall)(GLint, GLfloat);
 +typedef void (APIENTRY *ActiveTextureCall)(GLenum);
 +typedef void *(APIENTRY *FenceSyncCall)(GLenum, GLbitfield);
++typedef void (APIENTRY *GenBuffersCall)(GLsizei, GLuint *);
++typedef void (APIENTRY *BindBufferCall)(GLenum, GLuint);
++typedef void (APIENTRY *BufferDataCall)(GLenum, std::ptrdiff_t, const void *, GLenum);
++typedef void *(APIENTRY *MapBufferCall)(GLenum, GLenum);
++typedef GLboolean (APIENTRY *UnmapBufferCall)(GLenum);
 +typedef void (APIENTRY *WaitSyncCall)(void *, GLbitfield, Uint64);
 +typedef void (APIENTRY *DeleteSyncCall)(void *);
 +struct OnCardGl
@@ -76979,6 +77069,8 @@ index 000000000..a2d9dea71
 +	CreateProgramCall createProgram; AttachShaderCall attachShader; LinkProgramCall linkProgram; GetShaderivCall getProgramiv; GetInfoLogCall getProgramInfoLog;
 +	UseProgramCall useProgram; GetUniformLocationCall uniformLocation; Uniform1iCall uniform1i; Uniform1fCall uniform1f; Uniform2fCall uniform2f; ActiveTextureCall activeTexture;
 +	FenceSyncCall fenceSync; WaitSyncCall waitSync; DeleteSyncCall deleteSync;
++	GenBuffersCall genBuffers; BindBufferCall bindBuffer; BufferDataCall bufferData; MapBufferCall mapBuffer; UnmapBufferCall unmapBuffer; // (optional)
++	GLuint fullBuffer = 0; // the full colours' way up (see showFrame)
 +	GLuint program = 0, canvasTexture = 0, paletteTexture = 0, indexTexture = 0, fullTexture = 0;
 +	int canvasWidth = 0, canvasHeight = 0, indexWidth = 0, indexHeight = 0, fullWidth = 0, fullHeight = 0;
 +} gl;
@@ -77039,6 +77131,8 @@ index 000000000..a2d9dea71
 +	gl.useProgram = (UseProgramCall)get("glUseProgram"); gl.uniformLocation = (GetUniformLocationCall)get("glGetUniformLocation");
 +	gl.uniform1i = (Uniform1iCall)get("glUniform1i"); gl.uniform1f = (Uniform1fCall)get("glUniform1f"); gl.uniform2f = (Uniform2fCall)get("glUniform2f"); gl.activeTexture = (ActiveTextureCall)get("glActiveTexture");
 +	gl.fenceSync = (FenceSyncCall)get("glFenceSync"); gl.waitSync = (WaitSyncCall)get("glWaitSync"); gl.deleteSync = (DeleteSyncCall)get("glDeleteSync");
++	gl.genBuffers = (GenBuffersCall)get("glGenBuffers"); gl.bindBuffer = (BindBufferCall)get("glBindBuffer"); gl.bufferData = (BufferDataCall)get("glBufferData");
++	gl.mapBuffer = (MapBufferCall)get("glMapBuffer"); gl.unmapBuffer = (UnmapBufferCall)get("glUnmapBuffer");
 +	if (!gl.createShader || !gl.shaderSource || !gl.compileShader || !gl.getShaderiv || !gl.getShaderInfoLog || !gl.createProgram || !gl.attachShader || !gl.linkProgram
 +		|| !gl.getProgramiv || !gl.getProgramInfoLog || !gl.useProgram || !gl.uniformLocation || !gl.uniform1i || !gl.uniform1f || !gl.uniform2f || !gl.activeTexture || !gl.fenceSync
 +		|| !gl.waitSync || !gl.deleteSync)
@@ -77153,7 +77247,28 @@ index 000000000..a2d9dea71
 +			gl.activeTexture(0x84C5);
 +			ownTexture(gl.fullTexture, gl.fullWidth, gl.fullHeight, seen->w, seen->h, 0x8058, 0x80E1);
 +			glPixelStorei(GL_UNPACK_ROW_LENGTH, seen->w);
-+			glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, seen->w, seen->h, 0x80E1, GL_UNSIGNED_BYTE, fullColors); // (GL_BGRA)
++			// (Through a buffer, copied into it on the view's threads, band by band: the card fetches it from there as the
++			// game goes on. Sent straight, the driver copied 13 MB a frame at 2560x1440 on the game's thread, 3.3 ms.)
++			bool sent = false;
++			if (gl.genBuffers && gl.bindBuffer && gl.bufferData && gl.mapBuffer && gl.unmapBuffer)
++			{
++				const std::ptrdiff_t bytes = (std::ptrdiff_t)seen->w * seen->h * 4;
++				if (!gl.fullBuffer) gl.genBuffers(1, &gl.fullBuffer);
++				gl.bindBuffer(0x88EC, gl.fullBuffer); // (GL_PIXEL_UNPACK_BUFFER)
++				gl.bufferData(0x88EC, bytes, nullptr, 0x88E0); // (GL_STREAM_DRAW: its old storage left to the card, a new one to fill)
++				if (Uint8 *const into = (Uint8 *)gl.mapBuffer(0x88EC, 0x88B9)) // (GL_WRITE_ONLY)
++				{
++					const size_t row = (size_t)seen->w * 4;
++					FirstPersonView::forEachBandOf(view, seen->h, [&](int first, int end) {
++						std::memcpy(into + first * row, (const Uint8 *)fullColors + first * row, (end - first) * row);
++					});
++					gl.unmapBuffer(0x88EC);
++					glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, seen->w, seen->h, 0x80E1, GL_UNSIGNED_BYTE, nullptr); // (GL_BGRA, from the buffer)
++					sent = true;
++				}
++				gl.bindBuffer(0x88EC, 0);
++			}
++			if (!sent) glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, seen->w, seen->h, 0x80E1, GL_UNSIGNED_BYTE, fullColors); // (GL_BGRA)
 +		}
 +	}
 +	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
@@ -83034,10 +83149,10 @@ index 000000000..18121fb5a
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..24ad6cf2e
+index 000000000..e30346da0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2695 @@
+@@ -0,0 +1,2704 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -84342,6 +84457,9 @@ index 000000000..24ad6cf2e
 +	bool _enclosed = false;                             // underground all the way up: rock beyond every edge, and above the map
 +	Uint8 _rockBase = 0;                                // the rock's colour, from the map's own rock round its edge (0: the plain rock colour)
 +	std::vector<TileView> _tileViews;                   // this frame's snapshot of every tile: what the rays read
++	/// The tiles seen that burn or smoke (or the game says burn), in the map's order, as the last snapshot found them (see
++	/// snapshotTiles): the loops over fire and smoke walk these, not every tile of the map (each a Tile far off in memory).
++	std::vector<int> _fireAndSmokeTiles;
 +	int _hiddenFloor = -1;                              // a floor left out: the lift platform the camera rides through
 +	// What the last snapshot of all the tiles was taken with (a change in any takes every tile's afresh), and the tiles a door swung through then
 +	int _snapshotHiddenFloor = -1;
@@ -84583,6 +84701,12 @@ index 000000000..24ad6cf2e
 +	void snapshotTiles();
 +	/// What changed on a tile since the last frame: doors, burnt-out fires, destruction.
 +	bool noticeTileChanges(int index, Tile *tile);
++	/// Whether noticeTileChanges would find nothing on a tile: its walls, its parts shown and its fire as last frame's (it
++	/// reads, changes nothing: safe on the view's threads, see snapshotTiles).
++	bool quietTile(int index, Tile *tile) const;
++	/// Whether noteLightsAndDevices would note anything for a tile (reads, changes nothing).
++	bool hasLightsOrDevices(const Tile *tile, const TileView &tileView) const;
++	std::vector<Uint8> _snapshotQuiet; // per tile, a frame's snapshot on the view's threads: 1 left to the game's thread, 2 lights or devices to note there, 4 fire or smoke
 +	/// The part of a tile's snapshot that is read afresh every frame: its light, the fog of war, its smoke and fire.
 +	void snapshotTileLight(int index, Tile *tile);
 +	/// Notes a tile's parts and fire on the first frame, so later frames can tell changes.
@@ -85735,10 +85859,10 @@ index 000000000..24ad6cf2e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewEffects.cpp b/src/FirstPerson/FirstPersonViewEffects.cpp
 new file mode 100644
-index 000000000..154224d39
+index 000000000..15e1dcc53
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewEffects.cpp
-@@ -0,0 +1,1609 @@
+@@ -0,0 +1,1610 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -86256,8 +86380,9 @@ index 000000000..154224d39
 +{
 +	typedef FirstPersonParticles P; // short for the particle system: its kinds (P::GLOW...) and groups (P::EFFECT...)
 +	const int tileCount = _save->getMapSizeXYZ();
-+	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
++	for (int tileIndex : _fireAndSmokeTiles) // (the tiles seen that burn or smoke, see snapshotTiles)
 +	{
++		if (tileIndex >= tileCount) continue;
 +		Tile *tile = _save->getTile(tileIndex);
 +		if ((!shownFire(tileIndex, tile) && !tile->getSmoke()) || !_tileViews[tileIndex].discovered)
 +		{
@@ -87797,10 +87922,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..d688d0f54
+index 000000000..38e8f0027
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1550 @@
+@@ -0,0 +1,1555 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -89012,7 +89137,11 @@ index 000000000..d688d0f54
 +	// (3DIso: its "Render scale" on Auto goes by the card's part alone, the rays and their reading back: the rest of its frame
 +	// is the CPU's and no fewer rays make it shorter; see FirstPersonView.cpp's ScaleTimer for the 3D view's)
 +	const auto castBegan = std::chrono::steady_clock::now();
-+	if (!gpu->castRays(frame, output, timed ? &timing : nullptr))
++	// (3DIso started ahead: sent on its way, the renderer's thread drawing it while the game goes on to the screen's flip and
++	// the next frame's thinking; finished, waited for if need be, in its draw: see finishRays. Timed: as before, to compare.)
++	static const char *const aheadAsked = getenv("OPENXCOM3D_GPU_SEND_AHEAD");
++	const bool sentAhead = output.deferRead && !timed && !(aheadAsked && std::strcmp(aheadAsked, "0") == 0);
++	if (!(sentAhead ? gpu->castRaysAhead(frame, output) : gpu->castRays(frame, output, timed ? &timing : nullptr)))
 +	{
 +		return false;
 +	}
@@ -89326,8 +89455,9 @@ index 000000000..d688d0f54
 +	Fire nearest[8];
 +	int fires = 0;
 +	const int tileCount = _save->getMapSizeXYZ();
-+	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
++	for (int tileIndex : _fireAndSmokeTiles) // (the tiles seen that burn or smoke, see snapshotTiles)
 +	{
++		if (tileIndex >= tileCount) continue;
 +		Tile *tile = _save->getTile(tileIndex);
 +		if (!tile->getFire() || !_tileViews[tileIndex].discovered) continue;
 +		const Position place = tile->getPosition();
@@ -98843,10 +98973,10 @@ index 000000000..dad9062fb
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..7ca1aec5a
+index 000000000..ef11e72f3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,6715 @@
+@@ -0,0 +1,6717 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -103860,8 +103990,9 @@ index 000000000..7ca1aec5a
 +	const int halfAnimFrame = (now / 200) % 4; // the map's name for it: a frame every second animation tick
 +	const double blend = (now % 200) / 200.0;
 +	const int tileCount = _save->getMapSizeXYZ();
-+	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
++	for (int tileIndex : _fireAndSmokeTiles) // (the tiles seen that burn or smoke, see snapshotTiles)
 +	{
++		if (tileIndex >= tileCount) continue;
 +		// Only burning tiles (a burning tile has smoke too) that have been seen (a chain of
 +		// explosions' fire once its ripple has passed over the tile: see shownFire).
 +		Tile *tile = _save->getTile(tileIndex);
@@ -104487,8 +104618,9 @@ index 000000000..7ca1aec5a
 +
 +	// Each smoky tile seen (a burning one shows its fire instead), within the view's reach.
 +	const int tileCount = _save->getMapSizeXYZ();
-+	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
++	for (int tileIndex : _fireAndSmokeTiles) // (the tiles seen that burn or smoke, see snapshotTiles)
 +	{
++		if (tileIndex >= tileCount) continue;
 +		Tile *tile = _save->getTile(tileIndex);
 +		if (!tile->getSmoke() || tile->getFire() || !_tileViews[tileIndex].discovered)
 +		{
@@ -106555,10 +106687,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..062157512
+index 000000000..0060772db
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,8727 @@
+@@ -0,0 +1,8794 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -113244,8 +113376,44 @@ index 000000000..062157512
 +	_nearbyDevices.clear();
 +	_tileFlags.resize(tileCount);
 +	_tileLights.resize(tileCount);
++	_fireAndSmokeTiles.clear();
++	// The quiet tiles (nearly all: walls, parts and fire as last frame's, nothing restless, no snapshot asked of every tile)
++	// only have their light taken: that on the view's threads, band by band (on X-Com Files' downtown, 64,000 tiles each far
++	// off in memory, 2.7 ms of a 3DIso frame on the game's thread). Their lights and devices, and the rest of the tiles,
++	// here in the map's order as ever. OPENXCOM3D_SNAPSHOT_THREADS=0: all here, to compare.
++	static const char *const threadsAsked = getenv("OPENXCOM3D_SNAPSHOT_THREADS");
++	const bool threaded = trackWalls && !everyTile && tileCount >= 4096 && !(threadsAsked && std::strcmp(threadsAsked, "0") == 0);
++	if (threaded)
++	{
++		_snapshotQuiet.assign(tileCount, 0);
++		forEachBand(tileCount, [&](int first, int end) {
++			for (int index = first; index < end; ++index)
++			{
++				Tile *tile = _save->getTile(index);
++				if (_tileMemos[index].restless || !quietTile(index, tile))
++				{
++					_snapshotQuiet[index] = 1;
++					continue;
++				}
++				snapshotTileLight(index, tile);
++				const TileView &tileView = _tileViews[index];
++				const int top = tileView.max[2] >= tileView.min[2] ? tileView.max[2] : 0;
++				_tileFlags[index] = (Uint8)((tileView.empty ? 0 : TileTraced) | (top << TileTopShift));
++				_tileLights[index] = { tileView.light, tileView.ufoGlow, tileView.discovered, false };
++				_snapshotQuiet[index] = (Uint8)((hasLightsOrDevices(tile, tileView) ? 2 : 0)
++					| (tileView.discovered && (tileView.smoke || tileView.burning || tile->getFire()) ? 4 : 0));
++			}
++		}, 2048);
++	}
 +	for (int index = 0; index < tileCount; ++index)
 +	{
++		if (threaded && !(_snapshotQuiet[index] & 1))
++		{
++			const Uint8 quiet = _snapshotQuiet[index];
++			if (quiet & 4) _fireAndSmokeTiles.push_back(index);
++			if (quiet & 2) noteLightsAndDevices(_save->getTile(index), _tileViews[index]);
++			continue;
++		}
 +		Tile *tile = _save->getTile(index);
 +		bool changed = true;
 +		if (trackWalls)
@@ -113267,6 +113435,7 @@ index 000000000..062157512
 +			snapshotTileLight(index, tile);
 +		}
 +		const TileView &tileView = _tileViews[index];
++		if (tileView.discovered && (tileView.smoke || tileView.burning || tile->getFire())) _fireAndSmokeTiles.push_back(index);
 +		noteLightsAndDevices(tile, tileView);
 +		const int top = tileView.max[2] >= tileView.min[2] ? tileView.max[2] : 0;
 +		_tileFlags[index] = (Uint8)((tileView.empty ? 0 : TileTraced) | (top << TileTopShift));
@@ -113362,6 +113531,36 @@ index 000000000..062157512
 + * @param tile The tile.
 + * @return True if one of its parts is another than last frame (see snapshotTiles).
 + */
++bool FirstPersonView::quietTile(int index, Tile *tile) const
++{
++	for (int wall = 0; wall < 2; ++wall)
++	{
++		if (tile->getMapData(wall ? O_NORTHWALL : O_WESTWALL) != _wallsLastFrame[wall][index]) return false;
++	}
++	for (int part = 0; part < 4; ++part)
++	{
++		if (shownPart(index, tile, part) != _partsLastFrame[part][index]) return false;
++	}
++	return (shownFire(index, tile) > 0) == (_burningLastFrame[index] != 0);
++}
++
++bool FirstPersonView::hasLightsOrDevices(const Tile *tile, const TileView &tileView) const
++{
++	if (tileView.empty) return false;
++	const Position tilePos = tile->getPosition();
++	const float dx = tilePos.x * 16.0f + 8.0f - (float)_eye[0], dy = tilePos.y * 16.0f + 8.0f - (float)_eye[1];
++	if (dx * dx + dy * dy >= 480.0f * 480.0f) return false;
++	for (int part = 0; part < 4; ++part)
++	{
++		const MapData *mapData = tile->getMapData((TilePart)part);
++		if (!tileView.part[part] || !mapData) continue;
++		if (((tileView.emissive >> part) & 1) && mapData->getLightSource() > 0) return true;
++		const SpecialTileType specialType = mapData->getSpecialType();
++		if (tileView.discovered && (specialType == UFO_POWER_SOURCE || specialType == UFO_NAVIGATION) && dx * dx + dy * dy < 240.0f * 240.0f) return true;
++	}
++	return false;
++}
++
 +bool FirstPersonView::noticeTileChanges(int index, Tile *tile)
 +{
 +	trackDoors(index, tile);

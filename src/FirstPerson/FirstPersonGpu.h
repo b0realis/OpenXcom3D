@@ -352,6 +352,9 @@ public:
 	/// @param timing If not null, the card is waited for after each step and the times are noted (slower).
 	/// @return False if the card failed (the caller keeps to the CPU).
 	bool castRays(const Frame &frame, const Output &output, Timing *timing);
+	/// The same for a frame read later (Output::deferRead, 3DIso's started ahead), sent on its way: the renderer's thread
+	/// draws it while the game goes on (the frame and what it points to left as they are until finishRays, which waits for it).
+	bool castRaysAhead(const Frame &frame, const Output &output);
 	/// The pictures of a frame cast with Output::deferRead, read back now (the card waited for, if it isn't done).
 	bool finishRays(Timing *timing);
 	/// A frame cast with Output::deferRead forgotten, unread: its view is going, or starting another.

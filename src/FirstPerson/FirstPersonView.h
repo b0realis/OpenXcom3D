@@ -1302,6 +1302,9 @@ private:
 	bool _enclosed = false;                             // underground all the way up: rock beyond every edge, and above the map
 	Uint8 _rockBase = 0;                                // the rock's colour, from the map's own rock round its edge (0: the plain rock colour)
 	std::vector<TileView> _tileViews;                   // this frame's snapshot of every tile: what the rays read
+	/// The tiles seen that burn or smoke (or the game says burn), in the map's order, as the last snapshot found them (see
+	/// snapshotTiles): the loops over fire and smoke walk these, not every tile of the map (each a Tile far off in memory).
+	std::vector<int> _fireAndSmokeTiles;
 	int _hiddenFloor = -1;                              // a floor left out: the lift platform the camera rides through
 	// What the last snapshot of all the tiles was taken with (a change in any takes every tile's afresh), and the tiles a door swung through then
 	int _snapshotHiddenFloor = -1;
@@ -1543,6 +1546,12 @@ private:
 	void snapshotTiles();
 	/// What changed on a tile since the last frame: doors, burnt-out fires, destruction.
 	bool noticeTileChanges(int index, Tile *tile);
+	/// Whether noticeTileChanges would find nothing on a tile: its walls, its parts shown and its fire as last frame's (it
+	/// reads, changes nothing: safe on the view's threads, see snapshotTiles).
+	bool quietTile(int index, Tile *tile) const;
+	/// Whether noteLightsAndDevices would note anything for a tile (reads, changes nothing).
+	bool hasLightsOrDevices(const Tile *tile, const TileView &tileView) const;
+	std::vector<Uint8> _snapshotQuiet; // per tile, a frame's snapshot on the view's threads: 1 left to the game's thread, 2 lights or devices to note there, 4 fire or smoke
 	/// The part of a tile's snapshot that is read afresh every frame: its light, the fog of war, its smoke and fire.
 	void snapshotTileLight(int index, Tile *tile);
 	/// Notes a tile's parts and fire on the first frame, so later frames can tell changes.

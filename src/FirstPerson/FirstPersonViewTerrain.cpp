@@ -6683,8 +6683,44 @@ void FirstPersonView::snapshotTiles()
 	_nearbyDevices.clear();
 	_tileFlags.resize(tileCount);
 	_tileLights.resize(tileCount);
+	_fireAndSmokeTiles.clear();
+	// The quiet tiles (nearly all: walls, parts and fire as last frame's, nothing restless, no snapshot asked of every tile)
+	// only have their light taken: that on the view's threads, band by band (on X-Com Files' downtown, 64,000 tiles each far
+	// off in memory, 2.7 ms of a 3DIso frame on the game's thread). Their lights and devices, and the rest of the tiles,
+	// here in the map's order as ever. OPENXCOM3D_SNAPSHOT_THREADS=0: all here, to compare.
+	static const char *const threadsAsked = getenv("OPENXCOM3D_SNAPSHOT_THREADS");
+	const bool threaded = trackWalls && !everyTile && tileCount >= 4096 && !(threadsAsked && std::strcmp(threadsAsked, "0") == 0);
+	if (threaded)
+	{
+		_snapshotQuiet.assign(tileCount, 0);
+		forEachBand(tileCount, [&](int first, int end) {
+			for (int index = first; index < end; ++index)
+			{
+				Tile *tile = _save->getTile(index);
+				if (_tileMemos[index].restless || !quietTile(index, tile))
+				{
+					_snapshotQuiet[index] = 1;
+					continue;
+				}
+				snapshotTileLight(index, tile);
+				const TileView &tileView = _tileViews[index];
+				const int top = tileView.max[2] >= tileView.min[2] ? tileView.max[2] : 0;
+				_tileFlags[index] = (Uint8)((tileView.empty ? 0 : TileTraced) | (top << TileTopShift));
+				_tileLights[index] = { tileView.light, tileView.ufoGlow, tileView.discovered, false };
+				_snapshotQuiet[index] = (Uint8)((hasLightsOrDevices(tile, tileView) ? 2 : 0)
+					| (tileView.discovered && (tileView.smoke || tileView.burning || tile->getFire()) ? 4 : 0));
+			}
+		}, 2048);
+	}
 	for (int index = 0; index < tileCount; ++index)
 	{
+		if (threaded && !(_snapshotQuiet[index] & 1))
+		{
+			const Uint8 quiet = _snapshotQuiet[index];
+			if (quiet & 4) _fireAndSmokeTiles.push_back(index);
+			if (quiet & 2) noteLightsAndDevices(_save->getTile(index), _tileViews[index]);
+			continue;
+		}
 		Tile *tile = _save->getTile(index);
 		bool changed = true;
 		if (trackWalls)
@@ -6706,6 +6742,7 @@ void FirstPersonView::snapshotTiles()
 			snapshotTileLight(index, tile);
 		}
 		const TileView &tileView = _tileViews[index];
+		if (tileView.discovered && (tileView.smoke || tileView.burning || tile->getFire())) _fireAndSmokeTiles.push_back(index);
 		noteLightsAndDevices(tile, tileView);
 		const int top = tileView.max[2] >= tileView.min[2] ? tileView.max[2] : 0;
 		_tileFlags[index] = (Uint8)((tileView.empty ? 0 : TileTraced) | (top << TileTopShift));
@@ -6801,6 +6838,36 @@ FirstPersonView::SolidRows FirstPersonView::solidMaskOf(const std::array<const V
  * @param tile The tile.
  * @return True if one of its parts is another than last frame (see snapshotTiles).
  */
+bool FirstPersonView::quietTile(int index, Tile *tile) const
+{
+	for (int wall = 0; wall < 2; ++wall)
+	{
+		if (tile->getMapData(wall ? O_NORTHWALL : O_WESTWALL) != _wallsLastFrame[wall][index]) return false;
+	}
+	for (int part = 0; part < 4; ++part)
+	{
+		if (shownPart(index, tile, part) != _partsLastFrame[part][index]) return false;
+	}
+	return (shownFire(index, tile) > 0) == (_burningLastFrame[index] != 0);
+}
+
+bool FirstPersonView::hasLightsOrDevices(const Tile *tile, const TileView &tileView) const
+{
+	if (tileView.empty) return false;
+	const Position tilePos = tile->getPosition();
+	const float dx = tilePos.x * 16.0f + 8.0f - (float)_eye[0], dy = tilePos.y * 16.0f + 8.0f - (float)_eye[1];
+	if (dx * dx + dy * dy >= 480.0f * 480.0f) return false;
+	for (int part = 0; part < 4; ++part)
+	{
+		const MapData *mapData = tile->getMapData((TilePart)part);
+		if (!tileView.part[part] || !mapData) continue;
+		if (((tileView.emissive >> part) & 1) && mapData->getLightSource() > 0) return true;
+		const SpecialTileType specialType = mapData->getSpecialType();
+		if (tileView.discovered && (specialType == UFO_POWER_SOURCE || specialType == UFO_NAVIGATION) && dx * dx + dy * dy < 240.0f * 240.0f) return true;
+	}
+	return false;
+}
+
 bool FirstPersonView::noticeTileChanges(int index, Tile *tile)
 {
 	trackDoors(index, tile);
