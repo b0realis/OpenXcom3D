@@ -25651,7 +25651,7 @@ index 101d6c2c9..b616d4883 100644
  	/// when given a relative path, like "units/zombie.pck".  returns the passed-in
  	/// filename if the file is not found
 diff --git a/src/Engine/Game.cpp b/src/Engine/Game.cpp
-index f3533971d..791e373c2 100644
+index f3533971d..467ebf528 100644
 --- a/src/Engine/Game.cpp
 +++ b/src/Engine/Game.cpp
 @@ -17,6 +17,7 @@
@@ -25679,7 +25679,15 @@ index f3533971d..791e373c2 100644
  	Sound::stop();
  	Music::stop();
  
-@@ -181,6 +183,7 @@ void Game::run()
+@@ -151,6 +153,7 @@ void Game::run()
+ 
+ 	while (!_quit)
+ 	{
++		Uint32 frameDrawnIn = 0; // OpenXcom3D: how long this pass's frame took to draw (see the rest below)
+ 		// Clean up states
+ 		while (!_deleted.empty())
+ 		{
+@@ -181,6 +184,7 @@ void Game::run()
  		// Process events
  		while (SDL_PollEvent(&_event))
  		{
@@ -25687,7 +25695,7 @@ index f3533971d..791e373c2 100644
  			if (CrossPlatform::isQuitShortcut(_event))
  				_event.type = SDL_QUIT;
  			switch (_event.type)
-@@ -330,8 +333,12 @@ void Game::run()
+@@ -330,8 +334,12 @@ void Game::run()
  		// Process rendering
  		if (runningState != PAUSED)
  		{
@@ -25700,7 +25708,26 @@ index f3533971d..791e373c2 100644
  			_fpsCounter->think();
  			if (Options::FPS > 0 && !(Options::useOpenGL && Options::vSyncForOpenGL))
  			{
-@@ -382,9 +389,76 @@ void Game::run()
+@@ -365,6 +373,7 @@ void Game::run()
+ 				_fpsCounter->blit(_screen->getSurface());
+ 				_cursor->blit(_screen->getSurface());
+ 				_screen->flip();
++				frameDrawnIn = SDL_GetTicks() - _timeOfLastFrame;
+ 			}
+ 		}
+ 
+@@ -372,7 +381,9 @@ void Game::run()
+ 		switch (runningState)
+ 		{
+ 			case RUNNING:
+-				SDL_Delay(1); //Save CPU from going 100%
++				// OpenXcom3D: no rest after a frame that kept the CPU busy for 4 ms or more (the 3D view's): the CPU wasn't going
++				// to 100% on nothing, and the rest's millisecond was a frame's 6% at 60 fps
++				if (frameDrawnIn < 4) SDL_Delay(1); //Save CPU from going 100%
+ 				break;
+ 			case SLOWED: case PAUSED:
+ 				SDL_Delay(100); break; //More slowing down.
+@@ -382,9 +393,76 @@ void Game::run()
  	Options::save();
  }
  
