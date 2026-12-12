@@ -27959,10 +27959,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..7a02aece3
+index 000000000..448eac9ee
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3435 @@
+@@ -0,0 +1,3478 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -30776,6 +30776,49 @@ index 000000000..7a02aece3
 + * @param type The hit's damage type (null: the same).
 + * @param unattributed No striker, weapon or ammunition: fire on its tile, smoke, the terrain's blast (setting "Kill feed").
 + */
++namespace
++{
++std::map<const BattleUnit*, int> struckFacings; // (see noteStruck; the game's thread alone, as the view's drawing is)
++}
++
++/**
++ * Called by the game as a unit is struck (BattleUnit::damage, before the hit counts): the way one still well faces (not down,
++ * nor over its threshold), noted for the 3D view's body going down. The view keeps the way a unit faced when it last drew it
++ * well; but after a slow frame the game catches up several steps between two of its frames, and a unit could turn, shoot and
++ * be struck down by its own blast in one of them: its body went down facing the way it faced before it turned, its rocket's
++ * trail out of its back (a player, GitHub issue #320: "they never actually turn, but instead fire out their back"). The
++ * latest hit while well counts: one shot first, turned, then struck down faces the way it turned.
++ * @param unit The unit struck.
++ */
++void noteStruck(const BattleUnit *unit)
++{
++	if (unit && !unit->isOut() && !unit->isOutThresholdExceed())
++	{
++		struckFacings[unit] = unit->getDirection();
++	}
++}
++
++/**
++ * The 3D view: the way a unit faced when last struck while well, since the view last drew it (see noteStruck).
++ * @param unit The unit.
++ * @param facing Set to that way, if struck.
++ * @param forgetAll A battle begun: every note forgotten.
++ * @return True if struck since; the note is forgotten.
++ */
++bool takeStruckFacing(const BattleUnit *unit, int &facing, bool forgetAll)
++{
++	if (forgetAll)
++	{
++		struckFacings.clear();
++		return false;
++	}
++	const auto noted = struckFacings.find(unit);
++	if (noted == struckFacings.end()) return false;
++	facing = noted->second;
++	struckFacings.erase(noted);
++	return true;
++}
++
 +void noteHealthDamage(SavedBattleGame *save, const BattleUnit *unit, int health, const RuleDamageType *type, bool unattributed)
 +{
 +	healthDamageNoted = health;
@@ -31400,10 +31443,10 @@ index 000000000..7a02aece3
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..86945184d
+index 000000000..8378e2bc1
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,787 @@
+@@ -0,0 +1,795 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -31964,6 +32007,12 @@ index 000000000..86945184d
 +/// reads it): setting "Damage numbers" Overkill. With "Gore" a unit fire kills is charred (`type` the hit's: incendiary); with
 +/// "Kill feed" what killed one no one struck (`unattributed`: no striker, weapon or ammunition) is noted.
 +void noteHealthDamage(SavedBattleGame *save, const BattleUnit *unit, int health, const RuleDamageType *type, bool unattributed);
++/// Called by the game as a unit is struck (BattleUnit::damage, before the hit counts): the way one still well faces, for the 3D
++/// view's body going down (see takeStruckFacing).
++void noteStruck(const BattleUnit *unit);
++/// The 3D view: the way a unit faced when last struck well, since the view last drew it (see noteStruck); false if not struck
++/// since. Taken: forgotten once asked. `forgetAll` (a battle begun): every one forgotten, and false.
++bool takeStruckFacing(const BattleUnit *unit, int &facing, bool forgetAll = false);
 +/// Setting "Blood trails": a unit with fatal wounds leaves blood on the floor, by its wounds: a step's drops (UnitWalkBState,
 +/// each step finished) or, as its side's turn starts, the pool it bleeds where it stays (SavedBattleGame). See FirstPersonApi.cpp.
 +void bleed(SavedBattleGame *save, BattleUnit *unit, bool turn);
@@ -32128,6 +32177,8 @@ index 000000000..86945184d
 +inline float overKillShare(float armorShare) { return armorShare; }
 +inline bool solidGroundBelow(const Mod *, const Tile *) { return false; }
 +inline void noteHealthDamage(SavedBattleGame *, const BattleUnit *, int, const RuleDamageType *, bool) { }
++inline void noteStruck(const BattleUnit *) { }
++inline bool takeStruckFacing(const BattleUnit *, int &, bool = false) { return false; }
 +inline void bleed(SavedBattleGame *, BattleUnit *, bool) { }
 +inline void bleedHit(SavedBattleGame *, BattleUnit *, int, const Position &) { }
 +inline void bleedDeath(SavedBattleGame *, BattleUnit *, const RuleDamageType *) { }
@@ -47193,10 +47244,10 @@ index 000000000..698d3c039
 +#endif
 diff --git a/src/FirstPerson/FirstPersonKillFeed.cpp b/src/FirstPerson/FirstPersonKillFeed.cpp
 new file mode 100644
-index 000000000..96e7598e9
+index 000000000..aab2a94fc
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonKillFeed.cpp
-@@ -0,0 +1,340 @@
+@@ -0,0 +1,392 @@
 +/*
 + * Copyright 2026 OpenXcom3D Developers.
 + *
@@ -47225,8 +47276,10 @@ index 000000000..96e7598e9
 +#include "../Engine/Surface.h"
 +#include "../Engine/SurfaceSet.h"
 +#include "../Interface/Text.h"
++#include "../Mod/Armor.h"
 +#include "../Mod/Mod.h"
 +#include "../Mod/RuleItem.h"
++#include "../Mod/Unit.h"
 +#include "../Savegame/BattleUnit.h"
 +#include <algorithm>
 +#include <climits>
@@ -47417,14 +47470,64 @@ index 000000000..96e7598e9
 +		if (row.cause == CauseNone && terrainBlast) row.cause = CauseExplosion;
 +		if (row.cause == CauseNone && !attacker) row.cause = CauseOther;
 +	}
-+	if (row.cause == CauseNone) row.attacker = strikerKnown ? attacker->getName(language) : std::string(language->getString("STR_UNKNOWN"));
-+	row.victim = victim.getName(language);
++	if (row.cause == CauseNone) row.attacker = strikerKnown ? seenName(attacker, everything) : std::string(language->getString("STR_UNKNOWN"));
++	row.victim = seenName(&victim, everything);
 +	row.weapon = strikerKnown ? weapon : std::string(); // (an unseen striker's weapon untold: the plain cross)
 +	row.stunned = stunned;
 +	row.attackerRgb = nameRgb(row.cause == CauseNone && strikerKnown ? attacker : nullptr);
 +	row.victimRgb = nameRgb(&victim);
 +	if (_rows.size() >= FeedRowsMost) _rows.pop_front();
 +	_rows.push_back(std::move(row));
++}
++
++/**
++ * What the feed calls a unit: what one can tell of it by its look (a player, GitHub issue #318: "generalized as 'muton' or
++ * 'sectoid' unless the unit has visually DISTINCT visual for that unit (red dawn ganger from xcf obviously different from
++ * red dawn lad). Otherwise, i shouldn't know if its a leader, OR soldier I shot"). X-COM's own (its soldiers, its tanks, a
++ * unit that was its), a unit its mod shows by its whole name (showFullNameInAlienInventory) and every unit in the game's debug
++ * mode by their own names (BattleUnit::getName). Any other by its look among every unit rule of the game: its race and its
++ * armour's sprite sheet. Types that look alike and are called alike (a look of a type's own: X-Com Files' Red Dawn ganger and
++ * lad) by that name; types that look alike and are called otherwise (a race's ranks drawn from one sheet: the Sectoid soldier,
++ * leader and commander) by their race, or, the race untold, by the shortest of their names.
++ * @param unit The unit.
++ * @param everything The game's debug mode.
++ * @return Its name for the feed.
++ */
++std::string FirstPersonKillFeed::seenName(const BattleUnit *unit, bool everything)
++{
++	Language *language = _game->getLanguage();
++	const Unit *rules = unit->getUnitRules();
++	if (everything || !rules || unit->getType() == "SOLDIER" || unit->getFaction() == FACTION_PLAYER || unit->getOriginalFaction() == FACTION_PLAYER
++		|| rules->getShowFullNameInAlienInventory(_game->getMod()))
++	{
++		return unit->getName(language);
++	}
++	auto lookOf = [](const Unit *type) { return std::make_pair(type->getRace(), type->getArmor() ? type->getArmor()->getSpriteSheet() : std::string()); };
++	auto ownName = [&](const Unit *type) { // (as BattleUnit::getName calls a unit of the type)
++		return std::string(language->getString(type->getType().find("STR_") != std::string::npos ? type->getType() : type->getRace()));
++	};
++	if (_looks.empty())
++	{
++		for (const auto &type : _game->getMod()->getUnitsByType())
++		{
++			if (type.second) _looks[lookOf(type.second)].push_back(type.second);
++		}
++	}
++	const auto alike = _looks.find(lookOf(rules));
++	const std::string own = ownName(rules);
++	if (alike == _looks.end()) return own;
++	std::string shortest = own;
++	bool calledAlike = true;
++	for (const Unit *type : alike->second)
++	{
++		const std::string name = ownName(type);
++		calledAlike = calledAlike && name == own;
++		if (name.size() < shortest.size()) shortest = name;
++	}
++	if (calledAlike) return own;
++	const std::string race = rules->getRace();
++	const std::string raceName = race.empty() ? std::string() : std::string(language->getString(race));
++	return raceName.empty() || raceName == race ? shortest : raceName;
 +}
 +
 +/**
@@ -47539,10 +47642,10 @@ index 000000000..96e7598e9
 +}
 diff --git a/src/FirstPerson/FirstPersonKillFeed.h b/src/FirstPerson/FirstPersonKillFeed.h
 new file mode 100644
-index 000000000..e772bfc29
+index 000000000..f535be5e8
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonKillFeed.h
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,82 @@
 +#pragma once
 +/*
 + * Copyright 2026 OpenXcom3D Developers.
@@ -47568,12 +47671,14 @@ index 000000000..e772bfc29
 +#include <memory>
 +#include <set>
 +#include <string>
++#include <vector>
 +
 +namespace OpenXcom
 +{
 +
 +class Game;
 +class BattleUnit;
++class Unit;
 +class Surface;
 +
 +/**
@@ -47613,8 +47718,11 @@ index 000000000..e772bfc29
 +	std::deque<Row> _rows;
 +	std::set<int> _reported;      // the units whose deaths are in the feed already (a knockout and its death are two rows)
 +	std::map<int, Cause> _causes; // what killed each unit no one is blamed for (see noteCause)
++	std::map<std::pair<std::string, std::string>, std::vector<const Unit*>> _looks; // every unit rule by its race and its look (see seenName)
 +	/// A unit's name's colour: its side's.
 +	Uint32 nameRgb(const BattleUnit *unit) const;
++	/// What the feed calls a unit: what one can tell of it by its look.
++	std::string seenName(const BattleUnit *unit, bool everything);
 +	/// Draws a row's picture, `width` the screen's room for it.
 +	void renderRow(Row &row, int width, const SDL_Color *palette, Uint32 paletteKey);
 +};
@@ -82850,10 +82958,10 @@ index 000000000..11b71b68c
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..edf190531
+index 000000000..065991c16
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2477 @@
+@@ -0,0 +1,2478 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -83046,6 +83154,7 @@ index 000000000..edf190531
 +	_voxelUnits->forBattle(save);
 +	_collapseStarts.clear();
 +	_facingsWell.clear();
++	{ int none = 0; FirstPerson::takeStruckFacing(nullptr, none, true); } // (and the struck units' notes, see noteStruck)
 +	_leafyModels.clear();
 +	_partKinds.clear();
 +	_liftRecords.clear();
@@ -101420,10 +101529,10 @@ index 000000000..849780e33
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..535a4be4d
+index 000000000..27a13cdd0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7168 @@
+@@ -0,0 +1,7170 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -105202,9 +105311,11 @@ index 000000000..535a4be4d
 +			// The way it faces: the game turns a unit going down to face the screen first (its fall frames face it, see
 +			// UnitDieBState); a body keeps the way it faced, last seen well. (More than halfway down, painted as its
 +			// corpse lies: its front up, seen from above.)
-+			int facing = unit->getDirection();
++			int facing = unit->getDirection(), struck = 0;
++			const bool struckSince = FirstPerson::takeStruckFacing(unit, struck); // (struck while well since it was last drawn: see noteStruck)
 +			if (unit->isOut() || unit->isOutThresholdExceed() || collapsing)
 +			{
++				if (struckSince) _facingsWell[unit] = struck; // (struck down between two frames: as it faced when struck, GitHub issue #320)
 +				auto well = _facingsWell.find(unit);
 +				if (well != _facingsWell.end()) facing = well->second;
 +			}
@@ -141428,7 +141539,7 @@ index 18853465e..5444a6c4a 100644
  
  /**
 diff --git a/src/Mod/Mod.h b/src/Mod/Mod.h
-index 2242d13f8..7fd17b1f2 100644
+index 2242d13f8..b6b249095 100644
 --- a/src/Mod/Mod.h
 +++ b/src/Mod/Mod.h
 @@ -34,6 +34,7 @@
@@ -141447,7 +141558,16 @@ index 2242d13f8..7fd17b1f2 100644
  	bool _healthReplenishAfterMission = true;
  	std::string _manaUnlockResearchName;
  	const RuleResearch* _manaUnlockResearch = nullptr;
-@@ -931,6 +933,8 @@ public:
+@@ -746,6 +748,8 @@ public:
+ 	const std::map<std::string, RuleCommendations *> &getCommendationsList() const;
+ 	/// Gets generated unit rules.
+ 	Unit *getUnit(const std::string &name, bool error = false) const;
++	/// Gets every unit rule, by its type (OpenXcom3D: the kill feed names a unit by its look among them, see FirstPersonKillFeed::seenName).
++	const std::map<std::string, Unit*> &getUnitsByType() const { return _units; }
+ 	/// Gets alien race rules.
+ 	AlienRace *getAlienRace(const std::string &name, bool error = false) const;
+ 	/// Gets the available alien races.
+@@ -931,6 +935,8 @@ public:
  
  	/// Is the mana feature enabled (default false)?
  	bool isManaFeatureEnabled() const { return _manaEnabled; }
@@ -141750,7 +141870,7 @@ index 0a825f760..a753621bb 100644
  	/// Name of class used in script.
  	static constexpr const char *ScriptName = "BattleItem";
 diff --git a/src/Savegame/BattleUnit.cpp b/src/Savegame/BattleUnit.cpp
-index 46fbf1ffd..4f5e86e25 100644
+index 46fbf1ffd..6abef31b3 100644
 --- a/src/Savegame/BattleUnit.cpp
 +++ b/src/Savegame/BattleUnit.cpp
 @@ -53,6 +53,7 @@
@@ -141819,7 +141939,7 @@ index 46fbf1ffd..4f5e86e25 100644
  }
  
  /**
-@@ -1627,6 +1649,11 @@ int BattleUnit::damage(Position relative, int damage, const RuleDamageType *type
+@@ -1627,9 +1649,15 @@ int BattleUnit::damage(Position relative, int damage, const RuleDamageType *type
  	{
  		return 0;
  	}
@@ -141831,7 +141951,11 @@ index 46fbf1ffd..4f5e86e25 100644
  	UnitSide side = SIDE_FRONT;
  	UnitBodyPart bodypart = BODYPART_TORSO;
  
-@@ -1845,6 +1872,7 @@ int BattleUnit::damage(Position relative, int damage, const RuleDamageType *type
++	FirstPerson::noteStruck(this); // OpenXcom3D add-on: the way a unit still well faces as it is struck (its body goes down so, GitHub issue #320)
+ 	_hitByAnything = true;
+ 	if (_health <= 0)
+ 	{
+@@ -1845,6 +1873,7 @@ int BattleUnit::damage(Position relative, int damage, const RuleDamageType *type
  
  		setValueMax(_tu, - std::get<toTime>(args.data), 0, _stats.tu);
  
@@ -141839,7 +141963,7 @@ index 46fbf1ffd..4f5e86e25 100644
  		setValueMax(_health, - std::get<toHealth>(args.data), std::min(overKillMinimum, _health), _stats.health); // `std::min` required because of script that could set `_health = -100`, if we do not have "overkill" `-100` become min value allowed by this line, if "overkill" then this line can go lower than this.
  
  		setValueMax(_mana, - std::get<toMana>(args.data), 0, _stats.mana);
-@@ -1853,8 +1881,10 @@ int BattleUnit::damage(Position relative, int damage, const RuleDamageType *type
+@@ -1853,8 +1882,10 @@ int BattleUnit::damage(Position relative, int damage, const RuleDamageType *type
  
  		if (isWoundable())
  		{

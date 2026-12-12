@@ -3776,9 +3776,11 @@ void FirstPersonView::drawUnits()
 			// The way it faces: the game turns a unit going down to face the screen first (its fall frames face it, see
 			// UnitDieBState); a body keeps the way it faced, last seen well. (More than halfway down, painted as its
 			// corpse lies: its front up, seen from above.)
-			int facing = unit->getDirection();
+			int facing = unit->getDirection(), struck = 0;
+			const bool struckSince = FirstPerson::takeStruckFacing(unit, struck); // (struck while well since it was last drawn: see noteStruck)
 			if (unit->isOut() || unit->isOutThresholdExceed() || collapsing)
 			{
+				if (struckSince) _facingsWell[unit] = struck; // (struck down between two frames: as it faced when struck, GitHub issue #320)
 				auto well = _facingsWell.find(unit);
 				if (well != _facingsWell.end()) facing = well->second;
 			}

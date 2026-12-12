@@ -23,12 +23,14 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace OpenXcom
 {
 
 class Game;
 class BattleUnit;
+class Unit;
 class Surface;
 
 /**
@@ -68,8 +70,11 @@ private:
 	std::deque<Row> _rows;
 	std::set<int> _reported;      // the units whose deaths are in the feed already (a knockout and its death are two rows)
 	std::map<int, Cause> _causes; // what killed each unit no one is blamed for (see noteCause)
+	std::map<std::pair<std::string, std::string>, std::vector<const Unit*>> _looks; // every unit rule by its race and its look (see seenName)
 	/// A unit's name's colour: its side's.
 	Uint32 nameRgb(const BattleUnit *unit) const;
+	/// What the feed calls a unit: what one can tell of it by its look.
+	std::string seenName(const BattleUnit *unit, bool everything);
 	/// Draws a row's picture, `width` the screen's room for it.
 	void renderRow(Row &row, int width, const SDL_Color *palette, Uint32 paletteKey);
 };

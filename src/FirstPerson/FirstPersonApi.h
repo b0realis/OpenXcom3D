@@ -558,6 +558,12 @@ bool solidGroundBelow(const Mod *mod, const Tile *below);
 /// reads it): setting "Damage numbers" Overkill. With "Gore" a unit fire kills is charred (`type` the hit's: incendiary); with
 /// "Kill feed" what killed one no one struck (`unattributed`: no striker, weapon or ammunition) is noted.
 void noteHealthDamage(SavedBattleGame *save, const BattleUnit *unit, int health, const RuleDamageType *type, bool unattributed);
+/// Called by the game as a unit is struck (BattleUnit::damage, before the hit counts): the way one still well faces, for the 3D
+/// view's body going down (see takeStruckFacing).
+void noteStruck(const BattleUnit *unit);
+/// The 3D view: the way a unit faced when last struck well, since the view last drew it (see noteStruck); false if not struck
+/// since. Taken: forgotten once asked. `forgetAll` (a battle begun): every one forgotten, and false.
+bool takeStruckFacing(const BattleUnit *unit, int &facing, bool forgetAll = false);
 /// Setting "Blood trails": a unit with fatal wounds leaves blood on the floor, by its wounds: a step's drops (UnitWalkBState,
 /// each step finished) or, as its side's turn starts, the pool it bleeds where it stays (SavedBattleGame). See FirstPersonApi.cpp.
 void bleed(SavedBattleGame *save, BattleUnit *unit, bool turn);
@@ -722,6 +728,8 @@ inline const RuleDamageType *overkillDamageType(const Mod *, const RuleDamageTyp
 inline float overKillShare(float armorShare) { return armorShare; }
 inline bool solidGroundBelow(const Mod *, const Tile *) { return false; }
 inline void noteHealthDamage(SavedBattleGame *, const BattleUnit *, int, const RuleDamageType *, bool) { }
+inline void noteStruck(const BattleUnit *) { }
+inline bool takeStruckFacing(const BattleUnit *, int &, bool = false) { return false; }
 inline void bleed(SavedBattleGame *, BattleUnit *, bool) { }
 inline void bleedHit(SavedBattleGame *, BattleUnit *, int, const Position &) { }
 inline void bleedDeath(SavedBattleGame *, BattleUnit *, const RuleDamageType *) { }

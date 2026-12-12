@@ -26,8 +26,10 @@
 #include "../Engine/Surface.h"
 #include "../Engine/SurfaceSet.h"
 #include "../Interface/Text.h"
+#include "../Mod/Armor.h"
 #include "../Mod/Mod.h"
 #include "../Mod/RuleItem.h"
+#include "../Mod/Unit.h"
 #include "../Savegame/BattleUnit.h"
 #include <algorithm>
 #include <climits>
@@ -218,14 +220,64 @@ void FirstPersonKillFeed::record(const BattleUnit *attacker, const BattleUnit &v
 		if (row.cause == CauseNone && terrainBlast) row.cause = CauseExplosion;
 		if (row.cause == CauseNone && !attacker) row.cause = CauseOther;
 	}
-	if (row.cause == CauseNone) row.attacker = strikerKnown ? attacker->getName(language) : std::string(language->getString("STR_UNKNOWN"));
-	row.victim = victim.getName(language);
+	if (row.cause == CauseNone) row.attacker = strikerKnown ? seenName(attacker, everything) : std::string(language->getString("STR_UNKNOWN"));
+	row.victim = seenName(&victim, everything);
 	row.weapon = strikerKnown ? weapon : std::string(); // (an unseen striker's weapon untold: the plain cross)
 	row.stunned = stunned;
 	row.attackerRgb = nameRgb(row.cause == CauseNone && strikerKnown ? attacker : nullptr);
 	row.victimRgb = nameRgb(&victim);
 	if (_rows.size() >= FeedRowsMost) _rows.pop_front();
 	_rows.push_back(std::move(row));
+}
+
+/**
+ * What the feed calls a unit: what one can tell of it by its look (a player, GitHub issue #318: "generalized as 'muton' or
+ * 'sectoid' unless the unit has visually DISTINCT visual for that unit (red dawn ganger from xcf obviously different from
+ * red dawn lad). Otherwise, i shouldn't know if its a leader, OR soldier I shot"). X-COM's own (its soldiers, its tanks, a
+ * unit that was its), a unit its mod shows by its whole name (showFullNameInAlienInventory) and every unit in the game's debug
+ * mode by their own names (BattleUnit::getName). Any other by its look among every unit rule of the game: its race and its
+ * armour's sprite sheet. Types that look alike and are called alike (a look of a type's own: X-Com Files' Red Dawn ganger and
+ * lad) by that name; types that look alike and are called otherwise (a race's ranks drawn from one sheet: the Sectoid soldier,
+ * leader and commander) by their race, or, the race untold, by the shortest of their names.
+ * @param unit The unit.
+ * @param everything The game's debug mode.
+ * @return Its name for the feed.
+ */
+std::string FirstPersonKillFeed::seenName(const BattleUnit *unit, bool everything)
+{
+	Language *language = _game->getLanguage();
+	const Unit *rules = unit->getUnitRules();
+	if (everything || !rules || unit->getType() == "SOLDIER" || unit->getFaction() == FACTION_PLAYER || unit->getOriginalFaction() == FACTION_PLAYER
+		|| rules->getShowFullNameInAlienInventory(_game->getMod()))
+	{
+		return unit->getName(language);
+	}
+	auto lookOf = [](const Unit *type) { return std::make_pair(type->getRace(), type->getArmor() ? type->getArmor()->getSpriteSheet() : std::string()); };
+	auto ownName = [&](const Unit *type) { // (as BattleUnit::getName calls a unit of the type)
+		return std::string(language->getString(type->getType().find("STR_") != std::string::npos ? type->getType() : type->getRace()));
+	};
+	if (_looks.empty())
+	{
+		for (const auto &type : _game->getMod()->getUnitsByType())
+		{
+			if (type.second) _looks[lookOf(type.second)].push_back(type.second);
+		}
+	}
+	const auto alike = _looks.find(lookOf(rules));
+	const std::string own = ownName(rules);
+	if (alike == _looks.end()) return own;
+	std::string shortest = own;
+	bool calledAlike = true;
+	for (const Unit *type : alike->second)
+	{
+		const std::string name = ownName(type);
+		calledAlike = calledAlike && name == own;
+		if (name.size() < shortest.size()) shortest = name;
+	}
+	if (calledAlike) return own;
+	const std::string race = rules->getRace();
+	const std::string raceName = race.empty() ? std::string() : std::string(language->getString(race));
+	return raceName.empty() || raceName == race ? shortest : raceName;
 }
 
 /**
