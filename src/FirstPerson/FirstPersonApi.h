@@ -462,13 +462,11 @@ void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost
 /// A hit hurt a unit (TileEngine::hitUnit, after the damage; `damage` its health's and armour's points lost, `relative` where it
 /// struck from its middle, as the game gives it): a chip of it flies from there in 3D for every 10 (FirstPersonMode::armourChipped).
 void armourChipped(BattlescapeState *state, const BattleUnit *unit, int damage, const Position &relative, const RuleDamageType *type);
-/// A move of the player's own (Pathfinding::calculate) walks round a fall where it can: no step off a ledge into the air while
-/// stairs, a ramp, a lift or a ladder lead down; with OpenXcom3D's mod on (the owner: "if i am on the roof and click to go down
-/// my soldier always just jumps of the roof the quickest way. He should go via stairs as in classic ISO").
-bool movesAvoidFalls(const SavedBattleGame *save);
-/// The player holds Ctrl over the map with a move to make: the move takes the shortest way, falls and all (see
-/// Pathfinding::setForceShortest), and the cursor says so ("force shortest", small and red).
-bool forceShortestHeld(const SavedBattleGame *save);
+/// The player holds the key "Safe path" (none until the player binds one) as a move is clicked on the map: the move walks
+/// round a fall where it can, no step off a ledge into the air while stairs, a ramp, a lift or a ladder lead down (see
+/// Pathfinding::setSafePath). Else the game's own way, the shortest, and Ctrl the game's run (a player, GitHub issue #312:
+/// "As long as ctrl / normal walk and run isn't touched"; the owner: "the click should remain previous pathfinding").
+bool safePathHeld(const SavedBattleGame *save);
 /// A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "3DIso aim" Exact,
 /// or Classic and Alt held, at the point under the cursor (a unit's at its middle's height), where the game lets the line fly
 /// (GitHub issues #306, #308).
@@ -643,8 +641,7 @@ inline void reactionFiredAt(BattlescapeState *, const BattleUnit *) { }
 inline void unitStruck(BattlescapeState *, const BattleUnit *, int, int) { }
 inline void unitDamaged(BattlescapeState *, const BattleUnit *, int, int, int, int, int, const RuleDamageType *) { }
 inline void armourChipped(BattlescapeState *, const BattleUnit *, int, const Position &, const RuleDamageType *) { }
-inline bool movesAvoidFalls(const SavedBattleGame *) { return false; }
-inline bool forceShortestHeld(const SavedBattleGame *) { return false; }
+inline bool safePathHeld(const SavedBattleGame *) { return false; }
 inline void isoExactAim(BattlescapeState *, BattleAction &) { }
 inline bool isoAltAims(BattlescapeState *, const BattleAction &) { return false; }
 inline void unitKilledByHit(SavedBattleGame *, BattleUnit *, const Position &, const RuleDamageType *, int, int, const BattleActionAttack &) { }

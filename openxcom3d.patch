@@ -129,10 +129,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..174223ef6
+index 000000000..89b6035f6
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,890 @@
+@@ -0,0 +1,891 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -448,6 +448,8 @@ index 000000000..174223ef6
 +  STR_FPS_KEY_OPEN_DOOR: "Open door"
 +  STR_FPS_KEY_GRAB_ITEM: "Grab item underfoot"
 +  STR_FPS_KEY_GRAB_ITEM_DESC: "One item at your feet and a free hand: takes it into that hand (costs TU). More, or no free hand: the inventory."
++  STR_FPS_KEY_SAFE_PATH: "Safe path (held)"
++  STR_FPS_KEY_SAFE_PATH_DESC: "Held as a move is clicked on the map: the soldier takes stairs, ramps and lifts down where there are some, not a jump or a drop."
 +  STR_FPS_NOTHING_UNDERFOOT: "NOTHING UNDERFOOT"
 +  STR_FPS_ITEM_GRABBED: "{0} TAKEN"
 +  STR_FPS_KEY_SHOW_FACING: "Show facing"
@@ -643,7 +645,6 @@ index 000000000..174223ef6
 +  STR_FPS_MUZZLE_FLASH: "Muzzle flashes"
 +  STR_FPS_MUZZLE_FLASH_DESC: "Flashes from gunfire, hits and blasts. Off if flashes bother you."
 +  STR_FPS_FLASHLIGHT: "Flashlight"
-+  STR_FPS_FORCE_SHORTEST: "force shortest"
 +  STR_FPS_FLASHLIGHT_DESC: "Beam: a spot from your weapon that fades with range. Far light: a light where you aim, as bright at any range."
 +  STR_FPS_FLASHLIGHT_BEAM: "Beam"
 +  STR_FPS_FLASHLIGHT_FAR: "Far light"
@@ -1025,10 +1026,10 @@ index 000000000..174223ef6
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..ce7290d11
+index 000000000..d5b7aec81
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,902 @@
+@@ -0,0 +1,903 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1344,6 +1345,8 @@ index 000000000..ce7290d11
 +  STR_FPS_KEY_OPEN_DOOR: "Open door"
 +  STR_FPS_KEY_GRAB_ITEM: "Grab item underfoot"
 +  STR_FPS_KEY_GRAB_ITEM_DESC: "One item at your feet and a free hand: takes it into that hand (costs TU). More, or no free hand: the inventory."
++  STR_FPS_KEY_SAFE_PATH: "Safe path (held)"
++  STR_FPS_KEY_SAFE_PATH_DESC: "Held as a move is clicked on the map: the soldier takes stairs, ramps and lifts down where there are some, not a jump or a drop."
 +  STR_FPS_NOTHING_UNDERFOOT: "NOTHING UNDERFOOT"
 +  STR_FPS_ITEM_GRABBED: "{0} TAKEN"
 +  STR_FPS_KEY_SHOW_FACING: "Show facing"
@@ -1539,7 +1542,6 @@ index 000000000..ce7290d11
 +  STR_FPS_MUZZLE_FLASH: "Muzzle flashes"
 +  STR_FPS_MUZZLE_FLASH_DESC: "Flashes from gunfire, hits and blasts. Off if flashes bother you."
 +  STR_FPS_FLASHLIGHT: "Flashlight"
-+  STR_FPS_FORCE_SHORTEST: "force shortest"
 +  STR_FPS_FLASHLIGHT_DESC: "Beam: a spot from your weapon that fades with range. Far light: a light where you aim, as bright at any range."
 +  STR_FPS_FLASHLIGHT_BEAM: "Beam"
 +  STR_FPS_FLASHLIGHT_FAR: "Far light"
@@ -20062,7 +20064,7 @@ index 0c2f2a1e3..d48165cfc 100644
  			else
  			{
 diff --git a/src/Battlescape/BattlescapeGame.cpp b/src/Battlescape/BattlescapeGame.cpp
-index b7e1111f3..5fff9d0d3 100644
+index b7e1111f3..a836f8fa4 100644
 --- a/src/Battlescape/BattlescapeGame.cpp
 +++ b/src/Battlescape/BattlescapeGame.cpp
 @@ -59,6 +59,7 @@
@@ -20194,17 +20196,17 @@ index b7e1111f3..5fff9d0d3 100644
  			bool isCtrlPressed = Options::strafe && _save->isCtrlPressed(true);
  			bool isAltPressed = Options::strafe && _save->isAltPressed(true);
  			bool isShiftPressed = _save->isShiftPressed(true);
-+			// OpenXcom3D: Ctrl held, the shortest way, falls and all; else the move walks round a fall (see
-+			// Pathfinding::setForceShortest). For this click's searches only.
-+			const bool forceShortest = _save->isCtrlPressed(true) && FirstPerson::movesAvoidFalls(_save);
-+			struct ForceShortest { Pathfinding *pathfinding; ~ForceShortest() { pathfinding->setForceShortest(false); } } forced{ _save->getPathfinding() };
-+			_save->getPathfinding()->setForceShortest(forceShortest);
++			// OpenXcom3D: "Safe path" held, the move walks round a fall where it can (see Pathfinding::setSafePath). For this
++			// click's searches only.
++			const bool safePath = FirstPerson::safePathHeld(_save);
++			struct SafePath { Pathfinding *pathfinding; ~SafePath() { pathfinding->setSafePath(false); } } safe{ _save->getPathfinding() };
++			_save->getPathfinding()->setSafePath(safePath);
  			if (bPreviewed && (
  				_currentAction.target != pos ||
  				_save->getPathfinding()->isModifierCtrlUsed() != isCtrlPressed ||
 -				_save->getPathfinding()->isModifierAltUsed() != isAltPressed))
 +				_save->getPathfinding()->isModifierAltUsed() != isAltPressed ||
-+				_save->getPathfinding()->isForceShortestUsed() != forceShortest))
++				_save->getPathfinding()->isSafePathUsed() != safePath))
  			{
  				_save->getPathfinding()->removePreview();
  			}
@@ -21261,7 +21263,7 @@ index c112ccbe8..0b212a6bc 100644
  	void optValue(int &oldValue, int newValue) const;
  public:
 diff --git a/src/Battlescape/Map.cpp b/src/Battlescape/Map.cpp
-index 3665cd199..9befe8aeb 100644
+index 3665cd199..c89873d98 100644
 --- a/src/Battlescape/Map.cpp
 +++ b/src/Battlescape/Map.cpp
 @@ -17,6 +17,7 @@
@@ -21280,19 +21282,18 @@ index 3665cd199..9befe8aeb 100644
  
  
  /*
-@@ -250,8 +252,11 @@ Map::~Map()
+@@ -250,8 +252,10 @@ Map::~Map()
  	delete _obstacleTimer;
  	delete _arrow;
  	delete _message;
 +	delete _hiddenVeil; // (OpenXcom3D)
  	delete _camera;
  	delete _txtAccuracy;
-+	delete _txtForceShortest;
 +	for (Projectile *stray : _strays) delete stray;
  }
  
  /**
-@@ -312,19 +317,7 @@ void Map::draw()
+@@ -312,19 +316,7 @@ void Map::draw()
  		return;
  	}
  
@@ -21312,7 +21313,7 @@ index 3665cd199..9befe8aeb 100644
  
  	Tile *t;
  
-@@ -356,14 +349,185 @@ void Map::draw()
+@@ -356,16 +348,187 @@ void Map::draw()
  		}
  	}
  
@@ -21446,7 +21447,7 @@ index 3665cd199..9befe8aeb 100644
 +	if (seenInAliensTurn())
 +	{
 +		return false;
- 	}
++	}
 +	const Uint32 now = SDL_GetTicks();
 +	const Position cameraNow = _camera->getMapOffset() + Position(0, 0, _camera->getViewLevel());
 +	const bool heldUp = (Sint32)(_seenUntil - now) > 0 && _seenActor && _save->getSelectedUnit() == _seenActor && cameraNow == _seenCamera;
@@ -21486,9 +21487,9 @@ index 3665cd199..9befe8aeb 100644
 +		{
 +			if (Bayer[y & 3][x & 3] >= taken) row[x] = 0;
 +		}
-+	}
-+}
-+
+ 	}
+ }
+ 
 +/**
 + * (OpenXcom3D) The map, and over it the hidden movement screen's veil while the two dissolve into each other (see draw).
 + */
@@ -21496,10 +21497,12 @@ index 3665cd199..9befe8aeb 100644
 +{
 +	InteractiveSurface::blit(surface);
 +	if (_hiddenVeilShown && _hiddenShare < 1.0 && _hiddenVeil && _visible && !_hidden) _hiddenVeil->blit(surface);
- }
- 
++}
++
  void Map::refreshAIProgress(int progress)
-@@ -393,6 +557,7 @@ void Map::setPalette(const SDL_Color *colors, int firstcolor, int ncolors)
+ {
+ 	if (_save->getSide() == FACTION_NEUTRAL)
+@@ -393,6 +556,7 @@ void Map::setPalette(const SDL_Color *colors, int firstcolor, int ncolors)
  		mds->getSurfaceset()->setPalette(colors, firstcolor, ncolors);
  	}
  	_message->setPalette(colors, firstcolor, ncolors);
@@ -21507,7 +21510,7 @@ index 3665cd199..9befe8aeb 100644
  	refreshHiddenMovementBackground();
  	_message->initText(_game->getMod()->getFont("FONT_BIG"), _game->getMod()->getFont("FONT_SMALL"), _game->getLanguage());
  	_message->setText(_game->getLanguage()->getString("STR_HIDDEN_MOVEMENT"), _game->getLanguage()->getString("STR_THINKING"));
-@@ -488,6 +653,7 @@ int getShadePulseForFrame(int shade, int frame)
+@@ -488,6 +652,7 @@ int getShadePulseForFrame(int shade, int frame)
   */
  void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Position currTileScreenPosition, bool topLayer, BattleUnit* movingUnit)
  {
@@ -21515,7 +21518,7 @@ index 3665cd199..9befe8aeb 100644
  	const int tileFoorWidth = 32;
  	const int tileFoorHeight = 16;
  	const int tileHeight = 40;
-@@ -497,10 +663,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -497,10 +662,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  		return;
  	}
  	BattleUnit* bu = unitTile->getOverlappingUnit(_save, TUO_ALWAYS);
@@ -21543,7 +21546,7 @@ index 3665cd199..9befe8aeb 100644
  	{
  		if (bu != unitTile->getUnit())
  		{
-@@ -726,6 +908,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -726,6 +907,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  	{
  		shade = std::min(+NIGHT_VISION_SHADE, shade);
  	}
@@ -21551,7 +21554,7 @@ index 3665cd199..9befe8aeb 100644
  	unitSprite.draw(bu, part, tileScreenPosition.x + offsets.ScreenOffset.x, tileScreenPosition.y + offsets.ScreenOffset.y, shade, mask, _isAltPressed && !_isCtrlPressed);
  }
  
-@@ -758,8 +941,44 @@ void Map::drawTerrain(Surface *surface)
+@@ -758,8 +940,44 @@ void Map::drawTerrain(Surface *surface)
  
  	NumberText *_numWaypid = 0;
  
@@ -21597,7 +21600,7 @@ index 3665cd199..9befe8aeb 100644
  	{
  		int part = _projectile->getItem() ? 0 : BULLET_SPRITES-1;
  		for (int i = 0; i <= part; ++i)
-@@ -790,10 +1009,16 @@ void Map::drawTerrain(Surface *surface)
+@@ -790,10 +1008,16 @@ void Map::drawTerrain(Surface *surface)
  
  		if (_projectileInFOV && _followProjectile)
  		{
@@ -21616,7 +21619,7 @@ index 3665cd199..9befe8aeb 100644
  				if (_projectileInFOV)
  				{
  					_camera->setMapOffset(newCam);
-@@ -805,24 +1030,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -805,24 +1029,24 @@ void Map::drawTerrain(Surface *surface)
  				if (_launch)
  				{
  					_launch = false;
@@ -21647,7 +21650,7 @@ index 3665cd199..9befe8aeb 100644
  				}
  			}
  			else
-@@ -831,24 +1056,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -831,24 +1055,24 @@ void Map::drawTerrain(Surface *surface)
  				do
  				{
  					enough = true;
@@ -21680,7 +21683,7 @@ index 3665cd199..9befe8aeb 100644
  						enough = false;
  					}
  					_camera->convertVoxelToScreen(_projectile->getPosition(), &bulletPositionScreen);
-@@ -897,6 +1122,35 @@ void Map::drawTerrain(Surface *surface)
+@@ -897,6 +1121,35 @@ void Map::drawTerrain(Surface *surface)
  
  	surface->lock();
  	const Position cameraPos = _camera->getMapOffset();
@@ -21716,7 +21719,7 @@ index 3665cd199..9befe8aeb 100644
  	for (int itZ = beginZ; itZ <= endZ; itZ++)
  	{
  		bool topLayer = itZ == endZ;
-@@ -913,6 +1167,26 @@ void Map::drawTerrain(Surface *surface)
+@@ -913,6 +1166,26 @@ void Map::drawTerrain(Surface *surface)
  				if (screenPosition.x > -_spriteWidth && screenPosition.x < surface->getWidth() + _spriteWidth &&
  					screenPosition.y > -_spriteHeight && screenPosition.y < surface->getHeight() + _spriteHeight )
  				{
@@ -21743,7 +21746,7 @@ index 3665cd199..9befe8aeb 100644
  					bool isUnitMovingNearby = movingUnit && positionInRangeXY(movingUnitPosition, mapPosition, 2);
  
  					if (tile->isDiscovered(O_FLOOR))
-@@ -936,7 +1210,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -936,7 +1209,7 @@ void Map::drawTerrain(Surface *surface)
  					tileColor = tile->getMarkerColor();
  
  					// Draw floor
@@ -21752,7 +21755,7 @@ index 3665cd199..9befe8aeb 100644
  					if (tmpSurface)
  					{
  						if (tile->getObstacle(O_FLOOR))
-@@ -948,7 +1222,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -948,7 +1221,7 @@ void Map::drawTerrain(Surface *surface)
  					auto* unit = tile->getUnit();
  
  					// Draw cursor back
@@ -21761,7 +21764,7 @@ index 3665cd199..9befe8aeb 100644
  					{
  						if (_camera->getViewLevel() == itZ)
  						{
-@@ -977,6 +1251,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -977,6 +1250,8 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21770,7 +21773,7 @@ index 3665cd199..9befe8aeb 100644
  					if (isUnitMovingNearby)
  					{
  						// special handling for a moving unit in background of tile.
-@@ -996,7 +1272,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -996,7 +1271,7 @@ void Map::drawTerrain(Surface *surface)
  					// Draw walls
  					{
  						// Draw west wall
@@ -21779,7 +21782,7 @@ index 3665cd199..9befe8aeb 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_WESTWALL, tile);
-@@ -1006,7 +1282,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1006,7 +1281,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_WESTWALL), wallShade, false, _nvColor);
  						}
  						// Draw north wall
@@ -21788,7 +21791,7 @@ index 3665cd199..9befe8aeb 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_NORTHWALL, tile);
-@@ -1016,7 +1292,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1016,7 +1291,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_NORTHWALL), wallShade, bool(tile->getSprite(O_WESTWALL)), _nvColor);
  						}
  						// Draw object
@@ -21797,7 +21800,7 @@ index 3665cd199..9befe8aeb 100644
  						if (tmpSurface)
  						{
  							if (tile->isBackTileObject(O_OBJECT))
-@@ -1028,7 +1304,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1028,7 +1303,8 @@ void Map::drawTerrain(Surface *surface)
  							}
  						}
  						// draw an item on top of the floor (if any)
@@ -21807,7 +21810,7 @@ index 3665cd199..9befe8aeb 100644
  						if (item)
  						{
  							itemSprite.draw(item,
-@@ -1074,8 +1351,56 @@ void Map::drawTerrain(Surface *surface)
+@@ -1074,8 +1350,56 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21865,7 +21868,7 @@ index 3665cd199..9befe8aeb 100644
  					{
  						tmpSurface = nullptr;
  						BattleItem* item = _projectile->getItem();
-@@ -1122,52 +1447,20 @@ void Map::drawTerrain(Surface *surface)
+@@ -1122,52 +1446,20 @@ void Map::drawTerrain(Surface *surface)
  							// draw bullet on the correct tile
  							if (itX >= bulletLowX && itX <= bulletHighX && itY >= bulletLowY && itY <= bulletHighY)
  							{
@@ -21929,7 +21932,7 @@ index 3665cd199..9befe8aeb 100644
  
  					//draw particle clouds
  					int pixelMaskArray[] = { 0, 2, 1, 3 };
-@@ -1177,6 +1470,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1177,6 +1469,7 @@ void Map::drawTerrain(Surface *surface)
  					const Uint8* const transparetPtr = _transparencies->data();
  
  					//draw particle clouds behind solder
@@ -21937,7 +21940,7 @@ index 3665cd199..9befe8aeb 100644
  					for (const Particle& p : getVaporParticle(tile, 0))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1198,6 +1492,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1198,6 +1491,7 @@ void Map::drawTerrain(Surface *surface)
  						);
  					}
  
@@ -21945,7 +21948,7 @@ index 3665cd199..9befe8aeb 100644
  					unit = tile->getUnit();
  					// Draw soldier from this tile, below or above
  					drawUnit(unitSprite, tile, tile, screenPosition, topLayer, isUnitMovingNearby ? movingUnit : nullptr);
-@@ -1221,7 +1516,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1221,7 +1515,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw smoke/fire
@@ -21954,7 +21957,7 @@ index 3665cd199..9befe8aeb 100644
  					{
  						frameNumber = 0;
  						int shade = 0;
-@@ -1263,6 +1558,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1263,6 +1557,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					//draw particle clouds on front of solder
@@ -21962,7 +21965,7 @@ index 3665cd199..9befe8aeb 100644
  					for (const Particle& p : getVaporParticle(tile, topLayer ? 3 : 1))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1285,7 +1581,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1285,7 +1580,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw Path Preview
@@ -21971,7 +21974,7 @@ index 3665cd199..9befe8aeb 100644
  					{
  						if (itZ > 0 && tile->hasNoFloor(_save))
  						{
-@@ -1302,9 +1598,10 @@ void Map::drawTerrain(Surface *surface)
+@@ -1302,9 +1597,10 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -21983,7 +21986,7 @@ index 3665cd199..9befe8aeb 100644
  						if (tmpSurface)
  						{
  							if (!tile->isBackTileObject(O_OBJECT))
-@@ -1317,6 +1614,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1317,6 +1613,7 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  					// Draw cursor front
@@ -21991,35 +21994,16 @@ index 3665cd199..9befe8aeb 100644
  					if (_cursorType != CT_NONE && _selectorX > itX - _cursorSize && _selectorY > itY - _cursorSize && _selectorX < itX+1 && _selectorY < itY+1 && !_save->getBattleState()->getMouseOverIcons())
  					{
  						if (_camera->getViewLevel() == itZ)
-@@ -1336,7 +1634,26 @@ void Map::drawTerrain(Surface *surface)
+@@ -1336,7 +1633,7 @@ void Map::drawTerrain(Surface *surface)
  									frameNumber = 6; // red static crosshairs
  							}
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
 -							Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y, 0);
 +							if (!(_maskPass == 3 && _overlayNoMarks)) Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y, 0);
-+
-+							// OpenXcom3D: Ctrl held with a move to make, the move takes the shortest way, falls and all: the cursor says
-+							// so, small and red (the owner: "draw at the crosshair in small red letters 'force shortest'")
-+							if (_cursorType == CT_NORMAL && FirstPerson::forceShortestHeld(_save))
-+							{
-+								if (!_txtForceShortest)
-+								{
-+									_txtForceShortest = new Text(96, 9, 0, 0);
-+									_txtForceShortest->setSmall();
-+									_txtForceShortest->setPalette(_game->getScreen()->getPalette());
-+									_txtForceShortest->setHighContrast(true);
-+									_txtForceShortest->setAlign(ALIGN_CENTER);
-+									_txtForceShortest->initText(_game->getMod()->getFont("FONT_BIG"), _game->getMod()->getFont("FONT_SMALL"), _game->getLanguage());
-+									_txtForceShortest->setColor(Palette::blockOffset(Pathfinding::red - 1) - 1);
-+									_txtForceShortest->setText(_game->getLanguage()->getString("STR_FPS_FORCE_SHORTEST"));
-+								}
-+								_txtForceShortest->draw();
-+								_txtForceShortest->blitNShade(surface, screenPosition.x + 16 - 48, screenPosition.y + 2, 0);
-+							}
  
  							// UFO extender accuracy: display adjusted accuracy value on crosshair in real-time.
  							if (_cursorType >= CT_AIM && _showInfoOnCursor && (_cursorType != CT_THROW || !Options::oxceDisableInfoOnThrowCursor))
-@@ -1535,7 +1852,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1535,7 +1832,7 @@ void Map::drawTerrain(Surface *surface)
  						{
  							frameNumber = 5; // blue box
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -22028,7 +22012,7 @@ index 3665cd199..9befe8aeb 100644
  						}
  						if (!_isAltPressed && _cursorType > CT_AIM && _camera->getViewLevel() == itZ)
  						{
-@@ -1558,7 +1875,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1558,7 +1855,7 @@ void Map::drawTerrain(Surface *surface)
  							{
  								int frame[6] = { 0, 0, 0, 11, 13, 15 };
  								tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frame[_cursorType] + (_animFrame / 4) % 2);
@@ -22037,7 +22021,7 @@ index 3665cd199..9befe8aeb 100644
  							}
  						}
  					}
-@@ -1570,7 +1887,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1570,7 +1867,7 @@ void Map::drawTerrain(Surface *surface)
  
  					for (const auto& waypoint : _waypoints)
  					{
@@ -22046,7 +22030,7 @@ index 3665cd199..9befe8aeb 100644
  						{
  							if (waypXOff == 2 && waypYOff == 2)
  							{
-@@ -1598,7 +1915,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1598,7 +1895,8 @@ void Map::drawTerrain(Surface *surface)
  			}
  		}
  	}
@@ -22056,7 +22040,7 @@ index 3665cd199..9befe8aeb 100644
  	{
  		if (_numWaypid)
  		{
-@@ -1695,6 +2013,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1695,6 +1993,7 @@ void Map::drawTerrain(Surface *surface)
  	}
  
  	auto* selectedUnit = _save->getSelectedUnit();
@@ -22064,7 +22048,7 @@ index 3665cd199..9befe8aeb 100644
  	if (selectedUnit && (_save->getSide() == FACTION_PLAYER || _save->getDebugMode()) && selectedUnit->getPosition().z <= _camera->getViewLevel())
  	{
  		_camera->convertMapToScreen(selectedUnit->getPosition(), &screenPosition);
-@@ -1709,9 +2028,12 @@ void Map::drawTerrain(Surface *surface)
+@@ -1709,9 +2008,12 @@ void Map::drawTerrain(Surface *surface)
  		{
  			offset.y -= 2;
  		}
@@ -22079,7 +22063,7 @@ index 3665cd199..9befe8aeb 100644
  		}
  	}
  
-@@ -1807,7 +2129,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1807,7 +2109,7 @@ void Map::drawTerrain(Surface *surface)
  			}
  			_flashScreen = false;
  		}
@@ -22088,7 +22072,7 @@ index 3665cd199..9befe8aeb 100644
  		{
  			for (const auto* explosion : _explosions)
  			{
-@@ -1834,6 +2156,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1834,6 +2136,8 @@ void Map::drawTerrain(Surface *surface)
  		}
  	}
  
@@ -22097,7 +22081,7 @@ index 3665cd199..9befe8aeb 100644
  	surface->unlock();
  }
  
-@@ -2022,6 +2346,7 @@ void Map::mouseOver(Action *action, State *state)
+@@ -2022,6 +2326,7 @@ void Map::mouseOver(Action *action, State *state)
  void Map::setSelectorPosition(int mx, int my)
  {
  	int oldX = _selectorX, oldY = _selectorY;
@@ -22105,7 +22089,7 @@ index 3665cd199..9befe8aeb 100644
  
  	_camera->convertScreenToMap(mx, my + _spriteHeight/4, &_selectorX, &_selectorY);
  
-@@ -2330,12 +2655,88 @@ CursorType Map::getCursorType() const
+@@ -2330,12 +2635,88 @@ CursorType Map::getCursorType() const
  void Map::setProjectile(Projectile *projectile)
  {
  	_projectile = projectile;
@@ -22194,7 +22178,7 @@ index 3665cd199..9befe8aeb 100644
  /**
   * Gets the current projectile sprite on the map.
   * @return Projectile or 0 if there is no projectile sprite on the map.
-@@ -2432,7 +2833,7 @@ void Map::scrollKey()
+@@ -2432,7 +2813,7 @@ void Map::scrollKey()
   */
  void Map::fadeShade()
  {
@@ -22203,7 +22187,7 @@ index 3665cd199..9befe8aeb 100644
  	if ((_nightVisionOn && !hold) || (!_nightVisionOn && hold))
  	{
  		_nvColor = Options::oxceNightVisionColor;
-@@ -2463,6 +2864,19 @@ void Map::fadeShade()
+@@ -2463,6 +2844,19 @@ void Map::fadeShade()
  	}
  }
  
@@ -22223,7 +22207,7 @@ index 3665cd199..9befe8aeb 100644
  /**
   * Gets a list of waypoints on the map.
   * @return A list of waypoints.
-@@ -2555,6 +2969,10 @@ int Map::getIconWidth() const
+@@ -2555,6 +2949,10 @@ int Map::getIconWidth() const
   */
  int Map::getSoundAngle(const Position& pos) const
  {
@@ -22234,7 +22218,7 @@ index 3665cd199..9befe8aeb 100644
  	int midPoint = getWidth() / 2;
  	Position relativePosition;
  
-@@ -2599,6 +3017,18 @@ bool Map::getBlastFlash() const
+@@ -2599,6 +2997,18 @@ bool Map::getBlastFlash() const
  	return _flashScreen;
  }
  
@@ -22254,7 +22238,7 @@ index 3665cd199..9befe8aeb 100644
   * Resets obstacle markers.
   */
 diff --git a/src/Battlescape/Map.h b/src/Battlescape/Map.h
-index 0fdf2ca16..248c39f3f 100644
+index 0fdf2ca16..af10823c7 100644
 --- a/src/Battlescape/Map.h
 +++ b/src/Battlescape/Map.h
 @@ -24,6 +24,7 @@
@@ -22342,15 +22326,7 @@ index 0fdf2ca16..248c39f3f 100644
  	bool _followProjectile;
  	bool _projectileInFOV;
  	std::list<Explosion *> _explosions;
-@@ -102,6 +141,7 @@ private:
- 	int _bgColor;
- 	bool _previewSettingArrows, _previewSettingTu, _previewSettingEnergy;
- 	Text *_txtAccuracy;
-+	Text *_txtForceShortest = nullptr; // OpenXcom3D: "force shortest" on the move cursor, Ctrl held (see FirstPerson::forceShortestHeld)
- 	SurfaceSet *_projectileSet;
- 
- 	void drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Position tileScreenPosition, bool topLayer, BattleUnit* movingUnit = nullptr);
-@@ -142,6 +182,8 @@ public:
+@@ -142,6 +181,8 @@ public:
  	void animate(bool redraw);
  	/// Sets the battlescape selector position relative to mouse position.
  	void setSelectorPosition(int mx, int my);
@@ -22359,7 +22335,7 @@ index 0fdf2ca16..248c39f3f 100644
  	/// Gets the currently selected position.
  	void getSelectorPosition(Position *pos) const;
  	/// Calculates the offset of a soldier, when it is walking in the middle of 2 tiles.
-@@ -155,10 +197,33 @@ public:
+@@ -155,10 +196,33 @@ public:
  	void setProjectile(Projectile *projectile);
  	/// Gets projectile.
  	Projectile *getProjectile() const;
@@ -22393,7 +22369,7 @@ index 0fdf2ca16..248c39f3f 100644
  	/// Gets alt pressed flag.
  	bool isAltPressed() const { return _isAltPressed; }
  	/// Gets ctrl pressed flag.
-@@ -198,6 +263,11 @@ public:
+@@ -198,6 +262,11 @@ public:
  	int getIconWidth() const;
  	/// Convert a map position to a sound angle.
  	int getSoundAngle(const Position& pos) const;
@@ -22405,7 +22381,7 @@ index 0fdf2ca16..248c39f3f 100644
  	/// Reset the camera smoothing bool.
  	void resetCameraSmoothing();
  	/// Set whether the screen should "flash" or not.
-@@ -206,11 +276,56 @@ public:
+@@ -206,11 +275,56 @@ public:
  	bool getBlastFlash() const;
  	/// Modify shade for fading
  	int reShade(Tile *tile) const;
@@ -22488,7 +22464,7 @@ index 490a43774..6d3ed3d24 100644
  
  	// make an explosion action
 diff --git a/src/Battlescape/Pathfinding.cpp b/src/Battlescape/Pathfinding.cpp
-index d8c617e83..f3f302ba8 100644
+index d8c617e83..c4027c7b7 100644
 --- a/src/Battlescape/Pathfinding.cpp
 +++ b/src/Battlescape/Pathfinding.cpp
 @@ -28,6 +28,7 @@
@@ -22515,13 +22491,13 @@ index d8c617e83..f3f302ba8 100644
 -	}
 -	// Now try through A*.
 -	if (!aStarPath(startPosition, endPosition, bam, missileTarget, sneak, maxTUCost))
-+	// OpenXcom3D: a move of the player's own walks round a fall where it can: first the way with no step off a ledge into the
-+	// air (by stairs, a ramp, a lift, a ladder), then, if there is none, the way with one; the shortest, falls and all, when
-+	// asked for (Ctrl held: see setForceShortest). The game plans a step off a roof's edge and the fall after it for nothing,
-+	// so a soldier on a roof sent to the ground below jumped off the nearest edge (the owner: "He should go via stairs as in
-+	// classic ISO"). A flight, a missile's way and the aliens' moves as ever.
++	// OpenXcom3D: a move of the player's own made the safe way ("Safe path" held as it was clicked, see setSafePath) walks round
++	// a fall where it can: first the way with no step off a ledge into the air (by stairs, a ramp, a lift, a ladder), then, if
++	// there is none, the way with one. The game plans a step off a roof's edge and the fall after it for nothing, so a soldier
++	// on a roof sent to the ground below jumps off the nearest edge: the game's own way, kept for a plain click (a player,
++	// GitHub issue #312: "general oxce cohesion is very important"). A flight, a missile's way and the aliens' moves as ever.
 +	struct NoFalls { bool &on; ~NoFalls() { on = false; } } noFalls{ _noFalls };
-+	_noFalls = !_forceShortest && bam != BAM_MISSILE && movementType != MT_FLY && unit->getFaction() == FACTION_PLAYER && FirstPerson::movesAvoidFalls(_save);
++	_noFalls = _safePath && bam != BAM_MISSILE && movementType != MT_FLY && unit->getFaction() == FACTION_PLAYER;
 +	for (;;)
  	{
 +		// look for a possible fast and accurate bresenham path and skip A*
@@ -22660,12 +22636,12 @@ index d8c617e83..f3f302ba8 100644
  	{
  		_ctrlUsed = Options::strafe && _save->isCtrlPressed(true);
  		_altUsed = Options::strafe && _save->isAltPressed(true);
-+		_forceUsed = _forceShortest; // (OpenXcom3D)
++		_safeUsed = _safePath; // (OpenXcom3D)
  	}
  
  	refreshPath();
 diff --git a/src/Battlescape/Pathfinding.h b/src/Battlescape/Pathfinding.h
-index 861c7702a..b57785beb 100644
+index 861c7702a..71ef9550f 100644
 --- a/src/Battlescape/Pathfinding.h
 +++ b/src/Battlescape/Pathfinding.h
 @@ -52,6 +52,17 @@ private:
@@ -22675,8 +22651,8 @@ index 861c7702a..b57785beb 100644
 +	const BattleUnit *_flightCostUnit = nullptr; // the first-person view's flight cost (OpenXcom3D)
 +	int _flightCost = -1;
 +	const BattleUnit *_vaultUnit = nullptr;      // the first-person view's jump over low obstacles (OpenXcom3D)
-+	bool _forceShortest = false;                 // OpenXcom3D: the move asked for the shortest way, falls and all (Ctrl held, see calculate)
-+	bool _forceUsed = false;                     // ... as the path previewed was planned (see previewPath)
++	bool _safePath = false;                      // OpenXcom3D: the move asked for the safe way, round falls ("Safe path" held, see calculate)
++	bool _safeUsed = false;                     // ... as the path previewed was planned (see previewPath)
 +	bool _noFalls = false;                       // OpenXcom3D: this search plans no step off a ledge into the air (see calculate)
 +	std::vector<std::pair<const Tile*, int>> _vaultParts;
 +	/// Is this tile part a low obstacle the unit is jumping over?
@@ -22690,11 +22666,11 @@ index 861c7702a..b57785beb 100644
  	bool isPathPreviewed() const;
  	/// Gets the modifier setting.
  	bool isModifierCtrlUsed() const { return _ctrlUsed; }
-+	/// OpenXcom3D: a move of the player's own takes the shortest way, falls and all, while set (Ctrl held on the move's click; see
-+	/// calculate): else it walks round a fall where it can.
-+	void setForceShortest(bool force) { _forceShortest = force; }
-+	/// OpenXcom3D: whether the path previewed was planned as the shortest way (see setForceShortest).
-+	bool isForceShortestUsed() const { return _forceUsed; }
++	/// OpenXcom3D: a move of the player's own walks round a fall where it can while set ("Safe path" held on the move's click; see
++	/// calculate): else the game's own way, the shortest, falls and all.
++	void setSafePath(bool safe) { _safePath = safe; }
++	/// OpenXcom3D: whether the path previewed was planned the safe way (see setSafePath).
++	bool isSafePathUsed() const { return _safeUsed; }
  	/// Gets the modifier setting.
  	bool isModifierAltUsed() const { return _altUsed; }
 +	/// Lets one unit fly up and down for this many TU per level (-1: by the rules); the first-person view's setting.
@@ -26004,7 +25980,7 @@ index 480f22791..529bee64e 100644
  	{
  		// create mod folder if it doesn't already exist
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
-index a08796ced..73b203232 100644
+index a08796ced..0b6cbff22 100644
 --- a/src/Engine/Options.inc.h
 +++ b/src/Engine/Options.inc.h
 @@ -118,6 +118,7 @@ OPT int oxceCrashedOrLanded;
@@ -26025,7 +26001,7 @@ index a08796ced..73b203232 100644
 +OPT int fpsIsoFlashlight, fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight, fpsIsoAim;
 +OPT std::string fpsCustomPreset, fpsCustomGraphics;
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
-+OPT SDLKey keyFpsNextFireMode, keyFpsModeSnap, keyFpsModeAimed, keyFpsModeAuto, keyFpsSwitchHand, keyFpsUp, keyFpsDown, keyFpsOpenDoor, keyFpsFlare, keyFpsFlight, keyFpsTurret, keyFpsJump, keyFpsEmergencyClimb, keyFpsNightVision, keyFpsAkimbo, keyFpsTurnLeft, keyFpsTurnRight, keyFpsHideHud, keyFpsLeanHold, keyFpsLeanLeftOwn, keyFpsLeanRightOwn, keyFpsZoom, keyFpsRange, keyFpsFlashlight, keyFpsNextMode, keyFpsSprint, keyFpsEnPassant, keyFpsShowFacing, keyFpsAkimboStyle, keyFpsGrabItem, keyFpsIsoToggle, keyFpsIsoArt, keyFpsIsoEffects, keyFpsIsoZoomIn, keyFpsIsoZoomOut, keyFpsIsoTurnLeft, keyFpsIsoTurnRight, keyFpsIsoTiltFlatter, keyFpsIsoTiltSteeper, keyFpsIsoReset, keyFpsIsoFree;
++OPT SDLKey keyFpsNextFireMode, keyFpsModeSnap, keyFpsModeAimed, keyFpsModeAuto, keyFpsSwitchHand, keyFpsUp, keyFpsDown, keyFpsOpenDoor, keyFpsFlare, keyFpsFlight, keyFpsTurret, keyFpsJump, keyFpsEmergencyClimb, keyFpsNightVision, keyFpsAkimbo, keyFpsTurnLeft, keyFpsTurnRight, keyFpsHideHud, keyFpsLeanHold, keyFpsLeanLeftOwn, keyFpsLeanRightOwn, keyFpsZoom, keyFpsRange, keyFpsFlashlight, keyFpsNextMode, keyFpsSprint, keyFpsEnPassant, keyFpsShowFacing, keyFpsAkimboStyle, keyFpsGrabItem, keyFpsIsoToggle, keyFpsIsoArt, keyFpsIsoEffects, keyFpsIsoZoomIn, keyFpsIsoZoomOut, keyFpsIsoTurnLeft, keyFpsIsoTurnRight, keyFpsIsoTiltFlatter, keyFpsIsoTiltSteeper, keyFpsIsoReset, keyFpsIsoFree, keyFpsSafePath;
 diff --git a/src/Engine/Screen.cpp b/src/Engine/Screen.cpp
 index ae9083dcb..0f0a15466 100644
 --- a/src/Engine/Screen.cpp
@@ -27411,10 +27387,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..39298e462
+index 000000000..b98dad771
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3131 @@
+@@ -0,0 +1,3124 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -29539,6 +29515,9 @@ index 000000000..39298e462
 +	// Grabbing the item underfoot into a free hand, in 3D and on the map (GitHub issue #54): no key until
 +	// the player gives it one (every letter is the game's or ours).
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsGrabItem", &keyFpsGrabItem, SDLK_UNKNOWN, "STR_FPS_KEY_GRAB_ITEM", category));
++	// A move on the map by the safe way, the key held as it's clicked: no key until the player gives it one (a player, GitHub
++	// issue #312; the owner: "not bound to any key - player decides!").
++	options.push_back(keyOption(OPTION_OTHER, "keyFpsSafePath", &keyFpsSafePath, SDLK_UNKNOWN, "STR_FPS_KEY_SAFE_PATH", category));
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsFlare", &keyFpsFlare, SDLK_t, "STR_FPS_KEY_FLARE", category));
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsFlight", &keyFpsFlight, SDLK_b, "STR_FPS_KEY_FLIGHT", category));
 +	// 3DIso (research): the map drawn by the 3D renderer, its art, its effects, and its camera.
@@ -29848,22 +29827,12 @@ index 000000000..39298e462
 +}
 +
 +/**
-+ * Whether a move of the player's own walks round a fall where it can (see Pathfinding::calculate): with OpenXcom3D's mod on.
++ * Whether the player holds the "Safe path" key with OpenXcom3D's mod on (see Pathfinding::setSafePath): none bound, never.
 + */
-+bool movesAvoidFalls(const SavedBattleGame *save)
++bool safePathHeld(const SavedBattleGame *save)
 +{
-+	return save && save->getMod() && save->getMod()->getFirstPerson().isEnabled();
-+}
-+
-+/**
-+ * Whether the player holds Ctrl over the map with a move to make, one of our units selected in our turn (see
-+ * Pathfinding::setForceShortest): the cursor says "force shortest".
-+ */
-+bool forceShortestHeld(const SavedBattleGame *save)
-+{
-+	const BattleUnit *unit = save ? save->getSelectedUnit() : nullptr;
-+	return unit && movesAvoidFalls(save) && save->isCtrlPressed(true) && save->getSide() == FACTION_PLAYER && unit->getFaction() == FACTION_PLAYER
-+		&& !unit->isOut();
++	return save && save->getMod() && save->getMod()->getFirstPerson().isEnabled() && Options::keyFpsSafePath != SDLK_UNKNOWN
++		&& isKeyHeld(Options::keyFpsSafePath);
 +}
 +
 +/**
@@ -30548,10 +30517,10 @@ index 000000000..39298e462
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..73583c985
+index 000000000..3849962ec
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,721 @@
+@@ -0,0 +1,718 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -31016,13 +30985,11 @@ index 000000000..73583c985
 +/// A hit hurt a unit (TileEngine::hitUnit, after the damage; `damage` its health's and armour's points lost, `relative` where it
 +/// struck from its middle, as the game gives it): a chip of it flies from there in 3D for every 10 (FirstPersonMode::armourChipped).
 +void armourChipped(BattlescapeState *state, const BattleUnit *unit, int damage, const Position &relative, const RuleDamageType *type);
-+/// A move of the player's own (Pathfinding::calculate) walks round a fall where it can: no step off a ledge into the air while
-+/// stairs, a ramp, a lift or a ladder lead down; with OpenXcom3D's mod on (the owner: "if i am on the roof and click to go down
-+/// my soldier always just jumps of the roof the quickest way. He should go via stairs as in classic ISO").
-+bool movesAvoidFalls(const SavedBattleGame *save);
-+/// The player holds Ctrl over the map with a move to make: the move takes the shortest way, falls and all (see
-+/// Pathfinding::setForceShortest), and the cursor says so ("force shortest", small and red).
-+bool forceShortestHeld(const SavedBattleGame *save);
++/// The player holds the key "Safe path" (none until the player binds one) as a move is clicked on the map: the move walks
++/// round a fall where it can, no step off a ledge into the air while stairs, a ramp, a lift or a ladder lead down (see
++/// Pathfinding::setSafePath). Else the game's own way, the shortest, and Ctrl the game's run (a player, GitHub issue #312:
++/// "As long as ctrl / normal walk and run isn't touched"; the owner: "the click should remain previous pathfinding").
++bool safePathHeld(const SavedBattleGame *save);
 +/// A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "3DIso aim" Exact,
 +/// or Classic and Alt held, at the point under the cursor (a unit's at its middle's height), where the game lets the line fly
 +/// (GitHub issues #306, #308).
@@ -31197,8 +31164,7 @@ index 000000000..73583c985
 +inline void unitStruck(BattlescapeState *, const BattleUnit *, int, int) { }
 +inline void unitDamaged(BattlescapeState *, const BattleUnit *, int, int, int, int, int, const RuleDamageType *) { }
 +inline void armourChipped(BattlescapeState *, const BattleUnit *, int, const Position &, const RuleDamageType *) { }
-+inline bool movesAvoidFalls(const SavedBattleGame *) { return false; }
-+inline bool forceShortestHeld(const SavedBattleGame *) { return false; }
++inline bool safePathHeld(const SavedBattleGame *) { return false; }
 +inline void isoExactAim(BattlescapeState *, BattleAction &) { }
 +inline bool isoAltAims(BattlescapeState *, const BattleAction &) { return false; }
 +inline void unitKilledByHit(SavedBattleGame *, BattleUnit *, const Position &, const RuleDamageType *, int, int, const BattleActionAttack &) { }
@@ -78289,10 +78255,10 @@ index 000000000..11b71b68c
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..5f00e52f8
+index 000000000..98394c6c2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2451 @@
+@@ -0,0 +1,2444 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -80361,7 +80327,7 @@ index 000000000..5f00e52f8
 +			}
 +		}
 +	if (!spritesExact && areaFound && cursor != CT_NONE && cursor != CT_NORMAL) drawIsoCursorSign(cursor, selected, cursorSize, level, areaFloor, areaSeen);
-+	if (_isoTurned && areaFound && (cursor >= CT_AIM || (cursor == CT_NORMAL && FirstPerson::forceShortestHeld(_save)))) drawIsoCursorNumber(cursor, selected, cursorSize, level);
++	if (_isoTurned && areaFound && cursor >= CT_AIM) drawIsoCursorNumber(cursor, selected, cursorSize, level);
 +	// (no number this frame, the aim given up: its line of sight looked for anew the next time, as the map does whenever its
 +	// cursor changes; a soldier that walked into sight of the tile, a door opened, see the tile now)
 +	else _isoNumberActor = nullptr;
@@ -80377,16 +80343,9 @@ index 000000000..5f00e52f8
 +void FirstPersonView::drawIsoCursorNumber(int cursorType, const Position &selected, int cursorSize, int level)
 +{
 +	const CursorType cursor = (CursorType)cursorType;
-+	// (the move cursor with Ctrl held: "force shortest", small and red, as the map has it: see FirstPerson::forceShortestHeld)
-+	const bool forced = cursor == CT_NORMAL;
 +	BattlescapeGame *battle = _save->getBattleGame();
 +	BattleAction *action = battle ? battle->getCurrentAction() : nullptr;
 +	Tile *tile = _save->getTile(Position(selected.x, selected.y, level));
-+	if (forced)
-+	{
-+		drawIsoCursorText(_game->getLanguage()->getString("STR_FPS_FORCE_SHORTEST"), (Uint8)(Palette::blockOffset(Pathfinding::red - 1) - 1), selected, cursorSize, level);
-+		return;
-+	}
 +	if (!action || !action->actor || !action->weapon || !tile) return;
 +	const RuleItem *weapon = action->weapon->getRules();
 +	const int distanceSq = action->actor->distance3dToPositionSq(tile->getPosition());

@@ -40,6 +40,7 @@ KEYS = [
         ('(set a key)', '<i>Turret only (tanks)</i>: TURRET on/off, as its button on the top bar: turning the view turns a tank\'s turret alone, at the turret\'s cost, the hull staying as it is. Kept in the save, tank by tank.', 'Swing the gun round without turning the whole tank: in the big mods a tank\'s turn costs far more than its turret\'s.'),
         ('<kbd>O</kbd>', 'Open the door you look at without walking through it, if it\'s in reach.', 'Look before you step into a room.'),
         ('(set a key)', 'Grab the item at your feet into a free hand, in 3D and on the map; with several items or no hand free, the inventory opens.', 'Give it a key on the 3D keys page: it has none.'),
+        ('<i>Safe path</i> (set a key)', 'Held as you click a move on the map: the soldier takes stairs, ramps, lifts and ladders down where there are some, not a jump or a drop. A plain click moves the game\'s own way, <kbd>Ctrl</kbd> + click is its run.', 'Give it a key under Controls: it has none until you do.'),
     ]),
     ('Looking', [
         ('Mouse', 'Look around, all but straight up and down; the head turns 45&deg; for free, further turns the soldier at the game\'s cost (<i>Turning costs TU</i>; off, free).', ''),

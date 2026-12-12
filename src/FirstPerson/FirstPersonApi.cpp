@@ -2122,6 +2122,9 @@ void createOptions(std::vector<OptionInfo> &options)
 	// Grabbing the item underfoot into a free hand, in 3D and on the map (GitHub issue #54): no key until
 	// the player gives it one (every letter is the game's or ours).
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsGrabItem", &keyFpsGrabItem, SDLK_UNKNOWN, "STR_FPS_KEY_GRAB_ITEM", category));
+	// A move on the map by the safe way, the key held as it's clicked: no key until the player gives it one (a player, GitHub
+	// issue #312; the owner: "not bound to any key - player decides!").
+	options.push_back(keyOption(OPTION_OTHER, "keyFpsSafePath", &keyFpsSafePath, SDLK_UNKNOWN, "STR_FPS_KEY_SAFE_PATH", category));
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsFlare", &keyFpsFlare, SDLK_t, "STR_FPS_KEY_FLARE", category));
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsFlight", &keyFpsFlight, SDLK_b, "STR_FPS_KEY_FLIGHT", category));
 	// 3DIso (research): the map drawn by the 3D renderer, its art, its effects, and its camera.
@@ -2431,22 +2434,12 @@ bool isoAltAims(BattlescapeState *state, const BattleAction &action)
 }
 
 /**
- * Whether a move of the player's own walks round a fall where it can (see Pathfinding::calculate): with OpenXcom3D's mod on.
+ * Whether the player holds the "Safe path" key with OpenXcom3D's mod on (see Pathfinding::setSafePath): none bound, never.
  */
-bool movesAvoidFalls(const SavedBattleGame *save)
+bool safePathHeld(const SavedBattleGame *save)
 {
-	return save && save->getMod() && save->getMod()->getFirstPerson().isEnabled();
-}
-
-/**
- * Whether the player holds Ctrl over the map with a move to make, one of our units selected in our turn (see
- * Pathfinding::setForceShortest): the cursor says "force shortest".
- */
-bool forceShortestHeld(const SavedBattleGame *save)
-{
-	const BattleUnit *unit = save ? save->getSelectedUnit() : nullptr;
-	return unit && movesAvoidFalls(save) && save->isCtrlPressed(true) && save->getSide() == FACTION_PLAYER && unit->getFaction() == FACTION_PLAYER
-		&& !unit->isOut();
+	return save && save->getMod() && save->getMod()->getFirstPerson().isEnabled() && Options::keyFpsSafePath != SDLK_UNKNOWN
+		&& isKeyHeld(Options::keyFpsSafePath);
 }
 
 /**
