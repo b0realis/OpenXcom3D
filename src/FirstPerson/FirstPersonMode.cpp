@@ -51,6 +51,7 @@
  * screen (blit).
  */
 #include "FirstPersonMode.h"
+#include "../Battlescape/KillLog.h"
 #include "FirstPersonController.h"
 #include <algorithm>
 #include <array>
@@ -4046,22 +4047,22 @@ void FirstPersonMode::drawOverlays(SDL_Surface *target, bool forHud, bool compos
 		surface->blit(into);
 		surface->setY(y);
 	};
-	if (!_canvas)
+	SDL_Surface *overlay = _canvas ? _canvas->getSurface() : target;
+	if (_canvas) _canvas->clear();
+	// Draw the feed on the same canvas as the compass, before any compass pixels or labels.
+	if (_state->_killLog)
 	{
-		for (Surface *surface : _state->_surfaces)
-		{
-			if (shown(surface)) blitShown(surface, target);
-		}
-		if (enemyButtons) drawEnemyButtons(target);
+		int inset = isActive() ? 4 : 36;
+		if (_compass->getVisible()) inset = std::max(4, overlay->w - _compass->getX() + 3);
+		_state->_killLog->blit(overlay, _state->getPalette(), inset);
 	}
-	else
+	for (Surface *surface : _state->_surfaces)
 	{
-		_canvas->clear();
-		for (Surface *surface : _state->_surfaces)
-		{
-			if (shown(surface)) blitShown(surface, _canvas->getSurface());
-		}
-		if (enemyButtons) drawEnemyButtons(_canvas->getSurface());
+		if (shown(surface)) blitShown(surface, overlay);
+	}
+	if (enemyButtons) drawEnemyButtons(overlay);
+	if (_canvas)
+	{
 		if (!composing)
 		{
 			magnify(target, _canvas->getSurface(), true);

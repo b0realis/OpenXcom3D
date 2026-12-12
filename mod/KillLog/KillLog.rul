@@ -1,0 +1,10 @@
+interfaces:
+  - type: killLog
+    elements:
+      - id: feed
+        # RGB values for friendly, hostile and neutral names.
+        color: 6729471
+        color2: 16738408
+        border: 13355979
+        # Seconds on screen.
+        custom: 8

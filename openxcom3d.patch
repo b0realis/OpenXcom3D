@@ -20064,7 +20064,7 @@ index 0c2f2a1e3..d48165cfc 100644
  			else
  			{
 diff --git a/src/Battlescape/BattlescapeGame.cpp b/src/Battlescape/BattlescapeGame.cpp
-index b7e1111f3..a836f8fa4 100644
+index b7e1111f3..5256947d7 100644
 --- a/src/Battlescape/BattlescapeGame.cpp
 +++ b/src/Battlescape/BattlescapeGame.cpp
 @@ -59,6 +59,7 @@
@@ -20075,7 +20075,23 @@ index b7e1111f3..a836f8fa4 100644
  
  namespace OpenXcom
  {
-@@ -1146,6 +1147,14 @@ void BattlescapeGame::handleState()
+@@ -801,6 +802,15 @@ void BattlescapeGame::checkForCasualties(const RuleDamageType *damageType, Battl
+ 			}
+ 		}
+ 
++		if (killStat.status == STATUS_DEAD || killStat.status == STATUS_UNCONSCIOUS)
++		{
++			const bool unowned = !origMurderer && (terrainExplosion || !hiddenExplosion);
++			if (unowned && terrainExplosion && killStat.status == STATUS_DEAD && victim->getDeathCause() == DeathCause::None)
++				victim->setDeathCause(DeathCause::Explosion);
++			_parentState->recordCasualty(unowned ? nullptr : murderer, *victim,
++				killStat.weapon == "STR_WEAPON_UNKNOWN" ? killStat.weaponAmmo : killStat.weapon, killStat.status == STATUS_UNCONSCIOUS);
++		}
++
+ 		if (murderer && killStat.status != STATUS_IGNORE_ME)
+ 		{
+ 			if (murderer->getFaction() == FACTION_PLAYER && murderer->getOriginalFaction() != FACTION_PLAYER)
+@@ -1146,6 +1156,14 @@ void BattlescapeGame::handleState()
  {
  	if (!_states.empty())
  	{
@@ -20090,7 +20106,7 @@ index b7e1111f3..a836f8fa4 100644
  		// end turn request?
  		if (_states.front() == 0)
  		{
-@@ -1551,7 +1560,11 @@ bool BattlescapeGame::handlePanickingUnit(BattleUnit *unit)
+@@ -1551,7 +1569,11 @@ bool BattlescapeGame::handlePanickingUnit(BattleUnit *unit)
  
  	// show a little infobox with the name of the unit and "... is panicking"
  	Game *game = _parentState->getGame();
@@ -20103,7 +20119,7 @@ index b7e1111f3..a836f8fa4 100644
  	{
  		getMap()->getCamera()->centerOnPosition(unit->getPosition());
  		if (status == STATUS_PANICKING)
-@@ -1615,6 +1628,28 @@ bool BattlescapeGame::handlePanickingUnit(BattleUnit *unit)
+@@ -1615,6 +1637,28 @@ bool BattlescapeGame::handlePanickingUnit(BattleUnit *unit)
  	return true;
  }
  
@@ -20132,7 +20148,7 @@ index b7e1111f3..a836f8fa4 100644
  /**
    * Cancels the current action the user had selected (firing, throwing,..)
    * @param bForce Force the action to be cancelled.
-@@ -1670,6 +1705,7 @@ bool BattlescapeGame::cancelCurrentAction(bool bForce)
+@@ -1670,6 +1714,7 @@ bool BattlescapeGame::cancelCurrentAction(bool bForce)
  				_currentAction.type = BA_NONE;
  				_currentAction.skillRules = nullptr;
  				_currentAction.result = ""; // TODO
@@ -20140,7 +20156,7 @@ index b7e1111f3..a836f8fa4 100644
  				setupCursor();
  				_parentState->getGame()->getCursor()->setVisible(true);
  				return true;
-@@ -1700,6 +1736,7 @@ void BattlescapeGame::cancelAllActions()
+@@ -1700,6 +1745,7 @@ void BattlescapeGame::cancelAllActions()
  	_currentAction.type = BA_NONE;
  	_currentAction.skillRules = nullptr;
  	_currentAction.result = ""; // TODO
@@ -20148,7 +20164,7 @@ index b7e1111f3..a836f8fa4 100644
  	setupCursor();
  	_parentState->getGame()->getCursor()->setVisible(true);
  }
-@@ -1791,8 +1828,16 @@ void BattlescapeGame::primaryAction(Position pos)
+@@ -1791,8 +1837,16 @@ void BattlescapeGame::primaryAction(Position pos)
  				getMap()->getWaypoints()->clear();
  				_parentState->getGame()->getCursor()->setVisible(false);
  				_currentAction.cameraPosition = getMap()->getCamera()->getMapOffset();
@@ -20167,7 +20183,7 @@ index b7e1111f3..a836f8fa4 100644
  				_currentAction.sprayTargeting = false;
  				_currentAction.waypoints.clear();
  			}
-@@ -1926,8 +1971,18 @@ void BattlescapeGame::primaryAction(Position pos)
+@@ -1926,8 +1980,18 @@ void BattlescapeGame::primaryAction(Position pos)
  
  			_parentState->getGame()->getCursor()->setVisible(false);
  			_currentAction.cameraPosition = getMap()->getCamera()->getMapOffset();
@@ -20188,7 +20204,7 @@ index b7e1111f3..a836f8fa4 100644
  		}
  	}
  	else
-@@ -1953,13 +2008,20 @@ void BattlescapeGame::primaryAction(Position pos)
+@@ -1953,13 +2017,20 @@ void BattlescapeGame::primaryAction(Position pos)
  		}
  		else if (playableUnitSelected())
  		{
@@ -20210,7 +20226,7 @@ index b7e1111f3..a836f8fa4 100644
  			{
  				_save->getPathfinding()->removePreview();
  			}
-@@ -3272,7 +3334,8 @@ void BattlescapeGame::playSound(int sound, const Position &pos)
+@@ -3272,7 +3343,8 @@ void BattlescapeGame::playSound(int sound, const Position &pos)
  {
  	if (sound != Mod::NO_SOUND)
  	{
@@ -20220,7 +20236,7 @@ index b7e1111f3..a836f8fa4 100644
  	}
  }
  
-@@ -3283,7 +3346,8 @@ void BattlescapeGame::playSound(int sound)
+@@ -3283,7 +3355,8 @@ void BattlescapeGame::playSound(int sound)
  {
  	if (sound != Mod::NO_SOUND)
  	{
@@ -20314,18 +20330,21 @@ index 1951ba749..45aa0e792 100644
  						{
  							iter = craftInv->erase(iter);
 diff --git a/src/Battlescape/BattlescapeState.cpp b/src/Battlescape/BattlescapeState.cpp
-index 7cd494130..080ef731e 100644
+index 7cd494130..7fede2600 100644
 --- a/src/Battlescape/BattlescapeState.cpp
 +++ b/src/Battlescape/BattlescapeState.cpp
-@@ -22,6 +22,7 @@
+@@ -22,8 +22,10 @@
  #include "../fmath.h"
  #include <SDL_gfxPrimitives.h>
  #include "Map.h"
 +#include "../FirstPerson/FirstPersonApi.h"
  #include "Camera.h"
  #include "BattlescapeState.h"
++#include "KillLog.h"
  #include "AbortMissionState.h"
-@@ -139,6 +140,8 @@ BattlescapeState::BattlescapeState() :
+ #include "TileEngine.h"
+ #include "ActionMenuState.h"
+@@ -139,6 +141,8 @@ BattlescapeState::BattlescapeState() :
  	// the actual map height is the total height minus the height of the buttonbar
  	_map = new Map(_game, screenWidth, screenHeight, 0, 0, visibleMapHeight);
  
@@ -20334,8 +20353,14 @@ index 7cd494130..080ef731e 100644
  	_numLayers = new NumberText(3, 5, x + 232, y + 6);
  	_rank = new Surface(26, 23, x + 107, y + 33);
  
-@@ -723,6 +726,9 @@ BattlescapeState::BattlescapeState() :
+@@ -721,8 +725,15 @@ BattlescapeState::BattlescapeState() :
+ 	_gameTimer = new Timer(DEFAULT_ANIM_SPEED, true);
+ 	_gameTimer->onTimer((StateHandler)&BattlescapeState::handleState);
  
++	if (const auto *rules = _game->getMod()->getInterface("killLog", false))
++		if (const auto *style = rules->getElementOptional("feed"))
++			_killLog = std::make_unique<KillLog>(_game, *style);
++
  	_battleGame = new BattlescapeGame(_save, this);
  
 +	// OpenXcom3D: the first-person mode exists only when an active mod enables it
@@ -20344,7 +20369,7 @@ index 7cd494130..080ef731e 100644
  	_barHealthColor = _barHealth->getColor();
  }
  
-@@ -732,6 +738,8 @@ BattlescapeState::BattlescapeState() :
+@@ -732,6 +743,8 @@ BattlescapeState::BattlescapeState() :
   */
  BattlescapeState::~BattlescapeState()
  {
@@ -20353,7 +20378,7 @@ index 7cd494130..080ef731e 100644
  	delete _animTimer;
  	delete _gameTimer;
  	delete _battleGame;
-@@ -865,6 +873,7 @@ void BattlescapeState::think()
+@@ -865,6 +878,7 @@ void BattlescapeState::think()
  		if (_popups.empty())
  		{
  			State::think();
@@ -20361,7 +20386,7 @@ index 7cd494130..080ef731e 100644
  			int ret = _battleGame->think();
  			if (ret > -1)
  			{
-@@ -872,6 +881,7 @@ void BattlescapeState::think()
+@@ -872,6 +886,7 @@ void BattlescapeState::think()
  			}
  			_animTimer->think(this, 0);
  			_gameTimer->think(this, 0);
@@ -20369,7 +20394,7 @@ index 7cd494130..080ef731e 100644
  			if (popped)
  			{
  				_battleGame->handleNonTargetAction();
-@@ -913,14 +923,30 @@ void BattlescapeState::mapOver(Action *action)
+@@ -913,14 +928,30 @@ void BattlescapeState::mapOver(Action *action)
  			return;
  		}
  
@@ -20403,7 +20428,7 @@ index 7cd494130..080ef731e 100644
  		}
  
  		// Check the threshold
-@@ -941,8 +967,8 @@ void BattlescapeState::mapOver(Action *action)
+@@ -941,8 +972,8 @@ void BattlescapeState::mapOver(Action *action)
  			_map->getCamera()->scrollXY(scrollX, scrollY, true);
  			delta2 = _map->getCamera()->getMapOffset() - delta2;
  
@@ -20414,7 +20439,7 @@ index 7cd494130..080ef731e 100644
  			{
  				_totalMouseMoveX = -(int) (delta2.x * action->getXScale());
  				_totalMouseMoveY = -(int) (delta2.y * action->getYScale());
-@@ -966,8 +992,8 @@ void BattlescapeState::mapOver(Action *action)
+@@ -966,8 +997,8 @@ void BattlescapeState::mapOver(Action *action)
  			delta2 = _map->getCamera()->getMapOffset() - delta2;
  			delta = _map->getCamera()->getMapOffset() - delta;
  
@@ -20425,7 +20450,7 @@ index 7cd494130..080ef731e 100644
  			{
  				_totalMouseMoveX = (int) (delta2.x * action->getXScale());
  				_totalMouseMoveY = (int) (delta2.y * action->getYScale());
-@@ -975,8 +1001,11 @@ void BattlescapeState::mapOver(Action *action)
+@@ -975,8 +1006,11 @@ void BattlescapeState::mapOver(Action *action)
  
  			int barWidth = _game->getScreen()->getCursorLeftBlackBand();
  			int barHeight = _game->getScreen()->getCursorTopBlackBand();
@@ -20439,7 +20464,7 @@ index 7cd494130..080ef731e 100644
  			_cursorPosition.x = Clamp(cursorX, barWidth, _game->getScreen()->getWidth() - barWidth - (int)(Round(action->getXScale())));
  			_cursorPosition.y = Clamp(cursorY, barHeight, _game->getScreen()->getHeight() - barHeight - (int)(Round(action->getYScale())));
  
-@@ -1140,6 +1169,7 @@ void BattlescapeState::mapIn(Action *)
+@@ -1140,6 +1174,7 @@ void BattlescapeState::mapIn(Action *)
   */
  void BattlescapeState::btnUnitUpClick(Action *)
  {
@@ -20447,7 +20472,7 @@ index 7cd494130..080ef731e 100644
  	if (playableUnitSelected() && _save->getPathfinding()->validateUpDown(_save->getSelectedUnit(), _save->getSelectedUnit()->getPosition(), Pathfinding::DIR_UP))
  	{
  		_battleGame->cancelAllActions();
-@@ -1153,6 +1183,7 @@ void BattlescapeState::btnUnitUpClick(Action *)
+@@ -1153,6 +1188,7 @@ void BattlescapeState::btnUnitUpClick(Action *)
   */
  void BattlescapeState::btnUnitDownClick(Action *)
  {
@@ -20455,7 +20480,7 @@ index 7cd494130..080ef731e 100644
  	if (playableUnitSelected() && _save->getPathfinding()->validateUpDown(_save->getSelectedUnit(), _save->getSelectedUnit()->getPosition(), Pathfinding::DIR_DOWN))
  	{
  		_battleGame->cancelAllActions();
-@@ -1189,6 +1220,7 @@ void BattlescapeState::btnShowMapClick(Action *)
+@@ -1189,6 +1225,7 @@ void BattlescapeState::btnShowMapClick(Action *)
  	//MiniMapState
  	if (allowButtons())
  	{
@@ -20463,7 +20488,7 @@ index 7cd494130..080ef731e 100644
  		int maxShade = _map->reShadeMinimap(7); // 7 = vanilla
  		_game->pushState (new MiniMapState (_map->getCamera(), _save, maxShade));
  	}
-@@ -1545,6 +1577,11 @@ void BattlescapeState::btnLeftHandItemClick(Action *action)
+@@ -1545,6 +1582,11 @@ void BattlescapeState::btnLeftHandItemClick(Action *action)
  {
  	if (playableUnitSelected())
  	{
@@ -20475,7 +20500,7 @@ index 7cd494130..080ef731e 100644
  		// concession for touch devices:
  		// click on the item to cancel action, and don't pop up a menu to select a new one
  		// TODO: wrap this in an IFDEF ?
-@@ -1594,6 +1631,11 @@ void BattlescapeState::btnRightHandItemClick(Action *action)
+@@ -1594,6 +1636,11 @@ void BattlescapeState::btnRightHandItemClick(Action *action)
  {
  	if (playableUnitSelected())
  	{
@@ -20487,7 +20512,7 @@ index 7cd494130..080ef731e 100644
  		// concession for touch devices:
  		// click on the item to cancel action, and don't pop up a menu to select a new one
  		// TODO: wrap this in an IFDEF ?
-@@ -2111,6 +2153,7 @@ void BattlescapeState::drawHandsItems()
+@@ -2111,6 +2158,7 @@ void BattlescapeState::drawHandsItems()
  	}
  	drawItem(leftHandItem, _btnLeftHandItem, _numAmmoLeft, _numMedikitLeft, _numTwoHandedIndicatorLeft, left, left2);
  	drawItem(rightHandItem, _btnRightHandItem, _numAmmoRight, _numMedikitRight, _numTwoHandedIndicatorRight, right, right2);
@@ -20495,7 +20520,7 @@ index 7cd494130..080ef731e 100644
  }
  
  /**
-@@ -2282,7 +2325,13 @@ void BattlescapeState::updateSoldierInfo(bool checkFOV)
+@@ -2282,7 +2330,13 @@ void BattlescapeState::updateSoldierInfo(bool checkFOV)
  	{
  		_barMana->setMax(battleUnit->getBaseStats()->mana);
  		_barMana->setValue(battleUnit->getMana());
@@ -20509,7 +20534,7 @@ index 7cd494130..080ef731e 100644
  
  	toggleKneelButton(battleUnit);
  
-@@ -2547,6 +2596,25 @@ void BattlescapeState::animate()
+@@ -2547,6 +2601,31 @@ void BattlescapeState::animate()
  	}
  }
  
@@ -20521,7 +20546,13 @@ index 7cd494130..080ef731e 100644
 +	if (!FirstPerson::blit(_firstPerson))
 +	{
 +		State::blit();
++		if (_killLog) _killLog->blit(_game->getScreen()->getSurface(), _palette, 36);
 +	}
++}
++
++void BattlescapeState::recordCasualty(const BattleUnit *attacker, const BattleUnit &victim, const std::string &weapon, bool stunned)
++{
++	if (_killLog) _killLog->record(attacker, victim, weapon, stunned);
 +}
 +
 +/**
@@ -20535,7 +20566,7 @@ index 7cd494130..080ef731e 100644
  /**
   * Handles the battle game state.
   */
-@@ -2698,13 +2766,20 @@ inline void BattlescapeState::handle(Action *action)
+@@ -2698,13 +2777,20 @@ inline void BattlescapeState::handle(Action *action)
  {
  	if (!_firstInit)
  	{
@@ -20557,7 +20588,7 @@ index 7cd494130..080ef731e 100644
  			}
  
  			if (Options::oxceThumbButtons && action->getDetails()->type == SDL_MOUSEBUTTONDOWN)
-@@ -3510,6 +3585,7 @@ void BattlescapeState::popup(State *state)
+@@ -3510,6 +3596,7 @@ void BattlescapeState::popup(State *state)
   */
  void BattlescapeState::finishBattle(bool abort, int inExitArea)
  {
@@ -20565,7 +20596,7 @@ index 7cd494130..080ef731e 100644
  	bool isPreview = _save->isPreview();
  
  	while (!_game->isState(this))
-@@ -4078,6 +4154,7 @@ void BattlescapeState::resize(int &dX, int &dY)
+@@ -4078,6 +4165,7 @@ void BattlescapeState::resize(int &dX, int &dY)
  	{
  		pos += dX;
  	}
@@ -20574,27 +20605,45 @@ index 7cd494130..080ef731e 100644
  }
  
 diff --git a/src/Battlescape/BattlescapeState.h b/src/Battlescape/BattlescapeState.h
-index 746f3a4a5..0689e2e1b 100644
+index 746f3a4a5..aa0ae6ae8 100644
 --- a/src/Battlescape/BattlescapeState.h
 +++ b/src/Battlescape/BattlescapeState.h
-@@ -28,6 +28,7 @@ namespace OpenXcom
+@@ -20,6 +20,7 @@
+ #include "../Engine/State.h"
+ #include "Position.h"
+ 
++#include <memory>
+ #include <vector>
+ #include <string>
+ 
+@@ -27,7 +28,9 @@ namespace OpenXcom
+ {
  
  class Surface;
++class KillLog;
  class Map;
 +class FirstPersonMode;
  class ImageButton;
  class BattlescapeButton;
  class InteractiveSurface;
-@@ -50,6 +51,8 @@ private:
+@@ -49,7 +52,10 @@ class BattlescapeState : public State
+ private:
  	Surface *_rank, *_rankTiny;
  	InteractiveSurface *_icons;
++	std::unique_ptr<KillLog> _killLog;
  	Map *_map;
 +	FirstPersonMode *_firstPerson; // OpenXcom3D, only when the mod is active
 +	friend class FirstPersonMode;
  	BattlescapeButton *_btnUnitUp, *_btnUnitDown, *_btnMapUp, *_btnMapDown, *_btnShowMap, *_btnKneel;
  	BattlescapeButton *_btnInventory, *_btnCenter, *_btnNextSoldier, *_btnNextStop, *_btnShowLayers, *_btnHelp;
  	BattlescapeButton *_btnEndTurn, *_btnAbort, *_btnLaunch, *_btnPsi, *_btnSpecial, *_btnSkills, *_reserve;
-@@ -125,6 +128,10 @@ public:
+@@ -120,11 +126,16 @@ public:
+ 	BattlescapeState();
+ 	/// Cleans up the Battlescape state.
+ 	~BattlescapeState();
++	void recordCasualty(const BattleUnit *attacker, const BattleUnit &victim, const std::string &weapon, bool stunned);
+ 	void resetPalettes();
+ 	/// Initializes the battlescapestate.
  	void init() override;
  	/// Runs the timers and handles popups.
  	void think() override;
@@ -21262,6 +21311,304 @@ index c112ccbe8..0b212a6bc 100644
  	/// Set new value to reference if new value is not equal -1.
  	void optValue(int &oldValue, int newValue) const;
  public:
+diff --git a/src/Battlescape/KillLog.cpp b/src/Battlescape/KillLog.cpp
+new file mode 100644
+index 000000000..9a90ac07b
+--- /dev/null
++++ b/src/Battlescape/KillLog.cpp
+@@ -0,0 +1,246 @@
++#include "KillLog.h"
++#include "../Engine/Game.h"
++#include "../Engine/Language.h"
++#include "../Engine/SurfaceSet.h"
++#include "../Interface/Text.h"
++#include "../Mod/Mod.h"
++#include "../Mod/RuleInterface.h"
++#include "../Mod/RuleItem.h"
++#include "../Savegame/BattleUnit.h"
++#include <algorithm>
++#include <cmath>
++
++namespace OpenXcom
++{
++namespace
++{
++// Index zero is transparent in both the tactical map and the first-person overlay.
++Uint8 paletteIndex(const SDL_Color *palette, int rgb)
++{
++	int best = 1, distance = INT_MAX;
++	for (int i = 1; i < 256; ++i)
++	{
++		int r = palette[i].r - ((rgb >> 16) & 255);
++		int g = palette[i].g - ((rgb >> 8) & 255);
++		int b = palette[i].b - (rgb & 255);
++		int d = 2*r*r + 3*g*g + b*b;
++		if (d < distance) { best = i; distance = d; }
++	}
++	return (Uint8)best;
++}
++
++void paintName(Surface &row, Text &text, int x, int width, const SDL_Color *palette, int rgb)
++{
++	// Preserve the font's highlights and outline. A flat mask fills the counters in small glyphs.
++	Uint8 shades[6] = {};
++	for (int i = 1; i <= 5; ++i)
++	{
++		int brightness = 100 - (i-1)*23;
++		int r = ((rgb >> 16) & 255)*brightness/100;
++		int g = ((rgb >> 8) & 255)*brightness/100;
++		int b = (rgb & 255)*brightness/100;
++		shades[i] = paletteIndex(palette, (r << 16) | (g << 8) | b);
++	}
++	text.draw();
++	for (int y = 0; y < text.getHeight(); ++y)
++		for (int col = 0; col < width; ++col)
++			if (Uint8 shade = text.getPixel(col, y))
++				row.setPixel(x + col, 1 + y, shades[std::min<int>(5, shade)]);
++}
++
++void paintStun(Surface &row, int center, Uint8 color)
++{
++	// Two stepped Z shapes stay readable even at the smallest battlescape scale.
++	const int y = row.getHeight()/2;
++	for (int i = 0; i < 2; ++i)
++	{
++		int x = center - 6 + 8*i, top = y - 1 - 2*i, size = 5-i;
++		row.drawLine(x, top, x+size, top, color);
++		row.drawLine(x+size, top, x, top+size, color);
++		row.drawLine(x, top+size, x+size, top+size, color);
++	}
++}
++
++void paintIcon(Surface &row, const Surface *sprite, int x, int room, Uint8 fallbackColor)
++{
++	int left = sprite ? sprite->getWidth() : 0, top = sprite ? sprite->getHeight() : 0;
++	int right = -1, bottom = -1;
++	if (sprite)
++	{
++		for (int sy = 0; sy < sprite->getHeight(); ++sy)
++			for (int sx = 0; sx < sprite->getWidth(); ++sx)
++				if (sprite->getPixel(sx, sy))
++				{
++					left = std::min(left, sx); right = std::max(right, sx);
++					top = std::min(top, sy); bottom = std::max(bottom, sy);
++				}
++	}
++	const int cy = row.getHeight() / 2;
++	if (right < left)
++	{
++		// Death without an item sprite (fire, terrain or an innate attack).
++		const int cx = x + room / 2;
++		row.drawLine(cx-3, cy-3, cx+3, cy+3, fallbackColor);
++		row.drawLine(cx-3, cy+3, cx+3, cy-3, fallbackColor);
++		return;
++	}
++	const int sw = right-left+1, sh = bottom-top+1;
++	// The source top-left pixel becomes the top-right pixel in the rotated icon.
++	const int iw = sh, ih = sw;
++	const double scale = std::min((double)room/iw, (double)(row.getHeight()-2)/ih);
++	const int w = std::max(1, (int)std::lround(iw*scale)), h = std::max(1, (int)std::lround(ih*scale));
++	const int originX = x + (room - w) / 2, originY = (row.getHeight() - h) / 2;
++	// Pick the closest opaque texel in each footprint so thin barrels survive downscaling.
++	for (int dy = 0; dy < h; ++dy)
++	{
++		const int v0 = dy * ih / h, v1 = std::max(v0 + 1, (dy + 1) * ih / h);
++		for (int dx = 0; dx < w; ++dx)
++		{
++			const int u0 = dx * iw / w, u1 = std::max(u0 + 1, (dx + 1) * iw / w);
++			int bestDistance = INT_MAX;
++			Uint8 ink = 0;
++			for (int v = v0; v < v1; ++v)
++				for (int u = u0; u < u1; ++u)
++				{
++					const Uint8 pixel = sprite->getPixel(left + v, bottom - u);
++					const int du = 2*u - (u0 + u1 - 1), dv = 2*v - (v0 + v1 - 1);
++					const int distance = du*du + dv*dv;
++					if (pixel && distance < bestDistance)
++					{
++						bestDistance = distance;
++						ink = pixel;
++					}
++				}
++			if (ink) row.setPixel(originX + dx, originY + dy, ink);
++		}
++	}
++}
++}
++
++KillLog::KillLog(Game *game, const Element &style) : _game(game), _style(style) {}
++
++int KillLog::nameColor(const BattleUnit *unit) const
++{
++	if (!unit) return _style.border;
++	switch (unit->getFaction())
++	{
++	case FACTION_PLAYER: return _style.color;
++	case FACTION_HOSTILE: return _style.color2;
++	default: return _style.border;
++	}
++}
++
++void KillLog::record(const BattleUnit *attacker, const BattleUnit &victim, const std::string &weapon, bool stunned)
++{
++	if (!stunned && !_reportedDeaths.insert(victim.getId()).second) return;
++	auto *lang = _game->getLanguage();
++	Row row;
++	row.cause = stunned ? DeathCause::None : victim.getDeathCause();
++	if (row.cause == DeathCause::None && !attacker && !stunned) row.cause = DeathCause::Other;
++	if (row.cause == DeathCause::None)
++		row.attacker = attacker ? attacker->getName(lang) : std::string(lang->getString("STR_UNKNOWN"));
++	row.victim = victim.getName(lang);
++	row.weapon = weapon;
++	row.stunned = stunned;
++	row.attackerColor = nameColor(row.cause == DeathCause::None ? attacker : nullptr);
++	row.victimColor = nameColor(&victim);
++	if (_rows.size() >= 5) _rows.pop_front();
++	_rows.push_back(std::move(row));
++}
++
++void KillLog::renderRow(Row &row, int width, const SDL_Color *palette)
++{
++	auto *mod = _game->getMod();
++	const int iconRoom = 22, padding = 3, gap = 3;
++	const int budget = std::max(2, width - 8 - 2*padding - 2*gap - iconRoom);
++	Text attacker(budget, 16), victim(budget, 16);
++	for (Text *label : {&attacker, &victim})
++	{
++		label->initText(mod->getFont("FONT_BIG"), mod->getFont("FONT_SMALL"), _game->getLanguage());
++		label->setColor(0);
++	}
++	attacker.setText(row.attacker); victim.setText(row.victim);
++	int a = attacker.getTextWidth(), v = victim.getTextWidth();
++	a = std::min(a, budget - std::min(v, budget/2));
++	v = std::min(v, budget-a);
++	int height = std::clamp(std::max(attacker.getTextHeight(), victim.getTextHeight()) + 2, 12, 18);
++	const int attackerSpace = row.attacker.empty() ? 0 : a + gap;
++	row.image = std::make_unique<Surface>(padding*2 + attackerSpace + iconRoom + gap + v, height);
++	row.image->setPalette(palette);
++	row.image->drawRect(0, 0, row.image->getWidth(), height, paletteIndex(palette, 0x151920));
++	if (!row.attacker.empty()) paintName(*row.image, attacker, padding, a, palette, row.attackerColor);
++	const int iconX = padding + attackerSpace;
++	if (row.stunned)
++	{
++		paintStun(*row.image, iconX + iconRoom/2, paletteIndex(palette, 0xffdc54));
++	}
++	else if (row.cause == DeathCause::Bleeding)
++	{
++		const int cx = iconX + iconRoom / 2, cy = height / 2;
++		const Uint8 red = paletteIndex(palette, 0xff5050);
++		for (int dy = -4; dy <= 2; ++dy)
++		{
++			const int half = (dy + 4) / 2;
++			row.image->drawLine(cx-half, cy+dy, cx+half, cy+dy, red);
++		}
++		row.image->drawLine(cx-2, cy+3, cx+2, cy+3, red);
++	}
++	else if (row.cause == DeathCause::Fire)
++	{
++		const int cx = iconX + iconRoom / 2, cy = height / 2;
++		const Uint8 outer = paletteIndex(palette, 0xff762b), inner = paletteIndex(palette, 0xffda53);
++		const char *flame[] = {"   *   ", "  **   ", "  *** *", " **** *", "*******", "*******", " ***** ", "  ***  "};
++		for (int y = 0; y < 8; ++y)
++			for (int x = 0; x < 7; ++x)
++				if (flame[y][x] == '*')
++					row.image->setPixel(cx+x-3, cy+y-4, y >= 4 && x >= 2 && x <= 3 ? inner : outer);
++	}
++	else if (row.cause != DeathCause::None)
++	{
++		// Seven-pixel pictograms: blast, smoke, acid, falling debris, and an unattributed death.
++		const char *mask = nullptr;
++		int rgb = 0xe7e7e7;
++		switch (row.cause)
++		{
++		case DeathCause::Explosion: mask = "*  *  *" " * * * " "  ***  " "** * **" "  ***  " " * * * " "*  *  *"; rgb = 0xffc15a; break;
++		case DeathCause::Smoke: mask = " *   * " "  * *  " " *   * " "       " "  ***  " " ***** " "*******"; break;
++		case DeathCause::Acid: mask = "  ***  " "  * *  " "  * *  " " *   * " " * * * " "* *** *" "*******"; rgb = 0x94df66; break;
++		case DeathCause::Collapse: mask = " **  **" " **  **" "   *   " "   *   " " * * * " "  ***  " "*** ***"; break;
++		default: mask = "  ***  " " ***** " "*******" "** * **" " *** * " "  ***  " "  * *  "; break;
++		}
++		const Uint8 ink = paletteIndex(palette, rgb);
++		for (int y = 0; y < 7; ++y)
++			for (int x = 0; x < 7; ++x)
++				if (mask[7*y+x] == '*')
++					row.image->setPixel(iconX + iconRoom/2 - 3 + x, height/2 - 3 + y, ink);
++	}	else
++	{
++		const Surface *sprite = nullptr;
++		if (const auto *item = mod->getItem(row.weapon))
++			if (auto *set = mod->getSurfaceSet("BIGOBS.PCK", false))
++				sprite = set->getFrame(item->getBigSprite());
++		paintIcon(*row.image, sprite, iconX, iconRoom, paletteIndex(palette, 0xf0f0ef));
++	}
++	paintName(*row.image, victim, iconX + iconRoom + gap, v, palette, row.victimColor);
++	row.screenWidth = width;
++}
++
++void KillLog::blit(SDL_Surface *screen, const SDL_Color *palette, int rightMargin)
++{
++	const Uint32 now = SDL_GetTicks();
++	const Uint32 lifetime = 1000u * std::clamp(_style.custom, 1, 120);
++	while (!_rows.empty() && _rows.front().image && now - _rows.front().born >= lifetime)
++		_rows.pop_front();
++	const int width = screen->w - rightMargin;
++	int y = 16;
++	for (Row &row : _rows)
++	{
++		if (!row.image) row.born = now;
++		if (!row.image || row.screenWidth != width) renderRow(row, width, palette);
++		row.image->setX(width - row.image->getWidth());
++		row.image->setY(y);
++		row.image->blit(screen);
++		y += row.image->getHeight() + 1;
++	}
++}
++}
+diff --git a/src/Battlescape/KillLog.h b/src/Battlescape/KillLog.h
+new file mode 100644
+index 000000000..9ad6fa638
+--- /dev/null
++++ b/src/Battlescape/KillLog.h
+@@ -0,0 +1,40 @@
++#pragma once
++#include "../Engine/Surface.h"
++#include <deque>
++#include <set>
++#include <string>
++
++namespace OpenXcom
++{
++class Game;
++class BattleUnit;
++enum class DeathCause;
++struct Element;
++
++// Optional battlescape overlay configured by the killLog interface rule.
++class KillLog
++{
++public:
++	KillLog(Game *game, const Element &style);
++	void record(const BattleUnit *attacker, const BattleUnit &victim, const std::string &weapon, bool stunned);
++	void blit(SDL_Surface *screen, const SDL_Color *palette, int rightMargin);
++
++private:
++	struct Row
++	{
++		std::string attacker, victim, weapon;
++		int attackerColor, victimColor;
++		bool stunned;
++		DeathCause cause;
++		std::unique_ptr<Surface> image;
++		int screenWidth = 0;
++		Uint32 born = 0;
++	};
++	Game *_game;
++	const Element &_style;
++	std::deque<Row> _rows;
++	std::set<int> _reportedDeaths;
++	int nameColor(const BattleUnit *unit) const;
++	void renderRow(Row &row, int width, const SDL_Color *palette);
++};
++}
 diff --git a/src/Battlescape/Map.cpp b/src/Battlescape/Map.cpp
 index 3665cd199..c89873d98 100644
 --- a/src/Battlescape/Map.cpp
@@ -25371,10 +25718,18 @@ index 72a9319ec..7ded0edf2 100644
  	void think() override;
  };
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 839f80345..53340f307 100644
+index 839f80345..8df974662 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -441,10 +441,63 @@ set ( rapidyaml_src
+@@ -80,6 +80,7 @@ set ( battlescape_src
+   Battlescape/BattlescapeGenerator.cpp
+   Battlescape/BattlescapeMessage.cpp
+   Battlescape/BattlescapeState.cpp
++  Battlescape/KillLog.cpp
+   Battlescape/BattleState.cpp
+   Battlescape/BriefingLightState.cpp
+   Battlescape/BriefingState.cpp
+@@ -441,10 +442,63 @@ set ( rapidyaml_src
  
  )
  
@@ -25438,7 +25793,7 @@ index 839f80345..53340f307 100644
      ${engine_src}
      ${geoscape_src}
      ${interface_src}
-@@ -627,7 +680,10 @@ if (WIN32)
+@@ -627,7 +681,10 @@ if (WIN32)
    set(WIN32_LIBS imagehlp dbghelp)
  endif(WIN32)
  
@@ -25851,7 +26206,7 @@ index 2ce728703..855c63ca2 100644
  			*(_ref.k) = SDLK_UNKNOWN;
  		}
 diff --git a/src/Engine/Options.cpp b/src/Engine/Options.cpp
-index 480f22791..529bee64e 100644
+index 480f22791..7a87313ea 100644
 --- a/src/Engine/Options.cpp
 +++ b/src/Engine/Options.cpp
 @@ -18,6 +18,7 @@
@@ -25944,8 +26299,8 @@ index 480f22791..529bee64e 100644
  
 -		// not active by default
 -		std::pair<std::string, bool> newMod(i->first, false);
-+		// not active by default (OpenXcom3D's own mod is: see FirstPerson::activeWhenNew)
-+		std::pair<std::string, bool> newMod(i->first, FirstPerson::activeWhenNew(i->first));
++		// Enable bundled features on first discovery; keep the player's saved choice thereafter.
++		std::pair<std::string, bool> newMod(i->first, i->first == "KillLog" || FirstPerson::activeWhenNew(i->first));
  		if (i->second.isMaster())
  		{
  			// it doesn't matter what order the masters are in since
@@ -45213,10 +45568,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..2957e9100
+index 000000000..7dcd77384
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5933 @@
+@@ -0,0 +1,5934 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -45270,6 +45625,7 @@ index 000000000..2957e9100
 + * screen (blit).
 + */
 +#include "FirstPersonMode.h"
++#include "../Battlescape/KillLog.h"
 +#include "FirstPersonController.h"
 +#include <algorithm>
 +#include <array>
@@ -49265,22 +49621,22 @@ index 000000000..2957e9100
 +		surface->blit(into);
 +		surface->setY(y);
 +	};
-+	if (!_canvas)
++	SDL_Surface *overlay = _canvas ? _canvas->getSurface() : target;
++	if (_canvas) _canvas->clear();
++	// Draw the feed on the same canvas as the compass, before any compass pixels or labels.
++	if (_state->_killLog)
 +	{
-+		for (Surface *surface : _state->_surfaces)
-+		{
-+			if (shown(surface)) blitShown(surface, target);
-+		}
-+		if (enemyButtons) drawEnemyButtons(target);
++		int inset = isActive() ? 4 : 36;
++		if (_compass->getVisible()) inset = std::max(4, overlay->w - _compass->getX() + 3);
++		_state->_killLog->blit(overlay, _state->getPalette(), inset);
 +	}
-+	else
++	for (Surface *surface : _state->_surfaces)
 +	{
-+		_canvas->clear();
-+		for (Surface *surface : _state->_surfaces)
-+		{
-+			if (shown(surface)) blitShown(surface, _canvas->getSurface());
-+		}
-+		if (enemyButtons) drawEnemyButtons(_canvas->getSurface());
++		if (shown(surface)) blitShown(surface, overlay);
++	}
++	if (enemyButtons) drawEnemyButtons(overlay);
++	if (_canvas)
++	{
 +		if (!composing)
 +		{
 +			magnify(target, _canvas->getSurface(), true);
@@ -135837,10 +136193,18 @@ index 2242d13f8..7fd17b1f2 100644
  	bool isManaBarEnabled() const { return _manaBattleUI; }
  	/// Is the mana trained as a primary skill (e.g. like firing accuracy)?
 diff --git a/src/OpenXcom.2010.vcxproj b/src/OpenXcom.2010.vcxproj
-index 99f24ce43..5a670a338 100644
+index 99f24ce43..10898855e 100644
 --- a/src/OpenXcom.2010.vcxproj
 +++ b/src/OpenXcom.2010.vcxproj
-@@ -431,6 +431,38 @@
+@@ -420,6 +420,7 @@
+     <ClCompile Include="Battlescape\BattlescapeGenerator.cpp" />
+     <ClCompile Include="Battlescape\BattlescapeMessage.cpp" />
+     <ClCompile Include="Battlescape\BattlescapeState.cpp" />
++    <ClCompile Include="Battlescape\KillLog.cpp" />
+     <ClCompile Include="Battlescape\BattleState.cpp" />
+     <ClCompile Include="Battlescape\BriefingLightState.cpp" />
+     <ClCompile Include="Battlescape\BriefingState.cpp" />
+@@ -431,6 +432,38 @@
      <ClCompile Include="Battlescape\DebriefingState.cpp" />
      <ClCompile Include="Battlescape\ExperienceOverviewState.cpp" />
      <ClCompile Include="Battlescape\Explosion.cpp" />
@@ -135879,7 +136243,15 @@ index 99f24ce43..5a670a338 100644
      <ClCompile Include="Battlescape\ExplosionBState.cpp" />
      <ClCompile Include="Battlescape\ExtendedBattlescapeLinksState.cpp" />
      <ClCompile Include="Battlescape\ExtendedInventoryLinksState.cpp" />
-@@ -910,6 +942,25 @@
+@@ -899,6 +932,7 @@
+     <ClInclude Include="Battlescape\BattlescapeGenerator.h" />
+     <ClInclude Include="Battlescape\BattlescapeMessage.h" />
+     <ClInclude Include="Battlescape\BattlescapeState.h" />
++    <ClInclude Include="Battlescape\KillLog.h" />
+     <ClInclude Include="Battlescape\BattleState.h" />
+     <ClInclude Include="Battlescape\BriefingLightState.h" />
+     <ClInclude Include="Battlescape\BriefingState.h" />
+@@ -910,6 +944,25 @@
      <ClInclude Include="Battlescape\DebriefingState.h" />
      <ClInclude Include="Battlescape\ExperienceOverviewState.h" />
      <ClInclude Include="Battlescape\Explosion.h" />
@@ -135906,10 +136278,20 @@ index 99f24ce43..5a670a338 100644
      <ClInclude Include="Battlescape\ExtendedBattlescapeLinksState.h" />
      <ClInclude Include="Battlescape\ExtendedInventoryLinksState.h" />
 diff --git a/src/OpenXcom.2010.vcxproj.filters b/src/OpenXcom.2010.vcxproj.filters
-index 92dbcdf0a..af90a49b3 100644
+index 92dbcdf0a..f61d994af 100644
 --- a/src/OpenXcom.2010.vcxproj.filters
 +++ b/src/OpenXcom.2010.vcxproj.filters
-@@ -329,6 +329,102 @@
+@@ -257,6 +257,9 @@
+     <ClCompile Include="Battlescape\BattlescapeState.cpp">
+       <Filter>Battlescape</Filter>
+     </ClCompile>
++    <ClCompile Include="Battlescape\KillLog.cpp">
++      <Filter>Battlescape</Filter>
++    </ClCompile>
+     <ClCompile Include="Battlescape\Map.cpp">
+       <Filter>Battlescape</Filter>
+     </ClCompile>
+@@ -329,6 +332,102 @@
      <ClCompile Include="Battlescape\Explosion.cpp">
        <Filter>Battlescape</Filter>
      </ClCompile>
@@ -136012,7 +136394,17 @@ index 92dbcdf0a..af90a49b3 100644
      <ClCompile Include="Geoscape\ItemsArrivingState.cpp">
        <Filter>Geoscape</Filter>
      </ClCompile>
-@@ -1571,6 +1667,63 @@
+@@ -1496,6 +1595,9 @@
+     <ClInclude Include="Battlescape\BattlescapeState.h">
+       <Filter>Battlescape</Filter>
+     </ClInclude>
++    <ClInclude Include="Battlescape\KillLog.h">
++      <Filter>Battlescape</Filter>
++    </ClInclude>
+     <ClInclude Include="Battlescape\Map.h">
+       <Filter>Battlescape</Filter>
+     </ClInclude>
+@@ -1571,6 +1673,63 @@
      <ClInclude Include="Battlescape\Explosion.h">
        <Filter>Battlescape</Filter>
      </ClInclude>
@@ -136076,7 +136468,7 @@ index 92dbcdf0a..af90a49b3 100644
      <ClInclude Include="Basescape\TransfersState.h">
        <Filter>Basescape</Filter>
      </ClInclude>
-@@ -2731,6 +2884,9 @@
+@@ -2731,6 +2890,9 @@
      <Filter Include="Battlescape">
        <UniqueIdentifier>{f7e493ce-c074-420c-8b38-40d81b2d0509}</UniqueIdentifier>
      </Filter>
@@ -136122,7 +136514,7 @@ index 0a825f760..a753621bb 100644
  	/// Name of class used in script.
  	static constexpr const char *ScriptName = "BattleItem";
 diff --git a/src/Savegame/BattleUnit.cpp b/src/Savegame/BattleUnit.cpp
-index 46fbf1ffd..385dc5216 100644
+index 46fbf1ffd..f6253c610 100644
 --- a/src/Savegame/BattleUnit.cpp
 +++ b/src/Savegame/BattleUnit.cpp
 @@ -53,6 +53,7 @@
@@ -136203,15 +136595,32 @@ index 46fbf1ffd..385dc5216 100644
  	UnitSide side = SIDE_FRONT;
  	UnitBodyPart bodypart = BODYPART_TORSO;
  
-@@ -1845,6 +1872,7 @@ int BattleUnit::damage(Position relative, int damage, const RuleDamageType *type
+@@ -1845,16 +1872,35 @@ int BattleUnit::damage(Position relative, int damage, const RuleDamageType *type
  
  		setValueMax(_tu, - std::get<toTime>(args.data), 0, _stats.tu);
  
 +		FirstPerson::noteHealthDamage(std::get<toHealth>(args.data)); // OpenXcom3D add-on: setting "Damage numbers" Overkill, the health a hit took before the floor below
  		setValueMax(_health, - std::get<toHealth>(args.data), std::min(overKillMinimum, _health), _stats.health); // `std::min` required because of script that could set `_health = -100`, if we do not have "overkill" `-100` become min value allowed by this line, if "overkill" then this line can go lower than this.
  
++		if (_health <= 0)
++		{
++			_deathCause = DeathCause::None;
++			if (!attack.attacker && !attack.weapon_item && !attack.damage_item)
++			{
++				switch (type->ResistType)
++				{
++				case DT_IN: _deathCause = DeathCause::Fire; break;
++				case DT_HE: _deathCause = DeathCause::Explosion; break;
++				case DT_SMOKE: _deathCause = DeathCause::Smoke; break;
++				case DT_ACID: _deathCause = DeathCause::Acid; break;
++				default: _deathCause = DeathCause::Other; break;
++				}
++			}
++		}
++
  		setValueMax(_mana, - std::get<toMana>(args.data), 0, _stats.mana);
-@@ -1853,8 +1881,10 @@ int BattleUnit::damage(Position relative, int damage, const RuleDamageType *type
+ 
+ 		setValueMax(_energy, - std::get<toEnergy>(args.data), 0, _stats.stamina);
  
  		if (isWoundable())
  		{
@@ -136222,11 +136631,60 @@ index 46fbf1ffd..385dc5216 100644
  		}
  
  		setValueMax(_currentArmor[side], - std::get<toArmor>(args.data), 0, _maxArmor[side]);
+@@ -2748,7 +2794,10 @@ void BattleUnit::prepareEnergy(int energy)
+ void BattleUnit::prepareHealth(int health)
+ {
+ 	// suffer from fatal wounds
++	const bool alive = _health > 0;
++	const bool recoveryLethal = _health + health <= 0;
+ 	health -= getFatalWounds();
++	const bool woundsLethal = _health + health <= 0;
+ 
+ 	// suffer from fire
+ 	if (!_hitByFire && _fire > 0)
+@@ -2758,6 +2807,12 @@ void BattleUnit::prepareHealth(int health)
+ 	}
+ 
+ 	setValueMax(_health, health, -UnitStats::OverkillMultipler * _stats.health, _stats.health);
++	if (alive)
++	{
++		_deathCause = DeathCause::None;
++		if (_health <= 0)
++			_deathCause = recoveryLethal ? DeathCause::Other : (woundsLethal ? DeathCause::Bleeding : DeathCause::Fire);
++	}
+ 
+ 	// if unit is dead, AI state should be gone
+ 	if (_health <= 0 && _currentAIState)
+@@ -4764,6 +4819,7 @@ void BattleUnit::convertToFaction(UnitFaction f)
+ */
+ void BattleUnit::kill()
+ {
++	if (_health > 0) _deathCause = DeathCause::Other;
+ 	_health = 0;
+ }
+ 
 diff --git a/src/Savegame/BattleUnit.h b/src/Savegame/BattleUnit.h
-index ecc040fb6..e4005c700 100644
+index ecc040fb6..07c738b48 100644
 --- a/src/Savegame/BattleUnit.h
 +++ b/src/Savegame/BattleUnit.h
-@@ -117,6 +117,9 @@ private:
+@@ -83,6 +83,8 @@ public:
+  * Represents a moving unit in the battlescape, player controlled or AI controlled
+  * it holds info about it's position, items carrying, stats, etc
+  */
++enum class DeathCause { None, Bleeding, Fire, Explosion, Smoke, Acid, Collapse, Other };
++
+ class BattleUnit
+ {
+ private:
+@@ -105,6 +107,7 @@ private:
+ 	std::vector<BattleUnit *> _visibleUnits, _unitsSpottedThisTurn;
+ 	std::vector<Tile *> _visibleTiles;
+ 	std::unordered_set<Tile *> _visibleTilesLookup;
++	DeathCause _deathCause = DeathCause::None;
+ 	int _tu, _energy, _health, _morale, _stunlevel, _mana;
+ 	bool _kneeled, _floating, _dontReselect, _aiMedikitUsed;
+ 	bool _haveNoFloorBelow = false;
+@@ -117,6 +120,9 @@ private:
  	bool _visible;
  	UnitStats _exp, _expTmp;
  	int _motionPoints;
@@ -136236,7 +136694,7 @@ index ecc040fb6..e4005c700 100644
  	int _scannedTurn;
  	int _customMarker;
  	int _kills;
-@@ -194,6 +197,11 @@ private:
+@@ -194,6 +200,11 @@ private:
  	bool _skillMenuCheck;
  	ScriptValues<BattleUnit> _scriptValues;
  
@@ -136248,7 +136706,16 @@ index ecc040fb6..e4005c700 100644
  	/// Calculate stat improvement.
  	int improveStat(int exp) const;
  	/// Helper function initializing recolor vector.
-@@ -563,6 +571,15 @@ public:
+@@ -246,6 +257,8 @@ public:
+ 	void save(YAML::YamlNodeWriter writer, const ScriptGlobal *shared) const;
+ 	/// Gets the BattleUnit's ID.
+ 	int getId() const;
++	void setDeathCause(DeathCause cause) { _deathCause = cause; }
++	DeathCause getDeathCause() const { return _deathCause; }
+ 	/// Calculates the distance squared between the unit and a given position.
+ 	int distance3dToPositionSq(const Position& pos) const;
+ 	/// Calculates the distance squared between the unit and a given other unit.
+@@ -563,6 +576,15 @@ public:
  	void stimulant (int energy, int stun, int mana);
  	/// Get motion points for the motion scanner.
  	int getMotionPoints() const;

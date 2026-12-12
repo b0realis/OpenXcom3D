@@ -16,6 +16,10 @@
 >
 > Downloads: the [latest release](https://github.com/b0realis/OpenXcom3D/releases/latest). Every key and setting: the [manual](OpenXcom3D_manual.md).
 
+## Optional tactical kill feed
+
+Copy [KillLog](mod/KillLog) into your user profile's `mods` folder, then start the game. The feed appears in the upper-right corner during missions, on the tactical map and in first-person view. You can turn it off in **Mods**.
+
 ## What you can do
 
 - **Switch at any moment:** **F8** takes you from the isometric map into the selected soldier's eyes and back, in the middle of a turn. Whatever you do in 3D is the game's own action, by its own rules: time units, energy, accuracy, reaction fire, line of sight, doors, morale.

@@ -1,0 +1,4 @@
+name: "Kill Log"
+version: "1.4"
+description: "Optional tactical kill and knockout feed for OpenXcom3D. Weapon icons use inventory sprite colors. Environmental deaths show a cause icon and the victim."
+master: "*"
