@@ -4588,10 +4588,7 @@ void main()
 			// depth test below. Texel 9: the nearest point's depth, -1e9 where it isn't known; the smoke's cap.)
 			vec4 t9 = prim(base, 9);
 			if (t9.z > 0.0 && float(smokeVeil) >= t9.z) continue;
-			// (a unit's own tile, t9.w its half width: what lies inside it hides none of the unit, see FirstPersonView's ownTileHalf;
-			// so a unit's sprite is passed over for its nearest point only without one)
-			float ownHalf = t9.w;
-			if (ownHalf <= 0.0 && max(1.0, t9.y - head.w) >= depth) continue;
+			if (max(1.0, t9.y - head.w) >= depth) continue;
 			vec4 t2 = prim(base, 2), t3 = prim(base, 3), t4 = prim(base, 4), t5 = prim(base, 5), t6 = prim(base, 6), t7 = prim(base, 7), t8 = prim(base, 8);
 			vec3 anchor = t2.xyz, cardUp = t3.xyz, cardFacing = t4.xyz;
 			float anchorAcross = t2.w, anchorFacing = t3.w, anchorAlong = t4.w, columnSize = t5.x, rowSize = t5.y, lyingRowSize = t5.z, floorHeight = t5.w,
@@ -4616,12 +4613,7 @@ void main()
 			}
 			if (!(distance >= 1.0 && spriteRow >= 0.0 && spriteRow < float(spriteHeight))) continue;
 			float spriteDepth = max(1.0, distance - head.w);
-			if (spriteDepth >= depth)
-			{
-				// (behind what the pixel shows: its bytes aren't looked at; but what the pixel shows inside the unit's own tile hides none of it)
-				vec3 off = ray * depth - anchor;
-				if (!(ownHalf > 0.0 && abs(off.x) < ownHalf && abs(off.y) < ownHalf && off.z > -OwnTileDrop * ZScale && off.z < OwnTileRise * ZScale)) continue;
-			}
+			if (spriteDepth >= depth) continue; // (behind what the pixel shows: its bytes aren't looked at)
 			int spriteX = int(floor(anchorX + (dot(ray, uLevelRight) * distance - anchorAcross) / columnSize));
 			if (spriteX < 0 || spriteX >= spriteWidth) continue;
 			int spriteAt = int(floor(spriteRow)) * spriteWidth + spriteX;

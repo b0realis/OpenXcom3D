@@ -4078,7 +4078,6 @@ bool FirstPersonGpu::State::buildEffects()
 	whole("EffectTexels", Effects::Texels);
 	whole("EffectBin", Effects::Bin);
 	constants += "const uint EffectWholeBin = " + std::to_string(Effects::WholeBin) + "u;\n";
-	constants += "const float OwnTileDrop = " + glslFloat(OwnTileDrop) + ", OwnTileRise = " + glslFloat(OwnTileRise) + ";\n"; // (see ownTileHalf)
 	whole("EffectSprite", Effects::Sprite);
 	whole("EffectGroundShade", Effects::GroundShade);
 	whole("EffectDecal", Effects::Decal);

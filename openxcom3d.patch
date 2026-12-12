@@ -34185,10 +34185,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..d62d5791d
+index 000000000..7c18d84e9
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,6934 @@
+@@ -0,0 +1,6933 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -38269,7 +38269,6 @@ index 000000000..d62d5791d
 +	whole("EffectTexels", Effects::Texels);
 +	whole("EffectBin", Effects::Bin);
 +	constants += "const uint EffectWholeBin = " + std::to_string(Effects::WholeBin) + "u;\n";
-+	constants += "const float OwnTileDrop = " + glslFloat(OwnTileDrop) + ", OwnTileRise = " + glslFloat(OwnTileRise) + ";\n"; // (see ownTileHalf)
 +	whole("EffectSprite", Effects::Sprite);
 +	whole("EffectGroundShade", Effects::GroundShade);
 +	whole("EffectDecal", Effects::Decal);
@@ -41805,10 +41804,10 @@ index 000000000..bab98a04e
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..5c780ff91
+index 000000000..400857a81
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,5180 @@
+@@ -0,0 +1,5172 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -46399,10 +46398,7 @@ index 000000000..5c780ff91
 +			// depth test below. Texel 9: the nearest point's depth, -1e9 where it isn't known; the smoke's cap.)
 +			vec4 t9 = prim(base, 9);
 +			if (t9.z > 0.0 && float(smokeVeil) >= t9.z) continue;
-+			// (a unit's own tile, t9.w its half width: what lies inside it hides none of the unit, see FirstPersonView's ownTileHalf;
-+			// so a unit's sprite is passed over for its nearest point only without one)
-+			float ownHalf = t9.w;
-+			if (ownHalf <= 0.0 && max(1.0, t9.y - head.w) >= depth) continue;
++			if (max(1.0, t9.y - head.w) >= depth) continue;
 +			vec4 t2 = prim(base, 2), t3 = prim(base, 3), t4 = prim(base, 4), t5 = prim(base, 5), t6 = prim(base, 6), t7 = prim(base, 7), t8 = prim(base, 8);
 +			vec3 anchor = t2.xyz, cardUp = t3.xyz, cardFacing = t4.xyz;
 +			float anchorAcross = t2.w, anchorFacing = t3.w, anchorAlong = t4.w, columnSize = t5.x, rowSize = t5.y, lyingRowSize = t5.z, floorHeight = t5.w,
@@ -46427,12 +46423,7 @@ index 000000000..5c780ff91
 +			}
 +			if (!(distance >= 1.0 && spriteRow >= 0.0 && spriteRow < float(spriteHeight))) continue;
 +			float spriteDepth = max(1.0, distance - head.w);
-+			if (spriteDepth >= depth)
-+			{
-+				// (behind what the pixel shows: its bytes aren't looked at; but what the pixel shows inside the unit's own tile hides none of it)
-+				vec3 off = ray * depth - anchor;
-+				if (!(ownHalf > 0.0 && abs(off.x) < ownHalf && abs(off.y) < ownHalf && off.z > -OwnTileDrop * ZScale && off.z < OwnTileRise * ZScale)) continue;
-+			}
++			if (spriteDepth >= depth) continue; // (behind what the pixel shows: its bytes aren't looked at)
 +			int spriteX = int(floor(anchorX + (dot(ray, uLevelRight) * distance - anchorAcross) / columnSize));
 +			if (spriteX < 0 || spriteX >= spriteWidth) continue;
 +			int spriteAt = int(floor(spriteRow)) * spriteWidth + spriteX;
@@ -91895,10 +91886,10 @@ index 000000000..ceab20ddf
 +}
 diff --git a/src/FirstPerson/FirstPersonViewGpuEffects.cpp b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 new file mode 100644
-index 000000000..4494175f2
+index 000000000..597e9eff4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
-@@ -0,0 +1,1141 @@
+@@ -0,0 +1,1138 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -91954,8 +91945,6 @@ index 000000000..4494175f2
 +#include "../Engine/Logger.h"
 +#include "../Engine/Options.h"
 +#include "../Engine/Surface.h"
-+#include "../Mod/Armor.h"
-+#include "../Savegame/BattleUnit.h"
 +#include "FirstPersonApi.h"
 +#include "FirstPersonGpu.h"
 +#include "FirstPersonSpriteHits.h"
@@ -92336,7 +92325,6 @@ index 000000000..4494175f2
 +	// a little off the CPU's; a lying sprite's floor rows come nearer than its card, so it has none)
 +	texels[37] = lying ? -1e9f : (float)(nearestCorner - SpriteNearestSlack - nearestCorner * SpriteNearestShare);
 +	texels[38] = (float)(seeThroughSprite ? seeThroughSprite->capLevels : 0);
-+	texels[39] = (float)ownTileHalf(draw.unit ? draw.unit->getArmor()->getSize() : 0, lying); // (a unit's own tile, which hides none of it: see ownTileHalf)
 +}
 +
 +/**
@@ -97583,10 +97571,10 @@ index 000000000..53f66bdec
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..9e6ce6477
+index 000000000..d42f8f534
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,921 @@
+@@ -0,0 +1,910 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -98207,17 +98195,6 @@ index 000000000..9e6ce6477
 +/// Setting "Gore": a body fire killed is drawn charred, each colour keeping CharKept of itself in a grey as bright as it, the
 +/// whole at CharBrightness (see SceneColors::charTint; the owner, GitHub issue #310: "several shades darker / more greyscale").
 +const float CharKept = 0.35f, CharBrightness = 0.6f;
-+/// A unit's flat sprite and its own tile (see ownTileHalf): what lies inside the tile, OwnTileMargin voxels in from its edges
-+/// (where the walls stand), from OwnTileDrop voxels under its feet to OwnTileRise over them, hides no part of it, as the map
-+/// draws a unit after its own tile's object (the owner on GitHub issue #315: soldiers' legs gone in crops, in 3DIso and first person).
-+const double OwnTileMargin = 2.5, OwnTileDrop = 1.0, OwnTileRise = 24.0;
-+
-+/// ...the half width, round the sprite's anchor, of the part of its own tile that never hides a unit's flat sprite standing
-+/// (a two by two unit's four tiles; `unitSize` its tiles across, 0 for no unit): 0 for any other sprite (an item, smoke, a body lying).
-+inline double ownTileHalf(int unitSize, bool lying)
-+{
-+	return unitSize > 0 && !lying ? 8.0 * unitSize - OwnTileMargin : 0.0;
-+}
 +const float UnseenToneRgb[3] = { 78.0f, 88.0f, 110.0f };
 +/// The sea's waves (the mod's water, TFTD's sea: see FirstPersonView::waveHeight): trains of waves
 +/// crossing, each its length from crest to crest (voxels, 16 to a tile), its heading (radians
@@ -101443,10 +101420,10 @@ index 000000000..849780e33
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..0674a7609
+index 000000000..7bf0e95b3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7162 @@
+@@ -0,0 +1,7165 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -101792,15 +101769,6 @@ index 000000000..0674a7609
 +	}
 +	const bool ownOverNight = ownColours && _nightVision && Options::fpsNightVisionUnits;
 +	const Uint8 nightGroup = _nightVision ? (Uint8)((_nightVision - 1) * 16) : 0;
-+	// (a unit's own tile: what the pixel shows lies inside it, so it hides none of the unit, see ownTileHalf)
-+	const double ownHalf = ownTileHalf(draw.unit ? draw.unit->getArmor()->getSize() : 0, pose == SpritePose::Lying);
-+	auto insideOwnTile = [&](int pixelX, int pixelY, float depthHere) {
-+		if (ownHalf <= 0.0 || !(depthHere < 1e9f)) return false;
-+		const double across = (pixelX + 0.5 - viewAxisX) / focalLength, rise = (viewAxisY - (pixelY + 0.5)) / focalLength;
-+		double off[3];
-+		for (int axis = 0; axis < 3; ++axis) off[axis] = (_forward[axis] + across * _right[axis] + rise * _up[axis]) * depthHere - anchor[axis];
-+		return std::abs(off[0]) < ownHalf && std::abs(off[1]) < ownHalf && off[2] > -OwnTileDrop * ZScale && off[2] < OwnTileRise * ZScale;
-+	};
 +	auto plot = [&](int pixelX, int pixelY, Uint8 color, float depth, int pixelOpacity) {
 +		const int index = pixelY * width + pixelX;
 +		float &depthHere = _depthBuffer[index];
@@ -101822,7 +101790,7 @@ index 000000000..0674a7609
 +			}
 +			if (pixelKey < _isoKeys[index]) return;
 +		}
-+		else if (depth >= depthHere && !insideOwnTile(pixelX, pixelY, depthHere)) return;
++		else if (depth >= depthHere) return;
 +		if (isoLevel >= 0 && isoAboveLevel(index, isoLevel)) return;
 +		// A pile's picture near the pointer, over the world behind it, solid or faint: noted on its own
 +		// (what's drawn after it doesn't take it back), so a faint pile stays faint with a unit behind.
@@ -105055,6 +105023,7 @@ index 000000000..0674a7609
 +			place(airFallTile, feet);
 +			feet[2] = airFallFeetZ;
 +		}
++		const double stepFeet[3] = { feet[0], feet[1], feet[2] }; // (where its step has it, before the glide: for 3DIso, below)
 +		// The game moves units in small steps a few times a second: glide between them
 +		// (but snap on anything big: a unit seen anew, teleported, falling a floor; and follow a
 +		// fall from the air as it is).
@@ -105088,7 +105057,18 @@ index 000000000..0674a7609
 +			// walk and the terrain level, Map::calculateWalkingOffset), a pixel across half a voxel each way, a pixel up a
 +			// voxel up. Turned or tilted near the map's slant, between that and the 3D view's place (see isoSlantShare).
 +			const Position at = unit->getPosition(), offset = _map->unitScreenOffset(unit);
-+			const double mapFeet[3] = { at.x * 16.0 + 8.0 * unitSize + offset.x / 2.0, at.y * 16.0 + 8.0 * unitSize - offset.x / 2.0, at.z * 24.0 - offset.y };
++			double mapFeet[3] = { at.x * 16.0 + 8.0 * unitSize + offset.x / 2.0, at.y * 16.0 + 8.0 * unitSize - offset.x / 2.0, at.z * 24.0 - offset.y };
++			if (unit->getStatus() == STATUS_WALKING || unit->getStatus() == STATUS_FLYING)
++			{
++				// (On the move, the map's offset down the screen is the step's way across the floor, not down into it: that place
++				// moved along the map's line of sight, a voxel each way (it stays where the map draws it), to the height its step
++				// is at. Put a voxel under for each pixel down, a walking unit stood under the floor for half of each step, up to 4
++				// voxels, 7 farther off than it was, and what it walked through (grass, crops) hid its legs; the other half as far
++				// over it and nearer, over them; only in the map's own angle, the 3D view's place being on the floor: the owner,
++				// "upon walk animation every other step the legs disappear!!! Only in default angle".)
++				const double along = stepFeet[2] - mapFeet[2];
++				for (int axis = 0; axis < 3; ++axis) mapFeet[axis] += along;
++			}
 +			for (int axis = 0; axis < 3; ++axis) feet[axis] += (mapFeet[axis] - feet[axis]) * slantShare;
 +		}
 +		const double placedFeet[3] = { feet[0], feet[1], feet[2] }; // (before a hit's flinch: the side it's seen from, below)

@@ -343,15 +343,6 @@ void FirstPersonView::drawSprite(const SpriteDraw &draw, int bandTop, int bandBo
 	}
 	const bool ownOverNight = ownColours && _nightVision && Options::fpsNightVisionUnits;
 	const Uint8 nightGroup = _nightVision ? (Uint8)((_nightVision - 1) * 16) : 0;
-	// (a unit's own tile: what the pixel shows lies inside it, so it hides none of the unit, see ownTileHalf)
-	const double ownHalf = ownTileHalf(draw.unit ? draw.unit->getArmor()->getSize() : 0, pose == SpritePose::Lying);
-	auto insideOwnTile = [&](int pixelX, int pixelY, float depthHere) {
-		if (ownHalf <= 0.0 || !(depthHere < 1e9f)) return false;
-		const double across = (pixelX + 0.5 - viewAxisX) / focalLength, rise = (viewAxisY - (pixelY + 0.5)) / focalLength;
-		double off[3];
-		for (int axis = 0; axis < 3; ++axis) off[axis] = (_forward[axis] + across * _right[axis] + rise * _up[axis]) * depthHere - anchor[axis];
-		return std::abs(off[0]) < ownHalf && std::abs(off[1]) < ownHalf && off[2] > -OwnTileDrop * ZScale && off[2] < OwnTileRise * ZScale;
-	};
 	auto plot = [&](int pixelX, int pixelY, Uint8 color, float depth, int pixelOpacity) {
 		const int index = pixelY * width + pixelX;
 		float &depthHere = _depthBuffer[index];
@@ -373,7 +364,7 @@ void FirstPersonView::drawSprite(const SpriteDraw &draw, int bandTop, int bandBo
 			}
 			if (pixelKey < _isoKeys[index]) return;
 		}
-		else if (depth >= depthHere && !insideOwnTile(pixelX, pixelY, depthHere)) return;
+		else if (depth >= depthHere) return;
 		if (isoLevel >= 0 && isoAboveLevel(index, isoLevel)) return;
 		// A pile's picture near the pointer, over the world behind it, solid or faint: noted on its own
 		// (what's drawn after it doesn't take it back), so a faint pile stays faint with a unit behind.
@@ -3606,6 +3597,7 @@ void FirstPersonView::drawUnits()
 			place(airFallTile, feet);
 			feet[2] = airFallFeetZ;
 		}
+		const double stepFeet[3] = { feet[0], feet[1], feet[2] }; // (where its step has it, before the glide: for 3DIso, below)
 		// The game moves units in small steps a few times a second: glide between them
 		// (but snap on anything big: a unit seen anew, teleported, falling a floor; and follow a
 		// fall from the air as it is).
@@ -3639,7 +3631,18 @@ void FirstPersonView::drawUnits()
 			// walk and the terrain level, Map::calculateWalkingOffset), a pixel across half a voxel each way, a pixel up a
 			// voxel up. Turned or tilted near the map's slant, between that and the 3D view's place (see isoSlantShare).
 			const Position at = unit->getPosition(), offset = _map->unitScreenOffset(unit);
-			const double mapFeet[3] = { at.x * 16.0 + 8.0 * unitSize + offset.x / 2.0, at.y * 16.0 + 8.0 * unitSize - offset.x / 2.0, at.z * 24.0 - offset.y };
+			double mapFeet[3] = { at.x * 16.0 + 8.0 * unitSize + offset.x / 2.0, at.y * 16.0 + 8.0 * unitSize - offset.x / 2.0, at.z * 24.0 - offset.y };
+			if (unit->getStatus() == STATUS_WALKING || unit->getStatus() == STATUS_FLYING)
+			{
+				// (On the move, the map's offset down the screen is the step's way across the floor, not down into it: that place
+				// moved along the map's line of sight, a voxel each way (it stays where the map draws it), to the height its step
+				// is at. Put a voxel under for each pixel down, a walking unit stood under the floor for half of each step, up to 4
+				// voxels, 7 farther off than it was, and what it walked through (grass, crops) hid its legs; the other half as far
+				// over it and nearer, over them; only in the map's own angle, the 3D view's place being on the floor: the owner,
+				// "upon walk animation every other step the legs disappear!!! Only in default angle".)
+				const double along = stepFeet[2] - mapFeet[2];
+				for (int axis = 0; axis < 3; ++axis) mapFeet[axis] += along;
+			}
 			for (int axis = 0; axis < 3; ++axis) feet[axis] += (mapFeet[axis] - feet[axis]) * slantShare;
 		}
 		const double placedFeet[3] = { feet[0], feet[1], feet[2] }; // (before a hit's flinch: the side it's seen from, below)
