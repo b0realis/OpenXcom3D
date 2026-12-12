@@ -22278,7 +22278,7 @@ index 3665cd199..59ae5de1e 100644
   * Resets obstacle markers.
   */
 diff --git a/src/Battlescape/Map.h b/src/Battlescape/Map.h
-index 0fdf2ca16..74cfa8720 100644
+index 0fdf2ca16..b42009f9c 100644
 --- a/src/Battlescape/Map.h
 +++ b/src/Battlescape/Map.h
 @@ -24,6 +24,7 @@
@@ -22430,7 +22430,7 @@ index 0fdf2ca16..74cfa8720 100644
  	/// Reset the camera smoothing bool.
  	void resetCameraSmoothing();
  	/// Set whether the screen should "flash" or not.
-@@ -206,11 +277,61 @@ public:
+@@ -206,11 +277,63 @@ public:
  	bool getBlastFlash() const;
  	/// Modify shade for fading
  	int reShade(Tile *tile) const;
@@ -22461,6 +22461,8 @@ index 0fdf2ca16..74cfa8720 100644
 +	int obstacleShadeOf(Tile *tile, int part, int shade) const;
 +	/// OpenXcom3D: the shade the first-person view lights a tile with, given its own: pulsing while OXCE shows the obstacles to a shot.
 +	int obstacleTileShade(Tile *tile, int shade) const;
++	/// OpenXcom3D: whether OXCE shows the obstacles to a shot now (their tiles' shade pulsing, see obstacleTileShade).
++	bool showsObstacles() const { return _showObstacles; }
 +	/// 3DIso research: where on the map's own picture a point of the screen is, when 3DIso shows it zoomed or turned (the
 +	/// cursor and the clicks then go to the tile under the mouse in 3DIso's picture); none: as it is.
 +	void setSelectorTransform(std::function<void(int&, int&)> transform) { _selectorTransform = std::move(transform); }
@@ -33401,10 +33403,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..5fbade8c3
+index 000000000..29bc81192
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,6647 @@
+@@ -0,0 +1,6668 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -34615,7 +34617,11 @@ index 000000000..5fbade8c3
 +		std::vector<Uint32> tiles;        // the tiles' shapes (see keepIsoShading)
 +		int shift[2] = { 0, 0 };          // this frame's pixel + shift: the same place in the last one's
 +		bool taken = false;               // this frame takes the last one's (see keepIsoShading)
++		Uint32 tilesAtEncode = 0;         // the encoding (see encodes) its tiles' shapes were compared with last
 +	} isoKept;
++	const void *tilesEncodedOf = nullptr; // (the view whose snapshot the tiles were encoded from last, and whether only its tiles read anew were: see encodeTiles)
++	bool tilesListed = false;
++	Uint32 encodes = 0; // (encodeTiles's count)
 +	// 3DIso drawn on the card whole (the turned view's passes, see FirstPersonView::setIsoOnCard): its shading kept by the light
 +	// pass, as the old 3DIso program keeps it (see keepIsoShading, ISO_KEPT in LEAN_LIGHT); this frame's, and broken for good.
 +	bool lightKept = false, lightKeptBroken = false;
@@ -35996,9 +36002,19 @@ index 000000000..5fbade8c3
 +	}
 +	// (Each tile's numbers made into a copy and compared with what they were: only the runs of tiles that changed are sent,
 +	// see draw. Sent whole, 4 MB a frame on X-Com Files' downtown, compared and copied whole too, whatever changed.)
++	// (Only the tiles the view read anew, where the last frame encoded was the same view's: no other tile's snapshot changed,
++	// see FirstPersonView::snapshotTiles; a still 3DIso picture compared a few hundred tiles, not the map's 64,000: a player,
++	// GitHub issue #309.)
 +	const size_t MostRuns = 256, RunGap = 64;
-+	for (size_t index = 0; index < count; ++index)
++	const bool listed = frame.changedTiles && frame.tilesOf == tilesEncodedOf && !tilesWhole;
++	tilesEncodedOf = frame.tilesOf;
++	tilesListed = listed;
++	++encodes;
++	const size_t steps = listed ? frame.changedTiles->size() : count;
++	for (size_t step = 0; step < steps; ++step)
 +	{
++		const size_t index = listed ? (size_t)(*frame.changedTiles)[step] : step;
++		if (index >= count) continue;
 +		const FirstPersonView::TileView &tile = frame.tiles[index];
 +		Uint32 *const kept = &tileUints[index * TileUints];
 +		Uint32 uints[TileUints];
@@ -37946,8 +37962,15 @@ index 000000000..5fbade8c3
 +	if (!sameMap) kept.tiles.assign(tileCount * ShapeNumbers, 0);
 +	std::vector<size_t> changed;
 +	bool tooMany = !sameMap;
-+	for (size_t tile = 0; tile < tileCount; ++tile)
++	// (only the tiles the view read anew where this frame's encoding took only those and the last compared here was the one
++	// before it: no other tile's numbers moved since, see encodeTiles)
++	const bool listedHere = sameMap && tilesListed && rays.changedTiles && kept.tilesAtEncode + 1 == encodes;
++	kept.tilesAtEncode = encodes;
++	const size_t steps = listedHere ? rays.changedTiles->size() : tileCount;
++	for (size_t step = 0; step < steps; ++step)
 +	{
++		const size_t tile = listedHere ? (size_t)(*rays.changedTiles)[step] : step;
++		if (tile >= tileCount) continue;
 +		const Uint32 *now = &tileUints[tile * TileUints];
 +		const Uint32 shape[ShapeNumbers] = { now[0], now[1], now[2], now[3], now[5], rays.tileFlags[tile] };
 +		Uint32 *was = &kept.tiles[tile * ShapeNumbers];
@@ -40054,10 +40077,10 @@ index 000000000..5fbade8c3
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..44922f577
+index 000000000..5c0e5065b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
-@@ -0,0 +1,409 @@
+@@ -0,0 +1,411 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -40134,6 +40157,8 @@ index 000000000..44922f577
 +	struct Frame
 +	{
 +		const FirstPersonView::TileView *tiles;   // the tile snapshot, one per tile
++		const std::vector<int> *changedTiles = nullptr; // ... the tiles read anew since the view's last snapshot, in order (see snapshotTiles): only those can differ from its last frame's; null: any
++		const void *tilesOf = nullptr;            // ... the view whose snapshot it is
 +		const Uint8 *tileFlags;                   // the byte per tile the walk reads first
 +		const FirstPersonView::DoorSwing *swings; // the doors swinging this frame
 +		int swingCount;
@@ -83693,10 +83718,10 @@ index 000000000..fc16bf2f6
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..bd09f75d8
+index 000000000..b2b322e69
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2728 @@
+@@ -0,0 +1,2741 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -85269,6 +85294,19 @@ index 000000000..bd09f75d8
 +	bool hasLightsOrDevices(const Tile *tile, const TileView &tileView) const;
 +	std::vector<Uint8> _snapshotQuiet; // per tile, a frame's snapshot on the view's threads: 1 left to the game's thread, 2 lights or devices to note there, 4 fire or smoke
 +	std::vector<Uint8> _objectBehind; // per tile, at the frame's snapshot: its object drawn behind the units (Tile::isBackTileObject), for 3DIso's map order (see isoKeysSetup)
++	// The snapshot read by what changed (see snapshotTiles): OXCE's tiles' change count at this view's last (Tile::noteChange),
++	// its per-tile findings whole and of this map, frames still read whole, the rolling share read all the same, the eye then
++	// and the light's switches then; per tile: smoke or fire seen, lights or devices to note, restless; their lists; this
++	// frame's tiles read anew (for the card, see FirstPersonGpu::Frame::changedTiles), and whether only those were.
++	Uint32 _snapshotSeenCount = 0;
++	bool _snapshotTrackReady = false;
++	int _snapshotFullFrames = 0, _snapshotRoll = 0;
++	double _snapshotEye[3] = {};
++	Uint64 _snapshotLightKey = 0;
++	std::vector<Uint8> _snapshotSmoke, _snapshotLit, _snapshotMark, _restlessByte;
++	std::vector<int> _litTiles, _restlessList, _snapshotChanged;
++	bool _restlessStale = true, _snapshotTracked = false;
++	void setRestless(int index, bool restless);
 +	/// The part of a tile's snapshot that is read afresh every frame: its light, the fog of war, its smoke and fire.
 +	void snapshotTileLight(int index, Tile *tile);
 +	/// Notes a tile's parts and fire on the first frame, so later frames can tell changes.
@@ -88490,10 +88528,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..e82c7fb96
+index 000000000..9b48fdfdf
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1564 @@
+@@ -0,0 +1,1566 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -88930,6 +88968,8 @@ index 000000000..e82c7fb96
 +	const int width = view.getWidth() * scale, height = view.getHeight() * scale;
 +	// The frame as renderRows has it.
 +	frame.tiles = view._tileViews.data();
++	frame.changedTiles = view._snapshotTracked ? &view._snapshotChanged : nullptr; // (see FirstPersonGpu::State::encodeTiles)
++	frame.tilesOf = &view;
 +	frame.tileFlags = view._tileFlags.data();
 +	frame.swings = view._doorSwings.data();
 +	frame.swingCount = (int)view._doorSwings.size();
@@ -107596,10 +107636,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..3be97376f
+index 000000000..f25bc868c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,8800 @@
+@@ -0,0 +1,8965 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -112184,7 +112224,7 @@ index 000000000..3be97376f
 +		if (index < (int)_tileMemos.size())
 +		{
 +			_tileMemos[index].hullFloorOf = nullptr;
-+			_tileMemos[index].restless = true;
++			setRestless(index, true);
 +		}
 +	}
 +	// And the ceilings: a floor over a room, its underside looking into it, takes the paint of the room it looks into, as a
@@ -112216,7 +112256,7 @@ index 000000000..3be97376f
 +		if (index < (int)_tileMemos.size())
 +		{
 +			_tileMemos[index].hullFloorOf = nullptr;
-+			_tileMemos[index].restless = true;
++			setRestless(index, true);
 +		}
 +	}
 +	if (hangingCount || ceilingCount) _undersidePaintOf.swap(hangingOver);
@@ -114230,6 +114270,9 @@ index 000000000..3be97376f
 +		for (auto &parts : _partsLastFrame) parts.assign(tileCount, nullptr);
 +		_burningLastFrame.assign(tileCount, 0);
 +		_tileMemos.assign(tileCount, TileMemo{ {}, nullptr, {}, nullptr });
++		_restlessByte.assign(tileCount, 0);
++		_restlessStale = true;
++		_snapshotTrackReady = false;
 +		_partMemos.assign(tileCount, std::array<PartMemo, 4>());
 +		_doorAnimations.clear();
 +	}
@@ -114267,7 +114310,7 @@ index 000000000..3be97376f
 +	_snapshotLeftOut = leftOut;
 +	for (int swung : _swungTiles)
 +	{
-+		if (swung < tileCount) _tileMemos[swung].restless = true;
++		if (swung < tileCount) setRestless(swung, true);
 +	}
 +	_swungTiles.clear();
 +	// The parts with a decal (see paintDecal) show it painted straight, but near the map's own slant in 3DIso the art as it
@@ -114278,7 +114321,7 @@ index 000000000..3be97376f
 +		_decalsStraight = decalsStraight;
 +		for (int decalTile : _decalTiles)
 +		{
-+			if (decalTile < tileCount) _tileMemos[decalTile].restless = true;
++			if (decalTile < tileCount) setRestless(decalTile, true);
 +		}
 +	}
 +	_nearbyLights.clear();
@@ -114286,95 +114329,240 @@ index 000000000..3be97376f
 +	_tileFlags.resize(tileCount);
 +	_tileLights.resize(tileCount);
 +	_objectBehind.resize(tileCount);
-+	_fireAndSmokeTiles.clear();
-+	// The quiet tiles (nearly all: walls, parts and fire as last frame's, nothing restless, no snapshot asked of every tile)
-+	// only have their light taken: that on the view's threads, band by band (on X-Com Files' downtown, 64,000 tiles each far
-+	// off in memory, 2.7 ms of a 3DIso frame on the game's thread). Their lights and devices, and the rest of the tiles,
-+	// here in the map's order as ever. OPENXCOM3D_SNAPSHOT_THREADS=0: all here, to compare.
++	_snapshotSmoke.resize(tileCount);
++	_snapshotLit.resize(tileCount);
++	_snapshotMark.resize(tileCount);
++	if (_restlessByte.size() != (size_t)tileCount)
++	{
++		_restlessByte.assign(tileCount, 0);
++		for (int index = 0; index < tileCount; ++index) _restlessByte[index] = _tileMemos[index].restless ? 1 : 0;
++		_restlessStale = true;
++	}
++	const Uint32 countAtStart = Tile::changeCountNow;
++	// Read by what changed (a player, GitHub issue #309; the owner: "only changes updated?"): with nothing changed that every
++	// tile's reading hangs on (the light's switches: night vision, debug vision, the UFOs seen, the obstacles pulsing; no
++	// chain's ripple passing, the eye where it was or 3DIso's far off; the last snapshot this view's, of this map), only the
++	// tiles OXCE changed since (Tile::noteChange: their parts, a door, light, smoke, fire, what's discovered of them), the
++	// restless ones, and a rolling thirty-second share of the rest all the same (anything a change count missed comes right
++	// within that many frames). The rest keep last frame's findings: a still picture reads a few hundred tiles, not the map's
++	// 64,000 (X-Com Files' downtown: each far off in memory, a millisecond and more of every frame on a slow processor). More
++	// than a quarter of the map changed (OXCE's lighting worked out anew after a step): all read, as below.
++	// (OPENXCOM3D_SNAPSHOT_TRACK=0: all read every frame, to compare)
 +	static const char *const threadsAsked = getenv("OPENXCOM3D_SNAPSHOT_THREADS");
++	static const char *const trackAsked = getenv("OPENXCOM3D_SNAPSHOT_TRACK");
 +	const bool threaded = trackWalls && !everyTile && tileCount >= 4096 && !(threadsAsked && std::strcmp(threadsAsked, "0") == 0);
-+	if (threaded)
++	const bool chainShowing = FirstPerson::chainRippleShowing(_save);
++	if (chainShowing) _snapshotFullFrames = 3; // (and two frames after: the tiles it revealed last read again)
++	else if (_snapshotFullFrames > 0) --_snapshotFullFrames;
++	const bool obstaclesShown = _map && _map->showsObstacles();
++	Uint64 ufosSeen = 0;
++	for (size_t ufo = 0; ufo < _ufos.size() && ufo < 40; ++ufo) ufosSeen |= (Uint64)(_ufos[ufo].seen ? 1 : 0) << ufo;
++	const Uint64 lightKey = (Uint64)(debugVision() & 15) | (Uint64)(_nightVision & 255) << 4 | (Uint64)(Options::fpsObstacleFlash || _iso) << 12
++		| (Uint64)obstaclesShown << 13 | ufosSeen << 16;
++	const bool eyeSame = _eye[0] == _snapshotEye[0] && _eye[1] == _snapshotEye[1] && _eye[2] == _snapshotEye[2];
++	const bool countsHere = Tile::changeCounts && Tile::changeCountsSize == (size_t)tileCount && Tile::changeCountsFirst == _save->getTile(0);
++	bool tracked = threaded && !(trackAsked && std::strcmp(trackAsked, "0") == 0) && _snapshotTrackReady && countsHere && _snapshotFullFrames == 0
++		&& (eyeSame || _iso || _isoTurned) && lightKey == _snapshotLightKey && !obstaclesShown;
++	_snapshotChanged.clear();
++	if (tracked)
 +	{
-+		_snapshotQuiet.assign(tileCount, 0);
-+		forEachBand(tileCount, [&](int first, int end) {
-+			for (int index = first; index < end; ++index)
++		auto mark = [this](int index) {
++			if (_snapshotMark[index]) return;
++			_snapshotMark[index] = 1;
++			_snapshotChanged.push_back(index);
++		};
++		const Uint32 *counts = Tile::changeCounts;
++		const Uint32 seen = _snapshotSeenCount;
++		for (int index = 0; index < tileCount; ++index)
++		{
++			if (counts[index] > seen) mark(index); // (four bytes a tile, side by side: not the tiles themselves)
++		}
++		if (_restlessStale)
++		{
++			_restlessList.clear();
++			for (int index = 0; index < tileCount; ++index)
 +			{
-+				Tile *tile = _save->getTile(index);
-+				_objectBehind[index] = tile->isBackTileObject(O_OBJECT) ? 1 : 0; // (the tile at hand: see isoKeysSetup)
-+				if (_tileMemos[index].restless || !quietTile(index, tile))
-+				{
-+					_snapshotQuiet[index] = 1;
-+					continue;
-+				}
++				if (_restlessByte[index]) _restlessList.push_back(index);
++			}
++			_restlessStale = false;
++		}
++		for (const int index : _restlessList) mark(index);
++		const int rollShare = std::max(1, tileCount / 32);
++		for (int step = 0; step < rollShare; ++step) mark((_snapshotRoll + step) % tileCount);
++		_snapshotRoll = (_snapshotRoll + rollShare) % tileCount;
++		for (const int index : _snapshotChanged) _snapshotMark[index] = 0;
++		if ((int)_snapshotChanged.size() > tileCount / 4)
++		{
++			tracked = false;
++			_snapshotChanged.clear();
++		}
++	}
++	bool roofsAgain = true;
++	if (tracked)
++	{
++		// Only those (see above): the rest as last frame left them, its lists of the smoke and fire, and of the lights and
++		// devices, made again only where a tile read changed what it puts in them.
++		bool partsChanged = false, listsStale = false;
++		for (const int index : _snapshotChanged)
++		{
++			Tile *tile = _save->getTile(index);
++			_objectBehind[index] = tile->isBackTileObject(O_OBJECT) ? 1 : 0;
++			const bool changed = noticeTileChanges(index, tile);
++			partsChanged = partsChanged || changed;
++			if (changed || _tileMemos[index].restless)
++			{
++				snapshotTile(index, tile, true);
++			}
++			else
++			{
 +				snapshotTileLight(index, tile);
-+				const TileView &tileView = _tileViews[index];
-+				const int top = tileView.max[2] >= tileView.min[2] ? tileView.max[2] : 0;
-+				_tileFlags[index] = (Uint8)((tileView.empty ? 0 : TileTraced) | (top << TileTopShift));
-+				_tileLights[index] = { tileView.light, tileView.ufoGlow, tileView.discovered, false };
-+				_snapshotQuiet[index] = (Uint8)((hasLightsOrDevices(tile, tileView) ? 2 : 0)
-+					| (tileView.discovered && (tileView.smoke || tileView.burning || tile->getFire()) ? 4 : 0));
 +			}
-+		}, 2048);
-+	}
-+	for (int index = 0; index < tileCount; ++index)
-+	{
-+		if (threaded && !(_snapshotQuiet[index] & 1))
-+		{
-+			const Uint8 quiet = _snapshotQuiet[index];
-+			if (quiet & 4) _fireAndSmokeTiles.push_back(index);
-+			if (quiet & 2) noteLightsAndDevices(_save->getTile(index), _tileViews[index]);
-+			continue;
-+		}
-+		Tile *tile = _save->getTile(index);
-+		if (!threaded) _objectBehind[index] = tile->isBackTileObject(O_OBJECT) ? 1 : 0; // (the band above took it when threaded)
-+		bool changed = true;
-+		if (trackWalls)
-+		{
-+			changed = noticeTileChanges(index, tile);
-+		}
-+		else
-+		{
-+			startWatchingTile(index, tile);
-+		}
-+		// Tiles hardly ever change: one whose parts are last frame's, and that shows nothing that
-+		// moves by itself (see TileMemo::restless), keeps its snapshot; only its light is read.
-+		if (everyTile || changed || _tileMemos[index].restless)
-+		{
-+			snapshotTile(index, tile, trackWalls);
-+		}
-+		else
-+		{
-+			snapshotTileLight(index, tile);
-+		}
-+		const TileView &tileView = _tileViews[index];
-+		if (tileView.discovered && (tileView.smoke || tileView.burning || tile->getFire())) _fireAndSmokeTiles.push_back(index);
-+		noteLightsAndDevices(tile, tileView);
-+		const int top = tileView.max[2] >= tileView.min[2] ? tileView.max[2] : 0;
-+		_tileFlags[index] = (Uint8)((tileView.empty ? 0 : TileTraced) | (top << TileTopShift));
-+		_tileLights[index] = { tileView.light, tileView.ufoGlow, tileView.discovered, false };
-+	}
-+	// Which tiles have a roof over them (see indoorsAt): a floor or an object on any level above,
-+	// as the game counts a roof when it takes the sun's light away (TileEngine::calculateSunShading).
-+	// Each column from the top down, the columns in bands on the view's threads (a walk over every tile of the map, on the game's
-+	// thread most of a millisecond of a 3DIso frame on a slow processor: a player, GitHub issue #309).
-+	const int tilesPerLevel = _save->getMapSizeX() * _save->getMapSizeY();
-+	forEachBand(tilesPerLevel, [&](int first, int end) {
-+		for (int column = first; column < end; ++column)
-+		{
-+			bool roofAbove = false;
-+			for (int index = column + tileCount - tilesPerLevel; index >= 0; index -= tilesPerLevel)
++			const TileView &tileView = _tileViews[index];
++			const int top = tileView.max[2] >= tileView.min[2] ? tileView.max[2] : 0;
++			_tileFlags[index] = (Uint8)((tileView.empty ? 0 : TileTraced) | (top << TileTopShift));
++			_tileLights[index] = { tileView.light, tileView.ufoGlow, tileView.discovered, _tileLights[index].roofed };
++			const Uint8 smoke = tileView.discovered && (tileView.smoke || tileView.burning || tile->getFire()) ? 1 : 0;
++			const Uint8 lit = hasLightsOrDevices(tile, tileView) ? 1 : 0;
++			if (smoke != _snapshotSmoke[index] || lit != _snapshotLit[index])
 +			{
-+				_tileLights[index].roofed = roofAbove;
-+				const Tile *tile = _save->getTile(index);
-+				roofAbove = roofAbove || tile->getMapData(O_FLOOR) || tile->getMapData(O_OBJECT);
++				_snapshotSmoke[index] = smoke;
++				_snapshotLit[index] = lit;
++				listsStale = true;
 +			}
 +		}
-+	}, 512);
++		if (listsStale)
++		{
++			_fireAndSmokeTiles.clear();
++			_litTiles.clear();
++			for (int index = 0; index < tileCount; ++index)
++			{
++				if (_snapshotSmoke[index]) _fireAndSmokeTiles.push_back(index);
++				if (_snapshotLit[index]) _litTiles.push_back(index);
++			}
++		}
++		for (const int index : _litTiles) noteLightsAndDevices(_save->getTile(index), _tileViews[index]);
++		// (a part come or gone: the roofs found again below, and the card sent every tile, their roofs with them)
++		if (partsChanged) tracked = false;
++		else std::sort(_snapshotChanged.begin(), _snapshotChanged.end());
++		roofsAgain = partsChanged;
++	}
++	else
++	{
++		_fireAndSmokeTiles.clear();
++		_litTiles.clear();
++		// The quiet tiles (nearly all: walls, parts and fire as last frame's, nothing restless, no snapshot asked of every tile)
++		// only have their light taken: that on the view's threads, band by band (on X-Com Files' downtown, 64,000 tiles each far
++		// off in memory, 2.7 ms of a 3DIso frame on the game's thread). Their lights and devices, and the rest of the tiles,
++		// here in the map's order as ever. OPENXCOM3D_SNAPSHOT_THREADS=0: all here, to compare.
++		if (threaded)
++		{
++			_snapshotQuiet.assign(tileCount, 0);
++			forEachBand(tileCount, [&](int first, int end) {
++				for (int index = first; index < end; ++index)
++				{
++					Tile *tile = _save->getTile(index);
++					_objectBehind[index] = tile->isBackTileObject(O_OBJECT) ? 1 : 0; // (the tile at hand: see isoKeysSetup)
++					if (_tileMemos[index].restless || !quietTile(index, tile))
++					{
++						_snapshotQuiet[index] = 1;
++						continue;
++					}
++					snapshotTileLight(index, tile);
++					const TileView &tileView = _tileViews[index];
++					const int top = tileView.max[2] >= tileView.min[2] ? tileView.max[2] : 0;
++					_tileFlags[index] = (Uint8)((tileView.empty ? 0 : TileTraced) | (top << TileTopShift));
++					_tileLights[index] = { tileView.light, tileView.ufoGlow, tileView.discovered, false };
++					_snapshotQuiet[index] = (Uint8)((hasLightsOrDevices(tile, tileView) ? 2 : 0)
++						| (tileView.discovered && (tileView.smoke || tileView.burning || tile->getFire()) ? 4 : 0));
++				}
++			}, 2048);
++		}
++		for (int index = 0; index < tileCount; ++index)
++		{
++			if (threaded && !(_snapshotQuiet[index] & 1))
++			{
++				const Uint8 quiet = _snapshotQuiet[index];
++				_snapshotSmoke[index] = (quiet & 4) ? 1 : 0;
++				_snapshotLit[index] = (quiet & 2) ? 1 : 0;
++				if (quiet & 4) _fireAndSmokeTiles.push_back(index);
++				if (quiet & 2)
++				{
++					noteLightsAndDevices(_save->getTile(index), _tileViews[index]);
++					_litTiles.push_back(index);
++				}
++				continue;
++			}
++			Tile *tile = _save->getTile(index);
++			if (!threaded) _objectBehind[index] = tile->isBackTileObject(O_OBJECT) ? 1 : 0; // (the band above took it when threaded)
++			bool changed = true;
++			if (trackWalls)
++			{
++				changed = noticeTileChanges(index, tile);
++			}
++			else
++			{
++				startWatchingTile(index, tile);
++			}
++			// Tiles hardly ever change: one whose parts are last frame's, and that shows nothing that
++			// moves by itself (see TileMemo::restless), keeps its snapshot; only its light is read.
++			if (everyTile || changed || _tileMemos[index].restless)
++			{
++				snapshotTile(index, tile, trackWalls);
++			}
++			else
++			{
++				snapshotTileLight(index, tile);
++			}
++			const TileView &tileView = _tileViews[index];
++			_snapshotSmoke[index] = tileView.discovered && (tileView.smoke || tileView.burning || tile->getFire()) ? 1 : 0;
++			_snapshotLit[index] = hasLightsOrDevices(tile, tileView) ? 1 : 0;
++			if (_snapshotSmoke[index]) _fireAndSmokeTiles.push_back(index);
++			if (_snapshotLit[index]) _litTiles.push_back(index);
++			noteLightsAndDevices(tile, tileView);
++			const int top = tileView.max[2] >= tileView.min[2] ? tileView.max[2] : 0;
++			_tileFlags[index] = (Uint8)((tileView.empty ? 0 : TileTraced) | (top << TileTopShift));
++			_tileLights[index] = { tileView.light, tileView.ufoGlow, tileView.discovered, false };
++		}
++	}
++	if (roofsAgain)
++	{
++		// Which tiles have a roof over them (see indoorsAt): a floor or an object on any level above,
++		// as the game counts a roof when it takes the sun's light away (TileEngine::calculateSunShading).
++		// Each column from the top down, the columns in bands on the view's threads (a walk over every tile of the map, on the game's
++		// thread most of a millisecond of a 3DIso frame on a slow processor: a player, GitHub issue #309).
++		const int tilesPerLevel = _save->getMapSizeX() * _save->getMapSizeY();
++		forEachBand(tilesPerLevel, [&](int first, int end) {
++			for (int column = first; column < end; ++column)
++			{
++				bool roofAbove = false;
++				for (int index = column + tileCount - tilesPerLevel; index >= 0; index -= tilesPerLevel)
++				{
++					_tileLights[index].roofed = roofAbove;
++					const Tile *tile = _save->getTile(index);
++					roofAbove = roofAbove || tile->getMapData(O_FLOOR) || tile->getMapData(O_OBJECT);
++				}
++			}
++		}, 512);
++	}
++	// (what the next snapshot starts from)
++	_snapshotSeenCount = countAtStart;
++	std::copy(_eye, _eye + 3, _snapshotEye);
++	_snapshotLightKey = lightKey;
++	_snapshotTrackReady = countsHere && trackWalls;
++	_snapshotTracked = tracked;
++	if (!tracked) _snapshotChanged.clear();
 +
 +	// Then keep only the nearest lamps, and put the swinging doors into the snapshot (their
 +	// tiles are marked in the flags too).
 +	keepNearestLights();
 +	updateDoorSwings(tileCount);
++	if (_snapshotTracked && !_swungTiles.empty())
++	{
++		// (the doors swinging wrote into their tiles' snapshots: theirs read anew too, for the card)
++		_snapshotChanged.insert(_snapshotChanged.end(), _swungTiles.begin(), _swungTiles.end());
++		std::sort(_snapshotChanged.begin(), _snapshotChanged.end());
++		_snapshotChanged.erase(std::unique(_snapshotChanged.begin(), _snapshotChanged.end()), _snapshotChanged.end());
++	}
 +}
 +
 +/**
@@ -114401,6 +114589,9 @@ index 000000000..3be97376f
 +	_wallPaints.clear(); // (found again with the ground, among the new owner's models)
 +	_wallPaintOf.clear();
 +	for (auto &memo : _tileMemos) memo = TileMemo{ {}, nullptr, {}, nullptr };
++	std::fill(_restlessByte.begin(), _restlessByte.end(), (Uint8)0);
++	_restlessStale = true;
++	_snapshotTrackReady = false;
 +	for (auto &memos : _partMemos) memos = std::array<PartMemo, 4>();
 +	// (the craft copies keep some of the old owner's models, the walls left as they were: made anew from the new owner's; none
 +	// yet in a view still being made, setSavedBattleGame makes them)
@@ -114925,7 +115116,7 @@ index 000000000..3be97376f
 +		memo.solid = solidMaskOf(parts);
 +	}
 +	tileView.solid = memo.solid;
-+	memo.restless = restless;
++	setRestless(index, restless);
 +	snapshotTileLight(index, tile);
 +}
 +
@@ -114935,6 +115126,20 @@ index 000000000..3be97376f
 + * @param index The tile's index in the map.
 + * @param tile The tile.
 + */
++/**
++ * Whether a tile shows something that changes without its parts changing (see TileMemo::restless), noted beside it too for
++ * the snapshot's list of them (see snapshotTiles).
++ */
++void FirstPersonView::setRestless(int index, bool restless)
++{
++	_tileMemos[index].restless = restless;
++	if (index < (int)_restlessByte.size() && _restlessByte[index] != (Uint8)restless)
++	{
++		_restlessByte[index] = (Uint8)restless;
++		_restlessStale = true;
++	}
++}
++
 +void FirstPersonView::snapshotTileLight(int index, Tile *tile)
 +{
 +	const bool debug = _save->getDebugMode();
@@ -139457,7 +139662,7 @@ index 9bd96923e..cdf880271 100644
  		break;
  	}
 diff --git a/src/Savegame/SavedBattleGame.cpp b/src/Savegame/SavedBattleGame.cpp
-index 240b22a42..6cced445c 100644
+index 240b22a42..ffaaaafbe 100644
 --- a/src/Savegame/SavedBattleGame.cpp
 +++ b/src/Savegame/SavedBattleGame.cpp
 @@ -31,6 +31,7 @@
@@ -139468,7 +139673,20 @@ index 240b22a42..6cced445c 100644
  #include "../Battlescape/BattlescapeGame.h"
  #include "../Battlescape/Position.h"
  #include "../Battlescape/Inventory.h"
-@@ -168,6 +169,12 @@ void SavedBattleGame::load(const YAML::YamlNodeReader& node, Mod *mod, SavedGame
+@@ -92,6 +93,12 @@ SavedBattleGame::SavedBattleGame(Mod *rule, Language *lang, bool isPreview) :
+  */
+ SavedBattleGame::~SavedBattleGame()
+ {
++	if (Tile::changeCountsFirst == _tiles.data()) // (OpenXcom3D: its tiles' change counts gone with them, see Tile::noteChange)
++	{
++		Tile::changeCounts = nullptr;
++		Tile::changeCountsFirst = nullptr;
++		Tile::changeCountsSize = 0;
++	}
+ 	for (auto* mds : _mapDataSets)
+ 	{
+ 		mds->unloadData();
+@@ -168,6 +175,12 @@ void SavedBattleGame::load(const YAML::YamlNodeReader& node, Mod *mod, SavedGame
  	reader.tryRead("reinforcementsBlocks", _reinforcementsBlocks);
  	reader.tryRead("flattenedMapTerrainNames", _flattenedMapTerrainNames);
  	reader.tryRead("flattenedMapBlockNames", _flattenedMapBlockNames);
@@ -139481,7 +139699,7 @@ index 240b22a42..6cced445c 100644
  	reader.tryRead("globalshade", _globalShade);
  	reader.tryRead("turn", _turn);
  	reader.tryRead("bughuntMinTurn", _bughuntMinTurn);
-@@ -531,6 +538,18 @@ void SavedBattleGame::save(YAML::YamlNodeWriter writer) const
+@@ -531,6 +544,18 @@ void SavedBattleGame::save(YAML::YamlNodeWriter writer) const
  	writer.write("reinforcementsBlocks", _reinforcementsBlocks);
  	writer.write("flattenedMapTerrainNames", _flattenedMapTerrainNames);
  	writer.write("flattenedMapBlockNames", _flattenedMapBlockNames);
@@ -139500,7 +139718,7 @@ index 240b22a42..6cced445c 100644
  	writer.write("globalshade", _globalShade);
  	writer.write("turn", _turn);
  	writer.write("bughuntMinTurn", _bughuntMinTurn);
-@@ -648,6 +667,9 @@ void SavedBattleGame::initMap(int mapsize_x, int mapsize_y, int mapsize_z, bool
+@@ -648,11 +673,19 @@ void SavedBattleGame::initMap(int mapsize_x, int mapsize_y, int mapsize_z, bool
  	_mapsize_z = mapsize_z;
  
  	_tiles.clear();
@@ -139510,7 +139728,17 @@ index 240b22a42..6cced445c 100644
  	_tiles.reserve(_mapsize_z * _mapsize_y * _mapsize_x);
  	for (int i = 0; i < _mapsize_z * _mapsize_y * _mapsize_x; ++i)
  	{
-@@ -1599,6 +1621,7 @@ void SavedBattleGame::endTurn()
+ 		_tiles.push_back(Tile(getTileCoords(i), this));
+ 	}
++	// (OpenXcom3D: its tiles' change counts, all on the count now: see Tile::noteChange)
++	_tileChangeCounts.assign(_tiles.size(), ++Tile::changeCountNow);
++	Tile::changeCounts = _tileChangeCounts.data();
++	Tile::changeCountsFirst = _tiles.data();
++	Tile::changeCountsSize = _tiles.size();
+ 
+ }
+ 
+@@ -1599,6 +1632,7 @@ void SavedBattleGame::endTurn()
  		if (bu->getFaction() == _side)
  		{
  			bu->prepareNewTurn();
@@ -139518,7 +139746,7 @@ index 240b22a42..6cced445c 100644
  		}
  		else if (bu->getOriginalFaction() == _side)
  		{
-@@ -2699,6 +2722,10 @@ bool SavedBattleGame::eyesOnTarget(UnitFaction faction, BattleUnit* unit)
+@@ -2699,6 +2733,10 @@ bool SavedBattleGame::eyesOnTarget(UnitFaction faction, BattleUnit* unit)
   */
  bool SavedBattleGame::addFallingUnit(BattleUnit* unit)
  {
@@ -139529,7 +139757,7 @@ index 240b22a42..6cced445c 100644
  	bool add = true;
  	for (auto* bu : _fallingUnits)
  	{
-@@ -3393,6 +3420,7 @@ const std::string& SavedBattleGame::getHiddenMovementBackground() const
+@@ -3393,6 +3431,7 @@ const std::string& SavedBattleGame::getHiddenMovementBackground() const
   */
  void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction)
  {
@@ -139537,7 +139765,7 @@ index 240b22a42..6cced445c 100644
  	if (_side != FACTION_PLAYER) return;
  	_hitLog->appendToHitLog(type, faction);
  }
-@@ -3402,6 +3430,7 @@ void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction)
+@@ -3402,6 +3441,7 @@ void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction)
   */
  void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction, const std::string &text)
  {
@@ -139546,10 +139774,18 @@ index 240b22a42..6cced445c 100644
  	_hitLog->appendToHitLog(type, faction, text);
  }
 diff --git a/src/Savegame/SavedBattleGame.h b/src/Savegame/SavedBattleGame.h
-index 6c121c7b9..1b50df42d 100644
+index 6c121c7b9..709bcd085 100644
 --- a/src/Savegame/SavedBattleGame.h
 +++ b/src/Savegame/SavedBattleGame.h
-@@ -91,6 +91,9 @@ private:
+@@ -76,6 +76,7 @@ private:
+ 	int _mapsize_x, _mapsize_y, _mapsize_z;
+ 	std::vector<MapDataSet*> _mapDataSets;
+ 	std::vector<Tile> _tiles;
++	std::vector<Uint32> _tileChangeCounts; // (OpenXcom3D: its tiles' change counts, see Tile::noteChange)
+ 	BattleUnit *_selectedUnit, *_undoUnit, *_lastSelectedUnit;
+ 	std::vector<Node*> _nodes;
+ 	std::vector<BattleUnit*> _units;
+@@ -91,6 +92,9 @@ private:
  	std::vector< std::vector<int> > _reinforcementsBlocks;
  	std::vector< std::vector<std::string> > _flattenedMapTerrainNames;
  	std::vector< std::vector<std::string> > _flattenedMapBlockNames;
@@ -139559,7 +139795,7 @@ index 6c121c7b9..1b50df42d 100644
  	const RuleStartingCondition *_startingCondition;
  	const RuleEnviroEffects *_enviroEffects;
  	bool _ecEnabledFriendly, _ecEnabledHostile, _ecEnabledNeutral;
-@@ -212,6 +215,12 @@ public:
+@@ -212,6 +216,12 @@ public:
  	std::vector< std::vector<std::string> > &getFlattenedMapTerrainNames() { return _flattenedMapTerrainNames; }
  	/// Gets the flattened map block names generated by the BattlescapeGenerator.
  	std::vector< std::vector<std::string> > &getFlattenedMapBlockNames() { return _flattenedMapBlockNames; }
@@ -139573,10 +139809,10 @@ index 6c121c7b9..1b50df42d 100644
  	/// Sets the global shade.
  	void setGlobalShade(int shade);
 diff --git a/src/Savegame/Tile.cpp b/src/Savegame/Tile.cpp
-index af18529f2..d9c771089 100644
+index af18529f2..0e2803f60 100644
 --- a/src/Savegame/Tile.cpp
 +++ b/src/Savegame/Tile.cpp
-@@ -32,6 +32,7 @@
+@@ -32,10 +32,16 @@
  #include "../Battlescape/BattlescapeGame.h"
  #include "../fmath.h"
  #include "SavedBattleGame.h"
@@ -139584,7 +139820,24 @@ index af18529f2..d9c771089 100644
  
  namespace OpenXcom
  {
-@@ -323,7 +324,7 @@ bool Tile::hasNoFloor(const SavedBattleGame *savedBattleGame) const
+ 
++Uint32 *Tile::changeCounts = nullptr; // (OpenXcom3D: see noteChange)
++const Tile *Tile::changeCountsFirst = nullptr;
++size_t Tile::changeCountsSize = 0;
++Uint32 Tile::changeCountNow = 0;
++
+ /// How many bytes various fields use in a serialized tile. See header.
+ Tile::SerializationKey Tile::serializationKey =
+ {4, // index
+@@ -219,6 +225,7 @@ void Tile::saveBinary(Uint8** buffer) const
+  */
+ void Tile::setMapData(MapData *dat, int mapDataID, int mapDataSetID, TilePart part)
+ {
++	noteChange(); // (OpenXcom3D: the 3D views read it, see noteChange)
+ 	_objects[part] = dat;
+ 	_mapData->ID[part] = mapDataID;
+ 	_mapData->SetID[part] = mapDataSetID;
+@@ -323,7 +330,7 @@ bool Tile::hasNoFloor(const SavedBattleGame *savedBattleGame) const
  		if (_pos.z > 0 && savedBattleGame)
  		{
  			const Tile* tileBelow = savedBattleGame->getBelowTile(this);
@@ -139593,6 +139846,116 @@ index af18529f2..d9c771089 100644
  				return false;
  		}
  	}
+@@ -361,6 +368,7 @@ int Tile::getFootstepSound(Tile *tileBelow) const
+  */
+ int Tile::openDoor(TilePart part, BattleUnit *unit, BattleActionType reserve, bool rClick)
+ {
++	noteChange(); // (OpenXcom3D: the 3D views read it, see noteChange)
+ 	if (!_objects[part]) return -1;
+ 
+ 	BattleActionCost cost;
+@@ -406,6 +414,7 @@ int Tile::openDoor(TilePart part, BattleUnit *unit, BattleActionType reserve, bo
+ 
+ int Tile::closeUfoDoor()
+ {
++	noteChange(); // (OpenXcom3D: the 3D views read it, see noteChange)
+ 	int retval = 0;
+ 
+ 	for (int part = O_FLOOR; part <= O_NORTHWALL; ++part)
+@@ -428,6 +437,7 @@ int Tile::closeUfoDoor()
+  */
+ void Tile::setDiscovered(bool flag, TilePart part)
+ {
++	noteChange(); // (OpenXcom3D: the 3D views read it, see noteChange)
+ 	if (_objectsCache[part].discovered != flag)
+ 	{
+ 		_objectsCache[part].discovered = flag;
+@@ -456,6 +466,7 @@ bool Tile::isDiscovered(TilePart part) const
+  */
+ void Tile::resetLight(LightLayers layer)
+ {
++	if (_light[layer]) noteChange(); // (OpenXcom3D: see noteChange)
+ 	_light[layer] = 0;
+ }
+ 
+@@ -467,6 +478,7 @@ void Tile::resetLightMulti(LightLayers layer)
+ {
+ 	for (int l = layer; l < LL_MAX; l++)
+ 	{
++		if (_light[l]) noteChange(); // (OpenXcom3D: see noteChange)
+ 		_light[l] = 0;
+ 	}
+ }
+@@ -479,7 +491,10 @@ void Tile::resetLightMulti(LightLayers layer)
+ void Tile::addLight(int light, LightLayers layer)
+ {
+ 	if (_light[layer] < light)
++	{
++		noteChange(); // (OpenXcom3D: see noteChange)
+ 		_light[layer] = light;
++	}
+ }
+ 
+ /**
+@@ -667,6 +682,7 @@ int Tile::getFuel(TilePart part) const
+  */
+ void Tile::ignite(int power)
+ {
++	noteChange(); // (OpenXcom3D: the 3D views read it, see noteChange)
+ 	if (getFlammability() != 255)
+ 	{
+ 		power = power - (getFlammability() / 10) + 15;
+@@ -759,6 +775,7 @@ BattleUnit *Tile::getOverlappingUnit(const SavedBattleGame *saveBattleGame, Tile
+  */
+ void Tile::setFire(int fire)
+ {
++	noteChange(); // (OpenXcom3D: the 3D views read it, see noteChange)
+ 	_fire = Clamp(fire, 0, 255);
+ 	_animationOffset = RNG::generate(0,3);
+ }
+@@ -778,6 +795,7 @@ int Tile::getFire() const
+  */
+ void Tile::addSmoke(int smoke)
+ {
++	noteChange(); // (OpenXcom3D: the 3D views read it, see noteChange)
+ 	if (_fire == 0)
+ 	{
+ 		if (_overlaps == 0)
+@@ -799,6 +817,7 @@ void Tile::addSmoke(int smoke)
+  */
+ void Tile::setSmoke(int smoke)
+ {
++	noteChange(); // (OpenXcom3D: the 3D views read it, see noteChange)
+ 	_smoke = Clamp(smoke, 0, 255);
+ 	_animationOffset = RNG::generate(0,3);
+ }
+@@ -926,6 +945,7 @@ static inline void applyEnvi(BattleUnit* unit, int smoke, int fire, bool smokeDa
+  */
+ void Tile::prepareNewTurn(bool smokeDamage)
+ {
++	noteChange(); // (OpenXcom3D: the 3D views read it, see noteChange)
+ 	// we've received new smoke in this turn, but we're not on fire, average out the smoke.
+ 	if ( _overlaps != 0 && _smoke != 0 && _fire == 0)
+ 	{
+diff --git a/src/Savegame/Tile.h b/src/Savegame/Tile.h
+index 8cf11bdc9..5f2aab91f 100644
+--- a/src/Savegame/Tile.h
++++ b/src/Savegame/Tile.h
+@@ -135,6 +135,14 @@ protected:
+ 
+ 
+ public:
++	/// (OpenXcom3D) The map's tiles' change counts: a tile's moves on (to changeCountNow, one more) when what the 3D views'
++	/// snapshots read of it changes (its parts, a door, its light, smoke, fire, what is discovered of it), so a snapshot reads
++	/// only the tiles that changed since its last (a player, GitHub issue #309). Set by SavedBattleGame for its map's tiles.
++	static Uint32 *changeCounts;
++	static const Tile *changeCountsFirst;
++	static size_t changeCountsSize;
++	static Uint32 changeCountNow;
++	void noteChange() { if (changeCounts && this >= changeCountsFirst && this < changeCountsFirst + changeCountsSize) changeCounts[this - changeCountsFirst] = ++changeCountNow; }
+ 	/// Creates a tile.
+ 	Tile(Position pos, SavedBattleGame* save);
+ 	/// Copy constructor.
 diff --git a/src/main.cpp b/src/main.cpp
 index 4fd8a1d41..401dfdda2 100644
 --- a/src/main.cpp

@@ -434,6 +434,8 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 	const int width = view.getWidth() * scale, height = view.getHeight() * scale;
 	// The frame as renderRows has it.
 	frame.tiles = view._tileViews.data();
+	frame.changedTiles = view._snapshotTracked ? &view._snapshotChanged : nullptr; // (see FirstPersonGpu::State::encodeTiles)
+	frame.tilesOf = &view;
 	frame.tileFlags = view._tileFlags.data();
 	frame.swings = view._doorSwings.data();
 	frame.swingCount = (int)view._doorSwings.size();

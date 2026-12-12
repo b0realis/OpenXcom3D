@@ -1570,6 +1570,19 @@ private:
 	bool hasLightsOrDevices(const Tile *tile, const TileView &tileView) const;
 	std::vector<Uint8> _snapshotQuiet; // per tile, a frame's snapshot on the view's threads: 1 left to the game's thread, 2 lights or devices to note there, 4 fire or smoke
 	std::vector<Uint8> _objectBehind; // per tile, at the frame's snapshot: its object drawn behind the units (Tile::isBackTileObject), for 3DIso's map order (see isoKeysSetup)
+	// The snapshot read by what changed (see snapshotTiles): OXCE's tiles' change count at this view's last (Tile::noteChange),
+	// its per-tile findings whole and of this map, frames still read whole, the rolling share read all the same, the eye then
+	// and the light's switches then; per tile: smoke or fire seen, lights or devices to note, restless; their lists; this
+	// frame's tiles read anew (for the card, see FirstPersonGpu::Frame::changedTiles), and whether only those were.
+	Uint32 _snapshotSeenCount = 0;
+	bool _snapshotTrackReady = false;
+	int _snapshotFullFrames = 0, _snapshotRoll = 0;
+	double _snapshotEye[3] = {};
+	Uint64 _snapshotLightKey = 0;
+	std::vector<Uint8> _snapshotSmoke, _snapshotLit, _snapshotMark, _restlessByte;
+	std::vector<int> _litTiles, _restlessList, _snapshotChanged;
+	bool _restlessStale = true, _snapshotTracked = false;
+	void setRestless(int index, bool restless);
 	/// The part of a tile's snapshot that is read afresh every frame: its light, the fog of war, its smoke and fire.
 	void snapshotTileLight(int index, Tile *tile);
 	/// Notes a tile's parts and fire on the first frame, so later frames can tell changes.

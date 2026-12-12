@@ -43,7 +43,7 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 ## 1.19-experimental (a pre-release)
 
-A test build of the new renderer ([notes](docs/releases/v1.19-experimental.md)); 1.18 stays the stable release. On The X-Com Files' biggest city map at 2560x1440: **first person 9.7 -> 64 fps**, **3DIso 41 -> 91 fps**; the 3D view shown straight from the graphics card on Linux and Windows. Hot-fixed 2026-12-11 with 1.18's *3DIso aim* (#308) and softer obliteration (#307), and 3DIso's fixed work each frame cut, a fifth to a third faster on a slower processor like a Steam Deck's (#309).
+A test build of the new renderer ([notes](docs/releases/v1.19-experimental.md)); 1.18 stays the stable release. On The X-Com Files' biggest city map at 2560x1440: **first person 10.4 -> 66.6 fps**, **3DIso 63.5 -> 345 fps**; the 3D view shown straight from the graphics card on Linux and Windows. Hot-fixed 2026-12-11 with 1.18's *3DIso aim* (#308) and softer obliteration (#307); hot-fixed 2026-12-12 with 3DIso drawn and shown wholly on the graphics card (#309).
 
 ## New in 1.18
 

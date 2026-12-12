@@ -74,6 +74,8 @@ public:
 	struct Frame
 	{
 		const FirstPersonView::TileView *tiles;   // the tile snapshot, one per tile
+		const std::vector<int> *changedTiles = nullptr; // ... the tiles read anew since the view's last snapshot, in order (see snapshotTiles): only those can differ from its last frame's; null: any
+		const void *tilesOf = nullptr;            // ... the view whose snapshot it is
 		const Uint8 *tileFlags;                   // the byte per tile the walk reads first
 		const FirstPersonView::DoorSwing *swings; // the doors swinging this frame
 		int swingCount;

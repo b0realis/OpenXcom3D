@@ -1208,7 +1208,11 @@ struct FirstPersonGpu::State
 		std::vector<Uint32> tiles;        // the tiles' shapes (see keepIsoShading)
 		int shift[2] = { 0, 0 };          // this frame's pixel + shift: the same place in the last one's
 		bool taken = false;               // this frame takes the last one's (see keepIsoShading)
+		Uint32 tilesAtEncode = 0;         // the encoding (see encodes) its tiles' shapes were compared with last
 	} isoKept;
+	const void *tilesEncodedOf = nullptr; // (the view whose snapshot the tiles were encoded from last, and whether only its tiles read anew were: see encodeTiles)
+	bool tilesListed = false;
+	Uint32 encodes = 0; // (encodeTiles's count)
 	// 3DIso drawn on the card whole (the turned view's passes, see FirstPersonView::setIsoOnCard): its shading kept by the light
 	// pass, as the old 3DIso program keeps it (see keepIsoShading, ISO_KEPT in LEAN_LIGHT); this frame's, and broken for good.
 	bool lightKept = false, lightKeptBroken = false;
@@ -2589,9 +2593,19 @@ void FirstPersonGpu::State::encodeTiles(const Frame &frame)
 	}
 	// (Each tile's numbers made into a copy and compared with what they were: only the runs of tiles that changed are sent,
 	// see draw. Sent whole, 4 MB a frame on X-Com Files' downtown, compared and copied whole too, whatever changed.)
+	// (Only the tiles the view read anew, where the last frame encoded was the same view's: no other tile's snapshot changed,
+	// see FirstPersonView::snapshotTiles; a still 3DIso picture compared a few hundred tiles, not the map's 64,000: a player,
+	// GitHub issue #309.)
 	const size_t MostRuns = 256, RunGap = 64;
-	for (size_t index = 0; index < count; ++index)
+	const bool listed = frame.changedTiles && frame.tilesOf == tilesEncodedOf && !tilesWhole;
+	tilesEncodedOf = frame.tilesOf;
+	tilesListed = listed;
+	++encodes;
+	const size_t steps = listed ? frame.changedTiles->size() : count;
+	for (size_t step = 0; step < steps; ++step)
 	{
+		const size_t index = listed ? (size_t)(*frame.changedTiles)[step] : step;
+		if (index >= count) continue;
 		const FirstPersonView::TileView &tile = frame.tiles[index];
 		Uint32 *const kept = &tileUints[index * TileUints];
 		Uint32 uints[TileUints];
@@ -4539,8 +4553,15 @@ void FirstPersonGpu::State::keepIsoShading(const Frame &rays, int columns, int r
 	if (!sameMap) kept.tiles.assign(tileCount * ShapeNumbers, 0);
 	std::vector<size_t> changed;
 	bool tooMany = !sameMap;
-	for (size_t tile = 0; tile < tileCount; ++tile)
+	// (only the tiles the view read anew where this frame's encoding took only those and the last compared here was the one
+	// before it: no other tile's numbers moved since, see encodeTiles)
+	const bool listedHere = sameMap && tilesListed && rays.changedTiles && kept.tilesAtEncode + 1 == encodes;
+	kept.tilesAtEncode = encodes;
+	const size_t steps = listedHere ? rays.changedTiles->size() : tileCount;
+	for (size_t step = 0; step < steps; ++step)
 	{
+		const size_t tile = listedHere ? (size_t)(*rays.changedTiles)[step] : step;
+		if (tile >= tileCount) continue;
 		const Uint32 *now = &tileUints[tile * TileUints];
 		const Uint32 shape[ShapeNumbers] = { now[0], now[1], now[2], now[3], now[5], rays.tileFlags[tile] };
 		Uint32 *was = &kept.tiles[tile * ShapeNumbers];
