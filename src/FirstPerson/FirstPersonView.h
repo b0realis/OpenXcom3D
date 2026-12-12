@@ -88,6 +88,11 @@ class BattleItem;
 namespace FirstPerson { class DamageNumbers; }
 struct AmbientScene;
 
+/// How many times the renderer on the graphics card was opened again (the self-check found the card's compiler wrong: see
+/// FirstPersonViewGpu.cpp, reopenWithLlvm): what a view or the mode keeps of the card's from before (a frame started ahead,
+/// a picture left there and its fence) is forgotten, never handed to the new one.
+unsigned firstPersonGpuGeneration();
+
 /// VR's weapon in hand (see FirstPersonView::setHeldModel): voxels across for each of the desktop weapon's own units. Held
 /// where the desktop draws it, its muzzle sits about 12 voxels (1.2 m) out, as far as the desktop's shots start from the
 /// eye (see beginShot), and its near end about a third of a metre in front of the eye; in a hand, a rifle is about 0.7 m.
@@ -352,6 +357,7 @@ public:
 		Uint8 shaded[15][256];
 		Uint8 shadedKept[2][256]; // ... which of those steps are the colour darkened: shades 1 .. 8 a bit each in the first row, 9 .. 15 in the second (the full-colour picture takes the colour itself darkened there, see shadedRgb)
 		Uint8 unseenTint[256]; // each colour as unexplored terrain shows it, drawn ("Unseen terrain": Visible): toned towards slate grey
+		Uint8 charTint[256];   // each colour charred (setting "Gore", a body fire killed): darker and greyer, see charredBody
 		Uint8 flareFire[3];    // flare flame: red, orange, yellow
 		static constexpr int HazeSteps = 8; // the distance haze blends colours towards the haze in this many steps
 		Uint8 hazeTint[HazeSteps + 1][256]; // each colour blended towards the haze, step 0 (itself) .. HazeSteps (the haze)
@@ -457,7 +463,7 @@ public:
 	/// engine's OpenGL output, see gpuPresent): its texture, and the fence the window waits for before showing it. Taken once.
 	bool cardOnCard(unsigned &texture, void *&fence)
 	{
-		if (!_cardOnCard) return false;
+		if (!_cardOnCard || _cardGeneration != firstPersonGpuGeneration()) return false; // (one of a card opened again since: gone)
 		texture = _cardTexture;
 		fence = _cardFence;
 		_cardOnCard = false;
@@ -937,6 +943,15 @@ public:
 	void softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn);
 	/// Setting "Obliteration": a unit blown apart isn't drawn again, nor its body lying on the floor.
 	void hideObliterated(const BattleUnit *unit) { _obliterated.insert(unit); }
+	/// Setting "Gore": was the unit (its body) killed by fire, so drawn charred (SavedBattleGame::getCharred)?
+	bool charredBody(const BattleUnit *unit) const;
+	/// ...of the picture composed in the sprite buffer, a share of the pixels (by the dither, steady from frame to frame) charred.
+	void tintCharred(float share);
+	/// ...a unit fire killed going down: it chars over CharFallMs from when it was first seen dead, and puffs out a cloud of
+	/// smoke-coloured haze the first time (see charPuff). The share charred, 0 to 1.
+	float charring(const BattleUnit *unit, Uint32 now);
+	/// ...the cloud of haze, as a cloud of blood rises under water, in the colour of smoke, from its middle.
+	void charPuff(const BattleUnit *unit);
 	/// ...3DIso without its 3D effects (no pieces fly there): the game's own death plays on, the unit fading out as it goes
 	/// down, toward its burst's colour (see fadeObliterated); then it isn't drawn either.
 	void fadeObliterated(const BattleUnit *unit, int burn, bool hot);
@@ -1784,6 +1799,7 @@ private:
 	struct UnitWatch { int health; int stun; bool out; bool dead; Uint32 hitTick; float push[2]; bool killMarked = false; };
 	std::unordered_map<const BattleUnit*, UnitWatch> _watchedUnits; // hits and kills, for flinches and hitmarkers
 	std::unordered_set<const BattleUnit*> _obliterated; // units blown apart (setting "Obliteration"): neither they nor their bodies are drawn
+	std::unordered_map<const BattleUnit*, Uint32> _charFalls; // units fire killed (setting "Gore"), when first seen dead: see charring
 	/// Whether a unit was blown apart (setting "Obliteration", see obliterateUnit).
 	bool isObliterated(const BattleUnit *unit) const { return !_obliterated.empty() && _obliterated.count(unit) != 0; }
 	/// A unit fading out as it goes down (see fadeObliterated): when it began, the colour it fades toward, and whether that is
@@ -1887,6 +1903,8 @@ private:
 		int depthBlockColumns = 0;                     // a square where everything is nearer than the sprite isn't looked at (see cullSmokeDraws)
 		int capLevels = 0;                             // above 0: see-through smoke builds up on a pixel to this (of SeeThroughLevels) and no further (see _smokeVeil)
 		bool steady = false;                           // the sprite and its opacity map stay as they are and where they are through the frame (the smoke's, kept by the view): the card looks them up by where they are
+		int *atlasAt = nullptr;                        // if given (a steady sprite that never changes, the smoke's: see SoftSmoke::atlasAt), where its bytes are in the card's
+		Uint32 *atlasGeneration = nullptr;             // sprite atlas, kept from frame to frame, and the atlas's generation then (see gpuRecordSprite)
 	};
 	SeeThroughSprite _faintPile = { nullptr, 1.0f };    // how the pile pointed at past is drawn (see drawFloorItems)
 	/// A standing sprite isn't cut off below any floor (see SpriteDraw::floorCut, floorUnderside).
@@ -1991,6 +2009,9 @@ private:
 	bool _cardOnCard = false;            // ... and left there for the game's window (see cardOnCard): its texture and fence
 	unsigned _cardTexture = 0;
 	void *_cardFence = nullptr;
+	unsigned _cardGeneration = 0;        // the renderer's opening (firstPersonGpuGeneration) what the view keeps of the card's is from
+	/// What the view keeps of the card's from before it was opened again (see firstPersonGpuGeneration), forgotten.
+	void gpuForgetOldCard();
 	std::vector<Uint32> _cardPicture;    // ... it, a 0xFFRRGGBB number a pixel
 	std::vector<Uint8> _gpuBeforeLast;   // (the check) the picture before the CPU's last passes
 	/// Puts the frame together on the card, once the CPU's last passes are drawn.
@@ -2189,6 +2210,8 @@ private:
 	struct SoftSmoke
 	{
 		Surface *colors = nullptr; std::vector<Uint8> opacity; bool smooth = false; // (smooth: an original frame from the upscaler)
+		mutable int atlasAt = -1;                         // where its bytes are in the card's sprite atlas (-1: not yet), for the atlas of
+		mutable Uint32 atlasGeneration = 0;               // this generation (see gpuRecordSprite): never looked for again while that lasts
 		mutable std::vector<int> runStart;                // each row's runs of coloured pixels, found once (see findRuns): where the
 		mutable std::vector<std::pair<int, int>> runs;    // row's runs begin in runs (one more at the end), and the runs themselves
 		/// Notes each row's runs of coloured pixels, once.
@@ -2530,7 +2553,7 @@ private:
 		bool overEverything = false, bool mark = false, int isoLevel = -1);
 	/// Leaves a bullet hole or scorch mark.
 	void addDecal(const float pos[3], int size, int darkness);
-	/// Setting "Obliteration gore": a drop of a burst's blood met a wall, a floor or a ceiling there: it stains it (see drawDecals).
+	/// Setting "Gore": a drop of a burst's blood met a wall, a floor or a ceiling there: it stains it (see drawDecals).
 	void addGore(const float pos[3], Uint8 color, float radius, int face = -1);
 	/// The screen rectangle round a shade on the ground.
 	bool groundShadeBox(const double centre[3], double reach, double endX, double endY, int &left, int &top, int &right, int &bottom) const;

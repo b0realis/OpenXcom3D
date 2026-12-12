@@ -95,7 +95,7 @@ public:
 		Group group;          // Where it comes from.
 		Uint8 burn = 0;       // A piece of a body (CHUNK): the shades it chars by as it flies, as the map burns a unit
 		                      // beyond its overkill over its fall (see FirstPersonView::drawParticles).
-		Uint8 stain = 0;      // A drop of blood (CHUNK) that stains what it first meets (setting "Obliteration gore"; see update's `met`).
+		Uint8 stain = 0;      // A drop of blood (CHUNK) that stains what it first meets (setting "Gore"; see update's `met`).
 	};
 private:
 	std::vector<Particle> _particles; // The living particles.

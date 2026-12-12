@@ -430,6 +430,14 @@ firstPerson:
   #           or drawn (as ever: the legs are whatever their colours)
   #   blood: { color: [r, g, b], bleeds: true } (its blood: see the blood entries at the table's head; the names of an
   #           entry with blood are taken whole, as armour types and races)
+  #   corpse: its corpse's own pictures, files of the mods (a unit one tile big, dead or out cold): a file, the picture its
+  #           body lies in on the floor, drawn instead of its corpse item's floor sprite on the map, in 3D and in 3DIso (as
+  #           FLOOROB.PCK's: 32 by 40 pixels, the floor's diamond in its lower 16 rows); or { floor: file, inventory: file },
+  #           either or both: inventory, a picture as a corpse item's inventory picture (as BIGOBS.PCK's: the body seen
+  #           from above, its head at the top), which its voxel body lies as in 3D (setting "Voxel units"; the inventory
+  #           screen keeps the item's own). 8-bit PNG files, the game's battlescape palette's indices, colour 0 clear; a
+  #           path in the mods (Resources/...). none: its corpse item's own pictures, as ever (to take a unit out of an
+  #           earlier entry)
   # A name of one star, "*", is every unit.
   # A later entry (or a later mod's) overrides what it sets.
   units:
@@ -476,6 +484,32 @@ firstPerson:
     # games' civilians. Whole names: STR_SECTOID_SOLDIER is no person
     - names: [STR_SOLDIER, MALE_CIVILIAN, FEMALE_CIVILIAN, SAILOR_CIVILIAN, DOCKER_CIVILIAN]
       humanoid: standard
+    # The original games' civilians' corpses, in pictures the big mods draw for their own civilians of the same look (a
+    # tester, GitHub issue #311: "avoid ugly 'corpse smears' in vanilla"; the owner: "Make the unit table cover also
+    # corpses"). Named by their armours, whole names (the two games' civilians share their unit types and corpse items):
+    # no unit of XPiratez's or The X-Com Files' own is named so.
+    # UFO's man and woman (CIVM_ARMOR, CIVF_ARMOR) lay in 3D as the generic soldier's corpse (their corpse items' inventory
+    # picture): The X-Com Files' civilian man's and casual woman's inventory corpse pictures, in UFO's palette (art from
+    # The X-Com Files, by Solarius Scorch and The X-Com Files team). Their floor pictures stay UFO's own, as The X-Com
+    # Files keeps them for those two.
+    - names: [CIVM_ARMOR]
+      corpse: { inventory: Resources/OpenXcom3D/Corpses/ufo_civilian_male_inventory.png }
+    - names: [CIVF_ARMOR]
+      corpse: { inventory: Resources/OpenXcom3D/Corpses/ufo_civilian_female_inventory.png }
+    # TFTD's sailor, docker, surfer (the fat man, its male civilian) and bikini girl (SAILOR_ARMOR, DOCKER_ARMOR,
+    # SURFER_ARMOR, BIKINI_GIRL_ARMOR) lay in a smear, and had no inventory picture: XPiratez's sailor's, fat man's and
+    # bikini girl's corpse pictures, the docker in the sailor's with his overalls' grey (the tester: "pallet swap all
+    # clothes to one solid color for dock worker"), the sailor's uniform in his teal, the fat man without the rifle beside
+    # him, in TFTD's palette, the skin, hair and clothes in the TFTD civilians' own shades (art from XPiratez, by Dioxine
+    # and the XPiratez team)
+    - names: [SAILOR_ARMOR]
+      corpse: { floor: Resources/OpenXcom3D/Corpses/tftd_sailor_floor.png, inventory: Resources/OpenXcom3D/Corpses/tftd_sailor_inventory.png }
+    - names: [DOCKER_ARMOR]
+      corpse: { floor: Resources/OpenXcom3D/Corpses/tftd_docker_floor.png, inventory: Resources/OpenXcom3D/Corpses/tftd_docker_inventory.png }
+    - names: [SURFER_ARMOR]
+      corpse: { floor: Resources/OpenXcom3D/Corpses/tftd_fatman_floor.png, inventory: Resources/OpenXcom3D/Corpses/tftd_fatman_inventory.png }
+    - names: [BIKINI_GIRL_ARMOR]
+      corpse: { floor: Resources/OpenXcom3D/Corpses/tftd_bikini_floor.png, inventory: Resources/OpenXcom3D/Corpses/tftd_bikini_inventory.png }
     # ghosts (XPiratez, The X-Com Files): there, but seen through
     - names: [GHOST*, "*GHOST", SPECTRE, SPECTER, SPECTRAL, POLTERGEIST, PHANTOM, PHANTASMAL, APPARITION]
       seeThrough: 50

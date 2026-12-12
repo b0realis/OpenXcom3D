@@ -515,14 +515,14 @@ void FirstPersonView::addDecal(const float pos[3], int size, int darkness)
 	}
 }
 
-/// Setting "Obliteration gore" (see addGore): the most a stain grows to as drops land on it (a burst's pool stays as big as
+/// Setting "Gore" (see addGore): the most a stain grows to as drops land on it (a burst's pool stays as big as
 /// it is), how near (a share of the two radii) a drop of the same blood lands to join it, and the most stains in a battle
 /// (the oldest go first).
 const double GoreRadiusMost = 3.0, GoreJoin = 0.75;
 const size_t GoreStainsMost = 3000;
 
 /**
- * Setting "Obliteration gore": a drop of the blood a unit burst into (setting "Obliteration") met a wall, a floor or a
+ * Setting "Gore": a drop of the blood a unit burst into (setting "Obliteration") met a wall, a floor or a
  * ceiling: it leaves a stain there, in its colour, for the rest of the battle and in the save (SavedBattleGame::getGore),
  * which every view draws (drawDecals; 3DIso with its effects). A drop landing on a stain of the same blood makes it
  * bigger (its area by the drop's) instead: a spray's drops pool into splashes, and a battle keeps few marks. The owner,
@@ -695,7 +695,7 @@ void FirstPersonView::drawDecals()
 	// mark smaller than half a pixel still darkens the one pixel it falls on, so a far hole is a
 	// dot, never nothing (a player's report: holes on objects came and went by range and by luck).
 	// (one mark: where it is, its radius in voxels, the shades its core and its edge darken by; a bloodstain, setting
-	// "Obliteration gore": its colour, at the shade of the surface where that is darker, its core `coreShades` darker still)
+	// "Gore": its colour, at the shade of the surface where that is darker, its core `coreShades` darker still)
 	auto drawMark = [&](const double world[3], double radius, int coreShades, int edgeShades, Uint8 stain)
 	{
 		double screenX, screenY, depth;
@@ -769,7 +769,7 @@ void FirstPersonView::drawDecals()
 			}
 		}
 	};
-	// Setting "Obliteration gore": the bursts' bloodstains (kept in the save, see addGore), under the newer marks.
+	// Setting "Gore": the bursts' bloodstains (kept in the save, see addGore), under the newer marks.
 	if (Options::fpsObliterationGore)
 	{
 		// (only a stain on a face the eye is in front of: a mark is a ball round its point, and a stain on the inside of a hull

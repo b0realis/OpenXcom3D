@@ -41,9 +41,9 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 **But be careful!** It can be a traumatic experience.
 
-## 1.19-experimental (a pre-release)
+## 1.19-experimental-2 (a pre-release)
 
-A test build of the new renderer ([notes](docs/releases/v1.19-experimental.md)); 1.18 stays the stable release. On The X-Com Files' biggest city map at 2560x1440: **first person 10.4 -> 66.6 fps**, **3DIso 63.5 -> 345 fps**; the 3D view shown straight from the graphics card on Linux and Windows. Hot-fixed 2026-12-11 with 1.18's *3DIso aim* (#308) and softer obliteration (#307); hot-fixed 2026-12-12 with 3DIso drawn wholly on the graphics card, on a Mac too (#309), and the map's plain click and Ctrl as the game's own again, the safe way down a key of its own (#312).
+The second test build of the new renderer ([notes](docs/releases/v1.19-experimental-2.md)); 1.18 stays the stable release. On The X-Com Files' biggest city map at 2560x1440: **first person 10.4 -> 66.6 fps**, **3DIso 63.5 -> 345 fps**, 3DIso drawn wholly on the graphics card, shown straight from it on Linux and Windows. Smoke faster (#309), the Steam Deck's faster shader compiler kept where it draws right, and 1.18's hot-fix: one *Obliteration* setting and *Gore* (#310), the civilians' corpses (#311), *Kill feed* (#314).
 
 ## New in 1.18
 
@@ -194,6 +194,10 @@ All changes on top of it are in one file, [`openxcom3d.patch`](openxcom3d.patch)
 To the open-source community and the GNU project, whose tools and licence make work like this possible, and to the **OpenXcom** and **OpenXcom Extended** developers — SupSuper, Meridian and everyone who contributed — for doing an amazing job keeping this game alive. OpenXcom3D is only a small addition on top of their work.
 
 To **John Carmack** and **id Software**, for spearheading 3D games. Wolfenstein 3D, Doom and Quake showed the world what a ray cast through a grid and a fast loop could do, and every first-person game since stands on their shoulders, this one included: its 3D view is a ray caster at heart. The cheats in the 3D view, **Doom mode**, **IDKFA** and **IDDQD**, are a small tribute to you. Thank you, guys!
+
+To **tapahob**, for the kill feed (pull request #314).
+
+To **Dioxine and the XPiratez team** and **Solarius Scorch and The X-Com Files team**: the original games' civilians lie in corpse pictures from your mods (GitHub issue #311). Thank you!
 
 The original games and their data belong to their owners. OpenXcom, OpenXcom Extended and OpenXcom3D are free software under the [GNU GPL v3](LICENSE).
 

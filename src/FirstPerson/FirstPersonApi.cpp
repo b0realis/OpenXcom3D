@@ -80,6 +80,12 @@
 #include "../Mod/MapData.h"
 #include "../Battlescape/Pathfinding.h"
 #include "../Engine/Language.h"
+#include "../Engine/FileMap.h"
+#include "../Mod/RuleSoldier.h"
+#include "../Mod/Unit.h"
+#include "../Savegame/Soldier.h"
+#include <memory>
+#include <tuple>
 
 namespace OpenXcom
 {
@@ -159,7 +165,7 @@ static void forgetOverkillVerdict();
 
 FirstPersonMode *create(Game *game, BattlescapeState *state)
 {
-	forgetOverkillVerdict(); // (setting "Obliteration in UFO and TFTD": the loaded mods asked again, see modHasOverkill)
+	forgetOverkillVerdict(); // (setting "Obliteration": the loaded mods asked again, see modHasOverkill)
 	if (!game->getMod()->getFirstPerson().isEnabled())
 	{
 		return nullptr;
@@ -615,7 +621,6 @@ const struct { const char *id; HiddenAs as; } HiddenSettings[] = {
 	{ "fpsHitFlash", HIDDEN_FIXED },            // a unit hit flashes, with "Muzzle flashes" (which says so: flashes from gunfire, hits and blasts)
 	{ "fpsForceArcing", HIDDEN_FIXED },         // an arcing shot the game would refuse fires anyway (the owner's call)
 	{ "fpsRightClickDoors", HIDDEN_FIXED },     // a right click on a door opens it, as on the map (the owner's call)
-	{ "fpsObliterationAllMods", HIDDEN_FIXED }, // folded into "Universal obliteration" (GitHub issue #296: "no need for 2 settings"; a profile with it on has that one on)
 	{ "fpsWallPaint", HIDDEN_FIXED },           // All rooms: every wall's face the map never shows in the paint of the side it faces (GitHub issue #264: "lets have All rooms always")
 	{ "fpsTacticalMapIso", HIDDEN_FOLDED },     // into "Tactical map": Off, In 3D, Both views
 	{ "fpsCrosshairCosts", HIDDEN_FOLDED },     // into "Shot info": Off, Basic, Costs, Damage, Full
@@ -627,6 +632,8 @@ const struct { const char *id; HiddenAs as; } HiddenSettings[] = {
 	{ "fpsFlightCostOverride", HIDDEN_FOLDED }, // into "Flight cost per level": Rules, 0 to 24
 	{ "fpsDamageOverkill", HIDDEN_FOLDED },     // into "Damage numbers": Off, On, Overkill (GitHub issue #262)
 	{ "fpsBlastBubble", HIDDEN_FOLDED },        // into "Blast radius": Off, Ring, Bubble (GitHub issue #291)
+	{ "fpsObliterationClassic", HIDDEN_FOLDED }, // into "Obliteration": Off, On, Override (GitHub issue #310: "1 obliteration option")
+	{ "fpsObliterationAllMods", HIDDEN_FOLDED }, // the same (Override; folded into the one above since GitHub issue #296, apart again)
 	{ "FPS", HIDDEN_ELSEWHERE },                // the game's frame rate limit (its own General tab)
 	// ("fpsCounter", the game's frame counter (F7): listed again under the graphics card's section, the owner's word)
 	{ "fpsVrMode", HIDDEN_DESKTOP },            // VR: the Meta Quest's (a desktop has no headset; VR mode Off)
@@ -662,7 +669,7 @@ bool hiddenAs(const std::string &id, HiddenAs &as)
 
 }
 
-/// Setting "Obliteration in UFO and TFTD": a unit's health must go below minus this share of its full health for it to
+/// Setting "Obliteration" (On, Override): a unit's health must go below minus this share of its full health for it to
 /// leave no corpse (see overKillShare).
 const float ClassicOverKill = 0.75f;
 
@@ -679,7 +686,7 @@ static bool ClassicOverkillHere = false; // (the last mod a hit was asked of has
 static const Mod *OverkillModKnown = nullptr;
 static bool OverkillModHas = false;
 
-/// Setting "Obliteration in UFO and TFTD": the loaded mods are asked again whether they have overkill of their own (a
+/// Setting "Obliteration": the loaded mods are asked again whether they have overkill of their own (a
 /// battle starting, see FirstPerson::create).
 static void forgetOverkillVerdict()
 {
@@ -703,7 +710,7 @@ static bool modHasOverkill(const Mod *mod)
 		const RuleDamageType *damage = item->getDamageType(), *melee = item->getMeleeType();
 		if ((hurts && item->getPower() > 0 && damage && !damage->IgnoreOverKill) || (item->getMeleePower() > 0 && melee && !melee->IgnoreOverKill))
 		{
-			Log(LOG_VERBOSE) << "OpenXcom3D: \"Obliteration in UFO and TFTD\" stays out: " << name << " has overkill of its own (the loaded mods set it; with \"Obliteration in every mod\" their explosives, lasers and plasma without it get it)";
+			Log(LOG_VERBOSE) << "OpenXcom3D: \"Obliteration\" On stays out: " << name << " has overkill of its own (the loaded mods set it; with Override their explosives, lasers and plasma without it get it)";
 			has = true;
 			break;
 		}
@@ -713,7 +720,7 @@ static bool modHasOverkill(const Mod *mod)
 }
 
 /**
- * Setting "Obliteration in UFO and TFTD": how far below 0 a unit's health must go, as a share of its full health, for
+ * Setting "Obliteration" (On, Override): how far below 0 a unit's health must go, as a share of its full health, for
  * it to leave no corpse (BattleUnit::getOverKillDamage): with the setting, where it holds (see overkillDamageType),
  * ClassicOverKill (the owner: "Make it 75%"; OXCE's 0.5 for every armour of the original games made a plasma squad
  * lose most corpses; XPiratez's armours have 0.75 to 1, The X-Com Files' 1.5); else the armour's own.
@@ -768,8 +775,8 @@ bool solidGroundBelow(const Mod *mod, const Tile *below)
 }
 
 /**
- * Setting "Universal obliteration" (once "Obliteration in UFO and TFTD"): the damage type a hit goes by (see
- * TileEngine::hitUnit). With the setting on, in every game and mod, an explosion's, a laser's and plasma's damage types
+ * Setting "Obliteration", On or Override (once "Obliteration in UFO and TFTD", then "Universal obliteration"): the
+ * damage type a hit goes by (see TileEngine::hitUnit). With the setting on, in every game and mod, an explosion's, a laser's and plasma's damage types
  * (TFTD's Gauss is the laser's, Sonic the plasma's) and a heavy armour-piercing bullet's don't ignore overkill, as XPiratez and The X-Com Files give theirs (their overkill is on 137 of XPiratez's 200 explosives, 52 of its
  * 69 plasma weapons, 19 of its 83 lasers; The X-Com Files': 54 of 94, 33 of 38, 40 of 50; seldom a bullet, a blade or
  * a stun): a unit they take below minus ClassicOverKill of its health (see overKillShare) dies leaving no corpse, as
@@ -783,20 +790,35 @@ bool solidGroundBelow(const Mod *mod, const Tile *below)
  * @param damage The hit's damage, as the game rolled it (before the unit's resistance and armour).
  * @return The type to go by: the hit's own, or the copy with overkill.
  */
-/// The least power of the round (its ammunition's, or the weapon's own) whose armour-piercing bullet "Universal obliteration"
+/// The least power of the round (its ammunition's, or the weapon's own) whose armour-piercing bullet "Obliteration" (On, Override)
 /// lets burst a unit (see overkillDamageType): a heavy cannon's shell (56), TFTD's gas cannon's (60) and hydro-jet cannon's (52),
 /// a mod's rail gun's; not a rifle's (30), a pistol's (26), TFTD's dart guns' (26) or jet harpoon's (32), nor the
 /// auto-cannon's (42). The owner: "normal rifles/pistols should not cause obliterations!"
 const int BulletBurstsFromPower = 50;
 /// The least damage of a hit (as the game rolled it, before the unit's resistance and armour) that bursts a unit past its
 /// overkill (a tester, GitHub issue #307: "Plasma, laser, explosive, don't gib under 50 ... better suits a lot of mods with
-/// lower power plasma or lasers"). Under it the explosions, lasers and plasma "Universal obliteration" gives overkill leave
+/// lower power plasma or lasers"). Under it the explosions, lasers and plasma "Obliteration" gives overkill leave
 /// the unit its corpse (see overkillHeldBack), and a hit past the overkill threshold, the setting's or a mod's own, shows
-/// softly in 3D (see unitKilledByHit).
+/// softly in 3D (see unitHitLanded).
 const int ObliterationDamageLeast = 50;
 
 /**
- * Setting "Universal obliteration": does it hold back the overkill it gives a hit's damage type (see overkillDamageType)? An
+ * Setting "Obliteration" (GitHub issue #310, a player: "1 obliteration option, with settings off, on, over-ride mod"): does
+ * its rule for the original games' explosives, lasers, plasma and heavy rounds hold in these rules (see overkillDamageType)?
+ * On: where no loaded mod gives any weapon overkill of its own (UFO, TFTD, a mod without it); Override: in such a mod
+ * too, for its weapons without it ("only alters weapons with literally no obliteration"). Off: never. Only with OpenXcom3D's
+ * mod on.
+ * @param mod The game's rules.
+ */
+static bool universalObliterationHere(const Mod *mod)
+{
+	if (!Options::fpsObliterationClassic || !mod || !mod->getFirstPerson().isEnabled()) return false;
+	const bool own = modHasOverkill(mod); // (notes whether the original games' share holds here: see overKillShare)
+	return Options::fpsObliterationAllMods || !own;
+}
+
+/**
+ * Setting "Obliteration" (On, Override): does it hold back the overkill it gives a hit's damage type (see overkillDamageType)? An
  * explosion's, a laser's or plasma's (with none of the mod's own) under ObliterationDamageLeast of damage. Only with
  * OpenXcom3D's mod on.
  * @param mod The game's rules.
@@ -806,21 +828,18 @@ const int ObliterationDamageLeast = 50;
  */
 static bool overkillHeldBack(const Mod *mod, const RuleDamageType *type, int damage)
 {
-	return Options::fpsObliterationClassic && mod && type && mod->getFirstPerson().isEnabled() && type->IgnoreOverKill && damage < ObliterationDamageLeast
+	return universalObliterationHere(mod) && type && type->IgnoreOverKill && damage < ObliterationDamageLeast
 		&& (type->ResistType == DT_HE || type->ResistType == DT_LASER || type->ResistType == DT_PLASMA);
 }
 
 const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch, int roundPower, int damage)
 {
-	if (!Options::fpsObliterationClassic || !type || !mod || !mod->getFirstPerson().isEnabled())
-	{
-		ClassicOverkillHere = false; // (without the setting, or OpenXcom3D's mod off: the game's own rules, see overKillShare)
-		return type;
-	}
-	// (Where a loaded mod has overkill of its own too, for its explosives, lasers and plasma that have none; its armours'
-	// shares as it sets them, see overKillShare: the owner, GitHub issue #284. Once the setting "Obliteration in every mod";
-	// one setting since GitHub issue #296, a player: "just have 'universal obliterations' too, no need for 2 settings".)
-	modHasOverkill(mod); // (notes whether the original games' share holds here: see overKillShare)
+	// (Off, or OpenXcom3D's mod off, or On in a mod with overkill of its own: the game's own rules, see overKillShare. With
+	// Override in such a mod too, for its explosives, lasers and plasma that have none; its armours' shares as it sets
+	// them, see overKillShare: the owner, GitHub issue #284. Once the setting "Obliteration in every mod"; folded into one
+	// setting by GitHub issue #296 ("no need for 2 settings"), a choice of the one row since GitHub issue #310.)
+	ClassicOverkillHere = false;
+	if (!type || !universalObliterationHere(mod)) return type;
 	if (!type->IgnoreOverKill) return type;
 	// (bullets too, armour-piercing: a rail gun's, a gauss gun's, a heavy cannon's shell; a
 	// player, GitHub issue #296: Final Mod Pack's heavy railgun "cannot, even when rolling upwards of 200 damage", where
@@ -853,8 +872,14 @@ bool isHiddenSetting(const std::string &id)
 void fixHiddenSettings()
 {
 	if (allSettingsListed()) return;
-	// ("Obliteration in every mod", folded into "Universal obliteration": a profile with it on has the one on, once)
-	if (Options::fpsObliterationAllMods) Options::fpsObliterationClassic = true;
+	// (the row "Obliteration" is Off, On or Override since GitHub issue #310: a profile with the bursts switched off, as
+	// the row once did, plays Off; see settlePresets for those from before it)
+	if (!Options::fpsObliteration)
+	{
+		Options::fpsObliteration = true;
+		Options::fpsObliterationClassic = Options::fpsObliterationAllMods = false;
+		Log(LOG_INFO) << "OpenXcom3D: \"Obliteration\" is Off (the profile had its bursts switched off)";
+	}
 	for (const OptionInfo &option : Options::getOptionInfo())
 	{
 		HiddenAs as;
@@ -868,8 +893,9 @@ namespace
 /// Which tables of presets these are (see gameplaySwitches, settlePresets): 1 since the owner's rulings on GitHub
 /// issue #193; 2 since "See-through corpses" is off in every preset (the owner: "should be off by default everywhere");
 /// 3 since a player's list of defaults on GitHub issue #299, all four parts on the owner's word (see gameplaySwitches,
-/// and "Graphics detail"'s Render scale, graphicsSwitches).
-constexpr int PresetTables = 3;
+/// and "Graphics detail"'s Render scale, graphicsSwitches); 4 since the one row "Obliteration" (GitHub issue #310), no
+/// value changed: a profile from before it with "Universal obliteration" on, which held in every mod, plays Override.
+constexpr int PresetTables = 4;
 
 /// A preset's value for a setting it leaves as it is (the player's, or what another group of presets has made it).
 constexpr int Kept = -9999;
@@ -1349,6 +1375,11 @@ static bool asItStarted(const PresetSwitch &presetSwitch)
  */
 void settlePresets()
 {
+	if (Options::fpsPresetTables < 4 && Options::fpsObliterationClassic)
+	{
+		Options::fpsObliterationAllMods = true; // (as it played: in every mod, see PresetTables)
+		Log(LOG_INFO) << "OpenXcom3D: \"Obliteration\" is Override (the profile had \"Universal obliteration\" on, which held in every mod)";
+	}
 	if (Options::fpsPresetTables < PresetTables)
 	{
 		// (both groups: "Graphics detail" changed in tables 3 too, its Render scale on the card)
@@ -1558,7 +1589,7 @@ void createOptions(std::vector<OptionInfo> &options)
 #if defined(__linux__) && !defined(__ANDROID__)
 	// (Mesa's AMD_DEBUG given a value, an empty one, which Mesa reads as none, unless the player gave one: while the game
 	// still runs on one thread, as it does here, before the game's window. The card may be opened again later with it
-	// changed, on the renderer's thread while the game's runs on, see FirstPersonGpu.cpp, acoBuildsWrong: changing a
+	// changed, on the renderer's thread while the game's runs on, see FirstPersonGpu.cpp, settleCompiler: changing a
 	// variable's value is safe beside a thread reading the environment, adding one isn't.)
 	setenv("AMD_DEBUG", "", 0);
 #endif
@@ -1572,6 +1603,7 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsCustomPreset", &fpsCustomPreset, "", "", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsPresetTables", &fpsPresetTables, 0, "", category)); // (which tables of presets the profile has seen: see settlePresets; unlisted)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsOpenGLOutputSet", &fpsOpenGLOutputSet, false, "", category)); // (the OpenGL output switched on for the GPU renderer, once: see FirstPerson::beforeDisplay; unlisted)
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsCardCompiler", &fpsCardCompiler, "", "", category)); // (Mesa's compiler found right for the card and its driver, see FirstPersonGpu::Compiler; unlisted)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsKeyDefaults", &fpsKeyDefaults, 0, "", category)); // (the defaults a profile from before was given, once each: see settleOptions; unlisted)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsMapZoom", &fpsMapZoom, 0, "", category)); // (the tactical map's zoom as the player last had it; 0: not chosen yet; unlisted)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsGraphicsDetail", &fpsGraphicsDetail, 1, "STR_FPS_GRAPHICS_DETAIL", category));
@@ -1816,9 +1848,11 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsSmoothFire", &fpsSmoothFire, true, "STR_FPS_SMOOTH_FIRE", category));
 	// A unit killed beyond the game's own overkill (its rule for one that leaves no corpse) bursts into the pieces of its
 	// body, and a blast bursts the bodies lying on the floor (a player, GitHub issue #257; the owner: "Lets just do
-	// obliteration effect - also bodies on the floor"); off, it goes down and is gone, as on the map.
+	// obliteration effect - also bodies on the floor"). Since GitHub issue #310 its row is Off, On or Override, setting the two
+	// below with it ("1 obliteration option"), and this one stays on: the bursts of a mod's own overkill show with Off too.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliteration", &fpsObliteration, true, "STR_FPS_OBLITERATION", category));
-	// (the blood of a burst stains the walls, floors and ceilings it lands on: the owner, on GitHub issue #284)
+	// "Gore" (once "Obliteration gore"): the blood of a burst stains the walls, floors and ceilings it lands on (the owner, on
+	// GitHub issue #284); since GitHub issue #310 a kill far past a unit's health sprays its blood, and fire chars a body.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliterationGore", &fpsObliterationGore, true, "STR_FPS_OBLITERATION_GORE", category));
 	// (a burst close before the eye spatters the 3D view with its blood, running down: the owner, "Make the whole obliteration visceral")
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliterationLens", &fpsObliterationLens, true, "STR_FPS_OBLITERATION_LENS", category));
@@ -1834,9 +1868,10 @@ void createOptions(std::vector<OptionInfo> &options)
 	// theirs (the owner: "make a setting ... obliteration in UEU and TFTD on/off. And replicate xpiratez and xcom files
 	// obliteration for og games also"): a unit they take past minus three quarters of its health (the owner: "Make it 75%") leaves no corpse (and with
 	// "Obliteration" bursts in 3D). Only where no loaded mod gives any weapon overkill of its own. Off by default: it
-	// changes the games' rules (corpses lost). See overkillDamageType.
+	// changes the games' rules (corpses lost). See overkillDamageType. "Obliteration" On since GitHub issue #310.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliterationClassic", &fpsObliterationClassic, false, "STR_FPS_OBLITERATION_CLASSIC", category));
-	// (the same rule in mods with overkill of their own, for their weapons without it: the owner, on GitHub issue #284)
+	// (the same rule in mods with overkill of their own, for their weapons without it: the owner, on GitHub issue #284;
+	// "Obliteration" Override since GitHub issue #310)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsObliterationAllMods", &fpsObliterationAllMods, false, "STR_FPS_OBLITERATION_ALL_MODS", category));
 	// Screen shake (a player, GitHub issue #67): off, nothing shakes the view (explosions, hits,
 	// falls, landings, panic, one's own shots).
@@ -2009,6 +2044,10 @@ void createOptions(std::vector<OptionInfo> &options)
 	// an expanded setting of damage numbers"): the row "Damage numbers" sets it, Off / On / Overkill (see foldedChoice).
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsDamageOverkill", &fpsDamageOverkill, false, "STR_FPS_DAMAGE_OVERKILL", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsHitLogDetail", &fpsHitLogDetail, false, "STR_FPS_HIT_LOG_DETAIL", category)); // (the owner: whom, how much, who fell)
+	// The battle's latest kills and knockouts in the screen's top right corner, as a shooter shows them, on the map, in first
+	// person and in 3DIso (a player's pull request, GitHub #314, by tapahob; the owner: "an on off setting", off by default):
+	// see FirstPersonKillFeed.
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsKillFeed", &fpsKillFeed, false, "STR_FPS_KILL_FEED", category));
 	// Staying in the 3D view during the alien turn, starting battles in it, and the debug cheat
 	// "doom mode" (endless time units and energy), with its two extras, each doom mode plus
 	// more: IDKFA (endless ammo) and IDDQD (invincible soldiers); in doom mode grenades go off in
@@ -2443,13 +2482,78 @@ bool safePathHeld(const SavedBattleGame *save)
 		&& isKeyHeld(Options::keyFpsSafePath);
 }
 
+namespace
+{
+/// Setting "Gore": a shot's hits on one unit (see unitHitLanded): a shotgun's pellets summed for the spray of a kill far past a
+/// unit's health (a player, GitHub issue #310: "should consider multi shot damage, shotguns, for OK threshold (IE, 15x7 can hit
+/// OK threshold for blood spurt, but NOT full gib)"). A shot is a round fired or a throw (shotStarted), a blast or a blow none
+/// fired; its hits are its striker's with the same ammunition (or weapon), ShotHitsMs at most apart.
+struct ShotHits
+{
+	int shot, unit, striker, ammo; // (the shot, see ShotSerial; the unit's, the striker's and the ammunition's ids, -1 for none)
+	Uint32 last;                   // when its last hit landed
+	int healthBefore;              // the unit's health before the shot's first hit
+	int healthDamage;              // the health the hits took before the game's floor (those after it died, see deadUnitHit)
+	int armourCut;                 // what the last hit that hurt it lost to its armour and the rest: its damage less its health's
+	bool done;                     // it burst or sprayed already
+};
+int ShotSerial = 0;
+std::vector<ShotHits> ShotHitsKept;
+const Uint32 ShotHitsMs = 3000;
+
+/// ...the hits on this unit by this striker with this ammunition in the shot in flight (null if none, without `fresh`; with
+/// it a new count from `healthBefore`). Hits of other shots and long gone are forgotten.
+ShotHits *shotHitsOf(const BattleUnit *unit, const BattleActionAttack &attack, int healthBefore, bool fresh)
+{
+	const Uint32 now = SDL_GetTicks();
+	ShotHitsKept.erase(std::remove_if(ShotHitsKept.begin(), ShotHitsKept.end(),
+		[now](const ShotHits &hits) { return hits.shot != ShotSerial || now - hits.last > ShotHitsMs; }), ShotHitsKept.end());
+	const int striker = attack.attacker ? attack.attacker->getId() : -1, ammo = attack.damage_item ? attack.damage_item->getId() : -1;
+	for (ShotHits &hits : ShotHitsKept)
+	{
+		if (hits.unit == unit->getId() && hits.striker == striker && hits.ammo == ammo)
+		{
+			hits.last = now;
+			return &hits;
+		}
+	}
+	if (!fresh) return nullptr;
+	ShotHitsKept.push_back(ShotHits{ ShotSerial, unit->getId(), striker, ammo, now, healthBefore, 0, 0, false });
+	return &ShotHitsKept.back();
+}
+
+/// ...and if the shot took the unit, dead, its whole health past nothing, its blood sprays as a soft burst shows it, the unit
+/// keeping its corpse (see FirstPersonMode::unitObliteratedSoftly): not from fire (it chars, see noteHealthDamage), stun or smoke.
+void sprayIfFarPast(SavedBattleGame *save, BattleUnit *unit, const Position &relative, const RuleDamageType *type, const BattleActionAttack &attack, ShotHits &hits)
+{
+	if (hits.done || !Options::fpsObliterationGore || !save->getMod()->getFirstPerson().isEnabled() || type->ResistType == DT_IN
+		|| type->ResistType == DT_STUN || type->ResistType == DT_SMOKE || type->ResistType == DT_NONE)
+	{
+		return;
+	}
+	if (hits.healthDamage - hits.healthBefore < std::max(1, (int)unit->getBaseStats()->health)) return;
+	hits.done = true;
+	FirstPersonMode::unitObliteratedSoftly(save->getBattleState(), unit, relative, type, attack.attacker, attack.weapon_item, attack.type == BA_HIT, true);
+}
+
+/// Setting "Gore": the body of a unit fire killed is charred (SavedBattleGame::getCharred; see FirstPersonView::charred).
+void markCharred(SavedBattleGame *save, const BattleUnit *unit)
+{
+	if (!save || !unit || !save->getMod()->getFirstPerson().isEnabled()) return;
+	std::vector<int> &charred = save->getCharred();
+	if (std::find(charred.begin(), charred.end(), unit->getId()) == charred.end()) charred.push_back(unit->getId());
+}
+}
+
 /**
- * Setting "Obliteration": a hit took a unit's health to nothing (TileEngine::hitUnit, after the damage; see FirstPersonApi.h).
- * Past the game's overkill (BattleUnit::getOverKillDamage above 0, its rule for a unit that leaves no corpse) it bursts in 3D
- * (see FirstPersonMode::unitObliterated); with less damage than ObliterationDamageLeast softly, the hit tearing through it as
- * its body goes down (see FirstPersonMode::unitObliteratedSoftly). A hit whose overkill "Universal obliteration" held back (see
- * overkillHeldBack) that took the health past where that overkill would have begun shows softly too, the unit keeping its
- * corpse (the owner, GitHub issue #307: "Rules + look, ours only").
+ * Settings "Obliteration" and "Gore": a hit hurt a unit (TileEngine::hitUnit, after the damage; see FirstPersonApi.h), noted
+ * with the shot's other hits on it. One that took its health to nothing: past the game's overkill (BattleUnit::getOverKillDamage
+ * above 0, its rule for a unit that leaves no corpse) it bursts in 3D (see FirstPersonMode::unitObliterated); with less damage
+ * than ObliterationDamageLeast softly, the hit tearing through it as its body goes down (see
+ * FirstPersonMode::unitObliteratedSoftly). A hit whose overkill "Obliteration" On held back (see overkillHeldBack) that took the
+ * health past where that overkill would have begun shows softly too, the unit keeping its corpse (the owner, GitHub issue #307:
+ * "Rules + look, ours only"); and with "Gore" any other that took it, the shot's hits summed, its whole health past nothing (the
+ * owner, GitHub issue #310: "Any weapon, far past health"; see sprayIfFarPast).
  * @param save The battle.
  * @param unit The unit hit.
  * @param relative Where the hit met it, from its middle (see TileEngine::hitUnit).
@@ -2458,9 +2562,17 @@ bool safePathHeld(const SavedBattleGame *save)
  * @param healthBefore The unit's health before the hit.
  * @param attack The attack: who struck, with what, and whether a blow (BA_HIT).
  */
-void unitKilledByHit(SavedBattleGame *save, BattleUnit *unit, const Position &relative, const RuleDamageType *type, int damage, int healthBefore, const BattleActionAttack &attack)
+void unitHitLanded(SavedBattleGame *save, BattleUnit *unit, const Position &relative, const RuleDamageType *type, int damage, int healthBefore, const BattleActionAttack &attack)
 {
-	if (!save || !unit || !type || unit->getHealth() > 0)
+	if (!save || !unit || !type)
+	{
+		return;
+	}
+	ShotHits &hits = *shotHitsOf(unit, attack, healthBefore, true);
+	const int healthDamage = std::max(0, lastHealthDamage());
+	hits.healthDamage += healthDamage;
+	if (healthDamage > 0) hits.armourCut = std::max(0, damage - healthDamage);
+	if (unit->getHealth() > 0)
 	{
 		return;
 	}
@@ -2468,6 +2580,7 @@ void unitKilledByHit(SavedBattleGame *save, BattleUnit *unit, const Position &re
 	const bool melee = attack.type == BA_HIT;
 	if (unit->getOverKillDamage() > 0)
 	{
+		hits.done = true;
 		if (damage < ObliterationDamageLeast) FirstPersonMode::unitObliteratedSoftly(state, unit, relative, type, attack.attacker, attack.weapon_item, melee, false);
 		else FirstPersonMode::unitObliterated(state, unit, relative, type);
 		return;
@@ -2477,8 +2590,71 @@ void unitKilledByHit(SavedBattleGame *save, BattleUnit *unit, const Position &re
 	const int overkillFrom = (int)(unit->getBaseStats()->health * overKillShare(unit->getArmor()->getOverKill()));
 	if (overkillHeldBack(save->getMod(), type, damage) && lastHealthDamage() - healthBefore > overkillFrom)
 	{
+		hits.done = true;
 		FirstPersonMode::unitObliteratedSoftly(state, unit, relative, type, attack.attacker, attack.weapon_item, melee, true);
+		return;
 	}
+	sprayIfFarPast(save, unit, relative, type, attack, hits);
+}
+
+/**
+ * Setting "Gore": a round met a unit already dead (TileEngine::hit leaves it be; see FirstPersonApi.h): a pellet of the shot
+ * that killed it, still standing, counts toward the shot's spray (see sprayIfFarPast), as much as the shot's last pellet that
+ * hurt it lost to its armour taken off.
+ * @param save The battle.
+ * @param unit The unit (null: none).
+ * @param relative Where the hit met it, from its middle.
+ * @param damage The hit's damage, as the game rolled it.
+ * @param type The hit's damage type.
+ * @param attack The attack.
+ */
+void deadUnitHit(SavedBattleGame *save, BattleUnit *unit, const Position &relative, int damage, const RuleDamageType *type, const BattleActionAttack &attack)
+{
+	if (!save || !unit || !type || unit->getHealth() > 0 || unit->getStatus() == STATUS_DEAD || unit->getStatus() == STATUS_UNCONSCIOUS)
+	{
+		return;
+	}
+	ShotHits *hits = shotHitsOf(unit, attack, 0, false);
+	if (!hits || hits->done)
+	{
+		return;
+	}
+	hits->healthDamage += std::max(0, damage - hits->armourCut);
+	sprayIfFarPast(save, unit, relative, type, attack, *hits);
+}
+
+/**
+ * Setting "Gore": a round or a throw leaves (see FirstPersonApi.h): the hits after it are its own.
+ */
+void shotStarted()
+{
+	++ShotSerial;
+}
+
+/**
+ * A unit died as its side's turn began (see FirstPersonApi.h): setting "Gore", one burning is charred; "Kill feed", it bled out
+ * (its wounds alone took what health it had, or it wasn't burning) or burned, else the cause unknown.
+ * @param save The battle.
+ * @param unit The unit.
+ * @param healthBefore Its health before the turn's toll.
+ * @param woundsBefore Its fatal wounds then.
+ * @param burning It was on fire then.
+ */
+void diedAsTurnBegan(SavedBattleGame *save, BattleUnit *unit, int healthBefore, int woundsBefore, bool burning)
+{
+	if (!save || !unit) return;
+	if (burning) markCharred(save, unit);
+	const FirstPersonKillFeed::Cause cause = woundsBefore > 0 && (woundsBefore >= healthBefore || !burning) ? FirstPersonKillFeed::CauseBleeding
+		: burning ? FirstPersonKillFeed::CauseFire : FirstPersonKillFeed::CauseOther;
+	FirstPersonMode::killFeedCause(save->getBattleState(), unit, cause);
+}
+
+/**
+ * Setting "Kill feed": a unit killed or knocked out (see FirstPersonApi.h), a row of the battle's feed.
+ */
+void casualty(BattlescapeState *state, const BattleUnit *attacker, const BattleUnit *victim, const std::string &weapon, bool stunned, bool terrainBlast)
+{
+	FirstPersonMode::killFeedCasualty(state, attacker, victim, weapon, stunned, terrainBlast);
 }
 
 /**
@@ -2629,11 +2805,36 @@ int healthDamageNoted = 0;
  * Overkill (a player, GitHub issue #262: "show the ACTUAL raw damage roll, to know how much overkill was done").
  * BattleUnit::damage notes it; TileEngine::hitUnit notes 0 before the hit (a hit that deals none notes nothing)
  * and reads it after.
+ * @param save The battle (null: the 0 noted before a hit).
+ * @param unit The unit hit (null: the same).
  * @param health The health.
+ * @param type The hit's damage type (null: the same).
+ * @param unattributed No striker, weapon or ammunition: fire on its tile, smoke, the terrain's blast (setting "Kill feed").
  */
-void noteHealthDamage(int health)
+void noteHealthDamage(SavedBattleGame *save, const BattleUnit *unit, int health, const RuleDamageType *type, bool unattributed)
 {
 	healthDamageNoted = health;
+	if (!save || !unit || !type || health <= 0 || unit->getHealth() <= 0 || unit->getHealth() > health)
+	{
+		return; // (not one that takes it from alive to dead)
+	}
+	// (setting "Gore": fire that takes it from alive to dead chars its body, the game's floor below 0 notwithstanding: the
+	// owner, GitHub issue #310, "a charred corpse (darker and greyer)")
+	if (type->ResistType == DT_IN) markCharred(save, unit);
+	// (setting "Kill feed": what killed one no one struck, its sign in the feed; someone's hit, its striker's name and weapon)
+	FirstPersonKillFeed::Cause cause = FirstPersonKillFeed::CauseNone;
+	if (unattributed)
+	{
+		switch (type->ResistType)
+		{
+		case DT_IN: cause = FirstPersonKillFeed::CauseFire; break;
+		case DT_HE: cause = FirstPersonKillFeed::CauseExplosion; break;
+		case DT_SMOKE: cause = FirstPersonKillFeed::CauseSmoke; break;
+		case DT_ACID: cause = FirstPersonKillFeed::CauseAcid; break;
+		default: cause = FirstPersonKillFeed::CauseOther; break;
+		}
+	}
+	FirstPersonMode::killFeedCause(save->getBattleState(), unit, cause);
 }
 
 /// The health the last hit took before the game's floor (see noteHealthDamage).
@@ -3064,6 +3265,97 @@ int shotgunBulletSprite(const Mod *mod, const RuleItem *ammo)
 bool breakdown(BattlescapeState *state, BattleUnit *unit)
 {
 	return FirstPersonMode::breakdown(state, unit);
+}
+
+/**
+ * The unit table's own picture of a unit's corpse (the word `corpse:` in OpenXcom3D.rul, a file of the mods): the original
+ * games' civilians lay in a generic picture, a smear, and the big mods draw matching ones (a tester, GitHub issue #311; the
+ * owner: "Make the unit table cover also corpses"). As the map draws the corpse on the floor (a picture as FLOOROB.PCK's,
+ * 32 by 40 pixels), or as an inventory picture (as BIGOBS.PCK's), which the 3D view's voxel body lies as (setting "Voxel
+ * units"). Only for a unit one tile big that the table names (its type, its armour's, the armour's sprite sheet, its
+ * race, its soldier type, its drawing routine, as the voxel bodies name units); every other unit's corpse is its item's,
+ * as ever. Each file is read once (its palette's indices kept, the battle's palette showing them) and kept with the
+ * mods' rules, as is each kind of unit's answer.
+ * @param mod The mods' rules.
+ * @param unit The unit whose corpse it is.
+ * @param inventory The inventory picture (true) or the floor's (false).
+ * @return The picture, or null for its corpse item's own.
+ */
+const Surface *corpsePicture(const Mod *mod, const BattleUnit *unit, bool inventory)
+{
+	if (!mod || !unit || !unit->getArmor())
+	{
+		return nullptr;
+	}
+	const RuleFirstPerson &rules = mod->getFirstPerson();
+	const Armor *armor = unit->getArmor();
+	if (!rules.isEnabled() || !rules.hasCorpsePictures() || armor->getSize() != 1)
+	{
+		return nullptr;
+	}
+	// (each kind of unit looked up by its names once: the map asks for every item on the screen, each frame)
+	const Unit *unitRules = unit->getUnitRules();
+	const Soldier *soldier = unit->getGeoscapeSoldier();
+	const RuleSoldier *soldierRules = soldier ? soldier->getRules() : nullptr;
+	RuleFirstPerson::CorpsePictureCache &cache = rules.getCorpsePictureCache();
+	const auto key = std::make_tuple((const void*)armor, (const void*)unitRules, (const void*)soldierRules);
+	auto found = cache.units.find(key);
+	if (found == cache.units.end())
+	{
+		const RuleFirstPerson::UnitLook look = rules.getUnitLook({ unit->getType(), armor->getType(), armor->getSpriteSheet(),
+			unitRules ? unitRules->getRace() : std::string(), soldierRules ? soldierRules->getType() : std::string(),
+			"routine:" + std::to_string(armor->getDrawingRoutine()) });
+		auto load = [&cache](const std::string &file) -> const Surface* {
+			if (file.empty() || file == "none")
+			{
+				return nullptr;
+			}
+			auto loaded = cache.files.find(file);
+			if (loaded == cache.files.end())
+			{
+				std::shared_ptr<Surface> picture;
+				if (FileMap::fileExists(file))
+				{
+					try
+					{
+						picture = std::make_shared<Surface>(1, 1);
+						picture->loadImage(file);
+						if (!picture->getSurface()) picture.reset();
+					}
+					catch (const std::exception &error)
+					{
+						Log(LOG_ERROR) << "OpenXcom3D: corpse picture " << file << " could not be read: " << error.what();
+						picture.reset();
+					}
+				}
+				else
+				{
+					Log(LOG_ERROR) << "OpenXcom3D: corpse picture " << file << " not found (the unit table's corpse:)";
+				}
+				loaded = cache.files.emplace(file, picture).first;
+			}
+			return loaded->second.get();
+		};
+		found = cache.units.emplace(key, std::make_pair(load(look.corpseFloor), load(look.corpseInventory))).first;
+	}
+	return inventory ? found->second.second : found->second.first;
+}
+
+/**
+ * Called by the game for each item it draws on the floor (ItemSprite: the map's items, and the 3D view's, composed with
+ * it too): the body of a unit the unit table gives a corpse picture of its own (see corpsePicture) is drawn with that
+ * picture instead of its corpse item's floor sprite, dead or out cold.
+ * @param save The battle.
+ * @param item The item.
+ * @return The picture, or null for the item's own floor sprite.
+ */
+const Surface *corpseFloorPicture(const SavedBattleGame *save, const BattleItem *item)
+{
+	if (!save || !item || !item->getUnit() || item->getRules()->getBattleType() != BT_CORPSE)
+	{
+		return nullptr;
+	}
+	return corpsePicture(save->getMod(), item->getUnit(), false);
 }
 
 /**

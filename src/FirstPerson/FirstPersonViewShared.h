@@ -580,7 +580,7 @@ const int GroundPlaneProbe = 12, GroundPlaneLiftMax = 4;
 /// many shades darker (its edge by the mark's own darkness, 4), so it shows on busy textures such
 /// as the desert's sand.
 const double MarkRadius = 0.3;
-/// Setting "Obliteration gore" (see FirstPersonView::addGore): a drop's stain, in voxels for each pixel of its size (4 to 8:
+/// Setting "Gore" (see FirstPersonView::addGore): a drop's stain, in voxels for each pixel of its size (4 to 8:
 /// about 0.7 to 1.3 voxels, a little more or less at random: it splashes as it lands), and the pool a burst leaves on the
 /// floor where the body stood, in voxels for each tile of its size across (half a tile across for one tile big).
 const float GoreDropRadius = 0.16f, GorePoolRadius = 4.0f;
@@ -615,6 +615,9 @@ const float DistanceShadeVoxels = 320.0f, DistanceShadeReachParts = 3.0f;
 /// way to a slate grey (UnseenToneRgb's hue) as bright as itself (see updateColors).
 const float UnseenFogDarkening = 160.0f, UnseenFogFromMax = 0.5f, UnseenFogNormal = 1.0f, UnseenFogLight = 0.5f;
 const float UnseenToneShare = 0.4f;
+/// Setting "Gore": a body fire killed is drawn charred, each colour keeping CharKept of itself in a grey as bright as it, the
+/// whole at CharBrightness (see SceneColors::charTint; the owner, GitHub issue #310: "several shades darker / more greyscale").
+const float CharKept = 0.35f, CharBrightness = 0.6f;
 const float UnseenToneRgb[3] = { 78.0f, 88.0f, 110.0f };
 /// The sea's waves (the mod's water, TFTD's sea: see FirstPersonView::waveHeight): trains of waves
 /// crossing, each its length from crest to crest (voxels, 16 to a tile), its heading (radians

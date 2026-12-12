@@ -143,6 +143,7 @@ public:
 		bool lightShafts, shaftSmoke;             // setting "Light shafts": this frame has light in smoke or water to show (in full colour); there is smoke on the map
 		bool lightShaftsOn = false;               // ... the setting is on for this view (where the kinds of frame are one program, see kindsInOneProgram: built into it)
 		float shaftAir;                           // ... how much of the light a voxel of clear water throws towards the eye (0 above the sea)
+		bool shaftSmokeNear = false;              // ... some of the smoke lies within the shafts' reach of the eye (else the rays find no light in the air on land)
 		bool smoothLight;                         // setting "Smooth light": the full-colour picture blends where the palette's dithers
 		float relief;                             // setting "Surface relief": how far a step of one shade's brightness in a face's drawing tilts it (0: off)
 		int metal;                                // setting "Metallic surfaces": 0 off, 1 a UFO's parts glint, 2 and mirror faintly (with the reflections)
@@ -201,6 +202,7 @@ public:
 	{
 		static const int Texels = 10;  // a primitive: this many texels of four floats
 		static const int Bin = 32;     // the screen in squares of this many pixels: each has the list of the primitives that may touch it
+		static const Uint32 WholeBin = 0x80000000u; // ... a number in a bin's list with this added: the primitive's box covers all of the bin
 		enum Kind { Sprite = 1, GroundShade, Decal, Line, Dot, Disc, Quad, VoxelBody };
 		/// A unit's voxel body (setting "Voxel units"; FirstPersonView::recordVoxelUnit): its cubes, which the card draws
 		/// itself ahead of the primitives (sent up once for each body's shape, found again by where they are and what
@@ -342,6 +344,23 @@ public:
 	~FirstPersonGpu();
 	/// The graphics card's name.
 	const std::string &name() const;
+	/// Mesa's shader compiler on a driver whose own one, ACO, built our programs wrong (Linux: see FirstPersonGpu.cpp,
+	/// State::settleCompiler). The options keep a verdict for the card and its driver (Options::fpsCardCompiler: "ACO|",
+	/// "LLVM|" or "NOLLVM|", then the card's name without its compiler and the kernel's version: ACO drew right; it didn't,
+	/// LLVM is used; it didn't and this Mesa has no LLVM). The main thread notes it before the card opens, and whether the
+	/// card is opened again with LLVM (the self-check found ACO wrong); before the game's window opens, a verdict of LLVM asks
+	/// Mesa for it (AMD_DEBUG), so the window's screen, whose share group the card joins, has it too.
+	static void noteCompilerVerdict(const std::string &verdict, bool llvm);
+	static void beforeWindow();
+	/// The card's compiler as it opened.
+	struct Compiler
+	{
+		std::string key;     // the card's name as the verdict has it (empty: no such driver, or OPENXCOM3D_GPU_KEEP_ACO)
+		bool onTrial = false; // ACO, not found wrong: what the self-check finds wrong opens the card again with LLVM
+		bool kept = false;   // a verdict found as it opened, to keep in the options ...
+		std::string verdict; // ... this one (empty: none, for a driver that no longer needs one)
+	};
+	const Compiler &compiler() const;
 	/// Builds ahead the programs that have the coloured lights (1), the reflections (2), the light shafts (8), the surface relief (16) and the metal (128) in
 	/// them, and those for a pixel's later rays (4, "Supersampling"), for the settings that are on: else the first frame that needs one
 	/// waits while the driver builds it.

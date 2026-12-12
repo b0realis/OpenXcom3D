@@ -700,6 +700,12 @@ void grabAtFlipOpenGl(int width, int height)
 
 void presentOnCard(unsigned texture, void *fence, const SDL_Surface *canvas, int scale, const SDL_Color *palette)
 {
+	static unsigned cardOpening = 0;
+	if (cardOpening != firstPersonGpuGeneration())
+	{
+		onCard.fence = nullptr; // (one of a card opened again since: not the new one's to delete, see firstPersonGpuGeneration)
+		cardOpening = firstPersonGpuGeneration();
+	}
 	if (onCard.fence)
 	{
 		if (FirstPersonGpu *gpu = readyFirstPersonGpu()) gpu->frameShown(onCard.fence); // (one not shown: gone, on the card)
@@ -742,6 +748,7 @@ bool eglAsked = false, eglRefused = false; // (beforeWindowOpens asked SDL for E
 
 void beforeWindowOpens(bool openGl)
 {
+	FirstPersonGpu::beforeWindow(); // (Mesa's compiler as the options' verdict asks, before the window's screen is made: see FirstPersonGpu::Compiler)
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(__NO_OPENGL)
 	// SDL 2's hint and SDL 3's (through sdl2-compat), read from the environment as the window's OpenGL is loaded; one the
 	// player set is left alone. (Wayland and SDL's offscreen driver draw through EGL anyway.)

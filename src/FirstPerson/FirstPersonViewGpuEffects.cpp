@@ -74,6 +74,9 @@ struct SpriteAtlas
 	Uint32 generation = 0;
 };
 static const size_t SpriteAtlasMost = 12u << 20;
+/// A standing sprite's nearest corner, as the card gets it (see gpuRecordSprite), is put this much nearer than it is (voxels,
+/// and a share of its depth): the card works out where its pixels lie in single precision, a little off the CPU's sums.
+static const double SpriteNearestSlack = 0.05, SpriteNearestShare = 1e-4;
 static SpriteAtlas &spriteAtlas()
 {
 	static SpriteAtlas atlas;
@@ -290,6 +293,8 @@ void FirstPersonView::gpuRecordBody(const DrawStep &step)
  * the anchor's rise on the image plane, the anchor's column and row.
  * Texel 7: the sprite's width and height, where its bytes are, where its opacity map's are (-1: none).
  * Texel 8: the height (from the eye) nothing of the card shows below, the opacity up close, the see-through opacity, the smoke's cap.
+ * Texel 9: the height (from the eye) nothing of the card shows at or above, the depth of the card's nearest corner (a
+ * standing sprite's: no pixel of it is nearer; -1e9 where it isn't known), the smoke's cap again (looked at first).
  */
 void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
 {
@@ -327,13 +332,16 @@ void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
 	const int anchorX = draw.anchorX, anchorY = draw.anchorY;
 
 	// Its box on the screen: round the card's corners and, lying, the floor's in front of the anchor
-	// (all of the view if one is behind the camera), a pixel more each way.
+	// (all of the view if one is behind the camera), a pixel more each way. And the nearest of the
+	// corners' depths: the card is flat, so none of its pixels lies nearer.
 	int left = width, right = 0, top = height, bottom = 0;
+	double nearestCorner = Infinity;
 	auto addCorners = [&](const double middle[3]) {
 		for (const double across : { -anchorX * columnSize, (spriteWidth - anchorX) * columnSize })
 		{
 			const double corner[3] = { middle[0] + _levelRight[0] * across, middle[1] + _levelRight[1] * across, middle[2] + _levelRight[2] * across };
 			const double depth = dot(corner, _forward);
+			nearestCorner = std::min(nearestCorner, depth);
 			if (depth <= 1.0)
 			{
 				left = top = 0; right = width; bottom = height;
@@ -377,7 +385,15 @@ void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
 	const Uint8 *opacityMap = seeThroughSprite ? seeThroughSprite->opacityMap : nullptr;
 	auto placeInAtlas = [&]() { return atlasPlace((const Uint8 *)surface->pixels, surface->pitch, spriteWidth, spriteHeight, opacityMap); };
 	int pixelsAt;
-	if (opacityMap ? seeThroughSprite->steady : draw.steady)
+	// (A sprite that never changes and keeps its place itself, a frame of the smoke: where it went in this atlas, from frame to
+	// frame. A thick cloud's puffs show a few hundred of the smoke's frames each frame, every one of them found anew by the hash
+	// of its forty thousand bytes: a millisecond of the game's thread on the desktop, several on a handheld.)
+	const Uint32 generation = spriteAtlas().generation;
+	if (seeThroughSprite && seeThroughSprite->atlasAt && *seeThroughSprite->atlasAt >= 0 && *seeThroughSprite->atlasGeneration == generation)
+	{
+		pixelsAt = *seeThroughSprite->atlasAt;
+	}
+	else if (opacityMap ? seeThroughSprite->steady : draw.steady)
 	{
 		const void *address = opacityMap ? (const void *)opacityMap : (const void *)surface->pixels;
 		auto known = list.spritesByAddress.find(address);
@@ -386,6 +402,11 @@ void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
 			known = list.spritesByAddress.emplace(address, placeInAtlas()).first;
 		}
 		pixelsAt = known->second;
+		if (seeThroughSprite && seeThroughSprite->atlasAt)
+		{
+			*seeThroughSprite->atlasAt = pixelsAt;
+			*seeThroughSprite->atlasGeneration = generation;
+		}
 	}
 	else
 	{
@@ -408,6 +429,10 @@ void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
 		std::max(-1e9, draw.floorCut - _eye[2]), opacity, seeThroughOpacity, (double)(seeThroughSprite ? seeThroughSprite->capLevels : 0) };
 	for (int which = 0; which < 28; ++which) texels[8 + which] = (float)numbers[which];
 	texels[36] = (float)std::min(1e9, draw.ceilingCut - _eye[2]); // (texel 9: the height, from the eye, nothing of the card shows at or above)
+	// (the nearest corner's depth a little nearer still, for the card's single precision: its pixels' depths are worked out
+	// a little off the CPU's; a lying sprite's floor rows come nearer than its card, so it has none)
+	texels[37] = lying ? -1e9f : (float)(nearestCorner - SpriteNearestSlack - nearestCorner * SpriteNearestShare);
+	texels[38] = (float)(seeThroughSprite ? seeThroughSprite->capLevels : 0);
 }
 
 /**
@@ -461,7 +486,7 @@ void FirstPersonView::gpuRecordDecal(double screenX, double screenY, double dept
 		return;
 	}
 	float *texels = _gpuEffects->add(FirstPersonGpu::Effects::Decal, left, top, right, bottom);
-	// (a bloodstain, setting "Obliteration gore": flag 2, its colour and the shades its middle is darker by in the place of the shades)
+	// (a bloodstain, setting "Gore": flag 2, its colour and the shades its middle is darker by in the place of the shades)
 	texels[1] = (reach > 1 ? 1.0f : 0.0f) + (stain ? 2.0f : 0.0f);
 	texels[2] = stain ? (float)(stain | 0x1000 | _colors.runDarkest[stain] << 8) : (float)coreShades; // (its run's darkest shade too: see bloodShaded)
 	texels[3] = stain ? (float)coreShades : (float)edgeShades;
@@ -670,11 +695,20 @@ bool FirstPersonView::gpuDrawEffects()
 		list.binCounts[which] = (int)effects.bins[which]; // (from here: where its next entry goes)
 	}
 	effects.bins[binCount] = next;
+	// (each marked where the primitive's box covers all of the bin, as much of it as is on the view: the card looks at its box no
+	// more there)
 	for (size_t number = 0; number < list.boxes.size(); ++number)
 	{
 		const auto &box = list.boxes[number];
 		for (int row = box[1] / bin; row <= (box[3] - 1) / bin; ++row)
-			for (int column = box[0] / bin; column <= (box[2] - 1) / bin; ++column) effects.bins[list.binCounts[row * effects.binColumns + column]++] = (Uint32)number;
+		{
+			const bool rowsCovered = box[1] <= row * bin && box[3] >= std::min(height, (row + 1) * bin);
+			for (int column = box[0] / bin; column <= (box[2] - 1) / bin; ++column)
+			{
+				const bool covered = rowsCovered && box[0] <= column * bin && box[2] >= std::min(width, (column + 1) * bin);
+				effects.bins[list.binCounts[row * effects.binColumns + column]++] = (Uint32)number | (covered ? FirstPersonGpu::Effects::WholeBin : 0u);
+			}
+		}
 	}
 	// The camera, as the CPU's routines have it.
 	for (int axis = 0; axis < 3; ++axis)
@@ -926,6 +960,7 @@ float FirstPersonView::gpuDepthAt(int pixelX, int pixelY)
  */
 void FirstPersonView::gpuPresent(Uint8 background)
 {
+	gpuForgetOldCard(); // (a fence of a card opened again since is not the new one's to delete)
 	const int presenting = _gpuPresenting;
 	_gpuPresenting = 0;
 	_hasCardPicture = false;

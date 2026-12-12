@@ -195,6 +195,7 @@ FirstPersonMode::FirstPersonMode(Game *game, BattlescapeState *state) :
 	_gameLineX(state->_txtDebug->getX())
 {
 	_fullColorDisplay = FirstPerson::wantsFullColorDisplay(); // (the display was opened by the settings as they are)
+	_killFeed = std::make_unique<FirstPersonKillFeed>(game); // (setting "Kill feed": the battle's, kept with the setting off too)
 	// The overlays are laid out on a canvas; on big screens it's drawn magnified (see blit).
 	// Whether each step is allowed is not known yet (see stepAllowed).
 	_targetWidth = Options::baseXResolution; // (the canvas goes to the display only once 3D shows: see relayoutIfNeeded)
@@ -2701,7 +2702,16 @@ void FirstPersonMode::primeView(BattleUnit *unit)
 	_view->setSmokeSight(_save->getTileEngine()->getMaxViewDistance() * 16.0f, unit->getVisibilityThroughSmoke(), unit->getVisibilityThroughFire());
 	_view->setFlashlight(_flashlightOn, true);
 	_view->invalidate();
+	const unsigned cardBefore = firstPersonGpuGeneration();
 	_view->draw();
+	if (firstPersonGpuGeneration() != cardBefore)
+	{
+		// (the self-check found the card's compiler wrong and opened it again, see FirstPersonViewGpu.cpp, reopenWithLlvm: the next
+		// frame waits for it behind this screen again, and draws this frame ahead on it)
+		_primeAsked = false;
+		Log(LOG_INFO) << "OpenXcom3D: the 3D view's first frame drawn ahead again once the card is opened anew";
+		return;
+	}
 	_viewPrimed = true;
 	preparedBefore = true;
 	_trackedUnit = nullptr; // (the camera is placed afresh when 3D shows)
@@ -3963,6 +3973,11 @@ bool FirstPersonMode::blit()
 				unsigned cardTexture = 0;
 				void *cardFence = nullptr;
 				const bool cardNew = isoCardWhole && _isoView->cardOnCard(cardTexture, cardFence);
+				if (_isoCardGeneration != firstPersonGpuGeneration())
+				{
+					_isoCardTexture = 0; // (the card opened again since: its last frame went with the old one)
+					_isoCardGeneration = firstPersonGpuGeneration();
+				}
 				if (cardNew)
 				{
 					_isoCardTexture = cardTexture;
@@ -4071,8 +4086,17 @@ void FirstPersonMode::drawOverlays(SDL_Surface *target, bool forHud, bool compos
 		surface->blit(into);
 		surface->setY(y);
 	};
+	// Setting "Kill feed": the battle's latest kills in the top right corner, left of the compass, under the overlays (see
+	// FirstPersonKillFeed): on the map, in first person and in 3DIso; not in the Live command feed's.
+	auto drawKillFeed = [&](SDL_Surface *into) {
+		if (!Options::fpsKillFeed || !_killFeed || _feedOverlays) return;
+		int inset = isActive() ? 4 : 36;
+		if (_compass && _compass->getVisible()) inset = std::max(4, into->w - _compass->getX() + 3);
+		_killFeed->blit(into, _state->getPalette(), inset);
+	};
 	if (!_canvas)
 	{
+		drawKillFeed(target);
 		for (Surface *surface : _state->_surfaces)
 		{
 			if (shown(surface)) blitShown(surface, target);
@@ -4082,6 +4106,7 @@ void FirstPersonMode::drawOverlays(SDL_Surface *target, bool forHud, bool compos
 	else
 	{
 		_canvas->clear();
+		drawKillFeed(_canvas->getSurface());
 		for (Surface *surface : _state->_surfaces)
 		{
 			if (shown(surface)) blitShown(surface, _canvas->getSurface());

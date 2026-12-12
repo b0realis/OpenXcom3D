@@ -2980,9 +2980,10 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 
 #ifdef LIGHT_SHAFTS
 const int ShaftSteps = 20;        // places along a ray where the light in the air is added up
-const float ShaftReach = 320.0;   // ... over this far at most (voxels)
+const float ShaftReach = 320.0;   // ... over this far at most (voxels; FirstPersonViewGpu.cpp's LightShaftReach: keep the two alike)
 const float ShaftSmoke = 0.001;   // how much of the light a voxel of smoke throws towards the eye, for each of a tile's units of smoke
 const float ShaftMost = 0.45;     // the most the air's light adds to a pixel, of full white
+const float ShaftThickSmoke = 6.0; // smoke this thick (a tile's units, blended) takes two places as one (see lightShafts)
 
 // The smoke at a point: blended between the four tiles round it on its level, so a cloud's light has no tile's edges.
 float smokeAt(vec3 point)
@@ -3013,7 +3014,10 @@ float smokeAt(vec3 point)
  * smoke, and everywhere under the sea. The light is added up at ShaftSteps places along the ray, each by how much
  * smoke (or water) is there, the air nearer the eye dimming what the air behind it adds, and never more than
  * ShaftMost in all. Nothing hides a light from the air here: no shadow rays (twenty a pixel would cost
- * more than the whole picture), so a lamp behind a wall still glows in the smoke on this side of it.
+ * more than the whole picture), so a lamp behind a wall still glows in the smoke on this side of it. Where the
+ * smoke is ShaftThickSmoke or thicker two places are taken as one, the light read halfway between them (the owner,
+ * GitHub issue #309, on the cost of a dense cloud: "Fewer steps in thick smoke"): about half the work in a thick cloud,
+ * thin smoke and clear air as before.
  * @param rgb The ray's colour (0..255 each).
  * @param span How far the ray went (voxels).
  */
@@ -3023,10 +3027,16 @@ vec3 lightShafts(vec3 rgb, vec3 rayDirection, float span)
 	float night = uUnderwater != 0 ? 1.0 : uNight;
 	vec3 added = vec3(0.0);
 	float through = 1.0; // how much of what lies further off the air so far lets through
-	for (int place = 0; place < ShaftSteps; ++place)
+	int place = 0;
+	for (int step = 0; step < ShaftSteps && place < ShaftSteps; ++step)
 	{
 		vec3 at = uEye + rayDirection * ((float(place) + 0.5) * stride);
-		float thick = uShaftAir + (uShaftSmoke != 0 ? smokeAt(at) * ShaftSmoke : 0.0);
+		float smoke = uShaftSmoke != 0 ? smokeAt(at) : 0.0;
+		// (thick smoke: this place and the next as one, read halfway between them)
+		int span = smoke >= ShaftThickSmoke && place + 2 <= ShaftSteps ? 2 : 1;
+		if (span == 2) at = uEye + rayDirection * ((float(place) + 1.0) * stride);
+		place += span;
+		float thick = uShaftAir + smoke * ShaftSmoke;
 		if (thick <= 0.0) continue;
 		vec3 light = vec3(0.0);
 		if (uFlashlight == 1 || uFlashlight == 2)
@@ -3069,7 +3079,7 @@ vec3 lightShafts(vec3 rgb, vec3 rayDirection, float span)
 		// before; a thick cloud: no more than its light); and all of it together at most ShaftMost.
 		// (A player, GitHub issue #155: a cloud of liquid nitrogen over a space station's floor lamps
 		// was a white glare over two thirds of the view, each step and each lamp adding without end.)
-		float share = 1.0 - exp(-thick * stride);
+		float share = 1.0 - exp(-thick * stride * float(span));
 		added += min(light, vec3(1.0)) * (through * share);
 		through *= 1.0 - share;
 	}
@@ -4389,7 +4399,7 @@ uniform sampler2D uBodyDepth;           // ... and how far ahead it is there
 uniform int uBodyOutlines;              // 1: some body has a hitbox's outline round it (see outlineOwner)
 uniform samplerBuffer uPrims;           // the primitives, EffectTexels texels each
 uniform usamplerBuffer uBytes;          // the sprites' pixels and opacity maps
-uniform usamplerBuffer uBins;           // a number per bin of the screen (and one more): where its list starts; then the lists, a primitive's number each
+uniform usamplerBuffer uBins;           // a number per bin of the screen (and one more): where its list starts; then the lists, a primitive's number each (| EffectWholeBin: its box covers all of the bin)
 uniform vec3 uForward, uRight, uUp, uLevelRight, uLevelUp; // the camera, in true proportions (see FirstPersonView::updateBasis)
 uniform vec2 uLevel;                    // straight ahead along the ground
 uniform float uEyeZ, uFocal;            // the eye's height in voxels; the focal length in pixels
@@ -4558,22 +4568,27 @@ void main()
 	int listEnd = int(texelFetch(uBins, bin + 1).r);
 	for (int entry = int(texelFetch(uBins, bin).r); entry < listEnd; ++entry)
 	{
-		int number = int(texelFetch(uBins, entry).r), base = number * EffectTexels;
+		uint listed = texelFetch(uBins, entry).r;
+		int number = int(listed & (EffectWholeBin - 1u)), base = number * EffectTexels;
 		if (number < uFirstPrim || number >= uEndPrim) continue;
-		vec4 box = prim(base, 1);
-		if (float(pixel.x) < box.x || float(pixel.y) < box.y || float(pixel.x) >= box.z || float(pixel.y) >= box.w) continue;
+		// (A primitive whose box covers all of the bin is in it at each of its pixels: its box isn't looked at.)
+		if ((listed & EffectWholeBin) == 0u)
+		{
+			vec4 box = prim(base, 1);
+			if (float(pixel.x) < box.x || float(pixel.y) < box.y || float(pixel.x) >= box.z || float(pixel.y) >= box.w) continue;
+		}
 		vec4 head = prim(base, 0);
 		int kind = int(head.x), flags = int(head.y);
 		if (kind == EffectSprite)
 		{
 			// FirstPersonView::drawSprite: where the ray meets the sprite (its lying rows on the floor in
 			// front of the anchor, the rest on the card), which of its pixels that is, and the pixel put.
-			// (Smoke where the pixel has its fill of it already adds nothing: passed over before anything is worked out.)
-			if ((flags & 16) != 0)
-			{
-				float fill = prim(base, 8).w;
-				if (fill > 0.0 && float(smokeVeil) >= fill) continue;
-			}
+			// (Passed over before anything is worked out: smoke where the pixel has its fill of it already, which adds nothing;
+			// and a sprite whose nearest point is no nearer than what the pixel shows, as every pixel of it would fail the
+			// depth test below. Texel 9: the nearest point's depth, -1e9 where it isn't known; the smoke's cap.)
+			vec4 t9 = prim(base, 9);
+			if (t9.z > 0.0 && float(smokeVeil) >= t9.z) continue;
+			if (max(1.0, t9.y - head.w) >= depth) continue;
 			vec4 t2 = prim(base, 2), t3 = prim(base, 3), t4 = prim(base, 4), t5 = prim(base, 5), t6 = prim(base, 6), t7 = prim(base, 7), t8 = prim(base, 8);
 			vec3 anchor = t2.xyz, cardUp = t3.xyz, cardFacing = t4.xyz;
 			float anchorAcross = t2.w, anchorFacing = t3.w, anchorAlong = t4.w, columnSize = t5.x, rowSize = t5.y, lyingRowSize = t5.z, floorHeight = t5.w,
@@ -4594,15 +4609,16 @@ void main()
 				if (facing <= 1e-9) continue;
 				distance = anchorFacing / facing;
 				spriteRow = anchorY - dot(ray * distance - anchor, cardUp) / rowSize;
-				if (ray.z * distance / ZScale < t8.x || ray.z * distance / ZScale >= prim(base, 9).x) continue; // (nothing of the card below the floor it stands on, nor above the floor over its head)
+				if (ray.z * distance / ZScale < t8.x || ray.z * distance / ZScale >= t9.x) continue; // (nothing of the card below the floor it stands on, nor above the floor over its head)
 			}
 			if (!(distance >= 1.0 && spriteRow >= 0.0 && spriteRow < float(spriteHeight))) continue;
+			float spriteDepth = max(1.0, distance - head.w);
+			if (spriteDepth >= depth) continue; // (behind what the pixel shows: its bytes aren't looked at)
 			int spriteX = int(floor(anchorX + (dot(ray, uLevelRight) * distance - anchorAcross) / columnSize));
 			if (spriteX < 0 || spriteX >= spriteWidth) continue;
 			int spriteAt = int(floor(spriteRow)) * spriteWidth + spriteX;
 			uint spriteColor = texelFetch(uBytes, pixelsAt + spriteAt).r;
-			float spriteDepth = max(1.0, distance - head.w);
-			if (spriteColor == 0u || spriteDepth >= depth) continue;
+			if (spriteColor == 0u) continue;
 			if ((flags & 8) != 0) lastPile = uint(number + 1);
 			uint ownColours = (flags & 4) != 0 ? 1u : 0u;
 			int shade = int(head.z);
@@ -4716,7 +4732,7 @@ void main()
 			vec4 t2 = prim(base, 2), t3 = prim(base, 3);
 			float sceneRight = (float(pixel.x) + 0.5 - uAxis.x) * depth / uFocal, sceneUp = (uAxis.y - (float(pixel.y) + 0.5)) * depth / uFocal;
 			float fromMark = length(vec3(depth - t2.z, sceneRight - t3.x, sceneUp - t3.y));
-			// (flag 2: a bloodstain, setting "Obliteration gore": the blood's colour, head.z, at the shade of the surface where
+			// (flag 2: a bloodstain, setting "Gore": the blood's colour, head.z, at the shade of the surface where
 			// that is darker, its middle a shade darker still, as FirstPersonView::drawDecals has it)
 			bool stain = (flags & 2) != 0;
 			if (pixel == ivec2(int(t2.x), int(t2.y)))
@@ -4761,6 +4777,7 @@ void main()
 		{
 			// A square of pixels in front of the scene (an edge dot, a particle, the aimed path's dots).
 			vec4 t2 = prim(base, 2);
+			vec4 box = prim(base, 1);
 			if ((flags & 4) != 0 && (pixel.x == int(box.x) || pixel.x == int(box.z) - 1) && (pixel.y == int(box.y) || pixel.y == int(box.w) - 1)) continue; // (its corners rounded off)
 			if ((flags & 8) != 0 ? head.w > depth + t2.x : head.w >= depth + t2.x) continue;
 			float threshold = dither(pixel.x, pixel.y);

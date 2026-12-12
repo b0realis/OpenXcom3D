@@ -64,6 +64,10 @@ namespace OpenXcom
 namespace
 {
 
+/// How far along a ray the card's light shafts add up the light in the air, in voxels (the shader's ShaftReach: keep the two
+/// alike), and a little more for single precision: smoke farther from the eye than both lights no ray (see fillFrame).
+const double LightShaftReach = 320.0, LightShaftReachSlack = 2.0;
+
 /// The one renderer on the card. Opening it takes a moment (the driver builds the shaders: seconds, the
 /// first time), so it is opened on the side the first time a view asks, and is null until it is
 /// ready (the CPU draws meanwhile), and for good where there is none (asked for by number in
@@ -76,6 +80,10 @@ struct SharedGpu
 	std::atomic<int> builtExtras { -1 }; // (the settings its programs were built for, see programExtras; -1: not yet)
 	std::thread opening;
 	bool tried = false;
+	std::set<int> warmed;         // the kinds of frame drawn ahead on it (see gpuCastAllRays)
+	bool llvmWanted = false;      // opened again with Mesa's LLVM: the self-check found ACO wrong (see reopenWithLlvm)
+	bool compilerSettled = false; // the verdict on its compiler it opened with kept in the options (see keepCompilerVerdict)
+	bool acoJudged = false;       // ... and the self-check's verdict on ACO
 	~SharedGpu()
 	{
 		if (opening.joinable()) opening.join();
@@ -105,6 +113,7 @@ FirstPersonGpu *sharedGpu(bool open, bool *opened = nullptr)
 	{
 		shared.tried = true;
 		FirstPersonGpu::noteWindowContext(); // (the game window's context, current on this thread: the card may join its share group)
+		FirstPersonGpu::noteCompilerVerdict(Options::fpsCardCompiler, shared.llvmWanted); // (the compiler as found before, see FirstPersonGpu::Compiler)
 		shared.opening = std::thread([&shared] {
 			const char *device = getenv("OPENXCOM3D_GPU_DEVICE");
 			// (The programs for "Coloured lights", "Reflections", "Light shafts" and "Surface relief", if those are on, before the card is called ready.)
@@ -125,6 +134,16 @@ FirstPersonGpu *sharedGpu(bool open, bool *opened = nullptr)
 FirstPersonGpu *readyFirstPersonGpu()
 {
 	return sharedGpu(false);
+}
+
+namespace
+{
+std::atomic<unsigned> gpuGeneration { 0 }; // (see firstPersonGpuGeneration)
+}
+
+unsigned firstPersonGpuGeneration()
+{
+	return gpuGeneration.load();
 }
 
 /**
@@ -189,6 +208,10 @@ struct ShadowStats
  *   driver's are just that, (0, 0, 0). Where more than CardBlackMost of the picture is, the parts are left out one
  *   at a time until it is right, those left out before the last that fixed it given back if it stays right with
  *   them, and what stays out is out of every frame for the rest of the run. The log names them.
+ * On a driver whose shader compiler ACO built our programs wrong (Mesa's for AMD's cards, 26.1.0 to 26.1.2: see
+ * FirstPersonGpu::Compiler), the card opened with ACO is on trial: the plain picture unlike the CPU's or any part wrong, and
+ * it is opened again with Mesa's LLVM for the rest of the run (see reopenWithLlvm), the CPU drawing meanwhile, and checked
+ * anew there; everything right on the kinds of frame drawn ahead, ACO stays. The options keep the verdict either way.
  * (A healthy card draws no program it hasn't built: the extra pictures are the plain one's and the frame's own.)
  */
 enum CardPart { PartRelief = 1, PartReflections = 2, PartMetal = 4, PartLightShafts = 8, PartColouredLights = 16, AllCardParts = 31 };
@@ -244,10 +267,12 @@ struct CardCheck
 	std::vector<float> depths;
 	std::vector<Uint32> plain, tried;
 	// (OPENXCOM3D_GPU_SELF_CHECK_FAKE, for testing the check: these parts (CardPart; 32 the plain picture against the
-	// CPU's) come out black in its own pictures, as the broken driver's did; with 64, only in the checks while playing)
+	// CPU's) come out black in its own pictures, as the broken driver's did; with 64, only in the checks while playing;
+	// with 128, only on a card whose ACO is on trial, see FirstPersonGpu::Compiler)
 	int fake = getenv("OPENXCOM3D_GPU_SELF_CHECK_FAKE") ? atoi(getenv("OPENXCOM3D_GPU_SELF_CHECK_FAKE")) : 0;
 	bool off = getenv("OPENXCOM3D_GPU_NO_SELF_CHECK") != nullptr; // (none at all: for timing)
 	bool playing = false; // (the check under way is one while playing)
+	std::string acoWrong; // what the check found wrong on a card whose ACO is on trial (empty: nothing): opened again with LLVM
 };
 
 CardCheck &cardCheck()
@@ -283,7 +308,7 @@ bool checkPicture(FirstPersonGpu *gpu, const FirstPersonGpu::Frame &frame, bool 
 			rgb[at] = (Uint32)color.r << 16 | (Uint32)color.g << 8 | color.b;
 		}
 	}
-	if ((check.fake & cardParts(frame)) && (!(check.fake & 64) || check.playing))
+	if ((check.fake & cardParts(frame)) && (!(check.fake & 64) || check.playing) && (!(check.fake & 128) || gpu->compiler().onTrial))
 	{
 		std::fill(rgb.begin(), rgb.end(), 0u); // (as the broken driver drew it)
 	}
@@ -301,6 +326,47 @@ double blackShare(const std::vector<Uint32> &plain, const std::vector<Uint32> &t
 		black += luma >= CardLitLuma && tried[at] == 0u;
 	}
 	return plain.empty() ? 0.0 : (double)black / plain.size();
+}
+
+/// A verdict on the card's compiler, kept in the options (see FirstPersonGpu::Compiler), and saved at once: the next start
+/// opens the card by it, and a Cancel on the options screen doesn't undo it.
+void keepCompilerVerdict(const std::string &verdict)
+{
+	if (Options::fpsCardCompiler == verdict)
+	{
+		return;
+	}
+	Options::fpsCardCompiler = verdict;
+	Options::save();
+	Log(LOG_INFO) << "OpenXcom3D GPU: the compiler's verdict kept for later starts: " << (verdict.empty() ? std::string("none") : verdict);
+}
+
+/**
+ * The card opened again with Mesa's LLVM (the self-check found its ACO wrong, see CardCheck): the renderer closed and opened
+ * anew on the side, as the first time (FirstPersonGpu::State::settleCompiler opens it with LLVM), the CPU drawing meanwhile;
+ * what views and the mode keep of the old one forgotten (see firstPersonGpuGeneration), the kinds of frame drawn ahead and
+ * the check begun anew on the new one. Not while anything of this frame is on the old one: the caller casts this frame's rays
+ * on the CPU.
+ */
+void reopenWithLlvm(FirstPersonGpu *gpu)
+{
+	CardCheck &check = cardCheck();
+	keepCompilerVerdict("LLVM|" + gpu->compiler().key);
+	Log(LOG_WARNING) << "OpenXcom3D GPU: self-check: " << check.acoWrong << " with Mesa's ACO compiler (" << gpu->name() << "): the card opened again with LLVM, the CPU draws meanwhile";
+	SharedGpu &shared = theSharedGpu();
+	shared.ready = nullptr;
+	++gpuGeneration;
+	if (shared.opening.joinable()) shared.opening.join(); // (done long since: its card was ready)
+	const auto closing = std::chrono::steady_clock::now();
+	shared.gpu.reset(); // (its thread ends, closing its context)
+	Log(LOG_INFO) << "OpenXcom3D GPU: the card with ACO closed in " << (int)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - closing).count() << " ms";
+	shared.builtExtras = -1;
+	shared.warmed.clear();
+	shared.compilerSettled = shared.acoJudged = false;
+	shared.llvmWanted = true;
+	shared.opened = false;
+	shared.tried = false; // (the next frame that asks opens it)
+	check = CardCheck();
 }
 
 }
@@ -352,17 +418,24 @@ bool FirstPersonViewGpuAccess::checkPlain(FirstPersonView &view, FirstPersonGpu 
 			differing += cpuRow[column * plain.pixelSize] != card[(size_t)row * columns + column];
 		}
 	}
-	const double share = (check.fake & 32) ? 1.0 : (double)differing / std::max(1, columns * rows);
-	check.refused = share > CardPlainMostDiffering;
+	const double share = (check.fake & 32) && (!(check.fake & 128) || gpu->compiler().onTrial) ? 1.0 : (double)differing / std::max(1, columns * rows);
+	const bool wrong = share > CardPlainMostDiffering;
+	// (a card whose ACO is on trial opened again with LLVM, see reopenWithLlvm; any other refused: the CPU draws the 3D view)
+	const bool onTrial = gpu->compiler().onTrial;
+	check.refused = wrong && !onTrial;
 	std::ostringstream line;
 	line.setf(std::ios::fixed);
 	line.precision(2);
 	line << "OpenXcom3D GPU: self-check: the card's plain picture against the CPU's, " << share * 100.0 << "% of " << columns * rows << " rays differ ("
 		<< (int)std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() << " ms)"
-		<< (check.refused ? ": this card draws the 3D view wrong, the CPU draws it" : "");
-	const SeverityLevel level = check.refused ? LOG_WARNING : LOG_INFO; // (the macro takes no expression of its own)
+		<< (check.refused ? ": this card draws the 3D view wrong, the CPU draws it" : wrong ? ": Mesa's ACO compiler draws it wrong" : "");
+	const SeverityLevel level = wrong ? LOG_WARNING : LOG_INFO; // (the macro takes no expression of its own)
 	Log(level) << line.str();
-	return !check.refused;
+	if (wrong && onTrial)
+	{
+		check.acoWrong = "the plain picture unlike the CPU's";
+	}
+	return !wrong;
 }
 
 /**
@@ -402,6 +475,13 @@ void FirstPersonViewGpuAccess::checkParts(FirstPersonGpu *gpu, const FirstPerson
 		{
 			Log(LOG_INFO) << line.str();
 		}
+		return;
+	}
+	if (gpu->compiler().onTrial)
+	{
+		// (a card whose ACO is on trial: opened again with LLVM, see reopenWithLlvm; no programs built to find which parts)
+		check.acoWrong = cardPartNames(asked) + " drawn wrong";
+		Log(LOG_WARNING) << line.str();
 		return;
 	}
 	// The parts left out one at a time, until the picture is right; then those left out before the last given back, each,
@@ -538,15 +618,41 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 	}
 	// Light shafts (setting "Light shafts", in full colour): only in a frame that has what shows them, smoke somewhere
 	// on the map or the sea all round, and a light to show (else the plain program draws, at its own speed).
-	frame.lightShafts = frame.shaftSmoke = false;
+	frame.lightShafts = frame.shaftSmoke = frame.shaftSmokeNear = false;
 	frame.shaftAir = view._colors.underwater ? 0.0005f : 0.0f;
 	frame.lightShaftsOn = Options::fpsLightShafts && view._wantsTrueColor;
 	if (frame.lightShaftsOn)
 	{
-		const size_t tileCount = (size_t)view._save->getMapSizeXYZ();
-		for (size_t tile = 0; tile < tileCount && !frame.shaftSmoke; ++tile)
+		// (and whether any of it lies within the shafts' reach: the shader adds up the light in the air along each ray no farther
+		// than its ShaftReach from the eye, and finds a tile's smoke from half a tile before the tile to half a tile past it across
+		// the tile's level, on that level only, see smokeAt. Where the box round all the smoke seen (voxels) lies farther off, no
+		// ray finds any, and the rays leave the light in the air out: the same picture, a ray's full colour kept to 255 by the
+		// picture it is put in as the shafts' own sum kept it. 3DIso's far eye has all of it out of reach, and so has a soldier
+		// far from the smoke. The tiles seen that smoke are all in _fireAndSmokeTiles, see snapshotTiles.)
+		const int sizeX = view._save->getMapSizeX(), sizeY = view._save->getMapSizeY(), tileCount = view._save->getMapSizeXYZ();
+		int low[3] = { sizeX, sizeY, tileCount }, high[3] = { -1, -1, -1 };
+		for (const int tile : view._fireAndSmokeTiles)
 		{
-			frame.shaftSmoke = view._tileViews[tile].smoke != 0;
+			if (tile >= tileCount || tile >= (int)view._tileViews.size() || !view._tileViews[tile].smoke) continue;
+			const int place[3] = { tile % sizeX, (tile / sizeX) % sizeY, tile / (sizeX * sizeY) };
+			for (int axis = 0; axis < 3; ++axis)
+			{
+				low[axis] = std::min(low[axis], place[axis]);
+				high[axis] = std::max(high[axis], place[axis]);
+			}
+		}
+		frame.shaftSmoke = high[0] >= 0;
+		if (frame.shaftSmoke)
+		{
+			const double boxLow[3] = { (low[0] - 0.5) * Position::TileXY, (low[1] - 0.5) * Position::TileXY, (double)low[2] * Position::TileZ };
+			const double boxHigh[3] = { (high[0] + 1.5) * Position::TileXY, (high[1] + 1.5) * Position::TileXY, (high[2] + 1.0) * Position::TileZ };
+			double awaySquared = 0.0;
+			for (int axis = 0; axis < 3; ++axis)
+			{
+				const double outside = std::max(0.0, std::max(boxLow[axis] - view._eye[axis], view._eye[axis] - boxHigh[axis]));
+				awaySquared += outside * outside;
+			}
+			frame.shaftSmokeNear = awaySquared <= (LightShaftReach + LightShaftReachSlack) * (LightShaftReach + LightShaftReachSlack);
 		}
 		const bool lampsShine = frame.lampCount > 0 && (view._colors.underwater || view._colors.night > 0.3f);
 		frame.lightShafts = (frame.shaftSmoke || view._colors.underwater) && (frame.flashlight || frame.flareCount > 0 || lampsShine || frame.colorLightCount > 0);
@@ -857,6 +963,21 @@ bool FirstPersonView::gpuOpening()
 	return !sharedGpu(true, &opened) && !opened;
 }
 
+void FirstPersonView::gpuForgetOldCard()
+{
+	const unsigned now = firstPersonGpuGeneration();
+	if (_cardGeneration == now)
+	{
+		return;
+	}
+	_cardGeneration = now;
+	_cardStarted = false; // (a frame started ahead on it: never finished)
+	_cardOnCard = false;  // (a frame left there for the game's window, and its fence: gone with it)
+	_cardFence = nullptr;
+	_cardTexture = 0;
+	_cardEyesKept = false;
+}
+
 void FirstPersonView::gpuDropPendingRead()
 {
 	if (FirstPersonGpu *gpu = sharedGpu(false)) gpu->dropPendingRead();
@@ -1034,11 +1155,19 @@ std::array<uintptr_t, 7> FirstPersonView::cardBuffers() const
  */
 bool FirstPersonView::gpuCastAllRays()
 {
+	gpuForgetOldCard();
 	FirstPersonGpu *gpu = sharedGpu(true);
 	if (!gpu)
 	{
 		_cardStarted = false;
 		return false;
+	}
+	SharedGpu &shared = theSharedGpu();
+	if (!shared.compilerSettled)
+	{
+		// (the verdict on its compiler the card opened with, see FirstPersonGpu::Compiler: kept, once)
+		shared.compilerSettled = true;
+		if (gpu->compiler().kept) keepCompilerVerdict(gpu->compiler().verdict);
 	}
 	static const bool timed = getenv("OPENXCOM3D_GPU_TIMING") != nullptr;
 	if (_cardStarted && cardBuffers() != _cardBuffers)
@@ -1098,8 +1227,17 @@ bool FirstPersonView::gpuCastAllRays()
 		leaveOut(frame, check.broken);
 	}
 	const bool checked = firstPerson && !check.off && !_flight && !_eyePass && !_cardStart && getWidth() * getHeight() > SmallViewPixels;
+	// (a card whose ACO is on trial and found wrong opened again with LLVM, see reopenWithLlvm: this frame's rays the CPU's)
+	const auto acoFoundWrong = [&]() {
+		if (cardCheck().acoWrong.empty()) return false;
+		reopenWithLlvm(gpu);
+		gpuForgetOldCard();
+		_gpuCastRays = false;
+		return true;
+	};
 	if (checked && !check.plainChecked && !FirstPersonViewGpuAccess::checkPlain(*this, gpu, frame))
 	{
+		acoFoundWrong();
 		return false;
 	}
 	FirstPersonGpu::Output output;
@@ -1152,7 +1290,7 @@ bool FirstPersonView::gpuCastAllRays()
 	// lamp in smoke. So it waits here instead, where a battle begins. The real frame is drawn over these. (The kinds of frame
 	// are one program, see FirstPersonGpu::kindsInOneProgram: the driver finishes it at the first of them.)
 	{
-		static std::set<int> warmed; // (the card is one for every view)
+		std::set<int> &warmed = shared.warmed; // (the card is one for every view)
 		const bool shaftsOn = Options::fpsLightShafts && _wantsTrueColor;
 		// (3DIso's frames are another program and other pictures than the 3D view's: each kind drawn ahead for each, and in full
 		// colour or not, as Apple's driver finishes a program for the pictures it draws into)
@@ -1189,6 +1327,7 @@ bool FirstPersonView::gpuCastAllRays()
 					std::copy(lit, lit + 8, probe.colorLights[0]);
 				}
 				FirstPersonViewGpuAccess::checkParts(gpu, probe, fullColor, false);
+				if (acoFoundWrong()) return false;
 			}
 			++drawn;
 			if (_primeProgress) _primeProgress(); // (the "PREPARING 3D" screen drawn again: see FirstPersonMode::primeView)
@@ -1197,6 +1336,14 @@ bool FirstPersonView::gpuCastAllRays()
 		if (drawn && milliseconds >= 50.0)
 		{
 			Log(LOG_INFO) << "OpenXcom3D GPU: " << drawn << " kinds of frame drawn ahead in " << (int)milliseconds << " ms";
+		}
+		// (a card whose ACO is on trial, everything right on the kinds drawn ahead: ACO stays, and the options keep it; the checks
+		// while playing go on, and what they find wrong still opens it again with LLVM)
+		if (drawn && checked && check.plainChecked && !check.refused && !check.broken && gpu->compiler().onTrial && !shared.acoJudged)
+		{
+			shared.acoJudged = true;
+			Log(LOG_INFO) << "OpenXcom3D GPU: self-check: Mesa's ACO compiler draws the 3D view right on this card (" << gpu->name() << "): ACO kept";
+			keepCompilerVerdict("ACO|" + gpu->compiler().key);
 		}
 	}
 	// (while playing, every CheckEvery, on a picture of a quarter of the view's rays: the parts that come and go with the
@@ -1212,6 +1359,7 @@ bool FirstPersonView::gpuCastAllRays()
 				smaller.width = std::max(1, frame.width / 2);
 				smaller.height = std::max(1, frame.height / 2);
 				FirstPersonViewGpuAccess::checkParts(gpu, smaller, fullColor, true);
+				if (acoFoundWrong()) return false;
 			}
 			check.nextLook = now + std::chrono::milliseconds((int)(CheckEvery * 1000.0));
 		}

@@ -140,6 +140,7 @@ const char *const seeThroughNames[] = { "STR_FPS_SEE_THROUGH_OFF", "STR_FPS_SEE_
 const char *const flightCostNames[] = { "STR_FPS_FLIGHT_COST_RULES" }; // (then the time units, 0 to 24)
 const char *const damageNumberNames[] = { "STR_FPS_DAMAGE_NUMBERS_OFF", "STR_FPS_DAMAGE_NUMBERS_ON", "STR_FPS_DAMAGE_NUMBERS_OVERKILL" };
 const char *const blastNames[] = { "STR_FPS_BLAST_RADIUS_OFF", "STR_FPS_BLAST_RADIUS_RING", "STR_FPS_BLAST_RADIUS_BUBBLE" };
+const char *const obliterationNames[] = { "STR_FPS_OBLITERATION_OFF", "STR_FPS_OBLITERATION_ON", "STR_FPS_OBLITERATION_OVERRIDE" };
 
 /// The highest flight cost a level, in time units.
 const int FlightCostMax = 24;
@@ -188,6 +189,11 @@ int foldedChoice(const std::string &id, int &choices)
 	{
 		choices = 3;
 		return !fpsBlastRadius ? 0 : fpsBlastBubble ? 2 : 1;
+	}
+	if (id == "fpsObliteration") // the game's rules, the original games' too ("Universal obliteration"), in every mod ("Obliteration in every mod"): GitHub issue #310
+	{
+		choices = 3;
+		return !fpsObliterationClassic ? 0 : fpsObliterationAllMods ? 2 : 1;
 	}
 	if (id == "fpsFlightCost") // the game's rules, or a cost for all ("Flight cost overrides rules"): 0 to 24 time units
 	{
@@ -249,6 +255,12 @@ void setFoldedChoice(const std::string &id, int choice)
 		fpsBlastRadius = choice > 0;
 		if (choice > 0) fpsBlastBubble = choice == 2;
 	}
+	else if (id == "fpsObliteration")
+	{
+		fpsObliteration = true; // (the bursts of a mod's own overkill show with Off too, see fixHiddenSettings)
+		fpsObliterationClassic = choice > 0;
+		fpsObliterationAllMods = choice == 2;
+	}
 	else if (id == "fpsFlightCost")
 	{
 		fpsFlightCostOverride = choice > 0;
@@ -267,6 +279,7 @@ std::vector<std::string> foldedInto(const std::string &id)
 	if (id == "fpsFlightCost") return { "fpsFlightCostOverride" };
 	if (id == "fpsDamageNumbers") return { "fpsDamageOverkill" };
 	if (id == "fpsBlastRadius") return { "fpsBlastBubble" };
+	if (id == "fpsObliteration") return { "fpsObliterationClassic", "fpsObliterationAllMods" };
 	return {};
 }
 
@@ -406,12 +419,12 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 			"fpsFalling", "fpsSafeLanding", "fpsFallDamage", "fpsFallWhenFlightStops", "fpsRightClickDoors" } },
 		{ "STR_FPS_SECTION_COMBAT", { "fpsFaithfulTargeting", "fpsRecoil", "fpsAkimbo", "fpsAkimboVolley", "fpsLeanShots", "fpsThrowing", "fpsLean", "fpsMeleeTerrain",
 			"fpsMeleeFloors", "fpsAimExact", "fpsCloseEyeShots", "fpsTrajectory", "fpsConfirmFire", "fpsForceArcing", "fpsForceBlocked", "fpsPelletsInFlight",
-			"fpsEachPellet", "fpsInstantChains", "fpsSpriteHitboxes", "fpsQuickDeaths", "fpsLiveScanner", "fpsAutoEquipGunsFirst", "fpsObliterationClassic", "fpsObliterationAllMods" } },
+			"fpsEachPellet", "fpsInstantChains", "fpsSpriteHitboxes", "fpsQuickDeaths", "fpsLiveScanner", "fpsAutoEquipGunsFirst", "fpsObliteration", "fpsObliterationClassic", "fpsObliterationAllMods" } },
 		{ "STR_FPS_SECTION_GRAPHICS", { "fpsSmoothLighting", "fpsHaze", "fpsUnseenTerrain", "fpsViewDistance", "fpsFogOfWar", "fpsWallPaint", "fpsSmoke", "fpsSmokeOpacity",
-			"fpsNightSmokeOpacity", "fpsViewModel", "fpsSpriteUpscale", "fpsUnitSize", "fpsMuzzleFlash", "fpsFlashlightReach", "fpsHitFlash", "fpsObliteration", "fpsObliterationGore", "fpsObliterationLens", "fpsBloodTrails", "fpsUnderwaterBlood", "fpsWaterWarble", "fpsSmoothFire", "fpsScreenShake", "fpsNightVisionUnits", "fpsParticles", "fpsUfoLights",
+			"fpsNightSmokeOpacity", "fpsViewModel", "fpsSpriteUpscale", "fpsUnitSize", "fpsMuzzleFlash", "fpsFlashlightReach", "fpsHitFlash", "fpsObliterationGore", "fpsObliterationLens", "fpsBloodTrails", "fpsUnderwaterBlood", "fpsWaterWarble", "fpsSmoothFire", "fpsScreenShake", "fpsNightVisionUnits", "fpsParticles", "fpsUfoLights",
 			"fpsGhostParts", "fpsGhostOpacity", "fpsGhostOpenDoors", "fpsLiftBeams", "fpsSeeThroughCrops", "fpsSeeThroughCorpses", "fpsDiscreetEdge" } },
 		{ "STR_FPS_SECTION_HUD", { "fpsCrosshair", "fpsCrosshairInfo", "fpsCrosshairCosts", "fpsCrosshairDamage", "fpsRangefinder", "fpsAccuracyLine", "fpsBlastRadius", "fpsObstacleFlash", "fpsUnitNames", "fpsStatBars", "fpsCraftIcons",
-			"fpsHitboxes", "fpsGlowingOutlines", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
+			"fpsHitboxes", "fpsGlowingOutlines", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsKillFeed", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
 		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds", "fpsBurstSoundFreeze" } },
 		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsCommandFeed" } },
 		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoLaser", "fpsIsoArcs", "fpsIsoAim", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
@@ -574,7 +587,7 @@ std::string OptionsFirstPersonState::valueText(const OptionInfo &option) const
 	{
 		if (option.id() == "fpsFlightCost") return choice == 0 ? std::string(tr(flightCostNames[0])) : std::to_string(choice - 1);
 		const char *const *names = option.id() == "fpsTacticalMap" ? tacticalMapNames : option.id() == "fpsCrosshairInfo" ? shotInfoNames
-			: option.id() == "fpsAlienTurn3D" ? alienTurnNames : option.id() == "fpsShadows" ? shadowNames : option.id() == "fpsDamageNumbers" ? damageNumberNames : option.id() == "fpsBlastRadius" ? blastNames : seeThroughNames;
+			: option.id() == "fpsAlienTurn3D" ? alienTurnNames : option.id() == "fpsShadows" ? shadowNames : option.id() == "fpsDamageNumbers" ? damageNumberNames : option.id() == "fpsBlastRadius" ? blastNames : option.id() == "fpsObliteration" ? obliterationNames : seeThroughNames;
 		return std::string(tr(names[choice]));
 	}
 	switch (option.type())

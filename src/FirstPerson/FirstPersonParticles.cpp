@@ -131,7 +131,7 @@ float FirstPersonParticles::random()
  * that starts inside something solid moves freely until it is out.)
  * @param elapsedSeconds Seconds since the last frame.
  * @param solid Whether the voxel at x, y, z is filled; none: nothing is met.
- * @param met Told where a CHUNK that stains (a drop of blood: setting "Obliteration gore") first met something: the point
+ * @param met Told where a CHUNK that stains (a drop of blood: setting "Gore") first met something: the point
  * on the face between the voxel it was in and the one it met, and the way that face looks (0 +x, 1 -x, 2 +y, 3 -y, 4 +z,
  * 5 -z: back towards where the drop came from).
  */

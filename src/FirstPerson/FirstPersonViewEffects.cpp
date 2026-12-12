@@ -1387,7 +1387,7 @@ void FirstPersonView::updateParticles()
 	// (the pieces of a body blown apart meet the world as the view builds it: setting "Obliteration"; beyond the map's
 	// edge there are no voxels, only the flat ground, and nothing falls through the map's bottom)
 	const int mapWidth = _save->getMapSizeX() * 16, mapLength = _save->getMapSizeY() * 16;
-	// (setting "Obliteration gore": the drops of its blood stain what they meet, see addGore)
+	// (setting "Gore": the drops of its blood stain what they meet, see addGore)
 	_particles.update(elapsedSeconds, [this, mapWidth, mapLength](int x, int y, int z) {
 		if (z < 0) return true;
 		if (x < 0 || y < 0 || x >= mapWidth || y >= mapLength) return z < (int)GroundTop;

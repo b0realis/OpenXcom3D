@@ -165,6 +165,16 @@ bool GpuContext::loadFunctions()
 
 #if defined(__linux__)
 
+#ifndef __ANDROID__
+namespace
+{
+/// The card opened on a display of its own, not in the game window's share group (see FirstPersonGpu::State::settleCompiler):
+/// the compiler is the screen's, and the window's screen was made with the other one; or ACO judged by the self-check for the
+/// first time, so a card opened again leaves nothing behind in the window's share group. (The renderer's thread, as it opens.)
+bool ownDisplayWanted = false;
+}
+#endif
+
 /**
  * Opens a hidden OpenGL 3.3 context through EGL, with no window and no X server: on the
  * machine's graphics devices as EGL lists them (EGL_EXT_device_enumeration), the one asked for
@@ -189,7 +199,7 @@ bool GpuContext::create(int device, bool es)
 	// The game's window draws through EGL (its OpenGL output; SDL's offscreen driver, Wayland, X11 with EGL): the context
 	// goes on that window's display, in its share group, so the window can show the frames it finishes without their
 	// coming back (see FirstPersonGpu::noteWindowContext, presentAtFlipOpenGl). The card is then the window's.
-	const FirstPersonGpu::WindowContext window = es ? FirstPersonGpu::WindowContext() : FirstPersonGpu::windowContext();
+	const FirstPersonGpu::WindowContext window = es || ownDisplayWanted ? FirstPersonGpu::WindowContext() : FirstPersonGpu::windowContext();
 #endif
 	// EGL's own types and constants (its values), kept local: nothing else needs them.
 	typedef void *(*GetDisplay)(void *);
@@ -401,6 +411,7 @@ void GpuContext::destroy()
 		if (terminate && !_borrowedDisplay) terminate(_display); // (the window's is SDL's)
 	}
 	_display = _context = _surface = nullptr;
+	_borrowedDisplay = _shared = false; // (opened again, it may be on a display of its own: see FirstPersonGpu::State::settleCompiler)
 	// The library stays loaded: drivers leave threads and handlers behind that outlive a dlclose.
 	_library = nullptr;
 }
@@ -1224,6 +1235,8 @@ struct FirstPersonGpu::State
 	void idle();                           // (... waits for it)
 	bool aheadFailed = false;              // the card failed at a frame sent on its way (see castRaysAhead)
 	bool start(int device);
+	Compiler compiler;                     // Mesa's compiler on a driver whose ACO built our programs wrong (see settleCompiler)
+	bool settleCompiler(int device);       // (Linux)
 	bool build(Program &built, bool results, int extras = 0);
 	bool buildOnce(Program &built, bool results, int extras, bool lean);
 	int texturesRead(Gl::UInt id);
@@ -1443,34 +1456,274 @@ Gl::Int FirstPersonGpu::State::location(const char *name)
 #if defined(__linux__) && !defined(__ANDROID__)
 namespace
 {
-/**
- * Whether the card's driver builds our programs wrong: Mesa's driver for AMD's cards (radeonsi, the Steam Deck's among
- * them) with its own shader compiler, ACO, in Mesa 26.1.0 to 26.1.2. A Deck on SteamOS's preview drew faces and water
- * black and lost the reflections (GitHub issues #276, #282); the same programs built by Mesa's other compiler, LLVM
- * (AMD_DEBUG=usellvm), drew right. The driver names its compiler in the card's name: "ACO", or "LLVM" and its version.
- * (OPENXCOM3D_GPU_KEEP_ACO: never; OPENXCOM3D_GPU_FAKE_NAME: that name judged instead of the card's, for a test.)
- * @param cardName The card's name, as GpuContext::name gives it (the driver's version after it).
- * @return True for those.
+/*
+ * Mesa's shader compilers. Mesa's driver for AMD's cards (radeonsi, the Steam Deck's among them) builds programs with its own
+ * compiler, ACO, or with LLVM (AMD_DEBUG=usellvm), as the screen the context is on was made: Mesa reads the variable each
+ * time it makes one (the game window's as it opens, a display of the card's own as the card opens on it), and the card's name
+ * says which: "ACO", or "LLVM" and its version. ACO in Mesa 26.1.0 to 26.1.2 built our programs wrong: a Deck on SteamOS's
+ * preview drew faces and water black and lost the reflections (GitHub issues #276, #282), where LLVM drew them right. LLVM
+ * builds slower programs, and ours have changed much since; so on those drivers the card opens with ACO as on any other, and
+ * the self-check judges it (see FirstPersonViewGpu.cpp, CardCheck): found wrong, the card is opened again with LLVM. The options
+ * keep the verdict (see FirstPersonGpu::Compiler), so later starts open the right way at once, until the driver changes.
+ * (OPENXCOM3D_GPU_KEEP_ACO: never LLVM, nothing judged. OPENXCOM3D_GPU_FAKE_NAME: that name judged instead of the card's, for a
+ * test, its "ACO" turned to LLVM where the screen was made with usellvm, as Mesa's would be, unless OPENXCOM3D_GPU_FAKE_NO_LLVM
+ * says this Mesa has none.)
  */
-bool acoBuildsWrong(const std::string &cardName)
+std::mutex compilerNoting;
+std::string compilerKept;  // the options' verdict, noted on the main thread before the card opens
+bool llvmWanted = false;   // ... and the card opened again with LLVM: the self-check found ACO wrong
+std::string playerFlags;   // AMD_DEBUG as the player started the game with it (see beforeWindow)
+bool playerFlagsNoted = false;
+bool windowLlvm = false;   // the game window's screen was made with LLVM (usellvm in AMD_DEBUG as it opened)
+bool usellvmAdded = false; // ... added by beforeWindow, for a verdict of LLVM
+const std::string WindowShareSuffix = ", the game window's"; // (in the card's name in the window's share group, see GpuContext::create)
+
+/// Whether a list of AMD_DEBUG's flags has usellvm (Mesa takes them apart at commas and spaces).
+bool hasUsellvm(const std::string &flags)
+{
+	for (size_t at = flags.find("usellvm"); at != std::string::npos; at = flags.find("usellvm", at + 1))
+	{
+		const size_t end = at + 7;
+		if ((at == 0 || flags[at - 1] == ',' || flags[at - 1] == ' ') && (end == flags.size() || flags[end] == ',' || flags[end] == ' ')) return true;
+	}
+	return false;
+}
+
+/// The player's own flags (noted by beforeWindow, or here where no window asked first).
+const std::string &ownFlags()
+{
+	if (!playerFlagsNoted)
+	{
+		const char *const own = getenv("AMD_DEBUG");
+		playerFlags = own ? own : "";
+		playerFlagsNoted = true;
+	}
+	return playerFlags;
+}
+
+/// Those flags with usellvm.
+std::string withUsellvm(const std::string &flags)
+{
+	return hasUsellvm(flags) ? flags : flags.empty() ? std::string("usellvm") : flags + ",usellvm";
+}
+
+/// A card's name as the compiler goes: Mesa's driver for AMD's cards or not, its compiler ("ACO", "LLVM"), the name without it
+/// (the verdict's key: the card, its chip, the OpenGL and Mesa versions), and whether that driver is one whose ACO built our
+/// programs wrong.
+struct CardCompiler
+{
+	bool radeonsi = false, suspect = false;
+	std::string compiler, key;
+};
+
+CardCompiler cardCompiler(const std::string &name)
+{
+	CardCompiler card;
+	const size_t open = name.find("(radeonsi, ");
+	if (open == std::string::npos)
+	{
+		return card;
+	}
+	card.radeonsi = true;
+	card.key = name;
+	// (the driver's fields, in the brackets after the card's name: radeonsi, the chip, the compiler, the kernel's DRM, its version)
+	const size_t close = name.find(')', open);
+	for (size_t field = name.find(", ", open); field != std::string::npos && field < close; field = name.find(", ", field + 2))
+	{
+		const size_t end = std::min(name.find(',', field + 2), close);
+		const std::string text = name.substr(field + 2, end - field - 2);
+		if (text == "ACO" || text.compare(0, 5, "LLVM ") == 0)
+		{
+			card.compiler = text == "ACO" ? "ACO" : "LLVM";
+			card.key.erase(field, end - field);
+			break;
+		}
+	}
+	// (and the kernel's DRM and version, which the compiler doesn't hang on: an update of the system's kernel alone isn't judged anew)
+	const size_t drm = card.key.find(", DRM ", open), drmEnd = card.key.find(')', open);
+	if (drm != std::string::npos && drmEnd != std::string::npos && drm < drmEnd) card.key.erase(drm, drmEnd - drm);
+	const size_t window = card.key.find(WindowShareSuffix);
+	if (window != std::string::npos) card.key.erase(window, WindowShareSuffix.size());
+	// (ACO in Mesa 26.1.0 to 26.1.2)
+	const size_t mesa = name.find("Mesa ");
+	int major = 0, minor = 0, patch = 0;
+	card.suspect = !card.compiler.empty() && mesa != std::string::npos && std::sscanf(name.c_str() + mesa + 5, "%d.%d.%d", &major, &minor, &patch) >= 2
+		&& major == 26 && minor == 1 && patch <= 2;
+	return card;
+}
+
+/// The card's name as judged: its own, or OPENXCOM3D_GPU_FAKE_NAME's (a test: its "ACO" as Mesa would give it, see above).
+std::string judgedName(const GpuContext &context)
+{
+	const char *const fake = getenv("OPENXCOM3D_GPU_FAKE_NAME");
+	if (!fake || !*fake)
+	{
+		return context.name();
+	}
+	std::string name = fake;
+	const char *const flags = getenv("AMD_DEBUG");
+	const size_t aco = name.find(", ACO,");
+	if (aco != std::string::npos && !getenv("OPENXCOM3D_GPU_FAKE_NO_LLVM") && (context.shared() ? windowLlvm : hasUsellvm(flags ? flags : "")))
+	{
+		name.replace(aco, 6, ", LLVM 22.1.8,");
+	}
+	return name;
+}
+
+/// The options' verdict's word ("ACO", "LLVM", "NOLLVM") if it is for this card and driver; else empty.
+std::string verdictFor(const std::string &kept, const std::string &key)
+{
+	const size_t bar = kept.find('|');
+	return bar != std::string::npos && kept.compare(bar + 1, std::string::npos, key) == 0 ? kept.substr(0, bar) : std::string();
+}
+}
+
+/**
+ * Mesa's compiler for the card (see hasUsellvm's notes above). On a driver whose ACO built our programs wrong, the card is
+ * opened again, before anything is built on it, if it didn't open the way the options' verdict and the self-check ask: with
+ * LLVM for a verdict of LLVM or when ACO was found wrong this run, else with ACO; on a display of its own where the game
+ * window's screen has the other compiler (a card in the window's share group has the window's), and where ACO is judged for
+ * the first time on this card and driver (a card opened again then leaves nothing behind in the window's share group). A
+ * verdict found as it opens is for the main thread to keep (Compiler::kept). (AMD_DEBUG's value only ever changed here, never
+ * added: the game gave it one while it ran on one thread, see FirstPerson::createOptions, and the game's thread may read the
+ * environment meanwhile; given back after, the window's again.)
+ * @return False if the card won't open again at all.
+ */
+bool FirstPersonGpu::State::settleCompiler(int device)
 {
 	if (getenv("OPENXCOM3D_GPU_KEEP_ACO"))
 	{
-		return false;
+		return true; // (as it opened, as any other driver)
 	}
-	const char *const fake = getenv("OPENXCOM3D_GPU_FAKE_NAME");
-	const std::string name = fake && *fake ? fake : cardName;
-	const size_t mesa = name.find("Mesa ");
-	int major = 0, minor = 0, patch = 0;
-	if (name.find("(radeonsi, ") == std::string::npos || name.find(", ACO, ") == std::string::npos || mesa == std::string::npos
-		|| std::sscanf(name.c_str() + mesa + 5, "%d.%d.%d", &major, &minor, &patch) < 2)
+	std::string kept;
+	bool llvmAsked = false;
 	{
-		return false;
+		std::lock_guard<std::mutex> lock(compilerNoting);
+		kept = compilerKept;
+		llvmAsked = llvmWanted;
 	}
-	return major == 26 && minor == 1 && patch <= 2;
-}
+	const std::string before = judgedName(context);
+	const CardCompiler card = cardCompiler(before);
+	if (!card.suspect)
+	{
+		// (a verdict for a driver the card no longer has, or a card the machine no longer has: dropped, the next start opens as
+		// any other; a window opened with LLVM for it keeps LLVM this run, which draws right)
+		if (!kept.empty())
+		{
+			compiler.kept = true;
+			Log(LOG_INFO) << "OpenXcom3D GPU: " << before << ": the compiler's verdict for another driver dropped (" << kept << ")"
+				<< (usellvmAdded ? std::string(": Mesa's LLVM this run, as the game's window opened with it") : std::string());
+		}
+		return true;
+	}
+	if (hasUsellvm(ownFlags()))
+	{
+		Log(LOG_INFO) << "OpenXcom3D GPU: " << before << ": Mesa's LLVM compiler, as the player's AMD_DEBUG asks: nothing judged";
+		return true;
+	}
+	const std::string verdict = verdictFor(kept, card.key);
+	const bool llvm = llvmAsked || verdict == "LLVM";
+	const bool judging = !llvm && verdict.empty();
+	const bool shareable = !judging && llvm == windowLlvm;
+	bool otherWay = false; // (it would not open as asked: as it opened)
+	const std::string windowFlags = usellvmAdded ? withUsellvm(ownFlags()) : ownFlags(); // (AMD_DEBUG as the window's screen was made)
+	bool given = false;
+	if (card.compiler != (llvm ? "LLVM" : "ACO") || (context.shared() && !shareable))
+	{
+		const bool es = context.es();
+		context.destroy();
+		setenv("AMD_DEBUG", (llvm ? withUsellvm(ownFlags()) : ownFlags()).c_str(), 1);
+		given = true;
+		ownDisplayWanted = !shareable;
+		const bool opened = context.create(device, es);
+		ownDisplayWanted = false;
+		if (!opened)
+		{
+			setenv("AMD_DEBUG", windowFlags.c_str(), 1);
+			given = false;
+			context.destroy();
+			if (!context.create(device, es))
+			{
+				return false;
+			}
+			otherWay = true;
+		}
+	}
+	const CardCompiler now = cardCompiler(judgedName(context)); // (before AMD_DEBUG is given back: a fake name's compiler goes by it)
+	if (given) setenv("AMD_DEBUG", windowFlags.c_str(), 1);
+	compiler.key = card.key;
+	const std::string where = context.shared() ? " in the game window's share group" : " on a display of its own";
+	std::string outcome;
+	if (llvm && now.compiler != "LLVM")
+	{
+		outcome = std::string(otherWay ? "it would not open with LLVM" : "this Mesa has no LLVM") + ": ACO kept, the self-check leaves out what it draws wrong";
+		compiler.kept = verdict != "NOLLVM";
+		compiler.verdict = "NOLLVM|" + card.key;
+	}
+	else if (llvm)
+	{
+		outcome = (llvmAsked ? "opened again with LLVM (AMD_DEBUG=usellvm), the self-check found ACO wrong" : "LLVM (AMD_DEBUG=usellvm), as the self-check found ACO wrong here before") + where;
+		compiler.kept = verdict != "LLVM";
+		compiler.verdict = "LLVM|" + card.key;
+	}
+	else if (verdict == "NOLLVM")
+	{
+		outcome = "ACO, found wrong here before, and this Mesa has no LLVM: the self-check leaves out what it draws wrong";
+	}
+	else
+	{
+		compiler.onTrial = true;
+		outcome = (verdict == "ACO" ? "ACO, which drew right here before" : otherWay ? "ACO until the self-check judges it (it would not open on a display of its own)" : "ACO until the self-check judges it") + where;
+	}
+	Log(LOG_INFO) << "OpenXcom3D GPU: " << before << ": a driver whose ACO compiler built the 3D view's programs wrong (GitHub #276, #282): " << outcome;
+	return true;
 }
 #endif
+
+/**
+ * Before the game's window opens (see FirstPersonGpu::noteCompilerVerdict; Linux): with a verdict of LLVM, Mesa asked for it
+ * (usellvm added to the player's AMD_DEBUG) while the game runs on one thread, so the window's screen is made with it, and the
+ * card in the window's share group has it from the start. Once, before the first window.
+ */
+void FirstPersonGpu::beforeWindow()
+{
+#if defined(__linux__) && !defined(__ANDROID__)
+	static bool done = false;
+	if (done)
+	{
+		return;
+	}
+	done = true;
+	windowLlvm = hasUsellvm(ownFlags());
+	const std::string &kept = Options::fpsCardCompiler;
+	const size_t bar = kept.find('|');
+	if (windowLlvm || Options::fpsRenderer != 1 || getenv("OPENXCOM3D_GPU_KEEP_ACO") || bar == std::string::npos || kept.compare(0, bar, "LLVM") != 0)
+	{
+		return;
+	}
+	setenv("AMD_DEBUG", withUsellvm(ownFlags()).c_str(), 1);
+	windowLlvm = usellvmAdded = true;
+	Log(LOG_INFO) << "OpenXcom3D GPU: Mesa's LLVM compiler asked for (AMD_DEBUG=usellvm) before the game's window opens: its ACO drew the 3D view wrong on "
+		<< kept.substr(bar + 1);
+#endif
+}
+
+void FirstPersonGpu::noteCompilerVerdict(const std::string &verdict, bool llvm)
+{
+#if defined(__linux__) && !defined(__ANDROID__)
+	std::lock_guard<std::mutex> lock(compilerNoting);
+	compilerKept = verdict;
+	llvmWanted = llvm;
+#else
+	(void)verdict;
+	(void)llvm;
+#endif
+}
+
+const FirstPersonGpu::Compiler &FirstPersonGpu::compiler() const
+{
+	return _state->compiler;
+}
 
 /**
  * Opens the context and builds everything that lasts: the shader, the buffers and their textures.
@@ -1490,36 +1743,11 @@ bool FirstPersonGpu::State::start(int device)
 		}
 	}
 #if defined(__linux__) && !defined(__ANDROID__)
-	// A driver that builds our programs wrong (see acoBuildsWrong): the card started again before anything is built on
-	// it, with Mesa's other compiler, LLVM, which the driver takes from AMD_DEBUG each time it opens the card (the
-	// player's own AMD_DEBUG kept, usellvm added; only ever changed here, never added: the game gave it a value while it
-	// ran on one thread, see createOptions, and the game's thread may read the environment meanwhile). Where Mesa has no
-	// LLVM the card keeps ACO, and the self-check leaves out what it draws wrong (see CardCheck).
-	if (acoBuildsWrong(context.name()))
+	// Mesa's compiler on a driver whose ACO built our programs wrong (see settleCompiler): the card opened again the way the
+	// options' verdict and the self-check ask, before anything is built on it.
+	if (!settleCompiler(device))
 	{
-		const std::string before = context.name();
-		const bool es = context.es();
-		const char *const own = getenv("AMD_DEBUG");
-		const std::string ownFlags = own ? own : "";
-		context.destroy();
-		setenv("AMD_DEBUG", (ownFlags.empty() ? std::string("usellvm") : ownFlags + ",usellvm").c_str(), 1);
-		std::string outcome = "started again with LLVM (AMD_DEBUG=usellvm)";
-		if (!context.create(device, es))
-		{
-			// (no card that way: as it was)
-			context.destroy();
-			setenv("AMD_DEBUG", ownFlags.c_str(), 1);
-			if (!context.create(device, es))
-			{
-				return false;
-			}
-			outcome = "it would not start with LLVM: ACO kept";
-		}
-		else if (context.name().find(", ACO, ") != std::string::npos)
-		{
-			outcome = "this Mesa has no LLVM: ACO kept";
-		}
-		Log(LOG_INFO) << "OpenXcom3D GPU: " << before << ": Mesa's ACO compiler builds the 3D view's programs wrong there (GitHub #276, #282): " << outcome;
+		return false;
 	}
 #endif
 	// (OPENXCOM3D_GPU_SOFTWARE: a software OpenGL will do, for tests on machines without a card.)
@@ -2955,7 +3183,10 @@ void FirstPersonGpu::State::setScene(const Frame &frame)
 	Gl::Uniform1i(location("uReflections"), frame.reflections && frame.palette ? 1 : 0);
 	Gl::Uniform1i(location("uLiquidScreens"), frame.liquidScreens ? 1 : 0);
 	Gl::Uniform1i(location("uMirrorUnits"), mirrorUnitsAt);
-	Gl::Uniform1i(location("uLightShaftsOn"), frame.lightShafts ? 1 : 0); // (where the program has them, see kindsInOneProgram)
+	// (where the program has them, see kindsInOneProgram; not where no ray can find any light in the air: smoke all out of the
+	// shafts' reach on land, see FirstPersonViewGpu.cpp's fillFrame. The frame still has them: the frame put together takes the
+	// rays' full colours over the smoke as ever.)
+	Gl::Uniform1i(location("uLightShaftsOn"), frame.lightShafts && (frame.shaftAir > 0.0f || frame.shaftSmokeNear) ? 1 : 0);
 	Gl::Uniform1i(location("uShaftSmoke"), frame.shaftSmoke ? 1 : 0);
 	Gl::Uniform1f(location("uShaftAir"), frame.shaftAir);
 	const int colorLightCount = frame.palette ? std::clamp(frame.colorLightCount, 0, 16) : 0;
@@ -3813,6 +4044,7 @@ bool FirstPersonGpu::State::buildEffects()
 	whole("SeeThroughLevels", 16);
 	whole("EffectTexels", Effects::Texels);
 	whole("EffectBin", Effects::Bin);
+	constants += "const uint EffectWholeBin = " + std::to_string(Effects::WholeBin) + "u;\n";
 	whole("EffectSprite", Effects::Sprite);
 	whole("EffectGroundShade", Effects::GroundShade);
 	whole("EffectDecal", Effects::Decal);
