@@ -53,6 +53,8 @@
 #include "../Engine/Logger.h"
 #include "../Engine/Options.h"
 #include "../Engine/Surface.h"
+#include "../Mod/Armor.h"
+#include "../Savegame/BattleUnit.h"
 #include "FirstPersonApi.h"
 #include "FirstPersonGpu.h"
 #include "FirstPersonSpriteHits.h"
@@ -433,6 +435,7 @@ void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
 	// a little off the CPU's; a lying sprite's floor rows come nearer than its card, so it has none)
 	texels[37] = lying ? -1e9f : (float)(nearestCorner - SpriteNearestSlack - nearestCorner * SpriteNearestShare);
 	texels[38] = (float)(seeThroughSprite ? seeThroughSprite->capLevels : 0);
+	texels[39] = (float)ownTileHalf(draw.unit ? draw.unit->getArmor()->getSize() : 0, lying); // (a unit's own tile, which hides none of it: see ownTileHalf)
 }
 
 /**

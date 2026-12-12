@@ -618,6 +618,17 @@ const float UnseenToneShare = 0.4f;
 /// Setting "Gore": a body fire killed is drawn charred, each colour keeping CharKept of itself in a grey as bright as it, the
 /// whole at CharBrightness (see SceneColors::charTint; the owner, GitHub issue #310: "several shades darker / more greyscale").
 const float CharKept = 0.35f, CharBrightness = 0.6f;
+/// A unit's flat sprite and its own tile (see ownTileHalf): what lies inside the tile, OwnTileMargin voxels in from its edges
+/// (where the walls stand), from OwnTileDrop voxels under its feet to OwnTileRise over them, hides no part of it, as the map
+/// draws a unit after its own tile's object (the owner on GitHub issue #315: soldiers' legs gone in crops, in 3DIso and first person).
+const double OwnTileMargin = 2.5, OwnTileDrop = 1.0, OwnTileRise = 24.0;
+
+/// ...the half width, round the sprite's anchor, of the part of its own tile that never hides a unit's flat sprite standing
+/// (a two by two unit's four tiles; `unitSize` its tiles across, 0 for no unit): 0 for any other sprite (an item, smoke, a body lying).
+inline double ownTileHalf(int unitSize, bool lying)
+{
+	return unitSize > 0 && !lying ? 8.0 * unitSize - OwnTileMargin : 0.0;
+}
 const float UnseenToneRgb[3] = { 78.0f, 88.0f, 110.0f };
 /// The sea's waves (the mod's water, TFTD's sea: see FirstPersonView::waveHeight): trains of waves
 /// crossing, each its length from crest to crest (voxels, 16 to a tile), its heading (radians

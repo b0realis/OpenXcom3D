@@ -1240,6 +1240,7 @@ struct FirstPersonGpu::State
 	bool build(Program &built, bool results, int extras = 0);
 	bool buildOnce(Program &built, bool results, int extras, bool lean);
 	int texturesRead(Gl::UInt id);
+	bool linkRefusedSamplers = false; // the last program buildOnce linked was refused for its samplers (a Mac's driver: see build)
 	int textureUnits = 16; // how many textures a program may read on this card (GL_MAX_TEXTURE_IMAGE_UNITS; OPENXCOM3D_GPU_TEXTURE_UNITS)
 	std::string shaderHead() const;
 	void readPicture(int attachment, int width, int height, int kind, void *pixels, int rowLength);
@@ -1883,7 +1884,17 @@ bool FirstPersonGpu::State::build(Program &built, bool results, int extras)
 	const bool variant = (extras & (1024 | 2048 | 4096 | 8192)) != 0;
 	if (!buildOnce(built, results, extras, false))
 	{
-		return false;
+		// (A card that refuses at linking a program over its samplers, as a Mac's does ("Implementation limit of 16 active
+		// fragment shader samplers ... exceeded, fragment shader uses 18 samplers", the owner's Mac's log with 1.19-experimental-2):
+		// as one that reads too many, below. It had left a Mac without coloured lights, reflections, light shafts, relief,
+		// metal and 3DIso's program.)
+		if (!linkRefusedSamplers || !extraSamplers)
+		{
+			return false;
+		}
+		Log(LOG_INFO) << "OpenXcom3D GPU: a program of kind " << extras << " was refused for its samplers: "
+			<< (variant ? "that pass left out" : "built without the passes' (it walks its own rays)");
+		return !variant && buildOnce(built, results, extras, true);
 	}
 	const int read = texturesRead(built.id);
 	if (read <= textureUnits)
@@ -1959,11 +1970,27 @@ bool FirstPersonGpu::State::buildOnce(Program &built, bool results, int extras, 
 	Gl::LinkProgram(built.id);
 	Gl::Int linked = 0;
 	Gl::GetProgramiv(built.id, Gl::LINK_STATUS, &linked);
+	linkRefusedSamplers = false;
+	// (OPENXCOM3D_GPU_REFUSE_SAMPLERS=N: a program reading more than N textures refused here as a Mac's driver refuses it, for a
+	// test on another card)
+	static const int refuseOver = getenv("OPENXCOM3D_GPU_REFUSE_SAMPLERS") ? std::max(1, atoi(getenv("OPENXCOM3D_GPU_REFUSE_SAMPLERS"))) : 0;
+	if (linked && refuseOver > 0 && texturesRead(built.id) > refuseOver)
+	{
+		Log(LOG_ERROR) << "OpenXcom3D GPU: the program would not link: (as a Mac's driver) " << texturesRead(built.id) << " samplers, over " << refuseOver;
+		Gl::DeleteProgram(built.id);
+		built.id = 0;
+		linkRefusedSamplers = true;
+		return false;
+	}
 	if (!linked)
 	{
 		char log[8192] = "";
 		Gl::GetProgramInfoLog(built.id, sizeof(log), nullptr, log);
 		Log(LOG_ERROR) << "OpenXcom3D GPU: the program would not link: " << log;
+		const std::string text = log;
+		linkRefusedSamplers = text.find("sampler") != std::string::npos || text.find("image units") != std::string::npos;
+		Gl::DeleteProgram(built.id);
+		built.id = 0;
 		return false;
 	}
 	Gl::UseProgram(built.id);
@@ -4051,6 +4078,7 @@ bool FirstPersonGpu::State::buildEffects()
 	whole("EffectTexels", Effects::Texels);
 	whole("EffectBin", Effects::Bin);
 	constants += "const uint EffectWholeBin = " + std::to_string(Effects::WholeBin) + "u;\n";
+	constants += "const float OwnTileDrop = " + glslFloat(OwnTileDrop) + ", OwnTileRise = " + glslFloat(OwnTileRise) + ";\n"; // (see ownTileHalf)
 	whole("EffectSprite", Effects::Sprite);
 	whole("EffectGroundShade", Effects::GroundShade);
 	whole("EffectDecal", Effects::Decal);

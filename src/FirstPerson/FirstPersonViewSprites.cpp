@@ -343,6 +343,15 @@ void FirstPersonView::drawSprite(const SpriteDraw &draw, int bandTop, int bandBo
 	}
 	const bool ownOverNight = ownColours && _nightVision && Options::fpsNightVisionUnits;
 	const Uint8 nightGroup = _nightVision ? (Uint8)((_nightVision - 1) * 16) : 0;
+	// (a unit's own tile: what the pixel shows lies inside it, so it hides none of the unit, see ownTileHalf)
+	const double ownHalf = ownTileHalf(draw.unit ? draw.unit->getArmor()->getSize() : 0, pose == SpritePose::Lying);
+	auto insideOwnTile = [&](int pixelX, int pixelY, float depthHere) {
+		if (ownHalf <= 0.0 || !(depthHere < 1e9f)) return false;
+		const double across = (pixelX + 0.5 - viewAxisX) / focalLength, rise = (viewAxisY - (pixelY + 0.5)) / focalLength;
+		double off[3];
+		for (int axis = 0; axis < 3; ++axis) off[axis] = (_forward[axis] + across * _right[axis] + rise * _up[axis]) * depthHere - anchor[axis];
+		return std::abs(off[0]) < ownHalf && std::abs(off[1]) < ownHalf && off[2] > -OwnTileDrop * ZScale && off[2] < OwnTileRise * ZScale;
+	};
 	auto plot = [&](int pixelX, int pixelY, Uint8 color, float depth, int pixelOpacity) {
 		const int index = pixelY * width + pixelX;
 		float &depthHere = _depthBuffer[index];
@@ -364,7 +373,7 @@ void FirstPersonView::drawSprite(const SpriteDraw &draw, int bandTop, int bandBo
 			}
 			if (pixelKey < _isoKeys[index]) return;
 		}
-		else if (depth >= depthHere) return;
+		else if (depth >= depthHere && !insideOwnTile(pixelX, pixelY, depthHere)) return;
 		if (isoLevel >= 0 && isoAboveLevel(index, isoLevel)) return;
 		// A pile's picture near the pointer, over the world behind it, solid or faint: noted on its own
 		// (what's drawn after it doesn't take it back), so a faint pile stays faint with a unit behind.
