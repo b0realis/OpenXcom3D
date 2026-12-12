@@ -522,8 +522,10 @@ const char *const ShadeSource = R"(
 // ---- The scene (FirstPersonView::SceneColors and the view's own state) ----
 uniform int uSky;            // FirstPersonView::Sky
 uniform int uUnderwater, uOvercast, uEnclosed, uSurfaceLevel, uAmbient;
+uniform int uShadeBackdrop; // Terror from the Deep: the palette's last colour is the sea's backdrop, shades stop short of it
 uniform int uFogOfWar, uUnseenTerrain, uHaze, uShadows, uSmoothLighting, uDiscreetEdge; // the settings
 uniform int uGroundModel, uWaterModel; // the models of the ground and the water beyond the map (0 none)
+uniform int uHullModel, uHullAcross; // a ship at sea: its hull's wall model (0 none) and its face's way (see FirstPersonView::chooseGround)
 uniform float uNight, uCloudTime, uAnimationBlend;
 uniform float uSightView, uSightMod; // the game's sight ranges, in voxels (the tile engine's, the mod's)
 uniform float uFaceShade[6], uIndoorFaceShade[6];
@@ -708,7 +710,7 @@ uint shadeColor(uint color, int shade)
 	{
 		return 15u;
 	}
-	return shaded;
+	return shaded == 255u && uShadeBackdrop != 0 ? 254u : shaded; // (TFTD: its last colour the sea's backdrop, see ShadeLastIsBackdrop)
 }
 
 float smoothStep(float edgeLow, float edgeHigh, float value)
@@ -1385,6 +1387,24 @@ uint colorOutsideMap(vec3 rayOrigin, vec3 rayDirection, float tExit, int exitAxi
 		int face = exitAxis == 2 ? 5 : exitAxis * 2 + (rayDirection[exitAxis] > 0.0 ? 1 : 0);
 		return exitAxis == 2 ? rockColor(exitPoint.x, exitPoint.y, face, tExit, pixelX, pixelY)
 			: rockColor(alongBorder, exitPoint.z / ZScale, face, tExit, pixelX, pixelY);
+	}
+	if (!inSpace && exitAxis != 2 && exitPoint.z >= surfaceTop && exitPoint.z < float(uSurfaceLevel + 1) * 24.0)
+	{
+		int edgeX = clamp(int(floor(exitPoint.x / 16.0)), 0, uSize.x - 1);
+		int edgeY = clamp(int(floor(exitPoint.y / 16.0)), 0, uSize.y - 1);
+		if (texelFetch(uTiles, (edgeY * uSize.x + edgeX) * 4 + 1).w == 2u)
+		{
+			int face = exitAxis * 2 + (rayDirection[exitAxis] > 0.0 ? 1 : 0);
+			uint color = 0u;
+			int hullZ = clamp(int(floor(exitPoint.z)) - uSurfaceLevel * 24, 0, 23), hullU = int(floor(alongBorder)) & 15;
+			for (int into = 0; uHullModel != 0 && into < 16 && color == 0u; ++into)
+				color = modelColor(uint(uHullModel), uHullAcross == 0 ? ivec3(hullU, into, hullZ) : ivec3(into, hullU, hullZ));
+			if (color != 0u)
+			{
+				depth = tExit;
+				return hazeColor(shadeColor(color, int(float(uAmbient) * 0.5 + uFaceShade[face] + dither(pixelX, pixelY))), terrainHaze(tExit), pixelX + 2, pixelY + 1);
+			}
+		}
 	}
 	float tapeBottom = surfaceTop + 8.0;
 	bool tape = uDiscreetEdge == 0 && !inSpace;

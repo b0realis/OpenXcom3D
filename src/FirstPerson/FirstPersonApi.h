@@ -534,6 +534,18 @@ bool solidGroundBelow(const Mod *mod, const Tile *below);
 /// reads it): setting "Damage numbers" Overkill. With "Gore" a unit fire kills is charred (`type` the hit's: incendiary); with
 /// "Kill feed" what killed one no one struck (`unattributed`: no striker, weapon or ammunition) is noted.
 void noteHealthDamage(SavedBattleGame *save, const BattleUnit *unit, int health, const RuleDamageType *type, bool unattributed);
+/// Called by the game as a unit is struck (BattleUnit::damage, before the hit counts): the way one still well faces, for the 3D
+/// view's body going down (see takeStruckFacing).
+void noteStruck(const BattleUnit *unit);
+/// Called by the game after a blast and as a turn begins (the fire spread): setting "Gore", the bodies lying in fire are charred
+/// (see charBodiesInFire in FirstPersonApi.cpp).
+void charBodiesInFire(SavedBattleGame *save);
+/// Called by the game for a middle click on the map: true while an action aimed from first person waits on the map (a
+/// missile's waypoints, psi out of sight), whose aim the click would call off (see FirstPersonMode::mapAimKeepsMiddle).
+bool mapAimKeepsMiddle(BattlescapeState *state);
+/// The 3D view: the way a unit faced when last struck well, since the view last drew it (see noteStruck); false if not struck
+/// since. Taken: forgotten once asked. `forgetAll` (a battle begun): every one forgotten, and false.
+bool takeStruckFacing(const BattleUnit *unit, int &facing, bool forgetAll = false);
 /// Setting "Blood trails": a unit with fatal wounds leaves blood on the floor, by its wounds: a step's drops (UnitWalkBState,
 /// each step finished) or, as its side's turn starts, the pool it bleeds where it stays (SavedBattleGame). See FirstPersonApi.cpp.
 void bleed(SavedBattleGame *save, BattleUnit *unit, bool turn);
@@ -602,6 +614,9 @@ const Surface *corpsePicture(const Mod *mod, const BattleUnit *unit, bool invent
 /// unit the unit table gives a corpse picture of its own (see corpsePicture); null for every other item (ItemSprite::draw
 /// and drawShadow: the map's items, and the 3D view's, which are composed with ItemSprite too).
 const Surface *corpseFloorPicture(const SavedBattleGame *save, const BattleItem *item);
+/// ...and its inventory picture instead of the item's own (BattleItem::getBigSprite: the inventory, its ground, the hands;
+/// GitHub issue #316): null for every other item. See FirstPersonApi.cpp.
+const Surface *corpseInventoryPicture(const SavedBattleGame *save, const BattleItem *item);
 
 /// Doom IDKFA: does a shot by this unit spend no ammo (the selected soldier, on the player's
 /// turn, in the 3D view)? Asked whenever a weapon would spend ammo, beside the game's own debug
@@ -688,6 +703,10 @@ inline const RuleDamageType *overkillDamageType(const Mod *, const RuleDamageTyp
 inline float overKillShare(float armorShare) { return armorShare; }
 inline bool solidGroundBelow(const Mod *, const Tile *) { return false; }
 inline void noteHealthDamage(SavedBattleGame *, const BattleUnit *, int, const RuleDamageType *, bool) { }
+inline void noteStruck(const BattleUnit *) { }
+inline void charBodiesInFire(SavedBattleGame *) { }
+inline bool mapAimKeepsMiddle(BattlescapeState *) { return false; }
+inline bool takeStruckFacing(const BattleUnit *, int &, bool = false) { return false; }
 inline void bleed(SavedBattleGame *, BattleUnit *, bool) { }
 inline void bleedHit(SavedBattleGame *, BattleUnit *, int, const Position &) { }
 inline void bleedDeath(SavedBattleGame *, BattleUnit *, const RuleDamageType *) { }
@@ -705,6 +724,7 @@ inline bool breakdown(BattlescapeState *, BattleUnit *) { return false; }
 inline void closeQuartersDeflected(BattlescapeState *, const BattleUnit *, const Position &) { }
 inline const Surface *corpsePicture(const Mod *, const BattleUnit *, bool) { return nullptr; }
 inline const Surface *corpseFloorPicture(const SavedBattleGame *, const BattleItem *) { return nullptr; }
+inline const Surface *corpseInventoryPicture(const SavedBattleGame *, const BattleItem *) { return nullptr; }
 inline bool endlessAmmo(BattlescapeState *, const BattleUnit *) { return false; }
 inline bool invincible(BattlescapeState *, const BattleUnit *) { return false; }
 inline bool noclipFloats(BattlescapeState *, const BattleUnit *) { return false; }

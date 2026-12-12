@@ -3212,8 +3212,13 @@ bool FirstPersonMode::handle(Action *action)
 		trackHover(action);
 	}
 
-	// 3DIso's free camera (research): the mouse's drags and wheel over the map are its (see handleIsoFreeCamera).
-	if (!active && _isoFree && iso3DOn() && _isoView->getVisible() && !_isoFlight.on && handleIsoFreeCamera(action))
+	// 3DIso's free camera (research): the mouse's drags and wheel over the map are its (see handleIsoFreeCamera). Without it,
+	// Ctrl and the right button dragged move the view as the free camera's middle button does, the ground following the mouse
+	// (as Ctrl and the wheel zoom, below; a player, GitHub issue #323: "Ctrl right click allows panning in 3d iso without
+	// swapping to freecam, like zooming"); a Ctrl and right click that doesn't drag is the map's as ever.
+	const bool isoPanStart = !_isoFree && event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_RIGHT && (SDL_GetModState() & KMOD_CTRL);
+	if (!active && (_isoFree || isoPanStart || (_isoFreeDrag.button && _isoFreeDrag.panOnly)) && iso3DOn() && _isoView->getVisible() && !_isoFlight.on
+		&& handleIsoFreeCamera(action))
 	{
 		return true;
 	}
@@ -5406,6 +5411,7 @@ bool FirstPersonMode::handleIsoFreeCamera(Action *action)
 		cancelIsoCameraMotion();
 		_isoFreeMoveTick = SDL_GetTicks();
 		_isoFreeDrag.button = event.button.button;
+		_isoFreeDrag.panOnly = !_isoFree; // (Ctrl and the right button without the free camera: a move only)
 		_isoFreeDrag.startX = _isoFreeDrag.lastX = mouseX;
 		_isoFreeDrag.startY = _isoFreeDrag.lastY = mouseY;
 		mouseEventPosition(event, _isoFreeDrag.windowX, _isoFreeDrag.windowY);
@@ -5429,7 +5435,7 @@ bool FirstPersonMode::handleIsoFreeCamera(Action *action)
 		const double step = std::clamp((now - _isoFreeMoveTick) / 1000.0, 0.004, 0.1);
 		_isoFreeMoveTick = now;
 		const double turnStep = -moveX * (1.0 / 3.0), tiltStep = moveY * 0.35;
-		const bool turningDrag = _isoFreeDrag.button == SDL_BUTTON_RIGHT;
+		const bool turningDrag = _isoFreeDrag.button == SDL_BUTTON_RIGHT && !_isoFreeDrag.panOnly;
 		const double speeds[4] = { turningDrag ? turnStep / step : 0.0, turningDrag ? tiltStep / step : 0.0, turningDrag ? 0.0 : moveX / step, turningDrag ? 0.0 : moveY / step };
 		for (int axis = 0; axis < 4; ++axis) _isoFreeVelocity[axis] = _isoFreeVelocity[axis] * 0.5 + speeds[axis] * 0.5;
 		// (the pointer back where the drag began as it nears the window's edge: a drag goes on as far as the player likes)
@@ -5472,10 +5478,10 @@ bool FirstPersonMode::handleIsoFreeCamera(Action *action)
 	}
 	if (event.type == SDL_MOUSEBUTTONUP && _isoFreeDrag.button && event.button.button == _isoFreeDrag.button)
 	{
-		const bool dragged = _isoFreeDrag.moved;
+		const bool dragged = _isoFreeDrag.moved, panOnly = _isoFreeDrag.panOnly;
 		_isoFreeDrag = IsoFreeDrag();
 		if (!dragged) _state->mapClick(action); // (a click, not a drag: the map's, as ever)
-		if (!dragged || SDL_GetTicks() - _isoFreeMoveTick > 60) std::fill(_isoFreeVelocity, _isoFreeVelocity + 4, 0.0); // (held still before it was let go: no glide)
+		if (!dragged || panOnly || SDL_GetTicks() - _isoFreeMoveTick > 60) std::fill(_isoFreeVelocity, _isoFreeVelocity + 4, 0.0); // (held still before it was let go: no glide; nor without the free camera)
 		return true;
 	}
 	return false;
@@ -5575,7 +5581,7 @@ void FirstPersonMode::updateIsoFreeMarks()
 	if (!show)
 	{
 		_isoFreeMarksLit = -1;
-		cancelIsoCameraMotion(); // (a drag ends with the picture it moved)
+		if (!_isoFreeDrag.panOnly || !iso3DOn() || !_isoView->getVisible() || isActive()) cancelIsoCameraMotion(); // (a drag ends with the picture it moved; Ctrl and the right button's move goes on without the free camera)
 		return;
 	}
 	// (under the map camera's window while it shows: it would cover them, and take their clicks)

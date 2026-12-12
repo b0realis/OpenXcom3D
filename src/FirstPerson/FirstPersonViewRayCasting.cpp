@@ -585,12 +585,17 @@ void FirstPersonView::updateColors()
 		// taken there: the battle's palette's nearest to its own colour darkened, as the full-colour picture shows it.
 		const Palette *artPalette = _save->getMod()->getPalette("BACKUP_PAL_BATTLESCAPE", false);
 		const SDL_Color *art = artPalette ? artPalette->getColors() : palette;
+		// (Terror from the Deep's last colour is no shade but the sea's backdrop, set by its depth (Mod's backPal): its last
+		// group's shades end a colour short of it. Its bubbles' cyan shaded into it came out as the deep's black, in dots
+		// and slabs: a player, GitHub issue #319.)
+		const bool backdropLast = Options::getActiveMaster() == "xcom2";
+		ShadeLastIsBackdrop = backdropLast;
 		for (int index = 0; index < 256; ++index)
 		{
 			_colors.shadedKept[0][index] = _colors.shadedKept[1][index] = 0;
 			const SDL_Color &own = art[index];
 			const float ownLuminance = own.r * 0.3f + own.g * 0.59f + own.b * 0.11f;
-			const int steps = 15 - (index & 15);
+			const int steps = std::max(0, (backdropLast && (index & 0xF0) == 0xF0 ? 14 : 15) - (index & 15));
 			for (int step = 1; step <= 15; ++step)
 			{
 				if (step > steps)
@@ -1801,6 +1806,24 @@ Uint8 FirstPersonView::colorOutsideMap(const float rayOrigin[3], const float ray
 		const int face = exitAxis == 2 ? 5 : exitAxis * 2 + (rayDirection[exitAxis] > 0.0f ? 1 : 0);
 		return exitAxis == 2 ? rockColor(exitPoint[0], exitPoint[1], face, tExit, pixelX, pixelY)
 			: rockColor(alongBorder, exitPoint[2] / ZScaleF, face, tExit, pixelX, pixelY);
+	}
+	// A ship's edge wall closed where its deck reaches the border through a gap in it (a ship at sea, see chooseGround): from
+	// the deck up a level, in that wall's colours, shaded as the rock; see-through where the wall is.
+	if (!inSpace && exitAxis != 2 && !_waterAtEdge.empty() && exitPoint[2] >= surfaceTop && exitPoint[2] < (_surfaceLevel + 1) * 24.0f)
+	{
+		const int mapSizeX = _save->getMapSizeX();
+		const int edgeX = std::clamp((int)std::floor(exitPoint[0] / Position::TileXY), 0, mapSizeX - 1);
+		const int edgeY = std::clamp((int)std::floor(exitPoint[1] / Position::TileXY), 0, _save->getMapSizeY() - 1);
+		if (_waterAtEdge[edgeY * mapSizeX + edgeX] == 2)
+		{
+			const int face = exitAxis * 2 + (rayDirection[exitAxis] > 0.0f ? 1 : 0);
+			const Uint8 color = _hullModel ? _hullFace[std::clamp((int)std::floor(exitPoint[2]) - _surfaceLevel * 24, 0, 23)][(int)std::floor(alongBorder) & 15] : 0;
+			if (color)
+			{
+				depth = tExit;
+				return hazeColor(shadeColor(color, (int)(_colors.ambient * 0.5f + _colors.faceShade[face] + dither(pixelX, pixelY))), terrainHaze(tExit), pixelX + 2, pixelY + 1);
+			}
+		}
 	}
 	const float tapeBottom = surfaceTop + 8.0f; // the tape hangs 8 voxels above the ground, 7 voxels high
 	// The discreet map edge (setting) has no posts and no tape: the ground beyond and the sky

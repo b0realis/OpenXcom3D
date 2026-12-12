@@ -6190,6 +6190,20 @@ void FirstPersonMode::startMapAim(BattleUnit *unit, BattleItem *weapon, BattleAc
 }
 
 /**
+ * Asked by the game for a middle click on the map: while an action aimed from first person waits on the map (a missile's
+ * waypoints, psi out of sight: startMapAim), the click calls nothing off. The game's middle click cancels the action, and its
+ * middle button is the map's drag scroll too (a short or slow drag counts as a click): scrolling to place a blaster bomb's
+ * waypoints sent the player back to first person (a player, GitHub issue #323: "middle click sends me back, but middle click
+ * is scrolling, so if I try to move camera, I accidentally send myself back to first"). The right button still calls it off.
+ * @param state The battlescape screen.
+ * @return True while such an action is being aimed.
+ */
+bool FirstPersonMode::mapAimKeepsMiddle(BattlescapeState *state)
+{
+	return state && state->_firstPerson && state->_firstPerson->_mapAimPhase == MAPAIM_AIMING;
+}
+
+/**
  * Empties the game's waypoints (a guided missile's, a spray burst's, confirm fire's mark): the
  * action's and the map's marks of them together, as the game's own cancel does (they're one
  * list to the player; the cap counts the action's), and hides its launch button, which would

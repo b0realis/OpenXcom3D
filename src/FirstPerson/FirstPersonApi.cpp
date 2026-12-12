@@ -2809,6 +2809,83 @@ int healthDamageNoted = 0;
  * @param type The hit's damage type (null: the same).
  * @param unattributed No striker, weapon or ammunition: fire on its tile, smoke, the terrain's blast (setting "Kill feed").
  */
+namespace
+{
+std::map<const BattleUnit*, int> struckFacings; // (see noteStruck; the game's thread alone, as the view's drawing is)
+}
+
+/**
+ * Called by the game for a middle click on the map (BattlescapeState::mapClick): an action aimed from first person waiting on
+ * the map keeps its aim (see FirstPersonMode::mapAimKeepsMiddle).
+ * @param state The battlescape screen.
+ * @return True if the click is to call nothing off.
+ */
+bool mapAimKeepsMiddle(BattlescapeState *state)
+{
+	return FirstPersonMode::mapAimKeepsMiddle(state);
+}
+
+/**
+ * Called by the game after a blast (ExplosionBState) and as a turn begins (SavedBattleGame::prepareNewTurn, the fire spread):
+ * setting "Gore", the body of a dead unit lying on a burning tile is charred, as one the fire killed (a player, GitHub issue
+ * #322: "Fire doesn't char corpses. My guess is effect was assigned to unit, not corpse object?"; the charring was given only
+ * where the fire took a unit's health to nothing, see noteHealthDamage). One out cold isn't: the fire hurts it, and if it kills
+ * it, chars it then.
+ * @param save The battle.
+ */
+void charBodiesInFire(SavedBattleGame *save)
+{
+	if (!save || !save->getMod()->getFirstPerson().isEnabled()) return;
+	for (int index = 0; index < save->getMapSizeXYZ(); ++index)
+	{
+		Tile *tile = save->getTile(index);
+		if (tile->getFire() <= 0) continue;
+		for (const BattleItem *item : *tile->getInventory())
+		{
+			const BattleUnit *body = item->getUnit();
+			if (body && body->getStatus() == STATUS_DEAD && item->getRules()->getBattleType() == BT_CORPSE) markCharred(save, body);
+		}
+	}
+}
+
+/**
+ * Called by the game as a unit is struck (BattleUnit::damage, before the hit counts): the way one still well faces (not down,
+ * nor over its threshold), noted for the 3D view's body going down. The view keeps the way a unit faced when it last drew it
+ * well; but after a slow frame the game catches up several steps between two of its frames, and a unit could turn, shoot and
+ * be struck down by its own blast in one of them: its body went down facing the way it faced before it turned, its rocket's
+ * trail out of its back (a player, GitHub issue #320: "they never actually turn, but instead fire out their back"). The
+ * latest hit while well counts: one shot first, turned, then struck down faces the way it turned.
+ * @param unit The unit struck.
+ */
+void noteStruck(const BattleUnit *unit)
+{
+	if (unit && !unit->isOut() && !unit->isOutThresholdExceed())
+	{
+		struckFacings[unit] = unit->getDirection();
+	}
+}
+
+/**
+ * The 3D view: the way a unit faced when last struck while well, since the view last drew it (see noteStruck).
+ * @param unit The unit.
+ * @param facing Set to that way, if struck.
+ * @param forgetAll A battle begun: every note forgotten.
+ * @return True if struck since; the note is forgotten.
+ */
+bool takeStruckFacing(const BattleUnit *unit, int &facing, bool forgetAll)
+{
+	if (forgetAll)
+	{
+		struckFacings.clear();
+		return false;
+	}
+	const auto noted = struckFacings.find(unit);
+	if (noted == struckFacings.end()) return false;
+	facing = noted->second;
+	struckFacings.erase(noted);
+	return true;
+}
+
 void noteHealthDamage(SavedBattleGame *save, const BattleUnit *unit, int health, const RuleDamageType *type, bool unattributed)
 {
 	healthDamageNoted = health;
@@ -3354,6 +3431,24 @@ const Surface *corpseFloorPicture(const SavedBattleGame *save, const BattleItem 
 		return nullptr;
 	}
 	return corpsePicture(save->getMod(), item->getUnit(), false);
+}
+
+/**
+ * Called by the game for an item's inventory picture (BattleItem::getBigSprite: the inventory, the ground under it, the hands'
+ * boxes): the body of a unit the unit table gives a corpse picture of its own shows that one too, as on the floor and in 3D (a
+ * player, GitHub issue #316: "civilian male for instance uses xcom jumpsuit when you check inventory ground, despite appearing
+ * correctly in 3d").
+ * @param save The battle.
+ * @param item The item.
+ * @return The picture, or null for the item's own.
+ */
+const Surface *corpseInventoryPicture(const SavedBattleGame *save, const BattleItem *item)
+{
+	if (!save || !item || !item->getUnit() || item->getRules()->getBattleType() != BT_CORPSE)
+	{
+		return nullptr;
+	}
+	return corpsePicture(save->getMod(), item->getUnit(), true);
 }
 
 /**

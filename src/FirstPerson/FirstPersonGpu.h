@@ -119,6 +119,8 @@ public:
 		const Uint8 *roofed;                      // a byte per tile: a roof over it (FirstPersonView::indoorsAt)
 		const Uint8 *waterAtEdge;                 // a byte per tile of a level: the water reaches the map's edge there; null for none
 		const FirstPersonView::VoxelModel *groundModel, *waterModel; // the ground and the water beyond the map (null: none)
+		const FirstPersonView::VoxelModel *hullModel; // a ship at sea: its hull's wall (null: none; see FirstPersonView::chooseGround)
+		int hullAcross;                           // ... its face along x (0) or y (1)
 		Uint8 waterColors[3], rockBase;
 		int sky;                                  // FirstPersonView::Sky
 		bool enclosed;

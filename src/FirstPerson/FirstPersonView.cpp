@@ -190,6 +190,7 @@ void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 	_voxelUnits->forBattle(save);
 	_collapseStarts.clear();
 	_facingsWell.clear();
+	{ int none = 0; FirstPerson::takeStruckFacing(nullptr, none, true); } // (and the struck units' notes, see noteStruck)
 	_leafyModels.clear();
 	_partKinds.clear();
 	_liftRecords.clear();

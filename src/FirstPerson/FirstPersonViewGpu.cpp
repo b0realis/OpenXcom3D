@@ -477,6 +477,8 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 	frame.waterAtEdge = view._waterModel && !view._waterAtEdge.empty() ? view._waterAtEdge.data() : nullptr;
 	frame.groundModel = view._groundModel;
 	frame.waterModel = view._waterModel;
+	frame.hullModel = view._hullModel;
+	frame.hullAcross = view._hullAcross;
 	std::copy(view._waterColors, view._waterColors + 3, frame.waterColors);
 	frame.rockBase = view._rockBase;
 	frame.sky = (int)view._sky;

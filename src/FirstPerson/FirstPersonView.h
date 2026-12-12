@@ -1296,6 +1296,9 @@ private:
 	FirstPersonView *_sharedModelsOwner = nullptr;      // another view whose voxel models this one uses, or null
 	const VoxelModel *_groundModel = nullptr;           // floor repeated outside the map
 	const VoxelModel *_waterModel = nullptr;            // ... beyond the stretches of the edge where the water reaches it, or null
+	const VoxelModel *_hullModel = nullptr;             // a ship at sea: its hull where a deck reaches the map's edge, in this wall's colours (see chooseGround)
+	int _hullAcross = 0;                                // ... its face along x (a north wall, 0) or along y (a west wall, 1)
+	Uint8 _hullFace[24][16] = {};                       // ... its face's colours, up from the deck and along the border (0: see-through)
 	std::vector<Uint8> _waterAtEdge;                    // by the tile's x and y on the map's outer ring: water there (see chooseGround)
 	Uint8 _waterColors[3] = {};                         // the sea's plain, deep and foam colours, each as a crest's (see waterColor); 0 none
 	float _waveSteps[3][6] = {};                        // this frame's wave trains (WaveTrains): sine-table steps per voxel east and south, the phase; and their bends' steps per voxel east and south, and depth in steps

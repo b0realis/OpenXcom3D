@@ -1,8 +1,3 @@
-OpenXcom3D 1.18: every change it makes to OpenXcom Extended (OXCE), with its add-on and its mod.
-It applies to OXCE (https://github.com/MeridianOXC/OpenXcom.git, branch oxce-plus) at exactly this commit:
-    f0134ef8065799c7723953d64b565f7832bfd782
-In a clean checkout of it: git apply openxcom3d.patch
-
 diff --git a/CMakeLists.txt b/CMakeLists.txt
 index 31faa5c79..7e45307af 100644
 --- a/CMakeLists.txt
@@ -1985,10 +1980,10 @@ index 000000000..9dbb49653
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..944b4e761
+index 000000000..d5db5fb72
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,885 @@
+@@ -0,0 +1,896 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2010,7 +2005,8 @@ index 000000000..944b4e761
 +  # cut to its outline, and drawn see-through with "Parts without shape" (Lifts or All), at the
 +  # "Ghost opacity" setting; "ghost: false" (a floor) is built as if the game had those voxels,
 +  # always. Per game (xcom1 UFO, xcom2 TFTD: the two share some data set names), data set and
-+  # record numbers in its MCD.
++  # record numbers in its MCD. `gameVoxels: false`: a record the game does give voxels the art
++  # never shows, set aside for the shape's boxes; without boxes, nothing is built.
 +  shapes:
 +    # UFO: the shops' metal racks (city terror sites): four legs, two shelves, the goods.
 +    - { game: xcom1, dataSet: URBAN, records: [89], boxes: [[13, 14, 0, 14, 15, 21], [0, 14, 0, 1, 15, 21], [14, 0, 0, 15, 1, 21], [0, 0, 0, 1, 1, 21],
@@ -2033,6 +2029,10 @@ index 000000000..944b4e761
 +    - { game: xcom2, dataSet: TRITON, records: [13], boxes: [[0, 0, 0, 15, 15, 15], [5, 4, 16, 6, 5, 23], [2, 5, 16, 3, 6, 22], [6, 2, 16, 7, 3, 19]] }
 +    - { game: xcom2, dataSet: GRUNGE3, records: [2], boxes: [[0, 0, 0, 4, 15, 20]] }
 +    - { game: xcom2, dataSet: XBASES01, records: [78], boxes: [[12, 0, 0, 15, 3, 23]] }
++    # TFTD: the rising bubbles on the coral seabed, a few drifting dots on the map over a plate of
++    # voxels the game gives them (`gameVoxels: false`, no boxes: nothing built in 3D); built solid,
++    # they floated as black slabs up their columns (a player, GitHub issue #319).
++    - { game: xcom2, dataSet: CORAL, records: [27], gameVoxels: false }
 +    # XPiratez and X-Com Files: TFTD's sea, as their SEAURBAN, round their islands, ports and
 +    # ships, and the cargo ship's waterline: floors too.
 +    - { game: piratez, dataSet: SEAURBAN, records: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], ghost: false, boxes: [[0, 0, 0, 15, 15, 1]] }
@@ -2261,6 +2261,12 @@ index 000000000..944b4e761
 +    STR_LOC_OLD_EARTH_METRO_TOXIC, STR_LOC_GNOME_LAIR, STR_LOC_SMUGGLER_LAIR, STR_NINJA_BASE_2_UNDERGROUND_ASSAULT, STR_NINJA_BASE_HQ_UNDERGROUND_ASSAULT,
 +    STR_LOC_CITY_OF_THE_DEAD_SEWERS, STR_LOC_FOUNTAIN_OF_YOUTH, STR_LOC_FOUNTAIN_OF_YOUTH_G, STR_LOC_DOOMED_CRYPT, STR_LOC_GATE_OF_FEAR, STR_LOC_HALLS_OF_FEAR,
 +    STR_CYBERWEB_LAIR, STR_SMUGGLERS_REFUGE, STR_THE_BRAINSUCKED_LAIR, STR_OOZE_NEST]
++  # Missions on a ship at sea: the sea all round the map, and the ship's edge wall closed where a
++  # deck reaches the map's edge through a gap in it (a player, GitHub issue #317: "boats are
++  # contained ... make ALL out of bounds tiles water"). Terror from the Deep's cargo ship and cruise liner, both stages; X-Com
++  # Files' cruises (its liner, the cargo ships of Dr. Hadriex and Agent Wilheard, the Osiron cruise).
++  seaMissions: [STR_CARGO_SHIP_P1, STR_CARGO_SHIP_P2, STR_CRUISE_SHIP_P1, STR_CRUISE_SHIP_P2,
++    STR_CRUISE_LINER_RAID, STR_CRUISE_LINER_MIB, STR_OSIRON_CRUISE, STR_DR_HADRIEX_CRUISE, STR_AGENT_WILHEARD_CRUISE]
 +  badSignal:
 +    # UFO: Mars (both stages), an alien base, a base defence; TFTD: an alien colony (both
 +    # stages), T'leth (all three), an artefact site (both), a base defence
@@ -20740,7 +20746,7 @@ index 1951ba749..45aa0e792 100644
  						{
  							iter = craftInv->erase(iter);
 diff --git a/src/Battlescape/BattlescapeState.cpp b/src/Battlescape/BattlescapeState.cpp
-index 7cd494130..080ef731e 100644
+index 7cd494130..c568dc333 100644
 --- a/src/Battlescape/BattlescapeState.cpp
 +++ b/src/Battlescape/BattlescapeState.cpp
 @@ -22,6 +22,7 @@
@@ -20865,7 +20871,15 @@ index 7cd494130..080ef731e 100644
  			_cursorPosition.x = Clamp(cursorX, barWidth, _game->getScreen()->getWidth() - barWidth - (int)(Round(action->getXScale())));
  			_cursorPosition.y = Clamp(cursorY, barHeight, _game->getScreen()->getHeight() - barHeight - (int)(Round(action->getYScale())));
  
-@@ -1140,6 +1169,7 @@ void BattlescapeState::mapIn(Action *)
+@@ -1106,6 +1135,7 @@ void BattlescapeState::mapClick(Action *action)
+ 		}
+ 		else if (_game->isMiddleClick(action, true))
+ 		{
++			if (FirstPerson::mapAimKeepsMiddle(this)) return; // (OpenXcom3D: an action aimed on the map from first person: the middle button scrolls, its click calls nothing off, GitHub issue #323)
+ 			_battleGame->cancelCurrentAction();
+ 			BattleUnit *bu = _save->selectUnit(pos);
+ 			if (bu && (bu->getVisible() || _save->getDebugMode()))
+@@ -1140,6 +1170,7 @@ void BattlescapeState::mapIn(Action *)
   */
  void BattlescapeState::btnUnitUpClick(Action *)
  {
@@ -20873,7 +20887,7 @@ index 7cd494130..080ef731e 100644
  	if (playableUnitSelected() && _save->getPathfinding()->validateUpDown(_save->getSelectedUnit(), _save->getSelectedUnit()->getPosition(), Pathfinding::DIR_UP))
  	{
  		_battleGame->cancelAllActions();
-@@ -1153,6 +1183,7 @@ void BattlescapeState::btnUnitUpClick(Action *)
+@@ -1153,6 +1184,7 @@ void BattlescapeState::btnUnitUpClick(Action *)
   */
  void BattlescapeState::btnUnitDownClick(Action *)
  {
@@ -20881,7 +20895,7 @@ index 7cd494130..080ef731e 100644
  	if (playableUnitSelected() && _save->getPathfinding()->validateUpDown(_save->getSelectedUnit(), _save->getSelectedUnit()->getPosition(), Pathfinding::DIR_DOWN))
  	{
  		_battleGame->cancelAllActions();
-@@ -1189,6 +1220,7 @@ void BattlescapeState::btnShowMapClick(Action *)
+@@ -1189,6 +1221,7 @@ void BattlescapeState::btnShowMapClick(Action *)
  	//MiniMapState
  	if (allowButtons())
  	{
@@ -20889,7 +20903,7 @@ index 7cd494130..080ef731e 100644
  		int maxShade = _map->reShadeMinimap(7); // 7 = vanilla
  		_game->pushState (new MiniMapState (_map->getCamera(), _save, maxShade));
  	}
-@@ -1545,6 +1577,11 @@ void BattlescapeState::btnLeftHandItemClick(Action *action)
+@@ -1545,6 +1578,11 @@ void BattlescapeState::btnLeftHandItemClick(Action *action)
  {
  	if (playableUnitSelected())
  	{
@@ -20901,7 +20915,7 @@ index 7cd494130..080ef731e 100644
  		// concession for touch devices:
  		// click on the item to cancel action, and don't pop up a menu to select a new one
  		// TODO: wrap this in an IFDEF ?
-@@ -1594,6 +1631,11 @@ void BattlescapeState::btnRightHandItemClick(Action *action)
+@@ -1594,6 +1632,11 @@ void BattlescapeState::btnRightHandItemClick(Action *action)
  {
  	if (playableUnitSelected())
  	{
@@ -20913,7 +20927,7 @@ index 7cd494130..080ef731e 100644
  		// concession for touch devices:
  		// click on the item to cancel action, and don't pop up a menu to select a new one
  		// TODO: wrap this in an IFDEF ?
-@@ -2111,6 +2153,7 @@ void BattlescapeState::drawHandsItems()
+@@ -2111,6 +2154,7 @@ void BattlescapeState::drawHandsItems()
  	}
  	drawItem(leftHandItem, _btnLeftHandItem, _numAmmoLeft, _numMedikitLeft, _numTwoHandedIndicatorLeft, left, left2);
  	drawItem(rightHandItem, _btnRightHandItem, _numAmmoRight, _numMedikitRight, _numTwoHandedIndicatorRight, right, right2);
@@ -20921,7 +20935,7 @@ index 7cd494130..080ef731e 100644
  }
  
  /**
-@@ -2282,7 +2325,13 @@ void BattlescapeState::updateSoldierInfo(bool checkFOV)
+@@ -2282,7 +2326,13 @@ void BattlescapeState::updateSoldierInfo(bool checkFOV)
  	{
  		_barMana->setMax(battleUnit->getBaseStats()->mana);
  		_barMana->setValue(battleUnit->getMana());
@@ -20935,7 +20949,7 @@ index 7cd494130..080ef731e 100644
  
  	toggleKneelButton(battleUnit);
  
-@@ -2547,6 +2596,25 @@ void BattlescapeState::animate()
+@@ -2547,6 +2597,25 @@ void BattlescapeState::animate()
  	}
  }
  
@@ -20961,7 +20975,7 @@ index 7cd494130..080ef731e 100644
  /**
   * Handles the battle game state.
   */
-@@ -2698,13 +2766,20 @@ inline void BattlescapeState::handle(Action *action)
+@@ -2698,13 +2767,20 @@ inline void BattlescapeState::handle(Action *action)
  {
  	if (!_firstInit)
  	{
@@ -20983,7 +20997,7 @@ index 7cd494130..080ef731e 100644
  			}
  
  			if (Options::oxceThumbButtons && action->getDetails()->type == SDL_MOUSEBUTTONDOWN)
-@@ -3510,6 +3585,7 @@ void BattlescapeState::popup(State *state)
+@@ -3510,6 +3586,7 @@ void BattlescapeState::popup(State *state)
   */
  void BattlescapeState::finishBattle(bool abort, int inExitArea)
  {
@@ -20991,7 +21005,7 @@ index 7cd494130..080ef731e 100644
  	bool isPreview = _save->isPreview();
  
  	while (!_game->isState(this))
-@@ -4078,6 +4154,7 @@ void BattlescapeState::resize(int &dX, int &dY)
+@@ -4078,6 +4155,7 @@ void BattlescapeState::resize(int &dX, int &dY)
  	{
  		pos += dX;
  	}
@@ -21556,7 +21570,7 @@ index 365e012fa..2f7d4751e 100644
  
  }
 diff --git a/src/Battlescape/ExplosionBState.cpp b/src/Battlescape/ExplosionBState.cpp
-index ff9973e6f..5a0ad1182 100644
+index ff9973e6f..5cfcf00ee 100644
 --- a/src/Battlescape/ExplosionBState.cpp
 +++ b/src/Battlescape/ExplosionBState.cpp
 @@ -31,6 +31,7 @@
@@ -21567,10 +21581,11 @@ index ff9973e6f..5a0ad1182 100644
  
  namespace OpenXcom
  {
-@@ -207,6 +208,10 @@ void ExplosionBState::init()
+@@ -207,6 +208,11 @@ void ExplosionBState::init()
  		if (_power > 0)
  		{
  			_parent->getSave()->getTileEngine()->explode(_attack, _center, _power, _damageType, _radius, range);
++			FirstPerson::charBodiesInFire(_parent->getSave()); // (OpenXcom3D: setting "Gore", bodies lying where the blast set fire, GitHub issue #322)
 +			if (_settledInPlace)
 +			{
 +				return; // (OpenXcom3D: a link of a chain settled at once under the blast that set it off: its damage only, see settleChain)
@@ -21578,7 +21593,7 @@ index ff9973e6f..5a0ad1182 100644
  
  			int powerForAnimation = _power;
  			if (itemRule && itemRule->getPowerForAnimation() > 0)
-@@ -241,6 +246,7 @@ void ExplosionBState::init()
+@@ -241,6 +247,7 @@ void ExplosionBState::init()
  				Explosion *explosion = new Explosion(p, frame, frameDelay, true, false, frameCount);
  				// add the explosion on the map
  				_parent->getMap()->getExplosions()->push_back(explosion);
@@ -21586,7 +21601,7 @@ index ff9973e6f..5a0ad1182 100644
  				if (i > 0 && i % counter == 0)
  				{
  					frameDelay++;
-@@ -256,6 +262,13 @@ void ExplosionBState::init()
+@@ -256,6 +263,13 @@ void ExplosionBState::init()
  				explosionSpeed = 1; // maximum animation speed for long chain terrain explosions
  			}
  			_parent->setStateInterval(std::max(1, explosionSpeed));
@@ -21600,7 +21615,7 @@ index ff9973e6f..5a0ad1182 100644
  			// explosion sound
  			_parent->playSound(sound);
  			if (_parent->getMap()->getFollowProjectile() || _explosionCounter > 0)
-@@ -273,7 +286,12 @@ void ExplosionBState::init()
+@@ -273,7 +287,12 @@ void ExplosionBState::init()
  	{
  		_parent->getSave()->getTileEngine()->hit(_attack, _center, _power, _damageType, range, _terrainMeleeTilePart);
  
@@ -21614,7 +21629,7 @@ index ff9973e6f..5a0ad1182 100644
  		int anim = -1;
  		int animFrames = -1;
  		int sound = -1;
-@@ -349,6 +367,7 @@ void ExplosionBState::init()
+@@ -349,6 +368,7 @@ void ExplosionBState::init()
  		if (anim != -1)
  		{
  			Explosion *explosion = new Explosion(_center, anim, 0, false, (_hit || _psi), animFrames); // Don't burn the tile
@@ -21622,7 +21637,7 @@ index ff9973e6f..5a0ad1182 100644
  			_parent->getMap()->getExplosions()->push_back(explosion);
  		}
  		if (_parent->getMap()->getFollowProjectile())
-@@ -469,6 +488,10 @@ void ExplosionBState::explode()
+@@ -469,6 +489,10 @@ void ExplosionBState::explode()
  		_parent->getSave()->removeItem(_attack.damage_item);
  	}
  
@@ -21633,7 +21648,7 @@ index ff9973e6f..5a0ad1182 100644
  	_parent->popState();
  
  	// check for terrain explosions
-@@ -493,4 +516,37 @@ void ExplosionBState::explode()
+@@ -493,4 +517,37 @@ void ExplosionBState::explode()
  	}
  }
  
@@ -27856,10 +27871,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..7a1b5101f
+index 000000000..a1a00cd0b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3415 @@
+@@ -0,0 +1,3510 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -30671,6 +30686,83 @@ index 000000000..7a1b5101f
 + * @param type The hit's damage type (null: the same).
 + * @param unattributed No striker, weapon or ammunition: fire on its tile, smoke, the terrain's blast (setting "Kill feed").
 + */
++namespace
++{
++std::map<const BattleUnit*, int> struckFacings; // (see noteStruck; the game's thread alone, as the view's drawing is)
++}
++
++/**
++ * Called by the game for a middle click on the map (BattlescapeState::mapClick): an action aimed from first person waiting on
++ * the map keeps its aim (see FirstPersonMode::mapAimKeepsMiddle).
++ * @param state The battlescape screen.
++ * @return True if the click is to call nothing off.
++ */
++bool mapAimKeepsMiddle(BattlescapeState *state)
++{
++	return FirstPersonMode::mapAimKeepsMiddle(state);
++}
++
++/**
++ * Called by the game after a blast (ExplosionBState) and as a turn begins (SavedBattleGame::prepareNewTurn, the fire spread):
++ * setting "Gore", the body of a dead unit lying on a burning tile is charred, as one the fire killed (a player, GitHub issue
++ * #322: "Fire doesn't char corpses. My guess is effect was assigned to unit, not corpse object?"; the charring was given only
++ * where the fire took a unit's health to nothing, see noteHealthDamage). One out cold isn't: the fire hurts it, and if it kills
++ * it, chars it then.
++ * @param save The battle.
++ */
++void charBodiesInFire(SavedBattleGame *save)
++{
++	if (!save || !save->getMod()->getFirstPerson().isEnabled()) return;
++	for (int index = 0; index < save->getMapSizeXYZ(); ++index)
++	{
++		Tile *tile = save->getTile(index);
++		if (tile->getFire() <= 0) continue;
++		for (const BattleItem *item : *tile->getInventory())
++		{
++			const BattleUnit *body = item->getUnit();
++			if (body && body->getStatus() == STATUS_DEAD && item->getRules()->getBattleType() == BT_CORPSE) markCharred(save, body);
++		}
++	}
++}
++
++/**
++ * Called by the game as a unit is struck (BattleUnit::damage, before the hit counts): the way one still well faces (not down,
++ * nor over its threshold), noted for the 3D view's body going down. The view keeps the way a unit faced when it last drew it
++ * well; but after a slow frame the game catches up several steps between two of its frames, and a unit could turn, shoot and
++ * be struck down by its own blast in one of them: its body went down facing the way it faced before it turned, its rocket's
++ * trail out of its back (a player, GitHub issue #320: "they never actually turn, but instead fire out their back"). The
++ * latest hit while well counts: one shot first, turned, then struck down faces the way it turned.
++ * @param unit The unit struck.
++ */
++void noteStruck(const BattleUnit *unit)
++{
++	if (unit && !unit->isOut() && !unit->isOutThresholdExceed())
++	{
++		struckFacings[unit] = unit->getDirection();
++	}
++}
++
++/**
++ * The 3D view: the way a unit faced when last struck while well, since the view last drew it (see noteStruck).
++ * @param unit The unit.
++ * @param facing Set to that way, if struck.
++ * @param forgetAll A battle begun: every note forgotten.
++ * @return True if struck since; the note is forgotten.
++ */
++bool takeStruckFacing(const BattleUnit *unit, int &facing, bool forgetAll)
++{
++	if (forgetAll)
++	{
++		struckFacings.clear();
++		return false;
++	}
++	const auto noted = struckFacings.find(unit);
++	if (noted == struckFacings.end()) return false;
++	facing = noted->second;
++	struckFacings.erase(noted);
++	return true;
++}
++
 +void noteHealthDamage(SavedBattleGame *save, const BattleUnit *unit, int health, const RuleDamageType *type, bool unattributed)
 +{
 +	healthDamageNoted = health;
@@ -31219,6 +31311,24 @@ index 000000000..7a1b5101f
 +}
 +
 +/**
++ * Called by the game for an item's inventory picture (BattleItem::getBigSprite: the inventory, the ground under it, the hands'
++ * boxes): the body of a unit the unit table gives a corpse picture of its own shows that one too, as on the floor and in 3D (a
++ * player, GitHub issue #316: "civilian male for instance uses xcom jumpsuit when you check inventory ground, despite appearing
++ * correctly in 3d").
++ * @param save The battle.
++ * @param item The item.
++ * @return The picture, or null for the item's own.
++ */
++const Surface *corpseInventoryPicture(const SavedBattleGame *save, const BattleItem *item)
++{
++	if (!save || !item || !item->getUnit() || item->getRules()->getBattleType() != BT_CORPSE)
++	{
++		return nullptr;
++	}
++	return corpsePicture(save->getMod(), item->getUnit(), true);
++}
++
++/**
 + * Called by the game whenever a weapon would spend ammo: with Doom IDKFA on, the selected
 + * soldier's shots in 3D or 3DIso spend none, so even a one-round clip (a rocket) isn't used up.
 + * @param state The battlescape screen.
@@ -31277,10 +31387,10 @@ index 000000000..7a1b5101f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..e140056d8
+index 000000000..656379b6f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,752 @@
+@@ -0,0 +1,772 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -31817,6 +31927,18 @@ index 000000000..e140056d8
 +/// reads it): setting "Damage numbers" Overkill. With "Gore" a unit fire kills is charred (`type` the hit's: incendiary); with
 +/// "Kill feed" what killed one no one struck (`unattributed`: no striker, weapon or ammunition) is noted.
 +void noteHealthDamage(SavedBattleGame *save, const BattleUnit *unit, int health, const RuleDamageType *type, bool unattributed);
++/// Called by the game as a unit is struck (BattleUnit::damage, before the hit counts): the way one still well faces, for the 3D
++/// view's body going down (see takeStruckFacing).
++void noteStruck(const BattleUnit *unit);
++/// Called by the game after a blast and as a turn begins (the fire spread): setting "Gore", the bodies lying in fire are charred
++/// (see charBodiesInFire in FirstPersonApi.cpp).
++void charBodiesInFire(SavedBattleGame *save);
++/// Called by the game for a middle click on the map: true while an action aimed from first person waits on the map (a
++/// missile's waypoints, psi out of sight), whose aim the click would call off (see FirstPersonMode::mapAimKeepsMiddle).
++bool mapAimKeepsMiddle(BattlescapeState *state);
++/// The 3D view: the way a unit faced when last struck well, since the view last drew it (see noteStruck); false if not struck
++/// since. Taken: forgotten once asked. `forgetAll` (a battle begun): every one forgotten, and false.
++bool takeStruckFacing(const BattleUnit *unit, int &facing, bool forgetAll = false);
 +/// Setting "Blood trails": a unit with fatal wounds leaves blood on the floor, by its wounds: a step's drops (UnitWalkBState,
 +/// each step finished) or, as its side's turn starts, the pool it bleeds where it stays (SavedBattleGame). See FirstPersonApi.cpp.
 +void bleed(SavedBattleGame *save, BattleUnit *unit, bool turn);
@@ -31885,6 +32007,9 @@ index 000000000..e140056d8
 +/// unit the unit table gives a corpse picture of its own (see corpsePicture); null for every other item (ItemSprite::draw
 +/// and drawShadow: the map's items, and the 3D view's, which are composed with ItemSprite too).
 +const Surface *corpseFloorPicture(const SavedBattleGame *save, const BattleItem *item);
++/// ...and its inventory picture instead of the item's own (BattleItem::getBigSprite: the inventory, its ground, the hands;
++/// GitHub issue #316): null for every other item. See FirstPersonApi.cpp.
++const Surface *corpseInventoryPicture(const SavedBattleGame *save, const BattleItem *item);
 +
 +/// Doom IDKFA: does a shot by this unit spend no ammo (the selected soldier, on the player's
 +/// turn, in the 3D view)? Asked whenever a weapon would spend ammo, beside the game's own debug
@@ -31971,6 +32096,10 @@ index 000000000..e140056d8
 +inline float overKillShare(float armorShare) { return armorShare; }
 +inline bool solidGroundBelow(const Mod *, const Tile *) { return false; }
 +inline void noteHealthDamage(SavedBattleGame *, const BattleUnit *, int, const RuleDamageType *, bool) { }
++inline void noteStruck(const BattleUnit *) { }
++inline void charBodiesInFire(SavedBattleGame *) { }
++inline bool mapAimKeepsMiddle(BattlescapeState *) { return false; }
++inline bool takeStruckFacing(const BattleUnit *, int &, bool = false) { return false; }
 +inline void bleed(SavedBattleGame *, BattleUnit *, bool) { }
 +inline void bleedHit(SavedBattleGame *, BattleUnit *, int, const Position &) { }
 +inline void bleedDeath(SavedBattleGame *, BattleUnit *, const RuleDamageType *) { }
@@ -31988,6 +32117,7 @@ index 000000000..e140056d8
 +inline void closeQuartersDeflected(BattlescapeState *, const BattleUnit *, const Position &) { }
 +inline const Surface *corpsePicture(const Mod *, const BattleUnit *, bool) { return nullptr; }
 +inline const Surface *corpseFloorPicture(const SavedBattleGame *, const BattleItem *) { return nullptr; }
++inline const Surface *corpseInventoryPicture(const SavedBattleGame *, const BattleItem *) { return nullptr; }
 +inline bool endlessAmmo(BattlescapeState *, const BattleUnit *) { return false; }
 +inline bool invincible(BattlescapeState *, const BattleUnit *) { return false; }
 +inline bool noclipFloats(BattlescapeState *, const BattleUnit *) { return false; }
@@ -34027,10 +34157,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..dc23232cd
+index 000000000..bf4604a97
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,5115 @@
+@@ -0,0 +1,5118 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -36103,6 +36233,7 @@ index 000000000..dc23232cd
 +	Gl::Uniform1i(location("uSeeThroughCrops"), frame.seeThroughCrops ? 1 : 0);
 +	Gl::Uniform1i(location("uSky"), frame.sky);
 +	Gl::Uniform1i(location("uUnderwater"), colors.underwater ? 1 : 0);
++	Gl::Uniform1i(location("uShadeBackdrop"), ShadeLastIsBackdrop ? 1 : 0);
 +	Gl::Uniform1i(location("uOvercast"), colors.overcast ? 1 : 0);
 +	Gl::Uniform1i(location("uEnclosed"), frame.enclosed ? 1 : 0);
 +	Gl::Uniform1i(location("uSurfaceLevel"), frame.surfaceLevel);
@@ -36138,6 +36269,8 @@ index 000000000..dc23232cd
 +	}
 +	Gl::Uniform1i(location("uGroundModel"), (Gl::Int)modelId(frame.groundModel));
 +	Gl::Uniform1i(location("uWaterModel"), (Gl::Int)modelId(frame.waterModel));
++	Gl::Uniform1i(location("uHullModel"), (Gl::Int)modelId(frame.hullModel));
++	Gl::Uniform1i(location("uHullAcross"), frame.hullAcross);
 +	Gl::Uniform1f(location("uNight"), colors.night);
 +	Gl::Uniform1f(location("uCloudTime"), colors.cloudTime);
 +	Gl::Uniform1f(location("uAnimationBlend"), frame.animationBlend);
@@ -39148,10 +39281,10 @@ index 000000000..dc23232cd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..d3fd89aeb
+index 000000000..df806ccf6
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
-@@ -0,0 +1,388 @@
+@@ -0,0 +1,390 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -39273,6 +39406,8 @@ index 000000000..d3fd89aeb
 +		const Uint8 *roofed;                      // a byte per tile: a roof over it (FirstPersonView::indoorsAt)
 +		const Uint8 *waterAtEdge;                 // a byte per tile of a level: the water reaches the map's edge there; null for none
 +		const FirstPersonView::VoxelModel *groundModel, *waterModel; // the ground and the water beyond the map (null: none)
++		const FirstPersonView::VoxelModel *hullModel; // a ship at sea: its hull's wall (null: none; see FirstPersonView::chooseGround)
++		int hullAcross;                           // ... its face along x (0) or y (1)
 +		Uint8 waterColors[3], rockBase;
 +		int sky;                                  // FirstPersonView::Sky
 +		bool enclosed;
@@ -39766,10 +39901,10 @@ index 000000000..0d6f35f83
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..1680a5cb4
+index 000000000..7f2df8091
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,4540 @@
+@@ -0,0 +1,4560 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -40294,8 +40429,10 @@ index 000000000..1680a5cb4
 +// ---- The scene (FirstPersonView::SceneColors and the view's own state) ----
 +uniform int uSky;            // FirstPersonView::Sky
 +uniform int uUnderwater, uOvercast, uEnclosed, uSurfaceLevel, uAmbient;
++uniform int uShadeBackdrop; // Terror from the Deep: the palette's last colour is the sea's backdrop, shades stop short of it
 +uniform int uFogOfWar, uUnseenTerrain, uHaze, uShadows, uSmoothLighting, uDiscreetEdge; // the settings
 +uniform int uGroundModel, uWaterModel; // the models of the ground and the water beyond the map (0 none)
++uniform int uHullModel, uHullAcross; // a ship at sea: its hull's wall model (0 none) and its face's way (see FirstPersonView::chooseGround)
 +uniform float uNight, uCloudTime, uAnimationBlend;
 +uniform float uSightView, uSightMod; // the game's sight ranges, in voxels (the tile engine's, the mod's)
 +uniform float uFaceShade[6], uIndoorFaceShade[6];
@@ -40480,7 +40617,7 @@ index 000000000..1680a5cb4
 +	{
 +		return 15u;
 +	}
-+	return shaded;
++	return shaded == 255u && uShadeBackdrop != 0 ? 254u : shaded; // (TFTD: its last colour the sea's backdrop, see ShadeLastIsBackdrop)
 +}
 +
 +float smoothStep(float edgeLow, float edgeHigh, float value)
@@ -41157,6 +41294,24 @@ index 000000000..1680a5cb4
 +		int face = exitAxis == 2 ? 5 : exitAxis * 2 + (rayDirection[exitAxis] > 0.0 ? 1 : 0);
 +		return exitAxis == 2 ? rockColor(exitPoint.x, exitPoint.y, face, tExit, pixelX, pixelY)
 +			: rockColor(alongBorder, exitPoint.z / ZScale, face, tExit, pixelX, pixelY);
++	}
++	if (!inSpace && exitAxis != 2 && exitPoint.z >= surfaceTop && exitPoint.z < float(uSurfaceLevel + 1) * 24.0)
++	{
++		int edgeX = clamp(int(floor(exitPoint.x / 16.0)), 0, uSize.x - 1);
++		int edgeY = clamp(int(floor(exitPoint.y / 16.0)), 0, uSize.y - 1);
++		if (texelFetch(uTiles, (edgeY * uSize.x + edgeX) * 4 + 1).w == 2u)
++		{
++			int face = exitAxis * 2 + (rayDirection[exitAxis] > 0.0 ? 1 : 0);
++			uint color = 0u;
++			int hullZ = clamp(int(floor(exitPoint.z)) - uSurfaceLevel * 24, 0, 23), hullU = int(floor(alongBorder)) & 15;
++			for (int into = 0; uHullModel != 0 && into < 16 && color == 0u; ++into)
++				color = modelColor(uint(uHullModel), uHullAcross == 0 ? ivec3(hullU, into, hullZ) : ivec3(into, hullU, hullZ));
++			if (color != 0u)
++			{
++				depth = tExit;
++				return hazeColor(shadeColor(color, int(float(uAmbient) * 0.5 + uFaceShade[face] + dither(pixelX, pixelY))), terrainHaze(tExit), pixelX + 2, pixelY + 1);
++			}
++		}
 +	}
 +	float tapeBottom = surfaceTop + 8.0;
 +	bool tape = uDiscreetEdge == 0 && !inSpace;
@@ -44491,10 +44646,10 @@ index 000000000..eaa9f409a
 +#endif
 diff --git a/src/FirstPerson/FirstPersonKillFeed.cpp b/src/FirstPerson/FirstPersonKillFeed.cpp
 new file mode 100644
-index 000000000..96e7598e9
+index 000000000..aab2a94fc
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonKillFeed.cpp
-@@ -0,0 +1,340 @@
+@@ -0,0 +1,392 @@
 +/*
 + * Copyright 2026 OpenXcom3D Developers.
 + *
@@ -44523,8 +44678,10 @@ index 000000000..96e7598e9
 +#include "../Engine/Surface.h"
 +#include "../Engine/SurfaceSet.h"
 +#include "../Interface/Text.h"
++#include "../Mod/Armor.h"
 +#include "../Mod/Mod.h"
 +#include "../Mod/RuleItem.h"
++#include "../Mod/Unit.h"
 +#include "../Savegame/BattleUnit.h"
 +#include <algorithm>
 +#include <climits>
@@ -44715,14 +44872,64 @@ index 000000000..96e7598e9
 +		if (row.cause == CauseNone && terrainBlast) row.cause = CauseExplosion;
 +		if (row.cause == CauseNone && !attacker) row.cause = CauseOther;
 +	}
-+	if (row.cause == CauseNone) row.attacker = strikerKnown ? attacker->getName(language) : std::string(language->getString("STR_UNKNOWN"));
-+	row.victim = victim.getName(language);
++	if (row.cause == CauseNone) row.attacker = strikerKnown ? seenName(attacker, everything) : std::string(language->getString("STR_UNKNOWN"));
++	row.victim = seenName(&victim, everything);
 +	row.weapon = strikerKnown ? weapon : std::string(); // (an unseen striker's weapon untold: the plain cross)
 +	row.stunned = stunned;
 +	row.attackerRgb = nameRgb(row.cause == CauseNone && strikerKnown ? attacker : nullptr);
 +	row.victimRgb = nameRgb(&victim);
 +	if (_rows.size() >= FeedRowsMost) _rows.pop_front();
 +	_rows.push_back(std::move(row));
++}
++
++/**
++ * What the feed calls a unit: what one can tell of it by its look (a player, GitHub issue #318: "generalized as 'muton' or
++ * 'sectoid' unless the unit has visually DISTINCT visual for that unit (red dawn ganger from xcf obviously different from
++ * red dawn lad). Otherwise, i shouldn't know if its a leader, OR soldier I shot"). X-COM's own (its soldiers, its tanks, a
++ * unit that was its), a unit its mod shows by its whole name (showFullNameInAlienInventory) and every unit in the game's debug
++ * mode by their own names (BattleUnit::getName). Any other by its look among every unit rule of the game: its race and its
++ * armour's sprite sheet. Types that look alike and are called alike (a look of a type's own: X-Com Files' Red Dawn ganger and
++ * lad) by that name; types that look alike and are called otherwise (a race's ranks drawn from one sheet: the Sectoid soldier,
++ * leader and commander) by their race, or, the race untold, by the shortest of their names.
++ * @param unit The unit.
++ * @param everything The game's debug mode.
++ * @return Its name for the feed.
++ */
++std::string FirstPersonKillFeed::seenName(const BattleUnit *unit, bool everything)
++{
++	Language *language = _game->getLanguage();
++	const Unit *rules = unit->getUnitRules();
++	if (everything || !rules || unit->getType() == "SOLDIER" || unit->getFaction() == FACTION_PLAYER || unit->getOriginalFaction() == FACTION_PLAYER
++		|| rules->getShowFullNameInAlienInventory(_game->getMod()))
++	{
++		return unit->getName(language);
++	}
++	auto lookOf = [](const Unit *type) { return std::make_pair(type->getRace(), type->getArmor() ? type->getArmor()->getSpriteSheet() : std::string()); };
++	auto ownName = [&](const Unit *type) { // (as BattleUnit::getName calls a unit of the type)
++		return std::string(language->getString(type->getType().find("STR_") != std::string::npos ? type->getType() : type->getRace()));
++	};
++	if (_looks.empty())
++	{
++		for (const auto &type : _game->getMod()->getUnitsByType())
++		{
++			if (type.second) _looks[lookOf(type.second)].push_back(type.second);
++		}
++	}
++	const auto alike = _looks.find(lookOf(rules));
++	const std::string own = ownName(rules);
++	if (alike == _looks.end()) return own;
++	std::string shortest = own;
++	bool calledAlike = true;
++	for (const Unit *type : alike->second)
++	{
++		const std::string name = ownName(type);
++		calledAlike = calledAlike && name == own;
++		if (name.size() < shortest.size()) shortest = name;
++	}
++	if (calledAlike) return own;
++	const std::string race = rules->getRace();
++	const std::string raceName = race.empty() ? std::string() : std::string(language->getString(race));
++	return raceName.empty() || raceName == race ? shortest : raceName;
 +}
 +
 +/**
@@ -44837,10 +45044,10 @@ index 000000000..96e7598e9
 +}
 diff --git a/src/FirstPerson/FirstPersonKillFeed.h b/src/FirstPerson/FirstPersonKillFeed.h
 new file mode 100644
-index 000000000..e772bfc29
+index 000000000..f535be5e8
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonKillFeed.h
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,82 @@
 +#pragma once
 +/*
 + * Copyright 2026 OpenXcom3D Developers.
@@ -44866,12 +45073,14 @@ index 000000000..e772bfc29
 +#include <memory>
 +#include <set>
 +#include <string>
++#include <vector>
 +
 +namespace OpenXcom
 +{
 +
 +class Game;
 +class BattleUnit;
++class Unit;
 +class Surface;
 +
 +/**
@@ -44911,8 +45120,11 @@ index 000000000..e772bfc29
 +	std::deque<Row> _rows;
 +	std::set<int> _reported;      // the units whose deaths are in the feed already (a knockout and its death are two rows)
 +	std::map<int, Cause> _causes; // what killed each unit no one is blamed for (see noteCause)
++	std::map<std::pair<std::string, std::string>, std::vector<const Unit*>> _looks; // every unit rule by its race and its look (see seenName)
 +	/// A unit's name's colour: its side's.
 +	Uint32 nameRgb(const BattleUnit *unit) const;
++	/// What the feed calls a unit: what one can tell of it by its look.
++	std::string seenName(const BattleUnit *unit, bool everything);
 +	/// Draws a row's picture, `width` the screen's room for it.
 +	void renderRow(Row &row, int width, const SDL_Color *palette, Uint32 paletteKey);
 +};
@@ -46436,10 +46648,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..8e007c178
+index 000000000..e3bf4d5f2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,5944 @@
+@@ -0,0 +1,5950 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -49654,8 +49866,13 @@ index 000000000..8e007c178
 +		trackHover(action);
 +	}
 +
-+	// 3DIso's free camera (research): the mouse's drags and wheel over the map are its (see handleIsoFreeCamera).
-+	if (!active && _isoFree && iso3DOn() && _isoView->getVisible() && !_isoFlight.on && handleIsoFreeCamera(action))
++	// 3DIso's free camera (research): the mouse's drags and wheel over the map are its (see handleIsoFreeCamera). Without it,
++	// Ctrl and the right button dragged move the view as the free camera's middle button does, the ground following the mouse
++	// (as Ctrl and the wheel zoom, below; a player, GitHub issue #323: "Ctrl right click allows panning in 3d iso without
++	// swapping to freecam, like zooming"); a Ctrl and right click that doesn't drag is the map's as ever.
++	const bool isoPanStart = !_isoFree && event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_RIGHT && (SDL_GetModState() & KMOD_CTRL);
++	if (!active && (_isoFree || isoPanStart || (_isoFreeDrag.button && _isoFreeDrag.panOnly)) && iso3DOn() && _isoView->getVisible() && !_isoFlight.on
++		&& handleIsoFreeCamera(action))
 +	{
 +		return true;
 +	}
@@ -51848,6 +52065,7 @@ index 000000000..8e007c178
 +		cancelIsoCameraMotion();
 +		_isoFreeMoveTick = SDL_GetTicks();
 +		_isoFreeDrag.button = event.button.button;
++		_isoFreeDrag.panOnly = !_isoFree; // (Ctrl and the right button without the free camera: a move only)
 +		_isoFreeDrag.startX = _isoFreeDrag.lastX = mouseX;
 +		_isoFreeDrag.startY = _isoFreeDrag.lastY = mouseY;
 +		mouseEventPosition(event, _isoFreeDrag.windowX, _isoFreeDrag.windowY);
@@ -51871,7 +52089,7 @@ index 000000000..8e007c178
 +		const double step = std::clamp((now - _isoFreeMoveTick) / 1000.0, 0.004, 0.1);
 +		_isoFreeMoveTick = now;
 +		const double turnStep = -moveX * (1.0 / 3.0), tiltStep = moveY * 0.35;
-+		const bool turningDrag = _isoFreeDrag.button == SDL_BUTTON_RIGHT;
++		const bool turningDrag = _isoFreeDrag.button == SDL_BUTTON_RIGHT && !_isoFreeDrag.panOnly;
 +		const double speeds[4] = { turningDrag ? turnStep / step : 0.0, turningDrag ? tiltStep / step : 0.0, turningDrag ? 0.0 : moveX / step, turningDrag ? 0.0 : moveY / step };
 +		for (int axis = 0; axis < 4; ++axis) _isoFreeVelocity[axis] = _isoFreeVelocity[axis] * 0.5 + speeds[axis] * 0.5;
 +		// (the pointer back where the drag began as it nears the window's edge: a drag goes on as far as the player likes)
@@ -51914,10 +52132,10 @@ index 000000000..8e007c178
 +	}
 +	if (event.type == SDL_MOUSEBUTTONUP && _isoFreeDrag.button && event.button.button == _isoFreeDrag.button)
 +	{
-+		const bool dragged = _isoFreeDrag.moved;
++		const bool dragged = _isoFreeDrag.moved, panOnly = _isoFreeDrag.panOnly;
 +		_isoFreeDrag = IsoFreeDrag();
 +		if (!dragged) _state->mapClick(action); // (a click, not a drag: the map's, as ever)
-+		if (!dragged || SDL_GetTicks() - _isoFreeMoveTick > 60) std::fill(_isoFreeVelocity, _isoFreeVelocity + 4, 0.0); // (held still before it was let go: no glide)
++		if (!dragged || panOnly || SDL_GetTicks() - _isoFreeMoveTick > 60) std::fill(_isoFreeVelocity, _isoFreeVelocity + 4, 0.0); // (held still before it was let go: no glide; nor without the free camera)
 +		return true;
 +	}
 +	return false;
@@ -52017,7 +52235,7 @@ index 000000000..8e007c178
 +	if (!show)
 +	{
 +		_isoFreeMarksLit = -1;
-+		cancelIsoCameraMotion(); // (a drag ends with the picture it moved)
++		if (!_isoFreeDrag.panOnly || !iso3DOn() || !_isoView->getVisible() || isActive()) cancelIsoCameraMotion(); // (a drag ends with the picture it moved; Ctrl and the right button's move goes on without the free camera)
 +		return;
 +	}
 +	// (under the map camera's window while it shows: it would cover them, and take their clicks)
@@ -52386,10 +52604,10 @@ index 000000000..8e007c178
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..80339b099
+index 000000000..c6fccf02f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1942 @@
+@@ -0,0 +1,1945 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -52643,6 +52861,8 @@ index 000000000..80339b099
 +	void followDeflectedShot(const BattleUnit *shooter, const Position &target);
 +	/// Doom IDKFA: does this unit's shot spend no ammo? Asked by the game (see FirstPerson::endlessAmmo).
 +	static bool endlessAmmo(BattlescapeState *state, const BattleUnit *unit);
++	/// Is an action aimed from first person waiting on the map (startMapAim), whose aim a middle click would call off?
++	static bool mapAimKeepsMiddle(BattlescapeState *state);
 +	/// Doom IDDQD: does this unit take no damage? Asked by the game (see FirstPerson::invincible).
 +	static bool invincible(BattlescapeState *state, const BattleUnit *unit);
 +	/// Doom IDCLIP: does this unit float rather than fall? Asked by the game (see FirstPerson::noclipFloats).
@@ -53821,6 +54041,7 @@ index 000000000..80339b099
 +	struct IsoFreeDrag
 +	{
 +		Uint8 button = 0;                 // the button dragging (right: turn and tilt, middle: move), 0 none
++		bool panOnly = false;             // without the free camera (Ctrl and the right button): a move only
 +		double startX = 0.0, startY = 0.0; // where it went down, the game's screen pixels
 +		double lastX = 0.0, lastY = 0.0;   // where the mouse was at the last move
 +		bool moved = false;                // dragged past a click (else it's the map's click on release)
@@ -65070,10 +65291,10 @@ index 000000000..f424425ec
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..2c5818cef
+index 000000000..498caeb3a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6597 @@
+@@ -0,0 +1,6611 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -71263,6 +71484,20 @@ index 000000000..2c5818cef
 +	rememberChoices();
 +	think();
 +	_state->warning(hint);
++}
++
++/**
++ * Asked by the game for a middle click on the map: while an action aimed from first person waits on the map (a missile's
++ * waypoints, psi out of sight: startMapAim), the click calls nothing off. The game's middle click cancels the action, and its
++ * middle button is the map's drag scroll too (a short or slow drag counts as a click): scrolling to place a blaster bomb's
++ * waypoints sent the player back to first person (a player, GitHub issue #323: "middle click sends me back, but middle click
++ * is scrolling, so if I try to move camera, I accidentally send myself back to first"). The right button still calls it off.
++ * @param state The battlescape screen.
++ * @return True while such an action is being aimed.
++ */
++bool FirstPersonMode::mapAimKeepsMiddle(BattlescapeState *state)
++{
++	return state && state->_firstPerson && state->_firstPerson->_mapAimPhase == MAPAIM_AIMING;
 +}
 +
 +/**
@@ -79562,10 +79797,10 @@ index 000000000..11b71b68c
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..8275e0374
+index 000000000..195df0830
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2445 @@
+@@ -0,0 +1,2446 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -79758,6 +79993,7 @@ index 000000000..8275e0374
 +	_voxelUnits->forBattle(save);
 +	_collapseStarts.clear();
 +	_facingsWell.clear();
++	{ int none = 0; FirstPerson::takeStruckFacing(nullptr, none, true); } // (and the struck units' notes, see noteStruck)
 +	_leafyModels.clear();
 +	_partKinds.clear();
 +	_liftRecords.clear();
@@ -82013,10 +82249,10 @@ index 000000000..8275e0374
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..252cd1468
+index 000000000..87f125f2b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2697 @@
+@@ -0,0 +1,2700 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -83315,6 +83551,9 @@ index 000000000..252cd1468
 +	FirstPersonView *_sharedModelsOwner = nullptr;      // another view whose voxel models this one uses, or null
 +	const VoxelModel *_groundModel = nullptr;           // floor repeated outside the map
 +	const VoxelModel *_waterModel = nullptr;            // ... beyond the stretches of the edge where the water reaches it, or null
++	const VoxelModel *_hullModel = nullptr;             // a ship at sea: its hull where a deck reaches the map's edge, in this wall's colours (see chooseGround)
++	int _hullAcross = 0;                                // ... its face along x (a north wall, 0) or along y (a west wall, 1)
++	Uint8 _hullFace[24][16] = {};                       // ... its face's colours, up from the deck and along the border (0: see-through)
 +	std::vector<Uint8> _waterAtEdge;                    // by the tile's x and y on the map's outer ring: water there (see chooseGround)
 +	Uint8 _waterColors[3] = {};                         // the sea's plain, deep and foam colours, each as a crest's (see waterColor); 0 none
 +	float _waveSteps[3][6] = {};                        // this frame's wave trains (WaveTrains): sine-table steps per voxel east and south, the phase; and their bends' steps per voxel east and south, and depth in steps
@@ -86778,10 +87017,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..4ee84da90
+index 000000000..c7d6cb573
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1548 @@
+@@ -0,0 +1,1550 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -87261,6 +87500,8 @@ index 000000000..4ee84da90
 +	frame.waterAtEdge = view._waterModel && !view._waterAtEdge.empty() ? view._waterAtEdge.data() : nullptr;
 +	frame.groundModel = view._groundModel;
 +	frame.waterModel = view._waterModel;
++	frame.hullModel = view._hullModel;
++	frame.hullAcross = view._hullAcross;
 +	std::copy(view._waterColors, view._waterColors + 3, frame.waterColors);
 +	frame.rockBase = view._rockBase;
 +	frame.sky = (int)view._sky;
@@ -89414,10 +89655,10 @@ index 000000000..628cbe1b9
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..2fc6d2517
+index 000000000..3f1df4bda
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2865 @@
+@@ -0,0 +1,2888 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -90005,12 +90246,17 @@ index 000000000..2fc6d2517
 +		// taken there: the battle's palette's nearest to its own colour darkened, as the full-colour picture shows it.
 +		const Palette *artPalette = _save->getMod()->getPalette("BACKUP_PAL_BATTLESCAPE", false);
 +		const SDL_Color *art = artPalette ? artPalette->getColors() : palette;
++		// (Terror from the Deep's last colour is no shade but the sea's backdrop, set by its depth (Mod's backPal): its last
++		// group's shades end a colour short of it. Its bubbles' cyan shaded into it came out as the deep's black, in dots
++		// and slabs: a player, GitHub issue #319.)
++		const bool backdropLast = Options::getActiveMaster() == "xcom2";
++		ShadeLastIsBackdrop = backdropLast;
 +		for (int index = 0; index < 256; ++index)
 +		{
 +			_colors.shadedKept[0][index] = _colors.shadedKept[1][index] = 0;
 +			const SDL_Color &own = art[index];
 +			const float ownLuminance = own.r * 0.3f + own.g * 0.59f + own.b * 0.11f;
-+			const int steps = 15 - (index & 15);
++			const int steps = std::max(0, (backdropLast && (index & 0xF0) == 0xF0 ? 14 : 15) - (index & 15));
 +			for (int step = 1; step <= 15; ++step)
 +			{
 +				if (step > steps)
@@ -91221,6 +91467,24 @@ index 000000000..2fc6d2517
 +		const int face = exitAxis == 2 ? 5 : exitAxis * 2 + (rayDirection[exitAxis] > 0.0f ? 1 : 0);
 +		return exitAxis == 2 ? rockColor(exitPoint[0], exitPoint[1], face, tExit, pixelX, pixelY)
 +			: rockColor(alongBorder, exitPoint[2] / ZScaleF, face, tExit, pixelX, pixelY);
++	}
++	// A ship's edge wall closed where its deck reaches the border through a gap in it (a ship at sea, see chooseGround): from
++	// the deck up a level, in that wall's colours, shaded as the rock; see-through where the wall is.
++	if (!inSpace && exitAxis != 2 && !_waterAtEdge.empty() && exitPoint[2] >= surfaceTop && exitPoint[2] < (_surfaceLevel + 1) * 24.0f)
++	{
++		const int mapSizeX = _save->getMapSizeX();
++		const int edgeX = std::clamp((int)std::floor(exitPoint[0] / Position::TileXY), 0, mapSizeX - 1);
++		const int edgeY = std::clamp((int)std::floor(exitPoint[1] / Position::TileXY), 0, _save->getMapSizeY() - 1);
++		if (_waterAtEdge[edgeY * mapSizeX + edgeX] == 2)
++		{
++			const int face = exitAxis * 2 + (rayDirection[exitAxis] > 0.0f ? 1 : 0);
++			const Uint8 color = _hullModel ? _hullFace[std::clamp((int)std::floor(exitPoint[2]) - _surfaceLevel * 24, 0, 23)][(int)std::floor(alongBorder) & 15] : 0;
++			if (color)
++			{
++				depth = tExit;
++				return hazeColor(shadeColor(color, (int)(_colors.ambient * 0.5f + _colors.faceShade[face] + dither(pixelX, pixelY))), terrainHaze(tExit), pixelX + 2, pixelY + 1);
++			}
++		}
 +	}
 +	const float tapeBottom = surfaceTop + 8.0f; // the tape hangs 8 voxels above the ground, 7 voxels high
 +	// The discreet map edge (setting) has no posts and no tape: the ground beyond and the sky
@@ -93955,10 +94219,10 @@ index 000000000..53f66bdec
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..d42f8f534
+index 000000000..3efe09a0c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,910 @@
+@@ -0,0 +1,914 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -94750,6 +95014,10 @@ index 000000000..d42f8f534
 +const int BloodRunBlackest = 12;
 +const double BloodRunHueMost = 45.0;
 +
++/// Terror from the Deep: the palette's last colour is the sea's backdrop (the game sets it by the depth), no shade of its group:
++/// shades stop a colour short of it (see FirstPersonView::updateColors; GitHub issue #319, its bubbles shaded into the deep's black).
++inline bool ShadeLastIsBackdrop = false;
++
 +inline Uint8 shadeColor(Uint8 color, int shade)
 +{
 +	if (shade <= 0)
@@ -94761,7 +95029,7 @@ index 000000000..d42f8f534
 +	{
 +		return 0x0F;
 +	}
-+	return (Uint8)shaded;
++	return shaded == 255 && ShadeLastIsBackdrop ? (Uint8)254 : (Uint8)shaded;
 +}
 +
 +/**
@@ -97803,10 +98071,10 @@ index 000000000..7acb1ab93
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..0e556b0f4
+index 000000000..ca55c01b0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7124 @@
+@@ -0,0 +1,7141 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -101405,6 +101673,8 @@ index 000000000..0e556b0f4
 +			place(airFallTile, feet);
 +			feet[2] = airFallFeetZ;
 +		}
++		const double stepFeet[3] = { feet[0], feet[1], feet[2] }; // (where its step has it, before the glide: for 3DIso, below)
++		double sightLift = 0.0; // (3DIso: its picture moved along the map's line of sight, see below)
 +		// The game moves units in small steps a few times a second: glide between them
 +		// (but snap on anything big: a unit seen anew, teleported, falling a floor; and follow a
 +		// fall from the air as it is).
@@ -101439,6 +101709,17 @@ index 000000000..0e556b0f4
 +			// voxel up. Turned or tilted near the map's slant, between that and the 3D view's place (see isoSlantShare).
 +			const Position at = unit->getPosition(), offset = _map->unitScreenOffset(unit);
 +			const double mapFeet[3] = { at.x * 16.0 + 8.0 * unitSize + offset.x / 2.0, at.y * 16.0 + 8.0 * unitSize - offset.x / 2.0, at.z * 24.0 - offset.y };
++			if (!_iso && !unit->haveNoFloorBelow() && unit->getStatus() != STATUS_FLYING)
++			{
++				// (Drawn by depth (on the card, or turned), its picture stands on the floor's surface where its step has it, as
++				// in every turned view: the map's place moved along the map's line of sight, a voxel each way, which leaves it
++				// on the same pixels. That place's height is the tile's, inside the floor, and a pixel down the screen of the
++				// walk's offset is taken as a voxel down: drawn so on the processor (a Mac without its 3DIso program) a unit
++				// lost its legs below the knees to its floor, and walking it sank up to 4 voxels more for half of each step,
++				// behind what it walked through. The owner: "upon walk animation every other step the legs disappear!!! Only in
++				// default angle". The rest (its markers, shadows, the map's order unturned) keeps the map's place.)
++				sightLift = (standingHeight(stepFeet) - mapFeet[2]) * slantShare;
++			}
 +			for (int axis = 0; axis < 3; ++axis) feet[axis] += (mapFeet[axis] - feet[axis]) * slantShare;
 +		}
 +		const double placedFeet[3] = { feet[0], feet[1], feet[2] }; // (before a hit's flinch: the side it's seen from, below)
@@ -101504,8 +101785,10 @@ index 000000000..0e556b0f4
 +		}
 +		if (Options::fpsShadows)
 +		{
-+			if (!_iso) recordUnitShadow(feet, 5.5 * unitSize); // flying units too: the shadow on the ground shows where they hover
-+			// (the flares' and the sun's in 3DIso too, as its terrain has theirs; the disc under the feet not, as the map has none)
++			if (!_iso && !_isoTurned) recordUnitShadow(feet, 5.5 * unitSize); // flying units too: the shadow on the ground shows where they hover
++			// (the flares' and the sun's in 3DIso too, as its terrain has theirs; the disc under the feet not, as the map has none:
++			// nor turned, or on the card (its picture drawn turned, see setIsoOnCard), where it had darkened the legs of a unit
++			// walking in the map's angle, the owner's "legs clearly cut")
 +			recordFlareShadow(unit, feet, 5.5 * unitSize);
 +			recordSunShadow(unit, feet, 4.0 * unitSize);
 +		}
@@ -101569,9 +101852,11 @@ index 000000000..0e556b0f4
 +			// The way it faces: the game turns a unit going down to face the screen first (its fall frames face it, see
 +			// UnitDieBState); a body keeps the way it faced, last seen well. (More than halfway down, painted as its
 +			// corpse lies: its front up, seen from above.)
-+			int facing = unit->getDirection();
++			int facing = unit->getDirection(), struck = 0;
++			const bool struckSince = FirstPerson::takeStruckFacing(unit, struck); // (struck while well since it was last drawn: see noteStruck)
 +			if (unit->isOut() || unit->isOutThresholdExceed() || collapsing)
 +			{
++				if (struckSince) _facingsWell[unit] = struck; // (struck down between two frames: as it faced when struck, GitHub issue #320)
 +				auto well = _facingsWell.find(unit);
 +				if (well != _facingsWell.end()) facing = well->second;
 +			}
@@ -101730,9 +102015,9 @@ index 000000000..0e556b0f4
 +			step.sprite.sprite = keepComposedFrame(framesUsed);
 +			step.sprite.anchorX = 32;
 +			step.sprite.anchorY = unitSize == 1 ? 40 : 48; // the centre of the floor diamond; a big unit's, the corner its four tiles share
-+			step.sprite.world[0] = feet[0];
-+			step.sprite.world[1] = feet[1];
-+			step.sprite.world[2] = _iso ? feet[2] : feet[2] + (standingHeight(feet) - feet[2]) * (1.0 - slantShare); // (3DIso turned: towards the 3D view's away from the map's slant)
++			step.sprite.world[0] = feet[0] + sightLift;
++			step.sprite.world[1] = feet[1] + sightLift;
++			step.sprite.world[2] = _iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet) - feet[2]) * (1.0 - slantShare); // (3DIso turned: towards the 3D view's away from the map's slant)
 +			step.sprite.floorCut = _iso ? -1e9 : floorUnderside(feet); // (its art below its feet stays out of the room below)
 +			step.sprite.ceilingCut = shownCeilingOver(feet, unit); // (and its top out of the room above, or off the roof; in 3DIso where the map hides it)
 +			step.sprite.shade = shade;
@@ -105924,10 +106209,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..062157512
+index 000000000..c9431b880
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,8727 @@
+@@ -0,0 +1,8806 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -111214,7 +111499,13 @@ index 000000000..062157512
 +	// shapes:`). One that isn't a ghost (a floor: TFTD's sea, which showed the ground outside the
 +	// map through it) is built here as if the game had given it those voxels, its rows of voxels
 +	// standing in for the LOFT templates' (bit 15 - x for x, as theirs); a ghost after the loop.
-+	const RuleFirstPerson::Shape *shape = hasNoVoxels(mapData, *loftData) ? firstPerson.getShape(dataSet->getName(), record, Options::getActiveMaster()) : nullptr;
++	// (Or one whose voxels the art never shows, `gameVoxels: false`: TFTD's rising bubbles, a plate of voxels under a few
++	// drifting dots, built solid in a fallback colour that shaded into the deep's background black, floating slabs on every
++	// level of their column: a player, GitHub issue #319. Its voxels are set aside for its shape's boxes; without boxes,
++	// nothing is built.)
++	const RuleFirstPerson::Shape *tableShape = firstPerson.getShape(dataSet->getName(), record, Options::getActiveMaster());
++	const RuleFirstPerson::Shape *shape = tableShape && (!tableShape->gameVoxels || hasNoVoxels(mapData, *loftData)) ? tableShape : nullptr;
++	const bool voxelsSetAside = shape && !shape->gameVoxels;
 +	std::array<std::array<Uint16, Position::TileXY>, Position::TileZ> shapeRows = {};
 +	const bool solidShape = shape && !shape->ghost && !cutout;
 +	// The sea (the mod's water floors) is drawn as waves on its top (see waterColor), and whole:
@@ -111235,7 +111526,7 @@ index 000000000..062157512
 +	// those within ScatterLeafHalf steps of its middle are kept, the middle pulled into the tile where the line is
 +	// short (the art's top rows lie at the tile's back). From the map's angle the leaves are the art; from the ground
 +	// a thin crown of them, no pillars. Shots still meet the game's own scatter.
-+	const Uint16 leafLayers = solidShape || cutout ? 0 : scatteredLayers(mapData, *loftData);
++	const Uint16 leafLayers = solidShape || cutout || voxelsSetAside ? 0 : scatteredLayers(mapData, *loftData);
 +	if (leafLayers)
 +	{
 +		const int artYOffset = mapData->getYOffset();
@@ -111369,7 +111660,7 @@ index 000000000..062157512
 +		for (int y = 0; y < Position::TileXY; ++y)
 +		{
 +			const bool leafLayer = (leafLayers >> (z / 2)) & 1; // (made from the art: see leafLayers)
-+			const Uint16 loftRow = solidShape || leafLayer ? shapeRows[z][y] : (*loftData)[loftStart + y];
++			const Uint16 loftRow = solidShape || leafLayer ? shapeRows[z][y] : voxelsSetAside ? (Uint16)0 : (*loftData)[loftStart + y];
 +			if (!loftRow)
 +			{
 +				continue;
@@ -111622,6 +111913,10 @@ index 000000000..062157512
 +		if (firstFrame && firstFrame->ghostKind == 5)
 +		{
 +			return; // (a flame: no model, its art is drawn as a sprite; see partKind)
++		}
++		if (voxelsSetAside && shape->boxes.empty())
++		{
++			return; // (its voxels set aside and no shape given: nothing, as the map's few dots of TFTD's bubbles are next to nothing)
 +		}
 +		if (firstFrame)
 +		{
@@ -112483,6 +112778,62 @@ index 000000000..062157512
 +				if (floor && getModel(floor)->water) mapWaterCounts[floor]++;
 +			}
 +		seaModel = commonest(mapWaterCounts);
++	}
++	// A ship at sea (the mod's seaMissions: TFTD's cargo ship and liner, X-Com Files' cruises): the sea all round it, and its
++	// edge wall closed where a deck reaches the map's edge through a gap in it (a player, GitHub issue #317, on TFTD's liner:
++	// "back wall by spawn needs a wall put up. It looks unnaturally like its just open to the sea, boats are contained ... make
++	// ALL out of bounds tiles water"; the liner's well by the spawn is open to the edge in the original map too, between its
++	// stern walls, and its deck's floor had run on to the horizon like a calm sea). Every ring tile at the surface is water
++	// beyond; a deck (a floor, not water) on the north or west border without a wall on that border (where a map keeps a
++	// tile's outer walls) is marked 2: the hull stands there on the border, in the colours of the commonest wall the decks
++	// have on the border, see-through where that wall is (a railing). Decks with no wall on the border anywhere: none.
++	_hullModel = nullptr;
++	if (!_enclosed && !inSpace && seaModel && _save->getMod()->getFirstPerson().isSeaMission(_save->getMissionType()))
++	{
++		std::map<std::pair<const MapData*, int>, int> borderWalls;
++		std::vector<int> gaps;
++		forEachRingTile(std::min(_surfaceLevel, mapSizeZ - 1), [&](const Tile *tile)
++		{
++			const Position at = tile->getPosition();
++			const int index = at.y * mapSizeX + at.x;
++			_waterAtEdge[index] = 1;
++			const MapData *floor = tile->getMapData(O_FLOOR);
++			if (!floor || getModel(floor)->water) return;
++			bool gap = false;
++			for (const TilePart side : { O_NORTHWALL, O_WESTWALL })
++			{
++				if (!(side == O_NORTHWALL ? at.y == 0 : at.x == 0)) continue;
++				if (const MapData *wall = tile->getMapData(side)) borderWalls[{ wall, side == O_NORTHWALL ? 0 : 1 }]++;
++				else gap = true;
++			}
++			if (gap) gaps.push_back(index);
++		});
++		int mostWalls = 0;
++		for (const auto &wall : borderWalls)
++		{
++			const VoxelModel *model = getModel(wall.first.first);
++			if (wall.second > mostWalls && !model->empty && !model->ghostly)
++			{
++				mostWalls = wall.second;
++				_hullModel = model;
++				_hullAcross = wall.first.second;
++			}
++		}
++		if (_hullModel)
++		{
++			for (const int index : gaps) _waterAtEdge[index] = 2;
++			// (its face: the first coloured voxel looking into the wall, along its thin side, at each spot up and along it)
++			for (int z = 0; z < 24; ++z)
++				for (int u = 0; u < 16; ++u)
++				{
++					Uint8 color = 0;
++					for (int into = 0; into < 16 && !color; ++into) color = _hullAcross == 0 ? _hullModel->color[z][into][u] : _hullModel->color[z][u][into];
++					_hullFace[z][u] = color;
++				}
++		}
++		if (!_waterModel) _waterModel = seaModel;
++		Log(LOG_VERBOSE) << "OpenXcom3D: " << _save->getMissionType() << ": a ship at sea, the sea all round it, "
++			<< (_hullModel ? std::to_string(gaps.size()) + " gaps in its decks' wall on the map's edge closed" : std::string("no wall on the map's edge to close"));
 +	}
 +	chooseWaterColors(seaModel);
 +	// The walls' faces the art never shows, once the levels under rock are known (setting "Wall paint").
@@ -113984,6 +114335,19 @@ index 000000000..062157512
 +	if (!art || mapData->isUFODoor() || !artAnimates(mapData))
 +	{
 +		return nullptr;
++	}
++	// (A part the mod's table sets its voxels aside for and gives no shape, `gameVoxels: false`: nothing, its art neither.
++	// TFTD's rising bubbles, a few dots in the deep's haze, stood out darker than the sea behind them; the view's own
++	// bubbles rise everywhere under the sea. See buildModel.)
++	if (MapDataSet *dataSet = mapData->getDataset())
++	{
++		int record = -1;
++		for (size_t index = 0; index < dataSet->getSize() && record < 0; ++index)
++		{
++			if (dataSet->getObject(index) == mapData) record = (int)index;
++		}
++		const RuleFirstPerson::Shape *shape = _game->getMod()->getFirstPerson().getShape(dataSet->getName(), record, Options::getActiveMaster());
++		if (shape && !shape->gameVoxels && shape->boxes.empty()) return nullptr;
 +	}
 +	if (const VoxelModel *kind = partKind(mapData, false))
 +	{
@@ -135850,10 +136214,10 @@ index 000000000..31873e0eb
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 000000000..caa21525c
+index 000000000..dbf05356c
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,895 @@
+@@ -0,0 +1,907 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -135951,6 +136315,7 @@ index 000000000..caa21525c
 +		std::string game;
 +		std::vector<std::array<int, 6>> boxes;
 +		bool ghost = true;
++		bool gameVoxels = true; // false: the game's own voxels set aside, the shape (a ghost: the art) used though the game gives some
 +	};
 +	/// A picture on a part's side painted straight (the mod's table `decals:`): the art draws it as on a flat panel facing
 +	/// east or south, the game's voxels under it are slanted, and mapped onto them the picture shears (the Skyranger's X:
@@ -136098,6 +136463,7 @@ index 000000000..caa21525c
 +	std::map<std::string, std::set<int>> _filler;   // terrain data set -> the palette colours its art fills where the map never shows it
 +	std::vector<std::string> _combatMusic;       // tense tracks to try, first one the game has wins
 +	std::set<std::string> _undergroundMissions;  // missions underground all the way up, whatever their map's edges show
++	std::set<std::string> _seaMissions;          // missions on a ship at sea (the sea all round, gaps in its edge wall closed)
 +	std::set<std::string> _builtInItemsShown;    // built-in items drawn in the hands all the same (a shield, an arm cannon)
 +	std::map<std::string, ItemLook> _itemLooks;  // the item table: item type -> what it's set to
 +	std::map<std::string, int> _signalLevels;    // mission type -> how badly helmet cameras glitch (1 as usual, 2 a lot)
@@ -136144,6 +136510,7 @@ index 000000000..caa21525c
 +				std::vector<std::vector<int>> boxes;
 +				entry.tryRead("game", shape.game);
 +				entry.tryRead("ghost", shape.ghost);
++				entry.tryRead("gameVoxels", shape.gameVoxels);
 +				entry.tryRead("dataSet", dataSet);
 +				entry.tryRead("records", records);
 +				entry.tryRead("boxes", boxes);
@@ -136216,6 +136583,13 @@ index 000000000..caa21525c
 +		if (reader.tryRead("undergroundMissions", undergroundMissions))
 +		{
 +			_undergroundMissions = std::set<std::string>(undergroundMissions.begin(), undergroundMissions.end());
++		}
++		// Missions on a ship at sea (FirstPersonView::chooseGround: the sea all round the map, gaps in the ship's wall on the
++		// map's edge closed). Mission types only.
++		std::vector<std::string> seaMissions;
++		if (reader.tryRead("seaMissions", seaMissions))
++		{
++			_seaMissions = std::set<std::string>(seaMissions.begin(), seaMissions.end());
 +		}
 +		if (reader.tryRead("builtInItemsShown", builtInItemsShown))
 +		{
@@ -136596,6 +136970,8 @@ index 000000000..caa21525c
 +	const std::vector<std::string> &getCombatMusic() const { return _combatMusic; }
 +	/// Is a mission (its alien deployment type) listed as underground all the way up?
 +	bool isUnderground(const std::string &mission) const { return _undergroundMissions.count(mission) > 0; }
++	/// Is a mission (its alien deployment type) listed as on a ship at sea?
++	bool isSeaMission(const std::string &mission) const { return _seaMissions.count(mission) > 0; }
 +	/// Is a built-in item (fixed to its unit, or its special weapon) drawn in the hands all the same?
 +	bool showsBuiltInItem(const std::string &type) const { return _builtInItemsShown.count(type) > 0; }
 +	/// What the unit table says of a unit with these names (its type, its armor's, the sprite sheet, its race): each
@@ -137529,7 +137905,7 @@ index 18853465e..5444a6c4a 100644
  
  /**
 diff --git a/src/Mod/Mod.h b/src/Mod/Mod.h
-index 2242d13f8..7fd17b1f2 100644
+index 2242d13f8..b6b249095 100644
 --- a/src/Mod/Mod.h
 +++ b/src/Mod/Mod.h
 @@ -34,6 +34,7 @@
@@ -137548,7 +137924,16 @@ index 2242d13f8..7fd17b1f2 100644
  	bool _healthReplenishAfterMission = true;
  	std::string _manaUnlockResearchName;
  	const RuleResearch* _manaUnlockResearch = nullptr;
-@@ -931,6 +933,8 @@ public:
+@@ -746,6 +748,8 @@ public:
+ 	const std::map<std::string, RuleCommendations *> &getCommendationsList() const;
+ 	/// Gets generated unit rules.
+ 	Unit *getUnit(const std::string &name, bool error = false) const;
++	/// Gets every unit rule, by its type (OpenXcom3D: the kill feed names a unit by its look among them, see FirstPersonKillFeed::seenName).
++	const std::map<std::string, Unit*> &getUnitsByType() const { return _units; }
+ 	/// Gets alien race rules.
+ 	AlienRace *getAlienRace(const std::string &name, bool error = false) const;
+ 	/// Gets the available alien races.
+@@ -931,6 +935,8 @@ public:
  
  	/// Is the mana feature enabled (default false)?
  	bool isManaFeatureEnabled() const { return _manaEnabled; }
@@ -137808,7 +138193,7 @@ index 92dbcdf0a..af90a49b3 100644
        <UniqueIdentifier>{3b64dd6e-f151-4246-a211-0c6fec5766c5}</UniqueIdentifier>
      </Filter>
 diff --git a/src/Savegame/BattleItem.cpp b/src/Savegame/BattleItem.cpp
-index af88e1829..760a449f2 100644
+index af88e1829..fff1afb0a 100644
 --- a/src/Savegame/BattleItem.cpp
 +++ b/src/Savegame/BattleItem.cpp
 @@ -34,6 +34,7 @@
@@ -137819,7 +138204,15 @@ index af88e1829..760a449f2 100644
  #include <optional>
  
  namespace OpenXcom
-@@ -922,7 +923,8 @@ BattleItem *BattleItem::getAmmoForAction(BattleActionType action, std::string* m
+@@ -706,6 +707,7 @@ const Surface *BattleItem::getFloorSprite(const SurfaceSet *set, const SavedBatt
+  */
+ const Surface *BattleItem::getBigSprite(const SurfaceSet *set, const SavedBattleGame *save, int animFrame) const
+ {
++	if (const Surface *own = FirstPerson::corpseInventoryPicture(save, this)) return own; // (OpenXcom3D: a corpse the mod's unit table gives an inventory picture of its own, GitHub issue #316)
+ 	int i = _rules->getBigSprite();
+ 	if (i != -1)
+ 	{
+@@ -922,7 +924,8 @@ BattleItem *BattleItem::getAmmoForAction(BattleActionType action, std::string* m
   */
  void BattleItem::spendAmmoForAction(BattleActionType action, SavedBattleGame* save)
  {
@@ -137843,7 +138236,7 @@ index 0a825f760..a753621bb 100644
  	/// Name of class used in script.
  	static constexpr const char *ScriptName = "BattleItem";
 diff --git a/src/Savegame/BattleUnit.cpp b/src/Savegame/BattleUnit.cpp
-index 46fbf1ffd..4f5e86e25 100644
+index 46fbf1ffd..6abef31b3 100644
 --- a/src/Savegame/BattleUnit.cpp
 +++ b/src/Savegame/BattleUnit.cpp
 @@ -53,6 +53,7 @@
@@ -137912,7 +138305,7 @@ index 46fbf1ffd..4f5e86e25 100644
  }
  
  /**
-@@ -1627,6 +1649,11 @@ int BattleUnit::damage(Position relative, int damage, const RuleDamageType *type
+@@ -1627,9 +1649,15 @@ int BattleUnit::damage(Position relative, int damage, const RuleDamageType *type
  	{
  		return 0;
  	}
@@ -137924,7 +138317,11 @@ index 46fbf1ffd..4f5e86e25 100644
  	UnitSide side = SIDE_FRONT;
  	UnitBodyPart bodypart = BODYPART_TORSO;
  
-@@ -1845,6 +1872,7 @@ int BattleUnit::damage(Position relative, int damage, const RuleDamageType *type
++	FirstPerson::noteStruck(this); // OpenXcom3D add-on: the way a unit still well faces as it is struck (its body goes down so, GitHub issue #320)
+ 	_hitByAnything = true;
+ 	if (_health <= 0)
+ 	{
+@@ -1845,6 +1873,7 @@ int BattleUnit::damage(Position relative, int damage, const RuleDamageType *type
  
  		setValueMax(_tu, - std::get<toTime>(args.data), 0, _stats.tu);
  
@@ -137932,7 +138329,7 @@ index 46fbf1ffd..4f5e86e25 100644
  		setValueMax(_health, - std::get<toHealth>(args.data), std::min(overKillMinimum, _health), _stats.health); // `std::min` required because of script that could set `_health = -100`, if we do not have "overkill" `-100` become min value allowed by this line, if "overkill" then this line can go lower than this.
  
  		setValueMax(_mana, - std::get<toMana>(args.data), 0, _stats.mana);
-@@ -1853,8 +1881,10 @@ int BattleUnit::damage(Position relative, int damage, const RuleDamageType *type
+@@ -1853,8 +1882,10 @@ int BattleUnit::damage(Position relative, int damage, const RuleDamageType *type
  
  		if (isWoundable())
  		{
@@ -138003,7 +138400,7 @@ index 9bd96923e..cdf880271 100644
  		break;
  	}
 diff --git a/src/Savegame/SavedBattleGame.cpp b/src/Savegame/SavedBattleGame.cpp
-index 240b22a42..deeb8989b 100644
+index 240b22a42..fe3e38481 100644
 --- a/src/Savegame/SavedBattleGame.cpp
 +++ b/src/Savegame/SavedBattleGame.cpp
 @@ -31,6 +31,7 @@
@@ -138074,7 +138471,15 @@ index 240b22a42..deeb8989b 100644
  		}
  		else if (bu->getOriginalFaction() == _side)
  		{
-@@ -2699,6 +2731,10 @@ bool SavedBattleGame::eyesOnTarget(UnitFaction faction, BattleUnit* unit)
+@@ -2534,6 +2566,7 @@ void SavedBattleGame::prepareNewTurn()
+ 	{
+ 		bu->calculateEnviDamage(mod, this);
+ 	}
++	FirstPerson::charBodiesInFire(this); // (OpenXcom3D: setting "Gore", bodies lying where the fire spread, GitHub issue #322)
+ 
+ 	//fov and light udadates are done in `BattlescapeGame::endTurn`
+ }
+@@ -2699,6 +2732,10 @@ bool SavedBattleGame::eyesOnTarget(UnitFaction faction, BattleUnit* unit)
   */
  bool SavedBattleGame::addFallingUnit(BattleUnit* unit)
  {
@@ -138085,7 +138490,7 @@ index 240b22a42..deeb8989b 100644
  	bool add = true;
  	for (auto* bu : _fallingUnits)
  	{
-@@ -3393,6 +3429,7 @@ const std::string& SavedBattleGame::getHiddenMovementBackground() const
+@@ -3393,6 +3430,7 @@ const std::string& SavedBattleGame::getHiddenMovementBackground() const
   */
  void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction)
  {
@@ -138093,7 +138498,7 @@ index 240b22a42..deeb8989b 100644
  	if (_side != FACTION_PLAYER) return;
  	_hitLog->appendToHitLog(type, faction);
  }
-@@ -3402,6 +3439,7 @@ void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction)
+@@ -3402,6 +3440,7 @@ void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction)
   */
  void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction, const std::string &text)
  {

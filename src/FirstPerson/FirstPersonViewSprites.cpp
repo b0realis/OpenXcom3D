@@ -3596,6 +3596,8 @@ void FirstPersonView::drawUnits()
 			place(airFallTile, feet);
 			feet[2] = airFallFeetZ;
 		}
+		const double stepFeet[3] = { feet[0], feet[1], feet[2] }; // (where its step has it, before the glide: for 3DIso, below)
+		double sightLift = 0.0; // (3DIso: its picture moved along the map's line of sight, see below)
 		// The game moves units in small steps a few times a second: glide between them
 		// (but snap on anything big: a unit seen anew, teleported, falling a floor; and follow a
 		// fall from the air as it is).
@@ -3630,6 +3632,17 @@ void FirstPersonView::drawUnits()
 			// voxel up. Turned or tilted near the map's slant, between that and the 3D view's place (see isoSlantShare).
 			const Position at = unit->getPosition(), offset = _map->unitScreenOffset(unit);
 			const double mapFeet[3] = { at.x * 16.0 + 8.0 * unitSize + offset.x / 2.0, at.y * 16.0 + 8.0 * unitSize - offset.x / 2.0, at.z * 24.0 - offset.y };
+			if (!_iso && !unit->haveNoFloorBelow() && unit->getStatus() != STATUS_FLYING)
+			{
+				// (Drawn by depth (on the card, or turned), its picture stands on the floor's surface where its step has it, as
+				// in every turned view: the map's place moved along the map's line of sight, a voxel each way, which leaves it
+				// on the same pixels. That place's height is the tile's, inside the floor, and a pixel down the screen of the
+				// walk's offset is taken as a voxel down: drawn so on the processor (a Mac without its 3DIso program) a unit
+				// lost its legs below the knees to its floor, and walking it sank up to 4 voxels more for half of each step,
+				// behind what it walked through. The owner: "upon walk animation every other step the legs disappear!!! Only in
+				// default angle". The rest (its markers, shadows, the map's order unturned) keeps the map's place.)
+				sightLift = (standingHeight(stepFeet) - mapFeet[2]) * slantShare;
+			}
 			for (int axis = 0; axis < 3; ++axis) feet[axis] += (mapFeet[axis] - feet[axis]) * slantShare;
 		}
 		const double placedFeet[3] = { feet[0], feet[1], feet[2] }; // (before a hit's flinch: the side it's seen from, below)
@@ -3695,8 +3708,10 @@ void FirstPersonView::drawUnits()
 		}
 		if (Options::fpsShadows)
 		{
-			if (!_iso) recordUnitShadow(feet, 5.5 * unitSize); // flying units too: the shadow on the ground shows where they hover
-			// (the flares' and the sun's in 3DIso too, as its terrain has theirs; the disc under the feet not, as the map has none)
+			if (!_iso && !_isoTurned) recordUnitShadow(feet, 5.5 * unitSize); // flying units too: the shadow on the ground shows where they hover
+			// (the flares' and the sun's in 3DIso too, as its terrain has theirs; the disc under the feet not, as the map has none:
+			// nor turned, or on the card (its picture drawn turned, see setIsoOnCard), where it had darkened the legs of a unit
+			// walking in the map's angle, the owner's "legs clearly cut")
 			recordFlareShadow(unit, feet, 5.5 * unitSize);
 			recordSunShadow(unit, feet, 4.0 * unitSize);
 		}
@@ -3760,9 +3775,11 @@ void FirstPersonView::drawUnits()
 			// The way it faces: the game turns a unit going down to face the screen first (its fall frames face it, see
 			// UnitDieBState); a body keeps the way it faced, last seen well. (More than halfway down, painted as its
 			// corpse lies: its front up, seen from above.)
-			int facing = unit->getDirection();
+			int facing = unit->getDirection(), struck = 0;
+			const bool struckSince = FirstPerson::takeStruckFacing(unit, struck); // (struck while well since it was last drawn: see noteStruck)
 			if (unit->isOut() || unit->isOutThresholdExceed() || collapsing)
 			{
+				if (struckSince) _facingsWell[unit] = struck; // (struck down between two frames: as it faced when struck, GitHub issue #320)
 				auto well = _facingsWell.find(unit);
 				if (well != _facingsWell.end()) facing = well->second;
 			}
@@ -3921,9 +3938,9 @@ void FirstPersonView::drawUnits()
 			step.sprite.sprite = keepComposedFrame(framesUsed);
 			step.sprite.anchorX = 32;
 			step.sprite.anchorY = unitSize == 1 ? 40 : 48; // the centre of the floor diamond; a big unit's, the corner its four tiles share
-			step.sprite.world[0] = feet[0];
-			step.sprite.world[1] = feet[1];
-			step.sprite.world[2] = _iso ? feet[2] : feet[2] + (standingHeight(feet) - feet[2]) * (1.0 - slantShare); // (3DIso turned: towards the 3D view's away from the map's slant)
+			step.sprite.world[0] = feet[0] + sightLift;
+			step.sprite.world[1] = feet[1] + sightLift;
+			step.sprite.world[2] = _iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet) - feet[2]) * (1.0 - slantShare); // (3DIso turned: towards the 3D view's away from the map's slant)
 			step.sprite.floorCut = _iso ? -1e9 : floorUnderside(feet); // (its art below its feet stays out of the room below)
 			step.sprite.ceilingCut = shownCeilingOver(feet, unit); // (and its top out of the room above, or off the roof; in 3DIso where the map hides it)
 			step.sprite.shade = shade;

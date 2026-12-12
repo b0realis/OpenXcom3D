@@ -251,6 +251,8 @@ public:
 	void followDeflectedShot(const BattleUnit *shooter, const Position &target);
 	/// Doom IDKFA: does this unit's shot spend no ammo? Asked by the game (see FirstPerson::endlessAmmo).
 	static bool endlessAmmo(BattlescapeState *state, const BattleUnit *unit);
+	/// Is an action aimed from first person waiting on the map (startMapAim), whose aim a middle click would call off?
+	static bool mapAimKeepsMiddle(BattlescapeState *state);
 	/// Doom IDDQD: does this unit take no damage? Asked by the game (see FirstPerson::invincible).
 	static bool invincible(BattlescapeState *state, const BattleUnit *unit);
 	/// Doom IDCLIP: does this unit float rather than fall? Asked by the game (see FirstPerson::noclipFloats).
@@ -1429,6 +1431,7 @@ private:
 	struct IsoFreeDrag
 	{
 		Uint8 button = 0;                 // the button dragging (right: turn and tilt, middle: move), 0 none
+		bool panOnly = false;             // without the free camera (Ctrl and the right button): a move only
 		double startX = 0.0, startY = 0.0; // where it went down, the game's screen pixels
 		double lastX = 0.0, lastY = 0.0;   // where the mouse was at the last move
 		bool moved = false;                // dragged past a click (else it's the map's click on release)
