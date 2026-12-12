@@ -101420,10 +101420,10 @@ index 000000000..849780e33
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..7bf0e95b3
+index 000000000..535a4be4d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7165 @@
+@@ -0,0 +1,7168 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -105024,6 +105024,7 @@ index 000000000..7bf0e95b3
 +			feet[2] = airFallFeetZ;
 +		}
 +		const double stepFeet[3] = { feet[0], feet[1], feet[2] }; // (where its step has it, before the glide: for 3DIso, below)
++		double sightLift = 0.0; // (3DIso: its picture moved along the map's line of sight, see below)
 +		// The game moves units in small steps a few times a second: glide between them
 +		// (but snap on anything big: a unit seen anew, teleported, falling a floor; and follow a
 +		// fall from the air as it is).
@@ -105057,17 +105058,17 @@ index 000000000..7bf0e95b3
 +			// walk and the terrain level, Map::calculateWalkingOffset), a pixel across half a voxel each way, a pixel up a
 +			// voxel up. Turned or tilted near the map's slant, between that and the 3D view's place (see isoSlantShare).
 +			const Position at = unit->getPosition(), offset = _map->unitScreenOffset(unit);
-+			double mapFeet[3] = { at.x * 16.0 + 8.0 * unitSize + offset.x / 2.0, at.y * 16.0 + 8.0 * unitSize - offset.x / 2.0, at.z * 24.0 - offset.y };
-+			if (unit->getStatus() == STATUS_WALKING || unit->getStatus() == STATUS_FLYING)
++			const double mapFeet[3] = { at.x * 16.0 + 8.0 * unitSize + offset.x / 2.0, at.y * 16.0 + 8.0 * unitSize - offset.x / 2.0, at.z * 24.0 - offset.y };
++			if (!_iso && !unit->haveNoFloorBelow() && unit->getStatus() != STATUS_FLYING)
 +			{
-+				// (On the move, the map's offset down the screen is the step's way across the floor, not down into it: that place
-+				// moved along the map's line of sight, a voxel each way (it stays where the map draws it), to the height its step
-+				// is at. Put a voxel under for each pixel down, a walking unit stood under the floor for half of each step, up to 4
-+				// voxels, 7 farther off than it was, and what it walked through (grass, crops) hid its legs; the other half as far
-+				// over it and nearer, over them; only in the map's own angle, the 3D view's place being on the floor: the owner,
-+				// "upon walk animation every other step the legs disappear!!! Only in default angle".)
-+				const double along = stepFeet[2] - mapFeet[2];
-+				for (int axis = 0; axis < 3; ++axis) mapFeet[axis] += along;
++				// (Drawn by depth (on the card, or turned), its picture stands on the floor's surface where its step has it, as
++				// in every turned view: the map's place moved along the map's line of sight, a voxel each way, which leaves it
++				// on the same pixels. That place's height is the tile's, inside the floor, and a pixel down the screen of the
++				// walk's offset is taken as a voxel down: drawn so on the processor (a Mac without its 3DIso program) a unit
++				// lost its legs below the knees to its floor, and walking it sank up to 4 voxels more for half of each step,
++				// behind what it walked through. The owner: "upon walk animation every other step the legs disappear!!! Only in
++				// default angle". The rest (its markers, shadows, the map's order unturned) keeps the map's place.)
++				sightLift = (standingHeight(stepFeet) - mapFeet[2]) * slantShare;
 +			}
 +			for (int axis = 0; axis < 3; ++axis) feet[axis] += (mapFeet[axis] - feet[axis]) * slantShare;
 +		}
@@ -105134,8 +105135,10 @@ index 000000000..7bf0e95b3
 +		}
 +		if (Options::fpsShadows)
 +		{
-+			if (!_iso) recordUnitShadow(feet, 5.5 * unitSize); // flying units too: the shadow on the ground shows where they hover
-+			// (the flares' and the sun's in 3DIso too, as its terrain has theirs; the disc under the feet not, as the map has none)
++			if (!_iso && !_isoTurned) recordUnitShadow(feet, 5.5 * unitSize); // flying units too: the shadow on the ground shows where they hover
++			// (the flares' and the sun's in 3DIso too, as its terrain has theirs; the disc under the feet not, as the map has none:
++			// nor turned, or on the card (its picture drawn turned, see setIsoOnCard), where it had darkened the legs of a unit
++			// walking in the map's angle, the owner's "legs clearly cut")
 +			recordFlareShadow(unit, feet, 5.5 * unitSize);
 +			recordSunShadow(unit, feet, 4.0 * unitSize);
 +		}
@@ -105360,9 +105363,9 @@ index 000000000..7bf0e95b3
 +			step.sprite.sprite = keepComposedFrame(framesUsed);
 +			step.sprite.anchorX = 32;
 +			step.sprite.anchorY = unitSize == 1 ? 40 : 48; // the centre of the floor diamond; a big unit's, the corner its four tiles share
-+			step.sprite.world[0] = feet[0];
-+			step.sprite.world[1] = feet[1];
-+			step.sprite.world[2] = _iso ? feet[2] : feet[2] + (standingHeight(feet) - feet[2]) * (1.0 - slantShare); // (3DIso turned: towards the 3D view's away from the map's slant)
++			step.sprite.world[0] = feet[0] + sightLift;
++			step.sprite.world[1] = feet[1] + sightLift;
++			step.sprite.world[2] = _iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet) - feet[2]) * (1.0 - slantShare); // (3DIso turned: towards the 3D view's away from the map's slant)
 +			step.sprite.floorCut = _iso ? -1e9 : floorUnderside(feet); // (its art below its feet stays out of the room below)
 +			step.sprite.ceilingCut = shownCeilingOver(feet, unit); // (and its top out of the room above, or off the roof; in 3DIso where the map hides it)
 +			step.sprite.shade = shade;
