@@ -2095,7 +2095,7 @@ void FirstPersonView::drawIsoCursor()
 			}
 		}
 	if (!spritesExact && areaFound && cursor != CT_NONE && cursor != CT_NORMAL) drawIsoCursorSign(cursor, selected, cursorSize, level, areaFloor, areaSeen);
-	if (_isoTurned && areaFound && (cursor >= CT_AIM || (cursor == CT_NORMAL && FirstPerson::forceShortestHeld(_save)))) drawIsoCursorNumber(cursor, selected, cursorSize, level);
+	if (_isoTurned && areaFound && cursor >= CT_AIM) drawIsoCursorNumber(cursor, selected, cursorSize, level);
 	// (no number this frame, the aim given up: its line of sight looked for anew the next time, as the map does whenever its
 	// cursor changes; a soldier that walked into sight of the tile, a door opened, see the tile now)
 	else _isoNumberActor = nullptr;
@@ -2112,16 +2112,9 @@ void FirstPersonView::drawIsoCursorNumber(int cursorType, const Position &select
 {
 	if (_isoLayerPart == 1) return; // (3DIso's layer, its lines' go on the card: the flat parts come after, see _isoLayerPart)
 	const CursorType cursor = (CursorType)cursorType;
-	// (the move cursor with Ctrl held: "force shortest", small and red, as the map has it: see FirstPerson::forceShortestHeld)
-	const bool forced = cursor == CT_NORMAL;
 	BattlescapeGame *battle = _save->getBattleGame();
 	BattleAction *action = battle ? battle->getCurrentAction() : nullptr;
 	Tile *tile = _save->getTile(Position(selected.x, selected.y, level));
-	if (forced)
-	{
-		drawIsoCursorText(_game->getLanguage()->getString("STR_FPS_FORCE_SHORTEST"), (Uint8)(Palette::blockOffset(Pathfinding::red - 1) - 1), selected, cursorSize, level);
-		return;
-	}
 	if (!action || !action->actor || !action->weapon || !tile) return;
 	const RuleItem *weapon = action->weapon->getRules();
 	const int distanceSq = action->actor->distance3dToPositionSq(tile->getPosition());

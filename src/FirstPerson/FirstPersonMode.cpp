@@ -4987,15 +4987,18 @@ void FirstPersonMode::updateIsoView()
 	// doesn't feel effected? ... Seems like 3diso resolution doesn't matter"; the owner: "It should be drawn from the card and
 	// no ping-pong with the cpu"): our 3D art with the 3D effects, on a card whose frames the game's window shows (see
 	// FirstPersonView::setIsoOnCard). Its frames came back to the processor every frame, 14 bytes a pixel, to have the units,
-	// the effects and the map's overlays drawn over them there, and went up again to be shown. Else as it was: the original
-	// art, the map's own sprites, the processor's renderer, a Mac (its window shows only frames that come back).
+	// the effects and the map's overlays drawn over them there, and went up again to be shown. On every card the GPU renderer
+	// runs on (the owner: "make new optimised engine work on all Platforms - also mac!"): where the game's window can't show the
+	// card's frames (a Mac's, not in its share group), the finished frame alone comes back to be shown, a third as much and
+	// nothing put together on the processor. Else as it was: the original art, the map's own sprites, the processor's renderer.
 	// (OXC3D_ISO3D_CARD=0: as it was, to compare)
 	static const bool cardWholeAsked = !(getenv("OXC3D_ISO3D_CARD") && std::strcmp(getenv("OXC3D_ISO3D_CARD"), "0") == 0);
 	FirstPersonGpu *const isoGpu = readyFirstPersonGpu();
 	const bool cardWhole = cardWholeAsked && show && !dump && Options::fpsRenderer == 1 && _isoVoxelShare >= 1.0 && _isoExtrasOn
-		&& (_isoExtras & FirstPersonView::IsoExtraEffects) && isoGpu && isoGpu->sharesContext() && FirstPerson::canPresentOnCard();
+		&& (_isoExtras & FirstPersonView::IsoExtraEffects) && isoGpu;
+	const bool cardShown = cardWhole && isoGpu->sharesContext() && FirstPerson::canPresentOnCard();
 	_isoView->setIsoOnCard(cardWhole);
-	if (cardWhole) _isoView->setWantsTrueColor(true); // (the card puts frames together in full colour only, at any 3DIso resolution)
+	if (cardShown) _isoView->setWantsTrueColor(true); // (the card puts frames together in full colour only, at any 3DIso resolution)
 	// (the map's overlay pass only for the processor's frames on the map's slant: on the card, 3DIso's own marks, as turned)
 	const bool overlayWanted = (show && _isoTurnNow == 0.0 && _isoTiltNow == 0.0 && !cardWhole) || dump;
 	if (overlayWanted && !_isoOverlayWanted) map->invalidate();
