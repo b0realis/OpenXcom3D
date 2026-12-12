@@ -43,7 +43,7 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 ## 1.19-experimental-2 (a pre-release)
 
-The second test build of the new renderer ([notes](docs/releases/v1.19-experimental-2.md)); 1.18 stays the stable release. On The X-Com Files' biggest city map at 2560x1440: **first person 10.4 -> 66.6 fps**, **3DIso 63.5 -> 345 fps**, 3DIso drawn wholly on the graphics card, shown straight from it on Linux and Windows. Smoke faster (#309), the Steam Deck's faster shader compiler kept where it draws right, and 1.18's hot-fix: one *Obliteration* setting and *Gore* (#310), the civilians' corpses (#311), *Kill feed* (#314).
+The second test build of the new renderer ([notes](docs/releases/v1.19-experimental-2.md)); 1.18 stays the stable release. On The X-Com Files' biggest city map at 2560x1440: **first person 10.4 -> 66.6 fps**, **3DIso 63.5 -> 345 fps**, 3DIso drawn wholly on the graphics card, shown straight from it on Linux and Windows. Smoke faster (#309), and 1.18's hot-fix: one *Obliteration* setting and *Gore* (#310), the civilians' corpses (#311), *Kill feed* (#314).
 
 ## New in 1.18
 

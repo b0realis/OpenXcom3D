@@ -1462,9 +1462,12 @@ namespace
  * time it makes one (the game window's as it opens, a display of the card's own as the card opens on it), and the card's name
  * says which: "ACO", or "LLVM" and its version. ACO in Mesa 26.1.0 to 26.1.2 built our programs wrong: a Deck on SteamOS's
  * preview drew faces and water black and lost the reflections (GitHub issues #276, #282), where LLVM drew them right. LLVM
- * builds slower programs, and ours have changed much since; so on those drivers the card opens with ACO as on any other, and
- * the self-check judges it (see FirstPersonViewGpu.cpp, CardCheck): found wrong, the card is opened again with LLVM. The options
- * keep the verdict (see FirstPersonGpu::Compiler), so later starts open the right way at once, until the driver changes.
+ * builds slower programs, and ours have changed much since; so for 1.19-experimental-2 the card opened with ACO on those
+ * drivers and the self-check judged it, found wrong opened again with LLVM. A Deck's passed, and then ACO drew stale parts of
+ * the picture now and then, a "hall of mirrors" (GitHub issue #315) no check of a picture's colours can see: those drivers
+ * open with LLVM again (see settleCompiler), the self-check's way kept for a card opened with ACO all the same (a Mesa with no
+ * LLVM). The options keep the verdict (see FirstPersonGpu::Compiler): with LLVM, later starts ask for it before the game's
+ * window opens (see beforeWindow).
  * (OPENXCOM3D_GPU_KEEP_ACO: never LLVM, nothing judged. OPENXCOM3D_GPU_FAKE_NAME: that name judged instead of the card's, for a
  * test, its "ACO" turned to LLVM where the screen was made with usellvm, as Mesa's would be, unless OPENXCOM3D_GPU_FAKE_NO_LLVM
  * says this Mesa has none.)
@@ -1622,7 +1625,10 @@ bool FirstPersonGpu::State::settleCompiler(int device)
 		return true;
 	}
 	const std::string verdict = verdictFor(kept, card.key);
-	const bool llvm = llvmAsked || verdict == "LLVM";
+	// (LLVM on these drivers whatever an earlier start judged, unless this Mesa has none: ACO passed the self-check on a Steam
+	// Deck and then drew stale parts of the picture now and then, a "hall of mirrors" (GitHub issue #315), which no check of
+	// a picture's colours can see; the owner: "LLVM again". OPENXCOM3D_GPU_KEEP_ACO still tries ACO, see above.)
+	const bool llvm = llvmAsked || verdict != "NOLLVM";
 	const bool judging = !llvm && verdict.empty();
 	const bool shareable = !judging && llvm == windowLlvm;
 	bool otherWay = false; // (it would not open as asked: as it opened)
@@ -1662,7 +1668,7 @@ bool FirstPersonGpu::State::settleCompiler(int device)
 	}
 	else if (llvm)
 	{
-		outcome = (llvmAsked ? "opened again with LLVM (AMD_DEBUG=usellvm), the self-check found ACO wrong" : "LLVM (AMD_DEBUG=usellvm), as the self-check found ACO wrong here before") + where;
+		outcome = (llvmAsked ? "opened again with LLVM (AMD_DEBUG=usellvm), the self-check found ACO wrong" : "LLVM (AMD_DEBUG=usellvm): ACO here also leaves stale parts of the picture (GitHub #315)") + where;
 		compiler.kept = verdict != "LLVM";
 		compiler.verdict = "LLVM|" + card.key;
 	}
