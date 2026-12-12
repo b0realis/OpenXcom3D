@@ -3359,6 +3359,24 @@ const Surface *corpseFloorPicture(const SavedBattleGame *save, const BattleItem 
 }
 
 /**
+ * Called by the game for an item's inventory picture (BattleItem::getBigSprite: the inventory, the ground under it, the hands'
+ * boxes): the body of a unit the unit table gives a corpse picture of its own shows that one too, as on the floor and in 3D (a
+ * player, GitHub issue #316: "civilian male for instance uses xcom jumpsuit when you check inventory ground, despite appearing
+ * correctly in 3d").
+ * @param save The battle.
+ * @param item The item.
+ * @return The picture, or null for the item's own.
+ */
+const Surface *corpseInventoryPicture(const SavedBattleGame *save, const BattleItem *item)
+{
+	if (!save || !item || !item->getUnit() || item->getRules()->getBattleType() != BT_CORPSE)
+	{
+		return nullptr;
+	}
+	return corpsePicture(save->getMod(), item->getUnit(), true);
+}
+
+/**
  * Called by the game whenever a weapon would spend ammo: with Doom IDKFA on, the selected
  * soldier's shots in 3D or 3DIso spend none, so even a one-round clip (a rocket) isn't used up.
  * @param state The battlescape screen.

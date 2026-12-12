@@ -27959,10 +27959,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..3346d5122
+index 000000000..7a02aece3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3417 @@
+@@ -0,0 +1,3435 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -31324,6 +31324,24 @@ index 000000000..3346d5122
 +}
 +
 +/**
++ * Called by the game for an item's inventory picture (BattleItem::getBigSprite: the inventory, the ground under it, the hands'
++ * boxes): the body of a unit the unit table gives a corpse picture of its own shows that one too, as on the floor and in 3D (a
++ * player, GitHub issue #316: "civilian male for instance uses xcom jumpsuit when you check inventory ground, despite appearing
++ * correctly in 3d").
++ * @param save The battle.
++ * @param item The item.
++ * @return The picture, or null for the item's own.
++ */
++const Surface *corpseInventoryPicture(const SavedBattleGame *save, const BattleItem *item)
++{
++	if (!save || !item || !item->getUnit() || item->getRules()->getBattleType() != BT_CORPSE)
++	{
++		return nullptr;
++	}
++	return corpsePicture(save->getMod(), item->getUnit(), true);
++}
++
++/**
 + * Called by the game whenever a weapon would spend ammo: with Doom IDKFA on, the selected
 + * soldier's shots in 3D or 3DIso spend none, so even a one-round clip (a rocket) isn't used up.
 + * @param state The battlescape screen.
@@ -31382,10 +31400,10 @@ index 000000000..3346d5122
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..94a2a9750
+index 000000000..86945184d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,783 @@
+@@ -0,0 +1,787 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -32006,14 +32024,17 @@ index 000000000..94a2a9750
 +// ---- Items and units (BattleItem.cpp, BattleUnit.cpp, ItemSprite.cpp) ----
 +
 +/// The unit table's own picture of a unit's corpse (the word `corpse:`, a file of the mods; GitHub issue #311): as the map
-+/// draws it on the floor (inventory false), or as an inventory picture, which the 3D view's voxel body lies as (inventory
-+/// true); null for a unit the table gives none (its corpse item's own, as ever), a unit bigger than a tile, or with the
++/// draws it on the floor (inventory false), or as an inventory picture, which the inventory shows and the 3D view's voxel body
++/// lies as (inventory true); null for a unit the table gives none (its corpse item's own, as ever), a unit bigger than a tile, or with the
 +/// OpenXcom3D mod off. Each file is loaded once and kept with the mods' rules. See FirstPersonApi.cpp.
 +const Surface *corpsePicture(const Mod *mod, const BattleUnit *unit, bool inventory);
 +/// The picture an item lying on the floor is drawn with instead of its own floor sprite: the body, dead or out cold, of a
 +/// unit the unit table gives a corpse picture of its own (see corpsePicture); null for every other item (ItemSprite::draw
 +/// and drawShadow: the map's items, and the 3D view's, which are composed with ItemSprite too).
 +const Surface *corpseFloorPicture(const SavedBattleGame *save, const BattleItem *item);
++/// ...and its inventory picture instead of the item's own (BattleItem::getBigSprite: the inventory, its ground, the hands;
++/// GitHub issue #316): null for every other item. See FirstPersonApi.cpp.
++const Surface *corpseInventoryPicture(const SavedBattleGame *save, const BattleItem *item);
 +
 +/// Doom IDKFA: does a shot by this unit spend no ammo (the selected soldier, on the player's
 +/// turn, in the 3D view)? Asked whenever a weapon would spend ammo, beside the game's own debug
@@ -32123,6 +32144,7 @@ index 000000000..94a2a9750
 +inline bool breakdown(BattlescapeState *, BattleUnit *) { return false; }
 +inline void closeQuartersDeflected(BattlescapeState *, const BattleUnit *, const Position &) { }
 +inline const Surface *corpsePicture(const Mod *, const BattleUnit *, bool) { return nullptr; }
++inline const Surface *corpseInventoryPicture(const SavedBattleGame *, const BattleItem *) { return nullptr; }
 +inline const Surface *corpseFloorPicture(const SavedBattleGame *, const BattleItem *) { return nullptr; }
 +inline bool endlessAmmo(BattlescapeState *, const BattleUnit *) { return false; }
 +inline bool invincible(BattlescapeState *, const BattleUnit *) { return false; }
@@ -141702,7 +141724,7 @@ index 92dbcdf0a..af90a49b3 100644
        <UniqueIdentifier>{3b64dd6e-f151-4246-a211-0c6fec5766c5}</UniqueIdentifier>
      </Filter>
 diff --git a/src/Savegame/BattleItem.cpp b/src/Savegame/BattleItem.cpp
-index af88e1829..760a449f2 100644
+index af88e1829..fff1afb0a 100644
 --- a/src/Savegame/BattleItem.cpp
 +++ b/src/Savegame/BattleItem.cpp
 @@ -34,6 +34,7 @@
@@ -141713,7 +141735,15 @@ index af88e1829..760a449f2 100644
  #include <optional>
  
  namespace OpenXcom
-@@ -922,7 +923,8 @@ BattleItem *BattleItem::getAmmoForAction(BattleActionType action, std::string* m
+@@ -706,6 +707,7 @@ const Surface *BattleItem::getFloorSprite(const SurfaceSet *set, const SavedBatt
+  */
+ const Surface *BattleItem::getBigSprite(const SurfaceSet *set, const SavedBattleGame *save, int animFrame) const
+ {
++	if (const Surface *own = FirstPerson::corpseInventoryPicture(save, this)) return own; // (OpenXcom3D: a corpse the mod's unit table gives an inventory picture of its own, GitHub issue #316)
+ 	int i = _rules->getBigSprite();
+ 	if (i != -1)
+ 	{
+@@ -922,7 +924,8 @@ BattleItem *BattleItem::getAmmoForAction(BattleActionType action, std::string* m
   */
  void BattleItem::spendAmmoForAction(BattleActionType action, SavedBattleGame* save)
  {

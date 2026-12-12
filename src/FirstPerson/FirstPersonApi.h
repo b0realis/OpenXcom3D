@@ -618,14 +618,17 @@ void closeQuartersDeflected(BattlescapeState *state, const BattleUnit *shooter, 
 // ---- Items and units (BattleItem.cpp, BattleUnit.cpp, ItemSprite.cpp) ----
 
 /// The unit table's own picture of a unit's corpse (the word `corpse:`, a file of the mods; GitHub issue #311): as the map
-/// draws it on the floor (inventory false), or as an inventory picture, which the 3D view's voxel body lies as (inventory
-/// true); null for a unit the table gives none (its corpse item's own, as ever), a unit bigger than a tile, or with the
+/// draws it on the floor (inventory false), or as an inventory picture, which the inventory shows and the 3D view's voxel body
+/// lies as (inventory true); null for a unit the table gives none (its corpse item's own, as ever), a unit bigger than a tile, or with the
 /// OpenXcom3D mod off. Each file is loaded once and kept with the mods' rules. See FirstPersonApi.cpp.
 const Surface *corpsePicture(const Mod *mod, const BattleUnit *unit, bool inventory);
 /// The picture an item lying on the floor is drawn with instead of its own floor sprite: the body, dead or out cold, of a
 /// unit the unit table gives a corpse picture of its own (see corpsePicture); null for every other item (ItemSprite::draw
 /// and drawShadow: the map's items, and the 3D view's, which are composed with ItemSprite too).
 const Surface *corpseFloorPicture(const SavedBattleGame *save, const BattleItem *item);
+/// ...and its inventory picture instead of the item's own (BattleItem::getBigSprite: the inventory, its ground, the hands;
+/// GitHub issue #316): null for every other item. See FirstPersonApi.cpp.
+const Surface *corpseInventoryPicture(const SavedBattleGame *save, const BattleItem *item);
 
 /// Doom IDKFA: does a shot by this unit spend no ammo (the selected soldier, on the player's
 /// turn, in the 3D view)? Asked whenever a weapon would spend ammo, beside the game's own debug
@@ -735,6 +738,7 @@ inline int shotgunBulletSprite(const Mod *, const RuleItem *) { return -1; } // 
 inline bool breakdown(BattlescapeState *, BattleUnit *) { return false; }
 inline void closeQuartersDeflected(BattlescapeState *, const BattleUnit *, const Position &) { }
 inline const Surface *corpsePicture(const Mod *, const BattleUnit *, bool) { return nullptr; }
+inline const Surface *corpseInventoryPicture(const SavedBattleGame *, const BattleItem *) { return nullptr; }
 inline const Surface *corpseFloorPicture(const SavedBattleGame *, const BattleItem *) { return nullptr; }
 inline bool endlessAmmo(BattlescapeState *, const BattleUnit *) { return false; }
 inline bool invincible(BattlescapeState *, const BattleUnit *) { return false; }
