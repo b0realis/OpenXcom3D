@@ -53,14 +53,18 @@
 #include <cctype>
 #include <bitset>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 #include "../Engine/Yaml.h"
 
 namespace OpenXcom
 {
+
+class Surface;
 
 /**
  * The `firstPerson:` ruleset section. The first-person mode is engine code, but it only
@@ -162,6 +166,7 @@ public:
 		int wreckTall = -1; // (a unit two tiles by two: its wreck as tall as its picture stands, as before 1.18: 1; at most 12 voxels, as every one's: 0)
 		int legsByWalk = -1; // (drawn on one frame, one tile big, a walker: its legs are what its walk frames move, seen from the front and the side: 1; below 42 in 100 of its height, off its middle, as ever: 0)
 		int colourParts = -1; // (drawn on one frame: a colour group its walk frames don't move where its legs are drawn, a shell, a tail, claws, is a part of its own that never swings with a leg: 1; as ever: 0)
+		std::string corpseFloor, corpseInventory; // (one tile big: its corpse's own pictures, files of the mods, as the map draws it on the floor and as an inventory picture the 3D view's voxel body lies as; empty: its corpse item's, as ever)
 	};
 	/// Does a name hold a word of the unit table? A name's words are its runs of letters (STR_GHOST_GAL: STR, GHOST,
 	/// GAL; BLACK_CAT.PCK: BLACK, CAT, PCK), and a pattern is a word (CAT: not CATGIRL), a word's start (GHOST*:
@@ -195,6 +200,18 @@ private:
 	bool _enabled;
 	int _maxViewDistance;                        // in tiles
 	std::vector<std::pair<std::vector<std::string>, UnitLook>> _unitLooks; // the unit table: each entry's name patterns and what it sets
+	bool _corpsePictures = false;                // does an entry of the unit table give a unit's corpse pictures of its own? (see hasCorpsePictures)
+public:
+	/// The unit table's corpse pictures as they are loaded (see FirstPerson::corpsePicture): each file's picture (null: none
+	/// could be read), and each kind of unit's two (its armour, its unit's rules and its soldier's rules: what its names are
+	/// made of), floor and inventory. Kept with the rules, which the game makes anew with the mods.
+	struct CorpsePictureCache
+	{
+		std::map<std::string, std::shared_ptr<Surface>> files;
+		std::map<std::tuple<const void*, const void*, const void*>, std::pair<const Surface*, const Surface*>> units;
+	};
+private:
+	mutable CorpsePictureCache _corpsePictureCache; // (filled as the pictures are first asked for, on the game's thread)
 	std::map<std::string, Windows> _windows;     // terrain data set -> its windows
 	std::map<std::pair<std::string, int>, std::vector<Shape>> _shapes; // (terrain data set, record) -> its shapes, one per game
 	std::map<std::pair<std::string, int>, std::vector<Decal>> _decals; // (terrain data set, record) -> its decals, one per game
@@ -604,6 +621,18 @@ public:
 				if (entry.tryRead("humanoid", humanoid)) look.standard = humanoid == "standard" ? 1 : 0;
 				if (entry.tryRead("flat", flat)) look.flatTop = std::clamp(flat, 10, 100);
 				if (entry.tryRead("flatUnder", flatUnder)) look.flatUnder = std::clamp(flatUnder, 10, 100);
+				// (its corpse's own pictures, files of the mods: "corpse: file", its picture on the floor, or "corpse: { floor:
+				// file, inventory: file }", either or both; "none" for its corpse item's own; see FirstPerson::corpsePicture)
+				if (const auto& corpse = entry["corpse"])
+				{
+					if (corpse.isMap())
+					{
+						corpse.tryRead("floor", look.corpseFloor);
+						corpse.tryRead("inventory", look.corpseInventory);
+					}
+					else if (corpse.tryReadVal(look.corpseFloor) && look.corpseFloor == "none") look.corpseInventory = look.corpseFloor;
+					_corpsePictures = _corpsePictures || !look.corpseFloor.empty() || !look.corpseInventory.empty();
+				}
 				if (!names.empty()) _unitLooks.push_back({ names, look });
 				// (its blood, the unit table being the master table of what is said of a unit: its body, its corpse, its blood;
 				// the names taken whole, as armour types and races, as the table `blood:` had them, not as words)
@@ -757,9 +786,16 @@ public:
 			if (entry.second.wreckTall != -1) look.wreckTall = entry.second.wreckTall;
 			if (entry.second.legsByWalk != -1) look.legsByWalk = entry.second.legsByWalk;
 			if (entry.second.colourParts != -1) look.colourParts = entry.second.colourParts;
+			if (!entry.second.corpseFloor.empty()) look.corpseFloor = entry.second.corpseFloor;
+			if (!entry.second.corpseInventory.empty()) look.corpseInventory = entry.second.corpseInventory;
 		}
 		return look;
 	}
+	/// Does an entry of the unit table give a unit's corpse pictures of its own (the word `corpse:`)? With none, no corpse
+	/// is looked up by its unit's names (see FirstPerson::corpsePicture).
+	bool hasCorpsePictures() const { return _corpsePictures; }
+	/// The unit table's corpse pictures loaded so far (see FirstPerson::corpsePicture, which fills it).
+	CorpsePictureCache &getCorpsePictureCache() const { return _corpsePictureCache; }
 	/// An item's entry in the item table, or nullptr if it has none (the 3D view works it all out).
 	const ItemLook *getItemLook(const std::string &type) const
 	{

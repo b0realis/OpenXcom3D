@@ -352,6 +352,7 @@ public:
 		Uint8 shaded[15][256];
 		Uint8 shadedKept[2][256]; // ... which of those steps are the colour darkened: shades 1 .. 8 a bit each in the first row, 9 .. 15 in the second (the full-colour picture takes the colour itself darkened there, see shadedRgb)
 		Uint8 unseenTint[256]; // each colour as unexplored terrain shows it, drawn ("Unseen terrain": Visible): toned towards slate grey
+		Uint8 charTint[256];   // each colour charred (setting "Gore", a body fire killed): darker and greyer, see charredBody
 		Uint8 flareFire[3];    // flare flame: red, orange, yellow
 		static constexpr int HazeSteps = 8; // the distance haze blends colours towards the haze in this many steps
 		Uint8 hazeTint[HazeSteps + 1][256]; // each colour blended towards the haze, step 0 (itself) .. HazeSteps (the haze)
@@ -919,6 +920,15 @@ public:
 	void softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn);
 	/// Setting "Obliteration": a unit blown apart isn't drawn again, nor its body lying on the floor.
 	void hideObliterated(const BattleUnit *unit) { _obliterated.insert(unit); }
+	/// Setting "Gore": was the unit (its body) killed by fire, so drawn charred (SavedBattleGame::getCharred)?
+	bool charredBody(const BattleUnit *unit) const;
+	/// ...of the picture composed in the sprite buffer, a share of the pixels (by the dither, steady from frame to frame) charred.
+	void tintCharred(float share);
+	/// ...a unit fire killed going down: it chars over CharFallMs from when it was first seen dead, and puffs out a cloud of
+	/// smoke-coloured haze the first time (see charPuff). The share charred, 0 to 1.
+	float charring(const BattleUnit *unit, Uint32 now);
+	/// ...the cloud of haze, as a cloud of blood rises under water, in the colour of smoke, from its middle.
+	void charPuff(const BattleUnit *unit);
 	/// ...3DIso without its 3D effects (no pieces fly there): the game's own death plays on, the unit fading out as it goes
 	/// down, toward its burst's colour (see fadeObliterated); then it isn't drawn either.
 	void fadeObliterated(const BattleUnit *unit, int burn, bool hot);
@@ -1735,6 +1745,7 @@ private:
 	struct UnitWatch { int health; int stun; bool out; bool dead; Uint32 hitTick; float push[2]; bool killMarked = false; };
 	std::unordered_map<const BattleUnit*, UnitWatch> _watchedUnits; // hits and kills, for flinches and hitmarkers
 	std::unordered_set<const BattleUnit*> _obliterated; // units blown apart (setting "Obliteration"): neither they nor their bodies are drawn
+	std::unordered_map<const BattleUnit*, Uint32> _charFalls; // units fire killed (setting "Gore"), when first seen dead: see charring
 	/// Whether a unit was blown apart (setting "Obliteration", see obliterateUnit).
 	bool isObliterated(const BattleUnit *unit) const { return !_obliterated.empty() && _obliterated.count(unit) != 0; }
 	/// A unit fading out as it goes down (see fadeObliterated): when it began, the colour it fades toward, and whether that is
@@ -2475,7 +2486,7 @@ private:
 		bool overEverything = false, bool mark = false, int isoLevel = -1);
 	/// Leaves a bullet hole or scorch mark.
 	void addDecal(const float pos[3], int size, int darkness);
-	/// Setting "Obliteration gore": a drop of a burst's blood met a wall, a floor or a ceiling there: it stains it (see drawDecals).
+	/// Setting "Gore": a drop of a burst's blood met a wall, a floor or a ceiling there: it stains it (see drawDecals).
 	void addGore(const float pos[3], Uint8 color, float radius, int face = -1);
 	/// The screen rectangle round a shade on the ground.
 	bool groundShadeBox(const double centre[3], double reach, double endX, double endY, int &left, int &top, int &right, int &bottom) const;

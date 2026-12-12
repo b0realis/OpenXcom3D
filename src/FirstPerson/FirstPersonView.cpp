@@ -228,6 +228,7 @@ void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 	_flares.clear();
 	_watchedUnits.clear();
 	_obliterated.clear();
+	_charFalls.clear();
 	_lensDrops.clear();
 	_bloodColors.clear();
 	std::fill(std::begin(_bloodColorFlags), std::end(_bloodColorFlags), (Uint8)0);

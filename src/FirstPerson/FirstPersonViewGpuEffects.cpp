@@ -459,7 +459,7 @@ void FirstPersonView::gpuRecordDecal(double screenX, double screenY, double dept
 		return;
 	}
 	float *texels = _gpuEffects->add(FirstPersonGpu::Effects::Decal, left, top, right, bottom);
-	// (a bloodstain, setting "Obliteration gore": flag 2, its colour and the shades its middle is darker by in the place of the shades)
+	// (a bloodstain, setting "Gore": flag 2, its colour and the shades its middle is darker by in the place of the shades)
 	texels[1] = (reach > 1 ? 1.0f : 0.0f) + (stain ? 2.0f : 0.0f);
 	texels[2] = stain ? (float)(stain | 0x1000 | _colors.runDarkest[stain] << 8) : (float)coreShades; // (its run's darkest shade too: see bloodShaded)
 	texels[3] = stain ? (float)coreShades : (float)edgeShades;

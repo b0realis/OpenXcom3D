@@ -56,6 +56,7 @@
 #include "../Mod/RuleItem.h"
 #include "FirstPersonSdl.h"
 #include "FirstPersonDamageNumbers.h"
+#include "FirstPersonKillFeed.h"
 #include "FirstPersonVoxelModel.h"
 #include "FirstPersonVr.h"
 #include "FirstPersonMapState.h"
@@ -215,11 +216,15 @@ public:
 	static void roundPassed(BattlescapeState *state, const Position &voxel, const Position &from);
 	/// A blast reached these tiles (see FirstPerson::blastReached): the glass in their windows' openings breaks in the 3D view.
 	static void blastReached(BattlescapeState *state, const Position &center, const std::map<Tile*, int> &tiles);
-	/// Setting "Obliteration": a unit beyond the game's overkill bursts in the 3D view (see FirstPerson::unitKilledByHit).
+	/// Setting "Obliteration": a unit beyond the game's overkill bursts in the 3D view (see FirstPerson::unitHitLanded).
 	static void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type);
 	/// ...one a hit with too little damage to burst it took past its overkill: the hit tears through it as it goes down (see
 	/// unitObliteratedSoftly); `bodyKept` where the game leaves its corpse.
 	static void unitObliteratedSoftly(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type, BattleUnit *striker, const BattleItem *weapon, bool melee, bool bodyKept);
+	/// Setting "Kill feed": what took a unit's health to nothing, no one's hit (see FirstPerson::noteHealthDamage), and a unit
+	/// killed or knocked out (see FirstPerson::casualty), for the battle's feed (see FirstPersonKillFeed).
+	static void killFeedCause(BattlescapeState *state, const BattleUnit *unit, FirstPersonKillFeed::Cause cause);
+	static void killFeedCasualty(BattlescapeState *state, const BattleUnit *attacker, const BattleUnit *victim, const std::string &weapon, bool stunned, bool terrainBlast);
 	/// Setting "Blood trails": a hit's blood drops thrown off a unit fly in the view showing the battle (see FirstPerson::bleedHit).
 	static void bloodThrown(BattlescapeState *state, const BattleUnit *unit, const float landings[][2], int count);
 	/// ...and was it seen to burst, in 3D or in 3DIso with its effects (no death cry then, see FirstPerson::deathCrySilenced)?
@@ -1693,6 +1698,7 @@ private:
 	// ---- setting "Damage numbers" ----
 
 	FirstPerson::DamageNumbers _damageNumbers;         // the hits whose numbers rise over the units hit now
+	std::unique_ptr<FirstPersonKillFeed> _killFeed;    // the battle's latest kills and knockouts (setting "Kill feed")
 	/// Each frame, in either view: drops the numbers that have had their time, hands the rest to the 3D
 	/// view, and has the map redrawn while it shows them (it draws only when something changes).
 	void updateDamageNumbers(Uint32 now);

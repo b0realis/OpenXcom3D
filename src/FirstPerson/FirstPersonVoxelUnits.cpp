@@ -73,6 +73,7 @@
 #elif defined(__APPLE__)
 #include <pthread.h>
 #endif
+#include "FirstPersonApi.h"
 #include "FirstPersonVoxelBodies.h"
 #include "FirstPersonVoxelBodiesFine.h"
 #include "FirstPersonVoxelModel.h"
@@ -726,13 +727,16 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		}
 	}
 	// And its corpse's picture on the floor (FLOOROB.PCK, as the map draws a corpse), for the body to end lying as it shows.
+	// (Or the unit table's own pictures of its corpse, "corpse:", as the map draws them: see FirstPerson::corpsePicture.)
 	std::vector<Uint8> corpse;
 	const auto &corpseItems = unit->getArmor()->getCorpseBattlescape();
+	const Surface *ownFloor = routine->big ? nullptr : FirstPerson::corpsePicture(save->getMod(), unit, false);
+	const Surface *ownInventory = routine->big ? nullptr : FirstPerson::corpsePicture(save->getMod(), unit, true);
 	// (A big unit's: its four parts' pictures where the map draws them, as its own four tiles are laid out: the wreck whole.)
 	const bool wreck = routine->big && floorSprites && corpseItems.size() >= 4;
 	if (floorSprites && !corpseItems.empty() && corpseItems.front() && (!routine->big || wreck))
 	{
-		Surface *picture = floorSprites->getFrame(corpseItems.front()->getFloorSprite());
+		const Surface *picture = ownFloor ? ownFloor : floorSprites->getFrame(corpseItems.front()->getFloorSprite());
 		if (picture)
 		{
 			frames[0]->clear();
@@ -752,9 +756,9 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 	}
 	// And its corpse's picture in the inventory (BIGOBS.PCK): laid on the floor and given volume, the body lying.
 	HeldItem lying;
-	if (!routine->big && inventorySprites && !corpseItems.empty() && corpseItems.front())
+	if (!routine->big && ((inventorySprites && !corpseItems.empty() && corpseItems.front()) || ownInventory))
 	{
-		if (const Surface *picture = inventorySprites->getFrame(corpseItems.front()->getBigSprite()))
+		if (const Surface *picture = ownInventory ? ownInventory : inventorySprites->getFrame(corpseItems.front()->getBigSprite()))
 		{
 			lying.width = picture->getWidth();
 			lying.height = picture->getHeight();

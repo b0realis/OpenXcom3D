@@ -562,6 +562,9 @@ void FirstPersonView::updateColors()
 				return channel + (std::min(255.0f, UnseenToneRgb[axis] * luminance / slateLuminance) - channel) * UnseenToneShare;
 			};
 			_colors.unseenTint[index] = nearestSeen(toned(color.r, 0), toned(color.g, 1), toned(color.b, 2));
+			// (charred: CharKept of its colour left in a grey as bright as it, the whole CharBrightness as bright)
+			auto charredChannel = [&](float channel) { return (channel * CharKept + luminance * (1.0f - CharKept)) * CharBrightness; };
+			_colors.charTint[index] = nearestSeen(charredChannel(color.r), charredChannel(color.g), charredChannel(color.b));
 			for (int step = 0; step < DarkFadeSteps; ++step)
 			{
 				const float kept = 1.0f - (step + 1) / (float)(DarkFadeSteps + 1);
@@ -571,6 +574,7 @@ void FirstPersonView::updateColors()
 		_colors.glassTint[0] = 0;
 		_colors.flareTint[0] = 0;
 		_colors.unseenTint[0] = 0;
+		_colors.charTint[0] = 0;
 		for (int step = 0; step < DarkFadeSteps; ++step) _colors.darkFade[step][0] = 0;
 		// Each colour's shades (see SceneColors::shaded): its ramp's, but where a step turns a white or a grey into a colour
 		// (see ShadeNeutralSaturation), the palette's colour nearest the colour itself darkened to the step's brightness.

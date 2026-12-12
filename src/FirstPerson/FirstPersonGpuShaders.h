@@ -4101,7 +4101,7 @@ void main()
 			vec4 t2 = prim(base, 2), t3 = prim(base, 3);
 			float sceneRight = (float(pixel.x) + 0.5 - uAxis.x) * depth / uFocal, sceneUp = (uAxis.y - (float(pixel.y) + 0.5)) * depth / uFocal;
 			float fromMark = length(vec3(depth - t2.z, sceneRight - t3.x, sceneUp - t3.y));
-			// (flag 2: a bloodstain, setting "Obliteration gore": the blood's colour, head.z, at the shade of the surface where
+			// (flag 2: a bloodstain, setting "Gore": the blood's colour, head.z, at the shade of the surface where
 			// that is darker, its middle a shade darker still, as FirstPersonView::drawDecals has it)
 			bool stain = (flags & 2) != 0;
 			if (pixel == ivec2(int(t2.x), int(t2.y)))

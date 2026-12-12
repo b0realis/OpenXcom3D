@@ -4717,7 +4717,7 @@ static bool burnsHot(const RuleDamageType *type)
 
 /**
  * Setting "Obliteration" (a player, GitHub issue #257: "it would be SICK to gib a ratman with a sniper"): a hit took a unit
- * beyond the game's own overkill, its rule for a unit that leaves no corpse (see FirstPerson::unitKilledByHit). The map
+ * beyond the game's own overkill, its rule for a unit that leaves no corpse (see FirstPerson::unitHitLanded). The map
  * shows it burn black as it falls and leave nothing; the 3D view blows its body apart into its own pieces at the hit (see
  * FirstPersonView::obliterateUnit), and they char as they fly, as the map chars it over that fall: by the share of its
  * health the overkill is (all of it: 16 shades, see UnitSprite and BurnShade). The pieces fly away from the side struck, as the game
@@ -4816,14 +4816,14 @@ void FirstPersonMode::unitObliterated(BattlescapeState *state, BattleUnit *unit,
 
 /**
  * Setting "Obliteration": a hit with less damage than a burst asks (FirstPerson::ObliterationDamageLeast) took a unit past its
- * overkill (see FirstPerson::unitKilledByHit; a tester, GitHub issue #307: "emulate a round absolutely blowing through"). It
+ * overkill (see FirstPerson::unitHitLanded; a tester, GitHub issue #307: "emulate a round absolutely blowing through"). It
  * doesn't burst: it goes down as a death does, and the hit tears through it (see FirstPersonView::softBurst): a round's
  * blood spouts out of the side it went in by and the side it came out by, an armour-piercing one's harder out of the back,
  * another's out of the front; a blast's sprays out of the side turned from it; a blow's is flung along the swing: the weapon
  * in hand's in first person (from over its hand's shoulder down onto the crosshair, see drawWeaponPlate), else across the
  * blow, as a right hand's swing goes. Where the game leaves no corpse (a mod's own overkill), every view plays its fall
  * fading out toward its burst's colour, as one burst in 3DIso without its 3D effects does (see FirstPersonView::fadeObliterated),
- * and it cries as ever; where it keeps its corpse (the overkill "Universal obliteration" held back), it falls and lies as
+ * and it cries as ever; where it keeps its corpse (the overkill "Obliteration" On held back; or a kill far past its health, setting "Gore"), it falls and lies as
  * any death. One out cold shows it from its body on the floor, gone at once with no corpse. The look only, in the active
  * first-person or 3DIso view (with its effects); the soldier looked through goes down unseen, as ever.
  * @param state The battlescape screen.
@@ -4899,6 +4899,26 @@ void FirstPersonMode::unitObliteratedSoftly(BattlescapeState *state, BattleUnit 
 	const FirstPersonView::SoftHit kind = !type->isDirect() ? FirstPersonView::SoftBlast : melee ? FirstPersonView::SoftCut
 		: type->ResistType == DT_AP ? FirstPersonView::SoftPierce : FirstPersonView::SoftShot;
 	view->softBurst(unit, relative, through, line, kind, burn);
+}
+
+/**
+ * Setting "Kill feed": what took a unit's health to nothing (see FirstPerson::noteHealthDamage, FirstPerson::diedAsTurnBegan),
+ * for the battle's feed (see FirstPersonKillFeed::noteCause).
+ */
+void FirstPersonMode::killFeedCause(BattlescapeState *state, const BattleUnit *unit, FirstPersonKillFeed::Cause cause)
+{
+	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
+	if (mode && mode->_killFeed && unit) mode->_killFeed->noteCause(unit->getId(), cause);
+}
+
+/**
+ * Setting "Kill feed": a unit killed or knocked out (see FirstPerson::casualty), a row of the battle's feed (see
+ * FirstPersonKillFeed::record).
+ */
+void FirstPersonMode::killFeedCasualty(BattlescapeState *state, const BattleUnit *attacker, const BattleUnit *victim, const std::string &weapon, bool stunned, bool terrainBlast)
+{
+	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
+	if (mode && mode->_killFeed && victim) mode->_killFeed->record(attacker, *victim, weapon, stunned, terrainBlast, mode->_save->getDebugMode());
 }
 
 /**

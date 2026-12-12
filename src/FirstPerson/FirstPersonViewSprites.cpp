@@ -2550,6 +2550,106 @@ void FirstPersonView::tintFading(const BattleUnit *unit, float tinted)
 	}
 }
 
+/// Setting "Gore": a unit fire killed chars over CharFallMs as it goes down (see charring), and puffs out CharPuffClouds a tile
+/// of haze, rising as blood clouds under water do, for CharPuffLifeLeast to CharPuffLifeMost seconds (see charPuff).
+const Uint32 CharFallMs = 700;
+const int CharPuffClouds = 14;
+const float CharPuffLifeLeast = 2.0f, CharPuffLifeMost = 3.5f;
+
+/**
+ * Setting "Gore": was the unit killed by fire (see FirstPerson::noteHealthDamage)? Its body is drawn charred.
+ * @param unit The unit (null: none).
+ */
+bool FirstPersonView::charredBody(const BattleUnit *unit) const
+{
+	if (!unit || !Options::fpsObliterationGore) return false;
+	const std::vector<int> &charred = _save->getCharred();
+	return !charred.empty() && std::find(charred.begin(), charred.end(), unit->getId()) != charred.end();
+}
+
+/**
+ * Setting "Gore": of the picture composed in the sprite buffer, a share of the pixels (by the dither, so they stay put from frame
+ * to frame) charred: darker and greyer (see SceneColors::charTint).
+ * @param share The share, 0 to 1.
+ */
+void FirstPersonView::tintCharred(float share)
+{
+	if (share <= 0.0f) return;
+	SDL_Surface *buffer = _spriteBuffer->getSurface();
+	for (int y = 0; y < buffer->h; ++y)
+	{
+		Uint8 *row = (Uint8 *)buffer->pixels + y * buffer->pitch;
+		for (int x = 0; x < buffer->w; ++x)
+		{
+			if (!row[x] || ditherFixed(x, y) >= share) continue;
+			const Uint8 color = _colors.charTint[row[x]];
+			if (color) row[x] = color; // (never the see-through 0)
+		}
+	}
+}
+
+/**
+ * Setting "Gore": a unit fire killed going down (see charredBody): how far it has charred, from when it was first seen dead
+ * (CharFallMs to the whole); that first time it puffs out its haze (see charPuff).
+ * @param unit The unit.
+ * @param now The time (ms).
+ * @return The share charred, 0 to 1 (0: not charred).
+ */
+float FirstPersonView::charring(const BattleUnit *unit, Uint32 now)
+{
+	if (unit->getHealth() > 0 || !charredBody(unit)) return 0.0f;
+	if (unit->getStatus() == STATUS_DEAD) return 1.0f; // (down already: a battle loaded, its body on the floor)
+	const auto seen = _charFalls.find(unit);
+	if (seen == _charFalls.end())
+	{
+		_charFalls[unit] = now;
+		charPuff(unit);
+		return 0.0f;
+	}
+	return std::min(1.0f, (float)(now - seen->second) / CharFallMs);
+}
+
+/**
+ * Setting "Gore": a unit fire killed puffs out a cloud of haze as it goes down, as a cloud of blood rises under water, in the
+ * colour of smoke (the owner, GitHub issue #310: "a death puff of underwater blood effect, tinted smoke color"). Only one in
+ * sight, not the one looked through; nothing with particles off.
+ * @param unit The unit.
+ */
+void FirstPersonView::charPuff(const BattleUnit *unit)
+{
+	typedef FirstPersonParticles P;
+	if (!unit || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit || (!unit->getVisible() && !_save->getDebugMode()))
+	{
+		return;
+	}
+	std::vector<BodyPiece> pieces;
+	double feet[3];
+	double lift = 0.0;
+	bodyPieces(unit, 1, pieces, feet, lift);
+	const int size = std::max(1, unit->getArmor()->getSize()), tiles = size * size;
+	const double unitScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
+	const float middle[3] = { (float)feet[0], (float)feet[1], (float)(feet[2] + 0.5 * unit->getHeight() * unitScale) };
+	_particles.makeRoom(ObliterationRoomKept + (size_t)(CharPuffClouds * tiles));
+	if (_particles.room() <= ObliterationRoomKept)
+	{
+		return;
+	}
+	const Uint8 colors[2] = { _colors.smoke, shadeColor(_colors.smoke, 2) };
+	for (int k = 0; k < CharPuffClouds * tiles; ++k)
+	{
+		P::Particle cloud;
+		for (int axis = 0; axis < 3; ++axis) cloud.pos[axis] = middle[axis] + _particles.random(-3.0f, 3.0f) * size;
+		cloud.vel[0] = _particles.random(-6.0f, 6.0f);
+		cloud.vel[1] = _particles.random(-6.0f, 6.0f);
+		cloud.vel[2] = _particles.random(2.0f, 8.0f);
+		cloud.age = 0.0f; cloud.life = _particles.random(CharPuffLifeLeast, CharPuffLifeMost); cloud.gravity = -1.5f; cloud.drag = 0.8f;
+		cloud.color = colors[k & 1];
+		cloud.size = (Uint8)_particles.random(0.0f, 3.99f); // (which of the smoke's four frames it begins on)
+		cloud.kind = P::WISP; cloud.group = P::EFFECT;
+		_particles.add(cloud);
+	}
+}
+
 /**
  * Setting "Obliteration": a body lying on the floor bursts the same way (see obliterateUnit): a corpse a blast destroyed
  * (see FirstPersonMode::itemBlasted), or one out cold a hit took beyond its overkill. Its pieces come from its body as the
@@ -2862,7 +2962,7 @@ const int SoftPiecesSampled = 80;
  * SoftSpoutsMany and the rest say: a round's spouting from where it went in, back towards the shooter, and from across the
  * body, where it came out; a blast's spraying wide out of the side turned from it; a blow's flung out as a line along the
  * swing.
- * The blood stains what it meets (setting "Obliteration gore"). Only a unit in sight (a body on a tile in sight), not the
+ * The blood stains what it meets (setting "Gore"). Only a unit in sight (a body on a tile in sight), not the
  * one looked through; nothing with particles off.
  * @param unit The unit.
  * @param relative Where the hit met it, from its middle, as the game gives it (voxels for a round or a blow).
@@ -2969,7 +3069,7 @@ void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative
 			for (int axis = 0; axis < 3; ++axis) particle.vel[axis] = way[axis] * speed + _particles.random(-jitter, jitter);
 			particle.life = _particles.random(1.2f, 2.4f); particle.gravity = 200.0f; particle.drag = 0.5f;
 			particle.color = bloodColor(); particle.size = (Uint8)_particles.random(3.0f, 5.99f); particle.kind = P::CHUNK;
-			particle.stain = Options::fpsObliterationGore ? 1 : 0; // (setting "Obliteration gore": it stains what it meets, see addGore)
+			particle.stain = Options::fpsObliterationGore ? 1 : 0; // (setting "Gore": it stains what it meets, see addGore)
 		}
 		else
 		{
@@ -3062,7 +3162,8 @@ void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative
 		for (int k = 0; k < SoftSpoutsMany; ++k) spout(manyFrom, manyWay, SoftSpoutSpeed);
 		for (int k = 0; k < SoftSpoutsFew; ++k) spout(fewFrom, fewWay, SoftSpoutSpeed * SoftSpoutSlower);
 		chunks(manyFrom, manyWay, SoftRoundChunks * size, 40.0f, 80.0f, 0.4f);
-		splash(manyFrom, manyWay);
+		splash(out, through); // (a cloud of it behind, where the round came out: a player, GitHub issue #310, "small blood clouds behind shot")
+		if (!piercing) splash(struck, front);
 	}
 	else if (kind == SoftBlast)
 	{
@@ -3130,7 +3231,7 @@ void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative
  * @param flesh A body that bleeds (else a machine's).
  * @param size The body's size in tiles across: 1, or 2 for a big unit.
  * @param blood The blood's colours, from its corpse's picture (see bloodOf); empty: the game's red.
- * @param floor The floor's height under the body (setting "Obliteration gore": its blood pools there), in voxels.
+ * @param floor The floor's height under the body (setting "Gore": its blood pools there), in voxels.
  */
 void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const float middle[3], const float away[3], int burn, bool hot, bool blast, bool flesh, int size, const std::vector<Uint8> &blood,
 	float floor)
@@ -3249,10 +3350,10 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 			drop.vel[2] += _particles.random(10.0f, 45.0f);
 			drop.age = 0.0f; drop.life = _particles.random(1.4f, 2.8f); drop.gravity = 200.0f; drop.drag = 0.5f;
 			drop.color = bloodColor(); drop.size = (Uint8)_particles.random(4.0f, 7.99f); drop.kind = P::CHUNK; drop.group = P::EFFECT;
-			drop.stain = Options::fpsObliterationGore ? 1 : 0; // (setting "Obliteration gore": it stains what it meets, see addGore)
+			drop.stain = Options::fpsObliterationGore ? 1 : 0; // (setting "Gore": it stains what it meets, see addGore)
 			_particles.add(drop);
 		}
-		// (setting "Obliteration gore": and a splash of it on the floor where it stood, the mark of a death that left no body)
+		// (setting "Gore": and a splash of it on the floor where it stood, the mark of a death that left no body)
 		if (Options::fpsObliterationGore)
 		{
 			const float pool[3] = { middle[0], middle[1], floor };
@@ -3426,6 +3527,7 @@ void FirstPersonView::drawUnits()
 		float fadeTinted = 0.0f, fadeGone = 0.0f;
 		const bool fading = isObliterated(unit) && obliterationFading(unit, now, fadeTinted, fadeGone);
 		if (isObliterated(unit) && !fading) continue;
+		const float charShare = charring(unit, now); // (setting "Gore": fire killed it, see charring; its sprite charred below, its puff now)
 		// Only units still in the fight (not dead or unconscious), not the one looked through,
 		// and in sight (any unit in debug mode). And one down a moment ago with "Quick deaths",
 		// still falling (on its own, see FirstPerson::quickFallPhase): drawn in that fall. And one
@@ -3813,6 +3915,7 @@ void FirstPersonView::drawUnits()
 				}
 			}
 			if (fading) tintFading(unit, fadeTinted); // (its burst's colour coming over it, see fadeObliterated)
+			tintCharred(charShare);
 			DrawStep step;
 			step.kind = DrawStep::Sprite;
 			step.sprite.sprite = keepComposedFrame(framesUsed);
@@ -4769,6 +4872,7 @@ void FirstPersonView::drawFloorItems()
 		{
 			itemSprite.draw(item, 16, 8, 0);
 		}
+		if (item->getRules()->getBattleType() == BT_CORPSE && charredBody(item->getUnit())) tintCharred(1.0f); // (setting "Gore": fire killed it)
 		DrawStep step;
 		step.kind = DrawStep::Sprite;
 		step.sprite.sprite = keepComposedFrame(framesUsed);

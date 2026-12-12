@@ -11,7 +11,8 @@
  *  - Another camera on the same battle. The original rules decide everything: time units,
  *    energy, accuracy, line of fire, reaction fire, doors and morale. The 3D view only shows
  *    what the game does.
- *  - Only the original assets: the game's own maps, voxel shapes, sprites, palette and sounds.
+ *  - Only the original assets: the game's own maps, voxel shapes, sprites, palette and sounds (and, on the owner's word,
+ *    a few corpse pictures from XPiratez and The X-Com Files for the original games' civilians: GitHub issue #311).
  *  - Every addition is a setting. Jumping, night vision as gear, falling, FPS-style shooting
  *    and dual wield can all be switched off.
  *  - Light on the engine. Our code lives in this folder, the core only gets small hooks, and
@@ -474,13 +475,28 @@ void isoExactAim(BattlescapeState *state, BattleAction &action);
 /// Alt held as such a shot leaves (ProjectileFlyBState::init) with "3DIso aim" Classic: held for the exact point, not for the
 /// game's shot the camera doesn't follow (GitHub issue #308).
 bool isoAltAims(BattlescapeState *state, const BattleAction &action);
-/// Setting "Obliteration": a hit took a unit's health to nothing (TileEngine::hitUnit, after the damage; `damage` the hit's as
-/// rolled, `healthBefore` the unit's before it), in either view. Beyond the game's own overkill (BattleUnit::getOverKillDamage
-/// above 0, the game's rule for a unit that leaves no corpse) in 3D its body bursts into its pieces, away from the side struck
-/// (`relative`, where the hit met it from its middle, as the game gives it: voxels for a shot or a blow, tiles for a blast),
-/// and isn't drawn again; with a damage under 50 softly, the hit tearing through it as it goes down, as one with "Universal
-/// obliteration"'s overkill held back under 50 shows past it (it keeps its corpse). See FirstPersonApi.cpp.
-void unitKilledByHit(SavedBattleGame *save, BattleUnit *unit, const Position &relative, const RuleDamageType *type, int damage, int healthBefore, const BattleActionAttack &attack);
+/// Settings "Obliteration" and "Gore": a hit hurt a unit (TileEngine::hitUnit, after the damage; `damage` the hit's as rolled,
+/// `healthBefore` the unit's before it), in either view; noted with the shot's other hits on it (a shotgun's pellets). One that
+/// took its health to nothing: beyond the game's own overkill (BattleUnit::getOverKillDamage above 0, the game's rule for a
+/// unit that leaves no corpse) in 3D its body bursts into its pieces, away from the side struck (`relative`, where the hit met
+/// it from its middle, as the game gives it: voxels for a shot or a blow, tiles for a blast), and isn't drawn again; with a
+/// damage under 50 softly, the hit tearing through it as it goes down, as one with the overkill "Obliteration" On gives held
+/// back under 50 shows past it, and with "Gore" one the shot took its whole health past nothing (they keep their corpses).
+/// See FirstPersonApi.cpp.
+void unitHitLanded(SavedBattleGame *save, BattleUnit *unit, const Position &relative, const RuleDamageType *type, int damage, int healthBefore, const BattleActionAttack &attack);
+/// Setting "Gore": a round met a unit already dead (TileEngine::hit, which leaves it be): a pellet of the shot that killed it
+/// counts toward the shot's spray (see unitHitLanded). See FirstPersonApi.cpp.
+void deadUnitHit(SavedBattleGame *save, BattleUnit *unit, const Position &relative, int damage, const RuleDamageType *type, const BattleActionAttack &attack);
+/// Setting "Gore": a round (a shotgun's with all its pellets) or a throw leaves (ProjectileFlyBState::createNewProjectile):
+/// the hits after it are its own (see unitHitLanded). See FirstPersonApi.cpp.
+void shotStarted();
+/// A unit died as its side's turn began (SavedBattleGame, BattleUnit::prepareNewTurn: its wounds' and its fire's toll; `healthBefore`,
+/// `woundsBefore` and `burning` as it was before): setting "Gore", one the fire on it killed is charred (see noteHealthDamage);
+/// "Kill feed", it bled out or burned. See FirstPersonApi.cpp.
+void diedAsTurnBegan(SavedBattleGame *save, BattleUnit *unit, int healthBefore, int woundsBefore, bool burning);
+/// Setting "Kill feed": a unit killed or knocked out (BattlescapeGame::checkForCasualties; `attacker` null for no one's, `weapon`
+/// the weapon's or its ammunition's item type, `terrainBlast` no one's blast of the terrain). See FirstPersonApi.cpp.
+void casualty(BattlescapeState *state, const BattleUnit *attacker, const BattleUnit *victim, const std::string &weapon, bool stunned, bool terrainBlast);
 /// Setting "Obliteration": a blast destroyed an item lying on the floor (TileEngine::explode, before it is removed; `center`
 /// where it went off, voxels; `selfDestructed` the unit whose own death blast it is, else null): a body (a corpse) bursts in
 /// 3D as a unit beyond its overkill does, away from the blast.
@@ -505,17 +521,19 @@ bool fallsWithFlightOff(BattlescapeState *state, const BattleUnit *unit);
 /// on a mixer channel (-1: none). The one of the blow that burst the soldier looked through in 3D stutters there, as a frozen
 /// computer's sound does, then stops (a player, GitHub issue #291); every other plays as ever.
 void battleSoundPlayed(BattlescapeState *state, int channel);
-/// Setting "Obliteration in UFO and TFTD": the damage type a hit goes by, an original game's explosion, laser or plasma
+/// Setting "Obliteration" (On, Override): the damage type a hit goes by, an original game's explosion, laser or plasma
 /// with overkill (scratch holds the copy), none for a hit with less damage than 50 (`damage`, as rolled). See FirstPersonApi.cpp.
 const RuleDamageType *overkillDamageType(const Mod *mod, const RuleDamageType *type, RuleDamageType &scratch, int roundPower, int damage);
-/// Setting "Obliteration in UFO and TFTD": the share of its full health a unit's health must go below for it to leave no
+/// Setting "Obliteration" (On, Override): the share of its full health a unit's health must go below for it to leave no
 /// corpse (BattleUnit::getOverKillDamage): the setting's own where it holds, else the armour's.
 float overKillShare(float armorShare);
 /// A tile whose floor is gone stands on the tile below's object when that is a solid block filled to its top (Tile::hasNoFloor;
 /// GitHub issue #266: units fell into the rock under a sewer's melted floor). See FirstPersonApi.cpp.
 bool solidGroundBelow(const Mod *mod, const Tile *below);
-/// The health a hit takes off a unit before the game's floor (BattleUnit::damage notes it; TileEngine::hitUnit sets 0 first and reads it): setting "Damage numbers" Overkill.
-void noteHealthDamage(int health);
+/// The health a hit takes off a unit before the game's floor (BattleUnit::damage notes it; TileEngine::hitUnit sets 0 first and
+/// reads it): setting "Damage numbers" Overkill. With "Gore" a unit fire kills is charred (`type` the hit's: incendiary); with
+/// "Kill feed" what killed one no one struck (`unattributed`: no striker, weapon or ammunition) is noted.
+void noteHealthDamage(SavedBattleGame *save, const BattleUnit *unit, int health, const RuleDamageType *type, bool unattributed);
 /// Setting "Blood trails": a unit with fatal wounds leaves blood on the floor, by its wounds: a step's drops (UnitWalkBState,
 /// each step finished) or, as its side's turn starts, the pool it bleeds where it stays (SavedBattleGame). See FirstPersonApi.cpp.
 void bleed(SavedBattleGame *save, BattleUnit *unit, bool turn);
@@ -573,7 +591,17 @@ bool shotKeepsFacing(BattlescapeState *state, const BattleAction &action);
 /// isn't turned back to the old view afterwards (at a cost, with "Turning costs TU").
 void closeQuartersDeflected(BattlescapeState *state, const BattleUnit *shooter, const Position &target);
 
-// ---- Items and units (BattleItem.cpp, BattleUnit.cpp) ----
+// ---- Items and units (BattleItem.cpp, BattleUnit.cpp, ItemSprite.cpp) ----
+
+/// The unit table's own picture of a unit's corpse (the word `corpse:`, a file of the mods; GitHub issue #311): as the map
+/// draws it on the floor (inventory false), or as an inventory picture, which the 3D view's voxel body lies as (inventory
+/// true); null for a unit the table gives none (its corpse item's own, as ever), a unit bigger than a tile, or with the
+/// OpenXcom3D mod off. Each file is loaded once and kept with the mods' rules. See FirstPersonApi.cpp.
+const Surface *corpsePicture(const Mod *mod, const BattleUnit *unit, bool inventory);
+/// The picture an item lying on the floor is drawn with instead of its own floor sprite: the body, dead or out cold, of a
+/// unit the unit table gives a corpse picture of its own (see corpsePicture); null for every other item (ItemSprite::draw
+/// and drawShadow: the map's items, and the 3D view's, which are composed with ItemSprite too).
+const Surface *corpseFloorPicture(const SavedBattleGame *save, const BattleItem *item);
 
 /// Doom IDKFA: does a shot by this unit spend no ammo (the selected soldier, on the player's
 /// turn, in the 3D view)? Asked whenever a weapon would spend ammo, beside the game's own debug
@@ -644,7 +672,11 @@ inline void armourChipped(BattlescapeState *, const BattleUnit *, int, const Pos
 inline bool safePathHeld(const SavedBattleGame *) { return false; }
 inline void isoExactAim(BattlescapeState *, BattleAction &) { }
 inline bool isoAltAims(BattlescapeState *, const BattleAction &) { return false; }
-inline void unitKilledByHit(SavedBattleGame *, BattleUnit *, const Position &, const RuleDamageType *, int, int, const BattleActionAttack &) { }
+inline void unitHitLanded(SavedBattleGame *, BattleUnit *, const Position &, const RuleDamageType *, int, int, const BattleActionAttack &) { }
+inline void deadUnitHit(SavedBattleGame *, BattleUnit *, const Position &, int, const RuleDamageType *, const BattleActionAttack &) { }
+inline void shotStarted() { }
+inline void diedAsTurnBegan(SavedBattleGame *, BattleUnit *, int, int, bool) { }
+inline void casualty(BattlescapeState *, const BattleUnit *, const BattleUnit *, const std::string &, bool, bool) { }
 inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *, const BattleUnit *) { }
 inline void blastPlaced(BattlescapeState *, const Explosion *, const BattleUnit *, const Position &) { }
 inline bool deathCrySilenced(BattlescapeState *, const BattleUnit *) { return false; }
@@ -655,7 +687,7 @@ inline void battleSoundPlayed(BattlescapeState *, int) { }
 inline const RuleDamageType *overkillDamageType(const Mod *, const RuleDamageType *type, RuleDamageType &, int, int) { return type; }
 inline float overKillShare(float armorShare) { return armorShare; }
 inline bool solidGroundBelow(const Mod *, const Tile *) { return false; }
-inline void noteHealthDamage(int) { }
+inline void noteHealthDamage(SavedBattleGame *, const BattleUnit *, int, const RuleDamageType *, bool) { }
 inline void bleed(SavedBattleGame *, BattleUnit *, bool) { }
 inline void bleedHit(SavedBattleGame *, BattleUnit *, int, const Position &) { }
 inline void bleedDeath(SavedBattleGame *, BattleUnit *, const RuleDamageType *) { }
@@ -671,6 +703,8 @@ inline void blastReached(BattlescapeState *, const Position &, const std::map<Ti
 inline int shotgunBulletSprite(const Mod *, const RuleItem *) { return -1; } // (Mod::NO_SURFACE)
 inline bool breakdown(BattlescapeState *, BattleUnit *) { return false; }
 inline void closeQuartersDeflected(BattlescapeState *, const BattleUnit *, const Position &) { }
+inline const Surface *corpsePicture(const Mod *, const BattleUnit *, bool) { return nullptr; }
+inline const Surface *corpseFloorPicture(const SavedBattleGame *, const BattleItem *) { return nullptr; }
 inline bool endlessAmmo(BattlescapeState *, const BattleUnit *) { return false; }
 inline bool invincible(BattlescapeState *, const BattleUnit *) { return false; }
 inline bool noclipFloats(BattlescapeState *, const BattleUnit *) { return false; }

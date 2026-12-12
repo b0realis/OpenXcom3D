@@ -191,6 +191,10 @@ To the open-source community and the GNU project, whose tools and licence make w
 
 To **John Carmack** and **id Software**, for spearheading 3D games. Wolfenstein 3D, Doom and Quake showed the world what a ray cast through a grid and a fast loop could do, and every first-person game since stands on their shoulders, this one included: its 3D view is a ray caster at heart. The cheats in the 3D view, **Doom mode**, **IDKFA** and **IDDQD**, are a small tribute to you. Thank you, guys!
 
+To **tapahob**, for the kill feed (pull request #314).
+
+To **Dioxine and the XPiratez team** and **Solarius Scorch and The X-Com Files team**: the original games' civilians lie in corpse pictures from your mods (GitHub issue #311). Thank you!
+
 The original games and their data belong to their owners. OpenXcom, OpenXcom Extended and OpenXcom3D are free software under the [GNU GPL v3](LICENSE).
 
 I wish you all health, and enjoy playing.
