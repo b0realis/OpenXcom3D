@@ -3199,6 +3199,7 @@ void FirstPersonGpu::State::setScene(const Frame &frame)
 	Gl::Uniform1i(location("uSeeThroughCrops"), frame.seeThroughCrops ? 1 : 0);
 	Gl::Uniform1i(location("uSky"), frame.sky);
 	Gl::Uniform1i(location("uUnderwater"), colors.underwater ? 1 : 0);
+	Gl::Uniform1i(location("uShadeBackdrop"), ShadeLastIsBackdrop ? 1 : 0);
 	Gl::Uniform1i(location("uOvercast"), colors.overcast ? 1 : 0);
 	Gl::Uniform1i(location("uEnclosed"), frame.enclosed ? 1 : 0);
 	Gl::Uniform1i(location("uSurfaceLevel"), frame.surfaceLevel);
@@ -3237,6 +3238,8 @@ void FirstPersonGpu::State::setScene(const Frame &frame)
 	}
 	Gl::Uniform1i(location("uGroundModel"), (Gl::Int)modelId(frame.groundModel));
 	Gl::Uniform1i(location("uWaterModel"), (Gl::Int)modelId(frame.waterModel));
+	Gl::Uniform1i(location("uHullModel"), (Gl::Int)modelId(frame.hullModel));
+	Gl::Uniform1i(location("uHullAcross"), frame.hullAcross);
 	Gl::Uniform1f(location("uNight"), colors.night);
 	Gl::Uniform1f(location("uCloudTime"), colors.cloudTime);
 	Gl::Uniform1f(location("uAnimationBlend"), frame.animationBlend);

@@ -1985,10 +1985,10 @@ index 000000000..9dbb49653
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..944b4e761
+index 000000000..d5db5fb72
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,885 @@
+@@ -0,0 +1,896 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2010,7 +2010,8 @@ index 000000000..944b4e761
 +  # cut to its outline, and drawn see-through with "Parts without shape" (Lifts or All), at the
 +  # "Ghost opacity" setting; "ghost: false" (a floor) is built as if the game had those voxels,
 +  # always. Per game (xcom1 UFO, xcom2 TFTD: the two share some data set names), data set and
-+  # record numbers in its MCD.
++  # record numbers in its MCD. `gameVoxels: false`: a record the game does give voxels the art
++  # never shows, set aside for the shape's boxes; without boxes, nothing is built.
 +  shapes:
 +    # UFO: the shops' metal racks (city terror sites): four legs, two shelves, the goods.
 +    - { game: xcom1, dataSet: URBAN, records: [89], boxes: [[13, 14, 0, 14, 15, 21], [0, 14, 0, 1, 15, 21], [14, 0, 0, 15, 1, 21], [0, 0, 0, 1, 1, 21],
@@ -2033,6 +2034,10 @@ index 000000000..944b4e761
 +    - { game: xcom2, dataSet: TRITON, records: [13], boxes: [[0, 0, 0, 15, 15, 15], [5, 4, 16, 6, 5, 23], [2, 5, 16, 3, 6, 22], [6, 2, 16, 7, 3, 19]] }
 +    - { game: xcom2, dataSet: GRUNGE3, records: [2], boxes: [[0, 0, 0, 4, 15, 20]] }
 +    - { game: xcom2, dataSet: XBASES01, records: [78], boxes: [[12, 0, 0, 15, 3, 23]] }
++    # TFTD: the rising bubbles on the coral seabed, a few drifting dots on the map over a plate of
++    # voxels the game gives them (`gameVoxels: false`, no boxes: nothing built in 3D); built solid,
++    # they floated as black slabs up their columns (a player, GitHub issue #319).
++    - { game: xcom2, dataSet: CORAL, records: [27], gameVoxels: false }
 +    # XPiratez and X-Com Files: TFTD's sea, as their SEAURBAN, round their islands, ports and
 +    # ships, and the cargo ship's waterline: floors too.
 +    - { game: piratez, dataSet: SEAURBAN, records: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], ghost: false, boxes: [[0, 0, 0, 15, 15, 1]] }
@@ -2261,6 +2266,12 @@ index 000000000..944b4e761
 +    STR_LOC_OLD_EARTH_METRO_TOXIC, STR_LOC_GNOME_LAIR, STR_LOC_SMUGGLER_LAIR, STR_NINJA_BASE_2_UNDERGROUND_ASSAULT, STR_NINJA_BASE_HQ_UNDERGROUND_ASSAULT,
 +    STR_LOC_CITY_OF_THE_DEAD_SEWERS, STR_LOC_FOUNTAIN_OF_YOUTH, STR_LOC_FOUNTAIN_OF_YOUTH_G, STR_LOC_DOOMED_CRYPT, STR_LOC_GATE_OF_FEAR, STR_LOC_HALLS_OF_FEAR,
 +    STR_CYBERWEB_LAIR, STR_SMUGGLERS_REFUGE, STR_THE_BRAINSUCKED_LAIR, STR_OOZE_NEST]
++  # Missions on a ship at sea: the sea all round the map, and the ship's edge wall closed where a
++  # deck reaches the map's edge through a gap in it (a player, GitHub issue #317: "boats are
++  # contained ... make ALL out of bounds tiles water"). Terror from the Deep's cargo ship and cruise liner, both stages; X-Com
++  # Files' cruises (its liner, the cargo ships of Dr. Hadriex and Agent Wilheard, the Osiron cruise).
++  seaMissions: [STR_CARGO_SHIP_P1, STR_CARGO_SHIP_P2, STR_CRUISE_SHIP_P1, STR_CRUISE_SHIP_P2,
++    STR_CRUISE_LINER_RAID, STR_CRUISE_LINER_MIB, STR_OSIRON_CRUISE, STR_DR_HADRIEX_CRUISE, STR_AGENT_WILHEARD_CRUISE]
 +  badSignal:
 +    # UFO: Mars (both stages), an alien base, a base defence; TFTD: an alien colony (both
 +    # stages), T'leth (all three), an artefact site (both), a base defence
@@ -34236,10 +34247,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..7c18d84e9
+index 000000000..83e753422
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,6933 @@
+@@ -0,0 +1,6936 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -37441,6 +37452,7 @@ index 000000000..7c18d84e9
 +	Gl::Uniform1i(location("uSeeThroughCrops"), frame.seeThroughCrops ? 1 : 0);
 +	Gl::Uniform1i(location("uSky"), frame.sky);
 +	Gl::Uniform1i(location("uUnderwater"), colors.underwater ? 1 : 0);
++	Gl::Uniform1i(location("uShadeBackdrop"), ShadeLastIsBackdrop ? 1 : 0);
 +	Gl::Uniform1i(location("uOvercast"), colors.overcast ? 1 : 0);
 +	Gl::Uniform1i(location("uEnclosed"), frame.enclosed ? 1 : 0);
 +	Gl::Uniform1i(location("uSurfaceLevel"), frame.surfaceLevel);
@@ -37479,6 +37491,8 @@ index 000000000..7c18d84e9
 +	}
 +	Gl::Uniform1i(location("uGroundModel"), (Gl::Int)modelId(frame.groundModel));
 +	Gl::Uniform1i(location("uWaterModel"), (Gl::Int)modelId(frame.waterModel));
++	Gl::Uniform1i(location("uHullModel"), (Gl::Int)modelId(frame.hullModel));
++	Gl::Uniform1i(location("uHullAcross"), frame.hullAcross);
 +	Gl::Uniform1f(location("uNight"), colors.night);
 +	Gl::Uniform1f(location("uCloudTime"), colors.cloudTime);
 +	Gl::Uniform1f(location("uAnimationBlend"), frame.animationBlend);
@@ -41175,10 +41189,10 @@ index 000000000..7c18d84e9
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..cc1ed7519
+index 000000000..9792f7a17
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
-@@ -0,0 +1,430 @@
+@@ -0,0 +1,432 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -41302,6 +41316,8 @@ index 000000000..cc1ed7519
 +		const Uint8 *roofed;                      // a byte per tile: a roof over it (FirstPersonView::indoorsAt)
 +		const Uint8 *waterAtEdge;                 // a byte per tile of a level: the water reaches the map's edge there; null for none
 +		const FirstPersonView::VoxelModel *groundModel, *waterModel; // the ground and the water beyond the map (null: none)
++		const FirstPersonView::VoxelModel *hullModel; // a ship at sea: its hull's wall (null: none; see FirstPersonView::chooseGround)
++		int hullAcross;                           // ... its face along x (0) or y (1)
 +		Uint8 waterColors[3], rockBase;
 +		int sky;                                  // FirstPersonView::Sky
 +		bool enclosed;
@@ -41855,10 +41871,10 @@ index 000000000..bab98a04e
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..400857a81
+index 000000000..42737fbd1
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,5172 @@
+@@ -0,0 +1,5192 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -42511,8 +42527,10 @@ index 000000000..400857a81
 +// ---- The scene (FirstPersonView::SceneColors and the view's own state) ----
 +uniform int uSky;            // FirstPersonView::Sky
 +uniform int uUnderwater, uOvercast, uEnclosed, uSurfaceLevel, uAmbient;
++uniform int uShadeBackdrop; // Terror from the Deep: the palette's last colour is the sea's backdrop, shades stop short of it
 +uniform int uFogOfWar, uUnseenTerrain, uHaze, uShadows, uSmoothLighting, uDiscreetEdge; // the settings
 +uniform int uGroundModel, uWaterModel; // the models of the ground and the water beyond the map (0 none)
++uniform int uHullModel, uHullAcross; // a ship at sea: its hull's wall model (0 none) and its face's way (see FirstPersonView::chooseGround)
 +uniform float uNight, uCloudTime, uAnimationBlend;
 +uniform float uSightView, uSightMod; // the game's sight ranges, in voxels (the tile engine's, the mod's)
 +uniform float uFaceShade[6], uIndoorFaceShade[6];
@@ -42708,7 +42726,7 @@ index 000000000..400857a81
 +	{
 +		return 15u;
 +	}
-+	return shaded;
++	return shaded == 255u && uShadeBackdrop != 0 ? 254u : shaded; // (TFTD: its last colour the sea's backdrop, see ShadeLastIsBackdrop)
 +}
 +
 +float smoothStep(float edgeLow, float edgeHigh, float value)
@@ -43464,6 +43482,24 @@ index 000000000..400857a81
 +		int face = exitAxis == 2 ? 5 : exitAxis * 2 + (rayDirection[exitAxis] > 0.0 ? 1 : 0);
 +		return exitAxis == 2 ? rockColor(exitPoint.x, exitPoint.y, face, tExit, pixelX, pixelY)
 +			: rockColor(alongBorder, exitPoint.z / ZScale, face, tExit, pixelX, pixelY);
++	}
++	if (!inSpace && exitAxis != 2 && exitPoint.z >= surfaceTop && exitPoint.z < float(uSurfaceLevel + 1) * 24.0)
++	{
++		int edgeX = clamp(int(floor(exitPoint.x / 16.0)), 0, uSize.x - 1);
++		int edgeY = clamp(int(floor(exitPoint.y / 16.0)), 0, uSize.y - 1);
++		if (texelFetch(uTiles, (edgeY * uSize.x + edgeX) * 4 + 1).w == 2u)
++		{
++			int face = exitAxis * 2 + (rayDirection[exitAxis] > 0.0 ? 1 : 0);
++			uint color = 0u;
++			int hullZ = clamp(int(floor(exitPoint.z)) - uSurfaceLevel * 24, 0, 23), hullU = int(floor(alongBorder)) & 15;
++			for (int into = 0; uHullModel != 0 && into < 16 && color == 0u; ++into)
++				color = modelColor(uint(uHullModel), uHullAcross == 0 ? ivec3(hullU, into, hullZ) : ivec3(into, hullU, hullZ));
++			if (color != 0u)
++			{
++				depth = tExit;
++				return hazeColor(shadeColor(color, int(float(uAmbient) * 0.5 + uFaceShade[face] + dither(pixelX, pixelY))), terrainHaze(tExit), pixelX + 2, pixelY + 1);
++			}
++		}
 +	}
 +	float tapeBottom = surfaceTop + 8.0;
 +	bool tape = uDiscreetEdge == 0 && !inSpace;
@@ -85442,10 +85478,10 @@ index 000000000..065991c16
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..3cac0eae8
+index 000000000..ca0e853d8
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2764 @@
+@@ -0,0 +1,2767 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -86774,6 +86810,9 @@ index 000000000..3cac0eae8
 +	FirstPersonView *_sharedModelsOwner = nullptr;      // another view whose voxel models this one uses, or null
 +	const VoxelModel *_groundModel = nullptr;           // floor repeated outside the map
 +	const VoxelModel *_waterModel = nullptr;            // ... beyond the stretches of the edge where the water reaches it, or null
++	const VoxelModel *_hullModel = nullptr;             // a ship at sea: its hull where a deck reaches the map's edge, in this wall's colours (see chooseGround)
++	int _hullAcross = 0;                                // ... its face along x (a north wall, 0) or along y (a west wall, 1)
++	Uint8 _hullFace[24][16] = {};                       // ... its face's colours, up from the deck and along the border (0: see-through)
 +	std::vector<Uint8> _waterAtEdge;                    // by the tile's x and y on the map's outer ring: water there (see chooseGround)
 +	Uint8 _waterColors[3] = {};                         // the sea's plain, deep and foam colours, each as a crest's (see waterColor); 0 none
 +	float _waveSteps[3][6] = {};                        // this frame's wave trains (WaveTrains): sine-table steps per voxel east and south, the phase; and their bends' steps per voxel east and south, and depth in steps
@@ -90275,10 +90314,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..ceab20ddf
+index 000000000..e29fa98c8
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1714 @@
+@@ -0,0 +1,1716 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -90842,6 +90881,8 @@ index 000000000..ceab20ddf
 +	frame.waterAtEdge = view._waterModel && !view._waterAtEdge.empty() ? view._waterAtEdge.data() : nullptr;
 +	frame.groundModel = view._groundModel;
 +	frame.waterModel = view._waterModel;
++	frame.hullModel = view._hullModel;
++	frame.hullAcross = view._hullAcross;
 +	std::copy(view._waterColors, view._waterColors + 3, frame.waterColors);
 +	frame.rockBase = view._rockBase;
 +	frame.sky = (int)view._sky;
@@ -93139,10 +93180,10 @@ index 000000000..597e9eff4
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..2fc6d2517
+index 000000000..3f1df4bda
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2865 @@
+@@ -0,0 +1,2888 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -93730,12 +93771,17 @@ index 000000000..2fc6d2517
 +		// taken there: the battle's palette's nearest to its own colour darkened, as the full-colour picture shows it.
 +		const Palette *artPalette = _save->getMod()->getPalette("BACKUP_PAL_BATTLESCAPE", false);
 +		const SDL_Color *art = artPalette ? artPalette->getColors() : palette;
++		// (Terror from the Deep's last colour is no shade but the sea's backdrop, set by its depth (Mod's backPal): its last
++		// group's shades end a colour short of it. Its bubbles' cyan shaded into it came out as the deep's black, in dots
++		// and slabs: a player, GitHub issue #319.)
++		const bool backdropLast = Options::getActiveMaster() == "xcom2";
++		ShadeLastIsBackdrop = backdropLast;
 +		for (int index = 0; index < 256; ++index)
 +		{
 +			_colors.shadedKept[0][index] = _colors.shadedKept[1][index] = 0;
 +			const SDL_Color &own = art[index];
 +			const float ownLuminance = own.r * 0.3f + own.g * 0.59f + own.b * 0.11f;
-+			const int steps = 15 - (index & 15);
++			const int steps = std::max(0, (backdropLast && (index & 0xF0) == 0xF0 ? 14 : 15) - (index & 15));
 +			for (int step = 1; step <= 15; ++step)
 +			{
 +				if (step > steps)
@@ -94946,6 +94992,24 @@ index 000000000..2fc6d2517
 +		const int face = exitAxis == 2 ? 5 : exitAxis * 2 + (rayDirection[exitAxis] > 0.0f ? 1 : 0);
 +		return exitAxis == 2 ? rockColor(exitPoint[0], exitPoint[1], face, tExit, pixelX, pixelY)
 +			: rockColor(alongBorder, exitPoint[2] / ZScaleF, face, tExit, pixelX, pixelY);
++	}
++	// A ship's edge wall closed where its deck reaches the border through a gap in it (a ship at sea, see chooseGround): from
++	// the deck up a level, in that wall's colours, shaded as the rock; see-through where the wall is.
++	if (!inSpace && exitAxis != 2 && !_waterAtEdge.empty() && exitPoint[2] >= surfaceTop && exitPoint[2] < (_surfaceLevel + 1) * 24.0f)
++	{
++		const int mapSizeX = _save->getMapSizeX();
++		const int edgeX = std::clamp((int)std::floor(exitPoint[0] / Position::TileXY), 0, mapSizeX - 1);
++		const int edgeY = std::clamp((int)std::floor(exitPoint[1] / Position::TileXY), 0, _save->getMapSizeY() - 1);
++		if (_waterAtEdge[edgeY * mapSizeX + edgeX] == 2)
++		{
++			const int face = exitAxis * 2 + (rayDirection[exitAxis] > 0.0f ? 1 : 0);
++			const Uint8 color = _hullModel ? _hullFace[std::clamp((int)std::floor(exitPoint[2]) - _surfaceLevel * 24, 0, 23)][(int)std::floor(alongBorder) & 15] : 0;
++			if (color)
++			{
++				depth = tExit;
++				return hazeColor(shadeColor(color, (int)(_colors.ambient * 0.5f + _colors.faceShade[face] + dither(pixelX, pixelY))), terrainHaze(tExit), pixelX + 2, pixelY + 1);
++			}
++		}
 +	}
 +	const float tapeBottom = surfaceTop + 8.0f; // the tape hangs 8 voxels above the ground, 7 voxels high
 +	// The discreet map edge (setting) has no posts and no tape: the ground beyond and the sky
@@ -97680,10 +97744,10 @@ index 000000000..53f66bdec
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..d42f8f534
+index 000000000..3efe09a0c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,910 @@
+@@ -0,0 +1,914 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -98475,6 +98539,10 @@ index 000000000..d42f8f534
 +const int BloodRunBlackest = 12;
 +const double BloodRunHueMost = 45.0;
 +
++/// Terror from the Deep: the palette's last colour is the sea's backdrop (the game sets it by the depth), no shade of its group:
++/// shades stop a colour short of it (see FirstPersonView::updateColors; GitHub issue #319, its bubbles shaded into the deep's black).
++inline bool ShadeLastIsBackdrop = false;
++
 +inline Uint8 shadeColor(Uint8 color, int shade)
 +{
 +	if (shade <= 0)
@@ -98486,7 +98554,7 @@ index 000000000..d42f8f534
 +	{
 +		return 0x0F;
 +	}
-+	return (Uint8)shaded;
++	return shaded == 255 && ShadeLastIsBackdrop ? (Uint8)254 : (Uint8)shaded;
 +}
 +
 +/**
@@ -109696,10 +109764,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..f25bc868c
+index 000000000..ff1f139c3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,8965 @@
+@@ -0,0 +1,9044 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -114986,7 +115054,13 @@ index 000000000..f25bc868c
 +	// shapes:`). One that isn't a ghost (a floor: TFTD's sea, which showed the ground outside the
 +	// map through it) is built here as if the game had given it those voxels, its rows of voxels
 +	// standing in for the LOFT templates' (bit 15 - x for x, as theirs); a ghost after the loop.
-+	const RuleFirstPerson::Shape *shape = hasNoVoxels(mapData, *loftData) ? firstPerson.getShape(dataSet->getName(), record, Options::getActiveMaster()) : nullptr;
++	// (Or one whose voxels the art never shows, `gameVoxels: false`: TFTD's rising bubbles, a plate of voxels under a few
++	// drifting dots, built solid in a fallback colour that shaded into the deep's background black, floating slabs on every
++	// level of their column: a player, GitHub issue #319. Its voxels are set aside for its shape's boxes; without boxes,
++	// nothing is built.)
++	const RuleFirstPerson::Shape *tableShape = firstPerson.getShape(dataSet->getName(), record, Options::getActiveMaster());
++	const RuleFirstPerson::Shape *shape = tableShape && (!tableShape->gameVoxels || hasNoVoxels(mapData, *loftData)) ? tableShape : nullptr;
++	const bool voxelsSetAside = shape && !shape->gameVoxels;
 +	std::array<std::array<Uint16, Position::TileXY>, Position::TileZ> shapeRows = {};
 +	const bool solidShape = shape && !shape->ghost && !cutout;
 +	// The sea (the mod's water floors) is drawn as waves on its top (see waterColor), and whole:
@@ -115007,7 +115081,7 @@ index 000000000..f25bc868c
 +	// those within ScatterLeafHalf steps of its middle are kept, the middle pulled into the tile where the line is
 +	// short (the art's top rows lie at the tile's back). From the map's angle the leaves are the art; from the ground
 +	// a thin crown of them, no pillars. Shots still meet the game's own scatter.
-+	const Uint16 leafLayers = solidShape || cutout ? 0 : scatteredLayers(mapData, *loftData);
++	const Uint16 leafLayers = solidShape || cutout || voxelsSetAside ? 0 : scatteredLayers(mapData, *loftData);
 +	if (leafLayers)
 +	{
 +		const int artYOffset = mapData->getYOffset();
@@ -115141,7 +115215,7 @@ index 000000000..f25bc868c
 +		for (int y = 0; y < Position::TileXY; ++y)
 +		{
 +			const bool leafLayer = (leafLayers >> (z / 2)) & 1; // (made from the art: see leafLayers)
-+			const Uint16 loftRow = solidShape || leafLayer ? shapeRows[z][y] : (*loftData)[loftStart + y];
++			const Uint16 loftRow = solidShape || leafLayer ? shapeRows[z][y] : voxelsSetAside ? (Uint16)0 : (*loftData)[loftStart + y];
 +			if (!loftRow)
 +			{
 +				continue;
@@ -115394,6 +115468,10 @@ index 000000000..f25bc868c
 +		if (firstFrame && firstFrame->ghostKind == 5)
 +		{
 +			return; // (a flame: no model, its art is drawn as a sprite; see partKind)
++		}
++		if (voxelsSetAside && shape->boxes.empty())
++		{
++			return; // (its voxels set aside and no shape given: nothing, as the map's few dots of TFTD's bubbles are next to nothing)
 +		}
 +		if (firstFrame)
 +		{
@@ -116255,6 +116333,62 @@ index 000000000..f25bc868c
 +				if (floor && getModel(floor)->water) mapWaterCounts[floor]++;
 +			}
 +		seaModel = commonest(mapWaterCounts);
++	}
++	// A ship at sea (the mod's seaMissions: TFTD's cargo ship and liner, X-Com Files' cruises): the sea all round it, and its
++	// edge wall closed where a deck reaches the map's edge through a gap in it (a player, GitHub issue #317, on TFTD's liner:
++	// "back wall by spawn needs a wall put up. It looks unnaturally like its just open to the sea, boats are contained ... make
++	// ALL out of bounds tiles water"; the liner's well by the spawn is open to the edge in the original map too, between its
++	// stern walls, and its deck's floor had run on to the horizon like a calm sea). Every ring tile at the surface is water
++	// beyond; a deck (a floor, not water) on the north or west border without a wall on that border (where a map keeps a
++	// tile's outer walls) is marked 2: the hull stands there on the border, in the colours of the commonest wall the decks
++	// have on the border, see-through where that wall is (a railing). Decks with no wall on the border anywhere: none.
++	_hullModel = nullptr;
++	if (!_enclosed && !inSpace && seaModel && _save->getMod()->getFirstPerson().isSeaMission(_save->getMissionType()))
++	{
++		std::map<std::pair<const MapData*, int>, int> borderWalls;
++		std::vector<int> gaps;
++		forEachRingTile(std::min(_surfaceLevel, mapSizeZ - 1), [&](const Tile *tile)
++		{
++			const Position at = tile->getPosition();
++			const int index = at.y * mapSizeX + at.x;
++			_waterAtEdge[index] = 1;
++			const MapData *floor = tile->getMapData(O_FLOOR);
++			if (!floor || getModel(floor)->water) return;
++			bool gap = false;
++			for (const TilePart side : { O_NORTHWALL, O_WESTWALL })
++			{
++				if (!(side == O_NORTHWALL ? at.y == 0 : at.x == 0)) continue;
++				if (const MapData *wall = tile->getMapData(side)) borderWalls[{ wall, side == O_NORTHWALL ? 0 : 1 }]++;
++				else gap = true;
++			}
++			if (gap) gaps.push_back(index);
++		});
++		int mostWalls = 0;
++		for (const auto &wall : borderWalls)
++		{
++			const VoxelModel *model = getModel(wall.first.first);
++			if (wall.second > mostWalls && !model->empty && !model->ghostly)
++			{
++				mostWalls = wall.second;
++				_hullModel = model;
++				_hullAcross = wall.first.second;
++			}
++		}
++		if (_hullModel)
++		{
++			for (const int index : gaps) _waterAtEdge[index] = 2;
++			// (its face: the first coloured voxel looking into the wall, along its thin side, at each spot up and along it)
++			for (int z = 0; z < 24; ++z)
++				for (int u = 0; u < 16; ++u)
++				{
++					Uint8 color = 0;
++					for (int into = 0; into < 16 && !color; ++into) color = _hullAcross == 0 ? _hullModel->color[z][into][u] : _hullModel->color[z][u][into];
++					_hullFace[z][u] = color;
++				}
++		}
++		if (!_waterModel) _waterModel = seaModel;
++		Log(LOG_VERBOSE) << "OpenXcom3D: " << _save->getMissionType() << ": a ship at sea, the sea all round it, "
++			<< (_hullModel ? std::to_string(gaps.size()) + " gaps in its decks' wall on the map's edge closed" : std::string("no wall on the map's edge to close"));
 +	}
 +	chooseWaterColors(seaModel);
 +	// The walls' faces the art never shows, once the levels under rock are known (setting "Wall paint").
@@ -117994,6 +118128,19 @@ index 000000000..f25bc868c
 +	if (!art || mapData->isUFODoor() || !artAnimates(mapData))
 +	{
 +		return nullptr;
++	}
++	// (A part the mod's table sets its voxels aside for and gives no shape, `gameVoxels: false`: nothing, its art neither.
++	// TFTD's rising bubbles, a few dots in the deep's haze, stood out darker than the sea behind them; the view's own
++	// bubbles rise everywhere under the sea. See buildModel.)
++	if (MapDataSet *dataSet = mapData->getDataset())
++	{
++		int record = -1;
++		for (size_t index = 0; index < dataSet->getSize() && record < 0; ++index)
++		{
++			if (dataSet->getObject(index) == mapData) record = (int)index;
++		}
++		const RuleFirstPerson::Shape *shape = _game->getMod()->getFirstPerson().getShape(dataSet->getName(), record, Options::getActiveMaster());
++		if (shape && !shape->gameVoxels && shape->boxes.empty()) return nullptr;
 +	}
 +	if (const VoxelModel *kind = partKind(mapData, false))
 +	{
@@ -139860,10 +140007,10 @@ index 000000000..31873e0eb
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 000000000..caa21525c
+index 000000000..dbf05356c
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,895 @@
+@@ -0,0 +1,907 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -139961,6 +140108,7 @@ index 000000000..caa21525c
 +		std::string game;
 +		std::vector<std::array<int, 6>> boxes;
 +		bool ghost = true;
++		bool gameVoxels = true; // false: the game's own voxels set aside, the shape (a ghost: the art) used though the game gives some
 +	};
 +	/// A picture on a part's side painted straight (the mod's table `decals:`): the art draws it as on a flat panel facing
 +	/// east or south, the game's voxels under it are slanted, and mapped onto them the picture shears (the Skyranger's X:
@@ -140108,6 +140256,7 @@ index 000000000..caa21525c
 +	std::map<std::string, std::set<int>> _filler;   // terrain data set -> the palette colours its art fills where the map never shows it
 +	std::vector<std::string> _combatMusic;       // tense tracks to try, first one the game has wins
 +	std::set<std::string> _undergroundMissions;  // missions underground all the way up, whatever their map's edges show
++	std::set<std::string> _seaMissions;          // missions on a ship at sea (the sea all round, gaps in its edge wall closed)
 +	std::set<std::string> _builtInItemsShown;    // built-in items drawn in the hands all the same (a shield, an arm cannon)
 +	std::map<std::string, ItemLook> _itemLooks;  // the item table: item type -> what it's set to
 +	std::map<std::string, int> _signalLevels;    // mission type -> how badly helmet cameras glitch (1 as usual, 2 a lot)
@@ -140154,6 +140303,7 @@ index 000000000..caa21525c
 +				std::vector<std::vector<int>> boxes;
 +				entry.tryRead("game", shape.game);
 +				entry.tryRead("ghost", shape.ghost);
++				entry.tryRead("gameVoxels", shape.gameVoxels);
 +				entry.tryRead("dataSet", dataSet);
 +				entry.tryRead("records", records);
 +				entry.tryRead("boxes", boxes);
@@ -140226,6 +140376,13 @@ index 000000000..caa21525c
 +		if (reader.tryRead("undergroundMissions", undergroundMissions))
 +		{
 +			_undergroundMissions = std::set<std::string>(undergroundMissions.begin(), undergroundMissions.end());
++		}
++		// Missions on a ship at sea (FirstPersonView::chooseGround: the sea all round the map, gaps in the ship's wall on the
++		// map's edge closed). Mission types only.
++		std::vector<std::string> seaMissions;
++		if (reader.tryRead("seaMissions", seaMissions))
++		{
++			_seaMissions = std::set<std::string>(seaMissions.begin(), seaMissions.end());
 +		}
 +		if (reader.tryRead("builtInItemsShown", builtInItemsShown))
 +		{
@@ -140606,6 +140763,8 @@ index 000000000..caa21525c
 +	const std::vector<std::string> &getCombatMusic() const { return _combatMusic; }
 +	/// Is a mission (its alien deployment type) listed as underground all the way up?
 +	bool isUnderground(const std::string &mission) const { return _undergroundMissions.count(mission) > 0; }
++	/// Is a mission (its alien deployment type) listed as on a ship at sea?
++	bool isSeaMission(const std::string &mission) const { return _seaMissions.count(mission) > 0; }
 +	/// Is a built-in item (fixed to its unit, or its special weapon) drawn in the hands all the same?
 +	bool showsBuiltInItem(const std::string &type) const { return _builtInItemsShown.count(type) > 0; }
 +	/// What the unit table says of a unit with these names (its type, its armor's, the sprite sheet, its race): each

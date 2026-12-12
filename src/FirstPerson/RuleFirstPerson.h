@@ -95,6 +95,7 @@ public:
 		std::string game;
 		std::vector<std::array<int, 6>> boxes;
 		bool ghost = true;
+		bool gameVoxels = true; // false: the game's own voxels set aside, the shape (a ghost: the art) used though the game gives some
 	};
 	/// A picture on a part's side painted straight (the mod's table `decals:`): the art draws it as on a flat panel facing
 	/// east or south, the game's voxels under it are slanted, and mapped onto them the picture shears (the Skyranger's X:
@@ -242,6 +243,7 @@ private:
 	std::map<std::string, std::set<int>> _filler;   // terrain data set -> the palette colours its art fills where the map never shows it
 	std::vector<std::string> _combatMusic;       // tense tracks to try, first one the game has wins
 	std::set<std::string> _undergroundMissions;  // missions underground all the way up, whatever their map's edges show
+	std::set<std::string> _seaMissions;          // missions on a ship at sea (the sea all round, gaps in its edge wall closed)
 	std::set<std::string> _builtInItemsShown;    // built-in items drawn in the hands all the same (a shield, an arm cannon)
 	std::map<std::string, ItemLook> _itemLooks;  // the item table: item type -> what it's set to
 	std::map<std::string, int> _signalLevels;    // mission type -> how badly helmet cameras glitch (1 as usual, 2 a lot)
@@ -288,6 +290,7 @@ public:
 				std::vector<std::vector<int>> boxes;
 				entry.tryRead("game", shape.game);
 				entry.tryRead("ghost", shape.ghost);
+				entry.tryRead("gameVoxels", shape.gameVoxels);
 				entry.tryRead("dataSet", dataSet);
 				entry.tryRead("records", records);
 				entry.tryRead("boxes", boxes);
@@ -360,6 +363,13 @@ public:
 		if (reader.tryRead("undergroundMissions", undergroundMissions))
 		{
 			_undergroundMissions = std::set<std::string>(undergroundMissions.begin(), undergroundMissions.end());
+		}
+		// Missions on a ship at sea (FirstPersonView::chooseGround: the sea all round the map, gaps in the ship's wall on the
+		// map's edge closed). Mission types only.
+		std::vector<std::string> seaMissions;
+		if (reader.tryRead("seaMissions", seaMissions))
+		{
+			_seaMissions = std::set<std::string>(seaMissions.begin(), seaMissions.end());
 		}
 		if (reader.tryRead("builtInItemsShown", builtInItemsShown))
 		{
@@ -740,6 +750,8 @@ public:
 	const std::vector<std::string> &getCombatMusic() const { return _combatMusic; }
 	/// Is a mission (its alien deployment type) listed as underground all the way up?
 	bool isUnderground(const std::string &mission) const { return _undergroundMissions.count(mission) > 0; }
+	/// Is a mission (its alien deployment type) listed as on a ship at sea?
+	bool isSeaMission(const std::string &mission) const { return _seaMissions.count(mission) > 0; }
 	/// Is a built-in item (fixed to its unit, or its special weapon) drawn in the hands all the same?
 	bool showsBuiltInItem(const std::string &type) const { return _builtInItemsShown.count(type) > 0; }
 	/// What the unit table says of a unit with these names (its type, its armor's, the sprite sheet, its race): each

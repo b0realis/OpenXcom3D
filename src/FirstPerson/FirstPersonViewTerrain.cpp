@@ -5284,7 +5284,13 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 	// shapes:`). One that isn't a ghost (a floor: TFTD's sea, which showed the ground outside the
 	// map through it) is built here as if the game had given it those voxels, its rows of voxels
 	// standing in for the LOFT templates' (bit 15 - x for x, as theirs); a ghost after the loop.
-	const RuleFirstPerson::Shape *shape = hasNoVoxels(mapData, *loftData) ? firstPerson.getShape(dataSet->getName(), record, Options::getActiveMaster()) : nullptr;
+	// (Or one whose voxels the art never shows, `gameVoxels: false`: TFTD's rising bubbles, a plate of voxels under a few
+	// drifting dots, built solid in a fallback colour that shaded into the deep's background black, floating slabs on every
+	// level of their column: a player, GitHub issue #319. Its voxels are set aside for its shape's boxes; without boxes,
+	// nothing is built.)
+	const RuleFirstPerson::Shape *tableShape = firstPerson.getShape(dataSet->getName(), record, Options::getActiveMaster());
+	const RuleFirstPerson::Shape *shape = tableShape && (!tableShape->gameVoxels || hasNoVoxels(mapData, *loftData)) ? tableShape : nullptr;
+	const bool voxelsSetAside = shape && !shape->gameVoxels;
 	std::array<std::array<Uint16, Position::TileXY>, Position::TileZ> shapeRows = {};
 	const bool solidShape = shape && !shape->ghost && !cutout;
 	// The sea (the mod's water floors) is drawn as waves on its top (see waterColor), and whole:
@@ -5305,7 +5311,7 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 	// those within ScatterLeafHalf steps of its middle are kept, the middle pulled into the tile where the line is
 	// short (the art's top rows lie at the tile's back). From the map's angle the leaves are the art; from the ground
 	// a thin crown of them, no pillars. Shots still meet the game's own scatter.
-	const Uint16 leafLayers = solidShape || cutout ? 0 : scatteredLayers(mapData, *loftData);
+	const Uint16 leafLayers = solidShape || cutout || voxelsSetAside ? 0 : scatteredLayers(mapData, *loftData);
 	if (leafLayers)
 	{
 		const int artYOffset = mapData->getYOffset();
@@ -5439,7 +5445,7 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 		for (int y = 0; y < Position::TileXY; ++y)
 		{
 			const bool leafLayer = (leafLayers >> (z / 2)) & 1; // (made from the art: see leafLayers)
-			const Uint16 loftRow = solidShape || leafLayer ? shapeRows[z][y] : (*loftData)[loftStart + y];
+			const Uint16 loftRow = solidShape || leafLayer ? shapeRows[z][y] : voxelsSetAside ? (Uint16)0 : (*loftData)[loftStart + y];
 			if (!loftRow)
 			{
 				continue;
@@ -5692,6 +5698,10 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 		if (firstFrame && firstFrame->ghostKind == 5)
 		{
 			return; // (a flame: no model, its art is drawn as a sprite; see partKind)
+		}
+		if (voxelsSetAside && shape->boxes.empty())
+		{
+			return; // (its voxels set aside and no shape given: nothing, as the map's few dots of TFTD's bubbles are next to nothing)
 		}
 		if (firstFrame)
 		{
@@ -6553,6 +6563,62 @@ void FirstPersonView::chooseGround()
 				if (floor && getModel(floor)->water) mapWaterCounts[floor]++;
 			}
 		seaModel = commonest(mapWaterCounts);
+	}
+	// A ship at sea (the mod's seaMissions: TFTD's cargo ship and liner, X-Com Files' cruises): the sea all round it, and its
+	// edge wall closed where a deck reaches the map's edge through a gap in it (a player, GitHub issue #317, on TFTD's liner:
+	// "back wall by spawn needs a wall put up. It looks unnaturally like its just open to the sea, boats are contained ... make
+	// ALL out of bounds tiles water"; the liner's well by the spawn is open to the edge in the original map too, between its
+	// stern walls, and its deck's floor had run on to the horizon like a calm sea). Every ring tile at the surface is water
+	// beyond; a deck (a floor, not water) on the north or west border without a wall on that border (where a map keeps a
+	// tile's outer walls) is marked 2: the hull stands there on the border, in the colours of the commonest wall the decks
+	// have on the border, see-through where that wall is (a railing). Decks with no wall on the border anywhere: none.
+	_hullModel = nullptr;
+	if (!_enclosed && !inSpace && seaModel && _save->getMod()->getFirstPerson().isSeaMission(_save->getMissionType()))
+	{
+		std::map<std::pair<const MapData*, int>, int> borderWalls;
+		std::vector<int> gaps;
+		forEachRingTile(std::min(_surfaceLevel, mapSizeZ - 1), [&](const Tile *tile)
+		{
+			const Position at = tile->getPosition();
+			const int index = at.y * mapSizeX + at.x;
+			_waterAtEdge[index] = 1;
+			const MapData *floor = tile->getMapData(O_FLOOR);
+			if (!floor || getModel(floor)->water) return;
+			bool gap = false;
+			for (const TilePart side : { O_NORTHWALL, O_WESTWALL })
+			{
+				if (!(side == O_NORTHWALL ? at.y == 0 : at.x == 0)) continue;
+				if (const MapData *wall = tile->getMapData(side)) borderWalls[{ wall, side == O_NORTHWALL ? 0 : 1 }]++;
+				else gap = true;
+			}
+			if (gap) gaps.push_back(index);
+		});
+		int mostWalls = 0;
+		for (const auto &wall : borderWalls)
+		{
+			const VoxelModel *model = getModel(wall.first.first);
+			if (wall.second > mostWalls && !model->empty && !model->ghostly)
+			{
+				mostWalls = wall.second;
+				_hullModel = model;
+				_hullAcross = wall.first.second;
+			}
+		}
+		if (_hullModel)
+		{
+			for (const int index : gaps) _waterAtEdge[index] = 2;
+			// (its face: the first coloured voxel looking into the wall, along its thin side, at each spot up and along it)
+			for (int z = 0; z < 24; ++z)
+				for (int u = 0; u < 16; ++u)
+				{
+					Uint8 color = 0;
+					for (int into = 0; into < 16 && !color; ++into) color = _hullAcross == 0 ? _hullModel->color[z][into][u] : _hullModel->color[z][u][into];
+					_hullFace[z][u] = color;
+				}
+		}
+		if (!_waterModel) _waterModel = seaModel;
+		Log(LOG_VERBOSE) << "OpenXcom3D: " << _save->getMissionType() << ": a ship at sea, the sea all round it, "
+			<< (_hullModel ? std::to_string(gaps.size()) + " gaps in its decks' wall on the map's edge closed" : std::string("no wall on the map's edge to close"));
 	}
 	chooseWaterColors(seaModel);
 	// The walls' faces the art never shows, once the levels under rock are known (setting "Wall paint").
@@ -8292,6 +8358,19 @@ const FirstPersonView::ArtOverlay *FirstPersonView::artOverlay(const MapData *ma
 	if (!art || mapData->isUFODoor() || !artAnimates(mapData))
 	{
 		return nullptr;
+	}
+	// (A part the mod's table sets its voxels aside for and gives no shape, `gameVoxels: false`: nothing, its art neither.
+	// TFTD's rising bubbles, a few dots in the deep's haze, stood out darker than the sea behind them; the view's own
+	// bubbles rise everywhere under the sea. See buildModel.)
+	if (MapDataSet *dataSet = mapData->getDataset())
+	{
+		int record = -1;
+		for (size_t index = 0; index < dataSet->getSize() && record < 0; ++index)
+		{
+			if (dataSet->getObject(index) == mapData) record = (int)index;
+		}
+		const RuleFirstPerson::Shape *shape = _game->getMod()->getFirstPerson().getShape(dataSet->getName(), record, Options::getActiveMaster());
+		if (shape && !shape->gameVoxels && shape->boxes.empty()) return nullptr;
 	}
 	if (const VoxelModel *kind = partKind(mapData, false))
 	{

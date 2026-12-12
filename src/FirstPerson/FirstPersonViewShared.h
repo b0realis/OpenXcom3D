@@ -789,6 +789,10 @@ inline float ditherFixed(int x, int y) { return Bayer[y & 3][x & 3]; }
 const int BloodRunBlackest = 12;
 const double BloodRunHueMost = 45.0;
 
+/// Terror from the Deep: the palette's last colour is the sea's backdrop (the game sets it by the depth), no shade of its group:
+/// shades stop a colour short of it (see FirstPersonView::updateColors; GitHub issue #319, its bubbles shaded into the deep's black).
+inline bool ShadeLastIsBackdrop = false;
+
 inline Uint8 shadeColor(Uint8 color, int shade)
 {
 	if (shade <= 0)
@@ -800,7 +804,7 @@ inline Uint8 shadeColor(Uint8 color, int shade)
 	{
 		return 0x0F;
 	}
-	return (Uint8)shaded;
+	return shaded == 255 && ShadeLastIsBackdrop ? (Uint8)254 : (Uint8)shaded;
 }
 
 /**

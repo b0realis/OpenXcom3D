@@ -19,7 +19,8 @@ firstPerson:
   # cut to its outline, and drawn see-through with "Parts without shape" (Lifts or All), at the
   # "Ghost opacity" setting; "ghost: false" (a floor) is built as if the game had those voxels,
   # always. Per game (xcom1 UFO, xcom2 TFTD: the two share some data set names), data set and
-  # record numbers in its MCD.
+  # record numbers in its MCD. `gameVoxels: false`: a record the game does give voxels the art
+  # never shows, set aside for the shape's boxes; without boxes, nothing is built.
   shapes:
     # UFO: the shops' metal racks (city terror sites): four legs, two shelves, the goods.
     - { game: xcom1, dataSet: URBAN, records: [89], boxes: [[13, 14, 0, 14, 15, 21], [0, 14, 0, 1, 15, 21], [14, 0, 0, 15, 1, 21], [0, 0, 0, 1, 1, 21],
@@ -42,6 +43,10 @@ firstPerson:
     - { game: xcom2, dataSet: TRITON, records: [13], boxes: [[0, 0, 0, 15, 15, 15], [5, 4, 16, 6, 5, 23], [2, 5, 16, 3, 6, 22], [6, 2, 16, 7, 3, 19]] }
     - { game: xcom2, dataSet: GRUNGE3, records: [2], boxes: [[0, 0, 0, 4, 15, 20]] }
     - { game: xcom2, dataSet: XBASES01, records: [78], boxes: [[12, 0, 0, 15, 3, 23]] }
+    # TFTD: the rising bubbles on the coral seabed, a few drifting dots on the map over a plate of
+    # voxels the game gives them (`gameVoxels: false`, no boxes: nothing built in 3D); built solid,
+    # they floated as black slabs up their columns (a player, GitHub issue #319).
+    - { game: xcom2, dataSet: CORAL, records: [27], gameVoxels: false }
     # XPiratez and X-Com Files: TFTD's sea, as their SEAURBAN, round their islands, ports and
     # ships, and the cargo ship's waterline: floors too.
     - { game: piratez, dataSet: SEAURBAN, records: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], ghost: false, boxes: [[0, 0, 0, 15, 15, 1]] }
@@ -270,6 +275,12 @@ firstPerson:
     STR_LOC_OLD_EARTH_METRO_TOXIC, STR_LOC_GNOME_LAIR, STR_LOC_SMUGGLER_LAIR, STR_NINJA_BASE_2_UNDERGROUND_ASSAULT, STR_NINJA_BASE_HQ_UNDERGROUND_ASSAULT,
     STR_LOC_CITY_OF_THE_DEAD_SEWERS, STR_LOC_FOUNTAIN_OF_YOUTH, STR_LOC_FOUNTAIN_OF_YOUTH_G, STR_LOC_DOOMED_CRYPT, STR_LOC_GATE_OF_FEAR, STR_LOC_HALLS_OF_FEAR,
     STR_CYBERWEB_LAIR, STR_SMUGGLERS_REFUGE, STR_THE_BRAINSUCKED_LAIR, STR_OOZE_NEST]
+  # Missions on a ship at sea: the sea all round the map, and the ship's edge wall closed where a
+  # deck reaches the map's edge through a gap in it (a player, GitHub issue #317: "boats are
+  # contained ... make ALL out of bounds tiles water"). Terror from the Deep's cargo ship and cruise liner, both stages; X-Com
+  # Files' cruises (its liner, the cargo ships of Dr. Hadriex and Agent Wilheard, the Osiron cruise).
+  seaMissions: [STR_CARGO_SHIP_P1, STR_CARGO_SHIP_P2, STR_CRUISE_SHIP_P1, STR_CRUISE_SHIP_P2,
+    STR_CRUISE_LINER_RAID, STR_CRUISE_LINER_MIB, STR_OSIRON_CRUISE, STR_DR_HADRIEX_CRUISE, STR_AGENT_WILHEARD_CRUISE]
   badSignal:
     # UFO: Mars (both stages), an alien base, a base defence; TFTD: an alien colony (both
     # stages), T'leth (all three), an artefact site (both), a base defence
