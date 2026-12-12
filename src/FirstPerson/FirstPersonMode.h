@@ -1619,6 +1619,7 @@ private:
 	void hideGamePanel(bool hide);
 	std::vector<std::pair<BattleUnit*, int>> feedSquad() const;
 	bool feedDrawsGameSurface(const Surface *surface) const;
+	void placeLaunchButton(); // (the game's launch button at the drone's picture's top right, see FirstPersonModeFeed.cpp)
 	bool feedEdgeSurface(const Surface *surface) const;
 	bool feedOverlay(const Surface *surface) const;
 	void blitFeed(SDL_Surface *screen);
