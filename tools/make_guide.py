@@ -81,6 +81,7 @@ KEYS = [
         ('<b>FREE</b>', 'Switch the 3DIso free camera on or off. Switching it off keeps its angle, tilt and zoom; right-click FREE to return to the original view.', ''),
         ('Right drag / middle drag', 'With FREE on: turn and tilt / move the camera.', 'These move the camera, not the soldier.'),
         ('<kbd>Ctrl</kbd> + wheel', 'Zoom 3DIso at the pointer, with or without FREE. The wheel alone changes the level, as on the map.', ''),
+        ('<kbd>Ctrl</kbd> + right-drag', 'Pan 3DIso without FREE, the ground following the pointer (FREE pans with middle-drag). A Ctrl + right click that doesn\'t drag is the map\'s.', ''),
         ('Other 3DIso keys: unbound', 'Bind map/3DIso, effects, zoom, quarter turns, tilt, reset and free camera under Controls. Shift with a bound turn key tilts instead.', 'F11 is the only 3DIso-specific keyboard shortcut assigned by default. See the <a href="#3diso">3DIso chapter</a>.'),
     ]),
     ('The game\'s own keys, in 3D too', [
@@ -515,6 +516,7 @@ ISO3D = '''<section id="3diso" class="sec gutter"><div class="col">
   <tr><td class="k">Right drag, with FREE</td><td>Turn and tilt the view.</td></tr>
   <tr><td class="k">Middle drag, with FREE</td><td>Move the camera across the battlefield.</td></tr>
   <tr><td class="k"><kbd>Ctrl</kbd> + wheel</td><td>Zoom at the pointer, with or without FREE. The wheel alone changes the level, as on the map.</td></tr>
+  <tr><td class="k"><kbd>Ctrl</kbd> + right-drag</td><td>Pan without FREE, the ground following the pointer (FREE pans with middle-drag).</td></tr>
 </tbody></table></div>
 <p><b>F11 is the only 3DIso-specific key assigned by default.</b> In Controls you can bind <i>3DIso or map</i>, effects, zoom, turn, tilt, reset and free camera. Holding Shift with a bound turn key tilts instead: left makes the view flatter, right steeper. The map/3DIso binding switches the tactical renderer; F8 and V switch into first person.</p>
 <!-- 3diso:hud-tour -->

@@ -20751,7 +20751,7 @@ index 1951ba749..45aa0e792 100644
  						{
  							iter = craftInv->erase(iter);
 diff --git a/src/Battlescape/BattlescapeState.cpp b/src/Battlescape/BattlescapeState.cpp
-index 7cd494130..080ef731e 100644
+index 7cd494130..c568dc333 100644
 --- a/src/Battlescape/BattlescapeState.cpp
 +++ b/src/Battlescape/BattlescapeState.cpp
 @@ -22,6 +22,7 @@
@@ -20876,7 +20876,15 @@ index 7cd494130..080ef731e 100644
  			_cursorPosition.x = Clamp(cursorX, barWidth, _game->getScreen()->getWidth() - barWidth - (int)(Round(action->getXScale())));
  			_cursorPosition.y = Clamp(cursorY, barHeight, _game->getScreen()->getHeight() - barHeight - (int)(Round(action->getYScale())));
  
-@@ -1140,6 +1169,7 @@ void BattlescapeState::mapIn(Action *)
+@@ -1106,6 +1135,7 @@ void BattlescapeState::mapClick(Action *action)
+ 		}
+ 		else if (_game->isMiddleClick(action, true))
+ 		{
++			if (FirstPerson::mapAimKeepsMiddle(this)) return; // (OpenXcom3D: an action aimed on the map from first person: the middle button scrolls, its click calls nothing off, GitHub issue #323)
+ 			_battleGame->cancelCurrentAction();
+ 			BattleUnit *bu = _save->selectUnit(pos);
+ 			if (bu && (bu->getVisible() || _save->getDebugMode()))
+@@ -1140,6 +1170,7 @@ void BattlescapeState::mapIn(Action *)
   */
  void BattlescapeState::btnUnitUpClick(Action *)
  {
@@ -20884,7 +20892,7 @@ index 7cd494130..080ef731e 100644
  	if (playableUnitSelected() && _save->getPathfinding()->validateUpDown(_save->getSelectedUnit(), _save->getSelectedUnit()->getPosition(), Pathfinding::DIR_UP))
  	{
  		_battleGame->cancelAllActions();
-@@ -1153,6 +1183,7 @@ void BattlescapeState::btnUnitUpClick(Action *)
+@@ -1153,6 +1184,7 @@ void BattlescapeState::btnUnitUpClick(Action *)
   */
  void BattlescapeState::btnUnitDownClick(Action *)
  {
@@ -20892,7 +20900,7 @@ index 7cd494130..080ef731e 100644
  	if (playableUnitSelected() && _save->getPathfinding()->validateUpDown(_save->getSelectedUnit(), _save->getSelectedUnit()->getPosition(), Pathfinding::DIR_DOWN))
  	{
  		_battleGame->cancelAllActions();
-@@ -1189,6 +1220,7 @@ void BattlescapeState::btnShowMapClick(Action *)
+@@ -1189,6 +1221,7 @@ void BattlescapeState::btnShowMapClick(Action *)
  	//MiniMapState
  	if (allowButtons())
  	{
@@ -20900,7 +20908,7 @@ index 7cd494130..080ef731e 100644
  		int maxShade = _map->reShadeMinimap(7); // 7 = vanilla
  		_game->pushState (new MiniMapState (_map->getCamera(), _save, maxShade));
  	}
-@@ -1545,6 +1577,11 @@ void BattlescapeState::btnLeftHandItemClick(Action *action)
+@@ -1545,6 +1578,11 @@ void BattlescapeState::btnLeftHandItemClick(Action *action)
  {
  	if (playableUnitSelected())
  	{
@@ -20912,7 +20920,7 @@ index 7cd494130..080ef731e 100644
  		// concession for touch devices:
  		// click on the item to cancel action, and don't pop up a menu to select a new one
  		// TODO: wrap this in an IFDEF ?
-@@ -1594,6 +1631,11 @@ void BattlescapeState::btnRightHandItemClick(Action *action)
+@@ -1594,6 +1632,11 @@ void BattlescapeState::btnRightHandItemClick(Action *action)
  {
  	if (playableUnitSelected())
  	{
@@ -20924,7 +20932,7 @@ index 7cd494130..080ef731e 100644
  		// concession for touch devices:
  		// click on the item to cancel action, and don't pop up a menu to select a new one
  		// TODO: wrap this in an IFDEF ?
-@@ -2111,6 +2153,7 @@ void BattlescapeState::drawHandsItems()
+@@ -2111,6 +2154,7 @@ void BattlescapeState::drawHandsItems()
  	}
  	drawItem(leftHandItem, _btnLeftHandItem, _numAmmoLeft, _numMedikitLeft, _numTwoHandedIndicatorLeft, left, left2);
  	drawItem(rightHandItem, _btnRightHandItem, _numAmmoRight, _numMedikitRight, _numTwoHandedIndicatorRight, right, right2);
@@ -20932,7 +20940,7 @@ index 7cd494130..080ef731e 100644
  }
  
  /**
-@@ -2282,7 +2325,13 @@ void BattlescapeState::updateSoldierInfo(bool checkFOV)
+@@ -2282,7 +2326,13 @@ void BattlescapeState::updateSoldierInfo(bool checkFOV)
  	{
  		_barMana->setMax(battleUnit->getBaseStats()->mana);
  		_barMana->setValue(battleUnit->getMana());
@@ -20946,7 +20954,7 @@ index 7cd494130..080ef731e 100644
  
  	toggleKneelButton(battleUnit);
  
-@@ -2547,6 +2596,25 @@ void BattlescapeState::animate()
+@@ -2547,6 +2597,25 @@ void BattlescapeState::animate()
  	}
  }
  
@@ -20972,7 +20980,7 @@ index 7cd494130..080ef731e 100644
  /**
   * Handles the battle game state.
   */
-@@ -2698,13 +2766,20 @@ inline void BattlescapeState::handle(Action *action)
+@@ -2698,13 +2767,20 @@ inline void BattlescapeState::handle(Action *action)
  {
  	if (!_firstInit)
  	{
@@ -20994,7 +21002,7 @@ index 7cd494130..080ef731e 100644
  			}
  
  			if (Options::oxceThumbButtons && action->getDetails()->type == SDL_MOUSEBUTTONDOWN)
-@@ -3510,6 +3585,7 @@ void BattlescapeState::popup(State *state)
+@@ -3510,6 +3586,7 @@ void BattlescapeState::popup(State *state)
   */
  void BattlescapeState::finishBattle(bool abort, int inExitArea)
  {
@@ -21002,7 +21010,7 @@ index 7cd494130..080ef731e 100644
  	bool isPreview = _save->isPreview();
  
  	while (!_game->isState(this))
-@@ -4078,6 +4154,7 @@ void BattlescapeState::resize(int &dX, int &dY)
+@@ -4078,6 +4155,7 @@ void BattlescapeState::resize(int &dX, int &dY)
  	{
  		pos += dX;
  	}
@@ -21567,7 +21575,7 @@ index 365e012fa..2f7d4751e 100644
  
  }
 diff --git a/src/Battlescape/ExplosionBState.cpp b/src/Battlescape/ExplosionBState.cpp
-index ff9973e6f..5a0ad1182 100644
+index ff9973e6f..5cfcf00ee 100644
 --- a/src/Battlescape/ExplosionBState.cpp
 +++ b/src/Battlescape/ExplosionBState.cpp
 @@ -31,6 +31,7 @@
@@ -21578,10 +21586,11 @@ index ff9973e6f..5a0ad1182 100644
  
  namespace OpenXcom
  {
-@@ -207,6 +208,10 @@ void ExplosionBState::init()
+@@ -207,6 +208,11 @@ void ExplosionBState::init()
  		if (_power > 0)
  		{
  			_parent->getSave()->getTileEngine()->explode(_attack, _center, _power, _damageType, _radius, range);
++			FirstPerson::charBodiesInFire(_parent->getSave()); // (OpenXcom3D: setting "Gore", bodies lying where the blast set fire, GitHub issue #322)
 +			if (_settledInPlace)
 +			{
 +				return; // (OpenXcom3D: a link of a chain settled at once under the blast that set it off: its damage only, see settleChain)
@@ -21589,7 +21598,7 @@ index ff9973e6f..5a0ad1182 100644
  
  			int powerForAnimation = _power;
  			if (itemRule && itemRule->getPowerForAnimation() > 0)
-@@ -241,6 +246,7 @@ void ExplosionBState::init()
+@@ -241,6 +247,7 @@ void ExplosionBState::init()
  				Explosion *explosion = new Explosion(p, frame, frameDelay, true, false, frameCount);
  				// add the explosion on the map
  				_parent->getMap()->getExplosions()->push_back(explosion);
@@ -21597,7 +21606,7 @@ index ff9973e6f..5a0ad1182 100644
  				if (i > 0 && i % counter == 0)
  				{
  					frameDelay++;
-@@ -256,6 +262,13 @@ void ExplosionBState::init()
+@@ -256,6 +263,13 @@ void ExplosionBState::init()
  				explosionSpeed = 1; // maximum animation speed for long chain terrain explosions
  			}
  			_parent->setStateInterval(std::max(1, explosionSpeed));
@@ -21611,7 +21620,7 @@ index ff9973e6f..5a0ad1182 100644
  			// explosion sound
  			_parent->playSound(sound);
  			if (_parent->getMap()->getFollowProjectile() || _explosionCounter > 0)
-@@ -273,7 +286,12 @@ void ExplosionBState::init()
+@@ -273,7 +287,12 @@ void ExplosionBState::init()
  	{
  		_parent->getSave()->getTileEngine()->hit(_attack, _center, _power, _damageType, range, _terrainMeleeTilePart);
  
@@ -21625,7 +21634,7 @@ index ff9973e6f..5a0ad1182 100644
  		int anim = -1;
  		int animFrames = -1;
  		int sound = -1;
-@@ -349,6 +367,7 @@ void ExplosionBState::init()
+@@ -349,6 +368,7 @@ void ExplosionBState::init()
  		if (anim != -1)
  		{
  			Explosion *explosion = new Explosion(_center, anim, 0, false, (_hit || _psi), animFrames); // Don't burn the tile
@@ -21633,7 +21642,7 @@ index ff9973e6f..5a0ad1182 100644
  			_parent->getMap()->getExplosions()->push_back(explosion);
  		}
  		if (_parent->getMap()->getFollowProjectile())
-@@ -469,6 +488,10 @@ void ExplosionBState::explode()
+@@ -469,6 +489,10 @@ void ExplosionBState::explode()
  		_parent->getSave()->removeItem(_attack.damage_item);
  	}
  
@@ -21644,7 +21653,7 @@ index ff9973e6f..5a0ad1182 100644
  	_parent->popState();
  
  	// check for terrain explosions
-@@ -493,4 +516,37 @@ void ExplosionBState::explode()
+@@ -493,4 +517,37 @@ void ExplosionBState::explode()
  	}
  }
  
@@ -27970,10 +27979,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..448eac9ee
+index 000000000..5d632ea49
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3478 @@
+@@ -0,0 +1,3512 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -30793,6 +30802,40 @@ index 000000000..448eac9ee
 +}
 +
 +/**
++ * Called by the game for a middle click on the map (BattlescapeState::mapClick): an action aimed from first person waiting on
++ * the map keeps its aim (see FirstPersonMode::mapAimKeepsMiddle).
++ * @param state The battlescape screen.
++ * @return True if the click is to call nothing off.
++ */
++bool mapAimKeepsMiddle(BattlescapeState *state)
++{
++	return FirstPersonMode::mapAimKeepsMiddle(state);
++}
++
++/**
++ * Called by the game after a blast (ExplosionBState) and as a turn begins (SavedBattleGame::prepareNewTurn, the fire spread):
++ * setting "Gore", the body of a dead unit lying on a burning tile is charred, as one the fire killed (a player, GitHub issue
++ * #322: "Fire doesn't char corpses. My guess is effect was assigned to unit, not corpse object?"; the charring was given only
++ * where the fire took a unit's health to nothing, see noteHealthDamage). One out cold isn't: the fire hurts it, and if it kills
++ * it, chars it then.
++ * @param save The battle.
++ */
++void charBodiesInFire(SavedBattleGame *save)
++{
++	if (!save || !save->getMod()->getFirstPerson().isEnabled()) return;
++	for (int index = 0; index < save->getMapSizeXYZ(); ++index)
++	{
++		Tile *tile = save->getTile(index);
++		if (tile->getFire() <= 0) continue;
++		for (const BattleItem *item : *tile->getInventory())
++		{
++			const BattleUnit *body = item->getUnit();
++			if (body && body->getStatus() == STATUS_DEAD && item->getRules()->getBattleType() == BT_CORPSE) markCharred(save, body);
++		}
++	}
++}
++
++/**
 + * Called by the game as a unit is struck (BattleUnit::damage, before the hit counts): the way one still well faces (not down,
 + * nor over its threshold), noted for the 3D view's body going down. The view keeps the way a unit faced when it last drew it
 + * well; but after a slow frame the game catches up several steps between two of its frames, and a unit could turn, shoot and
@@ -31454,10 +31497,10 @@ index 000000000..448eac9ee
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..8378e2bc1
+index 000000000..30f0219a6
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,795 @@
+@@ -0,0 +1,803 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -32021,6 +32064,12 @@ index 000000000..8378e2bc1
 +/// Called by the game as a unit is struck (BattleUnit::damage, before the hit counts): the way one still well faces, for the 3D
 +/// view's body going down (see takeStruckFacing).
 +void noteStruck(const BattleUnit *unit);
++/// Called by the game after a blast and as a turn begins (the fire spread): setting "Gore", the bodies lying in fire are charred
++/// (see charBodiesInFire in FirstPersonApi.cpp).
++void charBodiesInFire(SavedBattleGame *save);
++/// Called by the game for a middle click on the map: true while an action aimed from first person waits on the map (a
++/// missile's waypoints, psi out of sight), whose aim the click would call off (see FirstPersonMode::mapAimKeepsMiddle).
++bool mapAimKeepsMiddle(BattlescapeState *state);
 +/// The 3D view: the way a unit faced when last struck well, since the view last drew it (see noteStruck); false if not struck
 +/// since. Taken: forgotten once asked. `forgetAll` (a battle begun): every one forgotten, and false.
 +bool takeStruckFacing(const BattleUnit *unit, int &facing, bool forgetAll = false);
@@ -32189,6 +32238,8 @@ index 000000000..8378e2bc1
 +inline bool solidGroundBelow(const Mod *, const Tile *) { return false; }
 +inline void noteHealthDamage(SavedBattleGame *, const BattleUnit *, int, const RuleDamageType *, bool) { }
 +inline void noteStruck(const BattleUnit *) { }
++inline void charBodiesInFire(SavedBattleGame *) { }
++inline bool mapAimKeepsMiddle(BattlescapeState *) { return false; }
 +inline bool takeStruckFacing(const BattleUnit *, int &, bool = false) { return false; }
 +inline void bleed(SavedBattleGame *, BattleUnit *, bool) { }
 +inline void bleedHit(SavedBattleGame *, BattleUnit *, int, const Position &) { }
@@ -49282,10 +49333,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..3eca6f604
+index 000000000..a5955dce7
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6012 @@
+@@ -0,0 +1,6018 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -52510,8 +52561,13 @@ index 000000000..3eca6f604
 +		trackHover(action);
 +	}
 +
-+	// 3DIso's free camera (research): the mouse's drags and wheel over the map are its (see handleIsoFreeCamera).
-+	if (!active && _isoFree && iso3DOn() && _isoView->getVisible() && !_isoFlight.on && handleIsoFreeCamera(action))
++	// 3DIso's free camera (research): the mouse's drags and wheel over the map are its (see handleIsoFreeCamera). Without it,
++	// Ctrl and the right button dragged move the view as the free camera's middle button does, the ground following the mouse
++	// (as Ctrl and the wheel zoom, below; a player, GitHub issue #323: "Ctrl right click allows panning in 3d iso without
++	// swapping to freecam, like zooming"); a Ctrl and right click that doesn't drag is the map's as ever.
++	const bool isoPanStart = !_isoFree && event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_RIGHT && (SDL_GetModState() & KMOD_CTRL);
++	if (!active && (_isoFree || isoPanStart || (_isoFreeDrag.button && _isoFreeDrag.panOnly)) && iso3DOn() && _isoView->getVisible() && !_isoFlight.on
++		&& handleIsoFreeCamera(action))
 +	{
 +		return true;
 +	}
@@ -54762,6 +54818,7 @@ index 000000000..3eca6f604
 +		cancelIsoCameraMotion();
 +		_isoFreeMoveTick = SDL_GetTicks();
 +		_isoFreeDrag.button = event.button.button;
++		_isoFreeDrag.panOnly = !_isoFree; // (Ctrl and the right button without the free camera: a move only)
 +		_isoFreeDrag.startX = _isoFreeDrag.lastX = mouseX;
 +		_isoFreeDrag.startY = _isoFreeDrag.lastY = mouseY;
 +		mouseEventPosition(event, _isoFreeDrag.windowX, _isoFreeDrag.windowY);
@@ -54785,7 +54842,7 @@ index 000000000..3eca6f604
 +		const double step = std::clamp((now - _isoFreeMoveTick) / 1000.0, 0.004, 0.1);
 +		_isoFreeMoveTick = now;
 +		const double turnStep = -moveX * (1.0 / 3.0), tiltStep = moveY * 0.35;
-+		const bool turningDrag = _isoFreeDrag.button == SDL_BUTTON_RIGHT;
++		const bool turningDrag = _isoFreeDrag.button == SDL_BUTTON_RIGHT && !_isoFreeDrag.panOnly;
 +		const double speeds[4] = { turningDrag ? turnStep / step : 0.0, turningDrag ? tiltStep / step : 0.0, turningDrag ? 0.0 : moveX / step, turningDrag ? 0.0 : moveY / step };
 +		for (int axis = 0; axis < 4; ++axis) _isoFreeVelocity[axis] = _isoFreeVelocity[axis] * 0.5 + speeds[axis] * 0.5;
 +		// (the pointer back where the drag began as it nears the window's edge: a drag goes on as far as the player likes)
@@ -54828,10 +54885,10 @@ index 000000000..3eca6f604
 +	}
 +	if (event.type == SDL_MOUSEBUTTONUP && _isoFreeDrag.button && event.button.button == _isoFreeDrag.button)
 +	{
-+		const bool dragged = _isoFreeDrag.moved;
++		const bool dragged = _isoFreeDrag.moved, panOnly = _isoFreeDrag.panOnly;
 +		_isoFreeDrag = IsoFreeDrag();
 +		if (!dragged) _state->mapClick(action); // (a click, not a drag: the map's, as ever)
-+		if (!dragged || SDL_GetTicks() - _isoFreeMoveTick > 60) std::fill(_isoFreeVelocity, _isoFreeVelocity + 4, 0.0); // (held still before it was let go: no glide)
++		if (!dragged || panOnly || SDL_GetTicks() - _isoFreeMoveTick > 60) std::fill(_isoFreeVelocity, _isoFreeVelocity + 4, 0.0); // (held still before it was let go: no glide; nor without the free camera)
 +		return true;
 +	}
 +	return false;
@@ -54931,7 +54988,7 @@ index 000000000..3eca6f604
 +	if (!show)
 +	{
 +		_isoFreeMarksLit = -1;
-+		cancelIsoCameraMotion(); // (a drag ends with the picture it moved)
++		if (!_isoFreeDrag.panOnly || !iso3DOn() || !_isoView->getVisible() || isActive()) cancelIsoCameraMotion(); // (a drag ends with the picture it moved; Ctrl and the right button's move goes on without the free camera)
 +		return;
 +	}
 +	// (under the map camera's window while it shows: it would cover them, and take their clicks)
@@ -55300,10 +55357,10 @@ index 000000000..3eca6f604
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..df5a5628c
+index 000000000..6c9dbd836
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1945 @@
+@@ -0,0 +1,1948 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -55557,6 +55614,8 @@ index 000000000..df5a5628c
 +	void followDeflectedShot(const BattleUnit *shooter, const Position &target);
 +	/// Doom IDKFA: does this unit's shot spend no ammo? Asked by the game (see FirstPerson::endlessAmmo).
 +	static bool endlessAmmo(BattlescapeState *state, const BattleUnit *unit);
++	/// Is an action aimed from first person waiting on the map (startMapAim), whose aim a middle click would call off?
++	static bool mapAimKeepsMiddle(BattlescapeState *state);
 +	/// Doom IDDQD: does this unit take no damage? Asked by the game (see FirstPerson::invincible).
 +	static bool invincible(BattlescapeState *state, const BattleUnit *unit);
 +	/// Doom IDCLIP: does this unit float rather than fall? Asked by the game (see FirstPerson::noclipFloats).
@@ -56735,6 +56794,7 @@ index 000000000..df5a5628c
 +	struct IsoFreeDrag
 +	{
 +		Uint8 button = 0;                 // the button dragging (right: turn and tilt, middle: move), 0 none
++		bool panOnly = false;             // without the free camera (Ctrl and the right button): a move only
 +		double startX = 0.0, startY = 0.0; // where it went down, the game's screen pixels
 +		double lastX = 0.0, lastY = 0.0;   // where the mouse was at the last move
 +		bool moved = false;                // dragged past a click (else it's the map's click on release)
@@ -67987,10 +68047,10 @@ index 000000000..f424425ec
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..2c5818cef
+index 000000000..498caeb3a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6597 @@
+@@ -0,0 +1,6611 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -74180,6 +74240,20 @@ index 000000000..2c5818cef
 +	rememberChoices();
 +	think();
 +	_state->warning(hint);
++}
++
++/**
++ * Asked by the game for a middle click on the map: while an action aimed from first person waits on the map (a missile's
++ * waypoints, psi out of sight: startMapAim), the click calls nothing off. The game's middle click cancels the action, and its
++ * middle button is the map's drag scroll too (a short or slow drag counts as a click): scrolling to place a blaster bomb's
++ * waypoints sent the player back to first person (a player, GitHub issue #323: "middle click sends me back, but middle click
++ * is scrolling, so if I try to move camera, I accidentally send myself back to first"). The right button still calls it off.
++ * @param state The battlescape screen.
++ * @return True while such an action is being aimed.
++ */
++bool FirstPersonMode::mapAimKeepsMiddle(BattlescapeState *state)
++{
++	return state && state->_firstPerson && state->_firstPerson->_mapAimPhase == MAPAIM_AIMING;
 +}
 +
 +/**
@@ -142193,7 +142267,7 @@ index 9bd96923e..cdf880271 100644
  		break;
  	}
 diff --git a/src/Savegame/SavedBattleGame.cpp b/src/Savegame/SavedBattleGame.cpp
-index 240b22a42..826c83a2e 100644
+index 240b22a42..abb5c9c2d 100644
 --- a/src/Savegame/SavedBattleGame.cpp
 +++ b/src/Savegame/SavedBattleGame.cpp
 @@ -31,6 +31,7 @@
@@ -142287,7 +142361,15 @@ index 240b22a42..826c83a2e 100644
  		}
  		else if (bu->getOriginalFaction() == _side)
  		{
-@@ -2699,6 +2742,10 @@ bool SavedBattleGame::eyesOnTarget(UnitFaction faction, BattleUnit* unit)
+@@ -2534,6 +2577,7 @@ void SavedBattleGame::prepareNewTurn()
+ 	{
+ 		bu->calculateEnviDamage(mod, this);
+ 	}
++	FirstPerson::charBodiesInFire(this); // (OpenXcom3D: setting "Gore", bodies lying where the fire spread, GitHub issue #322)
+ 
+ 	//fov and light udadates are done in `BattlescapeGame::endTurn`
+ }
+@@ -2699,6 +2743,10 @@ bool SavedBattleGame::eyesOnTarget(UnitFaction faction, BattleUnit* unit)
   */
  bool SavedBattleGame::addFallingUnit(BattleUnit* unit)
  {
@@ -142298,7 +142380,7 @@ index 240b22a42..826c83a2e 100644
  	bool add = true;
  	for (auto* bu : _fallingUnits)
  	{
-@@ -3393,6 +3440,7 @@ const std::string& SavedBattleGame::getHiddenMovementBackground() const
+@@ -3393,6 +3441,7 @@ const std::string& SavedBattleGame::getHiddenMovementBackground() const
   */
  void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction)
  {
@@ -142306,7 +142388,7 @@ index 240b22a42..826c83a2e 100644
  	if (_side != FACTION_PLAYER) return;
  	_hitLog->appendToHitLog(type, faction);
  }
-@@ -3402,6 +3450,7 @@ void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction)
+@@ -3402,6 +3451,7 @@ void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction)
   */
  void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction, const std::string &text)
  {

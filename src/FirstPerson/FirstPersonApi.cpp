@@ -2817,6 +2817,40 @@ std::map<const BattleUnit*, int> struckFacings; // (see noteStruck; the game's t
 }
 
 /**
+ * Called by the game for a middle click on the map (BattlescapeState::mapClick): an action aimed from first person waiting on
+ * the map keeps its aim (see FirstPersonMode::mapAimKeepsMiddle).
+ * @param state The battlescape screen.
+ * @return True if the click is to call nothing off.
+ */
+bool mapAimKeepsMiddle(BattlescapeState *state)
+{
+	return FirstPersonMode::mapAimKeepsMiddle(state);
+}
+
+/**
+ * Called by the game after a blast (ExplosionBState) and as a turn begins (SavedBattleGame::prepareNewTurn, the fire spread):
+ * setting "Gore", the body of a dead unit lying on a burning tile is charred, as one the fire killed (a player, GitHub issue
+ * #322: "Fire doesn't char corpses. My guess is effect was assigned to unit, not corpse object?"; the charring was given only
+ * where the fire took a unit's health to nothing, see noteHealthDamage). One out cold isn't: the fire hurts it, and if it kills
+ * it, chars it then.
+ * @param save The battle.
+ */
+void charBodiesInFire(SavedBattleGame *save)
+{
+	if (!save || !save->getMod()->getFirstPerson().isEnabled()) return;
+	for (int index = 0; index < save->getMapSizeXYZ(); ++index)
+	{
+		Tile *tile = save->getTile(index);
+		if (tile->getFire() <= 0) continue;
+		for (const BattleItem *item : *tile->getInventory())
+		{
+			const BattleUnit *body = item->getUnit();
+			if (body && body->getStatus() == STATUS_DEAD && item->getRules()->getBattleType() == BT_CORPSE) markCharred(save, body);
+		}
+	}
+}
+
+/**
  * Called by the game as a unit is struck (BattleUnit::damage, before the hit counts): the way one still well faces (not down,
  * nor over its threshold), noted for the 3D view's body going down. The view keeps the way a unit faced when it last drew it
  * well; but after a slow frame the game catches up several steps between two of its frames, and a unit could turn, shoot and

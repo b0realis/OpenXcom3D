@@ -561,6 +561,12 @@ void noteHealthDamage(SavedBattleGame *save, const BattleUnit *unit, int health,
 /// Called by the game as a unit is struck (BattleUnit::damage, before the hit counts): the way one still well faces, for the 3D
 /// view's body going down (see takeStruckFacing).
 void noteStruck(const BattleUnit *unit);
+/// Called by the game after a blast and as a turn begins (the fire spread): setting "Gore", the bodies lying in fire are charred
+/// (see charBodiesInFire in FirstPersonApi.cpp).
+void charBodiesInFire(SavedBattleGame *save);
+/// Called by the game for a middle click on the map: true while an action aimed from first person waits on the map (a
+/// missile's waypoints, psi out of sight), whose aim the click would call off (see FirstPersonMode::mapAimKeepsMiddle).
+bool mapAimKeepsMiddle(BattlescapeState *state);
 /// The 3D view: the way a unit faced when last struck well, since the view last drew it (see noteStruck); false if not struck
 /// since. Taken: forgotten once asked. `forgetAll` (a battle begun): every one forgotten, and false.
 bool takeStruckFacing(const BattleUnit *unit, int &facing, bool forgetAll = false);
@@ -729,6 +735,8 @@ inline float overKillShare(float armorShare) { return armorShare; }
 inline bool solidGroundBelow(const Mod *, const Tile *) { return false; }
 inline void noteHealthDamage(SavedBattleGame *, const BattleUnit *, int, const RuleDamageType *, bool) { }
 inline void noteStruck(const BattleUnit *) { }
+inline void charBodiesInFire(SavedBattleGame *) { }
+inline bool mapAimKeepsMiddle(BattlescapeState *) { return false; }
 inline bool takeStruckFacing(const BattleUnit *, int &, bool = false) { return false; }
 inline void bleed(SavedBattleGame *, BattleUnit *, bool) { }
 inline void bleedHit(SavedBattleGame *, BattleUnit *, int, const Position &) { }
