@@ -291,6 +291,10 @@ struct CommandFeed
 	double frameMs = 1000.0 / 60; // (a frame's time, smoothed: how quick a step can play on the map, see feedStepPhaseMs)
 	int mouseX = -1, mouseY = -1;
 	Maximised maximised = MAX_NONE;
+	// The game's launch button (a guided missile's, shown once its waypoints are set) where the game placed it; in the
+	// feed at the drone's picture's top right (see placeLaunchButton).
+	bool launchKnown = false;
+	int launchX = 0, launchY = 0;
 	// The minimap: the tactical map in its window (made again only for another window).
 	std::unique_ptr<FirstPersonMapState> minimap;
 	// The feed's own screen in the palette, when the game's is in full colour (see blitFeed).
@@ -805,6 +809,12 @@ void FirstPersonMode::leaveFeed()
 	_state->_map->setVisible(!isActive());
 	_state->_warning->setX(feed.warningX);
 	_state->_warning->setY(isActive() && !_classicHud ? warningY() : _warningY);
+	if (feed.launchKnown)
+	{
+		_state->_btnLaunch->setX(feed.launchX); // (back where the game placed it, see placeLaunchButton)
+		_state->_btnLaunch->setY(feed.launchY);
+		feed.launchKnown = false;
+	}
 	_crosshair->setX(canvasWidth() / 2 - CrosshairSize / 2);
 	_crosshair->setY(canvasHeight() / 2 - CrosshairSize / 2);
 	feed.minimap.reset();
@@ -1002,7 +1012,7 @@ void FirstPersonMode::placeHudPanel()
 	{
 		for (Surface *surface : _state->_surfaces)
 		{
-			if (surface == _state->_map || surface == _state->_warning || feedEdgeSurface(surface) || _ownSurfaces.count(surface)) continue;
+			if (surface == _state->_map || surface == _state->_warning || surface == _state->_btnLaunch || feedEdgeSurface(surface) || _ownSurfaces.count(surface)) continue;
 			feed.hudPlaces.push_back({ surface, { surface->getX(), surface->getY() } });
 		}
 	}
@@ -1055,6 +1065,7 @@ void FirstPersonMode::placeFeedScreen()
 	const SDL_Rect &picture = feed.dronePictureNow();
 	const bool panelUp = feed.hudShown > 0.0;
 	hideGamePanel(!panelUp);
+	placeLaunchButton();
 	if (panelUp)
 	{
 		placeHudPanel();
@@ -1308,8 +1319,31 @@ void FirstPersonMode::feedInventoryMouse(Action *action, int x, int y)
  */
 bool FirstPersonMode::feedDrawsGameSurface(const Surface *surface) const
 {
-	// (HUD: the game's panel and its buttons too, in the drone's window, see blitFeed)
-	return surface == _state->_warning || (_feed->hudShown > 0.0 && surface != _state->_map && !feedEdgeSurface(surface));
+	// (HUD: the game's panel and its buttons too, in the drone's window, see blitFeed; and its launch button whenever the
+	// game shows it, see placeLaunchButton)
+	return surface == _state->_warning || surface == _state->_btnLaunch || (_feed->hudShown > 0.0 && surface != _state->_map && !feedEdgeSurface(surface));
+}
+
+/**
+ * The game's launch button (it shows once a guided missile's waypoints are set; a click sends the missile, see
+ * BattlescapeState::btnLaunchClick) at the drone's picture's top right, left of its level buttons, as the game keeps it at
+ * the map's (GitHub issue #313, the owner: "you set checkpoints ... and you have also at the top right of the window -
+ * 'launch' button! Click and you are away"): the waypoints are the drone's, clicked on its picture as on the map.
+ */
+void FirstPersonMode::placeLaunchButton()
+{
+	CommandFeed &feed = *_feed;
+	Surface *button = _state->_btnLaunch;
+	if (!feed.launchKnown)
+	{
+		feed.launchX = button->getX();
+		feed.launchY = button->getY();
+		feed.launchKnown = true;
+	}
+	const SDL_Rect &picture = feed.dronePictureNow();
+	const int topRight = picture.x + picture.w - (FeedArrowInset + FeedLevelButton + 2) * feed.ui;
+	button->setX(topRight - (Options::baseXResolution - feed.launchX));
+	button->setY(picture.y + feed.launchY + FeedArrowInset * feed.ui);
 }
 
 /**
@@ -1811,6 +1845,18 @@ bool FirstPersonMode::handleFeedMouse(Action *action)
 	// (HUD: the game's panel in the drone's picture is the panel's, as on the isometric map)
 	const bool overIcons = feed.hudShown > 0.0 && _state->_icons
 		&& inside(makeRect(_state->_icons->getX(), _state->_icons->getY(), _state->_icons->getWidth(), _state->_icons->getHeight()), x, y);
+	// (the game's launch button over the drone's picture, see placeLaunchButton: its own click, the map told the mouse is
+	// over the game's panel so that the click places no waypoint under it)
+	Surface *launch = _state->_btnLaunch;
+	if (launch->getVisible() && !feed.pressedOnDrone && inside(makeRect(launch->getX(), launch->getY(), launch->getWidth(), launch->getHeight()), x, y))
+	{
+		if (!_state->_mouseOverIcons)
+		{
+			_state->_mouseOverIcons = true;
+			_state->_map->invalidate();
+		}
+		return false;
+	}
 	if (feed.pressedOnDrone)
 	{
 		// (the map's until the button comes up; let go off the drone's picture, not an order on a tile hidden there: the
@@ -2646,7 +2692,7 @@ void FirstPersonMode::hideGamePanel(bool hide)
 	}
 	for (Surface *surface : _state->_surfaces)
 	{
-		if (surface == _state->_map || surface == _state->_warning || feedEdgeSurface(surface) || _ownSurfaces.count(surface)) continue;
+		if (surface == _state->_map || surface == _state->_warning || surface == _state->_btnLaunch || feedEdgeSurface(surface) || _ownSurfaces.count(surface)) continue;
 		surface->setHidden(hide);
 	}
 	feed.panelHidden = hide;
