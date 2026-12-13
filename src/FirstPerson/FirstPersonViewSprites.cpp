@@ -3796,6 +3796,10 @@ void FirstPersonView::drawUnits()
 			_spriteBuffer->clear(); // (anything the drawer drew there while the body was made: its sprite, if drawn instead, starts clean)
 		}
 		if (smokeHidden || fading) body = nullptr; // (a silhouette, or one fading as it goes down: its picture)
+		// Near the classic angle the depth-tested picture moves along the line of sight to clear
+		// its floor. Use the same anchor for the voxel body, sprite and equipment overlay.
+		double standing[3] = { feet[0] + sightLift, feet[1] + sightLift,
+			_iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet) - feet[2]) * (1.0 - slantShare) };
 		if (body)
 		{
 			// The way it faces: the game turns a unit going down to face the screen first (its fall frames face it, see
@@ -3817,7 +3821,7 @@ void FirstPersonView::drawUnits()
 			const double flat = std::max(1.0, std::hypot(spriteEye[0] - feet[0], spriteEye[1] - feet[1]));
 			const bool level = !fallen && std::atan2((spriteEye[2] - chest[2]) * ZScale, flat) < VoxelSlantAbove * Pi / 180.0;
 			const int direction = fallen ? 3 : ((facing + viewRotation) % 8 + 8) % 8; // (viewRotation: 3 minus the direction to the camera)
-			double standing[3] = { feet[0], feet[1], _iso ? feet[2] : feet[2] + (standingHeight(feet) - feet[2]) * (1.0 - slantShare) }, bodyScale = unitScale; // (3DIso: on the art's floor, as its card)
+			double bodyScale = unitScale;
 			// A unit the game holds off the ground (its float height: its hit box starts there) whose body, by its
 			// drawings, reaches lower, is lifted until its lowest cube is at that height (a player, GitHub issue #211:
 			// XPiratez's Cacodemon "right against the floor when hitbox (and doom behavior) should indicate it hovering
@@ -3964,9 +3968,7 @@ void FirstPersonView::drawUnits()
 			step.sprite.sprite = keepComposedFrame(framesUsed);
 			step.sprite.anchorX = 32;
 			step.sprite.anchorY = unitSize == 1 ? 40 : 48; // the centre of the floor diamond; a big unit's, the corner its four tiles share
-			step.sprite.world[0] = feet[0] + sightLift;
-			step.sprite.world[1] = feet[1] + sightLift;
-			step.sprite.world[2] = _iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet) - feet[2]) * (1.0 - slantShare); // (3DIso turned: towards the 3D view's away from the map's slant)
+			std::copy(standing, standing + 3, step.sprite.world);
 			step.sprite.floorCut = _iso ? -1e9 : floorUnderside(feet); // (its art below its feet stays out of the room below)
 			step.sprite.ceilingCut = shownCeilingOver(feet, unit); // (and its top out of the room above, or off the roof; in 3DIso where the map hides it)
 			step.sprite.shade = shade;
