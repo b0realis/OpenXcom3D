@@ -506,6 +506,8 @@ public:
 	void cardAxes(const double world[3], double scale, double column[3], double row[3], double layBack = 0.0) const;
 	/// Setting "Realistic hitboxes": the height this view stands a unit on at a point (see standingHeight), if it has drawn the map.
 	bool standingHeightNow(const double world[3], double &height) const;
+	/// Lower bound for a grounded camera, measured above the floor rather than its vegetation.
+	double minimumEyeZ(double x, double y, int level) const;
 	/// Setting "Realistic hitboxes": where this view drew a unit's feet in its last frame (between the game's small steps as it
 	/// eases them, see drawUnits), if it drew it then.
 	bool drawnFeet(const BattleUnit *unit, double feet[3]) const;
@@ -596,13 +598,12 @@ public:
 		_isoMapSize[0] = mapWidth; _isoMapSize[1] = mapHeight; _isoZoomTotal = zoom;
 		_uiScale = std::max(1.0, getWidth() / (double)std::max(1, mapWidth));
 	}
-	/// 3DIso: the picture's own pixels (its rays) to a pixel of the map's canvas, each way: the zoom, and at the display's
-	/// resolution the card's "Render scale" (see FirstPersonViewGpuAccess::fillFrame's rayScale). The picture moves in
+	/// 3DIso: rays per pixel of the map's canvas, including zoom and the effective
+	/// GPU render scale (see FirstPersonViewGpuAccess::fillFrame). The picture moves in
 	/// whole ones of these, so its pixels stay as they are while it scrolls.
 	double isoRayGrid() const
 	{
-		const bool scaled = _gpuCastRays && (_isoExtras & IsoExtraDisplay);
-		return std::max(1e-6, _isoZoomTotal * (scaled ? renderScalePercent() / 100.0 : 1.0));
+		return std::max(1e-6, _isoZoomTotal * (_gpuCastRays ? renderScalePercent() / 100.0 : 1.0));
 	}
 	/// 3DIso: a view pixel's middle on the map's canvas (fractional), and back.
 	double isoMapX(double viewX) const { return isoMapWidth() / 2.0 + _isoShift[0] + (viewX + 0.5 - getWidth() / 2.0) / _isoZoomTotal; }
@@ -1950,6 +1951,15 @@ private:
 	double spriteCardTilt(double elevation, double layBack, bool unit, double leanRoom = NoLeanLimit) const;
 	/// How far a unit's card may lean back before it reaches the terrain behind the unit, in radians (see spriteCardTilt).
 	double cardLeanRoom(const double world[3]) const;
+	// A visibility update can ask for the same sprite hundreds of times. Keep only
+	// geometry from this view's current terrain snapshot, never a visibility result.
+	struct LeanSample
+	{
+		double x, y, z, yaw, room;
+		int unitSize;
+	};
+	mutable std::array<LeanSample, 16> _leanSamples{};
+	mutable size_t _leanCount = 0;
 	/// Draws a sprite standing in the world, depth-tested (or see-through, laid over what's there):
 	/// all of it, or only the screen rows from bandTop up to bandBottom.
 	void drawSprite(const SpriteDraw &draw, int bandTop = 0, int bandBottom = 1 << 30);
@@ -1963,6 +1973,7 @@ private:
 	// Setting "Render scale" on Auto (see noteDrawTime): the step of RenderScaleSteps the card's rays are cast at now,
 	// the view's drawing time lately (ms, smoothed), and the frames to wait before the step may change, or go finer.
 	int _renderScaleStep = 0;
+	int _renderScaleSlow = 0; // consecutive frames over four budgets, capped at three
 	double _renderScaleTime = 0.0;
 	int _renderScaleWait = 90, _renderScaleHold = 0; // (the first frames on the card are slow ones: programs still being built)
 	// (3DIso: the time at the step before the last step coarser, to judge whether it paid; the coarsest step that does, and for
@@ -2124,7 +2135,7 @@ private:
 	/// The recorded steps over bands of rows taken from the shared counter (a job for runOnAllThreads).
 	void drawListBands();
 	/// The height something on the ground at a point stands at in the view: out of the floor slab.
-	double standingHeight(const double world[3]) const;
+	double standingHeight(const double world[3], bool unit = false) const;
 	/// How far a point is raised out of the solid voxels it's in, up to a number of voxels (0 if it's in the open).
 	int riseOutOfSolid(const double world[3], int maxRaise) const;
 	/// How steeply the ground in front of something lying at a point rises towards the camera, within its reach.
@@ -2562,7 +2573,8 @@ private:
 	/// Leaves a bullet hole or scorch mark.
 	void addDecal(const float pos[3], int size, int darkness);
 	/// Setting "Gore": a drop of a burst's blood met a wall, a floor or a ceiling there: it stains it (see drawDecals).
-	void addGore(const float pos[3], Uint8 color, float radius, int face = -1);
+	void addGore(const float pos[3], Uint8 color, float radius, int face = -1, bool unseen = false);
+	void unseenAftermath(const BattleUnit *unit, const Tile *tile, bool soft, bool lying);
 	/// The screen rectangle round a shade on the ground.
 	bool groundShadeBox(const double centre[3], double reach, double endX, double endY, int &left, int &top, int &right, int &bottom) const;
 	/// Draws the bullet holes, scorch marks and blackened ground.

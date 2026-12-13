@@ -169,6 +169,7 @@ void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 {
 	// Clear every piece of state that belongs to a battle.
 	_save = save;
+	_leanCount = 0;
 	for (auto &entry : _softSmoke) delete entry.second.colors;
 	_softSmoke.clear();
 	for (auto &entry : _stippleSmoke) delete entry.second.colors;

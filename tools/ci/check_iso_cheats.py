@@ -29,13 +29,16 @@ def method(filename, signature):
 program = r'''
 #include <algorithm>
 #include <climits>
+#include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <stdexcept>
 #include <iterator>
 using Uint8=uint8_t; using Uint32=uint32_t;
 struct SDL_Color { Uint8 r=0,g=0,b=0; };
-enum { FACTION_PLAYER, FACTION_HOSTILE, LL_UNITS };
+enum { FACTION_PLAYER, FACTION_HOSTILE, LL_UNITS, STATUS_STANDING };
+constexpr double EdgeMargin=5.0;
+Uint32 SDL_GetTicks(){return 10;}
 namespace Options { bool fpsDoomMode=false,fpsDoomIdkfa=false,fpsDoomIddqd=false,fpsDoomIdclip=false; }
 struct Position {
     int x=0,y=0,z=0;
@@ -56,6 +59,7 @@ struct BattleUnit {
     int faction=FACTION_PLAYER,tu=4,energy=5,health=40,morale=100,stun=0; bool out=false;
     Armor armor; Stats stats; Position pos{1,1,0};
     int getFaction()const{return faction;} bool isOut()const{return out;}
+    int getStatus()const{return STATUS_STANDING;}
     int getTimeUnits()const{return tu;} int getEnergy()const{return energy;}
     int getHealth()const{return health;} int getMorale()const{return morale;} int getStunlevel()const{return stun;}
     const Armor *getArmor()const{return &armor;} const Stats *getBaseStats()const{return &stats;}
@@ -102,12 +106,19 @@ struct FirstPersonMode {
     NumberText n[4]; Bar b[5]; Uint8 _statColors[9]={},_classicStatColors[9]={},_statBorders[5]={};
     NumberText *_numTimeUnits=&n[0],*_numEnergy=&n[1],*_numHealth=&n[2],*_numMorale=&n[3];
     Bar *_barTimeUnits=&b[0],*_barEnergy=&b[1],*_barHealth=&b[2],*_barMorale=&b[3],*_barMana=&b[4];
-    int refills=0,fuseSteps=0,_stepAllowedCache[4]={}; Position _trackedTile;
+    int refills=0,fuseSteps=0,_stepAllowedCache[8]={}; Position _trackedTile,_stepFrom,_tileMoveTarget;
+    bool _stepPending=false,_tileMove=false,_guidedStep=false,_guidedStepDoor=false;
+    int _guidedStepDirection[2]={}; Uint32 _guidedStepStart=0;
     bool isActive()const{return active;} bool iso3DOn()const{return iso;} bool canAct()const{return allowed;}
     static bool doomModeOn(); static bool invincible(BattlescapeState*,const BattleUnit*);
     static bool endlessAmmo(BattlescapeState*,const BattleUnit*);
     bool noclipRoom(const BattleUnit*,const Position&)const;
+    bool noclipOn(const BattleUnit*)const;
     bool noclipMove(BattleUnit*,const Position&,bool); static bool isoNoclipMove(BattlescapeState*,const Position&);
+    bool stepAllowed(BattleUnit *u,int x,int y){return noclipOn(u)&&noclipRoom(u,_trackedTile+Position(x,y,0));}
+    bool commitStep(BattleUnit *u,int x,int y){return noclipMove(u,_trackedTile+Position(x,y,0),true);}
+    bool stepThroughDiagonalGap(BattleUnit*,double,double,double,double,bool);
+    void approach(BattleUnit *unit,double newEyeX,double newEyeY,double wantedVelocityX,double wantedVelocityY);
     void captureStatColors(); void updateCheatStats(BattleUnit*,bool); void updateDoomCheats(BattleUnit*,Uint32);
     void applyDoomMode(BattleUnit *u){++refills;u->tu=u->stats.tu;u->energy=u->stats.stamina;}
     void updateDoomFuses(Uint32){++fuseSteps;}
@@ -121,12 +132,21 @@ program += method("FirstPersonModeShared.h", "inline Uint8 nearestColor(")
 program += method("FirstPersonModeHud.cpp", "static void setGodModeStatColors(")
 for filename, signatures in [
     ("FirstPersonMode.cpp", ["bool FirstPersonMode::doomModeOn()", "bool FirstPersonMode::invincible(",
-                             "bool FirstPersonMode::endlessAmmo(", "bool FirstPersonMode::noclipRoom("]),
-    ("FirstPersonModeMovement.cpp", ["bool FirstPersonMode::noclipMove(", "bool FirstPersonMode::isoNoclipMove("]),
+                             "bool FirstPersonMode::endlessAmmo(", "bool FirstPersonMode::noclipRoom(", "bool FirstPersonMode::noclipOn("]),
+    ("FirstPersonModeMovement.cpp", ["bool FirstPersonMode::noclipMove(", "bool FirstPersonMode::isoNoclipMove(",
+                                     "bool FirstPersonMode::stepThroughDiagonalGap("]),
     ("FirstPersonModeHud.cpp", ["void FirstPersonMode::updateCheatStats(", "void FirstPersonMode::updateDoomCheats("]),
 ]:
     for signature in signatures:
         program += method(filename, signature)
+
+# Include the call site in updateMovement. The old guard skipped the gap entirely under IDCLIP.
+program += """
+void FirstPersonMode::approach(BattleUnit *unit,double newEyeX,double newEyeY,double wantedVelocityX,double wantedVelocityY){
+    const bool driving=true,canMove=true;
+"""
+program += method("FirstPersonModeMovement.cpp", "if (!_stepPending && driving && canMove && canAct()")
+program += "}\n"
 
 program += r'''
 void require(bool ok,const char *message){if(!ok)throw std::runtime_error(message);}
@@ -218,6 +238,25 @@ int main(){try{
     Options::fpsDoomIdclip=true;mode.iso=false;require(!mode.isoNoclipMove(&state,{5,5,0}),"Plain map intercepted noclip");
     require(!mode.isoNoclipMove(nullptr,{0,0,0}),"Missing state intercepted movement");
     std::cout<<"ISO_NOCLIP_OK: solid terrain, floors, occupancy, map bounds, 2x2 units, targeting, busy battle, normal-map fallback\n";
+
+    // #338. The camera reaches the two margins, never the corner. Only the diagonal is vacant.
+    for(bool tiles:{false,true})for(int dx:{-1,1})for(int dy:{-1,1}){
+        Save field; FirstPersonMode fps; BattleUnit walker,eastWest,northSouth,blocker;
+        fps.active=true;fps._save=&field;fps._tileMove=tiles;
+        const Position start(3,3,0),goal(3+dx,3+dy,0);
+        walker.pos=fps._trackedTile=start;walker.setTile(nullptr,&field);
+        fps._tileMoveTarget=fps._stepFrom=goal; // stale start of the preceding step
+        auto push=[&](){fps.approach(&walker,56+3*dx,56+3*dy,dx,dy);};
+        push();require(!fps._guidedStep&&walker.pos==start,"IDCLIP forced a guided step on open terrain");
+        field.getTile({3+dx,3,0})->unit=&eastWest;
+        field.getTile({3,3+dy,0})->unit=&northSouth;
+        field.getTile(goal)->unit=&blocker;
+        push();require(!fps._guidedStep&&walker.pos==start,"IDCLIP crossed into an occupied diagonal");
+        field.getTile(goal)->unit=nullptr;
+        push();require(fps._guidedStep&&walker.pos==goal&&fps._trackedTile==goal&&fps._stepFrom==start,"IDCLIP missed a legal diagonal gap");
+        require(field.getTile({3+dx,3,0})->unit==&eastWest&&field.getTile({3,3+dy,0})->unit==&northSouth,"Side units displaced");
+    }
+    std::cout<<"FPS_NOCLIP_GAP_OK: all four diagonals, free and tile moves, open ground and blocked destinations\n";
 }catch(const std::exception &e){std::cerr<<"ISO_CHEATS_FAILED: "<<e.what()<<"\n";return 1;}return 0;}
 '''
 with tempfile.TemporaryDirectory(prefix="ox3d-iso-cheats-") as temp:

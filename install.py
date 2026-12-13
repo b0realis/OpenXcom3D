@@ -72,6 +72,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 # ---- What is installed, and what it is built from ----
@@ -116,7 +117,7 @@ LOCAL_BIN = Path.home() / ".local" / "bin"   # (the specification's place for a 
 GAME_HOME = DATA_HOME / "openxcom3d"           # the game, by default, and its profile (saves, mods, links to the games)
 MARKER = ".openxcom3d-installed"               # in an install folder: what install.py put there (see uninstall)
 # What an install folder holds of the game (replaced by an install, removed by --uninstall); the profile is elsewhere.
-GAME_PARTS = ["bin", "lib", "data", "defaults", "source", "play.sh", "install.py", "README.md", "OpenXcom3D_manual.md", "openxcom3d.png", MARKER]
+GAME_PARTS = ["bin", "lib", "data", "defaults", "source", "play.sh", "play-deck.sh", "install.py", "README.md", "OpenXcom3D_manual.md", "openxcom3d.png", MARKER]
 PORTABLE_HOME = Path.home() / "Games" / "OpenXcom3D"  # a portable install's folder, by default (everything in it)
 
 # ---- What building from source needs ----
@@ -161,6 +162,18 @@ options:
   battlescapeScale: 4
   geoscapeScale: 4
   FPS: 60
+"""
+
+# A separate shortcut keeps Steam Input bindings and launch options easy to find.
+# The common launcher handles data discovery, installed profiles and the AppImage.
+DECK_SH = r"""#!/bin/sh
+HERE="$(cd "$(dirname "$0")" && pwd)" || exit 1
+case ${1-} in
+    --desktop) exec python3 -I "$HERE/install.py" --deck-shortcut ;;
+    --handheld|--1080p|--steam-deck) ;;
+    *) set -- --steam-deck "$@" ;;
+esac
+exec "$HERE/play.sh" "$@"
 """
 
 # The starter script: runs the game with this installation's data and profile, after saying
@@ -325,6 +338,59 @@ and start OpenXcom3D again."
 	exit 1
 fi
 
+# The Deck shares saves, game data and mods. Seed its own settings before
+# touching even the new-profile defaults in the regular options file.
+deck=""
+case ${1-} in
+	--steam-deck|--handheld|--1080p) deck=$1; shift ;;
+esac
+if [ -n "$deck" ]; then
+	# Only consider the current primary output, never the combined desktop
+	# width or modes a monitor merely advertises. Game Mode may expose just
+	# one virtual screen. The explicit switches also work without xrandr.
+	if [ "$deck" = --steam-deck ]; then
+		deck=$(LC_ALL=C xrandr --current 2>/dev/null | awk '
+			$2 == "connected" {
+				geometry = ($3 == "primary" ? $4 : $3)
+				if (geometry !~ /^[0-9]+x[0-9]+[+-]/) next
+				if (!active || $3 == "primary") active = geometry
+			}
+			END {
+				split(active, size, /[x+-]/)
+				print (size[1]+0 >= 1920 && size[2]+0 >= 1080 ? "--1080p" : "--handheld")
+			}')
+	fi
+	if [ "$deck" = --1080p ]; then
+		width=1920; height=1080; ui=3  # 640x360 at 3x
+	else
+		width=1280; height=800; ui=4   # 640x400 at 2x
+	fi
+	original="$CONFIG/options.cfg"
+	CONFIG="$CONFIG/steamdeck"
+	if ! (umask 077 && mkdir -p "$CONFIG"); then
+		tell "Cannot create the Steam Deck settings folder $CONFIG"
+		exit 1
+	fi
+	if [ ! -f "$CONFIG/options.cfg" ]; then
+		cp "$original" "$CONFIG/options.cfg" || exit 1
+		# First launch only. The game saves these with the Deck profile so the
+		# player can change the quality, camera or controls in Options afterwards.
+		set -- -FPS 60 -fullscreen true -borderless false -allowResize false \
+			-keepAspectRatio true -nonSquarePixelRatio false -useOpenGL true \
+			-useOpenGLShader Shaders/Raw.OpenGL.shader -useOpenGLSmoothing false \
+			-useScaleFilter false -useHQXFilter false -useXBRZFilter false -vSyncForOpenGL false \
+			-fpsRenderer 1 -fpsViewResolution 3 -fpsIsoResolution 2 -fpsIso true -fpsIsoArt 0 \
+			-fpsIsoEffects true -fpsTrueColor true -fpsPixelSize 1 -fpsRenderScale 50 \
+			-fpsSupersampling 0 -fpsSurfaceRelief 0 -fpsMapCamera 0 -fpsVoxelUnits false \
+			-fpsSpriteUpscale 0 -fpsShadows false -fpsSoftShadows false -fpsAllLightShadows false \
+			-fpsAmbientOcclusion false -fpsReflections false -fpsColoredLights false \
+			-fpsLightShafts false -fpsIsoWeather false -fpsDownedIcons 1 -fpsParticles 1 \
+			-fpsController true "$@"
+	fi
+	echo "OpenXcom3D Steam Deck ${width}x${height} ($CONFIG)"
+	set -- -displayWidth "$width" -displayHeight "$height" -battlescapeScale "$ui" -geoscapeScale "$ui" "$@"
+fi
+
 # A profile the game hasn't written yet (only the starting options): switch on the game that's
 # there (UFO if both), and play fullscreen on the Steam Deck.
 if [ "$(wc -l < "$CONFIG/options.cfg")" -lt 25 ]; then
@@ -357,6 +423,9 @@ while [ "$count" -gt 0 ]; do
 	fi
 	case $arg in
 		-cont|-continue|--cont|--continue|--) set -- "$@" "$arg" ;;
+		-cfg|-config|--cfg|--config)
+			if [ -n "$deck" ]; then tell "Use play.sh for a custom configuration folder."; exit 1; fi
+			set -- "$@" "$arg"; value=1 ;;
 		-?*) set -- "$@" "$arg"; value=1 ;;
 		[A-Za-z_]*=*)
 			case ${arg%%=*} in
@@ -388,6 +457,41 @@ Categories=Game;StrategyGame;
 
 
 # ---- Small helpers ----
+
+def deck_shortcut():
+    """Create or refresh this release's shortcut without running an install or changing Steam."""
+    play = HERE / "play-deck.sh"
+    if not play.is_file() or not os.access(play, os.X_OK):
+        fail("run this from an unpacked Linux release with an executable play-deck.sh")
+    location = ""
+    if shutil.which("xdg-user-dir"):
+        location = subprocess.run(["xdg-user-dir", "DESKTOP"], stdout=subprocess.PIPE,
+                                  universal_newlines=True).stdout.rstrip("\n")
+    desktop = Path(location) if location.startswith("/") else Path.home() / "Desktop"
+    if desktop == Path.home() or not desktop.is_dir():
+        fail("no desktop folder found")
+    entry = desktop / "openxcom3d-deck.desktop"
+    marker = "X-OpenXcom3D-Deck=true"
+    if entry.is_symlink() or (entry.exists() and marker not in entry.read_text().splitlines()):
+        fail("keeping the existing shortcut at %s" % entry)
+    if any(c in str(HERE) for c in "\r\n\t"):
+        fail("choose a game folder without line breaks or tabs")
+    # Exec has two escaping layers. Quote one executable, with no shell.
+    command = re.sub(r'(["$\\`])', r'\\\1', str(play)).replace("%", "%%")
+    command = command.replace("\\", "\\\\")
+    folder = str(HERE).replace("\\", "\\\\")
+    icon = HERE / "openxcom3d.png"
+    image = folder + "/openxcom3d.png" if icon.is_file() else folder + "/data/common/openxcom.png"
+    with tempfile.TemporaryDirectory(dir=desktop, prefix=".openxcom3d-") as staging:
+        temp = Path(staging) / entry.name
+        temp.write_text('[Desktop Entry]\nType=Application\nName=OpenXcom3D (Steam Deck)\n'
+                        'Comment=Play with the Steam Deck performance profile\n'
+                        'Exec="%s"\nPath=%s\nIcon=%s\nTerminal=false\nCategories=Game;StrategyGame;\n%s\n'
+                        % (command, folder, image, marker), encoding="utf-8")
+        temp.chmod(0o755)
+        temp.replace(entry)
+    say("Created %s" % entry)
+
 
 def say(text=""):
     """Prints a line at once (so it shows up between the output of long commands)."""
@@ -747,6 +851,9 @@ def install(target, binary_dir, data_dir, mod_dir, ufo, tftd, desktop, portable=
         say("  an older install's profile in %s: copied over on the first start" % older)
     play.write_text(starter)
     os.chmod(play, 0o755)
+    deck = target / "play-deck.sh"
+    deck.write_text(DECK_SH)
+    deck.chmod(0o755)
     for doc in ["README.md", "OpenXcom3D_manual.md", "install.py"]:
         if (HERE / doc).is_file() and (HERE / doc).resolve() != (target / doc).resolve():
             shutil.copy2(HERE / doc, target / doc)
@@ -874,6 +981,7 @@ def main():
     parser.add_argument("--repo", default=BASE_REPO, help="OXCE repository to clone (default %(default)s)")
     parser.add_argument("--jobs", type=int, default=default_jobs(), help="parallel build jobs (default %(default)s: one per processor and per GB of free memory, at most 8)")
     parser.add_argument("--desktop", action="store_true", help="also add a menu entry")
+    parser.add_argument("--deck-shortcut", action="store_true", help="only create the Steam Deck desktop shortcut for this folder")
     parser.add_argument("--portable", action="store_true", help="everything in the install folder (default ~/Games/OpenXcom3D): the game, its profile (options, saves, mods, log) and the source build; nothing in the XDG places, no launcher")
     parser.add_argument("--check", action="store_true", help="only check the build tools and libraries (and what the prebuilt game needs)")
     parser.add_argument("--uninstall", action="store_true", help="remove the game, its launcher, menu entry and cache (keeps the options, saves and logs)")
@@ -881,6 +989,9 @@ def main():
     parser.add_argument("--yes", action="store_true", help="don't ask, use the defaults and what was given")
     args = parser.parse_args()
 
+    if args.deck_shortcut:
+        deck_shortcut()
+        return
     say("OpenXcom3D %s installer" % VERSION)
     say("  base: %s, branch %s, commit %s (%s)" % (BASE_REPO, BASE_BRANCH, BASE_COMMIT, BASE_VERSION))
     if not sys.platform.startswith("linux"):

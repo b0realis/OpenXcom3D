@@ -519,7 +519,7 @@ en-US:
   STR_FPS_OBLITERATION_ON: "On"
   STR_FPS_OBLITERATION_OVERRIDE: "Override"
   STR_FPS_OBLITERATION_GORE: "Gore"
-  STR_FPS_OBLITERATION_GORE_DESC: "Blood stains what it lands on for the whole battle; a kill far past a unit's health sprays its blood, and fire leaves a charred body."
+  STR_FPS_OBLITERATION_GORE_DESC: "Blood stains surfaces. Hits for 70+ health damage and severe kills cause a spray. Fire leaves charred bodies."
   STR_FPS_OBLITERATION_LENS: "Blood on the lens"
   STR_FPS_OBLITERATION_LENS_DESC: "A body bursting within three tiles before you spatters the 3D view with its blood, which runs down and fades in about two seconds."
   STR_FPS_BLOOD_TRAILS: "Blood trails"

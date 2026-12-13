@@ -1076,7 +1076,7 @@ index 000000000..85c5a38cb
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..2a37e1a10
+index 000000000..9f12d2336
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
 @@ -0,0 +1,913 @@
@@ -1601,7 +1601,7 @@ index 000000000..2a37e1a10
 +  STR_FPS_OBLITERATION_ON: "On"
 +  STR_FPS_OBLITERATION_OVERRIDE: "Override"
 +  STR_FPS_OBLITERATION_GORE: "Gore"
-+  STR_FPS_OBLITERATION_GORE_DESC: "Blood stains what it lands on for the whole battle; a kill far past a unit's health sprays its blood, and fire leaves a charred body."
++  STR_FPS_OBLITERATION_GORE_DESC: "Blood stains surfaces. Hits for 70+ health damage and severe kills cause a spray. Fire leaves charred bodies."
 +  STR_FPS_OBLITERATION_LENS: "Blood on the lens"
 +  STR_FPS_OBLITERATION_LENS_DESC: "A body bursting within three tiles before you spatters the 3D view with its blood, which runs down and fades in about two seconds."
 +  STR_FPS_BLOOD_TRAILS: "Blood trails"
@@ -1995,10 +1995,10 @@ index 000000000..2a37e1a10
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..d5db5fb72
+index 000000000..d26f19807
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,896 @@
+@@ -0,0 +1,898 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2476,7 +2476,9 @@ index 000000000..d5db5fb72
 +    # it bled the game's red). A mod that carries these armours bleeds the same, unless it names its own; and its own units
 +    # of these races, in armour of their own, bleed so too (their races named; GitHub issue #300: Final Mod Pack's Mutons bled the
 +    # purple of their armour on the corpse). Not the races the 3D view finds from their corpses (Sectoids, Floaters,
-+    # Snakemen, Chryssalids, Reapers: a mod's own corpse picture tells), nor STR_CIVILIAN and STR_ZOMBIE (both games').
++    # Snakemen, Chryssalids, Reapers: a mod's own corpse picture tells), nor STR_CIVILIAN.
++    # Cosmetic only. Named armour rules still take precedence over this race fallback.
++    - { names: [STR_ZOMBIE], blood: { color: [104, 188, 64], bleeds: true } }
 +    - { names: [STR_CHASER_STANDARD_ARMOR], blood: { color: [200, 128, 48] } }
 +    - { names: [REAPER_ARMOR, STR_REAPER_ARMOR, SECTOPOD_ARMOR], blood: { bleeds: true } }
 +    - { names: [ETHEREAL_ARMOR0, ETHEREAL_ARMOR1, ETHEREAL_ARMOR2, STR_ETHEREAL], blood: { color: [236, 234, 222] } }
@@ -21771,7 +21773,7 @@ index 2d58c0316..0a950f38e 100644
  	{
  		sprite->blitNShade(_dest, x, y, 16);
 diff --git a/src/Battlescape/Map.cpp b/src/Battlescape/Map.cpp
-index 3665cd199..b10914571 100644
+index 3665cd199..220d2595e 100644
 --- a/src/Battlescape/Map.cpp
 +++ b/src/Battlescape/Map.cpp
 @@ -17,6 +17,7 @@
@@ -22346,7 +22348,7 @@ index 3665cd199..b10914571 100644
  						if (tmpSurface)
  						{
  							if (tile->isBackTileObject(O_OBJECT))
-@@ -1028,7 +1321,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1028,54 +1321,90 @@ void Map::drawTerrain(Surface *surface)
  							}
  						}
  						// draw an item on top of the floor (if any)
@@ -22355,9 +22357,13 @@ index 3665cd199..b10914571 100644
 +						BattleItem* item = FirstPerson::quickFallOn(_save, tile) || _maskPass == 2 || (_maskPass == 3 && _overlayNoItems) ? nullptr : tile->getTopItem(); // (OpenXcom3D: and none in the mask without items)
  						if (item)
  						{
++							// The body and its indicator share the same transient offset in
++							// classic art and the original-angle 3DIso overlay (#336).
++							const int floorY = screenPosition.y + tile->getTerrainLevel() - (int)FirstPerson::bodyDropLift(_save, item);
  							itemSprite.draw(item,
-@@ -1036,46 +1330,79 @@ void Map::drawTerrain(Surface *surface)
- 								screenPosition.y + tile->getTerrainLevel(),
+ 								screenPosition.x,
+-								screenPosition.y + tile->getTerrainLevel(),
++								floorY,
  								tileShade
  							);
 -							if (_anyIndicator)
@@ -22370,7 +22376,6 @@ index 3665cd199..b10914571 100644
 +								if (!mark && body->getFatalWounds() > 0) mark = _woundIndicator;
 +								if (!mark && body->hasNegativeHealthRegen()) mark = _shockIndicator;
 +								if (!mark) mark = _stunIndicator;
-+								const int floorY = screenPosition.y + tile->getTerrainLevel();
 +								if (!modernIcons && mark)
 +									mark->blitNShade(surface, screenPosition.x, floorY, tileShade);
 +								else if (customIcons && Options::fpsDownedIcons > 0 && (Options::fpsDownedIcons == 2 ||
@@ -22468,7 +22473,7 @@ index 3665cd199..b10914571 100644
  					{
  						tmpSurface = nullptr;
  						BattleItem* item = _projectile->getItem();
-@@ -1122,52 +1449,20 @@ void Map::drawTerrain(Surface *surface)
+@@ -1122,52 +1451,20 @@ void Map::drawTerrain(Surface *surface)
  							// draw bullet on the correct tile
  							if (itX >= bulletLowX && itX <= bulletHighX && itY >= bulletLowY && itY <= bulletHighY)
  							{
@@ -22532,7 +22537,7 @@ index 3665cd199..b10914571 100644
  
  					//draw particle clouds
  					int pixelMaskArray[] = { 0, 2, 1, 3 };
-@@ -1177,6 +1472,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1177,6 +1474,7 @@ void Map::drawTerrain(Surface *surface)
  					const Uint8* const transparetPtr = _transparencies->data();
  
  					//draw particle clouds behind solder
@@ -22540,7 +22545,7 @@ index 3665cd199..b10914571 100644
  					for (const Particle& p : getVaporParticle(tile, 0))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1198,6 +1494,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1198,6 +1496,7 @@ void Map::drawTerrain(Surface *surface)
  						);
  					}
  
@@ -22548,7 +22553,7 @@ index 3665cd199..b10914571 100644
  					unit = tile->getUnit();
  					// Draw soldier from this tile, below or above
  					drawUnit(unitSprite, tile, tile, screenPosition, topLayer, isUnitMovingNearby ? movingUnit : nullptr);
-@@ -1221,7 +1518,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1221,7 +1520,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw smoke/fire
@@ -22557,7 +22562,7 @@ index 3665cd199..b10914571 100644
  					{
  						frameNumber = 0;
  						int shade = 0;
-@@ -1263,6 +1560,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1263,6 +1562,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					//draw particle clouds on front of solder
@@ -22565,7 +22570,7 @@ index 3665cd199..b10914571 100644
  					for (const Particle& p : getVaporParticle(tile, topLayer ? 3 : 1))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1285,7 +1583,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1285,7 +1585,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw Path Preview
@@ -22574,7 +22579,7 @@ index 3665cd199..b10914571 100644
  					{
  						if (itZ > 0 && tile->hasNoFloor(_save))
  						{
-@@ -1302,9 +1600,10 @@ void Map::drawTerrain(Surface *surface)
+@@ -1302,9 +1602,10 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -22586,7 +22591,7 @@ index 3665cd199..b10914571 100644
  						if (tmpSurface)
  						{
  							if (!tile->isBackTileObject(O_OBJECT))
-@@ -1317,6 +1616,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1317,6 +1618,7 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  					// Draw cursor front
@@ -22594,7 +22599,7 @@ index 3665cd199..b10914571 100644
  					if (_cursorType != CT_NONE && _selectorX > itX - _cursorSize && _selectorY > itY - _cursorSize && _selectorX < itX+1 && _selectorY < itY+1 && !_save->getBattleState()->getMouseOverIcons())
  					{
  						if (_camera->getViewLevel() == itZ)
-@@ -1336,7 +1636,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1336,7 +1638,7 @@ void Map::drawTerrain(Surface *surface)
  									frameNumber = 6; // red static crosshairs
  							}
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -22603,7 +22608,7 @@ index 3665cd199..b10914571 100644
  
  							// UFO extender accuracy: display adjusted accuracy value on crosshair in real-time.
  							if (_cursorType >= CT_AIM && _showInfoOnCursor && (_cursorType != CT_THROW || !Options::oxceDisableInfoOnThrowCursor))
-@@ -1535,7 +1835,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1535,7 +1837,7 @@ void Map::drawTerrain(Surface *surface)
  						{
  							frameNumber = 5; // blue box
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -22612,7 +22617,7 @@ index 3665cd199..b10914571 100644
  						}
  						if (!_isAltPressed && _cursorType > CT_AIM && _camera->getViewLevel() == itZ)
  						{
-@@ -1558,7 +1858,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1558,7 +1860,7 @@ void Map::drawTerrain(Surface *surface)
  							{
  								int frame[6] = { 0, 0, 0, 11, 13, 15 };
  								tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frame[_cursorType] + (_animFrame / 4) % 2);
@@ -22621,7 +22626,7 @@ index 3665cd199..b10914571 100644
  							}
  						}
  					}
-@@ -1570,7 +1870,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1570,7 +1872,7 @@ void Map::drawTerrain(Surface *surface)
  
  					for (const auto& waypoint : _waypoints)
  					{
@@ -22630,7 +22635,7 @@ index 3665cd199..b10914571 100644
  						{
  							if (waypXOff == 2 && waypYOff == 2)
  							{
-@@ -1598,7 +1898,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1598,7 +1900,8 @@ void Map::drawTerrain(Surface *surface)
  			}
  		}
  	}
@@ -22640,7 +22645,7 @@ index 3665cd199..b10914571 100644
  	{
  		if (_numWaypid)
  		{
-@@ -1695,10 +1996,10 @@ void Map::drawTerrain(Surface *surface)
+@@ -1695,10 +1998,10 @@ void Map::drawTerrain(Surface *surface)
  	}
  
  	auto* selectedUnit = _save->getSelectedUnit();
@@ -22652,7 +22657,7 @@ index 3665cd199..b10914571 100644
  		Position offset = calculateWalkingOffset(selectedUnit).ScreenOffset;
  		if (selectedUnit->isBigUnit())
  		{
-@@ -1709,9 +2010,15 @@ void Map::drawTerrain(Surface *surface)
+@@ -1709,9 +2012,15 @@ void Map::drawTerrain(Surface *surface)
  		{
  			offset.y -= 2;
  		}
@@ -22670,7 +22675,7 @@ index 3665cd199..b10914571 100644
  		}
  	}
  
-@@ -1807,7 +2114,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1807,7 +2116,7 @@ void Map::drawTerrain(Surface *surface)
  			}
  			_flashScreen = false;
  		}
@@ -22679,7 +22684,7 @@ index 3665cd199..b10914571 100644
  		{
  			for (const auto* explosion : _explosions)
  			{
-@@ -1834,6 +2141,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1834,6 +2143,8 @@ void Map::drawTerrain(Surface *surface)
  		}
  	}
  
@@ -22688,7 +22693,7 @@ index 3665cd199..b10914571 100644
  	surface->unlock();
  }
  
-@@ -2022,6 +2331,7 @@ void Map::mouseOver(Action *action, State *state)
+@@ -2022,6 +2333,7 @@ void Map::mouseOver(Action *action, State *state)
  void Map::setSelectorPosition(int mx, int my)
  {
  	int oldX = _selectorX, oldY = _selectorY;
@@ -22696,7 +22701,7 @@ index 3665cd199..b10914571 100644
  
  	_camera->convertScreenToMap(mx, my + _spriteHeight/4, &_selectorX, &_selectorY);
  
-@@ -2330,12 +2640,88 @@ CursorType Map::getCursorType() const
+@@ -2330,12 +2642,88 @@ CursorType Map::getCursorType() const
  void Map::setProjectile(Projectile *projectile)
  {
  	_projectile = projectile;
@@ -22785,7 +22790,7 @@ index 3665cd199..b10914571 100644
  /**
   * Gets the current projectile sprite on the map.
   * @return Projectile or 0 if there is no projectile sprite on the map.
-@@ -2432,7 +2818,7 @@ void Map::scrollKey()
+@@ -2432,7 +2820,7 @@ void Map::scrollKey()
   */
  void Map::fadeShade()
  {
@@ -22794,7 +22799,7 @@ index 3665cd199..b10914571 100644
  	if ((_nightVisionOn && !hold) || (!_nightVisionOn && hold))
  	{
  		_nvColor = Options::oxceNightVisionColor;
-@@ -2463,6 +2849,19 @@ void Map::fadeShade()
+@@ -2463,6 +2851,19 @@ void Map::fadeShade()
  	}
  }
  
@@ -22814,7 +22819,7 @@ index 3665cd199..b10914571 100644
  /**
   * Gets a list of waypoints on the map.
   * @return A list of waypoints.
-@@ -2555,6 +2954,10 @@ int Map::getIconWidth() const
+@@ -2555,6 +2956,10 @@ int Map::getIconWidth() const
   */
  int Map::getSoundAngle(const Position& pos) const
  {
@@ -22825,7 +22830,7 @@ index 3665cd199..b10914571 100644
  	int midPoint = getWidth() / 2;
  	Position relativePosition;
  
-@@ -2599,6 +3002,18 @@ bool Map::getBlastFlash() const
+@@ -2599,6 +3004,18 @@ bool Map::getBlastFlash() const
  	return _flashScreen;
  }
  
@@ -23515,7 +23520,7 @@ index a263ca287..6a06e0148 100644
  	void skipTrajectory();
  	/// Gets the Position of origin for the projectile.
 diff --git a/src/Battlescape/ProjectileFlyBState.cpp b/src/Battlescape/ProjectileFlyBState.cpp
-index 529b7f282..39c410660 100644
+index 529b7f282..288f10ff9 100644
 --- a/src/Battlescape/ProjectileFlyBState.cpp
 +++ b/src/Battlescape/ProjectileFlyBState.cpp
 @@ -18,6 +18,7 @@
@@ -23693,7 +23698,7 @@ index 529b7f282..39c410660 100644
  
  	BattleActionAttack attack = BattleActionAttack::GetAferShoot(_action, _ammo);
  	if (_action.type == BA_THROW)
-@@ -588,9 +676,695 @@ bool ProjectileFlyBState::createNewProjectile()
+@@ -588,9 +676,696 @@ bool ProjectileFlyBState::createNewProjectile()
  		_parent->getSave()->appendToHitLog(HITLOG_NEW_SHOT, _action.actor->getFaction());
  	}
  
@@ -24322,6 +24327,7 @@ index 529b7f282..39c410660 100644
 +		_unit->aim(false);
 +	}
 +	_unit->nerfXP();
++	FirstPerson::shotFinished(_parent->getSave()); // Include the last, synchronously resolved carrier hit.
 +	_groupHits.clear(); // (the explosion state plays them out with the rest of the map's)
 +	// What still flies flies on, handed to the map (taken from where it was kept).
 +	Projectile *round = _parent->getMap()->getProjectile();
@@ -24389,7 +24395,7 @@ index 529b7f282..39c410660 100644
  /**
   * Deinitialize the state.
   */
-@@ -607,18 +1381,33 @@ void ProjectileFlyBState::deinit()
+@@ -607,18 +1382,33 @@ void ProjectileFlyBState::deinit()
  void ProjectileFlyBState::think()
  {
  	/// checks if a weapon has any more shots to fire.
@@ -24427,7 +24433,7 @@ index 529b7f282..39c410660 100644
  			&& (hasFloor || unitCanFly))
  		{
  			createNewProjectile();
-@@ -630,6 +1419,10 @@ void ProjectileFlyBState::think()
+@@ -630,6 +1420,10 @@ void ProjectileFlyBState::think()
  		}
  		else
  		{
@@ -24438,7 +24444,7 @@ index 529b7f282..39c410660 100644
  			if (_action.cameraPosition.z != -1 && _action.waypoints.size() <= 1)
  			{
  				_parent->getMap()->getCamera()->setMapOffset(_action.cameraPosition);
-@@ -651,16 +1444,39 @@ void ProjectileFlyBState::think()
+@@ -651,16 +1445,39 @@ void ProjectileFlyBState::think()
  			_parent->popState();
  		}
  	}
@@ -24479,7 +24485,7 @@ index 529b7f282..39c410660 100644
  			// impact !
  			if (_action.type == BA_THROW)
  			{
-@@ -742,6 +1558,7 @@ void ProjectileFlyBState::think()
+@@ -742,6 +1559,7 @@ void ProjectileFlyBState::think()
  						noMoreShotsToShoot(),
  						shotgun ? 0 : _range + _parent->getMap()->getProjectile()->getDistance()
  					));
@@ -24487,7 +24493,7 @@ index 529b7f282..39c410660 100644
  
  					if (_projectileImpact == V_UNIT)
  					{
-@@ -754,83 +1571,72 @@ void ProjectileFlyBState::think()
+@@ -754,83 +1572,72 @@ void ProjectileFlyBState::think()
  					// special shotgun behaviour: trace extra projectile paths, and add bullet hits at their termination points.
  					if (shotgun)
  					{
@@ -24623,17 +24629,18 @@ index 529b7f282..39c410660 100644
  					}
  
  					// nerf unit's XP values (gained via extra shotgun bullets)
-@@ -842,6 +1648,9 @@ void ProjectileFlyBState::think()
+@@ -842,6 +1649,10 @@ void ProjectileFlyBState::think()
  				}
  			}
  
 +			_partnerEarlyHit = nullptr; // (the other gun's early hit, if it still plays, goes on with the explosion state's)
 +			partnerHit();
++			FirstPerson::shotFinished(_parent->getSave()); // Both guns and all extra pellets have landed.
 +			dropPellets(_pellets); // (a round out of the map: its pellets go nowhere, as the game traces none)
  			delete _parent->getMap()->getProjectile();
  			_parent->getMap()->setProjectile(0);
  		}
-@@ -857,6 +1666,9 @@ void ProjectileFlyBState::cancel()
+@@ -857,6 +1668,9 @@ void ProjectileFlyBState::cancel()
  	if (_parent->getMap()->getProjectile())
  	{
  		_parent->getMap()->getProjectile()->skipTrajectory();
@@ -24722,7 +24729,7 @@ index 067c7b3ba..61a8b856f 100644
  public:
  	/// Creates a new ProjectileFly class
 diff --git a/src/Battlescape/TileEngine.cpp b/src/Battlescape/TileEngine.cpp
-index 6e6846977..2534a502d 100644
+index 6e6846977..d2a46cd92 100644
 --- a/src/Battlescape/TileEngine.cpp
 +++ b/src/Battlescape/TileEngine.cpp
 @@ -43,6 +43,7 @@
@@ -24902,7 +24909,15 @@ index 6e6846977..2534a502d 100644
  			if (bu->getFire())
  			{
  				effectGenerated = 2;
-@@ -3448,6 +3500,7 @@ void TileEngine::explode(BattleActionAttack attack, Position center, int power,
+@@ -3293,6 +3345,7 @@ void TileEngine::hit(BattleActionAttack attack, Position center, int power, cons
+ 	if (terrainChanged || effectGenerated)
+ 	{
+ 		applyGravity(tile);
++		if (terrainChanged) FirstPerson::settlePileAbove(_save, tile);
+ 		LightLayers layer = LL_ITEMS;
+ 		if (part == V_FLOOR && _save->getTile(tilePos - Position(0, 0, 1)))
+ 		{
+@@ -3448,6 +3501,7 @@ void TileEngine::explode(BattleActionAttack attack, Position center, int power,
  						}
  						for (auto* bi : toRemove)
  						{
@@ -24910,7 +24925,7 @@ index 6e6846977..2534a502d 100644
  							_save->removeItem(bi);
  						}
  
-@@ -3512,6 +3565,7 @@ void TileEngine::explode(BattleActionAttack attack, Position center, int power,
+@@ -3512,6 +3566,7 @@ void TileEngine::explode(BattleActionAttack attack, Position center, int power,
  	// now detonate the tiles affected by explosion
  	if (type->ToTile > 0.0f)
  	{
@@ -24918,7 +24933,7 @@ index 6e6846977..2534a502d 100644
  		for (auto& pair : tilesAffected)
  		{
  			if (detonate(pair.first, pair.second))
-@@ -4360,6 +4414,15 @@ int TileEngine::calculateLineTile(Position origin, Position target, std::vector<
+@@ -4360,6 +4415,15 @@ int TileEngine::calculateLineTile(Position origin, Position target, std::vector<
  VoxelType TileEngine::calculateLineVoxel(Position origin, Position target, bool storeTrajectory, std::vector<Position> *trajectory, BattleUnit *excludeUnit, BattleUnit *excludeAllBut, bool onlyVisible)
  {
  	VoxelType result;
@@ -24934,7 +24949,7 @@ index 6e6846977..2534a502d 100644
  	bool excludeAllUnits = false;
  	if (_save->isBeforeGame())
  	{
-@@ -4379,7 +4442,7 @@ VoxelType TileEngine::calculateLineVoxel(Position origin, Position target, bool
+@@ -4379,7 +4443,7 @@ VoxelType TileEngine::calculateLineVoxel(Position origin, Position target, bool
  			{
  				if (trajectory)
  				{ // store the position of impact
@@ -24943,7 +24958,7 @@ index 6e6846977..2534a502d 100644
  				}
  				return true;
  			}
-@@ -4393,13 +4456,16 @@ VoxelType TileEngine::calculateLineVoxel(Position origin, Position target, bool
+@@ -4393,13 +4457,16 @@ VoxelType TileEngine::calculateLineVoxel(Position origin, Position target, bool
  			{
  				if (trajectory != 0)
  				{ // store the position of impact
@@ -24961,7 +24976,7 @@ index 6e6846977..2534a502d 100644
  	if (hit)
  	{
  		return result;
-@@ -4422,6 +4488,10 @@ int TileEngine::calculateParabolaVoxel(Position origin, Position target, bool st
+@@ -4422,6 +4489,10 @@ int TileEngine::calculateParabolaVoxel(Position origin, Position target, bool st
  {
  	if (target == origin) return V_EMPTY;//just in case
  
@@ -24972,7 +24987,7 @@ index 6e6846977..2534a502d 100644
  	int result = V_EMPTY;
  	Position lastPosition = origin;
  	Position nextPosition = lastPosition;
-@@ -4526,7 +4596,7 @@ bool TileEngine::isVoxelVisible(Position voxel)
+@@ -4526,7 +4597,7 @@ bool TileEngine::isVoxelVisible(Position voxel)
   * @param excludeAllBut If set, the only unit to be considered for ray hits.
   * @return The objectnumber(0-3) or unit(4) or out of map (5) or -1 (hit nothing).
   */
@@ -24981,7 +24996,7 @@ index 6e6846977..2534a502d 100644
  {
  	if (voxel.x < 0 || voxel.y < 0 || voxel.z < 0) //preliminary out of map
  	{
-@@ -4552,8 +4622,20 @@ VoxelType TileEngine::voxelCheck(Position voxel, BattleUnit *excludeUnit, bool e
+@@ -4552,8 +4623,20 @@ VoxelType TileEngine::voxelCheck(Position voxel, BattleUnit *excludeUnit, bool e
  		_cacheTileBelow = tileBelow;
   	}
  
@@ -25002,7 +25017,7 @@ index 6e6846977..2534a502d 100644
  		return V_EMPTY;
  	}
  
-@@ -4584,12 +4666,21 @@ VoxelType TileEngine::voxelCheck(Position voxel, BattleUnit *excludeUnit, bool e
+@@ -4584,12 +4667,21 @@ VoxelType TileEngine::voxelCheck(Position voxel, BattleUnit *excludeUnit, bool e
  		}
  	}
  
@@ -25024,7 +25039,15 @@ index 6e6846977..2534a502d 100644
  			Position tilepos;
  			Position unitpos = unit->getPosition();
  			int terrainHeight = 0;
-@@ -5383,7 +5474,13 @@ bool TileEngine::validMeleeRange(Position pos, int direction, BattleUnit *attack
+@@ -5143,6 +5235,7 @@ Tile *TileEngine::applyGravity(Tile *t)
+ 		}
+ 		if (t != rt)
+ 		{
++			if (bi->getUnit()) FirstPerson::noteBodyDrop(_save, bi, t, rt);
+ 			rt->addItem(bi, bi->getSlot());
+ 		}
+ 	}
+@@ -5383,7 +5476,13 @@ bool TileEngine::validMeleeRange(Position pos, int direction, BattleUnit *attack
  						Position originVoxel = Position(origin->getPosition().toVoxel())
  							+ Position(8,8,attacker->getHeight() + attacker->getFloatHeight() - 4 -origin->getTerrainLevel() + meleeOriginVoxelVerticalOffset);
  						Position targetVoxel;
@@ -25039,7 +25062,7 @@ index 6e6846977..2534a502d 100644
  						{
  							if (dest)
  							{
-@@ -5705,11 +5802,26 @@ bool TileEngine::validateThrow(BattleAction &action, Position originVoxel, Posit
+@@ -5705,11 +5804,26 @@ bool TileEngine::validateThrow(BattleAction &action, Position originVoxel, Posit
  	{
  		trajectory.clear();
  		test = calculateParabolaVoxel(originVoxel, targetVoxel, true, &trajectory, action.actor, curvature, Position(0,0,0));
@@ -25067,7 +25090,7 @@ index 6e6846977..2534a502d 100644
  		{
  			if (voxelType)
  			{
-@@ -5867,6 +5979,8 @@ Position TileEngine::getOriginVoxel(BattleAction &action, Tile *tile)
+@@ -5867,6 +5981,8 @@ Position TileEngine::getOriginVoxel(BattleAction &action, Tile *tile)
  					originVoxel.z--;
  				}
  				originVoxel.z -= 4;
@@ -25076,7 +25099,7 @@ index 6e6846977..2534a502d 100644
  			}
  		}
  		int direction = getDirectionTo(origin, action.target);
-@@ -5891,6 +6005,15 @@ Position TileEngine::getOriginVoxel(BattleAction &action, Tile *tile)
+@@ -5891,6 +6007,15 @@ Position TileEngine::getOriginVoxel(BattleAction &action, Tile *tile)
  			originVoxel.y += ((2 * dirYshift[direction] + dirYshift[(direction + 1) % 8]) * action.actor->getArmor()->getSize() + 1) / 3;
  			break;
  		};
@@ -26999,19 +27022,21 @@ index 97e6bd495..aa091aafa 100644
  	void setModal(InteractiveSurface *surface);
  
 diff --git a/src/Engine/Zoom.cpp b/src/Engine/Zoom.cpp
-index c107c89d3..258cab0ba 100644
+index c107c89d3..5e2920f06 100644
 --- a/src/Engine/Zoom.cpp
 +++ b/src/Engine/Zoom.cpp
-@@ -18,6 +18,8 @@
+@@ -18,7 +18,10 @@
   */
  
  #include "Zoom.h"
 +#include <algorithm>
 +#include "../FirstPerson/FirstPersonApi.h" // OpenXcom3D: the 3D view at the display's size (see flipWithZoom)
  
++#include <cstring>
  #include "Surface.h"
  #include "Logger.h"
-@@ -677,6 +679,10 @@ void Zoom::flipWithZoom(SDL_Surface *src, SDL_Surface *dst, int topBlackBand, in
+ #include "Options.h"
+@@ -677,6 +680,10 @@ void Zoom::flipWithZoom(SDL_Surface *src, SDL_Surface *dst, int topBlackBand, in
  			SDL_BlitSurface(src, 0, glOut->surface.get(), 0); // TODO; this is less than ideal...
  
  			glOut->refresh(glOut->linear, glOut->iwidth, glOut->iheight, dst->w, dst->h, topBlackBand, bottomBlackBand, leftBlackBand, rightBlackBand);
@@ -27022,6 +27047,46 @@ index c107c89d3..258cab0ba 100644
  			SDL_GL_SwapBuffers();
  		}
  #endif
+@@ -705,6 +712,26 @@ void Zoom::flipWithZoom(SDL_Surface *src, SDL_Surface *dst, int topBlackBand, in
+ }
+ 
+ 
++// Exact 2x and 4x palette scaling for the unfiltered software output. Expand
++// one row, then copy it vertically. Byte access works with unaligned surfaces
++// and skips both surfaces' row padding.
++template<int Scale>
++static int zoomPaletteRows(const SDL_Surface *src, SDL_Surface *dst)
++{
++	for (int y = 0; y < src->h; ++y)
++	{
++		const Uint8 *from = static_cast<const Uint8 *>(src->pixels) + y * src->pitch;
++		Uint8 *to = static_cast<Uint8 *>(dst->pixels) + (y * Scale) * dst->pitch;
++		for (int x = 0; x < src->w; ++x)
++		{
++			for (int i = 0; i < Scale; ++i) to[x * Scale + i] = from[x];
++		}
++		for (int i = 1; i < Scale; ++i) std::memcpy(to + i * dst->pitch, to, dst->w);
++	}
++	return 0;
++}
++
++
+ /**
+  * Internal 8-bit Zoomer without smoothing.
+  * Source code originally from SDL_gfx (LGPL) with permission by author.
+@@ -843,6 +870,12 @@ int Zoom::_zoomSurfaceY(SDL_Surface * src, SDL_Surface * dst, int flipx, int fli
+ 		proclaimed = true;
+ 	}
+ 
++	if (!flipx && !flipy && src->format->BytesPerPixel == 1 && dst->format->BytesPerPixel == 1)
++	{
++		if (dst->w == src->w * 2 && dst->h == src->h * 2) return zoomPaletteRows<2>(src, dst);
++		if (dst->w == src->w * 4 && dst->h == src->h * 4) return zoomPaletteRows<4>(src, dst);
++	}
++
+ 	/*
+ 	* Allocate memory for row increments
+ 	*/
 diff --git a/src/FirstPerson/ControllerKeyboardState.cpp b/src/FirstPerson/ControllerKeyboardState.cpp
 new file mode 100644
 index 000000000..7b13c64e2
@@ -28108,10 +28173,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..59615ff11
+index 000000000..51b0f4729
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3543 @@
+@@ -0,0 +1,3569 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -28281,6 +28346,7 @@ index 000000000..59615ff11
 +
 +FirstPersonMode *create(Game *game, BattlescapeState *state)
 +{
++	shotStarted(); // discard any interrupted round from the previous battle
 +	forgetOverkillVerdict(); // (setting "Obliteration": the loaded mods asked again, see modHasOverkill)
 +	if (!game->getMod()->getFirstPerson().isEnabled())
 +	{
@@ -30602,54 +30668,53 @@ index 000000000..59615ff11
 +
 +namespace
 +{
-+/// Setting "Gore": a shot's hits on one unit (see unitHitLanded): a shotgun's pellets summed for the spray of a kill far past a
-+/// unit's health (a player, GitHub issue #310: "should consider multi shot damage, shotguns, for OK threshold (IE, 15x7 can hit
-+/// OK threshold for blood spurt, but NOT full gib)"). A shot is a round fired or a throw (shotStarted), a blast or a blow none
-+/// fired; its hits are its striker's with the same ammunition (or weapon), ShotHitsMs at most apart.
++// A shotgun's pellets arrive through several engine callbacks. Keep their totals
++// until the round ends, including pellets that land after a lethal one. Other
++// attacks use a local total so successive explosions and melee hits never add up.
 +struct ShotHits
 +{
-+	int shot, unit, striker, ammo; // (the shot, see ShotSerial; the unit's, the striker's and the ammunition's ids, -1 for none)
-+	Uint32 last;                   // when its last hit landed
-+	int healthBefore;              // the unit's health before the shot's first hit
-+	int healthDamage;              // the health the hits took before the game's floor (those after it died, see deadUnitHit)
-+	int armourCut;                 // what the last hit that hurt it lost to its armour and the rest: its damage less its health's
-+	bool done;                     // it burst or sprayed already
++	int unit, striker, ammo, healthBefore;
++	int healthDamage = 0, armourCut = 0;
++	bool done = false;
++	Position impact{};
++	const RuleItem *round = nullptr; // mod-owned rule, never the temporary damage type
 +};
-+int ShotSerial = 0;
 +std::vector<ShotHits> ShotHitsKept;
-+const Uint32 ShotHitsMs = 3000;
++constexpr int HeavyHitDamage = 70;
 +
-+/// ...the hits on this unit by this striker with this ammunition in the shot in flight (null if none, without `fresh`; with
-+/// it a new count from `healthBefore`). Hits of other shots and long gone are forgotten.
 +ShotHits *shotHitsOf(const BattleUnit *unit, const BattleActionAttack &attack, int healthBefore, bool fresh)
 +{
-+	const Uint32 now = SDL_GetTicks();
-+	ShotHitsKept.erase(std::remove_if(ShotHitsKept.begin(), ShotHitsKept.end(),
-+		[now](const ShotHits &hits) { return hits.shot != ShotSerial || now - hits.last > ShotHitsMs; }), ShotHitsKept.end());
-+	const int striker = attack.attacker ? attack.attacker->getId() : -1, ammo = attack.damage_item ? attack.damage_item->getId() : -1;
++	const int striker = attack.attacker ? attack.attacker->getId() : -1;
++	const int ammo = attack.damage_item ? attack.damage_item->getId() : -1;
 +	for (ShotHits &hits : ShotHitsKept)
 +	{
-+		if (hits.unit == unit->getId() && hits.striker == striker && hits.ammo == ammo)
-+		{
-+			hits.last = now;
-+			return &hits;
-+		}
++		if (hits.unit == unit->getId() && hits.striker == striker && hits.ammo == ammo) return &hits;
 +	}
 +	if (!fresh) return nullptr;
-+	ShotHitsKept.push_back(ShotHits{ ShotSerial, unit->getId(), striker, ammo, now, healthBefore, 0, 0, false });
++	ShotHitsKept.push_back({ unit->getId(), striker, ammo, healthBefore });
 +	return &ShotHitsKept.back();
 +}
 +
-+/// ...and if the shot took the unit, dead, its whole health past nothing, its blood sprays as a soft burst shows it, the unit
-+/// keeping its corpse (see FirstPersonMode::unitObliteratedSoftly): not from fire (it chars, see noteHealthDamage), stun or smoke.
-+void sprayIfFarPast(SavedBattleGame *save, BattleUnit *unit, const Position &relative, const RuleDamageType *type, const BattleActionAttack &attack, ShotHits &hits)
++// Cosmetic only. Use health damage after armour, before the game's zero floor.
++// Retain the old relative threshold for small units killed by a lighter round.
++bool sprayEligible(const SavedBattleGame *save, const RuleDamageType *type)
 +{
-+	if (hits.done || !Options::fpsObliterationGore || !save->getMod()->getFirstPerson().isEnabled() || type->ResistType == DT_IN
-+		|| type->ResistType == DT_STUN || type->ResistType == DT_SMOKE || type->ResistType == DT_NONE)
++	return Options::fpsObliterationGore && save->getMod()->getFirstPerson().isEnabled()
++		&& type->ResistType != DT_IN && type->ResistType != DT_STUN && type->ResistType != DT_SMOKE && type->ResistType != DT_NONE;
++}
++
++void sprayIfNeeded(SavedBattleGame *save, BattleUnit *unit, const Position &relative, const RuleDamageType *type, const BattleActionAttack &attack, ShotHits &hits)
++{
++	if (hits.done || !sprayEligible(save, type)) return;
++	const bool lethal = unit->getHealth() <= 0;
++	const bool farPast = lethal && hits.healthDamage - hits.healthBefore >= std::max(1, (int)unit->getBaseStats()->health);
++	if (!farPast && hits.healthDamage < HeavyHitDamage) return;
++	if (!lethal && hits.round)
 +	{
++		// #337. The last pellet can still kill. Resolve survivors at shotFinished.
++		hits.impact = relative;
 +		return;
 +	}
-+	if (hits.healthDamage - hits.healthBefore < std::max(1, (int)unit->getBaseStats()->health)) return;
 +	hits.done = true;
 +	FirstPersonMode::unitObliteratedSoftly(save->getBattleState(), unit, relative, type, attack.attacker, attack.weapon_item, attack.type == BA_HIT, true);
 +}
@@ -30671,7 +30736,7 @@ index 000000000..59615ff11
 + * FirstPersonMode::unitObliteratedSoftly). A hit whose overkill "Obliteration" On held back (see overkillHeldBack) that took the
 + * health past where that overkill would have begun shows softly too, the unit keeping its corpse (the owner, GitHub issue #307:
 + * "Rules + look, ours only"); and with "Gore" any other that took it, the shot's hits summed, its whole health past nothing (the
-+ * owner, GitHub issue #310: "Any weapon, far past health"; see sprayIfFarPast).
++ * owner, GitHub issue #310: "Any weapon, far past health"; see sprayIfNeeded).
 + * @param save The battle.
 + * @param unit The unit hit.
 + * @param relative Where the hit met it, from its middle (see TileEngine::hitUnit).
@@ -30686,12 +30751,17 @@ index 000000000..59615ff11
 +	{
 +		return;
 +	}
-+	ShotHits &hits = *shotHitsOf(unit, attack, healthBefore, true);
++	const bool pellets = attack.damage_item && type->isDirect() && attack.type != BA_HIT
++		&& attack.damage_item->getRules()->getShotgunPellets() > 0;
++	ShotHits single{ unit->getId(), -1, -1, healthBefore };
++	ShotHits &hits = pellets ? *shotHitsOf(unit, attack, healthBefore, true) : single;
++	if (pellets) hits.round = attack.damage_item->getRules();
 +	const int healthDamage = std::max(0, lastHealthDamage());
 +	hits.healthDamage += healthDamage;
 +	if (healthDamage > 0) hits.armourCut = std::max(0, damage - healthDamage);
 +	if (unit->getHealth() > 0)
 +	{
++		if (healthDamage > 0) sprayIfNeeded(save, unit, relative, type, attack, hits);
 +		return;
 +	}
 +	BattlescapeState *state = save->getBattleState();
@@ -30712,12 +30782,12 @@ index 000000000..59615ff11
 +		FirstPersonMode::unitObliteratedSoftly(state, unit, relative, type, attack.attacker, attack.weapon_item, melee, true);
 +		return;
 +	}
-+	sprayIfFarPast(save, unit, relative, type, attack, hits);
++	sprayIfNeeded(save, unit, relative, type, attack, hits);
 +}
 +
 +/**
 + * Setting "Gore": a round met a unit already dead (TileEngine::hit leaves it be; see FirstPersonApi.h): a pellet of the shot
-+ * that killed it, still standing, counts toward the shot's spray (see sprayIfFarPast), as much as the shot's last pellet that
++ * that killed it, still standing, counts toward the shot's spray (see sprayIfNeeded), as much as the shot's last pellet that
 + * hurt it lost to its armour taken off.
 + * @param save The battle.
 + * @param unit The unit (null: none).
@@ -30738,7 +30808,7 @@ index 000000000..59615ff11
 +		return;
 +	}
 +	hits->healthDamage += std::max(0, damage - hits->armourCut);
-+	sprayIfFarPast(save, unit, relative, type, attack, *hits);
++	sprayIfNeeded(save, unit, relative, type, attack, *hits);
 +}
 +
 +/**
@@ -30746,7 +30816,28 @@ index 000000000..59615ff11
 + */
 +void shotStarted()
 +{
-+	++ShotSerial;
++	ShotHitsKept.clear();
++}
++
++void shotFinished(SavedBattleGame *save)
++{
++	for (const ShotHits &hits : ShotHitsKept)
++	{
++		if (hits.done || !hits.round || hits.healthDamage < HeavyHitDamage || !save) continue;
++		const RuleDamageType *type = hits.round->getDamageType();
++		if (!type || !sprayEligible(save, type)) continue;
++		BattleUnit *target = nullptr, *striker = nullptr;
++		for (BattleUnit *unit : *save->getUnits())
++		{
++			if (unit->getId() == hits.unit) target = unit;
++			if (unit->getId() == hits.striker) striker = unit;
++		}
++		if (target && target->getHealth() > 0)
++		{
++			FirstPersonMode::unitObliteratedSoftly(save->getBattleState(), target, hits.impact, type, striker, nullptr, false, true);
++		}
++	}
++	ShotHitsKept.clear();
 +}
 +
 +/**
@@ -31657,10 +31748,10 @@ index 000000000..59615ff11
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..2b17c2c3d
+index 000000000..ce4389c44
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,805 @@
+@@ -0,0 +1,816 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -32090,6 +32181,11 @@ index 000000000..2b17c2c3d
 +bool airFallHeight(const BattleUnit *unit, Position &tile, double &feetZ);
 +/// Whether a body coming down from the air lands on this tile and hasn't yet (its items held back).
 +bool airFallLandsOn(const SavedBattleGame *save, const Tile *tile);
++/// A destroyed support can also leave a body on the open tile above it.
++void settlePileAbove(SavedBattleGame *save, Tile *tile);
++/// Animate an existing ground item while the simulation uses the landing tile.
++void noteBodyDrop(const SavedBattleGame *save, const BattleItem *item, const Tile *from, const Tile *to);
++double bodyDropLift(const SavedBattleGame *save, const BattleItem *item);
 +/// Setting "Shotgun pellets in flight": do a shotgun's pellets fly beside its round (in 3D and on
 +/// the map), rather than all landing at once? They're traced as the round is fired, and hit as it lands.
 +bool pelletsInFlight(BattlescapeState *state);
@@ -32176,6 +32272,8 @@ index 000000000..2b17c2c3d
 +/// Setting "Gore": a round (a shotgun's with all its pellets) or a throw leaves (ProjectileFlyBState::createNewProjectile):
 +/// the hits after it are its own (see unitHitLanded). See FirstPersonApi.cpp.
 +void shotStarted();
++/// Resolve cosmetic hits on surviving units once all pellets from both hands have landed.
++void shotFinished(SavedBattleGame *save);
 +/// A unit died as its side's turn began (SavedBattleGame, BattleUnit::prepareNewTurn: its wounds' and its fire's toll; `healthBefore`,
 +/// `woundsBefore` and `burning` as it was before): setting "Gore", one the fire on it killed is charred (see noteHealthDamage);
 +/// "Kill feed", it bled out or burned. See FirstPersonApi.cpp.
@@ -32385,6 +32483,7 @@ index 000000000..2b17c2c3d
 +inline void unitHitLanded(SavedBattleGame *, BattleUnit *, const Position &, const RuleDamageType *, int, int, const BattleActionAttack &) { }
 +inline void deadUnitHit(SavedBattleGame *, BattleUnit *, const Position &, int, const RuleDamageType *, const BattleActionAttack &) { }
 +inline void shotStarted() { }
++inline void shotFinished(SavedBattleGame *) { }
 +inline void diedAsTurnBegan(SavedBattleGame *, BattleUnit *, int, int, bool) { }
 +inline void casualty(BattlescapeState *, const BattleUnit *, const BattleUnit *, const std::string &, bool, bool) { }
 +inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *, const BattleUnit *) { }
@@ -32458,6 +32557,9 @@ index 000000000..2b17c2c3d
 +inline void clearAirFalls() { }
 +inline bool airFallHeight(const BattleUnit *, Position &, double &) { return false; }
 +inline bool airFallLandsOn(const SavedBattleGame *, const Tile *) { return false; }
++inline void settlePileAbove(SavedBattleGame *, Tile *) { }
++inline void noteBodyDrop(const SavedBattleGame *, const BattleItem *, const Tile *, const Tile *) { }
++inline double bodyDropLift(const SavedBattleGame *, const BattleItem *) { return 0.0; }
 +
 +#endif
 +
@@ -34477,10 +34579,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..98d72c749
+index 000000000..148791fef
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,6941 @@
+@@ -0,0 +1,6945 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -35568,7 +35670,7 @@ index 000000000..98d72c749
 +	bool leanLightBroken = false;  // the lean light pass won't build (see lightFirst): the one built from the whole shading
 +	bool mirrorsInOneGo() const; // "Reflections" drawn in one go from the start on this card (see castRays): prebuild builds that program
 +	void freeTargets(Targets &sized);
-+	bool keepTargets = false; // setTargets leaves the pictures it has, however many
++	void trimTargets();
 +	std::map<std::array<int, 3>, Targets> targets; // by width, height, and which of a frame's pictures (0 the frame's own, 1.. one for each of several rays a pixel)
 +	std::vector<Uint8> blockColors, blockGlow; // a ray each, before they are spread over their blocks of pixels
 +	std::vector<float> blockDepths;
@@ -35598,14 +35700,20 @@ index 000000000..98d72c749
 +	bool surfaceTilesChanged = true;
 +	Gl::UInt firstSurfaceProgram = 0, surfaceArray = 0, surfaceBuffers[2] = {};
 +	bool firstSurfacesBroken = false;                     // the card won't draw them: every ray walks from the eye
-+	struct FirstSurfaceTarget { Gl::UInt framebuffer = 0, depth = 0, picture = 0; };
-+	std::map<std::pair<int, int>, FirstSurfaceTarget> firstSurfaceTargets; // by the rays' picture's size
++	// The terrain depth pass depends only on geometry and the projection. Unit sprites,
++	// particles, lighting and palette changes are applied later and still run every frame.
++	using SurfaceCamera = std::array<float, 20>;
++	struct FirstSurfaceTarget
++	{
++		Gl::UInt framebuffer = 0, depth = 0, picture = 0;
++		SurfaceCamera camera = {};
++		bool valid = false;
++	};
 +	bool primeOn = false;                                 // this frame's rays start at the first surfaces (the shader's uPrimeOn)
 +	// The walk pass (see walkFirst): the programs that only walk each pixel's ray (WALK_PASS; 1: 3DIso's), what they found,
 +	// by the rays' picture's size, and whether this frame's shading takes it (the shader's uWalked).
 +	Program walkPrograms[2];
 +	struct WalkTarget { Gl::UInt framebuffer = 0, hit = 0; };
-+	std::map<std::pair<int, int>, WalkTarget> walkTargets;
 +	bool walkedOn = false, walkBroken = false;
 +	// The first surfaces and the passes, on every desktop card (not OpenGL ES); a program they'd make read more textures than
 +	// the card lets it read is held to that (see build).
@@ -35618,7 +35726,22 @@ index 000000000..98d72c749
 +	std::map<int, Program> variantPrograms;
 +	Program *variantFor(int extras, int which, bool mirrorGo = false); // (which: 2048 the light pass, 8192 the lamp pass, 4096 the shading after them, 32768 the mirror pass; mirrorGo: the mirrors' second go's)
 +	struct LightTarget { Gl::UInt framebuffer = 0, picture = 0; };
-+	std::map<std::pair<int, int>, LightTarget> lightTargets;
++	// These intermediate textures are never read back later. Keep the recent view
++	// sizes together so repeated resizing cannot accumulate full-resolution buffers.
++	struct PassTargets
++	{
++		FirstSurfaceTarget surface;
++		WalkTarget walk;
++		LightTarget light;
++		Uint32 used = 0;
++	};
++	std::map<std::pair<int, int>, PassTargets> passTargets;
++	PassTargets &passesAt(int columns, int rows)
++	{
++		auto &passes = passTargets[{ columns, rows }];
++		passes.used = encodes;
++		return passes;
++	}
 +	bool litOn = false, lightBroken = false, lampsPassed = false;
 +	bool lightPass(const Frame &rays, int columns, int rows, Program &lighter, bool lamps);
 +	bool lightFirst(const Frame &rays, int columns, int rows, int extras); // (extras: the kind of frame's, see variantFor)
@@ -35639,7 +35762,6 @@ index 000000000..98d72c749
 +	std::vector<Uint8> blendBytes;        // the palette and its blend table, as sendBlend made them last
 +	std::vector<Uint32> wallPaintTexelsSent;
 +	std::vector<Uint8> tables;
-+	std::vector<Uint8> blendSent; // the palette the blending table was last made for (see sendBlend)
 +	std::vector<Uint32> wallPaintTexels;
 +	std::vector<Sint32> mirrorNumbers, mirrorScratch; // the mirrors as the card has them (see sendMirrors), and this frame's, put together to compare
 +	int mirrorUnitsAt = -1;                           // where the units a mirror shows begin in those numbers (setting "Reflections"); -1: none
@@ -35701,12 +35823,31 @@ index 000000000..98d72c749
 +		bool shadows = false, soft = false, creases = false;
 +		std::vector<Uint32> tiles;        // the tiles' shapes (see keepIsoShading)
 +		int shift[2] = { 0, 0 };          // this frame's pixel + shift: the same place in the last one's
-+		bool taken = false;               // this frame takes the last one's (see keepIsoShading)
 +		Uint32 tilesAtEncode = 0;         // the encoding (see encodes) its tiles' shapes were compared with last
 +	} isoKept;
 +	const void *tilesEncodedOf = nullptr; // (the view whose snapshot the tiles were encoded from last, and whether only its tiles read anew were: see encodeTiles)
 +	bool tilesListed = false;
++	int encodedSize[3] = {};
 +	Uint32 encodes = 0; // (encodeTiles's count)
++	Uint32 sunTilesAtEncode = 0, lightTilesAtEncode = 0;
++
++	// Each shadow pass may skip frames independently. A change list covers exactly
++	// one encoding, so catch up with a full comparison after any gap or map reset.
++	template<typename Visit>
++	void visitTileChanges(const Frame &frame, Uint32 &previous, size_t count, bool reset, Visit visit)
++	{
++		const bool listed = !reset && tilesListed && frame.changedTiles && previous + 1 == encodes;
++		previous = encodes;
++		if (listed)
++		{
++			for (int index : *frame.changedTiles)
++				if ((size_t)index < count) visit((size_t)index);
++		}
++		else
++		{
++			for (size_t tile = 0; tile < count; ++tile) visit(tile);
++		}
++	}
 +	// 3DIso drawn on the card whole (the turned view's passes, see FirstPersonView::setIsoOnCard): its shading kept by the light
 +	// pass, as the old 3DIso program keeps it (see keepIsoShading, ISO_KEPT in LEAN_LIGHT); this frame's, and broken for good.
 +	bool lightKept = false, lightKeptBroken = false;
@@ -36432,6 +36573,7 @@ index 000000000..98d72c749
 +	const char *sources[2] = { vertexSource.c_str(), raySource.c_str() };
 +	const Gl::Enum kinds[2] = { Gl::VERTEX_SHADER, Gl::FRAGMENT_SHADER };
 +	built.extras = extras;
++	linkRefusedSamplers = false;
 +	built.id = Gl::CreateProgram();
 +	for (int which = 0; which < 2; ++which)
 +	{
@@ -36445,6 +36587,9 @@ index 000000000..98d72c749
 +			char log[8192] = "";
 +			Gl::GetShaderInfoLog(shader, sizeof(log), nullptr, log);
 +			Log(LOG_ERROR) << "OpenXcom3D GPU: shader " << which << " would not compile: " << log;
++			Gl::DeleteShader(shader);
++			Gl::DeleteProgram(built.id);
++			built.id = 0;
 +			return false;
 +		}
 +		Gl::AttachShader(built.id, shader);
@@ -36453,7 +36598,6 @@ index 000000000..98d72c749
 +	Gl::LinkProgram(built.id);
 +	Gl::Int linked = 0;
 +	Gl::GetProgramiv(built.id, Gl::LINK_STATUS, &linked);
-+	linkRefusedSamplers = false;
 +	// (OPENXCOM3D_GPU_REFUSE_SAMPLERS=N: a program reading more than N textures refused here as a Mac's driver refuses it, for a
 +	// test on another card)
 +	static const int refuseOver = getenv("OPENXCOM3D_GPU_REFUSE_SAMPLERS") ? std::max(1, atoi(getenv("OPENXCOM3D_GPU_REFUSE_SAMPLERS"))) : 0;
@@ -36604,35 +36748,8 @@ index 000000000..98d72c749
 + */
 +bool FirstPersonGpu::State::buildResolve()
 +{
-+	struct Made { ~Made() { progressMade(1); } } made; // (see openingProgress)
-+	const std::string vertexSource = shaderHead() + VertexSource, resolveSource = shaderHead() + ResolveSource;
-+	const char *sources[2] = { vertexSource.c_str(), resolveSource.c_str() };
-+	const Gl::Enum kinds[2] = { Gl::VERTEX_SHADER, Gl::FRAGMENT_SHADER };
-+	const Gl::UInt built = Gl::CreateProgram();
-+	for (int which = 0; which < 2; ++which)
-+	{
-+		const Gl::UInt shader = Gl::CreateShader(kinds[which]);
-+		Gl::ShaderSource(shader, 1, &sources[which], nullptr);
-+		Gl::CompileShader(shader);
-+		Gl::Int compiled = 0;
-+		Gl::GetShaderiv(shader, Gl::COMPILE_STATUS, &compiled);
-+		if (!compiled)
-+		{
-+			char log[4096] = "";
-+			Gl::GetShaderInfoLog(shader, sizeof(log), nullptr, log);
-+			Log(LOG_ERROR) << "OpenXcom3D GPU: the supersampling shader would not compile: " << log;
-+			return false;
-+		}
-+		Gl::AttachShader(built, shader);
-+		Gl::DeleteShader(shader);
-+	}
-+	Gl::LinkProgram(built);
-+	Gl::Int linked = 0;
-+	Gl::GetProgramiv(built, Gl::LINK_STATUS, &linked);
-+	if (!linked)
-+	{
-+		return false;
-+	}
++	const Gl::UInt built = compileFragment(ResolveSource, "the supersampling shader");
++	if (!built) return false;
 +	Gl::UseProgram(built);
 +	Gl::Uniform1i(Gl::GetUniformLocation(built, "uBlend"), Blend);
 +	const char *const kindNames[3] = { "uColor", "uDepth", "uTrue" };
@@ -36921,11 +37038,36 @@ index 000000000..98d72c749
 + */
 +bool FirstPersonGpu::State::drawFirstSurfaces(const Frame &rays, int columns, int rows)
 +{
-+	if (firstSurfacesBroken || !firstSurfaceProgram || surfaceGroups.empty())
++	if (firstSurfacesBroken || !firstSurfaceProgram) return false;
++	groupSurfaceTiles(rays);
++	if (surfacesChanged || surfaceTilesChanged)
 +	{
-+		return false;
++		// Invalidate every resolution, including those used before a scale change.
++		for (auto &entry : passTargets) entry.second.surface.valid = false;
 +	}
-+	FirstSurfaceTarget &target = firstSurfaceTargets[{ columns, rows }];
++	if (surfaceGroups.empty()) return false;
++	FirstSurfaceTarget &target = passesAt(columns, rows).surface;
++	const bool ortho = rays.ortho == 1;
++	const float *base = ortho ? rays.orthoCentre : rays.eye;
++	// Exact inputs of FirstSurfaceVertexSource and FirstSurfaceSource. Target
++	// dimensions are already part of the map key. Never quantize camera motion.
++	const SurfaceCamera camera = {{
++		base[0], base[1], base[2], rays.forward[0], rays.forward[1], rays.forward[2],
++		rays.right[0], rays.right[1], rays.right[2], rays.up[0], rays.up[1], rays.up[2],
++		(float)ortho, rays.orthoSpan, rays.halfPlaneWidth, rays.halfPlaneHeight,
++		(float)rays.width, (float)rays.height, (float)rays.pixelSize, rays.clipTop
++	}};
++	auto bindDepth = [&] {
++		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 6);
++		Gl::BindTexture(Gl::TEXTURE_2D, target.picture);
++		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
++	};
++	if (target.valid && target.camera == camera)
++	{
++		bindDepth(); // supersampling may have rebound this texture unit
++		return true;
++	}
++	target.valid = false;
 +	if (!target.framebuffer)
 +	{
 +		Gl::GenFramebuffers(1, &target.framebuffer);
@@ -36993,8 +37135,6 @@ index 000000000..98d72c749
 +		return false;
 +	}
 +	for (int axis = 0; axis < 3; ++axis) { toDepth[axis] /= determinant; toAcross[axis] /= determinant; toUp[axis] /= determinant; }
-+	const bool ortho = rays.ortho == 1;
-+	const float *base = ortho ? rays.orthoCentre : rays.eye;
 +	Gl::Uniform3f(at("uBase"), base[0], base[1], base[2]);
 +	Gl::Uniform3f(at("uToDepth"), (float)toDepth[0], (float)toDepth[1], (float)toDepth[2]);
 +	Gl::Uniform3f(at("uToAcross"), (float)toAcross[0], (float)toAcross[1], (float)toAcross[2]);
@@ -37022,9 +37162,7 @@ index 000000000..98d72c749
 +	Gl::BindVertexArray(vertexArray);
 +	Gl::Disable(Gl::DEPTH_TEST);
 +	Gl::Disable(Gl::DEPTH_CLAMP);
-+	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 6);
-+	Gl::BindTexture(Gl::TEXTURE_2D, target.picture);
-+	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
++	bindDepth();
 +	Gl::UseProgram(program->id);
 +	const Gl::Enum error = Gl::GetError();
 +	if (error != Gl::NoError)
@@ -37033,6 +37171,8 @@ index 000000000..98d72c749
 +		Log(LOG_WARNING) << "OpenXcom3D GPU: the first surfaces failed (GL error " << error << "): every ray walks from the eye";
 +		return false;
 +	}
++	target.camera = camera;
++	target.valid = true;
 +	return true;
 +}
 +
@@ -37058,7 +37198,7 @@ index 000000000..98d72c749
 +	}
 +	Gl::Int bound = 0;
 +	Gl::GetIntegerv(0x8CA6, &bound); // (GL_DRAW_FRAMEBUFFER_BINDING: before a new target's is made and bound)
-+	WalkTarget &target = walkTargets[{ columns, rows }];
++	WalkTarget &target = passesAt(columns, rows).walk;
 +	if (!target.framebuffer)
 +	{
 +		Gl::GenFramebuffers(1, &target.framebuffer);
@@ -37145,6 +37285,14 @@ index 000000000..98d72c749
 + */
 +bool FirstPersonGpu::State::lightFirst(const Frame &rays, int columns, int rows, int extras)
 +{
++	// With both effects disabled the shading pass has no light texture to
++	// read. Keep its cheaper program and the walk results, but skip a full
++	// screen pass and the 3DIso history traffic on shared-memory GPUs.
++	if (!rays.shadows && !rays.ambientOcclusion)
++	{
++		lampsPassed = lightKept = false;
++		return true;
++	}
 +	// (The lean light pass where it can: first person's plain frame, its rays from the eye; else the one built from the
 +	// whole shading. OPENXCOM3D_GPU_LEAN_LIGHT=0: that one, to compare.)
 +	static const char *const leanAsked = getenv("OPENXCOM3D_GPU_LEAN_LIGHT");
@@ -37209,7 +37357,7 @@ index 000000000..98d72c749
 +	const int unit = BufferCount + 8;
 +	Gl::Int bound = 0;
 +	Gl::GetIntegerv(0x8CA6, &bound); // (GL_DRAW_FRAMEBUFFER_BINDING: before a new target's is made and bound)
-+	LightTarget &target = lightTargets[{ columns, rows }];
++	LightTarget &target = passesAt(columns, rows).light;
 +	if (!target.framebuffer)
 +	{
 +		Gl::GenFramebuffers(1, &target.framebuffer);
@@ -37230,10 +37378,19 @@ index 000000000..98d72c749
 +			return false;
 +		}
 +	}
++	Program *const shading = program;
++	program = &lighter;
++	Gl::UseProgram(lighter.id);
++	setScene(rays);
++	setSunMap();
++	Gl::Uniform2f(location("uRayOffset"), 0.0f, 0.0f);
++	Gl::Uniform1i(location("uWalked"), 1);
++	// Advance the history only in the pass that writes it. Supersampling and
++	// fallback shaders can skip this pass for several frames while the camera moves.
++	const bool keptHere = lightKept && !lamps;
++	if (keptHere) keepIsoShading(rays, columns, rows);
 +	Gl::BindFramebuffer(Gl::FRAMEBUFFER, target.framebuffer);
 +	const Gl::Enum one[1] = { Gl::COLOR_ATTACHMENT0 };
-+	// (3DIso's shading kept, see keepIsoShading: this frame's into the other of the two, the last one's read where it is taken)
-+	const bool keptHere = lightKept && !lamps && isoKept.textures[0] && isoKept.width == columns && isoKept.height == rows;
 +	const int keptDrawn = isoKept.latest == 0 ? 1 : 0;
 +	if (keptHere)
 +	{
@@ -37242,22 +37399,6 @@ index 000000000..98d72c749
 +		Gl::DrawBuffers(6, six);
 +	}
 +	else Gl::DrawBuffers(1, one);
-+	Program *const shading = program;
-+	program = &lighter;
-+	Gl::UseProgram(lighter.id);
-+	setScene(rays);
-+	setSunMap();
-+	Gl::Uniform2f(location("uRayOffset"), 0.0f, 0.0f);
-+	Gl::Uniform1i(location("uWalked"), 1);
-+	if (keptHere)
-+	{
-+		const bool taking = isoKept.taken && isoKept.latest >= 0;
-+		Gl::Uniform1i(location("uIsoKeptOn"), taking ? 1 : 0);
-+		Gl::Uniform2i(location("uIsoKeptShift"), isoKept.shift[0], isoKept.shift[1]);
-+		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 5);
-+		Gl::BindTexture(Gl::TEXTURE_2D, taking ? isoKept.textures[isoKept.latest] : 0);
-+		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
-+	}
 +	Gl::ColorMask(!lamps, !lamps, lamps, lamps); // (each pass its own two numbers)
 +	Gl::DrawArrays(Gl::TRIANGLES, 0, 3);
 +	Gl::ColorMask(1, 1, 1, 1);
@@ -37268,7 +37409,6 @@ index 000000000..98d72c749
 +		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount + 5);
 +		Gl::BindTexture(Gl::TEXTURE_2D, 0);
 +		Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
-+		isoKept.latest = keptDrawn;
 +	}
 +	program = shading;
 +	Gl::UseProgram(shading->id);
@@ -37277,6 +37417,7 @@ index 000000000..98d72c749
 +	Gl::BindTexture(Gl::TEXTURE_2D, target.picture);
 +	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
 +	const Gl::Enum error = Gl::GetError();
++	if (keptHere) isoKept.latest = error == Gl::NoError ? keptDrawn : -1;
 +	if (error != Gl::NoError)
 +	{
 +		lightBroken = true;
@@ -37327,8 +37468,10 @@ index 000000000..98d72c749
 +void FirstPersonGpu::State::encodeTiles(const Frame &frame)
 +{
 +	const size_t count = (size_t)frame.size[0] * frame.size[1] * frame.size[2], perLevel = (size_t)frame.size[0] * frame.size[1];
-+	if (lastParts.size() != count)
++	if (lastParts.size() != count || !std::equal(frame.size, frame.size + 3, encodedSize))
 +	{
++		// Equal tile counts need not have the same XYZ coordinates.
++		std::copy(frame.size, frame.size + 3, encodedSize);
 +		lastParts.assign(count, { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr });
 +		lastSolid.assign(count, nullptr);
 +		tileUints.assign(count * TileUints, 0);
@@ -37465,17 +37608,20 @@ index 000000000..98d72c749
 + */
 +void FirstPersonGpu::State::sendBlend(const Frame &frame)
 +{
-+	std::vector<Uint8> blend(768 + 32768);
++	std::array<Uint8, 768> rgb;
 +	for (int color = 0; color < 256; ++color)
 +	{
-+		blend[color * 3] = frame.palette[color].r;
-+		blend[color * 3 + 1] = frame.palette[color].g;
-+		blend[color * 3 + 2] = frame.palette[color].b;
++		rgb[color * 3] = frame.palette[color].r;
++		rgb[color * 3 + 1] = frame.palette[color].g;
++		rgb[color * 3 + 2] = frame.palette[color].b;
 +	}
-+	if (blendSent.size() == 768 && std::equal(blendSent.begin(), blendSent.end(), blend.begin()))
++	if (!blendBytes.empty() && std::equal(rgb.begin(), rgb.end(), blendBytes.begin()))
 +	{
 +		return;
 +	}
++	auto &blend = blendBytes;
++	blend.resize(768 + 32768);
++	std::copy(rgb.begin(), rgb.end(), blend.begin());
 +	for (int cell = 0; cell < 32768; ++cell)
 +	{
 +		const int red = (cell >> 10) * 8 + 4, green = ((cell >> 5) & 31) * 8 + 4, blue = (cell & 31) * 8 + 4;
@@ -37490,8 +37636,6 @@ index 000000000..98d72c749
 +	}
 +	Gl::BindBuffer(Gl::ARRAY_BUFFER, buffers[Blend]);
 +	Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)blend.size(), blend.data(), Gl::DYNAMIC_DRAW);
-+	blendSent.assign(blend.begin(), blend.begin() + 768);
-+	blendBytes = std::move(blend); // (the rays' programs read it after the tables, see sendTables)
 +	tablesSent.clear();
 +}
 +
@@ -37777,15 +37921,6 @@ index 000000000..98d72c749
 + */
 +bool FirstPersonGpu::State::setTargets(int width, int height, int results, int layer)
 +{
-+	if (targets.size() > 80 && layer == 0 && !keepTargets)
-+	{
-+		if (!packed.on) readPending(nullptr); // (a 3DIso frame started ahead: read before its pictures go; one in the pack buffers keeps there)
-+		for (auto &entry : targets)
-+		{
-+			freeTargets(entry.second);
-+		}
-+		targets.clear();
-+	}
 +	Targets &sized = targets[{ width, height, layer }];
 +	if (!sized.framebuffer || (results && sized.results != results))
 +	{
@@ -37820,9 +37955,34 @@ index 000000000..98d72c749
 +	return true;
 +}
 +
++// Only evict between frames. Switching back to layer zero during supersampling,
++// foveation or upscaling still needs the textures from the previous passes.
++void FirstPersonGpu::State::trimTargets()
++{
++	if (targets.size() > 80)
++	{
++		if (!packed.on) readPending(nullptr);
++		for (auto &entry : targets) freeTargets(entry.second);
++		targets.clear();
++	}
++	if (passTargets.size() > 6)
++	{
++		auto oldest = passTargets.begin();
++		for (auto it = passTargets.begin(); it != passTargets.end(); ++it)
++			if (encodes - it->second.used > encodes - oldest->second.used) oldest = it;
++		const PassTargets &p = oldest->second;
++		const Gl::UInt textures[] = { p.surface.picture, p.surface.depth, p.walk.hit, p.light.picture };
++		const Gl::UInt framebuffers[] = { p.surface.framebuffer, p.walk.framebuffer, p.light.framebuffer };
++		Gl::DeleteFramebuffers(3, framebuffers);
++		Gl::DeleteTextures(4, textures);
++		passTargets.erase(oldest);
++	}
++}
++
 +void FirstPersonGpu::State::freeTargets(Targets &sized)
 +{
 +	Gl::DeleteTextures(5, sized.textures);
++	if (sized.mirrorRays) Gl::DeleteTextures(1, &sized.mirrorRays);
 +	Gl::DeleteFramebuffers(1, &sized.framebuffer);
 +	if (sized.flagsFramebuffer)
 +	{
@@ -38009,6 +38169,7 @@ index 000000000..98d72c749
 +	const int rayColumnsCast = scaled ? std::max(1, (int)std::lround(fullColumns / frame.rayScale)) : fullColumns;
 +	const int rayRowsCast = scaled ? std::max(1, (int)std::lround(fullRows / frame.rayScale)) : fullRows;
 +	// (a 3DIso frame started ahead and not read back yet whose pictures this one draws into: read first)
++	trimTargets();
 +	readPendingAt(fullColumns, fullRows);
 +	readPendingAt(rayColumnsCast, rayRowsCast);
 +	Frame rays = frame; // (the frame as the rays' program has it: the view as large as the rays' grid)
@@ -38140,6 +38301,7 @@ index 000000000..98d72c749
 +		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)(solidRows.size() * 2), solidRows.data(), Gl::DYNAMIC_DRAW);
 +		solidsChanged = false;
 +	}
++	const int samples = resolveProgram && frame.palette && !resultsKind ? (frame.samples >= 4 ? 4 : frame.samples >= 2 ? 2 : 1) : 1;
 +	// The lights' shadow maps, made or brought up to date for this frame's lights, and handed to its program.
 +	lightMapsOn = updateLightMaps(frame);
 +	Gl::UseProgram(program->id);
@@ -38154,20 +38316,22 @@ index 000000000..98d72c749
 +	// (first person: the sun map too, for the light pass, see lightFirst)
 +	if (resultsKind == 0)
 +	{
-+		sunMapOn = extraSamplers && updateSunMap(frame);
++		sunMapOn = samples == 1 && !foveaNow && extraSamplers && !lightBroken && updateSunMap(frame);
 +		Gl::UseProgram(program->id);
 +	}
 +	// In aligned original art the shader returns the sprite pixel before walking any voxels.
 +	// Cross-fades and swinging doors still need the voxel passes.
 +	const bool spriteOnly = resultsKind == 2 && rays.isoArt && rays.isoVoxelShare == 0.0f && rays.swingCount == 0;
++	// Some drivers link a smaller 3DIso shader to meet their texture limit.
++	// It has neither depth nor walk inputs and traces everything itself.
++	const bool directIso = resultsKind == 2 && location("uWalked") < 0 && location("uPrimeOn") < 0;
 +	// The first surfaces, for the rays to start at (see drawFirstSurfaces): not for a VR eye or its foveation (their own
 +	// image planes), 3DIso's flight from afar (uOrtho 2), nor while 3DIso's cut fades (some pixels see past it then).
 +	// OPENXCOM3D_GPU_FIRST_SURFACES=0: every ray walks from the eye, to compare.
 +	{
-+		groupSurfaceTiles(frame);
 +		static const char *const surfacesAsked = getenv("OPENXCOM3D_GPU_FIRST_SURFACES");
 +		primeOn = false;
-+		if (!spriteOnly && !(surfacesAsked && std::strcmp(surfacesAsked, "0") == 0) && !foveaNow && rays.eyeFocal <= 0.0f && rays.ortho != 2 && rays.cutFade <= 0.0f)
++		if (!spriteOnly && !directIso && !(surfacesAsked && std::strcmp(surfacesAsked, "0") == 0) && !foveaNow && rays.eyeFocal <= 0.0f && rays.ortho != 2 && rays.cutFade <= 0.0f)
 +		{
 +			stages.begin(StageFirstSurfaces);
 +			primeOn = drawFirstSurfaces(rays, rayColumnsCast, rayRowsCast);
@@ -38187,10 +38351,10 @@ index 000000000..98d72c749
 +	static const bool noKeep = getenv("OXC3D_ISO3D_NOKEEP") && *getenv("OXC3D_ISO3D_NOKEEP");
 +	static const bool keptRoom = [] { Gl::Int drawBuffers = 0, attachments = 0; Gl::GetIntegerv(Gl::MAX_DRAW_BUFFERS, &drawBuffers); Gl::GetIntegerv(Gl::MAX_COLOR_ATTACHMENTS, &attachments); return drawBuffers >= 6 && attachments >= 6; }();
 +	lightKept = !keeping && !noKeep && keptRoom && !lightKeptBroken && resultsKind == 0 && rays.isoTurned != 0 && (rays.ortho == 1 || rays.ortho == 2) && !foveated && !context.es();
-+	if (lightKept) keepIsoShading(rays, rayColumnsCast, rayRowsCast);
 +	if (keeping) keepIsoShading(rays, rayColumnsCast, rayRowsCast);
 +	if (!setTargets(rayColumnsCast, rayRowsCast, resultsKind, foveated ? FoveaLayer : 0))
 +	{
++		if (keeping) isoKept.latest = -1;
 +		Log(LOG_WARNING) << "OpenXcom3D GPU: this card can't draw into the pictures the rays need";
 +		return false;
 +	}
@@ -38213,7 +38377,6 @@ index 000000000..98d72c749
 +	// CPU's rays is of one ray a pixel.
 +	stages.begin(StageRays);
 +	Gl::Viewport(0, 0, rayColumnsCast, rayRowsCast);
-+	const int samples = resolveProgram && frame.palette && !resultsKind ? (frame.samples >= 4 ? 4 : frame.samples >= 2 ? 2 : 1) : 1;
 +	// (With "VR foveation" and a ray a pixel: in three goes into three smaller sets of pictures, see castFoveaLayers.)
 +	const bool foveaLayers = foveated && foveaInLayers && samples == 1 && frame.pixelSize == 1;
 +	if (foveaLayers)
@@ -38236,7 +38399,7 @@ index 000000000..98d72c749
 +		// OPENXCOM3D_GPU_WALK_PASS=0: in one go, to compare.
 +		static const char *const walkAsked = getenv("OPENXCOM3D_GPU_WALK_PASS");
 +		stages.begin(StageWalkPass);
-+		walkedOn = !spriteOnly && !(walkAsked && std::strcmp(walkAsked, "0") == 0) && !foveated && walkFirst(rays, rayColumnsCast, rayRowsCast, resultsKind == 2);
++		walkedOn = !spriteOnly && !directIso && !(walkAsked && std::strcmp(walkAsked, "0") == 0) && !foveated && walkFirst(rays, rayColumnsCast, rayRowsCast, resultsKind == 2);
 +		Gl::Uniform1i(location("uWalked"), walkedOn ? 1 : 0);
 +		// The light pass after it (see lightFirst), not for 3DIso (it keeps its shadows and creases from frame to frame).
 +		// OPENXCOM3D_GPU_LIGHT_PASS=0: the shading walks them itself, to compare.
@@ -38390,7 +38553,7 @@ index 000000000..98d72c749
 +			// got no ray this frame, and see what an earlier frame left there; so their old contents are kept, as ever.)
 +			Gl::DrawArrays(Gl::TRIANGLES, 0, 3);
 +		}
-+		setTargets(rayColumnsCast, rayRowsCast, false, foveated ? FoveaLayer : 0);
++		if (!setTargets(rayColumnsCast, rayRowsCast, false, foveated ? FoveaLayer : 0)) return false;
 +		Gl::UseProgram(resolveProgram);
 +		Gl::Uniform1i(Gl::GetUniformLocation(resolveProgram, "uSamples"), samples);
 +		for (int ray = 0; ray < samples; ++ray)
@@ -38416,10 +38579,7 @@ index 000000000..98d72c749
 +	if (scaled)
 +	{
 +		const Targets cast = targets[{ rayColumnsCast, rayRowsCast, 0 }];
-+		keepTargets = true; // (the rays' own pictures are read next)
-+		const bool set = setTargets(blockColumns, blockRows, resultsKind == 2 ? 2 : 0);
-+		keepTargets = false;
-+		if (!set)
++		if (!setTargets(blockColumns, blockRows, resultsKind == 2 ? 2 : 0))
 +		{
 +			Log(LOG_WARNING) << "OpenXcom3D GPU: this card can't draw into the pictures the rays need";
 +			return false;
@@ -38554,7 +38714,6 @@ index 000000000..98d72c749
 + */
 +bool FirstPersonGpu::State::buildEffects()
 +{
-+	struct Made { ~Made() { progressMade(1); } } made; // (see openingProgress)
 +	std::string constants;
 +	auto number = [&](const char *name, double value) { constants += std::string("const float ") + name + " = " + glslFloat(value) + ";\n"; };
 +	auto whole = [&](const char *name, int value) { constants += std::string("const int ") + name + " = " + std::to_string(value) + ";\n"; };
@@ -38578,37 +38737,8 @@ index 000000000..98d72c749
 +	whole("EffectQuad", Effects::Quad);
 +	whole("EffectBody", Effects::VoxelBody);
 +	whole("EffectOutlineTexels", Effects::OutlineTexels);
-+	const std::string vertexSource = shaderHead() + VertexSource, effectsSource = shaderHead() + constants + EffectsSource;
-+	const char *sources[2] = { vertexSource.c_str(), effectsSource.c_str() };
-+	const Gl::Enum kinds[2] = { Gl::VERTEX_SHADER, Gl::FRAGMENT_SHADER };
-+	const Gl::UInt built = Gl::CreateProgram();
-+	for (int which = 0; which < 2; ++which)
-+	{
-+		const Gl::UInt shader = Gl::CreateShader(kinds[which]);
-+		Gl::ShaderSource(shader, 1, &sources[which], nullptr);
-+		Gl::CompileShader(shader);
-+		Gl::Int compiled = 0;
-+		Gl::GetShaderiv(shader, Gl::COMPILE_STATUS, &compiled);
-+		if (!compiled)
-+		{
-+			char log[4096] = "";
-+			Gl::GetShaderInfoLog(shader, sizeof(log), nullptr, log);
-+			Log(LOG_ERROR) << "OpenXcom3D GPU: the effects' shader would not compile: " << log;
-+			return false;
-+		}
-+		Gl::AttachShader(built, shader);
-+		Gl::DeleteShader(shader);
-+	}
-+	Gl::LinkProgram(built);
-+	Gl::Int linked = 0;
-+	Gl::GetProgramiv(built, Gl::LINK_STATUS, &linked);
-+	if (!linked)
-+	{
-+		char log[4096] = "";
-+		Gl::GetProgramInfoLog(built, sizeof(log), nullptr, log);
-+		Log(LOG_ERROR) << "OpenXcom3D GPU: the effects' shader would not link: " << log;
-+		return false;
-+	}
++	const Gl::UInt built = compileFragment(constants + EffectsSource, "the effects' shader");
++	if (!built) return false;
 +	Gl::UseProgram(built);
 +	const char *const pictures[7] = { "uRayColor", "uRayDepth", "uRayGlow", "uSeeThrough", "uNotes", "uBodyNote", "uBodyDepth" };
 +	for (int unit = 0; unit < 7; ++unit) Gl::Uniform1i(Gl::GetUniformLocation(built, pictures[unit]), unit);
@@ -38915,14 +39045,14 @@ index 000000000..98d72c749
 +	// (the tiles whose shapes changed since the last 3DIso frame: a tile's parts, its mask, its box and its flags; not its light,
 +	// smoke and the rest, which change all the time)
 +	const size_t tileCount = (size_t)frame.size[0] * frame.size[1] * frame.size[2];
-+	if (sunTiles.size() != tileCount * 4 || sunFlags.size() != tileCount)
++	const bool reset = sunTiles.size() != tileCount * 4 || sunFlags.size() != tileCount;
++	if (reset)
 +	{
 +		sunWhole = true;
 +		sunTiles.assign(tileCount * 4, 0);
 +		sunFlags.assign(tileCount, 0);
 +	}
-+	for (size_t tile = 0; tile < tileCount; ++tile)
-+	{
++	visitTileChanges(frame, sunTilesAtEncode, tileCount, reset, [&](size_t tile) {
 +		Uint32 *kept = &sunTiles[tile * 4];
 +		const Uint32 *now = &tileUints[tile * TileUints];
 +		if (std::memcmp(kept, now, 4 * sizeof(Uint32)) != 0 || sunFlags[tile] != frame.tileFlags[tile])
@@ -38931,7 +39061,7 @@ index 000000000..98d72c749
 +			std::copy(now, now + 4, kept);
 +			sunFlags[tile] = frame.tileFlags[tile];
 +		}
-+	}
++	});
 +	if (frame.swingCount > 0) return false; // (doors swinging: the rays; what changed is made when they've stopped)
 +	if (!sunProgram && !buildSunProgram()) return false;
 +	int rect[4] = { 0, 0, sunTexels[0] - 1, sunTexels[1] - 1 };
@@ -39157,18 +39287,18 @@ index 000000000..98d72c749
 +	// The tiles whose shapes changed since (as 3DIso's kept shading counts them: their parts, box, mask, swinging doors and
 +	// flags): the rows whose reach they're in are made again. A new map: all.
 +	const size_t tileCount = (size_t)frame.size[0] * frame.size[1] * frame.size[2];
-+	if (lightMapTiles.size() != tileCount * LightMapShape || !std::equal(frame.size, frame.size + 3, lightMapSize))
++	const bool reset = lightMapTiles.size() != tileCount * LightMapShape || !std::equal(frame.size, frame.size + 3, lightMapSize);
++	if (reset)
 +	{
 +		lightMapTiles.assign(tileCount * LightMapShape, 0);
 +		std::copy(frame.size, frame.size + 3, lightMapSize);
 +		for (LightMapRow &row : lightMapRows) row.made = false;
 +	}
-+	for (size_t tile = 0; tile < tileCount; ++tile)
-+	{
++	visitTileChanges(frame, lightTilesAtEncode, tileCount, reset, [&](size_t tile) {
 +		const Uint32 *now = &tileUints[tile * TileUints];
 +		const Uint32 shape[LightMapShape] = { now[0], now[1], now[2], now[3], now[5], frame.tileFlags[tile] };
 +		Uint32 *was = &lightMapTiles[tile * LightMapShape];
-+		if (std::memcmp(was, shape, sizeof(shape)) == 0) continue;
++		if (std::memcmp(was, shape, sizeof(shape)) == 0) return;
 +		std::copy(shape, shape + LightMapShape, was);
 +		const int x = (int)(tile % frame.size[0]), y = (int)((tile / frame.size[0]) % frame.size[1]), z = (int)(tile / ((size_t)frame.size[0] * frame.size[1]));
 +		const float low[3] = { x * 16.0f, y * 16.0f, z * 24.0f }, high[3] = { low[0] + 16.0f, low[1] + 16.0f, low[2] + 24.0f };
@@ -39183,7 +39313,7 @@ index 000000000..98d72c749
 +			}
 +			if (away <= (row.reach + 1.0f) * (row.reach + 1.0f)) row.made = false;
 +		}
-+	}
++	});
 +	// Each light its row: the one it had (the same place, start and reach), else one no light of this frame has (one not
 +	// made first, else the longest unused). More lights than rows: the rest cast their rays.
 +	++lightMapFrame;
@@ -39309,15 +39439,7 @@ index 000000000..98d72c749
 +	if (!sameMap) kept.tiles.assign(tileCount * ShapeNumbers, 0);
 +	std::vector<size_t> changed;
 +	bool tooMany = !sameMap;
-+	// (only the tiles the view read anew where this frame's encoding took only those and the last compared here was the one
-+	// before it: no other tile's numbers moved since, see encodeTiles)
-+	const bool listedHere = sameMap && tilesListed && rays.changedTiles && kept.tilesAtEncode + 1 == encodes;
-+	kept.tilesAtEncode = encodes;
-+	const size_t steps = listedHere ? rays.changedTiles->size() : tileCount;
-+	for (size_t step = 0; step < steps; ++step)
-+	{
-+		const size_t tile = listedHere ? (size_t)(*rays.changedTiles)[step] : step;
-+		if (tile >= tileCount) continue;
++	visitTileChanges(rays, kept.tilesAtEncode, tileCount, !sameMap, [&](size_t tile) {
 +		const Uint32 *now = &tileUints[tile * TileUints];
 +		const Uint32 shape[ShapeNumbers] = { now[0], now[1], now[2], now[3], now[5], rays.tileFlags[tile] };
 +		Uint32 *was = &kept.tiles[tile * ShapeNumbers];
@@ -39327,7 +39449,7 @@ index 000000000..98d72c749
 +			else tooMany = true;
 +			std::copy(shape, shape + ShapeNumbers, was);
 +		}
-+	}
++	});
 +	// The camera: the same but for its middle, which may have slid (parallel rays, or the far eye's of a turned 3DIso); and
 +	// how far, in the rays' pixels.
 +	const float *sun = rays.colors->sunDir;
@@ -39417,7 +39539,6 @@ index 000000000..98d72c749
 +	kept.shadows = rays.shadows;
 +	kept.soft = rays.softShadows;
 +	kept.creases = rays.ambientOcclusion;
-+	kept.taken = take;
 +	// The program: the last frame's to take from, or none.
 +	Gl::UseProgram(program->id);
 +	Gl::Uniform1i(location("uIsoKeptOn"), take ? 1 : 0);
@@ -39446,6 +39567,8 @@ index 000000000..98d72c749
 +			char log[4096] = "";
 +			Gl::GetShaderInfoLog(shader, sizeof(log), nullptr, log);
 +			Log(LOG_ERROR) << "OpenXcom3D GPU: " << what << " would not compile: " << log;
++			Gl::DeleteShader(shader);
++			Gl::DeleteProgram(built);
 +			return 0;
 +		}
 +		Gl::AttachShader(built, shader);
@@ -39459,6 +39582,7 @@ index 000000000..98d72c749
 +		char log[4096] = "";
 +		Gl::GetProgramInfoLog(built, sizeof(log), nullptr, log);
 +		Log(LOG_ERROR) << "OpenXcom3D GPU: " << what << " would not link: " << log;
++		Gl::DeleteProgram(built);
 +		return 0;
 +	}
 +	return built;
@@ -40073,37 +40197,8 @@ index 000000000..98d72c749
 +{
 +	const std::string constants = std::string("const float ZScale = ") + glslFloat(ZScale) + ";\nconst float VoxelSplatHalfMax = " + glslFloat(VoxelSplatHalfMax)
 +		+ ";\nconst float VoxelOutlineFrom = " + glslFloat(VoxelOutlineFrom) + ";\n";
-+	const std::string vertexSource = shaderHead() + constants + BodyVertexSource, fragmentSource = shaderHead() + BodyFragmentSource;
-+	const char *sources[2] = { vertexSource.c_str(), fragmentSource.c_str() };
-+	const Gl::Enum kinds[2] = { Gl::VERTEX_SHADER, Gl::FRAGMENT_SHADER };
-+	const Gl::UInt built = Gl::CreateProgram();
-+	for (int which = 0; which < 2; ++which)
-+	{
-+		const Gl::UInt shader = Gl::CreateShader(kinds[which]);
-+		Gl::ShaderSource(shader, 1, &sources[which], nullptr);
-+		Gl::CompileShader(shader);
-+		Gl::Int compiled = 0;
-+		Gl::GetShaderiv(shader, Gl::COMPILE_STATUS, &compiled);
-+		if (!compiled)
-+		{
-+			char log[4096] = "";
-+			Gl::GetShaderInfoLog(shader, sizeof(log), nullptr, log);
-+			Log(LOG_ERROR) << "OpenXcom3D GPU: the voxel bodies' shader would not compile: " << log;
-+			return false;
-+		}
-+		Gl::AttachShader(built, shader);
-+		Gl::DeleteShader(shader);
-+	}
-+	Gl::LinkProgram(built);
-+	Gl::Int linked = 0;
-+	Gl::GetProgramiv(built, Gl::LINK_STATUS, &linked);
-+	if (!linked)
-+	{
-+		char log[4096] = "";
-+		Gl::GetProgramInfoLog(built, sizeof(log), nullptr, log);
-+		Log(LOG_ERROR) << "OpenXcom3D GPU: the voxel bodies' shader would not link: " << log;
-+		return false;
-+	}
++	const Gl::UInt built = compileFragment(BodyFragmentSource, "the voxel bodies' shader", constants + BodyVertexSource);
++	if (!built) return false;
 +	Gl::UseProgram(built);
 +	Gl::Uniform1i(Gl::GetUniformLocation(built, "uRayDepth"), 1);
 +	Gl::Uniform1i(Gl::GetUniformLocation(built, "uVoxels"), BufferCount + 3);
@@ -40678,6 +40773,10 @@ index 000000000..98d72c749
 +		for (int kind : kinds)
 +		{
 +			if (kind & (4 | 256)) continue;
++			// Supersampled frames bypass the single-ray lighting passes in castRays.
++			// Keep the plain self-check and the fallback if the resolve shader failed.
++			// Switching supersampling off triggers a fresh prebuild via programExtras.
++			if (kind && (extras & 4) && state.resolveProgram) continue;
 +			if (kind & 64)
 +			{
 +				if (!buildingStopped) state.variantFor(kind, 4096, true); // (the mirrors' second go's, see castRays)
@@ -40777,6 +40876,13 @@ index 000000000..98d72c749
 +		state.modelInfo.assign(4, 0);
 +		state.solidRows.assign(MaskRows, 0);
 +		state.resetSurfaces();
++		// A new battle may reuse model numbers and map dimensions. Those numbers
++		// no longer identify the same geometry or sprite bytes.
++		state.sunWhole = true;
++		state.sunReady = false;
++		state.lightMapTiles.clear();
++		state.isoKept.latest = -1;
++		state.isoBytesSent = 0;
 +		state.lastParts.clear();
 +		state.lastSolid.clear();
 +		state.modelsChanged = state.solidsChanged = true;
@@ -42106,10 +42212,10 @@ index 000000000..bab98a04e
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..42737fbd1
+index 000000000..691c9a47e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,5192 @@
+@@ -0,0 +1,5194 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -45665,6 +45771,8 @@ index 000000000..42737fbd1
 +	// rays a pixel), a little before it. Nothing in the way before there, so the ray meets what it would have met.
 +	float reach = uMaxDistance, primeShift = 0.0;
 +#ifdef PASSES
++	// lightFirst skips this texture entirely when neither result is used.
++	if (uShadows != 0 || uAmbientOcclusion != 0)
 +	{
 +		uvec4 lit = texelFetch(uLight, rayPixel, 0);
 +		sunBlockedFound = uintBitsToFloat(lit.x);
@@ -46111,7 +46219,7 @@ index 000000000..42737fbd1
 +	if (uAmbientOcclusion != 0 && !hit.emissive && hit.t < CreaseFadeTo) closed = crease(rayOrigin + rayDirection * hit.t + normal * 0.5, normal);
 +#endif
 +	float daylight = uUnderwater != 0 || uOvercast != 0 || uSky == SkyVoid ? 0.0 : 1.0 - uNight;
-+	if (daylight > 0.3 && dot(normal, uSunDir) > 0.05 && hit.t < 640.0)
++	if (uShadows != 0 && daylight > 0.3 && dot(normal, uSunDir) > 0.05 && hit.t < 640.0)
 +	{
 +#ifdef ISO_KEPT
 +		if (keptBlocked >= 0.0) blocked = keptBlocked;
@@ -49615,10 +49723,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..c99e771e6
+index 000000000..7b24fc7ad
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6017 @@
+@@ -0,0 +1,6061 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -52313,7 +52421,9 @@ index 000000000..c99e771e6
 +	_view->setCameraUnit(unit);
 +	const Position position = unit->getPosition();
 +	const int unitSize = unit->getArmor()->getSize();
-+	_view->setEye(position.x * 16.0 + 8.0 * unitSize, position.y * 16.0 + 8.0 * unitSize, eyeHeight(unit));
++	double eye[3] = { position.x * 16.0 + 8.0 * unitSize, position.y * 16.0 + 8.0 * unitSize, eyeHeight(unit) };
++	clearEye(unit, eye, (unit->getDirection() * 45.0 - 90.0) * Pi / 180.0);
++	_view->setEye(eye[0], eye[1], eye[2]);
 +	_view->lookAlong(unit->getDirection());
 +	_view->setShowFacing(false);
 +	_view->setFieldOfView(fieldOfViewNow(), 1.0);
@@ -53423,13 +53533,16 @@ index 000000000..c99e771e6
 +	// is the game's own work and its wait for the next frame)
 +	struct FrameLog
 +	{
-+		bool on;
++		bool verbose;
 +		std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
 +		Game *game;
++		bool iso = false;
++		double cards = 0.0, submit = 0.0;
 +		~FrameLog()
 +		{
-+			if (!on) return;
++			if (!verbose && !iso) return;
 +			static double everySum = 0.0, worst = 0.0, drawnSum = 0.0, flipSum = 0.0;
++			static double cardSum = 0.0, submitSum = 0.0;
 +			static int frames = 0;
 +			static std::chrono::steady_clock::time_point previous;
 +			static bool begun = false;
@@ -53437,13 +53550,23 @@ index 000000000..c99e771e6
 +			if (begun)
 +			{
 +				const double every = std::chrono::duration<double, std::milli>(started - previous).count();
++				if (!verbose && every > 1000.0)
++				{
++					everySum = worst = drawnSum = flipSum = cardSum = submitSum = 0.0;
++					frames = 0;
++					previous = started;
++					return;
++				}
 +				// (a frame over a tenth of a second on its own line: a freeze, with what the log says just before it)
-+				if (every >= 100.0) { Log(LOG_INFO) << "OpenXcom3D: a slow frame, " << (int)every << " ms"; }
++				if (verbose && every >= 100.0) { Log(LOG_INFO) << "OpenXcom3D: a slow frame, " << (int)every << " ms"; }
 +				everySum += every;
 +				worst = std::max(worst, every);
 +				drawnSum += std::chrono::duration<double, std::milli>(now - started).count();
 +				flipSum += FirstPerson::lastFlipTime();
-+				if (++frames == 120)
++				cardSum += cards;
++				submitSum += submit;
++				++frames;
++				if (verbose ? frames == 120 : everySum >= 60000.0)
 +				{
 +					// (SDL's video driver too: x11, wayland, ... a slow flip may be the desktop's way of showing the window)
 +#if SDL_VERSION_ATLEAST(2, 0, 0)
@@ -53455,10 +53578,12 @@ index 000000000..c99e771e6
 +					const char *videoDriver = SDL_VideoDriverName(videoName, (int)sizeof(videoName));
 +#endif
 +					Log(LOG_INFO) << "OpenXcom3D: the frame every " << everySum / frames << " ms (" << (int)std::lround(1000.0 * frames / std::max(1.0, everySum))
-+						<< " fps, worst " << worst << " ms): the battlescape drawn in " << drawnSum / frames << " ms, the flip " << flipSum / frames << " ms (display "
++						<< " fps, worst " << worst << " ms): the battlescape drawn in " << drawnSum / frames << " ms (including inset cameras "
++						<< cardSum / frames << " ms, 3DIso submission " << submitSum / frames << " ms), the flip " << flipSum / frames
++						<< " ms, outside blit and flip " << (everySum - drawnSum - flipSum) / frames << " ms (display "
 +						<< (display ? display->w : 0) << "x" << (display ? display->h : 0) << "x" << (display ? (int)display->format->BitsPerPixel : 0) << ", the game's screen "
 +						<< game->getScreen()->getWidth() << "x" << game->getScreen()->getHeight() << ", SDL video " << (videoDriver ? videoDriver : "?") << ")";
-+					everySum = worst = drawnSum = flipSum = 0.0;
++					everySum = worst = drawnSum = flipSum = cardSum = submitSum = 0.0;
 +					frames = 0;
 +				}
 +			}
@@ -53532,6 +53657,11 @@ index 000000000..c99e771e6
 +	// The game's own surfaces (in full 3D only its warnings and debug text). 3DIso is drawn in the
 +	// map's place, under the HUD, and the map then isn't (where 3DIso is empty, the screen's black shows).
 +	const bool isoShown = _isoView && _isoView->getVisible() && !full3D;
++	frameLog.iso = isoShown && _game->isState(_state);
++	const Uint32 now = SDL_GetTicks();
++	const Uint32 period = now - _isoBlitTick;
++	_isoBlitMs = frameLog.iso && _isoBlitTick && period < 1000 ? _isoBlitMs * 0.875 + period * 0.125 : 0.0;
++	_isoBlitTick = frameLog.iso ? now : 0;
 +	// (3DIso at the display's own resolution, extra "display": laid into the display wherever the HUD leaves the key, as the 3D
 +	// view at "3D resolution: Display", see FirstPerson::presentView)
 +	// (only at the display's picture's own size, which a frame after the display changed it may not be yet; at the map's own
@@ -53563,13 +53693,15 @@ index 000000000..c99e771e6
 +	// (not while the player drags the map: the picture then shows the frame it was dragged to, under the mouse, as the map's
 +	// own art; a player, GitHub issue #291: "everything should be solidly moving together, ala normal iso". The frame after
 +	// a drag is drawn in one go too, the card's last one having been shown already.)
-+	const bool isoDragged = _state->_isMouseScrolling;
++	// Ctrl rotations and pans also need the current frame under the pointer.
++	const bool isoDragged = _state->_isMouseScrolling || (_isoFreeDrag.modifierDrag && _isoFreeDrag.moved);
 +	const bool isoPipelined = !noPipe && !isoDragged && _isoPipelined && _isoView && _isoPipeSize[0] == _isoView->getWidth() && _isoPipeSize[1] == _isoView->getHeight();
 +	// A popup pauses battlescape updates but still blits the battle underneath. Finishing a queued frame preserves
 +	// its redraw request, so starting another here would render the paused world on every popup frame. At Display
 +	// resolution this also slows the popup's animation. Finish the pending frame above, then let the ordinary blit
 +	// consume any redraw once and reuse that picture until the battle resumes (or the view is invalidated again).
 +	const bool isoCanStart = !noAhead && _game->isState(_state) && (isoPresented || isoMapSized);
++	const auto cardStart = std::chrono::steady_clock::now();
 +	if (isoCanStart)
 +	{
 +		// (the other views on the card drawn first, the map camera's: drawn after the frame is sent, they'd wait for it)
@@ -53578,7 +53710,13 @@ index 000000000..c99e771e6
 +			if (other && other->shown()) other->drawIfAsked();
 +		}
 +	}
++	const auto submitStart = std::chrono::steady_clock::now();
 +	const bool isoAhead = isoCanStart && _isoView->startCardFrame();
++	if (isoCanStart)
++	{
++		frameLog.cards = std::chrono::duration<double, std::milli>(submitStart - cardStart).count();
++		frameLog.submit = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - submitStart).count();
++	}
 +	const bool isoShowLast = isoAhead && isoPipelined;
 +	_isoPipelined = isoAhead && !isoDragged;
 +	if (isoAhead)
@@ -54169,8 +54307,8 @@ index 000000000..c99e771e6
 +	if (flareKey && !_isoFlareKeyDown && _isoMode == 1 && !isActive() && !_isoFlight.on) throwIsoFlare();
 +	_isoFlareKeyDown = flareKey;
 +	int extrasNow = _isoExtrasOn ? _isoExtras : 0;
-+	// (nothing laid into the display, see isoDisplay above: the map's size and the palette's colours, the render scale's
-+	// rays only for a picture at the display's size, see FirstPersonGpu's rayScale)
++	// Without display presentation use the map's size and palette. Terrain ray
++	// density is independent of the output size (see renderScalePercent).
 +	if (!FirstPerson::canPresentAtDisplaySize()) extrasNow &= ~(FirstPersonView::IsoExtraDisplay | FirstPersonView::IsoExtraTrueColour);
 +	_isoView->setIsoExtras(extrasNow);
 +	_isoView->setParticles((extrasNow & FirstPersonView::IsoExtraEffects) != 0); // (its own sparks, blood, debris)
@@ -55112,11 +55250,12 @@ index 000000000..c99e771e6
 +	}
 +	if (event.type == SDL_MOUSEMOTION && _isoFreeDrag.button)
 +	{
++		const double fromStartX = mouseX - _isoFreeDrag.startX, fromStartY = mouseY - _isoFreeDrag.startY;
++		if (!_isoFreeDrag.moved && fromStartX * fromStartX + fromStartY * fromStartY < 9.0) return true; // (not yet a drag: maybe a click)
++		// Count the whole first movement once the gesture becomes a drag.
 +		const double moveX = mouseX - _isoFreeDrag.lastX, moveY = mouseY - _isoFreeDrag.lastY;
 +		_isoFreeDrag.lastX = mouseX;
 +		_isoFreeDrag.lastY = mouseY;
-+		const double fromStartX = mouseX - _isoFreeDrag.startX, fromStartY = mouseY - _isoFreeDrag.startY;
-+		if (!_isoFreeDrag.moved && fromStartX * fromStartX + fromStartY * fromStartY < 9.0) return true; // (not yet a drag: maybe a click)
 +		_isoFreeDrag.moved = true;
 +		// (how fast it moves, smoothed over the last moves: what glides on when it's let go)
 +		const Uint32 now = SDL_GetTicks();
@@ -55145,8 +55284,21 @@ index 000000000..c99e771e6
 +		if (turningDrag)
 +		{
 +			// (a third of a degree a pixel across; tilted between 10 and 80 degrees down)
-+			_isoTurnTarget += turnStep;
-+			_isoTiltTarget = std::clamp(_isoTiltTarget + tiltStep, -20.0, 50.0);
++			if (_isoFreeDrag.modifierDrag)
++			{
++				// Ctrl-drag takes over at the visible angle, even during a quarter turn.
++				// Keep the easing endpoints together so the 450 ms button animation
++				// cannot restart on each event or pull the camera back on release (#334).
++				_isoTurnNow += turnStep;
++				_isoTiltNow = std::clamp(_isoTiltNow + tiltStep, -20.0, 50.0);
++				_isoTurnFrom = _isoTurnEased = _isoTurnTarget = _isoTurnNow;
++				_isoTiltFrom = _isoTiltEased = _isoTiltTarget = _isoTiltNow;
++			}
++			else
++			{
++				_isoTurnTarget += turnStep;
++				_isoTiltTarget = std::clamp(_isoTiltTarget + tiltStep, -20.0, 50.0);
++			}
 +		}
 +		else
 +		{
@@ -55638,10 +55790,10 @@ index 000000000..c99e771e6
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..1a0c4358f
+index 000000000..cd9ae4bd5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1946 @@
+@@ -0,0 +1,1947 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -55860,8 +56012,7 @@ index 000000000..1a0c4358f
 +	static void blastReached(BattlescapeState *state, const Position &center, const std::map<Tile*, int> &tiles);
 +	/// Setting "Obliteration": a unit beyond the game's overkill bursts in the 3D view (see FirstPerson::unitHitLanded).
 +	static void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type);
-+	/// ...one a hit with too little damage to burst it took past its overkill: the hit tears through it as it goes down (see
-+	/// unitObliteratedSoftly); `bodyKept` where the game leaves its corpse.
++	/// Soft hits keep the normal death animation and sound. bodyKept is false only when OXCE removes the corpse.
 +	static void unitObliteratedSoftly(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type, BattleUnit *striker, const BattleItem *weapon, bool melee, bool bodyKept);
 +	/// Setting "Kill feed": what took a unit's health to nothing, no one's hit (see FirstPerson::noteHealthDamage), and a unit
 +	/// killed or knocked out (see FirstPerson::casualty), for the battle's feed (see FirstPersonKillFeed).
@@ -57028,6 +57179,8 @@ index 000000000..1a0c4358f
 +	/// When each camera's card was last asked for a new picture (see aimHelmetCamera: CameraCardEveryMs apart at least).
 +	std::unordered_map<const FirstPersonView*, Uint32> _cameraAsked;
 +	static constexpr Uint32 CameraCardEveryMs = 30;
++	Uint32 _isoBlitTick = 0;
++	double _isoBlitMs = 0.0; // Smoothed display cadence, independent of simulation ticks.
 +	/// Where a soldier's helmet camera is: at their eyes, on the move as far along the step as they are.
 +	void helmetEye(const BattleUnit *unit, double eye[3]) const;
 +	/// Glides a helmet camera just aimed to where it was aimed, between the game's small steps and turns.
@@ -57590,10 +57743,10 @@ index 000000000..1a0c4358f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeCamera.cpp b/src/FirstPerson/FirstPersonModeCamera.cpp
 new file mode 100644
-index 000000000..124903105
+index 000000000..5e9b7ecad
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeCamera.cpp
-@@ -0,0 +1,1046 @@
+@@ -0,0 +1,1055 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -57705,8 +57858,8 @@ index 000000000..124903105
 +/**
 + * Zooms the view in while the zoom key (U) or, in mouse look, the right button is held (setting
 + * "Zoom"): the view glides in to ZoomFactor times closer over ZoomSeconds (ZoomBoostFactor times with the jump key
-+ * held too), and back out when let go. Each additional 1x takes the same time. The scope readout and
-+ * the camera projection both use this magnification (see updateScope and fieldOfViewNow).
++ * held too), and back out when let go. Each doubling takes the same time, so 4x to 8x
++ * takes half as long as 1x to 4x. The readout and projection use the same magnification.
 + * Only the view changes: the crosshair, the aim, the shot and the hit chance stay as they are.
 + * The mouse and the turn keys turn the view that much slower meanwhile (see turnByMouse,
 + * turnWithKeys).
@@ -57721,8 +57874,10 @@ index 000000000..124903105
 +	// doesn't jump meanwhile: see keyboard.)
 +	const bool boosted = zoomedIn && isKeyHeld(Options::keyFpsJump);
 +	const double target = boosted ? ZoomBoostFactor : zoomedIn ? ZoomFactor : 1.0;
-+	const double step = (ZoomFactor - 1.0) * elapsedSeconds / ZoomSeconds;
-+	_zoom += std::clamp(target - _zoom, -step, step);
++	if (_zoom == target || elapsedSeconds <= 0.0) return;
++	// Apply the ratio to the current view so reversing mid-zoom is continuous (#334).
++	const double ratio = std::pow(ZoomFactor, elapsedSeconds / ZoomSeconds);
++	_zoom = _zoom < target ? std::min(target, _zoom * ratio) : std::max(target, _zoom / ratio);
 +}
 +
 +/**
@@ -58421,6 +58576,10 @@ index 000000000..124903105
 + */
 +void FirstPersonMode::clearEye(BattleUnit *unit, double eye[3], double yawRadians) const
 +{
++	// Bob, a landing dip or leaning can undo the clearance at the centre.
++	// Let a lift or falling camera cross the floor that the view has hidden.
++	if (!_rideStart && !_fallStart)
++		eye[2] = std::max(eye[2], _view->minimumEyeZ(eye[0], eye[1], unit->getPosition().z));
 +	TileEngine *tileEngine = _save->getTileEngine();
 +	auto solidAt = [&](double x, double y)
 +	{
@@ -58529,14 +58688,17 @@ index 000000000..124903105
 +		const VoxelType type = tileEngine->voxelCheck(Position(position.x * 16 + middle, position.y * 16 + middle, z), const_cast<BattleUnit*>(unit), true);
 +		return type >= V_FLOOR && type <= V_OBJECT;
 +	};
++	// #339. At a positive terrain level the logical feet may be below the
++	// floor. A plant reaching above them must not be mistaken for a ceiling.
++	const double minimum = _view->minimumEyeZ(position.x * 16 + middle, position.y * 16 + middle, position.z);
 +	int z = (int)std::floor(eye + PressedEyeLower);
 +	if (solid(z))
 +	{
-+		while (z > standZ && solid(z)) --z;
++		while (z > standZ && z > minimum && solid(z)) --z;
 +		// (none free above the floor: the game's own sight kept; and never under the feet)
-+		if (z > standZ) eye = std::min(eye, std::max(standZ + 1.0, z + 0.5 - PressedEyeLower));
++		if (z > standZ && !solid(z)) eye = std::min(eye, std::max(standZ + 1.0, z + 0.5 - PressedEyeLower));
 +	}
-+	return eye;
++	return std::max(eye, minimum);
 +}
 +
 +/**
@@ -61574,10 +61736,10 @@ index 000000000..6902c89e8
 +}
 diff --git a/src/FirstPerson/FirstPersonModeHud.cpp b/src/FirstPerson/FirstPersonModeHud.cpp
 new file mode 100644
-index 000000000..aa0c42112
+index 000000000..d93f29015
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeHud.cpp
-@@ -0,0 +1,3090 @@
+@@ -0,0 +1,3097 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -63353,6 +63515,7 @@ index 000000000..aa0c42112
 +{
 +	// When it's the soldier we're looking through, copy the 3D camera itself (its eye, and its
 +	// yaw by turning the camera by the difference), level. (A live feed: never cut, see aimDeathFeed.)
++	const bool changedUnit = camera->getCameraUnit() != unit;
 +	camera->setCameraUnit(unit);
 +	camera->setFeedCut(FirstPersonView::FeedLive);
 +	const bool throughView = isActive() && unit == _trackedUnit;
@@ -63402,7 +63565,13 @@ index 000000000..aa0c42112
 +	// soldier's cards in 3DIso near 3 ms of a frame at any size (GitHub issue #288, a frame at 2560x1440 timed part by part).
 +	const Uint32 now = SDL_GetTicks();
 +	Uint32 &asked = _cameraAsked[camera];
-+	if (now - asked >= CameraCardEveryMs)
++	// Below 30 FPS the fixed interval redraws the inset on every frame.
++	// Leave time for the main view when the soldier is still. Movement,
++	// aiming, alerts and a new selection keep the normal live feed (#334).
++	const bool idleInset = camera == _mapCamera && _isoView && _isoView->getVisible() && !lookAt && !lookAtPoint
++		&& unit && unit->getStatus() == STATUS_STANDING;
++	const Uint32 interval = idleInset ? (Uint32)std::clamp(1.6 * _isoBlitMs, (double)CameraCardEveryMs, 120.0) : CameraCardEveryMs;
++	if (changedUnit || now - asked >= interval)
 +	{
 +		asked = now;
 +		camera->invalidate();
@@ -64670,10 +64839,10 @@ index 000000000..aa0c42112
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeMovement.cpp b/src/FirstPerson/FirstPersonModeMovement.cpp
 new file mode 100644
-index 000000000..f328dcc71
+index 000000000..e901dc59c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeMovement.cpp
-@@ -0,0 +1,3041 @@
+@@ -0,0 +1,3043 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -65412,6 +65581,7 @@ index 000000000..f328dcc71
 +	tileEngine->calculateFOV(unit);
 +	if (across)
 +	{
++		_stepFrom = _trackedTile; // walkGuidedStep needs the origin even when the unit moves instantly.
 +		_trackedTile = target;
 +	}
 +	std::fill(std::begin(_stepAllowedCache), std::end(_stepAllowedCache), -1);
@@ -66682,10 +66852,11 @@ index 000000000..f328dcc71
 +	// Pushing into a corner between two units or objects standing corner to corner, with the
 +	// diagonal step open (or walking a diagonal tile move): take it (see stepThroughDiagonalGap),
 +	// and let walkGuidedStep move the camera through the gap from the next frame on. Meanwhile it
-+	// stays where it was.
-+	if (!_stepPending && driving && canMove && canAct() && unit->getStatus() == STATUS_STANDING && !noclipOn(unit)
++	// stays where it was. IDCLIP ignores terrain but still stops at other units, so it needs
++	// guidance between two occupied sides. Leave its open-ground movement free.
++	if (!_stepPending && driving && canMove && canAct() && unit->getStatus() == STATUS_STANDING
 +		&& stepThroughDiagonalGap(unit, newEyeX, newEyeY, wantedVelocityX, wantedVelocityY,
-+			_tileMove && _tileMoveTarget.x != _trackedTile.x && _tileMoveTarget.y != _trackedTile.y))
++			_tileMove && _tileMoveTarget.x != _trackedTile.x && _tileMoveTarget.y != _trackedTile.y && !noclipOn(unit)))
 +	{
 +		return;
 +	}
@@ -68326,10 +68497,10 @@ index 000000000..f424425ec
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..69a417c3e
+index 000000000..356a0f60b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6590 @@
+@@ -0,0 +1,6594 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -73132,10 +73303,8 @@ index 000000000..69a417c3e
 + * blood spouts out of the side it went in by and the side it came out by, an armour-piercing one's harder out of the back,
 + * another's out of the front; a blast's sprays out of the side turned from it; a blow's is flung along the swing: the weapon
 + * in hand's in first person (from over its hand's shoulder down onto the crosshair, see drawWeaponPlate), else across the
-+ * blow, as a right hand's swing goes. Where the game leaves no corpse (a mod's own overkill), every view plays its fall
-+ * fading out toward its burst's colour, as one burst in 3DIso without its 3D effects does (see FirstPersonView::fadeObliterated),
-+ * and it cries as ever; where it keeps its corpse (the overkill "Obliteration" On held back; or a kill far past its health, setting "Gore"), it falls and lies as
-+ * any death. One out cold shows it from its body on the floor, gone at once with no corpse. The look only, in the active
++ * blow, as a right hand's swing goes. A kill plays the normal fall and cry. The game's overkill rule still decides whether
++ * a corpse remains. One out cold shows the hit from its body on the floor, gone at once with no corpse. The look only, in the active
 + * first-person or 3DIso view (with its effects); the soldier looked through goes down unseen, as ever.
 + * @param state The battlescape screen.
 + * @param unit The unit.
@@ -73156,19 +73325,25 @@ index 000000000..69a417c3e
 +	const bool lying = unit->getStatus() == STATUS_UNCONSCIOUS;
 +	const int health = std::max(1, (int)unit->getBaseStats()->health), overkill = unit->getOverKillDamage();
 +	const int burn = overkill >= health ? 16 : 16 * overkill / health;
-+	if (!bodyKept)
++	// #340. Only a full burst uses the effects-off fade. Applying it to a soft hit
++	// swapped voxel units for sprites, cut off airborne falls and faded the cry.
++	if (!bodyKept && lying)
 +	{
 +		for (FirstPersonView *each : { mode->_view, mode->_isoView, mode->_preview, mode->_soldierCam, mode->_mapCamera })
 +		{
-+			if (!each) continue;
-+			if (lying) each->hideObliterated(unit);
-+			else each->fadeObliterated(unit, burn, burnsHot(type));
++			if (each) each->hideObliterated(unit);
 +		}
 +	}
 +	const bool isoEffects = mode->isoShowsEffects();
 +	if (!mode->isActive() && !isoEffects)
 +	{
 +		return;
++	}
++	// UnitDieBState skips the collapse for blasts. With no ground item to
++	// draw afterwards, play the existing quick fall without delaying combat.
++	if (!bodyKept && !unit->isOut() && !type->isDirect() && (unit->getVisible() || mode->_save->getDebugMode()))
++	{
++		FirstPerson::noteQuickFall(mode->_save, unit);
 +	}
 +	FirstPersonView *view = isoEffects ? mode->_isoView : mode->_view;
 +	// The way the hit went through it, across the map: a round's or a blow's from the striker's middle to its own (the line of
@@ -73292,7 +73467,7 @@ index 000000000..69a417c3e
 +void FirstPersonMode::deathCryPlayed(BattlescapeState *state, const BattleUnit *unit, int channel)
 +{
 +	const FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-+	if (!mode || !mode->_isoView || !unit || channel < 0) return;
++	if (!mode || !mode->_isoView || !unit || channel < 0 || mode->isActive() || !mode->_isoView->getVisible() || mode->isoShowsEffects()) return;
 +	const int left = mode->_isoView->obliterationFadeLeft(unit);
 +	if (left < 0) return;
 +	Mix_FadeOutChannel(channel, std::max(left, ObliterationCryLeast));
@@ -80246,10 +80421,10 @@ index 000000000..a52e5a4b6
 +}
 diff --git a/src/FirstPerson/FirstPersonQuickDeaths.cpp b/src/FirstPerson/FirstPersonQuickDeaths.cpp
 new file mode 100644
-index 000000000..37d423f7d
+index 000000000..450ab1fdf
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonQuickDeaths.cpp
-@@ -0,0 +1,419 @@
+@@ -0,0 +1,491 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -80304,7 +80479,10 @@ index 000000000..37d423f7d
 +#include <SDL.h>
 +#include "FirstPersonMode.h"
 +#include "FirstPersonViewShared.h"
++#include "../Battlescape/TileEngine.h"
 +#include "../Mod/Armor.h"
++#include "../Mod/Mod.h"
++#include "../Savegame/BattleItem.h"
 +#include "../Savegame/BattleUnit.h"
 +#include "../Savegame/SavedBattleGame.h"
 +#include "../Savegame/Tile.h"
@@ -80365,6 +80543,24 @@ index 000000000..37d423f7d
 +	static std::vector<AirFall> falls;
 +	return falls;
 +}
++
++// #336. Use the ground item's ID, not the unit or a cached sprite. A large
++// body can split into parts and a carrier can pick one up during the fall.
++struct BodyDrop
++{
++	const SavedBattleGame *save;
++	int item;
++	Position landing;
++	Uint32 start;
++	double height;
++
++	double lift(Uint32 now) const
++	{
++		const double seconds = (now - start) / 1000.0;
++		return std::max(0.0, height - 0.5 * AirFallGravity * seconds * seconds);
++	}
++};
++std::vector<BodyDrop> bodyDrops;
 +
 +/**
 + * How far a body coming down from the air has dropped by now, in voxels: by gravity (AirFallGravity
@@ -80573,6 +80769,57 @@ index 000000000..37d423f7d
 +void clearAirFalls()
 +{
 +	airFalls().clear();
++	bodyDrops.clear();
++}
++
++// Blasts already check both tiles. A direct hit or a fire only checked its
++// own tile, even when a full-height object supported a pile one level up.
++void settlePileAbove(SavedBattleGame *save, Tile *tile)
++{
++	Tile *above = save->getAboveTile(tile);
++	if (above && !above->getInventory()->empty() && save->getMod()->getFirstPerson().isEnabled() && above->hasNoFloor(save))
++		save->getTileEngine()->applyGravity(above);
++}
++
++void noteBodyDrop(const SavedBattleGame *save, const BattleItem *item, const Tile *from, const Tile *to)
++{
++	if (!save->getMod()->getFirstPerson().isEnabled() || !item->getUnit() || !item->getUnit()->isOut()) return;
++	const Uint32 now = SDL_GetTicks();
++	// A falling flyer has its own animation. Other bodies can land on the same tile.
++	for (const AirFall &fall : airFalls())
++	{
++		if (fall.save == save && fall.unit == item->getUnit() && airFallDropped(fall, now) < fall.fromZ - fall.landZ) return;
++	}
++	const double height = (from->getPosition().z - to->getPosition().z) * Position::TileZ
++		- from->getTerrainLevel() + to->getTerrainLevel();
++	if (height <= 0.0) return;
++	for (BodyDrop &drop : bodyDrops)
++	{
++		if (drop.save != save || drop.item != item->getId()) continue;
++		if (drop.landing == from->getPosition() && drop.lift(now) > 0.0)
++		{
++			// A second floor gave way. Continue from the same height and speed.
++			drop.height += height;
++			drop.landing = to->getPosition();
++			return;
++		}
++		drop = { save, item->getId(), to->getPosition(), now, height };
++		return;
++	}
++	bodyDrops.push_back({ save, item->getId(), to->getPosition(), now, height });
++}
++
++double bodyDropLift(const SavedBattleGame *save, const BattleItem *item)
++{
++	if (bodyDrops.empty() || !item || !item->getUnit() || !item->getTile()) return 0.0;
++	const Uint32 now = SDL_GetTicks();
++	bodyDrops.erase(std::remove_if(bodyDrops.begin(), bodyDrops.end(),
++		[now](const BodyDrop &drop) { return drop.lift(now) <= 0.0; }), bodyDrops.end());
++	for (const BodyDrop &drop : bodyDrops)
++	{
++		if (drop.save == save && drop.item == item->getId() && drop.landing == item->getTile()->getPosition()) return drop.lift(now);
++	}
++	return 0.0;
 +}
 +
 +/**
@@ -83326,10 +83573,10 @@ index 000000000..11b71b68c
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..663c23920
+index 000000000..78553554b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2531 @@
+@@ -0,0 +1,2532 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -83501,6 +83748,7 @@ index 000000000..663c23920
 +{
 +	// Clear every piece of state that belongs to a battle.
 +	_save = save;
++	_leanCount = 0;
 +	for (auto &entry : _softSmoke) delete entry.second.colors;
 +	_softSmoke.clear();
 +	for (auto &entry : _stippleSmoke) delete entry.second.colors;
@@ -85863,10 +86111,10 @@ index 000000000..663c23920
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..90fa2d977
+index 000000000..ff067de3a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2772 @@
+@@ -0,0 +1,2784 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -86375,6 +86623,8 @@ index 000000000..90fa2d977
 +	void cardAxes(const double world[3], double scale, double column[3], double row[3], double layBack = 0.0) const;
 +	/// Setting "Realistic hitboxes": the height this view stands a unit on at a point (see standingHeight), if it has drawn the map.
 +	bool standingHeightNow(const double world[3], double &height) const;
++	/// Lower bound for a grounded camera, measured above the floor rather than its vegetation.
++	double minimumEyeZ(double x, double y, int level) const;
 +	/// Setting "Realistic hitboxes": where this view drew a unit's feet in its last frame (between the game's small steps as it
 +	/// eases them, see drawUnits), if it drew it then.
 +	bool drawnFeet(const BattleUnit *unit, double feet[3]) const;
@@ -86465,13 +86715,12 @@ index 000000000..90fa2d977
 +		_isoMapSize[0] = mapWidth; _isoMapSize[1] = mapHeight; _isoZoomTotal = zoom;
 +		_uiScale = std::max(1.0, getWidth() / (double)std::max(1, mapWidth));
 +	}
-+	/// 3DIso: the picture's own pixels (its rays) to a pixel of the map's canvas, each way: the zoom, and at the display's
-+	/// resolution the card's "Render scale" (see FirstPersonViewGpuAccess::fillFrame's rayScale). The picture moves in
++	/// 3DIso: rays per pixel of the map's canvas, including zoom and the effective
++	/// GPU render scale (see FirstPersonViewGpuAccess::fillFrame). The picture moves in
 +	/// whole ones of these, so its pixels stay as they are while it scrolls.
 +	double isoRayGrid() const
 +	{
-+		const bool scaled = _gpuCastRays && (_isoExtras & IsoExtraDisplay);
-+		return std::max(1e-6, _isoZoomTotal * (scaled ? renderScalePercent() / 100.0 : 1.0));
++		return std::max(1e-6, _isoZoomTotal * (_gpuCastRays ? renderScalePercent() / 100.0 : 1.0));
 +	}
 +	/// 3DIso: a view pixel's middle on the map's canvas (fractional), and back.
 +	double isoMapX(double viewX) const { return isoMapWidth() / 2.0 + _isoShift[0] + (viewX + 0.5 - getWidth() / 2.0) / _isoZoomTotal; }
@@ -87819,6 +88068,15 @@ index 000000000..90fa2d977
 +	double spriteCardTilt(double elevation, double layBack, bool unit, double leanRoom = NoLeanLimit) const;
 +	/// How far a unit's card may lean back before it reaches the terrain behind the unit, in radians (see spriteCardTilt).
 +	double cardLeanRoom(const double world[3]) const;
++	// A visibility update can ask for the same sprite hundreds of times. Keep only
++	// geometry from this view's current terrain snapshot, never a visibility result.
++	struct LeanSample
++	{
++		double x, y, z, yaw, room;
++		int unitSize;
++	};
++	mutable std::array<LeanSample, 16> _leanSamples{};
++	mutable size_t _leanCount = 0;
 +	/// Draws a sprite standing in the world, depth-tested (or see-through, laid over what's there):
 +	/// all of it, or only the screen rows from bandTop up to bandBottom.
 +	void drawSprite(const SpriteDraw &draw, int bandTop = 0, int bandBottom = 1 << 30);
@@ -87832,6 +88090,7 @@ index 000000000..90fa2d977
 +	// Setting "Render scale" on Auto (see noteDrawTime): the step of RenderScaleSteps the card's rays are cast at now,
 +	// the view's drawing time lately (ms, smoothed), and the frames to wait before the step may change, or go finer.
 +	int _renderScaleStep = 0;
++	int _renderScaleSlow = 0; // consecutive frames over four budgets, capped at three
 +	double _renderScaleTime = 0.0;
 +	int _renderScaleWait = 90, _renderScaleHold = 0; // (the first frames on the card are slow ones: programs still being built)
 +	// (3DIso: the time at the step before the last step coarser, to judge whether it paid; the coarsest step that does, and for
@@ -87993,7 +88252,7 @@ index 000000000..90fa2d977
 +	/// The recorded steps over bands of rows taken from the shared counter (a job for runOnAllThreads).
 +	void drawListBands();
 +	/// The height something on the ground at a point stands at in the view: out of the floor slab.
-+	double standingHeight(const double world[3]) const;
++	double standingHeight(const double world[3], bool unit = false) const;
 +	/// How far a point is raised out of the solid voxels it's in, up to a number of voxels (0 if it's in the open).
 +	int riseOutOfSolid(const double world[3], int maxRaise) const;
 +	/// How steeply the ground in front of something lying at a point rises towards the camera, within its reach.
@@ -88431,7 +88690,8 @@ index 000000000..90fa2d977
 +	/// Leaves a bullet hole or scorch mark.
 +	void addDecal(const float pos[3], int size, int darkness);
 +	/// Setting "Gore": a drop of a burst's blood met a wall, a floor or a ceiling there: it stains it (see drawDecals).
-+	void addGore(const float pos[3], Uint8 color, float radius, int face = -1);
++	void addGore(const float pos[3], Uint8 color, float radius, int face = -1, bool unseen = false);
++	void unseenAftermath(const BattleUnit *unit, const Tile *tile, bool soft, bool lying);
 +	/// The screen rectangle round a shade on the ground.
 +	bool groundShadeBox(const double centre[3], double reach, double endX, double endY, int &left, int &top, int &right, int &bottom) const;
 +	/// Draws the bullet holes, scorch marks and blackened ground.
@@ -90704,10 +90964,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..e29fa98c8
+index 000000000..60862e3de
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1716 @@
+@@ -0,0 +1,1746 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -90764,6 +91024,7 @@ index 000000000..e29fa98c8
 +#include "../Engine/Options.h"
 +#include "../Mod/Mod.h"
 +#include "../Savegame/SavedBattleGame.h"
++#include "FirstPersonApi.h"
 +#include "FirstPersonGpu.h"
 +#include "FirstPersonViewShared.h"
 +#include "FirstPersonViewRayWalk.h"
@@ -90804,7 +91065,12 @@ index 000000000..e29fa98c8
 +/// "Light shafts" (with "True colour"), "Supersampling", "Surface relief", "Metallic surfaces", 3DIso.
 +int programExtras()
 +{
-+	return (Options::fpsTrueColor && Options::fpsColoredLights ? 1 : 0) | (Options::fpsTrueColor && Options::fpsReflections ? 2 : 0) | (Options::fpsTrueColor && Options::fpsLightShafts ? 8 : 0)
++	// Palette views and insets never request mirrors. Even a full-colour 3DIso
++	// frame disables reflections in fillFrame. Avoid compiling those large
++	// shaders on first launch when only the Battlescape canvas can be shown.
++	const bool colourView = Options::fpsTrueColor && (FirstPerson::viewResolutionOnDisplay() || Options::fpsVrMode != 0);
++	const bool colourLights = colourView || (Options::fpsIso && Options::fpsTrueColor);
++	return (colourLights && Options::fpsColoredLights ? 1 : 0) | (colourView && Options::fpsReflections ? 2 : 0) | (colourLights && Options::fpsLightShafts ? 8 : 0)
 +		| (Options::fpsSupersampling > 0 ? 4 : 0) | (Options::fpsSurfaceRelief > 0 ? 16 : 0) | (Options::fpsMetallic > 0 ? 128 : 0)
 +		| (Options::fpsIso ? 256 : 0); // (3DIso's too, research)
 +}
@@ -90892,6 +91158,11 @@ index 000000000..e29fa98c8
 +
 +namespace
 +{
++
++int requestedSamples()
++{
++	return Options::fpsSupersampling >= 2 ? 4 : Options::fpsSupersampling == 1 ? 2 : 1;
++}
 +
 +/// Sums over the shadow run's frames since its last line in the log.
 +struct ShadowStats
@@ -91257,8 +91528,8 @@ index 000000000..e29fa98c8
 +	// (Auto on the card: a ray a pixel whatever the view's size, which is what the card is for; a small view always has one,
 +	// and so has an eye's picture.)
 +	frame.pixelSize = scale > 1 || view._eyePass || width * height <= SmallViewPixels || Options::fpsPixelSize == 0 ? 1 : std::clamp(Options::fpsPixelSize, 1, 3);
-+	// (3DIso: only at the display's resolution, the owner's word; at the map's it is cast in full)
-+	frame.rayScale = scale > 1 || ((view._iso || view._isoTurned) && !(view._isoExtras & FirstPersonView::IsoExtraDisplay)) ? 1.0f : 100.0f / view.renderScalePercent();
++	// Share the effective scale with camera snapping and the frame-rate log.
++	frame.rayScale = scale > 1 ? 1.0f : 100.0f / view.renderScalePercent();
 +	frame.goggles = view._nightVision;
 +	frame.ghostScale = std::clamp(Options::fpsGhostOpacity, 10, 100) / (GhostNearOpacity * 100.0f);
 +	frame.seeThroughCrops = Options::fpsSeeThroughCrops;
@@ -91288,7 +91559,7 @@ index 000000000..e29fa98c8
 +	frame.shadows = Options::fpsShadows;
 +	frame.smoothLighting = view._smoothLighting;
 +	frame.discreetEdge = Options::fpsDiscreetEdge;
-+	frame.samples = Options::fpsSupersampling >= 2 ? 4 : Options::fpsSupersampling == 1 ? 2 : 1;
++	frame.samples = requestedSamples();
 +	frame.softShadows = Options::fpsSoftShadows;
 +	frame.allLightShadows = Options::fpsAllLightShadows;
 +	frame.ambientOcclusion = Options::fpsAmbientOcclusion;
@@ -91474,7 +91745,6 @@ index 000000000..e29fa98c8
 +			frame.orthoSpan = (float)view._isoBack;
 +		}
 +		frame.pixelSize = 1;
-+		// (setting "Render scale" at the display's resolution only: see where rayScale is set above)
 +		frame.reflections = false;
 +		frame.mirrorUnits = nullptr;
 +	}
@@ -91715,6 +91985,14 @@ index 000000000..e29fa98c8
 +	{
 +		return 100;
 +	}
++	// Battlescape 3DIso used to log the requested scale but always cast at 100%.
++	// Honor a manual scale for 3D terrain. Keep Auto, original sprites and fades
++	// on the map pixel grid. The HUD and units are composed at the output size.
++	if ((_iso || _isoTurned) && !(_isoExtras & IsoExtraDisplay)
++		&& (Options::fpsRenderScale == 0 || _isoVoxelShare < 1.0f))
++	{
++		return 100;
++	}
 +	return Options::fpsRenderScale == 0 ? RenderScaleSteps[std::clamp(_renderScaleStep, 0, RenderScaleStepCount - 1)] : std::clamp(Options::fpsRenderScale, 50, 100);
 +}
 +
@@ -91755,7 +92033,12 @@ index 000000000..e29fa98c8
 +		<< (_frameRateFrames - 1) / seconds << " frames a second, each drawn in " << _frameRateDrawMs / _frameRateFrames << " ms";
 +	if (_frameRateCardFrames * 2 > _frameRateFrames)
 +	{
-+		line << " (rays on the card, Render scale " << renderScalePercent() << "%" << (Options::fpsRenderScale == 0 ? " on Auto)" : ")");
++		// Record the options alongside effective scale. A 4x sample request
++		// can explain a large difference between otherwise identical reports.
++		line << " (rays on the card, Render scale " << renderScalePercent() << "%" << (Options::fpsRenderScale == 0 ? " on Auto" : "")
++			<< ", Supersampling set to " << requestedSamples() << "x, Surface relief " << Options::fpsSurfaceRelief;
++		if (_iso || _isoTurned) line << ", Map camera " << Options::fpsMapCamera;
++		line << ")";
 +	}
 +	else
 +	{
@@ -91776,23 +92059,30 @@ index 000000000..e29fa98c8
 + * It goes by the time smoothed over the last frames, waits after each change for the new
 + * scale's times, and after a step back to coarser waits longer before it tries finer again,
 + * so the picture doesn't flick between two scales.
-+ * A frame of several frames' time (a hitch) counts for nothing.
++ * Ignore isolated stalls, but respond to sustained overload even at a high FPS limit.
 + * @param milliseconds How long this frame's drawing took.
 + */
 +void FirstPersonView::noteDrawTime(double milliseconds)
 +{
-+	if (Options::fpsRenderScale != 0 || !_gpuCastRays || getWidth() * getHeight() <= SmallViewPixels)
++	if (Options::fpsRenderScale != 0 || !_gpuCastRays || getWidth() * getHeight() <= SmallViewPixels
++		|| ((_iso || _isoTurned) && !(_isoExtras & IsoExtraDisplay)))
 +	{
 +		_renderScaleTime = 0.0;
++		_renderScaleSlow = 0;
 +		return;
 +	}
 +	const double budget = 1000.0 / (Options::FPS > 0 ? Options::FPS : 60) * RenderScaleBudget;
-+	// (A frame far over any other isn't the rays': the card building a program at a battle's start, a map loading.)
++	// A shader compile can take seconds. Repeated frames over budget on a big
++	// map are real load. Resetting the wait on each one pinned Auto at 100%.
 +	if (milliseconds > budget * 4.0)
 +	{
-+		_renderScaleWait = std::max(_renderScaleWait, 20);
-+		return;
++		if (_renderScaleSlow < 3)
++		{
++			++_renderScaleSlow;
++			return;
++		}
 +	}
++	else _renderScaleSlow = 0;
 +	_renderScaleTime = _renderScaleTime > 0.0 ? _renderScaleTime * 0.85 + milliseconds * 0.15 : milliseconds;
 +	if (_renderScaleHold > 0) --_renderScaleHold;
 +	if (_renderScaleWait > 0)
@@ -99071,10 +99361,10 @@ index 000000000..68489f75e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 000000000..849780e33
+index 000000000..a97882469
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
-@@ -0,0 +1,2927 @@
+@@ -0,0 +1,2938 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -99597,6 +99887,9 @@ index 000000000..849780e33
 +/// (the oldest go first).
 +const double GoreRadiusMost = 3.0, GoreJoin = 0.75;
 +const size_t GoreStainsMost = 3000;
++// Keep the five-integer save record. The low byte is the colour, bits 8..10
++// the surface normal. Hidden stains cannot merge into a visible one (#335).
++constexpr int GoreUnseen = 1 << 11;
 +
 +/**
 + * Setting "Gore": a drop of the blood a unit burst into (setting "Obliteration") met a wall, a floor or a
@@ -99612,12 +99905,12 @@ index 000000000..849780e33
 + * @param radius The stain's radius, in voxels (a drop's see GoreDropRadius; a burst's pool on the floor, GorePoolRadius).
 + * @param face The way the face looks (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z), or -1 if not known.
 + */
-+void FirstPersonView::addGore(const float pos[3], Uint8 color, float radius, int face)
++void FirstPersonView::addGore(const float pos[3], Uint8 color, float radius, int face, bool unseen)
 +{
 +	if (!_save || !color) return;
 +	std::vector<int> &gore = _save->getGore();
 +	const int x = (int)std::lround(pos[0] * 8.0), y = (int)std::lround(pos[1] * 8.0), z = (int)std::lround(pos[2] * 8.0);
-+	const int colorAndFace = (int)color | (face >= 0 && face < 6 ? face + 1 : 0) << 8;
++	const int colorAndFace = (int)color | ((face >= 0 && face < 6 ? face + 1 : 0) << 8) | (unseen ? GoreUnseen : 0);
 +	for (size_t at = 0; at + 4 < gore.size(); at += 5)
 +	{
 +		if (gore[at + 3] != colorAndFace) continue; // (the same blood on the same way of face)
@@ -99869,10 +100162,18 @@ index 000000000..849780e33
 +			}
 +			return -1;
 +		};
-+		const std::vector<int> &gore = _save->getGore();
++		std::vector<int> &gore = _save->getGore();
 +		for (size_t at = 0; at + 4 < gore.size(); at += 5)
 +		{
 +			const double world[3] = { gore[at] / 8.0, gore[at + 1] / 8.0, gore[at + 2] / 8.0 };
++			if (gore[at + 3] & GoreUnseen)
++			{
++				// Discovery alone is stale in a room the squad has already left.
++				// Once seen, this becomes an ordinary persistent floor mark.
++				const Tile *tile = _save->getTile(Position((int)world[0], (int)world[1], (int)world[2]).toTile());
++				if (!tile || (!_save->getDebugMode() && (!tile->isDiscovered(O_FLOOR) || tile->getVisible() <= 0))) continue;
++				gore[at + 3] &= ~GoreUnseen;
++			}
 +			const int face = gore[at + 3] >> 8 ? (gore[at + 3] >> 8) - 1 : faceOf(world);
 +			if (face >= 0 && face < 6 && (_eye[face / 2] - world[face / 2]) * ((face & 1) ? -1.0 : 1.0) <= 0.0) continue;
 +			drawMark(world, gore[at + 4] / 8.0, 1, 0, (Uint8)gore[at + 3]);
@@ -102004,10 +102305,10 @@ index 000000000..849780e33
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..ecf2970ad
+index 000000000..1b1c2a591
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7119 @@
+@@ -0,0 +1,7203 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -103204,6 +103505,14 @@ index 000000000..ecf2970ad
 +	auto started = _collapseStarts.find(unit);
 +	if (started == _collapseStarts.end()) return -1.0;
 +	const int frames = std::max(1, unit->getArmor()->getDeathFrames());
++	// #340. A soft overkill leaves no ground item to finish the voxel fall.
++	// Reach the final pose on the last collapse frame, even after skipped frames.
++	if (unit->getOverKillDamage() > 0)
++	{
++		if (frames == 1 || unit->isOut()) return 1.0;
++		const double elapsed = (now - started->second) / (double)BattlescapeState::DEFAULT_ANIM_SPEED;
++		return std::min(1.0, std::max(elapsed, (double)unit->getFallingPhase()) / (frames - 1));
++	}
 +	return std::min(1.0, (now - started->second) / (double)((frames + 1) * VoxelFallShapeTime));
 +}
 +
@@ -103300,6 +103609,40 @@ index 000000000..ecf2970ad
 +	}
 +}
 +
++// #339. A rice stalk can share a floor's voxel model. A lone column growing
++// out of a broad slab is vegetation, even when it runs through the tile centre.
++// Keep continuous slopes, raised floors and the separate liquid layers intact.
++static int floorColumnTop(const FirstPersonView::VoxelModel &floor, int x, int y, int at)
++{
++	while (at < Position::TileZ && floor.color[at][y][x])
++	{
++		if (at >= 2 && !floor.liquidHeight && x > 0 && x < 15 && y > 0 && y < 15)
++		{
++			const auto &here = floor.color[at], &below = floor.color[at - 1];
++			if (!here[y][x-1] && !here[y][x+1] && !here[y-1][x] && !here[y+1][x]
++				&& below[y][x-1] && below[y][x+1] && below[y-1][x] && below[y+1][x]) break;
++		}
++		++at;
++	}
++	return at;
++}
++
++double FirstPersonView::minimumEyeZ(double x, double y, int level) const
++{
++	if (!_save || level < 0 || level >= _save->getMapSizeZ() || x < 0 || y < 0
++		|| x >= _save->getMapSizeX() * 16 || y >= _save->getMapSizeY() * 16) return 0.0;
++	const int vx = (int)x, vy = (int)y;
++	const int index = _save->getTileIndex(Position(vx / 16, vy / 16, level));
++	const Tile *tile = _save->getTile(index);
++	if (!tile || !tile->getMapData(O_FLOOR)) return 0.0;
++	const int base = level * Position::TileZ;
++	// During the first frame the view has no snapshot yet. Even then the
++	// ceiling search must not push the camera beneath its own tile.
++	const VoxelModel *floor = (int)_tileViews.size() == _save->getMapSizeXYZ() ? _tileViews[index].part[O_FLOOR] : nullptr;
++	const int top = floor ? floorColumnTop(*floor, vx % 16, vy % 16, 0) : 0;
++	return base + std::min(top + 2, Position::TileZ - 1);
++}
++
 +/**
 + * Where something standing on the ground at a point stands in the view: the point raised out
 + * of the solid voxels it is in, by at most StandRaiseMax voxels. The game stands units and items
@@ -103309,7 +103652,7 @@ index 000000000..ecf2970ad
 + * @param world The point on the ground, in voxels.
 + * @return The height to draw it standing at, in voxels.
 + */
-+double FirstPersonView::standingHeight(const double world[3]) const
++double FirstPersonView::standingHeight(const double world[3], bool unit) const
 +{
 +	const int x = (int)std::floor(world[0]), y = (int)std::floor(world[1]);
 +	const int level = (int)std::floor(world[2] / Position::TileZ);
@@ -103325,8 +103668,13 @@ index 000000000..ecf2970ad
 +			if (base > world[2] && (!tile || base - tile->getTerrainLevel() > world[2] + 0.001)) continue;
 +			const VoxelModel *floor = _tileViews[index].part[O_FLOOR];
 +			if (!floor) continue;
-+			int at = std::max(0, (int)std::floor(world[2]) - base);
-+			while (at < Position::TileZ && floor->color[at][y % 16][x % 16]) ++at;
++			const int at = floorColumnTop(*floor, x % 16, y % 16, std::max(0, (int)std::floor(world[2]) - base));
++			// A depressed paddy hides the bottom of the legs. Only units wade.
++			// Do not lift them back onto the rice in riseOutOfSolid below.
++			if (unit && floor->stillWater && !floor->liquidHeight && at > 0 && at <= 4 && tile && tile->getTerrainLevel() > 0)
++				return std::max(world[2], (double)(base + std::max(0, at - tile->getTerrainLevel())));
++			if (at < Position::TileZ && floor->color[at][y % 16][x % 16])
++				return std::max(support, (double)(base + at));
 +			if (at > 0) support = std::max(support, (double)(base + at));
 +			if (floor->liquidHeight && floor->ghost && Options::fpsGhostParts != 0)
 +			{
@@ -103401,7 +103749,7 @@ index 000000000..ecf2970ad
 +	{
 +		return false;
 +	}
-+	height = standingHeight(world);
++	height = standingHeight(world, true);
 +	return true;
 +}
 +
@@ -103450,8 +103798,15 @@ index 000000000..ecf2970ad
 +	{
 +		return CardLeanFree;
 +	}
++	const int unitSize = std::clamp(Options::fpsUnitSize, 80, 100);
++	for (size_t i = 0; i < _leanCount; ++i)
++	{
++		const LeanSample &sample = _leanSamples[i];
++		if (sample.x == world[0] && sample.y == world[1] && sample.z == world[2]
++			&& sample.yaw == _yaw && sample.unitSize == unitSize) return sample.room;
++	}
 +	const double level[2] = { std::cos(_yaw), std::sin(_yaw) }, across[2] = { -level[1], level[0] };
-+	const double top = UnitCardHeight * std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
++	const double top = UnitCardHeight * unitSize / 100.0;
 +	double room = CardLeanFree;
 +	for (double up = CardLeanStep; up <= top + 1e-9; up += CardLeanStep)
 +	{
@@ -103470,6 +103825,8 @@ index 000000000..ecf2970ad
 +			}
 +		}
 +	}
++	if (_leanCount == _leanSamples.size()) _leanCount = 0;
++	_leanSamples[_leanCount++] = { world[0], world[1], world[2], _yaw, room, unitSize };
 +	return room;
 +}
 +
@@ -103492,7 +103849,9 @@ index 000000000..ecf2970ad
 +	const double level[2] = { std::cos(_yaw), std::sin(_yaw) }; // straight ahead, along the ground
 +	const double anchor[3] = { world[0] - _eye[0], world[1] - _eye[1], (world[2] - _eye[2]) * ZScale };
 +	const double elevation = std::atan2(anchor[2], std::sqrt(anchor[0] * anchor[0] + anchor[1] * anchor[1]));
-+	const double tilt = spriteCardTilt(elevation, layBack, true, _iso || _isoTurned ? NoLeanLimit : cardLeanRoom(world));
++	// Only a backward tilt can touch the wall behind the sprite.
++	double tilt = spriteCardTilt(elevation, layBack, true);
++	if (tilt < 0.0) tilt = std::max(tilt, -cardLeanRoom(world));
 +	// A column along the level right; a row up the card (cardUp in true proportions, a row
 +	// rowSize = scale * ZScale of it), its height back into voxels (divided by ZScale).
 +	const double levelRight[2] = { -level[1], level[0] };
@@ -104322,6 +104681,27 @@ index 000000000..ecf2970ad
 +	return FirstPerson::hullLayBack(unit) <= 0.0 && !unit->getArmor()->getBleedImmune(false);
 +}
 +
++// #335. Record the aftermath without spawning particles, touching the lens,
++// suppressing a cry or asking an unseen unit to compose its sprite. Never
++// disclose the position of a surviving unit through a deferred hit effect.
++void FirstPersonView::unseenAftermath(const BattleUnit *unit, const Tile *tile, bool soft, bool lying)
++{
++	if (!Options::fpsObliterationGore || !_save || !tile || bloodInWater()) return;
++	if (unit && (unit->getHealth() > 0 || !bleedsWhenBurst(_save->getMod()->getFirstPerson(), unit))) return;
++	while (tile->getPosition().z > 0 && tile->hasNoFloor(_save)) tile = _save->getBelowTile(tile);
++	const Position at = tile->getPosition();
++	const int size = lying || !unit ? 1 : std::max(1, unit->getArmor()->getSize());
++	const float floor = at.z * 24.0f + std::clamp(-tile->getTerrainLevel(), 0, 23);
++	const float point[3] = { at.x * 16.0f + size * 8.0f, at.y * 16.0f + size * 8.0f, floor };
++	Uint8 color = _colors.blood[1];
++	if (unit && _game)
++	{
++		const auto &blood = bloodOf(unit);
++		if (!blood.empty()) color = blood[blood.size() / 2];
++	}
++	addGore(point, color, GorePoolRadius * size * (soft ? 0.65f : 1.0f), 4, true);
++}
++
 +/**
 + * A blood's colour for its clouds and the lens (setting "Obliteration", "Blood on the lens"): its middle colour, brighter
 + * (BloodSplashBrighter), the palette's nearest: a cloud of a dark blood read grey against the sky. Never past the brightest
@@ -104458,8 +104838,10 @@ index 000000000..ecf2970ad
 +bool FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects, bool lookedThrough)
 +{
 +	_obliterated.insert(unit);
-+	if (!effects || !_particlesOn || Options::fpsParticles == 0 || (unit == _cameraUnit && !lookedThrough) || (!unit->getVisible() && !_save->getDebugMode()))
++	if (!effects || !_particlesOn || Options::fpsParticles == 0 || (unit == _cameraUnit && !lookedThrough)) return false;
++	if (!unit->getVisible() && !_save->getDebugMode())
 +	{
++		unseenAftermath(unit, _save->getTile(unit->getPosition()), false, false);
 +		return false;
 +	}
 +	const int size = unit->getArmor()->getSize();
@@ -104700,8 +105082,10 @@ index 000000000..ecf2970ad
 +void FirstPersonView::obliterateBody(const BattleItem *item, const float away[3], int burn, bool hot, bool blast, bool effects)
 +{
 +	const Tile *tile = item->getTile();
-+	if (!effects || !tile || !_particlesOn || Options::fpsParticles == 0 || (tile->getVisible() <= 0 && !_save->getDebugMode()))
++	if (!effects || !tile || !_particlesOn || Options::fpsParticles == 0) return;
++	if (tile->getVisible() <= 0 && !_save->getDebugMode())
 +	{
++		unseenAftermath(item->getUnit(), tile, false, true);
 +		return;
 +	}
 +	const BattleUnit *owner = item->getUnit();
@@ -105030,10 +105414,10 @@ index 000000000..ecf2970ad
 +				break;
 +			}
 +		}
-+		// (seen as the view draws it, on a tile seen before, as watchUnits takes a body: the game's sight may leave out one just
-+		// below a ledge the soldier stands on)
-+		if (!body || !(_tileViews[_save->getTileIndex(body->getTile()->getPosition())].discovered || body->getTile()->getVisible() > 0 || _save->getDebugMode()))
++		if (!body) return;
++		if (body->getTile()->getVisible() <= 0 && !_save->getDebugMode())
 +		{
++			unseenAftermath(unit, body->getTile(), true, true);
 +			return;
 +		}
 +		double ground[3];
@@ -105048,6 +105432,7 @@ index 000000000..ecf2970ad
 +	{
 +		if (!unit->getVisible() && !_save->getDebugMode())
 +		{
++			unseenAftermath(unit, _save->getTile(unit->getPosition()), true, false);
 +			return;
 +		}
 +		double feet[3];
@@ -105677,7 +106062,7 @@ index 000000000..ecf2970ad
 +				// lost its legs below the knees to its floor, and walking it sank up to 4 voxels more for half of each step,
 +				// behind what it walked through. The owner: "upon walk animation every other step the legs disappear!!! Only in
 +				// default angle". The rest (its markers, shadows, the map's order unturned) keeps the map's place.)
-+				sightLift = (standingHeight(stepFeet) - mapFeet[2]) * slantShare;
++				sightLift = (standingHeight(stepFeet, true) - mapFeet[2]) * slantShare;
 +			}
 +			for (int axis = 0; axis < 3; ++axis) feet[axis] += (mapFeet[axis] - feet[axis]) * slantShare;
 +		}
@@ -105809,7 +106194,7 @@ index 000000000..ecf2970ad
 +		// Near the classic angle the depth-tested picture moves along the line of sight to clear
 +		// its floor. Use the same anchor for the voxel body, sprite and equipment overlay.
 +		double standing[3] = { feet[0] + sightLift, feet[1] + sightLift,
-+			_iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet) - feet[2]) * (1.0 - slantShare) };
++			_iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet, true) - feet[2]) * (1.0 - slantShare) };
 +		if (body)
 +		{
 +			// The way it faces: the game turns a unit going down to face the screen first (its fall frames face it, see
@@ -106925,7 +107310,10 @@ index 000000000..ecf2970ad
 +			for (const Tile *partTile : tilesUnder) ground[2] = std::max(ground[2], corner.z * 24.0 - partTile->getTerrainLevel());
 +		}
 +		double screenX, screenY, depth;
-+		if (!projectToScreen(ground, screenX, screenY, depth) || screenX < -200 || screenX > getWidth() + 200)
++		const double lift = FirstPerson::bodyDropLift(_save, item);
++		const double shown[3] = { ground[0], ground[1], ground[2] + lift };
++		if ((lift > 0.0 && !isoLevelShown(shown[2] + 1.0))
++			|| !projectToScreen(shown, screenX, screenY, depth) || screenX < -200 || screenX > getWidth() + 200)
 +		{
 +			continue;
 +		}
@@ -106973,7 +107361,7 @@ index 000000000..ecf2970ad
 +			underFloor = underFloor || (aboveTile && !aboveTile->hasNoFloor());
 +		}
 +		const bool onPlane = raised && !underFloor && groundPlane(ground, planeReach, planeHeight, planeSlope);
-+		step.sprite.world[2] = std::max(onPlane ? planeHeight : ground[2], standingHeight(ground));
++		step.sprite.world[2] = std::max(onPlane ? planeHeight : ground[2], standingHeight(ground)) + lift;
 +		step.sprite.depthBias = std::min(std::hypot(planeSlope[0], planeSlope[1]) * planeReach, SlopeItemDepthBiasMax);
 +		step.sprite.shade = shade;
 +		step.sprite.scale = itemScale;
@@ -107021,7 +107409,7 @@ index 000000000..ecf2970ad
 +		step.sprite.shade = (int)std::lround(std::clamp(shade - flash * HitFlashShade, 0.0f, 15.0f));
 +		// The ground in front rising (a step, a slope): the lying rows rise with it, within their reach.
 +		const int lyingRows = bottomColouredRow(step.sprite.sprite) - step.sprite.anchorY + 1;
-+		if (lyingRows > 0)
++		if (lyingRows > 0 && lift <= 0.0)
 +		{
 +			step.sprite.lyingSlope = lyingRise(step.sprite.world, lyingRows * LyingRowVoxels * itemScale);
 +		}
@@ -108775,8 +109163,9 @@ index 000000000..ecf2970ad
 +	// Each body in view: where its icons go (their bottom, in the middle), what's the matter with
 +	// it, how far it is from where the player points (in about a tile's breadth on the screen
 +	// there), that breadth, and whether its picture is the one pointed at.
-+	struct Downed { double screenX, screenY; int states; double fromPointer, tileOnScreen; bool pictured; const Surface *mark; };
++	struct Downed { double screenX, screenY; int states; double fromPointer; bool pictured; const Surface *mark; };
 +	std::vector<Downed> downed;
++	const bool crosshair = Options::fpsDownedIcons == 1;
 +	// The body pointed at by its picture: with a standing unit pointed at too, only one whose
 +	// picture is right under the pointer (on top there: drawn nearer); else the one nearest it.
 +	const BattleUnit *pointedBody = _aimedUnit ? _pointerBodies[PointerReach][PointerReach] : _bodyAtPointer;
@@ -108799,8 +109188,7 @@ index 000000000..ecf2970ad
 +			if (unit->getFatalWounds() > 0) states |= Bleeding;
 +			if (unit->hasNegativeHealthRegen()) states |= Shock;
 +		}
-+		const Surface *mark = classic(Options::fpsHudIcons, _iso || _isoTurned) ? floorIndicatorOf(tile->getTopItem()) : nullptr;
-+		if (!states)
++		if (!states || (crosshair && !pictured && _aimedUnit))
 +		{
 +			continue;
 +		}
@@ -108816,7 +109204,7 @@ index 000000000..ecf2970ad
 +		{
 +			continue;
 +		}
-+		double screenX = 0.0, screenY = 0.0, depth = 0.0;
++		double screenX = 0.0, screenY = 0.0, depth = 0.0, fromPointer = 0.0;
 +		bool inView = false;
 +		for (const double rise : { 0.0, 6.0 })
 +		{
@@ -108824,6 +109212,15 @@ index 000000000..ecf2970ad
 +			if (!projectToScreen(point, screenX, screenY, depth) || depth > _maxDistance) break;
 +			const int pixelX = (int)screenX, pixelY = (int)screenY;
 +			if (pixelX < 0 || pixelY < 0 || pixelX >= width || pixelY >= height) continue;
++			// A single depth read can stall the entire frame on the Deck. Reject
++			// bodies that cannot win the crosshair test before waiting for the GPU.
++			// Keep the same first on-screen point and the exact occlusion test.
++			if (crosshair)
++			{
++				const double tileOnScreen = std::max(1.0, 12.0 * focalLength / depth);
++				fromPointer = std::hypot(screenX - _pointerX, screenY - _pointerY) / tileOnScreen;
++				if (!pictured && (tileOnScreen >= DownedFarTileShare * width || fromPointer > 1.0)) break;
++			}
 +			inView = gpuDepthAt(pixelX, pixelY) >= depth - 8.0; // (one pixel: the depth picture stays on the card)
 +			break;
 +		}
@@ -108833,33 +109230,21 @@ index 000000000..ecf2970ad
 +		}
 +		// The icons hanging from its middle on the screen, their outline's top there (whatever
 +		// stands behind the body stands higher up the screen), kept on the view seen close by.
-+		const double tileOnScreen = std::max(1.0, 12.0 * focalLength / depth);
 +		const double bottom = std::min(screenY + 8.0 * uiScale, (double)(height - uiScale));
-+		downed.push_back({ screenX, bottom, states, std::hypot(screenX - _pointerX, screenY - _pointerY) / tileOnScreen, tileOnScreen, pictured, mark });
++		const Surface *mark = classic(Options::fpsHudIcons, _iso || _isoTurned) ? floorIndicatorOf(tile->getTopItem()) : nullptr;
++		downed.push_back({ screenX, bottom, states, fromPointer, pictured, mark });
 +	}
 +	// With "Crosshair", only the body pointed at, its icons just under the crosshair (which
 +	// reaches about 8 pixels of the art round where it points), below any name shown there:
 +	// the body by its picture (see pointedBody); none while a standing unit is pointed at
 +	// otherwise (its name there, the icons would read as its own); else one far off, within
 +	// about a tile.
-+	if (Options::fpsDownedIcons == 1)
++	if (crosshair)
 +	{
-+		const double farTile = DownedFarTileShare * width;
-+		auto nearest = [&](bool byPicture) {
-+			const Downed *best = nullptr;
-+			for (const Downed &body : downed)
-+			{
-+				const bool candidate = byPicture ? body.pictured : body.tileOnScreen < farTile && body.fromPointer <= 1.0;
-+				if (candidate && (!best || body.fromPointer < best->fromPointer)) best = &body;
-+			}
-+			return best;
-+		};
-+		const Downed *pointedAt = nearest(true);
-+		if (!pointedAt && !_aimedUnit) pointedAt = nearest(false);
-+		if (!pointedAt)
-+		{
-+			return;
-+		}
++		if (downed.empty()) return;
++		const auto pointedAt = std::min_element(downed.begin(), downed.end(), [](const Downed &a, const Downed &b) {
++			return a.pictured != b.pictured ? a.pictured : a.fromPointer < b.fromPointer;
++		});
 +		Downed only = *pointedAt;
 +		only.screenX = _pointerX;
 +		only.screenY = _pointerY + 17 * uiScale + _pointerTextBelow;
@@ -110120,10 +110505,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..ff1f139c3
+index 000000000..2838f6ab8
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,9044 @@
+@@ -0,0 +1,9046 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -116808,6 +117193,7 @@ index 000000000..ff1f139c3
 + */
 +void FirstPersonView::snapshotTiles()
 +{
++	_leanCount = 0; // Doors, animation and destruction can all change the space behind a unit.
 +	// The first frame of a battle (or after a reload, or the map changed size): start the
 +	// per-tile memories of the last frame afresh; this frame only notes the map as it is,
 +	// without looking for changes.
@@ -117125,6 +117511,7 @@ index 000000000..ff1f139c3
 + */
 +void FirstPersonView::shareCache(FirstPersonView *owner)
 +{
++	_leanCount = 0;
 +	_sharedModelsOwner = owner;
 +	_groundModel = nullptr;
 +	_waterModel = nullptr;
@@ -142566,7 +142953,7 @@ index 9bd96923e..cdf880271 100644
  		break;
  	}
 diff --git a/src/Savegame/SavedBattleGame.cpp b/src/Savegame/SavedBattleGame.cpp
-index 240b22a42..abb5c9c2d 100644
+index 240b22a42..025ad4224 100644
 --- a/src/Savegame/SavedBattleGame.cpp
 +++ b/src/Savegame/SavedBattleGame.cpp
 @@ -31,6 +31,7 @@
@@ -142660,7 +143047,15 @@ index 240b22a42..abb5c9c2d 100644
  		}
  		else if (bu->getOriginalFaction() == _side)
  		{
-@@ -2534,6 +2577,7 @@ void SavedBattleGame::prepareNewTurn()
+@@ -2453,6 +2496,7 @@ void SavedBattleGame::prepareNewTurn()
+ 					}
+ 				}
+ 				getTileEngine()->applyGravity(tileOnFire);
++				FirstPerson::settlePileAbove(this, tileOnFire);
+ 			}
+ 		}
+ 	}
+@@ -2534,6 +2578,7 @@ void SavedBattleGame::prepareNewTurn()
  	{
  		bu->calculateEnviDamage(mod, this);
  	}
@@ -142668,7 +143063,7 @@ index 240b22a42..abb5c9c2d 100644
  
  	//fov and light udadates are done in `BattlescapeGame::endTurn`
  }
-@@ -2699,6 +2743,10 @@ bool SavedBattleGame::eyesOnTarget(UnitFaction faction, BattleUnit* unit)
+@@ -2699,6 +2744,10 @@ bool SavedBattleGame::eyesOnTarget(UnitFaction faction, BattleUnit* unit)
   */
  bool SavedBattleGame::addFallingUnit(BattleUnit* unit)
  {
@@ -142679,7 +143074,7 @@ index 240b22a42..abb5c9c2d 100644
  	bool add = true;
  	for (auto* bu : _fallingUnits)
  	{
-@@ -3393,6 +3441,7 @@ const std::string& SavedBattleGame::getHiddenMovementBackground() const
+@@ -3393,6 +3442,7 @@ const std::string& SavedBattleGame::getHiddenMovementBackground() const
   */
  void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction)
  {
@@ -142687,7 +143082,7 @@ index 240b22a42..abb5c9c2d 100644
  	if (_side != FACTION_PLAYER) return;
  	_hitLog->appendToHitLog(type, faction);
  }
-@@ -3402,6 +3451,7 @@ void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction)
+@@ -3402,6 +3452,7 @@ void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction)
   */
  void SavedBattleGame::appendToHitLog(HitLogEntryType type, UnitFaction faction, const std::string &text)
  {

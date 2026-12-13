@@ -41,7 +41,10 @@ struct FirstPersonMode {
  bool vrOn() const { return false; }
  void updateZoom(double elapsedSeconds);
  double fieldOfViewNow() const;
- struct IsoFreeDrag { int button=0; bool moved=false; double pan[2]={}; } _isoFreeDrag;
+ struct IsoFreeDrag { int button=0; bool moved=false; double pan[2]={}; bool modifierDrag=false; } _isoFreeDrag;
+ double _isoTurnNow=0, _isoTurnFrom=0, _isoTurnEased=0, _isoTurnTarget=0;
+ double _isoTiltNow=0, _isoTiltFrom=0, _isoTiltEased=0, _isoTiltTarget=0;
+ void drag(double turnStep, double tiltStep);
  double _isoFreeVelocity[4]={}, _isoFreeGlidePan[2]={};
  void cancelIsoCameraMotion();
 };
@@ -55,9 +58,11 @@ program += "\n".join(line for line in shared if line.startswith(("const double Z
 scope = (root / "src/FirstPerson/FirstPersonModeCamera.cpp").read_text()
 program += method("void FirstPersonMode::updateZoom(", scope)
 program += method("double FirstPersonMode::fieldOfViewNow(", scope)
+program += "void FirstPersonMode::drag(double turnStep, double tiltStep) { const bool turningDrag=true;\n"
+program += method("if (turningDrag)") + "}\n"
 program += r'''
 int main() { try {
- for(int hz : {30,60,144}) for(int fov : {50,75,110}) {
+ for(int hz : {10,15,30,60,144,240}) for(int fov : {50,75,110}) {
   FirstPersonMode scope; Options::fpsFieldOfView=fov;
   const double unzoomed=std::tan(scope.fieldOfViewNow()*Pi/360.0);
   keys[0]=true; keys[1]=false;
@@ -66,14 +71,31 @@ int main() { try {
    for(double elapsed=0;elapsed<seconds-1e-12;) {
     const double dt=std::min(1./hz,seconds-elapsed); elapsed+=dt;
     scope.updateZoom(dt);
-    const double expected=start+(target-start)*elapsed/seconds;
-    require(std::abs(scope._zoom-expected)<1e-10,"Uneven scope counter");
+    const double expected=start*std::pow(target/start,elapsed/seconds);
+    require(std::abs(scope._zoom-expected)<1e-10,"Scope doubling time changed");
     require(std::abs(unzoomed/std::tan(scope.fieldOfViewNow()*Pi/360.0)-expected)<1e-10,"Scope magnification differs from counter");
    }
   };
-  advance(4.,0.7); keys[1]=true; advance(8.,4.*0.7/3.);
-  keys[1]=false; advance(4.,4.*0.7/3.); keys[0]=false; advance(1.,0.7);
+  advance(4.,0.7); keys[1]=true; advance(8.,0.35);
+  keys[1]=false; advance(4.,0.35); keys[0]=false; advance(1.,0.7);
+  keys[0]=keys[1]=true; advance(8.,1.05); scope.updateZoom(2.);
+  require(scope._zoom==8.,"Boost overshoot");
+  keys[0]=false; advance(2.,0.7);
+  keys[0]=true; advance(4.,0.35); // reverse while still boosted
+  keys[0]=keys[1]=false; scope.updateZoom(2.);
+  require(scope._zoom==1.,"Zoom release overshoot");
  }
+ FirstPersonMode cam;
+ cam._isoTurnNow=25; cam._isoTurnTarget=cam._isoTurnEased=90;
+ cam._isoTiltNow=10; cam._isoTiltTarget=cam._isoTiltEased=30;
+ cam._isoFreeDrag.modifierDrag=true;
+ cam.drag(-3.,2.);
+ require(cam._isoTurnNow==22 && cam._isoTiltNow==12,"Ctrl drag lagged or jumped to button target");
+ cam.drag(-1.,80.);
+ require(cam._isoTurnNow==21 && cam._isoTurnTarget==21 && cam._isoTurnFrom==21 && cam._isoTurnEased==21,"Ctrl drag restarts turn animation");
+ require(cam._isoTiltNow==50 && cam._isoTiltTarget==50 && cam._isoTiltFrom==50 && cam._isoTiltEased==50,"Ctrl drag tilt snaps back");
+ cam.cancelIsoCameraMotion(); cam.drag(1.,-5.);
+ require(cam._isoTurnNow==21 && cam._isoTurnTarget==22 && cam._isoTiltNow==50 && cam._isoTiltTarget==45,"FREE drag lost smoothing");
  int checks=0;
  for(double rate : {6.,9.,12.,14.,20.}) {
   for(int hz : {10,20,30,60,120,144,240}) {

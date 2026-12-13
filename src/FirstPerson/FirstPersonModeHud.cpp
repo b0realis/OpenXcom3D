@@ -1773,6 +1773,7 @@ void FirstPersonMode::aimHelmetCamera(FirstPersonView *camera, BattleUnit *unit,
 {
 	// When it's the soldier we're looking through, copy the 3D camera itself (its eye, and its
 	// yaw by turning the camera by the difference), level. (A live feed: never cut, see aimDeathFeed.)
+	const bool changedUnit = camera->getCameraUnit() != unit;
 	camera->setCameraUnit(unit);
 	camera->setFeedCut(FirstPersonView::FeedLive);
 	const bool throughView = isActive() && unit == _trackedUnit;
@@ -1822,7 +1823,13 @@ void FirstPersonMode::aimHelmetCamera(FirstPersonView *camera, BattleUnit *unit,
 	// soldier's cards in 3DIso near 3 ms of a frame at any size (GitHub issue #288, a frame at 2560x1440 timed part by part).
 	const Uint32 now = SDL_GetTicks();
 	Uint32 &asked = _cameraAsked[camera];
-	if (now - asked >= CameraCardEveryMs)
+	// Below 30 FPS the fixed interval redraws the inset on every frame.
+	// Leave time for the main view when the soldier is still. Movement,
+	// aiming, alerts and a new selection keep the normal live feed (#334).
+	const bool idleInset = camera == _mapCamera && _isoView && _isoView->getVisible() && !lookAt && !lookAtPoint
+		&& unit && unit->getStatus() == STATUS_STANDING;
+	const Uint32 interval = idleInset ? (Uint32)std::clamp(1.6 * _isoBlitMs, (double)CameraCardEveryMs, 120.0) : CameraCardEveryMs;
+	if (changedUnit || now - asked >= interval)
 	{
 		asked = now;
 		camera->invalidate();

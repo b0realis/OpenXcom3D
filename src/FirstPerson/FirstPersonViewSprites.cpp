@@ -1194,6 +1194,14 @@ double FirstPersonView::collapseFall(const BattleUnit *unit, Uint32 now) const
 	auto started = _collapseStarts.find(unit);
 	if (started == _collapseStarts.end()) return -1.0;
 	const int frames = std::max(1, unit->getArmor()->getDeathFrames());
+	// #340. A soft overkill leaves no ground item to finish the voxel fall.
+	// Reach the final pose on the last collapse frame, even after skipped frames.
+	if (unit->getOverKillDamage() > 0)
+	{
+		if (frames == 1 || unit->isOut()) return 1.0;
+		const double elapsed = (now - started->second) / (double)BattlescapeState::DEFAULT_ANIM_SPEED;
+		return std::min(1.0, std::max(elapsed, (double)unit->getFallingPhase()) / (frames - 1));
+	}
 	return std::min(1.0, (now - started->second) / (double)((frames + 1) * VoxelFallShapeTime));
 }
 
@@ -1290,6 +1298,40 @@ void FirstPersonView::drawVoxelUnit(const DrawStep &step, int bandTop, int bandB
 	}
 }
 
+// #339. A rice stalk can share a floor's voxel model. A lone column growing
+// out of a broad slab is vegetation, even when it runs through the tile centre.
+// Keep continuous slopes, raised floors and the separate liquid layers intact.
+static int floorColumnTop(const FirstPersonView::VoxelModel &floor, int x, int y, int at)
+{
+	while (at < Position::TileZ && floor.color[at][y][x])
+	{
+		if (at >= 2 && !floor.liquidHeight && x > 0 && x < 15 && y > 0 && y < 15)
+		{
+			const auto &here = floor.color[at], &below = floor.color[at - 1];
+			if (!here[y][x-1] && !here[y][x+1] && !here[y-1][x] && !here[y+1][x]
+				&& below[y][x-1] && below[y][x+1] && below[y-1][x] && below[y+1][x]) break;
+		}
+		++at;
+	}
+	return at;
+}
+
+double FirstPersonView::minimumEyeZ(double x, double y, int level) const
+{
+	if (!_save || level < 0 || level >= _save->getMapSizeZ() || x < 0 || y < 0
+		|| x >= _save->getMapSizeX() * 16 || y >= _save->getMapSizeY() * 16) return 0.0;
+	const int vx = (int)x, vy = (int)y;
+	const int index = _save->getTileIndex(Position(vx / 16, vy / 16, level));
+	const Tile *tile = _save->getTile(index);
+	if (!tile || !tile->getMapData(O_FLOOR)) return 0.0;
+	const int base = level * Position::TileZ;
+	// During the first frame the view has no snapshot yet. Even then the
+	// ceiling search must not push the camera beneath its own tile.
+	const VoxelModel *floor = (int)_tileViews.size() == _save->getMapSizeXYZ() ? _tileViews[index].part[O_FLOOR] : nullptr;
+	const int top = floor ? floorColumnTop(*floor, vx % 16, vy % 16, 0) : 0;
+	return base + std::min(top + 2, Position::TileZ - 1);
+}
+
 /**
  * Where something standing on the ground at a point stands in the view: the point raised out
  * of the solid voxels it is in, by at most StandRaiseMax voxels. The game stands units and items
@@ -1299,7 +1341,7 @@ void FirstPersonView::drawVoxelUnit(const DrawStep &step, int bandTop, int bandB
  * @param world The point on the ground, in voxels.
  * @return The height to draw it standing at, in voxels.
  */
-double FirstPersonView::standingHeight(const double world[3]) const
+double FirstPersonView::standingHeight(const double world[3], bool unit) const
 {
 	const int x = (int)std::floor(world[0]), y = (int)std::floor(world[1]);
 	const int level = (int)std::floor(world[2] / Position::TileZ);
@@ -1315,8 +1357,13 @@ double FirstPersonView::standingHeight(const double world[3]) const
 			if (base > world[2] && (!tile || base - tile->getTerrainLevel() > world[2] + 0.001)) continue;
 			const VoxelModel *floor = _tileViews[index].part[O_FLOOR];
 			if (!floor) continue;
-			int at = std::max(0, (int)std::floor(world[2]) - base);
-			while (at < Position::TileZ && floor->color[at][y % 16][x % 16]) ++at;
+			const int at = floorColumnTop(*floor, x % 16, y % 16, std::max(0, (int)std::floor(world[2]) - base));
+			// A depressed paddy hides the bottom of the legs. Only units wade.
+			// Do not lift them back onto the rice in riseOutOfSolid below.
+			if (unit && floor->stillWater && !floor->liquidHeight && at > 0 && at <= 4 && tile && tile->getTerrainLevel() > 0)
+				return std::max(world[2], (double)(base + std::max(0, at - tile->getTerrainLevel())));
+			if (at < Position::TileZ && floor->color[at][y % 16][x % 16])
+				return std::max(support, (double)(base + at));
 			if (at > 0) support = std::max(support, (double)(base + at));
 			if (floor->liquidHeight && floor->ghost && Options::fpsGhostParts != 0)
 			{
@@ -1391,7 +1438,7 @@ bool FirstPersonView::standingHeightNow(const double world[3], double &height) c
 	{
 		return false;
 	}
-	height = standingHeight(world);
+	height = standingHeight(world, true);
 	return true;
 }
 
@@ -1440,8 +1487,15 @@ double FirstPersonView::cardLeanRoom(const double world[3]) const
 	{
 		return CardLeanFree;
 	}
+	const int unitSize = std::clamp(Options::fpsUnitSize, 80, 100);
+	for (size_t i = 0; i < _leanCount; ++i)
+	{
+		const LeanSample &sample = _leanSamples[i];
+		if (sample.x == world[0] && sample.y == world[1] && sample.z == world[2]
+			&& sample.yaw == _yaw && sample.unitSize == unitSize) return sample.room;
+	}
 	const double level[2] = { std::cos(_yaw), std::sin(_yaw) }, across[2] = { -level[1], level[0] };
-	const double top = UnitCardHeight * std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
+	const double top = UnitCardHeight * unitSize / 100.0;
 	double room = CardLeanFree;
 	for (double up = CardLeanStep; up <= top + 1e-9; up += CardLeanStep)
 	{
@@ -1460,6 +1514,8 @@ double FirstPersonView::cardLeanRoom(const double world[3]) const
 			}
 		}
 	}
+	if (_leanCount == _leanSamples.size()) _leanCount = 0;
+	_leanSamples[_leanCount++] = { world[0], world[1], world[2], _yaw, room, unitSize };
 	return room;
 }
 
@@ -1482,7 +1538,9 @@ void FirstPersonView::cardAxes(const double world[3], double scale, double colum
 	const double level[2] = { std::cos(_yaw), std::sin(_yaw) }; // straight ahead, along the ground
 	const double anchor[3] = { world[0] - _eye[0], world[1] - _eye[1], (world[2] - _eye[2]) * ZScale };
 	const double elevation = std::atan2(anchor[2], std::sqrt(anchor[0] * anchor[0] + anchor[1] * anchor[1]));
-	const double tilt = spriteCardTilt(elevation, layBack, true, _iso || _isoTurned ? NoLeanLimit : cardLeanRoom(world));
+	// Only a backward tilt can touch the wall behind the sprite.
+	double tilt = spriteCardTilt(elevation, layBack, true);
+	if (tilt < 0.0) tilt = std::max(tilt, -cardLeanRoom(world));
 	// A column along the level right; a row up the card (cardUp in true proportions, a row
 	// rowSize = scale * ZScale of it), its height back into voxels (divided by ZScale).
 	const double levelRight[2] = { -level[1], level[0] };
@@ -2312,6 +2370,27 @@ static bool bleedsWhenBurst(const RuleFirstPerson &rules, const BattleUnit *unit
 	return FirstPerson::hullLayBack(unit) <= 0.0 && !unit->getArmor()->getBleedImmune(false);
 }
 
+// #335. Record the aftermath without spawning particles, touching the lens,
+// suppressing a cry or asking an unseen unit to compose its sprite. Never
+// disclose the position of a surviving unit through a deferred hit effect.
+void FirstPersonView::unseenAftermath(const BattleUnit *unit, const Tile *tile, bool soft, bool lying)
+{
+	if (!Options::fpsObliterationGore || !_save || !tile || bloodInWater()) return;
+	if (unit && (unit->getHealth() > 0 || !bleedsWhenBurst(_save->getMod()->getFirstPerson(), unit))) return;
+	while (tile->getPosition().z > 0 && tile->hasNoFloor(_save)) tile = _save->getBelowTile(tile);
+	const Position at = tile->getPosition();
+	const int size = lying || !unit ? 1 : std::max(1, unit->getArmor()->getSize());
+	const float floor = at.z * 24.0f + std::clamp(-tile->getTerrainLevel(), 0, 23);
+	const float point[3] = { at.x * 16.0f + size * 8.0f, at.y * 16.0f + size * 8.0f, floor };
+	Uint8 color = _colors.blood[1];
+	if (unit && _game)
+	{
+		const auto &blood = bloodOf(unit);
+		if (!blood.empty()) color = blood[blood.size() / 2];
+	}
+	addGore(point, color, GorePoolRadius * size * (soft ? 0.65f : 1.0f), 4, true);
+}
+
 /**
  * A blood's colour for its clouds and the lens (setting "Obliteration", "Blood on the lens"): its middle colour, brighter
  * (BloodSplashBrighter), the palette's nearest: a cloud of a dark blood read grey against the sky. Never past the brightest
@@ -2448,8 +2527,10 @@ void FirstPersonView::throwBlood(const BattleUnit *unit, const float landings[][
 bool FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects, bool lookedThrough)
 {
 	_obliterated.insert(unit);
-	if (!effects || !_particlesOn || Options::fpsParticles == 0 || (unit == _cameraUnit && !lookedThrough) || (!unit->getVisible() && !_save->getDebugMode()))
+	if (!effects || !_particlesOn || Options::fpsParticles == 0 || (unit == _cameraUnit && !lookedThrough)) return false;
+	if (!unit->getVisible() && !_save->getDebugMode())
 	{
+		unseenAftermath(unit, _save->getTile(unit->getPosition()), false, false);
 		return false;
 	}
 	const int size = unit->getArmor()->getSize();
@@ -2690,8 +2771,10 @@ void FirstPersonView::charPuff(const BattleUnit *unit)
 void FirstPersonView::obliterateBody(const BattleItem *item, const float away[3], int burn, bool hot, bool blast, bool effects)
 {
 	const Tile *tile = item->getTile();
-	if (!effects || !tile || !_particlesOn || Options::fpsParticles == 0 || (tile->getVisible() <= 0 && !_save->getDebugMode()))
+	if (!effects || !tile || !_particlesOn || Options::fpsParticles == 0) return;
+	if (tile->getVisible() <= 0 && !_save->getDebugMode())
 	{
+		unseenAftermath(item->getUnit(), tile, false, true);
 		return;
 	}
 	const BattleUnit *owner = item->getUnit();
@@ -3020,10 +3103,10 @@ void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative
 				break;
 			}
 		}
-		// (seen as the view draws it, on a tile seen before, as watchUnits takes a body: the game's sight may leave out one just
-		// below a ledge the soldier stands on)
-		if (!body || !(_tileViews[_save->getTileIndex(body->getTile()->getPosition())].discovered || body->getTile()->getVisible() > 0 || _save->getDebugMode()))
+		if (!body) return;
+		if (body->getTile()->getVisible() <= 0 && !_save->getDebugMode())
 		{
+			unseenAftermath(unit, body->getTile(), true, true);
 			return;
 		}
 		double ground[3];
@@ -3038,6 +3121,7 @@ void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative
 	{
 		if (!unit->getVisible() && !_save->getDebugMode())
 		{
+			unseenAftermath(unit, _save->getTile(unit->getPosition()), true, false);
 			return;
 		}
 		double feet[3];
@@ -3667,7 +3751,7 @@ void FirstPersonView::drawUnits()
 				// lost its legs below the knees to its floor, and walking it sank up to 4 voxels more for half of each step,
 				// behind what it walked through. The owner: "upon walk animation every other step the legs disappear!!! Only in
 				// default angle". The rest (its markers, shadows, the map's order unturned) keeps the map's place.)
-				sightLift = (standingHeight(stepFeet) - mapFeet[2]) * slantShare;
+				sightLift = (standingHeight(stepFeet, true) - mapFeet[2]) * slantShare;
 			}
 			for (int axis = 0; axis < 3; ++axis) feet[axis] += (mapFeet[axis] - feet[axis]) * slantShare;
 		}
@@ -3799,7 +3883,7 @@ void FirstPersonView::drawUnits()
 		// Near the classic angle the depth-tested picture moves along the line of sight to clear
 		// its floor. Use the same anchor for the voxel body, sprite and equipment overlay.
 		double standing[3] = { feet[0] + sightLift, feet[1] + sightLift,
-			_iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet) - feet[2]) * (1.0 - slantShare) };
+			_iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet, true) - feet[2]) * (1.0 - slantShare) };
 		if (body)
 		{
 			// The way it faces: the game turns a unit going down to face the screen first (its fall frames face it, see
@@ -4915,7 +4999,10 @@ void FirstPersonView::drawFloorItems()
 			for (const Tile *partTile : tilesUnder) ground[2] = std::max(ground[2], corner.z * 24.0 - partTile->getTerrainLevel());
 		}
 		double screenX, screenY, depth;
-		if (!projectToScreen(ground, screenX, screenY, depth) || screenX < -200 || screenX > getWidth() + 200)
+		const double lift = FirstPerson::bodyDropLift(_save, item);
+		const double shown[3] = { ground[0], ground[1], ground[2] + lift };
+		if ((lift > 0.0 && !isoLevelShown(shown[2] + 1.0))
+			|| !projectToScreen(shown, screenX, screenY, depth) || screenX < -200 || screenX > getWidth() + 200)
 		{
 			continue;
 		}
@@ -4963,7 +5050,7 @@ void FirstPersonView::drawFloorItems()
 			underFloor = underFloor || (aboveTile && !aboveTile->hasNoFloor());
 		}
 		const bool onPlane = raised && !underFloor && groundPlane(ground, planeReach, planeHeight, planeSlope);
-		step.sprite.world[2] = std::max(onPlane ? planeHeight : ground[2], standingHeight(ground));
+		step.sprite.world[2] = std::max(onPlane ? planeHeight : ground[2], standingHeight(ground)) + lift;
 		step.sprite.depthBias = std::min(std::hypot(planeSlope[0], planeSlope[1]) * planeReach, SlopeItemDepthBiasMax);
 		step.sprite.shade = shade;
 		step.sprite.scale = itemScale;
@@ -5011,7 +5098,7 @@ void FirstPersonView::drawFloorItems()
 		step.sprite.shade = (int)std::lround(std::clamp(shade - flash * HitFlashShade, 0.0f, 15.0f));
 		// The ground in front rising (a step, a slope): the lying rows rise with it, within their reach.
 		const int lyingRows = bottomColouredRow(step.sprite.sprite) - step.sprite.anchorY + 1;
-		if (lyingRows > 0)
+		if (lyingRows > 0 && lift <= 0.0)
 		{
 			step.sprite.lyingSlope = lyingRise(step.sprite.world, lyingRows * LyingRowVoxels * itemScale);
 		}
@@ -6765,8 +6852,9 @@ void FirstPersonView::drawDownedIcons()
 	// Each body in view: where its icons go (their bottom, in the middle), what's the matter with
 	// it, how far it is from where the player points (in about a tile's breadth on the screen
 	// there), that breadth, and whether its picture is the one pointed at.
-	struct Downed { double screenX, screenY; int states; double fromPointer, tileOnScreen; bool pictured; const Surface *mark; };
+	struct Downed { double screenX, screenY; int states; double fromPointer; bool pictured; const Surface *mark; };
 	std::vector<Downed> downed;
+	const bool crosshair = Options::fpsDownedIcons == 1;
 	// The body pointed at by its picture: with a standing unit pointed at too, only one whose
 	// picture is right under the pointer (on top there: drawn nearer); else the one nearest it.
 	const BattleUnit *pointedBody = _aimedUnit ? _pointerBodies[PointerReach][PointerReach] : _bodyAtPointer;
@@ -6789,8 +6877,7 @@ void FirstPersonView::drawDownedIcons()
 			if (unit->getFatalWounds() > 0) states |= Bleeding;
 			if (unit->hasNegativeHealthRegen()) states |= Shock;
 		}
-		const Surface *mark = classic(Options::fpsHudIcons, _iso || _isoTurned) ? floorIndicatorOf(tile->getTopItem()) : nullptr;
-		if (!states)
+		if (!states || (crosshair && !pictured && _aimedUnit))
 		{
 			continue;
 		}
@@ -6806,7 +6893,7 @@ void FirstPersonView::drawDownedIcons()
 		{
 			continue;
 		}
-		double screenX = 0.0, screenY = 0.0, depth = 0.0;
+		double screenX = 0.0, screenY = 0.0, depth = 0.0, fromPointer = 0.0;
 		bool inView = false;
 		for (const double rise : { 0.0, 6.0 })
 		{
@@ -6814,6 +6901,15 @@ void FirstPersonView::drawDownedIcons()
 			if (!projectToScreen(point, screenX, screenY, depth) || depth > _maxDistance) break;
 			const int pixelX = (int)screenX, pixelY = (int)screenY;
 			if (pixelX < 0 || pixelY < 0 || pixelX >= width || pixelY >= height) continue;
+			// A single depth read can stall the entire frame on the Deck. Reject
+			// bodies that cannot win the crosshair test before waiting for the GPU.
+			// Keep the same first on-screen point and the exact occlusion test.
+			if (crosshair)
+			{
+				const double tileOnScreen = std::max(1.0, 12.0 * focalLength / depth);
+				fromPointer = std::hypot(screenX - _pointerX, screenY - _pointerY) / tileOnScreen;
+				if (!pictured && (tileOnScreen >= DownedFarTileShare * width || fromPointer > 1.0)) break;
+			}
 			inView = gpuDepthAt(pixelX, pixelY) >= depth - 8.0; // (one pixel: the depth picture stays on the card)
 			break;
 		}
@@ -6823,33 +6919,21 @@ void FirstPersonView::drawDownedIcons()
 		}
 		// The icons hanging from its middle on the screen, their outline's top there (whatever
 		// stands behind the body stands higher up the screen), kept on the view seen close by.
-		const double tileOnScreen = std::max(1.0, 12.0 * focalLength / depth);
 		const double bottom = std::min(screenY + 8.0 * uiScale, (double)(height - uiScale));
-		downed.push_back({ screenX, bottom, states, std::hypot(screenX - _pointerX, screenY - _pointerY) / tileOnScreen, tileOnScreen, pictured, mark });
+		const Surface *mark = classic(Options::fpsHudIcons, _iso || _isoTurned) ? floorIndicatorOf(tile->getTopItem()) : nullptr;
+		downed.push_back({ screenX, bottom, states, fromPointer, pictured, mark });
 	}
 	// With "Crosshair", only the body pointed at, its icons just under the crosshair (which
 	// reaches about 8 pixels of the art round where it points), below any name shown there:
 	// the body by its picture (see pointedBody); none while a standing unit is pointed at
 	// otherwise (its name there, the icons would read as its own); else one far off, within
 	// about a tile.
-	if (Options::fpsDownedIcons == 1)
+	if (crosshair)
 	{
-		const double farTile = DownedFarTileShare * width;
-		auto nearest = [&](bool byPicture) {
-			const Downed *best = nullptr;
-			for (const Downed &body : downed)
-			{
-				const bool candidate = byPicture ? body.pictured : body.tileOnScreen < farTile && body.fromPointer <= 1.0;
-				if (candidate && (!best || body.fromPointer < best->fromPointer)) best = &body;
-			}
-			return best;
-		};
-		const Downed *pointedAt = nearest(true);
-		if (!pointedAt && !_aimedUnit) pointedAt = nearest(false);
-		if (!pointedAt)
-		{
-			return;
-		}
+		if (downed.empty()) return;
+		const auto pointedAt = std::min_element(downed.begin(), downed.end(), [](const Downed &a, const Downed &b) {
+			return a.pictured != b.pictured ? a.pictured : a.fromPointer < b.fromPointer;
+		});
 		Downed only = *pointedAt;
 		only.screenX = _pointerX;
 		only.screenY = _pointerY + 17 * uiScale + _pointerTextBelow;

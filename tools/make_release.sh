@@ -14,6 +14,8 @@ B="$ROOT/OpenXcom/build/bin"
 W="$ROOT/OpenXcom/build/portable"
 [ -x "$B/openxcom" ] || { echo "build OpenXcom/build first"; exit 1; }
 [ -f "$ROOT/openxcom3d.patch" ] || { echo "run tools/make_patch.sh first"; exit 1; }
+# Exercise both launchers before replacing the output of a previous build.
+python3 "$ROOT/tools/ci/check_deck_launcher.py"
 # the release build must run on old and new Linux systems with only the libraries it comes with,
 # and carry no home paths (tools/portable/build_libs.sh and configure.sh set it up; check.sh
 # says what's wrong if they didn't)
@@ -68,7 +70,8 @@ options:
 CFG
 # the starter script is the installer's (it finds the games' data and says plainly what's missing)
 python3 -I -c 'import runpy, sys; sys.stdout.write(runpy.run_path(sys.argv[1])["PLAY_SH"])' "$ROOT/install.py" > "$R/play.sh"
-chmod +x "$R/play.sh" "$R/bin/openxcom"
+python3 -I -c 'import runpy, sys; sys.stdout.write(runpy.run_path(sys.argv[1])["DECK_SH"])' "$ROOT/install.py" > "$R/play-deck.sh"
+chmod +x "$R/play.sh" "$R/play-deck.sh" "$R/bin/openxcom"
 cp "$ROOT/install.py" "$ROOT/README.md" "$ROOT/OpenXcom3D_manual.md" "$ROOT/openxcom3d.patch" "$R/"
 # the Steam Deck controller layout, and the script that makes Steam use it for OpenXcom3D
 mkdir -p "$R/steamdeck"

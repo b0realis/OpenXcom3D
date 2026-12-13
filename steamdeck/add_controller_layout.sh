@@ -1,6 +1,6 @@
 #!/bin/sh
 # Makes Steam use OpenXcom3D's Steam Deck controller layout for the OpenXcom3D shortcuts in your
-# library (play.sh or the AppImage, added as non-Steam games): see use_layout.py. Steam rewrites
+# library (play-deck.sh, play.sh or the AppImage, added as non-Steam games): see use_layout.py. Steam rewrites
 # its controller files while it runs, so it is closed first and started again after.
 # Run it in Desktop Mode; run it again after adding another OpenXcom3D shortcut.
 HERE="$(cd "$(dirname "$0")" && pwd)"

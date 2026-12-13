@@ -109,8 +109,8 @@ void FirstPersonMode::turnByMouse(int mouseDeltaX, int mouseDeltaY)
 /**
  * Zooms the view in while the zoom key (U) or, in mouse look, the right button is held (setting
  * "Zoom"): the view glides in to ZoomFactor times closer over ZoomSeconds (ZoomBoostFactor times with the jump key
- * held too), and back out when let go. Each additional 1x takes the same time. The scope readout and
- * the camera projection both use this magnification (see updateScope and fieldOfViewNow).
+ * held too), and back out when let go. Each doubling takes the same time, so 4x to 8x
+ * takes half as long as 1x to 4x. The readout and projection use the same magnification.
  * Only the view changes: the crosshair, the aim, the shot and the hit chance stay as they are.
  * The mouse and the turn keys turn the view that much slower meanwhile (see turnByMouse,
  * turnWithKeys).
@@ -125,8 +125,10 @@ void FirstPersonMode::updateZoom(double elapsedSeconds)
 	// doesn't jump meanwhile: see keyboard.)
 	const bool boosted = zoomedIn && isKeyHeld(Options::keyFpsJump);
 	const double target = boosted ? ZoomBoostFactor : zoomedIn ? ZoomFactor : 1.0;
-	const double step = (ZoomFactor - 1.0) * elapsedSeconds / ZoomSeconds;
-	_zoom += std::clamp(target - _zoom, -step, step);
+	if (_zoom == target || elapsedSeconds <= 0.0) return;
+	// Apply the ratio to the current view so reversing mid-zoom is continuous (#334).
+	const double ratio = std::pow(ZoomFactor, elapsedSeconds / ZoomSeconds);
+	_zoom = _zoom < target ? std::min(target, _zoom * ratio) : std::max(target, _zoom / ratio);
 }
 
 /**
@@ -825,6 +827,10 @@ void FirstPersonMode::updateCamera(BattleUnit *unit, bool canMove, double elapse
  */
 void FirstPersonMode::clearEye(BattleUnit *unit, double eye[3], double yawRadians) const
 {
+	// Bob, a landing dip or leaning can undo the clearance at the centre.
+	// Let a lift or falling camera cross the floor that the view has hidden.
+	if (!_rideStart && !_fallStart)
+		eye[2] = std::max(eye[2], _view->minimumEyeZ(eye[0], eye[1], unit->getPosition().z));
 	TileEngine *tileEngine = _save->getTileEngine();
 	auto solidAt = [&](double x, double y)
 	{
@@ -933,14 +939,17 @@ double FirstPersonMode::eyeHeight(const BattleUnit *unit) const
 		const VoxelType type = tileEngine->voxelCheck(Position(position.x * 16 + middle, position.y * 16 + middle, z), const_cast<BattleUnit*>(unit), true);
 		return type >= V_FLOOR && type <= V_OBJECT;
 	};
+	// #339. At a positive terrain level the logical feet may be below the
+	// floor. A plant reaching above them must not be mistaken for a ceiling.
+	const double minimum = _view->minimumEyeZ(position.x * 16 + middle, position.y * 16 + middle, position.z);
 	int z = (int)std::floor(eye + PressedEyeLower);
 	if (solid(z))
 	{
-		while (z > standZ && solid(z)) --z;
+		while (z > standZ && z > minimum && solid(z)) --z;
 		// (none free above the floor: the game's own sight kept; and never under the feet)
-		if (z > standZ) eye = std::min(eye, std::max(standZ + 1.0, z + 0.5 - PressedEyeLower));
+		if (z > standZ && !solid(z)) eye = std::min(eye, std::max(standZ + 1.0, z + 0.5 - PressedEyeLower));
 	}
-	return eye;
+	return std::max(eye, minimum);
 }
 
 /**

@@ -736,6 +736,7 @@ bool FirstPersonMode::noclipMove(BattleUnit *unit, const Position &target, bool 
 	tileEngine->calculateFOV(unit);
 	if (across)
 	{
+		_stepFrom = _trackedTile; // walkGuidedStep needs the origin even when the unit moves instantly.
 		_trackedTile = target;
 	}
 	std::fill(std::begin(_stepAllowedCache), std::end(_stepAllowedCache), -1);
@@ -2006,10 +2007,11 @@ void FirstPersonMode::updateMovement(BattleUnit *unit, bool canMove, double elap
 	// Pushing into a corner between two units or objects standing corner to corner, with the
 	// diagonal step open (or walking a diagonal tile move): take it (see stepThroughDiagonalGap),
 	// and let walkGuidedStep move the camera through the gap from the next frame on. Meanwhile it
-	// stays where it was.
-	if (!_stepPending && driving && canMove && canAct() && unit->getStatus() == STATUS_STANDING && !noclipOn(unit)
+	// stays where it was. IDCLIP ignores terrain but still stops at other units, so it needs
+	// guidance between two occupied sides. Leave its open-ground movement free.
+	if (!_stepPending && driving && canMove && canAct() && unit->getStatus() == STATUS_STANDING
 		&& stepThroughDiagonalGap(unit, newEyeX, newEyeY, wantedVelocityX, wantedVelocityY,
-			_tileMove && _tileMoveTarget.x != _trackedTile.x && _tileMoveTarget.y != _trackedTile.y))
+			_tileMove && _tileMoveTarget.x != _trackedTile.x && _tileMoveTarget.y != _trackedTile.y && !noclipOn(unit)))
 	{
 		return;
 	}

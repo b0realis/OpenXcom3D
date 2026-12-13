@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Makes Steam use OpenXcom3D's Steam Deck controller layout (controller_neptune_openxcom3d.vdf)
-for the OpenXcom3D shortcuts in your Steam library (play.sh in an OpenXcom3D folder, or the
+for the OpenXcom3D shortcuts in your Steam library (play-deck.sh or play.sh in an OpenXcom3D folder, or the
 OpenXcom3D AppImage, added as non-Steam games):
 
 1. puts the layout among Steam's controller templates (controller_base/templates);
@@ -92,13 +92,13 @@ def configset_keys(name):
 
 
 def is_openxcom3d(shortcut):
-    """Is this non-Steam shortcut OpenXcom3D: play.sh in an OpenXcom3D folder, or the AppImage?"""
+    """Recognize either launcher in an OpenXcom3D folder, or the AppImage."""
     exe = (shortcut.get("Exe") or shortcut.get("exe") or "").strip('"')
     name = shortcut.get("AppName") or shortcut.get("appname") or ""
     if "openxcom3d" in name.lower():
         return True
     folder, file = os.path.split(exe)
-    return "openxcom3d" in exe.lower() and (file == "play.sh" or file.lower().endswith(".appimage"))
+    return "openxcom3d" in exe.lower() and (file in ("play.sh", "play-deck.sh") or file.lower().endswith(".appimage"))
 
 
 def main():
@@ -143,7 +143,7 @@ def main():
             with open(configset_file, "w", encoding="utf-8") as out:
                 out.write(write_text_vdf(configset))
     if not found_any:
-        print("No OpenXcom3D shortcut in Steam yet: add play.sh (or the AppImage) as a non-Steam game, then run this again.")
+        print("Add play-deck.sh, play.sh or the OpenXcom3D AppImage to Steam as a non-Steam game, then run this again.")
         print("(Meanwhile the layout can be picked by hand: controller settings > Edit Layout > Templates > OpenXcom3D.)")
     return 0
 

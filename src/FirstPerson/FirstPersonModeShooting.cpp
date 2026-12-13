@@ -4800,10 +4800,8 @@ void FirstPersonMode::unitObliterated(BattlescapeState *state, BattleUnit *unit,
  * blood spouts out of the side it went in by and the side it came out by, an armour-piercing one's harder out of the back,
  * another's out of the front; a blast's sprays out of the side turned from it; a blow's is flung along the swing: the weapon
  * in hand's in first person (from over its hand's shoulder down onto the crosshair, see drawWeaponPlate), else across the
- * blow, as a right hand's swing goes. Where the game leaves no corpse (a mod's own overkill), every view plays its fall
- * fading out toward its burst's colour, as one burst in 3DIso without its 3D effects does (see FirstPersonView::fadeObliterated),
- * and it cries as ever; where it keeps its corpse (the overkill "Obliteration" On held back; or a kill far past its health, setting "Gore"), it falls and lies as
- * any death. One out cold shows it from its body on the floor, gone at once with no corpse. The look only, in the active
+ * blow, as a right hand's swing goes. A kill plays the normal fall and cry. The game's overkill rule still decides whether
+ * a corpse remains. One out cold shows the hit from its body on the floor, gone at once with no corpse. The look only, in the active
  * first-person or 3DIso view (with its effects); the soldier looked through goes down unseen, as ever.
  * @param state The battlescape screen.
  * @param unit The unit.
@@ -4824,19 +4822,25 @@ void FirstPersonMode::unitObliteratedSoftly(BattlescapeState *state, BattleUnit 
 	const bool lying = unit->getStatus() == STATUS_UNCONSCIOUS;
 	const int health = std::max(1, (int)unit->getBaseStats()->health), overkill = unit->getOverKillDamage();
 	const int burn = overkill >= health ? 16 : 16 * overkill / health;
-	if (!bodyKept)
+	// #340. Only a full burst uses the effects-off fade. Applying it to a soft hit
+	// swapped voxel units for sprites, cut off airborne falls and faded the cry.
+	if (!bodyKept && lying)
 	{
 		for (FirstPersonView *each : { mode->_view, mode->_isoView, mode->_preview, mode->_soldierCam, mode->_mapCamera })
 		{
-			if (!each) continue;
-			if (lying) each->hideObliterated(unit);
-			else each->fadeObliterated(unit, burn, burnsHot(type));
+			if (each) each->hideObliterated(unit);
 		}
 	}
 	const bool isoEffects = mode->isoShowsEffects();
 	if (!mode->isActive() && !isoEffects)
 	{
 		return;
+	}
+	// UnitDieBState skips the collapse for blasts. With no ground item to
+	// draw afterwards, play the existing quick fall without delaying combat.
+	if (!bodyKept && !unit->isOut() && !type->isDirect() && (unit->getVisible() || mode->_save->getDebugMode()))
+	{
+		FirstPerson::noteQuickFall(mode->_save, unit);
 	}
 	FirstPersonView *view = isoEffects ? mode->_isoView : mode->_view;
 	// The way the hit went through it, across the map: a round's or a blow's from the striker's middle to its own (the line of
@@ -4960,7 +4964,7 @@ void FirstPersonMode::armourChipped(BattlescapeState *state, const BattleUnit *u
 void FirstPersonMode::deathCryPlayed(BattlescapeState *state, const BattleUnit *unit, int channel)
 {
 	const FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-	if (!mode || !mode->_isoView || !unit || channel < 0) return;
+	if (!mode || !mode->_isoView || !unit || channel < 0 || mode->isActive() || !mode->_isoView->getVisible() || mode->isoShowsEffects()) return;
 	const int left = mode->_isoView->obliterationFadeLeft(unit);
 	if (left < 0) return;
 	Mix_FadeOutChannel(channel, std::max(left, ObliterationCryLeast));

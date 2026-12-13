@@ -2692,7 +2692,9 @@ void FirstPersonMode::primeView(BattleUnit *unit)
 	_view->setCameraUnit(unit);
 	const Position position = unit->getPosition();
 	const int unitSize = unit->getArmor()->getSize();
-	_view->setEye(position.x * 16.0 + 8.0 * unitSize, position.y * 16.0 + 8.0 * unitSize, eyeHeight(unit));
+	double eye[3] = { position.x * 16.0 + 8.0 * unitSize, position.y * 16.0 + 8.0 * unitSize, eyeHeight(unit) };
+	clearEye(unit, eye, (unit->getDirection() * 45.0 - 90.0) * Pi / 180.0);
+	_view->setEye(eye[0], eye[1], eye[2]);
 	_view->lookAlong(unit->getDirection());
 	_view->setShowFacing(false);
 	_view->setFieldOfView(fieldOfViewNow(), 1.0);
@@ -3802,13 +3804,16 @@ bool FirstPersonMode::blit()
 	// is the game's own work and its wait for the next frame)
 	struct FrameLog
 	{
-		bool on;
+		bool verbose;
 		std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
 		Game *game;
+		bool iso = false;
+		double cards = 0.0, submit = 0.0;
 		~FrameLog()
 		{
-			if (!on) return;
+			if (!verbose && !iso) return;
 			static double everySum = 0.0, worst = 0.0, drawnSum = 0.0, flipSum = 0.0;
+			static double cardSum = 0.0, submitSum = 0.0;
 			static int frames = 0;
 			static std::chrono::steady_clock::time_point previous;
 			static bool begun = false;
@@ -3816,13 +3821,23 @@ bool FirstPersonMode::blit()
 			if (begun)
 			{
 				const double every = std::chrono::duration<double, std::milli>(started - previous).count();
+				if (!verbose && every > 1000.0)
+				{
+					everySum = worst = drawnSum = flipSum = cardSum = submitSum = 0.0;
+					frames = 0;
+					previous = started;
+					return;
+				}
 				// (a frame over a tenth of a second on its own line: a freeze, with what the log says just before it)
-				if (every >= 100.0) { Log(LOG_INFO) << "OpenXcom3D: a slow frame, " << (int)every << " ms"; }
+				if (verbose && every >= 100.0) { Log(LOG_INFO) << "OpenXcom3D: a slow frame, " << (int)every << " ms"; }
 				everySum += every;
 				worst = std::max(worst, every);
 				drawnSum += std::chrono::duration<double, std::milli>(now - started).count();
 				flipSum += FirstPerson::lastFlipTime();
-				if (++frames == 120)
+				cardSum += cards;
+				submitSum += submit;
+				++frames;
+				if (verbose ? frames == 120 : everySum >= 60000.0)
 				{
 					// (SDL's video driver too: x11, wayland, ... a slow flip may be the desktop's way of showing the window)
 #if SDL_VERSION_ATLEAST(2, 0, 0)
@@ -3834,10 +3849,12 @@ bool FirstPersonMode::blit()
 					const char *videoDriver = SDL_VideoDriverName(videoName, (int)sizeof(videoName));
 #endif
 					Log(LOG_INFO) << "OpenXcom3D: the frame every " << everySum / frames << " ms (" << (int)std::lround(1000.0 * frames / std::max(1.0, everySum))
-						<< " fps, worst " << worst << " ms): the battlescape drawn in " << drawnSum / frames << " ms, the flip " << flipSum / frames << " ms (display "
+						<< " fps, worst " << worst << " ms): the battlescape drawn in " << drawnSum / frames << " ms (including inset cameras "
+						<< cardSum / frames << " ms, 3DIso submission " << submitSum / frames << " ms), the flip " << flipSum / frames
+						<< " ms, outside blit and flip " << (everySum - drawnSum - flipSum) / frames << " ms (display "
 						<< (display ? display->w : 0) << "x" << (display ? display->h : 0) << "x" << (display ? (int)display->format->BitsPerPixel : 0) << ", the game's screen "
 						<< game->getScreen()->getWidth() << "x" << game->getScreen()->getHeight() << ", SDL video " << (videoDriver ? videoDriver : "?") << ")";
-					everySum = worst = drawnSum = flipSum = 0.0;
+					everySum = worst = drawnSum = flipSum = cardSum = submitSum = 0.0;
 					frames = 0;
 				}
 			}
@@ -3911,6 +3928,11 @@ bool FirstPersonMode::blit()
 	// The game's own surfaces (in full 3D only its warnings and debug text). 3DIso is drawn in the
 	// map's place, under the HUD, and the map then isn't (where 3DIso is empty, the screen's black shows).
 	const bool isoShown = _isoView && _isoView->getVisible() && !full3D;
+	frameLog.iso = isoShown && _game->isState(_state);
+	const Uint32 now = SDL_GetTicks();
+	const Uint32 period = now - _isoBlitTick;
+	_isoBlitMs = frameLog.iso && _isoBlitTick && period < 1000 ? _isoBlitMs * 0.875 + period * 0.125 : 0.0;
+	_isoBlitTick = frameLog.iso ? now : 0;
 	// (3DIso at the display's own resolution, extra "display": laid into the display wherever the HUD leaves the key, as the 3D
 	// view at "3D resolution: Display", see FirstPerson::presentView)
 	// (only at the display's picture's own size, which a frame after the display changed it may not be yet; at the map's own
@@ -3942,13 +3964,15 @@ bool FirstPersonMode::blit()
 	// (not while the player drags the map: the picture then shows the frame it was dragged to, under the mouse, as the map's
 	// own art; a player, GitHub issue #291: "everything should be solidly moving together, ala normal iso". The frame after
 	// a drag is drawn in one go too, the card's last one having been shown already.)
-	const bool isoDragged = _state->_isMouseScrolling;
+	// Ctrl rotations and pans also need the current frame under the pointer.
+	const bool isoDragged = _state->_isMouseScrolling || (_isoFreeDrag.modifierDrag && _isoFreeDrag.moved);
 	const bool isoPipelined = !noPipe && !isoDragged && _isoPipelined && _isoView && _isoPipeSize[0] == _isoView->getWidth() && _isoPipeSize[1] == _isoView->getHeight();
 	// A popup pauses battlescape updates but still blits the battle underneath. Finishing a queued frame preserves
 	// its redraw request, so starting another here would render the paused world on every popup frame. At Display
 	// resolution this also slows the popup's animation. Finish the pending frame above, then let the ordinary blit
 	// consume any redraw once and reuse that picture until the battle resumes (or the view is invalidated again).
 	const bool isoCanStart = !noAhead && _game->isState(_state) && (isoPresented || isoMapSized);
+	const auto cardStart = std::chrono::steady_clock::now();
 	if (isoCanStart)
 	{
 		// (the other views on the card drawn first, the map camera's: drawn after the frame is sent, they'd wait for it)
@@ -3957,7 +3981,13 @@ bool FirstPersonMode::blit()
 			if (other && other->shown()) other->drawIfAsked();
 		}
 	}
+	const auto submitStart = std::chrono::steady_clock::now();
 	const bool isoAhead = isoCanStart && _isoView->startCardFrame();
+	if (isoCanStart)
+	{
+		frameLog.cards = std::chrono::duration<double, std::milli>(submitStart - cardStart).count();
+		frameLog.submit = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - submitStart).count();
+	}
 	const bool isoShowLast = isoAhead && isoPipelined;
 	_isoPipelined = isoAhead && !isoDragged;
 	if (isoAhead)
@@ -4548,8 +4578,8 @@ void FirstPersonMode::updateIsoView()
 	if (flareKey && !_isoFlareKeyDown && _isoMode == 1 && !isActive() && !_isoFlight.on) throwIsoFlare();
 	_isoFlareKeyDown = flareKey;
 	int extrasNow = _isoExtrasOn ? _isoExtras : 0;
-	// (nothing laid into the display, see isoDisplay above: the map's size and the palette's colours, the render scale's
-	// rays only for a picture at the display's size, see FirstPersonGpu's rayScale)
+	// Without display presentation use the map's size and palette. Terrain ray
+	// density is independent of the output size (see renderScalePercent).
 	if (!FirstPerson::canPresentAtDisplaySize()) extrasNow &= ~(FirstPersonView::IsoExtraDisplay | FirstPersonView::IsoExtraTrueColour);
 	_isoView->setIsoExtras(extrasNow);
 	_isoView->setParticles((extrasNow & FirstPersonView::IsoExtraEffects) != 0); // (its own sparks, blood, debris)
@@ -5491,11 +5521,12 @@ bool FirstPersonMode::handleIsoFreeCamera(Action *action)
 	}
 	if (event.type == SDL_MOUSEMOTION && _isoFreeDrag.button)
 	{
+		const double fromStartX = mouseX - _isoFreeDrag.startX, fromStartY = mouseY - _isoFreeDrag.startY;
+		if (!_isoFreeDrag.moved && fromStartX * fromStartX + fromStartY * fromStartY < 9.0) return true; // (not yet a drag: maybe a click)
+		// Count the whole first movement once the gesture becomes a drag.
 		const double moveX = mouseX - _isoFreeDrag.lastX, moveY = mouseY - _isoFreeDrag.lastY;
 		_isoFreeDrag.lastX = mouseX;
 		_isoFreeDrag.lastY = mouseY;
-		const double fromStartX = mouseX - _isoFreeDrag.startX, fromStartY = mouseY - _isoFreeDrag.startY;
-		if (!_isoFreeDrag.moved && fromStartX * fromStartX + fromStartY * fromStartY < 9.0) return true; // (not yet a drag: maybe a click)
 		_isoFreeDrag.moved = true;
 		// (how fast it moves, smoothed over the last moves: what glides on when it's let go)
 		const Uint32 now = SDL_GetTicks();
@@ -5524,8 +5555,21 @@ bool FirstPersonMode::handleIsoFreeCamera(Action *action)
 		if (turningDrag)
 		{
 			// (a third of a degree a pixel across; tilted between 10 and 80 degrees down)
-			_isoTurnTarget += turnStep;
-			_isoTiltTarget = std::clamp(_isoTiltTarget + tiltStep, -20.0, 50.0);
+			if (_isoFreeDrag.modifierDrag)
+			{
+				// Ctrl-drag takes over at the visible angle, even during a quarter turn.
+				// Keep the easing endpoints together so the 450 ms button animation
+				// cannot restart on each event or pull the camera back on release (#334).
+				_isoTurnNow += turnStep;
+				_isoTiltNow = std::clamp(_isoTiltNow + tiltStep, -20.0, 50.0);
+				_isoTurnFrom = _isoTurnEased = _isoTurnTarget = _isoTurnNow;
+				_isoTiltFrom = _isoTiltEased = _isoTiltTarget = _isoTiltNow;
+			}
+			else
+			{
+				_isoTurnTarget += turnStep;
+				_isoTiltTarget = std::clamp(_isoTiltTarget + tiltStep, -20.0, 50.0);
+			}
 		}
 		else
 		{

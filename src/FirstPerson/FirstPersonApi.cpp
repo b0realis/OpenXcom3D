@@ -167,6 +167,7 @@ static void forgetOverkillVerdict();
 
 FirstPersonMode *create(Game *game, BattlescapeState *state)
 {
+	shotStarted(); // discard any interrupted round from the previous battle
 	forgetOverkillVerdict(); // (setting "Obliteration": the loaded mods asked again, see modHasOverkill)
 	if (!game->getMod()->getFirstPerson().isEnabled())
 	{
@@ -2488,54 +2489,53 @@ bool safePathHeld(const SavedBattleGame *save)
 
 namespace
 {
-/// Setting "Gore": a shot's hits on one unit (see unitHitLanded): a shotgun's pellets summed for the spray of a kill far past a
-/// unit's health (a player, GitHub issue #310: "should consider multi shot damage, shotguns, for OK threshold (IE, 15x7 can hit
-/// OK threshold for blood spurt, but NOT full gib)"). A shot is a round fired or a throw (shotStarted), a blast or a blow none
-/// fired; its hits are its striker's with the same ammunition (or weapon), ShotHitsMs at most apart.
+// A shotgun's pellets arrive through several engine callbacks. Keep their totals
+// until the round ends, including pellets that land after a lethal one. Other
+// attacks use a local total so successive explosions and melee hits never add up.
 struct ShotHits
 {
-	int shot, unit, striker, ammo; // (the shot, see ShotSerial; the unit's, the striker's and the ammunition's ids, -1 for none)
-	Uint32 last;                   // when its last hit landed
-	int healthBefore;              // the unit's health before the shot's first hit
-	int healthDamage;              // the health the hits took before the game's floor (those after it died, see deadUnitHit)
-	int armourCut;                 // what the last hit that hurt it lost to its armour and the rest: its damage less its health's
-	bool done;                     // it burst or sprayed already
+	int unit, striker, ammo, healthBefore;
+	int healthDamage = 0, armourCut = 0;
+	bool done = false;
+	Position impact{};
+	const RuleItem *round = nullptr; // mod-owned rule, never the temporary damage type
 };
-int ShotSerial = 0;
 std::vector<ShotHits> ShotHitsKept;
-const Uint32 ShotHitsMs = 3000;
+constexpr int HeavyHitDamage = 70;
 
-/// ...the hits on this unit by this striker with this ammunition in the shot in flight (null if none, without `fresh`; with
-/// it a new count from `healthBefore`). Hits of other shots and long gone are forgotten.
 ShotHits *shotHitsOf(const BattleUnit *unit, const BattleActionAttack &attack, int healthBefore, bool fresh)
 {
-	const Uint32 now = SDL_GetTicks();
-	ShotHitsKept.erase(std::remove_if(ShotHitsKept.begin(), ShotHitsKept.end(),
-		[now](const ShotHits &hits) { return hits.shot != ShotSerial || now - hits.last > ShotHitsMs; }), ShotHitsKept.end());
-	const int striker = attack.attacker ? attack.attacker->getId() : -1, ammo = attack.damage_item ? attack.damage_item->getId() : -1;
+	const int striker = attack.attacker ? attack.attacker->getId() : -1;
+	const int ammo = attack.damage_item ? attack.damage_item->getId() : -1;
 	for (ShotHits &hits : ShotHitsKept)
 	{
-		if (hits.unit == unit->getId() && hits.striker == striker && hits.ammo == ammo)
-		{
-			hits.last = now;
-			return &hits;
-		}
+		if (hits.unit == unit->getId() && hits.striker == striker && hits.ammo == ammo) return &hits;
 	}
 	if (!fresh) return nullptr;
-	ShotHitsKept.push_back(ShotHits{ ShotSerial, unit->getId(), striker, ammo, now, healthBefore, 0, 0, false });
+	ShotHitsKept.push_back({ unit->getId(), striker, ammo, healthBefore });
 	return &ShotHitsKept.back();
 }
 
-/// ...and if the shot took the unit, dead, its whole health past nothing, its blood sprays as a soft burst shows it, the unit
-/// keeping its corpse (see FirstPersonMode::unitObliteratedSoftly): not from fire (it chars, see noteHealthDamage), stun or smoke.
-void sprayIfFarPast(SavedBattleGame *save, BattleUnit *unit, const Position &relative, const RuleDamageType *type, const BattleActionAttack &attack, ShotHits &hits)
+// Cosmetic only. Use health damage after armour, before the game's zero floor.
+// Retain the old relative threshold for small units killed by a lighter round.
+bool sprayEligible(const SavedBattleGame *save, const RuleDamageType *type)
 {
-	if (hits.done || !Options::fpsObliterationGore || !save->getMod()->getFirstPerson().isEnabled() || type->ResistType == DT_IN
-		|| type->ResistType == DT_STUN || type->ResistType == DT_SMOKE || type->ResistType == DT_NONE)
+	return Options::fpsObliterationGore && save->getMod()->getFirstPerson().isEnabled()
+		&& type->ResistType != DT_IN && type->ResistType != DT_STUN && type->ResistType != DT_SMOKE && type->ResistType != DT_NONE;
+}
+
+void sprayIfNeeded(SavedBattleGame *save, BattleUnit *unit, const Position &relative, const RuleDamageType *type, const BattleActionAttack &attack, ShotHits &hits)
+{
+	if (hits.done || !sprayEligible(save, type)) return;
+	const bool lethal = unit->getHealth() <= 0;
+	const bool farPast = lethal && hits.healthDamage - hits.healthBefore >= std::max(1, (int)unit->getBaseStats()->health);
+	if (!farPast && hits.healthDamage < HeavyHitDamage) return;
+	if (!lethal && hits.round)
 	{
+		// #337. The last pellet can still kill. Resolve survivors at shotFinished.
+		hits.impact = relative;
 		return;
 	}
-	if (hits.healthDamage - hits.healthBefore < std::max(1, (int)unit->getBaseStats()->health)) return;
 	hits.done = true;
 	FirstPersonMode::unitObliteratedSoftly(save->getBattleState(), unit, relative, type, attack.attacker, attack.weapon_item, attack.type == BA_HIT, true);
 }
@@ -2557,7 +2557,7 @@ void markCharred(SavedBattleGame *save, const BattleUnit *unit)
  * FirstPersonMode::unitObliteratedSoftly). A hit whose overkill "Obliteration" On held back (see overkillHeldBack) that took the
  * health past where that overkill would have begun shows softly too, the unit keeping its corpse (the owner, GitHub issue #307:
  * "Rules + look, ours only"); and with "Gore" any other that took it, the shot's hits summed, its whole health past nothing (the
- * owner, GitHub issue #310: "Any weapon, far past health"; see sprayIfFarPast).
+ * owner, GitHub issue #310: "Any weapon, far past health"; see sprayIfNeeded).
  * @param save The battle.
  * @param unit The unit hit.
  * @param relative Where the hit met it, from its middle (see TileEngine::hitUnit).
@@ -2572,12 +2572,17 @@ void unitHitLanded(SavedBattleGame *save, BattleUnit *unit, const Position &rela
 	{
 		return;
 	}
-	ShotHits &hits = *shotHitsOf(unit, attack, healthBefore, true);
+	const bool pellets = attack.damage_item && type->isDirect() && attack.type != BA_HIT
+		&& attack.damage_item->getRules()->getShotgunPellets() > 0;
+	ShotHits single{ unit->getId(), -1, -1, healthBefore };
+	ShotHits &hits = pellets ? *shotHitsOf(unit, attack, healthBefore, true) : single;
+	if (pellets) hits.round = attack.damage_item->getRules();
 	const int healthDamage = std::max(0, lastHealthDamage());
 	hits.healthDamage += healthDamage;
 	if (healthDamage > 0) hits.armourCut = std::max(0, damage - healthDamage);
 	if (unit->getHealth() > 0)
 	{
+		if (healthDamage > 0) sprayIfNeeded(save, unit, relative, type, attack, hits);
 		return;
 	}
 	BattlescapeState *state = save->getBattleState();
@@ -2598,12 +2603,12 @@ void unitHitLanded(SavedBattleGame *save, BattleUnit *unit, const Position &rela
 		FirstPersonMode::unitObliteratedSoftly(state, unit, relative, type, attack.attacker, attack.weapon_item, melee, true);
 		return;
 	}
-	sprayIfFarPast(save, unit, relative, type, attack, hits);
+	sprayIfNeeded(save, unit, relative, type, attack, hits);
 }
 
 /**
  * Setting "Gore": a round met a unit already dead (TileEngine::hit leaves it be; see FirstPersonApi.h): a pellet of the shot
- * that killed it, still standing, counts toward the shot's spray (see sprayIfFarPast), as much as the shot's last pellet that
+ * that killed it, still standing, counts toward the shot's spray (see sprayIfNeeded), as much as the shot's last pellet that
  * hurt it lost to its armour taken off.
  * @param save The battle.
  * @param unit The unit (null: none).
@@ -2624,7 +2629,7 @@ void deadUnitHit(SavedBattleGame *save, BattleUnit *unit, const Position &relati
 		return;
 	}
 	hits->healthDamage += std::max(0, damage - hits->armourCut);
-	sprayIfFarPast(save, unit, relative, type, attack, *hits);
+	sprayIfNeeded(save, unit, relative, type, attack, *hits);
 }
 
 /**
@@ -2632,7 +2637,28 @@ void deadUnitHit(SavedBattleGame *save, BattleUnit *unit, const Position &relati
  */
 void shotStarted()
 {
-	++ShotSerial;
+	ShotHitsKept.clear();
+}
+
+void shotFinished(SavedBattleGame *save)
+{
+	for (const ShotHits &hits : ShotHitsKept)
+	{
+		if (hits.done || !hits.round || hits.healthDamage < HeavyHitDamage || !save) continue;
+		const RuleDamageType *type = hits.round->getDamageType();
+		if (!type || !sprayEligible(save, type)) continue;
+		BattleUnit *target = nullptr, *striker = nullptr;
+		for (BattleUnit *unit : *save->getUnits())
+		{
+			if (unit->getId() == hits.unit) target = unit;
+			if (unit->getId() == hits.striker) striker = unit;
+		}
+		if (target && target->getHealth() > 0)
+		{
+			FirstPersonMode::unitObliteratedSoftly(save->getBattleState(), target, hits.impact, type, striker, nullptr, false, true);
+		}
+	}
+	ShotHitsKept.clear();
 }
 
 /**

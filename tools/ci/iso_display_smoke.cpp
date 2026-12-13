@@ -1,6 +1,10 @@
 #include "Engine/Palette.h"
 #include "Savegame/BattleItem.h"
 #include "Savegame/Tile.h"
+#include "Battlescape/TileEngine.h"
+#include "Mod/MapData.h"
+#include "Mod/MapDataSet.h"
+#include "Engine/SurfaceSet.h"
 #include "FirstPerson/FirstPersonHudIcons.h"
 // Tests the real view-to-display handoff without original game assets.
 // Run with check_iso_display.py after building the patched engine.
@@ -8,6 +12,7 @@
 #include "FirstPerson/FirstPersonApi.h"
 #include "FirstPerson/FirstPersonGpu.h"
 #include "FirstPerson/FirstPersonViewShared.h"
+#include <algorithm>
 #include <thread>
 #include <chrono>
 #include "Engine/Exception.h"
@@ -35,6 +40,7 @@
 #include <OpenGL/gl.h>
 #include <OpenGL/glext.h>
 #endif
+#include "Engine/Zoom.h"
 
 using namespace OpenXcom;
 
@@ -51,6 +57,9 @@ template<class Tag, typename Tag::Type Value> struct Access
 	struct Name { using Type = TypeName FirstPersonView::*; friend Type member(Name); }; \
 	template struct Access<Name, &FirstPersonView::Name>
 FIELD(_gpuPresenting, int);
+FIELD(_gpuCastRays, bool);
+FIELD(_renderScaleStep, int);
+FIELD(_leanCount, size_t);
 FIELD(_hasCardPicture, bool);
 FIELD(_cardPicture, std::vector<Uint32>);
 FIELD(_hasTrueColor, bool);
@@ -72,6 +81,8 @@ FIELD(_isoOwnerY, int);
 FIELD(_isoOwnerWidth, int);
 FIELD(_isoOwnerHeight, int);
 #undef FIELD
+struct NoteDrawTime { using Type = void (FirstPersonView::*)(double); friend Type member(NoteDrawTime); };
+template struct Access<NoteDrawTime, &FirstPersonView::noteDrawTime>;
 struct FillBackground { using Type = void (FirstPersonView::*)(Uint8); friend Type member(FillBackground); };
 template struct Access<FillBackground, &FirstPersonView::fillIsoBackground>;
 struct PresentGpu { using Type = void (FirstPersonView::*)(Uint8); friend Type member(PresentGpu); };
@@ -121,6 +132,12 @@ struct Palettes { friend auto member(Palettes); };
 template struct AutoAccess<Palettes, &Mod::_palettes>;
 struct ItemType { friend auto member(ItemType); };
 template struct AutoAccess<ItemType, &RuleItem::_battleType>;
+struct Health { friend auto member(Health); };
+template struct AutoAccess<Health, &BattleUnit::_health>;
+struct DrawDecals { friend auto member(DrawDecals); };
+template struct AutoAccess<DrawDecals, &FirstPersonView::drawDecals>;
+struct TileSheet { friend auto member(TileSheet); };
+template struct AutoAccess<TileSheet, &MapDataSet::_surfaceSet>;
 struct TileCache { friend auto member(TileCache); };
 template struct AutoAccess<TileCache, &Tile::_cache>;
 struct TileViews { friend auto member(TileViews); };
@@ -362,6 +379,9 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 	YAML::YamlRootNodeReader rules(rulesPath);
 	auto &table = const_cast<RuleFirstPerson &>(mod.getFirstPerson());
 	table.load(rules["firstPerson"]);
+	const auto *zombie = table.getBloodByRace("STR_ZOMBIE");
+	require(zombie && zombie->bleeds == 1 && zombie->color.size() == 3 && zombie->color[1] > zombie->color[0]
+		&& zombie->color[1] > zombie->color[2], "Zombie race lacks a green visual fallback");
 	RuleItem harpoon("STR_JET_HARPOON", 0), cannon("STR_GAS_CANNON", 0);
 	RuleItem dart("STR_DART_PISTOL", 0), rifle("STR_RIFLE", 0);
 	Language language;
@@ -788,6 +808,18 @@ static void checkIsoSpriteWalls(FirstPersonView &view, FirstPersonGpu *gpu,
     tiles[6].part[1]=&walls[0];tiles[6].max[2]=23;tiles[6].solid=wallSolids[0];
     (view.*member(TileFlags{}))[6]=FirstPersonView::TileTraced | (23 << 3);
     const double wallEye[3]={-20,24,40};
+    auto &leanCount=view.*member(_leanCount{});
+    leanCount=0; // This fixture edits the snapshot directly.
+    view.setFlightCamera(wallEye,0,-60,0.7,1000,nullptr,1);
+    for(int repeat=0;repeat<50;++repeat)view.cardAxes(anchor,1,column,row);
+    require(leanCount==1,"Repeated visibility rays rescanned identical terrain");
+    const double againstWall=row[2];
+    view.setFlightCamera(wallEye,180,-60,0.7,1000,nullptr,1);
+    view.cardAxes(anchor,1,column,row);
+    require(leanCount==2 && row[2]<againstWall,"Turning reused the wall behind the old camera angle");
+    const double shifted[3]={23.5,24,1};
+    view.cardAxes(shifted,1,column,row);
+    require(leanCount==3,"Moving the sprite reused the previous wall clearance");
     for(float lean:{1.0f,0.5f})for(double pitch:{-60.0,-30.0}) {
         view.setFlightCamera(wallEye,0,pitch,0.7,1000,nullptr,1);view.setFlightCardLean(lean);
         view.cardAxes(anchor,1,column,row);
@@ -809,6 +841,7 @@ static void checkIsoSpriteWalls(FirstPersonView &view, FirstPersonGpu *gpu,
     }
     require(!pickets.color[1][24%16][0],"Picket test: the unit's middle line should meet a gap");
     tiles[6].part[1]=&pickets;tiles[6].max[2]=15;tiles[6].solid=picketSolids;
+    leanCount=0; // A new snapshot replaces the wall with a fence.
     (view.*member(TileFlags{}))[6]=FirstPersonView::TileTraced | (15 << 3);
     for(float lean:{1.0f,0.5f})for(double pitch:{-60.0,-30.0}) {
         view.setFlightCamera(wallEye,0,pitch,0.7,1000,nullptr,1);view.setFlightCardLean(lean);
@@ -840,6 +873,125 @@ static void checkIsoSpriteWalls(FirstPersonView &view, FirstPersonGpu *gpu,
 
 // Render terrain on the actual GPU, then run the view's background pass and compositor.
 // This covers the step omitted by the finished-frame handoff test above.
+static void checkPaletteScaling()
+{
+	const bool hqx = Options::useHQXFilter, xbrz = Options::useXBRZFilter, scaleFilter = Options::useScaleFilter;
+	Options::useHQXFilter = Options::useXBRZFilter = Options::useScaleFilter = false;
+	SDL_PixelFormat indexed{};
+	indexed.BytesPerPixel = 1;
+	indexed.BitsPerPixel = 8;
+	for (int scale : { 2, 3, 4 }) // 3x exercises the general path.
+	for (int width : { 1, 7, 320, 640 })
+	{
+		SDL_Surface src{}, dst{};
+		src.format = dst.format = &indexed;
+		src.w = width;
+		src.h = width > 10 ? width * 5 / 8 : 9;
+		dst.w = width * scale;
+		dst.h = src.h * scale;
+		src.pitch = src.w + 3;
+		dst.pitch = dst.w + 5;
+		std::vector<Uint8> in(src.pitch * src.h + 2, 0x9b), out(dst.pitch * dst.h + 2, 0xbd), expected = out;
+		src.pixels = in.data() + 1;
+		dst.pixels = out.data() + 1;
+		for (int y = 0; y < src.h; ++y)
+		for (int x = 0; x < src.w; ++x)
+			in[1 + y * src.pitch + x] = (x + 17 * y) & 255;
+		for (int y = 0; y < dst.h; ++y)
+		for (int x = 0; x < dst.w; ++x)
+			expected[1 + y * dst.pitch + x] = in[1 + (y / scale) * src.pitch + x / scale];
+		require(Zoom::_zoomSurfaceY(&src, &dst, 0, 0) == 0 && out == expected, "Software scaling changed pixels or row padding");
+	}
+	Options::useHQXFilter = hqx;
+	Options::useXBRZFilter = xbrz;
+	Options::useScaleFilter = scaleFilter;
+	std::cout << "PALETTE_SCALE_OK: 2x, 3x and 4x, 320x200, 640x400, narrow rows, unaligned buffers and guards\n";
+}
+
+static void checkBodyDropAndDiscovery()
+{
+	Mod mod;
+	Language language;
+	SavedBattleGame save(&mod, &language, true);
+	YAML::YamlRootNodeReader enabled(YAML::YamlString("enabled: true"), "fixture");
+	const_cast<RuleFirstPerson&>(mod.getFirstPerson()).load(enabled);
+	RuleInventory *ground = new RuleInventory("STR_GROUND", 0);
+	(*mod.getInventories())["STR_GROUND"] = ground;
+	save.initMap(1, 1, 3);
+	save.initUtilities(&mod, true);
+	Tile *bottom = save.getTile(Position(0,0,0)), *mid = save.getTile(Position(0,0,1)), *top = save.getTile(Position(0,0,2));
+	SurfaceSet sheet(32,40);
+	sheet.addFrame(0);
+	MapDataSet data("TEST_FLOOR");
+	data.*member(TileSheet{})=&sheet;
+	MapData floor(&data), support(&data);
+	support.setTerrainLevel(-24);
+	bottom->setMapData(&floor,0,0,O_FLOOR);
+	top->setMapData(&floor,0,0,O_FLOOR);
+	Unit rules("TEST_UNIT");
+	Armor armor("TEST_ARMOR",0);
+	StatAdjustment difficulty{};
+	BattleUnit unit(&mod,&rules,FACTION_HOSTILE,7,nullptr,&armor,&difficulty,0,nullptr);
+	RuleItem corpseRules("TEST_CORPSE",0);
+	corpseRules.*member(ItemType{}) = BT_CORPSE;
+	int id = 0;
+	BattleItem corpse(&corpseRules,&id);
+	corpse.setUnit(&unit);
+	for (int hp : { 15, 0 })
+	{
+		unit.*member(Health{}) = hp;
+		unit.instaFalling();
+		unit.setPosition(top->getPosition());
+		top->addItem(&corpse,ground);
+		save.getTileEngine()->applyGravity(top);
+		require(corpse.getTile()==top, "Supported body fell");
+		mid->setMapData(&support,0,0,O_OBJECT);
+		top->destroy(O_FLOOR, TILE);
+		save.getTileEngine()->applyGravity(top);
+		require(corpse.getTile()==top, "Body fell through a full-height object");
+		mid->destroy(O_OBJECT, TILE);
+		FirstPerson::settlePileAbove(&save,mid);
+		require(corpse.getTile()==bottom && unit.getPosition()==bottom->getPosition() && top->getInventory()->empty(), "Body left on destroyed support");
+		const double lift=FirstPerson::bodyDropLift(&save,&corpse);
+		require(lift>46 && lift<=48, "Two-level drop missed its starting height");
+		SDL_Delay(65);
+		require(FirstPerson::bodyDropLift(&save,&corpse)<lift, "Body did not move");
+		bottom->removeItem(&corpse);
+		require(FirstPerson::bodyDropLift(&save,&corpse)==0, "Picked-up body kept falling");
+		FirstPerson::clearAirFalls();
+		top->setMapData(&floor,0,0,O_FLOOR);
+	}
+	FirstPersonView view(nullptr,128,72,0,0);
+	view.*member(_save{})=&save;
+	(view.*member(Colours{})).blood[1]=100;
+	view.setEye(80,80,48);
+	const bool savedGore=Options::fpsObliterationGore, trails=Options::fpsBloodTrails;
+	const int savedParticles=Options::fpsParticles;
+	Options::fpsParticles=2; Options::fpsBloodTrails=false; Options::fpsObliterationGore=true;
+	unit.setVisible(false);
+	const float away[3]={0,0,1};
+	require(!view.obliterateUnit(&unit,away,0,false,true,true), "Hidden death reported as witnessed");
+	auto &marks=save.getGore();
+	require(marks.size()==5 && (view.*member(_particles{})).all().empty(), "Missing hidden aftermath or leaked live particles");
+	const int hidden=marks[3];
+	(view.*member(DrawDecals{}))();
+	require(marks[3]==hidden, "Never-seen floor revealed a kill");
+	bottom->setDiscovered(true,O_FLOOR);
+	(view.*member(DrawDecals{}))();
+	require(marks[3]==hidden, "Remembered fog exposed an unseen kill");
+	bottom->setVisible(1);
+	(view.*member(DrawDecals{}))();
+	require(marks[3]==(100 | (5<<8)), "Visible floor did not recover its blood colour and normal");
+	marks.clear();
+	Options::fpsObliterationGore=false;
+	view.obliterateUnit(&unit,away,0,false,true,true);
+	require(marks.empty(), "Gore disabled still saved a stain");
+	Options::fpsObliterationGore=savedGore; Options::fpsBloodTrails=trails; Options::fpsParticles=savedParticles;
+	FirstPerson::clearAirFalls();
+	data.*member(TileSheet{})=nullptr;
+	std::cout << "BODY_DROP_DISCOVERY_OK: support, two levels, death, unconscious, pickup, fog, discovery and Gore off\n";
+}
+
 static void checkCorpseAndHudArt()
 {
 	Mod mod;
@@ -986,8 +1138,206 @@ static void checkFloorSupport(FirstPersonView &view)
 	check(8,0,13); check(7,0,0);
 	Options::fpsGhostParts=0; check(8,0,8);
 	Options::fpsGhostParts=ghostSetting;
-	view.*member(_save{})=nullptr;
+	// #339. The paddy's solid water layer ends at 2. A rice stalk at the
+	// centre continues to 8. The unit wades, while the camera clears the water.
+	SurfaceSet sheet(32,40);
+	sheet.addFrame(0);
+	MapDataSet data("TEST_PADDY");
+	data.*member(TileSheet{})=&sheet;
+	MapData ground(&data);
+	ground.setTerrainLevel(4);
+	auto *tile = save.getTile(Position(0,0,0));
+	tile->setMapData(&ground,0,0,O_FLOOR);
+	FirstPersonView::VoxelModel paddy{};
+	for (int z=0;z<2;++z) for (auto &row : paddy.color[z]) std::fill_n(row,16,1);
+	for (int z=2;z<8;++z) paddy.color[z][8][8]=1;
+	paddy.stillWater=1 << 7;
+	tiles[0].part[O_FLOOR]=&paddy;
+	check(8,-4,0); check(7,-4,0);
+	require(view.minimumEyeZ(8,8,0)==4 && view.minimumEyeZ(7,8,0)==4, "A rice stalk moved the eye");
+	require(view.minimumEyeZ(24,8,0)==0, "A wall became camera support");
+	paddy.stillWater=0;
+	check(8,-4,2); check(7,-4,2);
+	for (int z=2;z<8;++z) paddy.color[z][8][9]=1;
+	check(8,-4,8); // A wider raised feature still supports the unit.
 	tiles.clear();
+	require(view.minimumEyeZ(8,8,0)==2, "Unprimed camera can start under the map");
+	tile->setMapData(nullptr,-1,-1,O_FLOOR);
+	data.*member(TileSheet{})=nullptr;
+	require(view.minimumEyeZ(8,8,0)==0, "Destroyed floor still supports the camera");
+	std::cout << "PADDY_OK: rice, shallows, dry ground, raised support, first frame and missing floor" << std::endl;
+	view.*member(_save{})=nullptr;
+}
+
+// Look straight down at the four-by-four floor. At this distance its centre
+// scanline spans 60 pixels at 1x. Measure the actual image, including the view's
+// FOV clamp, ray grid and GPU upscale, independently of the scope counter.
+static void checkScopeImage(FirstPersonView &view, FirstPersonGpu *gpu)
+{
+	constexpr int width = 640, height = 400;
+	std::vector<Uint8> color(width * height), glow(width * height);
+	std::vector<float> depth(width * height);
+	FirstPersonGpu::Output out{};
+	out.color = color.data(); out.depth = depth.data(); out.glow = glow.data(); out.colorPitch = width;
+	for (int degrees : { 50, 75, 110 })
+	{
+		const double half = std::tan(degrees * Pi / 360.0);
+		for (int zoom : { 1, 4, 6, 8 })
+		{
+			view.setFieldOfView(std::atan(half / zoom) * 360.0 / Pi, zoom);
+			FirstPersonGpu::Frame frame{};
+			FirstPersonViewGpuAccess::fillFrame(view, frame, 1);
+			frame.width = width; frame.height = height;
+			frame.halfPlaneHeight = frame.halfPlaneWidth * height / width;
+			frame.maxDistance = 2048; frame.clipTop = 24;
+			frame.eye[0] = frame.eye[1] = 32;
+			frame.eye[2] = (float)(1.0 + 64.0 * width / (2 * 60 * half * ZScale));
+			for (int i = 0; i < 3; ++i) frame.forward[i] = frame.right[i] = frame.up[i] = 0;
+			frame.forward[2] = -1; frame.right[0] = 1; frame.up[1] = -1;
+			for (float scale : { 1.0f, 2.0f })
+			{
+				frame.rayScale = scale;
+				require(gpu->castRays(frame, out, nullptr), "Scope test draw failed");
+				const auto row = color.begin() + width * (height / 2);
+				const int span = std::count_if(row, row + width, [](Uint8 c) { return c != 0; });
+				std::cout << "SCOPE_PIXELS " << degrees << " deg " << zoom << "x at " << 100/scale << "% = " << span << std::endl;
+				require(std::abs(span - 60 * zoom) <= 2, "Rendered scope magnification differs from the requested zoom");
+			}
+		}
+	}
+}
+
+// Use the four-by-four floor below. Read back the ray outputs directly so a
+// stale depth texture cannot hide behind sprites or the final HUD composite.
+static void checkGpuReuse(FirstPersonView &view, FirstPersonGpu *gpu, FirstPersonGpu::Frame frame)
+{
+	const int width = frame.width, height = frame.height;
+	const size_t count = (size_t)width * height;
+	std::vector<Uint8> color(count), glow(count);
+	std::vector<float> depth(count);
+	std::vector<Uint32> full(count);
+	FirstPersonGpu::Output out{};
+	out.color = color.data(); out.depth = depth.data(); out.glow = glow.data(); out.trueColor = full.data();
+	auto render = [&] {
+		out.colorPitch = frame.width;
+		require(gpu->castRays(frame, out, nullptr), "GPU cache regression draw failed");
+		require(std::count_if(color.begin(), color.begin() + frame.width * height,
+			[](Uint8 c) { return c != 0; }) > 100, "GPU lost terrain after changing targets");
+	};
+	render();
+	const auto floor = depth;
+	const auto rgb = full;
+	std::vector<int> changed;
+	frame.changedTiles = &changed;
+	render();
+	require(depth == floor && full == rgb, "Stationary frame changed on reuse");
+	const bool shadows = frame.shadows, ambient = frame.ambientOcclusion;
+	frame.shadows = frame.ambientOcclusion = false;
+	render();
+	const auto unshadowed = full;
+	frame.ambientOcclusion = true;
+	render();
+	frame.ambientOcclusion = false;
+	render();
+	require(full == unshadowed && depth == floor, "Disabled lighting reused the preceding light texture");
+	frame.shadows = shadows;
+	frame.ambientOcclusion = ambient;
+	render();
+	require(full == rgb && depth == floor, "Restoring light passes changed the original frame");
+
+	// Destroy part of the floor at another render size, then return to the
+	// previous size with an empty change list. Both targets must be invalidated.
+	auto &tiles = view.*member(TileViews{});
+	auto &flags = view.*member(TileFlags{});
+	const auto saved = tiles;
+	const auto savedFlags = flags;
+	changed = { 5, 6, 9, 10 };
+	for (int index : changed)
+	{
+		tiles[index].part[0] = nullptr;
+		tiles[index].solid = nullptr;
+		flags[index] = 0;
+	}
+	frame.width = width - 8;
+	render();
+	changed.clear();
+	frame.width = width;
+	render();
+	require(depth != floor, "Destroyed terrain remained in the depth buffer");
+	const auto damaged = depth;
+	gpu->forgetModels();
+	render();
+	require(depth == damaged, "Partial terrain update differs from a fresh render");
+	std::copy(saved.begin(), saved.end(), tiles.begin());
+	std::copy(savedFlags.begin(), savedFlags.end(), flags.begin());
+	frame.changedTiles = nullptr;
+	render();
+	require(depth == floor && full == rgb, "Restored terrain differs from its original frame");
+
+	// Cross the target cache limit in the middle of a four-sample frame. The
+	// resolve must still have all four images, even after numerous resizes.
+	frame.samples = 4;
+	for (int i = 1; i <= 20; ++i)
+	{
+		frame.width = width - i;
+		render();
+	}
+	frame.width = width;
+	frame.samples = 1;
+	render();
+	require(depth == floor && full == rgb, "Resizing or switching samples left stale terrain");
+	std::cout << "GPU_REUSE_OK: terrain change, model reset, 20 resizes, supersampling" << std::endl;
+}
+
+// At Battlescape resolution, only fully 3D terrain can use a manual scale.
+// Check the camera snap grid and the GPU request together during art changes.
+static void checkIsoRenderScale(FirstPersonView &view)
+{
+	const int saved = Options::fpsRenderScale;
+	{
+		FirstPersonView large(nullptr, 640, 400, 0, 0);
+		const int cap = Options::FPS;
+		Options::FPS = 144;
+		Options::fpsRenderScale = 0;
+		large.*member(_gpuCastRays{}) = true;
+		auto sample = [&](double ms) { (large.*member(NoteDrawTime{}))(ms); };
+		for (int i = 0; i < 100; ++i) sample(2.0);
+		sample(800.0);
+		sample(2.0);
+		require(large.*member(_renderScaleStep{}) == 0, "One loading stall reduced terrain detail");
+		for (int i = 0; i < 120; ++i) sample(70.0);
+		require(large.*member(_renderScaleStep{}) > 0, "Auto ignored sustained overload");
+		Options::FPS = cap;
+	}
+	const bool wasGpu = view.*member(_gpuCastRays{});
+	const bool small = view.getWidth() * view.getHeight() <= 320 * 200;
+	auto check = [&](int percent, float share, int extras, float expected) {
+		Options::fpsRenderScale = percent;
+		view.setIsoExtras(extras);
+		view.setIsoVoxelShare(share);
+		view.setIsoCamera(144, 34, 0, 0, 0);
+		FirstPersonGpu::Frame frame{};
+		FirstPersonViewGpuAccess::fillFrame(view, frame, 1);
+		require(frame.rayScale == (small ? 1.0f : expected), "Incorrect 3DIso ray scale");
+		view.*member(_gpuCastRays{}) = true;
+		require(std::abs(view.isoRayGrid() * frame.rayScale - view.isoZoom()) < 1e-6, "3DIso camera and terrain grids disagree");
+		view.*member(_gpuCastRays{}) = false;
+		require(view.isoRayGrid() == view.isoZoom(), "CPU camera used GPU scale");
+	};
+	for (int turn : { 0, 37 })
+	{
+		view.setIsoTurn(turn);
+		check(50, 1.0f, 0, 2.0f);
+		check(75, 1.0f, 0, 100.0f / 75.0f);
+		check(100, 1.0f, 0, 1.0f);
+		check(0, 1.0f, 0, 1.0f);
+		check(50, 0.5f, 0, 1.0f);
+		check(50, 0.0f, 0, 1.0f);
+		check(50, 0.0f, FirstPersonView::IsoExtraDisplay, 2.0f);
+	}
+	view.setIsoTurn(0);
+	view.*member(_gpuCastRays{}) = wasGpu;
+	Options::fpsRenderScale = saved;
 }
 
 static void checkGpuBackground(FirstPersonView &view)
@@ -1033,7 +1383,10 @@ static void checkGpuBackground(FirstPersonView &view)
 	palette[200].r = 250; palette[200].g = 80; palette[200].b = 20;
 	const int width = view.getWidth(), height = view.getHeight();
 	const size_t pixels = (size_t)width * height;
+	view.setPalette(palette);
+	if (width == 128) checkScopeImage(view, gpu);
 	view.setIsoScale(320, 180, (double)width / 320);
+	checkIsoRenderScale(view);
 	view.setIsoExtras(FirstPersonView::IsoExtraDisplay | FirstPersonView::IsoExtraTrueColour);
 	view.setWantsTrueColor(true);
 	std::vector<Uint8> color(pixels), glow(pixels), bytes(1, 0), empty(pixels, 0);
@@ -1057,6 +1410,7 @@ static void checkGpuBackground(FirstPersonView &view)
 		FirstPersonGpu::Frame frame{};
 		FirstPersonViewGpuAccess::fillFrame(view, frame, 1);
 		frame.rayScale = 1; frame.samples = 1;
+		if (width == 128 && scene == 0) checkGpuReuse(view, gpu, frame);
 		require(gpu->castRays(frame, output, nullptr), "Background regression rays failed");
 		require(gpu->drawEffects(effects, output, nullptr), "Background regression effects failed");
 		FirstPersonGpu::Present before{};
@@ -1152,6 +1506,8 @@ int main(int argc, char **argv)
 	{
 		require(argc == 3, "Pass the shipped OpenXcom3D.rul path and engine bin folder");
 		checkCorpseAndHudArt();
+		checkPaletteScaling();
+		checkBodyDropAndDiscovery();
 		checkMarkerScale();
 #ifdef __APPLE__
 		CGLPixelFormatAttribute attributes[] = { kCGLPFAAccelerated, (CGLPixelFormatAttribute)0 };

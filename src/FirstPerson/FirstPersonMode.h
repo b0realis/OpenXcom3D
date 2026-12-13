@@ -216,8 +216,7 @@ public:
 	static void blastReached(BattlescapeState *state, const Position &center, const std::map<Tile*, int> &tiles);
 	/// Setting "Obliteration": a unit beyond the game's overkill bursts in the 3D view (see FirstPerson::unitHitLanded).
 	static void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type);
-	/// ...one a hit with too little damage to burst it took past its overkill: the hit tears through it as it goes down (see
-	/// unitObliteratedSoftly); `bodyKept` where the game leaves its corpse.
+	/// Soft hits keep the normal death animation and sound. bodyKept is false only when OXCE removes the corpse.
 	static void unitObliteratedSoftly(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type, BattleUnit *striker, const BattleItem *weapon, bool melee, bool bodyKept);
 	/// Setting "Kill feed": what took a unit's health to nothing, no one's hit (see FirstPerson::noteHealthDamage), and a unit
 	/// killed or knocked out (see FirstPerson::casualty), for the battle's feed (see FirstPersonKillFeed).
@@ -1384,6 +1383,8 @@ private:
 	/// When each camera's card was last asked for a new picture (see aimHelmetCamera: CameraCardEveryMs apart at least).
 	std::unordered_map<const FirstPersonView*, Uint32> _cameraAsked;
 	static constexpr Uint32 CameraCardEveryMs = 30;
+	Uint32 _isoBlitTick = 0;
+	double _isoBlitMs = 0.0; // Smoothed display cadence, independent of simulation ticks.
 	/// Where a soldier's helmet camera is: at their eyes, on the move as far along the step as they are.
 	void helmetEye(const BattleUnit *unit, double eye[3]) const;
 	/// Glides a helmet camera just aimed to where it was aimed, between the game's small steps and turns.

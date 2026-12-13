@@ -54,6 +54,7 @@
 #include "../Engine/Options.h"
 #include "../Mod/Mod.h"
 #include "../Savegame/SavedBattleGame.h"
+#include "FirstPersonApi.h"
 #include "FirstPersonGpu.h"
 #include "FirstPersonViewShared.h"
 #include "FirstPersonViewRayWalk.h"
@@ -94,7 +95,12 @@ struct SharedGpu
 /// "Light shafts" (with "True colour"), "Supersampling", "Surface relief", "Metallic surfaces", 3DIso.
 int programExtras()
 {
-	return (Options::fpsTrueColor && Options::fpsColoredLights ? 1 : 0) | (Options::fpsTrueColor && Options::fpsReflections ? 2 : 0) | (Options::fpsTrueColor && Options::fpsLightShafts ? 8 : 0)
+	// Palette views and insets never request mirrors. Even a full-colour 3DIso
+	// frame disables reflections in fillFrame. Avoid compiling those large
+	// shaders on first launch when only the Battlescape canvas can be shown.
+	const bool colourView = Options::fpsTrueColor && (FirstPerson::viewResolutionOnDisplay() || Options::fpsVrMode != 0);
+	const bool colourLights = colourView || (Options::fpsIso && Options::fpsTrueColor);
+	return (colourLights && Options::fpsColoredLights ? 1 : 0) | (colourView && Options::fpsReflections ? 2 : 0) | (colourLights && Options::fpsLightShafts ? 8 : 0)
 		| (Options::fpsSupersampling > 0 ? 4 : 0) | (Options::fpsSurfaceRelief > 0 ? 16 : 0) | (Options::fpsMetallic > 0 ? 128 : 0)
 		| (Options::fpsIso ? 256 : 0); // (3DIso's too, research)
 }
@@ -182,6 +188,11 @@ void closeFirstPersonGpu()
 
 namespace
 {
+
+int requestedSamples()
+{
+	return Options::fpsSupersampling >= 2 ? 4 : Options::fpsSupersampling == 1 ? 2 : 1;
+}
 
 /// Sums over the shadow run's frames since its last line in the log.
 struct ShadowStats
@@ -547,8 +558,8 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 	// (Auto on the card: a ray a pixel whatever the view's size, which is what the card is for; a small view always has one,
 	// and so has an eye's picture.)
 	frame.pixelSize = scale > 1 || view._eyePass || width * height <= SmallViewPixels || Options::fpsPixelSize == 0 ? 1 : std::clamp(Options::fpsPixelSize, 1, 3);
-	// (3DIso: only at the display's resolution, the owner's word; at the map's it is cast in full)
-	frame.rayScale = scale > 1 || ((view._iso || view._isoTurned) && !(view._isoExtras & FirstPersonView::IsoExtraDisplay)) ? 1.0f : 100.0f / view.renderScalePercent();
+	// Share the effective scale with camera snapping and the frame-rate log.
+	frame.rayScale = scale > 1 ? 1.0f : 100.0f / view.renderScalePercent();
 	frame.goggles = view._nightVision;
 	frame.ghostScale = std::clamp(Options::fpsGhostOpacity, 10, 100) / (GhostNearOpacity * 100.0f);
 	frame.seeThroughCrops = Options::fpsSeeThroughCrops;
@@ -578,7 +589,7 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 	frame.shadows = Options::fpsShadows;
 	frame.smoothLighting = view._smoothLighting;
 	frame.discreetEdge = Options::fpsDiscreetEdge;
-	frame.samples = Options::fpsSupersampling >= 2 ? 4 : Options::fpsSupersampling == 1 ? 2 : 1;
+	frame.samples = requestedSamples();
 	frame.softShadows = Options::fpsSoftShadows;
 	frame.allLightShadows = Options::fpsAllLightShadows;
 	frame.ambientOcclusion = Options::fpsAmbientOcclusion;
@@ -764,7 +775,6 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 			frame.orthoSpan = (float)view._isoBack;
 		}
 		frame.pixelSize = 1;
-		// (setting "Render scale" at the display's resolution only: see where rayScale is set above)
 		frame.reflections = false;
 		frame.mirrorUnits = nullptr;
 	}
@@ -1005,6 +1015,14 @@ int FirstPersonView::renderScalePercent() const
 	{
 		return 100;
 	}
+	// Battlescape 3DIso used to log the requested scale but always cast at 100%.
+	// Honor a manual scale for 3D terrain. Keep Auto, original sprites and fades
+	// on the map pixel grid. The HUD and units are composed at the output size.
+	if ((_iso || _isoTurned) && !(_isoExtras & IsoExtraDisplay)
+		&& (Options::fpsRenderScale == 0 || _isoVoxelShare < 1.0f))
+	{
+		return 100;
+	}
 	return Options::fpsRenderScale == 0 ? RenderScaleSteps[std::clamp(_renderScaleStep, 0, RenderScaleStepCount - 1)] : std::clamp(Options::fpsRenderScale, 50, 100);
 }
 
@@ -1045,7 +1063,12 @@ void FirstPersonView::noteFrameRate(double milliseconds)
 		<< (_frameRateFrames - 1) / seconds << " frames a second, each drawn in " << _frameRateDrawMs / _frameRateFrames << " ms";
 	if (_frameRateCardFrames * 2 > _frameRateFrames)
 	{
-		line << " (rays on the card, Render scale " << renderScalePercent() << "%" << (Options::fpsRenderScale == 0 ? " on Auto)" : ")");
+		// Record the options alongside effective scale. A 4x sample request
+		// can explain a large difference between otherwise identical reports.
+		line << " (rays on the card, Render scale " << renderScalePercent() << "%" << (Options::fpsRenderScale == 0 ? " on Auto" : "")
+			<< ", Supersampling set to " << requestedSamples() << "x, Surface relief " << Options::fpsSurfaceRelief;
+		if (_iso || _isoTurned) line << ", Map camera " << Options::fpsMapCamera;
+		line << ")";
 	}
 	else
 	{
@@ -1066,23 +1089,30 @@ void FirstPersonView::noteFrameRate(double milliseconds)
  * It goes by the time smoothed over the last frames, waits after each change for the new
  * scale's times, and after a step back to coarser waits longer before it tries finer again,
  * so the picture doesn't flick between two scales.
- * A frame of several frames' time (a hitch) counts for nothing.
+ * Ignore isolated stalls, but respond to sustained overload even at a high FPS limit.
  * @param milliseconds How long this frame's drawing took.
  */
 void FirstPersonView::noteDrawTime(double milliseconds)
 {
-	if (Options::fpsRenderScale != 0 || !_gpuCastRays || getWidth() * getHeight() <= SmallViewPixels)
+	if (Options::fpsRenderScale != 0 || !_gpuCastRays || getWidth() * getHeight() <= SmallViewPixels
+		|| ((_iso || _isoTurned) && !(_isoExtras & IsoExtraDisplay)))
 	{
 		_renderScaleTime = 0.0;
+		_renderScaleSlow = 0;
 		return;
 	}
 	const double budget = 1000.0 / (Options::FPS > 0 ? Options::FPS : 60) * RenderScaleBudget;
-	// (A frame far over any other isn't the rays': the card building a program at a battle's start, a map loading.)
+	// A shader compile can take seconds. Repeated frames over budget on a big
+	// map are real load. Resetting the wait on each one pinned Auto at 100%.
 	if (milliseconds > budget * 4.0)
 	{
-		_renderScaleWait = std::max(_renderScaleWait, 20);
-		return;
+		if (_renderScaleSlow < 3)
+		{
+			++_renderScaleSlow;
+			return;
+		}
 	}
+	else _renderScaleSlow = 0;
 	_renderScaleTime = _renderScaleTime > 0.0 ? _renderScaleTime * 0.85 + milliseconds * 0.15 : milliseconds;
 	if (_renderScaleHold > 0) --_renderScaleHold;
 	if (_renderScaleWait > 0)

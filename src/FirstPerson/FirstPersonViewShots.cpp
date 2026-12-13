@@ -520,6 +520,9 @@ void FirstPersonView::addDecal(const float pos[3], int size, int darkness)
 /// (the oldest go first).
 const double GoreRadiusMost = 3.0, GoreJoin = 0.75;
 const size_t GoreStainsMost = 3000;
+// Keep the five-integer save record. The low byte is the colour, bits 8..10
+// the surface normal. Hidden stains cannot merge into a visible one (#335).
+constexpr int GoreUnseen = 1 << 11;
 
 /**
  * Setting "Gore": a drop of the blood a unit burst into (setting "Obliteration") met a wall, a floor or a
@@ -535,12 +538,12 @@ const size_t GoreStainsMost = 3000;
  * @param radius The stain's radius, in voxels (a drop's see GoreDropRadius; a burst's pool on the floor, GorePoolRadius).
  * @param face The way the face looks (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z), or -1 if not known.
  */
-void FirstPersonView::addGore(const float pos[3], Uint8 color, float radius, int face)
+void FirstPersonView::addGore(const float pos[3], Uint8 color, float radius, int face, bool unseen)
 {
 	if (!_save || !color) return;
 	std::vector<int> &gore = _save->getGore();
 	const int x = (int)std::lround(pos[0] * 8.0), y = (int)std::lround(pos[1] * 8.0), z = (int)std::lround(pos[2] * 8.0);
-	const int colorAndFace = (int)color | (face >= 0 && face < 6 ? face + 1 : 0) << 8;
+	const int colorAndFace = (int)color | ((face >= 0 && face < 6 ? face + 1 : 0) << 8) | (unseen ? GoreUnseen : 0);
 	for (size_t at = 0; at + 4 < gore.size(); at += 5)
 	{
 		if (gore[at + 3] != colorAndFace) continue; // (the same blood on the same way of face)
@@ -792,10 +795,18 @@ void FirstPersonView::drawDecals()
 			}
 			return -1;
 		};
-		const std::vector<int> &gore = _save->getGore();
+		std::vector<int> &gore = _save->getGore();
 		for (size_t at = 0; at + 4 < gore.size(); at += 5)
 		{
 			const double world[3] = { gore[at] / 8.0, gore[at + 1] / 8.0, gore[at + 2] / 8.0 };
+			if (gore[at + 3] & GoreUnseen)
+			{
+				// Discovery alone is stale in a room the squad has already left.
+				// Once seen, this becomes an ordinary persistent floor mark.
+				const Tile *tile = _save->getTile(Position((int)world[0], (int)world[1], (int)world[2]).toTile());
+				if (!tile || (!_save->getDebugMode() && (!tile->isDiscovered(O_FLOOR) || tile->getVisible() <= 0))) continue;
+				gore[at + 3] &= ~GoreUnseen;
+			}
 			const int face = gore[at + 3] >> 8 ? (gore[at + 3] >> 8) - 1 : faceOf(world);
 			if (face >= 0 && face < 6 && (_eye[face / 2] - world[face / 2]) * ((face & 1) ? -1.0 : 1.0) <= 0.0) continue;
 			drawMark(world, gore[at + 4] / 8.0, 1, 0, (Uint8)gore[at + 3]);

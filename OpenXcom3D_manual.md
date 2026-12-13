@@ -47,6 +47,7 @@ data/common, standard     OXCE's own data
 user/mods/OpenXcom3D      the mod
 user/options.cfg          a starting profile: UFO + OpenXcom3D, 1280x800 window
 play.sh                   starts the game (finds the game data, says what's missing)
+play-deck.sh              starts the Steam Deck profile, sharing this folder's saves and mods
 steamdeck/                the Steam Deck controller layout, and the script that sets it
 licenses/                 the licences of the libraries in lib/
 install.py, README.md, OpenXcom3D_manual.md, openxcom3d.patch, LICENSE.txt
@@ -119,8 +120,10 @@ ln -s /path/to/TFTD OpenXcom3D-*-linux-x86_64/user/TFTD
 
 #### Steam Deck
 
-1. In **Desktop Mode**, download the archive (or the AppImage) and unpack it, for example into `~/Games`. Run `play.sh` once; double-click it and choose *Execute*, or start it from Konsole. If *X-COM: UFO Defense* or *Terror From The Deep* is installed through Steam, it is found by itself. Otherwise copy the game's folder next to `play.sh` as `UFO` (or `TFTD`).
-2. For **Game Mode**: Steam → *Games* → *Add a Non-Steam Game to My Library* → *Browse*, set the file type to *All Files*, pick `play.sh` (or the AppImage) and add it. It's then in your library under *Non-Steam*.
+For a desktop icon, open Konsole in the unpacked Linux folder and run `./play-deck.sh --desktop`. This creates **OpenXcom3D (Steam Deck)**. Run it again from a newer folder to update the shortcut. It leaves your Steam library and the regular launcher alone.
+
+1. In **Desktop Mode**, unpack the Linux archive into `~/Games`. Double-click `play-deck.sh` and choose *Execute*. It looks for the original games in Steam. If necessary, put your game folder next to the launcher as `UFO` or `TFTD`. Older releases have only `play.sh`.
+2. In Steam, go to *Games → Add a Non-Steam Game to My Library → Browse*. Set the file type to *All Files* and pick `play-deck.sh`. With a matching AppImage or an existing shortcut to `play.sh`, put `--steam-deck` first in *Properties → Launch Options*.
 3. The **controller layout**: after adding the shortcut, run `steamdeck/add_controller_layout.sh` once in Desktop Mode (from Konsole, or double-click → *Execute*). It closes Steam for a moment, adds the layout to Steam's templates, sets it for your OpenXcom3D shortcuts (it keeps a copy of Steam's file it changes, `configset_controller_neptune.vdf.before-openxcom3d`), and starts Steam again. Back in Game Mode, OpenXcom3D uses it; it can also be picked by hand under *Edit Layout → Templates → OpenXcom3D*. Run the script again after adding another OpenXcom3D shortcut, or after updating OpenXcom3D (to get the new version's layout). The layout is Valve's *Keyboard (WASD) and Mouse* template with this game's keys:
 
 | Deck | Key | Does |
@@ -145,7 +148,13 @@ ln -s /path/to/TFTD OpenXcom3D-*-linux-x86_64/user/TFTD
 
 A button with something on a long press (held for 0.4 s) sends its own key when it's let go, a little later than the others. On the isometric map the left stick sends the game's own W, A and S (the special item, abort with a question first, stats) and X sends J (the kneel reserve): move the map with the trackpad there.
 
-On the Deck a new profile plays fullscreen (1280×800, the Deck's own screen). A text field (a save's name, a base's, a soldier's, a search) brings up the Deck's keyboard by itself; Steam + X brings it up for anything else. Steam's launch options (*Properties → Launch Options*) work as `NAME=value %command%` or as `NAME=value` alone. Without the layout, Valve's *Keyboard (WASD) and Mouse* template works too, with F8 mapped to a spare button.
+**Handheld and docked play.** At launch the game checks the active primary screen. The default is 1280×800 with a 2× interface. When the primary screen offers at least 1920×1080, the game uses Full HD with a 3× interface. Restart after docking or undocking. If Steam exposes only the small screen, set the shortcut's game resolution to 1920×1080 and use `--1080p`. Use `--handheld` to force 1280×800. Both switches work directly with the AppImage too.
+
+**Performance.** The Deck profile targets 60 FPS. Both 3D views use twice the Battlescape dimensions, 1280×800 handheld or 1280×720 docked, with terrain rays at 50% per axis. The interface stays at the output resolution. The profile starts with GPU rendering, true colour, sprite units, reduced particles and crosshair-only downed markers. It disables the inset camera, supersampling, surface relief, shadows, ambient occlusion, reflections and extra lighting. Busy maps can still drop below the target.
+
+**Settings.** On first launch the Deck profile copies your current settings and mod selection. Change them in Options as usual. It shares saves and mod files with `play.sh` and keeps its settings in `user/steamdeck/options.cfg` or the installed config folder's `steamdeck/options.cfg`. Both Deck modes share these settings. Only the screen dimensions and interface scale are selected again at startup. Run `play.sh` without any Deck switch to return to the ordinary settings.
+
+Text fields bring up the Deck keyboard. Press Steam + X to open it elsewhere. Without the layout, Valve's *Keyboard (WASD) and Mouse* template works too, with F8 mapped to a spare button.
 
 #### If it doesn't start
 

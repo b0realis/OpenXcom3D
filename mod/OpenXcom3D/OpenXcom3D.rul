@@ -475,7 +475,9 @@ firstPerson:
     # it bled the game's red). A mod that carries these armours bleeds the same, unless it names its own; and its own units
     # of these races, in armour of their own, bleed so too (their races named; GitHub issue #300: Final Mod Pack's Mutons bled the
     # purple of their armour on the corpse). Not the races the 3D view finds from their corpses (Sectoids, Floaters,
-    # Snakemen, Chryssalids, Reapers: a mod's own corpse picture tells), nor STR_CIVILIAN and STR_ZOMBIE (both games').
+    # Snakemen, Chryssalids, Reapers: a mod's own corpse picture tells), nor STR_CIVILIAN.
+    # Cosmetic only. Named armour rules still take precedence over this race fallback.
+    - { names: [STR_ZOMBIE], blood: { color: [104, 188, 64], bleeds: true } }
     - { names: [STR_CHASER_STANDARD_ARMOR], blood: { color: [200, 128, 48] } }
     - { names: [REAPER_ARMOR, STR_REAPER_ARMOR, SECTOPOD_ARMOR], blood: { bleeds: true } }
     - { names: [ETHEREAL_ARMOR0, ETHEREAL_ARMOR1, ETHEREAL_ARMOR2, STR_ETHEREAL], blood: { color: [236, 234, 222] } }

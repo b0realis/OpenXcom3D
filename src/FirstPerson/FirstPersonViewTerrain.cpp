@@ -6682,6 +6682,7 @@ void FirstPersonView::chooseWaterColors(const VoxelModel *seaModel)
  */
 void FirstPersonView::snapshotTiles()
 {
+	_leanCount = 0; // Doors, animation and destruction can all change the space behind a unit.
 	// The first frame of a battle (or after a reload, or the map changed size): start the
 	// per-tile memories of the last frame afresh; this frame only notes the map as it is,
 	// without looking for changes.
@@ -6999,6 +7000,7 @@ void FirstPersonView::snapshotTiles()
  */
 void FirstPersonView::shareCache(FirstPersonView *owner)
 {
+	_leanCount = 0;
 	_sharedModelsOwner = owner;
 	_groundModel = nullptr;
 	_waterModel = nullptr;

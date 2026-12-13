@@ -427,6 +427,11 @@ void clearAirFalls();
 bool airFallHeight(const BattleUnit *unit, Position &tile, double &feetZ);
 /// Whether a body coming down from the air lands on this tile and hasn't yet (its items held back).
 bool airFallLandsOn(const SavedBattleGame *save, const Tile *tile);
+/// A destroyed support can also leave a body on the open tile above it.
+void settlePileAbove(SavedBattleGame *save, Tile *tile);
+/// Animate an existing ground item while the simulation uses the landing tile.
+void noteBodyDrop(const SavedBattleGame *save, const BattleItem *item, const Tile *from, const Tile *to);
+double bodyDropLift(const SavedBattleGame *save, const BattleItem *item);
 /// Setting "Shotgun pellets in flight": do a shotgun's pellets fly beside its round (in 3D and on
 /// the map), rather than all landing at once? They're traced as the round is fired, and hit as it lands.
 bool pelletsInFlight(BattlescapeState *state);
@@ -513,6 +518,8 @@ void deadUnitHit(SavedBattleGame *save, BattleUnit *unit, const Position &relati
 /// Setting "Gore": a round (a shotgun's with all its pellets) or a throw leaves (ProjectileFlyBState::createNewProjectile):
 /// the hits after it are its own (see unitHitLanded). See FirstPersonApi.cpp.
 void shotStarted();
+/// Resolve cosmetic hits on surviving units once all pellets from both hands have landed.
+void shotFinished(SavedBattleGame *save);
 /// A unit died as its side's turn began (SavedBattleGame, BattleUnit::prepareNewTurn: its wounds' and its fire's toll; `healthBefore`,
 /// `woundsBefore` and `burning` as it was before): setting "Gore", one the fire on it killed is charred (see noteHealthDamage);
 /// "Kill feed", it bled out or burned. See FirstPersonApi.cpp.
@@ -722,6 +729,7 @@ inline void isoExactAim(BattlescapeState *, BattleAction &) { }
 inline void unitHitLanded(SavedBattleGame *, BattleUnit *, const Position &, const RuleDamageType *, int, int, const BattleActionAttack &) { }
 inline void deadUnitHit(SavedBattleGame *, BattleUnit *, const Position &, int, const RuleDamageType *, const BattleActionAttack &) { }
 inline void shotStarted() { }
+inline void shotFinished(SavedBattleGame *) { }
 inline void diedAsTurnBegan(SavedBattleGame *, BattleUnit *, int, int, bool) { }
 inline void casualty(BattlescapeState *, const BattleUnit *, const BattleUnit *, const std::string &, bool, bool) { }
 inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *, const BattleUnit *) { }
@@ -795,6 +803,9 @@ inline void startAirFall(const BattleUnit *) { }
 inline void clearAirFalls() { }
 inline bool airFallHeight(const BattleUnit *, Position &, double &) { return false; }
 inline bool airFallLandsOn(const SavedBattleGame *, const Tile *) { return false; }
+inline void settlePileAbove(SavedBattleGame *, Tile *) { }
+inline void noteBodyDrop(const SavedBattleGame *, const BattleItem *, const Tile *, const Tile *) { }
+inline double bodyDropLift(const SavedBattleGame *, const BattleItem *) { return 0.0; }
 
 #endif
 

@@ -29,6 +29,8 @@ out=$(env -u XDG_DATA_HOME -u XDG_CONFIG_HOME -u XDG_STATE_HOME HOME="$work/user
 [ $code = 1 ] && echo "$out" | grep -q "needs the data of the original game"
 check $? "play.sh without game data says where it goes (exit $code)"
 [ $code = 1 ] || echo "$out"
+[ -x "$R/play-deck.sh" ] && sh -n "$R/play-deck.sh"
+check $? "executable Steam Deck launcher"
 
 # The AppImage (unpacked as it runs: containers have no FUSE)
 cp "$APPIMAGE" "$work/OpenXcom3D.AppImage"

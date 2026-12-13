@@ -31,15 +31,32 @@ program = r'''
 #include <iostream>
 #include <string>
 #include <vector>
+#include <unordered_map>
 #include <unordered_set>
 #include <stdexcept>
-namespace Options { bool fpsObliteration=true; int fpsIsoArt=0; }
-enum { STATUS_STANDING, STATUS_UNCONSCIOUS, BT_CORPSE, BT_OTHER, DT_IN, DT_LASER, DT_PLASMA, DT_OTHER };
-struct Position { int x=0,y=0,z=0; Position(int a=0,int b=0,int c=0):x(a),y(b),z(c){} };
+namespace Options { bool fpsObliteration=true, fpsBurstSoundFreeze=false; int fpsIsoArt=0; }
+enum { STATUS_STANDING, STATUS_UNCONSCIOUS, STATUS_DEAD, STATUS_COLLAPSING, BT_CORPSE, BT_OTHER, DT_IN, DT_LASER, DT_PLASMA, DT_AP, DT_OTHER };
+using Uint32=unsigned;
+Uint32 ticks=1000;
+const int VoxelFallShapeTime=170, ObliterationCryLeast=250;
+const double MeleeUpright[]={0.3,-1.0,0.25};
+int fades=0;
+void Mix_FadeOutChannel(int,int){++fades;}
+#define Log(level) std::cerr
+struct Position { static constexpr int TileXY=16; int x=0,y=0,z=0; Position(int a=0,int b=0,int c=0):x(a),y(b),z(c){} };
 struct Stats { int health=40; };
-struct BattleUnit { Stats stats; int status=STATUS_STANDING,overkill=20; const Stats *getBaseStats(){return &stats;} int getOverKillDamage(){return overkill;} int getStatus()const{return status;} };
+struct Armor { int frames=3; int getSize()const{return 1;} int getDeathFrames()const{return frames;} };
+struct BattleUnit {
+    Stats stats; Armor armor; int status=STATUS_STANDING,overkill=20;
+    const Stats *getBaseStats(){return &stats;} int getOverKillDamage()const{return overkill;} int getStatus()const{return status;}
+    int phase=0; bool visible=true;
+    int getFallingPhase()const{return phase;} int getId()const{return 42;} bool getVisible()const{return visible;}
+    bool isOut()const{return status==STATUS_UNCONSCIOUS || status==STATUS_DEAD;} bool getAlreadyRespawned()const{return false;}
+    const Armor *getArmor()const{return &armor;} Position getPosition()const{return {2,3,0};}
+    int getFloatHeight()const{return 0;} int getHeight()const{return 22;}
+};
 struct RuleDamageType { int ResistType=DT_OTHER; bool direct=true; bool isDirect()const{return direct;} };
-struct Tile { Position pos{2,3,0}; Position getPosition()const{return pos;} };
+struct Tile { Position pos{2,3,0}; Position getPosition()const{return pos;} int getTerrainLevel()const{return 0;} };
 struct RuleItem { int type=BT_CORPSE; int getBattleType()const{return type;} };
 struct BattleItem { Tile *tile=nullptr; BattleUnit *unit=nullptr; RuleItem rules; Tile *getTile()const{return tile;} BattleUnit *getUnit()const{return unit;} const RuleItem *getRules()const{return &rules;} };
 struct FirstPersonView {
@@ -48,14 +65,24 @@ struct FirstPersonView {
     struct Event { const BattleUnit *unit; const BattleItem *item; bool effects,hot,blast; int burn; float away[3]; };
     std::vector<Event> events; std::unordered_set<const BattleUnit*> hidden;
     bool getVisible()const{return visible;} int isoExtras()const{return extras;}
+    BattleUnit *camera=nullptr;
+    BattleUnit *getCameraUnit()const{return camera;}
+    std::unordered_set<const BattleUnit*> faded;
+    void fadeObliterated(const BattleUnit *unit,int,bool){faded.insert(unit);}
+    int obliterationFadeLeft(const BattleUnit *u)const{return faded.count(u)?300:-1;}
+    std::unordered_map<const BattleUnit*,Uint32> _collapseStarts;
+    double collapseFall(const BattleUnit*,Uint32)const;
+    enum SoftHit {SoftBlast,SoftCut,SoftPierce,SoftShot};
+    int soft=0;
+    void softBurst(const BattleUnit*,Position,const float*,const float*,SoftHit,int){++soft;}
     void hideObliterated(const BattleUnit *unit){hidden.insert(unit);}
     bool obliterateUnit(BattleUnit *u,const float *v,int burn,bool hot,bool blast,bool effects){hideObliterated(u);events.push_back({u,nullptr,effects,hot,blast,burn,{v[0],v[1],v[2]}});return effects;}
     void obliterateBody(const BattleItem *i,const float *v,int burn,bool hot,bool blast,bool effects){events.push_back({nullptr,i,effects,hot,blast,burn,{v[0],v[1],v[2]}});}
 };
-struct Save { std::vector<BattleItem*> items; const std::vector<BattleItem*> *getItems(){return &items;} };
+struct Save { Tile tile; Tile *getTile(Position){return &tile;} std::vector<BattleItem*> items; const std::vector<BattleItem*> *getItems(){return &items;} bool getDebugMode()const{return false;} };
 struct FirstPersonMode;
-struct BattlescapeState { FirstPersonMode *_firstPerson=nullptr; };
-inline unsigned SDL_GetTicks() { return 1000; }
+struct BattlescapeState { FirstPersonMode *_firstPerson=nullptr; static constexpr int DEFAULT_ANIM_SPEED=100; };
+inline unsigned SDL_GetTicks() { return ticks; }
 const Save *lastBattle=nullptr; int lastIsoArt3D=-1,lastPausedCheats=0,lastDoomFuses=0;
 bool lastWants3D=false,lastClassicHud=false,lastHudHidden=false,lastHudClean=false,lastFlashlightOn=true,lastSprintOn=false,lastEnPassantOn=false;
 struct FirstPersonMode {
@@ -64,18 +91,34 @@ struct FirstPersonMode {
     int _pausedCheats=0,_doomFuses=0,_isoArt3D=-1,_isoArtSetting=-1;
     std::unordered_set<const BattleUnit*> _burstSeen;
     BattleUnit *_trackedUnit=nullptr; unsigned _cameraBurstAt=0;
-    bool _isoFree=false; double _isoTurnTarget=0,_isoTurnNow=0,_isoTiltTarget=0,_isoTiltNow=0,_isoZoomTarget=2,_isoVoxelShare=1;
+    FirstPersonView *_preview=nullptr,*_soldierCam=nullptr,*_mapCamera=nullptr;
+    struct Burst { BattleUnit *unit=nullptr; float away[3]={}; int burn=0; bool hot=false,blast=false; } _cameraBurst;
+    const BattleUnit *_cardBurstUnit=nullptr; unsigned _cardBurstAt=0,_burstSoundAt=0;
+    std::unordered_map<const BattleUnit*,Position> _burstMiddles;
+    bool _isoFree=false; double _isoTurnTarget=0,_isoTurnNow=0,_isoTiltTarget=0,_isoTiltNow=0,_isoZoom=1,_isoZoomTarget=1,_isoVoxelShare=1;
     bool isActive()const{return active;}
     void setIsoFree(bool on){_isoFree=on;}
     void initIsoArt(); void toggleIsoArt(); void rememberChoices()const; bool isoShowsEffects()const;
     static void unitObliterated(BattlescapeState*,BattleUnit*,const Position&,const RuleDamageType*);
-    static void itemBlasted(BattlescapeState*,const BattleItem*,const Position&,const RuleDamageType*);
+    int handOf(BattleUnit*,const BattleItem*)const{return 0;}
+    static void unitObliteratedSoftly(BattlescapeState*,BattleUnit*,const Position&,const RuleDamageType*,BattleUnit*,const BattleItem*,bool,bool);
+    static void deathCryPlayed(BattlescapeState*,const BattleUnit*,int);
+    static void itemBlasted(BattlescapeState*,const BattleItem*,const Position&,const RuleDamageType*,const BattleUnit* = nullptr);
 };
 const float ObliterationShotRise=0.25f,ObliterationBlastRise=0.6f;
+namespace FirstPerson {
+using SavedBattleGame=Save;
+const int QuickFallFrameTime=100,QuickFallMaxFrames=32;
 '''
+program += method("FirstPersonQuickDeaths.cpp","struct QuickFall\n") + ";\n"
+for signature in ("std::vector<QuickFall> &quickFalls()", "bool surelyOver(", "void noteQuickFall(", "int quickFallPhase(", "double quickFallProgress("):
+    program += method("FirstPersonQuickDeaths.cpp", signature)
+program += "}\n"
 for file, signatures in [
     ("FirstPersonMode.cpp", ["void FirstPersonMode::toggleIsoArt()", "void FirstPersonMode::rememberChoices() const", "bool FirstPersonMode::isoShowsEffects() const"]),
-    ("FirstPersonModeShooting.cpp", ["static bool burnsHot(", "void FirstPersonMode::unitObliterated(", "void FirstPersonMode::itemBlasted("]),
+    ("FirstPersonModeShooting.cpp", ["static bool burnsHot(", "void FirstPersonMode::unitObliterated(", "void FirstPersonMode::itemBlasted(",
+                                     "void FirstPersonMode::unitObliteratedSoftly(", "void FirstPersonMode::deathCryPlayed("]),
+    ("FirstPersonViewSprites.cpp", ["double FirstPersonView::collapseFall("]),
 ]:
     for signature in signatures:
         program += method(file, signature)
@@ -89,6 +132,87 @@ else:
     program += 'void FirstPersonMode::initIsoArt(){\n' + text[start:end] + '}\n'
 program += r'''
 void require(bool condition,const char *message){if(!condition)throw std::runtime_error(message);}
+namespace impact {
+enum { BA_HIT=1, STATUS_DEAD=42, DT_STUN, DT_SMOKE, DT_NONE, ObliterationDamageLeast=50 };
+namespace Options { bool fpsObliterationGore=true; }
+struct BattleUnit {
+    int id, hp=200, overkill=0;
+    Stats stats{200};
+    int getId() const{return id;} int getHealth() const{return hp;}
+    int getStatus() const{return STATUS_STANDING;} int getOverKillDamage() const{return overkill;}
+    const Stats *getBaseStats() const{return &stats;}
+    const BattleUnit *getArmor() const{return this;} double getOverKill() const{return .75;}
+};
+struct RuleItem {
+    int pellets=0; RuleDamageType type;
+    int getShotgunPellets() const{return pellets;} const RuleDamageType *getDamageType() const{return &type;}
+};
+struct BattleItem {
+    int id; RuleItem rules;
+    const RuleItem *getRules() const{return &rules;} int getId() const{return id;}
+};
+struct SavedBattleGame {
+    std::vector<BattleUnit*> units;
+    const SavedBattleGame *getMod() const{return this;} const SavedBattleGame &getFirstPerson() const{return *this;}
+    bool isEnabled() const{return true;} BattlescapeState *getBattleState(){return nullptr;}
+    auto *getUnits(){return &units;}
+};
+struct BattleActionAttack { BattleUnit *attacker; BattleItem *damage_item,*weapon_item=nullptr; int type=0; };
+int damage=0,soft=0,full=0;
+int lastHealthDamage(){return damage;}
+double overKillShare(double n){return n;}
+bool overkillHeldBack(const SavedBattleGame*,const RuleDamageType*,int){return false;}
+struct FirstPersonMode {
+    static void unitObliteratedSoftly(BattlescapeState*,BattleUnit*,Position,const RuleDamageType*,BattleUnit*,const BattleItem*,bool,bool){++soft;}
+    static void unitObliterated(BattlescapeState*,BattleUnit*,Position,const RuleDamageType*){++full;}
+};
+'''
+api = (source / "FirstPersonApi.cpp").read_text()
+program += api[api.index("struct ShotHits\n"):api.index('/// Setting "Gore": the body of a unit fire killed')]
+for name in ("unitHitLanded", "deadUnitHit", "shotStarted", "shotFinished"):
+    program += method("FirstPersonApi.cpp", "void " + name + "(")
+program += r'''
+void test(){
+    BattleUnit a{1}, b{2}, striker{3};
+    SavedBattleGame save{{&a,&b,&striker}};
+    BattleItem primary{4}, partner{5};
+    BattleActionAttack attack{&striker,&primary};
+    auto hit=[&](BattleUnit &unit, int hp, int raw=100) {
+        int before=unit.hp; unit.hp-=hp; damage=hp;
+        unitHitLanded(&save,&unit,{},attack.damage_item->getRules()->getDamageType(),raw,before,attack);
+    };
+    auto reset=[&]{shotStarted();a={1};b={2};soft=full=0;attack.damage_item=&primary;};
+    reset();hit(a,69);require(!soft,"Raw damage bypassed threshold");
+    hit(a,1);require(!soft,"Unrelated hits accumulated");
+    hit(a,70);require(soft==1&&!full&&a.hp==60,"70 HP survivor effect");
+    reset();a.hp=20;a.overkill=1;hit(a,31,49);
+    require(soft==1&&!full,"Weak mod overkill stopped using the soft effect");
+    reset();a.hp=20;a.overkill=1;hit(a,31,50);
+    require(!soft&&full==1,"Full burst threshold changed");
+    reset();primary.rules.type.direct=false;hit(a,73);
+    require(soft==1&&!full,"Blast survivor effect");
+    primary.rules.type.direct=true;
+    const int excluded[]={DT_IN,DT_STUN,DT_SMOKE,DT_NONE};
+    for (int kind : excluded) {
+        reset();primary.rules.type.ResistType=kind;hit(a,80);require(!soft,"Non-physical hit sprayed");
+    }
+    primary.rules.type.ResistType=DT_OTHER;
+    primary.rules.pellets=partner.rules.pellets=7;
+    reset();hit(a,40);hit(b,35);hit(a,30);require(!soft,"Premature survivor spray");
+    attack.damage_item=&partner;hit(b,35);shotFinished(&save);shotFinished(&save);
+    require(soft==1&&!full,"Target, hand or pellet accounting");
+    reset();hit(a,40);hit(a,31);a.overkill=5;hit(a,135,150);shotFinished(&save);
+    require(!soft && full==1,"Kill and survivor effects doubled");
+    reset();a.hp=60;hit(a,35);hit(a,36);shotFinished(&save);
+    require(soft==1&&!full,"Ordinary lethal hit lost its effect");
+    reset();a.hp=25;hit(a,30,30);deadUnitHit(&save,&a,{},42,&primary.rules.type,attack);
+    shotFinished(&save);require(soft==1&&!full,"Post-lethal pellets lost");
+    reset();hit(a,45);shotStarted();hit(a,35);shotFinished(&save);require(!soft,"Two rounds combined");
+    reset();Options::fpsObliterationGore=false;hit(a,90);shotFinished(&save);
+    require(!soft&&!full,"Gore off ignored");
+    std::cout<<"HEAVY_HITS_OK: threshold, pellets, blasts, two hands, kill priority, Gore off\n";
+}
+}
 void artTest(){
     unsetenv("OXC3D_ISO3D_ART"); Save first,next; FirstPersonMode mode;mode._save=&first;
     Options::fpsIsoArt=1;mode.initIsoArt();mode.rememberChoices();
@@ -102,6 +226,9 @@ void artTest(){
     require(rebuilt._isoArt3D==0 && rebuilt._isoVoxelShare==0,"Options/resolution rebuild reset current battle art");
     FirstPersonMode newBattle;newBattle._save=&next;newBattle.initIsoArt();
     require(newBattle._isoArt3D==1 && newBattle._isoVoxelShare==1,"Next battle did not use the configured default");
+    mode._isoZoomTarget=2;
+    mode.toggleIsoArt();
+    require(mode._isoArt3D==0 && mode._isoZoomTarget==1,"Zoom reset changed battle art");
     mode._isoFree=true;mode._isoTurnTarget=90;mode._isoTurnNow=45;mode._isoTiltTarget=15;mode._isoTiltNow=7;
     mode.toggleIsoArt();
     require(!mode._isoFree && mode._isoArt3D==0 && mode._isoTiltTarget==0 && mode._isoTurnTarget==0 && mode._isoZoomTarget==1,
@@ -115,7 +242,54 @@ void artTest(){
     unsetenv("OXC3D_ISO3D_ART");
     std::cout<<"ISO_ART_STARTUP_OK: saved default, local toggle, options rebuild, next battle, camera reset, environment override\n";
 }
+void softDeathTest(){
+    Save save;FirstPersonMode mode;FirstPersonView fps,iso,preview;BattlescapeState state;
+    mode._save=&save;mode._view=&fps;mode._isoView=&iso;mode._preview=&preview;state._firstPerson=&mode;
+    BattleUnit unit;RuleDamageType hit;
+    auto soft=[&](bool kept=false){mode.unitObliteratedSoftly(&state,&unit,{},&hit,nullptr,nullptr,false,kept);};
+    for(bool firstPerson:{false,true}) {
+        mode.active=firstPerson;iso.visible=!firstPerson;
+        soft();
+        mode.deathCryPlayed(&state,&unit,3);
+        for(auto *view:{&fps,&iso,&preview})
+            require(view->faded.empty()&&view->hidden.empty(),"Soft death hid a falling unit");
+        require(!fades && mode._burstSeen.empty(),"Soft death interrupted its cry");
+    }
+    require(iso.soft==1&&fps.soft==1&&!preview.soft,"Soft impact missing or duplicated");
+    // OXCE removes this unit after the last sprite frame. The voxel pose must
+    // already be down then, including if the view missed the first frame.
+    unit.status=STATUS_COLLAPSING;fps._collapseStarts[&unit]=ticks;
+    require(fps.collapseFall(&unit,ticks)==0.0 && fps.collapseFall(&unit,ticks+50)==0.25,"No-corpse collapse timing");
+    unit.phase=2;
+    require(fps.collapseFall(&unit,ticks)==1.0,"No-corpse fall cut off before final pose");
+    unit.armor.frames=1;unit.phase=0;
+    require(fps.collapseFall(&unit,ticks)==1.0,"Single-frame collapse");
+    unit.armor.frames=3;unit.overkill=0;
+    require(fps.collapseFall(&unit,ticks+340)==0.5,"Retained corpse lost its normal fall timing");
+    // Blasts normally skip the fall in UnitDieBState. Only a visible soft
+    // no-corpse death needs the existing animation to bridge that gap.
+    hit.direct=false;unit.status=STATUS_STANDING;soft(true);
+    unit.overkill=1;unit.visible=false;soft();
+    require(FirstPerson::quickFalls().empty(),"Unexpected fall for retained or hidden unit");
+    unit.visible=true;soft();unit.status=STATUS_DEAD;
+    for(int phase=0;phase<3;++phase,ticks+=100)
+        require(FirstPerson::quickFallPhase(&unit)==phase,"Skipped sprite collapse frame");
+    require(FirstPerson::quickFallPhase(&unit)==-1 && FirstPerson::quickFallProgress(&unit)==1,"Blast fall did not complete");
+    FirstPerson::quickFalls().clear();
+    unit.status=STATUS_UNCONSCIOUS;soft();
+    require(fps.hidden.count(&unit)&&iso.hidden.count(&unit)&&preview.hidden.count(&unit)&&FirstPerson::quickFalls().empty(),
+            "Removed unconscious body reappeared");
+    // #300 retains its own short cry when the full burst falls back to a fade.
+    BattleUnit full;mode.active=false;iso.visible=true;iso.extras=0;
+    mode.unitObliterated(&state,&full,{},&hit);mode.deathCryPlayed(&state,&full,3);
+    require(iso.faded.count(&full)&&fades==1,"Full effects-off fallback lost its fade");
+    iso.visible=false;mode.deathCryPlayed(&state,&full,3);
+    require(fades==1,"Hidden camera faded the active view's sound");
+    std::cout<<"SOFT_DEATH_OK: sprite and voxel collapse, normal cry, no duplicate impact, hidden and retained units, full fallback\n";
+}
 void effectsTest(){
+    impact::test();
+    softDeathTest();
     Save save;FirstPersonMode mode;FirstPersonView fps,iso;BattlescapeState state;BattleUnit unit;RuleDamageType hit;
     mode._save=&save;mode._view=&fps;mode._isoView=&iso;state._firstPerson=&mode;
     auto clear=[&]{fps.events.clear();iso.events.clear();fps.hidden.clear();iso.hidden.clear();};
@@ -143,6 +317,7 @@ void effectsTest(){
     clear();iso.visible=true;iso.extras=0;
     mode.unitObliterated(&state,&unit,{0,0,0},&hit);
     require(iso.events.empty() && !fps.events[0].effects,"3DIso effects Off was ignored");
+    require(iso.faded.count(&unit),"Effects Off lost the fallback fade");
     clear();iso.extras=FirstPersonView::IsoExtraEffects;Options::fpsObliteration=false;
     mode.unitObliterated(&state,&unit,{0,0,0},&hit);mode.itemBlasted(&state,&a,{0,0,0},&hit);
     require(iso.events.empty() && fps.events.empty() && fps.hidden.empty(),"Obliteration Off was ignored");

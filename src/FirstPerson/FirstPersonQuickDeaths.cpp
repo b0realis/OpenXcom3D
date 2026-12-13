@@ -52,7 +52,10 @@
 #include <SDL.h>
 #include "FirstPersonMode.h"
 #include "FirstPersonViewShared.h"
+#include "../Battlescape/TileEngine.h"
 #include "../Mod/Armor.h"
+#include "../Mod/Mod.h"
+#include "../Savegame/BattleItem.h"
 #include "../Savegame/BattleUnit.h"
 #include "../Savegame/SavedBattleGame.h"
 #include "../Savegame/Tile.h"
@@ -113,6 +116,24 @@ std::vector<AirFall> &airFalls()
 	static std::vector<AirFall> falls;
 	return falls;
 }
+
+// #336. Use the ground item's ID, not the unit or a cached sprite. A large
+// body can split into parts and a carrier can pick one up during the fall.
+struct BodyDrop
+{
+	const SavedBattleGame *save;
+	int item;
+	Position landing;
+	Uint32 start;
+	double height;
+
+	double lift(Uint32 now) const
+	{
+		const double seconds = (now - start) / 1000.0;
+		return std::max(0.0, height - 0.5 * AirFallGravity * seconds * seconds);
+	}
+};
+std::vector<BodyDrop> bodyDrops;
 
 /**
  * How far a body coming down from the air has dropped by now, in voxels: by gravity (AirFallGravity
@@ -321,6 +342,57 @@ void startAirFall(const BattleUnit *unit)
 void clearAirFalls()
 {
 	airFalls().clear();
+	bodyDrops.clear();
+}
+
+// Blasts already check both tiles. A direct hit or a fire only checked its
+// own tile, even when a full-height object supported a pile one level up.
+void settlePileAbove(SavedBattleGame *save, Tile *tile)
+{
+	Tile *above = save->getAboveTile(tile);
+	if (above && !above->getInventory()->empty() && save->getMod()->getFirstPerson().isEnabled() && above->hasNoFloor(save))
+		save->getTileEngine()->applyGravity(above);
+}
+
+void noteBodyDrop(const SavedBattleGame *save, const BattleItem *item, const Tile *from, const Tile *to)
+{
+	if (!save->getMod()->getFirstPerson().isEnabled() || !item->getUnit() || !item->getUnit()->isOut()) return;
+	const Uint32 now = SDL_GetTicks();
+	// A falling flyer has its own animation. Other bodies can land on the same tile.
+	for (const AirFall &fall : airFalls())
+	{
+		if (fall.save == save && fall.unit == item->getUnit() && airFallDropped(fall, now) < fall.fromZ - fall.landZ) return;
+	}
+	const double height = (from->getPosition().z - to->getPosition().z) * Position::TileZ
+		- from->getTerrainLevel() + to->getTerrainLevel();
+	if (height <= 0.0) return;
+	for (BodyDrop &drop : bodyDrops)
+	{
+		if (drop.save != save || drop.item != item->getId()) continue;
+		if (drop.landing == from->getPosition() && drop.lift(now) > 0.0)
+		{
+			// A second floor gave way. Continue from the same height and speed.
+			drop.height += height;
+			drop.landing = to->getPosition();
+			return;
+		}
+		drop = { save, item->getId(), to->getPosition(), now, height };
+		return;
+	}
+	bodyDrops.push_back({ save, item->getId(), to->getPosition(), now, height });
+}
+
+double bodyDropLift(const SavedBattleGame *save, const BattleItem *item)
+{
+	if (bodyDrops.empty() || !item || !item->getUnit() || !item->getTile()) return 0.0;
+	const Uint32 now = SDL_GetTicks();
+	bodyDrops.erase(std::remove_if(bodyDrops.begin(), bodyDrops.end(),
+		[now](const BodyDrop &drop) { return drop.lift(now) <= 0.0; }), bodyDrops.end());
+	for (const BodyDrop &drop : bodyDrops)
+	{
+		if (drop.save == save && drop.item == item->getId() && drop.landing == item->getTile()->getPosition()) return drop.lift(now);
+	}
+	return 0.0;
 }
 
 /**

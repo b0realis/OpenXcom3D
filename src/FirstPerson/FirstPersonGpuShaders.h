@@ -3553,6 +3553,8 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 	// rays a pixel), a little before it. Nothing in the way before there, so the ray meets what it would have met.
 	float reach = uMaxDistance, primeShift = 0.0;
 #ifdef PASSES
+	// lightFirst skips this texture entirely when neither result is used.
+	if (uShadows != 0 || uAmbientOcclusion != 0)
 	{
 		uvec4 lit = texelFetch(uLight, rayPixel, 0);
 		sunBlockedFound = uintBitsToFloat(lit.x);
@@ -3999,7 +4001,7 @@ void main()
 	if (uAmbientOcclusion != 0 && !hit.emissive && hit.t < CreaseFadeTo) closed = crease(rayOrigin + rayDirection * hit.t + normal * 0.5, normal);
 #endif
 	float daylight = uUnderwater != 0 || uOvercast != 0 || uSky == SkyVoid ? 0.0 : 1.0 - uNight;
-	if (daylight > 0.3 && dot(normal, uSunDir) > 0.05 && hit.t < 640.0)
+	if (uShadows != 0 && daylight > 0.3 && dot(normal, uSunDir) > 0.05 && hit.t < 640.0)
 	{
 #ifdef ISO_KEPT
 		if (keptBlocked >= 0.0) blocked = keptBlocked;

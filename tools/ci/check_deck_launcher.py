@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Check the real Linux launch scripts with a fake screen and argument recorder."""
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[2]
+scripts = runpy.run_path(str(root / "install.py"))
+layout = runpy.run_path(str(root / "steamdeck/use_layout.py"))
+
+
+def executable(path, text):
+    path.write_text(text)
+    path.chmod(0o755)
+
+
+with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
+    game = Path(directory)
+    tools = game / "bin"
+    tools.mkdir()
+    user = game / "user"
+    (user / "UFO").mkdir(parents=True)
+    starter = "mods:\n  - active: true\n    id: piratez\noptions:\n  language: sl\n  fullscreen: false\n"
+    (user / "options.cfg").write_text(starter)
+    executable(tools / "ldd", "#!/bin/sh\nexit 0\n")
+    executable(tools / "xrandr", '#!/bin/sh\nprintf "%s\\n" "$SCREENS"\n')
+    executable(tools / "openxcom", '#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/args"\n')
+    executable(game / "play.sh", scripts["PLAY_SH"])
+    executable(game / "play-deck.sh", scripts["DECK_SH"])
+    assert layout["is_openxcom3d"]({"Exe": f'"{game}/play-deck.sh"'})
+    env = dict(PATH=str(tools) + os.pathsep + os.defpath, HOME=directory)
+    # Create the shortcut with the actual scripts, including a space in the path.
+    (game / "install.py").write_bytes((root / "install.py").read_bytes())
+    (game / "openxcom3d.png").touch()
+    desktop = game / "Local Desktop"
+    desktop.mkdir()
+    executable(tools / "xdg-user-dir", '#!/bin/sh\nprintf "%s\\n" "$HOME/Local Desktop"\n')
+    shortcut = desktop / "openxcom3d-deck.desktop"
+    create = [str(game / "play-deck.sh"), "--desktop"]
+    for _ in range(2):
+        subprocess.run(create, env=env, cwd=tools, check=True, stdout=subprocess.PIPE)
+        assert os.access(shortcut, os.X_OK)
+        assert 'Exec="%s/play-deck.sh"' % game.resolve() in shortcut.read_text().splitlines()
+        assert "Icon=%s/openxcom3d.png" % game.resolve() in shortcut.read_text().splitlines()
+        assert not (game / "args").exists()
+    shortcut.write_text("Another shortcut")
+    assert subprocess.run(create, env=env, cwd=tools, stdout=subprocess.PIPE).returncode == 1
+    assert shortcut.read_text() == "Another shortcut"
+
+    def launch(*args, screens="", command="play-deck.sh"):
+        subprocess.run([game / command, *args], env=dict(env, SCREENS=screens),
+                       cwd=tools, check=True, stdout=subprocess.PIPE)
+        return (game / "args").read_text().splitlines()
+
+    def value(args, name):
+        return args[args.index("-" + name) + 1]
+
+    internal = "eDP-1 connected primary 1280x800+0+0"
+    dock = "DP-1 connected primary 1920x1080+1280+0"
+    args = launch("-load", "two words.sav", screens=internal)
+    assert value(args, "load") == "two words.sav"
+    assert value(args, "displayWidth") == "1280" and value(args, "battlescapeScale") == "4"
+    assert value(args, "FPS") == "60" and value(args, "fpsSupersampling") == "0"
+    assert value(args, "fpsRenderer") == "1" and value(args, "fpsMapCamera") == "0"
+    assert value(args, "fpsDownedIcons") == "1" and value(args, "fpsIsoResolution") == "2"
+    assert value(args, "fpsViewResolution") == "3" and value(args, "fpsRenderScale") == "50"
+    assert Path(value(args, "user")) == user and Path(value(args, "cfg")) == user / "steamdeck"
+    deck = user / "steamdeck/options.cfg"
+    assert "id: piratez" in deck.read_text()
+    deck.write_text(starter + "  fpsMapCamera: 1\n" + "\n" * 25)
+    args = launch(screens=internal.replace(" primary", "") + "\n" + dock)
+    assert value(args, "displayHeight") == "1080" and value(args, "battlescapeScale") == "3"
+    assert "-fpsMapCamera" not in args and "fpsMapCamera: 1" in deck.read_text()
+    assert value(launch(screens=internal + "\nDP-1 connected 2560x1440+1280+0"), "displayWidth") == "1280"
+    assert value(launch("--handheld", screens=dock), "displayHeight") == "800"
+    assert value(launch("--1080p", screens=internal), "displayWidth") == "1920"
+    assert value(launch("--steam-deck", command="play.sh"), "displayWidth") == "1280"
+    assert (user / "options.cfg").read_text() == starter
+    regular = launch(command="play.sh")
+    assert Path(value(regular, "cfg")) == user and "-displayWidth" not in regular
+    user.rename(game / "portable-test")
+    for installed in (False, True):
+        xdg = game / ("installed" if installed else "appimage")
+        (xdg / "data/openxcom3d/TFTD").mkdir(parents=True)
+        defaults = game / ("defaults" if installed else "user")
+        (defaults / "mods/OpenXcom3D").mkdir(parents=True)
+        (defaults / "options.cfg").write_text(scripts["OPTIONS_CFG"] % {"ufo": "true", "tftd": "false"})
+        env.update(XDG_DATA_HOME=str(xdg / "data"), XDG_CONFIG_HOME=str(xdg / "cfg"), XDG_STATE_HOME=str(xdg / "state"))
+        if installed:
+            env.pop("APPDIR")
+            env.pop("APPIMAGE")
+            executable(game / "play.sh", scripts["PLAY_SH"].replace("INSTALLED=0", "INSTALLED=1"))
+        else:
+            env.update(APPDIR=str(game), APPIMAGE=str(game / "OpenXcom3D.AppImage"))
+        args = launch("--1080p", command="play.sh")
+        profile = xdg / "cfg/openxcom3d"
+        assert Path(value(args, "cfg")) == profile / "steamdeck"
+        assert Path(value(args, "user")) == xdg / "data/openxcom3d"
+        assert "active: true\n    id: xcom2" in (profile / "steamdeck/options.cfg").read_text()
+        assert (profile / "options.cfg").read_bytes() == (defaults / "options.cfg").read_bytes()
+        if not installed:
+            defaults.rename(game / "appimage-test")
+    print("DECK_LAUNCHER_OK desktop shortcut, handheld, external, forced modes, shared saves, private settings and Steam Input")

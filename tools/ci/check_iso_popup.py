@@ -24,6 +24,7 @@ def inline_method(name):
 
 program = r'''
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -31,9 +32,15 @@ program = r'''
 #include <unordered_set>
 #include <vector>
 struct SDL_Surface {};
+using Uint32 = unsigned;
+Uint32 SDL_GetTicks(){ static Uint32 now=0; return now+=16; }
 void SDL_FillRect(SDL_Surface*, void*, int) {}
 namespace Options { const int baseYResolution = 180; }
 struct Surface {
+    Surface(int w=320,int h=180):width(w),height(h){}
+    SDL_Surface surface;
+    SDL_Surface *getSurface(){return &surface;}
+    void clear(){picture=0;}
     int width=320, height=180, y=0, draws=0, blits=0, picture=0;
     bool _redraw=true, visible=true;
     virtual ~Surface() = default;
@@ -45,12 +52,17 @@ struct Surface {
     Surface *getHiddenVeil() const { return nullptr; } // (the map's: no hidden movement screen dissolving here)
 };
 struct FirstPersonView : Surface {
+    bool onCard=false;
+    unsigned texture=0;
+    bool isoOnCard() const { return onCard; }
+    bool cardOnCard(unsigned &id,void *&) { id=texture; texture=0; return id!=0; }
     bool gpu=true, full=true, _cardStarted=false;
     int starts=0;
     bool shown() const { return visible; }
     bool cardFramePending() const { return _cardStarted; }
     bool startCardFrame() {
-        if(!gpu || !visible || !_redraw) return false;
+        // A whole-frame GPU view uses the turned camera, outside the readback pipeline.
+        if(onCard || !gpu || !visible || !_redraw) return false;
         ++starts; _cardStarted=true; return true;
     }
     void draw() override { Surface::draw(); _cardStarted=false; }
@@ -62,6 +74,7 @@ struct Screen {
     void getPictureArea(int &x,int &y,int &w,int &h) { x=y=0; w=width; h=height; }
 };
 struct State {
+    const int *getPalette()const{return nullptr;}
     Surface map, hud, warning, debug;
     Surface *_map=&map, *_warning=&warning, *_txtDebug=&debug;
     bool _isMouseScrolling=false;
@@ -72,15 +85,24 @@ struct Game {
     bool isState(State *state) const { return state==top; }
     Screen *getScreen() { return &screen; }
 };
+unsigned generation=1;
+unsigned firstPersonGpuGeneration(){return generation;}
 namespace FirstPerson {
+    unsigned presentedTexture=0;
+    void presentOnCard(unsigned id,void*,SDL_Surface*,int,const int*) { presentedTexture=id; }
     const Surface *presented=nullptr; int lastPicture=-1;
     int presentKey(SDL_Surface*) { return 0; }
     void presentView(const Surface *view,const int*) { presented=view; lastPicture=view->picture; }
 }
 struct Mode {
     Game *_game; State *_state; FirstPersonView *_isoView;
+    Uint32 _isoBlitTick=0;
+    double _isoBlitMs=0;
+    struct { bool iso=false; double cards=0,submit=0; } frameLog;
     FirstPersonView *_mapCamera=nullptr, *_soldierCam=nullptr, *_preview=nullptr;
     bool _isoPipelined=false; int _isoPipeSize[2]={}; double _isoHudSlide=0;
+    struct { bool modifierDrag=false, moved=false; } _isoFreeDrag;
+    unsigned _isoCardTexture=0, _isoCardGeneration=0; int _isoCardSize[2]={};
     std::unordered_set<Surface*> _ownSurfaces;
     void drawOverlays(SDL_Surface*,bool,bool) {}
     void drawIsoMapOverlay(bool) { _state->_map->draw(); } // (the map drawn for 3DIso's overlay pass)
@@ -129,11 +151,33 @@ void check(bool display,bool sameSize,bool gpu,bool pendingAtPopup) {
     require(iso.picture>frozen && !iso.cardFramePending(),"Resume did not present a fresh first frame");
     iso._redraw=true; mode.blit();
     require(iso.cardFramePending()==pipeline,"Resume did not restore the normal pipeline");
+    mode._isoFreeDrag={true,true};
+    iso._redraw=true; mode.blit();
+    require(!iso.cardFramePending() && !mode._isoPipelined,"Ctrl-drag presented a stale world frame");
+    mode._isoFreeDrag={};
+    iso._redraw=true; mode.blit();
+    require(!iso.cardFramePending(),"Ctrl release repeated the dragged picture");
+    iso._redraw=true; mode.blit();
+    require(iso.cardFramePending()==pipeline,"Pipeline did not recover after Ctrl-drag");
+}
+void checkCardPopup() {
+    Game game; State battle,popup; FirstPersonView iso;
+    Mode mode{&game,&battle,&iso};
+    battle._surfaces={&battle.map,&iso,&battle.hud};
+    mode._ownSurfaces.insert(&iso);
+    iso.onCard=true; iso.texture=37;
+    game.top=&battle; mode.blit();
+    require(FirstPerson::presentedTexture==37,"GPU texture was never presented");
+    game.top=&popup; FirstPerson::presentedTexture=0; mode.blit();
+    require(FirstPerson::presentedTexture==37,"Popup lost the last GPU texture");
+    ++generation; FirstPerson::presentedTexture=0; mode.blit();
+    require(!FirstPerson::presentedTexture,"Reopened GPU reused a previous context's texture");
 }
 int main() { try {
+    checkCardPopup();
     for(bool display:{true,false}) for(bool sameSize:{false,true})
         for(bool gpu:{true,false}) for(bool pending:{true,false}) check(display,sameSize,gpu,pending);
-    std::cout<<"ISO_POPUP_OK: 16 cases; popup entry, 60 cached frames, nested dialogs, invalidation/resize, resume; map/display sizes, CPU/GPU\n";
+    std::cout<<"ISO_POPUP_OK: 16 readback cases and a GPU context reset, popup entry, nested dialogs, invalidation/resize, resume\n";
 } catch(const std::exception &error) { std::cerr<<error.what()<<"\n"; return 1; } }
 '''
 with tempfile.TemporaryDirectory(prefix="iso-popup-") as folder:
