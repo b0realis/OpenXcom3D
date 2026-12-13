@@ -161,6 +161,14 @@ struct Health { friend auto member(Health); };
 template struct AutoAccess<Health, &BattleUnit::_health>;
 struct DrawDecals { friend auto member(DrawDecals); };
 template struct AutoAccess<DrawDecals, &FirstPersonView::drawDecals>;
+struct AddGore { friend auto member(AddGore); };
+template struct AutoAccess<AddGore, &FirstPersonView::addGore>;
+struct AheadAxis { friend auto member(AheadAxis); };
+template struct AutoAccess<AheadAxis, &FirstPersonView::_forward>;
+struct RightAxis { friend auto member(RightAxis); };
+template struct AutoAccess<RightAxis, &FirstPersonView::_right>;
+struct UpAxis { friend auto member(UpAxis); };
+template struct AutoAccess<UpAxis, &FirstPersonView::_up>;
 struct TileSheet { friend auto member(TileSheet); };
 template struct AutoAccess<TileSheet, &MapDataSet::_surfaceSet>;
 struct TileCache { friend auto member(TileCache); };
@@ -408,6 +416,11 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 	auto &table = const_cast<RuleFirstPerson &>(mod.getFirstPerson());
 	table.load(rules["firstPerson"]);
 	const auto *zombie = table.getBloodByRace("STR_ZOMBIE");
+	const auto *walker = table.getBlood("SECTOPOD_ARMOR");
+	const auto *race = table.getBloodByRace("STR_SECTOPOD");
+	const auto *reaper = table.getBlood("REAPER_ARMOR");
+	require(walker && walker->bleeds == 0 && race && race->bleeds == 0 && reaper && reaper->bleeds == 1,
+		"Sectopods must use machine effects while Reapers still bleed");
 	require(zombie && zombie->bleeds == 1 && zombie->color.size() == 3 && zombie->color[1] > zombie->color[0]
 		&& zombie->color[1] > zombie->color[2], "Zombie race lacks a green visual fallback");
 	RuleItem harpoon("STR_JET_HARPOON", 0), cannon("STR_GAS_CANNON", 0);
@@ -1046,6 +1059,35 @@ static void checkBodyDropAndDiscovery()
 	(view.*member(DrawDecals{}))();
 	require(marks[3]==(100 | (5<<8)), "Visible floor did not recover its blood colour and normal");
 	marks.clear();
+	// Look straight down on the same saved 2x2 pool. A screen-space cap
+	// used to reduce its actual radius below eight voxels at close range.
+	const float centre[3]={8,8,0};
+	(view.*member(AddGore{}))(centre,100,8,4,false);
+	(view.*member(AheadAxis{}))[2]=-1;
+	(view.*member(RightAxis{}))[0]=1;
+	(view.*member(UpAxis{}))[1]=-1;
+	view.*member(HalfFov{})=1;
+	(view.*member(Colours{})).runDarkest[100]=15;
+	for (double distance : {48.,24.,16.,10.,6.})
+	{
+		view.setEye(8,8,distance*std::sqrt(1.5));
+		auto &depth=view.*member(_depthBuffer{});
+		depth.assign(128*72,float(distance));
+		for (int y=0;y<72;++y) std::fill_n(view.getRaw(0,y),128,32);
+		(view.*member(DrawDecals{}))();
+		int right=0;
+		for (int y=34;y<38;++y)
+		for (int x=64;x<128;++x)
+			if ((view.getPixel(x,y)&0xf0)==96) right=std::max(right,x-63);
+		const double extent=std::min(64.,8.*64./distance);
+		std::cout << "POOL_RADIUS depth=" << distance << " pixels=" << right << " expected=" << extent << '\n';
+		require(std::abs(right-extent)<2.1,"Approaching a pool changed its world radius");
+	}
+	marks.clear();
+	(view.*member(AddGore{}))(centre,100,1,4,false);
+	(view.*member(AddGore{}))(centre,100,8,4,false);
+	require(marks.size()==5 && marks[4]==64,"A small drop swallowed the arriving 2x2 pool");
+	marks.clear();
 	Options::fpsObliterationGore=false;
 	view.obliterateUnit(&unit,away,0,false,true,true);
 	require(marks.empty(), "Gore disabled still saved a stain");
@@ -1585,7 +1627,48 @@ static void checkGpuBackground(FirstPersonView &view)
 	const int width = view.getWidth(), height = view.getHeight();
 	const size_t pixels = (size_t)width * height;
 	view.setPalette(palette);
-	if (width == 128) checkScopeImage(view, gpu);
+	if (width == 128)
+	{
+		checkScopeImage(view, gpu);
+		const bool gore=Options::fpsObliterationGore, trails=Options::fpsBloodTrails;
+		Options::fpsObliterationGore=true; Options::fpsBloodTrails=false;
+		colors.runDarkest[200]=15;
+		const float centre[3]={32,32,1};
+		(view.*member(AddGore{}))(centre,200,8,4,false);
+		view.setFieldOfView(90,1);
+		for (int axis=0;axis<3;++axis)
+		{
+			(view.*member(AheadAxis{}))[axis]=axis==2 ? -1 : 0;
+			(view.*member(RightAxis{}))[axis]=axis==0 ? 1 : 0;
+			(view.*member(UpAxis{}))[axis]=axis==1 ? -1 : 0;
+		}
+		std::vector<Uint8> terrain(pixels),lit(pixels);
+		std::vector<float> z(pixels);
+		FirstPersonGpu::Output out{};
+		out.color=terrain.data();out.depth=z.data();out.glow=lit.data();out.colorPitch=width;out.keep=2;
+		for (int distance : {24,16,10,6,3})
+		{
+			view.setEye(32,32,1+distance/ZScale);
+			FirstPersonGpu::Frame frame{};
+			FirstPersonViewGpuAccess::fillFrame(view,frame,1);
+			frame.maxDistance=2048;frame.clipTop=24;frame.samples=frame.rayScale=1;
+			require(gpu->castRays(frame,out,nullptr),"Pool terrain failed");
+			view.*member(GpuOnly{})=true;
+			(view.*member(BeginGpuEffects{}))();
+			(view.*member(DrawDecals{}))();
+			require((view.*member(DrawGpuEffects{}))(),"Pool shader failed");
+			int right=0;
+			for (int y=34;y<38;++y)
+			for (int x=64;x<128;++x)
+				if ((view.getPixel(x,y)&0xf0)==192) right=std::max(right,x-63);
+			std::cout << "GPU_POOL_RADIUS depth=" << distance << " pixels=" << right << std::endl;
+			require(std::abs(right-std::min(64.,8.*64./distance))<2.1,"GPU clipped the pool");
+		}
+		view.*member(GpuRecording{})=false;
+		view.*member(GpuOnly{})=false;
+		Options::fpsObliterationGore=gore; Options::fpsBloodTrails=trails;
+		save.getGore().clear();
+	}
 	view.setIsoScale(320, 180, (double)width / 320);
 	checkIsoRenderScale(view);
 	view.setIsoExtras(FirstPersonView::IsoExtraDisplay | FirstPersonView::IsoExtraTrueColour);

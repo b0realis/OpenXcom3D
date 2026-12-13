@@ -465,7 +465,7 @@ firstPerson:
     # The original games' big creatures bleed, in the colours their corpses show (a tester, GitHub issue #300: "Reapers are
     # bloodless? Killed reapers gibbed should be green blood to match corpse object"): the game makes every armour bigger
     # than one tile immune to bleeding by its size, and the 3D view burst them into sparks as machines. X-COM's Reaper (and
-    # Final Mod Pack's) and Sectopod (a cyborg, the owner's ruling), Terror from the Deep's Hallucinoid; the Xarquid and the
+    # Final Mod Pack's), Terror from the Deep's Hallucinoid, the Xarquid and the
     # Triscene below. The big mods' own big units as their armour says (bleedImmune).
     # The original games' aliens, in the colours their corpses and autopsies give them (a player, GitHub issue #291: "the
     # vanilla UFO and TFTD blood things should be altered to fit corpses"): X-COM's Ethereals milk white, Mutons and the
@@ -479,7 +479,9 @@ firstPerson:
     # Cosmetic only. Named armour rules still take precedence over this race fallback.
     - { names: [STR_ZOMBIE], blood: { color: [104, 188, 64], bleeds: true } }
     - { names: [STR_CHASER_STANDARD_ARMOR], blood: { color: [200, 128, 48] } }
-    - { names: [REAPER_ARMOR, STR_REAPER_ARMOR, SECTOPOD_ARMOR], blood: { bleeds: true } }
+    - { names: [REAPER_ARMOR, STR_REAPER_ARMOR], blood: { bleeds: true } }
+    # Mechanical wreckage. Green pixels in the corpse artwork are not blood.
+    - { names: [SECTOPOD_ARMOR, STR_SECTOPOD], blood: { bleeds: false } }
     - { names: [ETHEREAL_ARMOR0, ETHEREAL_ARMOR1, ETHEREAL_ARMOR2, STR_ETHEREAL], blood: { color: [236, 234, 222] } }
     - { names: [MUTON_ARMOR0, MUTON_ARMOR1, MUTON_ARMOR2, SILACOID_ARMOR, STR_MUTON, STR_SILACOID], blood: { color: [232, 128, 24] } }
     - { names: [CELATID_ARMOR, STR_CELATID], blood: { color: [56, 112, 232] } }

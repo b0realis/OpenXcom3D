@@ -551,7 +551,14 @@ void FirstPersonView::addGore(const float pos[3], Uint8 color, float radius, int
 		const double join = (was + radius) * GoreJoin;
 		if (dx * dx + dy * dy + dz * dz <= join * join)
 		{
-			gore[at + 4] = (int)std::lround(std::max(was, std::min(GoreRadiusMost, std::sqrt(was * was + radius * radius))) * 8.0);
+			// Limit growth from droplets, never the size or centre of an
+			// incoming pool that happens to land over an earlier droplet.
+			if (radius > GoreRadiusMost && radius > was)
+			{
+				gore[at] = x; gore[at + 1] = y; gore[at + 2] = z;
+			}
+			const double combined = std::min(GoreRadiusMost, std::sqrt(was * was + radius * radius));
+			gore[at + 4] = (int)std::lround(std::max({was, double(radius), combined}) * 8.0);
 			return;
 		}
 	}
@@ -701,11 +708,46 @@ void FirstPersonView::drawDecals()
 	// "Gore": its colour, at the shade of the surface where that is darker, its core `coreShades` darker still)
 	auto drawMark = [&](const double world[3], double radius, int coreShades, int edgeShades, Uint8 stain)
 	{
-		double screenX, screenY, depth;
-		if (!projectToScreen(world, screenX, screenY, depth)) return;
-		const double markRight = (screenX - viewAxisX) * depth / focalLength, markUp = (viewAxisY - screenY) * depth / focalLength;
-		const double pixelSpan = depth / focalLength;     // how much of the world one pixel spans there, in voxels
+		const double relative[3] = {world[0]-_eye[0], world[1]-_eye[1], (world[2]-_eye[2])*ZScale};
+		const auto along = [&](const double axis[3]) {
+			return relative[0]*axis[0] + relative[1]*axis[1] + relative[2]*axis[2];
+		};
+		const double depth = along(_forward);
+		// The centre can pass behind the near plane while the forward
+		// edge of a large pool is still visible under the camera.
+		const bool nearClip = depth < 4.0;
+		if (nearClip && (!stain || depth + radius <= 0.0)) return;
+		const double markRight = along(_right), markUp = along(_up);
+		const double pixelSpan = std::max(0.0, depth) / focalLength;
+		const double screenX = nearClip ? -1.0 : viewAxisX + markRight / pixelSpan;
+		const double screenY = nearClip ? -1.0 : viewAxisY - markUp / pixelSpan;
 		const int centreX = (int)std::floor(screenX), centreY = (int)std::floor(screenY);
+		// Only bullet holes and scorches use the close-up size limit. Both
+		// renderers test the saved stain radius against the scene depth.
+		const double drawnRadius = stain ? radius : std::min(radius, MarkMostOfView * height * pixelSpan * _zoom);
+		int reach = 0;
+		if (nearClip || (stain && depth <= radius))
+		{
+			// Reject nearby marks outside the frustum before using a full
+			// viewport bound for a sphere crossing the camera plane.
+			const double farSpan = (depth + radius) / focalLength;
+			if (std::abs(markRight) > radius + farSpan * std::max(viewAxisX, width-viewAxisX) ||
+				std::abs(markUp) > radius + farSpan * std::max(viewAxisY, height-viewAxisY)) return;
+			reach = std::max({centreX, width-centreX, centreY, height-centreY});
+		}
+		else if (radius >= pixelSpan * 0.5)
+		{
+			// The near edge projects farther than radius / pixelSpan,
+			// especially when viewed obliquely. Bound the projected sphere.
+			double pixels = drawnRadius / pixelSpan;
+			if (stain)
+			{
+				const double offset = std::max(std::abs(markRight), std::abs(markUp)) / depth;
+				const double r = radius / depth;
+				pixels *= (std::sqrt(1.0 + offset*offset - r*r) + offset*r) / (1.0 - r*r);
+			}
+			reach = (int)std::ceil(std::min(pixels, double(std::max({centreX,width-centreX,centreY,height-centreY}))));
+		}
 		// How far a pixel's scene point is from the mark, in voxels.
 		auto distanceFromMark = [&](int x, int y)
 		{
@@ -729,8 +771,7 @@ void FirstPersonView::drawDecals()
 		if (_gpuRecording)
 		{
 			// (The card darkens the pixels: a mark smaller than half a pixel only the one it falls on, see below.)
-			const double recordedRadius = std::min(radius, MarkMostOfView * height * pixelSpan * _zoom);
-			gpuRecordDecal(screenX, screenY, depth, markRight, markUp, radius, pixelSpan, recordedRadius, radius < pixelSpan * 0.5 ? 0 : (int)std::ceil(recordedRadius / pixelSpan),
+			gpuRecordDecal(screenX, screenY, depth, markRight, markUp, radius, pixelSpan, drawnRadius, reach,
 				coreShades, edgeShades, stain);
 			if (_gpuRecordOnly) return;
 		}
@@ -758,13 +799,12 @@ void FirstPersonView::drawDecals()
 		// view's height from its middle (the radius drawn shrinks to what that spans there, so it
 		// stays round), as counted without the zoom: zoomed in, a mark grows with everything
 		// round it (GitHub issue #41: zoomed in, the holes looked smaller).
-		const double drawnRadius = std::min(radius, MarkMostOfView * height * pixelSpan * _zoom);
-		const int reach = (int)std::ceil(drawnRadius / pixelSpan);
-		for (int y = centreY - reach; y <= centreY + reach; ++y)
+		const int lastX = std::min(width-1, centreX+reach), lastY = std::min(height-1, centreY+reach);
+		for (int y = std::max(0, centreY-reach); y <= lastY; ++y)
 		{
-			for (int x = centreX - reach; x <= centreX + reach; ++x)
+			for (int x = std::max(0, centreX-reach); x <= lastX; ++x)
 			{
-				if (x < 0 || y < 0 || x >= width || y >= height || (x == centreX && y == centreY)) continue;
+				if (x == centreX && y == centreY) continue;
 				const double distance = distanceFromMark(x, y);
 				if (distance > drawnRadius) continue;
 				if (reach > 1 && distance > drawnRadius * 0.6 && dither(x, y) > 0.5f) continue; // ragged edge
