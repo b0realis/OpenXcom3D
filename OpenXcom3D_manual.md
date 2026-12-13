@@ -1273,6 +1273,12 @@ What `FirstPersonView` draws:
 
 ## 11. Version history
 
+### 1.19-experimental-4 (2026-12-13, pre-release)
+
+3DIso respects the terrain render scale at Battlescape resolution. Camera dragging responds sooner, and the first-person scope zooms from 4× to 8× faster. The Linux archive includes a [Steam Deck launcher](#steam-deck) with separate display settings and an optional desktop shortcut.
+
+Bodies fall when the floor gives way. Unseen kills leave traces that appear on discovery. Heavy hits can trigger a single effect even if the unit survives. Other fixes cover first-person diagonal movement with IDCLIP, low cameras and units wading in rice paddies, and interrupted death animations and sounds. [Release notes](docs/releases/v1.19-experimental-4.md)
+
 ### 1.19-experimental-3 (2026-12-13, pre-release)
 
 Aligned 3DIso draws original sprites faster. With FREE off, Ctrl + right-drag rotates and Ctrl + middle-drag pans. Hold Shift for one exact shot in 3DIso, or Alt to keep the camera in place while a projectile flies. The selected-soldier arrow follows the soldier while scrolling. The new **HUD icon style** setting controls the arrow and downed-unit markers. [Full release notes](docs/releases/v1.19-experimental-3.md)
