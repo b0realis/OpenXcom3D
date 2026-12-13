@@ -4841,15 +4841,19 @@ void FirstPersonMode::updateIsoView()
 #if !SDL_VERSION_ATLEAST(2, 0, 0)
 		// Treat both sticks as camera-space vectors, even after a rotation.
 		// Preserve subpixel travel so slow pushes work at high frame rates.
-		if (cameraKeys && FirstPerson::deckProfile() && !_deck.wheel && !_deck.confirmEnd && !_isoFreeDrag.button)
+		if (cameraKeys && FirstPerson::deckProfile() && !_deck.wheel && !_isoFreeDrag.button)
 		{
-			double dx = -FirstPerson::controllerAxis(0) * seconds * 250;
-			double dy = -FirstPerson::controllerAxis(1) * seconds * 250;
-			isoMoveOnMap(_isoTurnNow, _isoTiltNow, _isoZoom, dx, dy);
-			_deck.panX += dx; _deck.panY += dy;
-			const int x = (int)_deck.panX, y = (int)_deck.panY;
-			if (x || y) map->getCamera()->scrollXY(x, y, true, true);
-			_deck.panX -= x; _deck.panY -= y;
+			// Outside FREE a stick deflection is a single D-pad step (deckInput).
+			if (_isoFree)
+			{
+				double dx = -FirstPerson::controllerAxis(0) * seconds * 250;
+				double dy = -FirstPerson::controllerAxis(1) * seconds * 250;
+				isoMoveOnMap(_isoTurnNow, _isoTiltNow, _isoZoom, dx, dy);
+				_deck.panX += dx; _deck.panY += dy;
+				const int x = (int)_deck.panX, y = (int)_deck.panY;
+				if (x || y) map->getCamera()->scrollXY(x, y, true, true);
+				_deck.panX -= x; _deck.panY -= y;
+			}
 			if (turning)
 			{
 				const double speed = seconds * 24 * std::clamp(Options::fpsControllerLookSpeed, 1, 20);
@@ -4981,6 +4985,10 @@ void FirstPersonMode::updateIsoView()
 			const int focus = SDL_APPACTIVE | SDL_APPINPUTFOCUS;
 			const Uint8 appState = SDL_GetAppState();
 			const bool canScroll = pictureShown && (appState & focus) == focus && _game->isState(_state)
+#if !SDL_VERSION_ATLEAST(2, 0, 0)
+				// Gamescope can park an untouched cursor at (0,0) on entry.
+				&& (!FirstPerson::deckProfile() || (_deck.edgeReady && !_isoFree && !_deck.wheel))
+#endif
 				&& _game->getCursor()->getVisible() && map->getCursorType() != CT_NONE
 				&& !mouseButtons && !_isoFreeDrag.button && !_state->_isMouseScrolling
 				&& !onMapCamera((int)toCanvasX(screenX), (int)toCanvasY(screenY))

@@ -9,7 +9,7 @@
 		"english"
 		{
 			"Title"		"OpenXcom3D - Deck"
-			"Description"		"Menu changes view, R3 releases the cursor, L3 opens free camera. Touch the left pad to choose a command and click it to confirm. View opens options. Hold View for the stick wheel. Right pad is a mouse."
+			"Description"		"Menu switches views. View opens options. L3 switches free camera. Left pad selects orders, click or press A to confirm. Right pad moves the pointer. L4 map, R4 flashlight, L5 cursor, R5 hit history."
 		}
 	}
 	"group"
@@ -79,7 +79,7 @@
 	"group"
 	{
 		"id"		"1"
-		"mode"		"joystick_move"
+		"mode"		"dpad"
 		"inputs"
 		{
 			"touch"
@@ -108,11 +108,64 @@
 					}
 				}
 			}
+			"dpad_north"
+			{
+				"activators"
+				{
+					"Full_Press"
+					{
+						"bindings"
+						{
+							"binding"		"key_press LEFT_BRACKET"
+						}
+					}
+				}
+			}
+			"dpad_east"
+			{
+				"activators"
+				{
+					"Full_Press"
+					{
+						"bindings"
+						{
+							"binding"		"key_press PERIOD"
+						}
+					}
+				}
+			}
+			"dpad_south"
+			{
+				"activators"
+				{
+					"Full_Press"
+					{
+						"bindings"
+						{
+							"binding"		"key_press RIGHT_BRACKET"
+						}
+					}
+				}
+			}
+			"dpad_west"
+			{
+				"activators"
+				{
+					"Full_Press"
+					{
+						"bindings"
+						{
+							"binding"		"key_press COMMA"
+						}
+					}
+				}
+			}
 		}
 		"settings"
 		{
-			"output_joystick"		"2"
-			"deadzone_inner_radius"		"3000"
+			"requires_click"		"0"
+			"dpadtype"		"0"
+			"deadzone"		"4500"
 		}
 	}
 	"group"
@@ -257,7 +310,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"key_press LEFT_BRACKET"
+							"binding"		"key_press M"
 						}
 					}
 				}
@@ -270,7 +323,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"key_press RIGHT_BRACKET"
+							"binding"		"key_press F"
 						}
 					}
 				}
@@ -283,7 +336,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"key_press N"
+							"binding"		"key_press C"
 						}
 					}
 				}
@@ -296,18 +349,7 @@
 					{
 						"bindings"
 						{
-							"binding"		"key_press O"
-						}
-					}
-					"Long_Press"
-					{
-						"bindings"
-						{
-							"binding"		"key_press PERIOD"
-						}
-						"settings"
-						{
-							"long_press_time"		"650"
+							"binding"		"key_press F10"
 						}
 					}
 				}

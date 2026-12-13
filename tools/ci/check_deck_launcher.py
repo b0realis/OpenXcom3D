@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Check the real Linux launch scripts with a fake screen and argument recorder."""
+import hashlib
 import os
 from pathlib import Path
 import runpy
+import shutil
 import subprocess
 import tempfile
 
@@ -12,6 +14,15 @@ layout = runpy.run_path(str(root / "steamdeck/use_layout.py"))
 generator = runpy.run_path(str(root / "steamdeck/make_deck_layout.py"))
 template = root / "steamdeck" / layout["DECK_LAYOUT"]
 assert template.read_text() == generator["layout"]()
+sources = {source: (mode, buttons, settings) for source, mode, buttons, settings in generator["groups"]}
+mode, buttons, settings = sources["left_trackpad"]
+assert mode == "dpad" and settings["requires_click"] == 0
+assert "output_joystick" not in settings and all("mouse" not in b for b in buttons.values())
+assert [buttons["dpad_" + d] for d in ("north", "east", "south", "west")] == [
+    "key_press LEFT_BRACKET", "key_press PERIOD", "key_press RIGHT_BRACKET", "key_press COMMA"]
+assert buttons["click"] == "xinput_button SELECT" and buttons["touch"] == "key_press SEMICOLON"
+assert [sources["switch"][1]["button_back_" + b] for b in ("left_upper", "right_upper", "left", "right")] == [
+    "key_press M", "key_press F", "key_press C", "key_press F10"]
 assert layout["shortcut_layout"]({"Exe": '"/a b/play-deck.sh"'}) == template.name
 assert layout["shortcut_layout"]({"Exe": "play.sh", "LaunchOptions": "--steam-deck"}) == template.name
 assert layout["shortcut_layout"]({"Exe": "play.sh"}) == layout["LAYOUT"]
@@ -72,8 +83,19 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     dock = "DP-1 connected primary 1920x1080+1280+0"
     args = launch("-load", "two words.sav", screens=internal)
     assert (game / "pad").read_text().strip() == "1/0/1"
-    assert value(args, "battleEdgeScroll") == "0" and value(args, "fpsLean") == "1"
+    assert value(args, "battleEdgeScroll") == "2" and value(args, "fpsLean") == "1"
     assert installed.read_bytes() == template.read_bytes()
+    # Simulate the original factory template without shipping a second VDF.
+    if not shutil.which("sha256sum", path=env["PATH"]):
+        executable(tools / "sha256sum", "#!/bin/sh\nexec shasum -a 256\n")
+    original = b"unmodified old factory layout"
+    old_hash = "9f6f146faaa887813811c732e911bab62f11fc61488dc7aac5d2846a0977f405"
+    assert old_hash in scripts["PLAY_SH"]
+    executable(game / "play.sh", scripts["PLAY_SH"].replace(old_hash, hashlib.sha256(original).hexdigest()))
+    installed.write_bytes(original)
+    launch()
+    assert installed.read_bytes() == template.read_bytes()
+    executable(game / "play.sh", scripts["PLAY_SH"])
     installed.write_text("custom")
     assert value(args, "load") == "two words.sav"
     assert value(args, "displayWidth") == "1280" and value(args, "battlescapeScale") == "4"
@@ -85,12 +107,12 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     assert Path(value(args, "user")) == user and Path(value(args, "cfg")) == user / "steamdeck"
     deck = user / "steamdeck/options.cfg"
     assert "id: piratez" in deck.read_text()
-    deck.write_text(starter + "  fpsMapCamera: 1\n  fpsRenderScale: 75\n  battleEdgeScroll: 2\n" + "\n" * 25)
+    deck.write_text(starter + "  fpsMapCamera: 1\n  fpsRenderScale: 75\n  battleEdgeScroll: 0\n" + "\n" * 25)
     args = launch(screens=internal.replace(" primary", "") + "\n" + dock)
     assert value(args, "displayHeight") == "1080" and value(args, "battlescapeScale") == "3"
     assert "-fpsMapCamera" not in args and "fpsMapCamera: 1" in deck.read_text()
     assert "-fpsRenderScale" not in args and "fpsRenderScale: 75" in deck.read_text()
-    assert "-battleEdgeScroll" not in args and "battleEdgeScroll: 2" in deck.read_text()
+    assert "-battleEdgeScroll" not in args and "battleEdgeScroll: 0" in deck.read_text()
     assert value(launch(screens=internal + "\nDP-1 connected 2560x1440+1280+0"), "displayWidth") == "1280"
     assert value(launch("--handheld", screens=dock), "displayHeight") == "800"
     assert value(launch("--1080p", screens=internal), "displayWidth") == "1920"

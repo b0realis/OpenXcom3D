@@ -2,6 +2,10 @@
 #include "FirstPerson/FirstPersonController.h"
 #include "FirstPerson/ControllerKeyboardState.h"
 #include "FirstPerson/FirstPersonMode.h"
+#include "FirstPerson/FirstPersonMapState.h"
+#include "Battlescape/TurnDiaryState.h"
+#include "Battlescape/Camera.h"
+#include "Battlescape/Map.h"
 #include "Battlescape/BattlescapeState.h"
 #include "Savegame/SavedGame.h"
 #include "Savegame/SavedBattleGame.h"
@@ -121,7 +125,28 @@ int main(int argc,char **argv){try{
   SDL_Event e={};e.type=down?SDL_KEYDOWN:SDL_KEYUP;e.key.keysym.sym=code;
   e.key.state=down?SDL_PRESSED:SDL_RELEASED;game.dispatchControllerEvent(e);tick();
  };
+ auto camera=bs->getMap()->getCamera();
+ const double beforeFlick=mode->*member(Turn{});
+ axis(joy,0,-30000);tick();bs->think();tick();bs->think();
+ require(mode->*member(Turn{})==beforeFlick+90,"left stick turns once while held");
+ axis(joy,0,0);tick();axis(joy,0,30000);tick();bs->think();
+ require(mode->*member(Turn{})==beforeFlick,"right flick turns back");
+ axis(joy,0,0);tick();camera->setViewLevel(0);
+ axis(joy,1,-30000);tick();tick();require(camera->getViewLevel()==1,"up flick changes one level");
+ axis(joy,1,0);tick();axis(joy,1,30000);tick();require(camera->getViewLevel()==0,"down flick returns a level");
+ axis(joy,1,0);tick();settle();
+ Options::fpsTacticalMapIso=false;
+ auto gripMap=[&](){
+  key(SDLK_m,true);require(dynamic_cast<FirstPersonMapState*>(top())!=nullptr,"L4 opens tactical map");initTop();
+  key(SDLK_m,false);tick();key(SDLK_m,true);require(top()==bs,"L4 closes tactical map");
+  initTop();key(SDLK_m,false);settle();
+ };
+ gripMap();
  pressPad(PadL3);settle();require(mode->*member(FreeCam{}),"L3 enables FREE");
+ const auto beforePan=camera->getMapOffset();
+ axis(joy,0,30000);for(int i=0;i<5;++i){tick();bs->think();}
+ require(camera->getMapOffset()!=beforePan&&mode->*member(Turn{})==beforeFlick,"FREE left stick pans without turning");
+ axis(joy,0,0);tick();
  pressPad(PadL3);settle();require(!(mode->*member(FreeCam{})),"L3 exits FREE");
  auto actor=battle->getSelectedUnit();
  pressPad(PadStart);settle();require(mode->isActive()&&battle->getSelectedUnit()==actor,"Menu enters selected soldier");
@@ -134,13 +159,27 @@ int main(int argc,char **argv){try{
  button(joy,PadA,1);tick();tick();
  require(!deck.wheel&&(mode->*member(Light{}))!=light&&!controllerButton(PadA),"wheel activates once without leaking A");
  button(joy,PadA,0);axis(joy,3,0);button(joy,PadBack,0);tick();tick();
- Options::keyFpsIsoTiltFlatter=SDLK_UNKNOWN;Options::keyFpsTurnRight=SDLK_UNKNOWN;
- key(SDLK_SEMICOLON,true);axis(joy,3,30000);tick();require(deck.wheel&&deck.sector==4,"touch opens wheel");
- pressPad(PadBack);require(!deck.wheel&&(mode->*member(Light{}))==light,"pad click confirms choice");
- key(SDLK_SEMICOLON,false);axis(joy,3,0);tick();tick();
- key(SDLK_SEMICOLON,true);key(SDLK_SEMICOLON,false);require(!deck.wheel,"lifting cancels");tick();
- key(SDLK_PERIOD,true);key(SDLK_PERIOD,false);require(deck.confirmEnd,"R5 needs confirmation");
- pressPad(PadB);require(!deck.confirmEnd&&battle->getSide()==FACTION_PLAYER,"B cancels end turn");
+ key(SDLK_SEMICOLON,true);require(deck.wheel&&deck.sector==-1,"touch opens wheel in neutral");
+ const SDLKey cardinals[]={SDLK_LEFTBRACKET,SDLK_PERIOD,SDLK_RIGHTBRACKET,SDLK_COMMA};
+ for (int i=0;i<4;i++) {
+  key(cardinals[i],true);
+  require(deck.sector==i*2&&!controllerAxis(3),"pad cardinal selects its own sector without look");
+  key(cardinals[(i+1)%4],true);
+  require(deck.sector==i*2+1&&!controllerAxis(2),"pad diagonal selects the next sector without look");
+  key(cardinals[i],false);key(cardinals[(i+1)%4],false);
+ }
+ key(SDLK_SEMICOLON,false);require(!deck.wheel,"lifting cancels");tick();
+ key(SDLK_RIGHTBRACKET,true);
+ require(deck.wheel&&deck.sector==4,"direction opens wheel even if touch was missed");
+ pressPad(PadBack);require(!deck.wheel&&(mode->*member(Light{}))==light,"pad click confirms once");
+ key(SDLK_RIGHTBRACKET,false);tick();tick();
+ key(SDLK_f,true);key(SDLK_f,false);require((mode->*member(Light{}))!=light,"R4 toggles flashlight");
+ key(SDLK_c,true);key(SDLK_c,false);tick();require(!bs->wantsMouseCapture(),"L5 releases cursor");
+ key(SDLK_c,true);key(SDLK_c,false);tick();require(bs->wantsMouseCapture(),"L5 restores look");
+ gripMap();
+ key(SDLK_F10,true);require(dynamic_cast<TurnDiaryState*>(top())!=nullptr,"R5 opens hit history");
+ initTop();key(SDLK_F10,false);tick();pressPad(PadBack);require(top()==bs,"View closes log");
+ initTop();settle();
  pressPad(PadL3);settle();require(!mode->isActive()&&(mode->*member(FreeCam{})),"L3 enters free map from FPS");
  pressPad(PadL3);settle();pressPad(PadStart);settle();pressPad(PadStart);settle();
  require(!mode->isActive()&&battle->getSelectedUnit()==actor,"Menu returns to same soldier");

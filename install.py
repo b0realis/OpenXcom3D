@@ -370,8 +370,17 @@ if [ -n "$deck" ]; then
 	template=controller_neptune_oxc3d_deck.vdf
 	for steam in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam"; do
 		dest="$steam/controller_base/templates"
-		if [ -d "$dest" ] && [ -f "$HERE/steamdeck/$template" ] && [ ! -e "$dest/$template" ]; then
-			cp -n "$HERE/steamdeck/$template" "$dest/$template" || echo "Could not install $template" >&2
+		file="$dest/$template"
+		[ -d "$dest" ] && [ -f "$HERE/steamdeck/$template" ] && [ ! -L "$file" ] || continue
+		if [ ! -e "$file" ]; then
+			cp -n "$HERE/steamdeck/$template" "$file" || echo "Could not install $template" >&2
+		elif [ -f "$file" ] && command -v sha256sum >/dev/null 2>&1; then
+			# Replace only the original Experimental 5 template that bound
+			# the left pad to camera look. Preserve all player edits.
+			old=9f6f146faaa887813811c732e911bab62f11fc61488dc7aac5d2846a0977f405
+			if [ "$(sha256sum < "$file" | cut -d' ' -f1)" = "$old" ]; then
+				cp "$HERE/steamdeck/$template" "$file" || echo "Could not refresh $template" >&2
+			fi
 		fi
 	done
 	# Let Steam Input own the physical Deck while it presents a virtual
@@ -403,7 +412,7 @@ if [ -n "$deck" ]; then
 			-fpsAmbientOcclusion false -fpsReflections false -fpsColoredLights false \
 			-fpsLightShafts false -fpsIsoWeather false -fpsDownedIcons 1 -fpsParticles 1 \
 			-fpsController true -fpsControllerProfile 0 -fpsControllerHints true -fpsLean 1 \
-			-battleEdgeScroll 0 "$@"
+			-battleEdgeScroll 2 "$@"
 	fi
 	echo "OpenXcom3D Steam Deck ${width}x${height} ($CONFIG)"
 	set -- -displayWidth "$width" -displayHeight "$height" -battlescapeScale "$ui" -geoscapeScale "$ui" "$@"

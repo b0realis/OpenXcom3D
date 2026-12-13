@@ -33266,7 +33266,7 @@ index 000000000..41a2bb45c
 +}
 diff --git a/src/FirstPerson/FirstPersonController.cpp b/src/FirstPerson/FirstPersonController.cpp
 new file mode 100644
-index 000000000..787f1425c
+index 000000000..166d35f54
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonController.cpp
 @@ -0,0 +1,472 @@
@@ -33680,7 +33680,7 @@ index 000000000..787f1425c
 +        }
 +    }
 +    auto pressed = [&](int b) { return sample.buttons[b] && !previous.buttons[b]; };
-+    if (deck && mode && mode->deckInput(sample, previous, now, elapsed))
++    if (deck && mode && mode->deckInput(sample, previous, now))
 +    {
 +        // Never leak the confirm gesture into a shot or the next popup.
 +        previous = sample;
@@ -33688,7 +33688,7 @@ index 000000000..787f1425c
 +    }
 +    if (battle) heldButtons = sample.buttons;
 +    if (capture && sample.buttons[PadLT]) api.motion(rotation.data());
-+    if (capture || (deck && mode && !mode->isActive() && !sample.buttons[PadR3])) analog = sample.axes;
++    if (capture || (deck && mode && !mode->isActive())) analog = sample.axes;
 +    else
 +    {
 +        // Logical-screen speed is independent of Display resolution and Retina scaling.
@@ -48390,10 +48390,10 @@ index 000000000..f535be5e8
 +}
 diff --git a/src/FirstPerson/FirstPersonMapState.cpp b/src/FirstPerson/FirstPersonMapState.cpp
 new file mode 100644
-index 000000000..3a95796a4
+index 000000000..a84cb9599
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMapState.cpp
-@@ -0,0 +1,1267 @@
+@@ -0,0 +1,1268 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -48441,6 +48441,7 @@ index 000000000..3a95796a4
 + * FirstPersonMapState.cpp: the tactical map (see FirstPersonMapState.h).
 + */
 +#include "FirstPersonMapState.h"
++#include "FirstPersonController.h"
 +#include <algorithm>
 +#include <cmath>
 +#include <cstring>
@@ -49600,7 +49601,7 @@ index 000000000..3a95796a4
 +	{
 +		const SDLKey key = event->key.keysym.sym;
 +		const double step = std::max(1.0, big(24) / (double)cell());
-+		if (key == Options::keyCancel || key == Options::keyBattleMap || key == Options::keyOk) { close(); return; }
++		if (key == Options::keyCancel || key == Options::keyBattleMap || key == Options::keyOk || (key == SDLK_m && FirstPerson::deckProfile())) { close(); return; }
 +		else if (key == SDLK_LEFT) _centreX -= step;
 +		else if (key == SDLK_RIGHT) _centreX += step;
 +		else if (key == SDLK_UP) _centreY -= step;
@@ -49906,10 +49907,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..414705e19
+index 000000000..0452ce90c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6088 @@
+@@ -0,0 +1,6096 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -54753,15 +54754,19 @@ index 000000000..414705e19
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
 +		// Treat both sticks as camera-space vectors, even after a rotation.
 +		// Preserve subpixel travel so slow pushes work at high frame rates.
-+		if (cameraKeys && FirstPerson::deckProfile() && !_deck.wheel && !_deck.confirmEnd && !_isoFreeDrag.button)
++		if (cameraKeys && FirstPerson::deckProfile() && !_deck.wheel && !_isoFreeDrag.button)
 +		{
-+			double dx = -FirstPerson::controllerAxis(0) * seconds * 250;
-+			double dy = -FirstPerson::controllerAxis(1) * seconds * 250;
-+			isoMoveOnMap(_isoTurnNow, _isoTiltNow, _isoZoom, dx, dy);
-+			_deck.panX += dx; _deck.panY += dy;
-+			const int x = (int)_deck.panX, y = (int)_deck.panY;
-+			if (x || y) map->getCamera()->scrollXY(x, y, true, true);
-+			_deck.panX -= x; _deck.panY -= y;
++			// Outside FREE a stick deflection is a single D-pad step (deckInput).
++			if (_isoFree)
++			{
++				double dx = -FirstPerson::controllerAxis(0) * seconds * 250;
++				double dy = -FirstPerson::controllerAxis(1) * seconds * 250;
++				isoMoveOnMap(_isoTurnNow, _isoTiltNow, _isoZoom, dx, dy);
++				_deck.panX += dx; _deck.panY += dy;
++				const int x = (int)_deck.panX, y = (int)_deck.panY;
++				if (x || y) map->getCamera()->scrollXY(x, y, true, true);
++				_deck.panX -= x; _deck.panY -= y;
++			}
 +			if (turning)
 +			{
 +				const double speed = seconds * 24 * std::clamp(Options::fpsControllerLookSpeed, 1, 20);
@@ -54893,6 +54898,10 @@ index 000000000..414705e19
 +			const int focus = SDL_APPACTIVE | SDL_APPINPUTFOCUS;
 +			const Uint8 appState = SDL_GetAppState();
 +			const bool canScroll = pictureShown && (appState & focus) == focus && _game->isState(_state)
++#if !SDL_VERSION_ATLEAST(2, 0, 0)
++				// Gamescope can park an untouched cursor at (0,0) on entry.
++				&& (!FirstPerson::deckProfile() || (_deck.edgeReady && !_isoFree && !_deck.wheel))
++#endif
 +				&& _game->getCursor()->getVisible() && map->getCursorType() != CT_NONE
 +				&& !mouseButtons && !_isoFreeDrag.button && !_state->_isMouseScrolling
 +				&& !onMapCamera((int)toCanvasX(screenX), (int)toCanvasY(screenY))
@@ -56000,10 +56009,10 @@ index 000000000..414705e19
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..780a4c3a9
+index 000000000..ec1438b6a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1970 @@
+@@ -0,0 +1,1971 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -56161,7 +56170,7 @@ index 000000000..780a4c3a9
 +	bool wantsMouseCapture() const;
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
 +	static FirstPersonMode *controllerMode(BattlescapeState *state);
-+	bool deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now, double elapsed);
++	bool deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now);
 +	void resetDeck();
 +#endif
 +	/// Puts our surfaces right after the screen was resized, and remakes the 3D view at the new size.
@@ -56316,8 +56325,9 @@ index 000000000..780a4c3a9
 +	// Input, wheel and hints live with this battle, never with a save file.
 +	struct DeckControls
 +	{
-+		bool touch = false, wheel = false, confirmEnd = false, viewHeld = false, consumed = false;
-+		bool resetOnRelease = false, doorDown = false;
++		bool touch = false, wheel = false, viewHeld = false, consumed = false;
++		bool stickLatched = false, edgeReady = false;
++		unsigned directions = 0; // N/E/S/W keys sent exclusively by the left pad
 +		int sector = -1, enabled = 0, hintView = -1, actor = -1;
 +		Uint32 viewTime = 0, hintTime = 0;
 +		double panX = 0, panY = 0;
@@ -57976,10 +57986,10 @@ index 000000000..780a4c3a9
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeCamera.cpp b/src/FirstPerson/FirstPersonModeCamera.cpp
 new file mode 100644
-index 000000000..7ed44f0bf
+index 000000000..d31669192
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeCamera.cpp
-@@ -0,0 +1,1058 @@
+@@ -0,0 +1,1057 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -58959,9 +58969,8 @@ index 000000000..7ed44f0bf
 +	if (Options::fpsLean > 0 && canLean && !unit->isOut())
 +	{
 +		const bool leanKey = held(Options::keyFpsLeanHold);
-+		const bool grips = FirstPerson::deckProfile();
-+		const bool right = (grips && held(SDLK_RIGHTBRACKET)) || held(Options::keyFpsLeanRightOwn) || (leanKey && held(Options::keyFpsStrafeRight));
-+		const bool left = (grips && held(SDLK_LEFTBRACKET)) || held(Options::keyFpsLeanLeftOwn) || (leanKey && held(Options::keyFpsStrafeLeft));
++		const bool right = held(Options::keyFpsLeanRightOwn) || (leanKey && held(Options::keyFpsStrafeRight));
++		const bool left = held(Options::keyFpsLeanLeftOwn) || (leanKey && held(Options::keyFpsStrafeLeft));
 +		wanted = (right ? 1.0 : 0.0) - (left ? 1.0 : 0.0);
 +	}
 +	// Into the lean (or out of it) at a steady pace, eased in and out.
@@ -59040,10 +59049,10 @@ index 000000000..7ed44f0bf
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeDeck.cpp b/src/FirstPerson/FirstPersonModeDeck.cpp
 new file mode 100644
-index 000000000..310e00070
+index 000000000..d6378b6a4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeDeck.cpp
-@@ -0,0 +1,377 @@
+@@ -0,0 +1,395 @@
 +// GPL-3.0-or-later. The handheld layout lives in the battle it controls.
 +// Steam supplies a normal gamepad plus a mouse and a few extra inputs.
 +#include <SDL.h>
@@ -59057,6 +59066,8 @@ index 000000000..310e00070
 +#include "../Battlescape/BattlescapeState.h"
 +#include "../Battlescape/Camera.h"
 +#include "../Battlescape/Map.h"
++#include "../Battlescape/TurnDiaryState.h"
++#include "../Battlescape/InfoboxState.h"
 +#include "../Battlescape/Pathfinding.h"
 +#include "../Engine/Game.h"
 +#include "../Engine/Options.h"
@@ -59196,44 +59207,62 @@ index 000000000..310e00070
 +	_state->popup(new DeckShotMenu(action, _state->_icons->getX(), _state->_icons->getY() + 16, shot));
 +}
 +
-+// Steam sends keyboard events for the rear grips and left pad touch.
-+// Consume them only in battle, so other screens keep their normal controls.
++// Steam sends independent directions for the left pad. Treat a direction as
++// contact too: some Steam Input versions report it before (or without) touch.
++// Only the Deck layout consumes these keys, and only on the battlescape.
 +bool FirstPersonMode::deckEvent(const SDL_Event &event)
 +{
++	if (event.type == SDL_MOUSEMOTION && !_deck.wheel && !isActive() && !_isoFree &&
++		(event.motion.xrel || event.motion.yrel)) _deck.edgeReady = true;
++
 +	if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP)
 +	{
 +		const auto key = event.key.keysym.sym;
 +		const bool down = event.type == SDL_KEYDOWN;
-+		// Lean is sampled continuously in updateLean. Don't also toggle the HUD.
-+		if (key == SDLK_LEFTBRACKET || key == SDLK_RIGHTBRACKET) return true;
-+		if (!isActive() && key == SDLK_o && Options::keyFpsOpenDoor == SDLK_o)
-+		{
-+			if (down && !_deck.doorDown && !_deck.wheel && !_deck.confirmEnd && !_isoFlight.on &&
-+				!_save->isPreview() && canAct() && _state->playableUnitSelected() && _save->getSelectedUnit())
-+				openDoorAhead(_save->getSelectedUnit());
-+			_deck.doorDown = down;
-+			return true;
-+		}
-+		if (key == SDLK_SEMICOLON && Options::keyFpsIsoTiltFlatter == SDLK_UNKNOWN)
++		if (key == SDLK_SEMICOLON)
 +		{
 +			_deck.touch = down;
 +			return true;
 +		}
-+		if (key == SDLK_PERIOD && Options::keyFpsTurnRight == SDLK_UNKNOWN)
++		const SDLKey directions[] = { SDLK_LEFTBRACKET, SDLK_PERIOD, SDLK_RIGHTBRACKET, SDLK_COMMA };
++		for (unsigned i = 0; i < 4; ++i)
 +		{
-+			if (down && !_deck.wheel && !_isoFlight.on && !_save->isPreview() && canAct() && _save->getSide() == FACTION_PLAYER)
-+				_deck.confirmEnd = true;
++			if (key != directions[i]) continue;
++			if (down) _deck.directions |= 1u << i;
++			else _deck.directions &= ~(1u << i);
 +			return true;
 +		}
-+		if (!_deck.wheel && !_deck.confirmEnd) return false;
-+		if (down && key == SDLK_ESCAPE) resetDeck();
-+		return true;
++		if (_deck.wheel || _deck.touch || _deck.directions)
++		{
++			if (down && key == SDLK_ESCAPE) resetDeck();
++			return true;
++		}
++
++		// The grip always requests the full tactical map. The regular map
++		// button can still use the classic minimap in either view.
++		if (key == SDLK_m && !(event.key.keysym.mod & (KMOD_CTRL | KMOD_ALT)))
++		{
++			if (down && !_isoFlight.on && canAct() && !_save->isPreview()) showTacticalMap();
++			return true;
++		}
++		// R5 uses the same diary as Ctrl+Alt+H, including the latest shot.
++		if (key == SDLK_F10)
++		{
++			if (down && !_isoFlight.on && canAct() && _save->getSide() == FACTION_PLAYER && !_save->isPreview())
++			{
++				if (Options::oxceDisableHitLog)
++					_game->pushState(new InfoboxState(_state->tr("STR_THIS_FEATURE_IS_DISABLED_4")));
++				else
++					_game->pushState(new TurnDiaryState(_save->getHitLog()));
++			}
++			return true;
++		}
 +	}
-+	return (_deck.wheel || _deck.confirmEnd) &&
++	return (_deck.wheel || _deck.touch || _deck.directions) &&
 +		(event.type == SDL_MOUSEMOTION || event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP);
 +}
 +
-+bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now, double elapsed)
++bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now)
 +{
 +	using namespace FirstPerson;
 +	auto pressed = [&](int b) { return pad.buttons[b] && !previous.buttons[b]; };
@@ -59241,31 +59270,20 @@ index 000000000..310e00070
 +	if (_isoFlight.on) { resetDeck(); return !pressed(PadStart) && !pressed(PadBack); }
 +	const int view = isActive() ? (wantsMouseCapture() ? 2 : 1) : 0;
 +	if (_deck.hintView != view) { _deck.hintView = view; _deck.hintTime = now; }
-+	if (_deck.confirmEnd)
-+	{
-+		if (_save->getSide() != FACTION_PLAYER || !canAct() || pressed(PadB) || pressed(PadBack) || pressed(PadStart))
-+			_deck.confirmEnd = false;
-+		else if (pressed(PadA))
-+		{
-+			_deck.confirmEnd = false;
-+			_state->btnEndTurnClick(nullptr);
-+		}
-+		return true;
-+	}
-+
-+	// Right pad remains a mouse. The left pad sends its deflection via
-+	// the right stick. Holding View with a real stick works on any pad.
++	// The right stick is a wheel selector only while View is held. A pad
++	// touch never enters the look or movement axes, even on a missed click.
++	const bool contact = _deck.touch || _deck.directions;
 +	const bool back = pad.buttons[PadBack];
 +	if (_deck.consumed)
 +	{
-+		_deck.consumed = _deck.touch || !pad.neutral();
++		_deck.consumed = contact || !pad.neutral();
 +		return true;
 +	}
-+	if (pressed(PadBack) && !_deck.touch)
++	if (pressed(PadBack) && !contact)
 +	{
 +		_deck.viewHeld = true; _deck.viewTime = now;
 +	}
-+	if (_deck.touch || (_deck.viewHeld && back && now - _deck.viewTime >= 200) || _deck.wheel)
++	if (contact || (_deck.viewHeld && back && now - _deck.viewTime >= 200) || _deck.wheel)
 +	{
 +		BattleUnit *unit = _save->getSelectedUnit();
 +		if (!_deck.wheel && unit && canAct() && _state->playableUnitSelected() && !_save->isPreview())
@@ -59273,17 +59291,24 @@ index 000000000..310e00070
 +			_deck.wheel = true;
 +			_deck.actor = unit->getId();
 +			_deck.enabled = deckChoices(unit);
++			_deck.edgeReady = false;
++			_state->_map->getCamera()->stopMouseScrolling();
 +		}
 +		const bool valid = unit && unit->getId() == _deck.actor && canAct() && _state->playableUnitSelected();
-+		const bool held = _deck.touch || (_deck.viewHeld && back);
++		const bool held = contact || (_deck.viewHeld && back);
 +		if (!held || !valid || pressed(PadB) || pressed(PadStart))
 +		{
-+			_deck.consumed = true;
++			_deck.consumed = contact || !pad.neutral();
 +			_deck.viewHeld = _deck.wheel = false;
 +			return true;
 +		}
-+		_deck.sector = direction(pad.axes[2], pad.axes[3]);
-+		if (pressed(PadA) || pressed(PadRT) || (_deck.touch && pressed(PadBack)))
++		// An overlapping pair selects a diagonal. Keep directionless centre
++		// touches neutral so pressing in the middle cannot execute an order.
++		const unsigned d = _deck.directions;
++		const int dx = int(bool(d & 2)) - int(bool(d & 8));
++		const int dy = int(bool(d & 4)) - int(bool(d & 1));
++		_deck.sector = contact ? direction(dx, dy) : direction(pad.axes[2], pad.axes[3]);
++		if (_deck.sector >= 0 && (pressed(PadA) || pressed(PadRT) || (contact && pressed(PadBack))))
 +		{
 +			deckSelect(unit, _deck.sector);
 +			_deck.consumed = true;
@@ -59310,6 +59335,9 @@ index 000000000..310e00070
 +	{
 +		if (iso3DOn())
 +		{
++			_deck.stickLatched = true;
++			_deck.edgeReady = false;
++			_state->_map->getCamera()->stopMouseScrolling();
 +			setIsoFree(isActive() || !_isoFree);
 +			if (isActive()) toggleView();
 +		}
@@ -59318,26 +59346,31 @@ index 000000000..310e00070
 +	if (pressed(PadR3))
 +	{
 +		if (isActive()) setMouseLook(!_mouseLook);
-+		else if (iso3DOn()) _deck.resetOnRelease = true;
++		else if (iso3DOn()) _isoResetAsked = true;
 +		return true;
 +	}
-+	if (_deck.resetOnRelease)
++	if (!isActive())
 +	{
-+		// Hold R3 with the left stick for a pointer without resetting the camera.
-+		if (pad.axes[0] || pad.axes[1]) _deck.resetOnRelease = false;
-+		else if (!pad.buttons[PadR3])
++		// A flick produces one D-pad action. Require recentring, so a held
++		// diagonal never changes floor and angle in the same gesture.
++		const double x = pad.axes[0], y = pad.axes[1];
++		const double strength = std::max(std::abs(x), std::abs(y));
++		if (strength < 0.22) _deck.stickLatched = false;
++		if (strength >= 0.55 && !_deck.stickLatched)
 +		{
-+			_isoResetAsked = true;
-+			_deck.resetOnRelease = false;
++			_deck.stickLatched = true;
++			if (!_isoFree)
++			{
++				_deck.edgeReady = false;
++				_state->_map->getCamera()->stopMouseScrolling();
++				if (std::abs(y) > std::abs(x))
++				{
++					if (y < 0) _state->btnMapUpClick(nullptr);
++					else _state->btnMapDownClick(nullptr);
++				}
++				else if (iso3DOn()) _isoTurnClicks += x < 0 ? 1 : -1;
++			}
 +		}
-+	}
-+	if (!isActive() && !iso3DOn() && !pad.buttons[PadR3])
-+	{
-+		_deck.panX -= elapsed * 250 * pad.axes[0];
-+		_deck.panY -= elapsed * 250 * pad.axes[1];
-+		const int dx = (int)_deck.panX, dy = (int)_deck.panY;
-+		if (dx || dy) _state->_map->getCamera()->scrollXY(dx, dy, true, true);
-+		_deck.panX -= dx; _deck.panY -= dy;
 +	}
 +	return false;
 +}
@@ -59347,10 +59380,10 @@ index 000000000..310e00070
 +void FirstPersonMode::drawDeck(SDL_Surface *screen)
 +{
 +	if (_isoFlight.on || _deck.hintView < 0 || !screen) return;
-+	const bool hints = !_deck.wheel && !_deck.confirmEnd;
++	const bool hints = !_deck.wheel;
 +	if (hints && (!Options::fpsControllerHints || SDL_GetTicks() - _deck.hintTime > 4200 || _save->getSide() != FACTION_PLAYER)) return;
-+	const int key = hints ? 5000 + _deck.hintView : _deck.confirmEnd ? 6000 : _deck.enabled * 10 + _deck.sector + 1;
-+	const int w = hints ? 312 : 224, h = hints ? 14 : _deck.confirmEnd ? 40 : 196;
++	const int key = hints ? 5000 + _deck.hintView : _deck.enabled * 10 + _deck.sector + 1;
++	const int w = hints ? 312 : 224, h = hints ? 14 : 196;
 +	if (!_deck.overlay || _deck.cacheKey != key)
 +	{
 +		auto &card = _deck.overlay;
@@ -59369,20 +59402,14 @@ index 000000000..310e00070
 +			text.setColor(color); text.setText(name);
 +			text.setX(x - w/2); text.setY(y - 4); text.blit(card->getSurface());
 +		};
-+		if (hints || _deck.confirmEnd)
++		if (hints)
 +		{
 +			card->drawRect(0,0,w,h,rim);
 +			card->drawRect(1,1,w-2,h-2,dark);
-+			if (hints)
-+			{
-+				static const char *const prompts[] = { "MENU  First person     L3  Free camera     VIEW  Wheel", "MENU  Map     R3  Resume look     VIEW  Wheel", "MENU  Map     R3  Cursor     L3  Free camera     VIEW  Wheel" };
-+				label(w/2,7,prompts[_deck.hintView],white);
-+			}
-+			else
-+			{
-+				label(w/2,11,"End this turn?",gold);
-+				label(w/2,27,"A   End turn          B   Cancel",white);
-+			}
++			static const char *const prompts[] = { "MENU  First person    L3  Free cam    L4  Map    R5  Log",
++				"MENU  Map     L5  Resume look     R4  Light     R5  Log",
++				"MENU  Map     L5  Cursor     L4  Map     R4  Light" };
++			label(w/2,7,prompts[_deck.hintView],white);
 +		}
 +		else
 +		{
@@ -59411,7 +59438,7 @@ index 000000000..310e00070
 +			}
 +			const int sector = _deck.sector;
 +			label(x0,y0-10,sector < 0 ? "Orders" : names[sector],gold);
-+			label(x0,y0+3,sector < 0 ? "Choose" : (_deck.enabled & (1<<sector)) ? "A  Select" : "Unavailable",white);
++			label(x0,y0+3,sector < 0 ? "Choose" : (_deck.enabled & (1<<sector)) ? "Click / A" : "Unavailable",white);
 +			label(x0,y0+15,"B  Cancel",white);
 +		}
 +	}

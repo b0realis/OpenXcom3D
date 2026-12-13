@@ -408,7 +408,7 @@ void controllerFrame(Game *game, State *state)
         }
     }
     auto pressed = [&](int b) { return sample.buttons[b] && !previous.buttons[b]; };
-    if (deck && mode && mode->deckInput(sample, previous, now, elapsed))
+    if (deck && mode && mode->deckInput(sample, previous, now))
     {
         // Never leak the confirm gesture into a shot or the next popup.
         previous = sample;
@@ -416,7 +416,7 @@ void controllerFrame(Game *game, State *state)
     }
     if (battle) heldButtons = sample.buttons;
     if (capture && sample.buttons[PadLT]) api.motion(rotation.data());
-    if (capture || (deck && mode && !mode->isActive() && !sample.buttons[PadR3])) analog = sample.axes;
+    if (capture || (deck && mode && !mode->isActive())) analog = sample.axes;
     else
     {
         // Logical-screen speed is independent of Display resolution and Retina scaling.

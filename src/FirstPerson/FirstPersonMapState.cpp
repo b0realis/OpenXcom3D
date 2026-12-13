@@ -45,6 +45,7 @@
  * FirstPersonMapState.cpp: the tactical map (see FirstPersonMapState.h).
  */
 #include "FirstPersonMapState.h"
+#include "FirstPersonController.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -1204,7 +1205,7 @@ void FirstPersonMapState::handle(Action *action)
 	{
 		const SDLKey key = event->key.keysym.sym;
 		const double step = std::max(1.0, big(24) / (double)cell());
-		if (key == Options::keyCancel || key == Options::keyBattleMap || key == Options::keyOk) { close(); return; }
+		if (key == Options::keyCancel || key == Options::keyBattleMap || key == Options::keyOk || (key == SDLK_m && FirstPerson::deckProfile())) { close(); return; }
 		else if (key == SDLK_LEFT) _centreX -= step;
 		else if (key == SDLK_RIGHT) _centreX += step;
 		else if (key == SDLK_UP) _centreY -= step;

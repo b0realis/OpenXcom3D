@@ -155,7 +155,7 @@ public:
 	bool wantsMouseCapture() const;
 #if !SDL_VERSION_ATLEAST(2, 0, 0)
 	static FirstPersonMode *controllerMode(BattlescapeState *state);
-	bool deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now, double elapsed);
+	bool deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now);
 	void resetDeck();
 #endif
 	/// Puts our surfaces right after the screen was resized, and remakes the 3D view at the new size.
@@ -310,8 +310,9 @@ private:
 	// Input, wheel and hints live with this battle, never with a save file.
 	struct DeckControls
 	{
-		bool touch = false, wheel = false, confirmEnd = false, viewHeld = false, consumed = false;
-		bool resetOnRelease = false, doorDown = false;
+		bool touch = false, wheel = false, viewHeld = false, consumed = false;
+		bool stickLatched = false, edgeReady = false;
+		unsigned directions = 0; // N/E/S/W keys sent exclusively by the left pad
 		int sector = -1, enabled = 0, hintView = -1, actor = -1;
 		Uint32 viewTime = 0, hintTime = 0;
 		double panX = 0, panY = 0;

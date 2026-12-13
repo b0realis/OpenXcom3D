@@ -18,8 +18,14 @@ def group(source, mode, buttons, **settings):
 
 groups = [
     group("button_diamond", "four_buttons", {"button_" + b.lower(): pad(b) for b in "ABXY"}),
-    group("left_trackpad", "joystick_move", {"touch": key("SEMICOLON"), "click": pad("SELECT")},
-          output_joystick=2, deadzone_inner_radius=3000),
+    # Dedicated digital directions. The pad can never drive either stick,
+    # even when Steam drops touch or delivers the axis before contact.
+    # Overlapping directions give the four diagonals without a second layer.
+    group("left_trackpad", "dpad", {
+        "touch": key("SEMICOLON"), "click": pad("SELECT"),
+        "dpad_north": key("LEFT_BRACKET"), "dpad_east": key("PERIOD"),
+        "dpad_south": key("RIGHT_BRACKET"), "dpad_west": key("COMMA"),
+    }, requires_click=0, dpadtype=0, deadzone=4500),
     group("right_trackpad", "absolute_mouse", {"click": "mouse_button LEFT"}),
     group("joystick", "joystick_move", {"click": pad("JOYSTICK_LEFT")}, output_joystick=1),
     group("left_trigger", "trigger", {}, output_trigger=1),
@@ -27,10 +33,10 @@ groups = [
     group("switch", "switches", {
         "button_escape": pad("START"), "button_menu": pad("SELECT"),
         "left_bumper": pad("SHOULDER_LEFT"), "right_bumper": pad("SHOULDER_RIGHT"),
-        "button_back_left_upper": key("LEFT_BRACKET"),
-        "button_back_right_upper": key("RIGHT_BRACKET"),
-        "button_back_left": key("N"),
-        "button_back_right": (key("O"), key("PERIOD")),
+        "button_back_left_upper": key("M"),
+        "button_back_right_upper": key("F"),
+        "button_back_left": key("C"),
+        "button_back_right": key("F10"),
     }),
     group("right_joystick", "joystick_move", {"click": pad("JOYSTICK_RIGHT")}, output_joystick=2),
     group("dpad", "dpad", {"dpad_" + d: pad("DPAD_" + s) for d, s in
@@ -52,9 +58,9 @@ def encode(pairs, level=0):
 
 def layout():
     title = "OpenXcom3D - Deck"
-    description = ("Menu changes view, R3 releases the cursor, L3 opens free camera. "
-                   "Touch the left pad to choose a command and click it to confirm. "
-                   "View opens options. Hold View for the stick wheel. Right pad is a mouse.")
+    description = ("Menu switches views. View opens options. L3 switches free camera. "
+                   "Left pad selects orders, click or press A to confirm. Right pad moves the pointer. "
+                   "L4 map, R4 flashlight, L5 cursor, R5 hit history.")
     body = [("version", 3), ("title", "#Title"), ("description", "#Description"),
             ("controller_type", "controller_neptune"),
             ("localization", [("english", [("Title", title), ("Description", description)])])]

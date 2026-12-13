@@ -11,6 +11,8 @@
 #include "../Battlescape/BattlescapeState.h"
 #include "../Battlescape/Camera.h"
 #include "../Battlescape/Map.h"
+#include "../Battlescape/TurnDiaryState.h"
+#include "../Battlescape/InfoboxState.h"
 #include "../Battlescape/Pathfinding.h"
 #include "../Engine/Game.h"
 #include "../Engine/Options.h"
@@ -150,44 +152,62 @@ void FirstPersonMode::deckSelect(BattleUnit *unit, int sector)
 	_state->popup(new DeckShotMenu(action, _state->_icons->getX(), _state->_icons->getY() + 16, shot));
 }
 
-// Steam sends keyboard events for the rear grips and left pad touch.
-// Consume them only in battle, so other screens keep their normal controls.
+// Steam sends independent directions for the left pad. Treat a direction as
+// contact too: some Steam Input versions report it before (or without) touch.
+// Only the Deck layout consumes these keys, and only on the battlescape.
 bool FirstPersonMode::deckEvent(const SDL_Event &event)
 {
+	if (event.type == SDL_MOUSEMOTION && !_deck.wheel && !isActive() && !_isoFree &&
+		(event.motion.xrel || event.motion.yrel)) _deck.edgeReady = true;
+
 	if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP)
 	{
 		const auto key = event.key.keysym.sym;
 		const bool down = event.type == SDL_KEYDOWN;
-		// Lean is sampled continuously in updateLean. Don't also toggle the HUD.
-		if (key == SDLK_LEFTBRACKET || key == SDLK_RIGHTBRACKET) return true;
-		if (!isActive() && key == SDLK_o && Options::keyFpsOpenDoor == SDLK_o)
-		{
-			if (down && !_deck.doorDown && !_deck.wheel && !_deck.confirmEnd && !_isoFlight.on &&
-				!_save->isPreview() && canAct() && _state->playableUnitSelected() && _save->getSelectedUnit())
-				openDoorAhead(_save->getSelectedUnit());
-			_deck.doorDown = down;
-			return true;
-		}
-		if (key == SDLK_SEMICOLON && Options::keyFpsIsoTiltFlatter == SDLK_UNKNOWN)
+		if (key == SDLK_SEMICOLON)
 		{
 			_deck.touch = down;
 			return true;
 		}
-		if (key == SDLK_PERIOD && Options::keyFpsTurnRight == SDLK_UNKNOWN)
+		const SDLKey directions[] = { SDLK_LEFTBRACKET, SDLK_PERIOD, SDLK_RIGHTBRACKET, SDLK_COMMA };
+		for (unsigned i = 0; i < 4; ++i)
 		{
-			if (down && !_deck.wheel && !_isoFlight.on && !_save->isPreview() && canAct() && _save->getSide() == FACTION_PLAYER)
-				_deck.confirmEnd = true;
+			if (key != directions[i]) continue;
+			if (down) _deck.directions |= 1u << i;
+			else _deck.directions &= ~(1u << i);
 			return true;
 		}
-		if (!_deck.wheel && !_deck.confirmEnd) return false;
-		if (down && key == SDLK_ESCAPE) resetDeck();
-		return true;
+		if (_deck.wheel || _deck.touch || _deck.directions)
+		{
+			if (down && key == SDLK_ESCAPE) resetDeck();
+			return true;
+		}
+
+		// The grip always requests the full tactical map. The regular map
+		// button can still use the classic minimap in either view.
+		if (key == SDLK_m && !(event.key.keysym.mod & (KMOD_CTRL | KMOD_ALT)))
+		{
+			if (down && !_isoFlight.on && canAct() && !_save->isPreview()) showTacticalMap();
+			return true;
+		}
+		// R5 uses the same diary as Ctrl+Alt+H, including the latest shot.
+		if (key == SDLK_F10)
+		{
+			if (down && !_isoFlight.on && canAct() && _save->getSide() == FACTION_PLAYER && !_save->isPreview())
+			{
+				if (Options::oxceDisableHitLog)
+					_game->pushState(new InfoboxState(_state->tr("STR_THIS_FEATURE_IS_DISABLED_4")));
+				else
+					_game->pushState(new TurnDiaryState(_save->getHitLog()));
+			}
+			return true;
+		}
 	}
-	return (_deck.wheel || _deck.confirmEnd) &&
+	return (_deck.wheel || _deck.touch || _deck.directions) &&
 		(event.type == SDL_MOUSEMOTION || event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP);
 }
 
-bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now, double elapsed)
+bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now)
 {
 	using namespace FirstPerson;
 	auto pressed = [&](int b) { return pad.buttons[b] && !previous.buttons[b]; };
@@ -195,31 +215,20 @@ bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPe
 	if (_isoFlight.on) { resetDeck(); return !pressed(PadStart) && !pressed(PadBack); }
 	const int view = isActive() ? (wantsMouseCapture() ? 2 : 1) : 0;
 	if (_deck.hintView != view) { _deck.hintView = view; _deck.hintTime = now; }
-	if (_deck.confirmEnd)
-	{
-		if (_save->getSide() != FACTION_PLAYER || !canAct() || pressed(PadB) || pressed(PadBack) || pressed(PadStart))
-			_deck.confirmEnd = false;
-		else if (pressed(PadA))
-		{
-			_deck.confirmEnd = false;
-			_state->btnEndTurnClick(nullptr);
-		}
-		return true;
-	}
-
-	// Right pad remains a mouse. The left pad sends its deflection via
-	// the right stick. Holding View with a real stick works on any pad.
+	// The right stick is a wheel selector only while View is held. A pad
+	// touch never enters the look or movement axes, even on a missed click.
+	const bool contact = _deck.touch || _deck.directions;
 	const bool back = pad.buttons[PadBack];
 	if (_deck.consumed)
 	{
-		_deck.consumed = _deck.touch || !pad.neutral();
+		_deck.consumed = contact || !pad.neutral();
 		return true;
 	}
-	if (pressed(PadBack) && !_deck.touch)
+	if (pressed(PadBack) && !contact)
 	{
 		_deck.viewHeld = true; _deck.viewTime = now;
 	}
-	if (_deck.touch || (_deck.viewHeld && back && now - _deck.viewTime >= 200) || _deck.wheel)
+	if (contact || (_deck.viewHeld && back && now - _deck.viewTime >= 200) || _deck.wheel)
 	{
 		BattleUnit *unit = _save->getSelectedUnit();
 		if (!_deck.wheel && unit && canAct() && _state->playableUnitSelected() && !_save->isPreview())
@@ -227,17 +236,24 @@ bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPe
 			_deck.wheel = true;
 			_deck.actor = unit->getId();
 			_deck.enabled = deckChoices(unit);
+			_deck.edgeReady = false;
+			_state->_map->getCamera()->stopMouseScrolling();
 		}
 		const bool valid = unit && unit->getId() == _deck.actor && canAct() && _state->playableUnitSelected();
-		const bool held = _deck.touch || (_deck.viewHeld && back);
+		const bool held = contact || (_deck.viewHeld && back);
 		if (!held || !valid || pressed(PadB) || pressed(PadStart))
 		{
-			_deck.consumed = true;
+			_deck.consumed = contact || !pad.neutral();
 			_deck.viewHeld = _deck.wheel = false;
 			return true;
 		}
-		_deck.sector = direction(pad.axes[2], pad.axes[3]);
-		if (pressed(PadA) || pressed(PadRT) || (_deck.touch && pressed(PadBack)))
+		// An overlapping pair selects a diagonal. Keep directionless centre
+		// touches neutral so pressing in the middle cannot execute an order.
+		const unsigned d = _deck.directions;
+		const int dx = int(bool(d & 2)) - int(bool(d & 8));
+		const int dy = int(bool(d & 4)) - int(bool(d & 1));
+		_deck.sector = contact ? direction(dx, dy) : direction(pad.axes[2], pad.axes[3]);
+		if (_deck.sector >= 0 && (pressed(PadA) || pressed(PadRT) || (contact && pressed(PadBack))))
 		{
 			deckSelect(unit, _deck.sector);
 			_deck.consumed = true;
@@ -264,6 +280,9 @@ bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPe
 	{
 		if (iso3DOn())
 		{
+			_deck.stickLatched = true;
+			_deck.edgeReady = false;
+			_state->_map->getCamera()->stopMouseScrolling();
 			setIsoFree(isActive() || !_isoFree);
 			if (isActive()) toggleView();
 		}
@@ -272,26 +291,31 @@ bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPe
 	if (pressed(PadR3))
 	{
 		if (isActive()) setMouseLook(!_mouseLook);
-		else if (iso3DOn()) _deck.resetOnRelease = true;
+		else if (iso3DOn()) _isoResetAsked = true;
 		return true;
 	}
-	if (_deck.resetOnRelease)
+	if (!isActive())
 	{
-		// Hold R3 with the left stick for a pointer without resetting the camera.
-		if (pad.axes[0] || pad.axes[1]) _deck.resetOnRelease = false;
-		else if (!pad.buttons[PadR3])
+		// A flick produces one D-pad action. Require recentring, so a held
+		// diagonal never changes floor and angle in the same gesture.
+		const double x = pad.axes[0], y = pad.axes[1];
+		const double strength = std::max(std::abs(x), std::abs(y));
+		if (strength < 0.22) _deck.stickLatched = false;
+		if (strength >= 0.55 && !_deck.stickLatched)
 		{
-			_isoResetAsked = true;
-			_deck.resetOnRelease = false;
+			_deck.stickLatched = true;
+			if (!_isoFree)
+			{
+				_deck.edgeReady = false;
+				_state->_map->getCamera()->stopMouseScrolling();
+				if (std::abs(y) > std::abs(x))
+				{
+					if (y < 0) _state->btnMapUpClick(nullptr);
+					else _state->btnMapDownClick(nullptr);
+				}
+				else if (iso3DOn()) _isoTurnClicks += x < 0 ? 1 : -1;
+			}
 		}
-	}
-	if (!isActive() && !iso3DOn() && !pad.buttons[PadR3])
-	{
-		_deck.panX -= elapsed * 250 * pad.axes[0];
-		_deck.panY -= elapsed * 250 * pad.axes[1];
-		const int dx = (int)_deck.panX, dy = (int)_deck.panY;
-		if (dx || dy) _state->_map->getCamera()->scrollXY(dx, dy, true, true);
-		_deck.panX -= dx; _deck.panY -= dy;
 	}
 	return false;
 }
@@ -301,10 +325,10 @@ bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPe
 void FirstPersonMode::drawDeck(SDL_Surface *screen)
 {
 	if (_isoFlight.on || _deck.hintView < 0 || !screen) return;
-	const bool hints = !_deck.wheel && !_deck.confirmEnd;
+	const bool hints = !_deck.wheel;
 	if (hints && (!Options::fpsControllerHints || SDL_GetTicks() - _deck.hintTime > 4200 || _save->getSide() != FACTION_PLAYER)) return;
-	const int key = hints ? 5000 + _deck.hintView : _deck.confirmEnd ? 6000 : _deck.enabled * 10 + _deck.sector + 1;
-	const int w = hints ? 312 : 224, h = hints ? 14 : _deck.confirmEnd ? 40 : 196;
+	const int key = hints ? 5000 + _deck.hintView : _deck.enabled * 10 + _deck.sector + 1;
+	const int w = hints ? 312 : 224, h = hints ? 14 : 196;
 	if (!_deck.overlay || _deck.cacheKey != key)
 	{
 		auto &card = _deck.overlay;
@@ -323,20 +347,14 @@ void FirstPersonMode::drawDeck(SDL_Surface *screen)
 			text.setColor(color); text.setText(name);
 			text.setX(x - w/2); text.setY(y - 4); text.blit(card->getSurface());
 		};
-		if (hints || _deck.confirmEnd)
+		if (hints)
 		{
 			card->drawRect(0,0,w,h,rim);
 			card->drawRect(1,1,w-2,h-2,dark);
-			if (hints)
-			{
-				static const char *const prompts[] = { "MENU  First person     L3  Free camera     VIEW  Wheel", "MENU  Map     R3  Resume look     VIEW  Wheel", "MENU  Map     R3  Cursor     L3  Free camera     VIEW  Wheel" };
-				label(w/2,7,prompts[_deck.hintView],white);
-			}
-			else
-			{
-				label(w/2,11,"End this turn?",gold);
-				label(w/2,27,"A   End turn          B   Cancel",white);
-			}
+			static const char *const prompts[] = { "MENU  First person    L3  Free cam    L4  Map    R5  Log",
+				"MENU  Map     L5  Resume look     R4  Light     R5  Log",
+				"MENU  Map     L5  Cursor     L4  Map     R4  Light" };
+			label(w/2,7,prompts[_deck.hintView],white);
 		}
 		else
 		{
@@ -365,7 +383,7 @@ void FirstPersonMode::drawDeck(SDL_Surface *screen)
 			}
 			const int sector = _deck.sector;
 			label(x0,y0-10,sector < 0 ? "Orders" : names[sector],gold);
-			label(x0,y0+3,sector < 0 ? "Choose" : (_deck.enabled & (1<<sector)) ? "A  Select" : "Unavailable",white);
+			label(x0,y0+3,sector < 0 ? "Choose" : (_deck.enabled & (1<<sector)) ? "Click / A" : "Unavailable",white);
 			label(x0,y0+15,"B  Cancel",white);
 		}
 	}

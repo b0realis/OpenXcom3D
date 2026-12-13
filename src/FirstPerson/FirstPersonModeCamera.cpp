@@ -977,9 +977,8 @@ void FirstPersonMode::updateLean(BattleUnit *unit, bool canLean, double elapsedS
 	if (Options::fpsLean > 0 && canLean && !unit->isOut())
 	{
 		const bool leanKey = held(Options::keyFpsLeanHold);
-		const bool grips = FirstPerson::deckProfile();
-		const bool right = (grips && held(SDLK_RIGHTBRACKET)) || held(Options::keyFpsLeanRightOwn) || (leanKey && held(Options::keyFpsStrafeRight));
-		const bool left = (grips && held(SDLK_LEFTBRACKET)) || held(Options::keyFpsLeanLeftOwn) || (leanKey && held(Options::keyFpsStrafeLeft));
+		const bool right = held(Options::keyFpsLeanRightOwn) || (leanKey && held(Options::keyFpsStrafeRight));
+		const bool left = held(Options::keyFpsLeanLeftOwn) || (leanKey && held(Options::keyFpsStrafeLeft));
 		wanted = (right ? 1.0 : 0.0) - (left ? 1.0 : 0.0);
 	}
 	// Into the lean (or out of it) at a steady pace, eased in and out.
