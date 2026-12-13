@@ -64,15 +64,17 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     assert value(args, "displayWidth") == "1280" and value(args, "battlescapeScale") == "4"
     assert value(args, "FPS") == "60" and value(args, "fpsSupersampling") == "0"
     assert value(args, "fpsRenderer") == "1" and value(args, "fpsMapCamera") == "0"
-    assert value(args, "fpsDownedIcons") == "1" and value(args, "fpsIsoResolution") == "2"
-    assert value(args, "fpsViewResolution") == "3" and value(args, "fpsRenderScale") == "50"
+    assert value(args, "fpsDownedIcons") == "1" and value(args, "fpsIsoResolution") == "1"
+    assert value(args, "fpsViewResolution") == "2" and value(args, "fpsRenderScale") == "100"
+    assert value(args, "fpsPixelSize") == "1" and value(args, "useOpenGLSmoothing") == "false"
     assert Path(value(args, "user")) == user and Path(value(args, "cfg")) == user / "steamdeck"
     deck = user / "steamdeck/options.cfg"
     assert "id: piratez" in deck.read_text()
-    deck.write_text(starter + "  fpsMapCamera: 1\n" + "\n" * 25)
+    deck.write_text(starter + "  fpsMapCamera: 1\n  fpsRenderScale: 75\n" + "\n" * 25)
     args = launch(screens=internal.replace(" primary", "") + "\n" + dock)
     assert value(args, "displayHeight") == "1080" and value(args, "battlescapeScale") == "3"
     assert "-fpsMapCamera" not in args and "fpsMapCamera: 1" in deck.read_text()
+    assert "-fpsRenderScale" not in args and "fpsRenderScale: 75" in deck.read_text()
     assert value(launch(screens=internal + "\nDP-1 connected 2560x1440+1280+0"), "displayWidth") == "1280"
     assert value(launch("--handheld", screens=dock), "displayHeight") == "800"
     assert value(launch("--1080p", screens=internal), "displayWidth") == "1920"
@@ -95,6 +97,8 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
         else:
             env.update(APPDIR=str(game), APPIMAGE=str(game / "OpenXcom3D.AppImage"))
         args = launch("--1080p", command="play.sh")
+        assert value(args, "fpsViewResolution") == "2" and value(args, "fpsIsoResolution") == "1"
+        assert value(args, "fpsRenderScale") == "100"
         profile = xdg / "cfg/openxcom3d"
         assert Path(value(args, "cfg")) == profile / "steamdeck"
         assert Path(value(args, "user")) == xdg / "data/openxcom3d"

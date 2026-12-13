@@ -1787,6 +1787,7 @@ private:
 	/// The same rays on the graphics card, beside the CPU's, compared and timed.
 	void gpuShadowRays(double cpuMilliseconds);
 	friend struct FirstPersonViewGpuAccess;
+	friend class FirstPersonGpu; // Frame borrows the view's UFO colour tables for the duration of a draw.
 	bool _gpuLogged = false; // the log has this view's line about the graphics card
 	bool _hasLightShafts = false;                        // ... and it has light in the air in it (setting "Light shafts")
 	bool _wantsTrueColor = false, _hasTrueColor = false; // the world in full colour too: asked for, and had for the frame drawn last

@@ -687,12 +687,7 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 	frame.ufoBreath = view._ufoBreath;
 	std::copy(view._ufoFaceShade, view._ufoFaceShade + 64, frame.ufoFaceShade);
 	std::copy(view._ufoRoofedFaceShade, view._ufoRoofedFaceShade + 64, frame.ufoRoofedFaceShade);
-	frame.ufoCount = (int)view._ufos.size(); // (more than eight: the CPU draws, see FirstPersonGpu's limits)
-	for (int ufo = 0; ufo < std::min(frame.ufoCount, 8); ++ufo)
-	{
-		frame.ufoTint[ufo] = &view._ufos[ufo].tint[0][0];
-		frame.ufoSoftTint[ufo] = &view._ufos[ufo].softTint[0][0];
-	}
+	frame.ufos = &view._ufos;
 	const SDL_Color *gamePalette = view.getPalette();
 	for (int color = 0; color < 256; ++color)
 	{
@@ -1291,7 +1286,6 @@ bool FirstPersonView::gpuCastAllRays()
 		output.keep = 0;
 	}
 	_gpuRaysPixelSize = frame.pixelSize;
-	_gpuCastRays = true;
 	// The picture in full colour too, if the mode shows this view that way (setting "True colour"; a ray a pixel).
 	const bool isoFull = isoFrame && (_isoExtras & IsoExtraTrueColour) && _isoFull.size() == (size_t)getWidth() * getHeight();
 	const bool fullColor = (_wantsTrueColor && frame.pixelSize == 1 && !isoFrame) || isoFull;
@@ -1408,6 +1402,7 @@ bool FirstPersonView::gpuCastAllRays()
 	{
 		return false;
 	}
+	_gpuCastRays = true; // Only count accepted frames for the FPS log and automatic render scale.
 	if (output.deferRead)
 	{
 		_cardStarted = true;

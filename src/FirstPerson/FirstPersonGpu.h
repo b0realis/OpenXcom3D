@@ -161,8 +161,7 @@ public:
 		const Uint8 *ufoPartsOfTile;              // a byte per tile: which of its parts are a UFO's (bit 1 << part), or null
 		bool ufoLightsOn;
 		float ufoPulse[32], ufoBreath, ufoFaceShade[64], ufoRoofedFaceShade[64];
-		int ufoCount;                             // at most 8
-		const Uint8 *ufoTint[8], *ufoSoftTint[8]; // each UFO's tint tables: 2 x 256 and 12 x 256 bytes
+		const std::vector<FirstPersonView::UfoSpot> *ufos = nullptr; // in the same order as the IDs in ufoOfTile
 		Uint8 black[256];                         // each palette colour: all but black (see FirstPersonView::mirroredColor)
 		int wallPaint;                            // the setting
 		const Uint16 *wallPaintOf;                // two per tile (west wall, north wall): 1 + the paint's index, or null

@@ -34579,10 +34579,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..148791fef
+index 000000000..13ed5c409
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,6945 @@
+@@ -0,0 +1,6950 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -35145,7 +35145,7 @@ index 000000000..148791fef
 +const float LightMapDepth = 1024.0f;  // ... the distance (voxels) their depth's 1 stands for: farther than any light reaches
 +const int TableRows = 32 + FirstPersonView::DarkFadeSteps;             // the rows of 256 bytes in the colour tables (see encodeTables)
 +const int UfoTableRows = 14;          // ... and for each UFO after them: its two tints and twelve soft tints
-+const int MaxUfos = 8;
++const size_t BlendBytes = 768 + 32768; // RGB palette and 32³ lookup cube, stored after the tint rows
 +const int BufferCount = 15;
 +/// The voxel bodies' cubes kept on the card (see State::drawBodies): at most this many, a texel each; then they are begun anew.
 +const size_t BodyTexelsMost = 6u << 20;
@@ -37565,7 +37565,7 @@ index 000000000..148791fef
 +void FirstPersonGpu::State::encodeTables(const Frame &frame)
 +{
 +	const FirstPersonView::SceneColors &colors = *frame.colors;
-+	const int ufoCount = std::min(frame.ufoCount, MaxUfos);
++	const size_t ufoCount = frame.ufos ? frame.ufos->size() : 0;
 +	tables.assign((TableRows + ufoCount * UfoTableRows) * 256, 0);
 +	std::memcpy(&tables[0], colors.hazeTint, 9 * 256);
 +	std::memcpy(&tables[9 * 256], colors.glassTint, 256);
@@ -37592,11 +37592,13 @@ index 000000000..148791fef
 +	}
 +	std::memcpy(&tables[(15 + FirstPersonView::DarkFadeSteps) * 256], colors.shaded, 15 * 256);
 +	std::memcpy(&tables[(30 + FirstPersonView::DarkFadeSteps) * 256], colors.shadedKept, 2 * 256);
-+	for (int ufo = 0; ufo < ufoCount; ++ufo)
++	for (size_t ufo = 0; ufo < ufoCount; ++ufo)
 +	{
++		const auto &spot = (*frame.ufos)[ufo];
++		static_assert(sizeof(spot.tint) + sizeof(spot.softTint) == UfoTableRows * 256, "UFO tint rows must match the shader");
 +		Uint8 *rows = &tables[(TableRows + ufo * UfoTableRows) * 256];
-+		std::memcpy(rows, frame.ufoTint[ufo], 2 * 256);
-+		std::memcpy(rows + 2 * 256, frame.ufoSoftTint[ufo], 12 * 256);
++		std::memcpy(rows, spot.tint, sizeof(spot.tint));
++		std::memcpy(rows + sizeof(spot.tint), spot.softTint, sizeof(spot.softTint));
 +	}
 +}
 +
@@ -37620,7 +37622,7 @@ index 000000000..148791fef
 +		return;
 +	}
 +	auto &blend = blendBytes;
-+	blend.resize(768 + 32768);
++	blend.resize(BlendBytes);
 +	std::copy(rgb.begin(), rgb.end(), blend.begin());
 +	for (int cell = 0; cell < 32768; ++cell)
 +	{
@@ -38188,15 +38190,18 @@ index 000000000..148791fef
 +			rays.isoMapStepY = frame.isoMapStepY * downEach; // (the grid's rounding makes the two steps differ a little)
 +		}
 +	}
-+	// More than the shader takes at once (doors swinging, UFOs with their own light, models: a part's
-+	// number is sixteen bits): this frame is the CPU's. None of the games' maps comes near.
-+	overLimit = frame.swingCount > MaxSwings || frame.ufoCount > MaxUfos || modelIds.size() >= 0xFFF0;
++	// Each UFO adds 14 rows to an R8 texture buffer. The shader indexes those rows
++	// by tile ID, so only the actual buffer capacity limits how many fit.
++	const size_t ufoCount = frame.ufos ? frame.ufos->size() : 0;
++	const size_t tableBytes = (TableRows + ufoCount * UfoTableRows) * 256;
++	const size_t blendSize = frame.palette ? BlendBytes : blendBytes.size();
++	overLimit = frame.swingCount > MaxSwings || tableBytes + blendSize > (size_t)maxBufferTexels || modelIds.size() >= 0xFFF0;
 +	if (overLimit)
 +	{
 +		if (!limitLogged)
 +		{
 +			limitLogged = true;
-+			Log(LOG_INFO) << "OpenXcom3D GPU: a frame beyond the card's limits (" << frame.swingCount << " doors swinging, " << frame.ufoCount << " UFOs, "
++			Log(LOG_INFO) << "OpenXcom3D GPU: a frame beyond the card's limits (" << frame.swingCount << " doors swinging, " << ufoCount << " UFOs, "
 +				<< modelIds.size() << " models): the CPU draws such frames";
 +		}
 +		return false;
@@ -41530,10 +41535,10 @@ index 000000000..148791fef
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..9792f7a17
+index 000000000..a52f9e659
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
-@@ -0,0 +1,432 @@
+@@ -0,0 +1,431 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -41697,8 +41702,7 @@ index 000000000..9792f7a17
 +		const Uint8 *ufoPartsOfTile;              // a byte per tile: which of its parts are a UFO's (bit 1 << part), or null
 +		bool ufoLightsOn;
 +		float ufoPulse[32], ufoBreath, ufoFaceShade[64], ufoRoofedFaceShade[64];
-+		int ufoCount;                             // at most 8
-+		const Uint8 *ufoTint[8], *ufoSoftTint[8]; // each UFO's tint tables: 2 x 256 and 12 x 256 bytes
++		const std::vector<FirstPersonView::UfoSpot> *ufos = nullptr; // in the same order as the IDs in ufoOfTile
 +		Uint8 black[256];                         // each palette colour: all but black (see FirstPersonView::mirroredColor)
 +		int wallPaint;                            // the setting
 +		const Uint16 *wallPaintOf;                // two per tile (west wall, north wall): 1 + the paint's index, or null
@@ -86111,10 +86115,10 @@ index 000000000..78553554b
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..ff067de3a
+index 000000000..49990742e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2784 @@
+@@ -0,0 +1,2785 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -87904,6 +87908,7 @@ index 000000000..ff067de3a
 +	/// The same rays on the graphics card, beside the CPU's, compared and timed.
 +	void gpuShadowRays(double cpuMilliseconds);
 +	friend struct FirstPersonViewGpuAccess;
++	friend class FirstPersonGpu; // Frame borrows the view's UFO colour tables for the duration of a draw.
 +	bool _gpuLogged = false; // the log has this view's line about the graphics card
 +	bool _hasLightShafts = false;                        // ... and it has light in the air in it (setting "Light shafts")
 +	bool _wantsTrueColor = false, _hasTrueColor = false; // the world in full colour too: asked for, and had for the frame drawn last
@@ -90964,10 +90969,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..60862e3de
+index 000000000..94b09d584
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1746 @@
+@@ -0,0 +1,1741 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -91657,12 +91662,7 @@ index 000000000..60862e3de
 +	frame.ufoBreath = view._ufoBreath;
 +	std::copy(view._ufoFaceShade, view._ufoFaceShade + 64, frame.ufoFaceShade);
 +	std::copy(view._ufoRoofedFaceShade, view._ufoRoofedFaceShade + 64, frame.ufoRoofedFaceShade);
-+	frame.ufoCount = (int)view._ufos.size(); // (more than eight: the CPU draws, see FirstPersonGpu's limits)
-+	for (int ufo = 0; ufo < std::min(frame.ufoCount, 8); ++ufo)
-+	{
-+		frame.ufoTint[ufo] = &view._ufos[ufo].tint[0][0];
-+		frame.ufoSoftTint[ufo] = &view._ufos[ufo].softTint[0][0];
-+	}
++	frame.ufos = &view._ufos;
 +	const SDL_Color *gamePalette = view.getPalette();
 +	for (int color = 0; color < 256; ++color)
 +	{
@@ -92261,7 +92261,6 @@ index 000000000..60862e3de
 +		output.keep = 0;
 +	}
 +	_gpuRaysPixelSize = frame.pixelSize;
-+	_gpuCastRays = true;
 +	// The picture in full colour too, if the mode shows this view that way (setting "True colour"; a ray a pixel).
 +	const bool isoFull = isoFrame && (_isoExtras & IsoExtraTrueColour) && _isoFull.size() == (size_t)getWidth() * getHeight();
 +	const bool fullColor = (_wantsTrueColor && frame.pixelSize == 1 && !isoFrame) || isoFull;
@@ -92378,6 +92377,7 @@ index 000000000..60862e3de
 +	{
 +		return false;
 +	}
++	_gpuCastRays = true; // Only count accepted frames for the FPS log and automatic render scale.
 +	if (output.deferRead)
 +	{
 +		_cardStarted = true;

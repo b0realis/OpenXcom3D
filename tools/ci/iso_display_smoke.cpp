@@ -1231,6 +1231,18 @@ static void checkGpuReuse(FirstPersonView &view, FirstPersonGpu *gpu, FirstPerso
 	frame.changedTiles = &changed;
 	render();
 	require(depth == floor && full == rgb, "Stationary frame changed on reuse");
+	// A ninth craft used to force CPU rendering. Adding unused tint rows must
+	// also move the palette lookup without changing the existing scene.
+	const auto *original = frame.ufos;
+	require(original != nullptr, "Missing UFO table source");
+	auto many = *original;
+	many.resize(many.size() + 9);
+	frame.ufos = &many;
+	render();
+	require(depth == floor && full == rgb, "Additional UFO colours displaced the palette");
+	frame.ufos = original;
+	render();
+	require(depth == floor && full == rgb, "Palette not restored after changing UFO count");
 	const bool shadows = frame.shadows, ambient = frame.ambientOcclusion;
 	frame.shadows = frame.ambientOcclusion = false;
 	render();

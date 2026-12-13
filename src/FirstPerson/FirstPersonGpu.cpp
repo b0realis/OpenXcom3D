@@ -560,7 +560,7 @@ const float LampMapReach = 120.0f;    // ... a lamp's reach (the shader's LampRe
 const float LightMapDepth = 1024.0f;  // ... the distance (voxels) their depth's 1 stands for: farther than any light reaches
 const int TableRows = 32 + FirstPersonView::DarkFadeSteps;             // the rows of 256 bytes in the colour tables (see encodeTables)
 const int UfoTableRows = 14;          // ... and for each UFO after them: its two tints and twelve soft tints
-const int MaxUfos = 8;
+const size_t BlendBytes = 768 + 32768; // RGB palette and 32³ lookup cube, stored after the tint rows
 const int BufferCount = 15;
 /// The voxel bodies' cubes kept on the card (see State::drawBodies): at most this many, a texel each; then they are begun anew.
 const size_t BodyTexelsMost = 6u << 20;
@@ -2980,7 +2980,7 @@ void FirstPersonGpu::State::encodeTiles(const Frame &frame)
 void FirstPersonGpu::State::encodeTables(const Frame &frame)
 {
 	const FirstPersonView::SceneColors &colors = *frame.colors;
-	const int ufoCount = std::min(frame.ufoCount, MaxUfos);
+	const size_t ufoCount = frame.ufos ? frame.ufos->size() : 0;
 	tables.assign((TableRows + ufoCount * UfoTableRows) * 256, 0);
 	std::memcpy(&tables[0], colors.hazeTint, 9 * 256);
 	std::memcpy(&tables[9 * 256], colors.glassTint, 256);
@@ -3007,11 +3007,13 @@ void FirstPersonGpu::State::encodeTables(const Frame &frame)
 	}
 	std::memcpy(&tables[(15 + FirstPersonView::DarkFadeSteps) * 256], colors.shaded, 15 * 256);
 	std::memcpy(&tables[(30 + FirstPersonView::DarkFadeSteps) * 256], colors.shadedKept, 2 * 256);
-	for (int ufo = 0; ufo < ufoCount; ++ufo)
+	for (size_t ufo = 0; ufo < ufoCount; ++ufo)
 	{
+		const auto &spot = (*frame.ufos)[ufo];
+		static_assert(sizeof(spot.tint) + sizeof(spot.softTint) == UfoTableRows * 256, "UFO tint rows must match the shader");
 		Uint8 *rows = &tables[(TableRows + ufo * UfoTableRows) * 256];
-		std::memcpy(rows, frame.ufoTint[ufo], 2 * 256);
-		std::memcpy(rows + 2 * 256, frame.ufoSoftTint[ufo], 12 * 256);
+		std::memcpy(rows, spot.tint, sizeof(spot.tint));
+		std::memcpy(rows + sizeof(spot.tint), spot.softTint, sizeof(spot.softTint));
 	}
 }
 
@@ -3035,7 +3037,7 @@ void FirstPersonGpu::State::sendBlend(const Frame &frame)
 		return;
 	}
 	auto &blend = blendBytes;
-	blend.resize(768 + 32768);
+	blend.resize(BlendBytes);
 	std::copy(rgb.begin(), rgb.end(), blend.begin());
 	for (int cell = 0; cell < 32768; ++cell)
 	{
@@ -3603,15 +3605,18 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 			rays.isoMapStepY = frame.isoMapStepY * downEach; // (the grid's rounding makes the two steps differ a little)
 		}
 	}
-	// More than the shader takes at once (doors swinging, UFOs with their own light, models: a part's
-	// number is sixteen bits): this frame is the CPU's. None of the games' maps comes near.
-	overLimit = frame.swingCount > MaxSwings || frame.ufoCount > MaxUfos || modelIds.size() >= 0xFFF0;
+	// Each UFO adds 14 rows to an R8 texture buffer. The shader indexes those rows
+	// by tile ID, so only the actual buffer capacity limits how many fit.
+	const size_t ufoCount = frame.ufos ? frame.ufos->size() : 0;
+	const size_t tableBytes = (TableRows + ufoCount * UfoTableRows) * 256;
+	const size_t blendSize = frame.palette ? BlendBytes : blendBytes.size();
+	overLimit = frame.swingCount > MaxSwings || tableBytes + blendSize > (size_t)maxBufferTexels || modelIds.size() >= 0xFFF0;
 	if (overLimit)
 	{
 		if (!limitLogged)
 		{
 			limitLogged = true;
-			Log(LOG_INFO) << "OpenXcom3D GPU: a frame beyond the card's limits (" << frame.swingCount << " doors swinging, " << frame.ufoCount << " UFOs, "
+			Log(LOG_INFO) << "OpenXcom3D GPU: a frame beyond the card's limits (" << frame.swingCount << " doors swinging, " << ufoCount << " UFOs, "
 				<< modelIds.size() << " models): the CPU draws such frames";
 		}
 		return false;

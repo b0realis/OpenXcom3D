@@ -379,8 +379,8 @@ if [ -n "$deck" ]; then
 			-keepAspectRatio true -nonSquarePixelRatio false -useOpenGL true \
 			-useOpenGLShader Shaders/Raw.OpenGL.shader -useOpenGLSmoothing false \
 			-useScaleFilter false -useHQXFilter false -useXBRZFilter false -vSyncForOpenGL false \
-			-fpsRenderer 1 -fpsViewResolution 3 -fpsIsoResolution 2 -fpsIso true -fpsIsoArt 0 \
-			-fpsIsoEffects true -fpsTrueColor true -fpsPixelSize 1 -fpsRenderScale 50 \
+			-fpsRenderer 1 -fpsViewResolution 2 -fpsIsoResolution 1 -fpsIso true -fpsIsoArt 0 \
+			-fpsIsoEffects true -fpsTrueColor true -fpsPixelSize 1 -fpsRenderScale 100 \
 			-fpsSupersampling 0 -fpsSurfaceRelief 0 -fpsMapCamera 0 -fpsVoxelUnits false \
 			-fpsSpriteUpscale 0 -fpsShadows false -fpsSoftShadows false -fpsAllLightShadows false \
 			-fpsAmbientOcclusion false -fpsReflections false -fpsColoredLights false \
