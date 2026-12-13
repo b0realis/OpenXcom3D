@@ -111917,10 +111917,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..affbabd10
+index 000000000..82d29d2ee
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,9050 @@
+@@ -0,0 +1,9055 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -119718,7 +119718,7 @@ index 000000000..affbabd10
 + * there, a ghost seen through on some pixels, was a hole in the hull to look in by). Its underside is the craft's outer
 + * hull: the colour most of the UFO's floors over the outside show from below (its hull plates, see hullUndersideOf). A
 + * lift's pad there is a whole plate, its art on top as the map draws it, the rest of the plate the hull's: no hole to
-+ * look through. The UFO's floors over its own rooms and over the ground (its lowest level) stay as they are; a tile under
++ * look through. Interior ceilings keep their own colours except the battleship command deck lining below. A tile under
 + * it that holds only the UFO's outer walls, standing on the ground's own floor, is outside (see overUfoRoom). But for a
 + * lift's pad at the bottom of its shaft, a lift over it and none under it (see liftAt): the game floats no one down from it,
 + * so over a room of the UFO too it is a whole plate with the hull's underside (a tester, GitHub issue #300, "lifts still
@@ -119732,6 +119732,7 @@ index 000000000..affbabd10
 + */
 +const FirstPersonView::VoxelModel *FirstPersonView::hullUndersideFloor(int index, const VoxelModel *floor)
 +{
++	if (floor->empty || floor->max[2] > PlateTopLayerMost) return nullptr;
 +	const int tilesPerLevel = _save->getMapSizeX() * _save->getMapSizeY();
 +	Uint8 hull = 0;
 +	if (index >= tilesPerLevel && index < (int)_ufoPhaseOfTile.size() && index < (int)_ufoOfTile.size()
@@ -119739,20 +119740,24 @@ index 000000000..affbabd10
 +	{
 +		const MapData *floorUnder = _save->getTile(index - tilesPerLevel)->getMapData(O_FLOOR);
 +		const bool shaftBottom = floor->ghostly && liftAt(index) && !(floorUnder && floorUnder->isGravLift());
-+		if ((overUfoRoom(index) && !shaftBottom) || floor->empty || floor->max[2] > PlateTopLayerMost)
++		const bool interior = !shaftBottom && overUfoRoom(index);
++		if (interior)
 +		{
-+			return nullptr;
++			// #341. The command deck's purple finish belongs upstairs. Use the
++			// craft's hull colour underneath this panel, two shades darker than
++			// the reinforced plates. Leave lifts and other materials alone.
++			const MapData *panel = _save->getTile(index)->getMapData(O_FLOOR);
++			MapDataSet *set = panel ? panel->getDataset() : nullptr;
++			if (floor->ghostly || !set || set->getSize() <= 15 || set->getObject(15) != panel || set->getName() != "U_WALL02")
++				return nullptr;
 +		}
 +		hull = hullUndersideOf(_ufoOfTile[index]);
++		if (interior && hull) hull = shadeColor(hull, std::min(2, 15 - (hull & 15)));
 +		if (!hull && shaftBottom) hull = floor->ceiling; // (a UFO with no floor over the outside to tell its hull: the pad's own)
 +	}
 +	else if (index >= 0 && index < (int)_undersidePaintOf.size() && !floor->ghostly)
 +	{
 +		hull = _undersidePaintOf[index]; // (a building's: its see-through floors, a lift's pad, stay so)
-+	}
-+	if (floor->empty || floor->max[2] > PlateTopLayerMost)
-+	{
-+		return nullptr;
 +	}
 +	if (!hull || (!floor->ghostly && floor->ceiling == hull))
 +	{
