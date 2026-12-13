@@ -6,7 +6,7 @@ For a **Steam Controller**, add the game to Steam and select a **Gamepad** Steam
 
 ## Steam Deck
 
-Choose **OpenXcom3D - Deck** under the Steam shortcut’s **Controller settings → Templates**, then apply it. A first run of `play-deck.sh` installs the template on a standard Deck. If you installed the first Experimental 5 build, run the updated launcher once, then reapply the template in Steam. The launcher refreshes the original template only if it is unmodified. Save a copy of your custom bindings before applying a different layout. Use **Edit Layout** to customize it. For automatic setup in Desktop Mode, run `steamdeck/add_controller_layout.sh` after adding the shortcut. That script restarts Steam, backs up its layout selections and assigns the Deck template to Deck launches. Regular `play.sh` shortcuts keep the keyboard and mouse template.
+Choose **OpenXcom3D - Deck** under the Steam shortcut’s **Controller settings → Templates**, then apply it. A first run of `play-deck.sh` installs the template on a standard Deck. After updating from either previous Experimental 5 layout, run the launcher once, then reapply **OpenXcom3D - Deck** in Steam. This is important if your left stick looks around instead of walking. The launcher refreshes unmodified templates only. Save a copy of your custom bindings before applying a different layout. Use **Edit Layout** to customize it. For automatic setup in Desktop Mode, run `steamdeck/add_controller_layout.sh` after adding the shortcut. That script restarts Steam, backs up its layout selections and assigns the Deck template to Deck launches. Regular `play.sh` shortcuts keep the keyboard and mouse template.
 
 In **Options → 3D View**, leave **Controller support** on and **Controller layout** on **Auto**. You can adjust the deadzone, look and pointer speeds, inversion and Deck hints. The Gamepad layout restores the standard controller bindings. For optional gyro with a virtual controller, set Steam Input to **Gyro as Mouse** while L2 is held. Use the in-game gyro option only for controllers exposing a gyro directly.
 
@@ -14,7 +14,7 @@ In **Options → 3D View**, leave **Controller support** on and **Controller lay
 |---|---|---|
 | Menu ☰ (right) | Enter the selected soldier’s view | Return to the map |
 | View ⧉ (left), tap | Game menu or Escape | Game menu or Escape |
-| Left stick | Flick left or right to rotate 3DIso, up or down for floors. Pan in FREE. | Walk and strafe |
+| Left stick | Same as D-pad. Left/right turns one quarter, up/down changes one floor. Pan in FREE. | Walk and strafe |
 | L3 | Toggle FREE in 3DIso | Return to 3DIso in FREE |
 | Right stick | Rotate and tilt in 3DIso | Look |
 | R3 | Reset 3DIso | Release cursor or resume mouse look |
@@ -32,7 +32,7 @@ In **Options → 3D View**, leave **Controller support** on and **Controller lay
 
 **Map movement.** Recenter the left stick between steps. For continuous panning press L3, move with the left stick, then press L3 again. New Deck profiles enable automatic edge scrolling. If you have an older profile, select **Options → Battlescape → Edge Scroll → Auto**.
 
-**Radial menu.** Touch the left pad and slide towards one of eight commands, including diagonals. The center is neutral. Click the pad or press A to confirm. Lift without clicking or press B to cancel. The left pad controls only the wheel. With a standard gamepad template, hold View and use the right stick and A. Snap, Aimed and Auto choose a firing mode. Grenade, Medic and Flare use the corresponding hand menu or open inventory for packed items. In first person Flare uses the existing light effect. Light and Akimbo toggle their respective modes. Dimmed choices are unavailable for the current soldier. The normal time unit and equipment rules still apply.
+**Radial menu.** Touch the left pad to open the wheel. Slide toward a command, including diagonals. You can lift your finger, rest and try again. Click the pad on the command or press A to confirm the highlighted choice. To close the wheel without giving an order, slide to the center and click when **Cancel** appears, or press B. The right pad controls the pointer and first-person look. With a standard gamepad template, hold View and use the right stick and A. Release View to cancel. Snap, Aimed and Auto choose a firing mode. Grenade, Medic and Flare use the corresponding hand menu or open inventory for packed items. In first person Flare uses the existing light effect. Light and Akimbo toggle their respective modes. Dimmed choices are unavailable for the current soldier. The normal time unit and equipment rules still apply.
 
 In menus, use the right pad or left stick to point, A to select and View to go back. Press A, B, Menu or a trigger to skip the intro. Release the controls after switching screens so a held input cannot trigger another action.
 

@@ -3363,6 +3363,7 @@ bool FirstPersonMode::handleKey(Action *action, bool active)
 		if (shown && key == Options::keyFpsIsoArt) { if (pressed) toggleIsoArt(); return true; }
 		if (shown && key == Options::keyFpsIsoEffects) { if (pressed) _isoExtrasOn = !_isoExtrasOn; return true; }
 		if (shown && key == Options::keyFpsIsoReset) { if (pressed) _isoResetAsked = true; return true; }
+		if (shown && key == Options::keyFpsIsoReach) return true;
 		if (shown && key == Options::keyFpsIsoFree) { if (pressed) setIsoFree(!_isoFree); return true; }
 		if (shown && Options::fpsIsoFlashlight != 0 && key == Options::keyFpsFlashlight) { if (pressed) toggleFlashlight(); return true; } // (setting "3DIso flashlight")
 	}
@@ -4053,6 +4054,7 @@ bool FirstPersonMode::blit()
 		}
 		if (isoShown && surface == _state->_map)
 		{
+			drawMovementReach(screen);
 			drawIsoMapOverlay(true); // (drawn, not shown: its overlay pass is 3DIso's, see Map::setOverlayTarget)
 			// (the hidden movement screen dissolving in or out, over the picture laid in where the key is left, see Map::draw)
 			if (Surface *veil = _state->_map->getHiddenVeil(); veil && isoPresented) veil->blit(screen);
@@ -4080,6 +4082,84 @@ bool FirstPersonMode::blit()
 		vrComposeHud();
 	}
 	return true;
+}
+
+// A temporary map overlay. Keep it separate from the terrain and from the
+// native path preview, which owns the player's queued movement and TU labels.
+void FirstPersonMode::drawMovementReach(SDL_Surface *screen)
+{
+	Map *map = _state->_map;
+	const bool held = isKeyHeld(Options::keyFpsIsoReach) && !gameModifierHeld() && !_isoFlight.on &&
+		!feedShown() && _game->isState(_state) && iso3DOn();
+	if (!held && _isoReach.empty()) return;
+	const int level = map->getCamera()->getViewLevel();
+	_isoReach.update(_save, level, held);
+	if (_isoReach.empty()) return;
+
+	const int w = screen->w, h = screen->h;
+	auto *palette = _state->getPalette();
+	if (!_reachLines || _reachLines->getWidth() != w || _reachLines->getHeight() != h)
+	{
+		_reachLines.reset(new Surface(w, h));
+		_reachLines->setPalette(palette);
+		_reachText.reset(new Text(w, 12));
+		_reachText->initText(_game->getMod()->getFont("FONT_BIG"), _game->getMod()->getFont("FONT_SMALL"), _game->getLanguage());
+		_reachText->setAlign(ALIGN_CENTER);
+		_reachText->setPalette(palette);
+	}
+	_reachLines->clear();
+	const Uint8 shadow = inkColor(palette, 14, 16, 22) + 3;
+	const Uint8 green = inkColor(palette, 60, 235, 70), amber = inkColor(palette, 255, 195, 40);
+	const Uint8 red = inkColor(palette, 245, 50, 50), blue = inkColor(palette, 65, 155, 255);
+	auto project = [&](const Position &p, int &x, int &y) {
+		const double voxel[3] = {double(p.x), double(p.y), double(p.z)};
+		double u, v;
+		if (!_isoView->isoViewOf(voxel, u, v)) return false;
+		x = (int)std::lround(u * w / _isoView->getWidth());
+		y = (int)std::lround(v * h / _isoView->getHeight());
+		return true;
+	};
+	auto line = [&](int x, int y, int endX, int endY, Uint8 colour) {
+		if (std::max(x,endX) < 0 || std::min(x,endX) >= w || std::max(y,endY) < 0 || std::min(y,endY) >= h) return;
+		_reachLines->drawLine(x, y+1, endX, endY+1, shadow);
+		_reachLines->drawLine(x, y, endX, endY, colour+3);
+	};
+	for (const auto &edge : _isoReach.edges())
+	{
+		int x, y, endX, endY;
+		if (!project(edge.a, x, y) || !project(edge.b, endX, endY)) continue;
+		if (edge.band == MovementReach::Ready) line(x, y, endX, endY, green);
+		else line(x, y, x + (endX-x)*2/3, y + (endY-y)*2/3, amber);
+	}
+	const auto start = _save->getSelectedUnit()->getPosition();
+	int x, y;
+	if (start.z == level && project(start.toVoxel() + Position(8,8,1-_save->getTile(start)->getTerrainLevel()), x, y))
+	{
+		line(x-5, y, x, y+3, blue);
+		line(x, y+3, x+5, y, blue);
+	}
+	Position pos;
+	map->getSelectorPosition(&pos);
+	pos.z = level;
+	const Tile *tile = _save->getTile(pos);
+	if (tile && (tile->isDiscovered(O_FLOOR) || _save->getDebugMode()) &&
+		map->getCursorType() != CT_NONE && !_state->getMouseOverIcons())
+	{
+		const int cost = _isoReach.cost(pos.x, pos.y);
+		if (cost < 0 && project(pos.toVoxel() + Position(8,8,1-tile->getTerrainLevel()), x, y))
+		{
+			line(x-4, y-3, x+4, y+3, red);
+			line(x-4, y+3, x+4, y-3, red);
+		}
+		_reachText->setColor(cost < 0 ? red : _isoReach.at(pos.x, pos.y) == MovementReach::Ready ? green : amber);
+		_reachText->setText(cost < 0 ? std::string(_state->tr("STR_FPS_MOVE_OUTSIDE")) :
+			std::string(_state->tr("STR_FPS_MOVE_COST").arg(cost).arg(_isoReach.remaining(cost)).arg(_isoReach.reserve())));
+		const int width = std::min(w, _reachText->getTextWidth() + 8);
+		_reachText->setY(toScreenY(cardY()) + 1);
+		_reachLines->drawRect((w-width)/2, _reachText->getY()-1, width, 11, shadow);
+		_reachText->blit(_reachLines->getSurface());
+	}
+	_reachLines->blit(screen);
 }
 
 /**
@@ -4137,6 +4217,7 @@ void FirstPersonMode::drawOverlays(SDL_Surface *target, bool forHud, bool compos
 	if (!_canvas)
 	{
 		drawKillFeed(target);
+		drawSoldierReadiness(target);
 		for (Surface *surface : _state->_surfaces)
 		{
 			if (shown(surface)) blitShown(surface, target);
@@ -4147,6 +4228,7 @@ void FirstPersonMode::drawOverlays(SDL_Surface *target, bool forHud, bool compos
 	{
 		_canvas->clear();
 		drawKillFeed(_canvas->getSurface());
+		drawSoldierReadiness(_canvas->getSurface());
 		for (Surface *surface : _state->_surfaces)
 		{
 			if (shown(surface)) blitShown(surface, _canvas->getSurface());
@@ -5731,7 +5813,7 @@ void FirstPersonMode::updateIsoFreeMarks()
 		return;
 	}
 	// (under the map camera's window while it shows: it would cover them, and take their clicks)
-	const int marksY = _mapCameraFrame && _mapCameraFrame->getVisible() ? _mapCameraFrame->getY() + _mapCameraFrame->getHeight() + 2 : BarY + _bendInset[1] + BarH + 2;
+	const int marksY = _mapCameraFrame && _mapCameraFrame->getVisible() ? _mapCameraFrame->getY() + _mapCameraFrame->getHeight() + 2 : cardY();
 	if (_isoFreeMarks->getY() != marksY) _isoFreeMarks->setY(marksY);
 	const bool wheeled = SDL_GetTicks() - _isoFreeWheelTick < 300;
 	const int lit = _isoFreeDrag.moved ? (_isoFreeDrag.button == SDL_BUTTON_MIDDLE ? 1 : 2) : wheeled ? 3 : 0;

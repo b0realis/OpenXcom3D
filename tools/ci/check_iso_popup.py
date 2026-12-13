@@ -108,6 +108,7 @@ struct Mode {
     unsigned _isoCardTexture=0, _isoCardGeneration=0; int _isoCardSize[2]={};
     std::unordered_set<Surface*> _ownSurfaces;
     void drawOverlays(SDL_Surface*,bool,bool) {}
+    void drawMovementReach(SDL_Surface*) {} // No movement key held in the popup regression.
     void drawIsoMapOverlay(bool) { _state->_map->draw(); } // (the map drawn for 3DIso's overlay pass)
     void blit() {
         SDL_Surface output; SDL_Surface *screen=&output;

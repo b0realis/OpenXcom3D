@@ -31,13 +31,22 @@ namespace OpenXcom
 namespace
 {
 // Clockwise from twelve o'clock. The pad and the fallback stick use the
-// same sectors. Letting go without a click always cancels.
+// same sectors. Only the fallback stick requires holding View.
 enum Direction { Aimed, Auto, Grenade, Akimbo, Light, Flare, Medic, Snap };
 constexpr double sectorAngle = 0.7853981633974483;
 int direction(double x, double y)
 {
 	if (x*x + y*y < 0.09) return -1;
 	return (int(std::lround(std::atan2(x, -y) / sectorAngle)) + 8) % 8;
+}
+
+// Steam Input sends four independent directions, with overlaps at diagonals.
+// No direction is the pad's central Cancel button.
+int padSector(unsigned directions)
+{
+	const int x = int(bool(directions & 2)) - int(bool(directions & 8));
+	const int y = int(bool(directions & 4)) - int(bool(directions & 1));
+	return direction(x, y);
 }
 
 BattleItem *equipment(BattleUnit *unit, int slot)
@@ -166,20 +175,54 @@ bool FirstPersonMode::deckEvent(const SDL_Event &event)
 		const bool down = event.type == SDL_KEYDOWN;
 		if (key == SDLK_SEMICOLON)
 		{
+			if (down && !_deck.touch && !_deck.consumed)
+			{
+				_deck.padWheel = true;
+				_deck.sector = padSector(_deck.directions);
+			}
 			_deck.touch = down;
+			return true;
+		}
+		if (key == SDLK_SLASH)
+		{
+			// A click and its release can both arrive before the next pad poll.
+			// Use the directions at the click, never an old highlight on a lift.
+			if (down && !_deck.clickHeld && !_deck.consumed)
+			{
+				_deck.padWheel = true;
+				_deck.clickPending = true;
+				_deck.clickSector = padSector(_deck.directions);
+			}
+			_deck.clickHeld = down;
 			return true;
 		}
 		const SDLKey directions[] = { SDLK_LEFTBRACKET, SDLK_PERIOD, SDLK_RIGHTBRACKET, SDLK_COMMA };
 		for (unsigned i = 0; i < 4; ++i)
 		{
 			if (key != directions[i]) continue;
-			if (down) _deck.directions |= 1u << i;
-			else _deck.directions &= ~(1u << i);
+			if (down)
+			{
+				_deck.directions |= 1u << i;
+				if (!_deck.consumed)
+				{
+					_deck.padWheel = true;
+					_deck.sector = padSector(_deck.directions);
+				}
+			}
+			else
+			{
+				_deck.directions &= ~(1u << i);
+				_deck.directionRelease = SDL_GetTicks();
+			}
 			return true;
 		}
-		if (_deck.wheel || _deck.touch || _deck.directions)
+		if (_deck.wheel || _deck.padWheel || _deck.consumed)
 		{
-			if (down && key == SDLK_ESCAPE) resetDeck();
+			if (down && key == SDLK_ESCAPE)
+			{
+				_deck.wheel = _deck.padWheel = _deck.viewHeld = _deck.clickPending = false;
+				_deck.consumed = true;
+			}
 			return true;
 		}
 
@@ -203,7 +246,7 @@ bool FirstPersonMode::deckEvent(const SDL_Event &event)
 			return true;
 		}
 	}
-	return (_deck.wheel || _deck.touch || _deck.directions) &&
+	return (_deck.wheel || _deck.padWheel || _deck.consumed) &&
 		(event.type == SDL_MOUSEMOTION || event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP);
 }
 
@@ -215,23 +258,37 @@ bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPe
 	if (_isoFlight.on) { resetDeck(); return !pressed(PadStart) && !pressed(PadBack); }
 	const int view = isActive() ? (wantsMouseCapture() ? 2 : 1) : 0;
 	if (_deck.hintView != view) { _deck.hintView = view; _deck.hintTime = now; }
-	// The right stick is a wheel selector only while View is held. A pad
-	// touch never enters the look or movement axes, even on a missed click.
-	const bool contact = _deck.touch || _deck.directions;
+	// The left pad latches its wheel. View + right stick remains a momentary
+	// fallback for ordinary gamepads. Neither path passes motion to the map.
+	const bool contact = _deck.touch || _deck.directions || _deck.clickHeld;
 	const bool back = pad.buttons[PadBack];
 	if (_deck.consumed)
 	{
 		_deck.consumed = contact || !pad.neutral();
 		return true;
 	}
-	if (pressed(PadBack) && !contact)
+	if (pressed(PadBack) && !_deck.padWheel)
 	{
 		_deck.viewHeld = true; _deck.viewTime = now;
 	}
-	if (contact || (_deck.viewHeld && back && now - _deck.viewTime >= 200) || _deck.wheel)
+	if (_deck.padWheel || (_deck.viewHeld && back && now - _deck.viewTime >= 200) || _deck.wheel)
 	{
 		BattleUnit *unit = _save->getSelectedUnit();
-		if (!_deck.wheel && unit && canAct() && _state->playableUnitSelected() && !_save->isPreview())
+		const bool valid = unit && canAct() && _state->playableUnitSelected() && !_save->isPreview();
+		const bool click = _deck.clickPending;
+		_deck.clickPending = false;
+		auto close = [&]() {
+			_deck.consumed = contact || !pad.neutral();
+			_deck.padWheel = _deck.viewHeld = _deck.wheel = false;
+			_deck.sector = -1;
+		};
+		if (!valid || (_deck.wheel && unit->getId() != _deck.actor) ||
+			(!_deck.padWheel && !back) || pressed(PadB) || pressed(PadStart))
+		{
+			close();
+			return true;
+		}
+		if (!_deck.wheel)
 		{
 			_deck.wheel = true;
 			_deck.actor = unit->getId();
@@ -239,25 +296,27 @@ bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPe
 			_deck.edgeReady = false;
 			_state->_map->getCamera()->stopMouseScrolling();
 		}
-		const bool valid = unit && unit->getId() == _deck.actor && canAct() && _state->playableUnitSelected();
-		const bool held = contact || (_deck.viewHeld && back);
-		if (!held || !valid || pressed(PadB) || pressed(PadStart))
+		// Lifting keeps the highlight. A fresh touch at the centre clears
+		// it. Ignore stick drift while a pad wheel is waiting for a click.
+		if (!_deck.padWheel) _deck.sector = direction(pad.axes[2], pad.axes[3]);
+		// Steam may release both directions and touch on separate frames.
+		// Briefly keep the last sector while those releases settle. A new
+		// touch, direction press or click always takes effect immediately.
+		else if ((_deck.touch || _deck.directions) && now - _deck.directionRelease >= 65)
+			_deck.sector = padSector(_deck.directions);
+
+		// Earlier templates use View for a physical pad click during touch.
+		const bool legacyClick = _deck.padWheel && contact && pressed(PadBack);
+		if (click || legacyClick || pressed(PadA) || pressed(PadRT))
 		{
-			_deck.consumed = contact || !pad.neutral();
-			_deck.viewHeld = _deck.wheel = false;
-			return true;
-		}
-		// An overlapping pair selects a diagonal. Keep directionless centre
-		// touches neutral so pressing in the middle cannot execute an order.
-		const unsigned d = _deck.directions;
-		const int dx = int(bool(d & 2)) - int(bool(d & 8));
-		const int dy = int(bool(d & 4)) - int(bool(d & 1));
-		_deck.sector = contact ? direction(dx, dy) : direction(pad.axes[2], pad.axes[3]);
-		if (_deck.sector >= 0 && (pressed(PadA) || pressed(PadRT) || (contact && pressed(PadBack))))
-		{
-			deckSelect(unit, _deck.sector);
-			_deck.consumed = true;
-			_deck.viewHeld = _deck.wheel = false;
+			const int sector = click ? _deck.clickSector :
+				(_deck.padWheel && contact ? padSector(_deck.directions) : _deck.sector);
+			if (sector < 0) close();
+			else if (_deck.enabled & (1 << sector))
+			{
+				deckSelect(unit, sector);
+				close();
+			}
 		}
 		return true;
 	}
@@ -327,7 +386,7 @@ void FirstPersonMode::drawDeck(SDL_Surface *screen)
 	if (_isoFlight.on || _deck.hintView < 0 || !screen) return;
 	const bool hints = !_deck.wheel;
 	if (hints && (!Options::fpsControllerHints || SDL_GetTicks() - _deck.hintTime > 4200 || _save->getSide() != FACTION_PLAYER)) return;
-	const int key = hints ? 5000 + _deck.hintView : _deck.enabled * 10 + _deck.sector + 1;
+	const int key = hints ? 10000 + _deck.hintView : (_deck.padWheel ? 3000 : 0) + _deck.enabled * 10 + _deck.sector + 1;
 	const int w = hints ? 312 : 224, h = hints ? 14 : 196;
 	if (!_deck.overlay || _deck.cacheKey != key)
 	{
@@ -368,9 +427,9 @@ void FirstPersonMode::drawDeck(SDL_Surface *screen)
 				const int r = x*x + y*y;
 				if (r > 96*96) continue;
 				const int sector = direction(x,y);
-				const bool selected = r > 39*39 && sector == _deck.sector;
+				const bool selected = r <= 39*39 ? _deck.sector < 0 : sector == _deck.sector;
 				const bool edge = r >= 94*94 || (r >= 39*39 && r < 41*41);
-				const bool inset = selected && (r >= 91*91 || r < 43*43);
+				const bool inset = selected && (r >= 91*91 || (r >= 36*36 && r < 43*43));
 				card->setPixel(x0+x,y0+y, (edge || inset) ? (selected ? gold+3 : rim) : dark);
 			}
 			for (int i=0; i<8; ++i)
@@ -382,13 +441,13 @@ void FirstPersonMode::drawDeck(SDL_Surface *screen)
 				label(x0+67*std::sin(angle),y0-67*std::cos(angle),names[i],color);
 			}
 			const int sector = _deck.sector;
-			label(x0,y0-10,sector < 0 ? "Orders" : names[sector],gold);
-			label(x0,y0+3,sector < 0 ? "Choose" : (_deck.enabled & (1<<sector)) ? "Click / A" : "Unavailable",white);
+			label(x0,y0-10,sector < 0 ? "Cancel" : names[sector],gold);
+			label(x0,y0+3,sector < 0 ? (_deck.padWheel ? "Click center" : "Release View") : (_deck.enabled & (1<<sector)) ? "Click / A" : "Unavailable",white);
 			label(x0,y0+15,"B  Cancel",white);
 		}
 	}
 	_deck.overlay->setX((screen->w-w)/2);
-	_deck.overlay->setY(hints ? 17 : (screen->h-h)/2);
+	_deck.overlay->setY(hints ? 17 + toScreenY(readinessInset()) : (screen->h-h)/2);
 	_deck.overlay->blit(screen);
 }
 }

@@ -64,6 +64,33 @@ class SurfaceSet;
 class Text;
 class Timer;
 
+/// Current-floor walking range, shared by the tactical map and 3DIso.
+/// Each tile takes the best result across all legal large-unit footprints.
+class MovementReach
+{
+public:
+	enum Band : Uint8 { Outside, Reserve, Ready };
+	struct Edge { Position a, b; Band band; };
+	const std::vector<Edge> &edges() const { return _edges; }
+	bool update(SavedBattleGame *save, int level, bool enabled);
+	Band at(int x, int y) const;
+	bool empty() const { return _tiles.empty(); }
+	int cost(int x, int y) const { return at(x, y) ? _tiles[(size_t)y * _width + x].tu : -1; }
+	int remaining(int tu) const { return _time - tu; }
+	int reserve() const { return _reserve; }
+	int level() const { return _level; }
+private:
+	struct Cell { Band band = Outside; int tu = 0; };
+	std::vector<Cell> _tiles;
+	std::vector<Edge> _edges;
+	const BattleUnit *_unit = nullptr;
+	Position _from;
+	int _width = 0, _height = 0, _level = -1, _time = 0, _energy = 0;
+	int _reserve = 0, _reservedEnergy = 0, _stand = 0;
+	bool _safePath = false;
+	Uint32 _terrain = 0;
+};
+
 /**
  * The tactical map (setting "Tactical map"; the owner: "a better battlescape map for 3d ... full screen with unit
  * numbers by our unit dots and with enemy class abbreviation (like Sec. for Sectoid). Also every dot should have a
@@ -80,7 +107,7 @@ class Timer;
  * looking where the map did. More: zoom (the wheel, about the tile under the pointer; buttons, + and -), the map back
  * on the selected soldier, the next soldier, a click on one of ours selects them, the names and the cones switched
  * off and on, and the arrow keys. And: what everyone holds, in a few letters under their dots; the selected soldier's
- * reach, a blue line round every tile they can still walk to with the time units and the energy they have now, by
+ * reach on the displayed floor, with the reserved action shown separately, by
  * the game's own pathfinding; and a helmet camera in a corner, live: the soldier's the pointer is on, else the
  * selected one's, turned to an enemy the pointer is on. A click on the selected soldier closes the map into their 3D
  * view. On a big screen everything is drawn bigger, by the 3D view's own rule for its overlays; the tiles by the
@@ -187,12 +214,7 @@ private:
 
 	// big screens: everything but the tiles is drawn this many times as big (see Setup::uiScale)
 	int _ui = 1;
-	// the selected soldier's reach: the tiles they can walk to with the time units and energy they have now (a mark a
-	// tile of the map, any level), and whom and what it was worked out for
-	std::vector<Uint8> _reach;
-	const BattleUnit *_reachUnit = nullptr;
-	int _reachTime = -1, _reachEnergy = -1;
-	Position _reachFrom;
+	MovementReach _reach;
 	// the helmet camera's picture (the 3D view's own kind of view; null: none), whose it shows, and its place
 	Surface *_helmet = nullptr;
 	BattleUnit *_helmetUnit = nullptr;

@@ -2178,7 +2178,7 @@ bool FirstPersonMode::onMapCamera(int canvasX, int canvasY) const
  */
 void FirstPersonMode::placeGameLine()
 {
-	int x = _gameLineX, y = toScreenY(BarY + _bendInset[1] + BarH + GameLineGap);
+	int x = _gameLineX, y = toScreenY(BarY + _bendInset[1] + BarH + readinessInset() + GameLineGap);
 	if (_mapCameraFrame->getVisible())
 	{
 		x = toScreenX(_mapCameraFrame->getX());
@@ -2580,6 +2580,81 @@ void FirstPersonMode::drawSquadIcon(Surface *icon, SquadState state)
 	icon->unlock();
 }
 
+int FirstPersonMode::readinessInset() const
+{
+	return Options::fpsSoldierReadiness && !_feedOverlays ? ReadinessHeight : 0;
+}
+
+int FirstPersonMode::cardY() const
+{
+	return CardY + _bendInset[1] + readinessInset();
+}
+
+// Draw on the HUD canvas, using the final button positions after paging,
+// scaling and bending. The number buttons keep their original hit areas.
+void FirstPersonMode::drawSoldierReadiness(SDL_Surface *target)
+{
+	if (!readinessInset() || hudHidden() || _save->isPreview() || _btnSquad.empty()) return;
+	auto *game = _save->getBattleGame();
+	if (!game) return;
+	auto *palette = _state->getPalette();
+	if (!_readiness || _readiness->getWidth() != target->w)
+	{
+		_readiness.reset(new Surface(target->w, ReadinessHeight));
+		_readiness->setPalette(palette);
+	}
+	Surface &strip = *_readiness;
+	strip.clear();
+	strip.setY(BarY + BarH + _bendInset[1]);
+	const Uint8 dark = inkColor(palette, 12, 16, 24)+3, grey = inkColor(palette, 140, 145, 150)+3;
+	const Uint8 green = inkColor(palette, 50, 225, 75)+3, gold = inkColor(palette, 255, 205, 30)+3;
+	const Uint8 blue = inkColor(palette, 50, 140, 255)+3, white = inkColor(palette, 245, 245, 245)+3;
+	const Uint8 alarm = inkColor(palette, SDL_GetTicks() % 1100 < 550 ? 255 : 125, 30, 20)+3;
+	const bool reserved = _save->getTUReserved() != BA_NONE || _save->getKneelReserved();
+	for (size_t i = 0; i < _squadUnits.size(); ++i)
+	{
+		BattleUnit *unit = _squadUnits[i];
+		const TextButton *button = _btnSquad[i];
+		if (!button->getVisible() || _squadStates[i] != SQUAD_READY || squadState(unit) != SQUAD_READY) continue;
+		const int l = button->getX(), w = button->getWidth()-1;
+		const int total = std::max(1, (int)unit->getBaseStats()->tu);
+		const int left = std::max(0, unit->getTimeUnits());
+		const bool done = !unit->reselectAllowed();
+		const BattleItem *item = activeWeapon(unit);
+		const bool empty = item && !item->haveAnyAmmo();
+		int keep = 0;
+		if (reserved && !done)
+		{
+			auto cost = game->playerReserve(unit);
+			if (cost.Time > 0 && cost.haveTU()) keep = cost.Time;
+		}
+
+		// Blue is the retained portion of the remaining TU. The lower edge
+		// pulses independently, including when a soldier has no TU left.
+		strip.drawRect(l, 0, w, ReadinessHeight, dark);
+		const int x = l + (done ? 6 : 1);
+		const int track = std::max(1, l + w - x - (empty ? 5 : 1));
+		auto length = [&](int tu) { return tu > 0 ? std::clamp((track*tu + total/2)/total, 1, track) : 0; };
+		const int fill = length(left), held = length(keep);
+		if (fill) strip.drawRect(x, 1, fill, 3, done ? grey : ((left-keep)*4 <= total ? gold : green));
+		if (held) strip.drawRect(x, 1, held, 3, blue);
+		if (done)
+		{
+			strip.drawLine(l, 2, l+2, 4, white);
+			strip.drawLine(l+2, 4, l+5, 1, white);
+		}
+		if (empty)
+		{
+			const int right = l + w - 4;
+			strip.drawRect(right, 1, 3, 4, gold);
+			strip.drawRect(right+1, 2, 1, 2, dark);
+			strip.setPixel(right+1, 0, gold);
+		}
+		if (unit->getFatalWounds() > 0 || unit->getFire() > 0) strip.drawRect(l, ReadinessHeight-1, w, 1, alarm);
+	}
+	strip.blit(target);
+}
+
 /**
  * Keeps the top bar in sync with the game every frame: the squad buttons (see refreshSquad),
  * the window of squad buttons scrolled to show the selected soldier, the selected soldier's
@@ -2587,11 +2662,6 @@ void FirstPersonMode::drawSquadIcon(Surface *icon, SquadState state)
  * and the view button saying where a click takes you (Iso or 3D).
  * @param selected The selected unit, or null.
  */
-int FirstPersonMode::cardY() const
-{
-	return CardY + _bendInset[1];
-}
-
 void FirstPersonMode::updateTopBar(BattleUnit *selected)
 {
 	applyBendInset();

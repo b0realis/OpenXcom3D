@@ -22,12 +22,14 @@ groups = [
     # even when Steam drops touch or delivers the axis before contact.
     # Overlapping directions give the four diagonals without a second layer.
     group("left_trackpad", "dpad", {
-        "touch": key("SEMICOLON"), "click": pad("SELECT"),
+        "touch": key("SEMICOLON"), "click": key("SLASH"),
         "dpad_north": key("LEFT_BRACKET"), "dpad_east": key("PERIOD"),
         "dpad_south": key("RIGHT_BRACKET"), "dpad_west": key("COMMA"),
-    }, requires_click=0, dpadtype=0, deadzone=4500),
+    }, requires_click=0, dpadtype=0, deadzone=8500),
     group("right_trackpad", "absolute_mouse", {"click": "mouse_button LEFT"}),
-    group("joystick", "joystick_move", {"click": pad("JOYSTICK_LEFT")}, output_joystick=1),
+    # Match Valve's Neptune gamepad template. Each physical stick has its
+    # own default output. Numeric overrides can send the left stick to look.
+    group("joystick", "joystick_move", {"click": pad("JOYSTICK_LEFT")}),
     group("left_trigger", "trigger", {}, output_trigger=1),
     group("right_trigger", "trigger", {}, output_trigger=2),
     group("switch", "switches", {
@@ -38,7 +40,7 @@ groups = [
         "button_back_left": key("C"),
         "button_back_right": key("F10"),
     }),
-    group("right_joystick", "joystick_move", {"click": pad("JOYSTICK_RIGHT")}, output_joystick=2),
+    group("right_joystick", "joystick_move", {"click": pad("JOYSTICK_RIGHT")}),
     group("dpad", "dpad", {"dpad_" + d: pad("DPAD_" + s) for d, s in
           zip(("north", "south", "west", "east"), ("UP", "DOWN", "LEFT", "RIGHT"))}, requires_click=0),
 ]
@@ -59,7 +61,8 @@ def encode(pairs, level=0):
 def layout():
     title = "OpenXcom3D - Deck"
     description = ("Menu switches views. View opens options. L3 switches free camera. "
-                   "Left pad selects orders, click or press A to confirm. Right pad moves the pointer. "
+                   "Left stick steps the map or walks. Right pad points or looks. "
+                   "Left pad opens orders. Click a command or click the center to cancel. "
                    "L4 map, R4 flashlight, L5 cursor, R5 hit history.")
     body = [("version", 3), ("title", "#Title"), ("description", "#Description"),
             ("controller_type", "controller_neptune"),

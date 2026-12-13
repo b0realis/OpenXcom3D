@@ -66,6 +66,7 @@ namespace
 
 /// The top bar: its row, its height, and where its tool buttons sit (3D, HUD, INV) and how wide.
 const int BarY = 1, BarH = 12;
+const int ReadinessHeight = 6;
 /// The game's own line at the top left (its debug messages and "Bug Hunt mode activated", see
 /// FirstPersonMode::placeGameLine) goes this many pixels under the top bar (or the map camera's window).
 const int GameLineGap = 1;

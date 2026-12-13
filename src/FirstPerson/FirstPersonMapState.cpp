@@ -45,6 +45,7 @@
  * FirstPersonMapState.cpp: the tactical map (see FirstPersonMapState.h).
  */
 #include "FirstPersonMapState.h"
+#include "FirstPersonApi.h"
 #include "FirstPersonController.h"
 #include <algorithm>
 #include <cmath>
@@ -601,61 +602,134 @@ std::vector<FirstPersonMapState::Piece> FirstPersonMapState::statusOf(BattleUnit
 	return pieces;
 }
 
-/**
- * Works out the selected soldier's reach, if it isn't known for them as they are now: every tile the game's own
- * pathfinding says they can walk (or fly) to with the time units and the energy they have, on any level (the
- * owner: "a reach based on remaining TUs of the unit ... based on exact current AVAILABLE TUs"). In your turn, for
- * one of yours; with the reach switched off, none.
- */
-void FirstPersonMapState::updateReach()
+MovementReach::Band MovementReach::at(int x, int y) const
 {
-	const BattleUnit *unit = _save->getSelectedUnit();
-	if (!Reach || !unit || unit->isOut() || unit->getFaction() != FACTION_PLAYER || _save->getSide() != FACTION_PLAYER)
-	{
-		_reachUnit = nullptr;
-		_reach.clear();
-		return;
-	}
-	if (unit == _reachUnit && unit->getTimeUnits() == _reachTime && unit->getEnergy() == _reachEnergy && unit->getPosition() == _reachFrom) return;
-	_reachUnit = unit;
-	_reachTime = unit->getTimeUnits();
-	_reachEnergy = unit->getEnergy();
-	_reachFrom = unit->getPosition();
-	const int wide = _save->getMapSizeX(), high = _save->getMapSizeY(), tiles = unit->getArmor()->getSize();
-	_reach.assign((size_t)wide * high, 0);
-	for (int index : _save->getPathfinding()->findReachable(unit, BattleActionCost()))
-	{
-		const Position at = _save->getTileCoords(index);
-		for (int y = at.y; y < at.y + tiles && y < high; ++y)
-			for (int x = at.x; x < at.x + tiles && x < wide; ++x)
-				if (x >= 0 && y >= 0) _reach[(size_t)y * wide + x] = 1;
-	}
-	_dirty = true;
+	if (_tiles.empty() || x < 0 || x >= _width || y < 0 || y >= _height) return Outside;
+	return _tiles[(size_t)y * _width + x].band;
 }
 
-/**
- * Draws the selected soldier's reach: a line in the selected soldier's blue along every side of a tile they can
- * reach that has a tile they can't beside it.
- * @param originX, originY Where the map's top left corner is on the screen.
- */
+// Cache the expensive search across frames, never across soldiers, floors or
+// changes to the terrain. Searches use the same TU and energy limits as OXCE.
+bool MovementReach::update(SavedBattleGame *save, int level, bool enabled)
+{
+	auto *unit = enabled && save->getSide() == FACTION_PLAYER ? save->getSelectedUnit() : nullptr;
+	auto *game = save->getBattleGame();
+	if (!unit || !game || !unit->getTile() || unit->isOut() || unit->getFaction() != FACTION_PLAYER ||
+		unit->getStatus() != STATUS_STANDING || save->isPreview() || game->isBusy())
+	{
+		const bool changed = !_tiles.empty();
+		_unit = nullptr;
+		_tiles.clear();
+		_edges.clear();
+		return changed;
+	}
+
+	const bool safePath = FirstPerson::safePathHeld(save);
+	const int stand = unit->isKneeled() ? unit->getKneelUpCost() : 0;
+	BattleActionCost reserve;
+	if (save->getTUReserved() != BA_NONE || save->getKneelReserved()) reserve = game->playerReserve(unit);
+	// A soldier already kneeling will stand to walk and must pay to kneel again.
+	if (unit->isKneeled() && save->getKneelReserved() && unit->getArmor()->allowsKneeling(unit->getType() == "SOLDIER"))
+		reserve.Time += unit->getKneelDownCost();
+	if (_unit == unit && _safePath == safePath && _from == unit->getPosition() && _level == level && _terrain == Tile::changeCountNow &&
+		_time == unit->getTimeUnits() && _energy == unit->getEnergy() && _stand == stand &&
+		_reserve == reserve.Time && _reservedEnergy == reserve.Energy) return false;
+
+	_unit = unit;
+	_from = unit->getPosition();
+	_level = level;
+	_time = unit->getTimeUnits();
+	_energy = unit->getEnergy();
+	_safePath = safePath;
+	_stand = stand;
+	_reserve = reserve.Time;
+	_reservedEnergy = reserve.Energy;
+	_terrain = Tile::changeCountNow;
+	_width = save->getMapSizeX();
+	_height = save->getMapSizeY();
+	_tiles.assign((size_t)_width * _height, Cell{});
+
+	// Restrict only the final footprint, so a route may use a staircase
+	// on another level. Never paint the outlines of undiscovered rooms.
+	const int size = unit->getArmor()->getSize();
+	// Staying put costs nothing, even when the unit cannot afford to stand.
+	if (_from.z == level && (unit->getTile()->isDiscovered(O_FLOOR) || save->getDebugMode()))
+		_tiles[(size_t)_from.y * _width + _from.x] = {Ready, 0};
+	std::vector<int> costs;
+	auto mark = [&](const BattleActionCost &cost, bool kept)
+	{
+		if (cost.Time > _time || cost.Energy > _energy) return;
+		const auto indices = save->getPathfinding()->findReachable(unit, cost, &costs, safePath);
+		for (size_t i = 0; i < indices.size(); ++i)
+		{
+			const Position pos = save->getTileCoords(indices[i]);
+			if (pos.z != level) continue;
+			const int tu = pos == _from ? 0 : stand + costs[i];
+			const Band band = kept || (_reservedEnergy == 0 && _time - tu >= _reserve) ? Ready : Reserve;
+			for (int y = pos.y; y < pos.y + size && y < _height; ++y)
+			for (int x = pos.x; x < pos.x + size && x < _width; ++x)
+			{
+				auto *tile = save->getTile(Position(x, y, level));
+				if (!tile || (!tile->isDiscovered(O_FLOOR) && !save->getDebugMode())) continue;
+				auto &cell = _tiles[(size_t)y * _width + x];
+				if (cell.band < band || (cell.band == band && tu < cell.tu)) cell = {band, tu};
+			}
+		}
+	};
+	BattleActionCost walk;
+	walk.Time = stand;
+	mark(walk, false);
+	// A TU-only reserve can be classified from the first search. An energy
+	// reserve can change which route wins, so let the pathfinder choose again.
+	if (_reservedEnergy > 0)
+	{
+		reserve.Time += stand;
+		mark(reserve, true);
+	}
+
+	// Only the perimeter needs projecting as the 3DIso camera moves.
+	_edges.clear();
+	for (int y = 0; y < _height; ++y)
+	for (int x = 0; x < _width; ++x)
+	{
+		const Band band = at(x, y);
+		if (!band) continue;
+		const int z = level * Position::TileZ - save->getTile(Position(x, y, level))->getTerrainLevel() + 1;
+		const Position a(16*x, 16*y, z), b(a.x+16, a.y, z), c(a.x+16, a.y+16, z), d(a.x, a.y+16, z);
+		if (band > at(x, y-1)) _edges.push_back({a, b, band});
+		if (band > at(x, y+1)) _edges.push_back({d, c, band});
+		if (band > at(x-1, y)) _edges.push_back({a, d, band});
+		if (band > at(x+1, y)) _edges.push_back({b, c, band});
+	}
+	return true;
+}
+
+void FirstPersonMapState::updateReach()
+{
+	if (_reach.update(_save, _level, Reach)) _dirty = true;
+}
+
+// The solid inner edge preserves the reserve. A dashed amber edge marks
+// the additional area available only if the player spends that reserve.
 void FirstPersonMapState::drawReach(int originX, int originY)
 {
 	if (_reach.empty()) return;
-	const int wide = _save->getMapSizeX(), high = _save->getMapSizeY(), size = cell(), thick = _ui;
-	auto reached = [&](int x, int y) { return x >= 0 && y >= 0 && x < wide && y < high && _reach[(size_t)y * wide + x]; };
-	const int first[2] = { std::max(0, -originX / size - 1), std::max(0, -originY / size - 1) };
-	const int last[2] = { std::min(wide - 1, (_view->getWidth() - originX) / size + 1), std::min(high - 1, (_view->getHeight() - originY) / size + 1) };
-	for (int y = first[1]; y <= last[1]; ++y)
+	const int size = cell(), thick = std::min(_ui, size / 2);
+	const int endX = std::min(_save->getMapSizeX(), (_view->getWidth() - originX) / size + 1);
+	const int endY = std::min(_save->getMapSizeY(), (_view->getHeight() - originY) / size + 1);
+	for (int y = std::max(0, -originY / size - 1); y < endY; ++y)
+	for (int x = std::max(0, -originX / size - 1); x < endX; ++x)
 	{
-		for (int x = first[0]; x <= last[0]; ++x)
-		{
-			if (!reached(x, y)) continue;
-			const int left = originX + x * size, top = originY + y * size;
-			if (!reached(x, y - 1)) _view->drawRect((Sint16)left, (Sint16)top, (Sint16)size, (Sint16)thick, _selected);
-			if (!reached(x, y + 1)) _view->drawRect((Sint16)left, (Sint16)(top + size - thick), (Sint16)size, (Sint16)thick, _selected);
-			if (!reached(x - 1, y)) _view->drawRect((Sint16)left, (Sint16)top, (Sint16)thick, (Sint16)size, _selected);
-			if (!reached(x + 1, y)) _view->drawRect((Sint16)(left + size - thick), (Sint16)top, (Sint16)thick, (Sint16)size, _selected);
-		}
+		const auto band = _reach.at(x, y);
+		if (!band) continue;
+		const int l = originX + x * size, t = originY + y * size;
+		const bool safe = band == MovementReach::Ready;
+		const Uint8 ink = safe ? _ours : _other;
+		const int span = safe ? size : size - std::max(1, size / 3);
+		if (band > _reach.at(x, y-1)) _view->drawRect(l, t, span, thick, ink);
+		if (band > _reach.at(x, y+1)) _view->drawRect(l, t + size - thick, span, thick, ink);
+		if (band > _reach.at(x-1, y)) _view->drawRect(l, t, thick, span, ink);
+		if (band > _reach.at(x+1, y)) _view->drawRect(l + size - thick, t, thick, span, ink);
 	}
 }
 
@@ -917,6 +991,29 @@ void FirstPersonMapState::draw()
 		for (const Piece &piece : pieces)
 		{
 			x += write(piece.words, x, bottom, piece.colour, false) + big(StatusGap);
+		}
+	}
+	// Only quote costs on explored tiles. A red cross also covers blocked
+	// destinations, without identifying why a path is unavailable.
+	const bool overCamera = _helmet && _helmet->getVisible() && _mouseX >= _helmet->getX() && _mouseY >= _helmet->getY();
+	if (!_reach.empty() && !Help && !under && !pointed && !overCamera &&
+		_mouseX >= std::max(0, originX) && _mouseY >= std::max(0, originY) && _mouseX < width && _mouseY < height)
+	{
+		const int x = (_mouseX - originX) / size, y = (_mouseY - originY) / size;
+		const Tile *tile = _save->getTile(Position(x, y, _level));
+		if (tile && (tile->isDiscovered(O_FLOOR) || _save->getDebugMode()))
+		{
+			const int cost = _reach.cost(x, y);
+			const std::string label = cost < 0 ? std::string(tr("STR_FPS_MOVE_OUTSIDE")) :
+				std::string(tr("STR_FPS_MOVE_COST").arg(cost).arg(_reach.remaining(cost)).arg(_reach.reserve()));
+			const Uint8 colour = cost < 0 ? _enemy : _reach.at(x, y) == MovementReach::Ready ? _ours : _other;
+			write(label, left, bottom - rowHigh, colour, true);
+			if (cost < 0)
+			{
+				const int l = originX + x * size, t = originY + y * size;
+				_view->drawLine(l, t, l + size-1, t + size-1, colour);
+				_view->drawLine(l, t + size-1, l + size-1, t, colour);
+			}
 		}
 	}
 	// The help, over that line while it is switched on: what the button under the pointer does, else how the map is

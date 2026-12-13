@@ -65,6 +65,12 @@ namespace OpenXcom
 {
 
 class Action;
+namespace Options
+{
+extern SDL_Keycode keyFpsIsoReach;
+extern bool fpsSoldierReadiness;
+}
+
 namespace FirstPerson { struct PadSample; }
 class Bar;
 class BattleItem;
@@ -311,10 +317,12 @@ private:
 	struct DeckControls
 	{
 		bool touch = false, wheel = false, viewHeld = false, consumed = false;
+		bool padWheel = false, clickHeld = false, clickPending = false;
+		int clickSector = -1; // capture the choice before Steam sends the release events
 		bool stickLatched = false, edgeReady = false;
 		unsigned directions = 0; // N/E/S/W keys sent exclusively by the left pad
 		int sector = -1, enabled = 0, hintView = -1, actor = -1;
-		Uint32 viewTime = 0, hintTime = 0;
+		Uint32 viewTime = 0, hintTime = 0, directionRelease = 0;
 		double panX = 0, panY = 0;
 		std::unique_ptr<Surface> overlay;
 		int cacheKey = -1;
@@ -1207,6 +1215,12 @@ private:
 	/// Is a door the player has seen under the crosshair (the little green door to its left)?
 	bool doorUnderCrosshair() const;
 
+	// Temporary walking range in 3DIso (shared with the tactical map).
+	MovementReach _isoReach;
+	std::unique_ptr<Surface> _reachLines;
+	void drawMovementReach(SDL_Surface *screen);
+	std::unique_ptr<Text> _reachText;
+
 	// ---- what the player points at: the unit's name under the crosshair, and the middle click ----
 
 	Text *_txtTarget = nullptr;                    // the name of the unit pointed at, under the crosshair (setting "Unit names")
@@ -1343,6 +1357,8 @@ private:
 
 	// ---- one button per soldier ----
 
+	std::unique_ptr<Surface> _readiness;
+	void drawSoldierReadiness(SDL_Surface *target);
 	std::vector<TextButton*> _btnSquad;   // one button per squad slot
 	std::vector<BattleUnit*> _squadUnits; // unit shown by each squad button
 	// how each squad member is: an icon replaces the number of the fallen and the turned
@@ -1684,6 +1700,7 @@ private:
 	int _bendInset[2] = { 0, 0 };
 	void applyBendInset();
 	/// The soldier card's and the map camera's row: under the top bar, lower with it pulled in (see applyBendInset).
+	int readinessInset() const;
 	int cardY() const;
 	/// Scrolls the squad buttons.
 	void scrollSquad(int step);

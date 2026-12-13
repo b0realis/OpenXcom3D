@@ -169,10 +169,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..85c5a38cb
+index 000000000..9e7110d23
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,901 @@
+@@ -0,0 +1,907 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -456,7 +456,7 @@ index 000000000..85c5a38cb
 +  STR_FPS_TMAP_WEAPONS: "WPN"
 +  STR_FPS_TMAP_WEAPONS_TIP: "What everyone holds, in a few letters under their dots, on or off"
 +  STR_FPS_TMAP_REACH: "TU"
-+  STR_FPS_TMAP_REACH_TIP: "The blue line round every tile the selected soldier can still reach, on or off"
++  STR_FPS_TMAP_REACH_TIP: "Walking range on this level. Solid green keeps reserves. Dashed amber spends them."
 +  STR_FPS_TMAP_CAMERA: "CAM"
 +  STR_FPS_TMAP_CAMERA_TIP: "The helmet camera of the soldier pointed at or selected, on or off"
 +  STR_FPS_TMAP_HELP: "?"
@@ -467,6 +467,8 @@ index 000000000..85c5a38cb
 +  STR_FPS_TMAP_TURN: "TURN {0}"
 +  STR_FPS_TMAP_HINT: "Wheel: level (Ctrl: zoom).  Drag: scroll.  Click: centre, or a soldier (twice: 3D).  Right: back."
 +  STR_FPS_TMAP_HEALTH: "HEALTH {0}/{1}"
++  STR_FPS_MOVE_COST: "Walk {0} TU   Left {1}   Reserve {2}"
++  STR_FPS_MOVE_OUTSIDE: "Outside walking range"
 +  STR_FPS_TMAP_TIME: "TU {0}/{1}"
 +  STR_FPS_TMAP_AWAY: "{0} tiles from the selected soldier"
 +  STR_FPS_TMAP_ON_LEVEL: "on level {0}"
@@ -568,6 +570,10 @@ index 000000000..85c5a38cb
 +  STR_FPS_KEY_ISO_TILT_STEEPER_DESC: "3DIso: looks at the map 15 degrees steeper (up to 80). Shift with turn right too."
 +  STR_FPS_KEY_ISO_RESET: "3DIso: reset view"
 +  STR_FPS_KEY_ISO_RESET_DESC: "3DIso: back to the map's own side, slant and size, smoothly."
++  STR_FPS_KEY_ISO_REACH: "3DIso: movement range"
++  STR_FPS_KEY_ISO_REACH_DESC: "Hold to see walking range and cost on this level. Solid green keeps reserves. Dashed amber spends them."
++  STR_FPS_SOLDIER_READINESS: "Soldier readiness"
++  STR_FPS_SOLDIER_READINESS_DESC: "Show TU, reserves, done marks, empty ammo and urgent wounds under squad numbers."
 +  STR_FPS_KEY_ISO_FREE: "3DIso: free camera"
 +  STR_FPS_KEY_ISO_FREE_DESC: "Free camera on or off (FREE on the top bar; right click it: the map's own view): right drag turns and tilts, middle drag moves."
 +  STR_FPS_ISO_MOUSE_TURN: "3DIso: free camera turn, tilt"
@@ -1076,10 +1082,10 @@ index 000000000..85c5a38cb
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..21bd55a9d
+index 000000000..7968bea30
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,924 @@
+@@ -0,0 +1,930 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1363,7 +1369,7 @@ index 000000000..21bd55a9d
 +  STR_FPS_TMAP_WEAPONS: "WPN"
 +  STR_FPS_TMAP_WEAPONS_TIP: "What everyone holds, in a few letters under their dots, on or off"
 +  STR_FPS_TMAP_REACH: "TU"
-+  STR_FPS_TMAP_REACH_TIP: "The blue line round every tile the selected soldier can still reach, on or off"
++  STR_FPS_TMAP_REACH_TIP: "Walking range on this level. Solid green keeps reserves. Dashed amber spends them."
 +  STR_FPS_TMAP_CAMERA: "CAM"
 +  STR_FPS_TMAP_CAMERA_TIP: "The helmet camera of the soldier pointed at or selected, on or off"
 +  STR_FPS_TMAP_HELP: "?"
@@ -1374,6 +1380,8 @@ index 000000000..21bd55a9d
 +  STR_FPS_TMAP_TURN: "TURN {0}"
 +  STR_FPS_TMAP_HINT: "Wheel: level (Ctrl: zoom).  Drag: scroll.  Click: center, or a soldier (twice: 3D).  Right: back."
 +  STR_FPS_TMAP_HEALTH: "HEALTH {0}/{1}"
++  STR_FPS_MOVE_COST: "Walk {0} TU   Left {1}   Reserve {2}"
++  STR_FPS_MOVE_OUTSIDE: "Outside walking range"
 +  STR_FPS_TMAP_TIME: "TU {0}/{1}"
 +  STR_FPS_TMAP_AWAY: "{0} tiles from the selected soldier"
 +  STR_FPS_TMAP_ON_LEVEL: "on level {0}"
@@ -1475,6 +1483,10 @@ index 000000000..21bd55a9d
 +  STR_FPS_KEY_ISO_TILT_STEEPER_DESC: "3DIso: looks at the map 15 degrees steeper (up to 80). Shift with turn right too."
 +  STR_FPS_KEY_ISO_RESET: "3DIso: reset view"
 +  STR_FPS_KEY_ISO_RESET_DESC: "3DIso: back to the map's own side, slant and size, smoothly."
++  STR_FPS_KEY_ISO_REACH: "3DIso: movement range"
++  STR_FPS_KEY_ISO_REACH_DESC: "Hold to see walking range and cost on this level. Solid green keeps reserves. Dashed amber spends them."
++  STR_FPS_SOLDIER_READINESS: "Soldier readiness"
++  STR_FPS_SOLDIER_READINESS_DESC: "Show TU, reserves, done marks, empty ammo and urgent wounds under squad numbers."
 +  STR_FPS_KEY_ISO_FREE: "3DIso: free camera"
 +  STR_FPS_KEY_ISO_FREE_DESC: "Free camera on or off (FREE on the top bar; right click it: the map's own view): right drag turns and tilts, middle drag moves."
 +  STR_FPS_ISO_MOUSE_TURN: "3DIso: free camera turn, tilt"
@@ -20512,7 +20524,7 @@ index 0c2f2a1e3..d48165cfc 100644
  			else
  			{
 diff --git a/src/Battlescape/BattlescapeGame.cpp b/src/Battlescape/BattlescapeGame.cpp
-index b7e1111f3..be3b4b04f 100644
+index b7e1111f3..7a63fccf0 100644
 --- a/src/Battlescape/BattlescapeGame.cpp
 +++ b/src/Battlescape/BattlescapeGame.cpp
 @@ -59,6 +59,7 @@
@@ -20566,7 +20578,115 @@ index b7e1111f3..be3b4b04f 100644
  		// end turn request?
  		if (_states.front() == 0)
  		{
-@@ -1551,7 +1572,11 @@ bool BattlescapeGame::handlePanickingUnit(BattleUnit *unit)
+@@ -1371,6 +1392,46 @@ void BattlescapeGame::setStateInterval(Uint32 interval)
+ }
+ 
+ 
++// The map and the rules must agree even when a mod omits a firing mode.
++BattleActionCost BattlescapeGame::playerReserve(BattleUnit *bu, int *kneelCost) const
++{
++	if (kneelCost) *kneelCost = 0;
++	BattleActionCost cost;
++	cost.actor = bu;
++	cost.type = _save->getTUReserved(); // avoid changing _tuReserved in this method
++	cost.weapon = bu->getMainHandWeapon(false); // check TUs against slowest weapon if we have two weapons
++	cost.updateTU();
++	// if the weapon has no autoshot, reserve TUs for snapshot
++	if (cost.Time == 0 && cost.type == BA_AUTOSHOT)
++	{
++		cost.type = BA_SNAPSHOT;
++		cost.updateTU();
++	}
++	// likewise, if we don't have a snap shot available, try aimed.
++	if (cost.Time == 0 && cost.type == BA_SNAPSHOT)
++	{
++		cost.type = BA_AIMEDSHOT;
++		cost.updateTU();
++	}
++	const int tuKneel = (_save->getKneelReserved() && !bu->isKneeled()  && bu->getArmor()->allowsKneeling(bu->getType() == "SOLDIER")) ? bu->getKneelDownCost() : 0;
++	// no aimed shot available? revert to none.
++	if (cost.Time == 0 && cost.type == BA_AIMEDSHOT)
++	{
++		if (tuKneel > 0)
++		{
++			cost.type = BA_KNEEL;
++		}
++		else
++		{
++			return BattleActionCost();
++		}
++	}
++
++	cost.Time += tuKneel;
++	if (kneelCost) *kneelCost = tuKneel;
++	return cost;
++}
++
+ /**
+  * Checks against reserved time units and energy units.
+  * @param bu Pointer to the unit.
+@@ -1381,11 +1442,6 @@ void BattlescapeGame::setStateInterval(Uint32 interval)
+  */
+ bool BattlescapeGame::checkReservedTU(BattleUnit *bu, int tu, int energy, bool justChecking)
+ {
+-	BattleActionCost cost;
+-	cost.actor = bu;
+-	cost.type = _save->getTUReserved(); // avoid changing _tuReserved in this method
+-	cost.weapon = bu->getMainHandWeapon(false); // check TUs against slowest weapon if we have two weapons
+-
+ 	if (_save->getSide() != bu->getFaction() || _save->getSide() == FACTION_NEUTRAL)
+ 	{
+ 		return tu <= bu->getTimeUnits();
+@@ -1393,6 +1449,10 @@ bool BattlescapeGame::checkReservedTU(BattleUnit *bu, int tu, int energy, bool j
+ 
+ 	if (_save->getSide() == FACTION_HOSTILE && !_debugPlay) // aliens reserve TUs as a percentage rather than just enough for a single action.
+ 	{
++		BattleActionCost cost;
++		cost.actor = bu;
++		cost.type = _save->getTUReserved(); // avoid changing _tuReserved in this method
++		cost.weapon = bu->getMainHandWeapon(false); // check TUs against slowest weapon if we have two weapons
+ 		AIModule *ai = bu->getAIModule();
+ 		if (ai)
+ 		{
+@@ -1411,34 +1471,9 @@ bool BattlescapeGame::checkReservedTU(BattleUnit *bu, int tu, int energy, bool j
+ 		return cost.Time <= 0 || cost.haveTU();
+ 	}
+ 
+-	cost.updateTU();
+-	// if the weapon has no autoshot, reserve TUs for snapshot
+-	if (cost.Time == 0 && cost.type == BA_AUTOSHOT)
+-	{
+-		cost.type = BA_SNAPSHOT;
+-		cost.updateTU();
+-	}
+-	// likewise, if we don't have a snap shot available, try aimed.
+-	if (cost.Time == 0 && cost.type == BA_SNAPSHOT)
+-	{
+-		cost.type = BA_AIMEDSHOT;
+-		cost.updateTU();
+-	}
+-	const int tuKneel = (_save->getKneelReserved() && !bu->isKneeled()  && bu->getArmor()->allowsKneeling(bu->getType() == "SOLDIER")) ? bu->getKneelDownCost() : 0;
+-	// no aimed shot available? revert to none.
+-	if (cost.Time == 0 && cost.type == BA_AIMEDSHOT)
+-	{
+-		if (tuKneel > 0)
+-		{
+-			cost.type = BA_KNEEL;
+-		}
+-		else
+-		{
+-			return true;
+-		}
+-	}
+-
+-	cost.Time += tuKneel;
++	int tuKneel = 0;
++	BattleActionCost cost = playerReserve(bu, &tuKneel);
++	if (!cost.actor) return true;
+ 
+ 	//current TU is less that required for reserved shoot, we can't reserved anything.
+ 	if (!cost.haveTU() && !justChecking)
+@@ -1551,7 +1586,11 @@ bool BattlescapeGame::handlePanickingUnit(BattleUnit *unit)
  
  	// show a little infobox with the name of the unit and "... is panicking"
  	Game *game = _parentState->getGame();
@@ -20579,7 +20699,7 @@ index b7e1111f3..be3b4b04f 100644
  	{
  		getMap()->getCamera()->centerOnPosition(unit->getPosition());
  		if (status == STATUS_PANICKING)
-@@ -1615,6 +1640,28 @@ bool BattlescapeGame::handlePanickingUnit(BattleUnit *unit)
+@@ -1615,6 +1654,28 @@ bool BattlescapeGame::handlePanickingUnit(BattleUnit *unit)
  	return true;
  }
  
@@ -20608,7 +20728,7 @@ index b7e1111f3..be3b4b04f 100644
  /**
    * Cancels the current action the user had selected (firing, throwing,..)
    * @param bForce Force the action to be cancelled.
-@@ -1670,6 +1717,7 @@ bool BattlescapeGame::cancelCurrentAction(bool bForce)
+@@ -1670,6 +1731,7 @@ bool BattlescapeGame::cancelCurrentAction(bool bForce)
  				_currentAction.type = BA_NONE;
  				_currentAction.skillRules = nullptr;
  				_currentAction.result = ""; // TODO
@@ -20616,7 +20736,7 @@ index b7e1111f3..be3b4b04f 100644
  				setupCursor();
  				_parentState->getGame()->getCursor()->setVisible(true);
  				return true;
-@@ -1700,6 +1748,7 @@ void BattlescapeGame::cancelAllActions()
+@@ -1700,6 +1762,7 @@ void BattlescapeGame::cancelAllActions()
  	_currentAction.type = BA_NONE;
  	_currentAction.skillRules = nullptr;
  	_currentAction.result = ""; // TODO
@@ -20624,7 +20744,7 @@ index b7e1111f3..be3b4b04f 100644
  	setupCursor();
  	_parentState->getGame()->getCursor()->setVisible(true);
  }
-@@ -1791,8 +1840,16 @@ void BattlescapeGame::primaryAction(Position pos)
+@@ -1791,8 +1854,16 @@ void BattlescapeGame::primaryAction(Position pos)
  				getMap()->getWaypoints()->clear();
  				_parentState->getGame()->getCursor()->setVisible(false);
  				_currentAction.cameraPosition = getMap()->getCamera()->getMapOffset();
@@ -20643,7 +20763,7 @@ index b7e1111f3..be3b4b04f 100644
  				_currentAction.sprayTargeting = false;
  				_currentAction.waypoints.clear();
  			}
-@@ -1926,8 +1983,18 @@ void BattlescapeGame::primaryAction(Position pos)
+@@ -1926,8 +1997,18 @@ void BattlescapeGame::primaryAction(Position pos)
  
  			_parentState->getGame()->getCursor()->setVisible(false);
  			_currentAction.cameraPosition = getMap()->getCamera()->getMapOffset();
@@ -20664,7 +20784,7 @@ index b7e1111f3..be3b4b04f 100644
  		}
  	}
  	else
-@@ -1953,13 +2020,20 @@ void BattlescapeGame::primaryAction(Position pos)
+@@ -1953,13 +2034,20 @@ void BattlescapeGame::primaryAction(Position pos)
  		}
  		else if (playableUnitSelected())
  		{
@@ -20686,7 +20806,7 @@ index b7e1111f3..be3b4b04f 100644
  			{
  				_save->getPathfinding()->removePreview();
  			}
-@@ -3272,7 +3346,8 @@ void BattlescapeGame::playSound(int sound, const Position &pos)
+@@ -3272,7 +3360,8 @@ void BattlescapeGame::playSound(int sound, const Position &pos)
  {
  	if (sound != Mod::NO_SOUND)
  	{
@@ -20696,7 +20816,7 @@ index b7e1111f3..be3b4b04f 100644
  	}
  }
  
-@@ -3283,7 +3358,8 @@ void BattlescapeGame::playSound(int sound)
+@@ -3283,7 +3372,8 @@ void BattlescapeGame::playSound(int sound)
  {
  	if (sound != Mod::NO_SOUND)
  	{
@@ -20707,7 +20827,7 @@ index b7e1111f3..be3b4b04f 100644
  }
  
 diff --git a/src/Battlescape/BattlescapeGame.h b/src/Battlescape/BattlescapeGame.h
-index 7af613cc7..11cbe2686 100644
+index 7af613cc7..d62a808bd 100644
 --- a/src/Battlescape/BattlescapeGame.h
 +++ b/src/Battlescape/BattlescapeGame.h
 @@ -90,6 +90,17 @@ struct BattleAction : BattleActionCost
@@ -20728,7 +20848,16 @@ index 7af613cc7..11cbe2686 100644
  
  	/// Default constructor
  	BattleAction() : target(-1, -1, -1), targeting(false), value(0), diff(0), autoShotCounter(0), cameraPosition(0, 0, -1), desperate(false), finalFacing(-1), finalAction(false), number(0), sprayTargeting(false) { }
-@@ -214,6 +225,8 @@ public:
+@@ -188,6 +199,8 @@ public:
+ 	void setStateInterval(Uint32 interval);
+ 	/// Checks for casualties in battle.
+ 	void checkForCasualties(const RuleDamageType *damageType, BattleActionAttack attack, bool hiddenExplosion = false, bool terrainExplosion = false);
++	/// Price a player's chosen reserve, with the same mode fallbacks as movement.
++	BattleActionCost playerReserve(BattleUnit *unit, int *kneelCost = nullptr) const;
+ 	/// Checks reserved tu and energy.
+ 	bool checkReservedTU(BattleUnit *bu, int tu, int energy, bool justChecking = false);
+ 	/// Handles unit AI.
+@@ -214,6 +227,8 @@ public:
  	bool cancelCurrentAction(bool bForce = false);
  	/// Cancels all actions.
  	void cancelAllActions();
@@ -23098,7 +23227,7 @@ index 490a43774..6d3ed3d24 100644
  
  	// make an explosion action
 diff --git a/src/Battlescape/Pathfinding.cpp b/src/Battlescape/Pathfinding.cpp
-index d8c617e83..c4027c7b7 100644
+index d8c617e83..2457cfcec 100644
 --- a/src/Battlescape/Pathfinding.cpp
 +++ b/src/Battlescape/Pathfinding.cpp
 @@ -28,6 +28,7 @@
@@ -23274,8 +23403,39 @@ index d8c617e83..c4027c7b7 100644
  	}
  
  	refreshPath();
+@@ -1461,8 +1507,12 @@ bool Pathfinding::bresenhamPath(Position origin, Position target, BattleActionMo
+  * @param tuMax The maximum cost of the path to each tile.
+  * @return An array of reachable tiles, sorted in ascending order of cost. The first tile is the start location.
+  */
+-std::vector<int> Pathfinding::findReachable(const BattleUnit *unit, const BattleActionCost &cost)
++std::vector<int> Pathfinding::findReachable(const BattleUnit *unit, const BattleActionCost &cost,
++	std::vector<int> *walkTU, bool avoidFalls)
+ {
++	// An optional Safe path preview must not change subsequent movement or AI searches.
++	struct Restore { bool &flag; bool previous; ~Restore() { flag = previous; } } restore{_noFalls, _noFalls};
++	_noFalls = avoidFalls;
+ 	const Position start = unit->getPosition();
+ 	int tuMax = unit->getTimeUnits() - cost.Time;
+ 	int energyMax = unit->getEnergy() - cost.Energy;
+@@ -1508,9 +1558,16 @@ std::vector<int> Pathfinding::findReachable(const BattleUnit *unit, const Battle
+ 	std::sort(reachable.begin(), reachable.end(), MinNodeCosts());
+ 	std::vector<int> tiles;
+ 	tiles.reserve(reachable.size());
++	// Optionally return the matching costs without another search or retaining node pointers.
++	if (walkTU)
++	{
++		walkTU->clear();
++		walkTU->reserve(reachable.size());
++	}
+ 	for (auto* pn : reachable)
+ 	{
+ 		tiles.push_back(_save->getTileIndex(pn->getPosition()));
++		if (walkTU) walkTU->push_back(pn->getTUCost(false).time);
+ 	}
+ 	return tiles;
+ }
 diff --git a/src/Battlescape/Pathfinding.h b/src/Battlescape/Pathfinding.h
-index 861c7702a..71ef9550f 100644
+index 861c7702a..50a1f2965 100644
 --- a/src/Battlescape/Pathfinding.h
 +++ b/src/Battlescape/Pathfinding.h
 @@ -52,6 +52,17 @@ private:
@@ -23296,7 +23456,18 @@ index 861c7702a..71ef9550f 100644
  	PathfindingCost _totalTUCost;
  
  	/// Gets the node at certain position.
-@@ -273,8 +284,21 @@ public:
+@@ -265,16 +276,30 @@ public:
+ 
+ 	/// Sets _unit in order to abuse low-level pathfinding functions from outside the class.
+ 	void setUnit(BattleUnit *unit);
+-	/// Gets all reachable tiles, based on cost.
+-	std::vector<int> findReachable(const BattleUnit *unit, const BattleActionCost &cost);
++	/// Reachable tiles after reserving cost. Optional walking TU are in the same order as the tile indices.
++	std::vector<int> findReachable(const BattleUnit *unit, const BattleActionCost &cost,
++		std::vector<int> *walkTU = nullptr, bool avoidFalls = false);
+ 	/// Gets _totalTUCost; finds out whether we can hike somewhere in this turn or not.
+ 	int getTotalTUCost() const { return _totalTUCost.time; }
+ 	/// Gets the path preview setting.
  	bool isPathPreviewed() const;
  	/// Gets the modifier setting.
  	bool isModifierCtrlUsed() const { return _ctrlUsed; }
@@ -28238,10 +28409,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..a152be73b
+index 000000000..b2ccdc18e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3575 @@
+@@ -0,0 +1,3579 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -28338,6 +28509,8 @@ index 000000000..a152be73b
 +
 +namespace Options
 +{
++bool fpsSoldierReadiness = false;
++SDL_Keycode keyFpsIsoReach = SDLK_u;
 +bool fpsController = true, fpsControllerInvertY = false;
 +bool fpsControllerHints = true, fpsControllerGyro = false;
 +int fpsControllerProfile = 0, fpsControllerGyroSpeed = 5;
@@ -29889,6 +30062,7 @@ index 000000000..a152be73b
 +#if !SDL_VERSION_ATLEAST(2, 0, 0) // Desktop controller bridge; Quest keeps its existing VR input.
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsController", &fpsController, true, "STR_FPS_CONTROLLER", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerProfile", &fpsControllerProfile, 0, "STR_FPS_CONTROLLER_PROFILE", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsSoldierReadiness", &fpsSoldierReadiness, false, "STR_FPS_SOLDIER_READINESS", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerHints", &fpsControllerHints, true, "STR_FPS_CONTROLLER_HINTS", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerGyro", &fpsControllerGyro, false, "STR_FPS_CONTROLLER_GYRO", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerGyroSpeed", &fpsControllerGyroSpeed, 5, "STR_FPS_CONTROLLER_GYRO_SPEED", category));
@@ -30434,6 +30608,7 @@ index 000000000..a152be73b
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTiltFlatter", &keyFpsIsoTiltFlatter, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TILT_FLATTER", category));
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTiltSteeper", &keyFpsIsoTiltSteeper, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TILT_STEEPER", category));
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoReset", &keyFpsIsoReset, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_RESET", category));
++	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoReach", &keyFpsIsoReach, SDLK_u, "STR_FPS_KEY_ISO_REACH", category));
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoFree", &keyFpsIsoFree, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_FREE", category));
 +	// A tank's turret switch (a player's report: turning the view turned the whole tank, at its full
 +	// cost; the TURRET button on the top bar too): no key until the player gives it one.
@@ -48390,10 +48565,10 @@ index 000000000..f535be5e8
 +}
 diff --git a/src/FirstPerson/FirstPersonMapState.cpp b/src/FirstPerson/FirstPersonMapState.cpp
 new file mode 100644
-index 000000000..a84cb9599
+index 000000000..90d4b50d2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMapState.cpp
-@@ -0,0 +1,1268 @@
+@@ -0,0 +1,1365 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -48441,6 +48616,7 @@ index 000000000..a84cb9599
 + * FirstPersonMapState.cpp: the tactical map (see FirstPersonMapState.h).
 + */
 +#include "FirstPersonMapState.h"
++#include "FirstPersonApi.h"
 +#include "FirstPersonController.h"
 +#include <algorithm>
 +#include <cmath>
@@ -48997,61 +49173,134 @@ index 000000000..a84cb9599
 +	return pieces;
 +}
 +
-+/**
-+ * Works out the selected soldier's reach, if it isn't known for them as they are now: every tile the game's own
-+ * pathfinding says they can walk (or fly) to with the time units and the energy they have, on any level (the
-+ * owner: "a reach based on remaining TUs of the unit ... based on exact current AVAILABLE TUs"). In your turn, for
-+ * one of yours; with the reach switched off, none.
-+ */
-+void FirstPersonMapState::updateReach()
++MovementReach::Band MovementReach::at(int x, int y) const
 +{
-+	const BattleUnit *unit = _save->getSelectedUnit();
-+	if (!Reach || !unit || unit->isOut() || unit->getFaction() != FACTION_PLAYER || _save->getSide() != FACTION_PLAYER)
-+	{
-+		_reachUnit = nullptr;
-+		_reach.clear();
-+		return;
-+	}
-+	if (unit == _reachUnit && unit->getTimeUnits() == _reachTime && unit->getEnergy() == _reachEnergy && unit->getPosition() == _reachFrom) return;
-+	_reachUnit = unit;
-+	_reachTime = unit->getTimeUnits();
-+	_reachEnergy = unit->getEnergy();
-+	_reachFrom = unit->getPosition();
-+	const int wide = _save->getMapSizeX(), high = _save->getMapSizeY(), tiles = unit->getArmor()->getSize();
-+	_reach.assign((size_t)wide * high, 0);
-+	for (int index : _save->getPathfinding()->findReachable(unit, BattleActionCost()))
-+	{
-+		const Position at = _save->getTileCoords(index);
-+		for (int y = at.y; y < at.y + tiles && y < high; ++y)
-+			for (int x = at.x; x < at.x + tiles && x < wide; ++x)
-+				if (x >= 0 && y >= 0) _reach[(size_t)y * wide + x] = 1;
-+	}
-+	_dirty = true;
++	if (_tiles.empty() || x < 0 || x >= _width || y < 0 || y >= _height) return Outside;
++	return _tiles[(size_t)y * _width + x].band;
 +}
 +
-+/**
-+ * Draws the selected soldier's reach: a line in the selected soldier's blue along every side of a tile they can
-+ * reach that has a tile they can't beside it.
-+ * @param originX, originY Where the map's top left corner is on the screen.
-+ */
++// Cache the expensive search across frames, never across soldiers, floors or
++// changes to the terrain. Searches use the same TU and energy limits as OXCE.
++bool MovementReach::update(SavedBattleGame *save, int level, bool enabled)
++{
++	auto *unit = enabled && save->getSide() == FACTION_PLAYER ? save->getSelectedUnit() : nullptr;
++	auto *game = save->getBattleGame();
++	if (!unit || !game || !unit->getTile() || unit->isOut() || unit->getFaction() != FACTION_PLAYER ||
++		unit->getStatus() != STATUS_STANDING || save->isPreview() || game->isBusy())
++	{
++		const bool changed = !_tiles.empty();
++		_unit = nullptr;
++		_tiles.clear();
++		_edges.clear();
++		return changed;
++	}
++
++	const bool safePath = FirstPerson::safePathHeld(save);
++	const int stand = unit->isKneeled() ? unit->getKneelUpCost() : 0;
++	BattleActionCost reserve;
++	if (save->getTUReserved() != BA_NONE || save->getKneelReserved()) reserve = game->playerReserve(unit);
++	// A soldier already kneeling will stand to walk and must pay to kneel again.
++	if (unit->isKneeled() && save->getKneelReserved() && unit->getArmor()->allowsKneeling(unit->getType() == "SOLDIER"))
++		reserve.Time += unit->getKneelDownCost();
++	if (_unit == unit && _safePath == safePath && _from == unit->getPosition() && _level == level && _terrain == Tile::changeCountNow &&
++		_time == unit->getTimeUnits() && _energy == unit->getEnergy() && _stand == stand &&
++		_reserve == reserve.Time && _reservedEnergy == reserve.Energy) return false;
++
++	_unit = unit;
++	_from = unit->getPosition();
++	_level = level;
++	_time = unit->getTimeUnits();
++	_energy = unit->getEnergy();
++	_safePath = safePath;
++	_stand = stand;
++	_reserve = reserve.Time;
++	_reservedEnergy = reserve.Energy;
++	_terrain = Tile::changeCountNow;
++	_width = save->getMapSizeX();
++	_height = save->getMapSizeY();
++	_tiles.assign((size_t)_width * _height, Cell{});
++
++	// Restrict only the final footprint, so a route may use a staircase
++	// on another level. Never paint the outlines of undiscovered rooms.
++	const int size = unit->getArmor()->getSize();
++	// Staying put costs nothing, even when the unit cannot afford to stand.
++	if (_from.z == level && (unit->getTile()->isDiscovered(O_FLOOR) || save->getDebugMode()))
++		_tiles[(size_t)_from.y * _width + _from.x] = {Ready, 0};
++	std::vector<int> costs;
++	auto mark = [&](const BattleActionCost &cost, bool kept)
++	{
++		if (cost.Time > _time || cost.Energy > _energy) return;
++		const auto indices = save->getPathfinding()->findReachable(unit, cost, &costs, safePath);
++		for (size_t i = 0; i < indices.size(); ++i)
++		{
++			const Position pos = save->getTileCoords(indices[i]);
++			if (pos.z != level) continue;
++			const int tu = pos == _from ? 0 : stand + costs[i];
++			const Band band = kept || (_reservedEnergy == 0 && _time - tu >= _reserve) ? Ready : Reserve;
++			for (int y = pos.y; y < pos.y + size && y < _height; ++y)
++			for (int x = pos.x; x < pos.x + size && x < _width; ++x)
++			{
++				auto *tile = save->getTile(Position(x, y, level));
++				if (!tile || (!tile->isDiscovered(O_FLOOR) && !save->getDebugMode())) continue;
++				auto &cell = _tiles[(size_t)y * _width + x];
++				if (cell.band < band || (cell.band == band && tu < cell.tu)) cell = {band, tu};
++			}
++		}
++	};
++	BattleActionCost walk;
++	walk.Time = stand;
++	mark(walk, false);
++	// A TU-only reserve can be classified from the first search. An energy
++	// reserve can change which route wins, so let the pathfinder choose again.
++	if (_reservedEnergy > 0)
++	{
++		reserve.Time += stand;
++		mark(reserve, true);
++	}
++
++	// Only the perimeter needs projecting as the 3DIso camera moves.
++	_edges.clear();
++	for (int y = 0; y < _height; ++y)
++	for (int x = 0; x < _width; ++x)
++	{
++		const Band band = at(x, y);
++		if (!band) continue;
++		const int z = level * Position::TileZ - save->getTile(Position(x, y, level))->getTerrainLevel() + 1;
++		const Position a(16*x, 16*y, z), b(a.x+16, a.y, z), c(a.x+16, a.y+16, z), d(a.x, a.y+16, z);
++		if (band > at(x, y-1)) _edges.push_back({a, b, band});
++		if (band > at(x, y+1)) _edges.push_back({d, c, band});
++		if (band > at(x-1, y)) _edges.push_back({a, d, band});
++		if (band > at(x+1, y)) _edges.push_back({b, c, band});
++	}
++	return true;
++}
++
++void FirstPersonMapState::updateReach()
++{
++	if (_reach.update(_save, _level, Reach)) _dirty = true;
++}
++
++// The solid inner edge preserves the reserve. A dashed amber edge marks
++// the additional area available only if the player spends that reserve.
 +void FirstPersonMapState::drawReach(int originX, int originY)
 +{
 +	if (_reach.empty()) return;
-+	const int wide = _save->getMapSizeX(), high = _save->getMapSizeY(), size = cell(), thick = _ui;
-+	auto reached = [&](int x, int y) { return x >= 0 && y >= 0 && x < wide && y < high && _reach[(size_t)y * wide + x]; };
-+	const int first[2] = { std::max(0, -originX / size - 1), std::max(0, -originY / size - 1) };
-+	const int last[2] = { std::min(wide - 1, (_view->getWidth() - originX) / size + 1), std::min(high - 1, (_view->getHeight() - originY) / size + 1) };
-+	for (int y = first[1]; y <= last[1]; ++y)
++	const int size = cell(), thick = std::min(_ui, size / 2);
++	const int endX = std::min(_save->getMapSizeX(), (_view->getWidth() - originX) / size + 1);
++	const int endY = std::min(_save->getMapSizeY(), (_view->getHeight() - originY) / size + 1);
++	for (int y = std::max(0, -originY / size - 1); y < endY; ++y)
++	for (int x = std::max(0, -originX / size - 1); x < endX; ++x)
 +	{
-+		for (int x = first[0]; x <= last[0]; ++x)
-+		{
-+			if (!reached(x, y)) continue;
-+			const int left = originX + x * size, top = originY + y * size;
-+			if (!reached(x, y - 1)) _view->drawRect((Sint16)left, (Sint16)top, (Sint16)size, (Sint16)thick, _selected);
-+			if (!reached(x, y + 1)) _view->drawRect((Sint16)left, (Sint16)(top + size - thick), (Sint16)size, (Sint16)thick, _selected);
-+			if (!reached(x - 1, y)) _view->drawRect((Sint16)left, (Sint16)top, (Sint16)thick, (Sint16)size, _selected);
-+			if (!reached(x + 1, y)) _view->drawRect((Sint16)(left + size - thick), (Sint16)top, (Sint16)thick, (Sint16)size, _selected);
-+		}
++		const auto band = _reach.at(x, y);
++		if (!band) continue;
++		const int l = originX + x * size, t = originY + y * size;
++		const bool safe = band == MovementReach::Ready;
++		const Uint8 ink = safe ? _ours : _other;
++		const int span = safe ? size : size - std::max(1, size / 3);
++		if (band > _reach.at(x, y-1)) _view->drawRect(l, t, span, thick, ink);
++		if (band > _reach.at(x, y+1)) _view->drawRect(l, t + size - thick, span, thick, ink);
++		if (band > _reach.at(x-1, y)) _view->drawRect(l, t, thick, span, ink);
++		if (band > _reach.at(x+1, y)) _view->drawRect(l + size - thick, t, thick, span, ink);
 +	}
 +}
 +
@@ -49313,6 +49562,29 @@ index 000000000..a84cb9599
 +		for (const Piece &piece : pieces)
 +		{
 +			x += write(piece.words, x, bottom, piece.colour, false) + big(StatusGap);
++		}
++	}
++	// Only quote costs on explored tiles. A red cross also covers blocked
++	// destinations, without identifying why a path is unavailable.
++	const bool overCamera = _helmet && _helmet->getVisible() && _mouseX >= _helmet->getX() && _mouseY >= _helmet->getY();
++	if (!_reach.empty() && !Help && !under && !pointed && !overCamera &&
++		_mouseX >= std::max(0, originX) && _mouseY >= std::max(0, originY) && _mouseX < width && _mouseY < height)
++	{
++		const int x = (_mouseX - originX) / size, y = (_mouseY - originY) / size;
++		const Tile *tile = _save->getTile(Position(x, y, _level));
++		if (tile && (tile->isDiscovered(O_FLOOR) || _save->getDebugMode()))
++		{
++			const int cost = _reach.cost(x, y);
++			const std::string label = cost < 0 ? std::string(tr("STR_FPS_MOVE_OUTSIDE")) :
++				std::string(tr("STR_FPS_MOVE_COST").arg(cost).arg(_reach.remaining(cost)).arg(_reach.reserve()));
++			const Uint8 colour = cost < 0 ? _enemy : _reach.at(x, y) == MovementReach::Ready ? _ours : _other;
++			write(label, left, bottom - rowHigh, colour, true);
++			if (cost < 0)
++			{
++				const int l = originX + x * size, t = originY + y * size;
++				_view->drawLine(l, t, l + size-1, t + size-1, colour);
++				_view->drawLine(l, t + size-1, l + size-1, t, colour);
++			}
 +		}
 +	}
 +	// The help, over that line while it is switched on: what the button under the pointer does, else how the map is
@@ -49664,10 +49936,10 @@ index 000000000..a84cb9599
 +}
 diff --git a/src/FirstPerson/FirstPersonMapState.h b/src/FirstPerson/FirstPersonMapState.h
 new file mode 100644
-index 000000000..e88a6cd5e
+index 000000000..64dbeaa9e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMapState.h
-@@ -0,0 +1,237 @@
+@@ -0,0 +1,259 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -49734,6 +50006,33 @@ index 000000000..e88a6cd5e
 +class Text;
 +class Timer;
 +
++/// Current-floor walking range, shared by the tactical map and 3DIso.
++/// Each tile takes the best result across all legal large-unit footprints.
++class MovementReach
++{
++public:
++	enum Band : Uint8 { Outside, Reserve, Ready };
++	struct Edge { Position a, b; Band band; };
++	const std::vector<Edge> &edges() const { return _edges; }
++	bool update(SavedBattleGame *save, int level, bool enabled);
++	Band at(int x, int y) const;
++	bool empty() const { return _tiles.empty(); }
++	int cost(int x, int y) const { return at(x, y) ? _tiles[(size_t)y * _width + x].tu : -1; }
++	int remaining(int tu) const { return _time - tu; }
++	int reserve() const { return _reserve; }
++	int level() const { return _level; }
++private:
++	struct Cell { Band band = Outside; int tu = 0; };
++	std::vector<Cell> _tiles;
++	std::vector<Edge> _edges;
++	const BattleUnit *_unit = nullptr;
++	Position _from;
++	int _width = 0, _height = 0, _level = -1, _time = 0, _energy = 0;
++	int _reserve = 0, _reservedEnergy = 0, _stand = 0;
++	bool _safePath = false;
++	Uint32 _terrain = 0;
++};
++
 +/**
 + * The tactical map (setting "Tactical map"; the owner: "a better battlescape map for 3d ... full screen with unit
 + * numbers by our unit dots and with enemy class abbreviation (like Sec. for Sectoid). Also every dot should have a
@@ -49750,7 +50049,7 @@ index 000000000..e88a6cd5e
 + * looking where the map did. More: zoom (the wheel, about the tile under the pointer; buttons, + and -), the map back
 + * on the selected soldier, the next soldier, a click on one of ours selects them, the names and the cones switched
 + * off and on, and the arrow keys. And: what everyone holds, in a few letters under their dots; the selected soldier's
-+ * reach, a blue line round every tile they can still walk to with the time units and the energy they have now, by
++ * reach on the displayed floor, with the reserved action shown separately, by
 + * the game's own pathfinding; and a helmet camera in a corner, live: the soldier's the pointer is on, else the
 + * selected one's, turned to an enemy the pointer is on. A click on the selected soldier closes the map into their 3D
 + * view. On a big screen everything is drawn bigger, by the 3D view's own rule for its overlays; the tiles by the
@@ -49857,12 +50156,7 @@ index 000000000..e88a6cd5e
 +
 +	// big screens: everything but the tiles is drawn this many times as big (see Setup::uiScale)
 +	int _ui = 1;
-+	// the selected soldier's reach: the tiles they can walk to with the time units and energy they have now (a mark a
-+	// tile of the map, any level), and whom and what it was worked out for
-+	std::vector<Uint8> _reach;
-+	const BattleUnit *_reachUnit = nullptr;
-+	int _reachTime = -1, _reachEnergy = -1;
-+	Position _reachFrom;
++	MovementReach _reach;
 +	// the helmet camera's picture (the 3D view's own kind of view; null: none), whose it shows, and its place
 +	Surface *_helmet = nullptr;
 +	BattleUnit *_helmetUnit = nullptr;
@@ -49907,10 +50201,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..0452ce90c
+index 000000000..c9dd0ae3c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6096 @@
+@@ -0,0 +1,6178 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -53276,6 +53570,7 @@ index 000000000..0452ce90c
 +		if (shown && key == Options::keyFpsIsoArt) { if (pressed) toggleIsoArt(); return true; }
 +		if (shown && key == Options::keyFpsIsoEffects) { if (pressed) _isoExtrasOn = !_isoExtrasOn; return true; }
 +		if (shown && key == Options::keyFpsIsoReset) { if (pressed) _isoResetAsked = true; return true; }
++		if (shown && key == Options::keyFpsIsoReach) return true;
 +		if (shown && key == Options::keyFpsIsoFree) { if (pressed) setIsoFree(!_isoFree); return true; }
 +		if (shown && Options::fpsIsoFlashlight != 0 && key == Options::keyFpsFlashlight) { if (pressed) toggleFlashlight(); return true; } // (setting "3DIso flashlight")
 +	}
@@ -53966,6 +54261,7 @@ index 000000000..0452ce90c
 +		}
 +		if (isoShown && surface == _state->_map)
 +		{
++			drawMovementReach(screen);
 +			drawIsoMapOverlay(true); // (drawn, not shown: its overlay pass is 3DIso's, see Map::setOverlayTarget)
 +			// (the hidden movement screen dissolving in or out, over the picture laid in where the key is left, see Map::draw)
 +			if (Surface *veil = _state->_map->getHiddenVeil(); veil && isoPresented) veil->blit(screen);
@@ -53993,6 +54289,84 @@ index 000000000..0452ce90c
 +		vrComposeHud();
 +	}
 +	return true;
++}
++
++// A temporary map overlay. Keep it separate from the terrain and from the
++// native path preview, which owns the player's queued movement and TU labels.
++void FirstPersonMode::drawMovementReach(SDL_Surface *screen)
++{
++	Map *map = _state->_map;
++	const bool held = isKeyHeld(Options::keyFpsIsoReach) && !gameModifierHeld() && !_isoFlight.on &&
++		!feedShown() && _game->isState(_state) && iso3DOn();
++	if (!held && _isoReach.empty()) return;
++	const int level = map->getCamera()->getViewLevel();
++	_isoReach.update(_save, level, held);
++	if (_isoReach.empty()) return;
++
++	const int w = screen->w, h = screen->h;
++	auto *palette = _state->getPalette();
++	if (!_reachLines || _reachLines->getWidth() != w || _reachLines->getHeight() != h)
++	{
++		_reachLines.reset(new Surface(w, h));
++		_reachLines->setPalette(palette);
++		_reachText.reset(new Text(w, 12));
++		_reachText->initText(_game->getMod()->getFont("FONT_BIG"), _game->getMod()->getFont("FONT_SMALL"), _game->getLanguage());
++		_reachText->setAlign(ALIGN_CENTER);
++		_reachText->setPalette(palette);
++	}
++	_reachLines->clear();
++	const Uint8 shadow = inkColor(palette, 14, 16, 22) + 3;
++	const Uint8 green = inkColor(palette, 60, 235, 70), amber = inkColor(palette, 255, 195, 40);
++	const Uint8 red = inkColor(palette, 245, 50, 50), blue = inkColor(palette, 65, 155, 255);
++	auto project = [&](const Position &p, int &x, int &y) {
++		const double voxel[3] = {double(p.x), double(p.y), double(p.z)};
++		double u, v;
++		if (!_isoView->isoViewOf(voxel, u, v)) return false;
++		x = (int)std::lround(u * w / _isoView->getWidth());
++		y = (int)std::lround(v * h / _isoView->getHeight());
++		return true;
++	};
++	auto line = [&](int x, int y, int endX, int endY, Uint8 colour) {
++		if (std::max(x,endX) < 0 || std::min(x,endX) >= w || std::max(y,endY) < 0 || std::min(y,endY) >= h) return;
++		_reachLines->drawLine(x, y+1, endX, endY+1, shadow);
++		_reachLines->drawLine(x, y, endX, endY, colour+3);
++	};
++	for (const auto &edge : _isoReach.edges())
++	{
++		int x, y, endX, endY;
++		if (!project(edge.a, x, y) || !project(edge.b, endX, endY)) continue;
++		if (edge.band == MovementReach::Ready) line(x, y, endX, endY, green);
++		else line(x, y, x + (endX-x)*2/3, y + (endY-y)*2/3, amber);
++	}
++	const auto start = _save->getSelectedUnit()->getPosition();
++	int x, y;
++	if (start.z == level && project(start.toVoxel() + Position(8,8,1-_save->getTile(start)->getTerrainLevel()), x, y))
++	{
++		line(x-5, y, x, y+3, blue);
++		line(x, y+3, x+5, y, blue);
++	}
++	Position pos;
++	map->getSelectorPosition(&pos);
++	pos.z = level;
++	const Tile *tile = _save->getTile(pos);
++	if (tile && (tile->isDiscovered(O_FLOOR) || _save->getDebugMode()) &&
++		map->getCursorType() != CT_NONE && !_state->getMouseOverIcons())
++	{
++		const int cost = _isoReach.cost(pos.x, pos.y);
++		if (cost < 0 && project(pos.toVoxel() + Position(8,8,1-tile->getTerrainLevel()), x, y))
++		{
++			line(x-4, y-3, x+4, y+3, red);
++			line(x-4, y+3, x+4, y-3, red);
++		}
++		_reachText->setColor(cost < 0 ? red : _isoReach.at(pos.x, pos.y) == MovementReach::Ready ? green : amber);
++		_reachText->setText(cost < 0 ? std::string(_state->tr("STR_FPS_MOVE_OUTSIDE")) :
++			std::string(_state->tr("STR_FPS_MOVE_COST").arg(cost).arg(_isoReach.remaining(cost)).arg(_isoReach.reserve())));
++		const int width = std::min(w, _reachText->getTextWidth() + 8);
++		_reachText->setY(toScreenY(cardY()) + 1);
++		_reachLines->drawRect((w-width)/2, _reachText->getY()-1, width, 11, shadow);
++		_reachText->blit(_reachLines->getSurface());
++	}
++	_reachLines->blit(screen);
 +}
 +
 +/**
@@ -54050,6 +54424,7 @@ index 000000000..0452ce90c
 +	if (!_canvas)
 +	{
 +		drawKillFeed(target);
++		drawSoldierReadiness(target);
 +		for (Surface *surface : _state->_surfaces)
 +		{
 +			if (shown(surface)) blitShown(surface, target);
@@ -54060,6 +54435,7 @@ index 000000000..0452ce90c
 +	{
 +		_canvas->clear();
 +		drawKillFeed(_canvas->getSurface());
++		drawSoldierReadiness(_canvas->getSurface());
 +		for (Surface *surface : _state->_surfaces)
 +		{
 +			if (shown(surface)) blitShown(surface, _canvas->getSurface());
@@ -55644,7 +56020,7 @@ index 000000000..0452ce90c
 +		return;
 +	}
 +	// (under the map camera's window while it shows: it would cover them, and take their clicks)
-+	const int marksY = _mapCameraFrame && _mapCameraFrame->getVisible() ? _mapCameraFrame->getY() + _mapCameraFrame->getHeight() + 2 : BarY + _bendInset[1] + BarH + 2;
++	const int marksY = _mapCameraFrame && _mapCameraFrame->getVisible() ? _mapCameraFrame->getY() + _mapCameraFrame->getHeight() + 2 : cardY();
 +	if (_isoFreeMarks->getY() != marksY) _isoFreeMarks->setY(marksY);
 +	const bool wheeled = SDL_GetTicks() - _isoFreeWheelTick < 300;
 +	const int lit = _isoFreeDrag.moved ? (_isoFreeDrag.button == SDL_BUTTON_MIDDLE ? 1 : 2) : wheeled ? 3 : 0;
@@ -56009,10 +56385,10 @@ index 000000000..0452ce90c
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..ec1438b6a
+index 000000000..2166ac2a6
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1971 @@
+@@ -0,0 +1,1988 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -56080,6 +56456,12 @@ index 000000000..ec1438b6a
 +{
 +
 +class Action;
++namespace Options
++{
++extern SDL_Keycode keyFpsIsoReach;
++extern bool fpsSoldierReadiness;
++}
++
 +namespace FirstPerson { struct PadSample; }
 +class Bar;
 +class BattleItem;
@@ -56326,10 +56708,12 @@ index 000000000..ec1438b6a
 +	struct DeckControls
 +	{
 +		bool touch = false, wheel = false, viewHeld = false, consumed = false;
++		bool padWheel = false, clickHeld = false, clickPending = false;
++		int clickSector = -1; // capture the choice before Steam sends the release events
 +		bool stickLatched = false, edgeReady = false;
 +		unsigned directions = 0; // N/E/S/W keys sent exclusively by the left pad
 +		int sector = -1, enabled = 0, hintView = -1, actor = -1;
-+		Uint32 viewTime = 0, hintTime = 0;
++		Uint32 viewTime = 0, hintTime = 0, directionRelease = 0;
 +		double panX = 0, panY = 0;
 +		std::unique_ptr<Surface> overlay;
 +		int cacheKey = -1;
@@ -57222,6 +57606,12 @@ index 000000000..ec1438b6a
 +	/// Is a door the player has seen under the crosshair (the little green door to its left)?
 +	bool doorUnderCrosshair() const;
 +
++	// Temporary walking range in 3DIso (shared with the tactical map).
++	MovementReach _isoReach;
++	std::unique_ptr<Surface> _reachLines;
++	void drawMovementReach(SDL_Surface *screen);
++	std::unique_ptr<Text> _reachText;
++
 +	// ---- what the player points at: the unit's name under the crosshair, and the middle click ----
 +
 +	Text *_txtTarget = nullptr;                    // the name of the unit pointed at, under the crosshair (setting "Unit names")
@@ -57358,6 +57748,8 @@ index 000000000..ec1438b6a
 +
 +	// ---- one button per soldier ----
 +
++	std::unique_ptr<Surface> _readiness;
++	void drawSoldierReadiness(SDL_Surface *target);
 +	std::vector<TextButton*> _btnSquad;   // one button per squad slot
 +	std::vector<BattleUnit*> _squadUnits; // unit shown by each squad button
 +	// how each squad member is: an icon replaces the number of the fallen and the turned
@@ -57699,6 +58091,7 @@ index 000000000..ec1438b6a
 +	int _bendInset[2] = { 0, 0 };
 +	void applyBendInset();
 +	/// The soldier card's and the map camera's row: under the top bar, lower with it pulled in (see applyBendInset).
++	int readinessInset() const;
 +	int cardY() const;
 +	/// Scrolls the squad buttons.
 +	void scrollSquad(int step);
@@ -59049,10 +59442,10 @@ index 000000000..d31669192
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeDeck.cpp b/src/FirstPerson/FirstPersonModeDeck.cpp
 new file mode 100644
-index 000000000..d6378b6a4
+index 000000000..6aa0aac7b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeDeck.cpp
-@@ -0,0 +1,395 @@
+@@ -0,0 +1,454 @@
 +// GPL-3.0-or-later. The handheld layout lives in the battle it controls.
 +// Steam supplies a normal gamepad plus a mouse and a few extra inputs.
 +#include <SDL.h>
@@ -59086,13 +59479,22 @@ index 000000000..d6378b6a4
 +namespace
 +{
 +// Clockwise from twelve o'clock. The pad and the fallback stick use the
-+// same sectors. Letting go without a click always cancels.
++// same sectors. Only the fallback stick requires holding View.
 +enum Direction { Aimed, Auto, Grenade, Akimbo, Light, Flare, Medic, Snap };
 +constexpr double sectorAngle = 0.7853981633974483;
 +int direction(double x, double y)
 +{
 +	if (x*x + y*y < 0.09) return -1;
 +	return (int(std::lround(std::atan2(x, -y) / sectorAngle)) + 8) % 8;
++}
++
++// Steam Input sends four independent directions, with overlaps at diagonals.
++// No direction is the pad's central Cancel button.
++int padSector(unsigned directions)
++{
++	const int x = int(bool(directions & 2)) - int(bool(directions & 8));
++	const int y = int(bool(directions & 4)) - int(bool(directions & 1));
++	return direction(x, y);
 +}
 +
 +BattleItem *equipment(BattleUnit *unit, int slot)
@@ -59221,20 +59623,54 @@ index 000000000..d6378b6a4
 +		const bool down = event.type == SDL_KEYDOWN;
 +		if (key == SDLK_SEMICOLON)
 +		{
++			if (down && !_deck.touch && !_deck.consumed)
++			{
++				_deck.padWheel = true;
++				_deck.sector = padSector(_deck.directions);
++			}
 +			_deck.touch = down;
++			return true;
++		}
++		if (key == SDLK_SLASH)
++		{
++			// A click and its release can both arrive before the next pad poll.
++			// Use the directions at the click, never an old highlight on a lift.
++			if (down && !_deck.clickHeld && !_deck.consumed)
++			{
++				_deck.padWheel = true;
++				_deck.clickPending = true;
++				_deck.clickSector = padSector(_deck.directions);
++			}
++			_deck.clickHeld = down;
 +			return true;
 +		}
 +		const SDLKey directions[] = { SDLK_LEFTBRACKET, SDLK_PERIOD, SDLK_RIGHTBRACKET, SDLK_COMMA };
 +		for (unsigned i = 0; i < 4; ++i)
 +		{
 +			if (key != directions[i]) continue;
-+			if (down) _deck.directions |= 1u << i;
-+			else _deck.directions &= ~(1u << i);
++			if (down)
++			{
++				_deck.directions |= 1u << i;
++				if (!_deck.consumed)
++				{
++					_deck.padWheel = true;
++					_deck.sector = padSector(_deck.directions);
++				}
++			}
++			else
++			{
++				_deck.directions &= ~(1u << i);
++				_deck.directionRelease = SDL_GetTicks();
++			}
 +			return true;
 +		}
-+		if (_deck.wheel || _deck.touch || _deck.directions)
++		if (_deck.wheel || _deck.padWheel || _deck.consumed)
 +		{
-+			if (down && key == SDLK_ESCAPE) resetDeck();
++			if (down && key == SDLK_ESCAPE)
++			{
++				_deck.wheel = _deck.padWheel = _deck.viewHeld = _deck.clickPending = false;
++				_deck.consumed = true;
++			}
 +			return true;
 +		}
 +
@@ -59258,7 +59694,7 @@ index 000000000..d6378b6a4
 +			return true;
 +		}
 +	}
-+	return (_deck.wheel || _deck.touch || _deck.directions) &&
++	return (_deck.wheel || _deck.padWheel || _deck.consumed) &&
 +		(event.type == SDL_MOUSEMOTION || event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP);
 +}
 +
@@ -59270,23 +59706,37 @@ index 000000000..d6378b6a4
 +	if (_isoFlight.on) { resetDeck(); return !pressed(PadStart) && !pressed(PadBack); }
 +	const int view = isActive() ? (wantsMouseCapture() ? 2 : 1) : 0;
 +	if (_deck.hintView != view) { _deck.hintView = view; _deck.hintTime = now; }
-+	// The right stick is a wheel selector only while View is held. A pad
-+	// touch never enters the look or movement axes, even on a missed click.
-+	const bool contact = _deck.touch || _deck.directions;
++	// The left pad latches its wheel. View + right stick remains a momentary
++	// fallback for ordinary gamepads. Neither path passes motion to the map.
++	const bool contact = _deck.touch || _deck.directions || _deck.clickHeld;
 +	const bool back = pad.buttons[PadBack];
 +	if (_deck.consumed)
 +	{
 +		_deck.consumed = contact || !pad.neutral();
 +		return true;
 +	}
-+	if (pressed(PadBack) && !contact)
++	if (pressed(PadBack) && !_deck.padWheel)
 +	{
 +		_deck.viewHeld = true; _deck.viewTime = now;
 +	}
-+	if (contact || (_deck.viewHeld && back && now - _deck.viewTime >= 200) || _deck.wheel)
++	if (_deck.padWheel || (_deck.viewHeld && back && now - _deck.viewTime >= 200) || _deck.wheel)
 +	{
 +		BattleUnit *unit = _save->getSelectedUnit();
-+		if (!_deck.wheel && unit && canAct() && _state->playableUnitSelected() && !_save->isPreview())
++		const bool valid = unit && canAct() && _state->playableUnitSelected() && !_save->isPreview();
++		const bool click = _deck.clickPending;
++		_deck.clickPending = false;
++		auto close = [&]() {
++			_deck.consumed = contact || !pad.neutral();
++			_deck.padWheel = _deck.viewHeld = _deck.wheel = false;
++			_deck.sector = -1;
++		};
++		if (!valid || (_deck.wheel && unit->getId() != _deck.actor) ||
++			(!_deck.padWheel && !back) || pressed(PadB) || pressed(PadStart))
++		{
++			close();
++			return true;
++		}
++		if (!_deck.wheel)
 +		{
 +			_deck.wheel = true;
 +			_deck.actor = unit->getId();
@@ -59294,25 +59744,27 @@ index 000000000..d6378b6a4
 +			_deck.edgeReady = false;
 +			_state->_map->getCamera()->stopMouseScrolling();
 +		}
-+		const bool valid = unit && unit->getId() == _deck.actor && canAct() && _state->playableUnitSelected();
-+		const bool held = contact || (_deck.viewHeld && back);
-+		if (!held || !valid || pressed(PadB) || pressed(PadStart))
++		// Lifting keeps the highlight. A fresh touch at the centre clears
++		// it. Ignore stick drift while a pad wheel is waiting for a click.
++		if (!_deck.padWheel) _deck.sector = direction(pad.axes[2], pad.axes[3]);
++		// Steam may release both directions and touch on separate frames.
++		// Briefly keep the last sector while those releases settle. A new
++		// touch, direction press or click always takes effect immediately.
++		else if ((_deck.touch || _deck.directions) && now - _deck.directionRelease >= 65)
++			_deck.sector = padSector(_deck.directions);
++
++		// Earlier templates use View for a physical pad click during touch.
++		const bool legacyClick = _deck.padWheel && contact && pressed(PadBack);
++		if (click || legacyClick || pressed(PadA) || pressed(PadRT))
 +		{
-+			_deck.consumed = contact || !pad.neutral();
-+			_deck.viewHeld = _deck.wheel = false;
-+			return true;
-+		}
-+		// An overlapping pair selects a diagonal. Keep directionless centre
-+		// touches neutral so pressing in the middle cannot execute an order.
-+		const unsigned d = _deck.directions;
-+		const int dx = int(bool(d & 2)) - int(bool(d & 8));
-+		const int dy = int(bool(d & 4)) - int(bool(d & 1));
-+		_deck.sector = contact ? direction(dx, dy) : direction(pad.axes[2], pad.axes[3]);
-+		if (_deck.sector >= 0 && (pressed(PadA) || pressed(PadRT) || (contact && pressed(PadBack))))
-+		{
-+			deckSelect(unit, _deck.sector);
-+			_deck.consumed = true;
-+			_deck.viewHeld = _deck.wheel = false;
++			const int sector = click ? _deck.clickSector :
++				(_deck.padWheel && contact ? padSector(_deck.directions) : _deck.sector);
++			if (sector < 0) close();
++			else if (_deck.enabled & (1 << sector))
++			{
++				deckSelect(unit, sector);
++				close();
++			}
 +		}
 +		return true;
 +	}
@@ -59382,7 +59834,7 @@ index 000000000..d6378b6a4
 +	if (_isoFlight.on || _deck.hintView < 0 || !screen) return;
 +	const bool hints = !_deck.wheel;
 +	if (hints && (!Options::fpsControllerHints || SDL_GetTicks() - _deck.hintTime > 4200 || _save->getSide() != FACTION_PLAYER)) return;
-+	const int key = hints ? 5000 + _deck.hintView : _deck.enabled * 10 + _deck.sector + 1;
++	const int key = hints ? 10000 + _deck.hintView : (_deck.padWheel ? 3000 : 0) + _deck.enabled * 10 + _deck.sector + 1;
 +	const int w = hints ? 312 : 224, h = hints ? 14 : 196;
 +	if (!_deck.overlay || _deck.cacheKey != key)
 +	{
@@ -59423,9 +59875,9 @@ index 000000000..d6378b6a4
 +				const int r = x*x + y*y;
 +				if (r > 96*96) continue;
 +				const int sector = direction(x,y);
-+				const bool selected = r > 39*39 && sector == _deck.sector;
++				const bool selected = r <= 39*39 ? _deck.sector < 0 : sector == _deck.sector;
 +				const bool edge = r >= 94*94 || (r >= 39*39 && r < 41*41);
-+				const bool inset = selected && (r >= 91*91 || r < 43*43);
++				const bool inset = selected && (r >= 91*91 || (r >= 36*36 && r < 43*43));
 +				card->setPixel(x0+x,y0+y, (edge || inset) ? (selected ? gold+3 : rim) : dark);
 +			}
 +			for (int i=0; i<8; ++i)
@@ -59437,13 +59889,13 @@ index 000000000..d6378b6a4
 +				label(x0+67*std::sin(angle),y0-67*std::cos(angle),names[i],color);
 +			}
 +			const int sector = _deck.sector;
-+			label(x0,y0-10,sector < 0 ? "Orders" : names[sector],gold);
-+			label(x0,y0+3,sector < 0 ? "Choose" : (_deck.enabled & (1<<sector)) ? "Click / A" : "Unavailable",white);
++			label(x0,y0-10,sector < 0 ? "Cancel" : names[sector],gold);
++			label(x0,y0+3,sector < 0 ? (_deck.padWheel ? "Click center" : "Release View") : (_deck.enabled & (1<<sector)) ? "Click / A" : "Unavailable",white);
 +			label(x0,y0+15,"B  Cancel",white);
 +		}
 +	}
 +	_deck.overlay->setX((screen->w-w)/2);
-+	_deck.overlay->setY(hints ? 17 : (screen->h-h)/2);
++	_deck.overlay->setY(hints ? 17 + toScreenY(readinessInset()) : (screen->h-h)/2);
 +	_deck.overlay->blit(screen);
 +}
 +}
@@ -62382,10 +62834,10 @@ index 000000000..6902c89e8
 +}
 diff --git a/src/FirstPerson/FirstPersonModeHud.cpp b/src/FirstPerson/FirstPersonModeHud.cpp
 new file mode 100644
-index 000000000..d93f29015
+index 000000000..8c90f01c3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeHud.cpp
-@@ -0,0 +1,3097 @@
+@@ -0,0 +1,3167 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -64566,7 +65018,7 @@ index 000000000..d93f29015
 + */
 +void FirstPersonMode::placeGameLine()
 +{
-+	int x = _gameLineX, y = toScreenY(BarY + _bendInset[1] + BarH + GameLineGap);
++	int x = _gameLineX, y = toScreenY(BarY + _bendInset[1] + BarH + readinessInset() + GameLineGap);
 +	if (_mapCameraFrame->getVisible())
 +	{
 +		x = toScreenX(_mapCameraFrame->getX());
@@ -64968,6 +65420,81 @@ index 000000000..d93f29015
 +	icon->unlock();
 +}
 +
++int FirstPersonMode::readinessInset() const
++{
++	return Options::fpsSoldierReadiness && !_feedOverlays ? ReadinessHeight : 0;
++}
++
++int FirstPersonMode::cardY() const
++{
++	return CardY + _bendInset[1] + readinessInset();
++}
++
++// Draw on the HUD canvas, using the final button positions after paging,
++// scaling and bending. The number buttons keep their original hit areas.
++void FirstPersonMode::drawSoldierReadiness(SDL_Surface *target)
++{
++	if (!readinessInset() || hudHidden() || _save->isPreview() || _btnSquad.empty()) return;
++	auto *game = _save->getBattleGame();
++	if (!game) return;
++	auto *palette = _state->getPalette();
++	if (!_readiness || _readiness->getWidth() != target->w)
++	{
++		_readiness.reset(new Surface(target->w, ReadinessHeight));
++		_readiness->setPalette(palette);
++	}
++	Surface &strip = *_readiness;
++	strip.clear();
++	strip.setY(BarY + BarH + _bendInset[1]);
++	const Uint8 dark = inkColor(palette, 12, 16, 24)+3, grey = inkColor(palette, 140, 145, 150)+3;
++	const Uint8 green = inkColor(palette, 50, 225, 75)+3, gold = inkColor(palette, 255, 205, 30)+3;
++	const Uint8 blue = inkColor(palette, 50, 140, 255)+3, white = inkColor(palette, 245, 245, 245)+3;
++	const Uint8 alarm = inkColor(palette, SDL_GetTicks() % 1100 < 550 ? 255 : 125, 30, 20)+3;
++	const bool reserved = _save->getTUReserved() != BA_NONE || _save->getKneelReserved();
++	for (size_t i = 0; i < _squadUnits.size(); ++i)
++	{
++		BattleUnit *unit = _squadUnits[i];
++		const TextButton *button = _btnSquad[i];
++		if (!button->getVisible() || _squadStates[i] != SQUAD_READY || squadState(unit) != SQUAD_READY) continue;
++		const int l = button->getX(), w = button->getWidth()-1;
++		const int total = std::max(1, (int)unit->getBaseStats()->tu);
++		const int left = std::max(0, unit->getTimeUnits());
++		const bool done = !unit->reselectAllowed();
++		const BattleItem *item = activeWeapon(unit);
++		const bool empty = item && !item->haveAnyAmmo();
++		int keep = 0;
++		if (reserved && !done)
++		{
++			auto cost = game->playerReserve(unit);
++			if (cost.Time > 0 && cost.haveTU()) keep = cost.Time;
++		}
++
++		// Blue is the retained portion of the remaining TU. The lower edge
++		// pulses independently, including when a soldier has no TU left.
++		strip.drawRect(l, 0, w, ReadinessHeight, dark);
++		const int x = l + (done ? 6 : 1);
++		const int track = std::max(1, l + w - x - (empty ? 5 : 1));
++		auto length = [&](int tu) { return tu > 0 ? std::clamp((track*tu + total/2)/total, 1, track) : 0; };
++		const int fill = length(left), held = length(keep);
++		if (fill) strip.drawRect(x, 1, fill, 3, done ? grey : ((left-keep)*4 <= total ? gold : green));
++		if (held) strip.drawRect(x, 1, held, 3, blue);
++		if (done)
++		{
++			strip.drawLine(l, 2, l+2, 4, white);
++			strip.drawLine(l+2, 4, l+5, 1, white);
++		}
++		if (empty)
++		{
++			const int right = l + w - 4;
++			strip.drawRect(right, 1, 3, 4, gold);
++			strip.drawRect(right+1, 2, 1, 2, dark);
++			strip.setPixel(right+1, 0, gold);
++		}
++		if (unit->getFatalWounds() > 0 || unit->getFire() > 0) strip.drawRect(l, ReadinessHeight-1, w, 1, alarm);
++	}
++	strip.blit(target);
++}
++
 +/**
 + * Keeps the top bar in sync with the game every frame: the squad buttons (see refreshSquad),
 + * the window of squad buttons scrolled to show the selected soldier, the selected soldier's
@@ -64975,11 +65502,6 @@ index 000000000..d93f29015
 + * and the view button saying where a click takes you (Iso or 3D).
 + * @param selected The selected unit, or null.
 + */
-+int FirstPersonMode::cardY() const
-+{
-+	return CardY + _bendInset[1];
-+}
-+
 +void FirstPersonMode::updateTopBar(BattleUnit *selected)
 +{
 +	applyBendInset();
@@ -68534,10 +69056,10 @@ index 000000000..e901dc59c
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShared.h b/src/FirstPerson/FirstPersonModeShared.h
 new file mode 100644
-index 000000000..f424425ec
+index 000000000..54b7f298a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShared.h
-@@ -0,0 +1,603 @@
+@@ -0,0 +1,604 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -68606,6 +69128,7 @@ index 000000000..f424425ec
 +
 +/// The top bar: its row, its height, and where its tool buttons sit (3D, HUD, INV) and how wide.
 +const int BarY = 1, BarH = 12;
++const int ReadinessHeight = 6;
 +/// The game's own line at the top left (its debug messages and "Bug Hunt mode activated", see
 +/// FirstPersonMode::placeGameLine) goes this many pixels under the top bar (or the map camera's window).
 +const int GameLineGap = 1;
@@ -139670,7 +140193,7 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..5ce597349
+index 000000000..ba648d551
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
 @@ -0,0 +1,1682 @@
@@ -140074,7 +140597,7 @@ index 000000000..5ce597349
 +	// speed on a graphics card), two settings players commonly change (the shot's preview, realistic hitboxes),
 +	// and what goes by the hand and the habit, which no preset can know. ("Voxel units" was here too: it is
 +	// experimental, under Advanced only, the very last, the owner's word.)
-+	for (const char *id : { "fpsPreset", "fpsRenderer", "fpsGraphicsDetail", "fpsRenderScale", "fpsTrajectory", "fpsSpriteHitboxes", "fpsMouseSensitivity", "fpsController", "fpsStartInFirstPerson", "fpsGameOptions" })
++	for (const char *id : { "fpsPreset", "fpsRenderer", "fpsGraphicsDetail", "fpsRenderScale", "fpsTrajectory", "fpsSpriteHitboxes", "fpsMouseSensitivity", "fpsController", "fpsSoldierReadiness", "fpsStartInFirstPerson", "fpsGameOptions" })
 +	{
 +		for (const OptionInfo &option : gathered)
 +		{
@@ -140116,7 +140639,7 @@ index 000000000..5ce597349
 +		// (the first page's alone; the renderer too, so it is seen in one place only: the owner, after a player took the two
 +		// rows for two renderers, GitHub issue #288)
 +		placed[index] = gathered[index].id() == "fpsPreset" || gathered[index].id() == "fpsGraphicsDetail" || gathered[index].id() == "fpsGameOptions"
-+			|| gathered[index].id() == "fpsRenderer";
++			|| gathered[index].id() == "fpsRenderer" || gathered[index].id() == "fpsSoldierReadiness";
 +	}
 +	for (const auto &section : sections)
 +	{
@@ -142411,6 +142934,29 @@ index 000000000..3af6a4eb6
 +}
 +
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
+diff --git a/src/Interface/ArrowButton.cpp b/src/Interface/ArrowButton.cpp
+index 90f069ae3..f2fe4879b 100644
+--- a/src/Interface/ArrowButton.cpp
++++ b/src/Interface/ArrowButton.cpp
+@@ -315,6 +315,7 @@ void ArrowButton::think()
+  */
+ void ArrowButton::scroll()
+ {
++	_timer->setInterval(50);
+ 	if (_shape == ARROW_BIG_UP)
+ 	{
+ 		_list->scrollUp(false);
+@@ -337,6 +338,10 @@ void ArrowButton::mousePress(Action *action, State *state)
+ 	{
+ 		if (action->getDetails()->button.button == SDL_BUTTON_LEFT)
+ 		{
++			// A mouse or controller tap can finish within one frame. Move
++			// immediately, then allow time to release before auto-repeat.
++			scroll();
++			_timer->setInterval(300);
+ 			_timer->start();
+ 		}
+ 		else if (action->getDetails()->button.button == SDL_BUTTON_WHEELUP) _list->scrollUp(false, true);
 diff --git a/src/Interface/TextEdit.cpp b/src/Interface/TextEdit.cpp
 index 8d2201ed1..8e4ec3318 100644
 --- a/src/Interface/TextEdit.cpp

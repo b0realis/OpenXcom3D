@@ -2,8 +2,15 @@
 #include "FirstPerson/FirstPersonController.h"
 #include "FirstPerson/ControllerKeyboardState.h"
 #include "FirstPerson/FirstPersonMode.h"
+#include "FirstPerson/FirstPersonView.h"
 #include "FirstPerson/FirstPersonMapState.h"
 #include "Battlescape/TurnDiaryState.h"
+#include "Battlescape/Pathfinding.h"
+#include "Battlescape/BattlescapeGame.h"
+#include "FirstPerson/OptionsFirstPersonState.h"
+#include "Interface/TextList.h"
+#include "Savegame/Tile.h"
+#include "Savegame/BattleItem.h"
 #include "Battlescape/Camera.h"
 #include "Battlescape/Map.h"
 #include "Battlescape/BattlescapeState.h"
@@ -36,7 +43,17 @@ struct Mode {friend auto member(Mode);};template struct Access<Mode,&Battlescape
 struct Turn {friend auto member(Turn);};template struct Access<Turn,&FirstPersonMode::_isoTurnTarget>;
 struct Deck {friend auto member(Deck);};template struct Access<Deck,&FirstPersonMode::_deck>;
 struct FreeCam {friend auto member(FreeCam);};template struct Access<FreeCam,&FirstPersonMode::_isoFree>;
+struct Tilt {friend auto member(Tilt);};template struct Access<Tilt,&FirstPersonMode::_isoTiltTarget>;
+struct Walking {friend auto member(Walking);};template struct Access<Walking,&FirstPersonMode::movementKeys>;
+struct Look {friend auto member(Look);};template struct Access<Look,&FirstPersonMode::turnWithKeys>;
+struct View3D {friend auto member(View3D);};template struct Access<View3D,&FirstPersonMode::_view>;
 struct Light {friend auto member(Light);};template struct Access<Light,&FirstPersonMode::_flashlightOn>;
+struct SettingsList {friend auto member(SettingsList);};template struct Access<SettingsList,&OptionsFirstPersonState::_lstOptions>;
+struct AdvancedTab {friend auto member(AdvancedTab);};template struct Access<AdvancedTab,&OptionsFirstPersonState::_btnAdvanced>;
+struct SquadUnits {friend auto member(SquadUnits);};template struct Access<SquadUnits,&FirstPersonMode::_squadUnits>;
+struct SquadButtons {friend auto member(SquadButtons);};template struct Access<SquadButtons,&FirstPersonMode::_btnSquad>;
+struct Readiness {friend auto member(Readiness);};template struct Access<Readiness,&FirstPersonMode::_readiness>;
+struct WalkRange {friend auto member(WalkRange);};template struct Access<WalkRange,&FirstPersonMode::_isoReach>;
 struct TestState : State {
  TextEdit *field; int clicks=0, changes=0, entered=0, returned=0; bool capture=false;
  TestState() {
@@ -118,6 +135,143 @@ int main(int argc,char **argv){try{
  button(joy,PadR3,1);tick();bs->think();require(bs->wantsMouseCapture(),"R3 restores first-person look");button(joy,PadR3,0);tick();tick();
  button(joy,PadBack,1);tick();bs->think();require(!mode->isActive(),"Back returns to Display-resolution 3DIso");button(joy,PadBack,0);tick();tick();
  game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("controller-3diso.png");
+ // Use the real options page and send down/up in the same frame.
+ auto *settings=new OptionsFirstPersonState(OPT_BATTLESCAPE);
+ game.pushState(settings);initTop();
+ auto *list=settings->*member(SettingsList{});
+ auto mouse=[&](int x,int y,Uint8 type,Uint8 btn=SDL_BUTTON_LEFT){
+  SDL_Event event={};event.type=type;event.button.x=x;event.button.y=y;event.button.button=btn;
+  if(type==SDL_MOUSEMOTION){event.motion.x=x;event.motion.y=y;}
+  Action action(&event,1,1,0,0);settings->handle(&action);
+ };
+ auto tap=[&](int x,int y,Uint8 btn=SDL_BUTTON_LEFT){
+  mouse(x,y,SDL_MOUSEMOTION);mouse(x,y,SDL_MOUSEBUTTONDOWN,btn);mouse(x,y,SDL_MOUSEBUTTONUP,btn);
+ };
+ int row=0,lines=0;
+ while(row<=list->getLastRowIndex() && list->getCellText(row,0)!="Soldier readiness")
+  lines+=list->getNumTextLines(row++);
+ require(row<=list->getLastRowIndex() && lines<(int)list->getVisibleRows(),"readiness visible on first settings page");
+ Options::fpsSoldierReadiness=false;
+ tap(list->getX()+16,list->getY()+lines*8+3);
+ require(Options::fpsSoldierReadiness,"readiness can be toggled on");
+ tap(list->getX()+16,list->getY()+lines*8+3);
+ require(!Options::fpsSoldierReadiness,"readiness can be toggled off");
+ tap(list->getX()+16,list->getY()+lines*8+3);
+ game.getScreen()->clear();settings->blit();game.getScreen()->flip();game.getScreen()->screenshot("readiness-settings.png");
+ auto *advanced=settings->*member(AdvancedTab{});
+ tap(advanced->getX()+6,advanced->getY()+6);
+ const int arrowX=list->getX()+list->getWidth()+10,up=list->getY()+7,down=list->getY()+list->getHeight()-7;
+ tap(arrowX,down);require(list->getScroll()==1,"instant down arrow advances one row");
+ tap(arrowX,up);require(list->getScroll()==0,"instant up arrow goes back one row");
+ mouse(arrowX,down,SDL_MOUSEBUTTONDOWN);
+ SDL_Delay(325);list->think();mouse(arrowX,down,SDL_MOUSEBUTTONUP);
+ const auto repeated=list->getScroll();
+ SDL_Delay(65);list->think();
+ require(repeated>1 && list->getScroll()==repeated,"scroll repeats on hold and stops on release");
+ tap(arrowX,down,SDL_BUTTON_RIGHT);require(list->getScroll()>repeated,"right click jumps to end");
+ tap(arrowX,up,SDL_BUTTON_RIGHT);require(list->getScroll()==0,"right click returns to top");
+ game.popState();initTop();bs->think();
+
+ // The front ranks of a packed transport can have no legal first step.
+ auto *originalUnit=battle->getSelectedUnit();
+ auto *walker=originalUnit;
+ MovementReach reach;
+ for(auto *candidate:*battle->getUnits()){
+  if(!candidate->getTile() || candidate->getFaction()!=FACTION_PLAYER || candidate->isOut())continue;
+  battle->setSelectedUnit(candidate);
+  const auto pos=candidate->getPosition();
+  reach.update(battle,pos.z,true);
+  if(reach.cost(pos.x,pos.y)!=0)continue;
+  if(battle->getPathfinding()->findReachable(candidate,BattleActionCost{}).size()>1){walker=candidate;break;}
+  require(reach.at(pos.x,pos.y)!=MovementReach::Outside,"blocked soldier retains own tile");
+ }
+ battle->setSelectedUnit(walker);
+ bs->getMap()->getCamera()->setViewLevel(walker->getPosition().z);
+ bs->think();
+ reach.update(battle,0,false);
+ const auto oldReserve=battle->getTUReserved();
+ const bool oldKneel=battle->getKneelReserved();
+ battle->setTUReserved(BA_SNAPSHOT);battle->setKneelReserved(true);
+ const Position start=walker->getPosition();
+ require(reach.update(battle,start.z,true) && reach.cost(start.x,start.y)==0,"walking preview starts at zero TU");
+ require(!reach.update(battle,start.z,true),"static preview reuses pathfinding result");
+ auto reserve=battle->getBattleGame()->playerReserve(walker);
+ require(reach.reserve()>=reserve.Time,"preview includes engine reserve");
+ BattleActionCost walking;
+ walking.Time=walker->isKneeled()?walker->getKneelUpCost():0;
+ std::vector<int> costs;
+ auto path=battle->getPathfinding()->findReachable(walker,walking,&costs);
+ int seen=0,best=0,displayLevel=start.z;
+ for(int floor=0;floor<battle->getMapSizeZ();++floor){
+  if(floor!=reach.level())require(reach.update(battle,floor,true),"floor change invalidates walking preview");
+  int count=0;
+  for(size_t i=0;i<path.size();++i){
+   const auto pos=battle->getTileCoords(path[i]);
+   if(pos.z!=floor || pos==start)continue;
+   if(!battle->getTile(pos)->isDiscovered(O_FLOOR)){
+    if(reach.at(pos.x,pos.y)!=MovementReach::Outside)throw std::runtime_error("unexplored tile shown");
+    continue;
+   }
+   const int price=costs[i]+walking.Time;
+   if(reach.cost(pos.x,pos.y)!=price)throw std::runtime_error("preview differs from walking cost");
+   if(reserve.Energy==0 && (reach.at(pos.x,pos.y)==MovementReach::Ready)!=(walker->getTimeUnits()-price>=reach.reserve()))
+    throw std::runtime_error("reserve boundary disagrees with engine");
+   ++count;
+  }
+  if(count>best){best=count;displayLevel=floor;}
+  seen+=count;
+ }
+ std::cout<<"Walkable "<<seen<<" explored destinations of "<<path.size()<<" path nodes"<<std::endl;
+ require(seen>0,"discovered tiles agree with engine costs and reserve");
+ const auto oldTU=walker->getTimeUnits();
+ const bool crouched=walker->isKneeled();
+ walker->kneel(true);walker->setTimeUnits(1);
+ require(reach.update(battle,start.z,true) && reach.cost(start.x,start.y)==0 && reach.edges().size()==4,
+         "insufficient TU to stand leaves only the current tile");
+ walker->kneel(crouched);walker->setTimeUnits(oldTU);
+ reach.update(battle,start.z,true);
+ auto oldSafe=Options::keyFpsSafePath;Options::keyFpsSafePath=SDLK_y;
+ SDL_GetKeyState(nullptr)[SDLK_y]=1;
+ require(reach.update(battle,start.z,true),"holding Safe path refreshes walking range");
+ SDL_GetKeyState(nullptr)[SDLK_y]=0;Options::keyFpsSafePath=oldSafe;
+ require(reach.update(battle,start.z,true),"releasing Safe path restores normal range");
+ bs->getMap()->getCamera()->setViewLevel(displayLevel);
+ bs->think();
+ require(reach.update(battle,start.z,false) && reach.empty() && reach.edges().empty(),"closing preview clears range");
+ auto *keys=SDL_GetKeyState(nullptr);
+ keys[Options::keyFpsIsoReach]=1;
+ game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("readiness-3diso.png");
+ require(!(mode->*member(WalkRange{})).empty() && (mode->*member(Readiness{})),"3DIso draws walking range and squad strip");
+ keys[Options::keyFpsIsoReach]=0;bs->blit();
+ require((mode->*member(WalkRange{})).empty(),"release removes walking overlay");
+ // Inspect the strip rendered by the production battle HUD. Restore each
+ // temporary unit change before continuing with the controller scenarios.
+ const auto &squad=mode->*member(SquadUnits{});
+ const auto &buttons=mode->*member(SquadButtons{});
+ const auto &strip=mode->*member(Readiness{});
+ int checked=0;
+ for(size_t i=0;i<squad.size();++i){
+  auto *u=squad[i];
+  if(!u || !buttons[i]->getVisible() || u->isOut() || !u->reselectAllowed())continue;
+  const int left=buttons[i]->getX(),right=left+buttons[i]->getWidth()-5;
+  const auto dark=strip->getPixel(left,0);
+  const int fire=u->getFire(),tu=u->getTimeUnits();
+  u->setFire(1);u->dontReselect();u->setTimeUnits(0);bs->blit();
+  require(strip->getPixel(left,5)!=dark && strip->getPixel(left+2,4)!=dark,"fire warning and done check coexist at zero TU");
+  u->setFire(fire);u->allowReselect();u->setTimeUnits(tu);bs->blit();
+  auto *item=u->getRightHandWeapon();
+  auto *ammo=item?item->getAmmoForSlot(0):nullptr;
+  if(ammo && item!=ammo && ammo->getAmmoQuantity()>0){
+   const int count=ammo->getAmmoQuantity();
+   ammo->setAmmoQuantity(0);bs->blit();
+   if(!item->haveAnyAmmo())require(strip->getPixel(right+1,0)!=dark,"empty active item has a cartridge marker");
+   ammo->setAmmoQuantity(count);bs->blit();
+   require(strip->getPixel(right+1,0)==dark,"reloading removes the cartridge marker");
+  }
+  ++checked;break;
+ }
+ require(checked==1,"readiness was exercised on a visible squad member");
+ battle->setSelectedUnit(originalUnit);battle->setTUReserved(oldReserve);battle->setKneelReserved(oldKneel);Options::fpsSoldierReadiness=false;
  Options::fpsControllerProfile=2;tick();tick();bs->think();
  auto &deck=mode->*member(Deck{});
  auto settle=[&](){bs->think();tick();tick();};
@@ -127,6 +281,7 @@ int main(int argc,char **argv){try{
  };
  auto camera=bs->getMap()->getCamera();
  const double beforeFlick=mode->*member(Turn{});
+ const double beforeTilt=mode->*member(Tilt{});
  axis(joy,0,-30000);tick();bs->think();tick();bs->think();
  require(mode->*member(Turn{})==beforeFlick+90,"left stick turns once while held");
  axis(joy,0,0);tick();axis(joy,0,30000);tick();bs->think();
@@ -135,9 +290,16 @@ int main(int argc,char **argv){try{
  axis(joy,1,-30000);tick();tick();require(camera->getViewLevel()==1,"up flick changes one level");
  axis(joy,1,0);tick();axis(joy,1,30000);tick();require(camera->getViewLevel()==0,"down flick returns a level");
  axis(joy,1,0);tick();settle();
+ require(mode->*member(Tilt{})==beforeTilt && mode->*member(Turn{})==beforeFlick,"left stick steps never add continuous camera motion");
+ key(SDLK_SEMICOLON,true);key(SDLK_SEMICOLON,false);tick();
+ require(deck.wheel && deck.sector==-1,"3DIso wheel remains open after lifting");
+ key(SDLK_SEMICOLON,true);key(SDLK_SLASH,true);key(SDLK_SLASH,false);
+ require(!deck.wheel && top()==bs,"center click cancels without opening options");
+ key(SDLK_SEMICOLON,false);tick();tick();
  Options::fpsTacticalMapIso=false;
  auto gripMap=[&](){
   key(SDLK_m,true);require(dynamic_cast<FirstPersonMapState*>(top())!=nullptr,"L4 opens tactical map");initTop();
+  top()->think();game.getScreen()->clear();top()->blit();game.getScreen()->flip();game.getScreen()->screenshot("tactical-range.png");
   key(SDLK_m,false);tick();key(SDLK_m,true);require(top()==bs,"L4 closes tactical map");
   initTop();key(SDLK_m,false);settle();
  };
@@ -152,6 +314,15 @@ int main(int argc,char **argv){try{
  pressPad(PadStart);settle();require(mode->isActive()&&battle->getSelectedUnit()==actor,"Menu enters selected soldier");
  pressPad(PadR3);settle();require(!bs->wantsMouseCapture(),"Deck R3 releases cursor");
  pressPad(PadR3);settle();require(bs->wantsMouseCapture(),"Deck R3 restores look");
+ auto *view=mode->*member(View3D{});
+ const double yaw=view->getYawDegrees(),pitch=view->getPitchDegrees();
+ double forward=0,strafe=0;
+ axis(joy,0,19000);axis(joy,1,-24000);tick();
+ (mode->*member(Walking{}))(forward,strafe);
+ (mode->*member(Look{}))(.05);
+ require(forward>.3 && strafe>.3 && view->getYawDegrees()==yaw && view->getPitchDegrees()==pitch,
+         "Deck left stick walks and strafes without moving the first-person view");
+ axis(joy,0,0);axis(joy,1,0);tick();
  button(joy,PadBack,1);tick();SDL_Delay(215);tick();axis(joy,3,30000);tick();
  require(deck.wheel&&deck.sector==4&&controllerAxis(3)==0,"View wheel consumes stick motion");
  game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("deck-wheel.png");
@@ -168,7 +339,28 @@ int main(int argc,char **argv){try{
   require(deck.sector==i*2+1&&!controllerAxis(2),"pad diagonal selects the next sector without look");
   key(cardinals[i],false);key(cardinals[(i+1)%4],false);
  }
- key(SDLK_SEMICOLON,false);require(!deck.wheel,"lifting cancels");tick();
+ key(SDLK_RIGHTBRACKET,true);key(SDLK_SEMICOLON,false);key(SDLK_RIGHTBRACKET,false);
+ axis(joy,3,-26000);tick();tick();
+ require(deck.wheel && deck.sector==4 && !controllerAxis(3),"lift retains command and blocks look while waiting");
+ axis(joy,3,0);tick();
+ key(SDLK_SEMICOLON,true);require(deck.sector==-1,"new touch in center clears old choice");
+ key(SDLK_RIGHTBRACKET,true);key(SDLK_RIGHTBRACKET,false);key(SDLK_SEMICOLON,false);
+ require(deck.wheel && deck.sector==4,"direction released before touch still retains highlight");
+ key(SDLK_SEMICOLON,true);key(SDLK_PERIOD,true);key(SDLK_PERIOD,false);SDL_Delay(80);tick();
+ require(deck.wheel && deck.sector==-1,"sliding back to the middle selects Cancel");
+ game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("deck-center.png");
+ key(SDLK_SLASH,true);key(SDLK_SLASH,false);tick();
+ require(!deck.wheel && top()==bs && (mode->*member(Light{}))!=light,"center cancels without executing remembered command");
+ key(SDLK_SEMICOLON,false);tick();tick();
+ key(SDLK_SEMICOLON,true);key(SDLK_RIGHTBRACKET,true);
+ key(SDLK_SLASH,true);key(SDLK_SLASH,true);
+ require(!deck.wheel && (mode->*member(Light{}))==light,"click runs command once even while finger stays down");
+ key(SDLK_SLASH,false);key(SDLK_RIGHTBRACKET,false);key(SDLK_SEMICOLON,false);tick();
+ key(SDLK_SEMICOLON,true);key(SDLK_RIGHTBRACKET,true);key(SDLK_SEMICOLON,false);key(SDLK_RIGHTBRACKET,false);
+ pressPad(PadA);tick();
+ require(!deck.wheel && (mode->*member(Light{}))!=light,"A confirms a highlighted choice after lift");
+ key(SDLK_SEMICOLON,true);key(SDLK_SEMICOLON,false);pressPad(PadB);tick();
+ require(!deck.wheel && top()==bs,"B cancels after lift without opening a popup");
  key(SDLK_RIGHTBRACKET,true);
  require(deck.wheel&&deck.sector==4,"direction opens wheel even if touch was missed");
  pressPad(PadBack);require(!deck.wheel&&(mode->*member(Light{}))==light,"pad click confirms once");

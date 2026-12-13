@@ -398,7 +398,7 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 	// speed on a graphics card), two settings players commonly change (the shot's preview, realistic hitboxes),
 	// and what goes by the hand and the habit, which no preset can know. ("Voxel units" was here too: it is
 	// experimental, under Advanced only, the very last, the owner's word.)
-	for (const char *id : { "fpsPreset", "fpsRenderer", "fpsGraphicsDetail", "fpsRenderScale", "fpsTrajectory", "fpsSpriteHitboxes", "fpsMouseSensitivity", "fpsController", "fpsStartInFirstPerson", "fpsGameOptions" })
+	for (const char *id : { "fpsPreset", "fpsRenderer", "fpsGraphicsDetail", "fpsRenderScale", "fpsTrajectory", "fpsSpriteHitboxes", "fpsMouseSensitivity", "fpsController", "fpsSoldierReadiness", "fpsStartInFirstPerson", "fpsGameOptions" })
 	{
 		for (const OptionInfo &option : gathered)
 		{
@@ -440,7 +440,7 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 		// (the first page's alone; the renderer too, so it is seen in one place only: the owner, after a player took the two
 		// rows for two renderers, GitHub issue #288)
 		placed[index] = gathered[index].id() == "fpsPreset" || gathered[index].id() == "fpsGraphicsDetail" || gathered[index].id() == "fpsGameOptions"
-			|| gathered[index].id() == "fpsRenderer";
+			|| gathered[index].id() == "fpsRenderer" || gathered[index].id() == "fpsSoldierReadiness";
 	}
 	for (const auto &section : sections)
 	{

@@ -94,6 +94,8 @@ namespace OpenXcom
 
 namespace Options
 {
+bool fpsSoldierReadiness = false;
+SDL_Keycode keyFpsIsoReach = SDLK_u;
 bool fpsController = true, fpsControllerInvertY = false;
 bool fpsControllerHints = true, fpsControllerGyro = false;
 int fpsControllerProfile = 0, fpsControllerGyroSpeed = 5;
@@ -1645,6 +1647,7 @@ void createOptions(std::vector<OptionInfo> &options)
 #if !SDL_VERSION_ATLEAST(2, 0, 0) // Desktop controller bridge; Quest keeps its existing VR input.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsController", &fpsController, true, "STR_FPS_CONTROLLER", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerProfile", &fpsControllerProfile, 0, "STR_FPS_CONTROLLER_PROFILE", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsSoldierReadiness", &fpsSoldierReadiness, false, "STR_FPS_SOLDIER_READINESS", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerHints", &fpsControllerHints, true, "STR_FPS_CONTROLLER_HINTS", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerGyro", &fpsControllerGyro, false, "STR_FPS_CONTROLLER_GYRO", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerGyroSpeed", &fpsControllerGyroSpeed, 5, "STR_FPS_CONTROLLER_GYRO_SPEED", category));
@@ -2190,6 +2193,7 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTiltFlatter", &keyFpsIsoTiltFlatter, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TILT_FLATTER", category));
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTiltSteeper", &keyFpsIsoTiltSteeper, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TILT_STEEPER", category));
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoReset", &keyFpsIsoReset, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_RESET", category));
+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoReach", &keyFpsIsoReach, SDLK_u, "STR_FPS_KEY_ISO_REACH", category));
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoFree", &keyFpsIsoFree, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_FREE", category));
 	// A tank's turret switch (a player's report: turning the view turned the whole tank, at its full
 	// cost; the TURRET button on the top bar too): no key until the player gives it one.
