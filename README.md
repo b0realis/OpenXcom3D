@@ -41,9 +41,9 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 **But be careful!** It can be a traumatic experience.
 
-## 1.19-experimental-4 (pre-release)
+## 1.19-experimental-5 (pre-release)
 
-The fourth renderer test build improves 3DIso and first-person performance, adds a dedicated Steam Deck launcher, and fixes movement, camera and battlescape effects. [Release notes and downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19-experimental-4)
+The fifth test build adds an editable [Steam Deck layout](docs/CONTROLLERS.md#steam-deck) and a radial menu in both battle views. It also fixes 3DIso sprite clipping on flat ground, the size of blood pools up close and Sectopod effects. [Release notes and downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19-experimental-5)
 
 ## New in 1.18
 

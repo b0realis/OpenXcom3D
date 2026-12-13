@@ -1276,6 +1276,12 @@ What `FirstPersonView` draws:
 
 ## 11. Version history
 
+### 1.19-experimental-5 (2026-12-13, pre-release)
+
+The [Steam Deck layout](#steam-deck) adds a radial menu, analog camera controls and gamepad intro skipping. New Deck profiles use left-stick panning with automatic edge scrolling off, so a pointer parked in a corner leaves the map in place. Existing profiles keep their settings.
+
+Flat floor tiles no longer clip nearby unit sprites at the original 3DIso angle. Large pools retain their size when viewed up close. Sectopods now produce sparks and debris. [Release notes](docs/releases/v1.19-experimental-5.md)
+
 ### 1.19-experimental-4 (2026-12-13, pre-release)
 
 3DIso respects the terrain render scale at Battlescape resolution. Camera dragging responds sooner, and the first-person scope zooms from 4× to 8× faster. The Linux archive includes a [Steam Deck launcher](#steam-deck) with separate display settings and an optional desktop shortcut.

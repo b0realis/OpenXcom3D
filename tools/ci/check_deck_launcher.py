@@ -72,6 +72,7 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     dock = "DP-1 connected primary 1920x1080+1280+0"
     args = launch("-load", "two words.sav", screens=internal)
     assert (game / "pad").read_text().strip() == "1/0/1"
+    assert value(args, "battleEdgeScroll") == "0" and value(args, "fpsLean") == "1"
     assert installed.read_bytes() == template.read_bytes()
     installed.write_text("custom")
     assert value(args, "load") == "two words.sav"
@@ -84,11 +85,12 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     assert Path(value(args, "user")) == user and Path(value(args, "cfg")) == user / "steamdeck"
     deck = user / "steamdeck/options.cfg"
     assert "id: piratez" in deck.read_text()
-    deck.write_text(starter + "  fpsMapCamera: 1\n  fpsRenderScale: 75\n" + "\n" * 25)
+    deck.write_text(starter + "  fpsMapCamera: 1\n  fpsRenderScale: 75\n  battleEdgeScroll: 2\n" + "\n" * 25)
     args = launch(screens=internal.replace(" primary", "") + "\n" + dock)
     assert value(args, "displayHeight") == "1080" and value(args, "battlescapeScale") == "3"
     assert "-fpsMapCamera" not in args and "fpsMapCamera: 1" in deck.read_text()
     assert "-fpsRenderScale" not in args and "fpsRenderScale: 75" in deck.read_text()
+    assert "-battleEdgeScroll" not in args and "battleEdgeScroll: 2" in deck.read_text()
     assert value(launch(screens=internal + "\nDP-1 connected 2560x1440+1280+0"), "displayWidth") == "1280"
     assert value(launch("--handheld", screens=dock), "displayHeight") == "800"
     assert value(launch("--1080p", screens=internal), "displayWidth") == "1920"
@@ -102,6 +104,7 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     regular = launch(command="play.sh")
     assert (game / "pad").read_text().strip() == "//" and installed.read_text() == "custom"
     assert Path(value(regular, "cfg")) == user and "-displayWidth" not in regular
+    assert "-battleEdgeScroll" not in regular
     user.rename(game / "portable-test")
     for installed in (False, True):
         xdg = game / ("installed" if installed else "appimage")
