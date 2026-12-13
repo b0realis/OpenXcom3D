@@ -365,6 +365,20 @@ if [ -n "$deck" ]; then
 	else
 		width=1280; height=800; ui=4   # 640x400 at 2x
 	fi
+	export OXC3D_DECK_PROFILE=1
+	# Offer the editable template without touching a player's active layout.
+	template=controller_neptune_oxc3d_deck.vdf
+	for steam in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam"; do
+		dest="$steam/controller_base/templates"
+		if [ -d "$dest" ] && [ -f "$HERE/steamdeck/$template" ] && [ ! -e "$dest/$template" ]; then
+			cp -n "$HERE/steamdeck/$template" "$dest/$template" || echo "Could not install $template" >&2
+		fi
+	done
+	# Let Steam Input own the physical Deck while it presents a virtual
+	# gamepad. Opening the raw HID device too can take input from Steam.
+	if [ -n "${SteamAppId:-}" ] && [ "${SteamDeck:-0}" = 1 ]; then
+		export SDL_JOYSTICK_HIDAPI_STEAMDECK="${SDL_JOYSTICK_HIDAPI_STEAMDECK:-0}"
+	fi
 	original="$CONFIG/options.cfg"
 	CONFIG="$CONFIG/steamdeck"
 	if ! (umask 077 && mkdir -p "$CONFIG"); then
@@ -385,7 +399,7 @@ if [ -n "$deck" ]; then
 			-fpsSpriteUpscale 0 -fpsShadows false -fpsSoftShadows false -fpsAllLightShadows false \
 			-fpsAmbientOcclusion false -fpsReflections false -fpsColoredLights false \
 			-fpsLightShafts false -fpsIsoWeather false -fpsDownedIcons 1 -fpsParticles 1 \
-			-fpsController true "$@"
+			-fpsController true -fpsControllerProfile 0 -fpsControllerHints true -fpsLean 1 "$@"
 	fi
 	echo "OpenXcom3D Steam Deck ${width}x${height} ($CONFIG)"
 	set -- -displayWidth "$width" -displayHeight "$height" -battlescapeScale "$ui" -geoscapeScale "$ui" "$@"
@@ -854,6 +868,12 @@ def install(target, binary_dir, data_dir, mod_dir, ufo, tftd, desktop, portable=
     deck = target / "play-deck.sh"
     deck.write_text(DECK_SH)
     deck.chmod(0o755)
+    if (HERE / "steamdeck").is_dir() and (HERE / "steamdeck").resolve() != (target / "steamdeck").resolve():
+        (target / "steamdeck").mkdir(exist_ok=True)
+        for filename in ("controller_neptune_oxc3d_deck.vdf", "controller_neptune_openxcom3d.vdf",
+                         "add_controller_layout.sh", "use_layout.py"):
+            if (HERE / "steamdeck" / filename).is_file():
+                shutil.copy2(HERE / "steamdeck" / filename, target / "steamdeck" / filename)
     for doc in ["README.md", "OpenXcom3D_manual.md", "install.py"]:
         if (HERE / doc).is_file() and (HERE / doc).resolve() != (target / doc).resolve():
             shutil.copy2(HERE / doc, target / doc)

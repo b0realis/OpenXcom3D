@@ -65,6 +65,7 @@ namespace OpenXcom
 {
 
 class Action;
+namespace FirstPerson { struct PadSample; }
 class Bar;
 class BattleItem;
 struct BattleAction;
@@ -152,6 +153,11 @@ public:
 	bool blit();
 	/// Should the mouse be captured for mouse look right now?
 	bool wantsMouseCapture() const;
+#if !SDL_VERSION_ATLEAST(2, 0, 0)
+	static FirstPersonMode *controllerMode(BattlescapeState *state);
+	bool deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now, double elapsed);
+	void resetDeck();
+#endif
 	/// Puts our surfaces right after the screen was resized, and remakes the 3D view at the new size.
 	void resized(int widthChange, int heightChange);
 
@@ -300,6 +306,23 @@ public:
 	bool vrHudPicture(FirstPerson::VrPicture &picture);
 
 private:
+#if !SDL_VERSION_ATLEAST(2, 0, 0)
+	// Input, wheel and hints live with this battle, never with a save file.
+	struct DeckControls
+	{
+		bool touch = false, wheel = false, confirmEnd = false, viewHeld = false, consumed = false;
+		bool resetOnRelease = false, doorDown = false;
+		int sector = -1, enabled = 0, hintView = -1, actor = -1;
+		Uint32 viewTime = 0, hintTime = 0;
+		double panX = 0, panY = 0;
+		std::unique_ptr<Surface> overlay;
+		int cacheKey = -1;
+	} _deck;
+	bool deckEvent(const SDL_Event &event);
+	void drawDeck(SDL_Surface *screen);
+	int deckChoices(BattleUnit *unit) const;
+	void deckSelect(BattleUnit *unit, int sector);
+#endif
 	// =====================================================================================
 	// The game, the screen and switching views (FirstPersonMode.cpp)
 	// =====================================================================================

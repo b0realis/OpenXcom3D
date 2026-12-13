@@ -1,0 +1,377 @@
+// GPL-3.0-or-later. The handheld layout lives in the battle it controls.
+// Steam supplies a normal gamepad plus a mouse and a few extra inputs.
+#include <SDL.h>
+#if !SDL_VERSION_ATLEAST(2, 0, 0)
+#include "FirstPersonMode.h"
+#include "FirstPersonApi.h"
+#include "FirstPersonController.h"
+#include "FirstPersonView.h"
+#include "../Battlescape/ActionMenuState.h"
+#include "../Battlescape/ActionMenuItem.h"
+#include "../Battlescape/BattlescapeState.h"
+#include "../Battlescape/Camera.h"
+#include "../Battlescape/Map.h"
+#include "../Battlescape/Pathfinding.h"
+#include "../Engine/Game.h"
+#include "../Engine/Options.h"
+#include "../Engine/Surface.h"
+#include "../Interface/Text.h"
+#include "../Mod/Mod.h"
+#include "../Savegame/BattleItem.h"
+#include "../Savegame/BattleUnit.h"
+#include "../Savegame/SavedBattleGame.h"
+#include <algorithm>
+#include <cmath>
+#include "FirstPersonModeShared.h"
+
+namespace OpenXcom
+{
+namespace
+{
+// Clockwise from twelve o'clock. The pad and the fallback stick use the
+// same sectors. Letting go without a click always cancels.
+enum Direction { Aimed, Auto, Grenade, Akimbo, Light, Flare, Medic, Snap };
+constexpr double sectorAngle = 0.7853981633974483;
+int direction(double x, double y)
+{
+	if (x*x + y*y < 0.09) return -1;
+	return (int(std::lround(std::atan2(x, -y) / sectorAngle)) + 8) % 8;
+}
+
+BattleItem *equipment(BattleUnit *unit, int slot)
+{
+	auto matches = [slot](BattleItem *item) {
+		if (!item) return false;
+		const BattleType type = item->getRules()->getBattleType();
+		if (slot == Medic) return type == BT_MEDIKIT;
+		if (slot == Flare) return type == BT_FLARE;
+		return type == BT_GRENADE || type == BT_PROXIMITYGRENADE;
+	};
+	for (auto *held : { unit->getRightHandWeapon(), unit->getLeftHandWeapon() })
+		if (matches(held)) return held;
+	for (auto *item : *unit->getInventory())
+		if (matches(item)) return item;
+	return nullptr;
+}
+
+// Let the original menu validate a map shot, including research, scripts,
+// ammo and TU cost. A mod that omits the entry keeps its normal menu.
+class DeckShotMenu final : public ActionMenuState
+{
+	BattleActionType _requested;
+public:
+	DeckShotMenu(BattleAction *action, int x, int y, BattleActionType requested)
+		: ActionMenuState(action, x, y), _requested(requested) {}
+	void init() override
+	{
+		for (auto *item : _actionMenu)
+		{
+			if (!item->getVisible() || item->getAction() != _requested) continue;
+			_action->type = _requested;
+			_action->skillRules = nullptr;
+			_action->updateTU();
+			_requested = BA_NONE;
+			handleAction();
+			return;
+		}
+		ActionMenuState::init();
+	}
+};
+}
+
+FirstPersonMode *FirstPersonMode::controllerMode(BattlescapeState *state)
+{
+	return state ? state->_firstPerson : nullptr;
+}
+
+void FirstPersonMode::resetDeck()
+{
+	_deck = DeckControls{};
+}
+
+int FirstPersonMode::deckChoices(BattleUnit *unit) const
+{
+	if (!unit || !canAct() || !_state->playableUnitSelected() || _save->isPreview()) return 0;
+	int mask = 0;
+	auto *weapon = activeWeapon(unit);
+	if (weapon && weapon->getRules()->getBattleType() == BT_FIREARM)
+	{
+		for (auto mode : fireModesFor(unit, weapon))
+		{
+			if (mode != BA_AIMEDSHOT && mode != BA_AUTOSHOT && mode != BA_SNAPSHOT) continue;
+			if (!_save->canUseWeapon(weapon, unit, false, mode) || !weapon->getAmmoForAction(mode)) continue;
+			if (unit->getActionTUs(mode, weapon).Time > unit->getTimeUnits()) continue;
+			mask |= 1 << (mode == BA_AIMEDSHOT ? Aimed : mode == BA_AUTOSHOT ? Auto : Snap);
+		}
+	}
+	for (int slot : { Grenade, Medic, Flare })
+		if (equipment(unit, slot)) mask |= 1 << slot;
+	if (isActive()) mask |= 1 << Flare; // existing first-person light effect
+	if (isActive() || (iso3DOn() && Options::fpsIsoFlashlight)) mask |= 1 << Light;
+	if (mapAkimboPairs(unit) && (!isActive() || FirstPerson::akimboChoice())) mask |= 1 << Akimbo;
+	return mask;
+}
+
+void FirstPersonMode::deckSelect(BattleUnit *unit, int sector)
+{
+	// Recheck on confirmation. The soldier, equipment or turn can change
+	// while the wheel is on screen. Never equip or prime items for free.
+	if (!unit || unit->getId() != _deck.actor || sector < 0 || !(deckChoices(unit) & (1 << sector))) return;
+	if (sector == Light) { toggleFlashlight(); return; }
+	if (sector == Akimbo)
+	{
+		if (isActive()) toggleAkimbo(); else toggleMapAkimbo(_state, unit);
+		return;
+	}
+	if (sector == Flare && isActive()) { throwFlare(); return; }
+	if (sector == Grenade || sector == Medic || sector == Flare)
+	{
+		auto *item = equipment(unit, sector);
+		if (!item) return;
+		if (item != unit->getRightHandWeapon() && item != unit->getLeftHandWeapon())
+		{
+			_state->btnInventoryClick(nullptr);
+			return;
+		}
+		_state->_battleGame->cancelCurrentAction();
+		if (item == unit->getLeftHandWeapon()) unit->setActiveLeftHand();
+		else unit->setActiveRightHand();
+		_state->handleItemClick(item, false);
+		return;
+	}
+	const auto shot = sector == Aimed ? BA_AIMEDSHOT : sector == Auto ? BA_AUTOSHOT : BA_SNAPSHOT;
+	if (isActive()) { selectFireMode(shot); return; }
+	auto *weapon = activeWeapon(unit);
+	_state->_battleGame->cancelCurrentAction();
+	_save->getPathfinding()->removePreview();
+	auto *action = _state->_battleGame->getCurrentAction();
+	action->actor = unit;
+	action->weapon = weapon;
+	_state->popup(new DeckShotMenu(action, _state->_icons->getX(), _state->_icons->getY() + 16, shot));
+}
+
+// Steam sends keyboard events for the rear grips and left pad touch.
+// Consume them only in battle, so other screens keep their normal controls.
+bool FirstPersonMode::deckEvent(const SDL_Event &event)
+{
+	if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP)
+	{
+		const auto key = event.key.keysym.sym;
+		const bool down = event.type == SDL_KEYDOWN;
+		// Lean is sampled continuously in updateLean. Don't also toggle the HUD.
+		if (key == SDLK_LEFTBRACKET || key == SDLK_RIGHTBRACKET) return true;
+		if (!isActive() && key == SDLK_o && Options::keyFpsOpenDoor == SDLK_o)
+		{
+			if (down && !_deck.doorDown && !_deck.wheel && !_deck.confirmEnd && !_isoFlight.on &&
+				!_save->isPreview() && canAct() && _state->playableUnitSelected() && _save->getSelectedUnit())
+				openDoorAhead(_save->getSelectedUnit());
+			_deck.doorDown = down;
+			return true;
+		}
+		if (key == SDLK_SEMICOLON && Options::keyFpsIsoTiltFlatter == SDLK_UNKNOWN)
+		{
+			_deck.touch = down;
+			return true;
+		}
+		if (key == SDLK_PERIOD && Options::keyFpsTurnRight == SDLK_UNKNOWN)
+		{
+			if (down && !_deck.wheel && !_isoFlight.on && !_save->isPreview() && canAct() && _save->getSide() == FACTION_PLAYER)
+				_deck.confirmEnd = true;
+			return true;
+		}
+		if (!_deck.wheel && !_deck.confirmEnd) return false;
+		if (down && key == SDLK_ESCAPE) resetDeck();
+		return true;
+	}
+	return (_deck.wheel || _deck.confirmEnd) &&
+		(event.type == SDL_MOUSEMOTION || event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP);
+}
+
+bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now, double elapsed)
+{
+	using namespace FirstPerson;
+	auto pressed = [&](int b) { return pad.buttons[b] && !previous.buttons[b]; };
+	if (feedShown()) { resetDeck(); return false; }
+	if (_isoFlight.on) { resetDeck(); return !pressed(PadStart) && !pressed(PadBack); }
+	const int view = isActive() ? (wantsMouseCapture() ? 2 : 1) : 0;
+	if (_deck.hintView != view) { _deck.hintView = view; _deck.hintTime = now; }
+	if (_deck.confirmEnd)
+	{
+		if (_save->getSide() != FACTION_PLAYER || !canAct() || pressed(PadB) || pressed(PadBack) || pressed(PadStart))
+			_deck.confirmEnd = false;
+		else if (pressed(PadA))
+		{
+			_deck.confirmEnd = false;
+			_state->btnEndTurnClick(nullptr);
+		}
+		return true;
+	}
+
+	// Right pad remains a mouse. The left pad sends its deflection via
+	// the right stick. Holding View with a real stick works on any pad.
+	const bool back = pad.buttons[PadBack];
+	if (_deck.consumed)
+	{
+		_deck.consumed = _deck.touch || !pad.neutral();
+		return true;
+	}
+	if (pressed(PadBack) && !_deck.touch)
+	{
+		_deck.viewHeld = true; _deck.viewTime = now;
+	}
+	if (_deck.touch || (_deck.viewHeld && back && now - _deck.viewTime >= 200) || _deck.wheel)
+	{
+		BattleUnit *unit = _save->getSelectedUnit();
+		if (!_deck.wheel && unit && canAct() && _state->playableUnitSelected() && !_save->isPreview())
+		{
+			_deck.wheel = true;
+			_deck.actor = unit->getId();
+			_deck.enabled = deckChoices(unit);
+		}
+		const bool valid = unit && unit->getId() == _deck.actor && canAct() && _state->playableUnitSelected();
+		const bool held = _deck.touch || (_deck.viewHeld && back);
+		if (!held || !valid || pressed(PadB) || pressed(PadStart))
+		{
+			_deck.consumed = true;
+			_deck.viewHeld = _deck.wheel = false;
+			return true;
+		}
+		_deck.sector = direction(pad.axes[2], pad.axes[3]);
+		if (pressed(PadA) || pressed(PadRT) || (_deck.touch && pressed(PadBack)))
+		{
+			deckSelect(unit, _deck.sector);
+			_deck.consumed = true;
+			_deck.viewHeld = _deck.wheel = false;
+		}
+		return true;
+	}
+	if (_deck.viewHeld)
+	{
+		if (!back)
+		{
+			_deck.viewHeld = false;
+			// A short tap follows the same menu rules as Escape, including
+			// leaving a craft preview and waiting for ongoing actions.
+			if (!_state->_battleGame->isBusy())
+			{
+				if (_save->isPreview()) _state->btnEndTurnClick(nullptr);
+				else _state->btnHelpClick(nullptr);
+			}
+		}
+		return true;
+	}
+	if (pressed(PadL3))
+	{
+		if (iso3DOn())
+		{
+			setIsoFree(isActive() || !_isoFree);
+			if (isActive()) toggleView();
+		}
+		return true;
+	}
+	if (pressed(PadR3))
+	{
+		if (isActive()) setMouseLook(!_mouseLook);
+		else if (iso3DOn()) _deck.resetOnRelease = true;
+		return true;
+	}
+	if (_deck.resetOnRelease)
+	{
+		// Hold R3 with the left stick for a pointer without resetting the camera.
+		if (pad.axes[0] || pad.axes[1]) _deck.resetOnRelease = false;
+		else if (!pad.buttons[PadR3])
+		{
+			_isoResetAsked = true;
+			_deck.resetOnRelease = false;
+		}
+	}
+	if (!isActive() && !iso3DOn() && !pad.buttons[PadR3])
+	{
+		_deck.panX -= elapsed * 250 * pad.axes[0];
+		_deck.panY -= elapsed * 250 * pad.axes[1];
+		const int dx = (int)_deck.panX, dy = (int)_deck.panY;
+		if (dx || dy) _state->_map->getCamera()->scrollXY(dx, dy, true, true);
+		_deck.panX -= dx; _deck.panY -= dy;
+	}
+	return false;
+}
+
+// Cached, palette-aware wheel. Drawing in the same HUD layer as the other
+// controls keeps the labels sharp at both map and display resolution.
+void FirstPersonMode::drawDeck(SDL_Surface *screen)
+{
+	if (_isoFlight.on || _deck.hintView < 0 || !screen) return;
+	const bool hints = !_deck.wheel && !_deck.confirmEnd;
+	if (hints && (!Options::fpsControllerHints || SDL_GetTicks() - _deck.hintTime > 4200 || _save->getSide() != FACTION_PLAYER)) return;
+	const int key = hints ? 5000 + _deck.hintView : _deck.confirmEnd ? 6000 : _deck.enabled * 10 + _deck.sector + 1;
+	const int w = hints ? 312 : 224, h = hints ? 14 : _deck.confirmEnd ? 40 : 196;
+	if (!_deck.overlay || _deck.cacheKey != key)
+	{
+		auto &card = _deck.overlay;
+		card.reset(new Surface(w, h));
+		_deck.cacheKey = key;
+		auto *palette = _state->getPalette();
+		card->setPalette(palette);
+		auto ink = [&](int r, int g, int b) { return inkColor(palette,r,g,b); };
+		const Uint8 dark = std::max<int>(1, ink(18,26,40)+3);
+		const Uint8 rim = ink(94,159,189)+3, gold = ink(255,215,70), white = ink(246,246,246), dim = ink(115,119,118);
+		Text text(w, 11);
+		text.initText(_game->getMod()->getFont("FONT_BIG"), _game->getMod()->getFont("FONT_SMALL"), _game->getLanguage());
+		text.setAlign(ALIGN_CENTER);
+		text.setPalette(palette);
+		auto label = [&](int x, int y, const std::string &name, Uint8 color) {
+			text.setColor(color); text.setText(name);
+			text.setX(x - w/2); text.setY(y - 4); text.blit(card->getSurface());
+		};
+		if (hints || _deck.confirmEnd)
+		{
+			card->drawRect(0,0,w,h,rim);
+			card->drawRect(1,1,w-2,h-2,dark);
+			if (hints)
+			{
+				static const char *const prompts[] = { "MENU  First person     L3  Free camera     VIEW  Wheel", "MENU  Map     R3  Resume look     VIEW  Wheel", "MENU  Map     R3  Cursor     L3  Free camera     VIEW  Wheel" };
+				label(w/2,7,prompts[_deck.hintView],white);
+			}
+			else
+			{
+				label(w/2,11,"End this turn?",gold);
+				label(w/2,27,"A   End turn          B   Cancel",white);
+			}
+		}
+		else
+		{
+			const int x0 = w/2, y0 = h/2;
+			const char *const names[] = { "Aimed", "Auto", "Grenade", "Akimbo", "Light", "Flare", "Medic", "Snap" };
+			// A bright edge and a second, inset rim make selection readable
+			// even on monochrome palettes. The transparent corners keep the map visible.
+			for (int y = -96; y <= 96; ++y)
+			for (int x = -96; x <= 96; ++x)
+			{
+				const int r = x*x + y*y;
+				if (r > 96*96) continue;
+				const int sector = direction(x,y);
+				const bool selected = r > 39*39 && sector == _deck.sector;
+				const bool edge = r >= 94*94 || (r >= 39*39 && r < 41*41);
+				const bool inset = selected && (r >= 91*91 || r < 43*43);
+				card->setPixel(x0+x,y0+y, (edge || inset) ? (selected ? gold+3 : rim) : dark);
+			}
+			for (int i=0; i<8; ++i)
+			{
+				const double angle = i * sectorAngle;
+				const double dx = std::sin(angle + sectorAngle/2), dy = -std::cos(angle + sectorAngle/2);
+				card->drawLine(x0+41*dx,y0+41*dy,x0+94*dx,y0+94*dy,rim);
+				const auto color = !(_deck.enabled & (1<<i)) ? dim : i == _deck.sector ? gold : white;
+				label(x0+67*std::sin(angle),y0-67*std::cos(angle),names[i],color);
+			}
+			const int sector = _deck.sector;
+			label(x0,y0-10,sector < 0 ? "Orders" : names[sector],gold);
+			label(x0,y0+3,sector < 0 ? "Choose" : (_deck.enabled & (1<<sector)) ? "A  Select" : "Unavailable",white);
+			label(x0,y0+15,"B  Cancel",white);
+		}
+	}
+	_deck.overlay->setX((screen->w-w)/2);
+	_deck.overlay->setY(hints ? 17 : (screen->h-h)/2);
+	_deck.overlay->blit(screen);
+}
+}
+#endif

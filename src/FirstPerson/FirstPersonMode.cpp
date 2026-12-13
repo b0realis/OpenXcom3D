@@ -3184,6 +3184,9 @@ bool FirstPersonMode::handle(Action *action)
 	}
 	const SDL_Event &event = *action->getDetails();
 	const bool active = isActive();
+#if !SDL_VERSION_ATLEAST(2, 0, 0)
+	if (FirstPerson::deckProfile() && deckEvent(event)) return true;
+#endif
 
 	// The menu key (Escape): the game's menu, always (the owner: "Escape should always go to menu!"): in full 3D, mouse look
 	// on, in 3DIso's flight or free camera too, where the map's Options button (hidden, or the pointer hidden) never heard it.
@@ -4064,6 +4067,9 @@ bool FirstPersonMode::blit()
 	// Our overlays (see drawOverlays). VR mode with the shell drawing the eyes: the HUD's own
 	// picture too, for its quad layer.
 	drawOverlays(screen, false, composing);
+#if !SDL_VERSION_ATLEAST(2, 0, 0)
+	if (FirstPerson::deckProfile() && _game->isState(_state)) drawDeck(screen);
+#endif
 	if (isoAhead && isoPresented)
 	{
 		if (!isoShowLast) _isoView->drawIfAsked();
@@ -4832,6 +4838,27 @@ void FirstPersonMode::updateIsoView()
 		// steeper (from 10 to 80 degrees down), smoothly; drawn in 3D (see FirstPersonView::setIsoTurn).
 		const bool turnExtra = _isoExtrasOn && (_isoExtras & FirstPersonView::IsoExtraTurn);
 		const bool turning = turnExtra && !_isoFlight.on;
+#if !SDL_VERSION_ATLEAST(2, 0, 0)
+		// Treat both sticks as camera-space vectors, even after a rotation.
+		// Preserve subpixel travel so slow pushes work at high frame rates.
+		if (cameraKeys && FirstPerson::deckProfile() && !_deck.wheel && !_deck.confirmEnd && !_isoFreeDrag.button)
+		{
+			double dx = -FirstPerson::controllerAxis(0) * seconds * 250;
+			double dy = -FirstPerson::controllerAxis(1) * seconds * 250;
+			isoMoveOnMap(_isoTurnNow, _isoTiltNow, _isoZoom, dx, dy);
+			_deck.panX += dx; _deck.panY += dy;
+			const int x = (int)_deck.panX, y = (int)_deck.panY;
+			if (x || y) map->getCamera()->scrollXY(x, y, true, true);
+			_deck.panX -= x; _deck.panY -= y;
+			if (turning)
+			{
+				const double speed = seconds * 24 * std::clamp(Options::fpsControllerLookSpeed, 1, 20);
+				_isoTurnTarget += FirstPerson::controllerAxis(2) * speed;
+				_isoTiltTarget = std::clamp(_isoTiltTarget + FirstPerson::controllerAxis(3) * speed * 0.5,
+					_isoFree ? -20.0 : -15.0, _isoFree ? 50.0 : 45.0);
+			}
+		}
+#endif
 		if (_isoFree && (!turnExtra || _isoMode != 1)) setIsoFree(false); // (the free camera only where 3DIso turns; kept in 3D and back)
 		const bool shifted = (SDL_GetModState() & KMOD_SHIFT) != 0;
 		const bool turnLeftKey = cameraKeys && (held(Options::keyFpsIsoTurnLeft) || FirstPerson::controllerButton(FirstPerson::PadRight)), turnRightKey = cameraKeys && (held(Options::keyFpsIsoTurnRight) || FirstPerson::controllerButton(FirstPerson::PadLeft));

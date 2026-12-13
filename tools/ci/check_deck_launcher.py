@@ -9,6 +9,12 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 scripts = runpy.run_path(str(root / "install.py"))
 layout = runpy.run_path(str(root / "steamdeck/use_layout.py"))
+generator = runpy.run_path(str(root / "steamdeck/make_deck_layout.py"))
+template = root / "steamdeck" / layout["DECK_LAYOUT"]
+assert template.read_text() == generator["layout"]()
+assert layout["shortcut_layout"]({"Exe": '"/a b/play-deck.sh"'}) == template.name
+assert layout["shortcut_layout"]({"Exe": "play.sh", "LaunchOptions": "--steam-deck"}) == template.name
+assert layout["shortcut_layout"]({"Exe": "play.sh"}) == layout["LAYOUT"]
 
 
 def executable(path, text):
@@ -26,11 +32,16 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     (user / "options.cfg").write_text(starter)
     executable(tools / "ldd", "#!/bin/sh\nexit 0\n")
     executable(tools / "xrandr", '#!/bin/sh\nprintf "%s\\n" "$SCREENS"\n')
-    executable(tools / "openxcom", '#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/args"\n')
+    executable(tools / "openxcom", '#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/args"\n'
+               'echo "$OXC3D_DECK_PROFILE/$SDL_JOYSTICK_HIDAPI_STEAMDECK" > "$HOME/pad"\n')
+    (game / "steamdeck").mkdir()
+    (game / "steamdeck" / template.name).write_bytes(template.read_bytes())
+    installed = game / ".local/share/Steam/controller_base/templates" / template.name
+    installed.parent.mkdir(parents=True)
     executable(game / "play.sh", scripts["PLAY_SH"])
     executable(game / "play-deck.sh", scripts["DECK_SH"])
     assert layout["is_openxcom3d"]({"Exe": f'"{game}/play-deck.sh"'})
-    env = dict(PATH=str(tools) + os.pathsep + os.defpath, HOME=directory)
+    env = dict(PATH=str(tools) + os.pathsep + os.defpath, HOME=directory, SteamDeck="1", SteamAppId="123")
     # Create the shortcut with the actual scripts, including a space in the path.
     (game / "install.py").write_bytes((root / "install.py").read_bytes())
     (game / "openxcom3d.png").touch()
@@ -60,6 +71,9 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     internal = "eDP-1 connected primary 1280x800+0+0"
     dock = "DP-1 connected primary 1920x1080+1280+0"
     args = launch("-load", "two words.sav", screens=internal)
+    assert (game / "pad").read_text().strip() == "1/0"
+    assert installed.read_bytes() == template.read_bytes()
+    installed.write_text("custom")
     assert value(args, "load") == "two words.sav"
     assert value(args, "displayWidth") == "1280" and value(args, "battlescapeScale") == "4"
     assert value(args, "FPS") == "60" and value(args, "fpsSupersampling") == "0"
@@ -81,6 +95,7 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     assert value(launch("--steam-deck", command="play.sh"), "displayWidth") == "1280"
     assert (user / "options.cfg").read_text() == starter
     regular = launch(command="play.sh")
+    assert (game / "pad").read_text().strip() == "/" and installed.read_text() == "custom"
     assert Path(value(regular, "cfg")) == user and "-displayWidth" not in regular
     user.rename(game / "portable-test")
     for installed in (False, True):

@@ -31,6 +31,9 @@ program = r'''
 #include <stdexcept>
 #include <unordered_set>
 #include <vector>
+// This fixture has no desktop controller. The native controller suite
+// exercises the wheel as part of the same blit on desktop SDL.
+#define SDL_VERSION_ATLEAST(major, minor, patch) 1
 struct SDL_Surface {};
 using Uint32 = unsigned;
 Uint32 SDL_GetTicks(){ static Uint32 now=0; return now+=16; }

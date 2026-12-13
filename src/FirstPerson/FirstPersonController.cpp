@@ -2,6 +2,7 @@
 #if !SDL_VERSION_ATLEAST(2, 0, 0)
 // GPL-3.0-or-later. SDL2 GameController input, also in the SDL 1.2 engine.
 #include "FirstPersonController.h"
+#include "FirstPersonMode.h"
 #include "ControllerKeyboardState.h"
 #include "FirstPersonApi.h"
 #include "../Engine/Action.h"
@@ -15,12 +16,25 @@
 #include <SDL_loadso.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <cstring>
 #include <string>
 
 namespace OpenXcom
 {
 namespace FirstPerson
 {
+bool deckProfile()
+{
+    static const bool onDeck = [] {
+        const char *launcher = std::getenv("OXC3D_DECK_PROFILE");
+        const char *steam = std::getenv("SteamDeck");
+        return (launcher && *launcher == '1') || (steam && *steam == '1');
+    }();
+    return Options::fpsController && (Options::fpsControllerProfile == 2 ||
+        (Options::fpsControllerProfile == 0 && onDeck));
+}
+
 namespace
 {
 // Only opaque handles and SDL2's stable scalar ABI cross this boundary. In particular, never
@@ -40,6 +54,10 @@ struct ControllerApi
     Sint16 (*axis)(void*, int) = nullptr;
     Uint8 (*button)(void*, int) = nullptr;
     const char *(*name)(void*) = nullptr;
+    const char *(*deviceName)(int) = nullptr;
+    int (*sensorEnable)(void*, int, int) = nullptr;
+    int (*sensorRead)(void*, int, float*, int) = nullptr;
+    bool gyroRequested = false, gyroReady = false;
     Uint32 scan = 0;
 
     template<class T> bool symbol(T &target, const char *symbolName)
@@ -70,10 +88,35 @@ struct ControllerApi
             Log(LOG_WARNING) << "Controller support: SDL2 GameController API unavailable.";
             return false;
         }
+        // Optional in older SDL2 runtimes. Basic gamepad support stands alone.
+        symbol(deviceName, "SDL_GameControllerNameForIndex");
+        symbol(sensorEnable, "SDL_GameControllerSetSensorEnabled");
+        symbol(sensorRead, "SDL_GameControllerGetSensorData");
         // SDL_INIT_GAMECONTROLLER also initializes its joystick dependency, reference counted.
         initialized = init(0x00002000u) == 0;
         if (!initialized) { Log(LOG_WARNING) << "Controller support: could not initialize gamepads."; }
         return initialized;
+    }
+
+    void motion(double *degrees)
+    {
+        constexpr int gyro = 2; // SDL_SENSOR_GYRO, radians per second
+        if (!pad || !sensorEnable || !sensorRead) return;
+        if (gyroRequested != Options::fpsControllerGyro)
+        {
+            gyroRequested = Options::fpsControllerGyro;
+            gyroReady = sensorEnable(pad, gyro, gyroRequested) == 0 && gyroRequested;
+            if (gyroRequested && !gyroReady)
+                Log(LOG_INFO) << "Controller gyro unavailable. Use Steam Input gyro as mouse on a virtual gamepad.";
+        }
+        float rate[3] = {};
+        if (!gyroReady || sensorRead(pad, gyro, rate, 3) != 0) return;
+        const double sensitivity = 57.29578 * std::clamp(Options::fpsControllerGyroSpeed, 1, 20) / 5.0;
+        for (int i = 0; i < 2; ++i)
+        {
+            const float value = rate[1-i];
+            if (std::isfinite(value) && std::abs(value) > 0.015f) degrees[i] = -value * sensitivity;
+        }
     }
 
     bool read(PadSample &sample, Uint32 ticks)
@@ -85,17 +128,26 @@ struct ControllerApi
             // Report the disconnect even if another pad is already attached.
             // The new pad must pass the same neutral check as a fresh connection.
             close(pad); pad = nullptr; scan = 0;
+            gyroReady = gyroRequested = false;
             return false;
         }
         if (!pad && (!scan || ticks - scan >= 1000))
         {
             scan = ticks;
-            for (int i = 0, n = count(); i < n; ++i)
-                if (mapped(i) && (pad = open(i)))
+            const int n = count();
+            const bool preferSteam = deckProfile() && deviceName && n > 1;
+            for (int pass = preferSteam ? 0 : 1; pass < 2 && !pad; ++pass)
+            for (int i = 0; i < n; ++i)
+            {
+                if (!mapped(i)) continue;
+                const char *label = preferSteam ? deviceName(i) : nullptr;
+                if (!pass && (!label || (!std::strstr(label, "Steam Virtual") && !std::strstr(label, "Xbox 360")))) continue;
+                if ((pad = open(i)))
                 {
-                    Log(LOG_INFO) << "Controller connected: " << name(pad);
+                    Log(LOG_INFO) << "Controller connected: " << name(pad) << (deckProfile() ? " (Steam Deck layout)" : " (Gamepad layout)");
                     break;
                 }
+            }
         }
         if (!pad) return false;
         for (int i = 0; i < 15; ++i) sample.buttons[i] = button(pad, i) != 0;
@@ -194,6 +246,7 @@ bool screenKeyboardFrame(State *state)
 
 PadSample previous;
 std::array<double, 4> analog{};
+std::array<double, 2> rotation{};
 std::array<bool, PadButtonCount> heldButtons{};
 State *owner = nullptr;
 bool armed = false, captured = false, usingPad = false;
@@ -235,6 +288,31 @@ bool PadSample::neutral() const
         std::none_of(axes.begin(), axes.end(), [](double axis) { return axis != 0; });
 }
 
+// Movie playback runs outside Game::run. Ignore stick drift and require a
+// fresh press so that a held trigger cannot skip two screens.
+bool controllerVideoSkip(Game *game, bool &ready)
+{
+    PadSample pad;
+    if (!Options::fpsController || !game || !game->getMod() || !hasOptionsTab(game->getMod()) ||
+        !(SDL_GetAppState() & SDL_APPINPUTFOCUS) || !api.read(pad, SDL_GetTicks()))
+    {
+        ready = false;
+        return false;
+    }
+    const bool down = pad.buttons[PadStart] || pad.buttons[PadA] || pad.buttons[PadB] ||
+        pad.buttons[PadLT] || pad.buttons[PadRT];
+    const bool skip = ready && down;
+    ready = !down;
+    armed = false;
+    owner = nullptr;
+    return skip;
+}
+
+double controllerGyro(int axis)
+{
+    return axis >= 0 && axis < 2 ? rotation[axis] : 0;
+}
+
 void controllerDeadzone(double &x, double &y, double deadzone)
 {
     const double length = std::sqrt(x * x + y * y);
@@ -255,6 +333,7 @@ bool controllerButton(int button)
 
 void closeControllers()
 {
+    rotation.fill(0);
     if (screenKeyboardFor) screenKeyboard.close();
     screenKeyboardFor = nullptr; screenKeyboardState = nullptr;
     if (screenKeyboard.library) SDL_UnloadObject(screenKeyboard.library);
@@ -275,14 +354,18 @@ void controllerPhysicalEvent(const SDL_Event &event)
     if (event.type == SDL_ACTIVEEVENT && !event.active.gain &&
         (event.active.state & (SDL_APPINPUTFOCUS | SDL_APPACTIVE)))
     {
-        analog.fill(0); heldButtons.fill(false); armed = usingPad = false;
+        rotation.fill(0); analog.fill(0); heldButtons.fill(false); armed = usingPad = false;
+        owner = nullptr; // Drop a wheel whose key-up went to another application.
     }
 }
 
 void controllerFrame(Game *game, State *state)
 {
     const bool screenKeyboardShown = screenKeyboardFrame(state); // (with or without controller support)
-    analog.fill(0); heldButtons.fill(false);
+    rotation.fill(0); analog.fill(0); heldButtons.fill(false);
+    auto *battle = dynamic_cast<BattlescapeState*>(state);
+    auto *mode = FirstPersonMode::controllerMode(battle);
+    const bool deck = deckProfile();
     const Uint32 now = SDL_GetTicks();
     const double elapsed = lastTick ? std::min((now - lastTick) / 1000.0, 0.05) : 0;
     lastTick = now;
@@ -291,11 +374,15 @@ void controllerFrame(Game *game, State *state)
     // (not on the loading screen: its thread is making the game's mod while this frame runs)
     if (!Options::fpsController || dynamic_cast<StartState*>(state) || !game->getMod() || !hasOptionsTab(game->getMod()) || !focused || !api.read(sample, now))
     {
+        if (mode) mode->resetDeck();
         owner = nullptr; armed = false; previous = PadSample{}; usingPad = false; return;
     }
     const bool capture = state->wantsMouseCapture();
-    if (owner != state || captured != capture)
+    static bool deckWasActive = false;
+    if (owner != state || captured != capture || deckWasActive != deck)
     {
+        if (mode) mode->resetDeck();
+        deckWasActive = deck;
         owner = state; captured = capture; armed = false;
         pointerRemainderX = pointerRemainderY = wheelRemainder = 0;
     }
@@ -321,9 +408,15 @@ void controllerFrame(Game *game, State *state)
         }
     }
     auto pressed = [&](int b) { return sample.buttons[b] && !previous.buttons[b]; };
-    const bool battle = dynamic_cast<BattlescapeState*>(state) != nullptr;
+    if (deck && mode && mode->deckInput(sample, previous, now, elapsed))
+    {
+        // Never leak the confirm gesture into a shot or the next popup.
+        previous = sample;
+        return;
+    }
     if (battle) heldButtons = sample.buttons;
-    if (capture) analog = sample.axes;
+    if (capture && sample.buttons[PadLT]) api.motion(rotation.data());
+    if (capture || (deck && mode && !mode->isActive() && !sample.buttons[PadR3])) analog = sample.axes;
     else
     {
         // Logical-screen speed is independent of Display resolution and Retina scaling.
@@ -351,23 +444,26 @@ void controllerFrame(Game *game, State *state)
             wheelRemainder -= wheelRemainder > 0 ? 1 : -1;
         }
     }
-    if (pressed(PadStart)) tap(game, state, SDLK_ESCAPE);
+    if (deck && mode && pressed(PadStart)) mode->toggleView();
+    else if (pressed(PadStart) || (deck && pressed(PadBack))) tap(game, state, SDLK_ESCAPE);
     else if (pressed(PadBack) && battle) tap(game, state, Options::keyBattleFirstPerson);
     else if (pressed(PadR3) && battle) tap(game, state, Options::keyFpsMouseMode);
     else if (pressed(PadY) && battle) tap(game, state, Options::keyBattleInventory);
     else if (pressed(PadX) && capture) tap(game, state, Options::keyBattleReload);
+    else if (deck && mode && !mode->isActive() && pressed(PadX)) tap(game, state, Options::keyBattleKneel);
     else if (pressed(PadB)) tap(game, state, capture ? Options::keyBattleKneel : SDLK_ESCAPE);
     else if (pressed(PadL3) && capture) tap(game, state, Options::keyFpsJump);
-    else if (pressed(PadLB) && battle) static_cast<BattlescapeState*>(state)->btnPrevSoldierClick(nullptr); // OXCE leaves its keyboard binding empty by default.
+    else if (pressed(PadLB) && battle) battle->btnPrevSoldierClick(nullptr); // OXCE leaves its keyboard binding empty by default.
     else if (pressed(PadRB) && battle) tap(game, state, Options::keyBattleNextUnit);
     else if (pressed(PadUp) && battle) tap(game, state, capture ? Options::keyFpsUp : Options::keyBattleLevelUp);
     else if (pressed(PadDown) && battle) tap(game, state, capture ? Options::keyFpsDown : Options::keyBattleLevelDown);
     else if (pressed(PadLeft) && capture) tap(game, state, Options::keyBattleUseLeftHand);
     else if (pressed(PadRight) && capture) tap(game, state, Options::keyBattleUseRightHand);
+    else if (deck && pressed(PadA) && capture) tap(game, state, Options::keyFpsJump);
     else if (pressed(PadA) || pressed(PadRT)) tap(game, state, 0, SDL_BUTTON_LEFT);
     else if (pressed(PadLT) || (!capture && pressed(PadX))) tap(game, state, 0, SDL_BUTTON_RIGHT);
     // A button can open a popup or release the cursor during this frame.
-    if (!game->isState(state) || state->wantsMouseCapture() != capture) { analog.fill(0); heldButtons.fill(false); }
+    if (!game->isState(state) || state->wantsMouseCapture() != capture) { rotation.fill(0); analog.fill(0); heldButtons.fill(false); }
     previous = sample;
 }
 }

@@ -412,7 +412,7 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 	// But the cheats come after them all, and after those the experimental settings, the very last (the owner: "move
 	// cheats to the bottom and experimental voxel models under it to be very last").
 	static const struct { const char *heading; std::vector<const char*> ids; } sections[] = {
-		{ "STR_FPS_SECTION_CONTROLLER", { "fpsController", "fpsControllerDeadzone", "fpsControllerPointerSpeed", "fpsControllerLookSpeed", "fpsControllerInvertY" } },
+		{ "STR_FPS_SECTION_CONTROLLER", { "fpsController", "fpsControllerProfile", "fpsControllerHints", "fpsControllerDeadzone", "fpsControllerPointerSpeed", "fpsControllerLookSpeed", "fpsControllerInvertY", "fpsControllerGyro", "fpsControllerGyroSpeed" } },
 		{ "STR_FPS_SECTION_VIEW", { "fpsSoldierPreview", "fpsMapCamera", "fpsTacticalMap", "fpsTacticalMapIso", "fpsMapWheelLevels", "fpsCameraEyes", "fpsCameraArtifacts", "fpsMouseSensitivity", "fpsInvertMouse", "fpsFieldOfView",
 			"fpsStartInFirstPerson", "fpsAlienTurn3D", "fpsAlienTurnCameras", "fpsAlienTurnFacing", "fpsFallenSoldierCamera", "fpsEyeLower", "fpsHeadBob" } },
 		{ "STR_FPS_SECTION_MOVEMENT", { "fpsTurnCost", "fpsSidestepFaceView", "fpsMovement", "fpsWalkSpeed", "fpsFlightCost", "fpsFlightCostOverride", "fpsVault",
@@ -606,6 +606,11 @@ std::string OptionsFirstPersonState::valueText(const OptionInfo &option) const
 		}
 		return *option.asBool() ? std::string(tr("STR_YES")) : std::string(tr("STR_NO"));
 	case OPTION_INT:
+		if (option.id() == "fpsControllerProfile")
+		{
+			static const char *const names[] = { "STR_FPS_PAD_AUTO", "STR_FPS_PAD_STANDARD", "STR_FPS_PAD_DECK" };
+			return std::string(tr(names[std::clamp(*option.asInt(), 0, 2)]));
+		}
 		// Sprite upscaling is a choice of four, shown by name.
 		if (option.id() == "fpsSpriteUpscale")
 		{
@@ -1092,7 +1097,11 @@ void OptionsFirstPersonState::lstOptionsClick(Action *action)
 		{
 			*value = std::clamp(*value + direction, 5, 40);
 		}
-		else if (value == &Options::fpsControllerPointerSpeed || value == &Options::fpsControllerLookSpeed)
+		else if (value == &Options::fpsControllerProfile)
+		{
+			*value = (std::clamp(*value, 0, 2) + direction + 3) % 3;
+		}
+		else if (value == &Options::fpsControllerPointerSpeed || value == &Options::fpsControllerLookSpeed || value == &Options::fpsControllerGyroSpeed)
 		{
 			*value = std::clamp(*value + direction, 1, 20);
 		}

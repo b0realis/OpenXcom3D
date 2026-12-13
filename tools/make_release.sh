@@ -75,7 +75,8 @@ chmod +x "$R/play.sh" "$R/play-deck.sh" "$R/bin/openxcom"
 cp "$ROOT/install.py" "$ROOT/README.md" "$ROOT/OpenXcom3D_manual.md" "$ROOT/openxcom3d.patch" "$R/"
 # the Steam Deck controller layout, and the script that makes Steam use it for OpenXcom3D
 mkdir -p "$R/steamdeck"
-cp "$ROOT/steamdeck/controller_neptune_openxcom3d.vdf" "$ROOT/steamdeck/add_controller_layout.sh" "$ROOT/steamdeck/use_layout.py" "$R/steamdeck/"
+cp "$ROOT/steamdeck/controller_neptune_openxcom3d.vdf" "$ROOT/steamdeck/controller_neptune_oxc3d_deck.vdf" \
+   "$ROOT/steamdeck/add_controller_layout.sh" "$ROOT/steamdeck/use_layout.py" "$R/steamdeck/"
 cp "$ROOT/OpenXcom/LICENSE.txt" "$R/LICENSE.txt"
 # the logo: the icon of the menu entry install.py --desktop makes (256 pixels, sharp in any launcher),
 # and the picture itself

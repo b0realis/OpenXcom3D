@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Makes Steam use OpenXcom3D's Steam Deck controller layout (controller_neptune_openxcom3d.vdf)
+Selects the Deck gamepad layout for the Deck launcher and the keyboard layout
 for the OpenXcom3D shortcuts in your Steam library (play-deck.sh or play.sh in an OpenXcom3D folder, or the
 OpenXcom3D AppImage, added as non-Steam games):
 
@@ -20,6 +20,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAYOUT = "controller_neptune_openxcom3d.vdf"
+DECK_LAYOUT = "controller_neptune_oxc3d_deck.vdf"
 HOME = os.path.expanduser("~")
 # Steam's folders: installed natively (two names for it) or as a Flatpak.
 STEAM_ROOTS = [os.path.join(HOME, ".local/share/Steam"), os.path.join(HOME, ".steam/steam"),
@@ -101,6 +102,14 @@ def is_openxcom3d(shortcut):
     return "openxcom3d" in exe.lower() and (file in ("play.sh", "play-deck.sh") or file.lower().endswith(".appimage"))
 
 
+def shortcut_layout(shortcut):
+    exe = (shortcut.get("Exe") or shortcut.get("exe") or "").strip('"')
+    flags = (shortcut.get("LaunchOptions") or shortcut.get("launchoptions") or "").split()
+    if os.path.basename(exe) == "play-deck.sh" or any(flag in flags for flag in ("--steam-deck", "--1080p", "--handheld")):
+        return DECK_LAYOUT
+    return LAYOUT
+
+
 def main():
     roots = [root for root in STEAM_ROOTS if os.path.isdir(os.path.join(root, "controller_base"))]
     seen = set()
@@ -113,7 +122,8 @@ def main():
         # 1. The layout among Steam's templates.
         templates = os.path.join(root, "controller_base", "templates")
         os.makedirs(templates, exist_ok=True)
-        shutil.copy(os.path.join(HERE, LAYOUT), os.path.join(templates, LAYOUT))
+        for template in (LAYOUT, DECK_LAYOUT):
+            shutil.copy(os.path.join(HERE, template), os.path.join(templates, template))
         print("Layout added to %s" % templates)
 
         # 2. and 3. Each Steam user's OpenXcom3D shortcuts, set to use it.
@@ -137,7 +147,7 @@ def main():
             for shortcut in shortcuts:
                 name = shortcut.get("AppName") or shortcut.get("appname") or ""
                 for key in configset_keys(name):
-                    games[key] = {"template": LAYOUT}
+                    games[key] = {"template": shortcut_layout(shortcut)}
                 print("Steam user %s: '%s' uses the OpenXcom3D layout" % (user, name))
                 found_any = True
             with open(configset_file, "w", encoding="utf-8") as out:

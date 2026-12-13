@@ -4,7 +4,36 @@ Native controller support is enabled by default when the OpenXcom3D mod is enabl
 
 For a **Steam Controller**, add the game to Steam and select a **Gamepad** Steam Input layout. Configure its right trackpad as a right joystick for this layout. Steam supplies the mapped gamepad; the game does not require a Steamworks account or SDK. You can instead keep the existing Steam Deck keyboard/mouse layout: turn **Controller support** off to avoid two mappings acting on the same input. That layout uses Steam's keyboard; the native gamepad layout uses the built-in keyboard below.
 
-## Default controls
+## Steam Deck
+
+Choose **OpenXcom3D - Deck** under the Steam shortcut’s **Controller settings → Templates**, then apply it. A first run of `play-deck.sh` installs the template on a standard Deck. Use **Edit Layout** to customize it. For automatic setup in Desktop Mode, run `steamdeck/add_controller_layout.sh` after adding the shortcut. That script restarts Steam, backs up its layout selections and assigns the Deck template to Deck launches. Regular `play.sh` shortcuts keep the keyboard and mouse template.
+
+In **Options → 3D View**, leave **Controller support** on and **Controller layout** on **Auto**. You can adjust the deadzone, look and pointer speeds, inversion and Deck hints. The Gamepad layout restores the standard controller bindings. For optional gyro with a virtual controller, set Steam Input to **Gyro as Mouse** while L2 is held. Use the in-game gyro option only for controllers exposing a gyro directly.
+
+| Control | Map | First person |
+|---|---|---|
+| Menu ☰ (right) | Enter the selected soldier’s view | Return to the map |
+| View ⧉ (left), tap | Game menu or Escape | Game menu or Escape |
+| Left stick | Pan | Walk and strafe |
+| L3 | Toggle free camera in 3DIso | Return to 3DIso in free camera |
+| Right stick | Rotate and tilt in 3DIso | Look |
+| R3 | Tap to reset 3DIso, hold and use left stick for a pointer | Release cursor or resume mouse look |
+| Right pad | Point and click | Look or use the released cursor |
+| R2 / L2 | Select / right click | Fire / zoom |
+| A / B | Select / back | Jump / kneel |
+| X / Y | Kneel / inventory | Reload / inventory |
+| L1 / R1 | Previous / next soldier | Previous / next soldier |
+| D-pad up / down | Change floor | Ascend / descend |
+| D-pad left / right | Rotate 3DIso in steps | Select hand |
+| L4 / R4 | | Lean left / right with Lean enabled |
+| L5 / R5 | Night vision / open facing door | Night vision / open facing door |
+| Hold R5 | Confirm end turn with A or cancel with B | Same |
+
+**Radial menu.** Touch the left pad and slide towards a command. Click the pad or press A to confirm. Lift without clicking or press B to cancel. With a standard gamepad template, hold View and use the right stick and A. Snap, Aimed and Auto choose a firing mode. Grenade, Medic and Flare use the corresponding hand menu or open inventory for packed items. In first person Flare uses the existing light effect. Light and Akimbo toggle their respective modes. Dimmed choices are unavailable for the current soldier. The normal time unit and equipment rules still apply.
+
+In menus, use the right pad or left stick to point, A to select and View to go back. Press A, B, Menu or a trigger to skip the intro. Release the controls after switching screens so a held input cannot trigger another action.
+
+## Standard gamepad controls
 
 Xbox names are followed by their PS4 equivalents. Position is the same on both controllers.
 

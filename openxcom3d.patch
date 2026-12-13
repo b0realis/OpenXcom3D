@@ -1076,10 +1076,10 @@ index 000000000..85c5a38cb
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..9f12d2336
+index 000000000..21bd55a9d
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,913 @@
+@@ -0,0 +1,924 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1984,6 +1984,17 @@ index 000000000..9f12d2336
 +
 +  STR_FPS_SECTION_CONTROLLER: "Controller"
 +  STR_FPS_CONTROLLER: "Controller support"
++  STR_FPS_CONTROLLER_PROFILE: "Controller layout"
++  STR_FPS_CONTROLLER_PROFILE_DESC: "Auto uses the Deck layout with the Deck launcher or Steam on Deck. Choose Gamepad for standard controls."
++  STR_FPS_PAD_AUTO: "Auto"
++  STR_FPS_PAD_STANDARD: "Gamepad"
++  STR_FPS_PAD_DECK: "Steam Deck"
++  STR_FPS_CONTROLLER_HINTS: "Deck button hints"
++  STR_FPS_CONTROLLER_HINTS_DESC: "Briefly show the Deck controls when entering a battle or switching view."
++  STR_FPS_CONTROLLER_GYRO: "Gyro aim on L2"
++  STR_FPS_CONTROLLER_GYRO_DESC: "Use the controller gyro while aiming in first person. For virtual pads use Steam Input gyro as mouse instead."
++  STR_FPS_CONTROLLER_GYRO_SPEED: "Gyro sensitivity"
++  STR_FPS_CONTROLLER_GYRO_SPEED_DESC: "Higher values turn the view further for the same controller tilt."
 +  STR_FPS_CONTROLLER_DESC: "Xbox/PlayStation pads in all screens; Steam Controller in Steam Input's gamepad mode. Off with a Steam keyboard/mouse layout."
 +  STR_FPS_CONTROLLER_DEADZONE: "Controller deadzone (%)"
 +  STR_FPS_CONTROLLER_DEADZONE_DESC: "Stick travel ignored around the centre (5-40%). Raise this if the pointer or view drifts."
@@ -26041,10 +26052,10 @@ index 72a9319ec..7ded0edf2 100644
  	void think() override;
  };
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 839f80345..a4ab2a9cf 100644
+index 839f80345..fdd09e277 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -441,10 +441,64 @@ set ( rapidyaml_src
+@@ -441,10 +441,65 @@ set ( rapidyaml_src
  
  )
  
@@ -26061,6 +26072,7 @@ index 839f80345..a4ab2a9cf 100644
 +    FirstPerson/FirstPersonGpuWindows.cpp
 +    FirstPerson/FirstPersonPresent.cpp
 +    FirstPerson/FirstPersonMode.cpp
++    FirstPerson/FirstPersonModeDeck.cpp
 +    FirstPerson/FirstPersonModeCamera.cpp
 +    FirstPerson/FirstPersonModeHud.cpp
 +    FirstPerson/FirstPersonModeMovement.cpp
@@ -26109,7 +26121,7 @@ index 839f80345..a4ab2a9cf 100644
      ${engine_src}
      ${geoscape_src}
      ${interface_src}
-@@ -627,7 +681,10 @@ if (WIN32)
+@@ -627,7 +682,10 @@ if (WIN32)
    set(WIN32_LIBS imagehlp dbghelp)
  endif(WIN32)
  
@@ -26311,6 +26323,57 @@ index 101d6c2c9..b616d4883 100644
  	/// Searches the data folders and returns the full path for a data file
  	/// when given a relative path, like "units/zombie.pck".  returns the passed-in
  	/// filename if the file is not found
+diff --git a/src/Engine/FlcPlayer.cpp b/src/Engine/FlcPlayer.cpp
+index 11061b252..425e21ad3 100644
+--- a/src/Engine/FlcPlayer.cpp
++++ b/src/Engine/FlcPlayer.cpp
+@@ -27,6 +27,7 @@
+ #endif
+ #endif
+ #include "FlcPlayer.h"
++#include "../FirstPerson/FirstPersonController.h"
+ #include <algorithm>
+ #include <cassert>
+ #include <string.h>
+@@ -194,6 +195,7 @@ void FlcPlayer::deInit()
+ void FlcPlayer::play(bool skipLastFrame)
+ {
+ 	_playingState = PLAYING;
++	_padArmed = false;
+ 
+ 	// Vertically center the video
+ 	_dy = (_mainScreen->h - _headerHeight) / 2;
+@@ -223,13 +225,17 @@ void FlcPlayer::play(bool skipLastFrame)
+ void FlcPlayer::delay(Uint32 milliseconds)
+ {
+ 	Uint32 pauseStart = SDL_GetTicks();
+-	while(_playingState != SKIPPED && SDL_GetTicks() < (pauseStart + milliseconds))
++	while(_playingState != SKIPPED && SDL_GetTicks() - pauseStart < milliseconds)
+ 	{
+ 		SDLPolling();
++		SDL_Delay(1);
+ 	}
+ }
+ void FlcPlayer::SDLPolling()
+ {
++	// Movies run outside Game::run. Consume the press here so the next
++	// screen cannot inherit a held button.
++	if (FirstPerson::controllerVideoSkip(_game, _padArmed)) _playingState = SKIPPED;
+ 	SDL_Event event;
+ 	while (SDL_PollEvent(&event))
+ 	{
+diff --git a/src/Engine/FlcPlayer.h b/src/Engine/FlcPlayer.h
+index ada434120..23cee97c4 100644
+--- a/src/Engine/FlcPlayer.h
++++ b/src/Engine/FlcPlayer.h
+@@ -33,6 +33,7 @@ class Game;
+ class FlcPlayer
+ {
+ private:
++	bool _padArmed = false;
+ 
+ 	Uint8 *_fileBuf;
+ 	Uint32 _fileSize;
 diff --git a/src/Engine/Game.cpp b/src/Engine/Game.cpp
 index f3533971d..467ebf528 100644
 --- a/src/Engine/Game.cpp
@@ -28173,10 +28236,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..51b0f4729
+index 000000000..a152be73b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3569 @@
+@@ -0,0 +1,3575 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -28274,6 +28337,8 @@ index 000000000..51b0f4729
 +namespace Options
 +{
 +bool fpsController = true, fpsControllerInvertY = false;
++bool fpsControllerHints = true, fpsControllerGyro = false;
++int fpsControllerProfile = 0, fpsControllerGyroSpeed = 5;
 +int fpsControllerDeadzone = 18, fpsControllerPointerSpeed = 5, fpsControllerLookSpeed = 5;
 +}
 +
@@ -29821,6 +29886,10 @@ index 000000000..51b0f4729
 +	// of view across the screen, in degrees (50 to 110).
 +#if !SDL_VERSION_ATLEAST(2, 0, 0) // Desktop controller bridge; Quest keeps its existing VR input.
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsController", &fpsController, true, "STR_FPS_CONTROLLER", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerProfile", &fpsControllerProfile, 0, "STR_FPS_CONTROLLER_PROFILE", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerHints", &fpsControllerHints, true, "STR_FPS_CONTROLLER_HINTS", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerGyro", &fpsControllerGyro, false, "STR_FPS_CONTROLLER_GYRO", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerGyroSpeed", &fpsControllerGyroSpeed, 5, "STR_FPS_CONTROLLER_GYRO_SPEED", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerDeadzone", &fpsControllerDeadzone, 18, "STR_FPS_CONTROLLER_DEADZONE", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerPointerSpeed", &fpsControllerPointerSpeed, 5, "STR_FPS_CONTROLLER_POINTER", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerLookSpeed", &fpsControllerLookSpeed, 5, "STR_FPS_CONTROLLER_LOOK", category));
@@ -33195,14 +33264,15 @@ index 000000000..41a2bb45c
 +}
 diff --git a/src/FirstPerson/FirstPersonController.cpp b/src/FirstPerson/FirstPersonController.cpp
 new file mode 100644
-index 000000000..a924ade72
+index 000000000..787f1425c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonController.cpp
-@@ -0,0 +1,376 @@
+@@ -0,0 +1,472 @@
 +#include <SDL.h>
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
 +// GPL-3.0-or-later. SDL2 GameController input, also in the SDL 1.2 engine.
 +#include "FirstPersonController.h"
++#include "FirstPersonMode.h"
 +#include "ControllerKeyboardState.h"
 +#include "FirstPersonApi.h"
 +#include "../Engine/Action.h"
@@ -33216,12 +33286,25 @@ index 000000000..a924ade72
 +#include <SDL_loadso.h>
 +#include <algorithm>
 +#include <cmath>
++#include <cstdlib>
++#include <cstring>
 +#include <string>
 +
 +namespace OpenXcom
 +{
 +namespace FirstPerson
 +{
++bool deckProfile()
++{
++    static const bool onDeck = [] {
++        const char *launcher = std::getenv("OXC3D_DECK_PROFILE");
++        const char *steam = std::getenv("SteamDeck");
++        return (launcher && *launcher == '1') || (steam && *steam == '1');
++    }();
++    return Options::fpsController && (Options::fpsControllerProfile == 2 ||
++        (Options::fpsControllerProfile == 0 && onDeck));
++}
++
 +namespace
 +{
 +// Only opaque handles and SDL2's stable scalar ABI cross this boundary. In particular, never
@@ -33241,6 +33324,10 @@ index 000000000..a924ade72
 +    Sint16 (*axis)(void*, int) = nullptr;
 +    Uint8 (*button)(void*, int) = nullptr;
 +    const char *(*name)(void*) = nullptr;
++    const char *(*deviceName)(int) = nullptr;
++    int (*sensorEnable)(void*, int, int) = nullptr;
++    int (*sensorRead)(void*, int, float*, int) = nullptr;
++    bool gyroRequested = false, gyroReady = false;
 +    Uint32 scan = 0;
 +
 +    template<class T> bool symbol(T &target, const char *symbolName)
@@ -33271,10 +33358,35 @@ index 000000000..a924ade72
 +            Log(LOG_WARNING) << "Controller support: SDL2 GameController API unavailable.";
 +            return false;
 +        }
++        // Optional in older SDL2 runtimes. Basic gamepad support stands alone.
++        symbol(deviceName, "SDL_GameControllerNameForIndex");
++        symbol(sensorEnable, "SDL_GameControllerSetSensorEnabled");
++        symbol(sensorRead, "SDL_GameControllerGetSensorData");
 +        // SDL_INIT_GAMECONTROLLER also initializes its joystick dependency, reference counted.
 +        initialized = init(0x00002000u) == 0;
 +        if (!initialized) { Log(LOG_WARNING) << "Controller support: could not initialize gamepads."; }
 +        return initialized;
++    }
++
++    void motion(double *degrees)
++    {
++        constexpr int gyro = 2; // SDL_SENSOR_GYRO, radians per second
++        if (!pad || !sensorEnable || !sensorRead) return;
++        if (gyroRequested != Options::fpsControllerGyro)
++        {
++            gyroRequested = Options::fpsControllerGyro;
++            gyroReady = sensorEnable(pad, gyro, gyroRequested) == 0 && gyroRequested;
++            if (gyroRequested && !gyroReady)
++                Log(LOG_INFO) << "Controller gyro unavailable. Use Steam Input gyro as mouse on a virtual gamepad.";
++        }
++        float rate[3] = {};
++        if (!gyroReady || sensorRead(pad, gyro, rate, 3) != 0) return;
++        const double sensitivity = 57.29578 * std::clamp(Options::fpsControllerGyroSpeed, 1, 20) / 5.0;
++        for (int i = 0; i < 2; ++i)
++        {
++            const float value = rate[1-i];
++            if (std::isfinite(value) && std::abs(value) > 0.015f) degrees[i] = -value * sensitivity;
++        }
 +    }
 +
 +    bool read(PadSample &sample, Uint32 ticks)
@@ -33286,17 +33398,26 @@ index 000000000..a924ade72
 +            // Report the disconnect even if another pad is already attached.
 +            // The new pad must pass the same neutral check as a fresh connection.
 +            close(pad); pad = nullptr; scan = 0;
++            gyroReady = gyroRequested = false;
 +            return false;
 +        }
 +        if (!pad && (!scan || ticks - scan >= 1000))
 +        {
 +            scan = ticks;
-+            for (int i = 0, n = count(); i < n; ++i)
-+                if (mapped(i) && (pad = open(i)))
++            const int n = count();
++            const bool preferSteam = deckProfile() && deviceName && n > 1;
++            for (int pass = preferSteam ? 0 : 1; pass < 2 && !pad; ++pass)
++            for (int i = 0; i < n; ++i)
++            {
++                if (!mapped(i)) continue;
++                const char *label = preferSteam ? deviceName(i) : nullptr;
++                if (!pass && (!label || (!std::strstr(label, "Steam Virtual") && !std::strstr(label, "Xbox 360")))) continue;
++                if ((pad = open(i)))
 +                {
-+                    Log(LOG_INFO) << "Controller connected: " << name(pad);
++                    Log(LOG_INFO) << "Controller connected: " << name(pad) << (deckProfile() ? " (Steam Deck layout)" : " (Gamepad layout)");
 +                    break;
 +                }
++            }
 +        }
 +        if (!pad) return false;
 +        for (int i = 0; i < 15; ++i) sample.buttons[i] = button(pad, i) != 0;
@@ -33395,6 +33516,7 @@ index 000000000..a924ade72
 +
 +PadSample previous;
 +std::array<double, 4> analog{};
++std::array<double, 2> rotation{};
 +std::array<bool, PadButtonCount> heldButtons{};
 +State *owner = nullptr;
 +bool armed = false, captured = false, usingPad = false;
@@ -33436,6 +33558,31 @@ index 000000000..a924ade72
 +        std::none_of(axes.begin(), axes.end(), [](double axis) { return axis != 0; });
 +}
 +
++// Movie playback runs outside Game::run. Ignore stick drift and require a
++// fresh press so that a held trigger cannot skip two screens.
++bool controllerVideoSkip(Game *game, bool &ready)
++{
++    PadSample pad;
++    if (!Options::fpsController || !game || !game->getMod() || !hasOptionsTab(game->getMod()) ||
++        !(SDL_GetAppState() & SDL_APPINPUTFOCUS) || !api.read(pad, SDL_GetTicks()))
++    {
++        ready = false;
++        return false;
++    }
++    const bool down = pad.buttons[PadStart] || pad.buttons[PadA] || pad.buttons[PadB] ||
++        pad.buttons[PadLT] || pad.buttons[PadRT];
++    const bool skip = ready && down;
++    ready = !down;
++    armed = false;
++    owner = nullptr;
++    return skip;
++}
++
++double controllerGyro(int axis)
++{
++    return axis >= 0 && axis < 2 ? rotation[axis] : 0;
++}
++
 +void controllerDeadzone(double &x, double &y, double deadzone)
 +{
 +    const double length = std::sqrt(x * x + y * y);
@@ -33456,6 +33603,7 @@ index 000000000..a924ade72
 +
 +void closeControllers()
 +{
++    rotation.fill(0);
 +    if (screenKeyboardFor) screenKeyboard.close();
 +    screenKeyboardFor = nullptr; screenKeyboardState = nullptr;
 +    if (screenKeyboard.library) SDL_UnloadObject(screenKeyboard.library);
@@ -33476,14 +33624,18 @@ index 000000000..a924ade72
 +    if (event.type == SDL_ACTIVEEVENT && !event.active.gain &&
 +        (event.active.state & (SDL_APPINPUTFOCUS | SDL_APPACTIVE)))
 +    {
-+        analog.fill(0); heldButtons.fill(false); armed = usingPad = false;
++        rotation.fill(0); analog.fill(0); heldButtons.fill(false); armed = usingPad = false;
++        owner = nullptr; // Drop a wheel whose key-up went to another application.
 +    }
 +}
 +
 +void controllerFrame(Game *game, State *state)
 +{
 +    const bool screenKeyboardShown = screenKeyboardFrame(state); // (with or without controller support)
-+    analog.fill(0); heldButtons.fill(false);
++    rotation.fill(0); analog.fill(0); heldButtons.fill(false);
++    auto *battle = dynamic_cast<BattlescapeState*>(state);
++    auto *mode = FirstPersonMode::controllerMode(battle);
++    const bool deck = deckProfile();
 +    const Uint32 now = SDL_GetTicks();
 +    const double elapsed = lastTick ? std::min((now - lastTick) / 1000.0, 0.05) : 0;
 +    lastTick = now;
@@ -33492,11 +33644,15 @@ index 000000000..a924ade72
 +    // (not on the loading screen: its thread is making the game's mod while this frame runs)
 +    if (!Options::fpsController || dynamic_cast<StartState*>(state) || !game->getMod() || !hasOptionsTab(game->getMod()) || !focused || !api.read(sample, now))
 +    {
++        if (mode) mode->resetDeck();
 +        owner = nullptr; armed = false; previous = PadSample{}; usingPad = false; return;
 +    }
 +    const bool capture = state->wantsMouseCapture();
-+    if (owner != state || captured != capture)
++    static bool deckWasActive = false;
++    if (owner != state || captured != capture || deckWasActive != deck)
 +    {
++        if (mode) mode->resetDeck();
++        deckWasActive = deck;
 +        owner = state; captured = capture; armed = false;
 +        pointerRemainderX = pointerRemainderY = wheelRemainder = 0;
 +    }
@@ -33522,9 +33678,15 @@ index 000000000..a924ade72
 +        }
 +    }
 +    auto pressed = [&](int b) { return sample.buttons[b] && !previous.buttons[b]; };
-+    const bool battle = dynamic_cast<BattlescapeState*>(state) != nullptr;
++    if (deck && mode && mode->deckInput(sample, previous, now, elapsed))
++    {
++        // Never leak the confirm gesture into a shot or the next popup.
++        previous = sample;
++        return;
++    }
 +    if (battle) heldButtons = sample.buttons;
-+    if (capture) analog = sample.axes;
++    if (capture && sample.buttons[PadLT]) api.motion(rotation.data());
++    if (capture || (deck && mode && !mode->isActive() && !sample.buttons[PadR3])) analog = sample.axes;
 +    else
 +    {
 +        // Logical-screen speed is independent of Display resolution and Retina scaling.
@@ -33552,23 +33714,26 @@ index 000000000..a924ade72
 +            wheelRemainder -= wheelRemainder > 0 ? 1 : -1;
 +        }
 +    }
-+    if (pressed(PadStart)) tap(game, state, SDLK_ESCAPE);
++    if (deck && mode && pressed(PadStart)) mode->toggleView();
++    else if (pressed(PadStart) || (deck && pressed(PadBack))) tap(game, state, SDLK_ESCAPE);
 +    else if (pressed(PadBack) && battle) tap(game, state, Options::keyBattleFirstPerson);
 +    else if (pressed(PadR3) && battle) tap(game, state, Options::keyFpsMouseMode);
 +    else if (pressed(PadY) && battle) tap(game, state, Options::keyBattleInventory);
 +    else if (pressed(PadX) && capture) tap(game, state, Options::keyBattleReload);
++    else if (deck && mode && !mode->isActive() && pressed(PadX)) tap(game, state, Options::keyBattleKneel);
 +    else if (pressed(PadB)) tap(game, state, capture ? Options::keyBattleKneel : SDLK_ESCAPE);
 +    else if (pressed(PadL3) && capture) tap(game, state, Options::keyFpsJump);
-+    else if (pressed(PadLB) && battle) static_cast<BattlescapeState*>(state)->btnPrevSoldierClick(nullptr); // OXCE leaves its keyboard binding empty by default.
++    else if (pressed(PadLB) && battle) battle->btnPrevSoldierClick(nullptr); // OXCE leaves its keyboard binding empty by default.
 +    else if (pressed(PadRB) && battle) tap(game, state, Options::keyBattleNextUnit);
 +    else if (pressed(PadUp) && battle) tap(game, state, capture ? Options::keyFpsUp : Options::keyBattleLevelUp);
 +    else if (pressed(PadDown) && battle) tap(game, state, capture ? Options::keyFpsDown : Options::keyBattleLevelDown);
 +    else if (pressed(PadLeft) && capture) tap(game, state, Options::keyBattleUseLeftHand);
 +    else if (pressed(PadRight) && capture) tap(game, state, Options::keyBattleUseRightHand);
++    else if (deck && pressed(PadA) && capture) tap(game, state, Options::keyFpsJump);
 +    else if (pressed(PadA) || pressed(PadRT)) tap(game, state, 0, SDL_BUTTON_LEFT);
 +    else if (pressed(PadLT) || (!capture && pressed(PadX))) tap(game, state, 0, SDL_BUTTON_RIGHT);
 +    // A button can open a popup or release the cursor during this frame.
-+    if (!game->isState(state) || state->wantsMouseCapture() != capture) { analog.fill(0); heldButtons.fill(false); }
++    if (!game->isState(state) || state->wantsMouseCapture() != capture) { rotation.fill(0); analog.fill(0); heldButtons.fill(false); }
 +    previous = sample;
 +}
 +}
@@ -33577,10 +33742,10 @@ index 000000000..a924ade72
 +#endif
 diff --git a/src/FirstPerson/FirstPersonController.h b/src/FirstPerson/FirstPersonController.h
 new file mode 100644
-index 000000000..260782a25
+index 000000000..5b9e11212
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonController.h
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,44 @@
 +#pragma once
 +// GPL-3.0-or-later. Native, mapped gamepad input shared by all game screens.
 +#include <array>
@@ -33592,8 +33757,8 @@ index 000000000..260782a25
 +class State;
 +namespace Options
 +{
-+extern bool fpsController, fpsControllerInvertY;
-+extern int fpsControllerDeadzone, fpsControllerPointerSpeed, fpsControllerLookSpeed;
++extern bool fpsController, fpsControllerInvertY, fpsControllerHints, fpsControllerGyro;
++extern int fpsControllerDeadzone, fpsControllerPointerSpeed, fpsControllerLookSpeed, fpsControllerProfile, fpsControllerGyroSpeed;
 +}
 +namespace FirstPerson
 +{
@@ -33613,9 +33778,15 @@ index 000000000..260782a25
 +// The separate Quest/Android engine patch has its own VR controls and no desktop input hook.
 +inline double controllerAxis(int) { return 0; }
 +inline bool controllerButton(int) { return false; }
++inline bool deckProfile() { return false; }
++inline double controllerGyro(int) { return 0; }
++inline bool controllerVideoSkip(Game *, bool &) { return false; }
 +#else
 +double controllerAxis(int axis);
 +bool controllerButton(int button);
++bool deckProfile();
++double controllerGyro(int axis);
++bool controllerVideoSkip(Game *game, bool &armed);
 +#endif
 +}
 +}
@@ -49733,10 +49904,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..7b24fc7ad
+index 000000000..414705e19
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6061 @@
+@@ -0,0 +1,6088 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -52923,6 +53094,9 @@ index 000000000..7b24fc7ad
 +	}
 +	const SDL_Event &event = *action->getDetails();
 +	const bool active = isActive();
++#if !SDL_VERSION_ATLEAST(2, 0, 0)
++	if (FirstPerson::deckProfile() && deckEvent(event)) return true;
++#endif
 +
 +	// The menu key (Escape): the game's menu, always (the owner: "Escape should always go to menu!"): in full 3D, mouse look
 +	// on, in 3DIso's flight or free camera too, where the map's Options button (hidden, or the pointer hidden) never heard it.
@@ -53803,6 +53977,9 @@ index 000000000..7b24fc7ad
 +	// Our overlays (see drawOverlays). VR mode with the shell drawing the eyes: the HUD's own
 +	// picture too, for its quad layer.
 +	drawOverlays(screen, false, composing);
++#if !SDL_VERSION_ATLEAST(2, 0, 0)
++	if (FirstPerson::deckProfile() && _game->isState(_state)) drawDeck(screen);
++#endif
 +	if (isoAhead && isoPresented)
 +	{
 +		if (!isoShowLast) _isoView->drawIfAsked();
@@ -54571,6 +54748,27 @@ index 000000000..7b24fc7ad
 +		// steeper (from 10 to 80 degrees down), smoothly; drawn in 3D (see FirstPersonView::setIsoTurn).
 +		const bool turnExtra = _isoExtrasOn && (_isoExtras & FirstPersonView::IsoExtraTurn);
 +		const bool turning = turnExtra && !_isoFlight.on;
++#if !SDL_VERSION_ATLEAST(2, 0, 0)
++		// Treat both sticks as camera-space vectors, even after a rotation.
++		// Preserve subpixel travel so slow pushes work at high frame rates.
++		if (cameraKeys && FirstPerson::deckProfile() && !_deck.wheel && !_deck.confirmEnd && !_isoFreeDrag.button)
++		{
++			double dx = -FirstPerson::controllerAxis(0) * seconds * 250;
++			double dy = -FirstPerson::controllerAxis(1) * seconds * 250;
++			isoMoveOnMap(_isoTurnNow, _isoTiltNow, _isoZoom, dx, dy);
++			_deck.panX += dx; _deck.panY += dy;
++			const int x = (int)_deck.panX, y = (int)_deck.panY;
++			if (x || y) map->getCamera()->scrollXY(x, y, true, true);
++			_deck.panX -= x; _deck.panY -= y;
++			if (turning)
++			{
++				const double speed = seconds * 24 * std::clamp(Options::fpsControllerLookSpeed, 1, 20);
++				_isoTurnTarget += FirstPerson::controllerAxis(2) * speed;
++				_isoTiltTarget = std::clamp(_isoTiltTarget + FirstPerson::controllerAxis(3) * speed * 0.5,
++					_isoFree ? -20.0 : -15.0, _isoFree ? 50.0 : 45.0);
++			}
++		}
++#endif
 +		if (_isoFree && (!turnExtra || _isoMode != 1)) setIsoFree(false); // (the free camera only where 3DIso turns; kept in 3D and back)
 +		const bool shifted = (SDL_GetModState() & KMOD_SHIFT) != 0;
 +		const bool turnLeftKey = cameraKeys && (held(Options::keyFpsIsoTurnLeft) || FirstPerson::controllerButton(FirstPerson::PadRight)), turnRightKey = cameraKeys && (held(Options::keyFpsIsoTurnRight) || FirstPerson::controllerButton(FirstPerson::PadLeft));
@@ -55800,10 +55998,10 @@ index 000000000..7b24fc7ad
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..cd9ae4bd5
+index 000000000..780a4c3a9
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1947 @@
+@@ -0,0 +1,1970 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -55871,6 +56069,7 @@ index 000000000..cd9ae4bd5
 +{
 +
 +class Action;
++namespace FirstPerson { struct PadSample; }
 +class Bar;
 +class BattleItem;
 +struct BattleAction;
@@ -55958,6 +56157,11 @@ index 000000000..cd9ae4bd5
 +	bool blit();
 +	/// Should the mouse be captured for mouse look right now?
 +	bool wantsMouseCapture() const;
++#if !SDL_VERSION_ATLEAST(2, 0, 0)
++	static FirstPersonMode *controllerMode(BattlescapeState *state);
++	bool deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now, double elapsed);
++	void resetDeck();
++#endif
 +	/// Puts our surfaces right after the screen was resized, and remakes the 3D view at the new size.
 +	void resized(int widthChange, int heightChange);
 +
@@ -56106,6 +56310,23 @@ index 000000000..cd9ae4bd5
 +	bool vrHudPicture(FirstPerson::VrPicture &picture);
 +
 +private:
++#if !SDL_VERSION_ATLEAST(2, 0, 0)
++	// Input, wheel and hints live with this battle, never with a save file.
++	struct DeckControls
++	{
++		bool touch = false, wheel = false, confirmEnd = false, viewHeld = false, consumed = false;
++		bool resetOnRelease = false, doorDown = false;
++		int sector = -1, enabled = 0, hintView = -1, actor = -1;
++		Uint32 viewTime = 0, hintTime = 0;
++		double panX = 0, panY = 0;
++		std::unique_ptr<Surface> overlay;
++		int cacheKey = -1;
++	} _deck;
++	bool deckEvent(const SDL_Event &event);
++	void drawDeck(SDL_Surface *screen);
++	int deckChoices(BattleUnit *unit) const;
++	void deckSelect(BattleUnit *unit, int sector);
++#endif
 +	// =====================================================================================
 +	// The game, the screen and switching views (FirstPersonMode.cpp)
 +	// =====================================================================================
@@ -57753,10 +57974,10 @@ index 000000000..cd9ae4bd5
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeCamera.cpp b/src/FirstPerson/FirstPersonModeCamera.cpp
 new file mode 100644
-index 000000000..5e9b7ecad
+index 000000000..7ed44f0bf
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeCamera.cpp
-@@ -0,0 +1,1055 @@
+@@ -0,0 +1,1058 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -57922,6 +58143,8 @@ index 000000000..5e9b7ecad
 +	const double padSpeed = 30.0 * std::clamp(Options::fpsControllerLookSpeed, 1, 20) / _zoom;
 +	yawDegrees += FirstPerson::controllerAxis(2) * padSpeed * elapsedSeconds;
 +	pitchDegrees += FirstPerson::controllerAxis(3) * padSpeed * elapsedSeconds * (Options::fpsControllerInvertY ? 1 : -1);
++	yawDegrees += FirstPerson::controllerGyro(0) * elapsedSeconds / _zoom;
++	pitchDegrees -= FirstPerson::controllerGyro(1) * elapsedSeconds / _zoom;
 +
 +	// VR mode: the head looks, nothing else turns the view (a glide to look at something is dropped; the turn keys turn
 +	// the soldier and the world, see vrFaceBody, vrSnapTurn); the look keys turn the desktop's stand-in head.
@@ -58734,8 +58957,9 @@ index 000000000..5e9b7ecad
 +	if (Options::fpsLean > 0 && canLean && !unit->isOut())
 +	{
 +		const bool leanKey = held(Options::keyFpsLeanHold);
-+		const bool right = held(Options::keyFpsLeanRightOwn) || (leanKey && held(Options::keyFpsStrafeRight));
-+		const bool left = held(Options::keyFpsLeanLeftOwn) || (leanKey && held(Options::keyFpsStrafeLeft));
++		const bool grips = FirstPerson::deckProfile();
++		const bool right = (grips && held(SDLK_RIGHTBRACKET)) || held(Options::keyFpsLeanRightOwn) || (leanKey && held(Options::keyFpsStrafeRight));
++		const bool left = (grips && held(SDLK_LEFTBRACKET)) || held(Options::keyFpsLeanLeftOwn) || (leanKey && held(Options::keyFpsStrafeLeft));
 +		wanted = (right ? 1.0 : 0.0) - (left ? 1.0 : 0.0);
 +	}
 +	// Into the lean (or out of it) at a steady pace, eased in and out.
@@ -58812,6 +59036,389 @@ index 000000000..5e9b7ecad
 +}
 +
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
+diff --git a/src/FirstPerson/FirstPersonModeDeck.cpp b/src/FirstPerson/FirstPersonModeDeck.cpp
+new file mode 100644
+index 000000000..310e00070
+--- /dev/null
++++ b/src/FirstPerson/FirstPersonModeDeck.cpp
+@@ -0,0 +1,377 @@
++// GPL-3.0-or-later. The handheld layout lives in the battle it controls.
++// Steam supplies a normal gamepad plus a mouse and a few extra inputs.
++#include <SDL.h>
++#if !SDL_VERSION_ATLEAST(2, 0, 0)
++#include "FirstPersonMode.h"
++#include "FirstPersonApi.h"
++#include "FirstPersonController.h"
++#include "FirstPersonView.h"
++#include "../Battlescape/ActionMenuState.h"
++#include "../Battlescape/ActionMenuItem.h"
++#include "../Battlescape/BattlescapeState.h"
++#include "../Battlescape/Camera.h"
++#include "../Battlescape/Map.h"
++#include "../Battlescape/Pathfinding.h"
++#include "../Engine/Game.h"
++#include "../Engine/Options.h"
++#include "../Engine/Surface.h"
++#include "../Interface/Text.h"
++#include "../Mod/Mod.h"
++#include "../Savegame/BattleItem.h"
++#include "../Savegame/BattleUnit.h"
++#include "../Savegame/SavedBattleGame.h"
++#include <algorithm>
++#include <cmath>
++#include "FirstPersonModeShared.h"
++
++namespace OpenXcom
++{
++namespace
++{
++// Clockwise from twelve o'clock. The pad and the fallback stick use the
++// same sectors. Letting go without a click always cancels.
++enum Direction { Aimed, Auto, Grenade, Akimbo, Light, Flare, Medic, Snap };
++constexpr double sectorAngle = 0.7853981633974483;
++int direction(double x, double y)
++{
++	if (x*x + y*y < 0.09) return -1;
++	return (int(std::lround(std::atan2(x, -y) / sectorAngle)) + 8) % 8;
++}
++
++BattleItem *equipment(BattleUnit *unit, int slot)
++{
++	auto matches = [slot](BattleItem *item) {
++		if (!item) return false;
++		const BattleType type = item->getRules()->getBattleType();
++		if (slot == Medic) return type == BT_MEDIKIT;
++		if (slot == Flare) return type == BT_FLARE;
++		return type == BT_GRENADE || type == BT_PROXIMITYGRENADE;
++	};
++	for (auto *held : { unit->getRightHandWeapon(), unit->getLeftHandWeapon() })
++		if (matches(held)) return held;
++	for (auto *item : *unit->getInventory())
++		if (matches(item)) return item;
++	return nullptr;
++}
++
++// Let the original menu validate a map shot, including research, scripts,
++// ammo and TU cost. A mod that omits the entry keeps its normal menu.
++class DeckShotMenu final : public ActionMenuState
++{
++	BattleActionType _requested;
++public:
++	DeckShotMenu(BattleAction *action, int x, int y, BattleActionType requested)
++		: ActionMenuState(action, x, y), _requested(requested) {}
++	void init() override
++	{
++		for (auto *item : _actionMenu)
++		{
++			if (!item->getVisible() || item->getAction() != _requested) continue;
++			_action->type = _requested;
++			_action->skillRules = nullptr;
++			_action->updateTU();
++			_requested = BA_NONE;
++			handleAction();
++			return;
++		}
++		ActionMenuState::init();
++	}
++};
++}
++
++FirstPersonMode *FirstPersonMode::controllerMode(BattlescapeState *state)
++{
++	return state ? state->_firstPerson : nullptr;
++}
++
++void FirstPersonMode::resetDeck()
++{
++	_deck = DeckControls{};
++}
++
++int FirstPersonMode::deckChoices(BattleUnit *unit) const
++{
++	if (!unit || !canAct() || !_state->playableUnitSelected() || _save->isPreview()) return 0;
++	int mask = 0;
++	auto *weapon = activeWeapon(unit);
++	if (weapon && weapon->getRules()->getBattleType() == BT_FIREARM)
++	{
++		for (auto mode : fireModesFor(unit, weapon))
++		{
++			if (mode != BA_AIMEDSHOT && mode != BA_AUTOSHOT && mode != BA_SNAPSHOT) continue;
++			if (!_save->canUseWeapon(weapon, unit, false, mode) || !weapon->getAmmoForAction(mode)) continue;
++			if (unit->getActionTUs(mode, weapon).Time > unit->getTimeUnits()) continue;
++			mask |= 1 << (mode == BA_AIMEDSHOT ? Aimed : mode == BA_AUTOSHOT ? Auto : Snap);
++		}
++	}
++	for (int slot : { Grenade, Medic, Flare })
++		if (equipment(unit, slot)) mask |= 1 << slot;
++	if (isActive()) mask |= 1 << Flare; // existing first-person light effect
++	if (isActive() || (iso3DOn() && Options::fpsIsoFlashlight)) mask |= 1 << Light;
++	if (mapAkimboPairs(unit) && (!isActive() || FirstPerson::akimboChoice())) mask |= 1 << Akimbo;
++	return mask;
++}
++
++void FirstPersonMode::deckSelect(BattleUnit *unit, int sector)
++{
++	// Recheck on confirmation. The soldier, equipment or turn can change
++	// while the wheel is on screen. Never equip or prime items for free.
++	if (!unit || unit->getId() != _deck.actor || sector < 0 || !(deckChoices(unit) & (1 << sector))) return;
++	if (sector == Light) { toggleFlashlight(); return; }
++	if (sector == Akimbo)
++	{
++		if (isActive()) toggleAkimbo(); else toggleMapAkimbo(_state, unit);
++		return;
++	}
++	if (sector == Flare && isActive()) { throwFlare(); return; }
++	if (sector == Grenade || sector == Medic || sector == Flare)
++	{
++		auto *item = equipment(unit, sector);
++		if (!item) return;
++		if (item != unit->getRightHandWeapon() && item != unit->getLeftHandWeapon())
++		{
++			_state->btnInventoryClick(nullptr);
++			return;
++		}
++		_state->_battleGame->cancelCurrentAction();
++		if (item == unit->getLeftHandWeapon()) unit->setActiveLeftHand();
++		else unit->setActiveRightHand();
++		_state->handleItemClick(item, false);
++		return;
++	}
++	const auto shot = sector == Aimed ? BA_AIMEDSHOT : sector == Auto ? BA_AUTOSHOT : BA_SNAPSHOT;
++	if (isActive()) { selectFireMode(shot); return; }
++	auto *weapon = activeWeapon(unit);
++	_state->_battleGame->cancelCurrentAction();
++	_save->getPathfinding()->removePreview();
++	auto *action = _state->_battleGame->getCurrentAction();
++	action->actor = unit;
++	action->weapon = weapon;
++	_state->popup(new DeckShotMenu(action, _state->_icons->getX(), _state->_icons->getY() + 16, shot));
++}
++
++// Steam sends keyboard events for the rear grips and left pad touch.
++// Consume them only in battle, so other screens keep their normal controls.
++bool FirstPersonMode::deckEvent(const SDL_Event &event)
++{
++	if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP)
++	{
++		const auto key = event.key.keysym.sym;
++		const bool down = event.type == SDL_KEYDOWN;
++		// Lean is sampled continuously in updateLean. Don't also toggle the HUD.
++		if (key == SDLK_LEFTBRACKET || key == SDLK_RIGHTBRACKET) return true;
++		if (!isActive() && key == SDLK_o && Options::keyFpsOpenDoor == SDLK_o)
++		{
++			if (down && !_deck.doorDown && !_deck.wheel && !_deck.confirmEnd && !_isoFlight.on &&
++				!_save->isPreview() && canAct() && _state->playableUnitSelected() && _save->getSelectedUnit())
++				openDoorAhead(_save->getSelectedUnit());
++			_deck.doorDown = down;
++			return true;
++		}
++		if (key == SDLK_SEMICOLON && Options::keyFpsIsoTiltFlatter == SDLK_UNKNOWN)
++		{
++			_deck.touch = down;
++			return true;
++		}
++		if (key == SDLK_PERIOD && Options::keyFpsTurnRight == SDLK_UNKNOWN)
++		{
++			if (down && !_deck.wheel && !_isoFlight.on && !_save->isPreview() && canAct() && _save->getSide() == FACTION_PLAYER)
++				_deck.confirmEnd = true;
++			return true;
++		}
++		if (!_deck.wheel && !_deck.confirmEnd) return false;
++		if (down && key == SDLK_ESCAPE) resetDeck();
++		return true;
++	}
++	return (_deck.wheel || _deck.confirmEnd) &&
++		(event.type == SDL_MOUSEMOTION || event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP);
++}
++
++bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now, double elapsed)
++{
++	using namespace FirstPerson;
++	auto pressed = [&](int b) { return pad.buttons[b] && !previous.buttons[b]; };
++	if (feedShown()) { resetDeck(); return false; }
++	if (_isoFlight.on) { resetDeck(); return !pressed(PadStart) && !pressed(PadBack); }
++	const int view = isActive() ? (wantsMouseCapture() ? 2 : 1) : 0;
++	if (_deck.hintView != view) { _deck.hintView = view; _deck.hintTime = now; }
++	if (_deck.confirmEnd)
++	{
++		if (_save->getSide() != FACTION_PLAYER || !canAct() || pressed(PadB) || pressed(PadBack) || pressed(PadStart))
++			_deck.confirmEnd = false;
++		else if (pressed(PadA))
++		{
++			_deck.confirmEnd = false;
++			_state->btnEndTurnClick(nullptr);
++		}
++		return true;
++	}
++
++	// Right pad remains a mouse. The left pad sends its deflection via
++	// the right stick. Holding View with a real stick works on any pad.
++	const bool back = pad.buttons[PadBack];
++	if (_deck.consumed)
++	{
++		_deck.consumed = _deck.touch || !pad.neutral();
++		return true;
++	}
++	if (pressed(PadBack) && !_deck.touch)
++	{
++		_deck.viewHeld = true; _deck.viewTime = now;
++	}
++	if (_deck.touch || (_deck.viewHeld && back && now - _deck.viewTime >= 200) || _deck.wheel)
++	{
++		BattleUnit *unit = _save->getSelectedUnit();
++		if (!_deck.wheel && unit && canAct() && _state->playableUnitSelected() && !_save->isPreview())
++		{
++			_deck.wheel = true;
++			_deck.actor = unit->getId();
++			_deck.enabled = deckChoices(unit);
++		}
++		const bool valid = unit && unit->getId() == _deck.actor && canAct() && _state->playableUnitSelected();
++		const bool held = _deck.touch || (_deck.viewHeld && back);
++		if (!held || !valid || pressed(PadB) || pressed(PadStart))
++		{
++			_deck.consumed = true;
++			_deck.viewHeld = _deck.wheel = false;
++			return true;
++		}
++		_deck.sector = direction(pad.axes[2], pad.axes[3]);
++		if (pressed(PadA) || pressed(PadRT) || (_deck.touch && pressed(PadBack)))
++		{
++			deckSelect(unit, _deck.sector);
++			_deck.consumed = true;
++			_deck.viewHeld = _deck.wheel = false;
++		}
++		return true;
++	}
++	if (_deck.viewHeld)
++	{
++		if (!back)
++		{
++			_deck.viewHeld = false;
++			// A short tap follows the same menu rules as Escape, including
++			// leaving a craft preview and waiting for ongoing actions.
++			if (!_state->_battleGame->isBusy())
++			{
++				if (_save->isPreview()) _state->btnEndTurnClick(nullptr);
++				else _state->btnHelpClick(nullptr);
++			}
++		}
++		return true;
++	}
++	if (pressed(PadL3))
++	{
++		if (iso3DOn())
++		{
++			setIsoFree(isActive() || !_isoFree);
++			if (isActive()) toggleView();
++		}
++		return true;
++	}
++	if (pressed(PadR3))
++	{
++		if (isActive()) setMouseLook(!_mouseLook);
++		else if (iso3DOn()) _deck.resetOnRelease = true;
++		return true;
++	}
++	if (_deck.resetOnRelease)
++	{
++		// Hold R3 with the left stick for a pointer without resetting the camera.
++		if (pad.axes[0] || pad.axes[1]) _deck.resetOnRelease = false;
++		else if (!pad.buttons[PadR3])
++		{
++			_isoResetAsked = true;
++			_deck.resetOnRelease = false;
++		}
++	}
++	if (!isActive() && !iso3DOn() && !pad.buttons[PadR3])
++	{
++		_deck.panX -= elapsed * 250 * pad.axes[0];
++		_deck.panY -= elapsed * 250 * pad.axes[1];
++		const int dx = (int)_deck.panX, dy = (int)_deck.panY;
++		if (dx || dy) _state->_map->getCamera()->scrollXY(dx, dy, true, true);
++		_deck.panX -= dx; _deck.panY -= dy;
++	}
++	return false;
++}
++
++// Cached, palette-aware wheel. Drawing in the same HUD layer as the other
++// controls keeps the labels sharp at both map and display resolution.
++void FirstPersonMode::drawDeck(SDL_Surface *screen)
++{
++	if (_isoFlight.on || _deck.hintView < 0 || !screen) return;
++	const bool hints = !_deck.wheel && !_deck.confirmEnd;
++	if (hints && (!Options::fpsControllerHints || SDL_GetTicks() - _deck.hintTime > 4200 || _save->getSide() != FACTION_PLAYER)) return;
++	const int key = hints ? 5000 + _deck.hintView : _deck.confirmEnd ? 6000 : _deck.enabled * 10 + _deck.sector + 1;
++	const int w = hints ? 312 : 224, h = hints ? 14 : _deck.confirmEnd ? 40 : 196;
++	if (!_deck.overlay || _deck.cacheKey != key)
++	{
++		auto &card = _deck.overlay;
++		card.reset(new Surface(w, h));
++		_deck.cacheKey = key;
++		auto *palette = _state->getPalette();
++		card->setPalette(palette);
++		auto ink = [&](int r, int g, int b) { return inkColor(palette,r,g,b); };
++		const Uint8 dark = std::max<int>(1, ink(18,26,40)+3);
++		const Uint8 rim = ink(94,159,189)+3, gold = ink(255,215,70), white = ink(246,246,246), dim = ink(115,119,118);
++		Text text(w, 11);
++		text.initText(_game->getMod()->getFont("FONT_BIG"), _game->getMod()->getFont("FONT_SMALL"), _game->getLanguage());
++		text.setAlign(ALIGN_CENTER);
++		text.setPalette(palette);
++		auto label = [&](int x, int y, const std::string &name, Uint8 color) {
++			text.setColor(color); text.setText(name);
++			text.setX(x - w/2); text.setY(y - 4); text.blit(card->getSurface());
++		};
++		if (hints || _deck.confirmEnd)
++		{
++			card->drawRect(0,0,w,h,rim);
++			card->drawRect(1,1,w-2,h-2,dark);
++			if (hints)
++			{
++				static const char *const prompts[] = { "MENU  First person     L3  Free camera     VIEW  Wheel", "MENU  Map     R3  Resume look     VIEW  Wheel", "MENU  Map     R3  Cursor     L3  Free camera     VIEW  Wheel" };
++				label(w/2,7,prompts[_deck.hintView],white);
++			}
++			else
++			{
++				label(w/2,11,"End this turn?",gold);
++				label(w/2,27,"A   End turn          B   Cancel",white);
++			}
++		}
++		else
++		{
++			const int x0 = w/2, y0 = h/2;
++			const char *const names[] = { "Aimed", "Auto", "Grenade", "Akimbo", "Light", "Flare", "Medic", "Snap" };
++			// A bright edge and a second, inset rim make selection readable
++			// even on monochrome palettes. The transparent corners keep the map visible.
++			for (int y = -96; y <= 96; ++y)
++			for (int x = -96; x <= 96; ++x)
++			{
++				const int r = x*x + y*y;
++				if (r > 96*96) continue;
++				const int sector = direction(x,y);
++				const bool selected = r > 39*39 && sector == _deck.sector;
++				const bool edge = r >= 94*94 || (r >= 39*39 && r < 41*41);
++				const bool inset = selected && (r >= 91*91 || r < 43*43);
++				card->setPixel(x0+x,y0+y, (edge || inset) ? (selected ? gold+3 : rim) : dark);
++			}
++			for (int i=0; i<8; ++i)
++			{
++				const double angle = i * sectorAngle;
++				const double dx = std::sin(angle + sectorAngle/2), dy = -std::cos(angle + sectorAngle/2);
++				card->drawLine(x0+41*dx,y0+41*dy,x0+94*dx,y0+94*dy,rim);
++				const auto color = !(_deck.enabled & (1<<i)) ? dim : i == _deck.sector ? gold : white;
++				label(x0+67*std::sin(angle),y0-67*std::cos(angle),names[i],color);
++			}
++			const int sector = _deck.sector;
++			label(x0,y0-10,sector < 0 ? "Orders" : names[sector],gold);
++			label(x0,y0+3,sector < 0 ? "Choose" : (_deck.enabled & (1<<sector)) ? "A  Select" : "Unavailable",white);
++			label(x0,y0+15,"B  Cancel",white);
++		}
++	}
++	_deck.overlay->setX((screen->w-w)/2);
++	_deck.overlay->setY(hints ? 17 : (screen->h-h)/2);
++	_deck.overlay->blit(screen);
++}
++}
++#endif
 diff --git a/src/FirstPerson/FirstPersonModeFeed.cpp b/src/FirstPerson/FirstPersonModeFeed.cpp
 new file mode 100644
 index 000000000..6902c89e8
@@ -138994,10 +139601,10 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..6291af0b4
+index 000000000..5ce597349
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
-@@ -0,0 +1,1673 @@
+@@ -0,0 +1,1682 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -139412,7 +140019,7 @@ index 000000000..6291af0b4
 +	// But the cheats come after them all, and after those the experimental settings, the very last (the owner: "move
 +	// cheats to the bottom and experimental voxel models under it to be very last").
 +	static const struct { const char *heading; std::vector<const char*> ids; } sections[] = {
-+		{ "STR_FPS_SECTION_CONTROLLER", { "fpsController", "fpsControllerDeadzone", "fpsControllerPointerSpeed", "fpsControllerLookSpeed", "fpsControllerInvertY" } },
++		{ "STR_FPS_SECTION_CONTROLLER", { "fpsController", "fpsControllerProfile", "fpsControllerHints", "fpsControllerDeadzone", "fpsControllerPointerSpeed", "fpsControllerLookSpeed", "fpsControllerInvertY", "fpsControllerGyro", "fpsControllerGyroSpeed" } },
 +		{ "STR_FPS_SECTION_VIEW", { "fpsSoldierPreview", "fpsMapCamera", "fpsTacticalMap", "fpsTacticalMapIso", "fpsMapWheelLevels", "fpsCameraEyes", "fpsCameraArtifacts", "fpsMouseSensitivity", "fpsInvertMouse", "fpsFieldOfView",
 +			"fpsStartInFirstPerson", "fpsAlienTurn3D", "fpsAlienTurnCameras", "fpsAlienTurnFacing", "fpsFallenSoldierCamera", "fpsEyeLower", "fpsHeadBob" } },
 +		{ "STR_FPS_SECTION_MOVEMENT", { "fpsTurnCost", "fpsSidestepFaceView", "fpsMovement", "fpsWalkSpeed", "fpsFlightCost", "fpsFlightCostOverride", "fpsVault",
@@ -139606,6 +140213,11 @@ index 000000000..6291af0b4
 +		}
 +		return *option.asBool() ? std::string(tr("STR_YES")) : std::string(tr("STR_NO"));
 +	case OPTION_INT:
++		if (option.id() == "fpsControllerProfile")
++		{
++			static const char *const names[] = { "STR_FPS_PAD_AUTO", "STR_FPS_PAD_STANDARD", "STR_FPS_PAD_DECK" };
++			return std::string(tr(names[std::clamp(*option.asInt(), 0, 2)]));
++		}
 +		// Sprite upscaling is a choice of four, shown by name.
 +		if (option.id() == "fpsSpriteUpscale")
 +		{
@@ -140092,7 +140704,11 @@ index 000000000..6291af0b4
 +		{
 +			*value = std::clamp(*value + direction, 5, 40);
 +		}
-+		else if (value == &Options::fpsControllerPointerSpeed || value == &Options::fpsControllerLookSpeed)
++		else if (value == &Options::fpsControllerProfile)
++		{
++			*value = (std::clamp(*value, 0, 2) + direction + 3) % 3;
++		}
++		else if (value == &Options::fpsControllerPointerSpeed || value == &Options::fpsControllerLookSpeed || value == &Options::fpsControllerGyroSpeed)
 +		{
 +			*value = std::clamp(*value + direction, 1, 20);
 +		}
@@ -142544,10 +143160,10 @@ index 2242d13f8..b6b249095 100644
  	bool isManaBarEnabled() const { return _manaBattleUI; }
  	/// Is the mana trained as a primary skill (e.g. like firing accuracy)?
 diff --git a/src/OpenXcom.2010.vcxproj b/src/OpenXcom.2010.vcxproj
-index 99f24ce43..5a670a338 100644
+index 99f24ce43..4b7db9cd3 100644
 --- a/src/OpenXcom.2010.vcxproj
 +++ b/src/OpenXcom.2010.vcxproj
-@@ -431,6 +431,38 @@
+@@ -431,6 +431,39 @@
      <ClCompile Include="Battlescape\DebriefingState.cpp" />
      <ClCompile Include="Battlescape\ExperienceOverviewState.cpp" />
      <ClCompile Include="Battlescape\Explosion.cpp" />
@@ -142557,6 +143173,7 @@ index 99f24ce43..5a670a338 100644
 +    <ClCompile Include="FirstPerson\FirstPersonChains.cpp" />
 +    <ClCompile Include="FirstPerson\FirstPersonDamageNumbers.cpp" />
 +    <ClCompile Include="FirstPerson\FirstPersonMode.cpp" />
++    <ClCompile Include="FirstPerson\FirstPersonModeDeck.cpp" />
 +    <ClCompile Include="FirstPerson\FirstPersonModeCamera.cpp" />
 +    <ClCompile Include="FirstPerson\FirstPersonModeHud.cpp" />
 +    <ClCompile Include="FirstPerson\FirstPersonModeMovement.cpp" />
@@ -142586,7 +143203,7 @@ index 99f24ce43..5a670a338 100644
      <ClCompile Include="Battlescape\ExplosionBState.cpp" />
      <ClCompile Include="Battlescape\ExtendedBattlescapeLinksState.cpp" />
      <ClCompile Include="Battlescape\ExtendedInventoryLinksState.cpp" />
-@@ -910,6 +942,25 @@
+@@ -910,6 +943,25 @@
      <ClInclude Include="Battlescape\DebriefingState.h" />
      <ClInclude Include="Battlescape\ExperienceOverviewState.h" />
      <ClInclude Include="Battlescape\Explosion.h" />
@@ -142613,10 +143230,10 @@ index 99f24ce43..5a670a338 100644
      <ClInclude Include="Battlescape\ExtendedBattlescapeLinksState.h" />
      <ClInclude Include="Battlescape\ExtendedInventoryLinksState.h" />
 diff --git a/src/OpenXcom.2010.vcxproj.filters b/src/OpenXcom.2010.vcxproj.filters
-index 92dbcdf0a..af90a49b3 100644
+index 92dbcdf0a..7a75c73e8 100644
 --- a/src/OpenXcom.2010.vcxproj.filters
 +++ b/src/OpenXcom.2010.vcxproj.filters
-@@ -329,6 +329,102 @@
+@@ -329,6 +329,105 @@
      <ClCompile Include="Battlescape\Explosion.cpp">
        <Filter>Battlescape</Filter>
      </ClCompile>
@@ -142636,6 +143253,9 @@ index 92dbcdf0a..af90a49b3 100644
 +      <Filter>FirstPerson</Filter>
 +    </ClCompile>
 +    <ClCompile Include="FirstPerson\FirstPersonMode.cpp">
++      <Filter>FirstPerson</Filter>
++    </ClCompile>
++    <ClCompile Include="FirstPerson\FirstPersonModeDeck.cpp">
 +      <Filter>FirstPerson</Filter>
 +    </ClCompile>
 +    <ClCompile Include="FirstPerson\FirstPersonModeCamera.cpp">
@@ -142719,7 +143339,7 @@ index 92dbcdf0a..af90a49b3 100644
      <ClCompile Include="Geoscape\ItemsArrivingState.cpp">
        <Filter>Geoscape</Filter>
      </ClCompile>
-@@ -1571,6 +1667,63 @@
+@@ -1571,6 +1670,63 @@
      <ClInclude Include="Battlescape\Explosion.h">
        <Filter>Battlescape</Filter>
      </ClInclude>
@@ -142783,7 +143403,7 @@ index 92dbcdf0a..af90a49b3 100644
      <ClInclude Include="Basescape\TransfersState.h">
        <Filter>Basescape</Filter>
      </ClInclude>
-@@ -2731,6 +2884,9 @@
+@@ -2731,6 +2887,9 @@
      <Filter Include="Battlescape">
        <UniqueIdentifier>{f7e493ce-c074-420c-8b38-40d81b2d0509}</UniqueIdentifier>
      </Filter>

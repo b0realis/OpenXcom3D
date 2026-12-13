@@ -95,6 +95,8 @@ namespace OpenXcom
 namespace Options
 {
 bool fpsController = true, fpsControllerInvertY = false;
+bool fpsControllerHints = true, fpsControllerGyro = false;
+int fpsControllerProfile = 0, fpsControllerGyroSpeed = 5;
 int fpsControllerDeadzone = 18, fpsControllerPointerSpeed = 5, fpsControllerLookSpeed = 5;
 }
 
@@ -1642,6 +1644,10 @@ void createOptions(std::vector<OptionInfo> &options)
 	// of view across the screen, in degrees (50 to 110).
 #if !SDL_VERSION_ATLEAST(2, 0, 0) // Desktop controller bridge; Quest keeps its existing VR input.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsController", &fpsController, true, "STR_FPS_CONTROLLER", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerProfile", &fpsControllerProfile, 0, "STR_FPS_CONTROLLER_PROFILE", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerHints", &fpsControllerHints, true, "STR_FPS_CONTROLLER_HINTS", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerGyro", &fpsControllerGyro, false, "STR_FPS_CONTROLLER_GYRO", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerGyroSpeed", &fpsControllerGyroSpeed, 5, "STR_FPS_CONTROLLER_GYRO_SPEED", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerDeadzone", &fpsControllerDeadzone, 18, "STR_FPS_CONTROLLER_DEADZONE", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerPointerSpeed", &fpsControllerPointerSpeed, 5, "STR_FPS_CONTROLLER_POINTER", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsControllerLookSpeed", &fpsControllerLookSpeed, 5, "STR_FPS_CONTROLLER_LOOK", category));

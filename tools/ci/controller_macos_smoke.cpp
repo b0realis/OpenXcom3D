@@ -30,6 +30,9 @@ struct Selected {friend auto member(Selected);};template struct Access<Selected,
 struct Edit {friend auto member(Edit);};template struct Access<Edit,&ControllerKeyboardState::_edit>;
 struct Mode {friend auto member(Mode);};template struct Access<Mode,&BattlescapeState::_firstPerson>;
 struct Turn {friend auto member(Turn);};template struct Access<Turn,&FirstPersonMode::_isoTurnTarget>;
+struct Deck {friend auto member(Deck);};template struct Access<Deck,&FirstPersonMode::_deck>;
+struct FreeCam {friend auto member(FreeCam);};template struct Access<FreeCam,&FirstPersonMode::_isoFree>;
+struct Light {friend auto member(Light);};template struct Access<Light,&FirstPersonMode::_flashlightOn>;
 struct TestState : State {
  TextEdit *field; int clicks=0, changes=0, entered=0, returned=0; bool capture=false;
  TestState() {
@@ -65,6 +68,11 @@ int main(int argc,char **argv){try{
  auto mapped=(int(*)(int))SDL_LoadFunction(lib,"SDL_IsGameController");
  int device=attach(1,6,15,0);require(device>=0&&mapped(device),"virtual mapped Xbox-position gamepad");void *joy=open(device);
  axis(joy,4,-32768);axis(joy,5,-32768);tick();tick();
+ bool ready=false;
+ require(!controllerVideoSkip(&game,ready)&&ready,"intro arms on a neutral pad");
+ button(joy,PadStart,1);SDL_PumpEvents();
+ require(controllerVideoSkip(&game,ready)&&!controllerVideoSkip(&game,ready),"Menu skips intro only once");
+ button(joy,PadStart,0);tick();tick();
  button(joy,PadA,1);tick();require(state->clicks==1,"A sends one click");tick();require(state->clicks==1,"held A does not repeat clicks");button(joy,PadA,0);tick();
  state->capture=true;axis(joy,0,24000);tick();require(controllerAxis(0)==0,"mode transition suppresses held stick");axis(joy,0,0);tick();axis(joy,0,24000);tick();require(controllerAxis(0)>.5,"left stick supplies analog movement");
  SDL_Event lost={};lost.type=SDL_ACTIVEEVENT;lost.active.state=SDL_APPINPUTFOCUS;lost.active.gain=0;controllerPhysicalEvent(lost);require(controllerAxis(0)==0,"focus-loss event clears input even while game is paused");tick();require(controllerAxis(0)==0,"returning focus waits for a neutral pad");axis(joy,0,0);tick();axis(joy,0,24000);tick();
@@ -106,5 +114,39 @@ int main(int argc,char **argv){try{
  button(joy,PadR3,1);tick();bs->think();require(bs->wantsMouseCapture(),"R3 restores first-person look");button(joy,PadR3,0);tick();tick();
  button(joy,PadBack,1);tick();bs->think();require(!mode->isActive(),"Back returns to Display-resolution 3DIso");button(joy,PadBack,0);tick();tick();
  game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("controller-3diso.png");
+ Options::fpsControllerProfile=2;tick();tick();bs->think();
+ auto &deck=mode->*member(Deck{});
+ auto settle=[&](){bs->think();tick();tick();};
+ auto key=[&](SDLKey code,bool down){
+  SDL_Event e={};e.type=down?SDL_KEYDOWN:SDL_KEYUP;e.key.keysym.sym=code;
+  e.key.state=down?SDL_PRESSED:SDL_RELEASED;game.dispatchControllerEvent(e);tick();
+ };
+ pressPad(PadL3);settle();require(mode->*member(FreeCam{}),"L3 enables FREE");
+ pressPad(PadL3);settle();require(!(mode->*member(FreeCam{})),"L3 exits FREE");
+ auto actor=battle->getSelectedUnit();
+ pressPad(PadStart);settle();require(mode->isActive()&&battle->getSelectedUnit()==actor,"Menu enters selected soldier");
+ pressPad(PadR3);settle();require(!bs->wantsMouseCapture(),"Deck R3 releases cursor");
+ pressPad(PadR3);settle();require(bs->wantsMouseCapture(),"Deck R3 restores look");
+ button(joy,PadBack,1);tick();SDL_Delay(215);tick();axis(joy,3,30000);tick();
+ require(deck.wheel&&deck.sector==4&&controllerAxis(3)==0,"View wheel consumes stick motion");
+ game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("deck-wheel.png");
+ const bool light=mode->*member(Light{});
+ button(joy,PadA,1);tick();tick();
+ require(!deck.wheel&&(mode->*member(Light{}))!=light&&!controllerButton(PadA),"wheel activates once without leaking A");
+ button(joy,PadA,0);axis(joy,3,0);button(joy,PadBack,0);tick();tick();
+ Options::keyFpsIsoTiltFlatter=SDLK_UNKNOWN;Options::keyFpsTurnRight=SDLK_UNKNOWN;
+ key(SDLK_SEMICOLON,true);axis(joy,3,30000);tick();require(deck.wheel&&deck.sector==4,"touch opens wheel");
+ pressPad(PadBack);require(!deck.wheel&&(mode->*member(Light{}))==light,"pad click confirms choice");
+ key(SDLK_SEMICOLON,false);axis(joy,3,0);tick();tick();
+ key(SDLK_SEMICOLON,true);key(SDLK_SEMICOLON,false);require(!deck.wheel,"lifting cancels");tick();
+ key(SDLK_PERIOD,true);key(SDLK_PERIOD,false);require(deck.confirmEnd,"R5 needs confirmation");
+ pressPad(PadB);require(!deck.confirmEnd&&battle->getSide()==FACTION_PLAYER,"B cancels end turn");
+ pressPad(PadL3);settle();require(!mode->isActive()&&(mode->*member(FreeCam{})),"L3 enters free map from FPS");
+ pressPad(PadL3);settle();pressPad(PadStart);settle();pressPad(PadStart);settle();
+ require(!mode->isActive()&&battle->getSelectedUnit()==actor,"Menu returns to same soldier");
+ key(SDLK_SEMICOLON,true);controllerPhysicalEvent(lost);tick();require(!deck.wheel&&!deck.touch,"focus loss clears wheel");tick();
+ pressPad(PadBack);require(top()!=bs,"View tap opens the menu");initTop();tick();tick();
+ pressPad(PadBack);require(top()==bs,"View closes the menu via Escape");initTop();tick();tick();
+ Options::fpsControllerProfile=1;tick();tick();require(!deckProfile(),"explicit standard layout wins");
  detach(device);close(joy);closeControllers();SDL_UnloadObject(lib);std::cout<<"CONTROLLER_INTEGRATION_OK"<<std::endl;
  }catch(const std::exception &e){std::cerr<<"FAIL "<<e.what()<<std::endl;return 1;}return 0;}

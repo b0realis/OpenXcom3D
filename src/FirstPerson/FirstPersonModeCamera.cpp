@@ -163,6 +163,8 @@ void FirstPersonMode::turnWithKeys(double elapsedSeconds)
 	const double padSpeed = 30.0 * std::clamp(Options::fpsControllerLookSpeed, 1, 20) / _zoom;
 	yawDegrees += FirstPerson::controllerAxis(2) * padSpeed * elapsedSeconds;
 	pitchDegrees += FirstPerson::controllerAxis(3) * padSpeed * elapsedSeconds * (Options::fpsControllerInvertY ? 1 : -1);
+	yawDegrees += FirstPerson::controllerGyro(0) * elapsedSeconds / _zoom;
+	pitchDegrees -= FirstPerson::controllerGyro(1) * elapsedSeconds / _zoom;
 
 	// VR mode: the head looks, nothing else turns the view (a glide to look at something is dropped; the turn keys turn
 	// the soldier and the world, see vrFaceBody, vrSnapTurn); the look keys turn the desktop's stand-in head.
@@ -975,8 +977,9 @@ void FirstPersonMode::updateLean(BattleUnit *unit, bool canLean, double elapsedS
 	if (Options::fpsLean > 0 && canLean && !unit->isOut())
 	{
 		const bool leanKey = held(Options::keyFpsLeanHold);
-		const bool right = held(Options::keyFpsLeanRightOwn) || (leanKey && held(Options::keyFpsStrafeRight));
-		const bool left = held(Options::keyFpsLeanLeftOwn) || (leanKey && held(Options::keyFpsStrafeLeft));
+		const bool grips = FirstPerson::deckProfile();
+		const bool right = (grips && held(SDLK_RIGHTBRACKET)) || held(Options::keyFpsLeanRightOwn) || (leanKey && held(Options::keyFpsStrafeRight));
+		const bool left = (grips && held(SDLK_LEFTBRACKET)) || held(Options::keyFpsLeanLeftOwn) || (leanKey && held(Options::keyFpsStrafeLeft));
 		wanted = (right ? 1.0 : 0.0) - (left ? 1.0 : 0.0);
 	}
 	// Into the lean (or out of it) at a steady pace, eased in and out.

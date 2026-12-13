@@ -124,29 +124,32 @@ For a desktop icon, open Konsole in the unpacked Linux folder and run `./play-de
 
 1. In **Desktop Mode**, unpack the Linux archive into `~/Games`. Double-click `play-deck.sh` and choose *Execute*. It looks for the original games in Steam. If necessary, put your game folder next to the launcher as `UFO` or `TFTD`. Older releases have only `play.sh`.
 2. In Steam, go to *Games → Add a Non-Steam Game to My Library → Browse*. Set the file type to *All Files* and pick `play-deck.sh`. With a matching AppImage or an existing shortcut to `play.sh`, put `--steam-deck` first in *Properties → Launch Options*.
-3. The **controller layout**: after adding the shortcut, run `steamdeck/add_controller_layout.sh` once in Desktop Mode (from Konsole, or double-click → *Execute*). It closes Steam for a moment, adds the layout to Steam's templates, sets it for your OpenXcom3D shortcuts (it keeps a copy of Steam's file it changes, `configset_controller_neptune.vdf.before-openxcom3d`), and starts Steam again. Back in Game Mode, OpenXcom3D uses it; it can also be picked by hand under *Edit Layout → Templates → OpenXcom3D*. Run the script again after adding another OpenXcom3D shortcut, or after updating OpenXcom3D (to get the new version's layout). The layout is Valve's *Keyboard (WASD) and Mouse* template with this game's keys:
+3. Choose **OpenXcom3D - Deck** under the Steam shortcut’s **Controller settings → Templates**, then apply it. A first run of `play-deck.sh` installs the template on a standard Deck. Use **Edit Layout** to customize it. For automatic setup in Desktop Mode, run `steamdeck/add_controller_layout.sh` after adding the shortcut. That script restarts Steam, backs up its layout selections and assigns the Deck template to Deck launches. Regular `play.sh` shortcuts keep the keyboard and mouse template.
 
-| Deck | Key | Does |
+In **Options → 3D View**, leave **Controller support** on and **Controller layout** on **Auto**. You can adjust the deadzone, look and pointer speeds, inversion and Deck hints. The Gamepad layout restores the standard controller bindings. For optional gyro with a virtual controller, set Steam Input to **Gyro as Mouse** while L2 is held. Use the in-game gyro option only for controllers exposing a gyro directly.
+
+| Control | Map | First person |
 |---|---|---|
-| Left stick, click | W A S D, K | walk and step sideways; kneel |
-| Right trackpad, click | mouse, left button | look (or move the cursor); click |
-| Right stick, click | mouse, left button | look more finely; click |
-| R2 / L2 | left / right mouse button | fire (click) / cancel (with a free cursor: hold to look) |
-| L1 | C | mouse look ↔ free cursor |
-| R1 | F8 | isometric map ↔ 3D |
-| A / B / X / Y | Space / R / J / I | jump / reload / next fire mode / inventory |
-| D-pad up / down | Page Up / Page Down | fly up / down, ride a grav lift |
-| D-pad right / left | Tab / G | next soldier / switch hand |
-| D-pad left / right, held | Y / F | akimbo on/off / the flashlight on/off |
-| Left trackpad, clicked: up / right / down / left | Z / X / V / O | snap / aimed / isometric map ↔ 3D (in a new profile; the auto shot where *Auto shot* is bound to V) / open the door |
-| Left trackpad, clicked and held: left | , | emergency climb |
-| Menu (☰, right) / View (⧉, left) | Escape / H | the game's menu / classic HUD |
-| View, held | ] | 3D HUD on/off (on the map: the map camera) |
-| L4 / R4, held | Left Shift + A / D | lean left / right (with the setting *Lean* on) |
-| L5 / R5 | N / T | night vision / tactical flare |
-| L5 / R5, held | L / Backspace | the suit light (the game's personal light) / end turn (held, so a press a little short never ends the turn) |
+| Menu ☰ (right) | Enter the selected soldier’s view | Return to the map |
+| View ⧉ (left), tap | Game menu or Escape | Game menu or Escape |
+| Left stick | Pan | Walk and strafe |
+| L3 | Toggle free camera in 3DIso | Return to 3DIso in free camera |
+| Right stick | Rotate and tilt in 3DIso | Look |
+| R3 | Tap to reset 3DIso, hold and use left stick for a pointer | Release cursor or resume mouse look |
+| Right pad | Point and click | Look or use the released cursor |
+| R2 / L2 | Select / right click | Fire / zoom |
+| A / B | Select / back | Jump / kneel |
+| X / Y | Kneel / inventory | Reload / inventory |
+| L1 / R1 | Previous / next soldier | Previous / next soldier |
+| D-pad up / down | Change floor | Ascend / descend |
+| D-pad left / right | Rotate 3DIso in steps | Select hand |
+| L4 / R4 | | Lean left / right with Lean enabled |
+| L5 / R5 | Night vision / open facing door | Night vision / open facing door |
+| Hold R5 | Confirm end turn with A or cancel with B | Same |
 
-A button with something on a long press (held for 0.4 s) sends its own key when it's let go, a little later than the others. On the isometric map the left stick sends the game's own W, A and S (the special item, abort with a question first, stats) and X sends J (the kneel reserve): move the map with the trackpad there.
+**Radial menu.** Touch the left pad and slide towards a command. Click the pad or press A to confirm. Lift without clicking or press B to cancel. With a standard gamepad template, hold View and use the right stick and A. Snap, Aimed and Auto choose a firing mode. Grenade, Medic and Flare use the corresponding hand menu or open inventory for packed items. In first person Flare uses the existing light effect. Light and Akimbo toggle their respective modes. Dimmed choices are unavailable for the current soldier. The normal time unit and equipment rules still apply.
+
+In menus, use the right pad or left stick to point, A to select and View to go back. Press A, B, Menu or a trigger to skip the intro. Release the controls after switching screens so a held input cannot trigger another action.
 
 **Handheld and docked play.** At launch the game checks the active primary screen. The default is 1280×800 with a 2× interface. When the primary screen offers at least 1920×1080, the game uses Full HD with a 3× interface. Restart after docking or undocking. If Steam exposes only the small screen, set the shortcut's game resolution to 1920×1080 and use `--1080p`. Use `--handheld` to force 1280×800. Both switches work directly with the AppImage too.
 
@@ -340,7 +343,7 @@ Xbox and PS4 gamepads now have native controls across menus, classic isometric, 
 
 Left stick moves the pointer or soldier; right stick scrolls or looks. A/Cross and RT/R2 click/fire; LT/L2 right-clicks (hold to zoom in first person); Start/Options opens options. R3 frees or captures the first-person pointer. Back/Share switches views; Y/Triangle opens inventory. In the keyboard, Start accepts and B/Circle cancels without changing the original text.
 
-Adjust **Controller support**, deadzone, pointer speed, look speed and inversion under **3D VIEW**. If using the existing Steam Deck keyboard/mouse layout, turn native support off. See [all mappings, keyboard controls and current testing limits](docs/CONTROLLERS.md).
+Adjust **Controller support**, deadzone, pointer speed, look speed and inversion under **3D VIEW**. For the Deck launcher choose Auto. Disable controller support only with the legacy keyboard and mouse template. See [all mappings, keyboard controls and current testing limits](docs/CONTROLLERS.md).
 
 ### Keyboard and mouse
 

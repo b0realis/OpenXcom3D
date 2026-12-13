@@ -9,8 +9,8 @@ class Game;
 class State;
 namespace Options
 {
-extern bool fpsController, fpsControllerInvertY;
-extern int fpsControllerDeadzone, fpsControllerPointerSpeed, fpsControllerLookSpeed;
+extern bool fpsController, fpsControllerInvertY, fpsControllerHints, fpsControllerGyro;
+extern int fpsControllerDeadzone, fpsControllerPointerSpeed, fpsControllerLookSpeed, fpsControllerProfile, fpsControllerGyroSpeed;
 }
 namespace FirstPerson
 {
@@ -30,9 +30,15 @@ void controllerDeadzone(double &x, double &y, double deadzone);
 // The separate Quest/Android engine patch has its own VR controls and no desktop input hook.
 inline double controllerAxis(int) { return 0; }
 inline bool controllerButton(int) { return false; }
+inline bool deckProfile() { return false; }
+inline double controllerGyro(int) { return 0; }
+inline bool controllerVideoSkip(Game *, bool &) { return false; }
 #else
 double controllerAxis(int axis);
 bool controllerButton(int button);
+bool deckProfile();
+double controllerGyro(int axis);
+bool controllerVideoSkip(Game *game, bool &armed);
 #endif
 }
 }
