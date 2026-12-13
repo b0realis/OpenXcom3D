@@ -1317,24 +1317,21 @@ bool FirstPersonView::isoSmoothHere(int x, int y) const
 void FirstPersonView::prepareIsoTileArt()
 {
 	const int sizeX = _save->getMapSizeX(), sizeY = _save->getMapSizeY(), sizeZ = _save->getMapSizeZ();
-	if (_isoArt.size() != (size_t)sizeX * sizeY * sizeZ) _isoArtCleared = false;
-	_isoArt.resize((size_t)sizeX * sizeY * sizeZ);
-	const bool needed = _isoVoxelShare < 1.0f;
-	// (on the card too, the same table pointing into its store of frames: see IsoCardArt)
+	const size_t tileCount = (size_t)sizeX * sizeY * sizeZ;
 	IsoCardArt &card = _isoCardArt;
+	const bool needed = _isoVoxelShare < 1.0f;
 	card.wanted = needed && Options::fpsRenderer == 1;
-	// (our 3D art alone: no tile's art is read, the table emptied once and left so; emptied every frame, a walk over the whole
-	// map's tiles, it was most of a millisecond of every 3DIso frame on a slow processor: a player, GitHub issue #309)
-	if (!needed)
+	// Invalidate only last frame's visible tiles. Their animation, shade or terrain may have changed.
+	for (int index : _isoPreparedTiles)
 	{
-		if (!_isoArtCleared)
-		{
-			for (IsoTileArt &tileArt : _isoArt) tileArt.any = false;
-			_isoArtCleared = true;
-		}
-		return;
+		_isoArt[index].any = false;
+		if (!card.tiles.empty()) std::fill_n(card.tiles.begin() + (size_t)index * 4, 4, 0u);
 	}
-	_isoArtCleared = false;
+	_isoPreparedTiles.clear();
+	_isoArt.resize(tileCount);
+	if (!card.tiles.empty() || card.wanted) card.tiles.resize(tileCount * 4);
+	_isoOwnerWidth = 0;
+	if (!needed) return;
 	if (card.wanted)
 	{
 		// (the smooth versions made at another factor, from another palette or "Smooth sprites" level: begun anew below)
@@ -1354,19 +1351,20 @@ void FirstPersonView::prepareIsoTileArt()
 			card.smoothFactor = _isoSmoothFactor;
 			card.smoothKey = smoothKey;
 		}
-		card.tiles.assign((size_t)sizeX * sizeY * sizeZ * 4, 0u);
 	}
 	const int offsetX = (int)_isoOffset[0], offsetY = (int)_isoOffset[1];
 	const double left = isoMapX(-1), right = isoMapX(getWidth()), top = isoMapY(-1), bottom = isoMapY(getHeight());
 	for (int z = 0; z < sizeZ; ++z)
 		for (int y = 0; y < sizeY; ++y)
-			for (int x = 0; x < sizeX; ++x)
+		{
+			// Intersect the horizontal and vertical map-pixel bounds with this projected row.
+			const int rowX = offsetX - y * 16, rowY = offsetY + y * 8 - z * 24;
+			const int first = std::max({0, (int)std::ceil((left - 32 - rowX) / 16), (int)std::ceil((top - 88 - rowY) / 8)});
+			const int last = std::min({sizeX - 1, (int)std::floor((right - rowX) / 16), (int)std::floor((bottom + 48 - rowY) / 8)});
+			for (int x = first; x <= last; ++x)
 			{
 				const int index = (z * sizeY + y) * sizeX + x;
 				IsoTileArt &tileArt = _isoArt[index];
-				tileArt.any = false;
-				const int originX = x * 16 - y * 16 + offsetX, originY = x * 8 + y * 8 - z * 24 + offsetY;
-				if (!needed || originX + 32 < left || originX > right || originY + 40 + 48 < top || originY - 48 > bottom) continue;
 				Tile *tile = _save->getTile(index);
 				if (!tile) continue;
 				const bool discovered = tile->isDiscovered(O_FLOOR);
@@ -1409,7 +1407,60 @@ void FirstPersonView::prepareIsoTileArt()
 								| (art.smooth ? 1u << 31 : 0u); // (its smooth frame made: the CPU's rule, see isoArtAlong)
 					}
 				}
+				if (tileArt.any) _isoPreparedTiles.push_back(index);
 			}
+		}
+	if (!card.wanted && !_isoSmoothFactor && std::abs(_isoTop / 24.0f - std::round(_isoTop / 24.0f)) <= 0.01f)
+		prepareIsoSpriteOwners();
+}
+
+/**
+ * Paint the original sprites' ownership once at their native resolution. Transparent pixels leave the
+ * previous part visible. Rebuild from the prepared frames so opening a door, destruction or animation
+ * takes effect immediately. The ray painter handles fractional level cuts and filtered subpixels.
+ */
+void FirstPersonView::prepareIsoSpriteOwners()
+{
+	const int sx = _save->getMapSizeX(), sy = _save->getMapSizeY(), stride = sx * sy;
+	const int ox = (int)_isoOffset[0], oy = (int)_isoOffset[1];
+	const int low = _isoLowLevel, high = std::min(_isoViewLevel, _save->getMapSizeZ() - 1);
+	_isoOwnerX = std::max(ox - (sy - 1) * 16, (int)std::floor(isoMapX(0)));
+	_isoOwnerY = std::max(oy - high * 24 - 24, (int)std::floor(isoMapY(0)));
+	const int right = std::min(ox + (sx - 1) * 16 + 32, (int)std::floor(isoMapX(getWidth() - 1)) + 1);
+	const int bottom = std::min(oy + (sx + sy - 2) * 8 - low * 24 + 56, (int)std::floor(isoMapY(getHeight() - 1)) + 1);
+	const int w = right - _isoOwnerX, h = bottom - _isoOwnerY;
+	if (w <= 0 || h <= 0 || (size_t)w * h > 2 * 1024 * 1024) return;
+	_isoOwnerWidth = w;
+	_isoOwnerHeight = h;
+	_isoSpriteOwners.assign((size_t)w * h, 0u);
+
+	for (int index : _isoPreparedTiles)
+	{
+		const int z = index / stride;
+		if (z < low || z > high) continue;
+		const int x = index % sx, y = index / sx % sy;
+		const int tx = ox + (x - y) * 16 - _isoOwnerX, ty = oy + (x + y) * 8 - z * 24 - _isoOwnerY;
+		const auto &tile = _isoArt[index];
+		for (int part = 0; part < 4; ++part)
+		{
+			const auto &art = tile.part[part];
+			if (!art.pixels) continue;
+			// The same candidate footprint as isoArtAlong's two diagonals and vertical search.
+			const int firstX = std::max(0, tx + (part == O_NORTHWALL && tile.westWall ? art.width / 2 : 0));
+			const int lastX = std::min(w, tx + std::min(32, art.width));
+			if (lastX <= firstX) continue;
+			const int top = ty - art.yOffset;
+			const int firstY = std::max({0, top, ty - 24}), lastY = std::min({h, top + art.height, ty + 56});
+			const Uint32 owner = (Uint32)index * 4 + part + 1;
+			for (int row = firstY; row < lastY; ++row)
+			{
+				const Uint8 *pixels = art.pixels + (row - top) * art.pitch;
+				Uint32 *owners = _isoSpriteOwners.data() + (size_t)row * w;
+				for (int column = firstX; column < lastX; ++column)
+					if (pixels[column - tx]) owners[column] = owner;
+			}
+		}
+	}
 }
 
 /**

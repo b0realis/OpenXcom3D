@@ -34468,10 +34468,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..83e753422
+index 000000000..98d72c749
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,6936 @@
+@@ -0,0 +1,6941 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -35638,7 +35638,7 @@ index 000000000..83e753422
 +	// made for it), and its slots with the frame's table after them.
 +	Uint32 isoGenerationSent = 0;
 +	size_t isoBytesSent = 0, isoBytesRoom = 0;
-+	std::vector<Uint32> isoArtTexels, isoArtTexelsSent;
++	std::vector<Uint32> isoArtTexelsSent;
 +	void sendIsoArt(const Frame &frame);
 +	// 3DIso's sun map (research, see sunMapSays in FirstPersonGpuShaders.h): for each column of the sun's light over the map,
 +	// how high toward the sun it first meets something; made whole when the map or the sun's way is new, else anew only
@@ -37611,14 +37611,16 @@ index 000000000..83e753422
 +		Gl::BufferSubData(Gl::ARRAY_BUFFER, (Gl::IntPtr)isoBytesSent, (Gl::SizeiPtr)(bytes.size() - isoBytesSent), bytes.data() + isoBytesSent);
 +		isoBytesSent = bytes.size();
 +	}
-+	isoArtTexels.assign(frame.isoArtInfo->begin(), frame.isoArtInfo->end());
-+	isoArtTexels.insert(isoArtTexels.end(), frame.isoArtTiles->begin(), frame.isoArtTiles->end());
-+	if (isoArtTexels != isoArtTexelsSent)
-+	{
-+		Gl::BindBuffer(Gl::ARRAY_BUFFER, buffers[IsoArt]);
-+		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)(isoArtTexels.size() * 4), isoArtTexels.data(), Gl::DYNAMIC_DRAW);
-+		isoArtTexelsSent.swap(isoArtTexels);
-+	}
++	const auto &info = *frame.isoArtInfo;
++	const auto &tiles = *frame.isoArtTiles;
++	const size_t count = info.size() + tiles.size();
++	if (isoArtTexelsSent.size() == count && std::equal(info.begin(), info.end(), isoArtTexelsSent.begin())
++		&& std::equal(tiles.begin(), tiles.end(), isoArtTexelsSent.begin() + info.size())) return;
++
++	isoArtTexelsSent.assign(info.begin(), info.end());
++	isoArtTexelsSent.insert(isoArtTexelsSent.end(), tiles.begin(), tiles.end());
++	Gl::BindBuffer(Gl::ARRAY_BUFFER, buffers[IsoArt]);
++	Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)(count * sizeof(Uint32)), isoArtTexelsSent.data(), Gl::DYNAMIC_DRAW);
 +}
 +
 +/**
@@ -38146,6 +38148,9 @@ index 000000000..83e753422
 +		sunMapOn = extraSamplers && updateSunMap(frame);
 +		Gl::UseProgram(program->id);
 +	}
++	// In aligned original art the shader returns the sprite pixel before walking any voxels.
++	// Cross-fades and swinging doors still need the voxel passes.
++	const bool spriteOnly = resultsKind == 2 && rays.isoArt && rays.isoVoxelShare == 0.0f && rays.swingCount == 0;
 +	// The first surfaces, for the rays to start at (see drawFirstSurfaces): not for a VR eye or its foveation (their own
 +	// image planes), 3DIso's flight from afar (uOrtho 2), nor while 3DIso's cut fades (some pixels see past it then).
 +	// OPENXCOM3D_GPU_FIRST_SURFACES=0: every ray walks from the eye, to compare.
@@ -38153,7 +38158,7 @@ index 000000000..83e753422
 +		groupSurfaceTiles(frame);
 +		static const char *const surfacesAsked = getenv("OPENXCOM3D_GPU_FIRST_SURFACES");
 +		primeOn = false;
-+		if (!(surfacesAsked && std::strcmp(surfacesAsked, "0") == 0) && !foveaNow && rays.eyeFocal <= 0.0f && rays.ortho != 2 && rays.cutFade <= 0.0f)
++		if (!spriteOnly && !(surfacesAsked && std::strcmp(surfacesAsked, "0") == 0) && !foveaNow && rays.eyeFocal <= 0.0f && rays.ortho != 2 && rays.cutFade <= 0.0f)
 +		{
 +			stages.begin(StageFirstSurfaces);
 +			primeOn = drawFirstSurfaces(rays, rayColumnsCast, rayRowsCast);
@@ -38222,7 +38227,7 @@ index 000000000..83e753422
 +		// OPENXCOM3D_GPU_WALK_PASS=0: in one go, to compare.
 +		static const char *const walkAsked = getenv("OPENXCOM3D_GPU_WALK_PASS");
 +		stages.begin(StageWalkPass);
-+		walkedOn = !(walkAsked && std::strcmp(walkAsked, "0") == 0) && !foveated && walkFirst(rays, rayColumnsCast, rayRowsCast, resultsKind == 2);
++		walkedOn = !spriteOnly && !(walkAsked && std::strcmp(walkAsked, "0") == 0) && !foveated && walkFirst(rays, rayColumnsCast, rayRowsCast, resultsKind == 2);
 +		Gl::Uniform1i(location("uWalked"), walkedOn ? 1 : 0);
 +		// The light pass after it (see lightFirst), not for 3DIso (it keeps its shadows and creases from frame to frame).
 +		// OPENXCOM3D_GPU_LIGHT_PASS=0: the shading walks them itself, to compare.
@@ -83312,10 +83317,10 @@ index 000000000..11b71b68c
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..aae5d415d
+index 000000000..663c23920
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2480 @@
+@@ -0,0 +1,2531 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -84635,24 +84640,21 @@ index 000000000..aae5d415d
 +void FirstPersonView::prepareIsoTileArt()
 +{
 +	const int sizeX = _save->getMapSizeX(), sizeY = _save->getMapSizeY(), sizeZ = _save->getMapSizeZ();
-+	if (_isoArt.size() != (size_t)sizeX * sizeY * sizeZ) _isoArtCleared = false;
-+	_isoArt.resize((size_t)sizeX * sizeY * sizeZ);
-+	const bool needed = _isoVoxelShare < 1.0f;
-+	// (on the card too, the same table pointing into its store of frames: see IsoCardArt)
++	const size_t tileCount = (size_t)sizeX * sizeY * sizeZ;
 +	IsoCardArt &card = _isoCardArt;
++	const bool needed = _isoVoxelShare < 1.0f;
 +	card.wanted = needed && Options::fpsRenderer == 1;
-+	// (our 3D art alone: no tile's art is read, the table emptied once and left so; emptied every frame, a walk over the whole
-+	// map's tiles, it was most of a millisecond of every 3DIso frame on a slow processor: a player, GitHub issue #309)
-+	if (!needed)
++	// Invalidate only last frame's visible tiles. Their animation, shade or terrain may have changed.
++	for (int index : _isoPreparedTiles)
 +	{
-+		if (!_isoArtCleared)
-+		{
-+			for (IsoTileArt &tileArt : _isoArt) tileArt.any = false;
-+			_isoArtCleared = true;
-+		}
-+		return;
++		_isoArt[index].any = false;
++		if (!card.tiles.empty()) std::fill_n(card.tiles.begin() + (size_t)index * 4, 4, 0u);
 +	}
-+	_isoArtCleared = false;
++	_isoPreparedTiles.clear();
++	_isoArt.resize(tileCount);
++	if (!card.tiles.empty() || card.wanted) card.tiles.resize(tileCount * 4);
++	_isoOwnerWidth = 0;
++	if (!needed) return;
 +	if (card.wanted)
 +	{
 +		// (the smooth versions made at another factor, from another palette or "Smooth sprites" level: begun anew below)
@@ -84672,19 +84674,20 @@ index 000000000..aae5d415d
 +			card.smoothFactor = _isoSmoothFactor;
 +			card.smoothKey = smoothKey;
 +		}
-+		card.tiles.assign((size_t)sizeX * sizeY * sizeZ * 4, 0u);
 +	}
 +	const int offsetX = (int)_isoOffset[0], offsetY = (int)_isoOffset[1];
 +	const double left = isoMapX(-1), right = isoMapX(getWidth()), top = isoMapY(-1), bottom = isoMapY(getHeight());
 +	for (int z = 0; z < sizeZ; ++z)
 +		for (int y = 0; y < sizeY; ++y)
-+			for (int x = 0; x < sizeX; ++x)
++		{
++			// Intersect the horizontal and vertical map-pixel bounds with this projected row.
++			const int rowX = offsetX - y * 16, rowY = offsetY + y * 8 - z * 24;
++			const int first = std::max({0, (int)std::ceil((left - 32 - rowX) / 16), (int)std::ceil((top - 88 - rowY) / 8)});
++			const int last = std::min({sizeX - 1, (int)std::floor((right - rowX) / 16), (int)std::floor((bottom + 48 - rowY) / 8)});
++			for (int x = first; x <= last; ++x)
 +			{
 +				const int index = (z * sizeY + y) * sizeX + x;
 +				IsoTileArt &tileArt = _isoArt[index];
-+				tileArt.any = false;
-+				const int originX = x * 16 - y * 16 + offsetX, originY = x * 8 + y * 8 - z * 24 + offsetY;
-+				if (!needed || originX + 32 < left || originX > right || originY + 40 + 48 < top || originY - 48 > bottom) continue;
 +				Tile *tile = _save->getTile(index);
 +				if (!tile) continue;
 +				const bool discovered = tile->isDiscovered(O_FLOOR);
@@ -84727,7 +84730,60 @@ index 000000000..aae5d415d
 +								| (art.smooth ? 1u << 31 : 0u); // (its smooth frame made: the CPU's rule, see isoArtAlong)
 +					}
 +				}
++				if (tileArt.any) _isoPreparedTiles.push_back(index);
 +			}
++		}
++	if (!card.wanted && !_isoSmoothFactor && std::abs(_isoTop / 24.0f - std::round(_isoTop / 24.0f)) <= 0.01f)
++		prepareIsoSpriteOwners();
++}
++
++/**
++ * Paint the original sprites' ownership once at their native resolution. Transparent pixels leave the
++ * previous part visible. Rebuild from the prepared frames so opening a door, destruction or animation
++ * takes effect immediately. The ray painter handles fractional level cuts and filtered subpixels.
++ */
++void FirstPersonView::prepareIsoSpriteOwners()
++{
++	const int sx = _save->getMapSizeX(), sy = _save->getMapSizeY(), stride = sx * sy;
++	const int ox = (int)_isoOffset[0], oy = (int)_isoOffset[1];
++	const int low = _isoLowLevel, high = std::min(_isoViewLevel, _save->getMapSizeZ() - 1);
++	_isoOwnerX = std::max(ox - (sy - 1) * 16, (int)std::floor(isoMapX(0)));
++	_isoOwnerY = std::max(oy - high * 24 - 24, (int)std::floor(isoMapY(0)));
++	const int right = std::min(ox + (sx - 1) * 16 + 32, (int)std::floor(isoMapX(getWidth() - 1)) + 1);
++	const int bottom = std::min(oy + (sx + sy - 2) * 8 - low * 24 + 56, (int)std::floor(isoMapY(getHeight() - 1)) + 1);
++	const int w = right - _isoOwnerX, h = bottom - _isoOwnerY;
++	if (w <= 0 || h <= 0 || (size_t)w * h > 2 * 1024 * 1024) return;
++	_isoOwnerWidth = w;
++	_isoOwnerHeight = h;
++	_isoSpriteOwners.assign((size_t)w * h, 0u);
++
++	for (int index : _isoPreparedTiles)
++	{
++		const int z = index / stride;
++		if (z < low || z > high) continue;
++		const int x = index % sx, y = index / sx % sy;
++		const int tx = ox + (x - y) * 16 - _isoOwnerX, ty = oy + (x + y) * 8 - z * 24 - _isoOwnerY;
++		const auto &tile = _isoArt[index];
++		for (int part = 0; part < 4; ++part)
++		{
++			const auto &art = tile.part[part];
++			if (!art.pixels) continue;
++			// The same candidate footprint as isoArtAlong's two diagonals and vertical search.
++			const int firstX = std::max(0, tx + (part == O_NORTHWALL && tile.westWall ? art.width / 2 : 0));
++			const int lastX = std::min(w, tx + std::min(32, art.width));
++			if (lastX <= firstX) continue;
++			const int top = ty - art.yOffset;
++			const int firstY = std::max({0, top, ty - 24}), lastY = std::min({h, top + art.height, ty + 56});
++			const Uint32 owner = (Uint32)index * 4 + part + 1;
++			for (int row = firstY; row < lastY; ++row)
++			{
++				const Uint8 *pixels = art.pixels + (row - top) * art.pitch;
++				Uint32 *owners = _isoSpriteOwners.data() + (size_t)row * w;
++				for (int column = firstX; column < lastX; ++column)
++					if (pixels[column - tx]) owners[column] = owner;
++			}
++		}
++	}
 +}
 +
 +/**
@@ -85798,10 +85854,10 @@ index 000000000..aae5d415d
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..ee312be3c
+index 000000000..90fa2d977
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2767 @@
+@@ -0,0 +1,2772 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -86943,7 +86999,12 @@ index 000000000..ee312be3c
 +	struct IsoPartArt { const Uint8 *pixels = nullptr; const SDL_Surface *smooth = nullptr; int width = 0, height = 0, pitch = 0, yOffset = 0, shade = 0; };
 +	struct IsoTileArt { IsoPartArt part[4]; int top = 0, bottom = 0; bool westWall = false, any = false; }; // (top, bottom: the rows its frames cover, from its tile's place)
 +	std::vector<IsoTileArt> _isoArt;
-+	bool _isoArtCleared = false; // (our 3D art alone: the table emptied once, see prepareIsoTileArt)
++	std::vector<int> _isoPreparedTiles;
++	// At an integral level cut the foremost opaque sprite part depends only on the map pixel.
++	// Its lighting and depth still use the precise ray for each display pixel.
++	std::vector<Uint32> _isoSpriteOwners;
++	int _isoOwnerX = 0, _isoOwnerY = 0, _isoOwnerWidth = 0, _isoOwnerHeight = 0;
++	void prepareIsoSpriteOwners();
 +	void prepareIsoTileArt();
 +	/// 3DIso on the card (research): the original art's painter there too (see paintIso in FirstPersonGpuShaders.h). The
 +	/// frames the tiles show go up once into a store, a slot each (its pixels, and its smooth version at the store's
@@ -93500,10 +93561,10 @@ index 000000000..597e9eff4
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..f403ea25c
+index 000000000..dfb13ffa3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2887 @@
+@@ -0,0 +1,2910 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -94741,6 +94802,19 @@ index 000000000..f403ea25c
 +	// (OXC3D_ISO3D_PROBE "x y": which candidates a pixel of the map met, in the log; read once, safely on every thread)
 +	static const std::pair<int, int> probe = [] { int x = -1, y = -1; if (const char *asked = getenv("OXC3D_ISO3D_PROBE")) sscanf(asked, "%d %d", &x, &y); return std::make_pair(x, y); }();
 +	const bool probing = probe.first >= 0 && pixelX == probe.first && pixelY == probe.second; // (none asked: never; the map's pixel -1,-1, just off its top left, logged every ray there, GitHub issue #288's log)
++	// The owner table skips the back-to-front search. Keep precise projection and shading below,
++	// and retain the search for soft cuts, extreme zooms and the diagnostic candidate trace.
++	const bool indexed = _isoOwnerWidth > 0 && !probing;
++	int ownerTile = 0, ownerPart = 0;
++	if (indexed)
++	{
++		const int x = pixelX - _isoOwnerX, y = pixelY - _isoOwnerY;
++		if ((unsigned)x >= (unsigned)_isoOwnerWidth || (unsigned)y >= (unsigned)_isoOwnerHeight) return false;
++		const Uint32 owner = _isoSpriteOwners[(size_t)y * _isoOwnerWidth + x];
++		if (!owner) return false;
++		ownerTile = (owner - 1) / 4;
++		ownerPart = (owner - 1) % 4;
++	}
 +	// A part's art at the pixel (0: none there): the frame as the map blits it (its tile's place, less its y offset; a north
 +	// wall beside a west wall only its right half), its smooth version taken at the point itself.
 +	auto artAt = [&](const IsoPartArt &art, bool halfHidden, int originX, int originY) -> Uint8 {
@@ -94768,6 +94842,58 @@ index 000000000..f403ea25c
 +	const float cutLevels = _isoTop / 24.0f;
 +	const bool cutBetween = std::abs(cutLevels - std::round(cutLevels)) > 0.01f;
 +	const int topLevel = cutBetween ? (int)std::floor(cutLevels) : _isoViewLevel;
++	// A candidate part's exact pixel, depth, cut and lighting are shared by both paths.
++	auto hitPart = [&](int index, int x, int y, int z, int tileX, int tileY, int part) {
++		const IsoTileArt &tileArt = _isoArt[index];
++		const IsoPartArt &art = tileArt.part[part];
++		if (!art.pixels) return false;
++		const int originY = tileY - art.yOffset;
++		const Uint8 drawn = artAt(art, part == O_NORTHWALL && tileArt.westWall, tileX, originY);
++		if (probing) { Log(LOG_INFO) << "PROBE candidate " << x << "," << y << "," << z << " part " << part << " at " << pixelX - tileX << "," << pixelY - originY << " value " << (int)drawn; }
++		if (!drawn) return false;
++		double place[3] = { 8.0, 8.0, 0.0 };
++		if (part != O_FLOOR) placeOf(part, mapX - tileX, mapY - originY, art.yOffset, place);
++		if (cutBetween && z == topLevel)
++		{
++			// (a floor fades in or out with the cut's way through its level, dithered: it lies at the level's bottom,
++			// where the cut passes at once; the rest below the cut. The pattern by the map's half pixels on the world,
++			// the map's offset taken off: it stays on the floor as the map scrolls)
++			if (part == O_FLOOR ? !(ditherFixed((int)std::floor(mapX * 2.0) - 2 * (int)_isoOffset[0], (int)std::floor(mapY * 2.0) - 2 * (int)_isoOffset[1]) < (_isoTop - z * 24.0f) / 24.0f)
++				: !(z * 24.0 + place[2] < _isoTop)) return false;
++		}
++		color = isoShaded(drawn, art.shade);
++		if (raw) *raw = drawn;
++		if (mapShade) *mapShade = art.shade;
++		const float middle[3] = { x * 16.0f + 8.0f, y * 16.0f + 8.0f, z * 24.0f + 12.0f };
++		distance = (middle[0] - origin[0]) * direction[0] + (middle[1] - origin[1]) * direction[1] + (middle[2] - origin[2]) * direction[2];
++		if (lightDistance) *lightDistance = distance;
++		if (part == O_FLOOR && direction[2] < 0.0f)
++		{
++			const float IsoFloorBehind = 20.0f;
++			distance = (origin[2] - (z * 24.0f + 1.0f)) / -direction[2];
++			if (lightDistance) *lightDistance = distance; // (a floor is lit where it lies, a voxel over the tile's bottom)
++			if (artPoint) for (int axis = 0; axis < 3; ++axis) artPoint[axis] = origin[axis] + direction[axis] * distance;
++			distance += IsoFloorBehind;
++		}
++		else
++		{
++			// (a wall's depth where its art lies on the wall, an object's on its tile's middle plane: the effects and
++			// the marks meet it there)
++			const float point[3] = { (float)(x * 16.0 + place[0]), (float)(y * 16.0 + place[1]), (float)(z * 24.0 + std::clamp(place[2], 0.5, 40.0)) };
++			distance = (point[0] - origin[0]) * direction[0] + (point[1] - origin[1]) * direction[1] + (point[2] - origin[2]) * direction[2];
++			if (lightDistance) *lightDistance = distance;
++			if (artPoint) std::copy(point, point + 3, artPoint);
++		}
++		tileIndex = index;
++		foundPart = part;
++		if (probing) { Log(LOG_INFO) << "PROBE chosen " << x << "," << y << "," << z << " part " << part << " colour " << (int)drawn; }
++		return true;
++	};
++	if (indexed)
++	{
++		const int x = ownerTile % size[0], y = ownerTile / size[0] % size[1], z = ownerTile / (size[0] * size[1]);
++		return hitPart(ownerTile, x, y, z, (x - y) * 16 + offsetX, (x + y) * 8 - z * 24 + offsetY, ownerPart);
++	}
 +	// The columns across (u = x - y) whose 32 pixels cover the pixel: at most two.
 +	const int lowU = (int)std::ceil((pixelX - offsetX - 31) / 16.0), highU = (int)std::floor((pixelX - offsetX) / 16.0);
 +	for (int z = std::min(topLevel, size[2] - 1); z >= _isoLowLevel; --z)
@@ -94788,49 +94914,7 @@ index 000000000..f403ea25c
 +				if (pixelY - tileY < tileArt.top || pixelY - tileY >= tileArt.bottom) continue; // (none of its frames reaches the row)
 +				for (int part : lastDrawnFirst)
 +				{
-+					const IsoPartArt &art = tileArt.part[part];
-+					if (!art.pixels) continue;
-+					const int originY = tileY - art.yOffset;
-+					const Uint8 drawn = artAt(art, part == O_NORTHWALL && tileArt.westWall, tileX, originY);
-+					if (probing) { Log(LOG_INFO) << "PROBE candidate " << x << "," << y << "," << z << " part " << part << " at " << pixelX - tileX << "," << pixelY - originY << " value " << (int)drawn; }
-+					if (!drawn) continue;
-+					double place[3] = { 8.0, 8.0, 0.0 };
-+					if (part != O_FLOOR) placeOf(part, mapX - tileX, mapY - originY, art.yOffset, place);
-+					if (cutBetween && z == topLevel)
-+					{
-+						// (a floor fades in or out with the cut's way through its level, dithered: it lies at the level's bottom,
-+						// where the cut passes at once; the rest below the cut. The pattern by the map's half pixels on the world,
-+						// the map's offset taken off: it stays on the floor as the map scrolls)
-+						if (part == O_FLOOR ? !(ditherFixed((int)std::floor(mapX * 2.0) - 2 * (int)_isoOffset[0], (int)std::floor(mapY * 2.0) - 2 * (int)_isoOffset[1]) < (_isoTop - z * 24.0f) / 24.0f)
-+							: !(z * 24.0 + place[2] < _isoTop)) continue;
-+					}
-+					color = isoShaded(drawn, art.shade);
-+					if (raw) *raw = drawn;
-+					if (mapShade) *mapShade = art.shade;
-+					const float middle[3] = { x * 16.0f + 8.0f, y * 16.0f + 8.0f, z * 24.0f + 12.0f };
-+					distance = (middle[0] - origin[0]) * direction[0] + (middle[1] - origin[1]) * direction[1] + (middle[2] - origin[2]) * direction[2];
-+					if (lightDistance) *lightDistance = distance;
-+					if (part == O_FLOOR && direction[2] < 0.0f)
-+					{
-+						const float IsoFloorBehind = 20.0f;
-+						distance = (origin[2] - (z * 24.0f + 1.0f)) / -direction[2];
-+						if (lightDistance) *lightDistance = distance; // (a floor is lit where it lies, a voxel over the tile's bottom)
-+						if (artPoint) for (int axis = 0; axis < 3; ++axis) artPoint[axis] = origin[axis] + direction[axis] * distance;
-+						distance += IsoFloorBehind;
-+					}
-+					else
-+					{
-+						// (a wall's depth where its art lies on the wall, an object's on its tile's middle plane: the effects and
-+						// the marks meet it there)
-+						const float point[3] = { (float)(x * 16.0 + place[0]), (float)(y * 16.0 + place[1]), (float)(z * 24.0 + std::clamp(place[2], 0.5, 40.0)) };
-+						distance = (point[0] - origin[0]) * direction[0] + (point[1] - origin[1]) * direction[1] + (point[2] - origin[2]) * direction[2];
-+						if (lightDistance) *lightDistance = distance;
-+						if (artPoint) std::copy(point, point + 3, artPoint);
-+					}
-+					tileIndex = index;
-+					foundPart = part;
-+					if (probing) { Log(LOG_INFO) << "PROBE chosen " << x << "," << y << "," << z << " part " << part << " colour " << (int)drawn; }
-+					return true;
++					if (hitPart(index, x, y, z, tileX, tileY, part)) return true;
 +				}
 +			}
 +	}

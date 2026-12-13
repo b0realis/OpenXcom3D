@@ -1139,7 +1139,12 @@ private:
 	struct IsoPartArt { const Uint8 *pixels = nullptr; const SDL_Surface *smooth = nullptr; int width = 0, height = 0, pitch = 0, yOffset = 0, shade = 0; };
 	struct IsoTileArt { IsoPartArt part[4]; int top = 0, bottom = 0; bool westWall = false, any = false; }; // (top, bottom: the rows its frames cover, from its tile's place)
 	std::vector<IsoTileArt> _isoArt;
-	bool _isoArtCleared = false; // (our 3D art alone: the table emptied once, see prepareIsoTileArt)
+	std::vector<int> _isoPreparedTiles;
+	// At an integral level cut the foremost opaque sprite part depends only on the map pixel.
+	// Its lighting and depth still use the precise ray for each display pixel.
+	std::vector<Uint32> _isoSpriteOwners;
+	int _isoOwnerX = 0, _isoOwnerY = 0, _isoOwnerWidth = 0, _isoOwnerHeight = 0;
+	void prepareIsoSpriteOwners();
 	void prepareIsoTileArt();
 	/// 3DIso on the card (research): the original art's painter there too (see paintIso in FirstPersonGpuShaders.h). The
 	/// frames the tiles show go up once into a store, a slot each (its pixels, and its smooth version at the store's

@@ -67,6 +67,10 @@ FIELD(_depthBuffer, std::vector<float>);
 FIELD(_obliterated, std::unordered_set<const BattleUnit*>);
 using PointerGrid = BattleUnit *[7][7];
 FIELD(_pointerUnits, PointerGrid);
+FIELD(_isoOwnerX, int);
+FIELD(_isoOwnerY, int);
+FIELD(_isoOwnerWidth, int);
+FIELD(_isoOwnerHeight, int);
 #undef FIELD
 struct FillBackground { using Type = void (FirstPersonView::*)(Uint8); friend Type member(FillBackground); };
 template struct Access<FillBackground, &FirstPersonView::fillIsoBackground>;
@@ -83,6 +87,14 @@ template struct Access<FindPointer, &FirstPersonView::findUnitAtPointer>;
 struct DrawParticles { using Type = void (FirstPersonView::*)(); friend Type member(DrawParticles); };
 template struct Access<DrawParticles, &FirstPersonView::drawParticles>;
 template<class Tag, auto Value> struct AutoAccess { friend auto member(Tag) { return Value; } };
+struct ArtTiles { friend auto member(ArtTiles); };
+template struct AutoAccess<ArtTiles, &FirstPersonView::_isoArt>;
+struct PreparedTiles { friend auto member(PreparedTiles); };
+template struct AutoAccess<PreparedTiles, &FirstPersonView::_isoPreparedTiles>;
+struct SpriteOwners { friend auto member(SpriteOwners); };
+template struct AutoAccess<SpriteOwners, &FirstPersonView::_isoSpriteOwners>;
+struct PrepareOwners { friend auto member(PrepareOwners); };
+template struct AutoAccess<PrepareOwners, &FirstPersonView::prepareIsoSpriteOwners>;
 struct ProjectPoint { friend auto member(ProjectPoint); };
 template struct AutoAccess<ProjectPoint, &FirstPersonView::projectToScreen>;
 struct RecordVoxel { friend auto member(RecordVoxel); };
@@ -876,6 +888,74 @@ static void checkCorpseAndHudArt()
 	std::cout << "CORPSE_HUD_OK: burned, unburned, gore off, palette depth, placement and styles\n";
 }
 
+// Compare native-pixel ownership against the original ray painter's candidate search.
+// Changing frames, a removed object, negative screen offsets, half walls and level cuts
+// all matter: a stale owner can cut a hole in a unit even when the terrain looks right.
+static void checkSpriteOwners()
+{
+	Mod mod; Language language; SavedBattleGame save(&mod, &language, true);
+	(*mod.getInventories())["STR_GROUND"] = new RuleInventory("STR_GROUND", 0);
+	save.initMap(5, 4, 3);
+	FirstPersonView view(nullptr, 129, 83, 0, 0);
+	view.*member(_save{}) = &save;
+	auto &tiles = view.*member(ArtTiles{});
+	auto &prepared = view.*member(PreparedTiles{});
+	tiles.resize(60);
+	std::vector<Uint8> frames(3 * 43 * 71);
+	for (size_t i = 0; i < frames.size(); ++i) frames[i] = (i * 13 + i / 43) % 17 < 6 ? 61 : 0;
+	for (int index = 0; index < 60; ++index)
+	{
+		auto &tile = tiles[index];
+		tile.westWall = index % 3 == 0;
+		prepared.push_back(index);
+		for (int p = 0; p < 4; ++p)
+		{
+			auto &art = tile.part[p];
+			art.width = 25 + (index + p) % 18;
+			art.height = 15 + (index * 7 + p) % 56;
+			art.pitch = 43;
+			art.yOffset = (index * 7 + p * 13) % 73 - 36;
+			art.pixels = frames.data() + ((p + index) % 3) * 43 * 71;
+		}
+	}
+	for (int scene = 0; scene < 5; ++scene)
+	{
+		const int low = scene % 2, high = scene % 3 == 0 ? 2 : 1;
+		const int ox = 52 - 15 * scene, oy = 35 + 8 * scene;
+		view.setIsoScale(129, 83, 0.75 + scene * 0.35);
+		view.setIsoCamera(ox, oy, high, low, high);
+		tiles[24].part[3].pixels = scene < 2 ? frames.data() : nullptr;
+		(view.*member(PrepareOwners{}))();
+		const auto &owners = view.*member(SpriteOwners{});
+		const int w = view.*member(_isoOwnerWidth{}), h = view.*member(_isoOwnerHeight{});
+		require(w > 0 && h > 0, "Empty test ownership table");
+		for (int j = 0; j < h; ++j) for (int i = 0; i < w; ++i)
+		{
+			const int px = i + view.*member(_isoOwnerX{}) - ox, py = j + view.*member(_isoOwnerY{}) - oy;
+			Uint32 expected = 0;
+			for (int z = high; z >= low && !expected; --z)
+			{
+				const int lowV = (int)std::floor((py + 24 * z - 40) / 8.0) - 1;
+				const int highV = (int)std::floor((py + 24 * z) / 8.0) + 3;
+				for (int y = 3; y >= 0 && !expected; --y) for (int x = 4; x >= 0 && !expected; --x)
+				{
+					const int index = (z * 4 + y) * 5 + x, sx = px - (x - y) * 16;
+					if (sx < 0 || sx >= 32 || x + y < lowV || x + y > highV) continue;
+					for (int p = 3; p >= 0 && !expected; --p)
+					{
+						const auto &part = tiles[index].part[p];
+						const int sy = py - (x + y) * 8 + z * 24 + part.yOffset;
+						if (!part.pixels || sx >= part.width || sy < 0 || sy >= part.height) continue;
+						if (p == O_NORTHWALL && tiles[index].westWall && sx < part.width / 2) continue;
+						if (part.pixels[sy * part.pitch + sx]) expected = index * 4 + p + 1;
+					}
+				}
+			}
+			require(owners[(size_t)j * w + i] == expected, "Sprite ownership differs from the original painter");
+		}
+	}
+}
+
 // A depressed floor has a negative logical foot height on level zero. Its rendered surface
 // still supports a unit. The same column lookup must ignore walls, pits and overhead floors.
 static void checkFloorSupport(FirstPersonView &view)
@@ -1083,6 +1163,7 @@ int main(int argc, char **argv)
 		CGLDestroyPixelFormat(format);
 		require(CGLSetCurrentContext(context) == kCGLNoError, "Could not activate legacy CGL context");
 #endif
+		checkSpriteOwners();
 		for (int width : { 128, 1920 })
 		{
 			const int height = width * 9 / 16;

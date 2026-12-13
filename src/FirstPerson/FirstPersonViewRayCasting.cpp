@@ -1235,6 +1235,19 @@ bool FirstPersonView::isoArtAlong(const float origin[3], const float direction[3
 	// (OXC3D_ISO3D_PROBE "x y": which candidates a pixel of the map met, in the log; read once, safely on every thread)
 	static const std::pair<int, int> probe = [] { int x = -1, y = -1; if (const char *asked = getenv("OXC3D_ISO3D_PROBE")) sscanf(asked, "%d %d", &x, &y); return std::make_pair(x, y); }();
 	const bool probing = probe.first >= 0 && pixelX == probe.first && pixelY == probe.second; // (none asked: never; the map's pixel -1,-1, just off its top left, logged every ray there, GitHub issue #288's log)
+	// The owner table skips the back-to-front search. Keep precise projection and shading below,
+	// and retain the search for soft cuts, extreme zooms and the diagnostic candidate trace.
+	const bool indexed = _isoOwnerWidth > 0 && !probing;
+	int ownerTile = 0, ownerPart = 0;
+	if (indexed)
+	{
+		const int x = pixelX - _isoOwnerX, y = pixelY - _isoOwnerY;
+		if ((unsigned)x >= (unsigned)_isoOwnerWidth || (unsigned)y >= (unsigned)_isoOwnerHeight) return false;
+		const Uint32 owner = _isoSpriteOwners[(size_t)y * _isoOwnerWidth + x];
+		if (!owner) return false;
+		ownerTile = (owner - 1) / 4;
+		ownerPart = (owner - 1) % 4;
+	}
 	// A part's art at the pixel (0: none there): the frame as the map blits it (its tile's place, less its y offset; a north
 	// wall beside a west wall only its right half), its smooth version taken at the point itself.
 	auto artAt = [&](const IsoPartArt &art, bool halfHidden, int originX, int originY) -> Uint8 {
@@ -1262,6 +1275,58 @@ bool FirstPersonView::isoArtAlong(const float origin[3], const float direction[3
 	const float cutLevels = _isoTop / 24.0f;
 	const bool cutBetween = std::abs(cutLevels - std::round(cutLevels)) > 0.01f;
 	const int topLevel = cutBetween ? (int)std::floor(cutLevels) : _isoViewLevel;
+	// A candidate part's exact pixel, depth, cut and lighting are shared by both paths.
+	auto hitPart = [&](int index, int x, int y, int z, int tileX, int tileY, int part) {
+		const IsoTileArt &tileArt = _isoArt[index];
+		const IsoPartArt &art = tileArt.part[part];
+		if (!art.pixels) return false;
+		const int originY = tileY - art.yOffset;
+		const Uint8 drawn = artAt(art, part == O_NORTHWALL && tileArt.westWall, tileX, originY);
+		if (probing) { Log(LOG_INFO) << "PROBE candidate " << x << "," << y << "," << z << " part " << part << " at " << pixelX - tileX << "," << pixelY - originY << " value " << (int)drawn; }
+		if (!drawn) return false;
+		double place[3] = { 8.0, 8.0, 0.0 };
+		if (part != O_FLOOR) placeOf(part, mapX - tileX, mapY - originY, art.yOffset, place);
+		if (cutBetween && z == topLevel)
+		{
+			// (a floor fades in or out with the cut's way through its level, dithered: it lies at the level's bottom,
+			// where the cut passes at once; the rest below the cut. The pattern by the map's half pixels on the world,
+			// the map's offset taken off: it stays on the floor as the map scrolls)
+			if (part == O_FLOOR ? !(ditherFixed((int)std::floor(mapX * 2.0) - 2 * (int)_isoOffset[0], (int)std::floor(mapY * 2.0) - 2 * (int)_isoOffset[1]) < (_isoTop - z * 24.0f) / 24.0f)
+				: !(z * 24.0 + place[2] < _isoTop)) return false;
+		}
+		color = isoShaded(drawn, art.shade);
+		if (raw) *raw = drawn;
+		if (mapShade) *mapShade = art.shade;
+		const float middle[3] = { x * 16.0f + 8.0f, y * 16.0f + 8.0f, z * 24.0f + 12.0f };
+		distance = (middle[0] - origin[0]) * direction[0] + (middle[1] - origin[1]) * direction[1] + (middle[2] - origin[2]) * direction[2];
+		if (lightDistance) *lightDistance = distance;
+		if (part == O_FLOOR && direction[2] < 0.0f)
+		{
+			const float IsoFloorBehind = 20.0f;
+			distance = (origin[2] - (z * 24.0f + 1.0f)) / -direction[2];
+			if (lightDistance) *lightDistance = distance; // (a floor is lit where it lies, a voxel over the tile's bottom)
+			if (artPoint) for (int axis = 0; axis < 3; ++axis) artPoint[axis] = origin[axis] + direction[axis] * distance;
+			distance += IsoFloorBehind;
+		}
+		else
+		{
+			// (a wall's depth where its art lies on the wall, an object's on its tile's middle plane: the effects and
+			// the marks meet it there)
+			const float point[3] = { (float)(x * 16.0 + place[0]), (float)(y * 16.0 + place[1]), (float)(z * 24.0 + std::clamp(place[2], 0.5, 40.0)) };
+			distance = (point[0] - origin[0]) * direction[0] + (point[1] - origin[1]) * direction[1] + (point[2] - origin[2]) * direction[2];
+			if (lightDistance) *lightDistance = distance;
+			if (artPoint) std::copy(point, point + 3, artPoint);
+		}
+		tileIndex = index;
+		foundPart = part;
+		if (probing) { Log(LOG_INFO) << "PROBE chosen " << x << "," << y << "," << z << " part " << part << " colour " << (int)drawn; }
+		return true;
+	};
+	if (indexed)
+	{
+		const int x = ownerTile % size[0], y = ownerTile / size[0] % size[1], z = ownerTile / (size[0] * size[1]);
+		return hitPart(ownerTile, x, y, z, (x - y) * 16 + offsetX, (x + y) * 8 - z * 24 + offsetY, ownerPart);
+	}
 	// The columns across (u = x - y) whose 32 pixels cover the pixel: at most two.
 	const int lowU = (int)std::ceil((pixelX - offsetX - 31) / 16.0), highU = (int)std::floor((pixelX - offsetX) / 16.0);
 	for (int z = std::min(topLevel, size[2] - 1); z >= _isoLowLevel; --z)
@@ -1282,49 +1347,7 @@ bool FirstPersonView::isoArtAlong(const float origin[3], const float direction[3
 				if (pixelY - tileY < tileArt.top || pixelY - tileY >= tileArt.bottom) continue; // (none of its frames reaches the row)
 				for (int part : lastDrawnFirst)
 				{
-					const IsoPartArt &art = tileArt.part[part];
-					if (!art.pixels) continue;
-					const int originY = tileY - art.yOffset;
-					const Uint8 drawn = artAt(art, part == O_NORTHWALL && tileArt.westWall, tileX, originY);
-					if (probing) { Log(LOG_INFO) << "PROBE candidate " << x << "," << y << "," << z << " part " << part << " at " << pixelX - tileX << "," << pixelY - originY << " value " << (int)drawn; }
-					if (!drawn) continue;
-					double place[3] = { 8.0, 8.0, 0.0 };
-					if (part != O_FLOOR) placeOf(part, mapX - tileX, mapY - originY, art.yOffset, place);
-					if (cutBetween && z == topLevel)
-					{
-						// (a floor fades in or out with the cut's way through its level, dithered: it lies at the level's bottom,
-						// where the cut passes at once; the rest below the cut. The pattern by the map's half pixels on the world,
-						// the map's offset taken off: it stays on the floor as the map scrolls)
-						if (part == O_FLOOR ? !(ditherFixed((int)std::floor(mapX * 2.0) - 2 * (int)_isoOffset[0], (int)std::floor(mapY * 2.0) - 2 * (int)_isoOffset[1]) < (_isoTop - z * 24.0f) / 24.0f)
-							: !(z * 24.0 + place[2] < _isoTop)) continue;
-					}
-					color = isoShaded(drawn, art.shade);
-					if (raw) *raw = drawn;
-					if (mapShade) *mapShade = art.shade;
-					const float middle[3] = { x * 16.0f + 8.0f, y * 16.0f + 8.0f, z * 24.0f + 12.0f };
-					distance = (middle[0] - origin[0]) * direction[0] + (middle[1] - origin[1]) * direction[1] + (middle[2] - origin[2]) * direction[2];
-					if (lightDistance) *lightDistance = distance;
-					if (part == O_FLOOR && direction[2] < 0.0f)
-					{
-						const float IsoFloorBehind = 20.0f;
-						distance = (origin[2] - (z * 24.0f + 1.0f)) / -direction[2];
-						if (lightDistance) *lightDistance = distance; // (a floor is lit where it lies, a voxel over the tile's bottom)
-						if (artPoint) for (int axis = 0; axis < 3; ++axis) artPoint[axis] = origin[axis] + direction[axis] * distance;
-						distance += IsoFloorBehind;
-					}
-					else
-					{
-						// (a wall's depth where its art lies on the wall, an object's on its tile's middle plane: the effects and
-						// the marks meet it there)
-						const float point[3] = { (float)(x * 16.0 + place[0]), (float)(y * 16.0 + place[1]), (float)(z * 24.0 + std::clamp(place[2], 0.5, 40.0)) };
-						distance = (point[0] - origin[0]) * direction[0] + (point[1] - origin[1]) * direction[1] + (point[2] - origin[2]) * direction[2];
-						if (lightDistance) *lightDistance = distance;
-						if (artPoint) std::copy(point, point + 3, artPoint);
-					}
-					tileIndex = index;
-					foundPart = part;
-					if (probing) { Log(LOG_INFO) << "PROBE chosen " << x << "," << y << "," << z << " part " << part << " colour " << (int)drawn; }
-					return true;
+					if (hitPart(index, x, y, z, tileX, tileY, part)) return true;
 				}
 			}
 	}

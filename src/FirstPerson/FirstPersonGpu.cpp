@@ -1164,7 +1164,7 @@ struct FirstPersonGpu::State
 	// made for it), and its slots with the frame's table after them.
 	Uint32 isoGenerationSent = 0;
 	size_t isoBytesSent = 0, isoBytesRoom = 0;
-	std::vector<Uint32> isoArtTexels, isoArtTexelsSent;
+	std::vector<Uint32> isoArtTexelsSent;
 	void sendIsoArt(const Frame &frame);
 	// 3DIso's sun map (research, see sunMapSays in FirstPersonGpuShaders.h): for each column of the sun's light over the map,
 	// how high toward the sun it first meets something; made whole when the map or the sun's way is new, else anew only
@@ -3137,14 +3137,16 @@ void FirstPersonGpu::State::sendIsoArt(const Frame &frame)
 		Gl::BufferSubData(Gl::ARRAY_BUFFER, (Gl::IntPtr)isoBytesSent, (Gl::SizeiPtr)(bytes.size() - isoBytesSent), bytes.data() + isoBytesSent);
 		isoBytesSent = bytes.size();
 	}
-	isoArtTexels.assign(frame.isoArtInfo->begin(), frame.isoArtInfo->end());
-	isoArtTexels.insert(isoArtTexels.end(), frame.isoArtTiles->begin(), frame.isoArtTiles->end());
-	if (isoArtTexels != isoArtTexelsSent)
-	{
-		Gl::BindBuffer(Gl::ARRAY_BUFFER, buffers[IsoArt]);
-		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)(isoArtTexels.size() * 4), isoArtTexels.data(), Gl::DYNAMIC_DRAW);
-		isoArtTexelsSent.swap(isoArtTexels);
-	}
+	const auto &info = *frame.isoArtInfo;
+	const auto &tiles = *frame.isoArtTiles;
+	const size_t count = info.size() + tiles.size();
+	if (isoArtTexelsSent.size() == count && std::equal(info.begin(), info.end(), isoArtTexelsSent.begin())
+		&& std::equal(tiles.begin(), tiles.end(), isoArtTexelsSent.begin() + info.size())) return;
+
+	isoArtTexelsSent.assign(info.begin(), info.end());
+	isoArtTexelsSent.insert(isoArtTexelsSent.end(), tiles.begin(), tiles.end());
+	Gl::BindBuffer(Gl::ARRAY_BUFFER, buffers[IsoArt]);
+	Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)(count * sizeof(Uint32)), isoArtTexelsSent.data(), Gl::DYNAMIC_DRAW);
 }
 
 /**
@@ -3672,6 +3674,9 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 		sunMapOn = extraSamplers && updateSunMap(frame);
 		Gl::UseProgram(program->id);
 	}
+	// In aligned original art the shader returns the sprite pixel before walking any voxels.
+	// Cross-fades and swinging doors still need the voxel passes.
+	const bool spriteOnly = resultsKind == 2 && rays.isoArt && rays.isoVoxelShare == 0.0f && rays.swingCount == 0;
 	// The first surfaces, for the rays to start at (see drawFirstSurfaces): not for a VR eye or its foveation (their own
 	// image planes), 3DIso's flight from afar (uOrtho 2), nor while 3DIso's cut fades (some pixels see past it then).
 	// OPENXCOM3D_GPU_FIRST_SURFACES=0: every ray walks from the eye, to compare.
@@ -3679,7 +3684,7 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 		groupSurfaceTiles(frame);
 		static const char *const surfacesAsked = getenv("OPENXCOM3D_GPU_FIRST_SURFACES");
 		primeOn = false;
-		if (!(surfacesAsked && std::strcmp(surfacesAsked, "0") == 0) && !foveaNow && rays.eyeFocal <= 0.0f && rays.ortho != 2 && rays.cutFade <= 0.0f)
+		if (!spriteOnly && !(surfacesAsked && std::strcmp(surfacesAsked, "0") == 0) && !foveaNow && rays.eyeFocal <= 0.0f && rays.ortho != 2 && rays.cutFade <= 0.0f)
 		{
 			stages.begin(StageFirstSurfaces);
 			primeOn = drawFirstSurfaces(rays, rayColumnsCast, rayRowsCast);
@@ -3748,7 +3753,7 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 		// OPENXCOM3D_GPU_WALK_PASS=0: in one go, to compare.
 		static const char *const walkAsked = getenv("OPENXCOM3D_GPU_WALK_PASS");
 		stages.begin(StageWalkPass);
-		walkedOn = !(walkAsked && std::strcmp(walkAsked, "0") == 0) && !foveated && walkFirst(rays, rayColumnsCast, rayRowsCast, resultsKind == 2);
+		walkedOn = !spriteOnly && !(walkAsked && std::strcmp(walkAsked, "0") == 0) && !foveated && walkFirst(rays, rayColumnsCast, rayRowsCast, resultsKind == 2);
 		Gl::Uniform1i(location("uWalked"), walkedOn ? 1 : 0);
 		// The light pass after it (see lightFirst), not for 3DIso (it keeps its shadows and creases from frame to frame).
 		// OPENXCOM3D_GPU_LIGHT_PASS=0: the shading walks them itself, to compare.
