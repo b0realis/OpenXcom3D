@@ -21915,7 +21915,7 @@ index 2d58c0316..0a950f38e 100644
  	{
  		sprite->blitNShade(_dest, x, y, 16);
 diff --git a/src/Battlescape/Map.cpp b/src/Battlescape/Map.cpp
-index 3665cd199..220d2595e 100644
+index 3665cd199..2d28a13ae 100644
 --- a/src/Battlescape/Map.cpp
 +++ b/src/Battlescape/Map.cpp
 @@ -17,6 +17,7 @@
@@ -21935,7 +21935,24 @@ index 3665cd199..220d2595e 100644
  
  
  /*
-@@ -250,8 +253,10 @@ Map::~Map()
+@@ -132,16 +135,7 @@ Map::Map(Game *game, int width, int height, int x, int y, int visibleMapHeight)
+ 	_neutralBarColor = itf->color2;
+ 	_borderBarColor = itf->border;
+ 
+-	PathPreview previewSetting = Options::battleNewPreviewPath;
+ 	_smoothCamera = Options::battleSmoothCamera;
+-	if (Options::traceAI)
+-	{
+-		// turn everything on because we want to see the markers.
+-		previewSetting = PATH_ARROW_TU;
+-	}
+-	_previewSettingArrows = previewSetting & PATH_ARROWS;
+-	_previewSettingTu     = previewSetting & PATH_TU_COST;
+-	_previewSettingEnergy = previewSetting & PATH_ENERGY_COST;
+ 
+ 	_save = _game->getSavedGame()->getSavedBattle();
+ 	if ((int)(_game->getMod()->getLUTs()->size()) > _save->getDepth())
+@@ -250,8 +244,10 @@ Map::~Map()
  	delete _obstacleTimer;
  	delete _arrow;
  	delete _message;
@@ -21946,7 +21963,7 @@ index 3665cd199..220d2595e 100644
  }
  
  /**
-@@ -312,19 +317,7 @@ void Map::draw()
+@@ -312,19 +308,7 @@ void Map::draw()
  		return;
  	}
  
@@ -21966,7 +21983,7 @@ index 3665cd199..220d2595e 100644
  
  	Tile *t;
  
-@@ -356,16 +349,200 @@ void Map::draw()
+@@ -356,16 +340,200 @@ void Map::draw()
  		}
  	}
  
@@ -22074,9 +22091,9 @@ index 3665cd199..220d2595e 100644
  		_message->blit(this->getSurface());
 +		if (_maskTarget) _maskTarget->clear(); // (OpenXcom3D)
 +		if (_overlayTarget) _overlayTarget->clear(); // (3DIso research)
- 	}
- }
- 
++	}
++}
++
 +/**
 + * (OpenXcom3D) Is anything of the aliens' turn in sight now: the unit acting, a unit dying, a shot or a blast (as draw
 + * finds _projectileInFOV and _explosionInFOV), or it isn't the aliens' turn at all.
@@ -22154,9 +22171,9 @@ index 3665cd199..220d2595e 100644
 +		{
 +			if (Bayer[y & 3][x & 3] >= taken) row[x] = 0;
 +		}
-+	}
-+}
-+
+ 	}
+ }
+ 
 +/**
 + * (OpenXcom3D) The map, and over it the hidden movement screen's veil while the two dissolve into each other (see draw).
 + */
@@ -22169,7 +22186,7 @@ index 3665cd199..220d2595e 100644
  void Map::refreshAIProgress(int progress)
  {
  	if (_save->getSide() == FACTION_NEUTRAL)
-@@ -388,11 +565,13 @@ void Map::refreshAIProgress(int progress)
+@@ -388,11 +556,13 @@ void Map::refreshAIProgress(int progress)
  void Map::setPalette(const SDL_Color *colors, int firstcolor, int ncolors)
  {
  	Surface::setPalette(colors, firstcolor, ncolors);
@@ -22183,7 +22200,7 @@ index 3665cd199..220d2595e 100644
  	refreshHiddenMovementBackground();
  	_message->initText(_game->getMod()->getFont("FONT_BIG"), _game->getMod()->getFont("FONT_SMALL"), _game->getLanguage());
  	_message->setText(_game->getLanguage()->getString("STR_HIDDEN_MOVEMENT"), _game->getLanguage()->getString("STR_THINKING"));
-@@ -488,6 +667,7 @@ int getShadePulseForFrame(int shade, int frame)
+@@ -488,6 +658,7 @@ int getShadePulseForFrame(int shade, int frame)
   */
  void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Position currTileScreenPosition, bool topLayer, BattleUnit* movingUnit)
  {
@@ -22191,7 +22208,7 @@ index 3665cd199..220d2595e 100644
  	const int tileFoorWidth = 32;
  	const int tileFoorHeight = 16;
  	const int tileHeight = 40;
-@@ -497,10 +677,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -497,10 +668,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  		return;
  	}
  	BattleUnit* bu = unitTile->getOverlappingUnit(_save, TUO_ALWAYS);
@@ -22219,7 +22236,7 @@ index 3665cd199..220d2595e 100644
  	{
  		if (bu != unitTile->getUnit())
  		{
-@@ -726,6 +922,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -726,6 +913,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  	{
  		shade = std::min(+NIGHT_VISION_SHADE, shade);
  	}
@@ -22227,16 +22244,21 @@ index 3665cd199..220d2595e 100644
  	unitSprite.draw(bu, part, tileScreenPosition.x + offsets.ScreenOffset.x, tileScreenPosition.y + offsets.ScreenOffset.y, shade, mask, _isAltPressed && !_isCtrlPressed);
  }
  
-@@ -736,6 +933,8 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -736,6 +924,13 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
   */
  void Map::drawTerrain(Surface *surface)
  {
++	// Options can change while the battle is open. Use the same preview flags as the next movement click.
++	const PathPreview preview = Options::traceAI ? PATH_ARROW_TU : Options::battleNewPreviewPath;
++	const bool previewArrows = preview & PATH_ARROWS;
++	const bool previewTu = preview & PATH_TU_COST;
++	const bool previewEnergy = preview & PATH_ENERGY_COST;
 +	const bool customIcons = FirstPerson::hasOptionsTab(_game->getMod());
 +	const bool modernIcons = customIcons && Options::fpsHudIcons == HudIcons::Modern;
  	_isAltPressed = _game->isAltPressed(true);
  	_isCtrlPressed = _game->isCtrlPressed(true);
  	int frameNumber = 0;
-@@ -758,8 +957,44 @@ void Map::drawTerrain(Surface *surface)
+@@ -758,8 +953,44 @@ void Map::drawTerrain(Surface *surface)
  
  	NumberText *_numWaypid = 0;
  
@@ -22282,7 +22304,7 @@ index 3665cd199..220d2595e 100644
  	{
  		int part = _projectile->getItem() ? 0 : BULLET_SPRITES-1;
  		for (int i = 0; i <= part; ++i)
-@@ -790,10 +1025,16 @@ void Map::drawTerrain(Surface *surface)
+@@ -790,10 +1021,16 @@ void Map::drawTerrain(Surface *surface)
  
  		if (_projectileInFOV && _followProjectile)
  		{
@@ -22301,7 +22323,7 @@ index 3665cd199..220d2595e 100644
  				if (_projectileInFOV)
  				{
  					_camera->setMapOffset(newCam);
-@@ -805,24 +1046,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -805,24 +1042,24 @@ void Map::drawTerrain(Surface *surface)
  				if (_launch)
  				{
  					_launch = false;
@@ -22332,7 +22354,7 @@ index 3665cd199..220d2595e 100644
  				}
  			}
  			else
-@@ -831,24 +1072,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -831,24 +1068,24 @@ void Map::drawTerrain(Surface *surface)
  				do
  				{
  					enough = true;
@@ -22365,7 +22387,7 @@ index 3665cd199..220d2595e 100644
  						enough = false;
  					}
  					_camera->convertVoxelToScreen(_projectile->getPosition(), &bulletPositionScreen);
-@@ -858,6 +1099,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -858,6 +1095,7 @@ void Map::drawTerrain(Surface *surface)
  		}
  	}
  
@@ -22373,7 +22395,16 @@ index 3665cd199..220d2595e 100644
  	// get corner map coordinates to give rough boundaries in which tiles to redraw are
  	_camera->convertScreenToMap(0, 0, &beginX, &dummy);
  	_camera->convertScreenToMap(surface->getWidth(), 0, &dummy, &beginY);
-@@ -897,6 +1139,35 @@ void Map::drawTerrain(Surface *surface)
+@@ -883,7 +1121,7 @@ void Map::drawTerrain(Surface *surface)
+ 
+ 	bool pathfinderTurnedOn = _save->getPathfinding()->isPathPreviewed();
+ 
+-	if (!_waypoints.empty() || (pathfinderTurnedOn && (_previewSettingTu || _previewSettingEnergy)))
++	if (!_waypoints.empty() || (pathfinderTurnedOn && (previewTu || previewEnergy)))
+ 	{
+ 		_numWaypid = new NumberText(15, 15, 20, 30);
+ 		_numWaypid->setPalette(getPalette());
+@@ -897,6 +1135,35 @@ void Map::drawTerrain(Surface *surface)
  
  	surface->lock();
  	const Position cameraPos = _camera->getMapOffset();
@@ -22409,7 +22440,7 @@ index 3665cd199..220d2595e 100644
  	for (int itZ = beginZ; itZ <= endZ; itZ++)
  	{
  		bool topLayer = itZ == endZ;
-@@ -913,6 +1184,26 @@ void Map::drawTerrain(Surface *surface)
+@@ -913,6 +1180,26 @@ void Map::drawTerrain(Surface *surface)
  				if (screenPosition.x > -_spriteWidth && screenPosition.x < surface->getWidth() + _spriteWidth &&
  					screenPosition.y > -_spriteHeight && screenPosition.y < surface->getHeight() + _spriteHeight )
  				{
@@ -22436,7 +22467,7 @@ index 3665cd199..220d2595e 100644
  					bool isUnitMovingNearby = movingUnit && positionInRangeXY(movingUnitPosition, mapPosition, 2);
  
  					if (tile->isDiscovered(O_FLOOR))
-@@ -936,7 +1227,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -936,7 +1223,7 @@ void Map::drawTerrain(Surface *surface)
  					tileColor = tile->getMarkerColor();
  
  					// Draw floor
@@ -22445,7 +22476,7 @@ index 3665cd199..220d2595e 100644
  					if (tmpSurface)
  					{
  						if (tile->getObstacle(O_FLOOR))
-@@ -948,7 +1239,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -948,7 +1235,7 @@ void Map::drawTerrain(Surface *surface)
  					auto* unit = tile->getUnit();
  
  					// Draw cursor back
@@ -22454,7 +22485,7 @@ index 3665cd199..220d2595e 100644
  					{
  						if (_camera->getViewLevel() == itZ)
  						{
-@@ -977,6 +1268,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -977,6 +1264,8 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -22463,7 +22494,7 @@ index 3665cd199..220d2595e 100644
  					if (isUnitMovingNearby)
  					{
  						// special handling for a moving unit in background of tile.
-@@ -996,7 +1289,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -996,7 +1285,7 @@ void Map::drawTerrain(Surface *surface)
  					// Draw walls
  					{
  						// Draw west wall
@@ -22472,7 +22503,7 @@ index 3665cd199..220d2595e 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_WESTWALL, tile);
-@@ -1006,7 +1299,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1006,7 +1295,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_WESTWALL), wallShade, false, _nvColor);
  						}
  						// Draw north wall
@@ -22481,7 +22512,7 @@ index 3665cd199..220d2595e 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_NORTHWALL, tile);
-@@ -1016,7 +1309,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1016,7 +1305,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_NORTHWALL), wallShade, bool(tile->getSprite(O_WESTWALL)), _nvColor);
  						}
  						// Draw object
@@ -22490,7 +22521,7 @@ index 3665cd199..220d2595e 100644
  						if (tmpSurface)
  						{
  							if (tile->isBackTileObject(O_OBJECT))
-@@ -1028,54 +1321,90 @@ void Map::drawTerrain(Surface *surface)
+@@ -1028,54 +1317,90 @@ void Map::drawTerrain(Surface *surface)
  							}
  						}
  						// draw an item on top of the floor (if any)
@@ -22615,7 +22646,7 @@ index 3665cd199..220d2595e 100644
  					{
  						tmpSurface = nullptr;
  						BattleItem* item = _projectile->getItem();
-@@ -1122,52 +1451,20 @@ void Map::drawTerrain(Surface *surface)
+@@ -1122,52 +1447,20 @@ void Map::drawTerrain(Surface *surface)
  							// draw bullet on the correct tile
  							if (itX >= bulletLowX && itX <= bulletHighX && itY >= bulletLowY && itY <= bulletHighY)
  							{
@@ -22679,7 +22710,7 @@ index 3665cd199..220d2595e 100644
  
  					//draw particle clouds
  					int pixelMaskArray[] = { 0, 2, 1, 3 };
-@@ -1177,6 +1474,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1177,6 +1470,7 @@ void Map::drawTerrain(Surface *surface)
  					const Uint8* const transparetPtr = _transparencies->data();
  
  					//draw particle clouds behind solder
@@ -22687,7 +22718,7 @@ index 3665cd199..220d2595e 100644
  					for (const Particle& p : getVaporParticle(tile, 0))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1198,6 +1496,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1198,6 +1492,7 @@ void Map::drawTerrain(Surface *surface)
  						);
  					}
  
@@ -22695,7 +22726,7 @@ index 3665cd199..220d2595e 100644
  					unit = tile->getUnit();
  					// Draw soldier from this tile, below or above
  					drawUnit(unitSprite, tile, tile, screenPosition, topLayer, isUnitMovingNearby ? movingUnit : nullptr);
-@@ -1221,7 +1520,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1221,7 +1516,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw smoke/fire
@@ -22704,7 +22735,7 @@ index 3665cd199..220d2595e 100644
  					{
  						frameNumber = 0;
  						int shade = 0;
-@@ -1263,6 +1562,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1263,6 +1558,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					//draw particle clouds on front of solder
@@ -22712,16 +22743,16 @@ index 3665cd199..220d2595e 100644
  					for (const Particle& p : getVaporParticle(tile, topLayer ? 3 : 1))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1285,7 +1585,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1285,7 +1581,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw Path Preview
 -					if (_previewSettingArrows && tile->getPreview() != -1 && tile->isDiscovered(O_FLOOR))
-+					if (_previewSettingArrows && tile->getPreview() != -1 && tile->isDiscovered(O_FLOOR) && !(_maskPass == 3 && _overlayNoMarks))
++					if (previewArrows && tile->getPreview() != -1 && tile->isDiscovered(O_FLOOR) && !(_maskPass == 3 && _overlayNoMarks))
  					{
  						if (itZ > 0 && tile->hasNoFloor(_save))
  						{
-@@ -1302,9 +1602,10 @@ void Map::drawTerrain(Surface *surface)
+@@ -1302,9 +1598,10 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -22733,7 +22764,7 @@ index 3665cd199..220d2595e 100644
  						if (tmpSurface)
  						{
  							if (!tile->isBackTileObject(O_OBJECT))
-@@ -1317,6 +1618,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1317,6 +1614,7 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  					// Draw cursor front
@@ -22741,7 +22772,7 @@ index 3665cd199..220d2595e 100644
  					if (_cursorType != CT_NONE && _selectorX > itX - _cursorSize && _selectorY > itY - _cursorSize && _selectorX < itX+1 && _selectorY < itY+1 && !_save->getBattleState()->getMouseOverIcons())
  					{
  						if (_camera->getViewLevel() == itZ)
-@@ -1336,7 +1638,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1336,7 +1634,7 @@ void Map::drawTerrain(Surface *surface)
  									frameNumber = 6; // red static crosshairs
  							}
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -22750,7 +22781,7 @@ index 3665cd199..220d2595e 100644
  
  							// UFO extender accuracy: display adjusted accuracy value on crosshair in real-time.
  							if (_cursorType >= CT_AIM && _showInfoOnCursor && (_cursorType != CT_THROW || !Options::oxceDisableInfoOnThrowCursor))
-@@ -1535,7 +1837,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1535,7 +1833,7 @@ void Map::drawTerrain(Surface *surface)
  						{
  							frameNumber = 5; // blue box
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -22759,7 +22790,7 @@ index 3665cd199..220d2595e 100644
  						}
  						if (!_isAltPressed && _cursorType > CT_AIM && _camera->getViewLevel() == itZ)
  						{
-@@ -1558,7 +1860,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1558,7 +1856,7 @@ void Map::drawTerrain(Surface *surface)
  							{
  								int frame[6] = { 0, 0, 0, 11, 13, 15 };
  								tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frame[_cursorType] + (_animFrame / 4) % 2);
@@ -22768,7 +22799,7 @@ index 3665cd199..220d2595e 100644
  							}
  						}
  					}
-@@ -1570,7 +1872,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1570,7 +1868,7 @@ void Map::drawTerrain(Surface *surface)
  
  					for (const auto& waypoint : _waypoints)
  					{
@@ -22777,7 +22808,7 @@ index 3665cd199..220d2595e 100644
  						{
  							if (waypXOff == 2 && waypYOff == 2)
  							{
-@@ -1598,7 +1900,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1598,7 +1896,8 @@ void Map::drawTerrain(Surface *surface)
  			}
  		}
  	}
@@ -22787,7 +22818,60 @@ index 3665cd199..220d2595e 100644
  	{
  		if (_numWaypid)
  		{
-@@ -1695,10 +1998,10 @@ void Map::drawTerrain(Surface *surface)
+@@ -1622,7 +1921,7 @@ void Map::drawTerrain(Surface *surface)
+ 						if (!tile || !tile->isDiscovered(O_FLOOR) || tile->getPreview() == -1)
+ 							continue;
+ 						int adjustment = -tile->getTerrainLevel();
+-						if (_previewSettingArrows)
++						if (previewArrows)
+ 						{
+ 							if (itZ > 0 && tile->hasNoFloor(_save))
+ 							{
+@@ -1640,28 +1939,28 @@ void Map::drawTerrain(Surface *surface)
+ 							}
+ 						}
+ 
+-						if ((_previewSettingTu || _previewSettingEnergy) && (tile->getTUMarker() > -1 || tile->getEnergyMarker() > -1))
++						if ((previewTu || previewEnergy) && (tile->getTUMarker() > -1 || tile->getEnergyMarker() > -1))
+ 						{
+ 							int off = tile->getTUMarker() > 9 ? 5 : 3;
+ 							int offE = tile->getEnergyMarker() > 9 ? 5 : 3;
+-							int mcolor = _previewSettingArrows ? 0 : tile->getMarkerColor();
+-							if (_previewSettingArrows)
++							int mcolor = previewArrows ? 0 : tile->getMarkerColor();
++							if (previewArrows)
+ 							{
+ 								adjustment += 7;
+ 							}
+ 							if (_save->getSelectedUnit() && _save->getSelectedUnit()->isBigUnit())
+ 							{
+ 								adjustment += 1;
+-								if (!_previewSettingArrows)
++								if (!previewArrows)
+ 								{
+ 									adjustment += 7;
+ 								}
+ 							}
+-							if (_previewSettingTu)
++							if (previewTu)
+ 							{
+ 								_numWaypid->setValue(tile->getTUMarker());
+ 								_numWaypid->draw();
+-								if (_previewSettingEnergy)
++								if (previewEnergy)
+ 								{
+ 									// TU
+ 									_numWaypid->blitNShade(surface, screenPosition.x + 16 - off, screenPosition.y + (22 - adjustment), 0, false, mcolor);
+@@ -1676,7 +1975,7 @@ void Map::drawTerrain(Surface *surface)
+ 									_numWaypid->blitNShade(surface, screenPosition.x + 16 - off, screenPosition.y + (29 - adjustment), 0, false, mcolor);
+ 								}
+ 							}
+-							else if (_previewSettingEnergy)
++							else if (previewEnergy)
+ 							{
+ 								// only Energy
+ 								_numWaypid->setValue(tile->getEnergyMarker());
+@@ -1695,10 +1994,10 @@ void Map::drawTerrain(Surface *surface)
  	}
  
  	auto* selectedUnit = _save->getSelectedUnit();
@@ -22799,7 +22883,7 @@ index 3665cd199..220d2595e 100644
  		Position offset = calculateWalkingOffset(selectedUnit).ScreenOffset;
  		if (selectedUnit->isBigUnit())
  		{
-@@ -1709,9 +2012,15 @@ void Map::drawTerrain(Surface *surface)
+@@ -1709,9 +2008,15 @@ void Map::drawTerrain(Surface *surface)
  		{
  			offset.y -= 2;
  		}
@@ -22817,7 +22901,7 @@ index 3665cd199..220d2595e 100644
  		}
  	}
  
-@@ -1807,7 +2116,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1807,7 +2112,7 @@ void Map::drawTerrain(Surface *surface)
  			}
  			_flashScreen = false;
  		}
@@ -22826,7 +22910,7 @@ index 3665cd199..220d2595e 100644
  		{
  			for (const auto* explosion : _explosions)
  			{
-@@ -1834,6 +2143,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1834,6 +2139,8 @@ void Map::drawTerrain(Surface *surface)
  		}
  	}
  
@@ -22835,7 +22919,7 @@ index 3665cd199..220d2595e 100644
  	surface->unlock();
  }
  
-@@ -2022,6 +2333,7 @@ void Map::mouseOver(Action *action, State *state)
+@@ -2022,6 +2329,7 @@ void Map::mouseOver(Action *action, State *state)
  void Map::setSelectorPosition(int mx, int my)
  {
  	int oldX = _selectorX, oldY = _selectorY;
@@ -22843,7 +22927,7 @@ index 3665cd199..220d2595e 100644
  
  	_camera->convertScreenToMap(mx, my + _spriteHeight/4, &_selectorX, &_selectorY);
  
-@@ -2330,12 +2642,88 @@ CursorType Map::getCursorType() const
+@@ -2330,12 +2638,88 @@ CursorType Map::getCursorType() const
  void Map::setProjectile(Projectile *projectile)
  {
  	_projectile = projectile;
@@ -22932,7 +23016,7 @@ index 3665cd199..220d2595e 100644
  /**
   * Gets the current projectile sprite on the map.
   * @return Projectile or 0 if there is no projectile sprite on the map.
-@@ -2432,7 +2820,7 @@ void Map::scrollKey()
+@@ -2432,7 +2816,7 @@ void Map::scrollKey()
   */
  void Map::fadeShade()
  {
@@ -22941,7 +23025,7 @@ index 3665cd199..220d2595e 100644
  	if ((_nightVisionOn && !hold) || (!_nightVisionOn && hold))
  	{
  		_nvColor = Options::oxceNightVisionColor;
-@@ -2463,6 +2851,19 @@ void Map::fadeShade()
+@@ -2463,6 +2847,19 @@ void Map::fadeShade()
  	}
  }
  
@@ -22961,7 +23045,7 @@ index 3665cd199..220d2595e 100644
  /**
   * Gets a list of waypoints on the map.
   * @return A list of waypoints.
-@@ -2555,6 +2956,10 @@ int Map::getIconWidth() const
+@@ -2555,6 +2952,10 @@ int Map::getIconWidth() const
   */
  int Map::getSoundAngle(const Position& pos) const
  {
@@ -22972,7 +23056,7 @@ index 3665cd199..220d2595e 100644
  	int midPoint = getWidth() / 2;
  	Position relativePosition;
  
-@@ -2599,6 +3004,18 @@ bool Map::getBlastFlash() const
+@@ -2599,6 +3000,18 @@ bool Map::getBlastFlash() const
  	return _flashScreen;
  }
  
@@ -22992,7 +23076,7 @@ index 3665cd199..220d2595e 100644
   * Resets obstacle markers.
   */
 diff --git a/src/Battlescape/Map.h b/src/Battlescape/Map.h
-index 0fdf2ca16..c7c5ea340 100644
+index 0fdf2ca16..898200643 100644
 --- a/src/Battlescape/Map.h
 +++ b/src/Battlescape/Map.h
 @@ -24,6 +24,7 @@
@@ -23082,7 +23166,15 @@ index 0fdf2ca16..c7c5ea340 100644
  	bool _followProjectile;
  	bool _projectileInFOV;
  	std::list<Explosion *> _explosions;
-@@ -142,6 +183,8 @@ public:
+@@ -100,7 +141,6 @@ private:
+ 	std::vector<Position> _waypoints;
+ 	bool _unitDying, _smoothCamera, _smoothingEngaged, _flashScreen;
+ 	int _bgColor;
+-	bool _previewSettingArrows, _previewSettingTu, _previewSettingEnergy;
+ 	Text *_txtAccuracy;
+ 	SurfaceSet *_projectileSet;
+ 
+@@ -142,6 +182,8 @@ public:
  	void animate(bool redraw);
  	/// Sets the battlescape selector position relative to mouse position.
  	void setSelectorPosition(int mx, int my);
@@ -23091,7 +23183,7 @@ index 0fdf2ca16..c7c5ea340 100644
  	/// Gets the currently selected position.
  	void getSelectorPosition(Position *pos) const;
  	/// Calculates the offset of a soldier, when it is walking in the middle of 2 tiles.
-@@ -155,10 +198,33 @@ public:
+@@ -155,10 +197,33 @@ public:
  	void setProjectile(Projectile *projectile);
  	/// Gets projectile.
  	Projectile *getProjectile() const;
@@ -23125,7 +23217,7 @@ index 0fdf2ca16..c7c5ea340 100644
  	/// Gets alt pressed flag.
  	bool isAltPressed() const { return _isAltPressed; }
  	/// Gets ctrl pressed flag.
-@@ -198,6 +264,11 @@ public:
+@@ -198,6 +263,11 @@ public:
  	int getIconWidth() const;
  	/// Convert a map position to a sound angle.
  	int getSoundAngle(const Position& pos) const;
@@ -23137,7 +23229,7 @@ index 0fdf2ca16..c7c5ea340 100644
  	/// Reset the camera smoothing bool.
  	void resetCameraSmoothing();
  	/// Set whether the screen should "flash" or not.
-@@ -206,11 +277,63 @@ public:
+@@ -206,11 +276,63 @@ public:
  	bool getBlastFlash() const;
  	/// Modify shade for fading
  	int reShade(Tile *tile) const;
@@ -26805,7 +26897,7 @@ index 2ce728703..855c63ca2 100644
  			*(_ref.k) = SDLK_UNKNOWN;
  		}
 diff --git a/src/Engine/Options.cpp b/src/Engine/Options.cpp
-index 480f22791..529bee64e 100644
+index 480f22791..f15c3124e 100644
 --- a/src/Engine/Options.cpp
 +++ b/src/Engine/Options.cpp
 @@ -18,6 +18,7 @@
@@ -26837,7 +26929,21 @@ index 480f22791..529bee64e 100644
  #define OPT
  #include "Options.inc.h"
  #undef OPT
-@@ -322,7 +330,7 @@ void createControlsOXC()
+@@ -150,11 +158,8 @@ void createOptionsOXC()
+ 	battleXcomSpeedOrig = -1;
+ 	battleAlienSpeedOrig = -1;
+ 	_info.push_back(OptionInfo(OPTION_OXC, "battleAlienSpeed", &battleAlienSpeed, 30));
+-#ifdef __MOBILE__
+-	_info.push_back(OptionInfo(OPTION_OXC, "battleNewPreviewPath", (int*)&battleNewPreviewPath, PATH_FULL)); // for android, set full preview by default
+-#else
+-	_info.push_back(OptionInfo(OPTION_OXC, "battleNewPreviewPath", (int*)&battleNewPreviewPath, PATH_NONE)); // requires double-click to confirm moves
+-#endif
++	// Preview remaining TU and energy on the first click. Any preview mode requires a second click to walk.
++	_info.push_back(OptionInfo(OPTION_OXC, "battleNewPreviewPath", (int*)&battleNewPreviewPath, PATH_TU_ENERGY));
+ 	_info.push_back(OptionInfo(OPTION_OXC, "fpsCounter", &fpsCounter, false));
+ 	_info.push_back(OptionInfo(OPTION_OXC, "globeDetail", &globeDetail, true));
+ 	_info.push_back(OptionInfo(OPTION_OXC, "globeRadarLines", &globeRadarLines, true));
+@@ -322,7 +327,7 @@ void createControlsOXC()
  	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleLevelUp", &keyBattleLevelUp, SDLK_PAGEUP, "STR_VIEW_LEVEL_ABOVE", "STR_BATTLESCAPE"));
  	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleLevelDown", &keyBattleLevelDown, SDLK_PAGEDOWN, "STR_VIEW_LEVEL_BELOW", "STR_BATTLESCAPE"));
  	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleCenterUnit", &keyBattleCenterUnit, SDLK_HOME, "STR_CENTER_SELECTED_UNIT", "STR_BATTLESCAPE"));
@@ -26846,7 +26952,7 @@ index 480f22791..529bee64e 100644
  	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleNextUnit", &keyBattleNextUnit, SDLK_TAB, "STR_NEXT_UNIT", "STR_BATTLESCAPE"));
  	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleDeselectUnit", &keyBattleDeselectUnit, SDLK_BACKSLASH, "STR_DESELECT_UNIT", "STR_BATTLESCAPE"));
  	_info.push_back(OptionInfo(OPTION_OXC, "keyBattleUseLeftHand", &keyBattleUseLeftHand, SDLK_q, "STR_USE_LEFT_HAND", "STR_BATTLESCAPE"));
-@@ -365,6 +373,7 @@ void createOptionsOXCE()
+@@ -365,6 +370,7 @@ void createOptionsOXCE()
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceModValidationLevel", &oxceModValidationLevel, (int)LOG_WARNING));
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceRawScreenShots", &oxceRawScreenShots, false));
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceFirstPersonViewFisheyeProjection", &oxceFirstPersonViewFisheyeProjection, false));
@@ -26854,7 +26960,7 @@ index 480f22791..529bee64e 100644
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceThumbButtons", &oxceThumbButtons, true));
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceThrottleMouseMoveEvent", &oxceThrottleMouseMoveEvent, 0));
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceDisableThinkingProgressBar", &oxceDisableThinkingProgressBar, false));
-@@ -572,6 +581,7 @@ void createControlsOXCE()
+@@ -572,6 +578,7 @@ void createControlsOXCE()
  void createOptionsOTHER()
  {
  	// your fork's hidden options here
@@ -26862,7 +26968,7 @@ index 480f22791..529bee64e 100644
  }
  
  void createAdvancedOptionsOTHER()
-@@ -847,7 +857,28 @@ bool init()
+@@ -847,7 +854,28 @@ bool init()
  		Logger::reportingLevel() = LOG_VERBOSE;
  
  	// this enables writes to the log file and filters already emitted messages
@@ -26892,7 +26998,7 @@ index 480f22791..529bee64e 100644
  
  	Log(LOG_INFO) << "OpenXcom Version: " << OPENXCOM_VERSION_SHORT << OPENXCOM_VERSION_GIT;
  #ifdef _WIN64
-@@ -1007,8 +1038,8 @@ void refreshMods()
+@@ -1007,8 +1035,8 @@ void refreshMods()
  			continue;
  		}
  
@@ -26903,7 +27009,7 @@ index 480f22791..529bee64e 100644
  		if (i->second.isMaster())
  		{
  			// it doesn't matter what order the masters are in since
-@@ -1168,6 +1199,7 @@ void expendLoadLastSave()
+@@ -1168,6 +1196,7 @@ void expendLoadLastSave()
   */
  void setFolders()
  {
@@ -26911,7 +27017,7 @@ index 480f22791..529bee64e 100644
  	_dataList = CrossPlatform::findDataFolders();
  	if (!_dataFolder.empty())
  	{
-@@ -1176,6 +1208,7 @@ void setFolders()
+@@ -1176,6 +1205,7 @@ void setFolders()
  	}
  	if (_userFolder.empty())
  	{
@@ -26919,7 +27025,7 @@ index 480f22791..529bee64e 100644
  		std::vector<std::string> user = CrossPlatform::findUserFolders();
  
  		if (_configFolder.empty())
-@@ -1206,6 +1239,13 @@ void setFolders()
+@@ -1206,6 +1236,13 @@ void setFolders()
  			}
  		}
  	}
@@ -28409,7 +28515,7 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..b2ccdc18e
+index 000000000..76370379e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
 @@ -0,0 +1,3579 @@
@@ -29887,7 +29993,7 @@ index 000000000..b2ccdc18e
 +		{ "globeFlightPaths", &globeFlightPaths, nullptr, 1 },
 +		{ "showFundsOnGeoscape", &showFundsOnGeoscape, nullptr, 1 },
 +		{ "geoDragScrollButton", nullptr, &geoDragScrollButton, SDL_BUTTON_MIDDLE },
-+		{ "battleNewPreviewPath", nullptr, (int*)&battleNewPreviewPath, PATH_ARROW_TU },
++		{ "battleNewPreviewPath", nullptr, (int*)&battleNewPreviewPath, PATH_TU_ENERGY },
 +		{ "battleTooltips", &battleTooltips, nullptr, 1 },
 +		{ "battleDragScrollButton", nullptr, &battleDragScrollButton, SDL_BUTTON_MIDDLE },
 +		{ "maximizeInfoScreens", &maximizeInfoScreens, nullptr, 1 },
@@ -50201,10 +50307,10 @@ index 000000000..64dbeaa9e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..c9dd0ae3c
+index 000000000..fd9a247a0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6178 @@
+@@ -0,0 +1,6181 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -54768,7 +54874,7 @@ index 000000000..c9dd0ae3c
 +	if (!extrasAsked)
 +	{
 +		const bool effects = Options::fpsIsoEffects, display = Options::fpsIsoResolution != 0; // (the display's, or a multiple of the map's laid into it)
-+		_isoExtras = FirstPersonView::IsoExtraTurn | (Options::fpsHitboxes > 0 ? FirstPersonView::IsoExtraOutlines : 0) | (display ? FirstPersonView::IsoExtraDisplay : 0) | (display && Options::fpsTrueColor ? FirstPersonView::IsoExtraTrueColour : 0);
++		_isoExtras = FirstPersonView::IsoExtraTurn | FirstPersonView::IsoExtraFacing | (Options::fpsHitboxes > 0 ? FirstPersonView::IsoExtraOutlines : 0) | (display ? FirstPersonView::IsoExtraDisplay : 0) | (display && Options::fpsTrueColor ? FirstPersonView::IsoExtraTrueColour : 0);
 +		if (effects)
 +		{
 +			// (off: as on the map; on: the 3D view's effects and its settings' marks and light)
@@ -54784,7 +54890,7 @@ index 000000000..c9dd0ae3c
 +	else if (_isoExtras < 0)
 +	{
 +		const char *asked = extrasAsked;
-+		const std::string list = asked ? asked : "markers,downed,light,effects,shots,smoke,colouredlight,turn"; // (facing: the map shows its own arrows with Alt)
++		const std::string list = asked ? asked : "markers,downed,light,effects,shots,smoke,colouredlight,turn,facing";
 +		static const std::pair<const char*, int> words[] = { { "markers", FirstPersonView::IsoExtraMarkers }, { "downed", FirstPersonView::IsoExtraDowned },
 +			{ "light", FirstPersonView::IsoExtraSmoothLight }, { "effects", FirstPersonView::IsoExtraEffects }, { "shots", FirstPersonView::IsoExtraShots },
 +			{ "smoke", FirstPersonView::IsoExtraSmoke }, { "facing", FirstPersonView::IsoExtraFacing }, { "voxel", FirstPersonView::IsoExtraVoxelUnits },
@@ -54878,7 +54984,10 @@ index 000000000..c9dd0ae3c
 +	if (!FirstPerson::canPresentAtDisplaySize()) extrasNow &= ~(FirstPersonView::IsoExtraDisplay | FirstPersonView::IsoExtraTrueColour);
 +	_isoView->setIsoExtras(extrasNow);
 +	_isoView->setParticles((extrasNow & FirstPersonView::IsoExtraEffects) != 0); // (its own sparks, blood, debris)
-+	_isoView->setShowFacing((extrasNow & FirstPersonView::IsoExtraFacing) && isKeyHeld(Options::keyFpsShowFacing));
++	// The classic map draws its arrows with each unit, which the 3DIso overlay skips.
++	// Read Alt without consuming it so the same key can still suppress the shot camera.
++	const bool facing = _game->isAltPressed(true) || held(Options::keyFpsShowFacing);
++	_isoView->setShowFacing((extrasNow & FirstPersonView::IsoExtraFacing) && facing && !_game->isCtrlPressed(true));
 +	// (the map's items, smoke and fire left out of its overlay when 3DIso draws them: with its 3D effects, or its art smooth)
 +	const bool smoothSprites = _isoView->isoMapSpritesSmooth();
 +	_isoView->setIsoMapSpritesNow(smoothSprites); // (the same for the map's overlay and the view this frame)
@@ -103521,10 +103630,10 @@ index 000000000..019400232
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..465aec3e5
+index 000000000..aa1c7da4a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7235 @@
+@@ -0,0 +1,7290 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -110050,38 +110159,45 @@ index 000000000..465aec3e5
 + */
 +void FirstPersonView::drawFacing()
 +{
-+	for (const FacingSpot &spot : _facingSpots)
++	if (_facingSpots.empty()) return;
++	// In 3DIso the arrows alone fit neighbouring tiles. Keep the floor rings
++	// in first person and as a fallback for profiles with icons disabled.
++	const bool iso = _iso || _isoTurned;
++	if (!iso || !Options::fpsFacingIcons)
 +	{
-+		// The ring: an octagon round the footprint, flat on the floor.
-+		float corners[8][3];
-+		for (int corner = 0; corner < 8; ++corner)
++		for (const FacingSpot &spot : _facingSpots)
 +		{
-+			const double angle = (corner + 0.5) * Pi / 4.0;
-+			corners[corner][0] = (float)(spot.feet[0] + std::cos(angle) * spot.radius);
-+			corners[corner][1] = (float)(spot.feet[1] + std::sin(angle) * spot.radius);
-+			corners[corner][2] = (float)spot.feet[2];
++			// The ring: an octagon round the footprint, flat on the floor.
++			float corners[8][3];
++			for (int corner = 0; corner < 8; ++corner)
++			{
++				const double angle = (corner + 0.5) * Pi / 4.0;
++				corners[corner][0] = (float)(spot.feet[0] + std::cos(angle) * spot.radius);
++				corners[corner][1] = (float)(spot.feet[1] + std::sin(angle) * spot.radius);
++				corners[corner][2] = (float)spot.feet[2];
++			}
++			for (int corner = 0; corner < 8; ++corner)
++			{
++				drawLine3D(corners[corner], corners[(corner + 1) % 8], spot.color, 1, 1.0f, 0.0f, 0, 1 << 30, false, true);
++			}
++			// The arrow: a triangle out from the ring the way the unit faces (the game's directions:
++			// 0 north, clockwise; the view's angles from east, so a quarter turn back).
++			const double facing = (spot.direction * 45.0 - 90.0) * Pi / 180.0;
++			const double ahead[2] = { std::cos(facing), std::sin(facing) }, side[2] = { -ahead[1], ahead[0] };
++			const float tip[3] = { (float)(spot.feet[0] + ahead[0] * (spot.radius + FacingArrowLength)), (float)(spot.feet[1] + ahead[1] * (spot.radius + FacingArrowLength)),
++				(float)spot.feet[2] };
++			float base[2][3];
++			for (int end = 0; end < 2; ++end)
++			{
++				const double across = end ? FacingArrowWidth : -FacingArrowWidth;
++				base[end][0] = (float)(spot.feet[0] + ahead[0] * spot.radius + side[0] * across);
++				base[end][1] = (float)(spot.feet[1] + ahead[1] * spot.radius + side[1] * across);
++				base[end][2] = (float)spot.feet[2];
++			}
++			drawLine3D(base[0], tip, spot.color, 2, 1.0f, 0.0f, 0, 1 << 30, false, true);
++			drawLine3D(base[1], tip, spot.color, 2, 1.0f, 0.0f, 0, 1 << 30, false, true);
++			drawLine3D(base[0], base[1], spot.color, 2, 1.0f, 0.0f, 0, 1 << 30, false, true);
 +		}
-+		for (int corner = 0; corner < 8; ++corner)
-+		{
-+			drawLine3D(corners[corner], corners[(corner + 1) % 8], spot.color, 1, 1.0f, 0.0f, 0, 1 << 30, false, true);
-+		}
-+		// The arrow: a triangle out from the ring the way the unit faces (the game's directions:
-+		// 0 north, clockwise; the view's angles from east, so a quarter turn back).
-+		const double facing = (spot.direction * 45.0 - 90.0) * Pi / 180.0;
-+		const double ahead[2] = { std::cos(facing), std::sin(facing) }, side[2] = { -ahead[1], ahead[0] };
-+		const float tip[3] = { (float)(spot.feet[0] + ahead[0] * (spot.radius + FacingArrowLength)), (float)(spot.feet[1] + ahead[1] * (spot.radius + FacingArrowLength)),
-+			(float)spot.feet[2] };
-+		float base[2][3];
-+		for (int end = 0; end < 2; ++end)
-+		{
-+			const double across = end ? FacingArrowWidth : -FacingArrowWidth;
-+			base[end][0] = (float)(spot.feet[0] + ahead[0] * spot.radius + side[0] * across);
-+			base[end][1] = (float)(spot.feet[1] + ahead[1] * spot.radius + side[1] * across);
-+			base[end][2] = (float)spot.feet[2];
-+		}
-+		drawLine3D(base[0], tip, spot.color, 2, 1.0f, 0.0f, 0, 1 << 30, false, true);
-+		drawLine3D(base[1], tip, spot.color, 2, 1.0f, 0.0f, 0, 1 << 30, false, true);
-+		drawLine3D(base[0], base[1], spot.color, 2, 1.0f, 0.0f, 0, 1 << 30, false, true);
 +	}
 +	// Setting "Facing icons": and an arrow on each unit, at a fixed size on the screen as the downed units' icons are, so
 +	// it reads from any height and distance (a player, GitHub issue #245: the ring "under foot is unreliable to see,
@@ -110098,8 +110214,9 @@ index 000000000..465aec3e5
 +		const double middle[3] = { spot.feet[0], spot.feet[1], spot.middle };
 +		double screenX, screenY, depth;
 +		if (!projectToScreen(middle, screenX, screenY, depth)) continue;
++		if (iso && (screenX < 0 || screenX >= width || screenY < 0 || screenY >= height)) continue;
 +		// (away from the viewer and to the viewer's right, on the ground)
-+		double away[2] = { spot.feet[0] - _eye[0], spot.feet[1] - _eye[1] };
++		double away[2] = { iso ? _forward[0] : spot.feet[0] - _eye[0], iso ? _forward[1] : spot.feet[1] - _eye[1] };
 +		const double far = std::hypot(away[0], away[1]);
 +		if (far < 1e-6) continue;
 +		away[0] /= far; away[1] /= far;
@@ -110109,9 +110226,11 @@ index 000000000..465aec3e5
 +		const double ahead[2] = { std::cos(facing), std::sin(facing) };
 +		const double turn = std::atan2(ahead[0] * right[0] + ahead[1] * right[1], ahead[0] * away[0] + ahead[1] * away[1]); // (0 away, a quarter turn to the right)
 +		const int way = (((int)std::lround(turn / (Pi / 4.0))) % 8 + 8) % 8;
-+		// (twice the size of the downed units' icons: one sign a unit, to be read far off)
-+		const int dot = 2 * uiScale;
-+		const int originX = std::clamp((int)screenX, 5 * dot, width - 6 * dot), originY = std::clamp((int)screenY, 5 * dot, height - 6 * dot);
++		// Keep the large first-person markers. On the map an off-screen unit
++		// must not leave a stray arrow clamped to the edge of the viewport.
++		const int dot = iso ? std::max(1, (int)std::lround(_isoZoomTotal)) : 2 * uiScale;
++		const int originX = iso ? (int)screenX : std::clamp((int)screenX, 5 * dot, width - 6 * dot);
++		const int originY = iso ? (int)screenY : std::clamp((int)screenY, 5 * dot, height - 6 * dot);
 +		auto lit = [&](int column, int row) {
 +			// (the art turned back by the way's quarter turns to the right)
 +			for (int quarter = 0; quarter < way / 2; ++quarter) { const int was = column; column = row; row = 6 - was; }
@@ -110608,6 +110727,10 @@ index 000000000..465aec3e5
 +	const bool flat = _isoLayerPart != 1; // (the numbers, see _isoLayerPart)
 +	// (the map's tiles walked for the path's marks only while a path is shown, or the AI's traced: a walk over every tile of the
 +	// levels shown, every frame, for nothing the rest of the time, a player, GitHub issue #309)
++	// Project both readings as one label. Once the selected soldier's arrow is
++	// placed, separate steps that line up on screen (especially on ramps).
++	struct PathLabel { int x, bottom, tu, energy; Uint8 color; };
++	std::vector<PathLabel> labels;
 +	const bool pathShown = Options::traceAI || (_save->getPathfinding() && _save->getPathfinding()->isPathPreviewed());
 +	for (int z = _isoLowLevel; z <= (pathShown ? topLevel : _isoLowLevel - 1); ++z)
 +		for (int y = 0; y < sizeY; ++y)
@@ -110651,19 +110774,10 @@ index 000000000..465aec3e5
 +					double screenX, screenY, depth;
 +					const double at[3] = { middle[0], middle[1], middle[2] };
 +					if (!projectToScreen(at, screenX, screenY, depth)) continue;
-+					FirstPerson::DamageNumberColors colors = {};
-+					colors.health = (Uint8)((tile->getMarkerColor() & 15) << 4 | 1);
-+					colors.none = colors.health; // (a step past the soldier's time units shows a 0, in the marker's red as on the map, not black)
-+					colors.outline = 15;
-+					// (one number where the time units were; both, the time units a line above the energy, 7 of the map's pixels as there)
-+					auto drawMarker = [&](int value, double below) {
-+						FirstPerson::DamageNumber number = {};
-+						number.health = value;
-+						number.start = now;
-+						FirstPerson::drawDamageNumber(this, font, number, (int)std::lround(screenX), (int)std::lround(screenY + below * zoom), textScale, now, colors);
-+					};
-+					if (showTu) drawMarker(tile->getTUMarker(), showEnergy ? 2.0 : 9.0);
-+					if (showEnergy) drawMarker(tile->getEnergyMarker(), 9.0);
++					if (screenX < 0 || screenX >= getWidth() || screenY < 0 || screenY >= getHeight()) continue;
++					labels.push_back({ (int)std::lround(screenX), (int)std::lround(screenY + 9 * zoom),
++						showTu ? tile->getTUMarker() : -1, showEnergy ? tile->getEnergyMarker() : -1,
++						(Uint8)((tile->getMarkerColor() & 15) << 4 | 1) });
 +				}
 +			}
 +
@@ -110722,11 +110836,16 @@ index 000000000..465aec3e5
 +	int arrowX = 0, arrowY = 0;
 +	const bool classicArrow = HudIcons::classic(Options::fpsHudIcons, true);
 +	const bool arrowShown = _map->getSelectedArrow(mapArrow, arrowX, arrowY);
++	int tipX = 0, tipY = 0;
++	bool haveTip = false;
 +	if (_iso && flat && arrowShown)
 +	{
 +		const int x = arrowX + (int)_isoOffset[0], y = arrowY + (int)_isoOffset[1];
++		tipX = (int)isoViewX(x + 4);
++		tipY = (int)isoViewY(y + 8);
++		haveTip = true;
 +		if (classicArrow) drawIsoMapSprite(mapArrow, x, y, 0xFFFFFFF0u, 0, false, false);
-+		else HudIcons::arrow(*this, (int)isoViewX(x + 4), (int)isoViewY(y + 8), _isoZoomTotal, nearest(255,220,30), nearest(90,60,0));
++		else HudIcons::arrow(*this, tipX, tipY, _isoZoomTotal, nearest(255,220,30), nearest(90,60,0));
 +	}
 +	const BattleUnit *soldier = _iso || !flat ? nullptr : _save->getSelectedUnit();
 +	if (soldier && cursor != CT_NONE && (_save->getSide() == FACTION_PLAYER || _save->getDebugMode()) && soldier->getPosition().z <= _isoViewLevel && soldier->getTile())
@@ -110749,11 +110868,56 @@ index 000000000..465aec3e5
 +			static Uint64 colorsOf = 0;
 +			if (colorsOf != _colors.paletteHash) { yellow = nearest(255, 220, 30); dark = nearest(90, 60, 0); colorsOf = _colors.paletteHash; }
 +			const double scale = std::max(1.0, _iso || _isoTurned ? _isoZoomTotal : 1.0);
++			tipX = (int)std::lround(screenX);
++			tipY = (int)std::lround(screenY);
++			haveTip = true;
 +			if (classicArrow && mapArrow)
-+				HudIcons::sprite(*this, *mapArrow, (int)std::lround(screenX), (int)std::lround(screenY), scale);
++				HudIcons::sprite(*this, *mapArrow, tipX, tipY, scale);
 +			else
-+				HudIcons::arrow(*this, (int)std::lround(screenX), (int)std::lround(screenY), scale, yellow, dark);
++				HudIcons::arrow(*this, tipX, tipY, scale, yellow, dark);
 +		}
++	}
++	if (labels.empty()) return;
++	const int line = 7 * textScale;
++	const int digit = font->getWidth() * textScale;
++	auto halfWidth = [&](const PathLabel &l) { return std::max(l.tu, l.energy) >= 100 ? (3 * digit + 1) / 2 : digit; };
++	auto top = [&](const PathLabel &l) { return l.bottom - (l.tu >= 0 && l.energy >= 0 ? 2 : 1) * line; };
++	for (auto &label : labels)
++	{
++		// Keep the cost on its tile if possible. Try either side before
++		// accepting overlap. A long route should never push a label far away.
++		const int half = halfWidth(label);
++		auto clearAt = [&](int x) {
++			if (x < half || x + half > getWidth()) return false;
++			if (haveTip && std::abs(x - tipX) < half + 5 * textScale &&
++				label.bottom > tipY - 10 * textScale && top(label) < tipY + 2 * textScale) return false;
++			for (const auto &other : labels)
++			{
++				if (&other == &label) break;
++				if (std::abs(x - other.x) < half + halfWidth(other) &&
++					label.bottom > top(other) && top(label) < other.bottom) return false;
++			}
++			return true;
++		};
++		// With arrows enabled, put the readings beside each arrow so that
++		// the optional second row doesn't paint over the direction.
++		if (previewArrows || !clearAt(label.x))
++		{
++			const int offset = previewArrows ? half + 6 * textScale : 2 * half;
++			if (clearAt(label.x - offset)) label.x -= offset;
++			else if (clearAt(label.x + offset)) label.x += offset;
++		}
++		FirstPerson::DamageNumberColors colors = {};
++		colors.health = colors.none = label.color; // zero uses the marker's colour too
++		colors.outline = 15;
++		auto drawMarker = [&](int value, int y) {
++			FirstPerson::DamageNumber number = {};
++			number.health = value;
++			number.start = now;
++			FirstPerson::drawDamageNumber(this, font, number, label.x, y, textScale, now, colors);
++		};
++		if (label.tu >= 0) drawMarker(label.tu, label.bottom - (label.energy >= 0 ? line : 0));
++		if (label.energy >= 0) drawMarker(label.energy, label.bottom);
 +	}
 +}
 +

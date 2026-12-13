@@ -20437,7 +20437,7 @@ index c112ccbe8..0b212a6bc 100644
  	void optValue(int &oldValue, int newValue) const;
  public:
 diff --git a/src/Battlescape/Map.cpp b/src/Battlescape/Map.cpp
-index 9f1f1f58d..dff75b91f 100644
+index 9f1f1f58d..2051eac40 100644
 --- a/src/Battlescape/Map.cpp
 +++ b/src/Battlescape/Map.cpp
 @@ -52,6 +52,7 @@
@@ -20448,7 +20448,24 @@ index 9f1f1f58d..dff75b91f 100644
  
  
  /*
-@@ -252,6 +253,7 @@ Map::~Map()
+@@ -132,16 +133,7 @@ Map::Map(Game *game, int width, int height, int x, int y, int visibleMapHeight)
+ 	_neutralBarColor = itf->color2;
+ 	_borderBarColor = itf->border;
+ 
+-	PathPreview previewSetting = Options::battleNewPreviewPath;
+ 	_smoothCamera = Options::battleSmoothCamera;
+-	if (Options::traceAI)
+-	{
+-		// turn everything on because we want to see the markers.
+-		previewSetting = PATH_ARROW_TU;
+-	}
+-	_previewSettingArrows = previewSetting & PATH_ARROWS;
+-	_previewSettingTu     = previewSetting & PATH_TU_COST;
+-	_previewSettingEnergy = previewSetting & PATH_ENERGY_COST;
+ 
+ 	_save = _game->getSavedGame()->getSavedBattle();
+ 	if ((int)(_game->getMod()->getLUTs()->size()) > _save->getDepth())
+@@ -252,6 +244,7 @@ Map::~Map()
  	delete _message;
  	delete _camera;
  	delete _txtAccuracy;
@@ -20456,7 +20473,7 @@ index 9f1f1f58d..dff75b91f 100644
  }
  
  /**
-@@ -358,11 +360,22 @@ void Map::draw()
+@@ -358,11 +351,22 @@ void Map::draw()
  
  	if ((_save->getSelectedUnit() && _save->getSelectedUnit()->getVisible()) || _unitDying || _save->getSide() == FACTION_PLAYER || _save->getDebugMode() || _projectileInFOV || _explosionInFOV)
  	{
@@ -20479,7 +20496,7 @@ index 9f1f1f58d..dff75b91f 100644
  	}
  }
  
-@@ -497,10 +510,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -497,10 +501,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  		return;
  	}
  	BattleUnit* bu = unitTile->getOverlappingUnit(_save, TUO_ALWAYS);
@@ -20507,7 +20524,7 @@ index 9f1f1f58d..dff75b91f 100644
  	{
  		if (bu != unitTile->getUnit())
  		{
-@@ -726,6 +755,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -726,6 +746,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  	{
  		shade = std::min(+NIGHT_VISION_SHADE, shade);
  	}
@@ -20515,7 +20532,19 @@ index 9f1f1f58d..dff75b91f 100644
  	unitSprite.draw(bu, part, tileScreenPosition.x + offsets.ScreenOffset.x, tileScreenPosition.y + offsets.ScreenOffset.y, shade, mask, _isAltPressed && !_isCtrlPressed);
  }
  
-@@ -758,8 +788,44 @@ void Map::drawTerrain(Surface *surface)
+@@ -736,6 +757,11 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+  */
+ void Map::drawTerrain(Surface *surface)
+ {
++	// Options can change while the battle is open. Use the same preview flags as the next movement click.
++	const PathPreview preview = Options::traceAI ? PATH_ARROW_TU : Options::battleNewPreviewPath;
++	const bool previewArrows = preview & PATH_ARROWS;
++	const bool previewTu = preview & PATH_TU_COST;
++	const bool previewEnergy = preview & PATH_ENERGY_COST;
+ 	_isAltPressed = _game->isAltPressed(true);
+ 	_isCtrlPressed = _game->isCtrlPressed(true);
+ 	int frameNumber = 0;
+@@ -758,8 +784,44 @@ void Map::drawTerrain(Surface *surface)
  
  	NumberText *_numWaypid = 0;
  
@@ -20561,7 +20590,7 @@ index 9f1f1f58d..dff75b91f 100644
  	{
  		int part = _projectile->getItem() ? 0 : BULLET_SPRITES-1;
  		for (int i = 0; i <= part; ++i)
-@@ -790,6 +856,9 @@ void Map::drawTerrain(Surface *surface)
+@@ -790,6 +852,9 @@ void Map::drawTerrain(Surface *surface)
  
  		if (_projectileInFOV && _followProjectile)
  		{
@@ -20571,7 +20600,7 @@ index 9f1f1f58d..dff75b91f 100644
  			Position newCam = _camera->getMapOffset();
  			if (newCam.z != bulletHighZ) //switch level
  			{
-@@ -805,8 +874,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -805,8 +870,8 @@ void Map::drawTerrain(Surface *surface)
  				if (_launch)
  				{
  					_launch = false;
@@ -20582,7 +20611,7 @@ index 9f1f1f58d..dff75b91f 100644
  					{
  						_camera->centerOnPosition(Position(bulletLowX, bulletLowY, bulletHighZ), false);
  						_camera->convertVoxelToScreen(_projectile->getPosition(), &bulletPositionScreen);
-@@ -814,15 +883,15 @@ void Map::drawTerrain(Surface *surface)
+@@ -814,15 +879,15 @@ void Map::drawTerrain(Surface *surface)
  				}
  				if (!_smoothingEngaged)
  				{
@@ -20601,7 +20630,7 @@ index 9f1f1f58d..dff75b91f 100644
  				}
  			}
  			else
-@@ -831,24 +900,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -831,24 +896,24 @@ void Map::drawTerrain(Surface *surface)
  				do
  				{
  					enough = true;
@@ -20634,7 +20663,16 @@ index 9f1f1f58d..dff75b91f 100644
  						enough = false;
  					}
  					_camera->convertVoxelToScreen(_projectile->getPosition(), &bulletPositionScreen);
-@@ -936,7 +1005,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -883,7 +948,7 @@ void Map::drawTerrain(Surface *surface)
+ 
+ 	bool pathfinderTurnedOn = _save->getPathfinding()->isPathPreviewed();
+ 
+-	if (!_waypoints.empty() || (pathfinderTurnedOn && (_previewSettingTu || _previewSettingEnergy)))
++	if (!_waypoints.empty() || (pathfinderTurnedOn && (previewTu || previewEnergy)))
+ 	{
+ 		_numWaypid = new NumberText(15, 15, 20, 30);
+ 		_numWaypid->setPalette(getPalette());
+@@ -936,7 +1001,7 @@ void Map::drawTerrain(Surface *surface)
  					tileColor = tile->getMarkerColor();
  
  					// Draw floor
@@ -20643,7 +20681,7 @@ index 9f1f1f58d..dff75b91f 100644
  					if (tmpSurface)
  					{
  						if (tile->getObstacle(O_FLOOR))
-@@ -996,7 +1065,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -996,7 +1061,7 @@ void Map::drawTerrain(Surface *surface)
  					// Draw walls
  					{
  						// Draw west wall
@@ -20652,7 +20690,7 @@ index 9f1f1f58d..dff75b91f 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_WESTWALL, tile);
-@@ -1006,7 +1075,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1006,7 +1071,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_WESTWALL), wallShade, false, _nvColor);
  						}
  						// Draw north wall
@@ -20661,7 +20699,7 @@ index 9f1f1f58d..dff75b91f 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_NORTHWALL, tile);
-@@ -1016,7 +1085,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1016,7 +1081,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_NORTHWALL), wallShade, bool(tile->getSprite(O_WESTWALL)), _nvColor);
  						}
  						// Draw object
@@ -20670,7 +20708,7 @@ index 9f1f1f58d..dff75b91f 100644
  						if (tmpSurface)
  						{
  							if (tile->isBackTileObject(O_OBJECT))
-@@ -1028,7 +1097,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1028,7 +1093,8 @@ void Map::drawTerrain(Surface *surface)
  							}
  						}
  						// draw an item on top of the floor (if any)
@@ -20680,7 +20718,7 @@ index 9f1f1f58d..dff75b91f 100644
  						if (item)
  						{
  							itemSprite.draw(item,
-@@ -1074,6 +1144,54 @@ void Map::drawTerrain(Surface *surface)
+@@ -1074,6 +1140,54 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -20735,7 +20773,7 @@ index 9f1f1f58d..dff75b91f 100644
  					// check if we got bullet && it is in Field Of View
  					if (_projectile && _projectileInFOV)
  					{
-@@ -1122,52 +1240,19 @@ void Map::drawTerrain(Surface *surface)
+@@ -1122,52 +1236,19 @@ void Map::drawTerrain(Surface *surface)
  							// draw bullet on the correct tile
  							if (itX >= bulletLowX && itX <= bulletHighX && itY >= bulletLowY && itY <= bulletHighY)
  							{
@@ -20798,7 +20836,7 @@ index 9f1f1f58d..dff75b91f 100644
  
  					//draw particle clouds
  					int pixelMaskArray[] = { 0, 2, 1, 3 };
-@@ -1177,6 +1262,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1177,6 +1258,7 @@ void Map::drawTerrain(Surface *surface)
  					const Uint8* const transparetPtr = _transparencies->data();
  
  					//draw particle clouds behind solder
@@ -20806,7 +20844,7 @@ index 9f1f1f58d..dff75b91f 100644
  					for (const Particle& p : getVaporParticle(tile, 0))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1221,7 +1307,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1221,7 +1303,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw smoke/fire
@@ -20815,7 +20853,7 @@ index 9f1f1f58d..dff75b91f 100644
  					{
  						frameNumber = 0;
  						int shade = 0;
-@@ -1263,6 +1349,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1263,6 +1345,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					//draw particle clouds on front of solder
@@ -20823,7 +20861,16 @@ index 9f1f1f58d..dff75b91f 100644
  					for (const Particle& p : getVaporParticle(tile, topLayer ? 3 : 1))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1304,7 +1391,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1285,7 +1368,7 @@ void Map::drawTerrain(Surface *surface)
+ 					}
+ 
+ 					// Draw Path Preview
+-					if (_previewSettingArrows && tile->getPreview() != -1 && tile->isDiscovered(O_FLOOR))
++					if (previewArrows && tile->getPreview() != -1 && tile->isDiscovered(O_FLOOR))
+ 					{
+ 						if (itZ > 0 && tile->hasNoFloor(_save))
+ 						{
+@@ -1304,7 +1387,7 @@ void Map::drawTerrain(Surface *surface)
  
  					{
  						// Draw object
@@ -20832,7 +20879,60 @@ index 9f1f1f58d..dff75b91f 100644
  						if (tmpSurface)
  						{
  							if (!tile->isBackTileObject(O_OBJECT))
-@@ -1850,6 +1937,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1638,7 +1721,7 @@ void Map::drawTerrain(Surface *surface)
+ 						if (!tile || !tile->isDiscovered(O_FLOOR) || tile->getPreview() == -1)
+ 							continue;
+ 						int adjustment = -tile->getTerrainLevel();
+-						if (_previewSettingArrows)
++						if (previewArrows)
+ 						{
+ 							if (itZ > 0 && tile->hasNoFloor(_save))
+ 							{
+@@ -1656,28 +1739,28 @@ void Map::drawTerrain(Surface *surface)
+ 							}
+ 						}
+ 
+-						if ((_previewSettingTu || _previewSettingEnergy) && (tile->getTUMarker() > -1 || tile->getEnergyMarker() > -1))
++						if ((previewTu || previewEnergy) && (tile->getTUMarker() > -1 || tile->getEnergyMarker() > -1))
+ 						{
+ 							int off = tile->getTUMarker() > 9 ? 5 : 3;
+ 							int offE = tile->getEnergyMarker() > 9 ? 5 : 3;
+-							int mcolor = _previewSettingArrows ? 0 : tile->getMarkerColor();
+-							if (_previewSettingArrows)
++							int mcolor = previewArrows ? 0 : tile->getMarkerColor();
++							if (previewArrows)
+ 							{
+ 								adjustment += 7;
+ 							}
+ 							if (_save->getSelectedUnit() && _save->getSelectedUnit()->isBigUnit())
+ 							{
+ 								adjustment += 1;
+-								if (!_previewSettingArrows)
++								if (!previewArrows)
+ 								{
+ 									adjustment += 7;
+ 								}
+ 							}
+-							if (_previewSettingTu)
++							if (previewTu)
+ 							{
+ 								_numWaypid->setValue(tile->getTUMarker());
+ 								_numWaypid->draw();
+-								if (_previewSettingEnergy)
++								if (previewEnergy)
+ 								{
+ 									// TU
+ 									_numWaypid->blitNShade(surface, screenPosition.x + 16 - off, screenPosition.y + (22 - adjustment), 0, false, mcolor);
+@@ -1692,7 +1775,7 @@ void Map::drawTerrain(Surface *surface)
+ 									_numWaypid->blitNShade(surface, screenPosition.x + 16 - off, screenPosition.y + (29 - adjustment), 0, false, mcolor);
+ 								}
+ 							}
+-							else if (_previewSettingEnergy)
++							else if (previewEnergy)
+ 							{
+ 								// only Energy
+ 								_numWaypid->setValue(tile->getEnergyMarker());
+@@ -1850,6 +1933,8 @@ void Map::drawTerrain(Surface *surface)
  		}
  	}
  
@@ -20841,7 +20941,7 @@ index 9f1f1f58d..dff75b91f 100644
  	surface->unlock();
  }
  
-@@ -2367,12 +2456,88 @@ CursorType Map::getCursorType() const
+@@ -2367,12 +2452,88 @@ CursorType Map::getCursorType() const
  void Map::setProjectile(Projectile *projectile)
  {
  	_projectile = projectile;
@@ -20930,7 +21030,7 @@ index 9f1f1f58d..dff75b91f 100644
  /**
   * Gets the current projectile sprite on the map.
   * @return Projectile or 0 if there is no projectile sprite on the map.
-@@ -2469,7 +2634,7 @@ void Map::scrollKey()
+@@ -2469,7 +2630,7 @@ void Map::scrollKey()
   */
  void Map::fadeShade()
  {
@@ -20939,7 +21039,7 @@ index 9f1f1f58d..dff75b91f 100644
  	if ((_nightVisionOn && !hold) || (!_nightVisionOn && hold))
  	{
  		_nvColor = Options::oxceNightVisionColor;
-@@ -2592,6 +2757,10 @@ int Map::getIconWidth() const
+@@ -2592,6 +2753,10 @@ int Map::getIconWidth() const
   */
  int Map::getSoundAngle(const Position& pos) const
  {
@@ -20951,7 +21051,7 @@ index 9f1f1f58d..dff75b91f 100644
  	Position relativePosition;
  
 diff --git a/src/Battlescape/Map.h b/src/Battlescape/Map.h
-index ef73e9d06..30b810598 100644
+index ef73e9d06..d100cd591 100644
 --- a/src/Battlescape/Map.h
 +++ b/src/Battlescape/Map.h
 @@ -24,6 +24,7 @@
@@ -21024,7 +21124,15 @@ index ef73e9d06..30b810598 100644
  	bool _followProjectile;
  	bool _projectileInFOV;
  	std::list<Explosion *> _explosions;
-@@ -158,6 +182,27 @@ public:
+@@ -100,7 +124,6 @@ private:
+ 	std::vector<Position> _waypoints;
+ 	bool _unitDying, _smoothCamera, _smoothingEngaged, _flashScreen;
+ 	int _bgColor;
+-	bool _previewSettingArrows, _previewSettingTu, _previewSettingEnergy;
+ 	Text *_txtAccuracy;
+ 	SurfaceSet *_projectileSet;
+ 
+@@ -158,6 +181,27 @@ public:
  	void setProjectile(Projectile *projectile);
  	/// Gets projectile.
  	Projectile *getProjectile() const;
@@ -21052,7 +21160,7 @@ index ef73e9d06..30b810598 100644
  	/// Sets follow projectile flag.
  	void setFollowProjectile(bool followProjectile) { _followProjectile = followProjectile; }
  	/// Gets follow projectile flag.
-@@ -201,6 +246,11 @@ public:
+@@ -201,6 +245,11 @@ public:
  	int getIconWidth() const;
  	/// Convert a map position to a sound angle.
  	int getSoundAngle(const Position& pos) const;
@@ -21064,7 +21172,7 @@ index ef73e9d06..30b810598 100644
  	/// Reset the camera smoothing bool.
  	void resetCameraSmoothing();
  	/// Set whether the screen should "flash" or not.
-@@ -213,7 +263,19 @@ public:
+@@ -213,7 +262,19 @@ public:
  	/// toggle the night-vision mode
  	void enableNightVision();
  	void toggleNightVision();
@@ -24076,7 +24184,7 @@ index 61e2818f0..ba6b395bb 100644
  			*(_ref.k) = SDLK_UNKNOWN;
  		}
 diff --git a/src/Engine/Options.cpp b/src/Engine/Options.cpp
-index d6d327c0a..6accd397e 100644
+index d6d327c0a..79bdc1426 100644
 --- a/src/Engine/Options.cpp
 +++ b/src/Engine/Options.cpp
 @@ -18,6 +18,7 @@
@@ -24104,7 +24212,21 @@ index d6d327c0a..6accd397e 100644
  	_info.push_back(OptionInfo(OPTION_OXC, "useScaleFilter", &useScaleFilter, false));
  	_info.push_back(OptionInfo(OPTION_OXC, "useHQXFilter", &useHQXFilter, false));
  	_info.push_back(OptionInfo(OPTION_OXC, "useXBRZFilter", &useXBRZFilter, false));
-@@ -363,24 +372,26 @@ void createControlsOXC()
+@@ -152,11 +161,8 @@ void createOptionsOXC()
+ 	battleXcomSpeedOrig = -1;
+ 	battleAlienSpeedOrig = -1;
+ 	_info.push_back(OptionInfo(OPTION_OXC, "battleAlienSpeed", &battleAlienSpeed, 30));
+-#ifdef __MOBILE__
+-	_info.push_back(OptionInfo(OPTION_OXC, "battleNewPreviewPath", (int*)&battleNewPreviewPath, PATH_FULL)); // for android, set full preview by default
+-#else
+-	_info.push_back(OptionInfo(OPTION_OXC, "battleNewPreviewPath", (int*)&battleNewPreviewPath, PATH_NONE)); // requires double-click to confirm moves
+-#endif
++	// Preview remaining TU and energy on the first click. Any preview mode requires a second click to walk.
++	_info.push_back(OptionInfo(OPTION_OXC, "battleNewPreviewPath", (int*)&battleNewPreviewPath, PATH_TU_ENERGY));
+ 	_info.push_back(OptionInfo(OPTION_OXC, "fpsCounter", &fpsCounter, false));
+ 	_info.push_back(OptionInfo(OPTION_OXC, "globeDetail", &globeDetail, true));
+ 	_info.push_back(OptionInfo(OPTION_OXC, "globeRadarLines", &globeRadarLines, true));
+@@ -363,24 +369,26 @@ void createControlsOXC()
  
  void createOptionsAndroid()
  {
@@ -24137,7 +24259,7 @@ index d6d327c0a..6accd397e 100644
  #else
  	_info.push_back(OptionInfo(OPTION_OXC, "showCursor", &showCursor, true));
  #endif
-@@ -414,6 +425,7 @@ void createOptionsOXCE()
+@@ -414,6 +422,7 @@ void createOptionsOXCE()
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceModValidationLevel", &oxceModValidationLevel, (int)LOG_WARNING));
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceRawScreenShots", &oxceRawScreenShots, false));
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceFirstPersonViewFisheyeProjection", &oxceFirstPersonViewFisheyeProjection, false));
@@ -24145,7 +24267,7 @@ index d6d327c0a..6accd397e 100644
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceThumbButtons", &oxceThumbButtons, true));
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceThrottleMouseMoveEvent", &oxceThrottleMouseMoveEvent, 0));
  	_info.push_back(OptionInfo(OPTION_OXCE, "oxceDisableThinkingProgressBar", &oxceDisableThinkingProgressBar, false));
-@@ -621,6 +633,7 @@ void createControlsOXCE()
+@@ -621,6 +630,7 @@ void createControlsOXCE()
  void createOptionsOTHER()
  {
  	// your fork's hidden options here
@@ -24153,7 +24275,7 @@ index d6d327c0a..6accd397e 100644
  }
  
  void createAdvancedOptionsOTHER()
-@@ -890,6 +903,7 @@ bool init()
+@@ -890,6 +900,7 @@ bool init()
  	setFolders();
  	_setDefaultMods();
  	updateOptions();
@@ -24161,7 +24283,7 @@ index d6d327c0a..6accd397e 100644
  
  	// set up the logging reportingLevel
  #ifndef NDEBUG
-@@ -1062,8 +1076,8 @@ void refreshMods()
+@@ -1062,8 +1073,8 @@ void refreshMods()
  			continue;
  		}
  
@@ -25220,7 +25342,7 @@ index 000000000..bff3b6898
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..24b905a41
+index 000000000..8d2426a6b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
 @@ -0,0 +1,2599 @@
@@ -26489,7 +26611,7 @@ index 000000000..24b905a41
 +		{ "globeFlightPaths", &globeFlightPaths, nullptr, 1 },
 +		{ "showFundsOnGeoscape", &showFundsOnGeoscape, nullptr, 1 },
 +		{ "geoDragScrollButton", nullptr, &geoDragScrollButton, SDL_BUTTON_MIDDLE },
-+		{ "battleNewPreviewPath", nullptr, (int*)&battleNewPreviewPath, PATH_ARROW_TU },
++		{ "battleNewPreviewPath", nullptr, (int*)&battleNewPreviewPath, PATH_TU_ENERGY },
 +		{ "battleTooltips", &battleTooltips, nullptr, 1 },
 +		{ "battleDragScrollButton", nullptr, &battleDragScrollButton, SDL_BUTTON_MIDDLE },
 +		{ "maximizeInfoScreens", &maximizeInfoScreens, nullptr, 1 },

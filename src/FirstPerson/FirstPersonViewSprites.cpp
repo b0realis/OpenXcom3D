@@ -6523,38 +6523,45 @@ void FirstPersonView::drawSmokeBands()
  */
 void FirstPersonView::drawFacing()
 {
-	for (const FacingSpot &spot : _facingSpots)
+	if (_facingSpots.empty()) return;
+	// In 3DIso the arrows alone fit neighbouring tiles. Keep the floor rings
+	// in first person and as a fallback for profiles with icons disabled.
+	const bool iso = _iso || _isoTurned;
+	if (!iso || !Options::fpsFacingIcons)
 	{
-		// The ring: an octagon round the footprint, flat on the floor.
-		float corners[8][3];
-		for (int corner = 0; corner < 8; ++corner)
+		for (const FacingSpot &spot : _facingSpots)
 		{
-			const double angle = (corner + 0.5) * Pi / 4.0;
-			corners[corner][0] = (float)(spot.feet[0] + std::cos(angle) * spot.radius);
-			corners[corner][1] = (float)(spot.feet[1] + std::sin(angle) * spot.radius);
-			corners[corner][2] = (float)spot.feet[2];
+			// The ring: an octagon round the footprint, flat on the floor.
+			float corners[8][3];
+			for (int corner = 0; corner < 8; ++corner)
+			{
+				const double angle = (corner + 0.5) * Pi / 4.0;
+				corners[corner][0] = (float)(spot.feet[0] + std::cos(angle) * spot.radius);
+				corners[corner][1] = (float)(spot.feet[1] + std::sin(angle) * spot.radius);
+				corners[corner][2] = (float)spot.feet[2];
+			}
+			for (int corner = 0; corner < 8; ++corner)
+			{
+				drawLine3D(corners[corner], corners[(corner + 1) % 8], spot.color, 1, 1.0f, 0.0f, 0, 1 << 30, false, true);
+			}
+			// The arrow: a triangle out from the ring the way the unit faces (the game's directions:
+			// 0 north, clockwise; the view's angles from east, so a quarter turn back).
+			const double facing = (spot.direction * 45.0 - 90.0) * Pi / 180.0;
+			const double ahead[2] = { std::cos(facing), std::sin(facing) }, side[2] = { -ahead[1], ahead[0] };
+			const float tip[3] = { (float)(spot.feet[0] + ahead[0] * (spot.radius + FacingArrowLength)), (float)(spot.feet[1] + ahead[1] * (spot.radius + FacingArrowLength)),
+				(float)spot.feet[2] };
+			float base[2][3];
+			for (int end = 0; end < 2; ++end)
+			{
+				const double across = end ? FacingArrowWidth : -FacingArrowWidth;
+				base[end][0] = (float)(spot.feet[0] + ahead[0] * spot.radius + side[0] * across);
+				base[end][1] = (float)(spot.feet[1] + ahead[1] * spot.radius + side[1] * across);
+				base[end][2] = (float)spot.feet[2];
+			}
+			drawLine3D(base[0], tip, spot.color, 2, 1.0f, 0.0f, 0, 1 << 30, false, true);
+			drawLine3D(base[1], tip, spot.color, 2, 1.0f, 0.0f, 0, 1 << 30, false, true);
+			drawLine3D(base[0], base[1], spot.color, 2, 1.0f, 0.0f, 0, 1 << 30, false, true);
 		}
-		for (int corner = 0; corner < 8; ++corner)
-		{
-			drawLine3D(corners[corner], corners[(corner + 1) % 8], spot.color, 1, 1.0f, 0.0f, 0, 1 << 30, false, true);
-		}
-		// The arrow: a triangle out from the ring the way the unit faces (the game's directions:
-		// 0 north, clockwise; the view's angles from east, so a quarter turn back).
-		const double facing = (spot.direction * 45.0 - 90.0) * Pi / 180.0;
-		const double ahead[2] = { std::cos(facing), std::sin(facing) }, side[2] = { -ahead[1], ahead[0] };
-		const float tip[3] = { (float)(spot.feet[0] + ahead[0] * (spot.radius + FacingArrowLength)), (float)(spot.feet[1] + ahead[1] * (spot.radius + FacingArrowLength)),
-			(float)spot.feet[2] };
-		float base[2][3];
-		for (int end = 0; end < 2; ++end)
-		{
-			const double across = end ? FacingArrowWidth : -FacingArrowWidth;
-			base[end][0] = (float)(spot.feet[0] + ahead[0] * spot.radius + side[0] * across);
-			base[end][1] = (float)(spot.feet[1] + ahead[1] * spot.radius + side[1] * across);
-			base[end][2] = (float)spot.feet[2];
-		}
-		drawLine3D(base[0], tip, spot.color, 2, 1.0f, 0.0f, 0, 1 << 30, false, true);
-		drawLine3D(base[1], tip, spot.color, 2, 1.0f, 0.0f, 0, 1 << 30, false, true);
-		drawLine3D(base[0], base[1], spot.color, 2, 1.0f, 0.0f, 0, 1 << 30, false, true);
 	}
 	// Setting "Facing icons": and an arrow on each unit, at a fixed size on the screen as the downed units' icons are, so
 	// it reads from any height and distance (a player, GitHub issue #245: the ring "under foot is unreliable to see,
@@ -6571,8 +6578,9 @@ void FirstPersonView::drawFacing()
 		const double middle[3] = { spot.feet[0], spot.feet[1], spot.middle };
 		double screenX, screenY, depth;
 		if (!projectToScreen(middle, screenX, screenY, depth)) continue;
+		if (iso && (screenX < 0 || screenX >= width || screenY < 0 || screenY >= height)) continue;
 		// (away from the viewer and to the viewer's right, on the ground)
-		double away[2] = { spot.feet[0] - _eye[0], spot.feet[1] - _eye[1] };
+		double away[2] = { iso ? _forward[0] : spot.feet[0] - _eye[0], iso ? _forward[1] : spot.feet[1] - _eye[1] };
 		const double far = std::hypot(away[0], away[1]);
 		if (far < 1e-6) continue;
 		away[0] /= far; away[1] /= far;
@@ -6582,9 +6590,11 @@ void FirstPersonView::drawFacing()
 		const double ahead[2] = { std::cos(facing), std::sin(facing) };
 		const double turn = std::atan2(ahead[0] * right[0] + ahead[1] * right[1], ahead[0] * away[0] + ahead[1] * away[1]); // (0 away, a quarter turn to the right)
 		const int way = (((int)std::lround(turn / (Pi / 4.0))) % 8 + 8) % 8;
-		// (twice the size of the downed units' icons: one sign a unit, to be read far off)
-		const int dot = 2 * uiScale;
-		const int originX = std::clamp((int)screenX, 5 * dot, width - 6 * dot), originY = std::clamp((int)screenY, 5 * dot, height - 6 * dot);
+		// Keep the large first-person markers. On the map an off-screen unit
+		// must not leave a stray arrow clamped to the edge of the viewport.
+		const int dot = iso ? std::max(1, (int)std::lround(_isoZoomTotal)) : 2 * uiScale;
+		const int originX = iso ? (int)screenX : std::clamp((int)screenX, 5 * dot, width - 6 * dot);
+		const int originY = iso ? (int)screenY : std::clamp((int)screenY, 5 * dot, height - 6 * dot);
 		auto lit = [&](int column, int row) {
 			// (the art turned back by the way's quarter turns to the right)
 			for (int quarter = 0; quarter < way / 2; ++quarter) { const int was = column; column = row; row = 6 - was; }
@@ -7081,6 +7091,10 @@ void FirstPersonView::drawIsoLayer()
 	const bool flat = _isoLayerPart != 1; // (the numbers, see _isoLayerPart)
 	// (the map's tiles walked for the path's marks only while a path is shown, or the AI's traced: a walk over every tile of the
 	// levels shown, every frame, for nothing the rest of the time, a player, GitHub issue #309)
+	// Project both readings as one label. Once the selected soldier's arrow is
+	// placed, separate steps that line up on screen (especially on ramps).
+	struct PathLabel { int x, bottom, tu, energy; Uint8 color; };
+	std::vector<PathLabel> labels;
 	const bool pathShown = Options::traceAI || (_save->getPathfinding() && _save->getPathfinding()->isPathPreviewed());
 	for (int z = _isoLowLevel; z <= (pathShown ? topLevel : _isoLowLevel - 1); ++z)
 		for (int y = 0; y < sizeY; ++y)
@@ -7124,19 +7138,10 @@ void FirstPersonView::drawIsoLayer()
 					double screenX, screenY, depth;
 					const double at[3] = { middle[0], middle[1], middle[2] };
 					if (!projectToScreen(at, screenX, screenY, depth)) continue;
-					FirstPerson::DamageNumberColors colors = {};
-					colors.health = (Uint8)((tile->getMarkerColor() & 15) << 4 | 1);
-					colors.none = colors.health; // (a step past the soldier's time units shows a 0, in the marker's red as on the map, not black)
-					colors.outline = 15;
-					// (one number where the time units were; both, the time units a line above the energy, 7 of the map's pixels as there)
-					auto drawMarker = [&](int value, double below) {
-						FirstPerson::DamageNumber number = {};
-						number.health = value;
-						number.start = now;
-						FirstPerson::drawDamageNumber(this, font, number, (int)std::lround(screenX), (int)std::lround(screenY + below * zoom), textScale, now, colors);
-					};
-					if (showTu) drawMarker(tile->getTUMarker(), showEnergy ? 2.0 : 9.0);
-					if (showEnergy) drawMarker(tile->getEnergyMarker(), 9.0);
+					if (screenX < 0 || screenX >= getWidth() || screenY < 0 || screenY >= getHeight()) continue;
+					labels.push_back({ (int)std::lround(screenX), (int)std::lround(screenY + 9 * zoom),
+						showTu ? tile->getTUMarker() : -1, showEnergy ? tile->getEnergyMarker() : -1,
+						(Uint8)((tile->getMarkerColor() & 15) << 4 | 1) });
 				}
 			}
 
@@ -7195,11 +7200,16 @@ void FirstPersonView::drawIsoLayer()
 	int arrowX = 0, arrowY = 0;
 	const bool classicArrow = HudIcons::classic(Options::fpsHudIcons, true);
 	const bool arrowShown = _map->getSelectedArrow(mapArrow, arrowX, arrowY);
+	int tipX = 0, tipY = 0;
+	bool haveTip = false;
 	if (_iso && flat && arrowShown)
 	{
 		const int x = arrowX + (int)_isoOffset[0], y = arrowY + (int)_isoOffset[1];
+		tipX = (int)isoViewX(x + 4);
+		tipY = (int)isoViewY(y + 8);
+		haveTip = true;
 		if (classicArrow) drawIsoMapSprite(mapArrow, x, y, 0xFFFFFFF0u, 0, false, false);
-		else HudIcons::arrow(*this, (int)isoViewX(x + 4), (int)isoViewY(y + 8), _isoZoomTotal, nearest(255,220,30), nearest(90,60,0));
+		else HudIcons::arrow(*this, tipX, tipY, _isoZoomTotal, nearest(255,220,30), nearest(90,60,0));
 	}
 	const BattleUnit *soldier = _iso || !flat ? nullptr : _save->getSelectedUnit();
 	if (soldier && cursor != CT_NONE && (_save->getSide() == FACTION_PLAYER || _save->getDebugMode()) && soldier->getPosition().z <= _isoViewLevel && soldier->getTile())
@@ -7222,11 +7232,56 @@ void FirstPersonView::drawIsoLayer()
 			static Uint64 colorsOf = 0;
 			if (colorsOf != _colors.paletteHash) { yellow = nearest(255, 220, 30); dark = nearest(90, 60, 0); colorsOf = _colors.paletteHash; }
 			const double scale = std::max(1.0, _iso || _isoTurned ? _isoZoomTotal : 1.0);
+			tipX = (int)std::lround(screenX);
+			tipY = (int)std::lround(screenY);
+			haveTip = true;
 			if (classicArrow && mapArrow)
-				HudIcons::sprite(*this, *mapArrow, (int)std::lround(screenX), (int)std::lround(screenY), scale);
+				HudIcons::sprite(*this, *mapArrow, tipX, tipY, scale);
 			else
-				HudIcons::arrow(*this, (int)std::lround(screenX), (int)std::lround(screenY), scale, yellow, dark);
+				HudIcons::arrow(*this, tipX, tipY, scale, yellow, dark);
 		}
+	}
+	if (labels.empty()) return;
+	const int line = 7 * textScale;
+	const int digit = font->getWidth() * textScale;
+	auto halfWidth = [&](const PathLabel &l) { return std::max(l.tu, l.energy) >= 100 ? (3 * digit + 1) / 2 : digit; };
+	auto top = [&](const PathLabel &l) { return l.bottom - (l.tu >= 0 && l.energy >= 0 ? 2 : 1) * line; };
+	for (auto &label : labels)
+	{
+		// Keep the cost on its tile if possible. Try either side before
+		// accepting overlap. A long route should never push a label far away.
+		const int half = halfWidth(label);
+		auto clearAt = [&](int x) {
+			if (x < half || x + half > getWidth()) return false;
+			if (haveTip && std::abs(x - tipX) < half + 5 * textScale &&
+				label.bottom > tipY - 10 * textScale && top(label) < tipY + 2 * textScale) return false;
+			for (const auto &other : labels)
+			{
+				if (&other == &label) break;
+				if (std::abs(x - other.x) < half + halfWidth(other) &&
+					label.bottom > top(other) && top(label) < other.bottom) return false;
+			}
+			return true;
+		};
+		// With arrows enabled, put the readings beside each arrow so that
+		// the optional second row doesn't paint over the direction.
+		if (previewArrows || !clearAt(label.x))
+		{
+			const int offset = previewArrows ? half + 6 * textScale : 2 * half;
+			if (clearAt(label.x - offset)) label.x -= offset;
+			else if (clearAt(label.x + offset)) label.x += offset;
+		}
+		FirstPerson::DamageNumberColors colors = {};
+		colors.health = colors.none = label.color; // zero uses the marker's colour too
+		colors.outline = 15;
+		auto drawMarker = [&](int value, int y) {
+			FirstPerson::DamageNumber number = {};
+			number.health = value;
+			number.start = now;
+			FirstPerson::drawDamageNumber(this, font, number, label.x, y, textScale, now, colors);
+		};
+		if (label.tu >= 0) drawMarker(label.tu, label.bottom - (label.energy >= 0 ? line : 0));
+		if (label.energy >= 0) drawMarker(label.energy, label.bottom);
 	}
 }
 

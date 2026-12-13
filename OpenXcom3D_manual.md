@@ -428,6 +428,12 @@ Hovering over a visible, standing friendly unit makes the normal selection curso
 
 ### Moving on the map
 
+In classic iso and 3DIso, click a destination once to see the **time units** and **energy** left at each step. The upper number is TU and the lower number is energy. Click the same destination again to walk, choose a different tile to change the route, or right-click to cancel.
+
+**Options → Battlescape → Path Preview** has three independent switches. New profiles and **Recommended game options** enable **Time Units** and **Energy** with **Arrows** off. Existing profiles keep their saved choices. Enabling any switch gives you a confirmation click. Turning all three off makes a single click start the walk.
+
+Hold **Alt** to see which way visible units face. In 3DIso the arrows turn with the map. This also keeps the camera from following a shot.
+
 Hold **U** in 3DIso or use **TU** on the tactical map to see walking range on the current level. The solid green line encloses moves that keep the selected reserve. The dashed amber line marks the extra distance available by spending it. A red cross marks a destination outside walking range. The selected soldier has a blue marker.
 
 Point at an explored tile to see the estimated walking cost, TU left and TU reserved. The calculation includes energy, standing up, the reserved action and kneeling. Switch floors to check destinations above or below you. The preview leaves movement orders untouched. Running, strafing and the final route chosen can change the price. You can rebind **3DIso: movement range** under **3D View → Controls**.

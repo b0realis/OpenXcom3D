@@ -46,6 +46,8 @@ struct FreeCam {friend auto member(FreeCam);};template struct Access<FreeCam,&Fi
 struct Tilt {friend auto member(Tilt);};template struct Access<Tilt,&FirstPersonMode::_isoTiltTarget>;
 struct Walking {friend auto member(Walking);};template struct Access<Walking,&FirstPersonMode::movementKeys>;
 struct Look {friend auto member(Look);};template struct Access<Look,&FirstPersonMode::turnWithKeys>;
+struct IsoCamera {friend auto member(IsoCamera);};template struct Access<IsoCamera,&FirstPersonMode::_isoView>;
+struct ShowFacing {friend auto member(ShowFacing);};template struct Access<ShowFacing,&FirstPersonView::_showFacing>;
 struct View3D {friend auto member(View3D);};template struct Access<View3D,&FirstPersonMode::_view>;
 struct Light {friend auto member(Light);};template struct Access<Light,&FirstPersonMode::_flashlightOn>;
 struct SettingsList {friend auto member(SettingsList);};template struct Access<SettingsList,&OptionsFirstPersonState::_lstOptions>;
@@ -224,6 +226,41 @@ int main(int argc,char **argv){try{
  std::cout<<"Walkable "<<seen<<" explored destinations of "<<path.size()<<" path nodes"<<std::endl;
  require(seen>0,"discovered tiles agree with engine costs and reserve");
  const auto oldTU=walker->getTimeUnits();
+ // Use the ordinary map action on an explored step. Previewing and cancelling
+ // must leave the soldier still and the next controller test free to act.
+ auto *battleGame=bs->getBattleGame();
+ auto *finder=battle->getPathfinding();
+ const auto oldPreview=Options::battleNewPreviewPath;
+ const bool oldClip=Options::fpsDoomIdclip;
+ Options::fpsDoomIdclip=false;
+ Options::battleNewPreviewPath=PATH_TU_ENERGY;
+ for(int index:path){
+  const auto pos=battle->getTileCoords(index);
+  auto *tile=battle->getTile(pos);
+  if(pos==start || !tile->isDiscovered(O_FLOOR) || tile->getUnit())continue;
+  battleGame->primaryAction(pos);
+  if(finder->isPathPreviewed())break;
+  require(!battleGame->isBusy(),"no unconfirmed walk");
+ }
+ require(finder->isPathPreviewed()&&!battleGame->isBusy()&&walker->getPosition()==start&&walker->getTimeUnits()==oldTU,
+         "first click only previews a walk");
+ int marked=0;
+ for(int index:path){
+  auto *tile=battle->getTile(index);
+  if(tile->getPreview()!=-1&&tile->getTUMarker()>=0&&tile->getEnergyMarker()>=0)++marked;
+ }
+ require(marked>0,"both TU and energy are available without arrows");
+ require(battleGame->cancelCurrentAction()&&!finder->isPathPreviewed(),"right click cancels the preview");
+ Options::battleNewPreviewPath=oldPreview;
+ Options::fpsDoomIdclip=oldClip;
+ const auto previousMods=SDL_GetModState();
+ auto *iso=mode->*member(IsoCamera{});
+ SDL_SetModState(KMOD_RALT);bs->think();
+ require(iso && iso->*member(ShowFacing{}),"3DIso shows facing with either Alt");
+ SDL_SetModState((SDLMod)(KMOD_LALT|KMOD_LCTRL));bs->think();
+ require(!(iso->*member(ShowFacing{})),"Ctrl+Alt suppresses facing as on the classic map");
+ SDL_SetModState(previousMods);bs->think();
+ require(!(iso->*member(ShowFacing{})),"releasing Alt clears facing");
  const bool crouched=walker->isKneeled();
  walker->kneel(true);walker->setTimeUnits(1);
  require(reach.update(battle,start.z,true) && reach.cost(start.x,start.y)==0 && reach.edges().size()==4,

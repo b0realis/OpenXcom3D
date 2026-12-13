@@ -4561,7 +4561,7 @@ void FirstPersonMode::updateIsoView()
 	if (!extrasAsked)
 	{
 		const bool effects = Options::fpsIsoEffects, display = Options::fpsIsoResolution != 0; // (the display's, or a multiple of the map's laid into it)
-		_isoExtras = FirstPersonView::IsoExtraTurn | (Options::fpsHitboxes > 0 ? FirstPersonView::IsoExtraOutlines : 0) | (display ? FirstPersonView::IsoExtraDisplay : 0) | (display && Options::fpsTrueColor ? FirstPersonView::IsoExtraTrueColour : 0);
+		_isoExtras = FirstPersonView::IsoExtraTurn | FirstPersonView::IsoExtraFacing | (Options::fpsHitboxes > 0 ? FirstPersonView::IsoExtraOutlines : 0) | (display ? FirstPersonView::IsoExtraDisplay : 0) | (display && Options::fpsTrueColor ? FirstPersonView::IsoExtraTrueColour : 0);
 		if (effects)
 		{
 			// (off: as on the map; on: the 3D view's effects and its settings' marks and light)
@@ -4577,7 +4577,7 @@ void FirstPersonMode::updateIsoView()
 	else if (_isoExtras < 0)
 	{
 		const char *asked = extrasAsked;
-		const std::string list = asked ? asked : "markers,downed,light,effects,shots,smoke,colouredlight,turn"; // (facing: the map shows its own arrows with Alt)
+		const std::string list = asked ? asked : "markers,downed,light,effects,shots,smoke,colouredlight,turn,facing";
 		static const std::pair<const char*, int> words[] = { { "markers", FirstPersonView::IsoExtraMarkers }, { "downed", FirstPersonView::IsoExtraDowned },
 			{ "light", FirstPersonView::IsoExtraSmoothLight }, { "effects", FirstPersonView::IsoExtraEffects }, { "shots", FirstPersonView::IsoExtraShots },
 			{ "smoke", FirstPersonView::IsoExtraSmoke }, { "facing", FirstPersonView::IsoExtraFacing }, { "voxel", FirstPersonView::IsoExtraVoxelUnits },
@@ -4671,7 +4671,10 @@ void FirstPersonMode::updateIsoView()
 	if (!FirstPerson::canPresentAtDisplaySize()) extrasNow &= ~(FirstPersonView::IsoExtraDisplay | FirstPersonView::IsoExtraTrueColour);
 	_isoView->setIsoExtras(extrasNow);
 	_isoView->setParticles((extrasNow & FirstPersonView::IsoExtraEffects) != 0); // (its own sparks, blood, debris)
-	_isoView->setShowFacing((extrasNow & FirstPersonView::IsoExtraFacing) && isKeyHeld(Options::keyFpsShowFacing));
+	// The classic map draws its arrows with each unit, which the 3DIso overlay skips.
+	// Read Alt without consuming it so the same key can still suppress the shot camera.
+	const bool facing = _game->isAltPressed(true) || held(Options::keyFpsShowFacing);
+	_isoView->setShowFacing((extrasNow & FirstPersonView::IsoExtraFacing) && facing && !_game->isCtrlPressed(true));
 	// (the map's items, smoke and fire left out of its overlay when 3DIso draws them: with its 3D effects, or its art smooth)
 	const bool smoothSprites = _isoView->isoMapSpritesSmooth();
 	_isoView->setIsoMapSpritesNow(smoothSprites); // (the same for the map's overlay and the view this frame)

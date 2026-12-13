@@ -1472,7 +1472,7 @@ static int recommendedGameOptions(const Mod *mod, bool apply)
 		{ "globeFlightPaths", &globeFlightPaths, nullptr, 1 },
 		{ "showFundsOnGeoscape", &showFundsOnGeoscape, nullptr, 1 },
 		{ "geoDragScrollButton", nullptr, &geoDragScrollButton, SDL_BUTTON_MIDDLE },
-		{ "battleNewPreviewPath", nullptr, (int*)&battleNewPreviewPath, PATH_ARROW_TU },
+		{ "battleNewPreviewPath", nullptr, (int*)&battleNewPreviewPath, PATH_TU_ENERGY },
 		{ "battleTooltips", &battleTooltips, nullptr, 1 },
 		{ "battleDragScrollButton", nullptr, &battleDragScrollButton, SDL_BUTTON_MIDDLE },
 		{ "maximizeInfoScreens", &maximizeInfoScreens, nullptr, 1 },
