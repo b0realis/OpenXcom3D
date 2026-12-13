@@ -317,6 +317,17 @@ int main(int argc,char **argv){try{
   e.key.state=down?SDL_PRESSED:SDL_RELEASED;game.dispatchControllerEvent(e);tick();
  };
  auto camera=bs->getMap()->getCamera();
+ auto gripNightVision=[&](){
+  const bool initial=bs->getMap()->isNightVisionOn();
+  key(SDLK_n,true);key(SDLK_n,true);
+  require(bs->getMap()->isNightVisionOn()!=initial,"L5 toggles night vision once while held");
+  key(SDLK_n,false);key(SDLK_n,true);key(SDLK_n,false);
+  require(bs->getMap()->isNightVisionOn()==initial,"second L5 press restores night vision");
+ };
+ gripNightVision();
+ Options::fpsIso=false;
+ gripNightVision(); // The same shortcut must also reach the classic map.
+ Options::fpsIso=true;
  const double beforeFlick=mode->*member(Turn{});
  const double beforeTilt=mode->*member(Tilt{});
  axis(joy,0,-30000);tick();bs->think();tick();bs->think();
@@ -330,8 +341,11 @@ int main(int argc,char **argv){try{
  require(mode->*member(Tilt{})==beforeTilt && mode->*member(Turn{})==beforeFlick,"left stick steps never add continuous camera motion");
  key(SDLK_SEMICOLON,true);key(SDLK_SEMICOLON,false);tick();
  require(deck.wheel && deck.sector==-1,"3DIso wheel remains open after lifting");
- key(SDLK_SEMICOLON,true);key(SDLK_SLASH,true);key(SDLK_SLASH,false);
- require(!deck.wheel && top()==bs,"center click cancels without opening options");
+ const bool nightBeforeWheel=bs->getMap()->isNightVisionOn();
+ key(SDLK_n,true);key(SDLK_n,false);
+ require(deck.wheel && bs->getMap()->isNightVisionOn()==nightBeforeWheel,"wheel consumes L5 without toggling night vision");
+ key(SDLK_SEMICOLON,true);pressPad(PadA);
+ require(!deck.wheel && top()==bs,"Deck center click cancels without opening options");
  key(SDLK_SEMICOLON,false);tick();tick();
  Options::fpsTacticalMapIso=false;
  auto gripMap=[&](){
@@ -390,9 +404,10 @@ int main(int argc,char **argv){try{
  require(!deck.wheel && top()==bs && (mode->*member(Light{}))!=light,"center cancels without executing remembered command");
  key(SDLK_SEMICOLON,false);tick();tick();
  key(SDLK_SEMICOLON,true);key(SDLK_RIGHTBRACKET,true);
- key(SDLK_SLASH,true);key(SDLK_SLASH,true);
- require(!deck.wheel && (mode->*member(Light{}))==light,"click runs command once even while finger stays down");
- key(SDLK_SLASH,false);key(SDLK_RIGHTBRACKET,false);key(SDLK_SEMICOLON,false);tick();
+ button(joy,PadA,1);tick();tick();
+ require(!deck.wheel && (mode->*member(Light{}))==light && !controllerButton(PadA),
+         "Deck pad click runs command once without leaking A while finger stays down");
+ button(joy,PadA,0);tick();key(SDLK_RIGHTBRACKET,false);key(SDLK_SEMICOLON,false);tick();
  key(SDLK_SEMICOLON,true);key(SDLK_RIGHTBRACKET,true);key(SDLK_SEMICOLON,false);key(SDLK_RIGHTBRACKET,false);
  pressPad(PadA);tick();
  require(!deck.wheel && (mode->*member(Light{}))!=light,"A confirms a highlighted choice after lift");
@@ -403,8 +418,8 @@ int main(int argc,char **argv){try{
  pressPad(PadBack);require(!deck.wheel&&(mode->*member(Light{}))==light,"pad click confirms once");
  key(SDLK_RIGHTBRACKET,false);tick();tick();
  key(SDLK_f,true);key(SDLK_f,false);require((mode->*member(Light{}))!=light,"R4 toggles flashlight");
- key(SDLK_c,true);key(SDLK_c,false);tick();require(!bs->wantsMouseCapture(),"L5 releases cursor");
- key(SDLK_c,true);key(SDLK_c,false);tick();require(bs->wantsMouseCapture(),"L5 restores look");
+ gripNightVision();
+ require(bs->wantsMouseCapture(),"L5 leaves first-person look active");
  gripMap();
  key(SDLK_F10,true);require(dynamic_cast<TurnDiaryState*>(top())!=nullptr,"R5 opens hit history");
  initTop();key(SDLK_F10,false);tick();pressPad(PadBack);require(top()==bs,"View closes log");

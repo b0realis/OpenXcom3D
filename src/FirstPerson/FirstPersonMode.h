@@ -321,6 +321,7 @@ private:
 	{
 		bool touch = false, wheel = false, viewHeld = false, consumed = false;
 		bool padWheel = false, clickHeld = false, clickPending = false;
+		bool nightHeld = false;
 		int clickSector = -1; // capture the choice before Steam sends the release events
 		bool stickLatched = false, edgeReady = false;
 		unsigned directions = 0; // N/E/S/W keys sent exclusively by the left pad

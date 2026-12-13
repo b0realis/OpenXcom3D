@@ -22,7 +22,9 @@ groups = [
     # even when Steam drops touch or delivers the axis before contact.
     # Overlapping directions give the four diagonals without a second layer.
     group("left_trackpad", "dpad", {
-        "touch": key("SEMICOLON"), "click": key("SLASH"),
+        # Steam rejects "key_press SLASH". Use the wheel's native confirm
+        # button, consumed by the wheel until the pad returns to neutral.
+        "touch": key("SEMICOLON"), "click": pad("A"),
         "dpad_north": key("LEFT_BRACKET"), "dpad_east": key("PERIOD"),
         "dpad_south": key("RIGHT_BRACKET"), "dpad_west": key("COMMA"),
     }, requires_click=0, dpadtype=0, deadzone=8500),
@@ -37,7 +39,7 @@ groups = [
         "left_bumper": pad("SHOULDER_LEFT"), "right_bumper": pad("SHOULDER_RIGHT"),
         "button_back_left_upper": key("M"),
         "button_back_right_upper": key("F"),
-        "button_back_left": key("C"),
+        "button_back_left": key("N"),
         "button_back_right": key("F10"),
     }),
     group("right_joystick", "joystick_move", {"click": pad("JOYSTICK_RIGHT")}),
@@ -63,7 +65,7 @@ def layout():
     description = ("Menu switches views. View opens options. L3 switches free camera. "
                    "Left stick steps the map or walks. Right pad points or looks. "
                    "Left pad opens orders. Click a command or click the center to cancel. "
-                   "L4 map, R4 flashlight, L5 cursor, R5 hit history.")
+                   "L4 map, R4 flashlight, L5 night vision, R5 hit history.")
     body = [("version", 3), ("title", "#Title"), ("description", "#Description"),
             ("controller_type", "controller_neptune"),
             ("localization", [("english", [("Title", title), ("Description", description)])])]

@@ -20,7 +20,8 @@ assert mode == "dpad" and settings["requires_click"] == 0
 assert "output_joystick" not in settings and all("mouse" not in b for b in buttons.values())
 assert [buttons["dpad_" + d] for d in ("north", "east", "south", "west")] == [
     "key_press LEFT_BRACKET", "key_press PERIOD", "key_press RIGHT_BRACKET", "key_press COMMA"]
-assert buttons["click"] == "key_press SLASH" and buttons["touch"] == "key_press SEMICOLON"
+assert buttons["click"] == "xinput_button A" and buttons["touch"] == "key_press SEMICOLON"
+assert "key_press SLASH" not in template.read_text()
 assert settings["deadzone"] >= 8000
 for source, side in (("joystick", "LEFT"), ("right_joystick", "RIGHT")):
     mode, buttons, settings = sources[source]
@@ -28,7 +29,7 @@ for source, side in (("joystick", "LEFT"), ("right_joystick", "RIGHT")):
     assert buttons["click"] == "xinput_button JOYSTICK_" + side
 assert sources["right_trackpad"][0] == "absolute_mouse"
 assert [sources["switch"][1]["button_back_" + b] for b in ("left_upper", "right_upper", "left", "right")] == [
-    "key_press M", "key_press F", "key_press C", "key_press F10"]
+    "key_press M", "key_press F", "key_press N", "key_press F10"]
 assert layout["shortcut_layout"]({"Exe": '"/a b/play-deck.sh"'}) == template.name
 assert layout["shortcut_layout"]({"Exe": "play.sh", "LaunchOptions": "--steam-deck"}) == template.name
 assert layout["shortcut_layout"]({"Exe": "play.sh"}) == layout["LAYOUT"]
@@ -96,7 +97,8 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
         executable(tools / "sha256sum", "#!/bin/sh\nexec shasum -a 256\n")
     original = b"unmodified old factory layout"
     for old_hash in ("9f6f146faaa887813811c732e911bab62f11fc61488dc7aac5d2846a0977f405",
-                     "e192556a3ba4a1467c7b86fffe77b69c45cf6f68077ddadae069b7d492697be4"):
+                     "e192556a3ba4a1467c7b86fffe77b69c45cf6f68077ddadae069b7d492697be4",
+                     "fa75be1eafffddfa04026031e64005530a651fa0bfb8923517bbcc09e88c79db"):
         assert old_hash in scripts["PLAY_SH"]
         executable(game / "play.sh", scripts["PLAY_SH"].replace(old_hash, hashlib.sha256(original).hexdigest()))
         installed.write_bytes(original)

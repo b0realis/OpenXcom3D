@@ -6,7 +6,7 @@ For a **Steam Controller**, add the game to Steam and select a **Gamepad** Steam
 
 ## Steam Deck
 
-Choose **OpenXcom3D - Deck** under the Steam shortcut’s **Controller settings → Templates**, then apply it. A first run of `play-deck.sh` installs the template on a standard Deck. After updating from either previous Experimental 5 layout, run the launcher once, then reapply **OpenXcom3D - Deck** in Steam. This is important if your left stick looks around instead of walking. The launcher refreshes unmodified templates only. Save a copy of your custom bindings before applying a different layout. Use **Edit Layout** to customize it. For automatic setup in Desktop Mode, run `steamdeck/add_controller_layout.sh` after adding the shortcut. That script restarts Steam, backs up its layout selections and assigns the Deck template to Deck launches. Regular `play.sh` shortcuts keep the keyboard and mouse template.
+Choose **OpenXcom3D - Deck** under the Steam shortcut’s **Controller settings → Templates**, then apply it. A first run of `play-deck.sh` installs the template on a standard Deck. After updating an older Experimental 5 layout, run the launcher once and reapply **OpenXcom3D - Deck** in Steam. If a pad click does nothing or L5 releases the cursor, Steam may still be using an older layout. In **Edit Layout**, check that left pad click sends **A** and L5 sends **N**. The launcher refreshes unmodified templates only. Save a copy of your custom bindings before applying a different layout. Use **Edit Layout** to customize it. For automatic setup in Desktop Mode, run `steamdeck/add_controller_layout.sh` after adding the shortcut. That script restarts Steam, backs up its layout selections and assigns the Deck template to Deck launches. Regular `play.sh` shortcuts keep the keyboard and mouse template.
 
 In **Options → 3D View**, leave **Controller support** on and **Controller layout** on **Auto**. You can adjust the deadzone, look and pointer speeds, inversion and Deck hints. The Gamepad layout restores the standard controller bindings. For optional gyro with a virtual controller, set Steam Input to **Gyro as Mouse** while L2 is held. Use the in-game gyro option only for controllers exposing a gyro directly.
 
@@ -27,7 +27,7 @@ In **Options → 3D View**, leave **Controller support** on and **Controller lay
 | D-pad left / right | Rotate 3DIso in steps | Select hand |
 | L4 | Toggle tactical map | Toggle tactical map |
 | R4 | Flashlight | Flashlight |
-| L5 | — | Release cursor or resume mouse look |
+| L5 | Toggle night vision | Toggle night vision |
 | R5 | Open hit history | Open hit history |
 
 **Map movement.** Recenter the left stick between steps. For continuous panning press L3, move with the left stick, then press L3 again. New Deck profiles enable automatic edge scrolling. If you have an older profile, select **Options → Battlescape → Edge Scroll → Auto**.

@@ -375,9 +375,9 @@ if [ -n "$deck" ]; then
 		if [ ! -e "$file" ]; then
 			cp -n "$HERE/steamdeck/$template" "$file" || echo "Could not install $template" >&2
 		elif [ -f "$file" ] && command -v sha256sum >/dev/null 2>&1; then
-			# Upgrade either factory Deck layout, preserving custom bindings.
+			# Upgrade known factory Deck layouts, preserving custom bindings.
 			case "$(sha256sum < "$file" | cut -d' ' -f1)" in
-				9f6f146faaa887813811c732e911bab62f11fc61488dc7aac5d2846a0977f405|e192556a3ba4a1467c7b86fffe77b69c45cf6f68077ddadae069b7d492697be4)
+				9f6f146faaa887813811c732e911bab62f11fc61488dc7aac5d2846a0977f405|e192556a3ba4a1467c7b86fffe77b69c45cf6f68077ddadae069b7d492697be4|fa75be1eafffddfa04026031e64005530a651fa0bfb8923517bbcc09e88c79db)
 					cp "$HERE/steamdeck/$template" "$file" || echo "Could not refresh $template" >&2
 					;;
 			esac

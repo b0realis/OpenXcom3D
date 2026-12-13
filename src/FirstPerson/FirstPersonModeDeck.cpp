@@ -173,6 +173,16 @@ bool FirstPersonMode::deckEvent(const SDL_Event &event)
 	{
 		const auto key = event.key.keysym.sym;
 		const bool down = event.type == SDL_KEYDOWN;
+		// Track both edges, including a release while the wheel owns input.
+		// Steam sends L5 as N. Use the map's shared toggle once per press.
+		if (key == SDLK_n && (!down || !(event.key.keysym.mod & (KMOD_CTRL | KMOD_ALT))))
+		{
+			if (down && !_deck.nightHeld && !_deck.wheel && !_deck.padWheel && !_deck.consumed &&
+				!_isoFlight.on && !feedShown() && !_save->isPreview())
+				toggleNightVision();
+			_deck.nightHeld = down;
+			return true;
+		}
 		if (key == SDLK_SEMICOLON)
 		{
 			if (down && !_deck.touch && !_deck.consumed)
@@ -410,9 +420,9 @@ void FirstPersonMode::drawDeck(SDL_Surface *screen)
 		{
 			card->drawRect(0,0,w,h,rim);
 			card->drawRect(1,1,w-2,h-2,dark);
-			static const char *const prompts[] = { "MENU  First person    L3  Free cam    L4  Map    R5  Log",
-				"MENU  Map     L5  Resume look     R4  Light     R5  Log",
-				"MENU  Map     L5  Cursor     L4  Map     R4  Light" };
+			static const char *const prompts[] = { "MENU  First person   L3  Free cam   L5  Night vision",
+				"MENU  Iso   R3  Resume look   L5  Night vision",
+				"MENU  Iso   R3  Cursor   L5  Night vision   R4  Light" };
 			label(w/2,7,prompts[_deck.hintView],white);
 		}
 		else

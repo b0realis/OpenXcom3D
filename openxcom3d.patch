@@ -56525,10 +56525,10 @@ index 000000000..fd9a247a0
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..74c9256c0
+index 000000000..42d9d5786
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1991 @@
+@@ -0,0 +1,1992 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -56852,6 +56852,7 @@ index 000000000..74c9256c0
 +	{
 +		bool touch = false, wheel = false, viewHeld = false, consumed = false;
 +		bool padWheel = false, clickHeld = false, clickPending = false;
++		bool nightHeld = false;
 +		int clickSector = -1; // capture the choice before Steam sends the release events
 +		bool stickLatched = false, edgeReady = false;
 +		unsigned directions = 0; // N/E/S/W keys sent exclusively by the left pad
@@ -59585,10 +59586,10 @@ index 000000000..d31669192
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeDeck.cpp b/src/FirstPerson/FirstPersonModeDeck.cpp
 new file mode 100644
-index 000000000..6aa0aac7b
+index 000000000..ba69f09cb
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeDeck.cpp
-@@ -0,0 +1,454 @@
+@@ -0,0 +1,464 @@
 +// GPL-3.0-or-later. The handheld layout lives in the battle it controls.
 +// Steam supplies a normal gamepad plus a mouse and a few extra inputs.
 +#include <SDL.h>
@@ -59764,6 +59765,16 @@ index 000000000..6aa0aac7b
 +	{
 +		const auto key = event.key.keysym.sym;
 +		const bool down = event.type == SDL_KEYDOWN;
++		// Track both edges, including a release while the wheel owns input.
++		// Steam sends L5 as N. Use the map's shared toggle once per press.
++		if (key == SDLK_n && (!down || !(event.key.keysym.mod & (KMOD_CTRL | KMOD_ALT))))
++		{
++			if (down && !_deck.nightHeld && !_deck.wheel && !_deck.padWheel && !_deck.consumed &&
++				!_isoFlight.on && !feedShown() && !_save->isPreview())
++				toggleNightVision();
++			_deck.nightHeld = down;
++			return true;
++		}
 +		if (key == SDLK_SEMICOLON)
 +		{
 +			if (down && !_deck.touch && !_deck.consumed)
@@ -60001,9 +60012,9 @@ index 000000000..6aa0aac7b
 +		{
 +			card->drawRect(0,0,w,h,rim);
 +			card->drawRect(1,1,w-2,h-2,dark);
-+			static const char *const prompts[] = { "MENU  First person    L3  Free cam    L4  Map    R5  Log",
-+				"MENU  Map     L5  Resume look     R4  Light     R5  Log",
-+				"MENU  Map     L5  Cursor     L4  Map     R4  Light" };
++			static const char *const prompts[] = { "MENU  First person   L3  Free cam   L5  Night vision",
++				"MENU  Iso   R3  Resume look   L5  Night vision",
++				"MENU  Iso   R3  Cursor   L5  Night vision   R4  Light" };
 +			label(w/2,7,prompts[_deck.hintView],white);
 +		}
 +		else
