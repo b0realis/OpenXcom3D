@@ -169,7 +169,7 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..9e7110d23
+index 000000000..217ea96ad
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
 @@ -0,0 +1,907 @@
@@ -700,7 +700,7 @@ index 000000000..9e7110d23
 +  STR_FPS_OBLITERATION_ON: "On"
 +  STR_FPS_OBLITERATION_OVERRIDE: "Override"
 +  STR_FPS_OBLITERATION_GORE: "Gore"
-+  STR_FPS_OBLITERATION_GORE_DESC: "Blood stains what it lands on for the whole battle; a kill far past a unit's health sprays its blood, and fire leaves a charred body."
++  STR_FPS_OBLITERATION_GORE_DESC: "Blood stains surfaces. Heavy hits spray blood. Fire, Celatid acid and Deep One shocks char bodies. Acid overkills also dissolve."
 +  STR_FPS_OBLITERATION_LENS: "Blood on the lens"
 +  STR_FPS_OBLITERATION_LENS_DESC: "A body bursting within three tiles before you spatters the 3D view with its blood, which runs down and fades in about two seconds."
 +  STR_FPS_BLOOD_TRAILS: "Blood trails"
@@ -1082,7 +1082,7 @@ index 000000000..9e7110d23
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..7968bea30
+index 000000000..f1813a784
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
 @@ -0,0 +1,930 @@
@@ -1613,7 +1613,7 @@ index 000000000..7968bea30
 +  STR_FPS_OBLITERATION_ON: "On"
 +  STR_FPS_OBLITERATION_OVERRIDE: "Override"
 +  STR_FPS_OBLITERATION_GORE: "Gore"
-+  STR_FPS_OBLITERATION_GORE_DESC: "Blood stains surfaces. Hits for 70+ health damage and severe kills cause a spray. Fire leaves charred bodies."
++  STR_FPS_OBLITERATION_GORE_DESC: "Blood stains surfaces. Heavy hits spray blood. Fire, Celatid acid and Deep One shocks char bodies. Acid overkills also dissolve."
 +  STR_FPS_OBLITERATION_LENS: "Blood on the lens"
 +  STR_FPS_OBLITERATION_LENS_DESC: "A body bursting within three tiles before you spatters the 3D view with its blood, which runs down and fades in about two seconds."
 +  STR_FPS_BLOOD_TRAILS: "Blood trails"
@@ -2018,10 +2018,10 @@ index 000000000..7968bea30
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..67ecd33ef
+index 000000000..bc8b7b729
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,900 @@
+@@ -0,0 +1,906 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2331,6 +2331,12 @@ index 000000000..67ecd33ef
 +  #                  middle line (a grip, a magazine), which fails where a sight stands out as far
 +  # A later entry (or a later mod's) overrides what it sets.
 +  items:
++    # Fatal shots with Gore on. Both games use DT_ACID for these distinct effects.
++    # Mods can set deathEffect to normal to restore the usual appearance.
++    - types: [CELATID_WEAPON]
++      deathEffect: acid
++    - types: [DEEP_ONE_WEAPON]
++      deathEffect: electric
 +    # TFTD gas-driven weapons: a light burst from the harpoon, a larger one from the cannon.
 +    # The Dart Pistol keeps its existing effect. Cannon ammunition keeps its own impacts/trails.
 +    - types: [STR_JET_HARPOON]
@@ -28515,10 +28521,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..76370379e
+index 000000000..d5b0e0bff
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3579 @@
+@@ -0,0 +1,3600 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -31071,7 +31077,7 @@ index 000000000..76370379e
 +	FirstPersonMode::unitObliteratedSoftly(save->getBattleState(), unit, relative, type, attack.attacker, attack.weapon_item, attack.type == BA_HIT, true);
 +}
 +
-+/// Setting "Gore": the body of a unit fire killed is charred (SavedBattleGame::getCharred; see FirstPersonView::charred).
++/// Setting "Gore": store a charred body once, including kills that also start a fire.
 +void markCharred(SavedBattleGame *save, const BattleUnit *unit)
 +{
 +	if (!save || !unit || !save->getMod()->getFirstPerson().isEnabled()) return;
@@ -31118,6 +31124,28 @@ index 000000000..76370379e
 +	}
 +	BattlescapeState *state = save->getBattleState();
 +	const bool melee = attack.type == BA_HIT;
++	const int overkillFrom = (int)(unit->getBaseStats()->health * overKillShare(unit->getArmor()->getOverKill()));
++	// #341. Both built-in attacks use DT_ACID. Match the damaging item,
++	// never the resistance type or the attacker's species. A separate
++	// ammunition rule takes precedence over the weapon firing it.
++	const BattleItem *source = attack.damage_item ? attack.damage_item : attack.weapon_item;
++	if (Options::fpsObliterationGore && healthBefore > 0 && source && !melee && type->isDirect())
++	{
++		const auto &rules = save->getMod()->getFirstPerson();
++		const auto *look = rules.isEnabled() ? rules.getItemLook(source->getRules()->getType()) : nullptr;
++		if (look && look->deathEffect != CorpseEffect::Normal)
++		{
++			// Stock acid damage stops at zero. Use actual health loss before
++			// that clamp to choose the animation only. OXCE still owns the body.
++			CorpseEffect effect = look->deathEffect;
++			if (effect == CorpseEffect::Acid && (unit->getOverKillDamage() > 0 || hits.healthDamage - hits.healthBefore > overkillFrom))
++				effect = CorpseEffect::Dissolve;
++			markCharred(save, unit);
++			FirstPersonMode::fatalShotEffect(state, unit, effect);
++			hits.done = true;
++			return;
++		}
++	}
 +	if (unit->getOverKillDamage() > 0)
 +	{
 +		hits.done = true;
@@ -31127,7 +31155,6 @@ index 000000000..76370379e
 +	}
 +	// (the health it lost before the game's floor at 0, see noteHealthDamage, against where the overkill would have begun: see
 +	// BattleUnit::getOverKillDamage)
-+	const int overkillFrom = (int)(unit->getBaseStats()->health * overKillShare(unit->getArmor()->getOverKill()));
 +	if (overkillHeldBack(save->getMod(), type, damage) && lastHealthDamage() - healthBefore > overkillFrom)
 +	{
 +		hits.done = true;
@@ -33530,14 +33557,18 @@ index 000000000..64df06a0f
 +}
 diff --git a/src/FirstPerson/FirstPersonChar.h b/src/FirstPerson/FirstPersonChar.h
 new file mode 100644
-index 000000000..41a2bb45c
+index 000000000..f57f8e5ec
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonChar.h
-@@ -0,0 +1,11 @@
+@@ -0,0 +1,15 @@
 +#pragma once
 +
 +namespace OpenXcom
 +{
++// Visual treatment of a fatal shot. Dissolve is the overkill variant of
++// Acid. None of these effects decides whether OXCE creates a corpse.
++enum class CorpseEffect { Normal, Acid, Dissolve, Electric };
++
 +// Preserve part of the original hue while reducing its luminance. Both the scene and inventory
 +// map the resulting RGB back into the active battle palette, keeping index zero transparent.
 +inline float charredChannel(float channel, float luminance)
@@ -56494,10 +56525,10 @@ index 000000000..fd9a247a0
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..2166ac2a6
+index 000000000..74c9256c0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1988 @@
+@@ -0,0 +1,1991 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -56555,6 +56586,7 @@ index 000000000..2166ac2a6
 +#include "../Battlescape/Position.h"
 +#include "../Mod/RuleItem.h"
 +#include "FirstPersonSdl.h"
++#include "FirstPersonChar.h"
 +#include "FirstPersonDamageNumbers.h"
 +#include "FirstPersonKillFeed.h"
 +#include "FirstPersonVoxelModel.h"
@@ -56730,6 +56762,8 @@ index 000000000..2166ac2a6
 +	static void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type);
 +	/// Soft hits keep the normal death animation and sound. bodyKept is false only when OXCE removes the corpse.
 +	static void unitObliteratedSoftly(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type, BattleUnit *striker, const BattleItem *weapon, bool melee, bool bodyKept);
++	/// Play the fatal shot's cosmetic effect once, in the active view.
++	static void fatalShotEffect(BattlescapeState *state, const BattleUnit *unit, CorpseEffect effect);
 +	/// Setting "Kill feed": what took a unit's health to nothing, no one's hit (see FirstPerson::noteHealthDamage), and a unit
 +	/// killed or knocked out (see FirstPerson::casualty), for the battle's feed (see FirstPersonKillFeed).
 +	static void killFeedCause(BattlescapeState *state, const BattleUnit *unit, FirstPersonKillFeed::Cause cause);
@@ -69775,10 +69809,10 @@ index 000000000..54b7f298a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..356a0f60b
+index 000000000..313ba1ab3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6594 @@
+@@ -0,0 +1,6611 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -74473,6 +74507,23 @@ index 000000000..356a0f60b
 +static bool burnsHot(const RuleDamageType *type)
 +{
 +	return type && (type->ResistType == DT_IN || type->ResistType == DT_LASER || type->ResistType == DT_PLASMA);
++}
++
++void FirstPersonMode::fatalShotEffect(BattlescapeState *state, const BattleUnit *unit, CorpseEffect effect)
++{
++	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
++	if (!mode || !mode->_view) return;
++	// Record a persistent mark only once, even with multiple cameras open.
++	const bool iso = mode->isoShowsEffects();
++	FirstPersonView *view = iso ? mode->_isoView : mode->_view;
++	if (!view->fatalShotEffect(unit, effect, iso || mode->isActive())) return;
++	// The fragments replace only an actual no-corpse death. A mod or the
++	// stock game may keep the body, which must stay visible and recoverable.
++	if (unit->getOverKillDamage() > 0)
++	{
++		for (FirstPersonView *each : { mode->_view, mode->_isoView, mode->_preview, mode->_soldierCam, mode->_mapCamera })
++			if (each) each->hideObliterated(unit);
++	}
 +}
 +
 +/**
@@ -87394,10 +87445,10 @@ index 000000000..471ed8b8c
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..6a5cf5a08
+index 000000000..fe472a10d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2788 @@
+@@ -0,0 +1,2792 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -87465,6 +87516,7 @@ index 000000000..6a5cf5a08
 +#include "../Battlescape/Position.h"
 +#include "../Engine/InteractiveSurface.h"
 +#include "FirstPersonChains.h"
++#include "FirstPersonChar.h"
 +#include "FirstPersonParticles.h"
 +#include "FirstPersonSpriteHits.h"
 +#include "FirstPersonVoxelModel.h"
@@ -88346,7 +88398,9 @@ index 000000000..6a5cf5a08
 +	void softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn);
 +	/// Setting "Obliteration": a unit blown apart isn't drawn again, nor its body lying on the floor.
 +	void hideObliterated(const BattleUnit *unit) { _obliterated.insert(unit); }
-+	/// Setting "Gore": was the unit (its body) killed by fire, so drawn charred (SavedBattleGame::getCharred)?
++	/// Returns true if a visible dissolution replaces an overkill animation.
++	bool fatalShotEffect(const BattleUnit *unit, CorpseEffect effect, bool effects);
++	/// Setting "Gore": was the body marked for charring (SavedBattleGame::getCharred)?
 +	bool charredBody(const BattleUnit *unit) const;
 +	/// ...of the picture composed in the sprite buffer, a share of the pixels (by the dither, steady from frame to frame) charred.
 +	void tintCharred(float share);
@@ -89979,6 +90033,7 @@ index 000000000..6a5cf5a08
 +	/// Setting "Gore": a drop of a burst's blood met a wall, a floor or a ceiling there: it stains it (see drawDecals).
 +	void addGore(const float pos[3], Uint8 color, float radius, int face = -1, bool unseen = false);
 +	void unseenAftermath(const BattleUnit *unit, const Tile *tile, bool soft, bool lying);
++	void floorResidue(const Tile *tile, int size, Uint8 color, float radius);
 +	/// The screen rectangle round a shade on the ground.
 +	bool groundShadeBox(const double centre[3], double reach, double endX, double endY, int &left, int &top, int &right, int &bottom) const;
 +	/// Draws the bullet holes, scorch marks and blackened ground.
@@ -103630,10 +103685,10 @@ index 000000000..019400232
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..aa1c7da4a
+index 000000000..832960743
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7290 @@
+@@ -0,0 +1,7366 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -106040,18 +106095,26 @@ index 000000000..aa1c7da4a
 +{
 +	if (!Options::fpsObliterationGore || !_save || !tile || bloodInWater()) return;
 +	if (unit && (unit->getHealth() > 0 || !bleedsWhenBurst(_save->getMod()->getFirstPerson(), unit))) return;
-+	while (tile->getPosition().z > 0 && tile->hasNoFloor(_save)) tile = _save->getBelowTile(tile);
-+	const Position at = tile->getPosition();
 +	const int size = lying || !unit ? 1 : std::max(1, unit->getArmor()->getSize());
-+	const float floor = at.z * 24.0f + std::clamp(-tile->getTerrainLevel(), 0, 23);
-+	const float point[3] = { at.x * 16.0f + size * 8.0f, at.y * 16.0f + size * 8.0f, floor };
 +	Uint8 color = _colors.blood[1];
 +	if (unit && _game)
 +	{
 +		const auto &blood = bloodOf(unit);
 +		if (!blood.empty()) color = blood[blood.size() / 2];
 +	}
-+	addGore(point, color, GorePoolRadius * size * (soft ? 0.65f : 1.0f), 4, true);
++	floorResidue(tile, size, color, GorePoolRadius * size * (soft ? 0.65f : 1.0f));
++}
++
++// Land on the supporting floor. Both kinds of residue use the existing
++// save format and only become visible when the squad sees the tile.
++void FirstPersonView::floorResidue(const Tile *tile, int size, Uint8 color, float radius)
++{
++	while (tile && tile->getPosition().z > 0 && tile->hasNoFloor(_save)) tile = _save->getBelowTile(tile);
++	if (!tile) return;
++	const Position at = tile->getPosition();
++	const float floor = at.z * 24.0f + std::clamp(-tile->getTerrainLevel(), 0, 23);
++	const float point[3] = { at.x * 16.0f + size * 8.0f, at.y * 16.0f + size * 8.0f, floor };
++	addGore(point, color, radius, 4, true);
 +}
 +
 +/**
@@ -106326,8 +106389,83 @@ index 000000000..aa1c7da4a
 +const int CharPuffClouds = 14;
 +const float CharPuffLifeLeast = 2.0f, CharPuffLifeMost = 3.5f;
 +
++// Also used when a kill occurs before this view's first rendered frame.
++// Resolve the colour against the active palette only when we need it.
++static Uint8 spritePaletteColor(const SDL_Color *palette, int red, int green, int blue)
++{
++	int best = 1, bestDistance = 1 << 30;
++	for (int index = 1; index < 256; ++index)
++	{
++		const int dr = palette[index].r - red, dg = palette[index].g - green, db = palette[index].b - blue;
++		const int distance = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
++		if (distance < bestDistance) { bestDistance = distance; best = index; }
++	}
++	return (Uint8)best;
++}
++
++// #341. Keep transient effects in the view that saw the kill. The existing
++// charring animation supplies the smoke when the unit starts falling.
++bool FirstPersonView::fatalShotEffect(const BattleUnit *unit, CorpseEffect effect, bool effects)
++{
++	using P = FirstPersonParticles;
++	const SDL_Color *palette = getPalette();
++	if (!_save || !palette || !unit) return false;
++	const bool dissolve = effect == CorpseEffect::Dissolve;
++	const int size = std::max(1, unit->getArmor()->getSize());
++	const Tile *tile = _save->getTile(unit->getPosition());
++	if (!tile) return false;
++	const Uint8 acid = effect == CorpseEffect::Electric ? 0 : spritePaletteColor(palette, 94, 54, 22);
++	if (acid && !bloodInWater())
++		floorResidue(tile, size, acid, GorePoolRadius * size * (dissolve ? 1.5f : 1.0f));
++
++	if (!effects || !_particlesOn || !Options::fpsParticles || unit == _cameraUnit || unit->isOut()
++		|| (!unit->getVisible() && !_save->getDebugMode())) return false;
++	if (effect == CorpseEffect::Electric)
++	{
++		const Position at = unit->getPosition();
++		const float middle[3] = { at.x * 16.0f + size * 8, at.y * 16.0f + size * 8,
++			at.z * 24.0f - tile->getTerrainLevel() + unit->getFloatHeight() + unit->getHeight() * 0.5f };
++		// A white core stays legible against TFTD's blue armour and water.
++		const Uint8 sparks[] = { spritePaletteColor(palette, 108, 198, 255), spritePaletteColor(palette, 255, 255, 255) };
++		_particles.burst(middle, 24, P::GLOW, P::EFFECT, sparks, 2, 42, 85, 0.25f, 65, 1.0f, 0.14f, 0.34f, 3);
++		return false;
++	}
++	if (!dissolve) return false;
++
++	// Sample the current pose, then let it slump in place. Fragments start
++	// in the unit's own colours and darken as they fall. Only the live
++	// particle pool supplies randomness, never the combat RNG.
++	const int count = 128 * std::min(size, 2);
++	_particles.makeRoom(count + ObliterationRoomKept);
++	if (_particles.room() <= ObliterationRoomKept) return false;
++	std::vector<BodyPiece> pieces;
++	double feet[3], lift = 0;
++	bodyPieces(unit, std::min(count, int(_particles.room() - ObliterationRoomKept)), pieces, feet, lift);
++	if (pieces.empty()) return false;
++	for (const BodyPiece &piece : pieces)
++	{
++		P::Particle drop{};
++		std::copy(piece.pos, piece.pos + 3, drop.pos);
++		drop.vel[0] = _particles.random(-3.0f, 3.0f);
++		drop.vel[1] = _particles.random(-3.0f, 3.0f);
++		drop.vel[2] = _particles.random(-9.0f, 0.0f);
++		drop.gravity = _particles.random(65.0f, 130.0f);
++		drop.drag = 0.7f;
++		drop.life = _particles.random(0.45f, 1.05f);
++		drop.size = (Uint8)_particles.random(5.0f, 10.0f);
++		drop.color = _particles.random() < 0.35f ? acid : piece.color;
++		drop.burn = 10;
++		drop.kind = P::CHUNK;
++		drop.group = P::EFFECT;
++		_particles.add(drop);
++	}
++	// No collapse sprite will be drawn for a genuine no-corpse overkill.
++	if (unit->getOverKillDamage() > 0) charPuff(unit);
++	return true;
++}
++
 +/**
-+ * Setting "Gore": was the unit killed by fire (see FirstPerson::noteHealthDamage)? Its body is drawn charred.
++ * Setting "Gore": should the body be drawn charred after fire, acid or electrical damage?
 + * @param unit The unit (null: none).
 + */
 +bool FirstPersonView::charredBody(const BattleUnit *unit) const
@@ -110699,14 +110837,7 @@ index 000000000..aa1c7da4a
 +	if (!_map || !_save) return;
 +	const SDL_Color *palette = getPalette();
 +	auto nearest = [palette](int red, int green, int blue) {
-+		int best = 1, bestDistance = 1 << 30;
-+		for (int index = 1; index < 256; ++index)
-+		{
-+			const int dr = palette[index].r - red, dg = palette[index].g - green, db = palette[index].b - blue;
-+			const int distance = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
-+			if (distance < bestDistance) { bestDistance = distance; best = index; }
-+		}
-+		return (Uint8)best;
++		return spritePaletteColor(palette, red, green, blue);
 +	};
 +	const bool artFloors = _iso && _isoVoxelShare < 0.5f; // (the original art's floors lie at their tiles' bottoms)
 +	const double zoom = std::max(1.0, _isoZoomTotal);
@@ -142191,10 +142322,10 @@ index 000000000..31873e0eb
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 000000000..3af6a4eb6
+index 000000000..8f64fbbae
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,908 @@
+@@ -0,0 +1,914 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -142257,6 +142388,7 @@ index 000000000..3af6a4eb6
 +#include <utility>
 +#include <vector>
 +#include "../Engine/Yaml.h"
++#include "FirstPersonChar.h"
 +
 +namespace OpenXcom
 +{
@@ -142314,6 +142446,7 @@ index 000000000..3af6a4eb6
 +	/// One item's entry in the item table (`items:`): what the 3D view isn't left to work out.
 +	struct ItemLook
 +	{
++		CorpseEffect deathEffect = CorpseEffect::Normal;
 +		HeldShape held = HELD_AUTO; // how its picture is given volume
 +		int muzzleBubbles = 0;     // underwater muzzle bubbles instead of flash/sparks; 0: the usual effect
 +		bool muzzleGasJet = false; // a forceful jet and expanding collar of bubbles, for a gas cannon
@@ -142741,7 +142874,7 @@ index 000000000..3af6a4eb6
 +			for (const auto& entry : items.children())
 +			{
 +				std::vector<std::string> types;
-+				std::string held, shot, underside;
++				std::string held, shot, underside, death;
 +				bool bow = false;
 +				const bool bowSaid = entry.tryRead("bow", bow);
 +				int muzzleBubbles = 0;
@@ -142752,9 +142885,13 @@ index 000000000..3af6a4eb6
 +				entry.tryRead("held", held);
 +				entry.tryRead("shot", shot);
 +				entry.tryRead("underside", underside);
++				entry.tryRead("deathEffect", death);
 +				for (const std::string &type : types)
 +				{
 +					ItemLook &look = _itemLooks[type];
++					if (death == "acid") look.deathEffect = CorpseEffect::Acid;
++					else if (death == "electric") look.deathEffect = CorpseEffect::Electric;
++					else if (death == "normal") look.deathEffect = CorpseEffect::Normal;
 +					if (!held.empty()) look.held = held == "plate" ? HELD_PLATE : held == "cushion" ? HELD_CUSHION : HELD_AUTO;
 +					if (!shot.empty()) look.shot = shot == "object" ? SHOT_OBJECT : shot == "powder" ? SHOT_POWDER : SHOT_AUTO;
 +					if (bowSaid) look.bow = bow ? BOW_YES : BOW_NO;

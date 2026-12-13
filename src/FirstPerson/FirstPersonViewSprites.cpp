@@ -2404,18 +2404,26 @@ void FirstPersonView::unseenAftermath(const BattleUnit *unit, const Tile *tile, 
 {
 	if (!Options::fpsObliterationGore || !_save || !tile || bloodInWater()) return;
 	if (unit && (unit->getHealth() > 0 || !bleedsWhenBurst(_save->getMod()->getFirstPerson(), unit))) return;
-	while (tile->getPosition().z > 0 && tile->hasNoFloor(_save)) tile = _save->getBelowTile(tile);
-	const Position at = tile->getPosition();
 	const int size = lying || !unit ? 1 : std::max(1, unit->getArmor()->getSize());
-	const float floor = at.z * 24.0f + std::clamp(-tile->getTerrainLevel(), 0, 23);
-	const float point[3] = { at.x * 16.0f + size * 8.0f, at.y * 16.0f + size * 8.0f, floor };
 	Uint8 color = _colors.blood[1];
 	if (unit && _game)
 	{
 		const auto &blood = bloodOf(unit);
 		if (!blood.empty()) color = blood[blood.size() / 2];
 	}
-	addGore(point, color, GorePoolRadius * size * (soft ? 0.65f : 1.0f), 4, true);
+	floorResidue(tile, size, color, GorePoolRadius * size * (soft ? 0.65f : 1.0f));
+}
+
+// Land on the supporting floor. Both kinds of residue use the existing
+// save format and only become visible when the squad sees the tile.
+void FirstPersonView::floorResidue(const Tile *tile, int size, Uint8 color, float radius)
+{
+	while (tile && tile->getPosition().z > 0 && tile->hasNoFloor(_save)) tile = _save->getBelowTile(tile);
+	if (!tile) return;
+	const Position at = tile->getPosition();
+	const float floor = at.z * 24.0f + std::clamp(-tile->getTerrainLevel(), 0, 23);
+	const float point[3] = { at.x * 16.0f + size * 8.0f, at.y * 16.0f + size * 8.0f, floor };
+	addGore(point, color, radius, 4, true);
 }
 
 /**
@@ -2690,8 +2698,83 @@ const Uint32 CharFallMs = 700;
 const int CharPuffClouds = 14;
 const float CharPuffLifeLeast = 2.0f, CharPuffLifeMost = 3.5f;
 
+// Also used when a kill occurs before this view's first rendered frame.
+// Resolve the colour against the active palette only when we need it.
+static Uint8 spritePaletteColor(const SDL_Color *palette, int red, int green, int blue)
+{
+	int best = 1, bestDistance = 1 << 30;
+	for (int index = 1; index < 256; ++index)
+	{
+		const int dr = palette[index].r - red, dg = palette[index].g - green, db = palette[index].b - blue;
+		const int distance = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+		if (distance < bestDistance) { bestDistance = distance; best = index; }
+	}
+	return (Uint8)best;
+}
+
+// #341. Keep transient effects in the view that saw the kill. The existing
+// charring animation supplies the smoke when the unit starts falling.
+bool FirstPersonView::fatalShotEffect(const BattleUnit *unit, CorpseEffect effect, bool effects)
+{
+	using P = FirstPersonParticles;
+	const SDL_Color *palette = getPalette();
+	if (!_save || !palette || !unit) return false;
+	const bool dissolve = effect == CorpseEffect::Dissolve;
+	const int size = std::max(1, unit->getArmor()->getSize());
+	const Tile *tile = _save->getTile(unit->getPosition());
+	if (!tile) return false;
+	const Uint8 acid = effect == CorpseEffect::Electric ? 0 : spritePaletteColor(palette, 94, 54, 22);
+	if (acid && !bloodInWater())
+		floorResidue(tile, size, acid, GorePoolRadius * size * (dissolve ? 1.5f : 1.0f));
+
+	if (!effects || !_particlesOn || !Options::fpsParticles || unit == _cameraUnit || unit->isOut()
+		|| (!unit->getVisible() && !_save->getDebugMode())) return false;
+	if (effect == CorpseEffect::Electric)
+	{
+		const Position at = unit->getPosition();
+		const float middle[3] = { at.x * 16.0f + size * 8, at.y * 16.0f + size * 8,
+			at.z * 24.0f - tile->getTerrainLevel() + unit->getFloatHeight() + unit->getHeight() * 0.5f };
+		// A white core stays legible against TFTD's blue armour and water.
+		const Uint8 sparks[] = { spritePaletteColor(palette, 108, 198, 255), spritePaletteColor(palette, 255, 255, 255) };
+		_particles.burst(middle, 24, P::GLOW, P::EFFECT, sparks, 2, 42, 85, 0.25f, 65, 1.0f, 0.14f, 0.34f, 3);
+		return false;
+	}
+	if (!dissolve) return false;
+
+	// Sample the current pose, then let it slump in place. Fragments start
+	// in the unit's own colours and darken as they fall. Only the live
+	// particle pool supplies randomness, never the combat RNG.
+	const int count = 128 * std::min(size, 2);
+	_particles.makeRoom(count + ObliterationRoomKept);
+	if (_particles.room() <= ObliterationRoomKept) return false;
+	std::vector<BodyPiece> pieces;
+	double feet[3], lift = 0;
+	bodyPieces(unit, std::min(count, int(_particles.room() - ObliterationRoomKept)), pieces, feet, lift);
+	if (pieces.empty()) return false;
+	for (const BodyPiece &piece : pieces)
+	{
+		P::Particle drop{};
+		std::copy(piece.pos, piece.pos + 3, drop.pos);
+		drop.vel[0] = _particles.random(-3.0f, 3.0f);
+		drop.vel[1] = _particles.random(-3.0f, 3.0f);
+		drop.vel[2] = _particles.random(-9.0f, 0.0f);
+		drop.gravity = _particles.random(65.0f, 130.0f);
+		drop.drag = 0.7f;
+		drop.life = _particles.random(0.45f, 1.05f);
+		drop.size = (Uint8)_particles.random(5.0f, 10.0f);
+		drop.color = _particles.random() < 0.35f ? acid : piece.color;
+		drop.burn = 10;
+		drop.kind = P::CHUNK;
+		drop.group = P::EFFECT;
+		_particles.add(drop);
+	}
+	// No collapse sprite will be drawn for a genuine no-corpse overkill.
+	if (unit->getOverKillDamage() > 0) charPuff(unit);
+	return true;
+}
+
 /**
- * Setting "Gore": was the unit killed by fire (see FirstPerson::noteHealthDamage)? Its body is drawn charred.
+ * Setting "Gore": should the body be drawn charred after fire, acid or electrical damage?
  * @param unit The unit (null: none).
  */
 bool FirstPersonView::charredBody(const BattleUnit *unit) const
@@ -7063,14 +7146,7 @@ void FirstPersonView::drawIsoLayer()
 	if (!_map || !_save) return;
 	const SDL_Color *palette = getPalette();
 	auto nearest = [palette](int red, int green, int blue) {
-		int best = 1, bestDistance = 1 << 30;
-		for (int index = 1; index < 256; ++index)
-		{
-			const int dr = palette[index].r - red, dg = palette[index].g - green, db = palette[index].b - blue;
-			const int distance = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
-			if (distance < bestDistance) { bestDistance = distance; best = index; }
-		}
-		return (Uint8)best;
+		return spritePaletteColor(palette, red, green, blue);
 	};
 	const bool artFloors = _iso && _isoVoxelShare < 0.5f; // (the original art's floors lie at their tiles' bottoms)
 	const double zoom = std::max(1.0, _isoZoomTotal);

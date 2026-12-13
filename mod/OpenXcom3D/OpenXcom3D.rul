@@ -307,6 +307,12 @@ firstPerson:
   #                  middle line (a grip, a magazine), which fails where a sight stands out as far
   # A later entry (or a later mod's) overrides what it sets.
   items:
+    # Fatal shots with Gore on. Both games use DT_ACID for these distinct effects.
+    # Mods can set deathEffect to normal to restore the usual appearance.
+    - types: [CELATID_WEAPON]
+      deathEffect: acid
+    - types: [DEEP_ONE_WEAPON]
+      deathEffect: electric
     # TFTD gas-driven weapons: a light burst from the harpoon, a larger one from the cannon.
     # The Dart Pistol keeps its existing effect. Cannon ammunition keeps its own impacts/trails.
     - types: [STR_JET_HARPOON]

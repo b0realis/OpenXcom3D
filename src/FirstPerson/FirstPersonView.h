@@ -65,6 +65,7 @@
 #include "../Battlescape/Position.h"
 #include "../Engine/InteractiveSurface.h"
 #include "FirstPersonChains.h"
+#include "FirstPersonChar.h"
 #include "FirstPersonParticles.h"
 #include "FirstPersonSpriteHits.h"
 #include "FirstPersonVoxelModel.h"
@@ -946,7 +947,9 @@ public:
 	void softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn);
 	/// Setting "Obliteration": a unit blown apart isn't drawn again, nor its body lying on the floor.
 	void hideObliterated(const BattleUnit *unit) { _obliterated.insert(unit); }
-	/// Setting "Gore": was the unit (its body) killed by fire, so drawn charred (SavedBattleGame::getCharred)?
+	/// Returns true if a visible dissolution replaces an overkill animation.
+	bool fatalShotEffect(const BattleUnit *unit, CorpseEffect effect, bool effects);
+	/// Setting "Gore": was the body marked for charring (SavedBattleGame::getCharred)?
 	bool charredBody(const BattleUnit *unit) const;
 	/// ...of the picture composed in the sprite buffer, a share of the pixels (by the dither, steady from frame to frame) charred.
 	void tintCharred(float share);
@@ -2579,6 +2582,7 @@ private:
 	/// Setting "Gore": a drop of a burst's blood met a wall, a floor or a ceiling there: it stains it (see drawDecals).
 	void addGore(const float pos[3], Uint8 color, float radius, int face = -1, bool unseen = false);
 	void unseenAftermath(const BattleUnit *unit, const Tile *tile, bool soft, bool lying);
+	void floorResidue(const Tile *tile, int size, Uint8 color, float radius);
 	/// The screen rectangle round a shade on the ground.
 	bool groundShadeBox(const double centre[3], double reach, double endX, double endY, int &left, int &top, int &right, int &bottom) const;
 	/// Draws the bullet holes, scorch marks and blackened ground.

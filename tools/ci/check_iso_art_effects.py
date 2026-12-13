@@ -133,6 +133,7 @@ else:
 program += r'''
 void require(bool condition,const char *message){if(!condition)throw std::runtime_error(message);}
 namespace impact {
+enum class CorpseEffect { Normal, Acid, Dissolve, Electric };
 enum { BA_HIT=1, STATUS_DEAD=42, DT_STUN, DT_SMOKE, DT_NONE, ObliterationDamageLeast=50 };
 namespace Options { bool fpsObliterationGore=true; }
 struct BattleUnit {
@@ -145,6 +146,8 @@ struct BattleUnit {
 };
 struct RuleItem {
     int pellets=0; RuleDamageType type;
+    CorpseEffect deathEffect=CorpseEffect::Normal;
+    const RuleItem *getType() const{return this;}
     int getShotgunPellets() const{return pellets;} const RuleDamageType *getDamageType() const{return &type;}
 };
 struct BattleItem {
@@ -153,23 +156,28 @@ struct BattleItem {
 };
 struct SavedBattleGame {
     std::vector<BattleUnit*> units;
+    std::vector<int> charred;
+    auto &getCharred(){return charred;}
+    const RuleItem *getItemLook(const RuleItem *type) const{return type;}
     const SavedBattleGame *getMod() const{return this;} const SavedBattleGame &getFirstPerson() const{return *this;}
     bool isEnabled() const{return true;} BattlescapeState *getBattleState(){return nullptr;}
     auto *getUnits(){return &units;}
 };
 struct BattleActionAttack { BattleUnit *attacker; BattleItem *damage_item,*weapon_item=nullptr; int type=0; };
 int damage=0,soft=0,full=0;
+CorpseEffect last=CorpseEffect::Normal;
 int lastHealthDamage(){return damage;}
 double overKillShare(double n){return n;}
 bool overkillHeldBack(const SavedBattleGame*,const RuleDamageType*,int){return false;}
 struct FirstPersonMode {
+    static void fatalShotEffect(BattlescapeState*,const BattleUnit*,CorpseEffect effect){last=effect;}
     static void unitObliteratedSoftly(BattlescapeState*,BattleUnit*,Position,const RuleDamageType*,BattleUnit*,const BattleItem*,bool,bool){++soft;}
     static void unitObliterated(BattlescapeState*,BattleUnit*,Position,const RuleDamageType*){++full;}
 };
 '''
 api = (source / "FirstPersonApi.cpp").read_text()
-program += api[api.index("struct ShotHits\n"):api.index('/// Setting "Gore": the body of a unit fire killed')]
-for name in ("unitHitLanded", "deadUnitHit", "shotStarted", "shotFinished"):
+program += api[api.index("struct ShotHits\n"):api.index("void markCharred(")]
+for name in ("markCharred", "unitHitLanded", "deadUnitHit", "shotStarted", "shotFinished"):
     program += method("FirstPersonApi.cpp", "void " + name + "(")
 program += r'''
 void test(){
@@ -210,6 +218,21 @@ void test(){
     reset();hit(a,45);shotStarted();hit(a,35);shotFinished(&save);require(!soft,"Two rounds combined");
     reset();Options::fpsObliterationGore=false;hit(a,90);shotFinished(&save);
     require(!soft&&!full,"Gore off ignored");
+    primary.rules.pellets=0;primary.rules.deathEffect=CorpseEffect::Acid;
+    reset();hit(a,400);require(save.charred.empty() && last==CorpseEffect::Normal,"Gore off marked acid death");
+    Options::fpsObliterationGore=true;
+    reset();hit(a,30);require(save.charred.empty(),"Acid marked a survivor");
+    reset();hit(a,350);
+    require(last==CorpseEffect::Acid && !soft && !full && save.charred.size()==1,"Acid threshold or double burst");
+    reset();hit(a,351);
+    require(last==CorpseEffect::Dissolve && !soft && !full && a.hp==-151 && !a.overkill,"Visual dissolve changed combat");
+    reset();a.overkill=1;hit(a,201);
+    require(last==CorpseEffect::Dissolve && !soft && !full,"Actual overkill lost dissolution");
+    reset();primary.rules.deathEffect=CorpseEffect::Electric;hit(b,400);
+    require(last==CorpseEffect::Electric && save.charred.size()==2 && !soft && !full,"Electrical death became acid");
+    reset();last=CorpseEffect::Normal;attack.weapon_item=&primary;attack.damage_item=&partner;
+    hit(a,201);require(last==CorpseEffect::Normal,"Unlisted ammunition inherited the weapon effect");
+    std::cout<<"FATAL_SHOTS_OK: separate effects, threshold, overkill, ammunition, Gore off\n";
     std::cout<<"HEAVY_HITS_OK: threshold, pellets, blasts, two hands, kill priority, Gore off\n";
 }
 }

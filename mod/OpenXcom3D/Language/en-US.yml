@@ -525,7 +525,7 @@ en-US:
   STR_FPS_OBLITERATION_ON: "On"
   STR_FPS_OBLITERATION_OVERRIDE: "Override"
   STR_FPS_OBLITERATION_GORE: "Gore"
-  STR_FPS_OBLITERATION_GORE_DESC: "Blood stains surfaces. Hits for 70+ health damage and severe kills cause a spray. Fire leaves charred bodies."
+  STR_FPS_OBLITERATION_GORE_DESC: "Blood stains surfaces. Heavy hits spray blood. Fire, Celatid acid and Deep One shocks char bodies. Acid overkills also dissolve."
   STR_FPS_OBLITERATION_LENS: "Blood on the lens"
   STR_FPS_OBLITERATION_LENS_DESC: "A body bursting within three tiles before you spatters the 3D view with its blood, which runs down and fades in about two seconds."
   STR_FPS_BLOOD_TRAILS: "Blood trails"

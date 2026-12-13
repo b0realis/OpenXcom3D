@@ -4694,6 +4694,23 @@ static bool burnsHot(const RuleDamageType *type)
 	return type && (type->ResistType == DT_IN || type->ResistType == DT_LASER || type->ResistType == DT_PLASMA);
 }
 
+void FirstPersonMode::fatalShotEffect(BattlescapeState *state, const BattleUnit *unit, CorpseEffect effect)
+{
+	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
+	if (!mode || !mode->_view) return;
+	// Record a persistent mark only once, even with multiple cameras open.
+	const bool iso = mode->isoShowsEffects();
+	FirstPersonView *view = iso ? mode->_isoView : mode->_view;
+	if (!view->fatalShotEffect(unit, effect, iso || mode->isActive())) return;
+	// The fragments replace only an actual no-corpse death. A mod or the
+	// stock game may keep the body, which must stay visible and recoverable.
+	if (unit->getOverKillDamage() > 0)
+	{
+		for (FirstPersonView *each : { mode->_view, mode->_isoView, mode->_preview, mode->_soldierCam, mode->_mapCamera })
+			if (each) each->hideObliterated(unit);
+	}
+}
+
 /**
  * Setting "Obliteration" (a player, GitHub issue #257: "it would be SICK to gib a ratman with a sniper"): a hit took a unit
  * beyond the game's own overkill, its rule for a unit that leaves no corpse (see FirstPerson::unitHitLanded). The map

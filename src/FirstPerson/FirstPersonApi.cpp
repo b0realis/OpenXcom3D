@@ -2550,7 +2550,7 @@ void sprayIfNeeded(SavedBattleGame *save, BattleUnit *unit, const Position &rela
 	FirstPersonMode::unitObliteratedSoftly(save->getBattleState(), unit, relative, type, attack.attacker, attack.weapon_item, attack.type == BA_HIT, true);
 }
 
-/// Setting "Gore": the body of a unit fire killed is charred (SavedBattleGame::getCharred; see FirstPersonView::charred).
+/// Setting "Gore": store a charred body once, including kills that also start a fire.
 void markCharred(SavedBattleGame *save, const BattleUnit *unit)
 {
 	if (!save || !unit || !save->getMod()->getFirstPerson().isEnabled()) return;
@@ -2597,6 +2597,28 @@ void unitHitLanded(SavedBattleGame *save, BattleUnit *unit, const Position &rela
 	}
 	BattlescapeState *state = save->getBattleState();
 	const bool melee = attack.type == BA_HIT;
+	const int overkillFrom = (int)(unit->getBaseStats()->health * overKillShare(unit->getArmor()->getOverKill()));
+	// #341. Both built-in attacks use DT_ACID. Match the damaging item,
+	// never the resistance type or the attacker's species. A separate
+	// ammunition rule takes precedence over the weapon firing it.
+	const BattleItem *source = attack.damage_item ? attack.damage_item : attack.weapon_item;
+	if (Options::fpsObliterationGore && healthBefore > 0 && source && !melee && type->isDirect())
+	{
+		const auto &rules = save->getMod()->getFirstPerson();
+		const auto *look = rules.isEnabled() ? rules.getItemLook(source->getRules()->getType()) : nullptr;
+		if (look && look->deathEffect != CorpseEffect::Normal)
+		{
+			// Stock acid damage stops at zero. Use actual health loss before
+			// that clamp to choose the animation only. OXCE still owns the body.
+			CorpseEffect effect = look->deathEffect;
+			if (effect == CorpseEffect::Acid && (unit->getOverKillDamage() > 0 || hits.healthDamage - hits.healthBefore > overkillFrom))
+				effect = CorpseEffect::Dissolve;
+			markCharred(save, unit);
+			FirstPersonMode::fatalShotEffect(state, unit, effect);
+			hits.done = true;
+			return;
+		}
+	}
 	if (unit->getOverKillDamage() > 0)
 	{
 		hits.done = true;
@@ -2606,7 +2628,6 @@ void unitHitLanded(SavedBattleGame *save, BattleUnit *unit, const Position &rela
 	}
 	// (the health it lost before the game's floor at 0, see noteHealthDamage, against where the overkill would have begun: see
 	// BattleUnit::getOverKillDamage)
-	const int overkillFrom = (int)(unit->getBaseStats()->health * overKillShare(unit->getArmor()->getOverKill()));
 	if (overkillHeldBack(save->getMod(), type, damage) && lastHealthDamage() - healthBefore > overkillFrom)
 	{
 		hits.done = true;

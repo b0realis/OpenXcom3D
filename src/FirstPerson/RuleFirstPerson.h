@@ -60,6 +60,7 @@
 #include <utility>
 #include <vector>
 #include "../Engine/Yaml.h"
+#include "FirstPersonChar.h"
 
 namespace OpenXcom
 {
@@ -117,6 +118,7 @@ public:
 	/// One item's entry in the item table (`items:`): what the 3D view isn't left to work out.
 	struct ItemLook
 	{
+		CorpseEffect deathEffect = CorpseEffect::Normal;
 		HeldShape held = HELD_AUTO; // how its picture is given volume
 		int muzzleBubbles = 0;     // underwater muzzle bubbles instead of flash/sparks; 0: the usual effect
 		bool muzzleGasJet = false; // a forceful jet and expanding collar of bubbles, for a gas cannon
@@ -544,7 +546,7 @@ public:
 			for (const auto& entry : items.children())
 			{
 				std::vector<std::string> types;
-				std::string held, shot, underside;
+				std::string held, shot, underside, death;
 				bool bow = false;
 				const bool bowSaid = entry.tryRead("bow", bow);
 				int muzzleBubbles = 0;
@@ -555,9 +557,13 @@ public:
 				entry.tryRead("held", held);
 				entry.tryRead("shot", shot);
 				entry.tryRead("underside", underside);
+				entry.tryRead("deathEffect", death);
 				for (const std::string &type : types)
 				{
 					ItemLook &look = _itemLooks[type];
+					if (death == "acid") look.deathEffect = CorpseEffect::Acid;
+					else if (death == "electric") look.deathEffect = CorpseEffect::Electric;
+					else if (death == "normal") look.deathEffect = CorpseEffect::Normal;
 					if (!held.empty()) look.held = held == "plate" ? HELD_PLATE : held == "cushion" ? HELD_CUSHION : HELD_AUTO;
 					if (!shot.empty()) look.shot = shot == "object" ? SHOT_OBJECT : shot == "powder" ? SHOT_POWDER : SHOT_AUTO;
 					if (bowSaid) look.bow = bow ? BOW_YES : BOW_NO;

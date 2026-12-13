@@ -55,6 +55,7 @@
 #include "../Battlescape/Position.h"
 #include "../Mod/RuleItem.h"
 #include "FirstPersonSdl.h"
+#include "FirstPersonChar.h"
 #include "FirstPersonDamageNumbers.h"
 #include "FirstPersonKillFeed.h"
 #include "FirstPersonVoxelModel.h"
@@ -230,6 +231,8 @@ public:
 	static void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type);
 	/// Soft hits keep the normal death animation and sound. bodyKept is false only when OXCE removes the corpse.
 	static void unitObliteratedSoftly(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type, BattleUnit *striker, const BattleItem *weapon, bool melee, bool bodyKept);
+	/// Play the fatal shot's cosmetic effect once, in the active view.
+	static void fatalShotEffect(BattlescapeState *state, const BattleUnit *unit, CorpseEffect effect);
 	/// Setting "Kill feed": what took a unit's health to nothing, no one's hit (see FirstPerson::noteHealthDamage), and a unit
 	/// killed or knocked out (see FirstPerson::casualty), for the battle's feed (see FirstPersonKillFeed).
 	static void killFeedCause(BattlescapeState *state, const BattleUnit *unit, FirstPersonKillFeed::Cause cause);
