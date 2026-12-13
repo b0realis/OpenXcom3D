@@ -1264,6 +1264,10 @@ What `FirstPersonView` draws:
 
 ## 11. Version history
 
+### 1.19-experimental-3 (2026-12-13, pre-release)
+
+Aligned 3DIso draws original sprites faster. With FREE off, Ctrl + right-drag rotates and Ctrl + middle-drag pans. Hold Shift for one exact shot in 3DIso, or Alt to keep the camera in place while a projectile flies. The selected-soldier arrow follows the soldier while scrolling. The new **HUD icon style** setting controls the arrow and downed-unit markers. [Full release notes](docs/releases/v1.19-experimental-3.md)
+
 ### 1.19-experimental-2 (2026-12-12, a pre-release)
 
 The second test build of the new renderer (the owner: "1.19 exp gets #310,311 and #312 +stage six and whole rendering pipeline with high fps and a hotfix release. Or even experimental 2 if you think it is better (delete after experimwntal 1)"): everything of 1.19-experimental and its two hot-fixes (below), and 1.18's hot-fix of the same day (*Obliteration* as one row, *Gore*, the civilians' corpses, *Kill feed*, the Folders tab's log folder: see 1.18), and:
