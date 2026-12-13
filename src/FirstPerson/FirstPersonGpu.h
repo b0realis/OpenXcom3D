@@ -74,6 +74,8 @@ public:
 	struct Frame
 	{
 		const FirstPersonView::TileView *tiles;   // the tile snapshot, one per tile
+		const std::vector<int> *changedTiles = nullptr; // ... the tiles read anew since the view's last snapshot, in order (see snapshotTiles): only those can differ from its last frame's; null: any
+		const void *tilesOf = nullptr;            // ... the view whose snapshot it is
 		const Uint8 *tileFlags;                   // the byte per tile the walk reads first
 		const FirstPersonView::DoorSwing *swings; // the doors swinging this frame
 		int swingCount;
@@ -133,6 +135,7 @@ public:
 		// The finer picture (settings, all off: the picture is the CPU's). See FirstPersonGpuShaders.h.
 		int samples;                              // rays a pixel, blended: 1, 2 or 4 (setting "Supersampling")
 		bool softShadows, allLightShadows, ambientOcclusion; // settings "Soft sun shadows", "Shadows from every light", "Ambient occlusion"
+		bool lightMaps = true;                    // the lights' shadows from their shadow maps (see updateLightMaps); off: their rays (the self-check's plain picture, the CPU's ray for ray)
 		const SDL_Color *palette;                 // the view's palette: what the samples' colours blend to (null: no blending)
 		float colorLights[16][8];                 // setting "Coloured lights": each light's place (voxels), its reach, its colour (0..1 each) and strength
 		int colorLightCount;                      // ... how many this frame (0: none, or the setting off)
@@ -142,6 +145,7 @@ public:
 		bool lightShafts, shaftSmoke;             // setting "Light shafts": this frame has light in smoke or water to show (in full colour); there is smoke on the map
 		bool lightShaftsOn = false;               // ... the setting is on for this view (where the kinds of frame are one program, see kindsInOneProgram: built into it)
 		float shaftAir;                           // ... how much of the light a voxel of clear water throws towards the eye (0 above the sea)
+		bool shaftSmokeNear = false;              // ... some of the smoke lies within the shafts' reach of the eye (else the rays find no light in the air on land)
 		bool smoothLight;                         // setting "Smooth light": the full-colour picture blends where the palette's dithers
 		float relief;                             // setting "Surface relief": how far a step of one shade's brightness in a face's drawing tilts it (0: off)
 		int metal;                                // setting "Metallic surfaces": 0 off, 1 a UFO's parts glint, 2 and mirror faintly (with the reflections)
@@ -200,6 +204,7 @@ public:
 	{
 		static const int Texels = 10;  // a primitive: this many texels of four floats
 		static const int Bin = 32;     // the screen in squares of this many pixels: each has the list of the primitives that may touch it
+		static const Uint32 WholeBin = 0x80000000u; // ... a number in a bin's list with this added: the primitive's box covers all of the bin
 		enum Kind { Sprite = 1, GroundShade, Decal, Line, Dot, Disc, Quad, VoxelBody };
 		/// A unit's voxel body (setting "Voxel units"; FirstPersonView::recordVoxelUnit): its cubes, which the card draws
 		/// itself ahead of the primitives (sent up once for each body's shape, found again by where they are and what
@@ -271,6 +276,8 @@ public:
 		Uint32 *notes = nullptr;       // four numbers a pixel: the unit veil left, own colours | smoke veil << 1, 1 + the last solid sprite's number, 1 + the last pile's; null: not asked
 		int patch[4] = {};             // ... or only those of a patch of the view (left, top, width, height; none wide: no patch), row by row from its top:
 		Uint32 *patchNotes = nullptr;  // what the player points at is read from the notes round the pointer
+		int *patchLateAt = nullptr;    // set: the patch comes back a frame late (the game's thread needn't wait for the card to finish the
+		                               // frame): patchNotes gets the last frame's patch, and this its left, top, width, height (width 0: none)
 	};
 	/// The frame as shown, put together on the card after the units and effects (see present): for a display fed
 	/// straight from the card (a headset's), nothing of the picture need come back at all.
@@ -339,6 +346,23 @@ public:
 	~FirstPersonGpu();
 	/// The graphics card's name.
 	const std::string &name() const;
+	/// Mesa's shader compiler on a driver whose own one, ACO, built our programs wrong (Linux: see FirstPersonGpu.cpp,
+	/// State::settleCompiler). The options keep a verdict for the card and its driver (Options::fpsCardCompiler: "ACO|",
+	/// "LLVM|" or "NOLLVM|", then the card's name without its compiler and the kernel's version: ACO drew right; it didn't,
+	/// LLVM is used; it didn't and this Mesa has no LLVM). The main thread notes it before the card opens, and whether the
+	/// card is opened again with LLVM (the self-check found ACO wrong); before the game's window opens, a verdict of LLVM asks
+	/// Mesa for it (AMD_DEBUG), so the window's screen, whose share group the card joins, has it too.
+	static void noteCompilerVerdict(const std::string &verdict, bool llvm);
+	static void beforeWindow();
+	/// The card's compiler as it opened.
+	struct Compiler
+	{
+		std::string key;     // the card's name as the verdict has it (empty: no such driver, or OPENXCOM3D_GPU_KEEP_ACO)
+		bool onTrial = false; // ACO, not found wrong: what the self-check finds wrong opens the card again with LLVM
+		bool kept = false;   // a verdict found as it opened, to keep in the options ...
+		std::string verdict; // ... this one (empty: none, for a driver that no longer needs one)
+	};
+	const Compiler &compiler() const;
 	/// Builds ahead the programs that have the coloured lights (1), the reflections (2), the light shafts (8), the surface relief (16) and the metal (128) in
 	/// them, and those for a pixel's later rays (4, "Supersampling"), for the settings that are on: else the first frame that needs one
 	/// waits while the driver builds it.
@@ -351,6 +375,9 @@ public:
 	/// @param timing If not null, the card is waited for after each step and the times are noted (slower).
 	/// @return False if the card failed (the caller keeps to the CPU).
 	bool castRays(const Frame &frame, const Output &output, Timing *timing);
+	/// The same for a frame read later (Output::deferRead, 3DIso's started ahead), sent on its way: the renderer's thread
+	/// draws it while the game goes on (the frame and what it points to left as they are until finishRays, which waits for it).
+	bool castRaysAhead(const Frame &frame, const Output &output);
 	/// The pictures of a frame cast with Output::deferRead, read back now (the card waited for, if it isn't done).
 	bool finishRays(Timing *timing);
 	/// A frame cast with Output::deferRead forgotten, unread: its view is going, or starting another.
@@ -375,6 +402,21 @@ public:
 	/// VR shell's context joins it too, and so reads the eyes' textures; made the first time either asks, never
 	/// current anywhere, kept for the game's life); null elsewhere, or if it can't be made. An EGLContext.
 	static void *shareContext();
+	/// Linux: the game window's EGL display, context and config (the engine's OpenGL output, where it draws through EGL),
+	/// noted on the main thread before the card opens (noteWindowContext); the card then opens in its share group, and a
+	/// frame put together stays on the card for the window to show (see Present::pixels, takePresentFence). All null
+	/// where there is none (software output; GLX; OPENXCOM3D_GPU_DIRECT=0).
+	struct WindowContext { void *display = nullptr, *context = nullptr; int config = 0; };
+	static void noteWindowContext();
+	static WindowContext windowContext();
+	/// Whether the context the game's window draws with now is still the one noted (a display made anew has another: the
+	/// card's frames are no longer in its share group).
+	static bool windowContextCurrent();
+	/// The fence after the last frame put together that stays on the card (null: none): the window waits for it before it
+	/// shows the frame. Taken once.
+	void *takePresentFence();
+	/// The window has drawn the frame: its fence, which the next frame put together waits for before it draws over it.
+	void frameShown(void *fence);
 	/// The depth of the units and effects last drawn for a view of this size, read back after all (see Effects::readDepth).
 	bool readEffectsDepth(int width, int height, float *depth);
 	/// One pixel of that depth (the column and the row from the top): for a mark that asks about a single spot, so the

@@ -209,6 +209,7 @@ public:
 	struct CorpsePictureCache
 	{
 		std::map<std::string, std::shared_ptr<Surface>> files;
+		std::map<std::pair<const Surface*, int>, std::shared_ptr<Surface>> charred; // inventory frame and battle palette depth
 		std::map<std::tuple<const void*, const void*, const void*>, std::pair<const Surface*, const Surface*>> units;
 	};
 private:

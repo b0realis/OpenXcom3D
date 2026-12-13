@@ -41,6 +41,10 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 **But be careful!** It can be a traumatic experience.
 
+## 1.19-experimental-3 (pre-release)
+
+The third renderer test build speeds up 3DIso with original sprites. It also adds a HUD icon style setting and updates the controls for rotating, panning and aiming. [Release notes and downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19-experimental-3)
+
 ## New in 1.18
 
 A bugfix release: players' reports worked through in four test builds (their notes: [1](docs/releases/v1.18-experimental.md), [2](docs/releases/v1.18-experimental-2.md), [3](docs/releases/v1.18-experimental-3.md), [4](docs/releases/v1.18-experimental-4.md)).

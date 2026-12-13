@@ -542,7 +542,7 @@ void FirstPersonView::setIsoCamera(double mapOffsetX, double mapOffsetY, int vie
 	_isoTop = (float)((highLevel + 1) * Position::TileZ);
 	_isoOffset[0] = mapOffsetX;
 	_isoKeys.resize((size_t)getWidth() * getHeight());
-	_isoTilesPerLevel = (Uint32)std::max(1, _save->getMapSizeX() * _save->getMapSizeY());
+	_isoTilesPerLevel = _save ? (Uint32)std::max(1, _save->getMapSizeX() * _save->getMapSizeY()) : 1;
 	_isoMarkDepth.resize((size_t)getWidth() * getHeight());
 	_isoOffset[1] = mapOffsetY;
 	_yaw = -0.75 * Pi + _isoTurn * Pi / 180.0; // (turned: see setIsoTurn)
@@ -555,7 +555,8 @@ void FirstPersonView::setIsoCamera(double mapOffsetX, double mapOffsetY, int vie
 	const double z = viewLevel * (double)Position::TileZ;
 	const double across = mapWidth / 2.0 + _isoShift[0] - mapOffsetX - 16.0, down = mapHeight / 2.0 + _isoShift[1] - mapOffsetY - 24.0 + z; // (the art: a tile's north corner at its sprite's (16, 24), on a pixel edge; scrolled smoothly, see setIsoShift)
 	double middle[3] = { down + across / 2.0, down - across / 2.0, z };
-	const bool turned = std::abs(_isoTurn) > 1e-6 || std::abs(_isoTilt) > 1e-6;
+	// (turned or tilted, or the whole frame on the card on the map's slant too: the card's passes, see setIsoOnCard)
+	const bool turned = _isoOnCard || std::abs(_isoTurn) > 1e-6 || std::abs(_isoTilt) > 1e-6;
 	static const bool subPixel = getenv("OXC3D_ISO3D_SUBPIXEL") != nullptr; // (compares: as before, see FirstPersonMode::updateIsoView)
 	// (the picture's middle in its own pixels: on the map's slant along the map's canvas, turned along the camera's right and up)
 	const double grid = isoRayGrid();
@@ -1219,7 +1220,11 @@ bool FirstPersonView::isoTileAt(double viewX, double viewY, int level, int &tile
  */
 void FirstPersonView::drawIsoTurnedMarks()
 {
+	// (its lines recorded for the card already, see drawPass: the flat parts alone here)
+	_isoLayerPart = _isoLayerLinesRecorded ? 2 : 0;
 	drawIsoLayer();
+	_isoLayerPart = 0;
+	_isoLayerLinesRecorded = false;
 	if (_isoExtras & IsoExtraDowned) drawDownedIcons();
 	if (_isoExtras & IsoExtraMarkers) drawMarkers();
 }
@@ -1312,11 +1317,21 @@ bool FirstPersonView::isoSmoothHere(int x, int y) const
 void FirstPersonView::prepareIsoTileArt()
 {
 	const int sizeX = _save->getMapSizeX(), sizeY = _save->getMapSizeY(), sizeZ = _save->getMapSizeZ();
-	_isoArt.resize((size_t)sizeX * sizeY * sizeZ);
-	const bool needed = _isoVoxelShare < 1.0f;
-	// (on the card too, the same table pointing into its store of frames: see IsoCardArt)
+	const size_t tileCount = (size_t)sizeX * sizeY * sizeZ;
 	IsoCardArt &card = _isoCardArt;
+	const bool needed = _isoVoxelShare < 1.0f;
 	card.wanted = needed && Options::fpsRenderer == 1;
+	// Invalidate only last frame's visible tiles. Their animation, shade or terrain may have changed.
+	for (int index : _isoPreparedTiles)
+	{
+		_isoArt[index].any = false;
+		if (!card.tiles.empty()) std::fill_n(card.tiles.begin() + (size_t)index * 4, 4, 0u);
+	}
+	_isoPreparedTiles.clear();
+	_isoArt.resize(tileCount);
+	if (!card.tiles.empty() || card.wanted) card.tiles.resize(tileCount * 4);
+	_isoOwnerWidth = 0;
+	if (!needed) return;
 	if (card.wanted)
 	{
 		// (the smooth versions made at another factor, from another palette or "Smooth sprites" level: begun anew below)
@@ -1336,19 +1351,20 @@ void FirstPersonView::prepareIsoTileArt()
 			card.smoothFactor = _isoSmoothFactor;
 			card.smoothKey = smoothKey;
 		}
-		card.tiles.assign((size_t)sizeX * sizeY * sizeZ * 4, 0u);
 	}
 	const int offsetX = (int)_isoOffset[0], offsetY = (int)_isoOffset[1];
 	const double left = isoMapX(-1), right = isoMapX(getWidth()), top = isoMapY(-1), bottom = isoMapY(getHeight());
 	for (int z = 0; z < sizeZ; ++z)
 		for (int y = 0; y < sizeY; ++y)
-			for (int x = 0; x < sizeX; ++x)
+		{
+			// Intersect the horizontal and vertical map-pixel bounds with this projected row.
+			const int rowX = offsetX - y * 16, rowY = offsetY + y * 8 - z * 24;
+			const int first = std::max({0, (int)std::ceil((left - 32 - rowX) / 16), (int)std::ceil((top - 88 - rowY) / 8)});
+			const int last = std::min({sizeX - 1, (int)std::floor((right - rowX) / 16), (int)std::floor((bottom + 48 - rowY) / 8)});
+			for (int x = first; x <= last; ++x)
 			{
 				const int index = (z * sizeY + y) * sizeX + x;
 				IsoTileArt &tileArt = _isoArt[index];
-				tileArt.any = false;
-				const int originX = x * 16 - y * 16 + offsetX, originY = x * 8 + y * 8 - z * 24 + offsetY;
-				if (!needed || originX + 32 < left || originX > right || originY + 40 + 48 < top || originY - 48 > bottom) continue;
 				Tile *tile = _save->getTile(index);
 				if (!tile) continue;
 				const bool discovered = tile->isDiscovered(O_FLOOR);
@@ -1391,7 +1407,60 @@ void FirstPersonView::prepareIsoTileArt()
 								| (art.smooth ? 1u << 31 : 0u); // (its smooth frame made: the CPU's rule, see isoArtAlong)
 					}
 				}
+				if (tileArt.any) _isoPreparedTiles.push_back(index);
 			}
+		}
+	if (!card.wanted && !_isoSmoothFactor && std::abs(_isoTop / 24.0f - std::round(_isoTop / 24.0f)) <= 0.01f)
+		prepareIsoSpriteOwners();
+}
+
+/**
+ * Paint the original sprites' ownership once at their native resolution. Transparent pixels leave the
+ * previous part visible. Rebuild from the prepared frames so opening a door, destruction or animation
+ * takes effect immediately. The ray painter handles fractional level cuts and filtered subpixels.
+ */
+void FirstPersonView::prepareIsoSpriteOwners()
+{
+	const int sx = _save->getMapSizeX(), sy = _save->getMapSizeY(), stride = sx * sy;
+	const int ox = (int)_isoOffset[0], oy = (int)_isoOffset[1];
+	const int low = _isoLowLevel, high = std::min(_isoViewLevel, _save->getMapSizeZ() - 1);
+	_isoOwnerX = std::max(ox - (sy - 1) * 16, (int)std::floor(isoMapX(0)));
+	_isoOwnerY = std::max(oy - high * 24 - 24, (int)std::floor(isoMapY(0)));
+	const int right = std::min(ox + (sx - 1) * 16 + 32, (int)std::floor(isoMapX(getWidth() - 1)) + 1);
+	const int bottom = std::min(oy + (sx + sy - 2) * 8 - low * 24 + 56, (int)std::floor(isoMapY(getHeight() - 1)) + 1);
+	const int w = right - _isoOwnerX, h = bottom - _isoOwnerY;
+	if (w <= 0 || h <= 0 || (size_t)w * h > 2 * 1024 * 1024) return;
+	_isoOwnerWidth = w;
+	_isoOwnerHeight = h;
+	_isoSpriteOwners.assign((size_t)w * h, 0u);
+
+	for (int index : _isoPreparedTiles)
+	{
+		const int z = index / stride;
+		if (z < low || z > high) continue;
+		const int x = index % sx, y = index / sx % sy;
+		const int tx = ox + (x - y) * 16 - _isoOwnerX, ty = oy + (x + y) * 8 - z * 24 - _isoOwnerY;
+		const auto &tile = _isoArt[index];
+		for (int part = 0; part < 4; ++part)
+		{
+			const auto &art = tile.part[part];
+			if (!art.pixels) continue;
+			// The same candidate footprint as isoArtAlong's two diagonals and vertical search.
+			const int firstX = std::max(0, tx + (part == O_NORTHWALL && tile.westWall ? art.width / 2 : 0));
+			const int lastX = std::min(w, tx + std::min(32, art.width));
+			if (lastX <= firstX) continue;
+			const int top = ty - art.yOffset;
+			const int firstY = std::max({0, top, ty - 24}), lastY = std::min({h, top + art.height, ty + 56});
+			const Uint32 owner = (Uint32)index * 4 + part + 1;
+			for (int row = firstY; row < lastY; ++row)
+			{
+				const Uint8 *pixels = art.pixels + (row - top) * art.pitch;
+				Uint32 *owners = _isoSpriteOwners.data() + (size_t)row * w;
+				for (int column = firstX; column < lastX; ++column)
+					if (pixels[column - tx]) owners[column] = owner;
+			}
+		}
+	}
 }
 
 /**
@@ -1497,6 +1566,8 @@ void FirstPersonView::drawInIsoGoggles(const std::function<void()> &draw)
  */
 void FirstPersonView::beginFrame()
 {
+	// Queued GPU draws borrow these colours until the frame is consumed.
+	if (_bodiesRecoloured.size() > 256) _bodiesRecoloured.clear();
 	// Upscaled sprites used from now on belong to this frame (see upscaled).
 	_upscaleFrameStart = _upscaleClock + 1;
 
@@ -1673,6 +1744,16 @@ void FirstPersonView::drawPass()
 	// and the bloom over that, and gives the finished one back. (Its check: the CPU's own bloom first, then the two compared.)
 	if (_gpuRecording && !_gpuChecking)
 	{
+		// (3DIso turned, or drawn on the card whole: its layer's lines recorded too, drawn by the card against its own depth; the
+		// flat parts after, over the empty picture, see drawIsoTurnedMarks and _isoLayerPart)
+		_isoLayerLinesRecorded = false;
+		if (_isoTurned && _gpuRecordOnly)
+		{
+			_isoLayerPart = 1;
+			drawIsoLayer();
+			_isoLayerPart = 0;
+			_isoLayerLinesRecorded = true;
+		}
 		// (Its own time, apart from the rays': the bins made, the primitives sent, and the wait for the card where anything is read back.)
 		PassTimer pass(passTimes, 25);
 		gpuDrawEffects(); // (the bloom and the screen wash with them)
@@ -1864,6 +1945,7 @@ void FirstPersonView::drawIsoMapSmoke()
 
 void FirstPersonView::drawIsoMapSprite(const Surface *frame, int originX, int originY, Uint32 key, int shade, bool mapShaded, bool overlayCounts, Uint8 tint)
 {
+	if (_isoLayerPart == 1) return; // (3DIso's layer, its lines' go on the card: the flat parts come after, see _isoLayerPart)
 	if (!frame) return;
 	const bool overlay = overlayCounts && _isoOverlayKeys.size() == (size_t)getWidth() * getHeight();
 	const SurfaceRaw<const Uint8> plain(frame);
@@ -2083,6 +2165,7 @@ void FirstPersonView::drawIsoCursor()
  */
 void FirstPersonView::drawIsoCursorNumber(int cursorType, const Position &selected, int cursorSize, int level)
 {
+	if (_isoLayerPart == 1) return; // (3DIso's layer, its lines' go on the card: the flat parts come after, see _isoLayerPart)
 	const CursorType cursor = (CursorType)cursorType;
 	BattlescapeGame *battle = _save->getBattleGame();
 	BattleAction *action = battle ? battle->getCurrentAction() : nullptr;
@@ -2137,6 +2220,7 @@ void FirstPersonView::drawIsoCursorNumber(int cursorType, const Position &select
  */
 void FirstPersonView::drawIsoCursorText(const std::string &text, Uint8 colour, const Position &selected, int cursorSize, int level)
 {
+	if (_isoLayerPart == 1) return; // (3DIso's layer, its lines' go on the card: the flat parts come after, see _isoLayerPart)
 	Text number(TextWidest, 18, 0, 0);
 	number.setSmall();
 	number.setPalette(getPalette());
@@ -2405,6 +2489,7 @@ void FirstPersonView::drawIsoCursorSign(int cursorType, const Position &selected
  */
 void FirstPersonView::drawIsoCursorFrame(const Surface *frame, const double floorMiddle[3])
 {
+	if (_isoLayerPart == 1) return; // (3DIso's layer, its lines' go on the card: the flat parts come after, see _isoLayerPart)
 	double screenX, screenY, depth;
 	if (!frame || !projectToScreen(floorMiddle, screenX, screenY, depth)) return;
 	const double scale = std::max(1.0, _isoZoomTotal);

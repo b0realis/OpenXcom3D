@@ -49,6 +49,7 @@
  * faces the camera, easing between the game's steps, flinching when hit, with soft shadows;
  * smoke and fire on tiles; and the numbered markers over the visible enemies.
  */
+#include "FirstPersonHudIcons.h"
 #include "FirstPersonView.h"
 #include <algorithm>
 #include <cstring>
@@ -75,6 +76,7 @@
 #include "../Savegame/BattleItem.h"
 #include "../Savegame/BattleUnit.h"
 #include "../Savegame/SavedBattleGame.h"
+#include "../Battlescape/Pathfinding.h"
 #include "../Savegame/Tile.h"
 #include "../Battlescape/Map.h"
 #include "../Battlescape/BattlescapeState.h"
@@ -773,7 +775,7 @@ const Uint8 *FirstPersonView::bodyRecolour(const BattleUnit *unit)
 			known.hash = 1469598103934665603ull;
 			for (int colour = 0; colour < 256; ++colour)
 			{
-				known.table[colour] = now[from[colour]];
+				known.table[colour] = made[from[colour]] == colour ? now[from[colour]] : (Uint8)colour;
 				known.changes = known.changes || known.table[colour] != colour;
 				known.hash = (known.hash ^ known.table[colour]) * 1099511628211ull;
 			}
@@ -783,7 +785,7 @@ const Uint8 *FirstPersonView::bodyRecolour(const BattleUnit *unit)
 }
 
 void FirstPersonView::recordVoxelUnit(const VoxelUnitModel &body, int walkPhase, int facing, int direction, bool level, const double feet[3], double floorCut,
-	int shade, double scale, BattleUnit *unit, double fall, bool items, BattleUnit *lyingBody, const Tile *pile, double faint, double ceilingCut)
+	int shade, double scale, BattleUnit *unit, double fall, bool items, BattleUnit *lyingBody, const Tile *pile, double faint, double ceilingCut, bool charred)
 {
 	double anchorX, anchorY, anchorDepth;
 	if (!projectToScreen(feet, anchorX, anchorY, anchorDepth)) return;
@@ -794,7 +796,7 @@ void FirstPersonView::recordVoxelUnit(const VoxelUnitModel &body, int walkPhase,
 	const VoxelUnitModel::FallShape *fallen = fall > 0.0 ? body.fallAt(fall) : body.frameAt(_save->getAnimFrame());
 	// (a standing unit's body in the colours its mod's script gives its sprite now: a shield's flash, see bodyRecolour;
 	// not what it holds, nor a body going down or lying)
-	const Uint8 *recolour = !lyingBody && !pile && fall <= 0.0 ? bodyRecolour(unit) : nullptr;
+	const Uint8 *recolour = charred ? _colors.charTint : !lyingBody && !pile && fall <= 0.0 ? bodyRecolour(unit) : nullptr;
 	const bool walking = !fallen && walkPhase >= 0 && walkPhase < 8;
 	const std::vector<float> &right = fallen ? fallen->right : walking ? body.walkRight[walkPhase] : body.right;
 	const std::vector<float> &ahead = fallen ? fallen->ahead : walking ? body.walkAhead[walkPhase] : body.ahead;
@@ -894,8 +896,7 @@ void FirstPersonView::recordVoxelUnit(const VoxelUnitModel &body, int walkPhase,
 		{
 			// (its cubes' colours through the table, kept by the table: a flash comes round again, and the card finds
 			// the body it was sent before, see FirstPersonGpu::drawBodies)
-			if (_bodiesRecoloured.size() > 256) _bodiesRecoloured.clear();
-			std::vector<Uint8> &again = _bodiesRecoloured[{ step.bodyColours, _unitRecolours[unit].hash }];
+			std::vector<Uint8> &again = _bodiesRecoloured[{ step.bodyColours, charred ? (_colors.paletteHash ^ 0x6368617272656400ull) : _unitRecolours[unit].hash }];
 			if (again.size() != voxels)
 			{
 				again.resize(voxels);
@@ -1300,8 +1301,33 @@ void FirstPersonView::drawVoxelUnit(const DrawStep &step, int bandTop, int bandB
  */
 double FirstPersonView::standingHeight(const double world[3]) const
 {
-	const int raise = riseOutOfSolid(world, StandRaiseMax);
-	return raise > 0 ? (int)std::floor(world[2]) + raise : world[2];
+	const int x = (int)std::floor(world[0]), y = (int)std::floor(world[1]);
+	const int level = (int)std::floor(world[2] / Position::TileZ);
+	double support = world[2];
+	if (x >= 0 && y >= 0 && x < _save->getMapSizeX() * 16 && y < _save->getMapSizeY() * 16)
+	{
+		for (int z = std::max(level, 0); z <= std::min(level + 1, _save->getMapSizeZ() - 1); ++z)
+		{
+			const int index = _save->getTileIndex(Position(x / 16, y / 16, z));
+			const int base = z * Position::TileZ;
+			const Tile *tile = _save->getTile(index);
+			// A positive terrain level can place the game's feet below their own tile.
+			if (base > world[2] && (!tile || base - tile->getTerrainLevel() > world[2] + 0.001)) continue;
+			const VoxelModel *floor = _tileViews[index].part[O_FLOOR];
+			if (!floor) continue;
+			int at = std::max(0, (int)std::floor(world[2]) - base);
+			while (at < Position::TileZ && floor->color[at][y % 16][x % 16]) ++at;
+			if (at > 0) support = std::max(support, (double)(base + at));
+			if (floor->liquidHeight && floor->ghost && Options::fpsGhostParts != 0)
+			{
+				const int surface = std::min<int>(floor->liquidHeight, Position::TileZ - 1);
+				if (floor->ghost->color[surface][y % 16][x % 16]) support = std::max(support, (double)(base + surface + 1));
+			}
+		}
+	}
+	const double onFloor[] = {world[0], world[1], support};
+	const int raise = riseOutOfSolid(onFloor, StandRaiseMax);
+	return raise > 0 ? std::floor(support) + raise : support;
 }
 
 /**
@@ -3770,6 +3796,10 @@ void FirstPersonView::drawUnits()
 			_spriteBuffer->clear(); // (anything the drawer drew there while the body was made: its sprite, if drawn instead, starts clean)
 		}
 		if (smokeHidden || fading) body = nullptr; // (a silhouette, or one fading as it goes down: its picture)
+		// Near the classic angle the depth-tested picture moves along the line of sight to clear
+		// its floor. Use the same anchor for the voxel body, sprite and equipment overlay.
+		double standing[3] = { feet[0] + sightLift, feet[1] + sightLift,
+			_iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet) - feet[2]) * (1.0 - slantShare) };
 		if (body)
 		{
 			// The way it faces: the game turns a unit going down to face the screen first (its fall frames face it, see
@@ -3791,7 +3821,7 @@ void FirstPersonView::drawUnits()
 			const double flat = std::max(1.0, std::hypot(spriteEye[0] - feet[0], spriteEye[1] - feet[1]));
 			const bool level = !fallen && std::atan2((spriteEye[2] - chest[2]) * ZScale, flat) < VoxelSlantAbove * Pi / 180.0;
 			const int direction = fallen ? 3 : ((facing + viewRotation) % 8 + 8) % 8; // (viewRotation: 3 minus the direction to the camera)
-			double standing[3] = { feet[0], feet[1], _iso ? feet[2] : feet[2] + (standingHeight(feet) - feet[2]) * (1.0 - slantShare) }, bodyScale = unitScale; // (3DIso: on the art's floor, as its card)
+			double bodyScale = unitScale;
 			// A unit the game holds off the ground (its float height: its hit box starts there) whose body, by its
 			// drawings, reaches lower, is lifted until its lowest cube is at that height (a player, GitHub issue #211:
 			// XPiratez's Cacodemon "right against the floor when hitbox (and doom behavior) should indicate it hovering
@@ -3938,9 +3968,7 @@ void FirstPersonView::drawUnits()
 			step.sprite.sprite = keepComposedFrame(framesUsed);
 			step.sprite.anchorX = 32;
 			step.sprite.anchorY = unitSize == 1 ? 40 : 48; // the centre of the floor diamond; a big unit's, the corner its four tiles share
-			step.sprite.world[0] = feet[0] + sightLift;
-			step.sprite.world[1] = feet[1] + sightLift;
-			step.sprite.world[2] = _iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet) - feet[2]) * (1.0 - slantShare); // (3DIso turned: towards the 3D view's away from the map's slant)
+			std::copy(standing, standing + 3, step.sprite.world);
 			step.sprite.floorCut = _iso ? -1e9 : floorUnderside(feet); // (its art below its feet stays out of the room below)
 			step.sprite.ceilingCut = shownCeilingOver(feet, unit); // (and its top out of the room above, or off the roof; in 3DIso where the map hides it)
 			step.sprite.shade = shade;
@@ -4777,10 +4805,31 @@ static int bottomColouredRow(const Surface *sprite)
  * #35: very tall corpses, XPiratez's, hid what a shot reaches, though the game's shots pass
  * through items; the owner: the whole picture faint): what's behind it shows.
  */
+/**
+ * The tiles with something lying on them, in the map's order: from the battle's items, each of which knows the tile it lies on
+ * (Tile::addItem and removeItem keep the two together), instead of asking every tile of the map. Asking them all was a whole
+ * walk over the map's tiles a frame, twice (the items and the downed icons), over a millisecond of a 3DIso frame on a slow
+ * processor whatever the picture's size (a player, GitHub issue #309).
+ */
+const std::vector<int> &FirstPersonView::tilesWithItems()
+{
+	_itemTiles.clear();
+	const int tileCount = _save->getMapSizeXYZ();
+	for (const BattleItem *item : *_save->getItems())
+	{
+		const Tile *tile = item->getTile();
+		if (!tile) continue;
+		const int index = _save->getTileIndex(tile->getPosition());
+		if (index >= 0 && index < tileCount) _itemTiles.push_back(index);
+	}
+	std::sort(_itemTiles.begin(), _itemTiles.end());
+	_itemTiles.erase(std::unique(_itemTiles.begin(), _itemTiles.end()), _itemTiles.end());
+	return _itemTiles;
+}
+
 void FirstPersonView::drawFloorItems()
 {
 	ItemSprite itemSprite(_spriteBuffer, _game->getMod(), _save, _save->getAnimFrame()); // on the game's animation counter, as the map draws
-	const int tileCount = _save->getMapSizeXYZ();
 	// The items' size: the units' (setting "Unit size"), so a unit going down doesn't grow into
 	// a bigger corpse, and what lies by it keeps to the same scale.
 	const double itemScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
@@ -4819,12 +4868,11 @@ void FirstPersonView::drawFloorItems()
 	// body's picture (burning, else bleeding, else in shock, else out cold; the battle's own for the shock if it has one),
 	// lying where the picture lies, just over it. Here, where 3DIso draws the items itself (turned, its extra "layer", its
 	// art smooth); else the map's overlay has them with the items. (The 3D view's own downed icons are another setting.)
-	const bool isoIndicators = _iso || _isoTurned;
-	auto indicatorOf = [this, isoIndicators](const BattleItem *pileTop) -> Surface* { return isoIndicators ? floorIndicatorOf(pileTop) : nullptr; };
+
 	// The items are recorded first, then drawn on all the view's threads at once (see
 	// replayDrawList); each one's frame is composed in the sprite buffer and kept till then.
 	int framesUsed = 0;
-	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
+	for (const int tileIndex : tilesWithItems())
 	{
 		// Only tiles with something on them, that have been seen.
 		// (Not while a quick fall plays there, nor while a body coming down from the air hasn't
@@ -4889,7 +4937,6 @@ void FirstPersonView::drawFloorItems()
 		{
 			itemSprite.draw(item, 16, 8, 0);
 		}
-		if (item->getRules()->getBattleType() == BT_CORPSE && charredBody(item->getUnit())) tintCharred(1.0f); // (setting "Gore": fire killed it)
 		DrawStep step;
 		step.kind = DrawStep::Sprite;
 		step.sprite.sprite = keepComposedFrame(framesUsed);
@@ -4916,7 +4963,7 @@ void FirstPersonView::drawFloorItems()
 			underFloor = underFloor || (aboveTile && !aboveTile->hasNoFloor());
 		}
 		const bool onPlane = raised && !underFloor && groundPlane(ground, planeReach, planeHeight, planeSlope);
-		step.sprite.world[2] = onPlane ? planeHeight : standingHeight(ground);
+		step.sprite.world[2] = std::max(onPlane ? planeHeight : ground[2], standingHeight(ground));
 		step.sprite.depthBias = std::min(std::hypot(planeSlope[0], planeSlope[1]) * planeReach, SlopeItemDepthBiasMax);
 		step.sprite.shade = shade;
 		step.sprite.scale = itemScale;
@@ -5053,35 +5100,12 @@ void FirstPersonView::drawFloorItems()
 			}
 		}
 		if (bodyOpacity < 1.0) bodyOpacity *= VoxelCorpseFaint;
-		// (3DIso: the map's mark on a body out cold, see indicatorOf: composed where the map draws it, a big corpse's on each
-		// of its tiles, and recorded after the pile, nearer by a little so it lies over the picture; over a voxel body by as
-		// much as a unit's overlays lie over its body)
-		auto recordIndicator = [&](double nearer) {
-			if (!isoIndicators) return;
-			_spriteBuffer->clear();
-			bool marked = false;
-			for (int part = 0; part < (wholeCorpse ? 4 : 1); ++part)
-			{
-				const int x = part % 2, y = part / 2;
-				if (Surface *mark = indicatorOf(wholeCorpse ? tilesUnder[part]->getTopItem() : item))
-				{
-					mark->blitNShade(_spriteBuffer, wholeCorpse ? 16 + (x - y) * 16 : 16, wholeCorpse ? 8 + (x + y) * 8 : 8, 0);
-					marked = true;
-				}
-			}
-			if (!marked) return;
-			DrawStep markStep = step;
-			markStep.sprite.sprite = keepComposedFrame(framesUsed);
-			markStep.sprite.depthBias = nearer;
-			useSmoothVersion(markStep.sprite);
-			_drawList.push_back(markStep);
-		};
 		if (wreck && wreck->fallAt(1.0))
 		{
 			auto well = _facingsWell.find(owner);
 			recordVoxelUnit(*wreck, -1, well != _facingsWell.end() ? well->second : 3, 3, false, step.sprite.world, NoFloorCut, step.sprite.shade, itemScale, nullptr, 1.0, false,
-				step.sprite.body, step.sprite.pile, bodyOpacity);
-			recordIndicator(VoxelOverlayNearer);
+				step.sprite.body, step.sprite.pile, bodyOpacity, NoCeilingCut, charredBody(owner));
+
 			continue;
 		}
 		if (lying)
@@ -5089,13 +5113,13 @@ void FirstPersonView::drawFloorItems()
 			auto well = _facingsWell.find(owner);
 			const double fall = collapseFall(owner, SDL_GetTicks());
 			recordVoxelUnit(*lying, -1, well != _facingsWell.end() ? well->second : owner->getDirection(), 3, false, step.sprite.world, NoFloorCut,
-				step.sprite.shade, itemScale, nullptr, fall >= 0.0 ? fall : 1.0, false, step.sprite.body, step.sprite.pile, bodyOpacity);
-			recordIndicator(VoxelOverlayNearer);
+				step.sprite.shade, itemScale, nullptr, fall >= 0.0 ? fall : 1.0, false, step.sprite.body, step.sprite.pile, bodyOpacity, NoCeilingCut, charredBody(owner));
+
 			continue;
 		}
 		useSmoothVersion(step.sprite);
 		_drawList.push_back(step);
-		recordIndicator(step.sprite.depthBias + IndicatorNearer);
+
 	}
 	// Then draw them all.
 	replayDrawList();
@@ -5437,8 +5461,9 @@ void FirstPersonView::drawFire()
 	const int halfAnimFrame = (now / 200) % 4; // the map's name for it: a frame every second animation tick
 	const double blend = (now % 200) / 200.0;
 	const int tileCount = _save->getMapSizeXYZ();
-	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
+	for (int tileIndex : _fireAndSmokeTiles) // (the tiles seen that burn or smoke, see snapshotTiles)
 	{
+		if (tileIndex >= tileCount) continue;
 		// Only burning tiles (a burning tile has smoke too) that have been seen (a chain of
 		// explosions' fire once its ripple has passed over the tile: see shownFire).
 		Tile *tile = _save->getTile(tileIndex);
@@ -6064,8 +6089,9 @@ void FirstPersonView::drawSeeThroughSmoke()
 
 	// Each smoky tile seen (a burning one shows its fire instead), within the view's reach.
 	const int tileCount = _save->getMapSizeXYZ();
-	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
+	for (int tileIndex : _fireAndSmokeTiles) // (the tiles seen that burn or smoke, see snapshotTiles)
 	{
+		if (tileIndex >= tileCount) continue;
 		Tile *tile = _save->getTile(tileIndex);
 		if (!tile->getSmoke() || tile->getFire() || !_tileViews[tileIndex].discovered)
 		{
@@ -6213,10 +6239,12 @@ void FirstPersonView::drawSeeThroughSmoke()
 	// all the view's threads, each a band of rows at a time (see drawSmokeBands).
 	if (_gpuRecording)
 	{
-		// (For the card, every puff once, whole: its own depth test leaves out what can't show.)
+		// (For the card, every puff once, whole: its own depth test leaves out what can't show. Each puff's frame keeps its
+		// place in the card's sprite atlas, see SeeThroughSprite::atlasAt.)
 		for (const SmokeDraw &smoke : _smokeDraws)
 		{
-			const SeeThroughSprite seeThroughSprite = { smoke.soft->opacity.data(), smoke.opacity, nullptr, nullptr, nullptr, 0, (int)std::lround(smoke.cap * SeeThroughLevels), true };
+			const SeeThroughSprite seeThroughSprite = { smoke.soft->opacity.data(), smoke.opacity, nullptr, nullptr, nullptr, 0, (int)std::lround(smoke.cap * SeeThroughLevels), true,
+				&smoke.soft->atlasAt, &smoke.soft->atlasGeneration };
 			SpriteDraw draw;
 			draw.sprite = smoke.soft->colors;
 			draw.anchorX = 16 * UpscaleFactor;
@@ -6732,18 +6760,17 @@ void FirstPersonView::drawDownedIcons()
 	const int width = getWidth(), height = getHeight();
 	const int uiScale = std::max(1, (int)std::lround(_uiScale));
 	const double focalLength = focalPixels();
-	enum { Burning = 1, Bleeding = 2, Shock = 4, OutCold = 8 };
+	using namespace HudIcons;
 
 	// Each body in view: where its icons go (their bottom, in the middle), what's the matter with
 	// it, how far it is from where the player points (in about a tile's breadth on the screen
 	// there), that breadth, and whether its picture is the one pointed at.
-	struct Downed { double screenX, screenY; int states; double fromPointer, tileOnScreen; bool pictured; };
+	struct Downed { double screenX, screenY; int states; double fromPointer, tileOnScreen; bool pictured; const Surface *mark; };
 	std::vector<Downed> downed;
 	// The body pointed at by its picture: with a standing unit pointed at too, only one whose
 	// picture is right under the pointer (on top there: drawn nearer); else the one nearest it.
 	const BattleUnit *pointedBody = _aimedUnit ? _pointerBodies[PointerReach][PointerReach] : _bodyAtPointer;
-	const int tileCount = _save->getMapSizeXYZ();
-	for (int tileIndex = 0; tileIndex < tileCount; ++tileIndex)
+	for (const int tileIndex : tilesWithItems())
 	{
 		Tile *tile = _save->getTile(tileIndex);
 		if (tile->getInventory()->empty() || !_tileViews[tileIndex].discovered)
@@ -6762,9 +6789,8 @@ void FirstPersonView::drawDownedIcons()
 			if (unit->getFatalWounds() > 0) states |= Bleeding;
 			if (unit->hasNegativeHealthRegen()) states |= Shock;
 		}
-		// (none where 3DIso shows the mod's own mark on the body already, see floorIndicatorOf: one is enough, the owner's
-		// choice; the original games have none, and 3D keeps its icons)
-		if (!states || ((_iso || _isoTurned) && floorIndicatorOf(tile->getTopItem())))
+		const Surface *mark = classic(Options::fpsHudIcons, _iso || _isoTurned) ? floorIndicatorOf(tile->getTopItem()) : nullptr;
+		if (!states)
 		{
 			continue;
 		}
@@ -6799,7 +6825,7 @@ void FirstPersonView::drawDownedIcons()
 		// stands behind the body stands higher up the screen), kept on the view seen close by.
 		const double tileOnScreen = std::max(1.0, 12.0 * focalLength / depth);
 		const double bottom = std::min(screenY + 8.0 * uiScale, (double)(height - uiScale));
-		downed.push_back({ screenX, bottom, states, std::hypot(screenX - _pointerX, screenY - _pointerY) / tileOnScreen, tileOnScreen, pictured });
+		downed.push_back({ screenX, bottom, states, std::hypot(screenX - _pointerX, screenY - _pointerY) / tileOnScreen, tileOnScreen, pictured, mark });
 	}
 	// With "Crosshair", only the body pointed at, its icons just under the crosshair (which
 	// reaches about 8 pixels of the art round where it points), below any name shown there:
@@ -6830,63 +6856,12 @@ void FirstPersonView::drawDownedIcons()
 		downed.assign(1, only);
 	}
 
-	// The icons, at most 7 pixels high: '#' their colour, '+' a second one.
-	struct Icon { int state; int width; const char *rows[7]; Uint8 color, second; };
-	const Icon icons[] = {
-		{ Burning, 5, { "..#..", ".##..", ".###.", "##+##", "#+++#", "#+++#", ".###." }, _colors.downedIcon[0], _colors.downedIcon[1] },
-		{ Bleeding, 5, { "..#..", "..#..", ".###.", ".###.", "#####", "#####", ".###." }, _colors.downedIcon[2], _colors.downedIcon[2] },
-		{ Shock, 5, { "...##", "..##.", ".##..", "#####", "..##.", ".##..", "##..." }, _colors.downedIcon[3], _colors.downedIcon[3] },
-		{ OutCold, 7, { "####...", "..#....", ".#.....", "####...", "....###", ".....#.", "....###" }, _colors.downedIcon[4], _colors.downedIcon[4] },
-	};
-	int originX = 0, originY = 0; // the art is drawn uiScale times bigger around this point
-	// Puts one pixel of the art (unscaled coordinates on the view): a uiScale x uiScale block,
-	// scaled out from the origin, clipped to the view.
-	auto put = [&](int x, int y, Uint8 color) {
-		const int pixelX = originX + (x - originX) * uiScale, pixelY = originY + (y - originY) * uiScale;
-		for (int offsetY = 0; offsetY < uiScale; ++offsetY)
-			for (int offsetX = 0; offsetX < uiScale; ++offsetX)
-				if (pixelX + offsetX >= 0 && pixelY + offsetY >= 0 && pixelX + offsetX < width && pixelY + offsetY < height)
-					*getRaw(pixelX + offsetX, pixelY + offsetY) = color;
-	};
 	for (const Downed &body : downed)
 	{
-		// Its icons in a row, two pixels apart, centred over it, their bottoms on the point.
-		int rowWidth = -2;
-		for (const Icon &icon : icons)
-		{
-			if (body.states & icon.state) rowWidth += icon.width + 2;
-		}
-		originX = (int)body.screenX;
-		originY = (int)body.screenY;
-		// First a black outline round every lit pixel, then the pixels.
-		for (int pass = 0; pass < 2; ++pass)
-		{
-			int left = originX - rowWidth / 2;
-			for (const Icon &icon : icons)
-			{
-				if (!(body.states & icon.state)) continue;
-				for (int row = 0; row < 7; ++row)
-				{
-					for (int column = 0; column < icon.width; ++column)
-					{
-						const char dot = icon.rows[row][column];
-						if (dot == '.') continue;
-						const int x = left + column, y = originY - 7 + row;
-						if (pass == 0)
-						{
-							for (int outlineY = -1; outlineY <= 1; ++outlineY)
-								for (int outlineX = -1; outlineX <= 1; ++outlineX)
-									put(x + outlineX, y + outlineY, _colors.tapeBlack);
-						}
-						else
-						{
-							put(x, y, dot == '+' ? icon.second : icon.color);
-						}
-					}
-				}
-				left += icon.width + 2;
-			}
-		}
+		if (body.mark)
+			HudIcons::sprite(*this, *body.mark, (int)body.screenX, (int)body.screenY, uiScale);
+		else
+			HudIcons::downed(*this, (int)body.screenX, (int)body.screenY, uiScale, body.states, _colors.downedIcon, _colors.tapeBlack);
 	}
 }
 
@@ -6987,7 +6962,11 @@ void FirstPersonView::drawIsoLayer()
 	const int preview = Options::traceAI ? (int)PATH_ARROW_TU : (int)Options::battleNewPreviewPath;
 	const bool previewArrows = (preview & PATH_ARROWS) != 0, previewTu = (preview & PATH_TU_COST) != 0, previewEnergy = (preview & PATH_ENERGY_COST) != 0;
 	static const int stepX[8] = { 0, 1, 1, 1, 0, -1, -1, -1 }, stepY[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
-	for (int z = _isoLowLevel; z <= topLevel; ++z)
+	const bool flat = _isoLayerPart != 1; // (the numbers, see _isoLayerPart)
+	// (the map's tiles walked for the path's marks only while a path is shown, or the AI's traced: a walk over every tile of the
+	// levels shown, every frame, for nothing the rest of the time, a player, GitHub issue #309)
+	const bool pathShown = Options::traceAI || (_save->getPathfinding() && _save->getPathfinding()->isPathPreviewed());
+	for (int z = _isoLowLevel; z <= (pathShown ? topLevel : _isoLowLevel - 1); ++z)
 		for (int y = 0; y < sizeY; ++y)
 			for (int x = 0; x < sizeX; ++x)
 			{
@@ -7024,7 +7003,7 @@ void FirstPersonView::drawIsoLayer()
 					}
 				}
 				const bool showTu = previewTu && tile->getTUMarker() > -1, showEnergy = previewEnergy && tile->getEnergyMarker() > -1;
-				if (font && (showTu || showEnergy))
+				if (flat && font && (showTu || showEnergy))
 				{
 					double screenX, screenY, depth;
 					const double at[3] = { middle[0], middle[1], middle[2] };
@@ -7076,7 +7055,7 @@ void FirstPersonView::drawIsoLayer()
 			haveFrom = true;
 			double screenX, screenY, depth;
 			const double above[3] = { middle[0], middle[1], middle[2] + 6.0 };
-			if (font && projectToScreen(above, screenX, screenY, depth))
+			if (flat && font && projectToScreen(above, screenX, screenY, depth))
 			{
 				FirstPerson::DamageNumber label = {};
 				label.health = number;
@@ -7098,20 +7077,28 @@ void FirstPersonView::drawIsoLayer()
 	// map's own slant its own sprite where it put it, over all; turned or tilted, one drawn here.
 	const Surface *mapArrow = nullptr;
 	int arrowX = 0, arrowY = 0;
-	if (_iso && _map->getSelectedArrow(mapArrow, arrowX, arrowY))
+	const bool classicArrow = HudIcons::classic(Options::fpsHudIcons, true);
+	const bool arrowShown = _map->getSelectedArrow(mapArrow, arrowX, arrowY);
+	if (_iso && flat && arrowShown)
 	{
-		// (the map's canvas less its offset, then at 3DIso's own: see the cursor's sprites)
-		const Position offset = _map->getCamera()->getMapOffset();
-		drawIsoMapSprite(mapArrow, arrowX - offset.x + (int)_isoOffset[0], arrowY - offset.y + (int)_isoOffset[1], 0xFFFFFFF0u, 0, false, false);
+		const int x = arrowX + (int)_isoOffset[0], y = arrowY + (int)_isoOffset[1];
+		if (classicArrow) drawIsoMapSprite(mapArrow, x, y, 0xFFFFFFF0u, 0, false, false);
+		else HudIcons::arrow(*this, (int)isoViewX(x + 4), (int)isoViewY(y + 8), _isoZoomTotal, nearest(255,220,30), nearest(90,60,0));
 	}
-	const BattleUnit *soldier = _iso ? nullptr : _save->getSelectedUnit();
+	const BattleUnit *soldier = _iso || !flat ? nullptr : _save->getSelectedUnit();
 	if (soldier && cursor != CT_NONE && (_save->getSide() == FACTION_PLAYER || _save->getDebugMode()) && soldier->getPosition().z <= _isoViewLevel && soldier->getTile())
 	{
 		const int size = soldier->getArmor()->getSize();
 		const Position at = soldier->getPosition();
 		const double bob = 2.0 * std::sin(now / 1000.0 * 2.0 * Pi * 1.2);
-		const double head[3] = { at.x * 16.0 + 8.0 * size, at.y * 16.0 + 8.0 * size,
-			floorOf(soldier->getTile(), at.z) + soldier->getHeight() + soldier->getFloatHeight() + 6.0 + bob };
+		double head[3];
+		if (!drawnFeet(soldier, head))
+		{
+			head[0] = at.x * 16.0 + 8.0 * size;
+			head[1] = at.y * 16.0 + 8.0 * size;
+			head[2] = floorOf(soldier->getTile(), at.z);
+		}
+		head[2] += soldier->getHeight() + soldier->getFloatHeight() + 6.0 + bob;
 		double screenX, screenY, depth;
 		if (projectToScreen(head, screenX, screenY, depth))
 		{
@@ -7119,19 +7106,10 @@ void FirstPersonView::drawIsoLayer()
 			static Uint64 colorsOf = 0;
 			if (colorsOf != _colors.paletteHash) { yellow = nearest(255, 220, 30); dark = nearest(90, 60, 0); colorsOf = _colors.paletteHash; }
 			const double scale = std::max(1.0, _iso || _isoTurned ? _isoZoomTotal : 1.0);
-			const int halfWidth = (int)std::lround(4.0 * scale), height = (int)std::lround(7.0 * scale);
-			for (int row = 0; row <= height; ++row)
-			{
-				const int y = (int)std::lround(screenY) - height + row;
-				if (y < 0 || y >= getHeight()) continue;
-				const int reach = (int)std::lround(halfWidth * (1.0 - (double)row / height));
-				for (int x = (int)std::lround(screenX) - reach - 1; x <= (int)std::lround(screenX) + reach + 1; ++x)
-				{
-					if (x < 0 || x >= getWidth()) continue;
-					const bool edge = std::abs(x - (int)std::lround(screenX)) > reach || row == 0;
-					*getRaw(x, y) = edge ? dark : yellow;
-				}
-			}
+			if (classicArrow && mapArrow)
+				HudIcons::sprite(*this, *mapArrow, (int)std::lround(screenX), (int)std::lround(screenY), scale);
+			else
+				HudIcons::arrow(*this, (int)std::lround(screenX), (int)std::lround(screenY), scale, yellow, dark);
 		}
 	}
 }

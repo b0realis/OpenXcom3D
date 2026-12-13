@@ -232,8 +232,6 @@ const int VoxelBuildsPerFrame = 1;
 /// What the game draws over a voxel unit's sprite (flames, bubbles) is drawn this many voxels nearer than the unit, over
 /// its body's front.
 const double VoxelOverlayNearer = 8.0;
-/// 3DIso: how much nearer than a pile's picture the map's mark on a body out cold counts, so it lies over it (voxels; see drawFloorItems).
-const double IndicatorNearer = 0.5;
 const float ZScaleF = (float)ZScale;
 /// An isometric sprite pixel across is 1/sqrt(2) of a voxel (32 pixels span a tile's diagonal).
 const double SpritePixelX = 0.70710678118654752;
@@ -615,9 +613,6 @@ const float DistanceShadeVoxels = 320.0f, DistanceShadeReachParts = 3.0f;
 /// way to a slate grey (UnseenToneRgb's hue) as bright as itself (see updateColors).
 const float UnseenFogDarkening = 160.0f, UnseenFogFromMax = 0.5f, UnseenFogNormal = 1.0f, UnseenFogLight = 0.5f;
 const float UnseenToneShare = 0.4f;
-/// Setting "Gore": a body fire killed is drawn charred, each colour keeping CharKept of itself in a grey as bright as it, the
-/// whole at CharBrightness (see SceneColors::charTint; the owner, GitHub issue #310: "several shades darker / more greyscale").
-const float CharKept = 0.35f, CharBrightness = 0.6f;
 const float UnseenToneRgb[3] = { 78.0f, 88.0f, 110.0f };
 /// The sea's waves (the mod's water, TFTD's sea: see FirstPersonView::waveHeight): trains of waves
 /// crossing, each its length from crest to crest (voxels, 16 to a tile), its heading (radians

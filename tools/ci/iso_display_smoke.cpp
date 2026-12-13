@@ -1,3 +1,7 @@
+#include "Engine/Palette.h"
+#include "Savegame/BattleItem.h"
+#include "Savegame/Tile.h"
+#include "FirstPerson/FirstPersonHudIcons.h"
 // Tests the real view-to-display handoff without original game assets.
 // Run with check_iso_display.py after building the patched engine.
 #include "FirstPerson/FirstPersonView.h"
@@ -63,6 +67,10 @@ FIELD(_depthBuffer, std::vector<float>);
 FIELD(_obliterated, std::unordered_set<const BattleUnit*>);
 using PointerGrid = BattleUnit *[7][7];
 FIELD(_pointerUnits, PointerGrid);
+FIELD(_isoOwnerX, int);
+FIELD(_isoOwnerY, int);
+FIELD(_isoOwnerWidth, int);
+FIELD(_isoOwnerHeight, int);
 #undef FIELD
 struct FillBackground { using Type = void (FirstPersonView::*)(Uint8); friend Type member(FillBackground); };
 template struct Access<FillBackground, &FirstPersonView::fillIsoBackground>;
@@ -79,6 +87,14 @@ template struct Access<FindPointer, &FirstPersonView::findUnitAtPointer>;
 struct DrawParticles { using Type = void (FirstPersonView::*)(); friend Type member(DrawParticles); };
 template struct Access<DrawParticles, &FirstPersonView::drawParticles>;
 template<class Tag, auto Value> struct AutoAccess { friend auto member(Tag) { return Value; } };
+struct ArtTiles { friend auto member(ArtTiles); };
+template struct AutoAccess<ArtTiles, &FirstPersonView::_isoArt>;
+struct PreparedTiles { friend auto member(PreparedTiles); };
+template struct AutoAccess<PreparedTiles, &FirstPersonView::_isoPreparedTiles>;
+struct SpriteOwners { friend auto member(SpriteOwners); };
+template struct AutoAccess<SpriteOwners, &FirstPersonView::_isoSpriteOwners>;
+struct PrepareOwners { friend auto member(PrepareOwners); };
+template struct AutoAccess<PrepareOwners, &FirstPersonView::prepareIsoSpriteOwners>;
 struct ProjectPoint { friend auto member(ProjectPoint); };
 template struct AutoAccess<ProjectPoint, &FirstPersonView::projectToScreen>;
 struct RecordVoxel { friend auto member(RecordVoxel); };
@@ -101,6 +117,12 @@ struct GpuRecording { friend auto member(GpuRecording); };
 template struct AutoAccess<GpuRecording, &FirstPersonView::_gpuRecording>;
 struct GpuOnly { friend auto member(GpuOnly); };
 template struct AutoAccess<GpuOnly, &FirstPersonView::_gpuRecordOnly>;
+struct Palettes { friend auto member(Palettes); };
+template struct AutoAccess<Palettes, &Mod::_palettes>;
+struct ItemType { friend auto member(ItemType); };
+template struct AutoAccess<ItemType, &RuleItem::_battleType>;
+struct TileCache { friend auto member(TileCache); };
+template struct AutoAccess<TileCache, &Tile::_cache>;
 struct TileViews { friend auto member(TileViews); };
 template struct AutoAccess<TileViews, &FirstPersonView::_tileViews>;
 struct TileFlags { friend auto member(TileFlags); };
@@ -592,7 +614,7 @@ static void checkIsoVoxelBodies(FirstPersonView &view, FirstPersonGpu *gpu)
 				{
 					const double feet[3] = { 32, 32, hidden ? -10.0 : 1.0 };
 					(view.*member(BeginGpuEffects{}))();
-					(view.*member(RecordVoxel{}))(body, -1, 0, 3, false, feet, -1e9, 0, 1.0, nullptr, 0.0, true, nullptr, nullptr, 1.0, 1e9);
+					(view.*member(RecordVoxel{}))(body, -1, 0, 3, false, feet, -1e9, 0, 1.0, nullptr, 0.0, true, nullptr, nullptr, 1.0, 1e9, false);
 					(view.*member(ReplayDrawList{}))();
 					require((view.*member(DrawGpuEffects{}))(), "Voxel regression GPU effects failed");
 					int shown = 0;
@@ -605,7 +627,7 @@ static void checkIsoVoxelBodies(FirstPersonView &view, FirstPersonGpu *gpu)
 					// Render the same model through the CPU path, with the same terrain depths.
 					view.*member(_depthBuffer{}) = depth;
 					SDL_FillRect(view.getSurface(), nullptr, 0);
-					(view.*member(RecordVoxel{}))(body, -1, 0, 3, false, feet, -1e9, 0, 1.0, nullptr, 0.0, true, nullptr, nullptr, 1.0, 1e9);
+					(view.*member(RecordVoxel{}))(body, -1, 0, 3, false, feet, -1e9, 0, 1.0, nullptr, 0.0, true, nullptr, nullptr, 1.0, 1e9, false);
 					(view.*member(FinishVoxels{}))(); // (the CPU's bodies are worked out when the steps are drawn, see replayDrawList)
 					for (const auto &step : view.*member(DrawList{})) (view.*member(DrawVoxels{}))(step, 0, height);
 					(view.*member(DrawList{})).clear(); (view.*member(VoxelSplats{})).clear();
@@ -645,7 +667,7 @@ static void checkIsoVoxelBodies(FirstPersonView &view, FirstPersonGpu *gpu)
 			{
 				const bool nearer = (order == 0) != reverse;
 				(view.*member(RecordVoxel{}))(nearer ? front : back, -1, 0, 3, false, nearer ? nearFeet : farFeet,
-					-1e9, 0, 1.0, nullptr, 0.0, true, nullptr, nullptr, 1.0, 1e9);
+					-1e9, 0, 1.0, nullptr, 0.0, true, nullptr, nullptr, 1.0, 1e9, false);
 			}
 			(view.*member(ReplayDrawList{}))();
 			require((view.*member(DrawGpuEffects{}))(), "Overlapping-body effects failed");
@@ -818,6 +840,156 @@ static void checkIsoSpriteWalls(FirstPersonView &view, FirstPersonGpu *gpu,
 
 // Render terrain on the actual GPU, then run the view's background pass and compositor.
 // This covers the step omitted by the finished-frame handoff test above.
+static void checkCorpseAndHudArt()
+{
+	Mod mod;
+	Language language;
+	SavedBattleGame save(&mod, &language, true);
+	YAML::YamlRootNodeReader enabled(YAML::YamlString("enabled: true"), "fixture");
+	const_cast<RuleFirstPerson&>(mod.getFirstPerson()).load(enabled);
+	SDL_Color grays[256] = {};
+	for (int i=0; i<256; ++i) grays[i].r=grays[i].g=grays[i].b=i;
+	for (const char *name : {"PAL_BATTLESCAPE", "PAL_BATTLESCAPE_2"})
+	{
+		auto *palette = new Palette;
+		palette->setColors(grays,256);
+		(mod.*member(Palettes{}))[name] = palette;
+	}
+	Unit rules("TEST_UNIT");
+	Armor armor("TEST_ARMOR",0);
+	BattleUnit unit(&mod,&rules,FACTION_PLAYER,7,nullptr,&armor,nullptr,0,nullptr);
+	RuleItem corpseRules("TEST_CORPSE",0);
+	corpseRules.*member(ItemType{})=BT_CORPSE;
+	int id=0;
+	BattleItem corpse(&corpseRules,&id);
+	corpse.setUnit(&unit);
+	Surface original(3,3);
+	original.setPixel(1,1,200);
+	const bool gore=Options::fpsObliterationGore;
+	Options::fpsObliterationGore=true;
+	auto image=[&]{return FirstPerson::charredCorpsePicture(&save,&corpse,&original);};
+	require(image()==&original,"An unburned corpse changed colour");
+	save.getCharred().push_back(unit.getId());
+	const auto *burned=image();
+	require(burned!=&original && burned==image() && !burned->getPixel(0,0) && burned->getPixel(1,1)<180
+		&& original.getPixel(1,1)==200,"Corpse tint altered transparency, reused art, or its source");
+	save.setDepth(2);
+	require(image()!=burned,"Corpse reused a different battle palette");
+	Options::fpsObliterationGore=false;
+	require(image()==&original,"Gore off still tinted a corpse");
+	Options::fpsObliterationGore=gore;
+
+	Surface hud(31,21);
+	Uint8 colors[]={10,11,12,13,14};
+	HudIcons::downed(hud,15,12,1,HudIcons::OutCold,colors,1);
+	require(hud.getPixel(12,5)==14 && hud.getPixel(0,0)==0,"Downed icon or transparency lost");
+	require(HudIcons::classic(HudIcons::Respective,true) && !HudIcons::classic(HudIcons::Respective,false)
+		&& !HudIcons::classic(HudIcons::Modern,true) && HudIcons::classic(HudIcons::Classic,false),"HUD style routing");
+	std::cout << "CORPSE_HUD_OK: burned, unburned, gore off, palette depth, placement and styles\n";
+}
+
+// Compare native-pixel ownership against the original ray painter's candidate search.
+// Changing frames, a removed object, negative screen offsets, half walls and level cuts
+// all matter: a stale owner can cut a hole in a unit even when the terrain looks right.
+static void checkSpriteOwners()
+{
+	Mod mod; Language language; SavedBattleGame save(&mod, &language, true);
+	(*mod.getInventories())["STR_GROUND"] = new RuleInventory("STR_GROUND", 0);
+	save.initMap(5, 4, 3);
+	FirstPersonView view(nullptr, 129, 83, 0, 0);
+	view.*member(_save{}) = &save;
+	auto &tiles = view.*member(ArtTiles{});
+	auto &prepared = view.*member(PreparedTiles{});
+	tiles.resize(60);
+	std::vector<Uint8> frames(3 * 43 * 71);
+	for (size_t i = 0; i < frames.size(); ++i) frames[i] = (i * 13 + i / 43) % 17 < 6 ? 61 : 0;
+	for (int index = 0; index < 60; ++index)
+	{
+		auto &tile = tiles[index];
+		tile.westWall = index % 3 == 0;
+		prepared.push_back(index);
+		for (int p = 0; p < 4; ++p)
+		{
+			auto &art = tile.part[p];
+			art.width = 25 + (index + p) % 18;
+			art.height = 15 + (index * 7 + p) % 56;
+			art.pitch = 43;
+			art.yOffset = (index * 7 + p * 13) % 73 - 36;
+			art.pixels = frames.data() + ((p + index) % 3) * 43 * 71;
+		}
+	}
+	for (int scene = 0; scene < 5; ++scene)
+	{
+		const int low = scene % 2, high = scene % 3 == 0 ? 2 : 1;
+		const int ox = 52 - 15 * scene, oy = 35 + 8 * scene;
+		view.setIsoScale(129, 83, 0.75 + scene * 0.35);
+		view.setIsoCamera(ox, oy, high, low, high);
+		tiles[24].part[3].pixels = scene < 2 ? frames.data() : nullptr;
+		(view.*member(PrepareOwners{}))();
+		const auto &owners = view.*member(SpriteOwners{});
+		const int w = view.*member(_isoOwnerWidth{}), h = view.*member(_isoOwnerHeight{});
+		require(w > 0 && h > 0, "Empty test ownership table");
+		for (int j = 0; j < h; ++j) for (int i = 0; i < w; ++i)
+		{
+			const int px = i + view.*member(_isoOwnerX{}) - ox, py = j + view.*member(_isoOwnerY{}) - oy;
+			Uint32 expected = 0;
+			for (int z = high; z >= low && !expected; --z)
+			{
+				const int lowV = (int)std::floor((py + 24 * z - 40) / 8.0) - 1;
+				const int highV = (int)std::floor((py + 24 * z) / 8.0) + 3;
+				for (int y = 3; y >= 0 && !expected; --y) for (int x = 4; x >= 0 && !expected; --x)
+				{
+					const int index = (z * 4 + y) * 5 + x, sx = px - (x - y) * 16;
+					if (sx < 0 || sx >= 32 || x + y < lowV || x + y > highV) continue;
+					for (int p = 3; p >= 0 && !expected; --p)
+					{
+						const auto &part = tiles[index].part[p];
+						const int sy = py - (x + y) * 8 + z * 24 + part.yOffset;
+						if (!part.pixels || sx >= part.width || sy < 0 || sy >= part.height) continue;
+						if (p == O_NORTHWALL && tiles[index].westWall && sx < part.width / 2) continue;
+						if (part.pixels[sy * part.pitch + sx]) expected = index * 4 + p + 1;
+					}
+				}
+			}
+			require(owners[(size_t)j * w + i] == expected, "Sprite ownership differs from the original painter");
+		}
+	}
+}
+
+// A depressed floor has a negative logical foot height on level zero. Its rendered surface
+// still supports a unit. The same column lookup must ignore walls, pits and overhead floors.
+static void checkFloorSupport(FirstPersonView &view)
+{
+	Mod mod;
+	Language language;
+	SavedBattleGame save(&mod, &language, true);
+	save.initMap(2, 1, 2);
+	(save.getTile(Position(0,0,0))->*member(TileCache{})).terrainLevel = 6;
+	auto &tiles = view.*member(TileViews{});
+	tiles.assign(4, {});
+	view.*member(_save{}) = &save;
+	FirstPersonView::VoxelModel floor{}, wall{}, liquid{};
+	for (int z=0; z<8; ++z) floor.color[z][8][8]=1;
+	for (int z=0; z<24; ++z) wall.color[z][8][8]=1;
+	tiles[0].part[O_FLOOR] = &floor;
+	tiles[1].part[O_WESTWALL] = &wall;
+	tiles[2].part[O_FLOOR] = &floor;
+	auto check = [&](double x, double z, double expected) {
+		const double foot[] = {x,8,z};
+		double height = -1000;
+		require(view.standingHeightNow(foot,height) && height == expected, "Wrong visual floor support");
+	};
+	check(8,-6,8); check(8,0,8); check(24,0,0); check(8,20,20);
+	const int ghostSetting = Options::fpsGhostParts;
+	Options::fpsGhostParts=1;
+	floor.liquidHeight=12; floor.ghost=&liquid; liquid.color[12][8][8]=1;
+	check(8,0,13); check(7,0,0);
+	Options::fpsGhostParts=0; check(8,0,8);
+	Options::fpsGhostParts=ghostSetting;
+	view.*member(_save{})=nullptr;
+	tiles.clear();
+}
+
 static void checkGpuBackground(FirstPersonView &view)
 {
 	Options::fpsRenderer = 1;
@@ -979,6 +1151,7 @@ int main(int argc, char **argv)
 	try
 	{
 		require(argc == 3, "Pass the shipped OpenXcom3D.rul path and engine bin folder");
+		checkCorpseAndHudArt();
 		checkMarkerScale();
 #ifdef __APPLE__
 		CGLPixelFormatAttribute attributes[] = { kCGLPFAAccelerated, (CGLPixelFormatAttribute)0 };
@@ -990,10 +1163,12 @@ int main(int argc, char **argv)
 		CGLDestroyPixelFormat(format);
 		require(CGLSetCurrentContext(context) == kCGLNoError, "Could not activate legacy CGL context");
 #endif
+		checkSpriteOwners();
 		for (int width : { 128, 1920 })
 		{
 			const int height = width * 9 / 16;
 			FirstPersonView view(nullptr, width, height, 0, 0);
+			checkFloorSupport(view);
 			checkGpuBackground(view);
 			checkHitboxes(view);
 			checkObliterationParticles(view);

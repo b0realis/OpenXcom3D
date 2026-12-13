@@ -46,6 +46,54 @@ void main()
 }
 )";
 
+// The first surfaces: every tile's solid voxels (any part's, window glass too: everything a ray's walk can stop at or look
+// at, see traceTile) as the faces they show, each mask's made once (FirstPersonGpu.cpp, maskFaces), drawn for every tile
+// that has that mask; a swinging door's tile as a whole block. The card keeps the nearest per pixel: what the rays need to
+// start just before it (see shadeRay). The view as the rays have it: a point's depth and its place across and up come from
+// the camera's axes (uToDepth, uToAcross, uToUp: the inverse of forward, right, up), then as shadeRay's planeU and planeV.
+const char *const FirstSurfaceVertexSource = R"(
+layout(location = 0) in ivec4 aCorner; // a face's corner in its tile, voxels
+layout(location = 1) in ivec4 aTile;   // the tile: x, y, level
+uniform vec3 uBase;                    // the eye; in 3DIso (uOrthoPrime) the middle of the view
+uniform vec3 uToDepth, uToAcross, uToUp;
+uniform int uOrthoPrime;
+uniform float uSpan;                   // 3DIso: the view's half planes times this are its half width and height
+uniform vec2 uHalf;                    // the image plane's half width and height
+uniform vec2 uViewPixels;              // the view as the rays' program has it (uViewSize)
+uniform float uPixels;                 // pixels a ray (uPixelSize)
+uniform vec2 uTarget;                  // the rays' picture, a pixel a ray
+out float vDepth;
+out float vHeight;
+void main()
+{
+	vec3 voxel = vec3(aTile.xyz * ivec3(16, 16, 24) + aCorner.xyz);
+	vec3 apart = voxel - uBase;
+	apart.z *= ZScale;
+	float depth = dot(uToDepth, apart), across = dot(uToAcross, apart), up = dot(uToUp, apart);
+	// (as clip space wants it: times w, the depth with an eye, 1 in 3DIso)
+	float w = uOrthoPrime != 0 ? 1.0 : depth;
+	if (uOrthoPrime != 0) { across /= uSpan; up /= uSpan; }
+	float column = (across / uHalf.x + w) * uViewPixels.x * 0.5 / uPixels, row = (w - up / uHalf.y) * uViewPixels.y * 0.5 / uPixels;
+	const float near = 0.05, far = 8192.0;
+	float z = uOrthoPrime != 0 ? depth / 16384.0 : depth * (far + near) / (far - near) - 2.0 * far * near / (far - near);
+	gl_Position = vec4(column * 2.0 / uTarget.x - w, row * 2.0 / uTarget.y - w, z, w);
+	vDepth = uOrthoPrime != 0 ? depth + uSpan : depth; // (as the rays' depth: from the eye 3DIso's rays have, uOrthoSpan back)
+	vHeight = voxel.z;
+}
+)";
+
+const char *const FirstSurfaceSource = R"(
+in float vDepth;
+in float vHeight;
+uniform float uCutTop;                 // 3DIso: nothing above this is walked (uClipTop), 0 none
+layout(location = 0) out float outFirst;
+void main()
+{
+	if (uCutTop > 0.0 && vHeight > uCutTop + 0.5) discard;
+	outFirst = vDepth;
+}
+)";
+
 const char *const HeaderSource = R"(
 uniform usamplerBuffer uTileFlags;  // a byte per tile: FirstPersonView::TileFlag bits and the top
 uniform usamplerBuffer uTiles;      // four texels per tile (see FirstPersonGpu.cpp, encodeTiles)
@@ -57,7 +105,9 @@ uniform usamplerBuffer uSolid;      // 384 rows per solid mask: [z][y], bit x
 uniform usamplerBuffer uModelExposed; // 6144 bytes per steady UFO model: each voxel's open faces (the model's info says which block)
 uniform usamplerBuffer uWallPaints; // a texel per wall paint: the wall's model, the donor's, flags, the wall's min x | min y << 8
 uniform isamplerBuffer uMirrors;    // the crafts' mirrors: sixteen numbers each, then their rows (see FirstPersonGpu.cpp, encodeMirrors)
-uniform usamplerBuffer uTables;     // rows of 256 bytes: the haze steps, the tints, the scene's colours (see FirstPersonGpu.cpp, encodeTables)
+uniform usamplerBuffer uTables;     // rows of 256 bytes: the haze steps, the tints, the scene's colours (see FirstPersonGpu.cpp, encodeTables); then uBlend's bytes
+uniform int uBlendAt;               // ... where those begin: the rays' programs read the palette there, a texture fewer (a Mac's program reads 16 at most)
+uint blendByte(int index) { return texelFetch(uTables, uBlendAt + index).r; }
 uniform samplerBuffer uWaveSine;    // the waves' sine table
 uniform usamplerBuffer uBlend;      // the palette (768 bytes: red, green, blue of each colour), then the palette colour nearest each colour of a 32 x 32 x 32 cube
 
@@ -79,6 +129,39 @@ uniform vec3 uEyePlane;      // an eye's picture (VR): where its view axis meets
 uniform ivec2 uViewSize;     // the view in pixels
 uniform int uPixelSize;      // pixels a ray colours each way
 uniform int uGoggles;        // night vision's colour group + 1 (0: off): the colours are the goggles' own
+// The first surfaces (see FirstSurfaceSource): where in each pixel's ray the nearest thing a ray could meet lies, as the
+// depth the rays give (along the view axis); a pixel's ray starts there. uPrimeOn 0: not this frame, each ray walks from the eye.
+// (FIRST_SURFACES, WALKED: on a card with room for three more textures in a program: see FirstPersonGpu.cpp, extraSamplers)
+#ifdef FIRST_SURFACES
+uniform sampler2D uPrimeDepth;
+uniform int uPrimeOn;
+#endif
+// The walk pass's findings (see putHit, walkedHit): uWalked 1, this frame's pixels' rays were walked by it, each takes its own.
+#ifdef WALKED
+uniform usampler2D uWalkedHit;
+uniform int uWalked;
+#endif
+// The light passes and the shading after them (PASSES): the light pass finds the share of the sun's rays blocked (the sun
+// map first, see sunMapSays) and the crease; the lamp pass answers the other shadow tests the shading makes (shadowed: the
+// lamps, the flashlight, the flares, the coloured lights), in the order it makes them, a bit each (at most 64); the shading
+// takes the share, the crease and the answers in that same order, and walks no ray at all (see FirstPersonGpu.cpp, lightFirst). Each pass is
+// the shading with only its own tests in it (the other's answered no, which changes nothing it tests): the compiler leaves
+// the rest out, and a card runs it with few registers.
+#if defined(LIGHT_PASS) || defined(LAMP_PASS) || defined(PASSES)
+uvec2 sunAnswers = uvec2(0u), lampAnswers = uvec2(0u);
+int sunTests = 0, lampTests = 0;
+float creaseFound = -1.0, sunBlockedFound = -1.0;
+bool answered(uvec2 answers, int test) { return test < 64 && (((test < 32 ? answers.x >> uint(test) : answers.y >> uint(test - 32)) & 1u) != 0u); }
+void answer(inout uvec2 answers, int test, bool blocked)
+{
+	if (test < 32) answers.x |= uint(blocked) << uint(test);
+	else if (test < 64) answers.y |= uint(blocked) << uint(test - 32);
+}
+#endif
+#ifdef PASSES
+uniform usampler2D uLight;
+uniform int uLampsPassed;   // 0: no lamp pass this frame (nothing it would test: no lamp, flashlight, flare or coloured light)
+#endif
 #ifdef LATER_RAYS
 // For a pixel's second and further rays (setting "Supersampling"): the first ray's pictures. Where the first rays
 // show nothing to smooth (see main), the later ones aren't cast.
@@ -120,7 +203,9 @@ bool isoLitValid;
 // (3DIso, the original art while a door swings: window glass stops the walk, as the CPU's glassStops; glass filled into an
 // opening is passed untinted)
 bool isoGlassStops = false;
-// (3DIso: the sun map, see sunMapSays and FirstPersonGpu.cpp's updateSunMap)
+#endif
+// (3DIso, and first person's light pass (SUN_LOOKUP): the sun map, see sunMapSays and FirstPersonGpu.cpp's updateSunMap)
+#if defined(ISO_RESULTS) || defined(SUN_LOOKUP)
 uniform int uSunMapOn;
 uniform sampler2D uSunMap;
 uniform vec2 uSunMapFrom;          // ...its first texel's corner, across and along the sun's light (voxels)
@@ -131,6 +216,21 @@ uniform vec3 uSunAcross, uSunAlong, uSunMapDir; // ...its ways: across the light
 
 #ifdef SUN_MAP
 layout(location = 0) out float outSun;    // 3DIso's sun map (see SunMapSource): how high toward the sun its light first meets something
+#elif defined(LIGHT_MAP)
+// (a light's shadow map, see LightMapSource: its depth only)
+#elif defined(MIRROR_WALK)
+layout(location = 0) out vec4 outAdded;  // the mirror pass (see MirrorWalkSource): what the mirror shows, as much as the pixel takes of it, added to its full colour
+#elif defined(WALK_PASS)
+// The walk pass (see putHit): what each pixel's ray met, for the shading pass after it (uWalked) to take instead of walking.
+layout(location = 0) out uvec4 outHit;
+#elif defined(LIGHT_PASS)
+// The light pass: the share of the sun's rays blocked and the crease (their floats' bits; -1: none found), for the shading
+// after it (PASSES); the lamp pass's answers go into the same picture's other two (see FirstPersonGpu.cpp, lightPass).
+layout(location = 0) out uvec4 outLight;
+#elif defined(LAMP_PASS)
+// The lamp pass: the shading's own other shadow tests (see shadowed): their answers (two words of bits), into the light
+// pass's picture beside its findings.
+layout(location = 0) out uvec4 outLamps;
 #else
 layout(location = 0) out uint outColor;   // the palette colour
 layout(location = 1) out float outDepth;  // along the view axis
@@ -166,11 +266,37 @@ uvec2 isoKept;                 // this pixel's, as it goes out
 // against 5.2 without). So the first go is the program without them, which also marks the pixels that want a mirror's
 // ray (MIRROR_FLAGS: a pane of glass, the sea); the second is the program with them (MIRROR_PASS), over those pixels only.
 #ifdef MIRROR_FLAGS
-layout(location = 4) out uint outFlags;   // 1 where the pixel wants a mirror's ray
+layout(location = 4) out uint outFlags;   // 1 where the pixel wants a mirror's ray (MIRROR_RECORD: its share and its kind)
 bool mirrorWanted;
 #endif
-#ifdef MIRROR_PASS
+#if defined(MIRROR_PASS) || defined(MIRROR_WALK)
 uniform usampler2D uMirrorFlags;          // the first go's outFlags
+#endif
+// "Reflections" with the passes (see FirstPersonGpu.cpp, castRays): the first go has the mirrors in it but walks none of
+// their rays: it notes the pixel's one (MIRROR_RECORD: where from, which way, and how much of what it meets the pixel
+// takes, all that comes after the mirror's look being linear in it), and the mirror pass (MIRROR_WALK) walks those alone,
+// in a small program, and adds what they meet to the pixels' full colours. No second go of the whole shading.
+#ifdef MIRROR_RECORD
+layout(location = 5) out uvec4 outMirrorRay; // where the ray starts (21 bits a coordinate, 1024ths of a voxel) and its way (two floats, folded)
+uint mirrorKind = 0u;                     // 0: none; 1 the sea's, still water's, a screen's, metal's (reach 640); 2 a pane's (480)
+vec3 mirrorFrom, mirrorWay, mirrorShare;  // ... and the share of its colour the pixel takes, a colour channel each
+#endif
+#ifdef MIRROR_WALK
+uniform usampler2D uMirrorRays;           // the first go's outMirrorRay
+#endif
+#if defined(MIRROR_RECORD) || defined(MIRROR_WALK)
+// (a way folded onto the octahedron's two sides: two numbers, unfolded exactly enough for a ray's walk)
+vec2 foldWay(vec3 way)
+{
+	vec2 folded = way.xy / (abs(way.x) + abs(way.y) + abs(way.z));
+	return way.z >= 0.0 ? folded : (1.0 - abs(folded.yx)) * vec2(folded.x >= 0.0 ? 1.0 : -1.0, folded.y >= 0.0 ? 1.0 : -1.0);
+}
+vec3 unfoldWay(vec2 folded)
+{
+	vec3 way = vec3(folded, 1.0 - abs(folded.x) - abs(folded.y));
+	if (way.z < 0.0) way.xy = (1.0 - abs(way.yx)) * vec2(way.x >= 0.0 ? 1.0 : -1.0, way.y >= 0.0 ? 1.0 : -1.0);
+	return normalize(way);
+}
 #endif
 
 const float Infinity = uintBitsToFloat(0x7F800000u);
@@ -188,6 +314,8 @@ void putResult(uvec4 result)
 #else
 void putResult(uvec4 result) { outResult = result; }
 #endif
+#elif defined(WALK_PASS)
+void putResult(uvec4 result) { }
 #endif
 const float GhostNearDistance = 24.0, GhostFarDistance = 112.0, GhostNearOpacity = 0.5, GhostFarOpacity = 0.3;
 const float Bayer[16] = float[16](0.0 / 16.0, 8.0 / 16.0, 2.0 / 16.0, 10.0 / 16.0, 12.0 / 16.0, 4.0 / 16.0, 14.0 / 16.0, 6.0 / 16.0,
@@ -538,6 +666,17 @@ uniform vec3 uFlashlightPos, uForwardInVoxels;
 uniform vec4 uFlares[8];      // the flares' lights: position, fade
 uniform float uFlareFlicker[8];
 uniform int uFlareCount;
+// The lamps', the coloured lights', the flares' and the flashlight's shadow maps (see LightMapSource and FirstPersonGpu.cpp,
+// updateLightMaps): a row of six faces round each light, a texel how far from the light its way first meets something (in
+// LightMapDepth voxels, a depth texture the card compares with as it reads). A light with a row is shadowed by it
+// (lightShare), with no ray.
+uniform sampler2DShadow uLightMaps;
+uniform int uLightMapSide;      // a face's texels each way (0: no maps this frame: the rays)
+uniform int uLightMapRows;      // ... the texture's rows
+uniform int uLampMap[16];       // each lamp's row (-1: none, its ray)
+uniform int uColorLightMap[16]; // ... each coloured light's
+uniform int uFlareMap[8];       // ... each flare's
+uniform int uFlashlightMap;     // ... the flashlight's (made each frame, only the directions its light goes in)
 uniform float uMuzzleFlashLight;
 uniform vec3 uMuzzleFlashPos;
 uniform int uUfoLightsOn, uWallPaint;
@@ -573,11 +712,11 @@ bool fullColorSet;
 vec3 paletteRgb(uint color)
 {
 	int entry = int(uGoggles != 0 ? uint((uGoggles - 1) * 16) | (color & 15u) : color) * 3;
-	return vec3(float(texelFetch(uBlend, entry).r), float(texelFetch(uBlend, entry + 1).r), float(texelFetch(uBlend, entry + 2).r));
+	return vec3(float(blendByte(entry)), float(blendByte(entry + 1)), float(blendByte(entry + 2)));
 }
 const float LampReach = 120.0;     // how far a lamp lights (voxels)
 const float SunDiscRadius = 0.04;  // the sun as a disc this wide (the tangent of its half-angle): the width of a shadow's soft edge, a 25th of the way it fell
-#ifdef ISO_RESULTS
+#if defined(ISO_RESULTS) || defined(SUN_LOOKUP)
 // 3DIso (research): with one ray at the sun (not "Soft sun shadows", whose rays round the sun's disc reach further off), a
 // point surely in the sun or in its shadow is read from the sun map (FirstPersonGpu.cpp, updateSunMap: made anew only where
 // the terrain changed) instead of walking that ray. A texel holds how high toward the sun its column of the sun's light
@@ -830,7 +969,8 @@ float lightAt(vec3 point, out float ufoGlow)
 	return lightAt(point, ufoGlow, roofed);
 }
 
-bool shadowed(vec3 from, vec3 to)
+#if !defined(PASSES)
+bool walkShadow(vec3 from, vec3 to)
 {
 	vec3 direction = to - from;
 	float span = sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
@@ -843,6 +983,75 @@ bool shadowed(vec3 from, vec3 to)
 	int hitTile, endAxis;
 	float endDistance;
 	return castRay(from, direction, span, 2.0, 2.0, hit, hitTile, endDistance, endAxis) == RAY_HIT && hit.t < span;
+}
+#endif
+
+/**
+ * A light's shadow map (row `row` of uLightMaps): the share of the four texels round a point's way from the light that say
+ * the way meets something before it, each weighed as near the way it is (the card's own comparing, in one read; kept to
+ * the face's texels). Slack: half a voxel, and a texel's width where the point is, more on a face the light grazes (a
+ * texel's way meets that face a little off the point's).
+ * @param facing The cosine between the point's face and the way to the light.
+ */
+float lightMapShadow(int row, vec3 light, vec3 point, float facing)
+{
+	vec3 way = point - light;
+	vec3 size = abs(way);
+	// (the face the way goes through, as LightMapSource lays them out: its axis one way or the other, the next two across;
+	// picked with no vector indexed by a number the program works out, which a card's compiler may hold in slow memory)
+	vec3 across;
+	if (size.x >= size.y && size.x >= size.z) across = vec3(way.yz, way.x < 0.0 ? 1.0 : 0.0) / vec3(size.xx, 1.0);
+	else if (size.y >= size.z) across = vec3(way.zx, way.y < 0.0 ? 3.0 : 2.0) / vec3(size.yy, 1.0);
+	else across = vec3(way.xy, way.z < 0.0 ? 5.0 : 4.0) / vec3(max(size.zz, vec2(0.001)), 1.0);
+	float side = float(uLightMapSide);
+	vec2 texel = clamp((across.xy * 0.5 + 0.5) * side, vec2(0.5), vec2(side - 0.5));
+	vec2 at = (texel + vec2(across.z, float(row)) * side) / vec2(side * 6.0, side * float(uLightMapRows));
+	float span = length(way);
+	float grazing = min(sqrt(max(0.0, 1.0 - facing * facing)) / max(facing, 0.02), 24.0);
+	float before = span - (0.5 + span * 2.0 / side * (1.0 + grazing));
+	return 1.0 - texture(uLightMaps, vec3(at, before / LightMapDepth));
+}
+
+/// Is the way from a point to a light blocked? A lamp's, the flashlight's, a flare's, a coloured light's (the sun's: see
+/// sunShadowed). With the passes: the lamp pass walks and notes it, the shading takes its answer.
+bool shadowed(vec3 from, vec3 to)
+{
+#if defined(PASSES)
+	bool taken = uLampsPassed != 0 && answered(lampAnswers, lampTests);
+	++lampTests;
+	return taken;
+#elif defined(LIGHT_PASS)
+	return false; // (not the light pass's to test)
+#else
+	bool blocked = walkShadow(from, to);
+#ifdef LAMP_PASS
+	answer(lampAnswers, lampTests++, blocked);
+#endif
+	return blocked;
+#endif
+}
+
+/// ... the sun's. With the passes: the light pass walks and notes it, the shading takes its answer.
+bool sunShadowed(vec3 from, vec3 to)
+{
+#if defined(PASSES)
+	return false; // (never asked: the shading takes the light pass's share, see sunBlockedFound)
+#elif defined(LAMP_PASS)
+	return false; // (not the lamp pass's to test)
+#else
+	return walkShadow(from, to);
+#endif
+}
+
+/// The share of a lamp's, a coloured light's or a flare's light that its shadow hides at a point: from its shadow map
+/// (its row, see lightMapShadow), or with none (-1, or no maps this frame) its ray (from the point to `rayTo`), all or none.
+float lightShare(int row, vec3 light, vec3 point, float facing, vec3 rayTo)
+{
+#ifdef LIGHT_PASS
+	return 0.0; // (not the light pass's: it finds the sun's share and the crease only; a Mac's program reads 16 textures at most)
+#endif
+	if (uLightMapSide > 0 && row >= 0) return lightMapShadow(row, light, point, facing);
+	return shadowed(point, rayTo) ? 1.0 : 0.0;
 }
 
 float pointLight(vec3 point, vec3 normal, bool shadows)
@@ -889,7 +1098,7 @@ float pointLight(vec3 point, vec3 normal, bool shadows)
 			vec3 nearLamp = vec3(lampPos.x - towardsLamp.x * 4.0, lampPos.y - towardsLamp.y * 4.0, lampPos.z - towardsLamp.z * 4.0);
 			if (facing <= 0.0) dark = max(dark, asDark);
 			else if (everyLamp && asLit <= lit && asDark <= dark) continue; // (it would change nothing: no ray)
-			else if (shadows && shadowed(point, nearLamp)) dark = max(dark, asDark);
+			else if (shadows && lightShare(uLampMap[lamp], lampPos, point, facing, nearLamp) >= 0.5) dark = max(dark, asDark);
 			else lit = max(lit, asLit);
 		}
 		light += lit - dark;
@@ -897,6 +1106,9 @@ float pointLight(vec3 point, vec3 normal, bool shadows)
 	// The flashlight: the dynamic one a tight spot on the crosshair, the shoulder one a cone; the far light a light
 	// standing where the crosshair's line meets the world (FirstPersonView::pointLight has the same).
 	// (4: 3DIso's cursor light, as a lamp: brightest at its middle, a light's square law beyond its core, see CursorLightPower)
+	// (Its light and the face's turn to it found first, its shadow after, once for all four: the program holds the
+	// shadow's look-up once.)
+	float flashPower = 0.0, flashFacing = 0.0;
 	if (uFlashlight == 3 || uFlashlight == 4)
 	{
 		vec3 fromLight = point - uFlashlightPos;
@@ -916,9 +1128,10 @@ float pointLight(vec3 point, vec3 normal, bool shadows)
 			}
 			float facing = span > 0.5 ? -(normal.x * fromLight.x + normal.y * fromLight.y + normal.z * fromLight.z) / span : 1.0;
 			float power = strength * (0.4 + 0.6 * max(0.0, facing));
-			if (power > (uFlashlight == 4 ? CursorLightLeast : 0.25) && facing > 0.0 && !(shadows && shadowed(point, uFlashlightPos)))
+			if (power > (uFlashlight == 4 ? CursorLightLeast : 0.25) && facing > 0.0)
 			{
-				light += power;
+				flashPower = power;
+				flashFacing = facing;
 			}
 		}
 	}
@@ -939,9 +1152,10 @@ float pointLight(vec3 point, vec3 normal, bool shadows)
 				if (facing > 0.0) facing = clamp(facing - dot(reliefTilt, fromLight) / span, 0.02, 1.0);
 #endif
 				float power = beam * falloff * falloff * 13.0 * (0.4 + 0.6 * max(0.0, facing));
-				if (power > 0.25 && facing > 0.0 && !(shadows && shadowed(point, uFlashlightPos)))
+				if (power > 0.25 && facing > 0.0)
 				{
-					light += power;
+					flashPower = power;
+					flashFacing = facing;
 				}
 			}
 		}
@@ -963,13 +1177,15 @@ float pointLight(vec3 point, vec3 normal, bool shadows)
 				if (facing > 0.0) facing = clamp(facing - dot(reliefTilt, fromLight) / span, 0.02, 1.0);
 #endif
 				float power = cone * falloff * falloff * 10.0 * (0.35 + 0.65 * max(0.0, facing));
-				if (power > 0.25 && facing > 0.0 && !(shadows && shadowed(point, uFlashlightPos)))
+				if (power > 0.25 && facing > 0.0)
 				{
-					light += power;
+					flashPower = power;
+					flashFacing = facing;
 				}
 			}
 		}
 	}
+	if (flashPower > 0.0) light += flashPower * (1.0 - (shadows ? lightShare(uFlashlightMap, uFlashlightPos, point, flashFacing, uFlashlightPos) : 0.0));
 	return light;
 }
 
@@ -995,8 +1211,9 @@ vec3 coloredLight(vec3 rgb, vec3 surface, vec3 point, vec3 normal)
 #endif
 		float power = (1.0 - span / reach) * (1.0 - span / reach) * uColorLightOf[light].w * (0.35 + 0.65 * facing);
 		if (power < 0.02) continue;
-		if (uShadows != 0 && span > 6.0 && shadowed(point, uColorLightAt[light].xyz - towards / span * 3.0)) continue;
-		rgb += (surface * 0.9 + vec3(40.0)) * uColorLightOf[light].rgb * power;
+		float hidden = uShadows != 0 && span > 6.0 ? lightShare(uColorLightMap[light], uColorLightAt[light].xyz, point, facing, uColorLightAt[light].xyz - towards / span * 3.0) : 0.0;
+		if (hidden >= 1.0) continue;
+		rgb += (surface * 0.9 + vec3(40.0)) * uColorLightOf[light].rgb * power * (1.0 - hidden);
 	}
 	return min(rgb, vec3(255.0));
 }
@@ -1035,7 +1252,8 @@ float flareLight(vec3 point, vec3 normal, bool shadows)
 	}
 	for (int rank = 0; rank < count && (rank < 2 || uAllLightShadows != 0); ++rank) // (setting "Shadows from every light": every flare gets its ray)
 	{
-		if (!shadows || powers[order[rank]] < 0.08 || !shadowed(point, uFlares[order[rank]].xyz))
+		vec3 flareAt = uFlares[order[rank]].xyz;
+		if (!shadows || powers[order[rank]] < 0.08 || lightShare(uFlareMap[order[rank]], flareAt, point, dot(normal, normalize(flareAt - point)), flareAt) < 0.5)
 		{
 			return powers[order[rank]];
 		}
@@ -2122,6 +2340,7 @@ FaceLook faceLook(inout Hit hit, int hitTile, uint parts[4], uint nextParts[4], 
  */
 vec3 mirrorSeen(vec3 from, vec3 direction, float reach, int pixelX, int pixelY)
 {
+
 	Hit met;
 	met.color = 0u; met.t = 0.0; met.axis = -1; met.part = -1; met.voxel = ivec3(0); met.glassT = 0.0; met.glassAxis = -1;
 	int metTile, metAxis;
@@ -2172,6 +2391,35 @@ vec3 mirrorSeen(vec3 from, vec3 direction, float reach, int pixelX, int pixelY)
 	return seen;
 }
 #endif
+
+/**
+ * The share of the sun's rays from a point that are blocked (see shadeHit), added to `blocked`: `sunRays` of them, one, or
+ * with "Soft sun shadows" four round the sun's disc, turned from pixel to pixel, the rim's two first (where both agree,
+ * all four would: the inner two aren't cast). (One loop, so a program holds the shadow ray's walk once here.)
+ */
+float sunRaysBlocked(vec3 surfacePoint, int pixelX, int pixelY, int sunRays, float blocked)
+{
+	vec3 across = normalize(cross(uSunDir, abs(uSunDir.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)));
+	vec3 along = cross(uSunDir, across);
+	float turn = dither(pixelX + 1, pixelY + 3) * 1.5707963;
+	for (int turnOf = 0; turnOf < sunRays; ++turnOf)
+	{
+		int sunRay = turnOf < 2 ? turnOf * 2 + 1 : (turnOf - 2) * 2; // (the rim's two, then the inner two)
+		vec3 towardsSun = uSunDir;
+		if (sunRays > 1)
+		{
+			float angle = turn + float(sunRay) * 1.5707963;
+			towardsSun += (cos(angle) * across + sin(angle) * along) * (SunDiscRadius * ((sunRay & 1) != 0 ? 1.0 : 0.55));
+		}
+		if (sunShadowed(surfacePoint, surfacePoint + towardsSun * 260.0)) blocked += 1.0 / float(sunRays);
+		if (turnOf == 1 && blocked != 1.0 / float(sunRays))
+		{
+			blocked *= 2.0; // (both rim rays agree: all four would)
+			break;
+		}
+	}
+	return blocked;
+}
 
 uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int pixelX, int pixelY)
 {
@@ -2430,36 +2678,26 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 			// does, the point is clear of a shadow's edge and the other two are not cast (most of a picture).
 			// (One loop for all of it, so the shader holds the shadow ray's walk once here.)
 			int sunRays = uSoftShadows != 0 ? 4 : 1;
-			vec3 across = normalize(cross(uSunDir, abs(uSunDir.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)));
-			vec3 along = cross(uSunDir, across);
-			float turn = dither(pixelX + 1, pixelY + 3) * 1.5707963;
 			float blocked = 0.0;
 #ifdef ISO_KEPT
 			if (keptBlocked >= 0.0) { blocked = keptBlocked; sunRays = 0; } // (as the last frame found it here)
 #endif
-#ifdef ISO_RESULTS
+#if defined(ISO_RESULTS) || defined(SUN_LOOKUP)
 			int sunSays = sunRays == 1 ? sunMapSays(surfacePoint, normal) : 0; // (surely in the sun or its shadow: no ray)
 			if (sunSays != 0) sunRays = 0;
 			if (sunSays < 0) blocked = 1.0;
 #endif
-			for (int turnOf = 0; turnOf < sunRays; ++turnOf)
-			{
-				int sunRay = turnOf < 2 ? turnOf * 2 + 1 : (turnOf - 2) * 2; // (the rim's two, then the inner two)
-				vec3 towardsSun = uSunDir;
-				if (sunRays > 1)
-				{
-					float angle = turn + float(sunRay) * 1.5707963;
-					towardsSun += (cos(angle) * across + sin(angle) * along) * (SunDiscRadius * ((sunRay & 1) != 0 ? 1.0 : 0.55));
-				}
-				if (shadowed(surfacePoint, surfacePoint + towardsSun * 260.0)) blocked += 1.0 / float(sunRays);
-				if (turnOf == 1 && blocked != 1.0 / float(sunRays))
-				{
-					blocked *= 2.0; // (both rim rays agree: all four would)
-					break;
-				}
-			}
+#ifdef PASSES
+			blocked = max(0.0, sunBlockedFound); // (as the light pass found it)
+			sunRays = 0;
+#endif
+			blocked = sunRaysBlocked(surfacePoint, pixelX, pixelY, sunRays, blocked);
+
 #ifdef ISO_KEPT
 			if (isoKept.x != 0u) isoKept.y = (isoKept.y & ~(15u << 13)) | 1u << 13 | uint(blocked * 4.0 + 0.5) << 14;
+#endif
+#ifdef LIGHT_PASS
+			sunBlockedFound = blocked;
 #endif
 			faceShading = mix(mix(openFaceShading, roofedFaceShading, roofed), roofedFaceShading, blocked);
 			sunShadowShare = daylight * blocked * (1.0 - roofed);
@@ -2529,7 +2767,17 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 			if (isoKept.x != 0u) isoKept.y = (isoKept.y & 0x1FFFFu) | 1u << 17 | share << 18;
 		}
 #else
-		float closed = crease(rayOrigin + rayDirection * hit.t + normal * 0.5, normal);
+		float closed = -1.0;
+#ifdef PASSES
+		closed = creaseFound; // (as the light pass found it)
+#endif
+#ifdef LAMP_PASS
+		closed = 0.0; // (not the lamp pass's)
+#endif
+		if (closed < 0.0) closed = crease(rayOrigin + rayDirection * hit.t + normal * 0.5, normal);
+#ifdef LIGHT_PASS
+		creaseFound = closed;
+#endif
 #endif
 		creaseShade = CreaseShades * closed * (1.0 - smoothStep(CreaseFadeFrom, CreaseFadeTo, hit.t));
 		shade += creaseShade;
@@ -2708,21 +2956,42 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 			if (onScreen && glassScreen) mirrored = glassScreenMirror(rayDirection, normal, share);
 			else if (onScreen) mirrored = screenMirror(rayDirection, normal, surfacePoint, hit.t, share);
 			else mirrored = seaMirror(rayDirection, surfacePoint.x, surfacePoint.y, hit.t, onPond ? PondSwell : 1.0, share);
+#ifdef MIRROR_RECORD
+			// (noted for the mirror pass: nothing of it here; behind a pane, whose own mirror is the one noted, the sky's
+			// colour that way, no ray)
+			vec3 seen = vec3(0.0);
+			if (hit.glass) seen = skyRgbTowards(mirrored, pixelX, pixelY);
+			else
+			{
+				mirrorKind = 1u;
+				mirrorFrom = surfacePoint;
+				mirrorWay = mirrored;
+			}
+#else
 			vec3 seen = mirrorSeen(surfacePoint, mirrored, min(uMaxDistance, 640.0), pixelX, pixelY);
+#endif
+			vec3 tint = vec3(1.0);
 #ifdef METAL
 			if (metalMirrors)
 			{
 				// (metal colours what it mirrors: by its own colour group's brightest)
 				vec3 own = paletteRgb((baseColor & 0xF0u) | uint((baseColor & 0xF0u) == 0u ? 1 : 0));
-				seen *= own / max(1.0, max(own.r, max(own.g, own.b)));
+				tint = own / max(1.0, max(own.r, max(own.g, own.b)));
+				seen *= tint;
 			}
 #endif
 			rgb = mix(rgb, seen, share);
+#ifdef MIRROR_RECORD
+			mirrorShare = tint * share;
+#endif
 		}
 #endif
 		float haze = terrainHaze(hit.t);
 		if (uSmoothLight == 0) haze = float(clamp(int(haze * float(HazeSteps) + dither(pixelX + 2, pixelY + 1)), 0, HazeSteps)) / float(HazeSteps); // (in the palette's steps, dithered as there)
 		if (haze > 0.0) rgb = mix(rgb, paletteRgb(scene(SceneHaze)), haze);
+#ifdef MIRROR_RECORD
+		if (haze > 0.0) mirrorShare *= 1.0 - haze;
+#endif
 		fullColor = rgb;
 		fullColorSet = true;
 	}
@@ -2731,9 +3000,10 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 
 #ifdef LIGHT_SHAFTS
 const int ShaftSteps = 20;        // places along a ray where the light in the air is added up
-const float ShaftReach = 320.0;   // ... over this far at most (voxels)
+const float ShaftReach = 320.0;   // ... over this far at most (voxels; FirstPersonViewGpu.cpp's LightShaftReach: keep the two alike)
 const float ShaftSmoke = 0.001;   // how much of the light a voxel of smoke throws towards the eye, for each of a tile's units of smoke
 const float ShaftMost = 0.45;     // the most the air's light adds to a pixel, of full white
+const float ShaftThickSmoke = 6.0; // smoke this thick (a tile's units, blended) takes two places as one (see lightShafts)
 
 // The smoke at a point: blended between the four tiles round it on its level, so a cloud's light has no tile's edges.
 float smokeAt(vec3 point)
@@ -2764,7 +3034,10 @@ float smokeAt(vec3 point)
  * smoke, and everywhere under the sea. The light is added up at ShaftSteps places along the ray, each by how much
  * smoke (or water) is there, the air nearer the eye dimming what the air behind it adds, and never more than
  * ShaftMost in all. Nothing hides a light from the air here: no shadow rays (twenty a pixel would cost
- * more than the whole picture), so a lamp behind a wall still glows in the smoke on this side of it.
+ * more than the whole picture), so a lamp behind a wall still glows in the smoke on this side of it. Where the
+ * smoke is ShaftThickSmoke or thicker two places are taken as one, the light read halfway between them (the owner,
+ * GitHub issue #309, on the cost of a dense cloud: "Fewer steps in thick smoke"): about half the work in a thick cloud,
+ * thin smoke and clear air as before.
  * @param rgb The ray's colour (0..255 each).
  * @param span How far the ray went (voxels).
  */
@@ -2774,10 +3047,16 @@ vec3 lightShafts(vec3 rgb, vec3 rayDirection, float span)
 	float night = uUnderwater != 0 ? 1.0 : uNight;
 	vec3 added = vec3(0.0);
 	float through = 1.0; // how much of what lies further off the air so far lets through
-	for (int place = 0; place < ShaftSteps; ++place)
+	int place = 0;
+	for (int step = 0; step < ShaftSteps && place < ShaftSteps; ++step)
 	{
 		vec3 at = uEye + rayDirection * ((float(place) + 0.5) * stride);
-		float thick = uShaftAir + (uShaftSmoke != 0 ? smokeAt(at) * ShaftSmoke : 0.0);
+		float smoke = uShaftSmoke != 0 ? smokeAt(at) : 0.0;
+		// (thick smoke: this place and the next as one, read halfway between them)
+		int span = smoke >= ShaftThickSmoke && place + 2 <= ShaftSteps ? 2 : 1;
+		if (span == 2) at = uEye + rayDirection * ((float(place) + 1.0) * stride);
+		place += span;
+		float thick = uShaftAir + smoke * ShaftSmoke;
 		if (thick <= 0.0) continue;
 		vec3 light = vec3(0.0);
 		if (uFlashlight == 1 || uFlashlight == 2)
@@ -2820,7 +3099,7 @@ vec3 lightShafts(vec3 rgb, vec3 rayDirection, float span)
 		// before; a thick cloud: no more than its light); and all of it together at most ShaftMost.
 		// (A player, GitHub issue #155: a cloud of liquid nitrogen over a space station's floor lamps
 		// was a white glare over two thirds of the view, each step and each lamp adding without end.)
-		float share = 1.0 - exp(-thick * stride);
+		float share = 1.0 - exp(-thick * stride * float(span));
 		added += min(light, vec3(1.0)) * (through * share);
 		through *= 1.0 - share;
 	}
@@ -2860,7 +3139,7 @@ uint isoColouredLight(uint shaded, uint raw, vec3 point, int pixelX, int pixelY)
 	if (!lit) return shaded;
 	float wobble = (dither(pixelX, pixelY) - 0.5) * 8.0;
 	ivec3 rgb = clamp(ivec3(paletteRgb(shaded) + added + vec3(wobble)), ivec3(0), ivec3(255));
-	return texelFetch(uBlend, 768 + ((rgb.r >> 3) << 10 | (rgb.g >> 3) << 5 | (rgb.b >> 3))).r;
+	return blendByte(768 + ((rgb.r >> 3) << 10 | (rgb.g >> 3) << 5 | (rgb.b >> 3)));
 }
 
 // A colour shaded as the map blits terrain: down its group by the shade, black past the group's end; under the map's
@@ -3091,6 +3370,45 @@ ivec2 rayPixel;
  * @param offset Where in the block it goes, from the block's middle, in blocks (0, 0: the middle, the CPU's ray).
  * @param first The block's first ray: the one whose findings go to the check against the CPU's.
  */
+#ifdef WALK_PASS
+// The walk pass's findings for a pixel, all the walk leaves for the shading (the hit's fields, the tile, how the ray ended,
+// and its distances from where the walk would have begun without the first surfaces), in one picture (a Mac's program
+// reads sixteen at most): the tile | the part + 1, the face (or the side it left by) + 1 << 4, ghost << 8, glass << 9,
+// emissive << 10, how it ended << 12, the colour << 16, the glass's face + 1 << 24, 1 << 31 (written) | the voxel, five bits
+// each, | where the ray went into glass, as a share of the distance in 65535ths, << 16 | the distance's bits.
+void putHit(int rayEnd, Hit hit, int hitTile, float endDistance, int endAxis, float shift)
+{
+	int axis = rayEnd == RAY_HIT ? hit.axis : endAxis;
+	float distance = (rayEnd == RAY_HIT ? hit.t : endDistance) + shift;
+	uint glassShare = hit.glass && distance > 0.0 ? uint(clamp((hit.glassT + shift) / distance, 0.0, 1.0) * 65535.0 + 0.5) : 0u;
+	ivec3 voxel = clamp(hit.voxel, ivec3(0), ivec3(31));
+	outHit = uvec4(uint(hitTile),
+		uint(hit.part + 1) & 7u | uint(axis + 1) << 4 | uint(hit.ghost) << 8 | uint(hit.glass) << 9 | uint(hit.emissive) << 10 | uint(rayEnd) << 12
+			| (hit.color & 255u) << 16 | uint(hit.glassAxis + 1) << 24 | 1u << 31,
+		uint(voxel.x) | uint(voxel.y) << 5 | uint(voxel.z) << 10 | glassShare << 16,
+		floatBitsToUint(distance));
+}
+#elif defined(WALKED)
+// The shading pass: what the walk pass found for this pixel (see putHit), as the walk itself would have left it.
+int walkedHit(uvec4 walked, inout Hit hit, out int hitTile, out float endDistance, out int endAxis)
+{
+	hitTile = int(walked.x);
+	int rayEnd = int((walked.y >> 12) & 15u), axis = int((walked.y >> 4) & 15u) - 1;
+	float distance = uintBitsToFloat(walked.w);
+	hit.part = int(walked.y & 7u) - 1;
+	hit.ghost = ((walked.y >> 8) & 1u) != 0u;
+	hit.glass = ((walked.y >> 9) & 1u) != 0u;
+	hit.emissive = ((walked.y >> 10) & 1u) != 0u;
+	hit.color = (walked.y >> 16) & 255u;
+	hit.glassAxis = int((walked.y >> 24) & 3u) - 1;
+	hit.voxel = ivec3(int(walked.z & 31u), int((walked.z >> 5) & 31u), int((walked.z >> 10) & 31u));
+	hit.glassT = float(walked.z >> 16) / 65535.0 * distance;
+	if (rayEnd == RAY_HIT) { hit.t = distance; hit.axis = axis; endDistance = 0.0; endAxis = -1; }
+	else { endDistance = distance; endAxis = axis; }
+	return rayEnd;
+}
+#endif
+
 void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, out uint rayGlow, out vec3 rayFullColor)
 {
 	fullColorSet = false;
@@ -3167,6 +3485,10 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 		}
 		if (leave <= enter + 0.02)
 		{
+#ifdef WALK_PASS
+			rayColor = 0u; rayDepth = 0.0; rayGlow = 0u; rayFullColor = vec3(0.0);
+			return; // (no walk: the shading pass sees the same and colours it)
+#endif
 #ifdef ISO_RESULTS
 			if (isoArtHere)
 			{
@@ -3213,6 +3535,10 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 #ifdef ISO_RESULTS
 	if (isoArtHere && uIsoSwings == 0)
 	{
+#ifdef WALK_PASS
+		rayColor = 0u; rayDepth = 0.0; rayGlow = 0u; rayFullColor = vec3(0.0);
+		return;
+#endif
 		// (no door swinging: the art needs no walk through the voxels)
 		isoArtOut(artFound, art, art.point - rayDirection * 2.0, art.distance + artSkipped, art.lightDistance + artSkipped, directionLength, leftColumn, topRow, first,
 			rayColor, rayDepth, rayGlow, rayFullColor);
@@ -3222,7 +3548,55 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 #ifdef ISO_RESULTS
 	isoGlassStops = isoArtHere;
 #endif
-	int rayEnd = castRay(rayOrigin, rayDirection, uMaxDistance, ghostThreshold, solidGhostThreshold, hit, hitTile, endDistance, endAxis);
+	// The walk from the first surface on (see FirstSurfaceSource): the nearest one this pixel and the eight round it show
+	// (a surface a pixel's middle just misses may still be in the way of this ray, a little off the middle with several
+	// rays a pixel), a little before it. Nothing in the way before there, so the ray meets what it would have met.
+	float reach = uMaxDistance, primeShift = 0.0;
+#ifdef PASSES
+	{
+		uvec4 lit = texelFetch(uLight, rayPixel, 0);
+		sunBlockedFound = uintBitsToFloat(lit.x);
+		creaseFound = uintBitsToFloat(lit.y);
+		lampAnswers = uLampsPassed != 0 ? lit.zw : uvec2(0u);
+	}
+#endif
+#ifdef WALKED
+	uvec4 walked = uWalked != 0 && first ? texelFetch(uWalkedHit, rayPixel, 0) : uvec4(0u);
+	bool takeWalked = (walked.y >> 31) != 0u;
+#else
+	const bool takeWalked = false;
+#endif
+#if defined(FIRST_SURFACES) && !defined(PASSES)
+	if (uPrimeOn != 0 && first && !takeWalked)
+	{
+		ivec2 last = textureSize(uPrimeDepth, 0) - 1;
+		float nearest = Infinity;
+		for (int across = -1; across <= 1; ++across)
+			for (int down = -1; down <= 1; ++down)
+				nearest = min(nearest, texelFetch(uPrimeDepth, clamp(rayPixel + ivec2(across, down), ivec2(0), last), 0).r);
+		float primeStart = nearest * directionLength - skipped - FirstSurfaceMargin;
+		if (nearest < 1e29 && primeStart > 0.0)
+		{
+			rayOrigin += rayDirection * primeStart;
+			skipped += primeStart;
+			reach -= primeStart;
+			primeShift = primeStart;
+		}
+	}
+#endif
+#ifdef WALK_PASS
+	int rayEnd = castRay(rayOrigin, rayDirection, reach, ghostThreshold, solidGhostThreshold, hit, hitTile, endDistance, endAxis);
+	putHit(rayEnd, hit, hitTile, endDistance, endAxis, primeShift);
+	rayColor = 0u; rayDepth = 0.0; rayGlow = 0u; rayFullColor = vec3(0.0);
+	return;
+#elif defined(PASSES)
+	int rayEnd = walkedHit(walked, hit, hitTile, endDistance, endAxis); // (the walk pass always walked first: no walk here)
+#elif defined(WALKED)
+	int rayEnd = takeWalked ? walkedHit(walked, hit, hitTile, endDistance, endAxis)
+		: castRay(rayOrigin, rayDirection, reach, ghostThreshold, solidGhostThreshold, hit, hitTile, endDistance, endAxis);
+#else
+	int rayEnd = castRay(rayOrigin, rayDirection, reach, ghostThreshold, solidGhostThreshold, hit, hitTile, endDistance, endAxis);
+#endif
 #ifdef ISO_RESULTS
 	isoGlassStops = false;
 #endif
@@ -3232,7 +3606,7 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 		uint(rayEnd == RAY_HIT ? (hit.part & 7) : 0) | uint((rayEnd == RAY_HIT ? hit.axis : endAxis) + 1) << 4 | uint(hit.ghost) << 8 | uint(hit.glass) << 9 | uint(hit.emissive) << 10 | uint(rayEnd) << 12
 			| hit.color << 16,
 		uint(hit.voxel.x) | uint(hit.voxel.y) << 8 | uint(hit.voxel.z) << 16,
-		floatBitsToUint(rayEnd == RAY_HIT ? hit.t : endDistance)));
+		floatBitsToUint((rayEnd == RAY_HIT ? hit.t : endDistance) + primeShift))); // (from where the walk would have begun)
 #endif
 
 #ifdef ISO_RESULTS
@@ -3349,13 +3723,24 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 			}
 			float share = min(GlassMirrorMost, GlassMirror + (1.0 - GlassMirror) * glancing * glancing);
 			if (uGoggles == 0) fullColor = through * 0.85 + vec3(150.0, 180.0, 205.0) * 0.15;
+#ifdef MIRROR_RECORD
+			mirrorKind = 2u;
+			mirrorFrom = pane + mirrored * 0.5;
+			mirrorWay = mirrored;
+			mirrorShare = vec3(share);
+			fullColor *= 1.0 - share;
+#else
 			vec3 seen = mirrorSeen(pane + mirrored * 0.5, mirrored, min(uMaxDistance, 480.0), blockColumn, blockRow);
 			fullColor = mix(fullColor, seen, share);
+#endif
 			fullColorSet = true;
 		}
 #endif
 	}
 	rayFullColor = fullColorSet ? fullColor : paletteRgb(color);
+#ifdef MIRROR_RECORD
+	if (!fullColorSet) mirrorKind = 0u; // (the palette's colour shown: no mirror in it)
+#endif
 #ifdef LIGHT_SHAFTS
 	if (uLightShaftsOn != 0) rayFullColor = lightShafts(rayFullColor, rayDirection, distanceAlongRay);
 #endif
@@ -3379,6 +3764,7 @@ int foveaStep(ivec2 at)
 	return away < uFovea.x ? 1 : away < uFovea.y ? 2 : 4;
 }
 
+#if !defined(MIRROR_WALK) && !defined(LEAN_LIGHT)
 void main()
 {
 	// With "VR foveation", away from the eye's view axis only the first pixel of each 2 x 2 or 4 x 4 casts a ray, through
@@ -3443,15 +3829,202 @@ void main()
 #ifdef ISO_KEPT
 	isoKept = uvec2(0u);
 #endif
+#ifdef WALK_PASS
+	outHit = uvec4(0u); // (nothing walked: the shading pass walks or colours it itself)
+	uint walkColor, walkGlow;
+	float walkDepth;
+	shadeRay(rayOffset, true, walkColor, walkDepth, walkGlow, rayFullColor);
+#elif defined(LIGHT_PASS)
+	uint lightColor, lightGlow;
+	float lightDepth;
+	shadeRay(rayOffset, true, lightColor, lightDepth, lightGlow, rayFullColor);
+	outLight = uvec4(floatBitsToUint(sunBlockedFound), floatBitsToUint(creaseFound), 0u, 0u);
+#elif defined(LAMP_PASS)
+	uint lampColor, lampGlow;
+	float lampDepth;
+	shadeRay(rayOffset, true, lampColor, lampDepth, lampGlow, rayFullColor);
+	outLamps = uvec4(0u, 0u, lampAnswers);
+#else
 	shadeRay(rayOffset, true, outColor, outDepth, outGlow, rayFullColor);
+#if defined(ISO_RESULTS) && !defined(GLES)
+	outTrue = vec4(rayFullColor.bgr / 255.0, float(outGlow) / 255.0); // (blue first, as the CPU keeps it: read back as it lies, see FirstPersonGpu.cpp's trueSwizzled)
+#else
 	outTrue = vec4(rayFullColor / 255.0, float(outGlow) / 255.0);
+#endif
+#endif
 #ifdef ISO_KEPT
 	outIsoKept = isoKept;
 #endif
-#ifdef MIRROR_FLAGS
+#ifdef MIRROR_RECORD
+	// (where from: 21 bits a coordinate, x | y << 21 | z << 42, in two numbers; the share: a byte a colour channel)
+	uvec3 fixedFrom = uvec3(clamp(mirrorFrom * 1024.0 + 0.5, vec3(0.0), vec3(2097151.0)));
+	uvec3 shareBytes = uvec3(clamp(mirrorShare, vec3(0.0), vec3(1.0)) * 255.0 + 0.5);
+	vec2 folded = foldWay(mirrorWay);
+	outFlags = mirrorKind == 0u ? 0u : shareBytes.r | shareBytes.g << 8 | shareBytes.b << 16 | mirrorKind << 24;
+	outMirrorRay = mirrorKind == 0u ? uvec4(0u) : uvec4(fixedFrom.x | fixedFrom.y << 21, fixedFrom.y >> 11 | fixedFrom.z << 10, floatBitsToUint(folded.x), floatBitsToUint(folded.y));
+#elif defined(MIRROR_FLAGS)
 	outFlags = mirrorWanted ? 1u : 0u;
 #endif
 }
+#elif defined(MIRROR_WALK)
+// The mirror pass (see MIRROR_RECORD): the pixels the first go noted a mirror's ray for; that ray walked, and what it meets
+// (mirrorSeen), as much as the pixel takes of it, added to the pixel's full colour (blended so by the card).
+void main()
+{
+	ivec2 at = ivec2(gl_FragCoord.xy);
+	uint noted = texelFetch(uMirrorFlags, at, 0).r;
+	if ((noted >> 24) == 0u) discard;
+	uvec4 ray = texelFetch(uMirrorRays, at, 0);
+	vec3 from = vec3(float(ray.x & 0x1FFFFFu), float(ray.x >> 21 | (ray.y & 0x3FFu) << 11), float(ray.y >> 10)) / 1024.0;
+	vec3 way = unfoldWay(vec2(uintBitsToFloat(ray.z), uintBitsToFloat(ray.w)));
+	rayPixel = at;
+	fullColorSet = false;
+	fullColor = vec3(0.0);
+	vec3 seen = mirrorSeen(from, way, min(uMaxDistance, (noted >> 24) == 2u ? 480.0 : 640.0), at.x, at.y);
+	vec3 share = vec3(float(noted & 255u), float((noted >> 8) & 255u), float((noted >> 16) & 255u)) / 255.0;
+	outAdded = vec4(seen * share / 255.0, 0.0);
+}
+#elif defined(LEAN_LIGHT)
+// The light pass, lean (see FirstPersonGpu.cpp, lightFirst): each pixel's ray as shadeRay sets it up in first person (one a
+// pixel, no foveation, no cut), the walk pass's hit, and from them alone the two things the light pass finds: the share of
+// the sun's rays blocked (the sun map first, as shadeHit) and the crease, as shadeHit finds them, wherever shadeHit may ask
+// (a little more often: it takes them only where it gets to them). The whole shading, which the light pass was built from,
+// isn't in it: a card runs it with few registers.
+void main()
+{
+	rayPixel = ivec2(gl_FragCoord.xy);
+	outLight = uvec4(floatBitsToUint(-1.0), floatBitsToUint(-1.0), 0u, 0u);
+	int blockColumn = rayPixel.x, blockRow = rayPixel.y;
+	int topRow = blockRow * uPixelSize, leftColumn = blockColumn * uPixelSize;
+	vec2 offset = uRayOffset;
+	float planeV = uEyePlane.z > 0.0 ? (uEyePlane.y - (float(topRow) + float(uPixelSize) * (0.5 + offset.y))) / uEyePlane.z
+		: (1.0 - (float(topRow) + float(uPixelSize) * (0.5 + offset.y)) * 2.0 / float(uViewSize.y)) * uHalfPlane.y;
+	float planeU = uEyePlane.z > 0.0 ? ((float(leftColumn) + float(uPixelSize) * (0.5 + offset.x)) - uEyePlane.x) / uEyePlane.z
+		: ((float(leftColumn) + float(uPixelSize) * (0.5 + offset.x)) * 2.0 / float(uViewSize.x) - 1.0) * uHalfPlane.x;
+	// (the ray as shadeRay starts it, the walk's distances counted from there: 3DIso's parallel rays or far eye each from its
+	// own place near the map, and with a cut from where it enters the map under it; see shadeRay)
+	vec3 orthoAcross = (planeU * uRight + planeV * uUp) * uOrthoSpan;
+	vec3 rayDirection = uOrtho == 1 ? uForward : uForward + planeU * uRight + planeV * uUp;
+	rayDirection.z /= ZScale;
+	float directionLength = sqrt(rayDirection.x * rayDirection.x + rayDirection.y * rayDirection.y + rayDirection.z * rayDirection.z);
+	rayDirection /= directionLength;
+	vec3 rayOrigin = uEye;
+	const float OrthoBack = 4096.0;
+	if (uOrtho == 1)
+	{
+		vec3 start = orthoAcross - uForward * OrthoBack;
+		start.z /= ZScale;
+		rayOrigin = uOrthoCentre + start;
+	}
+	else if (uOrtho == 2)
+	{
+		vec3 crossing = orthoAcross;
+		crossing.z /= ZScale;
+		rayOrigin = uOrthoCentre + crossing - rayDirection * OrthoBack;
+	}
+	if (uClipTop > 0.0)
+	{
+		bool uncut = uCutFade > 0.0 && dither(blockColumn + 3, blockRow + 1) < uCutFade;
+		float softCut = uClipSoftness > 0.0 ? -dither(blockColumn + 1, blockRow + 2) * uClipSoftness : 0.0;
+		vec3 high = vec3(float(uSize.x) * 16.0, float(uSize.y) * 16.0, uncut ? float(uSize.z) * 24.0 : uClipTop + softCut), low = vec3(0.0, 0.0, uClipBottom);
+		float enter = 0.0, leave = 1e30;
+		for (int axis = 0; axis < 3; ++axis)
+		{
+			if (abs(rayDirection[axis]) < 1e-9) { if (rayOrigin[axis] < low[axis] || rayOrigin[axis] >= high[axis]) leave = -1.0; continue; }
+			float nearSide = (low[axis] - rayOrigin[axis]) / rayDirection[axis], farSide = (high[axis] - rayOrigin[axis]) / rayDirection[axis];
+			enter = max(enter, min(nearSide, farSide));
+			leave = min(leave, max(nearSide, farSide));
+		}
+		if (leave <= enter + 0.02) return; // (no walk: nothing met)
+		enter += 0.01;
+		rayOrigin = clamp(rayOrigin + rayDirection * enter, low, high - vec3(0.001));
+	}
+#ifdef ISO_KEPT
+	outIsoKept = uvec2(0u); // (nothing met: nothing kept)
+#endif
+	uvec4 walked = texelFetch(uWalkedHit, rayPixel, 0);
+	if ((walked.y >> 31) == 0u) return;
+	Hit hit;
+	hit.color = 0u; hit.t = 0.0; hit.axis = -1; hit.part = 0; hit.voxel = ivec3(0); hit.glassT = 0.0; hit.glassAxis = -1;
+	int hitTile, endAxis;
+	float endDistance;
+	if (walkedHit(walked, hit, hitTile, endDistance, endAxis) != RAY_HIT) return;
+	vec3 normal = vec3(0.0, 0.0, 1.0);
+	if (hit.axis >= 0)
+	{
+		normal.z = 0.0;
+		normal[hit.axis] = rayDirection[hit.axis] > 0.0 ? -1.0 : 1.0;
+	}
+	float closed = -1.0, blocked = -1.0;
+#ifdef ISO_KEPT
+	// 3DIso drawn on the card whole (see FirstPersonGpu.cpp, keepIsoShading): this place's sun shadow and crease as the last
+	// frame found them, where its pixel showed the same place on the same face, as the old 3DIso program keeps them; found
+	// only where the picture shows something new. Kept in quarters and in 16383rds, found or taken alike.
+	float keptBlocked = -1.0, keptCrease = -1.0;
+	isoKept = uvec2(0u);
+	if (hit.axis >= 0 && hitTile < 0x1FFFFF)
+	{
+		ivec3 voxel = clamp(hit.voxel, ivec3(0), ivec3(15, 15, 23));
+		int perLevel = uSize.x * uSize.y;
+		ivec3 tileAt = ivec3(hitTile % uSize.x, (hitTile / uSize.x) % uSize.y, hitTile / perLevel);
+		vec3 within = clamp(rayOrigin + rayDirection * hit.t - vec3(tileAt * CellVoxels + voxel), 0.0, 0.999) * 4.0;
+		uint quarters = hit.axis == 0 ? uint(within.y) | uint(within.z) << 2 : hit.axis == 1 ? uint(within.x) | uint(within.z) << 2 : uint(within.x) | uint(within.y) << 2;
+		uint faceIndex = uint(hit.axis * 2 + (normal[hit.axis] < 0.0 ? 1 : 0));
+		uint turnStep = uint(((blockRow + 3 + uDitherShift.y) & 3) * 4 + ((blockColumn + 1 + uDitherShift.x) & 3)); // (as the sun's rays below)
+		isoKept = uvec2((uint(hitTile) + 1u) | quarters << 21 | faceIndex << 25 | turnStep << 28, uint(voxel.x) | uint(voxel.y) << 4 | uint(voxel.z) << 8);
+		ivec2 from = ivec2(gl_FragCoord.xy) + uIsoKeptShift;
+		if (uIsoKeptOn != 0 && all(greaterThanEqual(from, ivec2(0))) && all(lessThan(from, textureSize(uIsoKept, 0))))
+		{
+			uvec2 was = texelFetch(uIsoKept, from, 0).xy;
+			if ((was.x & 0x0FFFFFFFu) == (isoKept.x & 0x0FFFFFFFu) && (was.y & 0x1FFFu) == isoKept.y)
+			{
+				if ((was.y & (1u << 13)) != 0u && was.x == isoKept.x) keptBlocked = float((was.y >> 14) & 7u) * 0.25;
+				else was.y &= ~(15u << 13);
+				if ((was.y & (1u << 17)) != 0u) keptCrease = float(was.y >> 18) / 16383.0;
+				isoKept.y = was.y;
+			}
+		}
+	}
+	if (uAmbientOcclusion != 0 && !hit.emissive && hit.t < CreaseFadeTo)
+	{
+		closed = keptCrease;
+		if (closed < 0.0)
+		{
+			uint share = uint(clamp(crease(rayOrigin + rayDirection * hit.t + normal * 0.5, normal), 0.0, 1.0) * 16383.0 + 0.5);
+			closed = float(share) / 16383.0;
+			if (isoKept.x != 0u) isoKept.y = (isoKept.y & 0x1FFFFu) | 1u << 17 | share << 18;
+		}
+	}
+#else
+	if (uAmbientOcclusion != 0 && !hit.emissive && hit.t < CreaseFadeTo) closed = crease(rayOrigin + rayDirection * hit.t + normal * 0.5, normal);
+#endif
+	float daylight = uUnderwater != 0 || uOvercast != 0 || uSky == SkyVoid ? 0.0 : 1.0 - uNight;
+	if (daylight > 0.3 && dot(normal, uSunDir) > 0.05 && hit.t < 640.0)
+	{
+#ifdef ISO_KEPT
+		if (keptBlocked >= 0.0) blocked = keptBlocked;
+		else
+		{
+#endif
+		vec3 surfacePoint = rayOrigin + rayDirection * hit.t + normal * 1.5;
+		int sunRays = uSoftShadows != 0 ? 4 : 1;
+		float found = 0.0;
+		int sunSays = sunRays == 1 ? sunMapSays(surfacePoint, normal) : 0; // (surely in the sun or its shadow: no ray)
+		if (sunSays != 0) sunRays = 0;
+		if (sunSays < 0) found = 1.0;
+		blocked = sunRaysBlocked(surfacePoint, blockColumn, blockRow, sunRays, found);
+#ifdef ISO_KEPT
+		blocked = float(uint(clamp(blocked, 0.0, 1.0) * 4.0 + 0.5)) * 0.25;
+		if (isoKept.x != 0u) isoKept.y = (isoKept.y & ~(15u << 13)) | 1u << 13 | uint(blocked * 4.0 + 0.5) << 14;
+		}
+#endif
+	}
+	outLight = uvec4(floatBitsToUint(blocked), floatBitsToUint(closed), 0u, 0u);
+#ifdef ISO_KEPT
+	outIsoKept = isoKept;
+#endif
+}
+#endif
 )";
 
 /**
@@ -3486,6 +4059,58 @@ void main()
 	float endDistance;
 	// (as the shadows' rays walk: ghosts seen through, glass too, see shadowed)
 	if (castRay(origin, direction, 4096.0, 2.0, 2.0, hit, hitTile, endDistance, endAxis) == RAY_HIT) outSun = uSunMapTop - (enter + hit.t);
+}
+)";
+
+// A light's shadow map (see lightMapShadow): its row of six faces, a texel a way out from the light (the face's axis one
+// way or the other, the next two axes across it); from where the light's own shape ends (uLightStart: the rays of the
+// lights' shadows stop short of it, see pointLight) the walk as the shadows' rays walk, to the light's reach.
+const char *const LightMapSource = R"(
+uniform vec3 uLightAt;
+uniform float uLightStart, uLightReach;
+uniform vec4 uLightCone; // a light that goes one way (the flashlight's): that way, and the least cosine with it (-2: every way)
+uniform int uLightRow, uLightMapSide;
+void main()
+{
+	ivec2 at = ivec2(gl_FragCoord.xy);
+	int face = at.x / uLightMapSide, axis = face / 2;
+	vec2 across = (vec2(at.x - face * uLightMapSide, at.y - uLightRow * uLightMapSide) + 0.5) / float(uLightMapSide) * 2.0 - 1.0;
+	vec3 way = vec3(0.0);
+	way[axis] = (face & 1) != 0 ? -1.0 : 1.0;
+	way[(axis + 1) % 3] = across.x;
+	way[(axis + 2) % 3] = across.y;
+	vec3 direction = normalize(way);
+	gl_FragDepth = 1.0; // (nothing met: far)
+	if (dot(direction, uLightCone.xyz) < uLightCone.w) return; // (no light that way: no shadow to find)
+	vec3 start = uLightAt + direction * uLightStart;
+	vec3 high = vec3(uSize) * CellSize;
+	float segmentStart = 0.0, segmentEnd = 1.0e9;
+	int enterAxis = -1;
+	if (!slab(start.x, direction.x, 0.0, high.x, segmentStart, segmentEnd, 0, enterAxis) || !slab(start.y, direction.y, 0.0, high.y, segmentStart, segmentEnd, 1, enterAxis)
+		|| !slab(start.z, direction.z, 0.0, high.z, segmentStart, segmentEnd, 2, enterAxis)) return;
+	float enter = max(segmentStart, 0.0), reach = uLightReach - uLightStart;
+	if (enter >= reach || enter >= segmentEnd) return;
+	vec3 origin = clamp(start + direction * enter, vec3(0.0), high - vec3(0.001));
+	Hit hit;
+	int hitTile, endAxis;
+	float endDistance;
+	// (as the shadows' rays walk: ghosts seen through, glass too, see walkShadow)
+	if (castRay(origin, direction, reach - enter, 2.0, 2.0, hit, hitTile, endDistance, endAxis) == RAY_HIT) gl_FragDepth = clamp((uLightStart + enter + hit.t) / LightMapDepth, 0.0, 1.0);
+}
+)";
+
+// The pointer's patch of the effects' notes (see FirstPersonGpu.cpp, packPatch): each note's four numbers as eight halves
+// of 16 bits, whole numbers a float holds exactly, in a small float picture: a card reads floats back while it goes on
+// drawing, where one (NVIDIA's) waits for its whole frame to give back whole numbers.
+const char *const PatchPackSource = R"(
+uniform usampler2D uNotes;
+uniform ivec2 uPatchAt;  // the patch's first pixel in the notes
+layout(location = 0) out vec4 outHalves;
+void main()
+{
+	ivec2 at = ivec2(gl_FragCoord.xy);
+	uvec4 note = texelFetch(uNotes, uPatchAt + ivec2(at.x / 2, at.y), 0);
+	outHalves = vec4((at.x & 1) == 0 ? note & uvec4(0xFFFFu) : note >> 16u);
 }
 )";
 
@@ -3794,7 +4419,7 @@ uniform sampler2D uBodyDepth;           // ... and how far ahead it is there
 uniform int uBodyOutlines;              // 1: some body has a hitbox's outline round it (see outlineOwner)
 uniform samplerBuffer uPrims;           // the primitives, EffectTexels texels each
 uniform usamplerBuffer uBytes;          // the sprites' pixels and opacity maps
-uniform usamplerBuffer uBins;           // a number per bin of the screen (and one more): where its list starts; then the lists, a primitive's number each
+uniform usamplerBuffer uBins;           // a number per bin of the screen (and one more): where its list starts; then the lists, a primitive's number each (| EffectWholeBin: its box covers all of the bin)
 uniform vec3 uForward, uRight, uUp, uLevelRight, uLevelUp; // the camera, in true proportions (see FirstPersonView::updateBasis)
 uniform vec2 uLevel;                    // straight ahead along the ground
 uniform float uEyeZ, uFocal;            // the eye's height in voxels; the focal length in pixels
@@ -3963,22 +4588,27 @@ void main()
 	int listEnd = int(texelFetch(uBins, bin + 1).r);
 	for (int entry = int(texelFetch(uBins, bin).r); entry < listEnd; ++entry)
 	{
-		int number = int(texelFetch(uBins, entry).r), base = number * EffectTexels;
+		uint listed = texelFetch(uBins, entry).r;
+		int number = int(listed & (EffectWholeBin - 1u)), base = number * EffectTexels;
 		if (number < uFirstPrim || number >= uEndPrim) continue;
-		vec4 box = prim(base, 1);
-		if (float(pixel.x) < box.x || float(pixel.y) < box.y || float(pixel.x) >= box.z || float(pixel.y) >= box.w) continue;
+		// (A primitive whose box covers all of the bin is in it at each of its pixels: its box isn't looked at.)
+		if ((listed & EffectWholeBin) == 0u)
+		{
+			vec4 box = prim(base, 1);
+			if (float(pixel.x) < box.x || float(pixel.y) < box.y || float(pixel.x) >= box.z || float(pixel.y) >= box.w) continue;
+		}
 		vec4 head = prim(base, 0);
 		int kind = int(head.x), flags = int(head.y);
 		if (kind == EffectSprite)
 		{
 			// FirstPersonView::drawSprite: where the ray meets the sprite (its lying rows on the floor in
 			// front of the anchor, the rest on the card), which of its pixels that is, and the pixel put.
-			// (Smoke where the pixel has its fill of it already adds nothing: passed over before anything is worked out.)
-			if ((flags & 16) != 0)
-			{
-				float fill = prim(base, 8).w;
-				if (fill > 0.0 && float(smokeVeil) >= fill) continue;
-			}
+			// (Passed over before anything is worked out: smoke where the pixel has its fill of it already, which adds nothing;
+			// and a sprite whose nearest point is no nearer than what the pixel shows, as every pixel of it would fail the
+			// depth test below. Texel 9: the nearest point's depth, -1e9 where it isn't known; the smoke's cap.)
+			vec4 t9 = prim(base, 9);
+			if (t9.z > 0.0 && float(smokeVeil) >= t9.z) continue;
+			if (max(1.0, t9.y - head.w) >= depth) continue;
 			vec4 t2 = prim(base, 2), t3 = prim(base, 3), t4 = prim(base, 4), t5 = prim(base, 5), t6 = prim(base, 6), t7 = prim(base, 7), t8 = prim(base, 8);
 			vec3 anchor = t2.xyz, cardUp = t3.xyz, cardFacing = t4.xyz;
 			float anchorAcross = t2.w, anchorFacing = t3.w, anchorAlong = t4.w, columnSize = t5.x, rowSize = t5.y, lyingRowSize = t5.z, floorHeight = t5.w,
@@ -3999,15 +4629,16 @@ void main()
 				if (facing <= 1e-9) continue;
 				distance = anchorFacing / facing;
 				spriteRow = anchorY - dot(ray * distance - anchor, cardUp) / rowSize;
-				if (ray.z * distance / ZScale < t8.x || ray.z * distance / ZScale >= prim(base, 9).x) continue; // (nothing of the card below the floor it stands on, nor above the floor over its head)
+				if (ray.z * distance / ZScale < t8.x || ray.z * distance / ZScale >= t9.x) continue; // (nothing of the card below the floor it stands on, nor above the floor over its head)
 			}
 			if (!(distance >= 1.0 && spriteRow >= 0.0 && spriteRow < float(spriteHeight))) continue;
+			float spriteDepth = max(1.0, distance - head.w);
+			if (spriteDepth >= depth) continue; // (behind what the pixel shows: its bytes aren't looked at)
 			int spriteX = int(floor(anchorX + (dot(ray, uLevelRight) * distance - anchorAcross) / columnSize));
 			if (spriteX < 0 || spriteX >= spriteWidth) continue;
 			int spriteAt = int(floor(spriteRow)) * spriteWidth + spriteX;
 			uint spriteColor = texelFetch(uBytes, pixelsAt + spriteAt).r;
-			float spriteDepth = max(1.0, distance - head.w);
-			if (spriteColor == 0u || spriteDepth >= depth) continue;
+			if (spriteColor == 0u) continue;
 			if ((flags & 8) != 0) lastPile = uint(number + 1);
 			uint ownColours = (flags & 4) != 0 ? 1u : 0u;
 			int shade = int(head.z);
@@ -4166,6 +4797,7 @@ void main()
 		{
 			// A square of pixels in front of the scene (an edge dot, a particle, the aimed path's dots).
 			vec4 t2 = prim(base, 2);
+			vec4 box = prim(base, 1);
 			if ((flags & 4) != 0 && (pixel.x == int(box.x) || pixel.x == int(box.z) - 1) && (pixel.y == int(box.y) || pixel.y == int(box.w) - 1)) continue; // (its corners rounded off)
 			if ((flags & 8) != 0 ? head.w > depth + t2.x : head.w >= depth + t2.x) continue;
 			float threshold = dither(pixel.x, pixel.y);

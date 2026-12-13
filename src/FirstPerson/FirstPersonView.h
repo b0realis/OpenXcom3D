@@ -88,6 +88,11 @@ class BattleItem;
 namespace FirstPerson { class DamageNumbers; }
 struct AmbientScene;
 
+/// How many times the renderer on the graphics card was opened again (the self-check found the card's compiler wrong: see
+/// FirstPersonViewGpu.cpp, reopenWithLlvm): what a view or the mode keeps of the card's from before (a frame started ahead,
+/// a picture left there and its fence) is forgotten, never handed to the new one.
+unsigned firstPersonGpuGeneration();
+
 /// VR's weapon in hand (see FirstPersonView::setHeldModel): voxels across for each of the desktop weapon's own units. Held
 /// where the desktop draws it, its muzzle sits about 12 voxels (1.2 m) out, as far as the desktop's shots start from the
 /// eye (see beginShot), and its near end about a third of a metre in front of the eye; in a hand, a rifle is about 0.7 m.
@@ -454,6 +459,24 @@ public:
 		pixels = _cardPicture.data();
 		return true;
 	}
+	/// This frame as the graphics card put it together and left there for the game's window to show (first person on the
+	/// engine's OpenGL output, see gpuPresent): its texture, and the fence the window waits for before showing it. Taken once.
+	bool cardOnCard(unsigned &texture, void *&fence)
+	{
+		if (!_cardOnCard || _cardGeneration != firstPersonGpuGeneration()) return false; // (one of a card opened again since: gone)
+		texture = _cardTexture;
+		fence = _cardFence;
+		_cardOnCard = false;
+		_cardFence = nullptr;
+		return true;
+	}
+	/// Whether this frame was left on the card (see cardOnCard), not taken yet.
+	bool cardOnCardWaiting() const { return _cardOnCard; }
+	/// 3DIso drawn and shown on the card, the whole frame (a player, GitHub issue #309; the owner: "It should be drawn from the
+	/// card and no ping-pong with the cpu"): its rays, units, items and effects by the card's passes, as the turned view's, on
+	/// the map's own slant too; its frame left on the card for the game's window (see gpuPresent, FirstPersonMode::blit).
+	void setIsoOnCard(bool on) { _isoOnCard = on; }
+	bool isoOnCard() const { return _isoOnCard; }
 	/// Uses another view's voxel models instead of building its own (a small extra view). Set
 	/// before the battle, so the models aren't built twice.
 	void shareCache(FirstPersonView *owner);
@@ -1057,6 +1080,12 @@ private:
 	void drawIsoTurnedMarks();
 	/// 3DIso: the map's own marks drawn by us (extra "layer"; always turned): the path, the cursor, the selected soldier's arrow.
 	void drawIsoLayer();
+	/// 3DIso's layer drawn in two goes on the card (see drawPass): 1 its lines alone, recorded with the units and effects and
+	/// drawn by the card against its own depth; 2 then its flat parts alone (numbers, frames, the soldier's arrow) over the
+	/// empty picture. 0: all of it at once. Its lines drawn on the processor after the card's passes fetched the card's whole
+	/// depth every frame (8 ms at 1280x800 on a slow processor: a player, GitHub issue #309).
+	int _isoLayerPart = 0;
+	bool _isoLayerLinesRecorded = false;
 	/// 3DIso: the smooth versions of the terrain frames in sight, when a map pixel is big enough on the view for them (see upscaled).
 	void prepareIsoSmoothArt();
 	/// 3DIso on the card: the map's order of each pixel from what its ray met (see FirstPersonViewGpu.cpp).
@@ -1110,6 +1139,12 @@ private:
 	struct IsoPartArt { const Uint8 *pixels = nullptr; const SDL_Surface *smooth = nullptr; int width = 0, height = 0, pitch = 0, yOffset = 0, shade = 0; };
 	struct IsoTileArt { IsoPartArt part[4]; int top = 0, bottom = 0; bool westWall = false, any = false; }; // (top, bottom: the rows its frames cover, from its tile's place)
 	std::vector<IsoTileArt> _isoArt;
+	std::vector<int> _isoPreparedTiles;
+	// At an integral level cut the foremost opaque sprite part depends only on the map pixel.
+	// Its lighting and depth still use the precise ray for each display pixel.
+	std::vector<Uint32> _isoSpriteOwners;
+	int _isoOwnerX = 0, _isoOwnerY = 0, _isoOwnerWidth = 0, _isoOwnerHeight = 0;
+	void prepareIsoSpriteOwners();
 	void prepareIsoTileArt();
 	/// 3DIso on the card (research): the original art's painter there too (see paintIso in FirstPersonGpuShaders.h). The
 	/// frames the tiles show go up once into a store, a slot each (its pixels, and its smooth version at the store's
@@ -1307,6 +1342,9 @@ private:
 	bool _enclosed = false;                             // underground all the way up: rock beyond every edge, and above the map
 	Uint8 _rockBase = 0;                                // the rock's colour, from the map's own rock round its edge (0: the plain rock colour)
 	std::vector<TileView> _tileViews;                   // this frame's snapshot of every tile: what the rays read
+	/// The tiles seen that burn or smoke (or the game says burn), in the map's order, as the last snapshot found them (see
+	/// snapshotTiles): the loops over fire and smoke walk these, not every tile of the map (each a Tile far off in memory).
+	std::vector<int> _fireAndSmokeTiles;
 	int _hiddenFloor = -1;                              // a floor left out: the lift platform the camera rides through
 	// What the last snapshot of all the tiles was taken with (a change in any takes every tile's afresh), and the tiles a door swung through then
 	int _snapshotHiddenFloor = -1;
@@ -1548,6 +1586,26 @@ private:
 	void snapshotTiles();
 	/// What changed on a tile since the last frame: doors, burnt-out fires, destruction.
 	bool noticeTileChanges(int index, Tile *tile);
+	/// Whether noticeTileChanges would find nothing on a tile: its walls, its parts shown and its fire as last frame's (it
+	/// reads, changes nothing: safe on the view's threads, see snapshotTiles).
+	bool quietTile(int index, Tile *tile) const;
+	/// Whether noteLightsAndDevices would note anything for a tile (reads, changes nothing).
+	bool hasLightsOrDevices(const Tile *tile, const TileView &tileView) const;
+	std::vector<Uint8> _snapshotQuiet; // per tile, a frame's snapshot on the view's threads: 1 left to the game's thread, 2 lights or devices to note there, 4 fire or smoke
+	std::vector<Uint8> _objectBehind; // per tile, at the frame's snapshot: its object drawn behind the units (Tile::isBackTileObject), for 3DIso's map order (see isoKeysSetup)
+	// The snapshot read by what changed (see snapshotTiles): OXCE's tiles' change count at this view's last (Tile::noteChange),
+	// its per-tile findings whole and of this map, frames still read whole, the rolling share read all the same, the eye then
+	// and the light's switches then; per tile: smoke or fire seen, lights or devices to note, restless; their lists; this
+	// frame's tiles read anew (for the card, see FirstPersonGpu::Frame::changedTiles), and whether only those were.
+	Uint32 _snapshotSeenCount = 0;
+	bool _snapshotTrackReady = false;
+	int _snapshotFullFrames = 0, _snapshotRoll = 0;
+	double _snapshotEye[3] = {};
+	Uint64 _snapshotLightKey = 0;
+	std::vector<Uint8> _snapshotSmoke, _snapshotLit, _snapshotMark, _restlessByte;
+	std::vector<int> _litTiles, _restlessList, _snapshotChanged;
+	bool _restlessStale = true, _snapshotTracked = false;
+	void setRestless(int index, bool restless);
 	/// The part of a tile's snapshot that is read afresh every frame: its light, the fog of war, its smoke and fire.
 	void snapshotTileLight(int index, Tile *tile);
 	/// Notes a tile's parts and fire on the first frame, so later frames can tell changes.
@@ -1731,6 +1789,7 @@ private:
 	bool _gpuLogged = false; // the log has this view's line about the graphics card
 	bool _hasLightShafts = false;                        // ... and it has light in the air in it (setting "Light shafts")
 	bool _wantsTrueColor = false, _hasTrueColor = false; // the world in full colour too: asked for, and had for the frame drawn last
+	bool _isoOnCard = false; // (3DIso, the whole frame on the card: see setIsoOnCard)
 	std::vector<Uint32> _trueColor;                      // ... a pixel each, from the card
 	std::vector<Uint8> _rayColors;                       // ... and the palette colour each pixel had from its ray
 	/// Opens the graphics card's renderer ahead of its first frame, if the setting asks for it.
@@ -1852,6 +1911,8 @@ private:
 		int depthBlockColumns = 0;                     // a square where everything is nearer than the sprite isn't looked at (see cullSmokeDraws)
 		int capLevels = 0;                             // above 0: see-through smoke builds up on a pixel to this (of SeeThroughLevels) and no further (see _smokeVeil)
 		bool steady = false;                           // the sprite and its opacity map stay as they are and where they are through the frame (the smoke's, kept by the view): the card looks them up by where they are
+		int *atlasAt = nullptr;                        // if given (a steady sprite that never changes, the smoke's: see SoftSmoke::atlasAt), where its bytes are in the card's
+		Uint32 *atlasGeneration = nullptr;             // sprite atlas, kept from frame to frame, and the atlas's generation then (see gpuRecordSprite)
 	};
 	SeeThroughSprite _faintPile = { nullptr, 1.0f };    // how the pile pointed at past is drawn (see drawFloorItems)
 	/// A standing sprite isn't cut off below any floor (see SpriteDraw::floorCut, floorUnderside).
@@ -1953,6 +2014,12 @@ private:
 	int _gpuPresenting = 0;              // this frame: 0 no; 1 yes; 2 beside the usual way, the two compared
 	float _gpuFlameGlow = 0.0f;          // ... a burning soldier's flames light the lower part of the picture this strongly (see drawBurning)
 	bool _hasCardPicture = false;        // the frame drawn last was put together on the card
+	bool _cardOnCard = false;            // ... and left there for the game's window (see cardOnCard): its texture and fence
+	unsigned _cardTexture = 0;
+	void *_cardFence = nullptr;
+	unsigned _cardGeneration = 0;        // the renderer's opening (firstPersonGpuGeneration) what the view keeps of the card's is from
+	/// What the view keeps of the card's from before it was opened again (see firstPersonGpuGeneration), forgotten.
+	void gpuForgetOldCard();
 	std::vector<Uint32> _cardPicture;    // ... it, a 0xFFRRGGBB number a pixel
 	std::vector<Uint8> _gpuBeforeLast;   // (the check) the picture before the CPU's last passes
 	/// Puts the frame together on the card, once the CPU's last passes are drawn.
@@ -2038,7 +2105,7 @@ private:
 	void gpuRecordBody(const DrawStep &step);
 	void recordVoxelUnit(const VoxelUnitModel &body, int walkPhase, int facing, int direction, bool level, const double feet[3], double floorCut,
 		int shade, double scale, BattleUnit *unit, double fall = 0.0, bool items = true, BattleUnit *lyingBody = nullptr, const Tile *pile = nullptr, double faint = 1.0,
-		double ceilingCut = NoCeilingCut);
+		double ceilingCut = NoCeilingCut, bool charred = false);
 	std::map<const BattleUnit*, Uint32> _collapseStarts; // when each unit collapsing (the game's own fall) was first seen so
 	std::map<const BattleUnit*, int> _facingsWell;       // the way each unit faced, last seen well (a voxel body going down keeps it)
 	/// A unit's body's colours as its mod recolours its sprite now (see bodyRecolour): the table found for a frame of
@@ -2139,6 +2206,9 @@ private:
 		const double *away = nullptr, double length = 0.0, Uint8 paint = 0, double widening = 0.0);
 	/// Draws the top item lying on each discovered tile.
 	void drawFloorItems();
+	/// The tiles with something lying on them, in the map's order (see drawFloorItems, drawDownedIcons).
+	const std::vector<int> &tilesWithItems();
+	std::vector<int> _itemTiles; // (tilesWithItems's)
 	/// The discreet map edge (setting): small red dots on the floor along the edge.
 	void drawEdgeDots();
 	/// Draws smoke and fire on discovered tiles.
@@ -2148,6 +2218,8 @@ private:
 	struct SoftSmoke
 	{
 		Surface *colors = nullptr; std::vector<Uint8> opacity; bool smooth = false; // (smooth: an original frame from the upscaler)
+		mutable int atlasAt = -1;                         // where its bytes are in the card's sprite atlas (-1: not yet), for the atlas of
+		mutable Uint32 atlasGeneration = 0;               // this generation (see gpuRecordSprite): never looked for again while that lasts
 		mutable std::vector<int> runStart;                // each row's runs of coloured pixels, found once (see findRuns): where the
 		mutable std::vector<std::pair<int, int>> runs;    // row's runs begin in runs (one more at the end), and the runs themselves
 		/// Notes each row's runs of coloured pixels, once.

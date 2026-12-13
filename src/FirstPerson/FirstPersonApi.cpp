@@ -54,6 +54,8 @@
 #include <cstring>
 #include "../Engine/Screen.h"
 #include "../Engine/Surface.h"
+#include "../Engine/Palette.h"
+#include "FirstPersonChar.h"
 #include <algorithm>
 #include <map>
 #include "FirstPersonMode.h"
@@ -895,7 +897,7 @@ namespace
 /// 3 since a player's list of defaults on GitHub issue #299, all four parts on the owner's word (see gameplaySwitches,
 /// and "Graphics detail"'s Render scale, graphicsSwitches); 4 since the one row "Obliteration" (GitHub issue #310), no
 /// value changed: a profile from before it with "Universal obliteration" on, which held in every mod, plays Override.
-constexpr int PresetTables = 4;
+constexpr int PresetTables = 5;
 
 /// A preset's value for a setting it leaves as it is (the player's, or what another group of presets has made it).
 constexpr int Kept = -9999;
@@ -925,6 +927,7 @@ struct PresetSwitch
  */
 int presetValueIn(const PresetSwitch &presetSwitch, int preset, int tables)
 {
+	if (tables < 5 && std::string(presetSwitch.id) == "fpsHudIcons") return Kept;
 	int value = presetSwitch.values[preset];
 	if (tables < 3 && !presetSwitch.inTables2.empty()) value = presetSwitch.inTables2[preset];
 	if (tables < 2 && !presetSwitch.inTables1.empty()) value = presetSwitch.inTables1[preset];
@@ -1032,6 +1035,7 @@ const std::vector<PresetSwitch> &gameplaySwitches()
 		{ "fpsDamageNumbers",     &fpsDamageNumbers,     nullptr, { 0,    0,    1,    1,    1,    1 }, {}, false, {}, { 0, 0, 0, 1, 1, 1 } },
 		{ "fpsCrosshairDamage",   &fpsCrosshairDamage,   nullptr, { 0,    0,    0,    1,    1,    1 } },
 		{ "fpsGlowingOutlines",   &fpsGlowingOutlines,   nullptr, { 0,    0,    0,    1,    1,    1 } },
+		{ "fpsHudIcons",          nullptr, &fpsHudIcons,          { 0,    0,    0,    2,    0,    0 } },
 		{ "fpsDownedIcons",       nullptr, &fpsDownedIcons,       { 1,    2,    2,    2,    2,    2 }, { 1, 1, 1, 1, 2, 2 } },
 		{ "fpsWallPaint",         nullptr, &fpsWallPaint,         { 2,    2,    2,    2,    2,    2 }, { 1, 1, 1, 1, 2, 2 } },
 		{ "fpsSeeThroughCrops",   &fpsSeeThroughCrops,   nullptr, { 0,    1,    1,    1,    1,    1 } },
@@ -1589,7 +1593,7 @@ void createOptions(std::vector<OptionInfo> &options)
 #if defined(__linux__) && !defined(__ANDROID__)
 	// (Mesa's AMD_DEBUG given a value, an empty one, which Mesa reads as none, unless the player gave one: while the game
 	// still runs on one thread, as it does here, before the game's window. The card may be opened again later with it
-	// changed, on the renderer's thread while the game's runs on, see FirstPersonGpu.cpp, acoBuildsWrong: changing a
+	// changed, on the renderer's thread while the game's runs on, see FirstPersonGpu.cpp, settleCompiler: changing a
 	// variable's value is safe beside a thread reading the environment, adding one isn't.)
 	setenv("AMD_DEBUG", "", 0);
 #endif
@@ -1602,6 +1606,8 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsPreset", &fpsPreset, 1, "STR_FPS_PRESET", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsCustomPreset", &fpsCustomPreset, "", "", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsPresetTables", &fpsPresetTables, 0, "", category)); // (which tables of presets the profile has seen: see settlePresets; unlisted)
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsOpenGLOutputSet", &fpsOpenGLOutputSet, false, "", category)); // (the OpenGL output switched on for the GPU renderer, once: see FirstPerson::beforeDisplay; unlisted)
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsCardCompiler", &fpsCardCompiler, "", "", category)); // (Mesa's compiler found right for the card and its driver, see FirstPersonGpu::Compiler; unlisted)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsKeyDefaults", &fpsKeyDefaults, 0, "", category)); // (the defaults a profile from before was given, once each: see settleOptions; unlisted)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsMapZoom", &fpsMapZoom, 0, "", category)); // (the tactical map's zoom as the player last had it; 0: not chosen yet; unlisted)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsGraphicsDetail", &fpsGraphicsDetail, 1, "STR_FPS_GRAPHICS_DETAIL", category));
@@ -1822,7 +1828,7 @@ void createOptions(std::vector<OptionInfo> &options)
 	// 3DIso's aim (a player, GitHub issue #308: "having it on all the time is, functionally, more painful than I anticipated",
 	// "mouse on unit aims always at its center mass ... default off, while alt enables fine shooting"): 0 Classic, a straight
 	// shot fired from the map goes for its tile as the game aims it (a unit's middle), as before 1.18's exact aim; 1 Exact,
-	// for the point under the cursor; with Classic, Alt held as it fires gives the exact point (see FirstPersonMode::isoAimsExact).
+	// for the point under the cursor; with Classic, Shift held as it fires gives the exact point (see FirstPersonMode::isoAimsExact).
 	// First person keeps its own "Aim at exact point". Classic for new and older profiles alike (the owner's word).
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoAim", &fpsIsoAim, 0, "STR_FPS_ISO_AIM", category));
 	// (3DIso's level changes and art switches gliding, or at once as on the map: a player, GitHub issue #281)
@@ -2019,6 +2025,7 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsGlowingOutlines", &fpsGlowingOutlines, false, "STR_FPS_GLOWING_OUTLINES", category));
 	// Icons over the downed (unconscious) units in sight, for burning, bleeding, shock and
 	// stunned: off (0), over the body under the crosshair (1), over every body in sight (2).
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsHudIcons", &fpsHudIcons, 0, "STR_FPS_HUD_ICONS", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsDownedIcons", &fpsDownedIcons, 2, "STR_FPS_DOWNED_ICONS", category));
 	// With the key that shows which way the units face held: an arrow on each unit as well as the ring round its feet
 	// (a player, GitHub issue #245: the ring "under foot is unreliable to see, depending on height and distance").
@@ -2200,6 +2207,13 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsUp", &keyFpsUp, SDLK_PAGEUP, "STR_FPS_KEY_UP", category));
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsDown", &keyFpsDown, SDLK_PAGEDOWN, "STR_FPS_KEY_DOWN", category));
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsDoomMode", &keyFpsDoomMode, SDLK_INSERT, "STR_FPS_KEY_DOOM_MODE", category));
+}
+
+void mapIconColors(const SDL_Color *palette, Uint8 *colors)
+{
+	const int rgb[][3] = { {240,110,20}, {255,225,80}, {215,25,25}, {250,240,120}, {170,205,255}, {0,0,0}, {255,220,30}, {90,60,0} };
+	for (size_t i = 0; i < sizeof(rgb) / sizeof(*rgb); ++i)
+		colors[i] = nearestColor(palette, rgb[i][0], rgb[i][1], rgb[i][2]);
 }
 
 /**
@@ -2464,14 +2478,6 @@ void isoExactAim(BattlescapeState *state, BattleAction &action)
 }
 
 /**
- * Alt held as a shot fired from the map at 3DIso's picture leaves, for its exact point (see FirstPersonApi.h, FirstPersonMode::isoAltAims).
- */
-bool isoAltAims(BattlescapeState *state, const BattleAction &action)
-{
-	return FirstPersonMode::isoAltAims(state, action);
-}
-
-/**
  * Whether the player holds the "Safe path" key with OpenXcom3D's mod on (see Pathfinding::setSafePath): none bound, never.
  */
 bool safePathHeld(const SavedBattleGame *save)
@@ -2652,6 +2658,9 @@ void diedAsTurnBegan(SavedBattleGame *save, BattleUnit *unit, int healthBefore, 
  */
 void casualty(BattlescapeState *state, const BattleUnit *attacker, const BattleUnit *victim, const std::string &weapon, bool stunned, bool terrainBlast)
 {
+	// Casualty assessment follows all damage scripts, including ignition by this same hit.
+	if (!stunned && victim && victim->getFire() > 0 && state && state->getGame()->getSavedGame())
+		markCharred(state->getGame()->getSavedGame()->getSavedBattle(), victim);
 	FirstPersonMode::killFeedCasualty(state, attacker, victim, weapon, stunned, terrainBlast);
 }
 
@@ -3444,11 +3453,35 @@ const Surface *corpseFloorPicture(const SavedBattleGame *save, const BattleItem 
  */
 const Surface *corpseInventoryPicture(const SavedBattleGame *save, const BattleItem *item)
 {
-	if (!save || !item || !item->getUnit() || item->getRules()->getBattleType() != BT_CORPSE)
-	{
-		return nullptr;
-	}
+	if (!save || !item || !item->getUnit() || item->getRules()->getBattleType() != BT_CORPSE) return nullptr;
 	return corpsePicture(save->getMod(), item->getUnit(), true);
+}
+
+const Surface *charredCorpsePicture(const SavedBattleGame *save, const BattleItem *item, const Surface *frame)
+{
+	if (!save || !frame || !Options::fpsObliterationGore || !item || !item->getUnit()
+		|| item->getRules()->getBattleType() != BT_CORPSE || !save->getMod()->getFirstPerson().isEnabled()) return frame;
+	const auto &charred = save->getCharred();
+	if (std::find(charred.begin(), charred.end(), item->getUnit()->getId()) == charred.end()) return frame;
+	auto &cache = save->getMod()->getFirstPerson().getCorpsePictureCache().charred;
+	auto &result = cache[{frame, save->getDepth()}];
+	if (!result)
+	{
+		const auto *palette = save->getMod()->getPalette(save->getDepth() ? "PAL_BATTLESCAPE_" + std::to_string(save->getDepth()) : "PAL_BATTLESCAPE")->getColors();
+		Uint8 tint[256] = {};
+		for (int i = 1; i < 256; ++i)
+		{
+			const SDL_Color c = palette[i];
+			const float lum = c.r * 0.30f + c.g * 0.59f + c.b * 0.11f;
+			tint[i] = nearestColor(palette, charredChannel(c.r, lum), charredChannel(c.g, lum), charredChannel(c.b, lum));
+		}
+		auto picture = std::make_shared<Surface>(*frame);
+		for (int y = 0; y < picture->getHeight(); ++y)
+			for (int x = 0; x < picture->getWidth(); ++x)
+				picture->setPixel(x, y, tint[frame->getPixel(x, y)]);
+		result = std::move(picture);
+	}
+	return result.get();
 }
 
 /**

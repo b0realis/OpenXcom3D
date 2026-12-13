@@ -64,6 +64,7 @@
 #include "FirstPersonScanner.h"
 #include "FirstPersonSounds.h"
 #include "FirstPersonView.h"
+#include "FirstPersonGpu.h"
 #include "FirstPersonVoxelBodies.h"
 #include "FirstPersonVoxelUnits.h"
 #include "RuleFirstPerson.h"
@@ -2701,7 +2702,16 @@ void FirstPersonMode::primeView(BattleUnit *unit)
 	_view->setSmokeSight(_save->getTileEngine()->getMaxViewDistance() * 16.0f, unit->getVisibilityThroughSmoke(), unit->getVisibilityThroughFire());
 	_view->setFlashlight(_flashlightOn, true);
 	_view->invalidate();
+	const unsigned cardBefore = firstPersonGpuGeneration();
 	_view->draw();
+	if (firstPersonGpuGeneration() != cardBefore)
+	{
+		// (the self-check found the card's compiler wrong and opened it again, see FirstPersonViewGpu.cpp, reopenWithLlvm: the next
+		// frame waits for it behind this screen again, and draws this frame ahead on it)
+		_primeAsked = false;
+		Log(LOG_INFO) << "OpenXcom3D: the 3D view's first frame drawn ahead again once the card is opened anew";
+		return;
+	}
 	_viewPrimed = true;
 	preparedBefore = true;
 	_trackedUnit = nullptr; // (the camera is placed afresh when 3D shows)
@@ -3213,11 +3223,10 @@ bool FirstPersonMode::handle(Action *action)
 	}
 
 	// 3DIso's free camera (research): the mouse's drags and wheel over the map are its (see handleIsoFreeCamera). Without it,
-	// Ctrl and the right button dragged move the view as the free camera's middle button does, the ground following the mouse
-	// (as Ctrl and the wheel zoom, below; a player, GitHub issue #323: "Ctrl right click allows panning in 3d iso without
-	// swapping to freecam, like zooming"); a Ctrl and right click that doesn't drag is the map's as ever.
-	const bool isoPanStart = !_isoFree && event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_RIGHT && (SDL_GetModState() & KMOD_CTRL);
-	if (!active && (_isoFree || isoPanStart || (_isoFreeDrag.button && _isoFreeDrag.panOnly)) && iso3DOn() && _isoView->getVisible() && !_isoFlight.on
+	// With FREE off, Ctrl enables the same right-drag rotation and middle-drag pan.
+	const bool isoDragStart = !_isoFree && event.type == SDL_MOUSEBUTTONDOWN
+		&& (event.button.button == SDL_BUTTON_RIGHT || event.button.button == SDL_BUTTON_MIDDLE) && (SDL_GetModState() & KMOD_CTRL);
+	if (!active && (_isoFree || isoDragStart || (_isoFreeDrag.button && _isoFreeDrag.modifierDrag)) && iso3DOn() && _isoView->getVisible() && !_isoFlight.on
 		&& handleIsoFreeCamera(action))
 	{
 		return true;
@@ -3913,8 +3922,10 @@ bool FirstPersonMode::blit()
 	// the same, each of the display's pixels the nearest of its, see presentAtFlip)
 	const bool isoScaledUp = isoShown && !isoMapSized && _isoView->getWidth() < pictureWidth && _isoView->getHeight() < pictureHeight
 		&& std::abs(_isoView->getWidth() * pictureHeight - _isoView->getHeight() * pictureWidth) <= pictureWidth;
-	const bool isoPresented = isoShown && ((_isoView->getWidth() == pictureWidth && _isoView->getHeight() == pictureHeight) || isoScaledUp)
-		&& (!isoMapSized || _isoView->isoFullColours());
+	// (3DIso drawn on the card whole: laid in from there at any size, see FirstPersonView::setIsoOnCard)
+	const bool isoCardWhole = isoShown && _isoView->isoOnCard();
+	const bool isoPresented = isoShown && (isoCardWhole || (((_isoView->getWidth() == pictureWidth && _isoView->getHeight() == pictureHeight) || isoScaledUp)
+		&& (!isoMapSized || _isoView->isoFullColours())));
 	if (isoPresented) SDL_FillRect(screen, nullptr, FirstPerson::presentKey(screen));
 	// 3DIso on the card: its rays sent first, the card drawing them while the map's overlays and the HUD are drawn here (the
 	// owner's choice), the picture taken after: at the display's size after the HUD and our overlays (it is laid in under them
@@ -3961,7 +3972,34 @@ bool FirstPersonMode::blit()
 			if (isoPresented && !isoAhead)
 			{
 				_isoView->drawIfAsked();
-				FirstPerson::presentView(_isoView, _isoView->isoFullColours());
+				// (on the card whole: its new frame shown from there, the window waiting for the card to finish it; with no new
+				// frame, the last one again, as the processor's picture stays when it isn't drawn anew)
+				unsigned cardTexture = 0;
+				void *cardFence = nullptr;
+				const bool cardNew = isoCardWhole && _isoView->cardOnCard(cardTexture, cardFence);
+				if (_isoCardGeneration != firstPersonGpuGeneration())
+				{
+					_isoCardTexture = 0; // (the card opened again since: its last frame went with the old one)
+					_isoCardGeneration = firstPersonGpuGeneration();
+				}
+				if (cardNew)
+				{
+					_isoCardTexture = cardTexture;
+					_isoCardSize[0] = _isoView->getWidth();
+					_isoCardSize[1] = _isoView->getHeight();
+				}
+				if (isoCardWhole && _isoCardTexture && _isoCardSize[0] == _isoView->getWidth() && _isoCardSize[1] == _isoView->getHeight())
+				{
+					static Surface *noCanvas = nullptr; // (no canvas over it: 3DIso's marks are in its frame, and the HUD is the screen's)
+					if (!noCanvas)
+					{
+						noCanvas = new Surface(1, 1);
+						noCanvas->clear();
+					}
+					FirstPerson::presentOnCard(_isoCardTexture, cardNew ? cardFence : nullptr, noCanvas->getSurface(), 1, _state->getPalette());
+					FirstPerson::presentView(_isoView, nullptr);
+				}
+				else FirstPerson::presentView(_isoView, _isoView->isoFullColours());
 			}
 			else if (isoMapSized && !isoPresented)
 			{
@@ -4088,6 +4126,17 @@ void FirstPersonMode::drawOverlays(SDL_Surface *target, bool forHud, bool compos
 		// over it at their own scale, the display's size, and that is what is laid into the
 		// display under whatever the game's screen holds (its warnings, windows and pointer).
 		SDL_Surface *picture = _composed->getSurface();
+		// The frame left on the card (see FirstPersonView::cardOnCard): the game's window shows it with the overlays' canvas
+		// over it (see FirstPerson::presentOnCard), nothing put together here.
+		unsigned cardTexture = 0;
+		void *cardFence = nullptr;
+		if (_view->shown() && _view->getWidth() == picture->w && _view->getHeight() == picture->h && _view->cardOnCard(cardTexture, cardFence))
+		{
+			_composed->setPalette(_state->getPalette());
+			FirstPerson::presentOnCard(cardTexture, cardFence, _canvas->getSurface(), std::max(1, _uiScale), _state->getPalette());
+			FirstPerson::presentView(_composed, nullptr);
+			return;
+		}
 		if (_view->shown() && _view->getWidth() == picture->w && _view->getHeight() == picture->h)
 		{
 			SDL_Surface *seen = _view->getSurface();
@@ -4963,10 +5012,28 @@ void FirstPersonMode::updateIsoView()
 	_isoOverlay->setPalette(map->getPalette());
 	// (the map's overlay pass, labelled for 3DIso, only while the picture shows on the map's own slant: turned or tilted it
 	// isn't used, and the map's drawing costs half as much; back on the slant, drawn afresh at once)
-	const bool overlayWanted = (show && _isoTurnNow == 0.0 && _isoTiltNow == 0.0) || dump;
+	// 3DIso drawn and shown on the card, the whole frame (a player, GitHub issue #309, on a Steam Deck: "3diso strangely,
+	// doesn't feel effected? ... Seems like 3diso resolution doesn't matter"; the owner: "It should be drawn from the card and
+	// no ping-pong with the cpu"): our 3D art with the 3D effects, on a card whose frames the game's window shows (see
+	// FirstPersonView::setIsoOnCard). Its frames came back to the processor every frame, 14 bytes a pixel, to have the units,
+	// the effects and the map's overlays drawn over them there, and went up again to be shown. On every card the GPU renderer
+	// runs on (the owner: "make new optimised engine work on all Platforms - also mac!"): where the game's window can't show the
+	// card's frames (a Mac's, not in its share group), the finished frame alone comes back to be shown, a third as much and
+	// nothing put together on the processor. Else as it was: the original art, the map's own sprites, the processor's renderer.
+	// (OXC3D_ISO3D_CARD=0: as it was, to compare)
+	static const bool cardWholeAsked = !(getenv("OXC3D_ISO3D_CARD") && std::strcmp(getenv("OXC3D_ISO3D_CARD"), "0") == 0);
+	FirstPersonGpu *const isoGpu = readyFirstPersonGpu();
+	const bool cardWhole = cardWholeAsked && show && !dump && Options::fpsRenderer == 1 && _isoVoxelShare >= 1.0 && _isoExtrasOn
+		&& (_isoExtras & FirstPersonView::IsoExtraEffects) && isoGpu;
+	const bool cardShown = cardWhole && isoGpu->sharesContext() && FirstPerson::canPresentOnCard();
+	_isoView->setIsoOnCard(cardWhole);
+	if (cardShown) _isoView->setWantsTrueColor(true); // (the card puts frames together in full colour only, at any 3DIso resolution)
+	// (the map's overlay pass only for the processor's frames on the map's slant: on the card, 3DIso's own marks, as turned)
+	const bool overlayWanted = (show && _isoTurnNow == 0.0 && _isoTiltNow == 0.0 && !cardWhole) || dump;
 	if (overlayWanted && !_isoOverlayWanted) map->invalidate();
 	_isoOverlayWanted = overlayWanted;
 	map->setOverlayTarget(overlayWanted ? _isoOverlay : nullptr);
+	map->setOwnPictureHidden(show && !dump); // (its overlay pass alone then, see Map::setOwnPictureHidden; the dump saves its picture)
 	if (!show && !dump) return;
 	Camera *camera = map->getCamera();
 	// (the edge or key scrolling moved on to now, as the camera is taken for the frame: its tick comes first in the battle's
@@ -5411,7 +5478,7 @@ bool FirstPersonMode::handleIsoFreeCamera(Action *action)
 		cancelIsoCameraMotion();
 		_isoFreeMoveTick = SDL_GetTicks();
 		_isoFreeDrag.button = event.button.button;
-		_isoFreeDrag.panOnly = !_isoFree; // (Ctrl and the right button without the free camera: a move only)
+		_isoFreeDrag.modifierDrag = !_isoFree;
 		_isoFreeDrag.startX = _isoFreeDrag.lastX = mouseX;
 		_isoFreeDrag.startY = _isoFreeDrag.lastY = mouseY;
 		mouseEventPosition(event, _isoFreeDrag.windowX, _isoFreeDrag.windowY);
@@ -5435,7 +5502,7 @@ bool FirstPersonMode::handleIsoFreeCamera(Action *action)
 		const double step = std::clamp((now - _isoFreeMoveTick) / 1000.0, 0.004, 0.1);
 		_isoFreeMoveTick = now;
 		const double turnStep = -moveX * (1.0 / 3.0), tiltStep = moveY * 0.35;
-		const bool turningDrag = _isoFreeDrag.button == SDL_BUTTON_RIGHT && !_isoFreeDrag.panOnly;
+		const bool turningDrag = _isoFreeDrag.button == SDL_BUTTON_RIGHT;
 		const double speeds[4] = { turningDrag ? turnStep / step : 0.0, turningDrag ? tiltStep / step : 0.0, turningDrag ? 0.0 : moveX / step, turningDrag ? 0.0 : moveY / step };
 		for (int axis = 0; axis < 4; ++axis) _isoFreeVelocity[axis] = _isoFreeVelocity[axis] * 0.5 + speeds[axis] * 0.5;
 		// (the pointer back where the drag began as it nears the window's edge: a drag goes on as far as the player likes)
@@ -5478,10 +5545,10 @@ bool FirstPersonMode::handleIsoFreeCamera(Action *action)
 	}
 	if (event.type == SDL_MOUSEBUTTONUP && _isoFreeDrag.button && event.button.button == _isoFreeDrag.button)
 	{
-		const bool dragged = _isoFreeDrag.moved, panOnly = _isoFreeDrag.panOnly;
+		const bool dragged = _isoFreeDrag.moved, modifierDrag = _isoFreeDrag.modifierDrag;
 		_isoFreeDrag = IsoFreeDrag();
 		if (!dragged) _state->mapClick(action); // (a click, not a drag: the map's, as ever)
-		if (!dragged || panOnly || SDL_GetTicks() - _isoFreeMoveTick > 60) std::fill(_isoFreeVelocity, _isoFreeVelocity + 4, 0.0); // (held still before it was let go: no glide; nor without the free camera)
+		if (!dragged || modifierDrag || SDL_GetTicks() - _isoFreeMoveTick > 60) std::fill(_isoFreeVelocity, _isoFreeVelocity + 4, 0.0); // (held still before it was let go: no glide; nor without the free camera)
 		return true;
 	}
 	return false;
@@ -5581,7 +5648,7 @@ void FirstPersonMode::updateIsoFreeMarks()
 	if (!show)
 	{
 		_isoFreeMarksLit = -1;
-		if (!_isoFreeDrag.panOnly || !iso3DOn() || !_isoView->getVisible() || isActive()) cancelIsoCameraMotion(); // (a drag ends with the picture it moved; Ctrl and the right button's move goes on without the free camera)
+		if (!_isoFreeDrag.modifierDrag || !iso3DOn() || !_isoView->getVisible() || isActive()) cancelIsoCameraMotion(); // (a drag ends with the picture it moved; the Ctrl drag goes on without the free camera)
 		return;
 	}
 	// (under the map camera's window while it shows: it would cover them, and take their clicks)

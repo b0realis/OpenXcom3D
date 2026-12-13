@@ -65,6 +65,8 @@ const Enum FRAGMENT_SHADER = 0x8B30, VERTEX_SHADER = 0x8B31, COMPILE_STATUS = 0x
 const Enum TRIANGLES = 0x0004, DEPTH_TEST = 0x0B71, BLEND = 0x0BE2, DITHER = 0x0BD0, SCISSOR_TEST = 0x0C11;
 const Enum PACK_ALIGNMENT = 0x0D05, UNPACK_ALIGNMENT = 0x0CF5, PACK_ROW_LENGTH = 0x0D02;
 const Enum MAX_TEXTURE_BUFFER_SIZE = 0x8C2B, MAX_DRAW_BUFFERS = 0x8824, MAX_COLOR_ATTACHMENTS = 0x8CDF, MAX_TEXTURE_IMAGE_UNITS = 0x8872;
+const Enum VIEWPORT = 0x0BA2, MAX_TEXTURE_SIZE = 0x0D33, R16F = 0x822D, LINEAR = 0x2601, DEPTH_COMPONENT16 = 0x81A5, ALWAYS = 0x0207, LEQUAL = 0x0203, NONE = 0;
+const Enum TEXTURE_COMPARE_MODE = 0x884C, TEXTURE_COMPARE_FUNC = 0x884D, COMPARE_REF_TO_TEXTURE = 0x884E, ONE = 1;
 const Enum TIME_ELAPSED = 0x88BF, QUERY_RESULT = 0x8866, QUERY_RESULT_AVAILABLE = 0x8867, GPU_DISJOINT = 0x8FBB;
 const Enum EXTENSIONS = 0x1F03;
 const Enum IMPLEMENTATION_COLOR_READ_TYPE = 0x8B9A, IMPLEMENTATION_COLOR_READ_FORMAT = 0x8B9B;
@@ -72,6 +74,7 @@ const Enum SYNC_GPU_COMMANDS_COMPLETE = 0x9117, ALREADY_SIGNALED = 0x911A, TIMEO
 const UInt SYNC_FLUSH_COMMANDS_BIT = 0x0001;
 const Enum MAJOR_VERSION = 0x821B, MINOR_VERSION = 0x821C, NUM_EXTENSIONS = 0x821D;
 const Enum DEPTH_ATTACHMENT = 0x8D00, DEPTH_COMPONENT = 0x1902, DEPTH_COMPONENT32F = 0x8CAC, COLOR = 0x1800, DEPTH = 0x1801, LESS = 0x0201;
+const Enum SHORT = 0x1402, DEPTH_CLAMP = 0x864F, CULL_FACE = 0x0B44, RG32F = 0x8230, RG = 0x8227;
 
 // The functions used: one line each, as OpenGL declares them. GL_FUNCTIONS(X) lists them for the
 // declarations below and for the loader (GpuContext::loadFunctions).
@@ -90,6 +93,7 @@ const Enum DEPTH_ATTACHMENT = 0x8D00, DEPTH_COMPONENT = 0x1902, DEPTH_COMPONENT3
 	X(void, Enable, (Enum capability)) \
 	X(void, Scissor, (Int x, Int y, Sizei width, Sizei height)) \
 	X(void, Viewport, (Int x, Int y, Sizei width, Sizei height)) \
+	X(void, ColorMask, (Boolean red, Boolean green, Boolean blue, Boolean alpha)) \
 	X(void, PixelStorei, (Enum name, Int value)) \
 	X(void, GenBuffers, (Sizei count, UInt *buffers)) \
 	X(void, DeleteBuffers, (Sizei count, const UInt *buffers)) \
@@ -134,7 +138,9 @@ const Enum DEPTH_ATTACHMENT = 0x8D00, DEPTH_COMPONENT = 0x1902, DEPTH_COMPONENT3
 	X(void, Uniform1f, (Int location, Float a)) \
 	X(void, Uniform2f, (Int location, Float a, Float b)) \
 	X(void, Uniform3f, (Int location, Float a, Float b, Float c)) \
+	X(void, Uniform4f, (Int location, Float a, Float b, Float c, Float d)) \
 	X(void, Uniform1fv, (Int location, Sizei count, const Float *values)) \
+	X(void, Uniform1iv, (Int location, Sizei count, const Int *value)) \
 	X(void, Uniform4fv, (Int location, Sizei count, const Float *values)) \
 	X(void, GenVertexArrays, (Sizei count, UInt *arrays)) \
 	X(void, DeleteVertexArrays, (Sizei count, const UInt *arrays)) \
@@ -144,6 +150,7 @@ const Enum DEPTH_ATTACHMENT = 0x8D00, DEPTH_COMPONENT = 0x1902, DEPTH_COMPONENT3
 	X(void, ClearBufferfv, (Enum buffer, Int drawBuffer, const Float *value)) \
 	X(void, DepthFunc, (Enum function)) \
 	X(void, DepthMask, (Boolean writes)) \
+	X(void, BlendFunc, (Enum source, Enum destination)) \
 	X(void *, FenceSync, (Enum condition, UInt flags)) \
 	X(void, DeleteSync, (void *sync))
 
@@ -166,7 +173,13 @@ const Enum DEPTH_ATTACHMENT = 0x8D00, DEPTH_COMPONENT = 0x1902, DEPTH_COMPONENT3
 	X(Boolean, UnmapBuffer, (Enum target)) \
 	X(void, BufferStorage, (Enum target, SizeiPtr size, const void *data, UInt flags)) \
 	X(Enum, ClientWaitSync, (void *sync, UInt flags, std::uint64_t timeout)) \
-	X(const unsigned char *, GetStringi, (Enum name, UInt index))
+	X(const unsigned char *, GetStringi, (Enum name, UInt index)) \
+	X(void, VertexAttribIPointer, (UInt index, Int size, Enum type, Sizei stride, const void *pointer)) \
+	X(void, EnableVertexAttribArray, (UInt index)) \
+	X(void, VertexAttribDivisor, (UInt index, UInt divisor)) \
+	X(void, DrawArraysInstanced, (Enum mode, Int first, Sizei count, Sizei instances)) \
+	X(void, WaitSync, (void *sync, UInt flags, std::uint64_t timeout)) \
+	X(void, GetActiveUniform, (UInt program, UInt index, Sizei bufSize, Sizei *length, Int *size, Enum *type, Char *name))
 
 // Each function as a pointer, filled in by GpuContext::loadFunctions: Gl::Finish(), Gl::BindBuffer(...).
 #define GL_DECLARE(result, name, arguments) extern result (GL_CALL *name) arguments;
@@ -175,6 +188,12 @@ GL_OPTIONAL_FUNCTIONS(GL_DECLARE)
 #undef GL_DECLARE
 
 }
+
+#ifdef _WIN32
+/// Windows: the OpenGL context current on this thread (the game window's, its OpenGL output), its device context and that
+/// one's pixel format; false where none is (see FirstPersonGpuWindows.cpp).
+bool windowsCurrentContext(void **deviceContext, void **context, int *pixelFormat);
+#endif
 
 /**
  * The GPU renderer's own OpenGL context: hidden, with no window, on the graphics card asked for.
@@ -209,6 +228,7 @@ private:
 	void *_display = nullptr;
 	void *_context = nullptr;
 	void *_surface = nullptr;
+	bool _borrowedDisplay = false; // Linux: the game window's EGL display, which is SDL's to close (see FirstPersonGpu::noteWindowContext)
 	void *(*_getProcAddress)(const char *) = nullptr;
 	std::string _name;
 	bool _es = false;

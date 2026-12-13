@@ -200,10 +200,8 @@ public:
 	static void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt, const RuleDamageType *type);
 	/// A hit took armour off a unit: a chip or two of it flies from where it was struck (see FirstPerson::armourChipped).
 	static void armourChipped(BattlescapeState *state, const BattleUnit *unit, int damage, const Position &relative, const RuleDamageType *type);
-	/// A shot fired from the map at 3DIso's picture: at the point under the cursor, with "3DIso aim" Exact or Alt held (see FirstPerson::isoExactAim).
+	/// A shot fired from the map at 3DIso's picture: at the point under the cursor, with "3DIso aim" Exact or Shift held (see FirstPerson::isoExactAim).
 	static void isoExactAim(BattlescapeState *state, BattleAction &action);
-	/// ... and Alt held as it leaves with "3DIso aim" Classic: Alt asked for that point, not for the shot unfollowed (see FirstPerson::isoAltAims).
-	static bool isoAltAims(BattlescapeState *state, const BattleAction &action);
 	/// Setting "Damage numbers": draws the numbers rising over the units hit on the isometric map.
 	static void drawMapDamageNumbers(BattlescapeState *state, Surface *surface, const Camera *camera);
 	/// Do a shotgun's pellets and a volley's two rounds each land on their own (setting "Each pellet on its own")?
@@ -1431,7 +1429,7 @@ private:
 	struct IsoFreeDrag
 	{
 		Uint8 button = 0;                 // the button dragging (right: turn and tilt, middle: move), 0 none
-		bool panOnly = false;             // without the free camera (Ctrl and the right button): a move only
+		bool modifierDrag = false;        // Ctrl started the drag while FREE was off.
 		double startX = 0.0, startY = 0.0; // where it went down, the game's screen pixels
 		double lastX = 0.0, lastY = 0.0;   // where the mouse was at the last move
 		bool moved = false;                // dragged past a click (else it's the map's click on release)
@@ -1485,6 +1483,9 @@ private:
 	/// 3DIso (research) shows now, with the 3D view's effects on it (see IsoExtraEffects): glass breaking there.
 	bool isoShowsEffects() const;
 	Surface *_isoOverlay = nullptr; // the map's overlays for it
+	unsigned _isoCardTexture = 0; // (3DIso drawn on the card whole: its last frame's texture there, shown again until a new one comes, see blit)
+	unsigned _isoCardGeneration = 0; // (... of the card as opened then: one opened again since has it no more, see firstPersonGpuGeneration)
+	int _isoCardSize[2] = { 0, 0 };
 	bool _isoOverlayWanted = false; // ...drawn into it the last frame (see updateIsoView)
 	int _isoMode = -1;          // 0: the map as ever; 1: 3DIso over it (the key "3DIso or map" switches)
 	int _isoExtras = -1;        // 3DIso's extras (FirstPersonView::IsoExtra bits: OXC3D_ISO3D_EXTRAS); the key "3DIso: 3D effects" switches them off and on

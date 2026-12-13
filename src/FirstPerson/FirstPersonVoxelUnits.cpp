@@ -460,7 +460,8 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 	// Files' energy shields flash a unit's sprite blue for 4 frames in every 32, each unit at its own time, and a body
 	// made in those frames was blue for good.)
 	const int animNow = save->getAnimFrame();
-	unitSprite.setAnimationFrame(restFrame(unit, save));
+	const int restingFrame = restFrame(unit, save);
+	unitSprite.setAnimationFrame(restingFrame);
 	auto drawFacing = [&](int d) {
 		for (auto &frame : frames) frame->clear();
 		unitSprite.setViewRotation(d - unit->getDirection());
@@ -643,7 +644,8 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 	if (animates && routine->whole && (routine->big || (!shownInHand(unit->getRightHandWeapon()) && !shownInHand(unit->getLeftHandWeapon()))))
 	{
 		auto drawn = [&](int animFrame, int d) {
-			unitSprite.setAnimationFrame(animFrame);
+			// The pose repeats every eight frames. Hit and shield scripts use absolute battle time.
+			unitSprite.setAnimationFrame(animFrame, restingFrame);
 			drawFacing(d); // (a big unit's four tiles on the one frame)
 			return pixelsOf(frames[0].get());
 		};
@@ -668,7 +670,7 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 			unitSprite.setPartCapture(nullptr);
 			anim.clear();
 		}
-		unitSprite.setAnimationFrame(0);
+		unitSprite.setAnimationFrame(restingFrame);
 	}
 	// (the body itself is the first frame's then: units alike share their bodies whatever frame each was first seen at)
 	for (int d = 0; d < 8 && anim.size() >= 8; ++d) parts[0].frame[d] = anim[d];

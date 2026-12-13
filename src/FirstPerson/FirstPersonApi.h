@@ -188,6 +188,30 @@ bool keepsVideoMode();
 void flipFullColor(SDL_Surface *screen, SDL_Surface *display, int x, int y, int width, int height);
 /// Zoom::flipWithZoom's hook, with the engine's OpenGL output: draws the view asked for over the window.
 void presentAtFlipOpenGl(SDL_Surface *screen, int x, int y, int width, int height, int displayHeight);
+/// Whether a frame put together on the card may stay there for the window to show (the engine's OpenGL output, and showing
+/// such a frame has not failed): see presentOnCard.
+bool canPresentOnCard();
+/// Zoom::flipWithZoom's hook, before the engine's OpenGL output swaps: with OPENXCOM3D_SHOT=<frame>:<file.bmp> (a developer
+/// switch, for checks on a machine with no display: SDL's offscreen driver), the window's picture at that frame into that file.
+void grabAtFlipOpenGl(int width, int height);
+/// Asks for the view's frame, as the card put it together and left it there (its texture, in the window's share group, and
+/// the fence to wait for: see FirstPersonView::cardOnCard), to be shown at this frame's flip with the overlays' canvas (8-bit,
+/// each of its pixels `scale` of the display's, 0 where nothing) over it through the palette; with presentView for its size.
+void presentOnCard(unsigned texture, void *fence, const SDL_Surface *canvas, int scale, const SDL_Color *palette);
+/// Screen::resetDisplay's hook, before the game's window opens: on Linux with the engine's OpenGL output (`openGl`) and the
+/// GPU renderer, asks SDL to draw it through EGL on X11 too, so the renderer can join its share group (see
+/// FirstPersonGpu::noteWindowContext); else leaves SDL as it was. And Mesa's compiler as the options' verdict for the card
+/// asks, before the window's screen is made (see FirstPersonGpu::beforeWindow).
+void beforeWindowOpens(bool openGl);
+/// Screen::resetDisplay's hook, before it takes the display's settings: with the GPU renderer the game's OpenGL output is
+/// switched on, once (the frames are shown from the card only through it; not on a Mac, where they aren't yet), with the
+/// shader nearest the scaler the player had; one the player switches off after stays off.
+void beforeDisplay();
+/// The same, after the window would not open: true if that was through EGL as asked (SDL is left to its own way after,
+/// for good: try again).
+bool windowWouldNotOpen();
+/// OpenGL::setVSync's hook, where the window draws through EGL (no GLX, no WGL): its swap interval; false where it doesn't.
+bool setEglSwapInterval(int interval);
 
 
 // ---- The game's end (main.cpp) ----
@@ -230,6 +254,8 @@ void resized(FirstPersonMode *mode, int widthChange, int heightChange);
 void createOptions(std::vector<OptionInfo> &options);
 /// Should the options screen offer the 3D VIEW tab (only when an active mod enables the mode)?
 bool hasOptionsTab(const Mod *mod);
+/// Palette indices for modern downed icons, their outline, and the selection arrow.
+void mapIconColors(const SDL_Color *palette, Uint8 *colors);
 /// Creates the 3D VIEW options tab. Called when the player clicks it.
 State *createOptionsTab(OptionsOrigin origin);
 /// Settles settings that take their first value from an older one (the smoke from "See-through
@@ -469,12 +495,9 @@ void armourChipped(BattlescapeState *state, const BattleUnit *unit, int damage, 
 /// "As long as ctrl / normal walk and run isn't touched"; the owner: "the click should remain previous pathfinding").
 bool safePathHeld(const SavedBattleGame *save);
 /// A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "3DIso aim" Exact,
-/// or Classic and Alt held, at the point under the cursor (a unit's at its middle's height), where the game lets the line fly
+/// or Classic and Shift held, at the point under the cursor (a unit's at its middle's height), where the game lets the line fly
 /// (GitHub issues #306, #308).
 void isoExactAim(BattlescapeState *state, BattleAction &action);
-/// Alt held as such a shot leaves (ProjectileFlyBState::init) with "3DIso aim" Classic: held for the exact point, not for the
-/// game's shot the camera doesn't follow (GitHub issue #308).
-bool isoAltAims(BattlescapeState *state, const BattleAction &action);
 /// Settings "Obliteration" and "Gore": a hit hurt a unit (TileEngine::hitUnit, after the damage; `damage` the hit's as rolled,
 /// `healthBefore` the unit's before it), in either view; noted with the shot's other hits on it (a shotgun's pellets). One that
 /// took its health to nothing: beyond the game's own overkill (BattleUnit::getOverKillDamage above 0, the game's rule for a
@@ -606,8 +629,8 @@ void closeQuartersDeflected(BattlescapeState *state, const BattleUnit *shooter, 
 // ---- Items and units (BattleItem.cpp, BattleUnit.cpp, ItemSprite.cpp) ----
 
 /// The unit table's own picture of a unit's corpse (the word `corpse:`, a file of the mods; GitHub issue #311): as the map
-/// draws it on the floor (inventory false), or as an inventory picture, which the 3D view's voxel body lies as (inventory
-/// true); null for a unit the table gives none (its corpse item's own, as ever), a unit bigger than a tile, or with the
+/// draws it on the floor (inventory false), or as an inventory picture, which the inventory shows and the 3D view's voxel body
+/// lies as (inventory true); null for a unit the table gives none (its corpse item's own, as ever), a unit bigger than a tile, or with the
 /// OpenXcom3D mod off. Each file is loaded once and kept with the mods' rules. See FirstPersonApi.cpp.
 const Surface *corpsePicture(const Mod *mod, const BattleUnit *unit, bool inventory);
 /// The picture an item lying on the floor is drawn with instead of its own floor sprite: the body, dead or out cold, of a
@@ -617,6 +640,8 @@ const Surface *corpseFloorPicture(const SavedBattleGame *save, const BattleItem 
 /// ...and its inventory picture instead of the item's own (BattleItem::getBigSprite: the inventory, its ground, the hands;
 /// GitHub issue #316): null for every other item. See FirstPersonApi.cpp.
 const Surface *corpseInventoryPicture(const SavedBattleGame *save, const BattleItem *item);
+/// Apply the active battle palette to a corpse frame, cached for this mod and depth.
+const Surface *charredCorpsePicture(const SavedBattleGame *save, const BattleItem *item, const Surface *frame);
 
 /// Doom IDKFA: does a shot by this unit spend no ammo (the selected soldier, on the player's
 /// turn, in the 3D view)? Asked whenever a weapon would spend ammo, beside the game's own debug
@@ -647,6 +672,13 @@ inline void setIsoFullColour(bool) { }
 inline bool keepsVideoMode() { return false; }
 inline void flipFullColor(SDL_Surface *, SDL_Surface *, int, int, int, int) { }
 inline void presentAtFlipOpenGl(SDL_Surface *, int, int, int, int, int) { }
+inline bool canPresentOnCard() { return false; }
+inline void grabAtFlipOpenGl(int, int) { }
+inline void presentOnCard(unsigned, void *, const SDL_Surface *, int, const SDL_Color *) { }
+inline void beforeWindowOpens(bool) { }
+inline void beforeDisplay() { }
+inline bool windowWouldNotOpen() { return false; }
+inline bool setEglSwapInterval(int) { return false; }
 inline FirstPersonMode *create(Game *, BattlescapeState *) { return nullptr; }
 inline void destroy(FirstPersonMode *) { }
 inline void think(FirstPersonMode *) { }
@@ -657,6 +689,7 @@ inline bool wantsMouseCapture(const FirstPersonMode *) { return false; }
 inline void resized(FirstPersonMode *, int, int) { }
 inline void createOptions(std::vector<OptionInfo> &) { }
 inline bool hasOptionsTab(const Mod *) { return false; }
+inline void mapIconColors(const SDL_Color *, Uint8 *) { }
 inline State *createOptionsTab(OptionsOrigin) { return nullptr; }
 inline bool activeWhenNew(const std::string &) { return false; }
 inline void freeAimTarget(BattlescapeState *, const BattleAction &, Position &) { }
@@ -686,7 +719,6 @@ inline void unitDamaged(BattlescapeState *, const BattleUnit *, int, int, int, i
 inline void armourChipped(BattlescapeState *, const BattleUnit *, int, const Position &, const RuleDamageType *) { }
 inline bool safePathHeld(const SavedBattleGame *) { return false; }
 inline void isoExactAim(BattlescapeState *, BattleAction &) { }
-inline bool isoAltAims(BattlescapeState *, const BattleAction &) { return false; }
 inline void unitHitLanded(SavedBattleGame *, BattleUnit *, const Position &, const RuleDamageType *, int, int, const BattleActionAttack &) { }
 inline void deadUnitHit(SavedBattleGame *, BattleUnit *, const Position &, int, const RuleDamageType *, const BattleActionAttack &) { }
 inline void shotStarted() { }
@@ -723,8 +755,9 @@ inline int shotgunBulletSprite(const Mod *, const RuleItem *) { return -1; } // 
 inline bool breakdown(BattlescapeState *, BattleUnit *) { return false; }
 inline void closeQuartersDeflected(BattlescapeState *, const BattleUnit *, const Position &) { }
 inline const Surface *corpsePicture(const Mod *, const BattleUnit *, bool) { return nullptr; }
-inline const Surface *corpseFloorPicture(const SavedBattleGame *, const BattleItem *) { return nullptr; }
 inline const Surface *corpseInventoryPicture(const SavedBattleGame *, const BattleItem *) { return nullptr; }
+inline const Surface *charredCorpsePicture(const SavedBattleGame *, const BattleItem *, const Surface *frame) { return frame; }
+inline const Surface *corpseFloorPicture(const SavedBattleGame *, const BattleItem *) { return nullptr; }
 inline bool endlessAmmo(BattlescapeState *, const BattleUnit *) { return false; }
 inline bool invincible(BattlescapeState *, const BattleUnit *) { return false; }
 inline bool noclipFloats(BattlescapeState *, const BattleUnit *) { return false; }
