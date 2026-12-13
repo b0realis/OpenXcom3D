@@ -80,7 +80,13 @@ struct ControllerApi
     {
         if (!load()) return false;
         update();
-        if (pad && !attached(pad)) { close(pad); pad = nullptr; scan = 0; }
+        if (pad && !attached(pad))
+        {
+            // Report the disconnect even if another pad is already attached.
+            // The new pad must pass the same neutral check as a fresh connection.
+            close(pad); pad = nullptr; scan = 0;
+            return false;
+        }
         if (!pad && (!scan || ticks - scan >= 1000))
         {
             scan = ticks;
@@ -285,7 +291,7 @@ void controllerFrame(Game *game, State *state)
     // (not on the loading screen: its thread is making the game's mod while this frame runs)
     if (!Options::fpsController || dynamic_cast<StartState*>(state) || !game->getMod() || !hasOptionsTab(game->getMod()) || !focused || !api.read(sample, now))
     {
-        armed = false; previous = PadSample{}; usingPad = false; return;
+        owner = nullptr; armed = false; previous = PadSample{}; usingPad = false; return;
     }
     const bool capture = state->wantsMouseCapture();
     if (owner != state || captured != capture)

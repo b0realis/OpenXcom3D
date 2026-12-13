@@ -73,6 +73,15 @@ FIELD(_isoFullShown, std::vector<Uint32>);
 FIELD(_particles, FirstPersonParticles);
 FIELD(_save, SavedBattleGame*);
 FIELD(_depthBuffer, std::vector<float>);
+FIELD(_isoKeys, std::vector<Uint32>);
+FIELD(_isoMarkDepth, std::vector<float>);
+FIELD(_ufoLightsOn, bool);
+FIELD(_snapshotTrackReady, bool);
+FIELD(_smokeCullDepth, std::vector<float>);
+FIELD(_roll, double);
+FIELD(_glowMask, std::vector<Uint8>);
+FIELD(_glowBuffer, std::vector<float>);
+FIELD(_frameBegun, bool);
 FIELD(_obliterated, std::unordered_set<const BattleUnit*>);
 using PointerGrid = BattleUnit *[7][7];
 FIELD(_pointerUnits, PointerGrid);
@@ -98,6 +107,22 @@ template struct Access<FindPointer, &FirstPersonView::findUnitAtPointer>;
 struct DrawParticles { using Type = void (FirstPersonView::*)(); friend Type member(DrawParticles); };
 template struct Access<DrawParticles, &FirstPersonView::drawParticles>;
 template<class Tag, auto Value> struct AutoAccess { friend auto member(Tag) { return Value; } };
+struct IsoKeysRows { friend auto member(IsoKeysRows); };
+template struct AutoAccess<IsoKeysRows, &FirstPersonView::isoKeysRows>;
+struct IsoFlatFloor { friend auto member(IsoFlatFloor); };
+template struct AutoAccess<IsoFlatFloor, &FirstPersonView::isoFlatFloorUnderUnit>;
+struct Ufos { friend auto member(Ufos); };
+template struct AutoAccess<Ufos, &FirstPersonView::_ufos>;
+struct UpdateUfos { friend auto member(UpdateUfos); };
+template struct AutoAccess<UpdateUfos, &FirstPersonView::updateUfos>;
+struct SnapshotTiles { friend auto member(SnapshotTiles); };
+template struct AutoAccess<SnapshotTiles, &FirstPersonView::snapshotTiles>;
+struct SmokeDraws { friend auto member(SmokeDraws); };
+template struct AutoAccess<SmokeDraws, &FirstPersonView::_smokeDraws>;
+struct CullSmoke { friend auto member(CullSmoke); };
+template struct AutoAccess<CullSmoke, &FirstPersonView::cullSmokeDraws>;
+struct DrawHalos { friend auto member(DrawHalos); };
+template struct AutoAccess<DrawHalos, &FirstPersonView::drawLightHalos>;
 struct ArtTiles { friend auto member(ArtTiles); };
 template struct AutoAccess<ArtTiles, &FirstPersonView::_isoArt>;
 struct PreparedTiles { friend auto member(PreparedTiles); };
@@ -179,6 +204,8 @@ static void require(bool condition, const char *message)
 	if (!condition) throw std::runtime_error(message);
 }
 
+static void checkRendererCaches(Game &game);
+
 // Real font raster and camera projection; SDL's dummy drivers need neither a window nor audio hardware.
 static void checkDamageLabels(const std::string &dataFolder)
 {
@@ -192,6 +219,7 @@ static void checkDamageLabels(const std::string &dataFolder)
 	Options::audioSampleRate=22050; Options::audioBitDepth=16; Options::audioChunkSize=512;
 	Game game("Damage number regression");
 	Mod *mod=new Mod; game.*member(GameMod{})=mod;
+	checkRendererCaches(game);
 	Font *font=new Font; font->loadTerminal(); (mod->*member(ModFonts{}))["FONT_SMALL"]=font;
 	SDL_Color palette[256] = {};
 	for(int c=1;c<256;++c) palette[c].r=palette[c].g=palette[c].b=c;
@@ -780,6 +808,41 @@ static void checkIsoSpriteWalls(FirstPersonView &view, FirstPersonGpu *gpu,
     // (the placement checks below are on open ground: the last pose's walls cleared)
     for(auto &tile:tiles){tile.part[1]=tile.part[2]=nullptr;tile.max[2]=0;tile.solid=floorSolids;}
     (view.*member(TileFlags{})).assign(16,FirstPersonView::TileTraced);
+    // At 2x, four rows of a low unit extending across the floor must still
+    // cover eight screen rows. Exercise the depth-tested camera on both paths.
+    SDL_FillRect(sprite.getSurface(), nullptr, 0);
+    for (int y=28; y<32; ++y) for (int x=5; x<11; ++x) sprite.setPixel(x,y,200);
+    view.setIsoScale(320,180,2);
+    view.setIsoOnCard(true);
+    for (double turn : {0.0, 90.0, 180.0, 270.0})
+    {
+        view.setIsoTurn(turn); view.setIsoTilt(0); view.setIsoCamera(144,43,0,0,0);
+        FirstPersonGpu::Frame frame{};
+        FirstPersonViewGpuAccess::fillFrame(view,frame,1);
+        frame.rayScale=frame.samples=1;
+        require(gpu->castRays(frame,output,nullptr),"Grounded sprite floor failed");
+        for (int renderer=0; renderer<2; ++renderer)
+        {
+            view.*member(_depthBuffer{})=depth;
+            SDL_FillRect(view.getSurface(),nullptr,0);
+            view.*member(GpuRecording{})=false;
+            view.*member(GpuOnly{})=renderer!=0;
+            if (renderer) (view.*member(BeginGpuEffects{}))();
+            auto &steps=view.*member(DrawList{}); steps.emplace_back(); auto &step=steps.back();
+            step.kind=std::decay_t<decltype(step)>::Sprite;
+            step.sprite.sprite=&sprite; step.sprite.anchorX=8; step.sprite.anchorY=28;
+            step.sprite.world[0]=step.sprite.world[1]=24; step.sprite.world[2]=1;
+            step.sprite.unit=&unit; step.sprite.pose=decltype(step.sprite.pose)::Lying;
+            (view.*member(ReplayDrawList{}))();
+            if (renderer) require((view.*member(DrawGpuEffects{}))(),"Grounded GPU sprite failed");
+            int pixels=0;
+            for (int y=0;y<height;++y) for (int x=0;x<width;++x) if (view.getPixel(x,y)==200) ++pixels;
+            std::cout << "ISO_FOOT_ROWS " << width << " " << turn << " " << renderer << " " << pixels << std::endl;
+            require(pixels==12*8,"Grounded sprite lost rows at the floor");
+        }
+    }
+    view.setIsoOnCard(false);
+    view.setIsoScale(320,180,width/320.0);
     // The original map angle keeps its upright silhouette too; first-person
     // and camera flights retain the prior pitch/elevation/hull placement at
     // the flight's end (lean 1). As the flight sets off from 3DIso (lean 0) the unit card
@@ -1352,6 +1415,132 @@ static void checkIsoRenderScale(FirstPersonView &view)
 	Options::fpsRenderScale = saved;
 }
 
+static void checkRendererCaches(Game &game)
+{
+	Mod *mod = game.getMod();
+	Language language; SavedBattleGame save(mod, &language, true);
+	(*mod->getInventories())["STR_GROUND"] = new RuleInventory("STR_GROUND", 0);
+	save.initMap(64, 64, 1);
+	save.initUtilities(mod, true);
+	FirstPersonView view(&game, 128, 72, 0, 0);
+	view.*member(_frameBegun{}) = true;
+	view.setSavedBattleGame(&save);
+	require(!(view.*member(_frameBegun{})), "New battle inherited an unfinished frame");
+
+	// A floor at tile zero and a miss share the same order key.
+	constexpr Uint32 hit = 1u << 29;
+	Uint32 words[128] = { hit, hit | (1u << 31), 0, hit | 4096, hit | 1, hit };
+	SDL_FillRect(view.getSurface(), nullptr, 96);
+	view.getRaw(0, 0)[5] = 0;
+	(view.*member(_isoKeys{})).resize(128);
+	auto &marks = view.*member(_isoMarkDepth{});
+	marks.resize(128);
+	std::fill_n((view.*member(_depthBuffer{})).begin(), 128, 42.f);
+	(view.*member(IsoKeysRows{}))(0, 1, words);
+	require(marks[0] == 42 && marks[4] == 42, "GPU floor lost its mark depth");
+	for (int x : { 1, 2, 3, 5 }) require(std::isinf(marks[x]), "Invalid GPU hit retained mark depth");
+
+	const auto previous = Tile::changeCountNow;
+	const bool obstacleFlash = Options::fpsObstacleFlash;
+	Options::fpsObstacleFlash = false; // no map widget in this fixture
+	Tile::changeCountNow = ~Uint32(0) - 1;
+	(view.*member(SnapshotTiles{}))();
+	(view.*member(SnapshotTiles{}))();
+	// Both tiles lie outside the current rolling refresh region.
+	save.getTile(4094)->setDiscovered(true, O_FLOOR);
+	save.getTile(4095)->setDiscovered(true, O_FLOOR);
+	(view.*member(SnapshotTiles{}))();
+	for (int tile : { 4094, 4095 })
+		require((view.*member(TileViews{}))[tile].discovered, "Tile update lost at counter wrap");
+	Tile::changeCountNow = previous;
+	Options::fpsObstacleFlash = obstacleFlash;
+
+	auto &ufos = view.*member(Ufos{});
+	ufos.resize(41);
+	for (auto &ufo : ufos) { ufo.colorsChosen = true; ufo.seen = false; }
+	ufos.back().tiles.push_back(0);
+	view.*member(_ufoLightsOn{}) = true;
+	auto &ready = view.*member(_snapshotTrackReady{});
+	auto &tile = (view.*member(TileViews{}))[0];
+	tile.seen = 0; tile.discovered = false;
+	ready = true;
+	(view.*member(UpdateUfos{}))();
+	require(ready && !ufos.back().seen, "Unseen UFO invalidated the map");
+	tile.discovered = true;
+	(view.*member(UpdateUfos{}))();
+	require(!ready && ufos.back().seen, "Discovery beyond craft 40 did not refresh hull lighting");
+	ready = true;
+	(view.*member(UpdateUfos{}))();
+	require(ready, "Visible UFO invalidated every frame");
+	// The edge of the next snow tile used to clip the Silacoid's sides
+	// on CPU. Keep the map's usual ordering for anything above its feet.
+	view.setIsoCamera(0, 0, 0, 0, 0);
+	FirstPersonView::VoxelModel floor{};
+	floor.max[2] = 1;
+	auto &tiles = view.*member(TileViews{});
+	tiles.resize(4097);
+	tiles[1].discovered = true;
+	tiles[1].part[O_FLOOR] = &floor;
+	tiles[4096] = tiles[1];
+	auto underneath = [&](Uint32 key) { return (view.*member(IsoFlatFloor{}))(key, 10); };
+	view.setIsoVoxelShare(0);
+	require(!underneath(16), "Classic map art changed order");
+	view.setIsoVoxelShare(1);
+	require(underneath(16), "Flat floor clipped adjacent unit");
+	require(!underneath(16+4) && !underneath(16+12), "Wall or object lost priority");
+	require(!underneath(4096*16), "Upper floor exposed a unit below it");
+	floor.max[2] = 3;
+	require(!underneath(16), "Raised terrain lost priority");
+	floor.max[2] = 1;
+	floor.stillWater = 1;
+	require(!underneath(16), "Shallow water lost priority");
+	floor.stillWater = 0;
+	tiles[1].discovered = false;
+	require(!underneath(16), "Unexplored terrain lost priority");
+	tiles[1].part[O_FLOOR] = nullptr;
+	tiles.pop_back();
+	std::cout << "ISO_CACHE_OK: battle reset, floor depth, tile counter wrap, UFO discovery" << std::endl;
+}
+
+static void checkEffectEdges()
+{
+	// Partial cells on both edges. A tilted camera skips projection during culling.
+	constexpr int width = 137, height = 73;
+	FirstPersonView view(nullptr, width, height, 0, 0);
+	auto &depth = view.*member(_depthBuffer{});
+	for (size_t i = 0; i < depth.size(); ++i) depth[i] = float(i * 71 % 101);
+	view.*member(_roll{}) = 0.1;
+	(view.*member(SmokeDraws{})).resize(1);
+	(view.*member(CullSmoke{}))();
+	std::vector<float> expected(18 * 10);
+	for (int y = 0; y < height; ++y)
+		for (int x = 0; x < width; ++x)
+		{
+			float &block = expected[y / 8 * 18 + x / 8];
+			block = std::max(block, depth[y * width + x]);
+		}
+	require(expected == view.*member(_smokeCullDepth{}), "Smoke culling lost a partial block");
+
+	SDL_Color palette[256] = {};
+	palette[79].r = palette[79].g = palette[79].b = 200;
+	view.setPalette(palette);
+	auto &mask = view.*member(_glowMask{});
+	const auto &glow = view.*member(_glowBuffer{});
+	for (int corner : { 0, width * height - 1, -1 })
+	{
+		SDL_FillRect(view.getSurface(), nullptr, 79);
+		std::fill(mask.begin(), mask.end(), 0);
+		if (corner >= 0) mask[corner] = 3;
+		(view.*member(DrawHalos{}))();
+		if (corner == 0) require(glow.front() > 0 && glow.back() == 0, "Top-left light lost or leaked");
+		if (corner > 0) require(glow.front() == 0 && glow.back() > 0, "Moving light left a stale halo");
+		if (corner < 0)
+			for (int y = 0; y < height; ++y)
+				for (int x = 0; x < width; ++x) require(view.getRaw(0, y)[x] == 79, "Dark frame retained glow");
+	}
+	std::cout << "ISO_EFFECT_EDGES_OK: partial smoke blocks, moving and extinguished lights" << std::endl;
+}
+
 static void checkGpuBackground(FirstPersonView &view)
 {
 	Options::fpsRenderer = 1;
@@ -1532,6 +1721,7 @@ int main(int argc, char **argv)
 		require(CGLSetCurrentContext(context) == kCGLNoError, "Could not activate legacy CGL context");
 #endif
 		checkSpriteOwners();
+		checkEffectEdges();
 		for (int width : { 128, 1920 })
 		{
 			const int height = width * 9 / 16;

@@ -325,10 +325,12 @@ void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
 	const double cardFacing[3] = { std::cos(tilt) * level[0], std::cos(tilt) * level[1], std::sin(tilt) };
 	const double anchorAcross = dot(anchor, _levelRight), anchorFacing = dot(anchor, cardFacing);
 	const double columnSize = draw.scale * SpritePixelX, rowSize = draw.scale * ZScale * draw.standingSquash, lyingRowSize = draw.scale * LyingRowVoxels;
-	const double floorHeight = anchor[2] + 0.5 * ZScale;
+	const double floorHeight = anchor[2] + SpriteFloorLift;
 	const double floorSlope = draw.lyingSlope * ZScale;
-	const double anchorAlong = anchor[0] * level[0] + anchor[1] * level[1];
 	const bool lying = draw.pose == SpritePose::Lying;
+	const double along = anchor[0] * level[0] + anchor[1] * level[1];
+	const double lead = lying && _isoTurned && draw.unit ? spriteFloorLead(along, anchor[2]) : 0.0;
+	const double anchorAlong = along - lead;
 	const int anchorX = draw.anchorX, anchorY = draw.anchorY;
 
 	// Its box on the screen: round the card's corners and, lying, the floor's in front of the anchor
@@ -361,9 +363,9 @@ void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
 	addCorners(topMiddle);
 	if (lying)
 	{
-		const double reach = (spriteHeight - anchorY) * lyingRowSize;
+		const double reach = (spriteHeight - anchorY) * lyingRowSize + lead;
 		const double farFloor[3] = { anchor[0], anchor[1], floorHeight };
-		const double nearFloor[3] = { anchor[0] - level[0] * reach, anchor[1] - level[1] * reach, floorHeight + floorSlope * reach };
+		const double nearFloor[3] = { anchor[0] - level[0] * reach, anchor[1] - level[1] * reach, floorHeight + floorSlope * (spriteHeight - anchorY) * lyingRowSize };
 		addCorners(anchor);
 		addCorners(farFloor);
 		addCorners(nearFloor);

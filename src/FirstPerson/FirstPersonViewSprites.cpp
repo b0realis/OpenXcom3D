@@ -126,6 +126,20 @@ bool FirstPersonView::projectToScreen(const double world[3], double &screenX, do
 	return true;
 }
 
+// At the map angle a 3D floor slab projects two voxels above the map's
+// floor diamond. Its edge can cut into a broad unit in the preceding tile.
+// Only an ordinary slab on the same level belongs underneath that unit.
+bool FirstPersonView::isoFlatFloorUnderUnit(Uint32 sceneKey, Uint32 unitKey) const
+{
+	if (_isoVoxelShare < 1.0f || (sceneKey & 15) != 0) return false;
+	const Uint32 index = sceneKey >> 4;
+	if (index >= _tileViews.size() || index / _isoTilesPerLevel != (unitKey >> 4) / _isoTilesPerLevel) return false;
+	const TileView &tile = _tileViews[index];
+	const VoxelModel *floor = tile.part[O_FLOOR];
+	return tile.discovered && floor && !floor->empty && floor->max[2] <= 1
+		&& !floor->water && !floor->stillWater && !floor->liquidHeight && !floor->ghost;
+}
+
 /**
  * Draws a sprite standing in the world: its anchor pixel at a point in voxels, at the size the
  * isometric map draws it (a sprite pixel is 1/sqrt(2) of a voxel across and one voxel up; times
@@ -220,10 +234,13 @@ void FirstPersonView::drawSprite(const SpriteDraw &draw, int bandTop, int bandBo
 	// on, half a voxel above the anchor (eye height 0), rising towards the camera with the ground
 	// in front of it (a step, a slope: see lyingRise), so much higher for each unit nearer.
 	const double columnSize = scale * SpritePixelX, rowSize = scale * ZScale * draw.standingSquash, lyingRowSize = scale * LyingRowVoxels;
-	const double floorHeight = anchor[2] + 0.5 * ZScale;
+	const double floorHeight = anchor[2] + SpriteFloorLift;
 	const double floorSlope = draw.lyingSlope * ZScale;
-	const double anchorAlong = anchor[0] * level[0] + anchor[1] * level[1]; // how far ahead the anchor is, along the ground
 	const bool lying = pose == SpritePose::Lying;
+	const double along = anchor[0] * level[0] + anchor[1] * level[1];
+	const double lead = lying && _isoTurned && draw.unit ? spriteFloorLead(along, anchor[2]) : 0.0;
+	const double anchorAlong = along - lead;
+	const double floorReach = (spriteHeight - anchorY) * lyingRowSize + lead;
 
 	// Where a ray meets the sprite: the ray scaled to reach one unit ahead (so how far along it
 	// is also the view depth), and whether it passes below the anchor. A lying sprite's lower
@@ -363,7 +380,7 @@ void FirstPersonView::drawSprite(const SpriteDraw &draw, int bandTop, int bandBo
 				if (!isoPartAboveKeys[partIndex] || pixelX < above[0] || pixelY < above[1] || pixelX >= above[2] || pixelY >= above[3]) return;
 				pixelKey = isoPartAboveKeys[partIndex];
 			}
-			if (pixelKey < _isoKeys[index]) return;
+			if (pixelKey < _isoKeys[index] && !isoFlatFloorUnderUnit(_isoKeys[index], pixelKey)) return;
 		}
 		else if (depth >= depthHere) return;
 		if (isoLevel >= 0 && isoAboveLevel(index, isoLevel)) return;
@@ -483,8 +500,8 @@ void FirstPersonView::drawSprite(const SpriteDraw &draw, int bandTop, int bandBo
 		if (lying)
 		{
 			const double farFloor[3] = { anchor[0], anchor[1], floorHeight };
-			const double nearFloor[3] = { anchor[0] - level[0] * (spriteHeight - anchorY) * lyingRowSize,
-				anchor[1] - level[1] * (spriteHeight - anchorY) * lyingRowSize, floorHeight + floorSlope * (spriteHeight - anchorY) * lyingRowSize };
+			const double nearFloor[3] = { anchor[0] - level[0] * floorReach,
+				anchor[1] - level[1] * floorReach, floorHeight + floorSlope * (spriteHeight - anchorY) * lyingRowSize };
 			addCorners(anchor);
 			addCorners(farFloor);
 			addCorners(nearFloor);
@@ -527,7 +544,7 @@ void FirstPersonView::drawSprite(const SpriteDraw &draw, int bandTop, int bandBo
 	for (int axis = 0; axis < 3; ++axis)
 	{
 		topPoint[axis] = anchor[axis] + cardUp[axis] * anchorY * rowSize;
-		bottomPoint[axis] = lying ? (axis < 2 ? anchor[axis] - level[axis] * (spriteHeight - anchorY) * lyingRowSize : floorHeight)
+		bottomPoint[axis] = lying ? (axis < 2 ? anchor[axis] - level[axis] * floorReach : floorHeight)
 			: anchor[axis] - cardUp[axis] * (spriteHeight - anchorY) * rowSize;
 	}
 	// (Seen from below a lying sprite's floor, the floor in front of the anchor shows above the
@@ -546,12 +563,21 @@ void FirstPersonView::drawSprite(const SpriteDraw &draw, int bandTop, int bandBo
 	// the screen rows showing the same sprite row share it.
 	int spanRow = -1, spanFirst = 0, spanEnd = 0;
 	auto findSpan = [&](int spriteY) {
+		spanRow = spriteY;
+		// Smoke frames already know their opaque runs. Reuse the outer
+		// endpoints instead of scanning the same transparent margin per puff.
+		if (seeThroughSprite && seeThroughSprite->rowRuns)
+		{
+			const int first = seeThroughSprite->rowRunStart[spriteY], end = seeThroughSprite->rowRunStart[spriteY + 1];
+			spanFirst = first < end ? seeThroughSprite->rowRuns[first].first : 0;
+			spanEnd = first < end ? seeThroughSprite->rowRuns[end - 1].second : 0;
+			return;
+		}
 		const Uint8 *row = (const Uint8 *)spriteSurface->pixels + spriteY * spriteSurface->pitch;
 		spanFirst = 0;
 		spanEnd = spriteWidth;
 		while (spanFirst < spanEnd && !row[spanFirst]) ++spanFirst;
 		while (spanEnd > spanFirst && !row[spanEnd - 1]) --spanEnd;
-		spanRow = spriteY;
 	};
 
 	// Row by row: the ray through the middle of the row, where it meets the sprite, and along
@@ -1268,7 +1294,8 @@ void FirstPersonView::drawVoxelUnit(const DrawStep &step, int bandTop, int bandB
 				{
 					// (3DIso: in the map's order, see isoKeyOf; among its own cubes by depth)
 					const Uint32 here = _isoKeys[index];
-					if (here > step.voxelIsoKey || (here == step.voxelIsoKey && splat->depth >= _depthBuffer[index])) continue;
+					if (here > step.voxelIsoKey && !isoFlatFloorUnderUnit(here, step.voxelIsoKey)) continue;
+					if (here == step.voxelIsoKey && splat->depth >= _depthBuffer[index]) continue;
 				}
 				else if (splat->depth >= _depthBuffer[index]) continue;
 				if (step.voxelOpacity < 1.0f && dither(x, y) >= step.voxelOpacity) continue;
@@ -6379,19 +6406,24 @@ void FirstPersonView::cullSmokeDraws()
 	const int width = getWidth(), height = getHeight();
 	const int blockColumns = (width + SmokeCullBlock - 1) / SmokeCullBlock, blockRows = (height + SmokeCullBlock - 1) / SmokeCullBlock;
 	// The farthest depth drawn in each block (the sky's is infinite: nothing in front of it hides).
-	// (Band by band on the view's threads, a band being whole rows of blocks: no two bands touch the same block, and each
-	// block's farthest depth is found in the same order as on one thread. A thick cloud at the display's size: millions of
-	// pixels a frame, a player's lag with smoke, GitHub issue #288.)
-	_smokeCullDepth.assign(blockColumns * blockRows, 0.0f);
+	// Each band owns whole blocks. Independent column maxima let the compiler
+	// process a row in parallel instead of serializing all 64 comparisons.
+	_smokeCullDepth.resize(blockColumns * blockRows);
 	forEachBand(height, [&](int first, int end) {
-		for (int pixelY = first; pixelY < end; ++pixelY)
+		for (int y = first; y < end; y += SmokeCullBlock)
 		{
-			const float *depthRow = &_depthBuffer[pixelY * width];
-			float *blockRow = &_smokeCullDepth[(pixelY / SmokeCullBlock) * blockColumns];
-			for (int pixelX = 0; pixelX < width; ++pixelX)
+			float *blockRow = &_smokeCullDepth[(y / SmokeCullBlock) * blockColumns];
+			const int bottom = std::min(y + SmokeCullBlock, end);
+			for (int x = 0; x < width; x += SmokeCullBlock)
 			{
-				float &farthest = blockRow[pixelX / SmokeCullBlock];
-				farthest = std::max(farthest, depthRow[pixelX]);
+				float columns[SmokeCullBlock] = {};
+				const int count = std::min(SmokeCullBlock, width - x);
+				for (int row = y; row < bottom; ++row)
+				{
+					const float *depth = &_depthBuffer[row * width + x];
+					for (int i = 0; i < count; ++i) columns[i] = std::max(columns[i], depth[i]);
+				}
+				blockRow[x / SmokeCullBlock] = *std::max_element(columns, columns + SmokeCullBlock);
 			}
 		}
 	}, SmokeCullBlock * SmokeCullBands);

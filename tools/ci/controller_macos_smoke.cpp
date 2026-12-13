@@ -80,7 +80,15 @@ int main(int argc,char **argv){try{
  (keyboard->*member(Edit{}))->setText("Discard this");button(joy,PadB,1);tick();require(top()==state&&state->field->getText()=="Aquanaut1","Cancel preserves original text");initTop();button(joy,PadB,0);tick();tick();
  state->field->setConstraint(TEC_NUMERIC_POSITIVE);require(!state->field->acceptControllerText("-8",false),"numeric constraints reject signs");require(state->field->acceptControllerText("123",false),"numeric constraints accept digits");require(!state->field->acceptControllerText(std::string(300,'1'),false),"field width rejects oversized draft");
  state->field->setConstraint(TEC_NONE);require(state->field->acceptControllerText("Caf\xc3\xa9",false),"existing Unicode field input preserved");
- state->capture=true;tick();tick();axis(joy,1,-22000);tick();require(controllerAxis(1)<-.4,"forward analog movement");detach(device);tick();require(controllerAxis(1)==0,"hot-unplug immediately clears movement");close(joy);
+ state->capture=true;tick();tick();axis(joy,1,-22000);tick();require(controllerAxis(1)<-.4,"forward analog movement");
+ // A second pad can already be present when the playing pad disconnects.
+ int second=attach(1,6,15,0);require(second>device&&mapped(second),"second virtual gamepad");
+ void *replacement=open(second);require(replacement,"open replacement pad");
+ axis(replacement,4,-32768);axis(replacement,5,-32768);axis(replacement,1,24000);
+ detach(device);tick();require(controllerAxis(1)==0,"hot-unplug immediately clears movement");close(joy);
+ tick();require(controllerAxis(1)==0,"replacement must return to neutral before taking control");
+ axis(replacement,1,0);tick();axis(replacement,1,24000);tick();require(controllerAxis(1)>.5,"replacement resumes after neutral");
+ detach(second-1);tick();close(replacement);require(controllerAxis(1)==0,"last unplug clears movement");
  double x=.1,y=.1;controllerDeadzone(x,y,.18);require(x==0&&y==0,"radial deadzone stops drift");x=y=1;controllerDeadzone(x,y,.18);require(std::abs(std::sqrt(x*x+y*y)-1)<1e-9,"diagonal speed normalized");
  closeControllers();
  // An actual loaded TFTD battle checks the input hooks beyond the generic screen.

@@ -6780,10 +6780,9 @@ void FirstPersonView::snapshotTiles()
 	if (chainShowing) _snapshotFullFrames = 3; // (and two frames after: the tiles it revealed last read again)
 	else if (_snapshotFullFrames > 0) --_snapshotFullFrames;
 	const bool obstaclesShown = _map && _map->showsObstacles();
-	Uint64 ufosSeen = 0;
-	for (size_t ufo = 0; ufo < _ufos.size() && ufo < 40; ++ufo) ufosSeen |= (Uint64)(_ufos[ufo].seen ? 1 : 0) << ufo;
+	// updateUfos invalidates the snapshot on discovery.
 	const Uint64 lightKey = (Uint64)(debugVision() & 15) | (Uint64)(_nightVision & 255) << 4 | (Uint64)(Options::fpsObstacleFlash || _iso) << 12
-		| (Uint64)obstaclesShown << 13 | ufosSeen << 16;
+		| (Uint64)obstaclesShown << 13;
 	const bool eyeSame = _eye[0] == _snapshotEye[0] && _eye[1] == _snapshotEye[1] && _eye[2] == _snapshotEye[2];
 	const bool countsHere = Tile::changeCounts && Tile::changeCountsSize == (size_t)tileCount && Tile::changeCountsFirst == _save->getTile(0);
 	bool tracked = threaded && !(trackAsked && std::strcmp(trackAsked, "0") == 0) && _snapshotTrackReady && countsHere && _snapshotFullFrames == 0
@@ -6797,10 +6796,15 @@ void FirstPersonView::snapshotTiles()
 			_snapshotChanged.push_back(index);
 		};
 		const Uint32 *counts = Tile::changeCounts;
-		const Uint32 seen = _snapshotSeenCount;
-		for (int index = 0; index < tileCount; ++index)
+		// Avoid scanning the change array on quiet frames. Unsigned ages keep
+		// the interval (previous snapshot, now] valid across counter wrap.
+		const Uint32 changes = countAtStart - _snapshotSeenCount;
+		if (changes)
 		{
-			if (counts[index] > seen) mark(index); // (four bytes a tile, side by side: not the tiles themselves)
+			for (int index = 0; index < tileCount; ++index)
+			{
+				if (countAtStart - counts[index] < changes) mark(index);
+			}
 		}
 		if (_restlessStale)
 		{

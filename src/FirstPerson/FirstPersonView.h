@@ -446,8 +446,10 @@ public:
 	/// depth test (IsoFloorBehind, see isoArtAlong), so what goes by depth alone keeps the map's rule by this. False in 3D.
 	bool isoAboveLevel(size_t pixel, int level) const
 	{
-		if (!_iso || level < 0 || pixel >= _isoKeys.size() || !_isoKeys[pixel]) return false;
-		return (int)(_isoKeys[pixel] / 16 / _isoTilesPerLevel) > level;
+		if (!_iso || level < 0 || pixel >= _isoKeys.size()) return false;
+		// Compare against the next floor's first tile. This avoids an integer
+		// division for every particle and smoke pixel on the same level.
+		return (_isoKeys[pixel] >> 4) >= (Uint64(level) + 1) * _isoTilesPerLevel;
 	}
 	/// 3DIso: the level a point is on, by its height in voxels (a voxel's slack up: what stands on a floor is on its level).
 	static int isoLevelOf(double z) { return (int)std::floor((z + 1.0) / Position::TileZ); }
@@ -1104,6 +1106,7 @@ private:
 	double _isoMiddle[2] = { 0.0, 0.0 };              // ...the point the view's middle shows on the view level (x, y), what's near counts from (debris, shards)
 	std::vector<float> _isoMarkDepth;                   // ...the depth of the art's own place (a floor's not pushed back: see isoArtAlong), for the marks on it
 	Uint32 isoKeyOf(int tileIndex, int part) const;
+	bool isoFlatFloorUnderUnit(Uint32 sceneKey, Uint32 unitKey) const;
 	/// 3DIso: the map's smoke and fire drawn here, smooth (its overlay's are magnified, blocky over the smooth art); see
 	/// isoMapSpritesSmooth.
 	void drawIsoMapSmoke();

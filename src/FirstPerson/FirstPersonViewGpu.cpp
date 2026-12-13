@@ -879,12 +879,15 @@ void FirstPersonView::isoKeysRows(int first, int end, const Uint32 *results)
 			// (packed on the card, ISO_RESULTS: the tile | the part << 26 | met << 29 | the art's floor << 30 | no marks << 31)
 			const Uint32 result = results[at], tile = result & 0x3FFFFFFu, part = (result >> 26) & 7;
 			Uint32 key = 0;
-			if ((result & (1u << 29)) && row[x] && (int)tile < tiles)
+			// The floor of tile zero has a valid order key of zero. Only the hit flag
+			// distinguishes that surface from empty space for the decal depth test.
+			const bool hit = (result & (1u << 29)) && row[x] && (int)tile < tiles;
+			if (hit)
 			{
 				key = tile * 16 + (part == O_OBJECT ? _isoKeysObjectSlot[tile] : partSlot[part]);
 			}
 			_isoKeys[at] = key;
-			_isoMarkDepth[at] = !key || (result & (1u << 31)) ? Infinity : (result & (1u << 30)) ? _depthBuffer[at] - _isoKeysFloorBack : _depthBuffer[at];
+			_isoMarkDepth[at] = !hit || (result & (1u << 31)) ? Infinity : (result & (1u << 30)) ? _depthBuffer[at] - _isoKeysFloorBack : _depthBuffer[at];
 			if (_isoKeysFullColor) _isoPainted[at] = row[x];
 		}
 	}

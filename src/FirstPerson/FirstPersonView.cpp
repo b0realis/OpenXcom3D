@@ -167,9 +167,14 @@ FirstPersonView::~FirstPersonView()
  */
 void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 {
+	// Finish any deferred read before releasing the old battle's models.
+	if (_cardStarted) gpuDropPendingRead();
+	_cardStarted = _frameBegun = false;
 	// Clear every piece of state that belongs to a battle.
 	_save = save;
 	_leanCount = 0;
+	_unitRecolours.clear();
+	_bodiesRecoloured.clear();
 	for (auto &entry : _softSmoke) delete entry.second.colors;
 	_softSmoke.clear();
 	for (auto &entry : _stippleSmoke) delete entry.second.colors;

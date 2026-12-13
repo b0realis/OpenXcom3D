@@ -423,6 +423,14 @@ const float SmokeSeenMin = 0.2f;
 /// A lying sprite's rows below its anchor lie on the floor, each this many voxels nearer the
 /// camera: one isometric pixel down is sqrt(2) voxels along the floor towards the viewer.
 const double LyingRowVoxels = 1.41421356237309505;
+// Draw the lower part of a grounded sprite just above the floor to avoid z-fighting.
+// In 3DIso the ray through the feet meets that raised plane slightly nearer
+// the camera. Measure the first row from that intersection on CPU and GPU.
+const double SpriteFloorLift = 0.5 * ZScale;
+inline double spriteFloorLead(double along, double anchorZ)
+{
+	return anchorZ < -SpriteFloorLift ? along * SpriteFloorLift / -anchorZ : 0.0;
+}
 /// Things on the ground are drawn standing on the floor slab the view builds (two voxels thick),
 /// raised out of whatever solid they are in by at most this many voxels (see standingHeight).
 const int StandRaiseMax = 4;

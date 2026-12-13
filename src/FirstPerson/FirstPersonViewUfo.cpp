@@ -805,6 +805,7 @@ void FirstPersonView::findUfos()
 {
 	// Start afresh: no UFOs, and (for the view that owns the models) no steady models.
 	_ufos.clear();
+	_snapshotTrackReady = false;
 	_ufoOfTile.clear();
 	_ufoPhaseOfTile.clear();
 	_ufoPartsOfTile.clear();
@@ -1681,6 +1682,9 @@ void FirstPersonView::updateUfos()
 		for (size_t index = 0; index < ufo.tiles.size() && !ufo.seen; ++index)
 		{
 			ufo.seen = debug || _tileViews[ufo.tiles[index]].discovered || _tileViews[ufo.tiles[index]].seen;
+			// Discovery changes the light on the entire hull. Refresh the next
+			// snapshot once, regardless of the number of craft on the map.
+			if (ufo.seen) _snapshotTrackReady = false;
 		}
 	}
 
