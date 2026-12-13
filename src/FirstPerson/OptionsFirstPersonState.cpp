@@ -424,7 +424,7 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 			"fpsNightSmokeOpacity", "fpsViewModel", "fpsSpriteUpscale", "fpsUnitSize", "fpsMuzzleFlash", "fpsFlashlightReach", "fpsHitFlash", "fpsObliterationGore", "fpsObliterationLens", "fpsBloodTrails", "fpsUnderwaterBlood", "fpsWaterWarble", "fpsSmoothFire", "fpsScreenShake", "fpsNightVisionUnits", "fpsParticles", "fpsUfoLights",
 			"fpsGhostParts", "fpsGhostOpacity", "fpsGhostOpenDoors", "fpsLiftBeams", "fpsSeeThroughCrops", "fpsSeeThroughCorpses", "fpsDiscreetEdge" } },
 		{ "STR_FPS_SECTION_HUD", { "fpsCrosshair", "fpsCrosshairInfo", "fpsCrosshairCosts", "fpsCrosshairDamage", "fpsRangefinder", "fpsAccuracyLine", "fpsBlastRadius", "fpsObstacleFlash", "fpsUnitNames", "fpsStatBars", "fpsCraftIcons",
-			"fpsHitboxes", "fpsGlowingOutlines", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsKillFeed", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
+			"fpsHitboxes", "fpsGlowingOutlines", "fpsHudIcons", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsKillFeed", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
 		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds", "fpsBurstSoundFreeze" } },
 		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsCommandFeed" } },
 		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoLaser", "fpsIsoArcs", "fpsIsoAim", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
@@ -763,6 +763,11 @@ std::string OptionsFirstPersonState::valueText(const OptionInfo &option) const
 			return std::string(tr(woundedNames[std::clamp(*option.asInt(), 0, 1)]));
 		}
 		// The downed units' icons are a choice of three, shown by name.
+		if (option.id() == "fpsHudIcons")
+		{
+			static const char *const styles[] = { "STR_FPS_ICONS_RESPECTIVE", "STR_FPS_ICONS_OXCE", "STR_FPS_ICONS_3D" };
+			return std::string(tr(styles[std::clamp(*option.asInt(), 0, 2)]));
+		}
 		if (option.id() == "fpsDownedIcons")
 		{
 			static const char *const iconNames[] = { "STR_FPS_DOWNED_ICONS_OFF", "STR_FPS_DOWNED_ICONS_CROSSHAIR", "STR_FPS_DOWNED_ICONS_ALWAYS" };
@@ -1263,7 +1268,7 @@ void OptionsFirstPersonState::lstOptionsClick(Action *action)
 			*value = *value == 1 ? 0 : 1;
 		}
 		// The downed units' icons (off, crosshair, always): round and round.
-		else if (value == &Options::fpsDownedIcons)
+		else if (value == &Options::fpsDownedIcons || value == &Options::fpsHudIcons)
 		{
 			*value = (*value + direction + 3) % 3;
 		}

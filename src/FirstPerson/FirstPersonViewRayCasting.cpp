@@ -50,6 +50,7 @@
  * the taped-off border beyond the map, the sky, and renderRows, which casts the rays for a
  * share of the screen's rows on one thread (the threads are kept between frames).
  */
+#include "FirstPersonChar.h"
 #include "FirstPersonView.h"
 #include <algorithm>
 #include <array>
@@ -562,9 +563,7 @@ void FirstPersonView::updateColors()
 				return channel + (std::min(255.0f, UnseenToneRgb[axis] * luminance / slateLuminance) - channel) * UnseenToneShare;
 			};
 			_colors.unseenTint[index] = nearestSeen(toned(color.r, 0), toned(color.g, 1), toned(color.b, 2));
-			// (charred: CharKept of its colour left in a grey as bright as it, the whole CharBrightness as bright)
-			auto charredChannel = [&](float channel) { return (channel * CharKept + luminance * (1.0f - CharKept)) * CharBrightness; };
-			_colors.charTint[index] = nearestSeen(charredChannel(color.r), charredChannel(color.g), charredChannel(color.b));
+			_colors.charTint[index] = nearestSeen(charredChannel(color.r, luminance), charredChannel(color.g, luminance), charredChannel(color.b, luminance));
 			for (int step = 0; step < DarkFadeSteps; ++step)
 			{
 				const float kept = 1.0f - (step + 1) / (float)(DarkFadeSteps + 1);

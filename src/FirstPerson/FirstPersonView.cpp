@@ -542,7 +542,7 @@ void FirstPersonView::setIsoCamera(double mapOffsetX, double mapOffsetY, int vie
 	_isoTop = (float)((highLevel + 1) * Position::TileZ);
 	_isoOffset[0] = mapOffsetX;
 	_isoKeys.resize((size_t)getWidth() * getHeight());
-	_isoTilesPerLevel = (Uint32)std::max(1, _save->getMapSizeX() * _save->getMapSizeY());
+	_isoTilesPerLevel = _save ? (Uint32)std::max(1, _save->getMapSizeX() * _save->getMapSizeY()) : 1;
 	_isoMarkDepth.resize((size_t)getWidth() * getHeight());
 	_isoOffset[1] = mapOffsetY;
 	_yaw = -0.75 * Pi + _isoTurn * Pi / 180.0; // (turned: see setIsoTurn)
@@ -1515,6 +1515,8 @@ void FirstPersonView::drawInIsoGoggles(const std::function<void()> &draw)
  */
 void FirstPersonView::beginFrame()
 {
+	// Queued GPU draws borrow these colours until the frame is consumed.
+	if (_bodiesRecoloured.size() > 256) _bodiesRecoloured.clear();
 	// Upscaled sprites used from now on belong to this frame (see upscaled).
 	_upscaleFrameStart = _upscaleClock + 1;
 

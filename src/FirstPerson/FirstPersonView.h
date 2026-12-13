@@ -2100,7 +2100,7 @@ private:
 	void gpuRecordBody(const DrawStep &step);
 	void recordVoxelUnit(const VoxelUnitModel &body, int walkPhase, int facing, int direction, bool level, const double feet[3], double floorCut,
 		int shade, double scale, BattleUnit *unit, double fall = 0.0, bool items = true, BattleUnit *lyingBody = nullptr, const Tile *pile = nullptr, double faint = 1.0,
-		double ceilingCut = NoCeilingCut);
+		double ceilingCut = NoCeilingCut, bool charred = false);
 	std::map<const BattleUnit*, Uint32> _collapseStarts; // when each unit collapsing (the game's own fall) was first seen so
 	std::map<const BattleUnit*, int> _facingsWell;       // the way each unit faced, last seen well (a voxel body going down keeps it)
 	/// A unit's body's colours as its mod recolours its sprite now (see bodyRecolour): the table found for a frame of

@@ -254,6 +254,8 @@ void resized(FirstPersonMode *mode, int widthChange, int heightChange);
 void createOptions(std::vector<OptionInfo> &options);
 /// Should the options screen offer the 3D VIEW tab (only when an active mod enables the mode)?
 bool hasOptionsTab(const Mod *mod);
+/// Palette indices for modern downed icons, their outline, and the selection arrow.
+void mapIconColors(const SDL_Color *palette, Uint8 *colors);
 /// Creates the 3D VIEW options tab. Called when the player clicks it.
 State *createOptionsTab(OptionsOrigin origin);
 /// Settles settings that take their first value from an older one (the smoke from "See-through
@@ -493,12 +495,9 @@ void armourChipped(BattlescapeState *state, const BattleUnit *unit, int damage, 
 /// "As long as ctrl / normal walk and run isn't touched"; the owner: "the click should remain previous pathfinding").
 bool safePathHeld(const SavedBattleGame *save);
 /// A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "3DIso aim" Exact,
-/// or Classic and Alt held, at the point under the cursor (a unit's at its middle's height), where the game lets the line fly
+/// or Classic and Shift held, at the point under the cursor (a unit's at its middle's height), where the game lets the line fly
 /// (GitHub issues #306, #308).
 void isoExactAim(BattlescapeState *state, BattleAction &action);
-/// Alt held as such a shot leaves (ProjectileFlyBState::init) with "3DIso aim" Classic: held for the exact point, not for the
-/// game's shot the camera doesn't follow (GitHub issue #308).
-bool isoAltAims(BattlescapeState *state, const BattleAction &action);
 /// Settings "Obliteration" and "Gore": a hit hurt a unit (TileEngine::hitUnit, after the damage; `damage` the hit's as rolled,
 /// `healthBefore` the unit's before it), in either view; noted with the shot's other hits on it (a shotgun's pellets). One that
 /// took its health to nothing: beyond the game's own overkill (BattleUnit::getOverKillDamage above 0, the game's rule for a
@@ -641,6 +640,8 @@ const Surface *corpseFloorPicture(const SavedBattleGame *save, const BattleItem 
 /// ...and its inventory picture instead of the item's own (BattleItem::getBigSprite: the inventory, its ground, the hands;
 /// GitHub issue #316): null for every other item. See FirstPersonApi.cpp.
 const Surface *corpseInventoryPicture(const SavedBattleGame *save, const BattleItem *item);
+/// Apply the active battle palette to a corpse frame, cached for this mod and depth.
+const Surface *charredCorpsePicture(const SavedBattleGame *save, const BattleItem *item, const Surface *frame);
 
 /// Doom IDKFA: does a shot by this unit spend no ammo (the selected soldier, on the player's
 /// turn, in the 3D view)? Asked whenever a weapon would spend ammo, beside the game's own debug
@@ -688,6 +689,7 @@ inline bool wantsMouseCapture(const FirstPersonMode *) { return false; }
 inline void resized(FirstPersonMode *, int, int) { }
 inline void createOptions(std::vector<OptionInfo> &) { }
 inline bool hasOptionsTab(const Mod *) { return false; }
+inline void mapIconColors(const SDL_Color *, Uint8 *) { }
 inline State *createOptionsTab(OptionsOrigin) { return nullptr; }
 inline bool activeWhenNew(const std::string &) { return false; }
 inline void freeAimTarget(BattlescapeState *, const BattleAction &, Position &) { }
@@ -717,7 +719,6 @@ inline void unitDamaged(BattlescapeState *, const BattleUnit *, int, int, int, i
 inline void armourChipped(BattlescapeState *, const BattleUnit *, int, const Position &, const RuleDamageType *) { }
 inline bool safePathHeld(const SavedBattleGame *) { return false; }
 inline void isoExactAim(BattlescapeState *, BattleAction &) { }
-inline bool isoAltAims(BattlescapeState *, const BattleAction &) { return false; }
 inline void unitHitLanded(SavedBattleGame *, BattleUnit *, const Position &, const RuleDamageType *, int, int, const BattleActionAttack &) { }
 inline void deadUnitHit(SavedBattleGame *, BattleUnit *, const Position &, int, const RuleDamageType *, const BattleActionAttack &) { }
 inline void shotStarted() { }
@@ -755,6 +756,7 @@ inline bool breakdown(BattlescapeState *, BattleUnit *) { return false; }
 inline void closeQuartersDeflected(BattlescapeState *, const BattleUnit *, const Position &) { }
 inline const Surface *corpsePicture(const Mod *, const BattleUnit *, bool) { return nullptr; }
 inline const Surface *corpseInventoryPicture(const SavedBattleGame *, const BattleItem *) { return nullptr; }
+inline const Surface *charredCorpsePicture(const SavedBattleGame *, const BattleItem *, const Surface *frame) { return frame; }
 inline const Surface *corpseFloorPicture(const SavedBattleGame *, const BattleItem *) { return nullptr; }
 inline bool endlessAmmo(BattlescapeState *, const BattleUnit *) { return false; }
 inline bool invincible(BattlescapeState *, const BattleUnit *) { return false; }

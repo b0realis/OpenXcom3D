@@ -169,10 +169,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..b5f43096b
+index 000000000..85c5a38cb
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,896 @@
+@@ -0,0 +1,901 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -611,11 +611,11 @@ index 000000000..b5f43096b
 +  STR_FPS_ISO_FLASHLIGHT_SOLDIER: "Soldier"
 +  STR_FPS_ISO_FLASHLIGHT_CURSOR: "Cursor"
 +  STR_FPS_ISO_LASER: "3DIso laser sight"
-+  STR_FPS_ISO_LASER_DESC: "While the map aims a shot: a red line to where it goes, as in 3D (with 3DIso aim Exact or Alt held, the point under the cursor)."
++  STR_FPS_ISO_LASER_DESC: "While the map aims a shot: a red line to where it goes, as in 3D (with 3DIso aim Exact or Shift held, the point under the cursor)."
 +  STR_FPS_ISO_ARCS: "3DIso arc preview"
 +  STR_FPS_ISO_ARCS_DESC: "While the map aims a throw or an arcing shot: its curve and where it lands, as in 3D."
 +  STR_FPS_ISO_AIM: "3DIso aim"
-+  STR_FPS_ISO_AIM_DESC: "Classic: as the game aims, at a unit's middle. Exact: at the point under the cursor. With Classic, hold Alt as you fire for exact aim."
++  STR_FPS_ISO_AIM_DESC: "Classic: as the game aims, at a unit's middle. Exact: at the point under the cursor. With Classic, hold Shift for exact aim. Hold Alt to stop bullet tracking."
 +  STR_FPS_ISO_AIM_CLASSIC: "Classic"
 +  STR_FPS_ISO_AIM_EXACT: "Exact"
 +  STR_FPS_ISO_SMOOTH: "3DIso smooth transitions"
@@ -973,6 +973,11 @@ index 000000000..b5f43096b
 +  STR_FPS_MIDDLE_CLICK_IDENTIFY_DESC: "Middle click on a unit shows it, as on the map."
 +  STR_FPS_FACING_ICONS: "Facing icons"
 +  STR_FPS_FACING_ICONS_DESC: "With Show facing held: an arrow on each unit too, as seen from above with you at the bottom. Up: it faces away."
++  STR_FPS_HUD_ICONS: "HUD icon style"
++  STR_FPS_HUD_ICONS_DESC: "Selected arrow and downed markers. Respective uses OXCE in iso and 3D in first person. Missing OXCE markers use 3D art."
++  STR_FPS_ICONS_RESPECTIVE: "Respective"
++  STR_FPS_ICONS_OXCE: "OXCE"
++  STR_FPS_ICONS_3D: "3D"
 +  STR_FPS_DOWNED_ICONS: "Downed unit icons"
 +  STR_FPS_DOWNED_ICONS_DESC: "Over the downed: burning, bleeding, shock, out cold."
 +  STR_FPS_DOWNED_ICONS_OFF: "Off"
@@ -1071,10 +1076,10 @@ index 000000000..b5f43096b
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..9dbb49653
+index 000000000..2a37e1a10
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,908 @@
+@@ -0,0 +1,913 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1513,11 +1518,11 @@ index 000000000..9dbb49653
 +  STR_FPS_ISO_FLASHLIGHT_SOLDIER: "Soldier"
 +  STR_FPS_ISO_FLASHLIGHT_CURSOR: "Cursor"
 +  STR_FPS_ISO_LASER: "3DIso laser sight"
-+  STR_FPS_ISO_LASER_DESC: "While the map aims a shot: a red line to where it goes, as in 3D (with 3DIso aim Exact or Alt held, the point under the cursor)."
++  STR_FPS_ISO_LASER_DESC: "While the map aims a shot: a red line to where it goes, as in 3D (with 3DIso aim Exact or Shift held, the point under the cursor)."
 +  STR_FPS_ISO_ARCS: "3DIso arc preview"
 +  STR_FPS_ISO_ARCS_DESC: "While the map aims a throw or an arcing shot: its curve and where it lands, as in 3D."
 +  STR_FPS_ISO_AIM: "3DIso aim"
-+  STR_FPS_ISO_AIM_DESC: "Classic: as the game aims, at a unit's middle. Exact: at the point under the cursor. With Classic, hold Alt as you fire for exact aim."
++  STR_FPS_ISO_AIM_DESC: "Classic: as the game aims, at a unit's middle. Exact: at the point under the cursor. With Classic, hold Shift for exact aim. Hold Alt to stop bullet tracking."
 +  STR_FPS_ISO_AIM_CLASSIC: "Classic"
 +  STR_FPS_ISO_AIM_EXACT: "Exact"
 +  STR_FPS_ISO_SMOOTH: "3DIso smooth transitions"
@@ -1875,6 +1880,11 @@ index 000000000..9dbb49653
 +  STR_FPS_MIDDLE_CLICK_IDENTIFY_DESC: "Middle click on a unit shows it, as on the map."
 +  STR_FPS_FACING_ICONS: "Facing icons"
 +  STR_FPS_FACING_ICONS_DESC: "With Show facing held: an arrow on each unit too, as seen from above with you at the bottom. Up: it faces away."
++  STR_FPS_HUD_ICONS: "HUD icon style"
++  STR_FPS_HUD_ICONS_DESC: "Selected arrow and downed markers. Respective uses OXCE in iso and 3D in first person. Missing OXCE markers use 3D art."
++  STR_FPS_ICONS_RESPECTIVE: "Respective"
++  STR_FPS_ICONS_OXCE: "OXCE"
++  STR_FPS_ICONS_3D: "3D"
 +  STR_FPS_DOWNED_ICONS: "Downed unit icons"
 +  STR_FPS_DOWNED_ICONS_DESC: "Over the downed: burning, bleeding, shock, out cold."
 +  STR_FPS_DOWNED_ICONS_OFF: "Off"
@@ -20487,7 +20497,7 @@ index 0c2f2a1e3..d48165cfc 100644
  			else
  			{
 diff --git a/src/Battlescape/BattlescapeGame.cpp b/src/Battlescape/BattlescapeGame.cpp
-index b7e1111f3..13eff8bd3 100644
+index b7e1111f3..be3b4b04f 100644
 --- a/src/Battlescape/BattlescapeGame.cpp
 +++ b/src/Battlescape/BattlescapeGame.cpp
 @@ -59,6 +59,7 @@
@@ -20512,7 +20522,21 @@ index b7e1111f3..13eff8bd3 100644
  		if (murderer && killStat.status != STATUS_IGNORE_ME)
  		{
  			if (murderer->getFaction() == FACTION_PLAYER && murderer->getOriginalFaction() != FACTION_PLAYER)
-@@ -1146,6 +1154,14 @@ void BattlescapeGame::handleState()
+@@ -907,7 +915,12 @@ void BattlescapeGame::checkForCasualties(const RuleDamageType *damageType, Battl
+ 				}
+ 				if (damageType)
+ 				{
+-					statePushNext(new UnitDieBState(this, victim, damageType, noSound));
++					// A flyer interrupted on its own turn should begin its fall without the death pirouette.
++					const bool gunshot = attack.type == BA_SNAPSHOT || attack.type == BA_AIMEDSHOT || attack.type == BA_AUTOSHOT;
++					const bool interruptedFlyer = gunshot && attack.attacker && attack.attacker->getFaction() != _save->getSide()
++						&& victim->getFaction() == _save->getSide() && victim->getMovementType() == MT_FLY
++						&& FirstPerson::hasOptionsTab(getMod());
++					statePushNext(new UnitDieBState(this, victim, damageType, noSound, interruptedFlyer));
+ 				}
+ 				else
+ 				{
+@@ -1146,6 +1159,14 @@ void BattlescapeGame::handleState()
  {
  	if (!_states.empty())
  	{
@@ -20527,7 +20551,7 @@ index b7e1111f3..13eff8bd3 100644
  		// end turn request?
  		if (_states.front() == 0)
  		{
-@@ -1551,7 +1567,11 @@ bool BattlescapeGame::handlePanickingUnit(BattleUnit *unit)
+@@ -1551,7 +1572,11 @@ bool BattlescapeGame::handlePanickingUnit(BattleUnit *unit)
  
  	// show a little infobox with the name of the unit and "... is panicking"
  	Game *game = _parentState->getGame();
@@ -20540,7 +20564,7 @@ index b7e1111f3..13eff8bd3 100644
  	{
  		getMap()->getCamera()->centerOnPosition(unit->getPosition());
  		if (status == STATUS_PANICKING)
-@@ -1615,6 +1635,28 @@ bool BattlescapeGame::handlePanickingUnit(BattleUnit *unit)
+@@ -1615,6 +1640,28 @@ bool BattlescapeGame::handlePanickingUnit(BattleUnit *unit)
  	return true;
  }
  
@@ -20569,7 +20593,7 @@ index b7e1111f3..13eff8bd3 100644
  /**
    * Cancels the current action the user had selected (firing, throwing,..)
    * @param bForce Force the action to be cancelled.
-@@ -1670,6 +1712,7 @@ bool BattlescapeGame::cancelCurrentAction(bool bForce)
+@@ -1670,6 +1717,7 @@ bool BattlescapeGame::cancelCurrentAction(bool bForce)
  				_currentAction.type = BA_NONE;
  				_currentAction.skillRules = nullptr;
  				_currentAction.result = ""; // TODO
@@ -20577,7 +20601,7 @@ index b7e1111f3..13eff8bd3 100644
  				setupCursor();
  				_parentState->getGame()->getCursor()->setVisible(true);
  				return true;
-@@ -1700,6 +1743,7 @@ void BattlescapeGame::cancelAllActions()
+@@ -1700,6 +1748,7 @@ void BattlescapeGame::cancelAllActions()
  	_currentAction.type = BA_NONE;
  	_currentAction.skillRules = nullptr;
  	_currentAction.result = ""; // TODO
@@ -20585,7 +20609,7 @@ index b7e1111f3..13eff8bd3 100644
  	setupCursor();
  	_parentState->getGame()->getCursor()->setVisible(true);
  }
-@@ -1791,8 +1835,16 @@ void BattlescapeGame::primaryAction(Position pos)
+@@ -1791,8 +1840,16 @@ void BattlescapeGame::primaryAction(Position pos)
  				getMap()->getWaypoints()->clear();
  				_parentState->getGame()->getCursor()->setVisible(false);
  				_currentAction.cameraPosition = getMap()->getCamera()->getMapOffset();
@@ -20604,7 +20628,7 @@ index b7e1111f3..13eff8bd3 100644
  				_currentAction.sprayTargeting = false;
  				_currentAction.waypoints.clear();
  			}
-@@ -1926,8 +1978,18 @@ void BattlescapeGame::primaryAction(Position pos)
+@@ -1926,8 +1983,18 @@ void BattlescapeGame::primaryAction(Position pos)
  
  			_parentState->getGame()->getCursor()->setVisible(false);
  			_currentAction.cameraPosition = getMap()->getCamera()->getMapOffset();
@@ -20625,7 +20649,7 @@ index b7e1111f3..13eff8bd3 100644
  		}
  	}
  	else
-@@ -1953,13 +2015,20 @@ void BattlescapeGame::primaryAction(Position pos)
+@@ -1953,13 +2020,20 @@ void BattlescapeGame::primaryAction(Position pos)
  		}
  		else if (playableUnitSelected())
  		{
@@ -20647,7 +20671,7 @@ index b7e1111f3..13eff8bd3 100644
  			{
  				_save->getPathfinding()->removePreview();
  			}
-@@ -3272,7 +3341,8 @@ void BattlescapeGame::playSound(int sound, const Position &pos)
+@@ -3272,7 +3346,8 @@ void BattlescapeGame::playSound(int sound, const Position &pos)
  {
  	if (sound != Mod::NO_SOUND)
  	{
@@ -20657,7 +20681,7 @@ index b7e1111f3..13eff8bd3 100644
  	}
  }
  
-@@ -3283,7 +3353,8 @@ void BattlescapeGame::playSound(int sound)
+@@ -3283,7 +3358,8 @@ void BattlescapeGame::playSound(int sound)
  {
  	if (sound != Mod::NO_SOUND)
  	{
@@ -21709,7 +21733,7 @@ index c112ccbe8..0b212a6bc 100644
  	void optValue(int &oldValue, int newValue) const;
  public:
 diff --git a/src/Battlescape/ItemSprite.cpp b/src/Battlescape/ItemSprite.cpp
-index 2d58c0316..2492f0c5a 100644
+index 2d58c0316..0a950f38e 100644
 --- a/src/Battlescape/ItemSprite.cpp
 +++ b/src/Battlescape/ItemSprite.cpp
 @@ -21,6 +21,7 @@
@@ -21720,7 +21744,7 @@ index 2d58c0316..2492f0c5a 100644
  
  namespace OpenXcom
  {
-@@ -55,7 +56,8 @@ ItemSprite::~ItemSprite()
+@@ -55,12 +56,13 @@ ItemSprite::~ItemSprite()
   */
  void ItemSprite::draw(const BattleItem* item, int x, int y, int shade)
  {
@@ -21730,6 +21754,12 @@ index 2d58c0316..2492f0c5a 100644
  	if (sprite)
  	{
  		ScriptWorkerBlit work;
+ 		BattleItem::ScriptFill(&work, item, _save, BODYPART_ITEM_FLOOR, _animationFrame, shade);
+-		work.executeBlit(sprite, _dest, x, y, shade);
++		work.executeBlit(FirstPerson::charredCorpsePicture(_save, item, sprite), _dest, x, y, shade);
+ 	}
+ }
+ 
 @@ -69,7 +71,8 @@ void ItemSprite::draw(const BattleItem* item, int x, int y, int shade)
   */
  void ItemSprite::drawShadow(const BattleItem* item, int x, int y)
@@ -21741,7 +21771,7 @@ index 2d58c0316..2492f0c5a 100644
  	{
  		sprite->blitNShade(_dest, x, y, 16);
 diff --git a/src/Battlescape/Map.cpp b/src/Battlescape/Map.cpp
-index 3665cd199..342ba2241 100644
+index 3665cd199..b10914571 100644
 --- a/src/Battlescape/Map.cpp
 +++ b/src/Battlescape/Map.cpp
 @@ -17,6 +17,7 @@
@@ -21752,15 +21782,16 @@ index 3665cd199..342ba2241 100644
  #include "Camera.h"
  #include "UnitSprite.h"
  #include "ItemSprite.h"
-@@ -52,6 +53,7 @@
+@@ -52,6 +53,8 @@
  #include "../Interface/NumberText.h"
  #include "../Interface/Text.h"
  #include "../fmath.h"
 +#include "../FirstPerson/FirstPersonApi.h"
++#include "../FirstPerson/FirstPersonHudIcons.h"
  
  
  /*
-@@ -250,8 +252,10 @@ Map::~Map()
+@@ -250,8 +253,10 @@ Map::~Map()
  	delete _obstacleTimer;
  	delete _arrow;
  	delete _message;
@@ -21771,7 +21802,7 @@ index 3665cd199..342ba2241 100644
  }
  
  /**
-@@ -312,19 +316,7 @@ void Map::draw()
+@@ -312,19 +317,7 @@ void Map::draw()
  		return;
  	}
  
@@ -21791,7 +21822,7 @@ index 3665cd199..342ba2241 100644
  
  	Tile *t;
  
-@@ -356,16 +348,200 @@ void Map::draw()
+@@ -356,16 +349,200 @@ void Map::draw()
  		}
  	}
  
@@ -21846,8 +21877,7 @@ index 3665cd199..342ba2241 100644
 +	// we use colour 15 because that actually corresponds to the colour we DO want in all variations of the xcom and tftd palettes.
 +	// Note: un-hardcoded the color from 15 to ruleset value, default 15
 +	if (!overlayOnly && !nothingDrawn)
- 	{
--		drawTerrain(this);
++	{
 +		ShaderDrawFunc(
 +			[](Uint8& dest, Uint8 color)
 +			{
@@ -21859,7 +21889,8 @@ index 3665cd199..342ba2241 100644
 +	}
 +	_ownPictureStale = overlayOnly || nothingDrawn;
 +	if (!_hiddenMovementShown) // (OpenXcom3D: see above)
-+	{
+ 	{
+-		drawTerrain(this);
 +		if (nothingDrawn)
 +		{
 +			_maskPass = 4; // (the camera following a shot, as the drawing moves it, and nothing drawn: see drawTerrain)
@@ -21994,7 +22025,13 @@ index 3665cd199..342ba2241 100644
  void Map::refreshAIProgress(int progress)
  {
  	if (_save->getSide() == FACTION_NEUTRAL)
-@@ -393,6 +569,7 @@ void Map::setPalette(const SDL_Color *colors, int firstcolor, int ncolors)
+@@ -388,11 +565,13 @@ void Map::refreshAIProgress(int progress)
+ void Map::setPalette(const SDL_Color *colors, int firstcolor, int ncolors)
+ {
+ 	Surface::setPalette(colors, firstcolor, ncolors);
++	FirstPerson::mapIconColors(getPalette(), _mapIconColors);
+ 	for (auto* mds : *_save->getMapDataSets())
+ 	{
  		mds->getSurfaceset()->setPalette(colors, firstcolor, ncolors);
  	}
  	_message->setPalette(colors, firstcolor, ncolors);
@@ -22002,7 +22039,7 @@ index 3665cd199..342ba2241 100644
  	refreshHiddenMovementBackground();
  	_message->initText(_game->getMod()->getFont("FONT_BIG"), _game->getMod()->getFont("FONT_SMALL"), _game->getLanguage());
  	_message->setText(_game->getLanguage()->getString("STR_HIDDEN_MOVEMENT"), _game->getLanguage()->getString("STR_THINKING"));
-@@ -488,6 +665,7 @@ int getShadePulseForFrame(int shade, int frame)
+@@ -488,6 +667,7 @@ int getShadePulseForFrame(int shade, int frame)
   */
  void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Position currTileScreenPosition, bool topLayer, BattleUnit* movingUnit)
  {
@@ -22010,7 +22047,7 @@ index 3665cd199..342ba2241 100644
  	const int tileFoorWidth = 32;
  	const int tileFoorHeight = 16;
  	const int tileHeight = 40;
-@@ -497,10 +675,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -497,10 +677,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  		return;
  	}
  	BattleUnit* bu = unitTile->getOverlappingUnit(_save, TUO_ALWAYS);
@@ -22038,7 +22075,7 @@ index 3665cd199..342ba2241 100644
  	{
  		if (bu != unitTile->getUnit())
  		{
-@@ -726,6 +920,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -726,6 +922,7 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  	{
  		shade = std::min(+NIGHT_VISION_SHADE, shade);
  	}
@@ -22046,7 +22083,16 @@ index 3665cd199..342ba2241 100644
  	unitSprite.draw(bu, part, tileScreenPosition.x + offsets.ScreenOffset.x, tileScreenPosition.y + offsets.ScreenOffset.y, shade, mask, _isAltPressed && !_isCtrlPressed);
  }
  
-@@ -758,8 +953,44 @@ void Map::drawTerrain(Surface *surface)
+@@ -736,6 +933,8 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+  */
+ void Map::drawTerrain(Surface *surface)
+ {
++	const bool customIcons = FirstPerson::hasOptionsTab(_game->getMod());
++	const bool modernIcons = customIcons && Options::fpsHudIcons == HudIcons::Modern;
+ 	_isAltPressed = _game->isAltPressed(true);
+ 	_isCtrlPressed = _game->isCtrlPressed(true);
+ 	int frameNumber = 0;
+@@ -758,8 +957,44 @@ void Map::drawTerrain(Surface *surface)
  
  	NumberText *_numWaypid = 0;
  
@@ -22092,7 +22138,7 @@ index 3665cd199..342ba2241 100644
  	{
  		int part = _projectile->getItem() ? 0 : BULLET_SPRITES-1;
  		for (int i = 0; i <= part; ++i)
-@@ -790,10 +1021,16 @@ void Map::drawTerrain(Surface *surface)
+@@ -790,10 +1025,16 @@ void Map::drawTerrain(Surface *surface)
  
  		if (_projectileInFOV && _followProjectile)
  		{
@@ -22111,7 +22157,7 @@ index 3665cd199..342ba2241 100644
  				if (_projectileInFOV)
  				{
  					_camera->setMapOffset(newCam);
-@@ -805,24 +1042,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -805,24 +1046,24 @@ void Map::drawTerrain(Surface *surface)
  				if (_launch)
  				{
  					_launch = false;
@@ -22142,7 +22188,7 @@ index 3665cd199..342ba2241 100644
  				}
  			}
  			else
-@@ -831,24 +1068,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -831,24 +1072,24 @@ void Map::drawTerrain(Surface *surface)
  				do
  				{
  					enough = true;
@@ -22175,7 +22221,7 @@ index 3665cd199..342ba2241 100644
  						enough = false;
  					}
  					_camera->convertVoxelToScreen(_projectile->getPosition(), &bulletPositionScreen);
-@@ -858,6 +1095,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -858,6 +1099,7 @@ void Map::drawTerrain(Surface *surface)
  		}
  	}
  
@@ -22183,7 +22229,7 @@ index 3665cd199..342ba2241 100644
  	// get corner map coordinates to give rough boundaries in which tiles to redraw are
  	_camera->convertScreenToMap(0, 0, &beginX, &dummy);
  	_camera->convertScreenToMap(surface->getWidth(), 0, &dummy, &beginY);
-@@ -897,6 +1135,35 @@ void Map::drawTerrain(Surface *surface)
+@@ -897,6 +1139,35 @@ void Map::drawTerrain(Surface *surface)
  
  	surface->lock();
  	const Position cameraPos = _camera->getMapOffset();
@@ -22219,7 +22265,7 @@ index 3665cd199..342ba2241 100644
  	for (int itZ = beginZ; itZ <= endZ; itZ++)
  	{
  		bool topLayer = itZ == endZ;
-@@ -913,6 +1180,26 @@ void Map::drawTerrain(Surface *surface)
+@@ -913,6 +1184,26 @@ void Map::drawTerrain(Surface *surface)
  				if (screenPosition.x > -_spriteWidth && screenPosition.x < surface->getWidth() + _spriteWidth &&
  					screenPosition.y > -_spriteHeight && screenPosition.y < surface->getHeight() + _spriteHeight )
  				{
@@ -22246,7 +22292,7 @@ index 3665cd199..342ba2241 100644
  					bool isUnitMovingNearby = movingUnit && positionInRangeXY(movingUnitPosition, mapPosition, 2);
  
  					if (tile->isDiscovered(O_FLOOR))
-@@ -936,7 +1223,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -936,7 +1227,7 @@ void Map::drawTerrain(Surface *surface)
  					tileColor = tile->getMarkerColor();
  
  					// Draw floor
@@ -22255,7 +22301,7 @@ index 3665cd199..342ba2241 100644
  					if (tmpSurface)
  					{
  						if (tile->getObstacle(O_FLOOR))
-@@ -948,7 +1235,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -948,7 +1239,7 @@ void Map::drawTerrain(Surface *surface)
  					auto* unit = tile->getUnit();
  
  					// Draw cursor back
@@ -22264,7 +22310,7 @@ index 3665cd199..342ba2241 100644
  					{
  						if (_camera->getViewLevel() == itZ)
  						{
-@@ -977,6 +1264,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -977,6 +1268,8 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -22273,7 +22319,7 @@ index 3665cd199..342ba2241 100644
  					if (isUnitMovingNearby)
  					{
  						// special handling for a moving unit in background of tile.
-@@ -996,7 +1285,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -996,7 +1289,7 @@ void Map::drawTerrain(Surface *surface)
  					// Draw walls
  					{
  						// Draw west wall
@@ -22282,7 +22328,7 @@ index 3665cd199..342ba2241 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_WESTWALL, tile);
-@@ -1006,7 +1295,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1006,7 +1299,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_WESTWALL), wallShade, false, _nvColor);
  						}
  						// Draw north wall
@@ -22291,7 +22337,7 @@ index 3665cd199..342ba2241 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_NORTHWALL, tile);
-@@ -1016,7 +1305,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1016,7 +1309,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_NORTHWALL), wallShade, bool(tile->getSprite(O_WESTWALL)), _nvColor);
  						}
  						// Draw object
@@ -22300,7 +22346,7 @@ index 3665cd199..342ba2241 100644
  						if (tmpSurface)
  						{
  							if (tile->isBackTileObject(O_OBJECT))
-@@ -1028,7 +1317,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1028,7 +1321,8 @@ void Map::drawTerrain(Surface *surface)
  							}
  						}
  						// draw an item on top of the floor (if any)
@@ -22310,7 +22356,61 @@ index 3665cd199..342ba2241 100644
  						if (item)
  						{
  							itemSprite.draw(item,
-@@ -1074,8 +1364,56 @@ void Map::drawTerrain(Surface *surface)
+@@ -1036,46 +1330,79 @@ void Map::drawTerrain(Surface *surface)
+ 								screenPosition.y + tile->getTerrainLevel(),
+ 								tileShade
+ 							);
+-							if (_anyIndicator)
++							const BattleUnit *body = item->getUnit();
++							if ((_anyIndicator || customIcons) && body && body->getStatus() == STATUS_UNCONSCIOUS && body->indicatorsAreEnabled())
+ 							{
+-								BattleUnit *itemUnit = item->getUnit();
+-								if (itemUnit && itemUnit->getStatus() == STATUS_UNCONSCIOUS && itemUnit->indicatorsAreEnabled())
++								Surface *mark = body->getFire() > 0 ? _burnIndicator : nullptr;
++								if (!mark && body->getFatalWounds() > 0) mark = _woundIndicator;
++								if (!mark && body->hasNegativeHealthRegen()) mark = _shockIndicator;
++								if (!mark) mark = _stunIndicator;
++								const int floorY = screenPosition.y + tile->getTerrainLevel();
++								if (!modernIcons && mark)
++									mark->blitNShade(surface, screenPosition.x, floorY, tileShade);
++								else if (customIcons && Options::fpsDownedIcons > 0 && (Options::fpsDownedIcons == 2 ||
++									(getCursorType() != CT_NONE && tile->getPosition() == Position(_selectorX, _selectorY, _camera->getViewLevel()))))
+ 								{
+-									if (_burnIndicator && itemUnit->getFire() > 0)
+-									{
+-										_burnIndicator->blitNShade(surface,
+-											screenPosition.x,
+-											screenPosition.y + tile->getTerrainLevel(),
+-											tileShade);
+-									}
+-									else if (_woundIndicator && itemUnit->getFatalWounds() > 0)
+-									{
+-										_woundIndicator->blitNShade(surface,
+-											screenPosition.x,
+-											screenPosition.y + tile->getTerrainLevel(),
+-											tileShade);
+-									}
+-									else if (_shockIndicator && itemUnit->hasNegativeHealthRegen())
+-									{
+-										_shockIndicator->blitNShade(surface,
+-											screenPosition.x,
+-											screenPosition.y + tile->getTerrainLevel(),
+-											tileShade);
+-									}
+-									else if (_stunIndicator)
+-									{
+-										_stunIndicator->blitNShade(surface,
+-											screenPosition.x,
+-											screenPosition.y + tile->getTerrainLevel(),
+-											tileShade);
+-									}
++									int states = HudIcons::OutCold;
++									if (body->getFire() > 0) states |= HudIcons::Burning;
++									if (body->getFatalWounds() > 0) states |= HudIcons::Bleeding;
++									if (body->hasNegativeHealthRegen()) states |= HudIcons::Shock;
++									HudIcons::downed(*surface, screenPosition.x + 16, floorY + 27, 1, states, _mapIconColors, _mapIconColors[5]);
+ 								}
+ 							}
  						}
  					}
  
@@ -22368,7 +22468,7 @@ index 3665cd199..342ba2241 100644
  					{
  						tmpSurface = nullptr;
  						BattleItem* item = _projectile->getItem();
-@@ -1122,52 +1460,20 @@ void Map::drawTerrain(Surface *surface)
+@@ -1122,52 +1449,20 @@ void Map::drawTerrain(Surface *surface)
  							// draw bullet on the correct tile
  							if (itX >= bulletLowX && itX <= bulletHighX && itY >= bulletLowY && itY <= bulletHighY)
  							{
@@ -22432,7 +22532,7 @@ index 3665cd199..342ba2241 100644
  
  					//draw particle clouds
  					int pixelMaskArray[] = { 0, 2, 1, 3 };
-@@ -1177,6 +1483,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1177,6 +1472,7 @@ void Map::drawTerrain(Surface *surface)
  					const Uint8* const transparetPtr = _transparencies->data();
  
  					//draw particle clouds behind solder
@@ -22440,7 +22540,7 @@ index 3665cd199..342ba2241 100644
  					for (const Particle& p : getVaporParticle(tile, 0))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1198,6 +1505,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1198,6 +1494,7 @@ void Map::drawTerrain(Surface *surface)
  						);
  					}
  
@@ -22448,7 +22548,7 @@ index 3665cd199..342ba2241 100644
  					unit = tile->getUnit();
  					// Draw soldier from this tile, below or above
  					drawUnit(unitSprite, tile, tile, screenPosition, topLayer, isUnitMovingNearby ? movingUnit : nullptr);
-@@ -1221,7 +1529,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1221,7 +1518,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw smoke/fire
@@ -22457,7 +22557,7 @@ index 3665cd199..342ba2241 100644
  					{
  						frameNumber = 0;
  						int shade = 0;
-@@ -1263,6 +1571,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1263,6 +1560,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					//draw particle clouds on front of solder
@@ -22465,7 +22565,7 @@ index 3665cd199..342ba2241 100644
  					for (const Particle& p : getVaporParticle(tile, topLayer ? 3 : 1))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1285,7 +1594,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1285,7 +1583,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw Path Preview
@@ -22474,7 +22574,7 @@ index 3665cd199..342ba2241 100644
  					{
  						if (itZ > 0 && tile->hasNoFloor(_save))
  						{
-@@ -1302,9 +1611,10 @@ void Map::drawTerrain(Surface *surface)
+@@ -1302,9 +1600,10 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -22486,7 +22586,7 @@ index 3665cd199..342ba2241 100644
  						if (tmpSurface)
  						{
  							if (!tile->isBackTileObject(O_OBJECT))
-@@ -1317,6 +1627,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1317,6 +1616,7 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  					// Draw cursor front
@@ -22494,7 +22594,7 @@ index 3665cd199..342ba2241 100644
  					if (_cursorType != CT_NONE && _selectorX > itX - _cursorSize && _selectorY > itY - _cursorSize && _selectorX < itX+1 && _selectorY < itY+1 && !_save->getBattleState()->getMouseOverIcons())
  					{
  						if (_camera->getViewLevel() == itZ)
-@@ -1336,7 +1647,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1336,7 +1636,7 @@ void Map::drawTerrain(Surface *surface)
  									frameNumber = 6; // red static crosshairs
  							}
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -22503,7 +22603,7 @@ index 3665cd199..342ba2241 100644
  
  							// UFO extender accuracy: display adjusted accuracy value on crosshair in real-time.
  							if (_cursorType >= CT_AIM && _showInfoOnCursor && (_cursorType != CT_THROW || !Options::oxceDisableInfoOnThrowCursor))
-@@ -1535,7 +1846,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1535,7 +1835,7 @@ void Map::drawTerrain(Surface *surface)
  						{
  							frameNumber = 5; // blue box
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -22512,7 +22612,7 @@ index 3665cd199..342ba2241 100644
  						}
  						if (!_isAltPressed && _cursorType > CT_AIM && _camera->getViewLevel() == itZ)
  						{
-@@ -1558,7 +1869,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1558,7 +1858,7 @@ void Map::drawTerrain(Surface *surface)
  							{
  								int frame[6] = { 0, 0, 0, 11, 13, 15 };
  								tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frame[_cursorType] + (_animFrame / 4) % 2);
@@ -22521,7 +22621,7 @@ index 3665cd199..342ba2241 100644
  							}
  						}
  					}
-@@ -1570,7 +1881,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1570,7 +1870,7 @@ void Map::drawTerrain(Surface *surface)
  
  					for (const auto& waypoint : _waypoints)
  					{
@@ -22530,7 +22630,7 @@ index 3665cd199..342ba2241 100644
  						{
  							if (waypXOff == 2 && waypYOff == 2)
  							{
-@@ -1598,7 +1909,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1598,7 +1898,8 @@ void Map::drawTerrain(Surface *surface)
  			}
  		}
  	}
@@ -22540,7 +22640,7 @@ index 3665cd199..342ba2241 100644
  	{
  		if (_numWaypid)
  		{
-@@ -1695,6 +2007,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1695,10 +1996,10 @@ void Map::drawTerrain(Surface *surface)
  	}
  
  	auto* selectedUnit = _save->getSelectedUnit();
@@ -22548,7 +22648,11 @@ index 3665cd199..342ba2241 100644
  	if (selectedUnit && (_save->getSide() == FACTION_PLAYER || _save->getDebugMode()) && selectedUnit->getPosition().z <= _camera->getViewLevel())
  	{
  		_camera->convertMapToScreen(selectedUnit->getPosition(), &screenPosition);
-@@ -1709,9 +2022,12 @@ void Map::drawTerrain(Surface *surface)
+-		screenPosition += _camera->getMapOffset();
+ 		Position offset = calculateWalkingOffset(selectedUnit).ScreenOffset;
+ 		if (selectedUnit->isBigUnit())
+ 		{
+@@ -1709,9 +2010,15 @@ void Map::drawTerrain(Surface *surface)
  		{
  			offset.y -= 2;
  		}
@@ -22559,11 +22663,14 @@ index 3665cd199..342ba2241 100644
 +		if (this->getCursorType() != CT_NONE && !(_maskPass == 3 && _overlayNoMarks))
  		{
 -			_arrow->blitNShade(surface, screenPosition.x + offset.x + (_spriteWidth / 2) - (_arrow->getWidth() / 2), screenPosition.y + offset.y - _arrow->getHeight() + getArrowBobForFrame(_animFrame), 0);
-+			_arrow->blitNShade(surface, _arrowAt[0], _arrowAt[1], 0);
++			const Position cameraOffset = _camera->getMapOffset();
++			const int x = _arrowAt[0] + cameraOffset.x, y = _arrowAt[1] + cameraOffset.y;
++			if (modernIcons) HudIcons::arrow(*surface, x + 4, y + 8, 1.0, _mapIconColors[6], _mapIconColors[7]);
++			else _arrow->blitNShade(surface, x, y, 0);
  		}
  	}
  
-@@ -1807,7 +2123,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1807,7 +2114,7 @@ void Map::drawTerrain(Surface *surface)
  			}
  			_flashScreen = false;
  		}
@@ -22572,7 +22679,7 @@ index 3665cd199..342ba2241 100644
  		{
  			for (const auto* explosion : _explosions)
  			{
-@@ -1834,6 +2150,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1834,6 +2141,8 @@ void Map::drawTerrain(Surface *surface)
  		}
  	}
  
@@ -22581,7 +22688,7 @@ index 3665cd199..342ba2241 100644
  	surface->unlock();
  }
  
-@@ -2022,6 +2340,7 @@ void Map::mouseOver(Action *action, State *state)
+@@ -2022,6 +2331,7 @@ void Map::mouseOver(Action *action, State *state)
  void Map::setSelectorPosition(int mx, int my)
  {
  	int oldX = _selectorX, oldY = _selectorY;
@@ -22589,7 +22696,7 @@ index 3665cd199..342ba2241 100644
  
  	_camera->convertScreenToMap(mx, my + _spriteHeight/4, &_selectorX, &_selectorY);
  
-@@ -2330,12 +2649,88 @@ CursorType Map::getCursorType() const
+@@ -2330,12 +2640,88 @@ CursorType Map::getCursorType() const
  void Map::setProjectile(Projectile *projectile)
  {
  	_projectile = projectile;
@@ -22678,7 +22785,7 @@ index 3665cd199..342ba2241 100644
  /**
   * Gets the current projectile sprite on the map.
   * @return Projectile or 0 if there is no projectile sprite on the map.
-@@ -2432,7 +2827,7 @@ void Map::scrollKey()
+@@ -2432,7 +2818,7 @@ void Map::scrollKey()
   */
  void Map::fadeShade()
  {
@@ -22687,7 +22794,7 @@ index 3665cd199..342ba2241 100644
  	if ((_nightVisionOn && !hold) || (!_nightVisionOn && hold))
  	{
  		_nvColor = Options::oxceNightVisionColor;
-@@ -2463,6 +2858,19 @@ void Map::fadeShade()
+@@ -2463,6 +2849,19 @@ void Map::fadeShade()
  	}
  }
  
@@ -22707,7 +22814,7 @@ index 3665cd199..342ba2241 100644
  /**
   * Gets a list of waypoints on the map.
   * @return A list of waypoints.
-@@ -2555,6 +2963,10 @@ int Map::getIconWidth() const
+@@ -2555,6 +2954,10 @@ int Map::getIconWidth() const
   */
  int Map::getSoundAngle(const Position& pos) const
  {
@@ -22718,7 +22825,7 @@ index 3665cd199..342ba2241 100644
  	int midPoint = getWidth() / 2;
  	Position relativePosition;
  
-@@ -2599,6 +3011,18 @@ bool Map::getBlastFlash() const
+@@ -2599,6 +3002,18 @@ bool Map::getBlastFlash() const
  	return _flashScreen;
  }
  
@@ -22738,7 +22845,7 @@ index 3665cd199..342ba2241 100644
   * Resets obstacle markers.
   */
 diff --git a/src/Battlescape/Map.h b/src/Battlescape/Map.h
-index 0fdf2ca16..4869e5647 100644
+index 0fdf2ca16..c7c5ea340 100644
 --- a/src/Battlescape/Map.h
 +++ b/src/Battlescape/Map.h
 @@ -24,6 +24,7 @@
@@ -22769,7 +22876,7 @@ index 0fdf2ca16..4869e5647 100644
  struct UnitWalkingOffset
  {
  	Position ScreenOffset;
-@@ -60,17 +67,41 @@ struct UnitWalkingOffset
+@@ -60,17 +67,42 @@ struct UnitWalkingOffset
  class Map : public InteractiveSurface
  {
  private:
@@ -22779,6 +22886,7 @@ index 0fdf2ca16..4869e5647 100644
 +	Surface *_overlayTarget = nullptr; // (3DIso research: see setOverlayTarget; drawn as _maskPass 3)
 +	bool _ownPictureHidden = false, _ownPictureStale = false; // (3DIso: see setOwnPictureHidden)
 +	bool _overlayNoShots = false, _overlayNoSmoke = false, _overlayNoMarks = false, _overlayNoItems = false;
++	Uint8 _mapIconColors[8] = {};
 +	bool _arrowShown = false; int _arrowAt[2] = { 0, 0 }; // (3DIso: see getSelectedArrow) // (3DIso research: see setOverlayLeaves: marks the cursor, the path, the items, the selected unit's arrow)
 +	std::function<void(int&, int&)> _selectorTransform; // (3DIso research: see setSelectorTransform)
 +	int _maskPass = 0;              // (OpenXcom3D: drawing the mask: 1 with items, 2 without)
@@ -22811,7 +22919,7 @@ index 0fdf2ca16..4869e5647 100644
  	Game *_game;
  	SavedBattleGame *_save;
  	bool _isTFTD;
-@@ -88,6 +119,15 @@ private:
+@@ -88,6 +120,15 @@ private:
  	int _cacheHasLOS; // -1 = unknown, 0 = no LOS, 1 = has LOS
  	int _animFrame;
  	Projectile *_projectile;
@@ -22827,7 +22935,7 @@ index 0fdf2ca16..4869e5647 100644
  	bool _followProjectile;
  	bool _projectileInFOV;
  	std::list<Explosion *> _explosions;
-@@ -142,6 +182,8 @@ public:
+@@ -142,6 +183,8 @@ public:
  	void animate(bool redraw);
  	/// Sets the battlescape selector position relative to mouse position.
  	void setSelectorPosition(int mx, int my);
@@ -22836,7 +22944,7 @@ index 0fdf2ca16..4869e5647 100644
  	/// Gets the currently selected position.
  	void getSelectorPosition(Position *pos) const;
  	/// Calculates the offset of a soldier, when it is walking in the middle of 2 tiles.
-@@ -155,10 +197,33 @@ public:
+@@ -155,10 +198,33 @@ public:
  	void setProjectile(Projectile *projectile);
  	/// Gets projectile.
  	Projectile *getProjectile() const;
@@ -22870,7 +22978,7 @@ index 0fdf2ca16..4869e5647 100644
  	/// Gets alt pressed flag.
  	bool isAltPressed() const { return _isAltPressed; }
  	/// Gets ctrl pressed flag.
-@@ -198,6 +263,11 @@ public:
+@@ -198,6 +264,11 @@ public:
  	int getIconWidth() const;
  	/// Convert a map position to a sound angle.
  	int getSoundAngle(const Position& pos) const;
@@ -22882,7 +22990,7 @@ index 0fdf2ca16..4869e5647 100644
  	/// Reset the camera smoothing bool.
  	void resetCameraSmoothing();
  	/// Set whether the screen should "flash" or not.
-@@ -206,11 +276,63 @@ public:
+@@ -206,11 +277,63 @@ public:
  	bool getBlastFlash() const;
  	/// Modify shade for fading
  	int reShade(Tile *tile) const;
@@ -23407,7 +23515,7 @@ index a263ca287..6a06e0148 100644
  	void skipTrajectory();
  	/// Gets the Position of origin for the projectile.
 diff --git a/src/Battlescape/ProjectileFlyBState.cpp b/src/Battlescape/ProjectileFlyBState.cpp
-index 529b7f282..81e45c3c6 100644
+index 529b7f282..39c410660 100644
 --- a/src/Battlescape/ProjectileFlyBState.cpp
 +++ b/src/Battlescape/ProjectileFlyBState.cpp
 @@ -18,6 +18,7 @@
@@ -23493,7 +23601,7 @@ index 529b7f282..81e45c3c6 100644
  				if (!foundLoF && Options::oxceEnableOffCentreShooting)
  				{
  					// If we can't target from the standard shooting position, try a bit left and right from the centre.
-@@ -391,10 +425,34 @@ void ProjectileFlyBState::init()
+@@ -391,6 +425,29 @@ void ProjectileFlyBState::init()
  		}
  	}
  
@@ -23523,13 +23631,7 @@ index 529b7f282..81e45c3c6 100644
  	if (createNewProjectile())
  	{
  		auto* conf = weapon->getActionConf(_action.type);
--		if (_parent->getMap()->isAltPressed() || (conf && !conf->followProjectiles))
-+		// (OpenXcom3D: not Alt held for 3DIso's exact aim, "3DIso aim" Classic; GitHub issue #308)
-+		if ((_parent->getMap()->isAltPressed() && !FirstPerson::isoAltAims(_parent->getSave()->getBattleState(), _action)) || (conf && !conf->followProjectiles))
- 		{
- 			// temporarily turn off camera following projectiles to prevent annoying flashing effects (e.g. on minigun-like weapons)
- 			_parent->getMap()->setFollowProjectile(false);
-@@ -417,13 +475,31 @@ void ProjectileFlyBState::init()
+@@ -417,13 +474,31 @@ void ProjectileFlyBState::init()
   */
  bool ProjectileFlyBState::createNewProjectile()
  {
@@ -23562,7 +23664,7 @@ index 529b7f282..81e45c3c6 100644
  		Position targetPosition = _targetVoxel.toTile();
  
  		// The waypoint targeting is possibly out of range of the gun, so move the voxel to the max range of the gun if it is
-@@ -444,7 +520,16 @@ bool ProjectileFlyBState::createNewProjectile()
+@@ -444,7 +519,16 @@ bool ProjectileFlyBState::createNewProjectile()
  			_unit->turn(_unit->getTurretType() != -1);
  		}
  
@@ -23580,7 +23682,7 @@ index 529b7f282..81e45c3c6 100644
  	}
  
  	// create a new projectile
-@@ -465,6 +550,10 @@ bool ProjectileFlyBState::createNewProjectile()
+@@ -465,6 +549,10 @@ bool ProjectileFlyBState::createNewProjectile()
  	{
  		accuracyDivider = 200.0;
  	}
@@ -23591,7 +23693,7 @@ index 529b7f282..81e45c3c6 100644
  
  	BattleActionAttack attack = BattleActionAttack::GetAferShoot(_action, _ammo);
  	if (_action.type == BA_THROW)
-@@ -588,9 +677,695 @@ bool ProjectileFlyBState::createNewProjectile()
+@@ -588,9 +676,695 @@ bool ProjectileFlyBState::createNewProjectile()
  		_parent->getSave()->appendToHitLog(HITLOG_NEW_SHOT, _action.actor->getFaction());
  	}
  
@@ -24287,7 +24389,7 @@ index 529b7f282..81e45c3c6 100644
  /**
   * Deinitialize the state.
   */
-@@ -607,18 +1382,33 @@ void ProjectileFlyBState::deinit()
+@@ -607,18 +1381,33 @@ void ProjectileFlyBState::deinit()
  void ProjectileFlyBState::think()
  {
  	/// checks if a weapon has any more shots to fire.
@@ -24325,7 +24427,7 @@ index 529b7f282..81e45c3c6 100644
  			&& (hasFloor || unitCanFly))
  		{
  			createNewProjectile();
-@@ -630,6 +1420,10 @@ void ProjectileFlyBState::think()
+@@ -630,6 +1419,10 @@ void ProjectileFlyBState::think()
  		}
  		else
  		{
@@ -24336,7 +24438,7 @@ index 529b7f282..81e45c3c6 100644
  			if (_action.cameraPosition.z != -1 && _action.waypoints.size() <= 1)
  			{
  				_parent->getMap()->getCamera()->setMapOffset(_action.cameraPosition);
-@@ -651,16 +1445,39 @@ void ProjectileFlyBState::think()
+@@ -651,16 +1444,39 @@ void ProjectileFlyBState::think()
  			_parent->popState();
  		}
  	}
@@ -24377,7 +24479,7 @@ index 529b7f282..81e45c3c6 100644
  			// impact !
  			if (_action.type == BA_THROW)
  			{
-@@ -742,6 +1559,7 @@ void ProjectileFlyBState::think()
+@@ -742,6 +1558,7 @@ void ProjectileFlyBState::think()
  						noMoreShotsToShoot(),
  						shotgun ? 0 : _range + _parent->getMap()->getProjectile()->getDistance()
  					));
@@ -24385,7 +24487,7 @@ index 529b7f282..81e45c3c6 100644
  
  					if (_projectileImpact == V_UNIT)
  					{
-@@ -754,83 +1572,72 @@ void ProjectileFlyBState::think()
+@@ -754,83 +1571,72 @@ void ProjectileFlyBState::think()
  					// special shotgun behaviour: trace extra projectile paths, and add bullet hits at their termination points.
  					if (shotgun)
  					{
@@ -24521,7 +24623,7 @@ index 529b7f282..81e45c3c6 100644
  					}
  
  					// nerf unit's XP values (gained via extra shotgun bullets)
-@@ -842,6 +1649,9 @@ void ProjectileFlyBState::think()
+@@ -842,6 +1648,9 @@ void ProjectileFlyBState::think()
  				}
  			}
  
@@ -24531,7 +24633,7 @@ index 529b7f282..81e45c3c6 100644
  			delete _parent->getMap()->getProjectile();
  			_parent->getMap()->setProjectile(0);
  		}
-@@ -857,6 +1667,9 @@ void ProjectileFlyBState::cancel()
+@@ -857,6 +1666,9 @@ void ProjectileFlyBState::cancel()
  	if (_parent->getMap()->getProjectile())
  	{
  		_parent->getMap()->getProjectile()->skipTrajectory();
@@ -25025,7 +25127,7 @@ index 849787736..4a810ad85 100644
  	void voxelCheckFlush();
  	/// Blows this tile up.
 diff --git a/src/Battlescape/UnitDieBState.cpp b/src/Battlescape/UnitDieBState.cpp
-index b353c8db4..4918ef2bb 100644
+index b353c8db4..f4386a2c4 100644
 --- a/src/Battlescape/UnitDieBState.cpp
 +++ b/src/Battlescape/UnitDieBState.cpp
 @@ -28,11 +28,14 @@
@@ -25043,11 +25145,13 @@ index b353c8db4..4918ef2bb 100644
  #include "InfoboxState.h"
  #include "../Savegame/Node.h"
  
-@@ -47,10 +50,34 @@ namespace OpenXcom
+@@ -46,11 +49,35 @@ namespace OpenXcom
+  * @param damageType Type of damage that caused the death.
   * @param noSound Whether to disable the death sound.
   */
- UnitDieBState::UnitDieBState(BattlescapeGame *parent, BattleUnit *unit, const RuleDamageType* damageType, bool noSound) : BattleState(parent),
+-UnitDieBState::UnitDieBState(BattlescapeGame *parent, BattleUnit *unit, const RuleDamageType* damageType, bool noSound) : BattleState(parent),
 -	_unit(unit), _damageType(damageType), _noSound(noSound), _extraFrame(0), _overKill(unit->getOverKillDamage())
++UnitDieBState::UnitDieBState(BattlescapeGame *parent, BattleUnit *unit, const RuleDamageType* damageType, bool noSound, bool skipDeathTurn) : BattleState(parent),
 +	_unit(unit), _damageType(damageType), _noSound(noSound), _extraFrame(0), _overKill(unit->getOverKillDamage()), _quick(false)
  {
 +	// (OpenXcom3D: setting "Quick deaths": a unit killed or knocked out by a direct hit goes down
@@ -25088,7 +25192,17 @@ index b353c8db4..4918ef2bb 100644
  		if (_parent->getSave()->isBeforeGame())
  		{
  			convertUnitToCorpse();
-@@ -115,6 +143,12 @@ UnitDieBState::~UnitDieBState()
+@@ -79,7 +107,8 @@ UnitDieBState::UnitDieBState(BattlescapeGame *parent, BattleUnit *unit, const Ru
+ 		{
+ 			_parent->getMap()->setUnitDying(true);
+ 		}
+-		_parent->setStateInterval(BattlescapeState::DEFAULT_ANIM_SPEED);
++		if (skipDeathTurn) _unit->setDirection(3);
++		_parent->setStateInterval(skipDeathTurn ? 1 : BattlescapeState::DEFAULT_ANIM_SPEED);
+ 		if (_unit->getDirection() != 3)
+ 		{
+ 			_parent->setStateInterval(BattlescapeState::DEFAULT_ANIM_SPEED / 3);
+@@ -115,6 +144,12 @@ UnitDieBState::~UnitDieBState()
  
  void UnitDieBState::init()
  {
@@ -25101,7 +25215,7 @@ index b353c8db4..4918ef2bb 100644
  	// check for presence of battlestate to ensure that we're not pre-battle
  	// check for the unit's tile to make sure we're not trying to kill a dead guy
  	if (_parent->getSave()->getBattleState() && !_unit->getTile())
-@@ -150,7 +184,7 @@ void UnitDieBState::think()
+@@ -150,7 +185,7 @@ void UnitDieBState::think()
  		_parent->popState();
  		return;
  	}
@@ -25110,15 +25224,17 @@ index b353c8db4..4918ef2bb 100644
  	{
  		int dir = _unit->getDirection() + 1;
  		if (dir == 8)
-@@ -171,6 +205,7 @@ void UnitDieBState::think()
+@@ -170,7 +205,9 @@ void UnitDieBState::think()
+ 	}
  	else if (!_unit->isOut())
  	{
++		_parent->setStateInterval(BattlescapeState::DEFAULT_ANIM_SPEED);
  		_unit->startFalling();
 +		FirstPerson::startAirFall(_unit); // (OpenXcom3D: its fall from the air is timed from here, see FirstPerson::noteAirFall)
  
  		if (!_noSound)
  		{
-@@ -235,8 +270,8 @@ void UnitDieBState::think()
+@@ -235,8 +272,8 @@ void UnitDieBState::think()
  	}
  	else if (_unit->isOut())
  	{
@@ -25129,7 +25245,7 @@ index b353c8db4..4918ef2bb 100644
  		{
  			playDeathSound();
  		}
-@@ -256,6 +291,7 @@ void UnitDieBState::think()
+@@ -256,6 +293,7 @@ void UnitDieBState::think()
  		else
  		{
  			convertUnitToCorpse();
@@ -25137,7 +25253,7 @@ index b353c8db4..4918ef2bb 100644
  		}
  
  		_parent->getSave()->clearUnitSelection(_unit);
-@@ -347,13 +383,24 @@ void UnitDieBState::convertUnitToCorpse()
+@@ -347,13 +385,24 @@ void UnitDieBState::convertUnitToCorpse()
   */
  void UnitDieBState::playDeathSound()
  {
@@ -25164,17 +25280,21 @@ index b353c8db4..4918ef2bb 100644
  	}
  }
 diff --git a/src/Battlescape/UnitDieBState.h b/src/Battlescape/UnitDieBState.h
-index 3a1887ab7..c962ff06f 100644
+index 3a1887ab7..eab28fbee 100644
 --- a/src/Battlescape/UnitDieBState.h
 +++ b/src/Battlescape/UnitDieBState.h
-@@ -38,6 +38,7 @@ private:
+@@ -38,9 +38,10 @@ private:
  	bool _noSound;
  	int _extraFrame;
  	bool _overKill;
 +	bool _quick;    // OpenXcom3D: setting "Quick deaths": down at once, the fall playing on its own (see FirstPerson::noteQuickFall)
  public:
  	/// Creates a new UnitDieBState class
- 	UnitDieBState(BattlescapeGame *parent, BattleUnit *unit, const RuleDamageType *damageType, bool noSound);
+-	UnitDieBState(BattlescapeGame *parent, BattleUnit *unit, const RuleDamageType *damageType, bool noSound);
++	UnitDieBState(BattlescapeGame *parent, BattleUnit *unit, const RuleDamageType *damageType, bool noSound, bool skipDeathTurn = false);
+ 	/// Cleans up the UnitDieBState.
+ 	~UnitDieBState();
+ 	/// Initializes the state.
 diff --git a/src/Battlescape/UnitFallBState.cpp b/src/Battlescape/UnitFallBState.cpp
 index 7f6f8e722..6805a1d29 100644
 --- a/src/Battlescape/UnitFallBState.cpp
@@ -26546,7 +26666,7 @@ index 480f22791..529bee64e 100644
  	{
  		// create mod folder if it doesn't already exist
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
-index a08796ced..39ab822ee 100644
+index a08796ced..99b5d050e 100644
 --- a/src/Engine/Options.inc.h
 +++ b/src/Engine/Options.inc.h
 @@ -118,6 +118,7 @@ OPT int oxceCrashedOrLanded;
@@ -26564,7 +26684,7 @@ index a08796ced..39ab822ee 100644
 +
 +// OpenXcom3D first-person mode (only shown when the OpenXcom3D mod is active)
 +OPT bool fpsOpenGLOutputSet, fpsIsoLaser, fpsIsoArcs, fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFallWhenFlightStops, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble, fpsBurstSoundFreeze, fpsObliterationLens, fpsObstacleFlash, fpsWaterWarble, fpsKillFeed;
-+OPT int fpsIsoFlashlight, fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight, fpsIsoAim;
++OPT int fpsIsoFlashlight, fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsHudIcons, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight, fpsIsoAim;
 +OPT std::string fpsCustomPreset, fpsCustomGraphics, fpsCardCompiler;
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
 +OPT SDLKey keyFpsNextFireMode, keyFpsModeSnap, keyFpsModeAimed, keyFpsModeAuto, keyFpsSwitchHand, keyFpsUp, keyFpsDown, keyFpsOpenDoor, keyFpsFlare, keyFpsFlight, keyFpsTurret, keyFpsJump, keyFpsEmergencyClimb, keyFpsNightVision, keyFpsAkimbo, keyFpsTurnLeft, keyFpsTurnRight, keyFpsHideHud, keyFpsLeanHold, keyFpsLeanLeftOwn, keyFpsLeanRightOwn, keyFpsZoom, keyFpsRange, keyFpsFlashlight, keyFpsNextMode, keyFpsSprint, keyFpsEnPassant, keyFpsShowFacing, keyFpsAkimboStyle, keyFpsGrabItem, keyFpsIsoToggle, keyFpsIsoArt, keyFpsIsoEffects, keyFpsIsoZoomIn, keyFpsIsoZoomOut, keyFpsIsoTurnLeft, keyFpsIsoTurnRight, keyFpsIsoTiltFlatter, keyFpsIsoTiltSteeper, keyFpsIsoReset, keyFpsIsoFree, keyFpsSafePath;
@@ -27979,10 +28099,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..5d632ea49
+index 000000000..59615ff11
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3512 @@
+@@ -0,0 +1,3543 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -28039,6 +28159,8 @@ index 000000000..5d632ea49
 +#include <cstring>
 +#include "../Engine/Screen.h"
 +#include "../Engine/Surface.h"
++#include "../Engine/Palette.h"
++#include "FirstPersonChar.h"
 +#include <algorithm>
 +#include <map>
 +#include "FirstPersonMode.h"
@@ -28880,7 +29002,7 @@ index 000000000..5d632ea49
 +/// 3 since a player's list of defaults on GitHub issue #299, all four parts on the owner's word (see gameplaySwitches,
 +/// and "Graphics detail"'s Render scale, graphicsSwitches); 4 since the one row "Obliteration" (GitHub issue #310), no
 +/// value changed: a profile from before it with "Universal obliteration" on, which held in every mod, plays Override.
-+constexpr int PresetTables = 4;
++constexpr int PresetTables = 5;
 +
 +/// A preset's value for a setting it leaves as it is (the player's, or what another group of presets has made it).
 +constexpr int Kept = -9999;
@@ -28910,6 +29032,7 @@ index 000000000..5d632ea49
 + */
 +int presetValueIn(const PresetSwitch &presetSwitch, int preset, int tables)
 +{
++	if (tables < 5 && std::string(presetSwitch.id) == "fpsHudIcons") return Kept;
 +	int value = presetSwitch.values[preset];
 +	if (tables < 3 && !presetSwitch.inTables2.empty()) value = presetSwitch.inTables2[preset];
 +	if (tables < 2 && !presetSwitch.inTables1.empty()) value = presetSwitch.inTables1[preset];
@@ -29017,6 +29140,7 @@ index 000000000..5d632ea49
 +		{ "fpsDamageNumbers",     &fpsDamageNumbers,     nullptr, { 0,    0,    1,    1,    1,    1 }, {}, false, {}, { 0, 0, 0, 1, 1, 1 } },
 +		{ "fpsCrosshairDamage",   &fpsCrosshairDamage,   nullptr, { 0,    0,    0,    1,    1,    1 } },
 +		{ "fpsGlowingOutlines",   &fpsGlowingOutlines,   nullptr, { 0,    0,    0,    1,    1,    1 } },
++		{ "fpsHudIcons",          nullptr, &fpsHudIcons,          { 0,    0,    0,    2,    0,    0 } },
 +		{ "fpsDownedIcons",       nullptr, &fpsDownedIcons,       { 1,    2,    2,    2,    2,    2 }, { 1, 1, 1, 1, 2, 2 } },
 +		{ "fpsWallPaint",         nullptr, &fpsWallPaint,         { 2,    2,    2,    2,    2,    2 }, { 1, 1, 1, 1, 2, 2 } },
 +		{ "fpsSeeThroughCrops",   &fpsSeeThroughCrops,   nullptr, { 0,    1,    1,    1,    1,    1 } },
@@ -29809,7 +29933,7 @@ index 000000000..5d632ea49
 +	// 3DIso's aim (a player, GitHub issue #308: "having it on all the time is, functionally, more painful than I anticipated",
 +	// "mouse on unit aims always at its center mass ... default off, while alt enables fine shooting"): 0 Classic, a straight
 +	// shot fired from the map goes for its tile as the game aims it (a unit's middle), as before 1.18's exact aim; 1 Exact,
-+	// for the point under the cursor; with Classic, Alt held as it fires gives the exact point (see FirstPersonMode::isoAimsExact).
++	// for the point under the cursor; with Classic, Shift held as it fires gives the exact point (see FirstPersonMode::isoAimsExact).
 +	// First person keeps its own "Aim at exact point". Classic for new and older profiles alike (the owner's word).
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoAim", &fpsIsoAim, 0, "STR_FPS_ISO_AIM", category));
 +	// (3DIso's level changes and art switches gliding, or at once as on the map: a player, GitHub issue #281)
@@ -30006,6 +30130,7 @@ index 000000000..5d632ea49
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsGlowingOutlines", &fpsGlowingOutlines, false, "STR_FPS_GLOWING_OUTLINES", category));
 +	// Icons over the downed (unconscious) units in sight, for burning, bleeding, shock and
 +	// stunned: off (0), over the body under the crosshair (1), over every body in sight (2).
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsHudIcons", &fpsHudIcons, 0, "STR_FPS_HUD_ICONS", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsDownedIcons", &fpsDownedIcons, 2, "STR_FPS_DOWNED_ICONS", category));
 +	// With the key that shows which way the units face held: an arrow on each unit as well as the ring round its feet
 +	// (a player, GitHub issue #245: the ring "under foot is unreliable to see, depending on height and distance").
@@ -30187,6 +30312,13 @@ index 000000000..5d632ea49
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsUp", &keyFpsUp, SDLK_PAGEUP, "STR_FPS_KEY_UP", category));
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsDown", &keyFpsDown, SDLK_PAGEDOWN, "STR_FPS_KEY_DOWN", category));
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsDoomMode", &keyFpsDoomMode, SDLK_INSERT, "STR_FPS_KEY_DOOM_MODE", category));
++}
++
++void mapIconColors(const SDL_Color *palette, Uint8 *colors)
++{
++	const int rgb[][3] = { {240,110,20}, {255,225,80}, {215,25,25}, {250,240,120}, {170,205,255}, {0,0,0}, {255,220,30}, {90,60,0} };
++	for (size_t i = 0; i < sizeof(rgb) / sizeof(*rgb); ++i)
++		colors[i] = nearestColor(palette, rgb[i][0], rgb[i][1], rgb[i][2]);
 +}
 +
 +/**
@@ -30451,14 +30583,6 @@ index 000000000..5d632ea49
 +}
 +
 +/**
-+ * Alt held as a shot fired from the map at 3DIso's picture leaves, for its exact point (see FirstPersonApi.h, FirstPersonMode::isoAltAims).
-+ */
-+bool isoAltAims(BattlescapeState *state, const BattleAction &action)
-+{
-+	return FirstPersonMode::isoAltAims(state, action);
-+}
-+
-+/**
 + * Whether the player holds the "Safe path" key with OpenXcom3D's mod on (see Pathfinding::setSafePath): none bound, never.
 + */
 +bool safePathHeld(const SavedBattleGame *save)
@@ -30639,6 +30763,9 @@ index 000000000..5d632ea49
 + */
 +void casualty(BattlescapeState *state, const BattleUnit *attacker, const BattleUnit *victim, const std::string &weapon, bool stunned, bool terrainBlast)
 +{
++	// Casualty assessment follows all damage scripts, including ignition by this same hit.
++	if (!stunned && victim && victim->getFire() > 0 && state && state->getGame()->getSavedGame())
++		markCharred(state->getGame()->getSavedGame()->getSavedBattle(), victim);
 +	FirstPersonMode::killFeedCasualty(state, attacker, victim, weapon, stunned, terrainBlast);
 +}
 +
@@ -31431,11 +31558,35 @@ index 000000000..5d632ea49
 + */
 +const Surface *corpseInventoryPicture(const SavedBattleGame *save, const BattleItem *item)
 +{
-+	if (!save || !item || !item->getUnit() || item->getRules()->getBattleType() != BT_CORPSE)
-+	{
-+		return nullptr;
-+	}
++	if (!save || !item || !item->getUnit() || item->getRules()->getBattleType() != BT_CORPSE) return nullptr;
 +	return corpsePicture(save->getMod(), item->getUnit(), true);
++}
++
++const Surface *charredCorpsePicture(const SavedBattleGame *save, const BattleItem *item, const Surface *frame)
++{
++	if (!save || !frame || !Options::fpsObliterationGore || !item || !item->getUnit()
++		|| item->getRules()->getBattleType() != BT_CORPSE || !save->getMod()->getFirstPerson().isEnabled()) return frame;
++	const auto &charred = save->getCharred();
++	if (std::find(charred.begin(), charred.end(), item->getUnit()->getId()) == charred.end()) return frame;
++	auto &cache = save->getMod()->getFirstPerson().getCorpsePictureCache().charred;
++	auto &result = cache[{frame, save->getDepth()}];
++	if (!result)
++	{
++		const auto *palette = save->getMod()->getPalette(save->getDepth() ? "PAL_BATTLESCAPE_" + std::to_string(save->getDepth()) : "PAL_BATTLESCAPE")->getColors();
++		Uint8 tint[256] = {};
++		for (int i = 1; i < 256; ++i)
++		{
++			const SDL_Color c = palette[i];
++			const float lum = c.r * 0.30f + c.g * 0.59f + c.b * 0.11f;
++			tint[i] = nearestColor(palette, charredChannel(c.r, lum), charredChannel(c.g, lum), charredChannel(c.b, lum));
++		}
++		auto picture = std::make_shared<Surface>(*frame);
++		for (int y = 0; y < picture->getHeight(); ++y)
++			for (int x = 0; x < picture->getWidth(); ++x)
++				picture->setPixel(x, y, tint[frame->getPixel(x, y)]);
++		result = std::move(picture);
++	}
++	return result.get();
 +}
 +
 +/**
@@ -31497,10 +31648,10 @@ index 000000000..5d632ea49
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..30f0219a6
+index 000000000..2b17c2c3d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,803 @@
+@@ -0,0 +1,805 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -31757,6 +31908,8 @@ index 000000000..30f0219a6
 +void createOptions(std::vector<OptionInfo> &options);
 +/// Should the options screen offer the 3D VIEW tab (only when an active mod enables the mode)?
 +bool hasOptionsTab(const Mod *mod);
++/// Palette indices for modern downed icons, their outline, and the selection arrow.
++void mapIconColors(const SDL_Color *palette, Uint8 *colors);
 +/// Creates the 3D VIEW options tab. Called when the player clicks it.
 +State *createOptionsTab(OptionsOrigin origin);
 +/// Settles settings that take their first value from an older one (the smoke from "See-through
@@ -31996,12 +32149,9 @@ index 000000000..30f0219a6
 +/// "As long as ctrl / normal walk and run isn't touched"; the owner: "the click should remain previous pathfinding").
 +bool safePathHeld(const SavedBattleGame *save);
 +/// A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "3DIso aim" Exact,
-+/// or Classic and Alt held, at the point under the cursor (a unit's at its middle's height), where the game lets the line fly
++/// or Classic and Shift held, at the point under the cursor (a unit's at its middle's height), where the game lets the line fly
 +/// (GitHub issues #306, #308).
 +void isoExactAim(BattlescapeState *state, BattleAction &action);
-+/// Alt held as such a shot leaves (ProjectileFlyBState::init) with "3DIso aim" Classic: held for the exact point, not for the
-+/// game's shot the camera doesn't follow (GitHub issue #308).
-+bool isoAltAims(BattlescapeState *state, const BattleAction &action);
 +/// Settings "Obliteration" and "Gore": a hit hurt a unit (TileEngine::hitUnit, after the damage; `damage` the hit's as rolled,
 +/// `healthBefore` the unit's before it), in either view; noted with the shot's other hits on it (a shotgun's pellets). One that
 +/// took its health to nothing: beyond the game's own overkill (BattleUnit::getOverKillDamage above 0, the game's rule for a
@@ -32144,6 +32294,8 @@ index 000000000..30f0219a6
 +/// ...and its inventory picture instead of the item's own (BattleItem::getBigSprite: the inventory, its ground, the hands;
 +/// GitHub issue #316): null for every other item. See FirstPersonApi.cpp.
 +const Surface *corpseInventoryPicture(const SavedBattleGame *save, const BattleItem *item);
++/// Apply the active battle palette to a corpse frame, cached for this mod and depth.
++const Surface *charredCorpsePicture(const SavedBattleGame *save, const BattleItem *item, const Surface *frame);
 +
 +/// Doom IDKFA: does a shot by this unit spend no ammo (the selected soldier, on the player's
 +/// turn, in the 3D view)? Asked whenever a weapon would spend ammo, beside the game's own debug
@@ -32191,6 +32343,7 @@ index 000000000..30f0219a6
 +inline void resized(FirstPersonMode *, int, int) { }
 +inline void createOptions(std::vector<OptionInfo> &) { }
 +inline bool hasOptionsTab(const Mod *) { return false; }
++inline void mapIconColors(const SDL_Color *, Uint8 *) { }
 +inline State *createOptionsTab(OptionsOrigin) { return nullptr; }
 +inline bool activeWhenNew(const std::string &) { return false; }
 +inline void freeAimTarget(BattlescapeState *, const BattleAction &, Position &) { }
@@ -32220,7 +32373,6 @@ index 000000000..30f0219a6
 +inline void armourChipped(BattlescapeState *, const BattleUnit *, int, const Position &, const RuleDamageType *) { }
 +inline bool safePathHeld(const SavedBattleGame *) { return false; }
 +inline void isoExactAim(BattlescapeState *, BattleAction &) { }
-+inline bool isoAltAims(BattlescapeState *, const BattleAction &) { return false; }
 +inline void unitHitLanded(SavedBattleGame *, BattleUnit *, const Position &, const RuleDamageType *, int, int, const BattleActionAttack &) { }
 +inline void deadUnitHit(SavedBattleGame *, BattleUnit *, const Position &, int, const RuleDamageType *, const BattleActionAttack &) { }
 +inline void shotStarted() { }
@@ -32258,6 +32410,7 @@ index 000000000..30f0219a6
 +inline void closeQuartersDeflected(BattlescapeState *, const BattleUnit *, const Position &) { }
 +inline const Surface *corpsePicture(const Mod *, const BattleUnit *, bool) { return nullptr; }
 +inline const Surface *corpseInventoryPicture(const SavedBattleGame *, const BattleItem *) { return nullptr; }
++inline const Surface *charredCorpsePicture(const SavedBattleGame *, const BattleItem *, const Surface *frame) { return frame; }
 +inline const Surface *corpseFloorPicture(const SavedBattleGame *, const BattleItem *) { return nullptr; }
 +inline bool endlessAmmo(BattlescapeState *, const BattleUnit *) { return false; }
 +inline bool invincible(BattlescapeState *, const BattleUnit *) { return false; }
@@ -32911,6 +33064,23 @@ index 000000000..64df06a0f
 +
 +}
 +
++}
+diff --git a/src/FirstPerson/FirstPersonChar.h b/src/FirstPerson/FirstPersonChar.h
+new file mode 100644
+index 000000000..41a2bb45c
+--- /dev/null
++++ b/src/FirstPerson/FirstPersonChar.h
+@@ -0,0 +1,11 @@
++#pragma once
++
++namespace OpenXcom
++{
++// Preserve part of the original hue while reducing its luminance. Both the scene and inventory
++// map the resulting RGB back into the active battle palette, keeping index zero transparent.
++inline float charredChannel(float channel, float luminance)
++{
++	return (channel * 0.35f + luminance * 0.65f) * 0.60f;
++}
 +}
 diff --git a/src/FirstPerson/FirstPersonController.cpp b/src/FirstPerson/FirstPersonController.cpp
 new file mode 100644
@@ -47329,6 +47499,104 @@ index 000000000..698d3c039
 +}
 +
 +#endif
+diff --git a/src/FirstPerson/FirstPersonHudIcons.h b/src/FirstPerson/FirstPersonHudIcons.h
+new file mode 100644
+index 000000000..2e1cdebb5
+--- /dev/null
++++ b/src/FirstPerson/FirstPersonHudIcons.h
+@@ -0,0 +1,92 @@
++#pragma once
++
++#include "../Engine/Surface.h"
++#include <algorithm>
++#include <cmath>
++
++namespace OpenXcom { namespace HudIcons
++{
++enum { Burning = 1, Bleeding = 2, Shock = 4, OutCold = 8 };
++enum Style { Respective, Classic, Modern };
++
++inline bool classic(int style, bool iso)
++{
++	return style == Classic || (style != Modern && iso);
++}
++
++// The same silhouettes are used on the native map, the rotated map and in first person.
++inline void downed(Surface &target, int originX, int originY, int scale, int states, const Uint8 *colors, Uint8 outline)
++{
++	auto put = [&](int x, int y, Uint8 color) {
++		const int left = originX + (x - originX) * scale, top = originY + (y - originY) * scale;
++		for (int dy = 0; dy < scale; ++dy)
++			for (int dx = 0; dx < scale; ++dx)
++				target.setPixel(left + dx, top + dy, color);
++	};
++	// The icons, at most 7 pixels high: '#' their colour, '+' a second one.
++	struct Icon { int state; int width; const char *rows[7]; Uint8 color, second; };
++	const Icon icons[] = {
++		{ Burning, 5, { "..#..", ".##..", ".###.", "##+##", "#+++#", "#+++#", ".###." }, colors[0], colors[1] },
++		{ Bleeding, 5, { "..#..", "..#..", ".###.", ".###.", "#####", "#####", ".###." }, colors[2], colors[2] },
++		{ Shock, 5, { "...##", "..##.", ".##..", "#####", "..##.", ".##..", "##..." }, colors[3], colors[3] },
++		{ OutCold, 7, { "####...", "..#....", ".#.....", "####...", "....###", ".....#.", "....###" }, colors[4], colors[4] },
++	};
++	// Its icons in a row, two pixels apart, centred over it, their bottoms on the point.
++	int rowWidth = -2;
++	for (const Icon &icon : icons)
++	{
++		if (states & icon.state) rowWidth += icon.width + 2;
++	}
++	// First a black outline round every lit pixel, then the pixels.
++	for (int pass = 0; pass < 2; ++pass)
++	{
++		int left = originX - rowWidth / 2;
++		for (const Icon &icon : icons)
++		{
++			if (!(states & icon.state)) continue;
++			for (int row = 0; row < 7; ++row)
++			{
++				for (int column = 0; column < icon.width; ++column)
++				{
++					const char dot = icon.rows[row][column];
++					if (dot == '.') continue;
++					const int x = left + column, y = originY - 7 + row;
++					if (pass == 0)
++					{
++						for (int outlineY = -1; outlineY <= 1; ++outlineY)
++							for (int outlineX = -1; outlineX <= 1; ++outlineX)
++								put(x + outlineX, y + outlineY, outline);
++					}
++					else
++					{
++						put(x, y, dot == '+' ? icon.second : icon.color);
++					}
++				}
++			}
++			left += icon.width + 2;
++		}
++	}
++}
++
++inline void arrow(Surface &target, int x, int y, double scale, Uint8 fill, Uint8 edge)
++{
++	const int half = std::max(1, (int)std::lround(4 * scale)), height = std::max(1, (int)std::lround(7 * scale));
++	for (int row = 0; row <= height; ++row)
++	{
++		const int reach = (int)std::lround(half * (1.0 - (double)row / height));
++		for (int dx = -reach - 1; dx <= reach + 1; ++dx)
++			target.setPixel(x + dx, y - height + row, row == 0 || std::abs(dx) > reach ? edge : fill);
++	}
++}
++
++// An OXCE icon can have transparent margins (e.g. a 32x40 floor sprite). Its entire canvas scales together.
++inline void sprite(Surface &target, const Surface &frame, int x, int y, double scale)
++{
++	const int w = std::max(1, (int)std::lround(frame.getWidth() * scale));
++	const int h = std::max(1, (int)std::lround(frame.getHeight() * scale));
++	for (int dy = 0; dy < h; ++dy)
++		for (int dx = 0; dx < w; ++dx)
++			if (Uint8 color = frame.getPixel(dx * frame.getWidth() / w, dy * frame.getHeight() / h))
++				target.setPixel(x - w / 2 + dx, y - h + dy, color);
++}
++} }
 diff --git a/src/FirstPerson/FirstPersonKillFeed.cpp b/src/FirstPerson/FirstPersonKillFeed.cpp
 new file mode 100644
 index 000000000..aab2a94fc
@@ -49333,10 +49601,10 @@ index 000000000..e88a6cd5e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..a5955dce7
+index 000000000..c99e771e6
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6018 @@
+@@ -0,0 +1,6017 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -52562,11 +52830,10 @@ index 000000000..a5955dce7
 +	}
 +
 +	// 3DIso's free camera (research): the mouse's drags and wheel over the map are its (see handleIsoFreeCamera). Without it,
-+	// Ctrl and the right button dragged move the view as the free camera's middle button does, the ground following the mouse
-+	// (as Ctrl and the wheel zoom, below; a player, GitHub issue #323: "Ctrl right click allows panning in 3d iso without
-+	// swapping to freecam, like zooming"); a Ctrl and right click that doesn't drag is the map's as ever.
-+	const bool isoPanStart = !_isoFree && event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_RIGHT && (SDL_GetModState() & KMOD_CTRL);
-+	if (!active && (_isoFree || isoPanStart || (_isoFreeDrag.button && _isoFreeDrag.panOnly)) && iso3DOn() && _isoView->getVisible() && !_isoFlight.on
++	// With FREE off, Ctrl enables the same right-drag rotation and middle-drag pan.
++	const bool isoDragStart = !_isoFree && event.type == SDL_MOUSEBUTTONDOWN
++		&& (event.button.button == SDL_BUTTON_RIGHT || event.button.button == SDL_BUTTON_MIDDLE) && (SDL_GetModState() & KMOD_CTRL);
++	if (!active && (_isoFree || isoDragStart || (_isoFreeDrag.button && _isoFreeDrag.modifierDrag)) && iso3DOn() && _isoView->getVisible() && !_isoFlight.on
 +		&& handleIsoFreeCamera(action))
 +	{
 +		return true;
@@ -54818,7 +55085,7 @@ index 000000000..a5955dce7
 +		cancelIsoCameraMotion();
 +		_isoFreeMoveTick = SDL_GetTicks();
 +		_isoFreeDrag.button = event.button.button;
-+		_isoFreeDrag.panOnly = !_isoFree; // (Ctrl and the right button without the free camera: a move only)
++		_isoFreeDrag.modifierDrag = !_isoFree;
 +		_isoFreeDrag.startX = _isoFreeDrag.lastX = mouseX;
 +		_isoFreeDrag.startY = _isoFreeDrag.lastY = mouseY;
 +		mouseEventPosition(event, _isoFreeDrag.windowX, _isoFreeDrag.windowY);
@@ -54842,7 +55109,7 @@ index 000000000..a5955dce7
 +		const double step = std::clamp((now - _isoFreeMoveTick) / 1000.0, 0.004, 0.1);
 +		_isoFreeMoveTick = now;
 +		const double turnStep = -moveX * (1.0 / 3.0), tiltStep = moveY * 0.35;
-+		const bool turningDrag = _isoFreeDrag.button == SDL_BUTTON_RIGHT && !_isoFreeDrag.panOnly;
++		const bool turningDrag = _isoFreeDrag.button == SDL_BUTTON_RIGHT;
 +		const double speeds[4] = { turningDrag ? turnStep / step : 0.0, turningDrag ? tiltStep / step : 0.0, turningDrag ? 0.0 : moveX / step, turningDrag ? 0.0 : moveY / step };
 +		for (int axis = 0; axis < 4; ++axis) _isoFreeVelocity[axis] = _isoFreeVelocity[axis] * 0.5 + speeds[axis] * 0.5;
 +		// (the pointer back where the drag began as it nears the window's edge: a drag goes on as far as the player likes)
@@ -54885,10 +55152,10 @@ index 000000000..a5955dce7
 +	}
 +	if (event.type == SDL_MOUSEBUTTONUP && _isoFreeDrag.button && event.button.button == _isoFreeDrag.button)
 +	{
-+		const bool dragged = _isoFreeDrag.moved, panOnly = _isoFreeDrag.panOnly;
++		const bool dragged = _isoFreeDrag.moved, modifierDrag = _isoFreeDrag.modifierDrag;
 +		_isoFreeDrag = IsoFreeDrag();
 +		if (!dragged) _state->mapClick(action); // (a click, not a drag: the map's, as ever)
-+		if (!dragged || panOnly || SDL_GetTicks() - _isoFreeMoveTick > 60) std::fill(_isoFreeVelocity, _isoFreeVelocity + 4, 0.0); // (held still before it was let go: no glide; nor without the free camera)
++		if (!dragged || modifierDrag || SDL_GetTicks() - _isoFreeMoveTick > 60) std::fill(_isoFreeVelocity, _isoFreeVelocity + 4, 0.0); // (held still before it was let go: no glide; nor without the free camera)
 +		return true;
 +	}
 +	return false;
@@ -54988,7 +55255,7 @@ index 000000000..a5955dce7
 +	if (!show)
 +	{
 +		_isoFreeMarksLit = -1;
-+		if (!_isoFreeDrag.panOnly || !iso3DOn() || !_isoView->getVisible() || isActive()) cancelIsoCameraMotion(); // (a drag ends with the picture it moved; Ctrl and the right button's move goes on without the free camera)
++		if (!_isoFreeDrag.modifierDrag || !iso3DOn() || !_isoView->getVisible() || isActive()) cancelIsoCameraMotion(); // (a drag ends with the picture it moved; the Ctrl drag goes on without the free camera)
 +		return;
 +	}
 +	// (under the map camera's window while it shows: it would cover them, and take their clicks)
@@ -55357,10 +55624,10 @@ index 000000000..a5955dce7
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..6c9dbd836
+index 000000000..1a0c4358f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1948 @@
+@@ -0,0 +1,1946 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -55563,10 +55830,8 @@ index 000000000..6c9dbd836
 +	static void unitDamaged(BattlescapeState *state, const BattleUnit *unit, int healthLost, int armorLost, int stunTaken, int shieldLost, int healthDealt, const RuleDamageType *type);
 +	/// A hit took armour off a unit: a chip or two of it flies from where it was struck (see FirstPerson::armourChipped).
 +	static void armourChipped(BattlescapeState *state, const BattleUnit *unit, int damage, const Position &relative, const RuleDamageType *type);
-+	/// A shot fired from the map at 3DIso's picture: at the point under the cursor, with "3DIso aim" Exact or Alt held (see FirstPerson::isoExactAim).
++	/// A shot fired from the map at 3DIso's picture: at the point under the cursor, with "3DIso aim" Exact or Shift held (see FirstPerson::isoExactAim).
 +	static void isoExactAim(BattlescapeState *state, BattleAction &action);
-+	/// ... and Alt held as it leaves with "3DIso aim" Classic: Alt asked for that point, not for the shot unfollowed (see FirstPerson::isoAltAims).
-+	static bool isoAltAims(BattlescapeState *state, const BattleAction &action);
 +	/// Setting "Damage numbers": draws the numbers rising over the units hit on the isometric map.
 +	static void drawMapDamageNumbers(BattlescapeState *state, Surface *surface, const Camera *camera);
 +	/// Do a shotgun's pellets and a volley's two rounds each land on their own (setting "Each pellet on its own")?
@@ -56794,7 +57059,7 @@ index 000000000..6c9dbd836
 +	struct IsoFreeDrag
 +	{
 +		Uint8 button = 0;                 // the button dragging (right: turn and tilt, middle: move), 0 none
-+		bool panOnly = false;             // without the free camera (Ctrl and the right button): a move only
++		bool modifierDrag = false;        // Ctrl started the drag while FREE was off.
 +		double startX = 0.0, startY = 0.0; // where it went down, the game's screen pixels
 +		double lastX = 0.0, lastY = 0.0;   // where the mouse was at the last move
 +		bool moved = false;                // dragged past a click (else it's the map's click on release)
@@ -68047,10 +68312,10 @@ index 000000000..f424425ec
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..498caeb3a
+index 000000000..69a417c3e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6611 @@
+@@ -0,0 +1,6590 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -68784,8 +69049,7 @@ index 000000000..498caeb3a
 +	if (!mode->isActive() && !(mode->isoScannerAllowed() && mode->_isoView->getVisible())) return false;
 +	// (its hand made the one the soldier holds up, as G picks it, so it stays up: see updateScanner; then as useItemDirectly
 +	// brings it up, its time units already spent by the menu)
-+	if (item == unit->getLeftHandWeapon()) mode->_chosenHand[unit] = 1;
-+	else if (item == unit->getRightHandWeapon()) mode->_chosenHand[unit] = 0;
++	mode->_chosenHand[unit] = mode->handOf(unit, item);
 +	mode->_scanner->bringUp(unit, item);
 +	mode->_scannerFrom = unit->getPosition();
 +	mode->_scannerTurn = mode->_save->getTurn();
@@ -70481,7 +70745,7 @@ index 000000000..498caeb3a
 + * "Laser should be when targeting"): while the game aims a shot or a throw on the map (its cursor aiming or throwing), the path
 + * it would take, drawn as in 3D (FirstPersonView::drawTrajectory; on the map's own slant over its overlays): a throw's or an
 + * arcing shot's curve (arc preview), a straight shot's line (laser sight):
-+ * to the point under the cursor with "3DIso aim" Exact or Alt held (see isoAimsExact) where the game lets the line fly there (see
++ * to the point under the cursor with "3DIso aim" Exact or Shift held (see isoAimsExact) where the game lets the line fly there (see
 + * isoExactPoint), else the game's own aim at the tile, dimmed where it finds no line of fire: the aim the shot will take. Worked
 + * out again only when what it depends on changes.
 + */
@@ -70515,7 +70779,7 @@ index 000000000..498caeb3a
 +	const Position from = action->actor->getPosition();
 +	const std::vector<int> key = { target.x, target.y, target.z, from.x, from.y, from.z, action->actor->getDirection(), action->actor->isKneeled() ? 1 : 0,
 +		action->weapon->getId(), (int)action->type, targetUnit ? targetUnit->getId() : -1, targetUnit && targetUnit->getVisible() ? 1 : 0,
-+		exact.x, exact.y, exact.z, Options::fpsIsoLaser ? 1 : 0, Options::fpsIsoArcs ? 1 : 0 }; // (Alt pressed or let go: the exact point found or not)
++		exact.x, exact.y, exact.z, Options::fpsIsoLaser ? 1 : 0, Options::fpsIsoArcs ? 1 : 0 }; // (Shift pressed or let go: the exact point found or not)
 +	if (key == _isoTrajectoryKey)
 +	{
 +		return;
@@ -70559,21 +70823,14 @@ index 000000000..498caeb3a
 +	_isoView->setTrajectory(path, look);
 +}
 +
-+/**
-+ * Setting "3DIso aim" (a player, GitHub issue #308: "having it on all the time is, functionally, more painful than I
-+ * anticipated ... aiming at some unit's from some angles seems to miss far too often", "mouse on unit aims always at its center
-+ * mass like not precision aim ... default off, while alt enables fine shooting"; the owner: Classic, the default, the game's own
-+ * aim at the tile, a unit's middle, as before 1.18's exact aim; Exact, the point under the cursor; with Classic, Alt held as the
-+ * shot is fired gives the exact point): does a straight shot fired from the map at 3DIso's picture go for the point under the
-+ * cursor (see isoExactPoint)? Alt as the game reads it, the touch buttons' too. First person keeps "Aim at exact point".
-+ */
++/** Shift requests exact aim for a single shot. Ctrl+Shift remains the spray modifier. */
 +bool FirstPersonMode::isoAimsExact() const
 +{
-+	return Options::fpsIsoAim == 1 || _game->isAltPressed(true);
++	return Options::fpsIsoAim == 1 || (_game->isShiftPressed(true) && !_game->isCtrlPressed(true));
 +}
 +
 +/**
-+ * Is this the map's straight shot at 3DIso's picture, the one "3DIso aim" is for (see isoExactAim, isoAltAims)? Its picture
++ * Is this the map's straight shot at 3DIso's picture, the one "3DIso aim" is for (see isoExactAim)? Its picture
 + * showing, not the 3D view; a throw or an arcing shot goes as the game aims it at the tile.
 + * @param action The shot.
 + */
@@ -70628,7 +70885,7 @@ index 000000000..498caeb3a
 +
 +/**
 + * A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "3DIso aim"
-+ * Exact, or Classic and Alt held (see isoAimsExact), a straight shot goes for the point under the cursor (see isoExactPoint)
++ * Exact, or Classic and Shift held (see isoAimsExact), a straight shot goes for the point under the cursor (see isoExactPoint)
 + * where the game lets its line fly there, as the path drawn shows it (see updateIsoTrajectory); else the game's own aim at the
 + * tile, as ever. GitHub issues #306, #308.
 + * @param state The battlescape screen.
@@ -70648,20 +70905,6 @@ index 000000000..498caeb3a
 +		action.target = shot.target;
 +		action.targetVoxel = voxel;
 +	}
-+}
-+
-+/**
-+ * Alt held as a shot fired from the map at 3DIso's picture leaves (ProjectileFlyBState::init), with "3DIso aim" Classic: Alt was
-+ * held for its exact point (see isoExactAim), not for the game's own Alt, a shot the camera doesn't follow (the 3DIso shot
-+ * camera passed it over too). So it is followed as any other; with Exact, a throw or an arcing shot, Alt is the game's as ever.
-+ * @param state The battlescape screen.
-+ * @param action The shot.
-+ */
-+bool FirstPersonMode::isoAltAims(BattlescapeState *state, const BattleAction &action)
-+{
-+	const FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-+	return mode && Options::fpsIsoAim == 0 && mode->_save->getSide() == FACTION_PLAYER && action.actor && action.actor->getFaction() == FACTION_PLAYER
-+		&& mode->isoMapShot(action) && state->getGame()->isAltPressed(true);
 +}
 +
 +/**
@@ -72189,7 +72432,8 @@ index 000000000..498caeb3a
 +			// from the game's menu (its current action's), or it's left their hands)
 +			const BattleAction *action = _state->_battleGame->getCurrentAction();
 +			const bool playerTurn = _save->getSide() == FACTION_PLAYER;
-+			keep = soldier && !soldier->isOut() && (soldier->getLeftHandWeapon() == _scanner->item() || soldier->getRightHandWeapon() == _scanner->item())
++			keep = soldier && !soldier->isOut() && (soldier->getLeftHandWeapon() == _scanner->item() || soldier->getRightHandWeapon() == _scanner->item()
++				|| soldier->getSpecialWeapon(BT_SCANNER) == _scanner->item())
 +				&& (!playerTurn || (_save->getSelectedUnit() == soldier && (!action->weapon || action->weapon == _scanner->item())));
 +		}
 +		else
@@ -83068,10 +83312,10 @@ index 000000000..11b71b68c
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..065991c16
+index 000000000..aae5d415d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2478 @@
+@@ -0,0 +1,2480 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -83616,7 +83860,7 @@ index 000000000..065991c16
 +	_isoTop = (float)((highLevel + 1) * Position::TileZ);
 +	_isoOffset[0] = mapOffsetX;
 +	_isoKeys.resize((size_t)getWidth() * getHeight());
-+	_isoTilesPerLevel = (Uint32)std::max(1, _save->getMapSizeX() * _save->getMapSizeY());
++	_isoTilesPerLevel = _save ? (Uint32)std::max(1, _save->getMapSizeX() * _save->getMapSizeY()) : 1;
 +	_isoMarkDepth.resize((size_t)getWidth() * getHeight());
 +	_isoOffset[1] = mapOffsetY;
 +	_yaw = -0.75 * Pi + _isoTurn * Pi / 180.0; // (turned: see setIsoTurn)
@@ -84589,6 +84833,8 @@ index 000000000..065991c16
 + */
 +void FirstPersonView::beginFrame()
 +{
++	// Queued GPU draws borrow these colours until the frame is consumed.
++	if (_bodiesRecoloured.size() > 256) _bodiesRecoloured.clear();
 +	// Upscaled sprites used from now on belong to this frame (see upscaled).
 +	_upscaleFrameStart = _upscaleClock + 1;
 +
@@ -85552,7 +85798,7 @@ index 000000000..065991c16
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..ca0e853d8
+index 000000000..ee312be3c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
 @@ -0,0 +1,2767 @@
@@ -87658,7 +87904,7 @@ index 000000000..ca0e853d8
 +	void gpuRecordBody(const DrawStep &step);
 +	void recordVoxelUnit(const VoxelUnitModel &body, int walkPhase, int facing, int direction, bool level, const double feet[3], double floorCut,
 +		int shade, double scale, BattleUnit *unit, double fall = 0.0, bool items = true, BattleUnit *lyingBody = nullptr, const Tile *pile = nullptr, double faint = 1.0,
-+		double ceilingCut = NoCeilingCut);
++		double ceilingCut = NoCeilingCut, bool charred = false);
 +	std::map<const BattleUnit*, Uint32> _collapseStarts; // when each unit collapsing (the game's own fall) was first seen so
 +	std::map<const BattleUnit*, int> _facingsWell;       // the way each unit faced, last seen well (a voxel body going down keeps it)
 +	/// A unit's body's colours as its mod recolours its sprite now (see bodyRecolour): the table found for a frame of
@@ -93254,10 +93500,10 @@ index 000000000..597e9eff4
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..3f1df4bda
+index 000000000..f403ea25c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2888 @@
+@@ -0,0 +1,2887 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -93310,6 +93556,7 @@ index 000000000..3f1df4bda
 + * the taped-off border beyond the map, the sky, and renderRows, which casts the rays for a
 + * share of the screen's rows on one thread (the threads are kept between frames).
 + */
++#include "FirstPersonChar.h"
 +#include "FirstPersonView.h"
 +#include <algorithm>
 +#include <array>
@@ -93822,9 +94069,7 @@ index 000000000..3f1df4bda
 +				return channel + (std::min(255.0f, UnseenToneRgb[axis] * luminance / slateLuminance) - channel) * UnseenToneShare;
 +			};
 +			_colors.unseenTint[index] = nearestSeen(toned(color.r, 0), toned(color.g, 1), toned(color.b, 2));
-+			// (charred: CharKept of its colour left in a grey as bright as it, the whole CharBrightness as bright)
-+			auto charredChannel = [&](float channel) { return (channel * CharKept + luminance * (1.0f - CharKept)) * CharBrightness; };
-+			_colors.charTint[index] = nearestSeen(charredChannel(color.r), charredChannel(color.g), charredChannel(color.b));
++			_colors.charTint[index] = nearestSeen(charredChannel(color.r, luminance), charredChannel(color.g, luminance), charredChannel(color.b, luminance));
 +			for (int step = 0; step < DarkFadeSteps; ++step)
 +			{
 +				const float kept = 1.0f - (step + 1) / (float)(DarkFadeSteps + 1);
@@ -97818,10 +98063,10 @@ index 000000000..53f66bdec
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..3efe09a0c
+index 000000000..68489f75e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,914 @@
+@@ -0,0 +1,909 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -98056,8 +98301,6 @@ index 000000000..3efe09a0c
 +/// What the game draws over a voxel unit's sprite (flames, bubbles) is drawn this many voxels nearer than the unit, over
 +/// its body's front.
 +const double VoxelOverlayNearer = 8.0;
-+/// 3DIso: how much nearer than a pile's picture the map's mark on a body out cold counts, so it lies over it (voxels; see drawFloorItems).
-+const double IndicatorNearer = 0.5;
 +const float ZScaleF = (float)ZScale;
 +/// An isometric sprite pixel across is 1/sqrt(2) of a voxel (32 pixels span a tile's diagonal).
 +const double SpritePixelX = 0.70710678118654752;
@@ -98439,9 +98682,6 @@ index 000000000..3efe09a0c
 +/// way to a slate grey (UnseenToneRgb's hue) as bright as itself (see updateColors).
 +const float UnseenFogDarkening = 160.0f, UnseenFogFromMax = 0.5f, UnseenFogNormal = 1.0f, UnseenFogLight = 0.5f;
 +const float UnseenToneShare = 0.4f;
-+/// Setting "Gore": a body fire killed is drawn charred, each colour keeping CharKept of itself in a grey as bright as it, the
-+/// whole at CharBrightness (see SceneColors::charTint; the owner, GitHub issue #310: "several shades darker / more greyscale").
-+const float CharKept = 0.35f, CharBrightness = 0.6f;
 +const float UnseenToneRgb[3] = { 78.0f, 88.0f, 110.0f };
 +/// The sea's waves (the mod's water, TFTD's sea: see FirstPersonView::waveHeight): trains of waves
 +/// crossing, each its length from crest to crest (voxels, 16 to a tile), its heading (radians
@@ -101671,10 +101911,10 @@ index 000000000..849780e33
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..27a13cdd0
+index 000000000..0617e21d3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7170 @@
+@@ -0,0 +1,7117 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -101726,6 +101966,7 @@ index 000000000..27a13cdd0
 + * faces the camera, easing between the game's steps, flinching when hit, with soft shadows;
 + * smoke and fire on tiles; and the numbered markers over the visible enemies.
 + */
++#include "FirstPersonHudIcons.h"
 +#include "FirstPersonView.h"
 +#include <algorithm>
 +#include <cstring>
@@ -102451,7 +102692,7 @@ index 000000000..27a13cdd0
 +			known.hash = 1469598103934665603ull;
 +			for (int colour = 0; colour < 256; ++colour)
 +			{
-+				known.table[colour] = now[from[colour]];
++				known.table[colour] = made[from[colour]] == colour ? now[from[colour]] : (Uint8)colour;
 +				known.changes = known.changes || known.table[colour] != colour;
 +				known.hash = (known.hash ^ known.table[colour]) * 1099511628211ull;
 +			}
@@ -102461,7 +102702,7 @@ index 000000000..27a13cdd0
 +}
 +
 +void FirstPersonView::recordVoxelUnit(const VoxelUnitModel &body, int walkPhase, int facing, int direction, bool level, const double feet[3], double floorCut,
-+	int shade, double scale, BattleUnit *unit, double fall, bool items, BattleUnit *lyingBody, const Tile *pile, double faint, double ceilingCut)
++	int shade, double scale, BattleUnit *unit, double fall, bool items, BattleUnit *lyingBody, const Tile *pile, double faint, double ceilingCut, bool charred)
 +{
 +	double anchorX, anchorY, anchorDepth;
 +	if (!projectToScreen(feet, anchorX, anchorY, anchorDepth)) return;
@@ -102472,7 +102713,7 @@ index 000000000..27a13cdd0
 +	const VoxelUnitModel::FallShape *fallen = fall > 0.0 ? body.fallAt(fall) : body.frameAt(_save->getAnimFrame());
 +	// (a standing unit's body in the colours its mod's script gives its sprite now: a shield's flash, see bodyRecolour;
 +	// not what it holds, nor a body going down or lying)
-+	const Uint8 *recolour = !lyingBody && !pile && fall <= 0.0 ? bodyRecolour(unit) : nullptr;
++	const Uint8 *recolour = charred ? _colors.charTint : !lyingBody && !pile && fall <= 0.0 ? bodyRecolour(unit) : nullptr;
 +	const bool walking = !fallen && walkPhase >= 0 && walkPhase < 8;
 +	const std::vector<float> &right = fallen ? fallen->right : walking ? body.walkRight[walkPhase] : body.right;
 +	const std::vector<float> &ahead = fallen ? fallen->ahead : walking ? body.walkAhead[walkPhase] : body.ahead;
@@ -102572,8 +102813,7 @@ index 000000000..27a13cdd0
 +		{
 +			// (its cubes' colours through the table, kept by the table: a flash comes round again, and the card finds
 +			// the body it was sent before, see FirstPersonGpu::drawBodies)
-+			if (_bodiesRecoloured.size() > 256) _bodiesRecoloured.clear();
-+			std::vector<Uint8> &again = _bodiesRecoloured[{ step.bodyColours, _unitRecolours[unit].hash }];
++			std::vector<Uint8> &again = _bodiesRecoloured[{ step.bodyColours, charred ? (_colors.paletteHash ^ 0x6368617272656400ull) : _unitRecolours[unit].hash }];
 +			if (again.size() != voxels)
 +			{
 +				again.resize(voxels);
@@ -102978,8 +103218,33 @@ index 000000000..27a13cdd0
 + */
 +double FirstPersonView::standingHeight(const double world[3]) const
 +{
-+	const int raise = riseOutOfSolid(world, StandRaiseMax);
-+	return raise > 0 ? (int)std::floor(world[2]) + raise : world[2];
++	const int x = (int)std::floor(world[0]), y = (int)std::floor(world[1]);
++	const int level = (int)std::floor(world[2] / Position::TileZ);
++	double support = world[2];
++	if (x >= 0 && y >= 0 && x < _save->getMapSizeX() * 16 && y < _save->getMapSizeY() * 16)
++	{
++		for (int z = std::max(level, 0); z <= std::min(level + 1, _save->getMapSizeZ() - 1); ++z)
++		{
++			const int index = _save->getTileIndex(Position(x / 16, y / 16, z));
++			const int base = z * Position::TileZ;
++			const Tile *tile = _save->getTile(index);
++			// A positive terrain level can place the game's feet below their own tile.
++			if (base > world[2] && (!tile || base - tile->getTerrainLevel() > world[2] + 0.001)) continue;
++			const VoxelModel *floor = _tileViews[index].part[O_FLOOR];
++			if (!floor) continue;
++			int at = std::max(0, (int)std::floor(world[2]) - base);
++			while (at < Position::TileZ && floor->color[at][y % 16][x % 16]) ++at;
++			if (at > 0) support = std::max(support, (double)(base + at));
++			if (floor->liquidHeight && floor->ghost && Options::fpsGhostParts != 0)
++			{
++				const int surface = std::min<int>(floor->liquidHeight, Position::TileZ - 1);
++				if (floor->ghost->color[surface][y % 16][x % 16]) support = std::max(support, (double)(base + surface + 1));
++			}
++		}
++	}
++	const double onFloor[] = {world[0], world[1], support};
++	const int raise = riseOutOfSolid(onFloor, StandRaiseMax);
++	return raise > 0 ? std::floor(support) + raise : support;
 +}
 +
 +/**
@@ -106518,8 +106783,7 @@ index 000000000..27a13cdd0
 +	// body's picture (burning, else bleeding, else in shock, else out cold; the battle's own for the shock if it has one),
 +	// lying where the picture lies, just over it. Here, where 3DIso draws the items itself (turned, its extra "layer", its
 +	// art smooth); else the map's overlay has them with the items. (The 3D view's own downed icons are another setting.)
-+	const bool isoIndicators = _iso || _isoTurned;
-+	auto indicatorOf = [this, isoIndicators](const BattleItem *pileTop) -> Surface* { return isoIndicators ? floorIndicatorOf(pileTop) : nullptr; };
++
 +	// The items are recorded first, then drawn on all the view's threads at once (see
 +	// replayDrawList); each one's frame is composed in the sprite buffer and kept till then.
 +	int framesUsed = 0;
@@ -106588,7 +106852,6 @@ index 000000000..27a13cdd0
 +		{
 +			itemSprite.draw(item, 16, 8, 0);
 +		}
-+		if (item->getRules()->getBattleType() == BT_CORPSE && charredBody(item->getUnit())) tintCharred(1.0f); // (setting "Gore": fire killed it)
 +		DrawStep step;
 +		step.kind = DrawStep::Sprite;
 +		step.sprite.sprite = keepComposedFrame(framesUsed);
@@ -106615,7 +106878,7 @@ index 000000000..27a13cdd0
 +			underFloor = underFloor || (aboveTile && !aboveTile->hasNoFloor());
 +		}
 +		const bool onPlane = raised && !underFloor && groundPlane(ground, planeReach, planeHeight, planeSlope);
-+		step.sprite.world[2] = onPlane ? planeHeight : standingHeight(ground);
++		step.sprite.world[2] = std::max(onPlane ? planeHeight : ground[2], standingHeight(ground));
 +		step.sprite.depthBias = std::min(std::hypot(planeSlope[0], planeSlope[1]) * planeReach, SlopeItemDepthBiasMax);
 +		step.sprite.shade = shade;
 +		step.sprite.scale = itemScale;
@@ -106752,35 +107015,12 @@ index 000000000..27a13cdd0
 +			}
 +		}
 +		if (bodyOpacity < 1.0) bodyOpacity *= VoxelCorpseFaint;
-+		// (3DIso: the map's mark on a body out cold, see indicatorOf: composed where the map draws it, a big corpse's on each
-+		// of its tiles, and recorded after the pile, nearer by a little so it lies over the picture; over a voxel body by as
-+		// much as a unit's overlays lie over its body)
-+		auto recordIndicator = [&](double nearer) {
-+			if (!isoIndicators) return;
-+			_spriteBuffer->clear();
-+			bool marked = false;
-+			for (int part = 0; part < (wholeCorpse ? 4 : 1); ++part)
-+			{
-+				const int x = part % 2, y = part / 2;
-+				if (Surface *mark = indicatorOf(wholeCorpse ? tilesUnder[part]->getTopItem() : item))
-+				{
-+					mark->blitNShade(_spriteBuffer, wholeCorpse ? 16 + (x - y) * 16 : 16, wholeCorpse ? 8 + (x + y) * 8 : 8, 0);
-+					marked = true;
-+				}
-+			}
-+			if (!marked) return;
-+			DrawStep markStep = step;
-+			markStep.sprite.sprite = keepComposedFrame(framesUsed);
-+			markStep.sprite.depthBias = nearer;
-+			useSmoothVersion(markStep.sprite);
-+			_drawList.push_back(markStep);
-+		};
 +		if (wreck && wreck->fallAt(1.0))
 +		{
 +			auto well = _facingsWell.find(owner);
 +			recordVoxelUnit(*wreck, -1, well != _facingsWell.end() ? well->second : 3, 3, false, step.sprite.world, NoFloorCut, step.sprite.shade, itemScale, nullptr, 1.0, false,
-+				step.sprite.body, step.sprite.pile, bodyOpacity);
-+			recordIndicator(VoxelOverlayNearer);
++				step.sprite.body, step.sprite.pile, bodyOpacity, NoCeilingCut, charredBody(owner));
++
 +			continue;
 +		}
 +		if (lying)
@@ -106788,13 +107028,13 @@ index 000000000..27a13cdd0
 +			auto well = _facingsWell.find(owner);
 +			const double fall = collapseFall(owner, SDL_GetTicks());
 +			recordVoxelUnit(*lying, -1, well != _facingsWell.end() ? well->second : owner->getDirection(), 3, false, step.sprite.world, NoFloorCut,
-+				step.sprite.shade, itemScale, nullptr, fall >= 0.0 ? fall : 1.0, false, step.sprite.body, step.sprite.pile, bodyOpacity);
-+			recordIndicator(VoxelOverlayNearer);
++				step.sprite.shade, itemScale, nullptr, fall >= 0.0 ? fall : 1.0, false, step.sprite.body, step.sprite.pile, bodyOpacity, NoCeilingCut, charredBody(owner));
++
 +			continue;
 +		}
 +		useSmoothVersion(step.sprite);
 +		_drawList.push_back(step);
-+		recordIndicator(step.sprite.depthBias + IndicatorNearer);
++
 +	}
 +	// Then draw them all.
 +	replayDrawList();
@@ -108435,12 +108675,12 @@ index 000000000..27a13cdd0
 +	const int width = getWidth(), height = getHeight();
 +	const int uiScale = std::max(1, (int)std::lround(_uiScale));
 +	const double focalLength = focalPixels();
-+	enum { Burning = 1, Bleeding = 2, Shock = 4, OutCold = 8 };
++	using namespace HudIcons;
 +
 +	// Each body in view: where its icons go (their bottom, in the middle), what's the matter with
 +	// it, how far it is from where the player points (in about a tile's breadth on the screen
 +	// there), that breadth, and whether its picture is the one pointed at.
-+	struct Downed { double screenX, screenY; int states; double fromPointer, tileOnScreen; bool pictured; };
++	struct Downed { double screenX, screenY; int states; double fromPointer, tileOnScreen; bool pictured; const Surface *mark; };
 +	std::vector<Downed> downed;
 +	// The body pointed at by its picture: with a standing unit pointed at too, only one whose
 +	// picture is right under the pointer (on top there: drawn nearer); else the one nearest it.
@@ -108464,9 +108704,8 @@ index 000000000..27a13cdd0
 +			if (unit->getFatalWounds() > 0) states |= Bleeding;
 +			if (unit->hasNegativeHealthRegen()) states |= Shock;
 +		}
-+		// (none where 3DIso shows the mod's own mark on the body already, see floorIndicatorOf: one is enough, the owner's
-+		// choice; the original games have none, and 3D keeps its icons)
-+		if (!states || ((_iso || _isoTurned) && floorIndicatorOf(tile->getTopItem())))
++		const Surface *mark = classic(Options::fpsHudIcons, _iso || _isoTurned) ? floorIndicatorOf(tile->getTopItem()) : nullptr;
++		if (!states)
 +		{
 +			continue;
 +		}
@@ -108501,7 +108740,7 @@ index 000000000..27a13cdd0
 +		// stands behind the body stands higher up the screen), kept on the view seen close by.
 +		const double tileOnScreen = std::max(1.0, 12.0 * focalLength / depth);
 +		const double bottom = std::min(screenY + 8.0 * uiScale, (double)(height - uiScale));
-+		downed.push_back({ screenX, bottom, states, std::hypot(screenX - _pointerX, screenY - _pointerY) / tileOnScreen, tileOnScreen, pictured });
++		downed.push_back({ screenX, bottom, states, std::hypot(screenX - _pointerX, screenY - _pointerY) / tileOnScreen, tileOnScreen, pictured, mark });
 +	}
 +	// With "Crosshair", only the body pointed at, its icons just under the crosshair (which
 +	// reaches about 8 pixels of the art round where it points), below any name shown there:
@@ -108532,63 +108771,12 @@ index 000000000..27a13cdd0
 +		downed.assign(1, only);
 +	}
 +
-+	// The icons, at most 7 pixels high: '#' their colour, '+' a second one.
-+	struct Icon { int state; int width; const char *rows[7]; Uint8 color, second; };
-+	const Icon icons[] = {
-+		{ Burning, 5, { "..#..", ".##..", ".###.", "##+##", "#+++#", "#+++#", ".###." }, _colors.downedIcon[0], _colors.downedIcon[1] },
-+		{ Bleeding, 5, { "..#..", "..#..", ".###.", ".###.", "#####", "#####", ".###." }, _colors.downedIcon[2], _colors.downedIcon[2] },
-+		{ Shock, 5, { "...##", "..##.", ".##..", "#####", "..##.", ".##..", "##..." }, _colors.downedIcon[3], _colors.downedIcon[3] },
-+		{ OutCold, 7, { "####...", "..#....", ".#.....", "####...", "....###", ".....#.", "....###" }, _colors.downedIcon[4], _colors.downedIcon[4] },
-+	};
-+	int originX = 0, originY = 0; // the art is drawn uiScale times bigger around this point
-+	// Puts one pixel of the art (unscaled coordinates on the view): a uiScale x uiScale block,
-+	// scaled out from the origin, clipped to the view.
-+	auto put = [&](int x, int y, Uint8 color) {
-+		const int pixelX = originX + (x - originX) * uiScale, pixelY = originY + (y - originY) * uiScale;
-+		for (int offsetY = 0; offsetY < uiScale; ++offsetY)
-+			for (int offsetX = 0; offsetX < uiScale; ++offsetX)
-+				if (pixelX + offsetX >= 0 && pixelY + offsetY >= 0 && pixelX + offsetX < width && pixelY + offsetY < height)
-+					*getRaw(pixelX + offsetX, pixelY + offsetY) = color;
-+	};
 +	for (const Downed &body : downed)
 +	{
-+		// Its icons in a row, two pixels apart, centred over it, their bottoms on the point.
-+		int rowWidth = -2;
-+		for (const Icon &icon : icons)
-+		{
-+			if (body.states & icon.state) rowWidth += icon.width + 2;
-+		}
-+		originX = (int)body.screenX;
-+		originY = (int)body.screenY;
-+		// First a black outline round every lit pixel, then the pixels.
-+		for (int pass = 0; pass < 2; ++pass)
-+		{
-+			int left = originX - rowWidth / 2;
-+			for (const Icon &icon : icons)
-+			{
-+				if (!(body.states & icon.state)) continue;
-+				for (int row = 0; row < 7; ++row)
-+				{
-+					for (int column = 0; column < icon.width; ++column)
-+					{
-+						const char dot = icon.rows[row][column];
-+						if (dot == '.') continue;
-+						const int x = left + column, y = originY - 7 + row;
-+						if (pass == 0)
-+						{
-+							for (int outlineY = -1; outlineY <= 1; ++outlineY)
-+								for (int outlineX = -1; outlineX <= 1; ++outlineX)
-+									put(x + outlineX, y + outlineY, _colors.tapeBlack);
-+						}
-+						else
-+						{
-+							put(x, y, dot == '+' ? icon.second : icon.color);
-+						}
-+					}
-+				}
-+				left += icon.width + 2;
-+			}
-+		}
++		if (body.mark)
++			HudIcons::sprite(*this, *body.mark, (int)body.screenX, (int)body.screenY, uiScale);
++		else
++			HudIcons::downed(*this, (int)body.screenX, (int)body.screenY, uiScale, body.states, _colors.downedIcon, _colors.tapeBlack);
 +	}
 +}
 +
@@ -108804,11 +108992,13 @@ index 000000000..27a13cdd0
 +	// map's own slant its own sprite where it put it, over all; turned or tilted, one drawn here.
 +	const Surface *mapArrow = nullptr;
 +	int arrowX = 0, arrowY = 0;
-+	if (_iso && _map->getSelectedArrow(mapArrow, arrowX, arrowY))
++	const bool classicArrow = HudIcons::classic(Options::fpsHudIcons, true);
++	const bool arrowShown = _map->getSelectedArrow(mapArrow, arrowX, arrowY);
++	if (_iso && flat && arrowShown)
 +	{
-+		// (the map's canvas less its offset, then at 3DIso's own: see the cursor's sprites)
-+		const Position offset = _map->getCamera()->getMapOffset();
-+		drawIsoMapSprite(mapArrow, arrowX - offset.x + (int)_isoOffset[0], arrowY - offset.y + (int)_isoOffset[1], 0xFFFFFFF0u, 0, false, false);
++		const int x = arrowX + (int)_isoOffset[0], y = arrowY + (int)_isoOffset[1];
++		if (classicArrow) drawIsoMapSprite(mapArrow, x, y, 0xFFFFFFF0u, 0, false, false);
++		else HudIcons::arrow(*this, (int)isoViewX(x + 4), (int)isoViewY(y + 8), _isoZoomTotal, nearest(255,220,30), nearest(90,60,0));
 +	}
 +	const BattleUnit *soldier = _iso || !flat ? nullptr : _save->getSelectedUnit();
 +	if (soldier && cursor != CT_NONE && (_save->getSide() == FACTION_PLAYER || _save->getDebugMode()) && soldier->getPosition().z <= _isoViewLevel && soldier->getTile())
@@ -108816,8 +109006,14 @@ index 000000000..27a13cdd0
 +		const int size = soldier->getArmor()->getSize();
 +		const Position at = soldier->getPosition();
 +		const double bob = 2.0 * std::sin(now / 1000.0 * 2.0 * Pi * 1.2);
-+		const double head[3] = { at.x * 16.0 + 8.0 * size, at.y * 16.0 + 8.0 * size,
-+			floorOf(soldier->getTile(), at.z) + soldier->getHeight() + soldier->getFloatHeight() + 6.0 + bob };
++		double head[3];
++		if (!drawnFeet(soldier, head))
++		{
++			head[0] = at.x * 16.0 + 8.0 * size;
++			head[1] = at.y * 16.0 + 8.0 * size;
++			head[2] = floorOf(soldier->getTile(), at.z);
++		}
++		head[2] += soldier->getHeight() + soldier->getFloatHeight() + 6.0 + bob;
 +		double screenX, screenY, depth;
 +		if (projectToScreen(head, screenX, screenY, depth))
 +		{
@@ -108825,19 +109021,10 @@ index 000000000..27a13cdd0
 +			static Uint64 colorsOf = 0;
 +			if (colorsOf != _colors.paletteHash) { yellow = nearest(255, 220, 30); dark = nearest(90, 60, 0); colorsOf = _colors.paletteHash; }
 +			const double scale = std::max(1.0, _iso || _isoTurned ? _isoZoomTotal : 1.0);
-+			const int halfWidth = (int)std::lround(4.0 * scale), height = (int)std::lround(7.0 * scale);
-+			for (int row = 0; row <= height; ++row)
-+			{
-+				const int y = (int)std::lround(screenY) - height + row;
-+				if (y < 0 || y >= getHeight()) continue;
-+				const int reach = (int)std::lround(halfWidth * (1.0 - (double)row / height));
-+				for (int x = (int)std::lround(screenX) - reach - 1; x <= (int)std::lround(screenX) + reach + 1; ++x)
-+				{
-+					if (x < 0 || x >= getWidth()) continue;
-+					const bool edge = std::abs(x - (int)std::lround(screenX)) > reach || row == 0;
-+					*getRaw(x, y) = edge ? dark : yellow;
-+				}
-+			}
++			if (classicArrow && mapArrow)
++				HudIcons::sprite(*this, *mapArrow, (int)std::lround(screenX), (int)std::lround(screenY), scale);
++			else
++				HudIcons::arrow(*this, (int)std::lround(screenX), (int)std::lround(screenY), scale, yellow, dark);
 +		}
 +	}
 +}
@@ -138266,10 +138453,10 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..76d9aeac1
+index 000000000..6291af0b4
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
-@@ -0,0 +1,1668 @@
+@@ -0,0 +1,1673 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -138696,7 +138883,7 @@ index 000000000..76d9aeac1
 +			"fpsNightSmokeOpacity", "fpsViewModel", "fpsSpriteUpscale", "fpsUnitSize", "fpsMuzzleFlash", "fpsFlashlightReach", "fpsHitFlash", "fpsObliterationGore", "fpsObliterationLens", "fpsBloodTrails", "fpsUnderwaterBlood", "fpsWaterWarble", "fpsSmoothFire", "fpsScreenShake", "fpsNightVisionUnits", "fpsParticles", "fpsUfoLights",
 +			"fpsGhostParts", "fpsGhostOpacity", "fpsGhostOpenDoors", "fpsLiftBeams", "fpsSeeThroughCrops", "fpsSeeThroughCorpses", "fpsDiscreetEdge" } },
 +		{ "STR_FPS_SECTION_HUD", { "fpsCrosshair", "fpsCrosshairInfo", "fpsCrosshairCosts", "fpsCrosshairDamage", "fpsRangefinder", "fpsAccuracyLine", "fpsBlastRadius", "fpsObstacleFlash", "fpsUnitNames", "fpsStatBars", "fpsCraftIcons",
-+			"fpsHitboxes", "fpsGlowingOutlines", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsKillFeed", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
++			"fpsHitboxes", "fpsGlowingOutlines", "fpsHudIcons", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsKillFeed", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
 +		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds", "fpsBurstSoundFreeze" } },
 +		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsCommandFeed" } },
 +		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoLaser", "fpsIsoArcs", "fpsIsoAim", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
@@ -139035,6 +139222,11 @@ index 000000000..76d9aeac1
 +			return std::string(tr(woundedNames[std::clamp(*option.asInt(), 0, 1)]));
 +		}
 +		// The downed units' icons are a choice of three, shown by name.
++		if (option.id() == "fpsHudIcons")
++		{
++			static const char *const styles[] = { "STR_FPS_ICONS_RESPECTIVE", "STR_FPS_ICONS_OXCE", "STR_FPS_ICONS_3D" };
++			return std::string(tr(styles[std::clamp(*option.asInt(), 0, 2)]));
++		}
 +		if (option.id() == "fpsDownedIcons")
 +		{
 +			static const char *const iconNames[] = { "STR_FPS_DOWNED_ICONS_OFF", "STR_FPS_DOWNED_ICONS_CROSSHAIR", "STR_FPS_DOWNED_ICONS_ALWAYS" };
@@ -139535,7 +139727,7 @@ index 000000000..76d9aeac1
 +			*value = *value == 1 ? 0 : 1;
 +		}
 +		// The downed units' icons (off, crosshair, always): round and round.
-+		else if (value == &Options::fpsDownedIcons)
++		else if (value == &Options::fpsDownedIcons || value == &Options::fpsHudIcons)
 +		{
 +			*value = (*value + direction + 3) % 3;
 +		}
@@ -140081,10 +140273,10 @@ index 000000000..31873e0eb
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 000000000..dbf05356c
+index 000000000..3af6a4eb6
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,907 @@
+@@ -0,0 +1,908 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -140296,6 +140488,7 @@ index 000000000..dbf05356c
 +	struct CorpsePictureCache
 +	{
 +		std::map<std::string, std::shared_ptr<Surface>> files;
++		std::map<std::pair<const Surface*, int>, std::shared_ptr<Surface>> charred; // inventory frame and battle palette depth
 +		std::map<std::tuple<const void*, const void*, const void*>, std::pair<const Surface*, const Surface*>> units;
 +	};
 +private:
@@ -142060,7 +142253,7 @@ index 92dbcdf0a..af90a49b3 100644
        <UniqueIdentifier>{3b64dd6e-f151-4246-a211-0c6fec5766c5}</UniqueIdentifier>
      </Filter>
 diff --git a/src/Savegame/BattleItem.cpp b/src/Savegame/BattleItem.cpp
-index af88e1829..fff1afb0a 100644
+index af88e1829..471e2ab83 100644
 --- a/src/Savegame/BattleItem.cpp
 +++ b/src/Savegame/BattleItem.cpp
 @@ -34,6 +34,7 @@
@@ -142075,9 +142268,18 @@ index af88e1829..fff1afb0a 100644
   */
  const Surface *BattleItem::getBigSprite(const SurfaceSet *set, const SavedBattleGame *save, int animFrame) const
  {
-+	if (const Surface *own = FirstPerson::corpseInventoryPicture(save, this)) return own; // (OpenXcom3D: a corpse the mod's unit table gives an inventory picture of its own, GitHub issue #316)
++	if (const Surface *own = FirstPerson::corpseInventoryPicture(save, this)) return FirstPerson::charredCorpsePicture(save, this, own);
  	int i = _rules->getBigSprite();
  	if (i != -1)
+ 	{
+@@ -727,7 +729,7 @@ const Surface *BattleItem::getBigSprite(const SurfaceSet *set, const SavedBattle
+ 		{
+ 			newSurf = surf;
+ 		}
+-		return newSurf;
++		return FirstPerson::charredCorpsePicture(save, this, newSurf);
+ 	}
+ 	else
  	{
 @@ -922,7 +924,8 @@ BattleItem *BattleItem::getAmmoForAction(BattleActionType action, std::string* m
   */
@@ -142397,7 +142599,7 @@ index 240b22a42..abb5c9c2d 100644
  	_hitLog->appendToHitLog(type, faction, text);
  }
 diff --git a/src/Savegame/SavedBattleGame.h b/src/Savegame/SavedBattleGame.h
-index 6c121c7b9..7169cf041 100644
+index 6c121c7b9..5533fcfe0 100644
 --- a/src/Savegame/SavedBattleGame.h
 +++ b/src/Savegame/SavedBattleGame.h
 @@ -76,6 +76,7 @@ private:
@@ -142419,7 +142621,7 @@ index 6c121c7b9..7169cf041 100644
  	const RuleStartingCondition *_startingCondition;
  	const RuleEnviroEffects *_enviroEffects;
  	bool _ecEnabledFriendly, _ecEnabledHostile, _ecEnabledNeutral;
-@@ -212,6 +217,14 @@ public:
+@@ -212,6 +217,15 @@ public:
  	std::vector< std::vector<std::string> > &getFlattenedMapTerrainNames() { return _flattenedMapTerrainNames; }
  	/// Gets the flattened map block names generated by the BattlescapeGenerator.
  	std::vector< std::vector<std::string> > &getFlattenedMapBlockNames() { return _flattenedMapBlockNames; }
@@ -142431,6 +142633,7 @@ index 6c121c7b9..7169cf041 100644
 +	std::vector<int> &getGore() { return _gore; }
 +	/// (OpenXcom3D) Setting "Gore": the units fire killed (see _charred).
 +	std::vector<int> &getCharred() { return _charred; }
++	const std::vector<int> &getCharred() const { return _charred; }
  
  	/// Sets the global shade.
  	void setGlobalShade(int shade);

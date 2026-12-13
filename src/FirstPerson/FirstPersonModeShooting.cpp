@@ -731,8 +731,7 @@ bool FirstPersonMode::scannerFromMenu(BattlescapeState *state, BattleUnit *unit,
 	if (!mode->isActive() && !(mode->isoScannerAllowed() && mode->_isoView->getVisible())) return false;
 	// (its hand made the one the soldier holds up, as G picks it, so it stays up: see updateScanner; then as useItemDirectly
 	// brings it up, its time units already spent by the menu)
-	if (item == unit->getLeftHandWeapon()) mode->_chosenHand[unit] = 1;
-	else if (item == unit->getRightHandWeapon()) mode->_chosenHand[unit] = 0;
+	mode->_chosenHand[unit] = mode->handOf(unit, item);
 	mode->_scanner->bringUp(unit, item);
 	mode->_scannerFrom = unit->getPosition();
 	mode->_scannerTurn = mode->_save->getTurn();
@@ -2428,7 +2427,7 @@ void FirstPersonMode::updateIsoBlastRing()
  * "Laser should be when targeting"): while the game aims a shot or a throw on the map (its cursor aiming or throwing), the path
  * it would take, drawn as in 3D (FirstPersonView::drawTrajectory; on the map's own slant over its overlays): a throw's or an
  * arcing shot's curve (arc preview), a straight shot's line (laser sight):
- * to the point under the cursor with "3DIso aim" Exact or Alt held (see isoAimsExact) where the game lets the line fly there (see
+ * to the point under the cursor with "3DIso aim" Exact or Shift held (see isoAimsExact) where the game lets the line fly there (see
  * isoExactPoint), else the game's own aim at the tile, dimmed where it finds no line of fire: the aim the shot will take. Worked
  * out again only when what it depends on changes.
  */
@@ -2462,7 +2461,7 @@ void FirstPersonMode::updateIsoTrajectory()
 	const Position from = action->actor->getPosition();
 	const std::vector<int> key = { target.x, target.y, target.z, from.x, from.y, from.z, action->actor->getDirection(), action->actor->isKneeled() ? 1 : 0,
 		action->weapon->getId(), (int)action->type, targetUnit ? targetUnit->getId() : -1, targetUnit && targetUnit->getVisible() ? 1 : 0,
-		exact.x, exact.y, exact.z, Options::fpsIsoLaser ? 1 : 0, Options::fpsIsoArcs ? 1 : 0 }; // (Alt pressed or let go: the exact point found or not)
+		exact.x, exact.y, exact.z, Options::fpsIsoLaser ? 1 : 0, Options::fpsIsoArcs ? 1 : 0 }; // (Shift pressed or let go: the exact point found or not)
 	if (key == _isoTrajectoryKey)
 	{
 		return;
@@ -2506,21 +2505,14 @@ void FirstPersonMode::updateIsoTrajectory()
 	_isoView->setTrajectory(path, look);
 }
 
-/**
- * Setting "3DIso aim" (a player, GitHub issue #308: "having it on all the time is, functionally, more painful than I
- * anticipated ... aiming at some unit's from some angles seems to miss far too often", "mouse on unit aims always at its center
- * mass like not precision aim ... default off, while alt enables fine shooting"; the owner: Classic, the default, the game's own
- * aim at the tile, a unit's middle, as before 1.18's exact aim; Exact, the point under the cursor; with Classic, Alt held as the
- * shot is fired gives the exact point): does a straight shot fired from the map at 3DIso's picture go for the point under the
- * cursor (see isoExactPoint)? Alt as the game reads it, the touch buttons' too. First person keeps "Aim at exact point".
- */
+/** Shift requests exact aim for a single shot. Ctrl+Shift remains the spray modifier. */
 bool FirstPersonMode::isoAimsExact() const
 {
-	return Options::fpsIsoAim == 1 || _game->isAltPressed(true);
+	return Options::fpsIsoAim == 1 || (_game->isShiftPressed(true) && !_game->isCtrlPressed(true));
 }
 
 /**
- * Is this the map's straight shot at 3DIso's picture, the one "3DIso aim" is for (see isoExactAim, isoAltAims)? Its picture
+ * Is this the map's straight shot at 3DIso's picture, the one "3DIso aim" is for (see isoExactAim)? Its picture
  * showing, not the 3D view; a throw or an arcing shot goes as the game aims it at the tile.
  * @param action The shot.
  */
@@ -2575,7 +2567,7 @@ bool FirstPersonMode::isoExactFlies(BattleAction &shot, const Position &voxel, P
 
 /**
  * A shot fired from the map while 3DIso's picture shows (BattlescapeGame::primaryAction, before it flies): with "3DIso aim"
- * Exact, or Classic and Alt held (see isoAimsExact), a straight shot goes for the point under the cursor (see isoExactPoint)
+ * Exact, or Classic and Shift held (see isoAimsExact), a straight shot goes for the point under the cursor (see isoExactPoint)
  * where the game lets its line fly there, as the path drawn shows it (see updateIsoTrajectory); else the game's own aim at the
  * tile, as ever. GitHub issues #306, #308.
  * @param state The battlescape screen.
@@ -2595,20 +2587,6 @@ void FirstPersonMode::isoExactAim(BattlescapeState *state, BattleAction &action)
 		action.target = shot.target;
 		action.targetVoxel = voxel;
 	}
-}
-
-/**
- * Alt held as a shot fired from the map at 3DIso's picture leaves (ProjectileFlyBState::init), with "3DIso aim" Classic: Alt was
- * held for its exact point (see isoExactAim), not for the game's own Alt, a shot the camera doesn't follow (the 3DIso shot
- * camera passed it over too). So it is followed as any other; with Exact, a throw or an arcing shot, Alt is the game's as ever.
- * @param state The battlescape screen.
- * @param action The shot.
- */
-bool FirstPersonMode::isoAltAims(BattlescapeState *state, const BattleAction &action)
-{
-	const FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-	return mode && Options::fpsIsoAim == 0 && mode->_save->getSide() == FACTION_PLAYER && action.actor && action.actor->getFaction() == FACTION_PLAYER
-		&& mode->isoMapShot(action) && state->getGame()->isAltPressed(true);
 }
 
 /**
@@ -4136,7 +4114,8 @@ void FirstPersonMode::updateScanner(BattleUnit *unit)
 			// from the game's menu (its current action's), or it's left their hands)
 			const BattleAction *action = _state->_battleGame->getCurrentAction();
 			const bool playerTurn = _save->getSide() == FACTION_PLAYER;
-			keep = soldier && !soldier->isOut() && (soldier->getLeftHandWeapon() == _scanner->item() || soldier->getRightHandWeapon() == _scanner->item())
+			keep = soldier && !soldier->isOut() && (soldier->getLeftHandWeapon() == _scanner->item() || soldier->getRightHandWeapon() == _scanner->item()
+				|| soldier->getSpecialWeapon(BT_SCANNER) == _scanner->item())
 				&& (!playerTurn || (_save->getSelectedUnit() == soldier && (!action->weapon || action->weapon == _scanner->item())));
 		}
 		else

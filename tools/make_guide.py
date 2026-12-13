@@ -81,7 +81,7 @@ KEYS = [
         ('<b>FREE</b>', 'Switch the 3DIso free camera on or off. Switching it off keeps its angle, tilt and zoom; right-click FREE to return to the original view.', ''),
         ('Right drag / middle drag', 'With FREE on: turn and tilt / move the camera.', 'These move the camera, not the soldier.'),
         ('<kbd>Ctrl</kbd> + wheel', 'Zoom 3DIso at the pointer, with or without FREE. The wheel alone changes the level, as on the map.', ''),
-        ('<kbd>Ctrl</kbd> + right-drag', 'Pan 3DIso without FREE, the ground following the pointer (FREE pans with middle-drag). A Ctrl + right click that doesn\'t drag is the map\'s.', ''),
+        ('<kbd>Ctrl</kbd> + right-drag', 'Rotate 3DIso without FREE. Ctrl + middle-drag pans. A Ctrl + right click that doesn\'t drag is the map\'s.', ''),
         ('Other 3DIso keys: unbound', 'Bind map/3DIso, effects, zoom, quarter turns, tilt, reset and free camera under Controls. Shift with a bound turn key tilts instead.', 'F11 is the only 3DIso-specific keyboard shortcut assigned by default. See the <a href="#3diso">3DIso chapter</a>.'),
     ]),
     ('The game\'s own keys, in 3D too', [
@@ -219,6 +219,7 @@ SETTINGS = [
         ('Hitboxes', 'Always', 'Off / Aimed at / Blink / Always', 'Outlines where shots can hit units: the unit you aim at, or every unit in sight (blinking or always). Without Realistic hitboxes, the game\'s own hit shapes (often smaller than the pictures); with it, a line round what the lines of fire really test, worked out the same way they are, so the outline is the hit shape itself.',
          'Works in 3DIso at every rotation and in both art styles, independently of 3DIso 3D effects. Aimed at follows the visible unit under the pointer. With Realistic hitboxes a voxel body\'s outline follows the body, as in 3D; a picture\'s is the game\'s box (the camera\'s picture is not the one a shot meets). Nearer cover can hide it.'),
         ('Glowing outlines', 'NO', 'YES / NO', 'The hitboxes and a throw\'s path glow.', ''),
+        ('HUD icon style', 'Respective', 'Respective / OXCE / 3D', 'Artwork for the selected arrow and downed units. Respective uses OXCE art in iso views and 3D art in first person.', 'XMbl selects 3D. Missing OXCE downed artwork uses the 3D marker.'),
         ('Downed unit icons', 'Always', 'Crosshair / Always / Off', 'Icons for an unconscious unit: burning, bleeding, shock, out cold.', 'Know whom to carry out first.'),
         ('Enemy markers', 'Clear shot', 'Clear shot / All red / As map', 'The arrows over the enemies, coloured as their buttons: red if this soldier sees it, green if only the squad does. Clear shot: yellow if his line to a green one is clear (smoke, the dark, camouflage or the distance hide it from him).',
          'Yellow: a shot can get there, though the selected soldier cannot see it. With 3DIso 3D effects, the markers keep their relative screen size at Battlescape and Display resolution.'),
@@ -269,7 +270,7 @@ SETTINGS = [
         ('3DIso art', '3D', '3D / Original', 'The starting art for a new battle. F11 and the axis button change only the current battle; they preserve this default.', 'Original art is shown at the original angle. Rotating or tilting uses the 3D representation; resetting restores the chosen art.'),
         ('3DIso resolution', '2x', 'Battlescape / 2x / 3x / 4x / Display', 'Battlescape uses the tactical map\'s internal resolution; 2x to 4x draw that many times it, magnified into the display; Display draws at the display\'s resolution for the finest edges and zoomed detail. Each step takes more rendering work.', 'Separate from first-person 3D resolution. Renderer GPU is useful for Display; lower this setting if the camera is slow.'),
         ('3DIso 3D effects', 'YES', 'YES / NO', 'Use the 3D smoke, fire, shots, explosions, particles, cursor and path, plus the enabled markers and lighting settings.', 'Voxel units and obliteration in 3DIso need this on. Hitbox outlines work independently of this switch.'),
-        ('3DIso aim', 'Classic', 'Classic / Exact', 'Classic: a shot goes as the game aims, at a unit\'s middle. Exact: at the point under the cursor. With Classic, hold Alt as you fire for an exact shot.', 'First person keeps its own Aim at exact point.'),
+        ('3DIso aim', 'Classic', 'Classic / Exact', 'Classic: a shot goes as the game aims, at a unit\'s middle. Exact: at the point under the cursor. With Classic, hold Shift for an exact shot. Hold Alt to stop bullet tracking.', 'First person keeps its own Aim at exact point.'),
         ('3DIso flight', 'Smooth', 'Off / Quick / Smooth', 'The camera transition between 3DIso and the selected soldier\'s eyes: an immediate cut, 0.7 seconds, or 1.5 seconds. Press the view switch again during flight to reverse it.', 'Works with Battlescape and Display resolution.'),
         ('3DIso shot camera', 'NO', 'YES / NO', 'Zoom in on a shot, follow it to its impact, pause briefly on the explosion, then return to the previous camera view.', ''),
         ('3DIso weather', 'NO', 'YES / NO', 'Show the 3D weather in 3DIso: rain, snow, blowing sand, and underwater specks and bubbles.', 'Requires 3DIso 3D effects and Particles set to All.'),
@@ -516,7 +517,7 @@ ISO3D = '''<section id="3diso" class="sec gutter"><div class="col">
   <tr><td class="k">Right drag, with FREE</td><td>Turn and tilt the view.</td></tr>
   <tr><td class="k">Middle drag, with FREE</td><td>Move the camera across the battlefield.</td></tr>
   <tr><td class="k"><kbd>Ctrl</kbd> + wheel</td><td>Zoom at the pointer, with or without FREE. The wheel alone changes the level, as on the map.</td></tr>
-  <tr><td class="k"><kbd>Ctrl</kbd> + right-drag</td><td>Pan without FREE, the ground following the pointer (FREE pans with middle-drag).</td></tr>
+  <tr><td class="k"><kbd>Ctrl</kbd> + right-drag</td><td>Rotate without FREE. Ctrl + middle-drag pans.</td></tr>
 </tbody></table></div>
 <p><b>F11 is the only 3DIso-specific key assigned by default.</b> In Controls you can bind <i>3DIso or map</i>, effects, zoom, turn, tilt, reset and free camera. Holding Shift with a bound turn key tilts instead: left makes the view flatter, right steeper. The map/3DIso binding switches the tactical renderer; F8 and V switch into first person.</p>
 <!-- 3diso:hud-tour -->
