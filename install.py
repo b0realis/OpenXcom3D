@@ -376,7 +376,10 @@ if [ -n "$deck" ]; then
 	done
 	# Let Steam Input own the physical Deck while it presents a virtual
 	# gamepad. Opening the raw HID device too can take input from Steam.
-	if [ -n "${SteamAppId:-}" ] && [ "${SteamDeck:-0}" = 1 ]; then
+	if [ -n "${SteamAppId:-}" ]; then
+		# SDL can otherwise filter out Steam's virtual pad (28de:11ff)
+		# and leave a non-Steam shortcut with no mapped controller.
+		export SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD="${SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD:-1}"
 		export SDL_JOYSTICK_HIDAPI_STEAMDECK="${SDL_JOYSTICK_HIDAPI_STEAMDECK:-0}"
 	fi
 	original="$CONFIG/options.cfg"

@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     executable(tools / "ldd", "#!/bin/sh\nexit 0\n")
     executable(tools / "xrandr", '#!/bin/sh\nprintf "%s\\n" "$SCREENS"\n')
     executable(tools / "openxcom", '#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/args"\n'
-               'echo "$OXC3D_DECK_PROFILE/$SDL_JOYSTICK_HIDAPI_STEAMDECK" > "$HOME/pad"\n')
+               'echo "$OXC3D_DECK_PROFILE/$SDL_JOYSTICK_HIDAPI_STEAMDECK/$SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD" > "$HOME/pad"\n')
     (game / "steamdeck").mkdir()
     (game / "steamdeck" / template.name).write_bytes(template.read_bytes())
     installed = game / ".local/share/Steam/controller_base/templates" / template.name
@@ -71,7 +71,7 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     internal = "eDP-1 connected primary 1280x800+0+0"
     dock = "DP-1 connected primary 1920x1080+1280+0"
     args = launch("-load", "two words.sav", screens=internal)
-    assert (game / "pad").read_text().strip() == "1/0"
+    assert (game / "pad").read_text().strip() == "1/0/1"
     assert installed.read_bytes() == template.read_bytes()
     installed.write_text("custom")
     assert value(args, "load") == "two words.sav"
@@ -94,8 +94,13 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     assert value(launch("--1080p", screens=internal), "displayWidth") == "1920"
     assert value(launch("--steam-deck", command="play.sh"), "displayWidth") == "1280"
     assert (user / "options.cfg").read_text() == starter
+    launch("SDL_JOYSTICK_HIDAPI_STEAMDECK=1", "SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD=0")
+    assert (game / "pad").read_text().strip() == "1/1/0"
+    del env["SteamAppId"]
+    launch()
+    assert (game / "pad").read_text().strip() == "1//"
     regular = launch(command="play.sh")
-    assert (game / "pad").read_text().strip() == "/" and installed.read_text() == "custom"
+    assert (game / "pad").read_text().strip() == "//" and installed.read_text() == "custom"
     assert Path(value(regular, "cfg")) == user and "-displayWidth" not in regular
     user.rename(game / "portable-test")
     for installed in (False, True):
