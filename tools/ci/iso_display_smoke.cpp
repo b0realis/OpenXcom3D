@@ -6,6 +6,7 @@
 #include "Mod/MapDataSet.h"
 #include "Engine/SurfaceSet.h"
 #include "FirstPerson/FirstPersonHudIcons.h"
+#include "FirstPerson/FirstPersonMinimap.h"
 // Tests the real view-to-display handoff without original game assets.
 // Run with check_iso_display.py after building the patched engine.
 #include "FirstPerson/FirstPersonView.h"
@@ -1022,6 +1023,122 @@ static void checkPaletteScaling()
 	std::cout << "PALETTE_SCALE_OK: 2x, 3x and 4x, 320x200, 640x400, narrow rows, unaligned buffers and guards\n";
 }
 
+// Exercise the actual indexed inset without relying on any game assets.
+static void checkMinimap()
+{
+	Mod mod;
+	Language language;
+	SavedBattleGame save(&mod, &language, true);
+	save.initMap(10,10,2);
+	MapDataSet data("MINIMAP");
+	SurfaceSet sheet(32,40);
+	sheet.addFrame(0);
+	data.*member(TileSheet{}) = &sheet;
+	MapData door(&data), lift(&data);
+	door.setFlags(true,true,false,0,false,false,false,false,false);
+	lift.setFlags(false,false,false,0,true,false,false,false,false);
+	for (int i=0; i<8; ++i) { door.setSprite(i,0); lift.setSprite(i,0); }
+	Unit rules("MINIMAP_UNIT");
+	Armor armor("MINIMAP_ARMOR",0);
+	BattleUnit unit(&mod,&rules,FACTION_PLAYER,1,nullptr,&armor,nullptr,0,nullptr);
+	unit.setPosition(Position(4,4,0));
+	StatAdjustment difficulty{};
+	auto *contact = new BattleUnit(&mod,&rules,FACTION_HOSTILE,2,nullptr,&armor,&difficulty,0,nullptr);
+	save.getUnits()->push_back(contact);
+	contact->setPosition(Position(2,4,0));
+	contact->setTile(save.getTile(contact->getPosition()),&save);
+	contact->setVisible(false);
+	Tile *gate = save.getTile(Position(7,4,0));
+	gate->setMapData(&door,0,0,O_WESTWALL);
+	auto *shaft = save.getTile(Position(3,6,0));
+	shaft->setMapData(&lift,0,0,O_FLOOR);
+	Surface frame(156,126);
+	SDL_Color palette[256] = {};
+	palette[1] = {5,9,16,0};
+	palette[2] = {255,136,35,0};
+	palette[3] = {55,225,249,0};
+	palette[4] = {255,42,37,0};
+	palette[5] = {255,235,49,0};
+	palette[6] = {39,53,70,0};
+	palette[7] = {232,223,150,0};
+	frame.setPalette(palette);
+	FirstPersonMinimap map;
+	map.frame = &frame;
+	const int style = Options::fpsMinimapStyle, orientation = Options::fpsMinimapOrientation;
+	const bool trail = Options::fpsMinimapTrail;
+	Options::fpsMinimapStyle = Options::fpsMinimapOrientation = 0;
+	Options::fpsMinimapTrail = true;
+	auto draw = [&](int yaw=-90, bool fade=false) {
+		const auto p = unit.getPosition();
+		map.rememberStep(unit);
+		map.draw(save,unit,p.x+0.5,p.y+0.5,yaw,80,fade);
+	};
+	draw();
+	require(frame.getPixel(78,68)==5 && frame.getPixel(103,68)==1 && frame.getPixel(66,88)==1,
+		"Unknown terrain leaked or player arrow missing");
+	shaft->setDiscovered(true,O_FLOOR);
+	gate->setDiscovered(true,O_WESTWALL);
+	draw();
+	require(frame.getPixel(103,68)==2 && frame.getPixel(66,88)==3,"Discovered door or lift missing");
+	require(gate->openDoor(O_WESTWALL)==1,"Test door did not open");
+	draw();
+	require(frame.getPixel(103,68)==2,"Unseen door change leaked");
+	gate->setVisible(1);
+	gate->setDiscovered(true,O_FLOOR);
+	draw();
+	require(frame.getPixel(103,68)!=2,"Open doorway not traversable on minimap");
+	gate->closeUfoDoor();
+	draw();
+	require(frame.getPixel(103,68)==2,"Reclosed doorway missing from minimap");
+	gate->setMapData(nullptr,-1,-1,O_WESTWALL);
+	draw();
+	require(frame.getPixel(103,68)!=2,"Destroyed doorway still on minimap");
+	contact->setVisible(true);
+	draw();
+	require(frame.getPixel(58,68)==4,"Visible contact missing");
+	Options::fpsMinimapOrientation = 1;
+	draw(180);
+	require(frame.getPixel(78,48)==4,"View up did not turn with the camera");
+	Options::fpsMinimapOrientation = 0;
+	Options::fpsMinimapStyle = 1;
+	draw();
+	require(frame.getPixel(64,60)==4 && frame.getPixel(78,68)==5,"Isometric contact or arrow misplaced");
+	contact->setVisible(false);
+	draw();
+	require(frame.getPixel(64,60)!=4,"Hidden contact retained by the cache");
+	Options::fpsMinimapStyle = 0;
+	unit.setPosition(Position(5,4,0));
+	draw();
+	require(frame.getPixel(68,68)==7,"Previous step missing");
+	BattleUnit teammate(&mod,&rules,FACTION_PLAYER,3,nullptr,&armor,nullptr,0,nullptr);
+	teammate.setPosition(unit.getPosition());
+	map.rememberStep(teammate);
+	map.draw(save,teammate,5.5,4.5,-90,80,false);
+	require(frame.getPixel(68,68)!=7,"Soldiers shared a trail");
+	draw();
+	require(frame.getPixel(68,68)==7,"Returning to the first soldier lost their trail");
+	Options::fpsMinimapTrail = false;
+	draw();
+	require(frame.getPixel(68,68)!=7,"Disabled trail still visible");
+	Options::fpsMinimapTrail = true;
+	map.rememberStep(unit);
+	unit.setPosition(Position(6,4,0));
+	map.rememberStep(unit); // walking with the window closed
+	unit.setPosition(Position(5,4,0));
+	draw();
+	require(frame.getPixel(88,68)==7,"Reopening the window lost the path");
+	unit.setPosition(Position(5,4,1));
+	draw();
+	require(frame.getPixel(88,68)==1 && frame.getPixel(56,88)==1,"Old floor or trail leaked upstairs");
+	draw(-90,true);
+	require(frame.getPixel(3,13)==0 && frame.getPixel(78,68)==5,"Aiming fade or selected arrow lost");
+	Options::fpsMinimapTrail = trail;
+	Options::fpsMinimapStyle = style;
+	Options::fpsMinimapOrientation = orientation;
+	data.*member(TileSheet{}) = nullptr;
+	std::cout << "MINIMAP_OK: discovery, dynamic doors, lift, visibility, projections, trail, floor and fade\n";
+}
+
 static void checkSlidingDoorPaint()
 {
 	Mod mod;
@@ -1872,6 +1989,7 @@ int main(int argc, char **argv)
 		checkPaletteScaling();
 		checkBodyDropAndDiscovery();
 		checkSlidingDoorPaint();
+		checkMinimap();
 		checkMarkerScale();
 		checkHoverClearance();
 #ifdef __APPLE__

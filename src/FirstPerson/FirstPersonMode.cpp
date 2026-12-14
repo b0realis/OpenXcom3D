@@ -176,6 +176,7 @@ Uint32 lastThinkTicks = 0;
 /// The map camera's size the 3D HUD key brings back on the map (see toggleMapCamera): the last
 /// one it had, medium at first.
 int lastMapCameraSize = 2;
+int lastMinimapSize = 2;
 
 
 }
@@ -972,6 +973,21 @@ void FirstPersonMode::panelColors(Uint8 &background, Uint8 &border) const
 }
 
 /**
+ * The two corner views share the mod's panel colours, border and title height.
+ */
+Surface *FirstPersonMode::cameraFrame(int pictureWidth, int pictureHeight)
+{
+	Surface *frame = new Surface(pictureWidth + 2 * MapCameraBorder, pictureHeight + MapCameraTitleH + 2 * MapCameraBorder, 0, 0);
+	frame->setPalette(_state->getPalette());
+	Uint8 background, border;
+	panelColors(background, border);
+	frame->drawRect(0, 0, frame->getWidth(), frame->getHeight(), border);
+	frame->drawRect(1, 1, frame->getWidth() - 2, frame->getHeight() - 2, background);
+	frame->drawRect(MapCameraBorder - 1, MapCameraBorder + MapCameraTitleH - 1, pictureWidth + 2, pictureHeight + 2, border);
+	return frame;
+}
+
+/**
  * Makes (or makes again, at another size) the map camera's picture and frame (see
  * updateMapCamera). The picture is a small 3D view like the card's camera: sharing the big
  * view's voxel models, reaching at most 30 tiles, without particles, with the helmet cameras'
@@ -996,14 +1012,7 @@ void FirstPersonMode::makeMapCamera(int size)
 	}
 	const Mod *mod = _game->getMod();
 
-	// The frame: the picture inside a border, under the title line.
-	Surface *frame = new Surface(pictureWidth + 2 * MapCameraBorder, pictureHeight + MapCameraTitleH + 2 * MapCameraBorder, 0, 0);
-	frame->setPalette(_state->getPalette());
-	Uint8 background, border;
-	panelColors(background, border);
-	frame->drawRect(0, 0, frame->getWidth(), frame->getHeight(), border);
-	frame->drawRect(1, 1, frame->getWidth() - 2, frame->getHeight() - 2, background);
-	frame->drawRect(MapCameraBorder - 1, MapCameraBorder + MapCameraTitleH - 1, pictureWidth + 2, pictureHeight + 2, border);
+	Surface *frame = cameraFrame(pictureWidth, pictureHeight);
 
 	// The picture.
 	FirstPersonView *camera = new FirstPersonView(_game, pictureWidth, pictureHeight, 0, 0);
@@ -1915,6 +1924,17 @@ void FirstPersonMode::toggleMapCamera()
 		Options::fpsMapCamera = std::clamp(lastMapCameraSize, 1, 3);
 		_state->warningRaw(_state->tr("STR_FPS_MAP_CAMERA_SHOWN").arg(keyLabel(Options::keyFpsHideHud)));
 	}
+}
+
+// Independently remember the last size, just as the map camera does.
+void FirstPersonMode::toggleMinimap()
+{
+	if (Options::fpsMinimap > 0)
+	{
+		lastMinimapSize = std::clamp(Options::fpsMinimap, 1, 3);
+		Options::fpsMinimap = 0;
+	}
+	else Options::fpsMinimap = lastMinimapSize;
 }
 
 /**
@@ -2865,6 +2885,7 @@ void FirstPersonMode::think()
 	// lamp fixed in the hand) came back too quickly to notice otherwise, and its jump turned
 	// the soldier.
 	const unsigned mouseReleases = _game->getMouseReleases();
+	if (mouseReleases != _mouseReleasesSeen) _minimapKeyHeld = false; // a popup may have received M-up
 	if (wantsMouseCapture() != _mouseWasCaptured || resumed || mouseReleases != _mouseReleasesSeen)
 	{
 		_mouseWasCaptured = wantsMouseCapture();
@@ -2883,6 +2904,7 @@ void FirstPersonMode::think()
 	// goes).
 	if (deathCam(now, elapsedSeconds) || breakdownCam(now, elapsedSeconds))
 	{
+		updateMinimap(nullptr);
 		if (_zoom != 1.0)
 		{
 			_zoom = 1.0;
@@ -2896,6 +2918,8 @@ void FirstPersonMode::think()
 	// aliens' turn (if that's switched on), nobody if they're out.
 	const bool playerTurn = _save->getSide() == FACTION_PLAYER;
 	BattleUnit *selected = selectNextSoldierIfGone(playerTurn);
+	if (playerTurn && selected && selected->getFaction() == FACTION_PLAYER && !selected->isOut() && selected->getTile())
+		_minimap.rememberStep(*selected);
 	updateLastPlayerUnit(playerTurn, selected);
 	// (The aliens' turn cameras may pick another of ours, see alienTurnCamera; they start afresh
 	// each aliens' turn.)
@@ -2994,7 +3018,6 @@ void FirstPersonMode::think()
 	updateTopBar(selected);
 	updateSoldierCard();
 	updateMapCamera(); // (after the card: a squad button's soldier cam wins)
-	placeGameLine(); // (after the map camera: under its window while it shows)
 	updateFeed(); // (the Live command feed, in the map's place with its setting on)
 	updateIsoView(); // (3DIso, research)
 	updateIsoBlastRing(); // (setting "Blast radius" in 3DIso)
@@ -3012,6 +3035,8 @@ void FirstPersonMode::think()
 	// isn't there yet, and nothing may walk or turn the soldier unseen.)
 	if (!show3D || _isoFlight.on)
 	{
+		updateMinimap(nullptr);
+		placeGameLine();
 		_zoom = 1.0;
 		updateScope();
 		updateInfoPanel(nullptr);
@@ -3094,6 +3119,8 @@ void FirstPersonMode::think()
 	updateBanner(playerTurn);
 	updateScanner(unit);
 	updateWeaponInHand(unit);
+	updateMinimap(playerTurn ? unit : nullptr);
+	placeGameLine();
 	syncShadows();
 	_view->invalidate();
 }
@@ -3184,6 +3211,24 @@ bool FirstPersonMode::handle(Action *action)
 	}
 	const SDL_Event &event = *action->getDetails();
 	const bool active = isActive();
+	// Steam Input also emits M for L4. Take Shift+M first, including its
+	// release if Shift was released first. Ignore keyboard auto-repeat.
+	if ((event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) && event.key.keysym.sym == SDLK_m)
+	{
+		if (_minimapKeyHeld)
+		{
+			if (event.type == SDL_KEYUP) _minimapKeyHeld = false;
+			return true;
+		}
+		const int mod = event.key.keysym.mod;
+		if (active && !_isoFlight.on && !feedShown() && event.type == SDL_KEYDOWN
+			&& (mod & KMOD_SHIFT) && !(mod & (KMOD_CTRL | KMOD_ALT)))
+		{
+			_minimapKeyHeld = true;
+			toggleMinimap();
+			return true;
+		}
+	}
 #if !SDL_VERSION_ATLEAST(2, 0, 0)
 	if (FirstPerson::deckProfile() && deckEvent(event)) return true;
 #endif
@@ -3618,6 +3663,13 @@ bool FirstPersonMode::handleFreeCursor(Action *action, bool active)
 		mouseEventPosition(event, eventX, eventY);
 		action->setMouseAction(eventX, eventY, 0, 0);
 		const double mouseX = action->getAbsoluteXMouse(), mouseY = action->getAbsoluteYMouse();
+		// The inset never fires a shot or changes the weapon's fire mode.
+		if (active && _minimap.contains((int)toCanvasX(mouseX), (int)toCanvasY(mouseY))
+			&& (wheelTurned || event.type == SDL_MOUSEBUTTONDOWN))
+		{
+			if (wheelTurned) Options::fpsMinimap = std::clamp(Options::fpsMinimap - wheelStep(event), 1, 3);
+			return true;
+		}
 		TextButton *buttonUnderCursor = buttonAt(toCanvasX(mouseX), toCanvasY(mouseY)); // our buttons are on the canvas
 		if (buttonUnderCursor && feedShown() && !feedOverlay(buttonUnderCursor))
 		{

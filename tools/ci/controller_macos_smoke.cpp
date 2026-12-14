@@ -59,6 +59,7 @@ struct SquadUnits {friend auto member(SquadUnits);};template struct Access<Squad
 struct SquadButtons {friend auto member(SquadButtons);};template struct Access<SquadButtons,&FirstPersonMode::_btnSquad>;
 struct Readiness {friend auto member(Readiness);};template struct Access<Readiness,&FirstPersonMode::_readiness>;
 struct WalkRange {friend auto member(WalkRange);};template struct Access<WalkRange,&FirstPersonMode::_isoReach>;
+struct MiniMap {friend auto member(MiniMap);};template struct Access<MiniMap,&FirstPersonMode::_minimap>;
 struct TestState : State {
  TextEdit *field; int clicks=0, changes=0, entered=0, returned=0; bool capture=false;
  TestState() {
@@ -175,6 +176,18 @@ int main(int argc,char **argv){try{
  require(repeated>1 && list->getScroll()==repeated,"scroll repeats on hold and stops on release");
  tap(arrowX,down,SDL_BUTTON_RIGHT);require(list->getScroll()>repeated,"right click jumps to end");
  tap(arrowX,up,SDL_BUTTON_RIGHT);require(list->getScroll()==0,"right click returns to top");
+ Options::fpsMinimap=Options::fpsMinimapStyle=Options::fpsMinimapOrientation=0;Options::fpsMinimapTrail=true;
+ for(const char *label:{"Minimap size","Minimap style","Minimap orientation","Minimap trail"}){
+  int r=0,line=0;
+  while(r<=list->getLastRowIndex() && list->getCellText(r,0)!=label)line+=list->getNumTextLines(r++);
+  require(r<=list->getLastRowIndex(),label);
+  if(line<(int)list->getScroll()||line>=(int)(list->getScroll()+list->getVisibleRows()))list->scrollTo(line-3);
+  tap(list->getX()+16,list->getY()+(line-list->getScroll())*8+3);
+ }
+ require(Options::fpsMinimap==1 && Options::fpsMinimapStyle==1 && Options::fpsMinimapOrientation==1 && !Options::fpsMinimapTrail,
+         "minimap size, projection, orientation and trail editable");
+ game.getScreen()->clear();settings->blit();game.getScreen()->flip();game.getScreen()->screenshot("minimap-settings.png");
+ Options::fpsMinimap=Options::fpsMinimapStyle=Options::fpsMinimapOrientation=0;Options::fpsMinimapTrail=true;
  game.popState();initTop();bs->think();
 
  // The front ranks of a packed transport can have no legal first step.
@@ -333,8 +346,9 @@ int main(int argc,char **argv){try{
  Options::fpsControllerProfile=2;tick();tick();bs->think();
  auto &deck=mode->*member(Deck{});
  auto settle=[&](){bs->think();tick();tick();};
- auto key=[&](SDLKey code,bool down){
+ auto key=[&](SDLKey code,bool down,SDLMod mod=KMOD_NONE){
   SDL_Event e={};e.type=down?SDL_KEYDOWN:SDL_KEYUP;e.key.keysym.sym=code;
+  e.key.keysym.mod=mod;
   e.key.state=down?SDL_PRESSED:SDL_RELEASED;game.dispatchControllerEvent(e);tick();
  };
  auto camera=bs->getMap()->getCamera();
@@ -385,7 +399,9 @@ int main(int argc,char **argv){try{
  key(SDLK_SEMICOLON,false);tick();tick();
  Options::fpsTacticalMapIso=false;
  auto gripMap=[&](){
-  key(SDLK_m,true);require(dynamic_cast<FirstPersonMapState*>(top())!=nullptr,"L4 opens tactical map");initTop();
+  key(SDLK_m,true);
+  if(mode->isActive())key(SDLK_m,false);
+  require(dynamic_cast<FirstPersonMapState*>(top())!=nullptr,"L4 opens tactical map");initTop();
   top()->think();game.getScreen()->clear();top()->blit();game.getScreen()->flip();game.getScreen()->screenshot("tactical-range.png");
   key(SDLK_m,false);tick();key(SDLK_m,true);require(top()==bs,"L4 closes tactical map");
   initTop();key(SDLK_m,false);settle();
@@ -407,7 +423,24 @@ int main(int argc,char **argv){try{
  require(mode->*member(Turn{})==0 && mode->*member(Tilt{})==0,"Deck R3 resets the normal 3DIso view");
  auto actor=battle->getSelectedUnit();
  pressPad(PadStart);settle();require(mode->isActive()&&battle->getSelectedUnit()==actor,"Menu enters selected soldier");
+ auto &inset=mode->*member(MiniMap{});
+ key(SDLK_m,true,KMOD_LSHIFT);key(SDLK_m,true,KMOD_LSHIFT);key(SDLK_m,false);settle();
+ require(Options::fpsMinimap==2&&inset.frame&&inset.frame->getVisible()&&top()==bs,"Shift+M toggles once including key repeat");
+ key(SDLK_m,true);deck.mapTime-=500;tick();tick();key(SDLK_m,false);settle();
+ require(!Options::fpsMinimap&&!inset.frame->getVisible()&&top()==bs,"held L4 hides inset without full map");
+ key(SDLK_m,true);deck.mapTime-=500;key(SDLK_m,false);settle();
+ require(Options::fpsMinimap==2&&inset.frame->getVisible(),"L4 hold ending between polls restores size");
+ key(SDLK_SEMICOLON,true);key(SDLK_SEMICOLON,false);tick();
+ pressPad(PadRB);settle();
+ require(deck.wheel&&Options::fpsMinimap==3&&battle->getSelectedUnit()==actor,"wheel RB enlarges map without switching soldier");
+ pressPad(PadLB);settle();
+ require(deck.wheel&&Options::fpsMinimap==2&&battle->getSelectedUnit()==actor,"wheel LB shrinks map without switching soldier");
+ pressPad(PadB);settle();
+ game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("minimap-tftd.png");
  pressPad(PadR3);settle();require(!bs->wantsMouseCapture(),"Deck R3 releases cursor");
+ SDL_Event wheel={};wheel.type=SDL_MOUSEBUTTONDOWN;wheel.button.x=45;wheel.button.y=80;wheel.button.button=SDL_BUTTON_WHEELUP;
+ game.dispatchControllerEvent(wheel);settle();
+ require(Options::fpsMinimap==3,"free cursor wheel over inset resizes");
  pressPad(PadR3);settle();require(bs->wantsMouseCapture(),"Deck R3 restores look");
  auto *view=mode->*member(View3D{});
  const double yaw=view->getYawDegrees(),pitch=view->getPitchDegrees();
@@ -469,6 +502,7 @@ int main(int argc,char **argv){try{
  initTop();key(SDLK_F10,false);tick();pressPad(PadBack);require(top()==bs,"View closes log");
  initTop();settle();
  pressPad(PadL3);settle();require(!mode->isActive()&&(mode->*member(FreeCam{})),"L3 enters free map from FPS");
+ require(!inset.frame->getVisible()&&!inset.title->getVisible(),"no inset over 3DIso");
  pressPad(PadL3);settle();pressPad(PadStart);settle();pressPad(PadStart);settle();
  require(!mode->isActive()&&battle->getSelectedUnit()==actor,"Menu returns to same soldier");
  key(SDLK_SEMICOLON,true);controllerPhysicalEvent(lost);tick();require(!deck.wheel&&!deck.touch,"focus loss clears wheel");tick();

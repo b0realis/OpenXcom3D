@@ -1623,6 +1623,11 @@ void createOptions(std::vector<OptionInfo> &options)
 	// And on the isometric map, the selected soldier's helmet camera in a window: off, small,
 	// medium or large (0 to 3).
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsMapCamera", &fpsMapCamera, 1, "STR_FPS_MAP_CAMERA", category));
+	// The navigation inset is independent of the full-screen map and graphics presets.
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimap", &fpsMinimap, 0, "STR_FPS_MINIMAP", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimapStyle", &fpsMinimapStyle, 0, "STR_FPS_MINIMAP_STYLE", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimapOrientation", &fpsMinimapOrientation, 0, "STR_FPS_MINIMAP_ORIENTATION", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimapTrail", &fpsMinimapTrail, true, "STR_FPS_MINIMAP_TRAIL", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsTacticalMap", &fpsTacticalMap, true, "STR_FPS_TACTICAL_MAP", category));
 	// The tactical map from the isometric battlescape too, in place of the game's own map screen (a player, GitHub
 	// issue #217: "Tac map replace Normal map in iso? ... Still could make it toggle if you want for the purists").

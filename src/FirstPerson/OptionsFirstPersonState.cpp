@@ -413,7 +413,8 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 	// cheats to the bottom and experimental voxel models under it to be very last").
 	static const struct { const char *heading; std::vector<const char*> ids; } sections[] = {
 		{ "STR_FPS_SECTION_CONTROLLER", { "fpsController", "fpsControllerProfile", "fpsControllerHints", "fpsControllerDeadzone", "fpsControllerPointerSpeed", "fpsControllerLookSpeed", "fpsControllerInvertY", "fpsControllerGyro", "fpsControllerGyroSpeed" } },
-		{ "STR_FPS_SECTION_VIEW", { "fpsSoldierPreview", "fpsMapCamera", "fpsTacticalMap", "fpsTacticalMapIso", "fpsMapWheelLevels", "fpsCameraEyes", "fpsCameraArtifacts", "fpsMouseSensitivity", "fpsInvertMouse", "fpsFieldOfView",
+		{ "STR_FPS_SECTION_VIEW", { "fpsSoldierPreview", "fpsMapCamera", "fpsMinimap", "fpsMinimapStyle", "fpsMinimapOrientation", "fpsMinimapTrail",
+			"fpsTacticalMap", "fpsTacticalMapIso", "fpsMapWheelLevels", "fpsCameraEyes", "fpsCameraArtifacts", "fpsMouseSensitivity", "fpsInvertMouse", "fpsFieldOfView",
 			"fpsStartInFirstPerson", "fpsAlienTurn3D", "fpsAlienTurnCameras", "fpsAlienTurnFacing", "fpsFallenSoldierCamera", "fpsEyeLower", "fpsHeadBob" } },
 		{ "STR_FPS_SECTION_MOVEMENT", { "fpsTurnCost", "fpsSidestepFaceView", "fpsMovement", "fpsWalkSpeed", "fpsFlightCost", "fpsFlightCostOverride", "fpsVault",
 			"fpsFalling", "fpsSafeLanding", "fpsFallDamage", "fpsFallWhenFlightStops", "fpsRightClickDoors" } },
@@ -784,8 +785,12 @@ std::string OptionsFirstPersonState::valueText(const OptionInfo &option) const
 			static const char *const ambientNames[] = { "STR_FPS_AMBIENT_SOUNDS_OFF", "STR_FPS_AMBIENT_SOUNDS_QUIET", "STR_FPS_AMBIENT_SOUNDS_ON" };
 			return std::string(tr(ambientNames[std::clamp(*option.asInt(), 0, 2)]));
 		}
-		// The map camera is a choice of four, shown by name.
-		if (option.id() == "fpsMapCamera")
+		if (option.id() == "fpsMinimapStyle")
+			return std::string(tr(*option.asInt() == 1 ? "STR_FPS_MINIMAP_ISO" : "STR_FPS_MINIMAP_TOP"));
+		if (option.id() == "fpsMinimapOrientation")
+			return std::string(tr(*option.asInt() == 1 ? "STR_FPS_MINIMAP_VIEW" :
+				Options::fpsMinimapStyle == 1 ? "STR_FPS_MINIMAP_FIXED" : "STR_FPS_MINIMAP_NORTH"));
+		if (option.id() == "fpsMapCamera" || option.id() == "fpsMinimap")
 		{
 			static const char *const sizeNames[] = { "STR_FPS_MAP_CAMERA_OFF", "STR_FPS_MAP_CAMERA_SMALL", "STR_FPS_MAP_CAMERA_MEDIUM", "STR_FPS_MAP_CAMERA_LARGE" };
 			return std::string(tr(sizeNames[std::clamp(*option.asInt(), 0, 3)]));
@@ -1286,10 +1291,14 @@ void OptionsFirstPersonState::lstOptionsClick(Action *action)
 		{
 			*value = (std::clamp(*value, 0, 2) + direction + 3) % 3;
 		}
-		// The map camera (off, small, medium, large): round and round.
-		else if (value == &Options::fpsMapCamera)
+		// Change the projection or orientation independently of the size.
+		else if (value == &Options::fpsMinimapStyle || value == &Options::fpsMinimapOrientation)
 		{
-			*value = (*value + direction + 4) % 4;
+			*value = *value == 1 ? 0 : 1;
+		}
+		else if (value == &Options::fpsMapCamera || value == &Options::fpsMinimap)
+		{
+			*value = (std::clamp(*value, 0, 3) + direction + 4) % 4;
 		}
 		// The cameras' artifacts (normal, light, none): round and round.
 		else if (value == &Options::fpsCameraArtifacts)

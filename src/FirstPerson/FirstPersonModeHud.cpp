@@ -2179,10 +2179,11 @@ bool FirstPersonMode::onMapCamera(int canvasX, int canvasY) const
 void FirstPersonMode::placeGameLine()
 {
 	int x = _gameLineX, y = toScreenY(BarY + _bendInset[1] + BarH + readinessInset() + GameLineGap);
-	if (_mapCameraFrame->getVisible())
+	const Surface *window = _mapCameraFrame->getVisible() ? _mapCameraFrame : _minimap.frame;
+	if (window && window->getVisible())
 	{
-		x = toScreenX(_mapCameraFrame->getX());
-		y = toScreenY(_mapCameraFrame->getY() + _mapCameraFrame->getHeight() + GameLineGap);
+		x = toScreenX(window->getX());
+		y = toScreenY(window->getY() + window->getHeight() + GameLineGap);
 	}
 	else if (_state->_btnCtrl->getVisible())
 	{
@@ -2190,6 +2191,54 @@ void FirstPersonMode::placeGameLine()
 	}
 	_state->_txtDebug->setX(x);
 	_state->_txtDebug->setY(y);
+}
+
+// Keep the corner clear for squad cards and the full-screen tactical views.
+// Allocate on first use, then reuse the same indexed surface until a resize.
+void FirstPersonMode::updateMinimap(BattleUnit *unit)
+{
+	auto &frame = _minimap.frame;
+	auto &title = _minimap.title;
+	const int size = std::clamp(Options::fpsMinimap, 0, 3);
+	if (!size || !unit || !unit->getTile() || unit->getFaction() != FACTION_PLAYER || hudHidden()
+		|| _save->isPreview() || feedShown() || _card->getVisible() || _soldierCamFrame->getVisible())
+	{
+		if (frame) { frame->setVisible(false); title->setVisible(false); }
+		return;
+	}
+
+	// Fit even the large map above the health panel and outside the reticle.
+	const int width = std::min(canvasWidth() * (16 + 6*size) / 100, canvasHeight() * (30 + 6*size) / 100) & ~1;
+	const int height = (width * 3 / 4) & ~1;
+	if (!frame || frame->getWidth() != width + 2*MapCameraBorder)
+	{
+		Surface *next = cameraFrame(width,height);
+		putSurfaceInPlace(frame, next);
+		frame = next;
+		_minimap.invalidate();
+		if (!title)
+		{
+			title = new Text(width, 9);
+			_state->add(title, "textName", "battlescape");
+			title->setHighContrast(true);
+			_ownSurfaces.insert(title);
+		}
+		title->setWidth(width-20);
+	}
+	const int x = std::max(1 + _bendInset[0], _state->_btnCtrl->getVisible() ? (int)std::ceil(toCanvasX(MapCameraTouchClear)) : 1);
+	frame->setX(x);
+	frame->setY(cardY());
+	frame->setVisible(true);
+	title->setX(x + MapCameraBorder + 1);
+	title->setY(cardY() + 2);
+	if (_minimap.titleLevel != unit->getPosition().z)
+	{
+		_minimap.titleLevel = unit->getPosition().z;
+		title->setText(_state->tr("STR_FPS_TMAP_LEVEL").arg(_minimap.titleLevel + 1).arg(_save->getMapSizeZ()));
+	}
+	title->setVisible(true);
+	_minimap.draw(*_save, *unit, _eyeX/16, _eyeY/16, _view->getYawDegrees(), fieldOfViewNow(),
+		_zoom > 1.01 || _shotAimLeft || unit->getStatus() == STATUS_AIMING);
 }
 
 /**

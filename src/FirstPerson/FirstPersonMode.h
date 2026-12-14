@@ -61,6 +61,7 @@
 #include "FirstPersonVoxelModel.h"
 #include "FirstPersonVr.h"
 #include "FirstPersonMapState.h"
+#include "FirstPersonMinimap.h"
 
 namespace OpenXcom
 {
@@ -323,6 +324,8 @@ private:
 		bool touch = false, wheel = false, viewHeld = false, consumed = false;
 		bool padWheel = false, clickHeld = false, clickPending = false;
 		bool nightHeld = false;
+		bool mapHeld = false, mapToggled = false;
+		Uint32 mapTime = 0;
 		int clickSector = -1; // capture the choice before Steam sends the release events
 		bool stickLatched = false, edgeReady = false;
 		unsigned directions = 0; // N/E/S/W keys sent exclusively by the left pad
@@ -408,6 +411,7 @@ private:
 	void makeSoldierCamView();
 	/// Makes the map camera's picture and frame at a size of the setting "Map camera" (1 small .. 3 large).
 	void makeMapCamera(int size);
+	Surface *cameraFrame(int pictureWidth, int pictureHeight);
 	/// Puts a surface in another's place in the screen's lists (drawing, and deleting at its end).
 	void replaceStateSurface(Surface *oldSurface, Surface *newSurface);
 	/// Draws a soldier's rank into an icon beside their name; true if there is one to show.
@@ -1450,6 +1454,10 @@ private:
 	bool _mapSoldierCamOpen = false;        // the soldier cam opened from it (a right click; closes off it, or with another)
 	/// Shows the map camera (or the soldier cam opened from it) in the player's turn on the map, or hides it.
 	void updateMapCamera();
+	FirstPersonMinimap _minimap;
+	bool _minimapKeyHeld = false;
+	void updateMinimap(BattleUnit *unit);
+	void toggleMinimap();
 	/// 3DIso (research, env OXC3D_ISO3D): the isometric map drawn by the 3D view, in the map's place (see updateIsoView).
 	FirstPersonView *_isoView = nullptr;
 	bool _isoPipelined = false;             // its picture last frame was its frame started on the card ahead, at this size: one frame on from now (see blit)

@@ -384,6 +384,7 @@ All of these can be rebound in **Options → 3D VIEW → Controls**: click a key
 | *Range (hold)*: no key until you give it one | The rangefinder on demand, while held (setting *Rangefinder*: the digital **RANGE 12** left of the crosshair, or the analogue scale if that is chosen). |
 | **C** or **middle button** | Mouse look ↔ free cursor (to click the buttons, hover soldiers for their cards). A middle click on a unit you can see shows it instead, as on the map (*Middle click identifies*) |
 | **H** | Classic HUD on/off: every button of it works in 3D ([below](#the-classic-hud-in-3d)) |
+| **Shift+M** | Toggle the first-person corner minimap. With the cursor released, use the wheel over it to resize. |
 | **]** | The 3D HUD in three steps. Once, a clear view: the top bar, the info panel, the compass, the lift arrows and the enemy markers hide (and can't be clicked); the crosshair stays. Twice, a clean view: the crosshair, its lines (mode, hit chance, costs), the accuracy line and the name under it go too. Three times, all back. The weapon in hand and the trajectory keep their own settings, and the messages still show. On the isometric map the top bar shows as ever, and P shows or hides the map camera instead (see *Map camera*) |
 | **Arrow keys** | Turn left and right, look up and down (the 3D view's own keys, *Turn left* ... *Look down*; the map's scroll keys stay the map's, so they can be put on W, A, S, D) |
 | *(no key at first)* | Snap turn 45° left / right, without stepping (the soldier turns with it): *Snap turn left* and *Snap turn right* in the Controls |
@@ -397,7 +398,7 @@ The original hotkeys still work, except for W, A, S, D (on the map: the special 
 - Q / E use left / right hand;
 - L the suit light: the game's personal light, for the whole squad (the flashlight is F);
 - Tab next soldier, the 3D view looking through them, and **`** (left of 1, next to Tab) the one before (or click ◄ on the top bar);
-- M the minimap, on your soldier; Home looks straight ahead, the way the soldier faces;
+- M opens the full map on your soldier. Home looks straight ahead, the way the soldier faces.
 - F5 / F9 quick save / load; F7 the FPS counter.
 
 A key that can't do its job just now says why on the game's warning line: armor that can't fly, a fire mode the weapon doesn't have. With the game's Ctrl or Alt held (Ctrl+S and its other shortcuts) the keys are the game's, and W A S D don't walk. OXCE's **Ctrl+End** (its debug light: the light halved, then everything at full light, then back) lights the 3D view as it lights the map.
@@ -410,7 +411,7 @@ A key that can't do its job just now says why on the game's warning line: armor 
 |---|---|---|
 | Soldier up / down | Up or down a level (a grav lift, flight) | As Page Up / Page Down in 3D: a lift ride, or flight, which must be switched on (SUIT FLY or B; otherwise "Flight off") |
 | Map level up / down (Page Up / Page Down) | Shows the level above / below | Looks 30° up / down, towards that level: the 3D view shows every level anyway. The keys stay the soldier's up and down in 3D |
-| Minimap (M) | The minimap, at the map's view | The minimap, on your soldier |
+| Full map (M) | Open at the map's view | Open on your soldier |
 | Centre on soldier (Home) | Centres the map on the soldier | Turns the view back to where the soldier faces, level |
 | Red enemy buttons (1 … 0) | Centre the map on that enemy; right click: select the soldier who sees it with the most time units left | Turn the view to that enemy; right click: switch to that soldier, looking at it |
 | Layers (OXCE links menu) | The links menu, or (with links off) the multi-level view | The links menu works as on the map; the multi-level view only changes the map, and a line says so |
@@ -596,6 +597,25 @@ Low, Medium or High: fourteen of the *Screen* settings at once. What a level mea
 *Pixel size* is 1 at every level but the CPU's Low; *Supersampling* and *Surface relief* are Off at every level. (Before 1.18-experimental-2, Medium and High on the card had *Render scale* Auto; a profile at one of the named levels moves to the new values once.)
 
 ### View and camera
+
+#### First-person minimap
+
+Press **Shift+M** in first person to open a small map below the top bar. It follows the selected soldier and changes floors automatically. Press **Shift+M** again to hide it. **M** keeps its usual full-map action.
+
+The yellow arrow and shaded cone show where you are looking. Green dots are teammates. Red dots disappear as soon as the squad loses sight of an enemy. Dark areas remain unexplored. Light walls, orange closed doors and cyan stair or lift symbols help you find the next exit. An open door leaves a gap. The inset fades while you zoom or aim.
+
+In **Options → 3D View → Advanced → View and Camera**, the four minimap settings work independently of the full tactical map.
+
+| Setting | Choices |
+|---|---|
+| Minimap size | Off by default. Choose Small, Medium or Large. With the cursor released, roll the wheel over the inset to resize. |
+| Minimap style | Top down shows a floor plan. Isometric shows a tilted plan with raised walls. |
+| Minimap orientation | North up keeps the floor plan fixed. Fixed isometric places north at the upper right. View up keeps the way ahead at the top. The arrow beside N points north. |
+| Minimap trail | On by default. Each soldier has a fading trail of up to 18 previous tiles. The trail works even if you open the map after getting lost. A floor change starts a fresh trail. |
+
+On Steam Deck, **hold L4** for the inset or **tap L4** for the full map. With the command wheel open, **L1 / R1** change the inset size. [Controller guide](docs/CONTROLLERS.md)
+
+#### Camera and map options
 
 - **Soldier camera preview** (YES): hovering a soldier's button on the top bar shows a card with their name and rank, stats and weapon. YES: the card also shows that soldier's helmet camera, live: what they are looking at right now (static if they're down). Like a real digital feed, a helmet camera now and then has a bad signal for a moment: a few patches of the picture fall into coarse blocks, a green square or two shows, the picture tears (bands of it slide sideways), or it freezes for up to half a second (every few seconds and brief on most missions; every second or so, longer and torn more often on the hardest ones and inside UFOs, see [Bad signal by mission](#bad-signal-by-mission); gentler or none with *Camera artifacts*, never with *Muzzle flashes* off). NO: the card without the camera (a camera popped up in the aliens' turn still shows its picture). Either way, a **right click** on a soldier's button opens their **SOLDIER CAM**: the helmet camera big, with a blinking red dot and now and then a spell of TV static (from nothing up to a snowstorm and back over a few seconds, each at its own pace, 10 seconds to 2 minutes apart; on the hardest missions a little static all the time and the spells more often), so it's plain it's a camera, not your view; moving along the bar, or the mouse wheel over it, shows each soldier's in turn (a fallen soldier keeps the card with its static), and moving off the bar or a second right click closes it. You stay with your own soldier all the while.
 - **Map camera** (Small): on the isometric map in your turn, the selected soldier's helmet camera in a window at the top left, under the top bar, with their name over it: a hybrid of the map and the soldier's own sight. It looks the way the soldier faces; while you aim a shot, a throw or a psi attack on the map, it turns to the tile under the cursor (at the unit there, if you see one), so you see the target through the soldier's eyes. **Small**, **Medium** or **Large**: 30%, 40% or half of the width our top bar is laid out on (on the original 320×200 battlescape, Medium is 128×80, doubled on the screen). A **click** on it goes to the 3D view; a **right click** opens the SOLDIER CAM in its place (moving off it closes it); clicks on it never reach the map under it, and the map's cursor stays where it was while the mouse is over it. **P** (the *3D HUD on/off* key) shows or hides it on the map, coming back at the size it had. With OXCE's touch buttons (Ctrl, Alt, Shift and the mouse buttons, on the left edge) switched on, it keeps right of them; hovering a soldier's button shows their card over it. Hidden in 3D and in the aliens' turn (their cameras pop up instead, see *Aliens' turn cameras*). It's a live feed like the SOLDIER CAM: a blinking red dot before the name, a spell of TV static now and then and the bad signal's glitches.

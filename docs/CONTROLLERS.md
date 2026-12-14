@@ -22,13 +22,15 @@ In **Options → 3D View**, leave **Controller support** on and **Controller lay
 | R2 / L2 | Select / right click | Fire / zoom |
 | A / B | Select / back | Jump / kneel |
 | X / Y | Kneel / inventory | Reload / inventory |
-| L1 / R1 | Previous / next soldier | Previous / next soldier |
+| L1 / R1 | Previous / next soldier | Previous / next soldier. With the wheel open, smaller / larger minimap |
 | D-pad up / down | Change floor | Ascend / descend |
 | D-pad left / right | Rotate 3DIso in steps | Select hand |
-| L4 | Toggle tactical map | Toggle tactical map |
+| L4 | Toggle tactical map | Tap for the full tactical map. Hold for the corner minimap |
 | R4 | Flashlight | Flashlight |
 | L5 | Toggle night vision | Toggle night vision |
 | R5 | Open hit history | Open hit history |
+
+**First-person minimap.** Hold L4 for 0.4 seconds to toggle the inset. Touch the left pad to open the command wheel, then press L1 or R1 to step through Off, Small, Medium and Large. Press B to close the wheel. The existing Deck layout already sends these inputs. Choose Top down or Isometric, orientation and trail under **3D View → Advanced → View and Camera**.
 
 **Map movement.** Recenter the left stick between steps. For continuous panning press L3, move with the left stick, then press L3 again. New Deck profiles enable automatic edge scrolling. If you have an older profile, select **Options → Battlescape → Edge Scroll → Auto**.
 

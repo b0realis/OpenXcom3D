@@ -34,6 +34,7 @@ namespace
 // same sectors. Only the fallback stick requires holding View.
 enum Direction { Aimed, Auto, Grenade, Akimbo, Light, Flare, Medic, Snap };
 constexpr double sectorAngle = 0.7853981633974483;
+constexpr Uint32 MapHoldTime = 400;
 int direction(double x, double y)
 {
 	if (x*x + y*y < 0.09) return -1;
@@ -173,6 +174,22 @@ bool FirstPersonMode::deckEvent(const SDL_Event &event)
 	{
 		const auto key = event.key.keysym.sym;
 		const bool down = event.type == SDL_KEYDOWN;
+		// In first person wait for release before opening the full map. Also
+		// check elapsed time here for a hold completed between two pad polls.
+		if (key == SDLK_m && _deck.mapHeld)
+		{
+			if (!down)
+			{
+				_deck.mapHeld = false;
+				if (!_deck.mapToggled && isActive() && !_deck.wheel && !_deck.padWheel && !_isoFlight.on
+					&& _save->getSide() == FACTION_PLAYER)
+				{
+					if (SDL_GetTicks() - _deck.mapTime >= MapHoldTime) toggleMinimap();
+					else if (canAct()) showTacticalMap();
+				}
+			}
+			return true;
+		}
 		// Track both edges, including a release while the wheel owns input.
 		// Steam sends L5 as N. Use the map's shared toggle once per press.
 		if (key == SDLK_n && (!down || !(event.key.keysym.mod & (KMOD_CTRL | KMOD_ALT))))
@@ -236,11 +253,25 @@ bool FirstPersonMode::deckEvent(const SDL_Event &event)
 			return true;
 		}
 
-		// The grip always requests the full tactical map. The regular map
-		// button can still use the classic minimap in either view.
+		// A tap still opens the full tactical map. In iso there is no inset,
+		// so preserve the original immediate response on press.
 		if (key == SDLK_m && !(event.key.keysym.mod & (KMOD_CTRL | KMOD_ALT)))
 		{
-			if (down && !_isoFlight.on && canAct() && !_save->isPreview()) showTacticalMap();
+			if (down && !_isoFlight.on && !_save->isPreview())
+			{
+				if (!isActive() || feedShown())
+				{
+					if (canAct()) showTacticalMap();
+				}
+				// The inset is safe to show while walking. Only the full map
+				// needs to wait for the battlescape to accept a new action.
+				else if (_save->getSide() == FACTION_PLAYER)
+				{
+					_deck.mapHeld = true;
+					_deck.mapToggled = false;
+					_deck.mapTime = SDL_GetTicks();
+				}
+			}
 			return true;
 		}
 		// R5 uses the same diary as Ctrl+Alt+H, including the latest shot.
@@ -266,6 +297,15 @@ bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPe
 	auto pressed = [&](int b) { return pad.buttons[b] && !previous.buttons[b]; };
 	if (feedShown()) { resetDeck(); return false; }
 	if (_isoFlight.on) { resetDeck(); return !pressed(PadStart) && !pressed(PadBack); }
+	if (_deck.mapHeld && !_deck.mapToggled)
+	{
+		if (!isActive() || _deck.padWheel || _deck.wheel || _save->getSide() != FACTION_PLAYER) _deck.mapHeld = false;
+		else if (now - _deck.mapTime >= MapHoldTime)
+		{
+			toggleMinimap();
+			_deck.mapToggled = true;
+		}
+	}
 	const int view = isActive() ? (wantsMouseCapture() ? 2 : 1) : 0;
 	if (_deck.hintView != view) { _deck.hintView = view; _deck.hintTime = now; }
 	// The left pad latches its wheel. View + right stick remains a momentary
@@ -306,6 +346,10 @@ bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPe
 			_deck.edgeReady = false;
 			_state->_map->getCamera()->stopMouseScrolling();
 		}
+		// All eight sectors retain their commands. Bumpers only resize the
+		// inset here, never switch the soldier under an open command wheel.
+		if (isActive() && (pressed(PadLB) || pressed(PadRB)))
+			Options::fpsMinimap = std::clamp(Options::fpsMinimap + (pressed(PadRB) ? 1 : -1), 0, 3);
 		// Lifting keeps the highlight. A fresh touch at the centre clears
 		// it. Ignore stick drift while a pad wheel is waiting for a click.
 		if (!_deck.padWheel) _deck.sector = direction(pad.axes[2], pad.axes[3]);
@@ -399,8 +443,16 @@ void FirstPersonMode::drawDeck(SDL_Surface *screen)
 	if (_isoFlight.on || _deck.hintView < 0 || !screen) return;
 	const bool hints = !_deck.wheel;
 	if (hints && (!Options::fpsControllerHints || SDL_GetTicks() - _deck.hintTime > 4200 || _save->getSide() != FACTION_PLAYER)) return;
-	const int key = hints ? 10000 + _deck.hintView : (_deck.padWheel ? 3000 : 0) + _deck.enabled * 10 + _deck.sector + 1;
-	const int w = hints ? 312 : 224, h = hints ? 14 : 196;
+	const int size = isActive() ? std::clamp(Options::fpsMinimap,0,3) : -1;
+	// Fit the temporary tips between the inset and compass, even at 320x200.
+	const bool inset = hints && _minimap.frame && _minimap.frame->getVisible();
+	const int start = inset ? toScreenX(_minimap.frame->getX() + _minimap.frame->getWidth() + 2) : 0;
+	const int space = inset ? screen->w - start - toScreenX(CompassSize + 12) : screen->w;
+	const bool compact = inset && space < 238;
+	const int key = hints ? 10000 + _deck.hintView + (inset ? (compact ? 20 : 10) : 0)
+		: (size+1)*20000 + (_deck.padWheel ? 3000 : 0) + _deck.enabled * 10 + _deck.sector + 1;
+	const int w = hints ? (inset ? (compact ? 120 : 238) : 312) : 224, h = hints ? 14 : 196;
+	if (hints && space < w) return;
 	if (!_deck.overlay || _deck.cacheKey != key)
 	{
 		auto &card = _deck.overlay;
@@ -424,9 +476,9 @@ void FirstPersonMode::drawDeck(SDL_Surface *screen)
 			card->drawRect(0,0,w,h,rim);
 			card->drawRect(1,1,w-2,h-2,dark);
 			static const char *const prompts[] = { "MENU  First person   L3  Free cam   L5  Night vision",
-				"MENU  Iso   R3  Resume look   L5  Night vision",
-				"MENU  Iso   R3  Cursor   L5  Night vision   R4  Light" };
-			label(w/2,7,prompts[_deck.hintView],white);
+				"MENU  Iso   R3  Resume look   Hold L4  Minimap",
+				"MENU  Iso   R3  Cursor   Hold L4  Minimap   R4  Light" };
+			label(w/2,7,compact ? "Hold L4  Minimap" : inset ? "Hold L4  Minimap    Wheel + L1/R1  Size" : prompts[_deck.hintView],white);
 		}
 		else
 		{
@@ -456,10 +508,15 @@ void FirstPersonMode::drawDeck(SDL_Surface *screen)
 			const int sector = _deck.sector;
 			label(x0,y0-10,sector < 0 ? "Cancel" : names[sector],gold);
 			label(x0,y0+3,sector < 0 ? (_deck.padWheel ? "Click center" : "Release View") : (_deck.enabled & (1<<sector)) ? "Click / A" : "Unavailable",white);
-			label(x0,y0+15,"B  Cancel",white);
+			if (size >= 0)
+			{
+				static const char *sizes[] = { "Off", "S", "M", "L" };
+				label(x0,y0+15,std::string("L1 Map ")+sizes[size]+" R1",white);
+			}
+			else label(x0,y0+15,"B  Cancel",white);
 		}
 	}
-	_deck.overlay->setX((screen->w-w)/2);
+	_deck.overlay->setX(inset ? start+(space-w)/2 : (screen->w-w)/2);
 	_deck.overlay->setY(hints ? 17 + toScreenY(readinessInset()) : (screen->h-h)/2);
 	_deck.overlay->blit(screen);
 }
