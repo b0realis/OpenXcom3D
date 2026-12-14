@@ -65,6 +65,7 @@
 #include "../Engine/Logger.h"
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <climits>
 #include <cmath>
 #include <map>
@@ -404,7 +405,7 @@ void FirstPersonView::evenTerrainSeams()
 			continue;
 		}
 		// (each place's next parts' first frames, and how much lower than this part the map draws them)
-		struct Next { const Surface *sprite; int lower; };
+		struct Next { const Surface *sprite; int lower; bool moving; };
 		std::vector<std::array<std::vector<Next>, 2>> placeNexts;
 		for (const NextParts &nextParts : nexts)
 		{
@@ -414,20 +415,50 @@ void FirstPersonView::evenTerrainSeams()
 				{
 					SurfaceSet *surfaceSet = next->getDataset()->getSurfaceset();
 					const Surface *sprite = surfaceSet ? surfaceSet->getFrame(next->getSprite(0)) : nullptr;
-					if (sprite) sides[side].push_back({ sprite, mapData->getYOffset() - next->getYOffset() });
+					if (!sprite) continue;
+					const bool moving = slidingDoor && (next->isUFODoor() || next->isDoor() || getFrames(next).animated);
+					sides[side].push_back({ sprite, mapData->getYOffset() - next->getYOffset(), moving });
 				}
 			placeNexts.push_back(sides);
 		}
 		// (the next tile east draws its pixel (x, y) at (x + 16, y + 8) of this one's art, south at (x - 16, y + 8))
-		auto coveredBy = [](const std::vector<Next> &side, int east, int spriteX, int spriteY)
+		auto coveredBy = [](const std::vector<Next> &side, int east, int spriteX, int spriteY, bool fixedOnly = false)
 		{
 			for (const Next &next : side)
 			{
+				if (fixedOnly && next.moving) continue;
 				const int nextX = spriteX + (east ? -16 : 16), nextY = spriteY - 8 - next.lower;
 				if (nextX >= 0 && nextY >= 0 && nextX < next.sprite->getWidth() && nextY < next.sprite->getHeight() && next.sprite->getPixel(nextX, nextY)) return true;
 			}
 			return false;
 		};
+		// A sliding door can have a much wider hidden edge than a wall. The bright crescent
+		// on the X-Piratez Large Scout is also the sprite's commonest colour, so it spreads
+		// into unpainted voxels beyond the seam. Only extend the repair to colours the fixed
+		// hull covers at every placement and in every frame where they occur.
+		const int thinAxis = mapData->getObjectType() == O_WESTWALL ? 0 : mapData->getObjectType() == O_NORTHWALL ? 1 : -1;
+		std::bitset<256> hiddenEdge;
+		if (slidingDoor && thinAxis >= 0)
+		{
+			const int side = 1 - thinAxis;
+			std::bitset<256> visible;
+			const SurfaceSet *sheet = mapData->getDataset()->getSurfaceset();
+			for (int index : frames.sprite)
+			{
+				const Surface *sprite = sheet ? sheet->getFrame(index) : nullptr;
+				if (!sprite) continue;
+				for (int y = 0; y < sprite->getHeight(); ++y)
+					for (int x = 0; x < sprite->getWidth(); ++x)
+					{
+						const Uint8 color = sprite->getPixel(x, y);
+						if (!color || visible[color]) continue;
+						hiddenEdge.set(color);
+						for (const auto &sides : placeNexts)
+							if (!coveredBy(sides[side], side == 0, x, y, true)) { visible.set(color); break; }
+					}
+			}
+			hiddenEdge &= ~visible;
+		}
 		int changed = 0;
 		for (VoxelModel *shownModel : shownModels)
 		{
@@ -435,7 +466,6 @@ void FirstPersonView::evenTerrainSeams()
 			// (a wall read as a plane, every layer as the one on the tile's edge (see buildModel's wallPlane): each row across it
 			// one colour; its voxels' pixels are that layer's)
 			int planeAxis = -1;
-			const int thinAxis = mapData->getObjectType() == O_WESTWALL ? 0 : mapData->getObjectType() == O_NORTHWALL ? 1 : -1;
 			if (thinAxis >= 0)
 			{
 				int rows = 0, even = 0;
@@ -459,9 +489,12 @@ void FirstPersonView::evenTerrainSeams()
 				if (rows && even >= rows * 9 / 10) planeAxis = thinAxis;
 			}
 			// (covered at every place: 2 by the part south, 1 by the part east, as recolorCoveredJoints has it at the first place; 0 not)
+			Uint8 colors[24][16][16];
+			std::memcpy(colors, model.color, sizeof(colors));
 			const int yOffset = mapData->getYOffset();
 			auto coveredAcross = [&](int x, int y, int z) -> int
 			{
+				if (hiddenEdge[colors[z][y][x]]) return thinAxis == 0 ? 2 : 1;
 				const int artX = planeAxis == 0 ? 0 : x, artY = planeAxis == 1 ? 0 : y;
 				const int spriteX = 16 + artX - artY, spriteY = 24 + (artX + artY) / 2 - z + yOffset;
 				int first = 0;
@@ -473,8 +506,6 @@ void FirstPersonView::evenTerrainSeams()
 				}
 				return first;
 			};
-			Uint8 colors[24][16][16];
-			std::memcpy(colors, model.color, sizeof(colors));
 			for (int z = 0; z < 24; ++z)
 				for (int y = 0; y < 16; ++y)
 					for (int x = 0; x < 16; ++x)

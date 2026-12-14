@@ -173,6 +173,10 @@ struct UpAxis { friend auto member(UpAxis); };
 template struct AutoAccess<UpAxis, &FirstPersonView::_up>;
 struct TileSheet { friend auto member(TileSheet); };
 template struct AutoAccess<TileSheet, &MapDataSet::_surfaceSet>;
+struct DoorModel { friend auto member(DoorModel); };
+template struct AutoAccess<DoorModel, &FirstPersonView::getModel>;
+struct EvenSeams { friend auto member(EvenSeams); };
+template struct AutoAccess<EvenSeams, &FirstPersonView::evenTerrainSeams>;
 struct TileCache { friend auto member(TileCache); };
 template struct AutoAccess<TileCache, &Tile::_cache>;
 struct TileViews { friend auto member(TileViews); };
@@ -1018,6 +1022,47 @@ static void checkPaletteScaling()
 	std::cout << "PALETTE_SCALE_OK: 2x, 3x and 4x, 320x200, 640x400, narrow rows, unaligned buffers and guards\n";
 }
 
+static void checkSlidingDoorPaint()
+{
+	Mod mod;
+	Language language;
+	SavedBattleGame save(&mod, &language, true);
+	save.initMap(1,2,1);
+	MapDataSet data("TEST_HULL");
+	MapData door(&data), hull(&data);
+	door.setFlags(true,true,false,0,false,false,false,false,false);
+	door.setObjectType(O_WESTWALL);
+	hull.setObjectType(O_WESTWALL);
+	for (int i=0; i<8; ++i) { door.setSprite(i,0); hull.setSprite(i,1); }
+	FirstPersonView view(nullptr,128,72,0,0);
+	view.*member(_save{})=&save;
+	// Seed the cached closed and cutout shapes without needing any original LOFT or PCK data.
+	auto model = [&](bool cut) { return const_cast<FirstPersonView::VoxelModel*>((view.*member(DoorModel{}))(&door,0,cut,false)); };
+	auto *closed = model(false), *opening = model(true);
+	SurfaceSet sheet(32,40);
+	sheet.addFrame(0); sheet.addFrame(1);
+	data.*member(TileSheet{})=&sheet;
+	sheet.getFrame(0)->setPixel(1,19,241);
+	sheet.getFrame(1)->setPixel(17,11,245); // Only this pixel of the door is covered.
+	save.getTile(0)->setMapData(&door,0,0,O_WESTWALL);
+	save.getTile(1)->setMapData(&hull,1,0,O_WESTWALL);
+	for (auto *shape : {closed,opening})
+	{
+		shape->empty=false;
+		for (int y=0;y<16;++y) shape->color[4][y][0]=y<8 ? 250 : 241;
+	}
+	(view.*member(EvenSeams{}))();
+	for (auto *shape : {closed,opening})
+		for (int y=0;y<16;++y) require(shape->color[4][y][0]==250, "Hidden door paint spread onto the hull");
+	sheet.getFrame(0)->setPixel(12,5,241); // The artist also used this colour in plain sight.
+	closed->color[4][8][0]=241;
+	(view.*member(EvenSeams{}))();
+	require(closed->color[4][8][0]==241, "Visible sliding door detail was recoloured");
+	data.*member(TileSheet{})=nullptr;
+	view.*member(_save{})=nullptr;
+	std::cout << "DOOR_PAINT_OK: hidden filler, closed and cutout shapes, visible paint preserved\n";
+}
+
 static void checkBodyDropAndDiscovery()
 {
 	Mod mod;
@@ -1826,6 +1871,7 @@ int main(int argc, char **argv)
 		checkCorpseAndHudArt();
 		checkPaletteScaling();
 		checkBodyDropAndDiscovery();
+		checkSlidingDoorPaint();
 		checkMarkerScale();
 		checkHoverClearance();
 #ifdef __APPLE__
