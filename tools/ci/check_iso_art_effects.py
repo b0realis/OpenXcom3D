@@ -34,8 +34,11 @@ program = r'''
 #include <unordered_map>
 #include <unordered_set>
 #include <stdexcept>
-namespace Options { bool fpsObliteration=true, fpsBurstSoundFreeze=false; int fpsIsoArt=0; }
-enum { STATUS_STANDING, STATUS_UNCONSCIOUS, STATUS_DEAD, STATUS_COLLAPSING, BT_CORPSE, BT_OTHER, DT_IN, DT_LASER, DT_PLASMA, DT_AP, DT_OTHER };
+namespace Options {
+    bool fpsObliteration=true, fpsObliterationGore=true, fpsBurstSoundFreeze=false; int fpsIsoArt=0;
+    std::string master="xcom1"; std::string getActiveMaster(){return master;}
+}
+enum { STATUS_STANDING, STATUS_UNCONSCIOUS, STATUS_DEAD, STATUS_COLLAPSING, BT_CORPSE, BT_OTHER, DT_IN, DT_LASER, DT_PLASMA, DT_AP, DT_OTHER, DT_ACID, DT_12 };
 using Uint32=unsigned;
 Uint32 ticks=1000;
 const int VoxelFallShapeTime=170, ObliterationCryLeast=250;
@@ -74,7 +77,8 @@ struct FirstPersonView {
     double collapseFall(const BattleUnit*,Uint32)const;
     enum SoftHit {SoftBlast,SoftCut,SoftPierce,SoftShot};
     int soft=0;
-    void softBurst(const BattleUnit*,Position,const float*,const float*,SoftHit,int){++soft;}
+    int smoke=0;
+    void softBurst(const BattleUnit*,Position,const float*,const float*,SoftHit,int,bool puff){++soft;smoke+=puff;}
     void hideObliterated(const BattleUnit *unit){hidden.insert(unit);}
     bool obliterateUnit(BattleUnit *u,const float *v,int burn,bool hot,bool blast,bool effects){hideObliterated(u);events.push_back({u,nullptr,effects,hot,blast,burn,{v[0],v[1],v[2]}});return effects;}
     void obliterateBody(const BattleItem *i,const float *v,int burn,bool hot,bool blast,bool effects){events.push_back({nullptr,i,effects,hot,blast,burn,{v[0],v[1],v[2]}});}
@@ -116,7 +120,7 @@ for signature in ("std::vector<QuickFall> &quickFalls()", "bool surelyOver(", "v
 program += "}\n"
 for file, signatures in [
     ("FirstPersonMode.cpp", ["void FirstPersonMode::toggleIsoArt()", "void FirstPersonMode::rememberChoices() const", "bool FirstPersonMode::isoShowsEffects() const"]),
-    ("FirstPersonModeShooting.cpp", ["static bool burnsHot(", "void FirstPersonMode::unitObliterated(", "void FirstPersonMode::itemBlasted(",
+    ("FirstPersonModeShooting.cpp", ["static bool burnsHot(", "static bool impactSmokes(", "void FirstPersonMode::unitObliterated(", "void FirstPersonMode::itemBlasted(",
                                      "void FirstPersonMode::unitObliteratedSoftly(", "void FirstPersonMode::deathCryPlayed("]),
     ("FirstPersonViewSprites.cpp", ["double FirstPersonView::collapseFall("]),
 ]:
@@ -279,6 +283,24 @@ void softDeathTest(){
         require(!fades && mode._burstSeen.empty(),"Soft death interrupted its cry");
     }
     require(iso.soft==1&&fps.soft==1&&!preview.soft,"Soft impact missing or duplicated");
+    // Both kinds of soft hit (retained body and overkill) share one
+    // visible view. The extra electrical damage slot belongs to Piratez.
+    for(bool firstPerson:{false,true}) {
+        mode.active=firstPerson;iso.visible=!firstPerson;
+        auto &view=firstPerson?fps:iso;
+        auto check=[&](int damage,bool expected){
+            int before=view.smoke;
+            hit.ResistType=damage;soft(firstPerson);
+            require(view.smoke-before==int(expected),"Wrong smoke for impact or ruleset");
+        };
+        check(DT_LASER,true);check(DT_PLASMA,true);check(DT_ACID,true);
+        check(DT_12,false);check(DT_AP,false);check(DT_IN,false);
+        Options::master="piratez";check(DT_12,true);check(DT_ACID,true);
+        Options::master="xcom2";check(DT_LASER,false);check(DT_PLASMA,false);check(DT_ACID,true);
+        Options::master="xcom1";Options::fpsObliterationGore=false;check(DT_LASER,false);
+        Options::fpsObliterationGore=true;hit.ResistType=DT_OTHER;
+    }
+    require(fps.smoke==6&&iso.smoke==6&&!preview.smoke,"Impact smoke leaked between cameras");
     // OXCE removes this unit after the last sprite frame. The voxel pose must
     // already be down then, including if the view missed the first frame.
     unit.status=STATUS_COLLAPSING;fps._collapseStarts[&unit]=ticks;

@@ -2832,7 +2832,6 @@ float FirstPersonView::charring(const BattleUnit *unit, Uint32 now)
  */
 void FirstPersonView::charPuff(const BattleUnit *unit)
 {
-	typedef FirstPersonParticles P;
 	if (!unit || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit || (!unit->getVisible() && !_save->getDebugMode()))
 	{
 		return;
@@ -2844,20 +2843,24 @@ void FirstPersonView::charPuff(const BattleUnit *unit)
 	const int size = std::max(1, unit->getArmor()->getSize()), tiles = size * size;
 	const double unitScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
 	const float middle[3] = { (float)feet[0], (float)feet[1], (float)(feet[2] + 0.5 * unit->getHeight() * unitScale) };
-	_particles.makeRoom(ObliterationRoomKept + (size_t)(CharPuffClouds * tiles));
-	if (_particles.room() <= ObliterationRoomKept)
-	{
-		return;
-	}
+	smokePuff(middle, size, CharPuffClouds * tiles, CharPuffLifeLeast, CharPuffLifeMost);
+}
+
+void FirstPersonView::smokePuff(const float origin[3], int size, int clouds, float lifeLeast, float lifeMost)
+{
+	using P = FirstPersonParticles;
+	const size_t room = _particles.makeRoom(ObliterationRoomKept + clouds);
+	if (room <= ObliterationRoomKept) return;
+	clouds = std::min(clouds, (int)(room - ObliterationRoomKept));
 	const Uint8 colors[2] = { _colors.smoke, shadeColor(_colors.smoke, 2) };
-	for (int k = 0; k < CharPuffClouds * tiles; ++k)
+	for (int k = 0; k < clouds; ++k)
 	{
 		P::Particle cloud;
-		for (int axis = 0; axis < 3; ++axis) cloud.pos[axis] = middle[axis] + _particles.random(-3.0f, 3.0f) * size;
+		for (int axis = 0; axis < 3; ++axis) cloud.pos[axis] = origin[axis] + _particles.random(-3.0f, 3.0f) * size;
 		cloud.vel[0] = _particles.random(-6.0f, 6.0f);
 		cloud.vel[1] = _particles.random(-6.0f, 6.0f);
 		cloud.vel[2] = _particles.random(2.0f, 8.0f);
-		cloud.age = 0.0f; cloud.life = _particles.random(CharPuffLifeLeast, CharPuffLifeMost); cloud.gravity = -1.5f; cloud.drag = 0.8f;
+		cloud.age = 0.0f; cloud.life = _particles.random(lifeLeast, lifeMost); cloud.gravity = -1.5f; cloud.drag = 0.8f;
 		cloud.color = colors[k & 1];
 		cloud.size = (Uint8)_particles.random(0.0f, 3.99f); // (which of the smoke's four frames it begins on)
 		cloud.kind = P::WISP; cloud.group = P::EFFECT;
@@ -3187,8 +3190,9 @@ const int SoftPiecesSampled = 80;
  * @param line A blow's swing: the way its edge went.
  * @param kind The hit.
  * @param burn How much the hit chars the pieces, 0 to 16 shades.
+ * @param smoke Emit a short-lived haze at the impact point, including on machines.
  */
-void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn)
+void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn, bool smoke)
 {
 	typedef FirstPersonParticles P;
 	if (!unit || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit)
@@ -3429,6 +3433,9 @@ void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative
 		chunks(struck, line, SoftCutChunks * size, 30.0f, 60.0f, 0.3f);
 		splash(struck, front);
 	}
+	// #349. One puff at the visible impact, even on a machine. Keep it
+	// separate from entry and exit splashes and let it outlast the spray.
+	if (smoke) smokePuff(struck, size, 7 * size, 0.8f, 1.4f);
 }
 
 /**

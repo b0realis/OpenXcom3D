@@ -4694,6 +4694,21 @@ static bool burnsHot(const RuleDamageType *type)
 	return type && (type->ResistType == DT_IN || type->ResistType == DT_LASER || type->ResistType == DT_PLASMA);
 }
 
+// #349. Resistance slots are local to the ruleset. TFTD uses laser and
+// plasma for Gauss and Sonic, and acid for the Deep One's electric attack.
+// Only X-Piratez defines its extra slot 12 as electrical damage.
+static bool impactSmokes(const RuleDamageType *type)
+{
+	switch (type->ResistType)
+	{
+	case DT_LASER:
+	case DT_PLASMA: return Options::getActiveMaster() != "xcom2";
+	case DT_ACID: return true;
+	case DT_12: return Options::getActiveMaster() == "piratez";
+	default: return false;
+	}
+}
+
 void FirstPersonMode::fatalShotEffect(BattlescapeState *state, const BattleUnit *unit, CorpseEffect effect)
 {
 	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
@@ -4898,7 +4913,7 @@ void FirstPersonMode::unitObliteratedSoftly(BattlescapeState *state, BattleUnit 
 	}
 	const FirstPersonView::SoftHit kind = !type->isDirect() ? FirstPersonView::SoftBlast : melee ? FirstPersonView::SoftCut
 		: type->ResistType == DT_AP ? FirstPersonView::SoftPierce : FirstPersonView::SoftShot;
-	view->softBurst(unit, relative, through, line, kind, burn);
+	view->softBurst(unit, relative, through, line, kind, burn, Options::fpsObliterationGore && impactSmokes(type));
 }
 
 /**

@@ -943,7 +943,7 @@ public:
 	enum SoftHit { SoftPierce, SoftShot, SoftBlast, SoftCut };
 	/// ...a hit with too little damage to burst a unit took it past its overkill: its blood and a few pieces of it fly as the hit
 	/// tore through it, the way it went (`through`; a blow's `line`, its swing), as it goes down (see softBurst).
-	void softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn);
+	void softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn, bool smoke);
 	/// Setting "Obliteration": a unit blown apart isn't drawn again, nor its body lying on the floor.
 	void hideObliterated(const BattleUnit *unit) { _obliterated.insert(unit); }
 	/// Returns true if a visible dissolution replaces an overkill animation.
@@ -1850,6 +1850,8 @@ private:
 	{
 		return (Uint8)((paint & 0xF0) | std::min<int>(_colors.runDarkest[paint], std::max(paint & 15, pixel & 15)));
 	}
+	/// Cosmetic rising haze for a visible impact or a charring body. Leaves map smoke alone.
+	void smokePuff(const float origin[3], int size, int clouds, float lifeLeast, float lifeMost);
 	/// Pieces of a standing unit's body as the view draws it, and where its feet are (see bodyPieces).
 	void bodyPieces(const BattleUnit *unit, int wanted, std::vector<BodyPiece> &pieces, double feet[3], double &lift);
 	/// Pieces of a body lying on the floor as the view draws it, and the floor under it (see lyingPieces).

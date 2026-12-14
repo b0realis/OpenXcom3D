@@ -70355,10 +70355,10 @@ index 000000000..54b7f298a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..313ba1ab3
+index 000000000..e87ed362d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6611 @@
+@@ -0,0 +1,6626 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -75055,6 +75055,21 @@ index 000000000..313ba1ab3
 +	return type && (type->ResistType == DT_IN || type->ResistType == DT_LASER || type->ResistType == DT_PLASMA);
 +}
 +
++// #349. Resistance slots are local to the ruleset. TFTD uses laser and
++// plasma for Gauss and Sonic, and acid for the Deep One's electric attack.
++// Only X-Piratez defines its extra slot 12 as electrical damage.
++static bool impactSmokes(const RuleDamageType *type)
++{
++	switch (type->ResistType)
++	{
++	case DT_LASER:
++	case DT_PLASMA: return Options::getActiveMaster() != "xcom2";
++	case DT_ACID: return true;
++	case DT_12: return Options::getActiveMaster() == "piratez";
++	default: return false;
++	}
++}
++
 +void FirstPersonMode::fatalShotEffect(BattlescapeState *state, const BattleUnit *unit, CorpseEffect effect)
 +{
 +	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
@@ -75259,7 +75274,7 @@ index 000000000..313ba1ab3
 +	}
 +	const FirstPersonView::SoftHit kind = !type->isDirect() ? FirstPersonView::SoftBlast : melee ? FirstPersonView::SoftCut
 +		: type->ResistType == DT_AP ? FirstPersonView::SoftPierce : FirstPersonView::SoftShot;
-+	view->softBurst(unit, relative, through, line, kind, burn);
++	view->softBurst(unit, relative, through, line, kind, burn, Options::fpsObliterationGore && impactSmokes(type));
 +}
 +
 +/**
@@ -88040,10 +88055,10 @@ index 000000000..6ed1e875d
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..5f054b378
+index 000000000..e570808af
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2791 @@
+@@ -0,0 +1,2793 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -88989,7 +89004,7 @@ index 000000000..5f054b378
 +	enum SoftHit { SoftPierce, SoftShot, SoftBlast, SoftCut };
 +	/// ...a hit with too little damage to burst a unit took it past its overkill: its blood and a few pieces of it fly as the hit
 +	/// tore through it, the way it went (`through`; a blow's `line`, its swing), as it goes down (see softBurst).
-+	void softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn);
++	void softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn, bool smoke);
 +	/// Setting "Obliteration": a unit blown apart isn't drawn again, nor its body lying on the floor.
 +	void hideObliterated(const BattleUnit *unit) { _obliterated.insert(unit); }
 +	/// Returns true if a visible dissolution replaces an overkill animation.
@@ -89896,6 +89911,8 @@ index 000000000..5f054b378
 +	{
 +		return (Uint8)((paint & 0xF0) | std::min<int>(_colors.runDarkest[paint], std::max(paint & 15, pixel & 15)));
 +	}
++	/// Cosmetic rising haze for a visible impact or a charring body. Leaves map smoke alone.
++	void smokePuff(const float origin[3], int size, int clouds, float lifeLeast, float lifeMost);
 +	/// Pieces of a standing unit's body as the view draws it, and where its feet are (see bodyPieces).
 +	void bodyPieces(const BattleUnit *unit, int wanted, std::vector<BodyPiece> &pieces, double feet[3], double &lift);
 +	/// Pieces of a body lying on the floor as the view draws it, and the floor under it (see lyingPieces).
@@ -104275,10 +104292,10 @@ index 000000000..019400232
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..a5297038c
+index 000000000..c11693899
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7386 @@
+@@ -0,0 +1,7393 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -107113,7 +107130,6 @@ index 000000000..a5297038c
 + */
 +void FirstPersonView::charPuff(const BattleUnit *unit)
 +{
-+	typedef FirstPersonParticles P;
 +	if (!unit || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit || (!unit->getVisible() && !_save->getDebugMode()))
 +	{
 +		return;
@@ -107125,20 +107141,24 @@ index 000000000..a5297038c
 +	const int size = std::max(1, unit->getArmor()->getSize()), tiles = size * size;
 +	const double unitScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
 +	const float middle[3] = { (float)feet[0], (float)feet[1], (float)(feet[2] + 0.5 * unit->getHeight() * unitScale) };
-+	_particles.makeRoom(ObliterationRoomKept + (size_t)(CharPuffClouds * tiles));
-+	if (_particles.room() <= ObliterationRoomKept)
-+	{
-+		return;
-+	}
++	smokePuff(middle, size, CharPuffClouds * tiles, CharPuffLifeLeast, CharPuffLifeMost);
++}
++
++void FirstPersonView::smokePuff(const float origin[3], int size, int clouds, float lifeLeast, float lifeMost)
++{
++	using P = FirstPersonParticles;
++	const size_t room = _particles.makeRoom(ObliterationRoomKept + clouds);
++	if (room <= ObliterationRoomKept) return;
++	clouds = std::min(clouds, (int)(room - ObliterationRoomKept));
 +	const Uint8 colors[2] = { _colors.smoke, shadeColor(_colors.smoke, 2) };
-+	for (int k = 0; k < CharPuffClouds * tiles; ++k)
++	for (int k = 0; k < clouds; ++k)
 +	{
 +		P::Particle cloud;
-+		for (int axis = 0; axis < 3; ++axis) cloud.pos[axis] = middle[axis] + _particles.random(-3.0f, 3.0f) * size;
++		for (int axis = 0; axis < 3; ++axis) cloud.pos[axis] = origin[axis] + _particles.random(-3.0f, 3.0f) * size;
 +		cloud.vel[0] = _particles.random(-6.0f, 6.0f);
 +		cloud.vel[1] = _particles.random(-6.0f, 6.0f);
 +		cloud.vel[2] = _particles.random(2.0f, 8.0f);
-+		cloud.age = 0.0f; cloud.life = _particles.random(CharPuffLifeLeast, CharPuffLifeMost); cloud.gravity = -1.5f; cloud.drag = 0.8f;
++		cloud.age = 0.0f; cloud.life = _particles.random(lifeLeast, lifeMost); cloud.gravity = -1.5f; cloud.drag = 0.8f;
 +		cloud.color = colors[k & 1];
 +		cloud.size = (Uint8)_particles.random(0.0f, 3.99f); // (which of the smoke's four frames it begins on)
 +		cloud.kind = P::WISP; cloud.group = P::EFFECT;
@@ -107468,8 +107488,9 @@ index 000000000..a5297038c
 + * @param line A blow's swing: the way its edge went.
 + * @param kind The hit.
 + * @param burn How much the hit chars the pieces, 0 to 16 shades.
++ * @param smoke Emit a short-lived haze at the impact point, including on machines.
 + */
-+void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn)
++void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn, bool smoke)
 +{
 +	typedef FirstPersonParticles P;
 +	if (!unit || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit)
@@ -107710,6 +107731,9 @@ index 000000000..a5297038c
 +		chunks(struck, line, SoftCutChunks * size, 30.0f, 60.0f, 0.3f);
 +		splash(struck, front);
 +	}
++	// #349. One puff at the visible impact, even on a machine. Keep it
++	// separate from entry and exit splashes and let it outlast the spray.
++	if (smoke) smokePuff(struck, size, 7 * size, 0.8f, 1.4f);
 +}
 +
 +/**
