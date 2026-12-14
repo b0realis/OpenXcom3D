@@ -47,6 +47,7 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     user = game / "user"
     (user / "UFO").mkdir(parents=True)
     starter = "mods:\n  - active: true\n    id: piratez\noptions:\n  language: sl\n  fullscreen: false\n"
+    starter += "  fpsControllerHints: false\n"
     (user / "options.cfg").write_text(starter)
     executable(tools / "ldd", "#!/bin/sh\nexit 0\n")
     executable(tools / "xrandr", '#!/bin/sh\nprintf "%s\\n" "$SCREENS"\n')
@@ -91,6 +92,7 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     args = launch("-load", "two words.sav", screens=internal)
     assert (game / "pad").read_text().strip() == "1/0/1"
     assert value(args, "battleEdgeScroll") == "2" and value(args, "fpsLean") == "1"
+    assert "-fpsControllerHints" not in args and "fpsControllerHints: false" in (user / "steamdeck/options.cfg").read_text()
     assert installed.read_bytes() == template.read_bytes()
     # Simulate the original factory template without shipping a second VDF.
     if not shutil.which("sha256sum", path=env["PATH"]):

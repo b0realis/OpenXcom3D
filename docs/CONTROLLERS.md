@@ -8,7 +8,9 @@ For a **Steam Controller**, add the game to Steam and select a **Gamepad** Steam
 
 Choose **OpenXcom3D - Deck** under the Steam shortcut’s **Controller settings → Templates**, then apply it. A first run of `play-deck.sh` installs the template on a standard Deck. After updating an older Experimental 5 layout, run the launcher once and reapply **OpenXcom3D - Deck** in Steam. If a pad click does nothing or L5 releases the cursor, Steam may still be using an older layout. In **Edit Layout**, check that left pad click sends **A** and L5 sends **N**. The launcher refreshes unmodified templates only. Save a copy of your custom bindings before applying a different layout. Use **Edit Layout** to customize it. For automatic setup in Desktop Mode, run `steamdeck/add_controller_layout.sh` after adding the shortcut. That script restarts Steam, backs up its layout selections and assigns the Deck template to Deck launches. Regular `play.sh` shortcuts keep the keyboard and mouse template.
 
-In **Options → 3D View**, leave **Controller support** on and **Controller layout** on **Auto**. You can adjust the deadzone, look and pointer speeds, inversion and Deck hints. The Gamepad layout restores the standard controller bindings. For optional gyro with a virtual controller, set Steam Input to **Gyro as Mouse** while L2 is held. Use the in-game gyro option only for controllers exposing a gyro directly.
+In **Options → 3D View → Settings**, turn off **Deck button hints** to hide the banner and keep the wheel and performance profile. With hints on, each view shows its tip once per battle when you use the gamepad. Playing with a keyboard and mouse alone keeps the banner hidden.
+
+Leave **Controller support** on and **Controller layout** on **Auto**. The Gamepad layout restores the standard controller bindings. For optional gyro with a virtual controller, set Steam Input to **Gyro as Mouse** while L2 is held. Use the in-game gyro option only for controllers exposing a gyro directly.
 
 | Control | Map | First person |
 |---|---|---|

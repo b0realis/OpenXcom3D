@@ -291,7 +291,7 @@ bool FirstPersonMode::deckEvent(const SDL_Event &event)
 		(event.type == SDL_MOUSEMOTION || event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP);
 }
 
-bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now)
+bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now, bool usingPad)
 {
 	using namespace FirstPerson;
 	auto pressed = [&](int b) { return pad.buttons[b] && !previous.buttons[b]; };
@@ -306,8 +306,17 @@ bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPe
 			_deck.mapToggled = true;
 		}
 	}
+	// #350. A connected Deck is not evidence that the player is using it.
+	// Start a hint on actual pad input and dismiss it on keyboard/mouse use.
 	const int view = isActive() ? (wantsMouseCapture() ? 2 : 1) : 0;
-	if (_deck.hintView != view) { _deck.hintView = view; _deck.hintTime = now; }
+	if (!usingPad || _deck.hintView != view || !Options::fpsControllerHints)
+		_deck.hintView = -1;
+	if (Options::fpsControllerHints && usingPad && !pad.neutral() && !(_deckHintsShown & (1u << view))
+		&& _deck.hintView < 0 && _save->getSide() == FACTION_PLAYER)
+	{
+		_deck.hintView = view;
+		_deck.hintTime = now;
+	}
 	// The left pad latches its wheel. View + right stick remains a momentary
 	// fallback for ordinary gamepads. Neither path passes motion to the map.
 	const bool contact = _deck.touch || _deck.directions || _deck.clickHeld;
@@ -440,9 +449,9 @@ bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPe
 // controls keeps the labels sharp at both map and display resolution.
 void FirstPersonMode::drawDeck(SDL_Surface *screen)
 {
-	if (_isoFlight.on || _deck.hintView < 0 || !screen) return;
+	if (_isoFlight.on || !screen) return;
 	const bool hints = !_deck.wheel;
-	if (hints && (!Options::fpsControllerHints || SDL_GetTicks() - _deck.hintTime > 4200 || _save->getSide() != FACTION_PLAYER)) return;
+	if (hints && (_deck.hintView < 0 || !Options::fpsControllerHints || SDL_GetTicks() - _deck.hintTime > 4200 || _save->getSide() != FACTION_PLAYER)) return;
 	const int size = isActive() ? std::clamp(Options::fpsMinimap,0,3) : -1;
 	// Fit the temporary tips between the inset and compass, even at 320x200.
 	const bool inset = hints && _minimap.frame && _minimap.frame->getVisible();
@@ -519,6 +528,8 @@ void FirstPersonMode::drawDeck(SDL_Surface *screen)
 	_deck.overlay->setX(inset ? start+(space-w)/2 : (screen->w-w)/2);
 	_deck.overlay->setY(hints ? 17 + toScreenY(readinessInset()) : (screen->h-h)/2);
 	_deck.overlay->blit(screen);
+	// Count only hints that actually fitted and appeared, never the wheel.
+	if (hints) _deckHintsShown |= 1u << _deck.hintView;
 }
 }
 #endif

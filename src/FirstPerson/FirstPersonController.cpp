@@ -408,7 +408,7 @@ void controllerFrame(Game *game, State *state)
         }
     }
     auto pressed = [&](int b) { return sample.buttons[b] && !previous.buttons[b]; };
-    if (deck && mode && mode->deckInput(sample, previous, now))
+    if (deck && mode && mode->deckInput(sample, previous, now, usingPad))
     {
         // Never leak the confirm gesture into a shot or the next popup.
         previous = sample;

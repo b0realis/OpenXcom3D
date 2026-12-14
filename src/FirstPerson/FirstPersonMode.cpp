@@ -171,6 +171,7 @@ bool lastSprintOn = false, lastEnPassantOn = false;
 int lastPausedCheats = 0;
 /// The Doom real-time fuses burning (FirstPersonMode::_doomFuses): only for the same battle.
 std::unordered_map<int, FirstPersonMode::DoomFuse> lastDoomFuses;
+unsigned lastDeckHintsShown = 0;
 /// When a first-person mode last ran its per-frame update (SDL ticks, ms; 0: never).
 Uint32 lastThinkTicks = 0;
 /// The map camera's size the 3D HUD key brings back on the map (see toggleMapCamera): the last
@@ -255,7 +256,11 @@ FirstPersonMode::FirstPersonMode(Game *game, BattlescapeState *state) :
 		_sprintOn = lastSprintOn;
 		_enPassantOn = lastEnPassantOn;
 		_pausedCheats = lastPausedCheats;
-		if (lastBattle == _save) _doomFuses = lastDoomFuses;
+		if (lastBattle == _save)
+		{
+			_doomFuses = lastDoomFuses;
+			_deckHintsShown = lastDeckHintsShown;
+		}
 		_mouseLook = !_classicHud;
 	}
 	initIsoArt(); // (the startup default, or the same battle's choice after an options rebuild)
@@ -1107,6 +1112,7 @@ void FirstPersonMode::rememberChoices() const
 	lastEnPassantOn = _enPassantOn;
 	lastPausedCheats = _pausedCheats;
 	lastDoomFuses = _doomFuses;
+	lastDeckHintsShown = _deckHintsShown;
 }
 
 /**

@@ -411,7 +411,7 @@ if [ -n "$deck" ]; then
 			-fpsSpriteUpscale 0 -fpsShadows false -fpsSoftShadows false -fpsAllLightShadows false \
 			-fpsAmbientOcclusion false -fpsReflections false -fpsColoredLights false \
 			-fpsLightShafts false -fpsIsoWeather false -fpsDownedIcons 1 -fpsParticles 1 \
-			-fpsController true -fpsControllerProfile 0 -fpsControllerHints true -fpsLean 1 \
+			-fpsController true -fpsControllerProfile 0 -fpsLean 1 \
 			-battleEdgeScroll 2 "$@"
 	fi
 	echo "OpenXcom3D Steam Deck ${width}x${height} ($CONFIG)"

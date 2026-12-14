@@ -87,12 +87,12 @@ struct Save { Tile tile; Tile *getTile(Position){return &tile;} std::vector<Batt
 struct FirstPersonMode;
 struct BattlescapeState { FirstPersonMode *_firstPerson=nullptr; static constexpr int DEFAULT_ANIM_SPEED=100; };
 inline unsigned SDL_GetTicks() { return ticks; }
-const Save *lastBattle=nullptr; int lastIsoArt3D=-1,lastPausedCheats=0,lastDoomFuses=0;
+const Save *lastBattle=nullptr; int lastIsoArt3D=-1,lastPausedCheats=0,lastDoomFuses=0; unsigned lastDeckHintsShown=0;
 bool lastWants3D=false,lastClassicHud=false,lastHudHidden=false,lastHudClean=false,lastFlashlightOn=true,lastSprintOn=false,lastEnPassantOn=false;
 struct FirstPersonMode {
     Save *_save=nullptr; FirstPersonView *_view=nullptr,*_isoView=nullptr; bool active=false;
     bool _wants3D=false,_classicHud=false,_hudHidden=false,_hudClean=false,_flashlightOn=true,_sprintOn=false,_enPassantOn=false;
-    int _pausedCheats=0,_doomFuses=0,_isoArt3D=-1,_isoArtSetting=-1;
+    int _pausedCheats=0,_doomFuses=0,_isoArt3D=-1,_isoArtSetting=-1; unsigned _deckHintsShown=0;
     std::unordered_set<const BattleUnit*> _burstSeen;
     BattleUnit *_trackedUnit=nullptr; unsigned _cameraBurstAt=0;
     FirstPersonView *_preview=nullptr,*_soldierCam=nullptr,*_mapCamera=nullptr;

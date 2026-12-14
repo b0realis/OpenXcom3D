@@ -157,6 +157,14 @@ int main(int argc,char **argv){try{
  while(row<=list->getLastRowIndex() && list->getCellText(row,0)!="Soldier readiness")
   lines+=list->getNumTextLines(row++);
  require(row<=list->getLastRowIndex() && lines<(int)list->getVisibleRows(),"readiness visible on first settings page");
+ require(row>=2 && list->getCellText(row-2,0)=="Controller support" && list->getCellText(row-1,0)=="Deck button hints",
+         "Deck hints next to controller support on first page");
+ Options::fpsControllerHints=true;
+ const int hintsY=list->getY()+(lines-list->getNumTextLines(row-1))*8+3;
+ tap(list->getX()+16,hintsY);
+ require(!Options::fpsControllerHints && Options::fpsController,"hide Deck hints without disabling controller");
+ tap(list->getX()+16,hintsY);
+ require(Options::fpsControllerHints,"Deck hints can be restored");
  Options::fpsSoldierReadiness=false;
  tap(list->getX()+16,list->getY()+lines*8+3);
  require(Options::fpsSoldierReadiness,"readiness can be toggled on");
@@ -360,6 +368,7 @@ int main(int argc,char **argv){try{
   require(bs->getMap()->isNightVisionOn()==initial,"second L5 press restores night vision");
  };
  gripNightVision();
+ require(deck.hintView<0,"idle pad and keyboard commands do not show Deck hints");
  auto mapPointer=[&](){
   const int level=camera->getViewLevel();
   const double yaw=mode->*member(Turn{}),tilt=mode->*member(Tilt{});
@@ -374,9 +383,16 @@ int main(int argc,char **argv){try{
   axis(joy,2,0);axis(joy,3,0);settle();
  };
  mapPointer();
+ bs->blit();
+ require(deck.hintView==0 && deck.overlay,"pad input shows the map hint");
+ SDL_Event keyboardEvent={};keyboardEvent.type=SDL_KEYDOWN;
+ controllerPhysicalEvent(keyboardEvent);tick();
+ require(deck.hintView<0,"keyboard dismisses the active hint");
+ mode->resetDeck();
  Options::fpsIso=false;
  gripNightVision(); // The same shortcut must also reach the classic map.
  mapPointer();
+ require(deck.hintView<0,"map hint is not repeated on input reset");
  Options::fpsIso=true;
  const double beforeFlick=mode->*member(Turn{});
  const double beforeTilt=mode->*member(Tilt{});
@@ -391,6 +407,10 @@ int main(int argc,char **argv){try{
  require(mode->*member(Tilt{})==beforeTilt && mode->*member(Turn{})==beforeFlick,"left stick steps never add continuous camera motion");
  key(SDLK_SEMICOLON,true);key(SDLK_SEMICOLON,false);tick();
  require(deck.wheel && deck.sector==-1,"3DIso wheel remains open after lifting");
+ Options::fpsControllerHints=false;
+ bs->blit();
+ require(deck.overlay && deck.overlay->getHeight()>100,"wheel still draws with hints hidden");
+ Options::fpsControllerHints=true;
  const bool nightBeforeWheel=bs->getMap()->isNightVisionOn();
  key(SDLK_n,true);key(SDLK_n,false);
  require(deck.wheel && bs->getMap()->isNightVisionOn()==nightBeforeWheel,"wheel consumes L5 without toggling night vision");

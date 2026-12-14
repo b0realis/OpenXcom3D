@@ -1082,7 +1082,7 @@ index 000000000..eee3742cc
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..a34fdb63f
+index 000000000..20f8d06d7
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
 @@ -0,0 +1,943 @@
@@ -2015,7 +2015,7 @@ index 000000000..a34fdb63f
 +  STR_FPS_PAD_STANDARD: "Gamepad"
 +  STR_FPS_PAD_DECK: "Steam Deck"
 +  STR_FPS_CONTROLLER_HINTS: "Deck button hints"
-+  STR_FPS_CONTROLLER_HINTS_DESC: "Briefly show the Deck controls when entering a battle or switching view."
++  STR_FPS_CONTROLLER_HINTS_DESC: "Show Deck controls once per view each battle, when you use the gamepad."
 +  STR_FPS_CONTROLLER_GYRO: "Gyro aim on L2"
 +  STR_FPS_CONTROLLER_GYRO_DESC: "Use the controller gyro while aiming in first person. For virtual pads use Steam Input gyro as mouse instead."
 +  STR_FPS_CONTROLLER_GYRO_SPEED: "Gyro sensitivity"
@@ -33600,7 +33600,7 @@ index 000000000..f57f8e5ec
 +}
 diff --git a/src/FirstPerson/FirstPersonController.cpp b/src/FirstPerson/FirstPersonController.cpp
 new file mode 100644
-index 000000000..af8ff6f6d
+index 000000000..c60ade51e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonController.cpp
 @@ -0,0 +1,476 @@
@@ -34014,7 +34014,7 @@ index 000000000..af8ff6f6d
 +        }
 +    }
 +    auto pressed = [&](int b) { return sample.buttons[b] && !previous.buttons[b]; };
-+    if (deck && mode && mode->deckInput(sample, previous, now))
++    if (deck && mode && mode->deckInput(sample, previous, now, usingPad))
 +    {
 +        // Never leak the confirm gesture into a shot or the next popup.
 +        previous = sample;
@@ -50723,10 +50723,10 @@ index 000000000..52875b53f
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..b50bed1da
+index 000000000..e27646d99
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6216 @@
+@@ -0,0 +1,6222 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -50900,6 +50900,7 @@ index 000000000..b50bed1da
 +int lastPausedCheats = 0;
 +/// The Doom real-time fuses burning (FirstPersonMode::_doomFuses): only for the same battle.
 +std::unordered_map<int, FirstPersonMode::DoomFuse> lastDoomFuses;
++unsigned lastDeckHintsShown = 0;
 +/// When a first-person mode last ran its per-frame update (SDL ticks, ms; 0: never).
 +Uint32 lastThinkTicks = 0;
 +/// The map camera's size the 3D HUD key brings back on the map (see toggleMapCamera): the last
@@ -50984,7 +50985,11 @@ index 000000000..b50bed1da
 +		_sprintOn = lastSprintOn;
 +		_enPassantOn = lastEnPassantOn;
 +		_pausedCheats = lastPausedCheats;
-+		if (lastBattle == _save) _doomFuses = lastDoomFuses;
++		if (lastBattle == _save)
++		{
++			_doomFuses = lastDoomFuses;
++			_deckHintsShown = lastDeckHintsShown;
++		}
 +		_mouseLook = !_classicHud;
 +	}
 +	initIsoArt(); // (the startup default, or the same battle's choice after an options rebuild)
@@ -51836,6 +51841,7 @@ index 000000000..b50bed1da
 +	lastEnPassantOn = _enPassantOn;
 +	lastPausedCheats = _pausedCheats;
 +	lastDoomFuses = _doomFuses;
++	lastDeckHintsShown = _deckHintsShown;
 +}
 +
 +/**
@@ -56945,10 +56951,10 @@ index 000000000..b50bed1da
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..251e714ec
+index 000000000..92fbfcf9e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1998 @@
+@@ -0,0 +1,2000 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -57115,7 +57121,7 @@ index 000000000..251e714ec
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
 +	static FirstPersonMode *controllerMode(BattlescapeState *state);
 +	bool deckFreeCamera() const { return _isoFree; }
-+	bool deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now);
++	bool deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now, bool usingPad);
 +	void resetDeck();
 +#endif
 +	/// Puts our surfaces right after the screen was resized, and remakes the 3D view at the new size.
@@ -57268,6 +57274,8 @@ index 000000000..251e714ec
 +	bool vrHudPicture(FirstPerson::VrPicture &picture);
 +
 +private:
++	// Each view's hint survives input resets and reopening the options screen.
++	unsigned _deckHintsShown = 0;
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
 +	// Input, wheel and hints live with this battle, never with a save file.
 +	struct DeckControls
@@ -60012,10 +60020,10 @@ index 000000000..d31669192
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeDeck.cpp b/src/FirstPerson/FirstPersonModeDeck.cpp
 new file mode 100644
-index 000000000..53ca17429
+index 000000000..9b4b2bbee
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeDeck.cpp
-@@ -0,0 +1,524 @@
+@@ -0,0 +1,535 @@
 +// GPL-3.0-or-later. The handheld layout lives in the battle it controls.
 +// Steam supplies a normal gamepad plus a mouse and a few extra inputs.
 +#include <SDL.h>
@@ -60309,7 +60317,7 @@ index 000000000..53ca17429
 +		(event.type == SDL_MOUSEMOTION || event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP);
 +}
 +
-+bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now)
++bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now, bool usingPad)
 +{
 +	using namespace FirstPerson;
 +	auto pressed = [&](int b) { return pad.buttons[b] && !previous.buttons[b]; };
@@ -60324,8 +60332,17 @@ index 000000000..53ca17429
 +			_deck.mapToggled = true;
 +		}
 +	}
++	// #350. A connected Deck is not evidence that the player is using it.
++	// Start a hint on actual pad input and dismiss it on keyboard/mouse use.
 +	const int view = isActive() ? (wantsMouseCapture() ? 2 : 1) : 0;
-+	if (_deck.hintView != view) { _deck.hintView = view; _deck.hintTime = now; }
++	if (!usingPad || _deck.hintView != view || !Options::fpsControllerHints)
++		_deck.hintView = -1;
++	if (Options::fpsControllerHints && usingPad && !pad.neutral() && !(_deckHintsShown & (1u << view))
++		&& _deck.hintView < 0 && _save->getSide() == FACTION_PLAYER)
++	{
++		_deck.hintView = view;
++		_deck.hintTime = now;
++	}
 +	// The left pad latches its wheel. View + right stick remains a momentary
 +	// fallback for ordinary gamepads. Neither path passes motion to the map.
 +	const bool contact = _deck.touch || _deck.directions || _deck.clickHeld;
@@ -60458,9 +60475,9 @@ index 000000000..53ca17429
 +// controls keeps the labels sharp at both map and display resolution.
 +void FirstPersonMode::drawDeck(SDL_Surface *screen)
 +{
-+	if (_isoFlight.on || _deck.hintView < 0 || !screen) return;
++	if (_isoFlight.on || !screen) return;
 +	const bool hints = !_deck.wheel;
-+	if (hints && (!Options::fpsControllerHints || SDL_GetTicks() - _deck.hintTime > 4200 || _save->getSide() != FACTION_PLAYER)) return;
++	if (hints && (_deck.hintView < 0 || !Options::fpsControllerHints || SDL_GetTicks() - _deck.hintTime > 4200 || _save->getSide() != FACTION_PLAYER)) return;
 +	const int size = isActive() ? std::clamp(Options::fpsMinimap,0,3) : -1;
 +	// Fit the temporary tips between the inset and compass, even at 320x200.
 +	const bool inset = hints && _minimap.frame && _minimap.frame->getVisible();
@@ -60537,6 +60554,8 @@ index 000000000..53ca17429
 +	_deck.overlay->setX(inset ? start+(space-w)/2 : (screen->w-w)/2);
 +	_deck.overlay->setY(hints ? 17 + toScreenY(readinessInset()) : (screen->h-h)/2);
 +	_deck.overlay->blit(screen);
++	// Count only hints that actually fitted and appeared, never the wheel.
++	if (hints) _deckHintsShown |= 1u << _deck.hintView;
 +}
 +}
 +#endif
@@ -141173,7 +141192,7 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..bb9df06a8
+index 000000000..24a538720
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
 @@ -0,0 +1,1691 @@
@@ -141577,7 +141596,7 @@ index 000000000..bb9df06a8
 +	// speed on a graphics card), two settings players commonly change (the shot's preview, realistic hitboxes),
 +	// and what goes by the hand and the habit, which no preset can know. ("Voxel units" was here too: it is
 +	// experimental, under Advanced only, the very last, the owner's word.)
-+	for (const char *id : { "fpsPreset", "fpsRenderer", "fpsGraphicsDetail", "fpsRenderScale", "fpsTrajectory", "fpsSpriteHitboxes", "fpsMouseSensitivity", "fpsController", "fpsSoldierReadiness", "fpsStartInFirstPerson", "fpsGameOptions" })
++	for (const char *id : { "fpsPreset", "fpsRenderer", "fpsGraphicsDetail", "fpsRenderScale", "fpsTrajectory", "fpsSpriteHitboxes", "fpsMouseSensitivity", "fpsController", "fpsControllerHints", "fpsSoldierReadiness", "fpsStartInFirstPerson", "fpsGameOptions" })
 +	{
 +		for (const OptionInfo &option : gathered)
 +		{

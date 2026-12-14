@@ -164,7 +164,7 @@ public:
 #if !SDL_VERSION_ATLEAST(2, 0, 0)
 	static FirstPersonMode *controllerMode(BattlescapeState *state);
 	bool deckFreeCamera() const { return _isoFree; }
-	bool deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now);
+	bool deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now, bool usingPad);
 	void resetDeck();
 #endif
 	/// Puts our surfaces right after the screen was resized, and remakes the 3D view at the new size.
@@ -317,6 +317,8 @@ public:
 	bool vrHudPicture(FirstPerson::VrPicture &picture);
 
 private:
+	// Each view's hint survives input resets and reopening the options screen.
+	unsigned _deckHintsShown = 0;
 #if !SDL_VERSION_ATLEAST(2, 0, 0)
 	// Input, wheel and hints live with this battle, never with a save file.
 	struct DeckControls

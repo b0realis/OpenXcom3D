@@ -927,7 +927,7 @@ en-US:
   STR_FPS_PAD_STANDARD: "Gamepad"
   STR_FPS_PAD_DECK: "Steam Deck"
   STR_FPS_CONTROLLER_HINTS: "Deck button hints"
-  STR_FPS_CONTROLLER_HINTS_DESC: "Briefly show the Deck controls when entering a battle or switching view."
+  STR_FPS_CONTROLLER_HINTS_DESC: "Show Deck controls once per view each battle, when you use the gamepad."
   STR_FPS_CONTROLLER_GYRO: "Gyro aim on L2"
   STR_FPS_CONTROLLER_GYRO_DESC: "Use the controller gyro while aiming in first person. For virtual pads use Steam Input gyro as mouse instead."
   STR_FPS_CONTROLLER_GYRO_SPEED: "Gyro sensitivity"
