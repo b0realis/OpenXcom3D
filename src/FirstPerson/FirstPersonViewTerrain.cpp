@@ -60,6 +60,7 @@
 #include <cmath>
 #include <cstring>
 #include <initializer_list>
+#include <iterator>
 #include <map>
 #include <set>
 #include <SDL.h>
@@ -2433,16 +2434,16 @@ void FirstPersonView::findMirrors()
 	// Is a world voxel a way into a craft: a door's or a curtain's, or an object's one climbs, its ramp or steps (one walks on it
 	// and it lifts the walker: not a post one merely walks past, the Avenger's back corners)? Such a part keeps its own look on
 	// the outside of our own craft along an axis it doesn't mirror (see the hull colour below and mirroredColor).
-	auto wayInAt = [&](const int world[3])
+	auto wayInAt = [&](const int world[3], bool includeRamps = true)
 	{
 		const int tileIndex = ((world[2] / 24) * mapSizeY + world[1] / 16) * mapSizeX + world[0] / 16;
 		for (int part = 0; part < 4; ++part)
 		{
 			const VoxelModel *model = tileModels[tileIndex][part];
 			if (!model || !model->color[world[2] % 24][world[1] % 16][world[0] % 16]) continue;
-			const MapData *mapData = _save->getTile(tileIndex)->getMapData((TilePart)part);
-			return model->wayThrough || (part == O_OBJECT && mapData && mapData->getTUCost(MT_WALK) < Pathfinding::INVALID_MOVE_COST
-				&& mapData->getTerrainLevel() < 0);
+			if (model->wayThrough || !includeRamps || part != O_OBJECT) return model->wayThrough;
+			const MapData *mapData = _save->getTile(tileIndex)->getMapData(O_OBJECT);
+			return mapData && mapData->getTUCost(MT_WALK) < Pathfinding::INVALID_MOVE_COST && mapData->getTerrainLevel() < 0;
 		}
 		return false;
 	};
@@ -2602,6 +2603,15 @@ void FirstPersonView::findMirrors()
 					int nextVoxel[3] = { worldVoxel[0], worldVoxel[1], worldVoxel[2] };
 					++nextVoxel[axis];
 					if (!solidAt(nextVoxel[0], nextVoxel[1], nextVoxel[2], -1)) mirror.pos[axis].push_back((Sint16)worldVoxel[axis]);
+				}
+				// A solid UFO panel opposite a door needs the hull beside that door. Mark the row
+				// once from the closed geometry so opening the door can't change the other side (#353).
+				if (!mirror.ownCraft && mirror.start[axis][row] < (int)mirror.pos[axis].size())
+				{
+					worldVoxel[axis] = mirror.pos[axis].back();
+					Sint16 &skin = mirror.outer[axis][row];
+					if (std::abs(mirror.sum[axis] - skin - worldVoxel[axis]) <= 16 && wayInAt(worldVoxel, false))
+						skin = (Sint16)(-2 - skin);
 				}
 			}
 			mirror.start[axis][rowCount] = (int)mirror.pos[axis].size();
@@ -3715,7 +3725,9 @@ Uint8 FirstPersonView::mirroredColor(const Hit &hit, int axis, bool skinOnly, bo
 	}
 
 	// Is the hit voxel the craft's outer skin (the first voxel of its row from the west / north)?
-	const bool onSkin = mirror.outer[axis][upPos * acrossSize + acrossPos] == worldVoxel[axis];
+	const int skin = mirror.outer[axis][upPos * acrossSize + acrossPos];
+	const bool oppositeDoor = !mirror.ownCraft && skin == -2 - worldVoxel[axis];
+	const bool onSkin = skin == worldVoxel[axis] || oppositeDoor;
 	if (skinOnly && !onSkin)
 	{
 		return 0;
@@ -3735,7 +3747,7 @@ Uint8 FirstPersonView::mirroredColor(const Hit &hit, int axis, bool skinOnly, bo
 	{
 		if (skinOnly || hit.part < 0) return 0;
 		// (a way in on the outside, the ramp: its own look, see findMirrors)
-		if (mirror.outer[axis][upPos * acrossSize + acrossPos] == -2 - worldVoxel[axis]) return 0;
+		if (skin == -2 - worldVoxel[axis]) return 0;
 		const TileView &tileView = _tileViews[hit.tile];
 		const VoxelModel *own = tileView.part[hit.part];
 		if (!own) return 0;
@@ -3796,13 +3808,19 @@ Uint8 FirstPersonView::mirroredColor(const Hit &hit, int axis, bool skinOnly, bo
 	// Look on the hit voxel's own row first, then on the rows beside it (across, then up and
 	// down, then further across): offsets as { across, up }.
 	static const int NearbyRows[][2] = { { 0, 0 }, { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 }, { -2, 0 }, { 2, 0 }, { -3, 0 }, { 3, 0 } };
-	for (const auto &rowOffset : NearbyRows)
+	// Across a doorway, keep the same column of the adjacent hull tile. Searching a few
+	// voxels sideways would smear its rim and leave the cabin artwork in the middle.
+	static const int BesideDoor[][2] = { { -16, 0 }, { 16, 0 } };
+	const auto *rows = oppositeDoor ? BesideDoor : NearbyRows;
+	const size_t rowCount = oppositeDoor ? std::size(BesideDoor) : std::size(NearbyRows);
+	for (size_t i = 0; i < rowCount; ++i)
 	{
-		const int rowAcross = acrossPos + rowOffset[0], rowUp = upPos + rowOffset[1];
+		const int rowAcross = acrossPos + rows[i][0], rowUp = upPos + rows[i][1];
 		if (rowAcross < 0 || rowAcross >= acrossSize || rowUp < 0 || rowUp >= mirror.size[2]) continue;
 
 		// The row's open east / south faces, positions along the axis in increasing order.
 		const int row = rowUp * acrossSize + rowAcross;
+		if (oppositeDoor && mirror.outer[axis][row] != worldVoxel[axis]) continue;
 		const Sint16 *rowFirst = mirror.pos[axis].data() + mirror.start[axis][row],
 			*rowEnd = mirror.pos[axis].data() + mirror.start[axis][row + 1];
 		if (rowFirst == rowEnd) continue;

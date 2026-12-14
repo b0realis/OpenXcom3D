@@ -1771,8 +1771,9 @@ uint paneSlant(vec3 point)
 }
 #endif
 
-uint voxelColorAt(ivec3 world, bool nextFrame, int onlyPart, bool noWaysThrough)
+uint voxelColorAt(ivec3 world, bool nextFrame, int onlyPart, bool noWaysThrough, out uint sourceModel)
 {
+	sourceModel = 0u;
 	if (world.x < 0 || world.y < 0 || world.z < 0 || world.x >= uSize.x * 16 || world.y >= uSize.y * 16 || world.z >= uSize.z * 24) return 0u;
 	int tile = ((world.z / 24) * uSize.y + world.y / 16) * uSize.x + world.x / 16;
 	uvec4 now = texelFetch(uTiles, tile * 4), next = texelFetch(uTiles, tile * 4 + 2);
@@ -1784,10 +1785,25 @@ uint voxelColorAt(ivec3 world, bool nextFrame, int onlyPart, bool noWaysThrough)
 		uint model = nextFrame && nextParts[part] != 0u ? nextParts[part] : parts[part];
 		if (model != 0u && noWaysThrough && (texelFetch(uModelInfo, int(model)).x & 16u) != 0u) continue; // (a door, a curtain: VoxelModel::wayThrough)
 		uint color = model != 0u ? modelColor(model, ivec3(world.x % 16, world.y % 16, world.z % 24)) : 0u;
-		if (color != 0u) return color;
+		if (color != 0u)
+		{
+			sourceModel = model;
+			return color;
+		}
 	}
 	return 0u;
 }
+
+uint voxelColorAt(ivec3 world, bool nextFrame, int onlyPart, bool noWaysThrough)
+{
+	uint unused;
+	return voxelColorAt(world, nextFrame, onlyPart, noWaysThrough, unused);
+}
+
+// Hidden wall faces may borrow a display across a room or across a craft.
+// Its animation mask and material belong to the same voxel as its colour.
+uint paintedDonor = 0u;
+ivec3 paintedVoxel = ivec3(0);
 
 const ivec2 NearbyRows[9] = ivec2[9](ivec2(0, 0), ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1), ivec2(-2, 0), ivec2(2, 0), ivec2(-3, 0), ivec2(3, 0));
 
@@ -1796,6 +1812,7 @@ bool mirrorOwnSkin = false;
 uint mirroredColor(Hit hit, int hitTile, int axis, bool skinOnly, bool nextFrame)
 {
 	mirrorOwnSkin = false;
+	paintedDonor = 0u;
 	int craftId = int(texelFetch(uTiles, hitTile * 4 + 3).x) - 1;
 	if (craftId < 0)
 	{
@@ -1826,7 +1843,9 @@ uint mirroredColor(Hit hit, int hitTile, int axis, bool skinOnly, bool nextFrame
 	{
 		return 0u;
 	}
-	bool onSkin = texelFetch(uMirrors, outerRows + upPos * acrossSize + acrossPos).r == worldVoxel[axis];
+	int skin = texelFetch(uMirrors, outerRows + upPos * acrossSize + acrossPos).r;
+	bool oppositeDoor = mirrorKind == 1 && skin == -2 - worldVoxel[axis];
+	bool onSkin = skin == worldVoxel[axis] || oppositeDoor;
 	if (skinOnly && !onSkin)
 	{
 		return 0u;
@@ -1837,7 +1856,7 @@ uint mirroredColor(Hit hit, int hitTile, int axis, bool skinOnly, bool nextFrame
 	if ((mirrorKind & 255) == 3)
 	{
 		if (skinOnly || hit.part < 0) return 0u;
-		if (texelFetch(uMirrors, outerRows + upPos * acrossSize + acrossPos).r == -2 - worldVoxel[axis]) return 0u; // (a way in on the outside, the ramp: its own look)
+		if (skin == -2 - worldVoxel[axis]) return 0u; // (a way in on the outside, the ramp: its own look)
 		uvec4 partsHere = texelFetch(uTiles, hitTile * 4);
 		uint own = hit.part == 0 ? partsHere.x & 0xFFFFu : hit.part == 1 ? partsHere.x >> 16 : hit.part == 2 ? partsHere.y & 0xFFFFu : partsHere.y >> 16;
 		if (own == 0u) return 0u;
@@ -1891,11 +1910,14 @@ uint mirroredColor(Hit hit, int hitTile, int axis, bool skinOnly, bool nextFrame
 		return hullColor;
 	}
 	int mirroredPos = sum - worldVoxel[axis];
-	for (int nearby = 0; nearby < 9; ++nearby)
+	// Match FirstPersonView::mirroredColor. Continue the hull beside a door at tile spacing.
+	for (int nearby = 0; nearby < (oppositeDoor ? 2 : 9); ++nearby)
 	{
-		int rowAcross = acrossPos + NearbyRows[nearby].x, rowUp = upPos + NearbyRows[nearby].y;
+		ivec2 offset = oppositeDoor ? ivec2(nearby == 0 ? -16 : 16, 0) : NearbyRows[nearby];
+		int rowAcross = acrossPos + offset.x, rowUp = upPos + offset.y;
 		if (rowAcross < 0 || rowAcross >= acrossSize || rowUp < 0 || rowUp >= size.z) continue;
 		int row = rowUp * acrossSize + rowAcross;
+		if (oppositeDoor && texelFetch(uMirrors, outerRows + row).r != worldVoxel[axis]) continue;
 		int rowFirst = posRows + texelFetch(uMirrors, startRows + row).r, rowEnd = posRows + texelFetch(uMirrors, startRows + row + 1).r;
 		if (rowFirst == rowEnd) continue;
 		int bestPos = -1;
@@ -1930,29 +1952,26 @@ uint mirroredColor(Hit hit, int hitTile, int axis, bool skinOnly, bool nextFrame
 		sourceVoxel[axis] = bestPos;
 		sourceVoxel[1 - axis] = lo[1 - axis] + rowAcross;
 		sourceVoxel.z = lo.z + rowUp;
-		uint color = voxelColorAt(sourceVoxel, nextFrame, onSkin ? -1 : hit.part, true);
-#ifdef RELIEF
+		uint donor;
+		uint color = voxelColorAt(sourceVoxel, nextFrame, onSkin ? -1 : hit.part, true, donor);
 		if (color != 0u && table(BlackRow, color) == 0u)
 		{
+#ifdef RELIEF
 			reliefMirroredFrom = sourceVoxel;
 			reliefMirroredPart = onSkin ? -1 : hit.part;
 			reliefMirrorAxis = axis;
-		}
 #endif
-		if (color != 0u && table(BlackRow, color) == 0u)
-		{
-			mirrorOwnSkin = onSkin && texelFetch(uMirrors, header + 8 + axis).r == 2;
+			if (!onSkin && hit.part == axis + 1)
+			{
+				paintedDonor = donor;
+				paintedVoxel = sourceVoxel % CellVoxels;
+			}
+			mirrorOwnSkin = onSkin && mirrorKind == 2;
 			return color;
 		}
 	}
 	return 0u;
 }
-
-// What wallPaintColor last painted from (setting "Liquid screens": a hidden face in a display's show across the room
-// ripples and mirrors where the show is, see shadeHit): the donor's model, whether a west wall, the column of its face.
-uint paintedDonor = 0u;
-bool paintedDonorWest = false;
-int paintedAlong = 0;
 
 /**
  * A liquid screen's show at a voxel (setting "Liquid screens"): a pixel its animation changes (mask plane 1 on its voxels
@@ -2029,8 +2048,7 @@ uint wallPaintColor(Hit hit, int hitTile, uint parts[4], uint ownColor, bool nex
 			if (color != 0u)
 			{
 				paintedDonor = donor;
-				paintedDonorWest = donorWest;
-				paintedAlong = along;
+				paintedVoxel = donorWest ? ivec3(0, along, hit.voxel.z) : ivec3(along, 0, hit.voxel.z);
 				return color;
 			}
 		}
@@ -2555,14 +2573,13 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 			onPond = onScreen;
 			glassScreen = (info.x & 256u) != 0u;
 		}
-		else if (look.from == 4 && !hit.ghost)
+		else if (!hit.ghost && (look.from == 4 || (look.from == 2 && !ownColorAllRound && paintedDonor != 0u)))
 		{
-			// (a wall's hidden face in a liquid or glass screen's show across the room: it mirrors as the screen does, where
-			// the show is; GitHub issue #272)
+			// Only the borrowed screen pixels get the donor's reflection (#272, #353).
 			uvec4 donorInfo = texelFetch(uModelInfo, int(paintedDonor));
 			if ((donorInfo.x >> 16) != 0u && (uLiquidScreens != 0 || (donorInfo.x & 256u) != 0u))
 			{
-				onScreen = screenShows(paintedDonor, donorInfo, baseColor, paintedDonorWest ? ivec3(0, paintedAlong, voxel.z) : ivec3(paintedAlong, 0, voxel.z));
+				onScreen = screenShows(paintedDonor, donorInfo, baseColor, paintedVoxel);
 				onPond = onScreen;
 				glassScreen = (donorInfo.x & 256u) != 0u;
 			}

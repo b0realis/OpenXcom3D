@@ -42761,10 +42761,10 @@ index 000000000..bab98a04e
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..42c414c0c
+index 000000000..061849757
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,5181 @@
+@@ -0,0 +1,5198 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -44538,8 +44538,9 @@ index 000000000..42c414c0c
 +}
 +#endif
 +
-+uint voxelColorAt(ivec3 world, bool nextFrame, int onlyPart, bool noWaysThrough)
++uint voxelColorAt(ivec3 world, bool nextFrame, int onlyPart, bool noWaysThrough, out uint sourceModel)
 +{
++	sourceModel = 0u;
 +	if (world.x < 0 || world.y < 0 || world.z < 0 || world.x >= uSize.x * 16 || world.y >= uSize.y * 16 || world.z >= uSize.z * 24) return 0u;
 +	int tile = ((world.z / 24) * uSize.y + world.y / 16) * uSize.x + world.x / 16;
 +	uvec4 now = texelFetch(uTiles, tile * 4), next = texelFetch(uTiles, tile * 4 + 2);
@@ -44551,10 +44552,25 @@ index 000000000..42c414c0c
 +		uint model = nextFrame && nextParts[part] != 0u ? nextParts[part] : parts[part];
 +		if (model != 0u && noWaysThrough && (texelFetch(uModelInfo, int(model)).x & 16u) != 0u) continue; // (a door, a curtain: VoxelModel::wayThrough)
 +		uint color = model != 0u ? modelColor(model, ivec3(world.x % 16, world.y % 16, world.z % 24)) : 0u;
-+		if (color != 0u) return color;
++		if (color != 0u)
++		{
++			sourceModel = model;
++			return color;
++		}
 +	}
 +	return 0u;
 +}
++
++uint voxelColorAt(ivec3 world, bool nextFrame, int onlyPart, bool noWaysThrough)
++{
++	uint unused;
++	return voxelColorAt(world, nextFrame, onlyPart, noWaysThrough, unused);
++}
++
++// Hidden wall faces may borrow a display across a room or across a craft.
++// Its animation mask and material belong to the same voxel as its colour.
++uint paintedDonor = 0u;
++ivec3 paintedVoxel = ivec3(0);
 +
 +const ivec2 NearbyRows[9] = ivec2[9](ivec2(0, 0), ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1), ivec2(-2, 0), ivec2(2, 0), ivec2(-3, 0), ivec2(3, 0));
 +
@@ -44563,6 +44579,7 @@ index 000000000..42c414c0c
 +uint mirroredColor(Hit hit, int hitTile, int axis, bool skinOnly, bool nextFrame)
 +{
 +	mirrorOwnSkin = false;
++	paintedDonor = 0u;
 +	int craftId = int(texelFetch(uTiles, hitTile * 4 + 3).x) - 1;
 +	if (craftId < 0)
 +	{
@@ -44593,7 +44610,9 @@ index 000000000..42c414c0c
 +	{
 +		return 0u;
 +	}
-+	bool onSkin = texelFetch(uMirrors, outerRows + upPos * acrossSize + acrossPos).r == worldVoxel[axis];
++	int skin = texelFetch(uMirrors, outerRows + upPos * acrossSize + acrossPos).r;
++	bool oppositeDoor = mirrorKind == 1 && skin == -2 - worldVoxel[axis];
++	bool onSkin = skin == worldVoxel[axis] || oppositeDoor;
 +	if (skinOnly && !onSkin)
 +	{
 +		return 0u;
@@ -44604,7 +44623,7 @@ index 000000000..42c414c0c
 +	if ((mirrorKind & 255) == 3)
 +	{
 +		if (skinOnly || hit.part < 0) return 0u;
-+		if (texelFetch(uMirrors, outerRows + upPos * acrossSize + acrossPos).r == -2 - worldVoxel[axis]) return 0u; // (a way in on the outside, the ramp: its own look)
++		if (skin == -2 - worldVoxel[axis]) return 0u; // (a way in on the outside, the ramp: its own look)
 +		uvec4 partsHere = texelFetch(uTiles, hitTile * 4);
 +		uint own = hit.part == 0 ? partsHere.x & 0xFFFFu : hit.part == 1 ? partsHere.x >> 16 : hit.part == 2 ? partsHere.y & 0xFFFFu : partsHere.y >> 16;
 +		if (own == 0u) return 0u;
@@ -44658,11 +44677,14 @@ index 000000000..42c414c0c
 +		return hullColor;
 +	}
 +	int mirroredPos = sum - worldVoxel[axis];
-+	for (int nearby = 0; nearby < 9; ++nearby)
++	// Match FirstPersonView::mirroredColor. Continue the hull beside a door at tile spacing.
++	for (int nearby = 0; nearby < (oppositeDoor ? 2 : 9); ++nearby)
 +	{
-+		int rowAcross = acrossPos + NearbyRows[nearby].x, rowUp = upPos + NearbyRows[nearby].y;
++		ivec2 offset = oppositeDoor ? ivec2(nearby == 0 ? -16 : 16, 0) : NearbyRows[nearby];
++		int rowAcross = acrossPos + offset.x, rowUp = upPos + offset.y;
 +		if (rowAcross < 0 || rowAcross >= acrossSize || rowUp < 0 || rowUp >= size.z) continue;
 +		int row = rowUp * acrossSize + rowAcross;
++		if (oppositeDoor && texelFetch(uMirrors, outerRows + row).r != worldVoxel[axis]) continue;
 +		int rowFirst = posRows + texelFetch(uMirrors, startRows + row).r, rowEnd = posRows + texelFetch(uMirrors, startRows + row + 1).r;
 +		if (rowFirst == rowEnd) continue;
 +		int bestPos = -1;
@@ -44697,29 +44719,26 @@ index 000000000..42c414c0c
 +		sourceVoxel[axis] = bestPos;
 +		sourceVoxel[1 - axis] = lo[1 - axis] + rowAcross;
 +		sourceVoxel.z = lo.z + rowUp;
-+		uint color = voxelColorAt(sourceVoxel, nextFrame, onSkin ? -1 : hit.part, true);
-+#ifdef RELIEF
++		uint donor;
++		uint color = voxelColorAt(sourceVoxel, nextFrame, onSkin ? -1 : hit.part, true, donor);
 +		if (color != 0u && table(BlackRow, color) == 0u)
 +		{
++#ifdef RELIEF
 +			reliefMirroredFrom = sourceVoxel;
 +			reliefMirroredPart = onSkin ? -1 : hit.part;
 +			reliefMirrorAxis = axis;
-+		}
 +#endif
-+		if (color != 0u && table(BlackRow, color) == 0u)
-+		{
-+			mirrorOwnSkin = onSkin && texelFetch(uMirrors, header + 8 + axis).r == 2;
++			if (!onSkin && hit.part == axis + 1)
++			{
++				paintedDonor = donor;
++				paintedVoxel = sourceVoxel % CellVoxels;
++			}
++			mirrorOwnSkin = onSkin && mirrorKind == 2;
 +			return color;
 +		}
 +	}
 +	return 0u;
 +}
-+
-+// What wallPaintColor last painted from (setting "Liquid screens": a hidden face in a display's show across the room
-+// ripples and mirrors where the show is, see shadeHit): the donor's model, whether a west wall, the column of its face.
-+uint paintedDonor = 0u;
-+bool paintedDonorWest = false;
-+int paintedAlong = 0;
 +
 +/**
 + * A liquid screen's show at a voxel (setting "Liquid screens"): a pixel its animation changes (mask plane 1 on its voxels
@@ -44796,8 +44815,7 @@ index 000000000..42c414c0c
 +			if (color != 0u)
 +			{
 +				paintedDonor = donor;
-+				paintedDonorWest = donorWest;
-+				paintedAlong = along;
++				paintedVoxel = donorWest ? ivec3(0, along, hit.voxel.z) : ivec3(along, 0, hit.voxel.z);
 +				return color;
 +			}
 +		}
@@ -45322,14 +45340,13 @@ index 000000000..42c414c0c
 +			onPond = onScreen;
 +			glassScreen = (info.x & 256u) != 0u;
 +		}
-+		else if (look.from == 4 && !hit.ghost)
++		else if (!hit.ghost && (look.from == 4 || (look.from == 2 && !ownColorAllRound && paintedDonor != 0u)))
 +		{
-+			// (a wall's hidden face in a liquid or glass screen's show across the room: it mirrors as the screen does, where
-+			// the show is; GitHub issue #272)
++			// Only the borrowed screen pixels get the donor's reflection (#272, #353).
 +			uvec4 donorInfo = texelFetch(uModelInfo, int(paintedDonor));
 +			if ((donorInfo.x >> 16) != 0u && (uLiquidScreens != 0 || (donorInfo.x & 256u) != 0u))
 +			{
-+				onScreen = screenShows(paintedDonor, donorInfo, baseColor, paintedDonorWest ? ivec3(0, paintedAlong, voxel.z) : ivec3(paintedAlong, 0, voxel.z));
++				onScreen = screenShows(paintedDonor, donorInfo, baseColor, paintedVoxel);
 +				onPond = onScreen;
 +				glassScreen = (donorInfo.x & 256u) != 0u;
 +			}
@@ -88153,7 +88170,7 @@ index 000000000..6ed1e875d
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..439f530e4
+index 000000000..935990121
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
 @@ -0,0 +1,2798 @@
@@ -89590,7 +89607,7 @@ index 000000000..439f530e4
 +		bool ownCraft = false;        // one of X-COM's own crafts (not a UFO): its hidden half is the shown half's mirror image (see buildCraftCopies)
 +		std::vector<int> start[2];    // per voxel row along x / y: where its surfaces begin in pos
 +		std::vector<Sint16> pos[2];   // voxels on those rows whose east / south face is open, in order
-+		std::vector<Sint16> outer[2]; // per row: the craft's first voxel from the west / north, -1 none (also along an axis our own craft doesn't mirror, see hull: there a way in's, its ramp's, as -2 - its place)
++		std::vector<Sint16> outer[2]; // first voxel from west / north, -1 none. -2 - position marks a doorway opposite on a UFO, or a way in on our own unmirrored skin
 +		std::vector<Sint16> farEnd[2]; // (not "far": a macro in windows.h) along an axis our own craft doesn't mirror: per row its last voxel (its skin on the side the art shows), -1 none
 +		Uint8 hull = 0;               // our own craft's hull colour, for its faces the art never shows along an axis it doesn't mirror (0: none; see findMirrors)
 +	};
@@ -112813,10 +112830,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..82d29d2ee
+index 000000000..f347771a2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,9055 @@
+@@ -0,0 +1,9073 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -112879,6 +112896,7 @@ index 000000000..82d29d2ee
 +#include <cmath>
 +#include <cstring>
 +#include <initializer_list>
++#include <iterator>
 +#include <map>
 +#include <set>
 +#include <SDL.h>
@@ -115252,16 +115270,16 @@ index 000000000..82d29d2ee
 +	// Is a world voxel a way into a craft: a door's or a curtain's, or an object's one climbs, its ramp or steps (one walks on it
 +	// and it lifts the walker: not a post one merely walks past, the Avenger's back corners)? Such a part keeps its own look on
 +	// the outside of our own craft along an axis it doesn't mirror (see the hull colour below and mirroredColor).
-+	auto wayInAt = [&](const int world[3])
++	auto wayInAt = [&](const int world[3], bool includeRamps = true)
 +	{
 +		const int tileIndex = ((world[2] / 24) * mapSizeY + world[1] / 16) * mapSizeX + world[0] / 16;
 +		for (int part = 0; part < 4; ++part)
 +		{
 +			const VoxelModel *model = tileModels[tileIndex][part];
 +			if (!model || !model->color[world[2] % 24][world[1] % 16][world[0] % 16]) continue;
-+			const MapData *mapData = _save->getTile(tileIndex)->getMapData((TilePart)part);
-+			return model->wayThrough || (part == O_OBJECT && mapData && mapData->getTUCost(MT_WALK) < Pathfinding::INVALID_MOVE_COST
-+				&& mapData->getTerrainLevel() < 0);
++			if (model->wayThrough || !includeRamps || part != O_OBJECT) return model->wayThrough;
++			const MapData *mapData = _save->getTile(tileIndex)->getMapData(O_OBJECT);
++			return mapData && mapData->getTUCost(MT_WALK) < Pathfinding::INVALID_MOVE_COST && mapData->getTerrainLevel() < 0;
 +		}
 +		return false;
 +	};
@@ -115421,6 +115439,15 @@ index 000000000..82d29d2ee
 +					int nextVoxel[3] = { worldVoxel[0], worldVoxel[1], worldVoxel[2] };
 +					++nextVoxel[axis];
 +					if (!solidAt(nextVoxel[0], nextVoxel[1], nextVoxel[2], -1)) mirror.pos[axis].push_back((Sint16)worldVoxel[axis]);
++				}
++				// A solid UFO panel opposite a door needs the hull beside that door. Mark the row
++				// once from the closed geometry so opening the door can't change the other side (#353).
++				if (!mirror.ownCraft && mirror.start[axis][row] < (int)mirror.pos[axis].size())
++				{
++					worldVoxel[axis] = mirror.pos[axis].back();
++					Sint16 &skin = mirror.outer[axis][row];
++					if (std::abs(mirror.sum[axis] - skin - worldVoxel[axis]) <= 16 && wayInAt(worldVoxel, false))
++						skin = (Sint16)(-2 - skin);
 +				}
 +			}
 +			mirror.start[axis][rowCount] = (int)mirror.pos[axis].size();
@@ -116534,7 +116561,9 @@ index 000000000..82d29d2ee
 +	}
 +
 +	// Is the hit voxel the craft's outer skin (the first voxel of its row from the west / north)?
-+	const bool onSkin = mirror.outer[axis][upPos * acrossSize + acrossPos] == worldVoxel[axis];
++	const int skin = mirror.outer[axis][upPos * acrossSize + acrossPos];
++	const bool oppositeDoor = !mirror.ownCraft && skin == -2 - worldVoxel[axis];
++	const bool onSkin = skin == worldVoxel[axis] || oppositeDoor;
 +	if (skinOnly && !onSkin)
 +	{
 +		return 0;
@@ -116554,7 +116583,7 @@ index 000000000..82d29d2ee
 +	{
 +		if (skinOnly || hit.part < 0) return 0;
 +		// (a way in on the outside, the ramp: its own look, see findMirrors)
-+		if (mirror.outer[axis][upPos * acrossSize + acrossPos] == -2 - worldVoxel[axis]) return 0;
++		if (skin == -2 - worldVoxel[axis]) return 0;
 +		const TileView &tileView = _tileViews[hit.tile];
 +		const VoxelModel *own = tileView.part[hit.part];
 +		if (!own) return 0;
@@ -116615,13 +116644,19 @@ index 000000000..82d29d2ee
 +	// Look on the hit voxel's own row first, then on the rows beside it (across, then up and
 +	// down, then further across): offsets as { across, up }.
 +	static const int NearbyRows[][2] = { { 0, 0 }, { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 }, { -2, 0 }, { 2, 0 }, { -3, 0 }, { 3, 0 } };
-+	for (const auto &rowOffset : NearbyRows)
++	// Across a doorway, keep the same column of the adjacent hull tile. Searching a few
++	// voxels sideways would smear its rim and leave the cabin artwork in the middle.
++	static const int BesideDoor[][2] = { { -16, 0 }, { 16, 0 } };
++	const auto *rows = oppositeDoor ? BesideDoor : NearbyRows;
++	const size_t rowCount = oppositeDoor ? std::size(BesideDoor) : std::size(NearbyRows);
++	for (size_t i = 0; i < rowCount; ++i)
 +	{
-+		const int rowAcross = acrossPos + rowOffset[0], rowUp = upPos + rowOffset[1];
++		const int rowAcross = acrossPos + rows[i][0], rowUp = upPos + rows[i][1];
 +		if (rowAcross < 0 || rowAcross >= acrossSize || rowUp < 0 || rowUp >= mirror.size[2]) continue;
 +
 +		// The row's open east / south faces, positions along the axis in increasing order.
 +		const int row = rowUp * acrossSize + rowAcross;
++		if (oppositeDoor && mirror.outer[axis][row] != worldVoxel[axis]) continue;
 +		const Sint16 *rowFirst = mirror.pos[axis].data() + mirror.start[axis][row],
 +			*rowEnd = mirror.pos[axis].data() + mirror.start[axis][row + 1];
 +		if (rowFirst == rowEnd) continue;

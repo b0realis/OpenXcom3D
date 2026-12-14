@@ -182,6 +182,12 @@ struct TileCache { friend auto member(TileCache); };
 template struct AutoAccess<TileCache, &Tile::_cache>;
 struct TileViews { friend auto member(TileViews); };
 template struct AutoAccess<TileViews, &FirstPersonView::_tileViews>;
+struct CraftMirrors { friend auto member(CraftMirrors); };
+template struct AutoAccess<CraftMirrors, &FirstPersonView::_mirrors>;
+struct TileMirror { friend auto member(TileMirror); };
+template struct AutoAccess<TileMirror, &FirstPersonView::_mirrorOfTile>;
+struct MirrorColour { friend auto member(MirrorColour); };
+template struct AutoAccess<MirrorColour, &FirstPersonView::mirroredColor>;
 struct TileFlags { friend auto member(TileFlags); };
 template struct AutoAccess<TileFlags, &FirstPersonView::_tileFlags>;
 struct Colours { friend auto member(Colours); };
@@ -1939,6 +1945,100 @@ static void checkEffectEdges()
 	std::cout << "ISO_EFFECT_EDGES_OK: partial smoke blocks, moving and extinguished lights" << std::endl;
 }
 
+// A four-panel hull opposite a double door, with a liquid display on the inside (#353).
+static void checkHullMirror(FirstPersonView &view, FirstPersonGpu *gpu)
+{
+	auto &tiles = view.*member(TileViews{});
+	auto &flags = view.*member(TileFlags{});
+	auto &mirrors = view.*member(CraftMirrors{});
+	auto &ids = view.*member(TileMirror{});
+	const auto savedTiles = tiles;
+	const auto savedFlags = flags;
+	FirstPersonView::VoxelModel hull{}, screen{}, door{};
+	Uint16 solid[24][16]{};
+	for (int z = 0; z < 24; ++z)
+	{
+		solid[z][0] = 0xffff;
+		for (int x = 0; x < 16; ++x)
+		{
+			hull.color[z][0][x] = 96;
+			screen.color[z][0][x] = door.color[z][0][x] = 200;
+		}
+		screen.screen[z] = 0xffff;
+	}
+	door.wayThrough = true;
+	screen.stillWater = 1 << 6; // Colour 200 is outside this group. Only the screen mask can match.
+	ids.assign(16, 0);
+	mirrors.resize(1);
+	auto &mirror = mirrors.front();
+	mirror.size[0] = mirror.size[1] = 64;
+	mirror.size[2] = 24;
+	mirror.sum[1] = 64;
+	mirror.symmetric[1] = true;
+	for (int row = 0; row < 64 * 24; ++row)
+	{
+		const int column = row % 64 / 16;
+		mirror.outer[1].push_back(column == 1 || column == 2 ? -2 - 16 : 16);
+		mirror.start[1].push_back(2 * row);
+		mirror.pos[1].insert(mirror.pos[1].end(), {16, 48});
+	}
+	mirror.start[1].push_back((int)mirror.pos[1].size());
+	for (int i : {4,5,6,7,12,13,14,15})
+	{
+		tiles[i].part[2] = i < 8 ? &screen : (i == 13 || i == 14) ? &door : &hull;
+		tiles[i].max[2] = 23;
+		tiles[i].solid = solid;
+		flags[i] = FirstPersonView::TileTraced | (23 << 3);
+	}
+	FirstPersonView::Hit hit{};
+	hit.axis = 1;
+	hit.part = O_NORTHWALL;
+	hit.voxel[2] = 12;
+	auto colour = [&](int tile) {
+		hit.tile = tile;
+		return (view.*member(MirrorColour{}))(hit, 1, false, false, nullptr);
+	};
+	for (int x = 0; x < 16; ++x)
+	{
+		hit.voxel[0] = x;
+		require(colour(5) == 96 && colour(6) == 96, "Interior or door paint on the hull");
+		require(colour(13) == 0 && colour(14) == 0, "Door lost its own paint");
+		require(colour(12) == 200, "Mirrored display lost its artwork");
+	}
+	tiles[13].part[2] = tiles[14].part[2] = nullptr;
+	require(colour(5) == 96 && colour(6) == 96, "Opening the door changed the opposite hull");
+	tiles[13].part[2] = tiles[14].part[2] = &door;
+	const int w = view.getWidth(), h = view.getHeight();
+	std::vector<Uint8> terrain(w*h), glow(w*h);
+	std::vector<float> depth(w*h);
+	FirstPersonGpu::Output out{};
+	out.color = terrain.data(); out.depth = depth.data(); out.glow = glow.data(); out.colorPitch = w;
+	view.setFieldOfView(45, 1);
+	FirstPersonGpu::Frame frame{};
+	FirstPersonViewGpuAccess::fillFrame(view, frame, 1);
+	frame.clipTop = 24; frame.maxDistance = 128; frame.samples = frame.rayScale = 1;
+	frame.reflections = true;
+	for (int i = 0; i < 3; ++i) frame.forward[i] = frame.right[i] = frame.up[i] = 0;
+	frame.forward[1] = frame.up[2] = 1; frame.right[0] = -1;
+	frame.eye[2] = 12;
+	auto picture = [&](int x, int y, bool liquid) {
+		frame.eye[0] = x; frame.eye[1] = y; frame.liquidScreens = liquid;
+		std::vector<Uint32> pixels(w*h);
+		out.trueColor = pixels.data();
+		require(gpu->castRays(frame, out, nullptr), "Hull mirror draw failed");
+		return pixels;
+	};
+	const auto outside = picture(32,8,true);
+	require((terrain[(h/2)*w+w/2] & 0xf0) == 96, "GPU missed the solid panel opposite a door");
+	require(outside == picture(32,8,false), "Liquid display leaked onto the hull");
+	require(picture(8,36,true) != picture(8,36,false), "Mirrored display ignored Liquid screens");
+	tiles = savedTiles;
+	flags = savedFlags;
+	mirrors.clear();
+	ids.clear();
+	std::cout << "HULL_MIRROR_OK: double door, solid hull, liquid screen mask and toggle\n";
+}
+
 static void checkGpuBackground(FirstPersonView &view)
 {
 	Options::fpsRenderer = 1;
@@ -1985,6 +2085,7 @@ static void checkGpuBackground(FirstPersonView &view)
 	view.setPalette(palette);
 	if (width == 128)
 	{
+		checkHullMirror(view, gpu);
 		checkScopeImage(view, gpu);
 		const bool gore=Options::fpsObliterationGore, trails=Options::fpsBloodTrails;
 		Options::fpsObliterationGore=true; Options::fpsBloodTrails=false;

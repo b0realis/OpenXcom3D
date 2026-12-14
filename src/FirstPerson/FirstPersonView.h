@@ -1431,7 +1431,7 @@ private:
 		bool ownCraft = false;        // one of X-COM's own crafts (not a UFO): its hidden half is the shown half's mirror image (see buildCraftCopies)
 		std::vector<int> start[2];    // per voxel row along x / y: where its surfaces begin in pos
 		std::vector<Sint16> pos[2];   // voxels on those rows whose east / south face is open, in order
-		std::vector<Sint16> outer[2]; // per row: the craft's first voxel from the west / north, -1 none (also along an axis our own craft doesn't mirror, see hull: there a way in's, its ramp's, as -2 - its place)
+		std::vector<Sint16> outer[2]; // first voxel from west / north, -1 none. -2 - position marks a doorway opposite on a UFO, or a way in on our own unmirrored skin
 		std::vector<Sint16> farEnd[2]; // (not "far": a macro in windows.h) along an axis our own craft doesn't mirror: per row its last voxel (its skin on the side the art shows), -1 none
 		Uint8 hull = 0;               // our own craft's hull colour, for its faces the art never shows along an axis it doesn't mirror (0: none; see findMirrors)
 	};
