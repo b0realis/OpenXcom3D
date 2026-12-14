@@ -1296,6 +1296,12 @@ What `FirstPersonView` draws:
 
 ## 11. Version history
 
+### 1.19-experimental-6 (2026-12-14, pre-release)
+
+Hold **U** for movement range and **Alt** for facing in 3DIso. The optional **Soldier readiness** display shows remaining TU and warnings. New profiles preview TU and energy before walking.
+
+On Steam Deck the right stick moves the map pointer and rotates the camera in FREE. The command wheel stays open when you lift your finger. L5 toggles night vision. Pausing preserves the last first-person picture. [Release notes](docs/releases/v1.19-experimental-6.md)
+
 ### 1.19-experimental-5 (2026-12-13, pre-release)
 
 The [Steam Deck layout](#steam-deck) adds a radial menu, analog camera controls and gamepad intro skipping. The hotfix dedicates the left pad to the wheel and adds rear shortcuts for the tactical map, flashlight, night vision and hit log. Flick the left stick to rotate or change floors. Press L3 to pan with it in FREE. New Deck profiles enable automatic edge scrolling after the pointer moves. Existing profiles keep their settings.

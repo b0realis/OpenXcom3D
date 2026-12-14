@@ -41,9 +41,9 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 **But be careful!** It can be a traumatic experience.
 
-## 1.19-experimental-5 (pre-release)
+## 1.19-experimental-6 (pre-release)
 
-The fifth test build adds an editable [Steam Deck layout](docs/CONTROLLERS.md#steam-deck) and a radial menu in both battle views. It also fixes 3DIso sprite clipping on flat ground, the size of blood pools up close and Sectopod effects. [Release notes and downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19-experimental-5)
+Preview movement costs, see which soldiers are ready and check facing with **Alt**. On Steam Deck, use the right stick to point and scroll on the map. Pausing in first person keeps the battlefield visible. [Release notes and downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19-experimental-6) · [Steam Deck controls](docs/CONTROLLERS.md#steam-deck)
 
 ## New in 1.18
 
