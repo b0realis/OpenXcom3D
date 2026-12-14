@@ -2030,7 +2030,7 @@ void FirstPersonView::watchUnits()
 				cloud.color = blood.empty() ? _colors.blood[1] : blood[std::min(blood.size() - 1, (size_t)(_particles.random() * blood.size()))];
 				cloud.size = (Uint8)_particles.random(0.0f, 3.99f);
 				cloud.kind = Particles::WISP; cloud.group = Particles::EFFECT;
-				_particles.add(cloud);
+				addImpactParticle(chest, cloud);
 			}
 		}
 		else if (wounded && seen && unit != _cameraUnit)
@@ -2051,7 +2051,7 @@ void FirstPersonView::watchUnits()
 				particle.age = 0; particle.life = _particles.random(0.3f, 0.8f); particle.gravity = 160; particle.drag = 0.8f;
 				particle.color = sprayColors[i & 1]; particle.size = 2;
 				particle.kind = flesh ? Particles::LIT : Particles::GLOW; particle.group = Particles::EFFECT;
-				_particles.add(particle);
+				addImpactParticle(chest, particle);
 			}
 		}
 		// Setting "Blood on the lens": a kill of a unit that bleeds in the next tile, a blow or a hit that takes its health (not
@@ -2456,7 +2456,7 @@ Uint8 FirstPersonView::splashColorOf(const std::vector<Uint8> &blood) const
  */
 void FirstPersonView::spatterLens(const float middle[3], Uint8 splashColor, float share)
 {
-	if (_iso || _isoTurned)
+	if (_iso || _isoTurned || !_save || (int)_tileViews.size() != _save->getMapSizeXYZ())
 	{
 		return;
 	}
@@ -2464,17 +2464,13 @@ void FirstPersonView::spatterLens(const float middle[3], Uint8 splashColor, floa
 	const double dx = world[0] - _eye[0], dy = world[1] - _eye[1], dz = world[2] - _eye[2];
 	const double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
 	double screenX = 0.0, screenY = 0.0, depth = 0.0;
-	bool seen = true;
-	const int steps = (int)std::ceil(distance);
-	for (int step = 1; step < steps && seen; ++step)
-	{
-		const double along = (double)step / steps;
-		seen = !solidVoxel((int)std::floor(_eye[0] + dx * along), (int)std::floor(_eye[1] + dy * along), (int)std::floor(_eye[2] + dz * along));
-	}
-	if (!seen || distance >= LensBurstReach || !projectToScreen(world, screenX, screenY, depth) || getWidth() <= 0 || getHeight() <= 0)
+	if (distance >= LensBurstReach || !projectToScreen(world, screenX, screenY, depth) || getWidth() <= 0 || getHeight() <= 0)
 	{
 		return;
 	}
+	float eye[3] = { (float)_eye[0], (float)_eye[1], (float)_eye[2] };
+	if (FirstPersonParticles::clip(middle, eye, [this](int x, int y, int z) { return solidVoxel(x, y, z); })
+		!= FirstPersonParticles::Clear) return;
 	const float closeness = 1.0f - (float)distance / LensBurstReach;
 	const int drops = std::max(1, (int)std::lround((LensDropsLeast + (LensDropsMost - LensDropsLeast) * closeness) * share));
 	const Uint32 now = SDL_GetTicks();
@@ -2535,7 +2531,7 @@ void FirstPersonView::throwBlood(const BattleUnit *unit, const float landings[][
 			particle.color = blood.empty() ? _colors.blood[drop & 1] : blood[std::min(blood.size() - 1, (size_t)(_particles.random() * blood.size()))];
 			particle.size = (Uint8)(drop == 0 ? _particles.random(3.0f, 4.99f) : _particles.random(2.0f, 3.99f));
 			particle.kind = Particles::CHUNK; particle.group = Particles::EFFECT;
-			_particles.add(particle);
+			addImpactParticle(chest, particle);
 		}
 	}
 }
@@ -2725,7 +2721,9 @@ bool FirstPersonView::fatalShotEffect(const BattleUnit *unit, CorpseEffect effec
 	if (acid && !bloodInWater())
 		floorResidue(tile, size, acid, GorePoolRadius * size * (dissolve ? 1.5f : 1.0f));
 
-	if (!effects || !_particlesOn || !Options::fpsParticles || unit == _cameraUnit || unit->isOut()
+	// A helmet camera can be the victim. Leave the falling pieces in the
+	// world for the death camera and the next observer, as for a burst.
+	if (!effects || !_particlesOn || !Options::fpsParticles || (unit == _cameraUnit && !dissolve) || unit->isOut()
 		|| (!unit->getVisible() && !_save->getDebugMode())) return false;
 	if (effect == CorpseEffect::Electric)
 	{
@@ -2749,6 +2747,8 @@ bool FirstPersonView::fatalShotEffect(const BattleUnit *unit, CorpseEffect effec
 	double feet[3], lift = 0;
 	bodyPieces(unit, std::min(count, int(_particles.room() - ObliterationRoomKept)), pieces, feet, lift);
 	if (pieces.empty()) return false;
+	const float middle[3] = { (float)feet[0], (float)feet[1], (float)(feet[2] + 0.5 * unit->getHeight()) };
+	const size_t before = _particles.all().size();
 	for (const BodyPiece &piece : pieces)
 	{
 		P::Particle drop{};
@@ -2764,11 +2764,22 @@ bool FirstPersonView::fatalShotEffect(const BattleUnit *unit, CorpseEffect effec
 		drop.burn = 10;
 		drop.kind = P::CHUNK;
 		drop.group = P::EFFECT;
-		_particles.add(drop);
+		addImpactParticle(middle, drop);
 	}
-	// No collapse sprite will be drawn for a genuine no-corpse overkill.
-	if (unit->getOverKillDamage() > 0) charPuff(unit);
+	if (_particles.all().size() == before) return false;
+	// Stock UFO caps acid damage at zero HP. Its normal collapse would
+	// otherwise leave an intact soldier standing among the falling pieces.
+	// Keep the separate corpse item and every gameplay rule intact.
+	_charFalls[unit] = { SDL_GetTicks(), true };
+	charPuff(unit);
 	return true;
+}
+
+bool FirstPersonView::dissolvedActor(const BattleUnit *unit) const
+{
+	if (unit->getHealth() > 0 || _charFalls.empty()) return false;
+	const auto fall = _charFalls.find(unit);
+	return fall != _charFalls.end() && fall->second.dissolved;
 }
 
 /**
@@ -2817,11 +2828,11 @@ float FirstPersonView::charring(const BattleUnit *unit, Uint32 now)
 	const auto seen = _charFalls.find(unit);
 	if (seen == _charFalls.end())
 	{
-		_charFalls[unit] = now;
+		_charFalls[unit] = { now, false };
 		charPuff(unit);
 		return 0.0f;
 	}
-	return std::min(1.0f, (float)(now - seen->second) / CharFallMs);
+	return std::min(1.0f, (float)(now - seen->second.start) / CharFallMs);
 }
 
 /**
@@ -2843,10 +2854,26 @@ void FirstPersonView::charPuff(const BattleUnit *unit)
 	const int size = std::max(1, unit->getArmor()->getSize()), tiles = size * size;
 	const double unitScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
 	const float middle[3] = { (float)feet[0], (float)feet[1], (float)(feet[2] + 0.5 * unit->getHeight() * unitScale) };
-	smokePuff(middle, size, CharPuffClouds * tiles, CharPuffLifeLeast, CharPuffLifeMost);
+	smokePuff(middle, middle, size, CharPuffClouds * tiles, CharPuffLifeLeast, CharPuffLifeMost);
 }
 
-void FirstPersonView::smokePuff(const float origin[3], int size, int clouds, float lifeLeast, float lifeMost)
+// #351. A projected exit, a jittered spray or the edge of a sprite can
+// already be beyond a wall before the first physics tick. Sweep from the
+// body's centre against terrain only. A unit never blocks its own effect.
+bool FirstPersonView::addImpactParticle(const float middle[3], FirstPersonParticles::Particle &particle)
+{
+	if (_save && (int)_tileViews.size() == _save->getMapSizeXYZ())
+	{
+		if (FirstPersonParticles::clip(middle, particle.pos, [this](int x, int y, int z) { return solidVoxel(x, y, z); })
+			== FirstPersonParticles::Inside) return false;
+	}
+	else std::copy(middle, middle + 3, particle.pos); // before the first terrain snapshot
+	particle.impact = true;
+	_particles.add(particle);
+	return true;
+}
+
+void FirstPersonView::smokePuff(const float middle[3], const float origin[3], int size, int clouds, float lifeLeast, float lifeMost)
 {
 	using P = FirstPersonParticles;
 	const size_t room = _particles.makeRoom(ObliterationRoomKept + clouds);
@@ -2864,7 +2891,7 @@ void FirstPersonView::smokePuff(const float origin[3], int size, int clouds, flo
 		cloud.color = colors[k & 1];
 		cloud.size = (Uint8)_particles.random(0.0f, 3.99f); // (which of the smoke's four frames it begins on)
 		cloud.kind = P::WISP; cloud.group = P::EFFECT;
-		_particles.add(cloud);
+		addImpactParticle(middle, cloud);
 	}
 }
 
@@ -3084,7 +3111,7 @@ void FirstPersonView::armourChips(const BattleUnit *unit, int damage, const Posi
 {
 	typedef FirstPersonParticles P;
 	if (!unit || damage < ArmourChipPer || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit || unit->isOut()
-		|| ((isObliterated(unit) || (unit->getHealth() <= 0 && unit->getOverKillDamage() > 0)) && _obliterationFades.count(unit) == 0)
+		|| dissolvedActor(unit) || ((isObliterated(unit) || (unit->getHealth() <= 0 && unit->getOverKillDamage() > 0)) && _obliterationFades.count(unit) == 0)
 		|| (!unit->getVisible() && !_save->getDebugMode()))
 	{
 		return;
@@ -3147,7 +3174,7 @@ void FirstPersonView::armourChips(const BattleUnit *unit, int damage, const Posi
 		chip.kind = P::CHUNK;
 		chip.group = P::EFFECT;
 		chip.color = piece.color;
-		_particles.add(chip);
+		addImpactParticle(middle, chip);
 	}
 }
 
@@ -3299,7 +3326,7 @@ void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative
 			particle.life = _particles.random(0.3f, 0.8f); particle.gravity = 150.0f; particle.drag = 0.6f;
 			particle.color = _particles.random() < 0.5f ? _colors.spark : _colors.fire[1]; particle.size = 2; particle.kind = P::GLOW;
 		}
-		_particles.add(particle);
+		addImpactParticle(middle, particle);
 	};
 	// A spout: SoftSpoutDrops drops one after another along a way up to SoftSpoutCone off `side`, a little up, each slower
 	// than the last (a jet, strung out as it flies); under water one cloud.
@@ -3339,7 +3366,7 @@ void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative
 			chunk.group = P::EFFECT;
 			chunk.color = piece.color;
 			chunk.burn = (Uint8)std::lround(burn * _particles.random());
-			_particles.add(chunk);
+			addImpactParticle(middle, chunk);
 		}
 	};
 	// A quick cloud of its blood puffing out `side` and gone within a second, and its blood on the lens close before the eye:
@@ -3350,7 +3377,7 @@ void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative
 			return;
 		}
 		const Uint8 splashColor = splashColorOf(blood);
-		if (Options::fpsObliterationLens) spatterLens(from, splashColor, SoftBurstShare);
+		if (Options::fpsObliterationLens) spatterLens(middle, splashColor, SoftBurstShare);
 		for (int puff = 0; puff < (int)(BloodSplashPuffs * SoftBurstShare) * tiles; ++puff)
 		{
 			P::Particle cloud;
@@ -3367,7 +3394,7 @@ void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative
 			cloud.burn = 1; // (a burst's: drawn thicker and growing faster than blood in water, see drawSeeThroughSmoke)
 			cloud.size = (Uint8)_particles.random(0.0f, 3.99f); // (which of the smoke's four frames it begins on)
 			cloud.kind = P::WISP; cloud.group = P::EFFECT;
-			_particles.add(cloud);
+			addImpactParticle(middle, cloud);
 		}
 	};
 	const float front[3] = { -through[0], -through[1], -through[2] };
@@ -3435,7 +3462,7 @@ void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative
 	}
 	// #349. One puff at the visible impact, even on a machine. Keep it
 	// separate from entry and exit splashes and let it outlast the spray.
-	if (smoke) smokePuff(struck, size, 7 * size, 0.8f, 1.4f);
+	if (smoke) smokePuff(middle, struck, size, 7 * size, 0.8f, 1.4f);
 }
 
 /**
@@ -3506,7 +3533,8 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 		if (flesh && _particles.random() < ObliterationGoreShare) chunk.color = bloodShaded(bloodColor(), ObliterationGoreDarker);
 		// (charred as it flies, each piece by any part of the burn, some hardly, some all the way: see drawParticles)
 		chunk.burn = (Uint8)std::lround(burn * _particles.random());
-		_particles.add(chunk);
+		// Drips and embers inherit this clipped position and collision policy.
+		if (!addImpactParticle(middle, chunk)) continue;
 		// (not under water: the blood clouds there, no drops, stains or pool, see below)
 		for (int drip = 0; flesh && !inWater && index % ObliterationDripEvery == 0 && drip < ObliterationDrips; ++drip)
 		{
@@ -3549,7 +3577,7 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 			cloud.color = blood.empty() ? _colors.blood[1] : blood[std::min(blood.size() - 1, (size_t)(_particles.random() * blood.size()))];
 			cloud.size = (Uint8)_particles.random(0.0f, 3.99f); // (which of the smoke's four frames it begins on)
 			cloud.kind = P::WISP; cloud.group = P::EFFECT;
-			_particles.add(cloud);
+			addImpactParticle(middle, cloud);
 		}
 	}
 	else if (flesh)
@@ -3576,7 +3604,7 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 			drop.age = 0.0f; drop.life = _particles.random(1.4f, 2.8f); drop.gravity = 200.0f; drop.drag = 0.5f;
 			drop.color = bloodColor(); drop.size = (Uint8)_particles.random(4.0f, 7.99f); drop.kind = P::CHUNK; drop.group = P::EFFECT;
 			drop.stain = Options::fpsObliterationGore ? 1 : 0; // (setting "Gore": it stains what it meets, see addGore)
-			_particles.add(drop);
+			addImpactParticle(middle, drop);
 		}
 		// (setting "Gore": and a splash of it on the floor where it stood, the mark of a death that left no body)
 		if (Options::fpsObliterationGore)
@@ -3610,7 +3638,7 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 			cloud.burn = 1; // (a burst's: drawn thicker and growing faster than blood in water, see drawSeeThroughSmoke)
 			cloud.size = (Uint8)_particles.random(0.0f, 3.99f); // (which of the smoke's four frames it begins on)
 			cloud.kind = P::WISP; cloud.group = P::EFFECT;
-			_particles.add(cloud);
+			addImpactParticle(middle, cloud);
 		}
 		for (int puff = 0; puff < 20 * tiles; ++puff)
 		{
@@ -3623,7 +3651,7 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 			mist.age = 0.0f; mist.life = _particles.random(0.5f, 1.1f); mist.gravity = -3.0f; mist.drag = 2.0f;
 			mist.color = bloodShaded(blood.empty() ? _colors.blood[1] : bloodColor(), (int)_particles.random(0.0f, 3.99f)); mist.size = (Uint8)_particles.random(6.0f, 8.99f);
 			mist.kind = P::LIT; mist.group = P::EFFECT;
-			_particles.add(mist);
+			addImpactParticle(middle, mist);
 		}
 	}
 	else
@@ -3751,7 +3779,7 @@ void FirstPersonView::drawUnits()
 		// playing on as it fades, see fadeObliterated)
 		float fadeTinted = 0.0f, fadeGone = 0.0f;
 		const bool fading = isObliterated(unit) && obliterationFading(unit, now, fadeTinted, fadeGone);
-		if (isObliterated(unit) && !fading) continue;
+		if ((isObliterated(unit) && !fading) || dissolvedActor(unit)) continue;
 		const float charShare = charring(unit, now); // (setting "Gore": fire killed it, see charring; its sprite charred below, its puff now)
 		// Only units still in the fight (not dead or unconscious), not the one looked through,
 		// and in sight (any unit in debug mode). And one down a moment ago with "Quick deaths",
@@ -4429,7 +4457,7 @@ void FirstPersonView::mirrorUnits(std::vector<Sint32> &numbers) const
 	const bool debug = _save->getDebugMode();
 	for (BattleUnit *unit : *_save->getUnits())
 	{
-		if (unit->isOut() || !unit->getTile() || (!debug && !unit->getVisible()) || isObliterated(unit))
+		if (unit->isOut() || !unit->getTile() || (!debug && !unit->getVisible()) || isObliterated(unit) || dissolvedActor(unit))
 		{
 			continue;
 		}

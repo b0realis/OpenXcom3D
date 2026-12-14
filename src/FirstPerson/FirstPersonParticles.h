@@ -96,6 +96,7 @@ public:
 		Uint8 burn = 0;       // A piece of a body (CHUNK): the shades it chars by as it flies, as the map burns a unit
 		                      // beyond its overkill over its fall (see FirstPersonView::drawParticles).
 		Uint8 stain = 0;      // A drop of blood (CHUNK) that stains what it first meets (setting "Gore"; see update's `met`).
+		bool impact = false;  // A puff, spark or spray that must stop at the first terrain surface.
 	};
 private:
 	std::vector<Particle> _particles; // The living particles.
@@ -113,6 +114,9 @@ public:
 	void clear() { _particles.clear(); }
 	/// Adds a particle (dropped when full, or while not accepting any).
 	void add(const Particle &particle);
+	/// Clip a short segment to the last free point. A hit returns the face as in update().
+	enum { Clear = -1, Inside = -2 };
+	static int clip(const float from[3], float to[3], const std::function<bool(int, int, int)> &solid);
 	/// Takes in new particles, or drops every one added (particles off: the battle's effects still run for what isn't a particle).
 	void setAccepting(bool accepting) { _accepting = accepting; }
 	/// Moves particles along and removes the expired ones; `elapsedSeconds` is the time since the last frame. `solid`, if

@@ -190,6 +190,10 @@ struct TileLights { friend auto member(TileLights); };
 template struct AutoAccess<TileLights, &FirstPersonView::_tileLights>;
 struct BurstPieces { friend auto member(BurstPieces); };
 template struct AutoAccess<BurstPieces, &FirstPersonView::burstPieces>;
+struct LastBodies { friend auto member(LastBodies); };
+template struct AutoAccess<LastBodies, &VoxelUnits::_lastBodies>;
+struct DissolvedActor { friend auto member(DissolvedActor); };
+template struct AutoAccess<DissolvedActor, &FirstPersonView::dissolvedActor>;
 struct MuzzleBubbles { friend auto member(MuzzleBubbles); };
 template struct AutoAccess<MuzzleBubbles, &FirstPersonView::spawnMuzzleBubbles>;
 struct MarkerSpots { friend auto member(MarkerSpots); };
@@ -446,8 +450,9 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 	auto &table = const_cast<RuleFirstPerson &>(mod.getFirstPerson());
 	table.load(rules["firstPerson"]);
 	// #343. Test the shipped rules, including the mod's replacement items.
-	for (const char *id : { "CELATID_WEAPON", "AUX_CELATID_WEAPON" })
-		require(table.getItemLook(id) && table.getItemLook(id)->deathEffect == CorpseEffect::Acid, "Celatid effect missing");
+	for (const char *id : { "CELATID_WEAPON", "AUX_CELATID_WEAPON", "AUX_GREEN_ACID_SPIT", "AUX_PURPLE_ACID_SPIT",
+		"SPC_PURPLE_ACID_SPIT_WEAK", "AUX_STRIX_WEAPON", "AUX_SILACOID_WEAPON_MELEE" })
+		require(table.getItemLook(id) && table.getItemLook(id)->deathEffect == CorpseEffect::Acid, "Acid effect missing");
 	for (const char *id : { "DEEP_ONE_WEAPON", "AUX_AQUAMAN_WEAPON" })
 		require(table.getItemLook(id) && table.getItemLook(id)->deathEffect == CorpseEffect::Electric, "Electrical effect missing");
 	YAML::YamlRootNodeReader reset(YAML::YamlString("items:\n  - types: [AUX_AQUAMAN_WEAPON]\n    deathEffect: normal\n"), "effect override");
@@ -573,6 +578,141 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 		<< "; shipped 18/162 rules; cannon pressure ring/core/wake; vertical aim; real emission/physics; first person and 5 isometric poses; options; land; Dart unchanged\n";
 }
 
+// #351. At 30 Hz a one-voxel door can be between both samples of a fast puff.
+static void checkImpactBarriers()
+{
+	using P = FirstPersonParticles;
+	P pool;
+	for (int hz : { 15, 30, 60, 120 })
+		for (int sign : { -1, 1 })
+			for (bool closed : { true, false })
+			{
+				pool.clear();
+				auto door = [closed](int x, int, int) { return closed && x == 10; };
+				for (auto kind : { P::CHUNK, P::WISP })
+				{
+					P::Particle p{};
+					p.kind = kind; p.impact = true; p.life = 1; p.stain = 1;
+					p.pos[0] = 10.5f - sign * 2.45f;
+					p.vel[0] = sign * 90.0f; p.vel[1] = 48.0f; p.drag = 5;
+					pool.add(p);
+				}
+				int stains = 0;
+				for (int frame = 0; frame < hz / 5; ++frame)
+					pool.update(1.0f / hz, door, [&](const P::Particle &, const float *point, int face) {
+						require(face == (sign > 0 ? 1 : 0) && point[0] == (sign > 0 ? 10 : 11), "Wrong door stain face");
+						++stains;
+					});
+				require(stains == (closed ? 1 : 0) && pool.all().size() == (closed ? 1u : 2u), "Wrong number of contacts");
+				for (const auto &p : pool.all())
+					require((p.pos[0] - 10.5f) * sign * (closed ? -1 : 1) >= 0.5f, "Impact crossed a door or stopped in open air");
+			}
+	// Smoke from a burning object may emerge. Impact particles inside a newly closed door may not.
+	pool.clear();
+	P::Particle smoke{};
+	smoke.kind = P::WISP; smoke.life = 1; smoke.pos[0] = 10.2f; smoke.vel[0] = 80;
+	pool.add(smoke); smoke.impact = true; pool.add(smoke);
+	pool.update(0.05f, [](int x, int, int) { return x == 10; });
+	require(pool.all().size() == 1 && !pool.all().front().impact, "Door closure changed environmental smoke");
+	const float from[3] = { 0.5f, 0.5f, 0.5f };
+	float end[3] = { 2, 2, 0.5f };
+	require(P::clip(from, end, [](int x, int y, int) { return x == 0 && y == 1; }) == 3 && end[1] < 1, "Corner leak");
+	std::cout << "IMPACT_BARRIERS_OK: 15/30/60/120 Hz, both directions, open/closed door, stains, smoke, corner\n";
+}
+
+// Stored blood trails must also respect doors with no 3D camera active.
+static void checkBloodLandings()
+{
+	Mod mod;
+	Language language;
+	SurfaceSet sheet(32,40);
+	sheet.addFrame(0);
+	MapDataSet data("TEST_GATE");
+	MapData door(&data);
+	door.setFlags(true,true,false,0,false,false,false,false,false);
+	for (int i=0; i<8; ++i) door.setSprite(i,0);
+	for (int i=0; i<12; ++i) door.setLoftID(1,i);
+	auto &lofts = *const_cast<std::vector<Uint16> *>(mod.getVoxelData());
+	lofts.resize(16, 0);
+	lofts.resize(32, 0x8000); // One voxel thick, along the west edge.
+	SavedBattleGame save(&mod,&language,true);
+	save.initMap(2,1,1);
+	Unit rules("TEST_UNIT");
+	Armor armor("TEST_ARMOR",0);
+	StatAdjustment difficulty{};
+	BattleUnit unit(&mod,&rules,FACTION_HOSTILE,7,nullptr,&armor,&difficulty,0,nullptr);
+	unit.setPosition(Position(0,0,0));
+	unit.setTile(save.getTile(0),&save);
+	const bool trails = Options::fpsBloodTrails, bleeding = Options::alienBleeding;
+	Options::fpsBloodTrails = Options::alienBleeding = true;
+	auto crosses = [&]() {
+		auto &blood = save.getBlood();
+		blood.clear();
+		for (int x=1; x<=6; ++x) FirstPerson::bleedHit(&save,&unit,8,Position(-x,0,0));
+		bool across = false;
+		for (size_t i=0; i<blood.size(); i+=3) if (blood[i] == 1) across = true;
+		return !blood.empty() && across;
+	};
+	Tile *gate = save.getTile(1);
+	data.*member(TileSheet{}) = &sheet;
+	gate->setMapData(&door,0,0,O_WESTWALL);
+	const bool closed = crosses();
+	const bool near = !save.getBlood().empty();
+	gate->openDoor(O_WESTWALL);
+	const bool open = crosses();
+	gate->closeUfoDoor();
+	const bool shut = crosses();
+	gate->setMapData(nullptr,-1,-1,O_WESTWALL);
+	const bool gone = crosses();
+	data.*member(TileSheet{}) = nullptr;
+	Options::fpsBloodTrails = trails;
+	Options::alienBleeding = bleeding;
+	require(near && !closed && open && !shut && gone, "Persistent drops ignored the current door state");
+	std::cout << "BLOOD_LANDINGS_OK: closed, open, reclosed, removed door with no view\n";
+}
+
+// Stock acid clamps health to zero. Replace the actor only after a visible
+// effect, including when the fallen soldier was carrying the camera.
+static void checkAcidCollapse()
+{
+	Mod mod;
+	Language language;
+	SavedBattleGame save(&mod,&language,true);
+	save.initMap(1,1,1);
+	Unit rules("TEST_UNIT");
+	Armor armor("TEST_ARMOR",0);
+	BattleUnit unit(&mod,&rules,FACTION_PLAYER,1,nullptr,&armor,nullptr,0,nullptr);
+	unit.setPosition(Position(0,0,0));
+	unit.setTile(save.getTile(0),&save);
+	unit.*member(Health{}) = 0;
+	VoxelUnits voxels;
+	auto model = std::make_shared<VoxelUnitModel>();
+	model->right = {0}; model->ahead = {0}; model->up = {8};
+	model->colours.assign(16, 64);
+	(voxels.*member(LastBodies{}))[unit.getId()] = model;
+	const bool oldVoxel = Options::fpsVoxelUnits;
+	const int oldParticles = Options::fpsParticles;
+	Options::fpsVoxelUnits = true;
+	for (bool ownView : {false,true})
+	{
+		FirstPersonView view(nullptr,128,72,0,0);
+		view.*member(_save{}) = &save;
+		(view.*member(TileViews{})).assign(1, {});
+		view.useVoxelUnits(&voxels);
+		view.setCameraUnit(ownView ? &unit : nullptr);
+		auto melted = [&]() { return (view.*member(DissolvedActor{}))(&unit); };
+		Options::fpsParticles = 0;
+		require(!view.fatalShotEffect(&unit, CorpseEffect::Dissolve, true) && !melted(), "Invisible effect removed collapse");
+		Options::fpsParticles = 1;
+		require(!view.fatalShotEffect(&unit, CorpseEffect::Acid, true) && !melted(), "Ordinary acid death dissolved");
+		require(view.fatalShotEffect(&unit, CorpseEffect::Dissolve, true) && melted(), "Acid overkill retained normal collapse");
+		require(!(view.*member(_particles{})).all().empty() && !view.wasObliterated(&unit), "Acid removed the recoverable item");
+	}
+	Options::fpsVoxelUnits = oldVoxel;
+	Options::fpsParticles = oldParticles;
+	std::cout << "ACID_COLLAPSE_OK: camera victim, observer, ordinary death, particles off and body retention\n";
+}
+
 static void checkObliterationParticles(FirstPersonView &view)
 {
 	Mod mod;
@@ -591,6 +731,26 @@ static void checkObliterationParticles(FirstPersonView &view)
 	Pieces pieces;
 	for (float x : { 7.0f, 8.0f, 9.0f }) pieces.push_back({ { x, 8.0f, 12.0f }, 64 });
 	const float middle[3] = { 8, 8, 12 }, away[3] = { 1, 0, 0.25f };
+	// The sprite extends beyond a closed door. Even before update(), its
+	// projected pieces and the trails they generate must be on the near side.
+	auto &tiles = view.*member(TileViews{});
+	tiles.assign(2, {});
+	FirstPersonView::VoxelModel wall{};
+	for (auto &layer : wall.color) for (auto &row : layer) row[10] = 1;
+	tiles[0].part[O_WESTWALL] = &wall;
+	pieces.push_back({ { 13, 8, 12 }, 64 });
+	particles.clear();
+	(view.*member(BurstPieces{}))(pieces, middle, away, 0, false, false, true, 1, { 64 }, 0.0f);
+	require(particles.all().size() > pieces.size(), "Missing spray at door");
+	for (const auto &p : particles.all()) require(p.impact && p.pos[0] < 10, "Particle born through door");
+	tiles[0].part[O_WESTWALL] = nullptr;
+	particles.clear();
+	(view.*member(BurstPieces{}))(pieces, middle, away, 0, false, false, true, 1, { 64 }, 0.0f);
+	const auto &open = particles.all();
+	require(std::any_of(open.begin(), open.end(), [](const auto &p) {
+		return p.kind == FirstPersonParticles::CHUNK && p.pos[0] == 13;
+	}), "Open doorway blocked pieces");
+	pieces.pop_back();
 	// (zoomed in: at 0.4 view pixels a map pixel a chunk is under a pixel, and shows or not as the camera, which moves in
 	// whole pixels, puts the pixels' middles)
 	view.setIsoScale(320, 180, (double)view.getWidth() / 320 * 4.0);
@@ -1986,6 +2146,9 @@ int main(int argc, char **argv)
 	{
 		require(argc == 3, "Pass the shipped OpenXcom3D.rul path and engine bin folder");
 		checkCorpseAndHudArt();
+		checkImpactBarriers();
+		checkBloodLandings();
+		checkAcidCollapse();
 		checkPaletteScaling();
 		checkBodyDropAndDiscovery();
 		checkSlidingDoorPaint();

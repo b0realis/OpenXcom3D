@@ -307,10 +307,10 @@ firstPerson:
   #                  middle line (a grip, a magazine), which fails where a sight stands out as far
   # A later entry (or a later mod's) overrides what it sets.
   items:
-    # Fatal shots with Gore on. The original attacks share DT_ACID.
-    # X-Piratez uses Celatid Spit and the Aquaman Discharger instead.
+    # Fatal hits with Gore on. List corrosive attacks individually because
+    # X-Piratez also uses chemical resistance for unrelated effects.
     # Mods can set deathEffect to normal to restore the usual appearance.
-    - types: [CELATID_WEAPON, AUX_CELATID_WEAPON]
+    - types: [CELATID_WEAPON, AUX_CELATID_WEAPON, AUX_GREEN_ACID_SPIT, AUX_PURPLE_ACID_SPIT, SPC_PURPLE_ACID_SPIT_WEAK, AUX_STRIX_WEAPON, AUX_SILACOID_WEAPON_MELEE]
       deathEffect: acid
     - types: [DEEP_ONE_WEAPON, AUX_AQUAMAN_WEAPON]
       deathEffect: electric

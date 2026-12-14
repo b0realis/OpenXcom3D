@@ -1814,7 +1814,10 @@ private:
 	struct UnitWatch { int health; int stun; bool out; bool dead; Uint32 hitTick; float push[2]; bool killMarked = false; };
 	std::unordered_map<const BattleUnit*, UnitWatch> _watchedUnits; // hits and kills, for flinches and hitmarkers
 	std::unordered_set<const BattleUnit*> _obliterated; // units blown apart (setting "Obliteration"): neither they nor their bodies are drawn
-	std::unordered_map<const BattleUnit*, Uint32> _charFalls; // units fire killed (setting "Gore"), when first seen dead: see charring
+	// #351. A dissolve replaces the actor's collapse, never a recoverable ground item.
+	struct CharFall { Uint32 start; bool dissolved; };
+	std::unordered_map<const BattleUnit*, CharFall> _charFalls;
+	bool dissolvedActor(const BattleUnit *unit) const;
 	/// Whether a unit was blown apart (setting "Obliteration", see obliterateUnit).
 	bool isObliterated(const BattleUnit *unit) const { return !_obliterated.empty() && _obliterated.count(unit) != 0; }
 	/// A unit fading out as it goes down (see fadeObliterated): when it began, the colour it fades toward, and whether that is
@@ -1851,7 +1854,9 @@ private:
 		return (Uint8)((paint & 0xF0) | std::min<int>(_colors.runDarkest[paint], std::max(paint & 15, pixel & 15)));
 	}
 	/// Cosmetic rising haze for a visible impact or a charring body. Leaves map smoke alone.
-	void smokePuff(const float origin[3], int size, int clouds, float lifeLeast, float lifeMost);
+	void smokePuff(const float middle[3], const float origin[3], int size, int clouds, float lifeLeast, float lifeMost);
+	/// Constrain the proposed position to terrain reachable from inside the body.
+	bool addImpactParticle(const float middle[3], FirstPersonParticles::Particle &particle);
 	/// Pieces of a standing unit's body as the view draws it, and where its feet are (see bodyPieces).
 	void bodyPieces(const BattleUnit *unit, int wanted, std::vector<BodyPiece> &pieces, double feet[3], double &lift);
 	/// Pieces of a body lying on the floor as the view draws it, and the floor under it (see lyingPieces).

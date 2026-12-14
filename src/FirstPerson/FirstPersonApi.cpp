@@ -48,6 +48,7 @@
  */
 #include "FirstPersonApi.h"
 #include "FirstPersonController.h"
+#include "FirstPersonParticles.h"
 #include "FirstPersonGpu.h"
 #include <cstdio>
 #include <cstdlib>
@@ -2607,11 +2608,15 @@ void unitHitLanded(SavedBattleGame *save, BattleUnit *unit, const Position &rela
 	// never the resistance type or the attacker's species. A separate
 	// ammunition rule takes precedence over the weapon firing it.
 	const BattleItem *source = attack.damage_item ? attack.damage_item : attack.weapon_item;
-	if (Options::fpsObliterationGore && healthBefore > 0 && source && !melee && type->isDirect())
+	if (Options::fpsObliterationGore && healthBefore > 0 && source)
 	{
 		const auto &rules = save->getMod()->getFirstPerson();
 		const auto *look = rules.isEnabled() ? rules.getItemLook(source->getRules()->getType()) : nullptr;
-		if (look && look->deathEffect != CorpseEffect::Normal)
+		// #351. Explicitly listed acid breath and bites can also dissolve.
+		// A bash with a ranged item must not inherit its projectile effect.
+		const bool corrosive = look && look->deathEffect == CorpseEffect::Acid && type->ResistType == DT_ACID
+			&& (!melee || source->getRules()->getBattleType() == BT_MELEE);
+		if (look && look->deathEffect != CorpseEffect::Normal && (corrosive || (!melee && type->isDirect())))
 		{
 			// Stock acid damage stops at zero. Use actual health loss before
 			// that clamp to choose the animation only. OXCE still owns the body.
@@ -3116,6 +3121,31 @@ const int BloodDeathPool = 24;
 /// to either side of straight away from where it was struck.
 const float BloodThrownLeast = 2.0f, BloodThrownMost = 8.5f, BloodThrownPerWound = 0.1f, BloodThrownSpread = 0.6f;
 
+// #351. Persistent drops are recorded even without a 3D camera. Read the
+// current terrain shapes directly so an open door, or a wall just destroyed,
+// is already passable. Do not query units or alter the engine's shot cache.
+static void clipBloodLanding(SavedBattleGame *save, const float from[3], float landing[2])
+{
+	if (!save->getMod()) return;
+	const auto *lofts = save->getMod()->getVoxelData();
+	const int level = (int)from[2] / 24;
+	float end[3] = { landing[0], landing[1], from[2] };
+	const int face = FirstPersonParticles::clip(from, end, [&](int x, int y, int z) {
+		if (x < 0 || y < 0 || z < 0) return true;
+		const Tile *tile = save->getTile(Position(x / 16, y / 16, level));
+		if (!tile) return true;
+		for (TilePart part : { O_WESTWALL, O_NORTHWALL, O_OBJECT })
+		{
+			const MapData *data = tile->getMapData(part);
+			if (!data || tile->isUfoDoorOpen(part)) continue;
+			const size_t row = data->getLoftID((z % 24) / 2) * 16 + y % 16;
+			if (lofts && row < lofts->size() && ((*lofts)[row] & (1u << (15 - x % 16)))) return true;
+		}
+		return false;
+	});
+	std::copy_n(face == FirstPersonParticles::Inside ? from : end, 2, landing);
+}
+
 /**
  * Setting "Blood trails": a hit that gives a unit fatal wounds leaves a drop for each (at most three) at once (a tester,
  * GitHub issue #291: "individual hits, if drawing blood, should probably leave a droplet per fatal at time of impact"), and
@@ -3156,7 +3186,8 @@ void bleedHit(SavedBattleGame *save, BattleUnit *unit, int wounds, const Positio
 		{
 			const int drops = std::min(wounds, 3);
 			const Position at = unit->getPosition();
-			const float middle[2] = { at.x * 16.0f + 8.0f * size, at.y * 16.0f + 8.0f * size };
+			const float middle[3] = { at.x * 16.0f + 8.0f * size, at.y * 16.0f + 8.0f * size,
+				at.z * 24.0f + std::clamp(unit->getFloatHeight() + unit->getHeight() * 0.6f, 0.0f, 23.0f) };
 			// (a number for each drop from the unit, its health and the hit, as random as the view needs)
 			Uint32 seed = (Uint32)unit->getId() * 2654435761u ^ (Uint32)(unit->getHealth() + 1) * 40503u ^ (Uint32)(relative.x * 73 + relative.y * 151 + relative.z * 283);
 			auto random = [&seed]() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.0f; };
@@ -3168,6 +3199,7 @@ void bleedHit(SavedBattleGame *save, BattleUnit *unit, int wounds, const Positio
 				const float reach = (BloodThrownLeast + (BloodThrownMost - BloodThrownLeast) * random()) * (1.0f + BloodThrownPerWound * (wounds - 1));
 				landings[drop][0] = middle[0] + wayX * reach;
 				landings[drop][1] = middle[1] + wayY * reach;
+				clipBloodLanding(save, middle, landings[drop]);
 				Tile *landed = save->getTile(Position((int)std::floor(landings[drop][0] / 16.0f), (int)std::floor(landings[drop][1] / 16.0f), at.z));
 				spill(save, unit, std::vector<Tile*>(1, landed ? landed : unit->getTile()), 1);
 			}

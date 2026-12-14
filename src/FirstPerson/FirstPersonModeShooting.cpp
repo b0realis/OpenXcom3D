@@ -4717,8 +4717,8 @@ void FirstPersonMode::fatalShotEffect(BattlescapeState *state, const BattleUnit 
 	const bool iso = mode->isoShowsEffects();
 	FirstPersonView *view = iso ? mode->_isoView : mode->_view;
 	if (!view->fatalShotEffect(unit, effect, iso || mode->isActive())) return;
-	// The fragments replace only an actual no-corpse death. A mod or the
-	// stock game may keep the body, which must stay visible and recoverable.
+	// The active view replaces the collapse with falling fragments. Hide
+	// the body across all views only if the game actually removed it.
 	if (unit->getOverKillDamage() > 0)
 	{
 		for (FirstPersonView *each : { mode->_view, mode->_isoView, mode->_preview, mode->_soldierCam, mode->_mapCamera })

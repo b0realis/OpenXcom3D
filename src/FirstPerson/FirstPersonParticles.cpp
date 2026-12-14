@@ -119,16 +119,68 @@ float FirstPersonParticles::random()
 	return (_seed & 0xFFFFFF) / 16777216.0f;
 }
 
+// #351. Walk voxel boundaries in travel order. Testing just the midpoint and
+// end misses thin walls. Use the same walk for a proposed spawn and for motion.
+int FirstPersonParticles::clip(const float from[3], float to[3], const std::function<bool(int, int, int)> &solid)
+{
+	if (!solid) return Clear;
+	int cell[3], end[3], step[3];
+	float next[3], interval[3];
+	for (int axis = 0; axis < 3; ++axis)
+	{
+		cell[axis] = (int)std::floor(from[axis]);
+		end[axis] = (int)std::floor(to[axis]);
+		if (cell[axis] == end[axis])
+		{
+			next[axis] = 2.0f; // no crossing in this segment
+			continue;
+		}
+		step[axis] = cell[axis] < end[axis] ? 1 : -1;
+		const float edge = float(cell[axis] + (step[axis] > 0));
+		interval[axis] = 1.0f / std::abs(to[axis] - from[axis]);
+		next[axis] = std::abs(edge - from[axis]) * interval[axis];
+	}
+	if (solid(cell[0], cell[1], cell[2])) return Inside;
+	while (true)
+	{
+		int axis = next[0] <= next[1] ? 0 : 1;
+		if (next[2] < next[axis]) axis = 2;
+		if (next[axis] >= 2.0f) return Clear;
+		// At an exact edge both neighbours touch the path. Don't let
+		// axis order determine which side of a closed corner leaks.
+		for (int other = axis + 1; other < 3; ++other)
+		{
+			if (next[other] != next[axis]) continue;
+			cell[other] += step[other];
+			const bool blocked = solid(cell[0], cell[1], cell[2]);
+			cell[other] -= step[other];
+			if (blocked) { axis = other; break; }
+		}
+		cell[axis] += step[axis];
+		if (solid(cell[0], cell[1], cell[2]))
+		{
+			// Stay on the near side even when rounding a corner or hitting a
+			// boundary exactly. The stain itself goes on the integer face.
+			cell[axis] -= step[axis];
+			const float t = std::min(next[axis], 1.0f);
+			for (int i = 0; i < 3; ++i)
+			{
+				const float low = float(cell[i]);
+				to[i] = std::clamp(from[i] + t * (to[i] - from[i]), low, std::nextafter(low + 1.0f, low));
+			}
+			return 2 * axis + (step[axis] > 0);
+		}
+		next[axis] = cell[axis] == end[axis] ? 2.0f : next[axis] + interval[axis];
+	}
+}
+
 /**
  * Moves every particle along by one frame and removes the ones that have lived out their
  * lifetime. Each particle ages, is pulled down by its own gravity (a negative gravity makes
  * smoke and bubbles rise), loses some of its speed to drag (air resistance) and moves on by its
  * velocity. Positions are in voxels and velocities in voxels per second.
- * A piece of a body (CHUNK), given what is solid, meets the world: it moves along one axis at a
- * time, in steps of at most a voxel (a fast piece doesn't pass through a thin wall), and a step
- * from an open voxel into a solid one is not taken. Falling onto a floor it bounces a little and
- * slides to a stop; against a wall or a ceiling it bounces back, losing most of its speed. (One
- * that starts inside something solid moves freely until it is out.)
+ * A piece of a body (CHUNK) slides along the surface it meets, then bounces.
+ * Impact clouds stop on contact. Environmental effects keep their cheaper sampling.
  * @param elapsedSeconds Seconds since the last frame.
  * @param solid Whether the voxel at x, y, z is filled; none: nothing is met.
  * @param met Told where a CHUNK that stains (a drop of blood: setting "Gore") first met something: the point
@@ -151,7 +203,7 @@ void FirstPersonParticles::update(float elapsedSeconds, const std::function<bool
 		{
 			particle.vel[axis] *= damping;
 		}
-		if (particle.kind != CHUNK || !solid)
+		if (!solid || (particle.kind != CHUNK && !particle.impact))
 		{
 			// Anything else ends where it moves out of the air into something solid (a player, GitHub issue #291: "Particles
 			// from lifts, fire, smoke, can penetrate through floors (see fire / smoke from inside a ufo). Rain, and snow
@@ -176,47 +228,38 @@ void FirstPersonParticles::update(float elapsedSeconds, const std::function<bool
 			}
 			continue;
 		}
-		// (the voxel a point is in)
-		auto filled = [&solid](const float at[3]) { return solid((int)std::floor(at[0]), (int)std::floor(at[1]), (int)std::floor(at[2])); };
-		float move[3] = { particle.vel[0] * elapsedSeconds, particle.vel[1] * elapsedSeconds, particle.vel[2] * elapsedSeconds };
-		const float longest = std::max(std::abs(move[0]), std::max(std::abs(move[1]), std::abs(move[2])));
-		const int steps = std::clamp((int)std::ceil(longest), 1, 8);
-		for (int step = 0; step < steps; ++step)
+		float target[3];
+		for (int axis = 0; axis < 3; ++axis)
+			target[axis] = particle.pos[axis] + particle.vel[axis] * elapsedSeconds;
+		// Stop the normal component on contact. At most two more sweeps
+		// remain as the piece slides along a face or into a corner.
+		for (int contact = 0; contact < 3; ++contact)
 		{
-			for (int axis = 0; axis < 3; ++axis)
+			float next[3] = { target[0], target[1], target[2] };
+			const int face = clip(particle.pos, next, solid);
+			if (face == Inside || (face != Clear && particle.kind != CHUNK))
 			{
-				if (move[axis] == 0.0f) continue;
-				float next[3] = { particle.pos[0], particle.pos[1], particle.pos[2] };
-				next[axis] += move[axis] / steps;
-				if (!filled(next) || filled(particle.pos))
-				{
-					particle.pos[axis] = next[axis];
-					continue;
-				}
-				// Met: the rest of this frame's move along that axis is lost.
-				if (particle.stain && met)
-				{
-					// (the point on the face between the two voxels, the rest of it where the particle is; the face looks back
-					// against the move)
-					float face[3] = { particle.pos[0], particle.pos[1], particle.pos[2] };
-					face[axis] = move[axis] > 0.0f ? std::floor(next[axis]) : std::floor(particle.pos[axis]);
-					met(particle, face, axis * 2 + (move[axis] > 0.0f ? 1 : 0));
-					particle.stain = 0;
-				}
-				move[axis] = 0.0f;
-				if (axis == 2 && particle.vel[2] < 0.0f)
-				{
-					// On a floor: a little bounce (none once it is slow), and the slide slowed.
-					particle.vel[2] = -particle.vel[2] * 0.25f;
-					if (particle.vel[2] < 12.0f) particle.vel[2] = 0.0f;
-					particle.vel[0] *= 0.55f;
-					particle.vel[1] *= 0.55f;
-				}
-				else
-				{
-					particle.vel[axis] = -particle.vel[axis] * 0.3f;
-				}
+				particle.age = particle.life;
+				break;
 			}
+			std::copy(next, next + 3, particle.pos);
+			if (face == Clear) break;
+			const int axis = face / 2;
+			target[axis] = next[axis];
+			if (particle.stain && met)
+			{
+				next[axis] = std::round(next[axis]);
+				met(particle, next, face);
+				particle.stain = 0;
+			}
+			if (face == 4)
+			{
+				particle.vel[2] *= -0.25f;
+				if (particle.vel[2] < 12.0f) particle.vel[2] = 0.0f;
+				particle.vel[0] *= 0.55f;
+				particle.vel[1] *= 0.55f;
+			}
+			else particle.vel[axis] *= -0.3f;
 		}
 	}
 	// Remove the expired particles (the others keep their order).

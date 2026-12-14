@@ -138,7 +138,7 @@ program += r'''
 void require(bool condition,const char *message){if(!condition)throw std::runtime_error(message);}
 namespace impact {
 enum class CorpseEffect { Normal, Acid, Dissolve, Electric };
-enum { BA_HIT=1, STATUS_DEAD=42, DT_STUN, DT_SMOKE, DT_NONE, ObliterationDamageLeast=50 };
+enum { BA_HIT=1, BT_MELEE, STATUS_DEAD=42, DT_STUN, DT_SMOKE, DT_NONE, ObliterationDamageLeast=50 };
 namespace Options { bool fpsObliterationGore=true; }
 struct BattleUnit {
     int id, hp=200, overkill=0;
@@ -149,7 +149,8 @@ struct BattleUnit {
     const BattleUnit *getArmor() const{return this;} double getOverKill() const{return .75;}
 };
 struct RuleItem {
-    int pellets=0; RuleDamageType type;
+    int pellets=0, battleType=0; RuleDamageType type;
+    int getBattleType() const{return battleType;}
     CorpseEffect deathEffect=CorpseEffect::Normal;
     const RuleItem *getType() const{return this;}
     int getShotgunPellets() const{return pellets;} const RuleDamageType *getDamageType() const{return &type;}
@@ -193,7 +194,7 @@ void test(){
         int before=unit.hp; unit.hp-=hp; damage=hp;
         unitHitLanded(&save,&unit,{},attack.damage_item->getRules()->getDamageType(),raw,before,attack);
     };
-    auto reset=[&]{shotStarted();a={1};b={2};soft=full=0;attack.damage_item=&primary;};
+    auto reset=[&]{shotStarted();a={1};b={2};soft=full=0;attack.damage_item=&primary;last=CorpseEffect::Normal;};
     reset();hit(a,69);require(!soft,"Raw damage bypassed threshold");
     hit(a,1);require(!soft,"Unrelated hits accumulated");
     hit(a,70);require(soft==1&&!full&&a.hp==60,"70 HP survivor effect");
@@ -232,6 +233,13 @@ void test(){
     require(last==CorpseEffect::Dissolve && !soft && !full && a.hp==-151 && !a.overkill,"Visual dissolve changed combat");
     reset();a.overkill=1;hit(a,201);
     require(last==CorpseEffect::Dissolve && !soft && !full,"Actual overkill lost dissolution");
+    primary.rules.type.ResistType=DT_ACID;primary.rules.type.direct=false;
+    reset();hit(a,351);require(last==CorpseEffect::Dissolve,"Listed area acid attack lost dissolution");
+    primary.rules.type.direct=true;attack.type=BA_HIT;
+    reset();hit(a,351);require(last==CorpseEffect::Normal,"Ranged bash inherited acid");
+    primary.rules.battleType=BT_MELEE;
+    reset();hit(a,351);require(last==CorpseEffect::Dissolve,"Listed acid bite lost dissolution");
+    attack.type=0;primary.rules.battleType=0;primary.rules.type.ResistType=DT_OTHER;
     reset();primary.rules.deathEffect=CorpseEffect::Electric;hit(b,400);
     require(last==CorpseEffect::Electric && save.charred.size()==2 && !soft && !full,"Electrical death became acid");
     reset();last=CorpseEffect::Normal;attack.weapon_item=&primary;attack.damage_item=&partner;
