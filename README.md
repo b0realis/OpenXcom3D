@@ -45,7 +45,7 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 **polish & couch** brings faster first-person and 3DIso rendering, a dedicated Steam Deck launcher, a radial command wheel and a steadier camera.
 
-[![A first-person airburst, the Triton in 3DIso, the Steam Deck wheel underwater and a chain reaction in X-Piratez](pages/img/gallery/polish-and-couch.png)](https://b0realis.github.io/OpenXcom3D/play.html#release-119)
+[![Underwater explosions at a plane wreck, the Triton in 3DIso, the Steam Deck command wheel and two Chryssalids charging in first person](pages/img/gallery/polish-and-couch.png)](https://b0realis.github.io/OpenXcom3D/play.html#release-119)
 
 - **Steam Deck** — Run `play-deck.sh` once and apply **OpenXcom3D - Deck** in Steam. Use the left pad for commands and the right pad to point or look. [Full layout](docs/CONTROLLERS.md#steam-deck)
 - **Navigation** — Press **Shift+M** in first person or hold **L4** on Deck for the [minimap](OpenXcom3D_manual.md#first-person-minimap). Choose a top-down or isometric view and follow your trail back.
