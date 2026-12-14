@@ -48,6 +48,7 @@ struct Walking {friend auto member(Walking);};template struct Access<Walking,&Fi
 struct Look {friend auto member(Look);};template struct Access<Look,&FirstPersonMode::turnWithKeys>;
 struct IsoCamera {friend auto member(IsoCamera);};template struct Access<IsoCamera,&FirstPersonMode::_isoView>;
 struct ShowFacing {friend auto member(ShowFacing);};template struct Access<ShowFacing,&FirstPersonView::_showFacing>;
+struct FacingSpots {friend auto member(FacingSpots);};template struct Access<FacingSpots,&FirstPersonView::_facingSpots>;
 struct View3D {friend auto member(View3D);};template struct Access<View3D,&FirstPersonMode::_view>;
 struct Light {friend auto member(Light);};template struct Access<Light,&FirstPersonMode::_flashlightOn>;
 struct SettingsList {friend auto member(SettingsList);};template struct Access<SettingsList,&OptionsFirstPersonState::_lstOptions>;
@@ -257,6 +258,8 @@ int main(int argc,char **argv){try{
  auto *iso=mode->*member(IsoCamera{});
  SDL_SetModState(KMOD_RALT);bs->think();
  require(iso && iso->*member(ShowFacing{}),"3DIso shows facing with either Alt");
+ iso->invalidate();bs->blit();
+ require(!(iso->*member(FacingSpots{})).empty(),"Alt collects visible units for the facing overlay");
  SDL_SetModState((SDLMod)(KMOD_LALT|KMOD_LCTRL));bs->think();
  require(!(iso->*member(ShowFacing{})),"Ctrl+Alt suppresses facing as on the classic map");
  SDL_SetModState(previousMods);bs->think();
@@ -325,8 +328,23 @@ int main(int argc,char **argv){try{
   require(bs->getMap()->isNightVisionOn()==initial,"second L5 press restores night vision");
  };
  gripNightVision();
+ auto mapPointer=[&](){
+  const int level=camera->getViewLevel();
+  const double yaw=mode->*member(Turn{}),tilt=mode->*member(Tilt{});
+  SDL_WarpMouse(240,160);tick();
+  int x,y,xx,yy;SDL_GetMouseState(&x,&y);
+  axis(joy,2,24000);axis(joy,3,20000);
+  for(int i=0;i<6;++i){tick();bs->think();}
+  SDL_GetMouseState(&xx,&yy);
+  require(xx>x && yy>y && deck.edgeReady,"Deck right stick moves the map pointer and arms edge scrolling");
+  require(camera->getViewLevel()==level && mode->*member(Turn{})==yaw && mode->*member(Tilt{})==tilt,
+          "map pointer keeps the chosen angle and floor");
+  axis(joy,2,0);axis(joy,3,0);settle();
+ };
+ mapPointer();
  Options::fpsIso=false;
  gripNightVision(); // The same shortcut must also reach the classic map.
+ mapPointer();
  Options::fpsIso=true;
  const double beforeFlick=mode->*member(Turn{});
  const double beforeTilt=mode->*member(Tilt{});
@@ -360,7 +378,15 @@ int main(int argc,char **argv){try{
  axis(joy,0,30000);for(int i=0;i<5;++i){tick();bs->think();}
  require(camera->getMapOffset()!=beforePan&&mode->*member(Turn{})==beforeFlick,"FREE left stick pans without turning");
  axis(joy,0,0);tick();
+ int x0,y0,x1,y1;SDL_GetMouseState(&x0,&y0);
+ axis(joy,2,24000);axis(joy,3,20000);
+ for(int i=0;i<5;++i){tick();bs->think();}
+ axis(joy,2,0);axis(joy,3,0);tick();SDL_GetMouseState(&x1,&y1);
+ require(x1==x0 && y1==y0 && mode->*member(Turn{})!=beforeFlick && mode->*member(Tilt{})!=beforeTilt,
+         "FREE right stick rotates and tilts without moving the pointer");
  pressPad(PadL3);settle();require(!(mode->*member(FreeCam{})),"L3 exits FREE");
+ pressPad(PadR3);settle();
+ require(mode->*member(Turn{})==0 && mode->*member(Tilt{})==0,"Deck R3 resets the normal 3DIso view");
  auto actor=battle->getSelectedUnit();
  pressPad(PadStart);settle();require(mode->isActive()&&battle->getSelectedUnit()==actor,"Menu enters selected soldier");
  pressPad(PadR3);settle();require(!bs->wantsMouseCapture(),"Deck R3 releases cursor");

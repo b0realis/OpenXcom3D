@@ -365,6 +365,9 @@ bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPe
 	}
 	if (!isActive())
 	{
+		// Pushing against an edge may leave the cursor on the same pixel,
+		// with no motion event from SDL. The axes already have a deadzone.
+		if (!_isoFree && (pad.axes[2] || pad.axes[3])) _deck.edgeReady = true;
 		// A flick produces one D-pad action. Require recentring, so a held
 		// diagonal never changes floor and angle in the same gesture.
 		const double x = pad.axes[0], y = pad.axes[1];

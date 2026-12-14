@@ -4914,25 +4914,20 @@ void FirstPersonMode::updateIsoView()
 #if !SDL_VERSION_ATLEAST(2, 0, 0)
 		// Treat both sticks as camera-space vectors, even after a rotation.
 		// Preserve subpixel travel so slow pushes work at high frame rates.
-		if (cameraKeys && FirstPerson::deckProfile() && !_deck.wheel && !_isoFreeDrag.button)
+		if (_isoFree && cameraKeys && FirstPerson::deckProfile() && !_deck.wheel && !_isoFreeDrag.button)
 		{
-			// Outside FREE a stick deflection is a single D-pad step (deckInput).
-			if (_isoFree)
-			{
-				double dx = -FirstPerson::controllerAxis(0) * seconds * 250;
-				double dy = -FirstPerson::controllerAxis(1) * seconds * 250;
-				isoMoveOnMap(_isoTurnNow, _isoTiltNow, _isoZoom, dx, dy);
-				_deck.panX += dx; _deck.panY += dy;
-				const int x = (int)_deck.panX, y = (int)_deck.panY;
-				if (x || y) map->getCamera()->scrollXY(x, y, true, true);
-				_deck.panX -= x; _deck.panY -= y;
-			}
+			double dx = -FirstPerson::controllerAxis(0) * seconds * 250;
+			double dy = -FirstPerson::controllerAxis(1) * seconds * 250;
+			isoMoveOnMap(_isoTurnNow, _isoTiltNow, _isoZoom, dx, dy);
+			_deck.panX += dx; _deck.panY += dy;
+			const int x = (int)_deck.panX, y = (int)_deck.panY;
+			if (x || y) map->getCamera()->scrollXY(x, y, true, true);
+			_deck.panX -= x; _deck.panY -= y;
 			if (turning)
 			{
 				const double speed = seconds * 24 * std::clamp(Options::fpsControllerLookSpeed, 1, 20);
 				_isoTurnTarget += FirstPerson::controllerAxis(2) * speed;
-				_isoTiltTarget = std::clamp(_isoTiltTarget + FirstPerson::controllerAxis(3) * speed * 0.5,
-					_isoFree ? -20.0 : -15.0, _isoFree ? 50.0 : 45.0);
+				_isoTiltTarget = std::clamp(_isoTiltTarget + FirstPerson::controllerAxis(3) * speed * 0.5, -20.0, 50.0);
 			}
 		}
 #endif

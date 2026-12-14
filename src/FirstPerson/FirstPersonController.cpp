@@ -416,12 +416,16 @@ void controllerFrame(Game *game, State *state)
     }
     if (battle) heldButtons = sample.buttons;
     if (capture && sample.buttons[PadLT]) api.motion(rotation.data());
-    if (capture || (deck && mode && !mode->isActive())) analog = sample.axes;
+    const bool deckMap = deck && mode && !mode->isActive();
+    if (capture || (deckMap && mode->deckFreeCamera())) analog = sample.axes;
     else
     {
         // Logical-screen speed is independent of Display resolution and Retina scaling.
         const double speed = 45.0 * std::clamp(Options::fpsControllerPointerSpeed, 1, 20);
-        double x = sample.axes[0], y = sample.axes[1];
+        // On the Deck map the left stick already steps floors and headings.
+        // Send the right stick through the same pointer path as menu input.
+        const int pointerAxis = deckMap ? 2 : 0;
+        double x = sample.axes[pointerAxis], y = sample.axes[pointerAxis + 1];
         if (!battle)
         {
             x += 0.3 * (int(sample.buttons[PadRight]) - int(sample.buttons[PadLeft]));
@@ -437,7 +441,7 @@ void controllerFrame(Game *game, State *state)
             SDL_Surface *video = SDL_GetVideoSurface();
             if (video) SDL_WarpMouse((Uint16)std::clamp(px + dx, 0, video->w - 1), (Uint16)std::clamp(py + dy, 0, video->h - 1));
         }
-        wheelRemainder += sample.axes[3] * 9 * elapsed;
+        if (!deckMap) wheelRemainder += sample.axes[3] * 9 * elapsed;
         if (std::abs(wheelRemainder) >= 1)
         {
             tap(game, state, 0, wheelRemainder > 0 ? SDL_BUTTON_WHEELDOWN : SDL_BUTTON_WHEELUP);

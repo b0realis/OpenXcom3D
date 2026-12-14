@@ -33579,10 +33579,10 @@ index 000000000..f57f8e5ec
 +}
 diff --git a/src/FirstPerson/FirstPersonController.cpp b/src/FirstPerson/FirstPersonController.cpp
 new file mode 100644
-index 000000000..166d35f54
+index 000000000..af8ff6f6d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonController.cpp
-@@ -0,0 +1,472 @@
+@@ -0,0 +1,476 @@
 +#include <SDL.h>
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
 +// GPL-3.0-or-later. SDL2 GameController input, also in the SDL 1.2 engine.
@@ -34001,12 +34001,16 @@ index 000000000..166d35f54
 +    }
 +    if (battle) heldButtons = sample.buttons;
 +    if (capture && sample.buttons[PadLT]) api.motion(rotation.data());
-+    if (capture || (deck && mode && !mode->isActive())) analog = sample.axes;
++    const bool deckMap = deck && mode && !mode->isActive();
++    if (capture || (deckMap && mode->deckFreeCamera())) analog = sample.axes;
 +    else
 +    {
 +        // Logical-screen speed is independent of Display resolution and Retina scaling.
 +        const double speed = 45.0 * std::clamp(Options::fpsControllerPointerSpeed, 1, 20);
-+        double x = sample.axes[0], y = sample.axes[1];
++        // On the Deck map the left stick already steps floors and headings.
++        // Send the right stick through the same pointer path as menu input.
++        const int pointerAxis = deckMap ? 2 : 0;
++        double x = sample.axes[pointerAxis], y = sample.axes[pointerAxis + 1];
 +        if (!battle)
 +        {
 +            x += 0.3 * (int(sample.buttons[PadRight]) - int(sample.buttons[PadLeft]));
@@ -34022,7 +34026,7 @@ index 000000000..166d35f54
 +            SDL_Surface *video = SDL_GetVideoSurface();
 +            if (video) SDL_WarpMouse((Uint16)std::clamp(px + dx, 0, video->w - 1), (Uint16)std::clamp(py + dy, 0, video->h - 1));
 +        }
-+        wheelRemainder += sample.axes[3] * 9 * elapsed;
++        if (!deckMap) wheelRemainder += sample.axes[3] * 9 * elapsed;
 +        if (std::abs(wheelRemainder) >= 1)
 +        {
 +            tap(game, state, 0, wheelRemainder > 0 ? SDL_BUTTON_WHEELDOWN : SDL_BUTTON_WHEELUP);
@@ -50322,10 +50326,10 @@ index 000000000..64dbeaa9e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..149e05640
+index 000000000..f6b721996
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6169 @@
+@@ -0,0 +1,6164 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -55242,25 +55246,20 @@ index 000000000..149e05640
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
 +		// Treat both sticks as camera-space vectors, even after a rotation.
 +		// Preserve subpixel travel so slow pushes work at high frame rates.
-+		if (cameraKeys && FirstPerson::deckProfile() && !_deck.wheel && !_isoFreeDrag.button)
++		if (_isoFree && cameraKeys && FirstPerson::deckProfile() && !_deck.wheel && !_isoFreeDrag.button)
 +		{
-+			// Outside FREE a stick deflection is a single D-pad step (deckInput).
-+			if (_isoFree)
-+			{
-+				double dx = -FirstPerson::controllerAxis(0) * seconds * 250;
-+				double dy = -FirstPerson::controllerAxis(1) * seconds * 250;
-+				isoMoveOnMap(_isoTurnNow, _isoTiltNow, _isoZoom, dx, dy);
-+				_deck.panX += dx; _deck.panY += dy;
-+				const int x = (int)_deck.panX, y = (int)_deck.panY;
-+				if (x || y) map->getCamera()->scrollXY(x, y, true, true);
-+				_deck.panX -= x; _deck.panY -= y;
-+			}
++			double dx = -FirstPerson::controllerAxis(0) * seconds * 250;
++			double dy = -FirstPerson::controllerAxis(1) * seconds * 250;
++			isoMoveOnMap(_isoTurnNow, _isoTiltNow, _isoZoom, dx, dy);
++			_deck.panX += dx; _deck.panY += dy;
++			const int x = (int)_deck.panX, y = (int)_deck.panY;
++			if (x || y) map->getCamera()->scrollXY(x, y, true, true);
++			_deck.panX -= x; _deck.panY -= y;
 +			if (turning)
 +			{
 +				const double speed = seconds * 24 * std::clamp(Options::fpsControllerLookSpeed, 1, 20);
 +				_isoTurnTarget += FirstPerson::controllerAxis(2) * speed;
-+				_isoTiltTarget = std::clamp(_isoTiltTarget + FirstPerson::controllerAxis(3) * speed * 0.5,
-+					_isoFree ? -20.0 : -15.0, _isoFree ? 50.0 : 45.0);
++				_isoTiltTarget = std::clamp(_isoTiltTarget + FirstPerson::controllerAxis(3) * speed * 0.5, -20.0, 50.0);
 +			}
 +		}
 +#endif
@@ -56497,10 +56496,10 @@ index 000000000..149e05640
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..67cb5cb6d
+index 000000000..ae8e6b6dc
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1989 @@
+@@ -0,0 +1,1990 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -56665,6 +56664,7 @@ index 000000000..67cb5cb6d
 +	bool wantsMouseCapture() const;
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
 +	static FirstPersonMode *controllerMode(BattlescapeState *state);
++	bool deckFreeCamera() const { return _isoFree; }
 +	bool deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now);
 +	void resetDeck();
 +#endif
@@ -59555,10 +59555,10 @@ index 000000000..d31669192
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeDeck.cpp b/src/FirstPerson/FirstPersonModeDeck.cpp
 new file mode 100644
-index 000000000..ba69f09cb
+index 000000000..4c84b2d56
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeDeck.cpp
-@@ -0,0 +1,464 @@
+@@ -0,0 +1,467 @@
 +// GPL-3.0-or-later. The handheld layout lives in the battle it controls.
 +// Steam supplies a normal gamepad plus a mouse and a few extra inputs.
 +#include <SDL.h>
@@ -59926,6 +59926,9 @@ index 000000000..ba69f09cb
 +	}
 +	if (!isActive())
 +	{
++		// Pushing against an edge may leave the cursor on the same pixel,
++		// with no motion event from SDL. The axes already have a deadzone.
++		if (!_isoFree && (pad.axes[2] || pad.axes[3])) _deck.edgeReady = true;
 +		// A flick produces one D-pad action. Require recentring, so a held
 +		// diagonal never changes floor and angle in the same gesture.
 +		const double x = pad.axes[0], y = pad.axes[1];

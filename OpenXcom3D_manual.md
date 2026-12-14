@@ -134,7 +134,7 @@ In **Options → 3D View**, leave **Controller support** on and **Controller lay
 | View ⧉ (left), tap | Game menu or Escape | Game menu or Escape |
 | Left stick | Same as D-pad. Left/right turns one quarter, up/down changes one floor. Pan in FREE. | Walk and strafe |
 | L3 | Toggle FREE in 3DIso | Return to 3DIso in FREE |
-| Right stick | Rotate and tilt in 3DIso | Look |
+| Right stick | Move the cursor in iso and 3DIso. Push to an edge to scroll. Rotate and tilt in FREE. | Look |
 | R3 | Reset 3DIso | Release cursor or resume mouse look |
 | Right pad | Point and click. Move to a screen edge to scroll. | Look or use the released cursor |
 | R2 / L2 | Select / right click | Fire / zoom |

@@ -162,6 +162,7 @@ public:
 	bool wantsMouseCapture() const;
 #if !SDL_VERSION_ATLEAST(2, 0, 0)
 	static FirstPersonMode *controllerMode(BattlescapeState *state);
+	bool deckFreeCamera() const { return _isoFree; }
 	bool deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now);
 	void resetDeck();
 #endif
