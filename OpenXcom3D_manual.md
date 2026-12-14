@@ -435,7 +435,9 @@ In classic iso and 3DIso, click a destination once to see the **time units** and
 
 Hold **Alt** to see which way visible units face. In 3DIso the arrows turn with the map. Holding Alt as you click to fire also keeps the camera still for that action.
 
-Hold **U** in 3DIso or use **TU** on the tactical map to see walking range on the current level. The solid green line encloses moves that keep the selected reserve. The dashed amber line marks the extra distance available by spending it. A red cross marks a destination outside walking range. The selected soldier has a blue marker.
+Hold **apostrophe** (`'`) in 3DIso or use **TU** on the tactical map to see walking range on the current level. The solid green line encloses moves that keep the selected reserve. The dashed amber line marks the extra distance available by spending it. A red cross marks a destination outside walking range. The selected soldier has a blue marker.
+
+**U** opens the UFOPaedia in both map views and first person. Experimental 6 profiles that used U for both commands automatically move range to apostrophe. If another control already uses apostrophe, range is left unbound. Choose a free key in **Options → 3D View → Controls → 3DIso: movement range**.
 
 Point at an explored tile to see the estimated walking cost, TU left and TU reserved. The calculation includes energy, standing up, the reserved action and kneeling. Switch floors to check destinations above or below you. The preview leaves movement orders untouched. Running, strafing and the final route chosen can change the price. You can rebind **3DIso: movement range** under **3D View → Controls**.
 
@@ -1335,7 +1337,7 @@ What `FirstPersonView` draws:
 The [projectile camera](#projectile-camera) now defaults to Smart in both isometric views. Choose Fixed to avoid automatic tracking during fire, or hold Alt for one action. Classic preserves the previous tracking.
 
 
-Hold **U** for movement range and **Alt** for facing in 3DIso. The optional **Soldier readiness** display shows remaining TU and warnings. New profiles preview TU and energy before walking.
+Hold **apostrophe** for movement range and **Alt** for facing in 3DIso. The optional **Soldier readiness** display shows remaining TU and warnings. New profiles preview TU and energy before walking.
 
 On Steam Deck the right stick moves the map pointer and rotates the camera in FREE. The command wheel stays open when you lift your finger. L5 toggles night vision. Pausing preserves the last first-person picture. [Release notes](docs/releases/v1.19-experimental-6.md)
 

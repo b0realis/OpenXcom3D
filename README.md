@@ -47,7 +47,7 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 **Minimap hotfix** — Press **Shift+M** in first person or hold **L4** on Steam Deck. Choose **Top down** or **Isometric** in [the minimap settings](OpenXcom3D_manual.md#first-person-minimap). If you already have Experimental 6, download the updated package below.
 
-Preview movement costs, see which soldiers are ready and check facing with **Alt**. On Steam Deck, use the right stick to point and scroll on the map. Pausing in first person keeps the battlefield visible. [Release notes and downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19-experimental-6) · [Steam Deck controls](docs/CONTROLLERS.md#steam-deck)
+Press **U** for the UFOPaedia. In 3DIso hold **apostrophe** (`'`) for walking range and **Alt** to check facing. On Steam Deck, use the right stick to point and scroll on the map. Pausing in first person keeps the battlefield visible. [Release notes and downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19-experimental-6) · [Steam Deck controls](docs/CONTROLLERS.md#steam-deck)
 
 ## New in 1.18
 

@@ -396,7 +396,7 @@ en-GB:
   STR_FPS_KEY_ISO_RESET: "3DIso: reset view"
   STR_FPS_KEY_ISO_RESET_DESC: "3DIso: back to the map's own side, slant and size, smoothly."
   STR_FPS_KEY_ISO_REACH: "3DIso: movement range"
-  STR_FPS_KEY_ISO_REACH_DESC: "Hold to see walking range and cost on this level. Solid green keeps reserves. Dashed amber spends them."
+  STR_FPS_KEY_ISO_REACH_DESC: "Hold for walking range. Green keeps reserves, amber spends them. The UFOPaedia key stays reserved."
   STR_FPS_SOLDIER_READINESS: "Soldier readiness"
   STR_FPS_SOLDIER_READINESS_DESC: "Show TU, reserves, done marks, empty ammo and urgent wounds under squad numbers."
   STR_FPS_KEY_ISO_FREE: "3DIso: free camera"

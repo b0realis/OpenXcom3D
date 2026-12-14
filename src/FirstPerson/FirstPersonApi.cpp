@@ -96,7 +96,8 @@ namespace OpenXcom
 namespace Options
 {
 bool fpsSoldierReadiness = false;
-SDL_Keycode keyFpsIsoReach = SDLK_u;
+constexpr SDL_Keycode IsoReachDefault = SDLK_QUOTE;
+SDL_Keycode keyFpsIsoReach = IsoReachDefault;
 bool fpsController = true, fpsControllerInvertY = false;
 bool fpsControllerHints = true, fpsControllerGyro = false;
 int fpsControllerProfile = 0, fpsControllerGyroSpeed = 5;
@@ -477,6 +478,18 @@ void resized(FirstPersonMode *mode, int widthChange, int heightChange)
 	}
 }
 
+// The Ufopaedia key is listed under Geoscape, but also works during a battle.
+static bool battleKeyTaken(SDL_Keycode key, const SDL_Keycode *except = nullptr)
+{
+	for (const OptionInfo &option : Options::getOptionInfo())
+	{
+		if (option.type() != OPTION_KEY || option.asKey() == except || *option.asKey() != key) continue;
+		if (option.owner() == OPTION_OTHER || option.category() == "STR_BATTLESCAPE" ||
+			option.category() == "STR_GENERAL" || option.asKey() == &Options::keyGeoUfopedia) return true;
+	}
+	return false;
+}
+
 /**
  * Settles settings that take their first value from an older one, once the options are loaded
  * (called when a battle or the 3D VIEW tab opens): the smoke (Original, Modern) from 0.9's
@@ -543,21 +556,13 @@ void settleOptions()
 	// key (the 3D view's, the battlescape's and the game's general ones: P is the Geoscape's and the bases' too).
 	if (Options::fpsKeyDefaults < 4)
 	{
-		const auto taken = [](SDLKey key) {
-			for (const OptionInfo &option : Options::getOptionInfo())
-			{
-				const bool inBattle = option.owner() == OPTION_OTHER || option.category() == "STR_BATTLESCAPE" || option.category() == "STR_GENERAL";
-				if (option.type() == OPTION_KEY && inBattle && *option.asKey() == key) return true;
-			}
-			return false;
-		};
 		const struct { SDLKey *key; SDLKey was, now; } moves[] = { { &Options::keyFpsTurnLeft, SDLK_COMMA, SDLK_UNKNOWN },
 			{ &Options::keyFpsTurnRight, SDLK_PERIOD, SDLK_UNKNOWN }, { &Options::keyFpsHideHud, SDLK_p, SDLK_RIGHTBRACKET },
 			{ &Options::keyFpsEnPassant, SDLK_BACKQUOTE, SDLK_p }, { &Options::keyBattlePrevUnit, SDLK_UNKNOWN, SDLK_BACKQUOTE },
 			{ &Options::keyFpsEmergencyClimb, SDLK_UNKNOWN, SDLK_COMMA } };
 		for (const auto &move : moves)
 		{
-			if (*move.key == move.was && (move.now == SDLK_UNKNOWN || !taken(move.now))) *move.key = move.now;
+			if (*move.key == move.was && (move.now == SDLK_UNKNOWN || !battleKeyTaken(move.now))) *move.key = move.now;
 		}
 		Options::fpsKeyDefaults = 4;
 	}
@@ -577,6 +582,15 @@ void settleOptions()
 	{
 		if (keyDefaultsLoaded < 4 && Options::fpsIsoResolution == 0) Options::fpsIsoResolution = 2;
 		Options::fpsKeyDefaults = 6;
+	}
+	// #355: repair the old U collision once. Respect custom bindings and a deliberate unbind.
+	// Older profiles without a range entry also pick up the new default, which may be occupied.
+	if (Options::fpsKeyDefaults < 7)
+	{
+		auto &reach = Options::keyFpsIsoReach;
+		if (reach == SDLK_u && reach == Options::keyGeoUfopedia) reach = Options::IsoReachDefault;
+		if (reach == Options::IsoReachDefault && battleKeyTaken(reach, &reach)) reach = SDLK_UNKNOWN;
+		Options::fpsKeyDefaults = 7;
 	}
 	// (both on one key, by the player's hand: it is the switch's, in the 3D view too)
 	if (Options::keyBattleFirstPerson2 != SDLK_UNKNOWN && Options::keyBattleFirstPerson2 == Options::keyFpsModeAuto)
@@ -2200,7 +2214,7 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTiltFlatter", &keyFpsIsoTiltFlatter, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TILT_FLATTER", category));
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTiltSteeper", &keyFpsIsoTiltSteeper, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TILT_STEEPER", category));
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoReset", &keyFpsIsoReset, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_RESET", category));
-	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoReach", &keyFpsIsoReach, SDLK_u, "STR_FPS_KEY_ISO_REACH", category));
+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoReach", &keyFpsIsoReach, IsoReachDefault, "STR_FPS_KEY_ISO_REACH", category));
 	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoFree", &keyFpsIsoFree, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_FREE", category));
 	// A tank's turret switch (a player's report: turning the view turned the whole tank, at its full
 	// cost; the TURRET button on the top bar too): no key until the player gives it one.

@@ -93,7 +93,8 @@ KEYS = [
         ('<kbd>Tab</kbd> <kbd>`</kbd>', 'Next soldier / the one before (or click &#9664; in the top bar); the 3D view looks through them.', ''),
         ('<kbd>M</kbd>', 'Open the full tactical map at your soldier.', ''),
         ('<kbd>Shift</kbd>+<kbd>M</kbd>', 'Toggle the first-person corner minimap.', 'Release the cursor and roll the wheel over it to resize.'),
-        ('<kbd>U</kbd>, held', 'Show walking range in 3DIso.', 'Solid green preserves your reserve. Dashed amber spends it.'),
+        ('<kbd>U</kbd>', 'Open the UFOPaedia in classic ISO, 3DIso or first person.', ''),
+        ('<kbd>&#39;</kbd> (apostrophe), held', 'Show walking range in 3DIso.', 'Solid green preserves your reserve. Dashed amber spends it.'),
         ('<kbd>Backspace</kbd>', 'End turn.', ''),
         ('<kbd>F5</kbd> / <kbd>F9</kbd>', 'Quick save / load.', ''),
     ]),
@@ -656,7 +657,8 @@ EXPERIMENTAL_6 = """<section id="experimental-6" class="sec gutter"><div class="
 <h3>Movement and readiness</h3>
 <ul>
 <li class="row"><b>Preview a walk.</b> Click once in either ISO view to see remaining time units above energy. Click the same tile again to walk. New profiles and Recommended game options enable both numbers and leave arrows off. Change any of the three under <b>Options → Battlescape → Path Preview</b>.</li>
-<li class="row"><b>Check your range.</b> Hold <kbd>U</kbd> in 3DIso or toggle <b>TU</b> on the tactical map. Solid green preserves your reserve. Dashed amber spends it. A red cross marks an unreachable tile.</li>
+<li class="row"><b>Check your range.</b> Hold <kbd>&#39;</kbd> (apostrophe) in 3DIso or toggle <b>TU</b> on the tactical map. Solid green preserves your reserve. Dashed amber spends it. A red cross marks an unreachable tile.</li>
+<li class="row"><b>Open the UFOPaedia.</b> Press <kbd>U</kbd> in either ISO view or in first person. Profiles with the old U conflict move walking range to apostrophe. If that key is taken, choose a free one under <b>Options → 3D View → Controls → 3DIso: movement range</b>.</li>
 <li class="row"><b>Read the squad bar.</b> Turn on <b>Options → 3D View → Settings → Soldier readiness</b> to see remaining TU, reserves, done marks and warnings for empty ammunition, wounds and fire. Hold <kbd>Alt</kbd> to see visible units’ facing at any 3DIso rotation.</li>
 <li class="row"><b>Scroll settings.</b> Click an arrow for one row, hold it to repeat or right-click to jump to that end.</li>
 </ul>

@@ -318,11 +318,29 @@ int main(int argc,char **argv){try{
  bs->think();
  require(reach.update(battle,start.z,false) && reach.empty() && reach.edges().empty(),"closing preview clears range");
  auto *keys=SDL_GetKeyState(nullptr);
+ // #355: simulate the old collision and an existing custom binding. The book wins
+ // both the key event and the separate held-key poll, including after a rebind.
+ const auto userRange=Options::keyFpsIsoReach, userBook=Options::keyGeoUfopedia, userTilt=Options::keyFpsIsoTiltSteeper;
+ Options::keyGeoUfopedia=SDLK_u;
+ Options::fpsKeyDefaults=6;Options::keyFpsIsoReach=SDLK_u;Options::keyFpsIsoTiltSteeper=SDLK_QUOTE;
+ FirstPerson::settleOptions();
+ require(Options::keyFpsIsoReach==SDLK_UNKNOWN && Options::keyFpsIsoTiltSteeper==SDLK_QUOTE,"occupied apostrophe kept");
+ Options::fpsKeyDefaults=6;Options::keyFpsIsoTiltSteeper=SDLK_UNKNOWN;Options::keyFpsIsoReach=SDLK_u;
+ FirstPerson::settleOptions();
+ require(Options::keyFpsIsoReach==SDLK_QUOTE && Options::keyGeoUfopedia==SDLK_u,"range moved off UFOPaedia key");
+ Options::keyFpsIsoReach=SDLK_u;
+ SDL_Event bookEvent={};bookEvent.type=SDL_KEYDOWN;bookEvent.key.keysym.sym=SDLK_u;bookEvent.key.state=SDL_PRESSED;
+ Action bookPress(&bookEvent,1,1,0,0);
+ require(!FirstPerson::handle(mode,&bookPress),"UFOPaedia key passes through 3DIso");
+ keys[SDLK_u]=1;bs->blit();keys[SDLK_u]=0;
+ require((mode->*member(WalkRange{})).empty(),"UFOPaedia key leaves walking range closed");
+ Options::keyFpsIsoReach=SDLK_QUOTE;
  keys[Options::keyFpsIsoReach]=1;
  game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("readiness-3diso.png");
  require(!(mode->*member(WalkRange{})).empty() && (mode->*member(Readiness{})),"3DIso draws walking range and squad strip");
  keys[Options::keyFpsIsoReach]=0;bs->blit();
  require((mode->*member(WalkRange{})).empty(),"release removes walking overlay");
+ Options::keyFpsIsoReach=userRange;Options::keyGeoUfopedia=userBook;Options::keyFpsIsoTiltSteeper=userTilt;
  // Inspect the strip rendered by the production battle HUD. Restore each
  // temporary unit change before continuing with the controller scenarios.
  const auto &squad=mode->*member(SquadUnits{});

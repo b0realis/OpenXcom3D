@@ -3356,6 +3356,12 @@ void FirstPersonMode::trackHover(Action *action)
 	}
 }
 
+// Both event handling and held-key polling must yield to the Ufopaedia, even after a rebind.
+static SDL_Keycode isoReachKey()
+{
+	return Options::keyFpsIsoReach == Options::keyGeoUfopedia ? SDLK_UNKNOWN : Options::keyFpsIsoReach;
+}
+
 /**
  * A key went down or up: the view toggle anywhere; in 3D our own keys. Each of our keys acts
  * when it goes down, and both its down and up are ours. The movement keys are polled each
@@ -3414,7 +3420,7 @@ bool FirstPersonMode::handleKey(Action *action, bool active)
 		if (shown && key == Options::keyFpsIsoArt) { if (pressed) toggleIsoArt(); return true; }
 		if (shown && key == Options::keyFpsIsoEffects) { if (pressed) _isoExtrasOn = !_isoExtrasOn; return true; }
 		if (shown && key == Options::keyFpsIsoReset) { if (pressed) _isoResetAsked = true; return true; }
-		if (shown && key == Options::keyFpsIsoReach) return true;
+		if (shown && key == isoReachKey()) return true;
 		if (shown && key == Options::keyFpsIsoFree) { if (pressed) setIsoFree(!_isoFree); return true; }
 		if (shown && Options::fpsIsoFlashlight != 0 && key == Options::keyFpsFlashlight) { if (pressed) toggleFlashlight(); return true; } // (setting "3DIso flashlight")
 	}
@@ -4135,7 +4141,8 @@ bool FirstPersonMode::blit()
 void FirstPersonMode::drawMovementReach(SDL_Surface *screen)
 {
 	Map *map = _state->_map;
-	const bool held = isKeyHeld(Options::keyFpsIsoReach) && !gameModifierHeld() && !_isoFlight.on &&
+	const SDL_Keycode key = isoReachKey();
+	const bool held = key != SDLK_UNKNOWN && isKeyHeld(key) && !gameModifierHeld() && !_isoFlight.on &&
 		!feedShown() && _game->isState(_state) && iso3DOn();
 	if (!held && _isoReach.empty()) return;
 	const int level = map->getCamera()->getViewLevel();

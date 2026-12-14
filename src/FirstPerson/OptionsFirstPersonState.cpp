@@ -1457,7 +1457,8 @@ void OptionsFirstPersonState::lstOptionsKeyPress(Action *action)
 	// shows again.
 	const SDL_Keycode key = action->getDetails()->key.keysym.sym;
 	const bool modifier = key == SDLK_LSHIFT || key == SDLK_LALT || key == SDLK_LCTRL || key == SDLK_RSHIFT || key == SDLK_RALT || key == SDLK_RCTRL;
-	if (key != 0 && key != SDLK_ESCAPE && (!modifier || _selKey->asKey() == &Options::keyFpsLeanHold || _selKey->asKey() == &Options::keyFpsShowFacing))
+	const bool ufopaediaConflict = _selKey->id() == "keyFpsIsoReach" && key == Options::keyGeoUfopedia;
+	if (key != 0 && key != SDLK_ESCAPE && !ufopaediaConflict && (!modifier || _selKey->asKey() == &Options::keyFpsLeanHold || _selKey->asKey() == &Options::keyFpsShowFacing))
 	{
 		*_selKey->asKey() = key;
 		// One key, one control (the owner: "if you bind the same key - it should unbind elsewhere ... now it stays bound

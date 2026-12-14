@@ -169,7 +169,7 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..1e373e3fe
+index 000000000..bf3821427
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
 @@ -0,0 +1,912 @@
@@ -571,7 +571,7 @@ index 000000000..1e373e3fe
 +  STR_FPS_KEY_ISO_RESET: "3DIso: reset view"
 +  STR_FPS_KEY_ISO_RESET_DESC: "3DIso: back to the map's own side, slant and size, smoothly."
 +  STR_FPS_KEY_ISO_REACH: "3DIso: movement range"
-+  STR_FPS_KEY_ISO_REACH_DESC: "Hold to see walking range and cost on this level. Solid green keeps reserves. Dashed amber spends them."
++  STR_FPS_KEY_ISO_REACH_DESC: "Hold for walking range. Green keeps reserves, amber spends them. The UFOPaedia key stays reserved."
 +  STR_FPS_SOLDIER_READINESS: "Soldier readiness"
 +  STR_FPS_SOLDIER_READINESS_DESC: "Show TU, reserves, done marks, empty ammo and urgent wounds under squad numbers."
 +  STR_FPS_KEY_ISO_FREE: "3DIso: free camera"
@@ -1087,7 +1087,7 @@ index 000000000..1e373e3fe
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..cd6b996ae
+index 000000000..4aae27407
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
 @@ -0,0 +1,948 @@
@@ -1502,7 +1502,7 @@ index 000000000..cd6b996ae
 +  STR_FPS_KEY_ISO_RESET: "3DIso: reset view"
 +  STR_FPS_KEY_ISO_RESET_DESC: "3DIso: back to the map's own side, slant and size, smoothly."
 +  STR_FPS_KEY_ISO_REACH: "3DIso: movement range"
-+  STR_FPS_KEY_ISO_REACH_DESC: "Hold to see walking range and cost on this level. Solid green keeps reserves. Dashed amber spends them."
++  STR_FPS_KEY_ISO_REACH_DESC: "Hold for walking range. Green keeps reserves, amber spends them. The UFOPaedia key stays reserved."
 +  STR_FPS_SOLDIER_READINESS: "Soldier readiness"
 +  STR_FPS_SOLDIER_READINESS_DESC: "Show TU, reserves, done marks, empty ammo and urgent wounds under squad numbers."
 +  STR_FPS_KEY_ISO_FREE: "3DIso: free camera"
@@ -28672,10 +28672,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..72554f371
+index 000000000..8ee58c51f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3638 @@
+@@ -0,0 +1,3652 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -28774,7 +28774,8 @@ index 000000000..72554f371
 +namespace Options
 +{
 +bool fpsSoldierReadiness = false;
-+SDL_Keycode keyFpsIsoReach = SDLK_u;
++constexpr SDL_Keycode IsoReachDefault = SDLK_QUOTE;
++SDL_Keycode keyFpsIsoReach = IsoReachDefault;
 +bool fpsController = true, fpsControllerInvertY = false;
 +bool fpsControllerHints = true, fpsControllerGyro = false;
 +int fpsControllerProfile = 0, fpsControllerGyroSpeed = 5;
@@ -29155,6 +29156,18 @@ index 000000000..72554f371
 +	}
 +}
 +
++// The Ufopaedia key is listed under Geoscape, but also works during a battle.
++static bool battleKeyTaken(SDL_Keycode key, const SDL_Keycode *except = nullptr)
++{
++	for (const OptionInfo &option : Options::getOptionInfo())
++	{
++		if (option.type() != OPTION_KEY || option.asKey() == except || *option.asKey() != key) continue;
++		if (option.owner() == OPTION_OTHER || option.category() == "STR_BATTLESCAPE" ||
++			option.category() == "STR_GENERAL" || option.asKey() == &Options::keyGeoUfopedia) return true;
++	}
++	return false;
++}
++
 +/**
 + * Settles settings that take their first value from an older one, once the options are loaded
 + * (called when a battle or the 3D VIEW tab opens): the smoke (Original, Modern) from 0.9's
@@ -29221,21 +29234,13 @@ index 000000000..72554f371
 +	// key (the 3D view's, the battlescape's and the game's general ones: P is the Geoscape's and the bases' too).
 +	if (Options::fpsKeyDefaults < 4)
 +	{
-+		const auto taken = [](SDLKey key) {
-+			for (const OptionInfo &option : Options::getOptionInfo())
-+			{
-+				const bool inBattle = option.owner() == OPTION_OTHER || option.category() == "STR_BATTLESCAPE" || option.category() == "STR_GENERAL";
-+				if (option.type() == OPTION_KEY && inBattle && *option.asKey() == key) return true;
-+			}
-+			return false;
-+		};
 +		const struct { SDLKey *key; SDLKey was, now; } moves[] = { { &Options::keyFpsTurnLeft, SDLK_COMMA, SDLK_UNKNOWN },
 +			{ &Options::keyFpsTurnRight, SDLK_PERIOD, SDLK_UNKNOWN }, { &Options::keyFpsHideHud, SDLK_p, SDLK_RIGHTBRACKET },
 +			{ &Options::keyFpsEnPassant, SDLK_BACKQUOTE, SDLK_p }, { &Options::keyBattlePrevUnit, SDLK_UNKNOWN, SDLK_BACKQUOTE },
 +			{ &Options::keyFpsEmergencyClimb, SDLK_UNKNOWN, SDLK_COMMA } };
 +		for (const auto &move : moves)
 +		{
-+			if (*move.key == move.was && (move.now == SDLK_UNKNOWN || !taken(move.now))) *move.key = move.now;
++			if (*move.key == move.was && (move.now == SDLK_UNKNOWN || !battleKeyTaken(move.now))) *move.key = move.now;
 +		}
 +		Options::fpsKeyDefaults = 4;
 +	}
@@ -29255,6 +29260,15 @@ index 000000000..72554f371
 +	{
 +		if (keyDefaultsLoaded < 4 && Options::fpsIsoResolution == 0) Options::fpsIsoResolution = 2;
 +		Options::fpsKeyDefaults = 6;
++	}
++	// #355: repair the old U collision once. Respect custom bindings and a deliberate unbind.
++	// Older profiles without a range entry also pick up the new default, which may be occupied.
++	if (Options::fpsKeyDefaults < 7)
++	{
++		auto &reach = Options::keyFpsIsoReach;
++		if (reach == SDLK_u && reach == Options::keyGeoUfopedia) reach = Options::IsoReachDefault;
++		if (reach == Options::IsoReachDefault && battleKeyTaken(reach, &reach)) reach = SDLK_UNKNOWN;
++		Options::fpsKeyDefaults = 7;
 +	}
 +	// (both on one key, by the player's hand: it is the switch's, in the 3D view too)
 +	if (Options::keyBattleFirstPerson2 != SDLK_UNKNOWN && Options::keyBattleFirstPerson2 == Options::keyFpsModeAuto)
@@ -30878,7 +30892,7 @@ index 000000000..72554f371
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTiltFlatter", &keyFpsIsoTiltFlatter, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TILT_FLATTER", category));
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoTiltSteeper", &keyFpsIsoTiltSteeper, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_TILT_STEEPER", category));
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoReset", &keyFpsIsoReset, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_RESET", category));
-+	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoReach", &keyFpsIsoReach, SDLK_u, "STR_FPS_KEY_ISO_REACH", category));
++	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoReach", &keyFpsIsoReach, IsoReachDefault, "STR_FPS_KEY_ISO_REACH", category));
 +	options.push_back(keyOption(OPTION_OTHER, "keyFpsIsoFree", &keyFpsIsoFree, SDLK_UNKNOWN, "STR_FPS_KEY_ISO_FREE", category));
 +	// A tank's turret switch (a player's report: turning the view turned the whole tank, at its full
 +	// cost; the TURRET button on the top bar too): no key until the player gives it one.
@@ -50907,10 +50921,10 @@ index 000000000..52875b53f
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..43c03dff5
+index 000000000..57d1bf068
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6239 @@
+@@ -0,0 +1,6246 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -54269,6 +54283,12 @@ index 000000000..43c03dff5
 +	}
 +}
 +
++// Both event handling and held-key polling must yield to the Ufopaedia, even after a rebind.
++static SDL_Keycode isoReachKey()
++{
++	return Options::keyFpsIsoReach == Options::keyGeoUfopedia ? SDLK_UNKNOWN : Options::keyFpsIsoReach;
++}
++
 +/**
 + * A key went down or up: the view toggle anywhere; in 3D our own keys. Each of our keys acts
 + * when it goes down, and both its down and up are ours. The movement keys are polled each
@@ -54327,7 +54347,7 @@ index 000000000..43c03dff5
 +		if (shown && key == Options::keyFpsIsoArt) { if (pressed) toggleIsoArt(); return true; }
 +		if (shown && key == Options::keyFpsIsoEffects) { if (pressed) _isoExtrasOn = !_isoExtrasOn; return true; }
 +		if (shown && key == Options::keyFpsIsoReset) { if (pressed) _isoResetAsked = true; return true; }
-+		if (shown && key == Options::keyFpsIsoReach) return true;
++		if (shown && key == isoReachKey()) return true;
 +		if (shown && key == Options::keyFpsIsoFree) { if (pressed) setIsoFree(!_isoFree); return true; }
 +		if (shown && Options::fpsIsoFlashlight != 0 && key == Options::keyFpsFlashlight) { if (pressed) toggleFlashlight(); return true; } // (setting "3DIso flashlight")
 +	}
@@ -55048,7 +55068,8 @@ index 000000000..43c03dff5
 +void FirstPersonMode::drawMovementReach(SDL_Surface *screen)
 +{
 +	Map *map = _state->_map;
-+	const bool held = isKeyHeld(Options::keyFpsIsoReach) && !gameModifierHeld() && !_isoFlight.on &&
++	const SDL_Keycode key = isoReachKey();
++	const bool held = key != SDLK_UNKNOWN && isKeyHeld(key) && !gameModifierHeld() && !_isoFlight.on &&
 +		!feedShown() && _game->isState(_state) && iso3DOn();
 +	if (!held && _isoReach.empty()) return;
 +	const int level = map->getCamera()->getViewLevel();
@@ -141491,10 +141512,10 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..24a538720
+index 000000000..9ca3ab099
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
-@@ -0,0 +1,1691 @@
+@@ -0,0 +1,1692 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -142954,7 +142975,8 @@ index 000000000..24a538720
 +	// shows again.
 +	const SDL_Keycode key = action->getDetails()->key.keysym.sym;
 +	const bool modifier = key == SDLK_LSHIFT || key == SDLK_LALT || key == SDLK_LCTRL || key == SDLK_RSHIFT || key == SDLK_RALT || key == SDLK_RCTRL;
-+	if (key != 0 && key != SDLK_ESCAPE && (!modifier || _selKey->asKey() == &Options::keyFpsLeanHold || _selKey->asKey() == &Options::keyFpsShowFacing))
++	const bool ufopaediaConflict = _selKey->id() == "keyFpsIsoReach" && key == Options::keyGeoUfopedia;
++	if (key != 0 && key != SDLK_ESCAPE && !ufopaediaConflict && (!modifier || _selKey->asKey() == &Options::keyFpsLeanHold || _selKey->asKey() == &Options::keyFpsShowFacing))
 +	{
 +		*_selKey->asKey() = key;
 +		// One key, one control (the owner: "if you bind the same key - it should unbind elsewhere ... now it stays bound
