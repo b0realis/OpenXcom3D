@@ -2179,7 +2179,7 @@ private:
 	/// A unit's shadow from the sun, by day, out of doors (see there).
 	void recordSunShadow(const BattleUnit *unit, const double feet[3], double radius);
 	/// Records the outline of the voxels the game counts as a unit when it's hit (setting "Hitboxes"), to be drawn with the units.
-	void recordHitbox(const BattleUnit *unit, const double feet[3], float opacity);
+	void recordHitbox(const BattleUnit *unit, const double feet[3], double floorZ, float opacity);
 	/// With "Realistic hitboxes" the hitbox is the unit's picture (setting "Hitboxes"): once the units
 	/// are drawn, which outlined unit's tested picture shows on each pixel (its number; 0 none, see
 	/// noteTestedPictures) and each row's first and last such pixel; then a line round each (see drawUnitOutlines).

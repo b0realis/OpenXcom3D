@@ -4244,7 +4244,7 @@ void FirstPersonView::drawUnits()
 		}
 		if (hitboxOpacity > 0.05f && hitboxForUnit(unit) && (!Options::fpsSpriteHitboxes || (isoView && !bodyOutlined)) && !fallingDown && !fading) // (with realistic hitboxes the picture is the hitbox, outlined above; one falling is down; one blown apart, fading, has none)
 		{
-			recordHitbox(unit, feet, hitboxOpacity);
+			recordHitbox(unit, feet, standing[2], hitboxOpacity);
 		}
 		// Which way it faces, with the key for it held (see drawFacing): round its footprint (inside
 		// its tiles, so neighbours' rings don't cross), at the bottom of its hitbox (under a flyer),
@@ -4571,9 +4571,10 @@ void FirstPersonView::outlineBands()
  * unit's own sprite like anything else in the world.
  * @param unit The unit.
  * @param feet Where it's drawn: the middle of its footprint on its floor, in voxels.
+ * @param floorZ Surface supporting the rendered unit in this camera.
  * @param opacity How much of the outline shows (fading in and out with the blinking setting).
  */
-void FirstPersonView::recordHitbox(const BattleUnit *unit, const double feet[3], float opacity)
+void FirstPersonView::recordHitbox(const BattleUnit *unit, const double feet[3], double floorZ, float opacity)
 {
 	const std::vector<Uint16> *loftData = _game->getMod()->getVoxelData();
 	const int size = unit->getArmor()->getSize(), cells = 16 * size;
@@ -4588,7 +4589,12 @@ void FirstPersonView::recordHitbox(const BattleUnit *unit, const double feet[3],
 	// Where it stands: the footprint's north-west corner, and the bottom and top of the column
 	// (the game's solid voxels run from one above its floor and hovering height to its height).
 	const float originX = (float)(feet[0] - 8.0 * size), originY = (float)(feet[1] - 8.0 * size);
-	const float bottom = (float)(feet[2] + unit->getFloatHeight() + 1.0), top = bottom + unit->getHeight();
+	// A two-voxel floor slab can swallow the bottom edge (especially
+	// noticeable on short units). Clip the outline at the visible surface.
+	// Keep the upper bound and hovering units at their actual hit heights.
+	const float first = (float)(feet[2] + unit->getFloatHeight() + 1.0);
+	const float bottom = std::max(first, (float)floorZ), top = first + unit->getHeight();
+	if (bottom >= top) return;
 	const Uint8 color = _colors.hitbox[unit->getFaction() == FACTION_PLAYER ? 0 : unit->getFaction() == FACTION_HOSTILE ? 1 : 2];
 	// Each edge is recorded as a line, to be drawn with the units (see drawUnits, replayDrawList).
 	auto recordLine = [&](const float from[3], const float to[3]) {

@@ -49,6 +49,8 @@ struct Look {friend auto member(Look);};template struct Access<Look,&FirstPerson
 struct IsoCamera {friend auto member(IsoCamera);};template struct Access<IsoCamera,&FirstPersonMode::_isoView>;
 struct ShowFacing {friend auto member(ShowFacing);};template struct Access<ShowFacing,&FirstPersonView::_showFacing>;
 struct FacingSpots {friend auto member(FacingSpots);};template struct Access<FacingSpots,&FirstPersonView::_facingSpots>;
+struct BoxLines {friend auto member(BoxLines);};template struct Access<BoxLines,&FirstPersonView::recordHitbox>;
+struct Steps {friend auto member(Steps);};template struct Access<Steps,&FirstPersonView::_drawList>;
 struct View3D {friend auto member(View3D);};template struct Access<View3D,&FirstPersonMode::_view>;
 struct Light {friend auto member(Light);};template struct Access<Light,&FirstPersonMode::_flashlightOn>;
 struct SettingsList {friend auto member(SettingsList);};template struct Access<SettingsList,&OptionsFirstPersonState::_lstOptions>;
@@ -260,6 +262,22 @@ int main(int argc,char **argv){try{
  require(iso && iso->*member(ShowFacing{}),"3DIso shows facing with either Alt");
  iso->invalidate();bs->blit();
  require(!(iso->*member(FacingSpots{})).empty(),"Alt collects visible units for the facing overlay");
+ // Use this soldier's actual LOFT outline. A slab may hide the first
+ // voxel of the column, but never changes the upper limit of a hit.
+ auto &steps=iso->*member(Steps{});
+ const double feet[3]={8,8,0};
+ const float first=walker->getFloatHeight()+1.0f;
+ for(double surface:{0.0,2.0}){
+  const size_t startLine=steps.size();
+  (iso->*member(BoxLines{}))(walker,feet,surface,1.0f);
+  float low=1000,high=-1000;
+  for(size_t i=startLine;i<steps.size();++i){
+   low=std::min(low,steps[i].from[2]);high=std::max(high,steps[i].to[2]);
+  }
+  steps.resize(startLine);
+  require(low==std::max(first,(float)surface) && high==first+walker->getHeight(),
+          "hitbox clears the floor and keeps its true upper edge");
+ }
  SDL_SetModState((SDLMod)(KMOD_LALT|KMOD_LCTRL));bs->think();
  require(!(iso->*member(ShowFacing{})),"Ctrl+Alt suppresses facing as on the classic map");
  SDL_SetModState(previousMods);bs->think();
