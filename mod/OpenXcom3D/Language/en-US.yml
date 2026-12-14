@@ -231,7 +231,7 @@ en-US:
   STR_FPS_SURFACE_RELIEF: "Surface relief"
   STR_FPS_SURFACE_RELIEF_DESC: "Renderer GPU only. Walls and floors show a little relief from their own drawings; a UFO stays smooth. {ALT}Takes some time!"
   STR_FPS_METALLIC: "Metallic surfaces"
-  STR_FPS_METALLIC_DESC: "Renderer GPU only. A UFO's hull is metal: it glints and sparkles in the sun and under lamps, and with Reflections mirrors what is before it."
+  STR_FPS_METALLIC_DESC: "GPU only. UFO hulls and walls gleam smoothly in sunlight and under lamps or flashlights. Enable Reflections to mirror the surroundings."
   STR_FPS_METALLIC_OFF: "Off"
   STR_FPS_METALLIC_ON: "On"
   STR_FPS_SURFACE_RELIEF_OFF: "Off"

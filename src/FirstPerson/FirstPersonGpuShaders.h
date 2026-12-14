@@ -758,7 +758,7 @@ int sunMapSays(vec3 point, vec3 normal)
 const float CreaseShades = 4.5;    // how many palette shades the deepest corner is darkened
 const float CreaseFadeFrom = 260.0, CreaseFadeTo = 420.0; // corners aren't darkened beyond this far (voxels): too fine to see, and they would shimmer
 #ifdef METAL
-uniform int uMetal;          // setting "Metallic surfaces": a UFO's parts are metal: they glint and sparkle, and mirror faintly with "Reflections"
+uniform int uMetal;          // setting "Metallic surfaces": a UFO's parts are metal: they gleam and mirror faintly with "Reflections"
 #endif
 #ifdef RELIEF
 // Setting "Surface relief": a face's drawing read as a little relief. A colour's brightness is its height (a row of
@@ -2806,19 +2806,6 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 		float lookedAlong = 1.0 - metalFacing;
 		sheen += MetalRim * lookedAlong * lookedAlong * lookedAlong * (indoors ? 0.3 : 1.0) * (1.0 - 0.7 * uNight);
 		sheen += MetalLamp * (lampLight + flare * 10.0) * pow(metalFacing, 6.0);
-		// The speckle: flakes in the metal, one voxel in MetalFlakeEvery, each turned a little its own way (MetalFlakeTilt),
-		// glint where the sun or a lamp catches them, on their own: as the eye moves they flash and go out.
-		ivec3 flakeVoxel = ivec3(floor(rayOrigin + rayDirection * hit.t - normal * 0.5));
-		uint flakeHash = hash2(flakeVoxel.x + flakeVoxel.z * 7919, flakeVoxel.y + flakeVoxel.z * 104729);
-		if (flakeHash % uint(MetalFlakeEvery) == 0u)
-		{
-			vec3 flakeTilt = vec3(float((flakeHash >> 8) & 255u), float((flakeHash >> 16) & 255u), float((flakeHash >> 24) & 255u)) / 127.5 - 1.0;
-			vec3 flakeNormal = normalize(metalNormal + flakeTilt * MetalFlakeTilt);
-			float flakeGlint = 0.0;
-			if (!indoors && day > 0.3) flakeGlint += pow(max(0.0, dot(flakeNormal, normalize(uSunDir + toEye))), MetalFlakeShine) * day * (1.0 - sunShadowShare / day);
-			flakeGlint += (lampLight + flare * 10.0) * pow(max(0.0, dot(flakeNormal, toEye)), MetalFlakeShine);
-			sheen += MetalFlake * flakeGlint;
-		}
 		shade -= sheen;
 	}
 #endif

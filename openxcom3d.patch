@@ -169,7 +169,7 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..217ea96ad
+index 000000000..eee3742cc
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
 @@ -0,0 +1,907 @@
@@ -406,7 +406,7 @@ index 000000000..217ea96ad
 +  STR_FPS_SURFACE_RELIEF: "Surface relief"
 +  STR_FPS_SURFACE_RELIEF_DESC: "Renderer GPU only. Walls and floors show a little relief from their own drawings; a UFO stays smooth. {ALT}Takes some time!"
 +  STR_FPS_METALLIC: "Metallic surfaces"
-+  STR_FPS_METALLIC_DESC: "Renderer GPU only. A UFO's hull is metal: it glints and sparkles in the sun and under lamps, and with Reflections mirrors what is before it."
++  STR_FPS_METALLIC_DESC: "GPU only. UFO hulls and walls gleam smoothly in sunlight and under lamps or flashlights. Enable Reflections to mirror the surroundings."
 +  STR_FPS_METALLIC_OFF: "Off"
 +  STR_FPS_METALLIC_ON: "On"
 +  STR_FPS_SURFACE_RELIEF_OFF: "Off"
@@ -1082,7 +1082,7 @@ index 000000000..217ea96ad
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..f1813a784
+index 000000000..3b475c613
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
 @@ -0,0 +1,930 @@
@@ -1319,7 +1319,7 @@ index 000000000..f1813a784
 +  STR_FPS_SURFACE_RELIEF: "Surface relief"
 +  STR_FPS_SURFACE_RELIEF_DESC: "Renderer GPU only. Walls and floors show a little relief from their own drawings; a UFO stays smooth. {ALT}Takes some time!"
 +  STR_FPS_METALLIC: "Metallic surfaces"
-+  STR_FPS_METALLIC_DESC: "Renderer GPU only. A UFO's hull is metal: it glints and sparkles in the sun and under lamps, and with Reflections mirrors what is before it."
++  STR_FPS_METALLIC_DESC: "GPU only. UFO hulls and walls gleam smoothly in sunlight and under lamps or flashlights. Enable Reflections to mirror the surroundings."
 +  STR_FPS_METALLIC_OFF: "Off"
 +  STR_FPS_METALLIC_ON: "On"
 +  STR_FPS_SURFACE_RELIEF_OFF: "Off"
@@ -35071,10 +35071,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..13ed5c409
+index 000000000..ab570bca5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,6950 @@
+@@ -0,0 +1,6946 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -35688,10 +35688,6 @@ index 000000000..13ed5c409
 +	number("MetalBrightest", MetalBrightest);
 +	number("MetalRoom", MetalRoom);
 +	number("MetalMirror", MetalMirror);
-+	number("MetalFlakeTilt", MetalFlakeTilt);
-+	number("MetalFlake", MetalFlake);
-+	number("MetalFlakeShine", MetalFlakeShine);
-+	whole("MetalFlakeEvery", MetalFlakeEvery);
 +	number("DarkOverflowFrom", DarkOverflowFrom);
 +	number("DarkOverflowTo", DarkOverflowTo);
 +	whole("DarkFadeSteps", FirstPersonView::DarkFadeSteps);
@@ -42708,10 +42704,10 @@ index 000000000..bab98a04e
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..691c9a47e
+index 000000000..42c414c0c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,5194 @@
+@@ -0,0 +1,5181 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -43472,7 +43468,7 @@ index 000000000..691c9a47e
 +const float CreaseShades = 4.5;    // how many palette shades the deepest corner is darkened
 +const float CreaseFadeFrom = 260.0, CreaseFadeTo = 420.0; // corners aren't darkened beyond this far (voxels): too fine to see, and they would shimmer
 +#ifdef METAL
-+uniform int uMetal;          // setting "Metallic surfaces": a UFO's parts are metal: they glint and sparkle, and mirror faintly with "Reflections"
++uniform int uMetal;          // setting "Metallic surfaces": a UFO's parts are metal: they gleam and mirror faintly with "Reflections"
 +#endif
 +#ifdef RELIEF
 +// Setting "Surface relief": a face's drawing read as a little relief. A colour's brightness is its height (a row of
@@ -45520,19 +45516,6 @@ index 000000000..691c9a47e
 +		float lookedAlong = 1.0 - metalFacing;
 +		sheen += MetalRim * lookedAlong * lookedAlong * lookedAlong * (indoors ? 0.3 : 1.0) * (1.0 - 0.7 * uNight);
 +		sheen += MetalLamp * (lampLight + flare * 10.0) * pow(metalFacing, 6.0);
-+		// The speckle: flakes in the metal, one voxel in MetalFlakeEvery, each turned a little its own way (MetalFlakeTilt),
-+		// glint where the sun or a lamp catches them, on their own: as the eye moves they flash and go out.
-+		ivec3 flakeVoxel = ivec3(floor(rayOrigin + rayDirection * hit.t - normal * 0.5));
-+		uint flakeHash = hash2(flakeVoxel.x + flakeVoxel.z * 7919, flakeVoxel.y + flakeVoxel.z * 104729);
-+		if (flakeHash % uint(MetalFlakeEvery) == 0u)
-+		{
-+			vec3 flakeTilt = vec3(float((flakeHash >> 8) & 255u), float((flakeHash >> 16) & 255u), float((flakeHash >> 24) & 255u)) / 127.5 - 1.0;
-+			vec3 flakeNormal = normalize(metalNormal + flakeTilt * MetalFlakeTilt);
-+			float flakeGlint = 0.0;
-+			if (!indoors && day > 0.3) flakeGlint += pow(max(0.0, dot(flakeNormal, normalize(uSunDir + toEye))), MetalFlakeShine) * day * (1.0 - sunShadowShare / day);
-+			flakeGlint += (lampLight + flare * 10.0) * pow(max(0.0, dot(flakeNormal, toEye)), MetalFlakeShine);
-+			sheen += MetalFlake * flakeGlint;
-+		}
 +		shade -= sheen;
 +	}
 +#endif
@@ -99778,10 +99761,10 @@ index 000000000..53f66bdec
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..eb96734a1
+index 000000000..058121104
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,917 @@
+@@ -0,0 +1,913 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -99956,11 +99939,7 @@ index 000000000..eb96734a1
 +/// MetalBrightest shades brighter than its drawing has it, in its own colour group, and no more than MetalRoom of the
 +/// shades it is from its group's brightest (what is drawn bright already was a white patch). With "Reflections" the hull shows what
 +/// its face mirrors, tinted by its own colour, MetalMirror of it at most (seen along the face; a third of that head on).
-+/// And it is speckled (the owner: "Finish with speckle also"): one voxel in MetalFlakeEvery is a flake turned up to
-+/// MetalFlakeTilt its own way, glinting MetalFlake shades where the sun or a lamp catches it, as tight as MetalFlakeShine.
 +const float MetalShine = 14.0f, MetalSun = 3.5f, MetalRim = 2.0f, MetalLamp = 0.4f, MetalBrightest = 3.5f, MetalRoom = 0.5f, MetalMirror = 0.35f;
-+const float MetalFlakeTilt = 0.35f, MetalFlake = 3.0f, MetalFlakeShine = 40.0f;
-+const int MetalFlakeEvery = 5;
 +/// Tactical flares: how long they burn (seconds), how far their light reaches (voxels), and how
 +/// many can burn at once.
 +const float FlareLife = 60.0f, FlareReach = 150.0f;
