@@ -410,6 +410,18 @@ double startCard(SavedBattleGame *save, const BattleUnit *unit, SpriteCard &card
 	return std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
 }
 
+// Keep the outline and mirror in step with the displayed frame. A floor that is too near to
+// be a real ceiling (stairs, movement between levels) is ignored just as in ceilingOver.
+void fitHoverCard(SavedBattleGame *save, SpriteCard &card, double scale)
+{
+	const BattleUnit *unit = card.unit;
+	if (unit->getFloatHeight() <= 0 || unit->getStatus() == STATUS_COLLAPSING) return;
+	const double room = FirstPersonView::unitCeiling(save, unit, card.anchor[2]) - card.anchor[2];
+	if (room >= card.anchorY * scale || room < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight())) return;
+	const auto &picture = card.picture ? *card.picture : spriteOf(save, unit, 0);
+	card.anchorY = hoverAnchorY(card.anchorY, picture.data(), SpriteBufferSize, room, scale);
+}
+
 /**
  * A unit's card for a line from a point (everyone's but the looked-through soldier's own): upright,
  * facing the point across the map (straight above or below it, the way the map shows units, from
@@ -440,6 +452,7 @@ void uprightCard(SavedBattleGame *save, const BattleUnit *unit, const double fro
 	std::copy(row, row + 3, card.row);
 	std::copy(normal, normal + 3, card.normal);
 	card.picture = &spriteOf(save, unit, rotationTowards(towardsX, towardsY));
+	fitHoverCard(save, card, scale);
 }
 
 /**
@@ -475,6 +488,7 @@ void drawnCard(SavedBattleGame *save, const BattleUnit *unit, const FirstPersonV
 	view->getSteadyEye(eye);
 	const int rotation = unitViewRotation(eye, card.anchor); // (the side the view draws it from)
 	card.picture = &spriteOf(save, unit, rotation);
+	fitHoverCard(save, card, scale);
 	// Drawn smooth up close (setting "Sprite upscaling"): that picture, the very frame (see FirstPersonView::smoothPicture).
 	card.smooth = view->smoothPicture(unit, rotation, *card.picture, card.factor);
 	if (!card.smooth) card.factor = 1;
@@ -584,10 +598,11 @@ int shutOffTiles(SavedBattleGame *save, const BattleUnit *unit)
  * @param facing The way the body faces.
  * @param ownView The 3D view for the looked-through soldier's own lines, else null.
  * @param from The line's start, in voxels (a step of a curve: the curve's start, see ArcLines).
+ * @param ceiling The same overhead floor that limits the line.
  * @param stance Set to the body as the line tests it.
  */
 void bodyStance(SavedBattleGame *save, const BattleUnit *unit, const VoxelUnitModel *body, const VoxelUnitModel::FallShape *fall, int facing, const FirstPersonView *ownView,
-	const double from[3], LineBody &stance)
+	const double from[3], double ceiling, LineBody &stance)
 {
 	stance.body = body;
 	stance.fall = fall;
@@ -598,6 +613,11 @@ void bodyStance(SavedBattleGame *save, const BattleUnit *unit, const VoxelUnitMo
 	SpriteCard card;
 	stance.scale = startCard(save, unit, card);
 	std::copy(card.anchor, card.anchor + 3, stance.feet);
+	if (unit->getStatus() != STATUS_COLLAPSING && unit->getFloatHeight() > 0)
+	{
+		const double lift = std::max(0.0, unit->getFloatHeight() - body->lowest * stance.scale);
+		stance.feet[2] += lift - body->ceilingDrop(ceiling - card.anchor[2], stance.scale, lift);
+	}
 	double eye[3] = { from[0], from[1], from[2] };
 	if (ownView)
 	{
@@ -803,7 +823,8 @@ void prepareLine(SavedBattleGame *save, const Position &origin, const Position &
 		{
 			// (with "Voxel units": its body, tested at each voxel of the line)
 			// (a step of a curve: the side shown to the curve's start, as a card faces it, see ArcLines)
-			bodyStance(save, unit, body, fall, facing, own ? view : nullptr, arcFacing().active ? arcFacing().from : line.start, lineCard.body);
+			bodyStance(save, unit, body, fall, facing, own ? view : nullptr, arcFacing().active ? arcFacing().from : line.start,
+				lineCard.ceiling, lineCard.body);
 			lineCard.along = 0.0;
 			lineCard.solid = true;
 			line.cards.push_back(lineCard);
@@ -1014,11 +1035,31 @@ bool mirrorCard(SavedBattleGame *save, const BattleUnit *unit, MirrorCard &card)
 	}
 	SpriteCard standing;
 	card.scale = startCard(save, unit, standing);
+	fitHoverCard(save, standing, card.scale);
 	std::copy(standing.anchor, standing.anchor + 3, card.anchor);
 	card.anchorX = standing.anchorX;
 	card.anchorY = standing.anchorY;
 	card.rowsBelow = standing.rowsBelow;
 	return true;
+}
+
+int hoverAnchorY(int anchor, const Uint8 *pixels, int pitch, double room, double scale)
+{
+	// Most art fits. For high frames such as X-Piratez's Academy Drone, spend just enough
+	// transparent space below the disc to show its crown. Never put it on or through the floor.
+	if (room >= anchor * scale || room <= 0.0 || scale <= 0.0) return anchor;
+	const int limit = anchor - (int)std::floor(room / scale);
+	auto blank = [&](int row) {
+		const Uint8 *line = pixels + row * pitch;
+		return std::all_of(line, line + SpriteBufferSize, [](Uint8 pixel) { return pixel == 0; });
+	};
+	int top = 0;
+	while (top < limit && blank(top)) ++top;
+	if (top == limit) return anchor;
+	const int target = anchor - (limit - top);
+	int bottom = SpriteBufferSize - 1;
+	while (bottom >= std::max(0, target - 1) && blank(bottom)) --bottom;
+	return std::min(anchor, std::max(target, bottom + 2));
 }
 
 /**

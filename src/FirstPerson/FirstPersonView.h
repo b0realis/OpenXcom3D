@@ -2153,7 +2153,7 @@ private:
 	/// The ceiling a unit standing at a point is cut off at: ceilingAbove, or none where that would leave too little of it.
 	double ceilingOver(const double world[3], const BattleUnit *unit) const;
 	/// The same as this view draws it: in 3DIso only where the map draws that floor over the unit (its level shown).
-	double shownCeilingOver(const double world[3], const BattleUnit *unit) const;
+	double shownCeiling(double ceiling) const;
 	/// Whether a voxel is filled by the view's terrain (off the map: no).
 	bool solidVoxel(int voxelX, int voxelY, int voxelZ) const;
 	/// The ground under something lying at a point: the plane through its surface round it, its height there and its slope.

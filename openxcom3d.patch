@@ -83497,10 +83497,10 @@ index 000000000..4a2d8a195
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonSpriteHits.cpp b/src/FirstPerson/FirstPersonSpriteHits.cpp
 new file mode 100644
-index 000000000..b49410b1b
+index 000000000..9e3ac94a1
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonSpriteHits.cpp
-@@ -0,0 +1,1198 @@
+@@ -0,0 +1,1239 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -83913,6 +83913,18 @@ index 000000000..b49410b1b
 +	return std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
 +}
 +
++// Keep the outline and mirror in step with the displayed frame. A floor that is too near to
++// be a real ceiling (stairs, movement between levels) is ignored just as in ceilingOver.
++void fitHoverCard(SavedBattleGame *save, SpriteCard &card, double scale)
++{
++	const BattleUnit *unit = card.unit;
++	if (unit->getFloatHeight() <= 0 || unit->getStatus() == STATUS_COLLAPSING) return;
++	const double room = FirstPersonView::unitCeiling(save, unit, card.anchor[2]) - card.anchor[2];
++	if (room >= card.anchorY * scale || room < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight())) return;
++	const auto &picture = card.picture ? *card.picture : spriteOf(save, unit, 0);
++	card.anchorY = hoverAnchorY(card.anchorY, picture.data(), SpriteBufferSize, room, scale);
++}
++
 +/**
 + * A unit's card for a line from a point (everyone's but the looked-through soldier's own): upright,
 + * facing the point across the map (straight above or below it, the way the map shows units, from
@@ -83943,6 +83955,7 @@ index 000000000..b49410b1b
 +	std::copy(row, row + 3, card.row);
 +	std::copy(normal, normal + 3, card.normal);
 +	card.picture = &spriteOf(save, unit, rotationTowards(towardsX, towardsY));
++	fitHoverCard(save, card, scale);
 +}
 +
 +/**
@@ -83978,6 +83991,7 @@ index 000000000..b49410b1b
 +	view->getSteadyEye(eye);
 +	const int rotation = unitViewRotation(eye, card.anchor); // (the side the view draws it from)
 +	card.picture = &spriteOf(save, unit, rotation);
++	fitHoverCard(save, card, scale);
 +	// Drawn smooth up close (setting "Sprite upscaling"): that picture, the very frame (see FirstPersonView::smoothPicture).
 +	card.smooth = view->smoothPicture(unit, rotation, *card.picture, card.factor);
 +	if (!card.smooth) card.factor = 1;
@@ -84087,10 +84101,11 @@ index 000000000..b49410b1b
 + * @param facing The way the body faces.
 + * @param ownView The 3D view for the looked-through soldier's own lines, else null.
 + * @param from The line's start, in voxels (a step of a curve: the curve's start, see ArcLines).
++ * @param ceiling The same overhead floor that limits the line.
 + * @param stance Set to the body as the line tests it.
 + */
 +void bodyStance(SavedBattleGame *save, const BattleUnit *unit, const VoxelUnitModel *body, const VoxelUnitModel::FallShape *fall, int facing, const FirstPersonView *ownView,
-+	const double from[3], LineBody &stance)
++	const double from[3], double ceiling, LineBody &stance)
 +{
 +	stance.body = body;
 +	stance.fall = fall;
@@ -84101,6 +84116,11 @@ index 000000000..b49410b1b
 +	SpriteCard card;
 +	stance.scale = startCard(save, unit, card);
 +	std::copy(card.anchor, card.anchor + 3, stance.feet);
++	if (unit->getStatus() != STATUS_COLLAPSING && unit->getFloatHeight() > 0)
++	{
++		const double lift = std::max(0.0, unit->getFloatHeight() - body->lowest * stance.scale);
++		stance.feet[2] += lift - body->ceilingDrop(ceiling - card.anchor[2], stance.scale, lift);
++	}
 +	double eye[3] = { from[0], from[1], from[2] };
 +	if (ownView)
 +	{
@@ -84306,7 +84326,8 @@ index 000000000..b49410b1b
 +		{
 +			// (with "Voxel units": its body, tested at each voxel of the line)
 +			// (a step of a curve: the side shown to the curve's start, as a card faces it, see ArcLines)
-+			bodyStance(save, unit, body, fall, facing, own ? view : nullptr, arcFacing().active ? arcFacing().from : line.start, lineCard.body);
++			bodyStance(save, unit, body, fall, facing, own ? view : nullptr, arcFacing().active ? arcFacing().from : line.start,
++				lineCard.ceiling, lineCard.body);
 +			lineCard.along = 0.0;
 +			lineCard.solid = true;
 +			line.cards.push_back(lineCard);
@@ -84517,11 +84538,31 @@ index 000000000..b49410b1b
 +	}
 +	SpriteCard standing;
 +	card.scale = startCard(save, unit, standing);
++	fitHoverCard(save, standing, card.scale);
 +	std::copy(standing.anchor, standing.anchor + 3, card.anchor);
 +	card.anchorX = standing.anchorX;
 +	card.anchorY = standing.anchorY;
 +	card.rowsBelow = standing.rowsBelow;
 +	return true;
++}
++
++int hoverAnchorY(int anchor, const Uint8 *pixels, int pitch, double room, double scale)
++{
++	// Most art fits. For high frames such as X-Piratez's Academy Drone, spend just enough
++	// transparent space below the disc to show its crown. Never put it on or through the floor.
++	if (room >= anchor * scale || room <= 0.0 || scale <= 0.0) return anchor;
++	const int limit = anchor - (int)std::floor(room / scale);
++	auto blank = [&](int row) {
++		const Uint8 *line = pixels + row * pitch;
++		return std::all_of(line, line + SpriteBufferSize, [](Uint8 pixel) { return pixel == 0; });
++	};
++	int top = 0;
++	while (top < limit && blank(top)) ++top;
++	if (top == limit) return anchor;
++	const int target = anchor - (limit - top);
++	int bottom = SpriteBufferSize - 1;
++	while (bottom >= std::max(0, target - 1) && blank(bottom)) --bottom;
++	return std::min(anchor, std::max(target, bottom + 2));
 +}
 +
 +/**
@@ -84701,10 +84742,10 @@ index 000000000..b49410b1b
 +}
 diff --git a/src/FirstPerson/FirstPersonSpriteHits.h b/src/FirstPerson/FirstPersonSpriteHits.h
 new file mode 100644
-index 000000000..11b71b68c
+index 000000000..3145649f6
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonSpriteHits.h
-@@ -0,0 +1,178 @@
+@@ -0,0 +1,182 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -84819,6 +84860,10 @@ index 000000000..11b71b68c
 + * @return The view rotation (3 minus the direction from the unit to the eye).
 + */
 +int unitViewRotation(const double eye[3], const double feet[3]);
++
++/// Fit a hovering frame below the ceiling using only empty rows beneath it. The source is the
++/// unscaled SpriteBufferSize square (palette indices or a silhouette). Returns the new anchor.
++int hoverAnchorY(int anchor, const Uint8 *pixels, int pitch, double room, double scale);
 +/**
 + * A unit's upright card as a mirror shows it (setting "Reflections": window glass, still water and a UFO's metal mirror
 + * the units too): where the lines of fire of anyone but the soldier looked through find its picture (see SpriteCard),
@@ -87432,7 +87477,7 @@ index 000000000..6ed1e875d
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..2eb41dbfd
+index 000000000..5f054b378
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
 @@ -0,0 +1,2791 @@
@@ -89591,7 +89636,7 @@ index 000000000..2eb41dbfd
 +	/// The ceiling a unit standing at a point is cut off at: ceilingAbove, or none where that would leave too little of it.
 +	double ceilingOver(const double world[3], const BattleUnit *unit) const;
 +	/// The same as this view draws it: in 3DIso only where the map draws that floor over the unit (its level shown).
-+	double shownCeilingOver(const double world[3], const BattleUnit *unit) const;
++	double shownCeiling(double ceiling) const;
 +	/// Whether a voxel is filled by the view's terrain (off the map: no).
 +	bool solidVoxel(int voxelX, int voxelY, int voxelZ) const;
 +	/// The ground under something lying at a point: the plane through its surface round it, its height there and its slope.
@@ -103667,10 +103712,10 @@ index 000000000..019400232
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..bc0ab0700
+index 000000000..a5297038c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7372 @@
+@@ -0,0 +1,7386 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -105351,13 +105396,11 @@ index 000000000..bc0ab0700
 + * wherever that floor's level is shown (a floor not found yet too, in black: Map::drawTerrain's shade 16); with the levels
 + * above cut away it draws the unit whole. 3DIso drew it whole everywhere, its head standing out of the floor of the room
 + * above, as the smoke did (a player, GitHub issue #300: "smoke in 2nd floor displays in 3rd floor").
-+ * @param world The point it stands at, in voxels.
-+ * @param unit The unit.
++ * @param ceiling The physical ceiling returned by ceilingOver.
 + * @return The height of the ceiling, in voxels; NoCeilingCut where it isn't cut.
 + */
-+double FirstPersonView::shownCeilingOver(const double world[3], const BattleUnit *unit) const
++double FirstPersonView::shownCeiling(double ceiling) const
 +{
-+	const double ceiling = ceilingOver(world, unit);
 +	if (!_iso || ceiling >= NoCeilingCut)
 +	{
 +		return ceiling;
@@ -107667,6 +107710,11 @@ index 000000000..bc0ab0700
 +		// its floor. Use the same anchor for the voxel body, sprite and equipment overlay.
 +		double standing[3] = { feet[0] + sightLift, feet[1] + sightLift,
 +			_iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet, true) - feet[2]) * (1.0 - slantShare) };
++		// 3DIso can hide an upper floor. Keep the same clearance when that floor is shown again.
++		const double ceiling = ceilingOver(feet, unit), cut = shownCeiling(ceiling);
++		const double baseHeight = standing[2], room = ceiling - baseHeight;
++		const bool hovering = unit->getFloatHeight() > 0 && !collapsing && !fallingDown;
++		glide.lift = 0.0;
 +		if (body)
 +		{
 +			// The way it faces: the game turns a unit going down to face the screen first (its fall frames face it, see
@@ -107718,10 +107766,16 @@ index 000000000..bc0ab0700
 +				glide.lift += rise; // (what a shot meets rises with it: see drawnLift)
 +				bodyScale *= 1.0 + PulseSwell * std::sin(turn * 2.0);
 +			}
++			if (hovering && fall <= 0.0)
++			{
++				const double drop = body->ceilingDrop(room, bodyScale, standing[2] - baseHeight);
++				standing[2] -= drop;
++				glide.lift -= drop;
++			}
 +			const size_t stepsBefore = _drawList.size();
 +			// (a wreck coming down faces the way the unit did, as it will lie: see drawFloorItems)
 +			recordVoxelUnit(*body, walkPhase, facing, direction, level, standing, _iso ? -1e9 : floorUnderside(feet), shade, bodyScale, unit, fall,
-+				true, nullptr, nullptr, body->opacity, shownCeilingOver(feet, unit));
++				true, nullptr, nullptr, body->opacity, cut);
 +			if (_iso && _drawList.size() > stepsBefore)
 +			{
 +				// (3DIso: drawn when the map draws its front tile's unit, over what the map drew before it, see drawVoxelUnit)
@@ -107774,7 +107828,7 @@ index 000000000..bc0ab0700
 +					std::copy(standing, standing + 3, step.sprite.world);
 +					step.sprite.depthBias = VoxelOverlayNearer;
 +					step.sprite.floorCut = floorUnderside(feet);
-+					step.sprite.ceilingCut = shownCeilingOver(feet, unit);
++					step.sprite.ceilingCut = cut;
 +					step.sprite.scale = unitScale;
 +					step.sprite.unit = unit;
 +					step.sprite.layBack = FirstPerson::hullLayBack(unit);
@@ -107837,7 +107891,12 @@ index 000000000..bc0ab0700
 +			step.sprite.anchorY = unitSize == 1 ? 40 : 48; // the centre of the floor diamond; a big unit's, the corner its four tiles share
 +			std::copy(standing, standing + 3, step.sprite.world);
 +			step.sprite.floorCut = _iso ? -1e9 : floorUnderside(feet); // (its art below its feet stays out of the room below)
-+			step.sprite.ceilingCut = shownCeilingOver(feet, unit); // (and its top out of the room above, or off the roof; in 3DIso where the map hides it)
++			step.sprite.ceilingCut = cut;
++			if (hovering)
++			{
++				const Surface *frame = step.sprite.sprite;
++				step.sprite.anchorY = FirstPerson::hoverAnchorY(step.sprite.anchorY, frame->getBuffer(), frame->getPitch(), room, unitScale);
++			}
 +			step.sprite.shade = shade;
 +			step.sprite.scale = unitScale;
 +			// The art below its feet (the front half of the floor's diamond: a snake's tail, a long
@@ -132539,10 +132598,10 @@ index 000000000..2b8e58cc7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.cpp b/src/FirstPerson/FirstPersonVoxelUnits.cpp
 new file mode 100644
-index 000000000..897336d43
+index 000000000..bb50c0390
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.cpp
-@@ -0,0 +1,1758 @@
+@@ -0,0 +1,1764 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -134118,7 +134177,9 @@ index 000000000..897336d43
 +			float lowest = 1e9f;
 +			for (size_t voxel = 0; voxel < model->up.size(); ++voxel)
 +			{
-+				if (model->part[voxel] != VoxelUnitModel::Item) lowest = std::min(lowest, model->up[voxel] * model->unit);
++				if (model->part[voxel] == VoxelUnitModel::Item) continue;
++				lowest = std::min(lowest, model->up[voxel] * model->unit);
++				model->highest = std::max(model->highest, (model->up[voxel] + 0.5f) * model->unit);
 +			}
 +			model->lowest = lowest < 1e8f ? lowest : 0.0f;
 +		}
@@ -134176,6 +134237,10 @@ index 000000000..897336d43
 +				break;
 +			}
 +			VoxelUnitModel::FallShape made;
++			// Use a stable envelope for all idle frames. A taller frame must not hit the roof or
++			// make the model change height every time the animation advances.
++			for (float up : shape->up)
++				model->highest = std::max(model->highest, (up + 0.5f) * model->unit);
 +			made.right = std::move(shape->right);
 +			made.ahead = std::move(shape->ahead);
 +			made.up = std::move(shape->up);
@@ -134303,10 +134368,10 @@ index 000000000..897336d43
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.h b/src/FirstPerson/FirstPersonVoxelUnits.h
 new file mode 100644
-index 000000000..6ac70493b
+index 000000000..933799382
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.h
-@@ -0,0 +1,306 @@
+@@ -0,0 +1,315 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -134365,6 +134430,7 @@ index 000000000..6ac70493b
 + * Setting "Voxel units" (off: the game's pictures, untouched); the 3D view draws them
 + * (FirstPersonViewSprites.cpp), the game's flames and bubbles over them.
 + */
++#include <algorithm>
 +#include <condition_variable>
 +#include <deque>
 +#include <map>
@@ -134416,6 +134482,14 @@ index 000000000..6ac70493b
 +	/// How high over the middle of its feet the body's lowest voxel is (voxels; what it holds apart): a unit the game
 +	/// holds off the ground is lifted until that is at its float height (see FirstPersonView::drawUnits).
 +	float lowest = 0.0f;
++	/// Upper edge of the body, measured once at construction for clearance under a roof.
++	float highest = 0.0f;
++	/// Use only the air under a hovering body to clear a ceiling, leaving a gap above the floor.
++	double ceilingDrop(double room, double scale, double lift) const
++	{
++		const double air = (lowest - 0.5 * unit) * scale + lift - 1.0;
++		return std::max(0.0, std::min(air, highest * scale + lift - room));
++	}
 +	/// A body set down (the unit table's "stands: floor", for the units it names): standing, it is drawn that much lower,
 +	/// its lowest voxel on the floor (see FirstPersonView::drawUnits). A creature whose feet the carving lost, a frog on
 +	/// the tips of its toes, sat in the air over its tile.

@@ -112,6 +112,10 @@ bool viewCard(SavedBattleGame *save, const BattleUnit *unit, const FirstPersonVi
  * @return The view rotation (3 minus the direction from the unit to the eye).
  */
 int unitViewRotation(const double eye[3], const double feet[3]);
+
+/// Fit a hovering frame below the ceiling using only empty rows beneath it. The source is the
+/// unscaled SpriteBufferSize square (palette indices or a silhouette). Returns the new anchor.
+int hoverAnchorY(int anchor, const Uint8 *pixels, int pitch, double room, double scale);
 /**
  * A unit's upright card as a mirror shows it (setting "Reflections": window glass, still water and a UFO's metal mirror
  * the units too): where the lines of fire of anyone but the soldier looked through find its picture (see SpriteCard),

@@ -9,6 +9,8 @@
 // Tests the real view-to-display handoff without original game assets.
 // Run with check_iso_display.py after building the patched engine.
 #include "FirstPerson/FirstPersonView.h"
+#include "FirstPerson/FirstPersonSpriteHits.h"
+#include "FirstPerson/FirstPersonVoxelUnits.h"
 #include "FirstPerson/FirstPersonApi.h"
 #include "FirstPerson/FirstPersonGpu.h"
 #include "FirstPerson/FirstPersonViewShared.h"
@@ -213,6 +215,29 @@ static void require(bool condition, const char *message)
 }
 
 static void checkRendererCaches(Game &game);
+
+static void checkHoverClearance()
+{
+	// A high disc with transparent padding. Two voxels of the 24-high room are the floor.
+	constexpr int pitch = 68;
+	Uint8 frame[64 * pitch] = {};
+	frame[11 * pitch + 30] = frame[25 * pitch + 32] = 1;
+	using FirstPerson::hoverAnchorY;
+	require(hoverAnchorY(40, frame, pitch, 22, 1) == 33, "hovering sprite clipped by ceiling");
+	require(hoverAnchorY(40, frame, pitch, 22, 0.8) == 38, "hover fit ignored unit scale");
+	require(hoverAnchorY(40, frame, pitch, 48, 1) == 40, "hover changed under a high ceiling");
+	frame[39 * pitch + 32] = 1;
+	require(hoverAnchorY(40, frame, pitch, 22, 1) == 40, "hover fit buried grounded art");
+
+	VoxelUnitModel model;
+	model.lowest = 14.5f;
+	model.highest = 29;
+	require(model.ceilingDrop(22, 1, 0) == 7, "hovering voxels clipped by ceiling");
+	require(model.ceilingDrop(48, 1, 0) == 0, "hovering voxels lowered in open air");
+	require(model.ceilingDrop(22, 1, 2) == 9, "hover fit ignored animation lift");
+	model.lowest = 0.5f;
+	require(model.ceilingDrop(22, 1, 0) == 0, "hover fit buried voxel feet");
+}
 
 // Real font raster and camera projection; SDL's dummy drivers need neither a window nor audio hardware.
 static void checkDamageLabels(const std::string &dataFolder)
@@ -1802,6 +1827,7 @@ int main(int argc, char **argv)
 		checkPaletteScaling();
 		checkBodyDropAndDiscovery();
 		checkMarkerScale();
+		checkHoverClearance();
 #ifdef __APPLE__
 		CGLPixelFormatAttribute attributes[] = { kCGLPFAAccelerated, (CGLPixelFormatAttribute)0 };
 		CGLPixelFormatObj format = nullptr;

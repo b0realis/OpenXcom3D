@@ -1678,13 +1678,11 @@ double FirstPersonView::ceilingOver(const double world[3], const BattleUnit *uni
  * wherever that floor's level is shown (a floor not found yet too, in black: Map::drawTerrain's shade 16); with the levels
  * above cut away it draws the unit whole. 3DIso drew it whole everywhere, its head standing out of the floor of the room
  * above, as the smoke did (a player, GitHub issue #300: "smoke in 2nd floor displays in 3rd floor").
- * @param world The point it stands at, in voxels.
- * @param unit The unit.
+ * @param ceiling The physical ceiling returned by ceilingOver.
  * @return The height of the ceiling, in voxels; NoCeilingCut where it isn't cut.
  */
-double FirstPersonView::shownCeilingOver(const double world[3], const BattleUnit *unit) const
+double FirstPersonView::shownCeiling(double ceiling) const
 {
-	const double ceiling = ceilingOver(world, unit);
 	if (!_iso || ceiling >= NoCeilingCut)
 	{
 		return ceiling;
@@ -3994,6 +3992,11 @@ void FirstPersonView::drawUnits()
 		// its floor. Use the same anchor for the voxel body, sprite and equipment overlay.
 		double standing[3] = { feet[0] + sightLift, feet[1] + sightLift,
 			_iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet, true) - feet[2]) * (1.0 - slantShare) };
+		// 3DIso can hide an upper floor. Keep the same clearance when that floor is shown again.
+		const double ceiling = ceilingOver(feet, unit), cut = shownCeiling(ceiling);
+		const double baseHeight = standing[2], room = ceiling - baseHeight;
+		const bool hovering = unit->getFloatHeight() > 0 && !collapsing && !fallingDown;
+		glide.lift = 0.0;
 		if (body)
 		{
 			// The way it faces: the game turns a unit going down to face the screen first (its fall frames face it, see
@@ -4045,10 +4048,16 @@ void FirstPersonView::drawUnits()
 				glide.lift += rise; // (what a shot meets rises with it: see drawnLift)
 				bodyScale *= 1.0 + PulseSwell * std::sin(turn * 2.0);
 			}
+			if (hovering && fall <= 0.0)
+			{
+				const double drop = body->ceilingDrop(room, bodyScale, standing[2] - baseHeight);
+				standing[2] -= drop;
+				glide.lift -= drop;
+			}
 			const size_t stepsBefore = _drawList.size();
 			// (a wreck coming down faces the way the unit did, as it will lie: see drawFloorItems)
 			recordVoxelUnit(*body, walkPhase, facing, direction, level, standing, _iso ? -1e9 : floorUnderside(feet), shade, bodyScale, unit, fall,
-				true, nullptr, nullptr, body->opacity, shownCeilingOver(feet, unit));
+				true, nullptr, nullptr, body->opacity, cut);
 			if (_iso && _drawList.size() > stepsBefore)
 			{
 				// (3DIso: drawn when the map draws its front tile's unit, over what the map drew before it, see drawVoxelUnit)
@@ -4101,7 +4110,7 @@ void FirstPersonView::drawUnits()
 					std::copy(standing, standing + 3, step.sprite.world);
 					step.sprite.depthBias = VoxelOverlayNearer;
 					step.sprite.floorCut = floorUnderside(feet);
-					step.sprite.ceilingCut = shownCeilingOver(feet, unit);
+					step.sprite.ceilingCut = cut;
 					step.sprite.scale = unitScale;
 					step.sprite.unit = unit;
 					step.sprite.layBack = FirstPerson::hullLayBack(unit);
@@ -4164,7 +4173,12 @@ void FirstPersonView::drawUnits()
 			step.sprite.anchorY = unitSize == 1 ? 40 : 48; // the centre of the floor diamond; a big unit's, the corner its four tiles share
 			std::copy(standing, standing + 3, step.sprite.world);
 			step.sprite.floorCut = _iso ? -1e9 : floorUnderside(feet); // (its art below its feet stays out of the room below)
-			step.sprite.ceilingCut = shownCeilingOver(feet, unit); // (and its top out of the room above, or off the roof; in 3DIso where the map hides it)
+			step.sprite.ceilingCut = cut;
+			if (hovering)
+			{
+				const Surface *frame = step.sprite.sprite;
+				step.sprite.anchorY = FirstPerson::hoverAnchorY(step.sprite.anchorY, frame->getBuffer(), frame->getPitch(), room, unitScale);
+			}
 			step.sprite.shade = shade;
 			step.sprite.scale = unitScale;
 			// The art below its feet (the front half of the floor's diamond: a snake's tail, a long

@@ -56,6 +56,7 @@
  * Setting "Voxel units" (off: the game's pictures, untouched); the 3D view draws them
  * (FirstPersonViewSprites.cpp), the game's flames and bubbles over them.
  */
+#include <algorithm>
 #include <condition_variable>
 #include <deque>
 #include <map>
@@ -107,6 +108,14 @@ struct VoxelUnitModel
 	/// How high over the middle of its feet the body's lowest voxel is (voxels; what it holds apart): a unit the game
 	/// holds off the ground is lifted until that is at its float height (see FirstPersonView::drawUnits).
 	float lowest = 0.0f;
+	/// Upper edge of the body, measured once at construction for clearance under a roof.
+	float highest = 0.0f;
+	/// Use only the air under a hovering body to clear a ceiling, leaving a gap above the floor.
+	double ceilingDrop(double room, double scale, double lift) const
+	{
+		const double air = (lowest - 0.5 * unit) * scale + lift - 1.0;
+		return std::max(0.0, std::min(air, highest * scale + lift - room));
+	}
 	/// A body set down (the unit table's "stands: floor", for the units it names): standing, it is drawn that much lower,
 	/// its lowest voxel on the floor (see FirstPersonView::drawUnits). A creature whose feet the carving lost, a frog on
 	/// the tips of its toes, sat in the air over its tile.

@@ -1573,7 +1573,9 @@ void VoxelUnits::build()
 			float lowest = 1e9f;
 			for (size_t voxel = 0; voxel < model->up.size(); ++voxel)
 			{
-				if (model->part[voxel] != VoxelUnitModel::Item) lowest = std::min(lowest, model->up[voxel] * model->unit);
+				if (model->part[voxel] == VoxelUnitModel::Item) continue;
+				lowest = std::min(lowest, model->up[voxel] * model->unit);
+				model->highest = std::max(model->highest, (model->up[voxel] + 0.5f) * model->unit);
 			}
 			model->lowest = lowest < 1e8f ? lowest : 0.0f;
 		}
@@ -1631,6 +1633,10 @@ void VoxelUnits::build()
 				break;
 			}
 			VoxelUnitModel::FallShape made;
+			// Use a stable envelope for all idle frames. A taller frame must not hit the roof or
+			// make the model change height every time the animation advances.
+			for (float up : shape->up)
+				model->highest = std::max(model->highest, (up + 0.5f) * model->unit);
 			made.right = std::move(shape->right);
 			made.ahead = std::move(shape->ahead);
 			made.up = std::move(shape->up);
