@@ -50338,10 +50338,10 @@ index 000000000..64dbeaa9e
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..fd9a247a0
+index 000000000..149e05640
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6181 @@
+@@ -0,0 +1,6169 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -54354,19 +54354,7 @@ index 000000000..fd9a247a0
 +				// frame, the last one again, as the processor's picture stays when it isn't drawn anew)
 +				unsigned cardTexture = 0;
 +				void *cardFence = nullptr;
-+				const bool cardNew = isoCardWhole && _isoView->cardOnCard(cardTexture, cardFence);
-+				if (_isoCardGeneration != firstPersonGpuGeneration())
-+				{
-+					_isoCardTexture = 0; // (the card opened again since: its last frame went with the old one)
-+					_isoCardGeneration = firstPersonGpuGeneration();
-+				}
-+				if (cardNew)
-+				{
-+					_isoCardTexture = cardTexture;
-+					_isoCardSize[0] = _isoView->getWidth();
-+					_isoCardSize[1] = _isoView->getHeight();
-+				}
-+				if (isoCardWhole && _isoCardTexture && _isoCardSize[0] == _isoView->getWidth() && _isoCardSize[1] == _isoView->getHeight())
++				if (isoCardWhole && _isoView->cardOnCard(cardTexture, cardFence))
 +				{
 +					static Surface *noCanvas = nullptr; // (no canvas over it: 3DIso's marks are in its frame, and the HUD is the screen's)
 +					if (!noCanvas)
@@ -54374,7 +54362,7 @@ index 000000000..fd9a247a0
 +						noCanvas = new Surface(1, 1);
 +						noCanvas->clear();
 +					}
-+					FirstPerson::presentOnCard(_isoCardTexture, cardNew ? cardFence : nullptr, noCanvas->getSurface(), 1, _state->getPalette());
++					FirstPerson::presentOnCard(cardTexture, cardFence, noCanvas->getSurface(), 1, _state->getPalette());
 +					FirstPerson::presentView(_isoView, nullptr);
 +				}
 +				else FirstPerson::presentView(_isoView, _isoView->isoFullColours());
@@ -56525,10 +56513,10 @@ index 000000000..fd9a247a0
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..42d9d5786
+index 000000000..67cb5cb6d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,1992 @@
+@@ -0,0 +1,1989 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -58059,9 +58047,6 @@ index 000000000..42d9d5786
 +	/// 3DIso (research) shows now, with the 3D view's effects on it (see IsoExtraEffects): glass breaking there.
 +	bool isoShowsEffects() const;
 +	Surface *_isoOverlay = nullptr; // the map's overlays for it
-+	unsigned _isoCardTexture = 0; // (3DIso drawn on the card whole: its last frame's texture there, shown again until a new one comes, see blit)
-+	unsigned _isoCardGeneration = 0; // (... of the card as opened then: one opened again since has it no more, see firstPersonGpuGeneration)
-+	int _isoCardSize[2] = { 0, 0 };
 +	bool _isoOverlayWanted = false; // ...drawn into it the last frame (see updateIsoView)
 +	int _isoMode = -1;          // 0: the map as ever; 1: 3DIso over it (the key "3DIso or map" switches)
 +	int _isoExtras = -1;        // 3DIso's extras (FirstPersonView::IsoExtra bits: OXC3D_ISO3D_EXTRAS); the key "3DIso: 3D effects" switches them off and on
@@ -84913,10 +84898,10 @@ index 000000000..11b71b68c
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..471ed8b8c
+index 000000000..6ed1e875d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2537 @@
+@@ -0,0 +1,2541 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -85089,6 +85074,7 @@ index 000000000..471ed8b8c
 +	// Finish any deferred read before releasing the old battle's models.
 +	if (_cardStarted) gpuDropPendingRead();
 +	_cardStarted = _frameBegun = false;
++	discardPicture();
 +	// Clear every piece of state that belongs to a battle.
 +	_save = save;
 +	_leanCount = 0;
@@ -85783,6 +85769,7 @@ index 000000000..471ed8b8c
 +	// Nothing to look through yet: a blank surface.
 +	if (!_save || (!_cameraUnit && !_iso && !_flight))
 +	{
++		discardPicture();
 +		Surface::draw();
 +		return;
 +	}
@@ -85805,8 +85792,7 @@ index 000000000..471ed8b8c
 +				}
 +			}
 +			SDL_FillRect(getSurface(), nullptr, black);
-+			_hasTrueColor = false; // (the palette's black shown, not the card's last picture in full colour)
-+			_hasCardPicture = false;
++			discardPicture();
 +		}
 +		return;
 +	}
@@ -85845,6 +85831,9 @@ index 000000000..471ed8b8c
 +	{
 +		return;
 +	}
++	// A paused or frozen feed returns above. A live frame can switch to CPU
++	// rendering, so never fall back to a texture from the previous frame.
++	_cardOnCard = false;
 +#ifdef __ANDROID__
 +	// (The frame's start, for the Android build's frame probe.)
 +	const Uint64 drawStart = SDL_GetPerformanceCounter();
@@ -87456,10 +87445,10 @@ index 000000000..471ed8b8c
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..fe472a10d
+index 000000000..29b8bca73
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2792 @@
+@@ -0,0 +1,2791 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -87924,19 +87913,18 @@ index 000000000..fe472a10d
 +		pixels = _cardPicture.data();
 +		return true;
 +	}
-+	/// This frame as the graphics card put it together and left there for the game's window to show (first person on the
-+	/// engine's OpenGL output, see gpuPresent): its texture, and the fence the window waits for before showing it. Taken once.
++	/// The texture belongs to the last picture, but its fence is consumed by the first flip.
++	/// Pauses and frozen cameras can show that picture again without a GPU readback (#347).
 +	bool cardOnCard(unsigned &texture, void *&fence)
 +	{
 +		if (!_cardOnCard || _cardGeneration != firstPersonGpuGeneration()) return false; // (one of a card opened again since: gone)
 +		texture = _cardTexture;
 +		fence = _cardFence;
-+		_cardOnCard = false;
 +		_cardFence = nullptr;
 +		return true;
 +	}
-+	/// Whether this frame was left on the card (see cardOnCard), not taken yet.
-+	bool cardOnCardWaiting() const { return _cardOnCard; }
++	/// Discard the previous picture on a real redraw or when the feed cuts to black.
++	void discardPicture() { _cardOnCard = _hasTrueColor = _hasCardPicture = false; }
 +	/// 3DIso drawn and shown on the card, the whole frame (a player, GitHub issue #309; the owner: "It should be drawn from the
 +	/// card and no ping-pong with the cpu"): its rays, units, items and effects by the card's passes, as the turned view's, on
 +	/// the map's own slant too; its frame left on the card for the game's window (see gpuPresent, FirstPersonMode::blit).

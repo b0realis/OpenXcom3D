@@ -462,19 +462,18 @@ public:
 		pixels = _cardPicture.data();
 		return true;
 	}
-	/// This frame as the graphics card put it together and left there for the game's window to show (first person on the
-	/// engine's OpenGL output, see gpuPresent): its texture, and the fence the window waits for before showing it. Taken once.
+	/// The texture belongs to the last picture, but its fence is consumed by the first flip.
+	/// Pauses and frozen cameras can show that picture again without a GPU readback (#347).
 	bool cardOnCard(unsigned &texture, void *&fence)
 	{
 		if (!_cardOnCard || _cardGeneration != firstPersonGpuGeneration()) return false; // (one of a card opened again since: gone)
 		texture = _cardTexture;
 		fence = _cardFence;
-		_cardOnCard = false;
 		_cardFence = nullptr;
 		return true;
 	}
-	/// Whether this frame was left on the card (see cardOnCard), not taken yet.
-	bool cardOnCardWaiting() const { return _cardOnCard; }
+	/// Discard the previous picture on a real redraw or when the feed cuts to black.
+	void discardPicture() { _cardOnCard = _hasTrueColor = _hasCardPicture = false; }
 	/// 3DIso drawn and shown on the card, the whole frame (a player, GitHub issue #309; the owner: "It should be drawn from the
 	/// card and no ping-pong with the cpu"): its rays, units, items and effects by the card's passes, as the turned view's, on
 	/// the map's own slant too; its frame left on the card for the game's window (see gpuPresent, FirstPersonMode::blit).

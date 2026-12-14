@@ -170,6 +170,7 @@ void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 	// Finish any deferred read before releasing the old battle's models.
 	if (_cardStarted) gpuDropPendingRead();
 	_cardStarted = _frameBegun = false;
+	discardPicture();
 	// Clear every piece of state that belongs to a battle.
 	_save = save;
 	_leanCount = 0;
@@ -864,6 +865,7 @@ void FirstPersonView::draw()
 	// Nothing to look through yet: a blank surface.
 	if (!_save || (!_cameraUnit && !_iso && !_flight))
 	{
+		discardPicture();
 		Surface::draw();
 		return;
 	}
@@ -886,8 +888,7 @@ void FirstPersonView::draw()
 				}
 			}
 			SDL_FillRect(getSurface(), nullptr, black);
-			_hasTrueColor = false; // (the palette's black shown, not the card's last picture in full colour)
-			_hasCardPicture = false;
+			discardPicture();
 		}
 		return;
 	}
@@ -926,6 +927,9 @@ void FirstPersonView::draw()
 	{
 		return;
 	}
+	// A paused or frozen feed returns above. A live frame can switch to CPU
+	// rendering, so never fall back to a texture from the previous frame.
+	_cardOnCard = false;
 #ifdef __ANDROID__
 	// (The frame's start, for the Android build's frame probe.)
 	const Uint64 drawStart = SDL_GetPerformanceCounter();

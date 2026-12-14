@@ -16,6 +16,8 @@ start = source.index("\tconst bool isoShown =", source.index("bool FirstPersonMo
 end = source.index("\n\tif (shellDrawsEyes)", start)
 blit = source[start:end]
 view = (root / "src/FirstPerson/FirstPersonView.h").read_text()
+start = view.index("bool cardOnCard(")
+card_on_card = view[start:view.index("\n\t}", start) + 3]
 
 def inline_method(name):
     line = next(line.strip() for line in view.splitlines() if line.strip().startswith("void " + name + "("))
@@ -54,11 +56,15 @@ struct Surface {
     void blit(SDL_Surface*) { if(visible) { if(_redraw) draw(); ++blits; } }
     Surface *getHiddenVeil() const { return nullptr; } // (the map's: no hidden movement screen dissolving here)
 };
+unsigned firstPersonGpuGeneration();
 struct FirstPersonView : Surface {
     bool onCard=false;
-    unsigned texture=0;
+    bool _cardOnCard=false;
+    bool _hasTrueColor=false, _hasCardPicture=false;
+    unsigned _cardTexture=0, _cardGeneration=0;
+    void *_cardFence=nullptr;
     bool isoOnCard() const { return onCard; }
-    bool cardOnCard(unsigned &id,void *&) { id=texture; texture=0; return id!=0; }
+''' + card_on_card + "\n" + inline_method("discardPicture") + r'''
     bool gpu=true, full=true, _cardStarted=false;
     int starts=0;
     bool shown() const { return visible; }
@@ -105,7 +111,6 @@ struct Mode {
     FirstPersonView *_mapCamera=nullptr, *_soldierCam=nullptr, *_preview=nullptr;
     bool _isoPipelined=false; int _isoPipeSize[2]={}; double _isoHudSlide=0;
     struct { bool modifierDrag=false, moved=false; } _isoFreeDrag;
-    unsigned _isoCardTexture=0, _isoCardGeneration=0; int _isoCardSize[2]={};
     std::unordered_set<Surface*> _ownSurfaces;
     void drawOverlays(SDL_Surface*,bool,bool) {}
     void drawMovementReach(SDL_Surface*) {} // No movement key held in the popup regression.
@@ -169,7 +174,7 @@ void checkCardPopup() {
     Mode mode{&game,&battle,&iso};
     battle._surfaces={&battle.map,&iso,&battle.hud};
     mode._ownSurfaces.insert(&iso);
-    iso.onCard=true; iso.texture=37;
+    iso.onCard=iso._cardOnCard=true; iso._cardTexture=37; iso._cardGeneration=generation;
     game.top=&battle; mode.blit();
     require(FirstPerson::presentedTexture==37,"GPU texture was never presented");
     game.top=&popup; FirstPerson::presentedTexture=0; mode.blit();
@@ -177,11 +182,33 @@ void checkCardPopup() {
     ++generation; FirstPerson::presentedTexture=0; mode.blit();
     require(!FirstPerson::presentedTexture,"Reopened GPU reused a previous context's texture");
 }
+void checkFrozenCamera() {
+    // The Deck presents a texture directly. A popup, or a frozen camera,
+    // still flips the window while the view is not drawing new frames.
+    FirstPersonView camera;
+    camera._cardOnCard=true; camera._cardGeneration=generation;
+    camera._cardTexture=19; camera._cardFence=&camera;
+    for (int i=0;i<60;++i) {
+        unsigned texture=0;
+        void *fence=&camera;
+        require(camera.cardOnCard(texture,fence) && texture==19,"Paused camera lost its GPU texture");
+        require(fence==(i==0?&camera:nullptr),"A GPU fence was lost or consumed twice");
+    }
+    ++generation;
+    unsigned texture=0; void *fence=nullptr;
+    require(!camera.cardOnCard(texture,fence),"Camera reused a texture after GPU reset");
+    camera._cardOnCard=camera._hasTrueColor=camera._hasCardPicture=true;
+    camera._cardGeneration=generation;
+    camera.discardPicture();
+    require(!camera.cardOnCard(texture,fence) && !camera._hasTrueColor && !camera._hasCardPicture,
+            "The black feed retained an earlier picture");
+}
 int main() { try {
+    checkFrozenCamera();
     checkCardPopup();
     for(bool display:{true,false}) for(bool sameSize:{false,true})
         for(bool gpu:{true,false}) for(bool pending:{true,false}) check(display,sameSize,gpu,pending);
-    std::cout<<"ISO_POPUP_OK: 16 readback cases and a GPU context reset, popup entry, nested dialogs, invalidation/resize, resume\n";
+    std::cout<<"ISO_POPUP_OK: 16 readback cases, GPU reset, popup entry, nested dialogs, resize, resume, frozen FPS and black feed\n";
 } catch(const std::exception &error) { std::cerr<<error.what()<<"\n"; return 1; } }
 '''
 with tempfile.TemporaryDirectory(prefix="iso-popup-") as folder:

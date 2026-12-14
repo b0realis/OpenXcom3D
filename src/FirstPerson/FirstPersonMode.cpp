@@ -4010,19 +4010,7 @@ bool FirstPersonMode::blit()
 				// frame, the last one again, as the processor's picture stays when it isn't drawn anew)
 				unsigned cardTexture = 0;
 				void *cardFence = nullptr;
-				const bool cardNew = isoCardWhole && _isoView->cardOnCard(cardTexture, cardFence);
-				if (_isoCardGeneration != firstPersonGpuGeneration())
-				{
-					_isoCardTexture = 0; // (the card opened again since: its last frame went with the old one)
-					_isoCardGeneration = firstPersonGpuGeneration();
-				}
-				if (cardNew)
-				{
-					_isoCardTexture = cardTexture;
-					_isoCardSize[0] = _isoView->getWidth();
-					_isoCardSize[1] = _isoView->getHeight();
-				}
-				if (isoCardWhole && _isoCardTexture && _isoCardSize[0] == _isoView->getWidth() && _isoCardSize[1] == _isoView->getHeight())
+				if (isoCardWhole && _isoView->cardOnCard(cardTexture, cardFence))
 				{
 					static Surface *noCanvas = nullptr; // (no canvas over it: 3DIso's marks are in its frame, and the HUD is the screen's)
 					if (!noCanvas)
@@ -4030,7 +4018,7 @@ bool FirstPersonMode::blit()
 						noCanvas = new Surface(1, 1);
 						noCanvas->clear();
 					}
-					FirstPerson::presentOnCard(_isoCardTexture, cardNew ? cardFence : nullptr, noCanvas->getSurface(), 1, _state->getPalette());
+					FirstPerson::presentOnCard(cardTexture, cardFence, noCanvas->getSurface(), 1, _state->getPalette());
 					FirstPerson::presentView(_isoView, nullptr);
 				}
 				else FirstPerson::presentView(_isoView, _isoView->isoFullColours());
