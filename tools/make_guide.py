@@ -638,9 +638,20 @@ def iso_hud_tour():
     return '\n'.join(out)
 
 
-EXPERIMENTAL_6 = """<section id="experimental-6" class="sec gutter"><div class="col">
-<h2>Experimental 6</h2>
-<p class="intro">The <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19-experimental-6">1.19 test build</a> includes every hotfix below. Download the package again to update an earlier Experimental 6 installation. Back up your saves and settings first. <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.18">1.18</a> remains the stable release.</p>
+RELEASE_119 = """<section id="release-119" class="sec gutter"><div class="col">
+<h2 id="experimental-6">1.19 — polish &amp; couch</h2>
+<p class="intro">Find your way back with the corner map, give orders from the couch and keep the view steady through a burst. <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19">Download 1.19</a> or read <a href="https://github.com/b0realis/OpenXcom3D/blob/v1.19/docs/releases/v1.19.md">all changes since 1.18</a>.</p>
+<div class="shots iso-shots"><figure class="wide">
+<a href="img/gallery/polish-and-couch.png"><img src="img/gallery/polish-and-couch.png" width="2566" height="1606" loading="lazy" decoding="async" alt="An airburst over a farm, the Triton on the seabed in 3DIso, the Steam Deck wheel in TFTD and a chain of explosions in X-Piratez"></a>
+<figcaption>Above, an airburst and the Triton in 3DIso. Below, the command wheel and minimap in Terror from the Deep, then a chain reaction in X-Piratez’s Chem Town. Select the picture to see all four views at full size.</figcaption>
+</figure></div>
+<h3>Faster views and map controls</h3>
+<ul>
+<li class="row"><b>First person and 3DIso</b> reuse lighting and update changed tiles. The GPU spends less time on smoke, light shafts and reflections. Large maps can keep more UFOs on the GPU. The first launch after an upgrade may use software rendering while shaders compile.</li>
+<li class="row"><b>Steam Deck</b> starts at 100% render scale. The launcher selects 1280×800 handheld or 1920×1080 on a Full HD primary display. Use <code>--handheld</code> or <code>--1080p</code> to override detection. The profile targets 60 FPS. Busy scenes can run slower.</li>
+<li class="row"><b>3DIso with FREE off</b> lets you rotate with Ctrl + right-drag and pan with Ctrl + middle-drag. A click without dragging keeps the usual map action.</li>
+<li class="row"><b>HUD icon style</b> lets you keep the artwork for each view with Respective, or choose OXCE or 3D everywhere. The selected soldier’s arrow follows during walking and scrolling.</li>
+</ul>
 <h3 id="projectile-camera">A steadier camera during bursts</h3>
 <p>In <b>Options → Advanced → OXC → Battlescape</b>, choose <b>Projectile camera</b>. You can also search for it in Advanced. This controls both classic ISO and 3DIso.</p>
 <div class="tablewrap"><table class="grid"><thead><tr><th>Mode</th><th>What happens when you fire</th></tr></thead><tbody>
@@ -677,6 +688,9 @@ EXPERIMENTAL_6 = """<section id="experimental-6" class="sec gutter"><div class="
 <p class="note"><b>R2 double-clicks in inventory?</b> In Steam Input, choose <b>Edit Layout → Triggers → R2 → Simple Threshold</b> and switch off <b>Hold to Repeat (Turbo)</b>. You control this binding in Steam.</p>
 <h3>Battlefield fixes and effects</h3>
 <ul>
+<li class="row"><b>Footing and falls.</b> Units keep their footing at the original 3DIso angle, on sunken sand and in rice paddies. When a floor gives way, bodies and unconscious units fall. A flying unit killed by reaction fire on its own turn falls without turning first.</li>
+<li class="row"><b>Equipment.</b> Built-in scanners such as the attack dog’s in The X-Com Files open the normal scanner for your view at the mod’s TU cost. Scope zoom now follows the counter at a steady rate.</li>
+<li class="row"><b>Aftermath.</b> Traces of unseen kills appear when the area comes into view. Large pools keep their size up close. Sectopods leave sparks and mechanical debris. With Gore on, burning deaths leave charred bodies on the ground and in inventory.</li>
 <li class="row"><b>Pausing</b> keeps the scene behind the menu on direct GPU displays. A frozen first-person feed holds its last frame until the signal cuts out.</li>
 <li class="row"><b>Units and floors.</b> Hovering units such as X-Piratez Academy Drones fit below low ceilings in sprite and voxel views, including the camera preview. Hitbox outlines clear the floor. Aiming and collision are unchanged.</li>
 <li class="row"><b>Alien craft.</b> The Terror Ship’s north hull is solid opposite the double doors. Its upper-deck mirrored panels follow Liquid screens in first person when Reflections is on. The X-Piratez Large Scout door keeps its panel colour. The ceiling under the battleship command deck matches the hull locally, preserving other ceilings and floor art.</li>
@@ -704,7 +718,7 @@ def sections():
   <li><b>Esc &rarr; Options &rarr; 3D VIEW</b> has the settings and the keys, from the main menu or in a battle.</li>
 </ol>
 </div></section>''')
-    w(EXPERIMENTAL_6)
+    w(RELEASE_119)
     w(STYLES)
     w(CONTROLLERS)
     w(ISO3D.replace('<!-- 3diso:hud-tour -->', iso_hud_tour()))

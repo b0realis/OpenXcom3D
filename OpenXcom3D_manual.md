@@ -1,6 +1,6 @@
 # OpenXcom3D manual
 
-Version 1.18. OpenXcom3D is **OpenXcom Extended (OXCE)** with a first-person 3D battlescape: an engine add-on (`src/FirstPerson/`, with small hooks in the core) and a data mod (`OpenXcom3D`) that switches it on.
+Version 1.19 — *polish & couch*. OpenXcom3D is **OpenXcom Extended (OXCE)** with a first-person 3D battlescape: an engine add-on (`src/FirstPerson/`, with small hooks in the core) and a data mod (`OpenXcom3D`) that switches it on.
 
 In short, with pictures: the [play guide](https://b0realis.github.io/OpenXcom3D/play.html) has [every key](https://b0realis.github.io/OpenXcom3D/play.html#keys), [every setting](https://b0realis.github.io/OpenXcom3D/play.html#settings) and how each plays, what's on the screen, and every feature. This manual has the whole story.
 
@@ -1204,11 +1204,11 @@ So a full 1920×1080 view, which the CPU draws at about 25 frames a second, runs
 | Branch | **`oxce-plus`** |
 | Commit | **`f0134ef8065799c7723953d64b565f7832bfd782`** — 2026-09-29 15:04:49 +0200, author Meridian, "Merge remote-tracking branch 'SupSuper/master' into oxce-plus" |
 | Version string | **OpenXcom Extended 8.7.1 (v2026-09-19)** |
-| OpenXcom3D | engine add-on and mod version **1.18** (`requiredExtendedEngine: OpenXcom3D`, `requiredExtendedVersion: "1.0.18"`: OXCE would read "1.09" as 1.9, so the engine counts 1.0.9, 1.0.10, 1.0.11, 1.0.12) |
+| OpenXcom3D | engine add-on and mod version **1.19** (`requiredExtendedEngine: OpenXcom3D`, `requiredExtendedVersion: "1.0.19"`: OXCE would read "1.09" as 1.9, so the engine counts 1.0.9, 1.0.10, 1.0.11, 1.0.12) |
 
 `openxcom3d.patch` holds every change on top of that commit:
 
-- the core hooks: 69 source files, about 3,800 lines (a quarter of them the shot's own, in `ProjectileFlyBState`), with the build files and the logo's icons;
+- the engine hooks, build files and logo icons;
 - the new `src/FirstPerson/` add-on;
 - the `mod/OpenXcom3D/` data mod.
 
@@ -1331,6 +1331,12 @@ What `FirstPersonView` draws:
 | `OpenXcom.2010.vcxproj{,.filters}` | The add-on's files |
 
 ## 11. Version history
+
+### 1.19 — polish & couch (2026-12-14)
+
+The stable release includes all six 1.19 test builds and their hotfixes. The renderer reuses unchanged map and lighting data. Steam Deck gets its own profile, template and command wheel. Both isometric views gain a steadier projectile camera. In first person, **Shift+M** opens a minimap that shows the way back. Movement range, path confirmation and optional soldier readiness help plan a turn.
+
+[All changes since 1.18](docs/releases/v1.19.md) · [Pictures and controls](https://b0realis.github.io/OpenXcom3D/play.html#release-119) · [Downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19)
 
 ### 1.19-experimental-6 (2026-12-14, pre-release)
 

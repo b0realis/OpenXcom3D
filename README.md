@@ -6,7 +6,7 @@
 
 ![Night, through a soldier's eyes](docs/screenshots/night.png)
 
-*UFO: Enemy Unknown* (X-COM: UFO Defense, 1994) is perhaps the greatest game of all time. OpenXcom3D adds a first-person 3D battlescape to **OpenXcom Extended**: you can switch between the isometric map and your soldier's view at any moment, and walk, fight and die in it. The latest release is **1.18**, for Linux, Windows, the Steam Deck and macOS (see [New in 1.18](#new-in-118)).
+*UFO: Enemy Unknown* (X-COM: UFO Defense, 1994) is perhaps the greatest game of all time. OpenXcom3D adds a first-person 3D battlescape to **OpenXcom Extended**: you can switch between the isometric map and your soldier's view at any moment, and walk, fight and die in it. The latest stable release is **[1.19 — polish & couch](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19)** for Linux, Windows, Steam Deck and macOS.
 
 **Both games are supported,** *UFO: Enemy Unknown* and *X-COM: Terror From The Deep*, and the big mods built on OXCE run in it too (XPiratez is played and tested here).
 
@@ -41,13 +41,18 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 **But be careful!** It can be a traumatic experience.
 
-## 1.19-experimental-6 (pre-release)
+## New in 1.19
 
-**Projectile camera hotfix** — In classic ISO and 3DIso, Smart frames a distant target once for the whole burst. For a steady view, select **Fixed** under **Options → Advanced → OXC → Battlescape → Projectile camera**, or hold **Alt** when you click to fire. **Classic** keeps the previous tracking. [See the Experimental 6 guide](https://b0realis.github.io/OpenXcom3D/play.html#experimental-6).
+**polish & couch** brings faster first-person and 3DIso rendering, a dedicated Steam Deck launcher, a radial command wheel and a steadier camera.
 
-**Minimap hotfix** — Press **Shift+M** in first person or hold **L4** on Steam Deck. Choose **Top down** or **Isometric** in [the minimap settings](OpenXcom3D_manual.md#first-person-minimap). If you already have Experimental 6, download the updated package below.
+[![A first-person airburst, the Triton in 3DIso, the Steam Deck wheel underwater and a chain reaction in X-Piratez](pages/img/gallery/polish-and-couch.png)](https://b0realis.github.io/OpenXcom3D/play.html#release-119)
 
-Press **U** for the UFOPaedia. In 3DIso hold **apostrophe** (`'`) for walking range and **Alt** to check facing. On Steam Deck, use the right stick to point and scroll on the map. Pausing in first person keeps the battlefield visible. [Release notes and downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19-experimental-6) · [Steam Deck controls](docs/CONTROLLERS.md#steam-deck)
+- **Steam Deck** — Run `play-deck.sh` once and apply **OpenXcom3D - Deck** in Steam. Use the left pad for commands and the right pad to point or look. [Full layout](docs/CONTROLLERS.md#steam-deck)
+- **Navigation** — Press **Shift+M** in first person or hold **L4** on Deck for the [minimap](OpenXcom3D_manual.md#first-person-minimap). Choose a top-down or isometric view and follow your trail back.
+- **Movement** — In 3DIso hold **apostrophe** (`'`) for walking range and **Alt** to check facing. **U** opens the UFOPaedia. Turn on **Soldier readiness** to see squad status under the numbers.
+- **Projectile camera** — Smart follows a distant target once per burst. For a steady view, select **Fixed** under **Options → Advanced → OXC → Battlescape → Projectile camera** or hold **Alt** when confirming a shot. Classic keeps the previous tracking.
+
+[All changes since 1.18](docs/releases/v1.19.md) · [Illustrated guide](https://b0realis.github.io/OpenXcom3D/play.html#release-119) · [Downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19)
 
 ## New in 1.18
 
