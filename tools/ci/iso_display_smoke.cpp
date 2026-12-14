@@ -7,6 +7,7 @@
 #include "Engine/SurfaceSet.h"
 #include "FirstPerson/FirstPersonHudIcons.h"
 #include "FirstPerson/FirstPersonMinimap.h"
+#include "FirstPerson/ProjectileCamera.h"
 // Tests the real view-to-display handoff without original game assets.
 // Run with check_iso_display.py after building the patched engine.
 #include "FirstPerson/FirstPersonView.h"
@@ -230,6 +231,32 @@ static void require(bool condition, const char *message)
 }
 
 static void checkRendererCaches(Game &game);
+
+static void checkProjectileCamera()
+{
+	ProjectileCamera camera;
+	const Position target(12, 17, 1), original(150, -120, 0), focus(80, 10, 1);
+	camera.begin(ProjectileCamera::Smart, false, true, target);
+	require(camera.frame(false, original), "Distant target was not framed");
+	camera.after = focus;
+	for (int round = 1; round < 30; ++round)
+		require(!camera.frame(false, focus), "Burst refocused between rounds");
+	require(camera.shouldReturn(focus) && camera.before == original, "Burst lost the starting view");
+	require(!camera.shouldReturn(focus + Position(1, 0, 0)), "Burst overwrote a manual pan");
+	require(!camera.shouldReturn(focus + Position(0, 0, 1)), "Burst overwrote a floor change");
+	camera.begin(ProjectileCamera::Smart, false, true, target);
+	require(!camera.frame(true, original) && !camera.frame(false, original), "Visible target moved the camera");
+	require(!camera.shouldReturn(original), "Visible shot retained the last burst's return");
+	for (int mode = ProjectileCamera::Smart; mode <= ProjectileCamera::Classic; ++mode)
+	{
+		camera.begin(mode, true, true, target);
+		require(camera.mode == ProjectileCamera::Fixed && !camera.frame(false, original), "Alt or no-follow rule ignored");
+	}
+	camera.begin(ProjectileCamera::Fixed, false, false, target);
+	require(camera.steady() && !camera.frame(false, original), "Fixed followed a round");
+	camera.begin(ProjectileCamera::Classic, false, false, target);
+	require(!camera.steady() && !camera.pending, "Classic suppressed normal tracking");
+}
 
 static void checkHoverClearance()
 {
@@ -2254,6 +2281,7 @@ int main(int argc, char **argv)
 		checkBodyDropAndDiscovery();
 		checkSlidingDoorPaint();
 		checkMinimap();
+		checkProjectileCamera();
 		checkMarkerScale();
 		checkHoverClearance();
 #ifdef __APPLE__

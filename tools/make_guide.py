@@ -51,7 +51,7 @@ KEYS = [
         ('<kbd>Left Shift</kbd> + <kbd>A</kbd> / <kbd>D</kbd>, held', 'Lean out left / right to peek round a corner. Off until the setting <i>Lean</i> is Peek or Tilt; <i>Lean left</i> and <i>Lean right</i> can also get keys of their own. The eye moves up to six voxels; a shot from a lean leaves from that side.',
          'You see the street round the corner; who is seen is still the game\'s call.'),
         ('The right button, held', 'Zoom: the view glides in four times closer, eight with <kbd>Space</kbd> held too. SCOPING shows how far.', 'Only the picture changes: aim and hit chance stay the same.'),
-        ('<kbd>Left Alt</kbd>, held', 'Show facing: a ring round every unit in sight with an arrow the way it faces, in its side\'s colour, and an arrow on the unit itself.', 'Where an alien looks decides whether it reacts to you.'),
+        ('<kbd>Alt</kbd>, held', 'Show which way visible units face. Hold when confirming a shot to keep the camera still for the whole burst.', 'Works in classic ISO and rotated 3DIso. See <a href="#projectile-camera">Projectile camera</a>.'),
         ('<i>Range (hold)</i>: a key of your choice', 'The rangefinder while held (setting <i>Rangefinder</i>; the digital one when that is Off).', 'No key until you give it one in Options, 3D VIEW.'),
         ('<kbd>N</kbd> or <kbd>Scroll Lock</kbd>', 'Night vision on/off (Scroll Lock: the game\'s own key for it).', ''),
         ('<kbd>F</kbd>', 'The flashlight on/off: a spot on the crosshair, day or night.', 'Only the 3D view is lit: aliens don\'t see you any better for it.'),
@@ -91,7 +91,9 @@ KEYS = [
         ('<kbd>Q</kbd> <kbd>E</kbd>', 'The left / right hand\'s action menu.', ''),
         ('<kbd>L</kbd>', 'The suit light: the game\'s personal light for the whole squad.', 'Unlike the flashlight it lights your tiles by the game\'s rules: aliens see you more easily at night.'),
         ('<kbd>Tab</kbd> <kbd>`</kbd>', 'Next soldier / the one before (or click &#9664; in the top bar); the 3D view looks through them.', ''),
-        ('<kbd>M</kbd>', 'The minimap, on your soldier.', ''),
+        ('<kbd>M</kbd>', 'Open the full tactical map at your soldier.', ''),
+        ('<kbd>Shift</kbd>+<kbd>M</kbd>', 'Toggle the first-person corner minimap.', 'Release the cursor and roll the wheel over it to resize.'),
+        ('<kbd>U</kbd>, held', 'Show walking range in 3DIso.', 'Solid green preserves your reserve. Dashed amber spends it.'),
         ('<kbd>Backspace</kbd>', 'End turn.', ''),
         ('<kbd>F5</kbd> / <kbd>F9</kbd>', 'Quick save / load.', ''),
     ]),
@@ -105,6 +107,7 @@ KEYS = [
 SETTINGS = [
     ('Controller', [
         ('Controller support', 'YES', 'YES / NO', 'Native mapped Xbox and PS4 gamepads; Steam Controller through Steam Input gamepad mode. Works in menus, classic isometric, 3DIso and first person.', 'Turn off when using the Steam Deck keyboard/mouse layout to avoid duplicate inputs.'),
+        ('Controller layout', 'Auto', 'Auto / Gamepad / Steam Deck', 'Auto selects the Deck controls when using the Deck launcher or Steam on Deck.', 'Choose Gamepad for standard controls.'),
         ('Controller deadzone (%)', '18', '5 to 40%', 'Ignores small stick movement around the centre; radial filtering keeps diagonal speed consistent.', 'Raise if a stick drifts.'),
         ('Controller pointer speed', '5', '1 to 20', 'Left-stick pointer speed in logical UI pixels, independent of Display resolution.', ''),
         ('Controller look speed', '5', '1 to 20', 'Right-stick turning speed in first person, reduced while zoomed.', ''),
@@ -115,11 +118,17 @@ SETTINGS = [
          'Change one of its settings by hand and it becomes Custom; your mix is kept while you try the others.'),
         ('Graphics detail', 'Medium', 'Low / Medium / High / Custom', 'How finely the 3D world is drawn, as one choice setting fourteen Screen settings, by the Renderer. CPU: Low has pixels twice as big and no sun shadows, Medium the HUD\'s resolution, High the battlescape\'s. GPU: Low the HUD\'s resolution, Medium the display\'s with Render scale on Auto, High that with true colour, smooth colours, soft shadows, ambient occlusion and the lights\' effects.',
          'Low on a slow machine; with Renderer GPU, Medium on built-in graphics and High on a dedicated card.'),
-        ('Recommended game options', 'Apply', 'Apply / Applied', 'A click sets OpenXcom\'s own options (the game\'s other tabs) to a recommended lot: Geoscape and Battlescape at 640x400, the path\'s arrows and costs, tooltips, the middle button to drag, auto-end battle, no "Next Turn" screen, aliens bleeding from their wounds, the building queue, inventory stats, accuracy by the crosshair and more. Kept with OK, dropped with Cancel. No Gameplay preset touches them, and what a mod fixes stays as the mod has it.', 'One click instead of thirty; change any of them back on the game\'s own tabs.'),
+        ('Deck button hints', 'YES', 'YES / NO', 'Show controls once per view per battle after gamepad input.', 'Turn this off to hide the banner and keep the wheel.'),
+        ('Soldier readiness', 'NO', 'YES / NO', 'Show TU, reserves and done marks under squad numbers.', 'Check ammunition, wounds and fire at a glance.'),
+        ('Recommended game options', 'Apply', 'Apply / Applied', 'A click sets OpenXcom\'s own options (the game\'s other tabs) to a recommended lot: Geoscape and Battlescape at 640x400, path previews with time units and energy (arrows off), tooltips, the middle button to drag, auto-end battle, no "Next Turn" screen, aliens bleeding from their wounds, the building queue, inventory stats, accuracy by the crosshair and more. Kept with OK, dropped with Cancel. No Gameplay preset touches them, and what a mod fixes stays as the mod has it.', 'One click instead of thirty; change any of them back on the game\'s own tabs.'),
     ]),
     ('View and camera', [
         ('Soldier camera preview', 'YES', 'YES / NO', 'Hovering a soldier\'s button shows their card with a live helmet camera. A right click opens their SOLDIER CAM, big.',
          'See what each soldier sees without leaving the one you play.'),
+        ('Minimap size', 'Off', 'Off / Small / Medium / Large', 'Size of the <a href="#corner-map">first-person corner map</a>.', 'Shift+M toggles it. M opens the full map.'),
+        ('Minimap style', 'Top down', 'Top down / Isometric', 'Choose a floor plan or a tilted map with raised walls.', 'Orange marks closed doors and cyan marks stairs and lifts.'),
+        ('Minimap orientation', 'North up', 'North up / View up', 'Keep the map fixed or turn it with the soldier.', 'Isometric calls the first choice Fixed, with north at the upper right.'),
+        ('Minimap trail', 'YES', 'YES / NO', 'Show up to 18 recent steps on this floor.', 'Older steps fade.'),
         ('Map camera', 'Small', 'Off / Small / Medium / Large', 'On the isometric map, the selected soldier\'s helmet camera in a window at the top left; it turns to your target while you aim.',
          'The map with a soldier\'s eyes beside it: aim on the map, check the view.'),
         ('Tactical map', 'In 3D', 'Off / In 3D / Both views', 'The map opened from the 3D view fills the screen: every unit a dot with a cone the way it looks (yours green with their numbers, the selected one blue, enemies red with their kind\'s first letters), short weapon names, the selected soldier\'s reach in blue, a live helmet camera; the wheel goes a level up or down, Ctrl and the wheel zoom; a click on a soldier selects them. Along the bottom the soldier\'s name, health, time units and weapon in the HUD\'s colours; the ? button shows the help. Both views: the game\'s map button and key open it from the isometric battlescape too. Off: the game\'s own map screen.', 'Both views for one map everywhere.'),
@@ -254,7 +263,7 @@ SETTINGS = [
         ('Liquid screens', 'YES', 'YES / NO', 'With Reflections: the alien entertainment panels\' screens ripple like water standing on end and mirror the room around them.', 'A mod names its panels in its rules (liquidScreens:).'),
         ('Light shafts', 'NO', 'YES / NO', 'With True colour. The flashlight, flares, lamps and coloured lights show as beams and glows in smoke, and everywhere under the sea.', 'YES for night missions and TFTD.'),
         ('Surface relief', 'Off', 'Off / Subtle / Strong', 'Renderer GPU only. Walls, floors and objects show a little relief, read from their own drawings: lights bring out bricks, panels, bales and paving. A UFO stays smooth polished metal. Switching it takes some time: the card makes its programs again.', 'Subtle everywhere; Strong for night missions, where lamps and the flashlight bring it out.'),
-        ('Metallic surfaces', 'Off', 'Off / On', 'Renderer GPU only. A UFO\'s hull is metal: it glints in the sun and under your flashlight, in its own colours, and its flakes sparkle as you move; with Reflections (and True colour) it also mirrors faintly what stands before it, units too.', 'The mirror casts one more ray for each pixel of a hull: it costs some performance near a UFO.'),
+        ('Metallic surfaces', 'Off', 'Off / On', 'On the GPU, sunlight and your flashlight give UFO hulls a smooth sheen.', 'Reflections controls the separate mirror effect.'),
     ]),
     ('Cheats', [
         ('Doom mode (debug)', 'NO', 'YES / NO', 'A cheat: in first person and 3DIso the selected soldier never runs out of time units or energy; grenades go off in real time.', 'Insert switches the enabled Doom cheats off and back on in either view.'),
@@ -272,7 +281,7 @@ SETTINGS = [
         ('3DIso 3D effects', 'YES', 'YES / NO', 'Use the 3D smoke, fire, shots, explosions, particles, cursor and path, plus the enabled markers and lighting settings.', 'Voxel units and obliteration in 3DIso need this on. Hitbox outlines work independently of this switch.'),
         ('3DIso aim', 'Classic', 'Classic / Exact', 'Classic: a shot goes as the game aims, at a unit\'s middle. Exact: at the point under the cursor. With Classic, hold Shift for an exact shot. Hold Alt to stop bullet tracking.', 'First person keeps its own Aim at exact point.'),
         ('3DIso flight', 'Smooth', 'Off / Quick / Smooth', 'The camera transition between 3DIso and the selected soldier\'s eyes: an immediate cut, 0.7 seconds, or 1.5 seconds. Press the view switch again during flight to reverse it.', 'Works with Battlescape and Display resolution.'),
-        ('3DIso shot camera', 'NO', 'YES / NO', 'Zoom in on a shot, follow it to its impact, pause briefly on the explosion, then return to the previous camera view.', ''),
+        ('3DIso shot camera', 'NO', 'YES / NO', 'Zoom in on a shot. Smart holds the target for the burst. Classic can track each round.', '<a href="#projectile-camera">Fixed or Alt</a> also suppresses this zoom.'),
         ('3DIso weather', 'NO', 'YES / NO', 'Show the 3D weather in 3DIso: rain, snow, blowing sand, and underwater specks and bubbles.', 'Requires 3DIso 3D effects and Particles set to All.'),
         ('3DIso flashlight', 'Off', 'Off / Soldier / Cursor', 'A light following the cursor, switched with F as in 3D. Soldier: the selected soldier\'s flashlight shines a spot on the cursor, as in Half-Life. Cursor: a light stands at the cursor and lights round it.', 'Best at night; by day it adds little light.'),
         ('Voxel units', 'NO', 'YES / NO', 'Under Advanced, Experimental. YES: units are 3D bodies of little cubes made from their own sprites, walking and going down as their frames show. Building the models can take a few seconds. In 3DIso, enable 3DIso 3D effects too; the models work at every rotation and in both art styles.', 'What shots hit is set by Realistic hitboxes: NO the original shapes, YES the whole body.'),
@@ -465,7 +474,7 @@ GALLERY = [
 CONTROLLERS = '''<section id="controllers" class="sec gutter"><div class="col">
 <h2>Controllers and the mini keyboard</h2>
 <div class="row"><p class="intro">Connect an Xbox or PS4 gamepad over USB or Bluetooth. Native controller support is on by default with the mod. Use Steam Input's <b>Gamepad</b> layout for a Steam Controller, with its right trackpad mapped to the right joystick.</p>
-<p class="note"><b>Steam Deck:</b> native controller support came in 1.17. If you keep the existing Steam Deck keyboard/mouse layout, switch native Controller support off so the two layouts do not act together.</p>
+<p class="note">Using a Steam Deck? Follow the <a href="#deck-controls">Deck layout and wheel instructions</a>. The table below describes the standard Gamepad layout.</p>
 <div class="table-wrap"><table><thead><tr><th>Xbox / PS4</th><th>Menus and isometric views</th><th>First-person look</th></tr></thead><tbody>
 <tr><td>Left stick</td><td>Pointer (map edges scroll)</td><td>Walk / strafe</td></tr>
 <tr><td>Right stick</td><td>Scroll / mouse wheel</td><td>Analog look</td></tr>
@@ -544,7 +553,7 @@ ISO3D = '''<section id="3diso" class="sec gutter"><div class="col">
   <li><b>Obliteration</b> works in 3DIso with its effects and Particles enabled. The game's overkill rules still decide which deaths leave no corpse.</li>
   <li><b>Hit, kill and swing sounds</b> enables the extra combat confirmation sounds. Ordinary weapon sounds and alien death cries remain the game's own sounds.</li>
   <li><b>3DIso flight</b>: Smooth (default, 1.5 seconds), Quick (0.7 seconds), or Off for an immediate cut. Press the view switch during a flight to reverse it. Both resolution modes are supported.</li>
-  <li><b>3DIso shot camera</b> (off by default) follows a shot and its impact, then returns to the previous view.</li>
+  <li><b>3DIso shot camera</b> adds optional zoom. The separate <a href="#projectile-camera">Projectile camera</a> setting controls tracking in both map views.</li>
   <li><b>3DIso weather</b> (off by default) adds rain, snow, sand and underwater particles, with 3DIso 3D effects enabled and Particles set to All.</li>
 </ul>
 <h3>Playing in 3DIso</h3>
@@ -585,20 +594,22 @@ STYLES = '''<section id="styles" class="sec gutter"><div class="col">
 
 def size_in(folder, name):
     """A picture's width and height in a folder of pages/ (1280x800 for one not there yet)."""
+    path = os.path.join(ROOT, 'pages', folder, name)
     try:
+        # Keep the correct aspect ratios when rebuilding the PNG gallery without Pillow.
+        with open(path, 'rb') as image:
+            header = image.read(24)
+        if len(header) == 24 and header.startswith(b'\x89PNG\r\n\x1a\n') and header[12:16] == b'IHDR':
+            return int.from_bytes(header[16:20], 'big'), int.from_bytes(header[20:24], 'big')
         from PIL import Image
-        return Image.open(os.path.join(ROOT, 'pages', folder, name)).size
+        with Image.open(path) as image:
+            return image.size
     except (ImportError, OSError):
         return 1280, 800
 
 
 def size(name):
-    """A picture's width and height as the HTML gives them (read from the file; 1280x800 for one not there yet)."""
-    try:
-        from PIL import Image
-        return Image.open(os.path.join(ROOT, 'pages', IMG, name)).size
-    except (ImportError, OSError):
-        return 1280, 800
+    return size_in(IMG, name)
 
 
 def iso_hud_tour():
@@ -626,6 +637,54 @@ def iso_hud_tour():
     return '\n'.join(out)
 
 
+EXPERIMENTAL_6 = """<section id="experimental-6" class="sec gutter"><div class="col">
+<h2>Experimental 6</h2>
+<p class="intro">The <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19-experimental-6">1.19 test build</a> includes every hotfix below. Download the package again to update an earlier Experimental 6 installation. Back up your saves and settings first. <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.18">1.18</a> remains the stable release.</p>
+<h3 id="projectile-camera">A steadier camera during bursts</h3>
+<p>In <b>Options → Advanced → OXC → Battlescape</b>, choose <b>Projectile camera</b>. You can also search for it in Advanced. This controls both classic ISO and 3DIso.</p>
+<div class="tablewrap"><table class="grid"><thead><tr><th>Mode</th><th>What happens when you fire</th></tr></thead><tbody>
+<tr class="row"><th>Smart (default)</th><td>If the target is on screen, the view stays put. For a distant target the camera moves there once, stays for the whole burst and returns once. Pan during the burst to keep your new view.</td></tr>
+<tr class="row"><th>Fixed</th><td>Keep your view through shots and impacts. Choose this if automatic camera movement is uncomfortable.</td></tr>
+<tr class="row"><th>Classic</th><td>Use the previous tracking. A long burst can move the camera between the shooter and the target repeatedly.</td></tr>
+</tbody></table></div>
+<p class="note"><b>For one burst</b>, hold <kbd>Alt</kbd> when you click to fire. You can let go while the soldier turns. <kbd>Shift</kbd> still gives exact aim in 3DIso. <kbd>Ctrl</kbd>+<kbd>Shift</kbd> still works for spray.</p>
+<p>The optional <b>3DIso shot camera</b> under <b>3D View → Advanced → Experimental</b> adds zoom. Smart zooms at the target once for the burst. Fixed and Alt suppress the zoom. First-person aiming and screen shake have separate controls.</p>
+<h3 id="corner-map">Finding your way in first person</h3>
+<p>Press <kbd>Shift</kbd>+<kbd>M</kbd> to toggle the corner minimap. <kbd>M</kbd> opens the full tactical map. Release the cursor with <kbd>C</kbd> and roll the wheel over the inset to resize it.</p>
+<p>Choose <b>Top down</b> for a floor plan or <b>Isometric</b> for raised walls under <b>Options → 3D View → Advanced → View and Camera → Minimap style</b>. Keep the map fixed or choose <b>View up</b> to turn it with you.</p>
+<p>Orange marks closed doors and cyan marks stairs and lifts. Enemy dots disappear when the squad loses sight of them. The map follows your floor. A fading trail records the selected soldier’s last 18 steps on that floor, even before you open the map. You can turn the trail off.</p>
+<h3>Movement and readiness</h3>
+<ul>
+<li class="row"><b>Preview a walk.</b> Click once in either ISO view to see remaining time units above energy. Click the same tile again to walk. New profiles and Recommended game options enable both numbers and leave arrows off. Change any of the three under <b>Options → Battlescape → Path Preview</b>.</li>
+<li class="row"><b>Check your range.</b> Hold <kbd>U</kbd> in 3DIso or toggle <b>TU</b> on the tactical map. Solid green preserves your reserve. Dashed amber spends it. A red cross marks an unreachable tile.</li>
+<li class="row"><b>Read the squad bar.</b> Turn on <b>Options → 3D View → Settings → Soldier readiness</b> to see remaining TU, reserves, done marks and warnings for empty ammunition, wounds and fire. Hold <kbd>Alt</kbd> to see visible units’ facing at any 3DIso rotation.</li>
+<li class="row"><b>Scroll settings.</b> Click an arrow for one row, hold it to repeat or right-click to jump to that end.</li>
+</ul>
+<h3 id="deck-controls">Steam Deck controls</h3>
+<p>Run <code>play-deck.sh</code> once and apply <b>OpenXcom3D - Deck</b> in the Steam shortcut’s <i>Controller settings → Templates</i>. Leave <b>Controller support</b> on and <b>Controller layout</b> on Auto. The launcher updates factory templates and preserves custom ones. If L5 still releases the cursor, save your custom bindings and reapply the new template.</p>
+<div class="tablewrap"><table class="grid"><thead><tr><th>Control</th><th>Map and first person</th></tr></thead><tbody>
+<tr class="row"><th>Menu (right) / View (left)</th><td>Menu switches between the selected soldier’s eyes and the map. Tap View for Escape or the game menu. Hold View for the wheel with the right stick and A.</td></tr>
+<tr class="row"><th>Left stick / L3</th><td>Flick left or right for a quarter turn in 3DIso, up or down for a floor. Recenter between steps. Click to toggle FREE and pan continuously. In first person the stick walks and strafes.</td></tr>
+<tr class="row"><th>Right stick / R3</th><td>Point and scroll at map edges. In FREE, rotate and tilt. Click to reset 3DIso. In first person click to release the cursor or resume looking.</td></tr>
+<tr class="row"><th>Right pad</th><td>Point and click in menus and on the map. Move to an edge to scroll. Look around in first person. Older profiles can enable <b>Options → Battlescape → Edge Scroll → Auto</b>.</td></tr>
+<tr class="row"><th>Left pad</th><td>Touch to open the command wheel. Slide to highlight a command. Lift your finger to rest. Click or press A to confirm. Click the center or press B to cancel. Dimmed choices depend on equipment, ammunition and TU.</td></tr>
+<tr class="row"><th>L4 / R4</th><td>Tap L4 for the full map or hold it for the first-person inset. With the wheel open, L1 and R1 resize the inset. R4 toggles the flashlight.</td></tr>
+<tr class="row"><th>L5 / R5</th><td>L5 toggles night vision. R5 opens hit history.</td></tr>
+</tbody></table></div>
+<p>Press A, B, Menu or a trigger to skip the intro. Each view shows <b>Deck button hints</b> once per battle after controller input. Turn them off under <b>3D View → Settings</b>.</p>
+<p class="note"><b>R2 double-clicks in inventory?</b> In Steam Input, choose <b>Edit Layout → Triggers → R2 → Simple Threshold</b> and switch off <b>Hold to Repeat (Turbo)</b>. You control this binding in Steam.</p>
+<h3>Battlefield fixes and effects</h3>
+<ul>
+<li class="row"><b>Pausing</b> keeps the scene behind the menu on direct GPU displays. A frozen first-person feed holds its last frame until the signal cuts out.</li>
+<li class="row"><b>Units and floors.</b> Hovering units such as X-Piratez Academy Drones fit below low ceilings in sprite and voxel views, including the camera preview. Hitbox outlines clear the floor. Aiming and collision are unchanged.</li>
+<li class="row"><b>Alien craft.</b> The Terror Ship’s north hull is solid opposite the double doors. Its upper-deck mirrored panels follow Liquid screens in first person when Reflections is on. The X-Piratez Large Scout door keeps its panel colour. The ceiling under the battleship command deck matches the hull locally, preserving other ceilings and floor art.</li>
+<li class="row"><b>Metallic surfaces</b> gives the hull a smooth sheen without isolated speckles. Reflections remain a separate option.</li>
+<li class="row"><b>Impacts.</b> Walls and closed doors block spray and stains from heavy hits and obliterations. Open or destroyed doors let them through. With Gore and Particles on, plasma, laser, electrical and chemical hits can leave a puff of smoke on soft obliterations and hits costing at least 70 HP, including on machines.</li>
+<li class="row"><b>Special effects.</b> With Gore on, Celatid acid leaves stains and Deep One attacks produce sparks and charring. With particles enabled, a Celatid overkill dissolves the victim, even in first person. X-Piratez Celatid Spit and the Aquaman Discharger have matching effects. Acid Spit, Strong Acid Spit, Strix Acid Breath and Acid Maw also support the dissolve. Damage, loot and recovery rules stay the same.</li>
+</ul>
+</div></section>"""
+
+
 def sections():
     """The guide's sections, as HTML, for between the page's guide markers."""
     out = []
@@ -643,6 +702,7 @@ def sections():
   <li><b>Esc &rarr; Options &rarr; 3D VIEW</b> has the settings and the keys, from the main menu or in a battle.</li>
 </ol>
 </div></section>''')
+    w(EXPERIMENTAL_6)
     w(STYLES)
     w(CONTROLLERS)
     w(ISO3D.replace('<!-- 3diso:hud-tour -->', iso_hud_tour()))
@@ -656,7 +716,7 @@ def sections():
     w('''<h3>The classic HUD in 3D</h3>
 <p><kbd>H</kbd> shows the game's own bottom HUD over the 3D view with a free cursor; every button works. The map level buttons look 30&deg; up or down, the centre button turns the view back to the way the soldier faces, the red enemy buttons turn the view to that enemy (right click: switch to the soldier who sees it), and a shot picked from a hand's menu becomes the fire mode.</p>
 <h3>On the Steam Deck</h3>
-<p>The bundled controller layout covers first-person play: see <a href="#deck">the Steam Deck steps</a> above. Bind additional 3DIso actions as needed.</p>
+<p>See <a href="#deck-controls">Steam Deck controls</a> for the wheel, rear buttons and shortcuts for both maps.</p>
 </div></section>''')
     # screen
     w('<section id="screen" class="sec gutter"><div class="col">\n<h2>On screen</h2>\n<p class="intro">The 3D view\'s heads-up display, its icons and its messages.</p>')

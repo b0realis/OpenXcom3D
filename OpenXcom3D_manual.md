@@ -433,13 +433,27 @@ In classic iso and 3DIso, click a destination once to see the **time units** and
 
 **Options → Battlescape → Path Preview** has three independent switches. New profiles and **Recommended game options** enable **Time Units** and **Energy** with **Arrows** off. Existing profiles keep their saved choices. Enabling any switch gives you a confirmation click. Turning all three off makes a single click start the walk.
 
-Hold **Alt** to see which way visible units face. In 3DIso the arrows turn with the map. This also keeps the camera from following a shot.
+Hold **Alt** to see which way visible units face. In 3DIso the arrows turn with the map. Holding Alt as you click to fire also keeps the camera still for that action.
 
 Hold **U** in 3DIso or use **TU** on the tactical map to see walking range on the current level. The solid green line encloses moves that keep the selected reserve. The dashed amber line marks the extra distance available by spending it. A red cross marks a destination outside walking range. The selected soldier has a blue marker.
 
 Point at an explored tile to see the estimated walking cost, TU left and TU reserved. The calculation includes energy, standing up, the reserved action and kneeling. Switch floors to check destinations above or below you. The preview leaves movement orders untouched. Running, strafing and the final route chosen can change the price. You can rebind **3DIso: movement range** under **3D View → Controls**.
 
 To avoid drops, bind **Safe path (held)** in Controls. Hold it while previewing or clicking a destination. The preview excludes steps off ledges. When you actually order a move, the game tries stairs, ramps, lifts and ladders first and can still use a drop if there is no other route.
+
+### Projectile camera
+
+In **Options → Advanced → OXC → Battlescape**, find **Projectile camera**. You can also search for it in Advanced. This setting applies to classic ISO and 3DIso.
+
+| Mode | When you fire |
+|---|---|
+| **Smart** (default) | Keep the current view if the target is on screen. Otherwise frame the target once for the full burst, then return once. If you pan away, keep the new view. |
+| **Fixed** | Keep the view still during shots, including bursts and their impacts. Choose this if automatic camera motion is uncomfortable. |
+| **Classic** | Use the previous tracking. On a long shot, the view can move back and forth for each round. |
+
+For a single action, hold **Alt** as you confirm the shot. You can release it while the soldier turns. **Shift** gives one exact shot in 3DIso and **Ctrl+Shift** remains available for spray. Alt still shows facing and retains its separate movement shortcuts.
+
+**Options → 3D View → Advanced → Experimental → 3DIso shot camera** adds an optional zoom. It starts off. Smart zooms at the target once per burst. Classic can follow individual rounds. Fixed and Alt suppress the zoom. First-person aiming and the separate screen shake setting stay the same.
 
 ### Akimbo on the map
 
@@ -1317,6 +1331,9 @@ What `FirstPersonView` draws:
 ## 11. Version history
 
 ### 1.19-experimental-6 (2026-12-14, pre-release)
+
+The [projectile camera](#projectile-camera) now defaults to Smart in both isometric views. Choose Fixed to avoid automatic tracking during fire, or hold Alt for one action. Classic preserves the previous tracking.
+
 
 Hold **U** for movement range and **Alt** for facing in 3DIso. The optional **Soldier readiness** display shows remaining TU and warnings. New profiles preview TU and energy before walking.
 

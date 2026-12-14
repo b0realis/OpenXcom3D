@@ -1596,6 +1596,7 @@ void createOptions(std::vector<OptionInfo> &options)
 {
 	using namespace Options;
 	const char *category = "STR_FIRST_PERSON";
+	options.push_back(OptionInfo(OPTION_OXC, "battleProjectileCamera", &battleProjectileCamera, 0, "STR_FPS_PROJECTILE_CAMERA", "STR_BATTLESCAPE"));
 #if defined(__linux__) && !defined(__ANDROID__)
 	// (Mesa's AMD_DEBUG given a value, an empty one, which Mesa reads as none, unless the player gave one: while the game
 	// still runs on one thread, as it does here, before the game's window. The card may be opened again later with it

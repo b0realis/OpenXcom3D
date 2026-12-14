@@ -448,7 +448,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 
 <nav class="bar gutter" aria-label="The page's parts and a search">
   <div class="col">
-    <div class="jump"><a href="#install">Get it running</a><a href="#start">Start</a><a href="#styles">Two ways to play</a><a href="#controllers">Controllers</a><a href="#3diso">3DIso</a><a href="#keys">Keys</a><a href="#screen">On screen</a><a href="#settings">Settings</a><a href="#features">Features</a><a href="#gallery">Gallery</a></div>
+    <div class="jump"><a href="#install">Get it running</a><a href="#start">Start</a><a href="#experimental-6">Experimental 6</a><a href="#styles">Two ways to play</a><a href="#controllers">Controllers</a><a href="#3diso">3DIso</a><a href="#keys">Keys</a><a href="#screen">On screen</a><a href="#settings">Settings</a><a href="#features">Features</a><a href="#gallery">Gallery</a></div>
     <label class="find"><span>Find</span><input id="find" type="search" placeholder="a key, a setting, a word" autocomplete="off"></label>
   </div>
 </nav>
@@ -525,6 +525,9 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
           <div data-os="mac">
             <p class="lead">From the <a href="https://github.com/b0realis/OpenXcom3D/releases/latest">latest release</a>, take <b><code>OpenXcom3D-&lt;version&gt;-macos.zip</code></b>, for Apple silicon and Intel, macOS 11 and newer. For changes after that release, use the <b>macos-release</b> artifact described below.</p>
           </div>
+          <div class="tip" id="experimental-download">
+            <p><b>Testing 1.19?</b> Choose the matching package on the <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19-experimental-6">Experimental 6 release page</a>. Keep a copy of your saves and settings. The <a href="#experimental-6">hotfix guide</a> covers the new controls and camera modes.</p>
+          </div>
           <div class="tip" id="latest-builds">
             <p><b>For the latest changes:</b> open the <a href="https://github.com/b0realis/OpenXcom3D/actions/workflows/build.yml?query=branch%3Amain">Build workflow</a> and choose the latest run on <b>main</b> in which your platform's build job succeeded and its artifact is available: <b>linux-release</b>, <b>windows-release</b> or <b>macos-release</b>. Another platform's failed job can make the overall run red even when your download is ready.</p>
             <p>GitHub requires a signed-in account; artifacts are kept for 30 days. Unpack the artifact download, then unpack the game archive inside it. These builds may contain features and fixes newer than the latest tagged release. If your platform has no current artifact, use an earlier successful build or <a href="./">build current main from source</a>.</p>
@@ -563,8 +566,8 @@ cd OpenXcom3D-*-linux-x86_64
             <ul>
               <li>In Steam, open <i>Games → Add a Non-Steam Game to My Library → Browse</i>. Set the file type to <i>All Files</i> and add <code>play-deck.sh</code>. With a matching AppImage or <code>play.sh</code>, use <code>--steam-deck</code> in Launch Options.</li>
               <li>Restart after docking. The launcher checks the primary screen for 1920×1080 and otherwise uses 1280×800. You can force <code>--1080p</code> or <code>--handheld</code>. For an external monitor, make sure Steam also offers the game a Full HD screen.</li>
-              <li>The controller layout: run <code>steamdeck/add_controller_layout.sh</code> from the game's folder once (double-click → <i>Execute</i>). It closes Steam for a moment, adds the layout and sets it for your OpenXcom3D shortcut, and starts Steam again.</li>
-              <li>Back to Game Mode: OpenXcom3D is in your library under <i>Non-Steam</i>, playing full screen with the layout. <b>Steam + X</b> brings up the keyboard.</li>
+              <li>For Experimental 6, run <code>play-deck.sh</code> once to install the template. In the Steam shortcut’s <i>Controller settings → Templates</i>, apply <b>OpenXcom3D - Deck</b>. Leave <b>Controller support</b> on and <b>Controller layout</b> on Auto in 3D View.</li>
+              <li>In Game Mode, open the shortcut under <i>Non-Steam</i>. Press A, B, Menu or a trigger to skip the intro. See <a href="#deck-controls">Deck controls and upgrades</a> for the wheel, sticks and rear buttons.</li>
             </ul>
           </div>
           <div data-os="mac">
@@ -694,6 +697,52 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
   <li><b>Esc &rarr; Options &rarr; 3D VIEW</b> has the settings and the keys, from the main menu or in a battle.</li>
 </ol>
 </div></section>
+<section id="experimental-6" class="sec gutter"><div class="col">
+<h2>Experimental 6</h2>
+<p class="intro">The <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19-experimental-6">1.19 test build</a> includes every hotfix below. Download the package again to update an earlier Experimental 6 installation. Back up your saves and settings first. <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.18">1.18</a> remains the stable release.</p>
+<h3 id="projectile-camera">A steadier camera during bursts</h3>
+<p>In <b>Options → Advanced → OXC → Battlescape</b>, choose <b>Projectile camera</b>. You can also search for it in Advanced. This controls both classic ISO and 3DIso.</p>
+<div class="tablewrap"><table class="grid"><thead><tr><th>Mode</th><th>What happens when you fire</th></tr></thead><tbody>
+<tr class="row"><th>Smart (default)</th><td>If the target is on screen, the view stays put. For a distant target the camera moves there once, stays for the whole burst and returns once. Pan during the burst to keep your new view.</td></tr>
+<tr class="row"><th>Fixed</th><td>Keep your view through shots and impacts. Choose this if automatic camera movement is uncomfortable.</td></tr>
+<tr class="row"><th>Classic</th><td>Use the previous tracking. A long burst can move the camera between the shooter and the target repeatedly.</td></tr>
+</tbody></table></div>
+<p class="note"><b>For one burst</b>, hold <kbd>Alt</kbd> when you click to fire. You can let go while the soldier turns. <kbd>Shift</kbd> still gives exact aim in 3DIso. <kbd>Ctrl</kbd>+<kbd>Shift</kbd> still works for spray.</p>
+<p>The optional <b>3DIso shot camera</b> under <b>3D View → Advanced → Experimental</b> adds zoom. Smart zooms at the target once for the burst. Fixed and Alt suppress the zoom. First-person aiming and screen shake have separate controls.</p>
+<h3 id="corner-map">Finding your way in first person</h3>
+<p>Press <kbd>Shift</kbd>+<kbd>M</kbd> to toggle the corner minimap. <kbd>M</kbd> opens the full tactical map. Release the cursor with <kbd>C</kbd> and roll the wheel over the inset to resize it.</p>
+<p>Choose <b>Top down</b> for a floor plan or <b>Isometric</b> for raised walls under <b>Options → 3D View → Advanced → View and Camera → Minimap style</b>. Keep the map fixed or choose <b>View up</b> to turn it with you.</p>
+<p>Orange marks closed doors and cyan marks stairs and lifts. Enemy dots disappear when the squad loses sight of them. The map follows your floor. A fading trail records the selected soldier’s last 18 steps on that floor, even before you open the map. You can turn the trail off.</p>
+<h3>Movement and readiness</h3>
+<ul>
+<li class="row"><b>Preview a walk.</b> Click once in either ISO view to see remaining time units above energy. Click the same tile again to walk. New profiles and Recommended game options enable both numbers and leave arrows off. Change any of the three under <b>Options → Battlescape → Path Preview</b>.</li>
+<li class="row"><b>Check your range.</b> Hold <kbd>U</kbd> in 3DIso or toggle <b>TU</b> on the tactical map. Solid green preserves your reserve. Dashed amber spends it. A red cross marks an unreachable tile.</li>
+<li class="row"><b>Read the squad bar.</b> Turn on <b>Options → 3D View → Settings → Soldier readiness</b> to see remaining TU, reserves, done marks and warnings for empty ammunition, wounds and fire. Hold <kbd>Alt</kbd> to see visible units’ facing at any 3DIso rotation.</li>
+<li class="row"><b>Scroll settings.</b> Click an arrow for one row, hold it to repeat or right-click to jump to that end.</li>
+</ul>
+<h3 id="deck-controls">Steam Deck controls</h3>
+<p>Run <code>play-deck.sh</code> once and apply <b>OpenXcom3D - Deck</b> in the Steam shortcut’s <i>Controller settings → Templates</i>. Leave <b>Controller support</b> on and <b>Controller layout</b> on Auto. The launcher updates factory templates and preserves custom ones. If L5 still releases the cursor, save your custom bindings and reapply the new template.</p>
+<div class="tablewrap"><table class="grid"><thead><tr><th>Control</th><th>Map and first person</th></tr></thead><tbody>
+<tr class="row"><th>Menu (right) / View (left)</th><td>Menu switches between the selected soldier’s eyes and the map. Tap View for Escape or the game menu. Hold View for the wheel with the right stick and A.</td></tr>
+<tr class="row"><th>Left stick / L3</th><td>Flick left or right for a quarter turn in 3DIso, up or down for a floor. Recenter between steps. Click to toggle FREE and pan continuously. In first person the stick walks and strafes.</td></tr>
+<tr class="row"><th>Right stick / R3</th><td>Point and scroll at map edges. In FREE, rotate and tilt. Click to reset 3DIso. In first person click to release the cursor or resume looking.</td></tr>
+<tr class="row"><th>Right pad</th><td>Point and click in menus and on the map. Move to an edge to scroll. Look around in first person. Older profiles can enable <b>Options → Battlescape → Edge Scroll → Auto</b>.</td></tr>
+<tr class="row"><th>Left pad</th><td>Touch to open the command wheel. Slide to highlight a command. Lift your finger to rest. Click or press A to confirm. Click the center or press B to cancel. Dimmed choices depend on equipment, ammunition and TU.</td></tr>
+<tr class="row"><th>L4 / R4</th><td>Tap L4 for the full map or hold it for the first-person inset. With the wheel open, L1 and R1 resize the inset. R4 toggles the flashlight.</td></tr>
+<tr class="row"><th>L5 / R5</th><td>L5 toggles night vision. R5 opens hit history.</td></tr>
+</tbody></table></div>
+<p>Press A, B, Menu or a trigger to skip the intro. Each view shows <b>Deck button hints</b> once per battle after controller input. Turn them off under <b>3D View → Settings</b>.</p>
+<p class="note"><b>R2 double-clicks in inventory?</b> In Steam Input, choose <b>Edit Layout → Triggers → R2 → Simple Threshold</b> and switch off <b>Hold to Repeat (Turbo)</b>. You control this binding in Steam.</p>
+<h3>Battlefield fixes and effects</h3>
+<ul>
+<li class="row"><b>Pausing</b> keeps the scene behind the menu on direct GPU displays. A frozen first-person feed holds its last frame until the signal cuts out.</li>
+<li class="row"><b>Units and floors.</b> Hovering units such as X-Piratez Academy Drones fit below low ceilings in sprite and voxel views, including the camera preview. Hitbox outlines clear the floor. Aiming and collision are unchanged.</li>
+<li class="row"><b>Alien craft.</b> The Terror Ship’s north hull is solid opposite the double doors. Its upper-deck mirrored panels follow Liquid screens in first person when Reflections is on. The X-Piratez Large Scout door keeps its panel colour. The ceiling under the battleship command deck matches the hull locally, preserving other ceilings and floor art.</li>
+<li class="row"><b>Metallic surfaces</b> gives the hull a smooth sheen without isolated speckles. Reflections remain a separate option.</li>
+<li class="row"><b>Impacts.</b> Walls and closed doors block spray and stains from heavy hits and obliterations. Open or destroyed doors let them through. With Gore and Particles on, plasma, laser, electrical and chemical hits can leave a puff of smoke on soft obliterations and hits costing at least 70 HP, including on machines.</li>
+<li class="row"><b>Special effects.</b> With Gore on, Celatid acid leaves stains and Deep One attacks produce sparks and charring. With particles enabled, a Celatid overkill dissolves the victim, even in first person. X-Piratez Celatid Spit and the Aquaman Discharger have matching effects. Acid Spit, Strong Acid Spit, Strix Acid Breath and Acid Maw also support the dissolve. Damage, loot and recovery rules stay the same.</li>
+</ul>
+</div></section>
 <section id="styles" class="sec gutter"><div class="col">
 <h2>Two ways to play</h2>
 <p class="intro">One setting decides how shots work: <i>FPS-style shooting (easier)</i>. Everything else (time units, energy, damage, line of sight, reaction fire, the aliens' minds) is the original game's either way.</p>
@@ -725,7 +774,7 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
 <section id="controllers" class="sec gutter"><div class="col">
 <h2>Controllers and the mini keyboard</h2>
 <div class="row"><p class="intro">Connect an Xbox or PS4 gamepad over USB or Bluetooth. Native controller support is on by default with the mod. Use Steam Input's <b>Gamepad</b> layout for a Steam Controller, with its right trackpad mapped to the right joystick.</p>
-<p class="note"><b>Steam Deck:</b> native controller support came in 1.17. If you keep the existing Steam Deck keyboard/mouse layout, switch native Controller support off so the two layouts do not act together.</p>
+<p class="note">Using a Steam Deck? Follow the <a href="#deck-controls">Deck layout and wheel instructions</a>. The table below describes the standard Gamepad layout.</p>
 <div class="table-wrap"><table><thead><tr><th>Xbox / PS4</th><th>Menus and isometric views</th><th>First-person look</th></tr></thead><tbody>
 <tr><td>Left stick</td><td>Pointer (map edges scroll)</td><td>Walk / strafe</td></tr>
 <tr><td>Right stick</td><td>Scroll / mouse wheel</td><td>Analog look</td></tr>
@@ -866,7 +915,7 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
   <li><b>Obliteration</b> works in 3DIso with its effects and Particles enabled. The game's overkill rules still decide which deaths leave no corpse.</li>
   <li><b>Hit, kill and swing sounds</b> enables the extra combat confirmation sounds. Ordinary weapon sounds and alien death cries remain the game's own sounds.</li>
   <li><b>3DIso flight</b>: Smooth (default, 1.5 seconds), Quick (0.7 seconds), or Off for an immediate cut. Press the view switch during a flight to reverse it. Both resolution modes are supported.</li>
-  <li><b>3DIso shot camera</b> (off by default) follows a shot and its impact, then returns to the previous view.</li>
+  <li><b>3DIso shot camera</b> adds optional zoom. The separate <a href="#projectile-camera">Projectile camera</a> setting controls tracking in both map views.</li>
   <li><b>3DIso weather</b> (off by default) adds rain, snow, sand and underwater particles, with 3DIso 3D effects enabled and Particles set to All.</li>
 </ul>
 <h3>Playing in 3DIso</h3>
@@ -903,7 +952,7 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
 <tr class="row"><td class="k"><kbd>1</kbd> &hellip; <kbd>0</kbd></td><td>Turn to visible enemy 1 to 10 (or, with the free cursor, click its red button at the right).</td><td class="plays">Find every alien in sight in one key.</td></tr>
 <tr class="row"><td class="k"><kbd>Left Shift</kbd> + <kbd>A</kbd> / <kbd>D</kbd>, held</td><td>Lean out left / right to peek round a corner. Off until the setting <i>Lean</i> is Peek or Tilt; <i>Lean left</i> and <i>Lean right</i> can also get keys of their own. The eye moves up to six voxels; a shot from a lean leaves from that side.</td><td class="plays">You see the street round the corner; who is seen is still the game's call.</td></tr>
 <tr class="row"><td class="k">The right button, held</td><td>Zoom: the view glides in four times closer, eight with <kbd>Space</kbd> held too. SCOPING shows how far.</td><td class="plays">Only the picture changes: aim and hit chance stay the same.</td></tr>
-<tr class="row"><td class="k"><kbd>Left Alt</kbd>, held</td><td>Show facing: a ring round every unit in sight with an arrow the way it faces, in its side's colour, and an arrow on the unit itself.</td><td class="plays">Where an alien looks decides whether it reacts to you.</td></tr>
+<tr class="row"><td class="k"><kbd>Alt</kbd>, held</td><td>Show which way visible units face. Hold when confirming a shot to keep the camera still for the whole burst.</td><td class="plays">Works in classic ISO and rotated 3DIso. See <a href="#projectile-camera">Projectile camera</a>.</td></tr>
 <tr class="row"><td class="k"><i>Range (hold)</i>: a key of your choice</td><td>The rangefinder while held (setting <i>Rangefinder</i>; the digital one when that is Off).</td><td class="plays">No key until you give it one in Options, 3D VIEW.</td></tr>
 <tr class="row"><td class="k"><kbd>N</kbd> or <kbd>Scroll Lock</kbd></td><td>Night vision on/off (Scroll Lock: the game's own key for it).</td><td class="plays"></td></tr>
 <tr class="row"><td class="k"><kbd>F</kbd></td><td>The flashlight on/off: a spot on the crosshair, day or night.</td><td class="plays">Only the 3D view is lit: aliens don't see you any better for it.</td></tr>
@@ -947,14 +996,16 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
 <tr class="row"><td class="k"><kbd>Q</kbd> <kbd>E</kbd></td><td>The left / right hand's action menu.</td><td class="plays"></td></tr>
 <tr class="row"><td class="k"><kbd>L</kbd></td><td>The suit light: the game's personal light for the whole squad.</td><td class="plays">Unlike the flashlight it lights your tiles by the game's rules: aliens see you more easily at night.</td></tr>
 <tr class="row"><td class="k"><kbd>Tab</kbd> <kbd>`</kbd></td><td>Next soldier / the one before (or click &#9664; in the top bar); the 3D view looks through them.</td><td class="plays"></td></tr>
-<tr class="row"><td class="k"><kbd>M</kbd></td><td>The minimap, on your soldier.</td><td class="plays"></td></tr>
+<tr class="row"><td class="k"><kbd>M</kbd></td><td>Open the full tactical map at your soldier.</td><td class="plays"></td></tr>
+<tr class="row"><td class="k"><kbd>Shift</kbd>+<kbd>M</kbd></td><td>Toggle the first-person corner minimap.</td><td class="plays">Release the cursor and roll the wheel over it to resize.</td></tr>
+<tr class="row"><td class="k"><kbd>U</kbd>, held</td><td>Show walking range in 3DIso.</td><td class="plays">Solid green preserves your reserve. Dashed amber spends it.</td></tr>
 <tr class="row"><td class="k"><kbd>Backspace</kbd></td><td>End turn.</td><td class="plays"></td></tr>
 <tr class="row"><td class="k"><kbd>F5</kbd> / <kbd>F9</kbd></td><td>Quick save / load.</td><td class="plays"></td></tr>
 </tbody></table></div>
 <h3>The classic HUD in 3D</h3>
 <p><kbd>H</kbd> shows the game's own bottom HUD over the 3D view with a free cursor; every button works. The map level buttons look 30&deg; up or down, the centre button turns the view back to the way the soldier faces, the red enemy buttons turn the view to that enemy (right click: switch to the soldier who sees it), and a shot picked from a hand's menu becomes the fire mode.</p>
 <h3>On the Steam Deck</h3>
-<p>The bundled controller layout covers first-person play: see <a href="#deck">the Steam Deck steps</a> above. Bind additional 3DIso actions as needed.</p>
+<p>See <a href="#deck-controls">Steam Deck controls</a> for the wheel, rear buttons and shortcuts for both maps.</p>
 </div></section>
 <section id="screen" class="sec gutter"><div class="col">
 <h2>On screen</h2>
@@ -1026,6 +1077,7 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
 <h3>Controller</h3>
 <div class="tablewrap"><table class="grid settings"><thead><tr><th>Setting</th><th>Choices</th><th>What it does</th><th>How it plays</th></tr></thead><tbody>
 <tr class="row"><td class="s">Controller support</td><td class="c"><b>YES</b> / NO</td><td>Native mapped Xbox and PS4 gamepads; Steam Controller through Steam Input gamepad mode. Works in menus, classic isometric, 3DIso and first person.</td><td class="plays">Turn off when using the Steam Deck keyboard/mouse layout to avoid duplicate inputs.</td></tr>
+<tr class="row"><td class="s">Controller layout</td><td class="c"><b>Auto</b> / Gamepad / Steam Deck</td><td>Auto selects the Deck controls when using the Deck launcher or Steam on Deck.</td><td class="plays">Choose Gamepad for standard controls.</td></tr>
 <tr class="row"><td class="s">Controller deadzone (%)</td><td class="c">5 to 40% <span class="def">(<b>18</b>)</span></td><td>Ignores small stick movement around the centre; radial filtering keeps diagonal speed consistent.</td><td class="plays">Raise if a stick drifts.</td></tr>
 <tr class="row"><td class="s">Controller pointer speed</td><td class="c">1 to 20 <span class="def">(<b>5</b>)</span></td><td>Left-stick pointer speed in logical UI pixels, independent of Display resolution.</td><td class="plays"></td></tr>
 <tr class="row"><td class="s">Controller look speed</td><td class="c">1 to 20 <span class="def">(<b>5</b>)</span></td><td>Right-stick turning speed in first person, reduced while zoomed.</td><td class="plays"></td></tr>
@@ -1035,11 +1087,17 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
 <div class="tablewrap"><table class="grid settings"><thead><tr><th>Setting</th><th>Choices</th><th>What it does</th><th>How it plays</th></tr></thead><tbody>
 <tr class="row"><td class="s">Gameplay</td><td class="c">FAITHFUL / <b>Extended+</b> / TACTICUS / XMbl / FullQoL / FPS / Custom</td><td>How it plays, as one choice setting 45 settings (XMbl, when chosen, two more). FAITHFUL: soldiers' 3D view on top of OXCE. Extended+: the map camera, unit names, hitboxes shown, exact aim. TACTICUS: cameras as the eyes see, the accuracy line, the rangefinder, step costs. XMbl: akimbo, leaning with a tilt, lean shots, jumping low obstacles, fall damage, modern throwing, realistic hitboxes, damage numbers, smooth lighting, and, when chosen, a pixel size of 1 and the flashlight's far light. FullQoL: every feature on. FPS: free turning and walking, FPS-style shooting, quick deaths.</td><td class="plays">Change one of its settings by hand and it becomes Custom; your mix is kept while you try the others.</td></tr>
 <tr class="row"><td class="s">Graphics detail</td><td class="c">Low / <b>Medium</b> / High / Custom</td><td>How finely the 3D world is drawn, as one choice setting fourteen Screen settings, by the Renderer. CPU: Low has pixels twice as big and no sun shadows, Medium the HUD's resolution, High the battlescape's. GPU: Low the HUD's resolution, Medium the display's with Render scale on Auto, High that with true colour, smooth colours, soft shadows, ambient occlusion and the lights' effects.</td><td class="plays">Low on a slow machine; with Renderer GPU, Medium on built-in graphics and High on a dedicated card.</td></tr>
-<tr class="row"><td class="s">Recommended game options</td><td class="c"><b>Apply</b> / Applied</td><td>A click sets OpenXcom's own options (the game's other tabs) to a recommended lot: Geoscape and Battlescape at 640x400, the path's arrows and costs, tooltips, the middle button to drag, auto-end battle, no "Next Turn" screen, aliens bleeding from their wounds, the building queue, inventory stats, accuracy by the crosshair and more. Kept with OK, dropped with Cancel. No Gameplay preset touches them, and what a mod fixes stays as the mod has it.</td><td class="plays">One click instead of thirty; change any of them back on the game's own tabs.</td></tr>
+<tr class="row"><td class="s">Deck button hints</td><td class="c"><b>YES</b> / NO</td><td>Show controls once per view per battle after gamepad input.</td><td class="plays">Turn this off to hide the banner and keep the wheel.</td></tr>
+<tr class="row"><td class="s">Soldier readiness</td><td class="c">YES / <b>NO</b></td><td>Show TU, reserves and done marks under squad numbers.</td><td class="plays">Check ammunition, wounds and fire at a glance.</td></tr>
+<tr class="row"><td class="s">Recommended game options</td><td class="c"><b>Apply</b> / Applied</td><td>A click sets OpenXcom's own options (the game's other tabs) to a recommended lot: Geoscape and Battlescape at 640x400, path previews with time units and energy (arrows off), tooltips, the middle button to drag, auto-end battle, no "Next Turn" screen, aliens bleeding from their wounds, the building queue, inventory stats, accuracy by the crosshair and more. Kept with OK, dropped with Cancel. No Gameplay preset touches them, and what a mod fixes stays as the mod has it.</td><td class="plays">One click instead of thirty; change any of them back on the game's own tabs.</td></tr>
 </tbody></table></div>
 <h3>View and camera</h3>
 <div class="tablewrap"><table class="grid settings"><thead><tr><th>Setting</th><th>Choices</th><th>What it does</th><th>How it plays</th></tr></thead><tbody>
 <tr class="row"><td class="s">Soldier camera preview</td><td class="c"><b>YES</b> / NO</td><td>Hovering a soldier's button shows their card with a live helmet camera. A right click opens their SOLDIER CAM, big.</td><td class="plays">See what each soldier sees without leaving the one you play.</td></tr>
+<tr class="row"><td class="s">Minimap size</td><td class="c"><b>Off</b> / Small / Medium / Large</td><td>Size of the <a href="#corner-map">first-person corner map</a>.</td><td class="plays">Shift+M toggles it. M opens the full map.</td></tr>
+<tr class="row"><td class="s">Minimap style</td><td class="c"><b>Top down</b> / Isometric</td><td>Choose a floor plan or a tilted map with raised walls.</td><td class="plays">Orange marks closed doors and cyan marks stairs and lifts.</td></tr>
+<tr class="row"><td class="s">Minimap orientation</td><td class="c"><b>North up</b> / View up</td><td>Keep the map fixed or turn it with the soldier.</td><td class="plays">Isometric calls the first choice Fixed, with north at the upper right.</td></tr>
+<tr class="row"><td class="s">Minimap trail</td><td class="c"><b>YES</b> / NO</td><td>Show up to 18 recent steps on this floor.</td><td class="plays">Older steps fade.</td></tr>
 <tr class="row"><td class="s">Map camera</td><td class="c">Off / <b>Small</b> / Medium / Large</td><td>On the isometric map, the selected soldier's helmet camera in a window at the top left; it turns to your target while you aim.</td><td class="plays">The map with a soldier's eyes beside it: aim on the map, check the view.</td></tr>
 <tr class="row"><td class="s">Tactical map</td><td class="c">Off / <b>In 3D</b> / Both views</td><td>The map opened from the 3D view fills the screen: every unit a dot with a cone the way it looks (yours green with their numbers, the selected one blue, enemies red with their kind's first letters), short weapon names, the selected soldier's reach in blue, a live helmet camera; the wheel goes a level up or down, Ctrl and the wheel zoom; a click on a soldier selects them. Along the bottom the soldier's name, health, time units and weapon in the HUD's colours; the ? button shows the help. Both views: the game's map button and key open it from the isometric battlescape too. Off: the game's own map screen.</td><td class="plays">Both views for one map everywhere.</td></tr>
 <tr class="row"><td class="s">Cameras see as the eyes</td><td class="c">YES / <b>NO</b></td><td>YES: the helmet cameras see through smoke with the soldier's heat vision, as the 3D view. NO: a realistic camera.</td><td class="plays"></td></tr>
@@ -1157,7 +1215,7 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
 <tr class="row"><td class="s">Liquid screens</td><td class="c"><b>YES</b> / NO</td><td>With Reflections: the alien entertainment panels' screens ripple like water standing on end and mirror the room around them.</td><td class="plays">A mod names its panels in its rules (liquidScreens:).</td></tr>
 <tr class="row"><td class="s">Light shafts</td><td class="c">YES / <b>NO</b></td><td>With True colour. The flashlight, flares, lamps and coloured lights show as beams and glows in smoke, and everywhere under the sea.</td><td class="plays">YES for night missions and TFTD.</td></tr>
 <tr class="row"><td class="s">Surface relief</td><td class="c"><b>Off</b> / Subtle / Strong</td><td>Renderer GPU only. Walls, floors and objects show a little relief, read from their own drawings: lights bring out bricks, panels, bales and paving. A UFO stays smooth polished metal. Switching it takes some time: the card makes its programs again.</td><td class="plays">Subtle everywhere; Strong for night missions, where lamps and the flashlight bring it out.</td></tr>
-<tr class="row"><td class="s">Metallic surfaces</td><td class="c"><b>Off</b> / On</td><td>Renderer GPU only. A UFO's hull is metal: it glints in the sun and under your flashlight, in its own colours, and its flakes sparkle as you move; with Reflections (and True colour) it also mirrors faintly what stands before it, units too.</td><td class="plays">The mirror casts one more ray for each pixel of a hull: it costs some performance near a UFO.</td></tr>
+<tr class="row"><td class="s">Metallic surfaces</td><td class="c"><b>Off</b> / On</td><td>On the GPU, sunlight and your flashlight give UFO hulls a smooth sheen.</td><td class="plays">Reflections controls the separate mirror effect.</td></tr>
 </tbody></table></div>
 <h3>Cheats</h3>
 <div class="tablewrap"><table class="grid settings"><thead><tr><th>Setting</th><th>Choices</th><th>What it does</th><th>How it plays</th></tr></thead><tbody>
@@ -1177,7 +1235,7 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
 <tr class="row"><td class="s">3DIso 3D effects</td><td class="c"><b>YES</b> / NO</td><td>Use the 3D smoke, fire, shots, explosions, particles, cursor and path, plus the enabled markers and lighting settings.</td><td class="plays">Voxel units and obliteration in 3DIso need this on. Hitbox outlines work independently of this switch.</td></tr>
 <tr class="row"><td class="s">3DIso aim</td><td class="c"><b>Classic</b> / Exact</td><td>Classic: a shot goes as the game aims, at a unit's middle. Exact: at the point under the cursor. With Classic, hold Shift for an exact shot. Hold Alt to stop bullet tracking.</td><td class="plays">First person keeps its own Aim at exact point.</td></tr>
 <tr class="row"><td class="s">3DIso flight</td><td class="c">Off / Quick / <b>Smooth</b></td><td>The camera transition between 3DIso and the selected soldier's eyes: an immediate cut, 0.7 seconds, or 1.5 seconds. Press the view switch again during flight to reverse it.</td><td class="plays">Works with Battlescape and Display resolution.</td></tr>
-<tr class="row"><td class="s">3DIso shot camera</td><td class="c">YES / <b>NO</b></td><td>Zoom in on a shot, follow it to its impact, pause briefly on the explosion, then return to the previous camera view.</td><td class="plays"></td></tr>
+<tr class="row"><td class="s">3DIso shot camera</td><td class="c">YES / <b>NO</b></td><td>Zoom in on a shot. Smart holds the target for the burst. Classic can track each round.</td><td class="plays"><a href="#projectile-camera">Fixed or Alt</a> also suppresses this zoom.</td></tr>
 <tr class="row"><td class="s">3DIso weather</td><td class="c">YES / <b>NO</b></td><td>Show the 3D weather in 3DIso: rain, snow, blowing sand, and underwater specks and bubbles.</td><td class="plays">Requires 3DIso 3D effects and Particles set to All.</td></tr>
 <tr class="row"><td class="s">3DIso flashlight</td><td class="c"><b>Off</b> / Soldier / Cursor</td><td>A light following the cursor, switched with F as in 3D. Soldier: the selected soldier's flashlight shines a spot on the cursor, as in Half-Life. Cursor: a light stands at the cursor and lights round it.</td><td class="plays">Best at night; by day it adds little light.</td></tr>
 <tr class="row"><td class="s">Voxel units</td><td class="c">YES / <b>NO</b></td><td>Under Advanced, Experimental. YES: units are 3D bodies of little cubes made from their own sprites, walking and going down as their frames show. Building the models can take a few seconds. In 3DIso, enable 3DIso 3D effects too; the models work at every rotation and in both art styles.</td><td class="plays">What shots hit is set by Realistic hitboxes: NO the original shapes, YES the whole body.</td></tr>

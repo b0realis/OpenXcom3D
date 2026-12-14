@@ -4758,22 +4758,29 @@ void FirstPersonMode::updateIsoView()
 			_isoResetAsked = false;
 		}
 		else if (!cameraKeys) _isoResetAsked = false;
-		// A shot holds the picture. The game moves its camera for one: onto each blast of an explosive, onto a soldier hit in
-		// melee or by psi, back to where the shot started after each round, a screen on as a round leaves the map's screen
-		// (after the round itself with OXCE's "Smooth bullet camera"). The map cuts there and back; 3DIso glided both ways.
-		// From a shot's first round to its last blast it stays on the map's offset from before the shot while every round's
-		// way and every blast is on its picture (zoomed or turned, not the map's) and on a level it shows; one off it, it follows
-		// the game's camera again till the shot is over, at once, as the map does with "Smooth bullet camera" off (GitHub #289;
-		// with it on, gliding after it went to the shooter, the round, the hit: #301, the owner: "Snap in 3DIso"). (The shot
-		// camera, which shows a shot itself, keeps it: see isoShotFrame.)
-		// Meanwhile the game's camera is held too, by the engine's own switch for a shot not followed (Map::setFollowProjectile,
-		// as Alt held or a weapon's own rule has it): it doesn't move for the shot, so the map's overlay is drawn where the
-		// picture is (with "3DIso effects" off a strip of it was missing a moment), and the player's own scrolling moves the
-		// game's camera and the picture with it (it was frozen till the shot was over). The picture's own hold stays for what
-		// the game moves its camera for regardless (a melee or psi hit on a soldier, a chain's later blasts, a round's flight
-		// skipped), the player's scrolling carried along with it (Camera::takeScrolled: only the player's goes through
-		// scrollXY).
+		const auto &actionCamera = map->projectileCamera();
+		if (actionCamera.steady())
 		{
+			// Smart and Fixed already suppress the map's per-round tracking. A previous Classic
+			// hold must not compete with this action or re-enable tracking between rounds.
+			if (_isoFollowHeld) { map->setFollowProjectile(true); _isoFollowHeld = false; }
+			_isoHold = IsoHold();
+			if (cameraShown && map->needsProjectileFocus())
+			{
+				const Camera *camera = map->getCamera();
+				const Position aim = actionCamera.target;
+				const int level = camera->getViewLevel();
+				const bool shown = camera->getShowSingleLayer() ? aim.z == level : aim.z <= level || camera->getShowAllLayers();
+				// Test the last actual projection. The optional zoom will do its own pan.
+				_isoHold.offset[0] = _isoDrawn[0];
+				_isoHold.offset[1] = _isoDrawn[1];
+				map->frameProjectile(shown && (Options::fpsIsoShotCamera || isoPictureShows(aim.toVoxel() + Position(8, 8, 12))));
+			}
+		}
+		else
+		{
+			// Classic holds the projection while the flight and blasts fit. Once they leave it,
+			// follow the engine immediately. Keep the overlay in step with the player's scroll.
 			Camera *gameCamera = map->getCamera();
 			const Position offsetNow = gameCamera->getMapOffset();
 			const Position scrolled = gameCamera->takeScrolled();
@@ -4842,7 +4849,7 @@ void FirstPersonMode::updateIsoView()
 			// (only a shot the map shows and would follow: not one out of sight, an unseen alien's; not behind HIDDEN MOVEMENT;
 			// not with following off, Alt held or the weapon's own rule)
 			const Projectile *shot = map->getProjectile() && map->isProjectileInFOV() && map->getFollowProjectile() ? map->getProjectile() : nullptr;
-			const bool followed = Options::fpsIsoShotCamera && _isoMode == 1 && !isActive() && !_isoFlight.on && !map->showsHiddenMovement();
+			const bool followed = Options::fpsIsoShotCamera && cameraShown && actionCamera.mode != ProjectileCamera::Fixed;
 			// (a moment on the blast; in the enemy's turn up to 1.5 s, the zoom kept for its next shot, which often
 			// follows soon: zooming out and in again between them was a twitch, the owner's choice)
 			const Uint32 IsoShotHold = _save->getSide() == FACTION_PLAYER ? 350 : 1500;
@@ -4852,7 +4859,7 @@ void FirstPersonMode::updateIsoView()
 				_isoZoomTarget = shotCamera.zoomBack;
 				shotCamera = IsoShotCamera();
 			}
-			else if (followed && shot)
+			else if (followed && (shot || actionCamera.framed))
 			{
 				if (shotCamera.phase == 0)
 				{
@@ -4864,7 +4871,17 @@ void FirstPersonMode::updateIsoView()
 				// for it and for the burst's next rounds that fit the same frame, not swung from the gun to the target and back
 				// each round; the owner: "the bullet camera does not need to follow each shot what results in twitchy camera
 				// jerking from the rifle to enemy - even if they could be seen on the same screen". A longer one followed.)
-				if (shotCamera.phase != 1) shotCamera.framed = isoShotFrame(shot, zoomTo);
+				// Smart holds one known tile even while no round is airborne. Never chase
+				// the trajectory or recompute the frame from a later round in the volley.
+				if (actionCamera.framed)
+				{
+					const Position centre = actionCamera.target.toVoxel() + Position(8, 8, 12);
+					shotCamera.frame[0] = centre.x;
+					shotCamera.frame[1] = centre.y;
+					shotCamera.frame[2] = centre.z;
+					shotCamera.framed = true;
+				}
+				else if (shotCamera.phase != 1) shotCamera.framed = isoShotFrame(shot, zoomTo);
 				shotCamera.phase = 1;
 				// (the point of the map's picture the middle goes to: the shot's own, or its frame's; turned or tilted, the point
 				// where the view's line through it meets the pivot level's floor, which the picture's middle shows (see
