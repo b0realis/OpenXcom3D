@@ -415,6 +415,15 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 	YAML::YamlRootNodeReader rules(rulesPath);
 	auto &table = const_cast<RuleFirstPerson &>(mod.getFirstPerson());
 	table.load(rules["firstPerson"]);
+	// #343. Test the shipped rules, including the mod's replacement items.
+	for (const char *id : { "CELATID_WEAPON", "AUX_CELATID_WEAPON" })
+		require(table.getItemLook(id) && table.getItemLook(id)->deathEffect == CorpseEffect::Acid, "Celatid effect missing");
+	for (const char *id : { "DEEP_ONE_WEAPON", "AUX_AQUAMAN_WEAPON" })
+		require(table.getItemLook(id) && table.getItemLook(id)->deathEffect == CorpseEffect::Electric, "Electrical effect missing");
+	YAML::YamlRootNodeReader reset(YAML::YamlString("items:\n  - types: [AUX_AQUAMAN_WEAPON]\n    deathEffect: normal\n"), "effect override");
+	table.load(reset);
+	require(table.getItemLook("AUX_AQUAMAN_WEAPON")->deathEffect == CorpseEffect::Normal &&
+	        table.getItemLook("DEEP_ONE_WEAPON")->deathEffect == CorpseEffect::Electric, "Effect override escaped its item");
 	const auto *zombie = table.getBloodByRace("STR_ZOMBIE");
 	const auto *walker = table.getBlood("SECTOPOD_ARMOR");
 	const auto *race = table.getBloodByRace("STR_SECTOPOD");

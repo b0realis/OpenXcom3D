@@ -2018,10 +2018,10 @@ index 000000000..f1813a784
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..bc8b7b729
+index 000000000..5bc8b967e
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,906 @@
+@@ -0,0 +1,907 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2331,11 +2331,12 @@ index 000000000..bc8b7b729
 +  #                  middle line (a grip, a magazine), which fails where a sight stands out as far
 +  # A later entry (or a later mod's) overrides what it sets.
 +  items:
-+    # Fatal shots with Gore on. Both games use DT_ACID for these distinct effects.
++    # Fatal shots with Gore on. The original attacks share DT_ACID.
++    # X-Piratez uses Celatid Spit and the Aquaman Discharger instead.
 +    # Mods can set deathEffect to normal to restore the usual appearance.
-+    - types: [CELATID_WEAPON]
++    - types: [CELATID_WEAPON, AUX_CELATID_WEAPON]
 +      deathEffect: acid
-+    - types: [DEEP_ONE_WEAPON]
++    - types: [DEEP_ONE_WEAPON, AUX_AQUAMAN_WEAPON]
 +      deathEffect: electric
 +    # TFTD gas-driven weapons: a light burst from the harpoon, a larger one from the cannon.
 +    # The Dart Pistol keeps its existing effect. Cannon ammunition keeps its own impacts/trails.
