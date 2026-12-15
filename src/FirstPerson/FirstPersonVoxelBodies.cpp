@@ -3315,7 +3315,7 @@ void removeOutlines(PartFrames parts[PartCount], const SDL_Color *palette)
 
 /// Pushes the shades of every used palette block away from the unit's mean shade in that block (Contrast), but never
 /// to near black from a colour that wasn't (some ramps, TFTD's dark greens, end in black).
-void addContrast(PartFrames parts[PartCount], const SDL_Color *palette)
+void addContrast(PartFrames parts[PartCount], const SDL_Color *palette, int spriteHighlights)
 {
 	double sum[16] = {}, count[16] = {};
 	for (int p = 0; p < PartCount; ++p)
@@ -3339,6 +3339,10 @@ void addContrast(PartFrames parts[PartCount], const SDL_Color *palette)
 				int shade = (int)std::lround(std::clamp(mean + (colour % 16 - mean) * Contrast, 0.0, 15.0));
 				const bool wasDark = luminance(palette[colour]) < NearBlack;
 				while (!wasDark && shade != colour % 16 && luminance(palette[block * 16 + shade]) < NearBlack) shade += shade < colour % 16 ? 1 : -1;
+				// Keep painted highlights on the specified body colours. Compare actual brightness
+				// because mod palettes can order their shades differently. Shadows and items keep the boost.
+				if (p < BodyParts && (spriteHighlights & (1 << block))
+					&& luminance(palette[block * 16 + shade]) > luminance(palette[colour])) continue;
 				colour = (Uint8)(block * 16 + shade);
 				if (!colour) colour = 1; // (never the transparent colour)
 			}
@@ -6625,7 +6629,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		std::copy(onTop, onTop + 8, solidOnTop);
 	}
 	removeOutlines(parts, palette);
-	addContrast(parts, palette);
+	addContrast(parts, palette, routine.traits.spriteHighlights);
 
 	// (A turret's or a tank's gun: see findGun. How many barrels the unit table says it has, the word "barrels:"; none
 	// said, as many as its drawings show, one or two.)

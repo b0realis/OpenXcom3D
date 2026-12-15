@@ -446,6 +446,8 @@ firstPerson:
   #           under a quarter as much as the rest there, a shell, a tail, claws hanging low, is a part of its own: its
   #           cubes are the body's and never swing with a leg. What is drawn in the legs' own colours stays theirs),
   #           or drawn (as ever: the legs are whatever their colours)
+  #   spriteHighlights: palette groups (0–15) to leave at their original brightness when the voxel contrast
+  #           pass would brighten them. Shadows and held items keep their normal contrast. [] resets the list.
   #   blood: { color: [r, g, b], bleeds: true } (its blood: see the blood entries at the table's head; the names of an
   #           entry with blood are taken whole, as armour types and races)
   #   corpse: its corpse's own pictures, files of the mods (a unit one tile big, dead or out cold): a file, the picture its
@@ -558,6 +560,10 @@ firstPerson:
       top: back
       sculpt: frontal
       back: smooth
+    # X-Piratez Church Zealot and Reverend (#359). Their green details are in the art already.
+    # Boosting them on large voxel faces made the armour and robes look speckled.
+    - names: [COS_1.PCK, COS_4.PCK]
+      spriteHighlights: [3, 4]
     # XPiratez's Academy students and nurses (sheets SCI_12 and SCI_11): their trunks came out deeper than wide, a bulge
     # of chest and belly from the side (a player, GitHub issue #259: "student needs weight loss", "nurse too"). People:
     # standard humanoids, and drawn as the gals are, the gals' depth limit (trimmed at the back) and the waist as drawn

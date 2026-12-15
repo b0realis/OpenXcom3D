@@ -509,6 +509,10 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		const Uint8 stands[6] = { (Uint8)unit->isKneeled(), (Uint8)std::get<3>(key), (Uint8)unit->isFloating(), (Uint8)std::get<7>(key), (Uint8)FineBodies, (Uint8)unit->isOut() };
 		hashBytes(quick, stands, sizeof(stands));
 	}
+	// Identical sprite frames can have different highlight rules. Both caches must distinguish them.
+	const int spriteHighlights = std::max(0, look.spriteHighlights);
+	const Uint8 highlights[] = { 'H', (Uint8)spriteHighlights, (Uint8)(spriteHighlights >> 8) };
+	if (spriteHighlights) hashBytes(quick, highlights, sizeof(highlights));
 	auto quickKnown = _byQuick.find(quick);
 	if (quickKnown != _byQuick.end())
 	{
@@ -1014,6 +1018,7 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		const Uint8 coloured[2] = { 'C', 1 };
 		hashBytes(hash, coloured, 2);
 	}
+	if (spriteHighlights) hashBytes(hash, highlights, sizeof(highlights));
 	_byQuick[quick] = hash;
 	auto alike = _byFrames.find(hash);
 	if (alike != _byFrames.end())
@@ -1077,6 +1082,7 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		traits.barrels = std::clamp(look.barrels, -1, 4);
 		traits.turretTurn = std::get<7>(key) & 7;
 		traits.gunSides = look.gunSides == 1;
+		traits.spriteHighlights = spriteHighlights;
 		job->tankHull = tankHull;
 		job->tankTop = tankTop;
 		job->flatTop = flatTop / 100.0f;
@@ -1746,8 +1752,10 @@ void VoxelUnits::dump(const Job &job, const VoxelUnitModel *model, const char *f
 
 	if (FILE *file = std::fopen((base + ".job").c_str(), "w"))
 	{
-		std::fprintf(file, "routine %d whole %d big %d aiming %d twoHanded %d %d deaths %d corpse %d beast %d torso %d top %d frontal %d relief %d melee %d %d arms %d tank %d %d standard %d sides %d traits %d share %d %d flat %d %d walk %d parts %d\n", job.routine->number, job.routine->whole, job.routine->big,
+		std::fprintf(file, "routine %d whole %d big %d aiming %d twoHanded %d %d deaths %d corpse %d beast %d torso %d top %d frontal %d relief %d melee %d %d arms %d tank %d %d standard %d sides %d traits %d share %d %d flat %d %d walk %d parts %d", job.routine->number, job.routine->whole, job.routine->big,
 			job.aiming, job.items[0].twoHanded, job.items[1].twoHanded, (int)job.deaths.size(), (int)!job.corpse.empty(), (int)job.beast, (int)std::lround(job.torsoDepth * 100.0f), (int)job.backTop, (int)job.frontal, (int)job.relief, (int)job.items[0].melee, (int)job.items[1].melee, job.arms, (int)job.tankHull, (int)job.tankTop, (int)job.standard, (int)job.sides, job.traits.dumpBits(), (int)std::lround(job.items[0].share * 100.0f), (int)std::lround(job.items[1].share * 100.0f), (int)std::lround(job.flatTop * 100.0f), (int)std::lround(job.flatUnder * 100.0f), (int)job.legsByWalk, (int)job.colourParts);
+		if (job.traits.spriteHighlights) std::fprintf(file, " spriteHighlights %d", job.traits.spriteHighlights);
+		std::fputc('\n', file);
 		for (int i = 0; i < 256; ++i) std::fprintf(file, "%d %d %d\n", job.palette[i].r, job.palette[i].g, job.palette[i].b);
 		std::fclose(file);
 	}

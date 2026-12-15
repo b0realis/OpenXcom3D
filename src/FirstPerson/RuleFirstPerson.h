@@ -169,6 +169,7 @@ public:
 		int wreckTall = -1; // (a unit two tiles by two: its wreck as tall as its picture stands, as before 1.18: 1; at most 12 voxels, as every one's: 0)
 		int legsByWalk = -1; // (drawn on one frame, one tile big, a walker: its legs are what its walk frames move, seen from the front and the side: 1; below 42 in 100 of its height, off its middle, as ever: 0)
 		int colourParts = -1; // (drawn on one frame: a colour group its walk frames don't move where its legs are drawn, a shell, a tail, claws, is a part of its own that never swings with a leg: 1; as ever: 0)
+		int spriteHighlights = -1; // Palette groups whose highlights keep their original sprite shades.
 		std::string corpseFloor, corpseInventory; // (one tile big: its corpse's own pictures, files of the mods, as the map draws it on the floor and as an inventory picture the 3D view's voxel body lies as; empty: its corpse item's, as ever)
 	};
 	/// Does a name hold a word of the unit table? A name's words are its runs of letters (STR_GHOST_GAL: STR, GHOST,
@@ -631,6 +632,12 @@ public:
 				if (entry.tryRead("wreck", wreck)) look.wreckTall = wreck == "tall" ? 1 : 0;
 				if (entry.tryRead("walk", walk)) look.legsByWalk = walk == "frames" ? 1 : 0;
 				if (entry.tryRead("parts", partsBy)) look.colourParts = partsBy == "colours" || partsBy == "colors" ? 1 : 0;
+				std::vector<int> groups;
+				if (entry.tryRead("spriteHighlights", groups))
+				{
+					look.spriteHighlights = 0;
+					for (int group : groups) if (group >= 0 && group < 16) look.spriteHighlights |= 1 << group;
+				}
 				if (entry.tryRead("figure", figure)) look.feminine = figure == "feminine" ? 1 : 0;
 				if (entry.tryRead("legs", legs)) look.legs = std::clamp(legs, 0, 14);
 				if (entry.tryRead("barrels", barrels)) look.barrels = std::clamp(barrels, 0, 4);
@@ -805,6 +812,7 @@ public:
 			if (entry.second.wreckTall != -1) look.wreckTall = entry.second.wreckTall;
 			if (entry.second.legsByWalk != -1) look.legsByWalk = entry.second.legsByWalk;
 			if (entry.second.colourParts != -1) look.colourParts = entry.second.colourParts;
+			if (entry.second.spriteHighlights != -1) look.spriteHighlights = entry.second.spriteHighlights;
 			if (!entry.second.corpseFloor.empty()) look.corpseFloor = entry.second.corpseFloor;
 			if (!entry.second.corpseInventory.empty()) look.corpseInventory = entry.second.corpseInventory;
 		}

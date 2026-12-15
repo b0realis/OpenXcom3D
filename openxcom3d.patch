@@ -2129,10 +2129,10 @@ index 000000000..9e169fe78
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..a41fe4096
+index 000000000..e4efb134f
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,907 @@
+@@ -0,0 +1,913 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  enabled: true
@@ -2581,6 +2581,8 @@ index 000000000..a41fe4096
 +  #           under a quarter as much as the rest there, a shell, a tail, claws hanging low, is a part of its own: its
 +  #           cubes are the body's and never swing with a leg. What is drawn in the legs' own colours stays theirs),
 +  #           or drawn (as ever: the legs are whatever their colours)
++  #   spriteHighlights: palette groups (0–15) to leave at their original brightness when the voxel contrast
++  #           pass would brighten them. Shadows and held items keep their normal contrast. [] resets the list.
 +  #   blood: { color: [r, g, b], bleeds: true } (its blood: see the blood entries at the table's head; the names of an
 +  #           entry with blood are taken whole, as armour types and races)
 +  #   corpse: its corpse's own pictures, files of the mods (a unit one tile big, dead or out cold): a file, the picture its
@@ -2693,6 +2695,10 @@ index 000000000..a41fe4096
 +      top: back
 +      sculpt: frontal
 +      back: smooth
++    # X-Piratez Church Zealot and Reverend (#359). Their green details are in the art already.
++    # Boosting them on large voxel faces made the armour and robes look speckled.
++    - names: [COS_1.PCK, COS_4.PCK]
++      spriteHighlights: [3, 4]
 +    # XPiratez's Academy students and nurses (sheets SCI_12 and SCI_11): their trunks came out deeper than wide, a bulge
 +    # of chest and belly from the side (a player, GitHub issue #259: "student needs weight loss", "nurse too"). People:
 +    # standard humanoids, and drawn as the gals are, the gals' depth limit (trimmed at the back) and the waist as drawn
@@ -125153,10 +125159,10 @@ index 000000000..f8f230f0c
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelBodies.cpp b/src/FirstPerson/FirstPersonVoxelBodies.cpp
 new file mode 100644
-index 000000000..ad26d60ed
+index 000000000..6878fd704
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelBodies.cpp
-@@ -0,0 +1,8102 @@
+@@ -0,0 +1,8106 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -128474,7 +128480,7 @@ index 000000000..ad26d60ed
 +
 +/// Pushes the shades of every used palette block away from the unit's mean shade in that block (Contrast), but never
 +/// to near black from a colour that wasn't (some ramps, TFTD's dark greens, end in black).
-+void addContrast(PartFrames parts[PartCount], const SDL_Color *palette)
++void addContrast(PartFrames parts[PartCount], const SDL_Color *palette, int spriteHighlights)
 +{
 +	double sum[16] = {}, count[16] = {};
 +	for (int p = 0; p < PartCount; ++p)
@@ -128498,6 +128504,10 @@ index 000000000..ad26d60ed
 +				int shade = (int)std::lround(std::clamp(mean + (colour % 16 - mean) * Contrast, 0.0, 15.0));
 +				const bool wasDark = luminance(palette[colour]) < NearBlack;
 +				while (!wasDark && shade != colour % 16 && luminance(palette[block * 16 + shade]) < NearBlack) shade += shade < colour % 16 ? 1 : -1;
++				// Keep painted highlights on the specified body colours. Compare actual brightness
++				// because mod palettes can order their shades differently. Shadows and items keep the boost.
++				if (p < BodyParts && (spriteHighlights & (1 << block))
++					&& luminance(palette[block * 16 + shade]) > luminance(palette[colour])) continue;
 +				colour = (Uint8)(block * 16 + shade);
 +				if (!colour) colour = 1; // (never the transparent colour)
 +			}
@@ -131784,7 +131794,7 @@ index 000000000..ad26d60ed
 +		std::copy(onTop, onTop + 8, solidOnTop);
 +	}
 +	removeOutlines(parts, palette);
-+	addContrast(parts, palette);
++	addContrast(parts, palette, routine.traits.spriteHighlights);
 +
 +	// (A turret's or a tank's gun: see findGun. How many barrels the unit table says it has, the word "barrels:"; none
 +	// said, as many as its drawings show, one or two.)
@@ -134112,10 +134122,10 @@ index 000000000..2b8e58cc7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelTraits.h b/src/FirstPerson/FirstPersonVoxelTraits.h
 new file mode 100644
-index 000000000..379a434d5
+index 000000000..546932a83
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelTraits.h
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,32 @@
 +#pragma once
 +
 +namespace OpenXcom
@@ -134133,6 +134143,7 @@ index 000000000..379a434d5
 +	bool hullPaint = false, smallTurret = false, boxTank = false, gunSides = false;
 +	bool wreckTall = false, flatSpecified = false, flies = false;
 +	int legsPerSide = 0, barrels = -1, turretTurn = 0;
++	int spriteHighlights = 0; // Palette group mask. Kept separate from the legacy geometry bits.
 +
 +	/// Only diagnostic .job files use the original packed representation.
 +	int dumpBits() const
@@ -134149,10 +134160,10 @@ index 000000000..379a434d5
 +}
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.cpp b/src/FirstPerson/FirstPersonVoxelUnits.cpp
 new file mode 100644
-index 000000000..f40cda4af
+index 000000000..82b9bbc15
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.cpp
-@@ -0,0 +1,1800 @@
+@@ -0,0 +1,1808 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -134664,6 +134675,10 @@ index 000000000..f40cda4af
 +		const Uint8 stands[6] = { (Uint8)unit->isKneeled(), (Uint8)std::get<3>(key), (Uint8)unit->isFloating(), (Uint8)std::get<7>(key), (Uint8)FineBodies, (Uint8)unit->isOut() };
 +		hashBytes(quick, stands, sizeof(stands));
 +	}
++	// Identical sprite frames can have different highlight rules. Both caches must distinguish them.
++	const int spriteHighlights = std::max(0, look.spriteHighlights);
++	const Uint8 highlights[] = { 'H', (Uint8)spriteHighlights, (Uint8)(spriteHighlights >> 8) };
++	if (spriteHighlights) hashBytes(quick, highlights, sizeof(highlights));
 +	auto quickKnown = _byQuick.find(quick);
 +	if (quickKnown != _byQuick.end())
 +	{
@@ -135169,6 +135184,7 @@ index 000000000..f40cda4af
 +		const Uint8 coloured[2] = { 'C', 1 };
 +		hashBytes(hash, coloured, 2);
 +	}
++	if (spriteHighlights) hashBytes(hash, highlights, sizeof(highlights));
 +	_byQuick[quick] = hash;
 +	auto alike = _byFrames.find(hash);
 +	if (alike != _byFrames.end())
@@ -135232,6 +135248,7 @@ index 000000000..f40cda4af
 +		traits.barrels = std::clamp(look.barrels, -1, 4);
 +		traits.turretTurn = std::get<7>(key) & 7;
 +		traits.gunSides = look.gunSides == 1;
++		traits.spriteHighlights = spriteHighlights;
 +		job->tankHull = tankHull;
 +		job->tankTop = tankTop;
 +		job->flatTop = flatTop / 100.0f;
@@ -135901,8 +135918,10 @@ index 000000000..f40cda4af
 +
 +	if (FILE *file = std::fopen((base + ".job").c_str(), "w"))
 +	{
-+		std::fprintf(file, "routine %d whole %d big %d aiming %d twoHanded %d %d deaths %d corpse %d beast %d torso %d top %d frontal %d relief %d melee %d %d arms %d tank %d %d standard %d sides %d traits %d share %d %d flat %d %d walk %d parts %d\n", job.routine->number, job.routine->whole, job.routine->big,
++		std::fprintf(file, "routine %d whole %d big %d aiming %d twoHanded %d %d deaths %d corpse %d beast %d torso %d top %d frontal %d relief %d melee %d %d arms %d tank %d %d standard %d sides %d traits %d share %d %d flat %d %d walk %d parts %d", job.routine->number, job.routine->whole, job.routine->big,
 +			job.aiming, job.items[0].twoHanded, job.items[1].twoHanded, (int)job.deaths.size(), (int)!job.corpse.empty(), (int)job.beast, (int)std::lround(job.torsoDepth * 100.0f), (int)job.backTop, (int)job.frontal, (int)job.relief, (int)job.items[0].melee, (int)job.items[1].melee, job.arms, (int)job.tankHull, (int)job.tankTop, (int)job.standard, (int)job.sides, job.traits.dumpBits(), (int)std::lround(job.items[0].share * 100.0f), (int)std::lround(job.items[1].share * 100.0f), (int)std::lround(job.flatTop * 100.0f), (int)std::lround(job.flatUnder * 100.0f), (int)job.legsByWalk, (int)job.colourParts);
++		if (job.traits.spriteHighlights) std::fprintf(file, " spriteHighlights %d", job.traits.spriteHighlights);
++		std::fputc('\n', file);
 +		for (int i = 0; i < 256; ++i) std::fprintf(file, "%d %d %d\n", job.palette[i].r, job.palette[i].g, job.palette[i].b);
 +		std::fclose(file);
 +	}
@@ -144240,10 +144259,10 @@ index 000000000..a8baef76d
 +}
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 000000000..8f64fbbae
+index 000000000..3fcc32761
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,914 @@
+@@ -0,0 +1,922 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -144415,6 +144434,7 @@ index 000000000..8f64fbbae
 +		int wreckTall = -1; // (a unit two tiles by two: its wreck as tall as its picture stands, as before 1.18: 1; at most 12 voxels, as every one's: 0)
 +		int legsByWalk = -1; // (drawn on one frame, one tile big, a walker: its legs are what its walk frames move, seen from the front and the side: 1; below 42 in 100 of its height, off its middle, as ever: 0)
 +		int colourParts = -1; // (drawn on one frame: a colour group its walk frames don't move where its legs are drawn, a shell, a tail, claws, is a part of its own that never swings with a leg: 1; as ever: 0)
++		int spriteHighlights = -1; // Palette groups whose highlights keep their original sprite shades.
 +		std::string corpseFloor, corpseInventory; // (one tile big: its corpse's own pictures, files of the mods, as the map draws it on the floor and as an inventory picture the 3D view's voxel body lies as; empty: its corpse item's, as ever)
 +	};
 +	/// Does a name hold a word of the unit table? A name's words are its runs of letters (STR_GHOST_GAL: STR, GHOST,
@@ -144877,6 +144897,12 @@ index 000000000..8f64fbbae
 +				if (entry.tryRead("wreck", wreck)) look.wreckTall = wreck == "tall" ? 1 : 0;
 +				if (entry.tryRead("walk", walk)) look.legsByWalk = walk == "frames" ? 1 : 0;
 +				if (entry.tryRead("parts", partsBy)) look.colourParts = partsBy == "colours" || partsBy == "colors" ? 1 : 0;
++				std::vector<int> groups;
++				if (entry.tryRead("spriteHighlights", groups))
++				{
++					look.spriteHighlights = 0;
++					for (int group : groups) if (group >= 0 && group < 16) look.spriteHighlights |= 1 << group;
++				}
 +				if (entry.tryRead("figure", figure)) look.feminine = figure == "feminine" ? 1 : 0;
 +				if (entry.tryRead("legs", legs)) look.legs = std::clamp(legs, 0, 14);
 +				if (entry.tryRead("barrels", barrels)) look.barrels = std::clamp(barrels, 0, 4);
@@ -145051,6 +145077,7 @@ index 000000000..8f64fbbae
 +			if (entry.second.wreckTall != -1) look.wreckTall = entry.second.wreckTall;
 +			if (entry.second.legsByWalk != -1) look.legsByWalk = entry.second.legsByWalk;
 +			if (entry.second.colourParts != -1) look.colourParts = entry.second.colourParts;
++			if (entry.second.spriteHighlights != -1) look.spriteHighlights = entry.second.spriteHighlights;
 +			if (!entry.second.corpseFloor.empty()) look.corpseFloor = entry.second.corpseFloor;
 +			if (!entry.second.corpseInventory.empty()) look.corpseInventory = entry.second.corpseInventory;
 +		}

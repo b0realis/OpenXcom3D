@@ -15,6 +15,7 @@
 #include "FirstPerson/FirstPersonVoxelUnits.h"
 #include "FirstPerson/FirstPersonWalkCycle.h"
 #include "FirstPerson/FirstPersonVoxelTraits.h"
+#include "FirstPerson/FirstPersonVoxelBodies.h"
 #include "FirstPerson/FirstPersonApi.h"
 #include "FirstPerson/FirstPersonGpu.h"
 #include "FirstPerson/FirstPersonViewShared.h"
@@ -2282,6 +2283,46 @@ static void checkFlightDissolve(FirstPersonView &view, SDL_Surface *display)
 	std::cout<<"ISO_FLIGHT_DISSOLVE_OK: "<<width<<"x"<<height<<"; both directions/reversal; GPU/CPU live frames; GPU/painter/palette snapshots; full colour/black/HUD\n";
 }
 
+// #359. The two Church sprites contain green already. The contrast pass
+// should leave the green highlights alone while retaining normal shading.
+static void checkVoxelHighlights(const std::string &rulesPath)
+{
+	using namespace VoxelBodies;
+	YAML::YamlRootNodeReader rules(rulesPath);
+	RuleFirstPerson table;
+	table.load(rules["firstPerson"]);
+	const int groups = table.getUnitLook({"COS_1.PCK"}).spriteHighlights;
+	require(groups == ((1 << 3) | (1 << 4)) && table.getUnitLook({"COS_4.PCK"}).spriteHighlights == groups,
+		"Church highlight rules missing");
+	require(table.getUnitLook({"COS_10.PCK"}).spriteHighlights == -1, "Church rule matched a different sheet");
+
+	SDL_Color palette[256] = {};
+	for (int c = 0; c < 256; ++c)
+		palette[c].r = palette[c].g = palette[c].b = 240 - (c % 16) * 12;
+	PartFrames parts[PartCount];
+	for (auto &part : parts)
+		for (auto &frame : part.frame) frame.resize(FrameSize * FrameSize);
+	parts[0].any = parts[RightItem].any = true;
+	for (int d = 0; d < 8; ++d)
+		for (int y = 20; y < 40; ++y)
+			for (int x = 28; x < 36; ++x)
+			{
+				const int shade = y < 30 ? 4 : 12;
+				parts[0].frame[d][y * FrameSize + x] = (x < 32 ? 48 : 208) + shade;
+				parts[RightItem].frame[d][y * FrameSize + x + 10] = 48 + shade;
+			}
+	std::vector<Uint8> composite[8];
+	HeldItem items[2];
+	Routine routine = *routineFor(0);
+	routine.traits.spriteHighlights = groups;
+	auto model = makeModel(parts, composite, items, {}, {}, {}, {}, false, routine, palette);
+	require(model && parts[0].at(0, 29, 21) == 52 && parts[0].at(0, 29, 31) == 62,
+		"Protected highlight or normal shadow changed");
+	require(parts[0].at(0, 33, 21) == 210 && parts[RightItem].at(0, 39, 21) == 50,
+		"Highlight rule leaked to another colour or a held item");
+	std::cout << "VOXEL_HIGHLIGHTS_OK protected body colours, shadows, items and sheet matching\n";
+}
+
 static void checkVoxelWalk()
 {
 	// A locally attractive last phase loses once the loop closes.
@@ -2330,6 +2371,7 @@ int main(int argc, char **argv)
 	{
 		require(argc == 3, "Pass the shipped OpenXcom3D.rul path and engine bin folder");
 		checkVoxelWalk();
+		checkVoxelHighlights(argv[1]);
 		checkCorpseAndHudArt();
 		checkImpactBarriers();
 		checkBloodLandings();
