@@ -1,6 +1,47 @@
 # Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 firstPerson:
   enabled: true
+  # Eye-level sprites only. Each row has eight 64x32 frames in OXCE direction
+  # order (3 faces the viewer). Index zero is transparent. The strip spans
+  # rows 16..47 of the 64x64 sprite buffer. Local anchors are (32,24) for
+  # 1x1 units and (32,32) for 2x2 units. Hull and mount use the same origin.
+  # The hover cycle follows battle time, walk follows the movement phase.
+  # Mounts are indexed by turret type. -1 or an unknown type keeps the mod art.
+  turretAtlas: Resources/OpenXcom3D/Turrets.png
+  turretSprites:
+    - { sheet: XTR_5.PCK, size: 2, body: 0 }
+    - { sheet: ATURRET_SMALL.PCK, size: 1, body: 1 }
+    - { sheet: ATURRET_BIG.PCK, size: 2, body: 2 }
+    - { sheet: SHUTTLE_ATURRET.PCK, size: 2, body: 3 }
+    - { sheet: XTURRET.PCK, size: 2, body: 4 }
+    - { sheet: TURRET_MINIGUN.PCK, size: 1, body: 5 }
+    - { sheet: TEC_TURRET.PCK, size: 2, body: 6 }
+    - { sheet: TRUCK_TURRET.PCK, size: 2, body: 7 }
+    - { sheet: TRUCK_TURRET_RED.PCK, size: 2, body: 8 }
+    - { sheet: TIGER_TURRET_PIR.PCK, size: 2, body: 9 }
+    - { sheet: TIGER_TURRET.PCK, size: 2, body: 10 }
+    - { sheet: TURRET_ALLOY.PCK, size: 1, body: 11 }
+    - { sheet: MAR_8.PCK, size: 1, body: 12 }
+    - { sheet: TANKS.PCK, size: 2, body: 13, hover: [14, 63, 64, 65], mounts: [15, 16, 17, 18, 19] }
+    - { sheet: TANK01.PCK, size: 2, body: 20, hover: [21, 66, 67, 68], walk: [20, 69, 70, 71], mounts: [22, 23, 24, 25, 26] }
+    - { sheet: XCARS_NAZ.PCK, size: 2, body: 27, mounts: [-1, -1, -1, -1, -1, 56] }
+    - { sheet: ACAR_BD.PCK, size: 2, body: 28, mounts: [57] }
+    - { sheet: XCARS11.PCK, size: 2, body: 29, mounts: [32, 33, 34, 35, 36, 37, 38, -1, 39, 40, 41, 42, 43] }
+    - { sheet: XCYBS.PCK, size: 2, body: 30, hover: [30, 72, 73, 74], mounts: [-1, 44, 45, -1, -1, -1, -1, -1, -1, -1, -1, -1, 46] }
+    - { sheet: XHOVERTANK.PCK, size: 2, body: 31, hover: [31, 75, 76, 77], mounts: [-1, -1, -1, -1, -1, -1, -1, -1, -1, 47, 48, 49, 50] }
+    - { sheet: XTANKS.PCK, size: 2, body: 51, hover: [53, 78, 79, 80], mounts: [54] }
+    - { sheet: XTANKS_BLACK.PCK, size: 2, body: 52, mounts: [55] }
+    - { sheet: MSDF_TANK.PCK, size: 2, body: 58 }
+    - { sheet: PIR_TANK.PCK, size: 2, body: 59 }
+    - { sheet: PIR_TANK_L.PCK, size: 2, body: 60 }
+    - { sheet: RSSTANKS.PCK, size: 2, body: 61, mounts: [62] }
+    # Fixed cupolas share the hull frame. Only the Stormcloud below turns separately.
+    - { sheet: XTR_6.PCK, size: 2, body: 81 }
+    - { sheet: ARMY_ARMORED_CAR.PCK, size: 2, body: 82 }
+    - { sheet: ARMORED_CAR.PCK, size: 2, body: 83 }
+    - { sheet: MAGMA_MINITANK.PCK, size: 2, body: 84 }
+    - { sheet: AQUAPLASTIC_TANKS.PCK, size: 2, body: 85, walk: [85, 86, 87, 88] }
+    - { sheet: BLACK_LOTUS_TANKS.PCK, size: 2, body: 89, walk: [89, 90, 91, 92], mounts: [93] }
   maxViewDistance: 60   # tiles
   combatMusic: [GMDEFEND, GMDEFBAS] # tense tracks while aliens are in sight (UFO, TFTD)
   # The original games' windows are openings in the walls' voxel shapes, so the 3D view sees
@@ -361,7 +402,8 @@ firstPerson:
   #           its drawings' from front, back and sides alone, rounded between them, its legs and the gap under it as
   #           drawn), profiles (its shape is its drawings' from front, back and sides; the diagonal ones only round it
   #           off, a voxel at most, and never where a part is thinner than that; a tail drawn with the legs, or behind a
-  #           big walker's middle, is what the side drawings draw behind the trunk), or all (as ever: by all eight
+  #           big walker's middle, is what the side drawings draw behind the trunk), raised (keep separate pincers
+  #           and stalks above a low shell, with a short alternating step), or all (as ever: by all eight
   #           drawings, a little forgiving)
   #   waist: drawn (the rows where its trunk meets its legs are as its drawings have them), slim (the same, but no
   #           thinner across or deep than 75 in 100 of the narrower of its hips and its chest: one piece), or filled
@@ -382,7 +424,8 @@ firstPerson:
   #           top by the back drawing: hair, a helmet), or drawn (as ever)
   #   trunk: round (a long body, shape: beast, is as broad as it is tall, whatever its frontal drawings show; what
   #           hangs under its belly without reaching the ground, a muzzle, a tail's tip, is of its head or its tail,
-  #           no pair of legs, and it has no ears standing apart: a big round head), or drawn (as ever: as broad as
+  #           no pair of legs, and it has no ears standing apart: a big round head), slender (trace narrow legs
+  #           separately from the tail, even where they overlap), or drawn (as ever: as broad as
   #           its frontal drawings)
   #   tail: drawn (its legs' frames draw a tail too: what the side drawing has behind the legs is the tail, behind
   #           the body's middle, not a second leg), swept (the same, but a tail that goes down behind the legs off to
@@ -394,7 +437,8 @@ firstPerson:
   #           part of its drawings, and the legs are made anew, as far out, as high at the knee and as thick as the
   #           front and side drawings show them; 0: as ever. A unit drawn on one frame only
   #   paint: hull (a body drawn on one frame is painted as a vehicle's hull is, each cube by the drawing that looks
-  #           onto it most squarely: a small saucer's rim keeps what is drawn low on its front and back), or figure
+  #           onto it most squarely: a small saucer's rim keeps what is drawn low on its front and back), dome
+  #           (a flattened saucer with a transverse seam above and shaded rings underneath), or figure
   #           (as ever: by its front and back drawings, as a standing figure)
   #   humanoid: standard (a person: its body, made from its drawings, is made again as a humanoid is built: an egg
   #           of a head on a neck, sloping shoulders, a waist, round arms and legs, feet that point ahead; sizes and
@@ -542,6 +586,10 @@ firstPerson:
     - names: [DOG, DOGE, DOGG, "*DOG", "*DOGE", HOUND, "*HOUND", WOLF, CAT, RAT, GIANTRAT, PIG, BOAR, SHEEP, COW, HORSE, GOAT, FOX, DEER,
               BEAR, LION, TIGER, PANTHER, LIZARD, CHUPACABRA, MAGGOT, SPIDER, "*SPIDER", SCORPION, "*SCORPION", BEETLE, BAN_6.PCK]
       shape: beast
+    # Narrow tails and separate legs in the side views of the Chupacabra.
+    - names: [CHUPACABRA.PCK, CHUPACABRA_M.PCK]
+      shape: beast
+      trunk: slender
     # the spiders (XPiratez's and The X-Com Files' giant spiders and their queens): a body on eight thin legs
     - names: [SPIDER, "*SPIDER"]
       legs: 8
@@ -612,6 +660,10 @@ firstPerson:
     # droop down" (a tester, GitHub issue #300; by name)
     - names: [TASOTHS.PCK]
       tail: tube
+    # X-Piratez Krab. Its raised claws and eye stalks overlap differently in each view.
+    - names: [KRAB.PCK]
+      sculpt: raised
+      spriteHighlights: [0, 5, 6, 9, 10, 11]
     # TFTD's Lobstermen (sheet LOBSTER.PCK): their upper claws, drawn on the torso's frames wide to both sides at the head,
     # were cut away by the diagonal drawings, which draw them short or behind the shell ("Lobstermen lack upper claws set in
     # voxel ... upper claws are around head height, poised to pinch?", a tester, GitHub issue #300): shaped by the drawings
@@ -756,6 +808,7 @@ firstPerson:
     # each, still a bulge); TFTD's Hallucinoid, a jellyfish's bell; XPiratez's Academy drone, a small saucer with a
     # visor in its rim (painted as a hull: the visor on its front, not under it)
     - names: [CYBERDISC]
+      paint: dome
       flat: 50
       flatUnder: 60
     - names: [ADRONE]

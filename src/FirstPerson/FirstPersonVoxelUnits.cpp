@@ -232,6 +232,7 @@ struct VoxelUnits::Job
 	std::vector<Uint8> corpse;
 	HeldItem lying; // (the corpse's inventory picture: the body lying)
 	WalkFrames walks;
+	std::vector<Uint8> oppositeLegs; // Only for offline mirror/phase checks.
 	bool aiming = false;
 	bool still = false; // (it can't move: see Routine)
 	float shows = 1.0f; // (how much of the body shows: see VoxelUnitModel::opacity)
@@ -513,6 +514,9 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 	const int spriteHighlights = std::max(0, look.spriteHighlights);
 	const Uint8 highlights[] = { 'H', (Uint8)spriteHighlights, (Uint8)(spriteHighlights >> 8) };
 	if (spriteHighlights) hashBytes(quick, highlights, sizeof(highlights));
+	const Uint8 sculpt[] = { 'S', (Uint8)(look.frontal == 4), (Uint8)(look.roundTrunk == 2), (Uint8)(look.hullPaint == 2) };
+	const bool specialShape = sculpt[1] || sculpt[2] || sculpt[3];
+	if (specialShape) hashBytes(quick, sculpt, sizeof(sculpt));
 	auto quickKnown = _byQuick.find(quick);
 	if (quickKnown != _byQuick.end())
 	{
@@ -613,6 +617,36 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		unitSprite.setPartCapture(nullptr);
 		unitSprite.setWalkOverride(-1);
 		walks = WalkFrames();
+	}
+	// Fit only the right-hand views. Several sheets mirror a step instead
+	// of reversing the leading leg. Capture their other side only for QA.
+	std::vector<Uint8> oppositeLegs;
+	if (walks.any && !routine->whole && !routine->big && !unit->isKneeled()
+		&& unit->getStatus() != STATUS_AIMING && std::getenv("OXC3D_VOXELDUMP"))
+	try
+	{
+		oppositeLegs.reserve(8 * 2 * FrameSize * FrameSize);
+		unitSprite.setPartCapture(capture);
+		for (int phase = 0; phase < 8; ++phase)
+		{
+			unitSprite.setWalkOverride(phase);
+			for (int view : WalkViews)
+			{
+				frames[3]->clear();
+				unitSprite.setViewRotation(2 * Front - view - unit->getDirection());
+				unitSprite.draw(unit, 0, 16, 8, 0, mask, false);
+				const auto pixels = pixelsOf(frames[3].get());
+				oppositeLegs.insert(oppositeLegs.end(), pixels.begin(), pixels.end());
+			}
+		}
+		unitSprite.setPartCapture(nullptr);
+		unitSprite.setWalkOverride(-1);
+	}
+	catch (const Exception &)
+	{
+		unitSprite.setPartCapture(nullptr);
+		unitSprite.setWalkOverride(-1);
+		oppositeLegs.clear();
 	}
 	// Front views are optional. A missing frame in this direction must
 	// not discard a valid two-view walk. Preserve explicit mod opt-outs.
@@ -1019,6 +1053,7 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		hashBytes(hash, coloured, 2);
 	}
 	if (spriteHighlights) hashBytes(hash, highlights, sizeof(highlights));
+	if (specialShape) hashBytes(hash, sculpt, sizeof(sculpt));
 	_byQuick[quick] = hash;
 	auto alike = _byFrames.find(hash);
 	if (alike != _byFrames.end())
@@ -1039,6 +1074,7 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		job->corpse = std::move(corpse);
 		job->lying = std::move(lying);
 		job->walks = std::move(walks);
+		job->oppositeLegs = std::move(oppositeLegs);
 		job->aiming = aiming;
 		job->still = !unit->getArmor()->allowsMoving();
 		job->shows = shows;
@@ -1072,6 +1108,9 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		traits.feminine = look.feminine == 1;
 		traits.namedRelief = relief && look.relief == 1;
 		traits.profiles = look.frontal == 3;
+		traits.raised = look.frontal == 4;
+		traits.slender = look.roundTrunk == 2;
+		traits.dome = look.hullPaint == 2;
 		traits.piecesDropped = look.piecesDropped == 1;
 		traits.wreckTall = look.wreckTall == 1;
 		traits.flatSpecified = look.flatTop != -1 || look.flatUnder != -1;
@@ -1702,7 +1741,7 @@ void VoxelUnits::build()
  * what it is, as unit<id>_<status>[k] (k: kneeling) and these endings: .frames (the parts' frames, 6 parts x 8
  * directions x 64x64, then the two items' pictures: width, height, pixels), .deaths (the death frames and the corpse's
  * picture), .walkframes (the walk's frames: phase x view x legs, right arm, left arm; .walkfront, extra front
- * views for one-piece walkers), .composite (the parts laid over
+ * views for one-piece walkers, .walkleft, opposite leg views for multipart walkers), .composite (the parts laid over
  * each other, as the game draws them, for each direction: a unit drawn in parts), .job (its drawing routine, pose and
  * items, its death frames' count and the palette), and the body (see writeModel: .points, .walk, .fall, .hits).
  * Use tools/voxel_units/compare.py to measure silhouettes and compare hit volumes.
@@ -1754,6 +1793,9 @@ void VoxelUnits::dump(const Job &job, const VoxelUnitModel *model, const char *f
 	{
 		std::fprintf(file, "routine %d whole %d big %d aiming %d twoHanded %d %d deaths %d corpse %d beast %d torso %d top %d frontal %d relief %d melee %d %d arms %d tank %d %d standard %d sides %d traits %d share %d %d flat %d %d walk %d parts %d", job.routine->number, job.routine->whole, job.routine->big,
 			job.aiming, job.items[0].twoHanded, job.items[1].twoHanded, (int)job.deaths.size(), (int)!job.corpse.empty(), (int)job.beast, (int)std::lround(job.torsoDepth * 100.0f), (int)job.backTop, (int)job.frontal, (int)job.relief, (int)job.items[0].melee, (int)job.items[1].melee, job.arms, (int)job.tankHull, (int)job.tankTop, (int)job.standard, (int)job.sides, job.traits.dumpBits(), (int)std::lround(job.items[0].share * 100.0f), (int)std::lround(job.items[1].share * 100.0f), (int)std::lround(job.flatTop * 100.0f), (int)std::lround(job.flatUnder * 100.0f), (int)job.legsByWalk, (int)job.colourParts);
+		if (job.traits.raised) std::fprintf(file, " raised 1");
+		if (job.traits.slender) std::fprintf(file, " slender 1");
+		if (job.traits.dome) std::fprintf(file, " dome 1");
 		if (job.traits.spriteHighlights) std::fprintf(file, " spriteHighlights %d", job.traits.spriteHighlights);
 		std::fputc('\n', file);
 		for (int i = 0; i < 256; ++i) std::fprintf(file, "%d %d %d\n", job.palette[i].r, job.palette[i].g, job.palette[i].b);
@@ -1770,6 +1812,14 @@ void VoxelUnits::dump(const Job &job, const VoxelUnitModel *model, const char *f
 					const std::vector<Uint8> *frames[3] = { &job.walks.legs[phase][view], &job.walks.arms[phase][view][0], &job.walks.arms[phase][view][1] };
 					for (const auto *frame : frames) std::fwrite(frame->empty() ? none.data() : frame->data(), 1, FrameSize * FrameSize, file);
 				}
+			std::fclose(file);
+		}
+	}
+	if (!job.oppositeLegs.empty())
+	{
+		if (FILE *file = std::fopen((base + ".walkleft").c_str(), "wb"))
+		{
+			std::fwrite(job.oppositeLegs.data(), 1, job.oppositeLegs.size(), file);
 			std::fclose(file);
 		}
 	}

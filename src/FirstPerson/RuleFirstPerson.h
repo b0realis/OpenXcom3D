@@ -141,19 +141,19 @@ public:
 		int shows = -1;
 		int torsoDepth = -1;
 		int backTop = -1;
-		int frontal = -1; // (the body kept to its front and back drawings' outlines: 1; a big walker cut by its four drawings from front, back and sides: 2; a body shaped by those four, the diagonal ones rounding it: 3; as ever: 0)
+		int frontal = -1; // (the body kept to its front and back drawings' outlines: 1; a big walker cut by its four drawings from front, back and sides: 2; a body shaped by those four, the diagonal ones rounding it: 3; separate raised outlines: 4; as ever: 0)
 		int animated = -1; // (a body for each frame of the sprite's own animation, if it has one: 1 or nothing said; one body: 0; one body that rises, sinks and swells in a slow beat: 2)
 		int relief = -1; // (the body is its one drawing given volume: 1; carved from its drawings: 0; nothing said: by what its drawings are)
 		int picture = -1; // (no body: drawn as its picture, as with the setting off: 1; a body: 0; nothing said: by what its drawings are, see OutlineDrawnMost)
 		int arms = -1; // (a bit each: 1 its arms outside the body, 2 coloured along their length, 4 painted by their own drawing alone, 8 posed on their bones, 16 the elbow of an arm that holds its item up where its drawing ends, 32 an arm that holds an item as long as its own drawing is; 0 as drawn)
 		int standard = -1; // (a person: its body made the standard humanoid: 1; as its drawings alone leave it, as ever: 0)
-		int roundTrunk = -1; // (a long body's trunk as broad as it is tall: 1; as broad as its frontal drawings have it, as ever: 0)
+		int roundTrunk = -1; // (a long body's trunk as broad as it is tall: 1; thin legs and tail: 2; as broad as its frontal drawings have it, as ever: 0)
 		int faceHead = -1; // (its head painted as a face on hair or a helmet: 1; by its front and back drawings as the rest of it, as ever: 0)
 		int tail = -1; // (its legs' frames draw a tail too: 1, in the body's middle; 2, swept off to a side as its drawings have it; 3, in a colour of its own, made as a tube apart; every run of theirs is a leg's, as ever: 0)
 		int legs = -1; // (thin legs spread round its body, made anew: how many, all told; 0 none, as ever)
 		int barrels = -1; // (a turret's or a tank's gun: how many barrels it is made with; 0 none, the turret as its drawings leave it)
 		int gunSides = -1; // (its barrels on the turret's two sides, as rocket racks are: 1; where its drawings show the gun, as ever: 0)
-		int hullPaint = -1; // (drawn on one frame, painted as a hull is, each cube by the drawing that looks onto it most squarely: 1; by its front and back drawings, as ever: 0)
+		int hullPaint = -1; // (drawn on one frame, painted as a hull is, each cube by the drawing that looks onto it most squarely: 1; axial colours for a saucer: 2; by its front and back drawings, as ever: 0)
 		int smoothBack = -1; // (no hollow across its back under a head of hair or a crest: 1; its back as its drawings leave it, as ever: 0)
 		int sparks = -1; // (big and flying, it hovers on a rain of sparks: 1; nothing under it, as every other unit: 0)
 		int kneelLow = -1; // (kneeling, its body sat down on its heel, as low as the game's rules have a kneeling unit: 1; as its kneeling drawings have it, as ever: 0)
@@ -200,7 +200,29 @@ public:
 		}
 		return false;
 	}
+	/// Indexed first-person art. A fixed emplacement has just a body. A vehicle
+	/// can turn its upper layer independently, indexed by OXCE turret type.
+	struct TurretSprite
+	{
+		int size = 0, body = -1;
+		std::vector<int> mounts, hover, walk;
+	};
+	/// Loaded once, with the current mod set, only if a matching sprite is needed.
+	struct TurretAtlas
+	{
+		std::string file;
+		std::shared_ptr<Surface> picture;
+		bool tried = false;
+	};
+	TurretAtlas &turretAtlas() const { return _turretAtlas; }
+	const TurretSprite *turretSprite(const std::string &sheet) const
+	{
+		const auto it = _turretSprites.find(sheet);
+		return it == _turretSprites.end() ? nullptr : &it->second;
+	}
 private:
+	mutable TurretAtlas _turretAtlas;
+	std::map<std::string, TurretSprite> _turretSprites;
 	bool _enabled;
 	int _maxViewDistance;                        // in tiles
 	std::vector<std::pair<std::vector<std::string>, UnitLook>> _unitLooks; // the unit table: each entry's name patterns and what it sets
@@ -575,6 +597,28 @@ public:
 			}
 		}
 
+		// Sprite sheets are exact keys. A later ruleset may replace or disable a row.
+		if (reader.tryRead("turretAtlas", _turretAtlas.file))
+		{
+			_turretAtlas.picture.reset();
+			_turretAtlas.tried = false;
+		}
+		if (const auto& sprites = reader["turretSprites"])
+		{
+			for (const auto& entry : sprites.children())
+			{
+				std::string sheet;
+				TurretSprite art;
+				entry.tryRead("sheet", sheet);
+				entry.tryRead("size", art.size);
+				entry.tryRead("body", art.body);
+				entry.tryRead("hover", art.hover);
+				entry.tryRead("walk", art.walk);
+				entry.tryRead("mounts", art.mounts);
+				if (!sheet.empty()) _turretSprites[sheet] = std::move(art);
+			}
+		}
+
 		// The unit table: groups of name patterns (see nameHas), each with what it says of the units whose names (the
 		// unit's type, its armor's, the armor's sprite sheet, its race) hold one: shape (beast: a long body on four legs;
 		// relief: its one drawing given volume, see VoxelBodies::Routine; turret: one tile big and unable to move, made a plain
@@ -603,7 +647,7 @@ public:
 				if (entry.tryRead("seeThrough", seeThrough)) look.shows = 100 - std::clamp(seeThrough, 0, 90);
 				if (entry.tryRead("torsoDepth", torsoDepth)) look.torsoDepth = std::clamp(torsoDepth, 0, 200);
 				if (entry.tryRead("top", top)) look.backTop = top == "back" ? 1 : 0;
-				if (entry.tryRead("sculpt", sculpt)) look.frontal = sculpt == "frontal" ? 1 : sculpt == "sides" ? 2 : sculpt == "profiles" ? 3 : 0;
+				if (entry.tryRead("sculpt", sculpt)) look.frontal = sculpt == "frontal" ? 1 : sculpt == "sides" ? 2 : sculpt == "profiles" ? 3 : sculpt == "raised" ? 4 : 0;
 				if (entry.tryRead("animation", animation)) look.animated = animation == "sprite" ? 1 : animation == "pulse" ? 2 : 0;
 				if (entry.tryRead("arms", arms))
 				{
@@ -617,10 +661,10 @@ public:
 						at = end + 1;
 					}
 				}
-				if (entry.tryRead("trunk", trunk)) look.roundTrunk = trunk == "round" ? 1 : 0;
+				if (entry.tryRead("trunk", trunk)) look.roundTrunk = trunk == "round" ? 1 : trunk == "slender" ? 2 : 0;
 				if (entry.tryRead("head", head)) look.faceHead = head == "face" ? 1 : 0;
 				if (entry.tryRead("tail", tail)) look.tail = tail == "drawn" ? 1 : tail == "swept" ? 2 : tail == "tube" ? 3 : 0;
-				if (entry.tryRead("paint", paint)) look.hullPaint = paint == "hull" ? 1 : 0;
+				if (entry.tryRead("paint", paint)) look.hullPaint = paint == "hull" ? 1 : paint == "dome" ? 2 : 0;
 				if (entry.tryRead("kneel", kneel)) look.kneelLow = kneel == "low" ? 1 : 0;
 				if (entry.tryRead("hover", hover)) look.sparks = hover == "sparks" ? 1 : 0;
 				if (entry.tryRead("back", back)) look.smoothBack = back == "smooth" ? 1 : 0;

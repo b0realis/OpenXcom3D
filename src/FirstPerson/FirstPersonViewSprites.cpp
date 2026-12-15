@@ -4162,6 +4162,10 @@ void FirstPersonView::drawUnits()
 			// keep the game's own heights). (Composed unlit and shaded when placed: an upscaled frame
 			// then serves in any light.)
 			const GraphSubset mask(SpriteBufferSize, SpriteBufferSize);
+			// Map views and the flight between cameras keep the original overhead art.
+			const bool eyeLevel = !isoNoDistanceCull() && !fallingDown && !quickFall
+				&& FirstPerson::drawTurretFrame(_save, unit, viewRotation, *_spriteBuffer);
+			if (!eyeLevel)
 			{
 				// (a quick fall's frame; a body coming down from the air after its own fall frames, the last)
 				const int fallFrame = quickFall ? FirstPerson::quickFallPhase(unit) : fallingDown ? std::max(0, unit->getArmor()->getDeathFrames() - 1) : -1;
@@ -4227,7 +4231,7 @@ void FirstPersonView::drawUnits()
 			}
 			step.sprite.unit = unit;
 			if (_iso && unitSize == 2) step.sprite.isoParts = &_isoParts[unit];
-			step.sprite.layBack = _iso ? 0.0 : FirstPerson::hullLayBack(unit);
+			step.sprite.layBack = _iso || eyeLevel ? 0.0 : FirstPerson::hullLayBack(unit);
 			step.sprite.leanRoom = _iso || _isoTurned ? NoLeanLimit : cardLeanRoom(step.sprite.world);
 			useSmoothVersion(step.sprite, !fading); // (smooth once, smooth while it's near: see useSmoothVersion; one fading, each frame its own)
 			// (fading out over its fall, dithered, gone as it lands)

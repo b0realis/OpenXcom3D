@@ -63,6 +63,9 @@ class Surface;
 namespace FirstPerson
 {
 
+/// Compose eye-level art in a cleared sprite buffer. False keeps the normal UnitSprite path.
+bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer);
+
 /**
  * A unit's picture as a line of fire tests it (setting "Realistic hitboxes"): a flat card in
  * the world with the unit's sprite on it, its frame the one seen from where the line comes from.

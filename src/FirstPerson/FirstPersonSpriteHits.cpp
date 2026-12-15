@@ -68,7 +68,9 @@
 #include "../Battlescape/BattlescapeState.h"
 #include "../Battlescape/TileEngine.h"
 #include "../Battlescape/UnitSprite.h"
+#include "../Engine/FileMap.h"
 #include "../Engine/GraphSubset.h"
+#include "../Engine/Logger.h"
 #include "../Engine/Options.h"
 #include "../Engine/Surface.h"
 #include "../Mod/Armor.h"
@@ -125,9 +127,9 @@ double dot(const double a[3], const double b[3])
  */
 struct Pose
 {
-	int status = -1, direction = 0, faceDirection = 0, turretDirection = 0, verticalDirection = 0;
+	int status = -1, direction = 0, faceDirection = 0, turretDirection = 0, turretType = -1, verticalDirection = 0;
 	int walkingPhase = 0, diagonalPhase = 0, fallingPhase = 0;
-	bool kneeled = false, floating = false;
+	bool kneeled = false, floating = false, burning = false, bubbles = false, voxels = false;
 	const BattleItem *rightHand = nullptr, *leftHand = nullptr;
 
 	/// The unit's pose now.
@@ -138,12 +140,16 @@ struct Pose
 		direction = unit->getDirection();
 		faceDirection = unit->getFaceDirection();
 		turretDirection = unit->getTurretDirection();
+		turretType = unit->getTurretType();
 		verticalDirection = unit->getVerticalDirection();
 		walkingPhase = unit->getWalkingPhase();
 		diagonalPhase = unit->getDiagonalWalkingPhase();
 		fallingPhase = unit->getFallingPhase();
 		kneeled = unit->isKneeled();
 		floating = unit->isFloating();
+		burning = unit->getFire() > 0;
+		bubbles = unit->getBreathExhaleFrame() >= 0 && !unit->getFloorAbove();
+		voxels = Options::fpsVoxelUnits;
 		rightHand = unit->getRightHandWeapon();
 		leftHand = unit->getLeftHandWeapon();
 	}
@@ -152,8 +158,9 @@ struct Pose
 	bool operator==(const Pose &other) const
 	{
 		return status == other.status && direction == other.direction && faceDirection == other.faceDirection
-			&& turretDirection == other.turretDirection && verticalDirection == other.verticalDirection
+			&& turretDirection == other.turretDirection && turretType == other.turretType && verticalDirection == other.verticalDirection
 			&& walkingPhase == other.walkingPhase && diagonalPhase == other.diagonalPhase && fallingPhase == other.fallingPhase
+			&& burning == other.burning && bubbles == other.bubbles && voxels == other.voxels
 			&& kneeled == other.kneeled && floating == other.floating && rightHand == other.rightHand && leftHand == other.leftHand;
 	}
 };
@@ -167,6 +174,7 @@ struct Pose
 struct Picture
 {
 	Pose pose;
+	bool eyeLevel = false;
 	std::vector<Uint8> pixels; // SpriteBufferSize square, 1 for a solid pixel
 	std::vector<Uint8> colors; // the same picture's palette colours, unlit (0: nothing there): what a mirror shows (see spriteColorsOf)
 };
@@ -195,9 +203,9 @@ SpriteCache &spriteCache()
  * @param save The battle.
  * @param unit The unit.
  * @param rotation The view rotation (3 minus the direction from the unit to the one looking).
- * @return Its pixels, 1 where the picture is solid, row by row.
+ * @param firstPerson Request the eye-level variant for the current soldier and mirrors.
  */
-const std::vector<Uint8> &spriteOf(SavedBattleGame *save, const BattleUnit *unit, int rotation)
+const Picture &pictureOf(SavedBattleGame *save, const BattleUnit *unit, int rotation, bool firstPerson)
 {
 	SpriteCache &cache = spriteCache();
 	if (cache.save != save || cache.animFrame != save->getAnimFrame())
@@ -207,29 +215,34 @@ const std::vector<Uint8> &spriteOf(SavedBattleGame *save, const BattleUnit *unit
 		cache.pictures.clear();
 	}
 	const Pose pose(unit);
-	Picture &picture = cache.pictures[{ unit, rotation }];
+	// Do not let a camera frame replace a map or AI frame viewed from the same side.
+	Picture &picture = cache.pictures[{ unit, (rotation + 8) % 8 + (firstPerson ? 8 : 0) }];
 	if (!picture.pixels.empty() && picture.pose == pose)
 	{
-		return picture.pixels;
+		return picture;
 	}
 	if (!cache.buffer)
 	{
 		cache.buffer = new Surface(SpriteBufferSize, SpriteBufferSize);
 	}
 	cache.buffer->clear();
-	UnitSprite unitSprite(cache.buffer, save->getMod(), save, save->getAnimFrame(), save->getDepth() != 0, 0, 0);
-	unitSprite.setViewRotation(rotation);
-	const GraphSubset mask(SpriteBufferSize, SpriteBufferSize);
-	if (unit->getArmor()->getSize() == 1)
+	picture.eyeLevel = firstPerson && drawTurretFrame(save, unit, rotation, *cache.buffer);
+	if (!picture.eyeLevel)
 	{
-		unitSprite.draw(unit, 0, 16, 8, 0, mask, false);
-	}
-	else
-	{
-		unitSprite.draw(unit, 0, 16, 8, 0, mask, false);
-		unitSprite.draw(unit, 1, 32, 16, 0, mask, false);
-		unitSprite.draw(unit, 2, 0, 16, 0, mask, false);
-		unitSprite.draw(unit, 3, 16, 24, 0, mask, false);
+		UnitSprite unitSprite(cache.buffer, save->getMod(), save, save->getAnimFrame(), save->getDepth() != 0, 0, 0);
+		unitSprite.setViewRotation(rotation);
+		const GraphSubset mask(SpriteBufferSize, SpriteBufferSize);
+		if (unit->getArmor()->getSize() == 1)
+		{
+			unitSprite.draw(unit, 0, 16, 8, 0, mask, false);
+		}
+		else
+		{
+			unitSprite.draw(unit, 0, 16, 8, 0, mask, false);
+			unitSprite.draw(unit, 1, 32, 16, 0, mask, false);
+			unitSprite.draw(unit, 2, 0, 16, 0, mask, false);
+			unitSprite.draw(unit, 3, 16, 24, 0, mask, false);
+		}
 	}
 	picture.pose = pose;
 	picture.pixels.assign((size_t)SpriteBufferSize * SpriteBufferSize, 0);
@@ -245,7 +258,7 @@ const std::vector<Uint8> &spriteOf(SavedBattleGame *save, const BattleUnit *unit
 		}
 	}
 	cache.buffer->unlock();
-	return picture.pixels;
+	return picture;
 }
 
 /**
@@ -418,7 +431,7 @@ void fitHoverCard(SavedBattleGame *save, SpriteCard &card, double scale)
 	if (unit->getFloatHeight() <= 0 || unit->getStatus() == STATUS_COLLAPSING) return;
 	const double room = FirstPersonView::unitCeiling(save, unit, card.anchor[2]) - card.anchor[2];
 	if (room >= card.anchorY * scale || room < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight())) return;
-	const auto &picture = card.picture ? *card.picture : spriteOf(save, unit, 0);
+	const auto &picture = card.picture ? *card.picture : pictureOf(save, unit, 0, true).pixels;
 	card.anchorY = hoverAnchorY(card.anchorY, picture.data(), SpriteBufferSize, room, scale);
 }
 
@@ -451,7 +464,7 @@ void uprightCard(SavedBattleGame *save, const BattleUnit *unit, const double fro
 	std::copy(column, column + 3, card.column);
 	std::copy(row, row + 3, card.row);
 	std::copy(normal, normal + 3, card.normal);
-	card.picture = &spriteOf(save, unit, rotationTowards(towardsX, towardsY));
+	card.picture = &pictureOf(save, unit, rotationTowards(towardsX, towardsY), false).pixels;
 	fitHoverCard(save, card, scale);
 }
 
@@ -478,16 +491,17 @@ void drawnCard(SavedBattleGame *save, const BattleUnit *unit, const FirstPersonV
 		card.anchor[1] = feet[1];
 		card.anchor[2] = height;
 	}
-	view->cardAxes(card.anchor, scale, card.column, card.row, hullLayBack(unit));
+	double eye[3];
+	view->getSteadyEye(eye);
+	const int rotation = unitViewRotation(eye, card.anchor); // (the side the view draws it from)
+	const Picture &picture = pictureOf(save, unit, rotation, !view->isoNoDistanceCull());
+	card.picture = &picture.pixels;
+	view->cardAxes(card.anchor, scale, card.column, card.row, picture.eyeLevel ? 0.0 : hullLayBack(unit));
 	// The normal: column cross row, made a unit vector.
 	double normal[3] = { card.column[1] * card.row[2] - card.column[2] * card.row[1], card.column[2] * card.row[0] - card.column[0] * card.row[2],
 		card.column[0] * card.row[1] - card.column[1] * card.row[0] };
 	const double length = std::sqrt(dot(normal, normal));
 	for (int axis = 0; axis < 3; ++axis) card.normal[axis] = length > 0.0 ? normal[axis] / length : 0.0;
-	double eye[3];
-	view->getSteadyEye(eye);
-	const int rotation = unitViewRotation(eye, card.anchor); // (the side the view draws it from)
-	card.picture = &spriteOf(save, unit, rotation);
 	fitHoverCard(save, card, scale);
 	// Drawn smooth up close (setting "Sprite upscaling"): that picture, the very frame (see FirstPersonView::smoothPicture).
 	card.smooth = view->smoothPicture(unit, rotation, *card.picture, card.factor);
@@ -1008,6 +1022,94 @@ Position spriteImpact(SavedBattleGame *, const BattleUnit *unit, const Position 
 		std::clamp<int>(voxel.z, at.z * 24, at.z * 24 + 23));
 }
 
+// These are optional graphics. A missing or unreadable sheet must leave
+// UnitSprite in charge, including with OXCE's eager resource loading enabled.
+static Surface *turretPicture(RuleFirstPerson::TurretAtlas &atlas)
+{
+	if (!atlas.tried)
+	{
+		atlas.tried = true;
+		if (atlas.file.empty() || !FileMap::fileExists(atlas.file)) return nullptr;
+		try
+		{
+			auto picture = std::make_shared<Surface>(1, 1);
+			picture->loadImage(atlas.file);
+			if (picture->getSurface() && picture->getSurface()->format->BytesPerPixel == 1)
+				atlas.picture = std::move(picture);
+		}
+		catch (const std::exception &error)
+		{
+			Log(LOG_WARNING) << "OpenXcom3D: using original sprites for " << atlas.file << ": " << error.what();
+		}
+	}
+	return atlas.picture.get();
+}
+
+/**
+ * One composition for the first-person picture, its outline and reflections.
+ * The atlas uses battle palette indices with transparent zero, just like UnitSprite.
+ * Keep scripted poses, fire, bubbles and unfamiliar mod variants on the native path.
+ */
+bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer)
+{
+	if (Options::fpsVoxelUnits) return false;
+	const Armor *armor = unit->getArmor();
+	const auto &rules = save->getMod()->getFirstPerson();
+	if (!rules.isEnabled()) return false;
+	const auto *art = rules.turretSprite(armor->getSpriteSheet());
+	if (!art || art->size != armor->getSize() || unit->isOut() || unit->getStatus() == STATUS_COLLAPSING
+		|| unit->getFire() > 0 || (save->getDepth() && armor->drawBubbles() && !unit->getFloorAbove() && unit->getBreathExhaleFrame() >= 0))
+		return false;
+
+	const int type = unit->getTurretType();
+	// Hover propulsion cycles with the battle. Running gear only advances
+	// when the chassis moves, never when the turret alone turns.
+	int body = art->body;
+	if (unit->getOriginalMovementType() == MT_FLY && !art->hover.empty())
+		body = art->hover[save->getAnimFrame() % art->hover.size()];
+	else if (!art->walk.empty())
+		body = art->walk[unit->getWalkingPhase() % art->walk.size()];
+	const bool mounted = !art->mounts.empty();
+	if (mounted && (type < 0 || (size_t)type >= art->mounts.size() || art->mounts[type] < 0)) return false;
+	const int mount = mounted ? art->mounts[type] : -1;
+	// The outer sixteen rows on either side of the art are always transparent.
+	// Store the middle strip once per hull / turret, never their combinations.
+	constexpr int width = SpriteBufferSize, height = 32, firstRow = (SpriteBufferSize - height) / 2;
+	const Surface *atlas = turretPicture(rules.turretAtlas());
+	if (!atlas || atlas->getWidth() != width * 8 || atlas->getHeight() % height != 0
+		|| body < 0 || std::max(body, mount) >= atlas->getHeight() / height) return false;
+
+	// Column 3 faces the viewer, as in OXCE. Only a separate mount swivels
+	// independently. A one-piece sentry turns as a whole with its turret.
+	const int hullDir = (unit->getDirection() + rotation + 8) % 8;
+	const int turretDir = type < 0 ? hullDir : (unit->getTurretDirection() + rotation + 8) % 8;
+	// Test both layers before writing either one. A hole in a mod's atlas
+	// must never leave a floating mount or a vehicle with its turret missing.
+	auto frameAt = [&](int row, int dir) -> const Uint8 * {
+		const Uint8 *start = atlas->getRaw(dir * width, row * height);
+		for (int y = 0; y < height; ++y)
+		{
+			const Uint8 *line = start + y * atlas->getPitch();
+			if (std::any_of(line, line + width, [](Uint8 c) { return c != 0; })) return start;
+		}
+		return nullptr;
+	};
+	const Uint8 *base = frameAt(body, mounted ? hullDir : turretDir);
+	const Uint8 *top = mounted ? frameAt(mount, turretDir) : nullptr;
+	if (!base || (mounted && !top)) return false;
+	for (int y = 0; y < height; ++y)
+	{
+		auto *dst = buffer.getRaw(0, firstRow + y);
+		const int offset = y * atlas->getPitch();
+		std::copy_n(base + offset, width, dst);
+		if (top)
+		{
+			for (int x = 0; x < width; ++x) if (top[offset + x]) dst[x] = top[offset + x];
+		}
+	}
+	return true;
+}
+
 /**
  * How far a unit's card lies back whatever the view's pitch (see FirstPersonSpriteHits.h): a hull's, a unit two
  * tiles by two that is a vehicle: drawn by the tanks' routine (2: tanks, hover tanks, turrets), the Cyberdisc's (3) or
@@ -1093,11 +1195,10 @@ const std::vector<Uint8> &spriteColorsOf(SavedBattleGame *save, const BattleUnit
 	if (kept.colors.empty() || (!hold && (!(kept.pose == pose) || now - kept.made >= MirrorPictureLasts)))
 	{
 		const int rotation = 3 - side;
-		spriteOf(save, unit, rotation); // (made now, or kept from a line's test of it)
 		if (kept.colors.empty()) kept.made = now - (Uint32)((unit->getId() * 37 + side * 53) % (int)MirrorPictureLasts); // (its own moment)
 		else kept.made = now;
 		kept.pose = pose;
-		kept.colors = spriteCache().pictures[{ unit, rotation }].colors;
+		kept.colors = pictureOf(save, unit, rotation, true).colors;
 	}
 	return kept.colors;
 }
@@ -1124,7 +1225,11 @@ bool viewCard(SavedBattleGame *save, const BattleUnit *unit, const FirstPersonVi
 	{
 		return false; // (with "Voxel units" a unit hit by its body has no card: bodies aren't outlined)
 	}
-	if (view == FirstPersonMode::shootingView(save->getBattleState()))
+	// A first-person inset also shows eye-level art, even though it does
+	// not own the active soldier's camera.
+	if (view == FirstPersonMode::shootingView(save->getBattleState())
+		|| (!view->isoNoDistanceCull() && !Options::fpsVoxelUnits
+			&& save->getMod()->getFirstPerson().turretSprite(unit->getArmor()->getSpriteSheet())))
 	{
 		drawnCard(save, unit, view, card);
 	}

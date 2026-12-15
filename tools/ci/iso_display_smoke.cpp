@@ -2,6 +2,7 @@
 #include "Savegame/BattleItem.h"
 #include "Savegame/Tile.h"
 #include "Battlescape/TileEngine.h"
+#include "Battlescape/UnitSprite.h"
 #include "Mod/MapData.h"
 #include "Mod/MapDataSet.h"
 #include "Engine/SurfaceSet.h"
@@ -2283,6 +2284,126 @@ static void checkFlightDissolve(FirstPersonView &view, SDL_Surface *display)
 	std::cout<<"ISO_FLIGHT_DISSOLVE_OK: "<<width<<"x"<<height<<"; both directions/reversal; GPU/CPU live frames; GPU/painter/palette snapshots; full colour/black/HUD\n";
 }
 
+// Test the composition of turret sprites without any installed game assets.
+struct TestSheets { friend auto member(TestSheets); };
+template struct AutoAccess<TestSheets, &Mod::_sets>;
+struct TestSheet { friend auto member(TestSheet); };
+template struct AutoAccess<TestSheet, &Armor::_spriteSheet>;
+struct TestSpriteScripts { friend auto member(TestSpriteScripts); };
+template struct AutoAccess<TestSpriteScripts, &Armor::_battleUnitScripts>;
+struct TestRoutine { friend auto member(TestRoutine); };
+template struct AutoAccess<TestRoutine, &Armor::_drawingRoutine>;
+struct TestTurret { friend auto member(TestTurret); };
+template struct AutoAccess<TestTurret, &BattleUnit::_directionTurret>;
+
+static void checkTurretSprites()
+{
+	Mod mod;
+	Language language;
+	SavedBattleGame save(&mod, &language, true);
+	Unit rules("TEST_UNIT");
+	Armor armor("TEST_ARMOR", 0);
+	armor.*member(TestSheet{}) = "TEST.PCK";
+	// Load OXCE's default selectUnitSprite script, which adds the facing
+	// offset to the sheet index. An uninitialised armour ignores offsets.
+	ModScript::BattleUnitScripts scripts{mod.getScriptGlobal(), &mod, "unit"};
+	YAML::YamlRootNodeReader node(YAML::YamlString("type: TEST_ARMOR\n"), "turret sprite");
+	(armor.*member(TestSpriteScripts{})).load("TEST_ARMOR", node, scripts);
+	auto &sets = mod.*member(TestSheets{});
+	for (const char *name : {"HANDOB.PCK", "SMOKE.PCK", "DETBLOB.DAT", "TEST.PCK"})
+		sets[name] = new SurfaceSet(32, 40);
+	SurfaceSet &sheet = *sets.at("TEST.PCK");
+	StatAdjustment difficulty{};
+	BattleUnit unit(&mod, &rules, FACTION_HOSTILE, 7, nullptr, &armor, &difficulty, 0, nullptr);
+	unit.setDirection(0);
+	unit.setTurretType(0);
+	unit.setFloorAbove(true);
+	Surface frame(64, 64);
+	UnitSprite map(&frame, &mod, &save, 0, true, 0, 0), camera(&frame, &mod, &save, 0, true, 0, 0);
+	// Each direction has its own swatch. Leave the chassis transparent.
+	for (int i = 0; i < 264; ++i) sheet.addFrame(i);
+	for (int d = 0; d < 8; ++d)
+		sheet.getFrame(256 + d)->setPixel(8, 8, 32 + d);
+	armor.*member(TestRoutine{}) = 11;
+	const GraphSubset mask(64, 64);
+	map.draw(&unit, 3, 16, 24, 0, mask, false);
+	require(frame.getPixel(22, 21) == 0, "Classic map showed a turret through the floor");
+	for (int routine : {11, 20})
+	{
+		armor.*member(TestRoutine{}) = routine;
+		if (routine == 20)
+			for (int d = 0; d < 8; ++d) sheet.getFrame(15 + d * 20)->setPixel(8, 8, 32 + d);
+		for (int facing = 0; facing < 8; ++facing)
+			for (int turn = 0; turn < 8; ++turn)
+			{
+				frame.clear();
+				unit.*member(TestTurret{}) = facing;
+				camera.setViewRotation(turn - 8);
+				camera.draw(&unit, 3, 16, 24, 0, mask, false);
+				// The mount offset follows the hull, independently of the turret.
+				Uint8 swatch = 0;
+				for (int y = 0; y < 64; ++y)
+					for (int x = 0; x < 64; ++x)
+						if (frame.getPixel(x, y)) swatch = frame.getPixel(x, y);
+				if (swatch != 32 + (facing + turn) % 8)
+					std::cerr << "Routine " << routine << " turret " << facing << " turn " << turn << " swatch " << (int)swatch << " type " << unit.getTurretType() << " out " << unit.isOut() << "\n";
+				require(swatch == 32 + (facing + turn) % 8, "Missing or misdirected turret on camera sprite");
+			}
+	}
+	// The eye-level atlas is opt-in. Test independent hull and mount
+	// directions, layer order, fixed emplacements, and native fallback.
+	YAML::YamlRootNodeReader atlasRules(YAML::YamlString(
+		"enabled: true\nturretSprites:\n"
+		"  - {sheet: TEST.PCK, size: 1, body: 0, mounts: [1, -1, 2]}\n"
+		"  - {sheet: SENTRY.PCK, size: 1, body: 0}\n"), "turret atlas");
+	const_cast<RuleFirstPerson&>(mod.getFirstPerson()).load(atlasRules);
+	const bool voxels = Options::fpsVoxelUnits;
+	Options::fpsVoxelUnits = false;
+	auto draw = [&](int rotation) { return FirstPerson::drawTurretFrame(&save, &unit, rotation, frame); };
+	require(!draw(0), "Missing atlas must fall back to UnitSprite");
+	auto &resource = mod.getFirstPerson().turretAtlas();
+	resource.picture = std::make_shared<Surface>(8 * 64, 2 * 32);
+	auto *atlas = resource.picture.get();
+	atlas->clear();
+	for (int d = 0; d < 8; ++d)
+	{
+		atlas->setPixel(d * 64 + 31, 16, 16 + d);
+		atlas->setPixel(d * 64 + 32, 16, 16 + d);
+		atlas->setPixel(d * 64 + 32, 32 + 16, 64 + d);
+	}
+	frame.clear();
+	unit.*member(TestTurret{}) = 0;
+	atlas->setPixel(32, 48, 0);
+	require(!draw(0) && !frame.getPixel(31, 32), "Empty mount left a partial hull in the fallback buffer");
+	atlas->setPixel(32, 48, 64);
+	atlas->setPixel(31, 16, 0);
+	atlas->setPixel(32, 16, 0);
+	require(!draw(0) && !frame.getPixel(32, 32), "Empty hull left a detached mount in the fallback buffer");
+	atlas->setPixel(31, 16, 16);
+	atlas->setPixel(32, 16, 16);
+	for (int facing = 0; facing < 8; ++facing)
+		for (int turn = 0; turn < 8; ++turn)
+		{
+			unit.*member(TestTurret{}) = facing;
+			require(draw(turn - 8), "Camera atlas skipped a valid turret");
+			require(frame.getPixel(31, 32) == 16 + turn, "Turret rotation moved its hull");
+			require(frame.getPixel(32, 32) == 64 + (facing + turn) % 8, "Mount is missing or turned incorrectly");
+		}
+	for (int type : {-1, 1, 2, 3})
+	{
+		unit.setTurretType(type);
+		require(!draw(0), "Invalid or unknown mount must keep the original sprite");
+	}
+	armor.*member(TestSheet{}) = "SENTRY.PCK";
+	unit.setTurretType(0);
+	unit.*member(TestTurret{}) = 2;
+	require(draw(-3) && frame.getPixel(32, 32) == 23, "Sentry facing did not wrap");
+	Options::fpsVoxelUnits = true;
+	require(!draw(0), "Eye-level sprite escaped into voxel mode");
+	Options::fpsVoxelUnits = voxels;
+	std::cout << "TURRET_SPRITES_OK independent and integrated turrets, eight views and facings\n";
+}
+
 // #359. The two Church sprites contain green already. The contrast pass
 // should leave the green highlights alone while retaining normal shading.
 static void checkVoxelHighlights(const std::string &rulesPath)
@@ -2295,6 +2416,14 @@ static void checkVoxelHighlights(const std::string &rulesPath)
 	require(groups == ((1 << 3) | (1 << 4)) && table.getUnitLook({"COS_4.PCK"}).spriteHighlights == groups,
 		"Church highlight rules missing");
 	require(table.getUnitLook({"COS_10.PCK"}).spriteHighlights == -1, "Church rule matched a different sheet");
+	require(table.getUnitLook({"KRAB.PCK"}).frontal == 4 && table.getUnitLook({"LOBSTER.PCK"}).frontal == 3,
+		"Raised pincers must not change the Lobsterman profile");
+	require(table.getUnitLook({"CHUPACABRA.PCK"}).roundTrunk == 2 &&
+		table.getUnitLook({"CHUPACABRA_M.PCK"}).roundTrunk == 2, "Missing slender animal rule");
+	const auto disc = table.getUnitLook({"STR_CYBERDISC_TERRORIST"});
+	require(disc.hullPaint == 2 && disc.flatTop == 50 && disc.flatUnder == 60, "Disc shaping or palette rule changed");
+	require(table.getUnitLook({"PIR_TANK.PCK"}).boxTank == 1 && table.getUnitLook({"PIR_TANK_L.PCK"}).boxTank == 1
+		&& table.getUnitLook({"STR_HOVERTANK_LAUNCHER"}).barrels == 1, "Hand-tuned tanks lost their rules");
 
 	SDL_Color palette[256] = {};
 	for (int c = 0; c < 256; ++c)
@@ -2372,6 +2501,7 @@ int main(int argc, char **argv)
 		require(argc == 3, "Pass the shipped OpenXcom3D.rul path and engine bin folder");
 		checkVoxelWalk();
 		checkVoxelHighlights(argv[1]);
+		checkTurretSprites();
 		checkCorpseAndHudArt();
 		checkImpactBarriers();
 		checkBloodLandings();
