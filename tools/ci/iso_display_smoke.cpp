@@ -13,6 +13,8 @@
 #include "FirstPerson/FirstPersonView.h"
 #include "FirstPerson/FirstPersonSpriteHits.h"
 #include "FirstPerson/FirstPersonVoxelUnits.h"
+#include "FirstPerson/FirstPersonWalkCycle.h"
+#include "FirstPerson/FirstPersonVoxelTraits.h"
 #include "FirstPerson/FirstPersonApi.h"
 #include "FirstPerson/FirstPersonGpu.h"
 #include "FirstPerson/FirstPersonViewShared.h"
@@ -2280,11 +2282,54 @@ static void checkFlightDissolve(FirstPersonView &view, SDL_Surface *display)
 	std::cout<<"ISO_FLIGHT_DISSOLVE_OK: "<<width<<"x"<<height<<"; both directions/reversal; GPU/CPU live frames; GPU/painter/palette snapshots; full colour/black/HUD\n";
 }
 
+static void checkVoxelWalk()
+{
+	// A locally attractive last phase loses once the loop closes.
+	WalkCycle<int> cycle;
+	for (int t = 0; t < 8; ++t) cycle.offer(t, 0, 1.0);
+	cycle.offer(7, 1, 1.3);
+	const auto fit = cycle.solve([](int a, int b) { return a == b ? 0.0 : 0.2; });
+	require(fit[7] == 0, "walk cycle ignored the last transition");
+
+	VoxelUnitModel model;
+	model.part = {VoxelUnitModel::Torso, VoxelUnitModel::Item};
+	model.colours.assign(16, 19);
+	model.colours.insert(model.colours.end(), 16, 72);
+	model.views = {0xffff, 0xffff};
+	model.ahead = {0, 1};
+	model.up = {2, 3};
+	model.hits = {0, 1, 4};
+	model.walkAhead.positions[0] = model.ahead;
+	model.walkUp.positions[2] = model.walkUp.positions[6] = {4, 5};
+	model.compact();
+	require(model.colourStep == 1 && model.colour(0, 7, false) == 19 && model.colour(1, 6, true) == 72,
+		"shared colours lost a view or held item");
+	require(model.views.empty() && model.shows(1, 3, false) && model.hits[2] == 4, "voxel masks changed");
+	require(&model.aheadAt(0) == &model.ahead && &model.upAt(7) == &model.up &&
+		&model.upAt(2) == &model.upAt(6) && model.upAt(6)[1] == 5, "walk deduplication changed a pose");
+
+	VoxelUnitModel painted;
+	painted.part = {VoxelUnitModel::Torso};
+	painted.colours.assign(16, 19);
+	painted.colours[15] = 88;
+	painted.views = {0x8000};
+	painted.compact();
+	require(painted.colourStep == 16 && painted.colour(0, 7, false) == 88 && !painted.shows(0, 7, true),
+		"directional painting was flattened");
+	VoxelTraits manual;
+	manual.barrels = 2;
+	manual.turretTurn = 7;
+	manual.boxTank = manual.gunSides = true;
+	require(manual.dumpBits() == (3 << 8 | 7 << 11 | 524288 | 4194304), "legacy vehicle dump changed");
+	std::cout << "VOXEL_WALK_OK loop, poses, painting, item, hit masks, vehicle overrides\n";
+}
+
 int main(int argc, char **argv)
 {
 	try
 	{
 		require(argc == 3, "Pass the shipped OpenXcom3D.rul path and engine bin folder");
+		checkVoxelWalk();
 		checkCorpseAndHudArt();
 		checkImpactBarriers();
 		checkBloodLandings();

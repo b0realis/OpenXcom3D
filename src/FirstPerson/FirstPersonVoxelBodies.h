@@ -48,6 +48,7 @@
  * the pictures of the items in its hands. Nothing of the battle is needed: the builder's thread makes bodies with it,
  * and so do the developers' tools (tools/voxel_units: a body made again from the frames the game dumped).
  */
+#include "FirstPersonVoxelTraits.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -96,12 +97,7 @@ constexpr int PartCount = 6, BodyParts = 4, RightItem = 4, LeftItem = 5;
 /// length, 4 painted by their own drawing alone, 8 posed: an arm is where its bones are, and what its drawings add
 /// away from them is left out, 16 with posed: an arm that holds its item up has its elbow where its drawing ends below
 /// the hand (see makeModel).
-/// Traits: more the unit table says of a named unit, a bit each: 1 its trunk is round ("trunk: round": a long body as
-/// broad as it is tall, whatever its frontal drawings show; see profile), 2 its head is its face and its hair ("head:
-/// face": only what is turned to the front is the front drawing's, the rest of the head the back drawing's; see
-/// makeModel), 4 its legs' frames draw a tail too ("tail: drawn": see limb), 8 drawn on one frame, it is painted as
-/// a hull is ("paint: hull": see makeModel); and in the bits from 16 up, how many thin legs it has on each side, made
-/// anew round its body ("legs: N", N all told: see spreadLegs).
+/// Traits: unit-table choices shared by both builders (see VoxelTraits).
 /// Kneeling: the pose the body is made in (set for the unit being made). Standard: the unit table names it a person
 /// ("humanoid: standard"): its body is cut by its front, back and side drawings alone, painted by the drawing each
 /// cube is turned to, holds no item if it is drawn on one frame, and is made the standard humanoid (see
@@ -115,7 +111,21 @@ constexpr int PartCount = 6, BodyParts = 4, RightItem = 4, LeftItem = 5;
 /// move, not all below WholeHip of its height (see walkLegsOf in FirstPersonVoxelBodies.cpp). ColourParts: the unit table
 /// names it "parts: colours": what of a body drawn on one frame is drawn in colours its walk doesn't move is a part of
 /// its own, which never swings with a leg (see colourPartGroups there). Both false for every unit the table doesn't name so.
-struct Routine { int number; bool whole, humanoid, legsSwing, armsSwing; int bob[8]; bool big = false; bool still = false; bool beast = false; float torsoDepth = 0.0f; bool backTop = false; bool frontal = false; bool relief = false; int arms = 0; float tankHull = 0.0f, tankTop = 0.0f; bool kneeling = false; bool standard = false; bool sides = false; int traits = 0; float flatTop = 1.0f, flatUnder = 1.0f; bool legsByWalk = false; bool colourParts = false; };
+struct Routine
+{
+	int number;
+	bool whole, humanoid, legsSwing, armsSwing;
+	int bob[8];
+	bool big = false, still = false, beast = false;
+	float torsoDepth = 0.0f;
+	bool backTop = false, frontal = false, relief = false;
+	int arms = 0;
+	float tankHull = 0.0f, tankTop = 0.0f;
+	bool kneeling = false, standard = false, sides = false;
+	VoxelTraits traits{};
+	float flatTop = 1.0f, flatUnder = 1.0f;
+	bool legsByWalk = false, colourParts = false;
+};
 /// The routine's way of drawing, or null for one not given a voxel body.
 const Routine *routineFor(int number);
 
@@ -134,8 +144,7 @@ struct PartFrames
 /// matched in (WalkViews: the right side, where a leg swings across the view, and the front right, where the near leg
 /// and the far one part), the frame of its legs (of all of it, for a body drawn on one frame) and of each arm (right,
 /// left). Empty for a unit that doesn't walk in its own frames.
-/// Front: each phase's frame of all of it seen from the front (Front), for a walker drawn on one frame that the unit
-/// table names "walk: frames" (its legs are what the walk moves, see Routine::legsByWalk); empty for every other unit.
+/// Front: extra evidence for one-piece walkers, unless disabled by the unit table.
 constexpr int WalkViews[2] = { RightSide, 2 };
 struct WalkFrames
 {

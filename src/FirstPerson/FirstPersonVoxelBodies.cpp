@@ -54,6 +54,7 @@
  * frames), so each frame is the same body seen from 45 degrees further round.
  */
 #include "FirstPersonVoxelBodies.h"
+#include "FirstPersonWalkCycle.h"
 #include <unordered_set>
 #include <algorithm>
 #include <cmath>
@@ -289,15 +290,6 @@ const int MendLeast = 8 * VOXELSCALE * VOXELSCALE * VOXELSCALE, MendRounds = 8;
 /// went.
 const int Cardinals = 1 << Front | 1 << ((Front + 4) % 8) | 1 << RightSide | 1 << LeftSide;
 
-/// The unit table's "sculpt: profiles" (Routine::traits, see makeModel): a body shaped by its drawings from front, back and
-/// sides alone, the diagonal ones only rounding it off by at most a voxel (see roundByDiagonals).
-constexpr int ProfilesTrait = 134217728;
-/// The unit table's "waist: slim" (Routine::traits, see slimWaist): a waist as drawn, no thinner across or deep than
-/// WaistLeast of the narrower of the hips and the chest.
-constexpr int SlimWaistTrait = 268435456;
-/// The unit table's "shape: relief" said of a unit (Routine::traits, see reliefModel): an upright walker drawn on one frame so named
-/// walks on legs as one carved does.
-constexpr int NamedReliefTrait = 1073741824;
 const float WaistLeast = 0.75f;
 /// A tail drawn with the legs of a body the unit table names "sculpt: profiles" begins so far behind the hindmost of its
 /// torso's side drawings (voxels): the hips' back stays the legs' (see profileTail).
@@ -305,9 +297,6 @@ const float ProfileTailGap = 0.5f;
 /// A trunk the unit table names "sculpt: profiles" is cut by all eight of its drawings, as ever, where its four from
 /// front, back and sides leave under this share of what those eight leave (see makeModel).
 const float ProfilesKept = 0.5f;
-/// The unit table's "tail: tube" (Routine::traits, see tubeTail): a tail drawn with the legs in a colour of its own, taken
-/// out of the legs' drawings and made as a round tail apart from the back and the legs, as its drawings curve it.
-constexpr int TubeTailTrait = 536870912;
 /// A tube tail (see tubeTail) is at most this far across to either side of its middle (body units: two pixels of the
 /// drawings, as a swept tail); its colour is the one the side drawings' rows below the hips end in behind, in at least
 /// TubeTailLeast of them (see splitTail).
@@ -3359,12 +3348,12 @@ void addContrast(PartFrames parts[PartCount], const SDL_Color *palette)
 
 /// Turns the chosen points about the line through (ahead pivotAhead, up pivot) along the unit's right: feet forward for
 /// a positive angle.
-void swing(std::vector<float> &ahead, std::vector<float> &up, const std::vector<bool> &chosen, float pivot, double angle, float pivotAhead = 0.0f)
+void swing(std::vector<float> &ahead, std::vector<float> &up, const std::vector<size_t> &chosen, float pivot, double angle, float pivotAhead = 0.0f)
 {
+	if (!angle || chosen.empty()) return;
 	const float c = (float)std::cos(angle), s = (float)std::sin(angle);
-	for (size_t k = 0; k < chosen.size(); ++k)
+	for (size_t k : chosen)
 	{
-		if (!chosen[k]) continue;
 		const float a = ahead[k] - pivotAhead, u = up[k] - pivot;
 		ahead[k] = pivotAhead + a * c - u * s;
 		up[k] = pivot + a * s + u * c;
@@ -3379,6 +3368,210 @@ struct WalkPose
 	int bob = 0;
 };
 
+// Score the union and intersection while projecting. Count reference
+// pixels once per frame, rather than rescanning the canvas for each trial.
+struct WalkTarget
+{
+	const std::vector<Uint8> &frame;
+	int ink;
+	WalkTarget(const std::vector<Uint8> &f) : frame(f), ink((int)std::count_if(f.begin(), f.end(), [](Uint8 c) { return c != 0; })) {}
+};
+
+/// Compare a posed body or one separately drawn limb to its sprite.
+/// Scratch storage is reused across every trial on the builder thread.
+struct WalkMatch
+{
+	const VoxelUnitModel &model;
+	size_t own;
+	std::vector<Uint8> outline = std::vector<Uint8>(FrameSize * FrameSize);
+	double score(const std::vector<float> &ahead, const std::vector<float> &up, Uint8 part,
+		const WalkTarget &target, int direction)
+	{
+		if (!target.ink) return 0;
+		int both = 0, either = target.ink;
+		std::fill(outline.begin(), outline.end(), 0);
+		for (size_t k = 0; k < own; k += 2)
+		{
+			if (part && model.part[k] != part) continue;
+			float column, row, nearness;
+			project(model.right[k], ahead[k], up[k], direction, false, column, row, nearness);
+			const int c = (int)std::floor(column), r = (int)std::floor(row);
+			if (c < 0 || r < 0 || c >= FrameSize || r >= FrameSize) continue;
+			const int i = r * FrameSize + c;
+			if (outline[i]) continue;
+			outline[i] = 1;
+			if (target.frame[i]) ++both;
+			else ++either;
+		}
+		return double(both) / either;
+	}
+
+	double operator()(const std::vector<float> &ahead, const std::vector<float> &up,
+		Uint8 part, const WalkTarget (&targets)[2])
+	{
+		const double first = score(ahead, up, part, targets[0], WalkViews[0]);
+		return first + score(ahead, up, part, targets[1], WalkViews[1]);
+	}
+};
+
+bool changingOutline(const WalkFrames &frames)
+{
+	for (int view = 0; view < 2; ++view)
+	{
+		const auto &first = frames.legs[0][view];
+		if (first.empty()) continue;
+		for (const auto &phase : frames.legs)
+		{
+			const auto &frame = phase[view];
+			if (frame.size() == first.size() && !std::equal(frame.begin(), frame.end(), first.begin(),
+				[](Uint8 x, Uint8 y) { return bool(x) == bool(y); })) return true;
+		}
+	}
+	return false;
+}
+
+/// A low-contrast or symmetric animal can fit the same silhouette on
+/// every step, even with different joint angles. Check the actual motion.
+bool lostStride(const VoxelUnitModel &model, const WalkFrames &frames)
+{
+	for (int t = 1; t < 8; ++t)
+		if (model.walkAhead.positions[t] != model.walkAhead.positions[0] || model.walkUp.positions[t] != model.walkUp.positions[0]) return false;
+	return changingOutline(frames);
+}
+
+/// Fit a quadruped or a walker whose silhouette changes into a bound.
+bool animalWalk(VoxelUnitModel &model, const Routine &routine, const WalkFrames &frames,
+	bool beast, const PartFrames *standing, WalkMatch &agreement)
+{
+	const size_t count = model.part.size(), own = agreement.own;
+	// An upright animal may launch into a bound. Require a pronounced
+	// change of aspect for most of its walk, not just one extended foot.
+	auto bounds = [](const std::vector<Uint8> &frame) {
+		int l = FrameSize, r = -1, t = FrameSize, b = -1;
+		for (int i = 0; i < (int)frame.size(); ++i)
+		{
+			if (!frame[i]) continue;
+			l = std::min(l, i % FrameSize); r = std::max(r, i % FrameSize);
+			t = std::min(t, i / FrameSize); b = std::max(b, i / FrameSize);
+		}
+		struct Box { int width, height, bottom; };
+		return Box{r - l + 1, b - t + 1, b};
+	};
+	bool bounding = false;
+	if (!beast && standing && frames.any && !frames.front[0].empty() && !routine.legsByWalk)
+	{
+		const auto rest = bounds(standing->frame[RightSide]);
+		int wide = 0, horizontal = 0;
+		for (const auto &phase : frames.legs)
+		{
+			const auto step = bounds(phase[0]);
+			if (step.width > 1.5 * rest.width && step.height < rest.height) ++wide;
+			if (step.height > 0 && step.width >= 0.8 * step.height) ++horizontal;
+		}
+		bounding = rest.width > 0 && rest.height > 2 * rest.width && wide >= 6 && horizontal >= 3;
+	}
+	if (!beast && !bounding) return false;
+	float hip[4] = {}, ground = 1e9f;
+	std::vector<size_t> leg[4];
+	float middle[4] = {};
+	int points[4] = {};
+	for (size_t k = 0; k < count; ++k)
+	{
+		if (model.part[k] != VoxelUnitModel::Legs) continue;
+		const int which = (model.right[k] > 0.0f ? 0 : 1) + (model.ahead[k] > 0.0f ? 0 : 2);
+		leg[which].push_back(k);
+		middle[which] += model.ahead[k];
+		++points[which];
+		hip[which] = std::max(hip[which], model.up[k]);
+		ground = std::min(ground, model.up[k]);
+	}
+	// Independent front and hind pairs can trot or gather together.
+	// Compare actual projections and prefer the natural trot on a tie.
+	struct Stride { double front, rear, pitch; float lift; bool together; };
+	WalkCycle<Stride> cycle;
+	if (ground == 1e9f) ground = *std::min_element(model.up.begin(), model.up.end());
+	const float pivot = (*std::max_element(model.up.begin(), model.up.end()) + ground) * 0.5f;
+	auto pose = [&](const Stride &stride, std::vector<float> &ahead, std::vector<float> &up) {
+		ahead = model.ahead;
+		up = model.up;
+		for (int i = 0; i < 4; ++i)
+		{
+			if (!points[i]) continue;
+			const double angle = (i < 2 ? stride.front : stride.rear) * (i % 2 && !stride.together ? -1 : 1);
+			swing(ahead, up, leg[i], hip[i], angle * Pi / 180.0, middle[i] / points[i]);
+		}
+		const float c = (float)std::cos(stride.pitch * Pi / 180.0), sn = (float)std::sin(stride.pitch * Pi / 180.0);
+		float lowest = 1e9f;
+		for (size_t k = 0; k < own; ++k)
+		{
+			const float u = up[k] - pivot, a = ahead[k];
+			ahead[k] = a * c + u * sn;
+			up[k] = pivot + u * c - a * sn;
+			lowest = std::min(lowest, up[k]);
+		}
+		for (float &h : up) h += ground + stride.lift - lowest;
+	};
+	std::vector<float> ahead, up;
+	for (int t = 0; t < 8; ++t)
+	{
+		const WalkTarget refs[] = {frames.legs[t][0], frames.legs[t][1]};
+		const double angle = BeastSwing * std::cos(2.0 * Pi * t / 8.0);
+		auto offer = [&](const Stride &stride, double bonus) {
+			pose(stride, ahead, up);
+			cycle.offer(t, stride, agreement(ahead, up, 0, refs) + bonus);
+		};
+		offer({angle, -angle, 0, 0, false}, 0.012);
+		if (!refs[0].ink || !refs[1].ink) continue;
+		// A leap needs clear air below both projected feet. Otherwise
+		// always put the lowest foot on the original contact plane.
+		const int bottom = std::max(bounds(refs[0].frame).bottom, bounds(refs[1].frame).bottom);
+		const float lift = std::clamp(float(FloorY - bottom - 1), 0.0f, 4.0f * VOXELSCALE);
+		if (bounding)
+		{
+			for (int pitch = 0; pitch <= 75; pitch += 15)
+				for (double reach : {-25.0, 0.0, 25.0})
+					offer({reach, reach, double(pitch), lift, true}, 0);
+		}
+		else
+		{
+			for (double front : {-BeastSwing, 0.0, BeastSwing})
+				for (double rear : {-BeastSwing, 0.0, BeastSwing})
+				{
+					offer({front, rear, 0, lift, false}, 0);
+					offer({front, rear, 0, lift, true}, 0);
+				}
+		}
+	}
+	const auto chosen = cycle.solve([](const Stride &a, const Stride &b) {
+		auto square = [](double x) { return x * x; };
+		return 0.000012 * (square(a.front - b.front) + square(a.rear - b.rear) + square(a.pitch - b.pitch))
+			+ 0.006 * square((a.lift - b.lift) / VOXELSCALE) + (a.together == b.together ? 0 : 0.015);
+	});
+	// Smooth the joint angles, never the projected pixels. Keep the
+	// two sides separate when a trot changes to a bound.
+	for (int t = 0; t < 8; ++t)
+	{
+		Stride stride = chosen[t];
+		auto smooth = [&](auto field) {
+			return (chosen[(t + 7) % 8].*field + 2.0 * (stride.*field) + chosen[(t + 1) % 8].*field) * 0.25;
+		};
+		stride.front = smooth(&Stride::front);
+		stride.rear = smooth(&Stride::rear);
+		stride.pitch = smooth(&Stride::pitch);
+		stride.lift = (float)smooth(&Stride::lift);
+		pose(stride, model.walkAhead.positions[t], model.walkUp.positions[t]);
+	}
+	if (lostStride(model, frames))
+	{
+		for (int t = 0; t < 8; ++t)
+		{
+			const double angle = 0.5 * BeastSwing * std::cos(2.0 * Pi * t / 8.0);
+			pose({angle, -angle, chosen[t].pitch, chosen[t].lift, false}, model.walkAhead.positions[t], model.walkUp.positions[t]);
+		}
+	}
+	return true;
+}
+
 /// The walk's 8 poses of a standing body: each leg a thigh and a shin swung about the hip, the knee bending; the free arms
 /// swung about the shoulders, not an arm holding an item (the game's frames hold it still); the body bobbing; the lowest
 /// foot back on the ground. Each phase posed as the unit's walk frames show it, where it walks in frames of its own: the
@@ -3388,48 +3581,15 @@ struct WalkPose
 /// routine's bob (see Routine).
 /// LegSplit: where across the legs part (voxels right of the body's middle): the leg points right of it are the right
 /// leg's, the rest the left's. 0 but for legs found by the walk (see walkLegsApart).
-void makeWalk(VoxelUnitModel &model, const Routine &routine, bool leftHolds, bool rightHolds, const WalkFrames &frames, bool beast, float legSplit = 0.0f)
+void makeWalk(VoxelUnitModel &model, const Routine &routine, bool leftHolds, bool rightHolds, const WalkFrames &frames, bool beast, float legSplit, const PartFrames *standing = nullptr)
 {
 	const size_t count = model.part.size(), own = std::min(count, model.addedFrom); // (the pieces added for a view: posed along, not fitted)
-	if (beast)
-	{
-		// A long body on four legs (see longBody): each leg swings stiff about its own hip, the pairs across the body
-		// together (the right foreleg with the left hind leg: a trot), BeastSwing either way; the lowest foot stays on
-		// the ground. (Walked as a body on two legs, about one hip in its middle, its forelegs rose and its hind legs sank.)
-		float hip = -1e9f, ground = 1e9f;
-		std::vector<bool> leg[4];
-		float middle[4] = {};
-		int points[4] = {};
-		for (auto &chosen : leg) chosen.resize(count);
-		for (size_t k = 0; k < count; ++k)
-		{
-			if (model.part[k] != VoxelUnitModel::Legs) continue;
-			const int which = (model.right[k] > 0.0f ? 0 : 1) + (model.ahead[k] > 0.0f ? 0 : 2);
-			leg[which][k] = true;
-			middle[which] += model.ahead[k];
-			++points[which];
-			hip = std::max(hip, model.up[k]);
-			ground = std::min(ground, model.up[k]);
-		}
-		for (int phase = 0; phase < 8; ++phase)
-		{
-			std::vector<float> ahead = model.ahead, up = model.up;
-			for (int which = 0; which < 4; ++which)
-			{
-				if (!points[which]) continue;
-				const bool first = which == 0 || which == 3; // (the right foreleg and the left hind leg)
-				const double angle = BeastSwing * std::cos(2.0 * Pi * (phase / 8.0 + (first ? 0.0 : 0.5))) * Pi / 180.0;
-				swing(ahead, up, leg[which], hip, angle, middle[which] / points[which]);
-			}
-			float lowest = 1e9f;
-			for (size_t k = 0; k < own; ++k) if (model.part[k] == VoxelUnitModel::Legs) lowest = std::min(lowest, up[k]);
-			if (lowest < 1e8f) for (float &height : up) height += ground - lowest;
-			model.walkRight[phase] = model.right;
-			model.walkAhead[phase] = std::move(ahead);
-			model.walkUp[phase] = std::move(up);
-		}
-		return;
-	}
+
+	if (!own) return;
+	if (!beast && !routine.legsSwing && !routine.armsSwing &&
+		std::all_of(std::begin(routine.bob), std::end(routine.bob), [](int b) { return b == 0; })) return;
+	WalkMatch agreement{model, own};
+	if (animalWalk(model, routine, frames, beast, standing, agreement)) return;
 	float hip = -1e9f, footStanding = 1e9f;
 	for (size_t k = 0; k < own; ++k)
 	{
@@ -3441,17 +3601,23 @@ void makeWalk(VoxelUnitModel &model, const Routine &routine, bool leftHolds, boo
 	const bool legs = hip > -1e8f && routine.legsSwing;
 	const bool holds[2] = { rightHolds, leftHolds };
 	const Uint8 armParts[2] = { VoxelUnitModel::RightArm, VoxelUnitModel::LeftArm };
-	std::vector<bool> leg[2], shin[2], arm[2];
+	std::vector<size_t> leg[2], shin[2], arm[2];
 	float shoulder[2] = { -1e9f, -1e9f };
-	for (int side = 0; side < 2; ++side)
+	// Only iterate the points on the joint being tried. This inner loop
+	// runs hundreds of times per body, so build the index lists once.
+	for (size_t k = 0; k < count; ++k)
 	{
-		leg[side].resize(count); shin[side].resize(count); arm[side].resize(count);
-		for (size_t k = 0; k < count; ++k)
+		if (model.part[k] == VoxelUnitModel::Legs)
 		{
-			leg[side][k] = model.part[k] == VoxelUnitModel::Legs && (model.right[k] > legSplit) == (side == 0);
-			shin[side][k] = leg[side][k] && model.up[k] < knee;
-			arm[side][k] = model.part[k] == armParts[side];
-			if (arm[side][k] && k < own) shoulder[side] = std::max(shoulder[side], model.up[k]);
+			const int side = model.right[k] > legSplit ? 0 : 1;
+			leg[side].push_back(k);
+			if (model.up[k] < knee) shin[side].push_back(k);
+		}
+		for (int side = 0; side < 2; ++side)
+		{
+			if (model.part[k] != armParts[side]) continue;
+			arm[side].push_back(k);
+			if (k < own) shoulder[side] = std::max(shoulder[side], model.up[k]);
 		}
 	}
 	// A pose's places (the body's points moved).
@@ -3473,109 +3639,108 @@ void makeWalk(VoxelUnitModel &model, const Routine &routine, bool leftHolds, boo
 			if (model.part[k] != VoxelUnitModel::Legs) up[k] -= pose.bob * VOXELSCALE; // (the bob is in the frames' own pixels)
 			else if (k < own) footNow = std::min(footNow, up[k]);
 		}
-		if (footNow < 1e8f) for (float &height : up) height += footStanding - footNow;
-	};
-	// How well some of the body's points in a pose agree with a frame, in both views (each the most of the two outlines
-	// in both); every other point is enough for an outline.
-	std::vector<Uint8> outline(FrameSize * FrameSize);
-	auto agreement = [&](const std::vector<float> &ahead, const std::vector<float> &up, const std::vector<bool> *which, const std::vector<Uint8> *viewFrames[2]) {
-		float total = 0.0f;
-		for (int view = 0; view < 2; ++view)
+		// OXCE already supplies the torso bob. Plant the feet without translating
+		// the head or hands a second time when the knees bend. Blend the
+		// correction up the leg to keep the hips attached.
+		if (footNow < 1e8f)
 		{
-			const std::vector<Uint8> &frame = *viewFrames[view];
-			if (frame.empty()) continue;
-			std::fill(outline.begin(), outline.end(), 0);
-			for (size_t k = 0; k < own; k += 2)
+			const float delta = footStanding - footNow;
+			if (!routine.whole && routine.humanoid && hip > footNow)
 			{
-				if (which && !(*which)[k]) continue;
-				float column, row, nearness;
-				project(model.right[k], ahead[k], up[k], WalkViews[view], false, column, row, nearness);
-				const int c = (int)std::floor(column), r = (int)std::floor(row);
-				if (c >= 0 && r >= 0 && c < FrameSize && r < FrameSize) outline[r * FrameSize + c] = 1;
+				const float offset = -pose.bob * VOXELSCALE;
+				const float stretch = std::max(-0.9f, (offset - delta) / (hip - footNow));
+				for (size_t k = 0; k < count; ++k)
+					if (model.part[k] == VoxelUnitModel::Legs)
+						up[k] += delta + std::min(up[k] - footNow, hip - footNow) * stretch;
 			}
-			int both = 0, either = 0;
-			for (int i = 0; i < FrameSize * FrameSize; ++i)
-			{
-				both += outline[i] && frame[i];
-				either += outline[i] || frame[i];
-			}
-			total += either ? (float)both / either : 0.0f;
+			else for (float &height : up) height += delta;
 		}
-		return total;
 	};
-	std::vector<bool> legPoints(count);
-	for (size_t k = 0; k < count; ++k) legPoints[k] = model.part[k] == VoxelUnitModel::Legs;
+	WalkCycle<WalkPose> gait;
+	WalkCycle<double> arms[2];
+	std::vector<float> ahead, up;
 	for (int phase = 0; phase < 8; ++phase)
 	{
-		// the routine's walk: a stride either way, the knee bending as its leg swings forward, the arms against the legs
 		WalkPose pose;
 		for (int side = 0; side < 2; ++side)
 		{
-			const double cycle = 2.0 * Pi * (phase / 8.0 + (side == 0 ? 0.0 : 0.5));
+			const double cycle = 2.0 * Pi * (phase / 8.0 + (side ? 0.5 : 0.0));
 			pose.thigh[side] = LegSwing * std::cos(cycle);
 			pose.knee[side] = KneeBend * std::max(0.0, -std::sin(cycle));
-			pose.arm[side] = ArmSwing * std::cos(2.0 * Pi * phase / 8.0) * (side == 0 ? -1.0 : 1.0);
+			pose.arm[side] = -ArmSwing * std::cos(cycle);
 		}
 		pose.bob = routine.bob[phase];
-		std::vector<float> ahead, up;
-		if (frames.any)
+		const WalkTarget legFrames[] = {frames.legs[phase][0], frames.legs[phase][1]};
+		const bool fit = frames.any && (legFrames[0].ink || legFrames[1].ink);
+		if (fit && routine.whole)
 		{
-			// as the walk frames show it: for a body drawn on one frame, first its bob, all of it against the frames;
-			// then the legs (theirs, or all of it again) and each free arm against its own frames
-			const std::vector<Uint8> *legFrames[2] = { &frames.legs[phase][0], &frames.legs[phase][1] };
-			if (routine.whole)
+			double best = -1;
+			for (int bob = -1; bob <= 2; ++bob)
 			{
-				float best = -1.0f;
-				int bestBob = pose.bob;
-				for (int bob = -1; bob <= 2; ++bob)
-				{
-					pose.bob = bob;
-					posePoints(pose, ahead, up);
-					const float here = agreement(ahead, up, nullptr, legFrames);
-					if (here > best) { best = here; bestBob = bob; }
-				}
-				pose.bob = bestBob;
-			}
-			if (legs)
-			{
-				float best = -1.0f;
-				WalkPose bestPose = pose;
-				for (int stride = -4; stride <= 4; ++stride)
-					for (int kneeRight = 0; kneeRight <= 2; ++kneeRight)
-						for (int kneeLeft = 0; kneeLeft <= 2; ++kneeLeft)
-						{
-							WalkPose tried = pose;
-							tried.thigh[0] = stride * 7.5;
-							tried.thigh[1] = -stride * 7.5;
-							tried.knee[0] = kneeRight * 25.0;
-							tried.knee[1] = kneeLeft * 25.0;
-							posePoints(tried, ahead, up);
-							const float here = agreement(ahead, up, routine.whole ? nullptr : &legPoints, legFrames);
-							if (here > best) { best = here; bestPose = tried; }
-						}
-				pose = bestPose;
-			}
-			for (int side = 0; side < 2 && routine.armsSwing; ++side)
-			{
-				if (holds[side] || shoulder[side] <= -1e8f) continue;
-				const std::vector<Uint8> *armFrames[2] = { &frames.arms[phase][0][side], &frames.arms[phase][1][side] };
-				float best = -1.0f;
-				double bestSwing = pose.arm[side];
-				for (int swung = -4; swung <= 4; ++swung)
-				{
-					WalkPose tried = pose;
-					tried.arm[side] = swung * 7.5;
-					posePoints(tried, ahead, up);
-					const float here = agreement(ahead, up, &arm[side], armFrames);
-					if (here > best) { best = here; bestSwing = tried.arm[side]; }
-				}
-				pose.arm[side] = bestSwing;
+				WalkPose trial = pose;
+				trial.bob = bob;
+				posePoints(trial, ahead, up);
+				const double score = agreement(ahead, up, 0, legFrames);
+				if (score > best) { best = score; pose.bob = bob; }
 			}
 		}
-		posePoints(pose, ahead, up);
-		model.walkRight[phase] = model.right;
-		model.walkAhead[phase] = std::move(ahead);
-		model.walkUp[phase] = std::move(up);
+		if (fit && legs)
+		{
+			for (int stride = -4; stride <= 4; ++stride)
+				for (int right = 0; right <= 2; ++right)
+					for (int left = 0; left <= 2; ++left)
+					{
+						WalkPose trial = pose;
+						trial.thigh[0] = stride * 7.5;
+						trial.thigh[1] = -trial.thigh[0];
+						trial.knee[0] = right * 25.0;
+						trial.knee[1] = left * 25.0;
+						posePoints(trial, ahead, up);
+						gait.offer(phase, trial, agreement(ahead, up, routine.whole ? 0 : VoxelUnitModel::Legs, legFrames));
+					}
+		}
+		else gait.offer(phase, pose, 0);
+	}
+	// Silhouette agreement dominates. Prefer a continuous stride on close fits.
+	auto square = [](double x) { return x * x; };
+	auto poses = gait.solve([&](const WalkPose &a, const WalkPose &b) {
+		// A whole-body score dilutes the leg signal with a large, static torso.
+		const double weight = routine.whole ? 0.12 : 1.0;
+		return weight * (0.000035 * square(a.thigh[0] - b.thigh[0])
+			+ 0.000009 * (square(a.knee[0] - b.knee[0]) + square(a.knee[1] - b.knee[1])));
+	});
+	for (int side = 0; side < 2 && frames.any && routine.armsSwing; ++side)
+	{
+		if (holds[side] || shoulder[side] <= -1e8f) continue;
+		for (int phase = 0; phase < 8; ++phase)
+		{
+			const WalkTarget refs[] = {frames.arms[phase][0][side], frames.arms[phase][1][side]};
+			if (!refs[0].ink && !refs[1].ink) { arms[side].offer(phase, poses[phase].arm[side], 0); continue; }
+			for (int swung = -4; swung <= 4; ++swung)
+			{
+				WalkPose trial = poses[phase];
+				trial.arm[side] = swung * 7.5;
+				posePoints(trial, ahead, up);
+				arms[side].offer(phase, trial.arm[side], agreement(ahead, up, armParts[side], refs));
+			}
+		}
+		const auto swing = arms[side].solve([&](double a, double b) { return 0.00002 * square(a - b); });
+		for (int phase = 0; phase < 8; ++phase) poses[phase].arm[side] = swing[phase];
+	}
+	for (int phase = 0; phase < 8; ++phase)
+	{
+		posePoints(poses[phase], model.walkAhead.positions[phase], model.walkUp.positions[phase]);
+	}
+	// If smoothing hid a real stride, prefer each phase's best fit.
+	if (legs && frames.any && lostStride(model, frames))
+	{
+		const auto independent = gait.solve([](const WalkPose &, const WalkPose &) { return 0.0; });
+		for (int t = 0; t < 8; ++t)
+		{
+			auto pose = independent[t];
+			for (int side = 0; side < 2; ++side) pose.arm[side] = poses[t].arm[side];
+			posePoints(pose, model.walkAhead.positions[t], model.walkUp.positions[t]);
+		}
 	}
 }
 
@@ -3623,7 +3788,7 @@ bool walkMoving(const std::vector<Uint8> &stand, const std::vector<Uint8> *const
 	for (int phase = 0; phase < 8; ++phase)
 	{
 		const std::vector<Uint8> &frame = *walk[phase];
-		if ((int)frame.size() != FrameSize * FrameSize) return false;
+		if ((int)frame.size() != FrameSize * FrameSize || std::none_of(frame.begin(), frame.end(), [](Uint8 c) { return c != 0; })) return false;
 		auto drawn = [&](int column, int row) { return column >= 0 && row >= 0 && column < FrameSize && row < FrameSize && frame[row * FrameSize + column] != 0; };
 		int fewest = -1, shiftAcross = 0, shiftUp = 0;
 		for (int dy = -WalkShiftUp; dy <= WalkShiftUp; ++dy)
@@ -3734,6 +3899,36 @@ bool onWalkLegs(const std::vector<Uint8> &legs, int d, float right, float ahead,
 	return false;
 }
 
+/// Classify only the moving lower body. Two views must agree, and both
+/// feet must survive. Keep explicit table entries even for asymmetric art.
+/// Deliberately run after sculpting and painting so automatic inference
+/// cannot change the standing shape, colours, held items or hit volume.
+bool inferWalkingLegs(VoxelUnitModel &model, const std::vector<Uint8> masks[2], std::vector<Uint8> &original)
+{
+	std::vector<Uint8> proposal = model.part;
+	size_t candidates = 0, moved = 0;
+	float ground = 1e9f, feet[2] = { 1e9f, 1e9f };
+	for (size_t k = 0; k < proposal.size(); ++k)
+	{
+		if (proposal[k] != VoxelUnitModel::Legs) continue;
+		++candidates;
+		ground = std::min(ground, model.up[k]);
+		if (onWalkLegs(masks[0], Front, model.right[k], model.ahead[k], model.up[k])
+			&& onWalkLegs(masks[1], RightSide, model.right[k], model.ahead[k], model.up[k]))
+		{
+			float &foot = feet[model.right[k] > 0.0f];
+			foot = std::min(foot, model.up[k]);
+			++moved;
+		}
+		else proposal[k] = VoxelUnitModel::Torso;
+	}
+	// A few isolated pixels, or a nearly identical split, are weak evidence.
+	if (moved < 8 || moved * 10 > candidates * 9 || std::max(feet[0], feet[1]) > ground + VOXELSCALE) return false;
+	original = std::move(model.part);
+	model.part = std::move(proposal);
+	return true;
+}
+
 /// Where across the legs found by the walk part (see makeWalk's legSplit): in the lower half of the legs, where they
 /// stand apart, the middle of the widest gap across between their voxels, if it is a voxel or more wide; else the body's
 /// middle.
@@ -3754,6 +3949,17 @@ float walkLegsApart(const VoxelUnitModel &model)
 	for (size_t i = 1; i < across.size(); ++i)
 		if (across[i] - across[i - 1] > widest) { widest = across[i] - across[i - 1]; split = (across[i] + across[i - 1]) * 0.5f; }
 	return widest >= 1.0f * VOXELSCALE ? split : 0.0f;
+}
+
+/// Check both proposals on the front silhouette. Joint angles were
+/// fitted to two other views, so this one can break ties independently.
+double strideAgreement(const VoxelUnitModel &model, const WalkFrames &frames)
+{
+	WalkMatch match{model, std::min(model.addedFrom, model.part.size())};
+	double total = 0;
+	for (int t = 0; t < 8; ++t)
+		total += match.score(model.aheadAt(t), model.upAt(t), 0, frames.front[t], Front);
+	return total;
 }
 
 /// "parts: colours": a colour group (a block of 16 palette shades) is a part of its own if its walk views' standing
@@ -5263,7 +5469,7 @@ static std::unique_ptr<VoxelUnitModel> reliefModel(const PartFrames &part, const
 	// (Named so, an upright walker, the 40k mod's Tyranid: its legs, as a carved one-frame walker's, below WholeHip of its
 	// height and off its middle, swung as its walk frames have them (see makeWalk); made from its front drawing it stood
 	// still as it walked. One the mod makes so by itself, drawn the same from every side, stands as it is.)
-	if ((routine.traits & NamedReliefTrait) && routine.humanoid)
+	if (routine.traits.namedRelief && routine.humanoid)
 	{
 		float top = 0.0f, side = 0.0f;
 		for (size_t k = 0; k < count; ++k) top = std::max(top, model->up[k]);
@@ -5285,15 +5491,6 @@ static std::unique_ptr<VoxelUnitModel> reliefModel(const PartFrames &part, const
 		// (and "parts: colours", see colourPartGroups)
 		if (routine.colourParts) keepColourParts(*model, colourPartGroups(part, walks));
 		makeWalk(*model, routine, false, false, walks, false, legsWalked ? walkLegsApart(*model) : 0.0f);
-	}
-	else
-	{
-		for (int phase = 0; phase < 8; ++phase)
-		{
-			model->walkRight[phase] = model->right;
-			model->walkAhead[phase] = model->ahead;
-			model->walkUp[phase] = model->up;
-		}
 	}
 	makeFalls(*model, deaths, corpse, lying, palette, false, false);
 	return model;
@@ -6361,11 +6558,13 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	// by what its walk moves, from the front and the right side, and the colour groups that are parts of their own;
 	// read from its drawings as drawn, before their outlines go. See walkLegsOf and colourPartGroups.)
 	std::vector<Uint8> walkLegs[2];
-	const bool legsWalked = routine.legsByWalk && routine.whole && !routine.big && routine.humanoid && routine.legsSwing && walkLegsOf(parts[0], walks, false, walkLegs);
+	const bool detectedLegs = (routine.legsByWalk || !walks.front[0].empty()) && routine.whole && !routine.big
+		&& routine.humanoid && routine.legsSwing && walkLegsOf(parts[0], walks, false, walkLegs);
+	bool legsWalked = routine.legsByWalk && detectedLegs;
 	const Uint16 partGroups = routine.colourParts && routine.whole && !routine.big ? colourPartGroups(parts[0], walks) : 0;
 	// (A tank the unit table names "shape: tank", hull, turret and gun drawn in one picture a side: two boxes fitted to
 	// its drawings, see boxTank. Drawn by a walker's routine, it walks on no legs.)
-	const bool boxed = routine.big && routine.whole && (routine.traits & 524288) != 0;
+	const bool boxed = routine.big && routine.whole && routine.traits.boxTank;
 	// (a hull: a big unit that doesn't walk. One drawn by a walker's routine but without walk frames is a hull too: XPiratez's
 	// truck turret, a turret drawn by the Sectopod's routine that never moves.)
 	const bool bigHull = routine.big && (boxed || !(routine.legsSwing && walks.any));
@@ -6377,7 +6576,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	// wire: carved from its eight drawings its ring and post went, thin as they are, and what was left of the gun hung
 	// in the air, a lump: "turret hovers, when it shouldn't. Also, could use barrel definition", a player, GitHub issue
 	// #250. The same block, standing on the floor, with its gun.)
-	const bool smallTurret = routine.whole && !routine.big && (routine.traits & 32768) != 0;
+	const bool smallTurret = routine.whole && !routine.big && routine.traits.smallTurret;
 	const bool turret = (routine.big && routine.still) || smallTurret;
 	// (A tank: a hull with a turret of its own, whose drawings are on the left arm's frames, see VoxelUnits::modelFor.
 	// Each is made a plain block as a turret is, the hull's and on it the turret's with its barrel, and painted from all
@@ -6392,13 +6591,13 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	// 0.43 of outline in common: fatter seen from the quarters), and stay as they were.)
 	const bool fourSided = routine.big && !bigHull && routine.sides;
 	SlantOnly = routine.big && !bigHull;
-	RoundTrunk = (routine.traits & 1) != 0;
+	RoundTrunk = routine.traits.roundTrunk;
 	// (the unit table's "sculpt: profiles": shaped by the drawings from front, back and sides, see roundByDiagonals)
 	// (and a big walker drawn on one frame so named: XCF's Chryssalid mother, see the tail below)
-	const bool profiles = (routine.traits & ProfilesTrait) != 0 && (!routine.big || (routine.whole && !bigHull && !boxed));
+	const bool profiles = routine.traits.profiles && (!routine.big || (routine.whole && !bigHull && !boxed));
 	const bool bigProfiles = profiles && routine.big;
-	EarsApart = (routine.traits & 131072) != 0;
-	Feminine = (routine.traits & 1048576) != 0;
+	EarsApart = routine.traits.earsApart;
+	Feminine = routine.traits.feminine;
 	SweptTailCells.clear();
 	TubeTailGroup = -1;
 	// (A long body on four legs, a dog or a cat, named so by the mod's rules: made from its side drawings, see longBody
@@ -6406,7 +6605,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	// (a long body: a beast the mod's rules name; and any thin thing drawn longer than wide, a snake: see profile)
 	// (A creature on thin legs spread round it, the unit table's "legs: N": how many a side; see spreadLegs. No long
 	// body, whatever else the table calls it.)
-	const int legsASide = routine.whole && !turret && !tank ? (routine.traits >> 4) & 7 : 0;
+	const int legsASide = routine.whole && !turret && !tank ? routine.traits.legsPerSide : 0;
 	LegThinNow = legsASide ? legThin(parts[0]) : LegThin;
 	const bool beast = routine.whole && !routine.big && !smallTurret && !legsASide && longBody(parts[0]) && (routine.beast || thinDrawing(parts[0]));
 	LongReading longReading = beast ? readLong(parts[0], routine.beast) : LongReading(); // (its length is found with its shape: see longShape)
@@ -6430,9 +6629,9 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 
 	// (A turret's or a tank's gun: see findGun. How many barrels the unit table says it has, the word "barrels:"; none
 	// said, as many as its drawings show, one or two.)
-	const int barrelsWanted = ((routine.traits >> 8) & 7) - 1;
-	const bool gunSides = (routine.traits & 4194304) != 0; // (its barrels on the turret's sides, by the unit table: see findGun)
-	const int turretTurn = (routine.traits >> 11) & 7; // (a tank's turret turned from its hull, eighths of a turn to the right)
+	const int barrelsWanted = routine.traits.barrels;
+	const bool gunSides = routine.traits.gunSides; // (its barrels on the turret's sides, by the unit table: see findGun)
+	const int turretTurn = routine.traits.turretTurn; // (a tank's turret turned from its hull, eighths of a turn to the right)
 	Gun mounted;
 	PartFrames gunFrames;
 	bool gunFound = false;
@@ -6580,7 +6779,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		// or a pack drawn above where the arms' frames begin read as one cut a slab out of the upper back, X-COM's own
 		// soldiers' in Personal Armour too; a player, GitHub issue #291: "distortions like this should be checked across the
 		// board with the model forming algo".)
-		const bool chinLooked = !(routine.traits & 262144) && !routine.standard;
+		const bool chinLooked = !routine.traits.neckNone && !routine.standard;
 		headAndTorso(parts[0], chinLooked ? chinEnd(parts[0], parts[1], parts[2]) : -1, torso, neck, routine.torsoDepth);
 		// (and a body the table names "sculpt: profiles": by its drawings from front, back and sides, the diagonal ones
 		// rounding it, see roundByDiagonals; unless those four leave under ProfilesKept of what all eight do: drawings
@@ -6759,9 +6958,9 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		// (a tail drawn with the legs, by the unit table: "tail: drawn" in the body's middle, "tail: swept" apart, see sweptTail)
 		// ("tail: tube": the tail's own pixels taken out of the legs' drawings, and made apart, see splitTail and tubeTail)
 		PartFrames tubeLegs, tubeOnly;
-		const bool tube = PartCodes[p] == VoxelUnitModel::Legs && (routine.traits & TubeTailTrait) && splitTail(parts[p], parts[0], tubeLegs, tubeOnly);
+		const bool tube = PartCodes[p] == VoxelUnitModel::Legs && routine.traits.tubeTail && splitTail(parts[p], parts[0], tubeLegs, tubeOnly);
 		const PartFrames &drawnPart = tube ? tubeLegs : parts[p];
-		const int tail = PartCodes[p] != VoxelUnitModel::Legs || tube ? 0 : (routine.traits & 2097152) ? 2 : (routine.traits & 4) ? 1 : 0;
+		const int tail = PartCodes[p] != VoxelUnitModel::Legs || tube ? 0 : routine.traits.sweptTail ? 2 : routine.traits.drawnTail ? 1 : 0;
 		// (a tube tail's legs as a swept tail's: a side drawing's row is the widest of its runs, the other leg's stride and
 		// what is left of the tail beside it no second leg)
 		std::vector<Uint8> shape = limb(drawnPart, PartCodes[p] == VoxelUnitModel::LeftArm ? LeftSide : RightSide, tube ? 2 : tail);
@@ -6889,7 +7088,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	// the hair, a few voxels high and a voxel or two deep: "slot in back", a player, GitHub issue #245, of XPiratez's
 	// slave soldiers, and "segmented back slot" of the 40k mod's Eldar (#233). Behind the body's middle, an empty
 	// stretch of a column of cells with the trunk above it and below, BackSlot high at most, is the trunk's.
-	if ((routine.traits & 16384) && !routine.whole && !routine.big)
+	if (routine.traits.smoothBack && !routine.whole && !routine.big)
 	{
 		const int slot = std::max(1, (int)std::floor(BackSlot / Cell));
 		for (int across = 0; across < GridAcross; ++across)
@@ -7001,7 +7200,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		// (the thigh as drawn, from the knee to the hip), as deep as the piece's top, at a depth going evenly from the
 		// piece's to the body's. A body with no such piece is made as before; the unit table's "pieces: dropped"
 		// drops them, as before.)
-		if (sizes.size() > 1 && !beast && !routine.whole && !routine.big && parts[3].any && !(routine.traits & 8388608))
+		if (sizes.size() > 1 && !beast && !routine.whole && !routine.big && parts[3].any && !routine.traits.piecesDropped)
 		{
 			for (int round = 0; round < MendRounds && sizes.size() > 1; ++round)
 			{
@@ -7089,7 +7288,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	// draws in under the chest, row by row, to hips narrower still; the fullest row near the trunk's foot is the one
 	// under the bust, and its section carried down to the hips was a block from chest to crotch: the same belly, see
 	// headAndTorso.)
-	if (!routine.whole && !routine.big && !(routine.traits & 65536))
+	if (!routine.whole && !routine.big && !routine.traits.waistDrawn)
 	{
 		std::vector<int> torsoCells(GridUp, 0), legCells(GridUp, 0);
 		for (int across = 0; across < GridAcross; ++across)
@@ -7126,7 +7325,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 
 	// (A head of face and hair, the unit table's "head: face" for the units it names, where no standard humanoid found
 	// the head: of a body drawn in parts, the head is the torso above where its arms begin.)
-	if ((routine.traits & 2) && headBottom > 1e8f && !routine.whole && !routine.big)
+	if (routine.traits.faceHead && headBottom > 1e8f && !routine.whole && !routine.big)
 	{
 		int shoulders = FrameSize;
 		for (int p : { 1, 2 })
@@ -7136,7 +7335,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	// (pressed flatter, the unit table's "flat:" for the units it names: see pressFlat; else a saucer found by its shape,
 	// a unit two tiles by two that flies: see saucerCones)
 	float flatTop = routine.flatTop, flatUnder = routine.flatUnder;
-	if (routine.big && (routine.traits & 67108864) && !(routine.traits & 33554432) && drawnAlike(parts) >= SaucerAlike) saucerCones(owner, flatTop, flatUnder);
+	if (routine.big && routine.traits.flies && !routine.traits.flatSpecified && drawnAlike(parts) >= SaucerAlike) saucerCones(owner, flatTop, flatUnder);
 	if (flatTop < 1.0f || flatUnder < 1.0f) pressFlat(owner, flatTop, flatUnder);
 	// The standard humanoid (see standardBody): a person, a unit the table names so, that walks on two legs, made from
 	// its drawings so far, is made again as a humanoid is built: its trunk, a neck, a head, round limbs, feet. Not one
@@ -7158,7 +7357,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		standardBody(owner, routine.whole, !routine.kneeling, standardArms, (routine.arms & 1) != 0, parts[routine.whole ? 0 : 3], headBottom);
 	}
 	// (a waist as drawn but whole, by the unit table: see slimWaist)
-	if ((routine.traits & SlimWaistTrait) && !routine.whole && !routine.big) slimWaist(owner);
+	if (routine.traits.slimWaist && !routine.whole && !routine.big) slimWaist(owner);
 
 	// The voxels: each a filled cell of the grid, a little cube; drawn side by side they pack without a gap. Kept are the
 	// cells of the body's skin: those with an empty cell beside them, and those that are skin in some view. (Seen from
@@ -7486,7 +7685,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		// (and a body on one frame the unit table names "paint: hull": a small saucer is no standing figure with a front
 		// and a back, and painted as one it had its drawings' lowest rows, a visor in its rim, under it: "the blue paint
 		// on the underside, when it should be a frontal visor", a player, GitHub issue #236)
-		const bool hull = turret || beast || tank || (routine.whole && routine.big && !fourSided) || (routine.whole && (routine.traits & 8));
+		const bool hull = turret || beast || tank || (routine.whole && routine.big && !fourSided) || (routine.whole && routine.traits.hullPaint);
 		// (an animal's face, see below: the cells furthest ahead and furthest back on each line along the body)
 		std::vector<int> foremost, rearmost;
 		if (beast && routine.beast)
@@ -7546,7 +7745,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 			// the rest of a body is, the half of the head nearer the front took the front drawing: the face's skin ran
 			// back to the ears and up over an egg fuller than the drawn head. The owner, of the female civilian: "bald",
 			// "keep only face from frontal. The rest of the head is hair!")
-			const bool onHead = (routine.standard || (routine.traits & 2)) && model->part[k] == VoxelUnitModel::Torso && model->up[k] >= headBottom;
+			const bool onHead = (routine.standard || routine.traits.faceHead) && model->part[k] == VoxelUnitModel::Torso && model->up[k] >= headBottom;
 			// (the top of a person's head: the back drawing's too, along the slant, as that drawing shows the crown)
 			const int painting = facesUp && !routine.backTop ? 1 : 0;
 			// (each direction's camera: towards its nearness, see project)
@@ -7770,7 +7969,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		mountBarrels(*model, owner, mounted, tank ? PartCodes[1] : PartCodes[0], level, tank && !boxed ? turretTurn : 0, gunFrames, palette);
 	}
 	// (a kneeling body sat low, by the unit table: see sitLow)
-	if (routine.kneeling && (routine.traits & 128) && !routine.whole && !routine.big) sitLow(*model, owner);
+	if (routine.kneeling && routine.traits.kneelLow && !routine.whole && !routine.big) sitLow(*model, owner);
 	makeHits(*model, owner, solidOnTop);
 	const bool rightHolds = placed[0] || (placed[1] && items[1].twoHanded && !places[1].upright);
 	const bool leftHolds = placed[1] || (placed[0] && items[0].twoHanded && !places[0].upright);
@@ -7785,12 +7984,28 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	}
 	// ("parts: colours": what of the legs is painted in a part's colours is the body's, see colourPartGroups)
 	keepColourParts(*model, partGroups);
-	// (legs found by the walk swing each as one, about where they stand apart: see walkLegsApart)
-	makeWalk(*model, routine, leftHolds, rightHolds, walks, beast, legsWalked ? walkLegsApart(*model) : 0.0f);
+	makeWalk(*model, routine, leftHolds, rightHolds, walks, beast, legsWalked ? walkLegsApart(*model) : 0.0f, &parts[0]);
+	if (detectedLegs && !routine.legsByWalk && !beast && !tank && !turret && !smallTurret)
+	{
+		std::vector<Uint8> original;
+		if (inferWalkingLegs(*model, walkLegs, original))
+		{
+			const double baseline = strideAgreement(*model, walks);
+			auto ahead = std::move(model->walkAhead), up = std::move(model->walkUp);
+			makeWalk(*model, routine, leftHolds, rightHolds, walks, false, walkLegsApart(*model), &parts[0]);
+			// Ignore differences below a quarter of a percentage point per phase.
+			if (strideAgreement(*model, walks) <= baseline + 8 * 0.0025)
+			{
+				model->part.swap(original);
+				model->walkAhead = std::move(ahead);
+				model->walkUp = std::move(up);
+			}
+		}
+	}
 	// (a small turret's wreck is its own block too, as a big turret's: its corpse's picture laid flat on the floor as a
 	// body's is was "a big metal smear", the same issue)
 	makeFalls(*model, deaths, corpse, lying, palette, routine.big || smallTurret, bigHull || smallTurret, routine.beast || legsASide,
-		routine.big && !(routine.traits & 16777216) ? WreckTallest * VOXELSCALE : 0.0f);
+		routine.big && !routine.traits.wreckTall ? WreckTallest * VOXELSCALE : 0.0f);
 	return model;
 }
 
@@ -7842,12 +8057,20 @@ bool VoxelUnitModel::FallShape::hitAt(float across, float along, float height) c
 void VoxelBodies::writeModel(const VoxelUnitModel &model, const std::string &base)
 {
 	const size_t count = model.part.size();
+	// Diagnostic geometry is independent of sprite colours and of pose compression.
+	if (FILE *file = std::fopen((base + ".hits").c_str(), "wb"))
+	{
+		std::fwrite(model.hitFrom, sizeof(int), 3, file);
+		std::fwrite(model.hitSize, sizeof(int), 3, file);
+		std::fwrite(model.hits.data(), sizeof(Uint16), model.hits.size(), file);
+		std::fclose(file);
+	}
 	if (FILE *file = std::fopen((base + ".points").c_str(), "w"))
 	{
 		for (size_t k = 0; k < count; ++k)
 		{
 			std::fprintf(file, "%.2f %.2f %.2f %d", model.right[k], model.ahead[k], model.up[k], model.part[k]);
-			for (int slot = 0; slot < 16; ++slot) std::fprintf(file, " %d", model.colours[k * 16 + slot]);
+			for (int slot = 0; slot < 16; ++slot) std::fprintf(file, " %d", model.colour(k, slot % 8, slot < 8));
 			std::fprintf(file, " %d %d\n", model.views.empty() ? 0xFFFF : model.views[k], k >= model.addedFrom);
 		}
 		std::fclose(file);
@@ -7855,7 +8078,7 @@ void VoxelBodies::writeModel(const VoxelUnitModel &model, const std::string &bas
 	if (FILE *file = std::fopen((base + ".walk").c_str(), "w"))
 	{
 		for (int phase = 0; phase < 8; ++phase)
-			for (size_t k = 0; k < count; ++k) std::fprintf(file, "%d %.2f %.2f %.2f\n", phase, model.walkRight[phase][k], model.walkAhead[phase][k], model.walkUp[phase][k]);
+			for (size_t k = 0; k < count; ++k) std::fprintf(file, "%d %.2f %.2f %.2f\n", phase, model.right[k], model.aheadAt(phase)[k], model.upAt(phase)[k]);
 		std::fclose(file);
 	}
 	// (each of the fall's shapes as a body of its own: fall0, fall1, ... in the .points' form)

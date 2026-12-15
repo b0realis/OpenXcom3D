@@ -249,7 +249,7 @@ struct VoxelUnits::Job
 	int arms = 0; // (its arms outside the body, coloured along their length, by the unit table: see Routine)
 	bool standard = false; // (a person, made the standard humanoid, by the unit table: see Routine)
 	bool sides = false; // (a big walker cut by its four drawings from front, back and sides, by the unit table: see Routine)
-	int traits = 0; // (a round trunk, a head of face and hair, by the unit table: see Routine)
+	VoxelTraits traits;
 	float tankHull = 0.0f, tankTop = 0.0f; // (a tank's deck and top, voxels: see Routine)
 	float flatTop = 1.0f, flatUnder = 1.0f; // (pressed flatter above and under its widest level, by the unit table: see Routine)
 	bool legsByWalk = false; // (its legs by what its walk moves, by the unit table: see Routine)
@@ -601,19 +601,6 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 					walks.arms[phase][view][1] = pixelsOf(frames[1].get());
 				}
 			}
-			// (and from the front, all of it, for a walker drawn on one frame that the unit table names "walk: frames": its
-			// legs are what its walk moves, see VoxelBodies::Routine::legsByWalk; no other unit's frames are drawn so)
-			if (look.legsByWalk == 1 && routine->whole && !routine->big)
-			{
-				for (auto &frame : frames) frame->clear();
-				unitSprite.setViewRotation(Front - unit->getDirection());
-				unitSprite.setWalkOverride(phase);
-				unitSprite.setPartCapture(capture);
-				unitSprite.draw(unit, 0, 16, 8, 0, mask, false);
-				unitSprite.setPartCapture(nullptr);
-				unitSprite.setWalkOverride(-1);
-				walks.front[phase] = pixelsOf(frames[0].get());
-			}
 		}
 		walks.any = true;
 	}
@@ -622,6 +609,31 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		unitSprite.setPartCapture(nullptr);
 		unitSprite.setWalkOverride(-1);
 		walks = WalkFrames();
+	}
+	// Front views are optional. A missing frame in this direction must
+	// not discard a valid two-view walk. Preserve explicit mod opt-outs.
+	const bool infer = routine->humanoid && look.legsByWalk < 0 && look.colourParts < 0
+		&& look.beast != 1 && look.smallTurret != 1 && look.boxTank != 1 && look.relief != 1;
+	if (walks.any && routine->whole && !routine->big && (infer || look.legsByWalk == 1))
+	try
+	{
+		unitSprite.setViewRotation(Front - unit->getDirection());
+		for (int phase = 0; phase < 8; ++phase)
+		{
+			for (auto &frame : frames) frame->clear();
+			unitSprite.setWalkOverride(phase);
+			unitSprite.setPartCapture(capture);
+			unitSprite.draw(unit, 0, 16, 8, 0, mask, false);
+			unitSprite.setPartCapture(nullptr);
+			unitSprite.setWalkOverride(-1);
+			walks.front[phase] = pixelsOf(frames[0].get());
+		}
+	}
+	catch (const Exception &)
+	{
+		unitSprite.setPartCapture(nullptr);
+		unitSprite.setWalkOverride(-1);
+		for (auto &frame : walks.front) frame.clear();
 	}
 	// A unit whose standing drawing changes shape with the battle's animation frame (the game's routine draws a frame
 	// of it for each: the Silacoid and the Celatid pulse; or a mod's script picks its sprite by it: X-Com Files'
@@ -989,11 +1001,10 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		const Uint8 kneel[2] = { 'k', 1 };
 		hashBytes(hash, kneel, 2);
 	}
-	// (its legs by what its walk moves, by the unit table, and its walk's frames from the front drawn for it: only said of
-	// a unit hashed in, as above)
-	if (look.legsByWalk == 1)
+	// Distinguish automatic and explicitly requested fitting in the shared model cache.
+	if (look.legsByWalk == 1 || !walks.front[0].empty())
 	{
-		const Uint8 walked[2] = { 'L', 1 };
+		const Uint8 walked[2] = { 'L', (Uint8)(look.legsByWalk == 1 ? 1 : 2) };
 		hashBytes(hash, walked, 2);
 		for (const auto &frame : walks.front) hashBytes(hash, frame.data(), frame.size());
 	}
@@ -1038,46 +1049,34 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		job->arms = std::max(look.arms, 0);
 		job->standard = look.standard == 1;
 		job->sides = look.frontal == 2;
-		job->traits = (look.roundTrunk == 1 ? 1 : 0) | (look.faceHead == 1 ? 2 : 0) | (look.tail == 1 ? 4 : 0) | (look.hullPaint == 1 ? 8 : 0) | (look.legs > 0 ? (look.legs / 2) << 4 : 0);
-		if (relief && look.relief == 1) job->traits |= 1073741824; // (named so: an upright walker walks, see reliefModel)
-		// (and a turret's barrels by the unit table, one more than the count: 0 nothing said; a tank's turret's turn
-		// from its hull: see VoxelBodies::makeModel)
-		job->traits |= (look.barrels >= 0 ? (std::min(look.barrels, 4) + 1) << 8 : 0) | (std::get<7>(key) & 7) << 11;
-		// (kneeling, sat low, by the unit table: see sitLow in FirstPersonVoxelBodies.cpp)
-		if (look.kneelLow == 1 && unit->isKneeled()) job->traits |= 128;
-		// (a smooth back, by the unit table: see makeModel)
-		if (look.smoothBack == 1) job->traits |= 16384;
-		// (a small turret, by the unit table: see makeModel)
-		if (look.smallTurret == 1 && !unit->getArmor()->allowsMoving()) job->traits |= 32768;
-		// (a waist as drawn, by the unit table: see makeModel)
-		if (look.waistDrawn == 1 || look.waistDrawn == 2) job->traits |= 65536;
-		// (a waist as drawn but no thinner than a share of the hips and the chest, by the unit table: see slimWaist in
-		// FirstPersonVoxelBodies.cpp)
-		if (look.waistDrawn == 2) job->traits |= 268435456;
-		// (shaped by the drawings from front, back and sides, by the unit table: see roundByDiagonals there)
-		if (look.frontal == 3) job->traits |= 134217728;
-		// (ears apart, by the unit table: see profile in FirstPersonVoxelBodies.cpp)
-		if (look.earsApart == 1) job->traits |= 131072;
-		// (no chin and neck looked for, by the unit table: see makeModel in FirstPersonVoxelBodies.cpp)
-		if (look.neckNone == 1) job->traits |= 262144;
-		// (a tank of two boxes fitted to its drawings, by the unit table: see boxTank in FirstPersonVoxelBodies.cpp)
-		if (look.boxTank == 1 && routine->big) job->traits |= 524288;
-		// (a feminine figure, by the unit table: see standardBody in FirstPersonVoxelBodies.cpp)
-		if (look.feminine == 1) job->traits |= 1048576;
-		// (a tail swept off to a side, by the unit table: see sweptTail in FirstPersonVoxelBodies.cpp)
-		if (look.tail == 2) job->traits |= 2097152;
-		// (a tail in a colour of its own made as a tube apart from the back and the legs, by the unit table: see tubeTail there)
-		if (look.tail == 3) job->traits |= 536870912;
-		// (a turret's barrels on its sides, as rocket racks, by the unit table: see findGun)
-		if (look.gunSides == 1) job->traits |= 4194304;
-		// (a cut-off piece of the legs dropped, as before 1.18, by the unit table: see makeModel in FirstPersonVoxelBodies.cpp)
-		if (look.piecesDropped == 1) job->traits |= 8388608;
-		// (a big unit's wreck as tall as its picture stands, as before 1.18, by the unit table: see makeFalls there)
-		if (look.wreckTall == 1) job->traits |= 16777216;
-		// (pressed flatter by the unit table, or not, even "flat: 100"; and a unit that flies: a saucer found by its shape
-		// is pressed only so, see saucerCones there)
-		if (look.flatTop != -1 || look.flatUnder != -1) job->traits |= 33554432;
-		if (unit->getMovementType() == MT_FLY) job->traits |= 67108864;
+		// Resolve once on the game thread. The worker needs no live unit
+		// or ruleset and leaves manual vehicle geometry authoritative.
+		auto &traits = job->traits;
+		traits.roundTrunk = look.roundTrunk == 1;
+		traits.faceHead = look.faceHead == 1;
+		traits.drawnTail = look.tail == 1;
+		traits.sweptTail = look.tail == 2;
+		traits.tubeTail = look.tail == 3;
+		traits.legsPerSide = std::clamp(look.legs / 2, 0, 7);
+		traits.kneelLow = look.kneelLow == 1 && unit->isKneeled();
+		traits.smoothBack = look.smoothBack == 1;
+		traits.waistDrawn = look.waistDrawn == 1 || look.waistDrawn == 2;
+		traits.slimWaist = look.waistDrawn == 2;
+		traits.earsApart = look.earsApart == 1;
+		traits.neckNone = look.neckNone == 1;
+		traits.feminine = look.feminine == 1;
+		traits.namedRelief = relief && look.relief == 1;
+		traits.profiles = look.frontal == 3;
+		traits.piecesDropped = look.piecesDropped == 1;
+		traits.wreckTall = look.wreckTall == 1;
+		traits.flatSpecified = look.flatTop != -1 || look.flatUnder != -1;
+		traits.flies = unit->getMovementType() == MT_FLY;
+		traits.hullPaint = look.hullPaint == 1;
+		traits.smallTurret = look.smallTurret == 1 && !unit->getArmor()->allowsMoving();
+		traits.boxTank = look.boxTank == 1 && routine->big;
+		traits.barrels = std::clamp(look.barrels, -1, 4);
+		traits.turretTurn = std::get<7>(key) & 7;
+		traits.gunSides = look.gunSides == 1;
 		job->tankHull = tankHull;
 		job->tankTop = tankTop;
 		job->flatTop = flatTop / 100.0f;
@@ -1464,6 +1463,42 @@ void VoxelUnits::clear()
 	_spriteWaitLongest = 0;
 }
 
+/// Keep the first copy of each distinct coordinate array. Empty means rest.
+void VoxelUnitModel::WalkAxis::compact(const std::vector<float> &rest)
+{
+	for (int t = 0; t < 8; ++t)
+	{
+		auto &values = positions[t];
+		if (values.empty()) continue;
+		if (values != rest)
+		{
+			int earlier = 0;
+			while (earlier < t && values != positions[earlier]) ++earlier;
+			if (earlier == t) continue;
+			source[t] = (Uint8)earlier;
+		}
+		std::vector<float>().swap(values);
+	}
+}
+
+/// The builder owns the finished model until publication. Discard only
+/// exact duplicates, after held items, view masks and animation are final.
+void VoxelUnitModel::compact()
+{
+	walkAhead.compact(ahead);
+	walkUp.compact(up);
+	if (std::all_of(views.begin(), views.end(), [](Uint16 v) { return v == 0xffff; }))
+		std::vector<Uint16>().swap(views);
+	if (colourStep != 16 || colours.size() != 16 * part.size()) return;
+	for (size_t i = 0; i < colours.size(); i += 16)
+		for (size_t j = 1; j < 16; ++j)
+			if (colours[i] != colours[i + j]) return;
+	std::vector<Uint8> single(part.size());
+	for (size_t k = 0; k < part.size(); ++k) single[k] = colours[k * 16];
+	colours.swap(single);
+	colourStep = 1;
+}
+
 /**
  * The builder's loop, on its own thread: makes the bodies queued, one at a time, and hands them over (see collect),
  * until stopped. (The grid a body is made on is the builder's alone: see useGrid.)
@@ -1641,13 +1676,14 @@ void VoxelUnits::build()
 			made.ahead = std::move(shape->ahead);
 			made.up = std::move(shape->up);
 			made.colour.resize(made.right.size());
-			for (size_t k = 0; k < made.colour.size(); ++k) made.colour[k] = shape->colours[k * 16];
+			for (size_t k = 0; k < made.colour.size(); ++k) made.colour[k] = shape->colour(k, 0, true);
 			made.hits.assign(shape->hits.size(), 0);
 			for (size_t k = 0; k < shape->hits.size(); ++k) made.hits[k] = shape->hits[k] != 0;
 			std::copy(shape->hitFrom, shape->hitFrom + 3, made.hitFrom);
 			std::copy(shape->hitSize, shape->hitSize + 3, made.hitSize);
 			model->frames.push_back(std::move(made));
 		}
+		if (model) model->compact();
 		if (const char *folder = std::getenv("OXC3D_VOXELDUMP")) dump(*job, model.get(), folder);
 		std::lock_guard<std::mutex> lock(_mutex);
 		--_building;
@@ -1659,11 +1695,11 @@ void VoxelUnits::build()
  * A developer's aid (the environment variable OXC3D_VOXELDUMP names a folder): writes what a body was made from and
  * what it is, as unit<id>_<status>[k] (k: kneeling) and these endings: .frames (the parts' frames, 6 parts x 8
  * directions x 64x64, then the two items' pictures: width, height, pixels), .deaths (the death frames and the corpse's
- * picture), .walkframes (the walk's frames: phase x view x legs, right arm, left arm; .walkfront, of a unit the unit
- * table names "walk: frames", each phase's from the front), .composite (the parts laid over
+ * picture), .walkframes (the walk's frames: phase x view x legs, right arm, left arm; .walkfront, extra front
+ * views for one-piece walkers), .composite (the parts laid over
  * each other, as the game draws them, for each direction: a unit drawn in parts), .job (its drawing routine, pose and
- * items, its death frames' count and the palette), and the body (see writeModel: .points, .walk, .fall). The viewers
- * in tools/voxel_units read them, and tools/voxel_units/rebuild makes the body again from them.
+ * items, its death frames' count and the palette), and the body (see writeModel: .points, .walk, .fall, .hits).
+ * Use tools/voxel_units/compare.py to measure silhouettes and compare hit volumes.
  * @param job What the body was made from.
  * @param model The body (or null: none could be made).
  * @param folder Where to write.
@@ -1711,7 +1747,7 @@ void VoxelUnits::dump(const Job &job, const VoxelUnitModel *model, const char *f
 	if (FILE *file = std::fopen((base + ".job").c_str(), "w"))
 	{
 		std::fprintf(file, "routine %d whole %d big %d aiming %d twoHanded %d %d deaths %d corpse %d beast %d torso %d top %d frontal %d relief %d melee %d %d arms %d tank %d %d standard %d sides %d traits %d share %d %d flat %d %d walk %d parts %d\n", job.routine->number, job.routine->whole, job.routine->big,
-			job.aiming, job.items[0].twoHanded, job.items[1].twoHanded, (int)job.deaths.size(), (int)!job.corpse.empty(), (int)job.beast, (int)std::lround(job.torsoDepth * 100.0f), (int)job.backTop, (int)job.frontal, (int)job.relief, (int)job.items[0].melee, (int)job.items[1].melee, job.arms, (int)job.tankHull, (int)job.tankTop, (int)job.standard, (int)job.sides, job.traits, (int)std::lround(job.items[0].share * 100.0f), (int)std::lround(job.items[1].share * 100.0f), (int)std::lround(job.flatTop * 100.0f), (int)std::lround(job.flatUnder * 100.0f), (int)job.legsByWalk, (int)job.colourParts);
+			job.aiming, job.items[0].twoHanded, job.items[1].twoHanded, (int)job.deaths.size(), (int)!job.corpse.empty(), (int)job.beast, (int)std::lround(job.torsoDepth * 100.0f), (int)job.backTop, (int)job.frontal, (int)job.relief, (int)job.items[0].melee, (int)job.items[1].melee, job.arms, (int)job.tankHull, (int)job.tankTop, (int)job.standard, (int)job.sides, job.traits.dumpBits(), (int)std::lround(job.items[0].share * 100.0f), (int)std::lround(job.items[1].share * 100.0f), (int)std::lround(job.flatTop * 100.0f), (int)std::lround(job.flatUnder * 100.0f), (int)job.legsByWalk, (int)job.colourParts);
 		for (int i = 0; i < 256; ++i) std::fprintf(file, "%d %d %d\n", job.palette[i].r, job.palette[i].g, job.palette[i].b);
 		std::fclose(file);
 	}
@@ -1729,7 +1765,7 @@ void VoxelUnits::dump(const Job &job, const VoxelUnitModel *model, const char *f
 			std::fclose(file);
 		}
 	}
-	// (the walk's frames from the front, phase by phase, of a unit the unit table names "walk: frames")
+	// (the walk's frames from the front, phase by phase, for one-piece walkers)
 	if (job.walks.any && !job.walks.front[0].empty())
 	{
 		if (FILE *file = std::fopen((base + ".walkfront").c_str(), "wb"))

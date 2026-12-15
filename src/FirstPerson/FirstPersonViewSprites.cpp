@@ -824,9 +824,9 @@ void FirstPersonView::recordVoxelUnit(const VoxelUnitModel &body, int walkPhase,
 	// not what it holds, nor a body going down or lying)
 	const Uint8 *recolour = charred ? _colors.charTint : !lyingBody && !pile && fall <= 0.0 ? bodyRecolour(unit) : nullptr;
 	const bool walking = !fallen && walkPhase >= 0 && walkPhase < 8;
-	const std::vector<float> &right = fallen ? fallen->right : walking ? body.walkRight[walkPhase] : body.right;
-	const std::vector<float> &ahead = fallen ? fallen->ahead : walking ? body.walkAhead[walkPhase] : body.ahead;
-	const std::vector<float> &up = fallen ? fallen->up : walking ? body.walkUp[walkPhase] : body.up;
+	const std::vector<float> &right = fallen ? fallen->right : body.right;
+	const std::vector<float> &ahead = fallen ? fallen->ahead : walking ? body.aheadAt(walkPhase) : body.ahead;
+	const std::vector<float> &up = fallen ? fallen->up : walking ? body.upAt(walkPhase) : body.up;
 	// The unit's right and ahead on the map: east and north turned by its facing.
 	const double angle = facing * Pi / 4.0, cosine = std::cos(angle), sine = std::sin(angle);
 	const double focalLength = focalPixels();
@@ -917,7 +917,7 @@ void FirstPersonView::recordVoxelUnit(const VoxelUnitModel &body, int walkPhase,
 		step.bodyRight = right.data(); step.bodyAhead = ahead.data(); step.bodyUp = up.data();
 		// (a body is one colour a cube from every side, see VoxelBodies::makeModel: its first painting's is sent, once)
 		step.bodyColours = fallen ? fallen->colour.data() : body.colours.data();
-		step.bodyColourStep = fallen ? 1 : 16;
+		step.bodyColourStep = fallen ? 1 : body.colourStep;
 		if (recolour)
 		{
 			// (its cubes' colours through the table, kept by the table: a flash comes round again, and the card finds
@@ -3026,7 +3026,7 @@ void FirstPersonView::bodyPieces(const BattleUnit *unit, int wanted, std::vector
 	pieces.reserve(pieces.size() + wanted);
 	const bool voxelBodies = _iso ? (_isoExtras & IsoExtraVoxelUnits) != 0 : Options::fpsVoxelUnits;
 	const VoxelUnitModel *body = voxelBodies && _voxelUnits ? _voxelUnits->lastBody(unit) : nullptr;
-	if (body && !body->right.empty() && body->colours.size() >= body->right.size() * 16)
+	if (body && !body->right.empty() && body->colours.size() >= body->right.size() * body->colourStep)
 	{
 		// Its voxel body as it stood, turned the way it faced (last seen well: see drawUnits), each piece a cube of it at
 		// random (not what it held: that falls as the game drops it), in the cube's colour.
@@ -3043,7 +3043,7 @@ void FirstPersonView::bodyPieces(const BattleUnit *unit, int wanted, std::vector
 				if (body->part.empty() || body->part[k] != VoxelUnitModel::Item) break;
 			}
 			if (!body->part.empty() && body->part[k] == VoxelUnitModel::Item) continue;
-			const Uint8 color = body->colours[k * 16];
+			const Uint8 color = body->colour(k, 0, true);
 			if (!color) continue;
 			pieces.push_back({ { (float)(feet[0] + (body->right[k] * cosine + body->ahead[k] * sine) * measure),
 				(float)(feet[1] + (body->right[k] * sine - body->ahead[k] * cosine) * measure), (float)(feet[2] + body->up[k] * measure) }, color });

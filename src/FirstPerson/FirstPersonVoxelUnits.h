@@ -129,12 +129,28 @@ struct VoxelUnitModel
 	float unit = 1.0f;
 	/// Which part each belongs to.
 	std::vector<Uint8> part;
-	/// What the sprites show at each voxel: 16 palette colours a voxel, the 8 directions' frames painted
-	/// level (as a picture taken at the unit's height, for a camera near its height) and then the same
-	/// painted along the isometric view's slant (for a camera high above).
+	/// Build with 8 level and 8 slanted colours. Retain one per voxel
+	/// when all views agree, otherwise keep the full directional data.
 	std::vector<Uint8> colours;
-	/// The walk: each of its 8 phases' places (the same voxels, legs and arms swung, the body bobbing).
-	std::vector<float> walkRight[8], walkAhead[8], walkUp[8];
+	int colourStep = 16;
+
+	/// Swinging limbs keep their right coordinate. Each other axis can
+	/// share a previous phase or the rest position, without raw pointers.
+	struct WalkAxis
+	{
+		std::vector<float> positions[8];
+		Uint8 source[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+		void compact(const std::vector<float> &rest);
+		const std::vector<float> &at(int phase, const std::vector<float> &rest) const
+		{
+			const auto &values = positions[source[phase]];
+			return values.empty() ? rest : values;
+		}
+	};
+	WalkAxis walkAhead, walkUp;
+	const std::vector<float> &aheadAt(int phase) const { return walkAhead.at(phase, ahead); }
+	const std::vector<float> &upAt(int phase) const { return walkUp.at(phase, up); }
+	void compact();
 	/// A shape's cubes taken coarser, for drawing it far away on the processor (see FirstPersonView::recordVoxelUnit):
 	/// one cube for each block of 2 (or 4) cells each way that has any, the cube standing for it and how far the
 	/// block's middle is from it (right, ahead, up). Made the first time it is drawn so, by the drawing thread alone.
@@ -174,7 +190,7 @@ struct VoxelUnitModel
 	/// The shape at a point of the fall (0 standing, 1 down), or null (none: before it starts, or a body without any).
 	const FallShape *fallAt(double progress) const;
 	/// The colour of voxel k seen from direction (0-7) with level painting (or slanted).
-	Uint8 colour(size_t k, int direction, bool level) const { return colours[k * 16 + (level ? 0 : 8) + direction]; }
+	Uint8 colour(size_t k, int direction, bool level) const { return colours[colourStep == 1 ? k : k * 16 + (level ? 0 : 8) + direction]; }
 	/// The views each voxel shows in, a bit for each of the 16 colours' views (level, then slanted: the bit of colour slot
 	/// (level ? 0 : 8) + direction): the hand drawn frames don't quite agree on one shape, so seen from one of the 8
 	/// directions the body shows only its voxels inside that direction's drawing, and pieces are added for what the
