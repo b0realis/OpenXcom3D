@@ -1220,7 +1220,7 @@ double FirstPersonView::collapseFall(const BattleUnit *unit, Uint32 now) const
 	auto started = _collapseStarts.find(unit);
 	if (started == _collapseStarts.end()) return -1.0;
 	const int frames = std::max(1, unit->getArmor()->getDeathFrames());
-	// #340. A soft overkill leaves no ground item to finish the voxel fall.
+	// #340. An effects-off overkill leaves no ground item to finish the voxel fall.
 	// Reach the final pose on the last collapse frame, even after skipped frames.
 	if (unit->getOverKillDamage() > 0)
 	{
@@ -5112,12 +5112,7 @@ void FirstPersonView::drawFloorItems()
 	};
 	// The pile pointed at past: faint, at the ghost opacity.
 	_faintPile = { nullptr, std::clamp(Options::fpsGhostOpacity, 0, 100) / 100.0f };
-	// 3DIso: the map's own mark on a body lying out cold, the mod's floor indicator (a player, GitHub issue #287, for spinx:
-	// "standard bleed, sleep, shock indicators", XPiratez's ghost for the shock): one a tile, as the map draws it over the
-	// body's picture (burning, else bleeding, else in shock, else out cold; the battle's own for the shock if it has one),
-	// lying where the picture lies, just over it. Here, where 3DIso draws the items itself (turned, its extra "layer", its
-	// art smooth); else the map's overlay has them with the items. (The 3D view's own downed icons are another setting.)
-
+	// Status markers are composited once, over the finished terrain (drawDownedIcons).
 	// The items are recorded first, then drawn on all the view's threads at once (see
 	// replayDrawList); each one's frame is composed in the sprite buffer and kept till then.
 	int framesUsed = 0;
@@ -5460,6 +5455,7 @@ void FirstPersonView::drawSpriteBlend(const Surface *from, const Surface *to, do
 	auto show = [&](const BlendedSprite &made) {
 		SpriteDraw draw;
 		draw.sprite = made.picture.get();
+		draw.crop = made.crop;
 		draw.anchorX = anchorX; draw.anchorY = anchorY;
 		std::copy(world, world + 3, draw.world);
 		draw.depthBias = depthBias; draw.shade = shade; draw.scale = scale;
@@ -5487,7 +5483,7 @@ void FirstPersonView::drawSpriteBlend(const Surface *from, const Surface *to, do
 	}
 	if (_blendedCount == _blended.size()) _blended.emplace_back();
 	BlendedSprite &made = _blended[_blendedCount++];
-	made.from = from; made.to = to; made.blend = blend; made.mixed = mixed; made.fading = false;
+	made.from = from; made.to = to; made.blend = blend; made.mixed = mixed; made.fading = false; made.crop = {};
 	if (!made.picture || made.picture->getWidth() != width || made.picture->getHeight() != height) made.picture = std::make_unique<Surface>(width, height);
 	Surface *buffer = made.picture.get();
 	// A 4x4 ordered dither in sprite space: the pattern travels with the sprite, so it doesn't
@@ -5570,6 +5566,7 @@ void FirstPersonView::drawSpriteBlend(const Surface *from, const Surface *to, do
 			bottom = y;
 		}
 	}
+	made.crop = { left, top, right, bottom, left <= right && top <= bottom };
 	// Fill the buffer row by row: transparent outside the box, and inside it each pixel from
 	// one frame or the other by the dither pattern.
 	for (int y = 0; y < height; ++y)
@@ -7034,7 +7031,17 @@ void FirstPersonView::drawDownedIcons()
 	// there), that breadth, and whether its picture is the one pointed at.
 	struct Downed { double screenX, screenY; int states; double fromPointer; bool pictured; const Surface *mark; };
 	std::vector<Downed> downed;
-	const bool crosshair = Options::fpsDownedIcons == 1;
+	// #360. In 3DIso the cursor selects a map tile, including when a wall
+	// covers its centre. Only the first-person crosshair picks by pixel depth.
+	const bool iso = _iso || _isoTurned;
+	const bool hoverTile = iso && Options::fpsDownedIcons == 1;
+	const bool crosshair = !iso && Options::fpsDownedIcons == 1;
+	Position selected;
+	if (hoverTile)
+	{
+		if (!_map || _map->getCursorType() == CT_NONE) return;
+		_map->getSelectorPosition(&selected);
+	}
 	// The body pointed at by its picture: with a standing unit pointed at too, only one whose
 	// picture is right under the pointer (on top there: drawn nearer); else the one nearest it.
 	const BattleUnit *pointedBody = _aimedUnit ? _pointerBodies[PointerReach][PointerReach] : _bodyAtPointer;
@@ -7045,13 +7052,19 @@ void FirstPersonView::drawDownedIcons()
 		{
 			continue;
 		}
+		const Position tilePosition = tile->getPosition();
+		if (iso && (tilePosition.z > _isoViewLevel || !isoLevelShown(tilePosition.z * (double)Position::TileZ + 1.0)
+			|| (hoverTile && tilePosition != selected)
+			|| FirstPerson::quickFallOn(_save, tile) || FirstPerson::airFallLandsOn(_save, tile))) continue;
 		int states = 0;
+		double lift = 0.0;
 		bool pictured = false;
 		for (const BattleItem *item : *tile->getInventory())
 		{
 			const BattleUnit *unit = item->getUnit();
 			if (!unit || unit->getStatus() != STATUS_UNCONSCIOUS || !unit->indicatorsAreEnabled()) continue;
 			pictured = pictured || unit == pointedBody;
+			if (iso) lift = std::max(lift, FirstPerson::bodyDropLift(_save, item));
 			states |= OutCold;
 			if (unit->getFire() > 0) states |= Burning;
 			if (unit->getFatalWounds() > 0) states |= Bleeding;
@@ -7066,10 +7079,10 @@ void FirstPersonView::drawDownedIcons()
 		// not on a floor above the eye (from under that floor it can't be seen, however near).
 		// Seen from close by, its middle can be off the bottom of the view with the rest of it
 		// on it: then a point a little higher up the body is looked at instead.
-		const Position tilePosition = tile->getPosition();
 		const double ground[3] = { tilePosition.x * 16.0 + 8.0, tilePosition.y * 16.0 + 8.0, tilePosition.z * 24.0 - tile->getTerrainLevel() };
-		const double onFloor[3] = { ground[0], ground[1], standingHeight(ground) + 2.0 };
-		if (_eye[2] < onFloor[2] - 2.0)
+		const double onFloor[3] = { ground[0], ground[1], standingHeight(ground) + lift + 2.0 };
+		if (lift > 0.0 && !isoLevelShown(ground[2] + lift + 1.0)) continue;
+		if (!iso && _eye[2] < onFloor[2] - 2.0)
 		{
 			continue;
 		}
@@ -7078,7 +7091,7 @@ void FirstPersonView::drawDownedIcons()
 		for (const double rise : { 0.0, 6.0 })
 		{
 			const double point[3] = { onFloor[0], onFloor[1], onFloor[2] + rise };
-			if (!projectToScreen(point, screenX, screenY, depth) || depth > _maxDistance) break;
+			if (!projectToScreen(point, screenX, screenY, depth) || (!iso && depth > _maxDistance)) break;
 			const int pixelX = (int)screenX, pixelY = (int)screenY;
 			if (pixelX < 0 || pixelY < 0 || pixelX >= width || pixelY >= height) continue;
 			// A single depth read can stall the entire frame on the Deck. Reject
@@ -7090,7 +7103,9 @@ void FirstPersonView::drawDownedIcons()
 				fromPointer = std::hypot(screenX - _pointerX, screenY - _pointerY) / tileOnScreen;
 				if (!pictured && (tileOnScreen >= DownedFarTileShare * width || fromPointer > 1.0)) break;
 			}
-			inView = gpuDepthAt(pixelX, pixelY) >= depth - 8.0; // (one pixel: the depth picture stays on the card)
+			// A status icon on the selected floor is a HUD overlay. Keep the
+			// occlusion test for lower floors so it cannot shine through a roof.
+			inView = (iso && tilePosition.z == _isoViewLevel) || gpuDepthAt(pixelX, pixelY) >= depth - 8.0;
 			break;
 		}
 		if (!inView)
@@ -7212,7 +7227,7 @@ void FirstPersonView::drawIsoLayer()
 	auto floorOf = [&](const Tile *tile, int z) { return z * 24.0f + (artFloors ? 0.0f : (float)GroundTop) - tile->getTerrainLevel() + 0.5f; };
 
 	// The path (the map's preview), as the game's "path preview" setting has it on the map: an arrow along each step's way,
-	// flat on its floor; under it the time units left, the energy left, or both, the time units above (a player, GitHub
+	// flat on its floor; above it the time units left, the energy left, or both, the time units above (a player, GitHub
 	// issue #285: "3diso preview paths don't display energy units ... as they are in normal iso"). (Tracing the AI, the
 	// arrows and time units, as the map.)
 	const Font *font = _game->getMod()->getFont("FONT_SMALL");
@@ -7222,11 +7237,15 @@ void FirstPersonView::drawIsoLayer()
 	const bool flat = _isoLayerPart != 1; // (the numbers, see _isoLayerPart)
 	// (the map's tiles walked for the path's marks only while a path is shown, or the AI's traced: a walk over every tile of the
 	// levels shown, every frame, for nothing the rest of the time, a player, GitHub issue #309)
-	// Project both readings as one label. Once the selected soldier's arrow is
-	// placed, separate steps that line up on screen (especially on ramps).
-	struct PathLabel { int x, bottom, tu, energy; Uint8 color; };
+	// #361. Anchor both rows to the same tile as the arrow. A lateral
+	// collision adjustment can move a cost onto a different step after rotation.
+	struct PathLabel { int x, y, tu, energy; Uint8 color; };
+	int costScale = textScale;
 	std::vector<PathLabel> labels;
 	const bool pathShown = Options::traceAI || (_save->getPathfinding() && _save->getPathfinding()->isPathPreviewed());
+	// The full font cell includes padding. Use the actual digit advance so
+	// that ordinary 90-degree rotations keep the normal, readable size.
+	const int digit = pathShown && font ? font->getChar('0').getCrop()->w + font->getSpacing() : 0;
 	for (int z = _isoLowLevel; z <= (pathShown ? topLevel : _isoLowLevel - 1); ++z)
 		for (int y = 0; y < sizeY; ++y)
 			for (int x = 0; x < sizeX; ++x)
@@ -7270,7 +7289,23 @@ void FirstPersonView::drawIsoLayer()
 					const double at[3] = { middle[0], middle[1], middle[2] };
 					if (!projectToScreen(at, screenX, screenY, depth)) continue;
 					if (screenX < 0 || screenX >= getWidth() || screenY < 0 || screenY >= getHeight()) continue;
-					labels.push_back({ (int)std::lround(screenX), (int)std::lround(screenY + 9 * zoom),
+					// A nearly vertical run can project its steps closer than two
+					// rows of digits. Fit the route to that gap, with one consistent
+					// scale and no pairwise search or sideways displacement.
+					if (costScale > 1 && showTu && showEnergy && way >= 0 && way < 8)
+					{
+						const Position next(x + stepX[way], y + stepY[way], z);
+						const Tile *to = _save->getTile(next);
+						if (to && to->getPreview() >= 0 && to->isDiscovered(O_FLOOR))
+						{
+							const double point[3] = { next.x * 16.0 + 8.0, next.y * 16.0 + 8.0, floorOf(to, z) };
+							double nx, ny;
+							const int digits = std::max(tile->getTUMarker(), tile->getEnergyMarker()) >= 100 ? 3 : 2;
+							if (isoViewOf(point, nx, ny) && std::abs(nx - screenX) < digits * digit * costScale)
+								costScale = std::clamp((int)(std::abs(ny - screenY) / 15.0), 1, costScale);
+						}
+					}
+					labels.push_back({ (int)std::lround(screenX), (int)std::lround(screenY),
 						showTu ? tile->getTUMarker() : -1, showEnergy ? tile->getEnergyMarker() : -1,
 						(Uint8)((tile->getMarkerColor() & 15) << 4 | 1) });
 				}
@@ -7331,16 +7366,11 @@ void FirstPersonView::drawIsoLayer()
 	int arrowX = 0, arrowY = 0;
 	const bool classicArrow = HudIcons::classic(Options::fpsHudIcons, true);
 	const bool arrowShown = _map->getSelectedArrow(mapArrow, arrowX, arrowY);
-	int tipX = 0, tipY = 0;
-	bool haveTip = false;
 	if (_iso && flat && arrowShown)
 	{
 		const int x = arrowX + (int)_isoOffset[0], y = arrowY + (int)_isoOffset[1];
-		tipX = (int)isoViewX(x + 4);
-		tipY = (int)isoViewY(y + 8);
-		haveTip = true;
 		if (classicArrow) drawIsoMapSprite(mapArrow, x, y, 0xFFFFFFF0u, 0, false, false);
-		else HudIcons::arrow(*this, tipX, tipY, _isoZoomTotal, nearest(255,220,30), nearest(90,60,0));
+		else HudIcons::arrow(*this, (int)isoViewX(x + 4), (int)isoViewY(y + 8), _isoZoomTotal, nearest(255,220,30), nearest(90,60,0));
 	}
 	const BattleUnit *soldier = _iso || !flat ? nullptr : _save->getSelectedUnit();
 	if (soldier && cursor != CT_NONE && (_save->getSide() == FACTION_PLAYER || _save->getDebugMode()) && soldier->getPosition().z <= _isoViewLevel && soldier->getTile())
@@ -7363,9 +7393,7 @@ void FirstPersonView::drawIsoLayer()
 			static Uint64 colorsOf = 0;
 			if (colorsOf != _colors.paletteHash) { yellow = nearest(255, 220, 30); dark = nearest(90, 60, 0); colorsOf = _colors.paletteHash; }
 			const double scale = std::max(1.0, _iso || _isoTurned ? _isoZoomTotal : 1.0);
-			tipX = (int)std::lround(screenX);
-			tipY = (int)std::lround(screenY);
-			haveTip = true;
+			const int tipX = (int)std::lround(screenX), tipY = (int)std::lround(screenY);
 			if (classicArrow && mapArrow)
 				HudIcons::sprite(*this, *mapArrow, tipX, tipY, scale);
 			else
@@ -7373,35 +7401,12 @@ void FirstPersonView::drawIsoLayer()
 		}
 	}
 	if (labels.empty()) return;
-	const int line = 7 * textScale;
-	const int digit = font->getWidth() * textScale;
-	auto halfWidth = [&](const PathLabel &l) { return std::max(l.tu, l.energy) >= 100 ? (3 * digit + 1) / 2 : digit; };
-	auto top = [&](const PathLabel &l) { return l.bottom - (l.tu >= 0 && l.energy >= 0 ? 2 : 1) * line; };
-	for (auto &label : labels)
+	const int line = 7 * costScale;
+	for (const auto &label : labels)
 	{
-		// Keep the cost on its tile if possible. Try either side before
-		// accepting overlap. A long route should never push a label far away.
-		const int half = halfWidth(label);
-		auto clearAt = [&](int x) {
-			if (x < half || x + half > getWidth()) return false;
-			if (haveTip && std::abs(x - tipX) < half + 5 * textScale &&
-				label.bottom > tipY - 10 * textScale && top(label) < tipY + 2 * textScale) return false;
-			for (const auto &other : labels)
-			{
-				if (&other == &label) break;
-				if (std::abs(x - other.x) < half + halfWidth(other) &&
-					label.bottom > top(other) && top(label) < other.bottom) return false;
-			}
-			return true;
-		};
-		// With arrows enabled, put the readings beside each arrow so that
-		// the optional second row doesn't paint over the direction.
-		if (previewArrows || !clearAt(label.x))
-		{
-			const int offset = previewArrows ? half + 6 * textScale : 2 * half;
-			if (clearAt(label.x - offset)) label.x -= offset;
-			else if (clearAt(label.x + offset)) label.x += offset;
-		}
+		// With arrows, leave space directly below the costs for the direction.
+		const int bottom = label.y + (previewArrows ? -(int)std::lround(zoom)
+			: 4 * costScale + (label.tu >= 0 && label.energy >= 0 ? line / 2 : 0));
 		FirstPerson::DamageNumberColors colors = {};
 		colors.health = colors.none = label.color; // zero uses the marker's colour too
 		colors.outline = 15;
@@ -7409,10 +7414,10 @@ void FirstPersonView::drawIsoLayer()
 			FirstPerson::DamageNumber number = {};
 			number.health = value;
 			number.start = now;
-			FirstPerson::drawDamageNumber(this, font, number, label.x, y, textScale, now, colors);
+			FirstPerson::drawDamageNumber(this, font, number, label.x, y, costScale, now, colors);
 		};
-		if (label.tu >= 0) drawMarker(label.tu, label.bottom - (label.energy >= 0 ? line : 0));
-		if (label.energy >= 0) drawMarker(label.energy, label.bottom);
+		if (label.tu >= 0) drawMarker(label.tu, bottom - (label.energy >= 0 ? line : 0));
+		if (label.energy >= 0) drawMarker(label.energy, bottom);
 	}
 }
 

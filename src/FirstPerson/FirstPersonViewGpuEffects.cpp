@@ -88,7 +88,7 @@ static SpriteAtlas &spriteAtlas()
  * @param pixels Its rows, pitch bytes from one to the next, width by height.
  * @param opacityMap A see-through sprite's opacity map (width x height bytes, kept right after its pixels), or null.
  */
-static int atlasPlace(const Uint8 *pixels, int pitch, int width, int height, const Uint8 *opacityMap)
+static int atlasPlace(const Uint8 *pixels, int pitch, int width, int height, const Uint8 *opacityMap, int opacityPitch = 0)
 {
 	SpriteAtlas &atlas = spriteAtlas();
 	const size_t count = (size_t)width * height;
@@ -105,19 +105,22 @@ static int atlasPlace(const Uint8 *pixels, int pitch, int width, int height, con
 		for (; at < size; ++at) hash = (hash ^ bytes[at]) * 1099511628211ull;
 	};
 	for (int row = 0; row < height; ++row) mix(pixels + (size_t)row * pitch, width);
-	if (opacityMap) mix(opacityMap, count);
+	if (opacityMap) for (int row = 0; row < height; ++row) mix(opacityMap + (size_t)row * opacityPitch, width);
 	const auto known = atlas.places.find(hash);
 	if (known != atlas.places.end())
 	{
 		return known->second;
 	}
 	const int at = (int)atlas.bytes.size();
-	atlas.bytes.resize(at + count);
+	// Pad each plane independently. Odd-sized mod frames need an exact opacity
+	// address as well as an exact colour address beyond the first 16 MiB.
+	const size_t span = FirstPersonGpu::Effects::atlasSpan(count);
+	atlas.bytes.resize(at + (opacityMap ? 2 : 1) * span);
 	for (int row = 0; row < height; ++row)
 	{
 		std::memcpy(&atlas.bytes[at + (size_t)row * width], pixels + (size_t)row * pitch, width);
+		if (opacityMap) std::memcpy(&atlas.bytes[at + span + (size_t)row * width], opacityMap + (size_t)row * opacityPitch, width);
 	}
-	if (opacityMap) atlas.bytes.insert(atlas.bytes.end(), opacityMap, opacityMap + count);
 	atlas.places.emplace(hash, at);
 	return at;
 }
@@ -130,6 +133,8 @@ static int atlasPlace(const Uint8 *pixels, int pitch, int width, int height, con
 struct GpuEffectList
 {
 	FirstPersonGpu::Effects effects;
+	bool retrying = false, coolingDown = false;
+	Uint32 lastMiss = 0;
 	std::vector<std::array<int, 4>> boxes;                 // each primitive's box: left, top, one past its right, one past its bottom
 	std::unordered_map<const void*, int> spritesByAddress; // this frame's steady sprites (see SpriteDraw::steady), by where their pixels are; this frame's see-through sprites, by where their opacity maps are: a cloud has hundreds of puffs of a few pictures, each looked up in the atlas once
 	struct Pictured { BattleUnit *unit, *body; const Tile *pile; };
@@ -183,6 +188,10 @@ struct GpuEffectList
  */
 int FirstPersonView::gpuEffectsWanted() const
 {
+	// An oversized frame gets one immediate retry. If even a fresh atlas
+	// cannot fit, keep units visible using CPU effects over GPU terrain while
+	// the burst passes. Recheck once a second until the card can take over.
+	if (_gpuEffects && _gpuEffects->coolingDown && SDL_GetTicks() - _gpuEffects->lastMiss < 1000) return 0;
 	static const char *const asked = getenv("OPENXCOM3D_GPU_EFFECTS");
 	const int mode = !asked ? 1 : !strcmp(asked, "check") ? 2 : atoi(asked) != 0 ? 1 : 0;
 	return mode;
@@ -313,7 +322,12 @@ void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
 		return;
 	}
 	const int width = getWidth(), height = getHeight();
-	const int spriteWidth = sprite->getWidth(), spriteHeight = sprite->getHeight();
+	// Blending already knows the exact extent of the moving shape. Keep its
+	// transparent margins out of the atlas and out of the screen's effect lists.
+	const SpriteBox &crop = draw.crop;
+	const int x0 = crop.valid ? crop.x0 : 0, y0 = crop.valid ? crop.y0 : 0;
+	const int spriteWidth = crop.valid ? crop.x1 - x0 + 1 : sprite->getWidth();
+	const int spriteHeight = crop.valid ? crop.y1 - y0 + 1 : sprite->getHeight();
 	const double focalLength = focalPixels();
 	const double viewAxisX = axisX(), viewAxisY = axisY(); // where the view axis meets the picture (its middle, but in VR)
 	auto dot = [](const double a[3], const double b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
@@ -331,7 +345,7 @@ void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
 	const double along = anchor[0] * level[0] + anchor[1] * level[1];
 	const double lead = lying && _isoTurned && draw.unit ? spriteFloorLead(along, anchor[2]) : 0.0;
 	const double anchorAlong = along - lead;
-	const int anchorX = draw.anchorX, anchorY = draw.anchorY;
+	const int anchorX = draw.anchorX - x0, anchorY = draw.anchorY - y0;
 
 	// Its box on the screen: round the card's corners and, lying, the floor's in front of the anchor
 	// (all of the view if one is behind the camera), a pixel more each way. And the nearest of the
@@ -385,7 +399,11 @@ void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
 	const SDL_Surface *surface = const_cast<Surface*>(sprite)->getSurface(); // read only
 	const size_t spriteBytes = (size_t)spriteWidth * spriteHeight;
 	const Uint8 *opacityMap = seeThroughSprite ? seeThroughSprite->opacityMap : nullptr;
-	auto placeInAtlas = [&]() { return atlasPlace((const Uint8 *)surface->pixels, surface->pitch, spriteWidth, spriteHeight, opacityMap); };
+	auto placeInAtlas = [&]() {
+		const Uint8 *pixels = (const Uint8 *)surface->pixels + y0 * surface->pitch + x0;
+		const Uint8 *alpha = opacityMap ? opacityMap + y0 * surface->w + x0 : nullptr;
+		return atlasPlace(pixels, surface->pitch, spriteWidth, spriteHeight, alpha, surface->w);
+	};
 	int pixelsAt;
 	// (A sprite that never changes and keeps its place itself, a frame of the smoke: where it went in this atlas, from frame to
 	// frame. A thick cloud's puffs show a few hundred of the smoke's frames each frame, every one of them found anew by the hash
@@ -414,7 +432,7 @@ void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
 	{
 		pixelsAt = placeInAtlas();
 	}
-	const int opacityAt = opacityMap ? pixelsAt + (int)spriteBytes : -1;
+	const int opacityAt = opacityMap ? pixelsAt + (int)FirstPersonGpu::Effects::atlasSpan(spriteBytes) : -1;
 
 	float *texels = list.add(FirstPersonGpu::Effects::Sprite, left, top, right, bottom);
 	list.pictured.back() = { draw.unit, draw.body, draw.pile };
@@ -662,7 +680,7 @@ void FirstPersonView::gpuRecordOutlines()
  * gives the finished ones back: the colour, the depth and the glow into the view's buffers, the
  * veils and whose picture shows round the pointer from its notes. Recording stops.
  * @return False if the card failed: the frame's rays are cast again on the CPU (what was recorded is lost for this
- *         one frame; the CPU draws everything from the next).
+ *         one frame; a capacity miss can retry on the next frame).
  */
 bool FirstPersonView::gpuDrawEffects()
 {
@@ -826,9 +844,15 @@ bool FirstPersonView::gpuDrawEffects()
 	washDrawn = true;
 	if (!gpu || !gpu->drawEffects(effects, output, timed ? &timing : nullptr))
 	{
+		list.coolingDown = list.retrying;
+		list.retrying = true;
+		list.lastMiss = SDL_GetTicks();
+		_gpuCastRays = false;
+		_gpuPresenting = 0;
 		runOnAllThreads(&FirstPersonView::renderRows);
 		return false;
 	}
+	list.retrying = list.coolingDown = false;
 	if (timed && width >= 320)
 	{
 		static double upload = 0.0, draw = 0.0, read = 0.0;

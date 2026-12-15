@@ -231,8 +231,8 @@ public:
 	static void blastReached(BattlescapeState *state, const Position &center, const std::map<Tile*, int> &tiles);
 	/// Setting "Obliteration": a unit beyond the game's overkill bursts in the 3D view (see FirstPerson::unitHitLanded).
 	static void unitObliterated(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type);
-	/// Soft hits keep the normal death animation and sound. bodyKept is false only when OXCE removes the corpse.
-	static void unitObliteratedSoftly(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type, BattleUnit *striker, const BattleItem *weapon, bool melee, bool bodyKept);
+	/// Soft impacts leave survivors or a recoverable body and preserve the normal fall and sound.
+	static void unitObliteratedSoftly(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type, BattleUnit *striker, const BattleItem *weapon, bool melee);
 	/// Play the fatal shot's cosmetic effect once, in the active view.
 	static void fatalShotEffect(BattlescapeState *state, const BattleUnit *unit, CorpseEffect effect);
 	/// Setting "Kill feed": what took a unit's health to nothing, no one's hit (see FirstPerson::noteHealthDamage), and a unit

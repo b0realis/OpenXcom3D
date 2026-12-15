@@ -9,6 +9,8 @@
 #include "Battlescape/BattlescapeGame.h"
 #include "FirstPerson/OptionsFirstPersonState.h"
 #include "Interface/TextList.h"
+#include "Interface/FpsCounter.h"
+#include "Mod/Armor.h"
 #include "Savegame/Tile.h"
 #include "Savegame/BattleItem.h"
 #include "Battlescape/Camera.h"
@@ -72,6 +74,58 @@ struct TestState : State {
  void handle(Action *a) override { if(a->getDetails()->type==SDL_MOUSEBUTTONDOWN)++clicks; State::handle(a); }
 };
 void require(bool ok,const char *what){if(!ok)throw std::runtime_error(what);std::cout<<"PASS "<<what<<std::endl;}
+struct FpsLine {friend auto member(FpsLine);};template struct Access<FpsLine,&FpsCounter::_line>;
+struct FpsMs {friend auto member(FpsMs);};template struct Access<FpsMs,&FpsCounter::_ms>;
+struct DrawCosts {friend auto member(DrawCosts);};template struct Access<DrawCosts,&FirstPersonView::drawIsoLayer>;
+struct DrawSleep {friend auto member(DrawSleep);};template struct Access<DrawSleep,&FirstPersonView::drawDownedIcons>;
+struct PreviewPath {friend auto member(PreviewPath);};template struct Access<PreviewPath,&Pathfinding::_pathPreviewed>;
+
+// Run last in the disposable battle. One known tile isolates the projected
+// cost from the arrow. Use the same spot for an unconscious soldier.
+static void checkTileMarkers(BattlescapeState *bs, SavedBattleGame *battle, BattleUnit *walker)
+{
+ auto *view=(bs->*member(Mode{}))->*member(IsoCamera{});
+ const auto at=walker->getPosition();
+ auto *tile=battle->getTile(at);
+ auto *finder=battle->getPathfinding();
+ bs->getMap()->setCursorType(CT_NONE);
+ view->setIsoShift(0,0);
+ view->setIsoTilt(0);
+ view->setIsoScale(320,180,view->getWidth()/320.0);
+ const int left=144-(at.x-at.y)*16, top=58-(at.x+at.y)*8+at.z*24;
+ tile->setPreview(10);
+ tile->setTUMarker(40);
+ tile->setEnergyMarker(60);
+ tile->setMarkerColor(8);
+ finder->*member(PreviewPath{})=true;
+ for(int angle:{0,45,90,135,180,225,270,315}){
+  view->setIsoTurn(angle);view->setIsoCamera(left,top,at.z,at.z,at.z);
+  for(auto mode:{PATH_TU_ENERGY,PATH_FULL}){
+   Options::battleNewPreviewPath=mode;
+   view->clear();(view->*member(DrawCosts{}))();
+   int x0=view->getWidth(),x1=-1;
+   for(int y=0;y<view->getHeight();++y)for(int x=0;x<view->getWidth();++x)
+    if(view->getPixel(x,y)==0x81){x0=std::min(x0,x);x1=std::max(x1,x);}
+   require(x0<=x1 && std::abs((x0+x1)/2.0-view->getWidth()/2.0)<=2*view->isoZoom(),
+           "#361 path costs centred on the same step with or without arrows");
+  }
+ }
+ finder->*member(PreviewPath{})=false;
+ walker->instaFalling();
+ battle->createItemForTile(walker->getArmor()->getCorpseBattlescape().front(),tile,walker);
+ Options::fpsDownedIcons=2;
+ auto indicator=[&](int level){
+  view->setIsoCamera(left,top,at.z,level,level);view->clear();(view->*member(DrawSleep{}))();
+  for(int y=0;y<view->getHeight();++y)for(int x=0;x<view->getWidth();++x)
+   if(view->getPixel(x,y))return true;
+  return false;
+ };
+ for(int angle:{0,90,180,270}){
+  view->setIsoTurn(angle);
+  require(indicator(at.z)&&!indicator(at.z ? at.z-1 : 1),"#360 sleep indicator stays on the body level");
+ }
+}
+
 int main(int argc,char **argv){try{
  SDL_putenv(const_cast<char*>("SDL_VIDEODRIVER=dummy"));SDL_putenv(const_cast<char*>("SDL_AUDIODRIVER=dummy"));
  CrossPlatform::processArgs(argc,argv);if(!Options::init())return 1;
@@ -141,6 +195,30 @@ int main(int argc,char **argv){try{
  button(joy,PadR3,1);tick();bs->think();require(bs->wantsMouseCapture(),"R3 restores first-person look");button(joy,PadR3,0);tick();tick();
  button(joy,PadBack,1);tick();bs->think();require(!mode->isActive(),"Back returns to Display-resolution 3DIso");button(joy,PadBack,0);tick();tick();
  game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("controller-3diso.png");
+ // The compact counter remains the first press, even with a rebound FPS key.
+ auto *counter=game.getFpsCounter();
+ auto fpsKey=[&](){
+  SDL_Event event{};event.type=SDL_KEYDOWN;event.key.keysym.sym=Options::keyFps;
+  Action action(&event,1,1,0,0);counter->handle(&action);
+ };
+ const bool oldCounter=Options::fpsCounter;
+ counter->setVisible(false);
+ fpsKey();require(counter->getVisible()&&!counter->detailed(),"compact counter");
+ fpsKey();require(counter->detailed(),"detailed performance line");
+ counter->think();counter->addFrame();
+ require(counter->*member(FpsMs{})==0,"loading time excluded from first sample");
+ const Uint32 warm=SDL_GetTicks();
+ do {
+  game.getScreen()->clear();bs->blit();counter->blit(game.getScreen()->getSurface());
+  game.getScreen()->flip();counter->think();counter->addFrame();
+ } while(counter->*member(FpsMs{})==0 && SDL_GetTicks()-warm<1500);
+ game.getScreen()->clear();bs->blit();counter->blit(game.getScreen()->getSurface());
+ game.getScreen()->flip();game.getScreen()->screenshot("performance-panel.png");
+ const auto &line=counter->*member(FpsLine{});
+ require(counter->*member(FpsMs{})>0 && line.getX()<5 && line.getY()<20 && line.getHeight()<=7 &&
+         line.getPixel(0,5)==0 && line.getPixel(line.getWidth()-1,0)==0,"measured FPS in one transparent upper-left line");
+ fpsKey();require(!counter->getVisible()&&!Options::fpsCounter,"performance panel off");
+ counter->setVisible(oldCounter);Options::fpsCounter=oldCounter;
  // Use the real options page and send down/up in the same frame.
  auto *settings=new OptionsFirstPersonState(OPT_BATTLESCAPE);
  game.pushState(settings);initTop();
@@ -547,5 +625,27 @@ int main(int argc,char **argv){try{
  pressPad(PadBack);require(top()!=bs,"View tap opens the menu");initTop();tick();tick();
  pressPad(PadBack);require(top()==bs,"View closes the menu via Escape");initTop();tick();tick();
  Options::fpsControllerProfile=1;tick();tick();require(!deckProfile(),"explicit standard layout wins");
+ // Exercise the same plan the dialog uses. All writes are confined to the test profile.
+ auto changes=[&](Recommendation action,bool confirm=false){return gameOptionChanges(game.getMod(),action,confirm);};
+ Options::newGeoscapeScale=SCALE_SCREEN_DIV_3;
+ Options::newBattlescapeScale=SCALE_SCREEN_DIV_2;
+ Options::battleNewPreviewPath=PATH_FULL;
+ auto preview=changes(Recommendation::Apply);
+ require(preview.size()>=3 && Options::newGeoscapeScale==SCALE_SCREEN_DIV_3 &&
+         Options::battleNewPreviewPath==PATH_FULL,"read-only recommendation preview");
+ changes(Recommendation::Apply,true);
+ require(changes(Recommendation::Apply,true).empty() && changes(Recommendation::Undo).size()==preview.size(),
+         "applying twice keeps the previous values");
+ Options::switchDisplay();
+ require(Options::save(false,"review-test"),"save recommendation undo record");
+ changes(Recommendation::Undo,true);
+ require(Options::load("review-test"),"reload recommendation undo record");
+ Options::backupDisplay();
+ Options::newGeoscapeScale=SCALE_SCREEN;
+ changes(Recommendation::Undo,true);
+ require(Options::newGeoscapeScale==SCALE_SCREEN && Options::newBattlescapeScale==SCALE_SCREEN_DIV_2 &&
+         Options::battleNewPreviewPath==PATH_FULL && changes(Recommendation::Undo).empty(),
+         "restore across restart preserves later edits");
+ checkTileMarkers(bs,battle,walker);
  detach(device);close(joy);closeControllers();SDL_UnloadObject(lib);std::cout<<"CONTROLLER_INTEGRATION_OK"<<std::endl;
  }catch(const std::exception &e){std::cerr<<"FAIL "<<e.what()<<std::endl;return 1;}return 0;}

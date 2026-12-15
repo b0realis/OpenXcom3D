@@ -89,6 +89,7 @@
 #include "../Savegame/Soldier.h"
 #include <memory>
 #include <tuple>
+#include <sstream>
 
 namespace OpenXcom
 {
@@ -820,8 +821,7 @@ const int BulletBurstsFromPower = 50;
 /// The least damage of a hit (as the game rolled it, before the unit's resistance and armour) that bursts a unit past its
 /// overkill (a tester, GitHub issue #307: "Plasma, laser, explosive, don't gib under 50 ... better suits a lot of mods with
 /// lower power plasma or lasers"). Under it the explosions, lasers and plasma "Obliteration" gives overkill leave
-/// the unit its corpse (see overkillHeldBack), and a hit past the overkill threshold, the setting's or a mod's own, shows
-/// softly in 3D (see unitHitLanded).
+/// the unit its corpse (see overkillHeldBack). Native mod overkill always follows OXCE's corpse decision.
 const int ObliterationDamageLeast = 50;
 
 /**
@@ -1453,52 +1453,42 @@ void settlePresets()
 	}
 }
 
-/**
- * Sets the game's own options (OpenXcom's and OpenXcom Extended's, on the game's own tabs) to the
- * ones a player recommends for play with the add-on (GitHub issue #193: "things which, I think
- * outside the MOST purists, think are universally better to have on"): the row "Recommended
- * game options" on the first page of the 3D VIEW tab, when the player clicks it. No preset sets
- * them (the owner's ruling: a separate button): a preset is the add-on's own settings, and a
- * player's options of the game are theirs. An option a mod fixes for its players stays as the
- * mod has it. As any change on the options screens it is kept with OK and dropped with Cancel;
- * the scales take effect with OK.
- * The list: the Geoscape and the Battlescape at 640x400; on the globe the countries, the radars
- * and the flight paths, the funds shown, dragging with the middle button on the globe and on
- * the map; the path's arrows with their time units, tooltips; info screens maximized, values
- * changed by the wheel (by 10); the building queue, crafts launched whatever their state,
- * transfers of crafts in the air, the globe's realistic light; stats in the inventory,
- * grenades saved primed, explosions at height 2, battles ended by themselves, the alternate
- * movement methods, the line of fire overridden, the smooth bullet camera, no "Next Turn"
- * screen, aliens and civilians bleeding from their wounds (so setting "Blood trails" shows theirs too); OXCE's links, the clip sizes, a craft's maintenance time (2), the base's name in
- * popups, the base's large bars scaled, the accuracy by the crosshair (2).
- * @param mod The mod.
- * @param apply True to set them, false only to count those not as recommended.
- * @return How many options it changed (or would).
- */
-static int recommendedGameOptions(const Mod *mod, bool apply)
+// One undo record in the player's options. The normal OK/Cancel and defaults paths
+// save, discard and reset it along with the changes. Never store mod-locked settings.
+static std::string previousGameOptions;
+
+std::vector<GameOptionChange> gameOptionChanges(const Mod *mod, Recommendation action, bool confirm)
 {
 	using namespace Options;
-	struct GameOption { const char *id; bool *flag; int *number; int value; };
+	struct GameOption
+	{
+		const char *id;
+		bool *flag;
+		int *number;
+		int value;
+		int maximum = 1;
+		PathPreview *path = nullptr;
+	};
 	const GameOption recommended[] = {
-		{ "geoscapeScale", nullptr, &newGeoscapeScale, SCALE_2X },
-		{ "battlescapeScale", nullptr, &newBattlescapeScale, SCALE_2X },
+		{ "geoscapeScale", nullptr, &newGeoscapeScale, SCALE_2X, SCALE_SCREEN_DIV_10 },
+		{ "battlescapeScale", nullptr, &newBattlescapeScale, SCALE_2X, SCALE_SCREEN_DIV_10 },
 		{ "globeDetail", &globeDetail, nullptr, 1 },
 		{ "globeRadarLines", &globeRadarLines, nullptr, 1 },
 		{ "globeFlightPaths", &globeFlightPaths, nullptr, 1 },
 		{ "showFundsOnGeoscape", &showFundsOnGeoscape, nullptr, 1 },
-		{ "geoDragScrollButton", nullptr, &geoDragScrollButton, SDL_BUTTON_MIDDLE },
-		{ "battleNewPreviewPath", nullptr, (int*)&battleNewPreviewPath, PATH_TU_ENERGY },
+		{ "geoDragScrollButton", nullptr, &geoDragScrollButton, SDL_BUTTON_MIDDLE, SDL_BUTTON_RIGHT },
+		{ "battleNewPreviewPath", nullptr, nullptr, PATH_TU_ENERGY, PATH_FULL, &battleNewPreviewPath },
 		{ "battleTooltips", &battleTooltips, nullptr, 1 },
-		{ "battleDragScrollButton", nullptr, &battleDragScrollButton, SDL_BUTTON_MIDDLE },
+		{ "battleDragScrollButton", nullptr, &battleDragScrollButton, SDL_BUTTON_MIDDLE, SDL_BUTTON_RIGHT },
 		{ "maximizeInfoScreens", &maximizeInfoScreens, nullptr, 1 },
-		{ "changeValueByMouseWheel", nullptr, &changeValueByMouseWheel, 10 },
+		{ "changeValueByMouseWheel", nullptr, &changeValueByMouseWheel, 10, 100 },
 		{ "allowBuildingQueue", &allowBuildingQueue, nullptr, 1 },
 		{ "craftLaunchAlways", &craftLaunchAlways, nullptr, 1 },
 		{ "canTransferCraftsWhileAirborne", &canTransferCraftsWhileAirborne, nullptr, 1 },
 		{ "globeSeasons", &globeSeasons, nullptr, 1 },
 		{ "showMoreStatsInInventoryView", &showMoreStatsInInventoryView, nullptr, 1 },
 		{ "includePrimeStateInSavedLayout", &includePrimeStateInSavedLayout, nullptr, 1 },
-		{ "battleExplosionHeight", nullptr, &battleExplosionHeight, 2 },
+		{ "battleExplosionHeight", nullptr, &battleExplosionHeight, 2, 3 },
 		{ "battleAutoEnd", &battleAutoEnd, nullptr, 1 },
 		{ "strafe", &strafe, nullptr, 1 },
 		{ "forceFire", &forceFire, nullptr, 1 },
@@ -1507,45 +1497,51 @@ static int recommendedGameOptions(const Mod *mod, bool apply)
 		{ "alienBleeding", &alienBleeding, nullptr, 1 }, // (the owner: "lets push alien bleeding to on under our apply recommended oxce settings")
 		{ "oxceLinks", &oxceLinks, nullptr, 1 },
 		{ "oxcePediaShowClipSize", &oxcePediaShowClipSize, nullptr, 1 },
-		{ "oxceInterceptGuiMaintenanceTime", nullptr, &oxceInterceptGuiMaintenanceTime, 2 },
+		{ "oxceInterceptGuiMaintenanceTime", nullptr, &oxceInterceptGuiMaintenanceTime, 2, 2 },
 		{ "oxceShowBaseNameInPopups", &oxceShowBaseNameInPopups, nullptr, 1 },
 		{ "oxceBaseInfoScaleEnabled", &oxceBaseInfoScaleEnabled, nullptr, 1 },
-		{ "oxceShowAccuracyOnCrosshair", nullptr, &oxceShowAccuracyOnCrosshair, 2 },
+		{ "oxceShowAccuracyOnCrosshair", nullptr, &oxceShowAccuracyOnCrosshair, 2, 2 },
 	};
-	int changed = 0, fixed = 0;
+	// Keys survive reordering of the recommendations. Ignore unknown or invalid
+	// entries, and keep later manual edits even when restoring after a restart.
+	const bool undo = action == Recommendation::Undo;
+	std::map<std::string, int> saved;
+	if (undo)
+	{
+		std::istringstream input(previousGameOptions);
+		std::string key;
+		int value;
+		while (input >> key >> value) saved[key] = value;
+	}
+
+	std::vector<GameOptionChange> changes;
+	std::ostringstream backup;
 	for (const GameOption &option : recommended)
 	{
-		if (mod && mod->getFixedUserOptions().count(option.id)) { ++fixed; continue; }
-		if (option.flag)
+		if (mod && mod->getFixedUserOptions().count(option.id)) continue;
+		// PathPreview is a bitmask enum. Read and write it through its own type.
+		const int before = option.flag ? int(*option.flag) : option.number ? *option.number : int(*option.path);
+		int after = option.value;
+		if (undo)
 		{
-			if (*option.flag != (option.value != 0)) ++changed;
-			if (apply) *option.flag = option.value != 0;
+			const auto it = saved.find(option.id);
+			if (it == saved.end() || before != option.value) continue;
+			after = it->second;
 		}
-		else
-		{
-			if (*option.number != option.value) ++changed;
-			if (apply) *option.number = option.value;
-		}
+		if (before == after || after < 0 || after > option.maximum) continue;
+		changes.push_back({option.id, before, after, option.flag != nullptr});
+		if (!confirm) continue;
+		if (!undo) backup << option.id << ' ' << before << ' ';
+		if (option.flag) *option.flag = after != 0;
+		else if (option.number) *option.number = after;
+		else *option.path = static_cast<PathPreview>(after);
 	}
-	if (apply)
+	if (confirm && !changes.empty())
 	{
-		Log(LOG_INFO) << "OpenXcom3D: the recommended game options set, " << changed << " changed, " << fixed << " left as the mod fixes them";
+		previousGameOptions = backup.str();
+		fpsGameOptions = !undo;
 	}
-	return changed;
-}
-
-/// Sets the game's own options to the recommended ones (the row "Recommended game options", see recommendedGameOptions).
-/// @return How many options it changed.
-int applyGameOptions(const Mod *mod)
-{
-	return recommendedGameOptions(mod, true);
-}
-
-/// Are the game's own options all as recommended (the row says Applied; one added to the list later, as Alien bleeding
-/// in 1.16, or one the player changed back on the game's own tab, and it says Apply again)?
-bool gameOptionsApplied(const Mod *mod)
-{
-	return recommendedGameOptions(mod, false) == 0;
+	return changes;
 }
 
 /**
@@ -1633,7 +1629,8 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsMapZoom", &fpsMapZoom, 0, "", category)); // (the tactical map's zoom as the player last had it; 0: not chosen yet; unlisted)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsGraphicsDetail", &fpsGraphicsDetail, 1, "STR_FPS_GRAPHICS_DETAIL", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsCustomGraphics", &fpsCustomGraphics, "", "", category));
-	// The game's own options set to a recommended lot, when the player clicks the row (see applyGameOptions): whether that was done.
+	// Keep the previous values private to the review dialog.
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsGameOptionsUndo", &previousGameOptions, "", "", "STR_FIRST_PERSON_SAVED"));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsGameOptions", &fpsGameOptions, false, "STR_FPS_GAME_OPTIONS", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsSoldierPreview", &fpsSoldierPreview, true, "STR_FPS_SOLDIER_PREVIEW", category));
 	// And on the isometric map, the selected soldier's helmet camera in a window: off, small,
@@ -2568,7 +2565,7 @@ void sprayIfNeeded(SavedBattleGame *save, BattleUnit *unit, const Position &rela
 		return;
 	}
 	hits.done = true;
-	FirstPersonMode::unitObliteratedSoftly(save->getBattleState(), unit, relative, type, attack.attacker, attack.weapon_item, attack.type == BA_HIT, true);
+	FirstPersonMode::unitObliteratedSoftly(save->getBattleState(), unit, relative, type, attack.attacker, attack.weapon_item, attack.type == BA_HIT);
 }
 
 /// Setting "Gore": store a charred body once, including kills that also start a fire.
@@ -2583,12 +2580,8 @@ void markCharred(SavedBattleGame *save, const BattleUnit *unit)
 /**
  * Settings "Obliteration" and "Gore": a hit hurt a unit (TileEngine::hitUnit, after the damage; see FirstPersonApi.h), noted
  * with the shot's other hits on it. One that took its health to nothing: past the game's overkill (BattleUnit::getOverKillDamage
- * above 0, its rule for a unit that leaves no corpse) it bursts in 3D (see FirstPersonMode::unitObliterated); with less damage
- * than ObliterationDamageLeast softly, the hit tearing through it as its body goes down (see
- * FirstPersonMode::unitObliteratedSoftly). A hit whose overkill "Obliteration" On held back (see overkillHeldBack) that took the
- * health past where that overkill would have begun shows softly too, the unit keeping its corpse (the owner, GitHub issue #307:
- * "Rules + look, ours only"); and with "Gore" any other that took it, the shot's hits summed, its whole health past nothing (the
- * owner, GitHub issue #310: "Any weapon, far past health"; see sprayIfNeeded).
+ * above 0, its rule for a unit that leaves no corpse) shows the full effect even for a weak hit.
+ * Hits held back by overkillHeldBack can show the softer impact and keep their body.
  * @param save The battle.
  * @param unit The unit hit.
  * @param relative Where the hit met it, from its middle (see TileEngine::hitUnit).
@@ -2647,8 +2640,9 @@ void unitHitLanded(SavedBattleGame *save, BattleUnit *unit, const Position &rela
 	if (unit->getOverKillDamage() > 0)
 	{
 		hits.done = true;
-		if (damage < ObliterationDamageLeast) FirstPersonMode::unitObliteratedSoftly(state, unit, relative, type, attack.attacker, attack.weapon_item, melee, false);
-		else FirstPersonMode::unitObliterated(state, unit, relative, type);
+		// #357. UnitDieBState removes the corpse on this same test. A second
+		// raw-damage threshold made small mod units collapse and then vanish.
+		FirstPersonMode::unitObliterated(state, unit, relative, type);
 		return;
 	}
 	// (the health it lost before the game's floor at 0, see noteHealthDamage, against where the overkill would have begun: see
@@ -2656,7 +2650,7 @@ void unitHitLanded(SavedBattleGame *save, BattleUnit *unit, const Position &rela
 	if (overkillHeldBack(save->getMod(), type, damage) && lastHealthDamage() - healthBefore > overkillFrom)
 	{
 		hits.done = true;
-		FirstPersonMode::unitObliteratedSoftly(state, unit, relative, type, attack.attacker, attack.weapon_item, melee, true);
+		FirstPersonMode::unitObliteratedSoftly(state, unit, relative, type, attack.attacker, attack.weapon_item, melee);
 		return;
 	}
 	sprayIfNeeded(save, unit, relative, type, attack, hits);
@@ -2711,7 +2705,7 @@ void shotFinished(SavedBattleGame *save)
 		}
 		if (target && target->getHealth() > 0)
 		{
-			FirstPersonMode::unitObliteratedSoftly(save->getBattleState(), target, hits.impact, type, striker, nullptr, false, true);
+			FirstPersonMode::unitObliteratedSoftly(save->getBattleState(), target, hits.impact, type, striker, nullptr, false);
 		}
 	}
 	ShotHitsKept.clear();

@@ -109,7 +109,8 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     executable(game / "play.sh", scripts["PLAY_SH"])
     installed.write_text("custom")
     assert value(args, "load") == "two words.sav"
-    assert value(args, "displayWidth") == "1280" and value(args, "battlescapeScale") == "4"
+    assert value(args, "displayWidth") == "1280"
+    assert value(args, "battlescapeScale") == value(args, "geoscapeScale") == "4"
     assert value(args, "FPS") == "60" and value(args, "fpsSupersampling") == "0"
     assert value(args, "fpsRenderer") == "1" and value(args, "fpsMapCamera") == "0"
     assert value(args, "fpsDownedIcons") == "1" and value(args, "fpsIsoResolution") == "1"
@@ -119,8 +120,14 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     deck = user / "steamdeck/options.cfg"
     assert "id: piratez" in deck.read_text()
     deck.write_text(starter + "  fpsMapCamera: 1\n  fpsRenderScale: 75\n  battleEdgeScroll: 0\n" + "\n" * 25)
-    args = launch(screens=internal.replace(" primary", "") + "\n" + dock)
-    assert value(args, "displayHeight") == "1080" and value(args, "battlescapeScale") == "3"
+    # Each view keeps its own preference, even after docking and undocking.
+    saved = deck.read_text() + "  geoscapeScale: 3\n  battlescapeScale: 4\n"
+    deck.write_text(saved)
+    for screens, height in ((internal, "800"), (internal.replace(" primary", "") + "\n" + dock, "1080"), (internal, "800")):
+        args = launch(screens=screens)
+        assert value(args, "displayHeight") == height
+        assert "-geoscapeScale" not in args and "-battlescapeScale" not in args
+        assert deck.read_text() == saved
     assert "-fpsMapCamera" not in args and "fpsMapCamera: 1" in deck.read_text()
     assert "-fpsRenderScale" not in args and "fpsRenderScale: 75" in deck.read_text()
     assert "-battleEdgeScroll" not in args and "battleEdgeScroll: 0" in deck.read_text()
@@ -155,6 +162,9 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
         args = launch("--1080p", command="play.sh")
         assert value(args, "fpsViewResolution") == "2" and value(args, "fpsIsoResolution") == "1"
         assert value(args, "fpsRenderScale") == "100"
+        assert value(args, "battlescapeScale") == value(args, "geoscapeScale") == "3"
+        again = launch("--handheld", command="play.sh")
+        assert "-geoscapeScale" not in again and "-battlescapeScale" not in again
         profile = xdg / "cfg/openxcom3d"
         assert Path(value(args, "cfg")) == profile / "steamdeck"
         assert Path(value(args, "user")) == xdg / "data/openxcom3d"

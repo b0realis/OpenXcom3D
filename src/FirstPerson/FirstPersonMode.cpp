@@ -84,6 +84,7 @@
 #include "../Engine/Action.h"
 #include "../Interface/Cursor.h"
 #include "../Engine/Game.h"
+#include "../Interface/FpsCounter.h"
 #include "../Engine/Logger.h"
 #include "../Engine/Options.h"
 #include "../Engine/Screen.h"
@@ -3933,10 +3934,16 @@ bool FirstPersonMode::blit()
 	static const bool frameTime = (getenv("OXC3D_ISO3D_TIME") && *getenv("OXC3D_ISO3D_TIME")) || (getenv("OPENXCOM3D_GPU_TIMING") && *getenv("OPENXCOM3D_GPU_TIMING"));
 	FrameLog frameLog{ frameTime, std::chrono::steady_clock::now(), _game };
 	SDL_Surface *screen = _game->getScreen()->getSurface();
+	// Report only the main picture. The helmet inset can use a different renderer and scale.
+	auto reportView = [this](const FirstPersonView *view) {
+		auto *counter = _game->getFpsCounter();
+		if (counter->detailed()) counter->setView(view->renderedOnGpu() ? "GPU" : "CPU", view->getWidth(), view->getHeight(), view->renderedScale());
+	};
 	// The Live command feed: the whole screen is its (the 3D view in its window, see blitFeed).
 	if (feedShown())
 	{
 		blitFeed(screen);
+		if (_view->shown()) reportView(_view);
 		return true;
 	}
 	const bool full3D = isActive() && !_classicHud;
@@ -4133,6 +4140,7 @@ bool FirstPersonMode::blit()
 	{
 		vrComposeHud();
 	}
+	if (isoShown || _view->shown()) reportView(isoShown ? _isoView : _view);
 	return true;
 }
 
@@ -4615,13 +4623,14 @@ void FirstPersonMode::updateIsoView()
 	{
 		const bool effects = Options::fpsIsoEffects, display = Options::fpsIsoResolution != 0; // (the display's, or a multiple of the map's laid into it)
 		_isoExtras = FirstPersonView::IsoExtraTurn | FirstPersonView::IsoExtraFacing | (Options::fpsHitboxes > 0 ? FirstPersonView::IsoExtraOutlines : 0) | (display ? FirstPersonView::IsoExtraDisplay : 0) | (display && Options::fpsTrueColor ? FirstPersonView::IsoExtraTrueColour : 0);
+		// Floor indicators belong to the HUD even with 3D effects disabled.
+		if (Options::fpsDownedIcons > 0) _isoExtras |= FirstPersonView::IsoExtraDowned;
 		if (effects)
 		{
 			// (off: as on the map; on: the 3D view's effects and its settings' marks and light)
 			_isoExtras |= FirstPersonView::IsoExtraEffects | FirstPersonView::IsoExtraShots | FirstPersonView::IsoExtraSmoke | FirstPersonView::IsoExtraLayer
 				| (Options::fpsSmoothLighting ? FirstPersonView::IsoExtraSmoothLight : 0)
 				| (Options::fpsEnemyMarkers > 0 || Options::fpsWoundedMarkers > 0 ? FirstPersonView::IsoExtraMarkers : 0)
-				| (Options::fpsDownedIcons > 0 ? FirstPersonView::IsoExtraDowned : 0)
 				| (Options::fpsVoxelUnits ? FirstPersonView::IsoExtraVoxelUnits : 0)
 				| (Options::fpsColoredLights ? FirstPersonView::IsoExtraColouredLight : 0)
 				| (Options::fpsIsoWeather ? FirstPersonView::IsoExtraWeather : 0);

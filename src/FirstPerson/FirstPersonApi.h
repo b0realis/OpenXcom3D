@@ -282,10 +282,16 @@ void presetSwitchChanged(const std::string &id);
 void rendererChanged();
 /// Settles the presets' names with the settings as they are.
 void settlePresets();
-/// Sets the game's own options to the recommended ones (the 3D VIEW tab's "Recommended game options"); how many it changed.
-int applyGameOptions(const Mod *mod);
-/// Are the game's own options all as the recommended ones (the row says Applied)?
-bool gameOptionsApplied(const Mod *mod);
+/// A preview row. Only options that would actually change are included.
+struct GameOptionChange
+{
+	std::string id;
+	int before, after;
+	bool toggle;
+};
+enum class Recommendation { Apply, Undo };
+/// The same plan drives preview and confirmation. Cancel in Options still discards both.
+std::vector<GameOptionChange> gameOptionChanges(const Mod *mod, Recommendation action, bool confirm = false);
 /// Does a mod the game finds for the first time (one not yet in the player's mod list) start
 /// switched on? Our own mod does, so a game set up by hand plays in 3D at once; switched off, it
 /// stays off.
@@ -507,9 +513,8 @@ void isoExactAim(BattlescapeState *state, BattleAction &action);
 /// `healthBefore` the unit's before it), in either view; noted with the shot's other hits on it (a shotgun's pellets). One that
 /// took its health to nothing: beyond the game's own overkill (BattleUnit::getOverKillDamage above 0, the game's rule for a
 /// unit that leaves no corpse) in 3D its body bursts into its pieces, away from the side struck (`relative`, where the hit met
-/// it from its middle, as the game gives it: voxels for a shot or a blow, tiles for a blast), and isn't drawn again; with a
-/// damage under 50 softly, the hit tearing through it as it goes down, as one with the overkill "Obliteration" On gives held
-/// back under 50 shows past it, and with "Gore" one the shot took its whole health past nothing (they keep their corpses).
+/// it from its middle, as the game gives it: voxels for a shot or a blow, tiles for a blast).
+/// The 50 damage minimum only applies when adding overkill to hits that would otherwise leave a body.
 /// See FirstPersonApi.cpp.
 void unitHitLanded(SavedBattleGame *save, BattleUnit *unit, const Position &relative, const RuleDamageType *type, int damage, int healthBefore, const BattleActionAttack &attack);
 /// Setting "Gore": a round met a unit already dead (TileEngine::hit, which leaves it be): a pellet of the shot that killed it

@@ -65,12 +65,123 @@
 #include "../Interface/TextEdit.h"
 #include "../Interface/TextList.h"
 #include "../Interface/Window.h"
+#include "../Savegame/SavedGame.h"
 
 namespace OpenXcom
 {
 
 namespace
 {
+
+/// Review the exact delta before applying the recommendations or restoring a backup.
+/// Both actions remain pending until the player accepts the parent Options screen.
+class RecommendedOptionsState final : public State
+{
+	using Recommendation = FirstPerson::Recommendation;
+	OptionsOrigin _origin;
+	Recommendation _action;
+
+	std::string displayValue(const FirstPerson::GameOptionChange &change, int value)
+	{
+		if (change.toggle) return tr(value ? "STR_YES" : "STR_NO");
+		if (change.id == "geoscapeScale" || change.id == "battlescapeScale")
+		{
+			static const char *const names[] = { "320x200", "480x300", "640x400", "3x", "2x", "1x", "4x", "5x", "6x", "8x", "10x" };
+			if (value >= 0 && value <= SCALE_SCREEN_DIV_10) return names[value];
+		}
+		if (change.id == "geoDragScrollButton" || change.id == "battleDragScrollButton")
+		{
+			static const char *const buttons[] = { "NONE", "LEFT", "MIDDLE", "RIGHT" };
+			if (value >= 0 && value <= SDL_BUTTON_RIGHT) return tr(std::string("STR_FPS_REVIEW_") + buttons[value]);
+		}
+		if (change.id == "battleNewPreviewPath")
+		{
+			if (!value) return tr("STR_FPS_REVIEW_NONE");
+			std::string label;
+			if (value & PATH_ARROWS) label = tr("STR_FPS_REVIEW_ARROWS");
+			if (value & PATH_TU_COST) label += label.empty() ? "TU" : "+TU";
+			if (value & PATH_ENERGY_COST) label += label.empty() ? "EN" : "+EN";
+			return label;
+		}
+		return std::to_string(value);
+	}
+
+	void confirm(Action *)
+	{
+		FirstPerson::gameOptionChanges(_game->getMod(), _action, true);
+		_game->popState();
+	}
+
+	void switchPreview(Action *)
+	{
+		_game->popState();
+		_game->pushState(new RecommendedOptionsState(_origin, _action == Recommendation::Apply ? Recommendation::Undo : Recommendation::Apply));
+	}
+
+	void cancel(Action *) { _game->popState(); }
+
+public:
+	explicit RecommendedOptionsState(OptionsOrigin origin, Recommendation action = Recommendation::Apply) :
+		_origin(origin), _action(action)
+	{
+		_screen = false;
+		setInterface("optionsMenu", false, _game->getSavedGame() ? _game->getSavedGame()->getSavedBattle() : nullptr);
+		auto window = new Window(this, 316, 194, 2, 3, POPUP_NONE);
+		add(window, "confirmDefaults", "optionsMenu");
+		setWindowBackground(window, "optionsMenu");
+
+		const bool undo = action == Recommendation::Undo;
+		const auto changes = FirstPerson::gameOptionChanges(_game->getMod(), action);
+		auto title = new Text(296, 17, 12, 9);
+		add(title, "confirmDefaults", "optionsMenu");
+		title->setBig();
+		title->setAlign(ALIGN_CENTER);
+		title->setText(tr("STR_FPS_GAME_OPTIONS"));
+
+		auto list = new TextList(278, 112, 14, 40);
+		add(list, "optionLists", origin == OPT_BATTLESCAPE ? "battlescape" : "controlsMenu");
+		list->setBackground(window);
+		list->setColumns(3, 154, 62, 62);
+		list->setAlign(ALIGN_CENTER, 1);
+		list->setAlign(ALIGN_CENTER, 2);
+		list->setWordWrap(true);
+		for (int column = 0; column < 2; ++column)
+		{
+			auto heading = new Text(62, 9, 168 + column * 62, 28);
+			add(heading, "confirmDefaults", "optionsMenu");
+			heading->setAlign(ALIGN_CENTER);
+			heading->setText(tr(!column ? "STR_FPS_REVIEW_NOW" : undo ? "STR_FPS_REVIEW_WAS" : "STR_FPS_REVIEW_NEW"));
+			heading->setVisible(!changes.empty());
+		}
+		for (const auto &row : changes)
+		{
+			const std::string label = tr("STR_FPS_REVIEW_" + row.id);
+			list->addRow(3, label.c_str(), displayValue(row, row.before).c_str(), displayValue(row, row.after).c_str());
+			list->setCellColor(list->getTexts() - 1, 2, list->getSecondaryColor());
+		}
+		auto note = new Text(296, 16, 12, changes.empty() ? 86 : 155);
+		add(note, "confirmDefaults", "optionsMenu");
+		note->setAlign(ALIGN_CENTER);
+		note->setWordWrap(true);
+		note->setText(tr(changes.empty() ? "STR_FPS_REVIEW_MATCH" : undo ? "STR_FPS_REVIEW_KEEP" : "STR_FPS_REVIEW_NOTE"));
+
+		auto accept = new TextButton(92, 18, 14, 172);
+		auto other = new TextButton(92, 18, 114, 172);
+		auto back = new TextButton(92, 18, 214, 172);
+		for (auto button : {accept, other, back}) add(button, "confirmDefaults", "optionsMenu");
+		accept->setText(tr(undo ? "STR_FPS_REVIEW_RESTORE" : "STR_FPS_GAME_OPTIONS_APPLY"));
+		accept->setVisible(!changes.empty());
+		accept->onMouseClick((ActionHandler)&RecommendedOptionsState::confirm);
+		other->setText(tr(undo ? "STR_FPS_REVIEW_OPEN" : "STR_FPS_REVIEW_UNDO"));
+		other->setVisible(undo || !FirstPerson::gameOptionChanges(_game->getMod(), Recommendation::Undo).empty());
+		other->onMouseClick((ActionHandler)&RecommendedOptionsState::switchPreview);
+		back->setText(tr("STR_CANCEL"));
+		back->onMouseClick((ActionHandler)&RecommendedOptionsState::cancel);
+		back->onKeyboardPress((ActionHandler)&RecommendedOptionsState::cancel, Options::keyCancel);
+		centerAllSurfaces();
+		if (origin == OPT_BATTLESCAPE) applyBattlescapeTheme("optionsMenu");
+	}
+};
 
 /**
  * Gives a key's name as SDL spells it, with each word capitalised (as the Controls tab shows
@@ -597,8 +708,7 @@ std::string OptionsFirstPersonState::valueText(const OptionInfo &option) const
 		// The game's own options set to the recommended ones: a thing to do, not a switch.
 		if (option.id() == "fpsGameOptions")
 		{
-			// (Applied while they all are: one added to the list since, or changed back on the game's own tab, says Apply)
-			return std::string(tr(*option.asBool() && FirstPerson::gameOptionsApplied(_game->getMod()) ? "STR_FPS_GAME_OPTIONS_APPLIED" : "STR_FPS_GAME_OPTIONS_APPLY"));
+			return tr("STR_FPS_REVIEW_OPEN");
 		}
 		// Faithful targeting shows as "FPS-style shooting (easier)": YES when it's off.
 		if (option.id() == "fpsFaithfulTargeting")
@@ -1076,12 +1186,11 @@ void OptionsFirstPersonState::lstOptionsClick(Action *action)
 			FirstPerson::presetSwitchChanged(partner);
 		}
 	}
-	// The recommended game options: a click sets them (again, if they were set before; there is no taking them
-	// back but by Cancel, or on the game's own tabs).
+	// Review the proposed changes before writing any of them.
 	else if (option->type() == OPTION_BOOL && option->asBool() == &Options::fpsGameOptions)
 	{
-		FirstPerson::applyGameOptions(_game->getMod());
-		Options::fpsGameOptions = true;
+		_game->pushState(new RecommendedOptionsState(_origin));
+		return;
 	}
 	// A switch: either button flips it. The frame counter shows or hides at once.
 	else if (option->type() == OPTION_BOOL)

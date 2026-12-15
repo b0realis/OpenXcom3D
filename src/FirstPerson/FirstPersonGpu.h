@@ -193,6 +193,7 @@ public:
 		bool perRay;         // the buffers hold a ray each (the blocks' columns x rows), not a pixel each: nothing is spread over blocks
 		int keep = 0;        // 1: nothing is read back, the pictures stay on the card for drawEffects, which fills these buffers when it is done; 2: read back as ever, and kept for it too (its check against the CPU's passes)
 		Uint32 *isoResults = nullptr; // 3DIso (research), in place of results: a number a pixel, what its picture needs of them (see ISO_RESULTS in the shader)
+		int *renderedScale = nullptr; // F7: actual ray grid as a percentage of the view, after checking upscaler support
 		bool deferRead = false;  // the card set to it, not waited for: the pictures are read back by finishRays (3DIso: its frame started before the CPU's map and HUD, see FirstPersonView::startCardFrame)
 		const std::function<void(int, const std::function<void(int, int)> &)> *bands = nullptr; // where given: work over the pictures' rows in bands on the view's threads (copying a deferred frame's pictures, see readPacked)
 		const std::function<bool(int, int, const Uint32 *)> *isoKeys = nullptr; // where given with isoResults: a deferred frame's findings handed over band by band (its rows, the whole picture's findings) once the band's colours and depths are in, not copied into isoResults where it takes them (true; see readPacked)
@@ -201,6 +202,14 @@ public:
 	/// their drawing order (see FirstPersonViewGpuEffects.cpp, which records them, and EffectsSource, which draws them).
 	struct Effects
 	{
+		// Sprite and opacity offsets travel to the shader as floats. Four-byte alignment
+		// keeps all starts exact up to 64 MiB, even for an unusually busy single frame.
+		static constexpr size_t AtlasAlignment = 4;
+		static constexpr size_t AtlasLimit = AtlasAlignment * (1u << 24);
+		static constexpr size_t atlasSpan(size_t bytes)
+		{
+			return (bytes + AtlasAlignment - 1) & ~(AtlasAlignment - 1);
+		}
 		static const int Texels = 10;  // a primitive: this many texels of four floats
 		static const int Bin = 32;     // the screen in squares of this many pixels: each has the list of the primitives that may touch it
 		static const Uint32 WholeBin = 0x80000000u; // ... a number in a bin's list with this added: the primitive's box covers all of the bin

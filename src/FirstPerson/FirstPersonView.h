@@ -574,7 +574,12 @@ public:
 	void setIsoCut(float top, float softness = 0.0f) { _isoTop = top; _isoCutSoftness = softness; }
 	/// 3DIso, turned or not, and its flight (research): is a thing at this height (voxels) on a level the picture shows? Under
 	/// the cut at its top (the view level's, sliding, or the flight's), and with the map's "single layer" not under that level.
-	bool isoLevelShown(double z) const { return !(_iso || _isoTurned || _flight) || (z < _isoTop && (_flight || z >= _isoLowLevel * (double)Position::TileZ)); }
+	bool isoLevelShown(double z) const
+	{
+		// A turned map shares the flight projection, but still clips below the selected layer.
+		if (_iso || _isoTurned) return z < _isoTop && z >= _isoLowLevel * (double)Position::TileZ;
+		return !_flight || z < _isoTop;
+	}
 	/// ...and is the 3D view's culling by distance from the eye off? (3DIso's eye is far off: the map is all near.)
 	bool isoNoDistanceCull() const { return _iso || _isoTurned || _flight; }
 	/// 3DIso: the share of pixels showing the new picture, the rest the kept one (keepPicture): a dissolve between the
@@ -892,6 +897,9 @@ public:
 	/// The log notes how fast this view draws, once a minute while it shows (see noteFrameRate), under this name (the
 	/// main 3D view's and 3DIso's: not the helmet cameras'); null, never.
 	void setFrameRateLog(const char *name) { _frameRateName = name; }
+	/// Settings can differ from what Auto, a constrained map or CPU fallback actually drew.
+	bool renderedOnGpu() const { return _gpuCastRays; }
+	int renderedScale() const { return _gpuCastRays ? _lastGpuScale : 100 / cpuPixelSize(); }
 	/// Where a shotgun's pellet struck: sparks, chunks and a bullet hole, as for a round (see FirstPerson::pelletLanded).
 	void markPelletImpact(const Position &at, const Position &from, const BattleItem *weapon, const BattleItem *ammo);
 
@@ -1894,6 +1902,7 @@ private:
 	Surface *_spriteBuffer;                             // scratch surface for drawing a unit's sprite before it goes into the world
 	Surface *_isoPartBuffer = nullptr;                  // 3DIso: one part of a big unit drawn alone (see drawUnits)
 	std::map<const BattleUnit*, std::vector<Uint8>> _isoParts; // 3DIso: each big unit's parts under its picture's pixels, this frame
+	struct SpriteBox { int x0, y0, x1, y1; bool valid; }; // where a sprite frame's pixels are
 	struct BlendedSprite                                // a sprite's frame dissolved into its next one (see drawSpriteBlend)
 	{
 		const Surface *from = nullptr, *to = nullptr;   // the two frames
@@ -1902,11 +1911,11 @@ private:
 		std::unique_ptr<Surface> picture, edge;         // the solid pixels; the pixels only one of two mixed frames has, which fade
 		std::vector<Uint8> opacity;                     // ... and how opaque each of those is
 		bool fading = false;                            // any such
+		SpriteBox crop{};                               // unchanged transparent margins outside this box
 	};
 	std::vector<BlendedSprite> _blended;                // this frame's, made once each: the first _blendedCount (the others' pictures are used again)
 	size_t _blendedCount = 0;
 	std::vector<int> _blendColumns;                     // drawSpriteBlend's source column and row lookups
-	struct SpriteBox { int x0, y0, x1, y1; bool valid; }; // where a sprite frame's pixels are
 	std::map<const Surface*, SpriteBox> _spriteBoxes;   // measured once per sprite frame
 
 	/// Projects a point in voxels to the view; false if it's behind the camera.
@@ -1956,6 +1965,7 @@ private:
 		double ceilingCut = NoCeilingCut; // no part of a standing sprite at or above this height, in voxels: the floor over a unit's head (see ceilingAbove)
 		float faint = 1.0f;               // the share of its pixels drawn (dithered): a unit's silhouette through smoke (see drawSmokeSilhouettes)
 		int isoLevel = -1;                // 3DIso: the level it stands on, under what the map draws on the levels above (see drawSprite); -1 its anchor's (a unit, a pile: by their keys)
+		SpriteBox crop{};                 // GPU upload bounds for a blended standing sprite
 		bool steady = false;              // its pixels stay as they are and where they are through the frame (a picture the view keeps, see drawSpriteBlend): the card looks them up by their address, not by their bytes
 	};
 	/// A unit card's lean back with nothing behind it to limit it (see cardLeanRoom), in radians: more than any card leans.
@@ -1982,6 +1992,9 @@ private:
 	bool _gpuRecording = false;                        // the funnels record (see gpuBeginEffects, gpuDrawEffects)
 	bool _gpuRecordOnly = true;                        // ... and draw nothing themselves (false: both, for the check of the card's picture against the CPU's)
 	bool _gpuChecking = false;                         // this frame the card's units and effects are checked against the CPU's (OPENXCOM3D_GPU_EFFECTS=check)
+	int cpuPixelSize() const;
+	int _lastGpuScale = 100;
+	int _pendingGpuScale = 100; // written on the render thread, published only after finishRays
 	int _gpuRaysPixelSize = 1;                         // the pixels a ray of the pictures kept on the card coloured each way
 	// Setting "Render scale" on Auto (see noteDrawTime): the step of RenderScaleSteps the card's rays are cast at now,
 	// the view's drawing time lately (ms, smoothed), and the frames to wait before the step may change, or go finer.

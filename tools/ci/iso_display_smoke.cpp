@@ -2180,6 +2180,18 @@ static void checkGpuBackground(FirstPersonView &view)
 		frame.rayScale = 1; frame.samples = 1;
 		if (width == 128 && scene == 0) checkGpuReuse(view, gpu, frame);
 		require(gpu->castRays(frame, output, nullptr), "Background regression rays failed");
+		if (width == 128 && scene == 0)
+		{
+			// A Chem Town tank chain exceeded the old 16 MiB sprite ceiling and
+			// disabled the GPU for the entire session. Check this and the next draw.
+			using Effects = FirstPersonGpu::Effects;
+			const size_t odd = Effects::atlasSpan((1u << 24) + 37);
+			require(odd >= (1u << 24) + 37 && size_t(float(odd)) == odd, "Inexact sprite opacity address");
+			bytes.resize(18u << 20);
+			require(gpu->drawEffects(effects, output, nullptr), "Tank chain forced software rendering");
+			bytes.resize(1);
+			++effects.bytesGeneration;
+		}
 		require(gpu->drawEffects(effects, output, nullptr), "Background regression effects failed");
 		FirstPersonGpu::Present before{};
 		before.width = width; before.height = height; before.full = true;

@@ -4826,15 +4826,8 @@ void FirstPersonMode::unitObliterated(BattlescapeState *state, BattleUnit *unit,
 }
 
 /**
- * Setting "Obliteration": a hit with less damage than a burst asks (FirstPerson::ObliterationDamageLeast) took a unit past its
- * overkill (see FirstPerson::unitHitLanded; a tester, GitHub issue #307: "emulate a round absolutely blowing through"). It
- * doesn't burst: it goes down as a death does, and the hit tears through it (see FirstPersonView::softBurst): a round's
- * blood spouts out of the side it went in by and the side it came out by, an armour-piercing one's harder out of the back,
- * another's out of the front; a blast's sprays out of the side turned from it; a blow's is flung along the swing: the weapon
- * in hand's in first person (from over its hand's shoulder down onto the crosshair, see drawWeaponPlate), else across the
- * blow, as a right hand's swing goes. A kill plays the normal fall and cry. The game's overkill rule still decides whether
- * a corpse remains. One out cold shows the hit from its body on the floor, gone at once with no corpse. The look only, in the active
- * first-person or 3DIso view (with its effects); the soldier looked through goes down unseen, as ever.
+ * Cosmetic impact for survivors and retained bodies. A normal kill keeps its fall and cry.
+ * Use the strike direction for shots and the swing direction for melee.
  * @param state The battlescape screen.
  * @param unit The unit.
  * @param relative Where the hit met it, from its middle (see TileEngine::hitUnit).
@@ -4842,37 +4835,18 @@ void FirstPersonMode::unitObliterated(BattlescapeState *state, BattleUnit *unit,
  * @param striker Who struck (null: none).
  * @param weapon What they struck with (null: none).
  * @param melee A blow (else a round or a blast).
- * @param bodyKept The game keeps its corpse.
  */
-void FirstPersonMode::unitObliteratedSoftly(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type, BattleUnit *striker, const BattleItem *weapon, bool melee, bool bodyKept)
+void FirstPersonMode::unitObliteratedSoftly(BattlescapeState *state, BattleUnit *unit, const Position &relative, const RuleDamageType *type, BattleUnit *striker, const BattleItem *weapon, bool melee)
 {
 	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
 	if (!mode || !mode->_view || !unit || !type || !Options::fpsObliteration)
 	{
 		return;
 	}
-	const bool lying = unit->getStatus() == STATUS_UNCONSCIOUS;
-	const int health = std::max(1, (int)unit->getBaseStats()->health), overkill = unit->getOverKillDamage();
-	const int burn = overkill >= health ? 16 : 16 * overkill / health;
-	// #340. Only a full burst uses the effects-off fade. Applying it to a soft hit
-	// swapped voxel units for sprites, cut off airborne falls and faded the cry.
-	if (!bodyKept && lying)
-	{
-		for (FirstPersonView *each : { mode->_view, mode->_isoView, mode->_preview, mode->_soldierCam, mode->_mapCamera })
-		{
-			if (each) each->hideObliterated(unit);
-		}
-	}
 	const bool isoEffects = mode->isoShowsEffects();
 	if (!mode->isActive() && !isoEffects)
 	{
 		return;
-	}
-	// UnitDieBState skips the collapse for blasts. With no ground item to
-	// draw afterwards, play the existing quick fall without delaying combat.
-	if (!bodyKept && !unit->isOut() && !type->isDirect() && (unit->getVisible() || mode->_save->getDebugMode()))
-	{
-		FirstPerson::noteQuickFall(mode->_save, unit);
 	}
 	FirstPersonView *view = isoEffects ? mode->_isoView : mode->_view;
 	// The way the hit went through it, across the map: a round's or a blow's from the striker's middle to its own (the line of
@@ -4913,7 +4887,7 @@ void FirstPersonMode::unitObliteratedSoftly(BattlescapeState *state, BattleUnit 
 	}
 	const FirstPersonView::SoftHit kind = !type->isDirect() ? FirstPersonView::SoftBlast : melee ? FirstPersonView::SoftCut
 		: type->ResistType == DT_AP ? FirstPersonView::SoftPierce : FirstPersonView::SoftShot;
-	view->softBurst(unit, relative, through, line, kind, burn, Options::fpsObliterationGore && impactSmokes(type));
+	view->softBurst(unit, relative, through, line, kind, 0, Options::fpsObliterationGore && impactSmokes(type));
 }
 
 /**

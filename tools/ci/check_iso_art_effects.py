@@ -105,7 +105,7 @@ struct FirstPersonMode {
     void initIsoArt(); void toggleIsoArt(); void rememberChoices()const; bool isoShowsEffects()const;
     static void unitObliterated(BattlescapeState*,BattleUnit*,const Position&,const RuleDamageType*);
     int handOf(BattleUnit*,const BattleItem*)const{return 0;}
-    static void unitObliteratedSoftly(BattlescapeState*,BattleUnit*,const Position&,const RuleDamageType*,BattleUnit*,const BattleItem*,bool,bool);
+    static void unitObliteratedSoftly(BattlescapeState*,BattleUnit*,const Position&,const RuleDamageType*,BattleUnit*,const BattleItem*,bool);
     static void deathCryPlayed(BattlescapeState*,const BattleUnit*,int);
     static void itemBlasted(BattlescapeState*,const BattleItem*,const Position&,const RuleDamageType*,const BattleUnit* = nullptr);
 };
@@ -176,7 +176,7 @@ double overKillShare(double n){return n;}
 bool overkillHeldBack(const SavedBattleGame*,const RuleDamageType*,int){return false;}
 struct FirstPersonMode {
     static void fatalShotEffect(BattlescapeState*,const BattleUnit*,CorpseEffect effect){last=effect;}
-    static void unitObliteratedSoftly(BattlescapeState*,BattleUnit*,Position,const RuleDamageType*,BattleUnit*,const BattleItem*,bool,bool){++soft;}
+    static void unitObliteratedSoftly(BattlescapeState*,BattleUnit*,Position,const RuleDamageType*,BattleUnit*,const BattleItem*,bool){++soft;}
     static void unitObliterated(BattlescapeState*,BattleUnit*,Position,const RuleDamageType*){++full;}
 };
 '''
@@ -199,7 +199,12 @@ void test(){
     hit(a,1);require(!soft,"Unrelated hits accumulated");
     hit(a,70);require(soft==1&&!full&&a.hp==60,"70 HP survivor effect");
     reset();a.hp=20;a.overkill=1;hit(a,31,49);
-    require(soft==1&&!full,"Weak mod overkill stopped using the soft effect");
+    require(!soft&&full==1,"#357: low damage mod overkill fell and vanished");
+    reset();a.hp=5;a.overkill=1;primary.rules.type.direct=false;hit(a,11,11);
+    require(!soft&&full==1,"#357: low damage blast lost native overkill");
+    primary.rules.type.direct=true;
+    reset();a.hp=20;hit(a,31,49);
+    require(!full,"#357: an ordinary kill removed the body");
     reset();a.hp=20;a.overkill=1;hit(a,31,50);
     require(!soft&&full==1,"Full burst threshold changed");
     reset();primary.rules.type.direct=false;hit(a,73);
@@ -281,7 +286,7 @@ void softDeathTest(){
     Save save;FirstPersonMode mode;FirstPersonView fps,iso,preview;BattlescapeState state;
     mode._save=&save;mode._view=&fps;mode._isoView=&iso;mode._preview=&preview;state._firstPerson=&mode;
     BattleUnit unit;RuleDamageType hit;
-    auto soft=[&](bool kept=false){mode.unitObliteratedSoftly(&state,&unit,{},&hit,nullptr,nullptr,false,kept);};
+    auto soft=[&](){mode.unitObliteratedSoftly(&state,&unit,{},&hit,nullptr,nullptr,false);};
     for(bool firstPerson:{false,true}) {
         mode.active=firstPerson;iso.visible=!firstPerson;
         soft();
@@ -291,14 +296,14 @@ void softDeathTest(){
         require(!fades && mode._burstSeen.empty(),"Soft death interrupted its cry");
     }
     require(iso.soft==1&&fps.soft==1&&!preview.soft,"Soft impact missing or duplicated");
-    // Both kinds of soft hit (retained body and overkill) share one
+    // Soft hits use only the
     // visible view. The extra electrical damage slot belongs to Piratez.
     for(bool firstPerson:{false,true}) {
         mode.active=firstPerson;iso.visible=!firstPerson;
         auto &view=firstPerson?fps:iso;
         auto check=[&](int damage,bool expected){
             int before=view.smoke;
-            hit.ResistType=damage;soft(firstPerson);
+            hit.ResistType=damage;soft();
             require(view.smoke-before==int(expected),"Wrong smoke for impact or ruleset");
         };
         check(DT_LASER,true);check(DT_PLASMA,true);check(DT_ACID,true);
@@ -319,26 +324,20 @@ void softDeathTest(){
     require(fps.collapseFall(&unit,ticks)==1.0,"Single-frame collapse");
     unit.armor.frames=3;unit.overkill=0;
     require(fps.collapseFall(&unit,ticks+340)==0.5,"Retained corpse lost its normal fall timing");
-    // Blasts normally skip the fall in UnitDieBState. Only a visible soft
-    // no-corpse death needs the existing animation to bridge that gap.
-    hit.direct=false;unit.status=STATUS_STANDING;soft(true);
-    unit.overkill=1;unit.visible=false;soft();
-    require(FirstPerson::quickFalls().empty(),"Unexpected fall for retained or hidden unit");
-    unit.visible=true;soft();unit.status=STATUS_DEAD;
+    hit.direct=false;unit.status=STATUS_STANDING;soft();
+    require(FirstPerson::quickFalls().empty(),"Unexpected fall for retained body");
+    FirstPerson::noteQuickFall(&save,&unit);unit.status=STATUS_DEAD;
     for(int phase=0;phase<3;++phase,ticks+=100)
         require(FirstPerson::quickFallPhase(&unit)==phase,"Skipped sprite collapse frame");
-    require(FirstPerson::quickFallPhase(&unit)==-1 && FirstPerson::quickFallProgress(&unit)==1,"Blast fall did not complete");
+    require(FirstPerson::quickFallPhase(&unit)==-1 && FirstPerson::quickFallProgress(&unit)==1,"Quick fall did not complete");
     FirstPerson::quickFalls().clear();
-    unit.status=STATUS_UNCONSCIOUS;soft();
-    require(fps.hidden.count(&unit)&&iso.hidden.count(&unit)&&preview.hidden.count(&unit)&&FirstPerson::quickFalls().empty(),
-            "Removed unconscious body reappeared");
     // #300 retains its own short cry when the full burst falls back to a fade.
     BattleUnit full;mode.active=false;iso.visible=true;iso.extras=0;
     mode.unitObliterated(&state,&full,{},&hit);mode.deathCryPlayed(&state,&full,3);
     require(iso.faded.count(&full)&&fades==1,"Full effects-off fallback lost its fade");
     iso.visible=false;mode.deathCryPlayed(&state,&full,3);
     require(fades==1,"Hidden camera faded the active view's sound");
-    std::cout<<"SOFT_DEATH_OK: sprite and voxel collapse, normal cry, no duplicate impact, hidden and retained units, full fallback\n";
+    std::cout<<"SOFT_DEATH_OK: voxel collapse, quick fall, normal cry, no duplicate impact, retained body, full fallback\n";
 }
 void effectsTest(){
     impact::test();

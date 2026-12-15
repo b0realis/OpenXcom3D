@@ -2283,6 +2283,18 @@ float FirstPersonView::smokeSightUsedTo(const double point[3]) const
 	return smoke.cost > 0.0f ? smoke.cost / std::max(1.0f, smoke.sightVoxels - smoke.lastSmoke) : 0.0f;
 }
 
+int FirstPersonView::cpuPixelSize() const
+{
+	const int width = getWidth(), height = getHeight();
+	// With a pixel size above 1, one ray colours a block of pixels (pixelSize x pixelSize).
+	// Auto (0) picks 2 for views bigger than AutoPixelMaxWidth x AutoPixelMaxHeight, else 1 (on the graphics card always 1: see
+	// gpuCastAllRays); an eye's picture in VR always 1 (its size is a setting of its own, "VR eye picture").
+	const bool bigView = !_eyePass && (width > AutoPixelMaxWidth || height > AutoPixelMaxHeight);
+	// A small view (a soldier's card camera, the map camera) always has a ray a pixel: bigger pixels made mush of it, and it costs little.
+	const bool smallView = width * height <= SmallViewPixels;
+	return smallView || _iso ? 1 : Options::fpsPixelSize == 0 ? (bigView ? 2 : 1) : std::clamp(Options::fpsPixelSize, 1, 3);
+}
+
 /**
  * Casts the rays for a share of the view's rows, on one thread: it takes the next row nobody
  * has taken yet from the shared counter, one row at a time, until there are none left (so the
@@ -2327,13 +2339,7 @@ void FirstPersonView::renderRows()
 	const bool seeThroughCrops = Options::fpsSeeThroughCrops;
 	rayContext.solidGhostThreshold = 0.0f;
 
-	// With a pixel size above 1, one ray colours a block of pixels (pixelSize x pixelSize).
-	// Auto (0) picks 2 for views bigger than AutoPixelMaxWidth x AutoPixelMaxHeight, else 1 (on the graphics card always 1: see
-	// gpuCastAllRays); an eye's picture in VR always 1 (its size is a setting of its own, "VR eye picture").
-	const bool bigView = !eyePass && (width > AutoPixelMaxWidth || height > AutoPixelMaxHeight);
-	// A small view (a soldier's card camera, the map camera) always has a ray a pixel: bigger pixels made mush of it, and it costs little.
-	const bool smallView = width * height <= SmallViewPixels;
-	const int pixelSize = smallView || _iso ? 1 : Options::fpsPixelSize == 0 ? (bigView ? 2 : 1) : std::clamp(Options::fpsPixelSize, 1, 3);
+	const int pixelSize = cpuPixelSize();
 	const int blockRows = (height + pixelSize - 1) / pixelSize, blockColumns = (width + pixelSize - 1) / pixelSize;
 	for (int blockRow = _rayWorkers.nextPiece++; blockRow < blockRows; blockRow = _rayWorkers.nextPiece++)
 	{

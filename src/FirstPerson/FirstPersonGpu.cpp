@@ -3581,6 +3581,7 @@ bool FirstPersonGpu::State::draw(const Frame &frame, const Output &output, Timin
 		&& !output.perRay && frame.eyeFocal <= 0.0f;
 	const int rayColumnsCast = scaled ? std::max(1, (int)std::lround(fullColumns / frame.rayScale)) : fullColumns;
 	const int rayRowsCast = scaled ? std::max(1, (int)std::lround(fullRows / frame.rayScale)) : fullRows;
+	if (output.renderedScale) *output.renderedScale = (100 * rayColumnsCast + frame.width / 2) / frame.width;
 	// (a 3DIso frame started ahead and not read back yet whose pictures this one draws into: read first)
 	trimTargets();
 	readPendingAt(fullColumns, fullRows);
@@ -5810,11 +5811,6 @@ bool FirstPersonGpu::State::drawEffects(const Effects &effects, const Output &ou
 	{
 		return false;
 	}
-	if (effects.prims.size() / 4 > (size_t)maxBufferTexels || effects.bytes->size() > std::min<size_t>((size_t)maxBufferTexels, 1 << 24) || effects.bins.size() > (size_t)maxBufferTexels)
-	{
-		Log(LOG_WARNING) << "OpenXcom3D GPU: a frame's units and effects are more than this card's buffers take";
-		return false;
-	}
 	const auto rays = targets.find({ rayColumns, rayRows, 0 });
 	if (rays == targets.end())
 	{
@@ -5889,7 +5885,7 @@ bool FirstPersonGpu::State::drawEffects(const Effects &effects, const Output &ou
 	const std::vector<Uint8> &bytes = *effects.bytes;
 	if (effects.bytesGeneration != effectBytesGeneration || bytes.size() < effectBytesSent || bytes.size() > effectBytesRoom)
 	{
-		effectBytesRoom = std::max<size_t>(1 << 20, bytes.size() * 2);
+		effectBytesRoom = std::min<size_t>(maxBufferTexels, std::min(Effects::AtlasLimit, std::max<size_t>(1 << 20, bytes.size() * 2)));
 		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)effectBytesRoom, nullptr, Gl::DYNAMIC_DRAW);
 		effectBytesSent = 0;
 		effectBytesGeneration = effects.bytesGeneration;
@@ -6929,6 +6925,19 @@ bool FirstPersonGpu::drawEffects(const Effects &effects, const Output &output, T
 	State &state = *_state;
 	if (state.failed)
 	{
+		return false;
+	}
+	// A temporary capacity miss during a chain reaction isn't a driver failure.
+	// Fall back for this frame only. Real GL failures still trip the circuit breaker below.
+	const size_t limit = state.maxBufferTexels;
+	if (effects.prims.size() / 4 > limit || effects.bytes->size() > std::min(limit, Effects::AtlasLimit) || effects.bins.size() > limit)
+	{
+		static bool warned = false;
+		if (!warned)
+		{
+			Log(LOG_WARNING) << "OpenXcom3D GPU: effects exceed the buffer limit for this frame, retrying next frame";
+			warned = true;
+		}
 		return false;
 	}
 	bool drawn = false;

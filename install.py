@@ -401,7 +401,7 @@ if [ -n "$deck" ]; then
 		cp "$original" "$CONFIG/options.cfg" || exit 1
 		# First launch only. The game saves these with the Deck profile so the
 		# player can change the quality, camera or controls in Options afterwards.
-		set -- -FPS 60 -fullscreen true -borderless false -allowResize false \
+		set -- -battlescapeScale "$ui" -geoscapeScale "$ui" -FPS 60 -fullscreen true -borderless false -allowResize false \
 			-keepAspectRatio true -nonSquarePixelRatio false -useOpenGL true \
 			-useOpenGLShader Shaders/Raw.OpenGL.shader -useOpenGLSmoothing false \
 			-useScaleFilter false -useHQXFilter false -useXBRZFilter false -vSyncForOpenGL false \
@@ -415,7 +415,7 @@ if [ -n "$deck" ]; then
 			-battleEdgeScroll 2 "$@"
 	fi
 	echo "OpenXcom3D Steam Deck ${width}x${height} ($CONFIG)"
-	set -- -displayWidth "$width" -displayHeight "$height" -battlescapeScale "$ui" -geoscapeScale "$ui" "$@"
+	set -- -displayWidth "$width" -displayHeight "$height" "$@"
 fi
 
 # A profile the game hasn't written yet (only the starting options): switch on the game that's

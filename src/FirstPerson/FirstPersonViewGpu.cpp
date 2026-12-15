@@ -1224,6 +1224,7 @@ bool FirstPersonView::gpuCastAllRays()
 		{
 			return false;
 		}
+		_lastGpuScale = _pendingGpuScale;
 		_gpuCastRays = true; // (draw() set it back as it began: this frame's rays are the card's, see noteDrawTime)
 		noteDrawTime(_cardSendMs + std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - readBegan).count());
 		if (timed && getWidth() >= 320)
@@ -1289,6 +1290,9 @@ bool FirstPersonView::gpuCastAllRays()
 		output.keep = 0;
 	}
 	_gpuRaysPixelSize = frame.pixelSize;
+	// Report the grid this frame used, including full-scale fallback and Auto adjustments.
+	// The HUD can still be reading the last completed frame while 3DIso draws ahead.
+	output.renderedScale = _cardStart && isoFrame ? &_pendingGpuScale : &_lastGpuScale;
 	// The picture in full colour too, if the mode shows this view that way (setting "True colour"; a ray a pixel).
 	const bool isoFull = isoFrame && (_isoExtras & IsoExtraTrueColour) && _isoFull.size() == (size_t)getWidth() * getHeight();
 	const bool fullColor = (_wantsTrueColor && frame.pixelSize == 1 && !isoFrame) || isoFull;
