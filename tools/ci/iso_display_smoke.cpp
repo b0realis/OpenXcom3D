@@ -80,6 +80,8 @@ FIELD(_unitVeil, std::vector<Uint8>);
 FIELD(_isoFullShown, std::vector<Uint32>);
 FIELD(_particles, FirstPersonParticles);
 FIELD(_save, SavedBattleGame*);
+FIELD(_groundChosen, bool);
+FIELD(_topLining, std::vector<Uint8>);
 FIELD(_depthBuffer, std::vector<float>);
 FIELD(_isoKeys, std::vector<Uint32>);
 FIELD(_isoMarkDepth, std::vector<float>);
@@ -2070,6 +2072,52 @@ static void checkHullMirror(FirstPersonView &view, FirstPersonGpu *gpu)
 	std::cout << "HULL_MIRROR_OK: double door, solid hull, liquid screen mask and toggle\n";
 }
 
+struct OutsideMap { friend auto member(OutsideMap); };
+template struct AutoAccess<OutsideMap, &FirstPersonView::colorOutsideMap>;
+struct OpenSky { friend auto member(OpenSky); };
+template struct AutoAccess<OpenSky, &FirstPersonView::openSky>;
+
+// A cabin and open deck side by side on the four-by-four test map (#354).
+// The camera, weather, CPU and card must agree on which one is covered.
+static void checkCabinRoof(FirstPersonView &view, FirstPersonGpu *gpu)
+{
+	auto &lining = view.*member(_topLining{});
+	lining.assign(16, 0);
+	lining[5] = 100;
+	view.*member(_groundChosen{}) = true;
+	(view.*member(Colours{})).runDarkest[100] = 15;
+	const int width = view.getWidth(), height = view.getHeight();
+	std::vector<Uint8> image(width * height), glow(image.size());
+	std::vector<float> depth(image.size());
+	FirstPersonGpu::Output out{};
+	out.color = image.data(); out.depth = depth.data(); out.glow = glow.data(); out.colorPitch = width;
+	for (int x : { 1, 2 })
+	{
+		const float eye[] = { x * 16.0f + 8, 24, 16 }, up[] = { 0, 0, 1 };
+		const bool cabin = x == 1;
+		require(view.coveredAtTop(x, 1) == cabin && (view.*member(OpenSky{}))(eye[0], eye[1], eye[2]) != cabin,
+			"Weather or camera crossed the cabin boundary");
+		float distance = 0;
+		const Uint8 cpu = (view.*member(OutsideMap{}))(eye, up, 8, 2, 0, 0, distance);
+		require(cabin ? distance == 8 && cpu == 100 : distance > 100, "CPU ceiling missing or covering the deck");
+		FirstPersonGpu::Frame frame{};
+		FirstPersonViewGpuAccess::fillFrame(view, frame, 1);
+		frame.maxDistance = 2048; frame.clipTop = 24; frame.samples = frame.rayScale = 1;
+		for (int i = 0; i < 3; ++i)
+		{
+			frame.eye[i] = eye[i]; frame.forward[i] = up[i];
+			frame.right[i] = i == 0; frame.up[i] = i == 1;
+		}
+		require(gpu->castRays(frame, out, nullptr), "Cabin test draw failed");
+		const int centre = (height / 2) * width + width / 2;
+		require(cabin ? image[centre] == cpu && depth[centre] < 20 : depth[centre] > 100,
+			"GPU ceiling missing or covering the deck");
+	}
+	lining.clear();
+	view.*member(_groundChosen{}) = false;
+	std::cout << "CABIN_ROOF_OK" << std::endl;
+}
+
 static void checkGpuBackground(FirstPersonView &view)
 {
 	Options::fpsRenderer = 1;
@@ -2116,6 +2164,7 @@ static void checkGpuBackground(FirstPersonView &view)
 	view.setPalette(palette);
 	if (width == 128)
 	{
+		checkCabinRoof(view, gpu);
 		checkHullMirror(view, gpu);
 		checkScopeImage(view, gpu);
 		const bool gore=Options::fpsObliterationGore, trails=Options::fpsBloodTrails;

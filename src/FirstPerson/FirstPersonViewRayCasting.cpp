@@ -1822,6 +1822,20 @@ Uint8 FirstPersonView::colorOutsideMap(const float rayOrigin[3], const float ray
 	// Below it, the rock: a wall of it along the border (facing back into the map), or over an
 	// enclosed map, its ceiling (facing down).
 	const bool inSpace = _sky == SkySpace || _sky == SkyOrbit;
+	// #354. A subdued panel seam every two tiles. The boundary has depth like the
+	// rock it replaces, so foreground objects and the weather stay on their own side.
+	if (!_topLining.empty() && exitAxis == 2 && rayDirection[2] > 0.0f)
+	{
+		const int x = std::clamp((int)std::floor(exitPoint[0] / 16), 0, _save->getMapSizeX() - 1);
+		const int y = std::clamp((int)std::floor(exitPoint[1] / 16), 0, _save->getMapSizeY() - 1);
+		if (const Uint8 paint = _topLining[y * _save->getMapSizeX() + x])
+		{
+			depth = tExit;
+			const int seam = ((int)std::floor(exitPoint[0]) & 31) == 0 || ((int)std::floor(exitPoint[1]) & 31) == 0;
+			const int shade = std::min(12 - (paint & 15), (int)(_colors.ambient * 0.5f + _colors.faceShade[5])) + seam;
+			return hazeColor(shadeColor(paint, shade), terrainHaze(tExit), pixelX + 2, pixelY + 1);
+		}
+	}
 	if (!inSpace && (exitAxis != 2 ? exitPoint[2] < surfaceTop : _enclosed))
 	{
 		depth = tExit;

@@ -103,6 +103,8 @@ bool FirstPersonView::openSky(float x, float y, float z) const
 	{
 		return true;
 	}
+	// A cabin on the last level shares its rendered roof with the rain and ambient sound.
+	if (coveredAtTop(tileX, tileY)) return false;
 	// Look at every level above the point's own (a level is 24 voxels high): a floor or an
 	// object up there is a roof over the point.
 	for (int tileZ = std::max(0, (int)std::floor(z / 24) + 1); tileZ < mapSizeZ; ++tileZ)

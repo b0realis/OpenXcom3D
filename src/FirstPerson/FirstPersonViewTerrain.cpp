@@ -3860,6 +3860,28 @@ Uint8 FirstPersonView::mirroredColor(const Hit &hit, int axis, bool skinOnly, bo
 	return 0;
 }
 
+// #354. A cut through a ship ends one level below its ceiling. These are the
+// interior floor finishes in the original modules. Railings also enclose rooms
+// in plan, so a flood fill alone would put a ceiling over an open deck.
+static bool shipCabin(const std::string &block, const std::string &set, int record, int x, int y)
+{
+	if (block == "LINERB02" || block == "LINERB03")
+	{
+		// Lower liner stage. Leave the atrium, stairs and lift openings clear.
+		return (set == "LINERD" && ((record >= 0 && record <= 2) || record == 8 || record == 9))
+			|| (set == "LINERA" && (record == 49 || record == 62 || record == 67));
+	}
+	if (block == "LINERT01" || block == "LINERT00")
+	{
+		// The two deckhouses. The surrounding promenade uses LINERA 49.
+		return (set == "LINERD" && record == 8) || (set == "LINERA" && record == 53);
+	}
+	// The cargo ship shares the deck's floor with the cabins inside its
+	// forward superstructure. Keep the open hold and fenced platforms outside.
+	return block == "CARGO01" && set == "CARGO1" && x >= 6 && x <= 21 && y >= 11 && y <= 19
+		&& (record == 46 || record == 78 || record == 85);
+}
+
 /**
  * Wall paint (a player, GitHub issue #111; a setting, with no row on the tab and always All rooms
  * since GitHub issue #264: see WallPaintLevel): for each wall, which side its face the isometric art never shows looks onto,
@@ -4581,6 +4603,80 @@ void FirstPersonView::findWallPaints()
 		const int most = (int)(std::max_element(counts + 1, counts + 256) - counts);
 		return counts[most] ? (Uint8)most : (Uint8)0;
 	};
+	// Only the upper boundary needs a lining. Physical floors and all their
+	// original artwork still take precedence. Cache the finish once alongside
+	// wall paint, so opening a door never repaints a cabin.
+	_topLining.clear();
+	const std::string &mission = _save->getMissionType();
+	const std::string master = Options::getActiveMaster();
+	const bool base = _enclosed && mission == "STR_BASE_DEFENSE";
+	const bool ufo = base && master == "xcom1" && mapSizeZ == 2;
+	const bool sub = base && master == "xcom2" && mapSizeZ == 4;
+	const bool ship = !_enclosed && master == "xcom2" && mapSizeX == 30 && mapSizeY == 70 && mapSizeZ == 4
+		&& (mission == "STR_CRUISE_SHIP_P1" || mission == "STR_CRUISE_SHIP_P2" || mission == "STR_CARGO_SHIP_P2");
+	if (ufo || sub || ship)
+	{
+		const auto &blocks = _save->getFlattenedMapBlockNames();
+		const int top = tileCount - tilesPerLevel;
+		std::map<int, std::vector<int>> panels;
+		std::vector<int> plain;
+		if (ship)
+		{
+			for (int wall = 0; wall < (int)walls.size(); ++wall)
+			{
+				const WallSide &side = walls[wall];
+				if (side.tile < top || side.craft || wallKind(side.data) != 2) continue;
+				plain.push_back(wall);
+				panels[region[side.tile]].push_back(wall);
+			}
+		}
+		const Uint8 fallback = mostShown({ &plain });
+		std::map<int, Uint8> colors;
+		for (int column = 0; column < tilesPerLevel; ++column)
+		{
+			const int x = column % mapSizeX, y = column / mapSizeX;
+			if (x / 10 >= (int)blocks.size() || y / 10 >= (int)blocks[x / 10].size()) continue;
+			const std::string &block = blocks[x / 10][y / 10];
+			const int index = top + column;
+			Uint8 paint;
+			if (ship)
+			{
+				const MapData *floor = _save->getTile(index)->getMapData(O_FLOOR);
+				const auto found = recordOf.find(floor);
+				if (!floor || found == recordOf.end() || floor->isGravLift()
+					|| !shipCabin(block, floor->getDataset()->getName(), found->second, x, y)) continue;
+				// Take the room's wall hue. Keep one value so furniture, which
+				// sometimes splits a region, doesn't put patches on the ceiling.
+				const int room = region[index];
+				auto color = colors.try_emplace(room, fallback);
+				if (color.second && room >= 0)
+				{
+					const Uint8 local = mostShown({ listOf(panels, room) });
+					if (local) color.first->second = local;
+				}
+				if (!color.first->second) continue;
+				paint = (color.first->second & 240) | 4;
+			}
+			else if (sub)
+			{
+				// The pen's lattice walls have no plain faces to sample.
+				if (block != "XBASES16" && block != "XBASES17" && block != "XBASES18" && block != "XBASES19") continue;
+				paint = 12 * 16 + 4; // TFTD's blue-grey steel
+			}
+			else
+			{
+				// The original lift's five-tile shaft. Shade its centre a little
+				// deeper than the frame in the same taupe as the shaft walls.
+				const int dx = std::abs(x % 10 - 4), dy = std::abs(y % 10 - 4);
+				if (block != "XBASE_00" || dx > 2 || dy > 2) continue;
+				paint = 5 * 16 + (dx == 2 || dy == 2 ? 4 : 7);
+			}
+			if (_topLining.empty()) _topLining.resize(tilesPerLevel);
+			_topLining[column] = paint;
+			for (int tile = index; tile >= 0; tile -= tilesPerLevel) _tileLights[tile].roofed = true;
+		}
+	}
+
 	std::map<int, Uint8> outsideColors; // by building: the colour most of its outer walls' faces looking outdoors show, 0 none
 	auto outsideColor = [&](int which)
 	{
@@ -6981,7 +7077,7 @@ void FirstPersonView::snapshotTiles()
 		forEachBand(tilesPerLevel, [&](int first, int end) {
 			for (int column = first; column < end; ++column)
 			{
-				bool roofAbove = false;
+				bool roofAbove = !_topLining.empty() && _topLining[column];
 				for (int index = column + tileCount - tilesPerLevel; index >= 0; index -= tilesPerLevel)
 				{
 					_tileLights[index].roofed = roofAbove;
@@ -7027,6 +7123,7 @@ void FirstPersonView::shareCache(FirstPersonView *owner)
 	_groundModel = nullptr;
 	_waterModel = nullptr;
 	_groundChosen = false;
+	_topLining.clear();
 	_doorAnimations.clear();
 	gpuForgetModels();
 	_solidMasks.clear();

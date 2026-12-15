@@ -37544,10 +37544,10 @@ index 000000000..59002ea0a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..b1fe78036
+index 000000000..b023f54ca
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,6955 @@
+@@ -0,0 +1,6957 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -40421,7 +40421,7 @@ index 000000000..b1fe78036
 + *  0: parts 0 and 1's model numbers | parts 2 and 3's | the box round the solid voxels (five bits
 + *     each: min x, y, z, max x, y, z; bit 30: there is a box) | the solid mask's number
 + *  1: light | seen << 8 | emissive << 16 | ufoGlow << 24 | the two door swings (+1, sixteen bits each) |
-+ *     discovered | smoke << 8 | burning << 16 | roofed << 17 | a door seen in the west wall << 18, the north wall << 19 (3DIso) | on the bottom level: the water reaches the map's edge here
++ *     discovered | smoke << 8 | burning << 16 | roofed << 17 | a door seen in the west wall << 18, the north wall << 19 (3DIso) | top lining << 24 | on the bottom level: the water reaches the map's edge here
 + *  2: the parts' next frames: 0 and 1's model numbers | 2 and 3's | which UFO's light reaches it (+1) | its pulse phase and marks << 8 ;
 + *     its west wall's paint (+1) | its north wall's << 16
 + *  3: its craft's mirror (+1) | (free)
@@ -40483,6 +40483,7 @@ index 000000000..b1fe78036
 +		uints[4] = tile.light | tile.seen << 8 | tile.emissive << 16 | (Uint32)tile.ufoGlow << 24;
 +		uints[5] = (Uint32)(tile.swing[0] + 1) | (Uint32)(tile.swing[1] + 1) << 16;
 +		uints[6] = (tile.discovered ? 1 : 0) | tile.smoke << 8 | (tile.burning ? 1 << 16 : 0) | (frame.roofed[index] ? 1 << 17 : 0) | (Uint32)(tile.seenDoors & 6) << 17;
++		if (frame.topLining && index >= count - perLevel) uints[6] |= (Uint32)frame.topLining[index - (count - perLevel)] << 24;
 +		uints[7] = index < perLevel && frame.waterAtEdge ? frame.waterAtEdge[index] : 0;
 +		uints[10] = (frame.ufoOfTile ? frame.ufoOfTile[index] : 0) | (frame.ufoPhaseOfTile ? frame.ufoPhaseOfTile[index] << 8 : 0)
 +			| (frame.ufoPartsOfTile ? (Uint32)frame.ufoPartsOfTile[index] << 16 : 0);
@@ -40793,6 +40794,7 @@ index 000000000..b1fe78036
 +	Gl::Uniform1i(location("uUnderwater"), colors.underwater ? 1 : 0);
 +	Gl::Uniform1i(location("uShadeBackdrop"), ShadeLastIsBackdrop ? 1 : 0);
 +	Gl::Uniform1i(location("uOvercast"), colors.overcast ? 1 : 0);
++	Gl::Uniform1i(location("uHasLining"), frame.topLining ? 1 : 0);
 +	Gl::Uniform1i(location("uEnclosed"), frame.enclosed ? 1 : 0);
 +	Gl::Uniform1i(location("uSurfaceLevel"), frame.surfaceLevel);
 +	Gl::Uniform1i(location("uAmbient"), colors.ambient);
@@ -44505,10 +44507,10 @@ index 000000000..b1fe78036
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..8cd6a13e3
+index 000000000..50a3a7733
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
-@@ -0,0 +1,440 @@
+@@ -0,0 +1,441 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -44630,6 +44632,7 @@ index 000000000..8cd6a13e3
 +		// The scene the shading reads (see FirstPersonView::shadeHit and colorOutsideMap).
 +		const FirstPersonView::SceneColors *colors; // this frame's palette colours and light
 +		const Uint8 *roofed;                      // a byte per tile: a roof over it (FirstPersonView::indoorsAt)
++		const Uint8 *topLining;                   // optional palette colour per column on the top boundary
 +		const Uint8 *waterAtEdge;                 // a byte per tile of a level: the water reaches the map's edge there; null for none
 +		const FirstPersonView::VoxelModel *groundModel, *waterModel; // the ground and the water beyond the map (null: none)
 +		const FirstPersonView::VoxelModel *hullModel; // a ship at sea: its hull's wall (null: none; see FirstPersonView::chooseGround)
@@ -45195,10 +45198,10 @@ index 000000000..bab98a04e
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..061849757
+index 000000000..2fd68c210
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,5198 @@
+@@ -0,0 +1,5212 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -45850,7 +45853,7 @@ index 000000000..061849757
 +const char *const ShadeSource = R"(
 +// ---- The scene (FirstPersonView::SceneColors and the view's own state) ----
 +uniform int uSky;            // FirstPersonView::Sky
-+uniform int uUnderwater, uOvercast, uEnclosed, uSurfaceLevel, uAmbient;
++uniform int uUnderwater, uOvercast, uEnclosed, uHasLining, uSurfaceLevel, uAmbient;
 +uniform int uShadeBackdrop; // Terror from the Deep: the palette's last colour is the sea's backdrop, shades stop short of it
 +uniform int uFogOfWar, uUnseenTerrain, uHaze, uShadows, uSmoothLighting, uDiscreetEdge; // the settings
 +uniform int uGroundModel, uWaterModel; // the models of the ground and the water beyond the map (0 none)
@@ -46800,6 +46803,20 @@ index 000000000..061849757
 +	float alongBorder = exitAxis == 0 ? exitPoint.y : exitPoint.x;
 +	float surfaceTop = GroundTop + float(uSurfaceLevel) * 24.0;
 +	bool inSpace = uSky == SkySpace || uSky == SkyOrbit;
++	// #354. Match the CPU's ceiling at the top face, leaving the sky between rooms.
++	if (uHasLining != 0 && exitAxis == 2 && rayDirection.z > 0.0)
++	{
++		ivec2 cell = clamp(ivec2(floor(exitPoint.xy / 16.0)), ivec2(0), uSize.xy - 1);
++		uint paint = tileLightTexel(((uSize.z - 1) * uSize.y + cell.y) * uSize.x + cell.x).z >> 24;
++		if (paint != 0u)
++		{
++			depth = tExit;
++			ivec2 panel = ivec2(floor(exitPoint.xy)) & ivec2(31);
++			int seam = panel.x == 0 || panel.y == 0 ? 1 : 0;
++			int shade = min(12 - int(paint & 15u), int(float(uAmbient) * 0.5 + uFaceShade[5])) + seam;
++			return hazeColor(shadeColor(paint, shade), terrainHaze(tExit), pixelX + 2, pixelY + 1);
++		}
++	}
 +	if (!inSpace && (exitAxis != 2 ? exitPoint.z < surfaceTop : uEnclosed != 0))
 +	{
 +		depth = tExit;
@@ -69231,10 +69248,10 @@ index 000000000..4d1c0e7ce
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeMovement.cpp b/src/FirstPerson/FirstPersonModeMovement.cpp
 new file mode 100644
-index 000000000..e901dc59c
+index 000000000..4d455532b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeMovement.cpp
-@@ -0,0 +1,3043 @@
+@@ -0,0 +1,3049 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -71008,7 +71025,13 @@ index 000000000..e901dc59c
 +	for (int voxelsUp = 0; voxelsUp <= (int)std::ceil(lift); ++voxelsUp)
 +	{
 +		const int headTopZ = (int)_eyeZ + voxelsUp + 2;
-+		if (headTopZ > mapTopZ) break;
++		if (headTopZ > mapTopZ)
++		{
++			// #354. Stop the jump at a lined ceiling or underground rock. Open air has no such limit.
++			if (_view->coveredAtTop((int)std::floor(_eyeX / 16), (int)std::floor(_eyeY / 16)))
++				return std::min(lift, std::max(0.0, voxelsUp - 1.0));
++			break;
++		}
 +		if (_save->getTileEngine()->voxelCheck(Position((int)_eyeX, (int)_eyeY, headTopZ), nullptr, true) != V_EMPTY)
 +		{
 +			return std::min(lift, std::max(0.0, voxelsUp - 1.0));
@@ -88215,10 +88238,10 @@ index 000000000..8389263a7
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..6ed1e875d
+index 000000000..12c905403
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2541 @@
+@@ -0,0 +1,2555 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -88470,6 +88493,7 @@ index 000000000..6ed1e875d
 +	_burningLastFrame.clear();
 +	for (auto &parts : _partsLastFrame) parts.clear();
 +	_groundChosen = false;
++	_topLining.clear();
 +	_cameraUnit = nullptr;
 +	// Build the new battle's voxel models now rather than while playing (UFO parts are built a
 +	// little differently, so first which data sets those are).
@@ -88532,6 +88556,13 @@ index 000000000..6ed1e875d
 +		for (const auto &entry : _artOverlays) kinds += entry.second.frames[0] != nullptr;
 +		Log(LOG_INFO) << "OpenXcom3D: " << kinds << " kinds of animated part have art their shape can't show: drawn as sprites";
 +	}
++}
++
++// Include the rock above underground maps. The camera can also be outside the map during a transition.
++bool FirstPersonView::coveredAtTop(int tileX, int tileY) const
++{
++	if (!_groundChosen || tileX < 0 || tileY < 0 || tileX >= _save->getMapSizeX() || tileY >= _save->getMapSizeY()) return false;
++	return _enclosed || (!_topLining.empty() && _topLining[tileY * _save->getMapSizeX() + tileX]);
 +}
 +
 +/**
@@ -89866,6 +89897,12 @@ index 000000000..6ed1e875d
 +	{
 +		chooseGround();
 +	}
++	// Keep tall units, head bob and shake just inside a closed map. A flight or an isometric
++	// camera deliberately looks through the cutaway from above.
++	if (!_iso && !_isoTurned && !_flight && coveredAtTop((int)std::floor(_eye[0] / 16), (int)std::floor(_eye[1] / 16)))
++	{
++		_eye[2] = std::min(_eye[2], _save->getMapSizeZ() * 24.0 - 1.5);
++	}
 +	updateColors();
 +	// VR's eyes: the weapon in hand put into the world among these tiles (see renderEyes), before the shots are
 +	// followed: ours leave its muzzle.
@@ -90762,10 +90799,10 @@ index 000000000..6ed1e875d
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..f86550307
+index 000000000..6cbaa7648
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2811 @@
+@@ -0,0 +1,2815 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -91428,6 +91465,8 @@ index 000000000..f86550307
 +	void setIsoOverlay(Surface *overlay) { _isoOverlay = overlay; }
 +	/// Places the eye, in voxels.
 +	void setEye(double x, double y, double z);
++	/// Does this column end in a solid-looking ceiling? For the eye and weather only.
++	bool coveredAtTop(int tileX, int tileY) const;
 +	/// Gets the eye, in voxels.
 +	void getEye(double out[3]) const;
 +	/// Gets the eye without this frame's shake, in voxels: the side units are seen from (see unitViewRotation).
@@ -92119,6 +92158,8 @@ index 000000000..f86550307
 +	std::vector<Uint8> _waterAtEdge;                    // by the tile's x and y on the map's outer ring: water there (see chooseGround)
 +	Uint8 _waterColors[3] = {};                         // the sea's plain, deep and foam colours, each as a crest's (see waterColor); 0 none
 +	float _waveSteps[3][6] = {};                        // this frame's wave trains (WaveTrains): sine-table steps per voxel east and south, the phase; and their bends' steps per voxel east and south, and depth in steps
++	// #354. A finish on the underside of the map limit, indexed by column. Zero keeps the usual sky or rock.
++	std::vector<Uint8> _topLining;
 +	bool _groundChosen = false;                         // the outside ground has been picked
 +	int _surfaceLevel = 0;                              // the map's surface at its edges: rock beyond the edge below it (see chooseGround)
 +	bool _enclosed = false;                             // underground all the way up: rock beyond every edge, and above the map
@@ -93579,10 +93620,10 @@ index 000000000..f86550307
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewEffects.cpp b/src/FirstPerson/FirstPersonViewEffects.cpp
 new file mode 100644
-index 000000000..1b874f0b9
+index 000000000..c97aa3b8f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewEffects.cpp
-@@ -0,0 +1,1600 @@
+@@ -0,0 +1,1602 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -93688,6 +93729,8 @@ index 000000000..1b874f0b9
 +	{
 +		return true;
 +	}
++	// A cabin on the last level shares its rendered roof with the rain and ambient sound.
++	if (coveredAtTop(tileX, tileY)) return false;
 +	// Look at every level above the point's own (a level is 24 voxels high): a floor or an
 +	// object up there is a roof over the point.
 +	for (int tileZ = std::max(0, (int)std::floor(z / 24) + 1); tileZ < mapSizeZ; ++tileZ)
@@ -95632,10 +95675,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..45d3424e9
+index 000000000..6f94f400e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1748 @@
+@@ -0,0 +1,1749 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -96207,6 +96250,7 @@ index 000000000..45d3424e9
 +	for (size_t index = 0; index < roofed.size(); ++index) roofed[index] = view._tileLights[index].roofed;
 +	frame.colors = &view._colors;
 +	frame.roofed = roofed.data();
++	frame.topLining = view._topLining.empty() ? nullptr : view._topLining.data();
 +	frame.waterAtEdge = view._waterModel && !view._waterAtEdge.empty() ? view._waterAtEdge.data() : nullptr;
 +	frame.groundModel = view._groundModel;
 +	frame.waterModel = view._waterModel;
@@ -98556,10 +98600,10 @@ index 000000000..8a7ed17f1
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..924173fd3
+index 000000000..b7746e9d7
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2916 @@
+@@ -0,0 +1,2930 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -100384,6 +100428,20 @@ index 000000000..924173fd3
 +	// Below it, the rock: a wall of it along the border (facing back into the map), or over an
 +	// enclosed map, its ceiling (facing down).
 +	const bool inSpace = _sky == SkySpace || _sky == SkyOrbit;
++	// #354. A subdued panel seam every two tiles. The boundary has depth like the
++	// rock it replaces, so foreground objects and the weather stay on their own side.
++	if (!_topLining.empty() && exitAxis == 2 && rayDirection[2] > 0.0f)
++	{
++		const int x = std::clamp((int)std::floor(exitPoint[0] / 16), 0, _save->getMapSizeX() - 1);
++		const int y = std::clamp((int)std::floor(exitPoint[1] / 16), 0, _save->getMapSizeY() - 1);
++		if (const Uint8 paint = _topLining[y * _save->getMapSizeX() + x])
++		{
++			depth = tExit;
++			const int seam = ((int)std::floor(exitPoint[0]) & 31) == 0 || ((int)std::floor(exitPoint[1]) & 31) == 0;
++			const int shade = std::min(12 - (paint & 15), (int)(_colors.ambient * 0.5f + _colors.faceShade[5])) + seam;
++			return hazeColor(shadeColor(paint, shade), terrainHaze(tExit), pixelX + 2, pixelY + 1);
++		}
++	}
 +	if (!inSpace && (exitAxis != 2 ? exitPoint[2] < surfaceTop : _enclosed))
 +	{
 +		depth = tExit;
@@ -115478,10 +115536,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..f347771a2
+index 000000000..6127cbe9b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,9073 @@
+@@ -0,0 +1,9170 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -119344,6 +119402,28 @@ index 000000000..f347771a2
 +	return 0;
 +}
 +
++// #354. A cut through a ship ends one level below its ceiling. These are the
++// interior floor finishes in the original modules. Railings also enclose rooms
++// in plan, so a flood fill alone would put a ceiling over an open deck.
++static bool shipCabin(const std::string &block, const std::string &set, int record, int x, int y)
++{
++	if (block == "LINERB02" || block == "LINERB03")
++	{
++		// Lower liner stage. Leave the atrium, stairs and lift openings clear.
++		return (set == "LINERD" && ((record >= 0 && record <= 2) || record == 8 || record == 9))
++			|| (set == "LINERA" && (record == 49 || record == 62 || record == 67));
++	}
++	if (block == "LINERT01" || block == "LINERT00")
++	{
++		// The two deckhouses. The surrounding promenade uses LINERA 49.
++		return (set == "LINERD" && record == 8) || (set == "LINERA" && record == 53);
++	}
++	// The cargo ship shares the deck's floor with the cabins inside its
++	// forward superstructure. Keep the open hold and fenced platforms outside.
++	return block == "CARGO01" && set == "CARGO1" && x >= 6 && x <= 21 && y >= 11 && y <= 19
++		&& (record == 46 || record == 78 || record == 85);
++}
++
 +/**
 + * Wall paint (a player, GitHub issue #111; a setting, with no row on the tab and always All rooms
 + * since GitHub issue #264: see WallPaintLevel): for each wall, which side its face the isometric art never shows looks onto,
@@ -120065,6 +120145,80 @@ index 000000000..f347771a2
 +		const int most = (int)(std::max_element(counts + 1, counts + 256) - counts);
 +		return counts[most] ? (Uint8)most : (Uint8)0;
 +	};
++	// Only the upper boundary needs a lining. Physical floors and all their
++	// original artwork still take precedence. Cache the finish once alongside
++	// wall paint, so opening a door never repaints a cabin.
++	_topLining.clear();
++	const std::string &mission = _save->getMissionType();
++	const std::string master = Options::getActiveMaster();
++	const bool base = _enclosed && mission == "STR_BASE_DEFENSE";
++	const bool ufo = base && master == "xcom1" && mapSizeZ == 2;
++	const bool sub = base && master == "xcom2" && mapSizeZ == 4;
++	const bool ship = !_enclosed && master == "xcom2" && mapSizeX == 30 && mapSizeY == 70 && mapSizeZ == 4
++		&& (mission == "STR_CRUISE_SHIP_P1" || mission == "STR_CRUISE_SHIP_P2" || mission == "STR_CARGO_SHIP_P2");
++	if (ufo || sub || ship)
++	{
++		const auto &blocks = _save->getFlattenedMapBlockNames();
++		const int top = tileCount - tilesPerLevel;
++		std::map<int, std::vector<int>> panels;
++		std::vector<int> plain;
++		if (ship)
++		{
++			for (int wall = 0; wall < (int)walls.size(); ++wall)
++			{
++				const WallSide &side = walls[wall];
++				if (side.tile < top || side.craft || wallKind(side.data) != 2) continue;
++				plain.push_back(wall);
++				panels[region[side.tile]].push_back(wall);
++			}
++		}
++		const Uint8 fallback = mostShown({ &plain });
++		std::map<int, Uint8> colors;
++		for (int column = 0; column < tilesPerLevel; ++column)
++		{
++			const int x = column % mapSizeX, y = column / mapSizeX;
++			if (x / 10 >= (int)blocks.size() || y / 10 >= (int)blocks[x / 10].size()) continue;
++			const std::string &block = blocks[x / 10][y / 10];
++			const int index = top + column;
++			Uint8 paint;
++			if (ship)
++			{
++				const MapData *floor = _save->getTile(index)->getMapData(O_FLOOR);
++				const auto found = recordOf.find(floor);
++				if (!floor || found == recordOf.end() || floor->isGravLift()
++					|| !shipCabin(block, floor->getDataset()->getName(), found->second, x, y)) continue;
++				// Take the room's wall hue. Keep one value so furniture, which
++				// sometimes splits a region, doesn't put patches on the ceiling.
++				const int room = region[index];
++				auto color = colors.try_emplace(room, fallback);
++				if (color.second && room >= 0)
++				{
++					const Uint8 local = mostShown({ listOf(panels, room) });
++					if (local) color.first->second = local;
++				}
++				if (!color.first->second) continue;
++				paint = (color.first->second & 240) | 4;
++			}
++			else if (sub)
++			{
++				// The pen's lattice walls have no plain faces to sample.
++				if (block != "XBASES16" && block != "XBASES17" && block != "XBASES18" && block != "XBASES19") continue;
++				paint = 12 * 16 + 4; // TFTD's blue-grey steel
++			}
++			else
++			{
++				// The original lift's five-tile shaft. Shade its centre a little
++				// deeper than the frame in the same taupe as the shaft walls.
++				const int dx = std::abs(x % 10 - 4), dy = std::abs(y % 10 - 4);
++				if (block != "XBASE_00" || dx > 2 || dy > 2) continue;
++				paint = 5 * 16 + (dx == 2 || dy == 2 ? 4 : 7);
++			}
++			if (_topLining.empty()) _topLining.resize(tilesPerLevel);
++			_topLining[column] = paint;
++			for (int tile = index; tile >= 0; tile -= tilesPerLevel) _tileLights[tile].roofed = true;
++		}
++	}
++
 +	std::map<int, Uint8> outsideColors; // by building: the colour most of its outer walls' faces looking outdoors show, 0 none
 +	auto outsideColor = [&](int which)
 +	{
@@ -122465,7 +122619,7 @@ index 000000000..f347771a2
 +		forEachBand(tilesPerLevel, [&](int first, int end) {
 +			for (int column = first; column < end; ++column)
 +			{
-+				bool roofAbove = false;
++				bool roofAbove = !_topLining.empty() && _topLining[column];
 +				for (int index = column + tileCount - tilesPerLevel; index >= 0; index -= tilesPerLevel)
 +				{
 +					_tileLights[index].roofed = roofAbove;
@@ -122511,6 +122665,7 @@ index 000000000..f347771a2
 +	_groundModel = nullptr;
 +	_waterModel = nullptr;
 +	_groundChosen = false;
++	_topLining.clear();
 +	_doorAnimations.clear();
 +	gpuForgetModels();
 +	_solidMasks.clear();

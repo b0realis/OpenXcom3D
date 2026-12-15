@@ -119,6 +119,7 @@ public:
 		// The scene the shading reads (see FirstPersonView::shadeHit and colorOutsideMap).
 		const FirstPersonView::SceneColors *colors; // this frame's palette colours and light
 		const Uint8 *roofed;                      // a byte per tile: a roof over it (FirstPersonView::indoorsAt)
+		const Uint8 *topLining;                   // optional palette colour per column on the top boundary
 		const Uint8 *waterAtEdge;                 // a byte per tile of a level: the water reaches the map's edge there; null for none
 		const FirstPersonView::VoxelModel *groundModel, *waterModel; // the ground and the water beyond the map (null: none)
 		const FirstPersonView::VoxelModel *hullModel; // a ship at sea: its hull's wall (null: none; see FirstPersonView::chooseGround)

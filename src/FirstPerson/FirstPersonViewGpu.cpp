@@ -569,6 +569,7 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 	for (size_t index = 0; index < roofed.size(); ++index) roofed[index] = view._tileLights[index].roofed;
 	frame.colors = &view._colors;
 	frame.roofed = roofed.data();
+	frame.topLining = view._topLining.empty() ? nullptr : view._topLining.data();
 	frame.waterAtEdge = view._waterModel && !view._waterAtEdge.empty() ? view._waterAtEdge.data() : nullptr;
 	frame.groundModel = view._groundModel;
 	frame.waterModel = view._waterModel;

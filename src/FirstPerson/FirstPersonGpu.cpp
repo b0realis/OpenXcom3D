@@ -2871,7 +2871,7 @@ Uint32 FirstPersonGpu::State::solidId(FirstPersonView::SolidRows solid)
  *  0: parts 0 and 1's model numbers | parts 2 and 3's | the box round the solid voxels (five bits
  *     each: min x, y, z, max x, y, z; bit 30: there is a box) | the solid mask's number
  *  1: light | seen << 8 | emissive << 16 | ufoGlow << 24 | the two door swings (+1, sixteen bits each) |
- *     discovered | smoke << 8 | burning << 16 | roofed << 17 | a door seen in the west wall << 18, the north wall << 19 (3DIso) | on the bottom level: the water reaches the map's edge here
+ *     discovered | smoke << 8 | burning << 16 | roofed << 17 | a door seen in the west wall << 18, the north wall << 19 (3DIso) | top lining << 24 | on the bottom level: the water reaches the map's edge here
  *  2: the parts' next frames: 0 and 1's model numbers | 2 and 3's | which UFO's light reaches it (+1) | its pulse phase and marks << 8 ;
  *     its west wall's paint (+1) | its north wall's << 16
  *  3: its craft's mirror (+1) | (free)
@@ -2933,6 +2933,7 @@ void FirstPersonGpu::State::encodeTiles(const Frame &frame)
 		uints[4] = tile.light | tile.seen << 8 | tile.emissive << 16 | (Uint32)tile.ufoGlow << 24;
 		uints[5] = (Uint32)(tile.swing[0] + 1) | (Uint32)(tile.swing[1] + 1) << 16;
 		uints[6] = (tile.discovered ? 1 : 0) | tile.smoke << 8 | (tile.burning ? 1 << 16 : 0) | (frame.roofed[index] ? 1 << 17 : 0) | (Uint32)(tile.seenDoors & 6) << 17;
+		if (frame.topLining && index >= count - perLevel) uints[6] |= (Uint32)frame.topLining[index - (count - perLevel)] << 24;
 		uints[7] = index < perLevel && frame.waterAtEdge ? frame.waterAtEdge[index] : 0;
 		uints[10] = (frame.ufoOfTile ? frame.ufoOfTile[index] : 0) | (frame.ufoPhaseOfTile ? frame.ufoPhaseOfTile[index] << 8 : 0)
 			| (frame.ufoPartsOfTile ? (Uint32)frame.ufoPartsOfTile[index] << 16 : 0);
@@ -3243,6 +3244,7 @@ void FirstPersonGpu::State::setScene(const Frame &frame)
 	Gl::Uniform1i(location("uUnderwater"), colors.underwater ? 1 : 0);
 	Gl::Uniform1i(location("uShadeBackdrop"), ShadeLastIsBackdrop ? 1 : 0);
 	Gl::Uniform1i(location("uOvercast"), colors.overcast ? 1 : 0);
+	Gl::Uniform1i(location("uHasLining"), frame.topLining ? 1 : 0);
 	Gl::Uniform1i(location("uEnclosed"), frame.enclosed ? 1 : 0);
 	Gl::Uniform1i(location("uSurfaceLevel"), frame.surfaceLevel);
 	Gl::Uniform1i(location("uAmbient"), colors.ambient);

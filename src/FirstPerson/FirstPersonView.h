@@ -660,6 +660,8 @@ public:
 	void setIsoOverlay(Surface *overlay) { _isoOverlay = overlay; }
 	/// Places the eye, in voxels.
 	void setEye(double x, double y, double z);
+	/// Does this column end in a solid-looking ceiling? For the eye and weather only.
+	bool coveredAtTop(int tileX, int tileY) const;
 	/// Gets the eye, in voxels.
 	void getEye(double out[3]) const;
 	/// Gets the eye without this frame's shake, in voxels: the side units are seen from (see unitViewRotation).
@@ -1351,6 +1353,8 @@ private:
 	std::vector<Uint8> _waterAtEdge;                    // by the tile's x and y on the map's outer ring: water there (see chooseGround)
 	Uint8 _waterColors[3] = {};                         // the sea's plain, deep and foam colours, each as a crest's (see waterColor); 0 none
 	float _waveSteps[3][6] = {};                        // this frame's wave trains (WaveTrains): sine-table steps per voxel east and south, the phase; and their bends' steps per voxel east and south, and depth in steps
+	// #354. A finish on the underside of the map limit, indexed by column. Zero keeps the usual sky or rock.
+	std::vector<Uint8> _topLining;
 	bool _groundChosen = false;                         // the outside ground has been picked
 	int _surfaceLevel = 0;                              // the map's surface at its edges: rock beyond the edge below it (see chooseGround)
 	bool _enclosed = false;                             // underground all the way up: rock beyond every edge, and above the map

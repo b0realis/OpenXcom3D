@@ -249,6 +249,7 @@ void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 	_burningLastFrame.clear();
 	for (auto &parts : _partsLastFrame) parts.clear();
 	_groundChosen = false;
+	_topLining.clear();
 	_cameraUnit = nullptr;
 	// Build the new battle's voxel models now rather than while playing (UFO parts are built a
 	// little differently, so first which data sets those are).
@@ -311,6 +312,13 @@ void FirstPersonView::preloadModels()
 		for (const auto &entry : _artOverlays) kinds += entry.second.frames[0] != nullptr;
 		Log(LOG_INFO) << "OpenXcom3D: " << kinds << " kinds of animated part have art their shape can't show: drawn as sprites";
 	}
+}
+
+// Include the rock above underground maps. The camera can also be outside the map during a transition.
+bool FirstPersonView::coveredAtTop(int tileX, int tileY) const
+{
+	if (!_groundChosen || tileX < 0 || tileY < 0 || tileX >= _save->getMapSizeX() || tileY >= _save->getMapSizeY()) return false;
+	return _enclosed || (!_topLining.empty() && _topLining[tileY * _save->getMapSizeX() + tileX]);
 }
 
 /**
@@ -1644,6 +1652,12 @@ void FirstPersonView::beginFrame()
 	if (!_groundChosen)
 	{
 		chooseGround();
+	}
+	// Keep tall units, head bob and shake just inside a closed map. A flight or an isometric
+	// camera deliberately looks through the cutaway from above.
+	if (!_iso && !_isoTurned && !_flight && coveredAtTop((int)std::floor(_eye[0] / 16), (int)std::floor(_eye[1] / 16)))
+	{
+		_eye[2] = std::min(_eye[2], _save->getMapSizeZ() * 24.0 - 1.5);
 	}
 	updateColors();
 	// VR's eyes: the weapon in hand put into the world among these tiles (see renderEyes), before the shots are

@@ -649,7 +649,7 @@ int castRay(vec3 rayOrigin, vec3 rayDirection, float maxDistance, float ghostThr
 const char *const ShadeSource = R"(
 // ---- The scene (FirstPersonView::SceneColors and the view's own state) ----
 uniform int uSky;            // FirstPersonView::Sky
-uniform int uUnderwater, uOvercast, uEnclosed, uSurfaceLevel, uAmbient;
+uniform int uUnderwater, uOvercast, uEnclosed, uHasLining, uSurfaceLevel, uAmbient;
 uniform int uShadeBackdrop; // Terror from the Deep: the palette's last colour is the sea's backdrop, shades stop short of it
 uniform int uFogOfWar, uUnseenTerrain, uHaze, uShadows, uSmoothLighting, uDiscreetEdge; // the settings
 uniform int uGroundModel, uWaterModel; // the models of the ground and the water beyond the map (0 none)
@@ -1599,6 +1599,20 @@ uint colorOutsideMap(vec3 rayOrigin, vec3 rayDirection, float tExit, int exitAxi
 	float alongBorder = exitAxis == 0 ? exitPoint.y : exitPoint.x;
 	float surfaceTop = GroundTop + float(uSurfaceLevel) * 24.0;
 	bool inSpace = uSky == SkySpace || uSky == SkyOrbit;
+	// #354. Match the CPU's ceiling at the top face, leaving the sky between rooms.
+	if (uHasLining != 0 && exitAxis == 2 && rayDirection.z > 0.0)
+	{
+		ivec2 cell = clamp(ivec2(floor(exitPoint.xy / 16.0)), ivec2(0), uSize.xy - 1);
+		uint paint = tileLightTexel(((uSize.z - 1) * uSize.y + cell.y) * uSize.x + cell.x).z >> 24;
+		if (paint != 0u)
+		{
+			depth = tExit;
+			ivec2 panel = ivec2(floor(exitPoint.xy)) & ivec2(31);
+			int seam = panel.x == 0 || panel.y == 0 ? 1 : 0;
+			int shade = min(12 - int(paint & 15u), int(float(uAmbient) * 0.5 + uFaceShade[5])) + seam;
+			return hazeColor(shadeColor(paint, shade), terrainHaze(tExit), pixelX + 2, pixelY + 1);
+		}
+	}
 	if (!inSpace && (exitAxis != 2 ? exitPoint.z < surfaceTop : uEnclosed != 0))
 	{
 		depth = tExit;

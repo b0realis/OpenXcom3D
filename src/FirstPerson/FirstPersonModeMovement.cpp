@@ -1771,7 +1771,13 @@ double FirstPersonMode::currentJumpHeight(BattleUnit *unit)
 	for (int voxelsUp = 0; voxelsUp <= (int)std::ceil(lift); ++voxelsUp)
 	{
 		const int headTopZ = (int)_eyeZ + voxelsUp + 2;
-		if (headTopZ > mapTopZ) break;
+		if (headTopZ > mapTopZ)
+		{
+			// #354. Stop the jump at a lined ceiling or underground rock. Open air has no such limit.
+			if (_view->coveredAtTop((int)std::floor(_eyeX / 16), (int)std::floor(_eyeY / 16)))
+				return std::min(lift, std::max(0.0, voxelsUp - 1.0));
+			break;
+		}
 		if (_save->getTileEngine()->voxelCheck(Position((int)_eyeX, (int)_eyeY, headTopZ), nullptr, true) != V_EMPTY)
 		{
 			return std::min(lift, std::max(0.0, voxelsUp - 1.0));
