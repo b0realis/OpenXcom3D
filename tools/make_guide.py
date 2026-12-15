@@ -3,6 +3,7 @@ its hand-written steps to get the game running: every key, every setting with wh
 the 3D view's icons and messages, and every feature with its pictures. The words live here as data (KEYS, SETTINGS,
 SCREEN, FEATURES), so a new key or setting is one entry. Only what lies between the page's guide markers is rewritten:
 its styles (/* guide:css:begin */ ... /* guide:css:end */), its sections (<!-- guide:begin --> ... <!-- guide:end -->)
+the manual from player_manual.py (<!-- manual:begin --> ... <!-- manual:end -->)
 and its search (<!-- guide:script:begin --> ... <!-- guide:script:end -->); the steps around them are the page's own.
 The page asks no other site for anything. Its pictures are in pages/img/guide/ (1280x800, from UFO and TFTD; XPiratez
 only for its own features).
@@ -15,7 +16,7 @@ IMG = 'img/guide/'
 MANUAL = 'https://github.com/b0realis/OpenXcom3D/blob/main/OpenXcom3D_manual.md'
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Keys: (group, [(keys, what it does, how it plays)]). The defaults; all can be rebound in Options > 3D VIEW > Controls
+# Keys: (group, [(keys, what it does, how it plays)]). The defaults; configurable commands can be rebound in Options > 3D VIEW > Controls
 # (the 3D view's own and the game's night vision and frame counter keys; the game's others in its own Controls).
 # ---------------------------------------------------------------------------------------------------------------------
 KEYS = [
@@ -73,7 +74,10 @@ KEYS = [
         ('<kbd>H</kbd>', 'The classic HUD on/off: every button of it works in 3D.', 'The map\'s whole bottom bar, if you prefer it.'),
         ('<kbd>Wheel</kbd> over a soldier\'s button', 'With the cursor free: steps the soldier\'s card, or the SOLDIER CAM, through the squad one soldier at a time (over &#9664; and &#9654; it scrolls the bar).', 'Look through every soldier\'s eyes in a few turns of the wheel.'),
         ('<kbd>]</kbd>', 'The 3D HUD hidden; again, the crosshair too (a clean view); again, all back. On the map: the map camera on/off.', ''),
-        ('<kbd>F7</kbd>', 'Cycle through compact FPS, performance details and off.', 'The upper-left line shows average frame time, the active renderer, view resolution and effective render scale. Auto can change the scale during play.'),
+        ('<kbd>Shift</kbd>+<kbd>Q</kbd>', 'Open the <a href="#wheel">command wheel</a> in 1.20 Experimental.', 'Move to a sector and click. Click the centre, right-click or press Esc to cancel.'),
+        ('<kbd>Ctrl</kbd>+<kbd>B</kbd>', 'Reopen the mission briefing on the map.', ''),
+        ('<kbd>Ctrl</kbd>+<kbd>H</kbd>', 'Read the hit log.', 'Ctrl+Alt+H opens the turn diary.'),
+        ('<kbd>F7</kbd>', 'Show FPS. In 1.20 Experimental, cycle through compact FPS, performance details and off.', 'The upper-left line shows average frame time, the active renderer, view resolution and effective render scale. Auto can change the scale during play.'),
     ]),
     ('3DIso', [
         ('<kbd>F11</kbd> or the axis button', 'At the original angle and size, switch between 3D and original art for this battle. From a rotated, tilted, zoomed or free-camera view, reset the view first, keeping the chosen art.', 'The <i>3DIso art</i> setting chooses the starting art for new battles.'),
@@ -107,7 +111,7 @@ KEYS = [
 # ---------------------------------------------------------------------------------------------------------------------
 SETTINGS = [
     ('Controller', [
-        ('Controller support', 'YES', 'YES / NO', 'Native mapped Xbox and PS4 gamepads; Steam Controller through Steam Input gamepad mode. Works in menus, classic isometric, 3DIso and first person.', 'Turn off when using the Steam Deck keyboard/mouse layout to avoid duplicate inputs.'),
+        ('Controller support', 'YES', 'YES / NO', 'Native mapped Xbox and PS4 gamepads; Steam Controller through Steam Input gamepad mode. Works in menus, classic isometric, 3DIso and first person.', 'Keep support on with the OpenXcom3D - Deck template. For a custom layout that sends only keyboard and mouse events, turn it off if input is duplicated.'),
         ('Controller layout', 'Auto', 'Auto / Gamepad / Steam Deck', 'Auto selects the Deck controls when using the Deck launcher or Steam on Deck.', 'Choose Gamepad for standard controls.'),
         ('Controller deadzone (%)', '18', '5 to 40%', 'Ignores small stick movement around the centre; radial filtering keeps diagonal speed consistent.', 'Raise if a stick drifts.'),
         ('Controller pointer speed', '5', '1 to 20', 'Left-stick pointer speed in logical UI pixels, independent of Display resolution.', ''),
@@ -115,13 +119,13 @@ SETTINGS = [
         ('Invert controller look', 'NO', 'YES / NO', 'Reverse vertical right-stick look without changing mouse input.', ''),
     ]),
     ('Presets and game options (the first page)', [
-        ('Gameplay', 'Extended+', 'FAITHFUL / Extended+ / TACTICUS / XMbl / FullQoL / FPS / Custom', 'How it plays, as one choice setting 45 settings (XMbl, when chosen, two more). FAITHFUL: soldiers\' 3D view on top of OXCE. Extended+: the map camera, unit names, hitboxes shown, exact aim. TACTICUS: cameras as the eyes see, the accuracy line, the rangefinder, step costs. XMbl: akimbo, leaning with a tilt, lean shots, jumping low obstacles, fall damage, modern throwing, realistic hitboxes, damage numbers, smooth lighting, and, when chosen, a pixel size of 1 and the flashlight\'s far light. FullQoL: every feature on. FPS: free turning and walking, FPS-style shooting, quick deaths.',
+        ('Gameplay', 'Extended+', 'FAITHFUL / Extended+ / TACTICUS / XMbl / FullQoL / FPS / Custom', 'FAITHFUL stays close to OXCE. Extended+ adds the map camera, names and exact aim. TACTICUS adds the rangefinder and step costs. XMbl enables 3DIso, weather, voxel units, leaning and akimbo, sets pixel size to 1, Far light and 50% render scale. FullQoL enables a broad set of conveniences. FPS changes movement and aiming.',
          'Change one of its settings by hand and it becomes Custom; your mix is kept while you try the others.'),
-        ('Graphics detail', 'Medium', 'Low / Medium / High / Custom', 'How finely the 3D world is drawn, as one choice setting fourteen Screen settings, by the Renderer. CPU: Low has pixels twice as big and no sun shadows, Medium the HUD\'s resolution, High the battlescape\'s. GPU: Low the HUD\'s resolution, Medium the display\'s at 67% render scale, High at 100% with true colour, smooth colours, soft shadows, ambient occlusion and the lights\' effects.',
+        ('Graphics detail', 'Medium', 'Low / Medium / High / Custom', 'The renderer sets the available detail levels. CPU: Low has pixels twice as big and no sun shadows, Medium the HUD\'s resolution, High the battlescape\'s. GPU: Low the HUD\'s resolution, Medium the display\'s at 67% render scale, High at 100% with true colour, smooth colours, soft shadows, ambient occlusion and the lights\' effects.',
          'Low on a slow machine; with Renderer GPU, Medium on built-in graphics and High on a dedicated card.'),
         ('Deck button hints', 'YES', 'YES / NO', 'Show controls once per view per battle after gamepad input.', 'Turn this off to hide the banner and keep the wheel.'),
         ('Soldier readiness', 'NO', 'YES / NO', 'Show TU, reserves and done marks under squad numbers.', 'Check ammunition, wounds and fire at a glance.'),
-        ('Recommended game options', 'Preview', 'Preview / Apply / Undo', 'Compare current and proposed values before applying them. These include 640x400 for both maps, path costs, tooltips, auto-end and inventory stats. Mod-locked settings stay untouched.', 'Choose Undo to review the last changes, then Restore. Later manual edits are preserved. Save with OK in Options or discard with Cancel.'),
+        ('Recommended game options', 'Preview', 'Preview / Apply / Undo', 'In 1.20 Experimental, compare current and proposed values before applying them. These include 640x400 for both maps, path costs, tooltips, auto-end and inventory stats. Mod-locked settings stay untouched.', 'Choose Undo to review the last changes, then Restore. Later manual edits are preserved. Save with OK in Options or discard with Cancel.'),
     ]),
     ('View and camera', [
         ('Soldier camera preview', 'YES', 'YES / NO', 'Hovering a soldier\'s button shows their card with a live helmet camera. A right click opens their SOLDIER CAM, big.',
@@ -236,7 +240,8 @@ SETTINGS = [
         ('Wounded markers', 'On', 'On / Off', 'Arrows over your own the game flags at the right, in their buttons\' colours and numbers: blue wounded, purple about to pass out; a body\'s over where it lies, none over the soldier you look through.',
          'See at a glance who needs the medi-kit, and where.'),
         ('Damage numbers', 'Off', 'Off / On / Overkill', 'A hit\'s damage rises over the unit and fades: the health lost after the armour in red, the armour it wore off in blue, the stun in purple, what an energy shield lost in white (X-Com Files, XPiratez), a grey 0 when the armour stopped it all. In 3D over the unit\'s head (behind walls hidden) and on the map, for every hit on a unit your squad sees, whoever struck. Overkill: a killing hit also shows, in orange after the red, the health it took past what the unit had (1 +52).', "Also shown above visible units in 3DIso, at every rotation and in both art styles. The numbers report the game's actual damage, including what a burst or blast did."),
-        ('Kill feed', 'NO', 'YES / NO', 'The battle\'s latest kills and knockouts in the top right corner: who struck, the weapon\'s picture turned on its side, and who fell (friends blue, enemies red; an enemy by what you see of it: a Sectoid, not a Sectoid Leader); a gold z z for a knockout; a death no one caused shows its cause: bleeding, fire, a blast, smoke, acid. The newest five, eight seconds each; only what your squad can know (its own losses and units in sight).', 'On the map, in first person and in 3DIso. From a player\'s pull request (#314).'),
+        ('Friendly fire warning', 'YES', 'YES / NO', 'In 1.20 Experimental, a blue <a href="#friendlies">Friendly fire?</a> warns of teammates on a projected shot path or within the estimated blast radius on the impact floor.', 'Independent of the laser and ring. It never blocks an action. Scatter, cover and secondary explosions may change the result.'),
+        ('Kill feed', 'NO', 'YES / NO', 'The battle\'s latest kills and knockouts in the top right corner: who struck, the weapon\'s picture turned on its side, and who fell (friends blue, enemies red; an enemy by what you see of it: a Sectoid, not a Sectoid Leader); a gold z z for a knockout; a death no one caused shows its cause: bleeding, fire, a blast, smoke, acid. The newest five, eight seconds each; only what your squad can know (its own losses and units in sight).', 'On the map, in first person and in 3DIso. Contributed by <b>tapahob</b> in <a href="https://github.com/b0realis/OpenXcom3D/pull/314">#314</a>.'),
         ('Detailed hit log', 'NO', 'YES / NO', 'The game\'s hit log (Ctrl+H, and the turn\'s diary, Ctrl+Alt+H) is the original in 3D as on the map. YES: after each hit\'s word (0, hit, HIT) it also names whom the hit hurt, the health and stun it took, and whether it killed or knocked it out: HIT (Sectoid Soldier 30, stun 2, killed). A unit your squad doesn\'t see stays unseen. On the map too.', ''),
         ('Compass', 'YES', 'YES / NO', 'A compass at the top right: your heading, the way the soldier faces, and (with turning at a cost) how far the head turns for free.', ''),
         ('Compass: step costs', 'NO', 'YES / NO', 'YES: round the compass, the time units a step each way costs right now (the top is forward), a level up or down by the climb arrows, and what a turn costs under it. Light blue for a sidestep, yellow or red on costly ground, grey when the soldier can\'t pay.', ''),
@@ -674,14 +679,14 @@ RELEASE_119 = """<section id="release-119" class="sec gutter"><div class="col">
 <li class="row"><b>Scroll settings.</b> Click an arrow for one row, hold it to repeat or right-click to jump to that end.</li>
 </ul>
 <h3 id="deck-controls">Steam Deck controls</h3>
-<p>On first launch the Deck profile starts both map scales at 2× handheld or 3× on a Full HD display. After that, the launcher detects the display resolution and keeps your saved Geoscape and Battlescape scales.</p>
+<p>In 1.19 the launcher sets both map scales on each start. In <a href="#release-120">1.20 Experimental</a> the first launch sets 2× handheld or 3× on a Full HD display. Later launches keep your saved Geoscape and Battlescape scales.</p>
 <p>Run <code>play-deck.sh</code> once and apply <b>OpenXcom3D - Deck</b> in the Steam shortcut’s <i>Controller settings → Templates</i>. Leave <b>Controller support</b> on and <b>Controller layout</b> on Auto. The launcher updates factory templates and preserves custom ones. If L5 still releases the cursor, save your custom bindings and reapply the new template.</p>
 <div class="tablewrap"><table class="grid"><thead><tr><th>Control</th><th>Map and first person</th></tr></thead><tbody>
 <tr class="row"><th>Menu (right) / View (left)</th><td>Menu switches between the selected soldier’s eyes and the map. Tap View for Escape or the game menu. Hold View for the wheel with the right stick and A.</td></tr>
 <tr class="row"><th>Left stick / L3</th><td>Flick left or right for a quarter turn in 3DIso, up or down for a floor. Recenter between steps. Click to toggle FREE and pan continuously. In first person the stick walks and strafes.</td></tr>
 <tr class="row"><th>Right stick / R3</th><td>Point and scroll at map edges. In FREE, rotate and tilt. Click to reset 3DIso. In first person click to release the cursor or resume looking.</td></tr>
 <tr class="row"><th>Right pad</th><td>Point and click in menus and on the map. Move to an edge to scroll. Look around in first person. Older profiles can enable <b>Options → Battlescape → Edge Scroll → Auto</b>.</td></tr>
-<tr class="row"><th>Left pad</th><td>Touch to open the command wheel. Slide to highlight a command. Lift your finger to rest. Click or press A to confirm. Click the center or press B to cancel. Dimmed choices depend on equipment, ammunition and TU.</td></tr>
+<tr class="row"><th>Left pad</th><td>Touch to open the command wheel. Slide to highlight a command. Lift your finger to rest. Click or press A to confirm. Click the center or press B to cancel. In 1.20 the <a href="#wheel">command wheel</a> explains dimmed choices and shows shot costs. Shift+Q opens it with the mouse.</td></tr>
 <tr class="row"><th>L4 / R4</th><td>Tap L4 for the full map or hold it for the first-person inset. With the wheel open, L1 and R1 resize the inset. R4 toggles the flashlight.</td></tr>
 <tr class="row"><th>L5 / R5</th><td>L5 toggles night vision. R5 opens hit history.</td></tr>
 </tbody></table></div>
@@ -713,7 +718,7 @@ def sections():
 <ol class="quick">
   <li>In a battle press <kbd>F8</kbd> (or <kbd>V</kbd>): you're in your soldier's eyes. The same key goes back to the map, any time.</li>
   <li>Look with the mouse, walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>: every tile costs its time units, as on the map.</li>
-  <li>Click to fire at the crosshair; <kbd>Z</kbd> <kbd>X</kbd> pick snap or aimed, the wheel any of them.</li>
+  <li>Click to fire at the crosshair; <kbd>Z</kbd> <kbd>X</kbd> pick snap or aimed, the mouse wheel cycles modes.</li>
   <li><kbd>C</kbd> frees the cursor to click the buttons; <kbd>H</kbd> brings the map's whole bottom HUD into 3D.</li>
   <li><kbd>Tab</kbd> goes to the next soldier, <kbd>Backspace</kbd> ends the turn.</li>
   <li><b>Esc &rarr; Options &rarr; 3D VIEW</b> has the settings and the keys, from the main menu or in a battle.</li>
@@ -724,7 +729,7 @@ def sections():
     w(CONTROLLERS)
     w(ISO3D.replace('<!-- 3diso:hud-tour -->', iso_hud_tour()))
     # keys
-    w('<section id="keys" class="sec gutter"><div class="col">\n<h2>Keys</h2>\n<p class="intro">The defaults: every one can be rebound in <b>Options &rarr; 3D VIEW &rarr; Controls</b> (click its row, press the new key; a right click clears it).</p>')
+    w('<section id="keys" class="sec gutter"><div class="col">\n<h2>Keys</h2>\n<p class="intro">These are the defaults. For a configurable 3D command, use <b>Options → 3D View → Controls</b>. Click its row, then press a key. Right-click clears the binding. The base game has its own Controls page. Shortcuts such as Shift+Q are fixed.</p>')
     for group, rows in KEYS:
         w('<h3>%s</h3>\n<div class="tablewrap"><table class="grid keys"><thead><tr><th>Key</th><th>What it does</th><th>How it plays</th></tr></thead><tbody>' % group)
         for keys, what, plays in rows:
@@ -909,8 +914,15 @@ SCRIPT = '''<script>
 (function () {
   var input = document.getElementById('find');
   var rows = Array.prototype.slice.call(document.querySelectorAll('.row'));
+  var chapters = Array.prototype.slice.call(document.querySelectorAll('#manual .contents a'));
   input.addEventListener('input', function () {
     var words = input.value.toLowerCase().split(/\\s+/).filter(Boolean);
+    chapters.forEach(function (link) {
+      var text = document.getElementById(link.hash.slice(1)).textContent.toLowerCase();
+      link.classList.toggle('match', words.length > 0 && words.every(function (word) {
+        return text.indexOf(word) >= 0;
+      }));
+    });
     rows.forEach(function (row) {
       var text = row.textContent.toLowerCase();
       var shown = words.every(function (word) { return text.indexOf(word) >= 0; });
@@ -921,8 +933,10 @@ SCRIPT = '''<script>
 </script>'''
 
 if __name__ == '__main__':
+    from player_manual import manual
     path = os.path.join(ROOT, 'pages', 'play.html')
     text = open(path).read()
+    text = splice(text, '<!-- manual:begin -->', '<!-- manual:end -->', manual())
     text = splice(text, '/* guide:css:begin */', '/* guide:css:end */', EXTRA_CSS.strip('\n'))
     text = splice(text, '<!-- guide:begin -->', '<!-- guide:end -->', sections())
     text = splice(text, '<!-- guide:script:begin -->', '<!-- guide:script:end -->', SCRIPT)
