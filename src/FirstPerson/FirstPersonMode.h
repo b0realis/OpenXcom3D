@@ -70,7 +70,7 @@ class Action;
 namespace Options
 {
 extern SDL_Keycode keyFpsIsoReach;
-extern bool fpsSoldierReadiness;
+extern bool fpsSoldierReadiness, fpsFriendlyFireWarning;
 }
 
 namespace FirstPerson { struct PadSample; }
@@ -166,6 +166,7 @@ public:
 	bool deckFreeCamera() const { return _isoFree; }
 	bool deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now, bool usingPad);
 	void resetDeck();
+	bool desktopWheel() const { return _deck.desktop; }
 #endif
 	/// Puts our surfaces right after the screen was resized, and remakes the 3D view at the new size.
 	void resized(int widthChange, int heightChange);
@@ -319,6 +320,14 @@ public:
 private:
 	// Each view's hint survives input resets and reopening the options screen.
 	unsigned _deckHintsShown = 0;
+	bool commandWheelOpen() const
+	{
+#if !SDL_VERSION_ATLEAST(2, 0, 0)
+		return _deck.wheel;
+#else
+		return false;
+#endif
+	}
 #if !SDL_VERSION_ATLEAST(2, 0, 0)
 	// Input, wheel and hints live with this battle, never with a save file.
 	struct DeckControls
@@ -326,6 +335,9 @@ private:
 		bool touch = false, wheel = false, viewHeld = false, consumed = false;
 		bool padWheel = false, clickHeld = false, clickPending = false;
 		bool nightHeld = false;
+		bool desktop = false;
+		double mouseX = 0, mouseY = 0;
+		std::string info, detail;
 		bool mapHeld = false, mapToggled = false;
 		Uint32 mapTime = 0;
 		int clickSector = -1; // capture the choice before Steam sends the release events
@@ -339,7 +351,9 @@ private:
 	} _deck;
 	bool deckEvent(const SDL_Event &event);
 	void drawDeck(SDL_Surface *screen);
-	int deckChoices(BattleUnit *unit) const;
+	bool wheelEvent(Action *action);
+	void openWheel(BattleUnit *unit);
+	int deckChoices(BattleUnit *unit, bool describe = false);
 	void deckSelect(BattleUnit *unit, int sector);
 #endif
 	// =====================================================================================
@@ -961,6 +975,7 @@ private:
 	// for confirm fire (setting "Confirm fire"): the next click on the same tile fires
 	bool _fullColorDisplay = false;                     // what the display was opened for (set when the mode is made; see think)
 	bool _laserRefused = false;                         // the straight shot previewed has no line of fire at all: the game will refuse it ("BLOCKED" by the crosshair)
+	bool _friendlyFire = false;                        // advisory only, cached with the projected path
 	bool _laserAway = false;                            // the straight shot previewed (the laser) will fly, but not to the point under the crosshair (GitHub issue #148)
 	std::vector<int> _trajectoryKey;                    // what the path shown was worked out for (empty: none shown)
 	Position _confirmTile = Position(-1, -1, -1);       // the marked target tile (x -1: none)
@@ -975,6 +990,7 @@ private:
 	void updateTrajectory(BattleUnit *unit, bool playerTurn);
 	/// Setting "Blast radius": does a throw or shot with this weapon in this mode set off a blast, and with which attack?
 	bool blastAttack(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, BattleActionAttack &attack) const;
+	bool friendlyInBlast(const BattleUnit *actor, const Position &centre, float radius) const;
 	/// Setting "Blast radius": where that blast goes off at the end of a path and how far it reaches in the open (see blastRingOf).
 	bool blastRingOf(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, const std::vector<Position> &path, Position &tile, float &radius, int &damage) const;
 	/// Setting "Blast radius" in 3DIso: its ring for the game's own aim at the map's cursor (see updateIsoView).
@@ -1191,6 +1207,7 @@ private:
 	Uint64 _accuracyLineDrawnFor = ~(Uint64)0;     // what it shows, to redraw only on change
 	Text *_txtMode = nullptr, *_txtShot = nullptr; // the fire mode, and the shot's odds and cost, beside the crosshair
 	Text *_txtCosts = nullptr;                      // and under them its other costs (setting "Expanded crosshair info")
+	Text *_txtFriendlyFire = nullptr;              // above the door and shield, independent of the laser and range
 	Text *_txtAimOff = nullptr;                     // left of the crosshair: "OFF", the shot previewed won't land under it (see _laserAway)
 	Text *_txtRange = nullptr;                      // left of the crosshair, how far off the point under it is, in tiles (setting "Rangefinder" Digital, or its key held)
 	Surface *_rangeScale = nullptr;                 // the analogue rangefinder's scale, left of the crosshair (see drawRangeScale)
@@ -1219,6 +1236,7 @@ private:
 	void drawRangeScale(const int marks[5], double tilePixels, Uint8 color, Uint8 shadow);
 	/// A mod's own name for an action of an item, in capitals for the crosshair; empty if it keeps the game's name.
 	std::string renamedAction(const RuleItem *rules, BattleActionType mode) const;
+	int previewAccuracy(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, bool paired, bool &penalized);
 	/// Does the soldier have a line of sight to the aimed tile, as a shot checks it?
 	bool aimedTileInSight(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, const Position &tile);
 	/// Draws the crosshair for a fire mode.

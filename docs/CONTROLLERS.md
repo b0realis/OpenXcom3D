@@ -38,6 +38,10 @@ Leave **Controller support** on and **Controller layout** on **Auto**. The Gamep
 
 **Map movement.** Recenter the left stick between steps. For continuous panning press L3, move with the left stick, then press L3 again. New Deck profiles enable automatic edge scrolling. If you have an older profile, select **Options → Battlescape → Edge Scroll → Auto**.
 
+**Reading the wheel in 1.20 Experimental.** Highlight Aimed, Snap or Auto to see its TU cost and the balance after that action. A percentage appears only for a visible unit under the first-person crosshair with the game’s accuracy rules. It is an estimate. A disabled sector explains why. A packed item opens inventory and a held one opens its item menu. Nothing is equipped or primed by highlighting it.
+
+**Mouse and keyboard.** On the map or in first person, press **Shift+Q** during your turn, then move toward a sector and click. Click the centre, right-click or press **Esc** to cancel. A plain **Q** still opens the left hand. No controller is required.
+
 **Radial menu.** Touch the left pad to open the wheel. Slide toward a command, including diagonals. You can lift your finger, rest and try again. Click the pad on the command or press A to confirm the highlighted choice. To close the wheel without giving an order, slide to the center and click when **Cancel** appears, or press B. The right pad controls the pointer and first-person look. With a standard gamepad template, hold View and use the right stick and A. Release View to cancel. Snap, Aimed and Auto choose a firing mode. Grenade, Medic and Flare use the corresponding hand menu or open inventory for packed items. In first person Flare uses the existing light effect. Light and Akimbo toggle their respective modes. Dimmed choices are unavailable for the current soldier. The normal time unit and equipment rules still apply.
 
 In menus, use the right pad or left stick to point, A to select and View to go back. Press A, B, Menu or a trigger to skip the intro. Release the controls after switching screens so a held input cannot trigger another action.

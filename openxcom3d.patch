@@ -169,10 +169,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..0351ccc47
+index 000000000..d70de4b42
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,956 @@
+@@ -0,0 +1,959 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -922,6 +922,9 @@ index 000000000..0351ccc47
 +  STR_FPS_CROSSHAIR_COSTS_DESC: "Under the shot info, the action's other costs: energy, health, stun, morale, mana."
 +  STR_FPS_ACCURACY_LINE: "Accuracy line"
 +  STR_FPS_ACCURACY_LINE_DESC: "A green line under the crosshair: where a hit lands, dotted out to where a miss can stray; in FPS style, the spread."
++  STR_FPS_FRIENDLY_WARNING: "Friendly fire warning"
++  STR_FPS_FRIENDLY_WARNING_DESC: "A blue warning by the first-person crosshair if a teammate is in the projected path or blast area. You can still act."
++  STR_FPS_FRIENDLY_FIRE: "Friendly fire?"
 +  STR_FPS_BLAST_RADIUS: "Blast radius"
 +  STR_FPS_BLAST_RADIUS_DESC: "Aiming an explosive: its blast's reach, in its colour. Ring: on the floor. Bubble: the ring and a dome over it, lit where it meets walls."
 +  STR_FPS_BLAST_RADIUS_OFF: "Off"
@@ -1131,10 +1134,10 @@ index 000000000..0351ccc47
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..9e169fe78
+index 000000000..4f216d33e
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,992 @@
+@@ -0,0 +1,995 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1897,6 +1900,9 @@ index 000000000..9e169fe78
 +  STR_FPS_CROSSHAIR_COSTS_DESC: "Under the shot info, the action's other costs: energy, health, stun, morale, mana."
 +  STR_FPS_ACCURACY_LINE: "Accuracy line"
 +  STR_FPS_ACCURACY_LINE_DESC: "A green line under the crosshair: where a hit lands, dotted out to where a miss can stray; in FPS style, the spread."
++  STR_FPS_FRIENDLY_WARNING: "Friendly fire warning"
++  STR_FPS_FRIENDLY_WARNING_DESC: "A blue warning by the first-person crosshair if a teammate is in the projected path or blast area. You can still act."
++  STR_FPS_FRIENDLY_FIRE: "Friendly fire?"
 +  STR_FPS_BLAST_RADIUS: "Blast radius"
 +  STR_FPS_BLAST_RADIUS_DESC: "Aiming an explosive: its blast's reach, in its colour. Ring: on the floor. Bubble: the ring and a dome over it, lit where it meets walls."
 +  STR_FPS_BLAST_RADIUS_OFF: "Off"
@@ -30940,10 +30946,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..3735995f1
+index 000000000..bb2815bee
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3646 @@
+@@ -0,0 +1,3648 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -31043,6 +31049,7 @@ index 000000000..3735995f1
 +namespace Options
 +{
 +bool fpsSoldierReadiness = false;
++bool fpsFriendlyFireWarning = true;
 +constexpr SDL_Keycode IsoReachDefault = SDLK_QUOTE;
 +SDL_Keycode keyFpsIsoReach = IsoReachDefault;
 +bool fpsController = true, fpsControllerInvertY = false;
@@ -32935,6 +32942,7 @@ index 000000000..3735995f1
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsAccuracyLine", &fpsAccuracyLine, false, "STR_FPS_ACCURACY_LINE", category));
 +	// A ring round where an explosive aimed now goes off, as far as its blast reaches in the open, in the damage's colour, in 3D
 +	// and 3DIso (a player, GitHub issue #293, NuCom's ring; the owner: a ring at the reach, on).
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsFriendlyFireWarning", &fpsFriendlyFireWarning, true, "STR_FPS_FRIENDLY_WARNING", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsBlastRadius", &fpsBlastRadius, true, "STR_FPS_BLAST_RADIUS", category));
 +	// ... as a bubble of the reach instead, its rim and where it meets what is there bright (a player, GitHub issue #291, a
 +	// game's shield bubbles; the owner: a choice, Off, Ring or Bubble): the row "Blast radius" sets it (see foldedChoice).
@@ -36048,10 +36056,10 @@ index 000000000..f57f8e5ec
 +}
 diff --git a/src/FirstPerson/FirstPersonController.cpp b/src/FirstPerson/FirstPersonController.cpp
 new file mode 100644
-index 000000000..c60ade51e
+index 000000000..14c802692
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonController.cpp
-@@ -0,0 +1,476 @@
+@@ -0,0 +1,479 @@
 +#include <SDL.h>
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
 +// GPL-3.0-or-later. SDL2 GameController input, also in the SDL 1.2 engine.
@@ -36428,9 +36436,12 @@ index 000000000..c60ade51e
 +    // (not on the loading screen: its thread is making the game's mod while this frame runs)
 +    if (!Options::fpsController || dynamic_cast<StartState*>(state) || !game->getMod() || !hasOptionsTab(game->getMod()) || !focused || !api.read(sample, now))
 +    {
-+        if (mode) mode->resetDeck();
++        // A desktop wheel also works with no controller connected. Losing
++        // focus still clears every held button and pending command.
++        if (mode && (!focused || !mode->desktopWheel())) mode->resetDeck();
 +        owner = nullptr; armed = false; previous = PadSample{}; usingPad = false; return;
 +    }
++    if (mode && mode->desktopWheel()) { armed = false; previous = sample; return; }
 +    const bool capture = state->wantsMouseCapture();
 +    static bool deckWasActive = false;
 +    if (owner != state || captured != capture || deckWasActive != deck)
@@ -53223,10 +53234,10 @@ index 000000000..52875b53f
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..481e9a765
+index 000000000..ab8a5f727
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6255 @@
+@@ -0,0 +1,6269 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -53598,6 +53609,9 @@ index 000000000..481e9a765
 +	// Left of the crosshair, a line higher: the shot shown won't land under the crosshair (see updateTrajectory, _laserAway).
 +	_txtAimOff = addText(90, 9, width / 2 - 104, height / 2 - 9, "crosshairText", "firstPerson");
 +	_txtAimOff->setAlign(ALIGN_RIGHT);
++	_txtFriendlyFire = addText(128, 9, width / 2 - 144, height / 2 - 20, "crosshairText", "firstPerson");
++	_txtFriendlyFire->setAlign(ALIGN_RIGHT);
++	_txtFriendlyFire->setText(_state->tr("STR_FPS_FRIENDLY_FIRE"));
 +	_txtAimOff->setVisible(false);
 +	// The analogue rangefinder (drawn in drawRangeScale): its line a fifth of the view wide, its curve at most an eighth
 +	// of the view high not zoomed in and up to ZoomBoostFactor times that zoomed in, with room for the line's shadow; five
@@ -53626,7 +53640,7 @@ index 000000000..481e9a765
 +	_txtScoping->setAlign(ALIGN_RIGHT);
 +
 +	// All hidden until there's something to show.
-+	for (Text *text : { _txtMode, _txtShot, _txtCosts, _txtDamage, _txtRange, _txtAimOff, _txtBanner, _txtTarget, _txtScoping })
++	for (Text *text : { _txtMode, _txtShot, _txtCosts, _txtDamage, _txtRange, _txtAimOff, _txtFriendlyFire, _txtBanner, _txtTarget, _txtScoping })
 +	{
 +		text->setVisible(false);
 +	}
@@ -54302,6 +54316,7 @@ index 000000000..481e9a765
 +	_anchors[_txtDamage] = CENTER;
 +	_anchors[_txtRange] = CENTER;
 +	_anchors[_txtAimOff] = CENTER;
++	_anchors[_txtFriendlyFire] = CENTER;
 +	_anchors[_rangeScale] = CENTER;
 +	for (Text *mark : _rangeMarks) _anchors[mark] = CENTER;
 +	_anchors[_txtScoping] = RIGHT_CENTER;
@@ -56052,6 +56067,15 @@ index 000000000..481e9a765
 +	// so a long pause doesn't make one huge step).
 +	const Uint32 now = SDL_GetTicks();
 +	lastThinkTicks = now;
++#if !SDL_VERSION_ATLEAST(2, 0, 0)
++	if (_deck.desktop)
++	{
++		auto *actor = _save->getSelectedUnit();
++		if (!_game->isState(_state) || !actor || actor->getId() != _deck.actor || !canAct()
++			|| !_state->playableUnitSelected() || _isoFlight.on || feedShown() || _save->isPreview())
++			resetDeck();
++	}
++#endif
 +	settleBurstSound(now); // (the battle's sounds since the last frame: the blow's of a burst of the soldier looked through)
 +	rememberChoices(); // (the fuses burning change all the time)
 +	// The display follows "True colour" (with the card, at the display's size): opened in full colour
@@ -56325,7 +56349,7 @@ index 000000000..481e9a765
 +
 +	// The camera follows the soldier (and walks them on your turn); on your turn the soldier
 +	// also faces where you look, and the fire mode and aim are kept up to date.
-+	updateCamera(unit, playerTurn && !feedIsoHasKeys(), elapsedSeconds); // (no walking from the 3D window while the feed's ISO has the keys)
++	updateCamera(unit, playerTurn && !feedIsoHasKeys() && !commandWheelOpen(), elapsedSeconds); // (no walking from the 3D window while the feed's ISO has the keys)
 +	updateNoclipView(unit);
 +	if (!playerTurn)
 +	{
@@ -56457,7 +56481,7 @@ index 000000000..481e9a765
 +			return true;
 +		}
 +		const int mod = event.key.keysym.mod;
-+		if (active && !_isoFlight.on && !feedShown() && event.type == SDL_KEYDOWN
++		if (active && !commandWheelOpen() && !_isoFlight.on && !feedShown() && event.type == SDL_KEYDOWN
 +			&& (mod & KMOD_SHIFT) && !(mod & (KMOD_CTRL | KMOD_ALT)))
 +		{
 +			_minimapKeyHeld = true;
@@ -56466,6 +56490,7 @@ index 000000000..481e9a765
 +		}
 +	}
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
++	if (wheelEvent(action)) return true;
 +	if (FirstPerson::deckProfile() && deckEvent(event)) return true;
 +#endif
 +
@@ -57358,7 +57383,7 @@ index 000000000..481e9a765
 +	// picture too, for its quad layer.
 +	drawOverlays(screen, false, composing);
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
-+	if (FirstPerson::deckProfile() && _game->isState(_state)) drawDeck(screen);
++	if ((_deck.wheel || FirstPerson::deckProfile()) && _game->isState(_state)) drawDeck(screen);
 +#endif
 +	if (isoAhead && isoPresented)
 +	{
@@ -57983,7 +58008,7 @@ index 000000000..481e9a765
 +		// (the camera's keys only while 3DIso shows: in 3D they're the 3D view's)
 +		const bool cameraShown = _isoMode == 1 && !isActive() && !_isoFlight.on && !feedShown() && !map->showsHiddenMovement();
 +		const int cameraFocus = SDL_APPACTIVE | SDL_APPINPUTFOCUS | SDL_APPMOUSEFOCUS;
-+		const bool cameraKeys = cameraShown && _game->isState(_state) && (SDL_GetAppState() & cameraFocus) == cameraFocus;
++		const bool cameraKeys = cameraShown && !commandWheelOpen() && _game->isState(_state) && (SDL_GetAppState() & cameraFocus) == cameraFocus;
 +		// A release can be consumed by a popup or another application. Reconcile
 +		// held input every frame; cancellation must not replay old fling velocity.
 +		if (!cameraKeys || (_isoFreeDrag.button && !(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON(_isoFreeDrag.button))))
@@ -58375,7 +58400,7 @@ index 000000000..481e9a765
 +			const bool canScroll = pictureShown && (appState & focus) == focus && _game->isState(_state)
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
 +				// Gamescope can park an untouched cursor at (0,0) on entry.
-+				&& (!FirstPerson::deckProfile() || (_deck.edgeReady && !_isoFree && !_deck.wheel))
++				&& !_deck.wheel && (!FirstPerson::deckProfile() || (_deck.edgeReady && !_isoFree))
 +#endif
 +				&& _game->getCursor()->getVisible() && map->getCursorType() != CT_NONE
 +				&& !mouseButtons && !_isoFreeDrag.button && !_state->_isMouseScrolling
@@ -59484,10 +59509,10 @@ index 000000000..481e9a765
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..49871fe01
+index 000000000..f76df1455
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,2000 @@
+@@ -0,0 +1,2018 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -59560,7 +59585,7 @@ index 000000000..49871fe01
 +namespace Options
 +{
 +extern SDL_Keycode keyFpsIsoReach;
-+extern bool fpsSoldierReadiness;
++extern bool fpsSoldierReadiness, fpsFriendlyFireWarning;
 +}
 +
 +namespace FirstPerson { struct PadSample; }
@@ -59656,6 +59681,7 @@ index 000000000..49871fe01
 +	bool deckFreeCamera() const { return _isoFree; }
 +	bool deckInput(const FirstPerson::PadSample &pad, const FirstPerson::PadSample &previous, Uint32 now, bool usingPad);
 +	void resetDeck();
++	bool desktopWheel() const { return _deck.desktop; }
 +#endif
 +	/// Puts our surfaces right after the screen was resized, and remakes the 3D view at the new size.
 +	void resized(int widthChange, int heightChange);
@@ -59809,6 +59835,14 @@ index 000000000..49871fe01
 +private:
 +	// Each view's hint survives input resets and reopening the options screen.
 +	unsigned _deckHintsShown = 0;
++	bool commandWheelOpen() const
++	{
++#if !SDL_VERSION_ATLEAST(2, 0, 0)
++		return _deck.wheel;
++#else
++		return false;
++#endif
++	}
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
 +	// Input, wheel and hints live with this battle, never with a save file.
 +	struct DeckControls
@@ -59816,6 +59850,9 @@ index 000000000..49871fe01
 +		bool touch = false, wheel = false, viewHeld = false, consumed = false;
 +		bool padWheel = false, clickHeld = false, clickPending = false;
 +		bool nightHeld = false;
++		bool desktop = false;
++		double mouseX = 0, mouseY = 0;
++		std::string info, detail;
 +		bool mapHeld = false, mapToggled = false;
 +		Uint32 mapTime = 0;
 +		int clickSector = -1; // capture the choice before Steam sends the release events
@@ -59829,7 +59866,9 @@ index 000000000..49871fe01
 +	} _deck;
 +	bool deckEvent(const SDL_Event &event);
 +	void drawDeck(SDL_Surface *screen);
-+	int deckChoices(BattleUnit *unit) const;
++	bool wheelEvent(Action *action);
++	void openWheel(BattleUnit *unit);
++	int deckChoices(BattleUnit *unit, bool describe = false);
 +	void deckSelect(BattleUnit *unit, int sector);
 +#endif
 +	// =====================================================================================
@@ -60451,6 +60490,7 @@ index 000000000..49871fe01
 +	// for confirm fire (setting "Confirm fire"): the next click on the same tile fires
 +	bool _fullColorDisplay = false;                     // what the display was opened for (set when the mode is made; see think)
 +	bool _laserRefused = false;                         // the straight shot previewed has no line of fire at all: the game will refuse it ("BLOCKED" by the crosshair)
++	bool _friendlyFire = false;                        // advisory only, cached with the projected path
 +	bool _laserAway = false;                            // the straight shot previewed (the laser) will fly, but not to the point under the crosshair (GitHub issue #148)
 +	std::vector<int> _trajectoryKey;                    // what the path shown was worked out for (empty: none shown)
 +	Position _confirmTile = Position(-1, -1, -1);       // the marked target tile (x -1: none)
@@ -60465,6 +60505,7 @@ index 000000000..49871fe01
 +	void updateTrajectory(BattleUnit *unit, bool playerTurn);
 +	/// Setting "Blast radius": does a throw or shot with this weapon in this mode set off a blast, and with which attack?
 +	bool blastAttack(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, BattleActionAttack &attack) const;
++	bool friendlyInBlast(const BattleUnit *actor, const Position &centre, float radius) const;
 +	/// Setting "Blast radius": where that blast goes off at the end of a path and how far it reaches in the open (see blastRingOf).
 +	bool blastRingOf(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, const std::vector<Position> &path, Position &tile, float &radius, int &damage) const;
 +	/// Setting "Blast radius" in 3DIso: its ring for the game's own aim at the map's cursor (see updateIsoView).
@@ -60681,6 +60722,7 @@ index 000000000..49871fe01
 +	Uint64 _accuracyLineDrawnFor = ~(Uint64)0;     // what it shows, to redraw only on change
 +	Text *_txtMode = nullptr, *_txtShot = nullptr; // the fire mode, and the shot's odds and cost, beside the crosshair
 +	Text *_txtCosts = nullptr;                      // and under them its other costs (setting "Expanded crosshair info")
++	Text *_txtFriendlyFire = nullptr;              // above the door and shield, independent of the laser and range
 +	Text *_txtAimOff = nullptr;                     // left of the crosshair: "OFF", the shot previewed won't land under it (see _laserAway)
 +	Text *_txtRange = nullptr;                      // left of the crosshair, how far off the point under it is, in tiles (setting "Rangefinder" Digital, or its key held)
 +	Surface *_rangeScale = nullptr;                 // the analogue rangefinder's scale, left of the crosshair (see drawRangeScale)
@@ -60709,6 +60751,7 @@ index 000000000..49871fe01
 +	void drawRangeScale(const int marks[5], double tilePixels, Uint8 color, Uint8 shadow);
 +	/// A mod's own name for an action of an item, in capitals for the crosshair; empty if it keeps the game's name.
 +	std::string renamedAction(const RuleItem *rules, BattleActionType mode) const;
++	int previewAccuracy(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, bool paired, bool &penalized);
 +	/// Does the soldier have a line of sight to the aimed tile, as a shot checks it?
 +	bool aimedTileInSight(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, const Position &tile);
 +	/// Draws the crosshair for a fire mode.
@@ -62553,10 +62596,10 @@ index 000000000..d31669192
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeDeck.cpp b/src/FirstPerson/FirstPersonModeDeck.cpp
 new file mode 100644
-index 000000000..9b4b2bbee
+index 000000000..d87931ffa
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeDeck.cpp
-@@ -0,0 +1,535 @@
+@@ -0,0 +1,682 @@
 +// GPL-3.0-or-later. The handheld layout lives in the battle it controls.
 +// Steam supplies a normal gamepad plus a mouse and a few extra inputs.
 +#include <SDL.h>
@@ -62574,6 +62617,10 @@ index 000000000..9b4b2bbee
 +#include "../Battlescape/InfoboxState.h"
 +#include "../Battlescape/Pathfinding.h"
 +#include "../Engine/Game.h"
++#include "../Engine/Action.h"
++#include "../Engine/Screen.h"
++#include "../Savegame/Tile.h"
++#include "../Battlescape/BattlescapeGame.h"
 +#include "../Engine/Options.h"
 +#include "../Engine/Surface.h"
 +#include "../Interface/Text.h"
@@ -62660,26 +62707,159 @@ index 000000000..9b4b2bbee
 +	_deck = DeckControls{};
 +}
 +
-+int FirstPersonMode::deckChoices(BattleUnit *unit) const
++// Mouse and pad share one wheel, one set of availability checks and one
++// confirmation path. Opening the wheel never changes capture or the current aim.
++void FirstPersonMode::openWheel(BattleUnit *unit)
++{
++	_deck.wheel = true;
++	_deck.actor = unit->getId();
++	_deck.enabled = deckChoices(unit);
++	_deck.cacheKey = -1;
++	_deck.edgeReady = false;
++	_triggerHeld = false;
++	_state->_map->getCamera()->stopMouseScrolling();
++	_state->_map->getCamera()->stopKeyScrolling();
++}
++
++bool FirstPersonMode::wheelEvent(Action *action)
++{
++	const SDL_Event &event = *action->getDetails();
++	if (!_deck.desktop)
++	{
++		if (event.type != SDL_KEYDOWN || event.key.keysym.sym != SDLK_q || !(event.key.keysym.mod & KMOD_SHIFT)
++			|| (event.key.keysym.mod & (KMOD_CTRL | KMOD_ALT | KMOD_META)) || _deck.wheel || _deck.padWheel
++			|| _isoFlight.on || feedShown() || _save->isPreview() || !canAct() || !_state->playableUnitSelected()
++			|| _dragLook || _isoFreeDrag.button || _state->_isMouseScrolling) return false;
++		auto *unit = _save->getSelectedUnit();
++		if (!unit) return false;
++		_deck.desktop = true;
++		_deck.sector = -1;
++		_deck.mouseX = _deck.mouseY = 0;
++		openWheel(unit);
++		return true;
++	}
++	if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)
++	{
++		resetDeck();
++		return true;
++	}
++	if (event.type == SDL_MOUSEMOTION || event.type == SDL_MOUSEBUTTONUP)
++	{
++		// In mouse look, accumulate motion about the centre. With a visible
++		// cursor use screen coordinates, compensating for borders and scaling.
++		if (wantsMouseCapture())
++		{
++			if (event.type == SDL_MOUSEMOTION)
++			{
++				_deck.mouseX += event.motion.xrel / action->getXScale();
++				_deck.mouseY += event.motion.yrel / action->getYScale();
++				const double scale = std::max(1.0, std::hypot(_deck.mouseX, _deck.mouseY) / 75.0);
++				_deck.mouseX /= scale;
++				_deck.mouseY /= scale;
++			}
++		}
++		else
++		{
++			const bool motion = event.type == SDL_MOUSEMOTION;
++			_deck.mouseX = ((motion ? event.motion.x : event.button.x) - action->getLeftBlackBand()) / action->getXScale() - _game->getScreen()->getWidth()/2;
++			_deck.mouseY = ((motion ? event.motion.y : event.button.y) - action->getTopBlackBand()) / action->getYScale() - _game->getScreen()->getHeight()/2;
++		}
++		const double reach = std::hypot(_deck.mouseX, _deck.mouseY);
++		_deck.sector = reach < (wantsMouseCapture() ? 12 : 39) || reach > 96 ? -1 : direction(_deck.mouseX, _deck.mouseY);
++		if (event.type == SDL_MOUSEBUTTONUP && (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT))
++		{
++			const int sector = _deck.sector;
++			auto *unit = _save->getSelectedUnit();
++			if (event.button.button == SDL_BUTTON_LEFT && sector >= 0)
++			{
++				if (!(deckChoices(unit) & (1 << sector))) return true;
++				deckSelect(unit, sector);
++			}
++			resetDeck();
++		}
++		return true;
++	}
++	// Release events for previously held movement keys still reach the game.
++	return event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_KEYDOWN
++		|| (event.type == SDL_KEYUP && event.key.keysym.sym == SDLK_q);
++}
++
++// Build all enabled bits together. Descriptions are needed only when a
++// selection changes, so a stationary wheel does no extra targeting work.
++int FirstPersonMode::deckChoices(BattleUnit *unit, bool describe)
 +{
 +	if (!unit || !canAct() || !_state->playableUnitSelected() || _save->isPreview()) return 0;
++	const int selected = describe ? _deck.sector : -1;
++	auto explain = [&](int slot, const std::string &info, const std::string &detail = "") {
++		if (slot == selected) { _deck.info = info; _deck.detail = detail; }
++	};
 +	int mask = 0;
 +	auto *weapon = activeWeapon(unit);
-+	if (weapon && weapon->getRules()->getBattleType() == BT_FIREARM)
++	const bool firearm = weapon && weapon->getRules()->getBattleType() == BT_FIREARM;
++	if (selected == Aimed || selected == Auto || selected == Snap)
++		explain(selected, !weapon ? "Empty hand" : !firearm ? "Wrong item" : "No such mode");
++	if (firearm)
 +	{
 +		for (auto mode : fireModesFor(unit, weapon))
 +		{
 +			if (mode != BA_AIMEDSHOT && mode != BA_AUTOSHOT && mode != BA_SNAPSHOT) continue;
-+			if (!_save->canUseWeapon(weapon, unit, false, mode) || !weapon->getAmmoForAction(mode)) continue;
-+			if (unit->getActionTUs(mode, weapon).Time > unit->getTimeUnits()) continue;
-+			mask |= 1 << (mode == BA_AIMEDSHOT ? Aimed : mode == BA_AUTOSHOT ? Auto : Snap);
++			const int slot = mode == BA_AIMEDSHOT ? Aimed : mode == BA_AUTOSHOT ? Auto : Snap;
++			if (!weapon->getAmmoForAction(mode)) { explain(slot, "No ammo"); continue; }
++			if (!_save->canUseWeapon(weapon, unit, false, mode)) { explain(slot, "Cannot use"); continue; }
++			BattleActionCost cost(mode, unit, weapon);
++			if (!doomModeOn() && !cost.haveTU())
++			{
++				if (cost.Time > unit->getTimeUnits())
++					explain(slot, "Need " + std::to_string(cost.Time) + " TU", std::to_string(unit->getTimeUnits()) + " ready");
++				else explain(slot, cost.Energy > unit->getEnergy() ? "Low energy" : "Other costs");
++				continue;
++			}
++			mask |= 1 << slot;
++			if (slot != selected) continue;
++			int time = cost.Time;
++			BattleActionType otherMode = BA_NONE;
++			bool paired = false;
++			if (isActive())
++			{
++				if (auto *other = dualPartner(unit, weapon, mode, otherMode))
++				{
++					const bool separate = firesInTurn(weapon, mode, other, otherMode);
++					const int extra = BattleActionCost(otherMode, unit, other).Time;
++					const int total = time + (separate ? extra : FirstPerson::dualWieldCharge(time, extra));
++					if (doomModeOn() || total <= unit->getTimeUnits()) { time = total; paired = !separate; }
++				}
++			}
++			std::string info = std::to_string(time) + " TU";
++			// A map command still needs a target. Only quote accuracy for a
++			// visible unit at the existing first-person crosshair.
++			if (isActive() && _aimHitsSomething && _aimVoxelType == V_UNIT && !freeAimOn(mode))
++			{
++				auto *tile = _save->getTile(_aimVoxel.toTile());
++				auto *target = tile ? tile->getOverlappingUnit(_save) : nullptr;
++				if (target && target != unit && !target->isOut() && target->getVisible())
++				{
++					bool penalty;
++					info += " " + std::to_string(previewAccuracy(unit, weapon, mode, paired, penalty)) + "%";
++				}
++			}
++			explain(slot, info, doomModeOn() ? "Free" : std::to_string(unit->getTimeUnits() - time) + " TU left");
 +		}
 +	}
 +	for (int slot : { Grenade, Medic, Flare })
-+		if (equipment(unit, slot)) mask |= 1 << slot;
-+	if (isActive()) mask |= 1 << Flare; // existing first-person light effect
-+	if (isActive() || (iso3DOn() && Options::fpsIsoFlashlight)) mask |= 1 << Light;
-+	if (mapAkimboPairs(unit) && (!isActive() || FirstPerson::akimboChoice())) mask |= 1 << Akimbo;
++	{
++		if (slot == Flare && isActive()) { mask |= 1 << slot; explain(slot, "Light effect"); continue; }
++		auto *item = equipment(unit, slot);
++		if (!item) { explain(slot, "Not carried"); continue; }
++		mask |= 1 << slot;
++		if (item == unit->getRightHandWeapon() || item == unit->getLeftHandWeapon()) explain(slot, "Item menu");
++		else explain(slot, "In pack", unit->getRightHandWeapon() && unit->getLeftHandWeapon() ? "Hands full" : "Inventory");
++	}
++	const bool light = isActive() || (iso3DOn() && Options::fpsIsoFlashlight);
++	if (light) mask |= 1 << Light;
++	explain(Light, light ? "Toggle light" : "3D light off");
++	const bool pair = mapAkimboPairs(unit) && (!isActive() || FirstPerson::akimboChoice());
++	if (pair) mask |= 1 << Akimbo;
++	explain(Akimbo, pair ? "Toggle pair" : "No pair");
 +	return mask;
 +}
 +
@@ -62908,11 +63088,7 @@ index 000000000..9b4b2bbee
 +		}
 +		if (!_deck.wheel)
 +		{
-+			_deck.wheel = true;
-+			_deck.actor = unit->getId();
-+			_deck.enabled = deckChoices(unit);
-+			_deck.edgeReady = false;
-+			_state->_map->getCamera()->stopMouseScrolling();
++			openWheel(unit);
 +		}
 +		// All eight sectors retain their commands. Bumpers only resize the
 +		// inset here, never switch the soldier under an open command wheel.
@@ -63050,6 +63226,9 @@ index 000000000..9b4b2bbee
 +		}
 +		else
 +		{
++			_deck.info.clear();
++			_deck.detail.clear();
++			_deck.enabled = deckChoices(_save->getSelectedUnit(), true);
 +			const int x0 = w/2, y0 = h/2;
 +			const char *const names[] = { "Aimed", "Auto", "Grenade", "Akimbo", "Light", "Flare", "Medic", "Snap" };
 +			// A bright edge and a second, inset rim make selection readable
@@ -63074,14 +63253,25 @@ index 000000000..9b4b2bbee
 +				label(x0+67*std::sin(angle),y0-67*std::cos(angle),names[i],color);
 +			}
 +			const int sector = _deck.sector;
-+			label(x0,y0-10,sector < 0 ? "Cancel" : names[sector],gold);
-+			label(x0,y0+3,sector < 0 ? (_deck.padWheel ? "Click center" : "Release View") : (_deck.enabled & (1<<sector)) ? "Click / A" : "Unavailable",white);
-+			if (size >= 0)
++			if (sector >= 0)
 +			{
-+				static const char *sizes[] = { "Off", "S", "M", "L" };
-+				label(x0,y0+15,std::string("L1 Map ")+sizes[size]+" R1",white);
++				const bool enabled = _deck.enabled & (1 << sector);
++				label(x0,y0-17,names[sector],gold);
++				label(x0,y0-5,_deck.info,white);
++				label(x0,y0+6,_deck.detail,white);
++				label(x0,y0+18,enabled ? (_deck.desktop ? "Click" : "Click / A") : "Unavailable",enabled ? white : dim);
 +			}
-+			else label(x0,y0+15,"B  Cancel",white);
++			else
++			{
++				label(x0,y0-11,"Cancel",gold);
++				label(x0,y0+1,_deck.desktop ? "Click / Esc" : _deck.padWheel ? "Click center" : "Release View",white);
++				if (size >= 0 && !_deck.desktop)
++				{
++					static const char *sizes[] = { "Off", "S", "M", "L" };
++					label(x0,y0+14,std::string("L1 Map ")+sizes[size]+" R1",white);
++				}
++				else label(x0,y0+14,_deck.desktop ? "Right click" : "B  Cancel",white);
++			}
 +		}
 +	}
 +	_deck.overlay->setX(inset ? start+(space-w)/2 : (screen->w-w)/2);
@@ -63094,7 +63284,7 @@ index 000000000..9b4b2bbee
 +#endif
 diff --git a/src/FirstPerson/FirstPersonModeFeed.cpp b/src/FirstPerson/FirstPersonModeFeed.cpp
 new file mode 100644
-index 000000000..6902c89e8
+index 000000000..a43007a55
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeFeed.cpp
 @@ -0,0 +1,2926 @@
@@ -64471,7 +64661,7 @@ index 000000000..6902c89e8
 +		if (own == _cardNumbers[stat] || own == _cardBars[stat]) return true;
 +	}
 +	const bool viewPlays = isActive() && _feed->maximised == CommandFeed::MAX_NONE;
-+	return viewPlays && (own == _crosshair || own == _txtMode || own == _txtShot || own == _txtDamage || own == _txtRange || own == _txtAimOff
++	return viewPlays && (own == _crosshair || own == _txtMode || own == _txtShot || own == _txtDamage || own == _txtRange || own == _txtAimOff || own == _txtFriendlyFire
 +		|| own == _txtTarget || own == _txtCosts);
 +}
 +
@@ -72913,10 +73103,10 @@ index 000000000..54b7f298a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..c15fec9ed
+index 000000000..c94bde352
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6600 @@
+@@ -0,0 +1,6656 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -74988,16 +75178,23 @@ index 000000000..c15fec9ed
 +		const bool arcing = arcs(gun, gunMode), straight = isShot(gunMode) && !arcing && (Options::fpsTrajectory >= 2 || marked);
 +		return isActive() && unit && canAct() && (Options::fpsTrajectory >= 1 || marked) && (arcing || straight);
 +	};
++	// Keep the warning independent of the optional laser and blast artwork.
++	// Use the very same preview as the crosshair, never the combat RNG.
++	const bool warn = Options::fpsFriendlyFireWarning && isActive() && !hudClean() && !feedShown()
++		&& unit && unit->getFaction() == FACTION_PLAYER && weapon && canAct() &&
++		(isShot(mode) || (mode == BA_THROW && weapon->getRules()->isGrenadeOrProxy()));
 +	const bool show = shows(weapon, mode);
-+	if (!otherWeapon || !shows(otherWeapon, offMode))
++	const bool showOther = otherWeapon && shows(otherWeapon, offMode);
++	if (!showOther && !warn)
 +	{
 +		otherWeapon = nullptr;
 +	}
 +	// Setting "Blast radius": the ring round where an explosive aimed now goes off, its path shown or not (see blastRingOf).
 +	BattleActionAttack blast;
 +	const bool ring = Options::fpsBlastRadius && isActive() && unit && canAct() && weapon && (mode == BA_THROW || isShot(mode)) && blastAttack(unit, weapon, mode, blast);
-+	if (!show && !ring)
++	if (!show && !ring && !warn)
 +	{
++		_friendlyFire = false;
 +		_laserAway = _laserRefused = false;
 +		if (!_trajectoryKey.empty())
 +		{
@@ -75008,11 +75205,6 @@ index 000000000..c15fec9ed
 +		}
 +		return;
 +	}
-+	if (!show)
-+	{
-+		otherWeapon = nullptr; // (only the ring: no path shown, the other gun's neither)
-+	}
-+
 +	// The target: the marked one, or the tile and point under the crosshair (as fire() takes
 +	// them, see aimedTile).
 +	const Position targetTile = marked ? _confirmTile : arcs(weapon, mode) ? arcTargetTile(_aimVoxel, _aimVoxelType, unit) : aimedTile(_aimVoxel);
@@ -75039,7 +75231,8 @@ index 000000000..c15fec9ed
 +	const std::vector<int> key = { arcing ? 1 : 2, targetTile.x, targetTile.y, targetTile.z, keyedPoint ? targetVoxel.x : 0, keyedPoint ? targetVoxel.y : 0,
 +		keyedPoint ? targetVoxel.z : 0, from.x, from.y, from.z, unit->getDirection(), unit->isKneeled() ? 1 : 0, weapon->getId(), (int)mode, (int)side,
 +		Options::fpsForceArcing ? 1 : 0, Options::fpsForceBlocked ? 1 : 0, Options::oxceEnableOffCentreShooting ? 1 : 0, hitSomething ? 1 : 0,
-+		otherWeapon ? otherWeapon->getId() : -1, (int)offMode, eyeVoxelX, eyeVoxelY, Options::fpsThrowing, startBearing, show ? 1 : 0, ring ? 1 : 0 };
++		otherWeapon ? otherWeapon->getId() : -1, (int)offMode, eyeVoxelX, eyeVoxelY, Options::fpsThrowing, startBearing, show ? 1 : 0, ring ? 1 : 0,
++		warn ? 1 : 0, unit->getId(), _save->getTurn(), _aimVoxelType, showOther ? 1 : 0 };
 +	if (key == _trajectoryKey)
 +	{
 +		return;
@@ -75048,7 +75241,7 @@ index 000000000..c15fec9ed
 +
 +	// A gun's path, as the game will work it out for its action.
 +	TileEngine *tileEngine = _save->getTileEngine();
-+	auto pathOf = [&](BattleItem *gun, BattleActionType gunMode, std::vector<Position> &path) {
++	auto pathOf = [&](BattleItem *gun, BattleActionType gunMode, std::vector<Position> &path, bool &metUnit) {
 +		BattleAction preview;
 +		preview.actor = unit;
 +		preview.weapon = gun;
@@ -75101,7 +75294,9 @@ index 000000000..c15fec9ed
 +			preview.eyeOrigin = closeEyeShot(gunMode, targetVoxel, hitSomething); // (up close with its setting: from the eye too)
 +			Position origin = tileEngine->getOriginVoxel(preview, _save->getTile(from)), voxel = targetVoxel;
 +			const ShotAim aim = freeAimOn(gunMode) ? AIM_EXACT : aimFor(preview, targetTile, targetVoxel, origin, voxel);
-+			tileEngine->calculateLineVoxel(origin, voxel, true, &path, unit);
++			// Keep the line result. A hit on an overhanging sprite can be
++			// projected back to its tile, where a second voxel check may miss.
++			metUnit = tileEngine->calculateLineVoxel(origin, voxel, true, &path, unit) == V_UNIT;
 +			// (a shot the game will refuse shows dimmed: no surprise "No line of fire")
 +			look = aim == AIM_FORCED ? FirstPersonView::TRAJECTORY_FORCED_LINE : aim == AIM_REFUSED ? FirstPersonView::TRAJECTORY_REFUSED_LINE
 +				: FirstPersonView::TRAJECTORY_STRAIGHT;
@@ -75127,27 +75322,60 @@ index 000000000..c15fec9ed
 +				}
 +			}
 +		}
++		if (warn && gunArcs && gunMode != BA_THROW && !path.empty())
++			metUnit = tileEngine->voxelCheck(path.back(), unit) == V_UNIT;
 +		return look;
 +	};
 +	std::vector<Position> path, otherPath;
-+	const FirstPersonView::TrajectoryLook look = pathOf(weapon, mode, path);
++	const std::vector<Position> empty;
++	bool metUnit = false, otherMetUnit = false;
++	const FirstPersonView::TrajectoryLook look = pathOf(weapon, mode, path, metUnit);
 +	_laserAway = show && look == FirstPersonView::TRAJECTORY_AWAY_LINE;
 +	_laserRefused = show && look == FirstPersonView::TRAJECTORY_REFUSED_LINE;
-+	const FirstPersonView::TrajectoryLook otherLook = otherWeapon ? pathOf(otherWeapon, offMode, otherPath) : FirstPersonView::TRAJECTORY_ARC;
-+	_view->setTrajectory(show ? path : std::vector<Position>(), look);
-+	_view->setOtherTrajectory(otherPath, otherLook);
-+	// (no ring for a shot the game will refuse: nothing goes off)
-+	Position blastTile;
-+	float blastRadius = 0.0f;
-+	int blastDamage = 0;
-+	if (ring && look != FirstPersonView::TRAJECTORY_REFUSED_LINE && blastRingOf(unit, weapon, mode, path, blastTile, blastRadius, blastDamage))
++	const FirstPersonView::TrajectoryLook otherLook = otherWeapon ? pathOf(otherWeapon, offMode, otherPath, otherMetUnit) : FirstPersonView::TRAJECTORY_ARC;
++	_view->setTrajectory(show ? path : empty, look);
++	_view->setOtherTrajectory(showOther ? otherPath : empty, otherLook);
++	_friendlyFire = false;
++	_view->clearBlastRing();
++	auto checkPath = [&](BattleItem *item, BattleActionType action, const std::vector<Position> &points,
++		FirstPersonView::TrajectoryLook result, bool hitUnit, bool drawRing) {
++		if (points.empty() || result == FirstPersonView::TRAJECTORY_REFUSED_LINE) return;
++		// A wall or another unit ends the trace. A soldier merely standing on
++		// the same tile as a floor or wall impact is not a direct hit.
++		if (warn && hitUnit)
++		{
++			const Tile *tile = _save->getTile(points.back().toTile());
++			const BattleUnit *hit = tile ? tile->getOverlappingUnit(_save) : nullptr;
++			if (hit && hit != unit && !hit->isOut() && hit->getFaction() == FACTION_PLAYER) _friendlyFire = true;
++		}
++		Position centre;
++		float radius = 0;
++		int damage = 0;
++		if ((drawRing || (warn && !_friendlyFire)) && blastRingOf(unit, item, action, points, centre, radius, damage))
++		{
++			if (drawRing) _view->setBlastRing(centre, radius, damage);
++			if (warn && !_friendlyFire) _friendlyFire = friendlyInBlast(unit, centre, radius);
++		}
++	};
++	checkPath(weapon, mode, path, look, metUnit, ring);
++	if (warn && otherWeapon && !_friendlyFire) checkPath(otherWeapon, offMode, otherPath, otherLook, otherMetUnit, false);
++}
++
++// The ring estimates open ground on the impact floor. Use the closest occupied
++// square for large units. No inference about hidden enemies or damage through cover.
++bool FirstPersonMode::friendlyInBlast(const BattleUnit *actor, const Position &centre, float radius) const
++{
++	for (const BattleUnit *ally : *_save->getUnits())
 +	{
-+		_view->setBlastRing(blastTile, blastRadius, blastDamage);
++		if (ally == actor || ally->getFaction() != FACTION_PLAYER || ally->isOut()) continue;
++		const Position pos = ally->getPosition();
++		if (pos.z != centre.z || pos.x < 0 || pos.y < 0) continue;
++		const int edge = ally->getArmor()->getSize() - 1;
++		const int dx = centre.x - std::clamp<int>(centre.x, pos.x, pos.x + edge);
++		const int dy = centre.y - std::clamp<int>(centre.y, pos.y, pos.y + edge);
++		if ((dx*dx + dy*dy) * Position::TileXY * Position::TileXY <= radius * radius) return true;
 +	}
-+	else
-+	{
-+		_view->clearBlastRing();
-+	}
++	return false;
 +}
 +
 +/**
@@ -78403,6 +78631,33 @@ index 000000000..c15fec9ed
 +	return text;
 +}
 +
++// Shared by the crosshair and the command wheel. Use the actual target
++// and the mod's range and visibility rules for this mode.
++int FirstPersonMode::previewAccuracy(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, bool paired, bool &penalized)
++{
++	const RuleItem *rules = weapon->getRules();
++	penalized = false;
++	const BattleActionAttack attack = BattleActionAttack::GetBeforeShoot(mode, unit, weapon);
++	int accuracy = BattleUnit::getFiringAccuracy(attack, _game->getMod());
++	if (paired) accuracy = (int)(accuracy * FirstPerson::DualWieldAccuracy); // (before the range dropoff, as the shot does)
++	const int distanceSq = unit->distance3dToPositionSq(_aimVoxel.toTile());
++	const int distance = (int)std::ceil(std::sqrt((double)distanceSq)); // in tiles
++	int upperLimit, lowerLimit;
++	const int dropoff = rules->calculateLimits(upperLimit, lowerLimit, _save->getDepth(), mode);
++	if (distance > upperLimit) { accuracy -= (distance - upperLimit) * dropoff; penalized = true; }
++	else if (distance < lowerLimit) { accuracy -= (lowerLimit - distance) * dropoff; penalized = true; }
++	// A mod may cut the accuracy of a shot at what the soldier can't see to a share of it
++	// (noLOSAccuracyPenalty, in percent; -1 for none), as the shot and the cursor do.
++	const int noSightPenalty = rules->getNoLOSAccuracyPenalty(_game->getMod());
++	if (noSightPenalty != -1 && !aimedTileInSight(unit, weapon, mode, _aimVoxel.toTile()))
++	{
++		accuracy = accuracy * noSightPenalty / 100;
++		penalized = true;
++	}
++	const bool outOfRange = mode == BA_THROW ? rules->isOutOfThrowRange(distanceSq, _save->getDepth()) : rules->isOutOfRange(distanceSq);
++	return outOfRange ? 0 : std::max(0, accuracy);
++}
++
 +/**
 + * Updates the crosshair and the two lines under it, every frame: the mode's name (with the
 + * burst size), then the hit chance at what's under the crosshair and the time unit cost.
@@ -78436,6 +78691,7 @@ index 000000000..c15fec9ed
 +	_txtRange->setVisible(rangeShown && !rangeAnalogue);
 +	// "OFF": the laser shown ends away from the point under the crosshair (see updateTrajectory).
 +	_txtAimOff->setVisible(show && playerTurn && (_laserAway || _laserRefused));
++	_txtFriendlyFire->setVisible(show && playerTurn && unit && _friendlyFire && Options::fpsFriendlyFireWarning);
 +	_rangeScale->setVisible(rangeAnalogue);
 +	for (Text *mark : _rangeMarks) mark->setVisible(rangeAnalogue);
 +	if (!show)
@@ -78457,6 +78713,12 @@ index 000000000..c15fec9ed
 +	_txtRange->setY(linesTop + 10);
 +	_txtAimOff->setX(centreX - 14 - _txtAimOff->getWidth()); // (left of the crosshair, on the fire mode's row)
 +	_txtAimOff->setY(linesTop);
++	if (_txtFriendlyFire->getVisible())
++	{
++		_txtFriendlyFire->setX(centreX - 16 - _txtFriendlyFire->getWidth());
++		_txtFriendlyFire->setY(centreY - 20);
++		_txtFriendlyFire->setColor(textColor(_view->getPalette(), 86, 174, 255));
++	}
 +
 +	// The colours, picked from the current palette: plain ones for the crosshair, and text
 +	// colour groups for the lines.
@@ -78572,27 +78834,11 @@ index 000000000..c15fec9ed
 +		// (A straight shot has one on the open sky too, at the point of air the shot aims at, see aimAt.)
 +		if ((isShot(mode) || mode == BA_THROW) && (_aimHitsSomething || (isShot(mode) && !weapon->getArcingShot(mode))) && !freeAimOn(mode))
 +		{
-+			const BattleActionAttack attack = BattleActionAttack::GetBeforeShoot(mode, unit, weapon);
-+			accuracy = BattleUnit::getFiringAccuracy(attack, _game->getMod());
-+			if (dual && !eachFull) accuracy = (int)(accuracy * FirstPerson::DualWieldAccuracy); // (before the range dropoff, as the shot does)
-+			const int distanceSq = unit->distance3dToPositionSq(_aimVoxel.toTile());
-+			const int distance = (int)std::ceil(std::sqrt((double)distanceSq)); // in tiles
-+			int upperLimit, lowerLimit;
-+			const int dropoff = rules->calculateLimits(upperLimit, lowerLimit, _save->getDepth(), mode);
-+			if (distance > upperLimit) { accuracy -= (distance - upperLimit) * dropoff; accuracyColor = yellowText; }
-+			else if (distance < lowerLimit) { accuracy -= (lowerLimit - distance) * dropoff; accuracyColor = yellowText; }
-+			// A mod may cut the accuracy of a shot at what the soldier can't see to a share of it
-+			// (noLOSAccuracyPenalty, in percent; -1 for none), as the shot and the cursor do.
-+			const int noSightPenalty = rules->getNoLOSAccuracyPenalty(_game->getMod());
-+			if (noSightPenalty != -1 && !aimedTileInSight(unit, weapon, mode, _aimVoxel.toTile()))
++			bool penalized = false;
++			accuracy = previewAccuracy(unit, weapon, mode, dual && !eachFull, penalized);
++			if (penalized) accuracyColor = yellowText;
++			if (accuracy <= 0)
 +			{
-+				accuracy = accuracy * noSightPenalty / 100;
-+				accuracyColor = yellowText;
-+			}
-+			const bool outOfRange = mode == BA_THROW ? rules->isOutOfThrowRange(distanceSq, _save->getDepth()) : rules->isOutOfRange(distanceSq);
-+			if (accuracy <= 0 || outOfRange)
-+			{
-+				accuracy = 0;
 +				accuracyColor = redText;
 +				canFire = false;
 +			}
@@ -79519,10 +79765,10 @@ index 000000000..c15fec9ed
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeSoldierStates.cpp b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
 new file mode 100644
-index 000000000..f63111f82
+index 000000000..45039d0e5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
-@@ -0,0 +1,1243 @@
+@@ -0,0 +1,1245 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -79944,6 +80190,7 @@ index 000000000..f63111f82
 +		_txtDamage->setVisible(false);
 +		_txtRange->setVisible(false);
 +		_txtAimOff->setVisible(false);
++		_txtFriendlyFire->setVisible(false);
 +		_rangeScale->setVisible(false);
 +		for (Text *mark : _rangeMarks) mark->setVisible(false);
 +		_txtTarget->setVisible(false);
@@ -80276,6 +80523,7 @@ index 000000000..f63111f82
 +		_txtDamage->setVisible(false);
 +		_txtRange->setVisible(false);
 +		_txtAimOff->setVisible(false);
++		_txtFriendlyFire->setVisible(false);
 +		_rangeScale->setVisible(false);
 +		for (Text *mark : _rangeMarks) mark->setVisible(false);
 +		_txtTarget->setVisible(false);
@@ -144746,7 +144994,7 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..17e00ea7d
+index 000000000..b75760716
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
 @@ -0,0 +1,1801 @@
@@ -145287,7 +145535,7 @@ index 000000000..17e00ea7d
 +		{ "STR_FPS_SECTION_GRAPHICS", { "fpsSmoothLighting", "fpsHaze", "fpsUnseenTerrain", "fpsViewDistance", "fpsFogOfWar", "fpsWallPaint", "fpsSmoke", "fpsSmokeOpacity",
 +			"fpsNightSmokeOpacity", "fpsViewModel", "fpsSpriteUpscale", "fpsUnitSize", "fpsMuzzleFlash", "fpsFlashlightReach", "fpsHitFlash", "fpsObliterationGore", "fpsObliterationLens", "fpsBloodTrails", "fpsUnderwaterBlood", "fpsWaterWarble", "fpsSmoothFire", "fpsScreenShake", "fpsNightVisionUnits", "fpsParticles", "fpsUfoLights",
 +			"fpsGhostParts", "fpsGhostOpacity", "fpsGhostOpenDoors", "fpsLiftBeams", "fpsSeeThroughCrops", "fpsSeeThroughCorpses", "fpsDiscreetEdge" } },
-+		{ "STR_FPS_SECTION_HUD", { "fpsCrosshair", "fpsCrosshairInfo", "fpsCrosshairCosts", "fpsCrosshairDamage", "fpsRangefinder", "fpsAccuracyLine", "fpsBlastRadius", "fpsObstacleFlash", "fpsUnitNames", "fpsStatBars", "fpsCraftIcons",
++		{ "STR_FPS_SECTION_HUD", { "fpsCrosshair", "fpsCrosshairInfo", "fpsCrosshairCosts", "fpsCrosshairDamage", "fpsRangefinder", "fpsAccuracyLine", "fpsFriendlyFireWarning", "fpsBlastRadius", "fpsObstacleFlash", "fpsUnitNames", "fpsStatBars", "fpsCraftIcons",
 +			"fpsHitboxes", "fpsGlowingOutlines", "fpsHudIcons", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsKillFeed", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
 +		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds", "fpsBurstSoundFreeze" } },
 +		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsCommandFeed" } },

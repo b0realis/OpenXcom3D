@@ -9,6 +9,7 @@
 #include "Battlescape/BattlescapeGame.h"
 #include "FirstPerson/OptionsFirstPersonState.h"
 #include "Interface/TextList.h"
+#include "Interface/Text.h"
 #include "Interface/FpsCounter.h"
 #include "Mod/Armor.h"
 #include "Savegame/Tile.h"
@@ -43,6 +44,12 @@ struct Selected {friend auto member(Selected);};template struct Access<Selected,
 struct Edit {friend auto member(Edit);};template struct Access<Edit,&ControllerKeyboardState::_edit>;
 struct Mode {friend auto member(Mode);};template struct Access<Mode,&BattlescapeState::_firstPerson>;
 struct Turn {friend auto member(Turn);};template struct Access<Turn,&FirstPersonMode::_isoTurnTarget>;
+struct LookAlly {friend auto member(LookAlly);};template struct Access<LookAlly,&FirstPersonMode::lookAtUnit>;
+struct WarnText {friend auto member(WarnText);};template struct Access<WarnText,&FirstPersonMode::_txtFriendlyFire>;
+struct FireMode {friend auto member(FireMode);};template struct Access<FireMode,&FirstPersonMode::_fireMode>;
+struct Risk {friend auto member(Risk);};template struct Access<Risk,&FirstPersonMode::_friendlyFire>;
+struct ProjectAim {friend auto member(ProjectAim);};template struct Access<ProjectAim,&FirstPersonMode::updateTrajectory>;
+struct BlastAlly {friend auto member(BlastAlly);};template struct Access<BlastAlly,&FirstPersonMode::friendlyInBlast>;
 struct Deck {friend auto member(Deck);};template struct Access<Deck,&FirstPersonMode::_deck>;
 struct FreeCam {friend auto member(FreeCam);};template struct Access<FreeCam,&FirstPersonMode::_isoFree>;
 struct Tilt {friend auto member(Tilt);};template struct Access<Tilt,&FirstPersonMode::_isoTiltTarget>;
@@ -486,6 +493,13 @@ int main(int argc,char **argv){try{
  require(deck.hintView<0,"keyboard dismisses the active hint");
  mode->resetDeck();
  Options::fpsIso=false;
+ Options::fpsController=false;tick();
+ key(SDLK_q,true,KMOD_LSHIFT);key(SDLK_q,false);settle();
+ require(deck.wheel&&deck.desktop,"desktop wheel works without controller support on classic map");
+ SDL_Event cancelWheel={};cancelWheel.type=SDL_MOUSEBUTTONDOWN;cancelWheel.button.button=SDL_BUTTON_RIGHT;
+ game.dispatchControllerEvent(cancelWheel);cancelWheel.type=SDL_MOUSEBUTTONUP;game.dispatchControllerEvent(cancelWheel);settle();
+ require(!deck.wheel&&top()==bs,"right click closes map wheel");
+ Options::fpsController=true;settle();
  gripNightVision(); // The same shortcut must also reach the classic map.
  mapPointer();
  require(deck.hintView<0,"map hint is not repeated on input reset");
@@ -539,6 +553,51 @@ int main(int argc,char **argv){try{
  require(mode->*member(Turn{})==0 && mode->*member(Tilt{})==0,"Deck R3 resets the normal 3DIso view");
  auto actor=battle->getSelectedUnit();
  pressPad(PadStart);settle();require(mode->isActive()&&battle->getSelectedUnit()==actor,"Menu enters selected soldier");
+ // The same wheel must work on a mouse, even when the Deck template is active.
+ auto *beforeChecks=actor;
+ for(size_t n=0;n<battle->getUnits()->size();++n){
+  pressPad(PadRB);settle();actor=battle->getSelectedUnit();
+  if(actor->getPosition().z!=0)continue;
+  if((mode->*member(FireMode{}))==BA_SNAPSHOT || (mode->*member(FireMode{}))==BA_AIMEDSHOT || (mode->*member(FireMode{}))==BA_AUTOSHOT)break;
+ }
+ const auto wallet=actor->getTimeUnits();
+ key(SDLK_q,true,KMOD_LSHIFT);key(SDLK_q,false);settle();
+ require(deck.wheel&&deck.desktop,"Shift+Q opens command wheel");
+ SDL_Event desktop={};desktop.type=SDL_MOUSEMOTION;desktop.motion.yrel=-65;
+ desktop.motion.x=game.getScreen()->getWidth()/2;desktop.motion.y=game.getScreen()->getHeight()/2-65;
+ game.dispatchControllerEvent(desktop);
+ game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("desktop-wheel.png");
+ require(deck.sector==0&&!deck.info.empty(),"mouse highlights aimed shot with cost or reason");
+ require((deck.enabled&1)&&deck.detail.find("TU left")!=std::string::npos,"wheel reports remaining time units");
+ key(SDLK_ESCAPE,true);key(SDLK_ESCAPE,false);settle();
+ require(!deck.wheel&&top()==bs&&actor->getTimeUnits()==wallet,"wheel Escape costs no time and opens no menu");
+ const bool warning=Options::fpsFriendlyFireWarning;
+ const auto laser=Options::fpsTrajectory;
+ const bool ring=Options::fpsBlastRadius;
+ Options::fpsTrajectory=0;Options::fpsBlastRadius=false;Options::fpsFriendlyFireWarning=true;
+ bool coverTest=false;
+ for (auto *ally:*battle->getUnits()){
+  if(ally==actor||ally->isOut()||!ally->getTile()||ally->getFaction()!=FACTION_PLAYER)continue;
+  const auto pos=ally->getPosition();
+
+  (mode->*member(LookAlly{}))(ally);
+  settle();
+  if(mode->*member(Risk{})){
+   require((mode->*member(BlastAlly{}))(actor,pos,0),"blast detects occupied ally tile");
+   require((mode->*member(WarnText{}))->getVisible(),"warning visible at the crosshair");
+   game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("friendly-fire.png");
+   coverTest=true;break;
+  }
+ }
+ require(!(mode->*member(BlastAlly{}))(actor,actor->getPosition(),0),"blast excludes acting soldier");
+ require(!(mode->*member(BlastAlly{}))(actor,Position(0,0,100),9999),"blast excludes another floor");
+ require(coverTest,"direct friendly hit detected without laser or ring");
+ Options::fpsFriendlyFireWarning=false;
+ (mode->*member(ProjectAim{}))(actor,true);
+ require(!(mode->*member(Risk{}))&&actor->getTimeUnits()==wallet,"disabling clears warning and previews never spend TU");
+ Options::fpsTrajectory=laser;Options::fpsBlastRadius=ring;Options::fpsFriendlyFireWarning=warning;settle();
+ for(size_t n=0;actor!=beforeChecks && n<battle->getUnits()->size();++n){pressPad(PadLB);settle();actor=battle->getSelectedUnit();}
+ require(actor==beforeChecks,"return to original actor after wheel checks");
  auto &inset=mode->*member(MiniMap{});
  key(SDLK_m,true,KMOD_LSHIFT);key(SDLK_m,true,KMOD_LSHIFT);key(SDLK_m,false);settle();
  require(Options::fpsMinimap==2&&inset.frame&&inset.frame->getVisible()&&top()==bs,"Shift+M toggles once including key repeat");

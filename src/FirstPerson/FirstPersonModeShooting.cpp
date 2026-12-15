@@ -2069,16 +2069,23 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 		const bool arcing = arcs(gun, gunMode), straight = isShot(gunMode) && !arcing && (Options::fpsTrajectory >= 2 || marked);
 		return isActive() && unit && canAct() && (Options::fpsTrajectory >= 1 || marked) && (arcing || straight);
 	};
+	// Keep the warning independent of the optional laser and blast artwork.
+	// Use the very same preview as the crosshair, never the combat RNG.
+	const bool warn = Options::fpsFriendlyFireWarning && isActive() && !hudClean() && !feedShown()
+		&& unit && unit->getFaction() == FACTION_PLAYER && weapon && canAct() &&
+		(isShot(mode) || (mode == BA_THROW && weapon->getRules()->isGrenadeOrProxy()));
 	const bool show = shows(weapon, mode);
-	if (!otherWeapon || !shows(otherWeapon, offMode))
+	const bool showOther = otherWeapon && shows(otherWeapon, offMode);
+	if (!showOther && !warn)
 	{
 		otherWeapon = nullptr;
 	}
 	// Setting "Blast radius": the ring round where an explosive aimed now goes off, its path shown or not (see blastRingOf).
 	BattleActionAttack blast;
 	const bool ring = Options::fpsBlastRadius && isActive() && unit && canAct() && weapon && (mode == BA_THROW || isShot(mode)) && blastAttack(unit, weapon, mode, blast);
-	if (!show && !ring)
+	if (!show && !ring && !warn)
 	{
+		_friendlyFire = false;
 		_laserAway = _laserRefused = false;
 		if (!_trajectoryKey.empty())
 		{
@@ -2089,11 +2096,6 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 		}
 		return;
 	}
-	if (!show)
-	{
-		otherWeapon = nullptr; // (only the ring: no path shown, the other gun's neither)
-	}
-
 	// The target: the marked one, or the tile and point under the crosshair (as fire() takes
 	// them, see aimedTile).
 	const Position targetTile = marked ? _confirmTile : arcs(weapon, mode) ? arcTargetTile(_aimVoxel, _aimVoxelType, unit) : aimedTile(_aimVoxel);
@@ -2120,7 +2122,8 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 	const std::vector<int> key = { arcing ? 1 : 2, targetTile.x, targetTile.y, targetTile.z, keyedPoint ? targetVoxel.x : 0, keyedPoint ? targetVoxel.y : 0,
 		keyedPoint ? targetVoxel.z : 0, from.x, from.y, from.z, unit->getDirection(), unit->isKneeled() ? 1 : 0, weapon->getId(), (int)mode, (int)side,
 		Options::fpsForceArcing ? 1 : 0, Options::fpsForceBlocked ? 1 : 0, Options::oxceEnableOffCentreShooting ? 1 : 0, hitSomething ? 1 : 0,
-		otherWeapon ? otherWeapon->getId() : -1, (int)offMode, eyeVoxelX, eyeVoxelY, Options::fpsThrowing, startBearing, show ? 1 : 0, ring ? 1 : 0 };
+		otherWeapon ? otherWeapon->getId() : -1, (int)offMode, eyeVoxelX, eyeVoxelY, Options::fpsThrowing, startBearing, show ? 1 : 0, ring ? 1 : 0,
+		warn ? 1 : 0, unit->getId(), _save->getTurn(), _aimVoxelType, showOther ? 1 : 0 };
 	if (key == _trajectoryKey)
 	{
 		return;
@@ -2129,7 +2132,7 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 
 	// A gun's path, as the game will work it out for its action.
 	TileEngine *tileEngine = _save->getTileEngine();
-	auto pathOf = [&](BattleItem *gun, BattleActionType gunMode, std::vector<Position> &path) {
+	auto pathOf = [&](BattleItem *gun, BattleActionType gunMode, std::vector<Position> &path, bool &metUnit) {
 		BattleAction preview;
 		preview.actor = unit;
 		preview.weapon = gun;
@@ -2182,7 +2185,9 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 			preview.eyeOrigin = closeEyeShot(gunMode, targetVoxel, hitSomething); // (up close with its setting: from the eye too)
 			Position origin = tileEngine->getOriginVoxel(preview, _save->getTile(from)), voxel = targetVoxel;
 			const ShotAim aim = freeAimOn(gunMode) ? AIM_EXACT : aimFor(preview, targetTile, targetVoxel, origin, voxel);
-			tileEngine->calculateLineVoxel(origin, voxel, true, &path, unit);
+			// Keep the line result. A hit on an overhanging sprite can be
+			// projected back to its tile, where a second voxel check may miss.
+			metUnit = tileEngine->calculateLineVoxel(origin, voxel, true, &path, unit) == V_UNIT;
 			// (a shot the game will refuse shows dimmed: no surprise "No line of fire")
 			look = aim == AIM_FORCED ? FirstPersonView::TRAJECTORY_FORCED_LINE : aim == AIM_REFUSED ? FirstPersonView::TRAJECTORY_REFUSED_LINE
 				: FirstPersonView::TRAJECTORY_STRAIGHT;
@@ -2208,27 +2213,60 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 				}
 			}
 		}
+		if (warn && gunArcs && gunMode != BA_THROW && !path.empty())
+			metUnit = tileEngine->voxelCheck(path.back(), unit) == V_UNIT;
 		return look;
 	};
 	std::vector<Position> path, otherPath;
-	const FirstPersonView::TrajectoryLook look = pathOf(weapon, mode, path);
+	const std::vector<Position> empty;
+	bool metUnit = false, otherMetUnit = false;
+	const FirstPersonView::TrajectoryLook look = pathOf(weapon, mode, path, metUnit);
 	_laserAway = show && look == FirstPersonView::TRAJECTORY_AWAY_LINE;
 	_laserRefused = show && look == FirstPersonView::TRAJECTORY_REFUSED_LINE;
-	const FirstPersonView::TrajectoryLook otherLook = otherWeapon ? pathOf(otherWeapon, offMode, otherPath) : FirstPersonView::TRAJECTORY_ARC;
-	_view->setTrajectory(show ? path : std::vector<Position>(), look);
-	_view->setOtherTrajectory(otherPath, otherLook);
-	// (no ring for a shot the game will refuse: nothing goes off)
-	Position blastTile;
-	float blastRadius = 0.0f;
-	int blastDamage = 0;
-	if (ring && look != FirstPersonView::TRAJECTORY_REFUSED_LINE && blastRingOf(unit, weapon, mode, path, blastTile, blastRadius, blastDamage))
+	const FirstPersonView::TrajectoryLook otherLook = otherWeapon ? pathOf(otherWeapon, offMode, otherPath, otherMetUnit) : FirstPersonView::TRAJECTORY_ARC;
+	_view->setTrajectory(show ? path : empty, look);
+	_view->setOtherTrajectory(showOther ? otherPath : empty, otherLook);
+	_friendlyFire = false;
+	_view->clearBlastRing();
+	auto checkPath = [&](BattleItem *item, BattleActionType action, const std::vector<Position> &points,
+		FirstPersonView::TrajectoryLook result, bool hitUnit, bool drawRing) {
+		if (points.empty() || result == FirstPersonView::TRAJECTORY_REFUSED_LINE) return;
+		// A wall or another unit ends the trace. A soldier merely standing on
+		// the same tile as a floor or wall impact is not a direct hit.
+		if (warn && hitUnit)
+		{
+			const Tile *tile = _save->getTile(points.back().toTile());
+			const BattleUnit *hit = tile ? tile->getOverlappingUnit(_save) : nullptr;
+			if (hit && hit != unit && !hit->isOut() && hit->getFaction() == FACTION_PLAYER) _friendlyFire = true;
+		}
+		Position centre;
+		float radius = 0;
+		int damage = 0;
+		if ((drawRing || (warn && !_friendlyFire)) && blastRingOf(unit, item, action, points, centre, radius, damage))
+		{
+			if (drawRing) _view->setBlastRing(centre, radius, damage);
+			if (warn && !_friendlyFire) _friendlyFire = friendlyInBlast(unit, centre, radius);
+		}
+	};
+	checkPath(weapon, mode, path, look, metUnit, ring);
+	if (warn && otherWeapon && !_friendlyFire) checkPath(otherWeapon, offMode, otherPath, otherLook, otherMetUnit, false);
+}
+
+// The ring estimates open ground on the impact floor. Use the closest occupied
+// square for large units. No inference about hidden enemies or damage through cover.
+bool FirstPersonMode::friendlyInBlast(const BattleUnit *actor, const Position &centre, float radius) const
+{
+	for (const BattleUnit *ally : *_save->getUnits())
 	{
-		_view->setBlastRing(blastTile, blastRadius, blastDamage);
+		if (ally == actor || ally->getFaction() != FACTION_PLAYER || ally->isOut()) continue;
+		const Position pos = ally->getPosition();
+		if (pos.z != centre.z || pos.x < 0 || pos.y < 0) continue;
+		const int edge = ally->getArmor()->getSize() - 1;
+		const int dx = centre.x - std::clamp<int>(centre.x, pos.x, pos.x + edge);
+		const int dy = centre.y - std::clamp<int>(centre.y, pos.y, pos.y + edge);
+		if ((dx*dx + dy*dy) * Position::TileXY * Position::TileXY <= radius * radius) return true;
 	}
-	else
-	{
-		_view->clearBlastRing();
-	}
+	return false;
 }
 
 /**
@@ -5484,6 +5522,33 @@ std::string FirstPersonMode::renamedAction(const RuleItem *rules, BattleActionTy
 	return text;
 }
 
+// Shared by the crosshair and the command wheel. Use the actual target
+// and the mod's range and visibility rules for this mode.
+int FirstPersonMode::previewAccuracy(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, bool paired, bool &penalized)
+{
+	const RuleItem *rules = weapon->getRules();
+	penalized = false;
+	const BattleActionAttack attack = BattleActionAttack::GetBeforeShoot(mode, unit, weapon);
+	int accuracy = BattleUnit::getFiringAccuracy(attack, _game->getMod());
+	if (paired) accuracy = (int)(accuracy * FirstPerson::DualWieldAccuracy); // (before the range dropoff, as the shot does)
+	const int distanceSq = unit->distance3dToPositionSq(_aimVoxel.toTile());
+	const int distance = (int)std::ceil(std::sqrt((double)distanceSq)); // in tiles
+	int upperLimit, lowerLimit;
+	const int dropoff = rules->calculateLimits(upperLimit, lowerLimit, _save->getDepth(), mode);
+	if (distance > upperLimit) { accuracy -= (distance - upperLimit) * dropoff; penalized = true; }
+	else if (distance < lowerLimit) { accuracy -= (lowerLimit - distance) * dropoff; penalized = true; }
+	// A mod may cut the accuracy of a shot at what the soldier can't see to a share of it
+	// (noLOSAccuracyPenalty, in percent; -1 for none), as the shot and the cursor do.
+	const int noSightPenalty = rules->getNoLOSAccuracyPenalty(_game->getMod());
+	if (noSightPenalty != -1 && !aimedTileInSight(unit, weapon, mode, _aimVoxel.toTile()))
+	{
+		accuracy = accuracy * noSightPenalty / 100;
+		penalized = true;
+	}
+	const bool outOfRange = mode == BA_THROW ? rules->isOutOfThrowRange(distanceSq, _save->getDepth()) : rules->isOutOfRange(distanceSq);
+	return outOfRange ? 0 : std::max(0, accuracy);
+}
+
 /**
  * Updates the crosshair and the two lines under it, every frame: the mode's name (with the
  * burst size), then the hit chance at what's under the crosshair and the time unit cost.
@@ -5517,6 +5582,7 @@ void FirstPersonMode::updateCrosshair(BattleUnit *unit, bool playerTurn)
 	_txtRange->setVisible(rangeShown && !rangeAnalogue);
 	// "OFF": the laser shown ends away from the point under the crosshair (see updateTrajectory).
 	_txtAimOff->setVisible(show && playerTurn && (_laserAway || _laserRefused));
+	_txtFriendlyFire->setVisible(show && playerTurn && unit && _friendlyFire && Options::fpsFriendlyFireWarning);
 	_rangeScale->setVisible(rangeAnalogue);
 	for (Text *mark : _rangeMarks) mark->setVisible(rangeAnalogue);
 	if (!show)
@@ -5538,6 +5604,12 @@ void FirstPersonMode::updateCrosshair(BattleUnit *unit, bool playerTurn)
 	_txtRange->setY(linesTop + 10);
 	_txtAimOff->setX(centreX - 14 - _txtAimOff->getWidth()); // (left of the crosshair, on the fire mode's row)
 	_txtAimOff->setY(linesTop);
+	if (_txtFriendlyFire->getVisible())
+	{
+		_txtFriendlyFire->setX(centreX - 16 - _txtFriendlyFire->getWidth());
+		_txtFriendlyFire->setY(centreY - 20);
+		_txtFriendlyFire->setColor(textColor(_view->getPalette(), 86, 174, 255));
+	}
 
 	// The colours, picked from the current palette: plain ones for the crosshair, and text
 	// colour groups for the lines.
@@ -5653,27 +5725,11 @@ void FirstPersonMode::updateCrosshair(BattleUnit *unit, bool playerTurn)
 		// (A straight shot has one on the open sky too, at the point of air the shot aims at, see aimAt.)
 		if ((isShot(mode) || mode == BA_THROW) && (_aimHitsSomething || (isShot(mode) && !weapon->getArcingShot(mode))) && !freeAimOn(mode))
 		{
-			const BattleActionAttack attack = BattleActionAttack::GetBeforeShoot(mode, unit, weapon);
-			accuracy = BattleUnit::getFiringAccuracy(attack, _game->getMod());
-			if (dual && !eachFull) accuracy = (int)(accuracy * FirstPerson::DualWieldAccuracy); // (before the range dropoff, as the shot does)
-			const int distanceSq = unit->distance3dToPositionSq(_aimVoxel.toTile());
-			const int distance = (int)std::ceil(std::sqrt((double)distanceSq)); // in tiles
-			int upperLimit, lowerLimit;
-			const int dropoff = rules->calculateLimits(upperLimit, lowerLimit, _save->getDepth(), mode);
-			if (distance > upperLimit) { accuracy -= (distance - upperLimit) * dropoff; accuracyColor = yellowText; }
-			else if (distance < lowerLimit) { accuracy -= (lowerLimit - distance) * dropoff; accuracyColor = yellowText; }
-			// A mod may cut the accuracy of a shot at what the soldier can't see to a share of it
-			// (noLOSAccuracyPenalty, in percent; -1 for none), as the shot and the cursor do.
-			const int noSightPenalty = rules->getNoLOSAccuracyPenalty(_game->getMod());
-			if (noSightPenalty != -1 && !aimedTileInSight(unit, weapon, mode, _aimVoxel.toTile()))
+			bool penalized = false;
+			accuracy = previewAccuracy(unit, weapon, mode, dual && !eachFull, penalized);
+			if (penalized) accuracyColor = yellowText;
+			if (accuracy <= 0)
 			{
-				accuracy = accuracy * noSightPenalty / 100;
-				accuracyColor = yellowText;
-			}
-			const bool outOfRange = mode == BA_THROW ? rules->isOutOfThrowRange(distanceSq, _save->getDepth()) : rules->isOutOfRange(distanceSq);
-			if (accuracy <= 0 || outOfRange)
-			{
-				accuracy = 0;
 				accuracyColor = redText;
 				canFire = false;
 			}

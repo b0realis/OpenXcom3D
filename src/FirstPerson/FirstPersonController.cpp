@@ -374,9 +374,12 @@ void controllerFrame(Game *game, State *state)
     // (not on the loading screen: its thread is making the game's mod while this frame runs)
     if (!Options::fpsController || dynamic_cast<StartState*>(state) || !game->getMod() || !hasOptionsTab(game->getMod()) || !focused || !api.read(sample, now))
     {
-        if (mode) mode->resetDeck();
+        // A desktop wheel also works with no controller connected. Losing
+        // focus still clears every held button and pending command.
+        if (mode && (!focused || !mode->desktopWheel())) mode->resetDeck();
         owner = nullptr; armed = false; previous = PadSample{}; usingPad = false; return;
     }
+    if (mode && mode->desktopWheel()) { armed = false; previous = sample; return; }
     const bool capture = state->wantsMouseCapture();
     static bool deckWasActive = false;
     if (owner != state || captured != capture || deckWasActive != deck)

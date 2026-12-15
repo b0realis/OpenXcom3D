@@ -43,6 +43,10 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 ## 1.20 Experimental
 
+[Read the player manual](https://b0realis.github.io/OpenXcom3D/play.html#manual) · [Download the printable PDF](https://b0realis.github.io/OpenXcom3D/downloads/OpenXcom3D-Player-Manual.pdf)
+
+**Shift+Q** opens the command wheel with a mouse. The wheel shows shot cost and TU left. An optional blue **Friendly fire?** prompt appears near the first-person crosshair when the preview puts a teammate at risk.
+
 Try the new first-person sprites for vehicles and turrets. With **Voxel units** off, walk around a vehicle and watch its turret turn. With the option on, look for changes to creature shapes and walking animations. [Test build and notes](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental) · [Stable 1.19](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19)
 
 ## New in 1.19

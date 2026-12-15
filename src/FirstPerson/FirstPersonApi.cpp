@@ -97,6 +97,7 @@ namespace OpenXcom
 namespace Options
 {
 bool fpsSoldierReadiness = false;
+bool fpsFriendlyFireWarning = true;
 constexpr SDL_Keycode IsoReachDefault = SDLK_QUOTE;
 SDL_Keycode keyFpsIsoReach = IsoReachDefault;
 bool fpsController = true, fpsControllerInvertY = false;
@@ -1989,6 +1990,7 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsAccuracyLine", &fpsAccuracyLine, false, "STR_FPS_ACCURACY_LINE", category));
 	// A ring round where an explosive aimed now goes off, as far as its blast reaches in the open, in the damage's colour, in 3D
 	// and 3DIso (a player, GitHub issue #293, NuCom's ring; the owner: a ring at the reach, on).
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsFriendlyFireWarning", &fpsFriendlyFireWarning, true, "STR_FPS_FRIENDLY_WARNING", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsBlastRadius", &fpsBlastRadius, true, "STR_FPS_BLAST_RADIUS", category));
 	// ... as a bubble of the reach instead, its rim and where it meets what is there bright (a player, GitHub issue #291, a
 	// game's shield bubbles; the owner: a choice, Off, Ring or Bubble): the row "Blast radius" sets it (see foldedChoice).

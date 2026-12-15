@@ -15,6 +15,10 @@
 #include "../Battlescape/InfoboxState.h"
 #include "../Battlescape/Pathfinding.h"
 #include "../Engine/Game.h"
+#include "../Engine/Action.h"
+#include "../Engine/Screen.h"
+#include "../Savegame/Tile.h"
+#include "../Battlescape/BattlescapeGame.h"
 #include "../Engine/Options.h"
 #include "../Engine/Surface.h"
 #include "../Interface/Text.h"
@@ -101,26 +105,159 @@ void FirstPersonMode::resetDeck()
 	_deck = DeckControls{};
 }
 
-int FirstPersonMode::deckChoices(BattleUnit *unit) const
+// Mouse and pad share one wheel, one set of availability checks and one
+// confirmation path. Opening the wheel never changes capture or the current aim.
+void FirstPersonMode::openWheel(BattleUnit *unit)
+{
+	_deck.wheel = true;
+	_deck.actor = unit->getId();
+	_deck.enabled = deckChoices(unit);
+	_deck.cacheKey = -1;
+	_deck.edgeReady = false;
+	_triggerHeld = false;
+	_state->_map->getCamera()->stopMouseScrolling();
+	_state->_map->getCamera()->stopKeyScrolling();
+}
+
+bool FirstPersonMode::wheelEvent(Action *action)
+{
+	const SDL_Event &event = *action->getDetails();
+	if (!_deck.desktop)
+	{
+		if (event.type != SDL_KEYDOWN || event.key.keysym.sym != SDLK_q || !(event.key.keysym.mod & KMOD_SHIFT)
+			|| (event.key.keysym.mod & (KMOD_CTRL | KMOD_ALT | KMOD_META)) || _deck.wheel || _deck.padWheel
+			|| _isoFlight.on || feedShown() || _save->isPreview() || !canAct() || !_state->playableUnitSelected()
+			|| _dragLook || _isoFreeDrag.button || _state->_isMouseScrolling) return false;
+		auto *unit = _save->getSelectedUnit();
+		if (!unit) return false;
+		_deck.desktop = true;
+		_deck.sector = -1;
+		_deck.mouseX = _deck.mouseY = 0;
+		openWheel(unit);
+		return true;
+	}
+	if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)
+	{
+		resetDeck();
+		return true;
+	}
+	if (event.type == SDL_MOUSEMOTION || event.type == SDL_MOUSEBUTTONUP)
+	{
+		// In mouse look, accumulate motion about the centre. With a visible
+		// cursor use screen coordinates, compensating for borders and scaling.
+		if (wantsMouseCapture())
+		{
+			if (event.type == SDL_MOUSEMOTION)
+			{
+				_deck.mouseX += event.motion.xrel / action->getXScale();
+				_deck.mouseY += event.motion.yrel / action->getYScale();
+				const double scale = std::max(1.0, std::hypot(_deck.mouseX, _deck.mouseY) / 75.0);
+				_deck.mouseX /= scale;
+				_deck.mouseY /= scale;
+			}
+		}
+		else
+		{
+			const bool motion = event.type == SDL_MOUSEMOTION;
+			_deck.mouseX = ((motion ? event.motion.x : event.button.x) - action->getLeftBlackBand()) / action->getXScale() - _game->getScreen()->getWidth()/2;
+			_deck.mouseY = ((motion ? event.motion.y : event.button.y) - action->getTopBlackBand()) / action->getYScale() - _game->getScreen()->getHeight()/2;
+		}
+		const double reach = std::hypot(_deck.mouseX, _deck.mouseY);
+		_deck.sector = reach < (wantsMouseCapture() ? 12 : 39) || reach > 96 ? -1 : direction(_deck.mouseX, _deck.mouseY);
+		if (event.type == SDL_MOUSEBUTTONUP && (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT))
+		{
+			const int sector = _deck.sector;
+			auto *unit = _save->getSelectedUnit();
+			if (event.button.button == SDL_BUTTON_LEFT && sector >= 0)
+			{
+				if (!(deckChoices(unit) & (1 << sector))) return true;
+				deckSelect(unit, sector);
+			}
+			resetDeck();
+		}
+		return true;
+	}
+	// Release events for previously held movement keys still reach the game.
+	return event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_KEYDOWN
+		|| (event.type == SDL_KEYUP && event.key.keysym.sym == SDLK_q);
+}
+
+// Build all enabled bits together. Descriptions are needed only when a
+// selection changes, so a stationary wheel does no extra targeting work.
+int FirstPersonMode::deckChoices(BattleUnit *unit, bool describe)
 {
 	if (!unit || !canAct() || !_state->playableUnitSelected() || _save->isPreview()) return 0;
+	const int selected = describe ? _deck.sector : -1;
+	auto explain = [&](int slot, const std::string &info, const std::string &detail = "") {
+		if (slot == selected) { _deck.info = info; _deck.detail = detail; }
+	};
 	int mask = 0;
 	auto *weapon = activeWeapon(unit);
-	if (weapon && weapon->getRules()->getBattleType() == BT_FIREARM)
+	const bool firearm = weapon && weapon->getRules()->getBattleType() == BT_FIREARM;
+	if (selected == Aimed || selected == Auto || selected == Snap)
+		explain(selected, !weapon ? "Empty hand" : !firearm ? "Wrong item" : "No such mode");
+	if (firearm)
 	{
 		for (auto mode : fireModesFor(unit, weapon))
 		{
 			if (mode != BA_AIMEDSHOT && mode != BA_AUTOSHOT && mode != BA_SNAPSHOT) continue;
-			if (!_save->canUseWeapon(weapon, unit, false, mode) || !weapon->getAmmoForAction(mode)) continue;
-			if (unit->getActionTUs(mode, weapon).Time > unit->getTimeUnits()) continue;
-			mask |= 1 << (mode == BA_AIMEDSHOT ? Aimed : mode == BA_AUTOSHOT ? Auto : Snap);
+			const int slot = mode == BA_AIMEDSHOT ? Aimed : mode == BA_AUTOSHOT ? Auto : Snap;
+			if (!weapon->getAmmoForAction(mode)) { explain(slot, "No ammo"); continue; }
+			if (!_save->canUseWeapon(weapon, unit, false, mode)) { explain(slot, "Cannot use"); continue; }
+			BattleActionCost cost(mode, unit, weapon);
+			if (!doomModeOn() && !cost.haveTU())
+			{
+				if (cost.Time > unit->getTimeUnits())
+					explain(slot, "Need " + std::to_string(cost.Time) + " TU", std::to_string(unit->getTimeUnits()) + " ready");
+				else explain(slot, cost.Energy > unit->getEnergy() ? "Low energy" : "Other costs");
+				continue;
+			}
+			mask |= 1 << slot;
+			if (slot != selected) continue;
+			int time = cost.Time;
+			BattleActionType otherMode = BA_NONE;
+			bool paired = false;
+			if (isActive())
+			{
+				if (auto *other = dualPartner(unit, weapon, mode, otherMode))
+				{
+					const bool separate = firesInTurn(weapon, mode, other, otherMode);
+					const int extra = BattleActionCost(otherMode, unit, other).Time;
+					const int total = time + (separate ? extra : FirstPerson::dualWieldCharge(time, extra));
+					if (doomModeOn() || total <= unit->getTimeUnits()) { time = total; paired = !separate; }
+				}
+			}
+			std::string info = std::to_string(time) + " TU";
+			// A map command still needs a target. Only quote accuracy for a
+			// visible unit at the existing first-person crosshair.
+			if (isActive() && _aimHitsSomething && _aimVoxelType == V_UNIT && !freeAimOn(mode))
+			{
+				auto *tile = _save->getTile(_aimVoxel.toTile());
+				auto *target = tile ? tile->getOverlappingUnit(_save) : nullptr;
+				if (target && target != unit && !target->isOut() && target->getVisible())
+				{
+					bool penalty;
+					info += " " + std::to_string(previewAccuracy(unit, weapon, mode, paired, penalty)) + "%";
+				}
+			}
+			explain(slot, info, doomModeOn() ? "Free" : std::to_string(unit->getTimeUnits() - time) + " TU left");
 		}
 	}
 	for (int slot : { Grenade, Medic, Flare })
-		if (equipment(unit, slot)) mask |= 1 << slot;
-	if (isActive()) mask |= 1 << Flare; // existing first-person light effect
-	if (isActive() || (iso3DOn() && Options::fpsIsoFlashlight)) mask |= 1 << Light;
-	if (mapAkimboPairs(unit) && (!isActive() || FirstPerson::akimboChoice())) mask |= 1 << Akimbo;
+	{
+		if (slot == Flare && isActive()) { mask |= 1 << slot; explain(slot, "Light effect"); continue; }
+		auto *item = equipment(unit, slot);
+		if (!item) { explain(slot, "Not carried"); continue; }
+		mask |= 1 << slot;
+		if (item == unit->getRightHandWeapon() || item == unit->getLeftHandWeapon()) explain(slot, "Item menu");
+		else explain(slot, "In pack", unit->getRightHandWeapon() && unit->getLeftHandWeapon() ? "Hands full" : "Inventory");
+	}
+	const bool light = isActive() || (iso3DOn() && Options::fpsIsoFlashlight);
+	if (light) mask |= 1 << Light;
+	explain(Light, light ? "Toggle light" : "3D light off");
+	const bool pair = mapAkimboPairs(unit) && (!isActive() || FirstPerson::akimboChoice());
+	if (pair) mask |= 1 << Akimbo;
+	explain(Akimbo, pair ? "Toggle pair" : "No pair");
 	return mask;
 }
 
@@ -349,11 +486,7 @@ bool FirstPersonMode::deckInput(const FirstPerson::PadSample &pad, const FirstPe
 		}
 		if (!_deck.wheel)
 		{
-			_deck.wheel = true;
-			_deck.actor = unit->getId();
-			_deck.enabled = deckChoices(unit);
-			_deck.edgeReady = false;
-			_state->_map->getCamera()->stopMouseScrolling();
+			openWheel(unit);
 		}
 		// All eight sectors retain their commands. Bumpers only resize the
 		// inset here, never switch the soldier under an open command wheel.
@@ -491,6 +624,9 @@ void FirstPersonMode::drawDeck(SDL_Surface *screen)
 		}
 		else
 		{
+			_deck.info.clear();
+			_deck.detail.clear();
+			_deck.enabled = deckChoices(_save->getSelectedUnit(), true);
 			const int x0 = w/2, y0 = h/2;
 			const char *const names[] = { "Aimed", "Auto", "Grenade", "Akimbo", "Light", "Flare", "Medic", "Snap" };
 			// A bright edge and a second, inset rim make selection readable
@@ -515,14 +651,25 @@ void FirstPersonMode::drawDeck(SDL_Surface *screen)
 				label(x0+67*std::sin(angle),y0-67*std::cos(angle),names[i],color);
 			}
 			const int sector = _deck.sector;
-			label(x0,y0-10,sector < 0 ? "Cancel" : names[sector],gold);
-			label(x0,y0+3,sector < 0 ? (_deck.padWheel ? "Click center" : "Release View") : (_deck.enabled & (1<<sector)) ? "Click / A" : "Unavailable",white);
-			if (size >= 0)
+			if (sector >= 0)
 			{
-				static const char *sizes[] = { "Off", "S", "M", "L" };
-				label(x0,y0+15,std::string("L1 Map ")+sizes[size]+" R1",white);
+				const bool enabled = _deck.enabled & (1 << sector);
+				label(x0,y0-17,names[sector],gold);
+				label(x0,y0-5,_deck.info,white);
+				label(x0,y0+6,_deck.detail,white);
+				label(x0,y0+18,enabled ? (_deck.desktop ? "Click" : "Click / A") : "Unavailable",enabled ? white : dim);
 			}
-			else label(x0,y0+15,"B  Cancel",white);
+			else
+			{
+				label(x0,y0-11,"Cancel",gold);
+				label(x0,y0+1,_deck.desktop ? "Click / Esc" : _deck.padWheel ? "Click center" : "Release View",white);
+				if (size >= 0 && !_deck.desktop)
+				{
+					static const char *sizes[] = { "Off", "S", "M", "L" };
+					label(x0,y0+14,std::string("L1 Map ")+sizes[size]+" R1",white);
+				}
+				else label(x0,y0+14,_deck.desktop ? "Right click" : "B  Cancel",white);
+			}
 		}
 	}
 	_deck.overlay->setX(inset ? start+(space-w)/2 : (screen->w-w)/2);

@@ -369,6 +369,9 @@ void FirstPersonMode::createCrosshairAndBanner()
 	// Left of the crosshair, a line higher: the shot shown won't land under the crosshair (see updateTrajectory, _laserAway).
 	_txtAimOff = addText(90, 9, width / 2 - 104, height / 2 - 9, "crosshairText", "firstPerson");
 	_txtAimOff->setAlign(ALIGN_RIGHT);
+	_txtFriendlyFire = addText(128, 9, width / 2 - 144, height / 2 - 20, "crosshairText", "firstPerson");
+	_txtFriendlyFire->setAlign(ALIGN_RIGHT);
+	_txtFriendlyFire->setText(_state->tr("STR_FPS_FRIENDLY_FIRE"));
 	_txtAimOff->setVisible(false);
 	// The analogue rangefinder (drawn in drawRangeScale): its line a fifth of the view wide, its curve at most an eighth
 	// of the view high not zoomed in and up to ZoomBoostFactor times that zoomed in, with room for the line's shadow; five
@@ -397,7 +400,7 @@ void FirstPersonMode::createCrosshairAndBanner()
 	_txtScoping->setAlign(ALIGN_RIGHT);
 
 	// All hidden until there's something to show.
-	for (Text *text : { _txtMode, _txtShot, _txtCosts, _txtDamage, _txtRange, _txtAimOff, _txtBanner, _txtTarget, _txtScoping })
+	for (Text *text : { _txtMode, _txtShot, _txtCosts, _txtDamage, _txtRange, _txtAimOff, _txtFriendlyFire, _txtBanner, _txtTarget, _txtScoping })
 	{
 		text->setVisible(false);
 	}
@@ -1073,6 +1076,7 @@ void FirstPersonMode::setResizeAnchors()
 	_anchors[_txtDamage] = CENTER;
 	_anchors[_txtRange] = CENTER;
 	_anchors[_txtAimOff] = CENTER;
+	_anchors[_txtFriendlyFire] = CENTER;
 	_anchors[_rangeScale] = CENTER;
 	for (Text *mark : _rangeMarks) _anchors[mark] = CENTER;
 	_anchors[_txtScoping] = RIGHT_CENTER;
@@ -2823,6 +2827,15 @@ void FirstPersonMode::think()
 	// so a long pause doesn't make one huge step).
 	const Uint32 now = SDL_GetTicks();
 	lastThinkTicks = now;
+#if !SDL_VERSION_ATLEAST(2, 0, 0)
+	if (_deck.desktop)
+	{
+		auto *actor = _save->getSelectedUnit();
+		if (!_game->isState(_state) || !actor || actor->getId() != _deck.actor || !canAct()
+			|| !_state->playableUnitSelected() || _isoFlight.on || feedShown() || _save->isPreview())
+			resetDeck();
+	}
+#endif
 	settleBurstSound(now); // (the battle's sounds since the last frame: the blow's of a burst of the soldier looked through)
 	rememberChoices(); // (the fuses burning change all the time)
 	// The display follows "True colour" (with the card, at the display's size): opened in full colour
@@ -3096,7 +3109,7 @@ void FirstPersonMode::think()
 
 	// The camera follows the soldier (and walks them on your turn); on your turn the soldier
 	// also faces where you look, and the fire mode and aim are kept up to date.
-	updateCamera(unit, playerTurn && !feedIsoHasKeys(), elapsedSeconds); // (no walking from the 3D window while the feed's ISO has the keys)
+	updateCamera(unit, playerTurn && !feedIsoHasKeys() && !commandWheelOpen(), elapsedSeconds); // (no walking from the 3D window while the feed's ISO has the keys)
 	updateNoclipView(unit);
 	if (!playerTurn)
 	{
@@ -3228,7 +3241,7 @@ bool FirstPersonMode::handle(Action *action)
 			return true;
 		}
 		const int mod = event.key.keysym.mod;
-		if (active && !_isoFlight.on && !feedShown() && event.type == SDL_KEYDOWN
+		if (active && !commandWheelOpen() && !_isoFlight.on && !feedShown() && event.type == SDL_KEYDOWN
 			&& (mod & KMOD_SHIFT) && !(mod & (KMOD_CTRL | KMOD_ALT)))
 		{
 			_minimapKeyHeld = true;
@@ -3237,6 +3250,7 @@ bool FirstPersonMode::handle(Action *action)
 		}
 	}
 #if !SDL_VERSION_ATLEAST(2, 0, 0)
+	if (wheelEvent(action)) return true;
 	if (FirstPerson::deckProfile() && deckEvent(event)) return true;
 #endif
 
@@ -4129,7 +4143,7 @@ bool FirstPersonMode::blit()
 	// picture too, for its quad layer.
 	drawOverlays(screen, false, composing);
 #if !SDL_VERSION_ATLEAST(2, 0, 0)
-	if (FirstPerson::deckProfile() && _game->isState(_state)) drawDeck(screen);
+	if ((_deck.wheel || FirstPerson::deckProfile()) && _game->isState(_state)) drawDeck(screen);
 #endif
 	if (isoAhead && isoPresented)
 	{
@@ -4754,7 +4768,7 @@ void FirstPersonMode::updateIsoView()
 		// (the camera's keys only while 3DIso shows: in 3D they're the 3D view's)
 		const bool cameraShown = _isoMode == 1 && !isActive() && !_isoFlight.on && !feedShown() && !map->showsHiddenMovement();
 		const int cameraFocus = SDL_APPACTIVE | SDL_APPINPUTFOCUS | SDL_APPMOUSEFOCUS;
-		const bool cameraKeys = cameraShown && _game->isState(_state) && (SDL_GetAppState() & cameraFocus) == cameraFocus;
+		const bool cameraKeys = cameraShown && !commandWheelOpen() && _game->isState(_state) && (SDL_GetAppState() & cameraFocus) == cameraFocus;
 		// A release can be consumed by a popup or another application. Reconcile
 		// held input every frame; cancellation must not replay old fling velocity.
 		if (!cameraKeys || (_isoFreeDrag.button && !(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON(_isoFreeDrag.button))))
@@ -5146,7 +5160,7 @@ void FirstPersonMode::updateIsoView()
 			const bool canScroll = pictureShown && (appState & focus) == focus && _game->isState(_state)
 #if !SDL_VERSION_ATLEAST(2, 0, 0)
 				// Gamescope can park an untouched cursor at (0,0) on entry.
-				&& (!FirstPerson::deckProfile() || (_deck.edgeReady && !_isoFree && !_deck.wheel))
+				&& !_deck.wheel && (!FirstPerson::deckProfile() || (_deck.edgeReady && !_isoFree))
 #endif
 				&& _game->getCursor()->getVisible() && map->getCursorType() != CT_NONE
 				&& !mouseButtons && !_isoFreeDrag.button && !_state->_isMouseScrolling
