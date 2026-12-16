@@ -407,7 +407,7 @@ LINKS = {
     'x-files': [('The X-Com Files on mod.io', 'https://mod.io/g/openxcom/m/the-x-com-files'),
                 ('Author’s notes', 'https://github.com/SolariusScorch/XComFiles')],
     'inside-oxce': [('OpenXcom3D source', PROJECT), ('Engine patch', PROJECT + '/blob/main/openxcom3d.patch')],
-    'setup': [('OpenXcom3D 1.20 downloads', PROJECT + '/releases/tag/v1.20-experimental-4'),
+    'setup': [('OpenXcom3D 1.20 downloads', PROJECT + '/releases/tag/v1.20-experimental-5'),
               ('Installation guide', SITE + '#install')],
     'trouble': [('Issue tracker', PROJECT + '/issues'), ('Play guide', SITE)],
     'sources': [('UFO Defense manual', 'https://cdn.akamai.steamstatic.com/steam/apps/7760/manuals/x-com%20ufo%20defense%20manual.pdf#page=13'),

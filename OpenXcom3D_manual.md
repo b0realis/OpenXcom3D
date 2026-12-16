@@ -2,7 +2,7 @@
 
 **Oxce3D** is the official short name. Use **OpenXcom3D** when selecting the mod or looking for its folders.
 
-Version 1.20-experimental-4. [1.19](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19) is the stable release. OpenXcom3D is **OpenXcom Extended (OXCE)** with a first-person 3D battlescape: an engine add-on (`src/FirstPerson/`, with small hooks in the core) and a data mod (`OpenXcom3D`) that switches it on.
+Version 1.20-experimental-5. [1.19](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19) is the stable release. OpenXcom3D is **OpenXcom Extended (OXCE)** with a first-person 3D battlescape: an engine add-on (`src/FirstPerson/`, with small hooks in the core) and a data mod (`OpenXcom3D`) that switches it on.
 
 In short, with pictures: the [play guide](https://b0realis.github.io/OpenXcom3D/play.html) has [every key](https://b0realis.github.io/OpenXcom3D/play.html#keys), [every setting](https://b0realis.github.io/OpenXcom3D/play.html#settings) and how each plays, what's on the screen, and every feature. This manual has the whole story.
 
@@ -411,7 +411,7 @@ The original hotkeys still work, except for W, A, S, D (on the map: the special 
 - L the suit light: the game's personal light, for the whole squad (the flashlight is F);
 - Tab next soldier, the 3D view looking through them, and **`** (left of 1, next to Tab) the one before (or click ◄ on the top bar);
 - M opens the full map on your soldier. Home looks straight ahead, the way the soldier faces.
-- F5 and F9 quick save and load. F7 cycles through compact FPS, performance details and off. The upper-left line shows average milliseconds per displayed frame, the active renderer (GPU, CPU or 2D), the view resolution and the effective render scale. A 1280×800 view at 67% casts roughly 858×536 rays before scaling up. Auto can vary the scale during play.
+- F5 and F9 quick save and load. F7 cycles through compact FPS, performance details and off. The line moves below an open minimap or camera window. It shows average milliseconds per displayed frame, the active renderer (GPU, CPU or 2D), the view resolution and the effective render scale. A 1280×800 view at 67% casts roughly 858×536 rays before scaling up. Auto can vary the scale during play.
 
 A key that can't do its job just now says why on the game's warning line: armor that can't fly, a fire mode the weapon doesn't have. With the game's Ctrl or Alt held (Ctrl+S and its other shortcuts) the keys are the game's, and W A S D don't walk. OXCE's **Ctrl+End** (its debug light: the light halved, then everything at full light, then back) lights the 3D view as it lights the map.
 
@@ -1226,7 +1226,7 @@ So a full 1920×1080 view, which the CPU draws at about 25 frames a second, runs
 | Branch | **`oxce-plus`** |
 | Commit | **`f0134ef8065799c7723953d64b565f7832bfd782`** — 2026-09-29 15:04:49 +0200, author Meridian, "Merge remote-tracking branch 'SupSuper/master' into oxce-plus" |
 | Version string | **OpenXcom Extended 8.7.1 (v2026-09-19)** |
-| OpenXcom3D | engine add-on and mod version **1.20-experimental-4** (`requiredExtendedEngine: OpenXcom3D`, `requiredExtendedVersion: "1.0.20"`: OXCE would read "1.09" as 1.9, so the engine counts 1.0.9, 1.0.10, 1.0.11, 1.0.12) |
+| OpenXcom3D | engine add-on and mod version **1.20-experimental-5** (`requiredExtendedEngine: OpenXcom3D`, `requiredExtendedVersion: "1.0.20"`: OXCE would read "1.09" as 1.9, so the engine counts 1.0.9, 1.0.10, 1.0.11, 1.0.12) |
 
 `openxcom3d.patch` holds every change on top of that commit:
 
@@ -1354,6 +1354,10 @@ What `FirstPersonView` draws:
 
 ## 11. Version history
 
+### 1.20-experimental-5 (2026-12-16, pre-release)
+
+Chain reactions reuse lighting and visibility calculations while preserving the order of every blast. On affected Steam Deck drivers the game selects the compatible shader compiler before opening the window, including on the first launch. The detailed F7 display stays on the left below the minimap or camera window. [Release notes and downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-5)
+
 ### 1.20-experimental-4 (2026-12-16, pre-release)
 
 Oxce3D supports The X-Com Files, X-Piratez and The World of (Terrifying) Silence. These three large mods have been tested. Other compatible OXCE mods can be used as well. See [the TWoTS chapter](#the-world-of-terrifying-silence) and [the release notes](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-4).
@@ -1380,7 +1384,7 @@ Enclosed TFTD cabins have ceilings, the sub pen has a steel roof and the UFO lif
 
 With **Voxel units** off, supported vehicles and turrets have eight first-person views. Some turrets can turn independently of their chassis. The original sprite takes over when dedicated artwork is unavailable. Classic iso and 3DIso retain their own artwork. With **Voxel units** on, the game samples the mod’s poses to improve walking and creature shapes.
 
-The Steam Deck launcher remembers both map scales. You can preview and undo **Recommended game options**. F7 shows frame time and rendering details. [Release notes and downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-4)
+The Steam Deck launcher remembers both map scales. You can preview and undo **Recommended game options**. F7 shows frame time and rendering details. [Release notes and downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-5)
 
 ### 1.19 — polish & couch (2026-12-14)
 

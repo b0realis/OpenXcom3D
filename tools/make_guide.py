@@ -77,7 +77,7 @@ KEYS = [
         ('<kbd>Shift</kbd>+<kbd>Q</kbd>', 'Open the <a href="#wheel">command wheel</a> in 1.20 Experimental.', 'Move to a sector and click. Click the centre, right-click or press Esc to cancel.'),
         ('<kbd>Ctrl</kbd>+<kbd>B</kbd>', 'Reopen the mission briefing on the map.', ''),
         ('<kbd>Ctrl</kbd>+<kbd>H</kbd>', 'Read the hit log.', 'Ctrl+Alt+H opens the turn diary.'),
-        ('<kbd>F7</kbd>', 'Show FPS. In 1.20 Experimental, cycle through compact FPS, performance details and off.', 'The upper-left line shows average frame time, the active renderer, view resolution and effective render scale. Auto can change the scale during play.'),
+        ('<kbd>F7</kbd>', 'Show FPS. In 1.20 Experimental, cycle through compact FPS, performance details and off.', 'The upper-left line shows average frame time, the active renderer, view resolution and effective render scale. Auto can change the scale during play. The line moves below an open minimap or camera window.'),
     ]),
     ('3DIso', [
         ('<kbd>F11</kbd> or the axis button', 'At the original angle and size, switch between 3D and original art for this battle. From a rotated, tilted, zoomed or free-camera view, reset the view first, keeping the chosen art.', 'The <i>3DIso art</i> setting chooses the starting art for new battles.'),
@@ -649,8 +649,9 @@ def iso_hud_tour():
 
 
 RELEASE_120 = """<section id="release-120" class="sec gutter"><div class="col">
-<h2>1.20 Experimental 4</h2>
-<p class="intro">Lost in a base? Open the corner map to retrace your steps. To watch the squad and a soldier’s camera together, try the optional <a href="#command-feed">live command feed</a>. <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-4">Downloads and release notes</a></p>
+<h2>1.20 Experimental 5</h2>
+<p>Chain reactions run more smoothly in first person and 3DIso. On Steam Deck, try the tanks in X-Piratez’s Chem Town at 1280 × 800 with <b>Instant chain explosions</b> off. Press <kbd>F7</kbd> twice to see frame time below the minimap or camera window.</p>
+<p class="intro">Lost in a base? Open the corner map to retrace your steps. To watch the squad and a soldier’s camera together, try the optional <a href="#command-feed">live command feed</a>. <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-5">Downloads and release notes</a></p>
 
 <h3 id="corner-map">First-person minimap</h3>
 <p>Press <kbd>Shift</kbd>+<kbd>M</kbd> in first person to show or hide the corner map. It starts off. <kbd>M</kbd> opens the full tactical map.</p>
@@ -724,7 +725,7 @@ RELEASE_119 = """<section id="release-119" class="sec gutter"><div class="col">
 <p>The optional <b>3DIso shot camera</b> under <b>3D View → Advanced → Experimental</b> adds zoom. Smart zooms at the target once for the burst. Fixed and Alt suppress the zoom. First-person aiming and screen shake have separate controls.</p>
 <h3>Finding your way in first person</h3>
 <p>Press <kbd>Shift</kbd>+<kbd>M</kbd> to toggle the corner minimap. In 1.19 the default style is Top down. Choose Isometric under <b>Options → 3D View → Advanced → View and Camera → Minimap style</b>. Both styles show your last 18 steps on this floor.</p>
-<p><a href="#corner-map">Compare the two styles</a> and see the new ranges and <a href="#minimap-alerts">alerts in 1.20 Experimental 4</a>.</p>
+<p><a href="#corner-map">Compare the two styles</a> and see the new ranges and <a href="#minimap-alerts">alerts in 1.20 Experimental 5</a>.</p>
 <h3>Movement and readiness</h3>
 <ul>
 <li class="row"><b>Preview a walk.</b> Click once in either ISO view to see remaining time units above energy. Click the same tile again to walk. New profiles and Recommended game options enable both numbers and leave arrows off. Change any of the three under <b>Options → Battlescape → Path Preview</b>.</li>
