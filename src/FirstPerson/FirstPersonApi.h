@@ -380,6 +380,8 @@ bool arcMeetsAimedUnit(SavedBattleGame *save, bool thrown, int meets, const Posi
 /// In a battle with the mod's 3D view, a unit turning to a point on its own tile (straight above
 /// or below it) keeps its facing, where the game turned it south (BattleUnit::directionTo).
 bool keepsFacingOnOwnTile();
+/// Does a fixed enemy need actual squad sight even with alwaysVisible armour?
+bool requiresSquadSight(const BattleUnit &unit);
 /// Setting "Auto-equip guns first": does the game's auto-equip hand out guns before melee weapons,
 /// the strongest first (BattlescapeGenerator::autoEquip), rather than its own way?
 bool autoEquipGunsFirst(const Mod *mod);
@@ -788,6 +790,7 @@ public:
 inline void arcAimAtPicture(BattlescapeState *, const BattleUnit *, Position &) { }
 inline bool arcMeetsAimedUnit(SavedBattleGame *, bool, int, const Position &, const Position &) { return false; }
 inline bool keepsFacingOnOwnTile() { return false; }
+inline bool requiresSquadSight(const BattleUnit &) { return false; }
 inline bool autoEquipGunsFirst(const Mod *) { return false; }
 inline void addMenuVersion(State *, Text *, const Mod *) { }
 inline void sortAutoEquip(std::vector<BattleItem*> &) { }

@@ -61,7 +61,9 @@ namespace
 /// Pi, for the sine waves.
 const float Pi = 3.14159265f;
 /// The mixer channels the 3D view's sounds add to the game's (see the constructor).
-const int ExtraChannels = 16;
+// Several seconds of tank blasts can overlap in Chem Town. Leave room
+// for other sounds as the accelerated chain continues.
+const int ExtraChannels = 32;
 }
 
 /**

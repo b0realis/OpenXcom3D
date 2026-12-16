@@ -2284,44 +2284,51 @@ Uint32 FirstPersonGpu::State::modelId(const FirstPersonView::VoxelModel *model)
 static void maskFaces(FirstPersonView::SolidRows rows, std::vector<Sint16> &corners)
 {
 	const int size[3] = { 16, 16, 24 };
-	auto solid = [&](const int at[3])
-	{
-		return at[0] >= 0 && at[1] >= 0 && at[2] >= 0 && at[0] < size[0] && at[1] < size[1] && at[2] < size[2] && ((rows[at[2]][at[1]] >> at[0]) & 1) != 0;
-	};
 	for (int axis = 0; axis < 3; ++axis)
 	{
 		const int across = (axis + 1) % 3, along = (axis + 2) % 3;
 		for (int side = -1; side <= 1; side += 2)
 		{
-			for (int layer = 0; layer < size[axis]; ++layer)
+			// Compare whole 16-voxel rows. Turn the exposed bits into a strip per
+			// (layer, across), in the same order as the rectangle sweep below.
+			Uint32 faces[24][24] = {};
+			for (int z = 0; z < 24; ++z)
 			{
-				bool open[24][24] = {}; // [across][along]: a face to show
-				for (int a = 0; a < size[across]; ++a)
+				for (int y = 0; y < 16; ++y)
 				{
-					for (int b = 0; b < size[along]; ++b)
+					const Uint32 row = rows[z][y];
+					if (!row) continue;
+					if (axis == 1) // Y faces already run along X.
 					{
-						int at[3], beyond[3];
-						at[axis] = layer; at[across] = a; at[along] = b;
-						beyond[0] = at[0]; beyond[1] = at[1]; beyond[2] = at[2];
-						beyond[axis] += side;
-						open[a][b] = solid(at) && !solid(beyond);
+						const int next = y + side;
+						faces[y][z] = next < 0 || next >= 16 ? row : row & ~rows[z][next];
+						continue;
+					}
+					const int next = z + side;
+					const Uint32 neighbour = axis == 0 ? (side > 0 ? row >> 1 : row << 1)
+						: (next < 0 || next >= 24 ? 0 : rows[next][y]);
+					for (Uint32 bits = row & ~neighbour, x = 0; bits; bits >>= 1, ++x)
+					{
+						if (!(bits & 1)) continue;
+						if (axis == 0) faces[x][y] |= 1u << z;
+						else faces[z][x] |= 1u << y;
 					}
 				}
+			}
+			for (int layer = 0; layer < size[axis]; ++layer)
+			{
+				Uint32 *open = faces[layer];
 				const int plane = layer + (side > 0 ? 1 : 0);
 				for (int a = 0; a < size[across]; ++a)
 				{
-					for (int b = 0; b < size[along]; ++b)
+					for (int b = 0; open[a]; ++b)
 					{
-						if (!open[a][b]) continue;
+						if (!(open[a] & (1u << b))) continue;
 						int width = 1, height = 1;
-						while (b + width < size[along] && open[a][b + width]) ++width;
-						for (bool whole = true; whole && a + height < size[across]; )
-						{
-							for (int k = 0; k < width; ++k) whole = whole && open[a + height][b + k];
-							if (whole) ++height;
-						}
-						for (int i = 0; i < height; ++i)
-							for (int k = 0; k < width; ++k) open[a + i][b + k] = false;
+						while (open[a] & (1u << (b + width))) ++width;
+						const Uint32 strip = ((1u << width) - 1) << b;
+						while (a + height < size[across] && (open[a + height] & strip) == strip) ++height;
+						for (int i = 0; i < height; ++i) open[a + i] &= ~strip;
 						auto corner = [&](int upAcross, int upAlong)
 						{
 							Sint16 at[3];

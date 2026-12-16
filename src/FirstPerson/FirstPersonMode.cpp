@@ -197,6 +197,13 @@ FirstPersonMode::FirstPersonMode(Game *game, BattlescapeState *state) :
 	_game(game), _state(state), _save(state->_save), _wants3D(Options::fpsStartInFirstPerson), _missionAtStart(state->_save->getMissionType()), _warningY(state->_warning->getY()),
 	_gameLineX(state->_txtDebug->getX())
 {
+	// Mods can replace X1.PCK with a large, lazily decoded sprite sheet.
+	// Let the mod load it once during battle setup, before any view draws
+	// the first blast. The mod owns the frames and applies palette changes.
+	if (!_save->isPreview() && Options::lazyLoadResources)
+	{
+		_game->getMod()->getSurfaceSet("X1.PCK", false);
+	}
 	_fullColorDisplay = FirstPerson::wantsFullColorDisplay(); // (the display was opened by the settings as they are)
 	_killFeed = std::make_unique<FirstPersonKillFeed>(game); // (setting "Kill feed": the battle's, kept with the setting off too)
 	// The overlays are laid out on a canvas; on big screens it's drawn magnified (see blit).

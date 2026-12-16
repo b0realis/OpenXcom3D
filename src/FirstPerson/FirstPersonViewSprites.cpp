@@ -6289,6 +6289,21 @@ void FirstPersonView::drawSeeThroughSmoke()
 		return;
 	}
 	const bool original = FirstPerson::smokeMode() == 1;
+	// One blast can request all phases of the thin wisps at once. Prepare
+	// those four frames and their blends once with the view's palette.
+	// Leave other densities and oversized mod art on demand.
+	if (!original && _particlesOn && Options::fpsParticles > 0 && _softSmokePalette != _colors.paletteHash
+		&& (Options::fpsSmokeOpacity > 0 || Options::fpsNightSmokeOpacity > 0))
+	{
+		const int first = firstSmokeFrame(1);
+		for (int phase = 0; phase < 4; ++phase)
+		{
+			const Surface *from = smokeSprites->getFrame(first + phase);
+			const Surface *to = smokeSprites->getFrame(first + (phase + 1) % 4);
+			if (!from || !to || from->getWidth() > 32 || from->getHeight() > 40) continue;
+			for (int step = 1; step < SmokeBlendSteps; ++step) softSmokeBlend(from, to, step, false);
+		}
+	}
 	typedef FirstPersonParticles Particles;
 	const double seconds = SDL_GetTicks() / 1000.0;
 	// A frame that changes into the next over FrameSeconds, eased in and out (smoothstep).
@@ -6484,7 +6499,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 		{
 			const int step = std::min(SmokeBlendSteps - 1, (int)(puff.blend * SmokeBlendSteps));
 			const SoftSmoke &soft = puff.blood ? bloodSmoke(softSmokeBlend(puff.from, puff.to, step, false), puff.blood, puff.vivid) : softSmokeBlend(puff.from, puff.to, step, original);
-			soft.findRuns();
+			if (!_gpuRecording || !_gpuRecordOnly) soft.findRuns(); // only the CPU walks the non-empty spans
 			_smokeDraws.push_back({ &soft, { puff.world[0], puff.world[1], puff.world[2] }, puff.anchorY, puff.opacity, puff.cap, puff.scale, puff.shade, 0, 0, puff.floorCut, puff.ceilingCut, puff.level });
 		}
 	} while (_smokeUpgrades != upgradesBefore);
@@ -7244,7 +7259,7 @@ void FirstPersonView::drawIsoLayer()
 	// #361. Anchor both rows to the same tile as the arrow. A lateral
 	// collision adjustment can move a cost onto a different step after rotation.
 	struct PathLabel { int x, y, tu, energy; Uint8 color; };
-	int costScale = textScale;
+	double costScale = zoom;
 	std::vector<PathLabel> labels;
 	const bool pathShown = Options::traceAI || (_save->getPathfinding() && _save->getPathfinding()->isPathPreviewed());
 	// The full font cell includes padding. Use the actual digit advance so
@@ -7292,10 +7307,10 @@ void FirstPersonView::drawIsoLayer()
 					double screenX, screenY, depth;
 					const double at[3] = { middle[0], middle[1], middle[2] };
 					if (!projectToScreen(at, screenX, screenY, depth)) continue;
-					if (screenX < 0 || screenX >= getWidth() || screenY < 0 || screenY >= getHeight()) continue;
-					// A nearly vertical run can project its steps closer than two
-					// rows of digits. Fit the route to that gap, with one consistent
-					// scale and no pairwise search or sideways displacement.
+					// #364. Fit the whole route before viewport clipping. A pair
+					// fits when separated along either axis. Comparing against a
+					// rounded zoom here made the whole path jump in and out of
+					// its smaller size as horizontal clearance crossed a pixel.
 					if (costScale > 1 && showTu && showEnergy && way >= 0 && way < 8)
 					{
 						const Position next(x + stepX[way], y + stepY[way], z);
@@ -7304,11 +7319,17 @@ void FirstPersonView::drawIsoLayer()
 						{
 							const double point[3] = { next.x * 16.0 + 8.0, next.y * 16.0 + 8.0, floorOf(to, z) };
 							double nx, ny;
-							const int digits = std::max(tile->getTUMarker(), tile->getEnergyMarker()) >= 100 ? 3 : 2;
-							if (isoViewOf(point, nx, ny) && std::abs(nx - screenX) < digits * digit * costScale)
-								costScale = std::clamp((int)(std::abs(ny - screenY) / 15.0), 1, costScale);
+							if (isoViewOf(point, nx, ny))
+							{
+								const int largest = std::max({tile->getTUMarker(), tile->getEnergyMarker(), to->getTUMarker(), to->getEnergyMarker()});
+								const int digits = largest >= 100 ? 3 : 2;
+								const double across = std::abs(nx - screenX) / std::max(1, digits * digit);
+								const double down = std::abs(ny - screenY) / 15.0;
+								costScale = std::clamp(std::max(across, down), 1.0, costScale);
+							}
 						}
 					}
+					if (screenX < 0 || screenX >= getWidth() || screenY < 0 || screenY >= getHeight()) continue;
 					labels.push_back({ (int)std::lround(screenX), (int)std::lround(screenY),
 						showTu ? tile->getTUMarker() : -1, showEnergy ? tile->getEnergyMarker() : -1,
 						(Uint8)((tile->getMarkerColor() & 15) << 4 | 1) });
@@ -7405,12 +7426,12 @@ void FirstPersonView::drawIsoLayer()
 		}
 	}
 	if (labels.empty()) return;
-	const int line = 7 * costScale;
+	const int line = (int)std::lround(7 * costScale);
 	for (const auto &label : labels)
 	{
 		// With arrows, leave space directly below the costs for the direction.
 		const int bottom = label.y + (previewArrows ? -(int)std::lround(zoom)
-			: 4 * costScale + (label.tu >= 0 && label.energy >= 0 ? line / 2 : 0));
+			: (int)std::lround(4 * costScale) + (label.tu >= 0 && label.energy >= 0 ? line / 2 : 0));
 		FirstPerson::DamageNumberColors colors = {};
 		colors.health = colors.none = label.color; // zero uses the marker's colour too
 		colors.outline = 15;

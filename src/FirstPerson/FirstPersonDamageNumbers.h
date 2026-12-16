@@ -112,7 +112,7 @@ std::vector<int> placeDamageNumbers(const std::vector<DamageNumber> &numbers, co
 /// (dissolving) over the last of their time. With a depth buffer (the 3D view's, one value a pixel
 /// of the surface), a pixel is drawn only where nothing nearer than `depth` shows (walls and units
 /// in front hide them, as anything in the world).
-void drawDamageNumber(Surface *surface, const Font *font, const DamageNumber &number, int centreX, int bottomY, int scale, Uint32 now,
+void drawDamageNumber(Surface *surface, const Font *font, const DamageNumber &number, int centreX, int bottomY, double scale, Uint32 now,
 	const DamageNumberColors &colors, const float *depthBuffer = nullptr, double depth = 0.0);
 
 }

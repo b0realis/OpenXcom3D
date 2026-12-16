@@ -59,6 +59,7 @@
 #include "FirstPersonDamageNumbers.h"
 #include <algorithm>
 #include <climits>
+#include <cmath>
 #include <string>
 #include "../Engine/Font.h"
 #include "../Engine/Surface.h"
@@ -330,7 +331,7 @@ std::vector<int> placeDamageNumbers(const std::vector<DamageNumber> &numbers, co
  * @param depthBuffer The 3D view's depth buffer (one value a pixel of the surface), or null.
  * @param depth How far ahead the number is, with a depth buffer.
  */
-void drawDamageNumber(Surface *surface, const Font *font, const DamageNumber &number, int centreX, int bottomY, int scale, Uint32 now,
+void drawDamageNumber(Surface *surface, const Font *font, const DamageNumber &number, int centreX, int bottomY, double scale, Uint32 now,
 	const DamageNumberColors &colors, const float *depthBuffer, double depth)
 {
 	const NumberPicture picture = numberPicture(font, number);
@@ -343,20 +344,22 @@ void drawDamageNumber(Surface *surface, const Font *font, const DamageNumber &nu
 
 	// Its picture onto the surface, scale times bigger, centred over the point.
 	const int width = surface->getWidth(), height = surface->getHeight();
-	const int left = centreX - picture.width * scale / 2, top = bottomY - picture.height * scale;
+	// Round shared cell edges, so a fractional map zoom leaves neither
+	// holes nor overlaps. Integer scales still give exact pixel blocks.
+	auto edge = [scale](int i) { return (int)std::lround(i * scale); };
+	const int left = centreX - edge(picture.width) / 2, top = bottomY - edge(picture.height);
 	for (int cellY = 0; cellY < picture.height; ++cellY)
 	{
 		for (int cellX = 0; cellX < picture.width; ++cellX)
 		{
 			const Uint8 cell = picture.cells[cellY * picture.width + cellX];
 			if (cell == CELL_NONE || DissolveOrder[cellY & 3][cellX & 3] >= shownPixels) continue;
-			for (int blockY = 0; blockY < scale; ++blockY)
+			const int right = left + edge(cellX + 1), bottom = top + edge(cellY + 1);
+			for (int pixelY = top + edge(cellY); pixelY < bottom; ++pixelY)
 			{
-				const int pixelY = top + cellY * scale + blockY;
 				if (pixelY < 0 || pixelY >= height) continue;
-				for (int blockX = 0; blockX < scale; ++blockX)
+				for (int pixelX = left + edge(cellX); pixelX < right; ++pixelX)
 				{
-					const int pixelX = left + cellX * scale + blockX;
 					if (pixelX < 0 || pixelX >= width) continue;
 					if (depthBuffer && depthBuffer[pixelY * width + pixelX] < depth - DamageNumberDepthMargin) continue;
 					*surface->getRaw(pixelX, pixelY) = cellColors[cell];

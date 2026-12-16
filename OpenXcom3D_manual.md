@@ -1,6 +1,6 @@
 # OpenXcom3D manual
 
-Version 1.20-experimental. [1.19](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19) is the stable release. OpenXcom3D is **OpenXcom Extended (OXCE)** with a first-person 3D battlescape: an engine add-on (`src/FirstPerson/`, with small hooks in the core) and a data mod (`OpenXcom3D`) that switches it on.
+Version 1.20-experimental-2. [1.19](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19) is the stable release. OpenXcom3D is **OpenXcom Extended (OXCE)** with a first-person 3D battlescape: an engine add-on (`src/FirstPerson/`, with small hooks in the core) and a data mod (`OpenXcom3D`) that switches it on.
 
 In short, with pictures: the [play guide](https://b0realis.github.io/OpenXcom3D/play.html) has [every key](https://b0realis.github.io/OpenXcom3D/play.html#keys), [every setting](https://b0realis.github.io/OpenXcom3D/play.html#settings) and how each plays, what's on the screen, and every feature. This manual has the whole story.
 
@@ -1207,7 +1207,7 @@ So a full 1920×1080 view, which the CPU draws at about 25 frames a second, runs
 | Branch | **`oxce-plus`** |
 | Commit | **`f0134ef8065799c7723953d64b565f7832bfd782`** — 2026-09-29 15:04:49 +0200, author Meridian, "Merge remote-tracking branch 'SupSuper/master' into oxce-plus" |
 | Version string | **OpenXcom Extended 8.7.1 (v2026-09-19)** |
-| OpenXcom3D | engine add-on and mod version **1.20-experimental** (`requiredExtendedEngine: OpenXcom3D`, `requiredExtendedVersion: "1.0.20"`: OXCE would read "1.09" as 1.9, so the engine counts 1.0.9, 1.0.10, 1.0.11, 1.0.12) |
+| OpenXcom3D | engine add-on and mod version **1.20-experimental-2** (`requiredExtendedEngine: OpenXcom3D`, `requiredExtendedVersion: "1.0.20"`: OXCE would read "1.09" as 1.9, so the engine counts 1.0.9, 1.0.10, 1.0.11, 1.0.12) |
 
 `openxcom3d.patch` holds every change on top of that commit:
 
@@ -1335,6 +1335,12 @@ What `FirstPersonView` draws:
 
 ## 11. Version history
 
+### 1.20-experimental-2 (2026-12-16, pre-release)
+
+In X-Piratez’s Chem Town, the game prepares explosion artwork and common smoke effects earlier. The renderer builds surfaces for damaged terrain a row at a time. Lighting updates reuse work and animated chains give the renderer time between simulation updates. On Steam Deck, leave **Instant chain explosions** off for smoother movement through long sequences.
+
+With OpenXcom3D active, stationary hostile units such as The X-Com Files’ fixed turrets need squad sight to reveal their position and facing. 3DIso path costs scale continuously with zoom and fit the projected route on a tilt. See the [player manual](https://b0realis.github.io/OpenXcom3D/play.html#manual) for diagrams and campaign introductions.
+
 ### 1.20-experimental (2026-12-15, pre-release)
 
 The command wheel shows shot cost and remaining TU. On Steam Deck use the left pad. With a mouse use **Shift+Q**. In first person look for the optional blue **Friendly fire?** prompt. See the [illustrated manual and index](https://b0realis.github.io/OpenXcom3D/play.html#manual).
@@ -1343,7 +1349,7 @@ Enclosed TFTD cabins have ceilings, the sub pen has a steel roof and the UFO lif
 
 With **Voxel units** off, supported vehicles and turrets have eight first-person views. Some turrets can turn independently of their chassis. The original sprite takes over when dedicated artwork is unavailable. Classic iso and 3DIso retain their own artwork. With **Voxel units** on, the game samples the mod’s poses to improve walking and creature shapes.
 
-The Steam Deck launcher remembers both map scales. You can preview and undo **Recommended game options**. F7 shows frame time and rendering details. [Release notes and downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental)
+The Steam Deck launcher remembers both map scales. You can preview and undo **Recommended game options**. F7 shows frame time and rendering details. [Release notes and downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-2)
 
 ### 1.19 — polish & couch (2026-12-14)
 

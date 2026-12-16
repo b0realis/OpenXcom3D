@@ -210,6 +210,15 @@ bool keepsFacingOnOwnTile()
 	return viewsAlive() > 0;
 }
 
+// #363. X-Com Files gives fixed defences alwaysVisible armour. That also
+// opens the hidden-movement veil and reveals the current facing. Use the
+// normal sight flag for stationary hostiles in an OpenXcom3D battle.
+// Mobile units, friendly markers and battles without the add-on keep OXCE rules.
+bool requiresSquadSight(const BattleUnit &unit)
+{
+	return viewsAlive() > 0 && unit.getFaction() == FACTION_HOSTILE && !unit.getArmor()->allowsMoving();
+}
+
 /**
  * Does the game's auto-equip (soldiers with no saved loadout: a New Battle's, or never equipped)
  * hand out guns before melee weapons, the strongest first (setting "Auto-equip guns
