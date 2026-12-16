@@ -1737,16 +1737,35 @@ void FirstPersonGpu::beforeWindow()
 	}
 	done = true;
 	windowLlvm = hasUsellvm(ownFlags());
-	const std::string &kept = Options::fpsCardCompiler;
-	const size_t bar = kept.find('|');
-	if (windowLlvm || Options::fpsRenderer != 1 || getenv("OPENXCOM3D_GPU_KEEP_ACO") || bar == std::string::npos || kept.compare(0, bar, "LLVM") != 0)
+	if (windowLlvm || Options::fpsRenderer != 1 || getenv("OPENXCOM3D_GPU_KEEP_ACO"))
 	{
 		return;
+	}
+	const std::string &kept = Options::fpsCardCompiler;
+	std::string driver;
+	if (kept.compare(0, 5, "LLVM|") == 0)
+	{
+		driver = kept.substr(5);
+	}
+	else
+	{
+		// On a new Deck profile the window would open on ACO before settleCompiler
+		// recognises the affected Mesa releases. Switching only the renderer to LLVM
+		// would then cost a full frame readback until the next launch. Check the
+		// driver without building shaders, before SDL creates its OpenGL context.
+		const char *deck = getenv("OXC3D_DECK_PROFILE"), *steam = getenv("SteamDeck");
+		if (!kept.empty() || !Options::useOpenGL || !((deck && *deck == '1') || (steam && *steam == '1'))
+			|| getenv("OPENXCOM3D_GPU_DEVICE") || getenv("OPENXCOM3D_GPU_GLES")) return;
+		GpuContext probe;
+		if (!probe.create(0)) return;
+		const CardCompiler card = cardCompiler(judgedName(probe));
+		if (!card.suspect || card.compiler != "ACO") return;
+		driver = card.key;
 	}
 	setenv("AMD_DEBUG", withUsellvm(ownFlags()).c_str(), 1);
 	windowLlvm = usellvmAdded = true;
 	Log(LOG_INFO) << "OpenXcom3D GPU: Mesa's LLVM compiler asked for (AMD_DEBUG=usellvm) before the game's window opens: its ACO drew the 3D view wrong on "
-		<< kept.substr(bar + 1);
+		<< driver;
 #endif
 }
 

@@ -82,6 +82,7 @@ struct TestState : State {
 };
 void require(bool ok,const char *what){if(!ok)throw std::runtime_error(what);std::cout<<"PASS "<<what<<std::endl;}
 struct FpsLine {friend auto member(FpsLine);};template struct Access<FpsLine,&FpsCounter::_line>;
+struct ScreenY {friend auto member(ScreenY);};template struct Access<ScreenY,&FirstPersonMode::toScreenY>;
 struct FpsMs {friend auto member(FpsMs);};template struct Access<FpsMs,&FpsCounter::_ms>;
 struct DrawCosts {friend auto member(DrawCosts);};template struct Access<DrawCosts,&FirstPersonView::drawIsoLayer>;
 struct DrawSleep {friend auto member(DrawSleep);};template struct Access<DrawSleep,&FirstPersonView::drawDownedIcons>;
@@ -637,16 +638,33 @@ int main(int argc,char **argv){try{
  auto &inset=mode->*member(MiniMap{});
  key(SDLK_m,true,KMOD_LSHIFT);key(SDLK_m,true,KMOD_LSHIFT);key(SDLK_m,false);settle();
  require(Options::fpsMinimap==2&&inset.frame&&inset.frame->getVisible()&&top()==bs,"Shift+M toggles once including key repeat");
+ counter->setVisible(false);fpsKey();fpsKey();
+ auto checkReading=[&](){
+  counter->addFrame();game.getScreen()->clear();bs->blit();counter->blit(game.getScreen()->getSurface());game.getScreen()->flip();
+  if(!inset.frame->getVisible()){
+   require(line.getX()==2 && line.getY()<20,"F7 returns immediately when the minimap closes");
+   return;
+  }
+  const int bottom=(mode->*member(ScreenY{}))(inset.frame->getY()+inset.frame->getHeight()+2);
+  require(counter->detailed() && line.getX()==2 && line.getY()==bottom &&
+          line.getX()+line.getWidth()<=game.getScreen()->getSurface()->w &&
+          line.getY()+line.getHeight()<=game.getScreen()->getSurface()->h,"F7 aligned left below the minimap and inside screen");
+ };
+ checkReading();game.getScreen()->screenshot("performance-minimap.png");
  key(SDLK_m,true);deck.mapTime-=500;tick();tick();key(SDLK_m,false);settle();
  require(!Options::fpsMinimap&&!inset.frame->getVisible()&&top()==bs,"held L4 hides inset without full map");
+ checkReading();
  key(SDLK_m,true);deck.mapTime-=500;key(SDLK_m,false);settle();
  require(Options::fpsMinimap==2&&inset.frame->getVisible(),"L4 hold ending between polls restores size");
  key(SDLK_SEMICOLON,true);key(SDLK_SEMICOLON,false);tick();
  pressPad(PadRB);settle();
  require(deck.wheel&&Options::fpsMinimap==3&&battle->getSelectedUnit()==actor,"wheel RB enlarges map without switching soldier");
+ checkReading();
  pressPad(PadLB);settle();
  require(deck.wheel&&Options::fpsMinimap==2&&battle->getSelectedUnit()==actor,"wheel LB shrinks map without switching soldier");
  pressPad(PadB);settle();
+ checkReading();
+ fpsKey();counter->setVisible(oldCounter);Options::fpsCounter=oldCounter;
  game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("minimap-tftd.png");
  pressPad(PadR3);settle();require(!bs->wantsMouseCapture(),"Deck R3 releases cursor");
  SDL_Event wheel={};wheel.type=SDL_MOUSEBUTTONDOWN;wheel.button.x=45;wheel.button.y=80;wheel.button.button=SDL_BUTTON_WHEELUP;

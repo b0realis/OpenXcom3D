@@ -22,6 +22,7 @@
 #include "../Engine/Options.h"
 #include "../Engine/Surface.h"
 #include "../Interface/Text.h"
+#include "../Interface/FpsCounter.h"
 #include "../Mod/Mod.h"
 #include "../Savegame/BattleItem.h"
 #include "../Savegame/BattleUnit.h"
@@ -681,7 +682,12 @@ void FirstPersonMode::drawDeck(SDL_Surface *screen)
 		}
 	}
 	_deck.overlay->setX(inset ? start+(space-w)/2 : (screen->w-w)/2);
-	_deck.overlay->setY(hints ? 17 + toScreenY(readinessInset()) : (screen->h-h)/2);
+	// At small resolutions, keep the hint clear of the normal F7 row.
+	int y = hints ? 17 + toScreenY(readinessInset()) : (screen->h-h)/2;
+	const auto *counter = _game->getFpsCounter();
+	if (hints && !inset && counter->detailed())
+		y = std::max(y, toScreenY(cardY()) + counter->detailHeight() + 2);
+	_deck.overlay->setY(y);
 	_deck.overlay->blit(screen);
 	// Count only hints that actually fitted and appeared, never the wheel.
 	if (hints) _deckHintsShown |= 1u << _deck.hintView;

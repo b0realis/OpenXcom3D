@@ -3960,7 +3960,16 @@ bool FirstPersonMode::blit()
 	// Report only the main picture. The helmet inset can use a different renderer and scale.
 	auto reportView = [this](const FirstPersonView *view) {
 		auto *counter = _game->getFpsCounter();
-		if (counter->detailed()) counter->setView(view->renderedOnGpu() ? "GPU" : "CPU", view->getWidth(), view->getHeight(), view->renderedScale());
+		if (!counter->detailed()) return;
+		// Keep F7 on the left. Measure the bottom of the visible windows in
+		// HUD coordinates before converting to the game's screen resolution.
+		int y = cardY();
+		for (const Surface *inset : { _minimap.frame, _mapCameraFrame, _soldierCamFrame })
+		{
+			if (inset && inset->getVisible())
+				y = std::max(y, inset->getY() + inset->getHeight() + 2);
+		}
+		counter->setView(view->renderedOnGpu() ? "GPU" : "CPU", view->getWidth(), view->getHeight(), view->renderedScale(), toScreenY(y));
 	};
 	// The Live command feed: the whole screen is its (the 3D view in its window, see blitFeed).
 	if (feedShown())
