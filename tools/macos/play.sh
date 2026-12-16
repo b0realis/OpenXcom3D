@@ -169,10 +169,7 @@ if [ -n "$GAME" ]; then
 		}
 		END { exit !found }' "$PROFILE/options.cfg"; then
 		temporary=$(mktemp "$PROFILE/options.cfg.launch.XXXXXX") || exit 1
-		if [ "$GAME" = twots ]; then
-		# The engine registers the expansion in its private configuration.
-		set -- -twots true "$@"
-	elif ! awk -v wanted="$MASTER" '
+		if ! awk -v wanted="$MASTER" '
 			{ line[NR]=$0 }
 			/^mods:[[:space:]]*(#.*)?$/ { start=NR }
 			END {
