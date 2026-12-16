@@ -434,7 +434,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
       <h1>Play OpenXcom3D</h1>
       <p>OpenXcom3D is <b>OpenXcom Extended</b> with a first-person battlescape and the <a href="#3diso">3DIso tactical view</a>. Download a <a href="https://github.com/b0realis/OpenXcom3D/releases/latest">ready build</a>, give it your original game data, and press F8 in a battle. This guide covers installation, <a href="#keys">controls</a>, <a href="#settings">settings</a>, <a href="#screen">the HUD</a> and <a href="#features">gameplay features</a>.</p>
       <p><a href="#manual"><b>Player manual</b></a> · <a href="downloads/OpenXcom3D-Player-Manual.pdf">Download PDF</a> · <a href="#manual-index">A–Z index</a></p>
-      <p>Updated <time datetime="2026-12-15">15 December 2026</time>. Choose <a href="#release-119">1.19 stable</a> or see <a href="#release-120">what’s new in 1.20 Experimental</a>.</p>
+      <p>Updated <time datetime="2026-12-16">16 December 2026</time>. Choose <a href="#release-119">1.19 stable</a> or see <a href="#release-120">what’s new in 1.20 Experimental 2</a>.</p>
       <p>Rather build it yourself? The <a href="./">build guide</a> does that, step by step.</p>
       <p class="prompt" aria-hidden="true">&gt; Press <kbd>F8</kbd> in battle to switch views<span class="cursor"></span></p>
       <ul class="facts">
@@ -461,61 +461,455 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <!-- manual:begin -->
 <section id="manual" class="gutter" aria-label="Player manual"><div class="col">
 <div class="sheet cover">
-<div class="bookline">OpenXcom Extended <span>Battlescape</span></div>
-<div class="cover-title">OpenXcom3D</div><div class="cover-sub">Player manual</div>
-<img src="img/gallery/polish-and-couch.png" width="2566" height="1606" alt="TFTD, Steam Deck controls and a first-person encounter in X-Piratez">
-<p class="cover-edition">1.19 &nbsp; / &nbsp; polish &amp; couch<br>With the 1.20 Experimental update</p>
-<p class="cover-link"><a href="https://b0realis.github.io/OpenXcom3D/play.html">b0realis.github.io/OpenXcom3D/play.html</a><br>Linux &nbsp; · &nbsp; Windows &nbsp; · &nbsp; macOS &nbsp; · &nbsp; Steam Deck</p>
-<div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 01</span></div></div>
-<div class="sheet directory">
-<div class="bookline">Player manual <span>December 2026</span></div>
-<h2>Chapters</h2>
-<p class="book-lead">Start with your first turn or jump to a control. The manual covers stable 1.19 and marks the changes in 1.20 Experimental.</p>
-<div class="book-actions"><a class="pdf-link" href="downloads/OpenXcom3D-Player-Manual.pdf">Download PDF · 20 pages</a>
-<a href="#manual-index">A–Z index</a><a href="#keys">All keys</a><a href="#settings">All settings</a></div>
+<div class="cover-rail"><img src="img/logo/icon-256.png" alt=""> <span>OpenXcom Extended</span><b>Field edition &nbsp; / &nbsp; Dec 2026</b></div>
+<div class="mast">OpenXcom<span>3D</span></div>
+<div class="cover-sub">Player manual</div>
+<div class="cover-scene"><img src="img/guide/piratez_earth_orbit.png" alt="The blue curve of Earth beneath a star field in X-Piratez">
+<svg viewBox="0 0 760 510" aria-hidden="true">
+<path d="M-50 434Q320 95 817 290" stroke="#81e9df" fill="none" stroke-width="1.5" stroke-dasharray="6 6"/>
+<g transform="translate(504 223)" stroke="#ffbf52" fill="none" stroke-width="2">
+<circle r="28"/><circle r="6" fill="#ffbf52"/>
+<path d="M-41 0h24M17 0h24M0-41v24M0 17v24M23-20l36-36h98"/></g>
+<text x="566" y="156" fill="#ffcf77" font-size="16" font-family="monospace">CONTACT 01</text>
+</svg></div>
+<div class="cover-bottom"><div><b>UFO: Enemy Unknown</b><br>Terror from the Deep</div>
+<div><b>1.19</b><br>+ 1.20 Experimental 2</div></div>
+<div class="cover-platforms">Linux &nbsp; / &nbsp; Windows &nbsp; / &nbsp; macOS &nbsp; / &nbsp; Steam Deck</div>
+</div>
+<div class="sheet directory" id="manual-contents">
+<div class="bookline">OpenXcom3D <span>December 2026</span></div>
+<h2>Contents</h2>
+<p class="book-lead">Start with <a href="#first-turn">Your first turn</a>, or turn to the illustrated controls at the back. Numbers here match the PDF pages. This guide covers 1.19 and flags the changes in 1.20 Experimental 2.</p>
+<div class="book-actions"><a class="pdf-link" href="downloads/OpenXcom3D-Player-Manual.pdf">Download PDF · 40 pages</a>
+<a href="#manual-index">A-Z index</a><a href="#keys">All keys</a><a href="#settings">All settings</a></div>
 <div class="contents">
-<a href="#release-120"><span>01
-</span>What’s new in 1.20<b>03</b></a>
-<a href="#setup"><span>02
-</span>Install and upgrade<b>04</b></a>
-<a href="#first-turn"><span>03
-</span>Your first turn<b>05</b></a>
-<a href="#map-view"><span>04
-</span>Read the map in 3DIso<b>06</b></a>
-<a href="#movement"><span>05
-</span>Plan a move<b>07</b></a>
-<a href="#eyes"><span>06
-</span>Doors, steps and lifts<b>08</b></a>
-<a href="#aim"><span>07
-</span>Read the crosshair<b>09</b></a>
-<a href="#friendlies"><span>08
-</span>Friendly fire?<b>10</b></a>
-<a href="#wheel"><span>09
-</span>The command wheel<b>11</b></a>
-<a href="#navigation"><span>10
-</span>Find your way back<b>12</b></a>
-<a href="#feedback"><span>11
-</span>Follow the action<b>13</b></a>
-<a href="#models"><span>12
-</span>Sprites and voxel units<b>14</b></a>
-<a href="#handheld"><span>13
-</span>Steam Deck<b>15</b></a>
-<a href="#gamepads"><span>14
-</span>Xbox, PS4 and Steam Controller<b>16</b></a>
-<a href="#preferences"><span>15
-</span>Choose your settings<b>17</b></a>
-<a href="#speed"><span>16
-</span>Image quality and frame rate<b>18</b></a>
-<a href="#trouble"><span>17
-</span>Troubleshooting and credits<b>19</b></a>
-<a href="#manual-index"><span>A–Z
-</span>Alphabetical index<b>20</b></a>
-</div><div class="book-note">For the complete key and settings tables, see
-<a href="https://b0realis.github.io/OpenXcom3D/play.html#keys">b0realis.github.io/OpenXcom3D/play.html</a>. The web guide also has annotated controls for both views.</div>
-<div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 02</span></div></div>
-<article class="sheet chapter" id="release-120">
-<div class="bookline">Chapter 01<span>OpenXcom3D</span></div>
-<h2>What’s new in 1.20</h2><p class="book-lead">1.19 “polish &amp; couch” is the stable release. Choose 1.20 Experimental to try the following changes. Keep a backup of your profile before trying a test build.</p>
+<div class="contents-group group-1"><h3>Four campaigns</h3>
+<a href="#two-wars"><span>03</span>UFO: Enemy Unknown</a>
+<a href="#deep-war"><span>04</span>Terror from the Deep</a>
+<a href="#piratez"><span>05</span>X-Piratez</a>
+<a href="#x-files"><span>06</span>The X-Com Files</a>
+</div>
+<div class="contents-group group-2"><h3>Getting started</h3>
+<a href="#setup"><span>07</span>Install and upgrade</a>
+<a href="#profiles"><span>08</span>Find your saves and mods</a>
+<a href="#campaign-loop"><span>09</span>From the globe to the ramp</a>
+<a href="#first-turn"><span>10</span>Your first turn</a>
+</div>
+<div class="contents-group group-3"><h3>Views and movement</h3>
+<a href="#soldier-hud"><span>11</span>Read the soldier’s display</a>
+<a href="#map-view"><span>12</span>Read the map in 3DIso</a>
+<a href="#movement"><span>13</span>Plan a move</a>
+<a href="#eyes"><span>14</span>Doors, steps and lifts</a>
+<a href="#darkness"><span>15</span>After dark</a>
+<a href="#navigation"><span>16</span>Find your way back</a>
+</div>
+<div class="contents-group group-4"><h3>Squad controls</h3>
+<a href="#aim"><span>17</span>Read the crosshair</a>
+<a href="#friendlies"><span>18</span>Friendly fire?</a>
+<a href="#wheel"><span>19</span>The command wheel</a>
+<a href="#kit"><span>20</span>Hands and inventory</a>
+<a href="#casualties"><span>21</span>When someone goes down</a>
+<a href="#feedback"><span>22</span>Follow the action</a>
+</div>
+<div class="contents-group group-5"><h3>Worlds and settings</h3>
+<a href="#seabed"><span>23</span>Below the surface</a>
+<a href="#field-files"><span>24</span>The identification desk</a>
+<a href="#models"><span>25</span>Sprites and voxel units</a>
+<a href="#preferences"><span>26</span>Choose your settings</a>
+<a href="#speed"><span>27</span>Image quality and frame rate</a>
+</div>
+<div class="contents-group group-6"><h3>Inside the engine</h3>
+<a href="#inside-oxce"><span>28</span>One battle, three views</a>
+<a href="#renderer"><span>29</span>How a tile becomes a room</a>
+<a href="#chem-town"><span>30</span>When Chem Town lights up</a>
+</div>
+<div class="contents-group group-7"><h3>Platforms and versions</h3>
+<a href="#handheld"><span>31</span>Steam Deck</a>
+<a href="#gamepads"><span>32</span>Gamepads and text entry</a>
+<a href="#release-120"><span>33</span>What’s new in 1.20</a>
+<a href="#trouble"><span>34</span>Troubleshooting</a>
+</div>
+<div class="contents-group group-8"><h3>Reference</h3>
+<a href="#keyboard"><span>35</span>Keyboard at a glance</a>
+<a href="#mouse"><span>36</span>Mouse by view</a>
+<a href="#travel-keys"><span>37</span>Movement and view keys</a>
+<a href="#action-keys"><span>38</span>Actions and interface keys</a>
+<a href="#sources"><span>39</span>Credits and further reading</a>
+<a href="#manual-index"><span>40</span>Alphabetical index</a>
+</div></div><div class="book-note">For every setting and optional key, see the searchable play guide at
+<a href="https://b0realis.github.io/OpenXcom3D/play.html">b0realis.github.io/OpenXcom3D/play.html</a>.</div><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>02</strong></div></div>
+<article class="sheet chapter group-1 illustrated" id="two-wars">
+<div class="bookline">Four campaigns<span>Chapter &nbsp; 01</span></div>
+<h2>UFO: Enemy Unknown</h2><p class="book-lead">In 1994 MicroProse published UFO: Enemy Unknown by Julian and Nick Gollop’s Mythos Games. In North America, players knew it as X-COM: UFO Defense. You command a planet’s defence and the first soldier down the ramp.</p>
+<figure class="campaign"><div class="insignia"><img src="img/guide/ufo-defense.jpg" alt="UFO Defense, original Steam store artwork. Your first day in command is 1 January 1999."></div><div class="timeline"><b>1999</b><span>Earth</span><span>MicroProse  /  1994</span></div><figcaption>UFO Defense, original Steam store artwork. Your first day in command is 1 January 1999.</figcaption></figure>
+<dl>
+<div><dt>Geneva, 1998</dt><dd>Japan’s Kiryu-Kai has spent five months trying to intercept a UFO. On 11 December, delegates meet in secret in Geneva. Their answer is the Extraterrestrial Combat Unit, known as X-COM.</dd></div>
+<div><dt>The Geoscape</dt><dd>Place your first base, watch the radar and dispatch an interceptor. When a contact comes down, send the Skyranger. Notice the day and night boundary on the globe. It matters on the ground.</dd></div>
+<div><dt>The Battlescape</dt><dd>A tiny marker on the globe becomes a dark farm. In OpenXcom3D, select the soldier at the ramp and press V. Look back at the landing gear, then press V again. Find that same spot on the map.</dd></div>
+<div><dt>After the mission</dt><dd>Your crew brings home alien technology. Choose what to study. The next time you open inventory, that first farm may have changed what you can take along.</dd></div>
+</dl><aside class="book-note"><strong>Where to begin</strong> Choose New Battle to practise the controls. Start a campaign to manage the base between missions.</aside>
+<div class="book-links"><a href="https://store.steampowered.com/app/7760/XCOM_UFO_Defense/">UFO Defense on Steam</a> <a href="https://cdn.akamai.steamstatic.com/steam/apps/7760/manuals/x-com%20ufo%20defense%20manual.pdf#page=13">Original manual</a></div>
+<nav class="page-links"><a href="#manual-index">A–Z index</a><a href="#manual">Contents</a><a href="#deep-war">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>03</strong></div></article>
+<article class="sheet chapter group-1 illustrated" id="deep-war">
+<div class="bookline">Four campaigns<span>Chapter &nbsp; 02</span></div>
+<h2>Terror from the Deep</h2><p class="book-lead">In 1995 MicroProse took the war underwater. The calendar reads 2040. A signal from the first invasion has reached something buried on the ocean floor.</p>
+<figure class="campaign"><div class="insignia"><img src="img/guide/terror-from-the-deep.jpg" alt="The original Terror from the Deep artwork from the Steam store. Players often shorten the title to TFTD."></div><div class="timeline"><b>2040</b><span>The oceans</span><span>MicroProse  /  1995</span></div><figcaption>The original Terror from the Deep artwork from the Steam store. Players often shorten the title to TFTD.</figcaption></figure>
+<dl>
+<div><dt>The first contact</dt><dd>Your bases lie under the ocean. Sonar finds contacts, submarines intercept them and the Triton carries aquanauts to the site. A report of an attack may also take you ashore.</dd></div>
+<div><dt>Before departure</dt><dd>Check the destination before equipping the crew. Some equipment only functions underwater. Open the UFOPaedia and read the entry if you are heading for a port or the decks of a ship.</dd></div>
+<div><dt>At depth</dt><dd>The seabed can look flat from above. Switch views at the Triton ramp to see ridges and ruins in profile. The water changes colour with depth. “Below the surface” explains the particle settings.</dd></div>
+<div><dt>Finding the lift</dt><dd>Ship interiors stack several similar decks. Change one level at a time on the map. In first person, Shift+M brings up a map of your current floor. Use it to recognise a landing on the return trip.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> Before leaving the Triton, note the shape of the wings in 3DIso. From below they can be easier to recognise than the ramp itself.</aside>
+<div class="book-links"><a href="https://store.steampowered.com/app/7650/XCOM_Terror_From_the_Deep/">Terror from the Deep on Steam</a> <a href="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/7650/manuals/manual_en.pdf">Original manual</a></div>
+<nav class="page-links"><a href="#two-wars">← Previous</a><a href="#manual">Contents</a><a href="#piratez">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>04</strong></div></article>
+<article class="sheet chapter group-1 illustrated" id="piratez">
+<div class="bookline">Four campaigns<span>Chapter &nbsp; 03</span></div>
+<h2>X-Piratez</h2><p class="book-lead">What if X-COM had lost? Dioxine’s campaign jumps to 2601. After centuries of alien rule, your crew of mutant pirates has its own ideas about who should own what on Earth.</p>
+<figure class="campaign"><div class="insignia"><img src="img/guide/x-piratez.png" alt="X-Piratez title art by Dioxine’s team, from the opening sequence of version o2."></div><div class="timeline"><b>2601</b><span>Occupied Earth</span><span>UFO mod  /  X-Piratez</span></div><figcaption>X-Piratez title art by Dioxine’s team, from the opening sequence of version o2.</figcaption></figure>
+<dl>
+<div><dt>A different crew</dt><dd>Read the opening messages before browsing the stores. The crew, the hideout and the people you can raid all have a place in this world. The Bootypedia is your guide to its vocabulary.</dd></div>
+<div><dt>On the globe</dt><dd>Check the destination and the job in the briefing. After a raid, look at what the crew brought back and what it lets you research. A familiar-looking item can have very different rules here.</dd></div>
+<div><dt>On the ground</dt><dd>A walkway in Chem Town can pass above a second route through the same map square. Rotate 3DIso to find the support columns. From the walkway, switch to first person to look down through the gaps.</dd></div>
+<div><dt>From the bridge</dt><dd>In a large room, switch to the map to check which crew member is looking where. Return to the same pirate with V. If the floor below is hard to read, change levels before planning the route.</dd></div>
+<div><dt>Installation</dt><dd>Use your own UFO data. Install X-Piratez as a separate campaign, follow the version notes from its author and enable OpenXcom3D for that campaign. This mod contains mature themes.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> Start a separate save for each campaign. If you send a save with a report, include the precise mod version and any extra mods you enabled.</aside>
+<div class="book-links"><a href="https://mod.io/g/openxcom/m/x-piratez">X-Piratez on mod.io</a> <a href="https://www.moddb.com/mods/x-piratez">ModDB</a></div>
+<nav class="page-links"><a href="#deep-war">← Previous</a><a href="#manual">Contents</a><a href="#x-files">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>05</strong></div></article>
+<article class="sheet chapter group-1 illustrated" id="x-files">
+<div class="bookline">Four campaigns<span>Chapter &nbsp; 04</span></div>
+<h2>The X-Com Files</h2><p class="book-lead">On 26 December 1996, your new bureau has a small staff, a stack of strange reports and a direct line to the United Nations. The first invasion is still two years away.</p>
+<figure class="campaign"><div class="insignia"><img src="img/guide/x-com-files.jpg" alt="The globe emblem from The X-Com Files by Solarius Scorch and contributors, as featured on mod.io."></div><div class="timeline"><b>1996</b><span>Global Investigation Bureau</span><span>UFO mod  /  The X-Com Files</span></div><figcaption>The globe emblem from The X-Com Files by Solarius Scorch and contributors, as featured on mod.io.</figcaption></figure>
+<dl>
+<div><dt>An early start</dt><dd>An animal sighting or a tip about a cult can begin an investigation. Read the mission objective before sending agents. The report you need may depend on bringing something back.</dd></div>
+<div><dt>Case files</dt><dd>Look at the new entries after each investigation. A dossier can connect a suspect to an organisation. A research result may give you access to a new kind of transport or a larger field team.</dd></div>
+<div><dt>Small teams</dt><dd>In a cramped building the inset map helps you recognise doors behind your agent. With an attack dog selected, check the upper-right action menu for its built-in scanner.</dd></div>
+<div><dt>Installation</dt><dd>The X-Com Files is a separate campaign using your UFO data. Check the mod’s engine requirement before upgrading, then select the campaign and enable OpenXcom3D in Mods.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> This introduction follows version 4.2. If a guide for another version mentions a different start or item, trust the briefing and dossier in your running game.</aside>
+<div class="book-links"><a href="https://mod.io/g/openxcom/m/the-x-com-files">The X-Com Files on mod.io</a> <a href="https://github.com/SolariusScorch/XComFiles">Author’s notes</a></div>
+<nav class="page-links"><a href="#piratez">← Previous</a><a href="#manual">Contents</a><a href="#setup">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>06</strong></div></article>
+<article class="sheet chapter group-2 text-page" id="setup">
+<div class="bookline">Getting started<span>Chapter &nbsp; 05</span></div>
+<h2>Install and upgrade</h2><p class="book-lead">You need your own copy of UFO: Enemy Unknown or Terror from the Deep. The downloads provide the engine and add-on. The original game data and large mods come separately.</p>
+
+<dl>
+<div><dt>Windows</dt><dd>Extract the whole Windows ZIP to a writable folder. Run play.bat from the extracted folder. Keep the launcher, bin and data folders together.</dd></div>
+<div><dt>Linux</dt><dd>Extract the x86-64 archive and run ./play.sh. For the single-file AppImage, make it executable and launch it. Use the archive for the play-deck.sh script.</dd></div>
+<div><dt>macOS</dt><dd>Unzip the universal build and open OpenXcom3D.app. If macOS blocks the first launch, verify the download and use Privacy &amp; Security → Open Anyway. The package also includes game-specific launchers.</dd></div>
+<div><dt>Steam Deck</dt><dd>In Desktop Mode, unpack the Linux archive and run ./play-deck.sh once. See the Steam Deck chapter before switching to Game Mode.</dd></div>
+<div><dt>Original data</dt><dd>Let the launcher find your Steam installation. If it misses a game, supply a UFO or TFTD folder in the profile. GEODATA, GEOGRAPH and MAPS should be directly inside it.</dd></div>
+<div><dt>Mods</dt><dd>Place the extracted mod folder under mods in your profile. Check that metadata.yml is just inside the mod folder. Enable the matching game or mod and OpenXcom3D in the Mods screen.</dd></div>
+<div><dt>Upgrading</dt><dd>Back up your profile including options, saves and mods. Keep the old build until you have opened a copied save in the new version. Avoid overwriting your only save while testing.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> Start the game once before copying your saves. Find the profile for your platform on the next page, then check Mods on the title screen.</aside>
+<div class="book-links"><a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19">Stable 1.19</a> <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-2">1.20 Experimental 2</a> <a href="https://b0realis.github.io/OpenXcom3D/play.html#install">Installation guide</a></div>
+<nav class="page-links"><a href="#x-files">← Previous</a><a href="#manual">Contents</a><a href="#profiles">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>07</strong></div></article>
+<article class="sheet chapter group-2 text-page" id="profiles">
+<div class="bookline">Getting started<span>Chapter &nbsp; 06</span></div>
+<h2>Find your saves and mods</h2><p class="book-lead">The program, the original game data and your profile do different jobs. The profile is the part to keep when you replace the program.</p>
+
+<dl>
+<div><dt>Windows ZIP</dt><dd>Open the folder containing play.bat. The user folder beside it holds your settings, saves and optional mods. Extract a new version into a separate folder.</dd></div>
+<div><dt>Linux archive</dt><dd>Look in user beside play.sh. On Deck, saves and mods are shared with the desktop launcher. The Deck’s own settings live in user/steamdeck/options.cfg.</dd></div>
+<div><dt>Linux install</dt><dd>The AppImage and installed edition keep user data in ~/.local/share/openxcom3d and settings in ~/.config/openxcom3d. A shortcut to an older portable copy still opens its old profile.</dd></div>
+<div><dt>macOS</dt><dd>In Finder, choose Go → Go to Folder and enter ~/Library/Application Support/OpenXcom3D. A tilde means your own home folder.</dd></div>
+<div><dt>Original data</dt><dd>UFO/GEODATA is a useful check. If you see UFO/UFO/GEODATA, move the inner game folder up one level. The same check applies to TFTD. Keep the original file names.</dd></div>
+<div><dt>Campaigns</dt><dd>The save folders are xcom1 for UFO and xcom2 for TFTD. A major mod can have its own folder. Keep the matching version of the mod with your backup.</dd></div>
+<div><dt>Add a mod</dt><dd>Extract the mod into user/mods for a portable installation, or mods inside the profile above. Look for mods/ModName/metadata.yml. In Mods choose the right master and enable OpenXcom3D.</dd></div>
+</dl><aside class="book-note"><strong>Missing campaign?</strong> If a campaign disappears after an upgrade, check the selected master and the shortcut’s target before copying any files. A fresh profile can look like an empty campaign list.</aside>
+<nav class="page-links"><a href="#setup">← Previous</a><a href="#manual">Contents</a><a href="#campaign-loop">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>08</strong></div></article>
+<article class="sheet chapter group-2 illustrated" id="campaign-loop">
+<div class="bookline">Getting started<span>Chapter &nbsp; 07</span></div>
+<h2>From the globe to the ramp</h2><p class="book-lead">On the Geoscape the clock runs for the whole organisation. On the Battlescape each soldier has a personal budget of time units for the turn.</p>
+<figure class="scene"><div class="picture"><img src="img/city_dusk.png" alt="A city at dusk. The sky and the lights tell you more about conditions here than the marker on the globe did."></div><figcaption>A city at dusk. The sky and the lights tell you more about conditions here than the marker on the globe did.</figcaption></figure>
+<dl>
+<div><dt>A short game</dt><dd>Choose New Battle and pick a mission and terrain. Check your squad and equipment. You can experiment here without advancing a campaign.</dd></div>
+<div><dt>A campaign</dt><dd>New Game begins on the globe. Site a base, check personnel and stores, and assign a squad to a transport. Time advances research, construction and travel together. Slow the clock when a contact appears.</dd></div>
+<div><dt>At the site</dt><dd>Send the transport to a reachable mission. Read the briefing and review the inventory screen before deployment. Mods can change the objective and where the squad must finish. On the map, Ctrl+B recalls the briefing.</dd></div>
+<div><dt>Coming home</dt><dd>End Turn hands play to the other side. Aborting can leave people behind, so read the evacuation prompt. Back at base, review casualties and recovered items.</dd></div>
+</dl><aside class="book-note"><strong>Back at base</strong> A new discovery can change your next expedition. Check Research back at base and press U in battle to read the UFOPaedia entries you have already unlocked.</aside>
+<nav class="page-links"><a href="#profiles">← Previous</a><a href="#manual">Contents</a><a href="#first-turn">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>09</strong></div></article>
+<article class="sheet chapter group-2 illustrated numbered" id="first-turn">
+<div class="bookline">Getting started<span>Chapter &nbsp; 08</span></div>
+<h2>Your first turn</h2><p class="book-lead">Select a soldier on the map. Look for the white fence in both views below. Try the same exercise with a landmark outside your own transport.</p>
+<figure class="scene"><div class="picture"><img src="img/guide/map_camera.png" alt="Ondrej Masek sees the fence through the open ramp. Enable Map camera for the inset at the upper left."></div><figcaption>Ondrej Masek sees the fence through the open ramp. Enable Map camera for the inset at the upper left.</figcaption></figure>
+<dl>
+<div><dt>Enter the view</dt><dd>Press F8 or V, or click 3D. Move the mouse. Find your landmark and check its direction on the compass. Home looks straight ahead again.</dd></div>
+<div><dt>Take one step</dt><dd>Tap W and watch the time units (TU) change. A and D step sideways. S moves back. K kneels or stands.</dd></div>
+<div><dt>Use the interface</dt><dd>Press C or the middle mouse button to free the cursor. H shows the classic lower panel. Press C again to resume looking.</dd></div>
+<div><dt>Change soldier</dt><dd>Tab advances through the squad. Return to the map with F8 or V. It centres on the selected soldier. Backspace ends the turn for the whole squad.</dd></div>
+</dl><aside class="book-note"><strong>Practice run</strong> Try the turn twice. Use F5 to save before the first step, then F9 to reload where the campaign rules allow it. Try the same move on the map and compare the cost.</aside>
+<nav class="page-links"><a href="#campaign-loop">← Previous</a><a href="#manual">Contents</a><a href="#soldier-hud">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>10</strong></div></article>
+<article class="sheet chapter group-3 illustrated numbered" id="soldier-hud">
+<div class="bookline">Views and movement<span>Chapter &nbsp; 09</span></div>
+<h2>Read the soldier’s display</h2><p class="book-lead">You are looking through Ondrej’s eyes. A Sectoid has appeared on the road. Press C to free the pointer and inspect the controls.</p>
+<figure class="scene"><div class="picture"><img src="img/guide/hud.png" alt="Red identifies the unit under the crosshair. Blue at bottom left identifies your soldier."><svg aria-hidden="true" viewBox="0 0 1280 800"><path d="M115 91L71 48"/><circle cx="115" cy="91" r="23"/><text x="115" y="101">1</text><path d="M510 93L510 53"/><circle cx="510" cy="93" r="23"/><text x="510" y="103">2</text><path d="M1128 491L1207 491"/><circle cx="1128" cy="491" r="23"/><text x="1128" y="501">3</text><path d="M830 293L779 362"/><circle cx="830" cy="293" r="23"/><text x="830" y="303">4</text><path d="M368 565L316 626"/><circle cx="368" cy="565" r="23"/><text x="368" y="575">5</text></svg></div><figcaption>Red identifies the unit under the crosshair. Blue at bottom left identifies your soldier.</figcaption></figure>
+<dl>
+<div><dt>View controls</dt><dd>ISO opens the map, HUD the lower panel and INV the inventory.</dd></div>
+<div><dt>Squad strip</dt><dd>The highlighted number marks your soldier. Click a number to switch soldiers. Hover with the pointer free to inspect a card.</dd></div>
+<div><dt>Enemy list</dt><dd>These numbered contacts are separate from the squad strip. Press 1 to 9, or 0 for the tenth, to look toward a visible contact.</dd></div>
+<div><dt>Action readout</dt><dd>SNAP is selected. The display gives a 40% chance and a cost of 10 TU. Ondrej has 60 TU left, shown in green at bottom left.</dd></div>
+<div><dt>Soldier panel</dt><dd>R and L identify the two hands. The lower bars show the soldier’s condition. On this screen both hands say “no clips”.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> Press ] once to hide the 3D display, again for a clean picture, and a third time to restore it. If the classic lower panel is in the way, toggle H.</aside>
+<nav class="page-links"><a href="#first-turn">← Previous</a><a href="#manual">Contents</a><a href="#map-view">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>11</strong></div></article>
+<article class="sheet chapter group-3 illustrated numbered" id="map-view">
+<div class="bookline">Views and movement<span>Chapter &nbsp; 10</span></div>
+<h2>Read the map in 3DIso</h2><p class="book-lead">Turn on 3DIso in 3D View to rotate the battlefield while retaining the familiar tactical commands. The numbered squad buttons and the classic lower panel still work.</p>
+<figure class="scene"><div class="picture"><img src="img/guide/3diso-hud-tftd.png" alt="In this TFTD mission the small yellow arrow picks out the selected aquanaut near the hatch."><svg aria-hidden="true" viewBox="0 0 1280 800"><path d="M191 92L207 27"/><circle cx="191" cy="92" r="23"/><text x="191" y="102">1</text><path d="M656 95L656 30"/><circle cx="656" cy="95" r="23"/><text x="656" y="105">2</text><path d="M65 107L114 29"/><circle cx="65" cy="107" r="23"/><text x="65" y="117">3</text><path d="M385 617L435 686"/><circle cx="385" cy="617" r="23"/><text x="385" y="627">4</text></svg></div><figcaption>In this TFTD mission the small yellow arrow picks out the selected aquanaut near the hatch.</figcaption></figure>
+<dl>
+<div><dt>Camera controls</dt><dd>Use the curved arrows for quarter turns. With FREE off, Ctrl + right-drag rotates and Ctrl + middle-drag pans. In FREE, omit Ctrl.</dd></div>
+<div><dt>Squad strip</dt><dd>Select a numbered soldier or use the arrows at the ends. Press V for that soldier’s view. Alt shows the facing of visible units.</dd></div>
+<div><dt>Reset or swap art</dt><dd>F11 or the axis button resets a changed view. At the original angle and zoom, press again to switch art for this battle. 3DIso art sets the next battle’s default.</dd></div>
+<div><dt>Floor controls</dt><dd>Use the level arrows or roll the wheel to change floors. Ctrl + wheel zooms at the pointer. In FREE, right-drag also tilts the view.</dd></div>
+</dl><aside class="book-note"><strong>Check the floor</strong> If a roof hides the room, lower the displayed floor. In 1.20 the single-level view also hides downed markers from other floors.</aside>
+<nav class="page-links"><a href="#soldier-hud">← Previous</a><a href="#manual">Contents</a><a href="#movement">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>12</strong></div></article>
+<article class="sheet chapter group-3 illustrated" id="movement">
+<div class="bookline">Views and movement<span>Chapter &nbsp; 11</span></div>
+<h2>Plan a move</h2><p class="book-lead">The path preview shows the cost before you commit. On a new profile, Time Units and Energy are on and Arrows are off. An older profile can keep a different combination.</p>
+<figure class="with-detail"><div class="picture"><img src="img/guide/readiness-3diso.png" alt="The red message explains why the route stops here. The selected aquanaut cannot reach this tile this turn."></div><div class="detail"><div style="aspect-ratio:156/40"><img src="img/guide/readiness-3diso.png" style="width:820.5128%;left:-237.8205%;top:0.0000%" alt="The first four squad numbers. Blue marks time held in reserve, green the amount free to spend."></div><span>The first four squad numbers. Blue marks time held in reserve, green the amount free to spend.</span></div><figcaption>The red message explains why the route stops here. The selected aquanaut cannot reach this tile this turn.</figcaption></figure>
+<dl>
+<div><dt>Preview a route</dt><dd>Click the destination once to see the route and again to confirm. Change the three switches separately in Options → Battlescape → Path Preview.</dd></div>
+<div><dt>Keep a reserve</dt><dd>Hold apostrophe (&#x27;) in 3DIso, or toggle TU on the tactical map. Green keeps the reserve. Dashed amber spends it. A red cross marks an unreachable destination.</dd></div>
+<div><dt>Check the squad</dt><dd>Enable Soldier readiness under 3D View → Settings. Blue shows the reserve. Green turns yellow at a quarter of base TU free. An empty cartridge means the active item is empty.</dd></div>
+<div><dt>Read the numbers</dt><dd>With 42 TU left and 18 reserved, you have 24 to spend. A route costing 26 is affordable, but it uses 2 of the reserve. Check Energy as well.</dd></div>
+</dl><aside class="book-note"><strong>Controls</strong> U opens the UFOPaedia. If apostrophe is taken, rebind 3DIso movement range in Controls. In 1.20 the costs stay centred as you rotate, even with arrows off.</aside>
+<nav class="page-links"><a href="#map-view">← Previous</a><a href="#manual">Contents</a><a href="#eyes">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>13</strong></div></article>
+<article class="sheet chapter group-3 illustrated" id="eyes">
+<div class="bookline">Views and movement<span>Chapter &nbsp; 12</span></div>
+<h2>Doors, steps and lifts</h2><p class="book-lead">Look at the part of the room you want to use. The camera can move smoothly while the game continues to charge time units for individual actions.</p>
+<figure class="scene"><div class="picture"><img src="img/guide/ufo_shop_racks.png" alt="Close scenery can block a path even when you can see over it. Return to the map to check the destination."></div><figcaption>Close scenery can block a path even when you can see over it. Return to the map to check the destination.</figcaption></figure>
+<dl>
+<div><dt>Open a door</dt><dd>Face a nearby door and press O to open it without walking through. Walking into a door can open it and carry the soldier forward.</dd></div>
+<div><dt>Move precisely</dt><dd>Choose Movement → Tiles for one tile per press. The numeric keypad’s 8, 2, 4 and 6 step forward, back or sideways. Caps Lock toggles sprint.</dd></div>
+<div><dt>Look around</dt><dd>Enable Lean → Peek or Tilt, then hold left Shift with A or D. Home levels the view. Turning beyond the free head movement can cost TU if Turning costs TU is on.</dd></div>
+<div><dt>Change height</dt><dd>Page Up and Page Down move vertically where a lift, ladder or flight permits. B toggles suit flight with suitable equipment. Space jumps.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> Sprint and en passant (P) keep you moving past a new sighting. If incoming fire stops you, release the movement keys and press again. For a careful first walk, leave both off.</aside>
+<nav class="page-links"><a href="#movement">← Previous</a><a href="#manual">Contents</a><a href="#darkness">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>14</strong></div></article>
+<article class="sheet chapter group-3 illustrated" id="darkness">
+<div class="bookline">Views and movement<span>Chapter &nbsp; 13</span></div>
+<h2>After dark</h2><p class="book-lead">A warehouse looks very different through green night vision. Before changing the display, pick a landmark on the map such as a window or the corner of the transport.</p>
+<figure class="scene"><div class="picture"><img src="img/guide/night_vision_laser.png" alt="Night vision in a dark interior. Compare the detail under the crosshair with the edge of the room."></div><figcaption>Night vision in a dark interior. Compare the detail under the crosshair with the edge of the room.</figcaption></figure>
+<dl>
+<div><dt>Night vision</dt><dd>Press N or Scroll Lock to toggle night vision. On Steam Deck use L5. It is a useful way to read dark scenery. The squad still has to discover an enemy before its marker appears.</dd></div>
+<div><dt>Flashlight</dt><dd>F puts a spot of light where you look. R4 does the same on Deck. Move the view across the doorway to see which surfaces are close to you. This light only affects the 3D picture.</dd></div>
+<div><dt>Suit light</dt><dd>L changes the game’s personal lighting for the squad. This affects the light on the actual tiles and can make the soldiers easier to see at night.</dd></div>
+<div><dt>Tactical flare</dt><dd>T adds a light effect to the 3D view without spending TU. An inventory flare is a separate game item with its own rules.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> For the same unexplored areas in both views, set Fog of war in 3D to As map. Unseen terrain controls the appearance of the scenery beyond the familiar area.</aside>
+<nav class="page-links"><a href="#eyes">← Previous</a><a href="#manual">Contents</a><a href="#navigation">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>15</strong></div></article>
+<article class="sheet chapter group-3 illustrated" id="navigation">
+<div class="bookline">Views and movement<span>Chapter &nbsp; 14</span></div>
+<h2>Find your way back</h2><p class="book-lead">The corner map keeps your view of the room open. The full tactical map helps when the route takes several turns or the squad is split across levels.</p>
+<figure class="with-detail"><div class="picture"><img src="img/guide/minimap-tftd.png" alt="The inset follows the current soldier and floor. The full map is only a keypress away."></div><div class="detail"><div style="aspect-ratio:355/292"><img src="img/guide/minimap-tftd.png" style="width:360.5634%;left:0.0000%;top:-9.2466%" alt="The yellow arrow and the lighter cone show your position and view."></div><span>The yellow arrow and the lighter cone show your position and view.</span></div><figcaption>The inset follows the current soldier and floor. The full map is only a keypress away.</figcaption></figure>
+<dl>
+<div><dt>Corner map</dt><dd>Press Shift+M in first person. C releases the cursor. Roll the wheel over the inset to resize it. On Deck, hold L4 to toggle it and use L1 or R1 while the wheel is open to resize.</dd></div>
+<div><dt>Choose a style</dt><dd>In 3D View → Advanced → View and Camera, choose Top down for a floor plan or Isometric for raised walls. Set orientation to keep the picture fixed or turn it with your view.</dd></div>
+<div><dt>Read the symbols</dt><dd>Orange means a closed door. Cyan indicates stairs or a lift. The fading trail remembers up to 18 recent steps on this floor. Hostile dots follow squad visibility.</dd></div>
+<div><dt>Full map</dt><dd>M opens the tactical map. Tap L4 on Deck. Toggle TU there to see how far the selected soldier can move while keeping a reserve.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> In a maze, keep the map fixed and follow the trail back to the last junction. When you change floors, use the stairs or lift as your new landmark.</aside>
+<nav class="page-links"><a href="#darkness">← Previous</a><a href="#manual">Contents</a><a href="#aim">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>16</strong></div></article>
+<article class="sheet chapter group-4 illustrated" id="aim">
+<div class="bookline">Squad controls<span>Chapter &nbsp; 15</span></div>
+<h2>Read the crosshair</h2><p class="book-lead">The selected hand, action and time cost determine what a click will do. In first person, check the text at the crosshair whenever you change hands or select another soldier.</p>
+<figure class="scene"><div class="picture"><img src="img/guide/trajectory.png" alt="The trajectory preview shows the projected path from the game’s firing position. The view from the eye can differ."></div><figcaption>The trajectory preview shows the projected path from the game’s firing position. The view from the eye can differ.</figcaption></figure>
+<dl>
+<div><dt>Select an action</dt><dd>G changes hands. Q and E open the left and right hand menus. Use the wheel or J to cycle modes. Z selects Snap and X selects Aimed where available.</dd></div>
+<div><dt>Check the view</dt><dd>Hold the right button to zoom. A blocked or offset line can indicate an obstacle near the soldier. The first-person accuracy estimate depends on the selected aiming rules.</dd></div>
+<div><dt>Confirm or cancel</dt><dd>Left-click uses the selected action. When confirmation is enabled, check the marked target before clicking again. Right-click cancels a pending action.</dd></div>
+<div><dt>On the map</dt><dd>With 3DIso, hold Shift for one precise shot. Ctrl+Shift remains available for supported spray actions. Alt controls the camera.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> R reloads and I opens inventory. A mod can change the actions, costs and equipment available to a unit.</aside>
+<nav class="page-links"><a href="#navigation">← Previous</a><a href="#manual">Contents</a><a href="#friendlies">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>17</strong></div></article>
+<article class="sheet chapter group-4 illustrated" id="friendlies">
+<div class="bookline">Squad controls<span>Chapter &nbsp; 16</span></div>
+<h2>Friendly fire?</h2><p class="book-lead">In 1.20 Experimental, a blue question appears above and to the left of the crosshair when the preview puts another member of your squad at risk. Your click still works as before.</p>
+<figure class="with-detail"><div class="picture"><img src="img/guide/friendly-fire.png" alt="Look just above the range reading. A teammate is in the projected path even though the trajectory line is hidden."></div><div class="detail"><div style="aspect-ratio:328/126"><img src="img/guide/friendly-fire.png" style="width:390.2439%;left:-130.1829%;top:-261.1111%" alt="The blue question appears above the action readout."></div><span>The blue question appears above the action readout.</span></div><figcaption>Look just above the range reading. A teammate is in the projected path even though the trajectory line is hidden.</figcaption></figure>
+<dl>
+<div><dt>Direct path</dt><dd>The game checks where the projected shot stops. An intervening wall can stop it before a teammate. With paired shots the other hand’s path is checked too.</dd></div>
+<div><dt>Blast area</dt><dd>For a projected blast, the check includes squad members on the impact floor. Any occupied square of a large teammate can count. Cover may reduce the actual effect.</dd></div>
+<div><dt>Limits</dt><dd>The estimate cannot predict scatter, later explosions or every effect across floors. It excludes the acting soldier. An unmarked shot may still be dangerous.</dd></div>
+<div><dt>Change it</dt><dd>Open 3D View → Advanced → HUD → Friendly fire warning. It starts on and works independently of the laser and blast ring. A clean HUD hides it.</dd></div>
+</dl><aside class="book-note"><strong>Limit of the warning</strong> If the text appears, release the cursor or return to the map to check who is in front. You can change the order without paying an extra confirmation cost.</aside>
+<nav class="page-links"><a href="#aim">← Previous</a><a href="#manual">Contents</a><a href="#wheel">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>18</strong></div></article>
+<article class="sheet chapter group-4 illustrated" id="wheel">
+<div class="bookline">Squad controls<span>Chapter &nbsp; 17</span></div>
+<h2>The command wheel</h2><p class="book-lead">The same eight choices are available on the Deck and, in 1.20 Experimental, by mouse. Highlighting a choice shows what it would do before you commit.</p>
+<figure class="with-detail"><div class="picture"><img src="img/guide/desktop-wheel.png" alt="Here Aimed costs 34 TU and leaves 23. Choosing a mode is separate from confirming the action."></div><div class="detail"><div style="aspect-ratio:398/397"><img src="img/guide/desktop-wheel.png" style="width:321.6080%;left:-110.8040%;top:-50.8816%" alt="The centre shows the highlighted choice before you click."></div><span>The centre shows the highlighted choice before you click.</span></div><figcaption>Here Aimed costs 34 TU and leaves 23. Choosing a mode is separate from confirming the action.</figcaption></figure>
+<dl>
+<div><dt>Mouse</dt><dd>Press Shift+Q on the map or in first person. Move toward a sector and left-click. To cancel, click the centre, right-click or press Esc.</dd></div>
+<div><dt>Steam Deck</dt><dd>Touch the left pad, slide toward a sector and lift to rest. Click the pad or press A to confirm. Click the centre or press B to cancel.</dd></div>
+<div><dt>Aimed, Auto, Snap</dt><dd>Check TU cost and TU left. An accuracy estimate appears only with a visible unit under the first-person crosshair and the game’s accuracy rules. Grey choices explain the restriction.</dd></div>
+<div><dt>Other sectors</dt><dd>Grenade and Medic open the held item’s menu or take you to inventory. Flare uses a light effect in first person. Light and Akimbo toggle their respective functions when available.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> A packed item stays packed until you move it in inventory. The wheel checks the soldier and equipment again when you confirm.</aside>
+<nav class="page-links"><a href="#friendlies">← Previous</a><a href="#manual">Contents</a><a href="#kit">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>19</strong></div></article>
+<article class="sheet chapter group-4 illustrated" id="kit">
+<div class="bookline">Squad controls<span>Chapter &nbsp; 18</span></div>
+<h2>Hands and inventory</h2><p class="book-lead">Both views use one inventory. If a command goes missing, check the soldier’s name, active hand and selected action, in that order.</p>
+<figure class="scene"><div class="picture"><img src="img/guide/ufo_motion_scanner.png" alt="The motion scanner has a display of its own. The optional live mode keeps updating it as the battle advances."></div><figcaption>The motion scanner has a display of its own. The optional live mode keeps updating it as the battle advances.</figcaption></figure>
+<dl>
+<div><dt>Find an action</dt><dd>Q opens the left hand and E opens the right. G cycles usable hands and any built-in equipment. A vehicle or a mod creature can have actions even with empty hands.</dd></div>
+<div><dt>Inventory</dt><dd>I opens the inventory. Check the item’s location and the TU cost before moving it. R requests a compatible reload. To choose a particular ammunition type yourself, use the inventory.</dd></div>
+<div><dt>Two hands</dt><dd>Y toggles Akimbo where the equipment permits it. The selected style determines which items can be paired. Check both counters on the display because each hand has its own supply.</dd></div>
+<div><dt>Scanner</dt><dd>A normal scan is a snapshot of movement. Live motion scanner keeps the display active as you move and through the other side’s turn. The X-Com Files attack dog can use its built-in scanner from the upper-right menu.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> A wheel sector can take you to inventory when the item is still in a pack. Move the item to a usable slot, close inventory and check the new action before continuing.</aside>
+<nav class="page-links"><a href="#wheel">← Previous</a><a href="#manual">Contents</a><a href="#casualties">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>20</strong></div></article>
+<article class="sheet chapter group-4 illustrated" id="casualties">
+<div class="bookline">Squad controls<span>Chapter &nbsp; 19</span></div>
+<h2>When someone goes down</h2><p class="book-lead">A body on the ground can be an unconscious squad member. Check the unit information and the hit log before you decide what happened.</p>
+<figure class="scene"><div class="picture"><img src="img/guide/ufo_medikit_teammate.png" alt="Medi-kit selected in first person. The name beside the crosshair identifies the intended patient."></div><figcaption>Medi-kit selected in first person. The name beside the crosshair identifies the intended patient.</figcaption></figure>
+<dl>
+<div><dt>Find the unit</dt><dd>Ctrl+H opens hit history. On Deck use R5. If the optional kill feed is on, a gold sleep symbol marks a knockout. Check the displayed floor in 3DIso before looking for a downed marker.</dd></div>
+<div><dt>Standing patient</dt><dd>Select a soldier with a medi-kit in hand. Aim at a neighbouring unit, including a diagonal neighbour. The game can charge for turning to face the patient. Check the displayed name.</dd></div>
+<div><dt>At your feet</dt><dd>For a body on the ground, move onto its tile and look down. A body in the next square is out of reach for this action. The standard kit cannot treat its own user, although some mods allow it.</dd></div>
+<div><dt>Read the result</dt><dd>Use the kit’s own panel to check remaining uses and wound counts. With Blood trails enabled, drops stop once all fatal wounds are treated. Old marks on the floor can remain.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> On the readiness strip, a pulsing red edge means fire or a fatal wound. It is a prompt to inspect the unit. A grey strip with a tick means you marked the unit done.</aside>
+<nav class="page-links"><a href="#kit">← Previous</a><a href="#manual">Contents</a><a href="#feedback">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>21</strong></div></article>
+<article class="sheet chapter group-4 illustrated" id="feedback">
+<div class="bookline">Squad controls<span>Chapter &nbsp; 20</span></div>
+<h2>Follow the action</h2><p class="book-lead">Choose how much the camera moves during a shot and how much information stays on the screen afterwards. The same projectile camera settings apply to both isometric views.</p>
+<figure class="with-detail"><div class="picture"><img src="img/guide/ufo_quick_death_card.png" alt="Fred Katunda has the view now. The small red image belongs to Ondrej, the soldier you met on page 7."></div><div class="detail"><div style="aspect-ratio:558/449"><img src="img/guide/ufo_quick_death_card.png" style="width:229.3907%;left:-9.8566%;top:-12.2494%" alt="The skull on the squad strip and the DECEASED card confirm the loss."></div><span>The skull on the squad strip and the DECEASED card confirm the loss.</span></div><figcaption>Fred Katunda has the view now. The small red image belongs to Ondrej, the soldier you met on page 7.</figcaption></figure>
+<dl>
+<div><dt>Steady camera</dt><dd>Under Options → Advanced → OXC → Battlescape, set Projectile camera to Fixed to keep the view still. Hold Alt when confirming a shot for a single fixed action.</dd></div>
+<div><dt>Track a burst</dt><dd>Smart leaves visible targets in place. For a distant target it moves once and returns once. Pan to keep the new view. Classic follows individual rounds.</dd></div>
+<div><dt>Read the log</dt><dd>Ctrl+H opens hit history. Ctrl+Alt+H opens the turn diary. On Deck press R5 for hit history. Detailed hit log adds information when enabled.</dd></div>
+<div><dt>Kill feed</dt><dd>Enable the optional feed for recent kills and knockouts. It reports squad losses and events in sight. A gold sleep symbol marks a knockout. Thanks to tapahob for this feature.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> For less camera movement, start with Fixed. You can also reduce the helmet camera’s signal effects under Camera artifacts.</aside>
+<nav class="page-links"><a href="#casualties">← Previous</a><a href="#manual">Contents</a><a href="#seabed">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>22</strong></div></article>
+<article class="sheet chapter group-5 illustrated" id="seabed">
+<div class="bookline">Worlds and settings<span>Chapter &nbsp; 21</span></div>
+<h2>Below the surface</h2><p class="book-lead">One day you step out of the Triton onto the deck of a ship. On the next call, you find yourself suspended several levels above the seabed.</p>
+<figure class="scene"><div class="picture"><img src="img/guide/tftd_ruins.png" alt="Terror from the Deep. The cyan columns give this aquanaut a landmark to recognise on the way back."></div><figcaption>Terror from the Deep. The cyan columns give this aquanaut a landmark to recognise on the way back.</figcaption></figure>
+<dl>
+<div><dt>Read the depth</dt><dd>The shallowest underwater missions retain the familiar colours. Deeper missions shift the 3D palette. If you need a point of comparison, check a familiar suit or the light around the transport.</dd></div>
+<div><dt>Check the level</dt><dd>B toggles movement through the water for a suitable suit. Look for SWIM. Page Up and Page Down change your soldier’s height where allowed. The wheel on the map changes the floor you are viewing.</dd></div>
+<div><dt>Find the hatch</dt><dd>Open the inset with Shift+M and locate the last stairs or lift. If your route disappears after a change of level, use M to inspect the full map and check which floor holds the entrance.</dd></div>
+<div><dt>Weather</dt><dd>With Particles set to All you should see ambient bubbles. Effects can still show bubbles on particular units or tiles. In 1.20, rain reaches an open deck and stays outside a sealed cabin.</dd></div>
+</dl><aside class="book-note"><strong>Triton logbook  /  Fiction</strong> “We counted the portholes twice on the way out. Coming back, we discovered the ship had another side.”</aside>
+<nav class="page-links"><a href="#feedback">← Previous</a><a href="#manual">Contents</a><a href="#field-files">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>23</strong></div></article>
+<article class="sheet chapter group-5 illustrated" id="field-files">
+<div class="bookline">Worlds and settings<span>Chapter &nbsp; 22</span></div>
+<h2>The identification desk</h2><p class="book-lead">Back at base, each research project adds a little to the picture. Here are four entries drawn from the UFO and TFTD archives.</p>
+<figure class="scene"><div class="picture"><img src="img/guide/cyberdisc.png" alt="A Cyberdisc rises above a ridge in an early OpenXcom3D build. The label at the crosshair confirms the sighting."></div><figcaption>A Cyberdisc rises above a ridge in an early OpenXcom3D build. The label at the crosshair confirms the sighting.</figcaption></figure>
+<dl>
+<div><dt>Sectoid</dt><dd>Two grey figures can look identical from the ramp. Their ranks matter. The senior Sectoids can influence minds.</dd></div>
+<div><dt>Cyberdisc</dt><dd>A little flying saucer can be a unit in its own right. The Cyberdisc is a machine associated with the Sectoids. Its lack of a blood trail fits its mechanical nature.</dd></div>
+<div><dt>Aquatoid</dt><dd>The enormous eyes look oddly familiar. The Aquatoid’s resemblance to the Sectoid is one of the mysteries the underwater research team can investigate.</dd></div>
+<div><dt>Lobster Man</dt><dd>The aquanauts named this six-limbed giant after a lobster. Beneath the shell the research team found a titanium skeleton and eyes protected by hard plastic.</dd></div>
+</dl><aside class="book-note"><strong>From the archives</strong> In UFO, a civilian who gets back up after meeting a Chryssalid may be carrying an egg. In X-Piratez the Bootypedia tells a different history of Earth.</aside>
+<nav class="page-links"><a href="#seabed">← Previous</a><a href="#manual">Contents</a><a href="#models">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>24</strong></div></article>
+<article class="sheet chapter group-5 illustrated" id="models">
+<div class="bookline">Worlds and settings<span>Chapter &nbsp; 23</span></div>
+<h2>Sprites and voxel units</h2><p class="book-lead">The art of the original game or mod supplies the characters. Choose Voxel units to change how their shapes are drawn. The 3DIso art setting controls a different choice.</p>
+<figure class="scene"><div class="picture"><img src="img/guide/coelacanth.png" alt="TFTD’s Coelacanth. Follow the large rear wheels through the eight first-person angles in the bottom row."></div><figcaption>TFTD’s Coelacanth. Follow the large rear wheels through the eight first-person angles in the bottom row.</figcaption></figure>
+<dl>
+<div><dt>Sprites</dt><dd>With Voxel units off in 1.20, supported vehicles and mounted or fixed turrets use eight eye-level angles in first person. Vehicles without matching artwork use their original sprites.</dd></div>
+<div><dt>Voxel units</dt><dd>The game builds models from the available artwork. Look at a creature’s silhouette as it turns or walks. The first build can take longer.</dd></div>
+<div><dt>Overrides</dt><dd>The new first-person vehicle art leaves classic iso and 3DIso artwork alone. In X-Piratez the Church units keep the original sprite colours. Voxel highlights are softer.</dd></div>
+<div><dt>Visual effects</dt><dd>Gore controls the cosmetic aftermath. In 1.20, overkill effects use the mod’s threshold. Particles → All includes ambient underwater bubbles in TFTD.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> A vehicle can have separate hull and turret directions. The TURRET button turns just the mount. You can also bind Turret only (tanks) under Controls.</aside>
+<nav class="page-links"><a href="#field-files">← Previous</a><a href="#manual">Contents</a><a href="#preferences">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>25</strong></div></article>
+<article class="sheet chapter group-5 text-page" id="preferences">
+<div class="bookline">Worlds and settings<span>Chapter &nbsp; 24</span></div>
+<h2>Choose your settings</h2><p class="book-lead">Open Options → 3D View from the main menu or a battle. Settings contains the common choices. Advanced groups individual options. Controls lets you change bindings. Search by a word you remember.</p>
+
+<dl>
+<div><dt>Gameplay</dt><dd>Try Extended+ for the map camera and aiming aids. FAITHFUL stays closer to OXCE. TACTICUS adds information such as the rangefinder and step costs.</dd></div>
+<div><dt>Other presets</dt><dd>XMbl changes movement and aiming, enables 3DIso, weather and voxel units and sets render scale to 50%. FullQoL enables a broad set of conveniences. FPS changes movement and shooting rules.</dd></div>
+<div><dt>Preview</dt><dd>In 1.20, choose Recommended game options to compare your values with the proposed ones. They include map scales and path costs. Mod-locked settings stay untouched.</dd></div>
+<div><dt>Apply and undo</dt><dd>Apply changes the listed entries. Choose Undo to review the last changes and Restore to reverse them. Later manual edits are preserved. Save with OK or discard edits with Cancel.</dd></div>
+<div><dt>HUD</dt><dd>Soldier readiness is on the first settings page. In Advanced, find Friendly fire warning under HUD. HUD icon style can follow the view with Respective or use OXCE or 3D throughout.</dd></div>
+<div><dt>Scroll lists</dt><dd>Click a scrollbar arrow for one row or hold it to repeat. Right-click for the end of the list in that direction. Check Controls if a default shortcut does something else.</dd></div>
+<div><dt>Map or camera</dt><dd>The first-person minimap and map camera are separate options. Live command feed (debug) replaces normal iso for testing. Leave it off for everyday play.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> After choosing a gameplay preset, check the rendering options before adjusting performance. Use the same save to compare settings.</aside>
+<nav class="page-links"><a href="#models">← Previous</a><a href="#manual">Contents</a><a href="#speed">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>26</strong></div></article>
+<article class="sheet chapter group-5 illustrated" id="speed">
+<div class="bookline">Worlds and settings<span>Chapter &nbsp; 25</span></div>
+<h2>Image quality and frame rate</h2><p class="book-lead">Resolution and render scale affect the amount of work needed for a frame. The Geoscape and Battlescape scales also affect the size of the interface. Check which setting you are changing.</p>
+<figure class="with-detail"><div class="picture"><img src="img/guide/performance-panel.png" alt="The upper-left line reports a test scene. Compare frame times on your own machine at the same spot in a save."></div><div class="detail"><div style="aspect-ratio:302/65"><img src="img/guide/performance-panel.png" style="width:423.8411%;left:0.0000%;top:0.0000%" alt="From left to right, read FPS, frame time, renderer, view size and scale."></div><span>From left to right, read FPS, frame time, renderer, view size and scale.</span></div><figcaption>The upper-left line reports a test scene. Compare frame times on your own machine at the same spot in a save.</figcaption></figure>
+<dl>
+<div><dt>Measure</dt><dd>Press F7 to cycle compact FPS, performance details and off in 1.20. The line gives average frame time, renderer, resolution and effective scale. Around 16.7 ms means 60 FPS and 33.3 ms means 30.</dd></div>
+<div><dt>GPU detail</dt><dd>Medium uses Display at 67% render scale. High uses 100% and adds lighting effects. If motion slows, try Auto or a lower render scale before reducing the interface size.</dd></div>
+<div><dt>Large battles</dt><dd>In X-Piratez’s Chem Town, linked explosions can slow the simulation even at lower resolutions. Leave Instant chain explosions off to spread the work across frames.</dd></div>
+<div><dt>Steam Deck</dt><dd>The launcher targets 1280×800 handheld or 1920×1080 with a Full HD primary display. Restart after docking. Use --handheld or --1080p to force the output.</dd></div>
+</dl><aside class="book-note"><strong>Reporting a slowdown</strong> Test a quiet turn and a busy one. If the dip is brief, include a save from just before it happens. A single average can hide a short pause.</aside>
+<nav class="page-links"><a href="#preferences">← Previous</a><a href="#manual">Contents</a><a href="#inside-oxce">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>27</strong></div></article>
+<article class="sheet chapter group-6 illustrated" id="inside-oxce">
+<div class="bookline">Inside the engine<span>Chapter &nbsp; 26</span></div>
+<h2>One battle, three views</h2><p class="book-lead">Select a soldier on the map. Remember the time units, open a door, then press V. The door stays open and the same soldier has already paid for the action. That is the simplest way to see how OpenXcom3D fits together.</p>
+<figure class="schematic"><svg role="img" aria-label="The game data feeds one OXCE battle. The views show its state and send orders back." viewBox="0 0 800 272"><rect width="800" height="272" rx="10" fill="#0b1c30"/><g transform="translate(24 18)" font-family="Arial,sans-serif"><rect width="752" height="64" rx="5" fill="#20354b"/><path d="M0 0v64" stroke="#94c8ff" stroke-width="6"/><text x="15" y="40" fill="#94c8ff" font-family="monospace" font-size="21">01</text><text x="65" y="40" fill="#94c8ff" font-size="22" font-weight="bold">Original data + mods</text><text x="334" y="40" fill="white" font-size="21">Terrain, artwork, rules and scripts</text></g><g transform="translate(24 104)" font-family="Arial,sans-serif"><rect width="752" height="64" rx="5" fill="#20354b"/><path d="M0 0v64" stroke="#71e2ce" stroke-width="6"/><text x="15" y="40" fill="#71e2ce" font-family="monospace" font-size="21">02</text><text x="65" y="40" fill="#71e2ce" font-size="22" font-weight="bold">OXCE battle</text><text x="334" y="40" fill="white" font-size="21">Units, time, sight and terrain changes</text></g><g transform="translate(24 190)" font-family="Arial,sans-serif"><rect width="752" height="64" rx="5" fill="#20354b"/><path d="M0 0v64" stroke="#ffd071" stroke-width="6"/><text x="15" y="40" fill="#ffd071" font-family="monospace" font-size="21">03</text><text x="65" y="40" fill="#ffd071" font-size="22" font-weight="bold">OpenXcom3D</text><text x="334" y="40" fill="white" font-size="21">Input and views of the same battle</text></g><path d="M389 88h22l-11 11zM373 174h22l-11 11zM405 185h22l-11-11z" fill="#a4bdce"/></svg><figcaption>An order and the resulting change travel through the same running battle.</figcaption></figure>
+<dl>
+<div><dt>Original files</dt><dd>Your original UFO and TFTD files stay untouched. OpenXcom Extended (OXCE) reads the maps, graphics and sounds. A mod can supply its own assets, rules and scripts. Keep the originals when you upgrade.</dd></div>
+<div><dt>Shared simulation</dt><dd>OXCE maintains the campaign, turn order, units, visibility and map. Its battle code handles pathfinding, action costs, reactions and damage. Changing cameras does not run a second simulation.</dd></div>
+<div><dt>What is patched</dt><dd>OpenXcom3D ships a patched OXCE executable and a matching add-on. The patch connects input, rendering and battle events. Some settings, including falling damage, can change play across views.</dd></div>
+<div><dt>Saves</dt><dd>Save the campaign through the normal game menu. Reopen it with the same game and mods. A saved game contains the state of the campaign, not a copy of the artwork or the mod installation.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> For a reproducible report, name the executable version as well as the active mods. An unmodified OXCE executable will not supply the 3D controls.</aside>
+<div class="book-links"><a href="https://github.com/b0realis/OpenXcom3D">OpenXcom3D source</a> <a href="https://github.com/b0realis/OpenXcom3D/blob/main/openxcom3d.patch">Engine patch</a></div>
+<nav class="page-links"><a href="#speed">← Previous</a><a href="#manual">Contents</a><a href="#renderer">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>28</strong></div></article>
+<article class="sheet chapter group-6 illustrated" id="renderer">
+<div class="bookline">Inside the engine<span>Chapter &nbsp; 27</span></div>
+<h2>How a tile becomes a room</h2><p class="book-lead">The same sea floor appears twice below. Compare the edges of the hull and the equipment along the walls. The camera and artwork can change while the floor plan stays put.</p>
+<figure><div class="art-pair"><img src="img/guide/3diso-original-art-tftd.png" alt="Original isometric artwork"><img src="img/guide/3diso-3d-art-tftd.png" alt="Reconstructed 3D surfaces"></div><figcaption>The same TFTD scene in 3DIso. Original artwork on the left and reconstructed 3D surfaces on the right.</figcaption></figure>
+<dl>
+<div><dt>Tiles and voxels</dt><dd>OXCE builds a map from floors, wall sections and objects. A standard tile spans 16 × 16 × 24 small cells called voxels. A drawing can extend beyond the cells the game treats as solid.</dd></div>
+<div><dt>Seeing a surface</dt><dd>The renderer traces rays through the scene to find the visible surfaces. This is called ray casting. Each face takes its colours from game or mod artwork. Turning the camera can expose the back of a wall.</dd></div>
+<div><dt>Units</dt><dd>With sprites, the game chooses a view for the unit’s facing. With Voxel units, the add-on builds a volume from sprite poses. The model you see and the game’s test for a hit serve different purposes.</dd></div>
+<div><dt>Two cameras</dt><dd>In first person, nearby objects loom large. In 3DIso the camera looks along parallel lines, so a distant tile stays the same size as a near one. Turn the map to compare objects hidden behind walls.</dd></div>
+<div><dt>Two renderers</dt><dd>The CPU can trace the rays itself. With GPU rendering active, a shader on the graphics card does that work in parallel. In 1.20 press F7 to see which renderer is active. Compare them at the same resolution and scale.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> Try F11 at the original 3DIso angle. If the camera has moved, the first press restores the angle. Press again to compare the artwork.</aside>
+<nav class="page-links"><a href="#inside-oxce">← Previous</a><a href="#manual">Contents</a><a href="#chem-town">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>29</strong></div></article>
+<article class="sheet chapter group-6 illustrated" id="chem-town">
+<div class="bookline">Inside the engine<span>Chapter &nbsp; 28</span></div>
+<h2>When Chem Town lights up</h2><p class="book-lead">One tank goes up in X-Piratez. For the next few seconds the renderer has to keep up with a changing map. Look past the flash and you can see which parts of the plant have disappeared.</p>
+<figure class="scene"><div class="picture"><img src="img/guide/chem-town.png" alt="Chain reaction in Chem Town, X-Piratez. The tanks, smoke and buildings change throughout the sequence."></div><figcaption>Chain reaction in Chem Town, X-Piratez. The tanks, smoke and buildings change throughout the sequence.</figcaption></figure>
+<dl>
+<div><dt>The map changes</dt><dd>The battle resolves damage to terrain. A wall can turn into rubble and an intact floor can give way. Those changes affect light, visibility and the routes your crew can take.</dd></div>
+<div><dt>The first flash</dt><dd>Experimental 2 prepares common explosion artwork and smoke earlier. A little more work happens when the view opens, leaving less to load during the first flash.</dd></div>
+<div><dt>Later blasts</dt><dd>The renderer checks whole rows of voxels for exposed surfaces on changed terrain. The game reuses lighting work where possible. It can show more intermediate frames while a long chain unfolds.</dd></div>
+<div><dt>Try it on Deck</dt><dd>Start at 1280 × 800 with Instant chain explosions off. Press F7 until frame time appears. A 16.7 ms frame corresponds to 60 FPS and a 33.3 ms frame to 30 FPS. Averages can hide a single long frame.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> To report a hitch, keep the save from just before the chain and give the view, render scale, mod version and action that started it.</aside>
+<nav class="page-links"><a href="#renderer">← Previous</a><a href="#manual">Contents</a><a href="#handheld">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>30</strong></div></article>
+<article class="sheet chapter group-7 text-page" id="handheld">
+<div class="bookline">Platforms and versions<span>Chapter &nbsp; 29</span></div>
+<h2>Steam Deck</h2><p class="book-lead">In Desktop Mode run play-deck.sh once, then add that script to Steam as a non-Steam game. In Controller settings → Templates, apply OpenXcom3D - Deck. Leave Controller support on and Controller layout on Auto.</p>
+<svg class="deck-guide" role="img" aria-label="View on the left opens the menu. Menu on the right switches views. The left pad opens the wheel and the right pad points or looks." viewBox="0 0 760 145">
+<rect x="200" y="6" width="360" height="132" rx="38" fill="#152339"/>
+<rect x="269" y="14" width="222" height="116" rx="4" fill="#30465d"/>
+<rect x="276" y="19" width="208" height="106" rx="3" fill="#091827"/>
+<g fill="#ffbd5b"><rect x="243" y="14" width="17" height="9" rx="4"/><rect x="500" y="14" width="17" height="9" rx="4"/></g>
+<g fill="#39556c" stroke="#7990a5" stroke-width="2"><circle cx="242" cy="50" r="13"/><circle cx="518" cy="50" r="13"/></g>
+<path d="M288 73h184 M380 26v91" stroke="#325868"/><circle cx="380" cy="73" r="24" fill="none" stroke="#5ebfc5" stroke-width="2"/>
+<path d="M367 73h26 M380 60v26" stroke="#ffbd5b" stroke-width="2"/>
+<g fill="#194e61" stroke="#64d8d1" stroke-width="2"><rect x="224" y="73" width="34" height="34" rx="5"/><rect x="502" y="73" width="34" height="34" rx="5"/></g>
+<path d="M164 18h86 M596 18h-86" stroke="#e5a749" stroke-width="2"/>
+<path d="M164 90h68 M596 90h-68" stroke="#37a9ae" stroke-width="2"/>
+<g fill="currentColor" font-family="Arial,sans-serif" font-size="21">
+<g font-weight="bold"><text x="0" y="25">View</text><text x="0" y="96">Left pad</text>
+<text x="610" y="25">Menu</text><text x="610" y="96">Right pad</text></g>
+<text x="0" y="52">Escape</text><text x="0" y="123">Wheel</text>
+<text x="610" y="52">Switch views</text><text x="610" y="123">Point or look</text></g></svg>
+<dl>
+<div><dt>Menu / View</dt><dd>Menu switches views. Tap View for Escape. Hold View to open the wheel, move the right stick and press A to confirm.</dd></div>
+<div><dt>Left pad</dt><dd>Touch for the wheel, slide to choose and click or press A to confirm. Lifting your finger keeps the selection. Click the centre or press B to cancel.</dd></div>
+<div><dt>Left stick / L3</dt><dd>Walk in first person. In 3DIso, flick left or right for 90° turns, up or down for floors. Centre between steps. Click for FREE and pan.</dd></div>
+<div><dt>Right pad / stick</dt><dd>Point on the map, move to an edge to scroll and look around in first person. In FREE the right stick rotates and tilts. R3 resets 3DIso or releases the first-person cursor.</dd></div>
+<div><dt>R2 / L2</dt><dd>Select or right-click on the map. In first person, use R2 for the current action and L2 to zoom. If one pull registers twice, set R2 to Simple Threshold in Steam Input and disable Turbo.</dd></div>
+<div><dt>A, B, X, Y</dt><dd>On the map these select, go back, kneel and open inventory. In first person they jump, kneel, reload and open inventory. A, B, Menu or a trigger skips the intro.</dd></div>
+<div><dt>D-pad</dt><dd>Up and down change floor or height. Left and right rotate 3DIso or select a hand in first person.</dd></div>
+<div><dt>L1 / R1</dt><dd>Previous or next soldier. With the wheel open in first person, resize the inset map.</dd></div>
+<div><dt>Rear buttons</dt><dd>Tap L4 for the full map or hold for the first-person inset. R4 switches the flashlight, L5 night vision and R5 hit history.</dd></div>
+</dl><aside class="book-note"><strong>Steam Input</strong> If only the pointer works, check the template on the shortcut you launched. In 1.20 the launcher keeps both map scales after the first run. On 1.19 it reapplies its own scales.</aside>
+<nav class="page-links"><a href="#chem-town">← Previous</a><a href="#manual">Contents</a><a href="#gamepads">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>31</strong></div></article>
+<article class="sheet chapter group-7 illustrated" id="gamepads">
+<div class="bookline">Platforms and versions<span>Chapter &nbsp; 30</span></div>
+<h2>Gamepads and text entry</h2><p class="book-lead">For a standard gamepad choose Controller layout → Gamepad. Xbox names come first below, with the PlayStation equivalent second. Steam Controller users can select a Gamepad layout in Steam Input and map the right pad to the right stick.</p>
+<figure class="scene"><div class="picture"><img src="img/guide/controller-keyboard.png" alt="Choose a text field with the pad to open the mini keyboard. Select a key with a stick or the D-pad."></div><figcaption>Choose a text field with the pad to open the mini keyboard. Select a key with a stick or the D-pad.</figcaption></figure>
+<dl>
+<div><dt>Sticks</dt><dd>On the map, point with the left stick and scroll with the right. In first person walk with the left and look with the right. R3 frees the pointer and L3 jumps.</dd></div>
+<div><dt>A / Cross</dt><dd>Select or use the current action. RT / R2 also confirms. B / Circle goes back or kneels in first person. X / Square reloads there. Y / Triangle opens inventory.</dd></div>
+<div><dt>Switch views</dt><dd>Back / Share switches between map and first person. Start / Options opens the menu. The shoulder buttons step through soldiers.</dd></div>
+<div><dt>Text entry</dt><dd>A / Cross types. X / Square deletes the previous character. Y / Triangle changes case. The shoulder buttons move the caret. Choose Done to accept.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> Release the controls after changing screens. Input resumes when the pad returns to neutral. If a stick drifts, raise Controller deadzone under Advanced → Controller.</aside>
+<nav class="page-links"><a href="#handheld">← Previous</a><a href="#manual">Contents</a><a href="#release-120">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>32</strong></div></article>
+<article class="sheet chapter group-7 text-page" id="release-120">
+<div class="bookline">Platforms and versions<span>Chapter &nbsp; 31</span></div>
+<h2>What’s new in 1.20</h2><p class="book-lead">1.19 “polish &amp; couch” is the stable release. Choose 1.20 Experimental 2 to try these changes. Back up your profile first.</p>
+
 <dl>
 <div><dt>Squad safety</dt><dd>A blue “Friendly fire?” beside the first-person crosshair warns when a projected shot or blast puts another squad member at risk. You decide whether to continue.</dd></div>
 <div><dt>Command wheel</dt><dd>Press Shift+Q with a mouse or use the left pad on Steam Deck. Highlight a shot to check its cost and remaining time units. Unavailable choices explain why.</dd></div>
@@ -525,167 +919,13 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Frame rate</dt><dd>Chain explosions can stay on the GPU. Cycle F7 to the single-line display for frame time, renderer, resolution and effective scale. GPU Medium shows the correct 67% scale.</dd></div>
 <div><dt>Preferences</dt><dd>Preview and undo Recommended game options. The Deck launcher applies initial map scales once and remembers later Geoscape and Battlescape choices.</dd></div>
 <div><dt>Combat feedback</dt><dd>Overkill effects respect the mod’s threshold. Direct reaction kills skip the extra turn before collapse. In 3DIso, downed markers respect single-level view and movement costs stay centred during rotation.</dd></div>
-</dl><div class="book-note">Already using 1.20 Experimental? Download the updated package again. The file names stay the same between hotfixes.</div><nav class="page-links"><a href="#manual">← Contents</a><a href="#manual">All chapters</a><a href="#setup">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 03</span></div></article>
-<article class="sheet chapter" id="setup">
-<div class="bookline">Chapter 02<span>OpenXcom3D</span></div>
-<h2>Install and upgrade</h2><p class="book-lead">You need your own copy of UFO: Enemy Unknown or Terror from the Deep. The downloads provide the engine and add-on. The original game data and large mods come separately.</p>
-<dl>
-<div><dt>Windows</dt><dd>Extract the whole Windows ZIP to a writable folder. Run play.bat from the extracted folder. Keep the launcher, bin and data folders together.</dd></div>
-<div><dt>Linux</dt><dd>Extract the x86-64 archive and run ./play.sh. For the single-file AppImage, make it executable and launch it. Use the archive for the Deck template.</dd></div>
-<div><dt>macOS</dt><dd>Unzip the universal build and open OpenXcom3D.app. If macOS blocks the first launch, verify the download and use Privacy &amp; Security → Open Anyway. The package also includes game-specific launchers.</dd></div>
-<div><dt>Steam Deck</dt><dd>In Desktop Mode, unpack the Linux archive and run ./play-deck.sh once. See the Steam Deck chapter before switching to Game Mode.</dd></div>
-<div><dt>Original data</dt><dd>Let the launcher find your Steam installation. If it misses a game, supply a UFO or TFTD folder in the profile. GEODATA, GEOGRAPH and MAPS should be directly inside it.</dd></div>
-<div><dt>Mods</dt><dd>Place the extracted mod folder under mods in your profile. Check that metadata.yml is just inside the mod folder. Enable the matching game or mod and OpenXcom3D in the Mods screen.</dd></div>
-<div><dt>Upgrading</dt><dd>Back up your profile including options, saves and mods. Keep the old build until you have opened a copied save in the new version. Avoid overwriting your only save while testing.</dd></div>
-</dl><div class="book-note">The online guide has separate setup steps for each operating system. Pick your platform there to see the exact folders and launch commands.</div><nav class="page-links"><a href="#release-120">← Previous</a><a href="#manual">All chapters</a><a href="#first-turn">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 04</span></div></article>
-<article class="sheet chapter illustrated" id="first-turn">
-<div class="bookline">Chapter 03<span>OpenXcom3D</span></div>
-<h2>Your first turn</h2><p class="book-lead">Start a battle and select a soldier on the map. You can play the whole mission here or switch views as often as you like. Both views share the same turn and the same soldier.</p>
-<figure><img src="img/guide/hud.png" alt="The squad bar runs across the top. The selected soldier’s equipment and condition appear below."><figcaption>The squad bar runs across the top. The selected soldier’s equipment and condition appear below.</figcaption></figure>
-<dl>
-<div><dt>Enter the view</dt><dd>Press F8 or V, or click 3D. Move the mouse to look around. The compass helps you match the scene to the map.</dd></div>
-<div><dt>Take one step</dt><dd>Tap W and watch the time units (TU) change. A and D step sideways. S moves back. K kneels or stands.</dd></div>
-<div><dt>Use the interface</dt><dd>Press C or the middle mouse button to free the cursor. H shows the classic lower panel. Press C again to resume looking.</dd></div>
-<div><dt>Change soldier</dt><dd>Tab advances through the squad. Return with F8 or V. On the map, Ctrl+B recalls the mission briefing. Backspace ends your turn.</dd></div>
-</dl><div class="book-note">Try the first turn twice with a quick save. F5 saves and F9 reloads where the campaign rules allow it.</div><nav class="page-links"><a href="#setup">← Previous</a><a href="#manual">All chapters</a><a href="#map-view">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 05</span></div></article>
-<article class="sheet chapter illustrated" id="map-view">
-<div class="bookline">Chapter 04<span>OpenXcom3D</span></div>
-<h2>Read the map in 3DIso</h2><p class="book-lead">Turn on 3DIso in 3D View to rotate the battlefield while retaining the familiar tactical commands. The numbered squad buttons and the classic lower panel still work.</p>
-<figure><img src="img/guide/3diso-rotated-tftd.png" alt="A rotated TFTD interior. A different viewing angle helps separate the walls from the doors."><figcaption>A rotated TFTD interior. A different viewing angle helps separate the walls from the doors.</figcaption></figure>
-<dl>
-<div><dt>Turn and pan</dt><dd>Use the curved arrows for quarter turns. With FREE off, Ctrl + right-drag rotates and Ctrl + middle-drag pans. A click without dragging keeps its ordinary action.</dd></div>
-<div><dt>Adjust the view</dt><dd>Roll the mouse wheel to change floors. Ctrl + wheel zooms at the pointer. In FREE, right-drag turns and tilts, and middle-drag pans.</dd></div>
-<div><dt>Reset or swap art</dt><dd>F11 or the axis button first resets a changed view. At the original angle and zoom, press again to switch artwork for this battle. Set 3DIso art for the next battle.</dd></div>
-<div><dt>Read the floor</dt><dd>Alt shows the facing of visible units. In 1.20, single-level viewing keeps downed markers on their own floor.</dd></div>
-</dl><div class="book-note">If a roof obscures the room, change the displayed floor first. Rotating the view alone does not change the selected level.</div><nav class="page-links"><a href="#first-turn">← Previous</a><a href="#manual">All chapters</a><a href="#movement">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 06</span></div></article>
-<article class="sheet chapter illustrated" id="movement">
-<div class="bookline">Chapter 05<span>OpenXcom3D</span></div>
-<h2>Plan a move</h2><p class="book-lead">The path preview shows the cost before you commit. On a new profile, Time Units and Energy are on and Arrows are off. An older profile can keep a different combination.</p>
-<figure><img src="img/guide/readiness-3diso.png" alt="The optional readiness display adds information below each squad number."><figcaption>The optional readiness display adds information below each squad number.</figcaption></figure>
-<dl>
-<div><dt>Preview a route</dt><dd>Click the destination once to see the route and again to confirm. Change the three switches separately in Options → Battlescape → Path Preview.</dd></div>
-<div><dt>Keep a reserve</dt><dd>Hold apostrophe (&#x27;) in 3DIso, or toggle TU on the tactical map. Green keeps the reserve. Dashed amber spends it. A red cross marks an unreachable destination.</dd></div>
-<div><dt>Check the squad</dt><dd>Enable Soldier readiness under 3D View → Settings. Look for TU, reserves, done marks and warnings for low ammunition, wounds or fire. It starts off.</dd></div>
-<div><dt>If U changed</dt><dd>U opens the UFOPaedia. If apostrophe was already assigned on your profile, bind 3DIso movement range under 3D View → Controls.</dd></div>
-</dl><div class="book-note">In 1.20 the cost labels stay centred on each step as you rotate, even with the path arrows switched off.</div><nav class="page-links"><a href="#map-view">← Previous</a><a href="#manual">All chapters</a><a href="#eyes">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 07</span></div></article>
-<article class="sheet chapter illustrated" id="eyes">
-<div class="bookline">Chapter 06<span>OpenXcom3D</span></div>
-<h2>Doors, steps and lifts</h2><p class="book-lead">Look at the part of the room you want to use. The camera can move smoothly while the game continues to charge time units for individual actions.</p>
-<figure><img src="img/guide/ufo_shop_racks.png" alt="Close scenery can block a path even when you can see over it. Return to the map to check the destination."><figcaption>Close scenery can block a path even when you can see over it. Return to the map to check the destination.</figcaption></figure>
-<dl>
-<div><dt>Open a door</dt><dd>Face a nearby door and press O to open it without walking through. Walking into a door can open it and carry the soldier forward.</dd></div>
-<div><dt>Move precisely</dt><dd>Choose Movement → Tiles for one tile per press. The numeric keypad’s 8, 2, 4 and 6 step forward, back or sideways. Caps Lock toggles sprint.</dd></div>
-<div><dt>Look around</dt><dd>Hold left Shift with A or D to lean. Home levels the view. Turning beyond the free head movement can cost TU if Turning costs TU is on.</dd></div>
-<div><dt>Change height</dt><dd>Page Up and Page Down move vertically where a lift, ladder or flight permits. B toggles suit flight with suitable equipment. Space jumps.</dd></div>
-</dl><div class="book-note">Walking, turning and opening doors can use the time you meant to save. Check the soldier’s remaining TU before the next step.</div><nav class="page-links"><a href="#movement">← Previous</a><a href="#manual">All chapters</a><a href="#aim">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 08</span></div></article>
-<article class="sheet chapter illustrated" id="aim">
-<div class="bookline">Chapter 07<span>OpenXcom3D</span></div>
-<h2>Read the crosshair</h2><p class="book-lead">The selected hand, action and time cost determine what a click will do. In first person, check the text at the crosshair whenever you change hands or select another soldier.</p>
-<figure><img src="img/guide/trajectory.png" alt="The trajectory preview shows the projected path from the game’s firing position. The view from the eye can differ."><figcaption>The trajectory preview shows the projected path from the game’s firing position. The view from the eye can differ.</figcaption></figure>
-<dl>
-<div><dt>Select an action</dt><dd>G changes hands. Q and E open the left and right hand menus. Use the wheel or J to cycle modes. Z selects Snap and X selects Aimed where available.</dd></div>
-<div><dt>Check the view</dt><dd>Hold the right button to zoom. A blocked or offset line can indicate an obstacle near the soldier. The first-person accuracy estimate depends on the selected aiming rules.</dd></div>
-<div><dt>Confirm or cancel</dt><dd>Left-click uses the selected action. When confirmation is enabled, check the marked target before clicking again. Right-click cancels a pending action.</dd></div>
-<div><dt>On the map</dt><dd>With 3DIso, hold Shift for one precise shot. Ctrl+Shift remains available for supported spray actions. Alt controls the camera.</dd></div>
-</dl><div class="book-note">R reloads and I opens inventory. A mod can change the actions, costs and equipment available to a unit.</div><nav class="page-links"><a href="#eyes">← Previous</a><a href="#manual">All chapters</a><a href="#friendlies">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 09</span></div></article>
-<article class="sheet chapter illustrated" id="friendlies">
-<div class="bookline">Chapter 08<span>OpenXcom3D</span></div>
-<h2>Friendly fire?</h2><p class="book-lead">In 1.20 Experimental, a blue question appears above and to the left of the crosshair when the preview puts another member of your squad at risk. Your click still works as before.</p>
-<figure><img src="img/guide/friendly-fire.png" alt="Look just above the range reading. A teammate is in the projected path even though the trajectory line is hidden."><figcaption>Look just above the range reading. A teammate is in the projected path even though the trajectory line is hidden.</figcaption></figure>
-<dl>
-<div><dt>Direct path</dt><dd>The game checks where the projected shot stops. An intervening wall can stop it before a teammate. With paired shots the other hand’s path is checked too.</dd></div>
-<div><dt>Blast area</dt><dd>For a projected blast, the check includes squad members on the impact floor. Any occupied square of a large teammate can count. Cover may reduce the actual effect.</dd></div>
-<div><dt>Limits</dt><dd>The estimate cannot predict scatter, later explosions or every effect across floors. It excludes the acting soldier. An unmarked shot may still be dangerous.</dd></div>
-<div><dt>Change it</dt><dd>Open 3D View → Advanced → HUD → Friendly fire warning. It starts on and works independently of the laser and blast ring. A clean HUD hides it.</dd></div>
-</dl><div class="book-note">If the text appears, release the cursor or return to the map to check who is in front. You can change the order without paying an extra confirmation cost.</div><nav class="page-links"><a href="#aim">← Previous</a><a href="#manual">All chapters</a><a href="#wheel">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 10</span></div></article>
-<article class="sheet chapter illustrated" id="wheel">
-<div class="bookline">Chapter 09<span>OpenXcom3D</span></div>
-<h2>The command wheel</h2><p class="book-lead">The same eight choices are available on the Deck and, in 1.20 Experimental, by mouse. Highlighting a choice shows what it would do before you commit.</p>
-<figure><img src="img/guide/desktop-wheel.png" alt="Here Aimed costs 34 TU and leaves 23. Choosing a mode is separate from confirming the action."><figcaption>Here Aimed costs 34 TU and leaves 23. Choosing a mode is separate from confirming the action.</figcaption></figure>
-<dl>
-<div><dt>Mouse</dt><dd>Press Shift+Q on the map or in first person. Move toward a sector and left-click. To cancel, click the centre, right-click or press Esc.</dd></div>
-<div><dt>Steam Deck</dt><dd>Touch the left pad, slide toward a sector and lift to rest. Click the pad or press A to confirm. Click the centre or press B to cancel.</dd></div>
-<div><dt>Aimed, Auto, Snap</dt><dd>Check TU cost and TU left. An accuracy estimate appears only with a visible unit under the first-person crosshair and the game’s accuracy rules. Grey choices explain the restriction.</dd></div>
-<div><dt>Other sectors</dt><dd>Grenade and Medic open the held item’s menu or take you to inventory. Flare uses a light effect in first person. Light and Akimbo toggle their respective functions when available.</dd></div>
-</dl><div class="book-note">A packed item stays packed until you move it in inventory. The wheel checks the soldier and equipment again when you confirm.</div><nav class="page-links"><a href="#friendlies">← Previous</a><a href="#manual">All chapters</a><a href="#navigation">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 11</span></div></article>
-<article class="sheet chapter illustrated" id="navigation">
-<div class="bookline">Chapter 10<span>OpenXcom3D</span></div>
-<h2>Find your way back</h2><p class="book-lead">The corner map keeps your view of the room open. The full tactical map helps when the route takes several turns or the squad is split across levels.</p>
-<figure><img src="img/guide/minimap-tftd.png" alt="The inset follows the current soldier and floor. The full map is only a keypress away."><figcaption>The inset follows the current soldier and floor. The full map is only a keypress away.</figcaption></figure>
-<dl>
-<div><dt>Corner map</dt><dd>Press Shift+M in first person. C releases the cursor. Roll the wheel over the inset to resize it. On Deck, hold L4 to toggle it and use L1 or R1 while the wheel is open to resize.</dd></div>
-<div><dt>Choose a style</dt><dd>In 3D View → Advanced → View and Camera, choose Top down for a floor plan or Isometric for raised walls. Set orientation to keep the picture fixed or turn it with your view.</dd></div>
-<div><dt>Read the symbols</dt><dd>Orange means a closed door. Cyan indicates stairs or a lift. The fading trail remembers up to 18 recent steps on this floor. Hostile dots follow squad visibility.</dd></div>
-<div><dt>Full map</dt><dd>M opens the tactical map. Tap L4 on Deck. Toggle TU there to see how far the selected soldier can move while keeping a reserve.</dd></div>
-</dl><div class="book-note">In a maze, keep the map fixed and follow the trail back to the last junction. When you change floors, use the stairs or lift as your new landmark.</div><nav class="page-links"><a href="#wheel">← Previous</a><a href="#manual">All chapters</a><a href="#feedback">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 12</span></div></article>
-<article class="sheet chapter illustrated" id="feedback">
-<div class="bookline">Chapter 11<span>OpenXcom3D</span></div>
-<h2>Follow the action</h2><p class="book-lead">Choose how much the camera moves during a shot and how much information stays on the screen afterwards. The same projectile camera settings apply to both isometric views.</p>
-<figure><img src="img/guide/map_camera.png" alt="The map camera shows the selected soldier’s view. You can stay on the map while checking a sight line."><figcaption>The map camera shows the selected soldier’s view. You can stay on the map while checking a sight line.</figcaption></figure>
-<dl>
-<div><dt>Steady camera</dt><dd>Under Options → Advanced → OXC → Battlescape, set Projectile camera to Fixed to keep the view still. Hold Alt when confirming a shot for a single fixed action.</dd></div>
-<div><dt>Track a burst</dt><dd>Smart leaves visible targets in place. For a distant target it moves once and returns once. Pan to keep the new view. Classic follows individual rounds.</dd></div>
-<div><dt>Read the log</dt><dd>Ctrl+H opens hit history. Ctrl+Alt+H opens the turn diary. On Deck press R5 for hit history. Detailed hit log adds information when enabled.</dd></div>
-<div><dt>Kill feed</dt><dd>Enable the optional feed for recent kills and knockouts. It reports squad losses and events in sight. A gold sleep symbol marks a knockout. Contributed by tapahob in pull request #314.</dd></div>
-</dl><div class="book-note">For less camera movement, start with Fixed. You can also reduce the helmet camera’s signal effects under Camera artifacts.</div><nav class="page-links"><a href="#navigation">← Previous</a><a href="#manual">All chapters</a><a href="#models">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 13</span></div></article>
-<article class="sheet chapter illustrated" id="models">
-<div class="bookline">Chapter 12<span>OpenXcom3D</span></div>
-<h2>Sprites and voxel units</h2><p class="book-lead">The art of the original game or mod supplies the characters. Choose Voxel units to change how their shapes are drawn. The 3DIso art setting controls a different choice.</p>
-<figure><img src="img/guide/piratez_catwalk.png" alt="X-Piratez uses its own scenery and units. A useful graphics report includes the mod version and the selected view."><figcaption>X-Piratez uses its own scenery and units. A useful graphics report includes the mod version and the selected view.</figcaption></figure>
-<dl>
-<div><dt>Sprites</dt><dd>With Voxel units off in 1.20, supported vehicles and mounted or fixed turrets use eight eye-level angles in first person. The Coelacanth has larger rear wheels. Other units fall back to their own sprites.</dd></div>
-<div><dt>Voxel units</dt><dd>Turn this on for models assembled from the available artwork. Look for changes in creature poses as units turn or walk. First use can take longer.</dd></div>
-<div><dt>Overrides</dt><dd>The new first-person vehicle art leaves classic iso and 3DIso artwork alone. In X-Piratez the Church units keep the original sprite colours. Voxel highlights are softer.</dd></div>
-<div><dt>Visual effects</dt><dd>Gore controls the cosmetic aftermath. With the new build, overkill effects use the mod’s threshold. Particles → All includes ambient underwater bubbles in TFTD.</dd></div>
-</dl><div class="book-note">To compare, keep a copy of the same save and change one visual setting at a time. Include both views when reporting clipping or incorrect colours.</div><nav class="page-links"><a href="#feedback">← Previous</a><a href="#manual">All chapters</a><a href="#handheld">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 14</span></div></article>
-<article class="sheet chapter" id="handheld">
-<div class="bookline">Chapter 13<span>OpenXcom3D</span></div>
-<h2>Steam Deck</h2><p class="book-lead">In Desktop Mode run play-deck.sh once, then add that script to Steam as a non-Steam game. In Controller settings → Templates, apply OpenXcom3D - Deck. Leave Controller support on and Controller layout on Auto.</p>
-<dl>
-<div><dt>Menu / View</dt><dd>The right Menu button switches between the map and the selected soldier. Tap the left View button for Escape. Hold View, move the right stick and press A for the wheel.</dd></div>
-<div><dt>Left pad</dt><dd>Touch for the wheel, slide to choose and click or press A to confirm. Lifting your finger keeps the selection. Click the centre or press B to cancel.</dd></div>
-<div><dt>Left stick / L3</dt><dd>Walk and strafe in first person. In 3DIso, flick left or right to turn 90°, up or down for floors. Recenter between steps. Click to toggle FREE and pan.</dd></div>
-<div><dt>Right pad / stick</dt><dd>Point on the map, move to an edge to scroll and look around in first person. In FREE the right stick rotates and tilts. R3 resets 3DIso or releases the first-person cursor.</dd></div>
-<div><dt>R2 / L2</dt><dd>Select or right-click on the map. In first person, use R2 for the current action and L2 to zoom. For a double click choose R2 → Simple Threshold in Steam Input and turn Turbo off.</dd></div>
-<div><dt>A, B, X, Y</dt><dd>On the map these select, go back, kneel and open inventory. In first person they jump, kneel, reload and open inventory. A, B, Menu or a trigger skips the intro.</dd></div>
-<div><dt>L1 / R1</dt><dd>Previous or next soldier. With the command wheel open in first person, shrink or enlarge the inset map.</dd></div>
-<div><dt>Rear buttons</dt><dd>L4 taps for the tactical map or holds for the inset. R4 toggles the flashlight. L5 toggles night vision. R5 opens hit history.</dd></div>
-</dl><div class="book-note">The Deck profile shares saves and mods but has separate settings. In 1.20 the launcher respects your saved map scales after the first launch.</div><nav class="page-links"><a href="#models">← Previous</a><a href="#manual">All chapters</a><a href="#gamepads">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 15</span></div></article>
-<article class="sheet chapter illustrated" id="gamepads">
-<div class="bookline">Chapter 14<span>OpenXcom3D</span></div>
-<h2>Xbox, PS4 and Steam Controller</h2><p class="book-lead">For a standard gamepad choose Controller layout → Gamepad. Xbox names come first below, with the PlayStation equivalent second. Steam Controller users can select a Gamepad layout in Steam Input and map the right pad to the right stick.</p>
-<figure><img src="img/guide/controller-keyboard.png" alt="Choose a text field with the pad to open the mini keyboard. Select a key with a stick or the D-pad."><figcaption>Choose a text field with the pad to open the mini keyboard. Select a key with a stick or the D-pad.</figcaption></figure>
-<dl>
-<div><dt>Sticks</dt><dd>On the map, point with the left stick and scroll with the right. In first person walk with the left and look with the right. R3 frees the pointer and L3 jumps.</dd></div>
-<div><dt>A / Cross</dt><dd>Select or use the current action. RT / R2 also confirms. B / Circle goes back or kneels in first person. X / Square reloads there. Y / Triangle opens inventory.</dd></div>
-<div><dt>Switch views</dt><dd>Back / Share switches between map and first person. Start / Options opens the menu. The shoulder buttons step through soldiers.</dd></div>
-<div><dt>Text entry</dt><dd>A / Cross types. X / Square deletes the previous character. Y / Triangle changes case. The shoulder buttons move the caret. Choose Done to accept.</dd></div>
-</dl><div class="book-note">Release the controls after changing screens. Input resumes when the pad returns to neutral. If a stick drifts, raise Controller deadzone under Advanced → Controller.</div><nav class="page-links"><a href="#handheld">← Previous</a><a href="#manual">All chapters</a><a href="#preferences">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 16</span></div></article>
-<article class="sheet chapter" id="preferences">
-<div class="bookline">Chapter 15<span>OpenXcom3D</span></div>
-<h2>Choose your settings</h2><p class="book-lead">Open Options → 3D View from the main menu or a battle. Settings contains the common choices. Advanced groups individual options. Controls lets you change bindings. Search by a word you remember.</p>
-<dl>
-<div><dt>Gameplay</dt><dd>Start with Extended+ for the map camera and aiming aids. FAITHFUL stays closer to OXCE. TACTICUS adds information such as the rangefinder and step costs.</dd></div>
-<div><dt>Other presets</dt><dd>XMbl changes movement and aiming, enables 3DIso, weather and voxel units and sets render scale to 50%. FullQoL enables a broad set of conveniences. FPS changes movement and shooting rules.</dd></div>
-<div><dt>Preview</dt><dd>In 1.20, choose Recommended game options to compare your values with the proposed ones. They include map scales and path costs. Mod-locked settings stay untouched.</dd></div>
-<div><dt>Apply and undo</dt><dd>Apply changes the listed entries. Choose Undo to review the last changes and Restore to reverse them. Later manual edits are preserved. Save with OK or discard edits with Cancel.</dd></div>
-<div><dt>HUD</dt><dd>Soldier readiness is on the first settings page. In Advanced, find Friendly fire warning under HUD. HUD icon style can follow the view with Respective or use OXCE or 3D throughout.</dd></div>
-<div><dt>Scroll lists</dt><dd>Click a scrollbar arrow for one row or hold it to repeat. Right-click for the end of the list in that direction. Check Controls if a default shortcut does something else.</dd></div>
-<div><dt>Map or camera</dt><dd>The first-person minimap and map camera are separate options. Live command feed (debug) replaces normal iso for testing. Leave it off for everyday play.</dd></div>
-</dl><div class="book-note">After choosing a gameplay preset, check the rendering options before adjusting performance. Use the same save to compare settings.</div><nav class="page-links"><a href="#gamepads">← Previous</a><a href="#manual">All chapters</a><a href="#speed">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 17</span></div></article>
-<article class="sheet chapter illustrated" id="speed">
-<div class="bookline">Chapter 16<span>OpenXcom3D</span></div>
-<h2>Image quality and frame rate</h2><p class="book-lead">Resolution and render scale affect the amount of work needed for a frame. The Geoscape and Battlescape scales also affect the size of the interface. Check which setting you are changing.</p>
-<figure><img src="img/guide/performance-panel.png" alt="The detailed F7 readout fits on one line in the upper left. Give it a moment to collect frames."><figcaption>The detailed F7 readout fits on one line in the upper left. Give it a moment to collect frames.</figcaption></figure>
-<dl>
-<div><dt>Measure</dt><dd>Press F7 to cycle compact FPS, performance details and off in 1.20. The line gives average frame time, renderer, resolution and effective scale. Around 16.7 ms means 60 FPS and 33.3 ms means 30.</dd></div>
-<div><dt>GPU detail</dt><dd>Medium uses Display at 67% render scale. High uses 100% and adds lighting effects. If motion slows, try Auto or a lower render scale before reducing the interface size.</dd></div>
-<div><dt>Large battles</dt><dd>Compare both views in the same save. Note the map, camera angle, effects and whether units were moving. Chain explosions can stay on the GPU in 1.20.</dd></div>
-<div><dt>Steam Deck</dt><dd>The launcher targets 1280×800 handheld or 1920×1080 with a Full HD primary display. Restart after docking. Use --handheld or --1080p to force the output.</dd></div>
-</dl><div class="book-note">Test a quiet turn and a busy one. If the dip is brief, include a save from just before it happens. A single average can hide a short pause.</div><nav class="page-links"><a href="#preferences">← Previous</a><a href="#manual">All chapters</a><a href="#trouble">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 18</span></div></article>
-<article class="sheet chapter" id="trouble">
-<div class="bookline">Chapter 17<span>OpenXcom3D</span></div>
-<h2>Troubleshooting and credits</h2><p class="book-lead">First check the version, game and mod on the title screen. An option marked 1.20 in this manual needs the updated experimental build. Keep the saved game that reproduces a problem.</p>
+</dl><aside class="book-note"><strong>New in Experimental 2</strong> Chem Town loads effects earlier. Unseen hostile turrets stay hidden during their turns. Path costs in 3DIso scale smoothly as you zoom.</aside>
+<div class="book-links"><a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-2">Latest test package</a> <a href="https://github.com/b0realis/OpenXcom3D/blob/main/docs/releases/v1.20-experimental-2.md">Version notes</a></div>
+<nav class="page-links"><a href="#gamepads">← Previous</a><a href="#manual">Contents</a><a href="#trouble">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>33</strong></div></article>
+<article class="sheet chapter group-7 text-page" id="trouble">
+<div class="bookline">Platforms and versions<span>Chapter &nbsp; 32</span></div>
+<h2>Troubleshooting</h2><p class="book-lead">First check the version, game and mod on the title screen. An option marked 1.20 in this manual needs the updated experimental build. Keep the saved game that reproduces a problem.</p>
+
 <dl>
 <div><dt>No 3D button</dt><dd>Check that OpenXcom3D is enabled for the active game. Use the executable that came with it. An ordinary OXCE install alone cannot provide this view.</dd></div>
 <div><dt>Missing data</dt><dd>Check the spelling and case of UFO or TFTD and the folders inside it. A folder nested one level too deep is easy to miss. For a mod, check its required original game and dependencies.</dd></div>
@@ -694,126 +934,303 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Cannot click</dt><dd>C or the middle button releases the first-person cursor. R3 does the same on a controller. Return the sticks and triggers to neutral after changing views.</dd></div>
 <div><dt>Missing bubbles</dt><dd>In TFTD, set Particles to All for the ambient underwater effect. The Effects setting can still show bubbles attached to a tile or a unit.</dd></div>
 <div><dt>Report a problem</dt><dd>Include the game and mod version, platform, screenshot, exact steps and a copy of the save. For performance issues, include the detailed F7 line. Review openxcom.log for personal paths before sharing it.</dd></div>
-</dl><div class="book-note">OpenXcom3D by b0realis and mumble, built on OpenXcom and OpenXcom Extended. Thanks to tapahob for the kill feed and to the players who supplied reports and saves.</div><nav class="page-links"><a href="#speed">← Previous</a><a href="#manual">All chapters</a><a href="#manual-index">Next →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 19</span></div></article>
-<article class="sheet chapter" id="manual-index">
-<div class="bookline">Reference <span>A–Z</span></div><h2>Alphabetical index</h2>
-<p class="book-lead">Select a page number to open its chapter. Numbers match the printed edition.</p>
+</dl><aside class="book-note"><strong>Reproduction</strong> For a reproducible report, open the same save twice and change just one setting. Keep the original save and share a copy only after checking it for personal information.</aside>
+<div class="book-links"><a href="https://github.com/b0realis/OpenXcom3D/issues">Issue tracker</a> <a href="https://b0realis.github.io/OpenXcom3D/play.html">Play guide</a></div>
+<nav class="page-links"><a href="#release-120">← Previous</a><a href="#manual">Contents</a><a href="#keyboard">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>34</strong></div></article>
+<article class="sheet chapter group-8 illustrated" id="keyboard">
+<div class="bookline">Reference<span>Chapter &nbsp; 33</span></div>
+<h2>Keyboard at a glance</h2><p class="book-lead">The diagram follows a US keyboard with the default bindings. The highlighted keys are a starting set for first person. The two tables after the mouse diagram cover the remaining shortcuts.</p>
+<figure class="schematic"><svg viewBox="0 0 927 323" role="img" aria-label="US keyboard. Teal movement, gold view, red equipment and blue squad and display keys."><rect width="927" height="323" rx="12" fill="#0b1c30"/><g font-family="Arial, sans-serif" font-weight="bold" text-anchor="middle"><rect x="16" y="16" width="85.0" height="43" rx="6" fill="#2a4057"/><text x="58.5" y="44" fill="#d3dfeb" font-size="21">Esc</text><rect x="106.0" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="137.25" y="44" fill="#d3dfeb" font-size="21">F1</text><rect x="173.5" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="204.75" y="44" fill="#d3dfeb" font-size="21">F2</text><rect x="241.0" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="272.25" y="44" fill="#d3dfeb" font-size="21">F3</text><rect x="308.5" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="339.75" y="44" fill="#d3dfeb" font-size="21">F4</text><rect x="376.0" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="407.25" y="44" fill="#d3dfeb" font-size="21">F5</text><rect x="443.5" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="474.75" y="44" fill="#d3dfeb" font-size="21">F6</text><rect x="511.0" y="16" width="62.5" height="43" rx="6" fill="#94c8ff"/><text x="542.25" y="44" fill="#0a1d31" font-size="21">F7</text><rect x="578.5" y="16" width="62.5" height="43" rx="6" fill="#ffd071"/><text x="609.75" y="44" fill="#0a1d31" font-size="21">F8</text><rect x="646.0" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="677.25" y="44" fill="#d3dfeb" font-size="21">F9</text><rect x="713.5" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="744.75" y="44" fill="#d3dfeb" font-size="21">F10</text><rect x="781.0" y="16" width="62.5" height="43" rx="6" fill="#94c8ff"/><text x="812.25" y="44" fill="#0a1d31" font-size="21">F11</text><rect x="848.5" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="879.75" y="44" fill="#d3dfeb" font-size="21">F12</text><rect x="16" y="72" width="55" height="43" rx="6" fill="#94c8ff"/><text x="43.5" y="100" fill="#0a1d31" font-size="21">`</text><rect x="76" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="103.5" y="100" fill="#d3dfeb" font-size="21">1</text><rect x="136" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="163.5" y="100" fill="#d3dfeb" font-size="21">2</text><rect x="196" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="223.5" y="100" fill="#d3dfeb" font-size="21">3</text><rect x="256" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="283.5" y="100" fill="#d3dfeb" font-size="21">4</text><rect x="316" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="343.5" y="100" fill="#d3dfeb" font-size="21">5</text><rect x="376" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="403.5" y="100" fill="#d3dfeb" font-size="21">6</text><rect x="436" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="463.5" y="100" fill="#d3dfeb" font-size="21">7</text><rect x="496" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="523.5" y="100" fill="#d3dfeb" font-size="21">8</text><rect x="556" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="583.5" y="100" fill="#d3dfeb" font-size="21">9</text><rect x="616" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="643.5" y="100" fill="#d3dfeb" font-size="21">0</text><rect x="676" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="703.5" y="100" fill="#d3dfeb" font-size="21">-</text><rect x="736" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="763.5" y="100" fill="#d3dfeb" font-size="21">=</text><rect x="796" y="72" width="115" height="43" rx="6" fill="#94c8ff"/><text x="853.5" y="100" fill="#0a1d31" font-size="17">Backspace</text><rect x="16" y="120" width="85.0" height="43" rx="6" fill="#94c8ff"/><text x="58.5" y="148" fill="#0a1d31" font-size="21">Tab</text><rect x="106.0" y="120" width="55" height="43" rx="6" fill="#ffa79a"/><text x="133.5" y="148" fill="#0a1d31" font-size="21">Q</text><rect x="166.0" y="120" width="55" height="43" rx="6" fill="#71e2ce"/><text x="193.5" y="148" fill="#0a1d31" font-size="21">W</text><rect x="226.0" y="120" width="55" height="43" rx="6" fill="#ffa79a"/><text x="253.5" y="148" fill="#0a1d31" font-size="21">E</text><rect x="286.0" y="120" width="55" height="43" rx="6" fill="#ffa79a"/><text x="313.5" y="148" fill="#0a1d31" font-size="21">R</text><rect x="346.0" y="120" width="55" height="43" rx="6" fill="#2a4057"/><text x="373.5" y="148" fill="#d3dfeb" font-size="21">T</text><rect x="406.0" y="120" width="55" height="43" rx="6" fill="#2a4057"/><text x="433.5" y="148" fill="#d3dfeb" font-size="21">Y</text><rect x="466.0" y="120" width="55" height="43" rx="6" fill="#2a4057"/><text x="493.5" y="148" fill="#d3dfeb" font-size="21">U</text><rect x="526.0" y="120" width="55" height="43" rx="6" fill="#ffa79a"/><text x="553.5" y="148" fill="#0a1d31" font-size="21">I</text><rect x="586.0" y="120" width="55" height="43" rx="6" fill="#71e2ce"/><text x="613.5" y="148" fill="#0a1d31" font-size="21">O</text><rect x="646.0" y="120" width="55" height="43" rx="6" fill="#2a4057"/><text x="673.5" y="148" fill="#d3dfeb" font-size="21">P</text><rect x="706.0" y="120" width="55" height="43" rx="6" fill="#2a4057"/><text x="733.5" y="148" fill="#d3dfeb" font-size="21">[</text><rect x="766.0" y="120" width="55" height="43" rx="6" fill="#2a4057"/><text x="793.5" y="148" fill="#d3dfeb" font-size="21">]</text><rect x="826.0" y="120" width="85.0" height="43" rx="6" fill="#2a4057"/><text x="868.5" y="148" fill="#d3dfeb" font-size="21">\</text><rect x="16" y="168" width="100.0" height="43" rx="6" fill="#2a4057"/><text x="66.0" y="196" fill="#d3dfeb" font-size="17">Caps</text><rect x="121.0" y="168" width="55" height="43" rx="6" fill="#71e2ce"/><text x="148.5" y="196" fill="#0a1d31" font-size="21">A</text><rect x="181.0" y="168" width="55" height="43" rx="6" fill="#71e2ce"/><text x="208.5" y="196" fill="#0a1d31" font-size="21">S</text><rect x="241.0" y="168" width="55" height="43" rx="6" fill="#71e2ce"/><text x="268.5" y="196" fill="#0a1d31" font-size="21">D</text><rect x="301.0" y="168" width="55" height="43" rx="6" fill="#ffd071"/><text x="328.5" y="196" fill="#0a1d31" font-size="21">F</text><rect x="361.0" y="168" width="55" height="43" rx="6" fill="#ffa79a"/><text x="388.5" y="196" fill="#0a1d31" font-size="21">G</text><rect x="421.0" y="168" width="55" height="43" rx="6" fill="#2a4057"/><text x="448.5" y="196" fill="#d3dfeb" font-size="21">H</text><rect x="481.0" y="168" width="55" height="43" rx="6" fill="#2a4057"/><text x="508.5" y="196" fill="#d3dfeb" font-size="21">J</text><rect x="541.0" y="168" width="55" height="43" rx="6" fill="#71e2ce"/><text x="568.5" y="196" fill="#0a1d31" font-size="21">K</text><rect x="601.0" y="168" width="55" height="43" rx="6" fill="#2a4057"/><text x="628.5" y="196" fill="#d3dfeb" font-size="21">L</text><rect x="661.0" y="168" width="55" height="43" rx="6" fill="#2a4057"/><text x="688.5" y="196" fill="#d3dfeb" font-size="21">;</text><rect x="721.0" y="168" width="55" height="43" rx="6" fill="#2a4057"/><text x="748.5" y="196" fill="#d3dfeb" font-size="21">&#x27;</text><rect x="781.0" y="168" width="130.0" height="43" rx="6" fill="#2a4057"/><text x="846.0" y="196" fill="#d3dfeb" font-size="17">Enter</text><rect x="16" y="216" width="130.0" height="43" rx="6" fill="#2a4057"/><text x="81.0" y="244" fill="#d3dfeb" font-size="17">Shift</text><rect x="151.0" y="216" width="55" height="43" rx="6" fill="#2a4057"/><text x="178.5" y="244" fill="#d3dfeb" font-size="21">Z</text><rect x="211.0" y="216" width="55" height="43" rx="6" fill="#2a4057"/><text x="238.5" y="244" fill="#d3dfeb" font-size="21">X</text><rect x="271.0" y="216" width="55" height="43" rx="6" fill="#ffd071"/><text x="298.5" y="244" fill="#0a1d31" font-size="21">C</text><rect x="331.0" y="216" width="55" height="43" rx="6" fill="#ffd071"/><text x="358.5" y="244" fill="#0a1d31" font-size="21">V</text><rect x="391.0" y="216" width="55" height="43" rx="6" fill="#2a4057"/><text x="418.5" y="244" fill="#d3dfeb" font-size="21">B</text><rect x="451.0" y="216" width="55" height="43" rx="6" fill="#ffd071"/><text x="478.5" y="244" fill="#0a1d31" font-size="21">N</text><rect x="511.0" y="216" width="55" height="43" rx="6" fill="#ffd071"/><text x="538.5" y="244" fill="#0a1d31" font-size="21">M</text><rect x="571.0" y="216" width="55" height="43" rx="6" fill="#2a4057"/><text x="598.5" y="244" fill="#d3dfeb" font-size="21">,</text><rect x="631.0" y="216" width="55" height="43" rx="6" fill="#2a4057"/><text x="658.5" y="244" fill="#d3dfeb" font-size="21">.</text><rect x="691.0" y="216" width="55" height="43" rx="6" fill="#2a4057"/><text x="718.5" y="244" fill="#d3dfeb" font-size="21">/</text><rect x="751.0" y="216" width="160.0" height="43" rx="6" fill="#2a4057"/><text x="831.0" y="244" fill="#d3dfeb" font-size="17">Shift</text><rect x="16" y="264" width="85.0" height="43" rx="6" fill="#2a4057"/><text x="58.5" y="292" fill="#d3dfeb" font-size="17">Ctrl</text><rect x="106.0" y="264" width="70.0" height="43" rx="6" fill="#2a4057"/><text x="141.0" y="292" fill="#d3dfeb" font-size="21">Sys</text><rect x="181.0" y="264" width="70.0" height="43" rx="6" fill="#2a4057"/><text x="216.0" y="292" fill="#d3dfeb" font-size="21">Alt</text><rect x="256.0" y="264" width="415" height="43" rx="6" fill="#2a4057"/><text x="463.5" y="292" fill="#d3dfeb" font-size="17">Space</text><rect x="676.0" y="264" width="70.0" height="43" rx="6" fill="#2a4057"/><text x="711.0" y="292" fill="#d3dfeb" font-size="21">Alt</text><rect x="751.0" y="264" width="70.0" height="43" rx="6" fill="#2a4057"/><text x="786.0" y="292" fill="#d3dfeb" font-size="21">Sys</text><rect x="826.0" y="264" width="85.0" height="43" rx="6" fill="#2a4057"/><text x="868.5" y="292" fill="#d3dfeb" font-size="17">Ctrl</text></g></svg><figcaption>First-person controls. The number row can turn your view towards a numbered contact.</figcaption></figure>
+<dl>
+<div><dt>Move in teal</dt><dd>W and S walk forward and back. A and D step sideways. K kneels or stands. O opens a nearby door. Watch your time units before taking the next step.</dd></div>
+<div><dt>Look in gold</dt><dd>V or F8 switches views. C releases the pointer. F toggles the flashlight and N switches night vision. Press M for the tactical map or Shift+M for the small map.</dd></div>
+<div><dt>Equipment in red</dt><dd>Q opens the left hand and E opens the right. G cycles the active hand. I opens inventory. R requests a reload. In 1.20 press Shift+Q for the command wheel.</dd></div>
+<div><dt>Team in blue</dt><dd>Tab selects the next soldier. The key immediately above Tab on a US keyboard selects the previous one. Backspace ends the turn. F7 cycles the performance display. F11 resets the 3DIso camera or changes its art.</dd></div>
+<div><dt>Other layouts</dt><dd>On a laptop you may need Fn with a function key. For a different keyboard layout, check the bindings in Options and 3D View → Controls before relying on punctuation keys.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> First try V, C and V again. When you can leave the map, use a panel and return to the same soldier, add the movement keys.</aside>
+<nav class="page-links"><a href="#trouble">← Previous</a><a href="#manual">Contents</a><a href="#mouse">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>35</strong></div></article>
+<article class="sheet chapter group-8 illustrated" id="mouse">
+<div class="bookline">Reference<span>Chapter &nbsp; 34</span></div>
+<h2>Mouse by view</h2><p class="book-lead">A wheel turn can change the floor, zoom the map or select a different action. Check the current view and whether the pointer is free before you scroll.</p>
+<figure class="schematic"><svg role="img" aria-label="Left button uses the action. Hold right to zoom. Roll to select an action, press the wheel for the pointer." viewBox="0 0 760 310">
+<rect width="760" height="310" rx="10" fill="#0b1c30"/>
+<path d="M380 0v34" stroke="#647f9a" stroke-width="5"/>
+<rect x="295" y="30" width="170" height="250" rx="83" fill="#233e56" stroke="#8aa7bd" stroke-width="2"/>
+<path d="M299 138v-26q0-76 78-78v104Z" fill="#71e2ce"/>
+<path d="M461 138v-26q0-76-78-78v104Z" fill="#ffd071"/>
+<rect x="362" y="63" width="36" height="76" rx="18" fill="#12263c"/>
+<rect x="370" y="71" width="20" height="58" rx="10" fill="#a9d8ff"/>
+<path d="M373 85h14m-14 8h14m-14 8h14m-14 8h14m-14 8h14" stroke="#33506a" stroke-width="3"/>
+<g fill="none" stroke-width="2">
+<path d="M205 66h66l39 26h25" stroke="#71e2ce"/><path d="M555 66h-66l-39 26h-25" stroke="#ffd071"/>
+<path d="M205 209h85l90-92M555 209h-85l-90-92" stroke="#a9d8ff"/></g>
+<g fill="#0b1c30"><circle cx="335" cy="92" r="5"/><circle cx="425" cy="92" r="5"/><circle cx="380" cy="117" r="5"/></g>
+<g font-family="Arial,sans-serif" font-size="21" fill="white">
+<g font-weight="bold"><text x="27" y="73" fill="#71e2ce">Left click</text><text x="568" y="73" fill="#ffd071">Hold right</text>
+<text x="27" y="216" fill="#a9d8ff">Roll wheel</text><text x="568" y="216" fill="#a9d8ff">Press wheel</text></g>
+<text x="27" y="103">Use action</text><text x="568" y="103">Zoom</text>
+<text x="27" y="246">Select action</text><text x="568" y="246">Free pointer</text></g></svg><figcaption>First person with mouse look active. A press on the wheel is the middle button.</figcaption></figure>
+<dl>
+<div><dt>On the map</dt><dd>Left-click to select a soldier or give a destination. With path preview enabled, check the cost and click the destination again to confirm. Right-click to cancel a preview or face a tile.</dd></div>
+<div><dt>In 3DIso</dt><dd>Roll the wheel to change floors. Hold Ctrl and roll to zoom at the pointer. With FREE off, Ctrl + right-drag rotates and Ctrl + middle-drag pans. With FREE on, drag without Ctrl.</dd></div>
+<div><dt>In first person</dt><dd>Move the mouse to look. Scroll to choose an action and check its name by the crosshair. Left-click uses it. Right-click cancels a pending selection. Hold the right button to zoom.</dd></div>
+<div><dt>With a pointer</dt><dd>Click the middle button or press C. You can now click the hand menus or other panels without turning. Click the middle button or press C again to resume looking.</dd></div>
+<div><dt>Steady camera</dt><dd>On the map, hold Alt while confirming a shot to keep the camera in place. This helps if following long bursts is uncomfortable.</dd></div>
+</dl><aside class="book-note"><strong>Field note</strong> In 1.20 open the wheel with Shift+Q. Move over an action to check its cost and remaining time before committing.</aside>
+<nav class="page-links"><a href="#keyboard">← Previous</a><a href="#manual">Contents</a><a href="#travel-keys">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>36</strong></div></article>
+<article class="sheet chapter group-8 key-table" id="travel-keys">
+<div class="bookline">Reference<span>Chapter &nbsp; 35</span></div>
+<h2>Movement and view keys</h2><p class="book-lead">Default keyboard and mouse controls. Some actions depend on a suit, setting or mod. Use 3D View → Controls to check your own bindings.</p>
+
+<dl>
+<div class="key-group"><dt>Map and first person</dt><dd></dd></div>
+<div><dt>V  /  F8</dt><dd>Change between the map and the selected soldier.</dd></div>
+<div><dt>Tab  /  backtick</dt><dd>Select the next soldier or the previous one.</dd></div>
+<div><dt>M  /  Shift+M</dt><dd>Open the tactical map or toggle the first-person inset.</dd></div>
+<div><dt>K  /  I</dt><dd>Kneel or stand. Open inventory.</dd></div>
+<div class="key-group"><dt>Map camera</dt><dd></dd></div>
+<div><dt>Wheel  /  Ctrl+wheel</dt><dd>Change the displayed floor or zoom 3DIso at the pointer.</dd></div>
+<div><dt>Ctrl+drag</dt><dd>In 3DIso, right-drag to rotate or middle-drag to pan. With FREE on, omit Ctrl.</dd></div>
+<div><dt>F11</dt><dd>Reset a changed 3DIso camera. At the original view, change art.</dd></div>
+<div><dt>Apostrophe</dt><dd>Hold in 3DIso to see movement range and reserves.</dd></div>
+<div class="key-group"><dt>First person</dt><dd></dd></div>
+<div><dt>W A S D</dt><dd>Walk forward, step left, step back or step right.</dd></div>
+<div><dt>Keypad 8 2 4 6</dt><dd>Take a tile step. Keypad 7 or 9 turns by 45 degrees.</dd></div>
+<div><dt>Home  /  arrows</dt><dd>Look straight ahead or turn and tilt the view.</dd></div>
+<div><dt>O  /  left Shift+A or D</dt><dd>Open a door in reach or lean when Peek or Tilt is enabled.</dd></div>
+<div><dt>Caps Lock  /  P</dt><dd>Toggle sprint or en passant. Either continues past a sighting.</dd></div>
+<div><dt>Page Up  /  Page Down</dt><dd>Change height on a lift, ladder or in flight.</dd></div>
+<div><dt>B  /  Space  /  comma</dt><dd>Toggle suit flight, jump or attempt an emergency climb.</dd></div>
+</dl><aside class="book-note"><strong>Optional binding</strong> Safe path starts unbound. Assign a key and hold it while ordering a move on the map to favour stairs, lifts, ramps and ladders over a drop.</aside>
+<nav class="page-links"><a href="#mouse">← Previous</a><a href="#manual">Contents</a><a href="#action-keys">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>37</strong></div></article>
+<article class="sheet chapter group-8 key-table" id="action-keys">
+<div class="bookline">Reference<span>Chapter &nbsp; 36</span></div>
+<h2>Actions and interface keys</h2><p class="book-lead">These are the defaults. The game’s own Controls page holds general shortcuts. The add-on’s Controls page holds the first-person commands.</p>
+
+<dl>
+<div class="key-group"><dt>First person</dt><dd></dd></div>
+<div><dt>C  /  middle click</dt><dd>Release the cursor or return to mouse look.</dd></div>
+<div><dt>H  /  ]</dt><dd>Toggle the classic panel or cycle the 3D overlay.</dd></div>
+<div><dt>N  /  Scroll Lock</dt><dd>Toggle night vision.</dd></div>
+<div><dt>F  /  L  /  T</dt><dd>Flashlight, squad suit light or a visual flare.</dd></div>
+<div><dt>Q  /  E  /  G</dt><dd>Left menu, right menu or cycle the active hand.</dd></div>
+<div><dt>Wheel  /  J</dt><dd>Cycle the available actions while in mouse look.</dd></div>
+<div><dt>Z  /  X  /  Y</dt><dd>Select Snap, select Aimed or toggle Akimbo.</dd></div>
+<div><dt>Left click  /  right click</dt><dd>Use the selected action or cancel a pending selection.</dd></div>
+<div><dt>Hold right button</dt><dd>Zoom the view. Hold Space as well for the longer zoom.</dd></div>
+<div><dt>1 to 9  /  0</dt><dd>Look towards a numbered contact. Zero is number ten.</dd></div>
+<div class="key-group"><dt>Battle and game</dt><dd></dd></div>
+<div><dt>Shift+Q</dt><dd>Open the command wheel in 1.20 Experimental.</dd></div>
+<div><dt>Alt</dt><dd>Check facing. Hold when confirming to keep the map camera still.</dd></div>
+<div><dt>Ctrl+H  /  Ctrl+Alt+H</dt><dd>Hit history or turn diary.</dd></div>
+<div><dt>Ctrl+B  /  U</dt><dd>Mission briefing on the map or the UFOPaedia.</dd></div>
+<div><dt>R  /  Backspace</dt><dd>Request a reload or end your turn.</dd></div>
+<div><dt>F5  /  F9  /  F7</dt><dd>Quick save, quick load or cycle the frame counter.</dd></div>
+</dl><aside class="book-note"><strong>More shortcuts</strong> The alphabetical index is on the last page. For the full set of optional bindings, search the online play guide for the action name.</aside>
+<nav class="page-links"><a href="#travel-keys">← Previous</a><a href="#manual">Contents</a><a href="#sources">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>38</strong></div></article>
+<article class="sheet chapter group-8 illustrated" id="sources">
+<div class="bookline">Reference<span>Chapter &nbsp; 37</span></div>
+<h2>Credits and further reading</h2><p class="book-lead">OpenXcom3D is the work of b0realis and mumble. It builds on the original games by MicroProse and the work of the OpenXcom and OpenXcom Extended teams.</p>
+<figure class="scene"><div class="picture"><img src="img/guide/piratez_earth_orbit.png" alt="Earth from orbit in X-Piratez. This view also supplies the cover of this manual."></div><figcaption>Earth from orbit in X-Piratez. This view also supplies the cover of this manual.</figcaption></figure>
+<dl>
+<div><dt>Contributors</dt><dd>Thanks to tapahob for the Counter-Strike-style kill feed in pull request #314, to the artists and authors of the mods shown here, and to the players who supplied screenshots, saves and performance reports.</dd></div>
+<div><dt>The archives</dt><dd>The account of the Geneva meeting comes from the UFO Defense manual. The second campaign draws on the Terror from the Deep manual. The creature notes are paraphrased from the two games’ UFOPaedia entries. The Triton logbook line is original to this guide.</dd></div>
+<div><dt>Editions</dt><dd>The main text covers 1.19, “polish &amp; couch”. Features labelled 1.20 belong to the updated Experimental packages. A preset, mod or imported profile may choose different defaults.</dd></div>
+</dl><aside class="book-note"><strong>Correspondence</strong> For corrections, give the page number, game version and mod name. The project is at github.com/b0realis/OpenXcom3D.</aside>
+<div class="book-links"><a href="https://cdn.akamai.steamstatic.com/steam/apps/7760/manuals/x-com%20ufo%20defense%20manual.pdf#page=13">UFO Defense manual</a> <a href="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/7650/manuals/manual_en.pdf">Terror from the Deep manual</a> <a href="https://github.com/b0realis/OpenXcom3D/pull/314">Pull request #314</a></div>
+<nav class="page-links"><a href="#action-keys">← Previous</a><a href="#manual">Contents</a><a href="#manual-index">Next →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>39</strong></div></article>
+<article class="sheet chapter group-8" id="manual-index">
+<div class="bookline">Reference <span>A-Z</span></div><h2>Alphabetical index</h2>
+<p class="book-lead">Select a page number to open the chapter.</p>
 <div class="alphabet">
-<div><span>3DIso</span><b><a href="#map-view" aria-label="3DIso, page 6">6</a></b></div>
-<div><span>Accuracy</span><b><a href="#aim" aria-label="Accuracy, page 9">9</a></b></div>
-<div><span>Advanced options</span><b><a href="#preferences" aria-label="Advanced options, page 17">17</a></b></div>
-<div><span>Aiming</span><b><a href="#aim" aria-label="Aiming, page 9">9</a></b></div>
-<div><span>Akimbo</span><b><a href="#wheel" aria-label="Akimbo, page 11">11</a></b></div>
-<div><span>Alt</span><b><a href="#map-view" aria-label="Alt, page 6">6</a> &nbsp; <a href="#feedback" aria-label="Alt, page 13">13</a></b></div>
-<div><span>AppImage</span><b><a href="#setup" aria-label="AppImage, page 4">4</a></b></div>
-<div><span>Arrows</span><b><a href="#movement" aria-label="Arrows, page 7">7</a></b></div>
-<div><span>Art</span><b><a href="#map-view" aria-label="Art, page 6">6</a> &nbsp; <a href="#models" aria-label="Art, page 14">14</a></b></div>
-<div><span>Blast radius</span><b><a href="#friendlies" aria-label="Blast radius, page 10">10</a></b></div>
-<div><span>Briefing</span><b><a href="#first-turn" aria-label="Briefing, page 5">5</a></b></div>
-<div><span>Bubbles</span><b><a href="#trouble" aria-label="Bubbles, page 19">19</a></b></div>
-<div><span>Camera rotation</span><b><a href="#map-view" aria-label="Camera rotation, page 6">6</a></b></div>
-<div><span>Camera tracking</span><b><a href="#feedback" aria-label="Camera tracking, page 13">13</a></b></div>
-<div><span>Command wheel</span><b><a href="#wheel" aria-label="Command wheel, page 11">11</a></b></div>
-<div><span>Compass</span><b><a href="#navigation" aria-label="Compass, page 12">12</a></b></div>
-<div><span>Controller layout</span><b><a href="#handheld" aria-label="Controller layout, page 15">15</a> &nbsp; <a href="#gamepads" aria-label="Controller layout, page 16">16</a></b></div>
-<div><span>Controls</span><b><a href="#preferences" aria-label="Controls, page 17">17</a></b></div>
-<div><span>Creatures</span><b><a href="#models" aria-label="Creatures, page 14">14</a></b></div>
-<div><span>Credits</span><b><a href="#trouble" aria-label="Credits, page 19">19</a></b></div>
-<div><span>Crosshair</span><b><a href="#aim" aria-label="Crosshair, page 9">9</a> &nbsp; <a href="#friendlies" aria-label="Crosshair, page 10">10</a></b></div>
-<div><span>Cursor</span><b><a href="#first-turn" aria-label="Cursor, page 5">5</a></b></div>
-<div><span>Diary</span><b><a href="#feedback" aria-label="Diary, page 13">13</a></b></div>
-<div><span>Display</span><b><a href="#speed" aria-label="Display, page 18">18</a></b></div>
-<div><span>Doors</span><b><a href="#eyes" aria-label="Doors, page 8">8</a> &nbsp; <a href="#navigation" aria-label="Doors, page 12">12</a></b></div>
-<div><span>Downloads</span><b><a href="#setup" aria-label="Downloads, page 4">4</a></b></div>
-<div><span>End turn</span><b><a href="#first-turn" aria-label="End turn, page 5">5</a></b></div>
-<div><span>Energy</span><b><a href="#movement" aria-label="Energy, page 7">7</a></b></div>
-<div><span>Exact aim</span><b><a href="#aim" aria-label="Exact aim, page 9">9</a></b></div>
-<div><span>Experimental builds</span><b><a href="#release-120" aria-label="Experimental builds, page 3">3</a></b></div>
-<div><span>F11</span><b><a href="#map-view" aria-label="F11, page 6">6</a></b></div>
-<div><span>F7</span><b><a href="#speed" aria-label="F7, page 18">18</a></b></div>
-<div><span>F8</span><b><a href="#first-turn" aria-label="F8, page 5">5</a></b></div>
-<div><span>First person</span><b><a href="#first-turn" aria-label="First person, page 5">5</a></b></div>
-<div><span>Flare</span><b><a href="#wheel" aria-label="Flare, page 11">11</a></b></div>
-<div><span>Flight</span><b><a href="#eyes" aria-label="Flight, page 8">8</a></b></div>
-<div><span>Floors</span><b><a href="#map-view" aria-label="Floors, page 6">6</a></b></div>
-<div><span>FPS</span><b><a href="#speed" aria-label="FPS, page 18">18</a></b></div>
-<div><span>Frame time</span><b><a href="#speed" aria-label="Frame time, page 18">18</a></b></div>
-<div><span>FREE</span><b><a href="#map-view" aria-label="FREE, page 6">6</a></b></div>
-<div><span>Friendly fire</span><b><a href="#friendlies" aria-label="Friendly fire, page 10">10</a></b></div>
-<div><span>Game data</span><b><a href="#setup" aria-label="Game data, page 4">4</a> &nbsp; <a href="#trouble" aria-label="Game data, page 19">19</a></b></div>
-<div><span>Game Mode</span><b><a href="#handheld" aria-label="Game Mode, page 15">15</a></b></div>
-<div><span>Gamepad</span><b><a href="#gamepads" aria-label="Gamepad, page 16">16</a></b></div>
-<div><span>Gameplay</span><b><a href="#preferences" aria-label="Gameplay, page 17">17</a></b></div>
-<div><span>Gore</span><b><a href="#models" aria-label="Gore, page 14">14</a></b></div>
-<div><span>GPU</span><b><a href="#speed" aria-label="GPU, page 18">18</a></b></div>
-<div><span>Hands</span><b><a href="#aim" aria-label="Hands, page 9">9</a></b></div>
-<div><span>Help</span><b><a href="#trouble" aria-label="Help, page 19">19</a></b></div>
-<div><span>Hit log</span><b><a href="#feedback" aria-label="Hit log, page 13">13</a></b></div>
-<div><span>Hotfixes</span><b><a href="#release-120" aria-label="Hotfixes, page 3">3</a></b></div>
-<div><span>HUD</span><b><a href="#friendlies" aria-label="HUD, page 10">10</a> &nbsp; <a href="#preferences" aria-label="HUD, page 17">17</a></b></div>
-<div><span>Installation</span><b><a href="#setup" aria-label="Installation, page 4">4</a></b></div>
-<div><span>Inventory</span><b><a href="#aim" aria-label="Inventory, page 9">9</a></b></div>
-<div><span>Jump</span><b><a href="#eyes" aria-label="Jump, page 8">8</a></b></div>
-<div><span>Keyboard</span><b><a href="#gamepads" aria-label="Keyboard, page 16">16</a></b></div>
-<div><span>Kill feed</span><b><a href="#feedback" aria-label="Kill feed, page 13">13</a></b></div>
-<div><span>Ladders</span><b><a href="#eyes" aria-label="Ladders, page 8">8</a></b></div>
-<div><span>Leaning</span><b><a href="#eyes" aria-label="Leaning, page 8">8</a></b></div>
-<div><span>Lifts</span><b><a href="#eyes" aria-label="Lifts, page 8">8</a></b></div>
-<div><span>Linux</span><b><a href="#setup" aria-label="Linux, page 4">4</a></b></div>
-<div><span>Logs</span><b><a href="#trouble" aria-label="Logs, page 19">19</a></b></div>
-<div><span>macOS</span><b><a href="#setup" aria-label="macOS, page 4">4</a></b></div>
-<div><span>Map camera</span><b><a href="#feedback" aria-label="Map camera, page 13">13</a></b></div>
-<div><span>Medic</span><b><a href="#wheel" aria-label="Medic, page 11">11</a></b></div>
-<div><span>Minimap</span><b><a href="#navigation" aria-label="Minimap, page 12">12</a></b></div>
-<div><span>Mods</span><b><a href="#setup" aria-label="Mods, page 4">4</a></b></div>
-<div><span>Movement</span><b><a href="#movement" aria-label="Movement, page 7">7</a> &nbsp; <a href="#eyes" aria-label="Movement, page 8">8</a></b></div>
-<div><span>Orientation</span><b><a href="#navigation" aria-label="Orientation, page 12">12</a></b></div>
-<div><span>Particles</span><b><a href="#models" aria-label="Particles, page 14">14</a></b></div>
-<div><span>Path preview</span><b><a href="#movement" aria-label="Path preview, page 7">7</a> &nbsp; <a href="#trouble" aria-label="Path preview, page 19">19</a></b></div>
-<div><span>Performance</span><b><a href="#speed" aria-label="Performance, page 18">18</a></b></div>
-<div><span>Presets</span><b><a href="#preferences" aria-label="Presets, page 17">17</a></b></div>
-<div><span>Profiles</span><b><a href="#setup" aria-label="Profiles, page 4">4</a></b></div>
-<div><span>Projectile camera</span><b><a href="#feedback" aria-label="Projectile camera, page 13">13</a></b></div>
-<div><span>PS4</span><b><a href="#gamepads" aria-label="PS4, page 16">16</a></b></div>
-<div><span>Quick save</span><b><a href="#first-turn" aria-label="Quick save, page 5">5</a></b></div>
-<div><span>Readiness</span><b><a href="#movement" aria-label="Readiness, page 7">7</a></b></div>
-<div><span>Rear buttons</span><b><a href="#handheld" aria-label="Rear buttons, page 15">15</a></b></div>
-<div><span>Recommended game options</span><b><a href="#preferences" aria-label="Recommended game options, page 17">17</a></b></div>
-<div><span>Reload</span><b><a href="#aim" aria-label="Reload, page 9">9</a></b></div>
-<div><span>Render scale</span><b><a href="#speed" aria-label="Render scale, page 18">18</a></b></div>
-<div><span>Reports</span><b><a href="#trouble" aria-label="Reports, page 19">19</a></b></div>
-<div><span>Reserves</span><b><a href="#movement" aria-label="Reserves, page 7">7</a></b></div>
-<div><span>Resolution</span><b><a href="#speed" aria-label="Resolution, page 18">18</a></b></div>
-<div><span>Scope</span><b><a href="#aim" aria-label="Scope, page 9">9</a></b></div>
-<div><span>Settings</span><b><a href="#preferences" aria-label="Settings, page 17">17</a></b></div>
-<div><span>Shift+M</span><b><a href="#navigation" aria-label="Shift+M, page 12">12</a></b></div>
-<div><span>Shift+Q</span><b><a href="#wheel" aria-label="Shift+Q, page 11">11</a></b></div>
-<div><span>Sprint</span><b><a href="#eyes" aria-label="Sprint, page 8">8</a></b></div>
-<div><span>Sprites</span><b><a href="#models" aria-label="Sprites, page 14">14</a></b></div>
-<div><span>Steam Controller</span><b><a href="#gamepads" aria-label="Steam Controller, page 16">16</a></b></div>
-<div><span>Steam Deck</span><b><a href="#handheld" aria-label="Steam Deck, page 15">15</a> &nbsp; <a href="#speed" aria-label="Steam Deck, page 18">18</a></b></div>
-<div><span>Steam Input</span><b><a href="#handheld" aria-label="Steam Input, page 15">15</a></b></div>
-<div><span>Tactical map</span><b><a href="#navigation" aria-label="Tactical map, page 12">12</a></b></div>
-<div><span>TFTD</span><b><a href="#models" aria-label="TFTD, page 14">14</a></b></div>
-<div><span>Time units</span><b><a href="#first-turn" aria-label="Time units, page 5">5</a> &nbsp; <a href="#movement" aria-label="Time units, page 7">7</a> &nbsp; <a href="#wheel" aria-label="Time units, page 11">11</a></b></div>
-<div><span>Trail</span><b><a href="#navigation" aria-label="Trail, page 12">12</a></b></div>
-<div><span>Trajectory</span><b><a href="#aim" aria-label="Trajectory, page 9">9</a></b></div>
-<div><span>Triggers</span><b><a href="#handheld" aria-label="Triggers, page 15">15</a></b></div>
-<div><span>Troubleshooting</span><b><a href="#trouble" aria-label="Troubleshooting, page 19">19</a></b></div>
-<div><span>Turrets</span><b><a href="#models" aria-label="Turrets, page 14">14</a></b></div>
-<div><span>UFOPaedia</span><b><a href="#movement" aria-label="UFOPaedia, page 7">7</a></b></div>
-<div><span>Undo</span><b><a href="#preferences" aria-label="Undo, page 17">17</a></b></div>
-<div><span>Upgrading</span><b><a href="#setup" aria-label="Upgrading, page 4">4</a></b></div>
-<div><span>Vehicles</span><b><a href="#models" aria-label="Vehicles, page 14">14</a></b></div>
-<div><span>Voxel units</span><b><a href="#models" aria-label="Voxel units, page 14">14</a></b></div>
-<div><span>Windows</span><b><a href="#setup" aria-label="Windows, page 4">4</a></b></div>
-<div><span>X-Piratez</span><b><a href="#models" aria-label="X-Piratez, page 14">14</a></b></div>
-<div><span>Xbox</span><b><a href="#gamepads" aria-label="Xbox, page 16">16</a></b></div>
-<div><span>XMbl</span><b><a href="#preferences" aria-label="XMbl, page 17">17</a></b></div>
-<div><span>Zoom</span><b><a href="#map-view" aria-label="Zoom, page 6">6</a></b></div>
-</div><div class="book-note"><a href="https://github.com/b0realis/OpenXcom3D/releases">Downloads</a> &nbsp; / &nbsp;
-<a href="https://b0realis.github.io/OpenXcom3D/play.html">Play guide</a> &nbsp; / &nbsp; <a href="https://github.com/b0realis/OpenXcom3D/issues">Report an issue</a>
-<br>github.com/b0realis/OpenXcom3D</div><nav class="page-links"><a href="#trouble">← Previous</a><a href="#manual">All chapters</a><a href="#first-turn">First turn →</a></nav><div class="folio"><span>OpenXcom3D &nbsp; / &nbsp; Player manual</span><span>1.19 &nbsp;+&nbsp; 1.20 Experimental &nbsp; &nbsp; • &nbsp; &nbsp; 20</span></div></article></div></section>
+<div><span>3DIso</span><b><a href="#map-view" aria-label="3DIso, page 12">12</a></b></div>
+<div><span>Abort mission</span><b><a href="#campaign-loop" aria-label="Abort mission, page 9">9</a></b></div>
+<div><span>Accuracy</span><b><a href="#aim" aria-label="Accuracy, page 17">17</a></b></div>
+<div><span>Advanced options</span><b><a href="#preferences" aria-label="Advanced options, page 26">26</a></b></div>
+<div><span>Aiming</span><b><a href="#aim" aria-label="Aiming, page 17">17</a></b></div>
+<div><span>Akimbo</span><b><a href="#wheel" aria-label="Akimbo, page 19">19</a> &nbsp; <a href="#kit" aria-label="Akimbo, page 20">20</a></b></div>
+<div><span>Aliens</span><b><a href="#field-files" aria-label="Aliens, page 24">24</a></b></div>
+<div><span>Alt</span><b><a href="#map-view" aria-label="Alt, page 12">12</a> &nbsp; <a href="#feedback" aria-label="Alt, page 22">22</a> &nbsp; <a href="#mouse" aria-label="Alt, page 36">36</a> &nbsp; <a href="#action-keys" aria-label="Alt, page 38">38</a></b></div>
+<div><span>Ammunition</span><b><a href="#soldier-hud" aria-label="Ammunition, page 11">11</a> &nbsp; <a href="#kit" aria-label="Ammunition, page 20">20</a></b></div>
+<div><span>AppImage</span><b><a href="#setup" aria-label="AppImage, page 7">7</a> &nbsp; <a href="#profiles" aria-label="AppImage, page 8">8</a></b></div>
+<div><span>Aquanauts</span><b><a href="#deep-war" aria-label="Aquanauts, page 4">4</a></b></div>
+<div><span>Aquatoid</span><b><a href="#field-files" aria-label="Aquatoid, page 24">24</a></b></div>
+<div><span>Arrows</span><b><a href="#movement" aria-label="Arrows, page 13">13</a></b></div>
+<div><span>Attack dog</span><b><a href="#kit" aria-label="Attack dog, page 20">20</a></b></div>
+<div><span>Backups</span><b><a href="#profiles" aria-label="Backups, page 8">8</a></b></div>
+<div><span>Base</span><b><a href="#campaign-loop" aria-label="Base, page 9">9</a></b></div>
+<div><span>Battlescape</span><b><a href="#campaign-loop" aria-label="Battlescape, page 9">9</a></b></div>
+<div><span>Blast radius</span><b><a href="#friendlies" aria-label="Blast radius, page 18">18</a></b></div>
+<div><span>Blood trails</span><b><a href="#casualties" aria-label="Blood trails, page 21">21</a></b></div>
+<div><span>Bootypedia</span><b><a href="#piratez" aria-label="Bootypedia, page 5">5</a> &nbsp; <a href="#field-files" aria-label="Bootypedia, page 24">24</a></b></div>
+<div><span>Briefing</span><b><a href="#campaign-loop" aria-label="Briefing, page 9">9</a> &nbsp; <a href="#first-turn" aria-label="Briefing, page 10">10</a></b></div>
+<div><span>Bubbles</span><b><a href="#seabed" aria-label="Bubbles, page 23">23</a> &nbsp; <a href="#trouble" aria-label="Bubbles, page 34">34</a></b></div>
+<div><span>Camera cards</span><b><a href="#feedback" aria-label="Camera cards, page 22">22</a></b></div>
+<div><span>Camera rotation</span><b><a href="#map-view" aria-label="Camera rotation, page 12">12</a></b></div>
+<div><span>Camera tracking</span><b><a href="#feedback" aria-label="Camera tracking, page 22">22</a></b></div>
+<div><span>Campaigns</span><b><a href="#two-wars" aria-label="Campaigns, page 3">3</a> &nbsp; <a href="#piratez" aria-label="Campaigns, page 5">5</a> &nbsp; <a href="#x-files" aria-label="Campaigns, page 6">6</a> &nbsp; <a href="#campaign-loop" aria-label="Campaigns, page 9">9</a></b></div>
+<div><span>Chain explosions</span><b><a href="#chem-town" aria-label="Chain explosions, page 30">30</a></b></div>
+<div><span>Chem Town</span><b><a href="#piratez" aria-label="Chem Town, page 5">5</a> &nbsp; <a href="#chem-town" aria-label="Chem Town, page 30">30</a></b></div>
+<div><span>Chryssalid</span><b><a href="#field-files" aria-label="Chryssalid, page 24">24</a></b></div>
+<div><span>Climb</span><b><a href="#travel-keys" aria-label="Climb, page 37">37</a></b></div>
+<div><span>Coelacanth</span><b><a href="#models" aria-label="Coelacanth, page 25">25</a></b></div>
+<div><span>Command wheel</span><b><a href="#wheel" aria-label="Command wheel, page 19">19</a></b></div>
+<div><span>Compass</span><b><a href="#soldier-hud" aria-label="Compass, page 11">11</a> &nbsp; <a href="#navigation" aria-label="Compass, page 16">16</a></b></div>
+<div><span>Contacts</span><b><a href="#soldier-hud" aria-label="Contacts, page 11">11</a></b></div>
+<div><span>Controller layout</span><b><a href="#handheld" aria-label="Controller layout, page 31">31</a> &nbsp; <a href="#gamepads" aria-label="Controller layout, page 32">32</a></b></div>
+<div><span>Controls</span><b><a href="#preferences" aria-label="Controls, page 26">26</a> &nbsp; <a href="#keyboard" aria-label="Controls, page 35">35</a> &nbsp; <a href="#mouse" aria-label="Controls, page 36">36</a></b></div>
+<div><span>CPU</span><b><a href="#renderer" aria-label="CPU, page 29">29</a></b></div>
+<div><span>Credits</span><b><a href="#sources" aria-label="Credits, page 39">39</a></b></div>
+<div><span>Crosshair</span><b><a href="#aim" aria-label="Crosshair, page 17">17</a> &nbsp; <a href="#friendlies" aria-label="Crosshair, page 18">18</a></b></div>
+<div><span>Ctrl+B</span><b><a href="#campaign-loop" aria-label="Ctrl+B, page 9">9</a></b></div>
+<div><span>Ctrl+H</span><b><a href="#action-keys" aria-label="Ctrl+H, page 38">38</a></b></div>
+<div><span>Cursor</span><b><a href="#first-turn" aria-label="Cursor, page 10">10</a> &nbsp; <a href="#soldier-hud" aria-label="Cursor, page 11">11</a> &nbsp; <a href="#mouse" aria-label="Cursor, page 36">36</a></b></div>
+<div><span>Cyberdisc</span><b><a href="#field-files" aria-label="Cyberdisc, page 24">24</a></b></div>
+<div><span>Darkness</span><b><a href="#darkness" aria-label="Darkness, page 15">15</a></b></div>
+<div><span>Depth</span><b><a href="#seabed" aria-label="Depth, page 23">23</a></b></div>
+<div><span>Diary</span><b><a href="#feedback" aria-label="Diary, page 22">22</a></b></div>
+<div><span>Dioxine</span><b><a href="#piratez" aria-label="Dioxine, page 5">5</a></b></div>
+<div><span>Display</span><b><a href="#speed" aria-label="Display, page 27">27</a></b></div>
+<div><span>Doors</span><b><a href="#eyes" aria-label="Doors, page 14">14</a> &nbsp; <a href="#navigation" aria-label="Doors, page 16">16</a> &nbsp; <a href="#travel-keys" aria-label="Doors, page 37">37</a></b></div>
+<div><span>Dossiers</span><b><a href="#x-files" aria-label="Dossiers, page 6">6</a></b></div>
+<div><span>Downed markers</span><b><a href="#casualties" aria-label="Downed markers, page 21">21</a></b></div>
+<div><span>Downloads</span><b><a href="#setup" aria-label="Downloads, page 7">7</a></b></div>
+<div><span>End turn</span><b><a href="#campaign-loop" aria-label="End turn, page 9">9</a> &nbsp; <a href="#first-turn" aria-label="End turn, page 10">10</a></b></div>
+<div><span>Enemy list</span><b><a href="#soldier-hud" aria-label="Enemy list, page 11">11</a></b></div>
+<div><span>Energy</span><b><a href="#movement" aria-label="Energy, page 13">13</a></b></div>
+<div><span>Engine</span><b><a href="#inside-oxce" aria-label="Engine, page 28">28</a></b></div>
+<div><span>Exact aim</span><b><a href="#aim" aria-label="Exact aim, page 17">17</a></b></div>
+<div><span>Experimental builds</span><b><a href="#release-120" aria-label="Experimental builds, page 33">33</a></b></div>
+<div><span>F11</span><b><a href="#map-view" aria-label="F11, page 12">12</a> &nbsp; <a href="#renderer" aria-label="F11, page 29">29</a> &nbsp; <a href="#travel-keys" aria-label="F11, page 37">37</a></b></div>
+<div><span>F7</span><b><a href="#speed" aria-label="F7, page 27">27</a> &nbsp; <a href="#chem-town" aria-label="F7, page 30">30</a> &nbsp; <a href="#action-keys" aria-label="F7, page 38">38</a></b></div>
+<div><span>F8</span><b><a href="#first-turn" aria-label="F8, page 10">10</a> &nbsp; <a href="#keyboard" aria-label="F8, page 35">35</a></b></div>
+<div><span>Fatal wounds</span><b><a href="#casualties" aria-label="Fatal wounds, page 21">21</a></b></div>
+<div><span>First person</span><b><a href="#first-turn" aria-label="First person, page 10">10</a></b></div>
+<div><span>Flare</span><b><a href="#darkness" aria-label="Flare, page 15">15</a> &nbsp; <a href="#wheel" aria-label="Flare, page 19">19</a></b></div>
+<div><span>Flashlight</span><b><a href="#darkness" aria-label="Flashlight, page 15">15</a></b></div>
+<div><span>Flight</span><b><a href="#eyes" aria-label="Flight, page 14">14</a></b></div>
+<div><span>Floors</span><b><a href="#map-view" aria-label="Floors, page 12">12</a> &nbsp; <a href="#seabed" aria-label="Floors, page 23">23</a></b></div>
+<div><span>Fog of war</span><b><a href="#darkness" aria-label="Fog of war, page 15">15</a></b></div>
+<div><span>Folders</span><b><a href="#profiles" aria-label="Folders, page 8">8</a></b></div>
+<div><span>FPS</span><b><a href="#speed" aria-label="FPS, page 27">27</a></b></div>
+<div><span>Frame time</span><b><a href="#speed" aria-label="Frame time, page 27">27</a> &nbsp; <a href="#chem-town" aria-label="Frame time, page 30">30</a></b></div>
+<div><span>FREE</span><b><a href="#map-view" aria-label="FREE, page 12">12</a> &nbsp; <a href="#mouse" aria-label="FREE, page 36">36</a> &nbsp; <a href="#travel-keys" aria-label="FREE, page 37">37</a></b></div>
+<div><span>Friendly fire</span><b><a href="#friendlies" aria-label="Friendly fire, page 18">18</a></b></div>
+<div><span>Game data</span><b><a href="#setup" aria-label="Game data, page 7">7</a> &nbsp; <a href="#profiles" aria-label="Game data, page 8">8</a> &nbsp; <a href="#inside-oxce" aria-label="Game data, page 28">28</a> &nbsp; <a href="#trouble" aria-label="Game data, page 34">34</a></b></div>
+<div><span>Gamepad</span><b><a href="#gamepads" aria-label="Gamepad, page 32">32</a></b></div>
+<div><span>Geneva</span><b><a href="#two-wars" aria-label="Geneva, page 3">3</a></b></div>
+<div><span>Geoscape</span><b><a href="#campaign-loop" aria-label="Geoscape, page 9">9</a></b></div>
+<div><span>Gore</span><b><a href="#models" aria-label="Gore, page 25">25</a></b></div>
+<div><span>GPU</span><b><a href="#speed" aria-label="GPU, page 27">27</a> &nbsp; <a href="#renderer" aria-label="GPU, page 29">29</a></b></div>
+<div><span>Hands</span><b><a href="#aim" aria-label="Hands, page 17">17</a> &nbsp; <a href="#kit" aria-label="Hands, page 20">20</a></b></div>
+<div><span>Hit log</span><b><a href="#casualties" aria-label="Hit log, page 21">21</a> &nbsp; <a href="#feedback" aria-label="Hit log, page 22">22</a></b></div>
+<div><span>HUD</span><b><a href="#soldier-hud" aria-label="HUD, page 11">11</a> &nbsp; <a href="#friendlies" aria-label="HUD, page 18">18</a> &nbsp; <a href="#preferences" aria-label="HUD, page 26">26</a> &nbsp; <a href="#action-keys" aria-label="HUD, page 38">38</a></b></div>
+<div><span>Installation</span><b><a href="#setup" aria-label="Installation, page 7">7</a> &nbsp; <a href="#profiles" aria-label="Installation, page 8">8</a></b></div>
+<div><span>Inventory</span><b><a href="#soldier-hud" aria-label="Inventory, page 11">11</a> &nbsp; <a href="#aim" aria-label="Inventory, page 17">17</a> &nbsp; <a href="#kit" aria-label="Inventory, page 20">20</a></b></div>
+<div><span>Jump</span><b><a href="#eyes" aria-label="Jump, page 14">14</a> &nbsp; <a href="#travel-keys" aria-label="Jump, page 37">37</a></b></div>
+<div><span>Keyboard</span><b><a href="#gamepads" aria-label="Keyboard, page 32">32</a> &nbsp; <a href="#keyboard" aria-label="Keyboard, page 35">35</a></b></div>
+<div><span>Kill feed</span><b><a href="#feedback" aria-label="Kill feed, page 22">22</a> &nbsp; <a href="#sources" aria-label="Kill feed, page 39">39</a></b></div>
+<div><span>Knockout</span><b><a href="#casualties" aria-label="Knockout, page 21">21</a></b></div>
+<div><span>Ladders</span><b><a href="#eyes" aria-label="Ladders, page 14">14</a></b></div>
+<div><span>Leaning</span><b><a href="#eyes" aria-label="Leaning, page 14">14</a></b></div>
+<div><span>Lifts</span><b><a href="#eyes" aria-label="Lifts, page 14">14</a></b></div>
+<div><span>Lighting</span><b><a href="#darkness" aria-label="Lighting, page 15">15</a> &nbsp; <a href="#chem-town" aria-label="Lighting, page 30">30</a></b></div>
+<div><span>Linux</span><b><a href="#setup" aria-label="Linux, page 7">7</a></b></div>
+<div><span>Lobster Man</span><b><a href="#field-files" aria-label="Lobster Man, page 24">24</a></b></div>
+<div><span>Lore</span><b><a href="#sources" aria-label="Lore, page 39">39</a></b></div>
+<div><span>macOS</span><b><a href="#setup" aria-label="macOS, page 7">7</a> &nbsp; <a href="#profiles" aria-label="macOS, page 8">8</a></b></div>
+<div><span>Map camera</span><b><a href="#first-turn" aria-label="Map camera, page 10">10</a></b></div>
+<div><span>Medi-kit</span><b><a href="#casualties" aria-label="Medi-kit, page 21">21</a></b></div>
+<div><span>Medic</span><b><a href="#wheel" aria-label="Medic, page 19">19</a></b></div>
+<div><span>MicroProse</span><b><a href="#two-wars" aria-label="MicroProse, page 3">3</a> &nbsp; <a href="#deep-war" aria-label="MicroProse, page 4">4</a></b></div>
+<div><span>Minimap</span><b><a href="#navigation" aria-label="Minimap, page 16">16</a></b></div>
+<div><span>Mods</span><b><a href="#piratez" aria-label="Mods, page 5">5</a> &nbsp; <a href="#x-files" aria-label="Mods, page 6">6</a> &nbsp; <a href="#setup" aria-label="Mods, page 7">7</a> &nbsp; <a href="#profiles" aria-label="Mods, page 8">8</a> &nbsp; <a href="#inside-oxce" aria-label="Mods, page 28">28</a></b></div>
+<div><span>Motion scanner</span><b><a href="#kit" aria-label="Motion scanner, page 20">20</a></b></div>
+<div><span>Mouse</span><b><a href="#mouse" aria-label="Mouse, page 36">36</a></b></div>
+<div><span>Movement</span><b><a href="#movement" aria-label="Movement, page 13">13</a> &nbsp; <a href="#eyes" aria-label="Movement, page 14">14</a> &nbsp; <a href="#keyboard" aria-label="Movement, page 35">35</a> &nbsp; <a href="#travel-keys" aria-label="Movement, page 37">37</a></b></div>
+<div><span>New Battle</span><b><a href="#campaign-loop" aria-label="New Battle, page 9">9</a></b></div>
+<div><span>Night vision</span><b><a href="#darkness" aria-label="Night vision, page 15">15</a></b></div>
+<div><span>OpenXcom Extended</span><b><a href="#inside-oxce" aria-label="OpenXcom Extended, page 28">28</a> &nbsp; <a href="#sources" aria-label="OpenXcom Extended, page 39">39</a></b></div>
+<div><span>OXCE</span><b><a href="#inside-oxce" aria-label="OXCE, page 28">28</a></b></div>
+<div><span>Particles</span><b><a href="#seabed" aria-label="Particles, page 23">23</a> &nbsp; <a href="#models" aria-label="Particles, page 25">25</a></b></div>
+<div><span>Path preview</span><b><a href="#movement" aria-label="Path preview, page 13">13</a> &nbsp; <a href="#trouble" aria-label="Path preview, page 34">34</a></b></div>
+<div><span>Performance</span><b><a href="#speed" aria-label="Performance, page 27">27</a> &nbsp; <a href="#chem-town" aria-label="Performance, page 30">30</a></b></div>
+<div><span>Presets</span><b><a href="#preferences" aria-label="Presets, page 26">26</a></b></div>
+<div><span>Profiles</span><b><a href="#setup" aria-label="Profiles, page 7">7</a> &nbsp; <a href="#profiles" aria-label="Profiles, page 8">8</a></b></div>
+<div><span>Projectile camera</span><b><a href="#feedback" aria-label="Projectile camera, page 22">22</a></b></div>
+<div><span>Projection</span><b><a href="#renderer" aria-label="Projection, page 29">29</a></b></div>
+<div><span>PS4</span><b><a href="#gamepads" aria-label="PS4, page 32">32</a></b></div>
+<div><span>Quick load</span><b><a href="#action-keys" aria-label="Quick load, page 38">38</a></b></div>
+<div><span>Quick save</span><b><a href="#first-turn" aria-label="Quick save, page 10">10</a> &nbsp; <a href="#action-keys" aria-label="Quick save, page 38">38</a></b></div>
+<div><span>Rain</span><b><a href="#seabed" aria-label="Rain, page 23">23</a></b></div>
+<div><span>Ray casting</span><b><a href="#renderer" aria-label="Ray casting, page 29">29</a></b></div>
+<div><span>Readiness</span><b><a href="#movement" aria-label="Readiness, page 13">13</a> &nbsp; <a href="#casualties" aria-label="Readiness, page 21">21</a></b></div>
+<div><span>Rear buttons</span><b><a href="#handheld" aria-label="Rear buttons, page 31">31</a></b></div>
+<div><span>Recommended game options</span><b><a href="#preferences" aria-label="Recommended game options, page 26">26</a></b></div>
+<div><span>Reload</span><b><a href="#aim" aria-label="Reload, page 17">17</a> &nbsp; <a href="#kit" aria-label="Reload, page 20">20</a></b></div>
+<div><span>Render scale</span><b><a href="#speed" aria-label="Render scale, page 27">27</a></b></div>
+<div><span>Renderer</span><b><a href="#renderer" aria-label="Renderer, page 29">29</a></b></div>
+<div><span>Reports</span><b><a href="#trouble" aria-label="Reports, page 34">34</a> &nbsp; <a href="#sources" aria-label="Reports, page 39">39</a></b></div>
+<div><span>Research</span><b><a href="#campaign-loop" aria-label="Research, page 9">9</a></b></div>
+<div><span>Reserves</span><b><a href="#movement" aria-label="Reserves, page 13">13</a></b></div>
+<div><span>Resolution</span><b><a href="#speed" aria-label="Resolution, page 27">27</a></b></div>
+<div><span>Safe path</span><b><a href="#travel-keys" aria-label="Safe path, page 37">37</a></b></div>
+<div><span>Saves</span><b><a href="#profiles" aria-label="Saves, page 8">8</a> &nbsp; <a href="#inside-oxce" aria-label="Saves, page 28">28</a></b></div>
+<div><span>Scanner</span><b><a href="#x-files" aria-label="Scanner, page 6">6</a></b></div>
+<div><span>Scope</span><b><a href="#aim" aria-label="Scope, page 17">17</a></b></div>
+<div><span>Sectoid</span><b><a href="#field-files" aria-label="Sectoid, page 24">24</a></b></div>
+<div><span>Settings</span><b><a href="#preferences" aria-label="Settings, page 26">26</a></b></div>
+<div><span>Shift+M</span><b><a href="#navigation" aria-label="Shift+M, page 16">16</a></b></div>
+<div><span>Shift+Q</span><b><a href="#wheel" aria-label="Shift+Q, page 19">19</a> &nbsp; <a href="#action-keys" aria-label="Shift+Q, page 38">38</a></b></div>
+<div><span>Shortcuts</span><b><a href="#keyboard" aria-label="Shortcuts, page 35">35</a> &nbsp; <a href="#travel-keys" aria-label="Shortcuts, page 37">37</a> &nbsp; <a href="#action-keys" aria-label="Shortcuts, page 38">38</a></b></div>
+<div><span>Simulation</span><b><a href="#inside-oxce" aria-label="Simulation, page 28">28</a></b></div>
+<div><span>Skyranger</span><b><a href="#two-wars" aria-label="Skyranger, page 3">3</a></b></div>
+<div><span>Smoke</span><b><a href="#chem-town" aria-label="Smoke, page 30">30</a></b></div>
+<div><span>Solarius Scorch</span><b><a href="#x-files" aria-label="Solarius Scorch, page 6">6</a></b></div>
+<div><span>Soldier card</span><b><a href="#soldier-hud" aria-label="Soldier card, page 11">11</a></b></div>
+<div><span>Sonar</span><b><a href="#deep-war" aria-label="Sonar, page 4">4</a></b></div>
+<div><span>Sprint</span><b><a href="#eyes" aria-label="Sprint, page 14">14</a></b></div>
+<div><span>Sprites</span><b><a href="#models" aria-label="Sprites, page 25">25</a> &nbsp; <a href="#renderer" aria-label="Sprites, page 29">29</a></b></div>
+<div><span>Squad strip</span><b><a href="#soldier-hud" aria-label="Squad strip, page 11">11</a></b></div>
+<div><span>Steam Controller</span><b><a href="#gamepads" aria-label="Steam Controller, page 32">32</a></b></div>
+<div><span>Steam Deck</span><b><a href="#profiles" aria-label="Steam Deck, page 8">8</a> &nbsp; <a href="#speed" aria-label="Steam Deck, page 27">27</a> &nbsp; <a href="#handheld" aria-label="Steam Deck, page 31">31</a></b></div>
+<div><span>Steam Input</span><b><a href="#handheld" aria-label="Steam Input, page 31">31</a></b></div>
+<div><span>Suit light</span><b><a href="#darkness" aria-label="Suit light, page 15">15</a></b></div>
+<div><span>SWIM</span><b><a href="#seabed" aria-label="SWIM, page 23">23</a></b></div>
+<div><span>Tab</span><b><a href="#keyboard" aria-label="Tab, page 35">35</a> &nbsp; <a href="#travel-keys" aria-label="Tab, page 37">37</a></b></div>
+<div><span>Tactical map</span><b><a href="#navigation" aria-label="Tactical map, page 16">16</a></b></div>
+<div><span>tapahob</span><b><a href="#sources" aria-label="tapahob, page 39">39</a></b></div>
+<div><span>TFTD</span><b><a href="#deep-war" aria-label="TFTD, page 4">4</a> &nbsp; <a href="#seabed" aria-label="TFTD, page 23">23</a> &nbsp; <a href="#models" aria-label="TFTD, page 25">25</a></b></div>
+<div><span>The X-Com Files</span><b><a href="#x-files" aria-label="The X-Com Files, page 6">6</a> &nbsp; <a href="#kit" aria-label="The X-Com Files, page 20">20</a></b></div>
+<div><span>Tiles</span><b><a href="#renderer" aria-label="Tiles, page 29">29</a></b></div>
+<div><span>Time units</span><b><a href="#first-turn" aria-label="Time units, page 10">10</a> &nbsp; <a href="#soldier-hud" aria-label="Time units, page 11">11</a> &nbsp; <a href="#movement" aria-label="Time units, page 13">13</a> &nbsp; <a href="#wheel" aria-label="Time units, page 19">19</a></b></div>
+<div><span>Trail</span><b><a href="#navigation" aria-label="Trail, page 16">16</a></b></div>
+<div><span>Trajectory</span><b><a href="#aim" aria-label="Trajectory, page 17">17</a></b></div>
+<div><span>Triggers</span><b><a href="#handheld" aria-label="Triggers, page 31">31</a></b></div>
+<div><span>Triton</span><b><a href="#deep-war" aria-label="Triton, page 4">4</a> &nbsp; <a href="#seabed" aria-label="Triton, page 23">23</a></b></div>
+<div><span>Troubleshooting</span><b><a href="#trouble" aria-label="Troubleshooting, page 34">34</a></b></div>
+<div><span>Turrets</span><b><a href="#models" aria-label="Turrets, page 25">25</a> &nbsp; <a href="#release-120" aria-label="Turrets, page 33">33</a></b></div>
+<div><span>UFO</span><b><a href="#two-wars" aria-label="UFO, page 3">3</a></b></div>
+<div><span>UFOPaedia</span><b><a href="#campaign-loop" aria-label="UFOPaedia, page 9">9</a> &nbsp; <a href="#movement" aria-label="UFOPaedia, page 13">13</a> &nbsp; <a href="#field-files" aria-label="UFOPaedia, page 24">24</a></b></div>
+<div><span>Unconscious units</span><b><a href="#casualties" aria-label="Unconscious units, page 21">21</a></b></div>
+<div><span>Underwater</span><b><a href="#seabed" aria-label="Underwater, page 23">23</a></b></div>
+<div><span>Undo</span><b><a href="#preferences" aria-label="Undo, page 26">26</a></b></div>
+<div><span>Unseen terrain</span><b><a href="#darkness" aria-label="Unseen terrain, page 15">15</a></b></div>
+<div><span>Upgrading</span><b><a href="#setup" aria-label="Upgrading, page 7">7</a></b></div>
+<div><span>Vehicles</span><b><a href="#models" aria-label="Vehicles, page 25">25</a></b></div>
+<div><span>Voxel units</span><b><a href="#models" aria-label="Voxel units, page 25">25</a></b></div>
+<div><span>Voxels</span><b><a href="#renderer" aria-label="Voxels, page 29">29</a></b></div>
+<div><span>Weather</span><b><a href="#seabed" aria-label="Weather, page 23">23</a></b></div>
+<div><span>Wheel</span><b><a href="#mouse" aria-label="Wheel, page 36">36</a></b></div>
+<div><span>Windows</span><b><a href="#setup" aria-label="Windows, page 7">7</a> &nbsp; <a href="#profiles" aria-label="Windows, page 8">8</a></b></div>
+<div><span>Wounds</span><b><a href="#casualties" aria-label="Wounds, page 21">21</a></b></div>
+<div><span>X-COM</span><b><a href="#two-wars" aria-label="X-COM, page 3">3</a></b></div>
+<div><span>X-Piratez</span><b><a href="#piratez" aria-label="X-Piratez, page 5">5</a> &nbsp; <a href="#field-files" aria-label="X-Piratez, page 24">24</a> &nbsp; <a href="#models" aria-label="X-Piratez, page 25">25</a> &nbsp; <a href="#chem-town" aria-label="X-Piratez, page 30">30</a></b></div>
+<div><span>Xbox</span><b><a href="#gamepads" aria-label="Xbox, page 32">32</a></b></div>
+<div><span>XMbl</span><b><a href="#preferences" aria-label="XMbl, page 26">26</a></b></div>
+<div><span>Zoom</span><b><a href="#map-view" aria-label="Zoom, page 12">12</a> &nbsp; <a href="#mouse" aria-label="Zoom, page 36">36</a></b></div>
+</div>
+<nav class="page-links"><a href="#sources">← Previous</a><a href="#manual">Contents</a><a href="#first-turn">First turn →</a></nav><div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a><span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>40</strong></div></article></div></section>
 <!-- manual:end -->
 
 <main class="gutter" id="install">
@@ -889,7 +1306,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
             <p class="lead">From the <a href="https://github.com/b0realis/OpenXcom3D/releases/latest">latest release</a>, take <b><code>OpenXcom3D-&lt;version&gt;-macos.zip</code></b>, for Apple silicon and Intel, macOS 11 and newer. For changes after that release, use the <b>macos-release</b> artifact described below.</p>
           </div>
           <div class="tip" id="experimental-download">
-            <p><b>1.19 is the stable build.</b> For the friendly fire warning, mouse command wheel and updated vehicle art, <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental">download 1.20 Experimental</a>. Back up saves and settings first. <a href="#release-120">Read the changes</a>.</p>
+            <p><b>1.19 is the stable build.</b> For the friendly fire warning, mouse command wheel and updated vehicle art, <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-2">download 1.20 Experimental 2</a>. Back up saves and settings first. <a href="#release-120">Read the changes</a>.</p>
           </div>
           <div class="tip" id="latest-builds">
             <p><b>For the latest changes:</b> open the <a href="https://github.com/b0realis/OpenXcom3D/actions/workflows/build.yml?query=branch%3Amain">Build workflow</a> and choose the latest run on <b>main</b> in which your platform's build job succeeded and its artifact is available: <b>linux-release</b>, <b>windows-release</b> or <b>macos-release</b>. Another platform's failed job can make the overall run red even when your download is ready.</p>
@@ -1022,7 +1439,7 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
       <div>
         <p data-os="linux">The AppImage and an install (<code>install.py</code>) keep them in <code>~/.local/share/openxcom3d</code>, for every version; an older install's are copied over by themselves the first time (one you installed in a folder of your own: name that folder again, <code>python3 install.py --target</code> <i>that folder</i>). With the archive they're in its <code>user</code> folder: copy that folder's <code>xcom1</code> (UFO) or <code>xcom2</code> (TFTD) folder, a big mod's save folder (named after the mod), its <code>mods</code> folder if you added mods, and <code>options.cfg</code> if you like, into the new version's <code>user</code> folder. Unpacked next to the old one, the new version finds the games the old one used by itself.</p>
         <p data-os="win">They're in the <code>user</code> folder of the old version: copy its <code>xcom1</code> (UFO) or <code>xcom2</code> (TFTD) folder, a big mod's save folder (named after the mod), its <code>mods</code> folder if you added mods, and <code>options.cfg</code> if you like, into the new version's <code>user</code> folder. Unpacked next to the old one, the new version finds the games the old one used by itself.</p>
-        <p data-os="deck">They're in the old version's <code>user</code> folder: copy its <code>xcom1</code> (UFO) or <code>xcom2</code> (TFTD) folder, a big mod's save folder and its <code>mods</code> folder if you added mods into the new version's (the AppImage keeps them for every version). Point your Steam shortcut at the new <code>play.sh</code> (its <i>Properties</i>), and run <code>steamdeck/add_controller_layout.sh</code> again for the new version's layout.</p>
+        <p data-os="deck">Back up the old archive’s <code>user</code> folder. Copy your campaign folders, <code>mods</code> and <code>steamdeck/options.cfg</code> into the new archive’s <code>user</code> folder. The AppImage shares a profile between versions. In Desktop Mode run <code>play-deck.sh</code> once to install the template. Point your Steam shortcut at the new script, update its <i>Start In</i> folder and apply <b>OpenXcom3D - Deck</b> under <i>Controller settings → Templates</i>. Save any custom layout separately before switching.</p>
         <p data-os="mac">They stay in <code>~/Library/Application Support/OpenXcom3D</code>, for every version.</p>
       </div>
     </details>
