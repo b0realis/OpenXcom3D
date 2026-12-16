@@ -638,16 +638,6 @@ def manual():
     parts.append(f'''</div></div><div class="book-note">For every setting and optional key, see the searchable play guide at
 <a href="{SITE}">b0realis.github.io/OpenXcom3D/play.html</a>.</div>{folio(2)}</div>''')
 
-    # The website links to this summary separately from the printed chapter directory.
-    parts.append('''<aside class="edition-links" id="release-120">
-<h2>OpenXcom3D 1.20 at a glance</h2>
-<p>Choose <a href="#models">sprites or voxel units</a> and see how <a href="#vehicle-views">vehicles turn</a>.
-Check <a href="#friendlies">Friendly fire?</a> at the crosshair or open the <a href="#wheel">command wheel</a> to see action costs.</p>
-<p><a href="#preferences">Preview recommended settings</a>, check <a href="#speed">frame time with F7</a>
-or set your <a href="#handheld">Steam Deck controls</a>.</p>
-<p><a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-4">Experimental 4 release notes</a> cover the sharper <a href="#preferences">command feed</a>, <a href="#corner-map">minimap alerts</a>, enemy-turn pause and shoreline lighting.</p>
-<p>We’ve tested <a href="#x-files">The X-Com Files</a>, <a href="#piratez">X-Piratez</a> and <a href="#twots">The World of (Terrifying) Silence</a>. Other OXCE-compatible mods are supported too.</p></aside>''')
-
     def navigation(num):
         def link(i, label):
             return f'<a href="#{entries[i-1][0]}">{label}</a>'

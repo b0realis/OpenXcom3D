@@ -76,10 +76,6 @@
   #manual #movement .detail, #manual #speed .detail { grid-template-columns: 1fr; }
 }
 /* Indexed frames from the game. Keep their pixel edges on screen and on paper. */
-#manual .edition-links { display: none; }
-@media screen {
-  #manual .edition-links:target { display: block; padding-block: 1.5em; }
-}
 #manual .unit-plate {
   --ink: #0c1b2e; --paper: #eff8ff; --aqua: #80e6dc; --amber: #ffce77;
   --grid: linear-gradient(90deg, #9fbad60c 1px, transparent 1px) 50% 50% / 19px 19px,
