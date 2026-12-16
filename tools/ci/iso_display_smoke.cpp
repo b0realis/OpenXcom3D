@@ -215,6 +215,12 @@ struct DrawMarkers { friend auto member(DrawMarkers); };
 template struct AutoAccess<DrawMarkers, &FirstPersonView::drawMarkers>;
 struct FlightDissolve { friend auto member(FlightDissolve); };
 template struct AutoAccess<FlightDissolve, &FirstPersonView::finishFlightDissolve>;
+struct TestStature { friend auto member(TestStature); };
+template struct AutoAccess<TestStature, &BattleUnit::_standHeight>;
+struct TestFloat { friend auto member(TestFloat); };
+template struct AutoAccess<TestFloat, &BattleUnit::_floatHeight>;
+struct ClearLiquid { friend auto member(ClearLiquid); };
+template struct AutoAccess<ClearLiquid, &FirstPersonView::clearLiquidSurface>;
 struct Eye { friend auto member(Eye); };
 template struct AutoAccess<Eye, &FirstPersonView::_eye>;
 struct HalfFov { friend auto member(HalfFov); };
@@ -277,6 +283,13 @@ static void checkHoverClearance()
 	require(fitHoverSprite(40, frame, pitch, 48, 1).anchor == 40, "hover changed under a high ceiling");
 	frame[39 * pitch + 32] = 1;
 	require(fitHoverSprite(40, frame, pitch, 22, 1).anchor == 40, "hover fit buried grounded art");
+
+	// A grounded X-Piratez sprite with tall art in a sewer tunnel.
+	frame[11 * pitch + 30] = 0;
+	frame[14 * pitch + 30] = 1;
+	const auto wader = fitHoverSprite(40, frame, pitch, 21, 1, true);
+	require(wader.anchor == 40 && std::abs(wader.scale * 26 - 21) < 1e-6, "Wader clipped under the roof");
+	require(fitHoverSprite(40, frame, pitch, 30, 1, true).scale == 1, "Wader shrank in open air");
 
 	// X-Com Files Betarian. The body spans rows 8..30. Two detached
 	// rows at the end of the source frame used to pin it to the ceiling.
@@ -1692,18 +1705,19 @@ static void checkFloorSupport(FirstPersonView &view)
 	tiles[0].part[O_FLOOR] = &floor;
 	tiles[1].part[O_WESTWALL] = &wall;
 	tiles[2].part[O_FLOOR] = &floor;
-	auto check = [&](double x, double z, double expected) {
+	Unit rules("TEST_LOKNAR");
+	Armor armor("TEST_ARMOR",0);
+	BattleUnit unit(&mod,&rules,FACTION_PLAYER,1,nullptr,&armor,nullptr,0,nullptr);
+	unit.setPosition(Position(0,0,0));
+	unit.*member(TestStature{})=17;
+	unit.*member(TestFloat{})=0;
+	auto check = [&](double x, double z, double expected, bool loose = false) {
 		const double foot[] = {x,8,z};
 		double height = -1000;
-		require(view.standingHeightNow(foot,height) && height == expected, "Wrong visual floor support");
+		require(view.standingHeightNow(foot,height,loose ? nullptr : &unit) && std::abs(height-expected)<1e-6,
+			"Wrong visual floor support");
 	};
 	check(8,-6,8); check(8,0,8); check(24,0,0); check(8,20,20);
-	const int ghostSetting = Options::fpsGhostParts;
-	Options::fpsGhostParts=1;
-	floor.liquidHeight=12; floor.ghost=&liquid; liquid.color[12][8][8]=1;
-	check(8,0,13); check(7,0,0);
-	Options::fpsGhostParts=0; check(8,0,8);
-	Options::fpsGhostParts=ghostSetting;
 	// #339. The paddy's solid water layer ends at 2. A rice stalk at the
 	// centre continues to 8. The unit wades, while the camera clears the water.
 	SurfaceSet sheet(32,40);
@@ -1714,6 +1728,39 @@ static void checkFloorSupport(FirstPersonView &view)
 	ground.setTerrainLevel(4);
 	auto *tile = save.getTile(Position(0,0,0));
 	tile->setMapData(&ground,0,0,O_FLOOR);
+	// X-Piratez XBR_20, XB3BITZ3 record 15. A Loknar's default
+	// eye is at 13.5, inside the translucent layer at [13,14).
+	const int ghostSetting = Options::fpsGhostParts, unitSize = Options::fpsUnitSize;
+	Options::fpsGhostParts=1;
+	Options::fpsUnitSize=100;
+	floor.liquidHeight=13; floor.ghost=&liquid; liquid.color[13][8][8]=1;
+	for (int z=2; z<8; ++z) floor.color[z][8][8]=0;
+	check(8,0,5.5); check(8,0,14,true); check(7,0,0);
+	unit.kneel(true); check(8,0,5.5); unit.kneel(false);
+	unit.*member(TestFloat{})=4; check(8,0,14); unit.*member(TestFloat{})=0;
+	unit.*member(TestStature{})=22; check(8,0,3);
+	unit.*member(TestStature{})=30; check(8,0,2); // The bed limits how far a tall unit sinks.
+	unit.*member(TestStature{})=17;
+	Options::fpsUnitSize=80; check(8,0,7.2);
+	require(view.minimumEyeZ(8,8,0)==16 && view.minimumEyeZ(7,8,0)==2, "Sewer camera or gap");
+	view.setCameraUnit(&unit);
+	auto eyeAfterSnapshot = [&](double z) {
+		view.setEye(8,8,z);
+		(view.*member(ClearLiquid{}))();
+		return (view.*member(Eye{}))[2];
+	};
+	require(eyeAfterSnapshot(13.5)==16 && eyeAfterSnapshot(9)==16 && eyeAfterSnapshot(19)==19,
+		"First frame or crouched eye intersected sludge");
+	view.setHiddenFloor(0);
+	require(eyeAfterSnapshot(13.5)==13.5, "Hidden lift floor moved eye");
+	view.setHiddenFloor(-1);
+	Options::fpsGhostParts=0;
+	check(8,0,2);
+	require(view.minimumEyeZ(8,8,0)==4 && eyeAfterSnapshot(13.5)==13.5, "Invisible liquid moved eye");
+	view.setCameraUnit(nullptr);
+	Options::fpsGhostParts=ghostSetting;
+	Options::fpsUnitSize=unitSize;
+	std::cout << "WADING_OK: standing, kneeling, floating, first frame, gaps and ghost settings" << std::endl;
 	FirstPersonView::VoxelModel paddy{};
 	for (int z=0;z<2;++z) for (auto &row : paddy.color[z]) std::fill_n(row,16,1);
 	for (int z=2;z<8;++z) paddy.color[z][8][8]=1;
@@ -1722,6 +1769,13 @@ static void checkFloorSupport(FirstPersonView &view)
 	check(8,-4,0); check(7,-4,0);
 	require(view.minimumEyeZ(8,8,0)==4 && view.minimumEyeZ(7,8,0)==4, "A rice stalk moved the eye");
 	require(view.minimumEyeZ(24,8,0)==0, "A wall became camera support");
+	// The shore of POLAR 65 has a full face and a sparse bed. The top
+	// stays level across the seam, only on columns painted as water.
+	paddy.color[0][8][1]=0;
+	require(view.minimumEyeZ(1,8,0)==4, "Camera dipped into the water seam");
+	check(1,0,2,true);
+	paddy.color[1][8][1]=0;
+	require(view.minimumEyeZ(1,8,0)==2, "An open gap became water");
 	paddy.stillWater=0;
 	check(8,-4,2); check(7,-4,2);
 	for (int z=2;z<8;++z) paddy.color[z][8][9]=1;

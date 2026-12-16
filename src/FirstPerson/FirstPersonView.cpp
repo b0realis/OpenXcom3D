@@ -1649,6 +1649,7 @@ void FirstPersonView::beginFrame()
 	// What the world looks like this frame: the tiles, the ground beyond the map (chosen once),
 	// the palette colours for the time of day, and the particles moved on.
 	snapshotTiles();
+	clearLiquidSurface();
 	if (!_groundChosen)
 	{
 		chooseGround();

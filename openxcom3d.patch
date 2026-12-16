@@ -87395,10 +87395,10 @@ index 000000000..4a2d8a195
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonSpriteHits.cpp b/src/FirstPerson/FirstPersonSpriteHits.cpp
 new file mode 100644
-index 000000000..bd6599555
+index 000000000..331d7cb4a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonSpriteHits.cpp
-@@ -0,0 +1,1358 @@
+@@ -0,0 +1,1368 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -87730,7 +87730,7 @@ index 000000000..bd6599555
 +		place(unit->getPosition(), anchor);
 +	}
 +	double height;
-+	if (view && view->standingHeightNow(anchor, height))
++	if (view && view->standingHeightNow(anchor, height, unit))
 +	{
 +		anchor[2] = height;
 +		return;
@@ -87829,11 +87829,17 @@ index 000000000..bd6599555
 +double fitHoverCard(SavedBattleGame *save, SpriteCard &card, double scale)
 +{
 +	const BattleUnit *unit = card.unit;
-+	if (unit->getFloatHeight() <= 0 || unit->getStatus() == STATUS_COLLAPSING) return scale;
++	if (unit->getStatus() == STATUS_COLLAPSING) return scale;
++	const bool grounded = unit->getFloatHeight() == 0;
++	if (grounded)
++	{
++		const auto *view = FirstPersonMode::shootingView(save->getBattleState());
++		if (!view || card.anchor[2] < 0 || card.anchor[2] >= view->liquidSurfaceZ(card.anchor)) return scale;
++	}
 +	const double room = FirstPersonView::unitCeiling(save, unit, card.anchor[2]) - card.anchor[2];
 +	if (room >= card.anchorY * scale || room < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight())) return scale;
 +	const auto &picture = card.picture ? *card.picture : pictureOf(save, unit, 0, true).pixels;
-+	const auto fit = fitHoverSprite(card.anchorY, picture.data(), SpriteBufferSize, room, scale);
++	const auto fit = fitHoverSprite(card.anchorY, picture.data(), SpriteBufferSize, room, scale, grounded);
 +	card.anchorY = fit.anchor;
 +	if (fit.scale != scale)
 +	{
@@ -87893,7 +87899,7 @@ index 000000000..bd6599555
 +	// Where the view drew it last (it eases each unit between the game's small steps, see
 +	// FirstPersonView::drawUnits): there, its feet on the floor's top as the view stands it.
 +	double feet[3], height;
-+	if (view->drawnFeet(unit, feet) && view->standingHeightNow(feet, height))
++	if (view->drawnFeet(unit, feet) && view->standingHeightNow(feet, height, unit))
 +	{
 +		card.anchor[0] = feet[0];
 +		card.anchor[1] = feet[1];
@@ -88044,7 +88050,7 @@ index 000000000..bd6599555
 +	if (ownView)
 +	{
 +		double feet[3], height;
-+		if (ownView->drawnFeet(unit, feet) && ownView->standingHeightNow(feet, height))
++		if (ownView->drawnFeet(unit, feet) && ownView->standingHeightNow(feet, height, unit))
 +		{
 +			stance.feet[0] = feet[0];
 +			stance.feet[1] = feet[1];
@@ -88553,7 +88559,7 @@ index 000000000..bd6599555
 +	return true;
 +}
 +
-+HoverFit fitHoverSprite(int anchor, const Uint8 *pixels, int pitch, double room, double scale)
++HoverFit fitHoverSprite(int anchor, const Uint8 *pixels, int pitch, double room, double scale, bool wading)
 +{
 +	const HoverFit unchanged{anchor, scale};
 +	if (room >= anchor * scale || room <= 0.0 || scale <= 0.0 || !pixels
@@ -88566,6 +88572,10 @@ index 000000000..bd6599555
 +	int top = 0;
 +	while (top < limit && blank(top)) ++top;
 +	if (top == limit) return unchanged;
++
++	// Tall isometric art can exceed the remaining headroom in a sewer.
++	// Keep the wader's feet planted and fit the whole figure uniformly.
++	if (wading) return {anchor, std::max(scale * 0.8, room / (anchor - top))};
 +
 +	// Rows below the floor diamond can contain a detached shadow or even
 +	// the next frame's pixels (#367). They do not occupy air in this room.
@@ -88759,7 +88769,7 @@ index 000000000..bd6599555
 +}
 diff --git a/src/FirstPerson/FirstPersonSpriteHits.h b/src/FirstPerson/FirstPersonSpriteHits.h
 new file mode 100644
-index 000000000..ad596e679
+index 000000000..9534454fb
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonSpriteHits.h
 @@ -0,0 +1,186 @@
@@ -88883,7 +88893,7 @@ index 000000000..ad596e679
 +
 +/// Placement shared by the rendered frame, its silhouette and reflections.
 +struct HoverFit { int anchor; double scale; };
-+HoverFit fitHoverSprite(int anchor, const Uint8 *pixels, int pitch, double room, double scale);
++HoverFit fitHoverSprite(int anchor, const Uint8 *pixels, int pitch, double room, double scale, bool wading = false);
 +
 +/**
 + * A unit's upright card as a mirror shows it (setting "Reflections": window glass, still water and a UFO's metal mirror
@@ -88994,10 +89004,10 @@ index 000000000..8389263a7
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..eaf490abb
+index 000000000..833faea28
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2554 @@
+@@ -0,0 +1,2555 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -90649,6 +90659,7 @@ index 000000000..eaf490abb
 +	// What the world looks like this frame: the tiles, the ground beyond the map (chosen once),
 +	// the palette colours for the time of day, and the particles moved on.
 +	snapshotTiles();
++	clearLiquidSurface();
 +	if (!_groundChosen)
 +	{
 +		chooseGround();
@@ -91554,10 +91565,10 @@ index 000000000..eaf490abb
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..cb7e4491c
+index 000000000..30158366e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2816 @@
+@@ -0,0 +1,2819 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -92067,9 +92078,11 @@ index 000000000..cb7e4491c
 +	/// Setting "Realistic hitboxes": a unit's picture card as this view draws it standing at a point (see drawSprite): one picture column to the right and one row up, in voxels.
 +	void cardAxes(const double world[3], double scale, double column[3], double row[3], double layBack = 0.0) const;
 +	/// Setting "Realistic hitboxes": the height this view stands a unit on at a point (see standingHeight), if it has drawn the map.
-+	bool standingHeightNow(const double world[3], double &height) const;
++	bool standingHeightNow(const double world[3], double &height, const BattleUnit *unit) const;
 +	/// Lower bound for a grounded camera, measured above the floor rather than its vegetation.
 +	double minimumEyeZ(double x, double y, int level) const;
++	/// Upper face of a visible translucent liquid in this tile, or zero on dry ground.
++	int liquidSurfaceZ(const double world[3]) const;
 +	/// Setting "Realistic hitboxes": where this view drew a unit's feet in its last frame (between the game's small steps as it
 +	/// eases them, see drawUnits), if it drew it then.
 +	bool drawnFeet(const BattleUnit *unit, double feet[3]) const;
@@ -93724,7 +93737,8 @@ index 000000000..cb7e4491c
 +	/// The recorded steps over bands of rows taken from the shared counter (a job for runOnAllThreads).
 +	void drawListBands();
 +	/// The height something on the ground at a point stands at in the view: out of the floor slab.
-+	double standingHeight(const double world[3], bool unit = false) const;
++	double standingHeight(const double world[3], const BattleUnit *unit = nullptr) const;
++	void clearLiquidSurface();
 +	/// How far a point is raised out of the solid voxels it's in, up to a number of voxels (0 if it's in the open).
 +	int riseOutOfSolid(const double world[3], int maxRaise) const;
 +	/// How steeply the ground in front of something lying at a point rises towards the camera, within its reach.
@@ -107861,10 +107875,10 @@ index 000000000..019400232
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..5643d3ead
+index 000000000..9ed2d7518
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7554 @@
+@@ -0,0 +1,7598 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -109231,6 +109245,9 @@ index 000000000..5643d3ead
 +// Keep continuous slopes, raised floors and the separate liquid layers intact.
 +static int floorColumnTop(const FirstPersonView::VoxelModel &floor, int x, int y, int at)
 +{
++	// Sparse shores store the surface alone in the second layer. Their
++	// unpainted bed must not cause a dip between adjacent water columns.
++	if (at == 0 && floor.stillWater && !floor.color[0][y][x] && floor.color[1][y][x]) at = 1;
 +	while (at < Position::TileZ && floor.color[at][y][x])
 +	{
 +		if (at >= 2 && !floor.liquidHeight && x > 0 && x < 15 && y > 0 && y < 15)
@@ -109242,6 +109259,39 @@ index 000000000..5643d3ead
 +		++at;
 +	}
 +	return at;
++}
++
++// A rendered liquid is a single translucent voxel layer over a solid bed.
++// Use its upper face, including the last voxel of thickness, only where
++// the artwork actually covers the column. Ordinary water uses the bed.
++static int liquidTop(const FirstPersonView::VoxelModel &floor, int x, int y)
++{
++	if (!floor.liquidHeight || !floor.ghost || !Options::fpsGhostParts) return 0;
++	const int layer = std::min<int>(floor.liquidHeight, Position::TileZ - 1);
++	return floor.ghost->color[layer][y][x] ? layer + 1 : 0;
++}
++
++int FirstPersonView::liquidSurfaceZ(const double world[3]) const
++{
++	if (!Options::fpsGhostParts || !_save || (int)_tileViews.size() != _save->getMapSizeXYZ()
++		|| world[0] < 0 || world[1] < 0 || world[2] < 0 || world[0] >= _save->getMapSizeX() * 16
++		|| world[1] >= _save->getMapSizeY() * 16 || world[2] >= _save->getMapSizeZ() * Position::TileZ) return 0;
++	const int x = (int)world[0], y = (int)world[1], level = (int)world[2] / Position::TileZ;
++	const auto *floor = _tileViews[_save->getTileIndex(Position(x / 16, y / 16, level))].part[O_FLOOR];
++	const int surface = floor ? liquidTop(*floor, x % 16, y % 16) : 0;
++	return surface ? level * Position::TileZ + surface : 0;
++}
++
++// A fresh view has no terrain cached when the soldier's eye is placed.
++// Check again after snapshotTiles, including the actual bob/lean/shake
++// offset. Free cameras and flights can intentionally cross a surface.
++void FirstPersonView::clearLiquidSurface()
++{
++	if (!_cameraUnit || _iso || _isoTurned || _flight || _hiddenFloor >= 0) return;
++	const int base = _cameraUnit->getPosition().z * Position::TileZ;
++	if (_eye[2] < base || _eye[2] >= base + Position::TileZ) return;
++	const int surface = liquidSurfaceZ(_eye);
++	if (surface) _eye[2] = std::max(_eye[2], (double)std::min(surface + 2, base + Position::TileZ - 1));
 +}
 +
 +double FirstPersonView::minimumEyeZ(double x, double y, int level) const
@@ -109256,7 +109306,8 @@ index 000000000..5643d3ead
 +	// During the first frame the view has no snapshot yet. Even then the
 +	// ceiling search must not push the camera beneath its own tile.
 +	const VoxelModel *floor = (int)_tileViews.size() == _save->getMapSizeXYZ() ? _tileViews[index].part[O_FLOOR] : nullptr;
-+	const int top = floor ? floorColumnTop(*floor, vx % 16, vy % 16, 0) : 0;
++	const int top = floor ? std::max(floorColumnTop(*floor, vx % 16, vy % 16, 0),
++		liquidTop(*floor, vx % 16, vy % 16)) : 0;
 +	return base + std::min(top + 2, Position::TileZ - 1);
 +}
 +
@@ -109269,7 +109320,7 @@ index 000000000..5643d3ead
 + * @param world The point on the ground, in voxels.
 + * @return The height to draw it standing at, in voxels.
 + */
-+double FirstPersonView::standingHeight(const double world[3], bool unit) const
++double FirstPersonView::standingHeight(const double world[3], const BattleUnit *unit) const
 +{
 +	const int x = (int)std::floor(world[0]), y = (int)std::floor(world[1]);
 +	const int level = (int)std::floor(world[2] / Position::TileZ);
@@ -109293,10 +109344,15 @@ index 000000000..5643d3ead
 +			if (at < Position::TileZ && floor->color[at][y % 16][x % 16])
 +				return std::max(support, (double)(base + at));
 +			if (at > 0) support = std::max(support, (double)(base + at));
-+			if (floor->liquidHeight && floor->ghost && Options::fpsGhostParts != 0)
++			const int surface = liquidTop(*floor, x % 16, y % 16);
++			if (surface)
 +			{
-+				const int surface = std::min<int>(floor->liquidHeight, Position::TileZ - 1);
-+				if (floor->ghost->color[surface][y % 16][x % 16]) support = std::max(support, (double)(base + surface + 1));
++				// Waders reach the bed or sink to roughly their waist. Use
++				// standing stature so kneeling never floats their feet up.
++				// Floating units and loose objects stay above the surface.
++				const bool wading = unit && unit->getFloatHeight() == 0 && unit->getStatus() != STATUS_FLYING;
++				const double depth = wading ? unit->getStandHeight() * std::clamp(Options::fpsUnitSize, 80, 100) / 200.0 : 0.0;
++				support = std::max(support, base + surface - depth);
 +			}
 +		}
 +	}
@@ -109360,13 +109416,13 @@ index 000000000..5643d3ead
 +	return glide != _unitGlides.end() && _unitLastTick && glide->second.seen == _unitLastTick ? glide->second.lift : 0.0;
 +}
 +
-+bool FirstPersonView::standingHeightNow(const double world[3], double &height) const
++bool FirstPersonView::standingHeightNow(const double world[3], double &height, const BattleUnit *unit) const
 +{
 +	if (!_save || (int)_tileViews.size() != _save->getMapSizeXYZ())
 +	{
 +		return false;
 +	}
-+	height = standingHeight(world, true);
++	height = standingHeight(world, unit);
 +	return true;
 +}
 +
@@ -111852,7 +111908,7 @@ index 000000000..5643d3ead
 +				// lost its legs below the knees to its floor, and walking it sank up to 4 voxels more for half of each step,
 +				// behind what it walked through. The owner: "upon walk animation every other step the legs disappear!!! Only in
 +				// default angle". The rest (its markers, shadows, the map's order unturned) keeps the map's place.)
-+				sightLift = (standingHeight(stepFeet, true) - mapFeet[2]) * slantShare;
++				sightLift = (standingHeight(stepFeet, unit) - mapFeet[2]) * slantShare;
 +			}
 +			for (int axis = 0; axis < 3; ++axis) feet[axis] += (mapFeet[axis] - feet[axis]) * slantShare;
 +		}
@@ -111984,7 +112040,7 @@ index 000000000..5643d3ead
 +		// Near the classic angle the depth-tested picture moves along the line of sight to clear
 +		// its floor. Use the same anchor for the voxel body, sprite and equipment overlay.
 +		double standing[3] = { feet[0] + sightLift, feet[1] + sightLift,
-+			_iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet, true) - feet[2]) * (1.0 - slantShare) };
++			_iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet, unit) - feet[2]) * (1.0 - slantShare) };
 +		// 3DIso can hide an upper floor. Keep the same clearance when that floor is shown again.
 +		const double ceiling = ceilingOver(feet, unit), cut = shownCeiling(ceiling);
 +		const double baseHeight = standing[2], room = ceiling - baseHeight;
@@ -112172,10 +112228,12 @@ index 000000000..5643d3ead
 +			step.sprite.floorCut = _iso ? -1e9 : floorUnderside(feet); // (its art below its feet stays out of the room below)
 +			step.sprite.ceilingCut = cut;
 +			step.sprite.scale = unitScale;
-+			if (hovering)
++			const bool wading = !hovering && !_iso && !collapsing && !fallingDown && room < step.sprite.anchorY * unitScale
++				&& standing[2] >= 0 && standing[2] < liquidSurfaceZ(standing);
++			if (hovering || wading)
 +			{
 +				const Surface *frame = step.sprite.sprite;
-+				const auto fit = FirstPerson::fitHoverSprite(step.sprite.anchorY, frame->getBuffer(), frame->getPitch(), room, unitScale);
++				const auto fit = FirstPerson::fitHoverSprite(step.sprite.anchorY, frame->getBuffer(), frame->getPitch(), room, unitScale, wading);
 +				step.sprite.anchorY = fit.anchor;
 +				step.sprite.scale = fit.scale;
 +			}
@@ -116412,10 +116470,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..6127cbe9b
+index 000000000..6dceaa451
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,9170 @@
+@@ -0,0 +1,9177 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -122410,8 +122468,15 @@ index 000000000..6127cbe9b
 +				{
 +					bool filled = false;
 +					for (int z = 0; z <= top && !filled; ++z) filled = model.color[z][y][x] != 0;
++					if (filled) continue;
 +					const int spriteX = 16 + x - y, spriteY = 24 + (x + y) / 2 - top + yOffset;
-+					const Uint8 color = !filled && spriteX >= 0 && spriteY >= 0 && spriteX < sprite->getWidth() && spriteY < sprite->getHeight() ? sprite->getPixel(spriteX, spriteY) : 0;
++					Uint8 color = sprite->getPixel(spriteX, spriteY);
++					// A thin water tile can project just above the back edge of its
++					// diamond (POLAR 65 and the swamps). Sample down to the painted
++					// edge, without extending raised banks or filling interior holes.
++					if (!color && top <= 1 && std::min(x, y) <= top)
++						for (int dy = 1; dy <= top + 1 && !color; ++dy)
++							color = sprite->getPixel(spriteX, spriteY + dy);
 +					if (!color) continue;
 +					model.color[top][y][x] = color;
 +					model.min[0] = std::min<int>(model.min[0], x); model.max[0] = std::max<int>(model.max[0], x);

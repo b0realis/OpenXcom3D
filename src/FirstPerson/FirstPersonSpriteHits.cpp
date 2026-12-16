@@ -329,7 +329,7 @@ void standingAnchor(SavedBattleGame *save, const BattleUnit *unit, const FirstPe
 		place(unit->getPosition(), anchor);
 	}
 	double height;
-	if (view && view->standingHeightNow(anchor, height))
+	if (view && view->standingHeightNow(anchor, height, unit))
 	{
 		anchor[2] = height;
 		return;
@@ -428,11 +428,17 @@ double startCard(SavedBattleGame *save, const BattleUnit *unit, SpriteCard &card
 double fitHoverCard(SavedBattleGame *save, SpriteCard &card, double scale)
 {
 	const BattleUnit *unit = card.unit;
-	if (unit->getFloatHeight() <= 0 || unit->getStatus() == STATUS_COLLAPSING) return scale;
+	if (unit->getStatus() == STATUS_COLLAPSING) return scale;
+	const bool grounded = unit->getFloatHeight() == 0;
+	if (grounded)
+	{
+		const auto *view = FirstPersonMode::shootingView(save->getBattleState());
+		if (!view || card.anchor[2] < 0 || card.anchor[2] >= view->liquidSurfaceZ(card.anchor)) return scale;
+	}
 	const double room = FirstPersonView::unitCeiling(save, unit, card.anchor[2]) - card.anchor[2];
 	if (room >= card.anchorY * scale || room < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight())) return scale;
 	const auto &picture = card.picture ? *card.picture : pictureOf(save, unit, 0, true).pixels;
-	const auto fit = fitHoverSprite(card.anchorY, picture.data(), SpriteBufferSize, room, scale);
+	const auto fit = fitHoverSprite(card.anchorY, picture.data(), SpriteBufferSize, room, scale, grounded);
 	card.anchorY = fit.anchor;
 	if (fit.scale != scale)
 	{
@@ -492,7 +498,7 @@ void drawnCard(SavedBattleGame *save, const BattleUnit *unit, const FirstPersonV
 	// Where the view drew it last (it eases each unit between the game's small steps, see
 	// FirstPersonView::drawUnits): there, its feet on the floor's top as the view stands it.
 	double feet[3], height;
-	if (view->drawnFeet(unit, feet) && view->standingHeightNow(feet, height))
+	if (view->drawnFeet(unit, feet) && view->standingHeightNow(feet, height, unit))
 	{
 		card.anchor[0] = feet[0];
 		card.anchor[1] = feet[1];
@@ -643,7 +649,7 @@ void bodyStance(SavedBattleGame *save, const BattleUnit *unit, const VoxelUnitMo
 	if (ownView)
 	{
 		double feet[3], height;
-		if (ownView->drawnFeet(unit, feet) && ownView->standingHeightNow(feet, height))
+		if (ownView->drawnFeet(unit, feet) && ownView->standingHeightNow(feet, height, unit))
 		{
 			stance.feet[0] = feet[0];
 			stance.feet[1] = feet[1];
@@ -1152,7 +1158,7 @@ bool mirrorCard(SavedBattleGame *save, const BattleUnit *unit, MirrorCard &card)
 	return true;
 }
 
-HoverFit fitHoverSprite(int anchor, const Uint8 *pixels, int pitch, double room, double scale)
+HoverFit fitHoverSprite(int anchor, const Uint8 *pixels, int pitch, double room, double scale, bool wading)
 {
 	const HoverFit unchanged{anchor, scale};
 	if (room >= anchor * scale || room <= 0.0 || scale <= 0.0 || !pixels
@@ -1165,6 +1171,10 @@ HoverFit fitHoverSprite(int anchor, const Uint8 *pixels, int pitch, double room,
 	int top = 0;
 	while (top < limit && blank(top)) ++top;
 	if (top == limit) return unchanged;
+
+	// Tall isometric art can exceed the remaining headroom in a sewer.
+	// Keep the wader's feet planted and fit the whole figure uniformly.
+	if (wading) return {anchor, std::max(scale * 0.8, room / (anchor - top))};
 
 	// Rows below the floor diamond can contain a detached shadow or even
 	// the next frame's pixels (#367). They do not occupy air in this room.

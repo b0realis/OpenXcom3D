@@ -1364,6 +1364,9 @@ void FirstPersonView::drawVoxelUnit(const DrawStep &step, int bandTop, int bandB
 // Keep continuous slopes, raised floors and the separate liquid layers intact.
 static int floorColumnTop(const FirstPersonView::VoxelModel &floor, int x, int y, int at)
 {
+	// Sparse shores store the surface alone in the second layer. Their
+	// unpainted bed must not cause a dip between adjacent water columns.
+	if (at == 0 && floor.stillWater && !floor.color[0][y][x] && floor.color[1][y][x]) at = 1;
 	while (at < Position::TileZ && floor.color[at][y][x])
 	{
 		if (at >= 2 && !floor.liquidHeight && x > 0 && x < 15 && y > 0 && y < 15)
@@ -1375,6 +1378,39 @@ static int floorColumnTop(const FirstPersonView::VoxelModel &floor, int x, int y
 		++at;
 	}
 	return at;
+}
+
+// A rendered liquid is a single translucent voxel layer over a solid bed.
+// Use its upper face, including the last voxel of thickness, only where
+// the artwork actually covers the column. Ordinary water uses the bed.
+static int liquidTop(const FirstPersonView::VoxelModel &floor, int x, int y)
+{
+	if (!floor.liquidHeight || !floor.ghost || !Options::fpsGhostParts) return 0;
+	const int layer = std::min<int>(floor.liquidHeight, Position::TileZ - 1);
+	return floor.ghost->color[layer][y][x] ? layer + 1 : 0;
+}
+
+int FirstPersonView::liquidSurfaceZ(const double world[3]) const
+{
+	if (!Options::fpsGhostParts || !_save || (int)_tileViews.size() != _save->getMapSizeXYZ()
+		|| world[0] < 0 || world[1] < 0 || world[2] < 0 || world[0] >= _save->getMapSizeX() * 16
+		|| world[1] >= _save->getMapSizeY() * 16 || world[2] >= _save->getMapSizeZ() * Position::TileZ) return 0;
+	const int x = (int)world[0], y = (int)world[1], level = (int)world[2] / Position::TileZ;
+	const auto *floor = _tileViews[_save->getTileIndex(Position(x / 16, y / 16, level))].part[O_FLOOR];
+	const int surface = floor ? liquidTop(*floor, x % 16, y % 16) : 0;
+	return surface ? level * Position::TileZ + surface : 0;
+}
+
+// A fresh view has no terrain cached when the soldier's eye is placed.
+// Check again after snapshotTiles, including the actual bob/lean/shake
+// offset. Free cameras and flights can intentionally cross a surface.
+void FirstPersonView::clearLiquidSurface()
+{
+	if (!_cameraUnit || _iso || _isoTurned || _flight || _hiddenFloor >= 0) return;
+	const int base = _cameraUnit->getPosition().z * Position::TileZ;
+	if (_eye[2] < base || _eye[2] >= base + Position::TileZ) return;
+	const int surface = liquidSurfaceZ(_eye);
+	if (surface) _eye[2] = std::max(_eye[2], (double)std::min(surface + 2, base + Position::TileZ - 1));
 }
 
 double FirstPersonView::minimumEyeZ(double x, double y, int level) const
@@ -1389,7 +1425,8 @@ double FirstPersonView::minimumEyeZ(double x, double y, int level) const
 	// During the first frame the view has no snapshot yet. Even then the
 	// ceiling search must not push the camera beneath its own tile.
 	const VoxelModel *floor = (int)_tileViews.size() == _save->getMapSizeXYZ() ? _tileViews[index].part[O_FLOOR] : nullptr;
-	const int top = floor ? floorColumnTop(*floor, vx % 16, vy % 16, 0) : 0;
+	const int top = floor ? std::max(floorColumnTop(*floor, vx % 16, vy % 16, 0),
+		liquidTop(*floor, vx % 16, vy % 16)) : 0;
 	return base + std::min(top + 2, Position::TileZ - 1);
 }
 
@@ -1402,7 +1439,7 @@ double FirstPersonView::minimumEyeZ(double x, double y, int level) const
  * @param world The point on the ground, in voxels.
  * @return The height to draw it standing at, in voxels.
  */
-double FirstPersonView::standingHeight(const double world[3], bool unit) const
+double FirstPersonView::standingHeight(const double world[3], const BattleUnit *unit) const
 {
 	const int x = (int)std::floor(world[0]), y = (int)std::floor(world[1]);
 	const int level = (int)std::floor(world[2] / Position::TileZ);
@@ -1426,10 +1463,15 @@ double FirstPersonView::standingHeight(const double world[3], bool unit) const
 			if (at < Position::TileZ && floor->color[at][y % 16][x % 16])
 				return std::max(support, (double)(base + at));
 			if (at > 0) support = std::max(support, (double)(base + at));
-			if (floor->liquidHeight && floor->ghost && Options::fpsGhostParts != 0)
+			const int surface = liquidTop(*floor, x % 16, y % 16);
+			if (surface)
 			{
-				const int surface = std::min<int>(floor->liquidHeight, Position::TileZ - 1);
-				if (floor->ghost->color[surface][y % 16][x % 16]) support = std::max(support, (double)(base + surface + 1));
+				// Waders reach the bed or sink to roughly their waist. Use
+				// standing stature so kneeling never floats their feet up.
+				// Floating units and loose objects stay above the surface.
+				const bool wading = unit && unit->getFloatHeight() == 0 && unit->getStatus() != STATUS_FLYING;
+				const double depth = wading ? unit->getStandHeight() * std::clamp(Options::fpsUnitSize, 80, 100) / 200.0 : 0.0;
+				support = std::max(support, base + surface - depth);
 			}
 		}
 	}
@@ -1493,13 +1535,13 @@ double FirstPersonView::drawnLift(const BattleUnit *unit) const
 	return glide != _unitGlides.end() && _unitLastTick && glide->second.seen == _unitLastTick ? glide->second.lift : 0.0;
 }
 
-bool FirstPersonView::standingHeightNow(const double world[3], double &height) const
+bool FirstPersonView::standingHeightNow(const double world[3], double &height, const BattleUnit *unit) const
 {
 	if (!_save || (int)_tileViews.size() != _save->getMapSizeXYZ())
 	{
 		return false;
 	}
-	height = standingHeight(world, true);
+	height = standingHeight(world, unit);
 	return true;
 }
 
@@ -3985,7 +4027,7 @@ void FirstPersonView::drawUnits()
 				// lost its legs below the knees to its floor, and walking it sank up to 4 voxels more for half of each step,
 				// behind what it walked through. The owner: "upon walk animation every other step the legs disappear!!! Only in
 				// default angle". The rest (its markers, shadows, the map's order unturned) keeps the map's place.)
-				sightLift = (standingHeight(stepFeet, true) - mapFeet[2]) * slantShare;
+				sightLift = (standingHeight(stepFeet, unit) - mapFeet[2]) * slantShare;
 			}
 			for (int axis = 0; axis < 3; ++axis) feet[axis] += (mapFeet[axis] - feet[axis]) * slantShare;
 		}
@@ -4117,7 +4159,7 @@ void FirstPersonView::drawUnits()
 		// Near the classic angle the depth-tested picture moves along the line of sight to clear
 		// its floor. Use the same anchor for the voxel body, sprite and equipment overlay.
 		double standing[3] = { feet[0] + sightLift, feet[1] + sightLift,
-			_iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet, true) - feet[2]) * (1.0 - slantShare) };
+			_iso ? feet[2] : feet[2] + sightLift + (standingHeight(feet, unit) - feet[2]) * (1.0 - slantShare) };
 		// 3DIso can hide an upper floor. Keep the same clearance when that floor is shown again.
 		const double ceiling = ceilingOver(feet, unit), cut = shownCeiling(ceiling);
 		const double baseHeight = standing[2], room = ceiling - baseHeight;
@@ -4305,10 +4347,12 @@ void FirstPersonView::drawUnits()
 			step.sprite.floorCut = _iso ? -1e9 : floorUnderside(feet); // (its art below its feet stays out of the room below)
 			step.sprite.ceilingCut = cut;
 			step.sprite.scale = unitScale;
-			if (hovering)
+			const bool wading = !hovering && !_iso && !collapsing && !fallingDown && room < step.sprite.anchorY * unitScale
+				&& standing[2] >= 0 && standing[2] < liquidSurfaceZ(standing);
+			if (hovering || wading)
 			{
 				const Surface *frame = step.sprite.sprite;
-				const auto fit = FirstPerson::fitHoverSprite(step.sprite.anchorY, frame->getBuffer(), frame->getPitch(), room, unitScale);
+				const auto fit = FirstPerson::fitHoverSprite(step.sprite.anchorY, frame->getBuffer(), frame->getPitch(), room, unitScale, wading);
 				step.sprite.anchorY = fit.anchor;
 				step.sprite.scale = fit.scale;
 			}

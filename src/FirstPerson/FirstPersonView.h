@@ -507,9 +507,11 @@ public:
 	/// Setting "Realistic hitboxes": a unit's picture card as this view draws it standing at a point (see drawSprite): one picture column to the right and one row up, in voxels.
 	void cardAxes(const double world[3], double scale, double column[3], double row[3], double layBack = 0.0) const;
 	/// Setting "Realistic hitboxes": the height this view stands a unit on at a point (see standingHeight), if it has drawn the map.
-	bool standingHeightNow(const double world[3], double &height) const;
+	bool standingHeightNow(const double world[3], double &height, const BattleUnit *unit) const;
 	/// Lower bound for a grounded camera, measured above the floor rather than its vegetation.
 	double minimumEyeZ(double x, double y, int level) const;
+	/// Upper face of a visible translucent liquid in this tile, or zero on dry ground.
+	int liquidSurfaceZ(const double world[3]) const;
 	/// Setting "Realistic hitboxes": where this view drew a unit's feet in its last frame (between the game's small steps as it
 	/// eases them, see drawUnits), if it drew it then.
 	bool drawnFeet(const BattleUnit *unit, double feet[3]) const;
@@ -2164,7 +2166,8 @@ private:
 	/// The recorded steps over bands of rows taken from the shared counter (a job for runOnAllThreads).
 	void drawListBands();
 	/// The height something on the ground at a point stands at in the view: out of the floor slab.
-	double standingHeight(const double world[3], bool unit = false) const;
+	double standingHeight(const double world[3], const BattleUnit *unit = nullptr) const;
+	void clearLiquidSurface();
 	/// How far a point is raised out of the solid voxels it's in, up to a number of voxels (0 if it's in the open).
 	int riseOutOfSolid(const double world[3], int maxRaise) const;
 	/// How steeply the ground in front of something lying at a point rises towards the camera, within its reach.

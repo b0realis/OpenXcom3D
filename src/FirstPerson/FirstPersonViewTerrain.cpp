@@ -5992,8 +5992,15 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 				{
 					bool filled = false;
 					for (int z = 0; z <= top && !filled; ++z) filled = model.color[z][y][x] != 0;
+					if (filled) continue;
 					const int spriteX = 16 + x - y, spriteY = 24 + (x + y) / 2 - top + yOffset;
-					const Uint8 color = !filled && spriteX >= 0 && spriteY >= 0 && spriteX < sprite->getWidth() && spriteY < sprite->getHeight() ? sprite->getPixel(spriteX, spriteY) : 0;
+					Uint8 color = sprite->getPixel(spriteX, spriteY);
+					// A thin water tile can project just above the back edge of its
+					// diamond (POLAR 65 and the swamps). Sample down to the painted
+					// edge, without extending raised banks or filling interior holes.
+					if (!color && top <= 1 && std::min(x, y) <= top)
+						for (int dy = 1; dy <= top + 1 && !color; ++dy)
+							color = sprite->getPixel(spriteX, spriteY + dy);
 					if (!color) continue;
 					model.color[top][y][x] = color;
 					model.min[0] = std::min<int>(model.min[0], x); model.max[0] = std::max<int>(model.max[0], x);
