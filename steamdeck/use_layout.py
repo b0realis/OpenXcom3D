@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Selects the Deck gamepad layout for the Deck launcher and the keyboard layout
-for the OpenXcom3D shortcuts in your Steam library (play-deck.sh or play.sh in an OpenXcom3D folder, or the
+for the OpenXcom3D shortcuts in your Steam library (play-deck.sh, play-twots.sh or play.sh in an OpenXcom3D folder, or the
 OpenXcom3D AppImage, added as non-Steam games):
 
 1. puts the layout among Steam's controller templates (controller_base/templates);
@@ -99,13 +99,13 @@ def is_openxcom3d(shortcut):
     if "openxcom3d" in name.lower():
         return True
     folder, file = os.path.split(exe)
-    return "openxcom3d" in exe.lower() and (file in ("play.sh", "play-deck.sh") or file.lower().endswith(".appimage"))
+    return "openxcom3d" in exe.lower() and (file in ("play.sh", "play-deck.sh", "play-twots.sh") or file.lower().endswith(".appimage"))
 
 
 def shortcut_layout(shortcut):
     exe = (shortcut.get("Exe") or shortcut.get("exe") or "").strip('"')
     flags = (shortcut.get("LaunchOptions") or shortcut.get("launchoptions") or "").split()
-    if os.path.basename(exe) == "play-deck.sh" or any(flag in flags for flag in ("--steam-deck", "--1080p", "--handheld")):
+    if os.path.basename(exe) in ("play-deck.sh", "play-twots.sh") or any(flag in flags for flag in ("--steam-deck", "--1080p", "--handheld")):
         return DECK_LAYOUT
     return LAYOUT
 
@@ -153,7 +153,7 @@ def main():
             with open(configset_file, "w", encoding="utf-8") as out:
                 out.write(write_text_vdf(configset))
     if not found_any:
-        print("Add play-deck.sh, play.sh or the OpenXcom3D AppImage to Steam as a non-Steam game, then run this again.")
+        print("Add play-deck.sh, play-twots.sh, play.sh or the OpenXcom3D AppImage to Steam as a non-Steam game, then run this again.")
         print("(Meanwhile the layout can be picked by hand: controller settings > Edit Layout > Templates > OpenXcom3D.)")
     return 0
 

@@ -530,6 +530,8 @@ void shotFinished(SavedBattleGame *save);
 /// A unit died as its side's turn began (SavedBattleGame, BattleUnit::prepareNewTurn: its wounds' and its fire's toll; `healthBefore`,
 /// `woundsBefore` and `burning` as it was before): setting "Gore", one the fire on it killed is charred (see noteHealthDamage);
 /// "Kill feed", it bled out or burned. See FirstPersonApi.cpp.
+bool corrosiveTurn(const SavedBattleGame *save, const BattleUnit *unit);
+void diedOfCorrosion(SavedBattleGame *save, BattleUnit *unit);
 void diedAsTurnBegan(SavedBattleGame *save, BattleUnit *unit, int healthBefore, int woundsBefore, bool burning);
 /// Setting "Kill feed": a unit killed or knocked out (BattlescapeGame::checkForCasualties; `attacker` null for no one's, `weapon`
 /// the weapon's or its ammunition's item type, `terrainBlast` no one's blast of the terrain). See FirstPersonApi.cpp.
@@ -605,6 +607,8 @@ std::string takeHitDetailForFeed();
 /// Setting "Damage numbers": a unit's armour, all its sides' points together (TileEngine::hitUnit reads
 /// it before and after a hit: what the hit took off the side it struck).
 int armorPoints(const BattleUnit *unit);
+/// Positive item tag used by TWoTS. DT_ACID alone also covers electrical attacks.
+bool scriptedAcid(const Mod *mod, const RuleItem *item);
 /// Setting "Damage numbers": the points left in a unit's energy shields, as the big mods' shield script
 /// keeps them (X-Com Files, XPiratez): the armor's and those of the items in its hands. 0 in a game
 /// without that script. Read before and after a hit, as the armour is.
@@ -737,6 +741,8 @@ inline void unitHitLanded(SavedBattleGame *, BattleUnit *, const Position &, con
 inline void deadUnitHit(SavedBattleGame *, BattleUnit *, const Position &, int, const RuleDamageType *, const BattleActionAttack &) { }
 inline void shotStarted() { }
 inline void shotFinished(SavedBattleGame *) { }
+inline bool corrosiveTurn(const SavedBattleGame *, const BattleUnit *) { return false; }
+inline void diedOfCorrosion(SavedBattleGame *, BattleUnit *) { }
 inline void diedAsTurnBegan(SavedBattleGame *, BattleUnit *, int, int, bool) { }
 inline void casualty(BattlescapeState *, const BattleUnit *, const BattleUnit *, const std::string &, bool, bool) { }
 inline void itemBlasted(BattlescapeState *, const BattleItem *, const Position &, const RuleDamageType *, const BattleUnit *) { }

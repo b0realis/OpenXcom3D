@@ -45,6 +45,14 @@ CHAPTERS = [
          ('Small teams', 'In a cramped building the inset map helps you recognise doors behind your agent. With an attack dog selected, check the upper-right action menu for its built-in scanner.'),
          ('Installation', 'The X-Com Files is a separate campaign using your UFO data. Check the mod’s engine requirement before upgrading, then select the campaign and enable OpenXcom3D in Mods.'),
      ], 'Press Ctrl+B on the map to read the mission briefing again. When a case sends you to an unfamiliar site, start by checking the objective.', 'Campaigns,Dossiers,Mods,Scanner,Solarius Scorch,The X-Com Files'),
+    ('twots', 'The World of (Terrifying) Silence',
+     'In Nord’s expansion for Terror from the Deep, a drop of alien acid can travel through seawater and cling to a diving suit. Watch the bubbles after a hit. They may be your first warning that the suit is still corroding.',
+     'twots-turtle.png', 'The Turtle in first person. Each row shows a different mount from eight directions. Switch Voxel units off to see these sprites.', [
+         ('Your first dive', 'Install TFTD and extract TWoTS so that mods/TWoTS/metadata.yml is inside your profile. On Mac you can also use the mods folder beside the app. Oxce3D was tested with TWoTS 2.8.'),
+         ('Start the game', 'Use Play-TWoTS.command on Mac, Play-TWoTS.bat on Windows or ./play-twots.sh on Linux and Steam Deck. For an AppImage, add --twots to the command.'),
+         ('After an acid hit', 'With particles on, look for splashes at impact, then green droplets on land or rising bubbles underwater. The Chemical Neutralizer works underwater. A fatal coating can leave a charred body with Gore enabled.'),
+         ('Infinite Gauss', 'The optional XcomUtil add-on supplies the three original Gauss weapons. Pack the right clips for the TWoTS automatic and sniper variants even when the add-on is active.'),
+     ], 'The launcher keeps saves in xcom2-twots and settings in twots/options.cfg. To continue an older TWoTS campaign, copy its save into xcom2-twots. Leave the original in place.', 'Acid,Chemical Neutralizer,Infinite Gauss,TWoTS,Turtle'),
     ('setup', 'Install and upgrade',
      'You need your own copy of UFO: Enemy Unknown or Terror from the Deep. The downloads provide the engine and add-on. The original game data and large mods come separately.',
      '', '', [
@@ -177,8 +185,8 @@ CHAPTERS = [
      'ufo_quick_death_card.png', 'Fred Katunda has the view now. The small red image belongs to Ondrej, the soldier from “Read the soldier’s display”.', [
          ('Steady camera', 'Under Options → Advanced → OXC → Battlescape, set Projectile camera to Fixed to keep the view still. Hold Alt when confirming a shot for a single fixed action.'),
          ('Track a burst', 'Smart leaves visible targets in place. For a distant target it moves once and returns once. Pan to keep the new view. Classic follows individual rounds.'),
-         ('Read the log', 'Ctrl+H opens hit history. Ctrl+Alt+H opens the turn diary. On Deck press R5 for hit history. Detailed hit log adds information when enabled.'),
-         ('Kill feed', 'The optional feed reports squad losses and events in sight. A gold sleep symbol marks a knockout. Thanks to tapahob for this feature.'),
+         ('Read the log', 'Ctrl+H opens hit history. Ctrl+Alt+H opens the turn diary. On Deck press R5 for hit history. Detailed hit log distinguishes knockouts, kills and obliterations.'),
+         ('Kill feed', 'The top-right feed moves below an open card. A known weapon appears before the gold Zs on a knockout. Thanks to tapahob.'),
          ('Aftermath', 'Gore controls the cosmetic effects of a death. The mod sets the overkill threshold. A body can fall through a collapsed floor, so check the level below.'),
      ], 'For less camera movement, start with Fixed. You can also reduce the helmet camera’s signal effects under Camera artifacts.', 'Alt,Camera cards,Camera tracking,Diary,Gore,Hit log,Kill feed,Projectile camera'),
     ('seabed', 'Below the surface',
@@ -222,7 +230,7 @@ CHAPTERS = [
          ('Apply and undo', 'Apply changes the listed entries. Choose Undo to review the last changes and Restore to reverse them. Later manual edits are preserved. Save with OK or discard edits with Cancel.'),
          ('HUD', 'Soldier readiness is on the first settings page. In Advanced, find Friendly fire warning under HUD. HUD icon style can follow the view with Respective or use OXCE or 3D throughout.'),
          ('Scroll lists', 'Click a scrollbar arrow for one row or hold it to repeat. Right-click for the end of the list in that direction. Check Controls if a default shortcut does something else.'),
-         ('Map or camera', 'The first-person minimap and map camera are separate options. Live command feed (debug) replaces normal iso for testing. Leave it off for everyday play.'),
+         ('Map or camera', 'Live command feed (debug) replaces normal iso. In its drone panel select ISO for colour, then 3D to cycle 75%, 50% and the classic map.'),
      ], 'After choosing a gameplay preset, check the rendering options before adjusting performance. Use the same save to compare settings.', 'Advanced options,Controls,HUD,Presets,Recommended game options,Settings,Undo,XMbl'),
     ('speed', 'Image quality and frame rate',
      'Resolution and render scale affect the amount of work needed for a frame. The Geoscape and Battlescape scales also affect the size of the interface. Check which setting you are changing.',
@@ -363,7 +371,7 @@ CHAPTERS = [
 
 # The order here also sets the tabs in the printed margin and the chapter directory.
 SECTIONS = (
-    ('two-wars', 'Four campaigns'),
+    ('two-wars', 'Five campaigns'),
     ('setup', 'Getting started'),
     ('soldier-hud', 'Views and movement'),
     ('aim', 'Squad controls'),
@@ -396,17 +404,18 @@ LINKS = {
     'deep-war': [('Terror from the Deep on Steam', 'https://store.steampowered.com/app/7650/XCOM_Terror_From_the_Deep/'),
                  ('Original manual', 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/7650/manuals/manual_en.pdf')],
     'piratez': [('X-Piratez on mod.io', 'https://mod.io/g/openxcom/m/x-piratez'), ('ModDB', 'https://www.moddb.com/mods/x-piratez')],
+    'twots': [('Download TWoTS on mod.io', 'https://mod.io/g/openxcom/m/the-world-of-terrifying-silence')],
     'x-files': [('The X-Com Files on mod.io', 'https://mod.io/g/openxcom/m/the-x-com-files'),
                 ('Author’s notes', 'https://github.com/SolariusScorch/XComFiles')],
     'inside-oxce': [('OpenXcom3D source', PROJECT), ('Engine patch', PROJECT + '/blob/main/openxcom3d.patch')],
-    'setup': [('OpenXcom3D 1.20 downloads', PROJECT + '/releases/tag/v1.20-experimental-3'),
+    'setup': [('OpenXcom3D 1.20 downloads', PROJECT + '/releases/tag/v1.20-experimental-4'),
               ('Installation guide', SITE + '#install')],
     'trouble': [('Issue tracker', PROJECT + '/issues'), ('Play guide', SITE)],
     'sources': [('UFO Defense manual', 'https://cdn.akamai.steamstatic.com/steam/apps/7760/manuals/x-com%20ufo%20defense%20manual.pdf#page=13'),
                 ('Terror from the Deep manual', 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/7650/manuals/manual_en.pdf'),
                 ('Pull request #314', PROJECT + '/pull/314')],
 }
-NOTES = {'two-wars': 'Where to begin', 'movement': 'Controls', 'friendlies': 'Limit of the warning',
+NOTES = {'twots': 'Campaign saves', 'two-wars': 'Where to begin', 'movement': 'Controls', 'friendlies': 'Limit of the warning',
          'field-files': 'From the archives', 'handheld': 'Steam Input', 'seabed': 'Triton logbook  /  Fiction', 'trouble': 'Reproduction',
          'travel-keys': 'Optional binding', 'action-keys': 'More shortcuts', 'sources': 'Correspondence',
          'profiles': 'Missing campaign?', 'campaign-loop': 'Back at base', 'speed': 'Reporting a slowdown',
@@ -504,6 +513,7 @@ CAMPAIGNS = {
     'two-wars': ('1999', 'Earth', 'MicroProse  /  1994'),
     'deep-war': ('2040', 'The oceans', 'MicroProse  /  1995'),
     'piratez': ('2601', 'Occupied Earth', 'UFO mod  /  X-Piratez'),
+    'twots': ('2.8', 'The oceans', 'TFTD mod  /  Nord'),
     'x-files': ('1996', 'Global Investigation Bureau', 'UFO mod  /  The X-Com Files'),
 }
 
@@ -588,7 +598,7 @@ def manual():
     parts = ['<section id="manual" class="gutter" aria-label="Player manual"><div class="col">']
 
     def folio(number):
-        return (f'<div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a>'
+        return (f'<div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a>'
                 f'<span>Player manual &nbsp; / &nbsp; 1.20</span><strong>{number:02}</strong></div>')
 
     parts.append(f'''<div class="sheet cover">
@@ -604,13 +614,13 @@ def manual():
 <text x="566" y="156" fill="#ffcf77" font-size="16" font-family="monospace">CONTACT 01</text>
 </svg></div>
 <div class="cover-bottom"><div><b>UFO: Enemy Unknown</b><br>Terror from the Deep</div>
-<div><b>X-Piratez</b><br>The X-Com Files</div></div>
+<div><b>X-Piratez · The X-Com Files</b><br>The World of (Terrifying) Silence</div></div>
 <div class="cover-platforms">Linux &nbsp; / &nbsp; Windows &nbsp; / &nbsp; macOS &nbsp; / &nbsp; Steam Deck</div>
 </div>''')
     parts.append(f'''<div class="sheet directory" id="manual-contents">
 <div class="bookline">OpenXcom3D <span>Player manual &nbsp; / &nbsp; 1.20</span></div>
 <h2>Contents</h2>
-<p class="book-lead">New to OpenXcom3D? Start with <a href="#first-turn">Your first turn</a>. For a quick reference during play, turn to the illustrated controls and alphabetical index at the back.</p>
+<p class="book-lead">Oxce3D is the official short name for OpenXcom3D. Start with <a href="#first-turn">Your first turn</a>. Find the illustrated controls and alphabetical index at the back.</p>
 <div class="book-actions"><a class="pdf-link" href="{PDF}">Download PDF · {last} pages</a>
 <a href="#manual-index">A-Z index</a><a href="#keys">All keys</a><a href="#settings">All settings</a></div>
 <div class="contents">''')
@@ -632,7 +642,8 @@ def manual():
 Check <a href="#friendlies">Friendly fire?</a> at the crosshair or open the <a href="#wheel">command wheel</a> to see action costs.</p>
 <p><a href="#preferences">Preview recommended settings</a>, check <a href="#speed">frame time with F7</a>
 or set your <a href="#handheld">Steam Deck controls</a>.</p>
-<p><a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-3">Experimental 3 release notes</a> cover minimap stairs, transparent objects, ceiling clearance and path previews.</p></aside>''')
+<p><a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-4">Experimental 4 release notes</a> cover the Live command feed, enemy-turn pause and shoreline lighting.</p>
+<p>We’ve tested <a href="#x-files">The X-Com Files</a>, <a href="#piratez">X-Piratez</a> and <a href="#twots">The World of (Terrifying) Silence</a>. Other OXCE-compatible mods are supported too.</p></aside>''')
 
     def navigation(num):
         def link(i, label):

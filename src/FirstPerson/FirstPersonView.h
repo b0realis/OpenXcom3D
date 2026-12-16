@@ -2426,6 +2426,7 @@ private:
 	void spawnBurningUnitFlames(float elapsedSeconds);
 	/// Setting "Voxel units": a body's breath under the sea and the sparks under a hovering big unit, as particles.
 	void spawnBodyEffects(float elapsedSeconds);
+	void spawnCorrosion(const float origin[3], int count, bool impact);
 	/// Spawns dust motes, fireflies, bubbles and weather around the camera.
 	void spawnAmbient(float elapsedSeconds);
 	/// Spawns energy and blinking lights around UFO machinery, and motes in lamplight.
@@ -2444,7 +2445,7 @@ private:
 	// =====================================================================================
 
 	/// How a shot looks in flight, from its damage type (TRAIL_FLYING: an object, see flyingShot).
-	enum Trail { TRAIL_NONE, TRAIL_FIRE, TRAIL_SMOKE, TRAIL_BEAM, TRAIL_PLASMA, TRAIL_STUN, TRAIL_ACID, TRAIL_FLYING };
+	enum Trail { TRAIL_NONE, TRAIL_FIRE, TRAIL_SMOKE, TRAIL_BEAM, TRAIL_PLASMA, TRAIL_STUN, TRAIL_ACID, TRAIL_FLYING, TRAIL_CORROSIVE };
 	std::set<int> _flyingSprites;      // the projectile pictures of the mod's hand-launched weapons (see flyingShot)
 	bool _flyingSpritesFound = false;  // gathered (once a battle)
 	const Projectile *_lastProjectile = nullptr; // the shot in flight last frame

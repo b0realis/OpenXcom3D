@@ -58,6 +58,7 @@
 #include "../Engine/Game.h"
 #include "../Engine/Options.h"
 #include "../Engine/Script.h"
+#include "FirstPersonApi.h"
 #include "../Engine/Surface.h"
 #include "../Engine/SurfaceSet.h"
 #include "../Mod/Armor.h"
@@ -1211,6 +1212,7 @@ void FirstPersonView::spawnTrailSegment(const float from[3], const float to[3])
 			particle.vel[2] = _particles.random(-6, 6);
 			particle.life = _particles.random(0.15f, 0.35f); particle.color = _shotTrailColor; particle.size = 1; particle.kind = P::BLINK;
 			break;
+		case TRAIL_CORROSIVE:
 		case TRAIL_ACID:
 			// Acid: droplets falling off the path (about every other one).
 			particle.vel[0] = _particles.random(-2, 2); particle.vel[1] = _particles.random(-2, 2); particle.vel[2] = 0;
@@ -1532,14 +1534,18 @@ void FirstPersonView::trailFor(const RuleItem *ammo, const RuleItem *weapon, Tra
 		return (Uint8)best;
 	};
 	calibre = shotCalibre(weapon, ammo);
-	switch (damage ? damage->ResistType : DT_NONE)
+	const auto visual = damage ? _game->getMod()->getFirstPerson().projectileVisual(ammo->getType(), damage->ResistType) : DT_NONE;
+	switch (visual)
 	{
 	case DT_IN: trail = TRAIL_FIRE; color = _colors.fire[1]; break;
 	case DT_HE: trail = TRAIL_SMOKE; color = _colors.smoke; break;
 	case DT_LASER: trail = TRAIL_BEAM; color = _colors.underwater ? nearest(90, 220, 255) : nearest(255, 40, 30); break;
 	case DT_PLASMA: trail = TRAIL_PLASMA; color = _colors.underwater ? nearest(180, 240, 255) : nearest(90, 255, 90); break;
 	case DT_STUN: trail = TRAIL_STUN; color = nearest(160, 190, 255); break;
-	case DT_ACID: trail = TRAIL_ACID; color = nearest(190, 255, 60); break;
+	case DT_ACID:
+		trail = _save && FirstPerson::scriptedAcid(_save->getMod(), ammo) ? TRAIL_CORROSIVE : TRAIL_ACID;
+		color = nearest(190, 255, 60);
+		break;
 	default: trail = TRAIL_NONE; color = _colors.underwater ? nearest(244, 240, 20) : _colors.spark; break;
 	}
 	// An object flying (an arrow, a bolt: see flyingShot) that would look like a bullet or a
@@ -1584,12 +1590,14 @@ void FirstPersonView::markPelletImpact(const Position &at, const Position &from,
 void FirstPersonView::spawnShotImpact(const float shotEnd[3], const float from[3], Trail trail)
 {
 	typedef FirstPersonParticles P; // short for the particle system: its kinds (P::GLOW...) and groups (P::EFFECT...)
-	// Nothing here if there is a unit in the tile it ended in, or in the tile below (a tall
-	// unit reaches up into the next level).
+	// A chemical splash replaces the sparks and bullet hole. Treat a unit hit
+	// at the endpoint and a wall hit at the visible surface found below.
+	// A tall unit in the tile below may reach into the impact tile.
 	const Position endTile((int)shotEnd[0] / 16, (int)shotEnd[1] / 16, (int)shotEnd[2] / 24);
 	const Tile *tile = _save->getTile(endTile);
 	if (tile && (tile->getUnit() || (endTile.z > 0 && _save->getTile(endTile - Position(0, 0, 1))->getUnit())))
 	{
+		if (trail == TRAIL_CORROSIVE) spawnCorrosion(shotEnd, 24, true);
 		return;
 	}
 	// Where the shot's line meets what the view draws (see above): the mark goes on it, the
@@ -1651,6 +1659,11 @@ void FirstPersonView::spawnShotImpact(const float shotEnd[3], const float from[3
 			Log(LOG_VERBOSE) << "OpenXcom3D: a shot ended in the open, no impact"; // (for the tests)
 			return;
 		}
+	}
+	if (trail == TRAIL_CORROSIVE)
+	{
+		spawnCorrosion(head, 24, true);
+		return;
 	}
 	const Uint8 debrisColor = debrisColorAt(head);
 	const Uint8 sparkColors[3] = { _colors.spark, _colors.fire[1], _colors.fire[0] };

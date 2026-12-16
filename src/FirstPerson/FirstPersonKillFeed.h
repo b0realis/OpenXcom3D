@@ -54,7 +54,7 @@ public:
 	/// A unit killed or knocked out (BattlescapeGame::checkForCasualties, see FirstPerson::casualty), if the squad can know of it.
 	void record(const BattleUnit *attacker, const BattleUnit &victim, const std::string &weapon, bool stunned, bool terrainBlast, bool everything);
 	/// Draws the rows into the screen's top right corner, `rightMargin` pixels from its right edge.
-	void blit(SDL_Surface *screen, const SDL_Color *palette, int rightMargin);
+	void blit(SDL_Surface *screen, const SDL_Color *palette, int rightMargin, int below = 0);
 private:
 	struct Row
 	{

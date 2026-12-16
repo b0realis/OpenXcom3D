@@ -100,9 +100,9 @@ void paintStun(Surface &row, int center, Uint8 color)
 	}
 }
 
-/// The weapon's inventory picture turned a quarter clockwise into `room` pixels at `x`, in its own colours (each pixel of the
+/// Side-on HANDOB art faces right. Rotate only the inventory fallback (each pixel of the
 /// smaller picture the nearest solid one of its footprint, so thin barrels stay); a cross where it has none.
-void paintIcon(Surface &row, const Surface *sprite, int x, int room, Uint8 fallbackColor)
+void paintIcon(Surface &row, const Surface *sprite, int x, int room, Uint8 fallbackColor, bool rotate)
 {
 	int left = sprite ? sprite->getWidth() : 0, top = sprite ? sprite->getHeight() : 0, right = -1, bottom = -1;
 	if (sprite)
@@ -124,7 +124,7 @@ void paintIcon(Surface &row, const Surface *sprite, int x, int room, Uint8 fallb
 		return;
 	}
 	const int sw = right - left + 1, sh = bottom - top + 1;
-	const int iw = sh, ih = sw; // (turned: the picture's top left pixel is the icon's top right)
+	const int iw = rotate ? sh : sw, ih = rotate ? sw : sh;
 	const double scale = std::min((double)room / iw, (double)(row.getHeight() - 2) / ih);
 	const int w = std::max(1, (int)std::lround(iw * scale)), h = std::max(1, (int)std::lround(ih * scale));
 	const int originX = x + (room - w) / 2, originY = (row.getHeight() - h) / 2;
@@ -139,7 +139,7 @@ void paintIcon(Surface &row, const Surface *sprite, int x, int room, Uint8 fallb
 			for (int v = v0; v < v1; ++v)
 				for (int u = u0; u < u1; ++u)
 				{
-					const Uint8 pixel = sprite->getPixel(left + v, bottom - u);
+					const Uint8 pixel = rotate ? sprite->getPixel(left + v, bottom - u) : sprite->getPixel(left + u, top + v);
 					const int du = 2 * u - (u0 + u1 - 1), dv = 2 * v - (v0 + v1 - 1), distance = du * du + dv * dv;
 					if (pixel && distance < bestDistance) { bestDistance = distance; ink = pixel; }
 				}
@@ -287,7 +287,20 @@ std::string FirstPersonKillFeed::seenName(const BattleUnit *unit, bool everythin
 void FirstPersonKillFeed::renderRow(Row &row, int width, const SDL_Color *palette, Uint32 paletteKey)
 {
 	Mod *mod = _game->getMod();
-	const int budget = std::max(2, width - 8 - 2 * FeedPadding - 2 * FeedGap - FeedIconRoom);
+	// #370. Unknown attackers keep their identity and equipment hidden.
+	const RuleItem *item = row.cause == CauseNone ? mod->getItem(row.weapon) : nullptr;
+	const Surface *sprite = nullptr;
+	// Direction 1 is horizontal in the isometric projection. Retain the
+	// broadside inventory silhouette of swinging melee items.
+	if (item && item->getBattleType() != BT_MELEE && item->getHandSprite() >= 0)
+		if (SurfaceSet *hand = mod->getSurfaceSet("HANDOB.PCK", false))
+			sprite = hand->getFrame(item->getHandSprite() + 1);
+	const bool rotate = !sprite;
+	if (!sprite && item && item->getBigSprite() >= 0)
+		if (SurfaceSet *inventory = mod->getSurfaceSet("BIGOBS.PCK", false))
+			sprite = inventory->getFrame(item->getBigSprite());
+	const int extra = row.stunned && sprite ? 16 : 0;
+	const int budget = std::max(2, width - 8 - 2 * FeedPadding - 2 * FeedGap - FeedIconRoom - extra);
 	Text attacker(budget, 16), victim(budget, 16);
 	for (Text *label : { &attacker, &victim })
 	{
@@ -301,14 +314,15 @@ void FirstPersonKillFeed::renderRow(Row &row, int width, const SDL_Color *palett
 	v = std::min(v, budget - a);
 	const int height = std::clamp(std::max(attacker.getTextHeight(), victim.getTextHeight()) + 2, 12, 18);
 	const int attackerSpace = row.attacker.empty() ? 0 : a + FeedGap;
-	row.image = std::make_unique<Surface>(FeedPadding * 2 + attackerSpace + FeedIconRoom + FeedGap + v, height);
+	row.image = std::make_unique<Surface>(FeedPadding * 2 + attackerSpace + FeedIconRoom + extra + FeedGap + v, height);
 	row.image->setPalette(const_cast<SDL_Color *>(palette));
 	row.image->drawRect(0, 0, row.image->getWidth(), height, nearestIndex(palette, FeedGroundRgb));
 	if (!row.attacker.empty()) paintName(*row.image, attacker, FeedPadding, a, palette, row.attackerRgb);
 	const int iconX = FeedPadding + attackerSpace, cx = iconX + FeedIconRoom / 2, cy = height / 2;
 	if (row.stunned)
 	{
-		paintStun(*row.image, cx, nearestIndex(palette, FeedStunRgb));
+		if (sprite) paintIcon(*row.image, sprite, iconX, FeedIconRoom, nearestIndex(palette, FeedCrossRgb), rotate);
+		paintStun(*row.image, extra ? iconX + FeedIconRoom + extra / 2 : cx, nearestIndex(palette, FeedStunRgb));
 	}
 	else if (row.cause == CauseBleeding)
 	{
@@ -346,13 +360,9 @@ void FirstPersonKillFeed::renderRow(Row &row, int width, const SDL_Color *palett
 	}
 	else
 	{
-		const Surface *sprite = nullptr;
-		if (const RuleItem *item = mod->getItem(row.weapon))
-			if (SurfaceSet *set = mod->getSurfaceSet("BIGOBS.PCK", false))
-				sprite = set->getFrame(item->getBigSprite());
-		paintIcon(*row.image, sprite, iconX, FeedIconRoom, nearestIndex(palette, FeedCrossRgb));
+		paintIcon(*row.image, sprite, iconX, FeedIconRoom, nearestIndex(palette, FeedCrossRgb), rotate);
 	}
-	paintName(*row.image, victim, iconX + FeedIconRoom + FeedGap, v, palette, row.victimRgb);
+	paintName(*row.image, victim, iconX + FeedIconRoom + extra + FeedGap, v, palette, row.victimRgb);
 	row.screenWidth = width;
 	row.paletteKey = paletteKey;
 }
@@ -364,7 +374,7 @@ void FirstPersonKillFeed::renderRow(Row &row, int width, const SDL_Color *palett
  * @param palette The battlescape's palette.
  * @param rightMargin The room left at the screen's right edge (the compass's).
  */
-void FirstPersonKillFeed::blit(SDL_Surface *screen, const SDL_Color *palette, int rightMargin)
+void FirstPersonKillFeed::blit(SDL_Surface *screen, const SDL_Color *palette, int rightMargin, int below)
 {
 	if (_rows.empty() || !palette)
 	{
@@ -377,7 +387,7 @@ void FirstPersonKillFeed::blit(SDL_Surface *screen, const SDL_Color *palette, in
 	}
 	const Uint32 paletteKey = paletteKeyOf(palette);
 	const int width = screen->w - rightMargin;
-	int y = FeedTop;
+	int y = std::max(FeedTop, below);
 	for (Row &row : _rows)
 	{
 		if (!row.image) row.born = now;

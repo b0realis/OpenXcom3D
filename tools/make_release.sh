@@ -71,7 +71,8 @@ CFG
 # the starter script is the installer's (it finds the games' data and says plainly what's missing)
 python3 -I -c 'import runpy, sys; sys.stdout.write(runpy.run_path(sys.argv[1])["PLAY_SH"])' "$ROOT/install.py" > "$R/play.sh"
 python3 -I -c 'import runpy, sys; sys.stdout.write(runpy.run_path(sys.argv[1])["DECK_SH"])' "$ROOT/install.py" > "$R/play-deck.sh"
-chmod +x "$R/play.sh" "$R/play-deck.sh" "$R/bin/openxcom"
+python3 -I -c 'import runpy, sys; sys.stdout.write(runpy.run_path(sys.argv[1])["TWOTS_SH"])' "$ROOT/install.py" > "$R/play-twots.sh"
+chmod +x "$R/play.sh" "$R/play-deck.sh" "$R/play-twots.sh" "$R/bin/openxcom"
 cp "$ROOT/install.py" "$ROOT/README.md" "$ROOT/OpenXcom3D_manual.md" "$ROOT/openxcom3d.patch" "$R/"
 # the Steam Deck controller layout, and the script that makes Steam use it for OpenXcom3D
 mkdir -p "$R/steamdeck"

@@ -4352,7 +4352,9 @@ void FirstPersonView::drawUnits()
 			if (hovering || wading)
 			{
 				const Surface *frame = step.sprite.sprite;
-				const auto fit = FirstPerson::fitHoverSprite(step.sprite.anchorY, frame->getBuffer(), frame->getPitch(), room, unitScale, wading);
+				const bool fitBody = hovering && _save->getMod()->getFirstPerson().fitHoverHeight(unit->getArmor()->getType());
+				const auto fit = FirstPerson::fitHoverSprite(step.sprite.anchorY, frame->getBuffer(), frame->getPitch(), room, unitScale, wading,
+					fitBody ? unit->getHeight() : 0, unit->getFloatHeight());
 				step.sprite.anchorY = fit.anchor;
 				step.sprite.scale = fit.scale;
 			}
@@ -4362,7 +4364,7 @@ void FirstPersonView::drawUnits()
 			// of sinking into it (a player's report, GitHub issue #31: X-Com Files' Asmodean Cobra "in
 			// the ground" in some rotations; for most units only a few pixels of the feet). Not for a
 			// unit in the air: its floor would be seen from below, where lying rows aren't drawn.
-			if (!unit->haveNoFloorBelow() && unit->getStatus() != STATUS_FLYING && !_iso)
+			if (step.sprite.anchorY < SpriteBufferSize && !unit->haveNoFloorBelow() && unit->getStatus() != STATUS_FLYING && !_iso)
 			{
 				step.sprite.pose = SpritePose::Lying;
 			}
@@ -4489,7 +4491,9 @@ void FirstPersonView::noteTestedPictures()
 		// The picture's solid pixels' bounds (the rows below the feet only when they count).
 		const FirstPerson::SpriteCard &card = outlined.card;
 		int firstColumn = SpriteBufferSize, lastColumn = -1, firstRow = SpriteBufferSize, lastRow = -1;
-		for (int row = 0; row < (card.rowsBelow ? SpriteBufferSize : card.anchorY); ++row)
+		// A fitted hover sprite can have its floor anchor below the last bitmap row.
+		const int rows = card.rowsBelow ? SpriteBufferSize : std::min<int>(SpriteBufferSize, card.anchorY);
+		for (int row = 0; row < rows; ++row)
 		{
 			for (int column = 0; column < SpriteBufferSize; ++column)
 			{

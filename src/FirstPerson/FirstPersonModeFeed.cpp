@@ -49,10 +49,9 @@
  * tac map would update in real time", "let it be performant!", "Equipment windows should be just inventory! And always
  * keep the small buttons on the top with soldier mini cam Cards". Under the top bar (its squad buttons, their cards with
  * the helmet camera) the selected soldier's inventory (the game's own, items moved there as on its screen) and their 3D
- * view in a window, where the soldier is played as in the full 3D view (the view made at the window's size: the only
- * 3D view drawn); below, the battle's own map as a drone's feed (black and white with static, or night vision; each
- * soldier's number and name over them, a box round each), with the game's panel under it, and the tactical map beside
- * it. The drone, the tactical map and the inventory go on as the soldier moves and fires.
+ * view in a window. Below are the drone feed and the tactical map. The drone can show the classic map in colour,
+ * night vision or monochrome, or a smaller-scale 3DIso view. Names and boxes work in all four views.
+ * The drone, the tactical map and the inventory go on as the soldier moves and fires.
  */
 #include "FirstPersonMode.h"
 #include <algorithm>
@@ -209,7 +208,7 @@ struct CommandFeed
 	/// A button: what it does, its place on the screen, its words (none: a drawn sign), a value, and whether it shows
 	/// lit (a switch that is on).
 	enum ButtonKind { FB_NIGHT, FB_THERMAL, FB_STABILISER, FB_NAMES, FB_BOXES, FB_DRONE_MAX, FB_FLY_TO, FB_FOLLOW, FB_DYNAMIC, FB_MOVE_UP, FB_MOVE_DOWN, FB_MOVE_LEFT, FB_MOVE_RIGHT,
-		FB_LEVEL_UP, FB_LEVEL_DOWN, FB_MAP_MAX, FB_VIEW_MAX, FB_INVENTORY, FB_TAB_SQUAD, FB_TAB_INVENTORY, FB_ISO, FB_TAB_HITLOG, FB_HUD };
+		FB_LEVEL_UP, FB_LEVEL_DOWN, FB_MAP_MAX, FB_VIEW_MAX, FB_INVENTORY, FB_TAB_SQUAD, FB_TAB_INVENTORY, FB_ISO, FB_TAB_HITLOG, FB_HUD, FB_ZOOM };
 	/// The window at the top left: the squad's table, the selected soldier's inventory or the hit log (the player's choice).
 	enum Tab { TAB_SQUAD, TAB_INVENTORY, TAB_HITLOG };
 	/// A line of the hit log tab: a turn's start, a firing (the weapon, then its shots), reaction fire (then its shots), or
@@ -257,6 +256,11 @@ struct CommandFeed
 	// "just draws the normal iso map in its bottom left window - no resizing"): the drone's window shows the isometric map
 	// as the game draws it, in its own colours, and the keys are the battle's (see feedIsoHasKeys).
 	bool iso = false;
+	// Zero uses the original map. The optional fixed-angle 3DIso inset
+	// has a separate camera so it cannot change the normal map's pose.
+	int miniScale = 0;
+	double zoom() const { return !iso || !miniScale ? 1.0 : miniScale == 1 ? 0.75 : 0.5; }
+	std::unique_ptr<FirstPersonView> mini;
 	// HUD (the owner, play-testing: "a HUD button (colored purple) besides iso - that brings up smoothly the hud so tester
 	// can have full normal game control"): with ISO, the game's own panel in the drone's window, at its foot, rising into
 	// view: wanted or not, how far up it is (0 down and hidden .. 1 up), and the battle's surfaces as the game had placed
@@ -385,7 +389,7 @@ namespace
 /// Is a button one of the drone's (shown, and clicked, with its picture all over the screen too)?
 bool droneButton(CommandFeed::ButtonKind kind)
 {
-	return kind == CommandFeed::FB_ISO || kind == CommandFeed::FB_HUD || kind == CommandFeed::FB_NIGHT || kind == CommandFeed::FB_THERMAL || kind == CommandFeed::FB_STABILISER || kind == CommandFeed::FB_NAMES
+	return kind == CommandFeed::FB_ZOOM || kind == CommandFeed::FB_ISO || kind == CommandFeed::FB_HUD || kind == CommandFeed::FB_NIGHT || kind == CommandFeed::FB_THERMAL || kind == CommandFeed::FB_STABILISER || kind == CommandFeed::FB_NAMES
 		|| kind == CommandFeed::FB_BOXES || kind == CommandFeed::FB_DRONE_MAX || kind == CommandFeed::FB_FLY_TO || kind == CommandFeed::FB_FOLLOW || kind == CommandFeed::FB_DYNAMIC || kind == CommandFeed::FB_MOVE_UP
 		|| kind == CommandFeed::FB_MOVE_DOWN || kind == CommandFeed::FB_MOVE_LEFT || kind == CommandFeed::FB_MOVE_RIGHT || kind == CommandFeed::FB_LEVEL_UP
 		|| kind == CommandFeed::FB_LEVEL_DOWN;
@@ -442,7 +446,7 @@ bool FirstPersonMode::feedShown() const
 
 /**
  * The 3D view's size while the feed shows: its window's picture (see wantedViewSize). The view itself is made that
- * size, so the feed costs no more than one 3D view at the window's size.
+ * size. The optional compact 3DIso map renders separately at its own window size.
  * @param width Set to the picture's width, in the game's screen pixels.
  * @param height Set to its height.
  * @return True if the feed is wanted and laid out (else the sizes are left alone).
@@ -830,6 +834,8 @@ void FirstPersonMode::leaveFeed()
 	feed.gliding = false;
 	feed.squadDragging = false;
 	feed.pressedOnDrone = feed.overDrone = false;
+	feed.mini.reset();
+	_state->_map->setSelectorTransform(nullptr);
 	feed.on = false;
 }
 
@@ -933,12 +939,12 @@ void FirstPersonMode::feedButtons()
 	if (feed.iso)
 	{
 		add(CommandFeed::FB_HUD, drone, right, _state->tr("STR_FPS_FEED_HUD"), feed.hud);
+		add(CommandFeed::FB_ZOOM, drone, right, !feed.miniScale ? "3D" : feed.miniScale == 1 ? "75%" : "50%", feed.miniScale != 0);
 	}
+	add(CommandFeed::FB_BOXES, drone, right, _state->tr("STR_FPS_FEED_BOXES"), feed.boxes);
+	add(CommandFeed::FB_NAMES, drone, right, _state->tr("STR_FPS_FEED_NAMES"), feed.names);
 	if (!feed.iso)
 	{
-		// (the drone's own switches; with ISO the map is the game's, its camera the battle's)
-		add(CommandFeed::FB_BOXES, drone, right, _state->tr("STR_FPS_FEED_BOXES"), feed.boxes);
-		add(CommandFeed::FB_NAMES, drone, right, _state->tr("STR_FPS_FEED_NAMES"), feed.names);
 		add(CommandFeed::FB_THERMAL, drone, right, _state->tr("STR_FPS_FEED_THERMAL"), feed.vision == CommandFeed::VISION_THERMAL);
 		add(CommandFeed::FB_NIGHT, drone, right, _state->tr(feed.vision == CommandFeed::VISION_NIGHT_PLUS ? "STR_FPS_FEED_NIGHT_PLUS" : "STR_FPS_FEED_NIGHT"),
 			feed.vision == CommandFeed::VISION_NIGHT || feed.vision == CommandFeed::VISION_NIGHT_PLUS);
@@ -1375,6 +1381,57 @@ bool FirstPersonMode::feedOverlay(const Surface *surface) const
 		|| own == _txtTarget || own == _txtCosts);
 }
 
+// #373. Keep OXCE's camera, level and orders. Only the small picture
+// changes scale. Hidden movement is handled before entering this path.
+void FirstPersonMode::drawFeedIso(SDL_Surface *screen, const SDL_Rect &picture)
+{
+	CommandFeed &feed = *_feed;
+	Map *map = _state->_map;
+	if (!feed.miniScale)
+	{
+		map->setSelectorTransform(nullptr);
+		map->blit(screen);
+		return;
+	}
+	if (!feed.mini || feed.mini->getWidth() != picture.w || feed.mini->getHeight() != picture.h)
+	{
+		feed.mini.reset(new FirstPersonView(_game, picture.w, picture.h, 0, 0));
+		feed.mini->setSavedBattleGame(_save);
+		feed.mini->setMap(map);
+		feed.mini->useVoxelUnits(_voxelUnits.get());
+		feed.mini->setParticles(false);
+	}
+	FirstPersonView &mini = *feed.mini;
+	Camera *camera = map->getCamera();
+	const int level = camera->getViewLevel();
+	const int low = camera->getShowSingleLayer() ? level : 0;
+	const int high = camera->getShowAllLayers() && !camera->getShowSingleLayer() ? _save->getMapSizeZ() - 1 : level;
+	const Position origin = camera->getMapOffset();
+	const double zoom = feed.zoom();
+	mini.setPalette(map->getPalette());
+	mini.setNightVision(map->getNightVisionColor());
+	mini.setIsoScale(picture.w, picture.h, zoom);
+	mini.setIsoVoxelArt(true);
+	mini.setIsoExtras(FirstPersonView::IsoExtraLayer | FirstPersonView::IsoExtraMarkers | FirstPersonView::IsoExtraShots
+		| FirstPersonView::IsoExtraSmoke | (Options::fpsVoxelUnits ? FirstPersonView::IsoExtraVoxelUnits : 0));
+	mini.setIsoCamera(origin.x - picture.x, origin.y - picture.y, level, low, high);
+	// Camera::convertScreenToMap still expects the original map coordinates.
+	// Capture values only, so a resize or closing the feed cannot leave a dangling view.
+	map->setSelectorTransform([picture, zoom](int &x, int &y) {
+		const double cx = picture.x + picture.w * 0.5, cy = picture.y + picture.h * 0.5;
+		x = (int)std::floor(cx + (x + 0.5 - cx) / zoom);
+		y = (int)std::floor(cy + (y + 0.5 - cy) / zoom);
+	});
+	map->refreshSelectorPosition();
+	Position tile;
+	map->getSelectorPosition(&tile);
+	mini.setIsoCursor(!_state->getMouseOverIcons() && map->getCursorType() != CT_NONE ? tile.x : -1, tile.y, level);
+	mini.invalidate();
+	mini.drawIfAsked();
+	SDL_Rect where = picture;
+	SDL_BlitSurface(mini.getSurface(), nullptr, screen, &where);
+}
+
 /**
  * Draws what of the feed goes under its windows: the map in the drone's picture (as the game drew it: only that part
  * of it shows), floating a little with the stabiliser off (a slow drift of a few pixels, as a hovering camera's; where it
@@ -1396,7 +1453,8 @@ void FirstPersonMode::blitFeedUnder(SDL_Surface *screen)
 		// stands in the screen's middle, and the window showed a corner of it (the owner, play-testing: "It should just
 		// say hidden movement like drone feed does"): the drone's own screen, below)
 		SDL_SetClipRect(screen, &picture);
-		_state->_map->blit(screen);
+		drawFeedIso(screen, picture);
+		if (feed.names || feed.boxes) markSoldiers(screen, picture);
 		SDL_SetClipRect(screen, nullptr);
 		return;
 	}
@@ -1660,17 +1718,30 @@ void FirstPersonMode::blitFeedOver(SDL_Surface *screen)
 		const BattleUnit *looked = feedLookedUnit();
 		std::string title = looked ? looked->getName(_game->getLanguage(), false) : std::string();
 		for (const auto &member : feedSquad()) if (member.first == looked) title = std::to_string(member.second) + " " + title;
-		const int after = titleWords(feed.view, title + "  " + std::string(_state->tr("STR_FPS_FEED_LIVE")), feed.wordsColour, true);
+		// Reserve the release hint first. A long soldier name may shorten,
+		// but the key always remains to the left of the maximise button.
+		const int left = feed.view.x + border + 8 * ui;
+		int room = roomFrom(feed.view, left);
+		if (plays && room > 0)
+		{
+			const bool captured = wantsMouseCapture();
+			const std::string key = keyLabel(Options::keyFpsMouseMode);
+			std::string hint = captured ? std::string(_state->tr("STR_FPS_FEED_LET_GO")) + " " + key
+				: std::string(_state->tr("STR_FPS_FEED_CLICK_TO_PLAY"));
+			feed.writer->setText(hint);
+			if (captured && feed.writer->getTextWidth() * ui + 32 * ui > room)
+			{
+				hint = key;
+				feed.writer->setText(hint);
+			}
+			const int width = std::min(room, feed.writer->getTextWidth() * ui);
+			if (width > 0) feedWrite(screen, hint, left + room - width, feed.view.y + wordsY, captured ? feed.hudColour : feed.pickedColour, width);
+			room -= width + 4 * ui;
+		}
+		if (blink) fill(screen, left - 6 * ui, feed.view.y + border + titleH / 2 - 2 * ui, 4 * ui, 4 * ui, feed.liveColour);
+		if (room > 6 * ui) feedWrite(screen, title + "  " + std::string(_state->tr("STR_FPS_FEED_LIVE")), left, feed.view.y + wordsY, feed.wordsColour, room);
 		if (plays)
 		{
-			// (how the mouse is handed over: a click to play, the mouse mode's key or Escape to let go)
-			const std::string hint = wantsMouseCapture() ? std::string(_state->tr("STR_FPS_FEED_LET_GO")).append(" ").append(keyLabel(Options::keyFpsMouseMode))
-				: std::string(_state->tr("STR_FPS_FEED_CLICK_TO_PLAY"));
-			int hintRoom = feed.view.x + feed.view.w - border - after - 6 * ui;
-			for (const CommandFeed::Button &button : feed.buttons) if (button.kind == CommandFeed::FB_VIEW_MAX) hintRoom = button.box.x - after - 6 * ui;
-			feed.writer->setText(hint);
-			const int hintW = std::min(hintRoom, feed.writer->getTextWidth() * ui);
-			if (hintW > 0) feedWrite(screen, hint, after + 4 * ui + hintRoom - hintW, feed.view.y + wordsY, wantsMouseCapture() ? feed.hudColour : feed.pickedColour, hintRoom);
 			_view->drawIfAsked();
 			SDL_Rect where = feed.viewPicture;
 			SDL_Rect from = makeRect(0, 0, std::min(_view->getWidth(), (int)feed.viewPicture.w), std::min(_view->getHeight(), (int)feed.viewPicture.h));
@@ -2000,7 +2071,15 @@ void FirstPersonMode::pressFeedButton(int index, Action *action)
 	case CommandFeed::FB_NAMES: feed.names = !feed.names; break;
 	case CommandFeed::FB_BOXES: feed.boxes = !feed.boxes; break;
 	case CommandFeed::FB_DRONE_MAX: feed.maximised = feed.maximised == CommandFeed::MAX_DRONE ? CommandFeed::MAX_NONE : CommandFeed::MAX_DRONE; break;
+	case CommandFeed::FB_ZOOM:
+		feed.miniScale = (feed.miniScale + 1) % 3;
+		if (!feed.miniScale) feed.mini.reset();
+		_state->_map->setSelectorTransform(nullptr);
+		_state->_map->invalidate();
+		break;
 	case CommandFeed::FB_ISO:
+		_state->_map->setSelectorTransform(nullptr);
+		if (feed.iso) feed.mini.reset();
 		// (the isometric map in the drone's window, or the drone's feed again, without the game's panel)
 		feed.iso = !feed.iso;
 		if (!feed.iso) feed.hud = false;
@@ -2407,7 +2486,8 @@ void FirstPersonMode::hitLogged(BattlescapeState *state, int type, int faction, 
 		std::string detail = text.empty() ? FirstPerson::takeHitDetailForFeed() : text;
 		if (!text.empty()) FirstPerson::takeHitDetailForFeed(); // (the same text: not taken again for the next hit)
 		while (!detail.empty() && detail.back() == ' ') detail.pop_back();
-		const std::pair<std::string, CommandFeed::HitStyle> marks[] = { { word("STR_FPS_HIT_LOG_KILLED"), CommandFeed::HS_KILLED },
+		const std::pair<std::string, CommandFeed::HitStyle> marks[] = { { word("STR_FPS_HIT_LOG_OBLITERATED"), CommandFeed::HS_KILLED },
+			{ word("STR_FPS_HIT_LOG_KILLED"), CommandFeed::HS_KILLED },
 			{ word("STR_FPS_HIT_LOG_DOWN"), CommandFeed::HS_DOWN }, { word("STR_FPS_HIT_LOG_UNSEEN"), CommandFeed::HS_UNSEEN } };
 		size_t at = std::string::npos, length = 0;
 		CommandFeed::HitStyle style = CommandFeed::HS_TEXT;
@@ -2805,10 +2885,12 @@ void FirstPersonMode::markSoldiers(SDL_Surface *screen, const SDL_Rect &picture)
 		screenPosition += Position(feed.swayX, feed.swayY, 0); // (the drone floats, see blitFeedUnder)
 		const Position offset = map->calculateWalkingOffset(unit).ScreenOffset;
 		const int size = unit->getArmor()->getSize();
-		const int middle = screenPosition.x + offset.x + 16;
-		const int feet = screenPosition.y + offset.y + Position::TileZ + 8 + (size > 1 ? 8 : 0);
-		const int head = feet - 8 - (unit->getHeight() + unit->getFloatHeight()) - (size > 1 ? 4 : 0);
-		const int half = size > 1 ? 22 : 9;
+		const double scale = feed.zoom();
+		const double cx = picture.x + picture.w * 0.5, cy = picture.y + picture.h * 0.5;
+		const int middle = (int)std::lround(cx + (screenPosition.x + offset.x + 16 - cx) * scale);
+		const int feet = (int)std::lround(cy + (screenPosition.y + offset.y + Position::TileZ + 8 + (size > 1 ? 8 : 0) - cy) * scale);
+		const int head = feet - (int)std::lround((8 + unit->getHeight() + unit->getFloatHeight() + (size > 1 ? 4 : 0)) * scale);
+		const int half = (int)std::lround((size > 1 ? 22 : 9) * scale);
 		const SDL_Rect box = makeRect(middle - half, head - 3, 2 * half, feet - head + 5);
 		if (box.x > picture.x + picture.w || box.x + box.w < picture.x || box.y > picture.y + picture.h || box.y + box.h + 0 < picture.y - FeedWordsH * ui) continue;
 		const Uint8 colour = unit == _save->getSelectedUnit() ? feed.pickedColour : feed.hudColour;

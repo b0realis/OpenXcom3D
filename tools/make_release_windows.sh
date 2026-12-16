@@ -64,6 +64,7 @@ cp -r "$B/common" "$B/standard" "$R/data/"
 cp -r "$ROOT/OpenXcom/mod/OpenXcom3D" "$R/user/mods/OpenXcom3D"
 # the starter and the short read-me, with Windows line ends (cmd misreads a batch file without
 # them); play.bat writes the starting options the first time
+sed 's/$/\r/' "$ROOT/tools/windows/Play-TWoTS.bat" > "$R/Play-TWoTS.bat"
 sed 's/$/\r/' "$ROOT/tools/windows/play.bat" > "$R/play.bat"
 sed 's/$/\r/' "$ROOT/tools/windows/README-Windows.txt" > "$R/README-Windows.txt"
 cp "$ROOT/README.md" "$ROOT/OpenXcom3D_manual.md" "$ROOT/openxcom3d.patch" "$R/"

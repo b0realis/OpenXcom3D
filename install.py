@@ -117,7 +117,7 @@ LOCAL_BIN = Path.home() / ".local" / "bin"   # (the specification's place for a 
 GAME_HOME = DATA_HOME / "openxcom3d"           # the game, by default, and its profile (saves, mods, links to the games)
 MARKER = ".openxcom3d-installed"               # in an install folder: what install.py put there (see uninstall)
 # What an install folder holds of the game (replaced by an install, removed by --uninstall); the profile is elsewhere.
-GAME_PARTS = ["bin", "lib", "data", "defaults", "source", "play.sh", "play-deck.sh", "install.py", "README.md", "OpenXcom3D_manual.md", "openxcom3d.png", MARKER]
+GAME_PARTS = ["bin", "lib", "data", "defaults", "source", "play.sh", "play-deck.sh", "play-twots.sh", "install.py", "README.md", "OpenXcom3D_manual.md", "openxcom3d.png", MARKER]
 PORTABLE_HOME = Path.home() / "Games" / "OpenXcom3D"  # a portable install's folder, by default (everything in it)
 
 # ---- What building from source needs ----
@@ -174,6 +174,19 @@ case ${1-} in
     *) set -- --steam-deck "$@" ;;
 esac
 exec "$HERE/play.sh" "$@"
+"""
+
+# TWoTS shares the original game data and mods. The engine isolates its
+# saves and settings. Pass the Deck selector first for Steam Input.
+TWOTS_SH = r"""#!/bin/sh
+HERE="$(cd "$(dirname "$0")" && pwd)" || exit 1
+case ${1-} in
+    --handheld|--1080p|--steam-deck) mode=$1; shift; exec "$HERE/play.sh" "$mode" --twots "$@" ;;
+esac
+if [ "${SteamDeck:-}" = 1 ] || grep -qs '^ID=steamos' /etc/os-release; then
+    exec "$HERE/play-deck.sh" --twots "$@"
+fi
+exec "$HERE/play.sh" --twots "$@"
 """
 
 # The starter script: runs the game with this installation's data and profile, after saying
@@ -344,6 +357,13 @@ deck=""
 case ${1-} in
 	--steam-deck|--handheld|--1080p) deck=$1; shift ;;
 esac
+twots=""
+if [ "${1-}" = --twots ]; then
+	shift
+	twots=1
+	if ! is_game "$PROFILE/TFTD"; then tell "TWoTS needs the original TFTD data in $PROFILE/TFTD."; exit 1; fi
+	set -- -twots true "$@"
+fi
 if [ -n "$deck" ]; then
 	# Only consider the current primary output, never the combined desktop
 	# width or modes a monitor merely advertises. Game Mode may expose just
@@ -397,8 +417,14 @@ if [ -n "$deck" ]; then
 		tell "Cannot create the Steam Deck settings folder $CONFIG"
 		exit 1
 	fi
-	if [ ! -f "$CONFIG/options.cfg" ]; then
-		cp "$original" "$CONFIG/options.cfg" || exit 1
+	# A first TWoTS run must leave the regular Deck first-run settings intact.
+	seed="$CONFIG"
+	if [ -n "$twots" ] && [ ! -f "$CONFIG/options.cfg" ]; then
+		seed="$CONFIG/twots"
+		mkdir -p "$seed" || exit 1
+	fi
+	if [ ! -f "$seed/options.cfg" ]; then
+		cp "$original" "$seed/options.cfg" || exit 1
 		# First launch only. The game saves these with the Deck profile so the
 		# player can change the quality, camera or controls in Options afterwards.
 		set -- -battlescapeScale "$ui" -geoscapeScale "$ui" -FPS 60 -fullscreen true -borderless false -allowResize false \
@@ -420,7 +446,7 @@ fi
 
 # A profile the game hasn't written yet (only the starting options): switch on the game that's
 # there (UFO if both), and play fullscreen on the Steam Deck.
-if [ "$(wc -l < "$CONFIG/options.cfg")" -lt 25 ]; then
+if [ -z "$twots" ] && [ "$(wc -l < "$CONFIG/options.cfg")" -lt 25 ]; then
 	if [ ! -e "$PROFILE/UFO" ]; then
 		awk '{ line[NR] = $0 } /id: xcom1$/ { sub(/true/, "false", line[NR-1]) } /id: xcom2$/ { sub(/false/, "true", line[NR-1]) }
 			END { for (i = 1; i <= NR; i++) print line[i] }' "$CONFIG/options.cfg" > "$CONFIG/options.cfg.new" &&
@@ -881,6 +907,9 @@ def install(target, binary_dir, data_dir, mod_dir, ufo, tftd, desktop, portable=
     deck = target / "play-deck.sh"
     deck.write_text(DECK_SH)
     deck.chmod(0o755)
+    twots = target / "play-twots.sh"
+    twots.write_text(TWOTS_SH)
+    twots.chmod(0o755)
     if (HERE / "steamdeck").is_dir() and (HERE / "steamdeck").resolve() != (target / "steamdeck").resolve():
         (target / "steamdeck").mkdir(exist_ok=True)
         for filename in ("controller_neptune_oxc3d_deck.vdf", "controller_neptune_openxcom3d.vdf",

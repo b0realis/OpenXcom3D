@@ -65,6 +65,7 @@
 #include "FirstPersonView.h"
 #include "FirstPersonViewShared.h"
 #include "FirstPersonVoxelUnits.h"
+#include "../Engine/Script.h"
 #include "../Battlescape/BattlescapeState.h"
 #include "../Battlescape/TileEngine.h"
 #include "../Battlescape/UnitSprite.h"
@@ -436,9 +437,11 @@ double fitHoverCard(SavedBattleGame *save, SpriteCard &card, double scale)
 		if (!view || card.anchor[2] < 0 || card.anchor[2] >= view->liquidSurfaceZ(card.anchor)) return scale;
 	}
 	const double room = FirstPersonView::unitCeiling(save, unit, card.anchor[2]) - card.anchor[2];
-	if (room >= card.anchorY * scale || room < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight())) return scale;
+	const bool fitBody = !grounded && save->getMod()->getFirstPerson().fitHoverHeight(unit->getArmor()->getType());
+	if (!fitBody && (room >= card.anchorY * scale || room < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight()))) return scale;
 	const auto &picture = card.picture ? *card.picture : pictureOf(save, unit, 0, true).pixels;
-	const auto fit = fitHoverSprite(card.anchorY, picture.data(), SpriteBufferSize, room, scale, grounded);
+	const auto fit = fitHoverSprite(card.anchorY, picture.data(), SpriteBufferSize, room, scale, grounded,
+		fitBody ? unit->getHeight() : 0, unit->getFloatHeight());
 	card.anchorY = fit.anchor;
 	if (fit.scale != scale)
 	{
@@ -1110,6 +1113,14 @@ bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int ro
 	const Uint8 *base = frameAt(body, mounted ? hullDir : turretDir);
 	const Uint8 *top = mounted ? frameAt(mount, turretDir) : nullptr;
 	if (!base || (mounted && !top)) return false;
+	// Eye-level art bypasses UnitSprite. During corrosion keep the mod's
+	// own strength-dependent palette on the hull and turret alike.
+	using AcidTag = ScriptValues<BattleUnit>::Tag;
+	const auto acid = save->getMod()->getFirstPerson().twots()
+		? save->getMod()->getScriptGlobal()->getTag<AcidTag>("Tag.ACID_LEVEL") : AcidTag{};
+	Uint8 tint[256];
+	const bool coated = acid && unit->getScriptValues().get(acid) > 0
+		&& VoxelUnits::recolourTable(unit, save, save->getAnimFrame(), tint);
 	for (int y = 0; y < height; ++y)
 	{
 		auto *dst = buffer.getRaw(0, firstRow + y);
@@ -1118,6 +1129,10 @@ bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int ro
 		if (top)
 		{
 			for (int x = 0; x < width; ++x) if (top[offset + x]) dst[x] = top[offset + x];
+		}
+		if (coated)
+		{
+			for (int x = 0; x < width; ++x) if (dst[x]) dst[x] = tint[dst[x]];
 		}
 	}
 	return true;
@@ -1158,16 +1173,29 @@ bool mirrorCard(SavedBattleGame *save, const BattleUnit *unit, MirrorCard &card)
 	return true;
 }
 
-HoverFit fitHoverSprite(int anchor, const Uint8 *pixels, int pitch, double room, double scale, bool wading)
+HoverFit fitHoverSprite(int anchor, const Uint8 *pixels, int pitch, double room, double scale, bool wading, int bodyHeight, int clearance)
 {
 	const HoverFit unchanged{anchor, scale};
-	if (room >= anchor * scale || room <= 0.0 || scale <= 0.0 || !pixels
+	if (room <= 0.0 || scale <= 0.0 || !pixels
 		|| anchor <= 0 || anchor >= SpriteBufferSize || pitch < SpriteBufferSize) return unchanged;
-	const int limit = anchor - (int)std::floor(room / scale);
+	const int limit = room >= anchor * scale ? 0 : anchor - (int)std::floor(room / scale);
 	auto blank = [&](int row) {
 		const Uint8 *line = pixels + row * pitch;
 		return std::all_of(line, line + SpriteBufferSize, [](Uint8 pixel) { return pixel == 0; });
 	};
+	// Include rows below the floor diamond only for artwork known to fill
+	// the entire frame. Leave room underneath for the unit's real hover.
+	if (bodyHeight > 0)
+	{
+		int first = 0, last = SpriteBufferSize - 1;
+		while (first <= last && blank(first)) ++first;
+		if (first > last) return unchanged;
+		while (last > first && blank(last)) --last;
+		const double fitted = std::min(scale, std::min(double(bodyHeight), room) / (last - first + 1));
+		const double gap = std::clamp(room - fitted * (last - first + 1), 0.0, double(std::max(0, clearance)));
+		return {last + 1 + (int)std::floor(gap / fitted), fitted};
+	}
+	if (limit <= 0) return unchanged;
 	int top = 0;
 	while (top < limit && blank(top)) ++top;
 	if (top == limit) return unchanged;

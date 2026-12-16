@@ -88,6 +88,20 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
             assert (profile / "mods" / ident).is_symlink()
             assert (profile / "options.cfg.before-game-launch").read_text() == DEFAULTS
 
+    # TWoTS is an expansion of TFTD. Do not select it as an OXCE master,
+    # edit the ordinary mod list or match a similarly named UFO add-on.
+    profile = base / "Expansion test"
+    folder = package / "mods/World of Silence"
+    mod(folder, "TWoTS", master=False)
+    assert "not installed" in launch("Play-TWoTS.command", profile, success=False)
+    (folder / "metadata.yml").write_text("id: TWoTS\nisMaster: false\nmaster: xcom2\n")
+    for _ in range(2):
+        args = launch("Play-TWoTS.command", profile, "-load", "my save.sav")
+        assert args[-6:] == ["-master", "xcom2", "-twots", "true", "-load", "my save.sav"]
+        assert (profile / "mods/TWoTS").resolve() == folder.resolve()
+        assert (profile / "options.cfg").read_text() == DEFAULTS
+    assert "-twots" not in launch("Play-TFTD.command", profile)
+
     # Existing profile wins, including a differently cased metadata ID. Extra mods,
     # comments, settings and the original config backup survive initial registration.
     profile = base / "Existing profile"
@@ -144,6 +158,7 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
     mod(package / "mods/Addon", "x-com-files", master=False)
     assert "not installed" in launch("Play-XCom-Files.command", base / "Addon only", success=False)
     shutil.rmtree(package / "TFTD")
+    assert "original TFTD" in launch("Play-TWoTS.command", base / "Missing expansion data", success=False)
     assert "original TFTD" in launch("Play-TFTD.command", base / "Missing TFTD", success=False)
     profile = base / "Unsupported config"
     profile.mkdir()
@@ -153,5 +168,5 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
     assert (profile / "options.cfg").read_text() == config
     assert "Choose --game" in launch("openxcom3d", base / "Bad request", "--game", success=False)
 
-    print(f"MAC_LAUNCHERS_OK: {runs} runs; four games, first launch/relaunch, paths with spaces, "
+    print(f"MAC_LAUNCHERS_OK: {runs} runs; five games, first launch/relaunch, paths with spaces, "
           "metadata IDs, profile priority, config preservation, missing data/mod errors, optional combat trace")

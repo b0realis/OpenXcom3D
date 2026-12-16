@@ -59,6 +59,9 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     installed.parent.mkdir(parents=True)
     executable(game / "play.sh", scripts["PLAY_SH"])
     executable(game / "play-deck.sh", scripts["DECK_SH"])
+    executable(game / "play-twots.sh", scripts["TWOTS_SH"])
+    twots = {"Exe": f'"{game}/play-twots.sh"'}
+    assert layout["is_openxcom3d"](twots) and layout["shortcut_layout"](twots) == template.name
     assert layout["is_openxcom3d"]({"Exe": f'"{game}/play-deck.sh"'})
     env = dict(PATH=str(tools) + os.pathsep + os.defpath, HOME=directory, SteamDeck="1", SteamAppId="123")
     # Create the shortcut with the actual scripts, including a space in the path.
@@ -89,7 +92,15 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
 
     internal = "eDP-1 connected primary 1280x800+0+0"
     dock = "DP-1 connected primary 1920x1080+1280+0"
+    for folder in ("GEODATA", "GEOGRAPH", "MAPS", "UFOGRAPH"):
+        (user / "TFTD" / folder).mkdir(parents=True)
+    expansion = launch("-load", "sea test.sav", screens=internal, command="play-twots.sh")
+    assert value(expansion, "twots") == "true" and value(expansion, "load") == "sea test.sav"
+    assert value(expansion, "displayWidth") == "1280"
+    assert (user / "steamdeck/twots/options.cfg").is_file() and not (user / "steamdeck/options.cfg").exists()
+    assert "-geoscapeScale" not in launch("--twots", screens=internal)
     args = launch("-load", "two words.sav", screens=internal)
+    assert "-twots" not in args
     assert (game / "pad").read_text().strip() == "1/0/1"
     assert value(args, "battleEdgeScroll") == "2" and value(args, "fpsLean") == "1"
     assert "-fpsControllerHints" not in args and "fpsControllerHints: false" in (user / "steamdeck/options.cfg").read_text()

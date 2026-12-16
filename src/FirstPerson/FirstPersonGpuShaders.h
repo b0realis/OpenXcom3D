@@ -1692,8 +1692,31 @@ uint colorOutsideMap(vec3 rayOrigin, vec3 rayDirection, float tExit, int exitAxi
 				color = modelColor(ground, ivec3(spot, 1));
 				if (color == 0u) color = modelColor(ground, ivec3(spot, 0));
 			}
-			int shades = int(float(uAmbient) + uFaceShade[4] + waveShade + distanceShade(groundDistance) + dither(pixelX, pixelY));
-			float blackShare = clamp((float(uAmbient) - DarkOverflowFrom) / (DarkOverflowTo - DarkOverflowFrom), 0.0, 1.0);
+			// #372. Same edge-light falloff and local lights as colorOutsideMap.
+			float place = float(uAmbient);
+			if (groundIsWater && uUnderwater == 0)
+			{
+				vec2 xy = vec2(groundX, groundY);
+				vec2 edge = clamp(xy, vec2(0), vec2(uSize.xy) * 16.0 - 0.001);
+				float beyond = dot(xy - edge, xy - edge);
+				ivec2 cell = ivec2(edge / 16.0);
+				int z = clamp(uSurfaceLevel, 0, uSize.z - 1);
+				if (beyond < 1024.0 && (tileLightTexel((z * uSize.y + cell.y) * uSize.x + cell.x).z & 1u) != 0u)
+				{
+					float glow;
+					place = mix(lightAt(vec3(edge, surfaceTop + 1.5), glow), place, smoothStep(0.0, 32.0, sqrt(beyond)));
+				}
+				if (beyond < 65536.0)
+				{
+					vec3 point = vec3(xy, surfaceTop + 1.5), up = vec3(0, 0, 1);
+					place -= pointLight(point, up, uShadows != 0);
+					if (uFlareCount > 0) place -= 10.0 * flareLight(point, up, uShadows != 0);
+				}
+			}
+			float shade = place + uFaceShade[4] + waveShade + distanceShade(groundDistance);
+			if (groundIsWater && uUnderwater == 0) shade = keptDetail(shade, place, color);
+			int shades = int(max(0.0, shade + dither(pixelX, pixelY)));
+			float blackShare = clamp((place - DarkOverflowFrom) / (DarkOverflowTo - DarkOverflowFrom), 0.0, 1.0);
 			int darkest = groundIsWater ? max(int(color & 15u), WaterDarkestShade) : 15;
 			uint unlit = color;
 			bool pastGroup = !groundIsWater && int(color & 15u) + shades > 15;
@@ -1713,7 +1736,7 @@ uint colorOutsideMap(vec3 rayOrigin, vec3 rayDirection, float tExit, int exitAxi
 			{
 				// (In full colour: the shade's fraction, the black of a dark place and the haze blended, as shadeHit does;
 				// and the sea past the map's edge mirrors the sky.)
-				float exact = max(0.0, float(uAmbient) + uFaceShade[4] + waveShade + distanceShade(groundDistance));
+				float exact = max(0.0, shade);
 				if (uSmoothLight == 0) exact = floor(exact + dither(pixelX, pixelY));
 				int low = int(exact);
 				vec3 rgb = mix(shadedRgb(unlit, min(darkest, int(unlit & 15u) + low) - int(unlit & 15u)), shadedRgb(unlit, min(darkest, int(unlit & 15u) + low + 1) - int(unlit & 15u)), exact - float(low));

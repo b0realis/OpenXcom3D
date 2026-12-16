@@ -60,6 +60,7 @@
 #include <SDL.h>
 #include "FirstPersonAmbience.h"
 #include "FirstPersonApi.h"
+#include "../Engine/Script.h"
 #include "../Engine/Game.h"
 #include "../Engine/Options.h"
 #include "../Engine/Surface.h"
@@ -679,6 +680,36 @@ void FirstPersonView::spawnBurningUnitFlames(float elapsedSeconds)
 }
 
 /**
+ * TWoTS acid. A short splatter on contact, then beads on the affected unit.
+ * Bubbles rise in water. In air the same drops fall away from the armour.
+ * The particle pool owns their lifetime, independently of the unit.
+ */
+void FirstPersonView::spawnCorrosion(const float origin[3], int count, bool impact)
+{
+	if (count <= 0 || !_particlesOn || !Options::fpsParticles) return;
+	using P = FirstPersonParticles;
+	const Uint8 green = _colors.firefly; // precomputed yellow-green in this mission palette
+	const Uint8 drops[] = { green, shadeColor(green, 2), green };
+	if (impact)
+	{
+		// A short spray followed by a few translucent fumes. Keep the cloud
+		// local to contact. Ongoing corrosion emits only drops or bubbles.
+		const bool wet = _colors.underwater;
+		_particles.burst(origin, count / 2, P::STREAK, P::EFFECT, drops, 3, 46, 90, 0.45f,
+			wet ? 85 : 145, wet ? 3.2f : 1.8f, 0.15f, 0.32f, 1);
+		_particles.burst(origin, 5, P::WISP, P::EFFECT, drops, 3, 3, 10, 0.9f,
+			wet ? -3 : -8, 1.2f, 0.5f, 0.9f, 2);
+	}
+	if (_colors.underwater)
+	{
+		const Uint8 foam[] = { green, shadeColor(green, 1), _colors.bubble };
+		_particles.burst(origin, count, P::BUBBLE, P::EFFECT, foam, 3, 3, impact ? 17 : 6, 0.7f, -12, 1.1f, 0.5f, 1.1f, 3);
+	}
+	else
+		_particles.burst(origin, count, P::LIT, P::EFFECT, drops, 3, 2, impact ? 22 : 6, 0.2f, 65, 1.0f, 0.3f, 0.6f, 2);
+}
+
+/**
  * Setting "Voxel units", what else the game draws over a unit's picture, as particles on its body: the bubbles of its
  * breath under the sea, rising from its head; and under a big unit that hovers, named so by the unit table (a hover
  * tank, a Cyberdisc: the glow and sparks its pictures have under the hull, which its body leaves out), a rain of bright
@@ -688,7 +719,14 @@ void FirstPersonView::spawnBurningUnitFlames(float elapsedSeconds)
 void FirstPersonView::spawnBodyEffects(float elapsedSeconds)
 {
 	typedef FirstPersonParticles P;
-	if (!Options::fpsVoxelUnits) return;
+	// One tag lookup for the whole view. No unit pass for ordinary sprite games.
+	using AcidTag = ScriptValues<BattleUnit>::Tag;
+	const auto acidTag = _save->getMod()->getFirstPerson().twots()
+		? _save->getMod()->getScriptGlobal()->getTag<AcidTag>("Tag.ACID_LEVEL") : AcidTag{};
+	if (!Options::fpsVoxelUnits && !acidTag) return;
+	// In 3DIso the projection eye is far outside the map. Measure from
+	// the visible centre, as for ambient bubbles, and respect layer cuts.
+	const double *centre = (_iso || _isoTurned) ? _isoMiddle : _eye;
 	const Uint32 now = SDL_GetTicks();
 	for (const BattleUnit *unit : *_save->getUnits())
 	{
@@ -697,18 +735,32 @@ void FirstPersonView::spawnBodyEffects(float elapsedSeconds)
 		// (Only the units the unit table names "hover: sparks", by their bodies: any big unit that flies had them, a
 		// Xarquid and a Hallucinoid drifting in the sea, a mod's gate, a demon; a player, GitHub issue #245, "hover
 		// particles off by default ... I can't be arsed to go through which should, and shouldn't have it".)
-		const VoxelUnitModel *hoverBody = unitSize > 1 && unit->getMovementType() == MT_FLY && _voxelUnits ? _voxelUnits->lastBody(unit) : nullptr;
+		const VoxelUnitModel *hoverBody = Options::fpsVoxelUnits && unitSize > 1 && unit->getMovementType() == MT_FLY && _voxelUnits ? _voxelUnits->lastBody(unit) : nullptr;
 		const bool hovers = hoverBody && hoverBody->sparks;
 		// (Breath as the map draws it (UnitSprite): under the sea only (a TFTD battle on land has its units breathe as well,
 		// and showed bubbles from every aquanaut, alien and tank: a player, GitHub issue #260), an armour that has bubbles,
 		// and no floor over the unit.)
-		const bool breathes = unit->getBreathExhaleFrame() >= 0 && _save->getDepth() != 0 && unit->getArmor()->drawBubbles() && !unit->getFloorAbove();
-		if (!hovers && !breathes) continue;
+		const bool breathes = Options::fpsVoxelUnits && unit->getBreathExhaleFrame() >= 0 && _save->getDepth() != 0 && unit->getArmor()->drawBubbles() && !unit->getFloorAbove();
+		// Read the live level after resistance, decay and spray treatment.
+		const int acid = acidTag ? unit->getScriptValues().get(acidTag) : 0;
+		if (!hovers && !breathes && acid <= 0) continue;
 		auto glide = _unitGlides.find(unit);
 		if (glide == _unitGlides.end() || now - glide->second.seen >= 250) continue;
 		float feet[3];
 		for (int axis = 0; axis < 3; ++axis) feet[axis] = (float)glide->second.pos[axis];
-		if (std::abs(feet[0] - _eye[0]) > 320 || std::abs(feet[1] - _eye[1]) > 320) continue;
+		if (!isoLevelShown(feet[2] + 1.0) || std::abs(feet[0] - centre[0]) > 320 || std::abs(feet[1] - centre[1]) > 320) continue;
+		if (acid > 0)
+		{
+			const int beads = (int)(elapsedSeconds * (6 + std::min(acid, 20)) + _particles.random());
+			if (beads)
+			{
+				const float angle = _particles.random(0, 6.2831853f);
+				const float radius = 5.0f * unitSize;
+				const float pos[] = { feet[0] + radius * std::cos(angle), feet[1] + radius * std::sin(angle),
+					feet[2] + unit->getFloatHeight() + unit->getHeight() * _particles.random(0.35f, 0.85f) };
+				spawnCorrosion(pos, beads, false);
+			}
+		}
 		if (breathes)
 		{
 			// (a burst of bubbles from the head with each breath out, 36 a second while it lasts, wobbling up)

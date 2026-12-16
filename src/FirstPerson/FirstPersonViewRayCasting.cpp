@@ -1936,9 +1936,29 @@ Uint8 FirstPersonView::colorOutsideMap(const float rayOrigin[3], const float ray
 			// Shaded past the darkest of its colour group, it turns black only where the open ground
 			// is really dark, as on the map (see shadeHit, DarkOverflowFrom); else it stays the
 			// darkest of its group (the sea's troughs at dusk were black blotches).
-			const int shades = (int)(_colors.ambient + _colors.faceShade[4] + waveShade + distanceShade(groundDistance) + dither(pixelX, pixelY));
-			// (The sea stops short of its groups' last shades, all but black: WaterDarkestShade.)
-			const float blackShare = std::clamp((_colors.ambient - DarkOverflowFrom) / (DarkOverflowTo - DarkOverflowFrom), 0.0f, 1.0f);
+			// #372. The sea continues through the boundary. Carry discovered
+			// edge lighting two tiles out, then let only local lights reach it.
+			float place = _colors.ambient;
+			if (ground->water && !_colors.underwater)
+			{
+				const int w = _save->getMapSizeX(), h = _save->getMapSizeY();
+				const float x = std::clamp(groundX, 0.0f, w * 16.0f - 0.001f);
+				const float y = std::clamp(groundY, 0.0f, h * 16.0f - 0.001f);
+				const float dx = x - groundX, dy = y - groundY, beyond = dx * dx + dy * dy;
+				const int z = std::clamp(_surfaceLevel, 0, _save->getMapSizeZ() - 1);
+				if (beyond < 32 * 32 && _tileLights[(z * h + int(y / 16)) * w + int(x / 16)].discovered)
+					place += (lightAt(x, y, surfaceTop + 1.5f) - place) * (1.0f - smoothstep(0, 32, std::sqrt(beyond)));
+				if (beyond < 256 * 256 && (_flashlight || !_nearbyLights.empty() || !_flares.empty()))
+				{
+					const float point[] = { groundX, groundY, surfaceTop + 1.5f }, up[] = { 0, 0, 1 };
+					place -= pointLight(point, up, Options::fpsShadows);
+					if (!_flares.empty()) place -= 10.0f * flareLight(point, up, Options::fpsShadows);
+				}
+			}
+			float shade = place + _colors.faceShade[4] + waveShade + distanceShade(groundDistance);
+			if (ground->water && !_colors.underwater) shade = keptDetail(shade, place, color);
+			const int shades = (int)std::max(0.0f, shade + dither(pixelX, pixelY));
+			const float blackShare = std::clamp((place - DarkOverflowFrom) / (DarkOverflowTo - DarkOverflowFrom), 0.0f, 1.0f);
 			const int darkest = ground->water ? std::max(color & 15, WaterDarkestShade) : 15;
 			const bool pastGroup = !ground->water && (color & 15) + shades > 15;
 			color = pastGroup ? fadedToBlack((Uint8)(color | 15), blackShare, dither(pixelX + 1, pixelY + 2)) // (by way of the palette's darker colours: see DarkFadeSteps)

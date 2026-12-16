@@ -227,7 +227,7 @@ void FirstPersonMode::holdViewToFacing(BattleUnit *unit)
 }
 
 /**
- * While the feed's ISO has the keys (see feedIsoHasKeys) the soldier is turned as on the isometric map: a right click, a
+ * While the command feed has a free pointer the soldier is turned as on the isometric map: a right click, a
  * walk's last step, a shot, each the game's own turn. The 3D window's view turns with them, the other way round from
  * faceLookDirection, which would turn them back at once to where the view looked (the owner, play-testing: "when right
  * clicking on the tile the soldier does not face that tile ... This turn in iso should also turn the 3d"). The view keeps
@@ -240,7 +240,7 @@ void FirstPersonMode::viewFollowsFacing(BattleUnit *unit)
 	const int facing = turretTurning(unit) ? unit->getTurretDirection() : unit->getDirection();
 	const double facingYaw = facing * 45.0 - 90.0;
 	const double offFacing = std::remainder(_view->getYawDegrees() - facingYaw, 360.0);
-	if (std::abs(offFacing) > (Options::fpsTurnCost ? HeadTurn : 22.5))
+	if (std::abs(offFacing) > 22.5)
 	{
 		_view->rotate(-offFacing, 0.0);
 		_snapTurnDegrees = 0.0;

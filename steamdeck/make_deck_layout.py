@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a self-contained Steam Input layout for the native OXC3D Deck profile."""
+"""Build a self-contained Steam Input layout for the native Oxce3D Deck profile."""
 from pathlib import Path
 
 # Steam sends a gamepad for all ordinary buttons. The two pads and four

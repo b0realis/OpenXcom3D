@@ -9,6 +9,11 @@ Starting
   with GEODATA, GEOGRAPH, MAPS and UFOGRAPH in it) into the user folder here and name it UFO
   (or TFTD), or put it next to play.bat.
 
+  For The World of (Terrifying) Silence, install TFTD and extract the mod to
+  user\mods\TWoTS so it contains metadata.yml. Double-click Play-TWoTS.bat.
+  This launcher stores saves in user\xcom2-twots and settings in user\twots.
+  The regular play.bat still uses your usual settings.
+
   Keep this folder somewhere of yours (Documents, the Desktop, C:\Games): the game writes its
   saves and options into its user folder, and can't in Program Files.
 

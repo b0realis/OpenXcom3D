@@ -1,4 +1,4 @@
-# Controllers
+# Oxce3D controllers
 
 Native controller support is enabled by default when the OpenXcom3D mod is enabled. It uses SDL2's mapped gamepad interface, including in the desktop engine that renders through SDL 1.2 compatibility. Connect an Xbox or PS4 controller by USB or Bluetooth using your operating system. Availability depends on the controller model and the OS driver; a device must be recognized as an SDL game controller.
 

@@ -6,7 +6,7 @@
 # data into the profile: a UFO or TFTD folder there, next to the app, in the home folder or in
 # plain OpenXcom's own folder (~/Library/Application Support/OpenXcom, or its data folder), or
 # X-COM: UFO Defense and Terror From The Deep from a Steam library or a GOG app.
-# --game selects one of ufo, tftd, xcom-files or xpiratez (the package's .command scripts).
+# --game selects one of ufo, tftd, twots, xcom-files or xpiratez (the package's .command scripts).
 # Extra arguments are passed on, e.g.  .../openxcom3d -load mysave.sav
 CONTENTS="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$(dirname "$CONTENTS")"
@@ -15,8 +15,8 @@ PROFILE="${OPENXCOM3D_PROFILE:-$HOME/Library/Application Support/OpenXcom3D}"
 GAME=""
 if [ "${1:-}" = --game ]; then
 	GAME="${2:-}"
-	case "$GAME" in ufo|tftd|xcom-files|xpiratez) shift 2 ;;
-		*) echo "Choose --game ufo, tftd, xcom-files or xpiratez." >&2; exit 1 ;;
+	case "$GAME" in ufo|tftd|twots|xcom-files|xpiratez) shift 2 ;;
+		*) echo "Choose --game ufo, tftd, twots, xcom-files or xpiratez." >&2; exit 1 ;;
 	esac
 fi
 
@@ -106,16 +106,19 @@ metadata_value() {
 
 # Prefer a mod already installed in our profile. Otherwise link the selected mod from
 # beside the app or the standard OpenXcom profile; its own files are never changed.
-find_master() {
+find_mod() {
 	for folder in "$PROFILE/mods"/* "$NEXT_TO/mods"/* "$NEXT_TO/user/mods"/* \
 		"$HOME/Library/Application Support/OpenXcom/mods"/*; do
 		[ -f "$folder/metadata.yml" ] || continue
-		[ "$(metadata_value "$folder/metadata.yml" isMaster | tr '[:upper:]' '[:lower:]')" = true ] || continue
+		is_master=$(metadata_value "$folder/metadata.yml" isMaster | tr '[:upper:]' '[:lower:]')
 		id=$(metadata_value "$folder/metadata.yml" id)
 		[ -n "$id" ] || id=$(basename "$folder")
 		case "$id" in *[!A-Za-z0-9_-]*|'') continue ;; esac
 		key=$(printf '%s' "$id" | tr '[:upper:]' '[:lower:]' | tr -d '_-')
-		case "$GAME:$key" in xcom-files:xcomfiles|xpiratez:piratez|xpiratez:xpiratez) ;;
+		case "$GAME:$key" in
+			twots:twots)
+				[ "$id" = TWoTS ] && [ "$is_master" != true ] && [ "$(metadata_value "$folder/metadata.yml" master)" = xcom2 ] || continue ;;
+			xcom-files:xcomfiles|xpiratez:piratez|xpiratez:xpiratez) [ "$is_master" = true ] || continue ;;
 			*) continue ;;
 		esac
 		case "$folder" in "$PROFILE/mods/"*) ;;
@@ -126,7 +129,7 @@ find_master() {
 				ln -s "$folder" "$target" || return 1
 				;;
 		esac
-		MASTER="$id"
+		if [ "$GAME" = twots ]; then MASTER=xcom2; else MASTER="$id"; fi
 		return 0
 	done
 	return 1
@@ -137,6 +140,7 @@ if [ -n "$GAME" ]; then
 	case "$GAME" in
 		ufo) MASTER=xcom1; title="X-COM: UFO Defense"; data=UFO ;;
 		tftd) MASTER=xcom2; title="Terror From The Deep"; data=TFTD ;;
+		twots) title="The World of (Terrifying) Silence"; data=TFTD ;;
 		xcom-files) title="The X-Com Files"; data=UFO ;;
 		xpiratez) title="X-Piratez"; data=UFO ;;
 	esac
@@ -144,13 +148,16 @@ if [ -n "$GAME" ]; then
 		tell "$title needs the original $data game data. Put its folder (containing GEODATA, GEOGRAPH, MAPS and UFOGRAPH) next to OpenXcom3D.app as $data, or in $PROFILE/$data."
 		exit 1
 	fi
-	if [ -z "$MASTER" ] && ! find_master; then
+	if [ -z "$MASTER" ] && ! find_mod; then
 		tell "$title is not installed. Put its extracted mod folder (containing metadata.yml) inside the mods folder next to OpenXcom3D.app, or in $PROFILE/mods. For X-Piratez, this is the Piratez folder inside its download's user/mods folder. Then run this launcher again."
 		exit 1
 	fi
 	# OXCE applies -master only to mods already listed in options.cfg. Register a newly
 	# installed master before its first launch, keeping every existing option and mod entry.
-	if ! awk -v wanted="$MASTER" '
+	if [ "$GAME" = twots ]; then
+		# The engine registers the expansion in its private configuration.
+		set -- -twots true "$@"
+	elif ! awk -v wanted="$MASTER" '
 		/^mods:[[:space:]]*(#.*)?$/ { inMods=1; next }
 		/^[^[:space:]#-]/ { inMods=0 }
 		inMods {
@@ -162,7 +169,10 @@ if [ -n "$GAME" ]; then
 		}
 		END { exit !found }' "$PROFILE/options.cfg"; then
 		temporary=$(mktemp "$PROFILE/options.cfg.launch.XXXXXX") || exit 1
-		if ! awk -v wanted="$MASTER" '
+		if [ "$GAME" = twots ]; then
+		# The engine registers the expansion in its private configuration.
+		set -- -twots true "$@"
+	elif ! awk -v wanted="$MASTER" '
 			{ line[NR]=$0 }
 			/^mods:[[:space:]]*(#.*)?$/ { start=NR }
 			END {
@@ -200,7 +210,7 @@ fi
 
 # A profile the game hasn't written yet (only the starting options): switch on the game that's
 # there (UFO if both).
-if [ "$(wc -l < "$PROFILE/options.cfg")" -lt 25 ] && ! is_game "$PROFILE/UFO"; then
+if [ "$GAME" != twots ] && [ "$(wc -l < "$PROFILE/options.cfg")" -lt 25 ] && ! is_game "$PROFILE/UFO"; then
 	awk '{ line[NR] = $0 } /id: xcom1$/ { sub(/true/, "false", line[NR-1]) } /id: xcom2$/ { sub(/false/, "true", line[NR-1]) }
 		END { for (i = 1; i <= NR; i++) print line[i] }' "$PROFILE/options.cfg" > "$PROFILE/options.cfg.new" &&
 		mv "$PROFILE/options.cfg.new" "$PROFILE/options.cfg"

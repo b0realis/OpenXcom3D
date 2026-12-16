@@ -410,7 +410,7 @@ FirstPersonMode::MuzzleFlash FirstPersonMode::muzzleFlashFor(const BattleItem *w
 	// far they spike out (times the radius), how sharp they are, and the size.
 	struct FlashLook { int core[3], mid[3], rim[3]; int rays; double spike, sharpness, size; };
 	FlashLook look = { { 255, 250, 210 }, { 255, 200, 60 }, { 240, 110, 20 }, 4, 1.1, 1.5, 1.5 }; // bullets
-	switch (damageType ? damageType->ResistType : DT_AP)
+	switch (damageType ? _game->getMod()->getFirstPerson().projectileVisual(shotRules->getType(), damageType->ResistType) : DT_AP)
 	{
 	case DT_HE: look = { { 255, 240, 190 }, { 255, 150, 40 }, { 190, 60, 15 }, 8, 0.4, 1.0, 1.5 }; break;
 	case DT_IN: look = { { 255, 220, 150 }, { 255, 110, 30 }, { 180, 30, 10 }, 6, 0.45, 1.0, 1.5 }; break;

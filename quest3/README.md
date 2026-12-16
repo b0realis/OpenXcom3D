@@ -2,7 +2,7 @@
 
 # OpenXcom3D on the Meta Quest 3: build and install with adb
 
-An experiment: OpenXcom3D (the `voxel_units` branch) as a standalone Meta Quest 3 app. The whole game runs on a
+This experiment runs OpenXcom3D (Oxce3D) from the `voxel_units` branch as a standalone Meta Quest 3 app. The whole game runs on a
 floating pane like any Android app on the headset; with the setting **VR mode** on, the 3D view becomes an immersive
 stereo view with head tracking and the controllers. It works, but it isn't proven playable yet. Drawn by the CPU, the
 Quest manages only a coarse picture (460x500 an eye at about 20 pictures a second, 710x770 at about 8). This build can

@@ -207,6 +207,16 @@ struct LastBodies { friend auto member(LastBodies); };
 template struct AutoAccess<LastBodies, &VoxelUnits::_lastBodies>;
 struct DissolvedActor { friend auto member(DissolvedActor); };
 template struct AutoAccess<DissolvedActor, &FirstPersonView::dissolvedActor>;
+struct Coating { friend auto member(Coating); };
+template struct AutoAccess<Coating, &FirstPersonView::spawnBodyEffects>;
+struct UnitGlides { friend auto member(UnitGlides); };
+template struct AutoAccess<UnitGlides, &FirstPersonView::_unitGlides>;
+struct AcidLevel { friend auto member(AcidLevel); };
+template struct AutoAccess<AcidLevel, &BattleUnit::_scriptValues>;
+struct Corrosion { friend auto member(Corrosion); };
+template struct AutoAccess<Corrosion, &FirstPersonView::spawnCorrosion>;
+struct AmmoTags { friend auto member(AmmoTags); };
+template struct AutoAccess<AmmoTags, &RuleItem::_scriptValues>;
 struct MuzzleBubbles { friend auto member(MuzzleBubbles); };
 template struct AutoAccess<MuzzleBubbles, &FirstPersonView::spawnMuzzleBubbles>;
 struct MarkerSpots { friend auto member(MarkerSpots); };
@@ -290,6 +300,16 @@ static void checkHoverClearance()
 	const auto wader = fitHoverSprite(40, frame, pitch, 21, 1, true);
 	require(wader.anchor == 40 && std::abs(wader.scale * 26 - 21) < 1e-6, "Wader clipped under the roof");
 	require(fitHoverSprite(40, frame, pitch, 30, 1, true).scale == 1, "Wader shrank in open air");
+
+	// #369. The four-part hover frame straddles the floor diamond.
+	Uint8 tall[64 * pitch] = {};
+	tall[15 * pitch + 32] = tall[57 * pitch + 32] = 1;
+	for (double ceiling : {22.0, 25.0, 64.0})
+	{
+		auto body = fitHoverSprite(48, tall, pitch, ceiling, 1, false, 19, 6);
+		require((body.anchor - 58) * body.scale >= std::min(6.0, ceiling - 19) - 0.5
+			&& (body.anchor - 15) * body.scale <= ceiling, "Oversize hover body clipped");
+	}
 
 	// X-Com Files Betarian. The body spans rows 8..30. Two detached
 	// rows at the end of the source frame used to pin it to the ceiling.
@@ -500,6 +520,82 @@ static void checkHitboxes(FirstPersonView &view)
 		<< "; 30 poses/art combinations; Off/Blink/Always/Aimed at; pointer changes and clearing; first person\n";
 }
 
+// No external mod files. The Deep One keeps its stock effect until a mod
+// actually assigns acid strength to its attack.
+static void checkCorrosion()
+{
+	Mod mod;
+	RuleItem deep("DEEP_ONE_WEAPON", 0), other("TEST", 0);
+	require(!FirstPerson::scriptedAcid(&mod, &deep), "Stock Deep One gained corrosion");
+	using Tag = ScriptValues<RuleItem>::Tag;
+	mod.getScriptGlobal()->addTagType<Tag>();
+	const auto tag = mod.getScriptGlobal()->addTag<Tag>("Tag.ACID_STRENGTH", "int");
+	require(bool(tag), "Missing test tag");
+	(deep.*member(AmmoTags{})).set(tag, 14);
+	require(!FirstPerson::scriptedAcid(&mod, &deep), "An unrelated tag activated TWoTS corrosion");
+	auto &looks = const_cast<RuleFirstPerson &>(mod.getFirstPerson());
+	looks.setActiveMods("xcom2", {"OpenXcom3D", "TWoTS"});
+	require(FirstPerson::scriptedAcid(&mod, &deep) && !FirstPerson::scriptedAcid(&mod, &other),
+		"Acid strength leaked between items");
+
+	FirstPersonView view(nullptr, 16, 16, 0, 0);
+	auto &pool = view.*member(_particles{});
+	auto &colors = view.*member(Colours{});
+	colors.firefly = 80;
+	colors.bubble = 64;
+	view.setParticles(true);
+	const float origin[] = {8, 8, 12};
+	const int previous = Options::fpsParticles;
+	for (int setting : {0, 1, 2})
+	{
+		Options::fpsParticles = setting;
+		for (bool sea : {false, true})
+		{
+			pool.clear();
+			colors.underwater = sea;
+			(view.*member(Corrosion{}))(origin, 24, true);
+			const auto bubbles = std::count_if(pool.all().begin(), pool.all().end(),
+				[](const auto &p){ return p.kind == FirstPersonParticles::BUBBLE; });
+			require(pool.all().empty() == (setting == 0) && (bubbles > 0) == (sea && setting != 0),
+				"Corrosion ignored depth or particle setting");
+		}
+	}
+	// The rotated map projects from far away. Count distance from its centre
+	// and stop emitting as soon as the unit is hidden or the spray takes effect.
+	using UnitTag = ScriptValues<BattleUnit>::Tag;
+	mod.getScriptGlobal()->addTagType<UnitTag>();
+	const auto level = mod.getScriptGlobal()->addTag<UnitTag>("Tag.ACID_LEVEL", "int");
+	require(bool(level), "Missing test coating");
+	Language language;
+	Unit rules("TEST_UNIT");
+	Armor armor("TEST_ARMOR", 0);
+	StatAdjustment difficulty{};
+	SavedBattleGame save(&mod, &language, true);
+	save.initMap(1, 1, 2);
+	auto *unit = new BattleUnit(&mod, &rules, FACTION_HOSTILE, 7, nullptr, &armor, &difficulty, 0, nullptr);
+	save.getUnits()->push_back(unit);
+	view.*member(_save{}) = &save;
+	view.setIsoScale(320, 180, 1);
+	view.setIsoTurn(45);
+	view.setIsoCamera(144, 58, 0, 0, 1);
+	auto emits = [&](int strength, bool visible)
+	{
+		pool.clear();
+		unit->setVisible(visible);
+		(unit->*member(AcidLevel{})).set(level, strength);
+		(view.*member(UnitGlides{}))[unit] = {{8, 8, 0}, SDL_GetTicks()};
+		(view.*member(Coating{}))(0.1f);
+		return !pool.all().empty();
+	};
+	looks.setActiveMods("xcom2", {"OpenXcom3D", "OTHER"});
+	require(!emits(14, true), "An unrelated ACID_LEVEL tag emitted effects");
+	looks.setActiveMods("xcom2", {"OpenXcom3D", "TWoTS"});
+	require(emits(14, true) && !emits(14, false) && !emits(0, true), "3DIso coating visibility or cure failed");
+	view.*member(_save{}) = nullptr;
+	Options::fpsParticles = previous;
+	std::cout << "TWOTS_ACID_OK scripted override, surface, underwater, particles off\n";
+}
+
 // Real burst generation, particle physics and CPU chunk rendering in every 3DIso pose.
 // Terrain and lighting are controlled empty buffers; original unit artwork is not required.
 // Load the shipped weapon rules, emit real particles, then project them through the real
@@ -510,6 +606,26 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 	YAML::YamlRootNodeReader rules(rulesPath);
 	auto &table = const_cast<RuleFirstPerson &>(mod.getFirstPerson());
 	table.load(rules["firstPerson"]);
+	require(!table.turretSprite("TURTLE.PCK") && table.projectileVisual("STR_LASER_RIFLE", DT_10) == DT_10,
+		"TWoTS art escaped into an unrelated mod");
+	RuleFirstPerson tw;
+	tw.setActiveMods("xcom1", {"OpenXcom3D", "TWoTS", "XcomUtil_Infinite_Gauss"});
+	require(!tw.twots() && !tw.twotsInfiniteGauss(), "Wrong master enabled TWoTS");
+	tw.setActiveMods("xcom2", {"TWoTS", "XcomUtil_Infinite_Gauss"});
+	require(!tw.twots() && !tw.twotsInfiniteGauss(), "Integration active without Oxce3D");
+	tw.setActiveMods("xcom2", {"OpenXcom3D", "XcomUtil_Infinite_Gauss"});
+	require(!tw.twots() && !tw.twotsInfiniteGauss(), "Infinite Gauss alone enabled TWoTS");
+	tw.setActiveMods("xcom2", {"OpenXcom3D", "XcomUtil_Infinite_Gauss", "TWoTS"});
+	require(tw.twots() && tw.twotsInfiniteGauss(), "Infinite Gauss integration missing");
+	tw.setActiveMods("xcom2", {"OpenXcom3D", "TWoTS"});
+	tw.load(rules["firstPerson"]);
+	require(tw.turretSprite("TURTLE.PCK") && !tw.twotsInfiniteGauss(), "TWoTS alone forced Infinite Gauss");
+	// Only the four ranged TWoTS lasers in their custom slot get beams.
+	for (const char *id : { "STR_LASER_CARBINE", "STR_LASER_PISTOL", "STR_LASER_RIFLE", "STR_LASER_SMG" })
+		require(tw.projectileVisual(id, DT_10) == DT_LASER && tw.projectileVisual(id, DT_AP) == DT_AP,
+			"Custom laser effect escaped its slot");
+	require(tw.projectileVisual("STR_LASER", DT_10) == DT_10 && tw.projectileVisual("OTHER", DT_10) == DT_10,
+		"Custom laser effect escaped its item");
 	// #343. Test the shipped rules, including the mod's replacement items.
 	for (const char *id : { "CELATID_WEAPON", "AUX_CELATID_WEAPON", "AUX_GREEN_ACID_SPIT", "AUX_PURPLE_ACID_SPIT",
 		"SPC_PURPLE_ACID_SPIT_WEAK", "AUX_STRIX_WEAPON", "AUX_SILACOID_WEAPON_MELEE" })
@@ -2721,6 +2837,7 @@ int main(int argc, char **argv)
 		checkVoxelWalk();
 		checkVoxelHighlights(argv[1]);
 		checkTurretSprites();
+		checkCorrosion();
 		checkCorpseAndHudArt();
 		checkImpactBarriers();
 		checkBloodLandings();

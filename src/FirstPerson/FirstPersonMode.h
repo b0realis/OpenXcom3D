@@ -1699,6 +1699,7 @@ private:
 	bool feedOverlay(const Surface *surface) const;
 	void blitFeed(SDL_Surface *screen);
 	void blitFeedUnder(SDL_Surface *screen);
+	void drawFeedIso(SDL_Surface *screen, const SDL_Rect &picture);
 	void blitFeedOver(SDL_Surface *screen);
 	/// The Live command feed's HUD: the game's panel in the drone's window (placeHudPanel), or back where the game had it.
 	void placeHudPanel();

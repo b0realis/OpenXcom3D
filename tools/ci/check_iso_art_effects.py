@@ -168,6 +168,9 @@ struct SavedBattleGame {
     bool isEnabled() const{return true;} BattlescapeState *getBattleState(){return nullptr;}
     auto *getUnits(){return &units;}
 };
+// Simulate the mod-resolved item. The real tag and mod checks run in iso_display_smoke.
+const RuleItem *acidItem=nullptr;
+bool scriptedAcid(const SavedBattleGame *,const RuleItem *item){return item && item==acidItem;}
 struct BattleActionAttack { BattleUnit *attacker; BattleItem *damage_item,*weapon_item=nullptr; int type=0; };
 int damage=0,soft=0,full=0;
 CorpseEffect last=CorpseEffect::Normal;
@@ -247,6 +250,12 @@ void test(){
     attack.type=0;primary.rules.battleType=0;primary.rules.type.ResistType=DT_OTHER;
     reset();primary.rules.deathEffect=CorpseEffect::Electric;hit(b,400);
     require(last==CorpseEffect::Electric && save.charred.size()==2 && !soft && !full,"Electrical death became acid");
+    acidItem=&primary.rules;
+    reset();hit(b,201);require(last==CorpseEffect::Electric,"Script override escaped its damage slot");
+    primary.rules.type.ResistType=DT_ACID;
+    reset();hit(b,201);require(last==CorpseEffect::Acid,"TWoTS scripted acid lost to stock electricity");
+    acidItem=nullptr;
+    reset();hit(b,201);require(last==CorpseEffect::Electric,"Stock TFTD inherited scripted acid");
     reset();last=CorpseEffect::Normal;attack.weapon_item=&primary;attack.damage_item=&partner;
     hit(a,201);require(last==CorpseEffect::Normal,"Unlisted ammunition inherited the weapon effect");
     std::cout<<"FATAL_SHOTS_OK: separate effects, threshold, overkill, ammunition, Gore off\n";

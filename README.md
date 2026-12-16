@@ -2,6 +2,8 @@
 
 # OpenXcom3D
 
+**Oxce3D** is the official short name for OpenXcom3D. Look for **OpenXcom3D** in the Mods menu, downloads and profile folders.
+
 *A humble attempt at a wish from young days: to stand on the battlescape of* UFO: Enemy Unknown *and look around through a soldier's eyes.*
 
 ![Night, through a soldier's eyes](docs/screenshots/night.png)
@@ -41,7 +43,13 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 **But be careful!** It can be a traumatic experience.
 
-## 1.20 Experimental 3
+## 1.20 Experimental 4
+
+**Tested large mods** include The X-Com Files, X-Piratez and [The World of (Terrifying) Silence](https://b0realis.github.io/OpenXcom3D/play.html#twots) (TWoTS 2.8). Other OXCE-compatible mods are supported too. Versions and combinations of add-ons can affect compatibility.
+
+For TWoTS, install **Terror from the Deep** and put the extracted TWoTS folder containing `metadata.yml` in your profile’s `mods` directory. Run **Play-TWoTS.command** on Mac, **Play-TWoTS.bat** on Windows or **./play-twots.sh** on Linux and Steam Deck. The AppImage accepts **--twots**. The launcher keeps its saves in `xcom2-twots` and its settings in `twots/options.cfg`. It leaves your original TFTD campaign alone.
+
+In the Live command feed, choose **ISO** for full colour and **3D** to see a wider area at 75% or 50%. Name labels and boxes work in colour too. Press **Esc** to pause during an enemy turn.
 
 The first-person minimap distinguishes steps from blocked props. Aligned barrels fade together, floating aliens fit under low ceilings and the Betarian leaves purple stains. Cancelling a route clears its markers even after the path changes.
 
@@ -51,7 +59,7 @@ Large chain reactions run more smoothly, especially in X-Piratez’s Chem Town. 
 
 **Shift+Q** opens the command wheel with a mouse. The wheel shows shot cost and TU left. An optional blue **Friendly fire?** prompt appears near the first-person crosshair when the preview puts a teammate at risk.
 
-Try the new first-person sprites for vehicles and turrets. With **Voxel units** off, walk around a vehicle and watch its turret turn. With the option on, look for changes to creature shapes and walking animations. [Test build and notes](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-3) · [Stable 1.19](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19)
+Try the new first-person sprites for vehicles and turrets. With **Voxel units** off, walk around a vehicle and watch its turret turn. With the option on, look for changes to creature shapes and walking animations. [Test build and notes](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-4) · [Stable 1.19](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19)
 
 ## New in 1.19
 

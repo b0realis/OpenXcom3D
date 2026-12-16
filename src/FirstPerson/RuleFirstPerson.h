@@ -60,6 +60,7 @@
 #include <utility>
 #include <vector>
 #include "../Engine/Yaml.h"
+#include "../Mod/RuleDamageType.h"
 #include "FirstPersonChar.h"
 
 namespace OpenXcom
@@ -122,6 +123,7 @@ public:
 		HeldShape held = HELD_AUTO; // how its picture is given volume
 		int muzzleBubbles = 0;     // underwater muzzle bubbles instead of flash/sparks; 0: the usual effect
 		bool muzzleGasJet = false; // a forceful jet and expanding collar of bubbles, for a gas cannon
+		signed char laserDamageType = -1; // mod-specific resistance slot, for visuals only
 		ShotKind shot = SHOT_AUTO;  // what its shots are (a weapon's, or an ammo's)
 		HeldAsBow bow = BOW_AUTO;   // held as a bow
 		int underside = 0;          // the side of its picture that is its underside in the hand: 1 left, 2 right, 3 top, 4 bottom (0: measured)
@@ -224,6 +226,7 @@ private:
 	mutable TurretAtlas _turretAtlas;
 	std::map<std::string, TurretSprite> _turretSprites;
 	bool _enabled;
+	bool _twots = false, _infiniteGauss = false, _piratez = false;
 	int _maxViewDistance;                        // in tiles
 	std::vector<std::pair<std::vector<std::string>, UnitLook>> _unitLooks; // the unit table: each entry's name patterns and what it sets
 	bool _corpsePictures = false;                // does an entry of the unit table give a unit's corpse pictures of its own? (see hasCorpsePictures)
@@ -277,8 +280,28 @@ public:
 	/// Creates the rule with the feature switched off.
 	RuleFirstPerson() : _enabled(false), _maxViewDistance(60), _combatMusic({ "GMDEFEND", "GMDEFBAS" }) { }
 
-	/// Loads the `firstPerson:` node; later mods override earlier ones (windows add up).
+	// Check the enabled set before loading the first ruleset. File order,
+	// similarly named items and arbitrary script tags cannot opt a mod in.
+	void setActiveMods(const std::string &master, const std::set<std::string> &ids)
+	{
+		_piratez = master == "xcom1" && ids.count("piratez") && ids.count("OpenXcom3D");
+		_twots = master == "xcom2" && ids.count("OpenXcom3D") && ids.count("TWoTS");
+		_infiniteGauss = _twots && ids.count("XcomUtil_Infinite_Gauss");
+	}
+	// #369. This oversized four-part hover frame has no separate floor shadow.
+	bool fitHoverHeight(const std::string &armor) const { return _piratez && armor == "DOOM_ARMOR_7"; }
+	bool twots() const { return _twots; }
+	bool twotsInfiniteGauss() const { return _infiniteGauss; }
+
 	void load(const YAML::YamlNodeReader& reader)
+	{
+		loadRules(reader);
+		if (_twots && reader["twots"]) loadRules(reader["twots"]);
+		if (_piratez && reader["piratez"]) loadRules(reader["piratez"]);
+	}
+
+private:
+	void loadRules(const YAML::YamlNodeReader& reader)
 	{
 		// The switch, and how far the view reaches (10 to 200 tiles).
 		reader.tryRead("enabled", _enabled);
@@ -572,6 +595,8 @@ public:
 				std::string held, shot, underside, death;
 				bool bow = false;
 				const bool bowSaid = entry.tryRead("bow", bow);
+				int laserType = -1;
+				const bool laserSaid = entry.tryRead("laserDamageType", laserType);
 				int muzzleBubbles = 0;
 				const bool bubblesSaid = entry.tryRead("muzzleBubbles", muzzleBubbles);
 				bool muzzleGasJet = false;
@@ -592,6 +617,7 @@ public:
 					if (bowSaid) look.bow = bow ? BOW_YES : BOW_NO;
 					if (bubblesSaid) look.muzzleBubbles = std::clamp(muzzleBubbles, 0, 192);
 					if (gasJetSaid) look.muzzleGasJet = muzzleGasJet;
+					if (laserSaid) look.laserDamageType = laserType >= DT_10 && laserType < DAMAGE_TYPES ? laserType : -1;
 					if (!underside.empty()) look.underside = underside == "left" ? 1 : underside == "right" ? 2 : underside == "top" ? 3 : underside == "bottom" ? 4 : 0;
 				}
 			}
@@ -766,6 +792,7 @@ public:
 		}
 	}
 
+public:
 	/// Has a mod switched the first-person mode on?
 	bool isEnabled() const { return _enabled; }
 	/// How far the view reaches, in tiles.
@@ -872,6 +899,13 @@ public:
 	{
 		auto found = _itemLooks.find(type);
 		return found != _itemLooks.end() ? &found->second : nullptr;
+	}
+	/// Select beam and flash together. Custom damage slots have no universal meaning.
+	ItemDamageType projectileVisual(const std::string &item, ItemDamageType damage) const
+	{
+		if (damage < DT_10) return damage;
+		const ItemLook *look = getItemLook(item);
+		return look && look->laserDamageType == damage ? DT_LASER : damage;
 	}
 	/// How badly the helmet cameras glitch on a mission (its alien deployment type): 1 now and then (any mission not listed), 2 a lot, 0 never.
 	int getSignalLevel(const std::string &mission) const

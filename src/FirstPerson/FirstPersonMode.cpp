@@ -3125,7 +3125,7 @@ void FirstPersonMode::think()
 	if (playerTurn)
 	{
 		openDoorAfterTurn(unit);
-		if (feedIsoHasKeys()) viewFollowsFacing(unit); // (the game's turns lead: a right click on the map, say)
+		if (feedShown() && !_mouseLook) viewFollowsFacing(unit); // (the game's turns lead: a right click on the map, say)
 		else if (vrOn()) vrFaceBody(unit, elapsedSeconds);
 		else faceLookDirection(unit);
 		updateFireMode(unit);
@@ -3268,7 +3268,7 @@ bool FirstPersonMode::handle(Action *action)
 	{
 		// (not while the battle is busy, the soldier's own walk, shot or psi under way, as the map has it: its pointer hidden
 		// then, its buttons never hear a key; the key is swallowed)
-		if (_state->_battleGame && _state->_battleGame->isBusy()) return true;
+		if (_save->getSide() == FACTION_PLAYER && _state->_battleGame && _state->_battleGame->isBusy()) return true;
 		if (_save->isPreview()) _state->btnEndTurnClick(action);
 		else _state->btnHelpClick(action);
 		return true;
@@ -4294,7 +4294,13 @@ void FirstPersonMode::drawOverlays(SDL_Surface *target, bool forHud, bool compos
 		if (!Options::fpsKillFeed || !_killFeed || _feedOverlays) return;
 		int inset = isActive() ? 4 : 36;
 		if (_compass && _compass->getVisible()) inset = std::max(4, into->w - _compass->getX() + 3);
-		_killFeed->blit(into, _state->getPalette(), inset);
+		// #370. Stay at the normal top-right position until a card opens,
+		// even on our own turn. Follow its actual height as the preview changes.
+		int below = 0;
+		if (_card && _card->getVisible()) below = _card->getY() + _cardDrawnHeight + 2;
+		if (_soldierCamFrame && _soldierCamFrame->getVisible())
+			below = std::max(below, _soldierCamFrame->getY() + _soldierCamFrame->getHeight() + 2);
+		_killFeed->blit(into, _state->getPalette(), inset, below);
 	};
 	if (!_canvas)
 	{
@@ -5145,7 +5151,7 @@ void FirstPersonMode::updateIsoView()
 		// (the map's cursor and clicks go through 3DIso's picture only while it shows: on the map, in 3D or during a flight
 		// they are the map's own)
 		const bool pictureShown = _isoMode == 1 && !isActive() && !feedShown() && !map->showsHiddenMovement() && !_isoFlight.on;
-		if (!pictureShown) map->setSelectorTransform(nullptr);
+		if (!pictureShown && !feedShown()) map->setSelectorTransform(nullptr);
 		// (where the player points on the map: the extra "downed icons" shows the body there, as 3D shows the one under the crosshair)
 		int mouseX = 0, mouseY = 0;
 		const Uint8 mouseButtons = SDL_GetMouseState(&mouseX, &mouseY);
@@ -5240,8 +5246,8 @@ void FirstPersonMode::updateIsoView()
 	map->getCamera()->setScrollCatchUp(show); // (its scrolling at the map's speed, drawn slower: see Camera::scrollSteps)
 	if (!show)
 	{
-		// (the map shows as it is: its cursor, clicks and scrolling its own)
-		map->setSelectorTransform(nullptr);
+		// The compact command feed owns its selector while visible.
+		if (!feedShown()) map->setSelectorTransform(nullptr);
 		map->getCamera()->setScrollTransform(nullptr);
 	}
 	else if (_isoZoom != 1.0 || _isoTurnNow != 0.0 || _isoTiltNow != 0.0)

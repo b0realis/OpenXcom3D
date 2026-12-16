@@ -109,6 +109,13 @@ int fpsControllerDeadzone = 18, fpsControllerPointerSpeed = 5, fpsControllerLook
 namespace FirstPerson
 {
 
+bool scriptedAcid(const Mod *mod, const RuleItem *item)
+{
+	if (!mod || !item || !mod->getFirstPerson().twots()) return false;
+	const auto tag = mod->getScriptGlobal()->getTag<ScriptValues<RuleItem>::Tag>("Tag.ACID_STRENGTH");
+	return tag && item->getScriptValuesRaw().get(tag) > 0;
+}
+
 namespace
 {
 
@@ -2633,13 +2640,17 @@ void unitHitLanded(SavedBattleGame *save, BattleUnit *unit, const Position &rela
 		const auto *look = rules.isEnabled() ? rules.getItemLook(source->getRules()->getType()) : nullptr;
 		// #351. Explicitly listed acid breath and bites can also dissolve.
 		// A bash with a ranged item must not inherit its projectile effect.
-		const bool corrosive = look && look->deathEffect == CorpseEffect::Acid && type->ResistType == DT_ACID
+		// The same Deep One attack is electric in TFTD and corrosive in TWoTS.
+		// Let the loaded ammo rule override the stock look, including area hits.
+		CorpseEffect effect = look ? look->deathEffect : CorpseEffect::Normal;
+		if (rules.isEnabled() && type->ResistType == DT_ACID && scriptedAcid(save->getMod(), source->getRules()))
+			effect = CorpseEffect::Acid;
+		const bool corrosive = effect == CorpseEffect::Acid && type->ResistType == DT_ACID
 			&& (!melee || source->getRules()->getBattleType() == BT_MELEE);
-		if (look && look->deathEffect != CorpseEffect::Normal && (corrosive || (!melee && type->isDirect())))
+		if (effect != CorpseEffect::Normal && (corrosive || (!melee && type->isDirect())))
 		{
 			// Stock acid damage stops at zero. Use actual health loss before
 			// that clamp to choose the animation only. OXCE still owns the body.
-			CorpseEffect effect = look->deathEffect;
 			if (effect == CorpseEffect::Acid && (unit->getOverKillDamage() > 0 || hits.healthDamage - hits.healthBefore > overkillFrom))
 				effect = CorpseEffect::Dissolve;
 			markCharred(save, unit);
@@ -2720,6 +2731,22 @@ void shotFinished(SavedBattleGame *save)
 		}
 	}
 	ShotHitsKept.clear();
+}
+
+// TWoTS can consume the last point of coating in the same callback that
+// kills a unit. Check before the script runs, never modify its damage or timer.
+bool corrosiveTurn(const SavedBattleGame *save, const BattleUnit *unit)
+{
+	const Mod *mod = save->getMod();
+	if (!mod->getFirstPerson().twots() || unit->getFaction() != save->getSide()) return false;
+	const auto tag = mod->getScriptGlobal()->getTag<ScriptValues<BattleUnit>::Tag>("Tag.ACID_LEVEL");
+	return tag && unit->getScriptValues().get(tag) > 0;
+}
+
+void diedOfCorrosion(SavedBattleGame *save, BattleUnit *unit)
+{
+	markCharred(save, unit);
+	FirstPersonMode::killFeedCause(save->getBattleState(), unit, FirstPersonKillFeed::CauseAcid);
 }
 
 /**
@@ -2850,9 +2877,18 @@ std::string hitLogDetail(BattlescapeState *state, const BattleUnit *target, int 
 		return std::string();
 	}
 	Language *lang = state->getGame()->getLanguage();
-	const SavedBattleGame *save = state->getGame()->getSavedGame() ? state->getGame()->getSavedGame()->getSavedBattle() : nullptr;
-	const bool known = target->getOriginalFaction() == FACTION_PLAYER || target->getFaction() == FACTION_PLAYER || target->getVisible()
+	SavedBattleGame *save = state->getGame()->getSavedGame() ? state->getGame()->getSavedGame()->getSavedBattle() : nullptr;
+	bool known = target->getOriginalFaction() == FACTION_PLAYER || target->getFaction() == FACTION_PLAYER || target->getVisible()
 		|| (save && save->getDebugMode());
+	// #373. An unconscious unit loses its visibility flag. Reveal its
+	// identity only if the matching ground item is actually in sight.
+	if (!known && wasOut && save && target->getStatus() == STATUS_UNCONSCIOUS)
+	{
+		Tile *tile = save->getTile(target->getPosition());
+		if (tile && tile->getVisible() > 0)
+			for (const BattleItem *body : *tile->getInventory())
+				if (body->getUnit() == target) { known = true; break; }
+	}
 	std::string text = "(";
 	if (!known)
 	{
@@ -2863,10 +2899,13 @@ std::string hitLogDetail(BattlescapeState *state, const BattleUnit *target, int 
 		text += target->getName(lang);
 		if (healthDamage > 0) text += " " + std::to_string(healthDamage);
 		if (stunDamage > 0) text += std::string(healthDamage > 0 ? ", " : " ") + std::string(lang->getString("STR_FPS_HIT_LOG_STUN")) + " " + std::to_string(stunDamage);
-		if (!wasOut && target->isOutThresholdExceed())
-		{
-			text += ", " + std::string(lang->getString(target->getHealth() <= 0 ? "STR_FPS_HIT_LOG_KILLED" : "STR_FPS_HIT_LOG_DOWN"));
-		}
+		// TileEngine only accepts living targets. Being down already
+		// suppresses a duplicate knockout, never the subsequent death.
+		if (target->getHealth() <= 0)
+			text += ", " + std::string(lang->getString(target->getOverKillDamage() > 0
+				? "STR_FPS_HIT_LOG_OBLITERATED" : "STR_FPS_HIT_LOG_KILLED"));
+		else if (!wasOut && target->isOutThresholdExceed())
+			text += ", " + std::string(lang->getString("STR_FPS_HIT_LOG_DOWN"));
 	}
 	text += ") ";
 	// (the Live command feed's hit log tab is the detailed log whatever the setting: kept aside for it, see takeHitDetailForFeed;

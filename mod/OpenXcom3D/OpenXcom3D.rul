@@ -1,5 +1,20 @@
 # Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 firstPerson:
+  # #369. Explicit blood overrides for these X-Piratez armours only.
+  piratez:
+    units:
+      - names: [DOOM_ARMOR_1, DOOM_ARMOR_2, DOOM_ARMOR_3, DOOM_ARMOR_4, DOOM_ARMOR_6, DOOM_ARMOR_8, DOOM_ARMOR_9]
+        blood: { color: [208, 32, 24], bleeds: true }
+      - { names: [DOOM_ARMOR_5], blood: { color: [104, 188, 64], bleeds: true } }
+      - { names: [DOOM_ARMOR_7], blood: { color: [56, 112, 232], bleeds: true } }
+  twots:
+    turretSprites:
+      # The World of (Terrifying) Silence. Four wheel phases, five independent mounts.
+      - { sheet: TURTLE.PCK, size: 2, body: 94, walk: [94, 95, 96, 97], mounts: [98, 99, 100, 101, 102] }
+    items:
+      # TWoTS uses custom damage slot 10 for these beams. STR_LASER is a melee tool.
+      - types: [STR_LASER_CARBINE, STR_LASER_PISTOL, STR_LASER_RIFLE, STR_LASER_SMG]
+        laserDamageType: 10
   enabled: true
   # Eye-level sprites only. Each row has eight 64x32 frames in OXCE direction
   # order (3 faces the viewer). Index zero is transparent. The strip spans
