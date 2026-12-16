@@ -1898,8 +1898,6 @@ private:
 	BattleUnit *_pointerBodies[2 * PointerReach + 1][2 * PointerReach + 1] = {}; // and which body's lying there (null: none)
 	BattleUnit *_unitAtPointer = nullptr;               // the unit pointed at, found from them after each frame
 	BattleUnit *_bodyAtPointer = nullptr;               // the body pointed at (nearer the pointer than any unit's picture), likewise
-	const Tile *_pointerPiles[2 * PointerReach + 1][2 * PointerReach + 1] = {}; // which pile's picture each pixel round the pointer shows over the world behind (null: none)
-	const Tile *_pileAtPointer = nullptr;               // the pile pointed at, found from them after each frame (see drawFloorItems)
 	Position _pointerAim;                               // the point the game's line through the pointer meets, in voxels (see setPointerAim)
 	bool _pointerAimed = false;                         // and whether there is one
 	const BattleUnit *_aimedUnit = nullptr;             // the unit pointed at (see setAimedUnit)
@@ -1947,6 +1945,7 @@ private:
 	/// A standing sprite isn't cut off under any ceiling (see SpriteDraw::ceilingCut, ceilingAbove).
 	static constexpr double NoCeilingCut = 1e9;
 	/// One sprite to draw standing in the world (see drawSprite).
+	struct SpritePlane;
 	struct SpriteDraw
 	{
 		const Surface *sprite = nullptr;  // palette colours, 0 transparent
@@ -2247,6 +2246,8 @@ private:
 		const double *away = nullptr, double length = 0.0, Uint8 paint = 0, double widening = 0.0);
 	/// Draws the top item lying on each discovered tile.
 	void drawFloorItems();
+	/// Whether the cursor crosses this pile on the way to a different tile.
+	bool fadePile(const SpriteDraw &draw, const std::vector<Tile*> &tiles) const;
 	/// The tiles with something lying on them, in the map's order (see drawFloorItems, drawDownedIcons).
 	const std::vector<int> &tilesWithItems();
 	std::vector<int> _itemTiles; // (tilesWithItems's)

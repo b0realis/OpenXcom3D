@@ -30,7 +30,7 @@ CHAPTERS = [
      ], 'Before leaving the Triton, note the shape of the wings in 3DIso. From below they can be easier to recognise than the ramp itself.', 'Aquanauts,MicroProse,Sonar,TFTD,Triton'),
     ('piratez', 'X-Piratez',
      'What if X-COM had lost? Dioxine’s campaign jumps to 2601. After centuries of alien rule, your crew of mutant pirates has its own ideas about who should own what on Earth.',
-     'x-piratez.png', 'X-Piratez title art by Dioxine’s team, from the opening sequence of version o2.', [
+     'x-piratez.png', 'X-Piratez title art by Dioxine’s team, from the opening sequence.', [
          ('A different crew', 'Read the opening messages before browsing the stores. The crew, the hideout and the people you can raid all have a place in this world. The Bootypedia is your guide to its vocabulary.'),
          ('On the globe', 'Check the destination and the job in the briefing. After a raid, look at what the crew brought back and what it lets you research. A familiar-looking item can have very different rules here.'),
          ('On the ground', 'A walkway in Chem Town can pass above a second route through the same map square. Rotate 3DIso to find the support columns. From the walkway, switch to first person to look down through the gaps.'),
@@ -44,7 +44,7 @@ CHAPTERS = [
          ('Case files', 'Look at the new entries after each investigation. A dossier can connect a suspect to an organisation. A research result may give you access to a new kind of transport or a larger field team.'),
          ('Small teams', 'In a cramped building the inset map helps you recognise doors behind your agent. With an attack dog selected, check the upper-right action menu for its built-in scanner.'),
          ('Installation', 'The X-Com Files is a separate campaign using your UFO data. Check the mod’s engine requirement before upgrading, then select the campaign and enable OpenXcom3D in Mods.'),
-     ], 'This introduction follows version 4.2. If a guide for another version mentions a different start or item, trust the briefing and dossier in your running game.', 'Campaigns,Dossiers,Mods,Scanner,Solarius Scorch,The X-Com Files'),
+     ], 'Press Ctrl+B on the map to read the mission briefing again. When a case sends you to an unfamiliar site, start by checking the objective.', 'Campaigns,Dossiers,Mods,Scanner,Solarius Scorch,The X-Com Files'),
     ('setup', 'Install and upgrade',
      'You need your own copy of UFO: Enemy Unknown or Terror from the Deep. The downloads provide the engine and add-on. The original game data and large mods come separately.',
      '', '', [
@@ -54,14 +54,14 @@ CHAPTERS = [
          ('Steam Deck', 'In Desktop Mode, unpack the Linux archive and run ./play-deck.sh once. See the Steam Deck chapter before switching to Game Mode.'),
          ('Original data', 'Let the launcher find your Steam installation. If it misses a game, supply a UFO or TFTD folder in the profile. GEODATA, GEOGRAPH and MAPS should be directly inside it.'),
          ('Mods', 'Place the extracted mod folder under mods in your profile. Check that metadata.yml is just inside the mod folder. Enable the matching game or mod and OpenXcom3D in the Mods screen.'),
-         ('Upgrading', 'Back up your profile including options, saves and mods. Keep the old build until you have opened a copied save in the new version. Avoid overwriting your only save while testing.'),
+         ('Upgrading', 'Back up your profile including options, saves and mods. Extract the package into its own folder. Open a copy of your campaign and check that the correct mods are active before saving.'),
      ], 'Start the game once before copying your saves. Find the profile for your platform on the next page, then check Mods on the title screen.', 'AppImage,Downloads,Game data,Installation,Linux,macOS,Mods,Profiles,Upgrading,Windows'),
     ('profiles', 'Find your saves and mods',
      'The program, the original game data and your profile do different jobs. The profile is the part to keep when you replace the program.',
      '', '', [
          ('Windows ZIP', 'Open the folder containing play.bat. The user folder beside it holds your settings, saves and optional mods. Extract a new version into a separate folder.'),
          ('Linux archive', 'Look in user beside play.sh. On Deck, saves and mods are shared with the desktop launcher. The Deck’s own settings live in user/steamdeck/options.cfg.'),
-         ('Linux install', 'The AppImage and installed edition keep user data in ~/.local/share/openxcom3d and settings in ~/.config/openxcom3d. A shortcut to an older portable copy still opens its old profile.'),
+         ('Linux install', 'The AppImage and installed edition keep user data in ~/.local/share/openxcom3d and settings in ~/.config/openxcom3d. A shortcut to a portable installation opens that installation’s profile.'),
          ('macOS', 'In Finder, choose Go → Go to Folder and enter ~/Library/Application Support/OpenXcom3D. A tilde means your own home folder.'),
          ('Original data', 'UFO/GEODATA is a useful check. If you see UFO/UFO/GEODATA, move the inner game folder up one level. The same check applies to TFTD. Keep the original file names.'),
          ('Campaigns', 'The save folders are xcom1 for UFO and xcom2 for TFTD. A major mod can have its own folder. Keep the matching version of the mod with your backup.'),
@@ -99,15 +99,15 @@ CHAPTERS = [
          ('Squad strip', 'Select a numbered soldier or use the arrows at the ends. Press V for that soldier’s view. Alt shows the facing of visible units.'),
          ('Reset or swap art', 'F11 or the axis button resets a changed view. At the original angle and zoom, press again to switch art for this battle. 3DIso art sets the next battle’s default.'),
          ('Floor controls', 'Use the level arrows or roll the wheel to change floors. Ctrl + wheel zooms at the pointer. In FREE, right-drag also tilts the view.'),
-     ], 'If a roof hides the room, lower the displayed floor. In 1.20 the single-level view also hides downed markers from other floors.', '3DIso,Alt,Camera rotation,F11,Floors,FREE,Zoom'),
+     ], 'If a roof hides the room, lower the displayed floor. Single-level view hides downed markers from other floors.', '3DIso,Alt,Camera rotation,F11,Floors,FREE,Zoom'),
     ('movement', 'Plan a move',
-     'The path preview shows the cost before you commit. On a new profile, Time Units and Energy are on and Arrows are off. An older profile can keep a different combination.',
+     'The path preview shows the cost before you commit. By default you see the time and energy costs without arrows. You can change each of these three settings independently.',
      'readiness-3diso.png', 'The red message explains why the route stops here. The selected aquanaut cannot reach this tile this turn.', [
          ('Preview a route', 'Click the destination once to see the route and again to confirm. Change the three switches separately in Options → Battlescape → Path Preview.'),
          ('Keep a reserve', 'Hold apostrophe (\') in 3DIso, or toggle TU on the tactical map. Green keeps the reserve. Dashed amber spends it. A red cross marks an unreachable destination.'),
          ('Check the squad', 'Enable Soldier readiness under 3D View → Settings. Blue shows the reserve. Green turns yellow at a quarter of base TU free. An empty cartridge means the active item is empty.'),
          ('Read the numbers', 'With 42 TU left and 18 reserved, you have 24 to spend. A route costing 26 is affordable, but it uses 2 of the reserve. Check Energy as well.'),
-     ], 'U opens the UFOPaedia. If apostrophe is taken, rebind 3DIso movement range in Controls. In 1.20 the costs stay centred as you rotate, even with arrows off.', 'Arrows,Energy,Movement,Path preview,Readiness,Reserves,Time units,UFOPaedia'),
+     ], 'Rotate or zoom to read a crowded route. The costs stay centred on each step. If apostrophe is taken, rebind 3DIso movement range in Controls.', 'Arrows,Energy,Movement,Path preview,Readiness,Reserves,Time units'),
     ('eyes', 'Doors, steps and lifts',
      'Look at the part of the room you want to use. The camera can move smoothly while the game continues to charge time units for individual actions.',
      'ufo_shop_racks.png', 'Close scenery can block a path even when you can see over it. Return to the map to check the destination.', [
@@ -141,7 +141,7 @@ CHAPTERS = [
          ('On the map', 'With 3DIso, hold Shift for one precise shot. Ctrl+Shift remains available for supported spray actions. Alt controls the camera.'),
      ], 'R reloads and I opens inventory. A mod can change the actions, costs and equipment available to a unit.', 'Accuracy,Aiming,Crosshair,Exact aim,Hands,Inventory,Reload,Scope,Trajectory'),
     ('friendlies', 'Friendly fire?',
-     'In 1.20 Experimental, a blue question appears above and to the left of the crosshair when the preview puts another member of your squad at risk. Your click still works as before.',
+     'A blue “Friendly fire?” appears just above and to the left of your crosshair when the preview puts another squad member at risk. You decide whether to continue.',
      'friendly-fire.png', 'Look just above the range reading. A teammate is in the projected path even though the trajectory line is hidden.', [
          ('Direct path', 'The game checks where the projected shot stops. An intervening wall can stop it before a teammate. With paired shots the other hand’s path is checked too.'),
          ('Blast area', 'For a projected blast, the check includes squad members on the impact floor. Any occupied square of a large teammate can count. Cover may reduce the actual effect.'),
@@ -149,7 +149,7 @@ CHAPTERS = [
          ('Change it', 'Open 3D View → Advanced → HUD → Friendly fire warning. It starts on and works independently of the laser and blast ring. A clean HUD hides it.'),
      ], 'If the text appears, release the cursor or return to the map to check who is in front. You can change the order without paying an extra confirmation cost.', 'Blast radius,Crosshair,Friendly fire,HUD'),
     ('wheel', 'The command wheel',
-     'The same eight choices are available on the Deck and, in 1.20 Experimental, by mouse. Highlighting a choice shows what it would do before you commit.',
+     'Use the mouse or the Steam Deck’s left pad to open the eight commands. Highlight an action to check its cost and how much time you would have left.',
      'desktop-wheel.png', 'Here Aimed costs 34 TU and leaves 23. Choosing a mode is separate from confirming the action.', [
          ('Mouse', 'Press Shift+Q on the map or in first person. Move toward a sector and left-click. To cancel, click the centre, right-click or press Esc.'),
          ('Steam Deck', 'Touch the left pad, slide toward a sector and lift to rest. Click the pad or press A to confirm. Click the centre or press B to cancel.'),
@@ -174,42 +174,51 @@ CHAPTERS = [
      ], 'On the readiness strip, a pulsing red edge means fire or a fatal wound. It is a prompt to inspect the unit. A grey strip with a tick means you marked the unit done.', 'Blood trails,Downed markers,Fatal wounds,Hit log,Knockout,Medi-kit,Readiness,Unconscious units,Wounds'),
     ('feedback', 'Follow the action',
      'Choose how much the camera moves during a shot and how much information stays on the screen afterwards. The same projectile camera settings apply to both isometric views.',
-     'ufo_quick_death_card.png', 'Fred Katunda has the view now. The small red image belongs to Ondrej, the soldier you met on page 7.', [
+     'ufo_quick_death_card.png', 'Fred Katunda has the view now. The small red image belongs to Ondrej, the soldier from “Read the soldier’s display”.', [
          ('Steady camera', 'Under Options → Advanced → OXC → Battlescape, set Projectile camera to Fixed to keep the view still. Hold Alt when confirming a shot for a single fixed action.'),
          ('Track a burst', 'Smart leaves visible targets in place. For a distant target it moves once and returns once. Pan to keep the new view. Classic follows individual rounds.'),
          ('Read the log', 'Ctrl+H opens hit history. Ctrl+Alt+H opens the turn diary. On Deck press R5 for hit history. Detailed hit log adds information when enabled.'),
-         ('Kill feed', 'Enable the optional feed for recent kills and knockouts. It reports squad losses and events in sight. A gold sleep symbol marks a knockout. Thanks to tapahob for this feature.'),
-     ], 'For less camera movement, start with Fixed. You can also reduce the helmet camera’s signal effects under Camera artifacts.', 'Alt,Camera cards,Camera tracking,Diary,Hit log,Kill feed,Projectile camera'),
+         ('Kill feed', 'The optional feed reports squad losses and events in sight. A gold sleep symbol marks a knockout. Thanks to tapahob for this feature.'),
+         ('Aftermath', 'Gore controls the cosmetic effects of a death. The mod sets the overkill threshold. A body can fall through a collapsed floor, so check the level below.'),
+     ], 'For less camera movement, start with Fixed. You can also reduce the helmet camera’s signal effects under Camera artifacts.', 'Alt,Camera cards,Camera tracking,Diary,Gore,Hit log,Kill feed,Projectile camera'),
     ('seabed', 'Below the surface',
      'One day you step out of the Triton onto the deck of a ship. On the next call, you find yourself suspended several levels above the seabed.',
      'tftd_ruins.png', 'Terror from the Deep. The cyan columns give this aquanaut a landmark to recognise on the way back.', [
          ('Read the depth', 'The shallowest underwater missions retain the familiar colours. Deeper missions shift the 3D palette. If you need a point of comparison, check a familiar suit or the light around the transport.'),
          ('Check the level', 'B toggles movement through the water for a suitable suit. Look for SWIM. Page Up and Page Down change your soldier’s height where allowed. The wheel on the map changes the floor you are viewing.'),
          ('Find the hatch', 'Open the inset with Shift+M and locate the last stairs or lift. If your route disappears after a change of level, use M to inspect the full map and check which floor holds the entrance.'),
-         ('Weather', 'With Particles set to All you should see ambient bubbles. Effects can still show bubbles on particular units or tiles. In 1.20, rain reaches an open deck and stays outside a sealed cabin.'),
+         ('Weather', 'With Particles set to All you should see ambient bubbles. Effects can still show bubbles on particular units or tiles. Rain reaches an open deck and stays outside a sealed cabin.'),
      ], '“We counted the portholes twice on the way out. Coming back, we discovered the ship had another side.”', 'Bubbles,Depth,Floors,Particles,Rain,SWIM,TFTD,Triton,Underwater,Weather'),
     ('field-files', 'The identification desk',
-     'Back at base, each research project adds a little to the picture. Here are four entries drawn from the UFO and TFTD archives.',
-     'cyberdisc.png', 'A Cyberdisc rises above a ridge in an early OpenXcom3D build. The label at the crosshair confirms the sighting.', [
-         ('Sectoid', 'Two grey figures can look identical from the ramp. Their ranks matter. The senior Sectoids can influence minds.'),
-         ('Cyberdisc', 'A little flying saucer can be a unit in its own right. The Cyberdisc is a machine associated with the Sectoids. Its lack of a blood trail fits its mechanical nature.'),
-         ('Aquatoid', 'The enormous eyes look oddly familiar. The Aquatoid’s resemblance to the Sectoid is one of the mysteries the underwater research team can investigate.'),
+     'Compare the Sectoid from the first invasion with the Aquatoid from the second. Press U to read the UFOPaedia entries your scientists have unlocked.',
+     'field-guide', 'From the UFO and TFTD sprite libraries. Each specimen is enlarged separately to show its markings.', [
+         ('Sectoid', 'Look for the grey skin, large head and narrow shoulders. Two Sectoids can look identical from the ramp even when only one of them can influence minds.'),
+         ('Cyberdisc', 'A little flying saucer can be a unit in its own right. The red rim and blue sparks beneath it distinguish the Cyberdisc from the ground around it.'),
+         ('Aquatoid', 'Look for the ridge running over the blue head. The narrow shoulders and large eyes recall the Sectoid, even in the shifting light of the seabed.'),
          ('Lobster Man', 'The aquanauts named this six-limbed giant after a lobster. Beneath the shell the research team found a titanium skeleton and eyes protected by hard plastic.'),
-     ], 'In UFO, a civilian who gets back up after meeting a Chryssalid may be carrying an egg. In X-Piratez the Bootypedia tells a different history of Earth.', 'Aliens,Aquatoid,Bootypedia,Chryssalid,Cyberdisc,Lobster Man,Sectoid,UFOPaedia,X-Piratez'),
+     ], 'In UFO, a civilian who gets up after meeting a Chryssalid may be carrying an egg. The X-Piratez Bootypedia tells a different history of Earth.', 'Aliens,Aquatoid,Bootypedia,Chryssalid,Cyberdisc,Lobster Man,Sectoid,UFOPaedia'),
     ('models', 'Sprites and voxel units',
-     'The art of the original game or mod supplies the characters. Choose Voxel units to change how their shapes are drawn. The 3DIso art setting controls a different choice.',
-     'coelacanth.png', 'TFTD’s Coelacanth. Follow the large rear wheels through the eight first-person angles in the bottom row.', [
-         ('Sprites', 'With Voxel units off in 1.20, supported vehicles and mounted or fixed turrets use eight eye-level angles in first person. Vehicles without matching artwork use their original sprites.'),
-         ('Voxel units', 'The game builds models from the available artwork. Look at a creature’s silhouette as it turns or walks. The first build can take longer.'),
-         ('Overrides', 'The new first-person vehicle art leaves classic iso and 3DIso artwork alone. In X-Piratez the Church units keep the original sprite colours. Voxel highlights are softer.'),
-         ('Visual effects', 'Gore controls the cosmetic aftermath. In 1.20, overkill effects use the mod’s threshold. Particles → All includes ambient underwater bubbles in TFTD.'),
-     ], 'A vehicle can have separate hull and turret directions. The TURRET button turns just the mount. You can also bind Turret only (tanks) under Controls.', 'Coelacanth,Gore,Particles,Sprites,TFTD,Turrets,Vehicles,Voxel units,X-Piratez'),
+     'In 3D View → Advanced → Experimental, set Voxel units to No for sprites or Yes for three-dimensional models. Follow the outline of the claws and wheels below.',
+     'unit-pairs', 'Each pair shows the same unit facing the same way. The Coelacanth is seen from an aquanaut’s eye level.', [
+         ('Sprites', 'The game chooses a drawing for each pose and direction. Look at the Krab’s pincers. The artist has left a crescent of space inside each claw.'),
+         ('Voxel units', 'The engine builds each model from the unit’s sprite poses. Circle the Krab and watch its claws move in front of its shell. Preparing the models can take a few seconds.'),
+         ('On the map', 'For voxel models in 3DIso, enable 3DIso 3D effects as well. The models work at every rotation with either 3DIso art setting. Classic iso keeps its sprites.'),
+         ('Hitboxes', 'Realistic hitboxes controls the shape the game tests for a hit. Changing the unit artwork alone leaves this setting untouched.'),
+     ], 'Compare the two views from the same spot. Change only Voxel units. F11 controls the map artwork at the original 3DIso angle.', '3DIso,Coelacanth,Hitboxes,Krab,Lobster Man,Sprites,TFTD,Turrets,Vehicles,Voxel units,X-Piratez'),
+    ('vehicle-views', 'Vehicles and turrets',
+     'Which way is the Coelacanth facing? Find the small wheels at the front and the large wheels at the back. The turret can point in a different direction.',
+     'vehicle-turn', 'TFTD’s Coelacanth in first person with sprites selected. In the lower pair the hull faces you in both views.', [
+         ('Look around', 'Select a nearby soldier and press V. With sprites selected, supported vehicles and turrets use eight eye-level views. Others use the original game or mod sprites.'),
+         ('Take the controls', 'Return to the map, select the vehicle and press V again. A vehicle has no hands, so the lower edge of your view is clear. The crosshair and action readout stay on screen.'),
+         ('Turn the turret', 'On a vehicle with an independent mount, click TURRET on the top bar. The label shortens to TUR on narrow screens. Turning the view now rotates the mount while the hull keeps its heading.'),
+         ('Turn the hull', 'Switch TURRET off to turn the whole vehicle again. Each vehicle remembers its own setting in the save. You can assign a key to Turret only (tanks) under Controls.'),
+     ], 'With Turning costs TU enabled, the game charges for the part you turn. In some mods a turret turn costs considerably less than turning the hull.', 'Coelacanth,Controls,Time units,Turning,Turrets,Vehicles'),
     ('preferences', 'Choose your settings',
      'Open Options → 3D View from the main menu or a battle. Settings contains the common choices. Advanced groups individual options. Controls lets you change bindings. Search by a word you remember.',
      '', '', [
          ('Gameplay', 'Try Extended+ for the map camera and aiming aids. FAITHFUL stays closer to OXCE. TACTICUS adds information such as the rangefinder and step costs.'),
          ('Other presets', 'XMbl changes movement and aiming, enables 3DIso, weather and voxel units and sets render scale to 50%. FullQoL enables a broad set of conveniences. FPS changes movement and shooting rules.'),
-         ('Preview', 'In 1.20, choose Recommended game options to compare your values with the proposed ones. They include map scales and path costs. Mod-locked settings stay untouched.'),
+         ('Preview', 'Choose Recommended game options to compare your values with the proposed ones. They include map scales and path costs. Mod-locked settings stay untouched.'),
          ('Apply and undo', 'Apply changes the listed entries. Choose Undo to review the last changes and Restore to reverse them. Later manual edits are preserved. Save with OK or discard edits with Cancel.'),
          ('HUD', 'Soldier readiness is on the first settings page. In Advanced, find Friendly fire warning under HUD. HUD icon style can follow the view with Respective or use OXCE or 3D throughout.'),
          ('Scroll lists', 'Click a scrollbar arrow for one row or hold it to repeat. Right-click for the end of the list in that direction. Check Controls if a default shortcut does something else.'),
@@ -218,7 +227,7 @@ CHAPTERS = [
     ('speed', 'Image quality and frame rate',
      'Resolution and render scale affect the amount of work needed for a frame. The Geoscape and Battlescape scales also affect the size of the interface. Check which setting you are changing.',
      'performance-panel.png', 'The upper-left line reports a test scene. Compare frame times on your own machine at the same spot in a save.', [
-         ('Measure', 'Press F7 to cycle compact FPS, performance details and off in 1.20. The line gives average frame time, renderer, resolution and effective scale. Around 16.7 ms means 60 FPS and 33.3 ms means 30.'),
+         ('Measure', 'Press F7 to cycle compact FPS, performance details and off. The line gives average frame time, renderer, resolution and effective scale. Around 16.7 ms means 60 FPS and 33.3 ms means 30.'),
          ('GPU detail', 'Medium uses Display at 67% render scale. High uses 100% and adds lighting effects. If motion slows, try Auto or a lower render scale before reducing the interface size.'),
          ('Large battles', 'In X-Piratez’s Chem Town, linked explosions can slow the simulation even at lower resolutions. Leave Instant chain explosions off to spread the work across frames.'),
          ('Steam Deck', 'The launcher targets 1280×800 handheld or 1920×1080 with a Full HD primary display. Restart after docking. Use --handheld or --1080p to force the output.'),
@@ -238,13 +247,13 @@ CHAPTERS = [
          ('Seeing a surface', 'The renderer traces rays through the scene to find the visible surfaces. This is called ray casting. Each face takes its colours from game or mod artwork. Turning the camera can expose the back of a wall.'),
          ('Units', 'With sprites, the game chooses a view for the unit’s facing. With Voxel units, the add-on builds a volume from sprite poses. The model you see and the game’s test for a hit serve different purposes.'),
          ('Two cameras', 'In first person, nearby objects loom large. In 3DIso the camera looks along parallel lines, so a distant tile stays the same size as a near one. Turn the map to compare objects hidden behind walls.'),
-         ('Two renderers', 'The CPU can trace the rays itself. With GPU rendering active, a shader on the graphics card does that work in parallel. In 1.20 press F7 to see which renderer is active. Compare them at the same resolution and scale.'),
+         ('Two renderers', 'The CPU can trace the rays itself. With GPU rendering active, a shader on the graphics card does that work in parallel. Press F7 to see which renderer is active. Compare them at the same resolution and scale.'),
      ], 'Try F11 at the original 3DIso angle. If the camera has moved, the first press restores the angle. Press again to compare the artwork.', 'CPU,F11,GPU,Projection,Ray casting,Renderer,Sprites,Tiles,Voxels'),
     ('chem-town', 'When Chem Town lights up',
      'One tank goes up in X-Piratez. For the next few seconds the renderer has to keep up with a changing map. Look past the flash and you can see which parts of the plant have disappeared.',
      'chem-town.png', 'Chain reaction in Chem Town, X-Piratez. The tanks, smoke and buildings change throughout the sequence.', [
          ('The map changes', 'The battle resolves damage to terrain. A wall can turn into rubble and an intact floor can give way. Those changes affect light, visibility and the routes your crew can take.'),
-         ('The first flash', 'Experimental 2 prepares common explosion artwork and smoke earlier. A little more work happens when the view opens, leaving less to load during the first flash.'),
+         ('The first flash', 'The game prepares common explosion artwork and smoke earlier. A little more work happens when the view opens, leaving less to load during the first flash.'),
          ('Later blasts', 'The renderer checks whole rows of voxels for exposed surfaces on changed terrain. The game reuses lighting work where possible. It can show more intermediate frames while a long chain unfolds.'),
          ('Try it on Deck', 'Start at 1280 × 800 with Instant chain explosions off. Press F7 until frame time appears. A 16.7 ms frame corresponds to 60 FPS and a 33.3 ms frame to 30 FPS. Averages can hide a single long frame.'),
      ], 'To report a hitch, keep the save from just before the chain and give the view, render scale, mod version and action that started it.', 'Chain explosions,Chem Town,F7,Frame time,Lighting,Performance,Smoke,X-Piratez'),
@@ -260,7 +269,7 @@ CHAPTERS = [
          ('D-pad', 'Up and down change floor or height. Left and right rotate 3DIso or select a hand in first person.'),
          ('L1 / R1', 'Previous or next soldier. With the wheel open in first person, resize the inset map.'),
          ('Rear buttons', 'Tap L4 for the full map or hold for the first-person inset. R4 switches the flashlight, L5 night vision and R5 hit history.'),
-     ], 'If only the pointer works, check the template on the shortcut you launched. In 1.20 the launcher keeps both map scales after the first run. On 1.19 it reapplies its own scales.', 'Controller layout,Rear buttons,Steam Deck,Steam Input,Triggers'),
+     ], 'If only the pointer works, check the template on the shortcut you launched. After the first run, the launcher keeps your chosen Geoscape and Battlescape scales.', 'Controller layout,Rear buttons,Steam Deck,Steam Input,Triggers'),
     ('gamepads', 'Gamepads and text entry',
      'For a standard gamepad choose Controller layout → Gamepad. Xbox names come first below, with the PlayStation equivalent second. Steam Controller users can select a Gamepad layout in Steam Input and map the right pad to the right stick.',
      'controller-keyboard.png', 'Choose a text field with the pad to open the mini keyboard. Select a key with a stick or the D-pad.', [
@@ -269,20 +278,8 @@ CHAPTERS = [
          ('Switch views', 'Back / Share switches between map and first person. Start / Options opens the menu. The shoulder buttons step through soldiers.'),
          ('Text entry', 'A / Cross types. X / Square deletes the previous character. Y / Triangle changes case. The shoulder buttons move the caret. Choose Done to accept.'),
      ], 'Release the controls after changing screens. Input resumes when the pad returns to neutral. If a stick drifts, raise Controller deadzone under Advanced → Controller.', 'Controller layout,Gamepad,Keyboard,PS4,Steam Controller,Xbox'),
-    ('release-120', 'What’s new in 1.20',
-     '1.19 “polish & couch” is the stable release. Choose 1.20 Experimental 2 to try these changes. Back up your profile first.',
-     '', '', [
-         ('Squad safety', 'A blue “Friendly fire?” beside the first-person crosshair warns when a projected shot or blast puts another squad member at risk. You decide whether to continue.'),
-         ('Command wheel', 'Press Shift+Q with a mouse or use the left pad on Steam Deck. Highlight a shot to check its cost and remaining time units. Unavailable choices explain why.'),
-         ('Vehicles', 'With Voxel units off, supported vehicles and turrets have eight eye-level views. Independent turrets turn on their hulls. Other units keep the sprites supplied by the game or mod.'),
-         ('Creatures', 'Voxel models sample more poses for legs, tails and claws. Identical models share data. X-Piratez Church units retain their original colours with gentler highlights.'),
-         ('Ceilings', 'Sealed TFTD ship cabins keep rain out. The sub pen has a steel ceiling and the UFO access lift has a recessed panel. Open decks still show sky.'),
-         ('Frame rate', 'Chain explosions can stay on the GPU. Cycle F7 to the single-line display for frame time, renderer, resolution and effective scale. GPU Medium shows the correct 67% scale.'),
-         ('Preferences', 'Preview and undo Recommended game options. The Deck launcher applies initial map scales once and remembers later Geoscape and Battlescape choices.'),
-         ('Combat feedback', 'Overkill effects respect the mod’s threshold. Direct reaction kills skip the extra turn before collapse. In 3DIso, downed markers respect single-level view and movement costs stay centred during rotation.'),
-     ], 'Chem Town loads effects earlier. Unseen hostile turrets stay hidden during their turns. Path costs in 3DIso scale smoothly as you zoom.', 'Experimental builds,Turrets'),
     ('trouble', 'Troubleshooting',
-     'First check the version, game and mod on the title screen. An option marked 1.20 in this manual needs the updated experimental build. Keep the saved game that reproduces a problem.',
+     'Check the game, mod and version on the title screen. Keep a save from just before the problem appears so you can repeat the same steps after changing a setting.',
      '', '', [
          ('No 3D button', 'Check that OpenXcom3D is enabled for the active game. Use the executable that came with it. An ordinary OXCE install alone cannot provide this view.'),
          ('Missing data', 'Check the spelling and case of UFO or TFTD and the folders inside it. A folder nested one level too deep is easy to miss. For a mod, check its required original game and dependencies.'),
@@ -297,7 +294,7 @@ CHAPTERS = [
      'keyboard', 'First-person controls. The number row can turn your view towards a numbered contact.', [
          ('Move in teal', 'W and S walk forward and back. A and D step sideways. K kneels or stands. O opens a nearby door. Watch your time units before taking the next step.'),
          ('Look in gold', 'V or F8 switches views. C releases the pointer. F toggles the flashlight and N switches night vision. Press M for the tactical map or Shift+M for the small map.'),
-         ('Equipment in red', 'Q opens the left hand and E opens the right. G cycles the active hand. I opens inventory. R requests a reload. In 1.20 press Shift+Q for the command wheel.'),
+         ('Equipment in red', 'Q opens the left hand and E opens the right. G cycles the active hand. I opens inventory. R requests a reload. Press Shift+Q for the command wheel.'),
          ('Team in blue', 'Tab selects the next soldier. The key immediately above Tab on a US keyboard selects the previous one. Backspace ends the turn. F7 cycles the performance display. F11 resets the 3DIso camera or changes its art.'),
          ('Other layouts', 'On a laptop you may need Fn with a function key. For a different keyboard layout, check the bindings in Options and 3D View → Controls before relying on punctuation keys.'),
      ], 'First try V, C and V again. When you can leave the map, use a panel and return to the same soldier, add the movement keys.', 'Controls,F8,Keyboard,Movement,Shortcuts,Tab'),
@@ -309,7 +306,7 @@ CHAPTERS = [
          ('In first person', 'Move the mouse to look. Scroll to choose an action and check its name by the crosshair. Left-click uses it. Right-click cancels a pending selection. Hold the right button to zoom.'),
          ('With a pointer', 'Click the middle button or press C. You can now click the hand menus or other panels without turning. Click the middle button or press C again to resume looking.'),
          ('Steady camera', 'On the map, hold Alt while confirming a shot to keep the camera in place. This helps if following long bursts is uncomfortable.'),
-     ], 'In 1.20 open the wheel with Shift+Q. Move over an action to check its cost and remaining time before committing.', 'Alt,Controls,Cursor,FREE,Mouse,Wheel,Zoom'),
+     ], 'Open the wheel with Shift+Q. Move over an action to check its cost and remaining time before committing.', 'Alt,Controls,Cursor,FREE,Mouse,Wheel,Zoom'),
     ('travel-keys', 'Movement and view keys',
      'Default keyboard and mouse controls. Some actions depend on a suit, setting or mod. Use 3D View → Controls to check your own bindings.',
      '', '', [
@@ -347,7 +344,7 @@ CHAPTERS = [
          ('Hold right button', 'Zoom the view. Hold Space as well for the longer zoom.'),
          ('1 to 9  /  0', 'Look towards a numbered contact. Zero is number ten.'),
          ('Battle and game', ''),
-         ('Shift+Q', 'Open the command wheel in 1.20 Experimental.'),
+         ('Shift+Q', 'Open the command wheel on the map or in first person.'),
          ('Alt', 'Check facing. Hold when confirming to keep the map camera still.'),
          ('Ctrl+H  /  Ctrl+Alt+H', 'Hit history or turn diary.'),
          ('Ctrl+B  /  U', 'Mission briefing on the map or the UFOPaedia.'),
@@ -359,7 +356,7 @@ CHAPTERS = [
      'piratez_earth_orbit.png', 'Earth from orbit in X-Piratez. This view also supplies the cover of this manual.', [
          ('Contributors', 'Thanks to tapahob for the Counter-Strike-style kill feed in pull request #314, to the artists and authors of the mods shown here, and to the players who supplied screenshots, saves and performance reports.'),
          ('The archives', 'The account of the Geneva meeting comes from the UFO Defense manual. The second campaign draws on the Terror from the Deep manual. The creature notes are paraphrased from the two games’ UFOPaedia entries. The Triton logbook line is original to this guide.'),
-         ('Editions', 'The main text covers 1.19, “polish & couch”. Features labelled 1.20 belong to the updated Experimental packages. A preset, mod or imported profile may choose different defaults.'),
+         ('Field illustrations', 'The unit plates show OpenXcom3D 1.20 sprites and voxel models. The Lobster Man and Coelacanth come from Terror from the Deep. The Krab comes from X-Piratez.'),
      ], 'For corrections, give the page number, game version and mod name. The project is at github.com/b0realis/OpenXcom3D.', 'Credits,Kill feed,Lore,OpenXcom Extended,Reports,tapahob'),
 ]
 
@@ -372,7 +369,7 @@ SECTIONS = (
     ('aim', 'Squad controls'),
     ('seabed', 'Worlds and settings'),
     ('inside-oxce', 'Inside the engine'),
-    ('handheld', 'Platforms and versions'),
+    ('handheld', 'Controllers and support'),
     ('keyboard', 'Reference'),
 )
 
@@ -402,11 +399,8 @@ LINKS = {
     'x-files': [('The X-Com Files on mod.io', 'https://mod.io/g/openxcom/m/the-x-com-files'),
                 ('Author’s notes', 'https://github.com/SolariusScorch/XComFiles')],
     'inside-oxce': [('OpenXcom3D source', PROJECT), ('Engine patch', PROJECT + '/blob/main/openxcom3d.patch')],
-    'setup': [('Stable 1.19', PROJECT + '/releases/tag/v1.19'),
-              ('1.20 Experimental 2', PROJECT + '/releases/tag/v1.20-experimental-2'),
+    'setup': [('OpenXcom3D 1.20 downloads', PROJECT + '/releases/tag/v1.20-experimental-3'),
               ('Installation guide', SITE + '#install')],
-    'release-120': [('Latest test package', PROJECT + '/releases/tag/v1.20-experimental-2'),
-                    ('Version notes', PROJECT + '/blob/main/docs/releases/v1.20-experimental-2.md')],
     'trouble': [('Issue tracker', PROJECT + '/issues'), ('Play guide', SITE)],
     'sources': [('UFO Defense manual', 'https://cdn.akamai.steamstatic.com/steam/apps/7760/manuals/x-com%20ufo%20defense%20manual.pdf#page=13'),
                 ('Terror from the Deep manual', 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/7650/manuals/manual_en.pdf'),
@@ -416,7 +410,8 @@ NOTES = {'two-wars': 'Where to begin', 'movement': 'Controls', 'friendlies': 'Li
          'field-files': 'From the archives', 'handheld': 'Steam Input', 'seabed': 'Triton logbook  /  Fiction', 'trouble': 'Reproduction',
          'travel-keys': 'Optional binding', 'action-keys': 'More shortcuts', 'sources': 'Correspondence',
          'profiles': 'Missing campaign?', 'campaign-loop': 'Back at base', 'speed': 'Reporting a slowdown',
-         'map-view': 'Check the floor', 'first-turn': 'Practice run', 'release-120': 'New in Experimental 2'}
+         'map-view': 'Check the floor', 'first-turn': 'Practice run', 'vehicle-views': 'Time units',
+         'field-files': 'From the archives', 'models': 'Try both views'}
 
 
 # The Deck reverses the two menu shortcuts used on standard gamepads.
@@ -513,7 +508,43 @@ CAMPAIGNS = {
 }
 
 
+def unit_figure(key, caption):
+    """Use one field frame per specimen and matching facings for both display modes."""
+    def frame(name, description=''):
+        return f'<img src="img/guide/units/{name}.png" alt="{escape(description)}">'
+
+    if key == 'field-files':
+        species = [('sectoid', 'Sectoid', 'UFO'), ('cyberdisc', 'Cyberdisc', 'UFO'),
+                   ('aquatoid', 'Aquatoid', 'TFTD'), ('lobster', 'Lobster Man', 'TFTD')]
+        panels = ''.join(
+            f'<div><b>{label}</b><small>{game}</small>{frame(name + "-sprite", label + " sprite")}</div>'
+            for name, label, game in species)
+        art = f'<div class="specimens">{panels}</div>'
+    elif key == 'models':
+        # Vehicle frame 1 is the same quarter view used in the eight-angle plate.
+        pairs = [('Lobster Man', 'TFTD', 'lobster-sprite', 'lobster-voxel'),
+                 ('Krab', 'X-Piratez', 'krab-sprite', 'krab-voxel'),
+                 ('Coelacanth', 'TFTD', 'coelacanth-1', 'coelacanth-voxel')]
+        rows = ''.join(
+            f'<div>{frame(sprite, label+" sprite")}<b>{label}<small>{game}</small></b>'
+            f'{frame(voxel, label+" voxel model")}</div>'
+            for label, game, sprite, voxel in pairs)
+        art = ('<div class="pairs"><div class="mode-labels"><b>Sprites</b><span>Unit</span>'
+               f'<b>Voxels</b></div>{rows}</div>')
+    else:
+        views = [('Front', 0), ('Front quarter', 1), ('Side', 2), ('Rear quarter', 3),
+                 ('Rear', 4), ('Rear quarter', 5), ('Side', 6), ('Front quarter', 7)]
+        angles = ''.join(f'<div>{frame(f"coelacanth-{i}", label+" view")}<b>{label}</b></div>'
+                         for label, i in views)
+        art = (f'<div class="turns">{angles}</div><div class="mount">'
+               f'{frame("coelacanth-0", "Turret facing forward")}<b>Fixed hull<small>Turret turns 90°</small></b>'
+               f'{frame("coelacanth-turret", "Turret facing sideways")}</div>')
+    return f'<figure class="unit-plate">{art}<figcaption>{escape(caption)}</figcaption></figure>'
+
+
 def illustration(key, photo, caption):
+    if photo in ('field-guide', 'unit-pairs', 'vehicle-turn'):
+        return unit_figure(key, caption)
     if key in CAMPAIGNS:
         year, place, source = CAMPAIGNS[key]
         return (f'<figure class="campaign"><div class="insignia"><img src="img/guide/{photo}" alt="{escape(caption)}"></div>'
@@ -558,10 +589,10 @@ def manual():
 
     def folio(number):
         return (f'<div class="folio"><a href="#manual-contents">OpenXcom3D &nbsp; / &nbsp; Contents</a>'
-                f'<span>1.19 &nbsp; + &nbsp; 1.20 Experimental 2</span><strong>{number:02}</strong></div>')
+                f'<span>Player manual &nbsp; / &nbsp; 1.20</span><strong>{number:02}</strong></div>')
 
     parts.append(f'''<div class="sheet cover">
-<div class="cover-rail"><img src="img/logo/icon-256.png" alt=""> <span>OpenXcom Extended</span><b>Field edition &nbsp; / &nbsp; Dec 2026</b></div>
+<div class="cover-rail"><img src="img/logo/icon-256.png" alt=""> <span>OpenXcom Extended</span><b>Field edition &nbsp; / &nbsp; 1.20</b></div>
 <div class="mast">OpenXcom<span>3D</span></div>
 <div class="cover-sub">Player manual</div>
 <div class="cover-scene"><img src="img/guide/piratez_earth_orbit.png" alt="The blue curve of Earth beneath a star field in X-Piratez">
@@ -573,13 +604,13 @@ def manual():
 <text x="566" y="156" fill="#ffcf77" font-size="16" font-family="monospace">CONTACT 01</text>
 </svg></div>
 <div class="cover-bottom"><div><b>UFO: Enemy Unknown</b><br>Terror from the Deep</div>
-<div><b>1.19</b><br>+ 1.20 Experimental 2</div></div>
+<div><b>X-Piratez</b><br>The X-Com Files</div></div>
 <div class="cover-platforms">Linux &nbsp; / &nbsp; Windows &nbsp; / &nbsp; macOS &nbsp; / &nbsp; Steam Deck</div>
 </div>''')
     parts.append(f'''<div class="sheet directory" id="manual-contents">
-<div class="bookline">OpenXcom3D <span>December 2026</span></div>
+<div class="bookline">OpenXcom3D <span>Player manual &nbsp; / &nbsp; 1.20</span></div>
 <h2>Contents</h2>
-<p class="book-lead">Start with <a href="#first-turn">Your first turn</a>, or turn to the illustrated controls at the back. Numbers here match the PDF pages. This guide covers 1.19 and flags the changes in 1.20 Experimental 2.</p>
+<p class="book-lead">New to OpenXcom3D? Start with <a href="#first-turn">Your first turn</a>. For a quick reference during play, turn to the illustrated controls and alphabetical index at the back.</p>
 <div class="book-actions"><a class="pdf-link" href="{PDF}">Download PDF · {last} pages</a>
 <a href="#manual-index">A-Z index</a><a href="#keys">All keys</a><a href="#settings">All settings</a></div>
 <div class="contents">''')
@@ -593,6 +624,15 @@ def manual():
         parts.append(f'<a href="#{key}"><span>{num+2:02}</span>{escape(title)}</a>')
     parts.append(f'''</div></div><div class="book-note">For every setting and optional key, see the searchable play guide at
 <a href="{SITE}">b0realis.github.io/OpenXcom3D/play.html</a>.</div>{folio(2)}</div>''')
+
+    # The website links to this summary separately from the printed chapter directory.
+    parts.append('''<aside class="edition-links" id="release-120">
+<h2>OpenXcom3D 1.20 at a glance</h2>
+<p>Choose <a href="#models">sprites or voxel units</a> and see how <a href="#vehicle-views">vehicles turn</a>.
+Check <a href="#friendlies">Friendly fire?</a> at the crosshair or open the <a href="#wheel">command wheel</a> to see action costs.</p>
+<p><a href="#preferences">Preview recommended settings</a>, check <a href="#speed">frame time with F7</a>
+or set your <a href="#handheld">Steam Deck controls</a>.</p>
+<p><a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-3">Experimental 3 release notes</a> cover minimap stairs, transparent objects, ceiling clearance and path previews.</p></aside>''')
 
     def navigation(num):
         def link(i, label):

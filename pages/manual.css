@@ -75,6 +75,51 @@
   #manual .detail { font-size: .95em; gap: .65em; }
   #manual #movement .detail, #manual #speed .detail { grid-template-columns: 1fr; }
 }
+/* Indexed frames from the game. Keep their pixel edges on screen and on paper. */
+#manual .edition-links { display: none; }
+@media screen {
+  #manual .edition-links:target { display: block; padding-block: 1.5em; }
+}
+#manual .unit-plate {
+  --ink: #0c1b2e; --paper: #eff8ff; --aqua: #80e6dc; --amber: #ffce77;
+  --grid: linear-gradient(90deg, #9fbad60c 1px, transparent 1px) 50% 50% / 19px 19px,
+          linear-gradient(#9fbad60c 1px, transparent 1px) 50% 50% / 19px 19px;
+  --glow: radial-gradient(ellipse, #294969, #10243b 78%);
+  font-family: Arial, sans-serif;
+}
+#manual .unit-plate > div { background: var(--ink); color: var(--paper); }
+#manual .unit-plate img { object-fit: contain; image-rendering: pixelated; }
+#manual .unit-plate small { display: block; font: bold .76em/1.35 monospace; color: var(--aqua); letter-spacing: .075em; text-transform: uppercase; }
+#manual .specimens { display: grid; grid-template-columns: repeat(2,1fr); gap: 2px; padding: 2px; }
+#manual .specimens > div {
+  padding: 1em; background: var(--grid), radial-gradient(ellipse at 75% 50%, #304e6c, #10243b 65%);
+  display: grid; grid-template-columns: 44% 56%; align-items: center;
+}
+#manual .specimens img { grid-area: 1 / 2 / 3; height: 8.5em; }
+#manual .specimens b { align-self: start; font-size: 1.3em; }
+#manual .specimens small { grid-row: 1; align-self: end; padding-bottom: .45em; color: var(--amber); }
+#manual .pairs > div, #manual .mount { display: grid; grid-template-columns: 34% 32% 34%; text-align: center; align-items: center; }
+#manual .pairs > div + div { border-top: 1px solid #36506b; background: var(--grid), var(--glow) left center/35% 100% no-repeat, var(--glow) right center/35% 100% no-repeat; }
+#manual .pairs img, #manual .mount img { height: 8em; padding: .5em; }
+#manual .pairs b, #manual .mount b { font-size: 1.13em; }
+#manual .pairs small, #manual .mount small { margin-top: .35em; }
+#manual .mode-labels { padding: .7em 0; color: var(--aqua); }
+#manual .mode-labels b:first-child { color: var(--amber); }
+#manual .mode-labels span { font: bold .84em/1.2 monospace; text-transform: uppercase; letter-spacing: .075em; color: #acbfd1; }
+#manual .turns { display: grid; grid-template-columns: repeat(4,1fr); gap: 2px; }
+#manual .turns > div { padding: .85em .45em; text-align: center; background: var(--grid), var(--glow); }
+#manual .turns img { height: 6.1em; padding: .15em; margin-bottom: .4em; }
+#manual .turns b { font-size: .88em; }
+#manual .unit-plate .mount { border-top: 2px solid #548297; color: var(--amber); }
+@media screen and (max-width: 640px) {
+  #manual .unit-plate > div { font-size: clamp(11px, 2.9vw, 15px); }
+  #manual .specimens > div { grid-template-columns: 1fr; text-align: center; background: var(--grid), var(--glow); }
+  #manual .specimens img { grid-area: 1 / 1; margin-bottom: .75em; }
+  #manual .specimens small { grid-row: 2; }
+  #manual .turns { grid-template-columns: repeat(2,1fr); }
+  #manual .pairs b, #manual .mount b { font-size: 1em; }
+  #manual .mode-labels span { letter-spacing: normal; }
+}
 @page { size: A4; margin: 0; }
 @media print {
   :root { color-scheme: only light; }
@@ -136,7 +181,6 @@
   #manual #chem-town .scene img { max-height: 89mm; }
   #manual .scene img { max-height: 97mm; object-fit: contain; }
   #manual #kit .scene img, #manual #seabed .scene img { max-height: 93mm; }
-  #manual #models .scene img { max-height: 96mm; background: #0c1420; }
   #manual .numbered .scene { width: 96%; }
   #manual .numbered .scene img { max-height: none; }
   #manual figcaption { font: italic 9.6pt/1.28 Georgia,serif; margin-top: 1.7mm; color: var(--muted); }
@@ -153,7 +197,11 @@
   #manual .text-page dl > div { padding: 3.65mm 0; }
   #manual .book-note, #manual .directory .book-note { display: block; margin: 4mm 0 5mm; font: 11pt/1.33 Georgia,serif; padding: 3.2mm 4mm; border-left: 1.25mm solid var(--marker); }
   #manual .book-note strong { font: bold 9.25pt/1.2 var(--book-mono); letter-spacing: .1em; margin-bottom: 1.35mm; }
-  #manual #release-120 dl > div { padding: 2.8mm 0; }
+  #manual .specimens img { height: 36mm; }
+  #manual .pairs img { height: 31mm; }
+  #manual .turns img { height: 21mm; }
+  #manual .mount img { height: 26mm; }
+  #manual .unit-plate small { font-family: var(--book-mono); }
   #manual .book-links { margin: 0 0 4mm; font: bold 10pt Arial,sans-serif; }
   #manual .book-links a { text-decoration: underline; text-underline-offset: .25em; }
   #manual .key-table dl > div { padding: 1.85mm 0; grid-template-columns: 48mm 1fr; }

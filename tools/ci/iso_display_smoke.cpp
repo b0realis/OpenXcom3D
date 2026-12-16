@@ -237,6 +237,7 @@ static void require(bool condition, const char *message)
 }
 
 static void checkRendererCaches(Game &game);
+static void checkBloodGuess(Game &game);
 
 static void checkProjectileCamera()
 {
@@ -270,13 +271,20 @@ static void checkHoverClearance()
 	constexpr int pitch = 68;
 	Uint8 frame[64 * pitch] = {};
 	frame[11 * pitch + 30] = frame[25 * pitch + 32] = 1;
-	using FirstPerson::hoverAnchorY;
-	require(hoverAnchorY(40, frame, pitch, 22, 1) == 33, "hovering sprite clipped by ceiling");
-	require(hoverAnchorY(40, frame, pitch, 22, 0.8) == 38, "hover fit ignored unit scale");
-	require(hoverAnchorY(40, frame, pitch, 48, 1) == 40, "hover changed under a high ceiling");
+	using FirstPerson::fitHoverSprite;
+	require(fitHoverSprite(40, frame, pitch, 22, 1).anchor == 33, "hovering sprite clipped by ceiling");
+	require(fitHoverSprite(40, frame, pitch, 22, 0.8).anchor == 38, "hover fit ignored unit scale");
+	require(fitHoverSprite(40, frame, pitch, 48, 1).anchor == 40, "hover changed under a high ceiling");
 	frame[39 * pitch + 32] = 1;
-	require(hoverAnchorY(40, frame, pitch, 22, 1) == 40, "hover fit buried grounded art");
+	require(fitHoverSprite(40, frame, pitch, 22, 1).anchor == 40, "hover fit buried grounded art");
 
+	// X-Com Files Betarian. The body spans rows 8..30. Two detached
+	// rows at the end of the source frame used to pin it to the ceiling.
+	frame[39 * pitch + 32] = 0;
+	for (int row : {8, 30, 46, 47}) frame[row * pitch + 31] = 1;
+	const auto fit = fitHoverSprite(40, frame, pitch, 22, 1);
+	require((fit.anchor - 8) * fit.scale <= 22 && fit.anchor > 31 && fit.scale >= 0.85, "Betarian ceiling clearance");
+	require(fitHoverSprite(40, frame, pitch, 48, 1).scale == 1, "open air changed sprite size");
 	VoxelUnitModel model;
 	model.lowest = 14.5f;
 	model.highest = 29;
@@ -301,6 +309,7 @@ static void checkDamageLabels(const std::string &dataFolder)
 	Game game("Damage number regression");
 	Mod *mod=new Mod; game.*member(GameMod{})=mod;
 	checkRendererCaches(game);
+	checkBloodGuess(game);
 	Font *font=new Font; font->loadTerminal(); (mod->*member(ModFonts{}))["FONT_SMALL"]=font;
 	SDL_Color palette[256] = {};
 	for(int c=1;c<256;++c) palette[c].r=palette[c].g=palette[c].b=c;
@@ -1223,12 +1232,51 @@ static void checkPaletteScaling()
 }
 
 // Exercise the actual indexed inset without relying on any game assets.
+struct FadePile { friend auto member(FadePile); };
+template struct AutoAccess<FadePile, &FirstPersonView::fadePile>;
+struct Basis { friend auto member(Basis); };
+template struct AutoAccess<Basis, &FirstPersonView::updateBasis>;
+
+static void checkPiles(SavedBattleGame &save)
+{
+	FirstPersonView view(nullptr,128,72,0,0);
+	view.setEye(8,8,12);
+	view.lookAlong(2);
+	(view.*member(Basis{}))();
+	view.*member(HalfFov{})=1;
+	view.setPointer(64,36,0);
+	view.setPointerAim(Position(136,8,12),true);
+	const bool saved=Options::fpsSeeThroughCorpses;
+	Options::fpsSeeThroughCorpses=true;
+	Surface sprite(32,40);
+	sprite.drawRect(8,0,16,32,1);
+	auto &steps=view.*member(DrawList{});
+	steps.emplace_back();
+	auto &draw=steps.back().sprite;
+	draw.sprite=&sprite; draw.anchorX=16; draw.anchorY=32;
+	auto fades=[&](int x,int y) {
+		draw.world[0]=16*x+8; draw.world[1]=16*y+8;
+		return (view.*member(FadePile{}))(draw,{save.getTile(Position(x,y,0))});
+	};
+	for(int i=0;i<8;++i)
+		require(fades(2,0)&&fades(3,0)&&fades(4,0)&&!fades(2,1),"Overlapping piles flicker or affect neighbours");
+	require(!fades(8,0)&&!fades(9,0),"Target tile or farther pile faded");
+	sprite.clear();
+	require(!fades(2,0),"Empty sprite faded");
+	sprite.drawRect(8,0,16,32,1);
+	Options::fpsSeeThroughCorpses=false;
+	require(!fades(2,0),"See-through Off ignored");
+	Options::fpsSeeThroughCorpses=saved;
+	std::cout<<"PILE_FADE_OK\n";
+}
+
 static void checkMinimap()
 {
 	Mod mod;
 	Language language;
 	SavedBattleGame save(&mod, &language, true);
 	save.initMap(10,10,2);
+	checkPiles(save);
 	MapDataSet data("MINIMAP");
 	SurfaceSet sheet(32,40);
 	sheet.addFrame(0);
@@ -1331,6 +1379,24 @@ static void checkMinimap()
 	require(frame.getPixel(88,68)==1 && frame.getPixel(56,88)==1,"Old floor or trail leaked upstairs");
 	draw(-90,true);
 	require(frame.getPixel(3,13)==0 && frame.getPixel(78,68)==5,"Aiming fade or selected arrow lost");
+	// #365. Placed above an impassable prop and a walkable step
+	// of identical height, only the latter hole gets a stair glyph.
+	MapData barrel(&data), stair(&data);
+	for (MapData *object : {&barrel,&stair})
+	{
+		object->setTerrainLevel(-12);
+		object->setTUCosts(object==&barrel?255:4,4,4);
+		for(int i=0;i<8;++i)object->setSprite(i,0);
+		const int x=object==&barrel?3:7;
+		auto *below=save.getTile(Position(x,5,0));
+		below->setMapData(object,0,0,O_OBJECT);
+		below->setDiscovered(true,O_FLOOR);
+		auto *above=save.getTile(Position(x,5,1));
+		above->setDiscovered(true,O_FLOOR);
+		above->setVisible(1);
+	}
+	draw();
+	require(frame.getPixel(58,78)!=3&&frame.getPixel(98,78)==3,"Stair marker ignored the terrain walking cost");
 	Options::fpsMinimapTrail = trail;
 	Options::fpsMinimapStyle = style;
 	Options::fpsMinimapOrientation = orientation;
@@ -2344,6 +2410,56 @@ struct TestRoutine { friend auto member(TestRoutine); };
 template struct AutoAccess<TestRoutine, &Armor::_drawingRoutine>;
 struct TestTurret { friend auto member(TestTurret); };
 template struct AutoAccess<TestTurret, &BattleUnit::_directionTurret>;
+
+struct FloorArt { friend auto member(FloorArt); };
+template struct AutoAccess<FloorArt, &RuleItem::_floorSprite>;
+struct BagArt { friend auto member(BagArt); };
+template struct AutoAccess<BagArt, &RuleItem::_bigSprite>;
+struct Guess {
+	using Type = const std::vector<Uint8>& (FirstPersonView::*)(const Armor*, const std::vector<const RuleItem*>&, const std::string&);
+	friend Type member(Guess);
+};
+template struct Access<Guess, &FirstPersonView::bloodOf>;
+
+static void checkBloodGuess(Game &game)
+{
+	// #368. A green living sprite, a tiny violet stain on the floor and
+	// a different green ramp on the inventory picture. No mod data needed.
+	FirstPersonView view(&game,128,72,0,0);
+	SDL_Color palette[256] = {};
+	for (int shade=0;shade<16;++shade)
+	{
+		palette[48+shade]={10,128,54,0};
+		palette[64+shade]={60,144,24,0};
+	}
+	palette[184]={140,76,100,0};
+	palette[186]={112,52,84,0};
+	view.setPalette(palette);
+	auto &sets=game.getMod()->*member(TestSheets{});
+	for (const char *name : {"LIVING.PCK","FLOOROB.PCK","BIGOBS.PCK"})
+	{
+		require(!sets.count(name),"Unexpected test sheet");
+		sets[name]=new SurfaceSet(10,10);
+	}
+	for (int facing=0;facing<8;++facing)
+		sets["LIVING.PCK"]->addFrame(facing)->drawRect(0,0,10,10,48+facing);
+	Armor armor("HOVER",0);
+	armor.*member(TestSheet{})="LIVING.PCK";
+	RuleItem body("FALLEN",0);
+	body.*member(FloorArt{})=body.*member(BagArt{})=0;
+	auto *floor=sets["FLOOROB.PCK"]->addFrame(0);
+	auto *bag=sets["BIGOBS.PCK"]->addFrame(0);
+	floor->drawRect(0,0,10,10,55);
+	floor->drawRect(0,0,2,1,184);
+	floor->drawRect(0,1,3,1,186);
+	bag->drawRect(0,0,10,10,68);
+	bag->drawRect(0,0,10,2,186);
+	const auto &colour=(view.*member(Guess{}))(&armor,{&body},"TEST");
+	require(colour.size()==3 && colour.front()==186,"Inventory skin displaced a corroborated violet stain");
+	bag->drawRect(0,0,10,10,55);
+	require((view.*member(Guess{}))(&armor,{&body},"NO_STAIN").empty(),"Isolated pink pixels or living shades counted as blood");
+	std::cout << "BLOOD_GUESS_OK\n";
+}
 
 static void checkTurretSprites()
 {

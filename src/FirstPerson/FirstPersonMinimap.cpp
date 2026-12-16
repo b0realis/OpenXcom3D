@@ -74,6 +74,16 @@ void FirstPersonMinimap::rememberStep(const BattleUnit &unit)
 	if (path.size() > 19) path.pop_front(); // 18 previous tiles and the current tile
 }
 
+// A rise is a step only if a walking unit can stand on it. Use the same
+// terrain check from either floor. A tall impassable prop can sit in a hole
+// directly below the observer (#365). Never consult hidden units here.
+static bool walkableRise(const Tile &tile, int minimum)
+{
+	const int height = -tile.getTerrainLevel();
+	return height >= minimum && height < 24 && tile.getTUCost(O_OBJECT, MT_WALK) != 255
+		&& tile.getTUCost(O_FLOOR, MT_WALK) != 255;
+}
+
 // Inspect only the neighbourhood of this floor. Discovery and terrain revisions
 // share the engine's existing change counter. Lighting changes need no repaint.
 void FirstPersonMinimap::survey(SavedBattleGame &save, const Position &centre)
@@ -103,12 +113,11 @@ void FirstPersonMinimap::survey(SavedBattleGame &save, const Position &centre)
 				const int height = -tile->getTerrainLevel();
 				if (tile->hasGravLiftFloor()) cell = Lift;
 				else if (tile->getTUCost(O_OBJECT, MT_WALK) == 255 || height >= 24) cell = Block;
-				else if (height >= 16) cell = Steps; // OXCE's step-up threshold, not low platforms
+				else if (walkableRise(*tile, 16)) cell = Steps; // OXCE's step-up threshold, not low platforms
 				else if (tile->hasNoFloor())
 				{
 					const Tile *below = save.getTile(p - Position(0,0,1));
-					cell = below && below->isDiscovered(O_FLOOR) && below->getTerrainLevel() <= -12
-						&& below->getTerrainLevel() > -24 ? Steps : Hole;
+					cell = below && below->isDiscovered(O_FLOOR) && walkableRise(*below, 12) ? Steps : Hole;
 				}
 				else cell = Floor;
 			}

@@ -218,7 +218,7 @@ public:
 		/// A unit's voxel body (setting "Voxel units"; FirstPersonView::recordVoxelUnit): its cubes, which the card draws
 		/// itself ahead of the primitives (sent up once for each body's shape, found again by where they are and what
 		/// they hold), and where the body stands this frame. Its primitive (kind VoxelBody) lays it in at its turn: texel 0
-		/// is the kind, flags (2 a unit's, 8 a pile's), its hitbox outline's number (0: none) and that outline's colour.
+		/// is the kind, flags (2 for a unit), its hitbox outline's number (0: none) and that outline's colour.
 		struct Body
 		{
 			const float *right, *ahead, *up; // each cube's place from the middle of the feet, in the body's own measure
@@ -282,7 +282,7 @@ public:
 		bool readDepth = false;        // the depth, into Output::depth (else on demand: readEffectsDepth)
 		bool readGlow = false;         // the glow (1, 3; 32: the pixel keeps its own colours under night vision; 64: see-through smoke lies over it), into Output::glow
 		Uint8 *rayColors = nullptr;    // the palette colour each pixel had from its ray, before anything was drawn over it (for the full-colour picture)
-		Uint32 *notes = nullptr;       // four numbers a pixel: the unit veil left, own colours | smoke veil << 1, 1 + the last solid sprite's number, 1 + the last pile's; null: not asked
+		Uint32 *notes = nullptr;       // four numbers a pixel: the unit veil left, own colours | smoke veil << 1, 1 + the last solid sprite's number, reserved; null: not asked
 		int patch[4] = {};             // ... or only those of a patch of the view (left, top, width, height; none wide: no patch), row by row from its top:
 		Uint32 *patchNotes = nullptr;  // what the player points at is read from the notes round the pointer
 		int *patchLateAt = nullptr;    // set: the patch comes back a frame late (the game's thread needn't wait for the card to finish the

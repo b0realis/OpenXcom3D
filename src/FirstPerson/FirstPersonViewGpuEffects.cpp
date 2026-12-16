@@ -137,7 +137,7 @@ struct GpuEffectList
 	Uint32 lastMiss = 0;
 	std::vector<std::array<int, 4>> boxes;                 // each primitive's box: left, top, one past its right, one past its bottom
 	std::unordered_map<const void*, int> spritesByAddress; // this frame's steady sprites (see SpriteDraw::steady), by where their pixels are; this frame's see-through sprites, by where their opacity maps are: a cloud has hundreds of puffs of a few pictures, each looked up in the atlas once
-	struct Pictured { BattleUnit *unit, *body; const Tile *pile; };
+	struct Pictured { BattleUnit *unit, *body; };
 	std::vector<Pictured> pictured;                        // per primitive: whose picture it is
 	std::vector<Uint32> notes;                             // the card's notes, four numbers a pixel
 	std::vector<Uint32> patchNotes;                        // ... or only those round the pointer
@@ -176,7 +176,7 @@ struct GpuEffectList
 		texels[0] = (float)kind;
 		texels[4] = (float)left; texels[5] = (float)top; texels[6] = (float)right; texels[7] = (float)bottom;
 		boxes.push_back({ left, top, right, bottom });
-		pictured.push_back({ nullptr, nullptr, nullptr });
+		pictured.push_back({ nullptr, nullptr });
 		return texels;
 	}
 };
@@ -213,7 +213,7 @@ void FirstPersonView::gpuBeginEffects()
  * shape, see FirstPersonGpu::Effects::Body), and its primitive lays the picture in at its turn among the others. Its
  * box on the screen is the box round its cubes' own bounds (the corners of the block they fill, each as wide as the
  * biggest cube may be drawn); all of the view if one of them is behind the eye.
- * Texel 0: kind, flags (2 a unit's, 8 a pile's), its hitbox outline's number (0 none), that outline's colour.
+ * Texel 0: kind, flags (2 a unit's), its hitbox outline's number (0 none), that outline's colour.
  */
 void FirstPersonView::gpuRecordBody(const DrawStep &step)
 {
@@ -264,8 +264,8 @@ void FirstPersonView::gpuRecordBody(const DrawStep &step)
 		return;
 	}
 	float *texels = list.add(FirstPersonGpu::Effects::VoxelBody, left, top, right, bottom);
-	list.pictured.back() = { step.sprite.unit, step.sprite.body, step.sprite.pile };
-	texels[1] = (float)((step.sprite.unit ? 2 : 0) | (step.sprite.pile ? 8 : 0));
+	list.pictured.back() = { step.sprite.unit, step.sprite.body };
+	texels[1] = step.sprite.unit ? 2.0f : 0.0f;
 	texels[2] = (float)step.voxelHitOutline;
 	texels[3] = step.voxelHitOutline ? (float)_outlineColors[step.voxelHitOutline - 1] : 0.0f;
 	if (step.voxelHitOutline) list.effects.bodyOutlines = true;
@@ -295,7 +295,7 @@ void FirstPersonView::gpuRecordBody(const DrawStep &step)
 /**
  * Records a sprite standing in the world: the card as drawSprite sets it up (keep the two alike),
  * in the camera's frame, and the sprite's bytes.
- * Texel 0: kind, flags (1 lying, 2 a unit's, 4 keeps its own colours, 8 a pile's, 16 see-through), shade, depth bias.
+ * Texel 0: kind, flags (1 lying, 2 a unit's, 4 keeps its own colours, 16 see-through), shade, depth bias.
  * Texel 2: the anchor from the eye, and how far across it is; 3: the way up the card, and how far the anchor is along
  * the way the card faces; 4: the way the card faces, and how far ahead the anchor is along the ground.
  * Texel 5: a sprite pixel's size across, up the card and along the floor, and the floor's height; 6: the floor's slope,
@@ -435,8 +435,8 @@ void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
 	const int opacityAt = opacityMap ? pixelsAt + (int)FirstPersonGpu::Effects::atlasSpan(spriteBytes) : -1;
 
 	float *texels = list.add(FirstPersonGpu::Effects::Sprite, left, top, right, bottom);
-	list.pictured.back() = { draw.unit, draw.body, draw.pile };
-	texels[1] = (float)((lying ? 1 : 0) | (draw.unit ? 2 : 0) | (draw.unit || draw.body || draw.pile ? 4 : 0) | (draw.pile ? 8 : 0) | (seeThroughSprite ? 16 : 0));
+	list.pictured.back() = { draw.unit, draw.body };
+	texels[1] = (float)((lying ? 1 : 0) | (draw.unit ? 2 : 0) | (draw.unit || draw.body || draw.pile ? 4 : 0) | (seeThroughSprite ? 16 : 0));
 	texels[2] = (float)draw.shade;
 	texels[3] = (float)draw.depthBias;
 	const double numbers[28] = {
@@ -896,10 +896,6 @@ bool FirstPersonView::gpuDrawEffects()
 			{
 				_pointerUnits[patchY][patchX] = pictured[notes[2] - 1].unit;
 				_pointerBodies[patchY][patchX] = pictured[notes[2] - 1].body;
-			}
-			if (notes[3] && notes[3] <= pictured.size())
-			{
-				_pointerPiles[patchY][patchX] = pictured[notes[3] - 1].pile;
 			}
 		}
 	}

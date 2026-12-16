@@ -1,4 +1,4 @@
-OpenXcom3D 1.20-experimental-2: every change it makes to OpenXcom Extended (OXCE), with its add-on and its mod.
+OpenXcom3D 1.20-experimental-3: every change it makes to OpenXcom Extended (OXCE), with its add-on and its mod.
 It applies to OXCE (https://github.com/MeridianOXC/OpenXcom.git, branch oxce-plus) at exactly this commit:
     f0134ef8065799c7723953d64b565f7832bfd782
 In a clean checkout of it: git apply openxcom3d.patch
@@ -5398,7 +5398,7 @@ HcmV?d00001
 
 diff --git a/mod/OpenXcom3D/metadata.yml b/mod/OpenXcom3D/metadata.yml
 new file mode 100644
-index 000000000..a4ab7ca1d
+index 000000000..b04d4f947
 --- /dev/null
 +++ b/mod/OpenXcom3D/metadata.yml
 @@ -0,0 +1,11 @@
@@ -5406,7 +5406,7 @@ index 000000000..a4ab7ca1d
 +# metadata.yml for OpenXcom3D
 +
 +name: "OpenXcom3D - First-Person View"
-+version: 1.20-experimental-2
++version: 1.20-experimental-3
 +description: "Adds a first-person 3D view of the battlescape (F8): mouse look, real-time movement paid with time units (WASD), firing from the crosshair, a squad bar with soldier camera cards, lights, shadows, flashlight, particles, weather, tactical flares, combat music and its own 3D View options tab. Needs the OpenXcom3D build of OXCE; on a standard OXCE build this mod reports an unsupported engine and stays off."
 +author: OpenXcom3D project
 +
@@ -25543,7 +25543,7 @@ index 490a43774..6d3ed3d24 100644
  
  	// make an explosion action
 diff --git a/src/Battlescape/Pathfinding.cpp b/src/Battlescape/Pathfinding.cpp
-index d8c617e83..2457cfcec 100644
+index d8c617e83..e02cb3000 100644
 --- a/src/Battlescape/Pathfinding.cpp
 +++ b/src/Battlescape/Pathfinding.cpp
 @@ -28,6 +28,7 @@
@@ -25711,15 +25711,165 @@ index d8c617e83..2457cfcec 100644
  /**
   * Determines whether going from one tile to another blocks movement.
   * @param unit Unit that move.
-@@ -1195,6 +1240,7 @@ bool Pathfinding::previewPath(bool bRemove)
+@@ -1179,38 +1224,42 @@ bool Pathfinding::validateUpDown(const BattleUnit *bu, const Position& startPosi
+  */
+ bool Pathfinding::previewPath(bool bRemove)
+ {
++	if (bRemove) return removePreview();
+ 	if (_path.empty())
+-		return false;
+-
+-	if (!bRemove && _pathPreviewed)
+-		return false;
+-
+-	_pathPreviewed = !bRemove;
+-
+-	if (bRemove)
+-	{
+-		// use old values, player could unpress buttons.
+-	}
+-	else
  	{
- 		_ctrlUsed = Options::strafe && _save->isCtrlPressed(true);
- 		_altUsed = Options::strafe && _save->isAltPressed(true);
-+		_safeUsed = _safePath; // (OpenXcom3D)
+-		_ctrlUsed = Options::strafe && _save->isCtrlPressed(true);
+-		_altUsed = Options::strafe && _save->isAltPressed(true);
++		removePreview();
++		return false;
  	}
++	// A second click on a valid route still confirms the walk.
++	if (_pathPreviewed) return false;
  
++	_ctrlUsed = Options::strafe && _save->isCtrlPressed(true);
++	_altUsed = Options::strafe && _save->isAltPressed(true);
++	_safeUsed = _safePath;
++	_pathPreviewed = true;
  	refreshPath();
-@@ -1461,8 +1507,12 @@ bool Pathfinding::bresenhamPath(Position origin, Position target, BattleActionMo
+-
+ 	return true;
+ }
+ 
+-/**
+- * Unmarks the tiles used for the path preview.
+- * @return True, if the previewed path was removed.
+- */
++/// Clear the actual marks. Replaying a recalculated path can leave old tiles behind.
++void Pathfinding::clearPreviewTiles()
++{
++	for (int index : _previewTiles)
++	{
++		Tile *tile = _save->getTile(index);
++		tile->setPreview(-1);
++		tile->setTUMarker(-1);
++		tile->setEnergyMarker(-1);
++		tile->setMarkerColor(0);
++	}
++	_previewTiles.clear();
++}
++
+ bool Pathfinding::removePreview()
+ {
+-	if (!_pathPreviewed)
+-		return false;
+-	previewPath(true);
++	if (!_pathPreviewed) return false;
++	clearPreviewTiles();
++	_pathPreviewed = false;
+ 	return true;
+ }
+ 
+@@ -1219,6 +1268,13 @@ bool Pathfinding::removePreview()
+  */
+ void Pathfinding::refreshPath()
+ {
++	if (!_pathPreviewed) return;
++	if (!_unit || _path.empty())
++	{
++		removePreview();
++		return;
++	}
++	clearPreviewTiles();
+ 	Position pos = _unit->getPosition();
+ 
+ 	int tus = _unit->getTimeUnits();
+@@ -1261,7 +1317,19 @@ void Pathfinding::refreshPath()
+ 	for (std::vector<int>::reverse_iterator i = _path.rbegin(); i != _path.rend(); ++i)
+ 	{
+ 		int dir = *i;
++		// A refresh can encounter a newly blocked step. An invalid cost has
++		// no destination, so never use its default position as a map tile.
++		if (dir < 0 || dir >= dir_max)
++		{
++			removePreview();
++			break;
++		}
+ 		PathfindingStep r = getTUCost(pos, dir, _unit, 0, bam);
++		if (r.cost.time == INVALID_MOVE_COST)
++		{
++			removePreview();
++			break;
++		}
+ 		pos = r.pos;
+ 		energy -= r.cost.energy;
+ 		tus -= r.cost.time;
+@@ -1271,36 +1339,21 @@ void Pathfinding::refreshPath()
+ 		{
+ 			for (int y = size; y >= 0; y--)
+ 			{
+-				Tile *tile = _save->getTile(pos + Position(x,y,0));
+-				Tile *tileAbove = _save->getTile(pos + Position(x,y,1));
+-				if (_pathPreviewed)
++				const Position at = pos + Position(x, y, 0);
++				Tile *tile = _save->getTile(at);
++				_previewTiles.push_back(_save->getTileIndex(at));
++				tile->setPreview(i == _path.rend() - 1 ? 10 : *(i + 1));
++				if ((x && y) || size == 0)
+ 				{
+-					if (i == _path.rend() - 1)
+-					{
+-						tile->setPreview(10);
+-					}
+-					else
+-					{
+-						int nextDir = *(i + 1);
+-						tile->setPreview(nextDir);
+-					}
+-					if ((x && y) || size == 0)
+-					{
+-						tile->setTUMarker(std::max(0,tus));
+-						tile->setEnergyMarker(std::max(0,energy));
+-					}
+-					if (tileAbove && tileAbove->getPreview() == 0 && r.cost.time == 0 && movementType != MT_FLY) //unit fell down, retroactively make the tile above's direction marker to DOWN
+-					{
+-						tileAbove->setPreview(DIR_DOWN);
+-					}
++					tile->setTUMarker(std::max(0,tus));
++					tile->setEnergyMarker(std::max(0,energy));
+ 				}
+-				else
++				Tile *tileAbove = _save->getAboveTile(tile);
++				if (tileAbove && tileAbove->getPreview() == 0 && r.cost.time == 0 && movementType != MT_FLY)
+ 				{
+-					tile->setPreview(-1);
+-					tile->setTUMarker(-1);
+-					tile->setEnergyMarker(-1);
++					tileAbove->setPreview(DIR_DOWN); // mark the fall from the previous step
+ 				}
+-				tile->setMarkerColor(!_pathPreviewed ? 0 : ((tus>=0 && energy>=0)?(reserve?Pathfinding::green : Pathfinding::yellow) : Pathfinding::red));
++				tile->setMarkerColor((tus >= 0 && energy >= 0) ? (reserve ? green : yellow) : red);
+ 			}
+ 		}
+ 	}
+@@ -1308,6 +1361,10 @@ void Pathfinding::refreshPath()
+ 	{
+ 		_save->getBattleGame()->setTUReserved(BA_NONE);
+ 	}
++	// Sort once per preview, not per frame. A 2x2 unit can visit the
++	// same tile with multiple parts, but it has just one final marker.
++	std::sort(_previewTiles.begin(), _previewTiles.end());
++	_previewTiles.erase(std::unique(_previewTiles.begin(), _previewTiles.end()), _previewTiles.end());
+ }
+ 
+ /**
+@@ -1461,8 +1518,12 @@ bool Pathfinding::bresenhamPath(Position origin, Position target, BattleActionMo
   * @param tuMax The maximum cost of the path to each tile.
   * @return An array of reachable tiles, sorted in ascending order of cost. The first tile is the start location.
   */
@@ -25733,7 +25883,7 @@ index d8c617e83..2457cfcec 100644
  	const Position start = unit->getPosition();
  	int tuMax = unit->getTimeUnits() - cost.Time;
  	int energyMax = unit->getEnergy() - cost.Energy;
-@@ -1508,9 +1558,16 @@ std::vector<int> Pathfinding::findReachable(const BattleUnit *unit, const Battle
+@@ -1508,9 +1569,16 @@ std::vector<int> Pathfinding::findReachable(const BattleUnit *unit, const Battle
  	std::sort(reachable.begin(), reachable.end(), MinNodeCosts());
  	std::vector<int> tiles;
  	tiles.reserve(reachable.size());
@@ -25751,7 +25901,7 @@ index d8c617e83..2457cfcec 100644
  	return tiles;
  }
 diff --git a/src/Battlescape/Pathfinding.h b/src/Battlescape/Pathfinding.h
-index 861c7702a..50a1f2965 100644
+index 861c7702a..6def84481 100644
 --- a/src/Battlescape/Pathfinding.h
 +++ b/src/Battlescape/Pathfinding.h
 @@ -52,6 +52,17 @@ private:
@@ -25772,7 +25922,17 @@ index 861c7702a..50a1f2965 100644
  	PathfindingCost _totalTUCost;
  
  	/// Gets the node at certain position.
-@@ -265,16 +276,30 @@ public:
+@@ -72,6 +83,9 @@ private:
+ 	/// Determines whether a unit can fall down from this tile.
+ 	bool canFallDown(const Tile *destinationTile, int size) const;
+ 	std::vector<int> _path;
++	// OpenXcom3D: the displayed footprint outlives the search that produced it.
++	std::vector<int> _previewTiles;
++	void clearPreviewTiles();
+ public:
+ 	/// Determines whether the unit is going up a stairs.
+ 	bool isOnStairs(Position startPosition, Position endPosition) const;
+@@ -265,16 +279,32 @@ public:
  
  	/// Sets _unit in order to abuse low-level pathfinding functions from outside the class.
  	void setUnit(BattleUnit *unit);
@@ -25785,6 +25945,8 @@ index 861c7702a..50a1f2965 100644
  	int getTotalTUCost() const { return _totalTUCost.time; }
  	/// Gets the path preview setting.
  	bool isPathPreviewed() const;
++	/// Marked tiles in map draw order, including every part of large units.
++	const std::vector<int> &getPreviewTiles() const { return _previewTiles; }
  	/// Gets the modifier setting.
  	bool isModifierCtrlUsed() const { return _ctrlUsed; }
 +	/// OpenXcom3D: a move of the player's own walks round a fall where it can while set ("Safe path" held on the move's click; see
@@ -44826,7 +44988,7 @@ index 000000000..d5209a244
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..50a3a7733
+index 000000000..5b7079434
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
 @@ -0,0 +1,441 @@
@@ -45050,7 +45212,7 @@ index 000000000..50a3a7733
 +		/// A unit's voxel body (setting "Voxel units"; FirstPersonView::recordVoxelUnit): its cubes, which the card draws
 +		/// itself ahead of the primitives (sent up once for each body's shape, found again by where they are and what
 +		/// they hold), and where the body stands this frame. Its primitive (kind VoxelBody) lays it in at its turn: texel 0
-+		/// is the kind, flags (2 a unit's, 8 a pile's), its hitbox outline's number (0: none) and that outline's colour.
++		/// is the kind, flags (2 for a unit), its hitbox outline's number (0: none) and that outline's colour.
 +		struct Body
 +		{
 +			const float *right, *ahead, *up; // each cube's place from the middle of the feet, in the body's own measure
@@ -45114,7 +45276,7 @@ index 000000000..50a3a7733
 +		bool readDepth = false;        // the depth, into Output::depth (else on demand: readEffectsDepth)
 +		bool readGlow = false;         // the glow (1, 3; 32: the pixel keeps its own colours under night vision; 64: see-through smoke lies over it), into Output::glow
 +		Uint8 *rayColors = nullptr;    // the palette colour each pixel had from its ray, before anything was drawn over it (for the full-colour picture)
-+		Uint32 *notes = nullptr;       // four numbers a pixel: the unit veil left, own colours | smoke veil << 1, 1 + the last solid sprite's number, 1 + the last pile's; null: not asked
++		Uint32 *notes = nullptr;       // four numbers a pixel: the unit veil left, own colours | smoke veil << 1, 1 + the last solid sprite's number, reserved; null: not asked
 +		int patch[4] = {};             // ... or only those of a patch of the view (left, top, width, height; none wide: no patch), row by row from its top:
 +		Uint32 *patchNotes = nullptr;  // what the player points at is read from the notes round the pointer
 +		int *patchLateAt = nullptr;    // set: the patch comes back a frame late (the game's thread needn't wait for the card to finish the
@@ -45517,10 +45679,10 @@ index 000000000..bab98a04e
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..2fd68c210
+index 000000000..9ae200c9e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,5212 @@
+@@ -0,0 +1,5209 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -49983,7 +50145,7 @@ index 000000000..2fd68c210
 +layout(location = 0) out uint outColor;
 +layout(location = 1) out float outDepth;
 +layout(location = 2) out uint outGlow;  // the glow (1, 3), 16 where something solid was drawn over the ray's pixel, 32 where the pixel keeps its own colours under night vision, 64 where see-through smoke lies over it, 128 a mark's pixel (night vision leaves it)
-+layout(location = 3) out uvec4 outNotes; // the unit veil left, own colours | smoke veil << 1, and for the pointer: 1 + the last solid sprite's number, 1 + the last pile's
++layout(location = 3) out uvec4 outNotes; // the unit veil left, own colours | smoke veil << 1, and for the pointer: 1 + the last solid sprite's number, reserved
 +
 +const float Bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 +uniform ivec2 uDitherShift; // where the pattern starts (3DIso: carried along with the picture, see FirstPersonView::setIsoCamera)
@@ -50078,7 +50240,7 @@ index 000000000..2fd68c210
 +	uint color = texelFetch(uRayColor, from, 0).r, glow = texelFetch(uRayGlow, from, 0).r;
 +	float depth = texelFetch(uRayDepth, from, 0).r;
 +	int veil = 255, smokeVeil = 0;
-+	uint own = 0u, mark = 0u, lastSolid = 0u, lastPile = 0u; // (mark: a hitbox's outline or line shows there, night vision leaves its colour)
++	uint own = 0u, mark = 0u, lastSolid = 0u; // (mark: a hitbox's outline or line shows there, night vision leaves its colour)
 +	// Whether something solid was drawn over the ray's own pixel (a unit, a body, an item, a line, a dot): the ray's full
 +	// colour and the light in its air are then not this pixel's, whatever its palette colour and whatever smoke lies over
 +	// it (see PresentSource). A player, GitHub issues #242 and #243.
@@ -50092,7 +50254,6 @@ index 000000000..2fd68c210
 +		own = notes.g & 1u;
 +		smokeVeil = int(notes.g >> 1);
 +		lastSolid = notes.b;
-+		lastPile = notes.a;
 +		glow &= 3u;
 +	}
 +	if (uOutlineCount > 0 || (uBodyOutlines != 0 && uContinue != 0))
@@ -50182,7 +50343,6 @@ index 000000000..2fd68c210
 +			int spriteAt = int(floor(spriteRow)) * spriteWidth + spriteX;
 +			uint spriteColor = texelFetch(uBytes, pixelsAt + spriteAt).r;
 +			if (spriteColor == 0u) continue;
-+			if ((flags & 8) != 0) lastPile = uint(number + 1);
 +			uint ownColours = (flags & 4) != 0 ? 1u : 0u;
 +			int shade = int(head.z);
 +			int pixelOpacity = (flags & 16) == 0 ? SeeThroughLevels
@@ -50254,7 +50414,6 @@ index 000000000..2fd68c210
 +			mark = 0u;
 +			covered = 1u;
 +			lastSolid = uint(number + 1);
-+			if ((flags & 8) != 0) lastPile = uint(number + 1);
 +		}
 +		else if (kind == EffectGroundShade)
 +		{
@@ -50402,7 +50561,7 @@ index 000000000..2fd68c210
 +	outColor = color;
 +	outDepth = depth;
 +	outGlow = glow | (covered << 4) | (own << 5) | (smokeVeil > 0 ? 64u : 0u) | (mark << 7);
-+	outNotes = uvec4(uint(veil) | (mark << 8), own | uint(smokeVeil) << 1, lastSolid, lastPile);
++	outNotes = uvec4(uint(veil) | (mark << 8), own | uint(smokeVeil) << 1, lastSolid, 0u);
 +}
 +)";
 +
@@ -53166,10 +53325,10 @@ index 000000000..64dbeaa9e
 +}
 diff --git a/src/FirstPerson/FirstPersonMinimap.cpp b/src/FirstPerson/FirstPersonMinimap.cpp
 new file mode 100644
-index 000000000..ddff38cfc
+index 000000000..7247aa18a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMinimap.cpp
-@@ -0,0 +1,318 @@
+@@ -0,0 +1,327 @@
 +// GPL-3.0-or-later
 +#include "FirstPersonMinimap.h"
 +#include "../Engine/Options.h"
@@ -53246,6 +53405,16 @@ index 000000000..ddff38cfc
 +	if (path.size() > 19) path.pop_front(); // 18 previous tiles and the current tile
 +}
 +
++// A rise is a step only if a walking unit can stand on it. Use the same
++// terrain check from either floor. A tall impassable prop can sit in a hole
++// directly below the observer (#365). Never consult hidden units here.
++static bool walkableRise(const Tile &tile, int minimum)
++{
++	const int height = -tile.getTerrainLevel();
++	return height >= minimum && height < 24 && tile.getTUCost(O_OBJECT, MT_WALK) != 255
++		&& tile.getTUCost(O_FLOOR, MT_WALK) != 255;
++}
++
 +// Inspect only the neighbourhood of this floor. Discovery and terrain revisions
 +// share the engine's existing change counter. Lighting changes need no repaint.
 +void FirstPersonMinimap::survey(SavedBattleGame &save, const Position &centre)
@@ -53275,12 +53444,11 @@ index 000000000..ddff38cfc
 +				const int height = -tile->getTerrainLevel();
 +				if (tile->hasGravLiftFloor()) cell = Lift;
 +				else if (tile->getTUCost(O_OBJECT, MT_WALK) == 255 || height >= 24) cell = Block;
-+				else if (height >= 16) cell = Steps; // OXCE's step-up threshold, not low platforms
++				else if (walkableRise(*tile, 16)) cell = Steps; // OXCE's step-up threshold, not low platforms
 +				else if (tile->hasNoFloor())
 +				{
 +					const Tile *below = save.getTile(p - Position(0,0,1));
-+					cell = below && below->isDiscovered(O_FLOOR) && below->getTerrainLevel() <= -12
-+						&& below->getTerrainLevel() > -24 ? Steps : Hole;
++					cell = below && below->isDiscovered(O_FLOOR) && walkableRise(*below, 12) ? Steps : Hole;
 +				}
 +				else cell = Floor;
 +			}
@@ -62911,10 +63079,10 @@ index 000000000..d31669192
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeDeck.cpp b/src/FirstPerson/FirstPersonModeDeck.cpp
 new file mode 100644
-index 000000000..d87931ffa
+index 000000000..e1867697d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeDeck.cpp
-@@ -0,0 +1,682 @@
+@@ -0,0 +1,690 @@
 +// GPL-3.0-or-later. The handheld layout lives in the battle it controls.
 +// Steam supplies a normal gamepad plus a mouse and a few extra inputs.
 +#include <SDL.h>
@@ -63515,7 +63683,10 @@ index 000000000..d87931ffa
 +	if (!_deck.overlay || _deck.cacheKey != key)
 +	{
 +		auto &card = _deck.overlay;
-+		card.reset(new Surface(w, h));
++		if (!card || card->getWidth() != w || card->getHeight() != h)
++			card.reset(new Surface(w, h));
++		else
++			card->clear();
 +		_deck.cacheKey = key;
 +		auto *palette = _state->getPalette();
 +		card->setPalette(palette);
@@ -63553,11 +63724,16 @@ index 000000000..d87931ffa
 +			{
 +				const int r = x*x + y*y;
 +				if (r > 96*96) continue;
-+				const int sector = direction(x,y);
-+				const bool selected = r <= 39*39 ? _deck.sector < 0 : sector == _deck.sector;
-+				const bool edge = r >= 94*94 || (r >= 39*39 && r < 41*41);
-+				const bool inset = selected && (r >= 91*91 || (r >= 36*36 && r < 43*43));
-+				card->setPixel(x0+x,y0+y, (edge || inset) ? (selected ? gold+3 : rim) : dark);
++				// Only the two rings change with the selected sector. Avoid
++				// computing an angle for every pixel of the solid background.
++				Uint8 color = dark;
++				if (r >= 91*91 || (r >= 36*36 && r < 43*43))
++				{
++					const bool selected = r <= 39*39 ? _deck.sector < 0 : direction(x,y) == _deck.sector;
++					if (selected) color = gold + 3;
++					else if (r >= 94*94 || (r >= 39*39 && r < 41*41)) color = rim;
++				}
++				card->setPixel(x0+x,y0+y,color);
 +			}
 +			for (int i=0; i<8; ++i)
 +			{
@@ -87219,10 +87395,10 @@ index 000000000..4a2d8a195
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonSpriteHits.cpp b/src/FirstPerson/FirstPersonSpriteHits.cpp
 new file mode 100644
-index 000000000..2970397bc
+index 000000000..bd6599555
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonSpriteHits.cpp
-@@ -0,0 +1,1344 @@
+@@ -0,0 +1,1358 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -87650,14 +87826,21 @@ index 000000000..2970397bc
 +
 +// Keep the outline and mirror in step with the displayed frame. A floor that is too near to
 +// be a real ceiling (stairs, movement between levels) is ignored just as in ceilingOver.
-+void fitHoverCard(SavedBattleGame *save, SpriteCard &card, double scale)
++double fitHoverCard(SavedBattleGame *save, SpriteCard &card, double scale)
 +{
 +	const BattleUnit *unit = card.unit;
-+	if (unit->getFloatHeight() <= 0 || unit->getStatus() == STATUS_COLLAPSING) return;
++	if (unit->getFloatHeight() <= 0 || unit->getStatus() == STATUS_COLLAPSING) return scale;
 +	const double room = FirstPersonView::unitCeiling(save, unit, card.anchor[2]) - card.anchor[2];
-+	if (room >= card.anchorY * scale || room < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight())) return;
++	if (room >= card.anchorY * scale || room < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight())) return scale;
 +	const auto &picture = card.picture ? *card.picture : pictureOf(save, unit, 0, true).pixels;
-+	card.anchorY = hoverAnchorY(card.anchorY, picture.data(), SpriteBufferSize, room, scale);
++	const auto fit = fitHoverSprite(card.anchorY, picture.data(), SpriteBufferSize, room, scale);
++	card.anchorY = fit.anchor;
++	if (fit.scale != scale)
++	{
++		for (double &axis : card.column) axis *= fit.scale / scale;
++		for (double &axis : card.row) axis *= fit.scale / scale;
++	}
++	return fit.scale;
 +}
 +
 +/**
@@ -88362,7 +88545,7 @@ index 000000000..2970397bc
 +	}
 +	SpriteCard standing;
 +	card.scale = startCard(save, unit, standing);
-+	fitHoverCard(save, standing, card.scale);
++	card.scale = fitHoverCard(save, standing, card.scale);
 +	std::copy(standing.anchor, standing.anchor + 3, card.anchor);
 +	card.anchorX = standing.anchorX;
 +	card.anchorY = standing.anchorY;
@@ -88370,11 +88553,11 @@ index 000000000..2970397bc
 +	return true;
 +}
 +
-+int hoverAnchorY(int anchor, const Uint8 *pixels, int pitch, double room, double scale)
++HoverFit fitHoverSprite(int anchor, const Uint8 *pixels, int pitch, double room, double scale)
 +{
-+	// Most art fits. For high frames such as X-Piratez's Academy Drone, spend just enough
-+	// transparent space below the disc to show its crown. Never put it on or through the floor.
-+	if (room >= anchor * scale || room <= 0.0 || scale <= 0.0) return anchor;
++	const HoverFit unchanged{anchor, scale};
++	if (room >= anchor * scale || room <= 0.0 || scale <= 0.0 || !pixels
++		|| anchor <= 0 || anchor >= SpriteBufferSize || pitch < SpriteBufferSize) return unchanged;
 +	const int limit = anchor - (int)std::floor(room / scale);
 +	auto blank = [&](int row) {
 +		const Uint8 *line = pixels + row * pitch;
@@ -88382,11 +88565,18 @@ index 000000000..2970397bc
 +	};
 +	int top = 0;
 +	while (top < limit && blank(top)) ++top;
-+	if (top == limit) return anchor;
-+	const int target = anchor - (limit - top);
-+	int bottom = SpriteBufferSize - 1;
-+	while (bottom >= std::max(0, target - 1) && blank(bottom)) --bottom;
-+	return std::min(anchor, std::max(target, bottom + 2));
++	if (top == limit) return unchanged;
++
++	// Rows below the floor diamond can contain a detached shadow or even
++	// the next frame's pixels (#367). They do not occupy air in this room.
++	// Never lower a frame that actually reaches the ground.
++	if (!blank(anchor) || !blank(anchor - 1)) return unchanged;
++	int bottom = anchor - 2;
++	while (bottom > top && blank(bottom)) --bottom;
++	const int fitted = std::max(anchor - (limit - top), bottom + 2);
++	// Move first. Only if the body itself is taller than the remaining
++	// space, allow a modest uniform reduction, preserving its proportions.
++	return { fitted, std::clamp(room / (fitted - top), scale * 0.85, scale) };
 +}
 +
 +/**
@@ -88569,10 +88759,10 @@ index 000000000..2970397bc
 +}
 diff --git a/src/FirstPerson/FirstPersonSpriteHits.h b/src/FirstPerson/FirstPersonSpriteHits.h
 new file mode 100644
-index 000000000..7e3d0b17b
+index 000000000..ad596e679
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonSpriteHits.h
-@@ -0,0 +1,185 @@
+@@ -0,0 +1,186 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -88691,9 +88881,10 @@ index 000000000..7e3d0b17b
 + */
 +int unitViewRotation(const double eye[3], const double feet[3]);
 +
-+/// Fit a hovering frame below the ceiling using only empty rows beneath it. The source is the
-+/// unscaled SpriteBufferSize square (palette indices or a silhouette). Returns the new anchor.
-+int hoverAnchorY(int anchor, const Uint8 *pixels, int pitch, double room, double scale);
++/// Placement shared by the rendered frame, its silhouette and reflections.
++struct HoverFit { int anchor; double scale; };
++HoverFit fitHoverSprite(int anchor, const Uint8 *pixels, int pitch, double room, double scale);
++
 +/**
 + * A unit's upright card as a mirror shows it (setting "Reflections": window glass, still water and a UFO's metal mirror
 + * the units too): where the lines of fire of anyone but the soldier looked through find its picture (see SpriteCard),
@@ -88803,10 +88994,10 @@ index 000000000..8389263a7
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..12c905403
+index 000000000..eaf490abb
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2555 @@
+@@ -0,0 +1,2554 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -90546,7 +90737,6 @@ index 000000000..12c905403
 +	_blendedCount = 0;
 +	std::fill(&_pointerUnits[0][0], &_pointerUnits[0][0] + sizeof(_pointerUnits) / sizeof(_pointerUnits[0][0]), nullptr);
 +	std::fill(&_pointerBodies[0][0], &_pointerBodies[0][0] + sizeof(_pointerBodies) / sizeof(_pointerBodies[0][0]), nullptr);
-+	std::fill(&_pointerPiles[0][0], &_pointerPiles[0][0] + sizeof(_pointerPiles) / sizeof(_pointerPiles[0][0]), nullptr);
 +	// (VR's second eye: the hits were watched for the first already, once a frame)
 +	if (!_replayPass) { PassTimer pass(passTimes, 1); watchUnits(); }
 +	if (_iso)
@@ -91364,10 +91554,10 @@ index 000000000..12c905403
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..6cbaa7648
+index 000000000..cb7e4491c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2815 @@
+@@ -0,0 +1,2816 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -93268,8 +93458,6 @@ index 000000000..6cbaa7648
 +	BattleUnit *_pointerBodies[2 * PointerReach + 1][2 * PointerReach + 1] = {}; // and which body's lying there (null: none)
 +	BattleUnit *_unitAtPointer = nullptr;               // the unit pointed at, found from them after each frame
 +	BattleUnit *_bodyAtPointer = nullptr;               // the body pointed at (nearer the pointer than any unit's picture), likewise
-+	const Tile *_pointerPiles[2 * PointerReach + 1][2 * PointerReach + 1] = {}; // which pile's picture each pixel round the pointer shows over the world behind (null: none)
-+	const Tile *_pileAtPointer = nullptr;               // the pile pointed at, found from them after each frame (see drawFloorItems)
 +	Position _pointerAim;                               // the point the game's line through the pointer meets, in voxels (see setPointerAim)
 +	bool _pointerAimed = false;                         // and whether there is one
 +	const BattleUnit *_aimedUnit = nullptr;             // the unit pointed at (see setAimedUnit)
@@ -93317,6 +93505,7 @@ index 000000000..6cbaa7648
 +	/// A standing sprite isn't cut off under any ceiling (see SpriteDraw::ceilingCut, ceilingAbove).
 +	static constexpr double NoCeilingCut = 1e9;
 +	/// One sprite to draw standing in the world (see drawSprite).
++	struct SpritePlane;
 +	struct SpriteDraw
 +	{
 +		const Surface *sprite = nullptr;  // palette colours, 0 transparent
@@ -93617,6 +93806,8 @@ index 000000000..6cbaa7648
 +		const double *away = nullptr, double length = 0.0, Uint8 paint = 0, double widening = 0.0);
 +	/// Draws the top item lying on each discovered tile.
 +	void drawFloorItems();
++	/// Whether the cursor crosses this pile on the way to a different tile.
++	bool fadePile(const SpriteDraw &draw, const std::vector<Tile*> &tiles) const;
 +	/// The tiles with something lying on them, in the map's order (see drawFloorItems, drawDownedIcons).
 +	const std::vector<int> &tilesWithItems();
 +	std::vector<int> _itemTiles; // (tilesWithItems's)
@@ -97995,10 +98186,10 @@ index 000000000..6f94f400e
 +}
 diff --git a/src/FirstPerson/FirstPersonViewGpuEffects.cpp b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 new file mode 100644
-index 000000000..8a7ed17f1
+index 000000000..0269de3f0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
-@@ -0,0 +1,1164 @@
+@@ -0,0 +1,1160 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -98138,7 +98329,7 @@ index 000000000..8a7ed17f1
 +	Uint32 lastMiss = 0;
 +	std::vector<std::array<int, 4>> boxes;                 // each primitive's box: left, top, one past its right, one past its bottom
 +	std::unordered_map<const void*, int> spritesByAddress; // this frame's steady sprites (see SpriteDraw::steady), by where their pixels are; this frame's see-through sprites, by where their opacity maps are: a cloud has hundreds of puffs of a few pictures, each looked up in the atlas once
-+	struct Pictured { BattleUnit *unit, *body; const Tile *pile; };
++	struct Pictured { BattleUnit *unit, *body; };
 +	std::vector<Pictured> pictured;                        // per primitive: whose picture it is
 +	std::vector<Uint32> notes;                             // the card's notes, four numbers a pixel
 +	std::vector<Uint32> patchNotes;                        // ... or only those round the pointer
@@ -98177,7 +98368,7 @@ index 000000000..8a7ed17f1
 +		texels[0] = (float)kind;
 +		texels[4] = (float)left; texels[5] = (float)top; texels[6] = (float)right; texels[7] = (float)bottom;
 +		boxes.push_back({ left, top, right, bottom });
-+		pictured.push_back({ nullptr, nullptr, nullptr });
++		pictured.push_back({ nullptr, nullptr });
 +		return texels;
 +	}
 +};
@@ -98214,7 +98405,7 @@ index 000000000..8a7ed17f1
 + * shape, see FirstPersonGpu::Effects::Body), and its primitive lays the picture in at its turn among the others. Its
 + * box on the screen is the box round its cubes' own bounds (the corners of the block they fill, each as wide as the
 + * biggest cube may be drawn); all of the view if one of them is behind the eye.
-+ * Texel 0: kind, flags (2 a unit's, 8 a pile's), its hitbox outline's number (0 none), that outline's colour.
++ * Texel 0: kind, flags (2 a unit's), its hitbox outline's number (0 none), that outline's colour.
 + */
 +void FirstPersonView::gpuRecordBody(const DrawStep &step)
 +{
@@ -98265,8 +98456,8 @@ index 000000000..8a7ed17f1
 +		return;
 +	}
 +	float *texels = list.add(FirstPersonGpu::Effects::VoxelBody, left, top, right, bottom);
-+	list.pictured.back() = { step.sprite.unit, step.sprite.body, step.sprite.pile };
-+	texels[1] = (float)((step.sprite.unit ? 2 : 0) | (step.sprite.pile ? 8 : 0));
++	list.pictured.back() = { step.sprite.unit, step.sprite.body };
++	texels[1] = step.sprite.unit ? 2.0f : 0.0f;
 +	texels[2] = (float)step.voxelHitOutline;
 +	texels[3] = step.voxelHitOutline ? (float)_outlineColors[step.voxelHitOutline - 1] : 0.0f;
 +	if (step.voxelHitOutline) list.effects.bodyOutlines = true;
@@ -98296,7 +98487,7 @@ index 000000000..8a7ed17f1
 +/**
 + * Records a sprite standing in the world: the card as drawSprite sets it up (keep the two alike),
 + * in the camera's frame, and the sprite's bytes.
-+ * Texel 0: kind, flags (1 lying, 2 a unit's, 4 keeps its own colours, 8 a pile's, 16 see-through), shade, depth bias.
++ * Texel 0: kind, flags (1 lying, 2 a unit's, 4 keeps its own colours, 16 see-through), shade, depth bias.
 + * Texel 2: the anchor from the eye, and how far across it is; 3: the way up the card, and how far the anchor is along
 + * the way the card faces; 4: the way the card faces, and how far ahead the anchor is along the ground.
 + * Texel 5: a sprite pixel's size across, up the card and along the floor, and the floor's height; 6: the floor's slope,
@@ -98436,8 +98627,8 @@ index 000000000..8a7ed17f1
 +	const int opacityAt = opacityMap ? pixelsAt + (int)FirstPersonGpu::Effects::atlasSpan(spriteBytes) : -1;
 +
 +	float *texels = list.add(FirstPersonGpu::Effects::Sprite, left, top, right, bottom);
-+	list.pictured.back() = { draw.unit, draw.body, draw.pile };
-+	texels[1] = (float)((lying ? 1 : 0) | (draw.unit ? 2 : 0) | (draw.unit || draw.body || draw.pile ? 4 : 0) | (draw.pile ? 8 : 0) | (seeThroughSprite ? 16 : 0));
++	list.pictured.back() = { draw.unit, draw.body };
++	texels[1] = (float)((lying ? 1 : 0) | (draw.unit ? 2 : 0) | (draw.unit || draw.body || draw.pile ? 4 : 0) | (seeThroughSprite ? 16 : 0));
 +	texels[2] = (float)draw.shade;
 +	texels[3] = (float)draw.depthBias;
 +	const double numbers[28] = {
@@ -98897,10 +99088,6 @@ index 000000000..8a7ed17f1
 +			{
 +				_pointerUnits[patchY][patchX] = pictured[notes[2] - 1].unit;
 +				_pointerBodies[patchY][patchX] = pictured[notes[2] - 1].body;
-+			}
-+			if (notes[3] && notes[3] <= pictured.size())
-+			{
-+				_pointerPiles[patchY][patchX] = pictured[notes[3] - 1].pile;
 +			}
 +		}
 +	}
@@ -107674,10 +107861,10 @@ index 000000000..019400232
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..1268cf02c
+index 000000000..5643d3ead
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7451 @@
+@@ -0,0 +1,7554 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -107820,6 +108007,116 @@ index 000000000..1268cf02c
 +		&& !floor->water && !floor->stillWater && !floor->liquidHeight && !floor->ghost;
 +}
 +
++// One projection for drawing and testing floor items. Test the original
++// pixels before blending: the last visible pile can change when a nearer
++// one fades, even with a stationary pointer (#366).
++struct FirstPersonView::SpritePlane
++{
++	double anchor[3], level[2], cardUp[3], cardFacing[3];
++	double anchorAcross, anchorFacing, columnSize, rowSize, lyingRowSize;
++	double floorHeight, floorSlope, anchorAlong, floorReach, eyeZ, floorCut, ceilingCut;
++	int anchorY, spriteHeight;
++	bool lying;
++
++	static double dot(const double a[3], const double b[3])
++	{
++		return a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
++	}
++
++	SpritePlane(const FirstPersonView &view, const SpriteDraw &draw)
++	{
++		const double *eye = view._eye;
++		eyeZ = eye[2];
++		anchor[0] = draw.world[0] - eye[0];
++		anchor[1] = draw.world[1] - eye[1];
++		anchor[2] = (draw.world[2] - eyeZ) * ZScale;
++		level[0] = std::cos(view._yaw);
++		level[1] = std::sin(view._yaw);
++		const double elevation = std::atan2(anchor[2], std::sqrt(anchor[0]*anchor[0] + anchor[1]*anchor[1]));
++		const double tilt = view.spriteCardTilt(elevation, draw.layBack, draw.unit != nullptr, draw.leanRoom);
++		const double c = std::cos(tilt), s = std::sin(tilt);
++		cardUp[0] = -s * level[0]; cardUp[1] = -s * level[1]; cardUp[2] = c;
++		cardFacing[0] = c * level[0]; cardFacing[1] = c * level[1]; cardFacing[2] = s;
++		anchorAcross = dot(anchor, view._levelRight);
++		anchorFacing = dot(anchor, cardFacing);
++		anchorY = draw.anchorY;
++		spriteHeight = draw.sprite->getHeight();
++		columnSize = draw.scale * SpritePixelX;
++		rowSize = draw.scale * ZScale * draw.standingSquash;
++		lyingRowSize = draw.scale * LyingRowVoxels;
++		floorCut = draw.floorCut;
++		ceilingCut = draw.ceilingCut;
++		// Art below the feet follows the slope towards the camera.
++		lying = draw.pose == SpritePose::Lying;
++		floorHeight = anchor[2] + SpriteFloorLift;
++		floorSlope = draw.lyingSlope * ZScale;
++		const double along = anchor[0] * level[0] + anchor[1] * level[1];
++		const double lead = lying && view._isoTurned && draw.unit ? spriteFloorLead(along, anchor[2]) : 0.0;
++		anchorAlong = along - lead;
++		floorReach = (spriteHeight - anchorY) * lyingRowSize + lead;
++	}
++
++	// Intersect the upright card or its lower rows lying on the floor.
++	bool meet(const double ray[3], bool belowAnchor, double &distance, double &spriteRow) const
++	{
++		distance = -1.0;
++		spriteRow = 0.0;
++		if (lying && belowAnchor && floorHeight >= 0.0)
++		{
++			return false;
++		}
++		// The floor's height towards the camera: floorHeight + floorSlope * (anchorAlong - along),
++		// along being how far ahead the ray's point is; where the ray comes down onto it.
++		const double rayAlong = ray[0] * level[0] + ray[1] * level[1];
++		const double descent = ray[2] + floorSlope * rayAlong;
++		if (lying && belowAnchor && descent < 0.0 && floorHeight < 0.0)
++		{
++			distance = (floorHeight + floorSlope * anchorAlong) / descent;
++			const double towardsCamera = anchorAlong - rayAlong * distance;
++			spriteRow = anchorY + towardsCamera / lyingRowSize;
++		}
++		if (spriteRow < anchorY || distance < 0.0)
++		{
++			const double facing = dot(ray, cardFacing);
++			if (facing <= 1e-9) return false;
++			distance = anchorFacing / facing;
++			const double fromAnchor[3] = { ray[0] * distance - anchor[0], ray[1] * distance - anchor[1], ray[2] * distance - anchor[2] };
++			spriteRow = anchorY - dot(fromAnchor, cardUp) / rowSize;
++			// Nothing of the card below the floor it stands on (see SpriteDraw::floorCut): the art's
++			// rows under a unit's feet would hang through the ceiling of the room below.
++			// (nor at or above the floor over its head, see SpriteDraw::ceilingCut)
++			const double pointHeight = eyeZ + ray[2] * distance / ZScale;
++			if (pointHeight < floorCut || pointHeight >= ceilingCut) return false;
++		}
++		return distance >= 1.0 && spriteRow >= 0.0 && spriteRow < spriteHeight;
++	}
++
++	// Use the same camera rays as the renderer, including when leaning.
++	// Check the centre first and tolerate a few pixels around thin edges.
++	bool underPointer(const FirstPersonView &view, const SpriteDraw &draw) const
++	{
++		const double depth = dot(anchor, view._forward);
++		if (depth < 1.0 || view._pointerX < 0 || view._pointerY < 0) return false;
++		const double anchorRise = dot(anchor, view._levelUp) / depth;
++		const double focal = view.focalPixels();
++		for (int dy : {0, -PointerReach, PointerReach})
++		for (int dx : {0, -PointerReach, PointerReach})
++		{
++			const int x = view._pointerX + dx, y = view._pointerY + dy;
++			if (x < 0 || x >= view.getWidth() || y < 0 || y >= view.getHeight()) continue;
++			const double across = (x + 0.5 - view.axisX()) / focal;
++			const double rise = (view.axisY() - y - 0.5) / focal;
++			double ray[3];
++			for (int a = 0; a < 3; ++a) ray[a] = view._forward[a] + across * view._right[a] + rise * view._up[a];
++			double distance, row;
++			if (!meet(ray, dot(ray, view._levelUp) < anchorRise, distance, row)) continue;
++			const double col = draw.anchorX + (dot(ray, view._levelRight) * distance - anchorAcross) / columnSize;
++			if (col >= 0 && col < draw.sprite->getWidth() && draw.sprite->getPixel((int)col, (int)row)) return true;
++		}
++		return false;
++	}
++};
++
 +/**
 + * Draws a sprite standing in the world: its anchor pixel at a point in voxels, at the size the
 + * isometric map draws it (a sprite pixel is 1/sqrt(2) of a voxel across and one voxel up; times
@@ -107870,8 +108167,7 @@ index 000000000..1268cf02c
 +	const Surface *sprite = draw.sprite;
 +	const int anchorX = draw.anchorX, anchorY = draw.anchorY, shade = draw.shade;
 +	const double *world = draw.world;
-+	const double depthBias = draw.depthBias, scale = draw.scale;
-+	const SpritePose pose = draw.pose;
++	const double depthBias = draw.depthBias;
 +	const SeeThroughSprite *seeThroughSprite = draw.seeThrough;
 +	// Where the anchor lands on the view, and how far away it is.
 +	double anchorScreenX, anchorScreenY, viewDepth;
@@ -107894,71 +108190,7 @@ index 000000000..1268cf02c
 +	const double viewAxisX = axisX(), viewAxisY = axisY(); // where the view axis meets the picture (its middle, but in VR)
 +	auto dot = [](const double a[3], const double b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
 +
-+	// The card, in the camera's frame (true proportions, as projectToScreen works): the anchor
-+	// from the eye; the way up the card, upright but leaning with the view's pitch up to
-+	// CardTiltMax looking down and CardTiltUpMax looking up; and the way the card faces (the
-+	// view axis, while the pitch is within that). A card standing steeply above the eye (its
-+	// feet higher than CardTiltUpMax up: a unit on a floor above, a flyer) leans towards the eye
-+	// by how much steeper it is, up to CardTiltSteepMax, so a unit straight overhead faces down
-+	// at the soldier, not edge on. (Units on the soldier's own level have their feet below the
-+	// eye: unchanged.)
-+	const double level[2] = { std::cos(_yaw), std::sin(_yaw) }; // straight ahead, along the ground
-+	const double anchor[3] = { world[0] - _eye[0], world[1] - _eye[1], (world[2] - _eye[2]) * ZScale };
-+	const double elevation = std::atan2(anchor[2], std::sqrt(anchor[0] * anchor[0] + anchor[1] * anchor[1])); // the anchor's angle above the eye
-+	const double tilt = spriteCardTilt(elevation, draw.layBack, draw.unit != nullptr, draw.leanRoom);
-+	const double cardUp[3] = { -std::sin(tilt) * level[0], -std::sin(tilt) * level[1], std::cos(tilt) };
-+	const double cardFacing[3] = { std::cos(tilt) * level[0], std::cos(tilt) * level[1], std::sin(tilt) };
-+	const double anchorAcross = dot(anchor, _levelRight), anchorFacing = dot(anchor, cardFacing);
-+	// A sprite pixel's size (camera units): across, up the card (squashed for something that
-+	// must fit under a floor), and along the floor for a lying row; and the floor lying rows lie
-+	// on, half a voxel above the anchor (eye height 0), rising towards the camera with the ground
-+	// in front of it (a step, a slope: see lyingRise), so much higher for each unit nearer.
-+	const double columnSize = scale * SpritePixelX, rowSize = scale * ZScale * draw.standingSquash, lyingRowSize = scale * LyingRowVoxels;
-+	const double floorHeight = anchor[2] + SpriteFloorLift;
-+	const double floorSlope = draw.lyingSlope * ZScale;
-+	const bool lying = pose == SpritePose::Lying;
-+	const double along = anchor[0] * level[0] + anchor[1] * level[1];
-+	const double lead = lying && _isoTurned && draw.unit ? spriteFloorLead(along, anchor[2]) : 0.0;
-+	const double anchorAlong = along - lead;
-+	const double floorReach = (spriteHeight - anchorY) * lyingRowSize + lead;
-+
-+	// Where a ray meets the sprite: the ray scaled to reach one unit ahead (so how far along it
-+	// is also the view depth), and whether it passes below the anchor. A lying sprite's lower
-+	// rows are met on the floor in front of the anchor, and never from under that floor; the
-+	// rest on the card. Gives the distance and the sprite row there; false when the ray misses
-+	// the sprite.
-+	auto meetSprite = [&](const double ray[3], bool belowAnchor, double &distance, double &spriteRow) {
-+		distance = -1.0;
-+		spriteRow = 0.0;
-+		if (lying && belowAnchor && floorHeight >= 0.0)
-+		{
-+			return false;
-+		}
-+		// The floor's height towards the camera: floorHeight + floorSlope * (anchorAlong - along),
-+		// along being how far ahead the ray's point is; where the ray comes down onto it.
-+		const double rayAlong = ray[0] * level[0] + ray[1] * level[1];
-+		const double descent = ray[2] + floorSlope * rayAlong;
-+		if (lying && belowAnchor && descent < 0.0 && floorHeight < 0.0)
-+		{
-+			distance = (floorHeight + floorSlope * anchorAlong) / descent;
-+			const double towardsCamera = anchorAlong - rayAlong * distance;
-+			spriteRow = anchorY + towardsCamera / lyingRowSize;
-+		}
-+		if (spriteRow < anchorY || distance < 0.0)
-+		{
-+			const double facing = dot(ray, cardFacing);
-+			if (facing <= 1e-9) return false;
-+			distance = anchorFacing / facing;
-+			const double fromAnchor[3] = { ray[0] * distance - anchor[0], ray[1] * distance - anchor[1], ray[2] * distance - anchor[2] };
-+			spriteRow = anchorY - dot(fromAnchor, cardUp) / rowSize;
-+			// Nothing of the card below the floor it stands on (see SpriteDraw::floorCut): the art's
-+			// rows under a unit's feet would hang through the ceiling of the room below.
-+			// (nor at or above the floor over its head, see SpriteDraw::ceilingCut)
-+			const double pointHeight = _eye[2] + ray[2] * distance / ZScale;
-+			if (pointHeight < draw.floorCut || pointHeight >= draw.ceilingCut) return false;
-+		}
-+		return distance >= 1.0 && spriteRow >= 0.0 && spriteRow < spriteHeight;
-+	};
++	const SpritePlane plane(*this, draw);
 +	// Puts one sprite pixel on the screen, shaded, where nothing nearer is drawn already, and
 +	// notes its depth so that farther sprites drawn later are hidden by it. A sprite pixel covers
 +	// whatever shone behind it, so that no longer glows (see drawLightHalos). A unit's pixel
@@ -108064,16 +108296,6 @@ index 000000000..1268cf02c
 +		}
 +		else if (depth >= depthHere) return;
 +		if (isoLevel >= 0 && isoAboveLevel(index, isoLevel)) return;
-+		// A pile's picture near the pointer, over the world behind it, solid or faint: noted on its own
-+		// (what's drawn after it doesn't take it back), so a faint pile stays faint with a unit behind.
-+		if (draw.pile)
-+		{
-+			const int pilePatchX = pixelX - _pointerX + PointerReach, pilePatchY = pixelY - _pointerY + PointerReach;
-+			if (pilePatchX >= 0 && pilePatchY >= 0 && pilePatchX <= 2 * PointerReach && pilePatchY <= 2 * PointerReach)
-+			{
-+				_pointerPiles[pilePatchY][pilePatchX] = draw.pile;
-+			}
-+		}
 +		// Smoke builds up on a pixel to its cap and no further (settings "Smoke opacity" and
 +		// "Night smoke opacity", a maximum); smoke with a cap is laid over what's there even where
 +		// it is opaque (the settings at 100), so a unit the soldier sees stays clear under it.
@@ -108156,7 +108378,7 @@ index 000000000..1268cf02c
 +		// behind the camera; the rays find what is really there).
 +		int left = width, right = 0, top = height, bottom = 0;
 +		auto addCorners = [&](const double middle[3]) {
-+			for (const double across : { -anchorX * columnSize, (spriteWidth - anchorX) * columnSize })
++			for (const double across : { -anchorX * plane.columnSize, (spriteWidth - anchorX) * plane.columnSize })
 +			{
 +				const double corner[3] = { middle[0] + _levelRight[0] * across, middle[1] + _levelRight[1] * across, middle[2] + _levelRight[2] * across };
 +				const double depth = dot(corner, _forward);
@@ -108173,16 +108395,16 @@ index 000000000..1268cf02c
 +		double topMiddle[3], bottomMiddle[3];
 +		for (int axis = 0; axis < 3; ++axis)
 +		{
-+			topMiddle[axis] = anchor[axis] + cardUp[axis] * anchorY * rowSize;
-+			bottomMiddle[axis] = anchor[axis] - cardUp[axis] * (spriteHeight - anchorY) * rowSize;
++			topMiddle[axis] = plane.anchor[axis] + plane.cardUp[axis] * anchorY * plane.rowSize;
++			bottomMiddle[axis] = plane.anchor[axis] - plane.cardUp[axis] * (spriteHeight - anchorY) * plane.rowSize;
 +		}
 +		addCorners(topMiddle);
-+		if (lying)
++		if (plane.lying)
 +		{
-+			const double farFloor[3] = { anchor[0], anchor[1], floorHeight };
-+			const double nearFloor[3] = { anchor[0] - level[0] * floorReach,
-+				anchor[1] - level[1] * floorReach, floorHeight + floorSlope * (spriteHeight - anchorY) * lyingRowSize };
-+			addCorners(anchor);
++			const double farFloor[3] = { plane.anchor[0], plane.anchor[1], plane.floorHeight };
++			const double nearFloor[3] = { plane.anchor[0] - plane.level[0] * plane.floorReach,
++				plane.anchor[1] - plane.level[1] * plane.floorReach, plane.floorHeight + plane.floorSlope * (spriteHeight - anchorY) * plane.lyingRowSize };
++			addCorners(plane.anchor);
 +			addCorners(farFloor);
 +			addCorners(nearFloor);
 +		}
@@ -108193,7 +108415,7 @@ index 000000000..1268cf02c
 +		left = std::max(0, left); top = std::max(std::max(0, bandTop), top); right = std::min(width, right); bottom = std::min(std::min(height, bandBottom), bottom);
 +		// How far up the anchor is on the image plane without the tilt: rays below that pass
 +		// below the anchor.
-+		const double anchorRise = dot(anchor, _levelUp) / dot(anchor, _forward);
++		const double anchorRise = dot(plane.anchor, _levelUp) / dot(plane.anchor, _forward);
 +		for (int pixelY = top; pixelY < bottom; ++pixelY)
 +		{
 +			const double rise = (viewAxisY - (pixelY + 0.5)) / focalLength;
@@ -108203,8 +108425,8 @@ index 000000000..1268cf02c
 +				const double ray[3] = { _forward[0] + across * _right[0] + rise * _up[0], _forward[1] + across * _right[1] + rise * _up[1],
 +					_forward[2] + across * _right[2] + rise * _up[2] };
 +				double distance, spriteRow;
-+				if (!meetSprite(ray, dot(ray, _levelUp) < anchorRise, distance, spriteRow)) continue;
-+				const int spriteX = (int)std::floor(anchorX + (dot(ray, _levelRight) * distance - anchorAcross) / columnSize);
++				if (!plane.meet(ray, dot(ray, _levelUp) < anchorRise, distance, spriteRow)) continue;
++				const int spriteX = (int)std::floor(anchorX + (dot(ray, _levelRight) * distance - plane.anchorAcross) / plane.columnSize);
 +				if (spriteX < 0 || spriteX >= spriteWidth) continue;
 +				const int spriteY = (int)std::floor(spriteRow);
 +				isoPixel = isoPartsPixel(spriteX, spriteY, spriteWidth);
@@ -108223,14 +108445,14 @@ index 000000000..1268cf02c
 +	double topPoint[3], bottomPoint[3];
 +	for (int axis = 0; axis < 3; ++axis)
 +	{
-+		topPoint[axis] = anchor[axis] + cardUp[axis] * anchorY * rowSize;
-+		bottomPoint[axis] = lying ? (axis < 2 ? anchor[axis] - level[axis] * floorReach : floorHeight)
-+			: anchor[axis] - cardUp[axis] * (spriteHeight - anchorY) * rowSize;
++		topPoint[axis] = plane.anchor[axis] + plane.cardUp[axis] * anchorY * plane.rowSize;
++		bottomPoint[axis] = plane.lying ? (axis < 2 ? plane.anchor[axis] - plane.level[axis] * plane.floorReach : plane.floorHeight)
++			: plane.anchor[axis] - plane.cardUp[axis] * (spriteHeight - anchorY) * plane.rowSize;
 +	}
 +	// (Seen from below a lying sprite's floor, the floor in front of the anchor shows above the
 +	// anchor: the card's rows still reach down to the anchor.)
 +	double bottomRow = screenRowOf(bottomPoint, height);
-+	if (lying)
++	if (plane.lying)
 +	{
 +		bottomRow = std::max(bottomRow, anchorScreenY + 1.0);
 +	}
@@ -108268,15 +108490,15 @@ index 000000000..1268cf02c
 +		const double rise = (viewAxisY - (pixelY + 0.5)) / focalLength;
 +		const double ray[3] = { _forward[0] + rise * _up[0], _forward[1] + rise * _up[1], _forward[2] + rise * _up[2] };
 +		double distance, spriteRow;
-+		if (!meetSprite(ray, pixelY + 0.5 > anchorScreenY, distance, spriteRow)) continue;
++		if (!plane.meet(ray, pixelY + 0.5 > anchorScreenY, distance, spriteRow)) continue;
 +		const int spriteY = (int)std::floor(spriteRow);
 +		if (spriteY != spanRow) findSpan(spriteY);
 +		if (spanFirst >= spanEnd) continue; // nothing coloured in this row
 +		// The screen pixels the sprite's row covers, cut down to its span's (a pixel more on each
 +		// side: each pixel's own column is worked out below, and anything outside the span is
 +		// transparent anyway, so the edges never depend on rounding).
-+		const double pixelsPerColumn = focalLength / distance * columnSize;
-+		const double rowAnchorX = viewAxisX + anchorAcross * focalLength / distance;
++		const double pixelsPerColumn = focalLength / distance * plane.columnSize;
++		const double rowAnchorX = viewAxisX + plane.anchorAcross * focalLength / distance;
 +		const int left = std::max(std::max(0, (int)std::floor(rowAnchorX - anchorX * pixelsPerColumn)),
 +			(int)std::floor(rowAnchorX + (spanFirst - anchorX) * pixelsPerColumn) - 1);
 +		const int right = std::min(std::min(width, (int)std::ceil(rowAnchorX + (spriteWidth - anchorX) * pixelsPerColumn)),
@@ -108996,7 +109218,6 @@ index 000000000..1268cf02c
 +				const int patchX = x - _pointerX + PointerReach, patchY = y - _pointerY + PointerReach;
 +				if (patchX >= 0 && patchY >= 0 && patchX <= 2 * PointerReach && patchY <= 2 * PointerReach)
 +				{
-+					if (step.sprite.pile) _pointerPiles[patchY][patchX] = step.sprite.pile;
 +					_pointerUnits[patchY][patchX] = step.sprite.unit;
 +					_pointerBodies[patchY][patchX] = step.sprite.body;
 +				}
@@ -109775,9 +109996,9 @@ index 000000000..1268cf02c
 +/// not for the body (see obliterateUnit).
 +const int OutlineShade = 13;
 +
-+/// Setting "Obliteration": a body's blood is the colour groups that are BloodGroupLeast or more of its corpse's picture and
-+/// under BloodLiveMost of the living unit's, all of its sprite sheet (see bloodOf).
-+const float BloodGroupLeast = 0.02f, BloodLiveMost = 0.01f;
++// Compare areas, not totals: a long animation must not outweigh one corpse.
++// A pigment already worn in life must grow fourfold over its strongest frame.
++const double BloodGroupLeast = 0.02, BloodLiveMost = 0.01, BloodGrowth = 4.0;
 +/// Setting "Obliteration": the colour of blood (see bloodGroup): a palette group whose middle shades (BloodShadesFrom to
 +/// BloodShadesTo) are mostly (BloodShadesLeast of them) at least BloodSaturationLeast saturated and BloodBrightnessLeast
 +/// bright, and not between BloodNotHueFrom and BloodNotHueTo degrees of hue (orange, gold and brown: skin, hair, cloth,
@@ -109922,21 +110143,58 @@ index 000000000..1268cf02c
 +	}
 +	// (the living unit's colours by group, and by hue: its coloured pixels, see BloodBodyHueNear)
 +	int liveCounts[16] = {}, live = 0, liveHues[360] = {};
++	double peak[16] = {};
 +	for (int frame = 0; frame < (int)sheet->getTotalFrames(); ++frame)
 +	{
 +		const Surface *picture = sheet->getFrame(frame);
++		int frameCounts[16] = {}, area = 0;
 +		for (int y = 0; picture && y < picture->getHeight(); ++y)
 +			for (int x = 0; x < picture->getWidth(); ++x)
 +			{
 +				const Uint8 color = picture->getPixel(x, y);
 +				if (!color) continue;
++				++frameCounts[color >> 4];
++				++area;
 +				++liveCounts[color >> 4];
 +				++live;
 +				double hue, saturation, brightness;
 +				colourHsv(palette[color], hue, saturation, brightness);
 +				if (saturation >= BloodColouredLeast && brightness >= BloodHueBrightnessLeast) ++liveHues[std::min(359, (int)hue)];
 +			}
++		if (area)
++		{
++			for (int group = 0; group < 16; ++group)
++				peak[group] = std::max(peak[group], (double)frameCounts[group] / area);
++		}
 +	}
++	// A pale ramp can also mean skin or a uniform. Use its dark violet
++	// shades only when the independent inventory art shows the same stain.
++	auto violet = [&](Uint8 colour)
++	{
++		double hue, saturation, brightness;
++		colourHsv(palette[colour], hue, saturation, brightness);
++		return hue >= 300.0 && hue <= 330.0 && saturation >= BloodSaturationLeast && brightness >= BloodHueBrightnessLeast;
++	};
++	auto inventoryConfirms = [&](int group)
++	{
++		const SurfaceSet *set = _game->getMod()->getSurfaceSet("BIGOBS.PCK", false);
++		if (!set) return false;
++		int area = 0, matches = 0;
++		for (const RuleItem *corpse : corpses)
++		{
++			if (!corpse || corpse->getBigSprite() < 0) continue;
++			const Surface *image = set->getFrame(corpse->getBigSprite());
++			for (int y = 0; image && y < image->getHeight(); ++y)
++			for (int x = 0; x < image->getWidth(); ++x)
++			{
++				const Uint8 colour = image->getPixel(x, y);
++				if (!colour || (colour & 15) >= OutlineShade) continue;
++				++area;
++				if ((colour >> 4) == group && violet(colour)) ++matches;
++			}
++		}
++		return area && matches >= 0.1 * area;
++	};
 +	// (read off a corpse's pictures: as the map draws it lying (FLOOROB.PCK); big: its inventory picture (BIGOBS.PCK))
 +	auto readCorpse = [&](SurfaceSet *pictures, bool big)
 +	{
@@ -109959,16 +110217,32 @@ index 000000000..1268cf02c
 +		{
 +			return;
 +		}
-+		bool bloodColoured[16];
-+		for (int group = 0; group < 16; ++group) bloodColoured[group] = bloodGroup(palette, group);
++		bool candidate[16] = {}, newColour[16] = {}, mixed[16] = {};
++		for (int group = 0; group < 16; ++group)
++		{
++			const double share = (double)deadCounts[group] / dead.size();
++			newColour[group] = liveCounts[group] < BloodLiveMost * live;
++			if (share < BloodGroupLeast) continue;
++			const bool grew = share >= BloodGrowth * peak[group] && !armor->getBleedImmune(false) && armor->allowsMoving();
++			candidate[group] = (newColour[group] || grew) && bloodGroup(palette, group);
++			if (!candidate[group] && !big && newColour[group])
++			{
++				// #368. A mixed palette ramp is weaker evidence. Reject skin
++				// tones and isolated dark outlines in either picture.
++				int dark = 0;
++				for (Uint8 colour : dead)
++					if ((colour >> 4) == group && violet(colour)) ++dark;
++				mixed[group] = dark * 2 >= deadCounts[group] && inventoryConfirms(group);
++			}
++		}
 +		int bloodCounts[16] = {};
 +		for (const Uint8 color : dead)
 +		{
 +			const int group = color >> 4;
++			if (!candidate[group] && !(mixed[group] && violet(color))) continue;
 +			double hue, saturation, brightness;
 +			colourHsv(palette[color], hue, saturation, brightness);
-+			if (deadCounts[group] >= BloodGroupLeast * dead.size() && liveCounts[group] < BloodLiveMost * live && bloodColoured[group]
-+				&& saturation >= BloodColouredLeast)
++			if (saturation >= BloodColouredLeast)
 +			{
 +				blood.push_back(color);
 +				++bloodCounts[group];
@@ -109977,6 +110251,10 @@ index 000000000..1268cf02c
 +		// One colour (a tester, GitHub issue #291: Final Mod Pack's Salamandron, a green body lying in red blood, bled "green, AND
 +		// red ... it should be picking only 1 color"): red, people and most beasts lying in red blood, unless the living unit is
 +		// red; else the group whose hue the living unit shows least (see BloodRedHueNear, BloodBodyHueNear).
++		// Prefer a genuinely new colour over more of an existing one.
++		bool anyNew = false;
++		for (int group = 0; group < 16; ++group)
++			if (bloodCounts[group] && newColour[group]) anyNew = true;
 +		int chosen = -1, red = -1;
 +		double chosenShare = 0.0;
 +		auto liveNear = [&](double hue, double near)
@@ -109990,7 +110268,7 @@ index 000000000..1268cf02c
 +		};
 +		for (int group = 0; group < 16; ++group)
 +		{
-+			if (!bloodCounts[group]) continue;
++			if (!bloodCounts[group] || (anyNew && !newColour[group])) continue;
 +			// (the group's hue: the mean round the circle of its coloured middle shades)
 +			double sine = 0.0, cosine = 0.0;
 +			for (int shade = BloodShadesFrom; shade <= BloodShadesTo; ++shade)
@@ -111893,13 +112171,15 @@ index 000000000..1268cf02c
 +			std::copy(standing, standing + 3, step.sprite.world);
 +			step.sprite.floorCut = _iso ? -1e9 : floorUnderside(feet); // (its art below its feet stays out of the room below)
 +			step.sprite.ceilingCut = cut;
++			step.sprite.scale = unitScale;
 +			if (hovering)
 +			{
 +				const Surface *frame = step.sprite.sprite;
-+				step.sprite.anchorY = FirstPerson::hoverAnchorY(step.sprite.anchorY, frame->getBuffer(), frame->getPitch(), room, unitScale);
++				const auto fit = FirstPerson::fitHoverSprite(step.sprite.anchorY, frame->getBuffer(), frame->getPitch(), room, unitScale);
++				step.sprite.anchorY = fit.anchor;
++				step.sprite.scale = fit.scale;
 +			}
 +			step.sprite.shade = shade;
-+			step.sprite.scale = unitScale;
 +			// The art below its feet (the front half of the floor's diamond: a snake's tail, a long
 +			// body in some facings) lies flat on the floor in front of them, as an item's does, instead
 +			// of sinking into it (a player's report, GitHub issue #31: X-Com Files' Asmodean Cobra "in
@@ -111913,6 +112193,7 @@ index 000000000..1268cf02c
 +			if (_iso && unitSize == 2) step.sprite.isoParts = &_isoParts[unit];
 +			step.sprite.layBack = _iso || eyeLevel ? 0.0 : FirstPerson::hullLayBack(unit);
 +			step.sprite.leanRoom = _iso || _isoTurned ? NoLeanLimit : cardLeanRoom(step.sprite.world);
++			const double fittedScale = step.sprite.scale;
 +			useSmoothVersion(step.sprite, !fading); // (smooth once, smooth while it's near: see useSmoothVersion; one fading, each frame its own)
 +			// (fading out over its fall, dithered, gone as it lands)
 +			if (fading) step.sprite.faint = 1.0f - fadeGone * fadeGone * (3.0f - 2.0f * fadeGone);
@@ -111920,7 +112201,7 @@ index 000000000..1268cf02c
 +			// soldier looked through meet: noted with the frame it is (see smoothPicture).
 +			if (Options::fpsSpriteHitboxes)
 +			{
-+				if (step.sprite.scale < unitScale)
++				if (step.sprite.scale < fittedScale)
 +				{
 +					SmoothPicture &noted = _smoothPictures[unit];
 +					noted.animFrame = _save->getAnimFrame();
@@ -112386,16 +112667,13 @@ index 000000000..1268cf02c
 + * Only what's drawn counts, so only units in sight, standing, and not hidden behind anything
 + * (and not one down a moment ago, still drawn falling with "Quick deaths": it's down).
 + * The same for a body lying on the floor (an unconscious unit's, see getBodyAtPointer), when
-+ * its picture is nearer the pointer than any standing unit's (a medi-kit's patient); and for the
-+ * pile whose picture is there over the world behind it, whatever is drawn in front (it turns
-+ * faint the next frame if the pointer aims past it, see drawFloorItems).
++ * its picture is nearer the pointer than any standing unit's (a medi-kit's patient).
 + */
 +void FirstPersonView::findUnitAtPointer()
 +{
 +	_unitAtPointer = nullptr;
 +	_bodyAtPointer = nullptr;
-+	_pileAtPointer = nullptr;
-+	int nearestUnit = 1 << 30, nearestBody = 1 << 30, nearestPile = 1 << 30;
++	int nearestUnit = 1 << 30, nearestBody = 1 << 30;
 +	for (int patchY = 0; patchY <= 2 * PointerReach; ++patchY)
 +	{
 +		for (int patchX = 0; patchX <= 2 * PointerReach; ++patchX)
@@ -112410,11 +112688,6 @@ index 000000000..1268cf02c
 +			{
 +				nearestBody = distanceSq;
 +				_bodyAtPointer = _pointerBodies[patchY][patchX];
-+			}
-+			if (_pointerPiles[patchY][patchX] && distanceSq < nearestPile)
-+			{
-+				nearestPile = distanceSq;
-+				_pileAtPointer = _pointerPiles[patchY][patchX];
 +			}
 +		}
 +	}
@@ -112731,8 +113004,7 @@ index 000000000..1268cf02c
 + * items of their tiles, they're drawn as one picture, put together as the map draws them, laid at
 + * the corner the four tiles share and scaled round it (a player's report: a 2x2 corpse looked
 + * chopped to pieces, each part shrunk round its own tile and standing on its own).
-+ * With the setting "See-through corpses" (off at first: the owner's), the pile pointed at (its
-+ * picture under the crosshair or the free cursor last frame, see findUnitAtPointer) is drawn
++ * With the setting "See-through corpses" (off at first: the owner's), each pile under the crosshair or free cursor is drawn
 + * faint, at the ghost opacity (setting "Ghost opacity"), while the game's line through the
 + * pointer meets something past it, not the floor it lies on (a player's report, GitHub issue
 + * #35: very tall corpses, XPiratez's, hid what a shot reaches, though the game's shots pass
@@ -112758,6 +113030,24 @@ index 000000000..1268cf02c
 +	std::sort(_itemTiles.begin(), _itemTiles.end());
 +	_itemTiles.erase(std::unique(_itemTiles.begin(), _itemTiles.end()), _itemTiles.end());
 +	return _itemTiles;
++}
++
++// Test every candidate against the current pointer. Using last frame's
++// foremost pile here made two overlapping sprites alternate on every draw.
++bool FirstPersonView::fadePile(const SpriteDraw &draw, const std::vector<Tile*> &tiles) const
++{
++	if (!Options::fpsSeeThroughCorpses || !_pointerAimed || _iso || _isoTurned || !draw.sprite) return false;
++	const Position aimTile = _pointerAim.toTile();
++	for (const Tile *tile : tiles)
++		if (tile->getPosition() == aimTile) return false;
++
++	auto distanceSquared = [&](double x, double y, double z) {
++		x -= _eye[0]; y -= _eye[1]; z -= _eye[2];
++		return x*x + y*y + z*z;
++	};
++	const double target = distanceSquared(_pointerAim.x + 0.5, _pointerAim.y + 0.5, _pointerAim.z + 0.5);
++	return target > distanceSquared(draw.world[0], draw.world[1], draw.world[2])
++		&& SpritePlane(*this, draw).underPointer(*this, draw);
 +}
 +
 +void FirstPersonView::drawFloorItems()
@@ -112900,19 +113190,6 @@ index 000000000..1268cf02c
 +		step.sprite.scale = itemScale;
 +		step.sprite.pose = SpritePose::Lying;
 +		step.sprite.pile = tilesUnder[0];
-+		// Pointed at, and aimed past (the game's line meets something on another tile, farther off
-+		// than the pile itself): faint.
-+		if (Options::fpsSeeThroughCorpses && tilesUnder[0] == _pileAtPointer && _pointerAimed)
-+		{
-+			bool ownFloor = false;
-+			for (const Tile *under : tilesUnder) ownFloor = ownFloor || under->getPosition() == _pointerAim.toTile();
-+			const double pileDistance = std::hypot(ground[0] - _eye[0], ground[1] - _eye[1], ground[2] - _eye[2]);
-+			const double aimDistance = std::hypot(_pointerAim.x + 0.5 - _eye[0], _pointerAim.y + 0.5 - _eye[1], _pointerAim.z + 0.5 - _eye[2]);
-+			if (!ownFloor && aimDistance > pileDistance)
-+			{
-+				step.sprite.seeThrough = &_faintPile;
-+			}
-+		}
 +		// An unconscious unit lying in the pile (any of a big corpse's tiles): its picture can be
 +		// pointed at (a medi-kit's patient). A unit lying there hit a moment ago (or killed where it
 +		// lay): the pile flashes as a standing unit does when hit (settings "Hit flash" and "Muzzle
@@ -113048,6 +113325,7 @@ index 000000000..1268cf02c
 +
 +			continue;
 +		}
++		if (fadePile(step.sprite, tilesUnder)) step.sprite.seeThrough = &_faintPile;
 +		useSmoothVersion(step.sprite);
 +		_drawList.push_back(step);
 +
@@ -114934,87 +115212,99 @@ index 000000000..1268cf02c
 +	const bool previewArrows = (preview & PATH_ARROWS) != 0, previewTu = (preview & PATH_TU_COST) != 0, previewEnergy = (preview & PATH_ENERGY_COST) != 0;
 +	static const int stepX[8] = { 0, 1, 1, 1, 0, -1, -1, -1 }, stepY[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
 +	const bool flat = _isoLayerPart != 1; // (the numbers, see _isoLayerPart)
-+	// (the map's tiles walked for the path's marks only while a path is shown, or the AI's traced: a walk over every tile of the
-+	// levels shown, every frame, for nothing the rest of the time, a player, GitHub issue #309)
 +	// #361. Anchor both rows to the same tile as the arrow. A lateral
 +	// collision adjustment can move a cost onto a different step after rotation.
 +	struct PathLabel { int x, y, tu, energy; Uint8 color; };
 +	double costScale = zoom;
 +	std::vector<PathLabel> labels;
-+	const bool pathShown = Options::traceAI || (_save->getPathfinding() && _save->getPathfinding()->isPathPreviewed());
++	// The GPU records lines and labels separately. Skip a pass when
++	// the player's preview settings have nothing for it to draw.
++	const bool arrows = previewArrows && _isoLayerPart != 2;
++	const bool costs = flat && font && (previewTu || previewEnergy);
++	const Pathfinding *finder = _save->getPathfinding();
++	const bool pathShown = (arrows || costs) && (Options::traceAI || (finder && finder->isPathPreviewed()));
 +	// The full font cell includes padding. Use the actual digit advance so
 +	// that ordinary 90-degree rotations keep the normal, readable size.
 +	const int digit = pathShown && font ? font->getChar('0').getCrop()->w + font->getSpacing() : 0;
-+	for (int z = _isoLowLevel; z <= (pathShown ? topLevel : _isoLowLevel - 1); ++z)
-+		for (int y = 0; y < sizeY; ++y)
-+			for (int x = 0; x < sizeX; ++x)
++	// AI tracing paints tiles independently of Pathfinding. Only that
++	// diagnostic needs a full scan of the visible floors.
++	const int plane = sizeX * sizeY;
++	const int first = std::max(0, _isoLowLevel) * plane, end = (topLevel + 1) * plane;
++	const auto *marks = pathShown && !Options::traceAI ? &finder->getPreviewTiles() : nullptr;
++	const int count = !pathShown ? 0 : marks ? (int)marks->size() : end - first;
++	for (int i = 0; i < count; ++i)
++	{
++		const int index = marks ? (*marks)[i] : first + i;
++		if (index < first) continue;
++		if (index >= end) break;
++		const Tile *tile = _save->getTile(index);
++		if (tile->getPreview() == -1 || !tile->isDiscovered(O_FLOOR)) continue;
++		const Position pos = tile->getPosition();
++		const int x = pos.x, y = pos.y, z = pos.z;
++		const Uint8 color = (Uint8)((tile->getMarkerColor() & 15) << 4 | 3);
++		const float middle[3] = { x * 16.0f + 8.0f, y * 16.0f + 8.0f, floorOf(tile, z) };
++		const int way = tile->getPreview();
++		if (!arrows)
++		{
++			// (numbers alone)
++		}
++		else if (way >= 0 && way < 8)
++		{
++			float length = std::sqrt((float)(stepX[way] * stepX[way] + stepY[way] * stepY[way]));
++			const float along[2] = { stepX[way] / length, stepY[way] / length }, aside[2] = { -along[1], along[0] };
++			const float tail[3] = { middle[0] - along[0] * 4.0f, middle[1] - along[1] * 4.0f, middle[2] };
++			const float tip[3] = { middle[0] + along[0] * 5.0f, middle[1] + along[1] * 5.0f, middle[2] };
++			const float wingA[3] = { tip[0] - along[0] * 3.0f + aside[0] * 2.5f, tip[1] - along[1] * 3.0f + aside[1] * 2.5f, middle[2] };
++			const float wingB[3] = { tip[0] - along[0] * 3.0f - aside[0] * 2.5f, tip[1] - along[1] * 3.0f - aside[1] * 2.5f, middle[2] };
++			drawLine3D(tail, tip, color, 2, 1.0f, 0.0f, 0, 1 << 30, false, false);
++			drawLine3D(wingA, tip, color, 2, 1.0f, 0.0f, 0, 1 << 30, false, false);
++			drawLine3D(wingB, tip, color, 2, 1.0f, 0.0f, 0, 1 << 30, false, false);
++		}
++		else
++		{
++			// (up or down: a ring on the floor)
++			for (int corner = 0; corner < 8; ++corner)
 +			{
-+				Tile *tile = _save->getTile(Position(x, y, z));
-+				if (!tile || tile->getPreview() == -1 || !tile->isDiscovered(O_FLOOR)) continue;
-+				const Uint8 color = (Uint8)((tile->getMarkerColor() & 15) << 4 | 3);
-+				const float middle[3] = { x * 16.0f + 8.0f, y * 16.0f + 8.0f, floorOf(tile, z) };
-+				const int way = tile->getPreview();
-+				if (!previewArrows)
++				const double a0 = corner * Pi / 4.0, a1 = (corner + 1) * Pi / 4.0;
++				const float from[3] = { (float)(middle[0] + std::cos(a0) * 4.0), (float)(middle[1] + std::sin(a0) * 4.0), middle[2] };
++				const float to[3] = { (float)(middle[0] + std::cos(a1) * 4.0), (float)(middle[1] + std::sin(a1) * 4.0), middle[2] };
++				drawLine3D(from, to, color, 2, 1.0f, 0.0f, 0, 1 << 30, false, false);
++			}
++		}
++		const bool showTu = previewTu && tile->getTUMarker() > -1, showEnergy = previewEnergy && tile->getEnergyMarker() > -1;
++		if (costs && (showTu || showEnergy))
++		{
++			double screenX, screenY, depth;
++			const double at[3] = { middle[0], middle[1], middle[2] };
++			if (!projectToScreen(at, screenX, screenY, depth)) continue;
++			// #364. Fit the whole route before viewport clipping. A pair
++			// fits when separated along either axis. Comparing against a
++			// rounded zoom here made the whole path jump in and out of
++			// its smaller size as horizontal clearance crossed a pixel.
++			if (costScale > 1 && showTu && showEnergy && way >= 0 && way < 8)
++			{
++				const Position next(x + stepX[way], y + stepY[way], z);
++				const Tile *to = _save->getTile(next);
++				if (to && to->getPreview() >= 0 && to->isDiscovered(O_FLOOR))
 +				{
-+					// (numbers alone)
-+				}
-+				else if (way >= 0 && way < 8)
-+				{
-+					float length = std::sqrt((float)(stepX[way] * stepX[way] + stepY[way] * stepY[way]));
-+					const float along[2] = { stepX[way] / length, stepY[way] / length }, aside[2] = { -along[1], along[0] };
-+					const float tail[3] = { middle[0] - along[0] * 4.0f, middle[1] - along[1] * 4.0f, middle[2] };
-+					const float tip[3] = { middle[0] + along[0] * 5.0f, middle[1] + along[1] * 5.0f, middle[2] };
-+					const float wingA[3] = { tip[0] - along[0] * 3.0f + aside[0] * 2.5f, tip[1] - along[1] * 3.0f + aside[1] * 2.5f, middle[2] };
-+					const float wingB[3] = { tip[0] - along[0] * 3.0f - aside[0] * 2.5f, tip[1] - along[1] * 3.0f - aside[1] * 2.5f, middle[2] };
-+					drawLine3D(tail, tip, color, 2, 1.0f, 0.0f, 0, 1 << 30, false, false);
-+					drawLine3D(wingA, tip, color, 2, 1.0f, 0.0f, 0, 1 << 30, false, false);
-+					drawLine3D(wingB, tip, color, 2, 1.0f, 0.0f, 0, 1 << 30, false, false);
-+				}
-+				else
-+				{
-+					// (up or down: a ring on the floor)
-+					for (int corner = 0; corner < 8; ++corner)
++					const double point[3] = { next.x * 16.0 + 8.0, next.y * 16.0 + 8.0, floorOf(to, z) };
++					double nx, ny;
++					if (isoViewOf(point, nx, ny))
 +					{
-+						const double a0 = corner * Pi / 4.0, a1 = (corner + 1) * Pi / 4.0;
-+						const float from[3] = { (float)(middle[0] + std::cos(a0) * 4.0), (float)(middle[1] + std::sin(a0) * 4.0), middle[2] };
-+						const float to[3] = { (float)(middle[0] + std::cos(a1) * 4.0), (float)(middle[1] + std::sin(a1) * 4.0), middle[2] };
-+						drawLine3D(from, to, color, 2, 1.0f, 0.0f, 0, 1 << 30, false, false);
++						const int largest = std::max({tile->getTUMarker(), tile->getEnergyMarker(), to->getTUMarker(), to->getEnergyMarker()});
++						const int digits = largest >= 100 ? 3 : 2;
++						const double across = std::abs(nx - screenX) / std::max(1, digits * digit);
++						const double down = std::abs(ny - screenY) / 15.0;
++						costScale = std::clamp(std::max(across, down), 1.0, costScale);
 +					}
-+				}
-+				const bool showTu = previewTu && tile->getTUMarker() > -1, showEnergy = previewEnergy && tile->getEnergyMarker() > -1;
-+				if (flat && font && (showTu || showEnergy))
-+				{
-+					double screenX, screenY, depth;
-+					const double at[3] = { middle[0], middle[1], middle[2] };
-+					if (!projectToScreen(at, screenX, screenY, depth)) continue;
-+					// #364. Fit the whole route before viewport clipping. A pair
-+					// fits when separated along either axis. Comparing against a
-+					// rounded zoom here made the whole path jump in and out of
-+					// its smaller size as horizontal clearance crossed a pixel.
-+					if (costScale > 1 && showTu && showEnergy && way >= 0 && way < 8)
-+					{
-+						const Position next(x + stepX[way], y + stepY[way], z);
-+						const Tile *to = _save->getTile(next);
-+						if (to && to->getPreview() >= 0 && to->isDiscovered(O_FLOOR))
-+						{
-+							const double point[3] = { next.x * 16.0 + 8.0, next.y * 16.0 + 8.0, floorOf(to, z) };
-+							double nx, ny;
-+							if (isoViewOf(point, nx, ny))
-+							{
-+								const int largest = std::max({tile->getTUMarker(), tile->getEnergyMarker(), to->getTUMarker(), to->getEnergyMarker()});
-+								const int digits = largest >= 100 ? 3 : 2;
-+								const double across = std::abs(nx - screenX) / std::max(1, digits * digit);
-+								const double down = std::abs(ny - screenY) / 15.0;
-+								costScale = std::clamp(std::max(across, down), 1.0, costScale);
-+							}
-+						}
-+					}
-+					if (screenX < 0 || screenX >= getWidth() || screenY < 0 || screenY >= getHeight()) continue;
-+					labels.push_back({ (int)std::lround(screenX), (int)std::lround(screenY),
-+						showTu ? tile->getTUMarker() : -1, showEnergy ? tile->getEnergyMarker() : -1,
-+						(Uint8)((tile->getMarkerColor() & 15) << 4 | 1) });
 +				}
 +			}
++			if (screenX < 0 || screenX >= getWidth() || screenY < 0 || screenY >= getHeight()) continue;
++			labels.push_back({ (int)std::lround(screenX), (int)std::lround(screenY),
++				showTu ? tile->getTUMarker() : -1, showEnergy ? tile->getEnergyMarker() : -1,
++				(Uint8)((tile->getMarkerColor() & 15) << 4 | 1) });
++		}
++	}
 +
 +	// The blaster's waypoints: a mark on each, its number, and the way the missile will fly from one to the next.
 +	std::vector<Position> *waypoints = _map->getWaypoints();

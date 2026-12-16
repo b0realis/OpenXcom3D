@@ -598,7 +598,10 @@ void FirstPersonMode::drawDeck(SDL_Surface *screen)
 	if (!_deck.overlay || _deck.cacheKey != key)
 	{
 		auto &card = _deck.overlay;
-		card.reset(new Surface(w, h));
+		if (!card || card->getWidth() != w || card->getHeight() != h)
+			card.reset(new Surface(w, h));
+		else
+			card->clear();
 		_deck.cacheKey = key;
 		auto *palette = _state->getPalette();
 		card->setPalette(palette);
@@ -636,11 +639,16 @@ void FirstPersonMode::drawDeck(SDL_Surface *screen)
 			{
 				const int r = x*x + y*y;
 				if (r > 96*96) continue;
-				const int sector = direction(x,y);
-				const bool selected = r <= 39*39 ? _deck.sector < 0 : sector == _deck.sector;
-				const bool edge = r >= 94*94 || (r >= 39*39 && r < 41*41);
-				const bool inset = selected && (r >= 91*91 || (r >= 36*36 && r < 43*43));
-				card->setPixel(x0+x,y0+y, (edge || inset) ? (selected ? gold+3 : rim) : dark);
+				// Only the two rings change with the selected sector. Avoid
+				// computing an angle for every pixel of the solid background.
+				Uint8 color = dark;
+				if (r >= 91*91 || (r >= 36*36 && r < 43*43))
+				{
+					const bool selected = r <= 39*39 ? _deck.sector < 0 : direction(x,y) == _deck.sector;
+					if (selected) color = gold + 3;
+					else if (r >= 94*94 || (r >= 39*39 && r < 41*41)) color = rim;
+				}
+				card->setPixel(x0+x,y0+y,color);
 			}
 			for (int i=0; i<8; ++i)
 			{

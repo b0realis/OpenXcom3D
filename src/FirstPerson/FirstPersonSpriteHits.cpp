@@ -425,14 +425,21 @@ double startCard(SavedBattleGame *save, const BattleUnit *unit, SpriteCard &card
 
 // Keep the outline and mirror in step with the displayed frame. A floor that is too near to
 // be a real ceiling (stairs, movement between levels) is ignored just as in ceilingOver.
-void fitHoverCard(SavedBattleGame *save, SpriteCard &card, double scale)
+double fitHoverCard(SavedBattleGame *save, SpriteCard &card, double scale)
 {
 	const BattleUnit *unit = card.unit;
-	if (unit->getFloatHeight() <= 0 || unit->getStatus() == STATUS_COLLAPSING) return;
+	if (unit->getFloatHeight() <= 0 || unit->getStatus() == STATUS_COLLAPSING) return scale;
 	const double room = FirstPersonView::unitCeiling(save, unit, card.anchor[2]) - card.anchor[2];
-	if (room >= card.anchorY * scale || room < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight())) return;
+	if (room >= card.anchorY * scale || room < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight())) return scale;
 	const auto &picture = card.picture ? *card.picture : pictureOf(save, unit, 0, true).pixels;
-	card.anchorY = hoverAnchorY(card.anchorY, picture.data(), SpriteBufferSize, room, scale);
+	const auto fit = fitHoverSprite(card.anchorY, picture.data(), SpriteBufferSize, room, scale);
+	card.anchorY = fit.anchor;
+	if (fit.scale != scale)
+	{
+		for (double &axis : card.column) axis *= fit.scale / scale;
+		for (double &axis : card.row) axis *= fit.scale / scale;
+	}
+	return fit.scale;
 }
 
 /**
@@ -1137,7 +1144,7 @@ bool mirrorCard(SavedBattleGame *save, const BattleUnit *unit, MirrorCard &card)
 	}
 	SpriteCard standing;
 	card.scale = startCard(save, unit, standing);
-	fitHoverCard(save, standing, card.scale);
+	card.scale = fitHoverCard(save, standing, card.scale);
 	std::copy(standing.anchor, standing.anchor + 3, card.anchor);
 	card.anchorX = standing.anchorX;
 	card.anchorY = standing.anchorY;
@@ -1145,11 +1152,11 @@ bool mirrorCard(SavedBattleGame *save, const BattleUnit *unit, MirrorCard &card)
 	return true;
 }
 
-int hoverAnchorY(int anchor, const Uint8 *pixels, int pitch, double room, double scale)
+HoverFit fitHoverSprite(int anchor, const Uint8 *pixels, int pitch, double room, double scale)
 {
-	// Most art fits. For high frames such as X-Piratez's Academy Drone, spend just enough
-	// transparent space below the disc to show its crown. Never put it on or through the floor.
-	if (room >= anchor * scale || room <= 0.0 || scale <= 0.0) return anchor;
+	const HoverFit unchanged{anchor, scale};
+	if (room >= anchor * scale || room <= 0.0 || scale <= 0.0 || !pixels
+		|| anchor <= 0 || anchor >= SpriteBufferSize || pitch < SpriteBufferSize) return unchanged;
 	const int limit = anchor - (int)std::floor(room / scale);
 	auto blank = [&](int row) {
 		const Uint8 *line = pixels + row * pitch;
@@ -1157,11 +1164,18 @@ int hoverAnchorY(int anchor, const Uint8 *pixels, int pitch, double room, double
 	};
 	int top = 0;
 	while (top < limit && blank(top)) ++top;
-	if (top == limit) return anchor;
-	const int target = anchor - (limit - top);
-	int bottom = SpriteBufferSize - 1;
-	while (bottom >= std::max(0, target - 1) && blank(bottom)) --bottom;
-	return std::min(anchor, std::max(target, bottom + 2));
+	if (top == limit) return unchanged;
+
+	// Rows below the floor diamond can contain a detached shadow or even
+	// the next frame's pixels (#367). They do not occupy air in this room.
+	// Never lower a frame that actually reaches the ground.
+	if (!blank(anchor) || !blank(anchor - 1)) return unchanged;
+	int bottom = anchor - 2;
+	while (bottom > top && blank(bottom)) --bottom;
+	const int fitted = std::max(anchor - (limit - top), bottom + 2);
+	// Move first. Only if the body itself is taller than the remaining
+	// space, allow a modest uniform reduction, preserving its proportions.
+	return { fitted, std::clamp(room / (fitted - top), scale * 0.85, scale) };
 }
 
 /**

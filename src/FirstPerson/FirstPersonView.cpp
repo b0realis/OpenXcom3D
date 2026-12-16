@@ -1737,7 +1737,6 @@ void FirstPersonView::drawPass()
 	_blendedCount = 0;
 	std::fill(&_pointerUnits[0][0], &_pointerUnits[0][0] + sizeof(_pointerUnits) / sizeof(_pointerUnits[0][0]), nullptr);
 	std::fill(&_pointerBodies[0][0], &_pointerBodies[0][0] + sizeof(_pointerBodies) / sizeof(_pointerBodies[0][0]), nullptr);
-	std::fill(&_pointerPiles[0][0], &_pointerPiles[0][0] + sizeof(_pointerPiles) / sizeof(_pointerPiles[0][0]), nullptr);
 	// (VR's second eye: the hits were watched for the first already, once a frame)
 	if (!_replayPass) { PassTimer pass(passTimes, 1); watchUnits(); }
 	if (_iso)

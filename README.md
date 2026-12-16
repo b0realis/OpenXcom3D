@@ -41,7 +41,9 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 **But be careful!** It can be a traumatic experience.
 
-## 1.20 Experimental 2
+## 1.20 Experimental 3
+
+The first-person minimap distinguishes steps from blocked props. Aligned barrels fade together, floating aliens fit under low ceilings and the Betarian leaves purple stains. Cancelling a route clears its markers even after the path changes.
 
 Large chain reactions run more smoothly, especially in X-Piratez’s Chem Town. This build also fixes unseen fixed turrets interrupting hidden movement in The X-Com Files and path numbers changing size abruptly during 3DIso zoom.
 
@@ -49,7 +51,7 @@ Large chain reactions run more smoothly, especially in X-Piratez’s Chem Town. 
 
 **Shift+Q** opens the command wheel with a mouse. The wheel shows shot cost and TU left. An optional blue **Friendly fire?** prompt appears near the first-person crosshair when the preview puts a teammate at risk.
 
-Try the new first-person sprites for vehicles and turrets. With **Voxel units** off, walk around a vehicle and watch its turret turn. With the option on, look for changes to creature shapes and walking animations. [Test build and notes](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-2) · [Stable 1.19](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19)
+Try the new first-person sprites for vehicles and turrets. With **Voxel units** off, walk around a vehicle and watch its turret turn. With the option on, look for changes to creature shapes and walking animations. [Test build and notes](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-3) · [Stable 1.19](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19)
 
 ## New in 1.19
 

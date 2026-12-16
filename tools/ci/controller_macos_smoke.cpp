@@ -85,6 +85,7 @@ struct FpsLine {friend auto member(FpsLine);};template struct Access<FpsLine,&Fp
 struct FpsMs {friend auto member(FpsMs);};template struct Access<FpsMs,&FpsCounter::_ms>;
 struct DrawCosts {friend auto member(DrawCosts);};template struct Access<DrawCosts,&FirstPersonView::drawIsoLayer>;
 struct DrawSleep {friend auto member(DrawSleep);};template struct Access<DrawSleep,&FirstPersonView::drawDownedIcons>;
+struct PreviewTiles {friend auto member(PreviewTiles);};template struct Access<PreviewTiles,&Pathfinding::_previewTiles>;
 struct PreviewPath {friend auto member(PreviewPath);};template struct Access<PreviewPath,&Pathfinding::_pathPreviewed>;
 
 // Run last in the disposable battle. One known tile isolates the projected
@@ -104,6 +105,7 @@ static void checkTileMarkers(BattlescapeState *bs, SavedBattleGame *battle, Batt
  tile->setTUMarker(40);
  tile->setEnergyMarker(60);
  tile->setMarkerColor(8);
+ (finder->*member(PreviewTiles{})).assign(1,battle->getTileIndex(at));
  finder->*member(PreviewPath{})=true;
  for(int angle:{0,45,90,135,180,225,270,315}){
   view->setIsoTurn(angle);view->setIsoCamera(left,top,at.z,at.z,at.z);
@@ -117,7 +119,7 @@ static void checkTileMarkers(BattlescapeState *bs, SavedBattleGame *battle, Batt
            "#361 path costs centred on the same step with or without arrows");
   }
  }
- finder->*member(PreviewPath{})=false;
+ finder->removePreview();
  walker->instaFalling();
  battle->createItemForTile(walker->getArmor()->getCorpseBattlescape().front(),tile,walker);
  Options::fpsDownedIcons=2;
@@ -359,7 +361,41 @@ int main(int argc,char **argv){try{
   if(tile->getPreview()!=-1&&tile->getTUMarker()>=0&&tile->getEnergyMarker()>=0)++marked;
  }
  require(marked>0,"both TU and energy are available without arrows");
+ auto route=finder->copyPath();
+ std::reverse(route.begin(),route.end());
+ auto painted=[&](){
+  std::vector<int> tiles;
+  for(int i=0;i<battle->getMapSizeXYZ();++i)
+   if(battle->getTile(i)->getPreview()!=-1)tiles.push_back(i);
+  return tiles;
+ };
+ const auto footprint=painted();
+ require(!footprint.empty()&&footprint==finder->getPreviewTiles(),"preview index matches actual tiles in map order");
+ finder->refreshPath();
+ require(painted()==footprint&&finder->getPreviewTiles()==footprint,"refresh does not duplicate steps");
+ require(!finder->previewPath(),"same route can still be confirmed");
  require(battleGame->cancelCurrentAction()&&!finder->isPathPreviewed(),"right click cancels the preview");
+ require(painted().empty()&&finder->getPreviewTiles().empty(),"ordinary cancel clears marks and index");
+ finder->setPath(walker,route);
+ require(finder->previewPath()&&painted()==footprint,"route can be previewed again");
+ // A failed search or an interrupted walk can clear the working path
+ // before the map gets the cancel event.
+ finder->abortPath();
+ require(battleGame->cancelCurrentAction()&&!finder->isPathPreviewed()&&painted().empty(),"cancel survives a discarded route");
+ for(int i:footprint){
+  auto *tile=battle->getTile(i);
+  if(tile->getTUMarker()!=-1 || tile->getEnergyMarker()!=-1 || tile->getMarkerColor()!=0)
+   throw std::runtime_error("cancel left costs behind");
+ }
+ auto partial=route;
+ partial.push_back(10); // endpoint marker, never a valid movement direction
+ const auto previewReserve=battleGame->getReservedAction();
+ finder->setPath(walker,partial);
+ finder->previewPath();
+ require(!finder->isPathPreviewed()&&painted().empty()&&finder->getPreviewTiles().empty()
+         &&battleGame->getReservedAction()==previewReserve&&walker->getTimeUnits()==oldTU&&walker->getPosition()==start,
+         "invalid step removes partial preview and restores the reserve");
+ finder->abortPath();
  Options::battleNewPreviewPath=oldPreview;
  Options::fpsDoomIdclip=oldClip;
  const auto previousMods=SDL_GetModState();
