@@ -100,9 +100,9 @@ void paintStun(Surface &row, int center, Uint8 color)
 	}
 }
 
-/// Side-on HANDOB art faces right. Rotate only the inventory fallback (each pixel of the
-/// smaller picture the nearest solid one of its footprint, so thin barrels stay); a cross where it has none.
-void paintIcon(Surface &row, const Surface *sprite, int x, int room, Uint8 fallbackColor, bool rotate)
+/// Turn the inventory silhouette clockwise so the top points right. Hand sprites
+/// can be foreshortened. Sample solid pixels to preserve thin details at feed size.
+void paintIcon(Surface &row, const Surface *sprite, int x, int room, Uint8 fallbackColor)
 {
 	int left = sprite ? sprite->getWidth() : 0, top = sprite ? sprite->getHeight() : 0, right = -1, bottom = -1;
 	if (sprite)
@@ -124,7 +124,7 @@ void paintIcon(Surface &row, const Surface *sprite, int x, int room, Uint8 fallb
 		return;
 	}
 	const int sw = right - left + 1, sh = bottom - top + 1;
-	const int iw = rotate ? sh : sw, ih = rotate ? sw : sh;
+	const int iw = sh, ih = sw; // (turned: the picture's top left pixel is the icon's top right)
 	const double scale = std::min((double)room / iw, (double)(row.getHeight() - 2) / ih);
 	const int w = std::max(1, (int)std::lround(iw * scale)), h = std::max(1, (int)std::lround(ih * scale));
 	const int originX = x + (room - w) / 2, originY = (row.getHeight() - h) / 2;
@@ -139,7 +139,7 @@ void paintIcon(Surface &row, const Surface *sprite, int x, int room, Uint8 fallb
 			for (int v = v0; v < v1; ++v)
 				for (int u = u0; u < u1; ++u)
 				{
-					const Uint8 pixel = rotate ? sprite->getPixel(left + v, bottom - u) : sprite->getPixel(left + u, top + v);
+					const Uint8 pixel = sprite->getPixel(left + v, bottom - u);
 					const int du = 2 * u - (u0 + u1 - 1), dv = 2 * v - (v0 + v1 - 1), distance = du * du + dv * dv;
 					if (pixel && distance < bestDistance) { bestDistance = distance; ink = pixel; }
 				}
@@ -290,13 +290,7 @@ void FirstPersonKillFeed::renderRow(Row &row, int width, const SDL_Color *palett
 	// #370. Unknown attackers keep their identity and equipment hidden.
 	const RuleItem *item = row.cause == CauseNone ? mod->getItem(row.weapon) : nullptr;
 	const Surface *sprite = nullptr;
-	// Direction 1 is horizontal in the isometric projection. Retain the
-	// broadside inventory silhouette of swinging melee items.
-	if (item && item->getBattleType() != BT_MELEE && item->getHandSprite() >= 0)
-		if (SurfaceSet *hand = mod->getSurfaceSet("HANDOB.PCK", false))
-			sprite = hand->getFrame(item->getHandSprite() + 1);
-	const bool rotate = !sprite;
-	if (!sprite && item && item->getBigSprite() >= 0)
+	if (item && item->getBigSprite() >= 0)
 		if (SurfaceSet *inventory = mod->getSurfaceSet("BIGOBS.PCK", false))
 			sprite = inventory->getFrame(item->getBigSprite());
 	const int extra = row.stunned && sprite ? 16 : 0;
@@ -321,7 +315,7 @@ void FirstPersonKillFeed::renderRow(Row &row, int width, const SDL_Color *palett
 	const int iconX = FeedPadding + attackerSpace, cx = iconX + FeedIconRoom / 2, cy = height / 2;
 	if (row.stunned)
 	{
-		if (sprite) paintIcon(*row.image, sprite, iconX, FeedIconRoom, nearestIndex(palette, FeedCrossRgb), rotate);
+		if (sprite) paintIcon(*row.image, sprite, iconX, FeedIconRoom, nearestIndex(palette, FeedCrossRgb));
 		paintStun(*row.image, extra ? iconX + FeedIconRoom + extra / 2 : cx, nearestIndex(palette, FeedStunRgb));
 	}
 	else if (row.cause == CauseBleeding)
@@ -360,7 +354,7 @@ void FirstPersonKillFeed::renderRow(Row &row, int width, const SDL_Color *palett
 	}
 	else
 	{
-		paintIcon(*row.image, sprite, iconX, FeedIconRoom, nearestIndex(palette, FeedCrossRgb), rotate);
+		paintIcon(*row.image, sprite, iconX, FeedIconRoom, nearestIndex(palette, FeedCrossRgb));
 	}
 	paintName(*row.image, victim, iconX + FeedIconRoom + extra + FeedGap, v, palette, row.victimRgb);
 	row.screenWidth = width;
