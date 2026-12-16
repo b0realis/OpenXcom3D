@@ -100,6 +100,16 @@ public:
 
 }
 
+// Only the soldier behind the camera feels the impact. A hidden shooter
+// gives a rough direction, never a floor, range or target marker.
+void FirstPersonMode::incomingHit(BattlescapeState *state, const BattleUnit *target, const BattleUnit *source)
+{
+	auto *mode = state ? state->_firstPerson : nullptr;
+	if (!mode || !mode->isActive() || mode->_trackedUnit != target || !source || source == target || !target) return;
+	const Position from = source->getPosition() - target->getPosition();
+	mode->_minimap.incoming(*target, from.x, from.y, source->getVisible() ? from.z : 0, true);
+}
+
 /**
  * An enemy shot whizzed past close by (the 3D view notices it, see
  * FirstPersonView::getNearMissTick): hear it go past on its side, and flinch. Called every frame;
@@ -114,6 +124,11 @@ void FirstPersonMode::checkNearMiss()
 		return;
 	}
 	_nearMissSeen = nearMissTick;
+	if (_trackedUnit && SDL_GetTicks() - nearMissTick < 200)
+	{
+		const auto &from = _view->nearMissBearing();
+		_minimap.incoming(*_trackedUnit, from.x, from.y, std::abs(from.z) >= 5 ? from.z : 0, false);
+	}
 
 	// Which way it passed, from the eye (on the map's x and y), as an angle from where the view
 	// looks: 0 ahead, 90 right, in 0..360 degrees (the 720 keeps it positive for the modulo).

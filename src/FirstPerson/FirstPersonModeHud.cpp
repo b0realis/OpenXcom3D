@@ -938,9 +938,10 @@ void FirstPersonMode::fillHandLine(Text *nameText, Text *ammoText, BattleUnit *u
  * @param loaded Set to false when the gun has no rounds loaded for that mode.
  * @param tagColor If not null, set to the ammo tag's colour (the text's secondary colour: the tag
  *   sits between two Unicode::TOK_COLOR_FLIP), a palette index; left alone without a tag.
- * @return The ammo text; empty for an item that isn't a gun.
+ * @param compact Only show the loaded slot in the command window.
+ * @return The ammo text, empty for an item that isn't a gun.
  */
-std::string FirstPersonMode::ammoLabel(const BattleUnit *unit, const BattleItem *weapon, BattleActionType mode, bool &loaded, int *tagColor) const
+std::string FirstPersonMode::ammoLabel(const BattleUnit *unit, const BattleItem *weapon, BattleActionType mode, bool &loaded, int *tagColor, bool compact) const
 {
 	loaded = true;
 	const RuleItem *rules = weapon->getRules();
@@ -1020,7 +1021,7 @@ std::string FirstPersonMode::ammoLabel(const BattleUnit *unit, const BattleItem 
 	}
 
 	// Rounds built into the gun: no clips to count.
-	if (rules->getCompatibleAmmoForSlot(slot)->empty())
+	if (compact || rules->getCompatibleAmmoForSlot(slot)->empty())
 	{
 		return text;
 	}
@@ -2238,7 +2239,7 @@ void FirstPersonMode::updateMinimap(BattleUnit *unit)
 	}
 	title->setVisible(true);
 	_minimap.draw(*_save, *unit, _eyeX/16, _eyeY/16, _view->getYawDegrees(), fieldOfViewNow(),
-		_zoom > 1.01 || _shotAimLeft || unit->getStatus() == STATUS_AIMING);
+		_zoom > 1.01 || _shotAimLeft || unit->getStatus() == STATUS_AIMING, _state->_map->getProjectile());
 }
 
 /**

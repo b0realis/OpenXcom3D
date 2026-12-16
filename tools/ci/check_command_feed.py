@@ -57,8 +57,24 @@ void checkedMove(void *dst,const void *src,size_t bytes) {
 program += method('void FirstPersonMode::filterDrone(').replace('std::memmove(', 'checkedMove(')
 if len(sys.argv) == 1:
     program += method('static double feedFollowPosition(')
+    # Exercise the actual pose transitions without constructing a renderer.
+    program += 'struct Drone { enum Maximised { MAX_NONE, MAX_DRONE }; Maximised maximised=MAX_NONE; bool iso=true;\n'
+    program += source[source.index('int miniScale ='):source.index('void snap()')]
+    program += method('void snap()') + method('void maximise(bool') + method('double zoom() const')
     program += r'''
+};
 void timing(){
+ Drone d;
+ for(int scale : {1,2})for(double angle : {-357.,-150.,-41.,16.,57.,122.,285.}){
+  d.miniScale=scale; d.maximise(true); d.freeCamera=true;
+  d.turn=angle;d.tilt=17;d.freeZoom=1.5;d.drag.button=3;
+  require(d.zoom()==1.5,"FREE zoom not applied");
+  d.maximise(false);
+  require(!d.freeCamera && !d.drag.button && !d.tilt,"Small drone retained FREE controls");
+  require(std::abs(std::remainder(d.turn-angle,360.))<=45 && std::fmod(d.turn,90.)==0,"Wrong quarter turn");
+  require(d.zoom()==(scale==1?.75:.5),"Lost compact drone zoom");
+ }
+ d.iso=false;require(d.zoom()==1.,"Zoom leaked into the classic drone");
  int cases=0;
  for(int hz:{10,20,30,60,120,144,240})for(double target:{-100.,-.5,.5,100.}){
   double at=0,t=0;

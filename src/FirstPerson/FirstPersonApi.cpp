@@ -1655,8 +1655,10 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsMapCamera", &fpsMapCamera, 1, "STR_FPS_MAP_CAMERA", category));
 	// The navigation inset is independent of the full-screen map and graphics presets.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimap", &fpsMinimap, 0, "STR_FPS_MINIMAP", category));
-	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimapStyle", &fpsMinimapStyle, 0, "STR_FPS_MINIMAP_STYLE", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimapStyle", &fpsMinimapStyle, 1, "STR_FPS_MINIMAP_STYLE", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimapOrientation", &fpsMinimapOrientation, 0, "STR_FPS_MINIMAP_ORIENTATION", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimapRange", &fpsMinimapRange, 0, "STR_FPS_MINIMAP_RANGE", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimapAlerts", &fpsMinimapAlerts, true, "STR_FPS_MINIMAP_ALERTS", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimapTrail", &fpsMinimapTrail, true, "STR_FPS_MINIMAP_TRAIL", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsTacticalMap", &fpsTacticalMap, true, "STR_FPS_TACTICAL_MAP", category));
 	// The tactical map from the isometric battlescape too, in place of the game's own map screen (a player, GitHub
@@ -1881,6 +1883,8 @@ void createOptions(std::vector<OptionInfo> &options)
 	// The isometric map as a command post's screens (see CommandFeed; the owner: "Live command feed - herein the iso mode
 	// is replaced with realistic combat dashboard"): the soldiers' helmet cameras in a row along the top, the map below as
 	// a drone's feed, black and white with static, and the tactical map beside it. Experimental, off by default.
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsFeedNative", &fpsFeedNative, true, "STR_FPS_FEED_NATIVE", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsFeedMiniHud", &fpsFeedMiniHud, true, "STR_FPS_FEED_MINI_HUD", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsCommandFeed", &fpsCommandFeed, false, "STR_FPS_COMMAND_FEED", category));
 	// The bodies twice as fine: a quarter of a voxel a cell, from the sprites enlarged twice (the owner: "Lets go with 2x").
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsMuzzleFlash", &fpsMuzzleFlash, true, "STR_FPS_MUZZLE_FLASH", category));
@@ -2614,6 +2618,11 @@ void unitHitLanded(SavedBattleGame *save, BattleUnit *unit, const Position &rela
 	{
 		return;
 	}
+	// Use the confirmed impact, including absorbed hits. Bleeding, fire ticks
+	// and blast damage have no reliable incoming shot bearing.
+	if (Options::fpsMinimapAlerts && Options::fpsMinimap && type->isDirect() &&
+		(attack.type == BA_SNAPSHOT || attack.type == BA_AIMEDSHOT || attack.type == BA_AUTOSHOT || attack.type == BA_LAUNCH))
+		FirstPersonMode::incomingHit(save->getBattleState(), unit, attack.attacker);
 	const bool pellets = attack.damage_item && type->isDirect() && attack.type != BA_HIT
 		&& attack.damage_item->getRules()->getShotgunPellets() > 0;
 	ShotHits single{ unit->getId(), -1, -1, healthBefore };

@@ -524,7 +524,7 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 	// cheats to the bottom and experimental voxel models under it to be very last").
 	static const struct { const char *heading; std::vector<const char*> ids; } sections[] = {
 		{ "STR_FPS_SECTION_CONTROLLER", { "fpsController", "fpsControllerProfile", "fpsControllerHints", "fpsControllerDeadzone", "fpsControllerPointerSpeed", "fpsControllerLookSpeed", "fpsControllerInvertY", "fpsControllerGyro", "fpsControllerGyroSpeed" } },
-		{ "STR_FPS_SECTION_VIEW", { "fpsSoldierPreview", "fpsMapCamera", "fpsMinimap", "fpsMinimapStyle", "fpsMinimapOrientation", "fpsMinimapTrail",
+		{ "STR_FPS_SECTION_VIEW", { "fpsSoldierPreview", "fpsMapCamera", "fpsMinimap", "fpsMinimapRange", "fpsMinimapAlerts", "fpsMinimapStyle", "fpsMinimapOrientation", "fpsMinimapTrail",
 			"fpsTacticalMap", "fpsTacticalMapIso", "fpsMapWheelLevels", "fpsCameraEyes", "fpsCameraArtifacts", "fpsMouseSensitivity", "fpsInvertMouse", "fpsFieldOfView",
 			"fpsStartInFirstPerson", "fpsAlienTurn3D", "fpsAlienTurnCameras", "fpsAlienTurnFacing", "fpsFallenSoldierCamera", "fpsEyeLower", "fpsHeadBob" } },
 		{ "STR_FPS_SECTION_MOVEMENT", { "fpsTurnCost", "fpsSidestepFaceView", "fpsMovement", "fpsWalkSpeed", "fpsFlightCost", "fpsFlightCostOverride", "fpsVault",
@@ -538,7 +538,7 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 		{ "STR_FPS_SECTION_HUD", { "fpsCrosshair", "fpsCrosshairInfo", "fpsCrosshairCosts", "fpsCrosshairDamage", "fpsRangefinder", "fpsAccuracyLine", "fpsFriendlyFireWarning", "fpsBlastRadius", "fpsObstacleFlash", "fpsUnitNames", "fpsStatBars", "fpsCraftIcons",
 			"fpsHitboxes", "fpsGlowingOutlines", "fpsHudIcons", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsKillFeed", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
 		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds", "fpsBurstSoundFreeze" } },
-		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsCommandFeed" } },
+		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsFeedNative", "fpsFeedMiniHud", "fpsCommandFeed" } },
 		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoLaser", "fpsIsoArcs", "fpsIsoAim", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
 		{ "STR_FPS_SECTION_VR", { "fpsVrMode", "fpsVrEyeSize", "fpsVrWeapon", "fpsVrTurning", "fpsVrLaser", "fpsVrSmoothing", "fpsVrFoveation" } },
 		{ "STR_FPS_SECTION_GPU", { "fpsViewResolution", "fpsHudScale", "fpsRenderScale", "fpsPixelSize", "fpsShadows", "fpsSupersampling", "fpsSoftShadows", "fpsAllLightShadows", "fpsAmbientOcclusion",
@@ -894,6 +894,11 @@ std::string OptionsFirstPersonState::valueText(const OptionInfo &option) const
 		{
 			static const char *const ambientNames[] = { "STR_FPS_AMBIENT_SOUNDS_OFF", "STR_FPS_AMBIENT_SOUNDS_QUIET", "STR_FPS_AMBIENT_SOUNDS_ON" };
 			return std::string(tr(ambientNames[std::clamp(*option.asInt(), 0, 2)]));
+		}
+		if (option.id() == "fpsMinimapRange")
+		{
+			static const char *const labels[] = { "STR_FPS_AUTO", "STR_FPS_RANGE_CLOSE", "STR_FPS_RANGE_MEDIUM", "STR_FPS_RANGE_WIDE" };
+			return std::string(tr(labels[std::clamp(*option.asInt(), 0, 3)]));
 		}
 		if (option.id() == "fpsMinimapStyle")
 			return std::string(tr(*option.asInt() == 1 ? "STR_FPS_MINIMAP_ISO" : "STR_FPS_MINIMAP_TOP"));
@@ -1405,7 +1410,7 @@ void OptionsFirstPersonState::lstOptionsClick(Action *action)
 		{
 			*value = *value == 1 ? 0 : 1;
 		}
-		else if (value == &Options::fpsMapCamera || value == &Options::fpsMinimap)
+		else if (value == &Options::fpsMapCamera || value == &Options::fpsMinimap || value == &Options::fpsMinimapRange)
 		{
 			*value = (std::clamp(*value, 0, 3) + direction + 4) % 4;
 		}

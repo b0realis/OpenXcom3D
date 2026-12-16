@@ -134,12 +134,12 @@ CHAPTERS = [
      ], 'For the same unexplored areas in both views, set Fog of war in 3D to As map. Unseen terrain controls the appearance of the scenery beyond the familiar area.', 'Darkness,Flashlight,Flare,Fog of war,Lighting,Night vision,Suit light,Unseen terrain'),
     ('navigation', 'Find your way back',
      'The corner map keeps your view of the room open. The full tactical map helps when the route takes several turns or the squad is split across levels.',
-     'minimap-tftd.png', 'The inset follows the current soldier and floor. The full map is only a keypress away.', [
+     'minimaps', 'The same base corridor in Isometric (left) and Top down (right). The yellow arrow marks your soldier. The cone shows where you are looking.', [
          ('Corner map', 'Press Shift+M in first person. C releases the cursor. Roll the wheel over the inset to resize it. On Deck, hold L4 to toggle it and use L1 or R1 while the wheel is open to resize.'),
-         ('Choose a style', 'In 3D View → Advanced → View and Camera, choose Top down for a floor plan or Isometric for raised walls. Set orientation to keep the picture fixed or turn it with your view.'),
-         ('Read the symbols', 'Orange means a closed door. Cyan indicates stairs or a lift. The fading trail remembers up to 18 recent steps on this floor. Hostile dots follow squad visibility.'),
+         ('Choose a style', 'The default is a fixed isometric map. Choose Top down for a floor plan, or View up to see more ground ahead. Auto fits 15, 22 or 30 tiles across. Set a fixed range to keep the same area as you resize.'),
+         ('Read the symbols', 'Orange marks doors, cyan marks stairs and lifts. Grenades pulse in sight. A rim flash means a hit, a faint one a near miss. Pink points up, dark red down. Red means level or unknown.'),
          ('Full map', 'M opens the tactical map. Tap L4 on Deck. Toggle TU there to see how far the selected soldier can move while keeping a reserve.'),
-     ], 'In a maze, keep the map fixed and follow the trail back to the last junction. When you change floors, use the stairs or lift as your new landmark.', 'Compass,Doors,Minimap,Shift+M,Tactical map,Trail'),
+     ], 'In a maze, keep the map fixed. Follow the trail of your last 18 steps on this floor back to the last junction.', 'Compass,Doors,Minimap,Shift+M,Tactical map,Trail'),
     ('aim', 'Read the crosshair',
      'The selected hand, action and time cost determine what a click will do. In first person, check the text at the crosshair whenever you change hands or select another soldier.',
      'trajectory.png', 'The trajectory preview shows the projected path from the game’s firing position. The view from the eye can differ.', [
@@ -230,7 +230,7 @@ CHAPTERS = [
          ('Apply and undo', 'Apply changes the listed entries. Choose Undo to review the last changes and Restore to reverse them. Later manual edits are preserved. Save with OK or discard edits with Cancel.'),
          ('HUD', 'Soldier readiness is on the first settings page. In Advanced, find Friendly fire warning under HUD. HUD icon style can follow the view with Respective or use OXCE or 3D throughout.'),
          ('Scroll lists', 'Click a scrollbar arrow for one row or hold it to repeat. Right-click for the end of the list in that direction. Check Controls if a default shortcut does something else.'),
-         ('Map or camera', 'Live command feed (debug) replaces normal iso. In its drone panel select ISO for colour, then 3D to cycle 75%, 50% and the classic map.'),
+         ('Map or camera', 'Live command feed (debug) replaces iso. On the drone, choose ISO then 3D for 75% or 50%. Arrows turn 90°. The diamond resets the view. Maximise for FREE. The first-person HUD toggles hand and action details.'),
      ], 'After choosing a gameplay preset, check the rendering options before adjusting performance. Use the same save to compare settings.', 'Advanced options,Controls,HUD,Presets,Recommended game options,Settings,Undo,XMbl'),
     ('speed', 'Image quality and frame rate',
      'Resolution and render scale affect the amount of work needed for a frame. The Geoscape and Battlescape scales also affect the size of the interface. Check which setting you are changing.',
@@ -395,7 +395,6 @@ DETAILS = {
     'feedback': (55, 55, 558, 449, 'The skull on the squad strip and the DECEASED card confirm the loss.'),
     'speed': (0, 0, 302, 65, 'From left to right, read FPS, frame time, renderer, view size and scale.'),
     'movement': (371, 0, 156, 40, 'The first four squad numbers. Blue marks time held in reserve, green the amount free to spend.'),
-    'navigation': (0, 27, 355, 292, 'The yellow arrow and the lighter cone show your position and view.'),
     'wheel': (441, 202, 398, 397, 'The centre shows the highlighted choice before you click.'),
 }
 LINKS = {
@@ -563,6 +562,10 @@ def illustration(key, photo, caption):
     if photo in ('keyboard', 'mouse', 'stack'):
         art = {'keyboard': keyboard_diagram, 'mouse': lambda: MOUSE, 'stack': engine_diagram}[photo]()
         return f'<figure class="schematic">{art}<figcaption>{escape(caption)}</figcaption></figure>'
+    if photo == 'minimaps':
+        return ('<figure><div class="art-pair"><img src="img/guide/minimap-isometric.png" alt="Isometric, showing raised walls and a diagonal corridor">'
+                '<img src="img/guide/minimap-top-down.png" alt="Top down, showing the same rooms on a flat grid"></div>'
+                f'<figcaption>{escape(caption)}</figcaption></figure>')
     if photo == 'compare':
         return ('<figure><div class="art-pair"><img src="img/guide/3diso-original-art-tftd.png" alt="Original isometric artwork">'
                 '<img src="img/guide/3diso-3d-art-tftd.png" alt="Reconstructed 3D surfaces"></div>'
@@ -642,7 +645,7 @@ def manual():
 Check <a href="#friendlies">Friendly fire?</a> at the crosshair or open the <a href="#wheel">command wheel</a> to see action costs.</p>
 <p><a href="#preferences">Preview recommended settings</a>, check <a href="#speed">frame time with F7</a>
 or set your <a href="#handheld">Steam Deck controls</a>.</p>
-<p><a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-4">Experimental 4 release notes</a> cover the Live command feed, enemy-turn pause and shoreline lighting.</p>
+<p><a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-4">Experimental 4 release notes</a> cover the sharper <a href="#preferences">command feed</a>, <a href="#corner-map">minimap alerts</a>, enemy-turn pause and shoreline lighting.</p>
 <p>We’ve tested <a href="#x-files">The X-Com Files</a>, <a href="#piratez">X-Piratez</a> and <a href="#twots">The World of (Terrifying) Silence</a>. Other OXCE-compatible mods are supported too.</p></aside>''')
 
     def navigation(num):

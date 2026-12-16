@@ -2980,6 +2980,8 @@ void FirstPersonView::advanceShot(Projectile *projectile)
 		{
 			_nearMissDone = true;
 			_nearMissTick = SDL_GetTicks();
+			// A longer local segment smooths out one-voxel stair steps on shallow paths.
+			_nearMissBearing = projectile->getPosition(-16) - projectile->getPosition();
 			_nearMissDirection[0] = nearest[0] - _eye[0];
 			_nearMissDirection[1] = nearest[1] - _eye[1];
 		}

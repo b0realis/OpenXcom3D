@@ -119,7 +119,7 @@ static double isoFlightSeconds() { return Options::fpsIsoFlight == 1 ? 0.7 : 1.5
  * @param zoom Its zoom.
  * @param x, y The move; set to the map's.
  */
-static void isoMoveOnMap(double turn, double tilt, double zoom, double &x, double &y)
+void FirstPersonMode::isoMoveOnMap(double turn, double tilt, double zoom, double &x, double &y)
 {
 	const double Degree = 3.14159265358979323846 / 180.0, yaw = (-135.0 + turn) * Degree, pitch = std::clamp(-30.0 - tilt, -80.0, -10.0) * Degree;
 	const double yaw0 = -135.0 * Degree, pitch0 = -30.0 * Degree;
@@ -3146,7 +3146,9 @@ void FirstPersonMode::think()
 	updateBanner(playerTurn);
 	updateScanner(unit);
 	updateWeaponInHand(unit);
-	updateMinimap(playerTurn ? unit : nullptr);
+	// Incoming fire usually arrives on the other side's turn. Keep the
+	// alert map on the friendly helmet camera that is actually on screen.
+	updateMinimap(playerTurn || Options::fpsMinimapAlerts ? unit : nullptr);
 	placeGameLine();
 	syncShadows();
 	_view->invalidate();
@@ -4632,9 +4634,13 @@ void FirstPersonMode::updateIsoView()
 		if (_isoView) _isoView->setVisible(false);
 		if (_isoFollowHeld) { _state->_map->setFollowProjectile(true); _isoFollowHeld = false; } // (the map's own camera follows shots again)
 		_state->_map->setOverlayTarget(nullptr);
-		_state->_map->setSelectorTransform(nullptr);
+		// The drone owns both transforms between draws, including input-only ticks.
+		if (!feedShown())
+		{
+			_state->_map->setSelectorTransform(nullptr);
+			_state->_map->getCamera()->setScrollTransform(nullptr);
+		}
 		_state->_map->setOverlayLeaves(false, false, false);
-		_state->_map->getCamera()->setScrollTransform(nullptr);
 		_state->_map->getCamera()->setScrollCatchUp(false); // (the map's own scrolling, at its own timers: see Camera::scrollTick)
 		_isoOverlayWanted = false;
 		_isoZoomTick = 0;
@@ -5246,9 +5252,11 @@ void FirstPersonMode::updateIsoView()
 	map->getCamera()->setScrollCatchUp(show); // (its scrolling at the map's speed, drawn slower: see Camera::scrollSteps)
 	if (!show)
 	{
-		// The compact command feed owns its selector while visible.
-		if (!feedShown()) map->setSelectorTransform(nullptr);
-		map->getCamera()->setScrollTransform(nullptr);
+		if (!feedShown())
+		{
+			map->setSelectorTransform(nullptr);
+			map->getCamera()->setScrollTransform(nullptr);
+		}
 	}
 	else if (_isoZoom != 1.0 || _isoTurnNow != 0.0 || _isoTiltNow != 0.0)
 	{

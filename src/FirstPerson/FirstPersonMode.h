@@ -210,6 +210,8 @@ public:
 	static bool shotKeepsFacing(BattlescapeState *state, const BattleAction &action);
 	/// A reaction shot: with the soldier's akimbo marked, the other hand's gun fires along.
 	static void reactionAkimbo(BattlescapeState *state, BattleAction &action);
+	/// Give the current observer a brief direction cue for a confirmed impact.
+	static void incomingHit(BattlescapeState *state, const BattleUnit *target, const BattleUnit *source);
 	/// A round or a blow struck a unit: an enemy in sight it did no harm marks the crosshair.
 	static void unitStruck(BattlescapeState *state, const BattleUnit *unit, int healthBefore, int stunBefore);
 	/// A shot, a blow or a blast hurt a unit (setting "Damage numbers"): its numbers to rise over it, if the squad sees it.
@@ -1646,7 +1648,7 @@ private:
 	/// A soldier's (or tank's) little figure from the craft screen, in the battlescape's colours; null for none.
 	Surface *craftIcon(const BattleUnit *unit);
 	/// A gun's rounds for a fire mode and the spare clips carried for it: "17 | 2 clips (40)".
-	std::string ammoLabel(const BattleUnit *unit, const BattleItem *weapon, BattleActionType mode, bool &loaded, int *tagColor = nullptr) const;
+	std::string ammoLabel(const BattleUnit *unit, const BattleItem *weapon, BattleActionType mode, bool &loaded, int *tagColor = nullptr, bool compact = false) const;
 	/// The reload key in 3D: the game's own reload, and on the warning line why when it loads nothing.
 	void reload(Action *action);
 	/// Why a reload loads nothing (the guns loaded, no clip that fits, too few time units); empty when there's nothing to say.
@@ -1690,6 +1692,9 @@ private:
 	void layOutFeed();
 	void feedColours();
 	void feedButtons();
+	static void isoMoveOnMap(double turn, double tilt, double zoom, double &x, double &y);
+	void updateFeedHand(BattleUnit *unit, BattleItem *item, BattleActionType mode, const std::string &action, int cost);
+	bool feedCameraMouse(Action *action, int x, int y, bool overPicture);
 	void placeFeedScreen();
 	void hideGamePanel(bool hide);
 	std::vector<std::pair<BattleUnit*, int>> feedSquad() const;

@@ -173,6 +173,8 @@ bool displayTakesFullColor();
 Uint32 presentKey(SDL_Surface *screen);
 /// Asks for a view (8-bit, the size of the display's picture area) to be laid into the display at this frame's flip, where the screen still holds presentKey.
 void presentView(const Surface *view, const Uint32 *fullColors = nullptr);
+/// Native-resolution inset within the picture area. HUD and cursor still use the game's logical screen.
+void presentInset(const Surface *view, int left, int top);
 /// Screen::flip's hook: lays the view asked for into the display.
 void presentAtFlip(SDL_Surface *display, int x, int y, int width, int height);
 /// Screen::flip's time, all of it (the magnifying, the view laid in, SDL's flip), for the frame's timing log (see FirstPersonMode::blit).

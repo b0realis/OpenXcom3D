@@ -931,6 +931,7 @@ public:
 	void markNoHarm() { _noHarmTick = SDL_GetTicks(); }
 	Uint32 getNoHarmTick() const { return _noHarmTick; }
 	/// When an enemy shot last whizzed past close by (0 never), and from which side.
+	const Position &nearMissBearing() const { return _nearMissBearing; }
 	Uint32 getNearMissTick() const { return _nearMissTick; }
 	void getNearMissDirection(double out[2]) const { out[0] = _nearMissDirection[0]; out[1] = _nearMissDirection[1]; }
 	/// A round (or a thrown item) at a voxel on its way: glass filled into a window's opening there
@@ -2483,6 +2484,7 @@ private:
 	bool _nextShotOffHand = false;                      // akimbo in turn: the next shot of our own is the other gun's (see beginShot)
 	const RuleItem *_partnerShotAmmo = nullptr;         // what it was (the clip may be gone by now)
 	// under fire: shots whizzing past, where they come from
+	Position _nearMissBearing; // reverse of local travel, not the side used to pan sound
 	Uint32 _nearMissTick = 0;
 	double _nearMissDirection[2] = {}; // which way it passed (x, y in the world)
 	bool _nearMissDone = true;         // this shot already whizzed past

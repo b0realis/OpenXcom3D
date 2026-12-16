@@ -131,8 +131,10 @@ SETTINGS = [
         ('Soldier camera preview', 'YES', 'YES / NO', 'Hovering a soldier\'s button shows their card with a live helmet camera. A right click opens their SOLDIER CAM, big.',
          'See what each soldier sees without leaving the one you play.'),
         ('Minimap size', 'Off', 'Off / Small / Medium / Large', 'Size of the <a href="#corner-map">first-person corner map</a>.', 'Shift+M toggles it. M opens the full map.'),
-        ('Minimap style', 'Top down', 'Top down / Isometric', 'Choose a floor plan or a tilted map with raised walls.', 'Orange marks closed doors and cyan marks stairs and lifts.'),
-        ('Minimap orientation', 'North up', 'North up / View up', 'Keep the map fixed or turn it with the soldier.', 'Isometric calls the first choice Fixed, with north at the upper right.'),
+        ('Minimap style', 'Isometric', 'Top down / Isometric', 'Choose a floor plan or a tilted map with raised walls.', 'Orange marks closed doors and cyan marks stairs and lifts.'),
+        ('Minimap orientation', 'Fixed', 'Fixed / View up', 'Keep the map fixed or turn it with the soldier.', 'Top down calls the first choice North up. Fixed isometric puts north at the upper right.'),
+        ('Minimap range', 'Auto', 'Auto / Close (15) / Medium (22) / Wide (30)', 'Set how many tiles fit across the window.', 'Auto increases the range with the window size. A fixed range keeps the same area in view.'),
+        ('Minimap alerts', 'YES', 'YES / NO', 'Show hit directions, fainter near misses and visible grenades on this floor.', 'Pink points up, dark red points down. Red means level or unknown.'),
         ('Minimap trail', 'YES', 'YES / NO', 'Show up to 18 recent steps on this floor.', 'Older steps fade.'),
         ('Map camera', 'Small', 'Off / Small / Medium / Large', 'On the isometric map, the selected soldier\'s helmet camera in a window at the top left; it turns to your target while you aim.',
          'The map with a soldier\'s eyes beside it: aim on the map, check the view.'),
@@ -272,6 +274,9 @@ SETTINGS = [
         ('Metallic surfaces', 'Off', 'Off / On', 'On the GPU, sunlight and your flashlight give UFO hulls a smooth sheen.', 'Reflections controls the separate mirror effect.'),
     ]),
     ('Cheats', [
+        ('Live command feed (debug)', 'NO', 'YES / NO', 'Replace the isometric screen with a dashboard of camera and map panels.', 'Select ISO on the drone, then 3D for 75%, 50% or classic. Maximise 3DIso for FREE.'),
+        ('Sharp command feed', 'YES', 'YES / NO', 'Draw the 3DIso drone at display resolution where supported.', 'Switch off to reduce rendering work while keeping your zoom.'),
+        ('Command feed mini HUD', 'YES', 'YES / NO', 'Show the active hand, item, ammunition, action and TU cost.', 'Toggle with HUD on the first-person panel.'),
         ('Doom mode (debug)', 'NO', 'YES / NO', 'A cheat: in first person and 3DIso the selected soldier never runs out of time units or energy; grenades go off in real time.', 'Insert switches the enabled Doom cheats off and back on in either view.'),
         ('Doom IDKFA', 'NO', 'YES / NO', 'Doom mode plus endless ammo in first person and 3DIso, including one-round launchers.', ''),
         ('Doom IDDQD', 'NO', 'YES / NO', 'Doom mode plus invincible soldiers. Their stat bars turn silver, including the classic HUD in 3DIso; TFTD uses darker steel for readability.', ''),
@@ -668,7 +673,9 @@ RELEASE_119 = """<section id="release-119" class="sec gutter"><div class="col">
 <p>The optional <b>3DIso shot camera</b> under <b>3D View → Advanced → Experimental</b> adds zoom. Smart zooms at the target once for the burst. Fixed and Alt suppress the zoom. First-person aiming and screen shake have separate controls.</p>
 <h3 id="corner-map">Finding your way in first person</h3>
 <p>Press <kbd>Shift</kbd>+<kbd>M</kbd> to toggle the corner minimap. <kbd>M</kbd> opens the full tactical map. Release the cursor with <kbd>C</kbd> and roll the wheel over the inset to resize it.</p>
-<p>Choose <b>Top down</b> for a floor plan or <b>Isometric</b> for raised walls under <b>Options → 3D View → Advanced → View and Camera → Minimap style</b>. Keep the map fixed or choose <b>View up</b> to turn it with you.</p>
+<p>Choose <b>Top down</b> for a floor plan or <b>Isometric</b> for raised walls under <b>Options → 3D View → Advanced → View and Camera → Minimap style</b>. New profiles start with <b>Isometric</b> and <b>Fixed</b>. Choose <b>View up</b> to put your soldier two-thirds down the window and see more of the way ahead.</p>
+<p><b>Minimap range</b> on Auto shows 15, 22 or 30 tiles across as the window grows. Choose a fixed range to make the same area easier to read when you enlarge the map.</p>
+<p><b>Minimap alerts</b> flash at the edge facing an incoming hit. Near misses fade sooner and are fainter. Pink with an up arrow means above, dark red with a down arrow means below, and red means level or unknown. A pulsing symbol marks a visible thrown or armed grenade on your floor. With alerts enabled, the corner map stays on the soldier’s camera during enemy turns in 3D.</p>
 <p>Orange marks closed doors and cyan marks stairs and lifts. Enemy dots disappear when the squad loses sight of them. The map follows your floor. A fading trail records the selected soldier’s last 18 steps on that floor, even before you open the map. You can turn the trail off.</p>
 <h3>Movement and readiness</h3>
 <ul>

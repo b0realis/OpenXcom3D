@@ -993,6 +993,28 @@ static void checkOpenGl(FirstPersonView &view, SDL_Surface *screen, const std::v
 			require(pixel[0] == ((expected >> 16) & 255) && pixel[1] == ((expected >> 8) & 255)
 				&& pixel[2] == (expected & 255) && pixel[3] == 255, "OpenGL flip lost the GPU picture, opacity, or HUD");
 		}
+	// Use a nonzero origin. A HUD pixel inside must survive along with
+	// every pixel outside the rectangle, even after a full-screen frame.
+	Surface inset(40,24);
+	SDL_Color palette[256] = {};
+	palette[7] = {34,87,139,0};
+	inset.setPalette(palette);
+	SDL_FillRect(inset.getSurface(),nullptr,7);
+	SDL_Rect mark = {24,31,1,1};
+	SDL_FillRect(screen,&mark,SDL_MapRGB(screen->format,250,80,20));
+	glClear(GL_COLOR_BUFFER_BIT);
+	FirstPerson::presentInset(&inset,12,17);
+	FirstPerson::presentAtFlipOpenGl(screen,0,0,width,height,height);
+	glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+	require(glGetError()==GL_NO_ERROR,"OpenGL inset read failed");
+	for (int y=0;y<height;++y)
+	for (int x=0;x<width;++x)
+	{
+		const bool inside=x>=12 && x<52 && y>=17 && y<41 && !(x==24 && y==31);
+		const Uint8 *p=&pixels[((size_t)(height-1-y)*width+x)*4];
+		require(p[0]==(inside?34:250) && p[1]==(inside?87:80) && p[2]==(inside?139:20) && p[3]==255,
+			"OpenGL inset damaged a neighbouring panel or its HUD");
+	}
 	glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, 0);
 	glDeleteRenderbuffersEXT(1, &buffer);
 	glDeleteFramebuffersEXT(1, &framebuffer);
@@ -1437,11 +1459,17 @@ static void checkMinimap()
 	palette[5] = {255,235,49,0};
 	palette[6] = {39,53,70,0};
 	palette[7] = {232,223,150,0};
+	palette[8] = {153,54,49,0};
+	palette[9] = {255,132,195,0};
 	frame.setPalette(palette);
 	FirstPersonMinimap map;
 	map.frame = &frame;
 	const int style = Options::fpsMinimapStyle, orientation = Options::fpsMinimapOrientation;
-	const bool trail = Options::fpsMinimapTrail;
+	const bool trail = Options::fpsMinimapTrail, alerts = Options::fpsMinimapAlerts;
+	const int size = Options::fpsMinimap, range = Options::fpsMinimapRange;
+	Options::fpsMinimap = 1;
+	Options::fpsMinimapRange = 0;
+	Options::fpsMinimapAlerts = true;
 	Options::fpsMinimapStyle = Options::fpsMinimapOrientation = 0;
 	Options::fpsMinimapTrail = true;
 	auto draw = [&](int yaw=-90, bool fade=false) {
@@ -1474,7 +1502,20 @@ static void checkMinimap()
 	require(frame.getPixel(58,68)==4,"Visible contact missing");
 	Options::fpsMinimapOrientation = 1;
 	draw(180);
-	require(frame.getPixel(78,48)==4,"View up did not turn with the camera");
+	require(frame.getPixel(78,86)==5 && frame.getPixel(78,66)==4,"View up lost its forward bias or rotated contact");
+	// Range is independent of window pixels. Auto at size 3 and fixed
+	// Wide both halve distances relative to Close, even at the same yaw.
+	Options::fpsMinimap = 3;
+	draw(180);
+	require(frame.getPixel(78,76)==4, "Large auto map did not double the width in tiles");
+	Options::fpsMinimapRange = 1;
+	draw(180);
+	require(frame.getPixel(78,66)==4,"Changing range did not override Auto");
+	Options::fpsMinimap = 1;
+	Options::fpsMinimapRange = 3;
+	draw(180);
+	require(frame.getPixel(78,76)==4,"Fixed wide range depends on window size");
+	Options::fpsMinimapRange = 0;
 	Options::fpsMinimapOrientation = 0;
 	Options::fpsMinimapStyle = 1;
 	draw();
@@ -1526,11 +1567,32 @@ static void checkMinimap()
 	}
 	draw();
 	require(frame.getPixel(58,78)!=3&&frame.getPixel(98,78)==3,"Stair marker ignored the terrain walking cost");
+	// Direction cues stay at the rim, follow the projection and cannot
+	// move to the next soldier or be downgraded by a close pass.
+	map.incoming(unit,1,0,0,false);
+	draw();
+	require(frame.getPixel(148,68)==8,"Missing subtle near miss");
+	map.incoming(unit,1,0,1,true);
+	map.incoming(unit,1,0,0,false);
+	draw();
+	require(frame.getPixel(148,68)==9,"Near miss replaced a stronger hit");
+	Options::fpsMinimapOrientation = 1;
+	draw(0);
+	require(frame.getPixel(78,18)==9,"Incoming bearing failed to turn with the view");
+	map.draw(save,teammate,5.5,4.5,0,80,false);
+	require(frame.getPixel(78,18)!=9,"New soldier inherited the last soldier's warning");
+	Options::fpsMinimapAlerts = false;
+	map.incoming(unit,1,0,1,true);
+	draw(0);
+	require(frame.getPixel(78,18)!=9,"Disabled alerts still visible");
+	Options::fpsMinimap = size;
+	Options::fpsMinimapRange = range;
+	Options::fpsMinimapAlerts = alerts;
 	Options::fpsMinimapTrail = trail;
 	Options::fpsMinimapStyle = style;
 	Options::fpsMinimapOrientation = orientation;
 	data.*member(TileSheet{}) = nullptr;
-	std::cout << "MINIMAP_OK: discovery, dynamic doors, lift, visibility, projections, trail, floor and fade\n";
+	std::cout << "MINIMAP_OK: discovery, dynamic doors, lift, visibility, projections, range, view bias, alerts, trail, floor and fade\n";
 }
 
 static void checkSlidingDoorPaint()
@@ -2829,6 +2891,39 @@ static void checkVoxelWalk()
 	std::cout << "VOXEL_WALK_OK loop, poses, painting, item, hit masks, vehicle overrides\n";
 }
 
+// A native drone pane occupies only its own part of the picture. The
+// letterbox, adjacent windows and HUD must survive indexed and RGB flips.
+static void checkDroneInset()
+{
+	Surface view(40,24);
+	SDL_Color palette[256] = {};
+	palette[7] = {34,87,139,0};
+	view.setPalette(palette);
+	SDL_FillRect(view.getSurface(),nullptr,7);
+	for (int bits : {8,32})
+	{
+		auto *display = SDL_CreateRGBSurface(SDL_SWSURFACE,104,72,bits,0,0,0,0);
+		require(display != nullptr,"Cannot allocate drone display");
+		const Uint32 key = FirstPerson::presentKey(display);
+		SDL_FillRect(display,nullptr,key);
+		SDL_Rect mark = {24,31,1,1};
+		SDL_FillRect(display,&mark,92);
+		FirstPerson::presentInset(&view,12,17);
+		FirstPerson::presentAtFlip(display,4,6,96,60);
+		for (int y=0;y<72;++y)
+		for (int x=0;x<104;++x)
+		{
+			const auto *row = (const Uint8*)display->pixels + y*display->pitch;
+			const Uint32 actual = bits==8 ? row[x] : ((const Uint32*)row)[x];
+			const Uint32 ink = bits==8 ? 7 : SDL_MapRGB(display->format,34,87,139);
+			const Uint32 want = x==24 && y==31 ? 92 : x>=16 && x<56 && y>=23 && y<47 ? ink : key;
+			require(actual==want,"Inset lost an edge or overwrote the HUD");
+		}
+		SDL_FreeSurface(display);
+	}
+	std::cout << "FEED_INSET_OK: both depths, nonzero origin, letterbox and HUD\n";
+}
+
 int main(int argc, char **argv)
 {
 	try
@@ -2846,6 +2941,7 @@ int main(int argc, char **argv)
 		checkBodyDropAndDiscovery();
 		checkSlidingDoorPaint();
 		checkMinimap();
+		checkDroneInset();
 		checkProjectileCamera();
 		checkMarkerScale();
 		checkHoverClearance();

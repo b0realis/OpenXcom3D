@@ -73,6 +73,23 @@ namespace FirstPerson
 
 namespace
 {
+struct Inset
+{
+	int left = -1, top = 0;
+	bool active() const { return left >= 0; }
+	// Coordinates are relative to the picture, with letterboxing already excluded.
+	bool place(const Surface &view, int &x, int &y, int &width, int &height) const
+	{
+		if (!active()) return true;
+		if (top < 0 || left + view.getWidth() > width || top + view.getHeight() > height) return false;
+		x += left;
+		y += top;
+		width = view.getWidth();
+		height = view.getHeight();
+		return true;
+	}
+};
+Inset pendingInset;
 const Surface *viewToPresent = nullptr; // the view asked for this frame
 const Uint32 *fullToPresent = nullptr;  // ... and its pixels in full colour (0xFFRRGGBB a pixel; 0: the palette's colour), or null
 }
@@ -238,8 +255,15 @@ Uint32 presentKey(SDL_Surface *screen)
 
 void presentView(const Surface *view, const Uint32 *fullColors)
 {
+	pendingInset = {};
 	viewToPresent = view;
 	fullToPresent = fullColors;
+}
+
+void presentInset(const Surface *view, int left, int top)
+{
+	presentView(view);
+	pendingInset = { left, top };
 }
 
 /**
@@ -269,6 +293,8 @@ void presentAtFlip(SDL_Surface *display, int x, int y, int width, int height)
 	const Uint32 *fullColors = fullToPresent;
 	viewToPresent = nullptr;
 	fullToPresent = nullptr;
+	const Inset inset = pendingInset;
+	pendingInset = {};
 	// (the picture area's size, or smaller of its shape (setting "3DIso resolution" 2x to 4x): each of the area's pixels the
 	// nearest of the view's; a bigger one, from before the display changed, not at all)
 	if (!view || !display || view->getWidth() > width || view->getHeight() > height || view->getWidth() <= 0 || view->getHeight() <= 0
@@ -276,6 +302,7 @@ void presentAtFlip(SDL_Surface *display, int x, int y, int width, int height)
 	{
 		return;
 	}
+	if (!inset.place(*view,x,y,width,height)) return;
 	const int viewWidth = view->getWidth(), viewHeight = view->getHeight();
 	static std::vector<int> viewColumn;
 	viewColumn.resize(width);
@@ -403,6 +430,8 @@ uniform sampler2D uScreen, uCard, uCanvas, uPalette, uViewIndex, uViewFull;
 uniform int uMode;            // 0: the card's frame (the view's size) with the overlays' canvas over it; 1: the view sent up
 uniform vec2 uScreenSize;     // the game's screen, pixels; its texture's size
 uniform vec2 uScreenTexture;
+uniform vec2 uPictureOrigin;
+uniform vec2 uFullPicture;
 uniform vec2 uPicture;        // the picture area, pixels
 uniform vec2 uCanvasSize;     // mode 0: the canvas texture, pixels (its pixels: uScale of the area's each way)
 uniform vec2 uCanvasUsed;     // ... of it the canvas, pixels
@@ -415,7 +444,7 @@ void main()
 {
 	// (each of the area's pixels takes the screen's and the view's pixel at the same place as presentAtFlip finds them)
 	vec2 pixel = floor(vAt * uPicture);
-	vec3 screen = texture2D(uScreen, (floor(pixel * uScreenSize / uPicture) + 0.5) / uScreenTexture).rgb * 255.0;
+	vec3 screen = texture2D(uScreen, (floor((pixel + uPictureOrigin) * uScreenSize / uFullPicture) + 0.5) / uScreenTexture).rgb * 255.0;
 	if (screen.r > 0.5 || screen.g > 0.5 || abs(screen.b - 1.0) > 0.5) discard;
 	if (uMode == 0)
 	{
@@ -510,7 +539,7 @@ void ownTexture(GLuint &texture, int &width, int &height, int wantedWidth, int w
  * canvas over it; else the view's palette picture and its full colours sent up as they are, the card telling the key and the
  * colour as presentAtFlip does on the CPU. False if it can't (then never again: the CPU's way).
  */
-bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32 *fullColors, int x, int y, int width, int height, int displayHeight)
+bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32 *fullColors, int x, int y, int width, int height, int displayHeight, Inset inset = {})
 {
 	if (!view || !screen || (card && !onCard.canvas) || width <= 0 || height <= 0 || (card && !FirstPersonGpu::windowContextCurrent()) || !loadOnCardGl())
 	{
@@ -613,6 +642,10 @@ bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32
 	gl.uniform1i(at("uMode"), card ? 0 : 1);
 	gl.uniform2f(at("uScreenSize"), (float)screen->w, (float)screen->h);
 	gl.uniform2f(at("uScreenTexture"), (float)screenTextureWidth, (float)screenTextureHeight);
+	const int baseX = x, baseY = y;
+	gl.uniform2f(at("uFullPicture"), (float)width, (float)height);
+	if (view) inset.place(*view,x,y,width,height); // bounds checked before binding GL state
+	gl.uniform2f(at("uPictureOrigin"), (float)(x-baseX), (float)(y-baseY));
 	gl.uniform2f(at("uPicture"), (float)width, (float)height);
 	if (card)
 	{
@@ -856,21 +889,28 @@ void presentAtFlipOpenGl(SDL_Surface *screen, int x, int y, int width, int heigh
 	const Uint32 *fullColors = fullToPresent;
 	viewToPresent = nullptr;
 	fullToPresent = nullptr;
+	const Inset inset = pendingInset;
+	pendingInset = {};
 	// (the picture area's size, or smaller of its shape: setting "3DIso resolution" 2x to 4x, see presentAtFlip)
 	if (!view || !screen || screen->format->BytesPerPixel != 4 || view->getWidth() > width || view->getHeight() > height || view->getWidth() <= 0
 		|| view->getHeight() <= 0 || width <= 0 || height <= 0)
 	{
 		return;
 	}
+	int leftX = x, topY = y, drawW = width, drawH = height;
+	if (!inset.place(*view,leftX,topY,drawW,drawH)) return;
 	// The card tells the key and the colour (see showFrame): the view sent up as it is. Failing, the CPU's way from then on.
 	// (OPENXCOM3D_GPU_FLIP=0: the CPU's way, to compare)
 	static bool shownByCardBroken = getenv("OPENXCOM3D_GPU_FLIP") && std::strcmp(getenv("OPENXCOM3D_GPU_FLIP"), "0") == 0;
 	if (!shownByCardBroken)
 	{
-		if (showFrame(false, screen, view, fullColors, x, y, width, height, displayHeight)) return;
+		if (showFrame(false, screen, view, fullColors, x, y, width, height, displayHeight, inset)) return;
 		shownByCardBroken = true;
 	}
 	const int viewWidth = view->getWidth(), viewHeight = view->getHeight();
+	const int pictureWidth = width, pictureHeight = height;
+	const int sourceX = leftX-x, sourceY = topY-y;
+	x = leftX; y = topY; width = drawW; height = drawH;
 	// The view's picture as OpenGL takes it (blue, green, red, opacity: a byte each), the picture area's size.
 	static std::vector<Uint32> picture;
 	static std::vector<int> screenColumn, viewColumn;
@@ -879,7 +919,7 @@ void presentAtFlipOpenGl(SDL_Surface *screen, int x, int y, int width, int heigh
 	viewColumn.resize(width);
 	for (int column = 0; column < width; ++column)
 	{
-		screenColumn[column] = (int)((long long)column * screen->w / width);
+		screenColumn[column] = (int)((long long)(sourceX + column) * screen->w / pictureWidth);
 		viewColumn[column] = (int)((long long)column * viewWidth / width);
 	}
 	Uint32 colors[256];
@@ -892,7 +932,7 @@ void presentAtFlipOpenGl(SDL_Surface *screen, int x, int y, int width, int heigh
 	const Uint32 key = SDL_MapRGB(screen->format, 0, 0, 1) & colorBits;
 	for (int row = 0; row < height; ++row)
 	{
-		const Uint32 *screenRow = (const Uint32 *)((const Uint8 *)screen->pixels + (size_t)((long long)row * screen->h / height) * screen->pitch);
+		const Uint32 *screenRow = (const Uint32 *)((const Uint8 *)screen->pixels + (size_t)((long long)(sourceY + row) * screen->h / pictureHeight) * screen->pitch);
 		const int viewRow = (int)((long long)row * viewHeight / height);
 		const Uint8 *seen = view->getRaw(0, viewRow);
 		Uint32 *made = &picture[(size_t)row * width];

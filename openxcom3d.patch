@@ -169,10 +169,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..44c498501
+index 000000000..3213d5611
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,960 @@
+@@ -0,0 +1,971 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -636,6 +636,17 @@ index 000000000..44c498501
 +  STR_FPS_ISO_FLIGHT_SMOOTH: "Smooth"
 +  STR_FPS_ISO_EFFECTS: "3DIso 3D effects"
 +  STR_FPS_ISO_EFFECTS_DESC: "The 3D view's smoke, fire, shots, blasts and sparks, our cursor and path, the 3D settings' markers and light. Off: as on the map."
++  STR_FPS_MINIMAP_RANGE: "Minimap range"
++  STR_FPS_MINIMAP_RANGE_DESC: "Tiles across the corner map. Auto shows 15, 22 or 30 tiles as the window grows. Choose a fixed range to resize without zooming."
++  STR_FPS_RANGE_CLOSE: "Close (15)"
++  STR_FPS_RANGE_MEDIUM: "Medium (22)"
++  STR_FPS_RANGE_WIDE: "Wide (30)"
++  STR_FPS_MINIMAP_ALERTS: "Minimap alerts"
++  STR_FPS_MINIMAP_ALERTS_DESC: "Show incoming hits, faint near misses and visible grenades. Pink points up, dark red down. Red means level or unknown."
++  STR_FPS_FEED_NATIVE: "Sharp command feed"
++  STR_FPS_FEED_NATIVE_DESC: "Render the 3DIso drone at display resolution where supported. Switch off to save rendering time at the same zoom."
++  STR_FPS_FEED_MINI_HUD: "Command feed mini HUD"
++  STR_FPS_FEED_MINI_HUD_DESC: "Show the active hand, item, ammunition and action in the first-person window. Toggle it with HUD in that window."
 +  STR_FPS_COMMAND_FEED: "Live command feed (debug)"
 +  STR_FPS_COMMAND_FEED_DESC: "{ALT}Warning - replaces normal ISO mode. Only for bug analysis, testing and research. Not for gameplay!"
 +  STR_FPS_UPSCALE_OFF: "Off"
@@ -1135,10 +1146,10 @@ index 000000000..44c498501
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..e31a286c4
+index 000000000..8d979586f
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,996 @@
+@@ -0,0 +1,1007 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1615,6 +1626,17 @@ index 000000000..e31a286c4
 +  STR_FPS_ISO_FLIGHT_SMOOTH: "Smooth"
 +  STR_FPS_ISO_EFFECTS: "3DIso 3D effects"
 +  STR_FPS_ISO_EFFECTS_DESC: "The 3D view's smoke, fire, shots, blasts and sparks, our cursor and path, the 3D settings' markers and light. Off: as on the map."
++  STR_FPS_MINIMAP_RANGE: "Minimap range"
++  STR_FPS_MINIMAP_RANGE_DESC: "Tiles across the corner map. Auto shows 15, 22 or 30 tiles as the window grows. Choose a fixed range to resize without zooming."
++  STR_FPS_RANGE_CLOSE: "Close (15)"
++  STR_FPS_RANGE_MEDIUM: "Medium (22)"
++  STR_FPS_RANGE_WIDE: "Wide (30)"
++  STR_FPS_MINIMAP_ALERTS: "Minimap alerts"
++  STR_FPS_MINIMAP_ALERTS_DESC: "Show incoming hits, faint near misses and visible grenades. Pink points up, dark red down. Red means level or unknown."
++  STR_FPS_FEED_NATIVE: "Sharp command feed"
++  STR_FPS_FEED_NATIVE_DESC: "Render the 3DIso drone at display resolution where supported. Switch off to save rendering time at the same zoom."
++  STR_FPS_FEED_MINI_HUD: "Command feed mini HUD"
++  STR_FPS_FEED_MINI_HUD_DESC: "Show the active hand, item, ammunition and action in the first-person window. Toggle it with HUD in that window."
 +  STR_FPS_COMMAND_FEED: "Live command feed (debug)"
 +  STR_FPS_COMMAND_FEED_DESC: "{ALT}Warning - replaces normal ISO mode. Only for bug analysis, testing and research. Not for gameplay!"
 +  STR_FPS_UPSCALE_OFF: "Off"
@@ -30212,7 +30234,7 @@ index 480f22791..1d7a8017f 100644
  
  /**
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
-index a08796ced..523a4fa17 100644
+index a08796ced..8a7bc28e5 100644
 --- a/src/Engine/Options.inc.h
 +++ b/src/Engine/Options.inc.h
 @@ -118,6 +118,7 @@ OPT int oxceCrashedOrLanded;
@@ -30230,8 +30252,8 @@ index a08796ced..523a4fa17 100644
 +
 +// OpenXcom3D first-person mode (only shown when the OpenXcom3D mod is active)
 +OPT int battleProjectileCamera;
-+OPT int fpsMinimap, fpsMinimapStyle, fpsMinimapOrientation;
-+OPT bool fpsMinimapTrail;
++OPT int fpsMinimap, fpsMinimapStyle, fpsMinimapOrientation, fpsMinimapRange;
++OPT bool fpsMinimapTrail, fpsMinimapAlerts, fpsFeedNative, fpsFeedMiniHud;
 +OPT bool fpsOpenGLOutputSet, fpsIsoLaser, fpsIsoArcs, fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFallWhenFlightStops, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble, fpsBurstSoundFreeze, fpsObliterationLens, fpsObstacleFlash, fpsWaterWarble, fpsKillFeed;
 +OPT int fpsIsoFlashlight, fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsHudIcons, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight, fpsIsoAim;
 +OPT std::string fpsCustomPreset, fpsCustomGraphics, fpsCardCompiler;
@@ -31739,10 +31761,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..589c93d48
+index 000000000..539c1f3b5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3696 @@
+@@ -0,0 +1,3705 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -33400,8 +33422,10 @@ index 000000000..589c93d48
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsMapCamera", &fpsMapCamera, 1, "STR_FPS_MAP_CAMERA", category));
 +	// The navigation inset is independent of the full-screen map and graphics presets.
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimap", &fpsMinimap, 0, "STR_FPS_MINIMAP", category));
-+	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimapStyle", &fpsMinimapStyle, 0, "STR_FPS_MINIMAP_STYLE", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimapStyle", &fpsMinimapStyle, 1, "STR_FPS_MINIMAP_STYLE", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimapOrientation", &fpsMinimapOrientation, 0, "STR_FPS_MINIMAP_ORIENTATION", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimapRange", &fpsMinimapRange, 0, "STR_FPS_MINIMAP_RANGE", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimapAlerts", &fpsMinimapAlerts, true, "STR_FPS_MINIMAP_ALERTS", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsMinimapTrail", &fpsMinimapTrail, true, "STR_FPS_MINIMAP_TRAIL", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsTacticalMap", &fpsTacticalMap, true, "STR_FPS_TACTICAL_MAP", category));
 +	// The tactical map from the isometric battlescape too, in place of the game's own map screen (a player, GitHub
@@ -33626,6 +33650,8 @@ index 000000000..589c93d48
 +	// The isometric map as a command post's screens (see CommandFeed; the owner: "Live command feed - herein the iso mode
 +	// is replaced with realistic combat dashboard"): the soldiers' helmet cameras in a row along the top, the map below as
 +	// a drone's feed, black and white with static, and the tactical map beside it. Experimental, off by default.
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsFeedNative", &fpsFeedNative, true, "STR_FPS_FEED_NATIVE", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsFeedMiniHud", &fpsFeedMiniHud, true, "STR_FPS_FEED_MINI_HUD", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsCommandFeed", &fpsCommandFeed, false, "STR_FPS_COMMAND_FEED", category));
 +	// The bodies twice as fine: a quarter of a voxel a cell, from the sprites enlarged twice (the owner: "Lets go with 2x").
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsMuzzleFlash", &fpsMuzzleFlash, true, "STR_FPS_MUZZLE_FLASH", category));
@@ -34359,6 +34385,11 @@ index 000000000..589c93d48
 +	{
 +		return;
 +	}
++	// Use the confirmed impact, including absorbed hits. Bleeding, fire ticks
++	// and blast damage have no reliable incoming shot bearing.
++	if (Options::fpsMinimapAlerts && Options::fpsMinimap && type->isDirect() &&
++		(attack.type == BA_SNAPSHOT || attack.type == BA_AIMEDSHOT || attack.type == BA_AUTOSHOT || attack.type == BA_LAUNCH))
++		FirstPersonMode::incomingHit(save->getBattleState(), unit, attack.attacker);
 +	const bool pellets = attack.damage_item && type->isDirect() && attack.type != BA_HIT
 +		&& attack.damage_item->getRules()->getShotgunPellets() > 0;
 +	ShotHits single{ unit->getId(), -1, -1, healthBefore };
@@ -35441,10 +35472,10 @@ index 000000000..589c93d48
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..e17364f6a
+index 000000000..21734b9be
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,830 @@
+@@ -0,0 +1,832 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -35620,6 +35651,8 @@ index 000000000..e17364f6a
 +Uint32 presentKey(SDL_Surface *screen);
 +/// Asks for a view (8-bit, the size of the display's picture area) to be laid into the display at this frame's flip, where the screen still holds presentKey.
 +void presentView(const Surface *view, const Uint32 *fullColors = nullptr);
++/// Native-resolution inset within the picture area. HUD and cursor still use the game's logical screen.
++void presentInset(const Surface *view, int left, int top);
 +/// Screen::flip's hook: lays the view asked for into the display.
 +void presentAtFlip(SDL_Surface *display, int x, int y, int width, int height);
 +/// Screen::flip's time, all of it (the magnifying, the view laid in, SDL's flip), for the frame's timing log (see FirstPersonMode::blit).
@@ -53742,15 +53775,18 @@ index 000000000..64dbeaa9e
 +}
 diff --git a/src/FirstPerson/FirstPersonMinimap.cpp b/src/FirstPerson/FirstPersonMinimap.cpp
 new file mode 100644
-index 000000000..7247aa18a
+index 000000000..74129e162
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMinimap.cpp
-@@ -0,0 +1,327 @@
+@@ -0,0 +1,417 @@
 +// GPL-3.0-or-later
 +#include "FirstPersonMinimap.h"
 +#include "../Engine/Options.h"
 +#include "../Engine/Surface.h"
 +#include "../Mod/Armor.h"
++#include "../Mod/RuleItem.h"
++#include "../Savegame/BattleItem.h"
++#include "../Battlescape/Projectile.h"
 +#include "../Savegame/BattleUnit.h"
 +#include "../Savegame/SavedBattleGame.h"
 +#include "../Savegame/Tile.h"
@@ -53768,7 +53804,7 @@ index 000000000..7247aa18a
 +enum Edge { Unseen, Gap, Wall, Door };
 +constexpr int West = 3, North = 5;
 +enum Ink { Dark, GroundInk, Cover, WallSide, WallTop, Amber, Cyan, Cone, Yellow, Green, Red,
-+	Trail0, Trail1, Trail2, Trail3, Trail4, Trail5, White };
++	Trail0, Trail1, Trail2, Trail3, Trail4, Trail5, White, Pink, DeepRed, DimRed, DimPink, DimDeep, Faint, Pulse };
 +
 +// Sample the arrow in its own coordinates. Forward-rotating source pixels
 +// leaves holes at diagonals, most noticeably on the small isometric view.
@@ -53840,8 +53876,8 @@ index 000000000..7247aa18a
 +		&& _revision == Tile::changeCountNow) return;
 +	_revision = Tile::changeCountNow;
 +	Cells next = {};
-+	for (int row = 0; row < Side; ++row)
-+	for (int col = 0; col < Side; ++col)
++	for (int row = Radius-_radius; row <= Radius+_radius; ++row)
++	for (int col = Radius-_radius; col <= Radius+_radius; ++col)
 +	{
 +		const Position p(centre.x + col - Radius, centre.y + row - Radius, centre.z);
 +		const Tile *tile = save.getTile(p);
@@ -53891,26 +53927,54 @@ index 000000000..7247aa18a
 +	_centre = centre;
 +}
 +
++// A burst in one direction refreshes a single cue. A near miss cannot dim
++// a fresh hit. Never keep a pointer to a projectile or its origin.
++void FirstPersonMinimap::incoming(const BattleUnit &unit, double dx, double dy, int elevation, bool hit)
++{
++	if (!Options::fpsMinimapAlerts || !Options::fpsMinimap || unit.getFaction() != FACTION_PLAYER || (dx == 0 && dy == 0)) return;
++	if (_observer != unit.getId()) _cues = {};
++	_observer = unit.getId();
++	const unsigned now = SDL_GetTicks();
++	const int sector = int(std::lround(std::atan2(dy,dx) * 8 / Pi)) & 15;
++	auto &cue = _cues[sector];
++	if (!hit && cue.active && cue.hit && now - cue.start < 950) return;
++	cue = { now, elevation, hit, true };
++}
++
 +// Project a local floor plan into the inset. X and Y are the interpolated
 +// walking position in tiles, independent of head bob, lean and recoil.
 +void FirstPersonMinimap::draw(SavedBattleGame &save, const BattleUnit &unit, double x, double y,
-+	double yaw, double fov, bool fade)
++	double yaw, double fov, bool fade, const Projectile *shot)
 +{
 +	const Position pos = unit.getPosition();
-+	survey(save, pos);
 +	const int w = frame->getWidth() - 2*MapCameraBorder;
 +	const int h = frame->getHeight() - 2*MapCameraBorder - MapCameraTitleH;
 +	const bool iso = Options::fpsMinimapStyle == 1;
 +	const double bearing = yaw * Pi / 180;
 +	const double angle = Options::fpsMinimapOrientation == 1 ? -Pi/2 - bearing : (iso ? Pi/4 : 0);
 +	const double c = std::cos(angle), s = std::sin(angle);
-+	const double scale = w / 15.0, rise = scale * (iso ? 0.55 : 1);
++	// Size controls the physical window. Auto grows the surveyed area too.
++	const int ranges[] = { 15, 22, 30 };
++	const int range = ranges[std::clamp(Options::fpsMinimapRange ? Options::fpsMinimapRange : Options::fpsMinimap, 1, 3) - 1];
++	const double scale = double(w) / range, rise = scale * (iso ? 0.55 : 1);
++	const int anchor = Options::fpsMinimapOrientation == 1 ? 2*h/3 : h/2;
++	// Cover the far corner at *any* yaw, plus large units and interpolation.
++	const int radius = std::min(Radius, 3 + int(std::ceil(std::hypot(w/(2*scale), double(anchor)/rise))));
++	if (radius != _radius || range != _range || anchor != _anchor)
++	{
++		_radius = radius;
++		_range = range;
++		_anchor = anchor;
++		_centre = Position(-1,-1,-1);
++		_terrain.clear();
++	}
++	survey(save, pos);
 +	// Round only the final translation, so all features scroll in lockstep.
 +	const int dx = std::lround(scale * ((pos.x-x)*c - (pos.y-y)*s));
 +	const int dy = std::lround(rise * ((pos.x-x)*s + (pos.y-y)*c));
 +	auto project = [&](double u, double v) {
 +		return Position(w/2 + dx + std::lround(scale * (u*c - v*s)),
-+			h/2 + dy + std::lround(rise * (u*s + v*c)), 0);
++			anchor + dy + std::lround(rise * (u*s + v*c)), 0);
 +	};
 +
 +	// Resolve colours once per window against the active game or mod palette.
@@ -53922,7 +53986,8 @@ index 000000000..7247aa18a
 +		ink = { rgb(5,9,16), rgb(39,53,70), rgb(82,96,109), rgb(107,122,142), rgb(198,213,225),
 +			rgb(255,136,35), rgb(55,225,249), rgb(59,89,112), rgb(255,235,49), rgb(62,228,88),
 +			rgb(255,42,37), rgb(67,82,94), rgb(91,106,108), rgb(121,132,119), rgb(162,165,125),
-+			rgb(194,192,132), rgb(232,223,150), rgb(240,246,255) };
++			rgb(194,192,132), rgb(232,223,150), rgb(240,246,255), rgb(255,132,195), rgb(175,28,30),
++			rgb(153,54,49), rgb(171,96,124), rgb(121,31,34), rgb(101,58,56), rgb(255,164,43) };
 +	}
 +
 +	// Cache the static layer. In a fixed orientation looking around updates
@@ -53937,7 +54002,7 @@ index 000000000..7247aa18a
 +		// Inverse sampling gives continuous floors even between compass points.
 +		for (int j = 0; j < h; ++j)
 +		{
-+			const double u = (-w/2 - dx) / scale, v = (j - h/2 - dy) / rise;
++			const double u = (-w/2 - dx) / scale, v = (j - anchor - dy) / rise;
 +			double tx = Radius + u*c + v*s, ty = Radius - u*s + v*c;
 +			for (int i = 0; i < w; ++i, tx += c/scale, ty -= s/scale)
 +			{
@@ -53954,8 +54019,8 @@ index 000000000..7247aa18a
 +		// undiscovered side of a corridor. Open doors leave an unobstructed gap.
 +		const int depth = iso ? std::max(1, int(scale*0.32)) : 0;
 +		const int r = std::max(1, int(scale*0.23));
-+		for (int row = 0; row < Side; ++row)
-+		for (int col = 0; col < Side; ++col)
++		for (int row = Radius-_radius; row <= Radius+_radius; ++row)
++		for (int col = Radius-_radius; col <= Radius+_radius; ++col)
 +		{
 +			const int cell = _cells[row*Side+col];
 +			if (cell == 0) continue;
@@ -54002,7 +54067,7 @@ index 000000000..7247aa18a
 +	{
 +		Uint8 *line = frame->getRaw(left, top+j);
 +		std::memcpy(line, &_terrain[j*w], w);
-+		const double v = (j-h/2)*scale/rise;
++		const double v = (j-anchor)*scale/rise;
 +		if (std::abs(v) <= reach)
 +		{
 +			for (int u = -reach; u <= reach; ++u)
@@ -54053,10 +54118,68 @@ index 000000000..7247aa18a
 +		if (p.z != pos.z || std::abs(p.x-pos.x) > Radius || std::abs(p.y-pos.y) > Radius) continue;
 +		dot(marker(p,other->getArmor()->getSize()),std::clamp(int(scale*0.35),2,5),ink[ours ? Green : Red]);
 +	}
++	// Only currently visible armed grenades. Consult neither an unseen tile's
++	// inventory nor the destination of a throw. Drop the symbol as sight is lost.
++	const unsigned now = SDL_GetTicks();
++	if (!Options::fpsMinimapAlerts || _observer != unit.getId()) _cues = {};
++	_observer = unit.getId();
++	if (Options::fpsMinimapAlerts)
++	{
++		auto grenade = [&](const BattleItem *item, const Tile *tile) {
++			if (!tile || tile->getPosition().z != pos.z || tile->getVisible() <= 0 || !tile->isDiscovered(O_FLOOR)) return;
++			const auto *rule = item->getRules();
++			if (rule->isHiddenOnMinimap() || (rule->getBattleType() != BT_GRENADE && rule->getBattleType() != BT_PROXIMITYGRENADE)) return;
++			const auto a = marker(tile->getPosition(),1);
++			dot(a,3,ink[(now/320)%2 ? Pulse : Red]);
++			put(a.x,a.y-3,ink[White]);
++			put(a.x+1,a.y-4,ink[White]);
++			put(a.x+2,a.y-4,ink[White]);
++		};
++		for (auto *item : *save.getItems())
++			if (item && item->getTile() && item->getTile()->getVisible() > 0 && !item->getOwner() && item->getFuseTimer() >= 0)
++				grenade(item,item->getTile());
++		if (shot && shot->getItem()) grenade(shot->getItem(),save.getTile(shot->getPosition().toTile()));
++
++		// Project each direction into the same tilted plane as the map. Stop
++		// just inside its border, measured from the offset player arrow.
++		for (int i = 0; i < 16; ++i)
++		{
++			auto &cue = _cues[i];
++			if (!cue.active) continue;
++			const unsigned elapsed = now - cue.start, life = cue.hit ? 950 : 560;
++			if (elapsed >= life) { cue.active = false; continue; }
++			const double a = angle + i*Pi/8;
++			const double vx = std::cos(a), vy = std::sin(a)*rise/scale;
++			const double k = 1.0/std::max(std::abs(vx)/(w/2-5), std::abs(vy)/(vy < 0 ? anchor-5 : h-anchor-6));
++			const int px = w/2 + int(std::lround(k*vx)), py = anchor + int(std::lround(k*vy));
++			const int z = cue.elevation;
++			const int bright = z > 0 ? Pink : z < 0 ? DeepRed : Red;
++			const int dim = z > 0 ? DimPink : z < 0 ? DimDeep : DimRed;
++			const Uint8 colour = ink[elapsed*4 >= life*3 ? Faint : cue.hit && elapsed*2 < life ? bright : dim];
++			const double heading = std::atan2(vy,vx);
++			const int length = cue.hit ? 4 : 3;
++			for (int side : {-1,1})
++			{
++				const double arm = heading + side*0.68;
++				stroke(px,py,px-int(std::lround(length*std::cos(arm))),py-int(std::lround(length*std::sin(arm))),
++					[&](int u, int v) {
++						put(u,v,colour);
++						if (cue.hit) put(u-int(std::lround(std::cos(heading))),v-int(std::lround(std::sin(heading))),colour);
++					});
++			}
++			if (z)
++			{
++				const int at = px < w/2 ? px+8 : px-8, up = z > 0 ? -1 : 1;
++				for (int j = -2; j <= 2; ++j) put(at,py+j,colour);
++				put(at-1,py+up,colour);
++				put(at+1,py+up,colour);
++			}
++		}
++	}
 +	// A black keyline keeps the yellow chevron legible over doors and walls.
 +	const double heading = std::atan2(fy*rise,fx*scale);
 +	const int length = std::clamp(int(scale*0.7),4,9);
-+	pointer(*frame,left+w/2,top+h/2,heading,length,ink[Yellow],ink[Dark]);
++	pointer(*frame,left+w/2,top+anchor,heading,length,ink[Yellow],ink[Dark]);
 +
 +	// North in the title follows the same projection as the walls. Keep it
 +	// visible even when the main HUD compass is disabled.
@@ -54075,10 +54198,10 @@ index 000000000..7247aa18a
 +}
 diff --git a/src/FirstPerson/FirstPersonMinimap.h b/src/FirstPerson/FirstPersonMinimap.h
 new file mode 100644
-index 000000000..52875b53f
+index 000000000..df1d9445b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMinimap.h
-@@ -0,0 +1,46 @@
+@@ -0,0 +1,53 @@
 +// GPL-3.0-or-later
 +#pragma once
 +
@@ -54092,6 +54215,7 @@ index 000000000..52875b53f
 +{
 +class BattleUnit;
 +class SavedBattleGame;
++class Projectile;
 +class Surface;
 +class Text;
 +
@@ -54105,12 +54229,18 @@ index 000000000..52875b53f
 +	int titleLevel = -1;
 +	bool contains(int x, int y) const;
 +	void rememberStep(const BattleUnit &unit);
-+	void draw(SavedBattleGame &save, const BattleUnit &unit, double x, double y, double yaw, double fov, bool fade);
++	void draw(SavedBattleGame &save, const BattleUnit &unit, double x, double y, double yaw, double fov, bool fade, const Projectile *shot = nullptr);
++	void incoming(const BattleUnit &unit, double dx, double dy, int elevation, bool hit);
 +	void invalidate() { _terrain.clear(); _colours[0] = 0; titleLevel = -1; }
 +
 +private:
 +	// Covers the corners of the inset even when turned and foreshortened.
-+	static constexpr int Radius = 14, Side = Radius * 2 + 1;
++	static constexpr int Radius = 34, Side = Radius * 2 + 1;
++	int _range = 0, _radius = 0, _anchor = 0;
++	// Store coarse bearings only. There is no contact or shooter location to reveal.
++	struct Cue { unsigned start = 0; int elevation = 0; bool hit = false, active = false; };
++	std::array<Cue, 16> _cues = {};
++	int _observer = -1;
 +	using Cells = std::array<unsigned char, Side * Side>;
 +	Cells _cells = {};
 +	std::unordered_map<int, unsigned char> _seen;
@@ -54118,7 +54248,7 @@ index 000000000..52875b53f
 +	Position _centre = Position(-1, -1, -1);
 +	unsigned _revision = 0;
 +	std::vector<unsigned char> _terrain;
-+	std::array<unsigned char, 18> _colours = {};
++	std::array<unsigned char, 25> _colours = {};
 +	double _angle = 0;
 +	int _dx = 0, _dy = 0;
 +	bool _iso = false;
@@ -54127,10 +54257,10 @@ index 000000000..52875b53f
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..8185aa5f8
+index 000000000..dfd6ad6f0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6282 @@
+@@ -0,0 +1,6290 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -54252,7 +54382,7 @@ index 000000000..8185aa5f8
 + * @param zoom Its zoom.
 + * @param x, y The move; set to the map's.
 + */
-+static void isoMoveOnMap(double turn, double tilt, double zoom, double &x, double &y)
++void FirstPersonMode::isoMoveOnMap(double turn, double tilt, double zoom, double &x, double &y)
 +{
 +	const double Degree = 3.14159265358979323846 / 180.0, yaw = (-135.0 + turn) * Degree, pitch = std::clamp(-30.0 - tilt, -80.0, -10.0) * Degree;
 +	const double yaw0 = -135.0 * Degree, pitch0 = -30.0 * Degree;
@@ -57279,7 +57409,9 @@ index 000000000..8185aa5f8
 +	updateBanner(playerTurn);
 +	updateScanner(unit);
 +	updateWeaponInHand(unit);
-+	updateMinimap(playerTurn ? unit : nullptr);
++	// Incoming fire usually arrives on the other side's turn. Keep the
++	// alert map on the friendly helmet camera that is actually on screen.
++	updateMinimap(playerTurn || Options::fpsMinimapAlerts ? unit : nullptr);
 +	placeGameLine();
 +	syncShadows();
 +	_view->invalidate();
@@ -58765,9 +58897,13 @@ index 000000000..8185aa5f8
 +		if (_isoView) _isoView->setVisible(false);
 +		if (_isoFollowHeld) { _state->_map->setFollowProjectile(true); _isoFollowHeld = false; } // (the map's own camera follows shots again)
 +		_state->_map->setOverlayTarget(nullptr);
-+		_state->_map->setSelectorTransform(nullptr);
++		// The drone owns both transforms between draws, including input-only ticks.
++		if (!feedShown())
++		{
++			_state->_map->setSelectorTransform(nullptr);
++			_state->_map->getCamera()->setScrollTransform(nullptr);
++		}
 +		_state->_map->setOverlayLeaves(false, false, false);
-+		_state->_map->getCamera()->setScrollTransform(nullptr);
 +		_state->_map->getCamera()->setScrollCatchUp(false); // (the map's own scrolling, at its own timers: see Camera::scrollTick)
 +		_isoOverlayWanted = false;
 +		_isoZoomTick = 0;
@@ -59379,9 +59515,11 @@ index 000000000..8185aa5f8
 +	map->getCamera()->setScrollCatchUp(show); // (its scrolling at the map's speed, drawn slower: see Camera::scrollSteps)
 +	if (!show)
 +	{
-+		// The compact command feed owns its selector while visible.
-+		if (!feedShown()) map->setSelectorTransform(nullptr);
-+		map->getCamera()->setScrollTransform(nullptr);
++		if (!feedShown())
++		{
++			map->setSelectorTransform(nullptr);
++			map->getCamera()->setScrollTransform(nullptr);
++		}
 +	}
 +	else if (_isoZoom != 1.0 || _isoTurnNow != 0.0 || _isoTiltNow != 0.0)
 +	{
@@ -60415,10 +60553,10 @@ index 000000000..8185aa5f8
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..564964f4f
+index 000000000..ff96ae30a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,2019 @@
+@@ -0,0 +1,2024 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -60631,6 +60769,8 @@ index 000000000..564964f4f
 +	static bool shotKeepsFacing(BattlescapeState *state, const BattleAction &action);
 +	/// A reaction shot: with the soldier's akimbo marked, the other hand's gun fires along.
 +	static void reactionAkimbo(BattlescapeState *state, BattleAction &action);
++	/// Give the current observer a brief direction cue for a confirmed impact.
++	static void incomingHit(BattlescapeState *state, const BattleUnit *target, const BattleUnit *source);
 +	/// A round or a blow struck a unit: an enemy in sight it did no harm marks the crosshair.
 +	static void unitStruck(BattlescapeState *state, const BattleUnit *unit, int healthBefore, int stunBefore);
 +	/// A shot, a blow or a blast hurt a unit (setting "Damage numbers"): its numbers to rise over it, if the squad sees it.
@@ -62067,7 +62207,7 @@ index 000000000..564964f4f
 +	/// A soldier's (or tank's) little figure from the craft screen, in the battlescape's colours; null for none.
 +	Surface *craftIcon(const BattleUnit *unit);
 +	/// A gun's rounds for a fire mode and the spare clips carried for it: "17 | 2 clips (40)".
-+	std::string ammoLabel(const BattleUnit *unit, const BattleItem *weapon, BattleActionType mode, bool &loaded, int *tagColor = nullptr) const;
++	std::string ammoLabel(const BattleUnit *unit, const BattleItem *weapon, BattleActionType mode, bool &loaded, int *tagColor = nullptr, bool compact = false) const;
 +	/// The reload key in 3D: the game's own reload, and on the warning line why when it loads nothing.
 +	void reload(Action *action);
 +	/// Why a reload loads nothing (the guns loaded, no clip that fits, too few time units); empty when there's nothing to say.
@@ -62111,6 +62251,9 @@ index 000000000..564964f4f
 +	void layOutFeed();
 +	void feedColours();
 +	void feedButtons();
++	static void isoMoveOnMap(double turn, double tilt, double zoom, double &x, double &y);
++	void updateFeedHand(BattleUnit *unit, BattleItem *item, BattleActionType mode, const std::string &action, int cost);
++	bool feedCameraMouse(Action *action, int x, int y, bool overPicture);
 +	void placeFeedScreen();
 +	void hideGamePanel(bool hide);
 +	std::vector<std::pair<BattleUnit*, int>> feedSquad() const;
@@ -64199,10 +64342,10 @@ index 000000000..e1867697d
 +#endif
 diff --git a/src/FirstPerson/FirstPersonModeFeed.cpp b/src/FirstPerson/FirstPersonModeFeed.cpp
 new file mode 100644
-index 000000000..21fea6def
+index 000000000..b4b9d0779
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeFeed.cpp
-@@ -0,0 +1,3008 @@
+@@ -0,0 +1,3234 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -64413,7 +64556,7 @@ index 000000000..21fea6def
 +	/// A button: what it does, its place on the screen, its words (none: a drawn sign), a value, and whether it shows
 +	/// lit (a switch that is on).
 +	enum ButtonKind { FB_NIGHT, FB_THERMAL, FB_STABILISER, FB_NAMES, FB_BOXES, FB_DRONE_MAX, FB_FLY_TO, FB_FOLLOW, FB_DYNAMIC, FB_MOVE_UP, FB_MOVE_DOWN, FB_MOVE_LEFT, FB_MOVE_RIGHT,
-+		FB_LEVEL_UP, FB_LEVEL_DOWN, FB_MAP_MAX, FB_VIEW_MAX, FB_INVENTORY, FB_TAB_SQUAD, FB_TAB_INVENTORY, FB_ISO, FB_TAB_HITLOG, FB_HUD, FB_ZOOM };
++		FB_LEVEL_UP, FB_LEVEL_DOWN, FB_MAP_MAX, FB_VIEW_MAX, FB_INVENTORY, FB_TAB_SQUAD, FB_TAB_INVENTORY, FB_ISO, FB_TAB_HITLOG, FB_HUD, FB_ZOOM, FB_LEFT, FB_RESET, FB_RIGHT, FB_FREE, FB_HAND };
 +	/// The window at the top left: the squad's table, the selected soldier's inventory or the hit log (the player's choice).
 +	enum Tab { TAB_SQUAD, TAB_INVENTORY, TAB_HITLOG };
 +	/// A line of the hit log tab: a turn's start, a firing (the weapon, then its shots), reaction fire (then its shots), or
@@ -64461,11 +64604,29 @@ index 000000000..21fea6def
 +	// "just draws the normal iso map in its bottom left window - no resizing"): the drone's window shows the isometric map
 +	// as the game draws it, in its own colours, and the keys are the battle's (see feedIsoHasKeys).
 +	bool iso = false;
-+	// Zero uses the original map. The optional fixed-angle 3DIso inset
-+	// has a separate camera so it cannot change the normal map's pose.
++	// Keep the drone pose separate from both the main map and the soldier.
 +	int miniScale = 0;
-+	double zoom() const { return !iso || !miniScale ? 1.0 : miniScale == 1 ? 0.75 : 0.5; }
-+	std::unique_ptr<FirstPersonView> mini;
++	double turn = 0, tilt = 0, freeZoom = 1;
++	bool freeCamera = false;
++	struct Drag { int button = 0, x = 0, y = 0; bool moved = false; } drag;
++	void snap()
++	{
++		freeCamera = false;
++		drag = {};
++		tilt = 0;
++		turn = std::fmod(std::round(turn/90)*90, 360.0);
++	}
++	void maximise(bool enabled)
++	{
++		maximised = enabled ? MAX_DRONE : MAX_NONE;
++		if (!enabled) snap();
++	}
++	double zoom() const { return !iso || !miniScale ? 1.0 : freeCamera ? freeZoom : miniScale == 1 ? 0.75 : 0.5; }
++	std::shared_ptr<FirstPersonView> mini;
++	bool sharp = false;
++	std::string hand, action;
++	bool loaded = true;
++	int handOwner = -1;
 +	// HUD (the owner, play-testing: "a HUD button (colored purple) besides iso - that brings up smoothly the hud so tester
 +	// can have full normal game control"): with ISO, the game's own panel in the drone's window, at its foot, rising into
 +	// view: wanted or not, how far up it is (0 down and hidden .. 1 up), and the battle's surfaces as the game had placed
@@ -64594,7 +64755,7 @@ index 000000000..21fea6def
 +/// Is a button one of the drone's (shown, and clicked, with its picture all over the screen too)?
 +bool droneButton(CommandFeed::ButtonKind kind)
 +{
-+	return kind == CommandFeed::FB_ZOOM || kind == CommandFeed::FB_ISO || kind == CommandFeed::FB_HUD || kind == CommandFeed::FB_NIGHT || kind == CommandFeed::FB_THERMAL || kind == CommandFeed::FB_STABILISER || kind == CommandFeed::FB_NAMES
++	return (kind >= CommandFeed::FB_LEFT && kind <= CommandFeed::FB_FREE) || kind == CommandFeed::FB_ZOOM || kind == CommandFeed::FB_ISO || kind == CommandFeed::FB_HUD || kind == CommandFeed::FB_NIGHT || kind == CommandFeed::FB_THERMAL || kind == CommandFeed::FB_STABILISER || kind == CommandFeed::FB_NAMES
 +		|| kind == CommandFeed::FB_BOXES || kind == CommandFeed::FB_DRONE_MAX || kind == CommandFeed::FB_FLY_TO || kind == CommandFeed::FB_FOLLOW || kind == CommandFeed::FB_DYNAMIC || kind == CommandFeed::FB_MOVE_UP
 +		|| kind == CommandFeed::FB_MOVE_DOWN || kind == CommandFeed::FB_MOVE_LEFT || kind == CommandFeed::FB_MOVE_RIGHT || kind == CommandFeed::FB_LEVEL_UP
 +		|| kind == CommandFeed::FB_LEVEL_DOWN;
@@ -64743,8 +64904,11 @@ index 000000000..21fea6def
 +	Camera *droneCamera = _state->_map->getCamera();
 +	// Native map input owns the drone from its very first frame, before FOLLOW
 +	// or layout can scroll it. Do not inherit a previously rotated 3DIso camera.
-+	droneCamera->setScrollTransform(nullptr);
-+	_state->_map->setSelectorTransform(nullptr);
++	if (!feed.iso || !feed.miniScale || !feed.mini || _state->_map->showsHiddenMovement())
++	{
++		droneCamera->setScrollTransform(nullptr);
++		_state->_map->setSelectorTransform(nullptr);
++	}
 +	if (feed.held)
 +	{
 +		feed.held = false;
@@ -64817,6 +64981,7 @@ index 000000000..21fea6def
 +	{
 +		feed.pressedOnDrone = false;
 +	}
++	if (feed.drag.button && !(buttons & SDL_BUTTON(feed.drag.button))) feed.drag = {};
 +	if (feed.moving < 0)
 +	{
 +		feed.flyRest = 0.0;
@@ -64829,7 +64994,12 @@ index 000000000..21fea6def
 +		feed.flyRest -= step;
 +		const int byX = feed.moving == CommandFeed::FB_MOVE_LEFT ? step : feed.moving == CommandFeed::FB_MOVE_RIGHT ? -step : 0;
 +		const int byY = feed.moving == CommandFeed::FB_MOVE_UP ? step : feed.moving == CommandFeed::FB_MOVE_DOWN ? -step : 0;
-+		if (byX || byY) camera->scrollXY(byX, byY, true);
++		if (byX || byY)
++		{
++			double dx = byX, dy = byY;
++			if (feed.iso && feed.miniScale) isoMoveOnMap(feed.turn,feed.tilt,feed.zoom(),dx,dy);
++			camera->scrollXY(int(std::lround(dx)),int(std::lround(dy)),true,true);
++		}
 +		feed.gliding = false;
 +	}
 +	if (feed.gliding)
@@ -64838,7 +65008,7 @@ index 000000000..21fea6def
 +		const Position at = camera->getMapOffset();
 +		const int wantX = (int)std::lround(feed.glideFrom.x + (feed.glideTo.x - feed.glideFrom.x) * eased);
 +		const int wantY = (int)std::lround(feed.glideFrom.y + (feed.glideTo.y - feed.glideFrom.y) * eased);
-+		if (wantX != at.x || wantY != at.y) camera->scrollXY(wantX - at.x, wantY - at.y, true);
++		if (wantX != at.x || wantY != at.y) camera->scrollXY(wantX - at.x, wantY - at.y, true, true);
 +		if (done >= 1.0) feed.gliding = false;
 +	}
 +	// FOLLOW (the owner: "a button to always follow the selected soldier"): in the player's turn the drone keeps after
@@ -65032,15 +65202,16 @@ index 000000000..21fea6def
 +	feed.inventoryGrid.reset();
 +	feed.inventoryUnit = nullptr;
 +	feed.inventoryKey.clear();
-+	feed.maximised = CommandFeed::MAX_NONE;
++	feed.maximise(false);
 +	feed.warningKnown = false;
 +	feed.width = 0; // (laid out again when it comes back)
 +	feed.moving = -1;
 +	feed.gliding = false;
 +	feed.squadDragging = false;
 +	feed.pressedOnDrone = feed.overDrone = false;
-+	feed.mini.reset();
 +	_state->_map->setSelectorTransform(nullptr);
++	_state->_map->getCamera()->setScrollTransform(nullptr);
++	feed.mini.reset();
 +	feed.on = false;
 +}
 +
@@ -65144,7 +65315,16 @@ index 000000000..21fea6def
 +	if (feed.iso)
 +	{
 +		add(CommandFeed::FB_HUD, drone, right, _state->tr("STR_FPS_FEED_HUD"), feed.hud);
-+		add(CommandFeed::FB_ZOOM, drone, right, !feed.miniScale ? "3D" : feed.miniScale == 1 ? "75%" : "50%", feed.miniScale != 0);
++		const std::string zoom = feed.freeCamera ? std::to_string(int(std::lround(feed.zoom()*100))) + "%"
++			: !feed.miniScale ? "3D" : feed.miniScale == 1 ? "75%" : "50%";
++		add(CommandFeed::FB_ZOOM, drone, right, zoom, feed.miniScale != 0);
++		if (feed.miniScale)
++		{
++			add(CommandFeed::FB_RIGHT, drone, right, ">", false);
++			add(CommandFeed::FB_RESET, drone, right, "0", !feed.turn && !feed.tilt);
++			add(CommandFeed::FB_LEFT, drone, right, "<", false);
++			if (feed.maximised == CommandFeed::MAX_DRONE) add(CommandFeed::FB_FREE, drone, right, "FREE", feed.freeCamera);
++		}
 +	}
 +	add(CommandFeed::FB_BOXES, drone, right, _state->tr("STR_FPS_FEED_BOXES"), feed.boxes);
 +	add(CommandFeed::FB_NAMES, drone, right, _state->tr("STR_FPS_FEED_NAMES"), feed.names);
@@ -65182,6 +65362,7 @@ index 000000000..21fea6def
 +	}
 +	int viewRight = feed.view.x + feed.view.w - border;
 +	add(CommandFeed::FB_VIEW_MAX, feed.view, viewRight, "", false);
++	add(CommandFeed::FB_HAND, feed.view, viewRight, _state->tr("STR_FPS_FEED_HUD"), Options::fpsFeedMiniHud);
 +	int inventoryRight = feed.inventory.x + feed.inventory.w - border;
 +	add(CommandFeed::FB_INVENTORY, feed.inventory, inventoryRight, "", false);
 +	// (the top left window's tabs, at the left of its title line, short where their words don't fit before its button:
@@ -65586,8 +65767,76 @@ index 000000000..21fea6def
 +		|| own == _txtTarget || own == _txtCosts);
 +}
 +
-+// #373. Keep OXCE's camera, level and orders. Only the small picture
-+// changes scale. Hidden movement is handled before entering this path.
++// #378. The mini HUD uses the action the crosshair already priced, including
++// dual-wield costs, builtin items, custom modes and alternate ammo slots.
++void FirstPersonMode::updateFeedHand(BattleUnit *unit, BattleItem *item, BattleActionType mode, const std::string &action, int cost)
++{
++	auto &feed = *_feed;
++	feed.handOwner = -1;
++	if (!unit || !item || unit->getFaction() != FACTION_PLAYER) return;
++	feed.handOwner = unit->getId();
++	feed.hand = handLetter(unit,item) + itemLabel(item);
++	feed.action = ammoLabel(unit,item,mode,feed.loaded,nullptr,true);
++	if (!action.empty()) feed.action += "  " + action;
++	if (cost >= 0) feed.action += "  " + std::to_string(cost) + std::string(_state->tr("STR_FPS_TU"));
++}
++
++// Keep map clicks, wheel levels (Ctrl) and the existing HUD live in FREE.
++// Only drag gestures begun in the maximised picture belong to this camera.
++bool FirstPersonMode::feedCameraMouse(Action *action, int x, int y, bool overPicture)
++{
++	auto &feed = *_feed;
++	if (feed.maximised != CommandFeed::MAX_DRONE) return false;
++	auto &drag = feed.drag;
++	const SDL_Event &event = *action->getDetails();
++	auto *camera = _state->_map->getCamera();
++	if (drag.button)
++	{
++		if (event.type == SDL_MOUSEMOTION)
++		{
++			const int dx = x-drag.x, dy = y-drag.y;
++			if (!drag.moved && std::abs(dx)+std::abs(dy) < 3) return true;
++			drag.moved = true;
++			if (drag.button == SDL_BUTTON_RIGHT)
++			{
++				feed.turn = std::fmod(feed.turn - dx/3.0,360.0);
++				feed.tilt = std::clamp(feed.tilt + dy*0.35,-20.0,50.0);
++			}
++			else camera->scrollXY(dx,dy,true);
++			drag.x = x;
++			drag.y = y;
++		}
++		if (event.type == SDL_MOUSEBUTTONUP && event.button.button == drag.button)
++		{
++			const bool click = !drag.moved && overPicture;
++			drag = {};
++			if (click) _state->mapClick(action);
++		}
++		return true;
++	}
++	if (!overPicture) return false;
++	for (const auto &button : feed.buttons) if (inside(button.box,x,y)) return false;
++	const int wheel = wheelStep(event);
++	if (wheel && !(SDL_GetModState() & KMOD_CTRL))
++	{
++		const auto &picture = feed.dronePictureNow();
++		const double old = feed.zoom();
++		feed.freeZoom = std::clamp(old * (wheel < 0 ? 1.25 : 0.8),0.5,4.0);
++		const double change = old/feed.freeZoom - 1;
++		camera->scrollXY(int(std::lround((x-picture.x-picture.w/2.0)*change)),
++			int(std::lround((y-picture.y-picture.h/2.0)*change)),true);
++		return true;
++	}
++	if (event.type == SDL_MOUSEBUTTONDOWN && (event.button.button == SDL_BUTTON_RIGHT || event.button.button == SDL_BUTTON_MIDDLE))
++	{
++		camera->stopMouseScrolling();
++		drag = {event.button.button,x,y,false};
++		return true;
++	}
++	return false;
++}
++
++// Keep OXCE's camera, level and orders. Hidden movement is handled before this path.
 +void FirstPersonMode::drawFeedIso(SDL_Surface *screen, const SDL_Rect &picture)
 +{
 +	CommandFeed &feed = *_feed;
@@ -65598,9 +65847,27 @@ index 000000000..21fea6def
 +		map->blit(screen);
 +		return;
 +	}
-+	if (!feed.mini || feed.mini->getWidth() != picture.w || feed.mini->getHeight() != picture.h)
++	// Convert both edges through the same nearest-neighbour mapping as
++	// Screen::flip. A scaled logical copy here would throw the detail away.
++	int width = picture.w, height = picture.h, left = 0, top = 0;
++	if (Options::fpsFeedNative && FirstPerson::canPresentAtDisplaySize())
 +	{
-+		feed.mini.reset(new FirstPersonView(_game, picture.w, picture.h, 0, 0));
++		int px, py, w, h;
++		_game->getScreen()->getPictureArea(px,py,w,h);
++		if (w > screen->w && h > screen->h && std::abs(w*screen->h - h*screen->w) <= screen->w)
++		{
++			auto edge = [](int v, int output, int base) { return (v*output + base-1)/base; };
++			left = edge(picture.x,w,screen->w);
++			top = edge(picture.y,h,screen->h);
++			width = edge(picture.x+picture.w,w,screen->w) - left;
++			height = edge(picture.y+picture.h,h,screen->h) - top;
++			feed.sharp = true;
++		}
++	}
++	if (!feed.mini || feed.mini->getWidth() != width || feed.mini->getHeight() != height)
++	{
++		map->setSelectorTransform(nullptr);
++		feed.mini = std::make_shared<FirstPersonView>(_game,width,height,0,0);
 +		feed.mini->setSavedBattleGame(_save);
 +		feed.mini->setMap(map);
 +		feed.mini->useVoxelUnits(_voxelUnits.get());
@@ -65615,14 +65882,35 @@ index 000000000..21fea6def
 +	const double zoom = feed.zoom();
 +	mini.setPalette(map->getPalette());
 +	mini.setNightVision(map->getNightVisionColor());
-+	mini.setIsoScale(picture.w, picture.h, zoom);
++	const double sx = double(width)/picture.w, sy = double(height)/picture.h;
++	mini.setIsoScale(picture.w, picture.h, zoom*sx);
++	mini.setIsoTurn(feed.turn);
++	mini.setIsoTilt(feed.tilt);
 +	mini.setIsoVoxelArt(true);
 +	mini.setIsoExtras(FirstPersonView::IsoExtraLayer | FirstPersonView::IsoExtraMarkers | FirstPersonView::IsoExtraShots
 +		| FirstPersonView::IsoExtraSmoke | (Options::fpsVoxelUnits ? FirstPersonView::IsoExtraVoxelUnits : 0));
 +	mini.setIsoCamera(origin.x - picture.x, origin.y - picture.y, level, low, high);
 +	// Camera::convertScreenToMap still expects the original map coordinates.
-+	// Capture values only, so a resize or closing the feed cannot leave a dangling view.
-+	map->setSelectorTransform([picture, zoom](int &x, int &y) {
++	// Keep the projection alive until the selector is detached, even on resize.
++	camera->setScrollTransform([turn=feed.turn, tilt=feed.tilt, zoom](double &x, double &y) {
++		isoMoveOnMap(turn, tilt, zoom, x, y);
++	});
++	const bool rotated = feed.turn != 0 || feed.tilt != 0;
++	map->setSelectorTransform([picture, zoom, sx, sy, rotated, camera, view=feed.mini](int &x, int &y) {
++		if (rotated)
++		{
++			const int level = camera->getViewLevel();
++			int tx, ty;
++			if (!view->isoTileAt((x-picture.x+0.5)*sx,(y-picture.y+0.5)*sy,level,tx,ty))
++			{
++				x = y = -10000;
++				return;
++			}
++			const Position offset = camera->getMapOffset();
++			x = 16*(tx-ty) + offset.x + 16;
++			y = 8*(tx+ty) - 24*level + offset.y + 32 - 10;
++			return;
++		}
 +		const double cx = picture.x + picture.w * 0.5, cy = picture.y + picture.h * 0.5;
 +		x = (int)std::floor(cx + (x + 0.5 - cx) / zoom);
 +		y = (int)std::floor(cy + (y + 0.5 - cy) / zoom);
@@ -65633,8 +65921,16 @@ index 000000000..21fea6def
 +	mini.setIsoCursor(!_state->getMouseOverIcons() && map->getCursorType() != CT_NONE ? tile.x : -1, tile.y, level);
 +	mini.invalidate();
 +	mini.drawIfAsked();
-+	SDL_Rect where = picture;
-+	SDL_BlitSurface(mini.getSurface(), nullptr, screen, &where);
++	if (feed.sharp)
++	{
++		fill(screen,picture.x,picture.y,picture.w,picture.h,0);
++		FirstPerson::presentInset(&mini,left,top);
++	}
++	else
++	{
++		SDL_Rect where = picture;
++		SDL_BlitSurface(mini.getSurface(), nullptr, screen, &where);
++	}
 +}
 +
 +/**
@@ -65750,6 +66046,7 @@ index 000000000..21fea6def
 +		screen = feed.paletteScreen->getSurface();
 +		SDL_FillRect(screen, nullptr, 0); // (as the game clears its own screen each frame: the gaps between the windows)
 +	}
++	feed.sharp = false;
 +	blitFeedUnder(screen);
 +	// (with HUD the game's panel too, within the drone's picture: nothing of it over the other windows)
 +	if (feed.hudShown > 0.0)
@@ -65768,6 +66065,13 @@ index 000000000..21fea6def
 +	_feedOverlays = false;
 +	if (screen != gameScreen)
 +	{
++		// Indexed zero is the hole under the HUD. Preserve that key through
++		// conversion to the 32-bit software or OpenGL presentation surface.
++		if (feed.sharp)
++		{
++			const SDL_Color key = {0,0,1,0};
++			feed.paletteScreen->setPalette(&key,0,1);
++		}
 +		SDL_BlitSurface(screen, nullptr, gameScreen, nullptr);
 +	}
 +}
@@ -65813,7 +66117,7 @@ index 000000000..21fea6def
 +
 +	// (a title line's button: its words or sign (all over the screen: a square; back: a square in a square), lit when on)
 +	auto drawButton = [&](const CommandFeed::Button &button) {
-+		if (button.kind == CommandFeed::FB_ISO || button.kind == CommandFeed::FB_HUD)
++		if (button.kind == CommandFeed::FB_ISO || button.kind == CommandFeed::FB_HUD || button.kind == CommandFeed::FB_HAND)
 +		{
 +			// (ISO emerald, HUD purple, to stand out; brighter while up, or under the mouse)
 +			const bool over = inside(button.box, feed.mouseX, feed.mouseY), iso = button.kind == CommandFeed::FB_ISO;
@@ -65821,6 +66125,28 @@ index 000000000..21fea6def
 +			outline(screen, button.box, ui, button.lit ? feed.wordsColour : (iso ? feed.emeraldLit : feed.purpleLit));
 +			feed.writer->setText(button.words);
 +			feedWrite(screen, button.words, button.box.x + (button.box.w - feed.writer->getTextWidth() * ui) / 2, button.box.y + (button.box.h - FeedWordsH * ui) / 2 + ui, feed.lowWords);
++			return;
++		}
++		// Draw the rotation and home controls in the frame colour. The
++		// mod's text font can render angle brackets as nearly black glyphs.
++		if (button.kind == CommandFeed::FB_LEFT || button.kind == CommandFeed::FB_RIGHT || button.kind == CommandFeed::FB_RESET)
++		{
++			const SDL_Rect &b = button.box;
++			const bool over = inside(b,feed.mouseX,feed.mouseY);
++			const Uint8 ink = over || button.lit ? feed.pickedColour : feed.wordsColour;
++			const int x = b.x + (b.w-ui)/2, y = b.y + (b.h-ui)/2;
++			outline(screen,b,ui,over ? ink : feed.frameColour);
++			auto pixel = [&](int dx,int dy) { fill(screen,x+dx*ui,y+dy*ui,ui,ui,ink); };
++			if (button.kind == CommandFeed::FB_RESET)
++			{
++				for (int i = -2; i <= 2; ++i) { pixel(i,std::abs(i)-2); pixel(i,2-std::abs(i)); }
++				pixel(0,0);
++			}
++			else
++			{
++				int sign = button.kind == CommandFeed::FB_LEFT ? -1 : 1;
++				for (int i = -2; i <= 2; ++i) pixel(sign*(1-std::abs(i)),i);
++			}
 +			return;
 +		}
 +		if (moveArrow(button.kind))
@@ -65950,7 +66276,17 @@ index 000000000..21fea6def
 +			_view->drawIfAsked();
 +			SDL_Rect where = feed.viewPicture;
 +			SDL_Rect from = makeRect(0, 0, std::min(_view->getWidth(), (int)feed.viewPicture.w), std::min(_view->getHeight(), (int)feed.viewPicture.h));
-+			SDL_BlitSurface(_view->getSurface(), &from, screen, &where); // (no further than its window: a frame after the layout changed)
++			SDL_BlitSurface(_view->getSurface(), &from, screen, &where);
++			if (Options::fpsFeedMiniHud && looked && looked->getId() == feed.handOwner && !hudClean() && _save->getSide() == FACTION_PLAYER)
++			{
++				const SDL_Rect &p = feed.viewPicture;
++				const int row = p.y+p.h-(FeedWordsH+1)*ui;
++				fill(screen,p.x,row,p.w,p.y+p.h-row,feed.titleBack);
++				feed.writer->setText(feed.action);
++				const int details = std::min(int(p.w)*2/3,feed.writer->getTextWidth()*ui);
++				feedWrite(screen,feed.hand,p.x+2*ui,row+ui,feed.wordsColour,p.w-details-7*ui);
++				if (details) feedWrite(screen,feed.action,p.x+p.w-details-2*ui,row+ui,feed.loaded ? feed.pickedColour : feed.liveColour,details);
++			}
 +		}
 +		else
 +		{
@@ -66044,7 +66380,7 @@ index 000000000..21fea6def
 +	}
 +	if (_feed->maximised != CommandFeed::MAX_NONE)
 +	{
-+		if (down) _feed->maximised = CommandFeed::MAX_NONE;
++		if (down) _feed->maximise(false);
 +		return true;
 +	}
 +	if (isActive() && _mouseLook)
@@ -66133,6 +66469,7 @@ index 000000000..21fea6def
 +		}
 +		return false;
 +	}
++	if (feed.freeCamera && !feed.pressedOnDrone && feedCameraMouse(action, x, y, onDrone && !overIcons)) return true;
 +	if (feed.pressedOnDrone)
 +	{
 +		// (the map's until the button comes up; let go off the drone's picture, not an order on a tile hidden there: the
@@ -66275,15 +66612,32 @@ index 000000000..21fea6def
 +	case CommandFeed::FB_LEVEL_DOWN: _state->_map->getCamera()->down(); break;
 +	case CommandFeed::FB_NAMES: feed.names = !feed.names; break;
 +	case CommandFeed::FB_BOXES: feed.boxes = !feed.boxes; break;
-+	case CommandFeed::FB_DRONE_MAX: feed.maximised = feed.maximised == CommandFeed::MAX_DRONE ? CommandFeed::MAX_NONE : CommandFeed::MAX_DRONE; break;
++	case CommandFeed::FB_HAND: Options::fpsFeedMiniHud = !Options::fpsFeedMiniHud; break;
++	case CommandFeed::FB_DRONE_MAX: feed.maximise(feed.maximised == CommandFeed::MAX_NONE); break;
++	case CommandFeed::FB_FREE:
++		if (feed.freeCamera) feed.snap();
++		else if (feed.maximised == CommandFeed::MAX_DRONE)
++		{
++			feed.freeZoom = feed.zoom();
++			feed.freeCamera = true;
++		}
++		break;
++	case CommandFeed::FB_LEFT: case CommandFeed::FB_RIGHT: case CommandFeed::FB_RESET:
++		feed.snap();
++		feed.turn = button.kind == CommandFeed::FB_RESET ? 0 : std::fmod(feed.turn + (button.kind == CommandFeed::FB_LEFT ? 90 : -90),360.0);
++		break;
 +	case CommandFeed::FB_ZOOM:
++		feed.snap();
 +		feed.miniScale = (feed.miniScale + 1) % 3;
 +		if (!feed.miniScale) feed.mini.reset();
 +		_state->_map->setSelectorTransform(nullptr);
++		_state->_map->getCamera()->setScrollTransform(nullptr);
 +		_state->_map->invalidate();
 +		break;
 +	case CommandFeed::FB_ISO:
++		feed.snap();
 +		_state->_map->setSelectorTransform(nullptr);
++		_state->_map->getCamera()->setScrollTransform(nullptr);
 +		if (feed.iso) feed.mini.reset();
 +		// (the isometric map in the drone's window, or the drone's feed again, without the game's panel)
 +		feed.iso = !feed.iso;
@@ -67088,12 +67442,25 @@ index 000000000..21fea6def
 +		camera->convertMapToScreen(unit->getPosition(), &screenPosition);
 +		screenPosition += camera->getMapOffset();
 +		screenPosition += Position(feed.swayX, feed.swayY, 0); // (the drone floats, see blitFeedUnder)
-+		const Position offset = map->calculateWalkingOffset(unit).ScreenOffset;
++		const auto walk = map->calculateWalkingOffset(unit);
++		const Position offset = walk.ScreenOffset;
 +		const int size = unit->getArmor()->getSize();
 +		const double scale = feed.zoom();
 +		const double cx = picture.x + picture.w * 0.5, cy = picture.y + picture.h * 0.5;
-+		const int middle = (int)std::lround(cx + (screenPosition.x + offset.x + 16 - cx) * scale);
-+		const int feet = (int)std::lround(cy + (screenPosition.y + offset.y + Position::TileZ + 8 + (size > 1 ? 8 : 0) - cy) * scale);
++		int middle = (int)std::lround(cx + (screenPosition.x + offset.x + 16 - cx) * scale);
++		int feet = (int)std::lround(cy + (screenPosition.y + offset.y + Position::TileZ + 8 + (size > 1 ? 8 : 0) - cy) * scale);
++		if (feed.iso && feed.miniScale && feed.mini && (feed.turn || feed.tilt))
++		{
++			// Undo the walking offset's classic screen projection before
++			// turning the unit's feet with the rest of the scene.
++			const Position p = unit->getPosition().toVoxel();
++			const double along = offset.y - walk.TerrainLevelOffset + size*8;
++			const double point[3] = {p.x+along+offset.x*0.5,p.y+along-offset.x*0.5,double(p.z-walk.TerrainLevelOffset)};
++			double u,v;
++			if (!feed.mini->isoViewOf(point,u,v)) continue;
++			middle = picture.x + int(std::lround(u*picture.w/feed.mini->getWidth()));
++			feet = picture.y + int(std::lround(v*picture.h/feed.mini->getHeight()));
++		}
 +		const int head = feet - (int)std::lround((8 + unit->getHeight() + unit->getFloatHeight() + (size > 1 ? 4 : 0)) * scale);
 +		const int half = (int)std::lround((size > 1 ? 22 : 9) * scale);
 +		const SDL_Rect box = makeRect(middle - half, head - 3, 2 * half, feet - head + 5);
@@ -67148,7 +67515,9 @@ index 000000000..21fea6def
 +		// (cut short a letter at a time; the words are short)
 +		while (!words.empty())
 +		{
-+			do { words.pop_back(); } while (!words.empty() && ((unsigned char)words.back() & 0xC0) == 0x80); // (whole UTF-8 letters)
++			size_t start = words.size()-1;
++			while (start && ((unsigned char)words[start] & 0xC0) == 0x80) --start;
++			words.resize(start);
 +			writer.setText(words + "..");
 +			if (writer.getTextWidth() * ui <= room) break;
 +		}
@@ -67213,10 +67582,10 @@ index 000000000..21fea6def
 +}
 diff --git a/src/FirstPerson/FirstPersonModeHud.cpp b/src/FirstPerson/FirstPersonModeHud.cpp
 new file mode 100644
-index 000000000..4d1c0e7ce
+index 000000000..3a35e5b21
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeHud.cpp
-@@ -0,0 +1,3216 @@
+@@ -0,0 +1,3217 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -68157,9 +68526,10 @@ index 000000000..4d1c0e7ce
 + * @param loaded Set to false when the gun has no rounds loaded for that mode.
 + * @param tagColor If not null, set to the ammo tag's colour (the text's secondary colour: the tag
 + *   sits between two Unicode::TOK_COLOR_FLIP), a palette index; left alone without a tag.
-+ * @return The ammo text; empty for an item that isn't a gun.
++ * @param compact Only show the loaded slot in the command window.
++ * @return The ammo text, empty for an item that isn't a gun.
 + */
-+std::string FirstPersonMode::ammoLabel(const BattleUnit *unit, const BattleItem *weapon, BattleActionType mode, bool &loaded, int *tagColor) const
++std::string FirstPersonMode::ammoLabel(const BattleUnit *unit, const BattleItem *weapon, BattleActionType mode, bool &loaded, int *tagColor, bool compact) const
 +{
 +	loaded = true;
 +	const RuleItem *rules = weapon->getRules();
@@ -68239,7 +68609,7 @@ index 000000000..4d1c0e7ce
 +	}
 +
 +	// Rounds built into the gun: no clips to count.
-+	if (rules->getCompatibleAmmoForSlot(slot)->empty())
++	if (compact || rules->getCompatibleAmmoForSlot(slot)->empty())
 +	{
 +		return text;
 +	}
@@ -69457,7 +69827,7 @@ index 000000000..4d1c0e7ce
 +	}
 +	title->setVisible(true);
 +	_minimap.draw(*_save, *unit, _eyeX/16, _eyeY/16, _view->getYawDegrees(), fieldOfViewNow(),
-+		_zoom > 1.01 || _shotAimLeft || unit->getStatus() == STATUS_AIMING);
++		_zoom > 1.01 || _shotAimLeft || unit->getStatus() == STATUS_AIMING, _state->_map->getProjectile());
 +}
 +
 +/**
@@ -74100,10 +74470,10 @@ index 000000000..54b7f298a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..c94bde352
+index 000000000..708d98a69
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6656 @@
+@@ -0,0 +1,6660 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -79783,6 +80153,7 @@ index 000000000..c94bde352
 +	int shots = 1;
 +	Uint8 color = grey;
 +	std::string modeText, shotText, costText, damageText;
++	int timeCost = -1;
 +	int damageColor = -1;
 +	int lineAccuracy = -1; // the hit chance worked out for the shot (percent), for the accuracy line
 +	bool dual = false, inTurn = false, volley = false, eachFull = false; // both guns fire (dual wield); an arcing pair, gun after gun, each at full accuracy and its own cost (see fire); a volley (setting "Akimbo volley")
@@ -79855,7 +80226,8 @@ index 000000000..c94bde352
 +		}
 +
 +		// Then the time units it costs (both guns' with dual wield).
-+		shotInfo << cost.Time + (dual ? offTime : 0) << std::string(_state->tr("STR_FPS_TU"));
++		timeCost = cost.Time + (dual ? offTime : 0);
++		shotInfo << timeCost << std::string(_state->tr("STR_FPS_TU"));
 +		shotText = shotInfo.str();
 +
 +		// Under it, the damage range (setting "Shot damage", see shotDamage).
@@ -79964,6 +80336,8 @@ index 000000000..c94bde352
 +		const Uint8 damageTextColor = damageColor < 0 || !canAct() ? greyText : (Uint8)damageColor;
 +		if (_txtDamage->getColor() != damageTextColor) _txtDamage->setColor(damageTextColor);
 +	}
++	if (feedShown() && Options::fpsFeedMiniHud)
++		updateFeedHand(unit, weapon, mode, modeText, timeCost);
 +	_txtMode->setText(modeText);
 +	_txtShot->setText(shotText);
 +	if (_txtCosts->getText() != costText) _txtCosts->setText(costText);
@@ -80762,10 +81136,10 @@ index 000000000..c94bde352
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeSoldierStates.cpp b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
 new file mode 100644
-index 000000000..45039d0e5
+index 000000000..19b10647d
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
-@@ -0,0 +1,1245 @@
+@@ -0,0 +1,1260 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -80868,6 +81242,16 @@ index 000000000..45039d0e5
 +
 +}
 +
++// Only the soldier behind the camera feels the impact. A hidden shooter
++// gives a rough direction, never a floor, range or target marker.
++void FirstPersonMode::incomingHit(BattlescapeState *state, const BattleUnit *target, const BattleUnit *source)
++{
++	auto *mode = state ? state->_firstPerson : nullptr;
++	if (!mode || !mode->isActive() || mode->_trackedUnit != target || !source || source == target || !target) return;
++	const Position from = source->getPosition() - target->getPosition();
++	mode->_minimap.incoming(*target, from.x, from.y, source->getVisible() ? from.z : 0, true);
++}
++
 +/**
 + * An enemy shot whizzed past close by (the 3D view notices it, see
 + * FirstPersonView::getNearMissTick): hear it go past on its side, and flinch. Called every frame;
@@ -80882,6 +81266,11 @@ index 000000000..45039d0e5
 +		return;
 +	}
 +	_nearMissSeen = nearMissTick;
++	if (_trackedUnit && SDL_GetTicks() - nearMissTick < 200)
++	{
++		const auto &from = _view->nearMissBearing();
++		_minimap.incoming(*_trackedUnit, from.x, from.y, std::abs(from.z) >= 5 ? from.z : 0, false);
++	}
 +
 +	// Which way it passed, from the eye (on the map's x and y), as an angle from where the view
 +	// looks: 0 ahead, 90 right, in 0..360 degrees (the 720 keeps it positive for the modulo).
@@ -85173,10 +85562,10 @@ index 000000000..fcc4f70b1
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonPresent.cpp b/src/FirstPerson/FirstPersonPresent.cpp
 new file mode 100644
-index 000000000..a52e5a4b6
+index 000000000..33b369a33
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonPresent.cpp
-@@ -0,0 +1,956 @@
+@@ -0,0 +1,996 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -85252,6 +85641,23 @@ index 000000000..a52e5a4b6
 +
 +namespace
 +{
++struct Inset
++{
++	int left = -1, top = 0;
++	bool active() const { return left >= 0; }
++	// Coordinates are relative to the picture, with letterboxing already excluded.
++	bool place(const Surface &view, int &x, int &y, int &width, int &height) const
++	{
++		if (!active()) return true;
++		if (top < 0 || left + view.getWidth() > width || top + view.getHeight() > height) return false;
++		x += left;
++		y += top;
++		width = view.getWidth();
++		height = view.getHeight();
++		return true;
++	}
++};
++Inset pendingInset;
 +const Surface *viewToPresent = nullptr; // the view asked for this frame
 +const Uint32 *fullToPresent = nullptr;  // ... and its pixels in full colour (0xFFRRGGBB a pixel; 0: the palette's colour), or null
 +}
@@ -85417,8 +85823,15 @@ index 000000000..a52e5a4b6
 +
 +void presentView(const Surface *view, const Uint32 *fullColors)
 +{
++	pendingInset = {};
 +	viewToPresent = view;
 +	fullToPresent = fullColors;
++}
++
++void presentInset(const Surface *view, int left, int top)
++{
++	presentView(view);
++	pendingInset = { left, top };
 +}
 +
 +/**
@@ -85448,6 +85861,8 @@ index 000000000..a52e5a4b6
 +	const Uint32 *fullColors = fullToPresent;
 +	viewToPresent = nullptr;
 +	fullToPresent = nullptr;
++	const Inset inset = pendingInset;
++	pendingInset = {};
 +	// (the picture area's size, or smaller of its shape (setting "3DIso resolution" 2x to 4x): each of the area's pixels the
 +	// nearest of the view's; a bigger one, from before the display changed, not at all)
 +	if (!view || !display || view->getWidth() > width || view->getHeight() > height || view->getWidth() <= 0 || view->getHeight() <= 0
@@ -85455,6 +85870,7 @@ index 000000000..a52e5a4b6
 +	{
 +		return;
 +	}
++	if (!inset.place(*view,x,y,width,height)) return;
 +	const int viewWidth = view->getWidth(), viewHeight = view->getHeight();
 +	static std::vector<int> viewColumn;
 +	viewColumn.resize(width);
@@ -85582,6 +85998,8 @@ index 000000000..a52e5a4b6
 +uniform int uMode;            // 0: the card's frame (the view's size) with the overlays' canvas over it; 1: the view sent up
 +uniform vec2 uScreenSize;     // the game's screen, pixels; its texture's size
 +uniform vec2 uScreenTexture;
++uniform vec2 uPictureOrigin;
++uniform vec2 uFullPicture;
 +uniform vec2 uPicture;        // the picture area, pixels
 +uniform vec2 uCanvasSize;     // mode 0: the canvas texture, pixels (its pixels: uScale of the area's each way)
 +uniform vec2 uCanvasUsed;     // ... of it the canvas, pixels
@@ -85594,7 +86012,7 @@ index 000000000..a52e5a4b6
 +{
 +	// (each of the area's pixels takes the screen's and the view's pixel at the same place as presentAtFlip finds them)
 +	vec2 pixel = floor(vAt * uPicture);
-+	vec3 screen = texture2D(uScreen, (floor(pixel * uScreenSize / uPicture) + 0.5) / uScreenTexture).rgb * 255.0;
++	vec3 screen = texture2D(uScreen, (floor((pixel + uPictureOrigin) * uScreenSize / uFullPicture) + 0.5) / uScreenTexture).rgb * 255.0;
 +	if (screen.r > 0.5 || screen.g > 0.5 || abs(screen.b - 1.0) > 0.5) discard;
 +	if (uMode == 0)
 +	{
@@ -85689,7 +86107,7 @@ index 000000000..a52e5a4b6
 + * canvas over it; else the view's palette picture and its full colours sent up as they are, the card telling the key and the
 + * colour as presentAtFlip does on the CPU. False if it can't (then never again: the CPU's way).
 + */
-+bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32 *fullColors, int x, int y, int width, int height, int displayHeight)
++bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32 *fullColors, int x, int y, int width, int height, int displayHeight, Inset inset = {})
 +{
 +	if (!view || !screen || (card && !onCard.canvas) || width <= 0 || height <= 0 || (card && !FirstPersonGpu::windowContextCurrent()) || !loadOnCardGl())
 +	{
@@ -85792,6 +86210,10 @@ index 000000000..a52e5a4b6
 +	gl.uniform1i(at("uMode"), card ? 0 : 1);
 +	gl.uniform2f(at("uScreenSize"), (float)screen->w, (float)screen->h);
 +	gl.uniform2f(at("uScreenTexture"), (float)screenTextureWidth, (float)screenTextureHeight);
++	const int baseX = x, baseY = y;
++	gl.uniform2f(at("uFullPicture"), (float)width, (float)height);
++	if (view) inset.place(*view,x,y,width,height); // bounds checked before binding GL state
++	gl.uniform2f(at("uPictureOrigin"), (float)(x-baseX), (float)(y-baseY));
 +	gl.uniform2f(at("uPicture"), (float)width, (float)height);
 +	if (card)
 +	{
@@ -86035,21 +86457,28 @@ index 000000000..a52e5a4b6
 +	const Uint32 *fullColors = fullToPresent;
 +	viewToPresent = nullptr;
 +	fullToPresent = nullptr;
++	const Inset inset = pendingInset;
++	pendingInset = {};
 +	// (the picture area's size, or smaller of its shape: setting "3DIso resolution" 2x to 4x, see presentAtFlip)
 +	if (!view || !screen || screen->format->BytesPerPixel != 4 || view->getWidth() > width || view->getHeight() > height || view->getWidth() <= 0
 +		|| view->getHeight() <= 0 || width <= 0 || height <= 0)
 +	{
 +		return;
 +	}
++	int leftX = x, topY = y, drawW = width, drawH = height;
++	if (!inset.place(*view,leftX,topY,drawW,drawH)) return;
 +	// The card tells the key and the colour (see showFrame): the view sent up as it is. Failing, the CPU's way from then on.
 +	// (OPENXCOM3D_GPU_FLIP=0: the CPU's way, to compare)
 +	static bool shownByCardBroken = getenv("OPENXCOM3D_GPU_FLIP") && std::strcmp(getenv("OPENXCOM3D_GPU_FLIP"), "0") == 0;
 +	if (!shownByCardBroken)
 +	{
-+		if (showFrame(false, screen, view, fullColors, x, y, width, height, displayHeight)) return;
++		if (showFrame(false, screen, view, fullColors, x, y, width, height, displayHeight, inset)) return;
 +		shownByCardBroken = true;
 +	}
 +	const int viewWidth = view->getWidth(), viewHeight = view->getHeight();
++	const int pictureWidth = width, pictureHeight = height;
++	const int sourceX = leftX-x, sourceY = topY-y;
++	x = leftX; y = topY; width = drawW; height = drawH;
 +	// The view's picture as OpenGL takes it (blue, green, red, opacity: a byte each), the picture area's size.
 +	static std::vector<Uint32> picture;
 +	static std::vector<int> screenColumn, viewColumn;
@@ -86058,7 +86487,7 @@ index 000000000..a52e5a4b6
 +	viewColumn.resize(width);
 +	for (int column = 0; column < width; ++column)
 +	{
-+		screenColumn[column] = (int)((long long)column * screen->w / width);
++		screenColumn[column] = (int)((long long)(sourceX + column) * screen->w / pictureWidth);
 +		viewColumn[column] = (int)((long long)column * viewWidth / width);
 +	}
 +	Uint32 colors[256];
@@ -86071,7 +86500,7 @@ index 000000000..a52e5a4b6
 +	const Uint32 key = SDL_MapRGB(screen->format, 0, 0, 1) & colorBits;
 +	for (int row = 0; row < height; ++row)
 +	{
-+		const Uint32 *screenRow = (const Uint32 *)((const Uint8 *)screen->pixels + (size_t)((long long)row * screen->h / height) * screen->pitch);
++		const Uint32 *screenRow = (const Uint32 *)((const Uint8 *)screen->pixels + (size_t)((long long)(sourceY + row) * screen->h / pictureHeight) * screen->pitch);
 +		const int viewRow = (int)((long long)row * viewHeight / height);
 +		const Uint8 *seen = view->getRaw(0, viewRow);
 +		Uint32 *made = &picture[(size_t)row * width];
@@ -92100,10 +92529,10 @@ index 000000000..833faea28
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..820355e2f
+index 000000000..059d73653
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2820 @@
+@@ -0,0 +1,2822 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -93037,6 +93466,7 @@ index 000000000..820355e2f
 +	void markNoHarm() { _noHarmTick = SDL_GetTicks(); }
 +	Uint32 getNoHarmTick() const { return _noHarmTick; }
 +	/// When an enemy shot last whizzed past close by (0 never), and from which side.
++	const Position &nearMissBearing() const { return _nearMissBearing; }
 +	Uint32 getNearMissTick() const { return _nearMissTick; }
 +	void getNearMissDirection(double out[2]) const { out[0] = _nearMissDirection[0]; out[1] = _nearMissDirection[1]; }
 +	/// A round (or a thrown item) at a voxel on its way: glass filled into a window's opening there
@@ -94589,6 +95019,7 @@ index 000000000..820355e2f
 +	bool _nextShotOffHand = false;                      // akimbo in turn: the next shot of our own is the other gun's (see beginShot)
 +	const RuleItem *_partnerShotAmmo = nullptr;         // what it was (the clip may be gone by now)
 +	// under fire: shots whizzing past, where they come from
++	Position _nearMissBearing; // reverse of local travel, not the side used to pan sound
 +	Uint32 _nearMissTick = 0;
 +	double _nearMissDirection[2] = {}; // which way it passed (x, y in the world)
 +	bool _nearMissDone = true;         // this shot already whizzed past
@@ -105499,10 +105930,10 @@ index 000000000..058121104
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 000000000..2f8660c9e
+index 000000000..883550be9
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
-@@ -0,0 +1,2991 @@
+@@ -0,0 +1,2993 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -108485,6 +108916,8 @@ index 000000000..2f8660c9e
 +		{
 +			_nearMissDone = true;
 +			_nearMissTick = SDL_GetTicks();
++			// A longer local segment smooths out one-voxel stair steps on shallow paths.
++			_nearMissBearing = projectile->getPosition(-16) - projectile->getPosition();
 +			_nearMissDirection[0] = nearest[0] - _eye[0];
 +			_nearMissDirection[1] = nearest[1] - _eye[1];
 +		}
@@ -146312,10 +146745,10 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..b75760716
+index 000000000..36e7efa7f
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
-@@ -0,0 +1,1801 @@
+@@ -0,0 +1,1806 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -146842,7 +147275,7 @@ index 000000000..b75760716
 +	// cheats to the bottom and experimental voxel models under it to be very last").
 +	static const struct { const char *heading; std::vector<const char*> ids; } sections[] = {
 +		{ "STR_FPS_SECTION_CONTROLLER", { "fpsController", "fpsControllerProfile", "fpsControllerHints", "fpsControllerDeadzone", "fpsControllerPointerSpeed", "fpsControllerLookSpeed", "fpsControllerInvertY", "fpsControllerGyro", "fpsControllerGyroSpeed" } },
-+		{ "STR_FPS_SECTION_VIEW", { "fpsSoldierPreview", "fpsMapCamera", "fpsMinimap", "fpsMinimapStyle", "fpsMinimapOrientation", "fpsMinimapTrail",
++		{ "STR_FPS_SECTION_VIEW", { "fpsSoldierPreview", "fpsMapCamera", "fpsMinimap", "fpsMinimapRange", "fpsMinimapAlerts", "fpsMinimapStyle", "fpsMinimapOrientation", "fpsMinimapTrail",
 +			"fpsTacticalMap", "fpsTacticalMapIso", "fpsMapWheelLevels", "fpsCameraEyes", "fpsCameraArtifacts", "fpsMouseSensitivity", "fpsInvertMouse", "fpsFieldOfView",
 +			"fpsStartInFirstPerson", "fpsAlienTurn3D", "fpsAlienTurnCameras", "fpsAlienTurnFacing", "fpsFallenSoldierCamera", "fpsEyeLower", "fpsHeadBob" } },
 +		{ "STR_FPS_SECTION_MOVEMENT", { "fpsTurnCost", "fpsSidestepFaceView", "fpsMovement", "fpsWalkSpeed", "fpsFlightCost", "fpsFlightCostOverride", "fpsVault",
@@ -146856,7 +147289,7 @@ index 000000000..b75760716
 +		{ "STR_FPS_SECTION_HUD", { "fpsCrosshair", "fpsCrosshairInfo", "fpsCrosshairCosts", "fpsCrosshairDamage", "fpsRangefinder", "fpsAccuracyLine", "fpsFriendlyFireWarning", "fpsBlastRadius", "fpsObstacleFlash", "fpsUnitNames", "fpsStatBars", "fpsCraftIcons",
 +			"fpsHitboxes", "fpsGlowingOutlines", "fpsHudIcons", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsKillFeed", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
 +		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds", "fpsBurstSoundFreeze" } },
-+		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsCommandFeed" } },
++		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsFeedNative", "fpsFeedMiniHud", "fpsCommandFeed" } },
 +		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoLaser", "fpsIsoArcs", "fpsIsoAim", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
 +		{ "STR_FPS_SECTION_VR", { "fpsVrMode", "fpsVrEyeSize", "fpsVrWeapon", "fpsVrTurning", "fpsVrLaser", "fpsVrSmoothing", "fpsVrFoveation" } },
 +		{ "STR_FPS_SECTION_GPU", { "fpsViewResolution", "fpsHudScale", "fpsRenderScale", "fpsPixelSize", "fpsShadows", "fpsSupersampling", "fpsSoftShadows", "fpsAllLightShadows", "fpsAmbientOcclusion",
@@ -147212,6 +147645,11 @@ index 000000000..b75760716
 +		{
 +			static const char *const ambientNames[] = { "STR_FPS_AMBIENT_SOUNDS_OFF", "STR_FPS_AMBIENT_SOUNDS_QUIET", "STR_FPS_AMBIENT_SOUNDS_ON" };
 +			return std::string(tr(ambientNames[std::clamp(*option.asInt(), 0, 2)]));
++		}
++		if (option.id() == "fpsMinimapRange")
++		{
++			static const char *const labels[] = { "STR_FPS_AUTO", "STR_FPS_RANGE_CLOSE", "STR_FPS_RANGE_MEDIUM", "STR_FPS_RANGE_WIDE" };
++			return std::string(tr(labels[std::clamp(*option.asInt(), 0, 3)]));
 +		}
 +		if (option.id() == "fpsMinimapStyle")
 +			return std::string(tr(*option.asInt() == 1 ? "STR_FPS_MINIMAP_ISO" : "STR_FPS_MINIMAP_TOP"));
@@ -147723,7 +148161,7 @@ index 000000000..b75760716
 +		{
 +			*value = *value == 1 ? 0 : 1;
 +		}
-+		else if (value == &Options::fpsMapCamera || value == &Options::fpsMinimap)
++		else if (value == &Options::fpsMapCamera || value == &Options::fpsMinimap || value == &Options::fpsMinimapRange)
 +		{
 +			*value = (std::clamp(*value, 0, 3) + direction + 4) % 4;
 +		}

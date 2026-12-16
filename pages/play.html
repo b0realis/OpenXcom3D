@@ -545,7 +545,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 Check <a href="#friendlies">Friendly fire?</a> at the crosshair or open the <a href="#wheel">command wheel</a> to see action costs.</p>
 <p><a href="#preferences">Preview recommended settings</a>, check <a href="#speed">frame time with F7</a>
 or set your <a href="#handheld">Steam Deck controls</a>.</p>
-<p><a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-4">Experimental 4 release notes</a> cover the Live command feed, enemy-turn pause and shoreline lighting.</p>
+<p><a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-4">Experimental 4 release notes</a> cover the sharper <a href="#preferences">command feed</a>, <a href="#corner-map">minimap alerts</a>, enemy-turn pause and shoreline lighting.</p>
 <p>We’ve tested <a href="#x-files">The X-Com Files</a>, <a href="#piratez">X-Piratez</a> and <a href="#twots">The World of (Terrifying) Silence</a>. Other OXCE-compatible mods are supported too.</p></aside>
 <article class="sheet chapter group-1 illustrated" id="two-wars">
 <div class="bookline">Five campaigns<span>Chapter &nbsp; 01</span></div>
@@ -718,13 +718,13 @@ or set your <a href="#handheld">Steam Deck controls</a>.</p>
 <article class="sheet chapter group-3 illustrated" id="navigation">
 <div class="bookline">Views and movement<span>Chapter &nbsp; 15</span></div>
 <h2>Find your way back</h2><p class="book-lead">The corner map keeps your view of the room open. The full tactical map helps when the route takes several turns or the squad is split across levels.</p>
-<figure class="with-detail"><div class="picture"><img src="img/guide/minimap-tftd.png" alt="The inset follows the current soldier and floor. The full map is only a keypress away."></div><div class="detail"><div style="aspect-ratio:355/292"><img src="img/guide/minimap-tftd.png" style="width:360.5634%;left:0.0000%;top:-9.2466%" alt="The yellow arrow and the lighter cone show your position and view."></div><span>The yellow arrow and the lighter cone show your position and view.</span></div><figcaption>The inset follows the current soldier and floor. The full map is only a keypress away.</figcaption></figure>
+<figure><div class="art-pair"><img src="img/guide/minimap-isometric.png" alt="Isometric, showing raised walls and a diagonal corridor"><img src="img/guide/minimap-top-down.png" alt="Top down, showing the same rooms on a flat grid"></div><figcaption>The same base corridor in Isometric (left) and Top down (right). The yellow arrow marks your soldier. The cone shows where you are looking.</figcaption></figure>
 <dl>
 <div><dt>Corner map</dt><dd>Press Shift+M in first person. C releases the cursor. Roll the wheel over the inset to resize it. On Deck, hold L4 to toggle it and use L1 or R1 while the wheel is open to resize.</dd></div>
-<div><dt>Choose a style</dt><dd>In 3D View → Advanced → View and Camera, choose Top down for a floor plan or Isometric for raised walls. Set orientation to keep the picture fixed or turn it with your view.</dd></div>
-<div><dt>Read the symbols</dt><dd>Orange means a closed door. Cyan indicates stairs or a lift. The fading trail remembers up to 18 recent steps on this floor. Hostile dots follow squad visibility.</dd></div>
+<div><dt>Choose a style</dt><dd>The default is a fixed isometric map. Choose Top down for a floor plan, or View up to see more ground ahead. Auto fits 15, 22 or 30 tiles across. Set a fixed range to keep the same area as you resize.</dd></div>
+<div><dt>Read the symbols</dt><dd>Orange marks doors, cyan marks stairs and lifts. Grenades pulse in sight. A rim flash means a hit, a faint one a near miss. Pink points up, dark red down. Red means level or unknown.</dd></div>
 <div><dt>Full map</dt><dd>M opens the tactical map. Tap L4 on Deck. Toggle TU there to see how far the selected soldier can move while keeping a reserve.</dd></div>
-</dl><aside class="book-note"><strong>Field note</strong> In a maze, keep the map fixed and follow the trail back to the last junction. When you change floors, use the stairs or lift as your new landmark.</aside>
+</dl><aside class="book-note"><strong>Field note</strong> In a maze, keep the map fixed. Follow the trail of your last 18 steps on this floor back to the last junction.</aside>
 <nav class="page-links"><a href="#darkness">← Previous</a><a href="#manual">Contents</a><a href="#aim">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>17</strong></div></article>
 <article class="sheet chapter group-4 illustrated" id="aim">
 <div class="bookline">Squad controls<span>Chapter &nbsp; 16</span></div>
@@ -848,7 +848,7 @@ or set your <a href="#handheld">Steam Deck controls</a>.</p>
 <div><dt>Apply and undo</dt><dd>Apply changes the listed entries. Choose Undo to review the last changes and Restore to reverse them. Later manual edits are preserved. Save with OK or discard edits with Cancel.</dd></div>
 <div><dt>HUD</dt><dd>Soldier readiness is on the first settings page. In Advanced, find Friendly fire warning under HUD. HUD icon style can follow the view with Respective or use OXCE or 3D throughout.</dd></div>
 <div><dt>Scroll lists</dt><dd>Click a scrollbar arrow for one row or hold it to repeat. Right-click for the end of the list in that direction. Check Controls if a default shortcut does something else.</dd></div>
-<div><dt>Map or camera</dt><dd>Live command feed (debug) replaces normal iso. In its drone panel select ISO for colour, then 3D to cycle 75%, 50% and the classic map.</dd></div>
+<div><dt>Map or camera</dt><dd>Live command feed (debug) replaces iso. On the drone, choose ISO then 3D for 75% or 50%. Arrows turn 90°. The diamond resets the view. Maximise for FREE. The first-person HUD toggles hand and action details.</dd></div>
 </dl><aside class="book-note"><strong>Field note</strong> After choosing a gameplay preset, check the rendering options before adjusting performance. Use the same save to compare settings.</aside>
 <nav class="page-links"><a href="#vehicle-views">← Previous</a><a href="#manual">Contents</a><a href="#speed">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>28</strong></div></article>
 <article class="sheet chapter group-5 illustrated" id="speed">
@@ -1526,7 +1526,9 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
 <p>The optional <b>3DIso shot camera</b> under <b>3D View → Advanced → Experimental</b> adds zoom. Smart zooms at the target once for the burst. Fixed and Alt suppress the zoom. First-person aiming and screen shake have separate controls.</p>
 <h3 id="corner-map">Finding your way in first person</h3>
 <p>Press <kbd>Shift</kbd>+<kbd>M</kbd> to toggle the corner minimap. <kbd>M</kbd> opens the full tactical map. Release the cursor with <kbd>C</kbd> and roll the wheel over the inset to resize it.</p>
-<p>Choose <b>Top down</b> for a floor plan or <b>Isometric</b> for raised walls under <b>Options → 3D View → Advanced → View and Camera → Minimap style</b>. Keep the map fixed or choose <b>View up</b> to turn it with you.</p>
+<p>Choose <b>Top down</b> for a floor plan or <b>Isometric</b> for raised walls under <b>Options → 3D View → Advanced → View and Camera → Minimap style</b>. New profiles start with <b>Isometric</b> and <b>Fixed</b>. Choose <b>View up</b> to put your soldier two-thirds down the window and see more of the way ahead.</p>
+<p><b>Minimap range</b> on Auto shows 15, 22 or 30 tiles across as the window grows. Choose a fixed range to make the same area easier to read when you enlarge the map.</p>
+<p><b>Minimap alerts</b> flash at the edge facing an incoming hit. Near misses fade sooner and are fainter. Pink with an up arrow means above, dark red with a down arrow means below, and red means level or unknown. A pulsing symbol marks a visible thrown or armed grenade on your floor. With alerts enabled, the corner map stays on the soldier’s camera during enemy turns in 3D.</p>
 <p>Orange marks closed doors and cyan marks stairs and lifts. Enemy dots disappear when the squad loses sight of them. The map follows your floor. A fading trail records the selected soldier’s last 18 steps on that floor, even before you open the map. You can turn the trail off.</p>
 <h3>Movement and readiness</h3>
 <ul>
@@ -1919,8 +1921,10 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
 <div class="tablewrap"><table class="grid settings"><thead><tr><th>Setting</th><th>Choices</th><th>What it does</th><th>How it plays</th></tr></thead><tbody>
 <tr class="row"><td class="s">Soldier camera preview</td><td class="c"><b>YES</b> / NO</td><td>Hovering a soldier's button shows their card with a live helmet camera. A right click opens their SOLDIER CAM, big.</td><td class="plays">See what each soldier sees without leaving the one you play.</td></tr>
 <tr class="row"><td class="s">Minimap size</td><td class="c"><b>Off</b> / Small / Medium / Large</td><td>Size of the <a href="#corner-map">first-person corner map</a>.</td><td class="plays">Shift+M toggles it. M opens the full map.</td></tr>
-<tr class="row"><td class="s">Minimap style</td><td class="c"><b>Top down</b> / Isometric</td><td>Choose a floor plan or a tilted map with raised walls.</td><td class="plays">Orange marks closed doors and cyan marks stairs and lifts.</td></tr>
-<tr class="row"><td class="s">Minimap orientation</td><td class="c"><b>North up</b> / View up</td><td>Keep the map fixed or turn it with the soldier.</td><td class="plays">Isometric calls the first choice Fixed, with north at the upper right.</td></tr>
+<tr class="row"><td class="s">Minimap style</td><td class="c">Top down / <b>Isometric</b></td><td>Choose a floor plan or a tilted map with raised walls.</td><td class="plays">Orange marks closed doors and cyan marks stairs and lifts.</td></tr>
+<tr class="row"><td class="s">Minimap orientation</td><td class="c"><b>Fixed</b> / View up</td><td>Keep the map fixed or turn it with the soldier.</td><td class="plays">Top down calls the first choice North up. Fixed isometric puts north at the upper right.</td></tr>
+<tr class="row"><td class="s">Minimap range</td><td class="c"><b>Auto</b> / Close (15) / Medium (22) / Wide (30)</td><td>Set how many tiles fit across the window.</td><td class="plays">Auto increases the range with the window size. A fixed range keeps the same area in view.</td></tr>
+<tr class="row"><td class="s">Minimap alerts</td><td class="c"><b>YES</b> / NO</td><td>Show hit directions, fainter near misses and visible grenades on this floor.</td><td class="plays">Pink points up, dark red points down. Red means level or unknown.</td></tr>
 <tr class="row"><td class="s">Minimap trail</td><td class="c"><b>YES</b> / NO</td><td>Show up to 18 recent steps on this floor.</td><td class="plays">Older steps fade.</td></tr>
 <tr class="row"><td class="s">Map camera</td><td class="c">Off / <b>Small</b> / Medium / Large</td><td>On the isometric map, the selected soldier's helmet camera in a window at the top left; it turns to your target while you aim.</td><td class="plays">The map with a soldier's eyes beside it: aim on the map, check the view.</td></tr>
 <tr class="row"><td class="s">Tactical map</td><td class="c">Off / <b>In 3D</b> / Both views</td><td>The map opened from the 3D view fills the screen: every unit a dot with a cone the way it looks (yours green with their numbers, the selected one blue, enemies red with their kind's first letters), short weapon names, the selected soldier's reach in blue, a live helmet camera; the wheel goes a level up or down, Ctrl and the wheel zoom; a click on a soldier selects them. Along the bottom the soldier's name, health, time units and weapon in the HUD's colours; the ? button shows the help. Both views: the game's map button and key open it from the isometric battlescape too. Off: the game's own map screen.</td><td class="plays">Both views for one map everywhere.</td></tr>
@@ -2044,6 +2048,9 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
 </tbody></table></div>
 <h3>Cheats</h3>
 <div class="tablewrap"><table class="grid settings"><thead><tr><th>Setting</th><th>Choices</th><th>What it does</th><th>How it plays</th></tr></thead><tbody>
+<tr class="row"><td class="s">Live command feed (debug)</td><td class="c">YES / <b>NO</b></td><td>Replace the isometric screen with a dashboard of camera and map panels.</td><td class="plays">Select ISO on the drone, then 3D for 75%, 50% or classic. Maximise 3DIso for FREE.</td></tr>
+<tr class="row"><td class="s">Sharp command feed</td><td class="c"><b>YES</b> / NO</td><td>Draw the 3DIso drone at display resolution where supported.</td><td class="plays">Switch off to reduce rendering work while keeping your zoom.</td></tr>
+<tr class="row"><td class="s">Command feed mini HUD</td><td class="c"><b>YES</b> / NO</td><td>Show the active hand, item, ammunition, action and TU cost.</td><td class="plays">Toggle with HUD on the first-person panel.</td></tr>
 <tr class="row"><td class="s">Doom mode (debug)</td><td class="c">YES / <b>NO</b></td><td>A cheat: in first person and 3DIso the selected soldier never runs out of time units or energy; grenades go off in real time.</td><td class="plays">Insert switches the enabled Doom cheats off and back on in either view.</td></tr>
 <tr class="row"><td class="s">Doom IDKFA</td><td class="c">YES / <b>NO</b></td><td>Doom mode plus endless ammo in first person and 3DIso, including one-round launchers.</td><td class="plays"></td></tr>
 <tr class="row"><td class="s">Doom IDDQD</td><td class="c">YES / <b>NO</b></td><td>Doom mode plus invincible soldiers. Their stat bars turn silver, including the classic HUD in 3DIso; TFTD uses darker steel for readability.</td><td class="plays"></td></tr>

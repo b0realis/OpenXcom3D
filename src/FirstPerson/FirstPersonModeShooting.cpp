@@ -5677,6 +5677,7 @@ void FirstPersonMode::updateCrosshair(BattleUnit *unit, bool playerTurn)
 	int shots = 1;
 	Uint8 color = grey;
 	std::string modeText, shotText, costText, damageText;
+	int timeCost = -1;
 	int damageColor = -1;
 	int lineAccuracy = -1; // the hit chance worked out for the shot (percent), for the accuracy line
 	bool dual = false, inTurn = false, volley = false, eachFull = false; // both guns fire (dual wield); an arcing pair, gun after gun, each at full accuracy and its own cost (see fire); a volley (setting "Akimbo volley")
@@ -5749,7 +5750,8 @@ void FirstPersonMode::updateCrosshair(BattleUnit *unit, bool playerTurn)
 		}
 
 		// Then the time units it costs (both guns' with dual wield).
-		shotInfo << cost.Time + (dual ? offTime : 0) << std::string(_state->tr("STR_FPS_TU"));
+		timeCost = cost.Time + (dual ? offTime : 0);
+		shotInfo << timeCost << std::string(_state->tr("STR_FPS_TU"));
 		shotText = shotInfo.str();
 
 		// Under it, the damage range (setting "Shot damage", see shotDamage).
@@ -5858,6 +5860,8 @@ void FirstPersonMode::updateCrosshair(BattleUnit *unit, bool playerTurn)
 		const Uint8 damageTextColor = damageColor < 0 || !canAct() ? greyText : (Uint8)damageColor;
 		if (_txtDamage->getColor() != damageTextColor) _txtDamage->setColor(damageTextColor);
 	}
+	if (feedShown() && Options::fpsFeedMiniHud)
+		updateFeedHand(unit, weapon, mode, modeText, timeCost);
 	_txtMode->setText(modeText);
 	_txtShot->setText(shotText);
 	if (_txtCosts->getText() != costText) _txtCosts->setText(costText);
