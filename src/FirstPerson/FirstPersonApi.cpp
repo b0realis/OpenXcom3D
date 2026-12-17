@@ -653,6 +653,8 @@ const struct { const char *id; HiddenAs as; } HiddenSettings[] = {
 	{ "fpsFacingIcons", HIDDEN_FIXED },         // the facing icons, shown only while their key (Left Alt) is held anyway
 	{ "fpsMiddleClickIdentify", HIDDEN_FIXED }, // the middle click on a unit as on the map
 	{ "fpsCraftIcons", HIDDEN_FIXED },          // a craft's own icon, only where the mod has one
+	{ "fpsFalling", HIDDEN_FIXED },             // A ledge is always walkable. Fall damage controls the warning and consequences.
+	{ "fpsFallWhenFlightStops", HIDDEN_FIXED }, // Cutting power in midair follows the same gravity rules.
 	{ "fpsSafeLanding", HIDDEN_FIXED },         // the stop before a step into the sea or a fall to death
 	{ "fpsLiftBeams", HIDDEN_FIXED },           // the lifts' beams, with "Particles" (which they need)
 	{ "fpsEyeLower", HIDDEN_FIXED },            // the eye 3 voxels below the game's eye height
@@ -662,6 +664,9 @@ const struct { const char *id; HiddenAs as; } HiddenSettings[] = {
 	{ "fpsForceArcing", HIDDEN_FIXED },         // an arcing shot the game would refuse fires anyway (the owner's call)
 	{ "fpsRightClickDoors", HIDDEN_FIXED },     // a right click on a door opens it, as on the map (the owner's call)
 	{ "fpsWallPaint", HIDDEN_FIXED },           // All rooms: every wall's face the map never shows in the paint of the side it faces (GitHub issue #264: "lets have All rooms always")
+	{ "fpsAkimboVolley", HIDDEN_FOLDED },       // into Akimbo, retaining preset and key bindings
+	{ "fpsUnderwaterBlood", HIDDEN_FOLDED },    // into Gore
+	{ "fpsObliterationLens", HIDDEN_FOLDED },   // into Gore
 	{ "fpsTacticalMapIso", HIDDEN_FOLDED },     // into "Tactical map": Off, In 3D, Both views
 	{ "fpsCrosshairCosts", HIDDEN_FOLDED },     // into "Shot info": Off, Basic, Costs, Damage, Full
 	{ "fpsCrosshairDamage", HIDDEN_FOLDED },    // the same
@@ -911,6 +916,11 @@ bool isHiddenSetting(const std::string &id)
 void fixHiddenSettings()
 {
 	if (allSettingsListed()) return;
+	// Older profiles could disable stains while leaving either overlay active. Off now clears all three.
+	if (!Options::fpsObliterationGore)
+	{
+		Options::fpsUnderwaterBlood = Options::fpsObliterationLens = false;
+	}
 	// (the row "Obliteration" is Off, On or Override since GitHub issue #310: a profile with the bursts switched off, as
 	// the row once did, plays Off; see settlePresets for those from before it)
 	if (!Options::fpsObliteration)
@@ -934,7 +944,8 @@ namespace
 /// 3 since a player's list of defaults on GitHub issue #299, all four parts on the owner's word (see gameplaySwitches,
 /// and "Graphics detail"'s Render scale, graphicsSwitches); 4 since the one row "Obliteration" (GitHub issue #310), no
 /// value changed: a profile from before it with "Universal obliteration" on, which held in every mod, plays Override.
-constexpr int PresetTables = 5;
+/// 5 added HUD icon styles. 6 adds the kill feed and tactical HUD choices.
+constexpr int PresetTables = 6;
 
 /// A preset's value for a setting it leaves as it is (the player's, or what another group of presets has made it).
 constexpr int Kept = -9999;
@@ -956,7 +967,8 @@ struct PresetSwitch
 	std::vector<int> before = {};   // (in tables 0, where they weren't as in tables 1)
 	bool onChoice = false;
 	std::vector<int> inTables1 = {}; // (in tables 1, where they weren't as in tables 2)
-	std::vector<int> inTables2 = {}; // (in tables 2, where they weren't as now; Kept for one not listed then)
+	std::vector<int> inTables2 = {};
+	std::vector<int> inTables5 = {}; // Before the tactical HUD update. Kept means the choice belonged to the player.
 };
 
 /**
@@ -966,6 +978,7 @@ int presetValueIn(const PresetSwitch &presetSwitch, int preset, int tables)
 {
 	if (tables < 5 && std::string(presetSwitch.id) == "fpsHudIcons") return Kept;
 	int value = presetSwitch.values[preset];
+	if (tables < 6 && !presetSwitch.inTables5.empty()) value = presetSwitch.inTables5[preset];
 	if (tables < 3 && !presetSwitch.inTables2.empty()) value = presetSwitch.inTables2[preset];
 	if (tables < 2 && !presetSwitch.inTables1.empty()) value = presetSwitch.inTables1[preset];
 	if (tables < 1 && !presetSwitch.before.empty()) value = presetSwitch.before[preset];
@@ -1038,7 +1051,8 @@ const std::vector<PresetSwitch> &gameplaySwitches()
 {
 	using namespace Options;
 	const int plain = DefaultViewDistance;
-	const std::vector<int> newInTables3 = { Kept, Kept, Kept, Kept, Kept, Kept }; // (a setting first listed in tables 3)
+	static const std::vector<int> newInTables3(6, Kept);
+	static const std::vector<int> newInTables6(6, Kept);
 	static const std::vector<PresetSwitch> switches = {
 		//                                                  FAITHFUL  Ext+  TACT  XMbl  QoL   FPS
 		{ "fpsFaithfulTargeting", &fpsFaithfulTargeting, nullptr, { 1,    1,    1,    1,    1,    0 } },
@@ -1070,7 +1084,18 @@ const std::vector<PresetSwitch> &gameplaySwitches()
 		{ "fpsAccuracyLine",      &fpsAccuracyLine,      nullptr, { 0,    0,    1,    1,    1,    1 } },
 		{ "fpsRangefinder",       nullptr, &fpsRangefinder,       { 0,    0,    1,    1,    1,    1 } },
 		{ "fpsDamageNumbers",     &fpsDamageNumbers,     nullptr, { 0,    0,    1,    1,    1,    1 }, {}, false, {}, { 0, 0, 0, 1, 1, 1 } },
-		{ "fpsCrosshairDamage",   &fpsCrosshairDamage,   nullptr, { 0,    0,    0,    1,    1,    1 } },
+		// Kill feed starts at Extended+. TACTICUS and XMbl share the small tactical HUD.
+		// Full shot info needs all three switches, even after a player turned the row off.
+		//                                                  FAITHFUL  Ext+  TACT  XMbl  QoL   FPS
+		{ "fpsKillFeed",          &fpsKillFeed,          nullptr, { 0,    1,    1,    1,    1,    1 }, {}, false, {}, {}, newInTables6 },
+		{ "fpsCrosshairInfo",     &fpsCrosshairInfo,     nullptr, { Kept, Kept, 1,    1,    Kept, Kept }, {}, false, {}, {}, newInTables6 },
+		{ "fpsCrosshairCosts",    &fpsCrosshairCosts,    nullptr, { Kept, Kept, 1,    1,    Kept, Kept }, {}, false, {}, {}, newInTables6 },
+		{ "fpsCrosshairDamage",   &fpsCrosshairDamage,   nullptr, { 0,    0,    1,    1,    1,    1 }, {}, false, {}, {}, { 0, 0, 0, 1, 1, 1 } },
+		{ "fpsMinimap",           nullptr, &fpsMinimap,           { 0,    0,    1,    1,    0,    0 }, {}, false, {}, {}, newInTables6 },
+		{ "fpsSoldierReadiness",  &fpsSoldierReadiness,  nullptr, { 0,    0,    1,    1,    0,    0 }, {}, false, {}, {}, newInTables6 },
+		// The map light at the cursor is independent of the first-person flashlight's reach.
+		{ "fpsIsoFlashlight",     nullptr, &fpsIsoFlashlight,     { 0,    0,    0,    2,    0,    0 }, {}, false, {}, {}, newInTables6 },
+		{ "fpsObstacleFlash",     &fpsObstacleFlash,     nullptr, { 0,    0,    0,    1,    0,    0 }, {}, false, {}, {}, newInTables6 },
 		{ "fpsGlowingOutlines",   &fpsGlowingOutlines,   nullptr, { 0,    0,    0,    1,    1,    1 } },
 		{ "fpsHudIcons",          nullptr, &fpsHudIcons,          { 0,    0,    0,    2,    0,    0 } },
 		{ "fpsDownedIcons",       nullptr, &fpsDownedIcons,       { 1,    2,    2,    2,    2,    2 }, { 1, 1, 1, 1, 2, 2 } },
@@ -1081,7 +1106,7 @@ const std::vector<PresetSwitch> &gameplaySwitches()
 		{ "fpsSmoothLighting",    &fpsSmoothLighting,    nullptr, { Kept, Kept, Kept, 1,    1,    1 }, { Kept, Kept, Kept, Kept, Kept, Kept } },
 		{ "fpsPixelSize",         nullptr, &fpsPixelSize,         { Kept, Kept, Kept, 1,    Kept, Kept }, { Kept, Kept, Kept, Kept, Kept, Kept }, true },
 		{ "fpsFlashlightReach",   nullptr, &fpsFlashlightReach,   { Kept, Kept, Kept, 1,    Kept, Kept }, { Kept, Kept, Kept, Kept, Kept, Kept }, true },
-		{ "fpsHaze",              nullptr, &fpsHaze,              { 0,    0,    0,    2,    2,    2 } },
+		{ "fpsHaze",              nullptr, &fpsHaze,              { 0,    0,    2,    2,    2,    2 }, {}, false, {}, {}, { 0, 0, 0, 2, 2, 2 } },
 		{ "fpsViewDistance",      nullptr, &fpsViewDistance,      { plain, plain, plain, 130, 130, 130 } },
 		{ "fpsSmokeOpacity",      nullptr, &fpsSmokeOpacity,      { 80,   80,   80,   65,   65,   65 } },
 		{ "fpsNightSmokeOpacity", nullptr, &fpsNightSmokeOpacity, { 45,   45,   45,   65,   65,   65 } },
@@ -1395,6 +1420,9 @@ static bool asItStarted(const PresetSwitch &presetSwitch)
 		{ "fpsRenderScale", 100 }, { "fpsDamageOverkill", 0 }, { "fpsHitLogDetail", 0 }, { "fpsTacticalMap", 1 }, { "fpsTacticalMapIso", 0 },
 		{ "fpsIsoFlight", 2 }, { "fpsIso", 0 }, { "fpsIsoWeather", 0 }, { "fpsVoxelUnits", 0 }, { "fpsObliterationClassic", 0 }, { "fpsBloodTrails", 0 },
 		{ "fpsBlastRadius", 1 }, { "fpsBlastBubble", 0 }, // (not in 1.17)
+		// Pre-6 defaults. Keep deliberate choices such as a larger minimap or a soldier-mounted lamp.
+		{ "fpsKillFeed", 0 }, { "fpsCrosshairInfo", 1 }, { "fpsCrosshairCosts", 1 }, { "fpsMinimap", 0 },
+		{ "fpsSoldierReadiness", 0 }, { "fpsIsoFlashlight", 0 }, { "fpsObstacleFlash", 0 },
 	};
 	// (the isometric view's tactical map is the other half of one setting, "Tactical map": Off, In 3D, Both views; with
 	// the 3D view's off by the player's hand it stays off too, or the next start would turn the 3D view's back on)
@@ -1733,10 +1761,8 @@ void createOptions(std::vector<OptionInfo> &options)
 	// Fall damage, on its own (a player, GitHub issue #137: "Falling" off to play without the
 	// damage also stopped every step off a ledge): off, a landing only jolts the view.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsFallDamage", &fpsFallDamage, false, "STR_FPS_FALL_DAMAGE", category));
-	// Flight switched off in the air drops a soldier as a step off a ledge does, hurt by the levels fallen with "Fall
-	// damage" (the owner, GitHub issue #300: a player found a fall from a high floor did no harm, his soldier flying);
-	// off, the soldier comes down a level at a time, flying, unhurt.
-	options.push_back(OptionInfo(OPTION_OTHER, "fpsFallWhenFlightStops", &fpsFallWhenFlightStops, false, "STR_FPS_FALL_WHEN_FLIGHT_STOPS", category));
+	// Power off in midair uses gravity. The old controlled descent remains available for diagnostics.
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsFallWhenFlightStops", &fpsFallWhenFlightStops, true, "STR_FPS_FALL_WHEN_FLIGHT_STOPS", category));
 	// A step off a ledge onto ground no one can walk on, or where no step leads out (a player's
 	// report: X-Com Files' blood moat, which the map never lets a soldier into, soft-locked one),
 	// stops at the edge with a warning; pushing that way again (or jumping) goes over.
@@ -1858,6 +1884,7 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoResolution", &fpsIsoResolution, 2, "STR_FPS_ISO_RESOLUTION", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoEffects", &fpsIsoEffects, true, "STR_FPS_ISO_EFFECTS", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoFlight", &fpsIsoFlight, 1, "STR_FPS_ISO_FLIGHT", category)); // (0 off, 1 quick, 2 smooth; Quick since GitHub issue #299, see gameplaySwitches)
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoSmoothFocus", &fpsIsoSmoothFocus, false, "STR_FPS_ISO_SMOOTH_FOCUS", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoShotCamera", &fpsIsoShotCamera, false, "STR_FPS_ISO_SHOT_CAMERA", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoWeather", &fpsIsoWeather, false, "STR_FPS_ISO_WEATHER", category));
 	// 3DIso's flashlight, switched on and off with F as in 3D: 0 none; 1 Soldier, the selected soldier's, a Half-Life spot on the
@@ -2021,10 +2048,7 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsObstacleFlash", &fpsObstacleFlash, false, "STR_FPS_OBSTACLE_FLASH", category));
 	// The name of the unit under the crosshair (or the free cursor), as the game names it.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsUnitNames", &fpsUnitNames, true, "STR_FPS_UNIT_NAMES", category));
-	// How the stat bars read, on the map and in 3D (a player's report: a 300-HP unit's bar looked
-	// full with a third of its health gone): the game's own (0: a pixel per point, cut off at the
-	// bar's end), scaled (1: a stat shrinks for all of the player's units alike when a maximum is
-	// longer than the bar, on the map and in 3D), or percentage (2: each bar full at its maximum).
+	// Stat bars use the original scale (0), fit each oversized stat (1), or show percentages (2).
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsStatBars", &fpsStatBars, 1, "STR_FPS_STAT_BARS", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsAimExact", &fpsAimExact, true, "STR_FPS_AIM_EXACT", category));
 	// With the game's own targeting, a straight shot at something within two tiles leaves from the
@@ -2099,10 +2123,8 @@ void createOptions(std::vector<OptionInfo> &options)
 	// an expanded setting of damage numbers"): the row "Damage numbers" sets it, Off / On / Overkill (see foldedChoice).
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsDamageOverkill", &fpsDamageOverkill, false, "STR_FPS_DAMAGE_OVERKILL", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsHitLogDetail", &fpsHitLogDetail, false, "STR_FPS_HIT_LOG_DETAIL", category)); // (the owner: whom, how much, who fell)
-	// The battle's latest kills and knockouts in the screen's top right corner, as a shooter shows them, on the map, in first
-	// person and in 3DIso (a player's pull request, GitHub #314, by tapahob; the owner: "an on off setting", off by default):
-	// see FirstPersonKillFeed.
-	options.push_back(OptionInfo(OPTION_OTHER, "fpsKillFeed", &fpsKillFeed, false, "STR_FPS_KILL_FEED", category));
+	// Kill feed by tapahob (#314). Fresh profiles start on Extended+.
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsKillFeed", &fpsKillFeed, true, "STR_FPS_KILL_FEED", category));
 	// Staying in the 3D view during the alien turn, starting battles in it, and the debug cheat
 	// "doom mode" (endless time units and energy), with its two extras, each doom mode plus
 	// more: IDKFA (endless ammo) and IDDQD (invincible soldiers); in doom mode grenades go off in
@@ -2421,14 +2443,13 @@ bool eachPellet(BattlescapeState *state)
  * Called by the game as it fills the map's stat bars (the 3D view's are filled the same way): the scale to draw one at (see
  * FirstPersonMode::statBarScale).
  * @param state The battlescape screen.
- * @param stat Which stat (StatBar).
  * @param maximum The unit's maximum of it.
  * @param barWidth The bar's width, in pixels.
  * @return Pixels per point.
  */
-double statBarScale(BattlescapeState *state, int stat, int maximum, int barWidth)
+double statBarScale(BattlescapeState *state, int maximum, int barWidth)
 {
-	return FirstPersonMode::statBarScale(state, stat, maximum, barWidth);
+	return FirstPersonMode::statBarScale(state, maximum, barWidth);
 }
 
 /**

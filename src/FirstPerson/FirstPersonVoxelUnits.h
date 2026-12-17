@@ -105,11 +105,24 @@ struct VoxelUnitModel
 	/// Whether the body rises, sinks and swells in a slow beat as it stands (the unit table's "animation: pulse": a
 	/// jellyfish; see FirstPersonView::drawUnits).
 	bool pulse = false;
+	/// Each swarm shares the same flight loop, offset by unit ID in both rendering and hit tests.
+	bool swarm = false;
 	/// How high over the middle of its feet the body's lowest voxel is (voxels; what it holds apart): a unit the game
 	/// holds off the ground is lifted until that is at its float height (see FirstPersonView::drawUnits).
 	float lowest = 0.0f;
 	/// Upper edge of the body, measured once at construction for clearance under a roof.
 	float highest = 0.0f;
+	/// Fit oversized artwork once for both the renderer and realistic shot tests.
+	/// Hover placement still uses the unit's own float height.
+	void fitHeight(float limit)
+	{
+		const float span = highest - lowest;
+		if (limit <= 0 || span <= limit) return;
+		const float scale = limit / span;
+		unit *= scale;
+		lowest *= scale;
+		highest *= scale;
+	}
 	/// Use only the air under a hovering body to clear a ceiling, leaving a gap above the floor.
 	double ceilingDrop(double room, double scale, double lift) const
 	{
@@ -124,7 +137,7 @@ struct VoxelUnitModel
 	enum Part : Uint8 { Torso = 1, LeftArm, RightArm, Legs, Item };
 	/// Each surface voxel's place from the middle of the unit's feet: to its right, ahead and up, in voxels.
 	std::vector<float> right, ahead, up;
-	/// How many voxels one of those is: 1, or 0.5 for a body made twice as fine (see FineBodies; the walk,
+	/// World voxels per model step, normally 1 or 0.5 before fitting (see FineBodies; the walk,
 	/// the fall's edges and the hits are in the same measure).
 	float unit = 1.0f;
 	/// Which part each belongs to.
@@ -186,7 +199,12 @@ struct VoxelUnitModel
 	/// flapping as it hovers): its body at each of AnimFrames frames, in turn; empty for any other unit.
 	std::vector<FallShape> frames;
 	/// The body at a frame of the battle's animation, or null for a unit that isn't animated so.
-	const FallShape *frameAt(int animFrame) const { return frames.empty() ? nullptr : &frames[(size_t)animFrame % frames.size()]; }
+	const FallShape *frameAt(int animFrame, int unitId = 0) const
+	{
+		if (frames.empty()) return nullptr;
+		const size_t phase = (size_t)animFrame + (swarm ? (size_t)unitId : 0);
+		return &frames[phase % frames.size()];
+	}
 	/// The shape at a point of the fall (0 standing, 1 down), or null (none: before it starts, or a body without any).
 	const FallShape *fallAt(double progress) const;
 	/// The colour of voxel k seen from direction (0-7) with level painting (or slanted).
@@ -287,6 +305,7 @@ private:
 	float handShare(const RuleItem *rule, const Mod *mod, const SurfaceSet *inventorySprites);
 	/// The frames and pictures a body is being made from (defined with the builder).
 	struct Job;
+	void enqueue(std::unique_ptr<Job> job, const BattleUnit *unit, const SDL_Color *palette);
 	/// What a body is made for: the unit, its armour, kneeling, aiming, flying, what it holds, a big unit's turret's turn.
 	typedef std::tuple<int, const Armor*, bool, bool, bool, const RuleItem*, const RuleItem*, int> Key;
 	std::map<Key, std::shared_ptr<VoxelUnitModel>> _models;

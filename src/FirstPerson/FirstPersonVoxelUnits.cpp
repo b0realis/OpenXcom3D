@@ -52,6 +52,7 @@
  * The bodies are made from them (FirstPersonVoxelBodies.cpp) on a thread of their own.
  */
 #include "FirstPersonVoxelUnits.h"
+#include "FirstPersonSpriteHits.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -238,6 +239,8 @@ struct VoxelUnits::Job
 	float shows = 1.0f; // (how much of the body shows: see VoxelUnitModel::opacity)
 	bool sparks = false; // (it hovers on sparks, by the unit table: see VoxelUnitModel::sparks)
 	bool pulse = false; // (it beats as a jellyfish does, by the unit table: see VoxelUnitModel::pulse)
+	int swarmHeight = 0;
+	int fitHeight = 0; // Maximum standing body height in game voxels, zero for natural scale.
 	bool onFloor = false; // (set down on the floor, by the unit table: see VoxelUnitModel::onFloor)
 	/// The unit's 8 standing drawings at each frame of the battle's animation (AnimFrames x 8, frame by frame), for a unit
 	/// whose sprite changes shape with it (see modelFor); empty for any other.
@@ -393,12 +396,6 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		return remember(unit, made->second);
 	}
 	if (builds <= 0 || !palette) return lastBody(unit);
-	// (Every unit whose frames are gathered counts, whether its body is then made or shared with one alike: gathering
-	// them takes the game's own thread a millisecond or more. A hundred units alike, all gathered in one frame because
-	// only the first was "made", held the game up for a third of a second at a battle's start, and again whenever
-	// many came at once: a player, GitHub issue #204, "lag spikes".)
-	--builds;
-
 	const Routine *routine = routineFor(unit->getArmor()->getDrawingRoutine());
 	if (!routine) return nullptr;
 	// What the mod's rules say of the unit by its names (the unit table: a ghost seen through, a beast on four legs).
@@ -409,6 +406,18 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 	const RuleFirstPerson::UnitLook look = save->getMod()->getFirstPerson().getUnitLook({ unit->getType(), unit->getArmor()->getType(),
 		unit->getArmor()->getSpriteSheet(), unitRules ? unitRules->getRace() : std::string(), soldier ? soldier->getRules()->getType() : std::string(),
 		"routine:" + std::to_string(unit->getArmor()->getDrawingRoutine()) });
+	// Explicit sprite exceptions need neither frame capture nor a build slot.
+	if (look.picture == 1 || (look.swarm == 1 && (!routine->whole || unit->getHeight() <= 0)))
+	{
+		_models[key] = nullptr;
+		return nullptr;
+	}
+	// (Every unit whose frames are gathered counts, whether its body is then made or shared with one alike: gathering
+	// them takes the game's own thread a millisecond or more. A hundred units alike, all gathered in one frame because
+	// only the first was "made", held the game up for a third of a second at a battle's start, and again whenever
+	// many came at once: a player, GitHub issue #204, "lag spikes".)
+	--builds;
+
 	// (A tank the unit table makes of boxes is made from its drawings as they are drawn, not in the colours a soldier's
 	// looks give its sprite: XPiratez's tank, worn by a gal, shares the colour group the game gives her hair colour with
 	// its treads' darkest shade, and its treads came out in her green; the owner: "The tank side view of tracks should
@@ -447,7 +456,8 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		// (Not a unit that can't move: a turret on a vehicle is one plain block, all of it: see makeModel.)
 		if (unit->getTurretType() != -1 && unit->getArmor()->allowsMoving()) capture[BODYPART_LARGE_TURRET] = frames[1].get();
 	}
-	const GraphSubset mask(FrameSize, FrameSize);
+	const auto bounds = FirstPerson::unitFrameBounds(unit);
+	const GraphSubset mask(FrameSize, bounds.rows);
 	// (and, for a unit in parts, all its parts on one frame, laid over each other as the game draws them)
 	std::vector<Uint8> composite[8];
 	Surface layered(FrameSize, FrameSize);
@@ -487,6 +497,39 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 	Uint64 quick = 14695981039346656037ULL;
 	try
 	{
+		// Swarms have animation frames instead of directional views. Capture
+		// one complete pose (including all four tiles) and skip solid carving.
+		if (look.swarm == 1)
+		{
+			unitSprite.setAnimationFrame(0, restingFrame);
+			drawFacing(Front);
+			unitSprite.setViewRotation(0);
+			unitSprite.setDrawOut(false);
+			unitSprite.setAnimationFrame(animNow);
+			const int height = unit->getHeight();
+			const Uint8 tag[] = { 'S', 'W', (Uint8)routine->big, (Uint8)height, (Uint8)look.shows };
+			auto picture = pixelsOf(frames[0].get());
+			hashBytes(quick, tag, sizeof(tag));
+			hashBytes(quick, picture.data(), picture.size());
+			auto alike = _byFrames.find(quick);
+			if (alike != _byFrames.end())
+			{
+				_models[key] = alike->second;
+				return remember(unit, alike->second);
+			}
+			_waiting[key] = quick;
+			if (_making.insert(quick).second)
+			{
+				auto job = std::make_unique<Job>();
+				job->parts[0].frame[Front] = std::move(picture);
+				job->swarmHeight = height;
+				job->routine = routine;
+				job->hash = quick;
+				if (look.shows >= 0) job->shows = look.shows / 100.0f;
+				enqueue(std::move(job), unit, palette);
+			}
+			return waitingFor(unit);
+		}
 		for (int d : { Front, (Front + 4) % 8 })
 		{
 			drawFacing(d);
@@ -513,6 +556,8 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 	// Identical sprite frames can have different highlight rules. Both caches must distinguish them.
 	const int spriteHighlights = std::max(0, look.spriteHighlights);
 	const Uint8 highlights[] = { 'H', (Uint8)spriteHighlights, (Uint8)(spriteHighlights >> 8) };
+	const Uint8 fitted[] = { 'F', (Uint8)bounds.height };
+	if (bounds.height) hashBytes(quick, fitted, sizeof(fitted));
 	if (spriteHighlights) hashBytes(quick, highlights, sizeof(highlights));
 	const Uint8 sculpt[] = { 'S', (Uint8)(look.frontal == 4), (Uint8)(look.roundTrunk == 2), (Uint8)(look.hullPaint == 2) };
 	const bool specialShape = sculpt[1] || sculpt[2] || sculpt[3];
@@ -854,7 +899,7 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 	// A unit drawn as an outline (the X-Com Files' Poltergeist, a ghost: a line of light round nothing) has no body to make:
 	// carved from outlines it was a thin stick. It is drawn as its picture, as with the setting off, as the map draws it; the
 	// unit table's "shape: picture" draws any unit so, any other shape makes one a body.
-	if (look.picture == 1 || (look.picture == -1 && !routine->big && drawnShare(routine->whole ? parts[0].frame : composite) < OutlineDrawnMost))
+	if (look.picture == -1 && !routine->big && drawnShare(routine->whole ? parts[0].frame : composite) < OutlineDrawnMost)
 	{
 		_models[key] = nullptr;
 		return nullptr;
@@ -1052,6 +1097,7 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		const Uint8 coloured[2] = { 'C', 1 };
 		hashBytes(hash, coloured, 2);
 	}
+	if (bounds.height) hashBytes(hash, fitted, sizeof(fitted));
 	if (spriteHighlights) hashBytes(hash, highlights, sizeof(highlights));
 	if (specialShape) hashBytes(hash, sculpt, sizeof(sculpt));
 	_byQuick[quick] = hash;
@@ -1081,6 +1127,7 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		job->sparks = look.sparks == 1;
 		job->pulse = look.animated == 2;
 		job->onFloor = look.onFloor == 1;
+		job->fitHeight = bounds.height;
 		job->beast = look.beast == 1;
 		job->anim = std::move(anim);
 		job->torsoDepth = look.torsoDepth > 0 ? look.torsoDepth / 100.0f : 0.0f;
@@ -1132,23 +1179,28 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		job->colourParts = look.colourParts == 1;
 		job->fine = FineBodies;
 		job->routine = routine;
-		std::copy(palette, palette + 256, job->palette);
 		job->hash = hash;
-		job->unitId = unit->getId();
-		job->status = unit->getStatus();
-		job->kneeled = unit->isKneeled();
-		// (a builder's thread more for each body waiting, up to BuilderThreads: a squad's bodies are made side by side)
-		std::lock_guard<std::mutex> lock(_mutex);
-		job->battle = _battle;
-		// (A unit down first: its corpse lies as its flat picture till its body is made, behind every body asked for
-		// before it, a squad's at a battle's start: "2x corpses ... OCCASIONALLY spawns corpse looking like a manhole
-		// cover, but often goes away", a player, GitHub issue #304.)
-		if (unit->isOut()) _jobs.push_front(std::move(job));
-		else _jobs.push_back(std::move(job));
-		if (_builders.size() < std::min(_jobs.size() + _building, builderThreads())) _builders.emplace_back(&VoxelUnits::build, this);
-		_wake.notify_one();
+		enqueue(std::move(job), unit, palette);
 	}
 	return waitingFor(unit);
+}
+
+void VoxelUnits::enqueue(std::unique_ptr<Job> job, const BattleUnit *unit, const SDL_Color *palette)
+{
+	std::copy(palette, palette + 256, job->palette);
+	job->unitId = unit->getId();
+	job->status = unit->getStatus();
+	job->kneeled = unit->isKneeled();
+	// (a builder's thread more for each body waiting, up to BuilderThreads: a squad's bodies are made side by side)
+	std::lock_guard<std::mutex> lock(_mutex);
+	job->battle = _battle;
+	// (A unit down first: its corpse lies as its flat picture till its body is made, behind every body asked for
+	// before it, a squad's at a battle's start: "2x corpses ... OCCASIONALLY spawns corpse looking like a manhole
+	// cover, but often goes away", a player, GitHub issue #304.)
+	if (unit->isOut()) _jobs.push_front(std::move(job));
+	else _jobs.push_back(std::move(job));
+	if (_builders.size() < std::min(_jobs.size() + _building, builderThreads())) _builders.emplace_back(&VoxelUnits::build, this);
+	_wake.notify_one();
 }
 
 /**
@@ -1572,7 +1624,11 @@ void VoxelUnits::build()
 		PartFrames parts[PartCount]; // (worked on: the job's stay as captured, for dump)
 		std::copy(std::begin(job->parts), std::end(job->parts), std::begin(parts));
 		std::shared_ptr<VoxelUnitModel> model;
-		if (job->fine)
+		if (job->swarmHeight)
+		{
+			model = makeSwarm(std::move(parts[0].frame[Front]), job->routine->big ? 2 : 1, job->swarmHeight, job->palette);
+		}
+		else if (job->fine)
 		{
 			// (twice as fine: the other builder, on the frames enlarged twice: see FirstPersonVoxelBodiesFine.h)
 			FineBodySource source;
@@ -1644,9 +1700,9 @@ void VoxelUnits::build()
 			routine.colourParts = job->colourParts;
 			model = makeModel(parts, job->composite, job->items, job->deaths, job->corpse, job->lying, job->walks, job->aiming, routine, job->palette);
 		}
-		if (model)
+		if (model) model->opacity = job->shows;
+		if (model && !model->swarm)
 		{
-			model->opacity = job->shows;
 			model->sparks = job->sparks;
 			model->pulse = job->pulse;
 			model->onFloor = job->onFloor;
@@ -1658,6 +1714,7 @@ void VoxelUnits::build()
 				model->highest = std::max(model->highest, (model->up[voxel] + 0.5f) * model->unit);
 			}
 			model->lowest = lowest < 1e8f ? lowest : 0.0f;
+			model->fitHeight(job->fitHeight);
 		}
 		// (a body for each frame of its sprite's own animation: see modelFor; each made as the unit's own body is, from
 		// that frame's 8 drawings, and kept as a shape of its own, as the fall's are)

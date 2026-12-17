@@ -87,6 +87,17 @@ namespace OpenXcom
 namespace FirstPerson
 {
 
+UnitFrameBounds unitFrameBounds(const BattleUnit *unit)
+{
+	// XCF's Betarian sheet spills the next frame's head into rows 38–39
+	// of the arm frames. The arm solver read those pixels as fingertips.
+	// Capture starts at y=8. Keep the mod art and classic map intact (#389).
+	const auto *armor = unit->getArmor();
+	if (armor->getDrawingRoutine() == 1 && armor->getType() == "STR_BETARIAN_ARMOR" && armor->getSpriteSheet() == "BETARIAN.PCK")
+		return {8 + 38, unit->getHeight()};
+	return {SpriteBufferSize, 0};
+}
+
 namespace
 {
 
@@ -232,7 +243,7 @@ const Picture &pictureOf(SavedBattleGame *save, const BattleUnit *unit, int rota
 	{
 		UnitSprite unitSprite(cache.buffer, save->getMod(), save, save->getAnimFrame(), save->getDepth() != 0, 0, 0);
 		unitSprite.setViewRotation(rotation);
-		const GraphSubset mask(SpriteBufferSize, SpriteBufferSize);
+		const GraphSubset mask(SpriteBufferSize, unitFrameBounds(unit).rows);
 		if (unit->getArmor()->getSize() == 1)
 		{
 			unitSprite.draw(unit, 0, 16, 8, 0, mask, false);
@@ -437,7 +448,7 @@ double fitHoverCard(SavedBattleGame *save, SpriteCard &card, double scale)
 		if (!view || card.anchor[2] < 0 || card.anchor[2] >= view->liquidSurfaceZ(card.anchor)) return scale;
 	}
 	const double room = FirstPersonView::unitCeiling(save, unit, card.anchor[2]) - card.anchor[2];
-	const bool fitBody = !grounded && save->getMod()->getFirstPerson().fitHoverHeight(unit->getArmor()->getType());
+	const bool fitBody = !grounded && (unitFrameBounds(unit).height > 0 || save->getMod()->getFirstPerson().fitHoverHeight(unit->getArmor()->getType()));
 	if (!fitBody && (room >= card.anchorY * scale || room < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight()))) return scale;
 	const auto &picture = card.picture ? *card.picture : pictureOf(save, unit, 0, true).pixels;
 	const auto fit = fitHoverSprite(card.anchorY, picture.data(), SpriteBufferSize, room, scale, grounded,
@@ -556,7 +567,11 @@ const VoxelUnitModel *hitBody(SavedBattleGame *save, const BattleUnit *unit, con
 	}
 	const VoxelUnitModel *body = VoxelUnits::suits(unit) ? bodies->bodyNow(unit) : nullptr;
 	// (a unit whose sprite is animated: what a shot meets is its body at this frame, see VoxelUnitModel::frames)
-	if (body) fall = body->frameAt(save->getAnimFrame());
+	if (body)
+	{
+		if (body->swarm) facing = 0; // A turn changes the unit's aim, not the cloud.
+		fall = body->frameAt(save->getAnimFrame(), unit->getId());
+	}
 	return body;
 }
 

@@ -599,6 +599,8 @@ void FirstPersonMode::updateCamera(BattleUnit *unit, bool canMove, double elapse
 		// A different unit (newly selected, or the view was just switched on): look through it,
 		// the way it faces, from the middle of its tile.
 		_trackedUnit = unit;
+		_unsafeDirection = -1; // A drop needs this soldier's own confirmation.
+		_unsafeConfirmed = false;
 		_view->setCameraUnit(unit);
 		_view->lookAlong(unit->getDirection());
 		if (_isoFlightLanding) // (3DIso: a flight turned back into the eyes lands the way the 3D view looked when it left)

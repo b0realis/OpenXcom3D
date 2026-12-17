@@ -97,14 +97,22 @@ double FirstPersonMode::clampInsideTile(int tileCoordinate, double voxelCoordina
 	return std::clamp(voxelCoordinate, tileCoordinate * 16.0 + EdgeMargin + sizeOffset, tileCoordinate * 16.0 + 16.0 - EdgeMargin + sizeOffset);
 }
 
+// A ladder or the raised top of a ramp/staircase supports a step down. Use the same
+// boundary for the warning and the start of fall damage, including an unpowered flyer.
+bool FirstPersonMode::isDrop(const Tile *tile) const
+{
+	if (!tile || !tile->hasNoFloor(_save) || tile->hasLadder()) return false;
+	const Tile *below = _save->getBelowTile(tile);
+	return !below || (!below->hasLadder() && (below->hasNoFloor(_save) || below->getTerrainLevel() > -12));
+}
+
 /**
  * Could the unit step from the camera's tile into the neighbouring tile in this direction right
  * now, by the original rules? The game's pathfinding prices the step in time units and energy
  * (walls, objects, corners cut on a diagonal, stairs, the armor's movement costs); the soldier
  * must have both, and keep the time units the player reserved for a shot (the classic HUD's
- * "reserve TU" buttons). With flight switched off, or the setting "Falling" off, a step off a
- * ledge into the air isn't allowed either; with "Check the landing", nor one onto an unsafe landing
- * (see landingSafe) until the player has pushed that way again after its warning.
+ * "reserve TU" buttons).
+ * Dangerous drops require a second push. Powered flight crosses the gap normally.
  * The movement code asks about the same directions several times a frame, so each answer is
  * kept in _stepAllowedCache until the cache is cleared (every frame, and after anything that
  * changes the answers, such as a step).
@@ -146,43 +154,20 @@ bool FirstPersonMode::stepAllowed(BattleUnit *unit, int stepX, int stepY)
 			else _hiddenBlockDirection = -1; // (it went away, or came into sight)
 		}
 
-		// Flight switched off (or falling switched off): don't step off a ledge into the air.
-		// The destination must have a floor, or the tile below it must be the top of a ramp or
-		// of stairs going down: its ground raised at least half a level (the terrain level is
-		// negative for raised ground, and a level is 24 voxels high), which is ground to walk on.
-		// A flyer with flight on crosses the air either way, as on the map (a player's report,
-		// GitHub issue #99: with falling off, no step sideways in mid-air).
-		if (allowed && !(canFly(unit) && flightOn(unit)) && (canFly(unit) || !Options::fpsFalling))
-		{
-			const Tile *destination = _save->getTile(start + Position(stepX, stepY, 0));
-			const Tile *belowDestination = destination ? _save->getBelowTile(destination) : nullptr;
-			allowed = !destination || !destination->hasNoFloor(_save)
-				|| (belowDestination && !belowDestination->hasNoFloor(_save) && belowDestination->getTerrainLevel() <= -12);
-		}
-
-		// Falling, a step off a ledge never lands inside something: on a unit the game knows of
-		// where the fall ends (its own walk never ends there) or in a solid block (GitHub issue
-		// #266: a raider stepped into a hole over the rock under XPiratez's sewers, fell into the
-		// rock onto a gnome stuck there and knocked it out). Not even after the warning below.
-		if (allowed && Options::fpsFalling && !(canFly(unit) && flightOn(unit)) && landingInside(unit, start + Position(stepX, stepY, 0)))
-		{
-			allowed = false;
-		}
-
-		// Falling, a step off a ledge (into a tile with no floor, not the top of stairs or a ramp
-		// going down, and not flying) must land somewhere safe (setting "Check the landing", a
-		// player's report: X-Com Files' blood moat soft-locked a soldier), or the player must have
-		// pushed that way again after the warning (see pushedIntoUnsafeLanding).
+		// A confirmed drop still cannot end in solid rock or on a known unit (#266).
 		bool unsafe = false;
-		if (allowed && Options::fpsFalling && Options::fpsSafeLanding && !(canFly(unit) && flightOn(unit)))
+		if (allowed && !flightOn(unit))
 		{
 			const Position ahead = start + Position(stepX, stepY, 0);
-			const Tile *aheadTile = _save->getTile(ahead);
-			const Tile *belowAhead = aheadTile ? _save->getBelowTile(aheadTile) : nullptr;
-			const bool ledge = aheadTile && aheadTile->hasNoFloor(_save) && !(belowAhead && !belowAhead->hasNoFloor(_save) && belowAhead->getTerrainLevel() <= -12);
-			const bool confirmed = _unsafeConfirmed && _unsafeDirection == direction && _unsafeFrom == start && SDL_GetTicks() - _unsafeWarnedAt < UnsafeLandingTime;
-			unsafe = ledge && !confirmed && !landingSafe(unit, ahead);
-			allowed = !unsafe;
+			const bool drop = isDrop(_save->getTile(ahead));
+			allowed = Options::fpsFalling ? !landingInside(unit, ahead) : !drop;
+			if (allowed && drop && Options::fpsSafeLanding)
+			{
+				const bool confirmed = _unsafeConfirmed && _unsafeDirection == direction && _unsafeFrom == start
+					&& SDL_GetTicks() - _unsafeWarnedAt < UnsafeLandingTime;
+				unsafe = !confirmed && (Options::fpsFallDamage || !landingSafe(unit, ahead));
+				allowed = !unsafe;
+			}
 		}
 
 		// The soldier must be able to pay for it: enough time units and energy, with enough time
@@ -407,7 +392,7 @@ void FirstPersonMode::pushedIntoUnsafeLanding(int direction, bool deliberate)
 		}
 		return;
 	}
-	_state->warningLongRaw(_state->tr("STR_FPS_UNSAFE_LANDING")); // (the game's longer warning: read before it fades)
+	_state->warningLongRaw(_state->tr(Options::fpsFallDamage ? "STR_FPS_FALL_WARNING" : "STR_FPS_UNSAFE_LANDING")); // (the game's longer warning: read before it fades)
 	_unsafeFrom = _trackedTile;
 	_unsafeDirection = direction;
 	_unsafeWarnedAt = now;
@@ -629,10 +614,7 @@ bool FirstPersonMode::commitStep(BattleUnit *unit, int stepX, int stepY)
 	// but the one below it is the top of the stairs, raised at least half a level (see
 	// stepAllowed), and the game walks it as one step.
 	const Tile *aheadTile = _save->getTile(levelTarget);
-	const Tile *belowAheadTile = aheadTile ? _save->getBelowTile(aheadTile) : nullptr;
-	const bool stairsDown = belowAheadTile && !belowAheadTile->hasNoFloor(_save) && belowAheadTile->getTerrainLevel() <= -12;
-	const bool stepsOffLedge = path.size() != 1 && Options::fpsFalling && aheadTile && aheadTile->hasNoFloor(_save)
-		&& !stairsDown && !(canFly(unit) && flightOn(unit));
+	const bool stepsOffLedge = path.size() != 1 && Options::fpsFalling && isDrop(aheadTile) && !flightOn(unit);
 	if (stepsOffLedge)
 	{
 		pathfinding->setPath(unit, { direction });
@@ -694,17 +676,12 @@ bool FirstPersonMode::commitStep(BattleUnit *unit, int stepX, int stepY)
 	_trackedTile = Position(target.x, target.y, from.z);
 	std::fill(std::begin(_stepAllowedCache), std::end(_stepAllowedCache), -1);
 
-	// Stepping down onto a ramp or stairs (which stepAllowed lets through with flight off), a
-	// flying suit doesn't walk down them: it floats off the edge into the air. With flight off,
-	// it then comes down to land (see updateFlight).
-	if (canFly(unit) && !flightOn(unit))
+	// A flying suit floats across a missing floor, even on stairs. With flight off
+	// it must descend after the step. Only a genuine drop counts towards damage.
+	if (canFly(unit) && !flightOn(unit) && aheadTile && aheadTile->hasNoFloor(_save))
 	{
-		const Tile *destination = _save->getTile(levelTarget);
-		if (destination && destination->hasNoFloor(_save))
-		{
-			unit->setFlightSwitch(-1);
-			_landAfterStep = true;
-		}
+		unit->setFlightSwitch(-1);
+		_landAfterStep = true;
 	}
 	return true;
 }
@@ -2453,9 +2430,9 @@ void FirstPersonMode::watchFalls()
 			continue;
 		}
 		const Position at = unit->getPosition();
-		const Tile *below = _save->getBelowTile(tile);
+		// An existing fall continues until the unit lands, even when it passes over a ramp.
 		const bool inAir = unit->getFaction() == FACTION_PLAYER && at.z > 0 && unit->haveNoFloorBelow()
-			&& (unit->getMovementType() != MT_FLY || unit == _dropUnit) && !(below && below->hasLadder());
+			&& (unit->getMovementType() != MT_FLY || unit == _dropUnit) && (known != _falls.end() || isDrop(tile));
 		if (inAir)
 		{
 			if (known != _falls.end() && known->second.at == at.z) continue;
@@ -2488,6 +2465,9 @@ void FirstPersonMode::startDrop(BattleUnit *unit)
 	_landing = false;
 	_landingUnit = nullptr;
 	_dropUnit = unit;
+	// Record the launch level before the battle state can advance the first downward step.
+	const int level = unit->getPosition().z;
+	if (level > 0 && isDrop(unit->getTile())) _falls[unit] = { level, level };
 	_save->addFallingUnit(unit);
 	_state->_battleGame->statePushFront(new UnitFallBState(_state->_battleGame));
 }
@@ -2528,8 +2508,8 @@ bool FirstPersonMode::flightOn(const BattleUnit *unit) const
 
 /**
  * Switches flight on or off for a soldier who can fly (the flight key or the FLY button), with a
- * message saying which. Switched off in the air, the soldier comes down to land, a level at a
- * time (see updateFlight). Only in the 3D view.
+ * message saying which. Switching off in midair drops the soldier (see updateFlight).
+ * Only in the 3D view.
  */
 void FirstPersonMode::toggleFlight(BattleUnit *unit)
 {
@@ -2550,6 +2530,30 @@ void FirstPersonMode::toggleFlight(BattleUnit *unit)
 	// Flip the switch; off in the air starts the landing. Whether steps off ledges are allowed
 	// changes with it, so the cached step answers are dropped.
 	const bool on = !flightOn(unit);
+	if (!on && Options::fpsFallWhenFlightStops && unit->isFloating() && !noclipOn(unit))
+	{
+		const Position at = unit->getPosition();
+		if (landingInside(unit, at))
+		{
+			_state->warning("STR_FPS_LANDING_BLOCKED");
+			return;
+		}
+		// DIR_DOWN cannot be confused with a horizontal step. A second press confirms
+		// only the same drop, and the camera clears this on a change of soldier.
+		const Uint32 now = SDL_GetTicks();
+		if (Options::fpsFallDamage && isDrop(unit->getTile()) && !(_unsafeDirection == Pathfinding::DIR_DOWN
+			&& _unsafeFrom == at && now - _unsafeWarnedAt < UnsafeLandingTime))
+		{
+			_unsafeDirection = Pathfinding::DIR_DOWN;
+			_unsafeFrom = at;
+			_unsafeWarnedAt = now;
+			_unsafeConfirmed = false;
+			_state->warningLongRaw(_state->tr("STR_FPS_FLIGHT_DROP_WARNING"));
+			return;
+		}
+	}
+	_unsafeDirection = -1;
+	_unsafeConfirmed = false;
 	unit->setFlightSwitch(on ? 1 : -1);
 	_landing = !on && unit->isFloating();
 	_landingUnit = _landing ? unit : nullptr;
@@ -2650,7 +2654,7 @@ void FirstPersonMode::moveUpDown(BattleUnit *unit, int direction, Action *action
 		return;
 	}
 
-	// A flyer with flight off: in the air, down lands it (level by level, see updateFlight);
+	// A flyer with flight off: in the air, down lands it (see updateFlight);
 	// otherwise only a walker's moves, or with the up key off a lift or ladder, flight on.
 	const Tile *standing = _save->getTile(unit->getPosition());
 	const bool onLiftOrLadder = standing && (standing->hasGravLiftFloor() || standing->hasLadder());
@@ -2695,8 +2699,7 @@ void FirstPersonMode::moveUpDown(BattleUnit *unit, int direction, Action *action
  * Flight, every frame. A soldier with flight switched on pays the setting "Flight cost per level"
  * in time units for each level up or down: the game's pathfinding asks us for that cost (see
  * Pathfinding::setFlightCost). A soldier with flight switched off in the air, or who floated off
- * a ledge with it off (see commitStep), comes down a level at a time, as if pressing the down
- * button, until on the ground, out of time units, or blocked.
+ * a ledge with it off (see commitStep), falls. The legacy gradual landing is available for diagnostics.
  * @param unit The soldier we look through, or null when the 3D view isn't showing one.
  */
 void FirstPersonMode::updateFlight(BattleUnit *unit)
@@ -2758,7 +2761,7 @@ void FirstPersonMode::updateFlight(BattleUnit *unit)
 	const bool paysFlightCost = Options::fpsFlightCostOverride && unit && canFly(unit) && (flightOn(unit) || _landing);
 	_save->getPathfinding()->setFlightCost(paysFlightCost ? unit : nullptr, paysFlightCost ? Options::fpsFlightCost : -1);
 
-	// Landing: whenever the game is idle and the soldier stands (hovers) ready, one more level down.
+	// Begin the descent once the soldier has finished the current action.
 	if (_landing && canAct() && unit->getStatus() == STATUS_STANDING && !_state->_battleGame->isBusy())
 	{
 		// (setting "Fall when flight stops": no landing, the soldier falls)

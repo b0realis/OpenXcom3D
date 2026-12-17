@@ -4550,58 +4550,19 @@ bool FirstPersonMode::eachPellet(BattlescapeState *state)
 }
 
 /**
- * The scale a stat bar is drawn at, in pixels per point (a player's report: "say a unit has 300 hp
- * and takes 100 damage. The bar still appears full", the game drawing a pixel per point and
- * cutting the rest off at the bar's end), by the setting "Stat bars":
- * - the game's own: a pixel per point;
- * - scaled: a pixel per point while every maximum of the stat among the player's units fits the
- *   bar, else one smaller scale for all of them, so the longest fits and a longer maximum is still
- *   a longer bar, in either view (the owner: "not all bars are equal width if their absolute values
- *   are different", and in 3D too). On the map every vanilla soldier fits, and looks as before;
- *   the 3D view's bars are far shorter (52 and 40 pixels: morale's 100 never fitted), so there
- *   most stats shrink, all soldiers' alike;
- * - percentage: the bar full at the unit's own maximum, in both views.
- * The outline is drawn a pixel longer than the maximum, so the room is the width less one.
- * @param state The battlescape screen.
- * @param stat Which stat (FirstPerson::StatBar).
- * @param maximum The unit's maximum of it.
- * @param barWidth The bar's width, in pixels.
- * @return Pixels per point.
+ * Scaled keeps OXCE's pixel per point until this stat exceeds 100 or
+ * runs out of space on a smaller HUD. Use the maximum, never the current
+ * value, so the scale stays fixed as the soldier takes damage or spends TU.
  */
-double FirstPersonMode::statBarScale(BattlescapeState *state, int stat, int maximum, int barWidth)
+double FirstPersonMode::statBarScale(BattlescapeState *state, int maximum, int barWidth)
 {
-	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-	if (!mode || Options::fpsStatBars == 0 || maximum <= 0)
-	{
+	if (!state || !state->_firstPerson || Options::fpsStatBars == 0 || maximum <= 0 || barWidth <= 1)
 		return 1.0;
-	}
-	const double room = barWidth - 1;
-	if (Options::fpsStatBars == 2)
-	{
-		return room / maximum;
-	}
-	// The longest maximum of the stat among the player's units (morale's is always 100).
-	auto statMaximum = [stat](const BattleUnit *unit)
-	{
-		const UnitStats *stats = unit->getBaseStats();
-		switch (stat)
-		{
-		case FirstPerson::STAT_TU: return (int)stats->tu;
-		case FirstPerson::STAT_ENERGY: return (int)stats->stamina;
-		case FirstPerson::STAT_HEALTH: return (int)stats->health;
-		case FirstPerson::STAT_MANA: return (int)stats->mana;
-		default: return 100;
-		}
-	};
-	int longest = maximum;
-	for (const BattleUnit *unit : *mode->_save->getUnits())
-	{
-		if (unit->getFaction() == FACTION_PLAYER && unit->getStatus() != STATUS_DEAD)
-		{
-			longest = std::max(longest, statMaximum(unit));
-		}
-	}
-	return std::min(1.0, room / longest);
+
+	const int room = barWidth - 1; // Bar::draw reserves a pixel for the outline.
+	if (Options::fpsStatBars == 2 || maximum > 100 || maximum > room)
+		return static_cast<double>(room) / maximum;
+	return 1.0;
 }
 
 /**

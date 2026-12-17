@@ -404,7 +404,9 @@ firstPerson:
   #          big, at least 1.2 times as long as wide), turret (one tile big and unable to move: a plain block standing
   #          on the floor, with its gun, as the big turrets are), tank (two tiles by two, drawn on one frame: a hull box
   #          and a turret box on its deck, their sizes the ones whose outlines best match its eight drawings, with its
-  #          gun), picture (no body: drawn as its picture, as with the setting off; a unit drawn as an outline round
+  #          gun), swarm (separate flying insects on one shared-facing sheet, one tile or 2x2.
+  #          Frame zero supplies their positions and colours. Unsuitable drawings keep their sprites),
+  #          picture (no body: drawn as its picture, as with the setting off; a unit drawn as an outline round
   #          nothing, a ghost, is drawn so unless told otherwise), relief (drawn on one frame, one tile big: its front
   #          drawing alone given volume, thicker inside its outline, rounded at its edges, standing through its feet and
   #          turning with it; what the drawing has apart, arms and legs, stays apart; a unit drawn the same from every
@@ -685,6 +687,9 @@ firstPerson:
     # from front, back and sides, the diagonal ones only rounding off (by name)
     - names: [LOBSTER.PCK]
       sculpt: profiles
+    # TWoTS Locusts and X-Com Files Swarmids (#389).
+    - names: [LOCUST.PCK, SWARMIDS_SMALL.PCK, SWARMIDS_LARGE.PCK]
+      shape: swarm
     # the bats (XPiratez's vampire bat, The X-Com Files' shadowbat: a script flaps their wings as they hover); any unit whose
     # standing sprite is animated has a body for each frame without being named (animation: none switches that off)
     - names: [BAT, SHADOWBAT]

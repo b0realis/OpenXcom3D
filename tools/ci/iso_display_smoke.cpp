@@ -281,6 +281,63 @@ static void checkProjectileCamera()
 	require(!camera.steady() && !camera.pending, "Classic suppressed normal tracking");
 }
 
+// #389. Disconnected specks of ink should give a cloud with depth, even
+// edge-on. Its per-frame shot mask must follow the insects and leave gaps.
+static void checkVoxelSwarms()
+{
+	using namespace VoxelBodies;
+	SDL_Color palette[256] = {};
+	palette[42].r = 70;
+	palette[37].r = 210;
+	std::vector<Uint8> art(FrameSize * FrameSize);
+	require(!makeSwarm(art, 1, 21, palette), "Blank swarm lost sprite fallback");
+	for (int i = 0; i < 12; ++i)
+	{
+		const int at = (16 + 6 * (i / 4)) * FrameSize + 20 + 6 * (i % 4);
+		art[at] = 42;
+		art[at + FrameSize + 1] = 37;
+	}
+	for (int tiles : {1, 2})
+	{
+		const int height = tiles == 1 ? 21 : 17;
+		auto model = makeSwarm(art, tiles, height, palette);
+		auto copy = makeSwarm(art, tiles, height, palette);
+		require(model && copy && model->swarm && model->frames.size() == AnimFrames, "Missing swarm loop");
+		require(model->frameAt(0, 1) == model->frameAt(1) && model->frameAt(AnimFrames) == model->frameAt(0),
+			"Swarm frame offset or wrap changed");
+		for (int f = 0; f < AnimFrames; ++f)
+		{
+			const auto &pose = *model->frameAt(f);
+			require(pose.right == copy->frameAt(f)->right && pose.ahead == copy->frameAt(f)->ahead &&
+				pose.up == copy->frameAt(f)->up && pose.hits == copy->frameAt(f)->hits, "Swarm changed on rebuild");
+			require(pose.right != model->frameAt(f + 1)->right && !pose.hits.empty() &&
+				std::count(pose.hits.begin(), pose.hits.end(), 0) > (int)pose.hits.size() / 2, "Frozen or solid swarm");
+			for (size_t k = 0; k < pose.colour.size(); ++k)
+			{
+				require(pose.colour[k] == 42 || pose.colour[k] == 37, "Swarm lost mod colours");
+				require(pose.hitAt(pose.right[k], pose.ahead[k], pose.up[k]), "Visible swarm voxel outside hit mask");
+				require(std::hypot(pose.right[k], pose.ahead[k]) * model->unit <= 8 * tiles &&
+					pose.up[k] >= 0 && pose.up[k] * model->unit <= height, "Insect left unit bounds");
+			}
+			for (int dir = 0; dir < 8; ++dir)
+			{
+				const double angle = dir * 0.7853981633974483;
+				double left = 100, right = -100;
+				for (size_t k = 0; k < pose.colour.size(); ++k)
+				{
+					const double x = pose.right[k] * std::cos(angle) + pose.ahead[k] * std::sin(angle);
+					left = std::min(left, x);
+					right = std::max(right, x);
+				}
+				require((right - left) * model->unit > 5 * tiles, "Swarm collapsed edge-on");
+			}
+		}
+	}
+	std::fill(art.begin(), art.end(), 42);
+	require(!makeSwarm(art, 1, 21, palette), "Solid drawing was turned into insects");
+	std::cout << "SWARM_OK" << std::endl;
+}
+
 static void checkHoverClearance()
 {
 	// A high disc with transparent padding. Two voxels of the 24-high room are the floor.
@@ -318,9 +375,27 @@ static void checkHoverClearance()
 	const auto fit = fitHoverSprite(40, frame, pitch, 22, 1);
 	require((fit.anchor - 8) * fit.scale <= 22 && fit.anchor > 31 && fit.scale >= 0.85, "Betarian ceiling clearance");
 	require(fitHoverSprite(40, frame, pitch, 48, 1).scale == 1, "open air changed sprite size");
+	// #389. Captured Betarian bounds after trimming the two stray rows.
+	// Keep the same proportions and clearance in the hover sprite and model.
+	frame[46 * pitch + 31] = frame[47 * pitch + 31] = 0;
+	const auto hovering = fitHoverSprite(40, frame, pitch, 22, 1, false, 10, 12);
+	require(std::abs(23 * hovering.scale - 10) < 1e-6 && (hovering.anchor - 31) * hovering.scale >= 12 - hovering.scale,
+		"Betarian sprite should hover at its own height");
+	VoxelUnitModel betarian;
+	betarian.lowest = 14.875f;
+	betarian.highest = 32.125f;
+	betarian.unit = 0.5f;
+	betarian.fitHeight(10);
+	const double lift = 12.0 - betarian.lowest;
+	require(std::abs(betarian.highest + lift - 22) < 1e-5 && std::abs(34.5 * betarian.unit - 10) < 1e-5
+		&& betarian.ceilingDrop(22, 1, lift) < 1e-5, "Betarian model must match its hover volume");
+
 	VoxelUnitModel model;
 	model.lowest = 14.5f;
 	model.highest = 29;
+	model.fitHeight(0);
+	model.fitHeight(20);
+	require(model.unit == 1 && model.lowest == 14.5f && model.highest == 29, "Natural model size changed");
 	require(model.ceilingDrop(22, 1, 0) == 7, "hovering voxels clipped by ceiling");
 	require(model.ceilingDrop(48, 1, 0) == 0, "hovering voxels lowered in open air");
 	require(model.ceilingDrop(22, 1, 2) == 9, "hover fit ignored animation lift");
@@ -2944,6 +3019,7 @@ int main(int argc, char **argv)
 		checkDroneInset();
 		checkProjectileCamera();
 		checkMarkerScale();
+		checkVoxelSwarms();
 		checkHoverClearance();
 #ifdef __APPLE__
 		CGLPixelFormatAttribute attributes[] = { kCGLPFAAccelerated, (CGLPixelFormatAttribute)0 };

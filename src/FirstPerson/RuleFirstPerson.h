@@ -146,6 +146,7 @@ public:
 		int frontal = -1; // (the body kept to its front and back drawings' outlines: 1; a big walker cut by its four drawings from front, back and sides: 2; a body shaped by those four, the diagonal ones rounding it: 3; separate raised outlines: 4; as ever: 0)
 		int animated = -1; // (a body for each frame of the sprite's own animation, if it has one: 1 or nothing said; one body: 0; one body that rises, sinks and swells in a slow beat: 2)
 		int relief = -1; // (the body is its one drawing given volume: 1; carved from its drawings: 0; nothing said: by what its drawings are)
+		int swarm = -1; // Separate flying insects, one animated cloud per sprite sheet.
 		int picture = -1; // (no body: drawn as its picture, as with the setting off: 1; a body: 0; nothing said: by what its drawings are, see OutlineDrawnMost)
 		int arms = -1; // (a bit each: 1 its arms outside the body, 2 coloured along their length, 4 painted by their own drawing alone, 8 posed on their bones, 16 the elbow of an arm that holds its item up where its drawing ends, 32 an arm that holds an item as long as its own drawing is; 0 as drawn)
 		int standard = -1; // (a person: its body made the standard humanoid: 1; as its drawings alone leave it, as ever: 0)
@@ -668,6 +669,7 @@ private:
 					look.relief = shape == "relief" ? 1 : 0;
 					look.smallTurret = shape == "turret" ? 1 : 0;
 					look.boxTank = shape == "tank" ? 1 : 0;
+					look.swarm = shape == "swarm" ? 1 : 0;
 					look.picture = shape == "picture" ? 1 : 0;
 				}
 				if (entry.tryRead("seeThrough", seeThrough)) look.shows = 100 - std::clamp(seeThrough, 0, 90);
@@ -857,6 +859,7 @@ public:
 			if (entry.second.frontal != -1) look.frontal = entry.second.frontal;
 			if (entry.second.animated != -1) look.animated = entry.second.animated;
 			if (entry.second.relief != -1) look.relief = entry.second.relief;
+			if (entry.second.swarm != -1) look.swarm = entry.second.swarm;
 			if (entry.second.picture != -1) look.picture = entry.second.picture;
 			if (entry.second.arms != -1) look.arms = entry.second.arms;
 			if (entry.second.standard != -1) look.standard = entry.second.standard;

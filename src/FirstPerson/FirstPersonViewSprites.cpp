@@ -66,6 +66,7 @@
 #include "../Engine/Font.h"
 #include "../Engine/Game.h"
 #include "../Engine/Options.h"
+#include "../Engine/Palette.h"
 #include "../Engine/Surface.h"
 #include "../Engine/SurfaceSet.h"
 #include "../Mod/Armor.h"
@@ -854,7 +855,8 @@ void FirstPersonView::recordVoxelUnit(const VoxelUnitModel &body, int walkPhase,
 	if (opacity <= 0.0f) return;
 	// (going down or lying: the fall's shape for how far it has come, a body of its own, see VoxelUnitModel::falls)
 	// (or, standing: its shape at this frame of its sprite's own animation, a body of its own too: see VoxelUnitModel::frames)
-	const VoxelUnitModel::FallShape *fallen = fall > 0.0 ? body.fallAt(fall) : body.frameAt(_save->getAnimFrame());
+	if (body.swarm) facing = 0; // Keep each insect in place as the unit turns (see hitBody).
+	const VoxelUnitModel::FallShape *fallen = fall > 0.0 ? body.fallAt(fall) : body.frameAt(_save->getAnimFrame(), unit ? unit->getId() : 0);
 	// (a standing unit's body in the colours its mod's script gives its sprite now: a shield's flash, see bodyRecolour;
 	// not what it holds, nor a body going down or lying)
 	const Uint8 *recolour = charred ? _colors.charTint : !lyingBody && !pile && fall <= 0.0 ? bodyRecolour(unit) : nullptr;
@@ -1010,7 +1012,9 @@ void FirstPersonView::recordVoxelUnit(const VoxelUnitModel &body, int walkPhase,
 	// processor. (Standing or lying on its grid, drawn whole: the walk moves the cubes off the grid, a little apart.)
 	const std::vector<Uint8> *bare = nullptr;
 	float eyeAt[3] = {};
-	if (!onCard && !coarse && !walking && cubes)
+	// Insects turn independently off that grid. A neighbouring cell may
+	// only cover part of a wing, so never discard a face on that basis.
+	if (!onCard && !coarse && !walking && !body.swarm && cubes)
 	{
 		std::vector<Uint8> &faces = fallen ? fallen->bare : body.bare;
 		if (faces.size() != voxels)
@@ -4135,6 +4139,7 @@ void FirstPersonView::drawUnits()
 			// lies there, see drawFloorItems. Destroyed in the air, it comes down as that wreck: it was its flat picture
 			// all the way down. The owner: "it shows sprite when falling. It should be the destroyed model".)
 			if (unitSize != 1) fall = wreckFalling && !collapsing ? 1.0 : 0.0;
+			if (body && body->swarm) body = nullptr; // The mod supplies the dispersal and corpse sprites.
 		}
 		else if (voxelBodies && !quickFall && !fallingDown && !airFall && VoxelUnits::suits(unit))
 		{
@@ -4294,7 +4299,8 @@ void FirstPersonView::drawUnits()
 			// record it standing in the world, on the floor's surface (the hitbox and the markers
 			// keep the game's own heights). (Composed unlit and shaded when placed: an upscaled frame
 			// then serves in any light.)
-			const GraphSubset mask(SpriteBufferSize, SpriteBufferSize);
+			const auto bounds = FirstPerson::unitFrameBounds(unit);
+			const GraphSubset mask(SpriteBufferSize, bounds.rows);
 			// Map views and the flight between cameras keep the original overhead art.
 			const bool eyeLevel = !isoNoDistanceCull() && !fallingDown && !quickFall
 				&& FirstPerson::drawTurretFrame(_save, unit, viewRotation, *_spriteBuffer);
@@ -4352,7 +4358,7 @@ void FirstPersonView::drawUnits()
 			if (hovering || wading)
 			{
 				const Surface *frame = step.sprite.sprite;
-				const bool fitBody = hovering && _save->getMod()->getFirstPerson().fitHoverHeight(unit->getArmor()->getType());
+				const bool fitBody = hovering && (bounds.height > 0 || _save->getMod()->getFirstPerson().fitHoverHeight(unit->getArmor()->getType()));
 				const auto fit = FirstPerson::fitHoverSprite(step.sprite.anchorY, frame->getBuffer(), frame->getPitch(), room, unitScale, wading,
 					fitBody ? unit->getHeight() : 0, unit->getFloatHeight());
 				step.sprite.anchorY = fit.anchor;
@@ -7422,7 +7428,10 @@ void FirstPersonView::drawIsoLayer()
 		if (tile->getPreview() == -1 || !tile->isDiscovered(O_FLOOR)) continue;
 		const Position pos = tile->getPosition();
 		const int x = pos.x, y = pos.y, z = pos.z;
-		const Uint8 color = (Uint8)((tile->getMarkerColor() & 15) << 4 | 3);
+		// OXCE numbers the path palette ramps from one (Surface::blitRaw).
+		// Use its verdict even at zero: the last affordable step may spend exactly all TU.
+		const Uint8 ramp = Palette::blockOffset(std::max(0, tile->getMarkerColor() - 1));
+		const Uint8 color = ramp + 3;
 		const float middle[3] = { x * 16.0f + 8.0f, y * 16.0f + 8.0f, floorOf(tile, z) };
 		const int way = tile->getPreview();
 		if (!arrows)
@@ -7483,7 +7492,7 @@ void FirstPersonView::drawIsoLayer()
 			if (screenX < 0 || screenX >= getWidth() || screenY < 0 || screenY >= getHeight()) continue;
 			labels.push_back({ (int)std::lround(screenX), (int)std::lround(screenY),
 				showTu ? tile->getTUMarker() : -1, showEnergy ? tile->getEnergyMarker() : -1,
-				(Uint8)((tile->getMarkerColor() & 15) << 4 | 1) });
+				static_cast<Uint8>(ramp + 1) });
 		}
 	}
 

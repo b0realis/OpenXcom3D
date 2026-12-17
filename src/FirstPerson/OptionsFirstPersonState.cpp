@@ -220,21 +220,26 @@ const char *const GameKeys[][2] = {
 /// The start of the ids of the game's "centre on enemy" keys; the enemy's number follows (1 to 10).
 const char *const EnemyKeyPrefix = "keyBattleCenterEnemy";
 
-/**
- * Gives our label for one of the game's keys listed on our page, saying what it does in 3D.
- * @param optionId The option's id, like "keyBattleKneel".
- * @return The label's translation key ("STR_FPS_KEY_ENEMY" for every enemy key, whose number
- *  is filled in later), or an empty text for our own keys, which use their own description.
- */
-std::string gameKeyName(const std::string &optionId)
+/// Labels for shared engine options and the 3D-specific names of existing bindings.
+std::string optionLabelKey(const OptionInfo &option)
 {
+	const std::string &optionId = option.id();
+	if (optionId == "battleEdgeScroll") return "STR_EDGE_SCROLL";
+	if (optionId == "fpsCounter") return "STR_FPS_FRAME_COUNTER";
+	if (optionId == "FPS") return "STR_FPS_FRAME_LIMIT";
 	// One of the listed game keys?
 	for (const auto &gameKey : GameKeys)
 	{
 		if (optionId == gameKey[0]) return gameKey[1];
 	}
-	// Otherwise one of the enemy keys, or not a game key at all.
-	return optionId.compare(0, strlen(EnemyKeyPrefix), EnemyKeyPrefix) == 0 ? "STR_FPS_KEY_ENEMY" : "";
+	if (optionId.compare(0, strlen(EnemyKeyPrefix), EnemyKeyPrefix) == 0) return "STR_FPS_KEY_ENEMY";
+	return option.description();
+}
+
+/// Keep search and hover text identical. The full Battlescape tooltip wraps outside this tab.
+std::string optionHelpKey(const OptionInfo &option)
+{
+	return option.id() == "battleEdgeScroll" ? "STR_FPS_EDGE_SCROLL_DESC" : optionLabelKey(option) + "_DESC";
 }
 
 // ---- Rows that set several settings (the owner's critical pass, 2026-11-24, "Merge") ----
@@ -243,6 +248,9 @@ std::string gameKeyName(const std::string &optionId)
 // then (so a preset's value of it survives a player's Off), and switches off one that works on its own.
 
 /// The choices' names of each such row (in the order a left click goes round them).
+const char *const akimboNames[] = { "STR_FPS_AKIMBO_CHOICE_OFF", "STR_FPS_AKIMBO_CHOICE_REALISTIC", "STR_FPS_AKIMBO_CHOICE_FULL", "STR_FPS_AKIMBO_1H_VOLLEY", "STR_FPS_AKIMBO_FULL_VOLLEY" };
+const char *const goreNames[] = { "STR_FPS_GORE_OFF", "STR_FPS_GORE_BASIC", "STR_FPS_GORE_WATER", "STR_FPS_GORE_LENS", "STR_FPS_GORE_ALL" };
+const char *const edgeNames[] = { "STR_DISABLED", "STR_TRIGGER_SCROLL", "STR_AUTO_SCROLL" };
 const char *const tacticalMapNames[] = { "STR_FPS_TACTICAL_MAP_OFF", "STR_FPS_TACTICAL_MAP_3D", "STR_FPS_TACTICAL_MAP_BOTH" };
 const char *const shotInfoNames[] = { "STR_FPS_SHOT_INFO_OFF", "STR_FPS_SHOT_INFO_BASIC", "STR_FPS_SHOT_INFO_COSTS", "STR_FPS_SHOT_INFO_DAMAGE", "STR_FPS_SHOT_INFO_FULL" };
 const char *const alienTurnNames[] = { "STR_FPS_ALIEN_TURN_MAP", "STR_FPS_ALIEN_TURN_FREE", "STR_FPS_ALIEN_TURN_FACING_CHOICE" };
@@ -266,6 +274,23 @@ const int FlightCostMax = 24;
 int foldedChoice(const std::string &id, int &choices)
 {
 	using namespace Options;
+	if (id == "battleEdgeScroll")
+	{
+		choices = 3;
+		return std::clamp(int(battleEdgeScroll), 0, choices - 1);
+	}
+	if (id == "fpsAkimbo")
+	{
+		// Profiles store Full as 1 and one-handed as 2. The menu presents the more restrictive mode first.
+		choices = 5;
+		const int mode = FirstPerson::akimboChoice();
+		return mode == 0 ? 0 : (mode == 2 ? 1 : 2) + (fpsAkimboVolley ? 2 : 0);
+	}
+	if (id == "fpsObliterationGore")
+	{
+		choices = 5;
+		return !fpsObliterationGore ? 0 : 1 + (fpsUnderwaterBlood ? 1 : 0) + (fpsObliterationLens ? 2 : 0);
+	}
 	if (id == "fpsTacticalMap") // Off, from the 3D view, from both views ("Tactical map from the isometric view")
 	{
 		choices = 3;
@@ -323,7 +348,24 @@ int foldedChoice(const std::string &id, int &choices)
 void setFoldedChoice(const std::string &id, int choice)
 {
 	using namespace Options;
-	if (id == "fpsTacticalMap")
+	if (id == "battleEdgeScroll")
+	{
+		battleEdgeScroll = static_cast<ScrollType>(choice);
+	}
+	else if (id == "fpsAkimbo")
+	{
+		fpsAkimbo = choice == 0 ? 0 : (choice % 2 == 1 ? 2 : 1);
+		fpsAkimboVolley = choice >= 3;
+		fpsDualWield = fpsAkimbo == 1;
+		fpsAkimboRealistic = fpsAkimbo == 2;
+	}
+	else if (id == "fpsObliterationGore")
+	{
+		fpsObliterationGore = choice != 0;
+		fpsUnderwaterBlood = choice == 2 || choice == 4;
+		fpsObliterationLens = choice >= 3;
+	}
+	else if (id == "fpsTacticalMap")
 	{
 		fpsTacticalMap = choice > 0;
 		fpsTacticalMapIso = choice == 2; // (off too with Off: the isometric view's map button goes by it alone)
@@ -383,6 +425,8 @@ void setFoldedChoice(const std::string &id, int choice)
 std::vector<std::string> foldedInto(const std::string &id)
 {
 	if (id == "fpsTacticalMap") return { "fpsTacticalMapIso" };
+	if (id == "fpsAkimbo") return { "fpsAkimboVolley" };
+	if (id == "fpsObliterationGore") return { "fpsUnderwaterBlood", "fpsObliterationLens" };
 	if (id == "fpsCrosshairInfo") return { "fpsCrosshairCosts", "fpsCrosshairDamage" };
 	if (id == "fpsAlienTurn3D") return { "fpsAlienTurnFacing" };
 	if (id == "fpsShadows") return { "fpsSoftShadows", "fpsAllLightShadows" };
@@ -499,7 +543,7 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 		{
 			(option.type() == OPTION_KEY ? _keys : gathered).push_back(option);
 		}
-		else if (option.id() == "fpsCounter" || (option.id() == "FPS" && option.type() == OPTION_INT))
+		else if (option.id() == "battleEdgeScroll" || option.id() == "fpsCounter" || (option.id() == "FPS" && option.type() == OPTION_INT))
 		{
 			gathered.push_back(option);
 		}
@@ -509,7 +553,7 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 	// speed on a graphics card), two settings players commonly change (the shot's preview, realistic hitboxes),
 	// and what goes by the hand and the habit, which no preset can know. ("Voxel units" was here too: it is
 	// experimental, under Advanced only, the very last, the owner's word.)
-	for (const char *id : { "fpsPreset", "fpsRenderer", "fpsGraphicsDetail", "fpsRenderScale", "fpsTrajectory", "fpsSpriteHitboxes", "fpsMouseSensitivity", "fpsController", "fpsControllerHints", "fpsSoldierReadiness", "fpsStartInFirstPerson", "fpsGameOptions" })
+	for (const char *id : { "fpsPreset", "fpsRenderer", "fpsGraphicsDetail", "fpsRenderScale", "fpsTrajectory", "fpsSpriteHitboxes", "fpsMouseSensitivity", "battleEdgeScroll", "fpsController", "fpsControllerHints", "fpsSoldierReadiness", "fpsStartInFirstPerson", "fpsGameOptions" })
 	{
 		for (const OptionInfo &option : gathered)
 		{
@@ -539,7 +583,7 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 			"fpsHitboxes", "fpsGlowingOutlines", "fpsHudIcons", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsKillFeed", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
 		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds", "fpsBurstSoundFreeze" } },
 		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsFeedNative", "fpsFeedMiniHud", "fpsCommandFeed" } },
-		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoLaser", "fpsIsoArcs", "fpsIsoAim", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
+		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoSmoothFocus", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoLaser", "fpsIsoArcs", "fpsIsoAim", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
 		{ "STR_FPS_SECTION_VR", { "fpsVrMode", "fpsVrEyeSize", "fpsVrWeapon", "fpsVrTurning", "fpsVrLaser", "fpsVrSmoothing", "fpsVrFoveation" } },
 		{ "STR_FPS_SECTION_GPU", { "fpsViewResolution", "fpsHudScale", "fpsRenderScale", "fpsPixelSize", "fpsShadows", "fpsSupersampling", "fpsSoftShadows", "fpsAllLightShadows", "fpsAmbientOcclusion",
 			"fpsTrueColor", "fpsSmoothLight", "fpsColoredLights", "fpsReflections", "fpsLiquidScreens", "fpsLightShafts", "fpsSurfaceRelief", "fpsMetallic", "fpsVrCardEyes", "FPS", "fpsCounter" } },
@@ -552,7 +596,7 @@ OptionsFirstPersonState::OptionsFirstPersonState(OptionsOrigin origin) : Options
 		// (the first page's alone; the renderer too, so it is seen in one place only: the owner, after a player took the two
 		// rows for two renderers, GitHub issue #288)
 		placed[index] = gathered[index].id() == "fpsPreset" || gathered[index].id() == "fpsGraphicsDetail" || gathered[index].id() == "fpsGameOptions"
-			|| gathered[index].id() == "fpsRenderer" || gathered[index].id() == "fpsSoldierReadiness";
+			|| gathered[index].id() == "fpsRenderer" || gathered[index].id() == "fpsSoldierReadiness" || gathered[index].id() == "battleEdgeScroll";
 	}
 	for (const auto &section : sections)
 	{
@@ -664,23 +708,12 @@ void OptionsFirstPersonState::init()
  */
 std::string OptionsFirstPersonState::label(const OptionInfo &option) const
 {
-	// The game's own frame counter and frame rate limit get our labels.
-	if (option.id() == "fpsCounter")
+	const std::string key = optionLabelKey(option);
+	if (key == "STR_FPS_KEY_ENEMY")
 	{
-		return std::string(tr("STR_FPS_FRAME_COUNTER"));
+		return std::string(tr(key).arg(std::stoi(option.id().substr(strlen(EnemyKeyPrefix)))));
 	}
-	if (option.id() == "FPS")
-	{
-		return std::string(tr("STR_FPS_FRAME_LIMIT"));
-	}
-	// An enemy key: "Turn to enemy {0}" with the number from the end of its id.
-	const std::string gameKeyLabel = gameKeyName(option.id());
-	if (gameKeyLabel == "STR_FPS_KEY_ENEMY")
-	{
-		return std::string(tr(gameKeyLabel).arg(std::stoi(option.id().substr(strlen(EnemyKeyPrefix)))));
-	}
-	// Another game key gets our label for it; our own options use their description.
-	return std::string(tr(gameKeyLabel.empty() ? option.description() : gameKeyLabel));
+	return tr(key);
 }
 
 /**
@@ -697,6 +730,9 @@ std::string OptionsFirstPersonState::valueText(const OptionInfo &option) const
 	const int choice = foldedChoice(option.id(), choices);
 	if (choice >= 0)
 	{
+		if (option.id() == "battleEdgeScroll") return tr(edgeNames[choice]);
+		if (option.id() == "fpsAkimbo") return tr(akimboNames[choice]);
+		if (option.id() == "fpsObliterationGore") return tr(goreNames[choice]);
 		if (option.id() == "fpsFlightCost") return choice == 0 ? std::string(tr(flightCostNames[0])) : std::to_string(choice - 1);
 		const char *const *names = option.id() == "fpsTacticalMap" ? tacticalMapNames : option.id() == "fpsCrosshairInfo" ? shotInfoNames
 			: option.id() == "fpsAlienTurn3D" ? alienTurnNames : option.id() == "fpsShadows" ? shadowNames : option.id() == "fpsDamageNumbers" ? damageNumberNames : option.id() == "fpsBlastRadius" ? blastNames : option.id() == "fpsObliteration" ? obliterationNames : seeThroughNames;
@@ -843,12 +879,6 @@ std::string OptionsFirstPersonState::valueText(const OptionInfo &option) const
 		{
 			static const char *const hitboxNames[] = { "STR_FPS_HITBOXES_OFF", "STR_FPS_HITBOXES_BLINK", "STR_FPS_HITBOXES_ALWAYS", "STR_FPS_HITBOXES_AIMED" };
 			return std::string(tr(hitboxNames[std::clamp(*option.asInt(), 0, 3)]));
-		}
-		// Akimbo is a choice of three, shown by name.
-		if (option.id() == "fpsAkimbo")
-		{
-			static const char *const akimboNames[] = { "STR_FPS_AKIMBO_CHOICE_OFF", "STR_FPS_AKIMBO_CHOICE_FULL", "STR_FPS_AKIMBO_CHOICE_REALISTIC" };
-			return std::string(tr(akimboNames[FirstPerson::akimboChoice()]));
 		}
 		// The smoke is a choice of two, shown by name.
 		if (option.id() == "fpsSmoke")
@@ -1357,14 +1387,6 @@ void OptionsFirstPersonState::lstOptionsClick(Action *action)
 			while (place < 3 && hitboxOrder[place] != *value) ++place;
 			*value = hitboxOrder[(place + direction + 4) % 4];
 		}
-		// Akimbo (off, full, realistic): round and round. Akimbo is then on (or off) just now as
-		// chosen (the akimbo key switches it in play, see FirstPersonMode::toggleAkimbo).
-		else if (value == &Options::fpsAkimbo)
-		{
-			*value = (FirstPerson::akimboChoice() + direction + 3) % 3;
-			Options::fpsDualWield = *value == 1;
-			Options::fpsAkimboRealistic = *value == 2;
-		}
 		// The smoke (original, modern): either button switches.
 		else if (value == &Options::fpsSmoke)
 		{
@@ -1711,11 +1733,8 @@ void OptionsFirstPersonState::edtSearchChange(Action *)
 bool OptionsFirstPersonState::searchMatches(const SearchEntry &entry, const std::string &typed) const
 {
 	const OptionInfo &option = entry.option;
-	const std::string gameKeyLabel = gameKeyName(option.id());
 	std::string description;
-	if (option.id() == "fpsCounter") description = tr("STR_FPS_FRAME_COUNTER_DESC");
-	else if (option.id() == "FPS") description = tr("STR_FPS_FRAME_LIMIT_DESC");
-	else if (option.id() != "fpsPreset" && option.id() != "fpsGraphicsDetail") description = tr((gameKeyLabel.empty() ? option.description() : gameKeyLabel) + "_DESC");
+	if (option.id() != "fpsPreset" && option.id() != "fpsGraphicsDetail") description = tr(optionHelpKey(option));
 	std::string text = label(option) + " " + description + " " + std::string(tr(entry.heading));
 	if (option.type() == OPTION_KEY) text += " " + keyName(*option.asKey());
 	return FirstPerson::searchFinds(text, typed);
@@ -1761,16 +1780,13 @@ void OptionsFirstPersonState::lstOptionsMouseOver(Action *)
 	if (!option && tooltip.empty()) tooltip = tr("STR_FPS_SEARCH_HINT"); // (a heading)
 	if (option)
 	{
-		const std::string gameKeyLabel = gameKeyName(option->id());
 		// A preset's line says what the one chosen now is (the graphics levels by the renderer, which they go by).
 		static const char *const presetKeys[] = { "FAITHFUL", "EXTENDED", "TACTICUS", "XMBL", "FULLQOL", "FPS", "CUSTOM" };
 		static const char *const detailKeys[] = { "LOW", "MEDIUM", "HIGH" };
 		tooltip = option->id() == "fpsPreset" ? std::string(tr(std::string("STR_FPS_PRESET_") + presetKeys[std::clamp(Options::fpsPreset, 0, 6)] + "_DESC"))
 			: option->id() == "fpsGraphicsDetail" ? std::string(tr(Options::fpsGraphicsDetail > 2 ? std::string("STR_FPS_GRAPHICS_DETAIL_CUSTOM_DESC")
 				: std::string("STR_FPS_GRAPHICS_DETAIL_") + detailKeys[std::clamp(Options::fpsGraphicsDetail, 0, 2)] + (Options::fpsRenderer == 1 ? "_GPU_DESC" : "_CPU_DESC")))
-			: option->id() == "fpsCounter" ? std::string(tr("STR_FPS_FRAME_COUNTER_DESC"))
-			: option->id() == "FPS" ? std::string(tr("STR_FPS_FRAME_LIMIT_DESC"))
-			: std::string(tr((gameKeyLabel.empty() ? option->description() : gameKeyLabel) + "_DESC"));
+			: std::string(tr(optionHelpKey(*option)));
 	}
 	_txtTooltip->setText(tooltip);
 

@@ -1,4 +1,8 @@
 #include "FirstPerson/FirstPersonApi.h"
+#include "FirstPerson/FirstPersonKillFeed.h"
+#include "Engine/Language.h"
+#include "Mod/Mod.h"
+#include <memory>
 #include "FirstPerson/FirstPersonController.h"
 #include "FirstPerson/ControllerKeyboardState.h"
 #include "FirstPerson/FirstPersonMode.h"
@@ -38,6 +42,7 @@ using namespace OpenXcom;
 using namespace OpenXcom::FirstPerson;
 namespace OpenXcom { Exception::Exception(const std::string &s):std::runtime_error(s){} }
 template<class Tag,auto Value>struct Access {friend auto member(Tag){return Value;}};
+struct FeedRows {friend auto member(FeedRows);};template struct Access<FeedRows,&FirstPersonKillFeed::_rows>;
 struct Init {friend auto member(Init);};template struct Access<Init,&Game::_init>;
 struct States {friend auto member(States);};template struct Access<States,&Game::_states>;
 struct Selected {friend auto member(Selected);};template struct Access<Selected,&ControllerKeyboardState::_selected>;
@@ -62,6 +67,7 @@ struct BoxLines {friend auto member(BoxLines);};template struct Access<BoxLines,
 struct Steps {friend auto member(Steps);};template struct Access<Steps,&FirstPersonView::_drawList>;
 struct View3D {friend auto member(View3D);};template struct Access<View3D,&FirstPersonMode::_view>;
 struct Light {friend auto member(Light);};template struct Access<Light,&FirstPersonMode::_flashlightOn>;
+struct SettingsTip {friend auto member(SettingsTip);};template struct Access<SettingsTip,&OptionsBaseState::_txtTooltip>;
 struct SettingsList {friend auto member(SettingsList);};template struct Access<SettingsList,&OptionsFirstPersonState::_lstOptions>;
 struct AdvancedTab {friend auto member(AdvancedTab);};template struct Access<AdvancedTab,&OptionsFirstPersonState::_btnAdvanced>;
 struct SquadUnits {friend auto member(SquadUnits);};template struct Access<SquadUnits,&FirstPersonMode::_squadUnits>;
@@ -89,6 +95,88 @@ struct DrawSleep {friend auto member(DrawSleep);};template struct Access<DrawSle
 struct PreviewTiles {friend auto member(PreviewTiles);};template struct Access<PreviewTiles,&Pathfinding::_previewTiles>;
 struct PreviewPath {friend auto member(PreviewPath);};template struct Access<PreviewPath,&Pathfinding::_pathPreviewed>;
 
+struct TestEnergy {friend auto member(TestEnergy);};template struct Access<TestEnergy,&BattleUnit::_energy>;
+struct PathDepth {friend auto member(PathDepth);};template struct Access<PathDepth,&FirstPersonView::_depthBuffer>;
+struct IsoShown {friend auto member(IsoShown);};template struct Access<IsoShown,&FirstPersonMode::_isoShown>;
+struct UpdateIso {friend auto member(UpdateIso);};template struct Access<UpdateIso,&FirstPersonMode::updateIsoView>;
+
+static void checkFocusAndBars(BattlescapeState *bs, Position start)
+{
+ auto *mode=bs->*member(Mode{});
+ auto *camera=bs->getMap()->getCamera();
+ auto update=[&]{SDL_Delay(8);(mode->*member(UpdateIso{}))();};
+ auto aligned=[&]{
+  const auto pos=camera->getMapOffset();
+  const auto &shown=mode->*member(IsoShown{});
+  return shown[0]==pos.x && shown[1]==pos.y;
+ };
+ const auto original=camera->getMapOffset();
+ const bool smooth=Options::fpsIsoSmoothFocus;
+ Options::fpsIsoSmoothFocus=false;
+ camera->centerOnPosition(start,false);update();
+ camera->centerOnPosition(start+Position(3,3,0),false);update();
+ require(aligned(),"#387 instant focus");
+ camera->scrollXY(5,2,false,true);update();
+ require(!aligned(),"#387 manual scrolling still glides");
+ Options::fpsIsoSmoothFocus=true;
+ camera->centerOnPosition(start,false);update();
+ require(!aligned(),"#387 optional smooth jumps");
+ Options::fpsIsoSmoothFocus=false;
+ // A transient overlay translation must not end a glide. A real jump must.
+ const auto at=camera->getMapOffset();
+ camera->setMapOffset(at+Position(3,4,0),false);
+ camera->setMapOffset(at,false);
+ require(!camera->takeFocusChange(),"#387 overlay offsets do not change focus");
+ camera->centerOnPosition(start+Position(3,3,0),false);update();
+ camera->setMapOffset(original);update();
+ require(aligned(),"#387 return to previous focus");
+ Options::fpsIsoSmoothFocus=smooth;
+
+ const int bars=Options::fpsStatBars;
+ auto scale=[&](int maximum,int width){return FirstPerson::statBarScale(bs,maximum,width);};
+ Options::fpsStatBars=1;
+ require(scale(100,102)==1 && scale(60,102)==1 && scale(0,40)==1,"#382 small stats stay independent");
+ require(scale(200,102)==101./200 && scale(80,52)==51./80 && scale(40,40)==39./40,
+         "#382 fit each oversized stat on map, panel and card");
+ Options::fpsStatBars=0;
+ require(scale(300,102)==1,"#382 game's own keeps original scale");
+ Options::fpsStatBars=2;
+ require(scale(40,102)==101./40,"#382 percent always uses full width");
+ Options::fpsStatBars=bars;
+}
+
+static void checkFeedAndSwarms(Game &game, SavedBattleGame *battle)
+{
+ auto *mod=game.getMod();
+ auto *language=game.getLanguage();
+ FirstPersonKillFeed feed(&game);
+ const auto &rows=feed.*member(FeedRows{});
+ std::unique_ptr<BattleUnit> docker(battle->createTempUnit(mod->getUnit("DOCKER_CIVILIAN",true),FACTION_NEUTRAL,90001));
+ std::unique_ptr<BattleUnit> enemy(battle->createTempUnit(mod->getUnit("STR_AQUATOID_SOLDIER",true),FACTION_HOSTILE,90002));
+ docker->setVisible(false);
+ enemy->setVisible(false);
+ feed.record(enemy.get(),*docker,"STR_SONIC_CANNON",false,false,false);
+ require(rows.empty(),"#388 unseen civilians stay hidden");
+ docker->setVisible(true);
+ feed.record(enemy.get(),*docker,"STR_SONIC_CANNON",false,false,false);
+ const std::string name=language->getString("DOCKER_CIVILIAN");
+ require(rows.size()==1 && rows.back().victim==name && name!="DOCKER_CIVILIAN" && name!=docker->getName(language),
+         "#388 show the localized civilian occupation");
+ require(rows.back().attacker==std::string(language->getString("STR_UNKNOWN")) && rows.back().weapon.empty(),
+         "#388 unseen attackers and their weapons stay hidden");
+ enemy->setVisible(true);
+ feed.record(docker.get(),*enemy,"",false,false,false);
+ require(rows.size()==2 && rows.back().attacker==name && rows.back().victim==std::string(language->getString("STR_AQUATOID")),
+         "#388 civilian attackers keep their names and identical hostiles hide their rank");
+
+ const auto &rules=mod->getFirstPerson();
+ for(const char *sheet : {"LOCUST.PCK","SWARMIDS_SMALL.PCK","SWARMIDS_LARGE.PCK"})
+  require(rules.getUnitLook({sheet}).swarm==1 && rules.getUnitLook({sheet}).picture!=1,
+          "#389 give only the insect sheets a voxel swarm");
+ require(rules.getUnitLook({"MINDWORMSL.PCK"}).swarm!=1 && rules.getUnitLook({"BETARIAN.PCK"}).swarm!=1,
+         "#389 keep solid creatures eligible for voxel generation");
+}
+
 // Run last in the disposable battle. One known tile isolates the projected
 // cost from the arrow. Use the same spot for an unconscious soldier.
 static void checkTileMarkers(BattlescapeState *bs, SavedBattleGame *battle, BattleUnit *walker)
@@ -102,22 +190,35 @@ static void checkTileMarkers(BattlescapeState *bs, SavedBattleGame *battle, Batt
  view->setIsoTilt(0);
  view->setIsoScale(320,180,view->getWidth()/320.0);
  const int left=144-(at.x-at.y)*16, top=58-(at.x+at.y)*8+at.z*24;
- tile->setPreview(10);
- tile->setTUMarker(40);
- tile->setEnergyMarker(60);
- tile->setMarkerColor(8);
+ // Clear the previous scene's occlusion so direction marks are visible.
+ auto &depth=view->*member(PathDepth{});
+ std::fill(depth.begin(),depth.end(),1e9f);
+ tile->setPreview(2);
  (finder->*member(PreviewTiles{})).assign(1,battle->getTileIndex(at));
  finder->*member(PreviewPath{})=true;
  for(int angle:{0,45,90,135,180,225,270,315}){
   view->setIsoTurn(angle);view->setIsoCamera(left,top,at.z,at.z,at.z);
-  for(auto mode:{PATH_TU_ENERGY,PATH_FULL}){
-   Options::battleNewPreviewPath=mode;
-   view->clear();(view->*member(DrawCosts{}))();
-   int x0=view->getWidth(),x1=-1;
-   for(int y=0;y<view->getHeight();++y)for(int x=0;x<view->getWidth();++x)
-    if(view->getPixel(x,y)==0x81){x0=std::min(x0,x);x1=std::max(x1,x);}
-   require(x0<=x1 && std::abs((x0+x1)/2.0-view->getWidth()/2.0)<=2*view->isoZoom(),
-           "#361 path costs centred on the same step with or without arrows");
+  for(int ramp:{Pathfinding::green,Pathfinding::yellow,Pathfinding::red}){
+   // A reachable last step and an unaffordable step can both show zero.
+   tile->setTUMarker(ramp==Pathfinding::green ? 40 : 0);
+   tile->setEnergyMarker(ramp==Pathfinding::green ? 60 : 0);
+   tile->setMarkerColor(ramp);
+   const int base=(ramp-1)*16;
+   for(auto mode:{PATH_TU_ENERGY,PATH_FULL}){
+    Options::battleNewPreviewPath=mode;
+    view->clear();(view->*member(DrawCosts{}))();
+    int x0=view->getWidth(),x1=-1;
+    bool arrow=false;
+    for(int y=0;y<view->getHeight();++y)for(int x=0;x<view->getWidth();++x){
+     const auto pixel=view->getPixel(x,y);
+     if(pixel==base+1){x0=std::min(x0,x);x1=std::max(x1,x);}
+     if(pixel==base+3)arrow=true;
+    }
+    if(mode==PATH_FULL)require(arrow,"#386 path arrows match the label palette");
+    require(x0<=x1,"#386 path costs use the classic pathfinding colour");
+    require(std::abs((x0+x1)/2.0-view->getWidth()/2.0)<=2*view->isoZoom(),
+            "#361 path costs centred on the same step with or without arrows");
+   }
   }
  }
  finder->removePreview();
@@ -134,6 +235,53 @@ static void checkTileMarkers(BattlescapeState *bs, SavedBattleGame *battle, Batt
   view->setIsoTurn(angle);
   require(indicator(at.z)&&!indicator(at.z ? at.z-1 : 1),"#360 sleep indicator stays on the body level");
  }
+}
+
+// Run after the battle checks. Use only the disposable profile, including for the save/reload.
+static void checkGameplayPresets()
+{
+ using namespace Options;
+ for(const auto &option:getOptionInfo())
+  if(option.id().compare(0,3,"fps")==0)option.reset();
+ settleOptions();
+ require(fpsPreset==1 && fpsKillFeed,"new profile uses Extended+ with kill feed");
+ const int current=fpsPresetTables;
+ auto check=[](int preset){
+  const bool tactical=preset==2 || preset==3;
+  require(fpsPreset==preset && fpsKillFeed==(preset>=1),"preset name and kill feed");
+  require(fpsHaze==(preset>=2?2:0) && fpsCrosshairDamage==(preset>=2),"preset haze and damage");
+  require(!tactical || (fpsCrosshairInfo && fpsCrosshairCosts),"TACTICUS and XMbl use full shot info");
+  require(fpsMinimap==(tactical?1:0) && fpsSoldierReadiness==tactical,"preset minimap and readiness");
+  require(fpsIsoFlashlight==(preset==3?2:0) && fpsObstacleFlash==(preset==3),"XMbl cursor light and obstacle flash");
+ };
+ for(int preset=0;preset<presetCount(PRESET_GAMEPLAY);++preset){
+  fpsCrosshairInfo=fpsCrosshairCosts=false;
+  fpsMinimap=3;fpsIsoFlashlight=1;fpsFlashlightReach=0;
+  choosePreset(PRESET_GAMEPLAY,preset);
+  settlePresets();check(preset);
+  require(fpsFlashlightReach==(preset==3?1:0),"XMbl retains first-person Far light");
+
+  // Recreate the previous named preset with the old defaults for unlisted settings.
+  fpsPresetTables=5;fpsKillFeed=false;fpsMinimap=fpsIsoFlashlight=0;
+  fpsSoldierReadiness=fpsObstacleFlash=false;fpsCrosshairInfo=fpsCrosshairCosts=true;
+  if(preset==2){fpsHaze=0;fpsCrosshairDamage=false;}
+  settlePresets();check(preset);
+  require(fpsPresetTables==current,"previous preset upgraded once");
+ }
+ choosePreset(PRESET_GAMEPLAY,3);
+ fpsPresetTables=5;fpsMinimap=3;fpsIsoFlashlight=1;fpsKillFeed=false;
+ settlePresets();
+ require(fpsPreset==presetCount(PRESET_GAMEPLAY) && fpsMinimap==3 && fpsIsoFlashlight==1,
+         "preset migration preserves a larger map and soldier lamp");
+ fpsKillFeed=false;presetSwitchChanged("fpsKillFeed");
+ require(Options::save(false,"preset-test"),"save custom preset");
+ choosePreset(PRESET_GAMEPLAY,2);
+ require(Options::load("preset-test"),"reload custom preset");
+ settlePresets();
+ require(!fpsKillFeed && fpsMinimap==3 && fpsIsoFlashlight==1,"custom preset survives restart");
+ choosePreset(PRESET_GAMEPLAY,3);check(3);
+ choosePreset(PRESET_GAMEPLAY,presetCount(PRESET_GAMEPLAY));
+ require(!fpsKillFeed && fpsMinimap==3 && fpsIsoFlashlight==1,"custom preset survives cycling");
 }
 
 int main(int argc,char **argv){try{
@@ -195,7 +343,12 @@ int main(int argc,char **argv){try{
  Options::fpsRenderer=1;Options::fpsTrueColor=true;Options::fpsCommandFeed=false;Options::fpsMapCamera=0;
  auto *saved=new SavedGame;game.setSavedGame(saved);saved->load("test1.sav",game.getMod(),game.getLanguage());
  auto *battle=saved->getSavedBattle();battle->loadMapResources(game.getMod());
+ // The dummy mouse starts at (0,0). Isolate movement caused by the camera.
+ const auto edges=Options::battleEdgeScroll;
+ Options::battleEdgeScroll=SCROLL_NONE;
  auto *bs=new BattlescapeState;game.setState(bs);battle->setBattleState(bs);initTop();
+ checkFocusAndBars(bs,battle->getSelectedUnit()->getPosition());
+ Options::battleEdgeScroll=edges;
  auto *mode=bs->*member(Mode{});
  device=attach(1,6,15,0);joy=open(device);axis(joy,4,-32768);axis(joy,5,-32768);
  tick();tick();bs->think();auto selectedUnit=battle->getSelectedUnit();button(joy,PadLB,1);tick();bs->think();require(battle->getSelectedUnit()!=selectedUnit,"left shoulder selects previous soldier without a keyboard binding");button(joy,PadLB,0);tick();bs->think();const double oldTurn=mode->*member(Turn{});button(joy,PadLeft,1);tick();bs->think();
@@ -230,6 +383,9 @@ int main(int argc,char **argv){try{
  fpsKey();require(!counter->getVisible()&&!Options::fpsCounter,"performance panel off");
  counter->setVisible(oldCounter);Options::fpsCounter=oldCounter;
  // Use the real options page and send down/up in the same frame.
+ // Even a legacy profile that disabled gravity keeps its actual damage preference.
+ const bool oldDamage=Options::fpsFallDamage;
+ Options::fpsFalling=Options::fpsFallWhenFlightStops=false;
  auto *settings=new OptionsFirstPersonState(OPT_BATTLESCAPE);
  game.pushState(settings);initTop();
  auto *list=settings->*member(SettingsList{});
@@ -241,6 +397,30 @@ int main(int argc,char **argv){try{
  auto tap=[&](int x,int y,Uint8 btn=SDL_BUTTON_LEFT){
   mouse(x,y,SDL_MOUSEMOTION);mouse(x,y,SDL_MOUSEBUTTONDOWN,btn);mouse(x,y,SDL_MOUSEBUTTONUP,btn);
  };
+ require(Options::fpsFalling && Options::fpsFallWhenFlightStops && Options::fpsFallDamage==oldDamage,
+         "legacy falling switches settled without changing damage");
+ auto findRow=[&](const std::string &name){
+  for(int r=0;r<=list->getLastRowIndex();++r)if(list->getCellText(r,0)==name)return r;
+  return -1;
+ };
+ auto tapOption=[&](const char *name,Uint8 button=SDL_BUTTON_LEFT){
+  const int r=findRow(name);require(r>=0,name);
+  int line=0;for(int i=0;i<r;++i)line+=list->getNumTextLines(i);
+  if(line<(int)list->getScroll()||line>=(int)(list->getScroll()+list->getVisibleRows()))
+   list->scrollTo(std::max(0,line-3));
+  tap(list->getX()+16,list->getY()+(line-list->getScroll())*8+3,button);
+  require(list->getNumTextLines(r)==1,"setting fits in a single row");
+  const auto tip=(settings->*member(SettingsTip{}))->getText();
+  require(!tip.empty() && tip.find("...")==std::string::npos,"setting tooltip fits");
+  return list->getCellText(r,1);
+ };
+ const auto oldEdge=Options::battleEdgeScroll;
+ Options::battleEdgeScroll=SCROLL_AUTO;
+ require(tapOption("Edge Scroll")=="Disabled" && Options::battleEdgeScroll==SCROLL_NONE && list->getScroll()==0,
+         "edge scroll uses the Battlescape setting on the first page");
+ require(tapOption("Edge Scroll")=="Trigger" && Options::battleEdgeScroll==SCROLL_TRIGGER,"trigger scrolling");
+ require(tapOption("Edge Scroll")=="Auto" && Options::battleEdgeScroll==SCROLL_AUTO,"auto scrolling");
+ Options::battleEdgeScroll=oldEdge;
  int row=0,lines=0;
  while(row<=list->getLastRowIndex() && list->getCellText(row,0)!="Soldier readiness")
   lines+=list->getNumTextLines(row++);
@@ -273,13 +453,26 @@ int main(int argc,char **argv){try{
  tap(arrowX,down,SDL_BUTTON_RIGHT);require(list->getScroll()>repeated,"right click jumps to end");
  tap(arrowX,up,SDL_BUTTON_RIGHT);require(list->getScroll()==0,"right click returns to top");
  Options::fpsMinimap=Options::fpsMinimapStyle=Options::fpsMinimapOrientation=0;Options::fpsMinimapTrail=true;
- for(const char *label:{"Minimap size","Minimap style","Minimap orientation","Minimap trail"}){
-  int r=0,line=0;
-  while(r<=list->getLastRowIndex() && list->getCellText(r,0)!=label)line+=list->getNumTextLines(r++);
-  require(r<=list->getLastRowIndex(),label);
-  if(line<(int)list->getScroll()||line>=(int)(list->getScroll()+list->getVisibleRows()))list->scrollTo(line-3);
-  tap(list->getX()+16,list->getY()+(line-list->getScroll())*8+3);
+ for(const char *label:{"Falling","Fall when flight stops","Akimbo volley","Blood in water","Blood on the lens","Edge Scroll"})
+  require(findRow(label)<0,"no redundant advanced option");
+ tapOption("Fall damage");tapOption("Fall damage");
+ require(Options::fpsFallDamage==oldDamage,"fall damage remains editable");
+ Options::fpsAkimbo=0;
+ for(const char *choice:{"1H","Full","1H volley","Full volley","Off"}){
+  require(tapOption("Akimbo")==choice,choice);
+  const std::string label=choice;
+  require(Options::fpsAkimboRealistic==(label.find("1H")==0) && Options::fpsDualWield==(label.find("Full")==0) &&
+          Options::fpsAkimboVolley==(label.find("volley")!=std::string::npos),"Akimbo updates live guns and volley");
  }
+ require(tapOption("Akimbo",SDL_BUTTON_RIGHT)=="Full volley" && tapOption("Akimbo")=="Off","Akimbo wraps both ways");
+ Options::fpsObliterationGore=Options::fpsUnderwaterBlood=Options::fpsObliterationLens=true;
+ for(const char *choice:{"Off","Basic","+Water","+Lens","All"}){
+  require(tapOption("Gore")==choice,choice);
+  const std::string label=choice;
+  require(Options::fpsObliterationGore==(label!="Off") && Options::fpsUnderwaterBlood==(label=="+Water"||label=="All") &&
+          Options::fpsObliterationLens==(label=="+Lens"||label=="All"),"Gore selects each overlay independently");
+ }
+ for(const char *label:{"Minimap size","Minimap style","Minimap orientation","Minimap trail"})tapOption(label);
  require(Options::fpsMinimap==1 && Options::fpsMinimapStyle==1 && Options::fpsMinimapOrientation==1 && !Options::fpsMinimapTrail,
          "minimap size, projection, orientation and trail editable");
  game.getScreen()->clear();settings->blit();game.getScreen()->flip();game.getScreen()->screenshot("minimap-settings.png");
@@ -370,6 +563,23 @@ int main(int argc,char **argv){try{
    if(battle->getTile(i)->getPreview()!=-1)tiles.push_back(i);
   return tiles;
  };
+ // Use a real path and reprice it with exactly enough and then one
+ // point too little. Both read zero, but only the latter is unreachable.
+ const auto oldEnergy=walker->getEnergy();
+ auto *endTile=battle->getTile(start);
+ for(int index:finder->getPreviewTiles())
+  if(battle->getTile(index)->getPreview()==10)endTile=battle->getTile(index);
+ const int needTU=oldTU-endTile->getTUMarker(),needEnergy=oldEnergy-endTile->getEnergyMarker();
+ require(needTU>0 && needEnergy>0 && endTile->getPreview()==10,"#386 priced walking destination");
+ walker->setTimeUnits(needTU);walker->*member(TestEnergy{})=needEnergy;
+ finder->refreshPath();
+ require(endTile->getTUMarker()==0 && endTile->getEnergyMarker()==0 && endTile->getMarkerColor()!=Pathfinding::red,
+         "#386 exact budget is affordable");
+ walker->setTimeUnits(needTU-1);finder->refreshPath();
+ require(endTile->getMarkerColor()==Pathfinding::red,"#386 insufficient TU");
+ walker->setTimeUnits(oldTU);walker->*member(TestEnergy{})=needEnergy-1;finder->refreshPath();
+ require(endTile->getMarkerColor()==Pathfinding::red,"#386 insufficient energy");
+ walker->*member(TestEnergy{})=oldEnergy;finder->refreshPath();
  const auto footprint=painted();
  require(!footprint.empty()&&footprint==finder->getPreviewTiles(),"preview index matches actual tiles in map order");
  finder->refreshPath();
@@ -759,6 +969,18 @@ int main(int argc,char **argv){try{
  require(Options::newGeoscapeScale==SCALE_SCREEN && Options::newBattlescapeScale==SCALE_SCREEN_DIV_2 &&
          Options::battleNewPreviewPath==PATH_FULL && changes(Recommendation::Undo).empty(),
          "restore across restart preserves later edits");
+ checkFeedAndSwarms(game,battle);
  checkTileMarkers(bs,battle,walker);
+ checkGameplayPresets();
+ // Exercise the real preset button and its tooltip, including the first-page readiness value.
+ choosePreset(PRESET_GAMEPLAY,0);
+ settings=new OptionsFirstPersonState(OPT_BATTLESCAPE);
+ game.pushState(settings);initTop();list=settings->*member(SettingsList{});
+ require(tapOption("Gameplay")=="Extended+" && Options::fpsKillFeed,"Extended+ menu enables kill feed");
+ require(tapOption("Gameplay")=="TACTICUS" && list->getCellText(findRow("Soldier readiness"),1)=="YES",
+         "TACTICUS menu refreshes readiness");
+ require(tapOption("Gameplay")=="XMbl" && Options::fpsIsoFlashlight==2 && Options::fpsObstacleFlash,
+         "XMbl menu uses cursor lamp and obstacle flash");
+ game.popState();initTop();
  detach(device);close(joy);closeControllers();SDL_UnloadObject(lib);std::cout<<"CONTROLLER_INTEGRATION_OK"<<std::endl;
  }catch(const std::exception &e){std::cerr<<"FAIL "<<e.what()<<std::endl;return 1;}return 0;}

@@ -1,4 +1,4 @@
-OpenXcom3D 1.20-experimental-5: every change it makes to OpenXcom Extended (OXCE), with its add-on and its mod.
+OpenXcom3D 1.20-experimental-6: every change it makes to OpenXcom Extended (OXCE), with its add-on and its mod.
 It applies to OXCE (https://github.com/MeridianOXC/OpenXcom.git, branch oxce-plus) at exactly this commit:
     f0134ef8065799c7723953d64b565f7832bfd782
 In a clean checkout of it: git apply openxcom3d.patch
@@ -169,10 +169,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..3213d5611
+index 000000000..f654bd981
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,971 @@
+@@ -0,0 +1,984 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -208,9 +208,9 @@ index 000000000..3213d5611
 +  STR_FPS_PRESET_FPS: "FPS"
 +  STR_FPS_PRESET_CUSTOM: "Custom"
 +  STR_FPS_PRESET_FAITHFUL_DESC: "Soldiers' 3D view on top of OXCE: a graphics layer over the game, its rules and turns untouched."
-+  STR_FPS_PRESET_EXTENDED_DESC: "Additional features, the intended play for most: map camera, unit names, hitboxes shown, exact aim. The default."
-+  STR_FPS_PRESET_TACTICUS_DESC: "A fuller tactical picture, information dense, fewer frills: cameras see as the eyes, accuracy line, rangefinder, step costs."
-+  STR_FPS_PRESET_XMBL_DESC: "TACTICUS for the veteran: akimbo, leaning, jumping, fall damage, modern throwing, realistic hitboxes, damage numbers."
++  STR_FPS_PRESET_EXTENDED_DESC: "The default. Map camera, unit names, hitboxes, exact aim and the kill feed."
++  STR_FPS_PRESET_TACTICUS_DESC: "Clear distance haze, full shot info, small minimap, soldier readiness, rangefinder and step costs."
++  STR_FPS_PRESET_XMBL_DESC: "TACTICUS with 3DIso, cursor light, obstacle flashes, voxel units, akimbo, leaning, jumping and fall damage."
 +  STR_FPS_PRESET_FULLQOL_DESC: "Every feature on: sound, music, UFO lights and aura, jumping, leaning, live scanner, akimbo volley, instant chains."
 +  STR_FPS_PRESET_FPS_DESC: "FullQoL by a shooter's rules: free turning and walking, FPS-style shooting, quick deaths, fall damage."
 +  STR_FPS_PRESET_CUSTOM_DESC: "Your own mix: a preset with a setting of its own changed under Advanced. Kept while you try the others."
@@ -608,6 +608,8 @@ index 000000000..3213d5611
 +  STR_FPS_ISO_FLIGHT: "3DIso flight"
 +  STR_FPS_ISO_FLIGHT_DESC: "Into a soldier's eyes and back: the camera flies (Smooth 1.5 s, Quick 0.7 s) or cuts (Off). Pressed again, it turns back."
 +  STR_FPS_ISO_FLIGHT_OFF: "Off"
++  STR_FPS_ISO_SMOOTH_FOCUS: "3DIso smooth jumps"
++  STR_FPS_ISO_SMOOTH_FOCUS_DESC: "Glide between units and events. Off jumps straight to the action. Manual scrolling stays smooth."
 +  STR_FPS_ISO_SHOT_CAMERA: "3DIso shot camera"
 +  STR_FPS_PROJECTILE_CAMERA: "Projectile camera"
 +  STR_FPS_PROJECTILE_CAMERA_DESC: "Smart frames a distant target once per burst. Fixed stays put. Classic follows rounds. Hold Alt when firing to stay put."
@@ -656,10 +658,12 @@ index 000000000..3213d5611
 +  STR_FPS_FPS_STYLE: "FPS-style shooting (easier)"
 +  STR_FPS_DUAL_WIELD: "Full akimbo"
 +  STR_FPS_AKIMBO: "Akimbo"
-+  STR_FPS_AKIMBO_DESC: "A gun in each hand fires both, each 20% less accurate. Full: any two guns; One-hand: one-handed only. Y switches it."
++  STR_FPS_AKIMBO_DESC: "1H pairs one-handed guns. Full pairs any compatible guns. Volley fires both together. Y toggles. Accuracy -20%."
 +  STR_FPS_AKIMBO_CHOICE_OFF: "Off"
 +  STR_FPS_AKIMBO_CHOICE_FULL: "Full"
-+  STR_FPS_AKIMBO_CHOICE_REALISTIC: "One-hand"
++  STR_FPS_AKIMBO_CHOICE_REALISTIC: "1H"
++  STR_FPS_AKIMBO_1H_VOLLEY: "1H volley"
++  STR_FPS_AKIMBO_FULL_VOLLEY: "Full volley"
 +  STR_FPS_AKIMBO_SETTING_OFF: "Akimbo is off in the settings"
 +  STR_FPS_AKIMBO_REALISTIC: "One-hand akimbo"
 +  STR_FPS_AKIMBO_NO_AIMED: "Two guns: no aimed shot ({0}: akimbo off)"
@@ -684,7 +688,7 @@ index 000000000..3213d5611
 +  STR_FPS_AKIMBO_VOLLEY: "Akimbo volley"
 +  STR_FPS_AKIMBO_VOLLEY_DESC: "NO: two guns take turns round by round, each round landing before the next. YES: both at once, landing together."
 +  STR_FPS_KEY_AKIMBO_STYLE: "Akimbo style"
-+  STR_FPS_KEY_AKIMBO_STYLE_DESC: "Switches akimbo between taking turns round by round and both at once (setting Akimbo volley)."
++  STR_FPS_KEY_AKIMBO_STYLE_DESC: "Switch between alternating shots and firing both guns together in a volley."
 +  STR_FPS_AKIMBO_TOGETHER_ON: "AKIMBO: BOTH AT ONCE"
 +  STR_FPS_AKIMBO_IN_TURN_ON: "AKIMBO: IN TURN"
 +  STR_FPS_MAP_AKIMBO_TWO_GUNS: "AKIMBO NEEDS A GUN IN EACH HAND"
@@ -693,14 +697,18 @@ index 000000000..3213d5611
 +  STR_FPS_FPS_STYLE_DESC: "YES: FPS aim, spread and recoil, every round from your eye; far easier than the game. NO: the game's own accuracy."
 +  STR_FPS_HOLD: "(HOLD)"
 +  STR_FPS_DUAL: "DUAL"
++  STR_FPS_EDGE_SCROLL_DESC: "Auto scrolls at screen edges. Trigger needs the left button held there. Disabled keeps edges still. Keys always work."
 +  STR_FPS_FALLING: "Falling"
 +  STR_FPS_FALLING_DESC: "Walk off ledges and fall. NO: no step off a ledge."
 +  STR_FPS_FALL_DAMAGE: "Fall damage"
-+  STR_FPS_FALL_DAMAGE_DESC: "A fall hurts by its height; four levels or more kill (needs Falling). NO: falls never hurt."
++  STR_FPS_FALL_DAMAGE_DESC: "Falls hurt. Four levels can kill. In first person, push again to step off a ledge or press again to cut flight in midair."
 +  STR_FPS_FALL_WHEN_FLIGHT_STOPS: "Fall when flight stops"
 +  STR_FPS_FALL_WHEN_FLIGHT_STOPS_DESC: "Switching flight off in the air drops the soldier as a step off a ledge does, hurt with Fall damage. NO: a soft landing."
 +  STR_FPS_SAFE_LANDING: "Check the landing"
 +  STR_FPS_SAFE_LANDING_DESC: "A step onto ground no one can walk on (a moat, the sea) stops at the edge with a warning; push again to go."
++  STR_FPS_FALL_WARNING: "FALL DAMAGE! PUSH AGAIN"
++  STR_FPS_FLIGHT_DROP_WARNING: "FALL DAMAGE! PRESS AGAIN TO DROP"
++  STR_FPS_LANDING_BLOCKED: "LANDING BLOCKED"
 +  STR_FPS_UNSAFE_LANDING: "UNSAFE LANDING! PUSH AGAIN"
 +  STR_FPS_EYE_LOWER: "Eye height lowered by"
 +  STR_FPS_EYE_LOWER_DESC: "Lowers the 3D camera, in voxels. The soldier's sight is unchanged."
@@ -715,8 +723,13 @@ index 000000000..3213d5611
 +  STR_FPS_OBLITERATION_OFF: "Off"
 +  STR_FPS_OBLITERATION_ON: "On"
 +  STR_FPS_OBLITERATION_OVERRIDE: "Override"
++  STR_FPS_GORE_OFF: "Off"
++  STR_FPS_GORE_BASIC: "Basic"
++  STR_FPS_GORE_WATER: "+Water"
++  STR_FPS_GORE_LENS: "+Lens"
++  STR_FPS_GORE_ALL: "All"
 +  STR_FPS_OBLITERATION_GORE: "Gore"
-+  STR_FPS_OBLITERATION_GORE_DESC: "Blood stains surfaces. Heavy hits spray blood. Fire, Celatid acid and Deep One shocks char bodies. Acid overkills also dissolve."
++  STR_FPS_OBLITERATION_GORE_DESC: "Basic shows blood stains, spray and charred bodies. Add blood in water or on the lens. All adds both."
 +  STR_FPS_OBLITERATION_LENS: "Blood on the lens"
 +  STR_FPS_OBLITERATION_LENS_DESC: "A body bursting within three tiles before you spatters the 3D view with its blood, which runs down and fades in about two seconds."
 +  STR_FPS_BLOOD_TRAILS: "Blood trails"
@@ -1034,7 +1047,7 @@ index 000000000..3213d5611
 +  STR_FPS_UNIT_NAMES: "Unit names"
 +  STR_FPS_UNIT_NAMES_DESC: "The name of the unit under the crosshair."
 +  STR_FPS_STAT_BARS: "Stat bars"
-+  STR_FPS_STAT_BARS_DESC: "Scaled: a stat too long for the bar shrinks alike for all units. Percent: full at its maximum. Game's own: cut off."
++  STR_FPS_STAT_BARS_DESC: "Scaled fits each stat over 100 or too long for its bar. Percent always fills at maximum. Game's own clips excess."
 +  STR_FPS_STAT_BARS_GAME: "Game's own"
 +  STR_FPS_STAT_BARS_SCALED: "Scaled"
 +  STR_FPS_STAT_BARS_PERCENT: "Percent"
@@ -1146,10 +1159,10 @@ index 000000000..3213d5611
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..8d979586f
+index 000000000..ecc921801
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,1007 @@
+@@ -0,0 +1,1020 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1185,9 +1198,9 @@ index 000000000..8d979586f
 +  STR_FPS_PRESET_FPS: "FPS"
 +  STR_FPS_PRESET_CUSTOM: "Custom"
 +  STR_FPS_PRESET_FAITHFUL_DESC: "Soldiers' 3D view on top of OXCE: a graphics layer over the game, its rules and turns untouched."
-+  STR_FPS_PRESET_EXTENDED_DESC: "Additional features, the intended play for most: map camera, unit names, hitboxes shown, exact aim. The default."
-+  STR_FPS_PRESET_TACTICUS_DESC: "A fuller tactical picture, information dense, fewer frills: cameras see as the eyes, accuracy line, rangefinder, step costs."
-+  STR_FPS_PRESET_XMBL_DESC: "TACTICUS for the veteran: akimbo, leaning, jumping, fall damage, modern throwing, realistic hitboxes, damage numbers."
++  STR_FPS_PRESET_EXTENDED_DESC: "The default. Map camera, unit names, hitboxes, exact aim and the kill feed."
++  STR_FPS_PRESET_TACTICUS_DESC: "Clear distance haze, full shot info, small minimap, soldier readiness, rangefinder and step costs."
++  STR_FPS_PRESET_XMBL_DESC: "TACTICUS with 3DIso, cursor light, obstacle flashes, voxel units, akimbo, leaning, jumping and fall damage."
 +  STR_FPS_PRESET_FULLQOL_DESC: "Every feature on: sound, music, UFO lights and aura, jumping, leaning, live scanner, akimbo volley, instant chains."
 +  STR_FPS_PRESET_FPS_DESC: "FullQoL by a shooter's rules: free turning and walking, FPS-style shooting, quick deaths, fall damage."
 +  STR_FPS_PRESET_CUSTOM_DESC: "Your own mix: a preset with a setting of its own changed under Advanced. Kept while you try the others."
@@ -1598,6 +1611,8 @@ index 000000000..8d979586f
 +  STR_FPS_ISO_FLIGHT: "3DIso flight"
 +  STR_FPS_ISO_FLIGHT_DESC: "Into a soldier's eyes and back: the camera flies (Smooth 1.5 s, Quick 0.7 s) or cuts (Off). Pressed again, it turns back."
 +  STR_FPS_ISO_FLIGHT_OFF: "Off"
++  STR_FPS_ISO_SMOOTH_FOCUS: "3DIso smooth jumps"
++  STR_FPS_ISO_SMOOTH_FOCUS_DESC: "Glide between units and events. Off jumps straight to the action. Manual scrolling stays smooth."
 +  STR_FPS_ISO_SHOT_CAMERA: "3DIso shot camera"
 +  STR_FPS_PROJECTILE_CAMERA: "Projectile camera"
 +  STR_FPS_PROJECTILE_CAMERA_DESC: "Smart frames a distant target once per burst. Fixed stays put. Classic follows rounds. Hold Alt when firing to stay put."
@@ -1646,10 +1661,12 @@ index 000000000..8d979586f
 +  STR_FPS_FPS_STYLE: "FPS-style shooting (easier)"
 +  STR_FPS_DUAL_WIELD: "Full akimbo"
 +  STR_FPS_AKIMBO: "Akimbo"
-+  STR_FPS_AKIMBO_DESC: "A gun in each hand fires both, each 20% less accurate. Full: any two guns; One-hand: one-handed only. Y switches it."
++  STR_FPS_AKIMBO_DESC: "1H pairs one-handed guns. Full pairs any compatible guns. Volley fires both together. Y toggles. Accuracy -20%."
 +  STR_FPS_AKIMBO_CHOICE_OFF: "Off"
 +  STR_FPS_AKIMBO_CHOICE_FULL: "Full"
-+  STR_FPS_AKIMBO_CHOICE_REALISTIC: "One-hand"
++  STR_FPS_AKIMBO_CHOICE_REALISTIC: "1H"
++  STR_FPS_AKIMBO_1H_VOLLEY: "1H volley"
++  STR_FPS_AKIMBO_FULL_VOLLEY: "Full volley"
 +  STR_FPS_AKIMBO_SETTING_OFF: "Akimbo is off in the settings"
 +  STR_FPS_AKIMBO_REALISTIC: "One-hand akimbo"
 +  STR_FPS_AKIMBO_NO_AIMED: "Two guns: no aimed shot ({0}: akimbo off)"
@@ -1674,7 +1691,7 @@ index 000000000..8d979586f
 +  STR_FPS_AKIMBO_VOLLEY: "Akimbo volley"
 +  STR_FPS_AKIMBO_VOLLEY_DESC: "NO: two guns take turns round by round, each round landing before the next. YES: both at once, landing together."
 +  STR_FPS_KEY_AKIMBO_STYLE: "Akimbo style"
-+  STR_FPS_KEY_AKIMBO_STYLE_DESC: "Switches akimbo between taking turns round by round and both at once (setting Akimbo volley)."
++  STR_FPS_KEY_AKIMBO_STYLE_DESC: "Switch between alternating shots and firing both guns together in a volley."
 +  STR_FPS_AKIMBO_TOGETHER_ON: "AKIMBO: BOTH AT ONCE"
 +  STR_FPS_AKIMBO_IN_TURN_ON: "AKIMBO: IN TURN"
 +  STR_FPS_MAP_AKIMBO_TWO_GUNS: "AKIMBO NEEDS A GUN IN EACH HAND"
@@ -1683,14 +1700,18 @@ index 000000000..8d979586f
 +  STR_FPS_FPS_STYLE_DESC: "YES: FPS aim, spread and recoil, every round from your eye; far easier than the game. NO: the game's own accuracy."
 +  STR_FPS_HOLD: "(HOLD)"
 +  STR_FPS_DUAL: "DUAL"
++  STR_FPS_EDGE_SCROLL_DESC: "Auto scrolls at screen edges. Trigger needs the left button held there. Disabled keeps edges still. Keys always work."
 +  STR_FPS_FALLING: "Falling"
 +  STR_FPS_FALLING_DESC: "Walk off ledges and fall. NO: no step off a ledge."
 +  STR_FPS_FALL_DAMAGE: "Fall damage"
-+  STR_FPS_FALL_DAMAGE_DESC: "A fall hurts by its height; four levels or more kill (needs Falling). NO: falls never hurt."
++  STR_FPS_FALL_DAMAGE_DESC: "Falls hurt. Four levels can kill. In first person, push again to step off a ledge or press again to cut flight in midair."
 +  STR_FPS_FALL_WHEN_FLIGHT_STOPS: "Fall when flight stops"
 +  STR_FPS_FALL_WHEN_FLIGHT_STOPS_DESC: "Switching flight off in the air drops the soldier as a step off a ledge does, hurt with Fall damage. NO: a soft landing."
 +  STR_FPS_SAFE_LANDING: "Check the landing"
 +  STR_FPS_SAFE_LANDING_DESC: "A step onto ground no one can walk on (a moat, the sea) stops at the edge with a warning; push again to go."
++  STR_FPS_FALL_WARNING: "FALL DAMAGE! PUSH AGAIN"
++  STR_FPS_FLIGHT_DROP_WARNING: "FALL DAMAGE! PRESS AGAIN TO DROP"
++  STR_FPS_LANDING_BLOCKED: "LANDING BLOCKED"
 +  STR_FPS_UNSAFE_LANDING: "UNSAFE LANDING! PUSH AGAIN"
 +  STR_FPS_EYE_LOWER: "Eye height lowered by"
 +  STR_FPS_EYE_LOWER_DESC: "Lowers the 3D camera, in voxels. The soldier's sight is unchanged."
@@ -1705,8 +1726,13 @@ index 000000000..8d979586f
 +  STR_FPS_OBLITERATION_OFF: "Off"
 +  STR_FPS_OBLITERATION_ON: "On"
 +  STR_FPS_OBLITERATION_OVERRIDE: "Override"
++  STR_FPS_GORE_OFF: "Off"
++  STR_FPS_GORE_BASIC: "Basic"
++  STR_FPS_GORE_WATER: "+Water"
++  STR_FPS_GORE_LENS: "+Lens"
++  STR_FPS_GORE_ALL: "All"
 +  STR_FPS_OBLITERATION_GORE: "Gore"
-+  STR_FPS_OBLITERATION_GORE_DESC: "Blood stains surfaces. Heavy hits spray blood. Fire, Celatid acid and Deep One shocks char bodies. Acid overkills also dissolve."
++  STR_FPS_OBLITERATION_GORE_DESC: "Basic shows blood stains, spray and charred bodies. Add blood in water or on the lens. All adds both."
 +  STR_FPS_OBLITERATION_LENS: "Blood on the lens"
 +  STR_FPS_OBLITERATION_LENS_DESC: "A body bursting within three tiles before you spatters the 3D view with its blood, which runs down and fades in about two seconds."
 +  STR_FPS_BLOOD_TRAILS: "Blood trails"
@@ -2024,7 +2050,7 @@ index 000000000..8d979586f
 +  STR_FPS_UNIT_NAMES: "Unit names"
 +  STR_FPS_UNIT_NAMES_DESC: "The name of the unit under the crosshair."
 +  STR_FPS_STAT_BARS: "Stat bars"
-+  STR_FPS_STAT_BARS_DESC: "Scaled: a stat too long for the bar shrinks alike for all units. Percent: full at its maximum. Game's own: cut off."
++  STR_FPS_STAT_BARS_DESC: "Scaled fits each stat over 100 or too long for its bar. Percent always fills at maximum. Game's own clips excess."
 +  STR_FPS_STAT_BARS_GAME: "Game's own"
 +  STR_FPS_STAT_BARS_SCALED: "Scaled"
 +  STR_FPS_STAT_BARS_PERCENT: "Percent"
@@ -2159,10 +2185,10 @@ index 000000000..8d979586f
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..3fc94e765
+index 000000000..e29172f62
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,981 @@
+@@ -0,0 +1,986 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  # #369. Explicit blood overrides for these X-Piratez armours only.
@@ -2569,7 +2595,9 @@ index 000000000..3fc94e765
 +  #          big, at least 1.2 times as long as wide), turret (one tile big and unable to move: a plain block standing
 +  #          on the floor, with its gun, as the big turrets are), tank (two tiles by two, drawn on one frame: a hull box
 +  #          and a turret box on its deck, their sizes the ones whose outlines best match its eight drawings, with its
-+  #          gun), picture (no body: drawn as its picture, as with the setting off; a unit drawn as an outline round
++  #          gun), swarm (separate flying insects on one shared-facing sheet, one tile or 2x2.
++  #          Frame zero supplies their positions and colours. Unsuitable drawings keep their sprites),
++  #          picture (no body: drawn as its picture, as with the setting off; a unit drawn as an outline round
 +  #          nothing, a ghost, is drawn so unless told otherwise), relief (drawn on one frame, one tile big: its front
 +  #          drawing alone given volume, thicker inside its outline, rounded at its edges, standing through its feet and
 +  #          turning with it; what the drawing has apart, arms and legs, stays apart; a unit drawn the same from every
@@ -2850,6 +2878,9 @@ index 000000000..3fc94e765
 +    # from front, back and sides, the diagonal ones only rounding off (by name)
 +    - names: [LOBSTER.PCK]
 +      sculpt: profiles
++    # TWoTS Locusts and X-Com Files Swarmids (#389).
++    - names: [LOCUST.PCK, SWARMIDS_SMALL.PCK, SWARMIDS_LARGE.PCK]
++      shape: swarm
 +    # the bats (XPiratez's vampire bat, The X-Com Files' shadowbat: a script flaps their wings as they hover); any unit whose
 +    # standing sprite is animated has a body for each frame without being named (animation: none switches that off)
 +    - names: [BAT, SHADOWBAT]
@@ -5634,7 +5665,7 @@ HcmV?d00001
 
 diff --git a/mod/OpenXcom3D/metadata.yml b/mod/OpenXcom3D/metadata.yml
 new file mode 100644
-index 000000000..216d1e05e
+index 000000000..ea81e1056
 --- /dev/null
 +++ b/mod/OpenXcom3D/metadata.yml
 @@ -0,0 +1,11 @@
@@ -5642,7 +5673,7 @@ index 000000000..216d1e05e
 +# metadata.yml for OpenXcom3D
 +
 +name: "OpenXcom3D - First-Person View"
-+version: 1.20-experimental-5
++version: 1.20-experimental-6
 +description: "OpenXcom3D (Oxce3D) adds a first-person 3D view of the battlescape (F8): mouse look, real-time movement paid with time units (WASD), firing from the crosshair, a squad bar with soldier camera cards, lights, shadows, flashlight, particles, weather, tactical flares, combat music and its own 3D View options tab. Needs the OpenXcom3D build of OXCE; on a standard OXCE build this mod reports an unsupported engine and stays off."
 +author: OpenXcom3D project
 +
@@ -23328,7 +23359,7 @@ index 1951ba749..45aa0e792 100644
  						{
  							iter = craftInv->erase(iter);
 diff --git a/src/Battlescape/BattlescapeState.cpp b/src/Battlescape/BattlescapeState.cpp
-index 7cd494130..801402ced 100644
+index 7cd494130..30d5beaa3 100644
 --- a/src/Battlescape/BattlescapeState.cpp
 +++ b/src/Battlescape/BattlescapeState.cpp
 @@ -22,6 +22,8 @@
@@ -23559,13 +23590,13 @@ index 7cd494130..801402ced 100644
  	{
  		_barMana->setMax(battleUnit->getBaseStats()->mana);
  		_barMana->setValue(battleUnit->getMana());
-+		_barMana->setScale(FirstPerson::statBarScale(this, FirstPerson::STAT_MANA, battleUnit->getBaseStats()->mana, _barMana->getWidth()));
++		_barMana->setScale(FirstPerson::statBarScale(this, battleUnit->getBaseStats()->mana, _barMana->getWidth()));
  	}
 +	// (OpenXcom3D: the bars' scale, setting "Stat bars": a stat whose maximum is longer than the bar shrinks to fit)
-+	_barTimeUnits->setScale(FirstPerson::statBarScale(this, FirstPerson::STAT_TU, battleUnit->getBaseStats()->tu, _barTimeUnits->getWidth()));
-+	_barEnergy->setScale(FirstPerson::statBarScale(this, FirstPerson::STAT_ENERGY, battleUnit->getBaseStats()->stamina, _barEnergy->getWidth()));
-+	_barHealth->setScale(FirstPerson::statBarScale(this, FirstPerson::STAT_HEALTH, battleUnit->getBaseStats()->health, _barHealth->getWidth()));
-+	_barMorale->setScale(FirstPerson::statBarScale(this, FirstPerson::STAT_MORALE, 100, _barMorale->getWidth()));
++	_barTimeUnits->setScale(FirstPerson::statBarScale(this, battleUnit->getBaseStats()->tu, _barTimeUnits->getWidth()));
++	_barEnergy->setScale(FirstPerson::statBarScale(this, battleUnit->getBaseStats()->stamina, _barEnergy->getWidth()));
++	_barHealth->setScale(FirstPerson::statBarScale(this, battleUnit->getBaseStats()->health, _barHealth->getWidth()));
++	_barMorale->setScale(FirstPerson::statBarScale(this, 100, _barMorale->getWidth()));
  
  	toggleKneelButton(battleUnit);
  
@@ -23674,7 +23705,7 @@ index 746f3a4a5..08c9eb6f2 100644
  	void mapOver(Action *action);
  	/// Handler for pressing the map.
 diff --git a/src/Battlescape/Camera.cpp b/src/Battlescape/Camera.cpp
-index 5a59f27fa..c9f74deb0 100644
+index 5a59f27fa..e643d6dee 100644
 --- a/src/Battlescape/Camera.cpp
 +++ b/src/Battlescape/Camera.cpp
 @@ -22,6 +22,8 @@
@@ -23949,7 +23980,12 @@ index 5a59f27fa..c9f74deb0 100644
  
  	_map->refreshSelectorPosition();
  	if (redraw) _map->invalidate();
-@@ -369,7 +489,7 @@ void Camera::jumpXY(int x, int y)
+@@ -365,11 +485,12 @@ void Camera::scrollXY(int x, int y, bool redraw)
+  */
+ void Camera::jumpXY(int x, int y)
+ {
++	if (x || y) _focusChanged = true;
+ 	_mapOffset.x += x;
  	_mapOffset.y += y;
  	int xx = 0;
  	int yy = 0;
@@ -23958,7 +23994,14 @@ index 5a59f27fa..c9f74deb0 100644
  	_center.x = xx;
  	_center.y = yy;
  }
-@@ -425,8 +545,8 @@ void Camera::centerOnPosition(Position mapPos, bool redraw)
+@@ -419,14 +540,15 @@ void Camera::setViewLevel(int viewlevel)
+  */
+ void Camera::centerOnPosition(Position mapPos, bool redraw)
+ {
++	_focusChanged = true;
+ 	Position screenPos;
+ 	_center = mapPos;
+ 	_center.x = Clamp<int>(_center.x, -1, _mapsize_x);
  	_center.y = Clamp<int>(_center.y, -1, _mapsize_y);
  	convertMapToScreen(_center, &screenPos);
  
@@ -23969,7 +24012,19 @@ index 5a59f27fa..c9f74deb0 100644
  
  	_mapOffset.z = _center.z;
  	if (redraw) _map->draw();
-@@ -583,6 +703,10 @@ bool Camera::isOnScreen(Position mapPos, const bool unitWalking, const int unitS
+@@ -537,8 +659,10 @@ Position Camera::getMapOffset() const
+  * Sets the map offset.
+  * @param pos The map offset.
+  */
+-void Camera::setMapOffset(const Position& pos)
++void Camera::setMapOffset(const Position& pos, bool refocus)
+ {
++	// Returning to the shooter is a focus change. A temporary overlay offset is not.
++	if (refocus && pos != _mapOffset) _focusChanged = true;
+ 	_mapOffset = pos;
+ }
+ 
+@@ -583,6 +707,10 @@ bool Camera::isOnScreen(Position mapPos, const bool unitWalking, const int unitS
  	}
  	screenPos.x += _mapOffset.x + posx;
  	screenPos.y += _mapOffset.y + posy;
@@ -23980,7 +24035,7 @@ index 5a59f27fa..c9f74deb0 100644
  	if (unitWalking)
  	{
  /* pretty hardcoded hack to handle overlapping by icons
-@@ -601,20 +725,21 @@ __________
+@@ -601,20 +729,21 @@ __________
  			sizey += _spriteWidth/2;
  		}
  		if ( screenPos.x < 0 - sizex
@@ -24009,7 +24064,7 @@ index 5a59f27fa..c9f74deb0 100644
  	}
  }
  
-@@ -638,4 +763,52 @@ void Camera::stopMouseScrolling()
+@@ -638,4 +767,52 @@ void Camera::stopMouseScrolling()
  	_scrollMouseTimer->stop();
  }
  
@@ -24063,7 +24118,7 @@ index 5a59f27fa..c9f74deb0 100644
 +
  }
 diff --git a/src/Battlescape/Camera.h b/src/Battlescape/Camera.h
-index 49ac00209..bdb3801f4 100644
+index 49ac00209..81a495518 100644
 --- a/src/Battlescape/Camera.h
 +++ b/src/Battlescape/Camera.h
 @@ -18,6 +18,8 @@
@@ -24075,13 +24130,14 @@ index 49ac00209..bdb3801f4 100644
  
  namespace OpenXcom
  {
-@@ -32,8 +34,15 @@ class Map;
+@@ -32,8 +34,16 @@ class Map;
   */
  class Camera
  {
 +	std::function<void(double&, double&)> _scrollTransform; // (3DIso research: see setScrollTransform)
  private:
  	Timer *_scrollMouseTimer, *_scrollKeyTimer;
++	bool _focusChanged = false; // Discrete camera jumps, separate from player scrolling.
 +	Position _scrolledBy; // OpenXcom3D: what scrollXY moved the offset by since takeScrolled
 +	bool _scrollCatchUp = false; // OpenXcom3D: 3DIso shows the map: the edge and key scrolling move by the time gone (see scrollTick)
 +	Uint32 _scrollLastTick = 0;
@@ -24091,7 +24147,7 @@ index 49ac00209..bdb3801f4 100644
  	int _spriteWidth, _spriteHeight;
  	int _mapsize_x, _mapsize_y, _mapsize_z;
  	int _screenWidth, _screenHeight;
-@@ -44,6 +53,11 @@ private:
+@@ -44,6 +54,11 @@ private:
  	bool _showAllLayers;
  	bool _showSingleLayer;
  	Map *_map;
@@ -24103,7 +24159,7 @@ index 49ac00209..bdb3801f4 100644
  public:
  	static const int SCROLL_BORDER = 5;
  	static const int SCROLL_DIAGONAL_EDGE = 60;
-@@ -68,7 +82,18 @@ public:
+@@ -68,7 +83,18 @@ public:
  	/// Scrolls the view for keyboard-scrolling.
  	void scrollKey();
  	/// Scrolls the view a certain amount.
@@ -24123,17 +24179,21 @@ index 49ac00209..bdb3801f4 100644
  	/// Jumps the view (when projectile in motion).
  	void jumpXY(int x, int y);
  	/// Moves map layer up.
-@@ -97,6 +122,9 @@ public:
+@@ -96,7 +122,12 @@ public:
+ 	/// Get the map x/y screen offset.
  	Position getMapOffset() const;
  	/// Sets the map x/y screen offset.
- 	void setMapOffset(const Position& pos);
+-	void setMapOffset(const Position& pos);
++	void setMapOffset(const Position& pos, bool refocus = true);
++	/// 3DIso consumes a jump once, even when several events share a frame.
++	bool takeFocusChange() { const bool changed = _focusChanged; _focusChanged = false; return changed; }
 +	/// OpenXcom3D: how far the player's own scrolling has moved the offset since the last call (scrollXY: the mouse at an
 +	/// edge, the keys, a drag; the game's own moves set it otherwise), counted afresh from then.
 +	Position takeScrolled() { const Position moved = _scrolledBy; _scrolledBy = Position(); return moved; }
  	/// Toggles showing all map layers.
  	int toggleShowAllLayers();
  	/// Checks if the camera is showing all map layers.
-@@ -113,6 +141,10 @@ public:
+@@ -113,6 +144,10 @@ public:
  	void stopKeyScrolling();
  	/// stop mouse scrolling.
  	void stopMouseScrolling();
@@ -30474,7 +30534,7 @@ index 480f22791..1d7a8017f 100644
  
  /**
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
-index a08796ced..8a7bc28e5 100644
+index a08796ced..55b85104b 100644
 --- a/src/Engine/Options.inc.h
 +++ b/src/Engine/Options.inc.h
 @@ -118,6 +118,7 @@ OPT int oxceCrashedOrLanded;
@@ -30494,7 +30554,7 @@ index a08796ced..8a7bc28e5 100644
 +OPT int battleProjectileCamera;
 +OPT int fpsMinimap, fpsMinimapStyle, fpsMinimapOrientation, fpsMinimapRange;
 +OPT bool fpsMinimapTrail, fpsMinimapAlerts, fpsFeedNative, fpsFeedMiniHud;
-+OPT bool fpsOpenGLOutputSet, fpsIsoLaser, fpsIsoArcs, fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFallWhenFlightStops, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble, fpsBurstSoundFreeze, fpsObliterationLens, fpsObstacleFlash, fpsWaterWarble, fpsKillFeed;
++OPT bool fpsOpenGLOutputSet, fpsIsoLaser, fpsIsoArcs, fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFallWhenFlightStops, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoSmoothFocus, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble, fpsBurstSoundFreeze, fpsObliterationLens, fpsObstacleFlash, fpsWaterWarble, fpsKillFeed;
 +OPT int fpsIsoFlashlight, fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsHudIcons, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight, fpsIsoAim;
 +OPT std::string fpsCustomPreset, fpsCustomGraphics, fpsCardCompiler;
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
@@ -32001,10 +32061,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..539c1f3b5
+index 000000000..0262f280e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3705 @@
+@@ -0,0 +1,3726 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -32660,6 +32720,8 @@ index 000000000..539c1f3b5
 +	{ "fpsFacingIcons", HIDDEN_FIXED },         // the facing icons, shown only while their key (Left Alt) is held anyway
 +	{ "fpsMiddleClickIdentify", HIDDEN_FIXED }, // the middle click on a unit as on the map
 +	{ "fpsCraftIcons", HIDDEN_FIXED },          // a craft's own icon, only where the mod has one
++	{ "fpsFalling", HIDDEN_FIXED },             // A ledge is always walkable. Fall damage controls the warning and consequences.
++	{ "fpsFallWhenFlightStops", HIDDEN_FIXED }, // Cutting power in midair follows the same gravity rules.
 +	{ "fpsSafeLanding", HIDDEN_FIXED },         // the stop before a step into the sea or a fall to death
 +	{ "fpsLiftBeams", HIDDEN_FIXED },           // the lifts' beams, with "Particles" (which they need)
 +	{ "fpsEyeLower", HIDDEN_FIXED },            // the eye 3 voxels below the game's eye height
@@ -32669,6 +32731,9 @@ index 000000000..539c1f3b5
 +	{ "fpsForceArcing", HIDDEN_FIXED },         // an arcing shot the game would refuse fires anyway (the owner's call)
 +	{ "fpsRightClickDoors", HIDDEN_FIXED },     // a right click on a door opens it, as on the map (the owner's call)
 +	{ "fpsWallPaint", HIDDEN_FIXED },           // All rooms: every wall's face the map never shows in the paint of the side it faces (GitHub issue #264: "lets have All rooms always")
++	{ "fpsAkimboVolley", HIDDEN_FOLDED },       // into Akimbo, retaining preset and key bindings
++	{ "fpsUnderwaterBlood", HIDDEN_FOLDED },    // into Gore
++	{ "fpsObliterationLens", HIDDEN_FOLDED },   // into Gore
 +	{ "fpsTacticalMapIso", HIDDEN_FOLDED },     // into "Tactical map": Off, In 3D, Both views
 +	{ "fpsCrosshairCosts", HIDDEN_FOLDED },     // into "Shot info": Off, Basic, Costs, Damage, Full
 +	{ "fpsCrosshairDamage", HIDDEN_FOLDED },    // the same
@@ -32918,6 +32983,11 @@ index 000000000..539c1f3b5
 +void fixHiddenSettings()
 +{
 +	if (allSettingsListed()) return;
++	// Older profiles could disable stains while leaving either overlay active. Off now clears all three.
++	if (!Options::fpsObliterationGore)
++	{
++		Options::fpsUnderwaterBlood = Options::fpsObliterationLens = false;
++	}
 +	// (the row "Obliteration" is Off, On or Override since GitHub issue #310: a profile with the bursts switched off, as
 +	// the row once did, plays Off; see settlePresets for those from before it)
 +	if (!Options::fpsObliteration)
@@ -32941,7 +33011,8 @@ index 000000000..539c1f3b5
 +/// 3 since a player's list of defaults on GitHub issue #299, all four parts on the owner's word (see gameplaySwitches,
 +/// and "Graphics detail"'s Render scale, graphicsSwitches); 4 since the one row "Obliteration" (GitHub issue #310), no
 +/// value changed: a profile from before it with "Universal obliteration" on, which held in every mod, plays Override.
-+constexpr int PresetTables = 5;
++/// 5 added HUD icon styles. 6 adds the kill feed and tactical HUD choices.
++constexpr int PresetTables = 6;
 +
 +/// A preset's value for a setting it leaves as it is (the player's, or what another group of presets has made it).
 +constexpr int Kept = -9999;
@@ -32963,7 +33034,8 @@ index 000000000..539c1f3b5
 +	std::vector<int> before = {};   // (in tables 0, where they weren't as in tables 1)
 +	bool onChoice = false;
 +	std::vector<int> inTables1 = {}; // (in tables 1, where they weren't as in tables 2)
-+	std::vector<int> inTables2 = {}; // (in tables 2, where they weren't as now; Kept for one not listed then)
++	std::vector<int> inTables2 = {};
++	std::vector<int> inTables5 = {}; // Before the tactical HUD update. Kept means the choice belonged to the player.
 +};
 +
 +/**
@@ -32973,6 +33045,7 @@ index 000000000..539c1f3b5
 +{
 +	if (tables < 5 && std::string(presetSwitch.id) == "fpsHudIcons") return Kept;
 +	int value = presetSwitch.values[preset];
++	if (tables < 6 && !presetSwitch.inTables5.empty()) value = presetSwitch.inTables5[preset];
 +	if (tables < 3 && !presetSwitch.inTables2.empty()) value = presetSwitch.inTables2[preset];
 +	if (tables < 2 && !presetSwitch.inTables1.empty()) value = presetSwitch.inTables1[preset];
 +	if (tables < 1 && !presetSwitch.before.empty()) value = presetSwitch.before[preset];
@@ -33045,7 +33118,8 @@ index 000000000..539c1f3b5
 +{
 +	using namespace Options;
 +	const int plain = DefaultViewDistance;
-+	const std::vector<int> newInTables3 = { Kept, Kept, Kept, Kept, Kept, Kept }; // (a setting first listed in tables 3)
++	static const std::vector<int> newInTables3(6, Kept);
++	static const std::vector<int> newInTables6(6, Kept);
 +	static const std::vector<PresetSwitch> switches = {
 +		//                                                  FAITHFUL  Ext+  TACT  XMbl  QoL   FPS
 +		{ "fpsFaithfulTargeting", &fpsFaithfulTargeting, nullptr, { 1,    1,    1,    1,    1,    0 } },
@@ -33077,7 +33151,18 @@ index 000000000..539c1f3b5
 +		{ "fpsAccuracyLine",      &fpsAccuracyLine,      nullptr, { 0,    0,    1,    1,    1,    1 } },
 +		{ "fpsRangefinder",       nullptr, &fpsRangefinder,       { 0,    0,    1,    1,    1,    1 } },
 +		{ "fpsDamageNumbers",     &fpsDamageNumbers,     nullptr, { 0,    0,    1,    1,    1,    1 }, {}, false, {}, { 0, 0, 0, 1, 1, 1 } },
-+		{ "fpsCrosshairDamage",   &fpsCrosshairDamage,   nullptr, { 0,    0,    0,    1,    1,    1 } },
++		// Kill feed starts at Extended+. TACTICUS and XMbl share the small tactical HUD.
++		// Full shot info needs all three switches, even after a player turned the row off.
++		//                                                  FAITHFUL  Ext+  TACT  XMbl  QoL   FPS
++		{ "fpsKillFeed",          &fpsKillFeed,          nullptr, { 0,    1,    1,    1,    1,    1 }, {}, false, {}, {}, newInTables6 },
++		{ "fpsCrosshairInfo",     &fpsCrosshairInfo,     nullptr, { Kept, Kept, 1,    1,    Kept, Kept }, {}, false, {}, {}, newInTables6 },
++		{ "fpsCrosshairCosts",    &fpsCrosshairCosts,    nullptr, { Kept, Kept, 1,    1,    Kept, Kept }, {}, false, {}, {}, newInTables6 },
++		{ "fpsCrosshairDamage",   &fpsCrosshairDamage,   nullptr, { 0,    0,    1,    1,    1,    1 }, {}, false, {}, {}, { 0, 0, 0, 1, 1, 1 } },
++		{ "fpsMinimap",           nullptr, &fpsMinimap,           { 0,    0,    1,    1,    0,    0 }, {}, false, {}, {}, newInTables6 },
++		{ "fpsSoldierReadiness",  &fpsSoldierReadiness,  nullptr, { 0,    0,    1,    1,    0,    0 }, {}, false, {}, {}, newInTables6 },
++		// The map light at the cursor is independent of the first-person flashlight's reach.
++		{ "fpsIsoFlashlight",     nullptr, &fpsIsoFlashlight,     { 0,    0,    0,    2,    0,    0 }, {}, false, {}, {}, newInTables6 },
++		{ "fpsObstacleFlash",     &fpsObstacleFlash,     nullptr, { 0,    0,    0,    1,    0,    0 }, {}, false, {}, {}, newInTables6 },
 +		{ "fpsGlowingOutlines",   &fpsGlowingOutlines,   nullptr, { 0,    0,    0,    1,    1,    1 } },
 +		{ "fpsHudIcons",          nullptr, &fpsHudIcons,          { 0,    0,    0,    2,    0,    0 } },
 +		{ "fpsDownedIcons",       nullptr, &fpsDownedIcons,       { 1,    2,    2,    2,    2,    2 }, { 1, 1, 1, 1, 2, 2 } },
@@ -33088,7 +33173,7 @@ index 000000000..539c1f3b5
 +		{ "fpsSmoothLighting",    &fpsSmoothLighting,    nullptr, { Kept, Kept, Kept, 1,    1,    1 }, { Kept, Kept, Kept, Kept, Kept, Kept } },
 +		{ "fpsPixelSize",         nullptr, &fpsPixelSize,         { Kept, Kept, Kept, 1,    Kept, Kept }, { Kept, Kept, Kept, Kept, Kept, Kept }, true },
 +		{ "fpsFlashlightReach",   nullptr, &fpsFlashlightReach,   { Kept, Kept, Kept, 1,    Kept, Kept }, { Kept, Kept, Kept, Kept, Kept, Kept }, true },
-+		{ "fpsHaze",              nullptr, &fpsHaze,              { 0,    0,    0,    2,    2,    2 } },
++		{ "fpsHaze",              nullptr, &fpsHaze,              { 0,    0,    2,    2,    2,    2 }, {}, false, {}, {}, { 0, 0, 0, 2, 2, 2 } },
 +		{ "fpsViewDistance",      nullptr, &fpsViewDistance,      { plain, plain, plain, 130, 130, 130 } },
 +		{ "fpsSmokeOpacity",      nullptr, &fpsSmokeOpacity,      { 80,   80,   80,   65,   65,   65 } },
 +		{ "fpsNightSmokeOpacity", nullptr, &fpsNightSmokeOpacity, { 45,   45,   45,   65,   65,   65 } },
@@ -33402,6 +33487,9 @@ index 000000000..539c1f3b5
 +		{ "fpsRenderScale", 100 }, { "fpsDamageOverkill", 0 }, { "fpsHitLogDetail", 0 }, { "fpsTacticalMap", 1 }, { "fpsTacticalMapIso", 0 },
 +		{ "fpsIsoFlight", 2 }, { "fpsIso", 0 }, { "fpsIsoWeather", 0 }, { "fpsVoxelUnits", 0 }, { "fpsObliterationClassic", 0 }, { "fpsBloodTrails", 0 },
 +		{ "fpsBlastRadius", 1 }, { "fpsBlastBubble", 0 }, // (not in 1.17)
++		// Pre-6 defaults. Keep deliberate choices such as a larger minimap or a soldier-mounted lamp.
++		{ "fpsKillFeed", 0 }, { "fpsCrosshairInfo", 1 }, { "fpsCrosshairCosts", 1 }, { "fpsMinimap", 0 },
++		{ "fpsSoldierReadiness", 0 }, { "fpsIsoFlashlight", 0 }, { "fpsObstacleFlash", 0 },
 +	};
 +	// (the isometric view's tactical map is the other half of one setting, "Tactical map": Off, In 3D, Both views; with
 +	// the 3D view's off by the player's hand it stays off too, or the next start would turn the 3D view's back on)
@@ -33740,10 +33828,8 @@ index 000000000..539c1f3b5
 +	// Fall damage, on its own (a player, GitHub issue #137: "Falling" off to play without the
 +	// damage also stopped every step off a ledge): off, a landing only jolts the view.
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsFallDamage", &fpsFallDamage, false, "STR_FPS_FALL_DAMAGE", category));
-+	// Flight switched off in the air drops a soldier as a step off a ledge does, hurt by the levels fallen with "Fall
-+	// damage" (the owner, GitHub issue #300: a player found a fall from a high floor did no harm, his soldier flying);
-+	// off, the soldier comes down a level at a time, flying, unhurt.
-+	options.push_back(OptionInfo(OPTION_OTHER, "fpsFallWhenFlightStops", &fpsFallWhenFlightStops, false, "STR_FPS_FALL_WHEN_FLIGHT_STOPS", category));
++	// Power off in midair uses gravity. The old controlled descent remains available for diagnostics.
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsFallWhenFlightStops", &fpsFallWhenFlightStops, true, "STR_FPS_FALL_WHEN_FLIGHT_STOPS", category));
 +	// A step off a ledge onto ground no one can walk on, or where no step leads out (a player's
 +	// report: X-Com Files' blood moat, which the map never lets a soldier into, soft-locked one),
 +	// stops at the edge with a warning; pushing that way again (or jumping) goes over.
@@ -33865,6 +33951,7 @@ index 000000000..539c1f3b5
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoResolution", &fpsIsoResolution, 2, "STR_FPS_ISO_RESOLUTION", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoEffects", &fpsIsoEffects, true, "STR_FPS_ISO_EFFECTS", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoFlight", &fpsIsoFlight, 1, "STR_FPS_ISO_FLIGHT", category)); // (0 off, 1 quick, 2 smooth; Quick since GitHub issue #299, see gameplaySwitches)
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoSmoothFocus", &fpsIsoSmoothFocus, false, "STR_FPS_ISO_SMOOTH_FOCUS", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoShotCamera", &fpsIsoShotCamera, false, "STR_FPS_ISO_SHOT_CAMERA", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoWeather", &fpsIsoWeather, false, "STR_FPS_ISO_WEATHER", category));
 +	// 3DIso's flashlight, switched on and off with F as in 3D: 0 none; 1 Soldier, the selected soldier's, a Half-Life spot on the
@@ -34028,10 +34115,7 @@ index 000000000..539c1f3b5
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsObstacleFlash", &fpsObstacleFlash, false, "STR_FPS_OBSTACLE_FLASH", category));
 +	// The name of the unit under the crosshair (or the free cursor), as the game names it.
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsUnitNames", &fpsUnitNames, true, "STR_FPS_UNIT_NAMES", category));
-+	// How the stat bars read, on the map and in 3D (a player's report: a 300-HP unit's bar looked
-+	// full with a third of its health gone): the game's own (0: a pixel per point, cut off at the
-+	// bar's end), scaled (1: a stat shrinks for all of the player's units alike when a maximum is
-+	// longer than the bar, on the map and in 3D), or percentage (2: each bar full at its maximum).
++	// Stat bars use the original scale (0), fit each oversized stat (1), or show percentages (2).
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsStatBars", &fpsStatBars, 1, "STR_FPS_STAT_BARS", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsAimExact", &fpsAimExact, true, "STR_FPS_AIM_EXACT", category));
 +	// With the game's own targeting, a straight shot at something within two tiles leaves from the
@@ -34106,10 +34190,8 @@ index 000000000..539c1f3b5
 +	// an expanded setting of damage numbers"): the row "Damage numbers" sets it, Off / On / Overkill (see foldedChoice).
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsDamageOverkill", &fpsDamageOverkill, false, "STR_FPS_DAMAGE_OVERKILL", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsHitLogDetail", &fpsHitLogDetail, false, "STR_FPS_HIT_LOG_DETAIL", category)); // (the owner: whom, how much, who fell)
-+	// The battle's latest kills and knockouts in the screen's top right corner, as a shooter shows them, on the map, in first
-+	// person and in 3DIso (a player's pull request, GitHub #314, by tapahob; the owner: "an on off setting", off by default):
-+	// see FirstPersonKillFeed.
-+	options.push_back(OptionInfo(OPTION_OTHER, "fpsKillFeed", &fpsKillFeed, false, "STR_FPS_KILL_FEED", category));
++	// Kill feed by tapahob (#314). Fresh profiles start on Extended+.
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsKillFeed", &fpsKillFeed, true, "STR_FPS_KILL_FEED", category));
 +	// Staying in the 3D view during the alien turn, starting battles in it, and the debug cheat
 +	// "doom mode" (endless time units and energy), with its two extras, each doom mode plus
 +	// more: IDKFA (endless ammo) and IDDQD (invincible soldiers); in doom mode grenades go off in
@@ -34428,14 +34510,13 @@ index 000000000..539c1f3b5
 + * Called by the game as it fills the map's stat bars (the 3D view's are filled the same way): the scale to draw one at (see
 + * FirstPersonMode::statBarScale).
 + * @param state The battlescape screen.
-+ * @param stat Which stat (StatBar).
 + * @param maximum The unit's maximum of it.
 + * @param barWidth The bar's width, in pixels.
 + * @return Pixels per point.
 + */
-+double statBarScale(BattlescapeState *state, int stat, int maximum, int barWidth)
++double statBarScale(BattlescapeState *state, int maximum, int barWidth)
 +{
-+	return FirstPersonMode::statBarScale(state, stat, maximum, barWidth);
++	return FirstPersonMode::statBarScale(state, maximum, barWidth);
 +}
 +
 +/**
@@ -35712,10 +35793,10 @@ index 000000000..539c1f3b5
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..21734b9be
+index 000000000..fb19dbe09
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,832 @@
+@@ -0,0 +1,827 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -36180,12 +36261,8 @@ index 000000000..21734b9be
 +/// Setting "Each pellet on its own": do a shotgun's pellets and a volley's two rounds each land on
 +/// their own (in either view), none lost when the lead pellet leaves the map?
 +bool eachPellet(BattlescapeState *state);
-+/// The stat bars (time units, energy, health, morale, mana: StatBar), setting "Stat bars": the scale,
-+/// in pixels per point, a bar of this width is drawn at for a unit's maximum of the stat (the map's; the 3D view's alike):
-+/// one, or fitted (one scale per stat for all the player's units, so the longest maximum fits and
-+/// different maxima stay different lengths), or the bar full at the unit's own maximum.
-+enum StatBar { STAT_TU, STAT_ENERGY, STAT_HEALTH, STAT_MORALE, STAT_MANA };
-+double statBarScale(BattlescapeState *state, int stat, int maximum, int barWidth);
++/// Pixels per point for this unit's stat on a map, panel or card.
++double statBarScale(BattlescapeState *state, int maximum, int barWidth);
 +/// Akimbo on the map (Ctrl and Shift held, a click on a hand's weapon): steps the soldier's two
 +/// guns through firing together on the map, both at once, in turn, and not. True if it took the click.
 +bool toggleMapAkimbo(BattlescapeState *state, BattleUnit *unit);
@@ -36440,8 +36517,7 @@ index 000000000..21734b9be
 +inline void chainSettled(SavedBattleGame *) { }
 +inline bool chainRippleHolds(BattlescapeState *) { return false; }
 +inline bool eachPellet(BattlescapeState *) { return false; }
-+enum StatBar { STAT_TU, STAT_ENERGY, STAT_HEALTH, STAT_MORALE, STAT_MANA };
-+inline double statBarScale(BattlescapeState *, int, int, int) { return 1.0; }
++inline double statBarScale(BattlescapeState *, int, int) { return 1.0; }
 +inline bool toggleMapAkimbo(BattlescapeState *, BattleUnit *) { return false; }
 +inline bool scannerIn3D(BattlescapeState *, BattleUnit *, BattleItem *) { return false; }
 +inline void drawMapAkimbo(BattlescapeState *, BattleUnit *, Surface *, Surface *) { }
@@ -51908,10 +51984,10 @@ index 000000000..2e1cdebb5
 +} }
 diff --git a/src/FirstPerson/FirstPersonKillFeed.cpp b/src/FirstPerson/FirstPersonKillFeed.cpp
 new file mode 100644
-index 000000000..84a28c222
+index 000000000..f63f3e1b7
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonKillFeed.cpp
-@@ -0,0 +1,396 @@
+@@ -0,0 +1,403 @@
 +/*
 + * Copyright 2026 OpenXcom3D Developers.
 + *
@@ -52145,14 +52221,9 @@ index 000000000..84a28c222
 +}
 +
 +/**
-+ * What the feed calls a unit: what one can tell of it by its look (a player, GitHub issue #318: "generalized as 'muton' or
-+ * 'sectoid' unless the unit has visually DISTINCT visual for that unit (red dawn ganger from xcf obviously different from
-+ * red dawn lad). Otherwise, i shouldn't know if its a leader, OR soldier I shot"). X-COM's own (its soldiers, its tanks, a
-+ * unit that was its), a unit its mod shows by its whole name (showFullNameInAlienInventory) and every unit in the game's debug
-+ * mode by their own names (BattleUnit::getName). Any other by its look among every unit rule of the game: its race and its
-+ * armour's sprite sheet. Types that look alike and are called alike (a look of a type's own: X-Com Files' Red Dawn ganger and
-+ * lad) by that name; types that look alike and are called otherwise (a race's ranks drawn from one sheet: the Sectoid soldier,
-+ * leader and commander) by their race, or, the race untold, by the shortest of their names.
++ * Use personal names for soldiers and localized unit types for civilians and allies.
++ * Enemy ranks that share a race and sprite sheet stay hidden (#318) unless the
++ * mod or debug mode reveals full names. Visually distinct types keep their names.
 + * @param unit The unit.
 + * @param everything The game's debug mode.
 + * @return Its name for the feed.
@@ -52161,8 +52232,20 @@ index 000000000..84a28c222
 +{
 +	Language *language = _game->getLanguage();
 +	const Unit *rules = unit->getUnitRules();
-+	if (everything || !rules || unit->getType() == "SOLDIER" || unit->getFaction() == FACTION_PLAYER || unit->getOriginalFaction() == FACTION_PLAYER
-+		|| rules->getShowFullNameInAlienInventory(_game->getMod()))
++	if (!rules || unit->getType() == "SOLDIER") return unit->getName(language);
++
++	// Civilians and allies often have a translated occupation or species under
++	// a non-STR_ ID. BattleUnit::getName would only give their faction (#388).
++	if (unit->getOriginalFaction() != FACTION_HOSTILE)
++	{
++		const std::string &type = rules->getType();
++		const std::string name = language->getString(type);
++		if (!name.empty() && name != type) return name;
++		const std::string race = language->getString(rules->getRace());
++		if (!race.empty() && race != rules->getRace()) return race;
++		return language->getString("STR_UNKNOWN");
++	}
++	if (everything || unit->getFaction() == FACTION_PLAYER || rules->getShowFullNameInAlienInventory(_game->getMod()))
 +	{
 +		return unit->getName(language);
 +	}
@@ -54516,10 +54599,10 @@ index 000000000..df1d9445b
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..b18b53fb6
+index 000000000..73bbeb10f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6299 @@
+@@ -0,0 +1,6312 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -58009,7 +58092,14 @@ index 000000000..b18b53fb6
 +	if (key == Options::keyFpsFlare) { if (pressed) throwFlare(); return true; }
 +	if (key == Options::keyFpsUp) { if (pressed) moveUpDown(_save->getSelectedUnit(), Pathfinding::DIR_UP, action, true); return true; }
 +	if (key == Options::keyFpsDown) { if (pressed) moveUpDown(_save->getSelectedUnit(), Pathfinding::DIR_DOWN, action, true); return true; }
-+	if (key == Options::keyFpsFlight) { if (pressed) toggleFlight(_save->getSelectedUnit()); return true; }
++	if (key == Options::keyFpsFlight)
++	{
++#if SDL_VERSION_ATLEAST(2, 0, 0)
++		if (event.key.repeat) return true; // Holding the key cannot confirm a drop.
++#endif
++		if (pressed) toggleFlight(_save->getSelectedUnit());
++		return true;
++	}
 +	if (key != SDLK_UNKNOWN && key == Options::keyFpsTurret) { if (pressed) toggleTurret(_save->getSelectedUnit()); return true; }
 +	if (key == Options::keyFpsFlashlight) { if (pressed) toggleFlashlight(); return true; }
 +	if (key == Options::keyFpsSprint) { if (pressed) toggleSprint(); return true; }
@@ -59422,6 +59512,13 @@ index 000000000..b18b53fb6
 +				_isoCalmSet = true;
 +			}
 +		}
++		// Follow an explicit OXCE focus change on the next picture. Scroll steps
++		// and manual level changes keep their own easing, even on a slow frame.
++		const bool snapFocus = map->getCamera()->takeFocusChange() && !Options::fpsIsoSmoothFocus;
++		const bool newFocus = snapFocus && !map->getProjectile() && map->getExplosions()->empty() && !actionCamera.framed;
++		if (newFocus) _isoHold = IsoHold(); // Don't wait out the previous burst on a new unit.
++		if (snapFocus) _isoCutSet = false; // Show the event's floor immediately.
++
 +		// The shot camera (setting "3DIso shot camera"): a shot zoomed in on (1.6 times, up to 3) and followed, its blasts held
 +		// a moment (IsoShotHold), then back to the zoom it set off from and the map's offset; a shot after it carries on.
 +		IsoShotCamera &shotCamera = _isoShot;
@@ -59433,7 +59530,7 @@ index 000000000..b18b53fb6
 +			// (a moment on the blast; in the enemy's turn up to 1.5 s, the zoom kept for its next shot, which often
 +			// follows soon: zooming out and in again between them was a twitch, the owner's choice)
 +			const Uint32 IsoShotHold = _save->getSide() == FACTION_PLAYER ? 350 : 1500;
-+			if (!followed && shotCamera.phase != 0)
++			if ((!followed || newFocus) && shotCamera.phase != 0)
 +			{
 +				// (3D, the flight, the map or the setting off: back at once)
 +				_isoZoomTarget = shotCamera.zoomBack;
@@ -59495,8 +59592,7 @@ index 000000000..b18b53fb6
 +		_isoZoom += (_isoZoomTarget - _isoZoom) * isoCameraFollow(seconds, 12.0);
 +		if (std::abs(_isoZoom - _isoZoomTarget) < 1e-3) _isoZoom = _isoZoomTarget;
 +		_isoView->setIsoScale(map->getWidth(), map->getHeight(), (double)_isoView->getWidth() / map->getWidth() * _isoZoom);
-+		// Smooth scrolling: the picture follows the map's own offset (whole pixels, in steps as the map scrolls, at once to a unit
-+		// it centres on, a level's height on a level change) gliding, a little behind it (see FirstPersonView::setIsoShift).
++		// Smooth the map's whole-pixel scroll steps. Recentring is optional.
 +		{
 +			const Position actual = map->getCamera()->getMapOffset();
 +			const double target[2] = { (double)actual.x, (double)actual.y };
@@ -59507,7 +59603,7 @@ index 000000000..b18b53fb6
 +			// (the player dragging the map: the picture on the offset at once, the point taken staying under the mouse, as on the
 +			// map; a player, GitHub issue #291: the unit's marker and the mouse moved ahead of the picture gliding after them)
 +			const bool holding = _isoHold.on && !_isoHold.released;
-+			const bool cut = (_isoHold.on && _isoHold.released) || (!holding && _state->_isMouseScrolling);
++			const bool cut = (_isoHold.on && _isoHold.released) || (!holding && (snapFocus || _state->_isMouseScrolling));
 +			const double shownBefore[2] = { _isoShown[0], _isoShown[1] };
 +			for (int axis = 0; axis < 2; ++axis)
 +			{
@@ -59961,13 +60057,13 @@ index 000000000..b18b53fb6
 +	if (move[0] || move[1])
 +	{
 +		const Position before = camera->getMapOffset();
-+		camera->setMapOffset(Position(before.x + move[0], before.y + move[1], before.z));
++		camera->setMapOffset(Position(before.x + move[0], before.y + move[1], before.z), false);
 +	}
 +	map->draw();
 +	if (move[0] || move[1])
 +	{
 +		const Position after = camera->getMapOffset(); // (as the draw left it, less the move)
-+		camera->setMapOffset(Position(after.x - move[0], after.y - move[1], after.z));
++		camera->setMapOffset(Position(after.x - move[0], after.y - move[1], after.z), false);
 +	}
 +	_isoOverlayMoved[0] = move[0];
 +	_isoOverlayMoved[1] = move[1];
@@ -60821,10 +60917,10 @@ index 000000000..b18b53fb6
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..ff96ae30a
+index 000000000..412f42575
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,2024 @@
+@@ -0,0 +1,2026 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -61052,7 +61148,7 @@ index 000000000..ff96ae30a
 +	/// Do a shotgun's pellets and a volley's two rounds each land on their own (setting "Each pellet on its own")?
 +	static bool eachPellet(BattlescapeState *state);
 +	/// The scale a stat bar is drawn at, on the map or in 3D (setting "Stat bars").
-+	static double statBarScale(BattlescapeState *state, int stat, int maximum, int barWidth);
++	static double statBarScale(BattlescapeState *state, int maximum, int barWidth);
 +	/// A shotgun's pellet landed (see FirstPerson::pelletLanded): heard, a few to a volley, and marked in the 3D view.
 +	static void pelletLanded(BattlescapeState *state, const Position &at, const Position &from, int impact, const BattleItem *weapon, const BattleItem *ammo, bool heard);
 +	/// A round (or a thrown item) took a step (see FirstPerson::roundPassed): glass in a window's opening there breaks in the 3D view.
@@ -61571,8 +61667,8 @@ index 000000000..ff96ae30a
 +	Position _hiddenBlockFrom;                 // ... from which tile,
 +	int _hiddenBlockDirection = -1;            // ... and which way (-1: none); held back while that unit stands there (see stepAllowed)
 +	int _stepAllowedCache[8];                  // per frame: -1 unknown, 0 blocked, 1 allowed, 2 blocked for an unsafe landing (see landingSafe)
-+	// a step off a ledge onto an unsafe landing (setting "Check the landing"): the edge warned about
-+	// (the tile and direction), when, the keys let go since, and the next push confirmed
++	// Last drop warning. Directions 0..7 identify a ledge, DIR_DOWN a midair flight cutoff.
++	// An ordinary step needs a release before the next push can confirm it.
 +	Position _unsafeFrom;
 +	int _unsafeDirection = -1;
 +	Uint32 _unsafeWarnedAt = 0;
@@ -61677,12 +61773,12 @@ index 000000000..ff96ae30a
 +
 +	// ---- flying and falling ----
 +
-+	bool _landing = false;                              // flight switched off in the air: coming down a level at a time
++	bool _landing = false;                              // flight switched off in the air, ready to descend
 +	const BattleUnit *_landingUnit = nullptr;           // the soldier landing (also while interrupted: another soldier looked through)
 +	int _landingResumeTurn = 0;                         // held up (blocked, out of time units): the landing goes on from this turn
 +	bool _landAfterStep = false;                        // flight off, stepping off a ramp's edge: land once there
 +	int _fallFromZ = -1;                                // a step off a ledge: the level it was taken from (the game's fall is started for it)
-+	BattleUnit *_dropUnit = nullptr;                    // setting "Fall when flight stops": a flyer falling, its flight off (see startDrop)
++	BattleUnit *_dropUnit = nullptr;                    // flyer subject to gravity until it lands (see startDrop)
 +	struct Fall { int from, at; };                      // a fall watched: the level the faller went into the air at, the level they are at
 +	std::map<const BattleUnit *, Fall> _falls;          // every fall of ours under way, in either view (see watchFalls)
 +
@@ -61909,6 +62005,8 @@ index 000000000..ff96ae30a
 +	bool hurtThisBattle(const BattleUnit *unit) const;
 +	/// Is the landing of a step off a ledge safe: ground to walk on, with a step leading out?
 +	bool landingSafe(BattleUnit *unit, const Position &ahead) const;
++	/// Does this tile start a fall, allowing for ramps and ladders?
++	bool isDrop(const Tile *tile) const;
 +	/// Would a step off a ledge land inside something: a unit the game knows of, or a solid block (GitHub issue #266)?
 +	bool landingInside(BattleUnit *unit, const Position &ahead) const;
 +	/// A push into a step off a ledge refused for an unsafe landing: the warning, or (pushed again) the go-ahead.
@@ -62851,10 +62949,10 @@ index 000000000..ff96ae30a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeCamera.cpp b/src/FirstPerson/FirstPersonModeCamera.cpp
 new file mode 100644
-index 000000000..bae689684
+index 000000000..fe6485295
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeCamera.cpp
-@@ -0,0 +1,1057 @@
+@@ -0,0 +1,1059 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -63456,6 +63554,8 @@ index 000000000..bae689684
 +		// A different unit (newly selected, or the view was just switched on): look through it,
 +		// the way it faces, from the middle of its tile.
 +		_trackedUnit = unit;
++		_unsafeDirection = -1; // A drop needs this soldier's own confirmation.
++		_unsafeConfirmed = false;
 +		_view->setCameraUnit(unit);
 +		_view->lookAlong(unit->getDirection());
 +		if (_isoFlightLanding) // (3DIso: a flight turned back into the eyes lands the way the 3D view looked when it left)
@@ -67856,7 +67956,7 @@ index 000000000..b4b9d0779
 +}
 diff --git a/src/FirstPerson/FirstPersonModeHud.cpp b/src/FirstPerson/FirstPersonModeHud.cpp
 new file mode 100644
-index 000000000..3a35e5b21
+index 000000000..d7dbb2b41
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeHud.cpp
 @@ -0,0 +1,3217 @@
@@ -68681,12 +68781,12 @@ index 000000000..3a35e5b21
 +	_barMorale->setValue(unit->getMorale());
 +	_barMana->setMax(unit->getBaseStats()->mana);
 +	_barMana->setValue(unit->getMana());
-+	_barMana->setScale(statBarScale(_state, FirstPerson::STAT_MANA, unit->getBaseStats()->mana, _barMana->getWidth()));
++	_barMana->setScale(statBarScale(_state, unit->getBaseStats()->mana, _barMana->getWidth()));
 +	const int panelMaxima[4] = { unit->getBaseStats()->tu, unit->getBaseStats()->stamina, unit->getBaseStats()->health, 100 };
 +	Bar *panelBars[4] = { _barTimeUnits, _barEnergy, _barHealth, _barMorale };
 +	for (int stat = 0; stat < 4; ++stat)
 +	{
-+		panelBars[stat]->setScale(statBarScale(_state, stat, panelMaxima[stat], panelBars[stat]->getWidth()));
++		panelBars[stat]->setScale(statBarScale(_state, panelMaxima[stat], panelBars[stat]->getWidth()));
 +	}
 +
 +	updateCheatStats(unit, false);
@@ -69597,7 +69697,7 @@ index 000000000..3a35e5b21
 +		_cardNumbers[stat]->setValue(values[stat]);
 +		_cardBars[stat]->setMax(maxima[stat]);
 +		_cardBars[stat]->setValue(values[stat]);
-+		_cardBars[stat]->setScale(statBarScale(_state, stat, maxima[stat], _cardBars[stat]->getWidth()));
++		_cardBars[stat]->setScale(statBarScale(_state, maxima[stat], _cardBars[stat]->getWidth()));
 +	}
 +	_cardBars[2]->setValue2(unit->getStunlevel());
 +	setGodModeStatColors(_state->getPalette(), _cardNumbers, _cardBars, 4, _statColors, _statBorders,
@@ -71079,10 +71179,10 @@ index 000000000..3a35e5b21
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeMovement.cpp b/src/FirstPerson/FirstPersonModeMovement.cpp
 new file mode 100644
-index 000000000..4d455532b
+index 000000000..59a979ce0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeMovement.cpp
-@@ -0,0 +1,3049 @@
+@@ -0,0 +1,3052 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -71182,14 +71282,22 @@ index 000000000..4d455532b
 +	return std::clamp(voxelCoordinate, tileCoordinate * 16.0 + EdgeMargin + sizeOffset, tileCoordinate * 16.0 + 16.0 - EdgeMargin + sizeOffset);
 +}
 +
++// A ladder or the raised top of a ramp/staircase supports a step down. Use the same
++// boundary for the warning and the start of fall damage, including an unpowered flyer.
++bool FirstPersonMode::isDrop(const Tile *tile) const
++{
++	if (!tile || !tile->hasNoFloor(_save) || tile->hasLadder()) return false;
++	const Tile *below = _save->getBelowTile(tile);
++	return !below || (!below->hasLadder() && (below->hasNoFloor(_save) || below->getTerrainLevel() > -12));
++}
++
 +/**
 + * Could the unit step from the camera's tile into the neighbouring tile in this direction right
 + * now, by the original rules? The game's pathfinding prices the step in time units and energy
 + * (walls, objects, corners cut on a diagonal, stairs, the armor's movement costs); the soldier
 + * must have both, and keep the time units the player reserved for a shot (the classic HUD's
-+ * "reserve TU" buttons). With flight switched off, or the setting "Falling" off, a step off a
-+ * ledge into the air isn't allowed either; with "Check the landing", nor one onto an unsafe landing
-+ * (see landingSafe) until the player has pushed that way again after its warning.
++ * "reserve TU" buttons).
++ * Dangerous drops require a second push. Powered flight crosses the gap normally.
 + * The movement code asks about the same directions several times a frame, so each answer is
 + * kept in _stepAllowedCache until the cache is cleared (every frame, and after anything that
 + * changes the answers, such as a step).
@@ -71231,43 +71339,20 @@ index 000000000..4d455532b
 +			else _hiddenBlockDirection = -1; // (it went away, or came into sight)
 +		}
 +
-+		// Flight switched off (or falling switched off): don't step off a ledge into the air.
-+		// The destination must have a floor, or the tile below it must be the top of a ramp or
-+		// of stairs going down: its ground raised at least half a level (the terrain level is
-+		// negative for raised ground, and a level is 24 voxels high), which is ground to walk on.
-+		// A flyer with flight on crosses the air either way, as on the map (a player's report,
-+		// GitHub issue #99: with falling off, no step sideways in mid-air).
-+		if (allowed && !(canFly(unit) && flightOn(unit)) && (canFly(unit) || !Options::fpsFalling))
-+		{
-+			const Tile *destination = _save->getTile(start + Position(stepX, stepY, 0));
-+			const Tile *belowDestination = destination ? _save->getBelowTile(destination) : nullptr;
-+			allowed = !destination || !destination->hasNoFloor(_save)
-+				|| (belowDestination && !belowDestination->hasNoFloor(_save) && belowDestination->getTerrainLevel() <= -12);
-+		}
-+
-+		// Falling, a step off a ledge never lands inside something: on a unit the game knows of
-+		// where the fall ends (its own walk never ends there) or in a solid block (GitHub issue
-+		// #266: a raider stepped into a hole over the rock under XPiratez's sewers, fell into the
-+		// rock onto a gnome stuck there and knocked it out). Not even after the warning below.
-+		if (allowed && Options::fpsFalling && !(canFly(unit) && flightOn(unit)) && landingInside(unit, start + Position(stepX, stepY, 0)))
-+		{
-+			allowed = false;
-+		}
-+
-+		// Falling, a step off a ledge (into a tile with no floor, not the top of stairs or a ramp
-+		// going down, and not flying) must land somewhere safe (setting "Check the landing", a
-+		// player's report: X-Com Files' blood moat soft-locked a soldier), or the player must have
-+		// pushed that way again after the warning (see pushedIntoUnsafeLanding).
++		// A confirmed drop still cannot end in solid rock or on a known unit (#266).
 +		bool unsafe = false;
-+		if (allowed && Options::fpsFalling && Options::fpsSafeLanding && !(canFly(unit) && flightOn(unit)))
++		if (allowed && !flightOn(unit))
 +		{
 +			const Position ahead = start + Position(stepX, stepY, 0);
-+			const Tile *aheadTile = _save->getTile(ahead);
-+			const Tile *belowAhead = aheadTile ? _save->getBelowTile(aheadTile) : nullptr;
-+			const bool ledge = aheadTile && aheadTile->hasNoFloor(_save) && !(belowAhead && !belowAhead->hasNoFloor(_save) && belowAhead->getTerrainLevel() <= -12);
-+			const bool confirmed = _unsafeConfirmed && _unsafeDirection == direction && _unsafeFrom == start && SDL_GetTicks() - _unsafeWarnedAt < UnsafeLandingTime;
-+			unsafe = ledge && !confirmed && !landingSafe(unit, ahead);
-+			allowed = !unsafe;
++			const bool drop = isDrop(_save->getTile(ahead));
++			allowed = Options::fpsFalling ? !landingInside(unit, ahead) : !drop;
++			if (allowed && drop && Options::fpsSafeLanding)
++			{
++				const bool confirmed = _unsafeConfirmed && _unsafeDirection == direction && _unsafeFrom == start
++					&& SDL_GetTicks() - _unsafeWarnedAt < UnsafeLandingTime;
++				unsafe = !confirmed && (Options::fpsFallDamage || !landingSafe(unit, ahead));
++				allowed = !unsafe;
++			}
 +		}
 +
 +		// The soldier must be able to pay for it: enough time units and energy, with enough time
@@ -71492,7 +71577,7 @@ index 000000000..4d455532b
 +		}
 +		return;
 +	}
-+	_state->warningLongRaw(_state->tr("STR_FPS_UNSAFE_LANDING")); // (the game's longer warning: read before it fades)
++	_state->warningLongRaw(_state->tr(Options::fpsFallDamage ? "STR_FPS_FALL_WARNING" : "STR_FPS_UNSAFE_LANDING")); // (the game's longer warning: read before it fades)
 +	_unsafeFrom = _trackedTile;
 +	_unsafeDirection = direction;
 +	_unsafeWarnedAt = now;
@@ -71714,10 +71799,7 @@ index 000000000..4d455532b
 +	// but the one below it is the top of the stairs, raised at least half a level (see
 +	// stepAllowed), and the game walks it as one step.
 +	const Tile *aheadTile = _save->getTile(levelTarget);
-+	const Tile *belowAheadTile = aheadTile ? _save->getBelowTile(aheadTile) : nullptr;
-+	const bool stairsDown = belowAheadTile && !belowAheadTile->hasNoFloor(_save) && belowAheadTile->getTerrainLevel() <= -12;
-+	const bool stepsOffLedge = path.size() != 1 && Options::fpsFalling && aheadTile && aheadTile->hasNoFloor(_save)
-+		&& !stairsDown && !(canFly(unit) && flightOn(unit));
++	const bool stepsOffLedge = path.size() != 1 && Options::fpsFalling && isDrop(aheadTile) && !flightOn(unit);
 +	if (stepsOffLedge)
 +	{
 +		pathfinding->setPath(unit, { direction });
@@ -71779,17 +71861,12 @@ index 000000000..4d455532b
 +	_trackedTile = Position(target.x, target.y, from.z);
 +	std::fill(std::begin(_stepAllowedCache), std::end(_stepAllowedCache), -1);
 +
-+	// Stepping down onto a ramp or stairs (which stepAllowed lets through with flight off), a
-+	// flying suit doesn't walk down them: it floats off the edge into the air. With flight off,
-+	// it then comes down to land (see updateFlight).
-+	if (canFly(unit) && !flightOn(unit))
++	// A flying suit floats across a missing floor, even on stairs. With flight off
++	// it must descend after the step. Only a genuine drop counts towards damage.
++	if (canFly(unit) && !flightOn(unit) && aheadTile && aheadTile->hasNoFloor(_save))
 +	{
-+		const Tile *destination = _save->getTile(levelTarget);
-+		if (destination && destination->hasNoFloor(_save))
-+		{
-+			unit->setFlightSwitch(-1);
-+			_landAfterStep = true;
-+		}
++		unit->setFlightSwitch(-1);
++		_landAfterStep = true;
 +	}
 +	return true;
 +}
@@ -73538,9 +73615,9 @@ index 000000000..4d455532b
 +			continue;
 +		}
 +		const Position at = unit->getPosition();
-+		const Tile *below = _save->getBelowTile(tile);
++		// An existing fall continues until the unit lands, even when it passes over a ramp.
 +		const bool inAir = unit->getFaction() == FACTION_PLAYER && at.z > 0 && unit->haveNoFloorBelow()
-+			&& (unit->getMovementType() != MT_FLY || unit == _dropUnit) && !(below && below->hasLadder());
++			&& (unit->getMovementType() != MT_FLY || unit == _dropUnit) && (known != _falls.end() || isDrop(tile));
 +		if (inAir)
 +		{
 +			if (known != _falls.end() && known->second.at == at.z) continue;
@@ -73573,6 +73650,9 @@ index 000000000..4d455532b
 +	_landing = false;
 +	_landingUnit = nullptr;
 +	_dropUnit = unit;
++	// Record the launch level before the battle state can advance the first downward step.
++	const int level = unit->getPosition().z;
++	if (level > 0 && isDrop(unit->getTile())) _falls[unit] = { level, level };
 +	_save->addFallingUnit(unit);
 +	_state->_battleGame->statePushFront(new UnitFallBState(_state->_battleGame));
 +}
@@ -73613,8 +73693,8 @@ index 000000000..4d455532b
 +
 +/**
 + * Switches flight on or off for a soldier who can fly (the flight key or the FLY button), with a
-+ * message saying which. Switched off in the air, the soldier comes down to land, a level at a
-+ * time (see updateFlight). Only in the 3D view.
++ * message saying which. Switching off in midair drops the soldier (see updateFlight).
++ * Only in the 3D view.
 + */
 +void FirstPersonMode::toggleFlight(BattleUnit *unit)
 +{
@@ -73635,6 +73715,30 @@ index 000000000..4d455532b
 +	// Flip the switch; off in the air starts the landing. Whether steps off ledges are allowed
 +	// changes with it, so the cached step answers are dropped.
 +	const bool on = !flightOn(unit);
++	if (!on && Options::fpsFallWhenFlightStops && unit->isFloating() && !noclipOn(unit))
++	{
++		const Position at = unit->getPosition();
++		if (landingInside(unit, at))
++		{
++			_state->warning("STR_FPS_LANDING_BLOCKED");
++			return;
++		}
++		// DIR_DOWN cannot be confused with a horizontal step. A second press confirms
++		// only the same drop, and the camera clears this on a change of soldier.
++		const Uint32 now = SDL_GetTicks();
++		if (Options::fpsFallDamage && isDrop(unit->getTile()) && !(_unsafeDirection == Pathfinding::DIR_DOWN
++			&& _unsafeFrom == at && now - _unsafeWarnedAt < UnsafeLandingTime))
++		{
++			_unsafeDirection = Pathfinding::DIR_DOWN;
++			_unsafeFrom = at;
++			_unsafeWarnedAt = now;
++			_unsafeConfirmed = false;
++			_state->warningLongRaw(_state->tr("STR_FPS_FLIGHT_DROP_WARNING"));
++			return;
++		}
++	}
++	_unsafeDirection = -1;
++	_unsafeConfirmed = false;
 +	unit->setFlightSwitch(on ? 1 : -1);
 +	_landing = !on && unit->isFloating();
 +	_landingUnit = _landing ? unit : nullptr;
@@ -73735,7 +73839,7 @@ index 000000000..4d455532b
 +		return;
 +	}
 +
-+	// A flyer with flight off: in the air, down lands it (level by level, see updateFlight);
++	// A flyer with flight off: in the air, down lands it (see updateFlight);
 +	// otherwise only a walker's moves, or with the up key off a lift or ladder, flight on.
 +	const Tile *standing = _save->getTile(unit->getPosition());
 +	const bool onLiftOrLadder = standing && (standing->hasGravLiftFloor() || standing->hasLadder());
@@ -73780,8 +73884,7 @@ index 000000000..4d455532b
 + * Flight, every frame. A soldier with flight switched on pays the setting "Flight cost per level"
 + * in time units for each level up or down: the game's pathfinding asks us for that cost (see
 + * Pathfinding::setFlightCost). A soldier with flight switched off in the air, or who floated off
-+ * a ledge with it off (see commitStep), comes down a level at a time, as if pressing the down
-+ * button, until on the ground, out of time units, or blocked.
++ * a ledge with it off (see commitStep), falls. The legacy gradual landing is available for diagnostics.
 + * @param unit The soldier we look through, or null when the 3D view isn't showing one.
 + */
 +void FirstPersonMode::updateFlight(BattleUnit *unit)
@@ -73843,7 +73946,7 @@ index 000000000..4d455532b
 +	const bool paysFlightCost = Options::fpsFlightCostOverride && unit && canFly(unit) && (flightOn(unit) || _landing);
 +	_save->getPathfinding()->setFlightCost(paysFlightCost ? unit : nullptr, paysFlightCost ? Options::fpsFlightCost : -1);
 +
-+	// Landing: whenever the game is idle and the soldier stands (hovers) ready, one more level down.
++	// Begin the descent once the soldier has finished the current action.
 +	if (_landing && canAct() && unit->getStatus() == STATUS_STANDING && !_state->_battleGame->isBusy())
 +	{
 +		// (setting "Fall when flight stops": no landing, the soldier falls)
@@ -74744,10 +74847,10 @@ index 000000000..54b7f298a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..708d98a69
+index 000000000..ef19b7f17
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6660 @@
+@@ -0,0 +1,6621 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -79300,58 +79403,19 @@ index 000000000..708d98a69
 +}
 +
 +/**
-+ * The scale a stat bar is drawn at, in pixels per point (a player's report: "say a unit has 300 hp
-+ * and takes 100 damage. The bar still appears full", the game drawing a pixel per point and
-+ * cutting the rest off at the bar's end), by the setting "Stat bars":
-+ * - the game's own: a pixel per point;
-+ * - scaled: a pixel per point while every maximum of the stat among the player's units fits the
-+ *   bar, else one smaller scale for all of them, so the longest fits and a longer maximum is still
-+ *   a longer bar, in either view (the owner: "not all bars are equal width if their absolute values
-+ *   are different", and in 3D too). On the map every vanilla soldier fits, and looks as before;
-+ *   the 3D view's bars are far shorter (52 and 40 pixels: morale's 100 never fitted), so there
-+ *   most stats shrink, all soldiers' alike;
-+ * - percentage: the bar full at the unit's own maximum, in both views.
-+ * The outline is drawn a pixel longer than the maximum, so the room is the width less one.
-+ * @param state The battlescape screen.
-+ * @param stat Which stat (FirstPerson::StatBar).
-+ * @param maximum The unit's maximum of it.
-+ * @param barWidth The bar's width, in pixels.
-+ * @return Pixels per point.
++ * Scaled keeps OXCE's pixel per point until this stat exceeds 100 or
++ * runs out of space on a smaller HUD. Use the maximum, never the current
++ * value, so the scale stays fixed as the soldier takes damage or spends TU.
 + */
-+double FirstPersonMode::statBarScale(BattlescapeState *state, int stat, int maximum, int barWidth)
++double FirstPersonMode::statBarScale(BattlescapeState *state, int maximum, int barWidth)
 +{
-+	FirstPersonMode *mode = state ? state->_firstPerson : nullptr;
-+	if (!mode || Options::fpsStatBars == 0 || maximum <= 0)
-+	{
++	if (!state || !state->_firstPerson || Options::fpsStatBars == 0 || maximum <= 0 || barWidth <= 1)
 +		return 1.0;
-+	}
-+	const double room = barWidth - 1;
-+	if (Options::fpsStatBars == 2)
-+	{
-+		return room / maximum;
-+	}
-+	// The longest maximum of the stat among the player's units (morale's is always 100).
-+	auto statMaximum = [stat](const BattleUnit *unit)
-+	{
-+		const UnitStats *stats = unit->getBaseStats();
-+		switch (stat)
-+		{
-+		case FirstPerson::STAT_TU: return (int)stats->tu;
-+		case FirstPerson::STAT_ENERGY: return (int)stats->stamina;
-+		case FirstPerson::STAT_HEALTH: return (int)stats->health;
-+		case FirstPerson::STAT_MANA: return (int)stats->mana;
-+		default: return 100;
-+		}
-+	};
-+	int longest = maximum;
-+	for (const BattleUnit *unit : *mode->_save->getUnits())
-+	{
-+		if (unit->getFaction() == FACTION_PLAYER && unit->getStatus() != STATUS_DEAD)
-+		{
-+			longest = std::max(longest, statMaximum(unit));
-+		}
-+	}
-+	return std::min(1.0, room / longest);
++
++	const int room = barWidth - 1; // Bar::draw reserves a pixel for the outline.
++	if (Options::fpsStatBars == 2 || maximum > 100 || maximum > room)
++		return static_cast<double>(room) / maximum;
++	return 1.0;
 +}
 +
 +/**
@@ -88604,10 +88668,10 @@ index 000000000..4a2d8a195
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonSpriteHits.cpp b/src/FirstPerson/FirstPersonSpriteHits.cpp
 new file mode 100644
-index 000000000..6009e6336
+index 000000000..d9ee2dadb
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonSpriteHits.cpp
-@@ -0,0 +1,1396 @@
+@@ -0,0 +1,1411 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -88696,6 +88760,17 @@ index 000000000..6009e6336
 +{
 +namespace FirstPerson
 +{
++
++UnitFrameBounds unitFrameBounds(const BattleUnit *unit)
++{
++	// XCF's Betarian sheet spills the next frame's head into rows 38–39
++	// of the arm frames. The arm solver read those pixels as fingertips.
++	// Capture starts at y=8. Keep the mod art and classic map intact (#389).
++	const auto *armor = unit->getArmor();
++	if (armor->getDrawingRoutine() == 1 && armor->getType() == "STR_BETARIAN_ARMOR" && armor->getSpriteSheet() == "BETARIAN.PCK")
++		return {8 + 38, unit->getHeight()};
++	return {SpriteBufferSize, 0};
++}
 +
 +namespace
 +{
@@ -88842,7 +88917,7 @@ index 000000000..6009e6336
 +	{
 +		UnitSprite unitSprite(cache.buffer, save->getMod(), save, save->getAnimFrame(), save->getDepth() != 0, 0, 0);
 +		unitSprite.setViewRotation(rotation);
-+		const GraphSubset mask(SpriteBufferSize, SpriteBufferSize);
++		const GraphSubset mask(SpriteBufferSize, unitFrameBounds(unit).rows);
 +		if (unit->getArmor()->getSize() == 1)
 +		{
 +			unitSprite.draw(unit, 0, 16, 8, 0, mask, false);
@@ -89047,7 +89122,7 @@ index 000000000..6009e6336
 +		if (!view || card.anchor[2] < 0 || card.anchor[2] >= view->liquidSurfaceZ(card.anchor)) return scale;
 +	}
 +	const double room = FirstPersonView::unitCeiling(save, unit, card.anchor[2]) - card.anchor[2];
-+	const bool fitBody = !grounded && save->getMod()->getFirstPerson().fitHoverHeight(unit->getArmor()->getType());
++	const bool fitBody = !grounded && (unitFrameBounds(unit).height > 0 || save->getMod()->getFirstPerson().fitHoverHeight(unit->getArmor()->getType()));
 +	if (!fitBody && (room >= card.anchorY * scale || room < UnitCeilingCutLeast * (unit->getHeight() + unit->getFloatHeight()))) return scale;
 +	const auto &picture = card.picture ? *card.picture : pictureOf(save, unit, 0, true).pixels;
 +	const auto fit = fitHoverSprite(card.anchorY, picture.data(), SpriteBufferSize, room, scale, grounded,
@@ -89166,7 +89241,11 @@ index 000000000..6009e6336
 +	}
 +	const VoxelUnitModel *body = VoxelUnits::suits(unit) ? bodies->bodyNow(unit) : nullptr;
 +	// (a unit whose sprite is animated: what a shot meets is its body at this frame, see VoxelUnitModel::frames)
-+	if (body) fall = body->frameAt(save->getAnimFrame());
++	if (body)
++	{
++		if (body->swarm) facing = 0; // A turn changes the unit's aim, not the cloud.
++		fall = body->frameAt(save->getAnimFrame(), unit->getId());
++	}
 +	return body;
 +}
 +
@@ -90006,10 +90085,10 @@ index 000000000..6009e6336
 +}
 diff --git a/src/FirstPerson/FirstPersonSpriteHits.h b/src/FirstPerson/FirstPersonSpriteHits.h
 new file mode 100644
-index 000000000..798e8045d
+index 000000000..d3ca12eb0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonSpriteHits.h
-@@ -0,0 +1,187 @@
+@@ -0,0 +1,192 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -90127,6 +90206,11 @@ index 000000000..798e8045d
 + * @return The view rotation (3 minus the direction from the unit to the eye).
 + */
 +int unitViewRotation(const double eye[3], const double feet[3]);
++
++/// Shared by sprite drawing, silhouette tests and voxel capture.
++/// rows is the exclusive bottom of the capture, height is zero for natural scale.
++struct UnitFrameBounds { int rows, height; };
++UnitFrameBounds unitFrameBounds(const BattleUnit *unit);
 +
 +/// Placement shared by the rendered frame, its silhouette and reflections.
 +struct HoverFit { int anchor; double scale; };
@@ -109203,10 +109287,10 @@ index 000000000..883550be9
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..d9b1a42f2
+index 000000000..d6a517c50
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7602 @@
+@@ -0,0 +1,7611 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -109275,6 +109359,7 @@ index 000000000..d9b1a42f2
 +#include "../Engine/Font.h"
 +#include "../Engine/Game.h"
 +#include "../Engine/Options.h"
++#include "../Engine/Palette.h"
 +#include "../Engine/Surface.h"
 +#include "../Engine/SurfaceSet.h"
 +#include "../Mod/Armor.h"
@@ -110063,7 +110148,8 @@ index 000000000..d9b1a42f2
 +	if (opacity <= 0.0f) return;
 +	// (going down or lying: the fall's shape for how far it has come, a body of its own, see VoxelUnitModel::falls)
 +	// (or, standing: its shape at this frame of its sprite's own animation, a body of its own too: see VoxelUnitModel::frames)
-+	const VoxelUnitModel::FallShape *fallen = fall > 0.0 ? body.fallAt(fall) : body.frameAt(_save->getAnimFrame());
++	if (body.swarm) facing = 0; // Keep each insect in place as the unit turns (see hitBody).
++	const VoxelUnitModel::FallShape *fallen = fall > 0.0 ? body.fallAt(fall) : body.frameAt(_save->getAnimFrame(), unit ? unit->getId() : 0);
 +	// (a standing unit's body in the colours its mod's script gives its sprite now: a shield's flash, see bodyRecolour;
 +	// not what it holds, nor a body going down or lying)
 +	const Uint8 *recolour = charred ? _colors.charTint : !lyingBody && !pile && fall <= 0.0 ? bodyRecolour(unit) : nullptr;
@@ -110219,7 +110305,9 @@ index 000000000..d9b1a42f2
 +	// processor. (Standing or lying on its grid, drawn whole: the walk moves the cubes off the grid, a little apart.)
 +	const std::vector<Uint8> *bare = nullptr;
 +	float eyeAt[3] = {};
-+	if (!onCard && !coarse && !walking && cubes)
++	// Insects turn independently off that grid. A neighbouring cell may
++	// only cover part of a wing, so never discard a face on that basis.
++	if (!onCard && !coarse && !walking && !body.swarm && cubes)
 +	{
 +		std::vector<Uint8> &faces = fallen ? fallen->bare : body.bare;
 +		if (faces.size() != voxels)
@@ -113344,6 +113432,7 @@ index 000000000..d9b1a42f2
 +			// lies there, see drawFloorItems. Destroyed in the air, it comes down as that wreck: it was its flat picture
 +			// all the way down. The owner: "it shows sprite when falling. It should be the destroyed model".)
 +			if (unitSize != 1) fall = wreckFalling && !collapsing ? 1.0 : 0.0;
++			if (body && body->swarm) body = nullptr; // The mod supplies the dispersal and corpse sprites.
 +		}
 +		else if (voxelBodies && !quickFall && !fallingDown && !airFall && VoxelUnits::suits(unit))
 +		{
@@ -113503,7 +113592,8 @@ index 000000000..d9b1a42f2
 +			// record it standing in the world, on the floor's surface (the hitbox and the markers
 +			// keep the game's own heights). (Composed unlit and shaded when placed: an upscaled frame
 +			// then serves in any light.)
-+			const GraphSubset mask(SpriteBufferSize, SpriteBufferSize);
++			const auto bounds = FirstPerson::unitFrameBounds(unit);
++			const GraphSubset mask(SpriteBufferSize, bounds.rows);
 +			// Map views and the flight between cameras keep the original overhead art.
 +			const bool eyeLevel = !isoNoDistanceCull() && !fallingDown && !quickFall
 +				&& FirstPerson::drawTurretFrame(_save, unit, viewRotation, *_spriteBuffer);
@@ -113561,7 +113651,7 @@ index 000000000..d9b1a42f2
 +			if (hovering || wading)
 +			{
 +				const Surface *frame = step.sprite.sprite;
-+				const bool fitBody = hovering && _save->getMod()->getFirstPerson().fitHoverHeight(unit->getArmor()->getType());
++				const bool fitBody = hovering && (bounds.height > 0 || _save->getMod()->getFirstPerson().fitHoverHeight(unit->getArmor()->getType()));
 +				const auto fit = FirstPerson::fitHoverSprite(step.sprite.anchorY, frame->getBuffer(), frame->getPitch(), room, unitScale, wading,
 +					fitBody ? unit->getHeight() : 0, unit->getFloatHeight());
 +				step.sprite.anchorY = fit.anchor;
@@ -116631,7 +116721,10 @@ index 000000000..d9b1a42f2
 +		if (tile->getPreview() == -1 || !tile->isDiscovered(O_FLOOR)) continue;
 +		const Position pos = tile->getPosition();
 +		const int x = pos.x, y = pos.y, z = pos.z;
-+		const Uint8 color = (Uint8)((tile->getMarkerColor() & 15) << 4 | 3);
++		// OXCE numbers the path palette ramps from one (Surface::blitRaw).
++		// Use its verdict even at zero: the last affordable step may spend exactly all TU.
++		const Uint8 ramp = Palette::blockOffset(std::max(0, tile->getMarkerColor() - 1));
++		const Uint8 color = ramp + 3;
 +		const float middle[3] = { x * 16.0f + 8.0f, y * 16.0f + 8.0f, floorOf(tile, z) };
 +		const int way = tile->getPreview();
 +		if (!arrows)
@@ -116692,7 +116785,7 @@ index 000000000..d9b1a42f2
 +			if (screenX < 0 || screenX >= getWidth() || screenY < 0 || screenY >= getHeight()) continue;
 +			labels.push_back({ (int)std::lround(screenX), (int)std::lround(screenY),
 +				showTu ? tile->getTUMarker() : -1, showEnergy ? tile->getEnergyMarker() : -1,
-+				(Uint8)((tile->getMarkerColor() & 15) << 4 | 1) });
++				static_cast<Uint8>(ramp + 1) });
 +		}
 +	}
 +
@@ -129732,10 +129825,10 @@ index 000000000..f8f230f0c
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelBodies.cpp b/src/FirstPerson/FirstPersonVoxelBodies.cpp
 new file mode 100644
-index 000000000..2dda2298f
+index 000000000..d635c3aff
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelBodies.cpp
-@@ -0,0 +1,8241 @@
+@@ -0,0 +1,8393 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -134661,6 +134754,28 @@ index 000000000..2dda2298f
 +	});
 +}
 +
++/// A solid cell only where there is a visible cube. Shared by falling bodies
++/// and flying insects so shots can pass through the gaps between them.
++void shapeHits(VoxelUnitModel::FallShape &shape)
++{
++	if (shape.colour.empty()) return;
++	const std::vector<float> *place[3] = { &shape.right, &shape.ahead, &shape.up };
++	int high[3];
++	for (int i = 0; i < 3; ++i)
++	{
++		const auto ends = std::minmax_element(place[i]->begin(), place[i]->end());
++		shape.hitFrom[i] = (int)std::floor(*ends.first);
++		high[i] = (int)std::floor(*ends.second);
++		shape.hitSize[i] = high[i] - shape.hitFrom[i] + 1;
++	}
++	shape.hits.assign((size_t)shape.hitSize[0] * shape.hitSize[1] * shape.hitSize[2], 0);
++	for (size_t k = 0; k < shape.colour.size(); ++k)
++	{
++		const int x = (int)std::floor(shape.right[k]) - shape.hitFrom[0], y = (int)std::floor(shape.ahead[k]) - shape.hitFrom[1], z = (int)std::floor(shape.up[k]) - shape.hitFrom[2];
++		shape.hits[((size_t)x * shape.hitSize[1] + y) * shape.hitSize[2] + z] = 1;
++	}
++}
++
 +/// A wreck takes its picture's colours this deep under the skin the picture shows, voxels (see makeFalls).
 +constexpr float WreckSkinDepth = 1.5f * VOXELSCALE;
 +/// The fall a body takes: a shape for each of its death frames in turn (each frame's own picture given volume, upright
@@ -134780,25 +134895,7 @@ index 000000000..2dda2298f
 +	}
 +	if (down.colour.empty() && !corpse.empty()) fallRelief(down, withoutOutline(corpse, FrameSize, FrameSize, palette), 90.0f, halfMost * 0.8f);
 +	if (!down.colour.empty()) model.falls.push_back(std::move(down));
-+	// What a shot meets of each (a unit going down is hit as it shows): the shape's cubes, in whole voxels.
-+	for (VoxelUnitModel::FallShape &shape : model.falls)
-+	{
-+		const std::vector<float> *place[3] = { &shape.right, &shape.ahead, &shape.up };
-+		int high[3];
-+		for (int i = 0; i < 3; ++i)
-+		{
-+			const auto ends = std::minmax_element(place[i]->begin(), place[i]->end());
-+			shape.hitFrom[i] = (int)std::floor(*ends.first);
-+			high[i] = (int)std::floor(*ends.second);
-+			shape.hitSize[i] = high[i] - shape.hitFrom[i] + 1;
-+		}
-+		shape.hits.assign((size_t)shape.hitSize[0] * shape.hitSize[1] * shape.hitSize[2], 0);
-+		for (size_t k = 0; k < shape.colour.size(); ++k)
-+		{
-+			const int x = (int)std::floor(shape.right[k]) - shape.hitFrom[0], y = (int)std::floor(shape.ahead[k]) - shape.hitFrom[1], z = (int)std::floor(shape.up[k]) - shape.hitFrom[2];
-+			shape.hits[((size_t)x * shape.hitSize[1] + y) * shape.hitSize[2] + z] = 1;
-+		}
-+	}
++	for (auto &shape : model.falls) shapeHits(shape);
 +}
 +
 +/// The part each frame pixel shows, as the game lays the parts over each other (composite: its colour there is the top
@@ -136413,6 +136510,153 @@ index 000000000..2dda2298f
 +	return true;
 +}
 +
++#if VOXELSCALE == 1
++// A swarm has no front or sides to intersect. Each connected patch of ink
++// in the mod's first pose supplies one insect, with its own colour and path.
++// Generate the loop on the builder thread, never from the simulation RNG.
++std::unique_ptr<VoxelUnitModel> VoxelBodies::makeSwarm(std::vector<Uint8> picture, int tiles, int height, const SDL_Color *palette)
++{
++	if (picture.size() != FrameSize * FrameSize || (tiles != 1 && tiles != 2) || height < 6 || height > 32 || !palette)
++		return nullptr;
++	struct Insect { float x, y; Uint8 shell, wing; };
++	std::vector<Insect> insects;
++	auto light = [&](Uint8 index) {
++		const SDL_Color &c = palette[index];
++		return 3 * c.r + 6 * c.g + c.b;
++	};
++	// Eight neighbours keep diagonally drawn wings attached. Limit both the
++	// work and the geometry for modded sheets that contain solid artwork.
++	for (int start = 0; start < FrameSize * FrameSize; ++start)
++	{
++		if (!picture[start]) continue;
++		Uint8 shell = picture[start], wing = shell;
++		std::array<int, 32> patch;
++		patch[0] = start;
++		picture[start] = 0;
++		int count = 1, x = 0, y = 0;
++		for (int i = 0; i < count; ++i)
++		{
++			const int u = patch[i] % FrameSize, v = patch[i] / FrameSize;
++			x += u;
++			y += v;
++			for (int row = std::max(0, v - 1); row <= std::min(FrameSize - 1, v + 1); ++row)
++				for (int col = std::max(0, u - 1); col <= std::min(FrameSize - 1, u + 1); ++col)
++				{
++					const int at = row * FrameSize + col;
++					const Uint8 ink = picture[at];
++					if (!ink) continue;
++					if (count == (int)patch.size()) return nullptr;
++					patch[count++] = at;
++					picture[at] = 0;
++					if (light(ink) < light(shell)) shell = ink;
++					if (light(ink) > light(wing)) wing = ink;
++				}
++		}
++		if (insects.size() >= 96) return nullptr;
++		insects.push_back({float(x) / count, float(y) / count, shell, wing});
++	}
++	if (insects.size() < 3) return nullptr;
++
++	// A distant insect may be a single dot. Borrow its wing highlight
++	// from the same colour ramp in this drawing so the wings still read.
++	Uint8 highlights[16] = {};
++	for (const auto &bug : insects)
++	{
++		Uint8 &ink = highlights[bug.wing >> 4];
++		if (!ink || light(bug.wing) > light(ink)) ink = bug.wing;
++	}
++	for (auto &bug : insects)
++		if (bug.wing == bug.shell) bug.wing = highlights[bug.shell >> 4];
++
++	// Preserve the spread of the drawing. Distribute depth along a chord
++	// of the footprint, with space for a small orbit and beating wings.
++	const auto xs = std::minmax_element(insects.begin(), insects.end(), [](const Insect &a, const Insect &b){ return a.x < b.x; });
++	const auto ys = std::minmax_element(insects.begin(), insects.end(), [](const Insect &a, const Insect &b){ return a.y < b.y; });
++	const float width = xs.second->x - xs.first->x, tall = ys.second->y - ys.first->y;
++	if (width < 1 || tall < 1) return nullptr;
++	auto model = std::make_unique<VoxelUnitModel>();
++	model->unit = 0.75f;
++	model->swarm = true;
++	model->highest = (float)height;
++	model->frames.resize(AnimFrames);
++	const float step = model->unit * Cell;
++	const float radius = 8 * tiles / step - 8; // orbital travel plus the longest wing
++	const float altitude = height / step;
++	constexpr float wave[] = {0, 0.7071f, 1, 0.7071f, 0, -0.7071f, -1, -0.7071f};
++	for (int frame = 0; frame < AnimFrames; ++frame)
++	{
++		auto &shape = model->frames[frame];
++		const size_t cells = insects.size() * 40;
++		shape.right.reserve(cells);
++		shape.ahead.reserve(cells);
++		shape.up.reserve(cells);
++		shape.colour.reserve(cells);
++		for (int i = 0; i < (int)insects.size(); ++i)
++		{
++			const auto &bug = insects[i];
++			const float lateral = 1.8f * ((bug.x - xs.first->x) / width - 0.5f);
++			// A golden-ratio step separates neighbours in depth. Stagger
++			// orbits and wing beats independently to avoid a pulsing sheet.
++			const float depth = 2 * std::fmod((i + 1) * 0.618034f, 1.0f) - 1;
++			const int phase = (i * 3 + (i % 2 ? frame : 8 - frame)) & 7;
++			const float x = radius * lateral + 3 * wave[phase];
++			const float y = radius * depth * std::sqrt(1 - lateral * lateral) + 3 * wave[(phase + 2) & 7];
++			const float z = 5 + (altitude - 10) * (ys.second->y - bug.y) / tall + 1.5f * wave[(phase + i / 2) & 7];
++			const int yaw = (i * 5 + (phase >= 4 ? 1 : 0)) & 7;
++			const float dx = wave[yaw], dy = wave[(yaw + 2) & 7];
++			auto cube = [&](int across, int along, int up, Uint8 colour) {
++				shape.right.push_back((x + across * dy + along * dx) * Cell);
++				shape.ahead.push_back((y - across * dx + along * dy) * Cell);
++				shape.up.push_back((z + up) * Cell);
++				shape.colour.push_back(colour);
++			};
++			// Thorax, segmented abdomen, eyes, tucked legs and swept wings.
++			cube(0, 2, 1, bug.shell);
++			cube(0, 2, 0, bug.shell);
++			for (int k = -1; k <= 1; ++k)
++			{
++				cube(0, k, 0, bug.shell);
++				cube(0, k, 1, bug.shell);
++			}
++			cube(0, -2, 0, bug.shell);
++			cube(0, -2, 1, bug.wing);
++			cube(0, 0, 2, bug.shell);
++			cube(0, -3, 0, bug.shell);
++			const int beat = (int)wave[(2 * phase + (i & 2)) & 7];
++			for (int side : {-1, 1})
++			{
++				cube(side, 2, 1, bug.wing);
++				cube(side, 1, 1, bug.shell);
++				cube(side, 1, -1, bug.shell);
++				cube(side, -1, -1, bug.shell);
++				cube(side, 1, 0, bug.shell);
++				cube(side, 0, 0, bug.shell);
++				cube(side, -1, 0, bug.shell);
++				cube(side, 0, 1, bug.shell);
++				cube(2 * side, 0, 1 + beat, bug.wing);
++				cube(2 * side, -1, 1 + beat, bug.wing);
++				cube(3 * side, 0, 1 + 2 * beat, bug.wing);
++				cube(3 * side, -1, 1 + 2 * beat, bug.wing);
++				cube(3 * side, -2, 1 + 2 * beat, bug.wing);
++				cube(4 * side, -1, 1 + 2 * beat, bug.wing);
++			}
++		}
++		shapeHits(shape);
++	}
++	// The renderer and shot tests use frames. Keep the rest pose for callers
++	// that sample the static body, such as shadows and impact particles.
++	const auto &rest = model->frames.front();
++	model->right = rest.right;
++	model->ahead = rest.ahead;
++	model->up = rest.up;
++	model->part.assign(rest.colour.size(), VoxelUnitModel::Torso);
++	model->colourStep = 1;
++	model->colours = rest.colour;
++	model->addedFrom = rest.colour.size();
++	return model;
++}
++#endif
++
 +std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCount], const std::vector<Uint8> composite[8], const HeldItem items[2],
 +	const std::vector<std::vector<Uint8>> &deaths, const std::vector<Uint8> &corpse, const HeldItem &lying, const WalkFrames &walks, bool aiming, const Routine &routine,
 +	const SDL_Color *palette)
@@ -137908,6 +138152,7 @@ index 000000000..2dda2298f
 + */
 +bool VoxelUnitModel::hitAt(float across, float along, float height, int direction, bool level) const
 +{
++	if (swarm && !frames.empty()) return frames.front().hitAt(across, along, height);
 +	const int x = (int)std::floor(across) - hitFrom[0], y = (int)std::floor(along) - hitFrom[1], z = (int)std::floor(height) - hitFrom[2];
 +	if (hits.empty() || x < 0 || y < 0 || z < 0 || x >= hitSize[0] || y >= hitSize[1] || z >= hitSize[2]) return false;
 +	return hits[((size_t)x * hitSize[1] + y) * hitSize[2] + z] >> ((level ? 0 : 8) + direction) & 1;
@@ -137979,10 +138224,10 @@ index 000000000..2dda2298f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelBodies.h b/src/FirstPerson/FirstPersonVoxelBodies.h
 new file mode 100644
-index 000000000..d27b46877
+index 000000000..cd6a48c4c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelBodies.h
-@@ -0,0 +1,183 @@
+@@ -0,0 +1,186 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -138150,6 +138395,9 @@ index 000000000..d27b46877
 +	/// hand drawing with longer ones (a mod's knife drawn in the hand as its machete is).
 +	float share = 1.0f;
 +};
++
++/// Sparse flying insects. Returns null for a sheet without a usable cloud.
++std::unique_ptr<VoxelUnitModel> makeSwarm(std::vector<Uint8> picture, int tiles, int height, const SDL_Color *palette);
 +
 +/// Makes a unit's body from its parts' frames (and, for a unit drawn in parts, the parts laid over each other as the game
 +/// draws them, each direction's: which part shows where), the items in its hands (right, left), its death frames, its
@@ -138869,10 +139117,10 @@ index 000000000..1e11a4903
 +}
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.cpp b/src/FirstPerson/FirstPersonVoxelUnits.cpp
 new file mode 100644
-index 000000000..cede2fc3f
+index 000000000..c043607b5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.cpp
-@@ -0,0 +1,1858 @@
+@@ -0,0 +1,1915 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -138927,6 +139175,7 @@ index 000000000..cede2fc3f
 + * The bodies are made from them (FirstPersonVoxelBodies.cpp) on a thread of their own.
 + */
 +#include "FirstPersonVoxelUnits.h"
++#include "FirstPersonSpriteHits.h"
 +#include <algorithm>
 +#include <cmath>
 +#include <cstdio>
@@ -139113,6 +139362,8 @@ index 000000000..cede2fc3f
 +	float shows = 1.0f; // (how much of the body shows: see VoxelUnitModel::opacity)
 +	bool sparks = false; // (it hovers on sparks, by the unit table: see VoxelUnitModel::sparks)
 +	bool pulse = false; // (it beats as a jellyfish does, by the unit table: see VoxelUnitModel::pulse)
++	int swarmHeight = 0;
++	int fitHeight = 0; // Maximum standing body height in game voxels, zero for natural scale.
 +	bool onFloor = false; // (set down on the floor, by the unit table: see VoxelUnitModel::onFloor)
 +	/// The unit's 8 standing drawings at each frame of the battle's animation (AnimFrames x 8, frame by frame), for a unit
 +	/// whose sprite changes shape with it (see modelFor); empty for any other.
@@ -139268,12 +139519,6 @@ index 000000000..cede2fc3f
 +		return remember(unit, made->second);
 +	}
 +	if (builds <= 0 || !palette) return lastBody(unit);
-+	// (Every unit whose frames are gathered counts, whether its body is then made or shared with one alike: gathering
-+	// them takes the game's own thread a millisecond or more. A hundred units alike, all gathered in one frame because
-+	// only the first was "made", held the game up for a third of a second at a battle's start, and again whenever
-+	// many came at once: a player, GitHub issue #204, "lag spikes".)
-+	--builds;
-+
 +	const Routine *routine = routineFor(unit->getArmor()->getDrawingRoutine());
 +	if (!routine) return nullptr;
 +	// What the mod's rules say of the unit by its names (the unit table: a ghost seen through, a beast on four legs).
@@ -139284,6 +139529,18 @@ index 000000000..cede2fc3f
 +	const RuleFirstPerson::UnitLook look = save->getMod()->getFirstPerson().getUnitLook({ unit->getType(), unit->getArmor()->getType(),
 +		unit->getArmor()->getSpriteSheet(), unitRules ? unitRules->getRace() : std::string(), soldier ? soldier->getRules()->getType() : std::string(),
 +		"routine:" + std::to_string(unit->getArmor()->getDrawingRoutine()) });
++	// Explicit sprite exceptions need neither frame capture nor a build slot.
++	if (look.picture == 1 || (look.swarm == 1 && (!routine->whole || unit->getHeight() <= 0)))
++	{
++		_models[key] = nullptr;
++		return nullptr;
++	}
++	// (Every unit whose frames are gathered counts, whether its body is then made or shared with one alike: gathering
++	// them takes the game's own thread a millisecond or more. A hundred units alike, all gathered in one frame because
++	// only the first was "made", held the game up for a third of a second at a battle's start, and again whenever
++	// many came at once: a player, GitHub issue #204, "lag spikes".)
++	--builds;
++
 +	// (A tank the unit table makes of boxes is made from its drawings as they are drawn, not in the colours a soldier's
 +	// looks give its sprite: XPiratez's tank, worn by a gal, shares the colour group the game gives her hair colour with
 +	// its treads' darkest shade, and its treads came out in her green; the owner: "The tank side view of tracks should
@@ -139322,7 +139579,8 @@ index 000000000..cede2fc3f
 +		// (Not a unit that can't move: a turret on a vehicle is one plain block, all of it: see makeModel.)
 +		if (unit->getTurretType() != -1 && unit->getArmor()->allowsMoving()) capture[BODYPART_LARGE_TURRET] = frames[1].get();
 +	}
-+	const GraphSubset mask(FrameSize, FrameSize);
++	const auto bounds = FirstPerson::unitFrameBounds(unit);
++	const GraphSubset mask(FrameSize, bounds.rows);
 +	// (and, for a unit in parts, all its parts on one frame, laid over each other as the game draws them)
 +	std::vector<Uint8> composite[8];
 +	Surface layered(FrameSize, FrameSize);
@@ -139362,6 +139620,39 @@ index 000000000..cede2fc3f
 +	Uint64 quick = 14695981039346656037ULL;
 +	try
 +	{
++		// Swarms have animation frames instead of directional views. Capture
++		// one complete pose (including all four tiles) and skip solid carving.
++		if (look.swarm == 1)
++		{
++			unitSprite.setAnimationFrame(0, restingFrame);
++			drawFacing(Front);
++			unitSprite.setViewRotation(0);
++			unitSprite.setDrawOut(false);
++			unitSprite.setAnimationFrame(animNow);
++			const int height = unit->getHeight();
++			const Uint8 tag[] = { 'S', 'W', (Uint8)routine->big, (Uint8)height, (Uint8)look.shows };
++			auto picture = pixelsOf(frames[0].get());
++			hashBytes(quick, tag, sizeof(tag));
++			hashBytes(quick, picture.data(), picture.size());
++			auto alike = _byFrames.find(quick);
++			if (alike != _byFrames.end())
++			{
++				_models[key] = alike->second;
++				return remember(unit, alike->second);
++			}
++			_waiting[key] = quick;
++			if (_making.insert(quick).second)
++			{
++				auto job = std::make_unique<Job>();
++				job->parts[0].frame[Front] = std::move(picture);
++				job->swarmHeight = height;
++				job->routine = routine;
++				job->hash = quick;
++				if (look.shows >= 0) job->shows = look.shows / 100.0f;
++				enqueue(std::move(job), unit, palette);
++			}
++			return waitingFor(unit);
++		}
 +		for (int d : { Front, (Front + 4) % 8 })
 +		{
 +			drawFacing(d);
@@ -139388,6 +139679,8 @@ index 000000000..cede2fc3f
 +	// Identical sprite frames can have different highlight rules. Both caches must distinguish them.
 +	const int spriteHighlights = std::max(0, look.spriteHighlights);
 +	const Uint8 highlights[] = { 'H', (Uint8)spriteHighlights, (Uint8)(spriteHighlights >> 8) };
++	const Uint8 fitted[] = { 'F', (Uint8)bounds.height };
++	if (bounds.height) hashBytes(quick, fitted, sizeof(fitted));
 +	if (spriteHighlights) hashBytes(quick, highlights, sizeof(highlights));
 +	const Uint8 sculpt[] = { 'S', (Uint8)(look.frontal == 4), (Uint8)(look.roundTrunk == 2), (Uint8)(look.hullPaint == 2) };
 +	const bool specialShape = sculpt[1] || sculpt[2] || sculpt[3];
@@ -139729,7 +140022,7 @@ index 000000000..cede2fc3f
 +	// A unit drawn as an outline (the X-Com Files' Poltergeist, a ghost: a line of light round nothing) has no body to make:
 +	// carved from outlines it was a thin stick. It is drawn as its picture, as with the setting off, as the map draws it; the
 +	// unit table's "shape: picture" draws any unit so, any other shape makes one a body.
-+	if (look.picture == 1 || (look.picture == -1 && !routine->big && drawnShare(routine->whole ? parts[0].frame : composite) < OutlineDrawnMost))
++	if (look.picture == -1 && !routine->big && drawnShare(routine->whole ? parts[0].frame : composite) < OutlineDrawnMost)
 +	{
 +		_models[key] = nullptr;
 +		return nullptr;
@@ -139927,6 +140220,7 @@ index 000000000..cede2fc3f
 +		const Uint8 coloured[2] = { 'C', 1 };
 +		hashBytes(hash, coloured, 2);
 +	}
++	if (bounds.height) hashBytes(hash, fitted, sizeof(fitted));
 +	if (spriteHighlights) hashBytes(hash, highlights, sizeof(highlights));
 +	if (specialShape) hashBytes(hash, sculpt, sizeof(sculpt));
 +	_byQuick[quick] = hash;
@@ -139956,6 +140250,7 @@ index 000000000..cede2fc3f
 +		job->sparks = look.sparks == 1;
 +		job->pulse = look.animated == 2;
 +		job->onFloor = look.onFloor == 1;
++		job->fitHeight = bounds.height;
 +		job->beast = look.beast == 1;
 +		job->anim = std::move(anim);
 +		job->torsoDepth = look.torsoDepth > 0 ? look.torsoDepth / 100.0f : 0.0f;
@@ -140007,23 +140302,28 @@ index 000000000..cede2fc3f
 +		job->colourParts = look.colourParts == 1;
 +		job->fine = FineBodies;
 +		job->routine = routine;
-+		std::copy(palette, palette + 256, job->palette);
 +		job->hash = hash;
-+		job->unitId = unit->getId();
-+		job->status = unit->getStatus();
-+		job->kneeled = unit->isKneeled();
-+		// (a builder's thread more for each body waiting, up to BuilderThreads: a squad's bodies are made side by side)
-+		std::lock_guard<std::mutex> lock(_mutex);
-+		job->battle = _battle;
-+		// (A unit down first: its corpse lies as its flat picture till its body is made, behind every body asked for
-+		// before it, a squad's at a battle's start: "2x corpses ... OCCASIONALLY spawns corpse looking like a manhole
-+		// cover, but often goes away", a player, GitHub issue #304.)
-+		if (unit->isOut()) _jobs.push_front(std::move(job));
-+		else _jobs.push_back(std::move(job));
-+		if (_builders.size() < std::min(_jobs.size() + _building, builderThreads())) _builders.emplace_back(&VoxelUnits::build, this);
-+		_wake.notify_one();
++		enqueue(std::move(job), unit, palette);
 +	}
 +	return waitingFor(unit);
++}
++
++void VoxelUnits::enqueue(std::unique_ptr<Job> job, const BattleUnit *unit, const SDL_Color *palette)
++{
++	std::copy(palette, palette + 256, job->palette);
++	job->unitId = unit->getId();
++	job->status = unit->getStatus();
++	job->kneeled = unit->isKneeled();
++	// (a builder's thread more for each body waiting, up to BuilderThreads: a squad's bodies are made side by side)
++	std::lock_guard<std::mutex> lock(_mutex);
++	job->battle = _battle;
++	// (A unit down first: its corpse lies as its flat picture till its body is made, behind every body asked for
++	// before it, a squad's at a battle's start: "2x corpses ... OCCASIONALLY spawns corpse looking like a manhole
++	// cover, but often goes away", a player, GitHub issue #304.)
++	if (unit->isOut()) _jobs.push_front(std::move(job));
++	else _jobs.push_back(std::move(job));
++	if (_builders.size() < std::min(_jobs.size() + _building, builderThreads())) _builders.emplace_back(&VoxelUnits::build, this);
++	_wake.notify_one();
 +}
 +
 +/**
@@ -140447,7 +140747,11 @@ index 000000000..cede2fc3f
 +		PartFrames parts[PartCount]; // (worked on: the job's stay as captured, for dump)
 +		std::copy(std::begin(job->parts), std::end(job->parts), std::begin(parts));
 +		std::shared_ptr<VoxelUnitModel> model;
-+		if (job->fine)
++		if (job->swarmHeight)
++		{
++			model = makeSwarm(std::move(parts[0].frame[Front]), job->routine->big ? 2 : 1, job->swarmHeight, job->palette);
++		}
++		else if (job->fine)
 +		{
 +			// (twice as fine: the other builder, on the frames enlarged twice: see FirstPersonVoxelBodiesFine.h)
 +			FineBodySource source;
@@ -140519,9 +140823,9 @@ index 000000000..cede2fc3f
 +			routine.colourParts = job->colourParts;
 +			model = makeModel(parts, job->composite, job->items, job->deaths, job->corpse, job->lying, job->walks, job->aiming, routine, job->palette);
 +		}
-+		if (model)
++		if (model) model->opacity = job->shows;
++		if (model && !model->swarm)
 +		{
-+			model->opacity = job->shows;
 +			model->sparks = job->sparks;
 +			model->pulse = job->pulse;
 +			model->onFloor = job->onFloor;
@@ -140533,6 +140837,7 @@ index 000000000..cede2fc3f
 +				model->highest = std::max(model->highest, (model->up[voxel] + 0.5f) * model->unit);
 +			}
 +			model->lowest = lowest < 1e8f ? lowest : 0.0f;
++			model->fitHeight(job->fitHeight);
 +		}
 +		// (a body for each frame of its sprite's own animation: see modelFor; each made as the unit's own body is, from
 +		// that frame's 8 drawings, and kept as a shape of its own, as the fall's are)
@@ -140733,10 +141038,10 @@ index 000000000..cede2fc3f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.h b/src/FirstPerson/FirstPersonVoxelUnits.h
 new file mode 100644
-index 000000000..1d985613a
+index 000000000..4f52ee091
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.h
-@@ -0,0 +1,331 @@
+@@ -0,0 +1,350 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -140844,11 +141149,24 @@ index 000000000..1d985613a
 +	/// Whether the body rises, sinks and swells in a slow beat as it stands (the unit table's "animation: pulse": a
 +	/// jellyfish; see FirstPersonView::drawUnits).
 +	bool pulse = false;
++	/// Each swarm shares the same flight loop, offset by unit ID in both rendering and hit tests.
++	bool swarm = false;
 +	/// How high over the middle of its feet the body's lowest voxel is (voxels; what it holds apart): a unit the game
 +	/// holds off the ground is lifted until that is at its float height (see FirstPersonView::drawUnits).
 +	float lowest = 0.0f;
 +	/// Upper edge of the body, measured once at construction for clearance under a roof.
 +	float highest = 0.0f;
++	/// Fit oversized artwork once for both the renderer and realistic shot tests.
++	/// Hover placement still uses the unit's own float height.
++	void fitHeight(float limit)
++	{
++		const float span = highest - lowest;
++		if (limit <= 0 || span <= limit) return;
++		const float scale = limit / span;
++		unit *= scale;
++		lowest *= scale;
++		highest *= scale;
++	}
 +	/// Use only the air under a hovering body to clear a ceiling, leaving a gap above the floor.
 +	double ceilingDrop(double room, double scale, double lift) const
 +	{
@@ -140863,7 +141181,7 @@ index 000000000..1d985613a
 +	enum Part : Uint8 { Torso = 1, LeftArm, RightArm, Legs, Item };
 +	/// Each surface voxel's place from the middle of the unit's feet: to its right, ahead and up, in voxels.
 +	std::vector<float> right, ahead, up;
-+	/// How many voxels one of those is: 1, or 0.5 for a body made twice as fine (see FineBodies; the walk,
++	/// World voxels per model step, normally 1 or 0.5 before fitting (see FineBodies; the walk,
 +	/// the fall's edges and the hits are in the same measure).
 +	float unit = 1.0f;
 +	/// Which part each belongs to.
@@ -140925,7 +141243,12 @@ index 000000000..1d985613a
 +	/// flapping as it hovers): its body at each of AnimFrames frames, in turn; empty for any other unit.
 +	std::vector<FallShape> frames;
 +	/// The body at a frame of the battle's animation, or null for a unit that isn't animated so.
-+	const FallShape *frameAt(int animFrame) const { return frames.empty() ? nullptr : &frames[(size_t)animFrame % frames.size()]; }
++	const FallShape *frameAt(int animFrame, int unitId = 0) const
++	{
++		if (frames.empty()) return nullptr;
++		const size_t phase = (size_t)animFrame + (swarm ? (size_t)unitId : 0);
++		return &frames[phase % frames.size()];
++	}
 +	/// The shape at a point of the fall (0 standing, 1 down), or null (none: before it starts, or a body without any).
 +	const FallShape *fallAt(double progress) const;
 +	/// The colour of voxel k seen from direction (0-7) with level painting (or slanted).
@@ -141026,6 +141349,7 @@ index 000000000..1d985613a
 +	float handShare(const RuleItem *rule, const Mod *mod, const SurfaceSet *inventorySprites);
 +	/// The frames and pictures a body is being made from (defined with the builder).
 +	struct Job;
++	void enqueue(std::unique_ptr<Job> job, const BattleUnit *unit, const SDL_Color *palette);
 +	/// What a body is made for: the unit, its armour, kneeling, aiming, flying, what it holds, a big unit's turret's turn.
 +	typedef std::tuple<int, const Armor*, bool, bool, bool, const RuleItem*, const RuleItem*, int> Key;
 +	std::map<Key, std::shared_ptr<VoxelUnitModel>> _models;
@@ -147019,10 +147343,10 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..36e7efa7f
+index 000000000..8ffef1d6b
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
-@@ -0,0 +1,1806 @@
+@@ -0,0 +1,1822 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -147245,21 +147569,26 @@ index 000000000..36e7efa7f
 +/// The start of the ids of the game's "centre on enemy" keys; the enemy's number follows (1 to 10).
 +const char *const EnemyKeyPrefix = "keyBattleCenterEnemy";
 +
-+/**
-+ * Gives our label for one of the game's keys listed on our page, saying what it does in 3D.
-+ * @param optionId The option's id, like "keyBattleKneel".
-+ * @return The label's translation key ("STR_FPS_KEY_ENEMY" for every enemy key, whose number
-+ *  is filled in later), or an empty text for our own keys, which use their own description.
-+ */
-+std::string gameKeyName(const std::string &optionId)
++/// Labels for shared engine options and the 3D-specific names of existing bindings.
++std::string optionLabelKey(const OptionInfo &option)
 +{
++	const std::string &optionId = option.id();
++	if (optionId == "battleEdgeScroll") return "STR_EDGE_SCROLL";
++	if (optionId == "fpsCounter") return "STR_FPS_FRAME_COUNTER";
++	if (optionId == "FPS") return "STR_FPS_FRAME_LIMIT";
 +	// One of the listed game keys?
 +	for (const auto &gameKey : GameKeys)
 +	{
 +		if (optionId == gameKey[0]) return gameKey[1];
 +	}
-+	// Otherwise one of the enemy keys, or not a game key at all.
-+	return optionId.compare(0, strlen(EnemyKeyPrefix), EnemyKeyPrefix) == 0 ? "STR_FPS_KEY_ENEMY" : "";
++	if (optionId.compare(0, strlen(EnemyKeyPrefix), EnemyKeyPrefix) == 0) return "STR_FPS_KEY_ENEMY";
++	return option.description();
++}
++
++/// Keep search and hover text identical. The full Battlescape tooltip wraps outside this tab.
++std::string optionHelpKey(const OptionInfo &option)
++{
++	return option.id() == "battleEdgeScroll" ? "STR_FPS_EDGE_SCROLL_DESC" : optionLabelKey(option) + "_DESC";
 +}
 +
 +// ---- Rows that set several settings (the owner's critical pass, 2026-11-24, "Merge") ----
@@ -147268,6 +147597,9 @@ index 000000000..36e7efa7f
 +// then (so a preset's value of it survives a player's Off), and switches off one that works on its own.
 +
 +/// The choices' names of each such row (in the order a left click goes round them).
++const char *const akimboNames[] = { "STR_FPS_AKIMBO_CHOICE_OFF", "STR_FPS_AKIMBO_CHOICE_REALISTIC", "STR_FPS_AKIMBO_CHOICE_FULL", "STR_FPS_AKIMBO_1H_VOLLEY", "STR_FPS_AKIMBO_FULL_VOLLEY" };
++const char *const goreNames[] = { "STR_FPS_GORE_OFF", "STR_FPS_GORE_BASIC", "STR_FPS_GORE_WATER", "STR_FPS_GORE_LENS", "STR_FPS_GORE_ALL" };
++const char *const edgeNames[] = { "STR_DISABLED", "STR_TRIGGER_SCROLL", "STR_AUTO_SCROLL" };
 +const char *const tacticalMapNames[] = { "STR_FPS_TACTICAL_MAP_OFF", "STR_FPS_TACTICAL_MAP_3D", "STR_FPS_TACTICAL_MAP_BOTH" };
 +const char *const shotInfoNames[] = { "STR_FPS_SHOT_INFO_OFF", "STR_FPS_SHOT_INFO_BASIC", "STR_FPS_SHOT_INFO_COSTS", "STR_FPS_SHOT_INFO_DAMAGE", "STR_FPS_SHOT_INFO_FULL" };
 +const char *const alienTurnNames[] = { "STR_FPS_ALIEN_TURN_MAP", "STR_FPS_ALIEN_TURN_FREE", "STR_FPS_ALIEN_TURN_FACING_CHOICE" };
@@ -147291,6 +147623,23 @@ index 000000000..36e7efa7f
 +int foldedChoice(const std::string &id, int &choices)
 +{
 +	using namespace Options;
++	if (id == "battleEdgeScroll")
++	{
++		choices = 3;
++		return std::clamp(int(battleEdgeScroll), 0, choices - 1);
++	}
++	if (id == "fpsAkimbo")
++	{
++		// Profiles store Full as 1 and one-handed as 2. The menu presents the more restrictive mode first.
++		choices = 5;
++		const int mode = FirstPerson::akimboChoice();
++		return mode == 0 ? 0 : (mode == 2 ? 1 : 2) + (fpsAkimboVolley ? 2 : 0);
++	}
++	if (id == "fpsObliterationGore")
++	{
++		choices = 5;
++		return !fpsObliterationGore ? 0 : 1 + (fpsUnderwaterBlood ? 1 : 0) + (fpsObliterationLens ? 2 : 0);
++	}
 +	if (id == "fpsTacticalMap") // Off, from the 3D view, from both views ("Tactical map from the isometric view")
 +	{
 +		choices = 3;
@@ -147348,7 +147697,24 @@ index 000000000..36e7efa7f
 +void setFoldedChoice(const std::string &id, int choice)
 +{
 +	using namespace Options;
-+	if (id == "fpsTacticalMap")
++	if (id == "battleEdgeScroll")
++	{
++		battleEdgeScroll = static_cast<ScrollType>(choice);
++	}
++	else if (id == "fpsAkimbo")
++	{
++		fpsAkimbo = choice == 0 ? 0 : (choice % 2 == 1 ? 2 : 1);
++		fpsAkimboVolley = choice >= 3;
++		fpsDualWield = fpsAkimbo == 1;
++		fpsAkimboRealistic = fpsAkimbo == 2;
++	}
++	else if (id == "fpsObliterationGore")
++	{
++		fpsObliterationGore = choice != 0;
++		fpsUnderwaterBlood = choice == 2 || choice == 4;
++		fpsObliterationLens = choice >= 3;
++	}
++	else if (id == "fpsTacticalMap")
 +	{
 +		fpsTacticalMap = choice > 0;
 +		fpsTacticalMapIso = choice == 2; // (off too with Off: the isometric view's map button goes by it alone)
@@ -147408,6 +147774,8 @@ index 000000000..36e7efa7f
 +std::vector<std::string> foldedInto(const std::string &id)
 +{
 +	if (id == "fpsTacticalMap") return { "fpsTacticalMapIso" };
++	if (id == "fpsAkimbo") return { "fpsAkimboVolley" };
++	if (id == "fpsObliterationGore") return { "fpsUnderwaterBlood", "fpsObliterationLens" };
 +	if (id == "fpsCrosshairInfo") return { "fpsCrosshairCosts", "fpsCrosshairDamage" };
 +	if (id == "fpsAlienTurn3D") return { "fpsAlienTurnFacing" };
 +	if (id == "fpsShadows") return { "fpsSoftShadows", "fpsAllLightShadows" };
@@ -147524,7 +147892,7 @@ index 000000000..36e7efa7f
 +		{
 +			(option.type() == OPTION_KEY ? _keys : gathered).push_back(option);
 +		}
-+		else if (option.id() == "fpsCounter" || (option.id() == "FPS" && option.type() == OPTION_INT))
++		else if (option.id() == "battleEdgeScroll" || option.id() == "fpsCounter" || (option.id() == "FPS" && option.type() == OPTION_INT))
 +		{
 +			gathered.push_back(option);
 +		}
@@ -147534,7 +147902,7 @@ index 000000000..36e7efa7f
 +	// speed on a graphics card), two settings players commonly change (the shot's preview, realistic hitboxes),
 +	// and what goes by the hand and the habit, which no preset can know. ("Voxel units" was here too: it is
 +	// experimental, under Advanced only, the very last, the owner's word.)
-+	for (const char *id : { "fpsPreset", "fpsRenderer", "fpsGraphicsDetail", "fpsRenderScale", "fpsTrajectory", "fpsSpriteHitboxes", "fpsMouseSensitivity", "fpsController", "fpsControllerHints", "fpsSoldierReadiness", "fpsStartInFirstPerson", "fpsGameOptions" })
++	for (const char *id : { "fpsPreset", "fpsRenderer", "fpsGraphicsDetail", "fpsRenderScale", "fpsTrajectory", "fpsSpriteHitboxes", "fpsMouseSensitivity", "battleEdgeScroll", "fpsController", "fpsControllerHints", "fpsSoldierReadiness", "fpsStartInFirstPerson", "fpsGameOptions" })
 +	{
 +		for (const OptionInfo &option : gathered)
 +		{
@@ -147564,7 +147932,7 @@ index 000000000..36e7efa7f
 +			"fpsHitboxes", "fpsGlowingOutlines", "fpsHudIcons", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsKillFeed", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
 +		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds", "fpsBurstSoundFreeze" } },
 +		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsFeedNative", "fpsFeedMiniHud", "fpsCommandFeed" } },
-+		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoLaser", "fpsIsoArcs", "fpsIsoAim", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
++		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoSmoothFocus", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoLaser", "fpsIsoArcs", "fpsIsoAim", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
 +		{ "STR_FPS_SECTION_VR", { "fpsVrMode", "fpsVrEyeSize", "fpsVrWeapon", "fpsVrTurning", "fpsVrLaser", "fpsVrSmoothing", "fpsVrFoveation" } },
 +		{ "STR_FPS_SECTION_GPU", { "fpsViewResolution", "fpsHudScale", "fpsRenderScale", "fpsPixelSize", "fpsShadows", "fpsSupersampling", "fpsSoftShadows", "fpsAllLightShadows", "fpsAmbientOcclusion",
 +			"fpsTrueColor", "fpsSmoothLight", "fpsColoredLights", "fpsReflections", "fpsLiquidScreens", "fpsLightShafts", "fpsSurfaceRelief", "fpsMetallic", "fpsVrCardEyes", "FPS", "fpsCounter" } },
@@ -147577,7 +147945,7 @@ index 000000000..36e7efa7f
 +		// (the first page's alone; the renderer too, so it is seen in one place only: the owner, after a player took the two
 +		// rows for two renderers, GitHub issue #288)
 +		placed[index] = gathered[index].id() == "fpsPreset" || gathered[index].id() == "fpsGraphicsDetail" || gathered[index].id() == "fpsGameOptions"
-+			|| gathered[index].id() == "fpsRenderer" || gathered[index].id() == "fpsSoldierReadiness";
++			|| gathered[index].id() == "fpsRenderer" || gathered[index].id() == "fpsSoldierReadiness" || gathered[index].id() == "battleEdgeScroll";
 +	}
 +	for (const auto &section : sections)
 +	{
@@ -147689,23 +148057,12 @@ index 000000000..36e7efa7f
 + */
 +std::string OptionsFirstPersonState::label(const OptionInfo &option) const
 +{
-+	// The game's own frame counter and frame rate limit get our labels.
-+	if (option.id() == "fpsCounter")
++	const std::string key = optionLabelKey(option);
++	if (key == "STR_FPS_KEY_ENEMY")
 +	{
-+		return std::string(tr("STR_FPS_FRAME_COUNTER"));
++		return std::string(tr(key).arg(std::stoi(option.id().substr(strlen(EnemyKeyPrefix)))));
 +	}
-+	if (option.id() == "FPS")
-+	{
-+		return std::string(tr("STR_FPS_FRAME_LIMIT"));
-+	}
-+	// An enemy key: "Turn to enemy {0}" with the number from the end of its id.
-+	const std::string gameKeyLabel = gameKeyName(option.id());
-+	if (gameKeyLabel == "STR_FPS_KEY_ENEMY")
-+	{
-+		return std::string(tr(gameKeyLabel).arg(std::stoi(option.id().substr(strlen(EnemyKeyPrefix)))));
-+	}
-+	// Another game key gets our label for it; our own options use their description.
-+	return std::string(tr(gameKeyLabel.empty() ? option.description() : gameKeyLabel));
++	return tr(key);
 +}
 +
 +/**
@@ -147722,6 +148079,9 @@ index 000000000..36e7efa7f
 +	const int choice = foldedChoice(option.id(), choices);
 +	if (choice >= 0)
 +	{
++		if (option.id() == "battleEdgeScroll") return tr(edgeNames[choice]);
++		if (option.id() == "fpsAkimbo") return tr(akimboNames[choice]);
++		if (option.id() == "fpsObliterationGore") return tr(goreNames[choice]);
 +		if (option.id() == "fpsFlightCost") return choice == 0 ? std::string(tr(flightCostNames[0])) : std::to_string(choice - 1);
 +		const char *const *names = option.id() == "fpsTacticalMap" ? tacticalMapNames : option.id() == "fpsCrosshairInfo" ? shotInfoNames
 +			: option.id() == "fpsAlienTurn3D" ? alienTurnNames : option.id() == "fpsShadows" ? shadowNames : option.id() == "fpsDamageNumbers" ? damageNumberNames : option.id() == "fpsBlastRadius" ? blastNames : option.id() == "fpsObliteration" ? obliterationNames : seeThroughNames;
@@ -147868,12 +148228,6 @@ index 000000000..36e7efa7f
 +		{
 +			static const char *const hitboxNames[] = { "STR_FPS_HITBOXES_OFF", "STR_FPS_HITBOXES_BLINK", "STR_FPS_HITBOXES_ALWAYS", "STR_FPS_HITBOXES_AIMED" };
 +			return std::string(tr(hitboxNames[std::clamp(*option.asInt(), 0, 3)]));
-+		}
-+		// Akimbo is a choice of three, shown by name.
-+		if (option.id() == "fpsAkimbo")
-+		{
-+			static const char *const akimboNames[] = { "STR_FPS_AKIMBO_CHOICE_OFF", "STR_FPS_AKIMBO_CHOICE_FULL", "STR_FPS_AKIMBO_CHOICE_REALISTIC" };
-+			return std::string(tr(akimboNames[FirstPerson::akimboChoice()]));
 +		}
 +		// The smoke is a choice of two, shown by name.
 +		if (option.id() == "fpsSmoke")
@@ -148382,14 +148736,6 @@ index 000000000..36e7efa7f
 +			while (place < 3 && hitboxOrder[place] != *value) ++place;
 +			*value = hitboxOrder[(place + direction + 4) % 4];
 +		}
-+		// Akimbo (off, full, realistic): round and round. Akimbo is then on (or off) just now as
-+		// chosen (the akimbo key switches it in play, see FirstPersonMode::toggleAkimbo).
-+		else if (value == &Options::fpsAkimbo)
-+		{
-+			*value = (FirstPerson::akimboChoice() + direction + 3) % 3;
-+			Options::fpsDualWield = *value == 1;
-+			Options::fpsAkimboRealistic = *value == 2;
-+		}
 +		// The smoke (original, modern): either button switches.
 +		else if (value == &Options::fpsSmoke)
 +		{
@@ -148736,11 +149082,8 @@ index 000000000..36e7efa7f
 +bool OptionsFirstPersonState::searchMatches(const SearchEntry &entry, const std::string &typed) const
 +{
 +	const OptionInfo &option = entry.option;
-+	const std::string gameKeyLabel = gameKeyName(option.id());
 +	std::string description;
-+	if (option.id() == "fpsCounter") description = tr("STR_FPS_FRAME_COUNTER_DESC");
-+	else if (option.id() == "FPS") description = tr("STR_FPS_FRAME_LIMIT_DESC");
-+	else if (option.id() != "fpsPreset" && option.id() != "fpsGraphicsDetail") description = tr((gameKeyLabel.empty() ? option.description() : gameKeyLabel) + "_DESC");
++	if (option.id() != "fpsPreset" && option.id() != "fpsGraphicsDetail") description = tr(optionHelpKey(option));
 +	std::string text = label(option) + " " + description + " " + std::string(tr(entry.heading));
 +	if (option.type() == OPTION_KEY) text += " " + keyName(*option.asKey());
 +	return FirstPerson::searchFinds(text, typed);
@@ -148786,16 +149129,13 @@ index 000000000..36e7efa7f
 +	if (!option && tooltip.empty()) tooltip = tr("STR_FPS_SEARCH_HINT"); // (a heading)
 +	if (option)
 +	{
-+		const std::string gameKeyLabel = gameKeyName(option->id());
 +		// A preset's line says what the one chosen now is (the graphics levels by the renderer, which they go by).
 +		static const char *const presetKeys[] = { "FAITHFUL", "EXTENDED", "TACTICUS", "XMBL", "FULLQOL", "FPS", "CUSTOM" };
 +		static const char *const detailKeys[] = { "LOW", "MEDIUM", "HIGH" };
 +		tooltip = option->id() == "fpsPreset" ? std::string(tr(std::string("STR_FPS_PRESET_") + presetKeys[std::clamp(Options::fpsPreset, 0, 6)] + "_DESC"))
 +			: option->id() == "fpsGraphicsDetail" ? std::string(tr(Options::fpsGraphicsDetail > 2 ? std::string("STR_FPS_GRAPHICS_DETAIL_CUSTOM_DESC")
 +				: std::string("STR_FPS_GRAPHICS_DETAIL_") + detailKeys[std::clamp(Options::fpsGraphicsDetail, 0, 2)] + (Options::fpsRenderer == 1 ? "_GPU_DESC" : "_CPU_DESC")))
-+			: option->id() == "fpsCounter" ? std::string(tr("STR_FPS_FRAME_COUNTER_DESC"))
-+			: option->id() == "FPS" ? std::string(tr("STR_FPS_FRAME_LIMIT_DESC"))
-+			: std::string(tr((gameKeyLabel.empty() ? option->description() : gameKeyLabel) + "_DESC"));
++			: std::string(tr(optionHelpKey(*option)));
 +	}
 +	_txtTooltip->setText(tooltip);
 +
@@ -149023,10 +149363,10 @@ index 000000000..a8baef76d
 +}
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 000000000..c687c9d2e
+index 000000000..3b7b54961
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,1000 @@
+@@ -0,0 +1,1003 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -149175,6 +149515,7 @@ index 000000000..c687c9d2e
 +		int frontal = -1; // (the body kept to its front and back drawings' outlines: 1; a big walker cut by its four drawings from front, back and sides: 2; a body shaped by those four, the diagonal ones rounding it: 3; separate raised outlines: 4; as ever: 0)
 +		int animated = -1; // (a body for each frame of the sprite's own animation, if it has one: 1 or nothing said; one body: 0; one body that rises, sinks and swells in a slow beat: 2)
 +		int relief = -1; // (the body is its one drawing given volume: 1; carved from its drawings: 0; nothing said: by what its drawings are)
++		int swarm = -1; // Separate flying insects, one animated cloud per sprite sheet.
 +		int picture = -1; // (no body: drawn as its picture, as with the setting off: 1; a body: 0; nothing said: by what its drawings are, see OutlineDrawnMost)
 +		int arms = -1; // (a bit each: 1 its arms outside the body, 2 coloured along their length, 4 painted by their own drawing alone, 8 posed on their bones, 16 the elbow of an arm that holds its item up where its drawing ends, 32 an arm that holds an item as long as its own drawing is; 0 as drawn)
 +		int standard = -1; // (a person: its body made the standard humanoid: 1; as its drawings alone leave it, as ever: 0)
@@ -149697,6 +150038,7 @@ index 000000000..c687c9d2e
 +					look.relief = shape == "relief" ? 1 : 0;
 +					look.smallTurret = shape == "turret" ? 1 : 0;
 +					look.boxTank = shape == "tank" ? 1 : 0;
++					look.swarm = shape == "swarm" ? 1 : 0;
 +					look.picture = shape == "picture" ? 1 : 0;
 +				}
 +				if (entry.tryRead("seeThrough", seeThrough)) look.shows = 100 - std::clamp(seeThrough, 0, 90);
@@ -149886,6 +150228,7 @@ index 000000000..c687c9d2e
 +			if (entry.second.frontal != -1) look.frontal = entry.second.frontal;
 +			if (entry.second.animated != -1) look.animated = entry.second.animated;
 +			if (entry.second.relief != -1) look.relief = entry.second.relief;
++			if (entry.second.swarm != -1) look.swarm = entry.second.swarm;
 +			if (entry.second.picture != -1) look.picture = entry.second.picture;
 +			if (entry.second.arms != -1) look.arms = entry.second.arms;
 +			if (entry.second.standard != -1) look.standard = entry.second.standard;

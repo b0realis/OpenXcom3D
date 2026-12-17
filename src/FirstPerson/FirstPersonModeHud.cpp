@@ -819,12 +819,12 @@ void FirstPersonMode::updateInfoPanel(BattleUnit *unit)
 	_barMorale->setValue(unit->getMorale());
 	_barMana->setMax(unit->getBaseStats()->mana);
 	_barMana->setValue(unit->getMana());
-	_barMana->setScale(statBarScale(_state, FirstPerson::STAT_MANA, unit->getBaseStats()->mana, _barMana->getWidth()));
+	_barMana->setScale(statBarScale(_state, unit->getBaseStats()->mana, _barMana->getWidth()));
 	const int panelMaxima[4] = { unit->getBaseStats()->tu, unit->getBaseStats()->stamina, unit->getBaseStats()->health, 100 };
 	Bar *panelBars[4] = { _barTimeUnits, _barEnergy, _barHealth, _barMorale };
 	for (int stat = 0; stat < 4; ++stat)
 	{
-		panelBars[stat]->setScale(statBarScale(_state, stat, panelMaxima[stat], panelBars[stat]->getWidth()));
+		panelBars[stat]->setScale(statBarScale(_state, panelMaxima[stat], panelBars[stat]->getWidth()));
 	}
 
 	updateCheatStats(unit, false);
@@ -1735,7 +1735,7 @@ void FirstPersonMode::updateSoldierCard()
 		_cardNumbers[stat]->setValue(values[stat]);
 		_cardBars[stat]->setMax(maxima[stat]);
 		_cardBars[stat]->setValue(values[stat]);
-		_cardBars[stat]->setScale(statBarScale(_state, stat, maxima[stat], _cardBars[stat]->getWidth()));
+		_cardBars[stat]->setScale(statBarScale(_state, maxima[stat], _cardBars[stat]->getWidth()));
 	}
 	_cardBars[2]->setValue2(unit->getStunlevel());
 	setGodModeStatColors(_state->getPalette(), _cardNumbers, _cardBars, 4, _statColors, _statBorders,

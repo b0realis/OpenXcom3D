@@ -166,6 +166,9 @@ struct HeldItem
 	float share = 1.0f;
 };
 
+/// Sparse flying insects. Returns null for a sheet without a usable cloud.
+std::unique_ptr<VoxelUnitModel> makeSwarm(std::vector<Uint8> picture, int tiles, int height, const SDL_Color *palette);
+
 /// Makes a unit's body from its parts' frames (and, for a unit drawn in parts, the parts laid over each other as the game
 /// draws them, each direction's: which part shows where), the items in its hands (right, left), its death frames, its
 /// corpse's picture on the map's floor and in the inventory (lying) and its walk frames; null if it has no torso.

@@ -225,7 +225,7 @@ public:
 	/// Do a shotgun's pellets and a volley's two rounds each land on their own (setting "Each pellet on its own")?
 	static bool eachPellet(BattlescapeState *state);
 	/// The scale a stat bar is drawn at, on the map or in 3D (setting "Stat bars").
-	static double statBarScale(BattlescapeState *state, int stat, int maximum, int barWidth);
+	static double statBarScale(BattlescapeState *state, int maximum, int barWidth);
 	/// A shotgun's pellet landed (see FirstPerson::pelletLanded): heard, a few to a volley, and marked in the 3D view.
 	static void pelletLanded(BattlescapeState *state, const Position &at, const Position &from, int impact, const BattleItem *weapon, const BattleItem *ammo, bool heard);
 	/// A round (or a thrown item) took a step (see FirstPerson::roundPassed): glass in a window's opening there breaks in the 3D view.
@@ -744,8 +744,8 @@ private:
 	Position _hiddenBlockFrom;                 // ... from which tile,
 	int _hiddenBlockDirection = -1;            // ... and which way (-1: none); held back while that unit stands there (see stepAllowed)
 	int _stepAllowedCache[8];                  // per frame: -1 unknown, 0 blocked, 1 allowed, 2 blocked for an unsafe landing (see landingSafe)
-	// a step off a ledge onto an unsafe landing (setting "Check the landing"): the edge warned about
-	// (the tile and direction), when, the keys let go since, and the next push confirmed
+	// Last drop warning. Directions 0..7 identify a ledge, DIR_DOWN a midair flight cutoff.
+	// An ordinary step needs a release before the next push can confirm it.
 	Position _unsafeFrom;
 	int _unsafeDirection = -1;
 	Uint32 _unsafeWarnedAt = 0;
@@ -850,12 +850,12 @@ private:
 
 	// ---- flying and falling ----
 
-	bool _landing = false;                              // flight switched off in the air: coming down a level at a time
+	bool _landing = false;                              // flight switched off in the air, ready to descend
 	const BattleUnit *_landingUnit = nullptr;           // the soldier landing (also while interrupted: another soldier looked through)
 	int _landingResumeTurn = 0;                         // held up (blocked, out of time units): the landing goes on from this turn
 	bool _landAfterStep = false;                        // flight off, stepping off a ramp's edge: land once there
 	int _fallFromZ = -1;                                // a step off a ledge: the level it was taken from (the game's fall is started for it)
-	BattleUnit *_dropUnit = nullptr;                    // setting "Fall when flight stops": a flyer falling, its flight off (see startDrop)
+	BattleUnit *_dropUnit = nullptr;                    // flyer subject to gravity until it lands (see startDrop)
 	struct Fall { int from, at; };                      // a fall watched: the level the faller went into the air at, the level they are at
 	std::map<const BattleUnit *, Fall> _falls;          // every fall of ours under way, in either view (see watchFalls)
 
@@ -1082,6 +1082,8 @@ private:
 	bool hurtThisBattle(const BattleUnit *unit) const;
 	/// Is the landing of a step off a ledge safe: ground to walk on, with a step leading out?
 	bool landingSafe(BattleUnit *unit, const Position &ahead) const;
+	/// Does this tile start a fall, allowing for ramps and ladders?
+	bool isDrop(const Tile *tile) const;
 	/// Would a step off a ledge land inside something: a unit the game knows of, or a solid block (GitHub issue #266)?
 	bool landingInside(BattleUnit *unit, const Position &ahead) const;
 	/// A push into a step off a ledge refused for an unsafe landing: the warning, or (pushed again) the go-ahead.

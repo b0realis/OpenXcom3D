@@ -231,14 +231,9 @@ void FirstPersonKillFeed::record(const BattleUnit *attacker, const BattleUnit &v
 }
 
 /**
- * What the feed calls a unit: what one can tell of it by its look (a player, GitHub issue #318: "generalized as 'muton' or
- * 'sectoid' unless the unit has visually DISTINCT visual for that unit (red dawn ganger from xcf obviously different from
- * red dawn lad). Otherwise, i shouldn't know if its a leader, OR soldier I shot"). X-COM's own (its soldiers, its tanks, a
- * unit that was its), a unit its mod shows by its whole name (showFullNameInAlienInventory) and every unit in the game's debug
- * mode by their own names (BattleUnit::getName). Any other by its look among every unit rule of the game: its race and its
- * armour's sprite sheet. Types that look alike and are called alike (a look of a type's own: X-Com Files' Red Dawn ganger and
- * lad) by that name; types that look alike and are called otherwise (a race's ranks drawn from one sheet: the Sectoid soldier,
- * leader and commander) by their race, or, the race untold, by the shortest of their names.
+ * Use personal names for soldiers and localized unit types for civilians and allies.
+ * Enemy ranks that share a race and sprite sheet stay hidden (#318) unless the
+ * mod or debug mode reveals full names. Visually distinct types keep their names.
  * @param unit The unit.
  * @param everything The game's debug mode.
  * @return Its name for the feed.
@@ -247,8 +242,20 @@ std::string FirstPersonKillFeed::seenName(const BattleUnit *unit, bool everythin
 {
 	Language *language = _game->getLanguage();
 	const Unit *rules = unit->getUnitRules();
-	if (everything || !rules || unit->getType() == "SOLDIER" || unit->getFaction() == FACTION_PLAYER || unit->getOriginalFaction() == FACTION_PLAYER
-		|| rules->getShowFullNameInAlienInventory(_game->getMod()))
+	if (!rules || unit->getType() == "SOLDIER") return unit->getName(language);
+
+	// Civilians and allies often have a translated occupation or species under
+	// a non-STR_ ID. BattleUnit::getName would only give their faction (#388).
+	if (unit->getOriginalFaction() != FACTION_HOSTILE)
+	{
+		const std::string &type = rules->getType();
+		const std::string name = language->getString(type);
+		if (!name.empty() && name != type) return name;
+		const std::string race = language->getString(rules->getRace());
+		if (!race.empty() && race != rules->getRace()) return race;
+		return language->getString("STR_UNKNOWN");
+	}
+	if (everything || unit->getFaction() == FACTION_PLAYER || rules->getShowFullNameInAlienInventory(_game->getMod()))
 	{
 		return unit->getName(language);
 	}

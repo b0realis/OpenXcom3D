@@ -3487,7 +3487,14 @@ bool FirstPersonMode::handleKey(Action *action, bool active)
 	if (key == Options::keyFpsFlare) { if (pressed) throwFlare(); return true; }
 	if (key == Options::keyFpsUp) { if (pressed) moveUpDown(_save->getSelectedUnit(), Pathfinding::DIR_UP, action, true); return true; }
 	if (key == Options::keyFpsDown) { if (pressed) moveUpDown(_save->getSelectedUnit(), Pathfinding::DIR_DOWN, action, true); return true; }
-	if (key == Options::keyFpsFlight) { if (pressed) toggleFlight(_save->getSelectedUnit()); return true; }
+	if (key == Options::keyFpsFlight)
+	{
+#if SDL_VERSION_ATLEAST(2, 0, 0)
+		if (event.key.repeat) return true; // Holding the key cannot confirm a drop.
+#endif
+		if (pressed) toggleFlight(_save->getSelectedUnit());
+		return true;
+	}
 	if (key != SDLK_UNKNOWN && key == Options::keyFpsTurret) { if (pressed) toggleTurret(_save->getSelectedUnit()); return true; }
 	if (key == Options::keyFpsFlashlight) { if (pressed) toggleFlashlight(); return true; }
 	if (key == Options::keyFpsSprint) { if (pressed) toggleSprint(); return true; }
@@ -4900,6 +4907,13 @@ void FirstPersonMode::updateIsoView()
 				_isoCalmSet = true;
 			}
 		}
+		// Follow an explicit OXCE focus change on the next picture. Scroll steps
+		// and manual level changes keep their own easing, even on a slow frame.
+		const bool snapFocus = map->getCamera()->takeFocusChange() && !Options::fpsIsoSmoothFocus;
+		const bool newFocus = snapFocus && !map->getProjectile() && map->getExplosions()->empty() && !actionCamera.framed;
+		if (newFocus) _isoHold = IsoHold(); // Don't wait out the previous burst on a new unit.
+		if (snapFocus) _isoCutSet = false; // Show the event's floor immediately.
+
 		// The shot camera (setting "3DIso shot camera"): a shot zoomed in on (1.6 times, up to 3) and followed, its blasts held
 		// a moment (IsoShotHold), then back to the zoom it set off from and the map's offset; a shot after it carries on.
 		IsoShotCamera &shotCamera = _isoShot;
@@ -4911,7 +4925,7 @@ void FirstPersonMode::updateIsoView()
 			// (a moment on the blast; in the enemy's turn up to 1.5 s, the zoom kept for its next shot, which often
 			// follows soon: zooming out and in again between them was a twitch, the owner's choice)
 			const Uint32 IsoShotHold = _save->getSide() == FACTION_PLAYER ? 350 : 1500;
-			if (!followed && shotCamera.phase != 0)
+			if ((!followed || newFocus) && shotCamera.phase != 0)
 			{
 				// (3D, the flight, the map or the setting off: back at once)
 				_isoZoomTarget = shotCamera.zoomBack;
@@ -4973,8 +4987,7 @@ void FirstPersonMode::updateIsoView()
 		_isoZoom += (_isoZoomTarget - _isoZoom) * isoCameraFollow(seconds, 12.0);
 		if (std::abs(_isoZoom - _isoZoomTarget) < 1e-3) _isoZoom = _isoZoomTarget;
 		_isoView->setIsoScale(map->getWidth(), map->getHeight(), (double)_isoView->getWidth() / map->getWidth() * _isoZoom);
-		// Smooth scrolling: the picture follows the map's own offset (whole pixels, in steps as the map scrolls, at once to a unit
-		// it centres on, a level's height on a level change) gliding, a little behind it (see FirstPersonView::setIsoShift).
+		// Smooth the map's whole-pixel scroll steps. Recentring is optional.
 		{
 			const Position actual = map->getCamera()->getMapOffset();
 			const double target[2] = { (double)actual.x, (double)actual.y };
@@ -4985,7 +4998,7 @@ void FirstPersonMode::updateIsoView()
 			// (the player dragging the map: the picture on the offset at once, the point taken staying under the mouse, as on the
 			// map; a player, GitHub issue #291: the unit's marker and the mouse moved ahead of the picture gliding after them)
 			const bool holding = _isoHold.on && !_isoHold.released;
-			const bool cut = (_isoHold.on && _isoHold.released) || (!holding && _state->_isMouseScrolling);
+			const bool cut = (_isoHold.on && _isoHold.released) || (!holding && (snapFocus || _state->_isMouseScrolling));
 			const double shownBefore[2] = { _isoShown[0], _isoShown[1] };
 			for (int axis = 0; axis < 2; ++axis)
 			{
@@ -5439,13 +5452,13 @@ void FirstPersonMode::drawIsoMapOverlay(bool atPicture)
 	if (move[0] || move[1])
 	{
 		const Position before = camera->getMapOffset();
-		camera->setMapOffset(Position(before.x + move[0], before.y + move[1], before.z));
+		camera->setMapOffset(Position(before.x + move[0], before.y + move[1], before.z), false);
 	}
 	map->draw();
 	if (move[0] || move[1])
 	{
 		const Position after = camera->getMapOffset(); // (as the draw left it, less the move)
-		camera->setMapOffset(Position(after.x - move[0], after.y - move[1], after.z));
+		camera->setMapOffset(Position(after.x - move[0], after.y - move[1], after.z), false);
 	}
 	_isoOverlayMoved[0] = move[0];
 	_isoOverlayMoved[1] = move[1];

@@ -462,12 +462,8 @@ bool chainRippleHolds(BattlescapeState *state);
 /// Setting "Each pellet on its own": do a shotgun's pellets and a volley's two rounds each land on
 /// their own (in either view), none lost when the lead pellet leaves the map?
 bool eachPellet(BattlescapeState *state);
-/// The stat bars (time units, energy, health, morale, mana: StatBar), setting "Stat bars": the scale,
-/// in pixels per point, a bar of this width is drawn at for a unit's maximum of the stat (the map's; the 3D view's alike):
-/// one, or fitted (one scale per stat for all the player's units, so the longest maximum fits and
-/// different maxima stay different lengths), or the bar full at the unit's own maximum.
-enum StatBar { STAT_TU, STAT_ENERGY, STAT_HEALTH, STAT_MORALE, STAT_MANA };
-double statBarScale(BattlescapeState *state, int stat, int maximum, int barWidth);
+/// Pixels per point for this unit's stat on a map, panel or card.
+double statBarScale(BattlescapeState *state, int maximum, int barWidth);
 /// Akimbo on the map (Ctrl and Shift held, a click on a hand's weapon): steps the soldier's two
 /// guns through firing together on the map, both at once, in turn, and not. True if it took the click.
 bool toggleMapAkimbo(BattlescapeState *state, BattleUnit *unit);
@@ -722,8 +718,7 @@ inline void chainLink(SavedBattleGame *, const Position &, int, bool) { }
 inline void chainSettled(SavedBattleGame *) { }
 inline bool chainRippleHolds(BattlescapeState *) { return false; }
 inline bool eachPellet(BattlescapeState *) { return false; }
-enum StatBar { STAT_TU, STAT_ENERGY, STAT_HEALTH, STAT_MORALE, STAT_MANA };
-inline double statBarScale(BattlescapeState *, int, int, int) { return 1.0; }
+inline double statBarScale(BattlescapeState *, int, int) { return 1.0; }
 inline bool toggleMapAkimbo(BattlescapeState *, BattleUnit *) { return false; }
 inline bool scannerIn3D(BattlescapeState *, BattleUnit *, BattleItem *) { return false; }
 inline void drawMapAkimbo(BattlescapeState *, BattleUnit *, Surface *, Surface *) { }

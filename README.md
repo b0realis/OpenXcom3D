@@ -43,7 +43,9 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 **But be careful!** It can be a traumatic experience.
 
-## 1.20 Experimental 5
+## 1.20 Experimental 6
+
+Try the Locusts in TWoTS or the Swarmids in The X-Com Files with **Voxel units** on. Circle the swarm in first person or rotate 3DIso to see individual insects in flight. The kill feed now names civilian and allied unit types when their mod supplies a translation.
 
 Chain explosions run more smoothly in first person and 3DIso. On Steam Deck, affected Mesa drivers use the faster display path from the first launch. Press **F7** twice to see frame time and rendering details below the minimap or camera window.
 
@@ -61,7 +63,7 @@ This build also fixes unseen fixed turrets interrupting hidden movement in The X
 
 **Shift+Q** opens the command wheel with a mouse. The wheel shows shot cost and TU left. An optional blue **Friendly fire?** prompt appears near the first-person crosshair when the preview puts a teammate at risk.
 
-Try the new first-person sprites for vehicles and turrets. With **Voxel units** off, walk around a vehicle and watch its turret turn. With the option on, look for changes to creature shapes and walking animations. [Test build and notes](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-5) · [Stable 1.19](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19)
+Try the new first-person sprites for vehicles and turrets. With **Voxel units** off, walk around a vehicle and watch its turret turn. With the option on, look for changes to creature shapes and walking animations. [Test build and notes](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-6) · [Stable 1.19](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19)
 
 ## New in 1.19
 

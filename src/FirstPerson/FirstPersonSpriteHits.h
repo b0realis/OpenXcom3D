@@ -116,6 +116,11 @@ bool viewCard(SavedBattleGame *save, const BattleUnit *unit, const FirstPersonVi
  */
 int unitViewRotation(const double eye[3], const double feet[3]);
 
+/// Shared by sprite drawing, silhouette tests and voxel capture.
+/// rows is the exclusive bottom of the capture, height is zero for natural scale.
+struct UnitFrameBounds { int rows, height; };
+UnitFrameBounds unitFrameBounds(const BattleUnit *unit);
+
 /// Placement shared by the rendered frame, its silhouette and reflections.
 struct HoverFit { int anchor; double scale; };
 HoverFit fitHoverSprite(int anchor, const Uint8 *pixels, int pitch, double room, double scale, bool wading = false,

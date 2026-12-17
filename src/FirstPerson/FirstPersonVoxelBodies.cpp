@@ -4923,6 +4923,28 @@ void lyingShape(VoxelUnitModel::FallShape &shape, const HeldItem &lying, float l
 	});
 }
 
+/// A solid cell only where there is a visible cube. Shared by falling bodies
+/// and flying insects so shots can pass through the gaps between them.
+void shapeHits(VoxelUnitModel::FallShape &shape)
+{
+	if (shape.colour.empty()) return;
+	const std::vector<float> *place[3] = { &shape.right, &shape.ahead, &shape.up };
+	int high[3];
+	for (int i = 0; i < 3; ++i)
+	{
+		const auto ends = std::minmax_element(place[i]->begin(), place[i]->end());
+		shape.hitFrom[i] = (int)std::floor(*ends.first);
+		high[i] = (int)std::floor(*ends.second);
+		shape.hitSize[i] = high[i] - shape.hitFrom[i] + 1;
+	}
+	shape.hits.assign((size_t)shape.hitSize[0] * shape.hitSize[1] * shape.hitSize[2], 0);
+	for (size_t k = 0; k < shape.colour.size(); ++k)
+	{
+		const int x = (int)std::floor(shape.right[k]) - shape.hitFrom[0], y = (int)std::floor(shape.ahead[k]) - shape.hitFrom[1], z = (int)std::floor(shape.up[k]) - shape.hitFrom[2];
+		shape.hits[((size_t)x * shape.hitSize[1] + y) * shape.hitSize[2] + z] = 1;
+	}
+}
+
 /// A wreck takes its picture's colours this deep under the skin the picture shows, voxels (see makeFalls).
 constexpr float WreckSkinDepth = 1.5f * VOXELSCALE;
 /// The fall a body takes: a shape for each of its death frames in turn (each frame's own picture given volume, upright
@@ -5042,25 +5064,7 @@ void makeFalls(VoxelUnitModel &model, const std::vector<std::vector<Uint8>> &dea
 	}
 	if (down.colour.empty() && !corpse.empty()) fallRelief(down, withoutOutline(corpse, FrameSize, FrameSize, palette), 90.0f, halfMost * 0.8f);
 	if (!down.colour.empty()) model.falls.push_back(std::move(down));
-	// What a shot meets of each (a unit going down is hit as it shows): the shape's cubes, in whole voxels.
-	for (VoxelUnitModel::FallShape &shape : model.falls)
-	{
-		const std::vector<float> *place[3] = { &shape.right, &shape.ahead, &shape.up };
-		int high[3];
-		for (int i = 0; i < 3; ++i)
-		{
-			const auto ends = std::minmax_element(place[i]->begin(), place[i]->end());
-			shape.hitFrom[i] = (int)std::floor(*ends.first);
-			high[i] = (int)std::floor(*ends.second);
-			shape.hitSize[i] = high[i] - shape.hitFrom[i] + 1;
-		}
-		shape.hits.assign((size_t)shape.hitSize[0] * shape.hitSize[1] * shape.hitSize[2], 0);
-		for (size_t k = 0; k < shape.colour.size(); ++k)
-		{
-			const int x = (int)std::floor(shape.right[k]) - shape.hitFrom[0], y = (int)std::floor(shape.ahead[k]) - shape.hitFrom[1], z = (int)std::floor(shape.up[k]) - shape.hitFrom[2];
-			shape.hits[((size_t)x * shape.hitSize[1] + y) * shape.hitSize[2] + z] = 1;
-		}
-	}
+	for (auto &shape : model.falls) shapeHits(shape);
 }
 
 /// The part each frame pixel shows, as the game lays the parts over each other (composite: its colour there is the top
@@ -6675,6 +6679,153 @@ static bool boxTank(const PartFrames &solid, int wanted, std::vector<Uint8> &own
 	return true;
 }
 
+#if VOXELSCALE == 1
+// A swarm has no front or sides to intersect. Each connected patch of ink
+// in the mod's first pose supplies one insect, with its own colour and path.
+// Generate the loop on the builder thread, never from the simulation RNG.
+std::unique_ptr<VoxelUnitModel> VoxelBodies::makeSwarm(std::vector<Uint8> picture, int tiles, int height, const SDL_Color *palette)
+{
+	if (picture.size() != FrameSize * FrameSize || (tiles != 1 && tiles != 2) || height < 6 || height > 32 || !palette)
+		return nullptr;
+	struct Insect { float x, y; Uint8 shell, wing; };
+	std::vector<Insect> insects;
+	auto light = [&](Uint8 index) {
+		const SDL_Color &c = palette[index];
+		return 3 * c.r + 6 * c.g + c.b;
+	};
+	// Eight neighbours keep diagonally drawn wings attached. Limit both the
+	// work and the geometry for modded sheets that contain solid artwork.
+	for (int start = 0; start < FrameSize * FrameSize; ++start)
+	{
+		if (!picture[start]) continue;
+		Uint8 shell = picture[start], wing = shell;
+		std::array<int, 32> patch;
+		patch[0] = start;
+		picture[start] = 0;
+		int count = 1, x = 0, y = 0;
+		for (int i = 0; i < count; ++i)
+		{
+			const int u = patch[i] % FrameSize, v = patch[i] / FrameSize;
+			x += u;
+			y += v;
+			for (int row = std::max(0, v - 1); row <= std::min(FrameSize - 1, v + 1); ++row)
+				for (int col = std::max(0, u - 1); col <= std::min(FrameSize - 1, u + 1); ++col)
+				{
+					const int at = row * FrameSize + col;
+					const Uint8 ink = picture[at];
+					if (!ink) continue;
+					if (count == (int)patch.size()) return nullptr;
+					patch[count++] = at;
+					picture[at] = 0;
+					if (light(ink) < light(shell)) shell = ink;
+					if (light(ink) > light(wing)) wing = ink;
+				}
+		}
+		if (insects.size() >= 96) return nullptr;
+		insects.push_back({float(x) / count, float(y) / count, shell, wing});
+	}
+	if (insects.size() < 3) return nullptr;
+
+	// A distant insect may be a single dot. Borrow its wing highlight
+	// from the same colour ramp in this drawing so the wings still read.
+	Uint8 highlights[16] = {};
+	for (const auto &bug : insects)
+	{
+		Uint8 &ink = highlights[bug.wing >> 4];
+		if (!ink || light(bug.wing) > light(ink)) ink = bug.wing;
+	}
+	for (auto &bug : insects)
+		if (bug.wing == bug.shell) bug.wing = highlights[bug.shell >> 4];
+
+	// Preserve the spread of the drawing. Distribute depth along a chord
+	// of the footprint, with space for a small orbit and beating wings.
+	const auto xs = std::minmax_element(insects.begin(), insects.end(), [](const Insect &a, const Insect &b){ return a.x < b.x; });
+	const auto ys = std::minmax_element(insects.begin(), insects.end(), [](const Insect &a, const Insect &b){ return a.y < b.y; });
+	const float width = xs.second->x - xs.first->x, tall = ys.second->y - ys.first->y;
+	if (width < 1 || tall < 1) return nullptr;
+	auto model = std::make_unique<VoxelUnitModel>();
+	model->unit = 0.75f;
+	model->swarm = true;
+	model->highest = (float)height;
+	model->frames.resize(AnimFrames);
+	const float step = model->unit * Cell;
+	const float radius = 8 * tiles / step - 8; // orbital travel plus the longest wing
+	const float altitude = height / step;
+	constexpr float wave[] = {0, 0.7071f, 1, 0.7071f, 0, -0.7071f, -1, -0.7071f};
+	for (int frame = 0; frame < AnimFrames; ++frame)
+	{
+		auto &shape = model->frames[frame];
+		const size_t cells = insects.size() * 40;
+		shape.right.reserve(cells);
+		shape.ahead.reserve(cells);
+		shape.up.reserve(cells);
+		shape.colour.reserve(cells);
+		for (int i = 0; i < (int)insects.size(); ++i)
+		{
+			const auto &bug = insects[i];
+			const float lateral = 1.8f * ((bug.x - xs.first->x) / width - 0.5f);
+			// A golden-ratio step separates neighbours in depth. Stagger
+			// orbits and wing beats independently to avoid a pulsing sheet.
+			const float depth = 2 * std::fmod((i + 1) * 0.618034f, 1.0f) - 1;
+			const int phase = (i * 3 + (i % 2 ? frame : 8 - frame)) & 7;
+			const float x = radius * lateral + 3 * wave[phase];
+			const float y = radius * depth * std::sqrt(1 - lateral * lateral) + 3 * wave[(phase + 2) & 7];
+			const float z = 5 + (altitude - 10) * (ys.second->y - bug.y) / tall + 1.5f * wave[(phase + i / 2) & 7];
+			const int yaw = (i * 5 + (phase >= 4 ? 1 : 0)) & 7;
+			const float dx = wave[yaw], dy = wave[(yaw + 2) & 7];
+			auto cube = [&](int across, int along, int up, Uint8 colour) {
+				shape.right.push_back((x + across * dy + along * dx) * Cell);
+				shape.ahead.push_back((y - across * dx + along * dy) * Cell);
+				shape.up.push_back((z + up) * Cell);
+				shape.colour.push_back(colour);
+			};
+			// Thorax, segmented abdomen, eyes, tucked legs and swept wings.
+			cube(0, 2, 1, bug.shell);
+			cube(0, 2, 0, bug.shell);
+			for (int k = -1; k <= 1; ++k)
+			{
+				cube(0, k, 0, bug.shell);
+				cube(0, k, 1, bug.shell);
+			}
+			cube(0, -2, 0, bug.shell);
+			cube(0, -2, 1, bug.wing);
+			cube(0, 0, 2, bug.shell);
+			cube(0, -3, 0, bug.shell);
+			const int beat = (int)wave[(2 * phase + (i & 2)) & 7];
+			for (int side : {-1, 1})
+			{
+				cube(side, 2, 1, bug.wing);
+				cube(side, 1, 1, bug.shell);
+				cube(side, 1, -1, bug.shell);
+				cube(side, -1, -1, bug.shell);
+				cube(side, 1, 0, bug.shell);
+				cube(side, 0, 0, bug.shell);
+				cube(side, -1, 0, bug.shell);
+				cube(side, 0, 1, bug.shell);
+				cube(2 * side, 0, 1 + beat, bug.wing);
+				cube(2 * side, -1, 1 + beat, bug.wing);
+				cube(3 * side, 0, 1 + 2 * beat, bug.wing);
+				cube(3 * side, -1, 1 + 2 * beat, bug.wing);
+				cube(3 * side, -2, 1 + 2 * beat, bug.wing);
+				cube(4 * side, -1, 1 + 2 * beat, bug.wing);
+			}
+		}
+		shapeHits(shape);
+	}
+	// The renderer and shot tests use frames. Keep the rest pose for callers
+	// that sample the static body, such as shadows and impact particles.
+	const auto &rest = model->frames.front();
+	model->right = rest.right;
+	model->ahead = rest.ahead;
+	model->up = rest.up;
+	model->part.assign(rest.colour.size(), VoxelUnitModel::Torso);
+	model->colourStep = 1;
+	model->colours = rest.colour;
+	model->addedFrom = rest.colour.size();
+	return model;
+}
+#endif
+
 std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCount], const std::vector<Uint8> composite[8], const HeldItem items[2],
 	const std::vector<std::vector<Uint8>> &deaths, const std::vector<Uint8> &corpse, const HeldItem &lying, const WalkFrames &walks, bool aiming, const Routine &routine,
 	const SDL_Color *palette)
@@ -8170,6 +8321,7 @@ const VoxelUnitModel::FallShape *VoxelUnitModel::fallAt(double progress) const
  */
 bool VoxelUnitModel::hitAt(float across, float along, float height, int direction, bool level) const
 {
+	if (swarm && !frames.empty()) return frames.front().hitAt(across, along, height);
 	const int x = (int)std::floor(across) - hitFrom[0], y = (int)std::floor(along) - hitFrom[1], z = (int)std::floor(height) - hitFrom[2];
 	if (hits.empty() || x < 0 || y < 0 || z < 0 || x >= hitSize[0] || y >= hitSize[1] || z >= hitSize[2]) return false;
 	return hits[((size_t)x * hitSize[1] + y) * hitSize[2] + z] >> ((level ? 0 : 8) + direction) & 1;
