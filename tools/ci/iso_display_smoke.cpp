@@ -1,5 +1,6 @@
 #include "Engine/Palette.h"
 #include "Savegame/BattleItem.h"
+#include "Savegame/BattleUnitStatistics.h"
 #include "Savegame/Tile.h"
 #include "Battlescape/TileEngine.h"
 #include "Battlescape/UnitSprite.h"
@@ -2976,6 +2977,7 @@ static void checkTurretSprites()
 	ModScript::BattleUnitScripts scripts{mod.getScriptGlobal(), &mod, "unit"};
 	YAML::YamlRootNodeReader node(YAML::YamlString("type: TEST_ARMOR\n"), "turret sprite");
 	(armor.*member(TestSpriteScripts{})).load("TEST_ARMOR", node, scripts);
+	mod.getScriptGlobal()->endLoad(); // install the event terminators before drawing, as in a loaded game
 	auto &sets = mod.*member(TestSheets{});
 	for (const char *name : {"HANDOB.PCK", "SMOKE.PCK", "DETBLOB.DAT", "TEST.PCK"})
 		sets[name] = new SurfaceSet(32, 40);
@@ -3209,6 +3211,12 @@ int main(int argc, char **argv)
 		checkVoxelWalk();
 		checkVoxelHighlights(argv[1]);
 		checkTurretSprites();
+		// Old saves and partial reports may omit the enum fields.
+		YAML::YamlRootNodeReader record(YAML::YamlString("id: 42\n"), "partial kill record");
+		BattleUnitKills loaded(record);
+		require(loaded.id==42 && loaded.status==STATUS_IGNORE_ME && loaded.faction==FACTION_HOSTILE
+			&& loaded.side==SIDE_FRONT && loaded.bodypart==BODYPART_HEAD && loaded.mission==0 && loaded.turn==0,
+			"Missing kill record fields did not keep their defaults");
 		checkCorrosion();
 		checkCorpseAndHudArt();
 		checkImpactBarriers();

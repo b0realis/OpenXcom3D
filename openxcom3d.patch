@@ -152337,6 +152337,19 @@ index ecc040fb6..e4005c700 100644
  	/// Get turn when unit was scanned by the motion scanner.
  	int getScannedTurn() const { return _scannedTurn; }
  	/// Set turn when unit was scanned by the motion scanner.
+diff --git a/src/Savegame/BattleUnitStatistics.h b/src/Savegame/BattleUnitStatistics.h
+index 9dbdd03ea..aa97118aa 100644
+--- a/src/Savegame/BattleUnitStatistics.h
++++ b/src/Savegame/BattleUnitStatistics.h
+@@ -292,7 +292,7 @@ struct BattleUnitKills
+ 		}
+ 	}
+ 
+-	BattleUnitKills(const YAML::YamlNodeReader& reader) { load(reader); }
++	BattleUnitKills(const YAML::YamlNodeReader& reader) : BattleUnitKills() { load(reader); }
+ 	BattleUnitKills(): faction(FACTION_HOSTILE), status(STATUS_IGNORE_ME), mission(0), turn(0), id(0), side(SIDE_FRONT), bodypart(BODYPART_HEAD) { }
+ 	~BattleUnitKills() { }
+ };
 diff --git a/src/Savegame/HitLog.cpp b/src/Savegame/HitLog.cpp
 index 9bd96923e..cdf880271 100644
 --- a/src/Savegame/HitLog.cpp
