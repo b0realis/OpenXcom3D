@@ -87,6 +87,8 @@ FIELD(_isoKeys, std::vector<Uint32>);
 FIELD(_isoMarkDepth, std::vector<float>);
 FIELD(_ufoLightsOn, bool);
 FIELD(_snapshotTrackReady, bool);
+FIELD(_chainHeld, FirstPerson::ChainHeldTiles);
+FIELD(_ufoDataSets, std::set<std::string>);
 FIELD(_smokeCullDepth, std::vector<float>);
 FIELD(_roll, double);
 FIELD(_glowMask, std::vector<Uint8>);
@@ -317,6 +319,121 @@ static void checkFloorMarkings(Game &game)
 	std::cout << "ROAD_MARKINGS_OK: both axes, shaded lines, diagonal join and grid\n";
 }
 
+// Authored edge pixels, a transport ramp split across three tiles and a
+// chain blast crossing the join between a landing site and a UFO deck.
+static void checkTerrainJoins(Game &game)
+{
+	auto &lofts = *const_cast<std::vector<Uint16> *>(game.getMod()->getVoxelData());
+	const auto original = lofts;
+	lofts.assign(7*16, 0);
+	for (int y=0; y<16; ++y)
+	{
+		lofts[16+y]=0x8000;
+		lofts[32+y]=0xffff;
+		if (y!=3) lofts[(3+y/4)*16+y]=0xffff;
+	}
+	SurfaceSet sheet(32,40);
+	MapDataSet outside("TEST_OUTSIDE"), ship("TEST_SHIP");
+	outside.*member(TileSheet{})=&sheet;
+	ship.*member(TileSheet{})=&sheet;
+	MapData west(&outside), ramp(&outside), ground(&outside), deck(&ship), hull(&ship);
+	west.setObjectType(O_WESTWALL);
+	west.setBlockValue(0,1,0,0,0,0); // opaque wall, not a glass pane
+	hull.setObjectType(O_WESTWALL);
+	ramp.setObjectType(O_OBJECT);
+	ground.setLoftID(2,0);
+	deck.setLoftID(2,0);
+	for (int z=0; z<12; ++z) { west.setLoftID(1,z); hull.setLoftID(1,z); }
+	for (int i=0; i<4; ++i) sheet.addFrame(i);
+	for (int f=0; f<8; ++f)
+	{
+		ramp.setSprite(f,1);
+		ground.setSprite(f,2);
+		deck.setSprite(f,3);
+	}
+	for (int row=0; row<40; ++row)
+		for (int col=0; col<32; ++col)
+			for (int f=1; f<4; ++f) sheet.getFrame(f)->setPixel(col,row,32*f+3);
+	for (int y=0; y<16; ++y)
+		for (int z=0; z<24; ++z)
+			sheet.getFrame(0)->setPixel(15-y,24+y/2-z,z==16 ? 77 : 110+y);
+	{
+		FirstPersonView view(&game,128,72,0,0);
+		const auto *wall=(view.*member(DoorModel{}))(&west,0,false,false);
+		for (int y=0; y<16; ++y)
+		{
+			require(wall->color[16][y][0]==77,"Broken wall trim");
+			require(wall->color[12][y][0]==110+y,"West face lost a column");
+		}
+	}
+	for (int base : {0,8,16})
+	{
+		ramp.setYOffset(base);
+		ramp.setTerrainLevel(-base-4);
+		for (int z=0; z<12; ++z) ramp.setLoftID(z>=base/2 && z<base/2+4 ? 3+z-base/2 : 0,z);
+		FirstPersonView view(&game,128,72,0,0);
+		const auto *model=(view.*member(DoorModel{}))(&ramp,1,false,false);
+		for (int z=0; z<24; ++z)
+			for (int y=0; y<16; ++y)
+				for (int x=0; x<16; ++x)
+					require(bool(model->color[z][y][x])==(z/2==base/2+y/4),"Ramp tread has a slit or added thickness");
+		require(!lofts[3*16+3],"Ramp changed collision data");
+	}
+	// A gap in both the artwork and the shape must survive.
+	sheet.getFrame(1)->setPixel(16,26,0);
+	sheet.getFrame(1)->setPixel(16,27,0);
+	{
+		FirstPersonView view(&game,128,72,0,0);
+		const auto *model=(view.*member(DoorModel{}))(&ramp,1,false,false);
+		require(!model->color[17][3][3],"Filled an unpainted opening");
+	}
+
+	const bool flash=Options::fpsObstacleFlash;
+	Options::fpsObstacleFlash=false;
+	for (int size : {4,48})
+	{
+		Language language;
+		SavedBattleGame save(game.getMod(),&language,true);
+		save.initMap(size,size,2);
+		const int site=size*size-3, source=site+1, roof=site+size*size;
+		save.getTile(site)->setMapData(&ground,0,0,O_FLOOR);
+		save.getTile(site)->setMapData(&hull,0,0,O_WESTWALL);
+		save.getTile(source)->setMapData(&deck,0,0,O_FLOOR);
+		save.getTile(roof)->setMapData(&deck,0,0,O_FLOOR);
+		FirstPersonView view(&game,128,72,0,0);
+		view.setSavedBattleGame(&save);
+		(view.*member(_ufoDataSets{})).insert("TEST_SHIP");
+		auto snapshot=[&](){ (view.*member(SnapshotTiles{}))(); };
+		auto paint=[&](){ return (view.*member(TileViews{}))[site].part[O_FLOOR]->color[1][8][8]; };
+		auto indoors=[&](){ return (view.*member(TileLights{}))[site].roofed; };
+		snapshot(); snapshot();
+		require(indoors() && paint()==99,"Missing initial roof or hull floor");
+		std::vector<int> entries(size*size*2,-1);
+		entries[roof]=entries[source]=0;
+		std::vector<FirstPerson::ChainHeldTile> held(1);
+		held.front().parts[O_FLOOR]=&deck;
+		held.front().revealAt=100;
+		view.*member(_chainHeld{})=FirstPerson::ChainHeldTiles(&entries,&held,50);
+		save.getTile(roof)->destroy(O_FLOOR,TILE);
+		save.getTile(source)->setMapData(nullptr,-1,-1,O_FLOOR);
+		snapshot();
+		require(indoors() && paint()==99,"Chain exposed damage ahead of the visible blast");
+		view.*member(_chainHeld{})={};
+		// In play the chain forces full scans until its last held tile has cleared.
+		view.*member(_snapshotTrackReady{})=false;
+		snapshot();
+		require(!indoors() && paint()==67,"Destroyed roof or deck still affects a neighbour");
+		save.getTile(source)->setMapData(&deck,0,0,O_FLOOR);
+		snapshot();
+		require(paint()==99,"New deck did not refresh its neighbour");
+	}
+	Options::fpsObstacleFlash=flash;
+	outside.*member(TileSheet{})=nullptr;
+	ship.*member(TileSheet{})=nullptr;
+	lofts=original;
+	std::cout << "TERRAIN_JOINS_OK: wall trim, three ramp sections, openings, roof and deck damage, tracked and full snapshots\n";
+}
+
 static void checkRendererCaches(Game &game);
 static void checkBloodGuess(Game &game);
 
@@ -483,6 +600,7 @@ static void checkDamageLabels(const std::string &dataFolder)
 	Mod *mod=new Mod; game.*member(GameMod{})=mod;
 	checkFloorMarkings(game);
 	checkRendererCaches(game);
+	checkTerrainJoins(game);
 	checkBloodGuess(game);
 	Font *font=new Font; font->loadTerminal(); (mod->*member(ModFonts{}))["FONT_SMALL"]=font;
 	SDL_Color palette[256] = {};

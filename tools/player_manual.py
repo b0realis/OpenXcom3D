@@ -360,7 +360,7 @@ CHAPTERS = [
          ('F5  /  F9  /  F7', 'Quick save, quick load or cycle the frame counter.'),
      ], 'The alphabetical index is on the last page. For the full set of optional bindings, search the online play guide for the action name.', 'Alt,Ctrl+H,F7,HUD,Quick load,Quick save,Shift+Q,Shortcuts'),
     ('sources', 'Credits and further reading',
-     'OpenXcom3D is the work of b0realis and mumble. It builds on the original games by MicroProse and the work of the OpenXcom and OpenXcom Extended teams.',
+     'The OpenXcom3D 1.20 team is b0realis, mumble, tapahob, Spinx42, SufferNot. We build on the original MicroProse games and the work of the OpenXcom and OpenXcom Extended teams.',
      'piratez_earth_orbit.png', 'Earth from orbit in X-Piratez. This view also supplies the cover of this manual.', [
          ('Contributors', 'Thanks to tapahob for the Counter-Strike-style kill feed in pull request #314, to the artists and authors of the mods shown here, and to the players who supplied screenshots, saves and performance reports.'),
          ('The archives', 'The account of the Geneva meeting comes from the UFO Defense manual. The second campaign draws on the Terror from the Deep manual. The creature notes are paraphrased from the two games’ UFOPaedia entries. The Triton logbook line is original to this guide.'),
@@ -407,7 +407,7 @@ LINKS = {
     'x-files': [('The X-Com Files on mod.io', 'https://mod.io/g/openxcom/m/the-x-com-files'),
                 ('Author’s notes', 'https://github.com/SolariusScorch/XComFiles')],
     'inside-oxce': [('OpenXcom3D source', PROJECT), ('Engine patch', PROJECT + '/blob/main/openxcom3d.patch')],
-    'setup': [('OpenXcom3D 1.20 downloads', PROJECT + '/releases/tag/v1.20-experimental-6'),
+    'setup': [('OpenXcom3D 1.20 downloads', PROJECT + '/releases/tag/v1.20'),
               ('Installation guide', SITE + '#install')],
     'trouble': [('Issue tracker', PROJECT + '/issues'), ('Play guide', SITE)],
     'sources': [('UFO Defense manual', 'https://cdn.akamai.steamstatic.com/steam/apps/7760/manuals/x-com%20ufo%20defense%20manual.pdf#page=13'),

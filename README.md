@@ -8,7 +8,7 @@
 
 ![Night, through a soldier's eyes](docs/screenshots/night.png)
 
-*UFO: Enemy Unknown* (X-COM: UFO Defense, 1994) is perhaps the greatest game of all time. OpenXcom3D adds a first-person 3D battlescape to **OpenXcom Extended**: you can switch between the isometric map and your soldier's view at any moment, and walk, fight and die in it. The latest stable release is **[1.19 — polish & couch](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19)** for Linux, Windows, Steam Deck and macOS.
+*UFO: Enemy Unknown* (X-COM: UFO Defense, 1994) is perhaps the greatest game of all time. OpenXcom3D adds a first-person 3D battlescape to **OpenXcom Extended**: you can switch between the isometric map and your soldier's view at any moment, and walk, fight and die in it. The latest stable release is **[1.20 — Into the swarm](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20)** for Linux, Windows, Steam Deck and macOS.
 
 **Both games are supported,** *UFO: Enemy Unknown* and *X-COM: Terror From The Deep*, and the big mods built on OXCE run in it too (XPiratez is played and tested here).
 
@@ -43,7 +43,9 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 **But be careful!** It can be a traumatic experience.
 
-## 1.20 Experimental 6
+## 1.20 · Into the swarm
+
+[![Swarmids, Chem Town, Locusts and the underwater command wheel](pages/img/gallery/into-the-swarm.png)](docs/releases/v1.20.md)
 
 Try the Locusts in TWoTS or the Swarmids in The X-Com Files with **Voxel units** on. Circle the swarm in first person or rotate 3DIso to see individual insects in flight. The kill feed now names civilian and allied unit types when their mod supplies a translation.
 
@@ -63,7 +65,7 @@ This build also fixes unseen fixed turrets interrupting hidden movement in The X
 
 **Shift+Q** opens the command wheel with a mouse. The wheel shows shot cost and TU left. An optional blue **Friendly fire?** prompt appears near the first-person crosshair when the preview puts a teammate at risk.
 
-Try the new first-person sprites for vehicles and turrets. With **Voxel units** off, walk around a vehicle and watch its turret turn. With the option on, look for changes to creature shapes and walking animations. [Test build and notes](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-6) · [Stable 1.19](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.19)
+Try the new first-person sprites for vehicles and turrets. With **Voxel units** off, walk around a vehicle and watch its turret turn. With the option on, look for changes to creature shapes and walking animations. [Download 1.20](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20) · [Changes since 1.19](docs/releases/v1.20.md)
 
 ## New in 1.19
 
@@ -236,4 +238,4 @@ The original games and their data belong to their owners. OpenXcom, OpenXcom Ext
 
 I wish you all health, and enjoy playing.
 
-*OpenXcom3D team: b0realis, mumble*
+*OpenXcom3D team · b0realis, mumble, tapahob, Spinx42, SufferNot*

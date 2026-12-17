@@ -387,6 +387,63 @@ bool paintStripedFloor(FirstPersonView::VoxelModel &model, const Surface &sprite
 	return true;
 }
 
+// Only a complete west face proves which side of the centre pixel to use.
+// Its sixteen columns run from 15 to 0, mirroring a north wall's 16 to 31.
+// Sampling 16 to 1 instead cuts off the last column and staggers the trim.
+bool completeWestFace(const MapData &part, const std::vector<Uint16> &lofts, const Surface &art)
+{
+	if (art.getWidth() != 32 || art.getHeight() != 40 || part.getYOffset() != 0) return false;
+	for (int frame = 1; frame < 8; ++frame)
+		if (part.getSprite(frame) != part.getSprite(0)) return false;
+	for (int layer = 0; layer < 12; ++layer)
+	{
+		const size_t start = part.getLoftID(layer) * 16;
+		if (start + 16 > lofts.size()) return false;
+		for (int y = 0; y < 16; ++y)
+			if (!(lofts[start + y] & 0x8000)) return false;
+	}
+	for (int along = 0; along < 16; ++along)
+	{
+		const int column = 15 - along, top = 1 + along / 2;
+		if (art.getPixel(column, top - 1)) return false;
+		for (int row = top; row < top + 24; ++row)
+			if (!art.getPixel(column, row)) return false;
+	}
+	return true;
+}
+
+// The transport ramp is a thin sheet of four equal treads. The first
+// LOFT strip has only three rows, leaving a slit across the whole ramp.
+// Require that exact profile and a painted tread across the missing row.
+// This affects the view alone. The shared collision templates stay intact.
+int rampSeamLayer(const MapData &part, const std::vector<Uint16> &lofts, const Surface &art)
+{
+	const int base = -part.getTerrainLevel() - 4;
+	if ((base != 0 && base != 8 && base != 16) || part.getYOffset() != base
+		|| part.getTUCost(MT_WALK) >= Pathfinding::INVALID_MOVE_COST || part.getBigWall()
+		|| part.isGravLift() || part.isDoor() || part.isUFODoor()) return -1;
+
+	for (int layer = 0; layer < 12; ++layer)
+	{
+		const size_t start = part.getLoftID(layer) * 16;
+		if (start + 16 > lofts.size()) return -1;
+		for (int y = 0; y < 16; ++y)
+		{
+			const bool tread = y != 3 && layer == base / 2 + y / 4;
+			if (lofts[start + y] != (tread ? 0xffff : 0)) return -1;
+		}
+	}
+	// A tread is two voxels high. Some mods draw it one row lower.
+	for (int row : { 23, 24 })
+	{
+		bool painted = true;
+		for (int x = 0; x < 16; ++x)
+			painted = painted && art.getPixel(16 + x - 3, row + (x + 3) / 2);
+		if (painted) return base / 2;
+	}
+	return -1;
+}
+
 /**
  * Recolours the top of a thin plate (a floor, a roof) that the art draws as a raised slab. On
  * such a sprite the plate's top, projected where its voxels really are, lands on the slab's
@@ -5653,6 +5710,11 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 		}
 	}
 
+	const int artOrigin = wallPlane == 0 && !shape && !glassColors && !hasHollows
+		&& completeWestFace(*mapData, *loftData, *sprite) ? 15 : 16;
+	const int rampLayer = mapData->getObjectType() == O_OBJECT && !shape && !leafLayers && !cutout
+		&& !doorRemains && !glassColors && !hasHollows ? rampSeamLayer(*mapData, *loftData, *sprite) : -1;
+
 	// Go through the tile's voxels, layer by layer from the bottom (z), row by row from the
 	// north (y), west to east (x).
 	const int yOffset = mapData->getYOffset();
@@ -5668,7 +5730,8 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 		for (int y = 0; y < Position::TileXY; ++y)
 		{
 			const bool leafLayer = (leafLayers >> (z / 2)) & 1; // (made from the art: see leafLayers)
-			const Uint16 loftRow = solidShape || leafLayer ? shapeRows[z][y] : voxelsSetAside ? (Uint16)0 : (*loftData)[loftStart + y];
+			const Uint16 loftRow = solidShape || leafLayer ? shapeRows[z][y] : voxelsSetAside ? (Uint16)0
+				: (y == 3 && z / 2 == rampLayer) ? (Uint16)0xffff : (*loftData)[loftStart + y];
 			if (!loftRow)
 			{
 				continue;
@@ -5690,7 +5753,7 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 				// colour of the front one, the one the art shows (hence colorHiddenSides).
 				// (a wall drawn flat: every layer as the one on the tile's edge, see wallPlane)
 				const int artX = wallPlane == 0 ? 0 : x, artY = wallPlane == 1 ? 0 : y;
-				const int spriteX = std::clamp(16 + artX - artY, 0, sprite->getWidth() - 1);
+				const int spriteX = std::clamp(artOrigin + artX - artY, 0, sprite->getWidth() - 1);
 				const int spriteY = 24 + (artX + artY) / 2 - z + yOffset;
 
 				// The pixel's colour, or if the art left it transparent the nearest drawn pixel
@@ -5768,7 +5831,7 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 				{
 					const int artX = wallPlane == 0 ? 0 : x, artY = wallPlane == 1 ? 0 : y;
 					if (!onTop(x, y, z) || ((artX + artY) & 1) || (((model.glass[z][y] | model.clear[z][y] | model.lookOnly[z][y]) >> x) & 1)) continue;
-					const int spriteX = std::clamp(16 + artX - artY, 0, sprite->getWidth() - 1), spriteY = 24 + (artX + artY) / 2 - z + yOffset;
+					const int spriteX = std::clamp(artOrigin + artX - artY, 0, sprite->getWidth() - 1), spriteY = 24 + (artX + artY) / 2 - z + yOffset;
 					if (spriteY < 1 || spriteY > sprite->getHeight()) continue;
 					const Uint8 above = sprite->getPixel(spriteX, spriteY - 1), own = taken[z][y][x];
 					if (!above || above == own) continue;
@@ -7065,6 +7128,20 @@ void FirstPersonView::snapshotTiles()
 			_snapshotChanged.clear();
 		}
 	}
+	// A neighbouring tile can keep the same parts while losing the deck
+	// that supplied its paint. Collect only actual floor changes, in both
+	// snapshot paths. Resolve their joins after all parts have advanced.
+	std::vector<int> changedFloors;
+	auto notice = [&](int index, Tile *tile) {
+		const MapData *before = _partsLastFrame[O_FLOOR][index];
+		const bool changed = noticeTileChanges(index, tile);
+		if (changed && before != _partsLastFrame[O_FLOOR][index])
+		{
+			_partMemos[index][O_OBJECT].frame = -1; // foliage depends on the floor beneath it
+			if (!_ufoDataSets.empty()) changedFloors.push_back(index);
+		}
+		return changed;
+	};
 	bool roofsAgain = true;
 	if (tracked)
 	{
@@ -7075,7 +7152,7 @@ void FirstPersonView::snapshotTiles()
 		{
 			Tile *tile = _save->getTile(index);
 			_objectBehind[index] = tile->isBackTileObject(O_OBJECT) ? 1 : 0;
-			const bool changed = noticeTileChanges(index, tile);
+			const bool changed = notice(index, tile);
 			partsChanged = partsChanged || changed;
 			if (changed || _tileMemos[index].restless)
 			{
@@ -7165,7 +7242,7 @@ void FirstPersonView::snapshotTiles()
 			bool changed = true;
 			if (trackWalls)
 			{
-				changed = noticeTileChanges(index, tile);
+				changed = notice(index, tile);
 			}
 			else
 			{
@@ -7192,6 +7269,23 @@ void FirstPersonView::snapshotTiles()
 			_tileLights[index] = { tileView.light, tileView.ufoGlow, tileView.discovered, false };
 		}
 	}
+	for (int index : changedFloors)
+	{
+		const Position at = _save->getTile(index)->getPosition();
+		for (const Position &offset : { Position(-1,0,0), Position(1,0,0), Position(0,-1,0), Position(0,1,0), Position(0,0,1) })
+		{
+			Tile *nearby = _save->getTile(at + offset);
+			if (!nearby) continue;
+			const int other = _save->getTileIndex(at + offset);
+			TileMemo &memo = _tileMemos[other];
+			// Horizontal neighbours borrow deck paint. Only the tile above
+			// can change from an interior ceiling to an exposed underside.
+			if (offset.z ? !memo.hullFloorOf : !memo.paintParts[O_FLOOR]) continue;
+			if (offset.z) memo.hullFloorOf = nullptr;
+			else memo.paintParts = {};
+			snapshotTile(other, nearby, true);
+		}
+	}
 	if (roofsAgain)
 	{
 		// Which tiles have a roof over them (see indoorsAt): a floor or an object on any level above,
@@ -7206,8 +7300,8 @@ void FirstPersonView::snapshotTiles()
 				for (int index = column + tileCount - tilesPerLevel; index >= 0; index -= tilesPerLevel)
 				{
 					_tileLights[index].roofed = roofAbove;
-					const Tile *tile = _save->getTile(index);
-					roofAbove = roofAbove || tile->getMapData(O_FLOOR) || tile->getMapData(O_OBJECT);
+					// The simulation can already be past the visible chain reaction.
+					roofAbove = roofAbove || _partsLastFrame[O_FLOOR][index] || _partsLastFrame[O_OBJECT][index];
 				}
 			}
 		}, 512);
@@ -7555,7 +7649,7 @@ void FirstPersonView::snapshotTile(int index, Tile *tile, bool trackWalls)
 			// A tree's crown (foliage on a tile with no floor under it: a big tree's upper levels):
 			// leafy (see leafyModel), also where a mod counts its forest among a UFO's tile sets
 			// (X-Com Files: a crown has no lights for a steady model to show).
-			if (!cutout && part == O_OBJECT && !tile->getMapData(O_FLOOR) && getModel(mapData, frames.sprite[frame], false)->foliage)
+			if (!cutout && part == O_OBJECT && !shownPart(index, tile, O_FLOOR) && getModel(mapData, frames.sprite[frame], false)->foliage)
 			{
 				memo.model = leafyModel(mapData, frames.sprite[frame]);
 			}
@@ -7854,8 +7948,8 @@ const FirstPersonView::VoxelModel *FirstPersonView::paintedFloor(int index, cons
 {
 	// The floor's data set, and the walls and object of a UFO's set standing on it (the hull;
 	// other buildings, a barn's walls on a field, keep their ground as it is).
-	const Tile *tile = _save->getTile(index);
-	const MapData *floorData = tile->getMapData(O_FLOOR);
+	Tile *tile = _save->getTile(index);
+	const MapData *floorData = shownPart(index, tile, O_FLOOR);
 	if (!floorData || !floorData->getDataset())
 	{
 		return nullptr;
@@ -7871,7 +7965,7 @@ const FirstPersonView::VoxelModel *FirstPersonView::paintedFloor(int index, cons
 	const MapDataSet *hullSet = nullptr;
 	for (int part = O_WESTWALL; part <= O_OBJECT; ++part)
 	{
-		const MapData *partData = tile->getMapData((TilePart)part);
+		const MapData *partData = shownPart(index, tile, part);
 		if (parts[part] && partData && partData->getDataset() && partData->getDataset() != floorData->getDataset()
 			&& _ufoDataSets.count(partData->getDataset()->getName()))
 		{
@@ -7891,8 +7985,9 @@ const FirstPersonView::VoxelModel *FirstPersonView::paintedFloor(int index, cons
 	bool bordering = false;
 	for (int side = 0; side < 4; ++side)
 	{
-		const Tile *neighbour = _save->getTile(here + Position(sideSteps[side][0], sideSteps[side][1], 0));
-		const MapData *neighbourFloor = neighbour ? neighbour->getMapData(O_FLOOR) : nullptr;
+		const Position at = here + Position(sideSteps[side][0], sideSteps[side][1], 0);
+		Tile *neighbour = _save->getTile(at);
+		const MapData *neighbourFloor = neighbour ? shownPart(_save->getTileIndex(at), neighbour, O_FLOOR) : nullptr;
 		if (neighbourFloor && neighbourFloor->getDataset() && neighbourFloor->getDataset() != floorData->getDataset()
 			&& _ufoDataSets.count(neighbourFloor->getDataset()->getName()))
 		{
@@ -8019,6 +8114,7 @@ const FirstPersonView::VoxelModel *FirstPersonView::paintedFloor(int index, cons
 			if (!color) continue;
 			if (!painted) painted = std::make_unique<VoxelModel>(floor);
 			painted->color[top[y][x]][y][x] = color;
+			painted->plan[y][x] = color;
 		}
 	}
 	return (_paintedFloors[key] = std::move(painted)).get();
@@ -8063,7 +8159,7 @@ const FirstPersonView::VoxelModel *FirstPersonView::hullUndersideFloor(int index
 			// #341. The command deck's purple finish belongs upstairs. Use the
 			// craft's hull colour underneath this panel, two shades darker than
 			// the reinforced plates. Leave lifts and other materials alone.
-			const MapData *panel = _save->getTile(index)->getMapData(O_FLOOR);
+			const MapData *panel = shownPart(index, _save->getTile(index), O_FLOOR);
 			MapDataSet *set = panel ? panel->getDataset() : nullptr;
 			if (floor->ghostly || !set || set->getSize() <= 15 || set->getObject(15) != panel || set->getName() != "U_WALL02")
 				return nullptr;
@@ -8157,7 +8253,7 @@ bool FirstPersonView::overUfoRoom(int index) const
 	{
 		return false;
 	}
-	const MapData *floor = _save->getTile(below)->getMapData(O_FLOOR);
+	const MapData *floor = shownPart(below, _save->getTile(below), O_FLOOR);
 	return !floor || !floor->getDataset() || _ufoDataSets.count(floor->getDataset()->getName()) > 0;
 }
 

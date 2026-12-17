@@ -74,10 +74,10 @@ KEYS = [
         ('<kbd>H</kbd>', 'The classic HUD on/off: every button of it works in 3D.', 'The map\'s whole bottom bar, if you prefer it.'),
         ('<kbd>Wheel</kbd> over a soldier\'s button', 'With the cursor free: steps the soldier\'s card, or the SOLDIER CAM, through the squad one soldier at a time (over &#9664; and &#9654; it scrolls the bar).', 'Look through every soldier\'s eyes in a few turns of the wheel.'),
         ('<kbd>]</kbd>', 'The 3D HUD hidden; again, the crosshair too (a clean view); again, all back. On the map: the map camera on/off.', ''),
-        ('<kbd>Shift</kbd>+<kbd>Q</kbd>', 'Open the <a href="#wheel">command wheel</a> in 1.20 Experimental.', 'Move to a sector and click. Click the centre, right-click or press Esc to cancel.'),
+        ('<kbd>Shift</kbd>+<kbd>Q</kbd>', 'Open the <a href="#wheel">command wheel</a> in 1.20.', 'Move to a sector and click. Click the centre, right-click or press Esc to cancel.'),
         ('<kbd>Ctrl</kbd>+<kbd>B</kbd>', 'Reopen the mission briefing on the map.', ''),
         ('<kbd>Ctrl</kbd>+<kbd>H</kbd>', 'Read the hit log.', 'Ctrl+Alt+H opens the turn diary.'),
-        ('<kbd>F7</kbd>', 'Show FPS. In 1.20 Experimental, cycle through compact FPS, performance details and off.', 'The upper-left line shows average frame time, the active renderer, view resolution and effective render scale. Auto can change the scale during play. The line moves below an open minimap or camera window.'),
+        ('<kbd>F7</kbd>', 'Show FPS. In 1.20, cycle through compact FPS, performance details and off.', 'The upper-left line shows average frame time, the active renderer, view resolution and effective render scale. Auto can change the scale during play. The line moves below an open minimap or camera window.'),
     ]),
     ('3DIso', [
         ('<kbd>F11</kbd> or the axis button', 'At the original angle and size, switch between 3D and original art for this battle. From a rotated, tilted, zoomed or free-camera view, reset the view first, keeping the chosen art.', 'The <i>3DIso art</i> setting chooses the starting art for new battles.'),
@@ -125,7 +125,7 @@ SETTINGS = [
          'Low on a slow machine; with Renderer GPU, Medium on built-in graphics and High on a dedicated card.'),
         ('Deck button hints', 'YES', 'YES / NO', 'Show controls once per view per battle after gamepad input.', 'Turn this off to hide the banner and keep the wheel.'),
         ('Soldier readiness', 'NO', 'YES / NO', 'Show TU, reserves and done marks under squad numbers.', 'Check ammunition, wounds and fire at a glance.'),
-        ('Recommended game options', 'Preview', 'Preview / Apply / Undo', 'In 1.20 Experimental, compare current and proposed values before applying them. These include 640x400 for both maps, path costs, tooltips, auto-end and inventory stats. Mod-locked settings stay untouched.', 'Choose Undo to review the last changes, then Restore. Later manual edits are preserved. Save with OK in Options or discard with Cancel.'),
+        ('Recommended game options', 'Preview', 'Preview / Apply / Undo', 'In 1.20, compare current and proposed values before applying them. These include 640x400 for both maps, path costs, tooltips, auto-end and inventory stats. Mod-locked settings stay untouched.', 'Choose Undo to review the last changes, then Restore. Later manual edits are preserved. Save with OK in Options or discard with Cancel.'),
     ]),
     ('View and camera', [
         ('Soldier camera preview', 'YES', 'YES / NO', 'Hovering a soldier\'s button shows their card with a live helmet camera. A right click opens their SOLDIER CAM, big.',
@@ -239,7 +239,7 @@ SETTINGS = [
         ('Wounded markers', 'On', 'On / Off', 'Arrows over your own the game flags at the right, in their buttons\' colours and numbers: blue wounded, purple about to pass out; a body\'s over where it lies, none over the soldier you look through.',
          'See at a glance who needs the medi-kit, and where.'),
         ('Damage numbers', 'Off', 'Off / On / Overkill', 'A hit\'s damage rises over the unit and fades: the health lost after the armour in red, the armour it wore off in blue, the stun in purple, what an energy shield lost in white (X-Com Files, XPiratez), a grey 0 when the armour stopped it all. In 3D over the unit\'s head (behind walls hidden) and on the map, for every hit on a unit your squad sees, whoever struck. Overkill: a killing hit also shows, in orange after the red, the health it took past what the unit had (1 +52).', "Also shown above visible units in 3DIso, at every rotation and in both art styles. The numbers report the game's actual damage, including what a burst or blast did."),
-        ('Friendly fire warning', 'YES', 'YES / NO', 'In 1.20 Experimental, a blue <a href="#friendlies">Friendly fire?</a> warns of teammates on a projected shot path or within the estimated blast radius on the impact floor.', 'Independent of the laser and ring. It never blocks an action. Scatter, cover and secondary explosions may change the result.'),
+        ('Friendly fire warning', 'YES', 'YES / NO', 'In 1.20, a blue <a href="#friendlies">Friendly fire?</a> warns of teammates on a projected shot path or within the estimated blast radius on the impact floor.', 'Independent of the laser and ring. It never blocks an action. Scatter, cover and secondary explosions may change the result.'),
         ('Kill feed', 'YES', 'YES / NO', 'Enabled from Extended+ upwards. The latest five events appear at top right for eight seconds each. Open a soldier card and the feed moves below it. A known weapon appears before the gold Zs on a knockout. Squad names are blue and enemies red. An unseen attacker stays unknown. Fire, bleeding, smoke, acid and explosions have their own symbols.', 'On the map, in first person and in 3DIso. Contributed by <b>tapahob</b> in <a href="https://github.com/b0realis/OpenXcom3D/pull/314">#314</a>.'),
         ('Detailed hit log', 'NO', 'YES / NO', 'The game\'s hit log (Ctrl+H, and the turn\'s diary, Ctrl+Alt+H) is the original in 3D as on the map. YES: after each hit\'s word (0, hit, HIT) it also names whom the hit hurt, the health and stun it took, and whether it caused a knockout, kill or obliteration. For example, HIT (Sectoid Soldier 30, stun 2, killed). A unit your squad doesn\'t see stays unseen. On the map too.', ''),
         ('Compass', 'YES', 'YES / NO', 'A compass at the top right: your heading, the way the soldier faces, and (with turning at a cost) how far the head turns for free.', ''),
@@ -648,10 +648,12 @@ def iso_hud_tour():
 
 
 RELEASE_120 = """<section id="release-120" class="sec gutter"><div class="col">
-<h2>1.20 Experimental 6</h2>
+<h2>1.20 · Into the swarm</h2>
+<figure><a href="img/gallery/into-the-swarm.png"><img src="img/gallery/into-the-swarm.png" width="2566" height="1606" loading="lazy" alt="Swarmids in The X-Com Files, a Chem Town explosion, TWoTS Locusts and the underwater command wheel"></a>
+<figcaption>Turn on Voxel units and circle a swarm. Each insect moves through the cloud. Watch the same encounter from above in 3DIso.</figcaption></figure>
 <p>Turn on <b>Voxel units</b> to see TWoTS Locusts and X-Com Files Swarmids in flight. Rotate 3DIso to see the gaps between insects. The kill feed shows translated civilian and allied unit types. In 3DIso the camera now jumps straight to events by default. Enable <b>3DIso smooth jumps</b> to bring the glide back.</p>
 <p>Chain reactions run more smoothly in first person and 3DIso. On Steam Deck, try the tanks in X-Piratez’s Chem Town at 1280 × 800 with <b>Instant chain explosions</b> off. Press <kbd>F7</kbd> twice to see frame time below the minimap or camera window.</p>
-<p class="intro">Lost in a base? Open the corner map to retrace your steps. To watch the squad and a soldier’s camera together, try the optional <a href="#command-feed">live command feed</a>. <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-6">Downloads and release notes</a></p>
+<p class="intro">Lost in a base? Open the corner map to retrace your steps. To watch the squad and a soldier’s camera together, try the optional <a href="#command-feed">live command feed</a>. <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20">Downloads and release notes</a></p>
 
 <h3 id="corner-map">First-person minimap</h3>
 <p>Press <kbd>Shift</kbd>+<kbd>M</kbd> in first person to show or hide the corner map. It starts off. <kbd>M</kbd> opens the full tactical map.</p>
@@ -725,7 +727,7 @@ RELEASE_119 = """<section id="release-119" class="sec gutter"><div class="col">
 <p>The optional <b>3DIso shot camera</b> under <b>3D View → Advanced → Experimental</b> adds zoom. Smart zooms at the target once for the burst. Fixed and Alt suppress the zoom. First-person aiming and screen shake have separate controls.</p>
 <h3>Finding your way in first person</h3>
 <p>Press <kbd>Shift</kbd>+<kbd>M</kbd> to toggle the corner minimap. In 1.19 the default style is Top down. Choose Isometric under <b>Options → 3D View → Advanced → View and Camera → Minimap style</b>. Both styles show your last 18 steps on this floor.</p>
-<p><a href="#corner-map">Compare the two styles</a> and see the new ranges and <a href="#minimap-alerts">alerts in 1.20 Experimental 6</a>.</p>
+<p><a href="#corner-map">Compare the two styles</a> and see the new ranges and <a href="#minimap-alerts">alerts in 1.20</a>.</p>
 <h3>Movement and readiness</h3>
 <ul>
 <li class="row"><b>Preview a walk.</b> Click once in either ISO view to see remaining time units above energy. The colours match the classic map. A red step costs more time units or energy than you have. A reachable step can leave exactly zero. Click the same tile again to walk. New profiles and Recommended game options enable both numbers and leave arrows off. Change any of the three under <b>Options → Battlescape → Path Preview</b>.</li>
@@ -735,7 +737,7 @@ RELEASE_119 = """<section id="release-119" class="sec gutter"><div class="col">
 <li class="row"><b>Scroll settings.</b> Click an arrow for one row, hold it to repeat or right-click to jump to that end.</li>
 </ul>
 <h3 id="deck-controls">Steam Deck controls</h3>
-<p>In 1.19 the launcher sets both map scales on each start. In <a href="#release-120">1.20 Experimental</a> the first launch sets 2× handheld or 3× on a Full HD display. Later launches keep your saved Geoscape and Battlescape scales.</p>
+<p>In 1.19 the launcher sets both map scales on each start. In <a href="#release-120">1.20</a> the first launch sets 2× handheld or 3× on a Full HD display. Later launches keep your saved Geoscape and Battlescape scales.</p>
 <p>Run <code>play-deck.sh</code> once and apply <b>OpenXcom3D - Deck</b> in the Steam shortcut’s <i>Controller settings → Templates</i>. Leave <b>Controller support</b> on and <b>Controller layout</b> on Auto. The launcher updates factory templates and preserves custom ones. If L5 still releases the cursor, save your custom bindings and reapply the new template.</p>
 <div class="tablewrap"><table class="grid"><thead><tr><th>Control</th><th>Map and first person</th></tr></thead><tbody>
 <tr class="row"><th>Menu (right) / View (left)</th><td>Menu switches between the selected soldier’s eyes and the map. Tap View for Escape or the game menu. Hold View for the wheel with the right stick and A.</td></tr>
