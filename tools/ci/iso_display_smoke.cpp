@@ -254,6 +254,69 @@ static void require(bool condition, const char *message)
 	if (!condition) throw std::runtime_error(message);
 }
 
+// Two painted lines, mirrored to test both directions. Use shaded bands
+// so a change of shade cannot be mistaken for the edge of a lane.
+static void checkFloorMarkings(Game &game)
+{
+	auto &lofts = *const_cast<std::vector<Uint16> *>(game.getMod()->getVoxelData());
+	const auto original = lofts;
+	lofts.assign(32, 0);
+	std::fill(lofts.begin()+16, lofts.end(), 0xffff);
+	SurfaceSet sheet(32,40);
+	MapDataSet data("TEST_ROAD");
+	data.*member(TileSheet{}) = &sheet;
+	MapData floor(&data);
+	floor.setLoftID(1,0);
+	auto check = [&](auto source, auto expected) {
+		auto *sprite = sheet.getFrame(0);
+		for (int line=0; line<15; ++line)
+		{
+			const int edge=2*std::abs(7-line);
+			for (int col=edge; col<32-edge; ++col)
+				sprite->setPixel(col, 25+line, source(col,line));
+		}
+		FirstPersonView view(&game,128,72,0,0);
+		const auto *road=(view.*member(DoorModel{}))(&floor,0,false,false);
+		require(road && road->max[2]==1, "Road changed height");
+		for (int y=0; y<16; ++y)
+			for (int x=0; x<16; ++x)
+				require(expected(x,y,road->color[1][y][x]), "Floor marking drifted or broke at a tile joint");
+	};
+	sheet.addFrame(0);
+	for (int axis : {0, 1})
+	{
+		check([&](int col,int line) {
+			const int across=(axis ? 31-col : col)+2*line;
+			const bool paint=(across>=22 && across<28) || (across>=32 && across<38);
+			return (paint ? 144 : 32)+line;
+		}, [&](int x,int y,int color) {
+			const int at=axis ? y : x;
+			const bool paint=(at>=4 && at<7) || (at>=9 && at<12);
+			return (color>>4)==(paint ? 9 : 2);
+		});
+	}
+	// A thin diagonal joining a straight line in the same frame.
+	check([](int col,int line) {
+		const bool stripe=line>=4 && line<=8 && col>=2*line && col<=2*line+1;
+		return (stripe || (col==17 && line<=8)) ? 144 : 32;
+	}, [](int x,int y,int color) {
+		return color==((y==8 && x<10) || (y<8 && x==y+1) ? 144 : 32);
+	});
+	// Grid intersections share pixels. Even lines in adjacent shades
+	// of one palette group must continue uninterrupted to all four edges.
+	auto grid=[](int x,int y) { return x%8==0 || y%8==7 ? 5 : 6; };
+	check([&](int col,int line) {
+		const int x=(col+2*line-14)/2;
+		return grid(x,2*line+1-x);
+	}, [&](int x,int y,int color) { return color==grid(x,y); });
+	// Leave an isolated decal in its original projected position.
+	check([](int col,int line) { return col==16 && line==6 ? 150 : 32; },
+	      [](int x,int y,int color) { return color==((x==8 && y==8) ? 150 : 32); });
+	data.*member(TileSheet{})=nullptr;
+	lofts=original;
+	std::cout << "ROAD_MARKINGS_OK: both axes, shaded lines, diagonal join and grid\n";
+}
+
 static void checkRendererCaches(Game &game);
 static void checkBloodGuess(Game &game);
 
@@ -418,6 +481,7 @@ static void checkDamageLabels(const std::string &dataFolder)
 	Options::audioSampleRate=22050; Options::audioBitDepth=16; Options::audioChunkSize=512;
 	Game game("Damage number regression");
 	Mod *mod=new Mod; game.*member(GameMod{})=mod;
+	checkFloorMarkings(game);
 	checkRendererCaches(game);
 	checkBloodGuess(game);
 	Font *font=new Font; font->loadTerminal(); (mod->*member(ModFonts{}))["FONT_SMALL"]=font;

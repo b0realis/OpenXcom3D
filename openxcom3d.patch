@@ -117878,10 +117878,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..6dceaa451
+index 000000000..a16808a06
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,9177 @@
+@@ -0,0 +1,9295 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -118160,6 +118160,115 @@ index 000000000..6dceaa451
 +		model.min[axis] = 255;
 +		model.max[axis] = 0;
 +	}
++}
++
++using FloorFace = Uint8[16][16];
++
++// A two-colour grid (base tiles, deck plates) is drawn in pixel pairs.
++// Each pair samples a square with odd x+y. A single background sample
++// rules out a grid line through that row and column. Only fill the other
++// squares if the inferred grid reproduces every painted pair exactly.
++bool restoreFloorGrid(FloorFace &face, Uint8 background)
++{
++	std::bitset<16> rows, columns;
++	rows.set();
++	columns.set();
++	Uint8 line = 0;
++	for (int y = 0; y < 16; ++y)
++		for (int x = 1 - y % 2; x < 16; x += 2)
++		{
++			const Uint8 color = face[y][x];
++			if (color == background)
++			{
++				rows.reset(y);
++				columns.reset(x);
++			}
++			else if (line && color != line) return false;
++			else line = color;
++		}
++	if (!line || rows.none() || columns.none()) return false;
++	for (int y = 0; y < 16; ++y)
++		for (int x = 1 - y % 2; x < 16; x += 2)
++			if (face[y][x] == line && !rows[y] && !columns[x]) return false;
++
++	for (int y = 0; y < 16; ++y)
++		for (int x = y % 2; x < 16; x += 2)
++			face[y][x] = rows[y] || columns[x] ? line : background;
++	return true;
++}
++
++// Look for a stripe between two bands of the same background colour.
++// Half a tile also picks up the approach to a bend. Compare palette
++// groups so shading along a stripe doesn't break it.
++bool hasFloorStripe(const FloorFace &face)
++{
++	for (bool across : {false, true})
++		for (int start : {0, 8})
++		{
++			int before = -1, last = -1;
++			for (int i = 0; i < 16; ++i)
++			{
++				auto group = [&](int j) { return (across ? face[i][j] : face[j][i]) >> 4; };
++				int band = group(start);
++				for (int j = start + 1; j < start + 8; ++j)
++					if (group(j) != band) { band = -1; break; }
++				if (band == last) continue;
++				if (band >= 0 && last >= 0 && band == before) return true;
++				before = last;
++				last = band;
++			}
++		}
++	return false;
++}
++
++// A complete floor diamond has exactly 256 painted pixels. Each run of
++// four in the 2:1 artwork covers a 2x2 square. Projecting the top of the
++// collision slab instead shifts the paint inwards until it meets the
++// corrected border, putting a kink in straight lines at every tile join.
++bool paintStripedFloor(FirstPersonView::VoxelModel &model, const Surface &sprite, Uint8 background)
++{
++	FloorFace face;
++	bool paired = true;
++	for (int y = 0; y < 16; y += 2)
++		for (int x = 0; x < 16; x += 2)
++		{
++			const int col = 14 + x - y, row = 25 + (x + y) / 2;
++			const Uint8 *pixels = sprite.getRaw(col, row);
++			for (int i = 0; i < 4; ++i)
++				if (!pixels[i] || !model.color[1][y + i / 2][x + i % 2]) return false;
++
++			// The outer pixels are west and east. The middle two share
++			// a column in projection. Follow the colour groups above and
++			// below to decide which belongs to the north corner.
++			Uint8 west = pixels[0], north = pixels[1], south = pixels[2], east = pixels[3];
++			if (west != north || south != east) paired = false;
++			if ((north >> 4) != (south >> 4))
++			{
++				auto vote = [&](Uint8 sample) {
++					if (!sample) return 0;
++					return ((sample >> 4) == (north >> 4)) - ((sample >> 4) == (south >> 4));
++				};
++				auto support = [&](int i, int dy) { return vote(sprite.getPixel(col + i, row + dy)); };
++				// A one-pixel vertical stroke in the sprite runs diagonally
++				// on the ground. Keep it connected across successive rows.
++				if (vote(west) == -1 && vote(east) == -1 && support(1,-1) == 1 && support(1,1) == 1)
++					std::swap(west, north);
++				else if (vote(west) == 1 && vote(east) == 1 && support(2,-1) == -1 && support(2,1) == -1)
++					std::swap(east, south);
++				else if (support(1,-1) + support(2,-1) < support(1,1) + support(2,1))
++					std::swap(north, south);
++			}
++			face[y][x] = north;
++			face[y][x + 1] = east;
++			face[y + 1][x] = west;
++			face[y + 1][x + 1] = south;
++		}
++	// Commit the candidate only for a verified grid or a continuous
++	// marking. Ordinary textures keep the original sampling.
++	const bool grid = paired && restoreFloorGrid(face, background);
++	if (!grid && !hasFloorStripe(face)) return false;
++	std::memcpy(model.color[1], face, sizeof(face));
++	return true;
 +}
 +
 +/**
@@ -123559,6 +123668,15 @@ index 000000000..6dceaa451
 +				}
 +	}
 +
++	// Only plain, solid slabs with a complete diamond qualify. Other
++	// shapes keep their own edge, relief and raised-plate handling.
++	const bool floorArt = mapData->getObjectType() == O_FLOOR && !cutout && !waterFloor && !model.empty;
++	const bool stripedFloor = floorArt && model.max[2] == 1 && !shape && !glassColors && !hasHollows
++		&& sprite->getWidth() == 32 && sprite->getHeight() == 40 && yOffset == 0
++		&& 32 * 40 - histogram[0] == 256 && histogram[fallbackColor] < 256
++		&& !firstPerson.getStillWater(dataSet->getName(), record)
++		&& paintStripedFloor(model, *sprite, fallbackColor);
++
 +	// A floor's border lines. The art's diamond is 32 pixels wide and 16 high, and a tile's top 16 voxels by 16: each
 +	// voxel takes one pixel of the two it lies under, and along three of the tile's four edges the pixel taken is the
 +	// next one inwards for every other voxel or for all of them (only the north edge's voxels land on the diamond's
@@ -123567,7 +123685,7 @@ index 000000000..6dceaa451
 +	// GRID, but seemingly 2 parts are omitted as black, creating a NOT grid"). Along its west, south and east edges
 +	// the floor's top voxels take the diamond's own edge pixel, where that is of another colour group than what they
 +	// took: a line, not the floor's own grain a shade off.
-+	if (mapData->getObjectType() == O_FLOOR && !cutout && !waterFloor && !model.empty)
++	if (floorArt && !stripedFloor)
 +	{
 +		for (int along = 0; along < Position::TileXY; ++along)
 +		{
@@ -123818,7 +123936,7 @@ index 000000000..6dceaa451
 +	}
 +
 +	// A thin plate (all its voxels in the bottom 4 layers) may be drawn as a raised slab: fit its top.
-+	if (!model.empty && model.max[2] <= 3 && !cutout)
++	if (!model.empty && model.max[2] <= 3 && !cutout && !stripedFloor)
 +	{
 +		fitPlateTopToSprite(model, sprite, yOffset, nudgeCount);
 +	}
