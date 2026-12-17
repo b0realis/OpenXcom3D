@@ -2185,10 +2185,10 @@ index 000000000..ecc921801
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..e29172f62
+index 000000000..c2f6107a6
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,986 @@
+@@ -0,0 +1,987 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  # #369. Explicit blood overrides for these X-Piratez armours only.
@@ -3022,7 +3022,8 @@ index 000000000..e29172f62
 +      paint: dome
 +      flat: 50
 +      flatUnder: 60
-+    - names: [ADRONE]
++    # The X-Com Files flying drone shares the Academy disc profile. Match its sheet, not every drone.
++    - names: [ADRONE, XCOM_FLYING_DRONE.PCK]
 +      flat: 60
 +      flatUnder: 50
 +      paint: hull

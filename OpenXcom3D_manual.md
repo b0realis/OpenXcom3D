@@ -1362,7 +1362,7 @@ What `FirstPersonView` draws:
 
 ### 1.20-experimental-6 (2026-12-17, pre-release)
 
-TWoTS Locusts and X-Com Files Swarmids now fly in three-dimensional clouds with **Voxel units** on. The Betarian’s arms and realistic hitbox fit its body. The kill feed names civilian and allied unit types. 3DIso marks unaffordable steps in red and jumps straight to events unless you enable **3DIso smooth jumps**. Scaled stat bars adapt to each stat. Akimbo and Gore group their related options. Edge Scroll is on the first 3D View settings page. Fall damage now prompts before a dangerous step or midair drop. [Release notes and downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-6)
+TWoTS Locusts and X-Com Files Swarmids now fly in three-dimensional clouds with **Voxel units** on. The X-Com Files flying drone has the same low saucer profile as the X-Piratez Academy drone. The Betarian’s arms and realistic hitbox fit its body. The kill feed names civilian and allied unit types. 3DIso marks unaffordable steps in red and jumps straight to events unless you enable **3DIso smooth jumps**. Scaled stat bars adapt to each stat. Akimbo and Gore group their related options. Edge Scroll is on the first 3D View settings page. Fall damage now prompts before a dangerous step or midair drop. [Release notes and downloads](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20-experimental-6)
 
 ### 1.20-experimental-5 (2026-12-16, pre-release)
 

@@ -2892,6 +2892,13 @@ static void checkVoxelHighlights(const std::string &rulesPath)
 		"Raised pincers must not change the Lobsterman profile");
 	require(table.getUnitLook({"CHUPACABRA.PCK"}).roundTrunk == 2 &&
 		table.getUnitLook({"CHUPACABRA_M.PCK"}).roundTrunk == 2, "Missing slender animal rule");
+	for (const char *name : {"ADRONE_ARMOR", "XCOM_FLYING_DRONE.PCK"})
+	{
+		const auto drone = table.getUnitLook({name});
+		require(drone.flatTop == 60 && drone.flatUnder == 50 && drone.hullPaint == 1, "Flying disc lost its rim or low domes");
+	}
+	for (const char *name : {"XCOM_LARGE_FLYING_DRONE.PCK", "DRONE.PCK", "BIODRONE.PCK"})
+		require(table.getUnitLook({name}).flatUnder != 50, "Disc profile leaked into another drone");
 	const auto disc = table.getUnitLook({"STR_CYBERDISC_TERRORIST"});
 	require(disc.hullPaint == 2 && disc.flatTop == 50 && disc.flatUnder == 60, "Disc shaping or palette rule changed");
 	require(table.getUnitLook({"PIR_TANK.PCK"}).boxTank == 1 && table.getUnitLook({"PIR_TANK_L.PCK"}).boxTank == 1

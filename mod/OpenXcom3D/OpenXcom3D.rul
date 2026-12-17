@@ -831,7 +831,8 @@ firstPerson:
       paint: dome
       flat: 50
       flatUnder: 60
-    - names: [ADRONE]
+    # The X-Com Files flying drone shares the Academy disc profile. Match its sheet, not every drone.
+    - names: [ADRONE, XCOM_FLYING_DRONE.PCK]
       flat: 60
       flatUnder: 50
       paint: hull
