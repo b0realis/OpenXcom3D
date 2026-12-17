@@ -16,6 +16,8 @@
 #include "Interface/Text.h"
 #include "Interface/FpsCounter.h"
 #include "Mod/Armor.h"
+#include "Mod/RuleItem.h"
+#include <algorithm>
 #include "Savegame/Tile.h"
 #include "Savegame/BattleItem.h"
 #include "Battlescape/Camera.h"
@@ -175,6 +177,51 @@ static void checkFeedAndSwarms(Game &game, SavedBattleGame *battle)
           "#389 give only the insect sheets a voxel swarm");
  require(rules.getUnitLook({"MINDWORMSL.PCK"}).swarm!=1 && rules.getUnitLook({"BETARIAN.PCK"}).swarm!=1,
          "#389 keep solid creatures eligible for voxel generation");
+}
+
+struct WeaponModes {friend auto member(WeaponModes);};template struct Access<WeaponModes,&FirstPersonMode::fireModesFor>;
+struct Pairs {friend auto member(Pairs);};template struct Access<Pairs,&FirstPersonMode::mapAkimboPairs>;
+struct ItemKind {friend auto member(ItemKind);};template struct Access<ItemKind,&RuleItem::_battleType>;
+struct ItemAim {friend auto member(ItemAim);};template struct Access<ItemAim,&RuleItem::_confAimed>;
+struct ItemSnap {friend auto member(ItemSnap);};template struct Access<ItemSnap,&RuleItem::_confSnap>;
+struct ItemAuto {friend auto member(ItemAuto);};template struct Access<ItemAuto,&RuleItem::_confAuto>;
+
+// Vary the mounts' capabilities without depending on either external mod.
+static void checkAkimbo(BattlescapeState *bs, SavedBattleGame *battle, Mod *mod)
+{
+ auto *mode=bs->*member(Mode{});
+ const auto choice=Options::fpsAkimbo;
+ const bool oneHanded=Options::fpsAkimboRealistic, full=Options::fpsDualWield;
+ std::unique_ptr<BattleUnit> unit(battle->createTempUnit(mod->getUnit("STR_AQUATOID_SOLDIER",true),FACTION_HOSTILE,90003));
+ RuleItem primary("PRIMARY",0), secondary("SECONDARY",0);
+ for(auto *rule:{&primary,&secondary})
+ {
+  rule->*member(ItemKind{})=BT_FIREARM;
+  (rule->*member(ItemAim{})).cost=RuleItemUseCostRule(40);
+ }
+ int id=90010;
+ BattleItem right(&primary,&id), left(&secondary,&id);
+ right.setSlot(mod->getInventoryRightHand());
+ left.setSlot(mod->getInventoryLeftHand());
+ *unit->getInventory()={&right,&left};
+ auto paired=[&](){return (mode->*member(Pairs{}))(unit.get());};
+ auto aimed=[&](BattleItem *gun){
+  auto modes=(mode->*member(WeaponModes{}))(unit.get(),gun);
+  return std::find(modes.begin(),modes.end(),BA_AIMEDSHOT)!=modes.end();
+ };
+ Options::fpsAkimbo=1; Options::fpsAkimboRealistic=false; Options::fpsDualWield=true;
+ require(!paired() && aimed(&right) && aimed(&left),"#391 two aimed-only mounts keep both independent shots");
+ (primary.*member(ItemSnap{})).cost=RuleItemUseCostRule(18);
+ require(!paired() && aimed(&right) && aimed(&left),"#392 Full excludes an aimed-only offhand");
+ Options::fpsAkimbo=2; Options::fpsAkimboRealistic=true; Options::fpsDualWield=false;
+ require(!paired() && aimed(&right) && aimed(&left),"#392 1H excludes an aimed-only offhand");
+ unit->setMapAkimbo(1);
+ FirstPerson::toggleMapAkimbo(bs,unit.get());
+ require(!unit->getMapAkimbo(),"#392 map toggle clears a stale mark after swapping in an aimed-only weapon");
+ (secondary.*member(ItemAuto{})).cost=RuleItemUseCostRule(24);
+ require(paired() && !aimed(&right) && !aimed(&left),"Akimbo pairs a Snap weapon with an Auto weapon");
+ unit->getInventory()->clear();
+ Options::fpsAkimbo=choice; Options::fpsAkimboRealistic=oneHanded; Options::fpsDualWield=full;
 }
 
 // Run last in the disposable battle. One known tile isolates the projected
@@ -350,6 +397,7 @@ int main(int argc,char **argv){try{
  checkFocusAndBars(bs,battle->getSelectedUnit()->getPosition());
  Options::battleEdgeScroll=edges;
  auto *mode=bs->*member(Mode{});
+ checkAkimbo(bs,battle,game.getMod());
  device=attach(1,6,15,0);joy=open(device);axis(joy,4,-32768);axis(joy,5,-32768);
  tick();tick();bs->think();auto selectedUnit=battle->getSelectedUnit();button(joy,PadLB,1);tick();bs->think();require(battle->getSelectedUnit()!=selectedUnit,"left shoulder selects previous soldier without a keyboard binding");button(joy,PadLB,0);tick();bs->think();const double oldTurn=mode->*member(Turn{});button(joy,PadLeft,1);tick();bs->think();
  require(mode->*member(Turn{})==oldTurn+90,"3DIso D-pad matches left HUD arrow");button(joy,PadLeft,0);tick();bs->think();

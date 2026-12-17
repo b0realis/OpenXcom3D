@@ -1,8 +1,10 @@
 # Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 firstPerson:
-  # #369. Explicit blood overrides for these X-Piratez armours only.
+  # Blood overrides for X-Piratez armours only.
   piratez:
     units:
+      # Academy Explorer (#393). The blue on the corpse is part of the uniform.
+      - { names: [SECTOID_ARMOR_P9], blood: { color: [208, 32, 24] } }
       - names: [DOOM_ARMOR_1, DOOM_ARMOR_2, DOOM_ARMOR_3, DOOM_ARMOR_4, DOOM_ARMOR_6, DOOM_ARMOR_8, DOOM_ARMOR_9]
         blood: { color: [208, 32, 24], bleeds: true }
       - { names: [DOOM_ARMOR_5], blood: { color: [104, 188, 64], bleeds: true } }

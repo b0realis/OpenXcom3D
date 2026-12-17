@@ -169,7 +169,7 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..f654bd981
+index 000000000..3d7b850a4
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
 @@ -0,0 +1,984 @@
@@ -658,7 +658,7 @@ index 000000000..f654bd981
 +  STR_FPS_FPS_STYLE: "FPS-style shooting (easier)"
 +  STR_FPS_DUAL_WIELD: "Full akimbo"
 +  STR_FPS_AKIMBO: "Akimbo"
-+  STR_FPS_AKIMBO_DESC: "1H pairs one-handed guns. Full pairs any compatible guns. Volley fires both together. Y toggles. Accuracy -20%."
++  STR_FPS_AKIMBO_DESC: "Both guns need Snap or Auto. 1H limits pairs to one-handed guns. Volley fires both together. Y toggles. Accuracy -20%."
 +  STR_FPS_AKIMBO_CHOICE_OFF: "Off"
 +  STR_FPS_AKIMBO_CHOICE_FULL: "Full"
 +  STR_FPS_AKIMBO_CHOICE_REALISTIC: "1H"
@@ -691,7 +691,7 @@ index 000000000..f654bd981
 +  STR_FPS_KEY_AKIMBO_STYLE_DESC: "Switch between alternating shots and firing both guns together in a volley."
 +  STR_FPS_AKIMBO_TOGETHER_ON: "AKIMBO: BOTH AT ONCE"
 +  STR_FPS_AKIMBO_IN_TURN_ON: "AKIMBO: IN TURN"
-+  STR_FPS_MAP_AKIMBO_TWO_GUNS: "AKIMBO NEEDS A GUN IN EACH HAND"
++  STR_FPS_MAP_AKIMBO_TWO_GUNS: "AKIMBO NEEDS TWO COMPATIBLE GUNS"
 +  STR_FPS_IN_TURN: "IN TURN"
 +  STR_FPS_VOLLEY: "VOLLEY"
 +  STR_FPS_FPS_STYLE_DESC: "YES: FPS aim, spread and recoil, every round from your eye; far easier than the game. NO: the game's own accuracy."
@@ -1159,7 +1159,7 @@ index 000000000..f654bd981
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..ecc921801
+index 000000000..b040276b7
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
 @@ -0,0 +1,1020 @@
@@ -1661,7 +1661,7 @@ index 000000000..ecc921801
 +  STR_FPS_FPS_STYLE: "FPS-style shooting (easier)"
 +  STR_FPS_DUAL_WIELD: "Full akimbo"
 +  STR_FPS_AKIMBO: "Akimbo"
-+  STR_FPS_AKIMBO_DESC: "1H pairs one-handed guns. Full pairs any compatible guns. Volley fires both together. Y toggles. Accuracy -20%."
++  STR_FPS_AKIMBO_DESC: "Both guns need Snap or Auto. 1H limits pairs to one-handed guns. Volley fires both together. Y toggles. Accuracy -20%."
 +  STR_FPS_AKIMBO_CHOICE_OFF: "Off"
 +  STR_FPS_AKIMBO_CHOICE_FULL: "Full"
 +  STR_FPS_AKIMBO_CHOICE_REALISTIC: "1H"
@@ -1694,7 +1694,7 @@ index 000000000..ecc921801
 +  STR_FPS_KEY_AKIMBO_STYLE_DESC: "Switch between alternating shots and firing both guns together in a volley."
 +  STR_FPS_AKIMBO_TOGETHER_ON: "AKIMBO: BOTH AT ONCE"
 +  STR_FPS_AKIMBO_IN_TURN_ON: "AKIMBO: IN TURN"
-+  STR_FPS_MAP_AKIMBO_TWO_GUNS: "AKIMBO NEEDS A GUN IN EACH HAND"
++  STR_FPS_MAP_AKIMBO_TWO_GUNS: "AKIMBO NEEDS TWO COMPATIBLE GUNS"
 +  STR_FPS_IN_TURN: "IN TURN"
 +  STR_FPS_VOLLEY: "VOLLEY"
 +  STR_FPS_FPS_STYLE_DESC: "YES: FPS aim, spread and recoil, every round from your eye; far easier than the game. NO: the game's own accuracy."
@@ -2185,15 +2185,17 @@ index 000000000..ecc921801
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..c2f6107a6
+index 000000000..082431575
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,987 @@
+@@ -0,0 +1,989 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
-+  # #369. Explicit blood overrides for these X-Piratez armours only.
++  # Blood overrides for X-Piratez armours only.
 +  piratez:
 +    units:
++      # Academy Explorer (#393). The blue on the corpse is part of the uniform.
++      - { names: [SECTOID_ARMOR_P9], blood: { color: [208, 32, 24] } }
 +      - names: [DOOM_ARMOR_1, DOOM_ARMOR_2, DOOM_ARMOR_3, DOOM_ARMOR_4, DOOM_ARMOR_6, DOOM_ARMOR_8, DOOM_ARMOR_9]
 +        blood: { color: [208, 32, 24], bleeds: true }
 +      - { names: [DOOM_ARMOR_5], blood: { color: [104, 188, 64], bleeds: true } }
@@ -74848,10 +74850,10 @@ index 000000000..54b7f298a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..ef19b7f17
+index 000000000..3540fa8ef
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6621 @@
+@@ -0,0 +1,6597 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -75398,51 +75400,36 @@ index 000000000..ef19b7f17
 +	if (Options::fpsHitSounds) _sounds->play(FirstPersonSounds::SWOOSH, 0, 0.8f);
 +}
 +
-+/**
-+ * Akimbo (dual wield, a setting): finds the gun in the other hand, which is drawn on its own
-+ * side of the view and fires together with the chosen one.
-+ * Both weapons must be firearms; a guided launcher (one with waypoints, like the blaster
-+ * launcher) doesn't count, since its missile is steered on the isometric map, and neither does a
-+ * gun that blocks both hands (the game's red 2: it won't fire one with the other hand full; a
-+ * player's report, GitHub issue #48: the pair was drawn, then refused). With akimbo Full any
-+ * other two guns pair up (a two-handed one takes the game's one-handed penalty); with One-handed
-+ * only, only guns that aren't two-handed do.
-+ * @param unit The soldier.
-+ * @param weapon The weapon in the chosen hand.
-+ * @return The other hand's gun, or null if akimbo is off or the two don't pair up.
-+ */
++// Aimed shots always fire alone. Pairing an aimed-only gun would remove
++// its only shot from fireModesFor (e.g. the scout drone's two mounts).
++// Check capabilities here, before choosing modes. Ammo and TU are checked
++// at firing time, so reloading never changes the soldier's Akimbo setting.
++static bool akimboPair(const BattleUnit &unit, const BattleItem *right, const BattleItem *left, bool oneHanded)
++{
++	auto eligible = [&](const BattleItem *item)
++	{
++		const RuleItem *rules = item->getRules();
++		return rules->getBattleType() == BT_FIREARM && item->getCurrentWaypoints() == 0
++			&& !rules->isBlockingBothHands() && !(oneHanded && rules->isTwoHanded())
++			&& (!rules->isPsiRequired() || unit.getBaseStats()->psiSkill > 0)
++			&& (rules->getCostSnap().Time > 0 || rules->getCostAuto().Time > 0);
++	};
++	return right && left && right != left && eligible(right) && eligible(left);
++}
++
 +BattleItem *FirstPersonMode::offHandWeapon(BattleUnit *unit, const BattleItem *weapon) const
 +{
-+	// The chosen weapon itself must be a plain gun, and akimbo must be on.
-+	const bool akimbo = Options::fpsDualWield || Options::fpsAkimboRealistic;
-+	if (!akimbo || !unit || !weapon || weapon->getRules()->getBattleType() != BT_FIREARM || weapon->getCurrentWaypoints() != 0)
++	if (!unit || !weapon || !(Options::fpsDualWield || Options::fpsAkimboRealistic))
 +	{
 +		return nullptr;
 +	}
-+
-+	// The same test for whatever is in the other hand (and it must be a second item). A weapon
-+	// not held in a hand (an empty hand's fists, the built-in weapon) fires alone.
-+	if (weapon != unit->getRightHandWeapon() && weapon != unit->getLeftHandWeapon())
++	BattleItem *right = unit->getRightHandWeapon(), *left = unit->getLeftHandWeapon();
++	// A special weapon or an empty hand's attack fires alone.
++	if ((weapon != right && weapon != left) || !akimboPair(*unit, right, left, Options::fpsAkimboRealistic))
 +	{
 +		return nullptr;
 +	}
-+	BattleItem *otherWeapon = weapon == unit->getRightHandWeapon() ? unit->getLeftHandWeapon() : unit->getRightHandWeapon();
-+	if (!otherWeapon || otherWeapon == weapon || otherWeapon->getRules()->getBattleType() != BT_FIREARM || otherWeapon->getCurrentWaypoints() != 0)
-+	{
-+		return nullptr;
-+	}
-+
-+	// A gun that blocks both hands never pairs; with akimbo One-handed only, a two-handed gun (a
-+	// rifle, a rocket launcher) fires alone too.
-+	if (weapon->getRules()->isBlockingBothHands() || otherWeapon->getRules()->isBlockingBothHands())
-+	{
-+		return nullptr;
-+	}
-+	if (Options::fpsAkimboRealistic && (weapon->getRules()->isTwoHanded() || otherWeapon->getRules()->isTwoHanded()))
-+	{
-+		return nullptr;
-+	}
-+	return otherWeapon;
++	return weapon == right ? left : right;
 +}
 +
 +/**
@@ -75460,6 +75447,13 @@ index 000000000..ef19b7f17
 +		_state->warning("STR_FPS_AKIMBO_SETTING_OFF");
 +		return;
 +	}
++	BattleUnit *unit = _save->getSelectedUnit();
++	if (!mapAkimboPairs(unit))
++	{
++		if (unit) unit->setMapAkimbo(0);
++		_state->warning("STR_FPS_MAP_AKIMBO_TWO_GUNS");
++		return;
++	}
 +	if (Options::fpsDualWield || Options::fpsAkimboRealistic)
 +	{
 +		Options::fpsDualWield = Options::fpsAkimboRealistic = false;
@@ -75474,7 +75468,7 @@ index 000000000..ef19b7f17
 +	// The soldier's akimbo on the map goes with it (a player, GitHub issue #79): marked on, both at
 +	// once or in turn as "Akimbo volley" says, where the two guns pair up there; off with it. The
 +	// map's shots and the soldier's reaction shots follow the mark (see mapAkimbo, reactionAkimbo).
-+	markMapAkimbo(_save->getSelectedUnit());
++	markMapAkimbo(unit);
 +	// The options file keeps it, so the options screen's Cancel doesn't quietly undo it.
 +	rememberChoices();
 +	Options::save();
@@ -75508,27 +75502,11 @@ index 000000000..ef19b7f17
 +	unit->setMapAkimbo(on ? (Options::fpsAkimboVolley ? 1 : 2) : 0);
 +}
 +
-+/**
-+ * Akimbo on the map (the owner: "if we have weapon in each arm there should be a key combo ctrl
-+ * shift plus click"): do the soldier's two guns pair up there? Both hands must hold plain guns (not
-+ * a guided launcher, steered by its waypoints), two of them, neither blocking both hands (the
-+ * game's red 2, GitHub issue #48); with akimbo One-handed only neither may be two-handed. "Full akimbo" needn't be on: the mark on the map is the choice.
-+ * @param unit The soldier.
-+ * @return True if they pair up.
-+ */
++// The map has its own mark. Use the configured hand restriction even
++// while Y has temporarily switched first-person pairing off.
 +bool FirstPersonMode::mapAkimboPairs(const BattleUnit *unit) const
 +{
-+	const BattleItem *right = unit ? unit->getRightHandWeapon() : nullptr, *left = unit ? unit->getLeftHandWeapon() : nullptr;
-+	auto plainGun = [](const BattleItem *item) { return item && item->getRules()->getBattleType() == BT_FIREARM && item->getCurrentWaypoints() == 0; };
-+	if (!plainGun(right) || !plainGun(left) || right == left)
-+	{
-+		return false;
-+	}
-+	if (right->getRules()->isBlockingBothHands() || left->getRules()->isBlockingBothHands())
-+	{
-+		return false;
-+	}
-+	return !(Options::fpsAkimboRealistic && (right->getRules()->isTwoHanded() || left->getRules()->isTwoHanded()));
++	return unit && akimboPair(*unit, unit->getRightHandWeapon(), unit->getLeftHandWeapon(), FirstPerson::akimboChoice() == 2);
 +}
 +
 +/**
@@ -109288,10 +109266,10 @@ index 000000000..883550be9
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..d6a517c50
+index 000000000..0ea2e96cd
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7611 @@
+@@ -0,0 +1,7615 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -110739,6 +110717,10 @@ index 000000000..d6a517c50
 + */
 +double FirstPersonView::standingHeight(const double world[3], const BattleUnit *unit) const
 +{
++	// An impact can arrive before the first frame builds the terrain snapshot.
++	// Keep the game's ground height until the floor voxels are available.
++	if (!_save || (int)_tileViews.size() != _save->getMapSizeXYZ()) return world[2];
++
 +	const int x = (int)std::floor(world[0]), y = (int)std::floor(world[1]);
 +	const int level = (int)std::floor(world[2] / Position::TileZ);
 +	double support = world[2];

@@ -1445,6 +1445,10 @@ double FirstPersonView::minimumEyeZ(double x, double y, int level) const
  */
 double FirstPersonView::standingHeight(const double world[3], const BattleUnit *unit) const
 {
+	// An impact can arrive before the first frame builds the terrain snapshot.
+	// Keep the game's ground height until the floor voxels are available.
+	if (!_save || (int)_tileViews.size() != _save->getMapSizeXYZ()) return world[2];
+
 	const int x = (int)std::floor(world[0]), y = (int)std::floor(world[1]);
 	const int level = (int)std::floor(world[2] / Position::TileZ);
 	double support = world[2];

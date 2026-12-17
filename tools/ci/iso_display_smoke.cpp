@@ -189,6 +189,8 @@ struct TileCache { friend auto member(TileCache); };
 template struct AutoAccess<TileCache, &Tile::_cache>;
 struct TileViews { friend auto member(TileViews); };
 template struct AutoAccess<TileViews, &FirstPersonView::_tileViews>;
+struct StandingHeight { friend auto member(StandingHeight); };
+template struct AutoAccess<StandingHeight, &FirstPersonView::standingHeight>;
 struct CraftMirrors { friend auto member(CraftMirrors); };
 template struct AutoAccess<CraftMirrors, &FirstPersonView::_mirrors>;
 struct TileMirror { friend auto member(TileMirror); };
@@ -711,6 +713,14 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 	table.load(reset);
 	require(table.getItemLook("AUX_AQUAMAN_WEAPON")->deathEffect == CorpseEffect::Normal &&
 	        table.getItemLook("DEEP_ONE_WEAPON")->deathEffect == CorpseEffect::Electric, "Effect override escaped its item");
+	RuleFirstPerson piratez;
+	piratez.setActiveMods("xcom1", {"OpenXcom3D", "piratez"});
+	piratez.load(rules["firstPerson"]);
+	const auto *explorer = piratez.getBlood("SECTOID_ARMOR_P9");
+	require(explorer && explorer->color == std::vector<int>({208, 32, 24}) && explorer->bleeds == -1,
+		"Explorer blood must override colour alone");
+	require(!table.getBlood("SECTOID_ARMOR_P9") && !piratez.getBloodByRace("STR_SECTOID") && !piratez.getBlood("SECTOID_ARMOR_P3"),
+		"Explorer blood escaped its X-Piratez armour");
 	const auto *zombie = table.getBloodByRace("STR_ZOMBIE");
 	const auto *walker = table.getBlood("SECTOPOD_ARMOR");
 	const auto *race = table.getBloodByRace("STR_SECTOPOD");
@@ -1950,8 +1960,11 @@ static void checkFloorSupport(FirstPersonView &view)
 	save.initMap(2, 1, 2);
 	(save.getTile(Position(0,0,0))->*member(TileCache{})).terrainLevel = 6;
 	auto &tiles = view.*member(TileViews{});
-	tiles.assign(4, {});
 	view.*member(_save{}) = &save;
+	tiles.clear();
+	const double impact[3] = { 8, 8, 2 };
+	require((view.*member(StandingHeight{}))(impact, nullptr) == impact[2], "Impact before first draw lost its ground height");
+	tiles.assign(4, {});
 	FirstPersonView::VoxelModel floor{}, wall{}, liquid{};
 	for (int z=0; z<8; ++z) floor.color[z][8][8]=1;
 	for (int z=0; z<24; ++z) wall.color[z][8][8]=1;

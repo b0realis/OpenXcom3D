@@ -544,51 +544,36 @@ void FirstPersonMode::meleeBlowLanded(BattleItem *weapon)
 	if (Options::fpsHitSounds) _sounds->play(FirstPersonSounds::SWOOSH, 0, 0.8f);
 }
 
-/**
- * Akimbo (dual wield, a setting): finds the gun in the other hand, which is drawn on its own
- * side of the view and fires together with the chosen one.
- * Both weapons must be firearms; a guided launcher (one with waypoints, like the blaster
- * launcher) doesn't count, since its missile is steered on the isometric map, and neither does a
- * gun that blocks both hands (the game's red 2: it won't fire one with the other hand full; a
- * player's report, GitHub issue #48: the pair was drawn, then refused). With akimbo Full any
- * other two guns pair up (a two-handed one takes the game's one-handed penalty); with One-handed
- * only, only guns that aren't two-handed do.
- * @param unit The soldier.
- * @param weapon The weapon in the chosen hand.
- * @return The other hand's gun, or null if akimbo is off or the two don't pair up.
- */
+// Aimed shots always fire alone. Pairing an aimed-only gun would remove
+// its only shot from fireModesFor (e.g. the scout drone's two mounts).
+// Check capabilities here, before choosing modes. Ammo and TU are checked
+// at firing time, so reloading never changes the soldier's Akimbo setting.
+static bool akimboPair(const BattleUnit &unit, const BattleItem *right, const BattleItem *left, bool oneHanded)
+{
+	auto eligible = [&](const BattleItem *item)
+	{
+		const RuleItem *rules = item->getRules();
+		return rules->getBattleType() == BT_FIREARM && item->getCurrentWaypoints() == 0
+			&& !rules->isBlockingBothHands() && !(oneHanded && rules->isTwoHanded())
+			&& (!rules->isPsiRequired() || unit.getBaseStats()->psiSkill > 0)
+			&& (rules->getCostSnap().Time > 0 || rules->getCostAuto().Time > 0);
+	};
+	return right && left && right != left && eligible(right) && eligible(left);
+}
+
 BattleItem *FirstPersonMode::offHandWeapon(BattleUnit *unit, const BattleItem *weapon) const
 {
-	// The chosen weapon itself must be a plain gun, and akimbo must be on.
-	const bool akimbo = Options::fpsDualWield || Options::fpsAkimboRealistic;
-	if (!akimbo || !unit || !weapon || weapon->getRules()->getBattleType() != BT_FIREARM || weapon->getCurrentWaypoints() != 0)
+	if (!unit || !weapon || !(Options::fpsDualWield || Options::fpsAkimboRealistic))
 	{
 		return nullptr;
 	}
-
-	// The same test for whatever is in the other hand (and it must be a second item). A weapon
-	// not held in a hand (an empty hand's fists, the built-in weapon) fires alone.
-	if (weapon != unit->getRightHandWeapon() && weapon != unit->getLeftHandWeapon())
+	BattleItem *right = unit->getRightHandWeapon(), *left = unit->getLeftHandWeapon();
+	// A special weapon or an empty hand's attack fires alone.
+	if ((weapon != right && weapon != left) || !akimboPair(*unit, right, left, Options::fpsAkimboRealistic))
 	{
 		return nullptr;
 	}
-	BattleItem *otherWeapon = weapon == unit->getRightHandWeapon() ? unit->getLeftHandWeapon() : unit->getRightHandWeapon();
-	if (!otherWeapon || otherWeapon == weapon || otherWeapon->getRules()->getBattleType() != BT_FIREARM || otherWeapon->getCurrentWaypoints() != 0)
-	{
-		return nullptr;
-	}
-
-	// A gun that blocks both hands never pairs; with akimbo One-handed only, a two-handed gun (a
-	// rifle, a rocket launcher) fires alone too.
-	if (weapon->getRules()->isBlockingBothHands() || otherWeapon->getRules()->isBlockingBothHands())
-	{
-		return nullptr;
-	}
-	if (Options::fpsAkimboRealistic && (weapon->getRules()->isTwoHanded() || otherWeapon->getRules()->isTwoHanded()))
-	{
-		return nullptr;
-	}
-	return otherWeapon;
+	return weapon == right ? left : right;
 }
 
 /**
@@ -606,6 +591,13 @@ void FirstPersonMode::toggleAkimbo()
 		_state->warning("STR_FPS_AKIMBO_SETTING_OFF");
 		return;
 	}
+	BattleUnit *unit = _save->getSelectedUnit();
+	if (!mapAkimboPairs(unit))
+	{
+		if (unit) unit->setMapAkimbo(0);
+		_state->warning("STR_FPS_MAP_AKIMBO_TWO_GUNS");
+		return;
+	}
 	if (Options::fpsDualWield || Options::fpsAkimboRealistic)
 	{
 		Options::fpsDualWield = Options::fpsAkimboRealistic = false;
@@ -620,7 +612,7 @@ void FirstPersonMode::toggleAkimbo()
 	// The soldier's akimbo on the map goes with it (a player, GitHub issue #79): marked on, both at
 	// once or in turn as "Akimbo volley" says, where the two guns pair up there; off with it. The
 	// map's shots and the soldier's reaction shots follow the mark (see mapAkimbo, reactionAkimbo).
-	markMapAkimbo(_save->getSelectedUnit());
+	markMapAkimbo(unit);
 	// The options file keeps it, so the options screen's Cancel doesn't quietly undo it.
 	rememberChoices();
 	Options::save();
@@ -654,27 +646,11 @@ void FirstPersonMode::markMapAkimbo(BattleUnit *unit)
 	unit->setMapAkimbo(on ? (Options::fpsAkimboVolley ? 1 : 2) : 0);
 }
 
-/**
- * Akimbo on the map (the owner: "if we have weapon in each arm there should be a key combo ctrl
- * shift plus click"): do the soldier's two guns pair up there? Both hands must hold plain guns (not
- * a guided launcher, steered by its waypoints), two of them, neither blocking both hands (the
- * game's red 2, GitHub issue #48); with akimbo One-handed only neither may be two-handed. "Full akimbo" needn't be on: the mark on the map is the choice.
- * @param unit The soldier.
- * @return True if they pair up.
- */
+// The map has its own mark. Use the configured hand restriction even
+// while Y has temporarily switched first-person pairing off.
 bool FirstPersonMode::mapAkimboPairs(const BattleUnit *unit) const
 {
-	const BattleItem *right = unit ? unit->getRightHandWeapon() : nullptr, *left = unit ? unit->getLeftHandWeapon() : nullptr;
-	auto plainGun = [](const BattleItem *item) { return item && item->getRules()->getBattleType() == BT_FIREARM && item->getCurrentWaypoints() == 0; };
-	if (!plainGun(right) || !plainGun(left) || right == left)
-	{
-		return false;
-	}
-	if (right->getRules()->isBlockingBothHands() || left->getRules()->isBlockingBothHands())
-	{
-		return false;
-	}
-	return !(Options::fpsAkimboRealistic && (right->getRules()->isTwoHanded() || left->getRules()->isTwoHanded()));
+	return unit && akimboPair(*unit, unit->getRightHandWeapon(), unit->getLeftHandWeapon(), FirstPerson::akimboChoice() == 2);
 }
 
 /**
