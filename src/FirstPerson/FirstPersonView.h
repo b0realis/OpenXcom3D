@@ -1133,14 +1133,11 @@ private:
 	void drawIsoCursor();
 	void drawIsoCursorFrame(const Surface *frame, const double floorMiddle[3]);
 	void drawIsoCursorSign(int cursorType, const Position &selected, int cursorSize, int level, float floor, bool unitSeen); // (cursorType: the map's CursorType)
-	/// 3DIso turned or tilted: the map's number on its cursor (the accuracy), which only its overlay has, see Map::drawTerrain.
+	/// Draw the shared OXCE targeting readout when the map overlay is absent.
 	void drawIsoCursorNumber(int cursorType, const Position &selected, int cursorSize, int level);
 	/// 3DIso turned or tilted: a text over the cursor's box, centred, at its zoom (see drawIsoCursorNumber); TextWidest pixels at most.
 	void drawIsoCursorText(const std::string &text, Uint8 colour, const Position &selected, int cursorSize, int level);
 	static const int TextWidest = 96;
-	Position _isoNumberAt = Position(-1, -1, -1);       // ...the tile its line of sight was last looked at for, by whom, and the answer
-	const BattleUnit *_isoNumberActor = nullptr;
-	bool _isoNumberSight = false;
 	std::vector<Uint32> _isoOverlayKeys;                // ...the map's order of the overlay's pixel laid on each pixel (0: none), for drawIsoMapSmoke
 	Uint8 isoShaded(Uint8 color, int shade) const;
 	/// 3DIso: whether the map draws what a ray met black, as the squad hasn't found it (see Map::drawTerrain, getWallShade).

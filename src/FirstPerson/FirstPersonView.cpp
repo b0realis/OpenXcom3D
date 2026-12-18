@@ -2057,7 +2057,6 @@ void FirstPersonView::drawIsoCursor()
 	}
 	BattlescapeState *state = _save->getBattleState();
 	SurfaceSet *frames = _game->getMod()->getSurfaceSet("CURSOR.PCK");
-	if (cursor == CT_NONE) _isoNumberActor = nullptr; // (the cursor hidden, the battle busy: see the end)
 	if (cursor == CT_NONE || (state && state->getMouseOverIcons()) || !frames) return;
 	Position selected;
 	_map->getSelectorPosition(&selected);
@@ -2175,67 +2174,15 @@ void FirstPersonView::drawIsoCursor()
 		}
 	if (!spritesExact && areaFound && cursor != CT_NONE && cursor != CT_NORMAL) drawIsoCursorSign(cursor, selected, cursorSize, level, areaFloor, areaSeen);
 	if (_isoTurned && areaFound && cursor >= CT_AIM) drawIsoCursorNumber(cursor, selected, cursorSize, level);
-	// (no number this frame, the aim given up: its line of sight looked for anew the next time, as the map does whenever its
-	// cursor changes; a soldier that walked into sight of the tile, a door opened, see the tile now)
-	else _isoNumberActor = nullptr;
 }
 
-/**
- * 3DIso turned or tilted (the free camera too): the number the map shows on its cursor, as Map::drawTerrain works it out
- * and colours it: the shot's or the throw's accuracy at the tile (the setting "Show accuracy on crosshair"), green, yellow
- * where the range or the lack of sight cuts it, red at nothing or out of range; psi and the waypoints a red 0% out of range.
- * The map draws it in its overlay, which the picture takes only on the map's own slant: turned, it was gone (a player,
- * GitHub issue #280). Here it stands over the cursor's box, centred, at 3DIso's zoom.
- */
+// Only the flat pass needs the label. The original slant already has the map overlay.
 void FirstPersonView::drawIsoCursorNumber(int cursorType, const Position &selected, int cursorSize, int level)
 {
-	if (_isoLayerPart == 1) return; // (3DIso's layer, its lines' go on the card: the flat parts come after, see _isoLayerPart)
-	const CursorType cursor = (CursorType)cursorType;
-	BattlescapeGame *battle = _save->getBattleGame();
-	BattleAction *action = battle ? battle->getCurrentAction() : nullptr;
+	if (_isoLayerPart == 1) return;
 	Tile *tile = _save->getTile(Position(selected.x, selected.y, level));
-	if (!action || !action->actor || !action->weapon || !tile) return;
-	const RuleItem *weapon = action->weapon->getRules();
-	const int distanceSq = action->actor->distance3dToPositionSq(tile->getPosition());
-	const int distance = (int)std::ceil(std::sqrt((float)distanceSq));
-	const Uint8 green = (Uint8)(Palette::blockOffset(Pathfinding::green - 1) - 1), yellow = (Uint8)(Palette::blockOffset(Pathfinding::yellow - 1) - 1),
-		red = (Uint8)(Palette::blockOffset(Pathfinding::red - 1) - 1);
-	const bool shown = (Options::oxceShowAccuracyOnCrosshair == 1 && Options::battleUFOExtenderAccuracy) || Options::oxceShowAccuracyOnCrosshair == 2;
-	std::string text;
-	Uint8 colour = green;
-	if ((cursor == CT_AIM || cursor == CT_THROW) && shown && (cursor != CT_THROW || !Options::oxceDisableInfoOnThrowCursor))
-	{
-		BattleActionAttack attack = BattleActionAttack::GetBeforeShoot(*action);
-		int accuracy = BattleUnit::getFiringAccuracy(attack, _game->getMod());
-		int upperLimit, lowerLimit;
-		const int dropoff = weapon->calculateLimits(upperLimit, lowerLimit, _save->getDepth(), action->type);
-		if (distance > upperLimit) { accuracy -= (distance - upperLimit) * dropoff; colour = yellow; }
-		else if (distance < lowerLimit) { accuracy -= (lowerLimit - distance) * dropoff; colour = yellow; }
-		const int noSightPenalty = weapon->getNoLOSAccuracyPenalty(_game->getMod());
-		if (noSightPenalty != -1)
-		{
-			// (the line of sight looked for once a tile and a shooter, as the map keeps it)
-			if (tile->getPosition() != _isoNumberAt || action->actor != _isoNumberActor)
-			{
-				const BattleUnit *unit = tile->getUnit();
-				_isoNumberSight = unit && (unit->getVisible() || _save->getDebugMode()) ? _save->getTileEngine()->visible(action->actor, tile)
-					: _save->getTileEngine()->isTileInLOS(action, tile, true);
-				_isoNumberAt = tile->getPosition();
-				_isoNumberActor = action->actor;
-			}
-			if (!_isoNumberSight) { accuracy = accuracy * noSightPenalty / 100; colour = yellow; }
-		}
-		const bool outOfRange = action->type == BA_THROW ? weapon->isOutOfThrowRange(distanceSq, _save->getDepth()) : weapon->isOutOfRange(distanceSq);
-		if (accuracy <= 0 || outOfRange) { accuracy = 0; colour = red; }
-		text = std::to_string(accuracy) + "%";
-	}
-	else if ((cursor == CT_PSI || cursor == CT_WAYPOINT) && weapon->isOutOfRange(distanceSq))
-	{
-		text = "0%";
-		colour = red;
-	}
-	if (text.empty()) return;
-	drawIsoCursorText(text, colour, selected, cursorSize, level);
+	const auto info = _map->getCursorInfo((CursorType)cursorType, tile);
+	if (!info.text.empty()) drawIsoCursorText(info.text, info.color, selected, cursorSize, level);
 }
 
 /**
@@ -2244,7 +2191,6 @@ void FirstPersonView::drawIsoCursorNumber(int cursorType, const Position &select
  */
 void FirstPersonView::drawIsoCursorText(const std::string &text, Uint8 colour, const Position &selected, int cursorSize, int level)
 {
-	if (_isoLayerPart == 1) return; // (3DIso's layer, its lines' go on the card: the flat parts come after, see _isoLayerPart)
 	Text number(TextWidest, 18, 0, 0);
 	number.setSmall();
 	number.setPalette(getPalette());

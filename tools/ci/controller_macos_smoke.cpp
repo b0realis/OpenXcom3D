@@ -1,4 +1,5 @@
 #include "FirstPerson/FirstPersonApi.h"
+#include "FirstPerson/FirstPersonHudIcons.h"
 #include "FirstPerson/FirstPersonKillFeed.h"
 #include "Engine/Language.h"
 #include "Mod/Mod.h"
@@ -222,6 +223,145 @@ static void checkAkimbo(BattlescapeState *bs, SavedBattleGame *battle, Mod *mod)
  require(paired() && !aimed(&right) && !aimed(&left),"Akimbo pairs a Snap weapon with an Auto weapon");
  unit->getInventory()->clear();
  Options::fpsAkimbo=choice; Options::fpsAkimboRealistic=oneHanded; Options::fpsDualWield=full;
+}
+
+struct DrawMap {friend auto member(DrawMap);};template struct Access<DrawMap,&Map::drawTerrain>;
+struct Months {friend auto member(Months);};template struct Access<Months,&SavedGame::_monthsPassed>;
+struct Research {friend auto member(Research);};template struct Access<Research,&SavedGame::_discovered>;
+struct CursorNumber {friend auto member(CursorNumber);};template struct Access<CursorNumber,&FirstPersonView::drawIsoCursorNumber>;
+struct LayerPart {friend auto member(LayerPart);};template struct Access<LayerPart,&FirstPersonView::_isoLayerPart>;
+
+static void checkAltHints(Game &game, BattlescapeState *bs, SavedBattleGame *battle, BattleUnit *walker)
+{
+ auto *map=bs->getMap();
+ auto *view=(bs->*member(Mode{}))->*member(IsoCamera{});
+ auto *gameSave=game.getSavedGame();
+ auto *action=battle->getBattleGame()->getCurrentAction();
+ const auto old=*action;
+ const auto mods=SDL_GetModState();
+ const auto accuracy=Options::oxceShowAccuracyOnCrosshair;
+ const int months=gameSave->getMonthsPassed();
+ const Position at=walker->getPosition();
+ auto *tile=battle->getTile(at);
+ auto info=[&](){return map->getCursorInfo(map->getCursorType(),tile).text;};
+ int id=90020;
+ BattleItem gun(game.getMod()->getItem("STR_JET_HARPOON",true),&id);
+ BattleItem ammo(game.getMod()->getItem("STR_HARPOON_POD",true),&id);
+ BattleItem amp(game.getMod()->getItem("STR_MC_DISRUPTOR",true),&id);
+ Options::oxceShowAccuracyOnCrosshair=2;
+ gameSave->*member(Months{})=-1;
+ action->actor=walker;action->weapon=&gun;action->type=BA_SNAPSHOT;action->skillRules=nullptr;
+ map->setCursorType(CT_AIM);
+ SDL_SetModState(KMOD_NONE);
+ const auto normal=info();
+ require(!normal.empty()&&normal.back()=='%'&&normal.find('\n')==std::string::npos,"#394 ordinary aim shows accuracy alone");
+ SDL_SetModState(KMOD_LALT);
+ require(info()==normal+"\n?-?","#394 unloaded harpoon has no damage prediction");
+ require(gun.setAmmoPreMission(&ammo),"load the harpoon");
+ const auto shot=info();
+ const auto *damage=ammo.getRules()->getDamageType();
+ const auto expected=std::to_string(damage->getRandomDamage(32,1))+"-"+std::to_string(damage->getRandomDamage(32,2))+
+                     (damage->RandomType==DRT_UFO_WITH_TWO_DICE?"*":"");
+ require(shot==normal+"\n"+expected,"#394 Alt uses the newly loaded ammunition and keeps accuracy");
+ Options::oxceShowAccuracyOnCrosshair=0;
+ require(info().empty(),"#394 crosshair information off");
+ Options::oxceShowAccuracyOnCrosshair=2;
+
+ // The projected path must draw both lines exactly once, including at the GPU's zero rotation.
+ const int left=144-(at.x-at.y)*16, top=58-(at.x+at.y)*8+at.z*24;
+ view->setIsoShift(0,0);view->setIsoTilt(0);view->setIsoScale(320,180,view->getWidth()/320.0);
+ auto ink=[&](SDLMod held,int pass){
+  SDL_SetModState(held);view->clear();view->*member(LayerPart{})=pass;
+  (view->*member(CursorNumber{}))(map->getCursorType(),at,1,at.z);
+  int pixels=0;
+  for(int y=0;y<view->getHeight();++y)for(int x=0;x<view->getWidth();++x)pixels+=view->getPixel(x,y)!=0;
+  return pixels;
+ };
+ for(int angle:{0,45,90,135,180,225,270,315}){
+  view->setIsoOnCard(!angle);view->setIsoTurn(angle);view->setIsoCamera(left,top,at.z,at.z,at.z);
+  const int base=ink(KMOD_NONE,0);
+  require(base>0&&ink(KMOD_RALT,2)>base&&!ink(KMOD_LALT,1),"#394 damage on the flat pass at every camera angle");
+ }
+ view->*member(LayerPart{})=0;view->setIsoOnCard(false);
+ action->weapon=&amp;action->type=BA_MINDCONTROL;
+ map->setCursorType(CT_PSI);
+ require(!ink(KMOD_NONE,0)&&ink(KMOD_RALT,2)>0,"#394 Alt shows psi odds in 3DIso");
+ const int low=(int)(BattleUnit::getPsiAccuracy(BattleActionAttack::GetBeforeShoot(*action))-30.0f);
+ require(info()==std::to_string(low)+"-"+std::to_string(low+55)+"%","#394 uses OXCE psi range without the target's defence");
+ gameSave->*member(Months{})=0;
+ auto research=std::move(gameSave->*member(Research{}));
+ (gameSave->*member(Research{})).clear();
+ map->setCursorType(CT_PSI);
+ require(info()=="?-?","#394 unavailable research stays hidden");
+ gameSave->*member(Research{})=std::move(research);
+ gameSave->*member(Months{})=months;
+ *action=old;
+ map->setCursorType(CT_NORMAL);
+ view->*member(LayerPart{})=0;
+
+ // One unseen contact. The viewed floor determines the arrow, never the number of floors away.
+ auto *camera=map->getCamera();
+ const Position offset=camera->getMapOffset();
+ std::unique_ptr<BattleUnit> contact(battle->createTempUnit(game.getMod()->getUnit("STR_AQUATOID_SOLDIER",true),FACTION_HOSTILE,90004));
+ contact->setVisible(false);contact->setPosition(Position(at.x,at.y,1));
+ battle->getUnits()->push_back(contact.get());
+ auto hint=[&](){
+  int result=99;
+  map->forEachScannerContact([&](const Position &v,int delta){
+   if(v.x==at.x*16+8&&v.y==at.y*16+8&&v.z==camera->getViewLevel()*24+21)result=delta;
+  });
+  return result;
+ };
+ require(hint()==99,"#395 unscanned contact hidden");
+ contact->setScannedTurn(battle->getTurn());
+ for(int level:{0,1,2}){
+  camera->setMapOffset(Position(offset.x,offset.y,level),false);
+  require(hint()==1-level,"#395 contact projected on the viewed floor with relative direction");
+ }
+ // Read the actual yellow pixels back from the classic map and from each projected view.
+ const int floor=1; // The middle of the three test floors.
+ const Position column(at.x,at.y,floor);
+ const int origin=top+(floor-at.z)*24;
+ camera->setMapOffset(Position(left,origin,floor),false);
+ const Position anchor=column.toVoxel()+Position(8,8,21);
+ Position screen;
+ camera->convertVoxelToScreen(anchor,&screen);
+ Surface classic(map->getWidth(),map->getHeight());
+ classic.setPalette(map->getPalette());
+ for(int delta:{-1,0,1}){
+  contact->setPosition(column+Position(0,0,delta));
+  const int shift=delta*7;
+  classic.clear();
+  (map->*member(DrawMap{}))(&classic);
+  require(classic.getPixel(screen.x,screen.y-shift)==16,"#395 classic map paints scanner marks at the viewed floor");
+  for(int angle:{0,45,90,135,180,225,270,315}){
+   view->setIsoOnCard(!angle);view->setIsoTurn(angle);view->setIsoCamera(left,origin,floor,floor,floor);
+   view->*member(LayerPart{})=2;
+   view->clear();(view->*member(DrawCosts{}))();
+   double point[3]={(double)anchor.x,(double)anchor.y,(double)anchor.z},x,y;
+   require(view->isoViewOf(point,x,y)&&view->getPixel((int)std::lround(x),(int)std::lround(y)-shift*(int)std::lround(view->isoZoom()))==16,
+           "#395 scanner marker stays on the contact column after rotation");
+  }
+ }
+ view->*member(LayerPart{})=0;view->setIsoOnCard(false);
+ SDL_SetModState(KMOD_NONE);
+ require(hint()==99,"#395 releasing Alt hides scanner hints");
+ SDL_SetModState(KMOD_LALT);
+ map->setCursorType(CT_NONE);
+ require(hint()==99,"#395 no hints during a hidden cursor");
+ map->setCursorType(CT_NORMAL);
+ contact->setScannedTurn(battle->getTurn()-1);
+ require(hint()==99,"#395 previous turn's contact hidden");
+ contact->setScannedTurn(battle->getTurn());
+ contact->instaFalling();
+ require(hint()==99,"#395 downed contact hidden");
+ battle->getUnits()->pop_back();
+ camera->setMapOffset(offset,false);
+ SDL_SetModState(mods);
+ Surface marks(48,48);
+ for(int dir:{-1,0,1})HudIcons::scanner(marks,24,24,2,dir);
+ require(marks.getPixel(24,6)==16&&marks.getPixel(24,24)==16&&marks.getPixel(24,42)==16,
+         "#395 stacked contacts keep three separate yellow marks");
 }
 
 // Run last in the disposable battle. One known tile isolates the projected
@@ -1018,6 +1158,7 @@ int main(int argc,char **argv){try{
          Options::battleNewPreviewPath==PATH_FULL && changes(Recommendation::Undo).empty(),
          "restore across restart preserves later edits");
  checkFeedAndSwarms(game,battle);
+ checkAltHints(game,bs,battle,walker);
  checkTileMarkers(bs,battle,walker);
  checkGameplayPresets();
  // Exercise the real preset button and its tooltip, including the first-page readiness value.

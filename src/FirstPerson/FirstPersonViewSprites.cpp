@@ -7589,6 +7589,19 @@ void FirstPersonView::drawIsoLayer()
 				HudIcons::arrow(*this, tipX, tipY, scale, yellow, dark);
 		}
 	}
+
+	// #395. The original slant already gets these in the map overlay.
+	// GPU and turned views need them once on the flat pass, above the selection arrow.
+	if (_isoTurned && flat)
+	{
+		_map->forEachScannerContact([&](const Position &anchor, int delta) {
+			const double point[3] = { (double)anchor.x, (double)anchor.y, (double)anchor.z };
+			double x, y, depth;
+			if (projectToScreen(point, x, y, depth))
+				HudIcons::scanner(*this, (int)std::lround(x), (int)std::lround(y), textScale, delta);
+		});
+	}
+
 	if (labels.empty()) return;
 	const int line = (int)std::lround(7 * costScale);
 	for (const auto &label : labels)

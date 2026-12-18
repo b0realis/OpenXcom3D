@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Engine/Surface.h"
+#include "../Engine/Palette.h"
 #include <algorithm>
 #include <cmath>
 
@@ -64,6 +65,28 @@ inline void downed(Surface &target, int originX, int originY, int scale, int sta
 				}
 			}
 			left += icon.width + 2;
+		}
+	}
+}
+
+// Same yellow and black as OXCE's arrow. Three disjoint bands keep stacked
+// contacts readable even when the column has movement on all three levels.
+inline void scanner(Surface &target, int x, int y, int scale, int delta)
+{
+	static const char *const up[] = { "...#...", "..#+#..", ".#+++#.", "#+++++#", "###+###", "..#+#..", "..###.." };
+	static const char *const here[] = { "..#..", ".#+#.", "#+++#", ".#+#.", "..#.." };
+	const int size = delta ? 7 : 5;
+	const int center = delta > 0 ? -7 : delta < 0 ? 7 : 0;
+	for (int row = 0; row < size; ++row)
+	{
+		const char *pixels = delta ? up[delta > 0 ? row : size - row - 1] : here[row];
+		for (int col = 0; col < size; ++col)
+		{
+			if (pixels[col] == '.') continue;
+			const Uint8 color = pixels[col] == '+' ? Palette::blockOffset(1) : 15;
+			for (int dy = 0; dy < scale; ++dy)
+				for (int dx = 0; dx < scale; ++dx)
+					target.setPixel(x + (col - size / 2) * scale + dx, y + (center + row - size / 2) * scale + dy, color);
 		}
 	}
 }

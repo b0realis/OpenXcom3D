@@ -447,6 +447,10 @@ In classic iso and 3DIso, click a destination once to see the **time units** and
 
 Hold **Alt** to see which way visible units face. In 3DIso the arrows turn with the map. Holding Alt as you click to fire also keeps the camera still for that action.
 
+With crosshair information enabled, hold **Alt** while aiming to see the damage range or estimated psi odds in either map view. The psi estimate uses a standard defence value. Unresearched equipment and empty weapons show **?-?**.
+
+After a motion scan, hold **Alt** on the map during the same turn. Yellow arrows point up or down for contacts above or below the floor you're viewing. A yellow diamond means the contact is on that floor. Change floors to narrow down its location.
+
 Hold **apostrophe** (`'`) in 3DIso or use **TU** on the tactical map to see walking range on the current level. The solid green line encloses moves that keep the selected reserve. The dashed amber line marks the extra distance available by spending it. A red cross marks a destination outside walking range. The selected soldier has a blue marker.
 
 **U** opens the UFOPaedia in both map views and first person. Experimental 6 profiles that used U for both commands automatically move range to apostrophe. If another control already uses apostrophe, range is left unbound. Choose a free key in **Options → 3D View → Controls → 3DIso: movement range**.
