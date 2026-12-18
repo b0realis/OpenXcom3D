@@ -360,9 +360,9 @@ CHAPTERS = [
          ('F5  /  F9  /  F7', 'Quick save, quick load or cycle the frame counter.'),
      ], 'The alphabetical index is on the last page. For the full set of optional bindings, search the online play guide for the action name.', 'Alt,Ctrl+H,F7,HUD,Quick load,Quick save,Shift+Q,Shortcuts'),
     ('sources', 'Credits and further reading',
-     'The OpenXcom3D 1.20 team is b0realis, mumble, tapahob, Spinx42, SufferNot. We build on the original MicroProse games and the work of the OpenXcom and OpenXcom Extended teams.',
+     'OpenXcom3D team · b0realis, mumble, tapahob\nSpecial thanks to our testers, Spinx42 and SufferNot. Without them we’d be nowhere.',
      'piratez_earth_orbit.png', 'Earth from orbit in X-Piratez. This view also supplies the cover of this manual.', [
-         ('Contributors', 'Thanks to tapahob for the Counter-Strike-style kill feed in pull request #314, to the artists and authors of the mods shown here, and to the players who supplied screenshots, saves and performance reports.'),
+         ('Contributors', 'Thanks to MicroProse, the OpenXcom and OpenXcom Extended teams, the mod authors and artists, and the players who sent saves and reports. tapahob contributed the Counter-Strike-style kill feed in pull request #314.'),
          ('The archives', 'The account of the Geneva meeting comes from the UFO Defense manual. The second campaign draws on the Terror from the Deep manual. The creature notes are paraphrased from the two games’ UFOPaedia entries. The Triton logbook line is original to this guide.'),
          ('Field illustrations', 'The unit plates show OpenXcom3D 1.20 sprites and voxel models. The Lobster Man and Coelacanth come from Terror from the Deep. The Krab comes from X-Piratez.'),
      ], 'For corrections, give the page number, game version and mod name. The project is at github.com/b0realis/OpenXcom3D.', 'Credits,Kill feed,Lore,OpenXcom Extended,Reports,tapahob'),
@@ -654,7 +654,7 @@ def manual():
         marked = ' numbered' if key in MARKERS or key == 'first-turn' else ''
         parts.append(f'''<article class="sheet chapter group-{n} {kind}{marked}" id="{key}">
 <div class="bookline">{name}<span>Chapter &nbsp; {num:02}</span></div>
-<h2>{escape(title)}</h2><p class="book-lead">{escape(lead)}</p>''')
+<h2>{escape(title)}</h2><p class="book-lead">{'<br>'.join(map(escape, lead.splitlines()))}</p>''')
         parts.append(illustration(key, photo, caption))
         parts.append('<dl>')
         for label, description in rows:

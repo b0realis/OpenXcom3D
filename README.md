@@ -45,7 +45,7 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 ## 1.20 · Into the swarm
 
-[![Swarmids, Chem Town, Locusts and the underwater command wheel](pages/img/gallery/into-the-swarm.png)](docs/releases/v1.20.md)
+[![Swarmids in The X-Com Files, divers among the ruins in TWoTS, Locusts on a TWoTS street and a chain reaction in X-Piratez’s Chem Town](pages/img/gallery/into-the-swarm.png)](docs/releases/v1.20.md)
 
 Try the Locusts in TWoTS or the Swarmids in The X-Com Files with **Voxel units** on. Circle the swarm in first person or rotate 3DIso to see individual insects in flight. The kill feed now names civilian and allied unit types when their mod supplies a translation.
 
@@ -238,4 +238,5 @@ The original games and their data belong to their owners. OpenXcom, OpenXcom Ext
 
 I wish you all health, and enjoy playing.
 
-*OpenXcom3D team · b0realis, mumble, tapahob, Spinx42, SufferNot*
+*OpenXcom3D team · b0realis, mumble, tapahob*<br>
+Special thanks to our testers, **Spinx42** and **SufferNot**. Without them we’d be nowhere.

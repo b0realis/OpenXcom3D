@@ -1368,7 +1368,8 @@ What `FirstPersonView` draws:
 
 [Changes since 1.19 and platform downloads](docs/releases/v1.20.md). This stable release brings together the six test builds below. The final fixes align road markings and wall trim, close gaps in transport ramps and keep roof shading and deck paint in sync with explosions. The scout drone can use its smoke launcher independently, the X-Piratez Molotov retains Aim and Throw, and the Academy Explorer bleeds red.
 
-**OpenXcom3D team · b0realis, mumble, tapahob, Spinx42, SufferNot**
+**OpenXcom3D team · b0realis, mumble, tapahob**<br>
+Special thanks to our testers, **Spinx42** and **SufferNot**. Without them we’d be nowhere.
 
 ### 1.20-experimental-6 (2026-12-17, pre-release)
 

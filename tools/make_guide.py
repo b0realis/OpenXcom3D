@@ -649,8 +649,8 @@ def iso_hud_tour():
 
 RELEASE_120 = """<section id="release-120" class="sec gutter"><div class="col">
 <h2>1.20 · Into the swarm</h2>
-<figure><a href="img/gallery/into-the-swarm.png"><img src="img/gallery/into-the-swarm.png" width="2566" height="1606" loading="lazy" alt="Swarmids in The X-Com Files, a Chem Town explosion, TWoTS Locusts and the underwater command wheel"></a>
-<figcaption>Turn on Voxel units and circle a swarm. Each insect moves through the cloud. Watch the same encounter from above in 3DIso.</figcaption></figure>
+<figure><a href="img/gallery/into-the-swarm.png"><img src="img/gallery/into-the-swarm.png" width="2566" height="1606" loading="lazy" alt="Swarmids in The X-Com Files, divers among the ruins in TWoTS, Locusts on a TWoTS street and a chain reaction in X-Piratez’s Chem Town"></a>
+<figcaption>Top row — Swarmids in The X-Com Files and a dive among the ruins in TWoTS. Bottom row — Locusts on a TWoTS street and a chain reaction in X-Piratez’s Chem Town.</figcaption></figure>
 <p>Turn on <b>Voxel units</b> to see TWoTS Locusts and X-Com Files Swarmids in flight. Rotate 3DIso to see the gaps between insects. The kill feed shows translated civilian and allied unit types. In 3DIso the camera now jumps straight to events by default. Enable <b>3DIso smooth jumps</b> to bring the glide back.</p>
 <p>Chain reactions run more smoothly in first person and 3DIso. On Steam Deck, try the tanks in X-Piratez’s Chem Town at 1280 × 800 with <b>Instant chain explosions</b> off. Press <kbd>F7</kbd> twice to see frame time below the minimap or camera window.</p>
 <p class="intro">Lost in a base? Open the corner map to retrace your steps. To watch the squad and a soldier’s camera together, try the optional <a href="#command-feed">live command feed</a>. <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20">Downloads and release notes</a></p>
