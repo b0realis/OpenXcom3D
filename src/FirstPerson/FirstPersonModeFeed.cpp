@@ -371,8 +371,31 @@ struct CommandFeed
 	bool on = false;
 	// The mouse: a press on the drone's picture, the map's until it comes up; over the drone's picture last.
 	bool pressedOnDrone = false, overDrone = false;
+	// The small font uses 1 for the face and up to 5 for its shadow. Consecutive palette
+	// entries need not be related (in TFTD grey ends at 8 and bright red starts at 9).
+	// Match each shade once per palette, leaving transparent pixels at zero.
+	struct LetterInk
+	{
+		Uint8 shades[6];
+
+		void set(const SDL_Color *palette, Uint8 colour, Uint8 background)
+		{
+			shades[0] = 0;
+			shades[1] = colour;
+			const SDL_Color &c = palette[colour], &back = palette[background];
+			for (int shade = 2; shade <= 5; ++shade)
+			{
+				auto mix = [shade](int a, int b) { return (a * (6 - shade) + b * (shade - 1)) / 5; };
+				shades[shade] = nearestColor(palette, mix(c.r, back.r), mix(c.g, back.g), mix(c.b, back.b));
+			}
+		}
+
+		Uint8 operator[](Uint8 shade) const { return shades[std::min<int>(shade, 5)]; }
+	};
+
 	// The colours, from the battle's palette (made again if it changes): the drone's black and white and night vision
 	// (plain, a scan line's darker and the rolling band's brighter), the snow, the windows' own and the cards' bars.
+	LetterInk ink[256];
 	SDL_Color palette[256];
 	bool paletteKnown = false;
 	Uint8 grey[3][256], green[3][256], cool[3][256], hot[3][256], snow[8];
@@ -2874,7 +2897,7 @@ void FirstPersonMode::drawFeedHitLog(SDL_Surface *screen)
 /**
  * The feed's colours, from the battle's palette, made again when it changes: the drone's black and white and night
  * vision for each colour (as it is, a scan line's darker, the rolling band's brighter), the snow's greys, and the
- * windows' own (the nearest the palette has; words kept off the dark end of their run, which the letters shade down).
+ * windows' own colours and font shading.
  */
 void FirstPersonMode::feedColours()
 {
@@ -2889,9 +2912,11 @@ void FirstPersonMode::feedColours()
 	}
 	std::memcpy(feed.palette, palette, sizeof(feed.palette));
 	feed.paletteKnown = true;
+	feed.titleBack = nearestColor(palette, 18, 22, 32);
 	const double shades[3] = { 1.0, 0.78, 1.22 };
 	for (int colour = 0; colour < 256; ++colour)
 	{
+		feed.ink[colour].set(palette, (Uint8)colour, feed.titleBack);
 		const double light = 0.30 * palette[colour].r + 0.59 * palette[colour].g + 0.11 * palette[colour].b;
 		for (int shade = 0; shade < 3; ++shade)
 		{
@@ -2918,39 +2943,34 @@ void FirstPersonMode::feedColours()
 		const int level = 60 + speck * 25;
 		feed.snow[speck] = nearestColor(palette, level, level, level);
 	}
-	auto bright = [&](int red, int green, int blue) {
-		const Uint8 colour = nearestColor(palette, red, green, blue);
-		return (Uint8)((colour & 0xF0) | std::min(colour & 0x0F, 9));
-	};
 	feed.black = nearestColor(palette, 0, 0, 0);
 	feed.frameColour = nearestColor(palette, 70, 80, 100);
 	feed.frameLit = nearestColor(palette, 90, 150, 255);
-	feed.titleBack = nearestColor(palette, 18, 22, 32);
-	feed.wordsColour = bright(225, 225, 225);
-	feed.dimColour = bright(130, 135, 150);
+	feed.wordsColour = nearestColor(palette, 225, 225, 225);
+	feed.dimColour = nearestColor(palette, 130, 135, 150);
 	feed.liveColour = nearestColor(palette, 230, 30, 30);
-	feed.hudColour = bright(90, 235, 90);
-	feed.pickedColour = bright(250, 215, 60);
-	feed.purple = bright(150, 70, 220);
-	feed.purpleLit = bright(215, 140, 255);
-	feed.turnColour = bright(250, 185, 60);
-	feed.clockColour = bright(110, 215, 255);
-	feed.dangerColour = bright(245, 75, 60);
+	feed.hudColour = nearestColor(palette, 90, 235, 90);
+	feed.pickedColour = nearestColor(palette, 250, 215, 60);
+	feed.purple = nearestColor(palette, 150, 70, 220);
+	feed.purpleLit = nearestColor(palette, 215, 140, 255);
+	feed.turnColour = nearestColor(palette, 250, 185, 60);
+	feed.clockColour = nearestColor(palette, 110, 215, 255);
+	feed.dangerColour = nearestColor(palette, 245, 75, 60);
 	feed.rowBack = nearestColor(palette, 32, 46, 78);
-	feed.tuColour = bright(90, 235, 90);
-	feed.healthColour = bright(255, 150, 175);
-	feed.energyColour = bright(255, 160, 50);
-	feed.moraleColour = bright(195, 150, 255);
+	feed.tuColour = nearestColor(palette, 90, 235, 90);
+	feed.healthColour = nearestColor(palette, 255, 150, 175);
+	feed.energyColour = nearestColor(palette, 255, 160, 50);
+	feed.moraleColour = nearestColor(palette, 195, 150, 255);
 	feed.lowBack = nearestColor(palette, 205, 120, 0);
-	feed.lowWords = bright(255, 255, 255);
+	feed.lowWords = nearestColor(palette, 255, 255, 255);
 	feed.criticalBack = nearestColor(palette, 200, 20, 20);
 	feed.emerald = nearestColor(palette, 20, 140, 90);
-	feed.emeraldLit = bright(60, 215, 140);
-	feed.logText = bright(170, 172, 180);
+	feed.emeraldLit = nearestColor(palette, 60, 215, 140);
+	feed.logText = nearestColor(palette, 170, 172, 180);
 	feed.logHit = nearestColor(palette, 185, 45, 35);
-	feed.logBigHit = bright(255, 60, 45);
-	feed.logDown = bright(255, 150, 40);
-	feed.xcomMark = bright(255, 225, 40);
+	feed.logBigHit = nearestColor(palette, 255, 60, 45);
+	feed.logDown = nearestColor(palette, 255, 150, 40);
+	feed.xcomMark = nearestColor(palette, 255, 225, 40);
 	feed.enemyMark = nearestColor(palette, 230, 30, 30);
 	if (!feed.writer)
 	{
@@ -3176,7 +3196,8 @@ int FirstPersonMode::feedWrite(SDL_Surface *screen, const std::string &text, int
 		words += "..";
 		writer.setText(words);
 	}
-	writer.setColor(colour);
+	writer.setColor(0); // Keep the font's shade indices until we copy them to the screen.
+	const auto &ink = feed.ink[colour];
 	writer.draw();
 	const int letters = writer.getTextWidth();
 	if (backed)
@@ -3191,7 +3212,7 @@ int FirstPersonMode::feedWrite(SDL_Surface *screen, const std::string &text, int
 	{
 		for (int column = 0; column <= letters && column < writer.getWidth(); ++column)
 		{
-			const Uint8 pixel = writer.getPixel(column, row);
+			const Uint8 pixel = ink[writer.getPixel(column, row)];
 			if (!pixel) continue;
 			if (!direct)
 			{

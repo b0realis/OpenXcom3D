@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise production command-feed filtering bounds and camera timing without game data."""
+"""Exercise command-feed lettering, filtering bounds and camera timing without game data."""
 from pathlib import Path
 import os
 import re
@@ -11,7 +11,7 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 source = Path(os.environ.get('FEED_SOURCE', str(root / 'src/FirstPerson/FirstPersonModeFeed.cpp'))).read_text()
 
-def method(signature):
+def method(signature, source=source):
     start = source.index(signature)
     end = source.index('{', start) + 1
     depth = 1
@@ -22,6 +22,7 @@ def method(signature):
 
 program = r'''
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -56,6 +57,30 @@ void checkedMove(void *dst,const void *src,size_t bytes) {
 '''
 program += method('void FirstPersonMode::filterDrone(').replace('std::memmove(', 'checkedMove(')
 if len(sys.argv) == 1:
+    shared = (root / 'src/FirstPerson/FirstPersonModeShared.h').read_text()
+    program += 'struct SDL_Color {Uint8 r,g,b;};\n'
+    program += method('inline Uint8 nearestColor(', shared)
+    program += method('struct LetterInk') + ';\n'
+    program += r'''
+void lettering(){
+ // TFTD: INVENTORY used base 4 and its darkest outline used 4 + 5, bright red.
+ SDL_Color palette[256]={};
+ palette[4]={135,135,179};palette[5]={83,111,147};palette[6]={75,107,147};
+ palette[7]={23,23,99};palette[9]={255,27,27};palette[119]={0,15,55};
+ LetterInk ink;
+ ink.set(palette,4,119);
+ require(ink[0]==0 && ink[1]==4,"lost transparency or letter face");
+ for(int shade=1;shade<=5;++shade)
+     require(ink[shade]!=0 && palette[ink[shade]].b>=palette[ink[shade]].r,"red in a grey label");
+ require(ink[5]!=ink[1] && ink[255]==ink[5],"font shadow or extended glyph shade");
+ ink.set(palette,9,119);
+ require(ink[1]==9,"intentional red warning lost");
+ palette[255]={187,125,204};
+ ink.set(palette,255,119);
+ require(ink[1]==255 && ink[5]!=0,"end of palette wrapped to transparency");
+ std::cout<<"FEED_LETTERING_OK: TFTD labels, warning colours and extended font shades\n";
+}
+'''
     program += method('static double feedFollowPosition(')
     # Exercise the actual pose transitions without constructing a renderer.
     program += 'struct Drone { enum Maximised { MAX_NONE, MAX_DRONE }; Maximised maximised=MAX_NONE; bool iso=true;\n'
@@ -86,10 +111,10 @@ void timing(){
 }
 '''
 else:
-    program += 'void timing() {}\n'
+    program += 'void lettering() {} void timing() {}\n'
 program += r'''
 int main(){try{
- timing();CommandFeed feed;FirstPersonMode mode{&feed};int cases=0;
+ lettering();timing();CommandFeed feed;FirstPersonMode mode{&feed};int cases=0;
  for(auto table:{feed.grey,feed.green,feed.cool,feed.hot})for(int shade=0;shade<3;++shade)for(int c=0;c<256;++c)table[shade][c]=Uint8(c/2+shade);
  for(int vision=0;vision<4;++vision)for(int w:{1,2,3,7,8,32})for(int h:{1,3,16})for(int x:{-9,0,1,29,40})for(int y:{-4,0,1,15,20}){
   std::vector<Uint8> pixels(40*16,201),mask(32*16,201);
