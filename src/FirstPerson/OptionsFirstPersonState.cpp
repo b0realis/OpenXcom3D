@@ -1099,6 +1099,15 @@ void OptionsFirstPersonState::updateList()
 		_rowOptions.push_back((int)optionIndex);
 	}
 	if (shown.size() == _ownKeys) isoMouseRows(); // (no game keys after them)
+	if (!_searching && _owner == _btnSettings)
+	{
+		// A reminder at the end of the first page. Respect a rebound or cleared cursor key.
+		const std::string key = keyName(Options::keyFpsMouseMode);
+		const std::string hint = key.empty() ? tr("STR_FPS_CURSOR_HINT_MOUSE") : tr("STR_FPS_CURSOR_HINT").arg(key);
+		_lstOptions->addRow(1, hint.c_str());
+		_lstOptions->setRowColor(_lstOptions->getLastRowIndex(), _lstOptions->getSecondaryColor());
+		_rowOptions.push_back(-1);
+	}
 	if (_searching && shown.empty())
 	{
 		_lstOptions->addRow(1, tr("STR_FPS_SEARCH_NONE").c_str());

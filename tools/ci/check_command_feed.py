@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise command-feed lettering, filtering bounds and camera timing without game data."""
+"""Exercise command-feed windows, lettering, filtering bounds and camera timing without game data."""
 from pathlib import Path
 import os
 import re
@@ -82,24 +82,53 @@ void lettering(){
 }
 '''
     program += method('static double feedFollowPosition(')
-    # Exercise the actual pose transitions without constructing a renderer.
-    program += 'struct Drone { enum Maximised { MAX_NONE, MAX_DRONE }; Maximised maximised=MAX_NONE; bool iso=true;\n'
+    # Window geometry and camera transitions without a renderer or original assets.
+    for name in ('FeedArrowLong', 'FeedBorder'):
+        program += re.search(r'const int ' + name + r' = .*?;', source).group() + '\n'
+    program += method('SDL_Rect makeRect(')
+    program += 'struct Drone {\n'
+    for signature in ('enum Maximised', 'enum ButtonKind', 'struct Button'):
+        program += method(signature) + ';\n'
+    program += r'''
+ Maximised maximised=MAX_NONE; bool iso=true;
+ SDL_Rect dronePicture{},bigPicture{},handStrip{};
+ int top=0,ui=1;
+ std::vector<Button> buttons;
+'''
     program += source[source.index('int miniScale ='):source.index('void snap()')]
-    program += method('void snap()') + method('void maximise(bool') + method('double zoom() const')
+    program += method('void snap()') + method('void maximise(Maximised') + method('double zoom() const')
+    program += method('const SDL_Rect &dronePictureNow()') + method('void addDroneArrows(')
     program += r'''
 };
 void timing(){
  Drone d;
  for(int scale : {1,2})for(double angle : {-357.,-150.,-41.,16.,57.,122.,285.}){
-  d.miniScale=scale; d.maximise(true); d.freeCamera=true;
+  d.miniScale=scale; d.maximise(Drone::MAX_DRONE); d.freeCamera=true;
   d.turn=angle;d.tilt=17;d.freeZoom=1.5;d.drag.button=3;
   require(d.zoom()==1.5,"FREE zoom not applied");
-  d.maximise(false);
+  d.maximise(Drone::MAX_NONE);
   require(!d.freeCamera && !d.drag.button && !d.tilt,"Small drone retained FREE controls");
   require(std::abs(std::remainder(d.turn-angle,360.))<=45 && std::fmod(d.turn,90.)==0,"Wrong quarter turn");
   require(d.zoom()==(scale==1?.75:.5),"Lost compact drone zoom");
  }
  d.iso=false;require(d.zoom()==1.,"Zoom leaked into the classic drone");
+ d.handStrip={4,180,120,10};d.top=14;d.maximise(Drone::MAX_TABS);
+ require(d.top<0 && !d.handStrip.w && !d.iso,"stale HUD or inventory layout when expanding tabs");
+ d.maximise(Drone::MAX_NONE);
+ for(int scale : {1,2,3})for(int height : {85,135,185})for(int panel : {0,56}){
+  d.ui=scale;d.dronePicture={scale,114*scale,318*scale,height*scale};
+  d.buttons.clear();d.addDroneArrows(panel*scale);
+  require(d.buttons.size()>=4,"lost pan controls");
+  for(size_t i=0;i<d.buttons.size();++i){
+   auto a=d.buttons[i].box;
+   require(a.y>=114*scale && a.y+a.h<=(114+height-panel)*scale,"arrow overlaps toolbar or title");
+   for(size_t j=0;j<i;++j){
+    auto b=d.buttons[j].box;
+    require(a.x+a.w<=b.x || b.x+b.w<=a.x || a.y+a.h<=b.y || b.y+b.h<=a.y,"overlapping drone controls");
+   }
+  }
+ }
+ std::cout<<"FEED_WINDOWS_OK: tab transitions and 18 drone layouts with and without the toolbar\n";
  int cases=0;
  for(int hz:{10,20,30,60,120,144,240})for(double target:{-100.,-.5,.5,100.}){
   double at=0,t=0;

@@ -1721,7 +1721,7 @@ private:
 	bool handleFeedMouse(Action *action);
 	bool handleFeedKey(Action *action);
 	bool feedWithoutMap(Action *action);
-	void pressFeedButton(int index, Action *action);
+	void pressFeedButton(int index);
 	void updateFeedSquad();
 	void drawFeedSquad(SDL_Surface *screen);
 	/// The Live command feed's hit log tab: the battle's log, wrapped, the newest at the foot.

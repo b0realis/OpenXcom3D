@@ -273,7 +273,7 @@ SETTINGS = [
     ('Cheats', [
         ('Live command feed (debug)', 'NO', 'YES / NO', 'Replace the isometric screen with the <a href="#command-feed">live command feed</a>.', 'Select ISO on the drone, then 3D for 75%, 50% or classic. Maximise 3DIso for FREE.'),
         ('Sharp command feed', 'YES', 'YES / NO', 'Draw the 3DIso drone at display resolution where supported.', 'Switch off to reduce rendering work while keeping your zoom.'),
-        ('Command feed mini HUD', 'YES', 'YES / NO', 'Show the active hand, item, ammunition, action and TU cost.', 'Toggle with HUD on the first-person panel.'),
+        ('Command feed mini HUD', 'YES', 'YES / NO', 'Show the active hand, item, ammunition, action and TU cost.', 'Toggle with HUD in the soldier’s camera or the enlarged drone. Both share this setting.'),
         ('Doom mode (debug)', 'NO', 'YES / NO', 'A cheat: in first person and 3DIso the selected soldier never runs out of time units or energy; grenades go off in real time.', 'Insert switches the enabled Doom cheats off and back on in either view.'),
         ('Doom IDKFA', 'NO', 'YES / NO', 'Doom mode plus endless ammo in first person and 3DIso, including one-round launchers.', ''),
         ('Doom IDDQD', 'NO', 'YES / NO', 'Doom mode plus invincible soldiers. Their stat bars turn silver, including the classic HUD in 3DIso; TFTD uses darker steel for readability.', ''),
@@ -688,9 +688,11 @@ RELEASE_120 = """<section id="release-120" class="sec gutter"><div class="col">
 <figcaption>The upper-right panel shows the sunken ruins through Olivia King’s eyes. Below, compare the drone’s view of the squad on the left with the tactical map on the right. Open the picture for full size.</figcaption>
 </figure></div>
 <ul class="quick">
-<li><b>Change the drone view.</b> Select <b>ISO</b> in the drone, then press <b>3D</b> to cycle through 75%, 50% and the classic map. At either 3D size the arrows rotate 90° and the diamond resets the angle.</li>
+<li><b>Follow a soldier.</b> The bottom-left window starts in camera mode with <b>FOLLOW</b> on. Select another soldier to follow them. Use a pan arrow to release the drone, then press <b>FOLLOW</b> to reattach it.</li>
+<li><b>Enlarge a window.</b> Click the square in the title bar. Click it again to restore the drone or the selected <b>Squad</b>, <b>Inventory</b> or <b>Hit Log</b> tab. The top bar’s <b>INV</b> opens the full inventory. Return from first person with <b>FEED</b> and from the tactical map with <b>OK</b>.</li>
+<li><b>Change the drone view.</b> Select <b>ISO</b> for the colour map shown above, then press <b>3D</b> to cycle through 75%, 50% and the classic map. At either 3D size the arrows rotate 90° and the diamond resets the angle.</li>
 <li><b>Move the camera.</b> Maximise the 3DIso drone with the square in its title bar to reveal <b>FREE</b>. Right-drag to turn and tilt, middle-drag to pan and scroll to zoom. Hold <kbd>Ctrl</kbd> while scrolling to change levels. Shrinking the drone window turns FREE off.</li>
-<li><b>Check the selected item.</b> Press <b>HUD</b> in the soldier’s camera to see the active hand, item, ammunition, action and TU cost. The drone’s own <b>HUD</b> button controls the map toolbar separately.</li>
+<li><b>Check the weapon.</b> Press <b>HUD</b> in the soldier’s camera or the enlarged camera drone to toggle the strip showing the active hand, item, ammo, action and TU cost. In <b>ISO</b>, the drone’s <b>HUD</b> button opens the classic toolbar instead.</li>
 <li><b>Adjust performance.</b> <b>Sharp command feed</b> draws the drone at display resolution where supported. Switch it off under <b>Cheats</b> to reduce rendering work at the same zoom.</li>
 </ul>
 
