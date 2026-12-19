@@ -75,6 +75,9 @@
 #manual .alphabet > div { display: flex; align-items: baseline; justify-content: space-between; gap: .4em; border-bottom: 1px solid var(--rule); padding: .2em 0; break-inside: avoid; }
 #manual .alphabet b { white-space: nowrap; }
 @media screen {
+  #manual #option-index .alphabet > div { position: relative; }
+  #manual #option-index .alphabet a::after { content: ""; position: absolute; inset: 0; }
+  #manual #option-index .alphabet > div:is(:hover, :focus-within) { background: var(--accent-soft); }
   #manual .contents a.match { color: var(--gold); background: var(--accent-soft); }
 }
 @media screen and (max-width: 800px) {
@@ -85,6 +88,7 @@
   .bar .jump { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; width: 100%; padding: .25rem 0; }
   html { scroll-padding-top: calc(6.6rem + env(safe-area-inset-top,0px)); }
   #manual .alphabet { columns: 1; }
+  #manual .alphabet > div { padding: .6em 0; }
   #manual dl > div { grid-template-columns: 1fr; gap: .2em; }
   #manual .page-links { font-size: .78rem; }
   #manual .detail { font-size: .95em; gap: .65em; }
@@ -130,6 +134,28 @@
   #manual .turns { grid-template-columns: repeat(2,1fr); }
   #manual .pairs b, #manual .mount b { font-size: 1em; }
   #manual .mode-labels span { letter-spacing: normal; }
+}
+/* Each symbol has a name beside it so colour is never the only cue. */
+#manual .symbol-table > div { align-items: center; }
+#manual .symbol-table dt { display: flex; align-items: center; gap: .75em; }
+#manual .symbol { flex: none; width: 3.65rem; }
+#manual .symbol .enlargement { width: 100%; }
+#manual #iso-toolbar .symbol { display: grid; place-items: center; }
+#manual svg.symbol { width: 2.45em; height: 2.45em; padding: .48em; background: #102449; box-sizing: border-box; }
+#manual .option-sheet .bookline a { color: inherit; }
+#manual .option-sheet small { display: block; font-size: .82em; margin-top: .5em; color: var(--muted); font-weight: normal; }
+#manual .choices { margin-bottom: .28em; font: .9em/1.5 var(--font-mono); color: var(--muted); }
+#manual .choices b { color: var(--gold); }
+#manual .menu-pages { display: block; columns: 2; column-gap: 1.8rem; margin-top: 1rem; }
+#manual .menu-pages a { display: block; border-top: 1px solid var(--rule); padding: .45em 0; break-inside: avoid; }
+#manual .menu-pages span { display: inline-block; width: 2.5em; font: bold .94em var(--font-mono); }
+@media screen and (min-width: 571px) {
+  #manual .symbol-table > div, #manual .option-sheet dl > div { grid-template-columns: minmax(9.4em, 28%) 1fr; }
+}
+@media screen and (max-width: 570px) {
+  #manual .menu-pages { columns: 1; }
+  #manual .option-sheet small { display: inline; margin-left: .75em; }
+  #manual .symbol-table dt { margin-bottom: .4em; }
 }
 @page { size: A4; margin: 0; }
 @media print {
@@ -193,7 +219,7 @@
   #manual .contents { display: block; columns: 2; column-gap: 9mm; }
   #manual .contents-group { break-inside: avoid; margin-bottom: 3mm; }
   #manual .contents h3 { font: bold 9.5pt var(--book-mono); letter-spacing: .04em; margin: 0; background: var(--surface); padding: 1mm 1.5mm; border-left: 1.2mm solid var(--marker); }
-  #manual .contents a { grid-template-columns: 9mm 1fr; color: #152f46; font: bold 10.4pt/1.2 Arial,sans-serif; padding: .72mm 0; }
+  #manual .contents a { grid-template-columns: 9mm 1fr; color: #152f46; font: bold 10pt/1.18 Arial,sans-serif; padding: .48mm 0; }
   #manual .contents span { font-size: 10pt; font-family: var(--book-mono); color: var(--marker); }
   #manual figure { margin: 0 auto 3mm; width: 100%; }
   #manual .picture { width: 100%; }
@@ -249,4 +275,26 @@
   #manual .alphabet { font-size: 8.5pt; line-height: 1.04; column-gap: 5mm; margin-bottom: 3mm; }
   #manual .alphabet > div { padding: 0 .35mm; border-bottom: 0; }
   #manual .alphabet > div:nth-child(even) { background: #edf3f7; }
+  #manual .group-9 { --marker: #165680; --surface: #ebf3f8; }
+  #manual .contents a.lookup { display: none; }
+  #manual .symbol-table > div { grid-template-columns: 48mm 1fr; }
+  #manual .symbol { width: 16mm; }
+  #manual #iso-toolbar .symbol { width: 18mm; }
+  #manual .text-page .symbol-table > div { padding: 2mm 0; }
+  #manual #menu-reference figure { width: 144mm; }
+  #manual #menu-reference dl > div { padding: 1.9mm 0; grid-template-columns: 27mm 1fr; }
+  #manual .menu-pages { font-size: 10.25pt; margin-top: 3.5mm; column-gap: 6mm; }
+  #manual .menu-pages a { padding: .95mm 1mm; }
+  #manual .menu-pages a:nth-child(odd) { background: var(--surface); }
+  #manual .menu-pages span { font-family: var(--book-mono); }
+  #manual .option-sheet dl, #manual .symbol-table { flex: 1 0 auto; display: flex; flex-direction: column; }
+  #manual .option-sheet dl > div, #manual .symbol-table > div { flex: 1 0 auto; }
+  #manual .option-sheet dl > div { align-items: center; padding: 1.6mm .75mm; grid-template-columns: 43mm 1fr; gap: 3.5mm; }
+  #manual .option-sheet dd { font: 10.65pt/1.28 Arial, sans-serif; }
+  #manual .choices { font: 9.75pt/1.25 var(--book-mono); color: #1d3b52; margin-bottom: .9mm; }
+  #manual .choices b { color: #102449; background: #ffea98; padding: .1mm .65mm; }
+  #manual #option-index .alphabet { font-size: 10pt; line-height: 1.27; }
+  #manual #iso-panel .symbol { width: 13mm; }
+  #manual #iso-panel .symbol-table > div { padding: 1.2mm 0; grid-template-columns: 44mm 1fr; }
+  #manual #manual-index .alphabet, #manual #manual-index-l .alphabet { columns: 2; column-gap: 8mm; font-size: 9.5pt; line-height: 1.1; }
 }

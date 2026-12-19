@@ -11,6 +11,8 @@ usage: python3 tools/make_guide.py   (updates pages/play.html)"""
 import os
 from html import escape
 
+from manual_options import menu_sections, SHORTCUTS
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMG = 'img/guide/'
 MANUAL = 'https://github.com/b0realis/OpenXcom3D/blob/main/OpenXcom3D_manual.md'
@@ -84,7 +86,7 @@ KEYS = [
         ('The two curved-arrow buttons', 'Rotate 3DIso by a quarter turn.', 'Use the axis button to return to the original angle.'),
         ('<b>FREE</b>', 'Switch the 3DIso free camera on or off. Switching it off keeps its angle, tilt and zoom; right-click FREE to return to the original view.', ''),
         ('Right drag / middle drag', 'With FREE on: turn and tilt / move the camera.', 'These move the camera, not the soldier.'),
-        ('<kbd>Ctrl</kbd> + wheel', 'Zoom 3DIso at the pointer, with or without FREE. The wheel alone changes the level, as on the map.', ''),
+        ('<kbd>Ctrl</kbd> + wheel', 'With FREE off, Ctrl + wheel zooms at the pointer and the wheel alone changes floors. With FREE on, the wheel zooms and Ctrl + wheel changes floors.', ''),
         ('<kbd>Ctrl</kbd> + right-drag', 'Rotate 3DIso without FREE. Ctrl + middle-drag pans. A Ctrl + right click that doesn\'t drag is the map\'s.', ''),
         ('Other 3DIso keys: unbound', 'Bind map/3DIso, effects, zoom, quarter turns, tilt, reset and free camera under Controls. Shift with a bound turn key tilts instead.', 'F11 is the only 3DIso-specific keyboard shortcut assigned by default. See the <a href="#3diso">3DIso chapter</a>.'),
     ]),
@@ -105,20 +107,21 @@ KEYS = [
 ]
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Settings: (group, [(name, default, choices, what it does, how it plays)]). The groups are Advanced's sections
-# (OptionsFirstPersonState.cpp, sections[]: the tab lists them and their settings by the alphabet, the cheats and the
-# experimental last); the first group is the first page's own.
+# Each entry has a label, default, choices, description and gameplay notes.
+# manual_options.SHEETS supplies the menu order and the printed page breaks.
 # ---------------------------------------------------------------------------------------------------------------------
-SETTINGS = [
+SETTING_DETAILS = [
     ('Controller', [
         ('Controller support', 'YES', 'YES / NO', 'Native mapped Xbox and PS4 gamepads; Steam Controller through Steam Input gamepad mode. Works in menus, classic isometric, 3DIso and first person.', 'Keep support on with the OpenXcom3D - Deck template. For a custom layout that sends only keyboard and mouse events, turn it off if input is duplicated.'),
         ('Controller layout', 'Auto', 'Auto / Gamepad / Steam Deck', 'Auto selects the Deck controls when using the Deck launcher or Steam on Deck.', 'Choose Gamepad for standard controls.'),
         ('Controller deadzone (%)', '18', '5 to 40%', 'Ignores small stick movement around the centre; radial filtering keeps diagonal speed consistent.', 'Raise if a stick drifts.'),
         ('Controller pointer speed', '5', '1 to 20', 'Left-stick pointer speed in logical UI pixels, independent of Display resolution.', ''),
         ('Controller look speed', '5', '1 to 20', 'Right-stick turning speed in first person, reduced while zoomed.', ''),
+        ('Gyro aim on L2', 'NO', 'YES / NO', 'Hold L2 or LT while looking in first person to aim with the motion sensor of a supported controller.', 'If Steam Input exposes a virtual pad without a gyro, map the gyro to mouse movement in Steam instead.'),
+        ('Gyro sensitivity', '5', '1 to 20', 'Adjust how far your view turns with the controller. At 5 the two angles match.', 'Try a lower value for fine aiming.'),
         ('Invert controller look', 'NO', 'YES / NO', 'Reverse vertical right-stick look without changing mouse input.', ''),
     ]),
-    ('Presets and game options (the first page)', [
+    ('Settings', [
         ('Gameplay', 'Extended+', 'FAITHFUL / Extended+ / TACTICUS / XMbl / FullQoL / FPS / Custom', 'FAITHFUL stays close to OXCE. Extended+ adds the map camera, names, exact aim and kill feed. TACTICUS and XMbl use Clear distance haze, Full shot info, a Small minimap and soldier readiness. XMbl also enables 3DIso, weather, voxel units, leaning, akimbo and obstacle flashes. It sets pixel size to 1, render scale to 50%, first-person light to Far light and 3DIso light to Cursor. FullQoL adds conveniences. FPS changes movement and aiming.',
          'Change one of its settings by hand and it becomes Custom; your mix is kept while you try the others.'),
         ('Graphics detail', 'Medium', 'Low / Medium / High / Custom', 'The renderer sets the available detail levels. CPU: Low has pixels twice as big and no sun shadows, Medium the HUD\'s resolution, High the battlescape\'s. GPU: Low the HUD\'s resolution, Medium the display\'s at 67% render scale, High at 100% with true colour, smooth colours, soft shadows, ambient occlusion and the lights\' effects.',
@@ -216,7 +219,8 @@ SETTINGS = [
         ('Parts without shape', 'All', 'Lifts / All / Off', 'Parts the map draws with no shape in the game\'s data, shown as see-through ghosts (a pool\'s water solid): ladders, lift pads, the shops\' racks, liquid over a floor, the rest of fences and catwalk gratings the game gives only a few voxels; low parts such as crops and rubble stand solid, as on the map, and a wheat field as a solid block.',
          'Ghosts are only pictures: shots, sight and walking go through them as the game says.'),
         ('Open doors as ghosts', 'YES', 'YES / NO', 'What is left of a sliding door once it is open (a UFO\'s door, a mod\'s electric door) is seen through and never in the way, as the parts without shape. NO: solid, as the picture draws it.', 'Leave on; NO if you prefer the door\'s rim solid.'),
-        ('See-through', 'Crops', 'Off / Crops / All', 'Crops: crops, flower beds and rubble without a real 3D shape, drawn solid as on the map, shown a bit see-through instead, so units in a field show. All: also a corpse or item under the crosshair turns faint while you aim past it.', 'All sees past the big mods\' tall corpses to what your shot reaches.'),
+        ('Water warble', 'YES', 'YES / NO', 'Give the underwater view a gentle ripple.', 'Turn this off for a steadier picture. Ambient bubbles use the Particles setting.'),
+        ('See-through', 'All', 'Off / Crops / All', 'Crops: crops, flower beds and rubble without a real 3D shape, drawn solid as on the map, shown a bit see-through instead, so units in a field show. All: also a corpse or item under the crosshair turns faint while you aim past it.', 'All sees past the big mods\' tall corpses to what your shot reaches.'),
         ('Discreet map edge', 'NO', 'YES / NO', 'Small red dots along the map\'s edge instead of the yellow tape.', ''),
     ]),
     ('HUD', [
@@ -252,13 +256,14 @@ SETTINGS = [
         ('Burst sound freeze', 'YES', 'YES / NO', 'When the soldier you look through bursts (Obliteration), the blow\'s sound hangs like a frozen computer\'s: its first tenth of a second stutters until about 0.7 s, then silence; rain, wind and fires hush with it. First person only.', 'Their camera dies with them, sound and all. NO: the sound plays in full.'),
     ]),
     ('Screen', [
+        ('FPS counter', 'NO', 'YES / NO', 'Show the frame rate during play. F7 cycles through the available displays.', 'The extended line gives frame time, renderer, resolution and effective scale. See <a href="#trouble">performance checks</a>.'),
         ('Renderer', 'CPU', 'CPU / GPU', 'GPU: the graphics card casts the 3D world\'s rays, the same picture as the CPU\'s. Proved on Linux and on an Apple silicon Mac, new on Windows; the CPU draws by itself wherever the card can\'t.',
          'Display resolution is more demanding. GPU can improve frame rate; performance depends on the machine, resolution, scene and enabled effects.'),
         ('3D resolution', 'HUD', 'HUD / Battle / 2x / 3x / 4x / Display', 'How fine the 3D world is drawn: as its HUD (magnified with it), as the battlescape, 2 to 4 times the battlescape (magnified into the display), or as the display itself whatever the Battlescape scale. Display is heavy on the CPU; made for Renderer GPU; 2x is lighter. The game\'s Display Filter (xBRZ, HQx, the CRT shaders) changes the 3D world only where it is drawn into the game\'s own screen: at HUD, not from 2x to Display.', 'This controls first person. The tactical 3D map has its own 3DIso resolution setting. Display gives finer detail; lowering the resolution reduces rendering work.'),
         ('HUD scale', 'Auto', 'Auto / x1 / x2 / x3 / x4', 'How many times the 3D HUD is magnified on a big screen. Auto: as big as fits (x3 at 1920×1080). With 3D resolution at Display it counts the display\'s own pixels, whatever the Battlescape scale.', 'x2 on a big screen: a smaller HUD, more room.'),
         ('Render scale', '100%', 'Auto / 50% / 60% / 67% / 75% / 85% / 100%', 'Renderer GPU only. The 3D world drawn with fewer rays and magnified on the card; units, effects and the HUD stay sharp. 50% is a quarter of the rays. Auto picks the scale that holds the frame rate.', 'Auto on a Steam Deck or integrated graphics; 100% on a good card.'),
         ('Pixel size', '1', 'Auto / 1 / 2 / 3', 'Each ray colours a block of pixels: chunkier, much faster on big screens.', 'Auto: full detail up to 640&times;400, blocks of 2 above (with Renderer GPU always full detail). The small cameras always have full detail. A click goes round them.'),
-        ('Shadows', 'On', 'Off / On; Soft / Lamps / Soft+lamps (GPU)', 'Ray-traced shadows from the sun, lamps, your flashlight and flares, and under every unit; a flare, and by day the sun, throws a unit\'s soft shadow along the ground. With Renderer GPU also Soft: the sun\'s shadows get a soft edge, wider the further they fall; Lamps: the three strongest lamps and every flare in reach throw shadows, not only the strongest; Soft+lamps: both.', 'Off on slow machines; Soft is cheap on the card, Lamps for night missions in towns.'),
+        ('Shadows', 'On', 'Off / On / Soft / Lamps / Soft+lamps', 'Ray-traced shadows from the sun, lamps, your flashlight and flares, and under every unit; a flare, and by day the sun, throws a unit\'s soft shadow along the ground. With Renderer GPU also Soft: the sun\'s shadows get a soft edge, wider the further they fall; Lamps: the three strongest lamps and every flare in reach throw shadows, not only the strongest; Soft+lamps: both.', 'Off on slow machines; Soft is cheap on the card, Lamps for night missions in towns.'),
         ('Supersampling', 'Off', 'Off / x2 / x4', 'Renderer GPU only. Two or four rays a pixel, blended: edges, far fences and fine texture stop shimmering as you turn. Costs as many times the rays.', 'x2 costs little on a good card; x4 for the cleanest picture.'),
         ('Ambient occlusion', 'NO', 'YES / NO', 'Renderer GPU only. Corners, the foot of walls and the gaps between things are darker: the blocky world gets depth.', 'YES: cheap, and rooms look solid.'),
         ('True colour', 'NO', 'YES / NO', 'With Renderer GPU and the view drawn past the game\'s screen: 3D resolution 2x to Display for first person, or any 3DIso resolution but Battlescape for the tactical view. The 3D world in full colour, past the palette\'s 256; units, effects and the HUD stay the palette\'s.', 'Combine with Smooth colours and Supersampling for smoother shading and edges.'),
@@ -286,9 +291,12 @@ SETTINGS = [
         ('3DIso', 'NO', 'YES / NO', 'Draw the tactical map with the 3D renderer, with rotation, zoom and a free camera. Click movement, targeting and the classic HUD retain the game\'s controls.', 'Available in current builds for UFO, TFTD and OXCE mods. See the <a href="#3diso">3DIso chapter</a>.'),
         ('3DIso art', '3D', '3D / Original', 'The starting art for a new battle. F11 and the axis button change only the current battle; they preserve this default.', 'Original art is shown at the original angle. Rotating or tilting uses the 3D representation; resetting restores the chosen art.'),
         ('3DIso resolution', '2x', 'Battlescape / 2x / 3x / 4x / Display', 'Battlescape uses the tactical map\'s internal resolution; 2x to 4x draw that many times it, magnified into the display; Display draws at the display\'s resolution for the finest edges and zoomed detail. Each step takes more rendering work.', 'Separate from first-person 3D resolution. Renderer GPU is useful for Display; lower this setting if the camera is slow.'),
+        ('3DIso laser sight', 'YES', 'YES / NO', 'Draw a line to the predicted impact of a direct shot in 3DIso.', 'Hold Shift in Classic aim to trace the exact point under the cursor.'),
+        ('3DIso arc preview', 'YES', 'YES / NO', 'Trace the curve and landing point of a throw or arcing shot on the map.', 'Check the arc for an overhead obstacle before you throw.'),
+        ('3DIso smooth transitions', 'YES', 'YES / NO', 'Fade between levels or art styles as you change floors, rotate or switch artwork.', 'For travel between soldiers and events, use 3DIso smooth jumps instead.'),
         ('3DIso 3D effects', 'YES', 'YES / NO', 'Use the 3D smoke, fire, shots, explosions, particles, cursor and path, plus the enabled markers and lighting settings.', 'Voxel units and obliteration in 3DIso need this on. Hitbox outlines work independently of this switch.'),
         ('3DIso aim', 'Classic', 'Classic / Exact', 'Classic: a shot goes as the game aims, at a unit\'s middle. Exact: at the point under the cursor. With Classic, hold Shift for an exact shot. Hold Alt to stop bullet tracking.', 'First person keeps its own Aim at exact point.'),
-        ('3DIso flight', 'Smooth', 'Off / Quick / Smooth', 'The camera transition between 3DIso and the selected soldier\'s eyes: an immediate cut, 0.7 seconds, or 1.5 seconds. Press the view switch again during flight to reverse it.', 'Works with Battlescape and Display resolution.'),
+        ('3DIso flight', 'Quick', 'Off / Quick / Smooth', 'The camera transition between 3DIso and the selected soldier\'s eyes: an immediate cut, 0.7 seconds, or 1.5 seconds. Press the view switch again during flight to reverse it.', 'Works with Battlescape and Display resolution.'),
         ('3DIso smooth jumps', 'NO', 'YES / NO', 'The camera jumps directly to a unit or event by default. Turn this on to glide between them.', 'Manual scrolling stays smooth in either mode.'),
         ('3DIso shot camera', 'NO', 'YES / NO', 'Zoom in on a shot. Smart holds the target for the burst. Classic can track each round.', '<a href="#projectile-camera">Fixed or Alt</a> also suppresses this zoom.'),
         ('3DIso weather', 'NO', 'YES / NO', 'Show the 3D weather in 3DIso: rain, snow, blowing sand, and underwater specks and bubbles.', 'Requires 3DIso 3D effects and Particles set to All.'),
@@ -298,6 +306,8 @@ SETTINGS = [
 ]
 
 # ---------------------------------------------------------------------------------------------------------------------
+SETTINGS = menu_sections(SETTING_DETAILS)
+
 # On screen: the HUD's parts (numbered on the annotated picture: x%, y% from its top left) and the icons and messages.
 # ---------------------------------------------------------------------------------------------------------------------
 HUD_MARKS = [
@@ -316,9 +326,9 @@ ISO_HUD_MARKS = [
     (1, [(24, 50, 24, 26)], '3D', 'Enter the selected soldier\'s first-person view. F8 or V returns to 3DIso; the 3DIso flight setting controls the transition.'),
     (2, [(70, 50, 70, 26)], 'INV', 'Open the selected soldier\'s inventory.'),
     (3, [(116, 50, 116, 26)], 'Axis button: reset / art', 'From a rotated, tilted, zoomed or free-camera view, return to the original angle, tilt and zoom. At that angle and size, switch between 3D and original art for this battle. F11 does the same.'),
-    (4, [(162, 50, 162, 26)], 'FREE', 'Toggle the free camera. While on, right-drag to turn and tilt and middle-drag to pan; Ctrl + wheel zooms and the wheel alone changes the level. Turning it off keeps the view; right-click FREE to return to the original angle, tilt and zoom.'),
+    (4, [(162, 50, 162, 26)], 'FREE', 'Toggle the free camera. While on, right-drag to turn and tilt and middle-drag to pan. Roll the wheel to zoom or hold Ctrl and roll to change floors. Turning FREE off keeps the view. Right-click FREE to return to the original angle, tilt and zoom.'),
     (5, [(214, 50, 214, 26)], 'Curved arrows', 'Rotate the view a quarter turn in either direction. They move the camera without spending time units.'),
-    (6, [(640, 50, 640, 26)], 'Squad bar', 'Click a numbered soldier button to select them; the arrows at either end select the previous or next soldier. Hover for a soldier card, or right-click a soldier button for their camera.'),
+    (6, [(640, 50, 640, 26)], 'Squad bar', 'Click a numbered soldier button to select them; the arrows at either end select the previous or next soldier. Hover for a soldier card, or right-click a soldier button for their camera. Right-click an end arrow or scroll over it to browse the strip without changing the selected soldier. Soldier readiness adds the small bars below the numbers.'),
     (7, [(1232, 160, 1232, 126)], 'Compass', 'Shows the camera\'s orientation and the selected soldier\'s facing. With Compass enabled, it appears when the 3DIso view is rotated or tilted.'),
     (8, [(448, 658, 448, 690)], 'Move the unit up / down', '<b>Upper / lower:</b> move the selected unit one level up / down when its movement rules allow it, such as swimming, flying or using a grav lift. These are unit actions and can cost time units.'),
     (9, [(512, 658, 512, 690)], 'View the level above / below', '<b>Upper / lower:</b> change the map level being viewed. This moves the view, not the soldier.'),
@@ -330,6 +340,7 @@ ISO_HUD_MARKS = [
     (15, [(368, 658, 368, 694), (912, 658, 912, 694)], 'Left and right hand', 'Left-click a hand to choose a weapon or item action. The numbers show ammunition or charges. Right-click toggles that hand\'s reaction-fire selection; its marker is separate from akimbo.'),
     (16, [(470, 827, 470, 800)], 'Time-unit reserves', 'The four small buttons reserve no TU, a snap shot, an aimed shot or an auto shot. The kneeling icon also reserves TU for kneeling. Right-click the narrow control to their left to expend all remaining TU.'),
     (17, [(704, 827, 704, 800)], 'Soldier and stats', 'Rank, name, time units, energy, health and morale. Click the panel for detailed unit stats; right-click to change the name display.'),
+    (18, [(1178, 39, 1218, 17)], 'END', 'End the whole squad’s turn, just like Backspace or the classic End Turn button. A special launch control can temporarily take its place.'),
 ]
 CROSSHAIRS = [('Snap', 'An open cross'), ('Aimed', 'A scope ring'), ('Auto', 'Brackets, a dot per round'), ('Throw', 'An arc onto a ring'),
               ('Launch', 'A diamond'), ('Melee', 'Claw marks'), ('Psi', 'Rings spreading out'), ('Use, prime', 'A box'),
@@ -534,7 +545,7 @@ ISO3D = '''<section id="3diso" class="sec gutter"><div class="col">
   <tr><td class="k"><b>FREE</b></td><td>Enable the free camera. Turning it off keeps its angle, tilt and zoom; the curved arrows turn on from that angle. Right-click FREE to return to the original angle, tilt and zoom.</td></tr>
   <tr><td class="k">Right drag, with FREE</td><td>Turn and tilt the view.</td></tr>
   <tr><td class="k">Middle drag, with FREE</td><td>Move the camera across the battlefield.</td></tr>
-  <tr><td class="k"><kbd>Ctrl</kbd> + wheel</td><td>Zoom at the pointer, with or without FREE. The wheel alone changes the level, as on the map.</td></tr>
+  <tr><td class="k"><kbd>Ctrl</kbd> + wheel</td><td>With FREE off, Ctrl + wheel zooms at the pointer and the wheel alone changes floors. With FREE on, the wheel zooms and Ctrl + wheel changes floors.</td></tr>
   <tr><td class="k"><kbd>Ctrl</kbd> + right-drag</td><td>Rotate without FREE. Ctrl + middle-drag pans.</td></tr>
 </tbody></table></div>
 <p><b>F11 is the only 3DIso-specific key assigned by default.</b> In Controls you can bind <i>3DIso or map</i>, effects, zoom, turn, tilt, reset and free camera. Holding Shift with a bound turn key tilts instead: left makes the view flatter, right steeper. The map/3DIso binding switches the tactical renderer; F8 and V switch into first person.</p>
@@ -561,7 +572,7 @@ ISO3D = '''<section id="3diso" class="sec gutter"><div class="col">
   <li><b>Damage numbers</b> appear above visible units at every rotation when enabled. Enemy and wounded markers keep their relative screen size at Battlescape and Display resolution.</li>
   <li><b>Obliteration</b> works in 3DIso with its effects and Particles enabled. The game's overkill rules still decide which deaths leave no corpse.</li>
   <li><b>Hit, kill and swing sounds</b> enables the extra combat confirmation sounds. Ordinary weapon sounds and alien death cries remain the game's own sounds.</li>
-  <li><b>3DIso flight</b>: Smooth (default, 1.5 seconds), Quick (0.7 seconds), or Off for an immediate cut. Press the view switch during a flight to reverse it. Both resolution modes are supported.</li>
+  <li><b>3DIso flight</b>: Quick (default, 0.7 seconds), Smooth (1.5 seconds), or Off for an immediate cut. Press the view switch during a flight to reverse it. Both resolution modes are supported.</li>
   <li><b>3DIso smooth jumps</b> lets the camera glide between units and events. Leave it off to see the action immediately, especially during fast enemy turns.</li>
   <li><b>3DIso shot camera</b> adds optional zoom. The separate <a href="#projectile-camera">Projectile camera</a> setting controls tracking in both map views.</li>
   <li><b>3DIso weather</b> (off by default) adds rain, snow, sand and underwater particles, with 3DIso 3D effects enabled and Particles set to All.</li>
@@ -625,10 +636,10 @@ def size(name):
 def iso_hud_tour():
     """Number the real gameplay screenshot with HTML pins, keeping its pixels untouched."""
     out = ['''<h3 id="3diso-screen">The 3DIso screen, button by button</h3>
-<p>A full TFTD battle with the view rotated. The same controls work in UFO and mods; their artwork and optional buttons can differ. The gold circles are guide labels: click a number for its explanation.</p>
+<p>Click a gold circle in this TFTD battle to identify a control, or open the <a href="#iso-toolbar">illustrated top bar</a>. In UFO and mods the buttons may look different.</p>
 <figure class="tour iso-hud-tour">
 <div class="iso-hud-scroll"><div class="iso-hud-frame"><div class="marks">
-<a href="img/guide/3diso-hud-tftd.png" aria-label="Open the unmarked 3DIso screenshot at full resolution"><img src="img/guide/3diso-hud-tftd.png" width="1280" height="800" loading="lazy" decoding="async" alt="A full 3DIso TFTD battle: the 3D, inventory, axis, FREE, rotation and squad buttons across the top, compass at upper right, and the classic weapons, movement, turn and soldier-stat controls along the bottom."></a>
+<a href="img/guide/readiness-3diso.png" aria-label="Open the unmarked 3DIso screenshot at full resolution"><img src="img/guide/readiness-3diso.png" width="1280" height="800" loading="lazy" decoding="async" alt="A full 3DIso TFTD battle: the 3D, inventory, axis, FREE, rotation and squad buttons across the top, compass at upper right, and the classic weapons, movement, turn and soldier-stat controls along the bottom."></a>
 <svg class="iso-hud-pointers" viewBox="0 0 1280 800" aria-hidden="true" focusable="false">''']
     for _, pins, _, _ in ISO_HUD_MARKS:
         for x, y, to_x, to_y in pins:
@@ -819,11 +830,13 @@ def sections():
         w('<tr class="row"><th>%s</th><td>%s</td></tr>' % (name, text))
     w('</tbody></table></div>\n<figure class="pair"><img src="%strajectory.png" width="1280" height="800" loading="lazy" alt="The trajectory of a throw: a light cyan arc onto a diamond where it lands."><figcaption>The trajectory: a grenade\'s arc, and where it lands.</figcaption></figure>\n</div></section>' % IMG)
     # settings
-    w('<section id="settings" class="sec gutter"><div class="col">\n<h2>Settings</h2>\n<p class="intro"><b>Options &rarr; 3D VIEW</b>, from the main menu or in a battle: the first page (<b>Settings</b>) has the two presets, <i>Recommended game options</i> and the few settings changed most; <b>Advanced</b> has every one but those three, in these groups. A left click flips YES / NO or raises a number, a right click lowers it; the default is in bold.</p>')
+    w('<section id="settings" class="sec gutter"><div class="col">\n<h2>3D View settings</h2>\n<p class="intro">Open <b>Options &rarr; 3D VIEW</b> from the main menu or during battle. <b>Settings</b> has 13 rows, including seven shortcuts marked below. <b>Controls</b> lets you change the keys. <b>Advanced</b> groups the detailed options by subject. Left-click to toggle or advance, right-click to go back. Defaults appear in bold. A preset can change several values at once. Browse the <a href="#menu-reference">illustrated menu</a> or jump to <a href="#option-index">settings A–Z</a>.</p>')
     for group, rows in SETTINGS:
         w('<h3>%s</h3>\n<div class="tablewrap"><table class="grid settings"><thead><tr><th>Setting</th><th>Choices</th><th>What it does</th><th>How it plays</th></tr></thead><tbody>' % group)
         for name, default, choices, what, plays in rows:
             shown = ' / '.join('<b>%s</b>' % c if c == default else c for c in choices.split(' / ')) if default in choices.split(' / ') else '%s <span class="def">(<b>%s</b>)</span>' % (choices, default)
+            if name in SHORTCUTS:
+                name += '<br><small>Also on Settings</small>'
             w('<tr class="row"><td class="s">%s</td><td class="c">%s</td><td>%s</td><td class="plays">%s</td></tr>' % (name, shown, what, plays))
         w('</tbody></table></div>')
     w('</div></section>')
@@ -1003,7 +1016,7 @@ if __name__ == '__main__':
     from player_manual import manual
     path = os.path.join(ROOT, 'pages', 'play.html')
     text = open(path).read()
-    text = splice(text, '<!-- manual:begin -->', '<!-- manual:end -->', manual())
+    text = splice(text, '<!-- manual:begin -->', '<!-- manual:end -->', manual(SETTINGS))
     text = splice(text, '/* guide:css:begin */', '/* guide:css:end */', EXTRA_CSS.strip('\n'))
     text = splice(text, '<!-- guide:begin -->', '<!-- guide:end -->', sections())
     text = splice(text, '<!-- guide:script:begin -->', '<!-- guide:script:end -->', SCRIPT)

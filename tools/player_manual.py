@@ -3,9 +3,11 @@
 Each chapter occupies one printed page. The chapter directory, links, index
 and folios use the same order. Render with make_guide.py, then print play.html
 on A4 at 100% with background graphics on and browser headers and footers off.
-The full searchable controls and options reference follows the book online.
+The searchable controls and extended options tables follow the book online.
 """
 from html import escape
+
+from manual_options import SHEETS, SHORTCUTS
 
 PDF = 'downloads/OpenXcom3D-Player-Manual.pdf'
 SITE = 'https://b0realis.github.io/OpenXcom3D/play.html'
@@ -117,8 +119,33 @@ CHAPTERS = [
          ('Camera controls', 'Use the curved arrows for quarter turns. With FREE off, Ctrl + right-drag rotates and Ctrl + middle-drag pans. In FREE, omit Ctrl.'),
          ('Squad strip', 'Select a numbered soldier or use the arrows at the ends. Press V for that soldier’s view. Alt shows the facing of visible units.'),
          ('Reset or swap art', 'F11 or the axis button resets a changed view. At the original angle and zoom, press again to switch art for this battle. 3DIso art sets the next battle’s default.'),
-         ('Floor controls', 'Use the level arrows or roll the wheel to change floors. Ctrl + wheel zooms at the pointer. In FREE, right-drag also tilts the view.'),
+         ('Floor controls', 'With FREE off, the wheel changes floors and Ctrl + wheel zooms. In FREE these swap. The level arrows work either way.'),
      ], 'Lower the displayed floor to see under a roof. Turn on 3DIso smooth jumps to glide between soldiers and events. Keyboard and edge scrolling stay smooth either way.', '3DIso,Alt,Camera rotation,F11,Floors,FREE,Smooth jumps,Zoom'),
+    ('iso-toolbar', 'The 3DIso top bar',
+     'Read the strip from left to right. These are the TFTD buttons. UFO and mods use their own palettes. You can move the camera freely without spending a soldier’s time units.',
+     '', '', [
+         ('3D', 'Enter the selected soldier’s view. V or F8 switches back. Taking control during a walk stops that order. A shot already in flight continues.'),
+         ('INV', 'Open the selected soldier’s inventory with this button or I. Check both hands before moving ammunition. The usual inventory costs apply.'),
+         ('Axis', 'F11 or the three-pronged symbol resets a changed view. At the original angle and zoom, use it again to switch art for this battle.'),
+         ('FREE', 'Right-drag to rotate and tilt. Middle-drag to pan. Roll the wheel to zoom or hold Ctrl and roll to change floors. Switch FREE off to keep this angle. Right-click FREE to reset.'),
+         ('Rotation', 'The two curved arrows turn the map a quarter turn in opposite directions. Look behind a wall without turning the soldier.'),
+         ('Chevrons', 'The small arrows at the ends of the squad strip select the previous or next soldier. Right-click or scroll over one to browse without changing selection.'),
+         ('Squad', 'Click a number to select that soldier. Hover for a card or right-click for Soldier Cam. Roll the wheel over a number to inspect the next soldier.'),
+         ('Compass', 'When the map turns, read the letters against the fixed pointer at the top. The yellow marker gives the soldier’s facing. Enable Compass to see it.'),
+         ('END', 'Backspace or END ends the turn for everyone. Check the reserve bars first. The launch control can temporarily replace END.'),
+     ], 'With FREE off, hold Ctrl for the same drags. The wheel changes floors and Ctrl + wheel zooms. The level buttons on the bottom panel always change the displayed floor.', '3DIso,Axis button,Camera rotation,Compass,END,FREE,Inventory,Soldier Cam,Squad strip'),
+    ('iso-panel', 'The lower control panel',
+     'Read the seven pairs from left to right, upper button first. The first pair moves the soldier. The second moves the camera. Try them beside a grav lift.',
+     'panel-strip', 'TFTD. The left hand is empty and the right holds a loaded weapon. The centre panel shows Jakub’s remaining TU, energy, health and morale.', [
+         ('Move unit', 'Send the selected unit up or down a level. The unit needs a way to travel vertically, such as a grav lift or a flying suit. Moving can cost TU.'),
+         ('View level', 'Look one floor higher or lower without moving anyone. Use these arrows to inspect a roof, then lower the floor to look into the building.'),
+         ('Map / kneel', 'Open the minimap. The lower button makes the soldier kneel or stand. Check the cost before crouching if you need to shoot this turn.'),
+         ('Kit / centre', 'Open inventory, as with INV. The lower button brings the selected soldier back to the centre of the view.'),
+         ('Next / done', 'Select the next soldier, or right-click for the previous one. Below, mark this soldier done and move on. Right-click that button to undo the last such selection.'),
+         ('Links / menu', 'Open the OXCE links menu, or toggle layers if that menu is disabled. The question mark opens the pause menu, like Esc.'),
+         ('End / abort', 'End the whole squad’s turn. The lower button opens the abort mission screen. Check who is in the exit area before confirming.'),
+         ('Reserves', 'Keep no TU back, or reserve enough for Snap, Aimed or Auto. The kneeling switch adds the cost of crouching. Click the name to see detailed stats.'),
+     ], 'Click a hand to choose an action. Right-click it to toggle the reaction-fire hand. That marker is separate from akimbo. In first person, H brings up the classic panel.', 'Abort mission,End turn,Hands,Kneeling,Map controls,Reserves'),
     ('movement', 'Plan a move',
      'The path preview shows the cost before you commit. By default you see the time and energy costs without arrows. You can change each of these three settings independently.',
      'readiness-3diso.png', 'The red message explains why the route stops here. The selected aquanaut cannot reach this tile this turn.', [
@@ -159,6 +186,36 @@ CHAPTERS = [
          ('Confirm or cancel', 'Left-click uses the selected action. When confirmation is enabled, check the marked target before clicking again. Right-click cancels a pending action.'),
          ('On the map', 'With 3DIso, hold Shift for one precise shot. Ctrl+Shift remains available for supported spray actions. Alt controls the camera.'),
      ], 'R reloads and I opens inventory. A mod can change the actions, costs and equipment available to a unit.', 'Accuracy,Aiming,Crosshair,Exact aim,Hands,Inventory,Reload,Scope,Trajectory'),
+    ('fire-modes', 'First-person crosshairs',
+     'The shape tells you which action a click will perform. Look at it again after changing hands with G. Use the wheel or J to cycle actions, or open a hand menu with Q or E.',
+     '', '', [
+         ('Snap', 'An open cross with a central dot. Press Z for a quick single shot if the weapon supports it. Check the TU left for returning to cover.'),
+         ('Aimed', 'The ring around the cross means Aimed. Press X to select it. Holding the right mouse button magnifies the view independently of the firing mode.'),
+         ('Auto', 'Brackets surround a small cross. The dots underneath show the burst length, up to six. Here the weapon fires three rounds. Read the ammunition display for rounds left.'),
+         ('Throw', 'A dotted arc ends in a landing ring. Follow the preview to the floor. A low ceiling or a lintel can stop a throw that looks clear at eye level.'),
+         ('Launch', 'A diamond surrounds the aiming point. This is the launcher action. For guided ammunition, check the route and final waypoint before firing.'),
+         ('Melee', 'Three slashes mean a close attack. Get within reach. If the weapon also fires, check the shape before clicking at point-blank range.'),
+         ('Psi', 'Concentric rings mark panic or mind control. Read the action name to tell them apart. Both use the same symbol.'),
+         ('Use / prime', 'A small square marks an item action, including priming or disarming a grenade. After setting the fuse, select Throw and look for the arc.'),
+     ], 'Yellow means the action is available. Psi uses violet. Red means check ammunition, range and TU. Grey means the soldier cannot act now. A plain small plus appears with no firing action.', 'Auto fire,Crosshair,Fire modes,Launch,Melee,Psi,Throw'),
+    ('impact-icons', 'After the shot',
+     'Look at the diagonals around the crosshair for the result of a strike. The small symbols beside it have different jobs. A shield reports a result. A door tells you what you are pointing at.',
+     'crosshair_marks.png', 'Left, the green door next to the sight. Right, the shield after a round failed to hurt the Sectoid.', [
+         ('Hit', 'Four short white ticks and a single sound confirm a hit. For the amount, enable Damage numbers. A target can still be standing.'),
+         ('Kill', 'Four longer red ticks and a double sound signal a kill. The red diagonals appear after the strike. A red centre sight before firing means you cannot use the action.'),
+         ('No harm', 'The blue shield appears below and left of the sight. Armour, resistance or a zero damage roll can all produce it. Check your ammunition and the target’s armour.'),
+         ('Door', 'A green door appears to the left when the sight rests on a door. Move within reach and right-click to open it without walking through.'),
+     ], 'OFF or BLOCKED describes the predicted shot before you fire. The blue Friendly fire? warning concerns a teammate in the line of fire. The yellow triangle warns of blast danger.', 'Blue shield,Doors,Hit marks,Kill marks,No harm'),
+    ('field-icons', 'Squad and casualty signs',
+     'Match the numbered markers to the buttons at the right. Press 1 through 0 to turn towards a contact. The small signs over a downed unit describe its condition and can appear together.',
+     'marker-pair', 'Enemy markers on the left. On the right, the squad’s wounded and those close to passing out.', [
+         ('Enemies', 'Red means this soldier sees the target. Green means a teammate sees it. With Clear shot, yellow means the line is clear even though this soldier cannot see the target.'),
+         ('Squad', 'With Wounded markers, blue picks out the wounded and purple warns of a soldier close to passing out. Check health and stun before sending help.'),
+         ('Burning', 'A flame means the unit is on fire. Watch for more damage as the turn changes.'),
+         ('Bleeding', 'A drop marks fatal wounds. Check the wound count and bring a medi-kit to a survivor before ending the turn.'),
+         ('Shock', 'A lightning bolt warns of health loss each turn. The unit can deteriorate even without a new hit.'),
+         ('Unconscious', 'The sleeping sign marks an unconscious unit. Check for other symbols before deciding that it is safe to leave them.'),
+     ], 'Damage numbers use red for health, blue for armour and purple for stun. White shows energy shield loss. Grey zero means no damage. HUD icon style changes the artwork of the selected arrow and downed markers.', 'Bleeding,Damage numbers,Enemy markers,Fire,Unconscious units,Wounded markers'),
     ('friendlies', 'Friendly fire?',
      'In first person, look just above the crosshair before you fire. The blue warning asks you to check a teammate. The yellow triangle asks you to check your own position.',
      'friendly-fire.png', 'Look just above the range reading. A teammate is in the projected path even though the trajectory line is hidden.', [
@@ -341,7 +398,7 @@ CHAPTERS = [
      'A wheel turn can change the floor, zoom the map or select a different action. Check the current view and whether the pointer is free before you scroll.',
      'mouse', 'First person with mouse look active. A press on the wheel is the middle button.', [
          ('On the map', 'Left-click to select a soldier or give a destination. With path preview enabled, check the cost and click the destination again to confirm. Right-click to cancel a preview or face a tile.'),
-         ('In 3DIso', 'Roll the wheel to change floors. Hold Ctrl and roll to zoom at the pointer. With FREE off, Ctrl + right-drag rotates and Ctrl + middle-drag pans. With FREE on, drag without Ctrl.'),
+         ('In 3DIso', 'With FREE off the wheel changes floors. Ctrl + wheel zooms, Ctrl + right-drag rotates and Ctrl + middle-drag pans. In FREE, omit Ctrl except to change floors.'),
          ('In first person', 'Move the mouse to look. Scroll to choose an action and check its name by the crosshair. Left-click uses it. Right-click cancels a pending selection. Hold the right button to zoom.'),
          ('With a pointer', 'Click the middle button or press C. You can now click the hand menus or other panels without turning. Click the middle button or press C again to resume looking.'),
          ('Steady camera', 'On the map, hold Alt while confirming a shot to keep the camera in place. This helps if following long bursts is uncomfortable.'),
@@ -355,7 +412,7 @@ CHAPTERS = [
          ('M  /  Shift+M', 'Open the tactical map or toggle the first-person inset.'),
          ('K  /  I', 'Kneel or stand. Open inventory.'),
          ('Map camera', ''),
-         ('Wheel  /  Ctrl+wheel', 'Change the displayed floor or zoom 3DIso at the pointer.'),
+         ('Wheel  /  Ctrl+wheel', 'Floor / zoom with FREE off. Zoom / floor with FREE on.'),
          ('Ctrl+drag', 'In 3DIso, right-drag to rotate or middle-drag to pan. With FREE on, omit Ctrl.'),
          ('F11', 'Reset a changed 3DIso camera. At the original view, change art.'),
          ('Apostrophe', 'Hold in 3DIso to see movement range and reserves.'),
@@ -434,6 +491,8 @@ SECTIONS = (
     ('inside-oxce', 'Inside the engine'),
     ('handheld', 'Controllers and support'),
     ('keyboard', 'Reference'),
+    ('menu-reference', '3D View options'),
+    ('manual-index', 'Indexes'),
     ('gallery-ufo', 'Mission gallery'),
 )
 
@@ -470,7 +529,8 @@ LINKS = {
                 ('Terror from the Deep manual', 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/7650/manuals/manual_en.pdf'),
                 ('Pull request #314', PROJECT + '/pull/314')],
 }
-NOTES = {'blast-preview': 'Before you fire', 'kit': 'Pairing weapons', 'preferences': 'Trying a preset', 'live-feed': 'Free camera', 'setup': 'Installation warning', 'twots': 'Campaign saves', 'two-wars': 'Where to begin', 'movement': 'Controls', 'friendlies': 'Limit of the warning',
+NOTES = {'iso-toolbar': 'Back to normal', 'fire-modes': 'Sight colours', 'impact-icons': 'Before the shot',
+         'field-icons': 'Damage and artwork', 'iso-panel': 'Hands and weapons', 'blast-preview': 'Before you fire', 'kit': 'Pairing weapons', 'preferences': 'Trying a preset', 'live-feed': 'Free camera', 'setup': 'Installation warning', 'twots': 'Campaign saves', 'two-wars': 'Where to begin', 'movement': 'Controls', 'friendlies': 'Limit of the warning',
          'field-files': 'From the archives', 'handheld': 'Steam Input', 'seabed': 'Triton logbook  /  Fiction', 'trouble': 'Reproduction',
          'travel-keys': 'Optional binding', 'action-keys': 'More shortcuts', 'sources': 'Correspondence',
          'profiles': 'Missing campaign?', 'campaign-loop': 'Back at base', 'speed': 'Reporting a slowdown',
@@ -607,11 +667,11 @@ def unit_figure(key, caption):
     return f'<figure class="unit-plate">{art}<figcaption>{escape(caption)}</figcaption></figure>'
 
 
-def enlargement(photo, x, y, w, h, alt):
-    """Show a detail of a 1280 × 800 frame without storing a second image."""
+def enlargement(photo, x, y, w, h, alt, width=1280):
+    """Show a detail of a source frame without storing a second image."""
     return (f'<div class="enlargement" style="aspect-ratio:{w}/{h}">'
             f'<img src="img/guide/{photo}" alt="{escape(alt)}" '
-            f'style="width:{128000/w:.4f}%;left:{-100*x/w:.4f}%;top:{-100*y/h:.4f}%"></div>')
+            f'style="width:{100*width/w:.4f}%;left:{-100*x/w:.4f}%;top:{-100*y/h:.4f}%"></div>')
 
 
 def illustration(key, photo, caption):
@@ -646,6 +706,14 @@ def illustration(key, photo, caption):
     if photo in ('keyboard', 'mouse', 'stack'):
         art = {'keyboard': keyboard_diagram, 'mouse': lambda: MOUSE, 'stack': engine_diagram}[photo]()
         return f'<figure class="schematic">{art}<figcaption>{escape(caption)}</figcaption></figure>'
+    if photo == 'panel-strip':
+        bar = enlargement('readiness-3diso.png', 320, 688, 640, 112, 'Seven pairs between the hands')
+        return f'<figure>{bar}<figcaption>{escape(caption)}</figcaption></figure>'
+    if photo == 'marker-pair':
+        enemies = enlargement('enemy_markers_112.png', 10, 78, 440, 190, 'Red, green and yellow contacts', 640)
+        squad = enlargement('wounded_markers_112.png', 74, 61, 440, 190, 'Purple and blue squad markers', 640)
+        return (f'<figure><div class="art-pair">{enemies}{squad}</div>'
+                f'<figcaption>{escape(caption)}</figcaption></figure>')
     if photo == 'minimaps':
         return ('<figure><div class="art-pair"><img src="img/guide/minimap-isometric.png" alt="Isometric, showing raised walls and a diagonal corridor">'
                 '<img src="img/guide/minimap-top-down.png" alt="Top down, showing the same rooms on a flat grid"></div>'
@@ -675,9 +743,97 @@ def illustration(key, photo, caption):
             f'{detail}<figcaption>{escape(caption)}</figcaption></figure>')
 
 
-def manual():
-    entries = [(key, title) for key, title, *_ in CHAPTERS] + [('manual-index', 'Alphabetical index')]
-    index_number = len(entries)
+# The classic panel has seven pairs of actions and a separate reserve strip.
+PANEL = [(421 + i*64, 689, 54, 61) for i in range(7)] + [(427, 754, 103, 44)]
+
+# Crops use the original game captures, including the small status bars under the squad.
+TOOLBAR = (
+    (0, 0, 46, 26), (48, 0, 44, 26), (94, 0, 44, 26), (140, 0, 44, 26),
+    (186, 0, 58, 26), (352, 0, 20, 26), (374, 0, 74, 38),
+    (1190, 29, 86, 98), (1218, 0, 62, 26),
+)
+
+# 3D-style casualty masks from FirstPersonHudIcons.h, on the dark HUD background.
+CASUALTY_SIGNS = (
+    ('#f06e14', ('..#..', '.##..', '.###.', '##+##', '#+++#', '#+++#', '.###.')),
+    ('#d71919', ('..#..', '..#..', '.###.', '.###.', '#####', '#####', '.###.')),
+    ('#faf078', ('...##', '..##.', '.##..', '#####', '..##.', '.##..', '##...')),
+    ('#aacdff', ('####...', '..#....', '.#.....', '####...', '....###', '.....#.', '....###')),
+)
+
+
+def symbol(key, row):
+    """The adjacent term names the icon, so screen readers can skip the artwork."""
+    if key in ('iso-toolbar', 'iso-panel'):
+        crop = (TOOLBAR if key == 'iso-toolbar' else PANEL)[row]
+        art = enlargement('readiness-3diso.png', *crop, '')
+        return f'<div class="symbol"><div style="width:{min(100, 88*crop[2]/crop[3])}%">{art}</div></div>'
+    if key in ('fire-modes', 'impact-icons'):
+        cell = row + (8 if key == 'impact-icons' else 0)
+        art = enlargement('crosshairs_111.png', cell*128+4, 25, 120, 120, '', width=1536)
+        return f'<div class="symbol">{art}</div>'
+    if key == 'field-icons' and row >= 2:
+        color, mask = CASUALTY_SIGNS[row-2]
+        pixels = ''.join(f'<path fill="{color if px == "#" else "#ffe150"}" d="M{x} {y}h1v1h-1z"/>'
+                         for y, line in enumerate(mask) for x, px in enumerate(line) if px != '.')
+        return (f'<svg class="symbol" viewBox="0 0 {len(mask[0])} 7" '
+                f'shape-rendering="crispEdges" aria-hidden="true">{pixels}</svg>')
+    return ''
+
+
+def menu_overview(start):
+    screen = enlargement('3d-view-settings.png', 320, 200, 640, 400, 'TFTD with 3D View open on Settings')
+    pages = ''.join(f'<a href="#{key}"><span>{page}</span>{escape(title)}</a>'
+                    for page, (key, _, title, *_) in enumerate(SHEETS, start))
+    return f'''<div class="bookline">Options<span>Menu guide</span></div>
+<h2>Inside 3D View</h2>
+<p class="book-lead">Choose Options → 3D VIEW from the main menu, or press Esc in battle and open Options. Start typing to search across the tabs. Clear the text or press Esc to return.</p>
+<figure>{screen}<figcaption>A custom TFTD setup. Hover over a row to read its help at the bottom.</figcaption></figure>
+<dl>
+<div><dt>Settings</dt><dd>Left-click to toggle or advance a value. Right-click to step back. Gameplay and Graphics detail each change a group of settings. Choose OK to keep your changes.</dd></div>
+<div><dt>Controls</dt><dd>Click an action, then press a key. Esc cancels the assignment. Right-click to clear it. Reusing a key can unbind its previous action.</dd></div>
+<div><dt>Advanced</dt><dd>Scroll or click the scrollbar arrows for more rows. The pages below follow the game’s sections. Defaults are shown in bold. Your preset can override them.</dd></div>
+</dl>
+<nav class="menu-pages" aria-label="Settings by section">{pages}</nav>'''
+
+
+def option_page(sheet, values):
+    _, section, title, lead, exercise, rows = sheet
+    tab = section if section == 'Settings' else f'Advanced / {section}'
+    yield (f'<div class="bookline"><a href="#menu-reference">{escape(tab)}</a><span><a href="#option-index">Settings A–Z</a></span></div>'
+           f'<h2>{escape(title)}</h2><p class="book-lead">{escape(lead)}</p>')
+    if section == 'Sound':
+        example = enlargement('damage_numbers_112.png', 52, 65, 536, 177, 'Damage after a Gauss rifle shot', 640)
+        yield (f'<figure>{example}<figcaption>Pair Hit, kill and swing sounds with Damage numbers. '
+               'The hit here reduces health and armour and adds stun.</figcaption></figure>')
+    yield '<dl>'
+    for label, description in rows:
+        default, choices = values[label]
+        parts = choices.split(' / ')
+        options = ' / '.join(f'<b>{escape(c)}</b>' if c == default else escape(c) for c in parts)
+        if default not in parts:
+            options += f' &nbsp;·&nbsp; Default <b>{escape(default)}</b>'
+        shortcut = '<small>Also on Settings</small>' if label in SHORTCUTS else ''
+        yield (f'<div><dt>{escape(label)}{shortcut}</dt><dd><div class="choices">{options}</div>'
+               f'{escape(description)}</dd></div>')
+    yield f'</dl><aside class="book-note"><strong>In the field</strong>{escape(exercise)}</aside>'
+
+
+def index_rows(index):
+    for term, links in sorted(index.items(), key=lambda pair: pair[0].casefold()):
+        numbers = ' &nbsp; '.join(f'<a href="#{key}" aria-label="{escape(term)}, page {n}">{n}</a>' for n, key in links)
+        yield f'<div><span>{escape(term)}</span><b>{numbers}</b></div>'
+
+
+def manual(settings):
+    entries = [(key, title) for key, title, *_ in CHAPTERS]
+    menu_number = len(entries) + 1
+    entries.append(('menu-reference', 'Inside 3D View'))
+    entries.extend((key, title) for key, _, title, *_ in SHEETS)
+    index_number = len(entries) + 1
+    entries.extend([('manual-index', 'Subject index A–K'), ('manual-index-l', 'Subject index L–Z'),
+                    ('option-index', 'Settings A–Z')])
+    gallery_number = len(entries) + 1
     entries.extend((key, title) for key, title, *_ in GALLERY)
     index = {}
 
@@ -713,9 +869,9 @@ def manual():
     parts.append(f'''<div class="sheet directory" id="manual-contents">
 <div class="bookline">OpenXcom3D <span>Player manual &nbsp; / &nbsp; 1.20</span></div>
 <h2>Contents</h2>
-<p class="book-lead">Oxce3D is the official short name for OpenXcom3D. New here? Start with <a href="#first-setup">Before your first battle</a>, then try <a href="#first-turn">Your first turn</a>. The mission gallery follows the index.</p>
+<p class="book-lead">Oxce3D is the official short name for OpenXcom3D. Start with <a href="#first-setup">Before your first battle</a>, then try <a href="#first-turn">Your first turn</a>. Find a symbol under Squad controls or look up an option in <a href="#option-index">Settings A–Z</a>.</p>
 <div class="book-actions"><a class="pdf-link" href="{PDF}">Download PDF · {page_count} pages</a>
-<a href="#manual-index">A-Z index</a><a href="#keys">All keys</a><a href="#settings">All settings</a></div>
+<a href="#manual-index">Index A–K</a><a href="#manual-index-l">Index L–Z</a><a href="#option-index">Settings A–Z</a><a href="#keys">All keys</a><a href="#settings">All settings</a></div>
 <div class="contents">''')
     sections = {key: (n, name) for n, (key, name) in enumerate(SECTIONS, 1)}
     for num, (key, title) in enumerate(entries, 1):
@@ -724,9 +880,10 @@ def manual():
                 parts.append('</div>')
             n, name = sections[key]
             parts.append(f'<div class="contents-group group-{n}"><h3>{name}</h3>')
-        parts.append(f'<a href="#{key}"><span>{num+2:02}</span>{escape(title)}</a>')
-    parts.append(f'''</div></div><div class="book-note">For every setting and optional key, see the searchable play guide at
-<a href="{SITE}">b0realis.github.io/OpenXcom3D/play.html</a>.</div>{folio(2)}</div>''')
+        # The printed directory lists the overview, which links to all 18 detailed pages.
+        cls = ' class="lookup"' if menu_number < num < index_number else ''
+        parts.append(f'<a{cls} href="#{key}"><span>{num+2:02}</span>{escape(title)}</a>')
+    parts.append(f'</div></div>{folio(2)}</div>')
 
     def navigation(num):
         def link(i, label):
@@ -745,32 +902,52 @@ def manual():
 <div class="bookline">{name}<span>Chapter &nbsp; {num:02}</span></div>
 <h2>{escape(title)}</h2><p class="book-lead">{'<br>'.join(map(escape, lead.splitlines()))}</p>''')
         parts.append(illustration(key, photo, caption))
-        parts.append('<dl>')
-        for label, description in rows:
+        symbols = key in ('iso-panel', 'iso-toolbar', 'fire-modes', 'impact-icons', 'field-icons')
+        parts.append('<dl class="symbol-table">' if symbols else '<dl>')
+        for row, (label, description) in enumerate(rows):
             if description:
-                parts.append(f'<div><dt>{escape(label)}</dt><dd>{escape(description)}</dd></div>')
+                parts.append(f'<div><dt>{symbol(key, row)}{escape(label)}</dt><dd>{escape(description)}</dd></div>')
             else:
-                parts.append(f'<div class="key-group"><dt>{escape(label)}</dt><dd></dd></div>')
+                parts.append(f'<div class="key-group"><dt>{symbol(key, row)}{escape(label)}</dt><dd></dd></div>')
         parts.append(f'</dl><aside class="book-note"><strong>{NOTES.get(key,"Field note")}</strong> {escape(tip)}</aside>')
         if key in LINKS:
             links = ' '.join(f'<a href="{url}">{label}</a>' for label, url in LINKS[key])
             parts.append(f'<div class="book-links">{links}</div>')
         parts.append(f'{navigation(num)}{folio(num+2)}</article>')
 
-    for num, (key, _, terms, _) in enumerate(GALLERY, index_number + 1):
+    add_terms('3D View,Settings,Options', menu_number, 'menu-reference')
+    parts.append('<article class="sheet chapter group-9" id="menu-reference">')
+    parts.append(menu_overview(menu_number+3))
+    parts.append(f'{navigation(menu_number)}{folio(menu_number+2)}</article>')
+
+    values = {label: (default, choices) for _, rows in settings for label, default, choices, *_ in rows}
+    option_index = {}
+    for num, sheet in enumerate(SHEETS, menu_number+1):
+        key, _, _, _, _, rows = sheet
+        option_index.update({label: [(num+2, key)] for label, _ in rows})
+        parts.append(f'<article class="sheet chapter group-9 option-sheet" id="{key}">')
+        parts.extend(option_page(sheet, values))
+        parts.append(f'{navigation(num)}{folio(num+2)}</article>')
+
+    for num, (key, _, terms, _) in enumerate(GALLERY, gallery_number):
         add_terms(terms, num, key)
 
-    parts.append('''<article class="sheet chapter group-8" id="manual-index">
-<div class="bookline">Reference <span>A-Z</span></div><h2>Alphabetical index</h2>
-<p class="book-lead">Select a page number to open the chapter.</p>
-<div class="alphabet">''')
-    for term, links in sorted(index.items(), key=lambda pair: pair[0].casefold()):
-        numbers = ' &nbsp; '.join(f'<a href="#{key}" aria-label="{escape(term)}, page {n}">{n}</a>' for n, key in links)
-        parts.append(f'<div><span>{escape(term)}</span><b>{numbers}</b></div>')
-    parts.append(f'</div>{navigation(index_number)}{folio(index_number+2)}</article>')
+    for num, data, lead in [
+        (index_number, {k: v for k, v in index.items() if k.casefold() < 'l'},
+         'Select a page number to open the chapter. For menu options, see Settings A–Z.'),
+        (index_number+1, {k: v for k, v in index.items() if k.casefold() >= 'l'},
+         'Select a page number to open the chapter. The settings index follows.'),
+        (index_number+2, option_index, 'Find an option by its in-game name. Select its page for the choices and default.'),
+    ]:
+        key, title = entries[num-1]
+        parts.append(f'<article class="sheet chapter group-8" id="{key}">'
+                     f'<div class="bookline">Reference <span>A–Z</span></div><h2>{title}</h2>'
+                     f'<p class="book-lead">{lead}</p><div class="alphabet">')
+        parts.extend(index_rows(data))
+        parts.append(f'</div>{navigation(num)}{folio(num+2)}</article>')
 
     for i, (key, title, _, frames) in enumerate(GALLERY, 1):
-        num = index_number + i
+        num = gallery_number + i - 1
         parts.append(f'<article class="sheet chapter gallery-sheet" id="{key}">'
                      f'<div class="bookline">Mission gallery<span>{i:02} / {len(GALLERY):02}</span></div>'
                      f'<h2>{escape(title)}</h2>')
