@@ -46,6 +46,7 @@ using namespace OpenXcom::FirstPerson;
 namespace OpenXcom { Exception::Exception(const std::string &s):std::runtime_error(s){} }
 template<class Tag,auto Value>struct Access {friend auto member(Tag){return Value;}};
 struct FeedRows {friend auto member(FeedRows);};template struct Access<FeedRows,&FirstPersonKillFeed::_rows>;
+struct BattleFeed {friend auto member(BattleFeed);};template struct Access<BattleFeed,&FirstPersonMode::_killFeed>;
 struct Init {friend auto member(Init);};template struct Access<Init,&Game::_init>;
 struct States {friend auto member(States);};template struct Access<States,&Game::_states>;
 struct Selected {friend auto member(Selected);};template struct Access<Selected,&ControllerKeyboardState::_selected>;
@@ -888,7 +889,21 @@ int main(int argc,char **argv){try{
   ++checked;break;
  }
  require(checked==1,"readiness was exercised on a visible squad member");
- battle->setSelectedUnit(originalUnit);battle->setTUReserved(oldReserve);battle->setKneelReserved(oldKneel);Options::fpsSoldierReadiness=false;
+ // A cached notification must follow the strip even when toggled mid-battle.
+ const bool oldFeed=Options::fpsKillFeed;
+ Options::fpsKillFeed=true;
+ auto &feed=*(mode->*member(BattleFeed{}));
+ auto &rows=feed.*member(FeedRows{});
+ feed.record(walker,*originalUnit,"STR_GAUSS_PISTOL",true,false,true);
+ bs->blit();
+ require(!rows.empty() && rows.front().image && rows.front().image->getY()>=strip->getY()+strip->getHeight()+2,
+         "first kill feed row clears the entire readiness strip");
+ Options::fpsSoldierReadiness=false;
+ bs->blit();
+ require(rows.front().image->getY()==16,"kill feed returns to its usual position without readiness");
+ rows.pop_back();
+ Options::fpsKillFeed=oldFeed;
+ battle->setSelectedUnit(originalUnit);battle->setTUReserved(oldReserve);battle->setKneelReserved(oldKneel);
  Options::fpsControllerProfile=2;tick();tick();bs->think();
  auto &deck=mode->*member(Deck{});
  auto settle=[&](){bs->think();tick();tick();};

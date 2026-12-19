@@ -4312,10 +4312,11 @@ void FirstPersonMode::drawOverlays(SDL_Surface *target, bool forHud, bool compos
 		if (!Options::fpsKillFeed || !_killFeed || _feedOverlays) return;
 		int inset = isActive() ? 4 : 36;
 		if (_compass && _compass->getVisible()) inset = std::max(4, into->w - _compass->getX() + 3);
-		// #370. Stay at the normal top-right position until a card opens,
-		// even on our own turn. Follow its actual height as the preview changes.
-		int below = 0;
-		if (_card && _card->getVisible()) below = _card->getY() + _cardDrawnHeight + 2;
+		// Share the cards' clearance below the squad buttons and readiness strip.
+		// #370. When a card opens, follow its actual height as the preview changes.
+		int below = hudHidden() ? 0 : cardY();
+		if (_card && _card->getVisible())
+			below = std::max(below, _card->getY() + _cardDrawnHeight + 2);
 		if (_soldierCamFrame && _soldierCamFrame->getVisible())
 			below = std::max(below, _soldierCamFrame->getY() + _soldierCamFrame->getHeight() + 2);
 		_killFeed->blit(into, _state->getPalette(), inset, below);
