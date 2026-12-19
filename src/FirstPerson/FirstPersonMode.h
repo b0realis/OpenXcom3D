@@ -977,7 +977,8 @@ private:
 	// for confirm fire (setting "Confirm fire"): the next click on the same tile fires
 	bool _fullColorDisplay = false;                     // what the display was opened for (set when the mode is made; see think)
 	bool _laserRefused = false;                         // the straight shot previewed has no line of fire at all: the game will refuse it ("BLOCKED" by the crosshair)
-	bool _friendlyFire = false;                        // advisory only, cached with the projected path
+	enum class AimRisk { None, Ally, SelfBlast };
+	AimRisk _aimRisk = AimRisk::None;                 // advisory only, cached with the projected path
 	bool _laserAway = false;                            // the straight shot previewed (the laser) will fly, but not to the point under the crosshair (GitHub issue #148)
 	std::vector<int> _trajectoryKey;                    // what the path shown was worked out for (empty: none shown)
 	Position _confirmTile = Position(-1, -1, -1);       // the marked target tile (x -1: none)
@@ -992,7 +993,7 @@ private:
 	void updateTrajectory(BattleUnit *unit, bool playerTurn);
 	/// Setting "Blast radius": does a throw or shot with this weapon in this mode set off a blast, and with which attack?
 	bool blastAttack(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, BattleActionAttack &attack) const;
-	bool friendlyInBlast(const BattleUnit *actor, const Position &centre, float radius) const;
+	AimRisk blastRisk(const BattleUnit *actor, const Position &centre, float radius) const;
 	/// Setting "Blast radius": where that blast goes off at the end of a path and how far it reaches in the open (see blastRingOf).
 	bool blastRingOf(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, const std::vector<Position> &path, Position &tile, float &radius, int &damage) const;
 	/// Setting "Blast radius" in 3DIso: its ring for the game's own aim at the map's cursor (see updateIsoView).
@@ -1211,6 +1212,10 @@ private:
 	Uint64 _accuracyLineDrawnFor = ~(Uint64)0;     // what it shows, to redraw only on change
 	Text *_txtMode = nullptr, *_txtShot = nullptr; // the fire mode, and the shot's odds and cost, beside the crosshair
 	Text *_txtCosts = nullptr;                      // and under them its other costs (setting "Expanded crosshair info")
+	Surface *_blastSign = nullptr;                  // own blast, in the same slot as Friendly fire?
+	Text *_txtCursorFree = nullptr;                // above the reticle, only while the pointer is free
+	SDL_Keycode _lookHintKey = SDLK_UNKNOWN, _mapHintKey = SDLK_UNKNOWN;
+	bool _deckHint = false;
 	Text *_txtFriendlyFire = nullptr;              // above the door and shield, independent of the laser and range
 	Text *_txtAimOff = nullptr;                     // left of the crosshair: "OFF", the shot previewed won't land under it (see _laserAway)
 	Text *_txtRange = nullptr;                      // left of the crosshair, how far off the point under it is, in tiles (setting "Rangefinder" Digital, or its key held)

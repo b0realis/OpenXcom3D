@@ -244,7 +244,7 @@ bool autoEquipGunsFirst(const Mod *mod)
 }
 
 /**
- * The main menu with the mod on: its version (the mod's own metadata, "1.14") in small letters
+ * The main menu with the mod on: its mod version and engine revision in small letters
  * just right of the title's first line, "OpenXcom3D", its foot on the big letters' foot (a player,
  * GitHub issue #69: without the AppImage's name, no telling the version; the owner: "a smaller
  * space and our version number besides OpenXcom3D", then "Make the version no. Smaller"). A text
@@ -265,14 +265,26 @@ void addMenuVersion(State *state, Text *title, const Mod *mod)
 	{
 		return;
 	}
-	Text *version = new Text(MenuVersionWidth, MenuVersionHeight);
+	// Use a separate line below the engine title for long versions or wide mod fonts.
+	Text *version = new Text(title->getWidth(), MenuVersionHeight);
 	state->add(version, "text", "mainMenu");
 	version->setSmall();
-	version->setText(found->second.getVersion());
-	// Just right of the name, centred in the title's width, their feet on one line.
-	const int nameRight = title->getX() + (title->getWidth() + title->getTextWidth(0)) / 2;
-	version->setX(nameRight + MenuVersionGap);
-	version->setY(title->getY() + MenuVersionDrop);
+	// Only the suffix is shown in game. The log and -version retain the whole SHA.
+	const std::string revision = OX3D_REVISION;
+	version->setText(found->second.getVersion() + " / " + (revision.size() >= 40 ? revision.substr(revision.size() - 2) : revision));
+	const int start = (title->getWidth() + title->getTextWidth(0)) / 2 + MenuVersionGap;
+	if (start + version->getTextWidth() <= title->getWidth() - 8)
+	{
+		version->setWidth(title->getWidth() - start);
+		version->setX(title->getX() + start);
+		version->setY(title->getY() + MenuVersionDrop);
+	}
+	else
+	{
+		version->setAlign(ALIGN_CENTER);
+		version->setX(title->getX());
+		version->setY(title->getY() + title->getHeight());
+	}
 }
 
 // Only inspect the launcher's own package. UFO/TFTD data, user profiles and

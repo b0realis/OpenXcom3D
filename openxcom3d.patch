@@ -171,10 +171,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..3d7b850a4
+index 000000000..424a30fbf
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,984 @@
+@@ -0,0 +1,987 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -949,7 +949,10 @@ index 000000000..3d7b850a4
 +  STR_FPS_ACCURACY_LINE: "Accuracy line"
 +  STR_FPS_ACCURACY_LINE_DESC: "A green line under the crosshair: where a hit lands, dotted out to where a miss can stray; in FPS style, the spread."
 +  STR_FPS_FRIENDLY_WARNING: "Friendly fire warning"
-+  STR_FPS_FRIENDLY_WARNING_DESC: "A blue warning by the first-person crosshair if a teammate is in the projected path or blast area. You can still act."
++  STR_FPS_FRIENDLY_WARNING_DESC: "Blue warns of a shot or blast near a teammate. A yellow triangle warns if you are in the blast. You can still fire."
++  STR_FPS_CURSOR_RELEASED: "FPS cursor released   {0} look"
++  STR_FPS_CURSOR_MAP: "{0} map"
++  STR_FPS_MIDDLE_MOUSE: "Middle mouse"
 +  STR_FPS_FRIENDLY_FIRE: "Friendly fire?"
 +  STR_FPS_BLAST_RADIUS: "Blast radius"
 +  STR_FPS_BLAST_RADIUS_DESC: "Aiming an explosive: its blast's reach, in its colour. Ring: on the floor. Bubble: the ring and a dome over it, lit where it meets walls."
@@ -1161,10 +1164,10 @@ index 000000000..3d7b850a4
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..5f86995b4
+index 000000000..c416ed362
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,1022 @@
+@@ -0,0 +1,1025 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FIRST_PERSON: "3D VIEW"
@@ -1954,7 +1957,10 @@ index 000000000..5f86995b4
 +  STR_FPS_ACCURACY_LINE: "Accuracy line"
 +  STR_FPS_ACCURACY_LINE_DESC: "A green line under the crosshair: where a hit lands, dotted out to where a miss can stray; in FPS style, the spread."
 +  STR_FPS_FRIENDLY_WARNING: "Friendly fire warning"
-+  STR_FPS_FRIENDLY_WARNING_DESC: "A blue warning by the first-person crosshair if a teammate is in the projected path or blast area. You can still act."
++  STR_FPS_FRIENDLY_WARNING_DESC: "Blue warns of a shot or blast near a teammate. A yellow triangle warns if you are in the blast. You can still fire."
++  STR_FPS_CURSOR_RELEASED: "FPS cursor released   {0} look"
++  STR_FPS_CURSOR_MAP: "{0} map"
++  STR_FPS_MIDDLE_MOUSE: "Middle mouse"
 +  STR_FPS_FRIENDLY_FIRE: "Friendly fire?"
 +  STR_FPS_BLAST_RADIUS: "Blast radius"
 +  STR_FPS_BLAST_RADIUS_DESC: "Aiming an explosive: its blast's reach, in its colour. Ring: on the floor. Bubble: the ring and a dome over it, lit where it meets walls."
@@ -30216,15 +30222,38 @@ index 72a9319ec..7ded0edf2 100644
  	void think() override;
  };
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 839f80345..403c2d5ca 100644
+index 839f80345..cd01b5587 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -441,10 +441,66 @@ set ( rapidyaml_src
+@@ -441,10 +441,89 @@ set ( rapidyaml_src
  
  )
  
 +# OpenXcom3D first-person add-on; -DOXCE_FIRSTPERSON=OFF builds stock OXCE
 +if ( OXCE_FIRSTPERSON )
++  # Packages often share a version. Stamp the add-on checkout, never OXCE's pinned HEAD.
++  # Watch the active ref too so an incremental Make build picks up a new commit.
++  set(ox3d_revision "local")
++  get_filename_component(ox3d_root "${CMAKE_SOURCE_DIR}/.." ABSOLUTE)
++  if(EXISTS "${ox3d_root}/.git" AND EXISTS "${ox3d_root}/openxcom3d.patch")
++    execute_process(COMMAND git rev-parse --verify HEAD WORKING_DIRECTORY "${ox3d_root}"
++                    OUTPUT_VARIABLE ox3d_sha OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
++    if(ox3d_sha MATCHES "^[0-9a-f]+$")
++      set(ox3d_revision "${ox3d_sha}")
++      execute_process(COMMAND git symbolic-ref -q HEAD WORKING_DIRECTORY "${ox3d_root}"
++                      OUTPUT_VARIABLE ox3d_branch OUTPUT_STRIP_TRAILING_WHITESPACE)
++      foreach(ref HEAD ${ox3d_branch})
++        execute_process(COMMAND git rev-parse --git-path "${ref}" WORKING_DIRECTORY "${ox3d_root}"
++                        OUTPUT_VARIABLE path OUTPUT_STRIP_TRAILING_WHITESPACE)
++        get_filename_component(path "${path}" ABSOLUTE BASE_DIR "${ox3d_root}")
++        if(EXISTS "${path}")
++          set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${path}")
++        endif()
++      endforeach()
++    endif()
++  endif()
++  set_property(SOURCE FirstPerson/FirstPersonApi.cpp Engine/Options.cpp APPEND PROPERTY
++               COMPILE_DEFINITIONS "OX3D_REVISION=\"${ox3d_revision}\"")
 +  set ( firstperson_src
 +    FirstPerson/ControllerKeyboardState.cpp
 +    FirstPerson/FirstPersonController.cpp
@@ -30286,7 +30315,7 @@ index 839f80345..403c2d5ca 100644
      ${engine_src}
      ${geoscape_src}
      ${interface_src}
-@@ -627,7 +683,13 @@ if (WIN32)
+@@ -627,7 +706,13 @@ if (WIN32)
    set(WIN32_LIBS imagehlp dbghelp)
  endif(WIN32)
  
@@ -30543,7 +30572,7 @@ index ada434120..23cee97c4 100644
  	Uint8 *_fileBuf;
  	Uint32 _fileSize;
 diff --git a/src/Engine/Game.cpp b/src/Engine/Game.cpp
-index f3533971d..467ebf528 100644
+index f3533971d..a7e0d88d5 100644
 --- a/src/Engine/Game.cpp
 +++ b/src/Engine/Game.cpp
 @@ -17,6 +17,7 @@
@@ -30587,7 +30616,15 @@ index f3533971d..467ebf528 100644
  			if (CrossPlatform::isQuitShortcut(_event))
  				_event.type = SDL_QUIT;
  			switch (_event.type)
-@@ -330,8 +334,12 @@ void Game::run()
+@@ -192,6 +196,7 @@ void Game::run()
+ 					// An event other than SDL_APPMOUSEFOCUS change happened.
+ 					if (reinterpret_cast<SDL_ActiveEvent*>(&_event)->state & ~SDL_APPMOUSEFOCUS)
+ 					{
++						_fpsCounter->resetSample(); // Don't report lost focus as a rendering hitch.
+ 						Uint8 currentState = SDL_GetAppState();
+ 						// Game is minimized
+ 						if (!(currentState & SDL_APPACTIVE))
+@@ -330,9 +335,12 @@ void Game::run()
  		// Process rendering
  		if (runningState != PAUSED)
  		{
@@ -30596,10 +30633,20 @@ index f3533971d..467ebf528 100644
 +			if (!_init) continue; // initialize any newly opened controller keyboard/menu first
  			// Process logic
  			_states.back()->think();
+-			_fpsCounter->think();
 +			updateMouseCapture(_states.back()->wantsMouseCapture());
- 			_fpsCounter->think();
  			if (Options::FPS > 0 && !(Options::useOpenGL && Options::vSyncForOpenGL))
  			{
+ 				// Update our FPS delay time based on the time of the last draw.
+@@ -349,7 +357,7 @@ void Game::run()
+ 			{
+ 				// make a note of when this frame update occurred.
+ 				_timeOfLastFrame = SDL_GetTicks();
+-				_fpsCounter->addFrame();
++				_fpsCounter->addFrame(_timeOfLastFrame);
+ 				_screen->clear();
+ 				std::list<State*>::iterator i = _states.end();
+ 				do
 @@ -365,6 +373,7 @@ void Game::run()
  				_fpsCounter->blit(_screen->getSurface());
  				_cursor->blit(_screen->getSurface());
@@ -30953,7 +31000,7 @@ index 2ce728703..855c63ca2 100644
  			*(_ref.k) = SDLK_UNKNOWN;
  		}
 diff --git a/src/Engine/Options.cpp b/src/Engine/Options.cpp
-index 480f22791..1d7a8017f 100644
+index 480f22791..3e585450c 100644
 --- a/src/Engine/Options.cpp
 +++ b/src/Engine/Options.cpp
 @@ -18,6 +18,7 @@
@@ -31032,7 +31079,17 @@ index 480f22791..1d7a8017f 100644
  }
  
  void createAdvancedOptionsOTHER()
-@@ -834,6 +842,18 @@ bool init()
+@@ -779,6 +787,9 @@ static bool showHelp()
+ 			if (argname == "version")
+ 			{
+ 				std::cout << OPENXCOM_VERSION_SHORT << OPENXCOM_VERSION_GIT << std::endl;
++#ifdef OX3D_REVISION
++				std::cout << "OpenXcom3D build " OX3D_REVISION << std::endl;
++#endif
+ 				return true;
+ 			}
+ 			if (argname == "cont" || argname == "continue")
+@@ -834,6 +845,18 @@ bool init()
  	loadArgs();
  	setFolders();
  	_setDefaultMods();
@@ -31051,7 +31108,7 @@ index 480f22791..1d7a8017f 100644
  	updateOptions();
  
  	// set up the logging reportingLevel
-@@ -847,7 +867,28 @@ bool init()
+@@ -847,9 +870,33 @@ bool init()
  		Logger::reportingLevel() = LOG_VERBOSE;
  
  	// this enables writes to the log file and filters already emitted messages
@@ -31080,8 +31137,13 @@ index 480f22791..1d7a8017f 100644
 +	}
  
  	Log(LOG_INFO) << "OpenXcom Version: " << OPENXCOM_VERSION_SHORT << OPENXCOM_VERSION_GIT;
++#ifdef OX3D_REVISION
++	Log(LOG_INFO) << "OpenXcom3D build " OX3D_REVISION;
++#endif
  #ifdef _WIN64
-@@ -920,6 +961,32 @@ void refreshMods()
+ 	Log(LOG_INFO) << "Platform: Windows 64 bit";
+ #elif _WIN32
+@@ -920,6 +967,32 @@ void refreshMods()
  	// those are the mods that can possibly be loaded.
  	_modInfos = FileMap::getModInfos();
  
@@ -31114,7 +31176,7 @@ index 480f22791..1d7a8017f 100644
  	// remove mods from list that no longer exist
  	bool nonMasterModFound = false;
  	std::map<std::string, bool> corruptedMasters;
-@@ -1007,8 +1074,8 @@ void refreshMods()
+@@ -1007,8 +1080,8 @@ void refreshMods()
  			continue;
  		}
  
@@ -31125,7 +31187,7 @@ index 480f22791..1d7a8017f 100644
  		if (i->second.isMaster())
  		{
  			// it doesn't matter what order the masters are in since
-@@ -1168,6 +1235,7 @@ void expendLoadLastSave()
+@@ -1168,6 +1241,7 @@ void expendLoadLastSave()
   */
  void setFolders()
  {
@@ -31133,7 +31195,7 @@ index 480f22791..1d7a8017f 100644
  	_dataList = CrossPlatform::findDataFolders();
  	if (!_dataFolder.empty())
  	{
-@@ -1176,6 +1244,7 @@ void setFolders()
+@@ -1176,6 +1250,7 @@ void setFolders()
  	}
  	if (_userFolder.empty())
  	{
@@ -31141,7 +31203,7 @@ index 480f22791..1d7a8017f 100644
  		std::vector<std::string> user = CrossPlatform::findUserFolders();
  
  		if (_configFolder.empty())
-@@ -1206,6 +1275,13 @@ void setFolders()
+@@ -1206,6 +1281,13 @@ void setFolders()
  			}
  		}
  	}
@@ -31155,7 +31217,7 @@ index 480f22791..1d7a8017f 100644
  	if (!_userFolder.empty())
  	{
  		// create mod folder if it doesn't already exist
-@@ -1408,7 +1484,7 @@ std::string getConfigFolder()
+@@ -1408,7 +1490,7 @@ std::string getConfigFolder()
   */
  std::string getMasterUserFolder()
  {
@@ -32768,10 +32830,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..60f3fda71
+index 000000000..c10c62480
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3787 @@
+@@ -0,0 +1,3799 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -33018,7 +33080,7 @@ index 000000000..60f3fda71
 +}
 +
 +/**
-+ * The main menu with the mod on: its version (the mod's own metadata, "1.14") in small letters
++ * The main menu with the mod on: its mod version and engine revision in small letters
 + * just right of the title's first line, "OpenXcom3D", its foot on the big letters' foot (a player,
 + * GitHub issue #69: without the AppImage's name, no telling the version; the owner: "a smaller
 + * space and our version number besides OpenXcom3D", then "Make the version no. Smaller"). A text
@@ -33039,14 +33101,26 @@ index 000000000..60f3fda71
 +	{
 +		return;
 +	}
-+	Text *version = new Text(MenuVersionWidth, MenuVersionHeight);
++	// Use a separate line below the engine title for long versions or wide mod fonts.
++	Text *version = new Text(title->getWidth(), MenuVersionHeight);
 +	state->add(version, "text", "mainMenu");
 +	version->setSmall();
-+	version->setText(found->second.getVersion());
-+	// Just right of the name, centred in the title's width, their feet on one line.
-+	const int nameRight = title->getX() + (title->getWidth() + title->getTextWidth(0)) / 2;
-+	version->setX(nameRight + MenuVersionGap);
-+	version->setY(title->getY() + MenuVersionDrop);
++	// Only the suffix is shown in game. The log and -version retain the whole SHA.
++	const std::string revision = OX3D_REVISION;
++	version->setText(found->second.getVersion() + " / " + (revision.size() >= 40 ? revision.substr(revision.size() - 2) : revision));
++	const int start = (title->getWidth() + title->getTextWidth(0)) / 2 + MenuVersionGap;
++	if (start + version->getTextWidth() <= title->getWidth() - 8)
++	{
++		version->setWidth(title->getWidth() - start);
++		version->setX(title->getX() + start);
++		version->setY(title->getY() + MenuVersionDrop);
++	}
++	else
++	{
++		version->setAlign(ALIGN_CENTER);
++		version->setX(title->getX());
++		version->setY(title->getY() + title->getHeight());
++	}
 +}
 +
 +// Only inspect the launcher's own package. UFO/TFTD data, user profiles and
@@ -55666,10 +55740,10 @@ index 000000000..df1d9445b
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..986b87b22
+index 000000000..67407c5ec
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6325 @@
+@@ -0,0 +1,6390 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -55981,6 +56055,41 @@ index 000000000..986b87b22
 +	_ownSurfaces.insert(_view);
 +}
 +
++// A broken shell and flying fragments. Build once in the battle palette so
++// the triangle stays crisp at the same HUD scale as the shield and door.
++static Surface *makeBlastSign(const SDL_Color *palette)
++{
++	static constexpr char pixels[][24] = {
++		"...........#...........",
++		"..........###..........",
++		".........#####.........",
++		".........##+##.........",
++		"........##+++##........",
++		"........##++###........",
++		".......##++##+##.......",
++		".......###+#++##.......",
++		"......##++##+#+##......",
++		".....##+++#++##+##.....",
++		".....##+#+++#+++##.....",
++		"....##++#+##++##+##....",
++		"....##+#++++##+++##....",
++		"...##++++##++++#++##...",
++		"..##++##++++######+##..",
++		"..##+##++##++++++++##..",
++		".##++###+++##+++##++##.",
++		".##++++++++++##+++++##.",
++		"#######################",
++		"#######################",
++	};
++	const Uint8 black = nearestColor(palette, 8, 8, 8), yellow = nearestColor(palette, 255, 224, 18);
++	Surface *sign = new Surface(sizeof(pixels[0]) - 1, sizeof(pixels) / sizeof(pixels[0]));
++	sign->draw();
++	for (int y = 0; y < sign->getHeight(); ++y)
++		for (int x = 0; x < sign->getWidth(); ++x)
++			if (pixels[y][x] != '.') sign->setPixel(x, y, pixels[y][x] == '#' ? black : yellow);
++	return sign;
++}
++
 +/**
 + * Makes the crosshair in the middle of the view, the fire mode and shot texts beside it, and
 + * the banner across the top of the view (with a glow around it and a line under it). All of
@@ -56051,6 +56160,12 @@ index 000000000..986b87b22
 +	_txtFriendlyFire = addText(128, 9, width / 2 - 144, height / 2 - 20, "crosshairText", "firstPerson");
 +	_txtFriendlyFire->setAlign(ALIGN_RIGHT);
 +	_txtFriendlyFire->setText(_state->tr("STR_FPS_FRIENDLY_FIRE"));
++	_txtCursorFree = addText(280, 9, width / 2 - 140, height / 2 - 43, "crosshairText", "firstPerson");
++	_txtCursorFree->setAlign(ALIGN_CENTER);
++	_blastSign = makeBlastSign(_state->getPalette());
++	_state->add(_blastSign);
++	_blastSign->setVisible(false);
++	_ownSurfaces.insert(_blastSign);
 +	_txtAimOff->setVisible(false);
 +	// The analogue rangefinder (drawn in drawRangeScale): its line a fifth of the view wide, its curve at most an eighth
 +	// of the view high not zoomed in and up to ZoomBoostFactor times that zoomed in, with room for the line's shadow; five
@@ -56079,7 +56194,7 @@ index 000000000..986b87b22
 +	_txtScoping->setAlign(ALIGN_RIGHT);
 +
 +	// All hidden until there's something to show.
-+	for (Text *text : { _txtMode, _txtShot, _txtCosts, _txtDamage, _txtRange, _txtAimOff, _txtFriendlyFire, _txtBanner, _txtTarget, _txtScoping })
++	for (Text *text : { _txtMode, _txtShot, _txtCosts, _txtDamage, _txtRange, _txtAimOff, _txtFriendlyFire, _txtCursorFree, _txtBanner, _txtTarget, _txtScoping })
 +	{
 +		text->setVisible(false);
 +	}
@@ -56755,7 +56870,9 @@ index 000000000..986b87b22
 +	_anchors[_txtDamage] = CENTER;
 +	_anchors[_txtRange] = CENTER;
 +	_anchors[_txtAimOff] = CENTER;
++	_anchors[_txtCursorFree] = CENTER;
 +	_anchors[_txtFriendlyFire] = CENTER;
++	_anchors[_blastSign] = CENTER;
 +	_anchors[_rangeScale] = CENTER;
 +	for (Text *mark : _rangeMarks) _anchors[mark] = CENTER;
 +	_anchors[_txtScoping] = RIGHT_CENTER;
@@ -57306,6 +57423,28 @@ index 000000000..986b87b22
 +	return measure.getTextWidth() + 6;
 +}
 +
++// Text adds the font's shades 1..5 to its colour. UFO's 11..15 are grey, but TFTD
++// puts bright reds there. Pick a dark run at HUD setup, keeping the original on ties.
++static Uint8 hudShadowBase(const SDL_Color *palette)
++{
++	auto brightness = [palette](int base) {
++		int peak = 0;
++		for (int shade = 1; shade <= 5; ++shade)
++		{
++			const auto &c = palette[base + shade];
++			peak = std::max(peak, (int)std::max({c.r, c.g, c.b}));
++		}
++		return peak;
++	};
++	int best = 10, darkest = brightness(best);
++	for (int base = 0; base <= 250; ++base)
++	{
++		const int level = brightness(base);
++		if (level < darkest) { darkest = level; best = base; }
++	}
++	return (Uint8)best;
++}
++
 +/**
 + * Adds a text with a dark shadow one pixel down and right of it, so it reads over the 3D view.
 + * The shadow is added right before the text (syncShadows relies on that).
@@ -57323,7 +57462,7 @@ index 000000000..986b87b22
 +	Text *text = new Text(width, height, x, y);
 +	_state->add(shadow);
 +	_state->add(text, id, category);
-+	shadow->setColor(10); // glyph shades 1..5 land on 11..15: dark greys, inside the group
++	shadow->setColor(hudShadowBase(_state->getPalette()));
 +	text->setHighContrast(true);
 +	_textShadows.push_back(shadow);
 +	_ownSurfaces.insert(shadow);
@@ -57344,7 +57483,7 @@ index 000000000..986b87b22
 +	NumberText *number = new NumberText(15, 5, x, y);
 +	_state->add(shadow);
 +	_state->add(number, id, "battlescape");
-+	shadow->setColor(10); // dark grey, as for the texts' shadows
++	shadow->setColor(hudShadowBase(_state->getPalette()));
 +	_numberTextShadows.push_back(shadow);
 +	_ownSurfaces.insert(shadow);
 +	_ownSurfaces.insert(number);
@@ -61997,10 +62136,10 @@ index 000000000..986b87b22
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..d83c5b6f9
+index 000000000..ec23d2c36
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,2026 @@
+@@ -0,0 +1,2031 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -62980,7 +63119,8 @@ index 000000000..d83c5b6f9
 +	// for confirm fire (setting "Confirm fire"): the next click on the same tile fires
 +	bool _fullColorDisplay = false;                     // what the display was opened for (set when the mode is made; see think)
 +	bool _laserRefused = false;                         // the straight shot previewed has no line of fire at all: the game will refuse it ("BLOCKED" by the crosshair)
-+	bool _friendlyFire = false;                        // advisory only, cached with the projected path
++	enum class AimRisk { None, Ally, SelfBlast };
++	AimRisk _aimRisk = AimRisk::None;                 // advisory only, cached with the projected path
 +	bool _laserAway = false;                            // the straight shot previewed (the laser) will fly, but not to the point under the crosshair (GitHub issue #148)
 +	std::vector<int> _trajectoryKey;                    // what the path shown was worked out for (empty: none shown)
 +	Position _confirmTile = Position(-1, -1, -1);       // the marked target tile (x -1: none)
@@ -62995,7 +63135,7 @@ index 000000000..d83c5b6f9
 +	void updateTrajectory(BattleUnit *unit, bool playerTurn);
 +	/// Setting "Blast radius": does a throw or shot with this weapon in this mode set off a blast, and with which attack?
 +	bool blastAttack(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, BattleActionAttack &attack) const;
-+	bool friendlyInBlast(const BattleUnit *actor, const Position &centre, float radius) const;
++	AimRisk blastRisk(const BattleUnit *actor, const Position &centre, float radius) const;
 +	/// Setting "Blast radius": where that blast goes off at the end of a path and how far it reaches in the open (see blastRingOf).
 +	bool blastRingOf(BattleUnit *unit, BattleItem *weapon, BattleActionType mode, const std::vector<Position> &path, Position &tile, float &radius, int &damage) const;
 +	/// Setting "Blast radius" in 3DIso: its ring for the game's own aim at the map's cursor (see updateIsoView).
@@ -63214,6 +63354,10 @@ index 000000000..d83c5b6f9
 +	Uint64 _accuracyLineDrawnFor = ~(Uint64)0;     // what it shows, to redraw only on change
 +	Text *_txtMode = nullptr, *_txtShot = nullptr; // the fire mode, and the shot's odds and cost, beside the crosshair
 +	Text *_txtCosts = nullptr;                      // and under them its other costs (setting "Expanded crosshair info")
++	Surface *_blastSign = nullptr;                  // own blast, in the same slot as Friendly fire?
++	Text *_txtCursorFree = nullptr;                // above the reticle, only while the pointer is free
++	SDL_Keycode _lookHintKey = SDLK_UNKNOWN, _mapHintKey = SDLK_UNKNOWN;
++	bool _deckHint = false;
 +	Text *_txtFriendlyFire = nullptr;              // above the door and shield, independent of the laser and range
 +	Text *_txtAimOff = nullptr;                     // left of the crosshair: "OFF", the shot previewed won't land under it (see _laserAway)
 +	Text *_txtRange = nullptr;                      // left of the crosshair, how far off the point under it is, in tiles (setting "Rangefinder" Digital, or its key held)
@@ -65796,7 +65940,7 @@ index 000000000..7f5eaa4a4
 +#endif
 diff --git a/src/FirstPerson/FirstPersonModeFeed.cpp b/src/FirstPerson/FirstPersonModeFeed.cpp
 new file mode 100644
-index 000000000..2908c27a5
+index 000000000..5ae17fbaa
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeFeed.cpp
 @@ -0,0 +1,3315 @@
@@ -67257,7 +67401,7 @@ index 000000000..2908c27a5
 +		if (own == _cardNumbers[stat] || own == _cardBars[stat]) return true;
 +	}
 +	const bool viewPlays = isActive() && _feed->maximised == CommandFeed::MAX_NONE;
-+	return viewPlays && (own == _crosshair || own == _txtMode || own == _txtShot || own == _txtDamage || own == _txtRange || own == _txtAimOff || own == _txtFriendlyFire
++	return viewPlays && (own == _crosshair || own == _txtMode || own == _txtShot || own == _txtDamage || own == _txtRange || own == _txtAimOff || own == _txtFriendlyFire || own == _blastSign
 +		|| own == _txtTarget || own == _txtCosts);
 +}
 +
@@ -75398,7 +75542,7 @@ index 000000000..59a979ce0
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShared.h b/src/FirstPerson/FirstPersonModeShared.h
 new file mode 100644
-index 000000000..54b7f298a
+index 000000000..fe24a6942
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShared.h
 @@ -0,0 +1,604 @@
@@ -75752,7 +75896,7 @@ index 000000000..54b7f298a
 +const int NoclipBlockReach = 10, NoclipBlockTiles = 600;
 +/// The main menu's version (see FirstPerson::addMenuVersion): its small text's size, how far right of the title's
 +/// "OpenXcom3D" it starts, and how far below the title's top, so its digits' feet sit on the big letters' feet.
-+const int MenuVersionWidth = 40, MenuVersionHeight = 9, MenuVersionGap = 3, MenuVersionDrop = 5;
++const int MenuVersionHeight = 9, MenuVersionGap = 3, MenuVersionDrop = 5;
 +/// On the 3D VIEW tab's Controls, a key waiting to be rebound shows a "_" in its key's place, on and off this many
 +/// milliseconds each (see OptionsFirstPersonState::think).
 +const Uint32 KeyWaitBlinkTime = 400;
@@ -76008,10 +76152,10 @@ index 000000000..54b7f298a
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..3540fa8ef
+index 000000000..09453fea1
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6597 @@
+@@ -0,0 +1,6643 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -76065,6 +76209,7 @@ index 000000000..3540fa8ef
 + * and aiming guided missiles and psi on the isometric map.
 + */
 +#include "FirstPersonMode.h"
++#include "FirstPersonController.h"
 +#include <algorithm>
 +#include <cmath>
 +#include <functional>
@@ -78075,7 +78220,7 @@ index 000000000..3540fa8ef
 +	const bool ring = Options::fpsBlastRadius && isActive() && unit && canAct() && weapon && (mode == BA_THROW || isShot(mode)) && blastAttack(unit, weapon, mode, blast);
 +	if (!show && !ring && !warn)
 +	{
-+		_friendlyFire = false;
++		_aimRisk = AimRisk::None;
 +		_laserAway = _laserRefused = false;
 +		if (!_trajectoryKey.empty())
 +		{
@@ -78109,11 +78254,16 @@ index 000000000..3540fa8ef
 +	const bool modernArc = arcing && Options::fpsThrowing == 1;
 +	const int startBearing = modernArc ? (int)std::lround(_view->getYawDegrees() * 4.0) : 0; // (quarter degrees: under a voxel of the start's slide)
 +	const bool keyedPoint = !arcing || exactArc || modernArc || !hitSomething || (otherWeapon && !arcs(otherWeapon, offMode)); // (at the open sky, an arc through the point: see skyArcPoint)
++	// A reload can change blast radius without moving the crosshair or changing the weapon.
++	auto ammoId = [](const BattleItem *gun, BattleActionType action) {
++		const BattleItem *ammo = gun && isShot(action) ? gun->getAmmoForAction(action) : nullptr;
++		return ammo ? ammo->getId() : -1;
++	};
 +	const std::vector<int> key = { arcing ? 1 : 2, targetTile.x, targetTile.y, targetTile.z, keyedPoint ? targetVoxel.x : 0, keyedPoint ? targetVoxel.y : 0,
 +		keyedPoint ? targetVoxel.z : 0, from.x, from.y, from.z, unit->getDirection(), unit->isKneeled() ? 1 : 0, weapon->getId(), (int)mode, (int)side,
 +		Options::fpsForceArcing ? 1 : 0, Options::fpsForceBlocked ? 1 : 0, Options::oxceEnableOffCentreShooting ? 1 : 0, hitSomething ? 1 : 0,
 +		otherWeapon ? otherWeapon->getId() : -1, (int)offMode, eyeVoxelX, eyeVoxelY, Options::fpsThrowing, startBearing, show ? 1 : 0, ring ? 1 : 0,
-+		warn ? 1 : 0, unit->getId(), _save->getTurn(), _aimVoxelType, showOther ? 1 : 0 };
++		warn ? 1 : 0, unit->getId(), _save->getTurn(), _aimVoxelType, showOther ? 1 : 0, ammoId(weapon, mode), ammoId(otherWeapon, offMode) };
 +	if (key == _trajectoryKey)
 +	{
 +		return;
@@ -78216,7 +78366,7 @@ index 000000000..3540fa8ef
 +	const FirstPersonView::TrajectoryLook otherLook = otherWeapon ? pathOf(otherWeapon, offMode, otherPath, otherMetUnit) : FirstPersonView::TRAJECTORY_ARC;
 +	_view->setTrajectory(show ? path : empty, look);
 +	_view->setOtherTrajectory(showOther ? otherPath : empty, otherLook);
-+	_friendlyFire = false;
++	AimRisk risk = AimRisk::None;
 +	_view->clearBlastRing();
 +	auto checkPath = [&](BattleItem *item, BattleActionType action, const std::vector<Position> &points,
 +		FirstPersonView::TrajectoryLook result, bool hitUnit, bool drawRing) {
@@ -78227,36 +78377,46 @@ index 000000000..3540fa8ef
 +		{
 +			const Tile *tile = _save->getTile(points.back().toTile());
 +			const BattleUnit *hit = tile ? tile->getOverlappingUnit(_save) : nullptr;
-+			if (hit && hit != unit && !hit->isOut() && hit->getFaction() == FACTION_PLAYER) _friendlyFire = true;
++			if (hit && hit != unit && !hit->isOut() && hit->getFaction() == FACTION_PLAYER) risk = AimRisk::Ally;
 +		}
 +		Position centre;
 +		float radius = 0;
 +		int damage = 0;
-+		if ((drawRing || (warn && !_friendlyFire)) && blastRingOf(unit, item, action, points, centre, radius, damage))
++		if ((drawRing || warn) && blastRingOf(unit, item, action, points, centre, radius, damage))
 +		{
 +			if (drawRing) _view->setBlastRing(centre, radius, damage);
-+			if (warn && !_friendlyFire) _friendlyFire = friendlyInBlast(unit, centre, radius);
++			if (warn)
++			{
++				// One warning, even with two weapons. Warn of a close blast first.
++				const AimRisk blast = blastRisk(unit, centre, radius);
++				if (blast != AimRisk::None) risk = blast;
++			}
 +		}
 +	};
 +	checkPath(weapon, mode, path, look, metUnit, ring);
-+	if (warn && otherWeapon && !_friendlyFire) checkPath(otherWeapon, offMode, otherPath, otherLook, otherMetUnit, false);
++	if (warn && otherWeapon && risk != AimRisk::SelfBlast) checkPath(otherWeapon, offMode, otherPath, otherLook, otherMetUnit, false);
++	_aimRisk = risk;
 +}
 +
 +// The ring estimates open ground on the impact floor. Use the closest occupied
 +// square for large units. No inference about hidden enemies or damage through cover.
-+bool FirstPersonMode::friendlyInBlast(const BattleUnit *actor, const Position &centre, float radius) const
++FirstPersonMode::AimRisk FirstPersonMode::blastRisk(const BattleUnit *actor, const Position &centre, float radius) const
 +{
-+	for (const BattleUnit *ally : *_save->getUnits())
-+	{
-+		if (ally == actor || ally->getFaction() != FACTION_PLAYER || ally->isOut()) continue;
-+		const Position pos = ally->getPosition();
-+		if (pos.z != centre.z || pos.x < 0 || pos.y < 0) continue;
-+		const int edge = ally->getArmor()->getSize() - 1;
++	auto inside = [&](const BattleUnit *unit) {
++		const Position pos = unit->getPosition();
++		if (pos.z != centre.z || pos.x < 0 || pos.y < 0) return false;
++		const int edge = unit->getArmor()->getSize() - 1;
 +		const int dx = centre.x - std::clamp<int>(centre.x, pos.x, pos.x + edge);
 +		const int dy = centre.y - std::clamp<int>(centre.y, pos.y, pos.y + edge);
-+		if ((dx*dx + dy*dy) * Position::TileXY * Position::TileXY <= radius * radius) return true;
++		return (dx*dx + dy*dy) * Position::TileXY * Position::TileXY <= radius * radius;
++	};
++	if (inside(actor)) return AimRisk::SelfBlast;
++	for (const BattleUnit *ally : *_save->getUnits())
++	{
++		if (ally != actor && ally->getFaction() == FACTION_PLAYER && !ally->isOut() && inside(ally))
++			return AimRisk::Ally;
 +	}
-+	return false;
++	return AimRisk::None;
 +}
 +
 +/**
@@ -81533,7 +81693,32 @@ index 000000000..3540fa8ef
 +	_txtRange->setVisible(rangeShown && !rangeAnalogue);
 +	// "OFF": the laser shown ends away from the point under the crosshair (see updateTrajectory).
 +	_txtAimOff->setVisible(show && playerTurn && (_laserAway || _laserRefused));
-+	_txtFriendlyFire->setVisible(show && playerTurn && unit && _friendlyFire && Options::fpsFriendlyFireWarning);
++	const bool warn = show && playerTurn && unit && Options::fpsFriendlyFireWarning;
++	_txtFriendlyFire->setVisible(warn && _aimRisk == AimRisk::Ally);
++	_blastSign->setVisible(warn && _aimRisk == AimRisk::SelfBlast);
++	// Keep the hint above the blast sign. The command feed has its own pointer instructions.
++	// Drag-look temporarily captures the mouse; show the hint again on release.
++	const bool freePointer = show && unit && !feedShown() && !wantsMouseCapture();
++	if (freePointer)
++	{
++		const auto look = Options::keyFpsMouseMode;
++		const auto map = Options::keyBattleFirstPerson ? Options::keyBattleFirstPerson : Options::keyBattleFirstPerson2;
++		const bool deck = FirstPerson::deckProfile();
++		if (!_txtCursorFree->getVisible() || look != _lookHintKey || map != _mapHintKey || deck != _deckHint)
++		{
++			_lookHintKey = look;
++			_mapHintKey = map;
++			_deckHint = deck;
++			std::string resume = deck ? "R3" : keyLabel(look);
++			if (resume.empty()) resume = _state->tr("STR_FPS_MIDDLE_MOUSE");
++			const std::string back = deck ? "Menu" : keyLabel(map);
++			std::string hint = _state->tr("STR_FPS_CURSOR_RELEASED").arg(resume);
++			if (!back.empty()) hint += " / " + std::string(_state->tr("STR_FPS_CURSOR_MAP").arg(back));
++			_txtCursorFree->setText(hint);
++			_txtCursorFree->setColor(textColor(_view->getPalette(), 86, 174, 255));
++		}
++	}
++	_txtCursorFree->setVisible(freePointer);
 +	_rangeScale->setVisible(rangeAnalogue);
 +	for (Text *mark : _rangeMarks) mark->setVisible(rangeAnalogue);
 +	if (!show)
@@ -81560,6 +81745,11 @@ index 000000000..3540fa8ef
 +		_txtFriendlyFire->setX(centreX - 16 - _txtFriendlyFire->getWidth());
 +		_txtFriendlyFire->setY(centreY - 20);
 +		_txtFriendlyFire->setColor(textColor(_view->getPalette(), 86, 174, 255));
++	}
++	if (_blastSign->getVisible())
++	{
++		_blastSign->setX(centreX - 16 - _blastSign->getWidth());
++		_blastSign->setY(centreY - 11 - _blastSign->getHeight());
 +	}
 +
 +	// The colours, picked from the current palette: plain ones for the crosshair, and text
@@ -82611,10 +82801,10 @@ index 000000000..3540fa8ef
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeSoldierStates.cpp b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
 new file mode 100644
-index 000000000..19b10647d
+index 000000000..a34438bdc
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
-@@ -0,0 +1,1260 @@
+@@ -0,0 +1,1264 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -83051,7 +83241,9 @@ index 000000000..19b10647d
 +		_txtDamage->setVisible(false);
 +		_txtRange->setVisible(false);
 +		_txtAimOff->setVisible(false);
++		_txtCursorFree->setVisible(false);
 +		_txtFriendlyFire->setVisible(false);
++		_blastSign->setVisible(false);
 +		_rangeScale->setVisible(false);
 +		for (Text *mark : _rangeMarks) mark->setVisible(false);
 +		_txtTarget->setVisible(false);
@@ -83384,7 +83576,9 @@ index 000000000..19b10647d
 +		_txtDamage->setVisible(false);
 +		_txtRange->setVisible(false);
 +		_txtAimOff->setVisible(false);
++		_txtCursorFree->setVisible(false);
 +		_txtFriendlyFire->setVisible(false);
++		_blastSign->setVisible(false);
 +		_rangeScale->setVisible(false);
 +		for (Text *mark : _rangeMarks) mark->setVisible(false);
 +		_txtTarget->setVisible(false);
@@ -151973,7 +152167,7 @@ index 90f069ae3..f2fe4879b 100644
  		}
  		else if (action->getDetails()->button.button == SDL_BUTTON_WHEELUP) _list->scrollUp(false, true);
 diff --git a/src/Interface/FpsCounter.cpp b/src/Interface/FpsCounter.cpp
-index f75c16282..1e15ef5df 100644
+index f75c16282..b9e865819 100644
 --- a/src/Interface/FpsCounter.cpp
 +++ b/src/Interface/FpsCounter.cpp
 @@ -18,9 +18,10 @@
@@ -151989,7 +152183,7 @@ index f75c16282..1e15ef5df 100644
  #include "../Engine/Options.h"
  #include "NumberText.h"
  
-@@ -34,13 +35,11 @@ namespace OpenXcom
+@@ -34,14 +35,10 @@ namespace OpenXcom
   * @param x X position in pixels.
   * @param y Y position in pixels.
   */
@@ -152001,11 +152195,11 @@ index f75c16282..1e15ef5df 100644
 -	_timer = new Timer(1000);
 -	_timer->onTimer((SurfaceHandler)&FpsCounter::update);
 -	_timer->start();
-+	_sampleStart = SDL_GetTicks();
- 
+-
  	_text = new NumberText(width, height, x, y);
  }
-@@ -51,7 +50,6 @@ FpsCounter::FpsCounter(int width, int height, int x, int y) : Surface(width, hei
+ 
+@@ -51,7 +48,6 @@ FpsCounter::FpsCounter(int width, int height, int x, int y) : Surface(width, hei
  FpsCounter::~FpsCounter()
  {
  	delete _text;
@@ -152013,7 +152207,7 @@ index f75c16282..1e15ef5df 100644
  }
  
  /**
-@@ -64,6 +62,17 @@ void FpsCounter::setPalette(const SDL_Color *colors, int firstcolor, int ncolors
+@@ -64,6 +60,17 @@ void FpsCounter::setPalette(const SDL_Color *colors, int firstcolor, int ncolors
  {
  	Surface::setPalette(colors, firstcolor, ncolors);
  	_text->setPalette(colors, firstcolor, ncolors);
@@ -152031,7 +152225,7 @@ index f75c16282..1e15ef5df 100644
  }
  
  /**
-@@ -83,7 +92,10 @@ void FpsCounter::handle(Action *action)
+@@ -83,42 +90,124 @@ void FpsCounter::handle(Action *action)
  {
  	if (action->getDetails()->type == SDL_KEYDOWN && action->getDetails()->key.keysym.sym == Options::keyFps)
  	{
@@ -152043,53 +152237,65 @@ index f75c16282..1e15ef5df 100644
  		Options::fpsCounter = _visible;
  	}
  }
-@@ -93,7 +105,10 @@ void FpsCounter::handle(Action *action)
-  */
- void FpsCounter::think()
- {
--	_timer->think(0, this);
-+	// Keep the measurement independent of the game's slow-motion clock.
-+	// The loading screen may take seconds before the first frame arrives.
-+	// Use a short first sample, then stable one-second averages.
-+	if (_frames > 0 && SDL_GetTicks() - _sampleStart >= (_ms > 0 ? 1000u : 250u)) update();
- }
  
  /**
-@@ -101,8 +116,15 @@ void FpsCounter::think()
+- * Advances frame counter.
++ * Draws the FPS counter.
   */
- void FpsCounter::update()
+-void FpsCounter::think()
++void FpsCounter::draw()
+ {
+-	_timer->think(0, this);
++	Surface::draw();
++	_text->blit(this->getSurface());
+ }
+ 
+-/**
+- * Updates the amount of Frames per Second.
+- */
+-void FpsCounter::update()
++void FpsCounter::addFrame(Uint32 now)
  {
 -	int fps = (int)floor((double)_frames / _timer->getTime() * 1000);
 -	_text->setValue(fps);
-+	// Average observed interval including the frame cap and presentation, not GPU time.
-+	const Uint32 now = SDL_GetTicks();
-+	const double elapsed = now - _sampleStart;
-+	if (_frames <= 0 || elapsed <= 0.0) return;
-+	_sampleStart = now;
-+	_fps = int(_frames * 1000.0 / elapsed + 0.5);
-+	_ms = elapsed / _frames;
-+	_text->setValue(_fps);
-+	_dirty = true;
- 	_frames = 0;
- 	_redraw = true;
- }
-@@ -118,7 +140,86 @@ void FpsCounter::draw()
- 
- void FpsCounter::addFrame()
- {
--	_frames++;
++	_hasView = false;
 +	if (_frames < 0)
 +	{
-+		_sampleStart = SDL_GetTicks();
++		// Loading or a suspended window has no preceding game frame.
++		_sampleStart = _lastFrame = now;
 +		_frames = 0;
++		_longest = 0;
++		return;
 +	}
-+	++_frames;
-+	_hasView = false;
-+}
 +
++	// Attribute a long frame to the same window as its average, including
++	// when it spans the sampling boundary. Unsigned subtraction tolerates tick wrap.
++	_longest = std::max(_longest, Uint32(now - _lastFrame));
++	_lastFrame = now;
++	++_frames;
++	const Uint32 elapsed = now - _sampleStart;
++	if (elapsed < (_ms > 0 ? 1000u : 250u)) return;
++
++	_fps = int(_frames * 1000.0 / elapsed + 0.5);
++	_ms = double(elapsed) / _frames;
++	_peakMs = _longest;
++	_text->setValue(_fps);
++	_dirty = _redraw = true;
++	_sampleStart = now;
+ 	_frames = 0;
+-	_redraw = true;
++	_longest = 0;
+ }
+ 
+-/**
+- * Draws the FPS counter.
+- */
+-void FpsCounter::draw()
 +// Only the primary view reports its work. A helmet camera must not replace the map's figures.
 +void FpsCounter::setView(const char *renderer, int width, int height, int scale, int y)
-+{
+ {
+-	Surface::draw();
+-	_text->blit(this->getSurface());
 +	_hasView = true;
 +	// Opening a corner window moves the line without changing the reading.
 +	_line.setX(2);
@@ -152106,7 +152312,7 @@ index f75c16282..1e15ef5df 100644
 +// work during startup, before a mod's fonts have loaded.
 +static void drawReading(Surface &line, const char *text, Uint8 ink, Uint8 shadow)
 +{
-+	static constexpr char alphabet[] = "0123456789FPSmsGUCDx%.<IRETABK";
++	static constexpr char alphabet[] = "0123456789FPSmsGUCDx%.<IRETABKMX";
 +	static constexpr Uint8 glyph[][5] = {
 +		{7,5,5,5,7}, {2,6,2,2,7}, {7,1,7,4,7}, {7,1,7,1,7}, {5,5,7,1,1},
 +		{7,4,7,1,7}, {7,4,7,5,7}, {7,1,1,1,1}, {7,5,7,5,7}, {7,5,7,1,7},
@@ -152114,7 +152320,7 @@ index f75c16282..1e15ef5df 100644
 +		{7,4,5,5,7}, {5,5,5,5,7}, {7,4,4,4,7}, {6,5,5,5,6}, {0,5,2,5,0},
 +		{5,1,2,4,5}, {0,0,0,0,2}, {1,2,4,2,1},
 +		{7,2,2,2,7}, {6,5,6,5,5}, {7,4,6,4,7}, {7,2,2,2,2},
-+		{2,5,7,5,5}, {6,5,6,5,6}, {5,5,6,5,5}
++		{2,5,7,5,5}, {6,5,6,5,6}, {5,5,6,5,5}, {5,7,7,5,5}, {5,5,2,5,5}
 +	};
 +	static_assert(sizeof(glyph) / sizeof(*glyph) == sizeof(alphabet) - 1, "Missing FPS glyph");
 +	line.draw();
@@ -152133,10 +152339,12 @@ index f75c16282..1e15ef5df 100644
 +				}
 +		x += 4;
 +	}
-+}
-+
+ }
+ 
+-void FpsCounter::addFrame()
 +void FpsCounter::blit(SDL_Surface *surface)
-+{
+ {
+-	_frames++;
 +	if (!_visible || _hidden) return;
 +	if (!_detailed)
 +	{
@@ -152146,13 +152354,13 @@ index f75c16282..1e15ef5df 100644
 +	if (!_hasView) setView("2D", surface->w, surface->h, 100);
 +	if (_dirty)
 +	{
-+		char timing[32] = {};
++		char timing[56] = {};
 +		if (_ms > 0)
 +		{
-+			if (_fps) std::snprintf(timing, sizeof(timing), "%d FPS  %.1f ms  ", _fps, _ms);
-+			else std::snprintf(timing, sizeof(timing), "<1 FPS  %.1f ms  ", _ms);
++			if (_fps) std::snprintf(timing, sizeof(timing), "%d FPS  %.1f ms  MAX %u ms  ", _fps, _ms, unsigned(_peakMs));
++			else std::snprintf(timing, sizeof(timing), "<1 FPS  %.1f ms  MAX %u ms  ", _ms, unsigned(_peakMs));
 +		}
-+		char text[64];
++		char text[96];
 +		std::snprintf(text, sizeof(text), "%s%s  %dx%d  %d%%", timing, _renderer.c_str(), _width, _height, _scale);
 +		drawReading(_line, text, _ink, _shadow);
 +		_dirty = false;
@@ -152162,7 +152370,7 @@ index f75c16282..1e15ef5df 100644
  
  }
 diff --git a/src/Interface/FpsCounter.h b/src/Interface/FpsCounter.h
-index 18fb6839f..4a57a96f8 100644
+index 18fb6839f..7259d13eb 100644
 --- a/src/Interface/FpsCounter.h
 +++ b/src/Interface/FpsCounter.h
 @@ -18,12 +18,12 @@
@@ -152179,15 +152387,16 @@ index 18fb6839f..4a57a96f8 100644
  class Action;
  
  /**
-@@ -34,8 +34,15 @@ class FpsCounter : public Surface
+@@ -34,8 +34,16 @@ class FpsCounter : public Surface
  {
  private:
  	NumberText *_text;
 -	Timer *_timer;
-+	Uint32 _sampleStart;
++	Uint32 _sampleStart = 0, _lastFrame = 0;
++	Uint32 _longest = 0, _peakMs = 0;
  	int _frames;
 +	// Detailed mode is transient. Existing fpsCounter profiles still start with the small counter.
-+	Surface _line{196, 6};
++	Surface _line{268, 6};
 +	bool _detailed = false, _dirty = true, _hasView = false;
 +	int _fps = 0, _width = 0, _height = 0, _scale = 0;
 +	double _ms = 0.0;
@@ -152196,10 +152405,20 @@ index 18fb6839f..4a57a96f8 100644
  public:
  	/// Creates a new FPS counter linked to a game.
  	FpsCounter(int width, int height, int x, int y);
-@@ -54,6 +61,10 @@ public:
+@@ -47,13 +55,15 @@ public:
+ 	void setColor(Uint8 color) override;
+ 	/// Handles keyboard events.
+ 	void handle(Action *action);
+-	/// Advances frame counter.
+-	void think() override;
+-	// Updates FPS counter.
+-	void update();
  	/// Draws the FPS counter.
  	void draw() override;
- 	void addFrame();
+-	void addFrame();
++	/// Sample complete frame intervals, including presentation and the frame cap.
++	void addFrame(Uint32 now = SDL_GetTicks());
++	void resetSample() { _frames = -1; }
 +	void blit(SDL_Surface *surface) override;
 +	bool detailed() const { return _visible && _detailed; }
 +	int detailHeight() const { return _line.getHeight(); }

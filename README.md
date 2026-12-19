@@ -122,7 +122,7 @@ If you want to see what the lighting does, try throwing a flare down a dark stre
 
 ## Help wanted
 
-Thousands of units were drawn by hand, a few dozen pixels at a time. If an alien looks odd, a turret points the wrong way or a floor disappears, please [open an issue](https://github.com/b0realis/OpenXcom3D/issues). A screenshot, the mod and version, your **Voxel units** setting and a save from just before it happened help us reproduce it. For a slowdown, please include the **F7** reading and your hardware.
+Thousands of units were drawn by hand, a few dozen pixels at a time. If an alien looks odd, a turret points the wrong way or a floor disappears, please [open an issue](https://github.com/b0realis/OpenXcom3D/issues). A screenshot, the mod and version, your **Voxel units** setting and a save from just before it happened help us reproduce it. Include the two characters after the version on the main menu. For an exact build ID, look for **OpenXcom3D build** near the start of `openxcom.log`. For a slowdown, press **F7** twice and include the full line, especially **MAX**, along with your hardware.
 
 Play-testing, translations, ideas for the artwork and pull requests are welcome. We'd especially like to hear from players on Windows and Intel Macs.
 

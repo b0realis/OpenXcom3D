@@ -309,6 +309,41 @@ void FirstPersonMode::createView()
 	_ownSurfaces.insert(_view);
 }
 
+// A broken shell and flying fragments. Build once in the battle palette so
+// the triangle stays crisp at the same HUD scale as the shield and door.
+static Surface *makeBlastSign(const SDL_Color *palette)
+{
+	static constexpr char pixels[][24] = {
+		"...........#...........",
+		"..........###..........",
+		".........#####.........",
+		".........##+##.........",
+		"........##+++##........",
+		"........##++###........",
+		".......##++##+##.......",
+		".......###+#++##.......",
+		"......##++##+#+##......",
+		".....##+++#++##+##.....",
+		".....##+#+++#+++##.....",
+		"....##++#+##++##+##....",
+		"....##+#++++##+++##....",
+		"...##++++##++++#++##...",
+		"..##++##++++######+##..",
+		"..##+##++##++++++++##..",
+		".##++###+++##+++##++##.",
+		".##++++++++++##+++++##.",
+		"#######################",
+		"#######################",
+	};
+	const Uint8 black = nearestColor(palette, 8, 8, 8), yellow = nearestColor(palette, 255, 224, 18);
+	Surface *sign = new Surface(sizeof(pixels[0]) - 1, sizeof(pixels) / sizeof(pixels[0]));
+	sign->draw();
+	for (int y = 0; y < sign->getHeight(); ++y)
+		for (int x = 0; x < sign->getWidth(); ++x)
+			if (pixels[y][x] != '.') sign->setPixel(x, y, pixels[y][x] == '#' ? black : yellow);
+	return sign;
+}
+
 /**
  * Makes the crosshair in the middle of the view, the fire mode and shot texts beside it, and
  * the banner across the top of the view (with a glow around it and a line under it). All of
@@ -379,6 +414,12 @@ void FirstPersonMode::createCrosshairAndBanner()
 	_txtFriendlyFire = addText(128, 9, width / 2 - 144, height / 2 - 20, "crosshairText", "firstPerson");
 	_txtFriendlyFire->setAlign(ALIGN_RIGHT);
 	_txtFriendlyFire->setText(_state->tr("STR_FPS_FRIENDLY_FIRE"));
+	_txtCursorFree = addText(280, 9, width / 2 - 140, height / 2 - 43, "crosshairText", "firstPerson");
+	_txtCursorFree->setAlign(ALIGN_CENTER);
+	_blastSign = makeBlastSign(_state->getPalette());
+	_state->add(_blastSign);
+	_blastSign->setVisible(false);
+	_ownSurfaces.insert(_blastSign);
 	_txtAimOff->setVisible(false);
 	// The analogue rangefinder (drawn in drawRangeScale): its line a fifth of the view wide, its curve at most an eighth
 	// of the view high not zoomed in and up to ZoomBoostFactor times that zoomed in, with room for the line's shadow; five
@@ -407,7 +448,7 @@ void FirstPersonMode::createCrosshairAndBanner()
 	_txtScoping->setAlign(ALIGN_RIGHT);
 
 	// All hidden until there's something to show.
-	for (Text *text : { _txtMode, _txtShot, _txtCosts, _txtDamage, _txtRange, _txtAimOff, _txtFriendlyFire, _txtBanner, _txtTarget, _txtScoping })
+	for (Text *text : { _txtMode, _txtShot, _txtCosts, _txtDamage, _txtRange, _txtAimOff, _txtFriendlyFire, _txtCursorFree, _txtBanner, _txtTarget, _txtScoping })
 	{
 		text->setVisible(false);
 	}
@@ -1083,7 +1124,9 @@ void FirstPersonMode::setResizeAnchors()
 	_anchors[_txtDamage] = CENTER;
 	_anchors[_txtRange] = CENTER;
 	_anchors[_txtAimOff] = CENTER;
+	_anchors[_txtCursorFree] = CENTER;
 	_anchors[_txtFriendlyFire] = CENTER;
+	_anchors[_blastSign] = CENTER;
 	_anchors[_rangeScale] = CENTER;
 	for (Text *mark : _rangeMarks) _anchors[mark] = CENTER;
 	_anchors[_txtScoping] = RIGHT_CENTER;
@@ -1634,6 +1677,28 @@ int FirstPersonMode::labelWidth(const std::string &label) const
 	return measure.getTextWidth() + 6;
 }
 
+// Text adds the font's shades 1..5 to its colour. UFO's 11..15 are grey, but TFTD
+// puts bright reds there. Pick a dark run at HUD setup, keeping the original on ties.
+static Uint8 hudShadowBase(const SDL_Color *palette)
+{
+	auto brightness = [palette](int base) {
+		int peak = 0;
+		for (int shade = 1; shade <= 5; ++shade)
+		{
+			const auto &c = palette[base + shade];
+			peak = std::max(peak, (int)std::max({c.r, c.g, c.b}));
+		}
+		return peak;
+	};
+	int best = 10, darkest = brightness(best);
+	for (int base = 0; base <= 250; ++base)
+	{
+		const int level = brightness(base);
+		if (level < darkest) { darkest = level; best = base; }
+	}
+	return (Uint8)best;
+}
+
 /**
  * Adds a text with a dark shadow one pixel down and right of it, so it reads over the 3D view.
  * The shadow is added right before the text (syncShadows relies on that).
@@ -1651,7 +1716,7 @@ Text *FirstPersonMode::addText(int width, int height, int x, int y, const std::s
 	Text *text = new Text(width, height, x, y);
 	_state->add(shadow);
 	_state->add(text, id, category);
-	shadow->setColor(10); // glyph shades 1..5 land on 11..15: dark greys, inside the group
+	shadow->setColor(hudShadowBase(_state->getPalette()));
 	text->setHighContrast(true);
 	_textShadows.push_back(shadow);
 	_ownSurfaces.insert(shadow);
@@ -1672,7 +1737,7 @@ NumberText *FirstPersonMode::addNumber(int x, int y, const std::string &id)
 	NumberText *number = new NumberText(15, 5, x, y);
 	_state->add(shadow);
 	_state->add(number, id, "battlescape");
-	shadow->setColor(10); // dark grey, as for the texts' shadows
+	shadow->setColor(hudShadowBase(_state->getPalette()));
 	_numberTextShadows.push_back(shadow);
 	_ownSurfaces.insert(shadow);
 	_ownSurfaces.insert(number);

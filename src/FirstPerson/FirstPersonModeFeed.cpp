@@ -1455,7 +1455,7 @@ bool FirstPersonMode::feedOverlay(const Surface *surface) const
 		if (own == _cardNumbers[stat] || own == _cardBars[stat]) return true;
 	}
 	const bool viewPlays = isActive() && _feed->maximised == CommandFeed::MAX_NONE;
-	return viewPlays && (own == _crosshair || own == _txtMode || own == _txtShot || own == _txtDamage || own == _txtRange || own == _txtAimOff || own == _txtFriendlyFire
+	return viewPlays && (own == _crosshair || own == _txtMode || own == _txtShot || own == _txtDamage || own == _txtRange || own == _txtAimOff || own == _txtFriendlyFire || own == _blastSign
 		|| own == _txtTarget || own == _txtCosts);
 }
 

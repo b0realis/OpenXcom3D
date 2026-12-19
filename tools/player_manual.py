@@ -99,7 +99,7 @@ CHAPTERS = [
      'map_camera.png', 'Ondrej Masek sees the fence through the open ramp. Enable Map camera for the inset at the upper left.', [
          ('Enter the view', 'Press F8 or V, or click 3D. Move the mouse. Find your landmark and check its direction on the compass. Home looks straight ahead again.'),
          ('Take one step', 'Tap W and watch the time units (TU) change. A and D step sideways. S moves back. K kneels or stands.'),
-         ('Use the interface', 'Press C or the middle mouse button to free the cursor. H shows the classic lower panel. Press C again to resume looking.'),
+         ('Use the interface', 'C or middle click frees the cursor. A blue hint shows how to look again (C) or return to the map (F8). H shows the classic lower panel.'),
          ('Change soldier', 'Tab advances through the squad. Return to the map with F8 or V. It centres on the selected soldier. Backspace ends the turn for the whole squad.'),
      ], 'Try the turn twice. Use F5 to save before the first step, then F9 to reload where the campaign rules allow it. Try the same move on the map and compare the cost.', 'Briefing,Cursor,End turn,F8,First person,Map camera,Quick save,Time units'),
     ('soldier-hud', 'Read the soldier’s display',
@@ -160,11 +160,11 @@ CHAPTERS = [
          ('On the map', 'With 3DIso, hold Shift for one precise shot. Ctrl+Shift remains available for supported spray actions. Alt controls the camera.'),
      ], 'R reloads and I opens inventory. A mod can change the actions, costs and equipment available to a unit.', 'Accuracy,Aiming,Crosshair,Exact aim,Hands,Inventory,Reload,Scope,Trajectory'),
     ('friendlies', 'Friendly fire?',
-     'A blue “Friendly fire?” appears just above and to the left of your crosshair when the preview puts another squad member at risk. You decide whether to continue.',
+     'Look above and left of the crosshair. Blue “Friendly fire?” warns of a teammate at risk. A yellow triangle with a black explosion means your own soldier is in the blast area.',
      'friendly-fire.png', 'Look just above the range reading. A teammate is in the projected path even though the trajectory line is hidden.', [
          ('Direct path', 'The game checks where the projected shot stops. An intervening wall can stop it before a teammate. With paired shots the other hand’s path is checked too.'),
-         ('Blast area', 'For a projected blast, the check includes squad members on the impact floor. Any occupied square of a large teammate can count. Cover may reduce the actual effect.'),
-         ('Limits', 'The estimate cannot predict scatter, later explosions or every effect across floors. It excludes the acting soldier. An unmarked shot may still be dangerous.'),
+         ('Blast area', 'The triangle takes priority if both you and a teammate are at risk. Check the impact floor before firing. A single square of a large unit can be enough.'),
+         ('Limits', 'Cover can reduce damage. Scatter, chain reactions and effects on other floors can reach beyond the preview. You decide whether to fire.'),
          ('Change it', 'Open 3D View → Advanced → HUD → Friendly fire warning. It starts on and works independently of the laser and blast ring. A clean HUD hides it.'),
      ], 'If the text appears, release the cursor or return to the map to check who is in front. You can change the order without paying an extra confirmation cost.', 'Blast radius,Crosshair,Friendly fire,HUD'),
     ('wheel', 'The command wheel',
@@ -245,8 +245,8 @@ CHAPTERS = [
      ], 'After choosing a gameplay preset, check the rendering options before adjusting performance. Use the same save to compare settings.', 'Advanced options,Controls,HUD,Presets,Recommended game options,Settings,Undo,XMbl'),
     ('speed', 'Image quality and frame rate',
      'Resolution and render scale affect the amount of work needed for a frame. The Geoscape and Battlescape scales also affect the size of the interface. Check which setting you are changing.',
-     'performance-panel.png', 'The upper-left line reports a test scene. Compare frame times on your own machine at the same spot in a save.', [
-         ('Measure', 'Press F7 twice for frame time, resolution and scale. GPU DIRECT keeps the frame on the GPU. GPU READBACK copies it to the CPU for display. A frame time of 16.7 ms means 60 FPS.'),
+     'performance-panel.png', 'This paced test illustrates the readings. Compare your own results at the same spot in a save.', [
+         ('Measure', 'Press F7 twice. Compare average frame time with MAX, the longest frame in the same sample. GPU DIRECT keeps the picture on the GPU. GPU READBACK copies it to the CPU.'),
          ('GPU detail', 'Medium uses Display at 67% render scale. High uses 100% and adds lighting effects. If motion slows, try Auto or a lower render scale before reducing the interface size.'),
          ('Large battles', 'In X-Piratez’s Chem Town, linked explosions can slow the simulation even at lower resolutions. Leave Instant chain explosions off to spread the work across frames.'),
          ('Steam Deck', 'The launcher targets 1280×800 handheld or 1920×1080 with a Full HD primary display. Restart after docking. Use --handheld or --1080p to force the output.'),
@@ -274,7 +274,7 @@ CHAPTERS = [
          ('The map changes', 'The battle resolves damage to terrain. A wall can turn into rubble and an intact floor can give way. Those changes affect light, visibility and the routes your crew can take.'),
          ('The first flash', 'The game prepares common explosion artwork and smoke earlier. A little more work happens when the view opens, leaving less to load during the first flash.'),
          ('Later blasts', 'The renderer checks whole rows of voxels for exposed surfaces on changed terrain. The game reuses lighting work where possible. It can show more intermediate frames while a long chain unfolds.'),
-         ('Try it on Deck', 'Start at 1280 × 800 with Instant chain explosions off. Press F7 until frame time appears. A 16.7 ms frame corresponds to 60 FPS and a 33.3 ms frame to 30 FPS. Averages can hide a single long frame.'),
+         ('Try it on Deck', 'Start at 1280 × 800 with Instant chain explosions off. Press F7 until frame time appears. A 16.7 ms frame corresponds to 60 FPS and a 33.3 ms frame to 30 FPS. Watch MAX for a brief stall.'),
      ], 'To report a hitch, keep the save from just before the chain and give the view, render scale, mod version and action that started it.', 'Chain explosions,Chem Town,F7,Frame time,Lighting,Performance,Smoke,X-Piratez'),
     ('handheld', 'Steam Deck',
      'In Desktop Mode run play-deck.sh once, then add that script to Steam as a non-Steam game. In Controller settings → Templates, apply OpenXcom3D - Deck. Leave Controller support on and Controller layout on Auto.',
@@ -306,7 +306,8 @@ CHAPTERS = [
          ('No wheel', 'Use Shift+Q during your turn with a playable soldier selected. Close other menus first. On Deck, verify the template on the Steam shortcut that actually starts the game.'),
          ('Cannot click', 'C or the middle button releases the first-person cursor. R3 does the same on a controller. Return the sticks and triggers to neutral after changing views.'),
          ('Missing bubbles', 'In TFTD, set Particles to All for the ambient underwater effect. The Effects setting can still show bubbles attached to a tile or a unit.'),
-         ('Report a problem', 'Include the game and mod version, platform, screenshot, exact steps and a copy of the save. For performance issues, include the detailed F7 line. Review openxcom.log for personal paths before sharing it.'),
+         ('Build ID', 'The menu shows the last two characters after the version. Find the full OpenXcom3D build ID in openxcom.log or the game’s -version output.'),
+         ('Report a problem', 'Include your platform, mod version, steps and screenshot. For slowdowns, include the detailed F7 line. Review openxcom.log for private paths before sharing it.'),
      ], 'For a reproducible report, open the same save twice and change just one setting. Keep the original save and share a copy only after checking it for personal information.', 'Bubbles,Game data,Path preview,Reports,Troubleshooting'),
     ('keyboard', 'Keyboard at a glance',
      'The diagram follows a US keyboard with the default bindings. The highlighted keys are a starting set for first person. The two tables after the mouse diagram cover the remaining shortcuts.',
@@ -404,7 +405,7 @@ MARKERS = {
 DETAILS = {
     'friendlies': (427, 329, 328, 126, 'The blue question appears above the action readout.'),
     'feedback': (55, 55, 558, 449, 'The skull on the squad strip and the DECEASED card confirm the loss.'),
-    'speed': (0, 0, 302, 65, 'From left to right, read FPS, frame time, renderer, view size and scale.'),
+    'speed': (0, 0, 440, 57, 'FPS, average frame time, MAX, renderer, resolution and scale.'),
     'movement': (371, 0, 156, 40, 'The first four squad numbers. Blue marks time held in reserve, green the amount free to spend.'),
     'wheel': (441, 202, 398, 397, 'The centre shows the highlighted choice before you click.'),
 }

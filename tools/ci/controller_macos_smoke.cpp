@@ -56,11 +56,16 @@ struct Edit {friend auto member(Edit);};template struct Access<Edit,&ControllerK
 struct Mode {friend auto member(Mode);};template struct Access<Mode,&BattlescapeState::_firstPerson>;
 struct Turn {friend auto member(Turn);};template struct Access<Turn,&FirstPersonMode::_isoTurnTarget>;
 struct LookAlly {friend auto member(LookAlly);};template struct Access<LookAlly,&FirstPersonMode::lookAtUnit>;
+struct CursorHint {friend auto member(CursorHint);};template struct Access<CursorHint,&FirstPersonMode::_txtCursorFree>;
+struct BlastSign {friend auto member(BlastSign);};template struct Access<BlastSign,&FirstPersonMode::_blastSign>;
 struct WarnText {friend auto member(WarnText);};template struct Access<WarnText,&FirstPersonMode::_txtFriendlyFire>;
 struct FireMode {friend auto member(FireMode);};template struct Access<FireMode,&FirstPersonMode::_fireMode>;
-struct Risk {friend auto member(Risk);};template struct Access<Risk,&FirstPersonMode::_friendlyFire>;
+struct Risk {friend auto member(Risk);};template struct Access<Risk,&FirstPersonMode::_aimRisk>;
 struct ProjectAim {friend auto member(ProjectAim);};template struct Access<ProjectAim,&FirstPersonMode::updateTrajectory>;
-struct BlastAlly {friend auto member(BlastAlly);};template struct Access<BlastAlly,&FirstPersonMode::friendlyInBlast>;
+struct ActiveGun {friend auto member(ActiveGun);};template struct Access<ActiveGun,&FirstPersonMode::activeWeapon>;
+struct AimCache {friend auto member(AimCache);};template struct Access<AimCache,&FirstPersonMode::_trajectoryKey>;
+struct PeakMs {friend auto member(PeakMs);};template struct Access<PeakMs,&FpsCounter::_peakMs>;
+struct BlastAlly {friend auto member(BlastAlly);};template struct Access<BlastAlly,&FirstPersonMode::blastRisk>;
 struct Deck {friend auto member(Deck);};template struct Access<Deck,&FirstPersonMode::_deck>;
 struct FreeCam {friend auto member(FreeCam);};template struct Access<FreeCam,&FirstPersonMode::_isoFree>;
 struct Tilt {friend auto member(Tilt);};template struct Access<Tilt,&FirstPersonMode::_isoTiltTarget>;
@@ -575,6 +580,21 @@ int main(int argc,char **argv){try{
  button(joy,PadR3,1);tick();bs->think();require(bs->wantsMouseCapture(),"R3 restores first-person look");button(joy,PadR3,0);tick();tick();
  button(joy,PadBack,1);tick();bs->think();require(!mode->isActive(),"Back returns to Display-resolution 3DIso");button(joy,PadBack,0);tick();tick();
  game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("controller-3diso.png");
+ // Whole intervals belong to one sample, even across a tick wrap or a late frame.
+ {
+  FpsCounter sample(15,5,0,0);
+  Uint32 now=0xfffffff0u;
+  sample.addFrame(now);
+  for(int i=0;i<10;++i)sample.addFrame(now+=20);
+  sample.addFrame(now+=75);
+  require(sample.*member(FpsMs{})==25 && sample.*member(PeakMs{})==75,"F7 peak and mean include the late frame across tick wrap");
+  for(int i=0;i<100;++i)sample.addFrame(now+=10);
+  require(sample.*member(FpsMs{})==10 && sample.*member(PeakMs{})==10,"F7 peak resets each sample");
+  sample.resetSample();
+  sample.addFrame(now+=60000);
+  for(int i=0;i<50;++i)sample.addFrame(now+=20);
+  require(sample.*member(PeakMs{})==20,"F7 excludes suspended windows");
+ }
  // The compact counter remains the first press, even with a rebound FPS key.
  auto *counter=game.getFpsCounter();
  auto fpsKey=[&](){
@@ -585,12 +605,12 @@ int main(int argc,char **argv){try{
  counter->setVisible(false);
  fpsKey();require(counter->getVisible()&&!counter->detailed(),"compact counter");
  fpsKey();require(counter->detailed(),"detailed performance line");
- counter->think();counter->addFrame();
+ counter->addFrame();
  require(counter->*member(FpsMs{})==0,"loading time excluded from first sample");
  const Uint32 warm=SDL_GetTicks();
  do {
   game.getScreen()->clear();bs->blit();counter->blit(game.getScreen()->getSurface());
-  game.getScreen()->flip();counter->think();counter->addFrame();
+  game.getScreen()->flip();counter->addFrame();
  } while(counter->*member(FpsMs{})==0 && SDL_GetTicks()-warm<1500);
  game.getScreen()->clear();bs->blit();counter->blit(game.getScreen()->getSurface());
  game.getScreen()->flip();game.getScreen()->screenshot("performance-panel.png");
@@ -1053,6 +1073,7 @@ int main(int argc,char **argv){try{
  const auto laser=Options::fpsTrajectory;
  const bool ring=Options::fpsBlastRadius;
  Options::fpsTrajectory=0;Options::fpsBlastRadius=false;Options::fpsFriendlyFireWarning=true;
+ using AimRisk=decltype((mode->*member(BlastAlly{}))(actor,actor->getPosition(),0));
  bool coverTest=false;
  for (auto *ally:*battle->getUnits()){
   if(ally==actor||ally->isOut()||!ally->getTile()||ally->getFaction()!=FACTION_PLAYER)continue;
@@ -1060,19 +1081,51 @@ int main(int argc,char **argv){try{
 
   (mode->*member(LookAlly{}))(ally);
   settle();
-  if(mode->*member(Risk{})){
-   require((mode->*member(BlastAlly{}))(actor,pos,0),"blast detects occupied ally tile");
+  if((mode->*member(Risk{}))==AimRisk::Ally){
+   require((mode->*member(BlastAlly{}))(actor,pos,0)==AimRisk::Ally,"blast detects occupied ally tile");
    require((mode->*member(WarnText{}))->getVisible(),"warning visible at the crosshair");
    game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("friendly-fire.png");
+   // Give this round a test-only blast. Keep the actual trajectory, including a direct
+   // hit on a friendly. The shooter's warning takes priority without a second label.
+   BattleItem *gun=(mode->*member(ActiveGun{}))(actor);
+   auto *ammo=gun->getAmmoForAction(mode->*member(FireMode{}));
+   require(ammo!=nullptr,"preview weapon is loaded");
+   auto &damage=*const_cast<RuleDamageType*>(ammo->getRules()->getDamageType());
+   const auto saved=damage;
+   damage.FixRadius=64;damage.RadiusReduction=1;
+   (mode->*member(AimCache{})).clear();settle();
+   auto *label=mode->*member(WarnText{});
+   auto *sign=mode->*member(BlastSign{});
+   require(!sign->getPixel(0,0) && sign->getPixel(11,0) && sign->getPixel(11,4) && sign->getPixel(11,0)!=sign->getPixel(11,4),"transparent outlined blast triangle");
+   require((mode->*member(Risk{}))==AimRisk::SelfBlast && sign->getVisible() && !label->getVisible(),"self blast takes priority without laser or ring");
+   game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("self-blast.png");
+   auto *hint=mode->*member(CursorHint{});
+   require(bs->wantsMouseCapture()&&!hint->getVisible(),"no cursor hint while looking");
+   const auto oldProfile=Options::fpsControllerProfile;
+   const auto oldLook=Options::keyFpsMouseMode;
+   Options::fpsControllerProfile=1;
+   key(oldLook,true);key(oldLook,false);settle();
+   require(!bs->wantsMouseCapture()&&hint->getVisible()&&hint->getY()+hint->getHeight()<sign->getY(),"released cursor hint clears blast sign");
+   game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("free-cursor.png");
+   Options::keyFpsMouseMode=SDLK_F11;settle();
+   require(hint->getText().find("F11 look")!=std::string::npos,"cursor hint tracks key changes");
+   Options::keyFpsMouseMode=oldLook;
+   key(oldLook,true);key(oldLook,false);settle();
+   Options::fpsControllerProfile=oldProfile;
+   require(bs->wantsMouseCapture()&&!hint->getVisible(),"cursor hint clears on recapture");
+   damage=saved;
+   (mode->*member(AimCache{})).clear();settle();
+   require(!sign->getVisible() && label->getVisible() && label->getText()=="Friendly fire?" && (mode->*member(Risk{}))==AimRisk::Ally,"direct hit restores the teammate warning");
    coverTest=true;break;
   }
  }
- require(!(mode->*member(BlastAlly{}))(actor,actor->getPosition(),0),"blast excludes acting soldier");
- require(!(mode->*member(BlastAlly{}))(actor,Position(0,0,100),9999),"blast excludes another floor");
+ require((mode->*member(BlastAlly{}))(actor,actor->getPosition(),0)==AimRisk::SelfBlast,"blast includes acting soldier");
+ require((mode->*member(BlastAlly{}))(actor,actor->getPosition()+Position(2,0,0),Position::TileXY)!=AimRisk::SelfBlast,"blast misses a shooter outside the radius");
+ require((mode->*member(BlastAlly{}))(actor,Position(0,0,100),9999)==AimRisk::None,"blast excludes another floor");
  require(coverTest,"direct friendly hit detected without laser or ring");
  Options::fpsFriendlyFireWarning=false;
  (mode->*member(ProjectAim{}))(actor,true);
- require(!(mode->*member(Risk{}))&&actor->getTimeUnits()==wallet,"disabling clears warning and previews never spend TU");
+ require((mode->*member(Risk{}))==AimRisk::None&&actor->getTimeUnits()==wallet,"disabling clears warning and previews never spend TU");
  Options::fpsTrajectory=laser;Options::fpsBlastRadius=ring;Options::fpsFriendlyFireWarning=warning;settle();
  for(size_t n=0;actor!=beforeChecks && n<battle->getUnits()->size();++n){pressPad(PadLB);settle();actor=battle->getSelectedUnit();}
  require(actor==beforeChecks,"return to original actor after wheel checks");
@@ -1108,6 +1161,7 @@ int main(int argc,char **argv){try{
  fpsKey();counter->setVisible(oldCounter);Options::fpsCounter=oldCounter;
  game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("minimap-tftd.png");
  pressPad(PadR3);settle();require(!bs->wantsMouseCapture(),"Deck R3 releases cursor");
+ require((mode->*member(CursorHint{}))->getVisible() && (mode->*member(CursorHint{}))->getText().find("R3 look / Menu map")!=std::string::npos,"Deck cursor hint names R3 and Menu");
  SDL_Event wheel={};wheel.type=SDL_MOUSEBUTTONDOWN;wheel.button.x=45;wheel.button.y=80;wheel.button.button=SDL_BUTTON_WHEELUP;
  game.dispatchControllerEvent(wheel);settle();
  require(Options::fpsMinimap==3,"free cursor wheel over inset resizes");

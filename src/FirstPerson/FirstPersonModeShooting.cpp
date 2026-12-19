@@ -51,6 +51,7 @@
  * and aiming guided missiles and psi on the isometric map.
  */
 #include "FirstPersonMode.h"
+#include "FirstPersonController.h"
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -2061,7 +2062,7 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 	const bool ring = Options::fpsBlastRadius && isActive() && unit && canAct() && weapon && (mode == BA_THROW || isShot(mode)) && blastAttack(unit, weapon, mode, blast);
 	if (!show && !ring && !warn)
 	{
-		_friendlyFire = false;
+		_aimRisk = AimRisk::None;
 		_laserAway = _laserRefused = false;
 		if (!_trajectoryKey.empty())
 		{
@@ -2095,11 +2096,16 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 	const bool modernArc = arcing && Options::fpsThrowing == 1;
 	const int startBearing = modernArc ? (int)std::lround(_view->getYawDegrees() * 4.0) : 0; // (quarter degrees: under a voxel of the start's slide)
 	const bool keyedPoint = !arcing || exactArc || modernArc || !hitSomething || (otherWeapon && !arcs(otherWeapon, offMode)); // (at the open sky, an arc through the point: see skyArcPoint)
+	// A reload can change blast radius without moving the crosshair or changing the weapon.
+	auto ammoId = [](const BattleItem *gun, BattleActionType action) {
+		const BattleItem *ammo = gun && isShot(action) ? gun->getAmmoForAction(action) : nullptr;
+		return ammo ? ammo->getId() : -1;
+	};
 	const std::vector<int> key = { arcing ? 1 : 2, targetTile.x, targetTile.y, targetTile.z, keyedPoint ? targetVoxel.x : 0, keyedPoint ? targetVoxel.y : 0,
 		keyedPoint ? targetVoxel.z : 0, from.x, from.y, from.z, unit->getDirection(), unit->isKneeled() ? 1 : 0, weapon->getId(), (int)mode, (int)side,
 		Options::fpsForceArcing ? 1 : 0, Options::fpsForceBlocked ? 1 : 0, Options::oxceEnableOffCentreShooting ? 1 : 0, hitSomething ? 1 : 0,
 		otherWeapon ? otherWeapon->getId() : -1, (int)offMode, eyeVoxelX, eyeVoxelY, Options::fpsThrowing, startBearing, show ? 1 : 0, ring ? 1 : 0,
-		warn ? 1 : 0, unit->getId(), _save->getTurn(), _aimVoxelType, showOther ? 1 : 0 };
+		warn ? 1 : 0, unit->getId(), _save->getTurn(), _aimVoxelType, showOther ? 1 : 0, ammoId(weapon, mode), ammoId(otherWeapon, offMode) };
 	if (key == _trajectoryKey)
 	{
 		return;
@@ -2202,7 +2208,7 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 	const FirstPersonView::TrajectoryLook otherLook = otherWeapon ? pathOf(otherWeapon, offMode, otherPath, otherMetUnit) : FirstPersonView::TRAJECTORY_ARC;
 	_view->setTrajectory(show ? path : empty, look);
 	_view->setOtherTrajectory(showOther ? otherPath : empty, otherLook);
-	_friendlyFire = false;
+	AimRisk risk = AimRisk::None;
 	_view->clearBlastRing();
 	auto checkPath = [&](BattleItem *item, BattleActionType action, const std::vector<Position> &points,
 		FirstPersonView::TrajectoryLook result, bool hitUnit, bool drawRing) {
@@ -2213,36 +2219,46 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 		{
 			const Tile *tile = _save->getTile(points.back().toTile());
 			const BattleUnit *hit = tile ? tile->getOverlappingUnit(_save) : nullptr;
-			if (hit && hit != unit && !hit->isOut() && hit->getFaction() == FACTION_PLAYER) _friendlyFire = true;
+			if (hit && hit != unit && !hit->isOut() && hit->getFaction() == FACTION_PLAYER) risk = AimRisk::Ally;
 		}
 		Position centre;
 		float radius = 0;
 		int damage = 0;
-		if ((drawRing || (warn && !_friendlyFire)) && blastRingOf(unit, item, action, points, centre, radius, damage))
+		if ((drawRing || warn) && blastRingOf(unit, item, action, points, centre, radius, damage))
 		{
 			if (drawRing) _view->setBlastRing(centre, radius, damage);
-			if (warn && !_friendlyFire) _friendlyFire = friendlyInBlast(unit, centre, radius);
+			if (warn)
+			{
+				// One warning, even with two weapons. Warn of a close blast first.
+				const AimRisk blast = blastRisk(unit, centre, radius);
+				if (blast != AimRisk::None) risk = blast;
+			}
 		}
 	};
 	checkPath(weapon, mode, path, look, metUnit, ring);
-	if (warn && otherWeapon && !_friendlyFire) checkPath(otherWeapon, offMode, otherPath, otherLook, otherMetUnit, false);
+	if (warn && otherWeapon && risk != AimRisk::SelfBlast) checkPath(otherWeapon, offMode, otherPath, otherLook, otherMetUnit, false);
+	_aimRisk = risk;
 }
 
 // The ring estimates open ground on the impact floor. Use the closest occupied
 // square for large units. No inference about hidden enemies or damage through cover.
-bool FirstPersonMode::friendlyInBlast(const BattleUnit *actor, const Position &centre, float radius) const
+FirstPersonMode::AimRisk FirstPersonMode::blastRisk(const BattleUnit *actor, const Position &centre, float radius) const
 {
-	for (const BattleUnit *ally : *_save->getUnits())
-	{
-		if (ally == actor || ally->getFaction() != FACTION_PLAYER || ally->isOut()) continue;
-		const Position pos = ally->getPosition();
-		if (pos.z != centre.z || pos.x < 0 || pos.y < 0) continue;
-		const int edge = ally->getArmor()->getSize() - 1;
+	auto inside = [&](const BattleUnit *unit) {
+		const Position pos = unit->getPosition();
+		if (pos.z != centre.z || pos.x < 0 || pos.y < 0) return false;
+		const int edge = unit->getArmor()->getSize() - 1;
 		const int dx = centre.x - std::clamp<int>(centre.x, pos.x, pos.x + edge);
 		const int dy = centre.y - std::clamp<int>(centre.y, pos.y, pos.y + edge);
-		if ((dx*dx + dy*dy) * Position::TileXY * Position::TileXY <= radius * radius) return true;
+		return (dx*dx + dy*dy) * Position::TileXY * Position::TileXY <= radius * radius;
+	};
+	if (inside(actor)) return AimRisk::SelfBlast;
+	for (const BattleUnit *ally : *_save->getUnits())
+	{
+		if (ally != actor && ally->getFaction() == FACTION_PLAYER && !ally->isOut() && inside(ally))
+			return AimRisk::Ally;
 	}
-	return false;
+	return AimRisk::None;
 }
 
 /**
@@ -5519,7 +5535,32 @@ void FirstPersonMode::updateCrosshair(BattleUnit *unit, bool playerTurn)
 	_txtRange->setVisible(rangeShown && !rangeAnalogue);
 	// "OFF": the laser shown ends away from the point under the crosshair (see updateTrajectory).
 	_txtAimOff->setVisible(show && playerTurn && (_laserAway || _laserRefused));
-	_txtFriendlyFire->setVisible(show && playerTurn && unit && _friendlyFire && Options::fpsFriendlyFireWarning);
+	const bool warn = show && playerTurn && unit && Options::fpsFriendlyFireWarning;
+	_txtFriendlyFire->setVisible(warn && _aimRisk == AimRisk::Ally);
+	_blastSign->setVisible(warn && _aimRisk == AimRisk::SelfBlast);
+	// Keep the hint above the blast sign. The command feed has its own pointer instructions.
+	// Drag-look temporarily captures the mouse; show the hint again on release.
+	const bool freePointer = show && unit && !feedShown() && !wantsMouseCapture();
+	if (freePointer)
+	{
+		const auto look = Options::keyFpsMouseMode;
+		const auto map = Options::keyBattleFirstPerson ? Options::keyBattleFirstPerson : Options::keyBattleFirstPerson2;
+		const bool deck = FirstPerson::deckProfile();
+		if (!_txtCursorFree->getVisible() || look != _lookHintKey || map != _mapHintKey || deck != _deckHint)
+		{
+			_lookHintKey = look;
+			_mapHintKey = map;
+			_deckHint = deck;
+			std::string resume = deck ? "R3" : keyLabel(look);
+			if (resume.empty()) resume = _state->tr("STR_FPS_MIDDLE_MOUSE");
+			const std::string back = deck ? "Menu" : keyLabel(map);
+			std::string hint = _state->tr("STR_FPS_CURSOR_RELEASED").arg(resume);
+			if (!back.empty()) hint += " / " + std::string(_state->tr("STR_FPS_CURSOR_MAP").arg(back));
+			_txtCursorFree->setText(hint);
+			_txtCursorFree->setColor(textColor(_view->getPalette(), 86, 174, 255));
+		}
+	}
+	_txtCursorFree->setVisible(freePointer);
 	_rangeScale->setVisible(rangeAnalogue);
 	for (Text *mark : _rangeMarks) mark->setVisible(rangeAnalogue);
 	if (!show)
@@ -5546,6 +5587,11 @@ void FirstPersonMode::updateCrosshair(BattleUnit *unit, bool playerTurn)
 		_txtFriendlyFire->setX(centreX - 16 - _txtFriendlyFire->getWidth());
 		_txtFriendlyFire->setY(centreY - 20);
 		_txtFriendlyFire->setColor(textColor(_view->getPalette(), 86, 174, 255));
+	}
+	if (_blastSign->getVisible())
+	{
+		_blastSign->setX(centreX - 16 - _blastSign->getWidth());
+		_blastSign->setY(centreY - 11 - _blastSign->getHeight());
 	}
 
 	// The colours, picked from the current palette: plain ones for the crosshair, and text
