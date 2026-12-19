@@ -724,7 +724,7 @@ void FirstPersonView::replayDrawList()
 				drawSprite(step.sprite);
 				break;
 			case DrawStep::GroundShade:
-				drawGroundShade(step.centre, step.radius, step.steps, step.density, 0, 1 << 30, step.away, step.length, 0, step.widening);
+				drawGroundShade(step.centre, step.radius, step.steps, step.density, false, 0, 1 << 30, step.away, step.length, 0, step.widening);
 				break;
 			case DrawStep::Line:
 				drawLine3D(step.from, step.to, step.color, step.thickness, step.opacity, 0.0f, 0, 1 << 30, step.glows, false, true, step.lineIsoLevel);
@@ -771,7 +771,7 @@ void FirstPersonView::drawListBands()
 				drawSprite(step.sprite, bandTop, bandBottom);
 				break;
 			case DrawStep::GroundShade:
-				drawGroundShade(step.centre, step.radius, step.steps, step.density, bandTop, bandBottom, step.away, step.length, 0, step.widening);
+				drawGroundShade(step.centre, step.radius, step.steps, step.density, false, bandTop, bandBottom, step.away, step.length, 0, step.widening);
 				break;
 			case DrawStep::Line:
 				drawLine3D(step.from, step.to, step.color, step.thickness, step.opacity, 0.0f, bandTop, bandBottom, step.glows, false, true, step.lineIsoLevel);
@@ -5081,13 +5081,13 @@ bool FirstPersonView::groundShadeBox(const double centre[3], double reach, doubl
  * @param widening How many times its start's width a stretched patch is at its end (a flare's spreads, the sun's tapers;
  *        0: a flare's, FlareShadowWidening).
  */
-void FirstPersonView::drawGroundShade(const double centre[3], double radius, int steps, float density, int bandTop, int bandBottom,
+void FirstPersonView::drawGroundShade(const double centre[3], double radius, int steps, float density, bool mark, int bandTop, int bandBottom,
 	const double *away, double length, Uint8 paint, double widening)
 {
 	if (widening <= 0.0) widening = FlareShadowWidening;
 	if (_gpuRecording)
 	{
-		gpuRecordGroundShade(centre, radius, steps, density, away, length, paint, widening);
+		gpuRecordGroundShade(centre, radius, steps, density, mark, away, length, paint, widening);
 		if (_gpuRecordOnly) return;
 	}
 	// (3DIso: on the art's floor, which lies at its tile's bottom, where its marks' depth is: see _isoMarkDepth)
@@ -5153,6 +5153,8 @@ void FirstPersonView::drawGroundShade(const double centre[3], double radius, int
 			if (std::abs(sceneHere - viewDepth) > slack) continue;
 			// Darker towards the middle: more of the pixels get the shade (dithered), each
 			// darkened within its colour group.
+			// Only permanent marks wash away. Cast shadows still fall on water.
+			if (mark && (_glowMask[pixelY * width + pixelX] & WaterSurface)) continue;
 			if (closeness * density > dither(pixelX, pixelY) && pixelRow[pixelX])
 			{
 				pixelRow[pixelX] = paint ? bloodPainted(paint, pixelRow[pixelX])

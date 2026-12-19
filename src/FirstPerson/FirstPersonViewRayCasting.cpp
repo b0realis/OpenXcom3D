@@ -800,6 +800,15 @@ bool FirstPersonView::shadowed(const float from[3], const float to[3]) const
 	return castRay(rayContext, from, direction, hit, tEnd, endAxis) == RAY_HIT && hit.t < distance;
 }
 
+// A liquid screen shares the palette mask, but only the top of a floor
+// is water. Check the original texel before lighting changes its colour.
+bool FirstPersonView::waterHit(const Hit &hit, float directionZ) const
+{
+	if (hit.part != O_FLOOR || hit.axis != 2 || directionZ >= 0 || hit.ghost) return false;
+	const auto *floor = _tileViews[hit.tile].part[O_FLOOR];
+	return floor && floor->waterPixel(hit.color);
+}
+
 /**
  * Where a line first meets the world as the view draws it: the same walk as the view's rays
  * (terrain, swinging doors), no units. The game's line of fire goes by the parts' collision
@@ -1812,8 +1821,9 @@ Uint8 FirstPersonView::hazeColor(Uint8 color, float haze, int pixelX, int pixelY
  * @return The palette colour to draw.
  */
 Uint8 FirstPersonView::colorOutsideMap(const float rayOrigin[3], const float rayDirection[3], float tExit, int exitAxis, int pixelX, int pixelY,
-	float &depth) const
+	float &depth, bool *water) const
 {
+	if (water) *water = false;
 	// Where the ray crosses the border, and how far along the border that is (the border runs
 	// along y on the east and west sides, along x on the others).
 	const float exitPoint[3] = { rayOrigin[0] + rayDirection[0] * tExit, rayOrigin[1] + rayDirection[1] * tExit,
@@ -1927,6 +1937,7 @@ Uint8 FirstPersonView::colorOutsideMap(const float rayOrigin[3], const float ray
 			// open ground under the sky.
 			Uint8 color;
 			float waveShade = 0.0f;
+			if (water) *water = ground->water;
 			if (ground->water && _waterColors[0])
 			{
 				color = waterColor(groundX, groundY, groundDistance, pixelX, pixelY, waveShade);
@@ -2452,6 +2463,7 @@ void FirstPersonView::renderRows()
 					float missDirection[3];
 					for (int axis = 0; axis < 3; ++axis) missDirection[axis] = (float)direction[axis];
 					// (going down: the ground beyond the map, met from a point on the ray above the border's posts)
+					bool wet = false;
 					Uint8 missColor = 0;
 					float missDepth = Infinity;
 					const double above = GroundTop + _surfaceLevel * 24.0 + 48.0;
@@ -2468,13 +2480,13 @@ void FirstPersonView::renderRows()
 					{
 						const float from[3] = { (float)(_eye[0] + direction[0] * reach), (float)(_eye[1] + direction[1] * reach), (float)above };
 						float groundDepth = Infinity;
-						missColor = colorOutsideMap(from, missDirection, 0.0f, 0, leftColumn, topRow, groundDepth);
+						missColor = colorOutsideMap(from, missDirection, 0.0f, 0, leftColumn, topRow, groundDepth, &wet);
 						missDepth = (float)((reach + groundDepth) / length);
 					}
 					for (int pixelY = topRow; pixelY < std::min(height, topRow + pixelSize); ++pixelY)
 						for (int pixelX = leftColumn; pixelX < std::min(width, leftColumn + pixelSize); ++pixelX)
 						{
-							_glowMask[pixelY * width + pixelX] = 0;
+							_glowMask[pixelY * width + pixelX] = wet ? WaterSurface : 0;
 							*getRaw(pixelX, pixelY) = missColor;
 							_depthBuffer[pixelY * width + pixelX] = missDepth;
 						}
@@ -2543,17 +2555,19 @@ void FirstPersonView::renderRows()
 				return _iso || _isoTurned || (_flight && _flightUnknownDark > 0.0f
 					&& dither(blockColumn + 2, blockRow + 3) < _flightUnknownDark);
 			};
+			bool wet = false;
 			switch (belowShown ? RAY_SIDE : rayEnd)
 			{
 			case RAY_HIT:
 				// Something on the map.
+				wet = waterHit(hit, rayDirection[2]);
 				color = shadeHit(hit, origin, rayDirection, blockColumn, blockRow, _iso ? &shading : nullptr);
 				distanceAlongRay = hit.t;
 				break;
 			case RAY_SIDE:
 				// Out through the map's side: the border tape, the ground beyond, or the sky.
 				if (mapBackground()) { color = 0; distanceAlongRay = Infinity; break; }
-				color = colorOutsideMap(origin, rayDirection, tEnd, endAxis, blockColumn, blockRow, distanceAlongRay);
+				color = colorOutsideMap(origin, rayDirection, tEnd, endAxis, blockColumn, blockRow, distanceAlongRay, &wet);
 				break;
 			case RAY_FAR:
 				// Past the view's reach: lost in the haze.
@@ -2582,7 +2596,7 @@ void FirstPersonView::renderRows()
 			default:
 				// Out through the top: the ground below the map's edge can still be in sight.
 				if (mapBackground()) { color = 0; distanceAlongRay = Infinity; break; }
-				color = colorOutsideMap(origin, rayDirection, tEnd, 2, blockColumn, blockRow, distanceAlongRay);
+				color = colorOutsideMap(origin, rayDirection, tEnd, 2, blockColumn, blockRow, distanceAlongRay, &wet);
 				break;
 			}
 			// 3DIso: the colour the map's painter gives the pixel (see isoArtAlong); the voxels' depth where the art is the hit
@@ -2622,6 +2636,7 @@ void FirstPersonView::renderRows()
 				Uint8 artRaw;
 				float lightDistance;
 				float artPoint[3] = { 0.0f, 0.0f, 0.0f };
+				wet = false;
 				const bool artFound = isoArtAlong(origin, rayDirection, isoMapX(leftColumn), isoMapY(topRow), artColor, artDistance, artTile, artPart, &artRaw, &mapShade, &lightDistance, artPoint, isoSmoothHere(leftColumn, topRow));
 				// A door swinging (in 3D, see updateDoorSwings): the voxel door where the ray meets it, unless the map would draw
 				// the art there after it (in front of it).
@@ -2637,6 +2652,11 @@ void FirstPersonView::renderRows()
 				else if (artFound)
 				{
 					color = artColor;
+					if (artPart == O_FLOOR && (size_t)artTile < _tileViews.size())
+					{
+						const auto *floor = _tileViews[artTile].part[O_FLOOR];
+						wet = floor && floor->waterPixel(artRaw);
+					}
 					const bool ownHit = rayEnd == RAY_HIT && artTile == hit.tile && artPart != O_FLOOR;
 					if (!ownHit) distanceAlongRay = artDistance;
 					_isoKeys[topRow * width + leftColumn] = isoKeyOf(artTile, artPart);
@@ -2692,6 +2712,7 @@ void FirstPersonView::renderRows()
 			// times in the bloom, for a stronger halo round it).
 			Uint8 glowing = (hit.emissive && distanceAlongRay < Infinity) ? 1 : 0;
 			if (glowing && hit.part >= 0 && _tileViews[hit.tile].part[hit.part] && _tileViews[hit.tile].part[hit.part]->pulseKind) glowing = 3;
+			if (wet) glowing |= WaterSurface;
 			const float viewDepth = (distanceAlongRay + isoSkipped) / directionLength; // distance along the view axis, for sprite sorting (3DIso: from the far eye)
 			for (int pixelY = topRow; pixelY < std::min(height, topRow + pixelSize); ++pixelY)
 			{

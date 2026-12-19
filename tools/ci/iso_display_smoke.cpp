@@ -2836,8 +2836,10 @@ static void checkCoastRays(FirstPersonView &view, FirstPersonGpu *gpu)
 		frame.eye[0] = frame.eye[1] = 8; frame.eye[2] = 18;
 		frame.forward[axis] = -0.8f; frame.forward[1-axis] = 0; frame.forward[2] = -0.6f;
 		float distance;
-		const int cpu = (view.*member(OutsideMap{}))(frame.eye, frame.forward, 10, axis, w/2, h/2, distance);
+		bool wet = false;
+		const int cpu = (view.*member(OutsideMap{}))(frame.eye, frame.forward, 10, axis, w/2, h/2, distance, &wet);
 		require(gpu->castRays(frame,out,nullptr), "Coast rays failed");
+		require(wet == (axis == 1) && wet == bool(glow[(h/2)*w+w/2] & WaterSurface), "Lost the sea mask at the edge");
 		const int group = axis ? 160 : 96;
 		require((cpu & 240) == group, "CPU chose the adjacent coast");
 		require((image[(h/2)*w+w/2] & 240) == group, "GPU chose the adjacent coast");
@@ -2871,7 +2873,7 @@ static void checkCabinRoof(FirstPersonView &view, FirstPersonGpu *gpu)
 		require(view.coveredAtTop(x, 1) == cabin && (view.*member(OpenSky{}))(eye[0], eye[1], eye[2]) != cabin,
 			"Weather or camera crossed the cabin boundary");
 		float distance = 0;
-		const Uint8 cpu = (view.*member(OutsideMap{}))(eye, up, 8, 2, 0, 0, distance);
+		const Uint8 cpu = (view.*member(OutsideMap{}))(eye, up, 8, 2, 0, 0, distance, nullptr);
 		require(cabin ? distance == 8 && cpu == 100 : distance > 100, "CPU ceiling missing or covering the deck");
 		FirstPersonGpu::Frame frame{};
 		FirstPersonViewGpuAccess::fillFrame(view, frame, 1);
@@ -2889,6 +2891,158 @@ static void checkCabinRoof(FirstPersonView &view, FirstPersonGpu *gpu)
 	lining.clear();
 	view.*member(_groundChosen{}) = false;
 	std::cout << "CABIN_ROOF_OK" << std::endl;
+}
+
+struct ShotEvent { friend auto member(ShotEvent); };
+template struct AutoAccess<ShotEvent, &FirstPersonView::spawnShotImpact>;
+struct ShotTrail { friend auto member(ShotTrail); };
+template struct AutoAccess<ShotTrail, &FirstPersonView::_shotTrail>;
+struct ShotMarks { friend auto member(ShotMarks); };
+template struct AutoAccess<ShotMarks, &FirstPersonView::_decals>;
+struct WetFace { friend auto member(WetFace); };
+template struct AutoAccess<WetFace, &FirstPersonView::waterHit>;
+struct SettleDrop { friend auto member(SettleDrop); };
+template struct AutoAccess<SettleDrop, &FirstPersonView::settleDrop>;
+struct GroundMarks { friend auto member(GroundMarks); };
+template struct AutoAccess<GroundMarks, &FirstPersonView::_scorches>;
+
+struct GroundShade { friend auto member(GroundShade); };
+template struct AutoAccess<GroundShade, &FirstPersonView::drawGroundShade>;
+
+// #406. One mixed tile with a west bank and water to the east. Exercise
+// actual shot, particle and drawing paths without mod data or a save.
+static void checkWaterImpacts(FirstPersonView &view, FirstPersonGpu *gpu, SavedBattleGame &save)
+{
+	using Trail = std::decay_t<decltype(view.*member(ShotTrail{}))>;
+	using P = FirstPersonParticles;
+	auto &marks = view.*member(ShotMarks{});
+	auto &particles = view.*member(_particles{});
+	auto &tiles = view.*member(TileViews{});
+	auto *land = tiles[5].part[O_FLOOR];
+	FirstPersonView::VoxelModel pond = *land, sea = *land;
+	pond.stillWater = 1u << 10;
+	sea.water = true;
+	for (auto &row : pond.color[0]) std::fill(row + 8, row + 16, 160);
+	tiles[5].part[O_FLOOR] = &pond;
+	tiles[6].part[O_FLOOR] = &sea;
+	// We replaced models directly, bypassing normal tile invalidation.
+	gpu->forgetModels();
+
+	const int effects = Options::fpsParticles;
+	const bool gore = Options::fpsObliterationGore, clouds = Options::fpsUnderwaterBlood;
+	Options::fpsObliterationGore = Options::fpsUnderwaterBlood = true;
+	particles.setAccepting(true);
+	view.setParticles(true);
+	for (int enabled : {0, 1})
+	for (float x : {8.f, 22.f, 26.f, 40.f})
+	for (auto trail : {Trail::TRAIL_NONE, Trail::TRAIL_PLASMA})
+	{
+		Options::fpsParticles = enabled;
+		const float from[3] = {x,24,12}, end[3] = {x,24,0.5f};
+		marks.clear();
+		particles.clear();
+		(view.*member(ShotEvent{}))(end, from, trail);
+		const bool wet = x > 24;
+		require(marks.size() == (wet ? 0u : 1u), "Wrong mark on dry bank, pond or sea");
+		if (!wet) continue;
+		const auto &all = particles.all();
+		require(all.empty() == !enabled, "Water splash ignored particle settings");
+		require(std::any_of(all.begin(), all.end(), [](const auto &p){ return p.kind == P::WISP; })
+			== (enabled && trail == Trail::TRAIL_PLASMA), "Wrong steam on water");
+		particles.update(1.f);
+		require(particles.all().empty(), "Water impact failed to expire");
+	}
+	// The same palette groups on a liquid screen or on the underside of
+	// an elevated tile must never suppress damage to the structure.
+	FirstPersonView::Hit hit = {};
+	hit.tile = 5; hit.axis = 2; hit.color = 160; hit.part = O_FLOOR;
+	require(!(view.*member(WetFace{}))(hit, 1.f), "Underside counted as water");
+	hit.part = O_WESTWALL;
+	tiles[5].part[O_WESTWALL] = &pond;
+	require(!(view.*member(WetFace{}))(hit, -1.f), "Liquid screen counted as water");
+	tiles[5].part[O_WESTWALL] = nullptr;
+
+	auto &stains = save.getGore();
+	const float wetPoint[3] = {26,24,1}, bank[3] = {23,24,1};
+	(view.*member(AddGore{}))(wetPoint, 200, 8, 4, true);
+	require(stains.empty(), "Water retained an unseen blood pool");
+	tiles[5].part[O_OBJECT] = land;
+	(view.*member(AddGore{}))(wetPoint, 200, 3, 4, false);
+	require(!stains.empty(), "Solid dock above water rejected the stain");
+	stains.clear();
+	tiles[5].part[O_OBJECT] = nullptr;
+	for (bool enabled : {false, true})
+	{
+		Options::fpsUnderwaterBlood = enabled;
+		int budget = 2;
+		P::Particle drop{};
+		drop.kind = P::CHUNK; drop.group = P::EFFECT; drop.pos[0] = 26; drop.pos[1] = 24;
+		drop.pos[2] = 2; drop.vel[2] = -20; drop.life = 1; drop.color = 200; drop.stain = 1;
+		for (int i = 0; i < 8; ++i) particles.add(drop);
+		particles.update(0.1f, [](int,int,int z){ return z < 1; }, [&](P::Particle &p, const float at[3], int face){
+			(view.*member(SettleDrop{}))(p,at,face,budget);
+		});
+		require(stains.empty() && particles.all().size() == (enabled ? 2u : 0u), "Surface blood did not disperse or exceeded its budget");
+		for (const auto &p : particles.all()) require(p.kind == P::WISP && p.color == 200, "Lost blood colour");
+		particles.update(3.f);
+		require(particles.all().empty(), "Blood stayed on the water");
+	}
+
+	// Large persistent marks span the waterline. The same mark must be
+	// clipped to the bank with either renderer, even with reflections off.
+	const int w = view.getWidth(), h = view.getHeight(), mid = h/2*w + w/2;
+	view.setEye(24,24,1+16/ZScale);
+	auto &scorches = view.*member(GroundMarks{});
+	auto &mask = view.*member(_glowMask{});
+	mask.resize(w*h);
+	(view.*member(_depthBuffer{})).resize(w*h);
+	enum Mark { Scorch, Blood, Shadow };
+	for (auto mark : {Scorch, Blood, Shadow})
+	{
+		if (mark == Blood) (view.*member(AddGore{}))(bank,200,6,4,false);
+		else if (mark == Scorch) scorches.push_back({{23,24,1},6.f});
+		for (bool card : {false, true})
+		{
+			std::vector<Uint8> terrain(w*h), lit(w*h);
+			std::vector<float> z(w*h);
+			Options::fpsRenderer = card;
+			if (card)
+			{
+				FirstPersonGpu::Frame frame{};
+				FirstPersonViewGpuAccess::fillFrame(view,frame,1);
+				frame.maxDistance=2048; frame.clipTop=24; frame.samples=frame.rayScale=1;
+				frame.changedTiles = nullptr;
+				FirstPersonGpu::Output out{};
+				out.color=terrain.data(); out.depth=z.data(); out.glow=lit.data(); out.colorPitch=w; out.keep=2;
+				require(gpu->castRays(frame,out,nullptr),"Water rays failed");
+				view.*member(GpuOnly{}) = true;
+				(view.*member(BeginGpuEffects{}))();
+			}
+			else
+			{
+				(view.*member(CastScene{}))();
+				lit = mask;
+				for (int y=0;y<h;++y) std::copy_n(view.getRaw(0,y),w,terrain.begin()+y*w);
+			}
+			require(!(lit[mid-4] & WaterSurface) && (lit[mid+4] & WaterSurface), "Shoreline mask lost");
+			if (mark == Shadow)
+			{
+				const double centre[] = {23,24,1};
+				(view.*member(GroundShade{}))(centre,6,4,1.4f,false,0,h,nullptr,0,0,0);
+			}
+			else (view.*member(DrawDecals{}))();
+			if (card) require((view.*member(DrawGpuEffects{}))(),"Water effects failed");
+			require(view.getPixel(w/2-4,h/2) != terrain[mid-4], "Dry bank lost mark");
+			require((view.getPixel(w/2+4,h/2) != terrain[mid+4]) == (mark == Shadow), "Water lost shadow or retained a stain");
+			view.*member(GpuRecording{}) = view.*member(GpuOnly{}) = false;
+		}
+		scorches.clear(); stains.clear();
+	}
+	tiles[5].part[O_FLOOR] = tiles[6].part[O_FLOOR] = land;
+	gpu->forgetModels();
+	Options::fpsParticles = effects;
+	Options::fpsObliterationGore = gore; Options::fpsUnderwaterBlood = clouds;
+	std::cout << "WATER_IMPACTS_OK: mixed shoreline, impacts, clouds, scorch clipping and shadows on CPU and GPU\n";
 }
 
 static void checkGpuBackground(FirstPersonView &view)
@@ -2945,7 +3099,6 @@ static void checkGpuBackground(FirstPersonView &view)
 		Options::fpsObliterationGore=true; Options::fpsBloodTrails=false;
 		colors.runDarkest[200]=15;
 		const float centre[3]={32,32,1};
-		(view.*member(AddGore{}))(centre,200,8,4,false);
 		view.setFieldOfView(90,1);
 		for (int axis=0;axis<3;++axis)
 		{
@@ -2953,6 +3106,8 @@ static void checkGpuBackground(FirstPersonView &view)
 			(view.*member(RightAxis{}))[axis]=axis==0 ? 1 : 0;
 			(view.*member(UpAxis{}))[axis]=axis==1 ? -1 : 0;
 		}
+		checkWaterImpacts(view, gpu, save);
+		(view.*member(AddGore{}))(centre,200,8,4,false);
 		std::vector<Uint8> terrain(pixels),lit(pixels);
 		std::vector<float> z(pixels);
 		FirstPersonGpu::Output out{};

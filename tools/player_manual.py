@@ -75,6 +75,17 @@ CHAPTERS = [
          ('Campaigns', 'The save folders are xcom1 for UFO and xcom2 for TFTD. A major mod can have its own folder. Keep the matching version of the mod with your backup.'),
          ('Add a mod', 'Extract the mod into user/mods for a portable installation, or mods inside the profile above. Look for mods/ModName/metadata.yml. In Mods choose the right master and enable OpenXcom3D.'),
      ], 'If a campaign disappears after an upgrade, check the selected master and the shortcut’s target before copying any files. A fresh profile can look like an empty campaign list.', 'AppImage,Backups,Folders,Game data,Installation,macOS,Mods,Profiles,Saves,Steam Deck,Windows'),
+    ('first-setup', 'Before your first battle',
+     'Open Options → 3D VIEW → Settings. Choose Gameplay first, then Renderer and Graphics detail. For a first patrol, leave Gameplay on Extended+ and choose New Battle.',
+     '', '', [
+         ('FAITHFUL', 'Prefer the familiar OXCE rules and display? Try this for a soldier’s view with few extras. Press V at the ramp to look out, then V again to plan your next move on the map.'),
+         ('Extended+', 'The default adds a camera over the map, unit names, hitboxes, exact aim and a kill feed. Try watching the soldier at the door while you move a teammate into position.'),
+         ('TACTICUS', 'For more information before you commit, choose this for step costs, a rangefinder, full shot details, a small minimap and indicators for wounded soldiers and low ammunition.'),
+         ('XMbl', 'Try this for a rotating 3DIso map, voxel units, weather and extra moves. Lean around corners, jump or fire two weapons. Watch your footing as falls can cause injury.'),
+         ('More options', 'FullQoL adds features such as a live scanner and instant chain explosions. FPS changes how you move, turn and shoot. Custom remembers individual adjustments.'),
+         ('Renderer', 'CPU with Medium detail is the desktop default. Try GPU with Medium detail on integrated graphics or a dedicated card. Switch back to CPU if the picture looks wrong. On Steam Deck, start with play-deck.sh and keep its graphics profile.'),
+         ('Graphics detail', 'Try Low if turning feels slow. For a sharper picture try GPU High. Press F7 twice and turn at the same spot in a save to compare frame times. Lower is smoother.'),
+     ], 'In first person, press C or click the middle mouse button to free the cursor. To change your setup during battle, press Esc and open Options → 3D VIEW.', 'First setup,Gameplay,Graphics detail,Presets,Renderer,Steam Deck,TACTICUS,XMbl'),
     ('campaign-loop', 'From the globe to the ramp',
      'On the Geoscape the clock runs for the whole organisation. On the Battlescape each soldier has a personal budget of time units for the turn.',
      '../city_dusk.png', 'A city at dusk. The sky and the lights tell you more about conditions here than the marker on the globe did.', [
@@ -195,7 +206,7 @@ CHAPTERS = [
          ('Read the depth', 'The shallowest underwater missions retain the familiar colours. Deeper missions shift the 3D palette. If you need a point of comparison, check a familiar suit or the light around the transport.'),
          ('Check the level', 'B toggles movement through the water for a suitable suit. Look for SWIM. Page Up and Page Down change your soldier’s height where allowed. The wheel on the map changes the floor you are viewing.'),
          ('Find the hatch', 'Open the inset with Shift+M and locate the last stairs or lift. If your route disappears after a change of level, use M to inspect the full map and check which floor holds the entrance.'),
-         ('Weather', 'With Particles set to All you should see ambient bubbles. Effects can still show bubbles on particular units or tiles. Rain reaches an open deck and stays outside a sealed cabin.'),
+         ('Water and rain', 'Choose Particles → All for ambient bubbles. Effects keeps bubbles from units and tiles. Rain stays outside sealed cabins. On open water, bullets throw up spray and plasma adds steam. With Gore set to +Water or All, blood briefly clouds the surface.'),
      ], '“We counted the portholes twice on the way out. Coming back, we discovered the ship had another side.”', 'Bubbles,Depth,Floors,Particles,Rain,SWIM,TFTD,Triton,Underwater,Weather'),
     ('field-files', 'The identification desk',
      'Compare the Sectoid from the first invasion with the Aquatoid from the second. Press U to read the UFOPaedia entries your scientists have unlocked.',
@@ -623,7 +634,7 @@ def manual():
     parts.append(f'''<div class="sheet directory" id="manual-contents">
 <div class="bookline">OpenXcom3D <span>Player manual &nbsp; / &nbsp; 1.20</span></div>
 <h2>Contents</h2>
-<p class="book-lead">Oxce3D is the official short name for OpenXcom3D. Start with <a href="#first-turn">Your first turn</a>. Find the illustrated controls and alphabetical index at the back.</p>
+<p class="book-lead">Oxce3D is the official short name for OpenXcom3D. New here? Start with <a href="#first-setup">Before your first battle</a>, then try <a href="#first-turn">Your first turn</a>. The controls and index are at the back.</p>
 <div class="book-actions"><a class="pdf-link" href="{PDF}">Download PDF · {last} pages</a>
 <a href="#manual-index">A-Z index</a><a href="#keys">All keys</a><a href="#settings">All settings</a></div>
 <div class="contents">''')

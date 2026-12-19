@@ -2916,7 +2916,8 @@ Uint32 FirstPersonGpu::State::solidId(FirstPersonView::SolidRows solid)
  *  0: parts 0 and 1's model numbers | parts 2 and 3's | the box round the solid voxels (five bits
  *     each: min x, y, z, max x, y, z; bit 30: there is a box) | the solid mask's number
  *  1: light | seen << 8 | emissive << 16 | ufoGlow << 24 | the two door swings (+1, sixteen bits each) |
- *     discovered | smoke << 8 | burning << 16 | roofed << 17 | a door seen in the west wall << 18, the north wall << 19 (3DIso) | top lining << 24 | on the bottom level: the water reaches the map's edge here
+ *     discovered | smoke << 8 | burning << 16 | roofed << 17 | a door seen in the west wall << 18, the north wall << 19 (3DIso) | top lining << 24 |
+ *     water at the map edge (bottom level) | palette groups of water on the floor << 16
  *  2: the parts' next frames: 0 and 1's model numbers | 2 and 3's | which UFO's light reaches it (+1) | its pulse phase and marks << 8 ;
  *     its west wall's paint (+1) | its north wall's << 16
  *  3: its craft's mirror (+1) | (free)
@@ -2980,6 +2981,8 @@ void FirstPersonGpu::State::encodeTiles(const Frame &frame)
 		uints[6] = (tile.discovered ? 1 : 0) | tile.smoke << 8 | (tile.burning ? 1 << 16 : 0) | (frame.roofed[index] ? 1 << 17 : 0) | (Uint32)(tile.seenDoors & 6) << 17;
 		if (frame.topLining && index >= count - perLevel) uints[6] |= (Uint32)frame.topLining[index - (count - perLevel)] << 24;
 		uints[7] = index < perLevel && frame.waterAtEdge ? frame.waterAtEdge[index] : 0;
+		// The map painter only needs the water colours, not the voxel model.
+		if (parts[0]) uints[7] |= Uint32(parts[0]->waterGroups()) << 16;
 		uints[10] = (frame.ufoOfTile ? frame.ufoOfTile[index] : 0) | (frame.ufoPhaseOfTile ? frame.ufoPhaseOfTile[index] << 8 : 0)
 			| (frame.ufoPartsOfTile ? (Uint32)frame.ufoPartsOfTile[index] << 16 : 0);
 		// (Each wall's paint while the wall stands as it was found, in whichever frame of its animation; not its rubble. See

@@ -1240,7 +1240,7 @@ void FirstPersonView::drawLightHalos()
 				Uint64 group = 0;
 				if (x + hueCellSize <= width) std::memcpy(&group, mask + x, hueCellSize);
 				else std::memcpy(&group, mask + x, width - x);
-				if (!group) continue;
+				if (!(group & 0x0303030303030303ULL)) continue; // Only the two glow bits in each byte.
 				left = std::min(left, x / cellSize);
 				right = std::max(right, std::min(gridWidth - 1, x / cellSize + 1));
 			}
@@ -1274,8 +1274,9 @@ void FirstPersonView::drawLightHalos()
 			for (int x = _glowFirstReached[row] * cellSize; x < endX; ++x)
 			{
 				const int at = y * width + x;
-				if (!_glowMask[at]) continue;
-				const float weight = _glowMask[at] * (1.0f / (cellSize * cellSize));
+				const int glow = _glowMask[at] & GlowBits;
+				if (!glow) continue;
+				const float weight = glow * (1.0f / (cellSize * cellSize));
 				const int cell = row * gridWidth + x / cellSize;
 				_glowBuffer[cell] += weight;
 				_glowDepth[cell] += weight * std::min(_depthBuffer[at], _maxDistance);
@@ -1346,7 +1347,7 @@ void FirstPersonView::brightenGlowBands()
 			const float *depthAbove = &_glowDepth[gridRow * gridWidth], *depthBelow = &_glowDepth[nextRow * gridWidth];
 			for (int x = std::max(0, (firstCell - 1) * cellSize); x < std::min(width, (lastCell + 2) * cellSize); ++x)
 			{
-				if (_glowMask[y * width + x] || !pixels[x]) continue;
+				if ((_glowMask[y * width + x] & GlowBits) || !pixels[x]) continue;
 				// The same across: the cell column to the left of the pixel and how far towards the next.
 				const float gridX = std::clamp((x + 0.5f) / cellSize - 0.5f, 0.0f, std::max(0.0f, gridWidth - 1.001f));
 				const int gridColumn = (int)gridX;
@@ -1394,6 +1395,31 @@ const int ChunkPixelsMost = 40;
 /// as long as the map's fall of a unit beyond its overkill, which it burns over.
 const float ChunkBurnSeconds = 0.8f;
 
+// Reuse a falling drop as a short-lived surface cloud. Appending a
+// new particle here could invalidate the pool we are iterating over.
+void FirstPersonView::settleDrop(FirstPersonParticles::Particle &drop, const float at[3], int face, int &cloudBudget)
+{
+	const int water = face == 4 ? waterTileAt(at) : -1;
+	if (water < 0)
+	{
+		if (Options::fpsObliterationGore) addGore(at, drop.color, std::max(0.5f, drop.size * GoreDropRadius * _particles.random(0.8f, 1.2f)), face);
+		return;
+	}
+	drop.age = drop.life;
+	if (!Options::fpsObliterationGore || !Options::fpsUnderwaterBlood || !_tileViews[water].discovered || !cloudBudget) return;
+	--cloudBudget;
+	drop.kind = FirstPersonParticles::WISP;
+	drop.burn = 0;
+	drop.size %= 4;
+	drop.age = 0;
+	drop.life = _particles.random(1.6f, 2.6f);
+	drop.vel[0] *= 0.04f;
+	drop.vel[1] *= 0.04f;
+	drop.vel[2] = 0.5f;
+	drop.gravity = 0;
+	drop.drag = 1.5f;
+}
+
 /**
  * Advances the particles by the time since the last frame and spawns the new ones, once per
  * frame before drawing. With particles off for this view, or the particles option at 0, there
@@ -1432,12 +1458,13 @@ void FirstPersonView::updateParticles()
 	// edge there are no voxels, only the flat ground, and nothing falls through the map's bottom)
 	const int mapWidth = _save->getMapSizeX() * 16, mapLength = _save->getMapSizeY() * 16;
 	// (setting "Gore": the drops of its blood stain what they meet, see addGore)
+	int cloudBudget = 2; // Several hundred drops may arrive in the same frame.
 	_particles.update(elapsedSeconds, [this, mapWidth, mapLength](int x, int y, int z) {
 		if (z < 0) return true;
 		if (x < 0 || y < 0 || x >= mapWidth || y >= mapLength) return z < (int)GroundTop;
 		return solidVoxel(x, y, z);
-	}, [this](const FirstPersonParticles::Particle &drop, const float at[3], int face) {
-		if (Options::fpsObliterationGore) addGore(at, drop.color, std::max(0.5f, drop.size * GoreDropRadius * _particles.random(0.8f, 1.2f)), face);
+	}, [this, &cloudBudget](FirstPersonParticles::Particle &drop, const float at[3], int face) {
+		settleDrop(drop, at, face, cloudBudget);
 	});
 	updateFlares(elapsedSeconds);
 	spawnBattleEffects(elapsedSeconds);

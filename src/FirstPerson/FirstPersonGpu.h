@@ -188,7 +188,7 @@ public:
 		Uint8 *color;        // palette colours, rows from the top
 		int colorPitch;      // bytes from one row of them to the next
 		float *depth;        // how far along the view axis, width x height
-		Uint8 *glow;         // 1 where the pixel shines, 3 a UFO's light; width x height
+		Uint8 *glow;         // low two bits: 1 where the pixel shines, 3 a UFO's light. Bit 2: water. Width x height
 		RayResult *results;  // what each ray met (a ray each, not a pixel), for the check against the CPU's; null: not asked
 		Uint32 *trueColor;   // the picture in full colour, a pixel each (0x00RRGGBB), width x height, rows from the top; null: not asked (setting "True colour")
 		bool perRay;         // the buffers hold a ray each (the blocks' columns x rows), not a pixel each: nothing is spread over blocks

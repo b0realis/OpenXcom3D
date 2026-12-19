@@ -39532,10 +39532,10 @@ index 000000000..9fbfbeb8f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..6c7ea5647
+index 000000000..746a85e54
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,7066 @@
+@@ -0,0 +1,7069 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -42454,7 +42454,8 @@ index 000000000..6c7ea5647
 + *  0: parts 0 and 1's model numbers | parts 2 and 3's | the box round the solid voxels (five bits
 + *     each: min x, y, z, max x, y, z; bit 30: there is a box) | the solid mask's number
 + *  1: light | seen << 8 | emissive << 16 | ufoGlow << 24 | the two door swings (+1, sixteen bits each) |
-+ *     discovered | smoke << 8 | burning << 16 | roofed << 17 | a door seen in the west wall << 18, the north wall << 19 (3DIso) | top lining << 24 | on the bottom level: the water reaches the map's edge here
++ *     discovered | smoke << 8 | burning << 16 | roofed << 17 | a door seen in the west wall << 18, the north wall << 19 (3DIso) | top lining << 24 |
++ *     water at the map edge (bottom level) | palette groups of water on the floor << 16
 + *  2: the parts' next frames: 0 and 1's model numbers | 2 and 3's | which UFO's light reaches it (+1) | its pulse phase and marks << 8 ;
 + *     its west wall's paint (+1) | its north wall's << 16
 + *  3: its craft's mirror (+1) | (free)
@@ -42518,6 +42519,8 @@ index 000000000..6c7ea5647
 +		uints[6] = (tile.discovered ? 1 : 0) | tile.smoke << 8 | (tile.burning ? 1 << 16 : 0) | (frame.roofed[index] ? 1 << 17 : 0) | (Uint32)(tile.seenDoors & 6) << 17;
 +		if (frame.topLining && index >= count - perLevel) uints[6] |= (Uint32)frame.topLining[index - (count - perLevel)] << 24;
 +		uints[7] = index < perLevel && frame.waterAtEdge ? frame.waterAtEdge[index] : 0;
++		// The map painter only needs the water colours, not the voxel model.
++		if (parts[0]) uints[7] |= Uint32(parts[0]->waterGroups()) << 16;
 +		uints[10] = (frame.ufoOfTile ? frame.ufoOfTile[index] : 0) | (frame.ufoPhaseOfTile ? frame.ufoPhaseOfTile[index] << 8 : 0)
 +			| (frame.ufoPartsOfTile ? (Uint32)frame.ufoPartsOfTile[index] << 16 : 0);
 +		// (Each wall's paint while the wall stands as it was found, in whichever frame of its animation; not its rubble. See
@@ -46604,7 +46607,7 @@ index 000000000..6c7ea5647
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..a3bbedcee
+index 000000000..121416df3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
 @@ -0,0 +1,445 @@
@@ -46798,7 +46801,7 @@ index 000000000..a3bbedcee
 +		Uint8 *color;        // palette colours, rows from the top
 +		int colorPitch;      // bytes from one row of them to the next
 +		float *depth;        // how far along the view axis, width x height
-+		Uint8 *glow;         // 1 where the pixel shines, 3 a UFO's light; width x height
++		Uint8 *glow;         // low two bits: 1 where the pixel shines, 3 a UFO's light. Bit 2: water. Width x height
 +		RayResult *results;  // what each ray met (a ray each, not a pixel), for the check against the CPU's; null: not asked
 +		Uint32 *trueColor;   // the picture in full colour, a pixel each (0x00RRGGBB), width x height, rows from the top; null: not asked (setting "True colour")
 +		bool perRay;         // the buffers hold a ray each (the blocks' columns x rows), not a pixel each: nothing is spread over blocks
@@ -47299,10 +47302,10 @@ index 000000000..bab98a04e
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..5b5597be4
+index 000000000..5dc6e7deb
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,5237 @@
+@@ -0,0 +1,5256 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -48898,8 +48901,9 @@ index 000000000..5b5597be4
 +}
 +
 +#endif
-+uint colorOutsideMap(vec3 rayOrigin, vec3 rayDirection, float tExit, int exitAxis, int pixelX, int pixelY, out float depth)
++uint colorOutsideMap(vec3 rayOrigin, vec3 rayDirection, float tExit, int exitAxis, int pixelX, int pixelY, out float depth, out bool wet)
 +{
++	wet = false;
 +	vec3 exitPoint = rayOrigin + rayDirection * tExit;
 +	float alongBorder = exitAxis == 0 ? exitPoint.y : exitPoint.x;
 +	float surfaceTop = GroundTop + float(uSurfaceLevel) * 24.0;
@@ -48987,6 +48991,7 @@ index 000000000..5b5597be4
 +				if ((texelFetch(uTiles, (edge.y * uSize.x + edge.x) * 4 + 1).w & beyond) != 0u) ground = uint(uWaterModel);
 +			}
 +			bool groundIsWater = (texelFetch(uModelInfo, int(ground)).x & 8u) != 0u;
++			wet = groundIsWater;
 +			uint color;
 +			float waveShade = 0.0;
 +			if (groundIsWater && scene(SceneWater) != 0u)
@@ -49740,9 +49745,10 @@ index 000000000..5b5597be4
 +		vec3 kept = fullColor;
 +		fullColorSet = false;
 +		float depth;
-+		uint color = metEnd == RAY_SIDE || metEnd == RAY_TOP ? colorOutsideMap(from, direction, metDistance, metEnd == RAY_SIDE ? metAxis : 2, pixelX, pixelY, depth)
++		bool reflectedWater;
++		uint color = metEnd == RAY_SIDE || metEnd == RAY_TOP ? colorOutsideMap(from, direction, metDistance, metEnd == RAY_SIDE ? metAxis : 2, pixelX, pixelY, depth, reflectedWater)
 +			: metEnd == RAY_BOTTOM ? colorUnderMap(from, direction, metDistance, pixelX, pixelY, depth)
-+			: uEnclosed != 0 ? colorOutsideMap(from, direction, metDistance, 2, pixelX, pixelY, depth) : skyColor(direction, pixelX, pixelY);
++			: uEnclosed != 0 ? colorOutsideMap(from, direction, metDistance, 2, pixelX, pixelY, depth, reflectedWater) : skyColor(direction, pixelX, pixelY);
 +		seen = fullColorSet ? fullColor : paletteRgb(color);
 +		fullColorSet = wasSet;
 +		fullColor = kept;
@@ -49783,8 +49789,16 @@ index 000000000..5b5597be4
 +	return blocked;
 +}
 +
-+uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int pixelX, int pixelY)
++// Match VoxelModel::waterPixel. Classify the raw floor pixel, independent
++// of lighting, reflections and the palette masks on vertical screens.
++bool waterPixel(uint floorFlags, uint raw)
 +{
++	return raw != 0u && ((floorFlags >> 16) & (1u << (raw >> 4))) != 0u;
++}
++
++uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int pixelX, int pixelY, out bool wet)
++{
++	wet = false;
 +#ifdef RELIEF
 +	reliefTilt = vec3(0.0);
 +	int reliefFrom = -1;
@@ -49894,6 +49908,7 @@ index 000000000..5b5597be4
 +		if (shownColor == 0u || ownColorAllRound) reliefFrom = 0;
 +		if (hit.ghost || hit.axis < 0) reliefFrom = -1;
 +#endif
++		wet = hit.part == 0 && faceIndex == 4 && !hit.ghost && waterPixel(tileFacts.w, hit.color);
 +		if ((info.x & 8u) != 0u && scene(SceneWater) != 0u)
 +		{
 +			onSea = faceIndex == 4;
@@ -50668,6 +50683,7 @@ index 000000000..5b5597be4
 +		if (first) putResult(isoArtResult(false, art, Infinity, true));
 +		return;
 +	}
++	if (art.part == 0 && waterPixel(tileLightTexel(art.tile).w, art.raw)) rayGlow = 4u;
 +	uint color = isoShaded(art.raw, art.shade);
 +	bool smoothLit = (uIsoLight & 1) != 0, coloured = uIsoColourLights > 0 && uIsoNightVision == 0;
 +	bool fullSet = false;
@@ -50759,6 +50775,7 @@ index 000000000..5b5597be4
 +
 +void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, out uint rayGlow, out vec3 rayFullColor)
 +{
++	bool wet = false;
 +	fullColorSet = false;
 +	fullColor = vec3(0.0); // (kept and given back round a mirror's look before anything set it: never read unset)
 +	// The block of pixels this ray colours (rows from the top), and its place on the image plane.
@@ -50866,13 +50883,13 @@ index 000000000..5b5597be4
 +				if (reach > 0.0)
 +				{
 +					float groundDepth;
-+					missColor = colorOutsideMap(rayOrigin + rayDirection * reach, rayDirection, 0.0, 0, blockColumn, blockRow, groundDepth);
++					missColor = colorOutsideMap(rayOrigin + rayDirection * reach, rayDirection, 0.0, 0, blockColumn, blockRow, groundDepth, wet);
 +					missDistance = reach + groundDepth;
 +				}
 +			}
 +			rayColor = missColor;
 +			rayDepth = (missDistance + skipped) / directionLength; // (from the eye, as the CPU's: see uOrtho 2)
-+			rayGlow = 0u;
++			rayGlow = wet ? 4u : 0u;
 +			rayFullColor = paletteRgb(missColor);
 +			return;
 +		}
@@ -50986,7 +51003,7 @@ index 000000000..5b5597be4
 +#ifdef ISO_RESULTS
 +		isoLitValid = false;
 +#endif
-+		color = shadeHit(hit, hitTile, rayOrigin, rayDirection, blockColumn, blockRow);
++		color = shadeHit(hit, hitTile, rayOrigin, rayDirection, blockColumn, blockRow, wet);
 +		distanceAlongRay = hit.t;
 +#ifdef ISO_RESULTS
 +		if (isoArtHere)
@@ -51012,7 +51029,7 @@ index 000000000..5b5597be4
 +	else if (rayEnd == RAY_SIDE)
 +	{
 +		if (aroundBlack) { color = 0u; distanceAlongRay = Infinity; } // (3DIso turned: the map's black round it)
-+		else color = colorOutsideMap(rayOrigin, rayDirection, endDistance, endAxis, blockColumn, blockRow, distanceAlongRay);
++		else color = colorOutsideMap(rayOrigin, rayDirection, endDistance, endAxis, blockColumn, blockRow, distanceAlongRay, wet);
 +	}
 +	else if (rayEnd == RAY_FAR)
 +	{
@@ -51029,7 +51046,7 @@ index 000000000..5b5597be4
 +	else
 +	{
 +		if (aroundBlack) { color = 0u; distanceAlongRay = Infinity; }
-+		else color = colorOutsideMap(rayOrigin, rayDirection, endDistance, 2, blockColumn, blockRow, distanceAlongRay);
++		else color = colorOutsideMap(rayOrigin, rayDirection, endDistance, 2, blockColumn, blockRow, distanceAlongRay, wet);
 +	}
 +	if (hit.glass && !((uIsoTurned != 0 || uUnknownDark > 0.0) && (color == 0u || color == 15u))) // (3DIso and its flight's first stretch: not over the map's black)
 +	{
@@ -51102,6 +51119,7 @@ index 000000000..5b5597be4
 +	// Whether it shines (a UFO's light counts three times in the bloom).
 +	bool glowing = rayEnd == RAY_HIT && hit.emissive && distanceAlongRay < Infinity;
 +	rayGlow = !glowing ? 0u : hit.part >= 0 && (texelFetch(uModelInfo, int(texelFetch(uTiles, hitTile * 4)[hit.part / 2] >> uint(16 * (hit.part & 1))) & 0xFFFF).z >> 24) != 0u ? 3u : 1u;
++	if (wet) rayGlow |= 4u; // WaterSurface shares the glow byte.
 +}
 +
 +/**
@@ -51564,7 +51582,8 @@ index 000000000..5b5597be4
 +		mixed += vec3(float(texelFetch(uBlend, entry).r), float(texelFetch(uBlend, entry + 1).r), float(texelFetch(uBlend, entry + 2).r));
 +		fullMixed += full[ray].rgb;
 +		depth = min(depth, depths[ray]);
-+		glow = max(glow, glows[ray]);
++		// A shoreline sample may include a lamp. Keep its light and the water bit independently.
++		glow = max(glow & 3u, glows[ray] & 3u) | ((glow | glows[ray]) & 4u);
 +	}
 +	if (!allSame)
 +	{
@@ -51886,6 +51905,7 @@ index 000000000..5b5597be4
 +{
 +	ivec2 pixel = ivec2(gl_FragCoord.xy), from = pixel / uPixelSize;
 +	uint color = texelFetch(uRayColor, from, 0).r, glow = texelFetch(uRayGlow, from, 0).r;
++	bool wet = (glow & 4u) != 0u;
 +	float depth = texelFetch(uRayDepth, from, 0).r;
 +	int veil = 255, smokeVeil = 0;
 +	uint own = 0u, mark = 0u, lastSolid = 0u; // (mark: a hitbox's outline or line shows there, night vision leaves its colour)
@@ -52065,6 +52085,7 @@ index 000000000..5b5597be4
 +		}
 +		else if (kind == EffectGroundShade)
 +		{
++			if (wet && (flags & 4) != 0) continue; // Scorches and blood, never shadows.
 +			// FirstPersonView::drawGroundShade: the ray down onto the ground plane; within the disc (or
 +			// the patch stretched away from a light) and on the floor right there, darkened, dithered.
 +			vec4 t2 = prim(base, 2), t3 = prim(base, 3);
@@ -52098,6 +52119,7 @@ index 000000000..5b5597be4
 +		}
 +		else if (kind == EffectDecal)
 +		{
++			if (wet) continue;
 +			// FirstPersonView::drawDecals: the pixels whose point in the scene lies within the mark's radius.
 +			vec4 t2 = prim(base, 2), t3 = prim(base, 3);
 +			float sceneRight = (float(pixel.x) + 0.5 - uAxis.x) * depth / uFocal, sceneUp = (uAxis.y - (float(pixel.y) + 0.5)) * depth / uFocal;
@@ -52208,7 +52230,7 @@ index 000000000..5b5597be4
 +	}
 +	outColor = color;
 +	outDepth = depth;
-+	outGlow = glow | (covered << 4) | (own << 5) | (smokeVeil > 0 ? 64u : 0u) | (mark << 7);
++	outGlow = (glow & 3u) | (wet ? 4u : 0u) | (covered << 4) | (own << 5) | (smokeVeil > 0 ? 64u : 0u) | (mark << 7);
 +	outNotes = uvec4(uint(veil) | (mark << 8), own | uint(smokeVeil) << 1, lastSolid, 0u);
 +}
 +)";
@@ -86528,10 +86550,10 @@ index 000000000..7d3125ede
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonParticles.cpp b/src/FirstPerson/FirstPersonParticles.cpp
 new file mode 100644
-index 000000000..be0a95d04
+index 000000000..aa5270ee1
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonParticles.cpp
-@@ -0,0 +1,360 @@
+@@ -0,0 +1,362 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -86722,7 +86744,7 @@ index 000000000..be0a95d04
 + * 5 -z: back towards where the drop came from).
 + */
 +void FirstPersonParticles::update(float elapsedSeconds, const std::function<bool(int, int, int)> &solid,
-+	const std::function<void(const Particle &, const float[3], int)> &met)
++	const std::function<void(Particle &, const float[3], int)> &met)
 +{
 +	// Age, slow down and move each particle.
 +	for (auto &particle : _particles)
@@ -86785,6 +86807,8 @@ index 000000000..be0a95d04
 +				next[axis] = std::round(next[axis]);
 +				met(particle, next, face);
 +				particle.stain = 0;
++				// A drop absorbed by water no longer bounces.
++				if (particle.kind != CHUNK || particle.age >= particle.life) break;
 +			}
 +			if (face == 4)
 +			{
@@ -86894,10 +86918,10 @@ index 000000000..be0a95d04
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonParticles.h b/src/FirstPerson/FirstPersonParticles.h
 new file mode 100644
-index 000000000..fcc4f70b1
+index 000000000..15ff67fde
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonParticles.h
-@@ -0,0 +1,150 @@
+@@ -0,0 +1,151 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -87022,9 +87046,10 @@ index 000000000..fcc4f70b1
 +	/// Moves particles along and removes the expired ones; `elapsedSeconds` is the time since the last frame. `solid`, if
 +	/// given, says whether a voxel is filled: a CHUNK meets it (lands on it, bounces off it). `met`, if given, is told where a
 +	/// CHUNK that stains first met something (the point on the face it met, in voxels, and which way that face looks:
-+	/// 0 +x, 1 -x, 2 +y, 3 -y, 4 +z (a floor), 5 -z (a ceiling); once a particle).
++	/// 0 +x, 1 -x, 2 +y, 3 -y, 4 +z (a floor), 5 -z (a ceiling); once a particle). The callback may retire or transform that drop
++	/// in place. It must not resize the particle list during the update.
 +	void update(float elapsedSeconds, const std::function<bool(int, int, int)> &solid = nullptr,
-+		const std::function<void(const Particle &, const float[3], int)> &met = nullptr);
++		const std::function<void(Particle &, const float[3], int)> &met = nullptr);
 +	/// Removes the particles of a group farther than `radius` (horizontally) from a point, all in voxels.
 +	void cull(Group group, float centerX, float centerY, float radius);
 +	/// How many particles of a group there are.
@@ -94041,10 +94066,10 @@ index 000000000..8cfd8823e
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..2bd54776e
+index 000000000..fe065cfbb
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2820 @@
+@@ -0,0 +1,2826 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -94275,6 +94300,9 @@ index 000000000..2bd54776e
 +		const Uint16 (*lit)[16];        // [z][y], bit x: the voxel is one of the part's lights; null on other models
 +		const Uint8 (*exposed)[16][16]; // [z][y][x]: the voxel's open faces (bit per face: +x -x +y -y +z -z), for smooth hull shading
 +		Uint8 pulseKind;                // how its lights pulse: 1 small lights, 2 a big lit panel (a lift pad), 0 none
++
++		Uint16 waterGroups() const { return water ? 0xFFFF : stillWater; }
++		bool waterPixel(Uint8 raw) const { return raw && (waterGroups() & (1u << (raw >> 4))); }
 +	};
 +	/// Wall paint: does a tile's wall part, the model it shows this frame, still stand as the wall a paint was found
 +	/// for (that wall's first frame's model), in any frame of its animation? Its rubble doesn't (see findWallPaints).
@@ -95236,7 +95264,7 @@ index 000000000..2bd54776e
 +	float _smokeBlock = 1.0f / 3.0f, _fireBlock = 1.0f / 3.0f; // sight used up per voxel walked through 1 point of smoke (over fire), voxels
 +	float _smokeRgb[3] = { 130.0f, 130.0f, 130.0f };    // the colour of the game's smoke (see smokeRgb)
 +	std::vector<float> _depthBuffer;                    // per pixel, how far away what's drawn there is (sprites and effects test against it)
-+	std::vector<Uint8> _glowMask;                       // pixels showing something that shines (lit voxels, sparks)
++	std::vector<Uint8> _glowMask;                       // ray glow strength (low two bits) and WaterSurface before effects
 +	std::vector<Uint8> _unitVeil;                       // per pixel, how much more see-through smoke may veil the unit seen there (in SeeThroughLevels; 255: no unit)
 +	std::vector<Uint8> _smokeVeil;                      // per pixel, how much see-through smoke veils what's seen there this frame (in SeeThroughLevels; up to its cap)
 +	std::vector<Uint8> _ownColours;                     // per pixel, 1: a unit's, a body's or an item's picture shows there (futuristic night vision leaves its colours, see washBands); 2: a mark's (a hitbox's outline: every night vision leaves its colours)
@@ -95748,7 +95776,7 @@ index 000000000..2bd54776e
 +	struct ShadeDetail { Uint8 raw = 0; float shade = 0.0f, flare = 0.0f, point[3] = {}; bool valid = false; };
 +	Uint8 shadeHit(Hit &hit, const float rayOrigin[3], const float rayDirection[3], int pixelX, int pixelY, ShadeDetail *detail = nullptr) const;
 +	/// What a ray sees after leaving the map: the border tape, the ground, the sky.
-+	Uint8 colorOutsideMap(const float rayOrigin[3], const float rayDirection[3], float tExit, int exitAxis, int pixelX, int pixelY, float &depth) const;
++	Uint8 colorOutsideMap(const float rayOrigin[3], const float rayDirection[3], float tExit, int exitAxis, int pixelX, int pixelY, float &depth, bool *water = nullptr) const;
 +	/// Where the distance haze begins on land, as a share of the view's reach (setting "Distance haze").
 +	float hazeStart() const;
 +	/// How much of the distance haze terrain this far away is in (0 none .. 1 all haze).
@@ -96077,7 +96105,7 @@ index 000000000..2bd54776e
 +	/// Records a sprite standing in the world (see drawSprite).
 +	void gpuRecordSprite(const SpriteDraw &draw);
 +	/// Records a shade on the ground (see drawGroundShade).
-+	void gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, const double *away, double length, Uint8 paint = 0,
++	void gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, bool mark, const double *away, double length, Uint8 paint = 0,
 +		double widening = 0.0);
 +	/// Records a bullet hole or a scorch mark (see drawDecals).
 +	void gpuRecordDecal(double screenX, double screenY, double depth, double markRight, double markUp, double radius, double pixelSpan,
@@ -96291,7 +96319,7 @@ index 000000000..2bd54776e
 +	/// The outlines over bands of rows taken from the shared counter (a job for runOnAllThreads).
 +	void outlineBands();
 +	/// Darkens the ground in a soft disc (all of it, or only the screen rows from bandTop up to bandBottom), or paints it a colour.
-+	void drawGroundShade(const double centre[3], double radius, int steps, float density, int bandTop = 0, int bandBottom = 1 << 30,
++	void drawGroundShade(const double centre[3], double radius, int steps, float density, bool mark, int bandTop = 0, int bandBottom = 1 << 30,
 +		const double *away = nullptr, double length = 0.0, Uint8 paint = 0, double widening = 0.0);
 +	/// Draws the top item lying on each discovered tile.
 +	void drawFloorItems();
@@ -96662,6 +96690,9 @@ index 000000000..2bd54776e
 +	bool groundShadeBox(const double centre[3], double reach, double endX, double endY, int &left, int &top, int &right, int &bottom) const;
 +	/// Draws the bullet holes, scorch marks and blackened ground.
 +	void drawDecals();
++	bool waterHit(const Hit &hit, float directionZ) const;
++	int waterTileAt(const float point[3]) const;
++	void settleDrop(FirstPersonParticles::Particle &drop, const float at[3], int face, int &cloudBudget);
 +	/// Setting "Blood trails": draws the blood the wounded left on the floors.
 +	void drawBlood();
 +	/// Spawns chunks and dust from a destroyed tile part.
@@ -96867,10 +96898,10 @@ index 000000000..2bd54776e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewEffects.cpp b/src/FirstPerson/FirstPersonViewEffects.cpp
 new file mode 100644
-index 000000000..5bc14aeaf
+index 000000000..555e3fb4c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewEffects.cpp
-@@ -0,0 +1,1654 @@
+@@ -0,0 +1,1681 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -98113,7 +98144,7 @@ index 000000000..5bc14aeaf
 +				Uint64 group = 0;
 +				if (x + hueCellSize <= width) std::memcpy(&group, mask + x, hueCellSize);
 +				else std::memcpy(&group, mask + x, width - x);
-+				if (!group) continue;
++				if (!(group & 0x0303030303030303ULL)) continue; // Only the two glow bits in each byte.
 +				left = std::min(left, x / cellSize);
 +				right = std::max(right, std::min(gridWidth - 1, x / cellSize + 1));
 +			}
@@ -98147,8 +98178,9 @@ index 000000000..5bc14aeaf
 +			for (int x = _glowFirstReached[row] * cellSize; x < endX; ++x)
 +			{
 +				const int at = y * width + x;
-+				if (!_glowMask[at]) continue;
-+				const float weight = _glowMask[at] * (1.0f / (cellSize * cellSize));
++				const int glow = _glowMask[at] & GlowBits;
++				if (!glow) continue;
++				const float weight = glow * (1.0f / (cellSize * cellSize));
 +				const int cell = row * gridWidth + x / cellSize;
 +				_glowBuffer[cell] += weight;
 +				_glowDepth[cell] += weight * std::min(_depthBuffer[at], _maxDistance);
@@ -98219,7 +98251,7 @@ index 000000000..5bc14aeaf
 +			const float *depthAbove = &_glowDepth[gridRow * gridWidth], *depthBelow = &_glowDepth[nextRow * gridWidth];
 +			for (int x = std::max(0, (firstCell - 1) * cellSize); x < std::min(width, (lastCell + 2) * cellSize); ++x)
 +			{
-+				if (_glowMask[y * width + x] || !pixels[x]) continue;
++				if ((_glowMask[y * width + x] & GlowBits) || !pixels[x]) continue;
 +				// The same across: the cell column to the left of the pixel and how far towards the next.
 +				const float gridX = std::clamp((x + 0.5f) / cellSize - 0.5f, 0.0f, std::max(0.0f, gridWidth - 1.001f));
 +				const int gridColumn = (int)gridX;
@@ -98267,6 +98299,31 @@ index 000000000..5bc14aeaf
 +/// as long as the map's fall of a unit beyond its overkill, which it burns over.
 +const float ChunkBurnSeconds = 0.8f;
 +
++// Reuse a falling drop as a short-lived surface cloud. Appending a
++// new particle here could invalidate the pool we are iterating over.
++void FirstPersonView::settleDrop(FirstPersonParticles::Particle &drop, const float at[3], int face, int &cloudBudget)
++{
++	const int water = face == 4 ? waterTileAt(at) : -1;
++	if (water < 0)
++	{
++		if (Options::fpsObliterationGore) addGore(at, drop.color, std::max(0.5f, drop.size * GoreDropRadius * _particles.random(0.8f, 1.2f)), face);
++		return;
++	}
++	drop.age = drop.life;
++	if (!Options::fpsObliterationGore || !Options::fpsUnderwaterBlood || !_tileViews[water].discovered || !cloudBudget) return;
++	--cloudBudget;
++	drop.kind = FirstPersonParticles::WISP;
++	drop.burn = 0;
++	drop.size %= 4;
++	drop.age = 0;
++	drop.life = _particles.random(1.6f, 2.6f);
++	drop.vel[0] *= 0.04f;
++	drop.vel[1] *= 0.04f;
++	drop.vel[2] = 0.5f;
++	drop.gravity = 0;
++	drop.drag = 1.5f;
++}
++
 +/**
 + * Advances the particles by the time since the last frame and spawns the new ones, once per
 + * frame before drawing. With particles off for this view, or the particles option at 0, there
@@ -98305,12 +98362,13 @@ index 000000000..5bc14aeaf
 +	// edge there are no voxels, only the flat ground, and nothing falls through the map's bottom)
 +	const int mapWidth = _save->getMapSizeX() * 16, mapLength = _save->getMapSizeY() * 16;
 +	// (setting "Gore": the drops of its blood stain what they meet, see addGore)
++	int cloudBudget = 2; // Several hundred drops may arrive in the same frame.
 +	_particles.update(elapsedSeconds, [this, mapWidth, mapLength](int x, int y, int z) {
 +		if (z < 0) return true;
 +		if (x < 0 || y < 0 || x >= mapWidth || y >= mapLength) return z < (int)GroundTop;
 +		return solidVoxel(x, y, z);
-+	}, [this](const FirstPersonParticles::Particle &drop, const float at[3], int face) {
-+		if (Options::fpsObliterationGore) addGore(at, drop.color, std::max(0.5f, drop.size * GoreDropRadius * _particles.random(0.8f, 1.2f)), face);
++	}, [this, &cloudBudget](FirstPersonParticles::Particle &drop, const float at[3], int face) {
++		settleDrop(drop, at, face, cloudBudget);
 +	});
 +	updateFlares(elapsedSeconds);
 +	spawnBattleEffects(elapsedSeconds);
@@ -100729,7 +100787,7 @@ index 000000000..6f94f400e
 +}
 diff --git a/src/FirstPerson/FirstPersonViewGpuEffects.cpp b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 new file mode 100644
-index 000000000..6509b09fa
+index 000000000..b485e9d5f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 @@ -0,0 +1,1169 @@
@@ -101192,11 +101250,11 @@ index 000000000..6509b09fa
 +
 +/**
 + * Records a shade on the ground (drawGroundShade: a unit's, a scorch): its box as there.
-+ * Texel 0: kind, flags (1 stretched away from a light, 2 painted), the shades (or the colour it paints), the density.
++ * Texel 0: kind, flags (1 stretched away from a light, 2 painted, 4 permanent mark), the shades (or the colour it paints), the density.
 + * Texel 2: its centre from the eye (across the map), the ground's height from the eye in true proportions, its radius.
 + * Texel 3: the way it stretches, how long, and how many times its start's width at its end.
 + */
-+void FirstPersonView::gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, const double *away, double length, Uint8 paint,
++void FirstPersonView::gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, bool mark, const double *away, double length, Uint8 paint,
 +	double widening)
 +{
 +	if (widening <= 0.0) widening = FlareShadowWidening; // (a flare's)
@@ -101212,7 +101270,7 @@ index 000000000..6509b09fa
 +		return;
 +	}
 +	float *texels = _gpuEffects->add(FirstPersonGpu::Effects::GroundShade, left, top, right + 1, bottom + 1);
-+	texels[1] = (stretched ? 1.0f : 0.0f) + (paint ? 2.0f : 0.0f);
++	texels[1] = (stretched ? 1.0f : 0.0f) + (paint ? 2.0f : 0.0f) + (mark ? 4.0f : 0.0f);
 +	texels[2] = paint ? (float)(paint | 0x1000 | _colors.runDarkest[paint] << 8) : (float)steps; // (a blood's colour, its run's darkest shade: see bloodPainted)
 +	texels[3] = density;
 +	texels[8] = (float)(centre[0] - _eye[0]);
@@ -101865,7 +101923,7 @@ index 000000000..6509b09fa
 +			const Uint32 *notes = &list.notes[index * 4];
 +			differentColors += cpuColors[column] != colors[index];
 +			differentDepths += std::abs(_depthBuffer[index] - depths[index]) > 0.01f * std::max(1.0f, std::min(_depthBuffer[index], 1e6f));
-+			differentGlow += _glowMask[index] != (glow[index] & 3);
++			differentGlow += (_glowMask[index] & GlowBits) != (glow[index] & GlowBits);
 +			differentVeils += _unitVeil[index] != (Uint8)notes[0] || _ownColours[index] != ((notes[0] & 256) ? 2u : (notes[1] & 1));
 +		}
 +	}
@@ -101904,10 +101962,10 @@ index 000000000..6509b09fa
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..1f5987c99
+index 000000000..eefaacad5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2960 @@
+@@ -0,0 +1,2981 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -102708,6 +102766,15 @@ index 000000000..1f5987c99
 +	float tEnd;   // where the ray left the map (not needed here)
 +	int endAxis;  // through which side (not needed here)
 +	return castRay(rayContext, from, direction, hit, tEnd, endAxis) == RAY_HIT && hit.t < distance;
++}
++
++// A liquid screen shares the palette mask, but only the top of a floor
++// is water. Check the original texel before lighting changes its colour.
++bool FirstPersonView::waterHit(const Hit &hit, float directionZ) const
++{
++	if (hit.part != O_FLOOR || hit.axis != 2 || directionZ >= 0 || hit.ghost) return false;
++	const auto *floor = _tileViews[hit.tile].part[O_FLOOR];
++	return floor && floor->waterPixel(hit.color);
 +}
 +
 +/**
@@ -103722,8 +103789,9 @@ index 000000000..1f5987c99
 + * @return The palette colour to draw.
 + */
 +Uint8 FirstPersonView::colorOutsideMap(const float rayOrigin[3], const float rayDirection[3], float tExit, int exitAxis, int pixelX, int pixelY,
-+	float &depth) const
++	float &depth, bool *water) const
 +{
++	if (water) *water = false;
 +	// Where the ray crosses the border, and how far along the border that is (the border runs
 +	// along y on the east and west sides, along x on the others).
 +	const float exitPoint[3] = { rayOrigin[0] + rayDirection[0] * tExit, rayOrigin[1] + rayDirection[1] * tExit,
@@ -103837,6 +103905,7 @@ index 000000000..1f5987c99
 +			// open ground under the sky.
 +			Uint8 color;
 +			float waveShade = 0.0f;
++			if (water) *water = ground->water;
 +			if (ground->water && _waterColors[0])
 +			{
 +				color = waterColor(groundX, groundY, groundDistance, pixelX, pixelY, waveShade);
@@ -104362,6 +104431,7 @@ index 000000000..1f5987c99
 +					float missDirection[3];
 +					for (int axis = 0; axis < 3; ++axis) missDirection[axis] = (float)direction[axis];
 +					// (going down: the ground beyond the map, met from a point on the ray above the border's posts)
++					bool wet = false;
 +					Uint8 missColor = 0;
 +					float missDepth = Infinity;
 +					const double above = GroundTop + _surfaceLevel * 24.0 + 48.0;
@@ -104378,13 +104448,13 @@ index 000000000..1f5987c99
 +					{
 +						const float from[3] = { (float)(_eye[0] + direction[0] * reach), (float)(_eye[1] + direction[1] * reach), (float)above };
 +						float groundDepth = Infinity;
-+						missColor = colorOutsideMap(from, missDirection, 0.0f, 0, leftColumn, topRow, groundDepth);
++						missColor = colorOutsideMap(from, missDirection, 0.0f, 0, leftColumn, topRow, groundDepth, &wet);
 +						missDepth = (float)((reach + groundDepth) / length);
 +					}
 +					for (int pixelY = topRow; pixelY < std::min(height, topRow + pixelSize); ++pixelY)
 +						for (int pixelX = leftColumn; pixelX < std::min(width, leftColumn + pixelSize); ++pixelX)
 +						{
-+							_glowMask[pixelY * width + pixelX] = 0;
++							_glowMask[pixelY * width + pixelX] = wet ? WaterSurface : 0;
 +							*getRaw(pixelX, pixelY) = missColor;
 +							_depthBuffer[pixelY * width + pixelX] = missDepth;
 +						}
@@ -104453,17 +104523,19 @@ index 000000000..1f5987c99
 +				return _iso || _isoTurned || (_flight && _flightUnknownDark > 0.0f
 +					&& dither(blockColumn + 2, blockRow + 3) < _flightUnknownDark);
 +			};
++			bool wet = false;
 +			switch (belowShown ? RAY_SIDE : rayEnd)
 +			{
 +			case RAY_HIT:
 +				// Something on the map.
++				wet = waterHit(hit, rayDirection[2]);
 +				color = shadeHit(hit, origin, rayDirection, blockColumn, blockRow, _iso ? &shading : nullptr);
 +				distanceAlongRay = hit.t;
 +				break;
 +			case RAY_SIDE:
 +				// Out through the map's side: the border tape, the ground beyond, or the sky.
 +				if (mapBackground()) { color = 0; distanceAlongRay = Infinity; break; }
-+				color = colorOutsideMap(origin, rayDirection, tEnd, endAxis, blockColumn, blockRow, distanceAlongRay);
++				color = colorOutsideMap(origin, rayDirection, tEnd, endAxis, blockColumn, blockRow, distanceAlongRay, &wet);
 +				break;
 +			case RAY_FAR:
 +				// Past the view's reach: lost in the haze.
@@ -104492,7 +104564,7 @@ index 000000000..1f5987c99
 +			default:
 +				// Out through the top: the ground below the map's edge can still be in sight.
 +				if (mapBackground()) { color = 0; distanceAlongRay = Infinity; break; }
-+				color = colorOutsideMap(origin, rayDirection, tEnd, 2, blockColumn, blockRow, distanceAlongRay);
++				color = colorOutsideMap(origin, rayDirection, tEnd, 2, blockColumn, blockRow, distanceAlongRay, &wet);
 +				break;
 +			}
 +			// 3DIso: the colour the map's painter gives the pixel (see isoArtAlong); the voxels' depth where the art is the hit
@@ -104532,6 +104604,7 @@ index 000000000..1f5987c99
 +				Uint8 artRaw;
 +				float lightDistance;
 +				float artPoint[3] = { 0.0f, 0.0f, 0.0f };
++				wet = false;
 +				const bool artFound = isoArtAlong(origin, rayDirection, isoMapX(leftColumn), isoMapY(topRow), artColor, artDistance, artTile, artPart, &artRaw, &mapShade, &lightDistance, artPoint, isoSmoothHere(leftColumn, topRow));
 +				// A door swinging (in 3D, see updateDoorSwings): the voxel door where the ray meets it, unless the map would draw
 +				// the art there after it (in front of it).
@@ -104547,6 +104620,11 @@ index 000000000..1f5987c99
 +				else if (artFound)
 +				{
 +					color = artColor;
++					if (artPart == O_FLOOR && (size_t)artTile < _tileViews.size())
++					{
++						const auto *floor = _tileViews[artTile].part[O_FLOOR];
++						wet = floor && floor->waterPixel(artRaw);
++					}
 +					const bool ownHit = rayEnd == RAY_HIT && artTile == hit.tile && artPart != O_FLOOR;
 +					if (!ownHit) distanceAlongRay = artDistance;
 +					_isoKeys[topRow * width + leftColumn] = isoKeyOf(artTile, artPart);
@@ -104602,6 +104680,7 @@ index 000000000..1f5987c99
 +			// times in the bloom, for a stronger halo round it).
 +			Uint8 glowing = (hit.emissive && distanceAlongRay < Infinity) ? 1 : 0;
 +			if (glowing && hit.part >= 0 && _tileViews[hit.tile].part[hit.part] && _tileViews[hit.tile].part[hit.part]->pulseKind) glowing = 3;
++			if (wet) glowing |= WaterSurface;
 +			const float viewDepth = (distanceAlongRay + isoSkipped) / directionLength; // distance along the view axis, for sprite sorting (3DIso: from the far eye)
 +			for (int pixelY = topRow; pixelY < std::min(height, topRow + pixelSize); ++pixelY)
 +			{
@@ -106540,10 +106619,10 @@ index 000000000..53f66bdec
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..e0d8649a6
+index 000000000..a06b52017
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,917 @@
+@@ -0,0 +1,920 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -106750,6 +106829,9 @@ index 000000000..e0d8649a6
 +
 +/// Top of the ground-level floor, in voxels (floors are solid in voxel layers 0-1).
 +const float GroundTop = 2.0f;
++/// The ray already writes one byte per pixel. Reserve bit 2 for open water so
++/// marks can stop at the shoreline without another ray or texture (#406).
++enum : Uint8 { GlowBits = 3, WaterSurface = 4 };
 +/// The discreet map edge (setting): a small red dot on the floor along the edge every this many
 +/// voxels (16 to a tile), this far inside the edge, this big across (voxels).
 +const float EdgeDotSpacing = 16.0f, EdgeDotInset = 3.0f, EdgeDotSize = 2.5f;
@@ -107463,10 +107545,10 @@ index 000000000..e0d8649a6
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 000000000..883550be9
+index 000000000..707fbadfc
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
-@@ -0,0 +1,2993 @@
+@@ -0,0 +1,3032 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -107994,6 +108076,29 @@ index 000000000..883550be9
 +// the surface normal. Hidden stains cannot merge into a visible one (#335).
 +constexpr int GoreUnseen = 1 << 11;
 +
++// A particle lands on the integer face. The game places a body pool
++// at the nominal floor instead, which can be a voxel above or below
++// the rendered top. Stay in this column and stop at solid cover.
++int FirstPersonView::waterTileAt(const float point[3]) const
++{
++	const int x = (int)std::floor(point[0]), y = (int)std::floor(point[1]), z = (int)std::floor(point[2]);
++	if (!_save || x < 0 || y < 0 || z < 0 || x >= 16 * _save->getMapSizeX() || y >= 16 * _save->getMapSizeY() || z >= 24 * _save->getMapSizeZ()) return -1;
++	const int index = _save->getTileIndex(Position(x / 16, y / 16, z / 24));
++	if (index >= (int)_tileViews.size()) return -1;
++	const auto &tile = _tileViews[index];
++	const auto *floor = tile.part[O_FLOOR];
++	if (!floor || !floor->waterGroups()) return -1;
++	const int height = z % 24;
++	for (int layer = height; layer >= std::max(0, height - 2); --layer)
++	{
++		for (int part = O_WESTWALL; part <= O_OBJECT; ++part)
++			if (tile.part[part] && tile.part[part]->color[layer][y % 16][x % 16]) return -1;
++		const Uint8 raw = floor->color[layer][y % 16][x % 16];
++		if (raw) return floor->waterPixel(raw) ? index : -1;
++	}
++	return -1;
++}
++
 +/**
 + * Setting "Gore": a drop of the blood a unit burst into (setting "Obliteration") met a wall, a floor or a
 + * ceiling: it leaves a stain there, in its colour, for the rest of the battle and in the save (SavedBattleGame::getGore),
@@ -108010,7 +108115,7 @@ index 000000000..883550be9
 + */
 +void FirstPersonView::addGore(const float pos[3], Uint8 color, float radius, int face, bool unseen)
 +{
-+	if (!_save || !color) return;
++	if (!_save || !color || (face == 4 && waterTileAt(pos) >= 0)) return;
 +	std::vector<int> &gore = _save->getGore();
 +	const int x = (int)std::lround(pos[0] * 8.0), y = (int)std::lround(pos[1] * 8.0), z = (int)std::lround(pos[2] * 8.0);
 +	const int colorAndFace = (int)color | ((face >= 0 && face < 6 ? face + 1 : 0) << 8) | (unseen ? GoreUnseen : 0);
@@ -108131,7 +108236,7 @@ index 000000000..883550be9
 +			const double dropX = middleX + (random() * 2.0 - 1.0) * BloodScatter, dropY = middleY + (random() * 2.0 - 1.0) * BloodScatter;
 +			const double centre[3] = { dropX, dropY, surfaceAt(dropX, dropY) };
 +			const double radius = BloodDropLeast + random() * BloodDropMore;
-+			drawGroundShade(centre, radius, 0, 1.6f, 0, 1 << 30, nullptr, 0.0, color());
++			drawGroundShade(centre, radius, 0, 1.6f, true, 0, 1 << 30, nullptr, 0.0, color());
 +		}
 +		if (amount >= BloodPoolLeast)
 +		{
@@ -108141,7 +108246,7 @@ index 000000000..883550be9
 +				const double angle = random() * 6.283185307, off = radius * 0.4;
 +				const double lobeX = middleX + std::cos(angle) * off, lobeY = middleY + std::sin(angle) * off;
 +				const double centre[3] = { lobeX, lobeY, surfaceAt(lobeX, lobeY) };
-+				drawGroundShade(centre, radius * 0.75, 0, 2.2f, 0, 1 << 30, nullptr, 0.0, color());
++				drawGroundShade(centre, radius * 0.75, 0, 2.2f, true, 0, 1 << 30, nullptr, 0.0, color());
 +			}
 +		}
 +	}
@@ -108164,7 +108269,7 @@ index 000000000..883550be9
 +	for (const auto &scorch : _scorches)
 +	{
 +		const double centre[3] = { scorch.pos[0], scorch.pos[1], scorch.pos[2] };
-+		drawGroundShade(centre, scorch.radius, 4, 1.4f);
++		drawGroundShade(centre, scorch.radius, 4, 1.4f, true);
 +	}
 +	// Each bullet hole or scorch, skipped behind the camera or right in front of it: the pixels
 +	// whose point in the scene lies within the mark's radius of it, in 3D. A pixel's point is
@@ -108228,6 +108333,7 @@ index 000000000..883550be9
 +		// Darkens a pixel by some shades, within its own colour group (empty black pixels stay); a bloodstain's colour there.
 +		auto darken = [&](int x, int y, int shades)
 +		{
++			if (_glowMask[y * width + x] & WaterSurface) return;
 +			Uint8 &pixel = *getRaw(x, y);
 +			if (!pixel) return;
 +			if (stain)
@@ -109077,7 +109183,7 @@ index 000000000..883550be9
 +	// the shape, unseen) moves back as far again, up to where the shot came from.
 +	float head[3] = { shotEnd[0], shotEnd[1], shotEnd[2] };
 +	float markAt[3] = { shotEnd[0], shotEnd[1], shotEnd[2] };
-+	bool surfaceFound = false;
++	bool surfaceFound = false, wet = false;
 +	float direction[3] = { shotEnd[0] - from[0], shotEnd[1] - from[1], shotEnd[2] - from[2] };
 +	const float length = std::sqrt(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]);
 +	if (length > 1.0f)
@@ -109087,7 +109193,8 @@ index 000000000..883550be9
 +		{
 +			const float start[3] = { shotEnd[0] - direction[0] * back, shotEnd[1] - direction[1] * back, shotEnd[2] - direction[2] * back };
 +			float surface[3];
-+			if (!visibleSurfaceAlong(start, direction, back + 12.0f, surface))
++			Hit hit;
++			if (!visibleSurfaceAlong(start, direction, back + 12.0f, surface, &hit))
 +			{
 +				break; // nothing drawn there: the mark stays where the shot ended
 +			}
@@ -109100,6 +109207,7 @@ index 000000000..883550be9
 +					head[axis] = surface[axis] - direction[axis] * 0.3f; // just in front of it
 +				}
 +				surfaceFound = true;
++				wet = waterHit(hit, direction[2]);
 +				break;
 +			}
 +		}
@@ -109134,6 +109242,20 @@ index 000000000..883550be9
 +		spawnCorrosion(head, 24, true);
 +		return;
 +	}
++	// Even with particles off, the water must never acquire a bullet hole.
++	const bool scorch = trail == TRAIL_BEAM || trail == TRAIL_PLASMA || trail == TRAIL_FIRE;
++	if (wet || (!surfaceFound && direction[2] <= 0 && waterTileAt(markAt) >= 0))
++	{
++		if (!_particlesOn || !Options::fpsParticles) return;
++		const Uint8 spray[] = { _colors.rain, _colors.bubble, _colors.snow };
++		_particles.burst(head, 9, P::LIT, P::EFFECT, spray, 3, 10, 28, 1.05f, 160, 1.2f, 0.14f, 0.38f, 2);
++		if (scorch)
++		{
++			const Uint8 steam[] = { _colors.snow, _colors.smoke };
++			_particles.burst(head, 3, P::WISP, P::EFFECT, steam, 2, 2, 6, 1.1f, -5, 1.6f, 0.4f, 0.8f, 2);
++		}
++		return;
++	}
 +	const Uint8 debrisColor = debrisColorAt(head);
 +	const Uint8 sparkColors[3] = { _colors.spark, _colors.fire[1], _colors.fire[0] };
 +	const Uint8 chunkColors[2] = { debrisColor, shadeColor(debrisColor, 2) };
@@ -109149,7 +109271,6 @@ index 000000000..883550be9
 +	// A puff of dust, slowly rising, for a second or so.
 +	_particles.burst(head, 6, P::LIT, P::EFFECT, dustColors, 2, 3, 10, 0.5f, -6, 1.5f, 0.8f, 1.6f, 4);
 +	// The mark: a scorch (size 3, 6 shades darker) or a bullet hole (size 1, 4 shades darker).
-+	const bool scorch = trail == TRAIL_BEAM || trail == TRAIL_PLASMA || trail == TRAIL_FIRE;
 +	addDecal(markAt, scorch ? 3 : 1, scorch ? 6 : 4);
 +}
 +
@@ -110462,10 +110583,10 @@ index 000000000..883550be9
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..7eb548439
+index 000000000..0308096f5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7645 @@
+@@ -0,0 +1,7647 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -111192,7 +111313,7 @@ index 000000000..7eb548439
 +				drawSprite(step.sprite);
 +				break;
 +			case DrawStep::GroundShade:
-+				drawGroundShade(step.centre, step.radius, step.steps, step.density, 0, 1 << 30, step.away, step.length, 0, step.widening);
++				drawGroundShade(step.centre, step.radius, step.steps, step.density, false, 0, 1 << 30, step.away, step.length, 0, step.widening);
 +				break;
 +			case DrawStep::Line:
 +				drawLine3D(step.from, step.to, step.color, step.thickness, step.opacity, 0.0f, 0, 1 << 30, step.glows, false, true, step.lineIsoLevel);
@@ -111239,7 +111360,7 @@ index 000000000..7eb548439
 +				drawSprite(step.sprite, bandTop, bandBottom);
 +				break;
 +			case DrawStep::GroundShade:
-+				drawGroundShade(step.centre, step.radius, step.steps, step.density, bandTop, bandBottom, step.away, step.length, 0, step.widening);
++				drawGroundShade(step.centre, step.radius, step.steps, step.density, false, bandTop, bandBottom, step.away, step.length, 0, step.widening);
 +				break;
 +			case DrawStep::Line:
 +				drawLine3D(step.from, step.to, step.color, step.thickness, step.opacity, 0.0f, bandTop, bandBottom, step.glows, false, true, step.lineIsoLevel);
@@ -115549,13 +115670,13 @@ index 000000000..7eb548439
 + * @param widening How many times its start's width a stretched patch is at its end (a flare's spreads, the sun's tapers;
 + *        0: a flare's, FlareShadowWidening).
 + */
-+void FirstPersonView::drawGroundShade(const double centre[3], double radius, int steps, float density, int bandTop, int bandBottom,
++void FirstPersonView::drawGroundShade(const double centre[3], double radius, int steps, float density, bool mark, int bandTop, int bandBottom,
 +	const double *away, double length, Uint8 paint, double widening)
 +{
 +	if (widening <= 0.0) widening = FlareShadowWidening;
 +	if (_gpuRecording)
 +	{
-+		gpuRecordGroundShade(centre, radius, steps, density, away, length, paint, widening);
++		gpuRecordGroundShade(centre, radius, steps, density, mark, away, length, paint, widening);
 +		if (_gpuRecordOnly) return;
 +	}
 +	// (3DIso: on the art's floor, which lies at its tile's bottom, where its marks' depth is: see _isoMarkDepth)
@@ -115621,6 +115742,8 @@ index 000000000..7eb548439
 +			if (std::abs(sceneHere - viewDepth) > slack) continue;
 +			// Darker towards the middle: more of the pixels get the shade (dithered), each
 +			// darkened within its colour group.
++			// Only permanent marks wash away. Cast shadows still fall on water.
++			if (mark && (_glowMask[pixelY * width + pixelX] & WaterSurface)) continue;
 +			if (closeness * density > dither(pixelX, pixelY) && pixelRow[pixelX])
 +			{
 +				pixelRow[pixelX] = paint ? bloodPainted(paint, pixelRow[pixelX])

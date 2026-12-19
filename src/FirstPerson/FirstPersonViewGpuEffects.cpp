@@ -457,11 +457,11 @@ void FirstPersonView::gpuRecordSprite(const SpriteDraw &draw)
 
 /**
  * Records a shade on the ground (drawGroundShade: a unit's, a scorch): its box as there.
- * Texel 0: kind, flags (1 stretched away from a light, 2 painted), the shades (or the colour it paints), the density.
+ * Texel 0: kind, flags (1 stretched away from a light, 2 painted, 4 permanent mark), the shades (or the colour it paints), the density.
  * Texel 2: its centre from the eye (across the map), the ground's height from the eye in true proportions, its radius.
  * Texel 3: the way it stretches, how long, and how many times its start's width at its end.
  */
-void FirstPersonView::gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, const double *away, double length, Uint8 paint,
+void FirstPersonView::gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, bool mark, const double *away, double length, Uint8 paint,
 	double widening)
 {
 	if (widening <= 0.0) widening = FlareShadowWidening; // (a flare's)
@@ -477,7 +477,7 @@ void FirstPersonView::gpuRecordGroundShade(const double centre[3], double radius
 		return;
 	}
 	float *texels = _gpuEffects->add(FirstPersonGpu::Effects::GroundShade, left, top, right + 1, bottom + 1);
-	texels[1] = (stretched ? 1.0f : 0.0f) + (paint ? 2.0f : 0.0f);
+	texels[1] = (stretched ? 1.0f : 0.0f) + (paint ? 2.0f : 0.0f) + (mark ? 4.0f : 0.0f);
 	texels[2] = paint ? (float)(paint | 0x1000 | _colors.runDarkest[paint] << 8) : (float)steps; // (a blood's colour, its run's darkest shade: see bloodPainted)
 	texels[3] = density;
 	texels[8] = (float)(centre[0] - _eye[0]);
@@ -1130,7 +1130,7 @@ void FirstPersonView::gpuCheckEffects()
 			const Uint32 *notes = &list.notes[index * 4];
 			differentColors += cpuColors[column] != colors[index];
 			differentDepths += std::abs(_depthBuffer[index] - depths[index]) > 0.01f * std::max(1.0f, std::min(_depthBuffer[index], 1e6f));
-			differentGlow += _glowMask[index] != (glow[index] & 3);
+			differentGlow += (_glowMask[index] & GlowBits) != (glow[index] & GlowBits);
 			differentVeils += _unitVeil[index] != (Uint8)notes[0] || _ownColours[index] != ((notes[0] & 256) ? 2u : (notes[1] & 1));
 		}
 	}

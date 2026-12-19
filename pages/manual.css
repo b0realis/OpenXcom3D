@@ -207,7 +207,7 @@
   #manual #handheld dl > div { padding: 1.95mm 0; }
   #manual .deck-guide { width: 95%; margin-bottom: 3mm; }
   #manual #manual-index h2 { margin-top: 4mm; }
-  #manual .alphabet { font-size: 8.6pt; line-height: 1.12; column-gap: 5mm; margin-bottom: 3mm; }
-  #manual .alphabet > div { padding: .04mm .35mm; border-bottom: 0; }
+  #manual .alphabet { font-size: 8.6pt; line-height: 1.10; column-gap: 5mm; margin-bottom: 3mm; }
+  #manual .alphabet > div { padding: 0 .35mm; border-bottom: 0; }
   #manual .alphabet > div:nth-child(even) { background: #edf3f7; }
 }

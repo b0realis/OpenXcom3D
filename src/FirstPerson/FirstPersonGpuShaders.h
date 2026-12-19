@@ -1593,8 +1593,9 @@ bool mirrorUnit(vec3 origin, vec3 direction, float reach, out vec3 rgb)
 }
 
 #endif
-uint colorOutsideMap(vec3 rayOrigin, vec3 rayDirection, float tExit, int exitAxis, int pixelX, int pixelY, out float depth)
+uint colorOutsideMap(vec3 rayOrigin, vec3 rayDirection, float tExit, int exitAxis, int pixelX, int pixelY, out float depth, out bool wet)
 {
+	wet = false;
 	vec3 exitPoint = rayOrigin + rayDirection * tExit;
 	float alongBorder = exitAxis == 0 ? exitPoint.y : exitPoint.x;
 	float surfaceTop = GroundTop + float(uSurfaceLevel) * 24.0;
@@ -1682,6 +1683,7 @@ uint colorOutsideMap(vec3 rayOrigin, vec3 rayDirection, float tExit, int exitAxi
 				if ((texelFetch(uTiles, (edge.y * uSize.x + edge.x) * 4 + 1).w & beyond) != 0u) ground = uint(uWaterModel);
 			}
 			bool groundIsWater = (texelFetch(uModelInfo, int(ground)).x & 8u) != 0u;
+			wet = groundIsWater;
 			uint color;
 			float waveShade = 0.0;
 			if (groundIsWater && scene(SceneWater) != 0u)
@@ -2435,9 +2437,10 @@ vec3 mirrorSeen(vec3 from, vec3 direction, float reach, int pixelX, int pixelY)
 		vec3 kept = fullColor;
 		fullColorSet = false;
 		float depth;
-		uint color = metEnd == RAY_SIDE || metEnd == RAY_TOP ? colorOutsideMap(from, direction, metDistance, metEnd == RAY_SIDE ? metAxis : 2, pixelX, pixelY, depth)
+		bool reflectedWater;
+		uint color = metEnd == RAY_SIDE || metEnd == RAY_TOP ? colorOutsideMap(from, direction, metDistance, metEnd == RAY_SIDE ? metAxis : 2, pixelX, pixelY, depth, reflectedWater)
 			: metEnd == RAY_BOTTOM ? colorUnderMap(from, direction, metDistance, pixelX, pixelY, depth)
-			: uEnclosed != 0 ? colorOutsideMap(from, direction, metDistance, 2, pixelX, pixelY, depth) : skyColor(direction, pixelX, pixelY);
+			: uEnclosed != 0 ? colorOutsideMap(from, direction, metDistance, 2, pixelX, pixelY, depth, reflectedWater) : skyColor(direction, pixelX, pixelY);
 		seen = fullColorSet ? fullColor : paletteRgb(color);
 		fullColorSet = wasSet;
 		fullColor = kept;
@@ -2478,8 +2481,16 @@ float sunRaysBlocked(vec3 surfacePoint, int pixelX, int pixelY, int sunRays, flo
 	return blocked;
 }
 
-uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int pixelX, int pixelY)
+// Match VoxelModel::waterPixel. Classify the raw floor pixel, independent
+// of lighting, reflections and the palette masks on vertical screens.
+bool waterPixel(uint floorFlags, uint raw)
 {
+	return raw != 0u && ((floorFlags >> 16) & (1u << (raw >> 4))) != 0u;
+}
+
+uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int pixelX, int pixelY, out bool wet)
+{
+	wet = false;
 #ifdef RELIEF
 	reliefTilt = vec3(0.0);
 	int reliefFrom = -1;
@@ -2589,6 +2600,7 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 		if (shownColor == 0u || ownColorAllRound) reliefFrom = 0;
 		if (hit.ghost || hit.axis < 0) reliefFrom = -1;
 #endif
+		wet = hit.part == 0 && faceIndex == 4 && !hit.ghost && waterPixel(tileFacts.w, hit.color);
 		if ((info.x & 8u) != 0u && scene(SceneWater) != 0u)
 		{
 			onSea = faceIndex == 4;
@@ -3363,6 +3375,7 @@ void isoArtOut(bool found, IsoArt art, vec3 lightPoint, float depthDistance, flo
 		if (first) putResult(isoArtResult(false, art, Infinity, true));
 		return;
 	}
+	if (art.part == 0 && waterPixel(tileLightTexel(art.tile).w, art.raw)) rayGlow = 4u;
 	uint color = isoShaded(art.raw, art.shade);
 	bool smoothLit = (uIsoLight & 1) != 0, coloured = uIsoColourLights > 0 && uIsoNightVision == 0;
 	bool fullSet = false;
@@ -3454,6 +3467,7 @@ int walkedHit(uvec4 walked, inout Hit hit, out int hitTile, out float endDistanc
 
 void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, out uint rayGlow, out vec3 rayFullColor)
 {
+	bool wet = false;
 	fullColorSet = false;
 	fullColor = vec3(0.0); // (kept and given back round a mirror's look before anything set it: never read unset)
 	// The block of pixels this ray colours (rows from the top), and its place on the image plane.
@@ -3561,13 +3575,13 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 				if (reach > 0.0)
 				{
 					float groundDepth;
-					missColor = colorOutsideMap(rayOrigin + rayDirection * reach, rayDirection, 0.0, 0, blockColumn, blockRow, groundDepth);
+					missColor = colorOutsideMap(rayOrigin + rayDirection * reach, rayDirection, 0.0, 0, blockColumn, blockRow, groundDepth, wet);
 					missDistance = reach + groundDepth;
 				}
 			}
 			rayColor = missColor;
 			rayDepth = (missDistance + skipped) / directionLength; // (from the eye, as the CPU's: see uOrtho 2)
-			rayGlow = 0u;
+			rayGlow = wet ? 4u : 0u;
 			rayFullColor = paletteRgb(missColor);
 			return;
 		}
@@ -3681,7 +3695,7 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 #ifdef ISO_RESULTS
 		isoLitValid = false;
 #endif
-		color = shadeHit(hit, hitTile, rayOrigin, rayDirection, blockColumn, blockRow);
+		color = shadeHit(hit, hitTile, rayOrigin, rayDirection, blockColumn, blockRow, wet);
 		distanceAlongRay = hit.t;
 #ifdef ISO_RESULTS
 		if (isoArtHere)
@@ -3707,7 +3721,7 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 	else if (rayEnd == RAY_SIDE)
 	{
 		if (aroundBlack) { color = 0u; distanceAlongRay = Infinity; } // (3DIso turned: the map's black round it)
-		else color = colorOutsideMap(rayOrigin, rayDirection, endDistance, endAxis, blockColumn, blockRow, distanceAlongRay);
+		else color = colorOutsideMap(rayOrigin, rayDirection, endDistance, endAxis, blockColumn, blockRow, distanceAlongRay, wet);
 	}
 	else if (rayEnd == RAY_FAR)
 	{
@@ -3724,7 +3738,7 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 	else
 	{
 		if (aroundBlack) { color = 0u; distanceAlongRay = Infinity; }
-		else color = colorOutsideMap(rayOrigin, rayDirection, endDistance, 2, blockColumn, blockRow, distanceAlongRay);
+		else color = colorOutsideMap(rayOrigin, rayDirection, endDistance, 2, blockColumn, blockRow, distanceAlongRay, wet);
 	}
 	if (hit.glass && !((uIsoTurned != 0 || uUnknownDark > 0.0) && (color == 0u || color == 15u))) // (3DIso and its flight's first stretch: not over the map's black)
 	{
@@ -3797,6 +3811,7 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 	// Whether it shines (a UFO's light counts three times in the bloom).
 	bool glowing = rayEnd == RAY_HIT && hit.emissive && distanceAlongRay < Infinity;
 	rayGlow = !glowing ? 0u : hit.part >= 0 && (texelFetch(uModelInfo, int(texelFetch(uTiles, hitTile * 4)[hit.part / 2] >> uint(16 * (hit.part & 1))) & 0xFFFF).z >> 24) != 0u ? 3u : 1u;
+	if (wet) rayGlow |= 4u; // WaterSurface shares the glow byte.
 }
 
 /**
@@ -4259,7 +4274,8 @@ void main()
 		mixed += vec3(float(texelFetch(uBlend, entry).r), float(texelFetch(uBlend, entry + 1).r), float(texelFetch(uBlend, entry + 2).r));
 		fullMixed += full[ray].rgb;
 		depth = min(depth, depths[ray]);
-		glow = max(glow, glows[ray]);
+		// A shoreline sample may include a lamp. Keep its light and the water bit independently.
+		glow = max(glow & 3u, glows[ray] & 3u) | ((glow | glows[ray]) & 4u);
 	}
 	if (!allSame)
 	{
@@ -4581,6 +4597,7 @@ void main()
 {
 	ivec2 pixel = ivec2(gl_FragCoord.xy), from = pixel / uPixelSize;
 	uint color = texelFetch(uRayColor, from, 0).r, glow = texelFetch(uRayGlow, from, 0).r;
+	bool wet = (glow & 4u) != 0u;
 	float depth = texelFetch(uRayDepth, from, 0).r;
 	int veil = 255, smokeVeil = 0;
 	uint own = 0u, mark = 0u, lastSolid = 0u; // (mark: a hitbox's outline or line shows there, night vision leaves its colour)
@@ -4760,6 +4777,7 @@ void main()
 		}
 		else if (kind == EffectGroundShade)
 		{
+			if (wet && (flags & 4) != 0) continue; // Scorches and blood, never shadows.
 			// FirstPersonView::drawGroundShade: the ray down onto the ground plane; within the disc (or
 			// the patch stretched away from a light) and on the floor right there, darkened, dithered.
 			vec4 t2 = prim(base, 2), t3 = prim(base, 3);
@@ -4793,6 +4811,7 @@ void main()
 		}
 		else if (kind == EffectDecal)
 		{
+			if (wet) continue;
 			// FirstPersonView::drawDecals: the pixels whose point in the scene lies within the mark's radius.
 			vec4 t2 = prim(base, 2), t3 = prim(base, 3);
 			float sceneRight = (float(pixel.x) + 0.5 - uAxis.x) * depth / uFocal, sceneUp = (uAxis.y - (float(pixel.y) + 0.5)) * depth / uFocal;
@@ -4903,7 +4922,7 @@ void main()
 	}
 	outColor = color;
 	outDepth = depth;
-	outGlow = glow | (covered << 4) | (own << 5) | (smokeVeil > 0 ? 64u : 0u) | (mark << 7);
+	outGlow = (glow & 3u) | (wet ? 4u : 0u) | (covered << 4) | (own << 5) | (smokeVeil > 0 ? 64u : 0u) | (mark << 7);
 	outNotes = uvec4(uint(veil) | (mark << 8), own | uint(smokeVeil) << 1, lastSolid, 0u);
 }
 )";

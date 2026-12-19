@@ -525,6 +525,29 @@ const size_t GoreStainsMost = 3000;
 // the surface normal. Hidden stains cannot merge into a visible one (#335).
 constexpr int GoreUnseen = 1 << 11;
 
+// A particle lands on the integer face. The game places a body pool
+// at the nominal floor instead, which can be a voxel above or below
+// the rendered top. Stay in this column and stop at solid cover.
+int FirstPersonView::waterTileAt(const float point[3]) const
+{
+	const int x = (int)std::floor(point[0]), y = (int)std::floor(point[1]), z = (int)std::floor(point[2]);
+	if (!_save || x < 0 || y < 0 || z < 0 || x >= 16 * _save->getMapSizeX() || y >= 16 * _save->getMapSizeY() || z >= 24 * _save->getMapSizeZ()) return -1;
+	const int index = _save->getTileIndex(Position(x / 16, y / 16, z / 24));
+	if (index >= (int)_tileViews.size()) return -1;
+	const auto &tile = _tileViews[index];
+	const auto *floor = tile.part[O_FLOOR];
+	if (!floor || !floor->waterGroups()) return -1;
+	const int height = z % 24;
+	for (int layer = height; layer >= std::max(0, height - 2); --layer)
+	{
+		for (int part = O_WESTWALL; part <= O_OBJECT; ++part)
+			if (tile.part[part] && tile.part[part]->color[layer][y % 16][x % 16]) return -1;
+		const Uint8 raw = floor->color[layer][y % 16][x % 16];
+		if (raw) return floor->waterPixel(raw) ? index : -1;
+	}
+	return -1;
+}
+
 /**
  * Setting "Gore": a drop of the blood a unit burst into (setting "Obliteration") met a wall, a floor or a
  * ceiling: it leaves a stain there, in its colour, for the rest of the battle and in the save (SavedBattleGame::getGore),
@@ -541,7 +564,7 @@ constexpr int GoreUnseen = 1 << 11;
  */
 void FirstPersonView::addGore(const float pos[3], Uint8 color, float radius, int face, bool unseen)
 {
-	if (!_save || !color) return;
+	if (!_save || !color || (face == 4 && waterTileAt(pos) >= 0)) return;
 	std::vector<int> &gore = _save->getGore();
 	const int x = (int)std::lround(pos[0] * 8.0), y = (int)std::lround(pos[1] * 8.0), z = (int)std::lround(pos[2] * 8.0);
 	const int colorAndFace = (int)color | ((face >= 0 && face < 6 ? face + 1 : 0) << 8) | (unseen ? GoreUnseen : 0);
@@ -662,7 +685,7 @@ void FirstPersonView::drawBlood()
 			const double dropX = middleX + (random() * 2.0 - 1.0) * BloodScatter, dropY = middleY + (random() * 2.0 - 1.0) * BloodScatter;
 			const double centre[3] = { dropX, dropY, surfaceAt(dropX, dropY) };
 			const double radius = BloodDropLeast + random() * BloodDropMore;
-			drawGroundShade(centre, radius, 0, 1.6f, 0, 1 << 30, nullptr, 0.0, color());
+			drawGroundShade(centre, radius, 0, 1.6f, true, 0, 1 << 30, nullptr, 0.0, color());
 		}
 		if (amount >= BloodPoolLeast)
 		{
@@ -672,7 +695,7 @@ void FirstPersonView::drawBlood()
 				const double angle = random() * 6.283185307, off = radius * 0.4;
 				const double lobeX = middleX + std::cos(angle) * off, lobeY = middleY + std::sin(angle) * off;
 				const double centre[3] = { lobeX, lobeY, surfaceAt(lobeX, lobeY) };
-				drawGroundShade(centre, radius * 0.75, 0, 2.2f, 0, 1 << 30, nullptr, 0.0, color());
+				drawGroundShade(centre, radius * 0.75, 0, 2.2f, true, 0, 1 << 30, nullptr, 0.0, color());
 			}
 		}
 	}
@@ -695,7 +718,7 @@ void FirstPersonView::drawDecals()
 	for (const auto &scorch : _scorches)
 	{
 		const double centre[3] = { scorch.pos[0], scorch.pos[1], scorch.pos[2] };
-		drawGroundShade(centre, scorch.radius, 4, 1.4f);
+		drawGroundShade(centre, scorch.radius, 4, 1.4f, true);
 	}
 	// Each bullet hole or scorch, skipped behind the camera or right in front of it: the pixels
 	// whose point in the scene lies within the mark's radius of it, in 3D. A pixel's point is
@@ -759,6 +782,7 @@ void FirstPersonView::drawDecals()
 		// Darkens a pixel by some shades, within its own colour group (empty black pixels stay); a bloodstain's colour there.
 		auto darken = [&](int x, int y, int shades)
 		{
+			if (_glowMask[y * width + x] & WaterSurface) return;
 			Uint8 &pixel = *getRaw(x, y);
 			if (!pixel) return;
 			if (stain)
@@ -1608,7 +1632,7 @@ void FirstPersonView::spawnShotImpact(const float shotEnd[3], const float from[3
 	// the shape, unseen) moves back as far again, up to where the shot came from.
 	float head[3] = { shotEnd[0], shotEnd[1], shotEnd[2] };
 	float markAt[3] = { shotEnd[0], shotEnd[1], shotEnd[2] };
-	bool surfaceFound = false;
+	bool surfaceFound = false, wet = false;
 	float direction[3] = { shotEnd[0] - from[0], shotEnd[1] - from[1], shotEnd[2] - from[2] };
 	const float length = std::sqrt(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]);
 	if (length > 1.0f)
@@ -1618,7 +1642,8 @@ void FirstPersonView::spawnShotImpact(const float shotEnd[3], const float from[3
 		{
 			const float start[3] = { shotEnd[0] - direction[0] * back, shotEnd[1] - direction[1] * back, shotEnd[2] - direction[2] * back };
 			float surface[3];
-			if (!visibleSurfaceAlong(start, direction, back + 12.0f, surface))
+			Hit hit;
+			if (!visibleSurfaceAlong(start, direction, back + 12.0f, surface, &hit))
 			{
 				break; // nothing drawn there: the mark stays where the shot ended
 			}
@@ -1631,6 +1656,7 @@ void FirstPersonView::spawnShotImpact(const float shotEnd[3], const float from[3
 					head[axis] = surface[axis] - direction[axis] * 0.3f; // just in front of it
 				}
 				surfaceFound = true;
+				wet = waterHit(hit, direction[2]);
 				break;
 			}
 		}
@@ -1665,6 +1691,20 @@ void FirstPersonView::spawnShotImpact(const float shotEnd[3], const float from[3
 		spawnCorrosion(head, 24, true);
 		return;
 	}
+	// Even with particles off, the water must never acquire a bullet hole.
+	const bool scorch = trail == TRAIL_BEAM || trail == TRAIL_PLASMA || trail == TRAIL_FIRE;
+	if (wet || (!surfaceFound && direction[2] <= 0 && waterTileAt(markAt) >= 0))
+	{
+		if (!_particlesOn || !Options::fpsParticles) return;
+		const Uint8 spray[] = { _colors.rain, _colors.bubble, _colors.snow };
+		_particles.burst(head, 9, P::LIT, P::EFFECT, spray, 3, 10, 28, 1.05f, 160, 1.2f, 0.14f, 0.38f, 2);
+		if (scorch)
+		{
+			const Uint8 steam[] = { _colors.snow, _colors.smoke };
+			_particles.burst(head, 3, P::WISP, P::EFFECT, steam, 2, 2, 6, 1.1f, -5, 1.6f, 0.4f, 0.8f, 2);
+		}
+		return;
+	}
 	const Uint8 debrisColor = debrisColorAt(head);
 	const Uint8 sparkColors[3] = { _colors.spark, _colors.fire[1], _colors.fire[0] };
 	const Uint8 chunkColors[2] = { debrisColor, shadeColor(debrisColor, 2) };
@@ -1680,7 +1720,6 @@ void FirstPersonView::spawnShotImpact(const float shotEnd[3], const float from[3
 	// A puff of dust, slowly rising, for a second or so.
 	_particles.burst(head, 6, P::LIT, P::EFFECT, dustColors, 2, 3, 10, 0.5f, -6, 1.5f, 0.8f, 1.6f, 4);
 	// The mark: a scorch (size 3, 6 shades darker) or a bullet hole (size 1, 4 shades darker).
-	const bool scorch = trail == TRAIL_BEAM || trail == TRAIL_PLASMA || trail == TRAIL_FIRE;
 	addDecal(markAt, scorch ? 3 : 1, scorch ? 6 : 4);
 }
 

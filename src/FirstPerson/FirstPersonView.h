@@ -228,6 +228,9 @@ public:
 		const Uint16 (*lit)[16];        // [z][y], bit x: the voxel is one of the part's lights; null on other models
 		const Uint8 (*exposed)[16][16]; // [z][y][x]: the voxel's open faces (bit per face: +x -x +y -y +z -z), for smooth hull shading
 		Uint8 pulseKind;                // how its lights pulse: 1 small lights, 2 a big lit panel (a lift pad), 0 none
+
+		Uint16 waterGroups() const { return water ? 0xFFFF : stillWater; }
+		bool waterPixel(Uint8 raw) const { return raw && (waterGroups() & (1u << (raw >> 4))); }
 	};
 	/// Wall paint: does a tile's wall part, the model it shows this frame, still stand as the wall a paint was found
 	/// for (that wall's first frame's model), in any frame of its animation? Its rubble doesn't (see findWallPaints).
@@ -1189,7 +1192,7 @@ private:
 	float _smokeBlock = 1.0f / 3.0f, _fireBlock = 1.0f / 3.0f; // sight used up per voxel walked through 1 point of smoke (over fire), voxels
 	float _smokeRgb[3] = { 130.0f, 130.0f, 130.0f };    // the colour of the game's smoke (see smokeRgb)
 	std::vector<float> _depthBuffer;                    // per pixel, how far away what's drawn there is (sprites and effects test against it)
-	std::vector<Uint8> _glowMask;                       // pixels showing something that shines (lit voxels, sparks)
+	std::vector<Uint8> _glowMask;                       // ray glow strength (low two bits) and WaterSurface before effects
 	std::vector<Uint8> _unitVeil;                       // per pixel, how much more see-through smoke may veil the unit seen there (in SeeThroughLevels; 255: no unit)
 	std::vector<Uint8> _smokeVeil;                      // per pixel, how much see-through smoke veils what's seen there this frame (in SeeThroughLevels; up to its cap)
 	std::vector<Uint8> _ownColours;                     // per pixel, 1: a unit's, a body's or an item's picture shows there (futuristic night vision leaves its colours, see washBands); 2: a mark's (a hitbox's outline: every night vision leaves its colours)
@@ -1701,7 +1704,7 @@ private:
 	struct ShadeDetail { Uint8 raw = 0; float shade = 0.0f, flare = 0.0f, point[3] = {}; bool valid = false; };
 	Uint8 shadeHit(Hit &hit, const float rayOrigin[3], const float rayDirection[3], int pixelX, int pixelY, ShadeDetail *detail = nullptr) const;
 	/// What a ray sees after leaving the map: the border tape, the ground, the sky.
-	Uint8 colorOutsideMap(const float rayOrigin[3], const float rayDirection[3], float tExit, int exitAxis, int pixelX, int pixelY, float &depth) const;
+	Uint8 colorOutsideMap(const float rayOrigin[3], const float rayDirection[3], float tExit, int exitAxis, int pixelX, int pixelY, float &depth, bool *water = nullptr) const;
 	/// Where the distance haze begins on land, as a share of the view's reach (setting "Distance haze").
 	float hazeStart() const;
 	/// How much of the distance haze terrain this far away is in (0 none .. 1 all haze).
@@ -2030,7 +2033,7 @@ private:
 	/// Records a sprite standing in the world (see drawSprite).
 	void gpuRecordSprite(const SpriteDraw &draw);
 	/// Records a shade on the ground (see drawGroundShade).
-	void gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, const double *away, double length, Uint8 paint = 0,
+	void gpuRecordGroundShade(const double centre[3], double radius, int steps, float density, bool mark, const double *away, double length, Uint8 paint = 0,
 		double widening = 0.0);
 	/// Records a bullet hole or a scorch mark (see drawDecals).
 	void gpuRecordDecal(double screenX, double screenY, double depth, double markRight, double markUp, double radius, double pixelSpan,
@@ -2244,7 +2247,7 @@ private:
 	/// The outlines over bands of rows taken from the shared counter (a job for runOnAllThreads).
 	void outlineBands();
 	/// Darkens the ground in a soft disc (all of it, or only the screen rows from bandTop up to bandBottom), or paints it a colour.
-	void drawGroundShade(const double centre[3], double radius, int steps, float density, int bandTop = 0, int bandBottom = 1 << 30,
+	void drawGroundShade(const double centre[3], double radius, int steps, float density, bool mark, int bandTop = 0, int bandBottom = 1 << 30,
 		const double *away = nullptr, double length = 0.0, Uint8 paint = 0, double widening = 0.0);
 	/// Draws the top item lying on each discovered tile.
 	void drawFloorItems();
@@ -2615,6 +2618,9 @@ private:
 	bool groundShadeBox(const double centre[3], double reach, double endX, double endY, int &left, int &top, int &right, int &bottom) const;
 	/// Draws the bullet holes, scorch marks and blackened ground.
 	void drawDecals();
+	bool waterHit(const Hit &hit, float directionZ) const;
+	int waterTileAt(const float point[3]) const;
+	void settleDrop(FirstPersonParticles::Particle &drop, const float at[3], int face, int &cloudBudget);
 	/// Setting "Blood trails": draws the blood the wounded left on the floors.
 	void drawBlood();
 	/// Spawns chunks and dust from a destroyed tile part.

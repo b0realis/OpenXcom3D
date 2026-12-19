@@ -204,6 +204,9 @@ const int SmallViewPixels = 320 * 200; // a view of at most this many pixels (th
 
 /// Top of the ground-level floor, in voxels (floors are solid in voxel layers 0-1).
 const float GroundTop = 2.0f;
+/// The ray already writes one byte per pixel. Reserve bit 2 for open water so
+/// marks can stop at the shoreline without another ray or texture (#406).
+enum : Uint8 { GlowBits = 3, WaterSurface = 4 };
 /// The discreet map edge (setting): a small red dot on the floor along the edge every this many
 /// voxels (16 to a tile), this far inside the edge, this big across (voxels).
 const float EdgeDotSpacing = 16.0f, EdgeDotInset = 3.0f, EdgeDotSize = 2.5f;

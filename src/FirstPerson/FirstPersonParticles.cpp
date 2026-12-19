@@ -188,7 +188,7 @@ int FirstPersonParticles::clip(const float from[3], float to[3], const std::func
  * 5 -z: back towards where the drop came from).
  */
 void FirstPersonParticles::update(float elapsedSeconds, const std::function<bool(int, int, int)> &solid,
-	const std::function<void(const Particle &, const float[3], int)> &met)
+	const std::function<void(Particle &, const float[3], int)> &met)
 {
 	// Age, slow down and move each particle.
 	for (auto &particle : _particles)
@@ -251,6 +251,8 @@ void FirstPersonParticles::update(float elapsedSeconds, const std::function<bool
 				next[axis] = std::round(next[axis]);
 				met(particle, next, face);
 				particle.stain = 0;
+				// A drop absorbed by water no longer bounces.
+				if (particle.kind != CHUNK || particle.age >= particle.life) break;
 			}
 			if (face == 4)
 			{
