@@ -46,13 +46,13 @@ CHAPTERS = [
          ('Installation', 'The X-Com Files is a separate campaign using your UFO data. Check the mod’s engine requirement before upgrading, then select the campaign and enable OpenXcom3D in Mods.'),
      ], 'Press Ctrl+B on the map to read the mission briefing again. When a case sends you to an unfamiliar site, start by checking the objective.', 'Campaigns,Dossiers,Mods,Scanner,Solarius Scorch,The X-Com Files'),
     ('twots', 'The World of (Terrifying) Silence',
-     'In Nord’s expansion for Terror from the Deep, a drop of alien acid can travel through seawater and cling to a diving suit. Watch the bubbles after a hit. They may be your first warning that the suit is still corroding.',
-     'twots-turtle.png', 'The Turtle in first person. Each row shows a different mount from eight directions. Switch Voxel units off to see these sprites.', [
-         ('Your first dive', 'Install TFTD and extract TWoTS so that mods/TWoTS/metadata.yml is inside your profile. On Mac you can also use the mods folder beside the app. Oxce3D was tested with TWoTS 2.8.'),
-         ('Start the game', 'Use Play-TWoTS.command on Mac, Play-TWoTS.bat on Windows or ./play-twots.sh on Linux and Steam Deck. For an AppImage, add --twots to the command.'),
-         ('After an acid hit', 'With particles on, look for splashes at impact, then green droplets on land or rising bubbles underwater. The Chemical Neutralizer works underwater. A fatal coating can leave a charred body with Gore enabled.'),
-         ('Infinite Gauss', 'The optional XcomUtil add-on supplies the three original Gauss weapons. Pack the right clips for the TWoTS automatic and sniper variants even when the add-on is active.'),
-     ], 'The launcher keeps saves in xcom2-twots and settings in twots/options.cfg. To continue an older TWoTS campaign, copy its save into xcom2-twots. Leave the original in place.', 'Acid,Chemical Neutralizer,Infinite Gauss,TWoTS,Turtle'),
+     'A splash on the suit. A stream of green bubbles. In Nord’s expansion for Terror from the Deep, the danger can linger after the shot. Bring a Chemical Neutralizer on the dive.',
+     'twots-turtle.png', 'The Turtle from eight angles, one mount per row. Turn off Voxel units to see these sprites in first person.', [
+         ('Your first dive', 'Install TFTD and check for mods/TWoTS/metadata.yml. On Mac the mods folder beside the app also works.'),
+         ('Start the game', 'Run Play-TWoTS.command on Mac, Play-TWoTS.bat on Windows or ./play-twots.sh on Linux. Add --twots to the AppImage or to ./play-deck.sh on Deck.'),
+         ('Acid on the suit', 'With particles on, look for a splash, then green droplets on land or bubbles underwater. The neutralizer works underwater. A fatal coating can leave a charred body with Gore on.'),
+         ('Infinite Gauss', 'XcomUtil can give the three original Gauss weapons unlimited ammo. The TWoTS automatic and sniper variants still need clips.'),
+     ], 'The launcher keeps saves in xcom2-twots and settings in twots/options.cfg. To continue an older campaign, copy its save into xcom2-twots.', 'Acid,Chemical Neutralizer,Infinite Gauss,TWoTS,Turtle'),
     ('setup', 'Install and upgrade',
      'Extract each release into a new, empty folder. Never unpack it over OpenXcom, OXCE, an older OpenXcom3D build or a mod bundle such as X-Piratez. Supply your own UFO or TFTD data.',
      '', '', [
@@ -63,7 +63,7 @@ CHAPTERS = [
          ('Original data', 'Let the launcher find your Steam installation. If it misses a game, supply a UFO or TFTD folder in the profile. GEODATA, GEOGRAPH and MAPS should be directly inside it.'),
          ('Mods', 'Place the extracted mod folder under mods in your profile. Check that metadata.yml is just inside the mod folder. Enable the matching game or mod and OpenXcom3D in the Mods screen.'),
          ('Upgrading', 'Back up your profile first. Start the new launcher once. If it creates a fresh profile, copy your campaign saves and install the matching mods. Leave the new mods/OpenXcom3D intact.'),
-     ], 'Keep the old folder if the launcher links to UFO or TFTD data there. Check Mods and load a copy of your save before continuing.', 'AppImage,Downloads,Game data,Installation,Linux,macOS,Mods,Profiles,Upgrading,Windows'),
+     ], '“Possible mixed install” means the launcher found another engine or extra game files in the release folder. OK only closes the message. Extract the package into a clean folder. Keep the old folder if it holds your original data.', 'AppImage,Downloads,Game data,Installation,Mixed install,Linux,macOS,Mods,Profiles,Upgrading,Windows'),
     ('profiles', 'Find your saves and mods',
      'The program, the original game data and your profile do different jobs. The profile is the part to keep when you replace the program.',
      '', '', [
@@ -99,7 +99,7 @@ CHAPTERS = [
      'map_camera.png', 'Ondrej Masek sees the fence through the open ramp. Enable Map camera for the inset at the upper left.', [
          ('Enter the view', 'Press F8 or V, or click 3D. Move the mouse. Find your landmark and check its direction on the compass. Home looks straight ahead again.'),
          ('Take one step', 'Tap W and watch the time units (TU) change. A and D step sideways. S moves back. K kneels or stands.'),
-         ('Use the interface', 'C or middle click frees the cursor. A blue hint shows how to look again (C) or return to the map (F8). H shows the classic lower panel.'),
+         ('Use the interface', 'C or middle click frees the cursor. The blue hint shows your bindings. C resumes looking and F8 opens the map by default. On Deck use R3 and Menu.'),
          ('Change soldier', 'Tab advances through the squad. Return to the map with F8 or V. It centres on the selected soldier. Backspace ends the turn for the whole squad.'),
      ], 'Try the turn twice. Use F5 to save before the first step, then F9 to reload where the campaign rules allow it. Try the same move on the map and compare the cost.', 'Briefing,Cursor,End turn,F8,First person,Map camera,Quick save,Time units'),
     ('soldier-hud', 'Read the soldier’s display',
@@ -109,8 +109,8 @@ CHAPTERS = [
          ('Squad strip', 'The highlighted number marks your soldier. Click a number to switch soldiers. Hover with the pointer free to inspect a card.'),
          ('Enemy list', 'These numbered contacts are separate from the squad strip. Press 1 to 9, or 0 for the tenth, to look toward a visible contact.'),
          ('Action readout', 'SNAP is selected. The display gives a 40% chance and a cost of 10 TU. Ondrej has 60 TU left, shown in green at bottom left.'),
-         ('Soldier panel', 'R and L identify the two hands. The lower bars show the soldier’s condition. On this screen both hands say “no clips”.'),
-     ], 'Press ] once to hide the 3D display, again for a clean picture, and a third time to restore it. If the classic lower panel is in the way, toggle H.', 'Ammunition,Compass,Contacts,Cursor,Enemy list,HUD,Inventory,Soldier card,Squad strip,Time units'),
+         ('Soldier panel', 'R and L identify the two hands. Scaled bars adjust separately. A soldier with 150 of 200 health has a three-quarter bar. Other soldiers keep their scale.'),
+     ], 'Press ] once to hide the 3D display, again for a clean picture, and a third time to restore it. If the classic lower panel is in the way, toggle H.', 'Ammunition,Compass,Contacts,Cursor,Enemy list,HUD,Inventory,Soldier card,Squad strip,Stat bars,Time units'),
     ('map-view', 'Read the map in 3DIso',
      'Turn on 3DIso in 3D View to rotate the battlefield while retaining the familiar tactical commands. The numbered squad buttons and the classic lower panel still work.',
      '3diso-hud-tftd.png', 'In this TFTD mission the small yellow arrow picks out the selected aquanaut near the hatch.', [
@@ -118,11 +118,11 @@ CHAPTERS = [
          ('Squad strip', 'Select a numbered soldier or use the arrows at the ends. Press V for that soldier’s view. Alt shows the facing of visible units.'),
          ('Reset or swap art', 'F11 or the axis button resets a changed view. At the original angle and zoom, press again to switch art for this battle. 3DIso art sets the next battle’s default.'),
          ('Floor controls', 'Use the level arrows or roll the wheel to change floors. Ctrl + wheel zooms at the pointer. In FREE, right-drag also tilts the view.'),
-     ], 'If a roof hides the room, lower the displayed floor. Single-level view hides downed markers from other floors.', '3DIso,Alt,Camera rotation,F11,Floors,FREE,Zoom'),
+     ], 'Lower the displayed floor to see under a roof. Turn on 3DIso smooth jumps to glide between soldiers and events. Keyboard and edge scrolling stay smooth either way.', '3DIso,Alt,Camera rotation,F11,Floors,FREE,Smooth jumps,Zoom'),
     ('movement', 'Plan a move',
      'The path preview shows the cost before you commit. By default you see the time and energy costs without arrows. You can change each of these three settings independently.',
      'readiness-3diso.png', 'The red message explains why the route stops here. The selected aquanaut cannot reach this tile this turn.', [
-         ('Preview a route', 'Click the destination once to see the route and again to confirm. Change the three switches separately in Options → Battlescape → Path Preview.'),
+         ('Preview a route', 'Click once for the route. Steps you cannot afford turn red in 3DIso. Click again to confirm. Adjust the display under Options → Battlescape → Path Preview.'),
          ('Keep a reserve', 'Hold apostrophe (\') in 3DIso, or toggle TU on the tactical map. Green keeps the reserve. Dashed amber spends it. A red cross marks an unreachable destination.'),
          ('Check the squad', 'Enable Soldier readiness under 3D View → Settings. Blue shows the reserve. Green turns yellow at a quarter of base TU free. An empty cartridge means the active item is empty.'),
          ('Read the numbers', 'With 42 TU left and 18 reserved, you have 24 to spend. A route costing 26 is affordable, but it uses 2 of the reserve. Check Energy as well.'),
@@ -160,13 +160,22 @@ CHAPTERS = [
          ('On the map', 'With 3DIso, hold Shift for one precise shot. Ctrl+Shift remains available for supported spray actions. Alt controls the camera.'),
      ], 'R reloads and I opens inventory. A mod can change the actions, costs and equipment available to a unit.', 'Accuracy,Aiming,Crosshair,Exact aim,Hands,Inventory,Reload,Scope,Trajectory'),
     ('friendlies', 'Friendly fire?',
-     'Look above and left of the crosshair. Blue “Friendly fire?” warns of a teammate at risk. A yellow triangle with a black explosion means your own soldier is in the blast area.',
+     'In first person, look just above the crosshair before you fire. The blue warning asks you to check a teammate. The yellow triangle asks you to check your own position.',
      'friendly-fire.png', 'Look just above the range reading. A teammate is in the projected path even though the trajectory line is hidden.', [
          ('Direct path', 'The game checks where the projected shot stops. An intervening wall can stop it before a teammate. With paired shots the other hand’s path is checked too.'),
          ('Blast area', 'The triangle takes priority if both you and a teammate are at risk. Check the impact floor before firing. A single square of a large unit can be enough.'),
          ('Limits', 'Cover can reduce damage. Scatter, chain reactions and effects on other floors can reach beyond the preview. You decide whether to fire.'),
          ('Change it', 'Open 3D View → Advanced → HUD → Friendly fire warning. It starts on and works independently of the laser and blast ring. A clean HUD hides it.'),
-     ], 'If the text appears, release the cursor or return to the map to check who is in front. You can change the order without paying an extra confirmation cost.', 'Blast radius,Crosshair,Friendly fire,HUD'),
+     ], 'Press C to check the squad strip or F8 to inspect the line from above. Resume mouse look with C. The warning never spends TU or adds a confirmation click.', 'Blast radius,Crosshair,Cursor,Friendly fire,HUD,Warnings'),
+    ('blast-preview', 'How far will the blast reach?',
+     'The shot clears the hatch. Will the aquanaut clear the explosion? Find the soldier under the yellow arrow and follow the orange line behind their boots.',
+     'blast-comparison', 'Both previews use the same impact point and radius in 3DIso. Switching to Bubble reveals the height of the blast.', [
+         ('Set the preview', 'Open Options → 3D View → Advanced → HUD → Blast radius. Choose Ring, Bubble or Off. Aim in first person or 3DIso with a grenade, proximity grenade, rocket or explosive round.'),
+         ('Ring', 'Trace the line along the floor. The game uses the loaded round and its remaining power at the predicted impact. Try moving the aim point away from the ramp until the line clears your squad.'),
+         ('Bubble', 'A low dome makes the height easier to judge. Bright lines mark where it meets terrain and units. A gap in the rim can mean an object cuts across it. Check the floor above and below.'),
+         ('Read the colour', 'Orange marks high explosive, green plasma and red laser or fire. Smoke and stun use grey. A different load can change both the colour and the reach.'),
+         ('Off', 'Hides the shape. You can keep the separate Friendly fire warning on. The blast preview also works with the trajectory line hidden.'),
+     ], 'The outline estimates reach in the open. Cover can stop damage, a miss can move the impact, and an exploding tank can start a second blast. Check the surroundings before you fire.', '3DIso,Blast radius,Bubble,Explosives,Friendly fire,Grenades,HUD,Ring,Rockets'),
     ('wheel', 'The command wheel',
      'Use the mouse or the Steam Deck’s left pad to open the eight commands. Highlight an action to check its cost and how much time you would have left.',
      'desktop-wheel.png', 'Here Aimed costs 34 TU and leaves 23. Choosing a mode is separate from confirming the action.', [
@@ -180,9 +189,9 @@ CHAPTERS = [
      'ufo_motion_scanner.png', 'The motion scanner has a display of its own. The optional live mode keeps updating it as the battle advances.', [
          ('Find an action', 'Q opens the left hand and E opens the right. G cycles usable hands and any built-in equipment. A vehicle or a mod creature can have actions even with empty hands.'),
          ('Inventory', 'I opens the inventory. Check the item’s location and the TU cost before moving it. R requests a compatible reload. To choose a particular ammunition type yourself, use the inventory.'),
-         ('Two hands', 'Akimbo pairs one-handed guns in 1H or any compatible pair in Full. Volley fires both together. Otherwise the guns alternate. Y switches back to one gun for aiming.'),
-         ('Scanner', 'A normal scan is a snapshot of movement. Live motion scanner keeps the display active as you move and through the other side’s turn. The X-Com Files attack dog can use its built-in scanner from the upper-right menu.'),
-     ], 'A wheel sector can take you to inventory when the item is still in a pack. Move the item to a usable slot, close inventory and check the new action before continuing.', 'Akimbo,Ammunition,Attack dog,Hands,Inventory,Motion scanner,Reload,The X-Com Files'),
+         ('Two hands', '1H pairs one-handed guns. Full also permits two-handed guns. Both need Snap or Auto. Straight shots alternate unless Volley sends both together. Arcing shots fire in sequence.'),
+         ('Scanner', 'Live motion scanner keeps the screen active through the enemy turn. The X-Com Files attack dog uses the top-right menu. After a scan, hold Alt on the map this turn. Yellow arrows mean above or below. A diamond means this floor.'),
+     ], 'In first person, Y toggles your chosen Akimbo mode. On the map, Ctrl+Shift+click a weapon to cycle through volley, alternating fire and off. The marks also apply to reaction fire.', 'Akimbo,Alt,Ammunition,Attack dog,Hands,Inventory,Motion scanner,Reload,The X-Com Files,Volley'),
     ('casualties', 'When someone goes down',
      'A body on the ground can be an unconscious squad member. Check the unit information and the hit log before you decide what happened.',
      'ufo_medikit_teammate.png', 'Medi-kit selected in first person. The name beside the crosshair identifies the intended patient.', [
@@ -197,7 +206,7 @@ CHAPTERS = [
          ('Steady camera', 'Under Options → Advanced → OXC → Battlescape, set Projectile camera to Fixed to keep the view still. Hold Alt when confirming a shot for a single fixed action.'),
          ('Track a burst', 'Smart leaves visible targets in place. For a distant target it moves once and returns once. Pan to keep the new view. Classic follows individual rounds.'),
          ('Read the log', 'Ctrl+H opens hit history. Ctrl+Alt+H opens the turn diary. On Deck press R5 for hit history. Detailed hit log distinguishes knockouts, kills and obliterations.'),
-         ('Kill feed', 'The top-right feed moves below an open card. A known weapon appears before the gold Zs on a knockout. Thanks to tapahob.'),
+         ('Kill feed', 'The feed clears camera cards and readiness bars. It names allies and civilians when the mod supplies a type. Gold Zs mean a knockout.'),
          ('Aftermath', 'Gore offers Basic stains, spray and charring. Add underwater blood with +Water, visor splashes with +Lens or both with All. Check the floor below for fallen bodies.'),
      ], 'For less camera movement, start with Fixed. You can also reduce the helmet camera’s signal effects under Camera artifacts.', 'Alt,Camera cards,Camera tracking,Diary,Gore,Hit log,Kill feed,Projectile camera'),
     ('seabed', 'Below the surface',
@@ -223,7 +232,7 @@ CHAPTERS = [
          ('Voxel units', 'Models come from sprite poses. Circle a Krab to see its claws or watch Locusts and Swarmids fly in a cloud. The first models can take a few seconds to appear.'),
          ('On the map', 'For voxel models in 3DIso, enable 3DIso 3D effects as well. The models work at every rotation with either 3DIso art setting. Classic iso keeps its sprites.'),
          ('Hitboxes', 'Realistic hitboxes controls the shape the game tests for a hit. Changing the unit artwork alone leaves this setting untouched.'),
-     ], 'Compare the two views from the same spot. Change only Voxel units. F11 controls the map artwork at the original 3DIso angle.', '3DIso,Coelacanth,Hitboxes,Krab,Lobster Man,Sprites,TFTD,Turrets,Vehicles,Voxel units,X-Piratez'),
+     ], 'Compare the two views from the same spot. Change only Voxel units. F11 controls the map artwork at the original 3DIso angle.', '3DIso,Coelacanth,Hitboxes,Krab,Lobster Man,Locusts,Sprites,Swarmids,TFTD,Turrets,Vehicles,Voxel units,X-Piratez'),
     ('vehicle-views', 'Vehicles and turrets',
      'Which way is the Coelacanth facing? Find the small wheels at the front and the large wheels at the back. The turret can point in a different direction.',
      'vehicle-turn', 'TFTD’s Coelacanth in first person with sprites selected. In the lower pair the hull faces you in both views.', [
@@ -239,14 +248,24 @@ CHAPTERS = [
          ('Other presets', 'XMbl enables 3DIso, weather, voxel units and obstacle flashes. F lights the cursor in 3DIso. Render scale starts at 50%. FullQoL adds conveniences. FPS changes movement and aiming.'),
          ('Preview', 'Choose Recommended game options to compare your values with the proposed ones. They include map scales and path costs. Mod-locked settings stay untouched.'),
          ('Apply and undo', 'Apply changes the listed entries. Choose Undo to review the last changes and Restore to reverse them. Later manual edits are preserved. Save with OK or discard edits with Cancel.'),
-         ('HUD', 'Soldier readiness is on the first settings page. In Advanced, find Friendly fire warning under HUD. HUD icon style can follow the view with Respective or use OXCE or 3D throughout.'),
+         ('HUD', 'Edge Scroll and Soldier readiness are on the first settings page. Under Advanced → HUD, Respective uses icons suited to the current view. OXCE or 3D forces one style everywhere.'),
          ('Scroll lists', 'Click a scrollbar arrow for one row or hold it to repeat. Right-click for the end of the list in that direction. Check Controls if a default shortcut does something else.'),
-         ('Map or camera', 'Live command feed (debug) replaces iso. On the drone, choose ISO then 3D for 75% or 50%. Arrows turn 90°. The diamond resets the view. Maximise for FREE. The first-person HUD toggles hand and action details.'),
-     ], 'After choosing a gameplay preset, check the rendering options before adjusting performance. Use the same save to compare settings.', 'Advanced options,Controls,HUD,Presets,Recommended game options,Settings,Undo,XMbl'),
+         ('Search', 'Type part of a setting name to narrow the list. Try “blast” to find Blast radius. Clear the search to see its neighbours again.'),
+     ], 'Change one option at a time and replay the same save. If you like the result, keep it before trying the next change. Applying a preset can change several options at once.', 'Advanced options,Controls,Edge Scroll,HUD,Presets,Recommended game options,Settings,Undo,XMbl'),
+    ('live-feed', 'The live command feed',
+     'Under 3D View → Advanced → Cheats, enable Live command feed (debug) to replace the map with four windows. Switch it off to restore the map.',
+     'command-feed-tftd.png', 'Olivia King has 64 TU. Her harpoon costs 22 TU for a Snap shot. Find her yellow name below, then check the line past the pillars in her camera above.', [
+         ('Squad', 'Select a soldier at upper left. The square expands or restores the current Squad, Inventory or Hit Log tab. INV opens the full inventory.'),
+         ('Soldier', 'Click the upper-right view to take control. FEED brings you back. HUD toggles the weapon and ammo strip here and in the enlarged drone.'),
+         ('Drone', 'The lower-left camera follows your soldier. Pan to detach it and press FOLLOW to return. ISO gives a colour map with the classic HUD.'),
+         ('Rotate the map', '3D cycles through 75%, 50% and classic. Arrows rotate by 90°. The diamond resets the map. Right-click to turn the soldier.'),
+         ('Tactical map', 'Use the lower-right view to check the whole squad. Press OK to return from the enlarged map.'),
+     ], 'Click the 3DIso drone’s square to enlarge it, then press FREE. Right-drag to turn and tilt, middle-drag to pan and scroll to zoom. Ctrl+scroll changes levels. Restoring the window ends FREE.', '3DIso,Command feed,Drone,FREE,Hit log,HUD,Inventory,Tactical map'),
     ('speed', 'Image quality and frame rate',
      'Resolution and render scale affect the amount of work needed for a frame. The Geoscape and Battlescape scales also affect the size of the interface. Check which setting you are changing.',
-     'performance-panel.png', 'This paced test illustrates the readings. Compare your own results at the same spot in a save.', [
-         ('Measure', 'Press F7 twice. Compare average frame time with MAX, the longest frame in the same sample. GPU DIRECT keeps the picture on the GPU. GPU READBACK copies it to the CPU.'),
+     'performance-panel.png', 'In this test, a frame averaged 24.1 ms and the slowest took 27 ms. Compare readings at the same spot in a save.', [
+         ('Measure', 'Press F7 once for FPS, twice for details and again to hide it. The line sits below an open inset. MAX is the slowest frame in the sample. A large gap above the average can explain a hitch.'),
+         ('Renderer', 'GPU DIRECT presents from the graphics card. GPU READBACK copies the frame to the CPU. The last two readings show resolution and effective render scale.'),
          ('GPU detail', 'Medium uses Display at 67% render scale. High uses 100% and adds lighting effects. If motion slows, try Auto or a lower render scale before reducing the interface size.'),
          ('Large battles', 'In X-Piratez’s Chem Town, linked explosions can slow the simulation even at lower resolutions. Leave Instant chain explosions off to spread the work across frames.'),
          ('Steam Deck', 'The launcher targets 1280×800 handheld or 1920×1080 with a Full HD primary display. Restart after docking. Use --handheld or --1080p to force the output.'),
@@ -306,9 +325,9 @@ CHAPTERS = [
          ('No wheel', 'Use Shift+Q during your turn with a playable soldier selected. Close other menus first. On Deck, verify the template on the Steam shortcut that actually starts the game.'),
          ('Cannot click', 'C or the middle button releases the first-person cursor. R3 does the same on a controller. Return the sticks and triggers to neutral after changing views.'),
          ('Missing bubbles', 'In TFTD, set Particles to All for the ambient underwater effect. The Effects setting can still show bubbles attached to a tile or a unit.'),
-         ('Build ID', 'The menu shows the last two characters after the version. Find the full OpenXcom3D build ID in openxcom.log or the game’s -version output.'),
+         ('Build ID', 'Here, c5 is the end of the build ID. Two builds can share a suffix. Find the full ID in openxcom.log or with -version.'),
          ('Report a problem', 'Include your platform, mod version, steps and screenshot. For slowdowns, include the detailed F7 line. Review openxcom.log for private paths before sharing it.'),
-     ], 'For a reproducible report, open the same save twice and change just one setting. Keep the original save and share a copy only after checking it for personal information.', 'Bubbles,Game data,Path preview,Reports,Troubleshooting'),
+     ], 'For a reproducible report, open the same save twice and change just one setting. Keep the original save and share a copy only after checking it for personal information.', 'Bubbles,Build ID,Game data,Path preview,Reports,Troubleshooting'),
     ('keyboard', 'Keyboard at a glance',
      'The diagram follows a US keyboard with the default bindings. The highlighted keys are a starting set for first person. The two tables after the mouse diagram cover the remaining shortcuts.',
      'keyboard', 'First-person controls. The number row can turn your view towards a numbered contact.', [
@@ -370,18 +389,42 @@ CHAPTERS = [
          ('Ctrl+B  /  U', 'Mission briefing on the map or the UFOPaedia.'),
          ('R  /  Backspace', 'Request a reload or end your turn.'),
          ('F5  /  F9  /  F7', 'Quick save, quick load or cycle the frame counter.'),
-     ], 'The alphabetical index is on the last page. For the full set of optional bindings, search the online play guide for the action name.', 'Alt,Ctrl+H,F7,HUD,Quick load,Quick save,Shift+Q,Shortcuts'),
+     ], 'Use the alphabetical index before the gallery. For optional bindings, search the online play guide for the action name.', 'Alt,Ctrl+H,F7,HUD,Quick load,Quick save,Shift+Q,Shortcuts'),
     ('sources', 'Credits and further reading',
      'OpenXcom3D team · b0realis, mumble, tapahob\nSpecial thanks to our testers, Spinx42 and SufferNot. Without them we’d be nowhere.',
-     'piratez_earth_orbit.png', 'Earth from orbit in X-Piratez. This view also supplies the cover of this manual.', [
+     'piratez_earth_orbit.png', 'Earth from orbit in X-Piratez. This view also appears on the cover.', [
          ('Contributors', 'Thanks to MicroProse, the OpenXcom and OpenXcom Extended teams, the mod authors and artists, and the players who sent saves and reports. tapahob contributed the Counter-Strike-style kill feed in pull request #314.'),
          ('The archives', 'The account of the Geneva meeting comes from the UFO Defense manual. The second campaign draws on the Terror from the Deep manual. The creature notes are paraphrased from the two games’ UFOPaedia entries. The Triton logbook line is original to this guide.'),
-         ('Field illustrations', 'The unit plates show OpenXcom3D 1.20 sprites and voxel models. The Lobster Man and Coelacanth come from Terror from the Deep. The Krab comes from X-Piratez.'),
+         ('Field illustrations', 'The campaign pages feature artwork by the original game and mod artists. The unit plates show sprites and voxel models from UFO, TFTD, X-Piratez and TWoTS. The gallery pairs two field captures from each campaign.'),
      ], 'For corrections, give the page number, game version and mod name. The project is at github.com/b0realis/OpenXcom3D.', 'Credits,Kill feed,Lore,OpenXcom Extended,Reports,tapahob'),
 ]
 
 
 # The order here also sets the tabs in the printed margin and the chapter directory.
+# Two full frames per campaign. Keep the captions under the images on paper and on a phone.
+GALLERY = (
+    ('gallery-ufo', 'UFO: Enemy Unknown', 'UFO,Airburst,Grenades', (
+        ('gpu_street_114.png', 'Last light', 'The street lamps have come on. The white centre line leads straight to a crossing where smoke hides the far pavement.'),
+        ('airburst.png', 'Above the rooftops', 'A grenade bursts above a garden fence. With airbursts on in Doom mode, a grenade explodes in mid-air if its fuse runs out before it lands.'),
+    )),
+    ('gallery-tftd', 'Terror from the Deep', 'TFTD,Chain explosions', (
+        ('3diso-rotated-tftd.png', 'Inside an alien sub', 'Rotate the map to look past the near wall. Follow the orange floor panels from the entrance into the central chamber.'),
+        ('tftd-wreck.png', 'The wreck', 'One explosion sets off another along the sunken aircraft. The wing gives a sense of how far the chain has travelled.'),
+    )),
+    ('gallery-piratez', 'X-Piratez', 'X-Piratez,Chem Town,Chryssalid', (
+        ('piratez-tanks.png', 'Chem Town', 'Look at the row of tanks behind the steelwork. One hit starts a chain of blasts across the courtyard.'),
+        ('piratez-rush.png', 'Too close', 'Two Chryssalids close in across the sand. The muzzle flash lights up the nearer one. Keep an eye on the second.'),
+    )),
+    ('gallery-xcf', 'The X-Com Files', 'The X-Com Files,Swarmids,Rockets', (
+        ('xcf-swarm.png', 'Contact in the corridor', 'The red shapes around the light are Swarmids. In voxel mode you can pick out individual creatures as they spread across the passage.'),
+        ('xcf-clearing.png', 'A clearing in the jungle', 'A rocket detonates among the trees. From the map you can see how the canopy breaks up the line of fire.'),
+    )),
+    ('gallery-twots', 'The World of (Terrifying) Silence', 'TWoTS,Locusts', (
+        ('twots-locusts.png', 'Along the seawall', 'Locusts stand out against the grey wall. Each insect casts a tiny silhouette. Try turning the map a quarter turn to see how far the swarm extends.'),
+        ('twots-ruins.png', 'The sunken colonnade', 'A squadmate passes close on the left. Look past the muzzle for two more divers among the columns.'),
+    )),
+)
+
 SECTIONS = (
     ('two-wars', 'Five campaigns'),
     ('setup', 'Getting started'),
@@ -391,6 +434,7 @@ SECTIONS = (
     ('inside-oxce', 'Inside the engine'),
     ('handheld', 'Controllers and support'),
     ('keyboard', 'Reference'),
+    ('gallery-ufo', 'Mission gallery'),
 )
 
 # Label centres and the features they point to, measured on the 1280 by 800 captures.
@@ -426,12 +470,12 @@ LINKS = {
                 ('Terror from the Deep manual', 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/7650/manuals/manual_en.pdf'),
                 ('Pull request #314', PROJECT + '/pull/314')],
 }
-NOTES = {'twots': 'Campaign saves', 'two-wars': 'Where to begin', 'movement': 'Controls', 'friendlies': 'Limit of the warning',
+NOTES = {'blast-preview': 'Before you fire', 'kit': 'Pairing weapons', 'preferences': 'Trying a preset', 'live-feed': 'Free camera', 'setup': 'Installation warning', 'twots': 'Campaign saves', 'two-wars': 'Where to begin', 'movement': 'Controls', 'friendlies': 'Limit of the warning',
          'field-files': 'From the archives', 'handheld': 'Steam Input', 'seabed': 'Triton logbook  /  Fiction', 'trouble': 'Reproduction',
          'travel-keys': 'Optional binding', 'action-keys': 'More shortcuts', 'sources': 'Correspondence',
          'profiles': 'Missing campaign?', 'campaign-loop': 'Back at base', 'speed': 'Reporting a slowdown',
          'map-view': 'Check the floor', 'first-turn': 'Practice run', 'vehicle-views': 'Time units',
-         'field-files': 'From the archives', 'models': 'Try both views'}
+         'models': 'Try both views'}
 
 
 # The Deck reverses the two menu shortcuts used on standard gamepads.
@@ -524,7 +568,7 @@ CAMPAIGNS = {
     'two-wars': ('1999', 'Earth', 'MicroProse  /  1994'),
     'deep-war': ('2040', 'The oceans', 'MicroProse  /  1995'),
     'piratez': ('2601', 'Occupied Earth', 'UFO mod  /  X-Piratez'),
-    'twots': ('2.8', 'The oceans', 'TFTD mod  /  Nord'),
+    'twots': ('TWoTS', 'Terror from the Deep', 'Nord  /  Version 2.8'),
     'x-files': ('1996', 'Global Investigation Bureau', 'UFO mod  /  The X-Com Files'),
 }
 
@@ -563,13 +607,41 @@ def unit_figure(key, caption):
     return f'<figure class="unit-plate">{art}<figcaption>{escape(caption)}</figcaption></figure>'
 
 
+def enlargement(photo, x, y, w, h, alt):
+    """Show a detail of a 1280 × 800 frame without storing a second image."""
+    return (f'<div class="enlargement" style="aspect-ratio:{w}/{h}">'
+            f'<img src="img/guide/{photo}" alt="{escape(alt)}" '
+            f'style="width:{128000/w:.4f}%;left:{-100*x/w:.4f}%;top:{-100*y/h:.4f}%"></div>')
+
+
 def illustration(key, photo, caption):
+    if photo == 'blast-comparison':
+        plates = ''.join(
+            f'<div><b>{mode}</b>{enlargement("blast-" + mode.lower() + ".png", 520, 257, 440, 270, alt)}</div>'
+            for mode, alt in [('Ring', 'The orange line on the seabed passes behind the aquanaut.'),
+                              ('Bubble', 'A translucent dome covers the same area and intersects the divers.')])
+        hint = enlargement('free-cursor.png', 440, 298, 400, 138, 'Blue cursor reminder and yellow blast warning')
+        return (f'<figure class="blast-plate"><div class="art-pair">{plates}</div>'
+                f'<figcaption>{escape(caption)}</figcaption></figure>'
+                f'<figure class="instrument">{hint}<figcaption><b>Training display</b> The triangle warns that '
+                'you are inside the predicted blast. The blue text means the cursor is free. Press C to look '
+                'around or F8 to return to the map.</figcaption></figure>')
+    if key == 'trouble':
+        version = enlargement('build-id.png', 450, 265, 400, 92, 'Version and two-character build code on the main menu')
+        return (f'<figure class="instrument">{version}<figcaption><b>Build identification</b>'
+                'Include both the version number and the last two characters shown beside it when reporting a problem.'
+                '</figcaption></figure>')
     if photo in ('field-guide', 'unit-pairs', 'vehicle-turn'):
         return unit_figure(key, caption)
     if key in CAMPAIGNS:
         year, place, source = CAMPAIGNS[key]
-        return (f'<figure class="campaign"><div class="insignia"><img src="img/guide/{photo}" alt="{escape(caption)}"></div>'
-                f'<div class="timeline"><b>{year}</b><span>{place}</span><span>{source}</span></div>'
+        art = f'<img src="img/guide/{photo}" alt="{escape(caption)}">'
+        timeline = f'<div class="timeline"><b>{year}</b><span>{place}</span><span>{source}</span></div>'
+        if key == 'twots':
+            cover = '<img src="img/guide/twots-campaign.jpg" alt="The World of Terrifying Silence campaign artwork">'
+            return (f'<figure class="campaign"><div class="dive">{cover}{timeline}</div>{art}'
+                    f'<figcaption>{escape(caption)}</figcaption></figure>')
+        return (f'<figure class="campaign"><div class="insignia">{art}</div>{timeline}'
                 f'<figcaption>{escape(caption)}</figcaption></figure>')
     if photo in ('keyboard', 'mouse', 'stack'):
         art = {'keyboard': keyboard_diagram, 'mouse': lambda: MOUSE, 'stack': engine_diagram}[photo]()
@@ -596,11 +668,8 @@ def illustration(key, photo, caption):
         marks = '<svg aria-hidden="true" viewBox="0 0 1280 800">' + ''.join(symbols) + '</svg>'
     detail = ''
     if key in DETAILS:
-        x, y, w, h, alt = DETAILS[key]
-        # Draw from the same file twice so the unmarked original stays available on the web.
-        detail = (f'<div class="detail"><div style="aspect-ratio:{w}/{h}">'
-                  f'<img src="{path}" style="width:{128000/w:.4f}%;left:{-100*x/w:.4f}%;top:{-100*y/h:.4f}%" alt="{escape(alt)}">'
-                  f'</div><span>{escape(alt)}</span></div>')
+        detail = (f'<div class="detail">{enlargement(photo, *DETAILS[key])}'
+                  f'<span>{escape(DETAILS[key][-1])}</span></div>')
     return (f'<figure class="{"with-detail" if detail else "scene"}">'
             f'<div class="picture"><img src="{path}" alt="{escape(caption)}">{marks}</div>'
             f'{detail}<figcaption>{escape(caption)}</figcaption></figure>')
@@ -608,8 +677,16 @@ def illustration(key, photo, caption):
 
 def manual():
     entries = [(key, title) for key, title, *_ in CHAPTERS] + [('manual-index', 'Alphabetical index')]
+    index_number = len(entries)
+    entries.extend((key, title) for key, title, *_ in GALLERY)
     index = {}
-    last = len(entries) + 2
+
+    def add_terms(terms, num, key):
+        for term in terms.split(','):
+            index.setdefault(term, []).append((num+2, key))
+
+    # The unnumbered back cover follows the last gallery page.
+    page_count = len(entries) + 3
     parts = ['<section id="manual" class="gutter" aria-label="Player manual"><div class="col">']
 
     def folio(number):
@@ -617,9 +694,10 @@ def manual():
                 f'<span>Player manual &nbsp; / &nbsp; 1.20</span><strong>{number:02}</strong></div>')
 
     parts.append(f'''<div class="sheet cover">
-<div class="cover-rail"><img src="img/logo/icon-256.png" alt=""> <span>OpenXcom Extended</span><b>Field edition &nbsp; / &nbsp; 1.20</b></div>
-<div class="mast">OpenXcom<span>3D</span></div>
-<div class="cover-sub">Player manual</div>
+<div class="cover-rail"><span>OpenXcom Extended</span><b>Field edition &nbsp; / &nbsp; 1.20</b></div>
+<div class="cover-title"><div><div class="mast">OpenXcom<span>3D</span></div>
+<div class="cover-sub">Player manual</div></div>
+<img src="img/logo/openxcom3d_logo.png" alt="OpenXcom3D yellow alien emblem"></div>
 <div class="cover-scene"><img src="img/guide/piratez_earth_orbit.png" alt="The blue curve of Earth beneath a star field in X-Piratez">
 <svg viewBox="0 0 760 510" aria-hidden="true">
 <path d="M-50 434Q320 95 817 290" stroke="#81e9df" fill="none" stroke-width="1.5" stroke-dasharray="6 6"/>
@@ -635,8 +713,8 @@ def manual():
     parts.append(f'''<div class="sheet directory" id="manual-contents">
 <div class="bookline">OpenXcom3D <span>Player manual &nbsp; / &nbsp; 1.20</span></div>
 <h2>Contents</h2>
-<p class="book-lead">Oxce3D is the official short name for OpenXcom3D. New here? Start with <a href="#first-setup">Before your first battle</a>, then try <a href="#first-turn">Your first turn</a>. The controls and index are at the back.</p>
-<div class="book-actions"><a class="pdf-link" href="{PDF}">Download PDF · {last} pages</a>
+<p class="book-lead">Oxce3D is the official short name for OpenXcom3D. New here? Start with <a href="#first-setup">Before your first battle</a>, then try <a href="#first-turn">Your first turn</a>. The mission gallery follows the index.</p>
+<div class="book-actions"><a class="pdf-link" href="{PDF}">Download PDF · {page_count} pages</a>
 <a href="#manual-index">A-Z index</a><a href="#keys">All keys</a><a href="#settings">All settings</a></div>
 <div class="contents">''')
     sections = {key: (n, name) for n, (key, name) in enumerate(SECTIONS, 1)}
@@ -653,13 +731,12 @@ def manual():
     def navigation(num):
         def link(i, label):
             return f'<a href="#{entries[i-1][0]}">{label}</a>'
-        prev = link(num-1, '← Previous') if num > 1 else link(len(entries), 'A–Z index')
+        prev = link(num-1, '← Previous') if num > 1 else link(index_number, 'A–Z index')
         nxt = link(num+1, 'Next →') if num < len(entries) else '<a href="#first-turn">First turn →</a>'
         return f'<nav class="page-links">{prev}<a href="#manual">Contents</a>{nxt}</nav>'
 
     for num, (key, title, lead, photo, caption, rows, tip, terms) in enumerate(CHAPTERS, 1):
-        for term in terms.split(','):
-            index.setdefault(term, []).append((num+2, key))
+        add_terms(terms, num, key)
         if key in sections:
             n, name = sections[key]
         kind = 'key-table' if key in ('travel-keys', 'action-keys') else 'illustrated' if photo else 'text-page'
@@ -680,6 +757,9 @@ def manual():
             parts.append(f'<div class="book-links">{links}</div>')
         parts.append(f'{navigation(num)}{folio(num+2)}</article>')
 
+    for num, (key, _, terms, _) in enumerate(GALLERY, index_number + 1):
+        add_terms(terms, num, key)
+
     parts.append('''<article class="sheet chapter group-8" id="manual-index">
 <div class="bookline">Reference <span>A-Z</span></div><h2>Alphabetical index</h2>
 <p class="book-lead">Select a page number to open the chapter.</p>
@@ -687,6 +767,17 @@ def manual():
     for term, links in sorted(index.items(), key=lambda pair: pair[0].casefold()):
         numbers = ' &nbsp; '.join(f'<a href="#{key}" aria-label="{escape(term)}, page {n}">{n}</a>' for n, key in links)
         parts.append(f'<div><span>{escape(term)}</span><b>{numbers}</b></div>')
-    parts.append(f'''</div>
-{navigation(len(entries))}{folio(last)}</article></div></section>''')
+    parts.append(f'</div>{navigation(index_number)}{folio(index_number+2)}</article>')
+
+    for i, (key, title, _, frames) in enumerate(GALLERY, 1):
+        num = index_number + i
+        parts.append(f'<article class="sheet chapter gallery-sheet" id="{key}">'
+                     f'<div class="bookline">Mission gallery<span>{i:02} / {len(GALLERY):02}</span></div>'
+                     f'<h2>{escape(title)}</h2>')
+        for file, label, caption in frames:
+            parts.append(f'<figure><img src="img/guide/{file}" alt="{escape(label)}">'
+                         f'<figcaption><b>{escape(label)}</b> {escape(caption)}</figcaption></figure>')
+        parts.append(f'{navigation(num)}{folio(num+2)}</article>')
+    parts.append('<div class="sheet cover back-cover"><img src="img/logo/openxcom3d_logo.png" '
+                 'alt="OpenXcom3D"></div></div></section>')
     return '\n'.join(parts)

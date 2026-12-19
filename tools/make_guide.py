@@ -166,7 +166,7 @@ SETTINGS = [
         ('FPS-style shooting (easier)', 'NO', 'YES / NO', 'NO: the game\'s own accuracy, its hit chance by the crosshair. YES: FPS-style shooting, far easier: rounds along the crosshair with a spread, recoil, from your eye.',
          'The big choice: see <a href="#styles">Two ways to play</a>.'),
         ('Recoil', 'YES', 'YES / NO', 'Each shot kicks the view up (and climbs it in a burst with FPS-style shooting). NO: the view stays still; the gun in hand still kicks.', ''),
-        ('Akimbo', 'Off', 'Off / 1H / Full / 1H volley / Full volley', '1H pairs one-handed guns. Full allows any compatible pair. Guns alternate rounds unless you choose a volley, which fires both together. Accuracy drops by 20% per gun. The pair costs 10% more than the dearer shot.', 'Press Y to switch back to one gun for an aimed shot. Arcing guns always fire in sequence.'),
+        ('Akimbo', 'Off', 'Off / 1H / Full / 1H volley / Full volley', '1H pairs one-handed guns. Full allows any compatible pair. Guns alternate rounds. Volley fires straight shots together. Arcing shots still fire in sequence. Accuracy drops by 20% per gun. The pair costs 10% more than the dearer shot.', 'Press Y to switch back to one gun for an aimed shot. Arcing guns always fire in sequence.'),
         ('Lean shots', 'NO', 'YES / NO', 'Standing to one side of the tile shoots from that side: the game\'s own off-centre origins.', 'Peek and shoot round a corner (with the game\'s own targeting; FPS style always shoots from the eye).'),
         ('Throwing', 'Classic', 'Classic / Modern', 'Throws and arcing shots from the 3D view. Classic: at the middle of the tile under the crosshair, as on the map. Modern: at the exact point under the crosshair, from a start that slides round the unit, so the curve moves smoothly as you aim.', ''),
         ('Lean', 'Off', 'Off / Peek / Tilt', 'Left Shift with A or D leans out to peek; Tilt tilts the view too.', 'Shows round corners; a shot from a lean leaves from that side.'),
@@ -225,7 +225,7 @@ SETTINGS = [
         ('Rangefinder', 'Off', 'Off / Digital / Analogue', 'The range in tiles. Digital: left of the crosshair, how many tiles away the point under it is. Analogue: a scope\'s scale; stand a unit on its line and read the tiles where its head meets the curve. It grows with the zoom.', 'The game counts a shot\'s range and its accuracy dropoff in these tiles.'),
         ('Accuracy line', 'NO', 'YES / NO', 'A green line under the crosshair: with the game\'s own targeting, bright where a hit lands and dotted out to where a miss can stray; in FPS style, the spread.',
          'The lower the hit chance, the more rounds miss and spray out to the dotted ends.'),
-        ('Blast radius', 'Ring', 'Off / Ring / Bubble', 'Aiming an explosive: how far its blast would reach, in the damage\'s colour (high explosive orange, plasma green, laser red, fire red, stun and smoke grey). Ring: a ring on the floor where it would go off. Bubble: the ring, left out where it runs through a wall, and a low dome over it, as high as most of the reach, its rim bright, with lines where it meets walls, objects and units. In 3D and 3DIso.', ''),
+        ('Blast radius', 'Ring', 'Off / Ring / Bubble', 'In first person and 3DIso, Ring traces the predicted blast on the floor. Bubble adds a low dome with bright lines where it meets walls, objects and units. <a href="#blast-preview">Compare the previews</a>.', ''),
         ('Unit names', 'YES', 'YES / NO', 'The name of the unit you point at, under the crosshair.', ''),
         ('Stat bars', 'Scaled', 'Scaled / Percent / Game\'s own', 'Scaled uses one pixel per point. If a stat’s maximum exceeds 100 or the available width, only that bar switches to a percentage.',
          'At 150 of 200 health, the bar is three-quarters full.'),
@@ -374,7 +374,7 @@ FEATURES = [
      'Know at once whether a round did anything, and whether <kbd>O</kbd> will open what you look at.'),
     ('akimbo', 'Akimbo', [('ufo_akimbo_both_lasers.png', 'Two laser pistols, both lasers showing'), ('ufo_akimbo_on_the_map.png', 'Akimbo on the map: two mini targets in each hand\'s box, in turn')],
      '<kbd>Y</kbd>, <i>Akimbo style</i>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+click on the map',
-     'A gun in each hand fires both (the setting <i>Akimbo</i>, Full or 1H): round by round in turn, or at once as a volley, each its own burst, each 20% less accurate, for the dearer gun\'s shot and a tenth. On the map Ctrl+Shift+click a hand\'s weapon marks the pair.',
+     'A gun in each hand fires both (the setting <i>Akimbo</i>, Full or 1H): round by round in turn, or together in a volley for straight shots, each its own burst, each 20% less accurate, for the dearer gun\'s shot and a tenth. On the map Ctrl+Shift+click a hand\'s weapon marks the pair.',
      'More rounds for your time units, worse aim; no aimed shots with two guns. In turn a burst can drop one alien and go on to the next.'),
     ('lean', 'Lean and peek', [('lean_tilt.png', 'Leaning out with Tilt, round a corner')],
      '<kbd>Left Shift</kbd> + <kbd>A</kbd> / <kbd>D</kbd>',
@@ -652,7 +652,9 @@ RELEASE_120 = """<section id="release-120" class="sec gutter"><div class="col">
 <figure><a href="img/gallery/into-the-swarm.png"><img src="img/gallery/into-the-swarm.png" width="2566" height="1606" loading="lazy" alt="Swarmids in The X-Com Files, divers among the ruins in TWoTS, Locusts on a TWoTS street and a chain reaction in X-Piratez’s Chem Town"></a>
 <figcaption>Top row — Swarmids in The X-Com Files and a dive among the ruins in TWoTS. Bottom row — Locusts on a TWoTS street and a chain reaction in X-Piratez’s Chem Town.</figcaption></figure>
 <p>Turn on <b>Voxel units</b> to see TWoTS Locusts and X-Com Files Swarmids in flight. Rotate 3DIso to see the gaps between insects. The kill feed shows translated civilian and allied unit types. In 3DIso the camera now jumps straight to events by default. Enable <b>3DIso smooth jumps</b> to bring the glide back.</p>
-<p>Chain reactions run more smoothly in first person and 3DIso. On Steam Deck, try the tanks in X-Piratez’s Chem Town at 1280 × 800 with <b>Instant chain explosions</b> off. Press <kbd>F7</kbd> twice to compare average frame time with MAX below the minimap or camera window.</p>
+<p>Before you fire a rocket, <a href="#blast-preview">check the blast radius</a>. A yellow triangle warns that you are in danger. The blue <a href="#friendlies">Friendly fire?</a> warning flags a squadmate. Neither prevents the shot.</p>
+<p>In first person press <kbd>C</kbd> or the middle mouse button to release the cursor. A blue reminder appears above the crosshair. Press <kbd>C</kbd> again for mouse look or <kbd>F8</kbd> for the map.</p>
+<p>Chain reactions run more smoothly in first person and 3DIso. On Steam Deck, try the tanks in X-Piratez’s Chem Town at 1280 × 800 with <b>Instant chain explosions</b> off. Press <kbd>F7</kbd> twice to compare average frame time with MAX below the minimap or camera window. For reports, include the <a href="#trouble">two-character build code</a> beside 1.20 on the main menu.</p>
 <p class="intro">Lost in a base? Open the corner map to retrace your steps. To watch the squad and a soldier’s camera together, try the optional <a href="#command-feed">live command feed</a>. <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20">Downloads and release notes</a></p>
 
 <h3 id="corner-map">First-person minimap</h3>

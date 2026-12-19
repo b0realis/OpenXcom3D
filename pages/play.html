@@ -437,7 +437,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
       <h1>Play OpenXcom3D</h1>
       <p>OpenXcom3D (<b>Oxce3D</b> for short) is <b>OpenXcom Extended</b> with a first-person battlescape and the <a href="#3diso">3DIso tactical view</a>. Download a <a href="https://github.com/b0realis/OpenXcom3D/releases/latest">ready build</a>, give it your original game data, and press F8 in a battle. This guide covers installation, <a href="#keys">controls</a>, <a href="#settings">settings</a>, <a href="#screen">the HUD</a> and <a href="#features">gameplay features</a>.</p>
       <p><a href="#manual"><b>Player manual</b></a> · <a href="downloads/OpenXcom3D-Player-Manual.pdf">Download PDF</a> · <a href="#manual-index">A–Z index</a></p>
-      <p>Updated <time datetime="2026-12-17">17 December 2026</time>. See <a href="#release-120">what’s new in 1.20</a>. Jump to the <a href="#corner-map">minimap comparison</a> or the <a href="#command-feed">live command feed</a>.</p>
+      <p>Updated <time datetime="2026-12-19">19 December 2026</time>. See <a href="#release-120">what’s new in 1.20</a>. Jump to the <a href="#corner-map">minimap comparison</a> or the <a href="#command-feed">live command feed</a>.</p>
       <p>Rather build it yourself? The <a href="./">build guide</a> does that, step by step.</p>
       <p class="prompt" aria-hidden="true">&gt; Press <kbd>F8</kbd> in battle to switch views<span class="cursor"></span></p>
       <ul class="facts">
@@ -464,9 +464,10 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <!-- manual:begin -->
 <section id="manual" class="gutter" aria-label="Player manual"><div class="col">
 <div class="sheet cover">
-<div class="cover-rail"><img src="img/logo/icon-256.png" alt=""> <span>OpenXcom Extended</span><b>Field edition &nbsp; / &nbsp; 1.20</b></div>
-<div class="mast">OpenXcom<span>3D</span></div>
-<div class="cover-sub">Player manual</div>
+<div class="cover-rail"><span>OpenXcom Extended</span><b>Field edition &nbsp; / &nbsp; 1.20</b></div>
+<div class="cover-title"><div><div class="mast">OpenXcom<span>3D</span></div>
+<div class="cover-sub">Player manual</div></div>
+<img src="img/logo/openxcom3d_logo.png" alt="OpenXcom3D yellow alien emblem"></div>
 <div class="cover-scene"><img src="img/guide/piratez_earth_orbit.png" alt="The blue curve of Earth beneath a star field in X-Piratez">
 <svg viewBox="0 0 760 510" aria-hidden="true">
 <path d="M-50 434Q320 95 817 290" stroke="#81e9df" fill="none" stroke-width="1.5" stroke-dasharray="6 6"/>
@@ -482,8 +483,8 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div class="sheet directory" id="manual-contents">
 <div class="bookline">OpenXcom3D <span>Player manual &nbsp; / &nbsp; 1.20</span></div>
 <h2>Contents</h2>
-<p class="book-lead">Oxce3D is the official short name for OpenXcom3D. New here? Start with <a href="#first-setup">Before your first battle</a>, then try <a href="#first-turn">Your first turn</a>. The controls and index are at the back.</p>
-<div class="book-actions"><a class="pdf-link" href="downloads/OpenXcom3D-Player-Manual.pdf">Download PDF · 42 pages</a>
+<p class="book-lead">Oxce3D is the official short name for OpenXcom3D. New here? Start with <a href="#first-setup">Before your first battle</a>, then try <a href="#first-turn">Your first turn</a>. The mission gallery follows the index.</p>
+<div class="book-actions"><a class="pdf-link" href="downloads/OpenXcom3D-Player-Manual.pdf">Download PDF · 50 pages</a>
 <a href="#manual-index">A-Z index</a><a href="#keys">All keys</a><a href="#settings">All settings</a></div>
 <div class="contents">
 <div class="contents-group group-1"><h3>Five campaigns</h3>
@@ -511,36 +512,45 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div class="contents-group group-4"><h3>Squad controls</h3>
 <a href="#aim"><span>19</span>Read the crosshair</a>
 <a href="#friendlies"><span>20</span>Friendly fire?</a>
-<a href="#wheel"><span>21</span>The command wheel</a>
-<a href="#kit"><span>22</span>Hands and inventory</a>
-<a href="#casualties"><span>23</span>When someone goes down</a>
-<a href="#feedback"><span>24</span>Follow the action</a>
+<a href="#blast-preview"><span>21</span>How far will the blast reach?</a>
+<a href="#wheel"><span>22</span>The command wheel</a>
+<a href="#kit"><span>23</span>Hands and inventory</a>
+<a href="#casualties"><span>24</span>When someone goes down</a>
+<a href="#feedback"><span>25</span>Follow the action</a>
 </div>
 <div class="contents-group group-5"><h3>Worlds and settings</h3>
-<a href="#seabed"><span>25</span>Below the surface</a>
-<a href="#field-files"><span>26</span>The identification desk</a>
-<a href="#models"><span>27</span>Sprites and voxel units</a>
-<a href="#vehicle-views"><span>28</span>Vehicles and turrets</a>
-<a href="#preferences"><span>29</span>Choose your settings</a>
-<a href="#speed"><span>30</span>Image quality and frame rate</a>
+<a href="#seabed"><span>26</span>Below the surface</a>
+<a href="#field-files"><span>27</span>The identification desk</a>
+<a href="#models"><span>28</span>Sprites and voxel units</a>
+<a href="#vehicle-views"><span>29</span>Vehicles and turrets</a>
+<a href="#preferences"><span>30</span>Choose your settings</a>
+<a href="#live-feed"><span>31</span>The live command feed</a>
+<a href="#speed"><span>32</span>Image quality and frame rate</a>
 </div>
 <div class="contents-group group-6"><h3>Inside the engine</h3>
-<a href="#inside-oxce"><span>31</span>One battle, three views</a>
-<a href="#renderer"><span>32</span>How a tile becomes a room</a>
-<a href="#chem-town"><span>33</span>When Chem Town lights up</a>
+<a href="#inside-oxce"><span>33</span>One battle, three views</a>
+<a href="#renderer"><span>34</span>How a tile becomes a room</a>
+<a href="#chem-town"><span>35</span>When Chem Town lights up</a>
 </div>
 <div class="contents-group group-7"><h3>Controllers and support</h3>
-<a href="#handheld"><span>34</span>Steam Deck</a>
-<a href="#gamepads"><span>35</span>Gamepads and text entry</a>
-<a href="#trouble"><span>36</span>Troubleshooting</a>
+<a href="#handheld"><span>36</span>Steam Deck</a>
+<a href="#gamepads"><span>37</span>Gamepads and text entry</a>
+<a href="#trouble"><span>38</span>Troubleshooting</a>
 </div>
 <div class="contents-group group-8"><h3>Reference</h3>
-<a href="#keyboard"><span>37</span>Keyboard at a glance</a>
-<a href="#mouse"><span>38</span>Mouse by view</a>
-<a href="#travel-keys"><span>39</span>Movement and view keys</a>
-<a href="#action-keys"><span>40</span>Actions and interface keys</a>
-<a href="#sources"><span>41</span>Credits and further reading</a>
-<a href="#manual-index"><span>42</span>Alphabetical index</a>
+<a href="#keyboard"><span>39</span>Keyboard at a glance</a>
+<a href="#mouse"><span>40</span>Mouse by view</a>
+<a href="#travel-keys"><span>41</span>Movement and view keys</a>
+<a href="#action-keys"><span>42</span>Actions and interface keys</a>
+<a href="#sources"><span>43</span>Credits and further reading</a>
+<a href="#manual-index"><span>44</span>Alphabetical index</a>
+</div>
+<div class="contents-group group-9"><h3>Mission gallery</h3>
+<a href="#gallery-ufo"><span>45</span>UFO: Enemy Unknown</a>
+<a href="#gallery-tftd"><span>46</span>Terror from the Deep</a>
+<a href="#gallery-piratez"><span>47</span>X-Piratez</a>
+<a href="#gallery-xcf"><span>48</span>The X-Com Files</a>
+<a href="#gallery-twots"><span>49</span>The World of (Terrifying) Silence</a>
 </div></div><div class="book-note">For every setting and optional key, see the searchable play guide at
 <a href="https://b0realis.github.io/OpenXcom3D/play.html">b0realis.github.io/OpenXcom3D/play.html</a>.</div><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>02</strong></div></div>
 <article class="sheet chapter group-1 illustrated" id="two-wars">
@@ -594,14 +604,14 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <nav class="page-links"><a href="#piratez">← Previous</a><a href="#manual">Contents</a><a href="#twots">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>06</strong></div></article>
 <article class="sheet chapter group-1 illustrated" id="twots">
 <div class="bookline">Five campaigns<span>Chapter &nbsp; 05</span></div>
-<h2>The World of (Terrifying) Silence</h2><p class="book-lead">In Nord’s expansion for Terror from the Deep, a drop of alien acid can travel through seawater and cling to a diving suit. Watch the bubbles after a hit. They may be your first warning that the suit is still corroding.</p>
-<figure class="campaign"><div class="insignia"><img src="img/guide/twots-turtle.png" alt="The Turtle in first person. Each row shows a different mount from eight directions. Switch Voxel units off to see these sprites."></div><div class="timeline"><b>2.8</b><span>The oceans</span><span>TFTD mod  /  Nord</span></div><figcaption>The Turtle in first person. Each row shows a different mount from eight directions. Switch Voxel units off to see these sprites.</figcaption></figure>
+<h2>The World of (Terrifying) Silence</h2><p class="book-lead">A splash on the suit. A stream of green bubbles. In Nord’s expansion for Terror from the Deep, the danger can linger after the shot. Bring a Chemical Neutralizer on the dive.</p>
+<figure class="campaign"><div class="dive"><img src="img/guide/twots-campaign.jpg" alt="The World of Terrifying Silence campaign artwork"><div class="timeline"><b>TWoTS</b><span>Terror from the Deep</span><span>Nord  /  Version 2.8</span></div></div><img src="img/guide/twots-turtle.png" alt="The Turtle from eight angles, one mount per row. Turn off Voxel units to see these sprites in first person."><figcaption>The Turtle from eight angles, one mount per row. Turn off Voxel units to see these sprites in first person.</figcaption></figure>
 <dl>
-<div><dt>Your first dive</dt><dd>Install TFTD and extract TWoTS so that mods/TWoTS/metadata.yml is inside your profile. On Mac you can also use the mods folder beside the app. Oxce3D was tested with TWoTS 2.8.</dd></div>
-<div><dt>Start the game</dt><dd>Use Play-TWoTS.command on Mac, Play-TWoTS.bat on Windows or ./play-twots.sh on Linux and Steam Deck. For an AppImage, add --twots to the command.</dd></div>
-<div><dt>After an acid hit</dt><dd>With particles on, look for splashes at impact, then green droplets on land or rising bubbles underwater. The Chemical Neutralizer works underwater. A fatal coating can leave a charred body with Gore enabled.</dd></div>
-<div><dt>Infinite Gauss</dt><dd>The optional XcomUtil add-on supplies the three original Gauss weapons. Pack the right clips for the TWoTS automatic and sniper variants even when the add-on is active.</dd></div>
-</dl><aside class="book-note"><strong>Campaign saves</strong> The launcher keeps saves in xcom2-twots and settings in twots/options.cfg. To continue an older TWoTS campaign, copy its save into xcom2-twots. Leave the original in place.</aside>
+<div><dt>Your first dive</dt><dd>Install TFTD and check for mods/TWoTS/metadata.yml. On Mac the mods folder beside the app also works.</dd></div>
+<div><dt>Start the game</dt><dd>Run Play-TWoTS.command on Mac, Play-TWoTS.bat on Windows or ./play-twots.sh on Linux. Add --twots to the AppImage or to ./play-deck.sh on Deck.</dd></div>
+<div><dt>Acid on the suit</dt><dd>With particles on, look for a splash, then green droplets on land or bubbles underwater. The neutralizer works underwater. A fatal coating can leave a charred body with Gore on.</dd></div>
+<div><dt>Infinite Gauss</dt><dd>XcomUtil can give the three original Gauss weapons unlimited ammo. The TWoTS automatic and sniper variants still need clips.</dd></div>
+</dl><aside class="book-note"><strong>Campaign saves</strong> The launcher keeps saves in xcom2-twots and settings in twots/options.cfg. To continue an older campaign, copy its save into xcom2-twots.</aside>
 <div class="book-links"><a href="https://mod.io/g/openxcom/m/the-world-of-terrifying-silence">Download TWoTS on mod.io</a></div>
 <nav class="page-links"><a href="#x-files">← Previous</a><a href="#manual">Contents</a><a href="#setup">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>07</strong></div></article>
 <article class="sheet chapter group-2 text-page" id="setup">
@@ -616,7 +626,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Original data</dt><dd>Let the launcher find your Steam installation. If it misses a game, supply a UFO or TFTD folder in the profile. GEODATA, GEOGRAPH and MAPS should be directly inside it.</dd></div>
 <div><dt>Mods</dt><dd>Place the extracted mod folder under mods in your profile. Check that metadata.yml is just inside the mod folder. Enable the matching game or mod and OpenXcom3D in the Mods screen.</dd></div>
 <div><dt>Upgrading</dt><dd>Back up your profile first. Start the new launcher once. If it creates a fresh profile, copy your campaign saves and install the matching mods. Leave the new mods/OpenXcom3D intact.</dd></div>
-</dl><aside class="book-note"><strong>Field note</strong> Keep the old folder if the launcher links to UFO or TFTD data there. Check Mods and load a copy of your save before continuing.</aside>
+</dl><aside class="book-note"><strong>Installation warning</strong> “Possible mixed install” means the launcher found another engine or extra game files in the release folder. OK only closes the message. Extract the package into a clean folder. Keep the old folder if it holds your original data.</aside>
 <div class="book-links"><a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20">OpenXcom3D 1.20 downloads</a> <a href="https://b0realis.github.io/OpenXcom3D/play.html#install">Installation guide</a></div>
 <nav class="page-links"><a href="#twots">← Previous</a><a href="#manual">Contents</a><a href="#profiles">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>08</strong></div></article>
 <article class="sheet chapter group-2 text-page" id="profiles">
@@ -665,7 +675,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <dl>
 <div><dt>Enter the view</dt><dd>Press F8 or V, or click 3D. Move the mouse. Find your landmark and check its direction on the compass. Home looks straight ahead again.</dd></div>
 <div><dt>Take one step</dt><dd>Tap W and watch the time units (TU) change. A and D step sideways. S moves back. K kneels or stands.</dd></div>
-<div><dt>Use the interface</dt><dd>C or middle click frees the cursor. A blue hint shows how to look again (C) or return to the map (F8). H shows the classic lower panel.</dd></div>
+<div><dt>Use the interface</dt><dd>C or middle click frees the cursor. The blue hint shows your bindings. C resumes looking and F8 opens the map by default. On Deck use R3 and Menu.</dd></div>
 <div><dt>Change soldier</dt><dd>Tab advances through the squad. Return to the map with F8 or V. It centres on the selected soldier. Backspace ends the turn for the whole squad.</dd></div>
 </dl><aside class="book-note"><strong>Practice run</strong> Try the turn twice. Use F5 to save before the first step, then F9 to reload where the campaign rules allow it. Try the same move on the map and compare the cost.</aside>
 <nav class="page-links"><a href="#campaign-loop">← Previous</a><a href="#manual">Contents</a><a href="#soldier-hud">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>12</strong></div></article>
@@ -678,7 +688,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Squad strip</dt><dd>The highlighted number marks your soldier. Click a number to switch soldiers. Hover with the pointer free to inspect a card.</dd></div>
 <div><dt>Enemy list</dt><dd>These numbered contacts are separate from the squad strip. Press 1 to 9, or 0 for the tenth, to look toward a visible contact.</dd></div>
 <div><dt>Action readout</dt><dd>SNAP is selected. The display gives a 40% chance and a cost of 10 TU. Ondrej has 60 TU left, shown in green at bottom left.</dd></div>
-<div><dt>Soldier panel</dt><dd>R and L identify the two hands. The lower bars show the soldier’s condition. On this screen both hands say “no clips”.</dd></div>
+<div><dt>Soldier panel</dt><dd>R and L identify the two hands. Scaled bars adjust separately. A soldier with 150 of 200 health has a three-quarter bar. Other soldiers keep their scale.</dd></div>
 </dl><aside class="book-note"><strong>Field note</strong> Press ] once to hide the 3D display, again for a clean picture, and a third time to restore it. If the classic lower panel is in the way, toggle H.</aside>
 <nav class="page-links"><a href="#first-turn">← Previous</a><a href="#manual">Contents</a><a href="#map-view">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>13</strong></div></article>
 <article class="sheet chapter group-3 illustrated numbered" id="map-view">
@@ -690,14 +700,14 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Squad strip</dt><dd>Select a numbered soldier or use the arrows at the ends. Press V for that soldier’s view. Alt shows the facing of visible units.</dd></div>
 <div><dt>Reset or swap art</dt><dd>F11 or the axis button resets a changed view. At the original angle and zoom, press again to switch art for this battle. 3DIso art sets the next battle’s default.</dd></div>
 <div><dt>Floor controls</dt><dd>Use the level arrows or roll the wheel to change floors. Ctrl + wheel zooms at the pointer. In FREE, right-drag also tilts the view.</dd></div>
-</dl><aside class="book-note"><strong>Check the floor</strong> If a roof hides the room, lower the displayed floor. Single-level view hides downed markers from other floors.</aside>
+</dl><aside class="book-note"><strong>Check the floor</strong> Lower the displayed floor to see under a roof. Turn on 3DIso smooth jumps to glide between soldiers and events. Keyboard and edge scrolling stay smooth either way.</aside>
 <nav class="page-links"><a href="#soldier-hud">← Previous</a><a href="#manual">Contents</a><a href="#movement">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>14</strong></div></article>
 <article class="sheet chapter group-3 illustrated" id="movement">
 <div class="bookline">Views and movement<span>Chapter &nbsp; 13</span></div>
 <h2>Plan a move</h2><p class="book-lead">The path preview shows the cost before you commit. By default you see the time and energy costs without arrows. You can change each of these three settings independently.</p>
-<figure class="with-detail"><div class="picture"><img src="img/guide/readiness-3diso.png" alt="The red message explains why the route stops here. The selected aquanaut cannot reach this tile this turn."></div><div class="detail"><div style="aspect-ratio:156/40"><img src="img/guide/readiness-3diso.png" style="width:820.5128%;left:-237.8205%;top:0.0000%" alt="The first four squad numbers. Blue marks time held in reserve, green the amount free to spend."></div><span>The first four squad numbers. Blue marks time held in reserve, green the amount free to spend.</span></div><figcaption>The red message explains why the route stops here. The selected aquanaut cannot reach this tile this turn.</figcaption></figure>
+<figure class="with-detail"><div class="picture"><img src="img/guide/readiness-3diso.png" alt="The red message explains why the route stops here. The selected aquanaut cannot reach this tile this turn."></div><div class="detail"><div class="enlargement" style="aspect-ratio:156/40"><img src="img/guide/readiness-3diso.png" alt="The first four squad numbers. Blue marks time held in reserve, green the amount free to spend." style="width:820.5128%;left:-237.8205%;top:0.0000%"></div><span>The first four squad numbers. Blue marks time held in reserve, green the amount free to spend.</span></div><figcaption>The red message explains why the route stops here. The selected aquanaut cannot reach this tile this turn.</figcaption></figure>
 <dl>
-<div><dt>Preview a route</dt><dd>Click the destination once to see the route and again to confirm. Change the three switches separately in Options → Battlescape → Path Preview.</dd></div>
+<div><dt>Preview a route</dt><dd>Click once for the route. Steps you cannot afford turn red in 3DIso. Click again to confirm. Adjust the display under Options → Battlescape → Path Preview.</dd></div>
 <div><dt>Keep a reserve</dt><dd>Hold apostrophe (&#x27;) in 3DIso, or toggle TU on the tactical map. Green keeps the reserve. Dashed amber spends it. A red cross marks an unreachable destination.</dd></div>
 <div><dt>Check the squad</dt><dd>Enable Soldier readiness under 3D View → Settings. Blue shows the reserve. Green turns yellow at a quarter of base TU free. An empty cartridge means the active item is empty.</dd></div>
 <div><dt>Read the numbers</dt><dd>With 42 TU left and 18 reserved, you have 24 to spend. A route costing 26 is affordable, but it uses 2 of the reserve. Check Energy as well.</dd></div>
@@ -749,39 +759,51 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <nav class="page-links"><a href="#navigation">← Previous</a><a href="#manual">Contents</a><a href="#friendlies">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>19</strong></div></article>
 <article class="sheet chapter group-4 illustrated" id="friendlies">
 <div class="bookline">Squad controls<span>Chapter &nbsp; 18</span></div>
-<h2>Friendly fire?</h2><p class="book-lead">Look above and left of the crosshair. Blue “Friendly fire?” warns of a teammate at risk. A yellow triangle with a black explosion means your own soldier is in the blast area.</p>
-<figure class="with-detail"><div class="picture"><img src="img/guide/friendly-fire.png" alt="Look just above the range reading. A teammate is in the projected path even though the trajectory line is hidden."></div><div class="detail"><div style="aspect-ratio:328/126"><img src="img/guide/friendly-fire.png" style="width:390.2439%;left:-130.1829%;top:-261.1111%" alt="The blue question appears above the action readout."></div><span>The blue question appears above the action readout.</span></div><figcaption>Look just above the range reading. A teammate is in the projected path even though the trajectory line is hidden.</figcaption></figure>
+<h2>Friendly fire?</h2><p class="book-lead">In first person, look just above the crosshair before you fire. The blue warning asks you to check a teammate. The yellow triangle asks you to check your own position.</p>
+<figure class="with-detail"><div class="picture"><img src="img/guide/friendly-fire.png" alt="Look just above the range reading. A teammate is in the projected path even though the trajectory line is hidden."></div><div class="detail"><div class="enlargement" style="aspect-ratio:328/126"><img src="img/guide/friendly-fire.png" alt="The blue question appears above the action readout." style="width:390.2439%;left:-130.1829%;top:-261.1111%"></div><span>The blue question appears above the action readout.</span></div><figcaption>Look just above the range reading. A teammate is in the projected path even though the trajectory line is hidden.</figcaption></figure>
 <dl>
 <div><dt>Direct path</dt><dd>The game checks where the projected shot stops. An intervening wall can stop it before a teammate. With paired shots the other hand’s path is checked too.</dd></div>
 <div><dt>Blast area</dt><dd>The triangle takes priority if both you and a teammate are at risk. Check the impact floor before firing. A single square of a large unit can be enough.</dd></div>
 <div><dt>Limits</dt><dd>Cover can reduce damage. Scatter, chain reactions and effects on other floors can reach beyond the preview. You decide whether to fire.</dd></div>
 <div><dt>Change it</dt><dd>Open 3D View → Advanced → HUD → Friendly fire warning. It starts on and works independently of the laser and blast ring. A clean HUD hides it.</dd></div>
-</dl><aside class="book-note"><strong>Limit of the warning</strong> If the text appears, release the cursor or return to the map to check who is in front. You can change the order without paying an extra confirmation cost.</aside>
-<nav class="page-links"><a href="#aim">← Previous</a><a href="#manual">Contents</a><a href="#wheel">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>20</strong></div></article>
-<article class="sheet chapter group-4 illustrated" id="wheel">
+</dl><aside class="book-note"><strong>Limit of the warning</strong> Press C to check the squad strip or F8 to inspect the line from above. Resume mouse look with C. The warning never spends TU or adds a confirmation click.</aside>
+<nav class="page-links"><a href="#aim">← Previous</a><a href="#manual">Contents</a><a href="#blast-preview">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>20</strong></div></article>
+<article class="sheet chapter group-4 illustrated" id="blast-preview">
 <div class="bookline">Squad controls<span>Chapter &nbsp; 19</span></div>
+<h2>How far will the blast reach?</h2><p class="book-lead">The shot clears the hatch. Will the aquanaut clear the explosion? Find the soldier under the yellow arrow and follow the orange line behind their boots.</p>
+<figure class="blast-plate"><div class="art-pair"><div><b>Ring</b><div class="enlargement" style="aspect-ratio:440/270"><img src="img/guide/blast-ring.png" alt="The orange line on the seabed passes behind the aquanaut." style="width:290.9091%;left:-118.1818%;top:-95.1852%"></div></div><div><b>Bubble</b><div class="enlargement" style="aspect-ratio:440/270"><img src="img/guide/blast-bubble.png" alt="A translucent dome covers the same area and intersects the divers." style="width:290.9091%;left:-118.1818%;top:-95.1852%"></div></div></div><figcaption>Both previews use the same impact point and radius in 3DIso. Switching to Bubble reveals the height of the blast.</figcaption></figure><figure class="instrument"><div class="enlargement" style="aspect-ratio:400/138"><img src="img/guide/free-cursor.png" alt="Blue cursor reminder and yellow blast warning" style="width:320.0000%;left:-110.0000%;top:-215.9420%"></div><figcaption><b>Training display</b> The triangle warns that you are inside the predicted blast. The blue text means the cursor is free. Press C to look around or F8 to return to the map.</figcaption></figure>
+<dl>
+<div><dt>Set the preview</dt><dd>Open Options → 3D View → Advanced → HUD → Blast radius. Choose Ring, Bubble or Off. Aim in first person or 3DIso with a grenade, proximity grenade, rocket or explosive round.</dd></div>
+<div><dt>Ring</dt><dd>Trace the line along the floor. The game uses the loaded round and its remaining power at the predicted impact. Try moving the aim point away from the ramp until the line clears your squad.</dd></div>
+<div><dt>Bubble</dt><dd>A low dome makes the height easier to judge. Bright lines mark where it meets terrain and units. A gap in the rim can mean an object cuts across it. Check the floor above and below.</dd></div>
+<div><dt>Read the colour</dt><dd>Orange marks high explosive, green plasma and red laser or fire. Smoke and stun use grey. A different load can change both the colour and the reach.</dd></div>
+<div><dt>Off</dt><dd>Hides the shape. You can keep the separate Friendly fire warning on. The blast preview also works with the trajectory line hidden.</dd></div>
+</dl><aside class="book-note"><strong>Before you fire</strong> The outline estimates reach in the open. Cover can stop damage, a miss can move the impact, and an exploding tank can start a second blast. Check the surroundings before you fire.</aside>
+<nav class="page-links"><a href="#friendlies">← Previous</a><a href="#manual">Contents</a><a href="#wheel">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>21</strong></div></article>
+<article class="sheet chapter group-4 illustrated" id="wheel">
+<div class="bookline">Squad controls<span>Chapter &nbsp; 20</span></div>
 <h2>The command wheel</h2><p class="book-lead">Use the mouse or the Steam Deck’s left pad to open the eight commands. Highlight an action to check its cost and how much time you would have left.</p>
-<figure class="with-detail"><div class="picture"><img src="img/guide/desktop-wheel.png" alt="Here Aimed costs 34 TU and leaves 23. Choosing a mode is separate from confirming the action."></div><div class="detail"><div style="aspect-ratio:398/397"><img src="img/guide/desktop-wheel.png" style="width:321.6080%;left:-110.8040%;top:-50.8816%" alt="The centre shows the highlighted choice before you click."></div><span>The centre shows the highlighted choice before you click.</span></div><figcaption>Here Aimed costs 34 TU and leaves 23. Choosing a mode is separate from confirming the action.</figcaption></figure>
+<figure class="with-detail"><div class="picture"><img src="img/guide/desktop-wheel.png" alt="Here Aimed costs 34 TU and leaves 23. Choosing a mode is separate from confirming the action."></div><div class="detail"><div class="enlargement" style="aspect-ratio:398/397"><img src="img/guide/desktop-wheel.png" alt="The centre shows the highlighted choice before you click." style="width:321.6080%;left:-110.8040%;top:-50.8816%"></div><span>The centre shows the highlighted choice before you click.</span></div><figcaption>Here Aimed costs 34 TU and leaves 23. Choosing a mode is separate from confirming the action.</figcaption></figure>
 <dl>
 <div><dt>Mouse</dt><dd>Press Shift+Q on the map or in first person. Move toward a sector and left-click. To cancel, click the centre, right-click or press Esc.</dd></div>
 <div><dt>Steam Deck</dt><dd>Touch the left pad, slide toward a sector and lift to rest. Click the pad or press A to confirm. Click the centre or press B to cancel.</dd></div>
 <div><dt>Aimed, Auto, Snap</dt><dd>Check TU cost and TU left. An accuracy estimate appears only with a visible unit under the first-person crosshair and the game’s accuracy rules. Grey choices explain the restriction.</dd></div>
 <div><dt>Other sectors</dt><dd>Grenade and Medic open the held item’s menu or take you to inventory. Flare uses a light effect in first person. Light and Akimbo toggle their respective functions when available.</dd></div>
 </dl><aside class="book-note"><strong>Field note</strong> A packed item stays packed until you move it in inventory. The wheel checks the soldier and equipment again when you confirm.</aside>
-<nav class="page-links"><a href="#friendlies">← Previous</a><a href="#manual">Contents</a><a href="#kit">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>21</strong></div></article>
+<nav class="page-links"><a href="#blast-preview">← Previous</a><a href="#manual">Contents</a><a href="#kit">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>22</strong></div></article>
 <article class="sheet chapter group-4 illustrated" id="kit">
-<div class="bookline">Squad controls<span>Chapter &nbsp; 20</span></div>
+<div class="bookline">Squad controls<span>Chapter &nbsp; 21</span></div>
 <h2>Hands and inventory</h2><p class="book-lead">Both views use one inventory. If a command goes missing, check the soldier’s name, active hand and selected action, in that order.</p>
 <figure class="scene"><div class="picture"><img src="img/guide/ufo_motion_scanner.png" alt="The motion scanner has a display of its own. The optional live mode keeps updating it as the battle advances."></div><figcaption>The motion scanner has a display of its own. The optional live mode keeps updating it as the battle advances.</figcaption></figure>
 <dl>
 <div><dt>Find an action</dt><dd>Q opens the left hand and E opens the right. G cycles usable hands and any built-in equipment. A vehicle or a mod creature can have actions even with empty hands.</dd></div>
 <div><dt>Inventory</dt><dd>I opens the inventory. Check the item’s location and the TU cost before moving it. R requests a compatible reload. To choose a particular ammunition type yourself, use the inventory.</dd></div>
-<div><dt>Two hands</dt><dd>Akimbo pairs one-handed guns in 1H or any compatible pair in Full. Volley fires both together. Otherwise the guns alternate. Y switches back to one gun for aiming.</dd></div>
-<div><dt>Scanner</dt><dd>A normal scan is a snapshot of movement. Live motion scanner keeps the display active as you move and through the other side’s turn. The X-Com Files attack dog can use its built-in scanner from the upper-right menu.</dd></div>
-</dl><aside class="book-note"><strong>Field note</strong> A wheel sector can take you to inventory when the item is still in a pack. Move the item to a usable slot, close inventory and check the new action before continuing.</aside>
-<nav class="page-links"><a href="#wheel">← Previous</a><a href="#manual">Contents</a><a href="#casualties">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>22</strong></div></article>
+<div><dt>Two hands</dt><dd>1H pairs one-handed guns. Full also permits two-handed guns. Both need Snap or Auto. Straight shots alternate unless Volley sends both together. Arcing shots fire in sequence.</dd></div>
+<div><dt>Scanner</dt><dd>Live motion scanner keeps the screen active through the enemy turn. The X-Com Files attack dog uses the top-right menu. After a scan, hold Alt on the map this turn. Yellow arrows mean above or below. A diamond means this floor.</dd></div>
+</dl><aside class="book-note"><strong>Pairing weapons</strong> In first person, Y toggles your chosen Akimbo mode. On the map, Ctrl+Shift+click a weapon to cycle through volley, alternating fire and off. The marks also apply to reaction fire.</aside>
+<nav class="page-links"><a href="#wheel">← Previous</a><a href="#manual">Contents</a><a href="#casualties">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>23</strong></div></article>
 <article class="sheet chapter group-4 illustrated" id="casualties">
-<div class="bookline">Squad controls<span>Chapter &nbsp; 21</span></div>
+<div class="bookline">Squad controls<span>Chapter &nbsp; 22</span></div>
 <h2>When someone goes down</h2><p class="book-lead">A body on the ground can be an unconscious squad member. Check the unit information and the hit log before you decide what happened.</p>
 <figure class="scene"><div class="picture"><img src="img/guide/ufo_medikit_teammate.png" alt="Medi-kit selected in first person. The name beside the crosshair identifies the intended patient."></div><figcaption>Medi-kit selected in first person. The name beside the crosshair identifies the intended patient.</figcaption></figure>
 <dl>
@@ -790,21 +812,21 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>At your feet</dt><dd>For a body on the ground, move onto its tile and look down. A body in the next square is out of reach for this action. The standard kit cannot treat its own user, although some mods allow it.</dd></div>
 <div><dt>Read the result</dt><dd>Use the kit’s own panel to check remaining uses and wound counts. With Blood trails enabled, drops stop once all fatal wounds are treated. Old marks on the floor can remain.</dd></div>
 </dl><aside class="book-note"><strong>Field note</strong> On the readiness strip, a pulsing red edge means fire or a fatal wound. It is a prompt to inspect the unit. A grey strip with a tick means you marked the unit done.</aside>
-<nav class="page-links"><a href="#kit">← Previous</a><a href="#manual">Contents</a><a href="#feedback">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>23</strong></div></article>
+<nav class="page-links"><a href="#kit">← Previous</a><a href="#manual">Contents</a><a href="#feedback">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>24</strong></div></article>
 <article class="sheet chapter group-4 illustrated" id="feedback">
-<div class="bookline">Squad controls<span>Chapter &nbsp; 22</span></div>
+<div class="bookline">Squad controls<span>Chapter &nbsp; 23</span></div>
 <h2>Follow the action</h2><p class="book-lead">Choose how much the camera moves during a shot and how much information stays on the screen afterwards. The same projectile camera settings apply to both isometric views.</p>
-<figure class="with-detail"><div class="picture"><img src="img/guide/ufo_quick_death_card.png" alt="Fred Katunda has the view now. The small red image belongs to Ondrej, the soldier from “Read the soldier’s display”."></div><div class="detail"><div style="aspect-ratio:558/449"><img src="img/guide/ufo_quick_death_card.png" style="width:229.3907%;left:-9.8566%;top:-12.2494%" alt="The skull on the squad strip and the DECEASED card confirm the loss."></div><span>The skull on the squad strip and the DECEASED card confirm the loss.</span></div><figcaption>Fred Katunda has the view now. The small red image belongs to Ondrej, the soldier from “Read the soldier’s display”.</figcaption></figure>
+<figure class="with-detail"><div class="picture"><img src="img/guide/ufo_quick_death_card.png" alt="Fred Katunda has the view now. The small red image belongs to Ondrej, the soldier from “Read the soldier’s display”."></div><div class="detail"><div class="enlargement" style="aspect-ratio:558/449"><img src="img/guide/ufo_quick_death_card.png" alt="The skull on the squad strip and the DECEASED card confirm the loss." style="width:229.3907%;left:-9.8566%;top:-12.2494%"></div><span>The skull on the squad strip and the DECEASED card confirm the loss.</span></div><figcaption>Fred Katunda has the view now. The small red image belongs to Ondrej, the soldier from “Read the soldier’s display”.</figcaption></figure>
 <dl>
 <div><dt>Steady camera</dt><dd>Under Options → Advanced → OXC → Battlescape, set Projectile camera to Fixed to keep the view still. Hold Alt when confirming a shot for a single fixed action.</dd></div>
 <div><dt>Track a burst</dt><dd>Smart leaves visible targets in place. For a distant target it moves once and returns once. Pan to keep the new view. Classic follows individual rounds.</dd></div>
 <div><dt>Read the log</dt><dd>Ctrl+H opens hit history. Ctrl+Alt+H opens the turn diary. On Deck press R5 for hit history. Detailed hit log distinguishes knockouts, kills and obliterations.</dd></div>
-<div><dt>Kill feed</dt><dd>The top-right feed moves below an open card. A known weapon appears before the gold Zs on a knockout. Thanks to tapahob.</dd></div>
+<div><dt>Kill feed</dt><dd>The feed clears camera cards and readiness bars. It names allies and civilians when the mod supplies a type. Gold Zs mean a knockout.</dd></div>
 <div><dt>Aftermath</dt><dd>Gore offers Basic stains, spray and charring. Add underwater blood with +Water, visor splashes with +Lens or both with All. Check the floor below for fallen bodies.</dd></div>
 </dl><aside class="book-note"><strong>Field note</strong> For less camera movement, start with Fixed. You can also reduce the helmet camera’s signal effects under Camera artifacts.</aside>
-<nav class="page-links"><a href="#casualties">← Previous</a><a href="#manual">Contents</a><a href="#seabed">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>24</strong></div></article>
+<nav class="page-links"><a href="#casualties">← Previous</a><a href="#manual">Contents</a><a href="#seabed">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>25</strong></div></article>
 <article class="sheet chapter group-5 illustrated" id="seabed">
-<div class="bookline">Worlds and settings<span>Chapter &nbsp; 23</span></div>
+<div class="bookline">Worlds and settings<span>Chapter &nbsp; 24</span></div>
 <h2>Below the surface</h2><p class="book-lead">One day you step out of the Triton onto the deck of a ship. On the next call, you find yourself suspended several levels above the seabed.</p>
 <figure class="scene"><div class="picture"><img src="img/guide/tftd_ruins.png" alt="Terror from the Deep. The cyan columns give this aquanaut a landmark to recognise on the way back."></div><figcaption>Terror from the Deep. The cyan columns give this aquanaut a landmark to recognise on the way back.</figcaption></figure>
 <dl>
@@ -813,9 +835,9 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Find the hatch</dt><dd>Open the inset with Shift+M and locate the last stairs or lift. If your route disappears after a change of level, use M to inspect the full map and check which floor holds the entrance.</dd></div>
 <div><dt>Water and rain</dt><dd>Choose Particles → All for ambient bubbles. Effects keeps bubbles from units and tiles. Rain stays outside sealed cabins. On open water, bullets throw up spray and plasma adds steam. With Gore set to +Water or All, blood briefly clouds the surface.</dd></div>
 </dl><aside class="book-note"><strong>Triton logbook  /  Fiction</strong> “We counted the portholes twice on the way out. Coming back, we discovered the ship had another side.”</aside>
-<nav class="page-links"><a href="#feedback">← Previous</a><a href="#manual">Contents</a><a href="#field-files">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>25</strong></div></article>
+<nav class="page-links"><a href="#feedback">← Previous</a><a href="#manual">Contents</a><a href="#field-files">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>26</strong></div></article>
 <article class="sheet chapter group-5 illustrated" id="field-files">
-<div class="bookline">Worlds and settings<span>Chapter &nbsp; 24</span></div>
+<div class="bookline">Worlds and settings<span>Chapter &nbsp; 25</span></div>
 <h2>The identification desk</h2><p class="book-lead">Compare the Sectoid from the first invasion with the Aquatoid from the second. Press U to read the UFOPaedia entries your scientists have unlocked.</p>
 <figure class="unit-plate"><div class="specimens"><div><b>Sectoid</b><small>UFO</small><img src="img/guide/units/sectoid-sprite.png" alt="Sectoid sprite"></div><div><b>Cyberdisc</b><small>UFO</small><img src="img/guide/units/cyberdisc-sprite.png" alt="Cyberdisc sprite"></div><div><b>Aquatoid</b><small>TFTD</small><img src="img/guide/units/aquatoid-sprite.png" alt="Aquatoid sprite"></div><div><b>Lobster Man</b><small>TFTD</small><img src="img/guide/units/lobster-sprite.png" alt="Lobster Man sprite"></div></div><figcaption>From the UFO and TFTD sprite libraries. Each specimen is enlarged separately to show its markings.</figcaption></figure>
 <dl>
@@ -824,9 +846,9 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Aquatoid</dt><dd>Look for the ridge running over the blue head. The narrow shoulders and large eyes recall the Sectoid, even in the shifting light of the seabed.</dd></div>
 <div><dt>Lobster Man</dt><dd>The aquanauts named this six-limbed giant after a lobster. Beneath the shell the research team found a titanium skeleton and eyes protected by hard plastic.</dd></div>
 </dl><aside class="book-note"><strong>From the archives</strong> In UFO, a civilian who gets up after meeting a Chryssalid may be carrying an egg. The X-Piratez Bootypedia tells a different history of Earth.</aside>
-<nav class="page-links"><a href="#seabed">← Previous</a><a href="#manual">Contents</a><a href="#models">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>26</strong></div></article>
+<nav class="page-links"><a href="#seabed">← Previous</a><a href="#manual">Contents</a><a href="#models">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>27</strong></div></article>
 <article class="sheet chapter group-5 illustrated" id="models">
-<div class="bookline">Worlds and settings<span>Chapter &nbsp; 25</span></div>
+<div class="bookline">Worlds and settings<span>Chapter &nbsp; 26</span></div>
 <h2>Sprites and voxel units</h2><p class="book-lead">In 3D View → Advanced → Experimental, set Voxel units to No for sprites or Yes for three-dimensional models. Follow the outline of the claws and wheels below.</p>
 <figure class="unit-plate"><div class="pairs"><div class="mode-labels"><b>Sprites</b><span>Unit</span><b>Voxels</b></div><div><img src="img/guide/units/lobster-sprite.png" alt="Lobster Man sprite"><b>Lobster Man<small>TFTD</small></b><img src="img/guide/units/lobster-voxel.png" alt="Lobster Man voxel model"></div><div><img src="img/guide/units/krab-sprite.png" alt="Krab sprite"><b>Krab<small>X-Piratez</small></b><img src="img/guide/units/krab-voxel.png" alt="Krab voxel model"></div><div><img src="img/guide/units/coelacanth-1.png" alt="Coelacanth sprite"><b>Coelacanth<small>TFTD</small></b><img src="img/guide/units/coelacanth-voxel.png" alt="Coelacanth voxel model"></div></div><figcaption>Each pair shows the same unit facing the same way. The Coelacanth is seen from an aquanaut’s eye level.</figcaption></figure>
 <dl>
@@ -835,9 +857,9 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>On the map</dt><dd>For voxel models in 3DIso, enable 3DIso 3D effects as well. The models work at every rotation with either 3DIso art setting. Classic iso keeps its sprites.</dd></div>
 <div><dt>Hitboxes</dt><dd>Realistic hitboxes controls the shape the game tests for a hit. Changing the unit artwork alone leaves this setting untouched.</dd></div>
 </dl><aside class="book-note"><strong>Try both views</strong> Compare the two views from the same spot. Change only Voxel units. F11 controls the map artwork at the original 3DIso angle.</aside>
-<nav class="page-links"><a href="#field-files">← Previous</a><a href="#manual">Contents</a><a href="#vehicle-views">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>27</strong></div></article>
+<nav class="page-links"><a href="#field-files">← Previous</a><a href="#manual">Contents</a><a href="#vehicle-views">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>28</strong></div></article>
 <article class="sheet chapter group-5 illustrated" id="vehicle-views">
-<div class="bookline">Worlds and settings<span>Chapter &nbsp; 26</span></div>
+<div class="bookline">Worlds and settings<span>Chapter &nbsp; 27</span></div>
 <h2>Vehicles and turrets</h2><p class="book-lead">Which way is the Coelacanth facing? Find the small wheels at the front and the large wheels at the back. The turret can point in a different direction.</p>
 <figure class="unit-plate"><div class="turns"><div><img src="img/guide/units/coelacanth-0.png" alt="Front view"><b>Front</b></div><div><img src="img/guide/units/coelacanth-1.png" alt="Front quarter view"><b>Front quarter</b></div><div><img src="img/guide/units/coelacanth-2.png" alt="Side view"><b>Side</b></div><div><img src="img/guide/units/coelacanth-3.png" alt="Rear quarter view"><b>Rear quarter</b></div><div><img src="img/guide/units/coelacanth-4.png" alt="Rear view"><b>Rear</b></div><div><img src="img/guide/units/coelacanth-5.png" alt="Rear quarter view"><b>Rear quarter</b></div><div><img src="img/guide/units/coelacanth-6.png" alt="Side view"><b>Side</b></div><div><img src="img/guide/units/coelacanth-7.png" alt="Front quarter view"><b>Front quarter</b></div></div><div class="mount"><img src="img/guide/units/coelacanth-0.png" alt="Turret facing forward"><b>Fixed hull<small>Turret turns 90°</small></b><img src="img/guide/units/coelacanth-turret.png" alt="Turret facing sideways"></div><figcaption>TFTD’s Coelacanth in first person with sprites selected. In the lower pair the hull faces you in both views.</figcaption></figure>
 <dl>
@@ -846,9 +868,9 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Turn the turret</dt><dd>On a vehicle with an independent mount, click TURRET on the top bar. The label shortens to TUR on narrow screens. Turning the view now rotates the mount while the hull keeps its heading.</dd></div>
 <div><dt>Turn the hull</dt><dd>Switch TURRET off to turn the whole vehicle again. Each vehicle remembers its own setting in the save. You can assign a key to Turret only (tanks) under Controls.</dd></div>
 </dl><aside class="book-note"><strong>Time units</strong> With Turning costs TU enabled, the game charges for the part you turn. In some mods a turret turn costs considerably less than turning the hull.</aside>
-<nav class="page-links"><a href="#models">← Previous</a><a href="#manual">Contents</a><a href="#preferences">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>28</strong></div></article>
+<nav class="page-links"><a href="#models">← Previous</a><a href="#manual">Contents</a><a href="#preferences">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>29</strong></div></article>
 <article class="sheet chapter group-5 text-page" id="preferences">
-<div class="bookline">Worlds and settings<span>Chapter &nbsp; 27</span></div>
+<div class="bookline">Worlds and settings<span>Chapter &nbsp; 28</span></div>
 <h2>Choose your settings</h2><p class="book-lead">Open Options → 3D View from the main menu or a battle. Settings contains the common choices. Advanced groups individual options. Controls lets you change bindings. Search by a word you remember.</p>
 
 <dl>
@@ -856,24 +878,37 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Other presets</dt><dd>XMbl enables 3DIso, weather, voxel units and obstacle flashes. F lights the cursor in 3DIso. Render scale starts at 50%. FullQoL adds conveniences. FPS changes movement and aiming.</dd></div>
 <div><dt>Preview</dt><dd>Choose Recommended game options to compare your values with the proposed ones. They include map scales and path costs. Mod-locked settings stay untouched.</dd></div>
 <div><dt>Apply and undo</dt><dd>Apply changes the listed entries. Choose Undo to review the last changes and Restore to reverse them. Later manual edits are preserved. Save with OK or discard edits with Cancel.</dd></div>
-<div><dt>HUD</dt><dd>Soldier readiness is on the first settings page. In Advanced, find Friendly fire warning under HUD. HUD icon style can follow the view with Respective or use OXCE or 3D throughout.</dd></div>
+<div><dt>HUD</dt><dd>Edge Scroll and Soldier readiness are on the first settings page. Under Advanced → HUD, Respective uses icons suited to the current view. OXCE or 3D forces one style everywhere.</dd></div>
 <div><dt>Scroll lists</dt><dd>Click a scrollbar arrow for one row or hold it to repeat. Right-click for the end of the list in that direction. Check Controls if a default shortcut does something else.</dd></div>
-<div><dt>Map or camera</dt><dd>Live command feed (debug) replaces iso. On the drone, choose ISO then 3D for 75% or 50%. Arrows turn 90°. The diamond resets the view. Maximise for FREE. The first-person HUD toggles hand and action details.</dd></div>
-</dl><aside class="book-note"><strong>Field note</strong> After choosing a gameplay preset, check the rendering options before adjusting performance. Use the same save to compare settings.</aside>
-<nav class="page-links"><a href="#vehicle-views">← Previous</a><a href="#manual">Contents</a><a href="#speed">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>29</strong></div></article>
-<article class="sheet chapter group-5 illustrated" id="speed">
-<div class="bookline">Worlds and settings<span>Chapter &nbsp; 28</span></div>
-<h2>Image quality and frame rate</h2><p class="book-lead">Resolution and render scale affect the amount of work needed for a frame. The Geoscape and Battlescape scales also affect the size of the interface. Check which setting you are changing.</p>
-<figure class="with-detail"><div class="picture"><img src="img/guide/performance-panel.png" alt="This paced test illustrates the readings. Compare your own results at the same spot in a save."></div><div class="detail"><div style="aspect-ratio:440/57"><img src="img/guide/performance-panel.png" style="width:290.9091%;left:0.0000%;top:0.0000%" alt="FPS, average frame time, MAX, renderer, resolution and scale."></div><span>FPS, average frame time, MAX, renderer, resolution and scale.</span></div><figcaption>This paced test illustrates the readings. Compare your own results at the same spot in a save.</figcaption></figure>
+<div><dt>Search</dt><dd>Type part of a setting name to narrow the list. Try “blast” to find Blast radius. Clear the search to see its neighbours again.</dd></div>
+</dl><aside class="book-note"><strong>Trying a preset</strong> Change one option at a time and replay the same save. If you like the result, keep it before trying the next change. Applying a preset can change several options at once.</aside>
+<nav class="page-links"><a href="#vehicle-views">← Previous</a><a href="#manual">Contents</a><a href="#live-feed">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>30</strong></div></article>
+<article class="sheet chapter group-5 illustrated" id="live-feed">
+<div class="bookline">Worlds and settings<span>Chapter &nbsp; 29</span></div>
+<h2>The live command feed</h2><p class="book-lead">Under 3D View → Advanced → Cheats, enable Live command feed (debug) to replace the map with four windows. Switch it off to restore the map.</p>
+<figure class="scene"><div class="picture"><img src="img/guide/command-feed-tftd.png" alt="Olivia King has 64 TU. Her harpoon costs 22 TU for a Snap shot. Find her yellow name below, then check the line past the pillars in her camera above."></div><figcaption>Olivia King has 64 TU. Her harpoon costs 22 TU for a Snap shot. Find her yellow name below, then check the line past the pillars in her camera above.</figcaption></figure>
 <dl>
-<div><dt>Measure</dt><dd>Press F7 twice. Compare average frame time with MAX, the longest frame in the same sample. GPU DIRECT keeps the picture on the GPU. GPU READBACK copies it to the CPU.</dd></div>
+<div><dt>Squad</dt><dd>Select a soldier at upper left. The square expands or restores the current Squad, Inventory or Hit Log tab. INV opens the full inventory.</dd></div>
+<div><dt>Soldier</dt><dd>Click the upper-right view to take control. FEED brings you back. HUD toggles the weapon and ammo strip here and in the enlarged drone.</dd></div>
+<div><dt>Drone</dt><dd>The lower-left camera follows your soldier. Pan to detach it and press FOLLOW to return. ISO gives a colour map with the classic HUD.</dd></div>
+<div><dt>Rotate the map</dt><dd>3D cycles through 75%, 50% and classic. Arrows rotate by 90°. The diamond resets the map. Right-click to turn the soldier.</dd></div>
+<div><dt>Tactical map</dt><dd>Use the lower-right view to check the whole squad. Press OK to return from the enlarged map.</dd></div>
+</dl><aside class="book-note"><strong>Free camera</strong> Click the 3DIso drone’s square to enlarge it, then press FREE. Right-drag to turn and tilt, middle-drag to pan and scroll to zoom. Ctrl+scroll changes levels. Restoring the window ends FREE.</aside>
+<nav class="page-links"><a href="#preferences">← Previous</a><a href="#manual">Contents</a><a href="#speed">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>31</strong></div></article>
+<article class="sheet chapter group-5 illustrated" id="speed">
+<div class="bookline">Worlds and settings<span>Chapter &nbsp; 30</span></div>
+<h2>Image quality and frame rate</h2><p class="book-lead">Resolution and render scale affect the amount of work needed for a frame. The Geoscape and Battlescape scales also affect the size of the interface. Check which setting you are changing.</p>
+<figure class="with-detail"><div class="picture"><img src="img/guide/performance-panel.png" alt="In this test, a frame averaged 24.1 ms and the slowest took 27 ms. Compare readings at the same spot in a save."></div><div class="detail"><div class="enlargement" style="aspect-ratio:440/57"><img src="img/guide/performance-panel.png" alt="FPS, average frame time, MAX, renderer, resolution and scale." style="width:290.9091%;left:0.0000%;top:0.0000%"></div><span>FPS, average frame time, MAX, renderer, resolution and scale.</span></div><figcaption>In this test, a frame averaged 24.1 ms and the slowest took 27 ms. Compare readings at the same spot in a save.</figcaption></figure>
+<dl>
+<div><dt>Measure</dt><dd>Press F7 once for FPS, twice for details and again to hide it. The line sits below an open inset. MAX is the slowest frame in the sample. A large gap above the average can explain a hitch.</dd></div>
+<div><dt>Renderer</dt><dd>GPU DIRECT presents from the graphics card. GPU READBACK copies the frame to the CPU. The last two readings show resolution and effective render scale.</dd></div>
 <div><dt>GPU detail</dt><dd>Medium uses Display at 67% render scale. High uses 100% and adds lighting effects. If motion slows, try Auto or a lower render scale before reducing the interface size.</dd></div>
 <div><dt>Large battles</dt><dd>In X-Piratez’s Chem Town, linked explosions can slow the simulation even at lower resolutions. Leave Instant chain explosions off to spread the work across frames.</dd></div>
 <div><dt>Steam Deck</dt><dd>The launcher targets 1280×800 handheld or 1920×1080 with a Full HD primary display. Restart after docking. Use --handheld or --1080p to force the output.</dd></div>
 </dl><aside class="book-note"><strong>Reporting a slowdown</strong> Test a quiet turn and a busy one. If the dip is brief, include a save from just before it happens. A single average can hide a short pause.</aside>
-<nav class="page-links"><a href="#preferences">← Previous</a><a href="#manual">Contents</a><a href="#inside-oxce">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>30</strong></div></article>
+<nav class="page-links"><a href="#live-feed">← Previous</a><a href="#manual">Contents</a><a href="#inside-oxce">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>32</strong></div></article>
 <article class="sheet chapter group-6 illustrated" id="inside-oxce">
-<div class="bookline">Inside the engine<span>Chapter &nbsp; 29</span></div>
+<div class="bookline">Inside the engine<span>Chapter &nbsp; 31</span></div>
 <h2>One battle, three views</h2><p class="book-lead">Select a soldier on the map. Remember the time units, open a door, then press V. The door stays open and the same soldier has already paid for the action. That is the simplest way to see how OpenXcom3D fits together.</p>
 <figure class="schematic"><svg role="img" aria-label="The game data feeds one OXCE battle. The views show its state and send orders back." viewBox="0 0 800 272"><rect width="800" height="272" rx="10" fill="#0b1c30"/><g transform="translate(24 18)" font-family="Arial,sans-serif"><rect width="752" height="64" rx="5" fill="#20354b"/><path d="M0 0v64" stroke="#94c8ff" stroke-width="6"/><text x="15" y="40" fill="#94c8ff" font-family="monospace" font-size="21">01</text><text x="65" y="40" fill="#94c8ff" font-size="22" font-weight="bold">Original data + mods</text><text x="334" y="40" fill="white" font-size="21">Terrain, artwork, rules and scripts</text></g><g transform="translate(24 104)" font-family="Arial,sans-serif"><rect width="752" height="64" rx="5" fill="#20354b"/><path d="M0 0v64" stroke="#71e2ce" stroke-width="6"/><text x="15" y="40" fill="#71e2ce" font-family="monospace" font-size="21">02</text><text x="65" y="40" fill="#71e2ce" font-size="22" font-weight="bold">OXCE battle</text><text x="334" y="40" fill="white" font-size="21">Units, time, sight and terrain changes</text></g><g transform="translate(24 190)" font-family="Arial,sans-serif"><rect width="752" height="64" rx="5" fill="#20354b"/><path d="M0 0v64" stroke="#ffd071" stroke-width="6"/><text x="15" y="40" fill="#ffd071" font-family="monospace" font-size="21">03</text><text x="65" y="40" fill="#ffd071" font-size="22" font-weight="bold">OpenXcom3D</text><text x="334" y="40" fill="white" font-size="21">Input and views of the same battle</text></g><path d="M389 88h22l-11 11zM373 174h22l-11 11zM405 185h22l-11-11z" fill="#a4bdce"/></svg><figcaption>An order and the resulting change travel through the same running battle.</figcaption></figure>
 <dl>
@@ -883,9 +918,9 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Saves</dt><dd>Save the campaign through the normal game menu. Reopen it with the same game and mods. A saved game contains the state of the campaign, not a copy of the artwork or the mod installation.</dd></div>
 </dl><aside class="book-note"><strong>Field note</strong> For a reproducible report, name the executable version as well as the active mods. An unmodified OXCE executable will not supply the 3D controls.</aside>
 <div class="book-links"><a href="https://github.com/b0realis/OpenXcom3D">OpenXcom3D source</a> <a href="https://github.com/b0realis/OpenXcom3D/blob/main/openxcom3d.patch">Engine patch</a></div>
-<nav class="page-links"><a href="#speed">← Previous</a><a href="#manual">Contents</a><a href="#renderer">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>31</strong></div></article>
+<nav class="page-links"><a href="#speed">← Previous</a><a href="#manual">Contents</a><a href="#renderer">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>33</strong></div></article>
 <article class="sheet chapter group-6 illustrated" id="renderer">
-<div class="bookline">Inside the engine<span>Chapter &nbsp; 30</span></div>
+<div class="bookline">Inside the engine<span>Chapter &nbsp; 32</span></div>
 <h2>How a tile becomes a room</h2><p class="book-lead">The same sea floor appears twice below. Compare the edges of the hull and the equipment along the walls. The camera and artwork can change while the floor plan stays put.</p>
 <figure><div class="art-pair"><img src="img/guide/3diso-original-art-tftd.png" alt="Original isometric artwork"><img src="img/guide/3diso-3d-art-tftd.png" alt="Reconstructed 3D surfaces"></div><figcaption>The same TFTD scene in 3DIso. Original artwork on the left and reconstructed 3D surfaces on the right.</figcaption></figure>
 <dl>
@@ -895,9 +930,9 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Two cameras</dt><dd>In first person, nearby objects loom large. In 3DIso the camera looks along parallel lines, so a distant tile stays the same size as a near one. Turn the map to compare objects hidden behind walls.</dd></div>
 <div><dt>Two renderers</dt><dd>The CPU can trace the rays itself. With GPU rendering active, a shader on the graphics card does that work in parallel. Press F7 to see which renderer is active. Compare them at the same resolution and scale.</dd></div>
 </dl><aside class="book-note"><strong>Field note</strong> Try F11 at the original 3DIso angle. If the camera has moved, the first press restores the angle. Press again to compare the artwork.</aside>
-<nav class="page-links"><a href="#inside-oxce">← Previous</a><a href="#manual">Contents</a><a href="#chem-town">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>32</strong></div></article>
+<nav class="page-links"><a href="#inside-oxce">← Previous</a><a href="#manual">Contents</a><a href="#chem-town">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>34</strong></div></article>
 <article class="sheet chapter group-6 illustrated" id="chem-town">
-<div class="bookline">Inside the engine<span>Chapter &nbsp; 31</span></div>
+<div class="bookline">Inside the engine<span>Chapter &nbsp; 33</span></div>
 <h2>When Chem Town lights up</h2><p class="book-lead">One tank goes up in X-Piratez. For the next few seconds the renderer has to keep up with a changing map. Look past the flash and you can see which parts of the plant have disappeared.</p>
 <figure class="scene"><div class="picture"><img src="img/guide/chem-town.png" alt="Chain reaction in Chem Town, X-Piratez. The tanks, smoke and buildings change throughout the sequence."></div><figcaption>Chain reaction in Chem Town, X-Piratez. The tanks, smoke and buildings change throughout the sequence.</figcaption></figure>
 <dl>
@@ -906,9 +941,9 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Later blasts</dt><dd>The renderer checks whole rows of voxels for exposed surfaces on changed terrain. The game reuses lighting work where possible. It can show more intermediate frames while a long chain unfolds.</dd></div>
 <div><dt>Try it on Deck</dt><dd>Start at 1280 × 800 with Instant chain explosions off. Press F7 until frame time appears. A 16.7 ms frame corresponds to 60 FPS and a 33.3 ms frame to 30 FPS. Watch MAX for a brief stall.</dd></div>
 </dl><aside class="book-note"><strong>Field note</strong> To report a hitch, keep the save from just before the chain and give the view, render scale, mod version and action that started it.</aside>
-<nav class="page-links"><a href="#renderer">← Previous</a><a href="#manual">Contents</a><a href="#handheld">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>33</strong></div></article>
+<nav class="page-links"><a href="#renderer">← Previous</a><a href="#manual">Contents</a><a href="#handheld">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>35</strong></div></article>
 <article class="sheet chapter group-7 text-page" id="handheld">
-<div class="bookline">Controllers and support<span>Chapter &nbsp; 32</span></div>
+<div class="bookline">Controllers and support<span>Chapter &nbsp; 34</span></div>
 <h2>Steam Deck</h2><p class="book-lead">In Desktop Mode run play-deck.sh once, then add that script to Steam as a non-Steam game. In Controller settings → Templates, apply OpenXcom3D - Deck. Leave Controller support on and Controller layout on Auto.</p>
 <svg class="deck-guide" role="img" aria-label="View on the left opens the menu. Menu on the right switches views. The left pad opens the wheel and the right pad points or looks." viewBox="0 0 760 145">
 <rect x="200" y="6" width="360" height="132" rx="38" fill="#152339"/>
@@ -937,9 +972,9 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>L1 / R1</dt><dd>Previous or next soldier. With the wheel open in first person, resize the inset map.</dd></div>
 <div><dt>Rear buttons</dt><dd>Tap L4 for the full map or hold for the first-person inset. R4 switches the flashlight, L5 night vision and R5 hit history.</dd></div>
 </dl><aside class="book-note"><strong>Steam Input</strong> If only the pointer works, check the template on the shortcut you launched. After the first run, the launcher keeps your chosen Geoscape and Battlescape scales.</aside>
-<nav class="page-links"><a href="#chem-town">← Previous</a><a href="#manual">Contents</a><a href="#gamepads">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>34</strong></div></article>
+<nav class="page-links"><a href="#chem-town">← Previous</a><a href="#manual">Contents</a><a href="#gamepads">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>36</strong></div></article>
 <article class="sheet chapter group-7 illustrated" id="gamepads">
-<div class="bookline">Controllers and support<span>Chapter &nbsp; 33</span></div>
+<div class="bookline">Controllers and support<span>Chapter &nbsp; 35</span></div>
 <h2>Gamepads and text entry</h2><p class="book-lead">For a standard gamepad choose Controller layout → Gamepad. Xbox names come first below, with the PlayStation equivalent second. Steam Controller users can select a Gamepad layout in Steam Input and map the right pad to the right stick.</p>
 <figure class="scene"><div class="picture"><img src="img/guide/controller-keyboard.png" alt="Choose a text field with the pad to open the mini keyboard. Select a key with a stick or the D-pad."></div><figcaption>Choose a text field with the pad to open the mini keyboard. Select a key with a stick or the D-pad.</figcaption></figure>
 <dl>
@@ -948,11 +983,11 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Switch views</dt><dd>Back / Share switches between map and first person. Start / Options opens the menu. The shoulder buttons step through soldiers.</dd></div>
 <div><dt>Text entry</dt><dd>A / Cross types. X / Square deletes the previous character. Y / Triangle changes case. The shoulder buttons move the caret. Choose Done to accept.</dd></div>
 </dl><aside class="book-note"><strong>Field note</strong> Release the controls after changing screens. Input resumes when the pad returns to neutral. If a stick drifts, raise Controller deadzone under Advanced → Controller.</aside>
-<nav class="page-links"><a href="#handheld">← Previous</a><a href="#manual">Contents</a><a href="#trouble">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>35</strong></div></article>
+<nav class="page-links"><a href="#handheld">← Previous</a><a href="#manual">Contents</a><a href="#trouble">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>37</strong></div></article>
 <article class="sheet chapter group-7 text-page" id="trouble">
-<div class="bookline">Controllers and support<span>Chapter &nbsp; 34</span></div>
+<div class="bookline">Controllers and support<span>Chapter &nbsp; 36</span></div>
 <h2>Troubleshooting</h2><p class="book-lead">Check the game, mod and version on the title screen. Keep a save from just before the problem appears so you can repeat the same steps after changing a setting.</p>
-
+<figure class="instrument"><div class="enlargement" style="aspect-ratio:400/92"><img src="img/guide/build-id.png" alt="Version and two-character build code on the main menu" style="width:320.0000%;left:-112.5000%;top:-288.0435%"></div><figcaption><b>Build identification</b>Include both the version number and the last two characters shown beside it when reporting a problem.</figcaption></figure>
 <dl>
 <div><dt>No 3D button</dt><dd>Check that OpenXcom3D is enabled for the active game. Use the executable that came with it. An ordinary OXCE install alone cannot provide this view.</dd></div>
 <div><dt>Missing data</dt><dd>Check the spelling and case of UFO or TFTD and the folders inside it. A folder nested one level too deep is easy to miss. For a mod, check its required original game and dependencies.</dd></div>
@@ -960,13 +995,13 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>No wheel</dt><dd>Use Shift+Q during your turn with a playable soldier selected. Close other menus first. On Deck, verify the template on the Steam shortcut that actually starts the game.</dd></div>
 <div><dt>Cannot click</dt><dd>C or the middle button releases the first-person cursor. R3 does the same on a controller. Return the sticks and triggers to neutral after changing views.</dd></div>
 <div><dt>Missing bubbles</dt><dd>In TFTD, set Particles to All for the ambient underwater effect. The Effects setting can still show bubbles attached to a tile or a unit.</dd></div>
-<div><dt>Build ID</dt><dd>The menu shows the last two characters after the version. Find the full OpenXcom3D build ID in openxcom.log or the game’s -version output.</dd></div>
+<div><dt>Build ID</dt><dd>Here, c5 is the end of the build ID. Two builds can share a suffix. Find the full ID in openxcom.log or with -version.</dd></div>
 <div><dt>Report a problem</dt><dd>Include your platform, mod version, steps and screenshot. For slowdowns, include the detailed F7 line. Review openxcom.log for private paths before sharing it.</dd></div>
 </dl><aside class="book-note"><strong>Reproduction</strong> For a reproducible report, open the same save twice and change just one setting. Keep the original save and share a copy only after checking it for personal information.</aside>
 <div class="book-links"><a href="https://github.com/b0realis/OpenXcom3D/issues">Issue tracker</a> <a href="https://b0realis.github.io/OpenXcom3D/play.html">Play guide</a></div>
-<nav class="page-links"><a href="#gamepads">← Previous</a><a href="#manual">Contents</a><a href="#keyboard">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>36</strong></div></article>
+<nav class="page-links"><a href="#gamepads">← Previous</a><a href="#manual">Contents</a><a href="#keyboard">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>38</strong></div></article>
 <article class="sheet chapter group-8 illustrated" id="keyboard">
-<div class="bookline">Reference<span>Chapter &nbsp; 35</span></div>
+<div class="bookline">Reference<span>Chapter &nbsp; 37</span></div>
 <h2>Keyboard at a glance</h2><p class="book-lead">The diagram follows a US keyboard with the default bindings. The highlighted keys are a starting set for first person. The two tables after the mouse diagram cover the remaining shortcuts.</p>
 <figure class="schematic"><svg viewBox="0 0 927 323" role="img" aria-label="US keyboard. Teal movement, gold view, red equipment and blue squad and display keys."><rect width="927" height="323" rx="12" fill="#0b1c30"/><g font-family="Arial, sans-serif" font-weight="bold" text-anchor="middle"><rect x="16" y="16" width="85.0" height="43" rx="6" fill="#2a4057"/><text x="58.5" y="44" fill="#d3dfeb" font-size="21">Esc</text><rect x="106.0" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="137.25" y="44" fill="#d3dfeb" font-size="21">F1</text><rect x="173.5" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="204.75" y="44" fill="#d3dfeb" font-size="21">F2</text><rect x="241.0" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="272.25" y="44" fill="#d3dfeb" font-size="21">F3</text><rect x="308.5" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="339.75" y="44" fill="#d3dfeb" font-size="21">F4</text><rect x="376.0" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="407.25" y="44" fill="#d3dfeb" font-size="21">F5</text><rect x="443.5" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="474.75" y="44" fill="#d3dfeb" font-size="21">F6</text><rect x="511.0" y="16" width="62.5" height="43" rx="6" fill="#94c8ff"/><text x="542.25" y="44" fill="#0a1d31" font-size="21">F7</text><rect x="578.5" y="16" width="62.5" height="43" rx="6" fill="#ffd071"/><text x="609.75" y="44" fill="#0a1d31" font-size="21">F8</text><rect x="646.0" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="677.25" y="44" fill="#d3dfeb" font-size="21">F9</text><rect x="713.5" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="744.75" y="44" fill="#d3dfeb" font-size="21">F10</text><rect x="781.0" y="16" width="62.5" height="43" rx="6" fill="#94c8ff"/><text x="812.25" y="44" fill="#0a1d31" font-size="21">F11</text><rect x="848.5" y="16" width="62.5" height="43" rx="6" fill="#2a4057"/><text x="879.75" y="44" fill="#d3dfeb" font-size="21">F12</text><rect x="16" y="72" width="55" height="43" rx="6" fill="#94c8ff"/><text x="43.5" y="100" fill="#0a1d31" font-size="21">`</text><rect x="76" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="103.5" y="100" fill="#d3dfeb" font-size="21">1</text><rect x="136" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="163.5" y="100" fill="#d3dfeb" font-size="21">2</text><rect x="196" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="223.5" y="100" fill="#d3dfeb" font-size="21">3</text><rect x="256" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="283.5" y="100" fill="#d3dfeb" font-size="21">4</text><rect x="316" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="343.5" y="100" fill="#d3dfeb" font-size="21">5</text><rect x="376" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="403.5" y="100" fill="#d3dfeb" font-size="21">6</text><rect x="436" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="463.5" y="100" fill="#d3dfeb" font-size="21">7</text><rect x="496" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="523.5" y="100" fill="#d3dfeb" font-size="21">8</text><rect x="556" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="583.5" y="100" fill="#d3dfeb" font-size="21">9</text><rect x="616" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="643.5" y="100" fill="#d3dfeb" font-size="21">0</text><rect x="676" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="703.5" y="100" fill="#d3dfeb" font-size="21">-</text><rect x="736" y="72" width="55" height="43" rx="6" fill="#2a4057"/><text x="763.5" y="100" fill="#d3dfeb" font-size="21">=</text><rect x="796" y="72" width="115" height="43" rx="6" fill="#94c8ff"/><text x="853.5" y="100" fill="#0a1d31" font-size="17">Backspace</text><rect x="16" y="120" width="85.0" height="43" rx="6" fill="#94c8ff"/><text x="58.5" y="148" fill="#0a1d31" font-size="21">Tab</text><rect x="106.0" y="120" width="55" height="43" rx="6" fill="#ffa79a"/><text x="133.5" y="148" fill="#0a1d31" font-size="21">Q</text><rect x="166.0" y="120" width="55" height="43" rx="6" fill="#71e2ce"/><text x="193.5" y="148" fill="#0a1d31" font-size="21">W</text><rect x="226.0" y="120" width="55" height="43" rx="6" fill="#ffa79a"/><text x="253.5" y="148" fill="#0a1d31" font-size="21">E</text><rect x="286.0" y="120" width="55" height="43" rx="6" fill="#ffa79a"/><text x="313.5" y="148" fill="#0a1d31" font-size="21">R</text><rect x="346.0" y="120" width="55" height="43" rx="6" fill="#2a4057"/><text x="373.5" y="148" fill="#d3dfeb" font-size="21">T</text><rect x="406.0" y="120" width="55" height="43" rx="6" fill="#2a4057"/><text x="433.5" y="148" fill="#d3dfeb" font-size="21">Y</text><rect x="466.0" y="120" width="55" height="43" rx="6" fill="#2a4057"/><text x="493.5" y="148" fill="#d3dfeb" font-size="21">U</text><rect x="526.0" y="120" width="55" height="43" rx="6" fill="#ffa79a"/><text x="553.5" y="148" fill="#0a1d31" font-size="21">I</text><rect x="586.0" y="120" width="55" height="43" rx="6" fill="#71e2ce"/><text x="613.5" y="148" fill="#0a1d31" font-size="21">O</text><rect x="646.0" y="120" width="55" height="43" rx="6" fill="#2a4057"/><text x="673.5" y="148" fill="#d3dfeb" font-size="21">P</text><rect x="706.0" y="120" width="55" height="43" rx="6" fill="#2a4057"/><text x="733.5" y="148" fill="#d3dfeb" font-size="21">[</text><rect x="766.0" y="120" width="55" height="43" rx="6" fill="#2a4057"/><text x="793.5" y="148" fill="#d3dfeb" font-size="21">]</text><rect x="826.0" y="120" width="85.0" height="43" rx="6" fill="#2a4057"/><text x="868.5" y="148" fill="#d3dfeb" font-size="21">\</text><rect x="16" y="168" width="100.0" height="43" rx="6" fill="#2a4057"/><text x="66.0" y="196" fill="#d3dfeb" font-size="17">Caps</text><rect x="121.0" y="168" width="55" height="43" rx="6" fill="#71e2ce"/><text x="148.5" y="196" fill="#0a1d31" font-size="21">A</text><rect x="181.0" y="168" width="55" height="43" rx="6" fill="#71e2ce"/><text x="208.5" y="196" fill="#0a1d31" font-size="21">S</text><rect x="241.0" y="168" width="55" height="43" rx="6" fill="#71e2ce"/><text x="268.5" y="196" fill="#0a1d31" font-size="21">D</text><rect x="301.0" y="168" width="55" height="43" rx="6" fill="#ffd071"/><text x="328.5" y="196" fill="#0a1d31" font-size="21">F</text><rect x="361.0" y="168" width="55" height="43" rx="6" fill="#ffa79a"/><text x="388.5" y="196" fill="#0a1d31" font-size="21">G</text><rect x="421.0" y="168" width="55" height="43" rx="6" fill="#2a4057"/><text x="448.5" y="196" fill="#d3dfeb" font-size="21">H</text><rect x="481.0" y="168" width="55" height="43" rx="6" fill="#2a4057"/><text x="508.5" y="196" fill="#d3dfeb" font-size="21">J</text><rect x="541.0" y="168" width="55" height="43" rx="6" fill="#71e2ce"/><text x="568.5" y="196" fill="#0a1d31" font-size="21">K</text><rect x="601.0" y="168" width="55" height="43" rx="6" fill="#2a4057"/><text x="628.5" y="196" fill="#d3dfeb" font-size="21">L</text><rect x="661.0" y="168" width="55" height="43" rx="6" fill="#2a4057"/><text x="688.5" y="196" fill="#d3dfeb" font-size="21">;</text><rect x="721.0" y="168" width="55" height="43" rx="6" fill="#2a4057"/><text x="748.5" y="196" fill="#d3dfeb" font-size="21">&#x27;</text><rect x="781.0" y="168" width="130.0" height="43" rx="6" fill="#2a4057"/><text x="846.0" y="196" fill="#d3dfeb" font-size="17">Enter</text><rect x="16" y="216" width="130.0" height="43" rx="6" fill="#2a4057"/><text x="81.0" y="244" fill="#d3dfeb" font-size="17">Shift</text><rect x="151.0" y="216" width="55" height="43" rx="6" fill="#2a4057"/><text x="178.5" y="244" fill="#d3dfeb" font-size="21">Z</text><rect x="211.0" y="216" width="55" height="43" rx="6" fill="#2a4057"/><text x="238.5" y="244" fill="#d3dfeb" font-size="21">X</text><rect x="271.0" y="216" width="55" height="43" rx="6" fill="#ffd071"/><text x="298.5" y="244" fill="#0a1d31" font-size="21">C</text><rect x="331.0" y="216" width="55" height="43" rx="6" fill="#ffd071"/><text x="358.5" y="244" fill="#0a1d31" font-size="21">V</text><rect x="391.0" y="216" width="55" height="43" rx="6" fill="#2a4057"/><text x="418.5" y="244" fill="#d3dfeb" font-size="21">B</text><rect x="451.0" y="216" width="55" height="43" rx="6" fill="#ffd071"/><text x="478.5" y="244" fill="#0a1d31" font-size="21">N</text><rect x="511.0" y="216" width="55" height="43" rx="6" fill="#ffd071"/><text x="538.5" y="244" fill="#0a1d31" font-size="21">M</text><rect x="571.0" y="216" width="55" height="43" rx="6" fill="#2a4057"/><text x="598.5" y="244" fill="#d3dfeb" font-size="21">,</text><rect x="631.0" y="216" width="55" height="43" rx="6" fill="#2a4057"/><text x="658.5" y="244" fill="#d3dfeb" font-size="21">.</text><rect x="691.0" y="216" width="55" height="43" rx="6" fill="#2a4057"/><text x="718.5" y="244" fill="#d3dfeb" font-size="21">/</text><rect x="751.0" y="216" width="160.0" height="43" rx="6" fill="#2a4057"/><text x="831.0" y="244" fill="#d3dfeb" font-size="17">Shift</text><rect x="16" y="264" width="85.0" height="43" rx="6" fill="#2a4057"/><text x="58.5" y="292" fill="#d3dfeb" font-size="17">Ctrl</text><rect x="106.0" y="264" width="70.0" height="43" rx="6" fill="#2a4057"/><text x="141.0" y="292" fill="#d3dfeb" font-size="21">Sys</text><rect x="181.0" y="264" width="70.0" height="43" rx="6" fill="#2a4057"/><text x="216.0" y="292" fill="#d3dfeb" font-size="21">Alt</text><rect x="256.0" y="264" width="415" height="43" rx="6" fill="#2a4057"/><text x="463.5" y="292" fill="#d3dfeb" font-size="17">Space</text><rect x="676.0" y="264" width="70.0" height="43" rx="6" fill="#2a4057"/><text x="711.0" y="292" fill="#d3dfeb" font-size="21">Alt</text><rect x="751.0" y="264" width="70.0" height="43" rx="6" fill="#2a4057"/><text x="786.0" y="292" fill="#d3dfeb" font-size="21">Sys</text><rect x="826.0" y="264" width="85.0" height="43" rx="6" fill="#2a4057"/><text x="868.5" y="292" fill="#d3dfeb" font-size="17">Ctrl</text></g></svg><figcaption>First-person controls. The number row can turn your view towards a numbered contact.</figcaption></figure>
 <dl>
@@ -976,9 +1011,9 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Team in blue</dt><dd>Tab selects the next soldier. The key immediately above Tab on a US keyboard selects the previous one. Backspace ends the turn. F7 cycles the performance display. F11 resets the 3DIso camera or changes its art.</dd></div>
 <div><dt>Other layouts</dt><dd>On a laptop you may need Fn with a function key. For a different keyboard layout, check the bindings in Options and 3D View → Controls before relying on punctuation keys.</dd></div>
 </dl><aside class="book-note"><strong>Field note</strong> First try V, C and V again. When you can leave the map, use a panel and return to the same soldier, add the movement keys.</aside>
-<nav class="page-links"><a href="#trouble">← Previous</a><a href="#manual">Contents</a><a href="#mouse">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>37</strong></div></article>
+<nav class="page-links"><a href="#trouble">← Previous</a><a href="#manual">Contents</a><a href="#mouse">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>39</strong></div></article>
 <article class="sheet chapter group-8 illustrated" id="mouse">
-<div class="bookline">Reference<span>Chapter &nbsp; 36</span></div>
+<div class="bookline">Reference<span>Chapter &nbsp; 38</span></div>
 <h2>Mouse by view</h2><p class="book-lead">A wheel turn can change the floor, zoom the map or select a different action. Check the current view and whether the pointer is free before you scroll.</p>
 <figure class="schematic"><svg role="img" aria-label="Left button uses the action. Hold right to zoom. Roll to select an action, press the wheel for the pointer." viewBox="0 0 760 310">
 <rect width="760" height="310" rx="10" fill="#0b1c30"/>
@@ -1005,9 +1040,9 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>With a pointer</dt><dd>Click the middle button or press C. You can now click the hand menus or other panels without turning. Click the middle button or press C again to resume looking.</dd></div>
 <div><dt>Steady camera</dt><dd>On the map, hold Alt while confirming a shot to keep the camera in place. This helps if following long bursts is uncomfortable.</dd></div>
 </dl><aside class="book-note"><strong>Field note</strong> Open the wheel with Shift+Q. Move over an action to check its cost and remaining time before committing.</aside>
-<nav class="page-links"><a href="#keyboard">← Previous</a><a href="#manual">Contents</a><a href="#travel-keys">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>38</strong></div></article>
+<nav class="page-links"><a href="#keyboard">← Previous</a><a href="#manual">Contents</a><a href="#travel-keys">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>40</strong></div></article>
 <article class="sheet chapter group-8 key-table" id="travel-keys">
-<div class="bookline">Reference<span>Chapter &nbsp; 37</span></div>
+<div class="bookline">Reference<span>Chapter &nbsp; 39</span></div>
 <h2>Movement and view keys</h2><p class="book-lead">Default keyboard and mouse controls. Some actions depend on a suit, setting or mod. Use 3D View → Controls to check your own bindings.</p>
 
 <dl>
@@ -1030,9 +1065,9 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Page Up  /  Page Down</dt><dd>Change height on a lift, ladder or in flight.</dd></div>
 <div><dt>B  /  Space  /  comma</dt><dd>Toggle suit flight, jump or attempt an emergency climb.</dd></div>
 </dl><aside class="book-note"><strong>Optional binding</strong> Safe path starts unbound. Assign a key and hold it while ordering a move on the map to favour stairs, lifts, ramps and ladders over a drop.</aside>
-<nav class="page-links"><a href="#mouse">← Previous</a><a href="#manual">Contents</a><a href="#action-keys">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>39</strong></div></article>
+<nav class="page-links"><a href="#mouse">← Previous</a><a href="#manual">Contents</a><a href="#action-keys">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>41</strong></div></article>
 <article class="sheet chapter group-8 key-table" id="action-keys">
-<div class="bookline">Reference<span>Chapter &nbsp; 38</span></div>
+<div class="bookline">Reference<span>Chapter &nbsp; 40</span></div>
 <h2>Actions and interface keys</h2><p class="book-lead">These are the defaults. The game’s own Controls page holds general shortcuts. The add-on’s Controls page holds the first-person commands.</p>
 
 <dl>
@@ -1054,222 +1089,259 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Ctrl+B  /  U</dt><dd>Mission briefing on the map or the UFOPaedia.</dd></div>
 <div><dt>R  /  Backspace</dt><dd>Request a reload or end your turn.</dd></div>
 <div><dt>F5  /  F9  /  F7</dt><dd>Quick save, quick load or cycle the frame counter.</dd></div>
-</dl><aside class="book-note"><strong>More shortcuts</strong> The alphabetical index is on the last page. For the full set of optional bindings, search the online play guide for the action name.</aside>
-<nav class="page-links"><a href="#travel-keys">← Previous</a><a href="#manual">Contents</a><a href="#sources">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>40</strong></div></article>
+</dl><aside class="book-note"><strong>More shortcuts</strong> Use the alphabetical index before the gallery. For optional bindings, search the online play guide for the action name.</aside>
+<nav class="page-links"><a href="#travel-keys">← Previous</a><a href="#manual">Contents</a><a href="#sources">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>42</strong></div></article>
 <article class="sheet chapter group-8 illustrated" id="sources">
-<div class="bookline">Reference<span>Chapter &nbsp; 39</span></div>
+<div class="bookline">Reference<span>Chapter &nbsp; 41</span></div>
 <h2>Credits and further reading</h2><p class="book-lead">OpenXcom3D team · b0realis, mumble, tapahob<br>Special thanks to our testers, Spinx42 and SufferNot. Without them we’d be nowhere.</p>
-<figure class="scene"><div class="picture"><img src="img/guide/piratez_earth_orbit.png" alt="Earth from orbit in X-Piratez. This view also supplies the cover of this manual."></div><figcaption>Earth from orbit in X-Piratez. This view also supplies the cover of this manual.</figcaption></figure>
+<figure class="scene"><div class="picture"><img src="img/guide/piratez_earth_orbit.png" alt="Earth from orbit in X-Piratez. This view also appears on the cover."></div><figcaption>Earth from orbit in X-Piratez. This view also appears on the cover.</figcaption></figure>
 <dl>
 <div><dt>Contributors</dt><dd>Thanks to MicroProse, the OpenXcom and OpenXcom Extended teams, the mod authors and artists, and the players who sent saves and reports. tapahob contributed the Counter-Strike-style kill feed in pull request #314.</dd></div>
 <div><dt>The archives</dt><dd>The account of the Geneva meeting comes from the UFO Defense manual. The second campaign draws on the Terror from the Deep manual. The creature notes are paraphrased from the two games’ UFOPaedia entries. The Triton logbook line is original to this guide.</dd></div>
-<div><dt>Field illustrations</dt><dd>The unit plates show OpenXcom3D 1.20 sprites and voxel models. The Lobster Man and Coelacanth come from Terror from the Deep. The Krab comes from X-Piratez.</dd></div>
+<div><dt>Field illustrations</dt><dd>The campaign pages feature artwork by the original game and mod artists. The unit plates show sprites and voxel models from UFO, TFTD, X-Piratez and TWoTS. The gallery pairs two field captures from each campaign.</dd></div>
 </dl><aside class="book-note"><strong>Correspondence</strong> For corrections, give the page number, game version and mod name. The project is at github.com/b0realis/OpenXcom3D.</aside>
 <div class="book-links"><a href="https://cdn.akamai.steamstatic.com/steam/apps/7760/manuals/x-com%20ufo%20defense%20manual.pdf#page=13">UFO Defense manual</a> <a href="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/7650/manuals/manual_en.pdf">Terror from the Deep manual</a> <a href="https://github.com/b0realis/OpenXcom3D/pull/314">Pull request #314</a></div>
-<nav class="page-links"><a href="#action-keys">← Previous</a><a href="#manual">Contents</a><a href="#manual-index">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>41</strong></div></article>
+<nav class="page-links"><a href="#action-keys">← Previous</a><a href="#manual">Contents</a><a href="#manual-index">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>43</strong></div></article>
 <article class="sheet chapter group-8" id="manual-index">
 <div class="bookline">Reference <span>A-Z</span></div><h2>Alphabetical index</h2>
 <p class="book-lead">Select a page number to open the chapter.</p>
 <div class="alphabet">
-<div><span>3DIso</span><b><a href="#map-view" aria-label="3DIso, page 14">14</a> &nbsp; <a href="#models" aria-label="3DIso, page 27">27</a></b></div>
+<div><span>3DIso</span><b><a href="#map-view" aria-label="3DIso, page 14">14</a> &nbsp; <a href="#blast-preview" aria-label="3DIso, page 21">21</a> &nbsp; <a href="#models" aria-label="3DIso, page 28">28</a> &nbsp; <a href="#live-feed" aria-label="3DIso, page 31">31</a></b></div>
 <div><span>Abort mission</span><b><a href="#campaign-loop" aria-label="Abort mission, page 11">11</a></b></div>
 <div><span>Accuracy</span><b><a href="#aim" aria-label="Accuracy, page 19">19</a></b></div>
 <div><span>Acid</span><b><a href="#twots" aria-label="Acid, page 7">7</a></b></div>
-<div><span>Advanced options</span><b><a href="#preferences" aria-label="Advanced options, page 29">29</a></b></div>
+<div><span>Advanced options</span><b><a href="#preferences" aria-label="Advanced options, page 30">30</a></b></div>
 <div><span>Aiming</span><b><a href="#aim" aria-label="Aiming, page 19">19</a></b></div>
-<div><span>Akimbo</span><b><a href="#wheel" aria-label="Akimbo, page 21">21</a> &nbsp; <a href="#kit" aria-label="Akimbo, page 22">22</a></b></div>
-<div><span>Aliens</span><b><a href="#field-files" aria-label="Aliens, page 26">26</a></b></div>
-<div><span>Alt</span><b><a href="#map-view" aria-label="Alt, page 14">14</a> &nbsp; <a href="#feedback" aria-label="Alt, page 24">24</a> &nbsp; <a href="#mouse" aria-label="Alt, page 38">38</a> &nbsp; <a href="#action-keys" aria-label="Alt, page 40">40</a></b></div>
-<div><span>Ammunition</span><b><a href="#soldier-hud" aria-label="Ammunition, page 13">13</a> &nbsp; <a href="#kit" aria-label="Ammunition, page 22">22</a></b></div>
+<div><span>Airburst</span><b><a href="#gallery-ufo" aria-label="Airburst, page 45">45</a></b></div>
+<div><span>Akimbo</span><b><a href="#wheel" aria-label="Akimbo, page 22">22</a> &nbsp; <a href="#kit" aria-label="Akimbo, page 23">23</a></b></div>
+<div><span>Aliens</span><b><a href="#field-files" aria-label="Aliens, page 27">27</a></b></div>
+<div><span>Alt</span><b><a href="#map-view" aria-label="Alt, page 14">14</a> &nbsp; <a href="#kit" aria-label="Alt, page 23">23</a> &nbsp; <a href="#feedback" aria-label="Alt, page 25">25</a> &nbsp; <a href="#mouse" aria-label="Alt, page 40">40</a> &nbsp; <a href="#action-keys" aria-label="Alt, page 42">42</a></b></div>
+<div><span>Ammunition</span><b><a href="#soldier-hud" aria-label="Ammunition, page 13">13</a> &nbsp; <a href="#kit" aria-label="Ammunition, page 23">23</a></b></div>
 <div><span>AppImage</span><b><a href="#setup" aria-label="AppImage, page 8">8</a> &nbsp; <a href="#profiles" aria-label="AppImage, page 9">9</a></b></div>
 <div><span>Aquanauts</span><b><a href="#deep-war" aria-label="Aquanauts, page 4">4</a></b></div>
-<div><span>Aquatoid</span><b><a href="#field-files" aria-label="Aquatoid, page 26">26</a></b></div>
+<div><span>Aquatoid</span><b><a href="#field-files" aria-label="Aquatoid, page 27">27</a></b></div>
 <div><span>Arrows</span><b><a href="#movement" aria-label="Arrows, page 15">15</a></b></div>
-<div><span>Attack dog</span><b><a href="#kit" aria-label="Attack dog, page 22">22</a></b></div>
+<div><span>Attack dog</span><b><a href="#kit" aria-label="Attack dog, page 23">23</a></b></div>
 <div><span>Backups</span><b><a href="#profiles" aria-label="Backups, page 9">9</a></b></div>
 <div><span>Base</span><b><a href="#campaign-loop" aria-label="Base, page 11">11</a></b></div>
 <div><span>Battlescape</span><b><a href="#campaign-loop" aria-label="Battlescape, page 11">11</a></b></div>
-<div><span>Blast radius</span><b><a href="#friendlies" aria-label="Blast radius, page 20">20</a></b></div>
-<div><span>Blood trails</span><b><a href="#casualties" aria-label="Blood trails, page 23">23</a></b></div>
-<div><span>Bootypedia</span><b><a href="#piratez" aria-label="Bootypedia, page 5">5</a> &nbsp; <a href="#field-files" aria-label="Bootypedia, page 26">26</a></b></div>
+<div><span>Blast radius</span><b><a href="#friendlies" aria-label="Blast radius, page 20">20</a> &nbsp; <a href="#blast-preview" aria-label="Blast radius, page 21">21</a></b></div>
+<div><span>Blood trails</span><b><a href="#casualties" aria-label="Blood trails, page 24">24</a></b></div>
+<div><span>Bootypedia</span><b><a href="#piratez" aria-label="Bootypedia, page 5">5</a> &nbsp; <a href="#field-files" aria-label="Bootypedia, page 27">27</a></b></div>
 <div><span>Briefing</span><b><a href="#campaign-loop" aria-label="Briefing, page 11">11</a> &nbsp; <a href="#first-turn" aria-label="Briefing, page 12">12</a></b></div>
-<div><span>Bubbles</span><b><a href="#seabed" aria-label="Bubbles, page 25">25</a> &nbsp; <a href="#trouble" aria-label="Bubbles, page 36">36</a></b></div>
-<div><span>Camera cards</span><b><a href="#feedback" aria-label="Camera cards, page 24">24</a></b></div>
+<div><span>Bubble</span><b><a href="#blast-preview" aria-label="Bubble, page 21">21</a></b></div>
+<div><span>Bubbles</span><b><a href="#seabed" aria-label="Bubbles, page 26">26</a> &nbsp; <a href="#trouble" aria-label="Bubbles, page 38">38</a></b></div>
+<div><span>Build ID</span><b><a href="#trouble" aria-label="Build ID, page 38">38</a></b></div>
+<div><span>Camera cards</span><b><a href="#feedback" aria-label="Camera cards, page 25">25</a></b></div>
 <div><span>Camera rotation</span><b><a href="#map-view" aria-label="Camera rotation, page 14">14</a></b></div>
-<div><span>Camera tracking</span><b><a href="#feedback" aria-label="Camera tracking, page 24">24</a></b></div>
+<div><span>Camera tracking</span><b><a href="#feedback" aria-label="Camera tracking, page 25">25</a></b></div>
 <div><span>Campaigns</span><b><a href="#two-wars" aria-label="Campaigns, page 3">3</a> &nbsp; <a href="#piratez" aria-label="Campaigns, page 5">5</a> &nbsp; <a href="#x-files" aria-label="Campaigns, page 6">6</a> &nbsp; <a href="#campaign-loop" aria-label="Campaigns, page 11">11</a></b></div>
-<div><span>Chain explosions</span><b><a href="#chem-town" aria-label="Chain explosions, page 33">33</a></b></div>
-<div><span>Chem Town</span><b><a href="#piratez" aria-label="Chem Town, page 5">5</a> &nbsp; <a href="#chem-town" aria-label="Chem Town, page 33">33</a></b></div>
+<div><span>Chain explosions</span><b><a href="#chem-town" aria-label="Chain explosions, page 35">35</a> &nbsp; <a href="#gallery-tftd" aria-label="Chain explosions, page 46">46</a></b></div>
+<div><span>Chem Town</span><b><a href="#piratez" aria-label="Chem Town, page 5">5</a> &nbsp; <a href="#chem-town" aria-label="Chem Town, page 35">35</a> &nbsp; <a href="#gallery-piratez" aria-label="Chem Town, page 47">47</a></b></div>
 <div><span>Chemical Neutralizer</span><b><a href="#twots" aria-label="Chemical Neutralizer, page 7">7</a></b></div>
-<div><span>Chryssalid</span><b><a href="#field-files" aria-label="Chryssalid, page 26">26</a></b></div>
-<div><span>Climb</span><b><a href="#travel-keys" aria-label="Climb, page 39">39</a></b></div>
-<div><span>Coelacanth</span><b><a href="#models" aria-label="Coelacanth, page 27">27</a> &nbsp; <a href="#vehicle-views" aria-label="Coelacanth, page 28">28</a></b></div>
-<div><span>Command wheel</span><b><a href="#wheel" aria-label="Command wheel, page 21">21</a></b></div>
+<div><span>Chryssalid</span><b><a href="#field-files" aria-label="Chryssalid, page 27">27</a> &nbsp; <a href="#gallery-piratez" aria-label="Chryssalid, page 47">47</a></b></div>
+<div><span>Climb</span><b><a href="#travel-keys" aria-label="Climb, page 41">41</a></b></div>
+<div><span>Coelacanth</span><b><a href="#models" aria-label="Coelacanth, page 28">28</a> &nbsp; <a href="#vehicle-views" aria-label="Coelacanth, page 29">29</a></b></div>
+<div><span>Command feed</span><b><a href="#live-feed" aria-label="Command feed, page 31">31</a></b></div>
+<div><span>Command wheel</span><b><a href="#wheel" aria-label="Command wheel, page 22">22</a></b></div>
 <div><span>Compass</span><b><a href="#soldier-hud" aria-label="Compass, page 13">13</a> &nbsp; <a href="#navigation" aria-label="Compass, page 18">18</a></b></div>
 <div><span>Contacts</span><b><a href="#soldier-hud" aria-label="Contacts, page 13">13</a></b></div>
-<div><span>Controller layout</span><b><a href="#handheld" aria-label="Controller layout, page 34">34</a> &nbsp; <a href="#gamepads" aria-label="Controller layout, page 35">35</a></b></div>
-<div><span>Controls</span><b><a href="#vehicle-views" aria-label="Controls, page 28">28</a> &nbsp; <a href="#preferences" aria-label="Controls, page 29">29</a> &nbsp; <a href="#keyboard" aria-label="Controls, page 37">37</a> &nbsp; <a href="#mouse" aria-label="Controls, page 38">38</a></b></div>
-<div><span>CPU</span><b><a href="#renderer" aria-label="CPU, page 32">32</a></b></div>
-<div><span>Credits</span><b><a href="#sources" aria-label="Credits, page 41">41</a></b></div>
+<div><span>Controller layout</span><b><a href="#handheld" aria-label="Controller layout, page 36">36</a> &nbsp; <a href="#gamepads" aria-label="Controller layout, page 37">37</a></b></div>
+<div><span>Controls</span><b><a href="#vehicle-views" aria-label="Controls, page 29">29</a> &nbsp; <a href="#preferences" aria-label="Controls, page 30">30</a> &nbsp; <a href="#keyboard" aria-label="Controls, page 39">39</a> &nbsp; <a href="#mouse" aria-label="Controls, page 40">40</a></b></div>
+<div><span>CPU</span><b><a href="#renderer" aria-label="CPU, page 34">34</a></b></div>
+<div><span>Credits</span><b><a href="#sources" aria-label="Credits, page 43">43</a></b></div>
 <div><span>Crosshair</span><b><a href="#aim" aria-label="Crosshair, page 19">19</a> &nbsp; <a href="#friendlies" aria-label="Crosshair, page 20">20</a></b></div>
 <div><span>Ctrl+B</span><b><a href="#campaign-loop" aria-label="Ctrl+B, page 11">11</a></b></div>
-<div><span>Ctrl+H</span><b><a href="#action-keys" aria-label="Ctrl+H, page 40">40</a></b></div>
-<div><span>Cursor</span><b><a href="#first-turn" aria-label="Cursor, page 12">12</a> &nbsp; <a href="#soldier-hud" aria-label="Cursor, page 13">13</a> &nbsp; <a href="#mouse" aria-label="Cursor, page 38">38</a></b></div>
-<div><span>Cyberdisc</span><b><a href="#field-files" aria-label="Cyberdisc, page 26">26</a></b></div>
+<div><span>Ctrl+H</span><b><a href="#action-keys" aria-label="Ctrl+H, page 42">42</a></b></div>
+<div><span>Cursor</span><b><a href="#first-turn" aria-label="Cursor, page 12">12</a> &nbsp; <a href="#soldier-hud" aria-label="Cursor, page 13">13</a> &nbsp; <a href="#friendlies" aria-label="Cursor, page 20">20</a> &nbsp; <a href="#mouse" aria-label="Cursor, page 40">40</a></b></div>
+<div><span>Cyberdisc</span><b><a href="#field-files" aria-label="Cyberdisc, page 27">27</a></b></div>
 <div><span>Darkness</span><b><a href="#darkness" aria-label="Darkness, page 17">17</a></b></div>
-<div><span>Depth</span><b><a href="#seabed" aria-label="Depth, page 25">25</a></b></div>
-<div><span>Diary</span><b><a href="#feedback" aria-label="Diary, page 24">24</a></b></div>
+<div><span>Depth</span><b><a href="#seabed" aria-label="Depth, page 26">26</a></b></div>
+<div><span>Diary</span><b><a href="#feedback" aria-label="Diary, page 25">25</a></b></div>
 <div><span>Dioxine</span><b><a href="#piratez" aria-label="Dioxine, page 5">5</a></b></div>
-<div><span>Display</span><b><a href="#speed" aria-label="Display, page 30">30</a></b></div>
-<div><span>Doors</span><b><a href="#eyes" aria-label="Doors, page 16">16</a> &nbsp; <a href="#navigation" aria-label="Doors, page 18">18</a> &nbsp; <a href="#travel-keys" aria-label="Doors, page 39">39</a></b></div>
+<div><span>Display</span><b><a href="#speed" aria-label="Display, page 32">32</a></b></div>
+<div><span>Doors</span><b><a href="#eyes" aria-label="Doors, page 16">16</a> &nbsp; <a href="#navigation" aria-label="Doors, page 18">18</a> &nbsp; <a href="#travel-keys" aria-label="Doors, page 41">41</a></b></div>
 <div><span>Dossiers</span><b><a href="#x-files" aria-label="Dossiers, page 6">6</a></b></div>
-<div><span>Downed markers</span><b><a href="#casualties" aria-label="Downed markers, page 23">23</a></b></div>
+<div><span>Downed markers</span><b><a href="#casualties" aria-label="Downed markers, page 24">24</a></b></div>
 <div><span>Downloads</span><b><a href="#setup" aria-label="Downloads, page 8">8</a></b></div>
+<div><span>Drone</span><b><a href="#live-feed" aria-label="Drone, page 31">31</a></b></div>
+<div><span>Edge Scroll</span><b><a href="#preferences" aria-label="Edge Scroll, page 30">30</a></b></div>
 <div><span>End turn</span><b><a href="#campaign-loop" aria-label="End turn, page 11">11</a> &nbsp; <a href="#first-turn" aria-label="End turn, page 12">12</a></b></div>
 <div><span>Enemy list</span><b><a href="#soldier-hud" aria-label="Enemy list, page 13">13</a></b></div>
 <div><span>Energy</span><b><a href="#movement" aria-label="Energy, page 15">15</a></b></div>
-<div><span>Engine</span><b><a href="#inside-oxce" aria-label="Engine, page 31">31</a></b></div>
+<div><span>Engine</span><b><a href="#inside-oxce" aria-label="Engine, page 33">33</a></b></div>
 <div><span>Exact aim</span><b><a href="#aim" aria-label="Exact aim, page 19">19</a></b></div>
-<div><span>F11</span><b><a href="#map-view" aria-label="F11, page 14">14</a> &nbsp; <a href="#renderer" aria-label="F11, page 32">32</a> &nbsp; <a href="#travel-keys" aria-label="F11, page 39">39</a></b></div>
-<div><span>F7</span><b><a href="#speed" aria-label="F7, page 30">30</a> &nbsp; <a href="#chem-town" aria-label="F7, page 33">33</a> &nbsp; <a href="#action-keys" aria-label="F7, page 40">40</a></b></div>
-<div><span>F8</span><b><a href="#first-turn" aria-label="F8, page 12">12</a> &nbsp; <a href="#keyboard" aria-label="F8, page 37">37</a></b></div>
-<div><span>Fatal wounds</span><b><a href="#casualties" aria-label="Fatal wounds, page 23">23</a></b></div>
+<div><span>Explosives</span><b><a href="#blast-preview" aria-label="Explosives, page 21">21</a></b></div>
+<div><span>F11</span><b><a href="#map-view" aria-label="F11, page 14">14</a> &nbsp; <a href="#renderer" aria-label="F11, page 34">34</a> &nbsp; <a href="#travel-keys" aria-label="F11, page 41">41</a></b></div>
+<div><span>F7</span><b><a href="#speed" aria-label="F7, page 32">32</a> &nbsp; <a href="#chem-town" aria-label="F7, page 35">35</a> &nbsp; <a href="#action-keys" aria-label="F7, page 42">42</a></b></div>
+<div><span>F8</span><b><a href="#first-turn" aria-label="F8, page 12">12</a> &nbsp; <a href="#keyboard" aria-label="F8, page 39">39</a></b></div>
+<div><span>Fatal wounds</span><b><a href="#casualties" aria-label="Fatal wounds, page 24">24</a></b></div>
 <div><span>First person</span><b><a href="#first-turn" aria-label="First person, page 12">12</a></b></div>
 <div><span>First setup</span><b><a href="#first-setup" aria-label="First setup, page 10">10</a></b></div>
-<div><span>Flare</span><b><a href="#darkness" aria-label="Flare, page 17">17</a> &nbsp; <a href="#wheel" aria-label="Flare, page 21">21</a></b></div>
+<div><span>Flare</span><b><a href="#darkness" aria-label="Flare, page 17">17</a> &nbsp; <a href="#wheel" aria-label="Flare, page 22">22</a></b></div>
 <div><span>Flashlight</span><b><a href="#darkness" aria-label="Flashlight, page 17">17</a></b></div>
 <div><span>Flight</span><b><a href="#eyes" aria-label="Flight, page 16">16</a></b></div>
-<div><span>Floors</span><b><a href="#map-view" aria-label="Floors, page 14">14</a> &nbsp; <a href="#seabed" aria-label="Floors, page 25">25</a></b></div>
+<div><span>Floors</span><b><a href="#map-view" aria-label="Floors, page 14">14</a> &nbsp; <a href="#seabed" aria-label="Floors, page 26">26</a></b></div>
 <div><span>Fog of war</span><b><a href="#darkness" aria-label="Fog of war, page 17">17</a></b></div>
 <div><span>Folders</span><b><a href="#profiles" aria-label="Folders, page 9">9</a></b></div>
-<div><span>FPS</span><b><a href="#speed" aria-label="FPS, page 30">30</a></b></div>
-<div><span>Frame time</span><b><a href="#speed" aria-label="Frame time, page 30">30</a> &nbsp; <a href="#chem-town" aria-label="Frame time, page 33">33</a></b></div>
-<div><span>FREE</span><b><a href="#map-view" aria-label="FREE, page 14">14</a> &nbsp; <a href="#mouse" aria-label="FREE, page 38">38</a> &nbsp; <a href="#travel-keys" aria-label="FREE, page 39">39</a></b></div>
-<div><span>Friendly fire</span><b><a href="#friendlies" aria-label="Friendly fire, page 20">20</a></b></div>
-<div><span>Game data</span><b><a href="#setup" aria-label="Game data, page 8">8</a> &nbsp; <a href="#profiles" aria-label="Game data, page 9">9</a> &nbsp; <a href="#inside-oxce" aria-label="Game data, page 31">31</a> &nbsp; <a href="#trouble" aria-label="Game data, page 36">36</a></b></div>
-<div><span>Gamepad</span><b><a href="#gamepads" aria-label="Gamepad, page 35">35</a></b></div>
+<div><span>FPS</span><b><a href="#speed" aria-label="FPS, page 32">32</a></b></div>
+<div><span>Frame time</span><b><a href="#speed" aria-label="Frame time, page 32">32</a> &nbsp; <a href="#chem-town" aria-label="Frame time, page 35">35</a></b></div>
+<div><span>FREE</span><b><a href="#map-view" aria-label="FREE, page 14">14</a> &nbsp; <a href="#live-feed" aria-label="FREE, page 31">31</a> &nbsp; <a href="#mouse" aria-label="FREE, page 40">40</a> &nbsp; <a href="#travel-keys" aria-label="FREE, page 41">41</a></b></div>
+<div><span>Friendly fire</span><b><a href="#friendlies" aria-label="Friendly fire, page 20">20</a> &nbsp; <a href="#blast-preview" aria-label="Friendly fire, page 21">21</a></b></div>
+<div><span>Game data</span><b><a href="#setup" aria-label="Game data, page 8">8</a> &nbsp; <a href="#profiles" aria-label="Game data, page 9">9</a> &nbsp; <a href="#inside-oxce" aria-label="Game data, page 33">33</a> &nbsp; <a href="#trouble" aria-label="Game data, page 38">38</a></b></div>
+<div><span>Gamepad</span><b><a href="#gamepads" aria-label="Gamepad, page 37">37</a></b></div>
 <div><span>Gameplay</span><b><a href="#first-setup" aria-label="Gameplay, page 10">10</a></b></div>
 <div><span>Geneva</span><b><a href="#two-wars" aria-label="Geneva, page 3">3</a></b></div>
 <div><span>Geoscape</span><b><a href="#campaign-loop" aria-label="Geoscape, page 11">11</a></b></div>
-<div><span>Gore</span><b><a href="#feedback" aria-label="Gore, page 24">24</a></b></div>
-<div><span>GPU</span><b><a href="#speed" aria-label="GPU, page 30">30</a> &nbsp; <a href="#renderer" aria-label="GPU, page 32">32</a></b></div>
+<div><span>Gore</span><b><a href="#feedback" aria-label="Gore, page 25">25</a></b></div>
+<div><span>GPU</span><b><a href="#speed" aria-label="GPU, page 32">32</a> &nbsp; <a href="#renderer" aria-label="GPU, page 34">34</a></b></div>
 <div><span>Graphics detail</span><b><a href="#first-setup" aria-label="Graphics detail, page 10">10</a></b></div>
-<div><span>Hands</span><b><a href="#aim" aria-label="Hands, page 19">19</a> &nbsp; <a href="#kit" aria-label="Hands, page 22">22</a></b></div>
-<div><span>Hit log</span><b><a href="#casualties" aria-label="Hit log, page 23">23</a> &nbsp; <a href="#feedback" aria-label="Hit log, page 24">24</a></b></div>
-<div><span>Hitboxes</span><b><a href="#models" aria-label="Hitboxes, page 27">27</a></b></div>
-<div><span>HUD</span><b><a href="#soldier-hud" aria-label="HUD, page 13">13</a> &nbsp; <a href="#friendlies" aria-label="HUD, page 20">20</a> &nbsp; <a href="#preferences" aria-label="HUD, page 29">29</a> &nbsp; <a href="#action-keys" aria-label="HUD, page 40">40</a></b></div>
+<div><span>Grenades</span><b><a href="#blast-preview" aria-label="Grenades, page 21">21</a> &nbsp; <a href="#gallery-ufo" aria-label="Grenades, page 45">45</a></b></div>
+<div><span>Hands</span><b><a href="#aim" aria-label="Hands, page 19">19</a> &nbsp; <a href="#kit" aria-label="Hands, page 23">23</a></b></div>
+<div><span>Hit log</span><b><a href="#casualties" aria-label="Hit log, page 24">24</a> &nbsp; <a href="#feedback" aria-label="Hit log, page 25">25</a> &nbsp; <a href="#live-feed" aria-label="Hit log, page 31">31</a></b></div>
+<div><span>Hitboxes</span><b><a href="#models" aria-label="Hitboxes, page 28">28</a></b></div>
+<div><span>HUD</span><b><a href="#soldier-hud" aria-label="HUD, page 13">13</a> &nbsp; <a href="#friendlies" aria-label="HUD, page 20">20</a> &nbsp; <a href="#blast-preview" aria-label="HUD, page 21">21</a> &nbsp; <a href="#preferences" aria-label="HUD, page 30">30</a> &nbsp; <a href="#live-feed" aria-label="HUD, page 31">31</a> &nbsp; <a href="#action-keys" aria-label="HUD, page 42">42</a></b></div>
 <div><span>Infinite Gauss</span><b><a href="#twots" aria-label="Infinite Gauss, page 7">7</a></b></div>
 <div><span>Installation</span><b><a href="#setup" aria-label="Installation, page 8">8</a> &nbsp; <a href="#profiles" aria-label="Installation, page 9">9</a></b></div>
-<div><span>Inventory</span><b><a href="#soldier-hud" aria-label="Inventory, page 13">13</a> &nbsp; <a href="#aim" aria-label="Inventory, page 19">19</a> &nbsp; <a href="#kit" aria-label="Inventory, page 22">22</a></b></div>
-<div><span>Jump</span><b><a href="#eyes" aria-label="Jump, page 16">16</a> &nbsp; <a href="#travel-keys" aria-label="Jump, page 39">39</a></b></div>
-<div><span>Keyboard</span><b><a href="#gamepads" aria-label="Keyboard, page 35">35</a> &nbsp; <a href="#keyboard" aria-label="Keyboard, page 37">37</a></b></div>
-<div><span>Kill feed</span><b><a href="#feedback" aria-label="Kill feed, page 24">24</a> &nbsp; <a href="#sources" aria-label="Kill feed, page 41">41</a></b></div>
-<div><span>Knockout</span><b><a href="#casualties" aria-label="Knockout, page 23">23</a></b></div>
-<div><span>Krab</span><b><a href="#models" aria-label="Krab, page 27">27</a></b></div>
+<div><span>Inventory</span><b><a href="#soldier-hud" aria-label="Inventory, page 13">13</a> &nbsp; <a href="#aim" aria-label="Inventory, page 19">19</a> &nbsp; <a href="#kit" aria-label="Inventory, page 23">23</a> &nbsp; <a href="#live-feed" aria-label="Inventory, page 31">31</a></b></div>
+<div><span>Jump</span><b><a href="#eyes" aria-label="Jump, page 16">16</a> &nbsp; <a href="#travel-keys" aria-label="Jump, page 41">41</a></b></div>
+<div><span>Keyboard</span><b><a href="#gamepads" aria-label="Keyboard, page 37">37</a> &nbsp; <a href="#keyboard" aria-label="Keyboard, page 39">39</a></b></div>
+<div><span>Kill feed</span><b><a href="#feedback" aria-label="Kill feed, page 25">25</a> &nbsp; <a href="#sources" aria-label="Kill feed, page 43">43</a></b></div>
+<div><span>Knockout</span><b><a href="#casualties" aria-label="Knockout, page 24">24</a></b></div>
+<div><span>Krab</span><b><a href="#models" aria-label="Krab, page 28">28</a></b></div>
 <div><span>Ladders</span><b><a href="#eyes" aria-label="Ladders, page 16">16</a></b></div>
 <div><span>Leaning</span><b><a href="#eyes" aria-label="Leaning, page 16">16</a></b></div>
 <div><span>Lifts</span><b><a href="#eyes" aria-label="Lifts, page 16">16</a></b></div>
-<div><span>Lighting</span><b><a href="#darkness" aria-label="Lighting, page 17">17</a> &nbsp; <a href="#chem-town" aria-label="Lighting, page 33">33</a></b></div>
+<div><span>Lighting</span><b><a href="#darkness" aria-label="Lighting, page 17">17</a> &nbsp; <a href="#chem-town" aria-label="Lighting, page 35">35</a></b></div>
 <div><span>Linux</span><b><a href="#setup" aria-label="Linux, page 8">8</a></b></div>
-<div><span>Lobster Man</span><b><a href="#field-files" aria-label="Lobster Man, page 26">26</a> &nbsp; <a href="#models" aria-label="Lobster Man, page 27">27</a></b></div>
-<div><span>Lore</span><b><a href="#sources" aria-label="Lore, page 41">41</a></b></div>
+<div><span>Lobster Man</span><b><a href="#field-files" aria-label="Lobster Man, page 27">27</a> &nbsp; <a href="#models" aria-label="Lobster Man, page 28">28</a></b></div>
+<div><span>Locusts</span><b><a href="#models" aria-label="Locusts, page 28">28</a> &nbsp; <a href="#gallery-twots" aria-label="Locusts, page 49">49</a></b></div>
+<div><span>Lore</span><b><a href="#sources" aria-label="Lore, page 43">43</a></b></div>
 <div><span>macOS</span><b><a href="#setup" aria-label="macOS, page 8">8</a> &nbsp; <a href="#profiles" aria-label="macOS, page 9">9</a></b></div>
 <div><span>Map camera</span><b><a href="#first-turn" aria-label="Map camera, page 12">12</a></b></div>
-<div><span>Medi-kit</span><b><a href="#casualties" aria-label="Medi-kit, page 23">23</a></b></div>
-<div><span>Medic</span><b><a href="#wheel" aria-label="Medic, page 21">21</a></b></div>
+<div><span>Medi-kit</span><b><a href="#casualties" aria-label="Medi-kit, page 24">24</a></b></div>
+<div><span>Medic</span><b><a href="#wheel" aria-label="Medic, page 22">22</a></b></div>
 <div><span>MicroProse</span><b><a href="#two-wars" aria-label="MicroProse, page 3">3</a> &nbsp; <a href="#deep-war" aria-label="MicroProse, page 4">4</a></b></div>
 <div><span>Minimap</span><b><a href="#navigation" aria-label="Minimap, page 18">18</a></b></div>
-<div><span>Mods</span><b><a href="#piratez" aria-label="Mods, page 5">5</a> &nbsp; <a href="#x-files" aria-label="Mods, page 6">6</a> &nbsp; <a href="#setup" aria-label="Mods, page 8">8</a> &nbsp; <a href="#profiles" aria-label="Mods, page 9">9</a> &nbsp; <a href="#inside-oxce" aria-label="Mods, page 31">31</a></b></div>
-<div><span>Motion scanner</span><b><a href="#kit" aria-label="Motion scanner, page 22">22</a></b></div>
-<div><span>Mouse</span><b><a href="#mouse" aria-label="Mouse, page 38">38</a></b></div>
-<div><span>Movement</span><b><a href="#movement" aria-label="Movement, page 15">15</a> &nbsp; <a href="#eyes" aria-label="Movement, page 16">16</a> &nbsp; <a href="#keyboard" aria-label="Movement, page 37">37</a> &nbsp; <a href="#travel-keys" aria-label="Movement, page 39">39</a></b></div>
+<div><span>Mixed install</span><b><a href="#setup" aria-label="Mixed install, page 8">8</a></b></div>
+<div><span>Mods</span><b><a href="#piratez" aria-label="Mods, page 5">5</a> &nbsp; <a href="#x-files" aria-label="Mods, page 6">6</a> &nbsp; <a href="#setup" aria-label="Mods, page 8">8</a> &nbsp; <a href="#profiles" aria-label="Mods, page 9">9</a> &nbsp; <a href="#inside-oxce" aria-label="Mods, page 33">33</a></b></div>
+<div><span>Motion scanner</span><b><a href="#kit" aria-label="Motion scanner, page 23">23</a></b></div>
+<div><span>Mouse</span><b><a href="#mouse" aria-label="Mouse, page 40">40</a></b></div>
+<div><span>Movement</span><b><a href="#movement" aria-label="Movement, page 15">15</a> &nbsp; <a href="#eyes" aria-label="Movement, page 16">16</a> &nbsp; <a href="#keyboard" aria-label="Movement, page 39">39</a> &nbsp; <a href="#travel-keys" aria-label="Movement, page 41">41</a></b></div>
 <div><span>New Battle</span><b><a href="#campaign-loop" aria-label="New Battle, page 11">11</a></b></div>
 <div><span>Night vision</span><b><a href="#darkness" aria-label="Night vision, page 17">17</a></b></div>
-<div><span>OpenXcom Extended</span><b><a href="#inside-oxce" aria-label="OpenXcom Extended, page 31">31</a> &nbsp; <a href="#sources" aria-label="OpenXcom Extended, page 41">41</a></b></div>
-<div><span>OXCE</span><b><a href="#inside-oxce" aria-label="OXCE, page 31">31</a></b></div>
-<div><span>Particles</span><b><a href="#seabed" aria-label="Particles, page 25">25</a></b></div>
-<div><span>Path preview</span><b><a href="#movement" aria-label="Path preview, page 15">15</a> &nbsp; <a href="#trouble" aria-label="Path preview, page 36">36</a></b></div>
-<div><span>Performance</span><b><a href="#speed" aria-label="Performance, page 30">30</a> &nbsp; <a href="#chem-town" aria-label="Performance, page 33">33</a></b></div>
-<div><span>Presets</span><b><a href="#first-setup" aria-label="Presets, page 10">10</a> &nbsp; <a href="#preferences" aria-label="Presets, page 29">29</a></b></div>
+<div><span>OpenXcom Extended</span><b><a href="#inside-oxce" aria-label="OpenXcom Extended, page 33">33</a> &nbsp; <a href="#sources" aria-label="OpenXcom Extended, page 43">43</a></b></div>
+<div><span>OXCE</span><b><a href="#inside-oxce" aria-label="OXCE, page 33">33</a></b></div>
+<div><span>Particles</span><b><a href="#seabed" aria-label="Particles, page 26">26</a></b></div>
+<div><span>Path preview</span><b><a href="#movement" aria-label="Path preview, page 15">15</a> &nbsp; <a href="#trouble" aria-label="Path preview, page 38">38</a></b></div>
+<div><span>Performance</span><b><a href="#speed" aria-label="Performance, page 32">32</a> &nbsp; <a href="#chem-town" aria-label="Performance, page 35">35</a></b></div>
+<div><span>Presets</span><b><a href="#first-setup" aria-label="Presets, page 10">10</a> &nbsp; <a href="#preferences" aria-label="Presets, page 30">30</a></b></div>
 <div><span>Profiles</span><b><a href="#setup" aria-label="Profiles, page 8">8</a> &nbsp; <a href="#profiles" aria-label="Profiles, page 9">9</a></b></div>
-<div><span>Projectile camera</span><b><a href="#feedback" aria-label="Projectile camera, page 24">24</a></b></div>
-<div><span>Projection</span><b><a href="#renderer" aria-label="Projection, page 32">32</a></b></div>
-<div><span>PS4</span><b><a href="#gamepads" aria-label="PS4, page 35">35</a></b></div>
-<div><span>Quick load</span><b><a href="#action-keys" aria-label="Quick load, page 40">40</a></b></div>
-<div><span>Quick save</span><b><a href="#first-turn" aria-label="Quick save, page 12">12</a> &nbsp; <a href="#action-keys" aria-label="Quick save, page 40">40</a></b></div>
-<div><span>Rain</span><b><a href="#seabed" aria-label="Rain, page 25">25</a></b></div>
-<div><span>Ray casting</span><b><a href="#renderer" aria-label="Ray casting, page 32">32</a></b></div>
-<div><span>Readiness</span><b><a href="#movement" aria-label="Readiness, page 15">15</a> &nbsp; <a href="#casualties" aria-label="Readiness, page 23">23</a></b></div>
-<div><span>Rear buttons</span><b><a href="#handheld" aria-label="Rear buttons, page 34">34</a></b></div>
-<div><span>Recommended game options</span><b><a href="#preferences" aria-label="Recommended game options, page 29">29</a></b></div>
-<div><span>Reload</span><b><a href="#aim" aria-label="Reload, page 19">19</a> &nbsp; <a href="#kit" aria-label="Reload, page 22">22</a></b></div>
-<div><span>Render scale</span><b><a href="#speed" aria-label="Render scale, page 30">30</a></b></div>
-<div><span>Renderer</span><b><a href="#first-setup" aria-label="Renderer, page 10">10</a> &nbsp; <a href="#renderer" aria-label="Renderer, page 32">32</a></b></div>
-<div><span>Reports</span><b><a href="#trouble" aria-label="Reports, page 36">36</a> &nbsp; <a href="#sources" aria-label="Reports, page 41">41</a></b></div>
+<div><span>Projectile camera</span><b><a href="#feedback" aria-label="Projectile camera, page 25">25</a></b></div>
+<div><span>Projection</span><b><a href="#renderer" aria-label="Projection, page 34">34</a></b></div>
+<div><span>PS4</span><b><a href="#gamepads" aria-label="PS4, page 37">37</a></b></div>
+<div><span>Quick load</span><b><a href="#action-keys" aria-label="Quick load, page 42">42</a></b></div>
+<div><span>Quick save</span><b><a href="#first-turn" aria-label="Quick save, page 12">12</a> &nbsp; <a href="#action-keys" aria-label="Quick save, page 42">42</a></b></div>
+<div><span>Rain</span><b><a href="#seabed" aria-label="Rain, page 26">26</a></b></div>
+<div><span>Ray casting</span><b><a href="#renderer" aria-label="Ray casting, page 34">34</a></b></div>
+<div><span>Readiness</span><b><a href="#movement" aria-label="Readiness, page 15">15</a> &nbsp; <a href="#casualties" aria-label="Readiness, page 24">24</a></b></div>
+<div><span>Rear buttons</span><b><a href="#handheld" aria-label="Rear buttons, page 36">36</a></b></div>
+<div><span>Recommended game options</span><b><a href="#preferences" aria-label="Recommended game options, page 30">30</a></b></div>
+<div><span>Reload</span><b><a href="#aim" aria-label="Reload, page 19">19</a> &nbsp; <a href="#kit" aria-label="Reload, page 23">23</a></b></div>
+<div><span>Render scale</span><b><a href="#speed" aria-label="Render scale, page 32">32</a></b></div>
+<div><span>Renderer</span><b><a href="#first-setup" aria-label="Renderer, page 10">10</a> &nbsp; <a href="#renderer" aria-label="Renderer, page 34">34</a></b></div>
+<div><span>Reports</span><b><a href="#trouble" aria-label="Reports, page 38">38</a> &nbsp; <a href="#sources" aria-label="Reports, page 43">43</a></b></div>
 <div><span>Research</span><b><a href="#campaign-loop" aria-label="Research, page 11">11</a></b></div>
 <div><span>Reserves</span><b><a href="#movement" aria-label="Reserves, page 15">15</a></b></div>
-<div><span>Resolution</span><b><a href="#speed" aria-label="Resolution, page 30">30</a></b></div>
-<div><span>Safe path</span><b><a href="#travel-keys" aria-label="Safe path, page 39">39</a></b></div>
-<div><span>Saves</span><b><a href="#profiles" aria-label="Saves, page 9">9</a> &nbsp; <a href="#inside-oxce" aria-label="Saves, page 31">31</a></b></div>
+<div><span>Resolution</span><b><a href="#speed" aria-label="Resolution, page 32">32</a></b></div>
+<div><span>Ring</span><b><a href="#blast-preview" aria-label="Ring, page 21">21</a></b></div>
+<div><span>Rockets</span><b><a href="#blast-preview" aria-label="Rockets, page 21">21</a> &nbsp; <a href="#gallery-xcf" aria-label="Rockets, page 48">48</a></b></div>
+<div><span>Safe path</span><b><a href="#travel-keys" aria-label="Safe path, page 41">41</a></b></div>
+<div><span>Saves</span><b><a href="#profiles" aria-label="Saves, page 9">9</a> &nbsp; <a href="#inside-oxce" aria-label="Saves, page 33">33</a></b></div>
 <div><span>Scanner</span><b><a href="#x-files" aria-label="Scanner, page 6">6</a></b></div>
 <div><span>Scope</span><b><a href="#aim" aria-label="Scope, page 19">19</a></b></div>
-<div><span>Sectoid</span><b><a href="#field-files" aria-label="Sectoid, page 26">26</a></b></div>
-<div><span>Settings</span><b><a href="#preferences" aria-label="Settings, page 29">29</a></b></div>
+<div><span>Sectoid</span><b><a href="#field-files" aria-label="Sectoid, page 27">27</a></b></div>
+<div><span>Settings</span><b><a href="#preferences" aria-label="Settings, page 30">30</a></b></div>
 <div><span>Shift+M</span><b><a href="#navigation" aria-label="Shift+M, page 18">18</a></b></div>
-<div><span>Shift+Q</span><b><a href="#wheel" aria-label="Shift+Q, page 21">21</a> &nbsp; <a href="#action-keys" aria-label="Shift+Q, page 40">40</a></b></div>
-<div><span>Shortcuts</span><b><a href="#keyboard" aria-label="Shortcuts, page 37">37</a> &nbsp; <a href="#travel-keys" aria-label="Shortcuts, page 39">39</a> &nbsp; <a href="#action-keys" aria-label="Shortcuts, page 40">40</a></b></div>
-<div><span>Simulation</span><b><a href="#inside-oxce" aria-label="Simulation, page 31">31</a></b></div>
+<div><span>Shift+Q</span><b><a href="#wheel" aria-label="Shift+Q, page 22">22</a> &nbsp; <a href="#action-keys" aria-label="Shift+Q, page 42">42</a></b></div>
+<div><span>Shortcuts</span><b><a href="#keyboard" aria-label="Shortcuts, page 39">39</a> &nbsp; <a href="#travel-keys" aria-label="Shortcuts, page 41">41</a> &nbsp; <a href="#action-keys" aria-label="Shortcuts, page 42">42</a></b></div>
+<div><span>Simulation</span><b><a href="#inside-oxce" aria-label="Simulation, page 33">33</a></b></div>
 <div><span>Skyranger</span><b><a href="#two-wars" aria-label="Skyranger, page 3">3</a></b></div>
-<div><span>Smoke</span><b><a href="#chem-town" aria-label="Smoke, page 33">33</a></b></div>
+<div><span>Smoke</span><b><a href="#chem-town" aria-label="Smoke, page 35">35</a></b></div>
+<div><span>Smooth jumps</span><b><a href="#map-view" aria-label="Smooth jumps, page 14">14</a></b></div>
 <div><span>Solarius Scorch</span><b><a href="#x-files" aria-label="Solarius Scorch, page 6">6</a></b></div>
 <div><span>Soldier card</span><b><a href="#soldier-hud" aria-label="Soldier card, page 13">13</a></b></div>
 <div><span>Sonar</span><b><a href="#deep-war" aria-label="Sonar, page 4">4</a></b></div>
 <div><span>Sprint</span><b><a href="#eyes" aria-label="Sprint, page 16">16</a></b></div>
-<div><span>Sprites</span><b><a href="#models" aria-label="Sprites, page 27">27</a> &nbsp; <a href="#renderer" aria-label="Sprites, page 32">32</a></b></div>
+<div><span>Sprites</span><b><a href="#models" aria-label="Sprites, page 28">28</a> &nbsp; <a href="#renderer" aria-label="Sprites, page 34">34</a></b></div>
 <div><span>Squad strip</span><b><a href="#soldier-hud" aria-label="Squad strip, page 13">13</a></b></div>
-<div><span>Steam Controller</span><b><a href="#gamepads" aria-label="Steam Controller, page 35">35</a></b></div>
-<div><span>Steam Deck</span><b><a href="#profiles" aria-label="Steam Deck, page 9">9</a> &nbsp; <a href="#first-setup" aria-label="Steam Deck, page 10">10</a> &nbsp; <a href="#speed" aria-label="Steam Deck, page 30">30</a> &nbsp; <a href="#handheld" aria-label="Steam Deck, page 34">34</a></b></div>
-<div><span>Steam Input</span><b><a href="#handheld" aria-label="Steam Input, page 34">34</a></b></div>
+<div><span>Stat bars</span><b><a href="#soldier-hud" aria-label="Stat bars, page 13">13</a></b></div>
+<div><span>Steam Controller</span><b><a href="#gamepads" aria-label="Steam Controller, page 37">37</a></b></div>
+<div><span>Steam Deck</span><b><a href="#profiles" aria-label="Steam Deck, page 9">9</a> &nbsp; <a href="#first-setup" aria-label="Steam Deck, page 10">10</a> &nbsp; <a href="#speed" aria-label="Steam Deck, page 32">32</a> &nbsp; <a href="#handheld" aria-label="Steam Deck, page 36">36</a></b></div>
+<div><span>Steam Input</span><b><a href="#handheld" aria-label="Steam Input, page 36">36</a></b></div>
 <div><span>Suit light</span><b><a href="#darkness" aria-label="Suit light, page 17">17</a></b></div>
-<div><span>SWIM</span><b><a href="#seabed" aria-label="SWIM, page 25">25</a></b></div>
-<div><span>Tab</span><b><a href="#keyboard" aria-label="Tab, page 37">37</a> &nbsp; <a href="#travel-keys" aria-label="Tab, page 39">39</a></b></div>
-<div><span>Tactical map</span><b><a href="#navigation" aria-label="Tactical map, page 18">18</a></b></div>
+<div><span>Swarmids</span><b><a href="#models" aria-label="Swarmids, page 28">28</a> &nbsp; <a href="#gallery-xcf" aria-label="Swarmids, page 48">48</a></b></div>
+<div><span>SWIM</span><b><a href="#seabed" aria-label="SWIM, page 26">26</a></b></div>
+<div><span>Tab</span><b><a href="#keyboard" aria-label="Tab, page 39">39</a> &nbsp; <a href="#travel-keys" aria-label="Tab, page 41">41</a></b></div>
+<div><span>Tactical map</span><b><a href="#navigation" aria-label="Tactical map, page 18">18</a> &nbsp; <a href="#live-feed" aria-label="Tactical map, page 31">31</a></b></div>
 <div><span>TACTICUS</span><b><a href="#first-setup" aria-label="TACTICUS, page 10">10</a></b></div>
-<div><span>tapahob</span><b><a href="#sources" aria-label="tapahob, page 41">41</a></b></div>
-<div><span>TFTD</span><b><a href="#deep-war" aria-label="TFTD, page 4">4</a> &nbsp; <a href="#seabed" aria-label="TFTD, page 25">25</a> &nbsp; <a href="#models" aria-label="TFTD, page 27">27</a></b></div>
-<div><span>The X-Com Files</span><b><a href="#x-files" aria-label="The X-Com Files, page 6">6</a> &nbsp; <a href="#kit" aria-label="The X-Com Files, page 22">22</a></b></div>
-<div><span>Tiles</span><b><a href="#renderer" aria-label="Tiles, page 32">32</a></b></div>
-<div><span>Time units</span><b><a href="#first-turn" aria-label="Time units, page 12">12</a> &nbsp; <a href="#soldier-hud" aria-label="Time units, page 13">13</a> &nbsp; <a href="#movement" aria-label="Time units, page 15">15</a> &nbsp; <a href="#wheel" aria-label="Time units, page 21">21</a> &nbsp; <a href="#vehicle-views" aria-label="Time units, page 28">28</a></b></div>
+<div><span>tapahob</span><b><a href="#sources" aria-label="tapahob, page 43">43</a></b></div>
+<div><span>TFTD</span><b><a href="#deep-war" aria-label="TFTD, page 4">4</a> &nbsp; <a href="#seabed" aria-label="TFTD, page 26">26</a> &nbsp; <a href="#models" aria-label="TFTD, page 28">28</a> &nbsp; <a href="#gallery-tftd" aria-label="TFTD, page 46">46</a></b></div>
+<div><span>The X-Com Files</span><b><a href="#x-files" aria-label="The X-Com Files, page 6">6</a> &nbsp; <a href="#kit" aria-label="The X-Com Files, page 23">23</a> &nbsp; <a href="#gallery-xcf" aria-label="The X-Com Files, page 48">48</a></b></div>
+<div><span>Tiles</span><b><a href="#renderer" aria-label="Tiles, page 34">34</a></b></div>
+<div><span>Time units</span><b><a href="#first-turn" aria-label="Time units, page 12">12</a> &nbsp; <a href="#soldier-hud" aria-label="Time units, page 13">13</a> &nbsp; <a href="#movement" aria-label="Time units, page 15">15</a> &nbsp; <a href="#wheel" aria-label="Time units, page 22">22</a> &nbsp; <a href="#vehicle-views" aria-label="Time units, page 29">29</a></b></div>
 <div><span>Trail</span><b><a href="#navigation" aria-label="Trail, page 18">18</a></b></div>
 <div><span>Trajectory</span><b><a href="#aim" aria-label="Trajectory, page 19">19</a></b></div>
-<div><span>Triggers</span><b><a href="#handheld" aria-label="Triggers, page 34">34</a></b></div>
-<div><span>Triton</span><b><a href="#deep-war" aria-label="Triton, page 4">4</a> &nbsp; <a href="#seabed" aria-label="Triton, page 25">25</a></b></div>
-<div><span>Troubleshooting</span><b><a href="#trouble" aria-label="Troubleshooting, page 36">36</a></b></div>
-<div><span>Turning</span><b><a href="#vehicle-views" aria-label="Turning, page 28">28</a></b></div>
-<div><span>Turrets</span><b><a href="#models" aria-label="Turrets, page 27">27</a> &nbsp; <a href="#vehicle-views" aria-label="Turrets, page 28">28</a></b></div>
+<div><span>Triggers</span><b><a href="#handheld" aria-label="Triggers, page 36">36</a></b></div>
+<div><span>Triton</span><b><a href="#deep-war" aria-label="Triton, page 4">4</a> &nbsp; <a href="#seabed" aria-label="Triton, page 26">26</a></b></div>
+<div><span>Troubleshooting</span><b><a href="#trouble" aria-label="Troubleshooting, page 38">38</a></b></div>
+<div><span>Turning</span><b><a href="#vehicle-views" aria-label="Turning, page 29">29</a></b></div>
+<div><span>Turrets</span><b><a href="#models" aria-label="Turrets, page 28">28</a> &nbsp; <a href="#vehicle-views" aria-label="Turrets, page 29">29</a></b></div>
 <div><span>Turtle</span><b><a href="#twots" aria-label="Turtle, page 7">7</a></b></div>
-<div><span>TWoTS</span><b><a href="#twots" aria-label="TWoTS, page 7">7</a></b></div>
-<div><span>UFO</span><b><a href="#two-wars" aria-label="UFO, page 3">3</a></b></div>
-<div><span>UFOPaedia</span><b><a href="#campaign-loop" aria-label="UFOPaedia, page 11">11</a> &nbsp; <a href="#field-files" aria-label="UFOPaedia, page 26">26</a></b></div>
-<div><span>Unconscious units</span><b><a href="#casualties" aria-label="Unconscious units, page 23">23</a></b></div>
-<div><span>Underwater</span><b><a href="#seabed" aria-label="Underwater, page 25">25</a></b></div>
-<div><span>Undo</span><b><a href="#preferences" aria-label="Undo, page 29">29</a></b></div>
+<div><span>TWoTS</span><b><a href="#twots" aria-label="TWoTS, page 7">7</a> &nbsp; <a href="#gallery-twots" aria-label="TWoTS, page 49">49</a></b></div>
+<div><span>UFO</span><b><a href="#two-wars" aria-label="UFO, page 3">3</a> &nbsp; <a href="#gallery-ufo" aria-label="UFO, page 45">45</a></b></div>
+<div><span>UFOPaedia</span><b><a href="#campaign-loop" aria-label="UFOPaedia, page 11">11</a> &nbsp; <a href="#field-files" aria-label="UFOPaedia, page 27">27</a></b></div>
+<div><span>Unconscious units</span><b><a href="#casualties" aria-label="Unconscious units, page 24">24</a></b></div>
+<div><span>Underwater</span><b><a href="#seabed" aria-label="Underwater, page 26">26</a></b></div>
+<div><span>Undo</span><b><a href="#preferences" aria-label="Undo, page 30">30</a></b></div>
 <div><span>Unseen terrain</span><b><a href="#darkness" aria-label="Unseen terrain, page 17">17</a></b></div>
 <div><span>Upgrading</span><b><a href="#setup" aria-label="Upgrading, page 8">8</a></b></div>
-<div><span>Vehicles</span><b><a href="#models" aria-label="Vehicles, page 27">27</a> &nbsp; <a href="#vehicle-views" aria-label="Vehicles, page 28">28</a></b></div>
-<div><span>Voxel units</span><b><a href="#models" aria-label="Voxel units, page 27">27</a></b></div>
-<div><span>Voxels</span><b><a href="#renderer" aria-label="Voxels, page 32">32</a></b></div>
-<div><span>Weather</span><b><a href="#seabed" aria-label="Weather, page 25">25</a></b></div>
-<div><span>Wheel</span><b><a href="#mouse" aria-label="Wheel, page 38">38</a></b></div>
+<div><span>Vehicles</span><b><a href="#models" aria-label="Vehicles, page 28">28</a> &nbsp; <a href="#vehicle-views" aria-label="Vehicles, page 29">29</a></b></div>
+<div><span>Volley</span><b><a href="#kit" aria-label="Volley, page 23">23</a></b></div>
+<div><span>Voxel units</span><b><a href="#models" aria-label="Voxel units, page 28">28</a></b></div>
+<div><span>Voxels</span><b><a href="#renderer" aria-label="Voxels, page 34">34</a></b></div>
+<div><span>Warnings</span><b><a href="#friendlies" aria-label="Warnings, page 20">20</a></b></div>
+<div><span>Weather</span><b><a href="#seabed" aria-label="Weather, page 26">26</a></b></div>
+<div><span>Wheel</span><b><a href="#mouse" aria-label="Wheel, page 40">40</a></b></div>
 <div><span>Windows</span><b><a href="#setup" aria-label="Windows, page 8">8</a> &nbsp; <a href="#profiles" aria-label="Windows, page 9">9</a></b></div>
-<div><span>Wounds</span><b><a href="#casualties" aria-label="Wounds, page 23">23</a></b></div>
+<div><span>Wounds</span><b><a href="#casualties" aria-label="Wounds, page 24">24</a></b></div>
 <div><span>X-COM</span><b><a href="#two-wars" aria-label="X-COM, page 3">3</a></b></div>
-<div><span>X-Piratez</span><b><a href="#piratez" aria-label="X-Piratez, page 5">5</a> &nbsp; <a href="#models" aria-label="X-Piratez, page 27">27</a> &nbsp; <a href="#chem-town" aria-label="X-Piratez, page 33">33</a></b></div>
-<div><span>Xbox</span><b><a href="#gamepads" aria-label="Xbox, page 35">35</a></b></div>
-<div><span>XMbl</span><b><a href="#first-setup" aria-label="XMbl, page 10">10</a> &nbsp; <a href="#preferences" aria-label="XMbl, page 29">29</a></b></div>
-<div><span>Zoom</span><b><a href="#map-view" aria-label="Zoom, page 14">14</a> &nbsp; <a href="#mouse" aria-label="Zoom, page 38">38</a></b></div>
-</div>
-<nav class="page-links"><a href="#sources">← Previous</a><a href="#manual">Contents</a><a href="#first-turn">First turn →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>42</strong></div></article></div></section>
+<div><span>X-Piratez</span><b><a href="#piratez" aria-label="X-Piratez, page 5">5</a> &nbsp; <a href="#models" aria-label="X-Piratez, page 28">28</a> &nbsp; <a href="#chem-town" aria-label="X-Piratez, page 35">35</a> &nbsp; <a href="#gallery-piratez" aria-label="X-Piratez, page 47">47</a></b></div>
+<div><span>Xbox</span><b><a href="#gamepads" aria-label="Xbox, page 37">37</a></b></div>
+<div><span>XMbl</span><b><a href="#first-setup" aria-label="XMbl, page 10">10</a> &nbsp; <a href="#preferences" aria-label="XMbl, page 30">30</a></b></div>
+<div><span>Zoom</span><b><a href="#map-view" aria-label="Zoom, page 14">14</a> &nbsp; <a href="#mouse" aria-label="Zoom, page 40">40</a></b></div>
+</div><nav class="page-links"><a href="#sources">← Previous</a><a href="#manual">Contents</a><a href="#gallery-ufo">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>44</strong></div></article>
+<article class="sheet chapter gallery-sheet" id="gallery-ufo"><div class="bookline">Mission gallery<span>01 / 05</span></div><h2>UFO: Enemy Unknown</h2>
+<figure><img src="img/guide/gpu_street_114.png" alt="Last light"><figcaption><b>Last light</b> The street lamps have come on. The white centre line leads straight to a crossing where smoke hides the far pavement.</figcaption></figure>
+<figure><img src="img/guide/airburst.png" alt="Above the rooftops"><figcaption><b>Above the rooftops</b> A grenade bursts above a garden fence. With airbursts on in Doom mode, a grenade explodes in mid-air if its fuse runs out before it lands.</figcaption></figure>
+<nav class="page-links"><a href="#manual-index">← Previous</a><a href="#manual">Contents</a><a href="#gallery-tftd">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>45</strong></div></article>
+<article class="sheet chapter gallery-sheet" id="gallery-tftd"><div class="bookline">Mission gallery<span>02 / 05</span></div><h2>Terror from the Deep</h2>
+<figure><img src="img/guide/3diso-rotated-tftd.png" alt="Inside an alien sub"><figcaption><b>Inside an alien sub</b> Rotate the map to look past the near wall. Follow the orange floor panels from the entrance into the central chamber.</figcaption></figure>
+<figure><img src="img/guide/tftd-wreck.png" alt="The wreck"><figcaption><b>The wreck</b> One explosion sets off another along the sunken aircraft. The wing gives a sense of how far the chain has travelled.</figcaption></figure>
+<nav class="page-links"><a href="#gallery-ufo">← Previous</a><a href="#manual">Contents</a><a href="#gallery-piratez">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>46</strong></div></article>
+<article class="sheet chapter gallery-sheet" id="gallery-piratez"><div class="bookline">Mission gallery<span>03 / 05</span></div><h2>X-Piratez</h2>
+<figure><img src="img/guide/piratez-tanks.png" alt="Chem Town"><figcaption><b>Chem Town</b> Look at the row of tanks behind the steelwork. One hit starts a chain of blasts across the courtyard.</figcaption></figure>
+<figure><img src="img/guide/piratez-rush.png" alt="Too close"><figcaption><b>Too close</b> Two Chryssalids close in across the sand. The muzzle flash lights up the nearer one. Keep an eye on the second.</figcaption></figure>
+<nav class="page-links"><a href="#gallery-tftd">← Previous</a><a href="#manual">Contents</a><a href="#gallery-xcf">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>47</strong></div></article>
+<article class="sheet chapter gallery-sheet" id="gallery-xcf"><div class="bookline">Mission gallery<span>04 / 05</span></div><h2>The X-Com Files</h2>
+<figure><img src="img/guide/xcf-swarm.png" alt="Contact in the corridor"><figcaption><b>Contact in the corridor</b> The red shapes around the light are Swarmids. In voxel mode you can pick out individual creatures as they spread across the passage.</figcaption></figure>
+<figure><img src="img/guide/xcf-clearing.png" alt="A clearing in the jungle"><figcaption><b>A clearing in the jungle</b> A rocket detonates among the trees. From the map you can see how the canopy breaks up the line of fire.</figcaption></figure>
+<nav class="page-links"><a href="#gallery-piratez">← Previous</a><a href="#manual">Contents</a><a href="#gallery-twots">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>48</strong></div></article>
+<article class="sheet chapter gallery-sheet" id="gallery-twots"><div class="bookline">Mission gallery<span>05 / 05</span></div><h2>The World of (Terrifying) Silence</h2>
+<figure><img src="img/guide/twots-locusts.png" alt="Along the seawall"><figcaption><b>Along the seawall</b> Locusts stand out against the grey wall. Each insect casts a tiny silhouette. Try turning the map a quarter turn to see how far the swarm extends.</figcaption></figure>
+<figure><img src="img/guide/twots-ruins.png" alt="The sunken colonnade"><figcaption><b>The sunken colonnade</b> A squadmate passes close on the left. Look past the muzzle for two more divers among the columns.</figcaption></figure>
+<nav class="page-links"><a href="#gallery-xcf">← Previous</a><a href="#manual">Contents</a><a href="#first-turn">First turn →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>49</strong></div></article>
+<div class="sheet cover back-cover"><img src="img/logo/openxcom3d_logo.png" alt="OpenXcom3D"></div></div></section>
 <!-- manual:end -->
 
 <main class="gutter" id="install">
@@ -1521,7 +1593,9 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
 <figure><a href="img/gallery/into-the-swarm.png"><img src="img/gallery/into-the-swarm.png" width="2566" height="1606" loading="lazy" alt="Swarmids in The X-Com Files, divers among the ruins in TWoTS, Locusts on a TWoTS street and a chain reaction in X-Piratez’s Chem Town"></a>
 <figcaption>Top row — Swarmids in The X-Com Files and a dive among the ruins in TWoTS. Bottom row — Locusts on a TWoTS street and a chain reaction in X-Piratez’s Chem Town.</figcaption></figure>
 <p>Turn on <b>Voxel units</b> to see TWoTS Locusts and X-Com Files Swarmids in flight. Rotate 3DIso to see the gaps between insects. The kill feed shows translated civilian and allied unit types. In 3DIso the camera now jumps straight to events by default. Enable <b>3DIso smooth jumps</b> to bring the glide back.</p>
-<p>Chain reactions run more smoothly in first person and 3DIso. On Steam Deck, try the tanks in X-Piratez’s Chem Town at 1280 × 800 with <b>Instant chain explosions</b> off. Press <kbd>F7</kbd> twice to compare average frame time with MAX below the minimap or camera window.</p>
+<p>Before you fire a rocket, <a href="#blast-preview">check the blast radius</a>. A yellow triangle warns that you are in danger. The blue <a href="#friendlies">Friendly fire?</a> warning flags a squadmate. Neither prevents the shot.</p>
+<p>In first person press <kbd>C</kbd> or the middle mouse button to release the cursor. A blue reminder appears above the crosshair. Press <kbd>C</kbd> again for mouse look or <kbd>F8</kbd> for the map.</p>
+<p>Chain reactions run more smoothly in first person and 3DIso. On Steam Deck, try the tanks in X-Piratez’s Chem Town at 1280 × 800 with <b>Instant chain explosions</b> off. Press <kbd>F7</kbd> twice to compare average frame time with MAX below the minimap or camera window. For reports, include the <a href="#trouble">two-character build code</a> beside 1.20 on the main menu.</p>
 <p class="intro">Lost in a base? Open the corner map to retrace your steps. To watch the squad and a soldier’s camera together, try the optional <a href="#command-feed">live command feed</a>. <a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20">Downloads and release notes</a></p>
 
 <h3 id="corner-map">First-person minimap</h3>
@@ -2021,7 +2095,7 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
 <div class="tablewrap"><table class="grid settings"><thead><tr><th>Setting</th><th>Choices</th><th>What it does</th><th>How it plays</th></tr></thead><tbody>
 <tr class="row"><td class="s">FPS-style shooting (easier)</td><td class="c">YES / <b>NO</b></td><td>NO: the game's own accuracy, its hit chance by the crosshair. YES: FPS-style shooting, far easier: rounds along the crosshair with a spread, recoil, from your eye.</td><td class="plays">The big choice: see <a href="#styles">Two ways to play</a>.</td></tr>
 <tr class="row"><td class="s">Recoil</td><td class="c"><b>YES</b> / NO</td><td>Each shot kicks the view up (and climbs it in a burst with FPS-style shooting). NO: the view stays still; the gun in hand still kicks.</td><td class="plays"></td></tr>
-<tr class="row"><td class="s">Akimbo</td><td class="c"><b>Off</b> / 1H / Full / 1H volley / Full volley</td><td>1H pairs one-handed guns. Full allows any compatible pair. Guns alternate rounds unless you choose a volley, which fires both together. Accuracy drops by 20% per gun. The pair costs 10% more than the dearer shot.</td><td class="plays">Press Y to switch back to one gun for an aimed shot. Arcing guns always fire in sequence.</td></tr>
+<tr class="row"><td class="s">Akimbo</td><td class="c"><b>Off</b> / 1H / Full / 1H volley / Full volley</td><td>1H pairs one-handed guns. Full allows any compatible pair. Guns alternate rounds. Volley fires straight shots together. Arcing shots still fire in sequence. Accuracy drops by 20% per gun. The pair costs 10% more than the dearer shot.</td><td class="plays">Press Y to switch back to one gun for an aimed shot. Arcing guns always fire in sequence.</td></tr>
 <tr class="row"><td class="s">Lean shots</td><td class="c">YES / <b>NO</b></td><td>Standing to one side of the tile shoots from that side: the game's own off-centre origins.</td><td class="plays">Peek and shoot round a corner (with the game's own targeting; FPS style always shoots from the eye).</td></tr>
 <tr class="row"><td class="s">Throwing</td><td class="c"><b>Classic</b> / Modern</td><td>Throws and arcing shots from the 3D view. Classic: at the middle of the tile under the crosshair, as on the map. Modern: at the exact point under the crosshair, from a start that slides round the unit, so the curve moves smoothly as you aim.</td><td class="plays"></td></tr>
 <tr class="row"><td class="s">Lean</td><td class="c"><b>Off</b> / Peek / Tilt</td><td>Left Shift with A or D leans out to peek; Tilt tilts the view too.</td><td class="plays">Shows round corners; a shot from a lean leaves from that side.</td></tr>
@@ -2071,7 +2145,7 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
 <tr class="row"><td class="s">Shot info</td><td class="c">Off / Basic / <b>Costs</b> / Damage / Full</td><td>Basic: the fire mode, hit chance and time units right of the crosshair (a melee blow's hit chance as the map's action menu gives it). Costs: the action's other costs under it too (energy, health, stun, morale, mana). Damage: the shot's damage range under the hit chance instead, as the map shows it with Alt (your soldier's stats and the distance counted, in the damage type's colour). Full: both.</td><td class="plays">Yellow: you can; red: you can't. The big mods' weapons often cost energy.</td></tr>
 <tr class="row"><td class="s">Rangefinder</td><td class="c"><b>Off</b> / Digital / Analogue</td><td>The range in tiles. Digital: left of the crosshair, how many tiles away the point under it is. Analogue: a scope's scale; stand a unit on its line and read the tiles where its head meets the curve. It grows with the zoom.</td><td class="plays">The game counts a shot's range and its accuracy dropoff in these tiles.</td></tr>
 <tr class="row"><td class="s">Accuracy line</td><td class="c">YES / <b>NO</b></td><td>A green line under the crosshair: with the game's own targeting, bright where a hit lands and dotted out to where a miss can stray; in FPS style, the spread.</td><td class="plays">The lower the hit chance, the more rounds miss and spray out to the dotted ends.</td></tr>
-<tr class="row"><td class="s">Blast radius</td><td class="c">Off / <b>Ring</b> / Bubble</td><td>Aiming an explosive: how far its blast would reach, in the damage's colour (high explosive orange, plasma green, laser red, fire red, stun and smoke grey). Ring: a ring on the floor where it would go off. Bubble: the ring, left out where it runs through a wall, and a low dome over it, as high as most of the reach, its rim bright, with lines where it meets walls, objects and units. In 3D and 3DIso.</td><td class="plays"></td></tr>
+<tr class="row"><td class="s">Blast radius</td><td class="c">Off / <b>Ring</b> / Bubble</td><td>In first person and 3DIso, Ring traces the predicted blast on the floor. Bubble adds a low dome with bright lines where it meets walls, objects and units. <a href="#blast-preview">Compare the previews</a>.</td><td class="plays"></td></tr>
 <tr class="row"><td class="s">Unit names</td><td class="c"><b>YES</b> / NO</td><td>The name of the unit you point at, under the crosshair.</td><td class="plays"></td></tr>
 <tr class="row"><td class="s">Stat bars</td><td class="c"><b>Scaled</b> / Percent / Game's own</td><td>Scaled uses one pixel per point. If a stat’s maximum exceeds 100 or the available width, only that bar switches to a percentage.</td><td class="plays">At 150 of 200 health, the bar is three-quarters full.</td></tr>
 <tr class="row"><td class="s">Hitboxes</td><td class="c">Off / Aimed at / Blink / <b>Always</b></td><td>Outlines where shots can hit units: the unit you aim at, or every unit in sight (blinking or always). Without Realistic hitboxes, the game's own hit shapes (often smaller than the pictures); with it, a line round what the lines of fire really test, worked out the same way they are, so the outline is the hit shape itself.</td><td class="plays">Works in 3DIso at every rotation and in both art styles, independently of 3DIso 3D effects. Aimed at follows the visible unit under the pointer. With Realistic hitboxes a voxel body's outline follows the body, as in 3D; a picture's is the game's box (the camera's picture is not the one a shot meets). Nearer cover can hide it.</td></tr>
@@ -2162,7 +2236,7 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
 </article>
 <article class="feature row" id="f-akimbo"><h3>Akimbo</h3>
 <div class="shots"><figure><a href="img/guide/ufo_akimbo_both_lasers.png"><img src="img/guide/ufo_akimbo_both_lasers.png" width="1280" height="800" loading="lazy" alt="Two laser pistols, both lasers showing"></a><figcaption>Two laser pistols, both lasers showing</figcaption></figure><figure><a href="img/guide/ufo_akimbo_on_the_map.png"><img src="img/guide/ufo_akimbo_on_the_map.png" width="1280" height="800" loading="lazy" alt="Akimbo on the map: two mini targets in each hand's box, in turn"></a><figcaption>Akimbo on the map: two mini targets in each hand's box, in turn</figcaption></figure></div>
-<p>A gun in each hand fires both (the setting <i>Akimbo</i>, Full or 1H): round by round in turn, or at once as a volley, each its own burst, each 20% less accurate, for the dearer gun's shot and a tenth. On the map Ctrl+Shift+click a hand's weapon marks the pair.</p>
+<p>A gun in each hand fires both (the setting <i>Akimbo</i>, Full or 1H): round by round in turn, or together in a volley for straight shots, each its own burst, each 20% less accurate, for the dearer gun's shot and a tenth. On the map Ctrl+Shift+click a hand's weapon marks the pair.</p>
 <p class="meta"><span>Keys</span> <kbd>Y</kbd>, <i>Akimbo style</i>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+click on the map</p>
 <p class="meta"><span>How it plays</span> More rounds for your time units, worse aim; no aimed shots with two guns. In turn a burst can drop one alien and go on to the next.</p>
 </article>
