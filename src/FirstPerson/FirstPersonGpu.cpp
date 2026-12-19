@@ -78,6 +78,9 @@
 #endif
 #include "../Engine/Logger.h"
 #include "../Engine/Options.h"
+#if defined(__linux__) && !defined(__ANDROID__)
+#include "../Engine/Screen.h" // Effective output can be GL even with the Deck's filter disabled.
+#endif
 #include "FirstPersonViewShared.h"
 
 namespace OpenXcom
@@ -1754,7 +1757,7 @@ void FirstPersonGpu::beforeWindow()
 		// would then cost a full frame readback until the next launch. Check the
 		// driver without building shaders, before SDL creates its OpenGL context.
 		const char *deck = getenv("OXC3D_DECK_PROFILE"), *steam = getenv("SteamDeck");
-		if (!kept.empty() || !Options::useOpenGL || !((deck && *deck == '1') || (steam && *steam == '1'))
+		if (!kept.empty() || !Screen::useOpenGL() || !((deck && *deck == '1') || (steam && *steam == '1'))
 			|| getenv("OPENXCOM3D_GPU_DEVICE") || getenv("OPENXCOM3D_GPU_GLES")) return;
 		GpuContext probe;
 		if (!probe.create(0)) return;
@@ -6823,7 +6826,7 @@ void FirstPersonGpu::noteWindowContext()
 	WindowContext found;
 #if defined(__linux__) && !defined(__ANDROID__)
 	static const char *const asked = getenv("OPENXCOM3D_GPU_DIRECT");
-	if (Options::useOpenGL && !(asked && std::strcmp(asked, "0") == 0))
+	if (Screen::useOpenGL() && !(asked && std::strcmp(asked, "0") == 0))
 	{
 		// (SDL's libEGL, opened again: the same one; a window that draws through GLX has no EGL context current)
 		if (void *const library = dlopen("libEGL.so.1", RTLD_NOW | RTLD_LOCAL))

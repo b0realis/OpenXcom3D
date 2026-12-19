@@ -111,7 +111,7 @@ bool displayFilterBends()
 #else
 	static std::string checked;
 	static bool bends = false;
-	if (!Screen::useOpenGL() || Options::useOpenGLShader.empty())
+	if (!Options::useOpenGL || Options::useOpenGLShader.empty())
 	{
 		return false;
 	}
@@ -134,19 +134,20 @@ bool displayFilterBends()
 #endif
 }
 
-/**
- * On SDL 1.2 the engine's display is a surface the view is laid into (the hooks above). The SDL2
- * build (Android) shows its frame through a renderer and has no such surface: there the view
- * keeps the game's screen's sizes, and nothing is asked of the display. Nor through a shader that
- * bends the picture (see displayFilterBends): the view is drawn into the game's screen then, and
- * bent with the HUD and everything else, as the map is.
- */
+// #399. Apply curved shaders once, after compositing the native view and
+// HUD. Classic screens and unwarped output keep the usual single pass.
+bool filterComposedView()
+{
+	return viewToPresent && displayFilterBends();
+}
+
+/// SDL2's renderer has no window surface for the native presentation hook.
 bool canPresentAtDisplaySize()
 {
 #if SDL_VERSION_ATLEAST(2, 0, 0)
 	return false;
 #else
-	return !displayFilterBends();
+	return true;
 #endif
 }
 
@@ -751,12 +752,27 @@ void presentOnCard(unsigned texture, void *fence, const SDL_Surface *canvas, int
 	for (int index = 0; index < 256; ++index) onCard.palette[index] = palette[index];
 }
 
-void beforeDisplay()
+bool beforeDisplay()
 {
 #if !defined(__NO_OPENGL) && !defined(__APPLE__) // (a Mac's window shows the card's frames only after they come back, as without it: left as it is)
 	// (the owner, 2026-12-11: "Yes!" to the OpenGL output by default with the GPU renderer: in first person 64 fps at
 	// 2560x1440 against 14 without it on X-Com Files' downtown)
-	if (Options::fpsRenderer != 1 || Options::useOpenGL || Options::fpsOpenGLOutputSet) return;
+	if (Options::fpsRenderer != 1 || Options::useOpenGL) return false;
+#if defined(__linux__) && !defined(__ANDROID__)
+	// #400. "Disabled" means no image filter. With software output the Deck
+	// also has to copy every rendered frame back to the CPU before display.
+	// Keep nearest-neighbour output on the card, except for actual CPU
+	// scalers or an explicit request to disable direct presentation.
+	const char *deck = getenv("OXC3D_DECK_PROFILE");
+	const char *steam = getenv("SteamDeck");
+	if ((deck && *deck == '1') || (steam && *steam == '1'))
+	{
+		const char *direct = getenv("OPENXCOM3D_GPU_DIRECT");
+		return !(direct && std::strcmp(direct, "0") == 0)
+			&& !Options::useScaleFilter && !Options::useHQXFilter && !Options::useXBRZFilter;
+	}
+#endif
+	if (Options::fpsOpenGLOutputSet) return false;
 	Options::useOpenGL = true;
 	Options::fpsOpenGLOutputSet = true;
 	// (the shader nearest the SDL scaler the player had, where the shader is still the default one: the plain picture's
@@ -770,6 +786,7 @@ void beforeDisplay()
 	}
 	Log(LOG_INFO) << "OpenXcom3D: the game's OpenGL output switched on for the GPU renderer (its frames shown from the card), with " << Options::useOpenGLShader;
 #endif
+	return false;
 }
 
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(__NO_OPENGL)

@@ -1615,6 +1615,11 @@ void FirstPersonView::beginFrame()
 			_flashlightAim[axis] = way[axis] / length;
 		}
 	}
+	// Trace the lamp against the same doors and terrain as this frame.
+	// A chain of explosions settled at once keeps its not-yet-destroyed tiles.
+	_chainHeld = FirstPerson::chainHeldTiles(_save);
+	FirstPerson::chainFireballs(_save, _chainFireballs);
+	snapshotTiles();
 	// Setting "Flashlight": Far light. Its light stands where the crosshair's line first meets the world (terrain, as the
 	// view draws it), AimLightOff voxels this side of it, however far that is: found anew every frame. (And
 	// AimLightLift off a floor or a ceiling the line meets at a slant: a light a voxel above the ground the line skims
@@ -1626,10 +1631,21 @@ void FirstPersonView::beginFrame()
 		const float direction[3] = { (float)_forwardInVoxels[0], (float)_forwardInVoxels[1], (float)_forwardInVoxels[2] };
 		float surface[3];
 		_aimLight = 2;
-		if (visibleSurfaceAlong(from, direction, AimLightFarthest, surface))
+		Hit hit;
+		if (visibleSurfaceAlong(from, direction, AimLightFarthest, surface, &hit))
 		{
-			for (int axis = 0; axis < 3; ++axis) _flashlightPos[axis] = surface[axis] - direction[axis] * AimLightOff;
-			if (std::abs(direction[2]) > 0.05f) _flashlightPos[2] += direction[2] < 0.0f ? AimLightLift : -AimLightLift;
+			// #402. A downward look can still hit a wall. Retreat along the
+			// clear ray, then give only a floor or ceiling extra clearance.
+			const float along = std::max(0.0f, hit.t - AimLightOff);
+			for (int axis = 0; axis < 3; ++axis) _flashlightPos[axis] = from[axis] + direction[axis] * along;
+			if (hit.axis == 2)
+			{
+				const float lift[3] = { 0, 0, direction[2] < 0.0f ? 1.0f : -1.0f };
+				float limit[3];
+				const float room = visibleSurfaceAlong(_flashlightPos, lift, AimLightLift, limit)
+					? std::max(0.0f, std::abs(limit[2] - _flashlightPos[2]) - 1.0f) : AimLightLift;
+				_flashlightPos[2] += lift[2] * room;
+			}
 			_aimLight = 1;
 		}
 	}
@@ -1641,14 +1657,6 @@ void FirstPersonView::beginFrame()
 		_flashlightPos[2] += AimLightLift;
 		_aimLight = 3;
 	}
-	// A chain of explosions settled at once (setting "Instant chain explosions"): its fireballs
-	// showing now, and the tiles its ripple hasn't passed over yet, as they were (see
-	// FirstPersonChains.cpp).
-	_chainHeld = FirstPerson::chainHeldTiles(_save);
-	FirstPerson::chainFireballs(_save, _chainFireballs);
-	// What the world looks like this frame: the tiles, the ground beyond the map (chosen once),
-	// the palette colours for the time of day, and the particles moved on.
-	snapshotTiles();
 	clearLiquidSurface();
 	if (!_groundChosen)
 	{

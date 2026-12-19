@@ -167,6 +167,8 @@ bool viewResolutionOnDisplay();
 bool canPresentAtDisplaySize();
 /// Whether the game's OpenGL output draws the screen through a shader that bends it (a CRT's curved glass; see FirstPersonPresent.cpp).
 bool displayFilterBends();
+/// A curved filter must see the final high-resolution picture, including the HUD.
+bool filterComposedView();
 /// Whether the display has a byte for each of red, green and blue (a frame in full colour can be laid into it).
 bool displayTakesFullColor();
 /// The value to fill the game's screen with where a view the display's size is to show through (see presentView).
@@ -208,7 +210,9 @@ void beforeWindowOpens(bool openGl);
 /// Screen::resetDisplay's hook, before it takes the display's settings: with the GPU renderer the game's OpenGL output is
 /// switched on, once (the frames are shown from the card only through it; not on a Mac, where they aren't yet), with the
 /// shader nearest the scaler the player had; one the player switches off after stays off.
-void beforeDisplay();
+/// Returns true for an unfiltered Deck window. This uses GL for transport only,
+/// leaving the saved filter and its shader selection alone.
+bool beforeDisplay();
 /// The same, after the window would not open: true if that was through EGL as asked (SDL is left to its own way after,
 /// for good: try again).
 bool windowWouldNotOpen();
@@ -689,12 +693,13 @@ inline bool wantsFullColorDisplay() { return false; }
 inline void setIsoFullColour(bool) { }
 inline bool keepsVideoMode() { return false; }
 inline void flipFullColor(SDL_Surface *, SDL_Surface *, int, int, int, int) { }
+inline bool filterComposedView() { return false; }
 inline void presentAtFlipOpenGl(SDL_Surface *, int, int, int, int, int) { }
 inline bool canPresentOnCard() { return false; }
 inline void grabAtFlipOpenGl(int, int) { }
 inline void presentOnCard(unsigned, void *, const SDL_Surface *, int, const SDL_Color *) { }
 inline void beforeWindowOpens(bool) { }
-inline void beforeDisplay() { }
+inline bool beforeDisplay() { return false; }
 inline bool windowWouldNotOpen() { return false; }
 inline bool setEglSwapInterval(int) { return false; }
 inline FirstPersonMode *create(Game *, BattlescapeState *) { return nullptr; }

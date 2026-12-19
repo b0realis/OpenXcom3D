@@ -2,6 +2,8 @@
 #include "FirstPerson/FirstPersonHudIcons.h"
 #include "FirstPerson/FirstPersonKillFeed.h"
 #include "Engine/Language.h"
+#include "Engine/Palette.h"
+#include "Engine/SurfaceSet.h"
 #include "Mod/Mod.h"
 #include <memory>
 #include "FirstPerson/FirstPersonController.h"
@@ -172,6 +174,32 @@ static void checkFeedAndSwarms(Game &game, SavedBattleGame *battle)
  feed.record(docker.get(),*enemy,"",false,false,false);
  require(rows.size()==2 && rows.back().attacker==name && rows.back().victim==std::string(language->getString("STR_AQUATOID")),
          "#388 civilian attackers keep their names and identical hostiles hide their rank");
+
+ // #398. Stand in for a pistol drawn with the grip on either side of the
+ // inventory picture. Both feed variants should have the same silhouette.
+ auto *sprite=mod->getSurfaceSet("BIGOBS.PCK")->getFrame(mod->getItem("STR_GAUSS_PISTOL")->getBigSprite());
+ auto *palette=mod->getPalette("PAL_BATTLESCAPE")->getColors();
+ Surface target(320,200);
+ target.setPalette(palette);
+ auto *data=(Uint8*)sprite->getSurface()->pixels;
+ std::vector<Uint8> saved(data,data+sprite->getSurface()->pitch*sprite->getHeight());
+ for(bool left:{false,true})
+ {
+  SDL_FillRect(sprite->getSurface(),nullptr,0);
+  sprite->drawRect(left?6:0,0,4,20,1);
+  sprite->drawRect(0,16,10,4,1);
+  for(bool stunned:{false,true})
+  {
+   FirstPersonKillFeed icons(&game);
+   auto &icon=(icons.*member(FeedRows{})).emplace_back();
+   icon.weapon="STR_GAUSS_PISTOL";
+   icon.stunned=stunned;
+   icons.blit(target.getSurface(),palette,4);
+   require(icon.image && icon.image->getPixel(21,3)==1 && icon.image->getPixel(5,8)==1
+           && icon.image->getPixel(21,8)!=1,"#398 gun points right with grip below the barrel");
+  }
+ }
+ std::copy(saved.begin(),saved.end(),data);
 
  const auto &rules=mod->getFirstPerson();
  for(const char *sheet : {"LOCUST.PCK","SWARMIDS_SMALL.PCK","SWARMIDS_LARGE.PCK"})

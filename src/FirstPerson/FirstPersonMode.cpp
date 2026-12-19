@@ -1518,13 +1518,24 @@ void FirstPersonMode::makeCanvas()
  */
 void FirstPersonMode::applyBendInset()
 {
-	const int BendInsetX = 48, BendInsetY = 8; // (canvas pixels: the owner's)
+	// #399. Curvature takes a fraction of the output, not a fixed number of
+	// HUD pixels. Keep the 48-pixel side margin at 640 and leave enough room
+	// above the middle of the squad row on taller canvases.
 	const bool bends = FirstPerson::displayFilterBends();
-	const int wanted[2] = { bends ? BendInsetX : 0, bends ? BendInsetY : 0 };
+	const int wanted[2] = { bends ? canvasWidth() * 3 / 40 : 0, bends ? std::max(8, (canvasHeight() + 39) / 40) : 0 };
 	const int moveX = wanted[0] - _bendInset[0], moveY = wanted[1] - _bendInset[1];
 	if (!moveX && !moveY)
 	{
 		return;
+	}
+	// The lower left corner also cuts into the armour label and stat numbers.
+	// Adjust the entire panel together and undo exactly when the filter changes.
+	const int panelShift = wanted[0] / 4 - _bendInset[0] / 4;
+	_panelNameX += panelShift;
+	for (Surface *part : _panelParts)
+	{
+		part->setX(part->getX() + panelShift);
+		part->setY(part->getY() - moveY);
 	}
 	_bendInset[0] = wanted[0];
 	_bendInset[1] = wanted[1];

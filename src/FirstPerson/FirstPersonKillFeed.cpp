@@ -102,15 +102,18 @@ void paintStun(Surface &row, int center, Uint8 color)
 
 /// Turn the inventory silhouette clockwise so the top points right. Hand sprites
 /// can be foreshortened. Sample solid pixels to preserve thin details at feed size.
-void paintIcon(Surface &row, const Surface *sprite, int x, int room, Uint8 fallbackColor)
+void paintIcon(Surface &row, const Surface *sprite, int x, int room, Uint8 fallbackColor, const RuleItem *item, const RuleFirstPerson &rules)
 {
 	int left = sprite ? sprite->getWidth() : 0, top = sprite ? sprite->getHeight() : 0, right = -1, bottom = -1;
+	long long sumX = 0, pixels = 0;
 	if (sprite)
 	{
 		for (int sy = 0; sy < sprite->getHeight(); ++sy)
 			for (int sx = 0; sx < sprite->getWidth(); ++sx)
 				if (sprite->getPixel(sx, sy))
 				{
+					sumX += sx;
+					++pixels;
 					left = std::min(left, sx); right = std::max(right, sx);
 					top = std::min(top, sy); bottom = std::max(bottom, sy);
 				}
@@ -124,6 +127,16 @@ void paintIcon(Surface &row, const Surface *sprite, int x, int room, Uint8 fallb
 		return;
 	}
 	const int sw = right - left + 1, sh = bottom - top + 1;
+	// #398. As in the hand view, the grip extends farther from the centre
+	// of mass. Ignore half-pixel variations on nearly symmetric sprites.
+	// Reflect only across the barrel so the muzzle still points right.
+	bool gripLeft = false;
+	if (item && item->getBattleType() == BT_FIREARM)
+	{
+		const auto *look = rules.getItemLook(item->getType());
+		const int underside = look ? look->underside : 0;
+		gripLeft = underside == 1 || (!underside && sh > sw && 2 * sumX > (left + right + 1) * pixels);
+	}
 	const int iw = sh, ih = sw; // (turned: the picture's top left pixel is the icon's top right)
 	const double scale = std::min((double)room / iw, (double)(row.getHeight() - 2) / ih);
 	const int w = std::max(1, (int)std::lround(iw * scale)), h = std::max(1, (int)std::lround(ih * scale));
@@ -139,7 +152,7 @@ void paintIcon(Surface &row, const Surface *sprite, int x, int room, Uint8 fallb
 			for (int v = v0; v < v1; ++v)
 				for (int u = u0; u < u1; ++u)
 				{
-					const Uint8 pixel = sprite->getPixel(left + v, bottom - u);
+					const Uint8 pixel = sprite->getPixel(gripLeft ? right - v : left + v, bottom - u);
 					const int du = 2 * u - (u0 + u1 - 1), dv = 2 * v - (v0 + v1 - 1), distance = du * du + dv * dv;
 					if (pixel && distance < bestDistance) { bestDistance = distance; ink = pixel; }
 				}
@@ -322,7 +335,7 @@ void FirstPersonKillFeed::renderRow(Row &row, int width, const SDL_Color *palett
 	const int iconX = FeedPadding + attackerSpace, cx = iconX + FeedIconRoom / 2, cy = height / 2;
 	if (row.stunned)
 	{
-		if (sprite) paintIcon(*row.image, sprite, iconX, FeedIconRoom, nearestIndex(palette, FeedCrossRgb));
+		if (sprite) paintIcon(*row.image, sprite, iconX, FeedIconRoom, nearestIndex(palette, FeedCrossRgb), item, mod->getFirstPerson());
 		paintStun(*row.image, extra ? iconX + FeedIconRoom + extra / 2 : cx, nearestIndex(palette, FeedStunRgb));
 	}
 	else if (row.cause == CauseBleeding)
@@ -361,7 +374,7 @@ void FirstPersonKillFeed::renderRow(Row &row, int width, const SDL_Color *palett
 	}
 	else
 	{
-		paintIcon(*row.image, sprite, iconX, FeedIconRoom, nearestIndex(palette, FeedCrossRgb));
+		paintIcon(*row.image, sprite, iconX, FeedIconRoom, nearestIndex(palette, FeedCrossRgb), item, mod->getFirstPerson());
 	}
 	paintName(*row.image, victim, iconX + FeedIconRoom + extra + FeedGap, v, palette, row.victimRgb);
 	row.screenWidth = width;

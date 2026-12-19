@@ -809,9 +809,10 @@ bool FirstPersonView::shadowed(const float from[3], const float to[3]) const
  * @param direction Its unit direction.
  * @param maxDistance How far to look, in voxels.
  * @param point Set to where it meets the world.
+ * @param surfaceHit Optional hit details for callers that need the face or distance.
  * @return False if it meets nothing within that distance.
  */
-bool FirstPersonView::visibleSurfaceAlong(const float from[3], const float direction[3], float maxDistance, float point[3]) const
+bool FirstPersonView::visibleSurfaceAlong(const float from[3], const float direction[3], float maxDistance, float point[3], Hit *surfaceHit) const
 {
 	RayContext rayContext;
 	rayContext.tiles = _tileViews.data();
@@ -828,6 +829,7 @@ bool FirstPersonView::visibleSurfaceAlong(const float from[3], const float direc
 	{
 		return false;
 	}
+	if (surfaceHit) *surfaceHit = hit;
 	for (int axis = 0; axis < 3; ++axis)
 	{
 		point[axis] = from[axis] + direction[axis] * hit.t;

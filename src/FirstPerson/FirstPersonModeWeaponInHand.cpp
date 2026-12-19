@@ -53,6 +53,7 @@
 #include "FirstPersonScanner.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include "FirstPersonView.h"
 #include "../Battlescape/BattlescapeState.h"
 #include "../Engine/Game.h"
@@ -68,6 +69,39 @@
 
 namespace OpenXcom
 {
+
+// #402. Some inventory ramps start at white and end in red-brown. Adding
+// nine night shades to every face made even polished metal turn red and
+// flattened the barrel into one colour. Fade those ramps towards neutral
+// in low light. Keep the original three face shades and coloured artwork.
+using WeaponShades = Uint8[16][256];
+static const WeaponShades &weaponShades(const SDL_Color *palette)
+{
+	static thread_local SDL_Color last[256] = {};
+	static thread_local WeaponShades shades = {};
+	if (shades[0][1] && !std::memcmp(last, palette, sizeof(last))) return shades;
+	std::memcpy(last, palette, sizeof(last));
+	for (int c = 1; c < 256; ++c)
+	{
+		const int ramp = c & 0xF0;
+		const SDL_Color &bright = palette[ramp], &dark = palette[ramp + 15];
+		const bool warmShadow = bright.r == bright.g && bright.g == bright.b && bright.r > dark.r
+			&& dark.r > dark.g && dark.r > dark.b;
+		for (int step = 0; step < 16; ++step)
+		{
+			const int index = std::min(ramp + 15, c + step);
+			shades[step][c] = index;
+			if (!warmShadow || step <= 3) continue;
+			const SDL_Color &ink = palette[c];
+			const int grey = (3 * ink.r + 6 * ink.g + ink.b) * (16 - step) / 160;
+			const int fade = std::min(6, step - 3);
+			auto channel = [&](int v) { return ((6 - fade) * v + fade * grey) / 6; };
+			const SDL_Color &shaded = palette[index];
+			shades[step][c] = nearestColor(palette, channel(shaded.r), channel(shaded.g), channel(shaded.b));
+		}
+	}
+	return shades;
+}
 
 /**
  * Dual wield: swaps the other hand's gun (its picture, measured shape and voxel faces) in
@@ -494,6 +528,7 @@ void FirstPersonMode::drawWeaponVoxels(const double nearEnd[3], const double alo
  */
 void FirstPersonMode::drawVoxelFaces(const double origin[3], const double stepPerX[3], const double stepPerY[3], const double stepPerDepth[3], int shade)
 {
+	const auto &shades = weaponShades(_state->getPalette());
 	// A mirror image (the weapon in the left hand) turns the faces' windings round: the sign of
 	// the map's determinant tells, and flips the normals back.
 	const double determinant = stepPerX[0] * (stepPerY[1] * stepPerDepth[2] - stepPerY[2] * stepPerDepth[1])
@@ -536,15 +571,14 @@ void FirstPersonMode::drawVoxelFaces(const double origin[3], const double stepPe
 		}
 
 		// Shading: up to 3 shades darker as it turns from the light, plus the surroundings'
-		// shade. Palette colours run in groups of 16 from bright to dark, so a shade is added
-		// to the low four bits, staying inside the colour's group.
+		// shade. Resolve both with the same palette as the flat weapon.
 		const double normalLength = std::sqrt(faceNormal[0] * faceNormal[0] + faceNormal[1] * faceNormal[1] + faceNormal[2] * faceNormal[2]);
 		const double lighting = std::max(0.0,
 			(faceNormal[0] * towardsLight[0] + faceNormal[1] * towardsLight[1] + faceNormal[2] * towardsLight[2]) / normalLength);
 		const int darkerBy = (int)std::lround((1.0 - lighting) * 3.0) + shade;
 		Quad quad;
 		quad.depth = faceCentre[0] * faceCentre[0] + faceCentre[1] * faceCentre[1] + faceCentre[2] * faceCentre[2]; // squared distance
-		quad.color = (Uint8)((face.color & 0xF0) | std::min(15, (face.color & 15) + darkerBy));
+		quad.color = shades[std::clamp(darkerBy, 0, 15)][face.color];
 
 		// VR, the weapon drawn in the eyes (see updateWeaponInHand): the face as it is in camera space, its outward
 		// normal, shaded; each eye projects it itself (FirstPersonView::drawHeldModel).
@@ -834,6 +868,7 @@ void FirstPersonMode::drawWeaponPlate(bool left, double bob[2], double kick, dou
 	// The flat plate, in two layers: the far one, a little behind and 3 shades darker, shows
 	// round the edges of the near one and gives it some body.
 	const double thickness = 2.5 * perPixel;
+	const auto &shades = weaponShades(_state->getPalette());
 	for (int layer = 0; layer < 2; ++layer)
 	{
 		// The layer's plane: through the stock end (pushed back for the far layer), facing
@@ -867,12 +902,12 @@ void FirstPersonMode::drawWeaponPlate(bool left, double bob[2], double kick, dou
 				const double pictureAlong = shape.stock + alongFraction * (shape.muzzle - shape.stock), pictureAcross = shape.upSign * acrossPixels + shape.bore;
 				if (pictureAcross < shape.minAcross - 0.5 || pictureAcross > shape.maxAcross + 0.5) continue;
 
-				// The picture pixel there, shaded (within its colour group) and drawn.
+				// The picture pixel there, shaded and drawn.
 				const int spriteX = (int)std::floor(shape.mean[0] + pictureAlong * shape.along[0] + pictureAcross * shape.across[0] + 0.5);
 				const int spriteY = (int)std::floor(shape.mean[1] + pictureAlong * shape.along[1] + pictureAcross * shape.across[1] + 0.5);
 				if (spriteX < 0 || spriteY < 0 || spriteX >= _heldSprite->getWidth() || spriteY >= _heldSprite->getHeight()) continue;
 				const Uint8 color = _heldSprite->getPixel(spriteX, spriteY);
-				if (color) _weaponInHand->setPixel(pixelX, pixelY, (Uint8)((color & 0xF0) | std::min(15, (color & 15) + layerShade)));
+				if (color) _weaponInHand->setPixel(pixelX, pixelY, shades[layerShade][color]);
 			}
 		}
 	}

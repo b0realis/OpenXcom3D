@@ -2698,12 +2698,27 @@ bool FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int 
 {
 	_obliterated.insert(unit);
 	if (!effects || !_particlesOn || Options::fpsParticles == 0 || (unit == _cameraUnit && !lookedThrough)) return false;
-	if (!unit->getVisible() && !_save->getDebugMode())
-	{
-		unseenAftermath(unit, _save->getTile(unit->getPosition()), false, false);
-		return false;
-	}
 	const int size = unit->getArmor()->getSize();
+	if (!lookedThrough && !unit->getVisible() && !_save->getDebugMode())
+	{
+		// #401. A blind shot can hit a concealed unit on a floor the squad
+		// can see. Show the impact there without drawing the hidden sprite.
+		// A remembered tile alone still gets only the deferred stain (#335).
+		const Position at = unit->getPosition();
+		const Tile *tile = _save->getTile(at);
+		if (!tile || tile->getVisible() <= 0 || !tile->isDiscovered(O_FLOOR) || unit->getHealth() > 0)
+		{
+			unseenAftermath(unit, tile, false, false);
+			return false;
+		}
+		const float floor = at.z * 24.0f - tile->getTerrainLevel();
+		const float middle[3] = { at.x * 16.0f + 8 * size, at.y * 16.0f + 8 * size,
+			floor + unit->getFloatHeight() + unit->getHeight() * 0.5f };
+		const bool flesh = bleedsWhenBurst(_save->getMod()->getFirstPerson(), unit);
+		static const std::vector<Uint8> noBlood;
+		burstPieces({}, middle, away, burn, hot, blast, flesh, size, _game && flesh ? bloodOf(unit) : noBlood, floor);
+		return true;
+	}
 	const double unitScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
 	double feet[3];
 	double lift = 0.0;
@@ -3696,7 +3711,9 @@ void FirstPersonView::burstPieces(const std::vector<BodyPiece> &pieces, const fl
 			_particles.add(ember);
 		}
 	}
-	if (taken == 0)
+	// A visible impact still produces spray or sparks when there is no
+	// visible body to sample. Never exceed the effect pool's reserve.
+	if (room < extras)
 	{
 		return;
 	}

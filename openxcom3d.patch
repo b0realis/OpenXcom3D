@@ -30762,7 +30762,7 @@ index cca815d3e..b3b61f222 100644
  };
  
 diff --git a/src/Engine/OpenGL.cpp b/src/Engine/OpenGL.cpp
-index f7d2ccaab..9d0f4d3ea 100644
+index f7d2ccaab..bbe97c762 100644
 --- a/src/Engine/OpenGL.cpp
 +++ b/src/Engine/OpenGL.cpp
 @@ -17,6 +17,7 @@
@@ -30773,7 +30773,124 @@ index f7d2ccaab..9d0f4d3ea 100644
  
  namespace OpenXcom
  {
-@@ -449,6 +450,7 @@ void OpenGL::init(int w, int h)
+@@ -149,11 +150,33 @@ void OpenGL::clear() {
+ 	glErrorCheck();
+ }
+ 
+-void OpenGL::refresh(bool smooth, unsigned inwidth, unsigned inheight, unsigned outwidth, unsigned outheight, int topBlackBand, int bottomBlackBand, int leftBlackBand, int rightBlackBand)
++void OpenGL::refresh(bool smooth, unsigned inwidth, unsigned inheight, unsigned outwidth, unsigned outheight, int topBlackBand, int bottomBlackBand, int leftBlackBand, int rightBlackBand, Pass pass)
+ {
+ 	while (glGetError() != GL_NO_ERROR); // clear possible error from who knows where
++	// #399. A curved shader must warp the HUD and the 3D view together.
++	// Keep the composed frame on the GPU. Allocation is per size, never per frame.
++	const bool composed = pass == Pass::Composed;
++	if (composed)
++	{
++		if (!composedTexture) glGenTextures(1, &composedTexture);
++		glBindTexture(GL_TEXTURE_2D, composedTexture);
++		if (composedWidth != inwidth || composedHeight != inheight)
++		{
++			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, inwidth, inheight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
++			composedWidth = inwidth;
++			composedHeight = inheight;
++		}
++		glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, leftBlackBand, bottomBlackBand, inwidth, inheight);
++		if (glGetError() != GL_NO_ERROR)
++		{
++			// Leave the complete, unfiltered frame visible on limited hardware.
++			glBindTexture(GL_TEXTURE_2D, gltexture);
++			return;
++		}
++	}
++	const unsigned texWidth = composed ? inwidth : iwidth, texHeight = composed ? inheight : iheight;
+ 	clear();
+-	if (shader_support && glprogram)
++	if (shader_support && glprogram && pass != Pass::Unfiltered)
+ 	{
+ 		glUseProgram(glprogram);
+ 		glErrorCheck();
+@@ -167,7 +190,7 @@ void OpenGL::refresh(bool smooth, unsigned inwidth, unsigned inheight, unsigned
+ 		location = glGetUniformLocation(glprogram, "rubyOutputSize");
+ 		glUniform2fv(location, 1, outputSize);
+ 
+-		float textureSize[2] = { (float)iwidth, (float)iheight };
++		float textureSize[2] = { (float)texWidth, (float)texHeight };
+ 		location = glGetUniformLocation(glprogram, "rubyTextureSize");
+ 		glUniform2fv(location, 1, textureSize);
+ 		glErrorCheck();
+@@ -190,14 +213,13 @@ void OpenGL::refresh(bool smooth, unsigned inwidth, unsigned inheight, unsigned
+ 
+ 	glErrorCheck();
+ 
+-	glPixelStorei(GL_UNPACK_ROW_LENGTH, surface->pitch / surface->format->BytesPerPixel);
+-
+-	glErrorCheck();
+-
+-	glTexSubImage2D(GL_TEXTURE_2D,
+-		/* mip-map level = */ 0, /* x = */ 0, /* y = */ 0,
+-		iwidth, iheight, GL_BGRA, iformat, buffer);
+-
++	if (!composed)
++	{
++		glPixelStorei(GL_UNPACK_ROW_LENGTH, surface->pitch / surface->format->BytesPerPixel);
++		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, iwidth, iheight, GL_BGRA, iformat, buffer);
++	}
++	// The framebuffer copy starts at the bottom, SDL's buffer at the top.
++	const float top = composed ? 1.0f : 0.0f, direction = composed ? -1.0f : 1.0f;
+ 
+ 	//OpenGL projection sets 0,0 as *bottom-left* of screen.
+ 	//therefore, below vertices flip image to support top-left source.
+@@ -205,37 +227,38 @@ void OpenGL::refresh(bool smooth, unsigned inwidth, unsigned inheight, unsigned
+ 	//vertex range = x1:0, y1:0, x2:width, y2:height
+ 	if (leftBlackBand + rightBlackBand + topBlackBand + bottomBlackBand == 0)
+ 	{
+-		double w = double(inwidth)  / double(iwidth)  * 2;
+-		double h = double(inheight) / double(iheight) * 2;
++		double w = double(inwidth)  / double(texWidth)  * 2;
++		double h = double(inheight) / double(texHeight) * 2;
+ 		int u1 = 0;
+ 		int u2 = outwidth * 2;
+ 		int v1 = outheight;
+ 		int v2 = - outheight;
+ 
+ 		glBegin(GL_TRIANGLES);
+-		glTexCoord2f(0, 0); glVertex3i(u1, v1, 0);
+-		glTexCoord2f(w, 0); glVertex3i(u2, v1, 0);
+-		glTexCoord2f(0, h); glVertex3i(u1, v2, 0);
++		glTexCoord2f(0, top); glVertex3i(u1, v1, 0);
++		glTexCoord2f(w, top); glVertex3i(u2, v1, 0);
++		glTexCoord2f(0, top + direction * h); glVertex3i(u1, v2, 0);
+ 		glEnd();
+ 	}
+ 	else
+ 	{
+-		double w = double(inwidth)  / double(iwidth);
+-		double h = double(inheight) / double(iheight);
++		double w = double(inwidth)  / double(texWidth);
++		double h = double(inheight) / double(texHeight);
+ 		int u1 = leftBlackBand;
+ 		int u2 = outwidth - rightBlackBand;
+ 		int v1 = outheight - topBlackBand;
+ 		int v2 = bottomBlackBand;
+ 
+ 		glBegin(GL_TRIANGLE_STRIP);
+-		glTexCoord2f(0, 0); glVertex3i(u1, v1, 0);
+-		glTexCoord2f(w, 0); glVertex3i(u2, v1, 0);
+-		glTexCoord2f(0, h); glVertex3i(u1, v2, 0);
+-		glTexCoord2f(w, h); glVertex3i(u2, v2, 0);
++		glTexCoord2f(0, top); glVertex3i(u1, v1, 0);
++		glTexCoord2f(w, top); glVertex3i(u2, v1, 0);
++		glTexCoord2f(0, top + direction * h); glVertex3i(u1, v2, 0);
++		glTexCoord2f(w, top + direction * h); glVertex3i(u2, v2, 0);
+ 		glEnd();
+ 	}
+ 	glErrorCheck();
+ 
++	if (composed) glBindTexture(GL_TEXTURE_2D, gltexture);
+     if (shader_support)
+ 	{
+ 		glUseProgram(0);
+@@ -449,6 +472,7 @@ void OpenGL::init(int w, int h)
  void OpenGL::setVSync(bool sync)
  {
  	const int interval = sync ? 1 : 0;
@@ -30781,6 +30898,42 @@ index f7d2ccaab..9d0f4d3ea 100644
  	if (glXGetCurrentDisplay && glXGetCurrentDrawable && glXSwapIntervalEXT)
  	{
  		void *dpy = glXGetCurrentDisplay();
+@@ -471,6 +495,11 @@ void OpenGL::setVSync(bool sync)
+ 
+ void OpenGL::term()
+ {
++	if (composedTexture)
++	{
++		glDeleteTextures(1, &composedTexture);
++		composedTexture = composedWidth = composedHeight = 0;
++	}
+ 	if (gltexture) {
+ 		glDeleteTextures(1, &gltexture);
+ 		glErrorCheck();
+diff --git a/src/Engine/OpenGL.h b/src/Engine/OpenGL.h
+index 009e8100e..74e010503 100644
+--- a/src/Engine/OpenGL.h
++++ b/src/Engine/OpenGL.h
+@@ -44,6 +44,10 @@ std::string strGLError(GLenum glErr);
+ 
+ class OpenGL {
+ public:
++  // OpenXcom3D: only curved filters on native views need a second pass.
++  enum class Pass { Normal, Unfiltered, Composed };
++  GLuint composedTexture = 0;
++  unsigned composedWidth = 0, composedHeight = 0;
+   GLuint gltexture;
+   GLuint glprogram;
+   bool linear;
+@@ -63,7 +67,7 @@ public:
+   /// make all the pixels go away
+   void clear();
+   /// make the buffer show up on screen
+-  void refresh(bool smooth, unsigned inwidth, unsigned inheight, unsigned outwidth, unsigned outheight, int topBlackBand, int bottomBlackBand, int leftBlackBand, int rightBlackBand);
++  void refresh(bool smooth, unsigned inwidth, unsigned inheight, unsigned outwidth, unsigned outheight, int topBlackBand, int bottomBlackBand, int leftBlackBand, int rightBlackBand, Pass pass = Pass::Normal);
+   /// set a shader! but what kind?
+   bool set_shader(const char *source);
+   /// same but for fragment shader?
 diff --git a/src/Engine/OptionInfo.cpp b/src/Engine/OptionInfo.cpp
 index 2ce728703..855c63ca2 100644
 --- a/src/Engine/OptionInfo.cpp
@@ -31035,7 +31188,7 @@ index a08796ced..55b85104b 100644
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
 +OPT SDLKey keyFpsNextFireMode, keyFpsModeSnap, keyFpsModeAimed, keyFpsModeAuto, keyFpsSwitchHand, keyFpsUp, keyFpsDown, keyFpsOpenDoor, keyFpsFlare, keyFpsFlight, keyFpsTurret, keyFpsJump, keyFpsEmergencyClimb, keyFpsNightVision, keyFpsAkimbo, keyFpsTurnLeft, keyFpsTurnRight, keyFpsHideHud, keyFpsLeanHold, keyFpsLeanLeftOwn, keyFpsLeanRightOwn, keyFpsZoom, keyFpsRange, keyFpsFlashlight, keyFpsNextMode, keyFpsSprint, keyFpsEnPassant, keyFpsShowFacing, keyFpsAkimboStyle, keyFpsGrabItem, keyFpsIsoToggle, keyFpsIsoArt, keyFpsIsoEffects, keyFpsIsoZoomIn, keyFpsIsoZoomOut, keyFpsIsoTurnLeft, keyFpsIsoTurnRight, keyFpsIsoTiltFlatter, keyFpsIsoTiltSteeper, keyFpsIsoReset, keyFpsIsoFree, keyFpsSafePath;
 diff --git a/src/Engine/Screen.cpp b/src/Engine/Screen.cpp
-index ae9083dcb..5cd4a9fbc 100644
+index ae9083dcb..acdb3888b 100644
 --- a/src/Engine/Screen.cpp
 +++ b/src/Engine/Screen.cpp
 @@ -17,6 +17,7 @@
@@ -31054,7 +31207,17 @@ index ae9083dcb..5cd4a9fbc 100644
  
  namespace OpenXcom
  {
-@@ -102,7 +104,8 @@ void Screen::makeVideoFlags()
+@@ -42,6 +44,9 @@ namespace OpenXcom
+ const int Screen::ORIGINAL_WIDTH = 320;
+ const int Screen::ORIGINAL_HEIGHT = 200;
+ 
++// OpenXcom3D #400. Keep this fixed for the lifetime of the video mode,
++// even when the player changes the 3D renderer during a battle.
++static bool unfilteredGL = false;
+ static const int VIDEO_WINDOW_POS_LEN = 40;
+ static char VIDEO_WINDOW_POS[VIDEO_WINDOW_POS_LEN];
+ 
+@@ -102,7 +107,8 @@ void Screen::makeVideoFlags()
  		_flags |= SDL_NOFRAME;
  	}
  
@@ -31064,7 +31227,7 @@ index ae9083dcb..5cd4a9fbc 100644
  	_baseWidth = Options::baseXResolution;
  	_baseHeight = Options::baseYResolution;
  }
-@@ -190,6 +193,12 @@ void Screen::handle(Action *action)
+@@ -190,6 +196,12 @@ void Screen::handle(Action *action)
   */
  void Screen::flip()
  {
@@ -31077,7 +31240,7 @@ index ae9083dcb..5cd4a9fbc 100644
  	// perform any requested palette update
  	if (_flickerFix && _pushPalette && _numColors && _screen->format->BitsPerPixel == 8)
  	{
-@@ -201,7 +210,15 @@ void Screen::flip()
+@@ -201,7 +213,15 @@ void Screen::flip()
  		_pushPalette = false;
  	}
  
@@ -31094,7 +31257,7 @@ index ae9083dcb..5cd4a9fbc 100644
  	{
  		Zoom::flipWithZoom(_surface.get(), _screen, _topBlackBand, _bottomBlackBand, _leftBlackBand, _rightBlackBand, &glOutput);
  	}
-@@ -223,12 +240,31 @@ void Screen::flip()
+@@ -223,12 +243,31 @@ void Screen::flip()
  
  
  
@@ -31126,29 +31289,41 @@ index ae9083dcb..5cd4a9fbc 100644
  /**
   * Clears all the contents out of the internal buffer.
   */
-@@ -328,6 +364,8 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -328,6 +367,9 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  
  	int width = Options::displayWidth;
  	int height = Options::displayHeight;
 +	const Uint32 flagsBefore = _flags; // OpenXcom3D add-on (see keepsVideoMode below)
-+	FirstPerson::beforeDisplay(); // OpenXcom3D add-on: the OpenGL output with the GPU renderer
++	static bool glUnavailable = false;
++	unfilteredGL = !glUnavailable && FirstPerson::beforeDisplay();
  	makeVideoFlags();
  
  	if (!_surface || (_surface->format->BitsPerPixel != _bpp ||
-@@ -350,6 +388,12 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -350,10 +392,22 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  	}
  	SDL_SetColorKey(_surface.get(), 0, 0); // turn off color key!
  
+-	if (resetVideo || _screen->format->BitsPerPixel != _bpp)
 +	// OpenXcom3D add-on: no new video mode when it would be the one there is (the window stays: see FirstPerson::keepsVideoMode).
 +	// (The flags first: on the first call, from the constructor, they were 0 and _screen isn't set yet.)
 +	if (resetVideo && _flags == flagsBefore && FirstPerson::keepsVideoMode() && _screen && _screen->w == width && _screen->h == height && _screen->format->BitsPerPixel == _bpp)
 +	{
 +		resetVideo = false;
 +	}
- 	if (resetVideo || _screen->format->BitsPerPixel != _bpp)
++	// A 32-bit software window and a GL window can have identical dimensions
++	// and depth. Switching between them still requires a new video mode.
++	if (resetVideo || ((_flags ^ flagsBefore) & SDL_OPENGL) || _screen->format->BitsPerPixel != _bpp)
  	{
  		Log(LOG_INFO) << "Attempting to set display to " << width << "x" << height << "x" << _bpp << "...";
-@@ -374,7 +418,12 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+ 
++#ifndef __NO_OPENGL
++		// Release the screen and post-filter textures while their context is current.
++		if (flagsBefore & SDL_OPENGL) glOutput.term();
++#endif
+ #if defined __linux__ || defined _WIN32 || defined  __CYGWIN__
+ 		// Workaround for segfault when switching to opengl
+ 		if ((oldFlags & SDL_OPENGL) != (_flags & SDL_OPENGL))
+@@ -374,7 +428,12 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  			SDL_SetCursor(SDL_CreateCursor(&cursor, &cursor, 1,1,0,0));
  		}
  #endif
@@ -31161,9 +31336,11 @@ index ae9083dcb..5cd4a9fbc 100644
  		if (_screen == 0)
  		{
  			Log(LOG_ERROR) << SDL_GetError();
-@@ -385,6 +434,10 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -384,11 +443,20 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+ 			{
  				if (_flags & SDL_OPENGL)
  				{
++					glUnavailable = true; // Don't retry unfiltered GL in the fallback below.
  					Options::useOpenGL = false;
 +					// OpenXcom3D add-on: no window through OpenGL: the plain output, rather than none
 +					Log(LOG_ERROR) << "No window through OpenGL: the plain output instead";
@@ -31172,6 +31349,38 @@ index ae9083dcb..5cd4a9fbc 100644
  				}
  				throw Exception(SDL_GetError());
  			}
+ 		}
++		if (unfilteredGL)
++		{
++			Log(LOG_INFO) << "OpenXcom3D: unfiltered Steam Deck output through OpenGL";
++		}
+ 		Log(LOG_INFO) << "Display set to " << getWidth() << "x" << getHeight() << "x" << (int)_screen->format->BitsPerPixel << ".";
+ 	}
+ 	else
+@@ -482,8 +550,12 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+ #ifndef __NO_OPENGL
+ 		OpenGL::checkErrors = Options::checkOpenGLErrors;
+ 		glOutput.init(_baseWidth, _baseHeight);
+-		glOutput.linear = Options::useOpenGLSmoothing; // setting from shader file will override this, though
+-		if (!noShaders && FileMap::fileExists(Options::useOpenGLShader))
++		glOutput.linear = !unfilteredGL && Options::useOpenGLSmoothing; // setting from shader file will override this, though
++		if (unfilteredGL)
++		{
++			glOutput.set_shader(nullptr); // No shader, including one remembered from a previous filter.
++		}
++		else if (!noShaders && FileMap::fileExists(Options::useOpenGLShader))
+ 		{
+ 			if (!glOutput.set_shader(Options::useOpenGLShader.c_str()))
+ 			{
+@@ -637,7 +709,7 @@ bool Screen::useOpenGL()
+ #ifdef __NO_OPENGL
+ 	return false;
+ #else
+-	return Options::useOpenGL;
++	return Options::useOpenGL || unfilteredGL;
+ #endif
+ }
+ 
 diff --git a/src/Engine/Screen.h b/src/Engine/Screen.h
 index a9beefeb9..182897aee 100644
 --- a/src/Engine/Screen.h
@@ -31385,7 +31594,7 @@ index d4e91b87b..4a5f5807e 100644
  	void setInterval(Uint32 interval);
  	/// Hooks a state action handler to the timer interval.
 diff --git a/src/Engine/Zoom.cpp b/src/Engine/Zoom.cpp
-index c107c89d3..5e2920f06 100644
+index c107c89d3..7ce39f4ac 100644
 --- a/src/Engine/Zoom.cpp
 +++ b/src/Engine/Zoom.cpp
 @@ -18,7 +18,10 @@
@@ -31399,18 +31608,25 @@ index c107c89d3..5e2920f06 100644
  #include "Surface.h"
  #include "Logger.h"
  #include "Options.h"
-@@ -677,6 +680,10 @@ void Zoom::flipWithZoom(SDL_Surface *src, SDL_Surface *dst, int topBlackBand, in
+@@ -676,7 +679,16 @@ void Zoom::flipWithZoom(SDL_Surface *src, SDL_Surface *dst, int topBlackBand, in
+ 		{
  			SDL_BlitSurface(src, 0, glOut->surface.get(), 0); // TODO; this is less than ideal...
  
- 			glOut->refresh(glOut->linear, glOut->iwidth, glOut->iheight, dst->w, dst->h, topBlackBand, bottomBlackBand, leftBlackBand, rightBlackBand);
-+			// OpenXcom3D: a 3D view drawn at the display's own size goes over the picture area now, under the HUD.
-+			FirstPerson::presentAtFlipOpenGl(src, std::max(0, leftBlackBand), std::max(0, topBlackBand), dst->w - std::max(0, leftBlackBand) - std::max(0, rightBlackBand),
-+				dst->h - std::max(0, topBlackBand) - std::max(0, bottomBlackBand), dst->h);
+-			glOut->refresh(glOut->linear, glOut->iwidth, glOut->iheight, dst->w, dst->h, topBlackBand, bottomBlackBand, leftBlackBand, rightBlackBand);
++			const int x = std::max(0, leftBlackBand), y = std::max(0, topBlackBand);
++			const int w = dst->w - x - std::max(0, rightBlackBand), h = dst->h - y - std::max(0, bottomBlackBand);
++			// Compose before a curved display filter so its distortion cannot split the HUD from the view.
++			const bool curved = glOut->glprogram && FirstPerson::filterComposedView() && w > 0 && h > 0;
++			glOut->refresh(!curved && glOut->linear, glOut->iwidth, glOut->iheight, dst->w, dst->h,
++				topBlackBand, bottomBlackBand, leftBlackBand, rightBlackBand, curved ? OpenGL::Pass::Unfiltered : OpenGL::Pass::Normal);
++			FirstPerson::presentAtFlipOpenGl(src, x, y, w, h, dst->h);
++			if (curved) glOut->refresh(glOut->linear, w, h, dst->w, dst->h,
++				y, dst->h - y - h, x, dst->w - x - w, OpenGL::Pass::Composed);
 +			FirstPerson::grabAtFlipOpenGl(dst->w, dst->h); // OpenXcom3D: OPENXCOM3D_SHOT, a developer switch
  			SDL_GL_SwapBuffers();
  		}
  #endif
-@@ -705,6 +712,26 @@ void Zoom::flipWithZoom(SDL_Surface *src, SDL_Surface *dst, int topBlackBand, in
+@@ -705,6 +717,26 @@ void Zoom::flipWithZoom(SDL_Surface *src, SDL_Surface *dst, int topBlackBand, in
  }
  
  
@@ -31437,7 +31653,7 @@ index c107c89d3..5e2920f06 100644
  /**
   * Internal 8-bit Zoomer without smoothing.
   * Source code originally from SDL_gfx (LGPL) with permission by author.
-@@ -843,6 +870,12 @@ int Zoom::_zoomSurfaceY(SDL_Surface * src, SDL_Surface * dst, int flipx, int fli
+@@ -843,6 +875,12 @@ int Zoom::_zoomSurfaceY(SDL_Surface * src, SDL_Surface * dst, int flipx, int fli
  		proclaimed = true;
  	}
  
@@ -36329,10 +36545,10 @@ index 000000000..4f636e35c
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..f42431cf1
+index 000000000..5b07d4692
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,830 @@
+@@ -0,0 +1,835 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -36502,6 +36718,8 @@ index 000000000..f42431cf1
 +bool canPresentAtDisplaySize();
 +/// Whether the game's OpenGL output draws the screen through a shader that bends it (a CRT's curved glass; see FirstPersonPresent.cpp).
 +bool displayFilterBends();
++/// A curved filter must see the final high-resolution picture, including the HUD.
++bool filterComposedView();
 +/// Whether the display has a byte for each of red, green and blue (a frame in full colour can be laid into it).
 +bool displayTakesFullColor();
 +/// The value to fill the game's screen with where a view the display's size is to show through (see presentView).
@@ -36543,7 +36761,9 @@ index 000000000..f42431cf1
 +/// Screen::resetDisplay's hook, before it takes the display's settings: with the GPU renderer the game's OpenGL output is
 +/// switched on, once (the frames are shown from the card only through it; not on a Mac, where they aren't yet), with the
 +/// shader nearest the scaler the player had; one the player switches off after stays off.
-+void beforeDisplay();
++/// Returns true for an unfiltered Deck window. This uses GL for transport only,
++/// leaving the saved filter and its shader selection alone.
++bool beforeDisplay();
 +/// The same, after the window would not open: true if that was through EGL as asked (SDL is left to its own way after,
 +/// for good: try again).
 +bool windowWouldNotOpen();
@@ -37024,12 +37244,13 @@ index 000000000..f42431cf1
 +inline void setIsoFullColour(bool) { }
 +inline bool keepsVideoMode() { return false; }
 +inline void flipFullColor(SDL_Surface *, SDL_Surface *, int, int, int, int) { }
++inline bool filterComposedView() { return false; }
 +inline void presentAtFlipOpenGl(SDL_Surface *, int, int, int, int, int) { }
 +inline bool canPresentOnCard() { return false; }
 +inline void grabAtFlipOpenGl(int, int) { }
 +inline void presentOnCard(unsigned, void *, const SDL_Surface *, int, const SDL_Color *) { }
 +inline void beforeWindowOpens(bool) { }
-+inline void beforeDisplay() { }
++inline bool beforeDisplay() { return false; }
 +inline bool windowWouldNotOpen() { return false; }
 +inline bool setEglSwapInterval(int) { return false; }
 +inline FirstPersonMode *create(Game *, BattlescapeState *) { return nullptr; }
@@ -39296,10 +39517,10 @@ index 000000000..9fbfbeb8f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..a4a3265ca
+index 000000000..68e8a8e93
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,6983 @@
+@@ -0,0 +1,6986 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -39380,6 +39601,9 @@ index 000000000..a4a3265ca
 +#endif
 +#include "../Engine/Logger.h"
 +#include "../Engine/Options.h"
++#if defined(__linux__) && !defined(__ANDROID__)
++#include "../Engine/Screen.h" // Effective output can be GL even with the Deck's filter disabled.
++#endif
 +#include "FirstPersonViewShared.h"
 +
 +namespace OpenXcom
@@ -41056,7 +41280,7 @@ index 000000000..a4a3265ca
 +		// would then cost a full frame readback until the next launch. Check the
 +		// driver without building shaders, before SDL creates its OpenGL context.
 +		const char *deck = getenv("OXC3D_DECK_PROFILE"), *steam = getenv("SteamDeck");
-+		if (!kept.empty() || !Options::useOpenGL || !((deck && *deck == '1') || (steam && *steam == '1'))
++		if (!kept.empty() || !Screen::useOpenGL() || !((deck && *deck == '1') || (steam && *steam == '1'))
 +			|| getenv("OPENXCOM3D_GPU_DEVICE") || getenv("OPENXCOM3D_GPU_GLES")) return;
 +		GpuContext probe;
 +		if (!probe.create(0)) return;
@@ -46125,7 +46349,7 @@ index 000000000..a4a3265ca
 +	WindowContext found;
 +#if defined(__linux__) && !defined(__ANDROID__)
 +	static const char *const asked = getenv("OPENXCOM3D_GPU_DIRECT");
-+	if (Options::useOpenGL && !(asked && std::strcmp(asked, "0") == 0))
++	if (Screen::useOpenGL() && !(asked && std::strcmp(asked, "0") == 0))
 +	{
 +		// (SDL's libEGL, opened again: the same one; a window that draws through GLX has no EGL context current)
 +		if (void *const library = dlopen("libEGL.so.1", RTLD_NOW | RTLD_LOCAL))
@@ -52546,10 +52770,10 @@ index 000000000..8f0be489c
 +} }
 diff --git a/src/FirstPerson/FirstPersonKillFeed.cpp b/src/FirstPerson/FirstPersonKillFeed.cpp
 new file mode 100644
-index 000000000..f63f3e1b7
+index 000000000..6971abb72
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonKillFeed.cpp
-@@ -0,0 +1,403 @@
+@@ -0,0 +1,416 @@
 +/*
 + * Copyright 2026 OpenXcom3D Developers.
 + *
@@ -52654,15 +52878,18 @@ index 000000000..f63f3e1b7
 +
 +/// Turn the inventory silhouette clockwise so the top points right. Hand sprites
 +/// can be foreshortened. Sample solid pixels to preserve thin details at feed size.
-+void paintIcon(Surface &row, const Surface *sprite, int x, int room, Uint8 fallbackColor)
++void paintIcon(Surface &row, const Surface *sprite, int x, int room, Uint8 fallbackColor, const RuleItem *item, const RuleFirstPerson &rules)
 +{
 +	int left = sprite ? sprite->getWidth() : 0, top = sprite ? sprite->getHeight() : 0, right = -1, bottom = -1;
++	long long sumX = 0, pixels = 0;
 +	if (sprite)
 +	{
 +		for (int sy = 0; sy < sprite->getHeight(); ++sy)
 +			for (int sx = 0; sx < sprite->getWidth(); ++sx)
 +				if (sprite->getPixel(sx, sy))
 +				{
++					sumX += sx;
++					++pixels;
 +					left = std::min(left, sx); right = std::max(right, sx);
 +					top = std::min(top, sy); bottom = std::max(bottom, sy);
 +				}
@@ -52676,6 +52903,16 @@ index 000000000..f63f3e1b7
 +		return;
 +	}
 +	const int sw = right - left + 1, sh = bottom - top + 1;
++	// #398. As in the hand view, the grip extends farther from the centre
++	// of mass. Ignore half-pixel variations on nearly symmetric sprites.
++	// Reflect only across the barrel so the muzzle still points right.
++	bool gripLeft = false;
++	if (item && item->getBattleType() == BT_FIREARM)
++	{
++		const auto *look = rules.getItemLook(item->getType());
++		const int underside = look ? look->underside : 0;
++		gripLeft = underside == 1 || (!underside && sh > sw && 2 * sumX > (left + right + 1) * pixels);
++	}
 +	const int iw = sh, ih = sw; // (turned: the picture's top left pixel is the icon's top right)
 +	const double scale = std::min((double)room / iw, (double)(row.getHeight() - 2) / ih);
 +	const int w = std::max(1, (int)std::lround(iw * scale)), h = std::max(1, (int)std::lround(ih * scale));
@@ -52691,7 +52928,7 @@ index 000000000..f63f3e1b7
 +			for (int v = v0; v < v1; ++v)
 +				for (int u = u0; u < u1; ++u)
 +				{
-+					const Uint8 pixel = sprite->getPixel(left + v, bottom - u);
++					const Uint8 pixel = sprite->getPixel(gripLeft ? right - v : left + v, bottom - u);
 +					const int du = 2 * u - (u0 + u1 - 1), dv = 2 * v - (v0 + v1 - 1), distance = du * du + dv * dv;
 +					if (pixel && distance < bestDistance) { bestDistance = distance; ink = pixel; }
 +				}
@@ -52874,7 +53111,7 @@ index 000000000..f63f3e1b7
 +	const int iconX = FeedPadding + attackerSpace, cx = iconX + FeedIconRoom / 2, cy = height / 2;
 +	if (row.stunned)
 +	{
-+		if (sprite) paintIcon(*row.image, sprite, iconX, FeedIconRoom, nearestIndex(palette, FeedCrossRgb));
++		if (sprite) paintIcon(*row.image, sprite, iconX, FeedIconRoom, nearestIndex(palette, FeedCrossRgb), item, mod->getFirstPerson());
 +		paintStun(*row.image, extra ? iconX + FeedIconRoom + extra / 2 : cx, nearestIndex(palette, FeedStunRgb));
 +	}
 +	else if (row.cause == CauseBleeding)
@@ -52913,7 +53150,7 @@ index 000000000..f63f3e1b7
 +	}
 +	else
 +	{
-+		paintIcon(*row.image, sprite, iconX, FeedIconRoom, nearestIndex(palette, FeedCrossRgb));
++		paintIcon(*row.image, sprite, iconX, FeedIconRoom, nearestIndex(palette, FeedCrossRgb), item, mod->getFirstPerson());
 +	}
 +	paintName(*row.image, victim, iconX + FeedIconRoom + extra + FeedGap, v, palette, row.victimRgb);
 +	row.screenWidth = width;
@@ -55161,10 +55398,10 @@ index 000000000..df1d9445b
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..4eac33ed8
+index 000000000..36a6e3844
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6313 @@
+@@ -0,0 +1,6324 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -56685,13 +56922,24 @@ index 000000000..4eac33ed8
 + */
 +void FirstPersonMode::applyBendInset()
 +{
-+	const int BendInsetX = 48, BendInsetY = 8; // (canvas pixels: the owner's)
++	// #399. Curvature takes a fraction of the output, not a fixed number of
++	// HUD pixels. Keep the 48-pixel side margin at 640 and leave enough room
++	// above the middle of the squad row on taller canvases.
 +	const bool bends = FirstPerson::displayFilterBends();
-+	const int wanted[2] = { bends ? BendInsetX : 0, bends ? BendInsetY : 0 };
++	const int wanted[2] = { bends ? canvasWidth() * 3 / 40 : 0, bends ? std::max(8, (canvasHeight() + 39) / 40) : 0 };
 +	const int moveX = wanted[0] - _bendInset[0], moveY = wanted[1] - _bendInset[1];
 +	if (!moveX && !moveY)
 +	{
 +		return;
++	}
++	// The lower left corner also cuts into the armour label and stat numbers.
++	// Adjust the entire panel together and undo exactly when the filter changes.
++	const int panelShift = wanted[0] / 4 - _bendInset[0] / 4;
++	_panelNameX += panelShift;
++	for (Surface *part : _panelParts)
++	{
++		part->setX(part->getX() + panelShift);
++		part->setY(part->getY() - moveY);
 +	}
 +	_bendInset[0] = wanted[0];
 +	_bendInset[1] = wanted[1];
@@ -84678,10 +84926,10 @@ index 000000000..28b79eea5
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeWeaponInHand.cpp b/src/FirstPerson/FirstPersonModeWeaponInHand.cpp
 new file mode 100644
-index 000000000..b9350eaf0
+index 000000000..7d3125ede
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeWeaponInHand.cpp
-@@ -0,0 +1,1314 @@
+@@ -0,0 +1,1349 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -84737,6 +84985,7 @@ index 000000000..b9350eaf0
 +#include "FirstPersonScanner.h"
 +#include <algorithm>
 +#include <cmath>
++#include <cstring>
 +#include "FirstPersonView.h"
 +#include "../Battlescape/BattlescapeState.h"
 +#include "../Engine/Game.h"
@@ -84752,6 +85001,39 @@ index 000000000..b9350eaf0
 +
 +namespace OpenXcom
 +{
++
++// #402. Some inventory ramps start at white and end in red-brown. Adding
++// nine night shades to every face made even polished metal turn red and
++// flattened the barrel into one colour. Fade those ramps towards neutral
++// in low light. Keep the original three face shades and coloured artwork.
++using WeaponShades = Uint8[16][256];
++static const WeaponShades &weaponShades(const SDL_Color *palette)
++{
++	static thread_local SDL_Color last[256] = {};
++	static thread_local WeaponShades shades = {};
++	if (shades[0][1] && !std::memcmp(last, palette, sizeof(last))) return shades;
++	std::memcpy(last, palette, sizeof(last));
++	for (int c = 1; c < 256; ++c)
++	{
++		const int ramp = c & 0xF0;
++		const SDL_Color &bright = palette[ramp], &dark = palette[ramp + 15];
++		const bool warmShadow = bright.r == bright.g && bright.g == bright.b && bright.r > dark.r
++			&& dark.r > dark.g && dark.r > dark.b;
++		for (int step = 0; step < 16; ++step)
++		{
++			const int index = std::min(ramp + 15, c + step);
++			shades[step][c] = index;
++			if (!warmShadow || step <= 3) continue;
++			const SDL_Color &ink = palette[c];
++			const int grey = (3 * ink.r + 6 * ink.g + ink.b) * (16 - step) / 160;
++			const int fade = std::min(6, step - 3);
++			auto channel = [&](int v) { return ((6 - fade) * v + fade * grey) / 6; };
++			const SDL_Color &shaded = palette[index];
++			shades[step][c] = nearestColor(palette, channel(shaded.r), channel(shaded.g), channel(shaded.b));
++		}
++	}
++	return shades;
++}
 +
 +/**
 + * Dual wield: swaps the other hand's gun (its picture, measured shape and voxel faces) in
@@ -85178,6 +85460,7 @@ index 000000000..b9350eaf0
 + */
 +void FirstPersonMode::drawVoxelFaces(const double origin[3], const double stepPerX[3], const double stepPerY[3], const double stepPerDepth[3], int shade)
 +{
++	const auto &shades = weaponShades(_state->getPalette());
 +	// A mirror image (the weapon in the left hand) turns the faces' windings round: the sign of
 +	// the map's determinant tells, and flips the normals back.
 +	const double determinant = stepPerX[0] * (stepPerY[1] * stepPerDepth[2] - stepPerY[2] * stepPerDepth[1])
@@ -85220,15 +85503,14 @@ index 000000000..b9350eaf0
 +		}
 +
 +		// Shading: up to 3 shades darker as it turns from the light, plus the surroundings'
-+		// shade. Palette colours run in groups of 16 from bright to dark, so a shade is added
-+		// to the low four bits, staying inside the colour's group.
++		// shade. Resolve both with the same palette as the flat weapon.
 +		const double normalLength = std::sqrt(faceNormal[0] * faceNormal[0] + faceNormal[1] * faceNormal[1] + faceNormal[2] * faceNormal[2]);
 +		const double lighting = std::max(0.0,
 +			(faceNormal[0] * towardsLight[0] + faceNormal[1] * towardsLight[1] + faceNormal[2] * towardsLight[2]) / normalLength);
 +		const int darkerBy = (int)std::lround((1.0 - lighting) * 3.0) + shade;
 +		Quad quad;
 +		quad.depth = faceCentre[0] * faceCentre[0] + faceCentre[1] * faceCentre[1] + faceCentre[2] * faceCentre[2]; // squared distance
-+		quad.color = (Uint8)((face.color & 0xF0) | std::min(15, (face.color & 15) + darkerBy));
++		quad.color = shades[std::clamp(darkerBy, 0, 15)][face.color];
 +
 +		// VR, the weapon drawn in the eyes (see updateWeaponInHand): the face as it is in camera space, its outward
 +		// normal, shaded; each eye projects it itself (FirstPersonView::drawHeldModel).
@@ -85518,6 +85800,7 @@ index 000000000..b9350eaf0
 +	// The flat plate, in two layers: the far one, a little behind and 3 shades darker, shows
 +	// round the edges of the near one and gives it some body.
 +	const double thickness = 2.5 * perPixel;
++	const auto &shades = weaponShades(_state->getPalette());
 +	for (int layer = 0; layer < 2; ++layer)
 +	{
 +		// The layer's plane: through the stock end (pushed back for the far layer), facing
@@ -85551,12 +85834,12 @@ index 000000000..b9350eaf0
 +				const double pictureAlong = shape.stock + alongFraction * (shape.muzzle - shape.stock), pictureAcross = shape.upSign * acrossPixels + shape.bore;
 +				if (pictureAcross < shape.minAcross - 0.5 || pictureAcross > shape.maxAcross + 0.5) continue;
 +
-+				// The picture pixel there, shaded (within its colour group) and drawn.
++				// The picture pixel there, shaded and drawn.
 +				const int spriteX = (int)std::floor(shape.mean[0] + pictureAlong * shape.along[0] + pictureAcross * shape.across[0] + 0.5);
 +				const int spriteY = (int)std::floor(shape.mean[1] + pictureAlong * shape.along[1] + pictureAcross * shape.across[1] + 0.5);
 +				if (spriteX < 0 || spriteY < 0 || spriteX >= _heldSprite->getWidth() || spriteY >= _heldSprite->getHeight()) continue;
 +				const Uint8 color = _heldSprite->getPixel(spriteX, spriteY);
-+				if (color) _weaponInHand->setPixel(pixelX, pixelY, (Uint8)((color & 0xF0) | std::min(15, (color & 15) + layerShade)));
++				if (color) _weaponInHand->setPixel(pixelX, pixelY, shades[layerShade][color]);
 +			}
 +		}
 +	}
@@ -86520,10 +86803,10 @@ index 000000000..fcc4f70b1
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonPresent.cpp b/src/FirstPerson/FirstPersonPresent.cpp
 new file mode 100644
-index 000000000..33b369a33
+index 000000000..45e10cc8e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonPresent.cpp
-@@ -0,0 +1,996 @@
+@@ -0,0 +1,1013 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -86637,7 +86920,7 @@ index 000000000..33b369a33
 +#else
 +	static std::string checked;
 +	static bool bends = false;
-+	if (!Screen::useOpenGL() || Options::useOpenGLShader.empty())
++	if (!Options::useOpenGL || Options::useOpenGLShader.empty())
 +	{
 +		return false;
 +	}
@@ -86660,19 +86943,20 @@ index 000000000..33b369a33
 +#endif
 +}
 +
-+/**
-+ * On SDL 1.2 the engine's display is a surface the view is laid into (the hooks above). The SDL2
-+ * build (Android) shows its frame through a renderer and has no such surface: there the view
-+ * keeps the game's screen's sizes, and nothing is asked of the display. Nor through a shader that
-+ * bends the picture (see displayFilterBends): the view is drawn into the game's screen then, and
-+ * bent with the HUD and everything else, as the map is.
-+ */
++// #399. Apply curved shaders once, after compositing the native view and
++// HUD. Classic screens and unwarped output keep the usual single pass.
++bool filterComposedView()
++{
++	return viewToPresent && displayFilterBends();
++}
++
++/// SDL2's renderer has no window surface for the native presentation hook.
 +bool canPresentAtDisplaySize()
 +{
 +#if SDL_VERSION_ATLEAST(2, 0, 0)
 +	return false;
 +#else
-+	return !displayFilterBends();
++	return true;
 +#endif
 +}
 +
@@ -87277,12 +87561,27 @@ index 000000000..33b369a33
 +	for (int index = 0; index < 256; ++index) onCard.palette[index] = palette[index];
 +}
 +
-+void beforeDisplay()
++bool beforeDisplay()
 +{
 +#if !defined(__NO_OPENGL) && !defined(__APPLE__) // (a Mac's window shows the card's frames only after they come back, as without it: left as it is)
 +	// (the owner, 2026-12-11: "Yes!" to the OpenGL output by default with the GPU renderer: in first person 64 fps at
 +	// 2560x1440 against 14 without it on X-Com Files' downtown)
-+	if (Options::fpsRenderer != 1 || Options::useOpenGL || Options::fpsOpenGLOutputSet) return;
++	if (Options::fpsRenderer != 1 || Options::useOpenGL) return false;
++#if defined(__linux__) && !defined(__ANDROID__)
++	// #400. "Disabled" means no image filter. With software output the Deck
++	// also has to copy every rendered frame back to the CPU before display.
++	// Keep nearest-neighbour output on the card, except for actual CPU
++	// scalers or an explicit request to disable direct presentation.
++	const char *deck = getenv("OXC3D_DECK_PROFILE");
++	const char *steam = getenv("SteamDeck");
++	if ((deck && *deck == '1') || (steam && *steam == '1'))
++	{
++		const char *direct = getenv("OPENXCOM3D_GPU_DIRECT");
++		return !(direct && std::strcmp(direct, "0") == 0)
++			&& !Options::useScaleFilter && !Options::useHQXFilter && !Options::useXBRZFilter;
++	}
++#endif
++	if (Options::fpsOpenGLOutputSet) return false;
 +	Options::useOpenGL = true;
 +	Options::fpsOpenGLOutputSet = true;
 +	// (the shader nearest the SDL scaler the player had, where the shader is still the default one: the plain picture's
@@ -87296,6 +87595,7 @@ index 000000000..33b369a33
 +	}
 +	Log(LOG_INFO) << "OpenXcom3D: the game's OpenGL output switched on for the GPU renderer (its frames shown from the card), with " << Options::useOpenGLShader;
 +#endif
++	return false;
 +}
 +
 +#if defined(__linux__) && !defined(__ANDROID__) && !defined(__NO_OPENGL)
@@ -90946,10 +91246,10 @@ index 000000000..8389263a7
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..afcc4d5c5
+index 000000000..8cfd8823e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2501 @@
+@@ -0,0 +1,2509 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -92567,6 +92867,11 @@ index 000000000..afcc4d5c5
 +			_flashlightAim[axis] = way[axis] / length;
 +		}
 +	}
++	// Trace the lamp against the same doors and terrain as this frame.
++	// A chain of explosions settled at once keeps its not-yet-destroyed tiles.
++	_chainHeld = FirstPerson::chainHeldTiles(_save);
++	FirstPerson::chainFireballs(_save, _chainFireballs);
++	snapshotTiles();
 +	// Setting "Flashlight": Far light. Its light stands where the crosshair's line first meets the world (terrain, as the
 +	// view draws it), AimLightOff voxels this side of it, however far that is: found anew every frame. (And
 +	// AimLightLift off a floor or a ceiling the line meets at a slant: a light a voxel above the ground the line skims
@@ -92578,10 +92883,21 @@ index 000000000..afcc4d5c5
 +		const float direction[3] = { (float)_forwardInVoxels[0], (float)_forwardInVoxels[1], (float)_forwardInVoxels[2] };
 +		float surface[3];
 +		_aimLight = 2;
-+		if (visibleSurfaceAlong(from, direction, AimLightFarthest, surface))
++		Hit hit;
++		if (visibleSurfaceAlong(from, direction, AimLightFarthest, surface, &hit))
 +		{
-+			for (int axis = 0; axis < 3; ++axis) _flashlightPos[axis] = surface[axis] - direction[axis] * AimLightOff;
-+			if (std::abs(direction[2]) > 0.05f) _flashlightPos[2] += direction[2] < 0.0f ? AimLightLift : -AimLightLift;
++			// #402. A downward look can still hit a wall. Retreat along the
++			// clear ray, then give only a floor or ceiling extra clearance.
++			const float along = std::max(0.0f, hit.t - AimLightOff);
++			for (int axis = 0; axis < 3; ++axis) _flashlightPos[axis] = from[axis] + direction[axis] * along;
++			if (hit.axis == 2)
++			{
++				const float lift[3] = { 0, 0, direction[2] < 0.0f ? 1.0f : -1.0f };
++				float limit[3];
++				const float room = visibleSurfaceAlong(_flashlightPos, lift, AimLightLift, limit)
++					? std::max(0.0f, std::abs(limit[2] - _flashlightPos[2]) - 1.0f) : AimLightLift;
++				_flashlightPos[2] += lift[2] * room;
++			}
 +			_aimLight = 1;
 +		}
 +	}
@@ -92593,14 +92909,6 @@ index 000000000..afcc4d5c5
 +		_flashlightPos[2] += AimLightLift;
 +		_aimLight = 3;
 +	}
-+	// A chain of explosions settled at once (setting "Instant chain explosions"): its fireballs
-+	// showing now, and the tiles its ripple hasn't passed over yet, as they were (see
-+	// FirstPersonChains.cpp).
-+	_chainHeld = FirstPerson::chainHeldTiles(_save);
-+	FirstPerson::chainFireballs(_save, _chainFireballs);
-+	// What the world looks like this frame: the tiles, the ground beyond the map (chosen once),
-+	// the palette colours for the time of day, and the particles moved on.
-+	snapshotTiles();
 +	clearLiquidSurface();
 +	if (!_groundChosen)
 +	{
@@ -93453,7 +93761,7 @@ index 000000000..afcc4d5c5
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..35377d5f2
+index 000000000..1537dd1f0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
 @@ -0,0 +1,2819 @@
@@ -95151,7 +95459,7 @@ index 000000000..35377d5f2
 +	/// Is there anything solid between two points? (A shadow ray.)
 +	bool shadowed(const float from[3], const float to[3]) const;
 +	/// Where a line first meets the world as the view draws it, within a distance (false: nowhere).
-+	bool visibleSurfaceAlong(const float from[3], const float direction[3], float maxDistance, float point[3]) const;
++	bool visibleSurfaceAlong(const float from[3], const float direction[3], float maxDistance, float point[3], Hit *surfaceHit = nullptr) const;
 +	/// Extra light at a point from nearby lamps and the flashlight, in shades.
 +	float pointLight(const float point[3], const float normal[3], bool shadows) const;
 +	/// The final colour of the voxel a ray hit: light, shading, glass, mirroring.
@@ -101306,10 +101614,10 @@ index 000000000..0269de3f0
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..6d30f5cec
+index 000000000..7e232bfd6
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2950 @@
+@@ -0,0 +1,2952 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -102121,9 +102429,10 @@ index 000000000..6d30f5cec
 + * @param direction Its unit direction.
 + * @param maxDistance How far to look, in voxels.
 + * @param point Set to where it meets the world.
++ * @param surfaceHit Optional hit details for callers that need the face or distance.
 + * @return False if it meets nothing within that distance.
 + */
-+bool FirstPersonView::visibleSurfaceAlong(const float from[3], const float direction[3], float maxDistance, float point[3]) const
++bool FirstPersonView::visibleSurfaceAlong(const float from[3], const float direction[3], float maxDistance, float point[3], Hit *surfaceHit) const
 +{
 +	RayContext rayContext;
 +	rayContext.tiles = _tileViews.data();
@@ -102140,6 +102449,7 @@ index 000000000..6d30f5cec
 +	{
 +		return false;
 +	}
++	if (surfaceHit) *surfaceHit = hit;
 +	for (int axis = 0; axis < 3; ++axis)
 +	{
 +		point[axis] = from[axis] + direction[axis] * hit.t;
@@ -109850,10 +110160,10 @@ index 000000000..883550be9
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..85318ecad
+index 000000000..7eb548439
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7628 @@
+@@ -0,0 +1,7645 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -112554,12 +112864,27 @@ index 000000000..85318ecad
 +{
 +	_obliterated.insert(unit);
 +	if (!effects || !_particlesOn || Options::fpsParticles == 0 || (unit == _cameraUnit && !lookedThrough)) return false;
-+	if (!unit->getVisible() && !_save->getDebugMode())
-+	{
-+		unseenAftermath(unit, _save->getTile(unit->getPosition()), false, false);
-+		return false;
-+	}
 +	const int size = unit->getArmor()->getSize();
++	if (!lookedThrough && !unit->getVisible() && !_save->getDebugMode())
++	{
++		// #401. A blind shot can hit a concealed unit on a floor the squad
++		// can see. Show the impact there without drawing the hidden sprite.
++		// A remembered tile alone still gets only the deferred stain (#335).
++		const Position at = unit->getPosition();
++		const Tile *tile = _save->getTile(at);
++		if (!tile || tile->getVisible() <= 0 || !tile->isDiscovered(O_FLOOR) || unit->getHealth() > 0)
++		{
++			unseenAftermath(unit, tile, false, false);
++			return false;
++		}
++		const float floor = at.z * 24.0f - tile->getTerrainLevel();
++		const float middle[3] = { at.x * 16.0f + 8 * size, at.y * 16.0f + 8 * size,
++			floor + unit->getFloatHeight() + unit->getHeight() * 0.5f };
++		const bool flesh = bleedsWhenBurst(_save->getMod()->getFirstPerson(), unit);
++		static const std::vector<Uint8> noBlood;
++		burstPieces({}, middle, away, burn, hot, blast, flesh, size, _game && flesh ? bloodOf(unit) : noBlood, floor);
++		return true;
++	}
 +	const double unitScale = std::clamp(Options::fpsUnitSize, 80, 100) / 100.0;
 +	double feet[3];
 +	double lift = 0.0;
@@ -113552,7 +113877,9 @@ index 000000000..85318ecad
 +			_particles.add(ember);
 +		}
 +	}
-+	if (taken == 0)
++	// A visible impact still produces spray or sparks when there is no
++	// visible body to sample. Never exceed the effect pool's reserve.
++	if (room < extras)
 +	{
 +		return;
 +	}
@@ -152197,6 +152524,19 @@ index 36812ca1b..4c39f127c 100644
  };
  
  }
+diff --git a/src/Menu/OptionsVideoState.cpp b/src/Menu/OptionsVideoState.cpp
+index 30b3678d1..86ef1d970 100644
+--- a/src/Menu/OptionsVideoState.cpp
++++ b/src/Menu/OptionsVideoState.cpp
+@@ -229,7 +229,7 @@ OptionsVideoState::OptionsVideoState(OptionsOrigin origin) : OptionsBaseState(or
+ #endif
+ 
+ 	size_t selFilter = 0;
+-	if (Screen::useOpenGL())
++	if (Options::useOpenGL) // Show the saved filter even when the Deck presents unfiltered frames through GL.
+ 	{
+ #ifndef __NO_OPENGL
+ 		std::string path = Options::useOpenGLShader;
 diff --git a/src/Menu/StartState.cpp b/src/Menu/StartState.cpp
 index 115d1ce71..11318c9d9 100644
 --- a/src/Menu/StartState.cpp

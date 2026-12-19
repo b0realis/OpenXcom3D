@@ -48,6 +48,7 @@
 #include <OpenGL/OpenGL.h>
 #include <OpenGL/gl.h>
 #include <OpenGL/glext.h>
+#include "Engine/OpenGL.h"
 #endif
 #include "Engine/Zoom.h"
 
@@ -1261,6 +1262,36 @@ static void checkOpenGl(FirstPersonView &view, SDL_Surface *screen, const std::v
 			require(pixel[0] == ((expected >> 16) & 255) && pixel[1] == ((expected >> 8) & 255)
 				&& pixel[2] == (expected & 255) && pixel[3] == 255, "OpenGL flip lost the GPU picture, opacity, or HUD");
 		}
+	// #399. The shader receives the entire native picture including the HUD.
+	// Swap channels to prove it ran, and verify every row with and without bands.
+	{
+		OpenGL output;
+		output.init(width / 2, height / 2);
+		output.set_fragment_shader("uniform sampler2D tex; void main() { gl_FragColor = texture2D(tex, gl_TexCoord[0].xy).bgra; }");
+		glLinkProgram(output.glprogram);
+		GLint linked = 0;
+		glGetProgramiv(output.glprogram, GL_LINK_STATUS, &linked);
+		require(linked, "Unable to link test display filter");
+		for (int band : {0, 3})
+		{
+			output.refresh(false, width - 2*band, height - 2*band, width, height,
+				band, band, band, band, OpenGL::Pass::Composed);
+			GLint bound = 0;
+			glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+			require((GLuint)bound == output.gltexture, "Post-filter did not restore the game's texture");
+			std::vector<Uint8> filtered(pixels.size());
+			glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, filtered.data());
+			require(glGetError() == GL_NO_ERROR, "OpenGL post-filter read failed");
+			for (int y = band; y < height - band; ++y)
+				for (int x = band; x < width - band; ++x)
+				{
+					const size_t i = ((size_t)y * width + x) * 4;
+					require(filtered[i] == pixels[i+2] && filtered[i+1] == pixels[i+1] && filtered[i+2] == pixels[i],
+						"Display filter lost, flipped or rescaled the native picture");
+				}
+			pixels.swap(filtered);
+		}
+	}
 	// Use a nonzero origin. A HUD pixel inside must survive along with
 	// every pixel outside the rectangle, even after a full-screen frame.
 	Surface inset(40,24);
@@ -1270,6 +1301,7 @@ static void checkOpenGl(FirstPersonView &view, SDL_Surface *screen, const std::v
 	SDL_FillRect(inset.getSurface(),nullptr,7);
 	SDL_Rect mark = {24,31,1,1};
 	SDL_FillRect(screen,&mark,SDL_MapRGB(screen->format,250,80,20));
+	glClearColor(250.0f / 255, 80.0f / 255, 20.0f / 255, 1);
 	glClear(GL_COLOR_BUFFER_BIT);
 	FirstPerson::presentInset(&inset,12,17);
 	FirstPerson::presentAtFlipOpenGl(screen,0,0,width,height,height);
@@ -1979,6 +2011,20 @@ static void checkBodyDropAndDiscovery()
 	(view.*member(DrawDecals{}))();
 	require(marks[3]==(100 | (5<<8)), "Visible floor did not recover its blood colour and normal");
 	marks.clear();
+	// #401. A visible hit on a concealed casualty can be witnessed without
+	// revealing the unit. Off-screen deaths above must stay deferred.
+	for (bool iso : {false,true})
+	{
+		FirstPersonView shot(nullptr,128,72,0,0);
+		shot.*member(_save{})=&save;
+		if (iso) shot.setIsoCamera(64,36,0,0,0);
+		(shot.*member(Colours{})).blood[1]=100;
+		auto &particles=shot.*member(_particles{});
+		require(shot.obliterateUnit(&unit,away,0,false,false,true), "Visible blast still played the normal death cry");
+		require(!unit.getVisible() && !particles.all().empty() && !marks.empty(),
+			"Missing visible spray or concealed unit was revealed");
+		marks.clear();
+	}
 	// Look straight down on the same saved 2x2 pool. A screen-space cap
 	// used to reduce its actual radius below eight voxels at close range.
 	const float centre[3]={8,8,0};
@@ -3334,6 +3380,29 @@ int main(int argc, char **argv)
 #endif
 		// Game owns SDL shutdown, so run its font fixture after the standalone GPU fixtures.
 		checkDamageLabels(argv[2]);
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(__NO_OPENGL)
+		// #400. Exercise the real video-mode decision without a Deck or a desktop.
+		setenv("OXC3D_DECK_PROFILE", "1", 1);
+		unsetenv("OPENXCOM3D_GPU_DIRECT");
+		Options::fpsOpenGLOutputSet = true;
+		Options::fpsRenderer = 1;
+		Options::useOpenGL = Options::useScaleFilter = Options::useHQXFilter = Options::useXBRZFilter = false;
+		Options::useOpenGLShader = "Shaders/CRT.OpenGL.shader";
+		require(FirstPerson::beforeDisplay() && !Options::useOpenGL && !FirstPerson::displayFilterBends(),
+			"Deck disabled filter should use direct output without applying the last shader");
+		for (bool *filter : {&Options::useScaleFilter, &Options::useHQXFilter, &Options::useXBRZFilter, &Options::useOpenGL})
+		{
+			*filter = true;
+			require(!FirstPerson::beforeDisplay(), "Deck display overrode an explicit filter");
+			*filter = false;
+		}
+		Options::fpsRenderer = 0;
+		require(!FirstPerson::beforeDisplay(), "Deck CPU renderer forced GL");
+		Options::fpsRenderer = 1;
+		setenv("OPENXCOM3D_GPU_DIRECT", "0", 1);
+		require(!FirstPerson::beforeDisplay(), "Deck ignored the direct-output opt-out");
+		std::cout << "DECK_UNFILTERED_OUTPUT_OK\n";
+#endif
 	}
 	catch (const std::exception &error)
 	{

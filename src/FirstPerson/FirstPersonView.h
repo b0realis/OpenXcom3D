@@ -1692,7 +1692,7 @@ private:
 	/// Is there anything solid between two points? (A shadow ray.)
 	bool shadowed(const float from[3], const float to[3]) const;
 	/// Where a line first meets the world as the view draws it, within a distance (false: nowhere).
-	bool visibleSurfaceAlong(const float from[3], const float direction[3], float maxDistance, float point[3]) const;
+	bool visibleSurfaceAlong(const float from[3], const float direction[3], float maxDistance, float point[3], Hit *surfaceHit = nullptr) const;
 	/// Extra light at a point from nearby lamps and the flashlight, in shades.
 	float pointLight(const float point[3], const float normal[3], bool shadows) const;
 	/// The final colour of the voxel a ray hit: light, shading, glass, mirroring.
