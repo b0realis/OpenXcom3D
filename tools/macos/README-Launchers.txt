@@ -1,9 +1,11 @@
 OpenXcom3D - five Mac launchers
 
-Keep the extracted package together. Double-click:
+Extract the whole ZIP into a new, empty folder, even when updating.
+Keep the app and these launchers together. Double-click the one you want.
   Play-UFO.command          X-COM: UFO Defense / UFO: Enemy Unknown
   Play-TFTD.command         X-COM: Terror From The Deep
-  Play-TWoTS.command        The World of (Terrifying) Silence\n  Play-XCom-Files.command   The X-Com Files
+  Play-TWoTS.command        The World of (Terrifying) Silence
+  Play-XCom-Files.command   The X-Com Files
   Play-XPiratez.command     X-Piratez
 
 Opening OpenXcom3D.app directly uses your regular profile.

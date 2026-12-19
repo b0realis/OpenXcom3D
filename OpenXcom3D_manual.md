@@ -21,6 +21,9 @@ In short, with pictures: the [play guide](https://b0realis.github.io/OpenXcom3D/
 
 ## 1. Installing
 
+> [!CAUTION]
+> **Extract the whole archive into a new, empty folder.** Never unpack it over OpenXcom, OXCE, an older OpenXcom3D build or a mod bundle such as X-Piratez. Back up your profile first. If you already merged two installations, start again in a separate folder and keep the original files.
+
 You need your own copy of the original game data: *UFO: Enemy Unknown / X-COM: UFO Defense* and/or *X-COM: Terror From The Deep*, e.g. from Steam or GOG.
 
 Step by step, for each system: the [play guide](https://b0realis.github.io/OpenXcom3D/play.html) (the downloads on Linux, Windows, the Steam Deck and macOS, and where your game data goes) and the [build guide](https://b0realis.github.io/OpenXcom3D/) (compiling it).

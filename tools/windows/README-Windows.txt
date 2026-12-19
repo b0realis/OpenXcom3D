@@ -3,6 +3,13 @@ OpenXcom3D for Windows (64-bit, Windows 10 and 11)
 OpenXcom Extended with a first-person 3D battlescape. It needs the original game's data:
 X-COM: UFO Defense (UFO: Enemy Unknown) and/or X-COM: Terror From The Deep.
 
+Before you unpack or update
+  Extract the whole ZIP into a new, empty folder. Never merge it with an existing
+  OpenXcom, OXCE, OpenXcom3D or mod installation such as X-Piratez.
+  Back up your old user folder. Run the new play.bat once, then copy your campaign
+  saves and install the matching mods. Keep the new user\mods\OpenXcom3D intact.
+  Keep the old folder if the launcher links to your UFO or TFTD data there.
+
 Starting
   Double-click play.bat. The first time, it looks for the games in your Steam library and
   links them in (it changes nothing there). Without Steam, copy the game's folder (the one

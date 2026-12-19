@@ -54,7 +54,7 @@ CHAPTERS = [
          ('Infinite Gauss', 'The optional XcomUtil add-on supplies the three original Gauss weapons. Pack the right clips for the TWoTS automatic and sniper variants even when the add-on is active.'),
      ], 'The launcher keeps saves in xcom2-twots and settings in twots/options.cfg. To continue an older TWoTS campaign, copy its save into xcom2-twots. Leave the original in place.', 'Acid,Chemical Neutralizer,Infinite Gauss,TWoTS,Turtle'),
     ('setup', 'Install and upgrade',
-     'You need your own copy of UFO: Enemy Unknown or Terror from the Deep. The downloads provide the engine and add-on. The original game data and large mods come separately.',
+     'Extract each release into a new, empty folder. Never unpack it over OpenXcom, OXCE, an older OpenXcom3D build or a mod bundle such as X-Piratez. Supply your own UFO or TFTD data.',
      '', '', [
          ('Windows', 'Extract the whole Windows ZIP to a writable folder. Run play.bat from the extracted folder. Keep the launcher, bin and data folders together.'),
          ('Linux', 'Extract the x86-64 archive and run ./play.sh. For the single-file AppImage, make it executable and launch it. Use the archive for the play-deck.sh script.'),
@@ -62,8 +62,8 @@ CHAPTERS = [
          ('Steam Deck', 'In Desktop Mode, unpack the Linux archive and run ./play-deck.sh once. See the Steam Deck chapter before switching to Game Mode.'),
          ('Original data', 'Let the launcher find your Steam installation. If it misses a game, supply a UFO or TFTD folder in the profile. GEODATA, GEOGRAPH and MAPS should be directly inside it.'),
          ('Mods', 'Place the extracted mod folder under mods in your profile. Check that metadata.yml is just inside the mod folder. Enable the matching game or mod and OpenXcom3D in the Mods screen.'),
-         ('Upgrading', 'Back up your profile including options, saves and mods. Extract the package into its own folder. Open a copy of your campaign and check that the correct mods are active before saving.'),
-     ], 'Start the game once before copying your saves. Find the profile for your platform on the next page, then check Mods on the title screen.', 'AppImage,Downloads,Game data,Installation,Linux,macOS,Mods,Profiles,Upgrading,Windows'),
+         ('Upgrading', 'Back up your profile first. Start the new launcher once. If it creates a fresh profile, copy your campaign saves and install the matching mods. Leave the new mods/OpenXcom3D intact.'),
+     ], 'Keep the old folder if the launcher links to UFO or TFTD data there. Check Mods and load a copy of your save before continuing.', 'AppImage,Downloads,Game data,Installation,Linux,macOS,Mods,Profiles,Upgrading,Windows'),
     ('profiles', 'Find your saves and mods',
      'The program, the original game data and your profile do different jobs. The profile is the part to keep when you replace the program.',
      '', '', [

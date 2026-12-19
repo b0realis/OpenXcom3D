@@ -389,6 +389,8 @@ bool requiresSquadSight(const BattleUnit &unit);
 bool autoEquipGunsFirst(const Mod *mod);
 /// The main menu: the mod's version in small letters just right of the title's "OpenXcom3D" (none without the mod).
 void addMenuVersion(State *state, Text *title, const Mod *mod);
+/// Show a one-time notice if the package also contains another engine.
+bool warnMixedInstall(Game *game, State *menu);
 /// Setting "Auto-equip guns first": the items offered, the hardest-hitting first (then the mod's list order, then by type).
 void sortAutoEquip(std::vector<BattleItem*> &items);
 /// Setting "Auto-equip guns first": does this pass of the auto-equip take this item? Passes 0 to
@@ -796,6 +798,7 @@ inline bool keepsFacingOnOwnTile() { return false; }
 inline bool requiresSquadSight(const BattleUnit &) { return false; }
 inline bool autoEquipGunsFirst(const Mod *) { return false; }
 inline void addMenuVersion(State *, Text *, const Mod *) { }
+inline bool warnMixedInstall(Game *, State *) { return false; }
 inline void sortAutoEquip(std::vector<BattleItem*> &) { }
 inline bool autoEquipTakes(const RuleItem *, int, bool) { return false; }
 inline bool quickDeaths(BattlescapeState *) { return false; }

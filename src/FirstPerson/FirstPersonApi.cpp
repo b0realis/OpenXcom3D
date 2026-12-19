@@ -61,6 +61,9 @@
 #include <map>
 #include "FirstPersonMode.h"
 #include "OptionsFirstPersonState.h"
+#include "../Engine/CrossPlatform.h"
+#include "../Menu/ErrorMessageState.h"
+#include "../Mod/RuleInterface.h"
 #include "../Engine/Game.h"
 #include "../Engine/Logger.h"
 #include "../Engine/OptionInfo.h"
@@ -270,6 +273,63 @@ void addMenuVersion(State *state, Text *title, const Mod *mod)
 	const int nameRight = title->getX() + (title->getWidth() + title->getTextWidth(0)) / 2;
 	version->setX(nameRight + MenuVersionGap);
 	version->setY(title->getY() + MenuVersionDrop);
+}
+
+// Only inspect the launcher's own package. UFO/TFTD data, user profiles and
+// third-party mods are routinely shared across releases, even on a clean install.
+static std::string mixedInstallEvidence(std::string data)
+{
+	std::replace(data.begin(), data.end(), '\\', '/');
+	if (data.empty()) return {};
+	if (data.back() != '/') data += '/';
+	const auto endsWith = [&](const std::string &tail) {
+		return data.size() >= tail.size() && data.compare(data.size() - tail.size(), tail.size(), tail) == 0;
+	};
+	if (!endsWith("/data/")) return {};
+	const std::string mac = "OpenXcom3D.app/Contents/Resources/data/";
+	const bool app = endsWith("/" + mac);
+	const std::string root = data.substr(0, data.size() - (app ? mac.size() : 5));
+	const auto has = [&](const char *name) {
+		const std::string path = root + name;
+		// On Windows fileExists also accepts directories, including one named OpenXcom.
+		return CrossPlatform::fileExists(path) && !CrossPlatform::folderExists(path);
+	};
+	if (app)
+	{
+		// Moving just the app into /Applications must not flag neighbouring apps.
+		if (!has("Play-UFO.command") || !has("openxcom3d.patch")) return {};
+	}
+	else if (!(has("play.bat") && has("bin/openxcom.exe")) && !(has("play.sh") && has("bin/openxcom")))
+		return {};
+
+	// Our executable belongs in bin/ (or inside the Mac app). Stock bundles
+	// often leave their own executable or a second set of engine data here.
+	for (const char *file : {"OpenXcom.exe", "OpenXcomEx.exe", "OpenXcom3D.exe", "bin/OpenXcomEx.exe", "openxcom"})
+		if (has(file)) return file;
+	if (has("common/Language/en-US.yml") && has("standard/xcom1/metadata.yml")) return "common + standard";
+	if (has("bin/common/Language/en-US.yml") && has("bin/standard/xcom1/metadata.yml")) return "bin/common + standard";
+	return {};
+}
+
+// Remember only the relative clue, never a personal path. A clean launch
+// clears it so a later mix-up gets a warning of its own.
+static std::string lastInstallWarning;
+
+bool warnMixedInstall(Game *game, State *menu)
+{
+	static bool checked = false;
+	if (checked) return false;
+	checked = true;
+	const std::string found = mixedInstallEvidence(Options::getDataFolder());
+	if (found == lastInstallWarning) return false;
+	lastInstallWarning = found;
+	if (found.empty()) return false;
+
+	Log(LOG_WARNING) << "Possible mixed OpenXcom3D installation. Found " << found << ". Extract the release into an empty folder.";
+	const auto *style = game->getMod()->getInterface("errorMessages");
+	game->pushState(new ErrorMessageState(menu->tr("STR_OX3D_MIXED_INSTALL").arg(found), menu->getPalette(),
+		style->getElement("geoscapeColor")->color, "BACK01.SCR", style->getElement("geoscapePalette")->color));
+	return true;
 }
 
 /**
@@ -1668,6 +1728,7 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsPreset", &fpsPreset, 1, "STR_FPS_PRESET", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsCustomPreset", &fpsCustomPreset, "", "", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsPresetTables", &fpsPresetTables, 0, "", category)); // (which tables of presets the profile has seen: see settlePresets; unlisted)
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsLastInstallWarning", &lastInstallWarning, ""));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsOpenGLOutputSet", &fpsOpenGLOutputSet, false, "", category)); // (the OpenGL output switched on for the GPU renderer, once: see FirstPerson::beforeDisplay; unlisted)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsCardCompiler", &fpsCardCompiler, "", "", category)); // (Mesa's compiler found right for the card and its driver, see FirstPersonGpu::Compiler; unlisted)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsKeyDefaults", &fpsKeyDefaults, 0, "", category)); // (the defaults a profile from before was given, once each: see settleOptions; unlisted)

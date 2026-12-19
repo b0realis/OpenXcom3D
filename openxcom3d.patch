@@ -1,4 +1,4 @@
-OpenXcom3D 1.20-experimental-6: every change it makes to OpenXcom Extended (OXCE), with its add-on and its mod.
+OpenXcom3D 1.20: every change it makes to OpenXcom Extended (OXCE), with its add-on and its mod.
 It applies to OXCE (https://github.com/MeridianOXC/OpenXcom.git, branch oxce-plus) at exactly this commit:
     f0134ef8065799c7723953d64b565f7832bfd782
 In a clean checkout of it: git apply openxcom3d.patch
@@ -16,10 +16,10 @@ index 31faa5c79..7e45307af 100644
  
  if ( CHECK_CCACHE )
 diff --git a/bin/common/Language/en-GB.yml b/bin/common/Language/en-GB.yml
-index 8f0579cda..98b5dd05d 100644
+index 8f0579cda..557c0030b 100644
 --- a/bin/common/Language/en-GB.yml
 +++ b/bin/common/Language/en-GB.yml
-@@ -418,11 +418,13 @@ en-GB:
+@@ -418,11 +418,14 @@ en-GB:
    STR_MELEE_ACCURACY_ABBREVIATION: "MEL"
    STR_FOLDERS: "FOLDERS"
    STR_DATA_FOLDER: "Data Folder (original resources)"
@@ -28,6 +28,7 @@ index 8f0579cda..98b5dd05d 100644
    STR_SAVE_FOLDER: "Save Folder (saved games, screenshots)"
    STR_CONFIG_FOLDER: "Config Folder (options.cfg)"
 +  STR_LOG_FOLDER: "Log Folder (openxcom.log)"
++  STR_OX3D_MIXED_INSTALL: "Possible mixed install{NEWLINE}Found {0}{NEWLINE}Unpack OpenXcom3D into a new, empty folder.{NEWLINE}Keep your saves."
    STR_DATA_FOLDER_DESC_1: "This is where OpenXcom looks for the original game resources (UFO and/or TFTD)."
    STR_DATA_FOLDER_DESC_2: "OpenXcom internal resources are in the 'common' folder. OpenXcom built-in mods are in the 'standard' folder."
 -  STR_USER_FOLDER_DESC: "The log file ('openxcom.log') is stored here. All custom mods belong here too (in the 'mods' sub-folder)."
@@ -36,10 +37,10 @@ index 8f0579cda..98b5dd05d 100644
    STR_CONFIG_FOLDER_DESC: "This is where OpenXcom settings ('options.cfg') are stored. Normally the same as the User Folder."
 +  STR_LOG_FOLDER_DESC: "The log file ('openxcom.log') is written here, anew at each start: attach it to a bug report."
 diff --git a/bin/common/Language/en-US.yml b/bin/common/Language/en-US.yml
-index 1d8293b4e..71cc4879b 100644
+index 1d8293b4e..a513913b8 100644
 --- a/bin/common/Language/en-US.yml
 +++ b/bin/common/Language/en-US.yml
-@@ -418,11 +418,13 @@ en-US:
+@@ -418,11 +418,14 @@ en-US:
    STR_MELEE_ACCURACY_ABBREVIATION: "MEL"
    STR_FOLDERS: "FOLDERS"
    STR_DATA_FOLDER: "Data Folder (original resources)"
@@ -48,6 +49,7 @@ index 1d8293b4e..71cc4879b 100644
    STR_SAVE_FOLDER: "Save Folder (saved games, screenshots)"
    STR_CONFIG_FOLDER: "Config Folder (options.cfg)"
 +  STR_LOG_FOLDER: "Log Folder (openxcom.log)"
++  STR_OX3D_MIXED_INSTALL: "Possible mixed install{NEWLINE}Found {0}{NEWLINE}Unpack OpenXcom3D into a new, empty folder.{NEWLINE}Keep your saves."
    STR_DATA_FOLDER_DESC_1: "This is where OpenXcom looks for the original game resources (UFO and/or TFTD)."
    STR_DATA_FOLDER_DESC_2: "OpenXcom internal resources are in the 'common' folder. OpenXcom built-in mods are in the 'standard' folder."
 -  STR_USER_FOLDER_DESC: "The log file ('openxcom.log') is stored here. All custom mods belong here too (in the 'mods' sub-folder)."
@@ -32534,10 +32536,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..0262f280e
+index 000000000..4f636e35c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3726 @@
+@@ -0,0 +1,3787 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -32601,6 +32603,9 @@ index 000000000..0262f280e
 +#include <map>
 +#include "FirstPersonMode.h"
 +#include "OptionsFirstPersonState.h"
++#include "../Engine/CrossPlatform.h"
++#include "../Menu/ErrorMessageState.h"
++#include "../Mod/RuleInterface.h"
 +#include "../Engine/Game.h"
 +#include "../Engine/Logger.h"
 +#include "../Engine/OptionInfo.h"
@@ -32810,6 +32815,63 @@ index 000000000..0262f280e
 +	const int nameRight = title->getX() + (title->getWidth() + title->getTextWidth(0)) / 2;
 +	version->setX(nameRight + MenuVersionGap);
 +	version->setY(title->getY() + MenuVersionDrop);
++}
++
++// Only inspect the launcher's own package. UFO/TFTD data, user profiles and
++// third-party mods are routinely shared across releases, even on a clean install.
++static std::string mixedInstallEvidence(std::string data)
++{
++	std::replace(data.begin(), data.end(), '\\', '/');
++	if (data.empty()) return {};
++	if (data.back() != '/') data += '/';
++	const auto endsWith = [&](const std::string &tail) {
++		return data.size() >= tail.size() && data.compare(data.size() - tail.size(), tail.size(), tail) == 0;
++	};
++	if (!endsWith("/data/")) return {};
++	const std::string mac = "OpenXcom3D.app/Contents/Resources/data/";
++	const bool app = endsWith("/" + mac);
++	const std::string root = data.substr(0, data.size() - (app ? mac.size() : 5));
++	const auto has = [&](const char *name) {
++		const std::string path = root + name;
++		// On Windows fileExists also accepts directories, including one named OpenXcom.
++		return CrossPlatform::fileExists(path) && !CrossPlatform::folderExists(path);
++	};
++	if (app)
++	{
++		// Moving just the app into /Applications must not flag neighbouring apps.
++		if (!has("Play-UFO.command") || !has("openxcom3d.patch")) return {};
++	}
++	else if (!(has("play.bat") && has("bin/openxcom.exe")) && !(has("play.sh") && has("bin/openxcom")))
++		return {};
++
++	// Our executable belongs in bin/ (or inside the Mac app). Stock bundles
++	// often leave their own executable or a second set of engine data here.
++	for (const char *file : {"OpenXcom.exe", "OpenXcomEx.exe", "OpenXcom3D.exe", "bin/OpenXcomEx.exe", "openxcom"})
++		if (has(file)) return file;
++	if (has("common/Language/en-US.yml") && has("standard/xcom1/metadata.yml")) return "common + standard";
++	if (has("bin/common/Language/en-US.yml") && has("bin/standard/xcom1/metadata.yml")) return "bin/common + standard";
++	return {};
++}
++
++// Remember only the relative clue, never a personal path. A clean launch
++// clears it so a later mix-up gets a warning of its own.
++static std::string lastInstallWarning;
++
++bool warnMixedInstall(Game *game, State *menu)
++{
++	static bool checked = false;
++	if (checked) return false;
++	checked = true;
++	const std::string found = mixedInstallEvidence(Options::getDataFolder());
++	if (found == lastInstallWarning) return false;
++	lastInstallWarning = found;
++	if (found.empty()) return false;
++
++	Log(LOG_WARNING) << "Possible mixed OpenXcom3D installation. Found " << found << ". Extract the release into an empty folder.";
++	const auto *style = game->getMod()->getInterface("errorMessages");
++	game->pushState(new ErrorMessageState(menu->tr("STR_OX3D_MIXED_INSTALL").arg(found), menu->getPalette(),
++		style->getElement("geoscapeColor")->color, "BACK01.SCR", style->getElement("geoscapePalette")->color));
++	return true;
 +}
 +
 +/**
@@ -34208,6 +34270,7 @@ index 000000000..0262f280e
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsPreset", &fpsPreset, 1, "STR_FPS_PRESET", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsCustomPreset", &fpsCustomPreset, "", "", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsPresetTables", &fpsPresetTables, 0, "", category)); // (which tables of presets the profile has seen: see settlePresets; unlisted)
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsLastInstallWarning", &lastInstallWarning, ""));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsOpenGLOutputSet", &fpsOpenGLOutputSet, false, "", category)); // (the OpenGL output switched on for the GPU renderer, once: see FirstPerson::beforeDisplay; unlisted)
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsCardCompiler", &fpsCardCompiler, "", "", category)); // (Mesa's compiler found right for the card and its driver, see FirstPersonGpu::Compiler; unlisted)
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsKeyDefaults", &fpsKeyDefaults, 0, "", category)); // (the defaults a profile from before was given, once each: see settleOptions; unlisted)
@@ -36266,10 +36329,10 @@ index 000000000..0262f280e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..fb19dbe09
+index 000000000..f42431cf1
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,827 @@
+@@ -0,0 +1,830 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -36661,6 +36724,8 @@ index 000000000..fb19dbe09
 +bool autoEquipGunsFirst(const Mod *mod);
 +/// The main menu: the mod's version in small letters just right of the title's "OpenXcom3D" (none without the mod).
 +void addMenuVersion(State *state, Text *title, const Mod *mod);
++/// Show a one-time notice if the package also contains another engine.
++bool warnMixedInstall(Game *game, State *menu);
 +/// Setting "Auto-equip guns first": the items offered, the hardest-hitting first (then the mod's list order, then by type).
 +void sortAutoEquip(std::vector<BattleItem*> &items);
 +/// Setting "Auto-equip guns first": does this pass of the auto-equip take this item? Passes 0 to
@@ -37068,6 +37133,7 @@ index 000000000..fb19dbe09
 +inline bool requiresSquadSight(const BattleUnit &) { return false; }
 +inline bool autoEquipGunsFirst(const Mod *) { return false; }
 +inline void addMenuVersion(State *, Text *, const Mod *) { }
++inline bool warnMixedInstall(Game *, State *) { return false; }
 +inline void sortAutoEquip(std::vector<BattleItem*> &) { }
 +inline bool autoEquipTakes(const RuleItem *, int, bool) { return false; }
 +inline bool quickDeaths(BattlescapeState *) { return false; }
@@ -151421,7 +151487,7 @@ index 1cef662cd..f9e7d5791 100644
  	void setConstraint(TextEditConstraint constraint);
  	/// Sets the text edit's color.
 diff --git a/src/Menu/MainMenuState.cpp b/src/Menu/MainMenuState.cpp
-index 543a45c0b..1900671fb 100644
+index 543a45c0b..247c4cb93 100644
 --- a/src/Menu/MainMenuState.cpp
 +++ b/src/Menu/MainMenuState.cpp
 @@ -34,6 +34,7 @@
@@ -151432,7 +151498,7 @@ index 543a45c0b..1900671fb 100644
  #include <fstream>
  
  namespace OpenXcom
-@@ -237,6 +238,7 @@ MainMenuState::MainMenuState(bool updateCheck)
+@@ -237,11 +238,13 @@ MainMenuState::MainMenuState(bool updateCheck)
  	title << tr("STR_OPENXCOM").arg(Options::getActiveMasterInfo()->getVersionDisplay()) << Unicode::TOK_NL_SMALL;
  	title << "OpenXcom " << OPENXCOM_VERSION_SHORT << OPENXCOM_VERSION_GIT;
  	_txtTitle->setText(title.str());
@@ -151440,6 +151506,12 @@ index 543a45c0b..1900671fb 100644
  }
  
  void MainMenuState::init()
+ {
+ 	State::init();
++	if (FirstPerson::warnMixedInstall(_game, this)) return; // resume any requested save after OK
+ 	if (Options::getLoadLastSave() && !Options::getLoadThisSave().empty())
+ 	{
+ 		Log(LOG_INFO) << "Loading saved game passed as parameter";
 diff --git a/src/Menu/OptionsAdvancedState.cpp b/src/Menu/OptionsAdvancedState.cpp
 index 0de4e4c88..6dbd9c8ca 100644
 --- a/src/Menu/OptionsAdvancedState.cpp

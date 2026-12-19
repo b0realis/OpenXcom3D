@@ -7,6 +7,12 @@ Universal releases support Apple silicon and Intel. Local optimized builds ident
 architecture and CPU target in BUILD-INFO.json and the accompanying build README.
 Reports of how it runs are welcome (see the address at the bottom).
 
+Before you unpack or update
+  Extract the whole ZIP into a new, empty folder. Never merge it with an existing
+  OpenXcom, OXCE, OpenXcom3D or mod installation such as X-Piratez.
+  Back up ~/Library/Application Support/OpenXcom3D before updating. The new app
+  uses that profile automatically.
+
 Five game launchers
   The Play-*.command scripts next to the app select UFO, TFTD, TWoTS, The X-Com Files or X-Piratez.
   See START-HERE.txt for installation and mod discovery. Keep the package together.

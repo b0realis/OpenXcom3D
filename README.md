@@ -14,6 +14,10 @@
 
 **Both games are supported,** *UFO: Enemy Unknown* and *X-COM: Terror From The Deep*, and the big mods built on OXCE run in it too (XPiratez is played and tested here).
 
+> [!CAUTION]
+> **Unpack OpenXcom3D into a new, empty folder, even when updating.**
+> Never extract it over OpenXcom (OXC), OXCE, an older OpenXcom3D build or a mod bundle such as X-Piratez. Players who merged installations have reported missing gore, broken coloured lighting and slowdowns. [How to keep your saves](#getting-it)
+
 > **▶ [How to play it](https://b0realis.github.io/OpenXcom3D/play.html)**: the ready builds on Linux, Windows, the Steam Deck and macOS, step by step, and where your UFO and TFTD data goes; then [every key](https://b0realis.github.io/OpenXcom3D/play.html#keys), [every setting](https://b0realis.github.io/OpenXcom3D/play.html#settings) and what it means for how you play, what's on the screen, and every feature in pictures.
 >
 > **⚙ [How to build it](https://b0realis.github.io/OpenXcom3D/)**: compile it from source on Linux, on Windows, or for Windows on Linux.
@@ -44,11 +48,19 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 **[Download the latest stable release](https://github.com/b0realis/OpenXcom3D/releases/latest)** · [Printable player manual (PDF)](https://github.com/b0realis/OpenXcom3D/releases/latest/download/OpenXcom3D-Player-Manual.pdf) · [Installation guide](https://b0realis.github.io/OpenXcom3D/play.html#setup)
 
-Bring your own copy of *UFO: Enemy Unknown* or *X-COM: Terror from the Deep*. The launchers look in your Steam libraries. For GOG or the original CDs, put the game data in a folder named `UFO` or `TFTD` in [your profile](https://b0realis.github.io/OpenXcom3D/play.html#profiles). Back up your saves, mods and settings before upgrading.
+Bring your own copy of *UFO: Enemy Unknown* or *X-COM: Terror from the Deep*. The launchers look in your Steam libraries. For GOG or the original CDs, put the game data in a folder named `UFO` or `TFTD` in [your profile](https://b0realis.github.io/OpenXcom3D/play.html#profiles).
+
+**Upgrading or already merged two installs?**
+
+If the main menu reports **Possible mixed install**, it found another engine or a second set of game files in the release folder. **OK** dismisses the notice. Your files stay in place. Follow these steps even if you merged folders and saw no warning.
+
+1. Back up your [profile](https://b0realis.github.io/OpenXcom3D/play.html#profiles), including saves, settings and mods. Keep the old folder. The new launcher may link to the original UFO or TFTD data inside it.
+2. Extract the complete archive into a **new, empty folder** and run its launcher once. If you use the Linux AppImage, just launch the new file. Update any shortcuts.
+3. If you have a new profile, copy your campaign saves and install the matching versions of any required mods. Leave the new `mods/OpenXcom3D` folder intact. Check **Mods** and load a copy of your save before continuing.
 
 | Platform | Download and first launch |
 | --- | --- |
-| Windows 10 or 11, 64-bit | Extract the Windows ZIP to a writable folder and run `play.bat`. |
+| Windows 10 or 11, 64-bit | Extract the Windows ZIP to an empty, writable folder and run `play.bat`. |
 | Linux, x86-64 | Make the AppImage executable, or unpack the Linux archive and run `./play.sh`. |
 | Steam Deck | In Desktop Mode, unpack the Linux archive and run `./play-deck.sh` once. |
 | macOS 11 or later | Unpack the macOS ZIP and open `OpenXcom3D.app`. The app runs on Apple silicon and Intel Macs. |
