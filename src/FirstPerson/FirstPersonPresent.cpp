@@ -408,14 +408,14 @@ typedef void (APIENTRY *WaitSyncCall)(void *, GLbitfield, Uint64);
 typedef void (APIENTRY *DeleteSyncCall)(void *);
 struct OnCardGl
 {
-	bool loaded = false, ok = false;
+	bool tried[2] = {};
 	CreateShaderCall createShader; ShaderSourceCall shaderSource; CompileShaderCall compileShader; GetShaderivCall getShaderiv; GetInfoLogCall getShaderInfoLog;
 	CreateProgramCall createProgram; AttachShaderCall attachShader; LinkProgramCall linkProgram; GetShaderivCall getProgramiv; GetInfoLogCall getProgramInfoLog;
 	UseProgramCall useProgram; GetUniformLocationCall uniformLocation; Uniform1iCall uniform1i; Uniform1fCall uniform1f; Uniform2fCall uniform2f; ActiveTextureCall activeTexture;
 	FenceSyncCall fenceSync; WaitSyncCall waitSync; DeleteSyncCall deleteSync;
 	GenBuffersCall genBuffers; BindBufferCall bindBuffer; BufferDataCall bufferData; MapBufferCall mapBuffer; UnmapBufferCall unmapBuffer; // (optional)
 	GLuint fullBuffer = 0; // the full colours' way up (see showFrame)
-	GLuint program = 0, canvasTexture = 0, paletteTexture = 0, indexTexture = 0, fullTexture = 0;
+	GLuint programs[2] = {}, canvasTexture = 0, paletteTexture = 0, indexTexture = 0, fullTexture = 0;
 	int canvasWidth = 0, canvasHeight = 0, indexWidth = 0, indexHeight = 0, fullWidth = 0, fullHeight = 0;
 } gl;
 
@@ -426,9 +426,24 @@ const char *const OnCardVertex = R"(#version 120
 varying vec2 vAt;
 void main() { gl_Position = ftransform(); vAt = gl_MultiTexCoord0.xy; }
 )";
-const char *const OnCardFragment = R"(#version 120
-uniform sampler2D uScreen, uCard, uCanvas, uPalette, uViewIndex, uViewFull;
-uniform int uMode;            // 0: the card's frame (the view's size) with the overlays' canvas over it; 1: the view sent up
+// Compile each path with only the textures it actually binds. In particular
+// the fallback must also work on drivers without rectangle textures.
+#ifdef __APPLE__
+constexpr GLenum CardTarget = 0x84F5; // GL_TEXTURE_RECTANGLE_ARB
+const char *const DirectSampler = R"(#version 120
+#extension GL_ARB_texture_rectangle : enable
+uniform sampler2DRect uCard;
+#define CARD_RGB texture2DRect(uCard, vAt * uViewSize).rgb
+)";
+#else
+constexpr GLenum CardTarget = GL_TEXTURE_2D;
+const char *const DirectSampler = R"(#version 120
+uniform sampler2D uCard;
+#define CARD_RGB texture2D(uCard, vAt).rgb
+)";
+#endif
+const char *const OnCardFragment = R"(
+uniform sampler2D uScreen, uCanvas, uPalette, uViewIndex, uViewFull;
 uniform vec2 uScreenSize;     // the game's screen, pixels; its texture's size
 uniform vec2 uScreenTexture;
 uniform vec2 uPictureOrigin;
@@ -447,28 +462,34 @@ void main()
 	vec2 pixel = floor(vAt * uPicture);
 	vec3 screen = texture2D(uScreen, (floor((pixel + uPictureOrigin) * uScreenSize / uFullPicture) + 0.5) / uScreenTexture).rgb * 255.0;
 	if (screen.r > 0.5 || screen.g > 0.5 || abs(screen.b - 1.0) > 0.5) discard;
-	if (uMode == 0)
+#ifdef CARD_RGB
 	{
 		vec2 canvasPixel = floor(pixel / uScale);
 		float index = 0.0;
 		if (canvasPixel.x < uCanvasUsed.x && canvasPixel.y < uCanvasUsed.y) index = floor(texture2D(uCanvas, (canvasPixel + 0.5) / uCanvasSize).r * 255.0 + 0.5);
-		gl_FragColor = vec4(index > 0.5 ? texture2D(uPalette, vec2((index + 0.5) / 256.0, 0.5)).rgb : texture2D(uCard, vAt).rgb, 1.0);
+		gl_FragColor = vec4(index > 0.5 ? texture2D(uPalette, vec2((index + 0.5) / 256.0, 0.5)).rgb : CARD_RGB, 1.0);
 	}
-	else
+#else
 	{
 		vec2 at = (floor(pixel * uViewSize / uPicture) + 0.5) / uViewTexture;
 		vec4 full = uViewFullOn != 0 ? texture2D(uViewFull, at) : vec4(0.0);
 		float index = floor(texture2D(uViewIndex, at).r * 255.0 + 0.5);
 		gl_FragColor = vec4(any(greaterThan(full, vec4(0.0))) ? full.rgb : texture2D(uPalette, vec2((index + 0.5) / 256.0, 0.5)).rgb, 1.0);
 	}
+#endif
 }
 )";
 
-bool loadOnCardGl()
+bool loadOnCardGl(bool card)
 {
-	if (gl.loaded) return gl.ok;
-	gl.loaded = true;
+	auto &program = gl.programs[card];
+	if (program) return true;
+	if (gl.tried[card]) return false;
+	gl.tried[card] = true;
 	auto get = [](const char *name) { return SDL_GL_GetProcAddress(name); };
+	using DeleteObject = void (APIENTRY *)(GLuint);
+	auto deleteShader = (DeleteObject)get("glDeleteShader");
+	auto deleteProgram = (DeleteObject)get("glDeleteProgram");
 	gl.createShader = (CreateShaderCall)get("glCreateShader"); gl.shaderSource = (ShaderSourceCall)get("glShaderSource");
 	gl.compileShader = (CompileShaderCall)get("glCompileShader"); gl.getShaderiv = (GetShaderivCall)get("glGetShaderiv");
 	gl.getShaderInfoLog = (GetInfoLogCall)get("glGetShaderInfoLog"); gl.createProgram = (CreateProgramCall)get("glCreateProgram");
@@ -479,16 +500,17 @@ bool loadOnCardGl()
 	gl.fenceSync = (FenceSyncCall)get("glFenceSync"); gl.waitSync = (WaitSyncCall)get("glWaitSync"); gl.deleteSync = (DeleteSyncCall)get("glDeleteSync");
 	gl.genBuffers = (GenBuffersCall)get("glGenBuffers"); gl.bindBuffer = (BindBufferCall)get("glBindBuffer"); gl.bufferData = (BufferDataCall)get("glBufferData");
 	gl.mapBuffer = (MapBufferCall)get("glMapBuffer"); gl.unmapBuffer = (UnmapBufferCall)get("glUnmapBuffer");
-	if (!gl.createShader || !gl.shaderSource || !gl.compileShader || !gl.getShaderiv || !gl.getShaderInfoLog || !gl.createProgram || !gl.attachShader || !gl.linkProgram
+	if (!deleteShader || !deleteProgram || !gl.createShader || !gl.shaderSource || !gl.compileShader || !gl.getShaderiv || !gl.getShaderInfoLog || !gl.createProgram || !gl.attachShader || !gl.linkProgram
 		|| !gl.getProgramiv || !gl.getProgramInfoLog || !gl.useProgram || !gl.uniformLocation || !gl.uniform1i || !gl.uniform1f || !gl.uniform2f || !gl.activeTexture || !gl.fenceSync
 		|| !gl.waitSync || !gl.deleteSync)
 	{
 		Log(LOG_INFO) << "OpenXcom3D: the window's OpenGL lacks what showing the card's frames takes: they come back to be shown";
 		return false;
 	}
-	const char *sources[2] = { OnCardVertex, OnCardFragment };
+	const std::string fragment = std::string(card ? DirectSampler : "#version 120\n") + OnCardFragment;
+	const char *sources[2] = { OnCardVertex, fragment.c_str() };
 	const GLenum kinds[2] = { 0x8B31, 0x8B30 }; // (vertex, fragment)
-	gl.program = gl.createProgram();
+	program = gl.createProgram();
 	for (int which = 0; which < 2; ++which)
 	{
 		const GLuint shader = gl.createShader(kinds[which]);
@@ -501,21 +523,26 @@ bool loadOnCardGl()
 			char log[1024] = "";
 			gl.getShaderInfoLog(shader, sizeof(log), nullptr, log);
 			Log(LOG_WARNING) << "OpenXcom3D: the window's shader for the card's frames would not compile: " << log;
+			deleteShader(shader);
+			deleteProgram(program);
+			program = 0;
 			return false;
 		}
-		gl.attachShader(gl.program, shader);
+		gl.attachShader(program, shader);
+		deleteShader(shader);
 	}
-	gl.linkProgram(gl.program);
+	gl.linkProgram(program);
 	GLint linked = 0;
-	gl.getProgramiv(gl.program, 0x8B82, &linked);
+	gl.getProgramiv(program, 0x8B82, &linked);
 	if (!linked)
 	{
 		char log[1024] = "";
-		gl.getProgramInfoLog(gl.program, sizeof(log), nullptr, log);
+		gl.getProgramInfoLog(program, sizeof(log), nullptr, log);
 		Log(LOG_WARNING) << "OpenXcom3D: the window's shader for the card's frames would not link: " << log;
+		deleteProgram(program);
+		program = 0;
 		return false;
 	}
-	gl.ok = true;
 	return true;
 }
 
@@ -542,7 +569,7 @@ void ownTexture(GLuint &texture, int &width, int &height, int wantedWidth, int w
  */
 bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32 *fullColors, int x, int y, int width, int height, int displayHeight, Inset inset = {})
 {
-	if (!view || !screen || (card && !onCard.canvas) || width <= 0 || height <= 0 || (card && !FirstPersonGpu::windowContextCurrent()) || !loadOnCardGl())
+	if (!view || !screen || (card && !onCard.canvas) || width <= 0 || height <= 0 || (card && !FirstPersonGpu::windowContextCurrent()) || !loadOnCardGl(card))
 	{
 		return false;
 	}
@@ -578,7 +605,7 @@ bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32
 		glPixelStorei(GL_UNPACK_ROW_LENGTH, canvas->pitch);
 		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, canvas->w, canvas->h, GL_LUMINANCE, GL_UNSIGNED_BYTE, canvas->pixels);
 		gl.activeTexture(0x84C1);
-		glBindTexture(GL_TEXTURE_2D, (GLuint)onCard.texture);
+		glBindTexture(CardTarget, (GLuint)onCard.texture);
 	}
 	else
 	{
@@ -632,15 +659,15 @@ bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32
 	glBindTexture(GL_TEXTURE_2D, gl.paletteTexture);
 	glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 256, 1, GL_RGBA, GL_UNSIGNED_BYTE, colors);
 	gl.activeTexture(0x84C0);
-	gl.useProgram(gl.program);
-	const auto at = [](const char *name) { return gl.uniformLocation(gl.program, name); };
+	const GLuint shader = gl.programs[card];
+	gl.useProgram(shader);
+	const auto at = [shader](const char *name) { return gl.uniformLocation(shader, name); };
 	gl.uniform1i(at("uScreen"), 0);
 	gl.uniform1i(at("uCard"), 1);
 	gl.uniform1i(at("uCanvas"), 2);
 	gl.uniform1i(at("uPalette"), 3);
 	gl.uniform1i(at("uViewIndex"), 4);
-	gl.uniform1i(at("uViewFull"), 5);
-	gl.uniform1i(at("uMode"), card ? 0 : 1);
+	gl.uniform1i(at("uViewFull"), fullColors ? 5 : 4);
 	gl.uniform2f(at("uScreenSize"), (float)screen->w, (float)screen->h);
 	gl.uniform2f(at("uScreenTexture"), (float)screenTextureWidth, (float)screenTextureHeight);
 	const int baseX = x, baseY = y;
@@ -648,15 +675,20 @@ bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32
 	if (view) inset.place(*view,x,y,width,height); // bounds checked before binding GL state
 	gl.uniform2f(at("uPictureOrigin"), (float)(x-baseX), (float)(y-baseY));
 	gl.uniform2f(at("uPicture"), (float)width, (float)height);
+	gl.uniform2f(at("uViewSize"), (float)view->getWidth(), (float)view->getHeight());
 	if (card)
 	{
+#ifdef __APPLE__
+		// The core and legacy contexts cannot share sync objects. Wait on
+		// the producer only after the overlay uploads are out of the way.
+		if (FirstPersonGpu *gpu = readyFirstPersonGpu()) gpu->waitForPresentation();
+#endif
 		gl.uniform2f(at("uCanvasSize"), (float)gl.canvasWidth, (float)gl.canvasHeight);
 		gl.uniform2f(at("uCanvasUsed"), (float)onCard.canvas->w, (float)onCard.canvas->h);
 		gl.uniform1f(at("uScale"), (float)onCard.scale);
 	}
 	else
 	{
-		gl.uniform2f(at("uViewSize"), (float)view->getWidth(), (float)view->getHeight());
 		gl.uniform2f(at("uViewTexture"), (float)gl.indexWidth, (float)gl.indexHeight);
 		gl.uniform1i(at("uViewFullOn"), fullColors ? 1 : 0);
 	}
@@ -674,7 +706,7 @@ bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32
 	for (GLenum unit : { 0x84C5, 0x84C4, 0x84C3, 0x84C2, 0x84C1 })
 	{
 		gl.activeTexture(unit);
-		glBindTexture(GL_TEXTURE_2D, 0);
+		glBindTexture(unit == 0x84C1 && card ? CardTarget : GL_TEXTURE_2D, 0);
 	}
 	gl.activeTexture(0x84C0);
 	glBindTexture(GL_TEXTURE_2D, (GLuint)screenTexture);
@@ -682,7 +714,7 @@ bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, magFilter);
 	if (card)
 	{
-		if (FirstPersonGpu *gpu = readyFirstPersonGpu()) gpu->frameShown(gl.fenceSync(0x9117, 0)); // (GL_SYNC_GPU_COMMANDS_COMPLETE)
+		if (FirstPersonGpu *gpu = readyFirstPersonGpu()) gpu->frameShown(gl.fenceSync(0x9117, 0)); // GL_SYNC_GPU_COMMANDS_COMPLETE
 	}
 	const GLenum error = glGetError();
 	while (glGetError() != GL_NO_ERROR); // (nothing of ours may trip the engine's own checks)
@@ -696,12 +728,36 @@ bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32
 #endif
 }
 
+// Called while the old SDL context is current, before a video-mode
+// change. A replacement context can reuse all of the same GL names.
+void releaseDisplay()
+{
+#ifndef __NO_OPENGL
+	using DeleteProgram = void (APIENTRY *)(GLuint);
+	const auto deleteProgram = (DeleteProgram)SDL_GL_GetProcAddress("glDeleteProgram");
+	for (GLuint program : gl.programs)
+		if (program && deleteProgram) deleteProgram(program);
+	const GLuint textures[] = {gl.canvasTexture, gl.paletteTexture, gl.indexTexture, gl.fullTexture};
+	glDeleteTextures(4, textures);
+	if (gl.fullBuffer)
+	{
+		using DeleteBuffers = void (APIENTRY *)(GLsizei, const GLuint *);
+		if (auto remove = (DeleteBuffers)SDL_GL_GetProcAddress("glDeleteBuffers")) remove(1, &gl.fullBuffer);
+	}
+	gl = {};
+	onCard = {};
+	onCardBroken = false;
+#endif
+}
+
 bool canPresentOnCard()
 {
 #ifdef __NO_OPENGL
 	return false;
 #else
-	return Screen::useOpenGL() && !onCardBroken;
+	// Prepare before skipping the readback so even a shader refusal is
+	// recoverable on the first frame.
+	return Screen::useOpenGL() && !onCardBroken && loadOnCardGl(true);
 #endif
 }
 
@@ -754,39 +810,16 @@ void presentOnCard(unsigned texture, void *fence, const SDL_Surface *canvas, int
 
 bool beforeDisplay()
 {
-#if !defined(__NO_OPENGL) && !defined(__APPLE__) // (a Mac's window shows the card's frames only after they come back, as without it: left as it is)
-	// (the owner, 2026-12-11: "Yes!" to the OpenGL output by default with the GPU renderer: in first person 64 fps at
-	// 2560x1440 against 14 without it on X-Com Files' downtown)
-	if (Options::fpsRenderer != 1 || Options::useOpenGL) return false;
-#if defined(__linux__) && !defined(__ANDROID__)
-	// #400. "Disabled" means no image filter. With software output the Deck
-	// also has to copy every rendered frame back to the CPU before display.
-	// Keep nearest-neighbour output on the card, except for actual CPU
-	// scalers or an explicit request to disable direct presentation.
-	const char *deck = getenv("OXC3D_DECK_PROFILE");
-	const char *steam = getenv("SteamDeck");
-	if ((deck && *deck == '1') || (steam && *steam == '1'))
-	{
-		const char *direct = getenv("OPENXCOM3D_GPU_DIRECT");
-		return !(direct && std::strcmp(direct, "0") == 0)
-			&& !Options::useScaleFilter && !Options::useHQXFilter && !Options::useXBRZFilter;
-	}
-#endif
-	if (Options::fpsOpenGLOutputSet) return false;
-	Options::useOpenGL = true;
-	Options::fpsOpenGLOutputSet = true;
-	// (the shader nearest the SDL scaler the player had, where the shader is still the default one: the plain picture's
-	// pixels sharp, as the plain output draws them)
-	if (Options::useOpenGLShader == "Shaders/Raw.OpenGL.shader")
-	{
-		if (Options::useXBRZFilter) Options::useOpenGLShader = "Shaders/5xBR_Semi-Rounded.OpenGL.shader";
-		else if (Options::useHQXFilter) Options::useOpenGLShader = "Shaders/HQ2x.OpenGL.shader";
-		else if (Options::useScaleFilter) Options::useOpenGLShader = "Shaders/Scale2x.OpenGL.shader";
-		else Options::useOpenGLSmoothing = false;
-	}
-	Log(LOG_INFO) << "OpenXcom3D: the game's OpenGL output switched on for the GPU renderer (its frames shown from the card), with " << Options::useOpenGLShader;
-#endif
+#if !defined(__NO_OPENGL) && !defined(__ANDROID__) && (defined(__linux__) || defined(_WIN32) || defined(__APPLE__))
+	// "Disabled" means no filter. Keep the GPU window independent of the
+	// saved filter, including a dormant shader, on every desktop (#400).
+	const char *direct = getenv("OPENXCOM3D_GPU_DIRECT");
+	return Options::fpsRenderer == 1 && !Options::useOpenGL
+		&& !Options::useScaleFilter && !Options::useHQXFilter && !Options::useXBRZFilter
+		&& !(direct && std::strcmp(direct, "0") == 0);
+#else
 	return false;
+#endif
 }
 
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(__NO_OPENGL)

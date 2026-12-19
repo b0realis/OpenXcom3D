@@ -618,6 +618,10 @@ const float DistanceShadeVoxels = 320.0f, DistanceShadeReachParts = 3.0f;
 const float UnseenFogDarkening = 160.0f, UnseenFogFromMax = 0.5f, UnseenFogNormal = 1.0f, UnseenFogLight = 0.5f;
 const float UnseenToneShare = 0.4f;
 const float UnseenToneRgb[3] = { 78.0f, 88.0f, 110.0f };
+// _waterAtEdge, also read by the GPU in colorOutsideMap. At a corner
+// the sea can extend past one side while the adjoining shore stays dry.
+enum : Uint8 { SeaBeyondX = 1, SeaBeyondY = 2, ShipHull = 4 };
+
 /// The sea's waves (the mod's water, TFTD's sea: see FirstPersonView::waveHeight): trains of waves
 /// crossing, each its length from crest to crest (voxels, 16 to a tile), its heading (radians
 /// from east towards south), its speed (voxels a second) and its share of the height (together

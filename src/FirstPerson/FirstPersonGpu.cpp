@@ -73,13 +73,19 @@
 #if defined(__linux__) || defined(__APPLE__)
 #include <dlfcn.h>
 #endif
+#if defined(__linux__) && !defined(__ANDROID__)
+#include <unistd.h>
+#endif
 #ifndef _WIN32
 #include <pthread.h>
 #endif
 #include "../Engine/Logger.h"
 #include "../Engine/Options.h"
-#if defined(__linux__) && !defined(__ANDROID__)
-#include "../Engine/Screen.h" // Effective output can be GL even with the Deck's filter disabled.
+#if !defined(__ANDROID__)
+#include "../Engine/Screen.h"
+#endif
+#if defined(__APPLE__) && !defined(__NO_OPENGL)
+#include "FirstPersonMacSurface.h"
 #endif
 #include "FirstPersonViewShared.h"
 
@@ -142,12 +148,12 @@ bool GpuContext::loadFunctions()
 #else
 #define GL_FALLBACK(name)
 #endif
-#define GL_LOAD(result, name, arguments) \
+#define OXC_GL_LOAD(result, name, arguments) \
 	Gl::name = (decltype(Gl::name))_getProcAddress("gl" #name); \
 	GL_FALLBACK(name) \
 	if (!Gl::name) { Log(LOG_WARNING) << "OpenXcom3D GPU: the driver has no gl" #name; all = false; }
-	GL_FUNCTIONS(GL_LOAD)
-#undef GL_LOAD
+	GL_FUNCTIONS(OXC_GL_LOAD)
+#undef OXC_GL_LOAD
 	// (The ones it can do without: null where the driver has none, and nobody is told.)
 #define GL_LOAD_OPTIONAL(result, name, arguments) \
 	Gl::name = (decltype(Gl::name))_getProcAddress("gl" #name); \
@@ -1387,8 +1393,15 @@ struct FirstPersonGpu::State
 	// and the frame.
 	Gl::UInt presentProgram = 0, presentPalette = 0, presentFlameTint = 0;
 	Uint32 presentPaletteSent = 0;
+#if defined(__APPLE__) && !defined(__NO_OPENGL)
+	MacFrameSurface *displayed = nullptr; // Points into presentTargets, used only on the window thread.
+#endif
+	bool directFailed = false; // Stay on readback after a driver rejects a transfer.
 	struct PresentTargets
 	{
+#if defined(__APPLE__) && !defined(__NO_OPENGL)
+		MacFrameSurface surface;
+#endif
 		Gl::UInt color = 0, glow = 0, rayTrue = 0, rayColor = 0; // what drawEffects left
 		Gl::UInt framebuffer = 0, frame = 0, overlay = 0;
 	};
@@ -1752,13 +1765,16 @@ void FirstPersonGpu::beforeWindow()
 	}
 	else
 	{
-		// On a new Deck profile the window would open on ACO before settleCompiler
-		// recognises the affected Mesa releases. Switching only the renderer to LLVM
-		// would then cost a full frame readback until the next launch. Check the
-		// driver without building shaders, before SDL creates its OpenGL context.
+		// On affected Mesa drivers both contexts need LLVM from the start.
+		// Switching only the renderer later breaks sharing for the first
+		// session, including on a Deck launched as a regular Linux desktop.
 		const char *deck = getenv("OXC3D_DECK_PROFILE"), *steam = getenv("SteamDeck");
-		if (!kept.empty() || !Screen::useOpenGL() || !((deck && *deck == '1') || (steam && *steam == '1'))
+		const bool handheld = (deck && *deck == '1') || (steam && *steam == '1');
+		const char *direct = getenv("OPENXCOM3D_GPU_DIRECT");
+		if (!kept.empty() || !Screen::useOpenGL() || (direct && std::strcmp(direct, "0") == 0)
 			|| getenv("OPENXCOM3D_GPU_DEVICE") || getenv("OPENXCOM3D_GPU_GLES")) return;
+		// Avoid opening a probe context on machines without the AMD driver.
+		if (!handheld && access("/sys/module/amdgpu", F_OK) != 0) return;
 		GpuContext probe;
 		if (!probe.create(0)) return;
 		const CardCompiler card = cardCompiler(judgedName(probe));
@@ -5350,7 +5366,14 @@ bool FirstPersonGpu::State::present(const Present &frame)
 		presentFresh = false;
 	}
 	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
-	if (!kept.framebuffer)
+	// IOSurface supplies its own colour target. Allocate the regular
+	// target lazily if this view size ever switches to readback.
+#if defined(__APPLE__) && !defined(__NO_OPENGL)
+	const bool needsTexture = frame.pixels != nullptr;
+#else
+	const bool needsTexture = true;
+#endif
+	if (needsTexture && !kept.framebuffer)
 	{
 		Gl::GenFramebuffers(1, &kept.framebuffer);
 		Gl::BindFramebuffer(Gl::FRAMEBUFFER, kept.framebuffer);
@@ -5360,15 +5383,16 @@ bool FirstPersonGpu::State::present(const Present &frame)
 		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, (Gl::Int)Gl::NEAREST);
 		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, (Gl::Int)Gl::NEAREST);
 		Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0, Gl::TEXTURE_2D, kept.frame, 0);
+		if (Gl::CheckFramebufferStatus(Gl::FRAMEBUFFER) != Gl::FRAMEBUFFER_COMPLETE)
+			return false;
+	}
+	if (!kept.overlay)
+	{
 		Gl::GenTextures(1, &kept.overlay);
 		Gl::BindTexture(Gl::TEXTURE_2D, kept.overlay);
 		Gl::TexImage2D(Gl::TEXTURE_2D, 0, (Gl::Int)Gl::R8UI, frame.width, frame.height, 0, Gl::RED_INTEGER, Gl::UNSIGNED_BYTE, nullptr);
 		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, (Gl::Int)Gl::NEAREST);
 		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, (Gl::Int)Gl::NEAREST);
-		if (Gl::CheckFramebufferStatus(Gl::FRAMEBUFFER) != Gl::FRAMEBUFFER_COMPLETE)
-		{
-			return false;
-		}
 	}
 	const bool full = frame.full && kept.rayTrue && kept.rayColor;
 	const Gl::UInt pictures[5] = { kept.color, kept.overlay, kept.glow, full ? kept.rayColor : kept.color, full ? kept.rayTrue : presentPalette };
@@ -5401,7 +5425,10 @@ bool FirstPersonGpu::State::present(const Present &frame)
 	Gl::ActiveTexture(Gl::TEXTURE0 + 6);
 	Gl::BindTexture(Gl::TEXTURE_2D, presentFlameTint);
 	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
-	Gl::BindFramebuffer(Gl::FRAMEBUFFER, kept.framebuffer);
+	if (needsTexture) Gl::BindFramebuffer(Gl::FRAMEBUFFER, kept.framebuffer);
+#if defined(__APPLE__) && !defined(__NO_OPENGL)
+	else if (!kept.surface.bind(frame.width, frame.height)) return false;
+#endif
 	const Gl::Enum one[1] = { Gl::COLOR_ATTACHMENT0 };
 	Gl::DrawBuffers(1, one);
 	Gl::Viewport(0, 0, frame.width, frame.height);
@@ -5423,6 +5450,9 @@ bool FirstPersonGpu::State::present(const Present &frame)
 	{
 		readPicture(0, frame.width, frame.height, 2, frame.pixels, frame.width);
 	}
+#if defined(__APPLE__) && !defined(__NO_OPENGL)
+	else Gl::Flush(); // Submit now. The worker finishes while SDL draws the HUD.
+#else
 	else if (context.shared() && !context.es())
 	{
 		// (it stays on the card for the game's window: the window waits for this fence, see takePresentFence)
@@ -5430,6 +5460,7 @@ bool FirstPersonGpu::State::present(const Present &frame)
 		presentFence = Gl::FenceSync(Gl::SYNC_GPU_COMMANDS_COMPLETE, 0);
 		Gl::Flush();
 	}
+#endif
 	stages.end();
 	Gl::UseProgram(program->id);
 	const Gl::Enum error = Gl::GetError();
@@ -5438,7 +5469,7 @@ bool FirstPersonGpu::State::present(const Present &frame)
 		Log(LOG_WARNING) << "OpenXcom3D GPU: OpenGL error " << std::hex << error << " putting the frame together";
 		return false;
 	}
-	return true;
+	return frame.pixels || !context.shared() || context.es() || presentFence;
 }
 
 /**
@@ -5773,10 +5804,10 @@ bool FirstPersonGpu::State::drawBodies(const Effects &effects, Gl::UInt rayDepth
 	Gl::DrawBuffers(2, attachments);
 	Gl::Viewport(0, 0, effects.width, effects.height);
 	static const Gl::UInt none[4] = {};
-	static const Gl::Float far[4] = { 1e30f, 0.0f, 0.0f, 0.0f }, farthest = 1.0f;
+	static const Gl::Float emptyDepth[4] = { 1e30f, 0.0f, 0.0f, 0.0f }, farthest = 1.0f;
 	Gl::DepthMask(1);
 	Gl::ClearBufferuiv(Gl::COLOR, 0, none);
-	Gl::ClearBufferfv(Gl::COLOR, 1, far);
+	Gl::ClearBufferfv(Gl::COLOR, 1, emptyDepth);
 	Gl::ClearBufferfv(Gl::DEPTH, 0, &farthest);
 	Gl::Enable(Gl::DEPTH_TEST);
 	Gl::DepthFunc(Gl::LESS);
@@ -6718,7 +6749,24 @@ bool FirstPersonGpu::present(const Present &frame)
 		return false;
 	}
 	bool done = false;
-	state.run([&] { done = state.present(frame); });
+#if defined(__APPLE__) && !defined(__NO_OPENGL)
+	if (!frame.pixels)
+	{
+		const auto found = state.presentTargets.find({frame.width, frame.height});
+		if (found != state.presentTargets.end() && found->second.surface.prepare(frame.width, frame.height))
+		{
+			state.run([&] { done = state.present(frame); });
+			if (done) state.post([] { Gl::Finish(); });
+		}
+	}
+	else
+#endif
+		state.run([&] { done = state.present(frame); });
+	if (!done && !frame.pixels)
+	{
+		state.directFailed = true;
+		Log(LOG_WARNING) << "OpenXcom3D GPU: direct presentation unavailable, using readback";
+	}
 	return done;
 }
 
@@ -6751,6 +6799,21 @@ void *FirstPersonGpu::eyeFence(int slot)
 		state.stages.end();
 	});
 	return fence;
+}
+
+void FirstPersonGpu::waitForPresentation()
+{
+	_state->idle();
+}
+
+bool FirstPersonGpu::canPresentDirect() const
+{
+	if (_state->directFailed || !windowContextCurrent()) return false;
+#if defined(__APPLE__) && !defined(__NO_OPENGL)
+	return true; // IOSurface bridges the two independent CGL profiles.
+#else
+	return sharesContext();
+#endif
 }
 
 bool FirstPersonGpu::sharesContext() const
@@ -6809,10 +6872,14 @@ void *FirstPersonGpu::takePresentFence()
 void FirstPersonGpu::frameShown(void *fence)
 {
 	State &state = *_state;
+#if defined(__APPLE__) && !defined(__NO_OPENGL)
+	if (state.displayed) state.displayed->shown(fence);
+#else
 	std::lock_guard<std::mutex> lock(state.shownMutex);
 	if (state.shownFence) std::swap(state.shownFence, fence); // (an older one not waited for yet: deleted below, on the card's thread)
 	else state.shownFence = fence, fence = nullptr;
 	if (fence) state.run([fence] { Gl::DeleteSync(fence); });
+#endif
 }
 
 namespace
@@ -6849,10 +6916,14 @@ void FirstPersonGpu::noteWindowContext()
 #elif defined(_WIN32)
 	// (WGL: the window's device context, its context and its pixel format, see windowsCurrentContext)
 	static const char *const asked = getenv("OPENXCOM3D_GPU_DIRECT");
-	if (Options::useOpenGL && !(asked && std::strcmp(asked, "0") == 0))
+	if (Screen::useOpenGL() && !(asked && std::strcmp(asked, "0") == 0))
 	{
 		windowsCurrentContext(&found.display, &found.context, &found.config);
 	}
+#elif defined(__APPLE__) && !defined(__NO_OPENGL)
+	const char *asked = getenv("OPENXCOM3D_GPU_DIRECT");
+	if (Screen::useOpenGL() && !(asked && std::strcmp(asked, "0") == 0))
+		found.context = CGLGetCurrentContext();
 #endif
 	std::lock_guard<std::mutex> lock(windowNoting);
 	windowNoted = found;
@@ -6880,6 +6951,9 @@ bool FirstPersonGpu::windowContextCurrent()
 	void *deviceContext = nullptr, *now = nullptr;
 	int pixelFormat = 0;
 	return windowsCurrentContext(&deviceContext, &now, &pixelFormat) && now == windowContext().context;
+#elif defined(__APPLE__) && !defined(__NO_OPENGL)
+	const auto now = CGLGetCurrentContext();
+	return now && now == windowContext().context;
 #else
 	return false;
 #endif
@@ -6888,7 +6962,13 @@ bool FirstPersonGpu::windowContextCurrent()
 unsigned FirstPersonGpu::presentedTexture(int width, int height)
 {
 	const auto found = _state->presentTargets.find({ width, height });
-	return found == _state->presentTargets.end() ? 0u : found->second.frame;
+	if (found == _state->presentTargets.end()) return 0;
+#if defined(__APPLE__) && !defined(__NO_OPENGL)
+	_state->displayed = &found->second.surface;
+	return _state->displayed->texture();
+#else
+	return found->second.frame;
+#endif
 }
 
 /**

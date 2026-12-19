@@ -999,7 +999,7 @@ void FirstPersonView::gpuPresent(Uint8 background)
 	if (_cardFence) gpu->frameShown(_cardFence); // (one left untaken: the card waits on it, harmless, and it is gone)
 	_cardFence = nullptr;
 	_cardOnCard = false;
-	const bool onCard = presenting == 1 && ((!_iso && !_isoTurned && !_flight) || (_isoTurned && _isoOnCard)) && width >= 320 && gpu->sharesContext()
+	const bool onCard = presenting == 1 && ((!_iso && !_isoTurned && !_flight) || (_isoTurned && _isoOnCard)) && width >= 320 && gpu->canPresentDirect()
 		&& FirstPerson::canPresentOnCard();
 	FirstPersonGpu::Present frame;
 	frame.width = width;
@@ -1027,7 +1027,16 @@ void FirstPersonView::gpuPresent(Uint8 background)
 			_hasCardPicture = false;
 			_cardTexture = gpu->presentedTexture(width, height);
 			_cardFence = gpu->takePresentFence();
-			_cardOnCard = _cardTexture && _cardFence;
+			// A shared GL texture needs a fence. IOSurface is published
+			// synchronously because the two CGL contexts cannot share fences.
+			_cardOnCard = _cardTexture && (_cardFence || !gpu->sharesContext());
+		}
+		if (onCard && !_cardOnCard)
+		{
+			// The driver rejected this transfer. Recover this very frame.
+			_cardPicture.resize(pixels);
+			frame.pixels = _cardPicture.data();
+			_hasCardPicture = gpu->present(frame);
 		}
 		return;
 	}

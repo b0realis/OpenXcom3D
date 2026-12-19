@@ -107,7 +107,7 @@ For a first game, try **Options → 3D VIEW → Gameplay → FAITHFUL**. If you 
 
 ### Picture and performance
 
-Choose **CPU** or **GPU** under **Options → 3D VIEW → Settings → Renderer**. Try both on the same save, especially on a laptop. Press **F7** twice to see frame time, renderer, resolution and effective render scale. You can adjust the 3D resolution independently of the HUD.
+Choose **CPU** or **GPU** under **Options → 3D VIEW → Settings → Renderer**. Try both on the same save, especially on a laptop. Press **F7** twice to see frame time, renderer, resolution and effective render scale. **GPU DIRECT** keeps the finished 3D picture on the graphics card. **GPU READBACK** copies it to the CPU for display. If you see readback with a software filter, try **Disabled**. You can adjust the 3D resolution independently of the HUD.
 
 If you want to see what the lighting does, try throwing a flare down a dark street. For a tougher test, set off a row of tanks in Chem Town. Leave **Instant chain explosions** off to spread the work over several frames.
 

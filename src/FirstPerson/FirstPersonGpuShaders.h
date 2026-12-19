@@ -1624,7 +1624,7 @@ uint colorOutsideMap(vec3 rayOrigin, vec3 rayDirection, float tExit, int exitAxi
 	{
 		int edgeX = clamp(int(floor(exitPoint.x / 16.0)), 0, uSize.x - 1);
 		int edgeY = clamp(int(floor(exitPoint.y / 16.0)), 0, uSize.y - 1);
-		if (texelFetch(uTiles, (edgeY * uSize.x + edgeX) * 4 + 1).w == 2u)
+		if ((texelFetch(uTiles, (edgeY * uSize.x + edgeX) * 4 + 1).w & 4u) != 0u) // ShipHull
 		{
 			int face = exitAxis * 2 + (rayDirection[exitAxis] > 0.0 ? 1 : 0);
 			uint color = 0u;
@@ -1675,9 +1675,11 @@ uint colorOutsideMap(vec3 rayOrigin, vec3 rayDirection, float tExit, int exitAxi
 			uint ground = uint(uGroundModel);
 			if (uWaterModel != 0)
 			{
-				int edgeX = clamp(int(floor(groundX / 16.0)), 0, uSize.x - 1);
-				int edgeY = clamp(int(floor(groundY / 16.0)), 0, uSize.y - 1);
-				if (texelFetch(uTiles, (edgeY * uSize.x + edgeX) * 4 + 1).w != 0u) ground = uint(uWaterModel);
+				// SeaBeyondX / SeaBeyondY. At corners keep the two coasts independent.
+				ivec2 cell = ivec2(floor(vec2(groundX, groundY) / 16.0));
+				ivec2 edge = clamp(cell, ivec2(0), uSize.xy - 1);
+				uint beyond = (cell.x != edge.x ? 1u : 0u) | (cell.y != edge.y ? 2u : 0u);
+				if ((texelFetch(uTiles, (edge.y * uSize.x + edge.x) * 4 + 1).w & beyond) != 0u) ground = uint(uWaterModel);
 			}
 			bool groundIsWater = (texelFetch(uModelInfo, int(ground)).x & 8u) != 0u;
 			uint color;
@@ -3714,7 +3716,10 @@ void shadeRay(vec2 offset, bool first, out uint rayColor, out float rayDepth, ou
 	}
 	else if (rayEnd == RAY_BOTTOM)
 	{
-		color = colorUnderMap(rayOrigin, rayDirection, endDistance, blockColumn, blockRow, distanceAlongRay);
+		// #403. Empty space below an orbital map uses the same backdrop
+		// as its sides. Perspective rays and reflections still see Earth.
+		if (aroundBlack && (uSky == SkySpace || uSky == SkyOrbit)) { color = 0u; distanceAlongRay = Infinity; }
+		else color = colorUnderMap(rayOrigin, rayDirection, endDistance, blockColumn, blockRow, distanceAlongRay);
 	}
 	else
 	{

@@ -407,6 +407,10 @@ public:
 	void *eyeFence(int slot);
 	/// Whether the renderer's context shares its textures with the game's other contexts (see shareContext).
 	bool sharesContext() const;
+	/// The display can use shared GL textures or a local macOS IOSurface.
+	bool canPresentDirect() const;
+	/// Wait for the worker to publish the frame where GL fences cannot be shared.
+	void waitForPresentation();
 	/// The context whose share group the renderer's context joins where the system has one for us (Android's EGL: the
 	/// VR shell's context joins it too, and so reads the eyes' textures; made the first time either asks, never
 	/// current anywhere, kept for the game's life); null elsewhere, or if it can't be made. An EGLContext.

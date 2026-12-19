@@ -16,6 +16,9 @@ C="$APP/Contents"
 B="$ROOT/OpenXcom/build-macos"
 D="$B/deps"
 [ -x "$B/bin/openxcom" ] || { echo "build OpenXcom/build-macos first (see tools/macos/configure.sh)"; exit 1; }
+# Hosted Macs may lack accelerated OpenGL. Check both filter routes here.
+# Run check_iso_display.py with --presentation on hardware for IOSurface.
+python3 "$ROOT/tools/ci/check_iso_display.py" "$B" --filters
 rm -rf "$R"
 mkdir -p "$C/MacOS" "$C/Frameworks" "$C/Resources/data" "$C/Resources/mods" "$R/licenses"
 mkdir -p "$R/docs"

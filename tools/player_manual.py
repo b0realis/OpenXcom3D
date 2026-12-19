@@ -235,7 +235,7 @@ CHAPTERS = [
     ('speed', 'Image quality and frame rate',
      'Resolution and render scale affect the amount of work needed for a frame. The Geoscape and Battlescape scales also affect the size of the interface. Check which setting you are changing.',
      'performance-panel.png', 'The upper-left line reports a test scene. Compare frame times on your own machine at the same spot in a save.', [
-         ('Measure', 'Press F7 to cycle compact FPS, performance details and off. The line gives average frame time, renderer, resolution and effective scale. Around 16.7 ms means 60 FPS and 33.3 ms means 30.'),
+         ('Measure', 'Press F7 twice for frame time, resolution and scale. GPU DIRECT keeps the frame on the GPU. GPU READBACK copies it to the CPU for display. A frame time of 16.7 ms means 60 FPS.'),
          ('GPU detail', 'Medium uses Display at 67% render scale. High uses 100% and adds lighting effects. If motion slows, try Auto or a lower render scale before reducing the interface size.'),
          ('Large battles', 'In X-Piratez’s Chem Town, linked explosions can slow the simulation even at lower resolutions. Leave Instant chain explosions off to spread the work across frames.'),
          ('Steam Deck', 'The launcher targets 1280×800 handheld or 1920×1080 with a Full HD primary display. Restart after docking. Use --handheld or --1080p to force the output.'),

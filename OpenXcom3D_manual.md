@@ -414,7 +414,7 @@ The original hotkeys still work, except for W, A, S, D (on the map: the special 
 - L the suit light: the game's personal light, for the whole squad (the flashlight is F);
 - Tab next soldier, the 3D view looking through them, and **`** (left of 1, next to Tab) the one before (or click ◄ on the top bar);
 - M opens the full map on your soldier. Home looks straight ahead, the way the soldier faces.
-- F5 and F9 quick save and load. F7 cycles through compact FPS, performance details and off. The line moves below an open minimap or camera window. It shows average milliseconds per displayed frame, the active renderer (GPU, CPU or 2D), the view resolution and the effective render scale. A 1280×800 view at 67% casts roughly 858×536 rays before scaling up. Auto can vary the scale during play.
+- F5 and F9 quick save and load. F7 cycles through compact FPS, performance details and off. The line moves below an open minimap or camera window. It shows average milliseconds per displayed frame, the active renderer, the view resolution and the effective render scale. **GPU DIRECT** keeps the finished picture on the GPU. **GPU READBACK** copies it through the CPU for display. The CPU and 2D readings are unchanged. A 1280×800 view at 67% casts roughly 858×536 rays before scaling up. Auto can vary the scale during play.
 
 A key that can't do its job just now says why on the game's warning line: armor that can't fly, a fire mode the weapon doesn't have. With the game's Ctrl or Alt held (Ctrl+S and its other shortcuts) the keys are the game's, and W A S D don't walk. OXCE's **Ctrl+End** (its debug light: the light halved, then everything at full light, then back) lights the 3D view as it lights the map.
 
@@ -1060,6 +1060,10 @@ firstPerson:
       missions: [STR_MY_LUNAR_BASE]
       terrains: [MY_MOON]
 ```
+
+In 3DIso, gaps in space stations open onto the same dark background as the map edges. Switch to first person to see the stars and, in orbit, the Earth below.
+
+On coastal maps, the renderer checks each edge separately. If open sea reaches that edge and water including shallows covers more than 40% of it, the sea continues to the horizon across that whole side. Narrower rivers keep their banks. These extensions only affect the scenery outside the playable map.
 
 ### The item table
 

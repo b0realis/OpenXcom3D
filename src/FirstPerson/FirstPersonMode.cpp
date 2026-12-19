@@ -3987,7 +3987,8 @@ bool FirstPersonMode::blit()
 			if (inset && inset->getVisible())
 				y = std::max(y, inset->getY() + inset->getHeight() + 2);
 		}
-		counter->setView(view->renderedOnGpu() ? "GPU" : "CPU", view->getWidth(), view->getHeight(), view->renderedScale(), toScreenY(y));
+		const char *output = view->directFrame() ? "GPU DIRECT" : (view->renderedOnGpu() ? "GPU READBACK" : "CPU");
+		counter->setView(output, view->getWidth(), view->getHeight(), view->renderedScale(), toScreenY(y));
 	};
 	// The Live command feed: the whole screen is its (the 3D view in its window, see blitFeed).
 	if (feedShown())
@@ -5318,7 +5319,7 @@ void FirstPersonMode::updateIsoView()
 	FirstPersonGpu *const isoGpu = readyFirstPersonGpu();
 	const bool cardWhole = cardWholeAsked && show && !dump && Options::fpsRenderer == 1 && _isoVoxelShare >= 1.0 && _isoExtrasOn
 		&& (_isoExtras & FirstPersonView::IsoExtraEffects) && isoGpu;
-	const bool cardShown = cardWhole && isoGpu->sharesContext() && FirstPerson::canPresentOnCard();
+	const bool cardShown = cardWhole && isoGpu->canPresentDirect() && FirstPerson::canPresentOnCard();
 	_isoView->setIsoOnCard(cardWhole);
 	if (cardShown) _isoView->setWantsTrueColor(true); // (the card puts frames together in full colour only, at any 3DIso resolution)
 	// (the map's overlay pass only for the processor's frames on the map's slant: on the card, 3DIso's own marks, as turned)

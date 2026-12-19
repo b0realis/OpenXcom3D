@@ -6649,7 +6649,7 @@ bool FirstPersonView::isDoorMoving(const Position &pos, int part)
  * - the water: where a floor of the mod's water (RuleFirstPerson::isWater: TFTD's sea, the big
  *   mods' copy of it, the sea round TFTD's ships among their parts) reaches
  *   the border, the sea goes on beyond that stretch of it, the most common water floor of the
- *   ring (an island's shore runs on out of the map, the sea round a ship); the ground runs on
+ *   ring. A coast over 40% water has open sea beyond the whole side. Otherwise the ground runs on
  *   past the rest, but for a stretch at most NarrowLandMost tiles wide between water on both sides (a pier, a dock
  *   reaching the edge), which has the sea beyond it too. A ring of water alone (round a ship) is the ground too. The sea's colours
  *   for its waves (see waterColor) come from that floor's top, or with no water at the edge
@@ -6789,13 +6789,30 @@ void FirstPersonView::chooseGround()
 	// water is (by the tile's x and y).
 	std::map<const MapData*, int> floorCounts, waterCounts;
 	_waterAtEdge.assign(mapSizeX * mapSizeY, 0);
+	// #404. Measure each coast before filling pier gaps. Count shallows
+	// alongside sea tiles, but never turn an inland pond into an ocean.
+	struct Coast
+	{
+		int wet = 0;
+		bool sea = false;
+		void count(const VoxelModel &model)
+		{
+			if (model.water || model.stillWater) ++wet;
+			if (model.water) sea = true;
+		}
+	} north, south, west, east;
 	forEachRingTile(std::min(_surfaceLevel, mapSizeZ - 1), [&](const Tile *tile)
 	{
 		if (const MapData *floor = tile->getMapData(O_FLOOR))
 		{
-			const bool water = getModel(floor)->water;
-			(water ? waterCounts : floorCounts)[floor]++;
-			_waterAtEdge[tile->getPosition().y * mapSizeX + tile->getPosition().x] = water;
+			const VoxelModel &model = *getModel(floor);
+			(model.water ? waterCounts : floorCounts)[floor]++;
+			const Position at = tile->getPosition();
+			if (model.water) _waterAtEdge[at.y * mapSizeX + at.x] = SeaBeyondX | SeaBeyondY;
+			if (at.y == 0) north.count(model);
+			if (at.y == mapSizeY - 1) south.count(model);
+			if (at.x == 0) west.count(model);
+			if (at.x == mapSizeX - 1) east.count(model);
 		}
 	});
 
@@ -6803,24 +6820,31 @@ void FirstPersonView::chooseGround()
 	// dock reaching the edge: TFTD's ports), has the sea beyond it too: the ground ran on beyond it to the horizon as a
 	// strip across the sea (a player, GitHub issue #291: "Docks extension into the ether looks....WEIRD....like a train
 	// track across the sea?"). A wider stretch is land: the shore runs on.
-	auto closeNarrowLand = [&](int count, auto at)
+	auto extendCoast = [&](const Coast &coast, int count, Uint8 direction, auto at)
 	{
+		if (!coast.sea) return;
+		if (5 * coast.wet > 2 * count) // strictly more than 40%
+		{
+			for (int i = 0; i < count; ++i) _waterAtEdge[at(i)] |= direction;
+			return;
+		}
+		auto water = [&](int i) { return (_waterAtEdge[at(i)] & direction) != 0; };
 		for (int start = 0; start < count;)
 		{
-			if (_waterAtEdge[at(start)]) { ++start; continue; }
+			if (water(start)) { ++start; continue; }
 			int end = start;
-			while (end < count && !_waterAtEdge[at(end)]) ++end;
+			while (end < count && !water(end)) ++end;
 			if (start > 0 && end < count && end - start <= NarrowLandMost)
 			{
-				for (int i = start; i < end; ++i) _waterAtEdge[at(i)] = 1;
+				for (int i = start; i < end; ++i) _waterAtEdge[at(i)] |= direction;
 			}
 			start = end;
 		}
 	};
-	closeNarrowLand(mapSizeX, [&](int x) { return x; });
-	closeNarrowLand(mapSizeX, [&](int x) { return (mapSizeY - 1) * mapSizeX + x; });
-	closeNarrowLand(mapSizeY, [&](int y) { return y * mapSizeX; });
-	closeNarrowLand(mapSizeY, [&](int y) { return y * mapSizeX + mapSizeX - 1; });
+	extendCoast(north, mapSizeX, SeaBeyondY, [&](int x) { return x; });
+	extendCoast(south, mapSizeX, SeaBeyondY, [&](int x) { return (mapSizeY - 1) * mapSizeX + x; });
+	extendCoast(west, mapSizeY, SeaBeyondX, [&](int y) { return y * mapSizeX; });
+	extendCoast(east, mapSizeY, SeaBeyondX, [&](int y) { return y * mapSizeX + mapSizeX - 1; });
 
 	// Of each, the most common one with a model that lies on the ground (a ghost never does).
 	auto commonest = [&](const std::map<const MapData*, int> &counts) -> const VoxelModel*
@@ -6872,7 +6896,7 @@ void FirstPersonView::chooseGround()
 	// ALL out of bounds tiles water"; the liner's well by the spawn is open to the edge in the original map too, between its
 	// stern walls, and its deck's floor had run on to the horizon like a calm sea). Every ring tile at the surface is water
 	// beyond; a deck (a floor, not water) on the north or west border without a wall on that border (where a map keeps a
-	// tile's outer walls) is marked 2: the hull stands there on the border, in the colours of the commonest wall the decks
+	// tile's outer walls) is marked ShipHull: the hull stands there on the border, in the colours of the commonest wall the decks
 	// have on the border, see-through where that wall is (a railing). Decks with no wall on the border anywhere: none.
 	_hullModel = nullptr;
 	if (!_enclosed && !inSpace && seaModel && _save->getMod()->getFirstPerson().isSeaMission(_save->getMissionType()))
@@ -6883,7 +6907,7 @@ void FirstPersonView::chooseGround()
 		{
 			const Position at = tile->getPosition();
 			const int index = at.y * mapSizeX + at.x;
-			_waterAtEdge[index] = 1;
+			_waterAtEdge[index] = SeaBeyondX | SeaBeyondY;
 			const MapData *floor = tile->getMapData(O_FLOOR);
 			if (!floor || getModel(floor)->water) return;
 			bool gap = false;
@@ -6908,7 +6932,7 @@ void FirstPersonView::chooseGround()
 		}
 		if (_hullModel)
 		{
-			for (const int index : gaps) _waterAtEdge[index] = 2;
+			for (const int index : gaps) _waterAtEdge[index] |= ShipHull;
 			// (its face: the first coloured voxel looking into the wall, along its thin side, at each spot up and along it)
 			for (int z = 0; z < 24; ++z)
 				for (int u = 0; u < 16; ++u)

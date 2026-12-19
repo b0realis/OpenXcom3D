@@ -19,8 +19,8 @@ view = (root / "src/FirstPerson/FirstPersonView.h").read_text()
 start = view.index("bool cardOnCard(")
 card_on_card = view[start:view.index("\n\t}", start) + 3]
 
-def inline_method(name):
-    line = next(line.strip() for line in view.splitlines() if line.strip().startswith("void " + name + "("))
+def inline_method(name, result="void"):
+    line = next(line.strip() for line in view.splitlines() if line.strip().startswith(result + " " + name + "("))
     assert "{" in line and line.endswith("}"), name
     return line
 
@@ -64,7 +64,7 @@ struct FirstPersonView : Surface {
     unsigned _cardTexture=0, _cardGeneration=0;
     void *_cardFence=nullptr;
     bool isoOnCard() const { return onCard; }
-''' + card_on_card + "\n" + inline_method("discardPicture") + r'''
+''' + inline_method("directFrame", "bool") + "\n" + card_on_card + "\n" + inline_method("discardPicture") + r'''
     bool gpu=true, full=true, _cardStarted=false;
     int starts=0;
     bool shown() const { return visible; }
@@ -196,7 +196,7 @@ void checkFrozenCamera() {
     }
     ++generation;
     unsigned texture=0; void *fence=nullptr;
-    require(!camera.cardOnCard(texture,fence),"Camera reused a texture after GPU reset");
+    require(!camera.directFrame() && !camera.cardOnCard(texture,fence),"Camera reused a texture after GPU reset");
     camera._cardOnCard=camera._hasTrueColor=camera._hasCardPicture=true;
     camera._cardGeneration=generation;
     camera.discardPicture();

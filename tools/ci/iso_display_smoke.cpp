@@ -83,6 +83,9 @@ FIELD(_isoFullShown, std::vector<Uint32>);
 FIELD(_particles, FirstPersonParticles);
 FIELD(_save, SavedBattleGame*);
 FIELD(_groundChosen, bool);
+FIELD(_waterAtEdge, std::vector<Uint8>);
+FIELD(_groundModel, const FirstPersonView::VoxelModel *);
+FIELD(_waterModel, const FirstPersonView::VoxelModel *);
 FIELD(_topLining, std::vector<Uint8>);
 FIELD(_depthBuffer, std::vector<float>);
 FIELD(_isoKeys, std::vector<Uint32>);
@@ -187,6 +190,8 @@ struct TileSheet { friend auto member(TileSheet); };
 template struct AutoAccess<TileSheet, &MapDataSet::_surfaceSet>;
 struct DoorModel { friend auto member(DoorModel); };
 template struct AutoAccess<DoorModel, &FirstPersonView::getModel>;
+struct ChooseGround { friend auto member(ChooseGround); };
+template struct AutoAccess<ChooseGround, &FirstPersonView::chooseGround>;
 struct EvenSeams { friend auto member(EvenSeams); };
 template struct AutoAccess<EvenSeams, &FirstPersonView::evenTerrainSeams>;
 struct TileCache { friend auto member(TileCache); };
@@ -428,6 +433,47 @@ static void checkTerrainJoins(Game &game)
 		save.getTile(source)->setMapData(&deck,0,0,O_FLOOR);
 		snapshot();
 		require(paint()==99,"New deck did not refresh its neighbour");
+	}
+	// #404. The north side qualifies, the south is exactly 40%, the
+	// west is an inland pond and the east has a four-tile pier.
+	{
+		Language language;
+		SavedBattleGame save(game.getMod(), &language, true);
+		save.initMap(20, 10, 1);
+		MapData pond(&outside);
+		pond.setLoftID(2, 0);
+		for (int f=0; f<8; ++f) pond.setSprite(f, 2);
+		for (int i=0; i<200; ++i) save.getTile(i)->setMapData(&ground, 0, 0, O_FLOOR);
+		for (int i=1; i<=8; ++i)
+		{
+			save.getTile(i)->setMapData(&deck, 0, 0, O_FLOOR);
+			save.getTile(180+i)->setMapData(&deck, 0, 0, O_FLOOR);
+			save.getTile(i*20)->setMapData(&pond, 0, 0, O_FLOOR);
+		}
+		save.getTile(9)->setMapData(&pond, 0, 0, O_FLOOR);
+		for (int y : {2,7}) save.getTile(y*20+19)->setMapData(&deck, 0, 0, O_FLOOR);
+		FirstPersonView view(&game,128,72,0,0);
+		view.setSavedBattleGame(&save);
+		auto model = [&](MapData &data) {
+			return const_cast<FirstPersonView::VoxelModel *>((view.*member(DoorModel{}))(&data,-1,false,false));
+		};
+		model(deck)->water = true;
+		model(pond)->stillWater = 1;
+		(view.*member(ChooseGround{}))();
+		const auto &mask = view.*member(_waterAtEdge{});
+		require(view.*member(_waterModel{}) == model(deck), "Missing water model");
+		for (int x=0; x<20; ++x)
+		{
+			require(mask[x] & SeaBeyondY, "Water stopped in the middle of a coast");
+			require(bool(mask[180+x] & SeaBeyondY) == (x>=1 && x<=8), "Expanded a river at exactly 40%");
+		}
+		for (int y=0; y<10; ++y)
+		{
+			require(!(mask[y*20] & SeaBeyondX), "Ocean leaked around a corner or out of a pond");
+			require(bool(mask[y*20+19] & SeaBeyondX) == (y>=2 && y<=7), "Lost pier or widened coast");
+		}
+		require(save.getTile(12)->getMapData(O_FLOOR)==&ground, "Changed playable coastline");
+		std::cout << "COAST_OK: independent sides, 40% boundary, shallow water, pond, pier and corners\n";
 	}
 	Options::fpsObstacleFlash=flash;
 	outside.*member(TileSheet{})=nullptr;
@@ -2691,6 +2737,118 @@ struct OutsideMap { friend auto member(OutsideMap); };
 template struct AutoAccess<OutsideMap, &FirstPersonView::colorOutsideMap>;
 struct OpenSky { friend auto member(OpenSky); };
 template struct AutoAccess<OpenSky, &FirstPersonView::openSky>;
+struct BattleSky { friend auto member(BattleSky); };
+template struct AutoAccess<BattleSky, &FirstPersonView::_sky>;
+struct CastScene { friend auto member(CastScene); };
+template struct AutoAccess<CastScene, &FirstPersonView::castAllRays>;
+
+// #403. Empty space on both sides of a station's map boundary must
+// match, while a perspective camera still sees the Earth below it.
+static void checkOrbitalVoid(FirstPersonView &view, FirstPersonGpu *gpu)
+{
+	auto &sky = view.*member(BattleSky{});
+	auto &colors = view.*member(Colours{});
+	const auto savedSky = sky;
+	auto &flags = view.*member(TileFlags{});
+	const auto savedFlags = flags;
+	const auto savedColors = colors;
+	std::fill(flags.begin(), flags.end(), 0);
+	const int w = view.getWidth(), h = view.getHeight();
+	std::vector<Uint8> image(w*h), glow(w*h);
+	std::vector<float> depth(w*h);
+	FirstPersonGpu::Output out{};
+	out.color = image.data(); out.depth = depth.data(); out.glow = glow.data(); out.colorPitch = w;
+	(view.*member(_depthBuffer{})).resize(w*h);
+	(view.*member(_glowMask{})).resize(w*h);
+	(view.*member(_isoKeys{})).resize(w*h);
+	(view.*member(_isoMarkDepth{})).resize(w*h);
+	colors.earth[0] = colors.earth[1] = colors.earth[2] = colors.earth[3] = 200;
+	colors.star = colors.faintStar = 200;
+	view.setIsoVoxelArt(true);
+	auto check = [&](bool earth) {
+		FirstPersonGpu::Frame frame{};
+		FirstPersonViewGpuAccess::fillFrame(view, frame, 1);
+		frame.samples = frame.rayScale = 1;
+		require(gpu->castRays(frame, out, nullptr), "Could not render orbital fixture");
+		Options::fpsRenderer = 0;
+		(view.*member(CastScene{}))();
+		Options::fpsRenderer = 1;
+		if (earth)
+		{
+			require(view.getPixel(w/2,h/2) == 200 && image[(h/2)*w+w/2] == 200, "Lost the first-person Earth");
+			return;
+		}
+		for (int y=0; y<h; ++y) for (int x=0; x<w; ++x)
+		{
+			require(!view.getPixel(x,y), "CPU painted an orbital floor");
+			require(!image[y*w+x], "GPU painted an orbital floor");
+		}
+	};
+	using Sky = std::decay_t<decltype(sky)>;
+	for (auto space : {Sky::SkySpace, Sky::SkyOrbit})
+	{
+		sky = space;
+		for (double turn : {0.0, 37.0, 180.0})
+		{
+			view.setIsoTurn(turn); view.setIsoTilt(0);
+			view.setIsoCamera(144, 34, 0, 0, 0);
+			check(false);
+		}
+	}
+	const double eye[] = {32,32,12};
+	view.setFlightCamera(eye, 45, -70, 0.6, 24, nullptr, 1);
+	view.setFlightUnknownDark(1); check(false);
+	view.setFlightUnknownDark(0); check(true);
+	view.setIsoVoxelArt(false);
+	colors = savedColors;
+	sky = savedSky;
+	flags = savedFlags;
+	std::cout << "ORBITAL_VOID_OK: map angle, rotations, flight and first person, CPU and GPU\n";
+}
+
+// #404. Two rays reaching the same corner tile, one crossing a wet
+// north boundary and the other a dry west boundary.
+static void checkCoastRays(FirstPersonView &view, FirstPersonGpu *gpu)
+{
+	auto &tiles = view.*member(TileViews{});
+	auto &mask = view.*member(_waterAtEdge{});
+	auto *land = tiles[0].part[O_FLOOR];
+	FirstPersonView::VoxelModel sea = *land;
+	sea.water = true;
+	for (auto &row : sea.color[0]) std::fill(std::begin(row), std::end(row), 160);
+	tiles[1].part[O_FLOOR] = &sea;
+	view.*member(_groundModel{}) = land;
+	view.*member(_waterModel{}) = &sea;
+	mask.assign(16, 0);
+	mask[0] = SeaBeyondY;
+	const bool discreet = Options::fpsDiscreetEdge;
+	Options::fpsDiscreetEdge = true;
+	const int w = view.getWidth(), h = view.getHeight();
+	std::vector<Uint8> image(w*h), glow(w*h);
+	std::vector<float> depth(w*h);
+	FirstPersonGpu::Output out{};
+	out.color = image.data(); out.depth = depth.data(); out.glow = glow.data(); out.colorPitch = w;
+	for (int axis : {0, 1})
+	{
+		FirstPersonGpu::Frame frame{};
+		FirstPersonViewGpuAccess::fillFrame(view, frame, 1);
+		frame.maxDistance = 2048; frame.samples = frame.rayScale = 1;
+		frame.eye[0] = frame.eye[1] = 8; frame.eye[2] = 18;
+		frame.forward[axis] = -0.8f; frame.forward[1-axis] = 0; frame.forward[2] = -0.6f;
+		float distance;
+		const int cpu = (view.*member(OutsideMap{}))(frame.eye, frame.forward, 10, axis, w/2, h/2, distance);
+		require(gpu->castRays(frame,out,nullptr), "Coast rays failed");
+		const int group = axis ? 160 : 96;
+		require((cpu & 240) == group, "CPU chose the adjacent coast");
+		require((image[(h/2)*w+w/2] & 240) == group, "GPU chose the adjacent coast");
+	}
+	Options::fpsDiscreetEdge = discreet;
+	mask.clear();
+	tiles[1].part[O_FLOOR] = land;
+	view.*member(_groundModel{}) = view.*member(_waterModel{}) = nullptr;
+	gpu->forgetModels();
+	std::cout << "COAST_RAYS_OK: CPU and GPU agree on land and sea at a shared corner\n";
+}
 
 // A cabin and open deck side by side on the four-by-four test map (#354).
 // The camera, weather, CPU and card must agree on which one is covered.
@@ -2779,6 +2937,7 @@ static void checkGpuBackground(FirstPersonView &view)
 	view.setPalette(palette);
 	if (width == 128)
 	{
+		checkCoastRays(view, gpu);
 		checkCabinRoof(view, gpu);
 		checkHullMirror(view, gpu);
 		checkScopeImage(view, gpu);
@@ -2825,6 +2984,7 @@ static void checkGpuBackground(FirstPersonView &view)
 	checkIsoRenderScale(view);
 	view.setIsoExtras(FirstPersonView::IsoExtraDisplay | FirstPersonView::IsoExtraTrueColour);
 	view.setWantsTrueColor(true);
+	if (width == 128) checkOrbitalVoid(view, gpu);
 	std::vector<Uint8> color(pixels), glow(pixels), bytes(1, 0), empty(pixels, 0);
 	std::vector<float> depth(pixels);
 	std::vector<Uint32> full(pixels), reference(pixels);

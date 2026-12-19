@@ -77,7 +77,7 @@ KEYS = [
         ('<kbd>Shift</kbd>+<kbd>Q</kbd>', 'Open the <a href="#wheel">command wheel</a> in 1.20.', 'Move to a sector and click. Click the centre, right-click or press Esc to cancel.'),
         ('<kbd>Ctrl</kbd>+<kbd>B</kbd>', 'Reopen the mission briefing on the map.', ''),
         ('<kbd>Ctrl</kbd>+<kbd>H</kbd>', 'Read the hit log.', 'Ctrl+Alt+H opens the turn diary.'),
-        ('<kbd>F7</kbd>', 'Show FPS. In 1.20, cycle through compact FPS, performance details and off.', 'The upper-left line shows average frame time, the active renderer, view resolution and effective render scale. Auto can change the scale during play. The line moves below an open minimap or camera window.'),
+        ('<kbd>F7</kbd>', 'Show FPS. In 1.20, cycle through compact FPS, performance details and off.', 'The upper-left line shows frame time, renderer, view resolution and effective scale. GPU DIRECT keeps the finished frame on the GPU. GPU READBACK copies it through the CPU. Try Disabled under Display filter to avoid software scaling. Auto can change the scale during play. The line moves below an open minimap or camera window.'),
     ]),
     ('3DIso', [
         ('<kbd>F11</kbd> or the axis button', 'At the original angle and size, switch between 3D and original art for this battle. From a rotated, tilted, zoomed or free-camera view, reset the view first, keeping the chosen art.', 'The <i>3DIso art</i> setting chooses the starting art for new battles.'),

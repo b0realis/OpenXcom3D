@@ -1852,7 +1852,7 @@ Uint8 FirstPersonView::colorOutsideMap(const float rayOrigin[3], const float ray
 		const int mapSizeX = _save->getMapSizeX();
 		const int edgeX = std::clamp((int)std::floor(exitPoint[0] / Position::TileXY), 0, mapSizeX - 1);
 		const int edgeY = std::clamp((int)std::floor(exitPoint[1] / Position::TileXY), 0, _save->getMapSizeY() - 1);
-		if (_waterAtEdge[edgeY * mapSizeX + edgeX] == 2)
+		if (_waterAtEdge[edgeY * mapSizeX + edgeX] & ShipHull)
 		{
 			const int face = exitAxis * 2 + (rayDirection[exitAxis] > 0.0f ? 1 : 0);
 			const Uint8 color = _hullModel ? _hullFace[std::clamp((int)std::floor(exitPoint[2]) - _surfaceLevel * 24, 0, 23)][(int)std::floor(alongBorder) & 15] : 0;
@@ -1917,9 +1917,10 @@ Uint8 FirstPersonView::colorOutsideMap(const float rayOrigin[3], const float ray
 			if (_waterModel)
 			{
 				const int mapSizeX = _save->getMapSizeX();
-				const int edgeX = std::clamp((int)std::floor(groundX / Position::TileXY), 0, mapSizeX - 1);
-				const int edgeY = std::clamp((int)std::floor(groundY / Position::TileXY), 0, _save->getMapSizeY() - 1);
-				if (_waterAtEdge[edgeY * mapSizeX + edgeX]) ground = _waterModel;
+				const int x = (int)std::floor(groundX / Position::TileXY), y = (int)std::floor(groundY / Position::TileXY);
+				const int edgeX = std::clamp(x, 0, mapSizeX - 1), edgeY = std::clamp(y, 0, _save->getMapSizeY() - 1);
+				const int beyond = (x != edgeX ? SeaBeyondX : 0) | (y != edgeY ? SeaBeyondY : 0);
+				if (_waterAtEdge[edgeY * mapSizeX + edgeX] & beyond) ground = _waterModel;
 			}
 			// The model repeats every tile: the colour of its top layer (layer 1, or layer 0
 			// where layer 1 is empty) at that spot; the sea's waves (see waterColor). Lit like
@@ -2537,6 +2538,11 @@ void FirstPersonView::renderRows()
 			ShadeDetail shading;
 			// (3DIso, turned or not: under its lowest level shown nothing, as "single layer" has it on the map)
 			const bool belowShown = (_iso || _isoTurned) && _isoLowLevel > 0 && rayEnd == RAY_HIT && origin[2] + rayDirection[2] * hit.t < _isoLowLevel * 24.0f - 0.01f;
+			// Match the shader's aroundBlack only when a ray misses terrain.
+			auto mapBackground = [&] {
+				return _iso || _isoTurned || (_flight && _flightUnknownDark > 0.0f
+					&& dither(blockColumn + 2, blockRow + 3) < _flightUnknownDark);
+			};
 			switch (belowShown ? RAY_SIDE : rayEnd)
 			{
 			case RAY_HIT:
@@ -2546,7 +2552,7 @@ void FirstPersonView::renderRows()
 				break;
 			case RAY_SIDE:
 				// Out through the map's side: the border tape, the ground beyond, or the sky.
-				if (_iso || _isoTurned || (_flight && _flightUnknownDark > 0.0f && dither(blockColumn + 2, blockRow + 3) < _flightUnknownDark)) { color = 0; distanceAlongRay = Infinity; break; }
+				if (mapBackground()) { color = 0; distanceAlongRay = Infinity; break; }
 				color = colorOutsideMap(origin, rayDirection, tEnd, endAxis, blockColumn, blockRow, distanceAlongRay);
 				break;
 			case RAY_FAR:
@@ -2561,7 +2567,9 @@ void FirstPersonView::renderRows()
 				// space, space (and in orbit the Earth far below).
 				if (_sky == SkySpace || _sky == SkyOrbit)
 				{
-					color = skyColor(rayDirection, blockColumn, blockRow);
+					// #403. Parallel rays all sample the same cloud or sea pixel.
+					// Empty space matches the sides of the map, including the flight fade.
+					color = mapBackground() ? 0 : skyColor(rayDirection, blockColumn, blockRow);
 					distanceAlongRay = Infinity;
 					break;
 				}
@@ -2573,7 +2581,7 @@ void FirstPersonView::renderRows()
 			}
 			default:
 				// Out through the top: the ground below the map's edge can still be in sight.
-				if (_isoTurned || (_flight && _flightUnknownDark > 0.0f && dither(blockColumn + 2, blockRow + 3) < _flightUnknownDark)) { color = 0; distanceAlongRay = Infinity; break; } // (as the shader: 3DIso's black round the map)
+				if (mapBackground()) { color = 0; distanceAlongRay = Infinity; break; }
 				color = colorOutsideMap(origin, rayDirection, tEnd, 2, blockColumn, blockRow, distanceAlongRay);
 				break;
 			}

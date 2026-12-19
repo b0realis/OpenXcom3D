@@ -30216,7 +30216,7 @@ index 72a9319ec..7ded0edf2 100644
  	void think() override;
  };
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 839f80345..777a788aa 100644
+index 839f80345..403c2d5ca 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -441,10 +441,66 @@ set ( rapidyaml_src
@@ -30286,7 +30286,7 @@ index 839f80345..777a788aa 100644
      ${engine_src}
      ${geoscape_src}
      ${interface_src}
-@@ -627,7 +683,10 @@ if (WIN32)
+@@ -627,7 +683,13 @@ if (WIN32)
    set(WIN32_LIBS imagehlp dbghelp)
  endif(WIN32)
  
@@ -30295,6 +30295,9 @@ index 839f80345..777a788aa 100644
 +find_package ( Threads REQUIRED )
 +
 +target_link_libraries ( openxcom ${system_libs} ${PKG_DEPS_LDFLAGS} ${EXTRA_XCOM_LIBS} ${WIN32_LIBS} Threads::Threads ${CMAKE_DL_LIBS} )
++if ( APPLE AND OXCE_FIRSTPERSON )
++	target_link_libraries ( openxcom "-framework IOSurface" "-framework CoreFoundation" )
++endif()
  
  # Pack libraries into bundle and link executable appropriately
  if ( APPLE AND CREATE_BUNDLE )
@@ -31188,7 +31191,7 @@ index a08796ced..55b85104b 100644
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
 +OPT SDLKey keyFpsNextFireMode, keyFpsModeSnap, keyFpsModeAimed, keyFpsModeAuto, keyFpsSwitchHand, keyFpsUp, keyFpsDown, keyFpsOpenDoor, keyFpsFlare, keyFpsFlight, keyFpsTurret, keyFpsJump, keyFpsEmergencyClimb, keyFpsNightVision, keyFpsAkimbo, keyFpsTurnLeft, keyFpsTurnRight, keyFpsHideHud, keyFpsLeanHold, keyFpsLeanLeftOwn, keyFpsLeanRightOwn, keyFpsZoom, keyFpsRange, keyFpsFlashlight, keyFpsNextMode, keyFpsSprint, keyFpsEnPassant, keyFpsShowFacing, keyFpsAkimboStyle, keyFpsGrabItem, keyFpsIsoToggle, keyFpsIsoArt, keyFpsIsoEffects, keyFpsIsoZoomIn, keyFpsIsoZoomOut, keyFpsIsoTurnLeft, keyFpsIsoTurnRight, keyFpsIsoTiltFlatter, keyFpsIsoTiltSteeper, keyFpsIsoReset, keyFpsIsoFree, keyFpsSafePath;
 diff --git a/src/Engine/Screen.cpp b/src/Engine/Screen.cpp
-index ae9083dcb..acdb3888b 100644
+index ae9083dcb..0a735c41a 100644
 --- a/src/Engine/Screen.cpp
 +++ b/src/Engine/Screen.cpp
 @@ -17,6 +17,7 @@
@@ -31299,7 +31302,7 @@ index ae9083dcb..acdb3888b 100644
  	makeVideoFlags();
  
  	if (!_surface || (_surface->format->BitsPerPixel != _bpp ||
-@@ -350,10 +392,22 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -350,10 +392,26 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  	}
  	SDL_SetColorKey(_surface.get(), 0, 0); // turn off color key!
  
@@ -31318,12 +31321,16 @@ index ae9083dcb..acdb3888b 100644
  
 +#ifndef __NO_OPENGL
 +		// Release the screen and post-filter textures while their context is current.
-+		if (flagsBefore & SDL_OPENGL) glOutput.term();
++		if (flagsBefore & SDL_OPENGL)
++		{
++			FirstPerson::releaseDisplay();
++			glOutput.term();
++		}
 +#endif
  #if defined __linux__ || defined _WIN32 || defined  __CYGWIN__
  		// Workaround for segfault when switching to opengl
  		if ((oldFlags & SDL_OPENGL) != (_flags & SDL_OPENGL))
-@@ -374,7 +428,12 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -374,7 +432,12 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  			SDL_SetCursor(SDL_CreateCursor(&cursor, &cursor, 1,1,0,0));
  		}
  #endif
@@ -31336,7 +31343,7 @@ index ae9083dcb..acdb3888b 100644
  		if (_screen == 0)
  		{
  			Log(LOG_ERROR) << SDL_GetError();
-@@ -384,11 +443,20 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -384,11 +447,20 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  			{
  				if (_flags & SDL_OPENGL)
  				{
@@ -31352,27 +31359,36 @@ index ae9083dcb..acdb3888b 100644
  		}
 +		if (unfilteredGL)
 +		{
-+			Log(LOG_INFO) << "OpenXcom3D: unfiltered Steam Deck output through OpenGL";
++			Log(LOG_INFO) << "OpenXcom3D: unfiltered GPU output through OpenGL";
 +		}
  		Log(LOG_INFO) << "Display set to " << getWidth() << "x" << getHeight() << "x" << (int)_screen->format->BitsPerPixel << ".";
  	}
  	else
-@@ -482,8 +550,12 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -482,15 +554,14 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  #ifndef __NO_OPENGL
  		OpenGL::checkErrors = Options::checkOpenGLErrors;
  		glOutput.init(_baseWidth, _baseHeight);
 -		glOutput.linear = Options::useOpenGLSmoothing; // setting from shader file will override this, though
 -		if (!noShaders && FileMap::fileExists(Options::useOpenGLShader))
+-		{
+-			if (!glOutput.set_shader(Options::useOpenGLShader.c_str()))
+-			{
+-				Options::useOpenGLShader = "";
+-			}
+-		}
+-		glOutput.setVSync(Options::vSyncForOpenGL);
 +		glOutput.linear = !unfilteredGL && Options::useOpenGLSmoothing; // setting from shader file will override this, though
-+		if (unfilteredGL)
-+		{
-+			glOutput.set_shader(nullptr); // No shader, including one remembered from a previous filter.
-+		}
-+		else if (!noShaders && FileMap::fileExists(Options::useOpenGLShader))
- 		{
- 			if (!glOutput.set_shader(Options::useOpenGLShader.c_str()))
- 			{
-@@ -637,7 +709,7 @@ bool Screen::useOpenGL()
++		// init() creates an empty program. Drop it even when the saved
++		// shader is missing, otherwise the first flip uses an unlinked program.
++		if (unfilteredGL || noShaders || !FileMap::fileExists(Options::useOpenGLShader))
++			glOutput.set_shader(nullptr);
++		else if (!glOutput.set_shader(Options::useOpenGLShader.c_str()))
++			Options::useOpenGLShader.clear();
++		glOutput.setVSync(!unfilteredGL && Options::vSyncForOpenGL);
+ #endif
+ 	}
+ 
+@@ -637,7 +708,7 @@ bool Screen::useOpenGL()
  #ifdef __NO_OPENGL
  	return false;
  #else
@@ -32752,7 +32768,7 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..4f636e35c
+index 000000000..60f3fda71
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
 @@ -0,0 +1,3787 @@
@@ -34487,7 +34503,7 @@ index 000000000..4f636e35c
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsCustomPreset", &fpsCustomPreset, "", "", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsPresetTables", &fpsPresetTables, 0, "", category)); // (which tables of presets the profile has seen: see settlePresets; unlisted)
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsLastInstallWarning", &lastInstallWarning, ""));
-+	options.push_back(OptionInfo(OPTION_OTHER, "fpsOpenGLOutputSet", &fpsOpenGLOutputSet, false, "", category)); // (the OpenGL output switched on for the GPU renderer, once: see FirstPerson::beforeDisplay; unlisted)
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsOpenGLOutputSet", &fpsOpenGLOutputSet, false, "", category)); // (legacy profile flag, no longer used to choose the presentation path)
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsCardCompiler", &fpsCardCompiler, "", "", category)); // (Mesa's compiler found right for the card and its driver, see FirstPersonGpu::Compiler; unlisted)
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsKeyDefaults", &fpsKeyDefaults, 0, "", category)); // (the defaults a profile from before was given, once each: see settleOptions; unlisted)
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsMapZoom", &fpsMapZoom, 0, "", category)); // (the tactical map's zoom as the player last had it; 0: not chosen yet; unlisted)
@@ -36545,10 +36561,10 @@ index 000000000..4f636e35c
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..5b07d4692
+index 000000000..de4447632
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,835 @@
+@@ -0,0 +1,834 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -36743,6 +36759,8 @@ index 000000000..5b07d4692
 +void flipFullColor(SDL_Surface *screen, SDL_Surface *display, int x, int y, int width, int height);
 +/// Zoom::flipWithZoom's hook, with the engine's OpenGL output: draws the view asked for over the window.
 +void presentAtFlipOpenGl(SDL_Surface *screen, int x, int y, int width, int height, int displayHeight);
++/// Forget window-local GL objects before SDL replaces the display.
++void releaseDisplay();
 +/// Whether a frame put together on the card may stay there for the window to show (the engine's OpenGL output, and showing
 +/// such a frame has not failed): see presentOnCard.
 +bool canPresentOnCard();
@@ -36758,11 +36776,7 @@ index 000000000..5b07d4692
 +/// FirstPersonGpu::noteWindowContext); else leaves SDL as it was. And Mesa's compiler as the options' verdict for the card
 +/// asks, before the window's screen is made (see FirstPersonGpu::beforeWindow).
 +void beforeWindowOpens(bool openGl);
-+/// Screen::resetDisplay's hook, before it takes the display's settings: with the GPU renderer the game's OpenGL output is
-+/// switched on, once (the frames are shown from the card only through it; not on a Mac, where they aren't yet), with the
-+/// shader nearest the scaler the player had; one the player switches off after stays off.
-+/// Returns true for an unfiltered Deck window. This uses GL for transport only,
-+/// leaving the saved filter and its shader selection alone.
++/// Select unfiltered GL output for GPU rendering without changing the saved filter.
 +bool beforeDisplay();
 +/// The same, after the window would not open: true if that was through EGL as asked (SDL is left to its own way after,
 +/// for good: try again).
@@ -37246,6 +37260,7 @@ index 000000000..5b07d4692
 +inline void flipFullColor(SDL_Surface *, SDL_Surface *, int, int, int, int) { }
 +inline bool filterComposedView() { return false; }
 +inline void presentAtFlipOpenGl(SDL_Surface *, int, int, int, int, int) { }
++inline void releaseDisplay() {}
 +inline bool canPresentOnCard() { return false; }
 +inline void grabAtFlipOpenGl(int, int) { }
 +inline void presentOnCard(unsigned, void *, const SDL_Surface *, int, const SDL_Color *) { }
@@ -39517,10 +39532,10 @@ index 000000000..9fbfbeb8f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..68e8a8e93
+index 000000000..6c7ea5647
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,6986 @@
+@@ -0,0 +1,7066 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -39596,13 +39611,19 @@ index 000000000..68e8a8e93
 +#if defined(__linux__) || defined(__APPLE__)
 +#include <dlfcn.h>
 +#endif
++#if defined(__linux__) && !defined(__ANDROID__)
++#include <unistd.h>
++#endif
 +#ifndef _WIN32
 +#include <pthread.h>
 +#endif
 +#include "../Engine/Logger.h"
 +#include "../Engine/Options.h"
-+#if defined(__linux__) && !defined(__ANDROID__)
-+#include "../Engine/Screen.h" // Effective output can be GL even with the Deck's filter disabled.
++#if !defined(__ANDROID__)
++#include "../Engine/Screen.h"
++#endif
++#if defined(__APPLE__) && !defined(__NO_OPENGL)
++#include "FirstPersonMacSurface.h"
 +#endif
 +#include "FirstPersonViewShared.h"
 +
@@ -39665,12 +39686,12 @@ index 000000000..68e8a8e93
 +#else
 +#define GL_FALLBACK(name)
 +#endif
-+#define GL_LOAD(result, name, arguments) \
++#define OXC_GL_LOAD(result, name, arguments) \
 +	Gl::name = (decltype(Gl::name))_getProcAddress("gl" #name); \
 +	GL_FALLBACK(name) \
 +	if (!Gl::name) { Log(LOG_WARNING) << "OpenXcom3D GPU: the driver has no gl" #name; all = false; }
-+	GL_FUNCTIONS(GL_LOAD)
-+#undef GL_LOAD
++	GL_FUNCTIONS(OXC_GL_LOAD)
++#undef OXC_GL_LOAD
 +	// (The ones it can do without: null where the driver has none, and nobody is told.)
 +#define GL_LOAD_OPTIONAL(result, name, arguments) \
 +	Gl::name = (decltype(Gl::name))_getProcAddress("gl" #name); \
@@ -40910,8 +40931,15 @@ index 000000000..68e8a8e93
 +	// and the frame.
 +	Gl::UInt presentProgram = 0, presentPalette = 0, presentFlameTint = 0;
 +	Uint32 presentPaletteSent = 0;
++#if defined(__APPLE__) && !defined(__NO_OPENGL)
++	MacFrameSurface *displayed = nullptr; // Points into presentTargets, used only on the window thread.
++#endif
++	bool directFailed = false; // Stay on readback after a driver rejects a transfer.
 +	struct PresentTargets
 +	{
++#if defined(__APPLE__) && !defined(__NO_OPENGL)
++		MacFrameSurface surface;
++#endif
 +		Gl::UInt color = 0, glow = 0, rayTrue = 0, rayColor = 0; // what drawEffects left
 +		Gl::UInt framebuffer = 0, frame = 0, overlay = 0;
 +	};
@@ -41275,13 +41303,16 @@ index 000000000..68e8a8e93
 +	}
 +	else
 +	{
-+		// On a new Deck profile the window would open on ACO before settleCompiler
-+		// recognises the affected Mesa releases. Switching only the renderer to LLVM
-+		// would then cost a full frame readback until the next launch. Check the
-+		// driver without building shaders, before SDL creates its OpenGL context.
++		// On affected Mesa drivers both contexts need LLVM from the start.
++		// Switching only the renderer later breaks sharing for the first
++		// session, including on a Deck launched as a regular Linux desktop.
 +		const char *deck = getenv("OXC3D_DECK_PROFILE"), *steam = getenv("SteamDeck");
-+		if (!kept.empty() || !Screen::useOpenGL() || !((deck && *deck == '1') || (steam && *steam == '1'))
++		const bool handheld = (deck && *deck == '1') || (steam && *steam == '1');
++		const char *direct = getenv("OPENXCOM3D_GPU_DIRECT");
++		if (!kept.empty() || !Screen::useOpenGL() || (direct && std::strcmp(direct, "0") == 0)
 +			|| getenv("OPENXCOM3D_GPU_DEVICE") || getenv("OPENXCOM3D_GPU_GLES")) return;
++		// Avoid opening a probe context on machines without the AMD driver.
++		if (!handheld && access("/sys/module/amdgpu", F_OK) != 0) return;
 +		GpuContext probe;
 +		if (!probe.create(0)) return;
 +		const CardCompiler card = cardCompiler(judgedName(probe));
@@ -44873,7 +44904,14 @@ index 000000000..68e8a8e93
 +		presentFresh = false;
 +	}
 +	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
-+	if (!kept.framebuffer)
++	// IOSurface supplies its own colour target. Allocate the regular
++	// target lazily if this view size ever switches to readback.
++#if defined(__APPLE__) && !defined(__NO_OPENGL)
++	const bool needsTexture = frame.pixels != nullptr;
++#else
++	const bool needsTexture = true;
++#endif
++	if (needsTexture && !kept.framebuffer)
 +	{
 +		Gl::GenFramebuffers(1, &kept.framebuffer);
 +		Gl::BindFramebuffer(Gl::FRAMEBUFFER, kept.framebuffer);
@@ -44883,15 +44921,16 @@ index 000000000..68e8a8e93
 +		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, (Gl::Int)Gl::NEAREST);
 +		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, (Gl::Int)Gl::NEAREST);
 +		Gl::FramebufferTexture2D(Gl::FRAMEBUFFER, Gl::COLOR_ATTACHMENT0, Gl::TEXTURE_2D, kept.frame, 0);
++		if (Gl::CheckFramebufferStatus(Gl::FRAMEBUFFER) != Gl::FRAMEBUFFER_COMPLETE)
++			return false;
++	}
++	if (!kept.overlay)
++	{
 +		Gl::GenTextures(1, &kept.overlay);
 +		Gl::BindTexture(Gl::TEXTURE_2D, kept.overlay);
 +		Gl::TexImage2D(Gl::TEXTURE_2D, 0, (Gl::Int)Gl::R8UI, frame.width, frame.height, 0, Gl::RED_INTEGER, Gl::UNSIGNED_BYTE, nullptr);
 +		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, (Gl::Int)Gl::NEAREST);
 +		Gl::TexParameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, (Gl::Int)Gl::NEAREST);
-+		if (Gl::CheckFramebufferStatus(Gl::FRAMEBUFFER) != Gl::FRAMEBUFFER_COMPLETE)
-+		{
-+			return false;
-+		}
 +	}
 +	const bool full = frame.full && kept.rayTrue && kept.rayColor;
 +	const Gl::UInt pictures[5] = { kept.color, kept.overlay, kept.glow, full ? kept.rayColor : kept.color, full ? kept.rayTrue : presentPalette };
@@ -44924,7 +44963,10 @@ index 000000000..68e8a8e93
 +	Gl::ActiveTexture(Gl::TEXTURE0 + 6);
 +	Gl::BindTexture(Gl::TEXTURE_2D, presentFlameTint);
 +	Gl::ActiveTexture(Gl::TEXTURE0 + BufferCount);
-+	Gl::BindFramebuffer(Gl::FRAMEBUFFER, kept.framebuffer);
++	if (needsTexture) Gl::BindFramebuffer(Gl::FRAMEBUFFER, kept.framebuffer);
++#if defined(__APPLE__) && !defined(__NO_OPENGL)
++	else if (!kept.surface.bind(frame.width, frame.height)) return false;
++#endif
 +	const Gl::Enum one[1] = { Gl::COLOR_ATTACHMENT0 };
 +	Gl::DrawBuffers(1, one);
 +	Gl::Viewport(0, 0, frame.width, frame.height);
@@ -44946,6 +44988,9 @@ index 000000000..68e8a8e93
 +	{
 +		readPicture(0, frame.width, frame.height, 2, frame.pixels, frame.width);
 +	}
++#if defined(__APPLE__) && !defined(__NO_OPENGL)
++	else Gl::Flush(); // Submit now. The worker finishes while SDL draws the HUD.
++#else
 +	else if (context.shared() && !context.es())
 +	{
 +		// (it stays on the card for the game's window: the window waits for this fence, see takePresentFence)
@@ -44953,6 +44998,7 @@ index 000000000..68e8a8e93
 +		presentFence = Gl::FenceSync(Gl::SYNC_GPU_COMMANDS_COMPLETE, 0);
 +		Gl::Flush();
 +	}
++#endif
 +	stages.end();
 +	Gl::UseProgram(program->id);
 +	const Gl::Enum error = Gl::GetError();
@@ -44961,7 +45007,7 @@ index 000000000..68e8a8e93
 +		Log(LOG_WARNING) << "OpenXcom3D GPU: OpenGL error " << std::hex << error << " putting the frame together";
 +		return false;
 +	}
-+	return true;
++	return frame.pixels || !context.shared() || context.es() || presentFence;
 +}
 +
 +/**
@@ -45296,10 +45342,10 @@ index 000000000..68e8a8e93
 +	Gl::DrawBuffers(2, attachments);
 +	Gl::Viewport(0, 0, effects.width, effects.height);
 +	static const Gl::UInt none[4] = {};
-+	static const Gl::Float far[4] = { 1e30f, 0.0f, 0.0f, 0.0f }, farthest = 1.0f;
++	static const Gl::Float emptyDepth[4] = { 1e30f, 0.0f, 0.0f, 0.0f }, farthest = 1.0f;
 +	Gl::DepthMask(1);
 +	Gl::ClearBufferuiv(Gl::COLOR, 0, none);
-+	Gl::ClearBufferfv(Gl::COLOR, 1, far);
++	Gl::ClearBufferfv(Gl::COLOR, 1, emptyDepth);
 +	Gl::ClearBufferfv(Gl::DEPTH, 0, &farthest);
 +	Gl::Enable(Gl::DEPTH_TEST);
 +	Gl::DepthFunc(Gl::LESS);
@@ -46241,7 +46287,24 @@ index 000000000..68e8a8e93
 +		return false;
 +	}
 +	bool done = false;
-+	state.run([&] { done = state.present(frame); });
++#if defined(__APPLE__) && !defined(__NO_OPENGL)
++	if (!frame.pixels)
++	{
++		const auto found = state.presentTargets.find({frame.width, frame.height});
++		if (found != state.presentTargets.end() && found->second.surface.prepare(frame.width, frame.height))
++		{
++			state.run([&] { done = state.present(frame); });
++			if (done) state.post([] { Gl::Finish(); });
++		}
++	}
++	else
++#endif
++		state.run([&] { done = state.present(frame); });
++	if (!done && !frame.pixels)
++	{
++		state.directFailed = true;
++		Log(LOG_WARNING) << "OpenXcom3D GPU: direct presentation unavailable, using readback";
++	}
 +	return done;
 +}
 +
@@ -46274,6 +46337,21 @@ index 000000000..68e8a8e93
 +		state.stages.end();
 +	});
 +	return fence;
++}
++
++void FirstPersonGpu::waitForPresentation()
++{
++	_state->idle();
++}
++
++bool FirstPersonGpu::canPresentDirect() const
++{
++	if (_state->directFailed || !windowContextCurrent()) return false;
++#if defined(__APPLE__) && !defined(__NO_OPENGL)
++	return true; // IOSurface bridges the two independent CGL profiles.
++#else
++	return sharesContext();
++#endif
 +}
 +
 +bool FirstPersonGpu::sharesContext() const
@@ -46332,10 +46410,14 @@ index 000000000..68e8a8e93
 +void FirstPersonGpu::frameShown(void *fence)
 +{
 +	State &state = *_state;
++#if defined(__APPLE__) && !defined(__NO_OPENGL)
++	if (state.displayed) state.displayed->shown(fence);
++#else
 +	std::lock_guard<std::mutex> lock(state.shownMutex);
 +	if (state.shownFence) std::swap(state.shownFence, fence); // (an older one not waited for yet: deleted below, on the card's thread)
 +	else state.shownFence = fence, fence = nullptr;
 +	if (fence) state.run([fence] { Gl::DeleteSync(fence); });
++#endif
 +}
 +
 +namespace
@@ -46372,10 +46454,14 @@ index 000000000..68e8a8e93
 +#elif defined(_WIN32)
 +	// (WGL: the window's device context, its context and its pixel format, see windowsCurrentContext)
 +	static const char *const asked = getenv("OPENXCOM3D_GPU_DIRECT");
-+	if (Options::useOpenGL && !(asked && std::strcmp(asked, "0") == 0))
++	if (Screen::useOpenGL() && !(asked && std::strcmp(asked, "0") == 0))
 +	{
 +		windowsCurrentContext(&found.display, &found.context, &found.config);
 +	}
++#elif defined(__APPLE__) && !defined(__NO_OPENGL)
++	const char *asked = getenv("OPENXCOM3D_GPU_DIRECT");
++	if (Screen::useOpenGL() && !(asked && std::strcmp(asked, "0") == 0))
++		found.context = CGLGetCurrentContext();
 +#endif
 +	std::lock_guard<std::mutex> lock(windowNoting);
 +	windowNoted = found;
@@ -46403,6 +46489,9 @@ index 000000000..68e8a8e93
 +	void *deviceContext = nullptr, *now = nullptr;
 +	int pixelFormat = 0;
 +	return windowsCurrentContext(&deviceContext, &now, &pixelFormat) && now == windowContext().context;
++#elif defined(__APPLE__) && !defined(__NO_OPENGL)
++	const auto now = CGLGetCurrentContext();
++	return now && now == windowContext().context;
 +#else
 +	return false;
 +#endif
@@ -46411,7 +46500,13 @@ index 000000000..68e8a8e93
 +unsigned FirstPersonGpu::presentedTexture(int width, int height)
 +{
 +	const auto found = _state->presentTargets.find({ width, height });
-+	return found == _state->presentTargets.end() ? 0u : found->second.frame;
++	if (found == _state->presentTargets.end()) return 0;
++#if defined(__APPLE__) && !defined(__NO_OPENGL)
++	_state->displayed = &found->second.surface;
++	return _state->displayed->texture();
++#else
++	return found->second.frame;
++#endif
 +}
 +
 +/**
@@ -46509,10 +46604,10 @@ index 000000000..68e8a8e93
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.h b/src/FirstPerson/FirstPersonGpu.h
 new file mode 100644
-index 000000000..5b7079434
+index 000000000..a3bbedcee
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.h
-@@ -0,0 +1,441 @@
+@@ -0,0 +1,445 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -46922,6 +47017,10 @@ index 000000000..5b7079434
 +	void *eyeFence(int slot);
 +	/// Whether the renderer's context shares its textures with the game's other contexts (see shareContext).
 +	bool sharesContext() const;
++	/// The display can use shared GL textures or a local macOS IOSurface.
++	bool canPresentDirect() const;
++	/// Wait for the worker to publish the frame where GL fences cannot be shared.
++	void waitForPresentation();
 +	/// The context whose share group the renderer's context joins where the system has one for us (Android's EGL: the
 +	/// VR shell's context joins it too, and so reads the eyes' textures; made the first time either asks, never
 +	/// current anywhere, kept for the game's life); null elsewhere, or if it can't be made. An EGLContext.
@@ -47200,10 +47299,10 @@ index 000000000..bab98a04e
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..c00f7a7be
+index 000000000..5b5597be4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,5232 @@
+@@ -0,0 +1,5237 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -48830,7 +48929,7 @@ index 000000000..c00f7a7be
 +	{
 +		int edgeX = clamp(int(floor(exitPoint.x / 16.0)), 0, uSize.x - 1);
 +		int edgeY = clamp(int(floor(exitPoint.y / 16.0)), 0, uSize.y - 1);
-+		if (texelFetch(uTiles, (edgeY * uSize.x + edgeX) * 4 + 1).w == 2u)
++		if ((texelFetch(uTiles, (edgeY * uSize.x + edgeX) * 4 + 1).w & 4u) != 0u) // ShipHull
 +		{
 +			int face = exitAxis * 2 + (rayDirection[exitAxis] > 0.0 ? 1 : 0);
 +			uint color = 0u;
@@ -48881,9 +48980,11 @@ index 000000000..c00f7a7be
 +			uint ground = uint(uGroundModel);
 +			if (uWaterModel != 0)
 +			{
-+				int edgeX = clamp(int(floor(groundX / 16.0)), 0, uSize.x - 1);
-+				int edgeY = clamp(int(floor(groundY / 16.0)), 0, uSize.y - 1);
-+				if (texelFetch(uTiles, (edgeY * uSize.x + edgeX) * 4 + 1).w != 0u) ground = uint(uWaterModel);
++				// SeaBeyondX / SeaBeyondY. At corners keep the two coasts independent.
++				ivec2 cell = ivec2(floor(vec2(groundX, groundY) / 16.0));
++				ivec2 edge = clamp(cell, ivec2(0), uSize.xy - 1);
++				uint beyond = (cell.x != edge.x ? 1u : 0u) | (cell.y != edge.y ? 2u : 0u);
++				if ((texelFetch(uTiles, (edge.y * uSize.x + edge.x) * 4 + 1).w & beyond) != 0u) ground = uint(uWaterModel);
 +			}
 +			bool groundIsWater = (texelFetch(uModelInfo, int(ground)).x & 8u) != 0u;
 +			uint color;
@@ -50920,7 +51021,10 @@ index 000000000..c00f7a7be
 +	}
 +	else if (rayEnd == RAY_BOTTOM)
 +	{
-+		color = colorUnderMap(rayOrigin, rayDirection, endDistance, blockColumn, blockRow, distanceAlongRay);
++		// #403. Empty space below an orbital map uses the same backdrop
++		// as its sides. Perspective rays and reflections still see Earth.
++		if (aroundBlack && (uSky == SkySpace || uSky == SkyOrbit)) { color = 0u; distanceAlongRay = Infinity; }
++		else color = colorUnderMap(rayOrigin, rayDirection, endDistance, blockColumn, blockRow, distanceAlongRay);
 +	}
 +	else
 +	{
@@ -53278,6 +53382,148 @@ index 000000000..7e04302e4
 +};
 +
 +}
+diff --git a/src/FirstPerson/FirstPersonMacSurface.h b/src/FirstPerson/FirstPersonMacSurface.h
+new file mode 100644
+index 000000000..febc14381
+--- /dev/null
++++ b/src/FirstPerson/FirstPersonMacSurface.h
+@@ -0,0 +1,136 @@
++/*
++ * Copyright 2010-2026 OpenXcom Developers.
++ *
++ * This file is part of OpenXcom.
++ *
++ * OpenXcom is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * OpenXcom is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with OpenXcom.  If not, see <http://www.gnu.org/licenses/>.
++ */
++
++#pragma once
++
++// SDL uses legacy OpenGL and the raycaster needs a core profile. macOS
++// cannot share GL objects across those profiles. Each context gets its
++// own texture name backed by the same private, GPU-accessible storage.
++#ifndef GL_SILENCE_DEPRECATION
++#define GL_SILENCE_DEPRECATION
++#endif
++#include "FirstPersonGpuGl.h"
++#include <OpenGL/OpenGL.h>
++#include <OpenGL/gl.h>
++#include <OpenGL/glext.h>
++#include <OpenGL/CGLIOSurface.h>
++#include <IOSurface/IOSurface.h>
++
++namespace OpenXcom
++{
++class MacFrameSurface
++{
++	IOSurfaceRef _surface = nullptr;
++	CGLContextObj _window = nullptr;
++	GLuint _texture = 0, _target = 0;
++	void *_read = nullptr;
++
++	bool attach(int width, int height, GLuint &texture)
++	{
++		const GLenum target = GL_TEXTURE_RECTANGLE_ARB;
++		GLint previous = 0;
++		glGetIntegerv(GL_TEXTURE_BINDING_RECTANGLE_ARB, &previous);
++		glGenTextures(1, &texture);
++		glBindTexture(target, texture);
++		const auto error = CGLTexImageIOSurface2D(CGLGetCurrentContext(), target, GL_RGBA8,
++			width, height, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, _surface, 0);
++		glTexParameteri(target, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++		glTexParameteri(target, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++		glBindTexture(target, previous);
++		return error == kCGLNoError && texture && glGetError() == GL_NO_ERROR;
++	}
++
++public:
++	MacFrameSurface() = default;
++	MacFrameSurface(const MacFrameSurface &) = delete;
++	MacFrameSurface &operator=(const MacFrameSurface &) = delete;
++	~MacFrameSurface()
++	{
++		// The renderer's context owns the FBO and its attachment. SDL's
++		// context can outlive a battle, so release its name separately.
++		if (_window && CGLGetCurrentContext() == _window)
++		{
++			if (_read) Gl::DeleteSync(_read);
++			if (_texture) glDeleteTextures(1, &_texture);
++		}
++		if (_surface) CFRelease(_surface);
++	}
++
++	GLuint texture() const { return _texture; }
++
++	// Window fences stay with the legacy context. A cached frame can
++	// be displayed repeatedly, so only its latest reader matters.
++	void shown(void *fence)
++	{
++		if (_read) Gl::DeleteSync(_read);
++		_read = fence;
++		if (!_read) glFinish();
++	}
++
++	// Window thread. Wait only when about to reuse the same storage.
++	bool prepare(int width, int height)
++	{
++		if (_surface)
++		{
++			if (CGLGetCurrentContext() != _window) return false;
++			if (_read)
++			{
++				const GLenum status = Gl::ClientWaitSync ? Gl::ClientWaitSync(_read, Gl::SYNC_FLUSH_COMMANDS_BIT, 100000000) : 0;
++				Gl::DeleteSync(_read);
++				_read = nullptr;
++				if (status != Gl::ALREADY_SIGNALED && status != Gl::CONDITION_SATISFIED) glFinish();
++			}
++			return true;
++		}
++		_window = CGLGetCurrentContext();
++		if (!_window || width <= 0 || height <= 0) return false;
++		auto props = CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++		if (!props) return false;
++		auto put = [&](CFStringRef key, int value) {
++			auto number = CFNumberCreate(nullptr, kCFNumberIntType, &value);
++			if (!number) return;
++			CFDictionarySetValue(props, key, number);
++			CFRelease(number);
++		};
++		put(kIOSurfaceWidth, width);
++		put(kIOSurfaceHeight, height);
++		put(kIOSurfaceBytesPerElement, 4);
++		put(kIOSurfacePixelFormat, 0x42475241); // BGRA
++		_surface = IOSurfaceCreate(props);
++		CFRelease(props);
++		return _surface && attach(width, height, _texture);
++	}
++
++	// Render thread. Reuse the complete target for this view size.
++	bool bind(int width, int height)
++	{
++		if (_target)
++		{
++			Gl::BindFramebuffer(GL_FRAMEBUFFER_EXT, _target);
++			return true;
++		}
++		GLuint color = 0;
++		if (!_surface || !attach(width, height, color)) return false;
++		Gl::GenFramebuffers(1, &_target);
++		Gl::BindFramebuffer(GL_FRAMEBUFFER_EXT, _target);
++		Gl::FramebufferTexture2D(GL_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_TEXTURE_RECTANGLE_ARB, color, 0);
++		return _target && Gl::CheckFramebufferStatus(GL_FRAMEBUFFER_EXT) == GL_FRAMEBUFFER_COMPLETE_EXT;
++	}
++};
++}
 diff --git a/src/FirstPerson/FirstPersonMapState.cpp b/src/FirstPerson/FirstPersonMapState.cpp
 new file mode 100644
 index 000000000..90d4b50d2
@@ -55398,10 +55644,10 @@ index 000000000..df1d9445b
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..36a6e3844
+index 000000000..986b87b22
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6324 @@
+@@ -0,0 +1,6325 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -59391,7 +59637,8 @@ index 000000000..36a6e3844
 +			if (inset && inset->getVisible())
 +				y = std::max(y, inset->getY() + inset->getHeight() + 2);
 +		}
-+		counter->setView(view->renderedOnGpu() ? "GPU" : "CPU", view->getWidth(), view->getHeight(), view->renderedScale(), toScreenY(y));
++		const char *output = view->directFrame() ? "GPU DIRECT" : (view->renderedOnGpu() ? "GPU READBACK" : "CPU");
++		counter->setView(output, view->getWidth(), view->getHeight(), view->renderedScale(), toScreenY(y));
 +	};
 +	// The Live command feed: the whole screen is its (the 3D view in its window, see blitFeed).
 +	if (feedShown())
@@ -60722,7 +60969,7 @@ index 000000000..36a6e3844
 +	FirstPersonGpu *const isoGpu = readyFirstPersonGpu();
 +	const bool cardWhole = cardWholeAsked && show && !dump && Options::fpsRenderer == 1 && _isoVoxelShare >= 1.0 && _isoExtrasOn
 +		&& (_isoExtras & FirstPersonView::IsoExtraEffects) && isoGpu;
-+	const bool cardShown = cardWhole && isoGpu->sharesContext() && FirstPerson::canPresentOnCard();
++	const bool cardShown = cardWhole && isoGpu->canPresentDirect() && FirstPerson::canPresentOnCard();
 +	_isoView->setIsoOnCard(cardWhole);
 +	if (cardShown) _isoView->setWantsTrueColor(true); // (the card puts frames together in full colour only, at any 3DIso resolution)
 +	// (the map's overlay pass only for the processor's frames on the map's slant: on the card, 3DIso's own marks, as turned)
@@ -86803,10 +87050,10 @@ index 000000000..fcc4f70b1
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonPresent.cpp b/src/FirstPerson/FirstPersonPresent.cpp
 new file mode 100644
-index 000000000..45e10cc8e
+index 000000000..6d5d88152
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonPresent.cpp
-@@ -0,0 +1,1013 @@
+@@ -0,0 +1,1046 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -87217,14 +87464,14 @@ index 000000000..45e10cc8e
 +typedef void (APIENTRY *DeleteSyncCall)(void *);
 +struct OnCardGl
 +{
-+	bool loaded = false, ok = false;
++	bool tried[2] = {};
 +	CreateShaderCall createShader; ShaderSourceCall shaderSource; CompileShaderCall compileShader; GetShaderivCall getShaderiv; GetInfoLogCall getShaderInfoLog;
 +	CreateProgramCall createProgram; AttachShaderCall attachShader; LinkProgramCall linkProgram; GetShaderivCall getProgramiv; GetInfoLogCall getProgramInfoLog;
 +	UseProgramCall useProgram; GetUniformLocationCall uniformLocation; Uniform1iCall uniform1i; Uniform1fCall uniform1f; Uniform2fCall uniform2f; ActiveTextureCall activeTexture;
 +	FenceSyncCall fenceSync; WaitSyncCall waitSync; DeleteSyncCall deleteSync;
 +	GenBuffersCall genBuffers; BindBufferCall bindBuffer; BufferDataCall bufferData; MapBufferCall mapBuffer; UnmapBufferCall unmapBuffer; // (optional)
 +	GLuint fullBuffer = 0; // the full colours' way up (see showFrame)
-+	GLuint program = 0, canvasTexture = 0, paletteTexture = 0, indexTexture = 0, fullTexture = 0;
++	GLuint programs[2] = {}, canvasTexture = 0, paletteTexture = 0, indexTexture = 0, fullTexture = 0;
 +	int canvasWidth = 0, canvasHeight = 0, indexWidth = 0, indexHeight = 0, fullWidth = 0, fullHeight = 0;
 +} gl;
 +
@@ -87235,9 +87482,24 @@ index 000000000..45e10cc8e
 +varying vec2 vAt;
 +void main() { gl_Position = ftransform(); vAt = gl_MultiTexCoord0.xy; }
 +)";
-+const char *const OnCardFragment = R"(#version 120
-+uniform sampler2D uScreen, uCard, uCanvas, uPalette, uViewIndex, uViewFull;
-+uniform int uMode;            // 0: the card's frame (the view's size) with the overlays' canvas over it; 1: the view sent up
++// Compile each path with only the textures it actually binds. In particular
++// the fallback must also work on drivers without rectangle textures.
++#ifdef __APPLE__
++constexpr GLenum CardTarget = 0x84F5; // GL_TEXTURE_RECTANGLE_ARB
++const char *const DirectSampler = R"(#version 120
++#extension GL_ARB_texture_rectangle : enable
++uniform sampler2DRect uCard;
++#define CARD_RGB texture2DRect(uCard, vAt * uViewSize).rgb
++)";
++#else
++constexpr GLenum CardTarget = GL_TEXTURE_2D;
++const char *const DirectSampler = R"(#version 120
++uniform sampler2D uCard;
++#define CARD_RGB texture2D(uCard, vAt).rgb
++)";
++#endif
++const char *const OnCardFragment = R"(
++uniform sampler2D uScreen, uCanvas, uPalette, uViewIndex, uViewFull;
 +uniform vec2 uScreenSize;     // the game's screen, pixels; its texture's size
 +uniform vec2 uScreenTexture;
 +uniform vec2 uPictureOrigin;
@@ -87256,28 +87518,34 @@ index 000000000..45e10cc8e
 +	vec2 pixel = floor(vAt * uPicture);
 +	vec3 screen = texture2D(uScreen, (floor((pixel + uPictureOrigin) * uScreenSize / uFullPicture) + 0.5) / uScreenTexture).rgb * 255.0;
 +	if (screen.r > 0.5 || screen.g > 0.5 || abs(screen.b - 1.0) > 0.5) discard;
-+	if (uMode == 0)
++#ifdef CARD_RGB
 +	{
 +		vec2 canvasPixel = floor(pixel / uScale);
 +		float index = 0.0;
 +		if (canvasPixel.x < uCanvasUsed.x && canvasPixel.y < uCanvasUsed.y) index = floor(texture2D(uCanvas, (canvasPixel + 0.5) / uCanvasSize).r * 255.0 + 0.5);
-+		gl_FragColor = vec4(index > 0.5 ? texture2D(uPalette, vec2((index + 0.5) / 256.0, 0.5)).rgb : texture2D(uCard, vAt).rgb, 1.0);
++		gl_FragColor = vec4(index > 0.5 ? texture2D(uPalette, vec2((index + 0.5) / 256.0, 0.5)).rgb : CARD_RGB, 1.0);
 +	}
-+	else
++#else
 +	{
 +		vec2 at = (floor(pixel * uViewSize / uPicture) + 0.5) / uViewTexture;
 +		vec4 full = uViewFullOn != 0 ? texture2D(uViewFull, at) : vec4(0.0);
 +		float index = floor(texture2D(uViewIndex, at).r * 255.0 + 0.5);
 +		gl_FragColor = vec4(any(greaterThan(full, vec4(0.0))) ? full.rgb : texture2D(uPalette, vec2((index + 0.5) / 256.0, 0.5)).rgb, 1.0);
 +	}
++#endif
 +}
 +)";
 +
-+bool loadOnCardGl()
++bool loadOnCardGl(bool card)
 +{
-+	if (gl.loaded) return gl.ok;
-+	gl.loaded = true;
++	auto &program = gl.programs[card];
++	if (program) return true;
++	if (gl.tried[card]) return false;
++	gl.tried[card] = true;
 +	auto get = [](const char *name) { return SDL_GL_GetProcAddress(name); };
++	using DeleteObject = void (APIENTRY *)(GLuint);
++	auto deleteShader = (DeleteObject)get("glDeleteShader");
++	auto deleteProgram = (DeleteObject)get("glDeleteProgram");
 +	gl.createShader = (CreateShaderCall)get("glCreateShader"); gl.shaderSource = (ShaderSourceCall)get("glShaderSource");
 +	gl.compileShader = (CompileShaderCall)get("glCompileShader"); gl.getShaderiv = (GetShaderivCall)get("glGetShaderiv");
 +	gl.getShaderInfoLog = (GetInfoLogCall)get("glGetShaderInfoLog"); gl.createProgram = (CreateProgramCall)get("glCreateProgram");
@@ -87288,16 +87556,17 @@ index 000000000..45e10cc8e
 +	gl.fenceSync = (FenceSyncCall)get("glFenceSync"); gl.waitSync = (WaitSyncCall)get("glWaitSync"); gl.deleteSync = (DeleteSyncCall)get("glDeleteSync");
 +	gl.genBuffers = (GenBuffersCall)get("glGenBuffers"); gl.bindBuffer = (BindBufferCall)get("glBindBuffer"); gl.bufferData = (BufferDataCall)get("glBufferData");
 +	gl.mapBuffer = (MapBufferCall)get("glMapBuffer"); gl.unmapBuffer = (UnmapBufferCall)get("glUnmapBuffer");
-+	if (!gl.createShader || !gl.shaderSource || !gl.compileShader || !gl.getShaderiv || !gl.getShaderInfoLog || !gl.createProgram || !gl.attachShader || !gl.linkProgram
++	if (!deleteShader || !deleteProgram || !gl.createShader || !gl.shaderSource || !gl.compileShader || !gl.getShaderiv || !gl.getShaderInfoLog || !gl.createProgram || !gl.attachShader || !gl.linkProgram
 +		|| !gl.getProgramiv || !gl.getProgramInfoLog || !gl.useProgram || !gl.uniformLocation || !gl.uniform1i || !gl.uniform1f || !gl.uniform2f || !gl.activeTexture || !gl.fenceSync
 +		|| !gl.waitSync || !gl.deleteSync)
 +	{
 +		Log(LOG_INFO) << "OpenXcom3D: the window's OpenGL lacks what showing the card's frames takes: they come back to be shown";
 +		return false;
 +	}
-+	const char *sources[2] = { OnCardVertex, OnCardFragment };
++	const std::string fragment = std::string(card ? DirectSampler : "#version 120\n") + OnCardFragment;
++	const char *sources[2] = { OnCardVertex, fragment.c_str() };
 +	const GLenum kinds[2] = { 0x8B31, 0x8B30 }; // (vertex, fragment)
-+	gl.program = gl.createProgram();
++	program = gl.createProgram();
 +	for (int which = 0; which < 2; ++which)
 +	{
 +		const GLuint shader = gl.createShader(kinds[which]);
@@ -87310,21 +87579,26 @@ index 000000000..45e10cc8e
 +			char log[1024] = "";
 +			gl.getShaderInfoLog(shader, sizeof(log), nullptr, log);
 +			Log(LOG_WARNING) << "OpenXcom3D: the window's shader for the card's frames would not compile: " << log;
++			deleteShader(shader);
++			deleteProgram(program);
++			program = 0;
 +			return false;
 +		}
-+		gl.attachShader(gl.program, shader);
++		gl.attachShader(program, shader);
++		deleteShader(shader);
 +	}
-+	gl.linkProgram(gl.program);
++	gl.linkProgram(program);
 +	GLint linked = 0;
-+	gl.getProgramiv(gl.program, 0x8B82, &linked);
++	gl.getProgramiv(program, 0x8B82, &linked);
 +	if (!linked)
 +	{
 +		char log[1024] = "";
-+		gl.getProgramInfoLog(gl.program, sizeof(log), nullptr, log);
++		gl.getProgramInfoLog(program, sizeof(log), nullptr, log);
 +		Log(LOG_WARNING) << "OpenXcom3D: the window's shader for the card's frames would not link: " << log;
++		deleteProgram(program);
++		program = 0;
 +		return false;
 +	}
-+	gl.ok = true;
 +	return true;
 +}
 +
@@ -87351,7 +87625,7 @@ index 000000000..45e10cc8e
 + */
 +bool showFrame(bool card, SDL_Surface *screen, const Surface *view, const Uint32 *fullColors, int x, int y, int width, int height, int displayHeight, Inset inset = {})
 +{
-+	if (!view || !screen || (card && !onCard.canvas) || width <= 0 || height <= 0 || (card && !FirstPersonGpu::windowContextCurrent()) || !loadOnCardGl())
++	if (!view || !screen || (card && !onCard.canvas) || width <= 0 || height <= 0 || (card && !FirstPersonGpu::windowContextCurrent()) || !loadOnCardGl(card))
 +	{
 +		return false;
 +	}
@@ -87387,7 +87661,7 @@ index 000000000..45e10cc8e
 +		glPixelStorei(GL_UNPACK_ROW_LENGTH, canvas->pitch);
 +		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, canvas->w, canvas->h, GL_LUMINANCE, GL_UNSIGNED_BYTE, canvas->pixels);
 +		gl.activeTexture(0x84C1);
-+		glBindTexture(GL_TEXTURE_2D, (GLuint)onCard.texture);
++		glBindTexture(CardTarget, (GLuint)onCard.texture);
 +	}
 +	else
 +	{
@@ -87441,15 +87715,15 @@ index 000000000..45e10cc8e
 +	glBindTexture(GL_TEXTURE_2D, gl.paletteTexture);
 +	glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 256, 1, GL_RGBA, GL_UNSIGNED_BYTE, colors);
 +	gl.activeTexture(0x84C0);
-+	gl.useProgram(gl.program);
-+	const auto at = [](const char *name) { return gl.uniformLocation(gl.program, name); };
++	const GLuint shader = gl.programs[card];
++	gl.useProgram(shader);
++	const auto at = [shader](const char *name) { return gl.uniformLocation(shader, name); };
 +	gl.uniform1i(at("uScreen"), 0);
 +	gl.uniform1i(at("uCard"), 1);
 +	gl.uniform1i(at("uCanvas"), 2);
 +	gl.uniform1i(at("uPalette"), 3);
 +	gl.uniform1i(at("uViewIndex"), 4);
-+	gl.uniform1i(at("uViewFull"), 5);
-+	gl.uniform1i(at("uMode"), card ? 0 : 1);
++	gl.uniform1i(at("uViewFull"), fullColors ? 5 : 4);
 +	gl.uniform2f(at("uScreenSize"), (float)screen->w, (float)screen->h);
 +	gl.uniform2f(at("uScreenTexture"), (float)screenTextureWidth, (float)screenTextureHeight);
 +	const int baseX = x, baseY = y;
@@ -87457,15 +87731,20 @@ index 000000000..45e10cc8e
 +	if (view) inset.place(*view,x,y,width,height); // bounds checked before binding GL state
 +	gl.uniform2f(at("uPictureOrigin"), (float)(x-baseX), (float)(y-baseY));
 +	gl.uniform2f(at("uPicture"), (float)width, (float)height);
++	gl.uniform2f(at("uViewSize"), (float)view->getWidth(), (float)view->getHeight());
 +	if (card)
 +	{
++#ifdef __APPLE__
++		// The core and legacy contexts cannot share sync objects. Wait on
++		// the producer only after the overlay uploads are out of the way.
++		if (FirstPersonGpu *gpu = readyFirstPersonGpu()) gpu->waitForPresentation();
++#endif
 +		gl.uniform2f(at("uCanvasSize"), (float)gl.canvasWidth, (float)gl.canvasHeight);
 +		gl.uniform2f(at("uCanvasUsed"), (float)onCard.canvas->w, (float)onCard.canvas->h);
 +		gl.uniform1f(at("uScale"), (float)onCard.scale);
 +	}
 +	else
 +	{
-+		gl.uniform2f(at("uViewSize"), (float)view->getWidth(), (float)view->getHeight());
 +		gl.uniform2f(at("uViewTexture"), (float)gl.indexWidth, (float)gl.indexHeight);
 +		gl.uniform1i(at("uViewFullOn"), fullColors ? 1 : 0);
 +	}
@@ -87483,7 +87762,7 @@ index 000000000..45e10cc8e
 +	for (GLenum unit : { 0x84C5, 0x84C4, 0x84C3, 0x84C2, 0x84C1 })
 +	{
 +		gl.activeTexture(unit);
-+		glBindTexture(GL_TEXTURE_2D, 0);
++		glBindTexture(unit == 0x84C1 && card ? CardTarget : GL_TEXTURE_2D, 0);
 +	}
 +	gl.activeTexture(0x84C0);
 +	glBindTexture(GL_TEXTURE_2D, (GLuint)screenTexture);
@@ -87491,7 +87770,7 @@ index 000000000..45e10cc8e
 +	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, magFilter);
 +	if (card)
 +	{
-+		if (FirstPersonGpu *gpu = readyFirstPersonGpu()) gpu->frameShown(gl.fenceSync(0x9117, 0)); // (GL_SYNC_GPU_COMMANDS_COMPLETE)
++		if (FirstPersonGpu *gpu = readyFirstPersonGpu()) gpu->frameShown(gl.fenceSync(0x9117, 0)); // GL_SYNC_GPU_COMMANDS_COMPLETE
 +	}
 +	const GLenum error = glGetError();
 +	while (glGetError() != GL_NO_ERROR); // (nothing of ours may trip the engine's own checks)
@@ -87505,12 +87784,36 @@ index 000000000..45e10cc8e
 +#endif
 +}
 +
++// Called while the old SDL context is current, before a video-mode
++// change. A replacement context can reuse all of the same GL names.
++void releaseDisplay()
++{
++#ifndef __NO_OPENGL
++	using DeleteProgram = void (APIENTRY *)(GLuint);
++	const auto deleteProgram = (DeleteProgram)SDL_GL_GetProcAddress("glDeleteProgram");
++	for (GLuint program : gl.programs)
++		if (program && deleteProgram) deleteProgram(program);
++	const GLuint textures[] = {gl.canvasTexture, gl.paletteTexture, gl.indexTexture, gl.fullTexture};
++	glDeleteTextures(4, textures);
++	if (gl.fullBuffer)
++	{
++		using DeleteBuffers = void (APIENTRY *)(GLsizei, const GLuint *);
++		if (auto remove = (DeleteBuffers)SDL_GL_GetProcAddress("glDeleteBuffers")) remove(1, &gl.fullBuffer);
++	}
++	gl = {};
++	onCard = {};
++	onCardBroken = false;
++#endif
++}
++
 +bool canPresentOnCard()
 +{
 +#ifdef __NO_OPENGL
 +	return false;
 +#else
-+	return Screen::useOpenGL() && !onCardBroken;
++	// Prepare before skipping the readback so even a shader refusal is
++	// recoverable on the first frame.
++	return Screen::useOpenGL() && !onCardBroken && loadOnCardGl(true);
 +#endif
 +}
 +
@@ -87563,39 +87866,16 @@ index 000000000..45e10cc8e
 +
 +bool beforeDisplay()
 +{
-+#if !defined(__NO_OPENGL) && !defined(__APPLE__) // (a Mac's window shows the card's frames only after they come back, as without it: left as it is)
-+	// (the owner, 2026-12-11: "Yes!" to the OpenGL output by default with the GPU renderer: in first person 64 fps at
-+	// 2560x1440 against 14 without it on X-Com Files' downtown)
-+	if (Options::fpsRenderer != 1 || Options::useOpenGL) return false;
-+#if defined(__linux__) && !defined(__ANDROID__)
-+	// #400. "Disabled" means no image filter. With software output the Deck
-+	// also has to copy every rendered frame back to the CPU before display.
-+	// Keep nearest-neighbour output on the card, except for actual CPU
-+	// scalers or an explicit request to disable direct presentation.
-+	const char *deck = getenv("OXC3D_DECK_PROFILE");
-+	const char *steam = getenv("SteamDeck");
-+	if ((deck && *deck == '1') || (steam && *steam == '1'))
-+	{
-+		const char *direct = getenv("OPENXCOM3D_GPU_DIRECT");
-+		return !(direct && std::strcmp(direct, "0") == 0)
-+			&& !Options::useScaleFilter && !Options::useHQXFilter && !Options::useXBRZFilter;
-+	}
-+#endif
-+	if (Options::fpsOpenGLOutputSet) return false;
-+	Options::useOpenGL = true;
-+	Options::fpsOpenGLOutputSet = true;
-+	// (the shader nearest the SDL scaler the player had, where the shader is still the default one: the plain picture's
-+	// pixels sharp, as the plain output draws them)
-+	if (Options::useOpenGLShader == "Shaders/Raw.OpenGL.shader")
-+	{
-+		if (Options::useXBRZFilter) Options::useOpenGLShader = "Shaders/5xBR_Semi-Rounded.OpenGL.shader";
-+		else if (Options::useHQXFilter) Options::useOpenGLShader = "Shaders/HQ2x.OpenGL.shader";
-+		else if (Options::useScaleFilter) Options::useOpenGLShader = "Shaders/Scale2x.OpenGL.shader";
-+		else Options::useOpenGLSmoothing = false;
-+	}
-+	Log(LOG_INFO) << "OpenXcom3D: the game's OpenGL output switched on for the GPU renderer (its frames shown from the card), with " << Options::useOpenGLShader;
-+#endif
++#if !defined(__NO_OPENGL) && !defined(__ANDROID__) && (defined(__linux__) || defined(_WIN32) || defined(__APPLE__))
++	// "Disabled" means no filter. Keep the GPU window independent of the
++	// saved filter, including a dormant shader, on every desktop (#400).
++	const char *direct = getenv("OPENXCOM3D_GPU_DIRECT");
++	return Options::fpsRenderer == 1 && !Options::useOpenGL
++		&& !Options::useScaleFilter && !Options::useHQXFilter && !Options::useXBRZFilter
++		&& !(direct && std::strcmp(direct, "0") == 0);
++#else
 +	return false;
++#endif
 +}
 +
 +#if defined(__linux__) && !defined(__ANDROID__) && !defined(__NO_OPENGL)
@@ -93761,10 +94041,10 @@ index 000000000..8cfd8823e
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..1537dd1f0
+index 000000000..2bd54776e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2819 @@
+@@ -0,0 +1,2820 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -94233,7 +94513,7 @@ index 000000000..1537dd1f0
 +	/// Pauses and frozen cameras can show that picture again without a GPU readback (#347).
 +	bool cardOnCard(unsigned &texture, void *&fence)
 +	{
-+		if (!_cardOnCard || _cardGeneration != firstPersonGpuGeneration()) return false; // (one of a card opened again since: gone)
++		if (!directFrame()) return false; // (one of a card opened again since: gone)
 +		texture = _cardTexture;
 +		fence = _cardFence;
 +		_cardFence = nullptr;
@@ -94670,6 +94950,7 @@ index 000000000..1537dd1f0
 +	void setFrameRateLog(const char *name) { _frameRateName = name; }
 +	/// Settings can differ from what Auto, a constrained map or CPU fallback actually drew.
 +	bool renderedOnGpu() const { return _gpuCastRays; }
++	bool directFrame() const { return _cardOnCard && _cardGeneration == firstPersonGpuGeneration(); }
 +	int renderedScale() const { return _gpuCastRays ? _lastGpuScale : 100 / cpuPixelSize(); }
 +	/// Where a shotgun's pellet struck: sparks, chunks and a bullet hole, as for a round (see FirstPerson::pelletLanded).
 +	void markPelletImpact(const Position &at, const Position &from, const BattleItem *weapon, const BattleItem *ammo);
@@ -100448,10 +100729,10 @@ index 000000000..6f94f400e
 +}
 diff --git a/src/FirstPerson/FirstPersonViewGpuEffects.cpp b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
 new file mode 100644
-index 000000000..0269de3f0
+index 000000000..6509b09fa
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpuEffects.cpp
-@@ -0,0 +1,1160 @@
+@@ -0,0 +1,1169 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -101453,7 +101734,7 @@ index 000000000..0269de3f0
 +	if (_cardFence) gpu->frameShown(_cardFence); // (one left untaken: the card waits on it, harmless, and it is gone)
 +	_cardFence = nullptr;
 +	_cardOnCard = false;
-+	const bool onCard = presenting == 1 && ((!_iso && !_isoTurned && !_flight) || (_isoTurned && _isoOnCard)) && width >= 320 && gpu->sharesContext()
++	const bool onCard = presenting == 1 && ((!_iso && !_isoTurned && !_flight) || (_isoTurned && _isoOnCard)) && width >= 320 && gpu->canPresentDirect()
 +		&& FirstPerson::canPresentOnCard();
 +	FirstPersonGpu::Present frame;
 +	frame.width = width;
@@ -101481,7 +101762,16 @@ index 000000000..0269de3f0
 +			_hasCardPicture = false;
 +			_cardTexture = gpu->presentedTexture(width, height);
 +			_cardFence = gpu->takePresentFence();
-+			_cardOnCard = _cardTexture && _cardFence;
++			// A shared GL texture needs a fence. IOSurface is published
++			// synchronously because the two CGL contexts cannot share fences.
++			_cardOnCard = _cardTexture && (_cardFence || !gpu->sharesContext());
++		}
++		if (onCard && !_cardOnCard)
++		{
++			// The driver rejected this transfer. Recover this very frame.
++			_cardPicture.resize(pixels);
++			frame.pixels = _cardPicture.data();
++			_hasCardPicture = gpu->present(frame);
 +		}
 +		return;
 +	}
@@ -101614,10 +101904,10 @@ index 000000000..0269de3f0
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..7e232bfd6
+index 000000000..1f5987c99
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2952 @@
+@@ -0,0 +1,2960 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -103472,7 +103762,7 @@ index 000000000..7e232bfd6
 +		const int mapSizeX = _save->getMapSizeX();
 +		const int edgeX = std::clamp((int)std::floor(exitPoint[0] / Position::TileXY), 0, mapSizeX - 1);
 +		const int edgeY = std::clamp((int)std::floor(exitPoint[1] / Position::TileXY), 0, _save->getMapSizeY() - 1);
-+		if (_waterAtEdge[edgeY * mapSizeX + edgeX] == 2)
++		if (_waterAtEdge[edgeY * mapSizeX + edgeX] & ShipHull)
 +		{
 +			const int face = exitAxis * 2 + (rayDirection[exitAxis] > 0.0f ? 1 : 0);
 +			const Uint8 color = _hullModel ? _hullFace[std::clamp((int)std::floor(exitPoint[2]) - _surfaceLevel * 24, 0, 23)][(int)std::floor(alongBorder) & 15] : 0;
@@ -103537,9 +103827,10 @@ index 000000000..7e232bfd6
 +			if (_waterModel)
 +			{
 +				const int mapSizeX = _save->getMapSizeX();
-+				const int edgeX = std::clamp((int)std::floor(groundX / Position::TileXY), 0, mapSizeX - 1);
-+				const int edgeY = std::clamp((int)std::floor(groundY / Position::TileXY), 0, _save->getMapSizeY() - 1);
-+				if (_waterAtEdge[edgeY * mapSizeX + edgeX]) ground = _waterModel;
++				const int x = (int)std::floor(groundX / Position::TileXY), y = (int)std::floor(groundY / Position::TileXY);
++				const int edgeX = std::clamp(x, 0, mapSizeX - 1), edgeY = std::clamp(y, 0, _save->getMapSizeY() - 1);
++				const int beyond = (x != edgeX ? SeaBeyondX : 0) | (y != edgeY ? SeaBeyondY : 0);
++				if (_waterAtEdge[edgeY * mapSizeX + edgeX] & beyond) ground = _waterModel;
 +			}
 +			// The model repeats every tile: the colour of its top layer (layer 1, or layer 0
 +			// where layer 1 is empty) at that spot; the sea's waves (see waterColor). Lit like
@@ -104157,6 +104448,11 @@ index 000000000..7e232bfd6
 +			ShadeDetail shading;
 +			// (3DIso, turned or not: under its lowest level shown nothing, as "single layer" has it on the map)
 +			const bool belowShown = (_iso || _isoTurned) && _isoLowLevel > 0 && rayEnd == RAY_HIT && origin[2] + rayDirection[2] * hit.t < _isoLowLevel * 24.0f - 0.01f;
++			// Match the shader's aroundBlack only when a ray misses terrain.
++			auto mapBackground = [&] {
++				return _iso || _isoTurned || (_flight && _flightUnknownDark > 0.0f
++					&& dither(blockColumn + 2, blockRow + 3) < _flightUnknownDark);
++			};
 +			switch (belowShown ? RAY_SIDE : rayEnd)
 +			{
 +			case RAY_HIT:
@@ -104166,7 +104462,7 @@ index 000000000..7e232bfd6
 +				break;
 +			case RAY_SIDE:
 +				// Out through the map's side: the border tape, the ground beyond, or the sky.
-+				if (_iso || _isoTurned || (_flight && _flightUnknownDark > 0.0f && dither(blockColumn + 2, blockRow + 3) < _flightUnknownDark)) { color = 0; distanceAlongRay = Infinity; break; }
++				if (mapBackground()) { color = 0; distanceAlongRay = Infinity; break; }
 +				color = colorOutsideMap(origin, rayDirection, tEnd, endAxis, blockColumn, blockRow, distanceAlongRay);
 +				break;
 +			case RAY_FAR:
@@ -104181,7 +104477,9 @@ index 000000000..7e232bfd6
 +				// space, space (and in orbit the Earth far below).
 +				if (_sky == SkySpace || _sky == SkyOrbit)
 +				{
-+					color = skyColor(rayDirection, blockColumn, blockRow);
++					// #403. Parallel rays all sample the same cloud or sea pixel.
++					// Empty space matches the sides of the map, including the flight fade.
++					color = mapBackground() ? 0 : skyColor(rayDirection, blockColumn, blockRow);
 +					distanceAlongRay = Infinity;
 +					break;
 +				}
@@ -104193,7 +104491,7 @@ index 000000000..7e232bfd6
 +			}
 +			default:
 +				// Out through the top: the ground below the map's edge can still be in sight.
-+				if (_isoTurned || (_flight && _flightUnknownDark > 0.0f && dither(blockColumn + 2, blockRow + 3) < _flightUnknownDark)) { color = 0; distanceAlongRay = Infinity; break; } // (as the shader: 3DIso's black round the map)
++				if (mapBackground()) { color = 0; distanceAlongRay = Infinity; break; }
 +				color = colorOutsideMap(origin, rayDirection, tEnd, 2, blockColumn, blockRow, distanceAlongRay);
 +				break;
 +			}
@@ -106242,10 +106540,10 @@ index 000000000..53f66bdec
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShared.h b/src/FirstPerson/FirstPersonViewShared.h
 new file mode 100644
-index 000000000..058121104
+index 000000000..e0d8649a6
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShared.h
-@@ -0,0 +1,913 @@
+@@ -0,0 +1,917 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -106866,6 +107164,10 @@ index 000000000..058121104
 +const float UnseenFogDarkening = 160.0f, UnseenFogFromMax = 0.5f, UnseenFogNormal = 1.0f, UnseenFogLight = 0.5f;
 +const float UnseenToneShare = 0.4f;
 +const float UnseenToneRgb[3] = { 78.0f, 88.0f, 110.0f };
++// _waterAtEdge, also read by the GPU in colorOutsideMap. At a corner
++// the sea can extend past one side while the adjoining shore stays dry.
++enum : Uint8 { SeaBeyondX = 1, SeaBeyondY = 2, ShipHull = 4 };
++
 +/// The sea's waves (the mod's water, TFTD's sea: see FirstPersonView::waveHeight): trains of waves
 +/// crossing, each its length from crest to crest (voxels, 16 to a tile), its heading (radians
 +/// from east towards south), its speed (voxels a second) and its share of the height (together
@@ -118802,10 +119104,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..4939d8348
+index 000000000..a4fadc795
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,9391 @@
+@@ -0,0 +1,9415 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -125457,7 +125759,7 @@ index 000000000..4939d8348
 + * - the water: where a floor of the mod's water (RuleFirstPerson::isWater: TFTD's sea, the big
 + *   mods' copy of it, the sea round TFTD's ships among their parts) reaches
 + *   the border, the sea goes on beyond that stretch of it, the most common water floor of the
-+ *   ring (an island's shore runs on out of the map, the sea round a ship); the ground runs on
++ *   ring. A coast over 40% water has open sea beyond the whole side. Otherwise the ground runs on
 + *   past the rest, but for a stretch at most NarrowLandMost tiles wide between water on both sides (a pier, a dock
 + *   reaching the edge), which has the sea beyond it too. A ring of water alone (round a ship) is the ground too. The sea's colours
 + *   for its waves (see waterColor) come from that floor's top, or with no water at the edge
@@ -125597,13 +125899,30 @@ index 000000000..4939d8348
 +	// water is (by the tile's x and y).
 +	std::map<const MapData*, int> floorCounts, waterCounts;
 +	_waterAtEdge.assign(mapSizeX * mapSizeY, 0);
++	// #404. Measure each coast before filling pier gaps. Count shallows
++	// alongside sea tiles, but never turn an inland pond into an ocean.
++	struct Coast
++	{
++		int wet = 0;
++		bool sea = false;
++		void count(const VoxelModel &model)
++		{
++			if (model.water || model.stillWater) ++wet;
++			if (model.water) sea = true;
++		}
++	} north, south, west, east;
 +	forEachRingTile(std::min(_surfaceLevel, mapSizeZ - 1), [&](const Tile *tile)
 +	{
 +		if (const MapData *floor = tile->getMapData(O_FLOOR))
 +		{
-+			const bool water = getModel(floor)->water;
-+			(water ? waterCounts : floorCounts)[floor]++;
-+			_waterAtEdge[tile->getPosition().y * mapSizeX + tile->getPosition().x] = water;
++			const VoxelModel &model = *getModel(floor);
++			(model.water ? waterCounts : floorCounts)[floor]++;
++			const Position at = tile->getPosition();
++			if (model.water) _waterAtEdge[at.y * mapSizeX + at.x] = SeaBeyondX | SeaBeyondY;
++			if (at.y == 0) north.count(model);
++			if (at.y == mapSizeY - 1) south.count(model);
++			if (at.x == 0) west.count(model);
++			if (at.x == mapSizeX - 1) east.count(model);
 +		}
 +	});
 +
@@ -125611,24 +125930,31 @@ index 000000000..4939d8348
 +	// dock reaching the edge: TFTD's ports), has the sea beyond it too: the ground ran on beyond it to the horizon as a
 +	// strip across the sea (a player, GitHub issue #291: "Docks extension into the ether looks....WEIRD....like a train
 +	// track across the sea?"). A wider stretch is land: the shore runs on.
-+	auto closeNarrowLand = [&](int count, auto at)
++	auto extendCoast = [&](const Coast &coast, int count, Uint8 direction, auto at)
 +	{
++		if (!coast.sea) return;
++		if (5 * coast.wet > 2 * count) // strictly more than 40%
++		{
++			for (int i = 0; i < count; ++i) _waterAtEdge[at(i)] |= direction;
++			return;
++		}
++		auto water = [&](int i) { return (_waterAtEdge[at(i)] & direction) != 0; };
 +		for (int start = 0; start < count;)
 +		{
-+			if (_waterAtEdge[at(start)]) { ++start; continue; }
++			if (water(start)) { ++start; continue; }
 +			int end = start;
-+			while (end < count && !_waterAtEdge[at(end)]) ++end;
++			while (end < count && !water(end)) ++end;
 +			if (start > 0 && end < count && end - start <= NarrowLandMost)
 +			{
-+				for (int i = start; i < end; ++i) _waterAtEdge[at(i)] = 1;
++				for (int i = start; i < end; ++i) _waterAtEdge[at(i)] |= direction;
 +			}
 +			start = end;
 +		}
 +	};
-+	closeNarrowLand(mapSizeX, [&](int x) { return x; });
-+	closeNarrowLand(mapSizeX, [&](int x) { return (mapSizeY - 1) * mapSizeX + x; });
-+	closeNarrowLand(mapSizeY, [&](int y) { return y * mapSizeX; });
-+	closeNarrowLand(mapSizeY, [&](int y) { return y * mapSizeX + mapSizeX - 1; });
++	extendCoast(north, mapSizeX, SeaBeyondY, [&](int x) { return x; });
++	extendCoast(south, mapSizeX, SeaBeyondY, [&](int x) { return (mapSizeY - 1) * mapSizeX + x; });
++	extendCoast(west, mapSizeY, SeaBeyondX, [&](int y) { return y * mapSizeX; });
++	extendCoast(east, mapSizeY, SeaBeyondX, [&](int y) { return y * mapSizeX + mapSizeX - 1; });
 +
 +	// Of each, the most common one with a model that lies on the ground (a ghost never does).
 +	auto commonest = [&](const std::map<const MapData*, int> &counts) -> const VoxelModel*
@@ -125680,7 +126006,7 @@ index 000000000..4939d8348
 +	// ALL out of bounds tiles water"; the liner's well by the spawn is open to the edge in the original map too, between its
 +	// stern walls, and its deck's floor had run on to the horizon like a calm sea). Every ring tile at the surface is water
 +	// beyond; a deck (a floor, not water) on the north or west border without a wall on that border (where a map keeps a
-+	// tile's outer walls) is marked 2: the hull stands there on the border, in the colours of the commonest wall the decks
++	// tile's outer walls) is marked ShipHull: the hull stands there on the border, in the colours of the commonest wall the decks
 +	// have on the border, see-through where that wall is (a railing). Decks with no wall on the border anywhere: none.
 +	_hullModel = nullptr;
 +	if (!_enclosed && !inSpace && seaModel && _save->getMod()->getFirstPerson().isSeaMission(_save->getMissionType()))
@@ -125691,7 +126017,7 @@ index 000000000..4939d8348
 +		{
 +			const Position at = tile->getPosition();
 +			const int index = at.y * mapSizeX + at.x;
-+			_waterAtEdge[index] = 1;
++			_waterAtEdge[index] = SeaBeyondX | SeaBeyondY;
 +			const MapData *floor = tile->getMapData(O_FLOOR);
 +			if (!floor || getModel(floor)->water) return;
 +			bool gap = false;
@@ -125716,7 +126042,7 @@ index 000000000..4939d8348
 +		}
 +		if (_hullModel)
 +		{
-+			for (const int index : gaps) _waterAtEdge[index] = 2;
++			for (const int index : gaps) _waterAtEdge[index] |= ShipHull;
 +			// (its face: the first coloured voxel looking into the wall, along its thin side, at each spot up and along it)
 +			for (int z = 0; z < 24; ++z)
 +				for (int u = 0; u < 16; ++u)
@@ -151524,7 +151850,7 @@ index 90f069ae3..f2fe4879b 100644
  		}
  		else if (action->getDetails()->button.button == SDL_BUTTON_WHEELUP) _list->scrollUp(false, true);
 diff --git a/src/Interface/FpsCounter.cpp b/src/Interface/FpsCounter.cpp
-index f75c16282..5e9c750f4 100644
+index f75c16282..1e15ef5df 100644
 --- a/src/Interface/FpsCounter.cpp
 +++ b/src/Interface/FpsCounter.cpp
 @@ -18,9 +18,10 @@
@@ -151624,7 +151950,7 @@ index f75c16282..5e9c750f4 100644
  	_frames = 0;
  	_redraw = true;
  }
-@@ -118,7 +140,84 @@ void FpsCounter::draw()
+@@ -118,7 +140,86 @@ void FpsCounter::draw()
  
  void FpsCounter::addFrame()
  {
@@ -151657,13 +151983,15 @@ index f75c16282..5e9c750f4 100644
 +// work during startup, before a mod's fonts have loaded.
 +static void drawReading(Surface &line, const char *text, Uint8 ink, Uint8 shadow)
 +{
-+	static constexpr char alphabet[] = "0123456789FPSmsGUCDx%.<";
++	static constexpr char alphabet[] = "0123456789FPSmsGUCDx%.<IRETABK";
 +	static constexpr Uint8 glyph[][5] = {
 +		{7,5,5,5,7}, {2,6,2,2,7}, {7,1,7,4,7}, {7,1,7,1,7}, {5,5,7,1,1},
 +		{7,4,7,1,7}, {7,4,7,5,7}, {7,1,1,1,1}, {7,5,7,5,7}, {7,5,7,1,7},
 +		{7,4,6,4,4}, {6,5,6,4,4}, {7,4,7,1,7}, {0,0,7,7,5}, {0,3,4,2,6},
 +		{7,4,5,5,7}, {5,5,5,5,7}, {7,4,4,4,7}, {6,5,5,5,6}, {0,5,2,5,0},
-+		{5,1,2,4,5}, {0,0,0,0,2}, {1,2,4,2,1}
++		{5,1,2,4,5}, {0,0,0,0,2}, {1,2,4,2,1},
++		{7,2,2,2,7}, {6,5,6,5,5}, {7,4,6,4,7}, {7,2,2,2,2},
++		{2,5,7,5,5}, {6,5,6,5,6}, {5,5,6,5,5}
 +	};
 +	static_assert(sizeof(glyph) / sizeof(*glyph) == sizeof(alphabet) - 1, "Missing FPS glyph");
 +	line.draw();

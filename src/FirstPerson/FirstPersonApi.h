@@ -192,6 +192,8 @@ bool keepsVideoMode();
 void flipFullColor(SDL_Surface *screen, SDL_Surface *display, int x, int y, int width, int height);
 /// Zoom::flipWithZoom's hook, with the engine's OpenGL output: draws the view asked for over the window.
 void presentAtFlipOpenGl(SDL_Surface *screen, int x, int y, int width, int height, int displayHeight);
+/// Forget window-local GL objects before SDL replaces the display.
+void releaseDisplay();
 /// Whether a frame put together on the card may stay there for the window to show (the engine's OpenGL output, and showing
 /// such a frame has not failed): see presentOnCard.
 bool canPresentOnCard();
@@ -207,11 +209,7 @@ void presentOnCard(unsigned texture, void *fence, const SDL_Surface *canvas, int
 /// FirstPersonGpu::noteWindowContext); else leaves SDL as it was. And Mesa's compiler as the options' verdict for the card
 /// asks, before the window's screen is made (see FirstPersonGpu::beforeWindow).
 void beforeWindowOpens(bool openGl);
-/// Screen::resetDisplay's hook, before it takes the display's settings: with the GPU renderer the game's OpenGL output is
-/// switched on, once (the frames are shown from the card only through it; not on a Mac, where they aren't yet), with the
-/// shader nearest the scaler the player had; one the player switches off after stays off.
-/// Returns true for an unfiltered Deck window. This uses GL for transport only,
-/// leaving the saved filter and its shader selection alone.
+/// Select unfiltered GL output for GPU rendering without changing the saved filter.
 bool beforeDisplay();
 /// The same, after the window would not open: true if that was through EGL as asked (SDL is left to its own way after,
 /// for good: try again).
@@ -695,6 +693,7 @@ inline bool keepsVideoMode() { return false; }
 inline void flipFullColor(SDL_Surface *, SDL_Surface *, int, int, int, int) { }
 inline bool filterComposedView() { return false; }
 inline void presentAtFlipOpenGl(SDL_Surface *, int, int, int, int, int) { }
+inline void releaseDisplay() {}
 inline bool canPresentOnCard() { return false; }
 inline void grabAtFlipOpenGl(int, int) { }
 inline void presentOnCard(unsigned, void *, const SDL_Surface *, int, const SDL_Color *) { }

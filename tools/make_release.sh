@@ -16,6 +16,14 @@ W="$ROOT/OpenXcom/build/portable"
 [ -f "$ROOT/openxcom3d.patch" ] || { echo "run tools/make_patch.sh first"; exit 1; }
 # Exercise both launchers before replacing the output of a previous build.
 python3 "$ROOT/tools/ci/check_deck_launcher.py"
+# Validate both presentation routes before replacing a release. Builders
+# with a virtual display can also compare every pixel of the frame and HUD.
+if command -v xvfb-run >/dev/null && command -v xauth >/dev/null; then
+    LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 "$ROOT/tools/ci/check_iso_display.py" "$ROOT/OpenXcom/build" --presentation
+else
+    echo "No Xvfb or xauth. Checking direct and readback filter selection only."
+    python3 "$ROOT/tools/ci/check_iso_display.py" "$ROOT/OpenXcom/build" --filters
+fi
 # the release build must run on old and new Linux systems with only the libraries it comes with,
 # and carry no home paths (tools/portable/build_libs.sh and configure.sh set it up; check.sh
 # says what's wrong if they didn't)

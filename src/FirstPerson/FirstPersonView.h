@@ -466,7 +466,7 @@ public:
 	/// Pauses and frozen cameras can show that picture again without a GPU readback (#347).
 	bool cardOnCard(unsigned &texture, void *&fence)
 	{
-		if (!_cardOnCard || _cardGeneration != firstPersonGpuGeneration()) return false; // (one of a card opened again since: gone)
+		if (!directFrame()) return false; // (one of a card opened again since: gone)
 		texture = _cardTexture;
 		fence = _cardFence;
 		_cardFence = nullptr;
@@ -903,6 +903,7 @@ public:
 	void setFrameRateLog(const char *name) { _frameRateName = name; }
 	/// Settings can differ from what Auto, a constrained map or CPU fallback actually drew.
 	bool renderedOnGpu() const { return _gpuCastRays; }
+	bool directFrame() const { return _cardOnCard && _cardGeneration == firstPersonGpuGeneration(); }
 	int renderedScale() const { return _gpuCastRays ? _lastGpuScale : 100 / cpuPixelSize(); }
 	/// Where a shotgun's pellet struck: sparks, chunks and a bullet hole, as for a round (see FirstPerson::pelletLanded).
 	void markPelletImpact(const Position &at, const Position &from, const BattleItem *weapon, const BattleItem *ammo);
