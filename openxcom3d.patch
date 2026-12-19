@@ -30222,10 +30222,10 @@ index 72a9319ec..7ded0edf2 100644
  	void think() override;
  };
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 839f80345..cd01b5587 100644
+index 839f80345..19f1d11ca 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -441,10 +441,89 @@ set ( rapidyaml_src
+@@ -441,10 +441,97 @@ set ( rapidyaml_src
  
  )
  
@@ -30235,7 +30235,15 @@ index 839f80345..cd01b5587 100644
 +  # Watch the active ref too so an incremental Make build picks up a new commit.
 +  set(ox3d_revision "local")
 +  get_filename_component(ox3d_root "${CMAKE_SOURCE_DIR}/.." ABSOLUTE)
-+  if(EXISTS "${ox3d_root}/.git" AND EXISTS "${ox3d_root}/openxcom3d.patch")
++  # Container jobs may not own the checkout, so Git can refuse to read it.
++  # Use the workflow's exact revision without relaxing Git's ownership checks.
++  if("$ENV{GITHUB_ACTIONS}" STREQUAL "true" AND EXISTS "${ox3d_root}/openxcom3d.patch")
++    set(ox3d_revision "$ENV{GITHUB_SHA}")
++    string(LENGTH "${ox3d_revision}" ox3d_length)
++    if(NOT ox3d_length EQUAL 40 OR NOT ox3d_revision MATCHES "^[0-9a-f]+$")
++      message(FATAL_ERROR "Missing or invalid OpenXcom3D build revision")
++    endif()
++  elseif(EXISTS "${ox3d_root}/.git" AND EXISTS "${ox3d_root}/openxcom3d.patch")
 +    execute_process(COMMAND git rev-parse --verify HEAD WORKING_DIRECTORY "${ox3d_root}"
 +                    OUTPUT_VARIABLE ox3d_sha OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 +    if(ox3d_sha MATCHES "^[0-9a-f]+$")
@@ -30315,7 +30323,7 @@ index 839f80345..cd01b5587 100644
      ${engine_src}
      ${geoscape_src}
      ${interface_src}
-@@ -627,7 +706,13 @@ if (WIN32)
+@@ -627,7 +714,13 @@ if (WIN32)
    set(WIN32_LIBS imagehlp dbghelp)
  endif(WIN32)
  
