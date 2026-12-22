@@ -1978,6 +1978,7 @@ void createOptions(std::vector<OptionInfo> &options)
 	// for the point under the cursor; with Classic, Shift held as it fires gives the exact point (see FirstPersonMode::isoAimsExact).
 	// First person keeps its own "Aim at exact point". Classic for new and older profiles alike (the owner's word).
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoAim", &fpsIsoAim, 0, "STR_FPS_ISO_AIM", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoEmptyCursor", &fpsIsoEmptyCursor, true, "STR_FPS_ISO_EMPTY_CURSOR", category));
 	// (3DIso's level changes and art switches gliding, or at once as on the map: a player, GitHub issue #281)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsIsoSmooth", &fpsIsoSmooth, true, "STR_FPS_ISO_SMOOTH", category));
 	// The isometric map as a command post's screens (see CommandFeed; the owner: "Live command feed - herein the iso mode

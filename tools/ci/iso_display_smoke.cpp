@@ -200,6 +200,8 @@ struct TileViews { friend auto member(TileViews); };
 template struct AutoAccess<TileViews, &FirstPersonView::_tileViews>;
 struct StandingHeight { friend auto member(StandingHeight); };
 template struct AutoAccess<StandingHeight, &FirstPersonView::standingHeight>;
+struct ShownCeiling { friend auto member(ShownCeiling); };
+template struct AutoAccess<ShownCeiling, &FirstPersonView::shownCeiling>;
 struct CraftMirrors { friend auto member(CraftMirrors); };
 template struct AutoAccess<CraftMirrors, &FirstPersonView::_mirrors>;
 struct TileMirror { friend auto member(TileMirror); };
@@ -2321,6 +2323,41 @@ static void checkFloorSupport(FirstPersonView &view)
 	check(8,-4,2); check(7,-4,2);
 	for (int z=2;z<8;++z) paddy.color[z][8][9]=1;
 	check(8,-4,8); // A wider raised feature still supports the unit.
+	// TFTD CORAL 2 has a walk height of 4 and a solid top at 10.
+	// A step onto it crosses the tile boundary halfway up the walk.
+	ground.setTerrainLevel(0);
+	tile->setMapData(&ground,0,0,O_FLOOR);
+	floor.liquidHeight=0;
+	floor.ghost=nullptr;
+	tiles[0].part[O_FLOOR]=&floor;
+	for (int z=2;z<8;++z) floor.color[z][8][8]=0;
+	MapData rock(&data);
+	rock.setSpecialType(0,O_OBJECT);
+	rock.setTerrainLevel(-4);
+	rock.setTUCosts(1,1,1);
+	FirstPersonView::VoxelModel coral{};
+	for (int z=0;z<10;++z) for (auto &row : coral.color[z]) std::fill_n(row,16,1);
+	coral.max[2]=9;
+	tiles[0].part[O_OBJECT]=&coral;
+	tile->setMapData(&rock,0,0,O_OBJECT);
+	check(8,4,10); check(0,2,10); check(8,11,11);
+	floor.stillWater=1;
+	check(8,4,4);
+	floor.stillWater=0;
+	check(8,4,4,true); // Loose items retain their existing placement.
+	rock.setTUCosts(255,255,255);
+	check(8,4,4);
+	rock.setTUCosts(1,1,1);
+	rock.setTerrainLevel(0);
+	check(8,0,2); // Walk-through scenery does not raise a unit.
+	rock.setTerrainLevel(-4);
+	for (int z=10;z<24;++z) coral.color[z][8][8]=1;
+	coral.max[2]=23;
+	check(8,4,4); // A wall or tall column is not a step.
+	tile->setMapData(nullptr,-1,-1,O_OBJECT);
+	tiles[0].part[O_OBJECT]=nullptr;
+	check(8,0,2);
+	std::cout << "CORAL_SUPPORT_OK: level ground, step, rock, blocked, tall and removed objects" << std::endl;
 	tiles.clear();
 	require(view.minimumEyeZ(8,8,0)==2, "Unprimed camera can start under the map");
 	tile->setMapData(nullptr,-1,-1,O_FLOOR);
@@ -2328,6 +2365,28 @@ static void checkFloorSupport(FirstPersonView &view)
 	require(view.minimumEyeZ(8,8,0)==0, "Destroyed floor still supports the camera");
 	std::cout << "PADDY_OK: rice, shallows, dry ground, raised support, first frame and missing floor" << std::endl;
 	view.*member(_save{})=nullptr;
+}
+
+// On the GPU even an unrotated map uses the turned camera. Its cutaway
+// must remove the same ceiling as the map renderer, including on a drone.
+static void checkCutawayCeiling()
+{
+	FirstPersonView view(nullptr,128,72,0,0);
+	auto cut = [&]() { return (view.*member(ShownCeiling{}))(24); };
+	require(cut()==24, "First-person view lost the physical ceiling");
+	for (bool onCard : {false,true})
+	for (double turn : {0.,90.,225.})
+	for (double tilt : {0.,15.})
+	{
+		view.setIsoOnCard(onCard);
+		view.setIsoTurn(turn);
+		view.setIsoTilt(tilt);
+		view.setIsoCamera(0,0,0,0,0);
+		require(cut()>48, "Hidden upper floor clipped the unit's head");
+		view.setIsoCamera(0,0,1,0,1);
+		require(cut()==24, "Unit showed through a visible upper floor");
+	}
+	std::cout << "CUTAWAY_CEILING_OK: first person, aligned, turned and tilted maps with and without a roof" << std::endl;
 }
 
 // Look straight down at the four-by-four floor. At this distance its centre
@@ -3603,6 +3662,7 @@ int main(int argc, char **argv)
 		require(CGLSetCurrentContext(context) == kCGLNoError, "Could not activate legacy CGL context");
 #endif
 		checkSpriteOwners();
+		checkCutawayCeiling();
 		checkEffectEdges();
 		for (int width : { 128, 1920 })
 		{

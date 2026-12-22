@@ -1117,6 +1117,9 @@ struct FirstPersonGpu::State
 	std::vector<Uint32> surfaceKeys;                      // per tile, what it was drawn with: 0 nothing, 1 the block, a mask's number + 1
 	std::vector<Sint16> surfaceTiles;                     // the tiles grouped by their surfaces: x, y, level, 0 each
 	std::vector<std::pair<Uint32, Uint32>> surfaceGroups; // the groups in that order: the surfaces' number, how many tiles
+	// Scratch for a moving camera. Keep the complete groups for the next view.
+	std::vector<Sint16> visibleTiles;
+	std::vector<std::pair<Uint32, Uint32>> visibleGroups;
 	bool surfaceTilesChanged = true;
 	Gl::UInt firstSurfaceProgram = 0, surfaceArray = 0, surfaceBuffers[2] = {};
 	bool firstSurfacesBroken = false;                     // the card won't draw them: every ray walks from the eye
@@ -2480,6 +2483,33 @@ bool FirstPersonGpu::State::buildFirstSurfaces()
 	return Gl::GetError() == Gl::NoError;
 }
 
+// A side of the camera frustum in tile coordinates. Test the corner furthest
+// inside each plane, so even a sliver of a tile at the screen edge survives.
+struct SurfacePlane
+{
+	float normal[3], offset;
+
+	void set(const float *base, const double *depth, const double *axis, double sign, double half, double span)
+	{
+		const double extent[] = { 16, 16, 24 };
+		double limit = span * half + 0.5; // half a voxel of slack for shader rounding
+		for (int i = 0; i < 3; ++i)
+		{
+			// In perspective the half-width grows with depth. In 3DIso
+			// it is constant, as in FirstSurfaceVertexSource.
+			const double n = (sign * axis[i] + (span ? 0 : half * depth[i])) * (i == 2 ? ZScale : 1);
+			normal[i] = (float)(n * extent[i]);
+			limit += std::max(0.0, n * extent[i]) - n * base[i];
+		}
+		offset = (float)limit;
+	}
+
+	bool outside(const Sint16 *tile) const
+	{
+		return normal[0] * tile[0] + normal[1] * tile[1] + normal[2] * tile[2] + offset < 0;
+	}
+};
+
 /**
  * The first surfaces: the nearest thing each pixel's ray could meet, so that the ray starts its walk just before it (see
  * shadeRay) instead of walking every tile from the eye; in 3DIso, from over the map, that walk was half the rays' time.
@@ -2555,12 +2585,6 @@ bool FirstPersonGpu::State::drawFirstSurfaces(const Frame &rays, int columns, in
 		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)(surfaceCorners.size() * 2), surfaceCorners.data(), Gl::DYNAMIC_DRAW);
 		surfacesChanged = false;
 	}
-	if (surfaceTilesChanged)
-	{
-		Gl::BindBuffer(Gl::ARRAY_BUFFER, surfaceBuffers[1]);
-		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)(surfaceTiles.size() * 2), surfaceTiles.data(), Gl::DYNAMIC_DRAW);
-		surfaceTilesChanged = false;
-	}
 	Gl::BindFramebuffer(Gl::FRAMEBUFFER, target.framebuffer);
 	const Gl::Enum one[1] = { Gl::COLOR_ATTACHMENT0 };
 	Gl::DrawBuffers(1, one);
@@ -2591,6 +2615,43 @@ bool FirstPersonGpu::State::drawFirstSurfaces(const Frame &rays, int columns, in
 		return false;
 	}
 	for (int axis = 0; axis < 3; ++axis) { toDepth[axis] /= determinant; toAcross[axis] /= determinant; toUp[axis] /= determinant; }
+	// Large maps can have tens of thousands of solid tiles outside the view.
+	// Only compact this depth pass. The rays still have the entire map for
+	// lighting, reflections and smoke. Small maps reuse the static GL buffer.
+	const bool cull = surfaceTiles.size() >= 4096 * 4;
+	if (cull)
+	{
+		// The last sample may cover a partial block at the right or bottom.
+		const double halfX = rays.halfPlaneWidth * std::max(1.0, 2.0 * columns * rays.pixelSize / rays.width - 1);
+		const double halfY = rays.halfPlaneHeight * std::max(1.0, 2.0 * rows * rays.pixelSize / rays.height - 1);
+		const double span = ortho ? rays.orthoSpan : 0;
+		SurfacePlane left, right, top, bottom;
+		left.set(base, toDepth, toAcross, 1, halfX, span);
+		right.set(base, toDepth, toAcross, -1, halfX, span);
+		top.set(base, toDepth, toUp, -1, halfY, span);
+		bottom.set(base, toDepth, toUp, 1, halfY, span);
+		visibleTiles.clear();
+		visibleGroups.clear();
+		const Sint16 *tile = surfaceTiles.data();
+		for (const auto &group : surfaceGroups)
+		{
+			const size_t first = visibleTiles.size();
+			for (Uint32 i = 0; i < group.second; ++i, tile += 4)
+			{
+				if (left.outside(tile) || right.outside(tile) || top.outside(tile) || bottom.outside(tile)) continue;
+				visibleTiles.insert(visibleTiles.end(), tile, tile + 4);
+			}
+			const Uint32 count = (Uint32)((visibleTiles.size() - first) / 4);
+			if (count) visibleGroups.push_back({ group.first, count });
+		}
+	}
+	if (cull || surfaceTilesChanged)
+	{
+		const auto &tiles = cull ? visibleTiles : surfaceTiles;
+		Gl::BindBuffer(Gl::ARRAY_BUFFER, surfaceBuffers[1]);
+		Gl::BufferData(Gl::ARRAY_BUFFER, (Gl::SizeiPtr)(tiles.size() * sizeof(Sint16)), tiles.data(), Gl::DYNAMIC_DRAW);
+		surfaceTilesChanged = false;
+	}
 	Gl::Uniform3f(at("uBase"), base[0], base[1], base[2]);
 	Gl::Uniform3f(at("uToDepth"), (float)toDepth[0], (float)toDepth[1], (float)toDepth[2]);
 	Gl::Uniform3f(at("uToAcross"), (float)toAcross[0], (float)toAcross[1], (float)toAcross[2]);
@@ -2605,7 +2666,7 @@ bool FirstPersonGpu::State::drawFirstSurfaces(const Frame &rays, int columns, in
 	Gl::BindVertexArray(surfaceArray);
 	Gl::BindBuffer(Gl::ARRAY_BUFFER, surfaceBuffers[1]);
 	size_t tilesBefore = 0;
-	for (const auto &group : surfaceGroups)
+	for (const auto &group : cull ? visibleGroups : surfaceGroups)
 	{
 		const auto &surfaces = maskSurfaces[group.first];
 		if (surfaces.second)

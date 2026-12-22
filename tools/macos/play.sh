@@ -104,38 +104,57 @@ metadata_value() {
 		}' "$1"
 }
 
-# Prefer a mod already installed in our profile. Otherwise link the selected mod from
-# beside the app or the standard OpenXcom profile; its own files are never changed.
-find_mod() {
-	for folder in "$PROFILE/mods"/* "$NEXT_TO/mods"/* "$NEXT_TO/user/mods"/* \
-		"$HOME/Library/Application Support/OpenXcom/mods"/*; do
+# The Base game dropdown is built from the profile. Discover both UFO campaigns
+# beside the app on the first launch, but only select the one the player asked for.
+# Prefer existing profile installations, even when their folder names differ.
+discover_mods() {
+	found=" "
+	plain="$HOME/Library/Application Support/OpenXcom/mods"
+	have_ufo=false
+	if is_game "$PROFILE/UFO"; then have_ufo=true; fi
+	[ "$have_ufo" = true ] || [ "$GAME" = twots ] || return 0
+	set -- "$PROFILE/mods"/* "$NEXT_TO/mods"/* "$NEXT_TO/user/mods"/*
+	# Only search the separate OpenXcom installation for an explicit request.
+	case "$GAME" in xcom-files|xpiratez|twots) set -- "$@" "$plain"/* ;; esac
+	for folder do
 		[ -f "$folder/metadata.yml" ] || continue
-		is_master=$(metadata_value "$folder/metadata.yml" isMaster | tr '[:upper:]' '[:lower:]')
 		id=$(metadata_value "$folder/metadata.yml" id)
 		[ -n "$id" ] || id=$(basename "$folder")
 		case "$id" in *[!A-Za-z0-9_-]*|'') continue ;; esac
 		key=$(printf '%s' "$id" | tr '[:upper:]' '[:lower:]' | tr -d '_-')
-		case "$GAME:$key" in
-			twots:twots)
-				[ "$id" = TWoTS ] && [ "$is_master" != true ] && [ "$(metadata_value "$folder/metadata.yml" master)" = xcom2 ] || continue ;;
-			xcom-files:xcomfiles|xpiratez:piratez|xpiratez:xpiratez) [ "$is_master" = true ] || continue ;;
+		case "$key" in
+			xcomfiles) campaign=xcom-files ;;
+			piratez|xpiratez) campaign=xpiratez ;;
+			twots) campaign=twots ;;
 			*) continue ;;
 		esac
+		case "$found" in *" $campaign "*) continue ;; esac
+		if [ "$campaign" != "$GAME" ]; then
+			case "$folder" in "$plain"/*) continue ;; esac
+			[ "$campaign" != twots ] && [ "$have_ufo" = true ] || continue
+		fi
+		is_master=$(metadata_value "$folder/metadata.yml" isMaster | tr '[:upper:]' '[:lower:]')
+		if [ "$campaign" = twots ]; then
+			[ "$id" = TWoTS ] && [ "$is_master" != true ] && [ "$(metadata_value "$folder/metadata.yml" master)" = xcom2 ] || continue
+		else
+			[ "$is_master" = true ] || continue
+		fi
 		case "$folder" in "$PROFILE/mods/"*) ;;
 			*)
 				target="$PROFILE/mods/$id"
-				if [ -L "$target" ] && [ ! -e "$target" ]; then rm "$target" || return 1; fi
+				if [ -L "$target" ] && [ ! -e "$target" ]; then rm "$target" || continue; fi
 				if [ -e "$target" ] || [ -L "$target" ]; then continue; fi
-				ln -s "$folder" "$target" || return 1
+				ln -s "$folder" "$target" || continue
 				;;
 		esac
+		found="$found$campaign "
+		[ "$campaign" = "$GAME" ] || continue
 		if [ "$GAME" = twots ]; then MASTER=xcom2; else MASTER="$id"; fi
-		return 0
 	done
-	return 1
 }
 
 MASTER=""
+discover_mods
 if [ -n "$GAME" ]; then
 	case "$GAME" in
 		ufo) MASTER=xcom1; title="X-COM: UFO Defense"; data=UFO ;;
@@ -148,7 +167,7 @@ if [ -n "$GAME" ]; then
 		tell "$title needs the original $data game data. Put its folder (containing GEODATA, GEOGRAPH, MAPS and UFOGRAPH) next to OpenXcom3D.app as $data, or in $PROFILE/$data."
 		exit 1
 	fi
-	if [ -z "$MASTER" ] && ! find_mod; then
+	if [ -z "$MASTER" ]; then
 		tell "$title is not installed. Put its extracted mod folder (containing metadata.yml) inside the mods folder next to OpenXcom3D.app, or in $PROFILE/mods. For X-Piratez, this is the Piratez folder inside its download's user/mods folder. Then run this launcher again."
 		exit 1
 	fi

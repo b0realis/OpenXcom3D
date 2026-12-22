@@ -1436,7 +1436,7 @@ double FirstPersonView::minimumEyeZ(double x, double y, int level) const
 
 /**
  * Where something standing on the ground at a point stands in the view: the point raised out
- * of the solid voxels it is in, by at most StandRaiseMax voxels. The game stands units and items
+ * of the solid voxels it is in. The game stands units and items
  * at the foot of a tile's floor, where the isometric art draws the floor's surface; the 3D view
  * builds the floor from its line-of-fire shape, a slab two voxels thick, so drawn at the foot
  * they would sink into it. (A point deeper in something solid, such as a wall, stays put.)
@@ -1485,7 +1485,27 @@ double FirstPersonView::standingHeight(const double world[3], const BattleUnit *
 	}
 	const double onFloor[] = {world[0], world[1], support};
 	const int raise = riseOutOfSolid(onFloor, StandRaiseMax);
-	return raise > 0 ? std::floor(support) + raise : support;
+	if (raise >= 0) return raise ? std::floor(support) + raise : support;
+
+	// TFTD coral can be ten voxels thick with a walk height of four. Only
+	// extend the usual clearance for a solid step the unit can actually
+	// stand on. Probe the column under the moving feet, not the tile's peak.
+	if (!unit || unit->getFloatHeight() || unit->getStatus() == STATUS_FLYING) return support;
+	const int z = (int)std::floor(support);
+	const Tile *tile = _save->getTile(Position(x / 16, y / 16, z / Position::TileZ));
+	const MapData *step = tile ? tile->getMapData(O_OBJECT) : nullptr;
+	if (!step || step->getTerrainLevel() >= 0 || step->getTUCost(MT_WALK) >= Pathfinding::INVALID_MOVE_COST
+		|| step->getBigWall() || step->isGravLift()) return support;
+
+	const auto &parts = _tileViews[_save->getTileIndex(tile->getPosition())].part;
+	const VoxelModel *object = parts[O_OBJECT], *floor = parts[O_FLOOR];
+	if (!object || object->ghostly || (floor && (floor->liquidHeight || floor->waterGroups()))) return support;
+	const int local = z % Position::TileZ;
+	const int top = floorColumnTop(*object, x % 16, y % 16, local);
+	// Bound the correction to one walkable step above the declared surface.
+	const int maxStep = 8;
+	if (top <= local || top > maxStep - step->getTerrainLevel() || solidVoxel(x, y, z - local + top)) return support;
+	return z - local + top;
 }
 
 /**
@@ -1767,7 +1787,8 @@ double FirstPersonView::ceilingOver(const double world[3], const BattleUnit *uni
  */
 double FirstPersonView::shownCeiling(double ceiling) const
 {
-	if (!_iso || ceiling >= NoCeilingCut)
+	// The GPU uses the turned camera even at the original map angle.
+	if ((!_iso && !_isoTurned) || ceiling >= NoCeilingCut)
 	{
 		return ceiling;
 	}

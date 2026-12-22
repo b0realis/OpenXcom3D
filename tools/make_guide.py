@@ -296,6 +296,7 @@ SETTING_DETAILS = [
         ('3DIso smooth transitions', 'YES', 'YES / NO', 'Fade between levels or art styles as you change floors, rotate or switch artwork.', 'For travel between soldiers and events, use 3DIso smooth jumps instead.'),
         ('3DIso 3D effects', 'YES', 'YES / NO', 'Use the 3D smoke, fire, shots, explosions, particles, cursor and path, plus the enabled markers and lighting settings.', 'Voxel units and obliteration in 3DIso need this on. Hitbox outlines work independently of this switch.'),
         ('3DIso aim', 'Classic', 'Classic / Exact', 'Classic: a shot goes as the game aims, at a unit\'s middle. Exact: at the point under the cursor. With Classic, hold Shift for an exact shot. Hold Alt to stop bullet tracking.', 'First person keeps its own Aim at exact point.'),
+        ('3DIso empty space cursor', 'YES', 'YES / NO', 'Show three red lines over unexplored tiles and open air. Off restores the full box.', 'Visible units and action cursors keep their usual markings.'),
         ('3DIso flight', 'Quick', 'Off / Quick / Smooth', 'The camera transition between 3DIso and the selected soldier\'s eyes: an immediate cut, 0.7 seconds, or 1.5 seconds. Press the view switch again during flight to reverse it.', 'Works with Battlescape and Display resolution.'),
         ('3DIso smooth jumps', 'NO', 'YES / NO', 'The camera jumps directly to a unit or event by default. Turn this on to glide between them.', 'Manual scrolling stays smooth in either mode.'),
         ('3DIso shot camera', 'NO', 'YES / NO', 'Zoom in on a shot. Smart holds the target for the burst. Classic can track each round.', '<a href="#projectile-camera">Fixed or Alt</a> also suppresses this zoom.'),
@@ -563,7 +564,8 @@ ISO3D = '''<section id="3diso" class="sec gutter"><div class="col">
     <figcaption><b>3D art, same angle.</b> The scene gains depth and the selection outline uses the view's finer resolution. F11 switches between these art choices at this angle.</figcaption>
   </figure>
 </div>
-<p>An empty tile has a red cursor, including its top edges. Hovering a visible friendly unit gives a gentle 1.5-second pulse: healthy units use friendly green, wounded units use the HUD's wound colour, and units close to passing out use its stun warning colour. Passing out takes priority when both apply. UFO, TFTD and mods use their own palettes. Aiming, throwing, psi and waypoint cursors keep their action symbols.</p>
+<p>On explored ground the cursor is a red box. Over unexplored tiles and open air, just three red lines meet at the pointer. To keep the full box everywhere, turn off <b>3DIso empty space cursor</b> under 3D View → Advanced → Experimental.</p>
+<p>Hovering a visible friendly unit gives a gentle 1.5-second pulse. Healthy units use friendly green, wounded units use the HUD's wound colour, and units close to passing out use its stun warning colour. Passing out takes priority when both apply. UFO, TFTD and mods use their own palettes. Aiming, throwing, psi and waypoint cursors keep their action symbols.</p>
 <p>The <b>Hitboxes</b> setting is separate from that selection cursor. Off, Aimed at, Blink and Always work at every rotation and in both art styles, even with 3DIso 3D effects off. In Aimed at mode, moving the pointer onto the HUD clears the highlight.</p>
 <h3>Effects, feedback and camera transitions</h3>
 <ul>

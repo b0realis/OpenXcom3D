@@ -60,8 +60,34 @@ program += method("void FirstPersonMode::updateZoom(", scope)
 program += method("double FirstPersonMode::fieldOfViewNow(", scope)
 program += "void FirstPersonMode::drag(double turnStep, double tiltStep) { const bool turningDrag=true;\n"
 program += method("if (turningDrag)") + "}\n"
+gpu = (root / "src/FirstPerson/FirstPersonGpu.cpp").read_text()
+program += "using Sint16 = short; const double ZScale = std::sqrt(2./3.);\n"
+program += method("struct SurfacePlane", gpu) + ";\n"
 program += r'''
 int main() { try {
+ // Independently project all eight corners, including tiles that cross
+ // the eye or just graze a tilted view. Only wholly outside tiles may go.
+ const float eye[]={475.5f,488.5f,38.5f};
+ for (double yaw : {0.,0.73,2.1,3.8}) for (double tilt : {0.,0.5,1.2}) {
+  const double depth[]={cos(yaw)*cos(tilt),sin(yaw)*cos(tilt),-sin(tilt)};
+  const double right[]={-sin(yaw),cos(yaw),0};
+  const double up[]={cos(yaw)*sin(tilt),sin(yaw)*sin(tilt),cos(tilt)};
+  for (auto axis : {right,up}) for (double sign : {-1.,1.}) for (double span : {0.,220.}) {
+   SurfacePlane plane;
+   plane.set(eye,depth,axis,sign,0.65,span);
+   for (Sint16 x=0;x<100;x+=3) for (Sint16 y=0;y<100;y+=5) for (Sint16 z=0;z<8;++z) {
+    const Sint16 tile[]={x,y,z};
+    double best=-1e9;
+    for (int i=0;i<8;++i) {
+     const double delta[]={(x+(i&1))*16-eye[0],(y+((i>>1)&1))*16-eye[1],((z+(i>>2))*24-eye[2])*ZScale};
+     auto dot=[&](const double *a){return a[0]*delta[0]+a[1]*delta[1]+a[2]*delta[2];};
+     best=std::max(best,sign*dot(axis)+0.65*(span?span:dot(depth)));
+    }
+    if(best>=0)require(!plane.outside(tile),"Visible tile clipped at camera edge");
+    if(best<-1)require(plane.outside(tile),"Distant tile submitted outside view");
+   }
+  }
+ }
  for(int hz : {10,15,30,60,144,240}) for(int fov : {50,75,110}) {
   FirstPersonMode scope; Options::fpsFieldOfView=fov;
   const double unzoomed=std::tan(scope.fieldOfViewNow()*Pi/360.0);

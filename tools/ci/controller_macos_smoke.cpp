@@ -108,6 +108,7 @@ struct PreviewPath {friend auto member(PreviewPath);};template struct Access<Pre
 
 struct TestEnergy {friend auto member(TestEnergy);};template struct Access<TestEnergy,&BattleUnit::_energy>;
 struct PathDepth {friend auto member(PathDepth);};template struct Access<PathDepth,&FirstPersonView::_depthBuffer>;
+struct PathDepthPending {friend auto member(PathDepthPending);};template struct Access<PathDepthPending,&FirstPersonView::_gpuDepthPending>;
 struct IsoShown {friend auto member(IsoShown);};template struct Access<IsoShown,&FirstPersonMode::_isoShown>;
 struct UpdateIso {friend auto member(UpdateIso);};template struct Access<UpdateIso,&FirstPersonMode::updateIsoView>;
 
@@ -411,7 +412,9 @@ static void checkTileMarkers(BattlescapeState *bs, SavedBattleGame *battle, Batt
  view->setIsoTilt(0);
  view->setIsoScale(320,180,view->getWidth()/320.0);
  const int left=144-(at.x-at.y)*16, top=58-(at.x+at.y)*8+at.z*24;
- // Clear the previous scene's occlusion so direction marks are visible.
+ // The first depth-tested line must not fetch the previous GPU scene
+ // over the empty depth buffer for this isolated tile.
+ view->*member(PathDepthPending{})=false;
  auto &depth=view->*member(PathDepth{});
  std::fill(depth.begin(),depth.end(),1e9f);
  tile->setPreview(2);
@@ -694,6 +697,11 @@ int main(int argc,char **argv){try{
   require(findRow(label)<0,"no redundant advanced option");
  tapOption("Fall damage");tapOption("Fall damage");
  require(Options::fpsFallDamage==oldDamage,"fall damage remains editable");
+ const bool emptyCursor=Options::fpsIsoEmptyCursor;
+ tapOption("3DIso empty space cursor");
+ require(Options::fpsIsoEmptyCursor!=emptyCursor,"empty cursor switches independently");
+ tapOption("3DIso empty space cursor");
+ require(Options::fpsIsoEmptyCursor==emptyCursor,"empty cursor setting restored");
  Options::fpsAkimbo=0;
  for(const char *choice:{"1H","Full","1H volley","Full volley","Off"}){
   require(tapOption("Akimbo")==choice,choice);

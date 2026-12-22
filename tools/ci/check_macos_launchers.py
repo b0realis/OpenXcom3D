@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
     def launch(name, profile, *args, success=True):
         global runs
         calls.unlink(missing_ok=True)
-        env = dict(os.environ, OPENXCOM3D_PROFILE=str(profile),
+        env = dict(os.environ, HOME=str(base / "Home"), OPENXCOM3D_PROFILE=str(profile),
                    OPENXCOM3D_NO_DIALOG="1", OX3D_TEST_ARGS=str(calls))
         env.pop("OXC3D_COMBAT_TRACE", None)
         command = package / name if name.endswith(".command") else macos / name
@@ -73,6 +73,12 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
     game_data(package / "TFTD")
     mod(package / "mods/XCom Files release", "x-com-files")
     mod(package / "mods/Piratez release", "piratez")
+    # OXCE builds the Base game dropdown from the profile, even when both
+    # campaigns are installed beside the app. Neither needs a prior launch.
+    def check_campaigns(profile):
+        for folder, ident in [("XCom Files release", "x-com-files"), ("Piratez release", "piratez")]:
+            assert (profile / "mods" / ident).resolve() == (package / "mods" / folder).resolve(), (profile, ident)
+
     for name, ident in [("UFO", "xcom1"), ("TFTD", "xcom2"),
                         ("XCom-Files", "x-com-files"), ("XPiratez", "piratez")]:
         profile = base / ("Profile " + name)
@@ -85,6 +91,7 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
         launch(f"Play-{name}.command", profile)
         assert (profile / "options.cfg").read_text() == config
         if name in ("XCom-Files", "XPiratez"):
+            check_campaigns(profile)
             assert (profile / "mods" / ident).is_symlink()
             assert (profile / "options.cfg.before-game-launch").read_text() == DEFAULTS
 
@@ -113,6 +120,7 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
     changed = (profile / "options.cfg").read_text()
     assert changed.replace("  - active: true\n    id: Piratez\n", "", 1) == config
     assert not (profile / "mods/piratez").exists()
+    assert (profile / "mods/x-com-files").is_symlink()
 
     # An unindented YAML sequence must stay unindented; quoted existing IDs are
     # recognized without duplicate registration or rewriting the user's file.
@@ -132,6 +140,7 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
     # Plain app startup retains its prior behavior and does not force any master.
     args = launch("openxcom3d", base / "Default profile", "-load", "old save.sav")
     assert "-master" not in args and args[-2:] == ["-load", "old save.sav"]
+    check_campaigns(base / "Default profile")
 
     args = launch("Diagnose-3DIso.command", base / "Diagnostic profile", "-load", "silent kill.sav")
     assert "-master" not in args and args[-2:] == ["-load", "silent kill.sav"]
@@ -142,6 +151,8 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
     profile = base / "Moved mod"
     (profile / "mods").mkdir(parents=True)
     (profile / "mods/x-com-files").symlink_to(base / "Old package/mods/XCom Files")
+    launch("Play-XPiratez.command", profile)
+    check_campaigns(profile)
     launch("Play-XCom-Files.command", profile)
     assert (profile / "mods/x-com-files").resolve() == (package / "mods/XCom Files release").resolve()
 
@@ -149,6 +160,7 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
     profile = base / "TFTD only"
     launch("openxcom3d", profile)
     assert "active: true\n    id: xcom2" in (profile / "options.cfg").read_text()
+    assert not (profile / "mods/piratez").exists()
     assert "original UFO" in launch("Play-UFO.command", profile, success=False)
     (package / "UFO temporarily moved").rename(package / "UFO")
 
@@ -157,6 +169,14 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
     assert "not installed" in launch("Play-XCom-Files.command", base / "Missing mod", success=False)
     mod(package / "mods/Addon", "x-com-files", master=False)
     assert "not installed" in launch("Play-XCom-Files.command", base / "Addon only", success=False)
+    # Do not silently import a campaign from an unrelated OpenXcom installation.
+    external = base / "Home/Library/Application Support/OpenXcom/mods/XCF"
+    mod(external, "x-com-files")
+    profile = base / "External campaign"
+    launch("Play-XPiratez.command", profile)
+    assert not (profile / "mods/x-com-files").exists()
+    launch("Play-XCom-Files.command", profile)
+    assert (profile / "mods/x-com-files").resolve() == external.resolve()
     shutil.rmtree(package / "TFTD")
     assert "original TFTD" in launch("Play-TWoTS.command", base / "Missing expansion data", success=False)
     assert "original TFTD" in launch("Play-TFTD.command", base / "Missing TFTD", success=False)

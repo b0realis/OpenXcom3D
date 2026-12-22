@@ -898,7 +898,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Find an action</dt><dd>Q opens the left hand and E opens the right. G cycles usable hands and any built-in equipment. A vehicle or a mod creature can have actions even with empty hands.</dd></div>
 <div><dt>Inventory</dt><dd>I opens the inventory. Check the item’s location and the TU cost before moving it. R requests a compatible reload. To choose a particular ammunition type yourself, use the inventory.</dd></div>
 <div><dt>Two hands</dt><dd>1H pairs one-handed guns. Full also permits two-handed guns. Both need Snap or Auto. Straight shots alternate unless Volley sends both together. Arcing shots fire in sequence.</dd></div>
-<div><dt>Scanner</dt><dd>Live motion scanner keeps the screen active through the enemy turn. The X-Com Files attack dog uses the top-right menu. After a scan, hold Alt on the map this turn. Yellow arrows mean above or below. A diamond means this floor.</dd></div>
+<div><dt>Scanner</dt><dd>The scanner picks up movement on all floors. After a scan, hold Alt in ISO or 3DIso this turn. Yellow arrows point above or below the floor in view. A diamond means this floor. Live mode stays on through the enemy turn.</dd></div>
 </dl><aside class="book-note"><strong>Pairing weapons</strong> In first person, Y toggles your chosen Akimbo mode. On the map, Ctrl+Shift+click a weapon to cycle through volley, alternating fire and off. The marks also apply to reaction fire.</aside>
 <nav class="page-links"><a href="#wheel">← Previous</a><a href="#manual">Contents</a><a href="#casualties">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>28</strong></div></article>
 <article class="sheet chapter group-4 illustrated" id="casualties">
@@ -1434,6 +1434,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>3DIso aim</dt><dd><div class="choices"><b>Classic</b> / Exact</div>Classic uses the game’s normal target. Hold Shift for a precise shot at the pointer. Exact keeps precision on. Ctrl+Shift remains available for spray.</dd></div>
 <div><dt>3DIso arc preview</dt><dd><div class="choices"><b>YES</b> / NO</div>When aiming a throw or arcing shot on the map, show its curve and the predicted landing point.</dd></div>
 <div><dt>3DIso art</dt><dd><div class="choices"><b>3D</b> / Original</div>Set the starting artwork for a new battle. At the original angle and zoom, F11 changes it for this battle only. A rotated map uses the 3D scenery.</dd></div>
+<div><dt>3DIso empty space cursor</dt><dd><div class="choices"><b>YES</b> / NO</div>Show three red lines over unexplored tiles and open air. Off restores the full box.</dd></div>
 <div><dt>3DIso flashlight</dt><dd><div class="choices"><b>Off</b> / Soldier / Cursor</div>Soldier shines a beam from the unit towards the pointer. Cursor places a light there. Press F to toggle it.</dd></div>
 <div><dt>3DIso flight</dt><dd><div class="choices">Off / <b>Quick</b> / Smooth</div>Choose the transition between the map and the soldier. Quick takes 0.7 seconds, Smooth takes 1.5. Off cuts directly. Press the view key again to reverse the flight.</dd></div>
 </dl><aside class="book-note"><strong>In the field</strong>Place the pointer on a doorway and press F. Compare Soldier with Cursor. One casts light from the unit and the other places the light at your pointer.</aside>
@@ -1697,6 +1698,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><span>3DIso aim</span><b><a href="#options-iso" aria-label="3DIso aim, page 66">66</a></b></div>
 <div><span>3DIso arc preview</span><b><a href="#options-iso" aria-label="3DIso arc preview, page 66">66</a></b></div>
 <div><span>3DIso art</span><b><a href="#options-iso" aria-label="3DIso art, page 66">66</a></b></div>
+<div><span>3DIso empty space cursor</span><b><a href="#options-iso" aria-label="3DIso empty space cursor, page 66">66</a></b></div>
 <div><span>3DIso flashlight</span><b><a href="#options-iso" aria-label="3DIso flashlight, page 66">66</a></b></div>
 <div><span>3DIso flight</span><b><a href="#options-iso" aria-label="3DIso flight, page 66">66</a></b></div>
 <div><span>3DIso laser sight</span><b><a href="#options-iso-motion" aria-label="3DIso laser sight, page 67">67</a></b></div>
@@ -2388,7 +2390,8 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
     <figcaption><b>3D art, same angle.</b> The scene gains depth and the selection outline uses the view's finer resolution. F11 switches between these art choices at this angle.</figcaption>
   </figure>
 </div>
-<p>An empty tile has a red cursor, including its top edges. Hovering a visible friendly unit gives a gentle 1.5-second pulse: healthy units use friendly green, wounded units use the HUD's wound colour, and units close to passing out use its stun warning colour. Passing out takes priority when both apply. UFO, TFTD and mods use their own palettes. Aiming, throwing, psi and waypoint cursors keep their action symbols.</p>
+<p>On explored ground the cursor is a red box. Over unexplored tiles and open air, just three red lines meet at the pointer. To keep the full box everywhere, turn off <b>3DIso empty space cursor</b> under 3D View → Advanced → Experimental.</p>
+<p>Hovering a visible friendly unit gives a gentle 1.5-second pulse. Healthy units use friendly green, wounded units use the HUD's wound colour, and units close to passing out use its stun warning colour. Passing out takes priority when both apply. UFO, TFTD and mods use their own palettes. Aiming, throwing, psi and waypoint cursors keep their action symbols.</p>
 <p>The <b>Hitboxes</b> setting is separate from that selection cursor. Off, Aimed at, Blink and Always work at every rotation and in both art styles, even with 3DIso 3D effects off. In Aimed at mode, moving the pointer onto the HUD clears the highlight.</p>
 <h3>Effects, feedback and camera transitions</h3>
 <ul>
@@ -2731,6 +2734,7 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
 <tr class="row"><td class="s">3DIso aim</td><td class="c"><b>Classic</b> / Exact</td><td>Classic: a shot goes as the game aims, at a unit's middle. Exact: at the point under the cursor. With Classic, hold Shift for an exact shot. Hold Alt to stop bullet tracking.</td><td class="plays">First person keeps its own Aim at exact point.</td></tr>
 <tr class="row"><td class="s">3DIso arc preview</td><td class="c"><b>YES</b> / NO</td><td>Trace the curve and landing point of a throw or arcing shot on the map.</td><td class="plays">Check the arc for an overhead obstacle before you throw.</td></tr>
 <tr class="row"><td class="s">3DIso art</td><td class="c"><b>3D</b> / Original</td><td>The starting art for a new battle. F11 and the axis button change only the current battle; they preserve this default.</td><td class="plays">Original art is shown at the original angle. Rotating or tilting uses the 3D representation; resetting restores the chosen art.</td></tr>
+<tr class="row"><td class="s">3DIso empty space cursor</td><td class="c"><b>YES</b> / NO</td><td>Show three red lines over unexplored tiles and open air. Off restores the full box.</td><td class="plays">Visible units and action cursors keep their usual markings.</td></tr>
 <tr class="row"><td class="s">3DIso flashlight</td><td class="c"><b>Off</b> / Soldier / Cursor</td><td>Press F to switch the light on or off. XMbl selects Cursor. Soldier: the selected soldier's flashlight shines a spot on the cursor, as in Half-Life. Cursor: a light stands at the cursor and lights round it.</td><td class="plays">Best at night; by day it adds little light.</td></tr>
 <tr class="row"><td class="s">3DIso flight</td><td class="c">Off / <b>Quick</b> / Smooth</td><td>The camera transition between 3DIso and the selected soldier's eyes: an immediate cut, 0.7 seconds, or 1.5 seconds. Press the view switch again during flight to reverse it.</td><td class="plays">Works with Battlescape and Display resolution.</td></tr>
 <tr class="row"><td class="s">3DIso laser sight</td><td class="c"><b>YES</b> / NO</td><td>Draw a line to the predicted impact of a direct shot in 3DIso.</td><td class="plays">Hold Shift in Classic aim to trace the exact point under the cursor.</td></tr>

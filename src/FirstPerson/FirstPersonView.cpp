@@ -1050,6 +1050,7 @@ void FirstPersonView::draw()
 	}
 	isoLap(4);
 	if (_iso && (_isoExtras & IsoExtraLayer)) drawIsoLayer();
+	else if (_iso && _map && _save && Options::fpsIsoEmptyCursor && _map->getCursorType() == CT_NORMAL) drawIsoCursor();
 	isoLap(5);
 	const Uint8 isoBackground = (_iso || _isoTurned) && _map ? (Uint8)_map->backgroundColor() : 0;
 	fillIsoBackground(isoBackground);
@@ -2090,7 +2091,8 @@ void FirstPersonView::drawIsoCursor()
 	const bool artFloors = _isoVoxelShare < 0.5f;
 	// Original art keeps the classic pixel cursor. In 3D art the wireframe is drawn at the view's
 	// resolution at every angle, so returning to the original angle never magnifies a low-res sprite.
-	const bool spritesExact = _iso && artFloors;
+	const bool classicOverlay = _iso && !(_isoExtras & IsoExtraLayer);
+	const bool spritesExact = _iso && (artFloors || classicOverlay);
 	float areaFloor = 1e9f;
 	bool areaSeen = false, areaFound = false;
 	for (int dy = 0; dy < cursorSize; ++dy)
@@ -2098,13 +2100,28 @@ void FirstPersonView::drawIsoCursor()
 		{
 			const int x = selected.x + dx, y = selected.y + dy;
 			if (x < 0 || y < 0 || x >= sizeX || y >= sizeY) continue;
+			const Tile *target = _save->getTile(Position(x, y, level));
+			if (!target) continue;
+			const BattleUnit *unit = target->getUnit();
+			const bool visible = unit && (unit->getVisible() || _save->getDebugMode());
+			// Keep every unexplored tile alike. Neither hidden terrain nor an
+			// unseen unit should change the cursor and give away what's there.
+			if (Options::fpsIsoEmptyCursor && cursor == CT_NORMAL && !visible
+				&& ((!_save->getDebugMode() && !target->isDiscovered(O_FLOOR))
+					|| (target->hasNoFloor(_save) && !target->getMapData(O_OBJECT))))
+			{
+				// Match updateIsoSelector: classic picking is ten pixels above
+				// the tile centre, while a rotated view picks on the floor.
+				const float offset = (_isoTurn == 0.0 && _isoTilt == 0.0) ? 10.0f : 0.0f;
+				drawIsoCursorSign(CT_NORMAL, Position(x, y, level), 1, level, level * 24.0f + offset, false);
+				continue;
+			}
 			for (int z = _isoLowLevel; z <= std::min(level, _save->getMapSizeZ() - 1); ++z)
 			{
 				Tile *tile = _save->getTile(Position(x, y, z));
 				if (!tile) continue;
-				const BattleUnit *unit = tile->getUnit();
-				const bool unitSeen = z == level && unit && (unit->getVisible() || _save->getDebugMode());
-				const Uint8 friendlyBase = unitSeen && cursor == CT_NORMAL ? isoFriendlyCursorColour(unit, hudInterface, _colors.hitbox[0]) : 0;
+				const bool unitSeen = z == level && visible;
+				const Uint8 friendlyBase = unitSeen && !classicOverlay && cursor == CT_NORMAL ? isoFriendlyCursorColour(unit, hudInterface, _colors.hitbox[0]) : 0;
 				const Uint8 friendlyColour = friendlyBase ? isoCursorPulseColour(getPalette(), friendlyBase, now) : 0;
 				int back, front;
 				if (z < level) { back = 2; front = 5; } // (blue box)
@@ -2303,6 +2320,20 @@ void FirstPersonView::drawIsoCursorSign(int cursorType, const Position &selected
 	const float onFloor[3] = { middleX, middleY, floor + 0.3f };
 	switch (cursor)
 	{
+	case CT_NORMAL:
+	{
+		// Just the three strokes of a classic box corner. Keep them facing
+		// the camera so the arms never collapse into one line on rotation.
+		const Uint8 red = colourOf(0);
+		constexpr float ends[][2] = { {-5, 2.5f}, {5, 2.5f}, {0, -5} };
+		for (const auto &end : ends)
+		{
+			float tip[3];
+			at(onFloor, end[0], end[1], tip);
+			segment(onFloor, tip, red, thickness);
+		}
+		break;
+	}
 	case CT_AIM:
 	{
 		// The crosshairs (the owner: "more smooth ... gradient smooth coloring similar as original target cursor ... target

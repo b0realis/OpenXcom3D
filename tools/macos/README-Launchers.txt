@@ -31,6 +31,12 @@ the OpenXcom3D profile are preferred; the standard OpenXcom profile is also
 searched. A newly found mod is linked into the OpenXcom3D profile, without
 changing the source mod. Keep it at that location after linking.
 
+X-Piratez and The X-Com Files can be installed together. With UFO data
+available, both extracted campaigns beside the app appear under Mods →
+Base game from the first launch. Choose one at a time. The list below
+shows compatible add-ons for the selected campaign. Each campaign keeps
+its own saves. Restart the game after adding or moving a mod.
+
 TWoTS uses TFTD as its master. Its launcher keeps saves in xcom2-twots and
 settings in twots/options.cfg under the profile above. Copy matching TWoTS
 saves into xcom2-twots to continue them. Infinite Gauss is optional.

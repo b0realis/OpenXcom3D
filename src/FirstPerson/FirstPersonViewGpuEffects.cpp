@@ -1026,10 +1026,12 @@ void FirstPersonView::gpuPresent(Uint8 background)
 		{
 			_hasCardPicture = false;
 			_cardTexture = gpu->presentedTexture(width, height);
-			_cardFence = gpu->takePresentFence();
-			// A shared GL texture needs a fence. IOSurface is published
-			// synchronously because the two CGL contexts cannot share fences.
-			_cardOnCard = _cardTexture && (_cardFence || !gpu->sharesContext());
+			// Only shared contexts exchange GL fences. Asking the renderer for
+			// one on macOS would also wait for the pending IOSurface write here,
+			// before SDL can draw the HUD. The window waits just before sampling.
+			const bool shared = gpu->sharesContext();
+			if (shared) _cardFence = gpu->takePresentFence();
+			_cardOnCard = _cardTexture && (_cardFence || !shared);
 		}
 		if (onCard && !_cardOnCard)
 		{

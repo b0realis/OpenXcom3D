@@ -247,7 +247,7 @@ CHAPTERS = [
          ('Find an action', 'Q opens the left hand and E opens the right. G cycles usable hands and any built-in equipment. A vehicle or a mod creature can have actions even with empty hands.'),
          ('Inventory', 'I opens the inventory. Check the item’s location and the TU cost before moving it. R requests a compatible reload. To choose a particular ammunition type yourself, use the inventory.'),
          ('Two hands', '1H pairs one-handed guns. Full also permits two-handed guns. Both need Snap or Auto. Straight shots alternate unless Volley sends both together. Arcing shots fire in sequence.'),
-         ('Scanner', 'Live motion scanner keeps the screen active through the enemy turn. The X-Com Files attack dog uses the top-right menu. After a scan, hold Alt on the map this turn. Yellow arrows mean above or below. A diamond means this floor.'),
+         ('Scanner', 'The scanner picks up movement on all floors. After a scan, hold Alt in ISO or 3DIso this turn. Yellow arrows point above or below the floor in view. A diamond means this floor. Live mode stays on through the enemy turn.'),
      ], 'In first person, Y toggles your chosen Akimbo mode. On the map, Ctrl+Shift+click a weapon to cycle through volley, alternating fire and off. The marks also apply to reaction fire.', 'Akimbo,Alt,Ammunition,Attack dog,Hands,Inventory,Motion scanner,Reload,The X-Com Files,Volley'),
     ('casualties', 'When someone goes down',
      'A body on the ground can be an unconscious squad member. Check the unit information and the hit log before you decide what happened.',

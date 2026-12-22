@@ -39,7 +39,7 @@ constexpr int FACTION_PLAYER=0, GroundTop=2;
 enum CursorType { CT_NONE, CT_NORMAL, CT_AIM, CT_THROW, CT_PSI, CT_WAYPOINT };
 struct SDL_Color { Uint8 r=0,g=0,b=0; };
 Uint32 ticks=0; Uint32 SDL_GetTicks(){return ticks;}
-namespace Options { bool oxceShowBurningAsWounded=true; }
+namespace Options { bool oxceShowBurningAsWounded=true,fpsIsoEmptyCursor=true; }
 struct Element { int color=0; };
 struct RuleInterface {
  std::map<std::string,Element> elements;
@@ -77,7 +77,14 @@ struct Map {
  int getCursorSize(){return size;}int getAnimFrame(){return anim;}Camera *getCamera(){return &camera;}
 };
 struct BattlescapeState {bool over=false;bool getMouseOverIcons(){return over;}};
-struct Tile {BattleUnit *unit=nullptr;int terrain=0;BattleUnit *getUnit(){return unit;}int getTerrainLevel(){return terrain;}};
+enum TilePart {O_FLOOR,O_OBJECT};
+struct Save;
+struct Tile {
+ BattleUnit *unit=nullptr;int terrain=0;bool known=true,air=false,object=false;
+ BattleUnit *getUnit()const{return unit;}int getTerrainLevel(){return terrain;}
+ bool isDiscovered(TilePart)const{return known;}bool hasNoFloor(Save*)const{return air;}
+ bool getMapData(TilePart)const{return object;}
+};
 struct Save {
  Tile tiles[32];BattlescapeState state;bool debug=false;
  int getMapSizeX(){return 4;}int getMapSizeY(){return 4;}int getMapSizeZ(){return 2;}
@@ -86,6 +93,7 @@ struct Save {
 };
 struct FirstPersonView {
  Map *_map;Save *_save;Game *_game;
+ enum {IsoExtraLayer=1};int _isoExtras=IsoExtraLayer;double _isoTurn=0,_isoTilt=0;
  bool _iso=true,_isoTurned=false;float _isoVoxelShare=0,_isoZoomTotal=1;int _isoLowLevel=0;
  double _isoOffset[2]={0,0};struct {Uint8 hitbox[1]={40};} _colors;
  SDL_Color palette[256];
@@ -98,9 +106,12 @@ struct FirstPersonView {
  void drawLine3D(const float *a,const float *b,Uint8 c,int w,float,float,int,int,bool,bool over){
   Line l{{a[0],a[1],a[2]},{b[0],b[1],b[2]},c,w,over};lines.push_back(l);
  }
- void drawIsoCursorSign(CursorType,Position,int,int,float,bool){++signs;}
+ int corners=0;float anchor=0;
+ void drawIsoCursorSign(CursorType type,Position,int,int,float floor,bool){
+  if(type==CT_NORMAL){++corners;anchor=floor;}else ++signs;
+ }
  void drawIsoCursorNumber(CursorType,Position,int,int){++numbers;}
- void clear(){sprites.clear();lines.clear();signs=0;numbers=0;}
+ void clear(){sprites.clear();lines.clear();signs=0;numbers=0;corners=0;}
 };
 void require(bool value,const char *why){if(!value)throw std::runtime_error(why);}
 '''
@@ -141,6 +152,38 @@ int main(){try{
  }
  view.palette[40]={90,230,110};unit={};
  auto draw=[&](){view.clear();view.drawIsoCursor();};
+ auto *target=save.getTile(map.selected);
+ auto corner=[&](){draw();return view.corners==1&&view.lines.empty()&&view.sprites.empty();};
+ for(bool rotated:{false,true}){
+  view._iso=!rotated;view._isoTurned=rotated;view._isoTurn=rotated?45:0;
+  for(bool effects:{false,true}){
+   view._isoExtras=effects?FirstPersonView::IsoExtraLayer:0;
+   target->known=false;
+   require(corner()&&view.anchor==(rotated?0:10),"Unexplored tile lost its compact cursor or picking height");
+   target->object=true;target->unit=&unit;unit.visible=false;
+   require(corner(),"Unexplored cursor revealed a hidden unit or object");
+   unit.visible=true;require(!corner(),"Visible unit lost its box");
+   target->unit=nullptr;target->object=false;
+   save.debug=true;require(!corner(),"Revealed debug terrain lost its box");save.debug=false;
+   target->known=true;target->air=true;
+   require(corner(),"Open air got a full box");
+   Options::fpsIsoEmptyCursor=false;draw();
+   require(!view.corners&&(!view.lines.empty()||!view.sprites.empty()),"Off did not restore the full cursor");
+   Options::fpsIsoEmptyCursor=true;
+   for(auto action:{CT_AIM,CT_THROW,CT_PSI,CT_WAYPOINT}){
+    map.cursor=action;draw();require(!view.corners&&(view.signs||!view.sprites.empty()),"Lost action cursor over empty space");
+   }
+   map.cursor=CT_NORMAL;target->object=true;require(!corner(),"Scenery lost its box");
+   target->object=false;target->air=false;
+  }
+ }
+ view._isoTurn=0;view._isoTurned=false;view._iso=true;
+ map.camera.level=1;save.getTile({1,1,1})->air=true;
+ require(corner(),"Lower floor box leaked through the compact cursor");
+ save.getTile({1,1,1})->air=false;map.camera.level=0;
+ map.size=2;target->known=false;view._isoVoxelShare=1;draw();
+ require(view.corners==1&&view.lines.size()==72,"Mixed 2x2 selection lost its footprint");
+ map.size=1;target->known=true;
  for(bool art:{false,true}){
   view._isoVoxelShare=art?0:1;view._iso=true;draw();
   if(art){
