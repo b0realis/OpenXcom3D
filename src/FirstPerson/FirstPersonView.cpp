@@ -2107,6 +2107,16 @@ void FirstPersonView::drawIsoCursor()
 	const bool spritesExact = _iso && (artFloors || classicOverlay);
 	const bool useCorner = Options::fpsIsoEmptyCursor && cursor == CT_NORMAL;
 	auto onMap = [=](int x, int y) { return x >= 0 && y >= 0 && x < sizeX && y < sizeY; };
+	// Explored tiles always keep the box. In fog, check only the terrain
+	// so an unseen occupant cannot change the cursor over a walkable floor.
+	auto emptySpace = [&](const Tile *tile) {
+		if (!tile) return true; // Outside the map.
+		if (_save->getDebugMode() || tile->isDiscovered(O_FLOOR)) return false;
+		return (tile->hasNoFloor(_save) && !tile->hasLadder())
+			|| tile->getTerrainLevel() <= -24
+			|| tile->getTUCost(O_FLOOR, MT_WALK) == Pathfinding::INVALID_MOVE_COST
+			|| tile->getTUCost(O_OBJECT, MT_WALK) == Pathfinding::INVALID_MOVE_COST;
+	};
 	int anchorX = selected.x, anchorY = selected.y;
 	const bool classicPick = _isoTurn == 0.0 && _isoTilt == 0.0;
 	const bool outside = !onMap(anchorX, anchorY);
@@ -2136,13 +2146,7 @@ void FirstPersonView::drawIsoCursor()
 			if (!target && !useCorner) continue;
 			const BattleUnit *unit = target ? target->getUnit() : nullptr;
 			const bool visible = unit && (unit->getVisible() || _save->getDebugMode());
-			// A room keeps its box even in the dark. Check the terrain alone:
-			// pathfinding would also consider occupants and reveal hidden units.
-			const bool cornerOnly = useCorner && !visible && (!target
-				|| (target->hasNoFloor(_save) && !target->hasLadder())
-				|| target->getTerrainLevel() <= -24
-				|| target->getTUCost(O_FLOOR, MT_WALK) == Pathfinding::INVALID_MOVE_COST
-				|| target->getTUCost(O_OBJECT, MT_WALK) == Pathfinding::INVALID_MOVE_COST);
+			const bool cornerOnly = useCorner && !visible && emptySpace(target);
 			for (int z = cornerOnly ? level : _isoLowLevel; z <= std::min(level, _save->getMapSizeZ() - 1); ++z)
 			{
 				const Tile *tile = z == level ? target : _save->getTile(Position(x, y, z));

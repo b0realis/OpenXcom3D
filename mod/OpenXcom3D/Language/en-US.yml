@@ -472,7 +472,7 @@ en-US:
   STR_FPS_ISO_AIM_CLASSIC: "Classic"
   STR_FPS_ISO_AIM_EXACT: "Exact"
   STR_FPS_ISO_EMPTY_CURSOR: "3DIso empty space cursor"
-  STR_FPS_ISO_EMPTY_CURSOR_DESC: "Show only the upper corner over solid terrain, open air or beyond the map. Unexplored walkable floors keep the full box."
+  STR_FPS_ISO_EMPTY_CURSOR_DESC: "Show three red lines only beyond the map or on unexplored tiles you cannot walk on. All other tiles keep the box."
   STR_FPS_ISO_SMOOTH: "3DIso smooth transitions"
   STR_FPS_ISO_SMOOTH_DESC: "YES: a level's floors glide in and dissolve, and the art cross-fades when switched or turned. NO: all at once, as the map does."
   STR_FPS_ISO_SHOT_CAMERA_DESC: "Zoom in for a shot. Smart holds one frame for the burst. Classic can track each round. Fixed or Alt skips the zoom."

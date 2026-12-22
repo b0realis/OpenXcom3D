@@ -171,7 +171,7 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..b946ba8d6
+index 000000000..c0dc5d5d8
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
 @@ -0,0 +1,989 @@
@@ -634,7 +634,7 @@ index 000000000..b946ba8d6
 +  STR_FPS_ISO_AIM_CLASSIC: "Classic"
 +  STR_FPS_ISO_AIM_EXACT: "Exact"
 +  STR_FPS_ISO_EMPTY_CURSOR: "3DIso empty space cursor"
-+  STR_FPS_ISO_EMPTY_CURSOR_DESC: "Show only the upper corner over solid terrain, open air or beyond the map. Unexplored walkable floors keep the full box."
++  STR_FPS_ISO_EMPTY_CURSOR_DESC: "Show three red lines only beyond the map or on unexplored tiles you cannot walk on. All other tiles keep the box."
 +  STR_FPS_ISO_SMOOTH: "3DIso smooth transitions"
 +  STR_FPS_ISO_SMOOTH_DESC: "YES: a level's floors glide in and dissolve, and the art cross-fades when switched or turned. NO: all at once, as the map does."
 +  STR_FPS_ISO_SHOT_CAMERA_DESC: "Zoom in for a shot. Smart holds one frame for the burst. Classic can track each round. Fixed or Alt skips the zoom."
@@ -1166,7 +1166,7 @@ index 000000000..b946ba8d6
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..5eb0bf41d
+index 000000000..84ca625f1
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
 @@ -0,0 +1,1027 @@
@@ -1644,7 +1644,7 @@ index 000000000..5eb0bf41d
 +  STR_FPS_ISO_AIM_CLASSIC: "Classic"
 +  STR_FPS_ISO_AIM_EXACT: "Exact"
 +  STR_FPS_ISO_EMPTY_CURSOR: "3DIso empty space cursor"
-+  STR_FPS_ISO_EMPTY_CURSOR_DESC: "Show only the upper corner over solid terrain, open air or beyond the map. Unexplored walkable floors keep the full box."
++  STR_FPS_ISO_EMPTY_CURSOR_DESC: "Show three red lines only beyond the map or on unexplored tiles you cannot walk on. All other tiles keep the box."
 +  STR_FPS_ISO_SMOOTH: "3DIso smooth transitions"
 +  STR_FPS_ISO_SMOOTH_DESC: "YES: a level's floors glide in and dissolve, and the art cross-fades when switched or turned. NO: all at once, as the map does."
 +  STR_FPS_ISO_SHOT_CAMERA_DESC: "Zoom in for a shot. Smart holds one frame for the burst. Classic can track each round. Fixed or Alt skips the zoom."
@@ -91825,10 +91825,10 @@ index 000000000..8389263a7
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..2f5d930e3
+index 000000000..0373afbd6
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2575 @@
+@@ -0,0 +1,2579 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -93938,6 +93938,16 @@ index 000000000..2f5d930e3
 +	const bool spritesExact = _iso && (artFloors || classicOverlay);
 +	const bool useCorner = Options::fpsIsoEmptyCursor && cursor == CT_NORMAL;
 +	auto onMap = [=](int x, int y) { return x >= 0 && y >= 0 && x < sizeX && y < sizeY; };
++	// Explored tiles always keep the box. In fog, check only the terrain
++	// so an unseen occupant cannot change the cursor over a walkable floor.
++	auto emptySpace = [&](const Tile *tile) {
++		if (!tile) return true; // Outside the map.
++		if (_save->getDebugMode() || tile->isDiscovered(O_FLOOR)) return false;
++		return (tile->hasNoFloor(_save) && !tile->hasLadder())
++			|| tile->getTerrainLevel() <= -24
++			|| tile->getTUCost(O_FLOOR, MT_WALK) == Pathfinding::INVALID_MOVE_COST
++			|| tile->getTUCost(O_OBJECT, MT_WALK) == Pathfinding::INVALID_MOVE_COST;
++	};
 +	int anchorX = selected.x, anchorY = selected.y;
 +	const bool classicPick = _isoTurn == 0.0 && _isoTilt == 0.0;
 +	const bool outside = !onMap(anchorX, anchorY);
@@ -93967,13 +93977,7 @@ index 000000000..2f5d930e3
 +			if (!target && !useCorner) continue;
 +			const BattleUnit *unit = target ? target->getUnit() : nullptr;
 +			const bool visible = unit && (unit->getVisible() || _save->getDebugMode());
-+			// A room keeps its box even in the dark. Check the terrain alone:
-+			// pathfinding would also consider occupants and reveal hidden units.
-+			const bool cornerOnly = useCorner && !visible && (!target
-+				|| (target->hasNoFloor(_save) && !target->hasLadder())
-+				|| target->getTerrainLevel() <= -24
-+				|| target->getTUCost(O_FLOOR, MT_WALK) == Pathfinding::INVALID_MOVE_COST
-+				|| target->getTUCost(O_OBJECT, MT_WALK) == Pathfinding::INVALID_MOVE_COST);
++			const bool cornerOnly = useCorner && !visible && emptySpace(target);
 +			for (int z = cornerOnly ? level : _isoLowLevel; z <= std::min(level, _save->getMapSizeZ() - 1); ++z)
 +			{
 +				const Tile *tile = z == level ? target : _save->getTile(Position(x, y, z));

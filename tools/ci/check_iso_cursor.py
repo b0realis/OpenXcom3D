@@ -179,17 +179,20 @@ int main(){try{
   view._iso=!rotated;view._isoTurned=rotated;view._isoTurn=rotated?45:0;
   for(bool effects:{false,true}){
    view._isoExtras=effects?FirstPersonView::IsoExtraLayer:0;
-   for(bool known:{false,true}){
+   // Reuse the same tile and view as the pointer crosses the edge of explored terrain.
+   for(bool known:{false,true,false}){
+    auto blocked=[&](){return known ? box() : corner();};
     *target={};target->known=known;
     require(box(),"Walkable floor changed with discovery");
     target->unit=&unit;unit.visible=false;require(box(),"Hidden occupant changed a walkable box");
-    target->cost[O_OBJECT]=255;require(corner(),"Solid object or hidden unit got a box");
+    target->cost[O_OBJECT]=255;require(blocked(),"Blocked tile ignored discovery or revealed a hidden unit");
     unit.visible=true;require(box(),"Visible unit lost its box");target->unit=nullptr;
-    target->cost[O_OBJECT]=0;target->cost[O_FLOOR]=255;require(corner(),"Blocked floor got a box");
-    target->cost[O_FLOOR]=4;target->terrain=-24;require(corner(),"Full tile got a box");
+    target->cost[O_OBJECT]=0;target->cost[O_FLOOR]=255;require(blocked(),"Wrong cursor on a blocked floor");
+    target->cost[O_FLOOR]=4;target->terrain=-24;require(blocked(),"Wrong cursor on full-height terrain");
     target->terrain=-8;require(box(),"Low walkable step lost its box");
     target->terrain=0;target->air=true;
-    require(corner(),"Air got a box");
+    require(blocked(),"Wrong cursor in open air");
+    save.debug=true;require(box(),"Revealed air lost its box");save.debug=false;
     target->ladder=true;require(box(),"Ladder lost its box");target->ladder=false;
     Options::fpsIsoEmptyCursor=false;require(box(),"Off did not restore the full cursor");
     Options::fpsIsoEmptyCursor=true;
@@ -218,7 +221,7 @@ int main(){try{
  for(double fx:{-1.,1.})for(double fy:{-1.,1.})for(int level:{0,1})for(int slope:{0,-8,-24}){
   view._forward[0]=fx;view._forward[1]=fy;view._isoZoomTotal=level?3:1;
   map.camera.level=level;view._isoLowLevel=level;
-  auto *t=save.getTile({1,1,level});*t={};t->cost[O_OBJECT]=255;t->terrain=slope;
+  auto *t=save.getTile({1,1,level});*t={};t->known=false;t->cost[O_OBJECT]=255;t->terrain=slope;
   Options::fpsIsoEmptyCursor=false;require(box(),"Expected reference box");const auto full=view.lines;
   Options::fpsIsoEmptyCursor=true;require(corner(),"Missing wire corner");
   float apex[]={fx<0?31.f:17.f,fy<0?31.f:17.f,level*24.f+GroundTop-slope+25};
@@ -233,12 +236,12 @@ int main(){try{
   }
  }
  *target={};view._isoTurn=0;view._isoTurned=false;view._iso=true;view._isoZoomTotal=1;view._isoLowLevel=0;
- *save.getTile({1,1,1})={};save.getTile({1,1,1})->air=true;
+ *save.getTile({1,1,1})={};save.getTile({1,1,1})->known=false;save.getTile({1,1,1})->air=true;
  require(corner(),"Lower floor box leaked through the compact cursor");
  save.getTile({1,1,1})->air=false;map.camera.level=0;
- map.size=2;target->air=true;draw();
+ map.size=2;target->known=false;target->air=true;draw();
  require(view.lines.size()==75,"Mixed 2x2 selection lost its footprint");
- map.size=1;target->air=false;
+ map.size=1;target->known=true;target->air=false;
  for(bool art:{false,true}){
   view._isoVoxelShare=art?0:1;view._iso=true;draw();
   if(art){
