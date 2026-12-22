@@ -257,7 +257,7 @@ if [ -n "$STARTERS" ]; then
 				for entry in "$old"/* "$old"/.[!.]*; do
 					[ -e "$entry" ] || [ -L "$entry" ] || continue
 					name=$(basename "$entry")
-					case $name in options.cfg|openxcom.log) continue ;; esac
+					case $name in options.cfg|openxcom.log|openxcom.previous.log|openxcom-crash-*.log) continue ;; esac
 					if [ "$name" = mods ]; then
 						# (the player's own mods, and what they put in OpenXcom3D's: its own files come new below)
 						for mod in "$entry"/*; do

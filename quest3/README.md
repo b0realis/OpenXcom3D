@@ -165,6 +165,8 @@ where it happened.
 adb pull /sdcard/openxcom3d/openxcom.log
 ```
 
+After restarting, pull `openxcom.previous.log` from the same directory. The game also keeps three dated `openxcom-crash-*.log` reports for interrupted sessions. A forced stop can produce a report too. Review personal paths before sharing.
+
 The headset's logcat keeps only about the last minute; to keep everything, stream it to a file while you play:
 
 ```sh

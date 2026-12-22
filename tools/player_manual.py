@@ -383,8 +383,8 @@ CHAPTERS = [
          ('Cannot click', 'C or the middle button releases the first-person cursor. R3 does the same on a controller. Return the sticks and triggers to neutral after changing views.'),
          ('Missing bubbles', 'In TFTD, set Particles to All for the ambient underwater effect. The Effects setting can still show bubbles attached to a tile or a unit.'),
          ('Build ID', 'Here, c5 is the end of the build ID. Two builds can share a suffix. Find the full ID in openxcom.log or with -version.'),
-         ('Report a problem', 'Include your platform, mod version, steps and screenshot. For slowdowns, include the detailed F7 line. Review openxcom.log for private paths before sharing it.'),
-     ], 'For a reproducible report, open the same save twice and change just one setting. Keep the original save and share a copy only after checking it for personal information.', 'Bubbles,Build ID,Game data,Path preview,Reports,Troubleshooting'),
+         ('Report a problem', 'Include your platform, mod version, steps and screenshot. For slowdowns, include the detailed F7 line. Check logs for private paths before sharing.'),
+     ], 'After a crash, reopen the game and look for the newest openxcom-crash-*.log beside openxcom.log. The game keeps three reports. The full last session is in openxcom.previous.log until you start the game again.', 'Bubbles,Build ID,Crash logs,Game data,Path preview,Reports,Troubleshooting'),
     ('keyboard', 'Keyboard at a glance',
      'The diagram follows a US keyboard with the default bindings. The highlighted keys are a starting set for first person. The two tables after the mouse diagram cover the remaining shortcuts.',
      'keyboard', 'First-person controls. The number row can turn your view towards a numbered contact.', [
@@ -531,7 +531,7 @@ LINKS = {
 }
 NOTES = {'iso-toolbar': 'Back to normal', 'fire-modes': 'Sight colours', 'impact-icons': 'Before the shot',
          'field-icons': 'Damage and artwork', 'iso-panel': 'Hands and weapons', 'blast-preview': 'Before you fire', 'kit': 'Pairing weapons', 'preferences': 'Trying a preset', 'live-feed': 'Free camera', 'setup': 'Installation warning', 'twots': 'Campaign saves', 'two-wars': 'Where to begin', 'movement': 'Controls', 'friendlies': 'Limit of the warning',
-         'field-files': 'From the archives', 'handheld': 'Steam Input', 'seabed': 'Triton logbook  /  Fiction', 'trouble': 'Reproduction',
+         'field-files': 'From the archives', 'handheld': 'Steam Input', 'seabed': 'Triton logbook  /  Fiction', 'trouble': 'Crash logs',
          'travel-keys': 'Optional binding', 'action-keys': 'More shortcuts', 'sources': 'Correspondence',
          'profiles': 'Missing campaign?', 'campaign-loop': 'Back at base', 'speed': 'Reporting a slowdown',
          'map-view': 'Check the floor', 'first-turn': 'Practice run', 'vehicle-views': 'Time units',

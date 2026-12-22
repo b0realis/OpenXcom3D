@@ -39,4 +39,7 @@ key and setting is in OpenXcom3D_manual.md (a text file: any editor or browser s
 
 Your saves, the options and the log (openxcom.log) are in
   ~/Library/Application Support/OpenXcom3D
+After a restart, see openxcom.previous.log and the three most recent
+openxcom-crash-*.log reports for interrupted sessions. Check for personal
+paths before sharing a report.
 Source, news and reports: https://github.com/b0realis/OpenXcom3D

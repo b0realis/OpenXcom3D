@@ -107,6 +107,7 @@ Check ($null -ne (Get-Process -Name openxcom -ErrorAction SilentlyContinue)) 'th
 Start-Sleep -Seconds 6
 Check (Test-Path (Join-Path $profileDir 'openxcom.log')) 'the game wrote its log in user\'
 Stop-Game
+$interrupted = (Get-FileHash (Join-Path $profileDir 'openxcom.log')).Hash
 
 # 3. The data moved: Steam's UFO is gone, a UFO folder next to the game's folder instead
 Remove-Item -Recurse -Force $steamUfo
@@ -116,6 +117,10 @@ $result = Run-PlayBat $game
 $ufoLink = Get-Item (Join-Path $profileDir 'UFO') -ErrorAction SilentlyContinue
 Check ($result.Code -eq 0 -and $ufoLink -and "$($ufoLink.Target)" -eq $nextToUfo) "moved: user\UFO now links the UFO folder next to the game ($($ufoLink.Target))"
 Stop-Game
+$previous = Join-Path $profileDir 'openxcom.previous.log'
+Check ((Get-FileHash $previous).Hash -eq $interrupted) 'restart preserved the previous session'
+$reports = @(Get-ChildItem $profileDir -Filter 'openxcom-crash-*.log')
+Check ($reports.Count -eq 1 -and (Get-FileHash $reports[0].FullName).Hash -eq $interrupted) 'forced stop produced a matching crash log'
 
 # 4. An older version next to it, TFTD copied into its profile: found once this profile has no TFTD
 $olderTftd = Join-Path $work 'OpenXcom3D-1.17-windows-x86_64\user\TFTD'

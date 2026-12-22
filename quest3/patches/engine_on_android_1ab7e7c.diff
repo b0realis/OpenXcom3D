@@ -19820,7 +19820,7 @@ index 1951ba749..45aa0e792 100644
  						{
  							iter = craftInv->erase(iter);
 diff --git a/src/Battlescape/BattlescapeState.cpp b/src/Battlescape/BattlescapeState.cpp
-index 252cee52a..9749bb374 100644
+index 252cee52a..95cb35a6a 100644
 --- a/src/Battlescape/BattlescapeState.cpp
 +++ b/src/Battlescape/BattlescapeState.cpp
 @@ -22,6 +22,7 @@
@@ -19831,7 +19831,15 @@ index 252cee52a..9749bb374 100644
  #include "Camera.h"
  #include "BattlescapeState.h"
  #include "AbortMissionState.h"
-@@ -141,6 +142,8 @@ BattlescapeState::BattlescapeState() :
+@@ -107,6 +108,7 @@ BattlescapeState::BattlescapeState() :
+ 	_swipeFromSoldier(false), _multiGestureProcess(false)
+ {
+ 	_save = _game->getSavedGame()->getSavedBattle();
++	Log(LOG_INFO) << "Entering mission " << _save->getMissionType() << ", turn " << _save->getTurn();
+ 
+ 	std::fill_n(_visibleUnit, 10, (BattleUnit*)(0));
+ 
+@@ -141,6 +143,8 @@ BattlescapeState::BattlescapeState() :
  	// the actual map height is the total height minus the height of the buttonbar
  	_map = new Map(_game, screenWidth, screenHeight, 0, 0, visibleMapHeight);
  
@@ -19840,7 +19848,7 @@ index 252cee52a..9749bb374 100644
  	_numLayers = new NumberText(3, 5, x + 232, y + 6);
  	_rank = new Surface(26, 23, x + 107, y + 33);
  
-@@ -773,6 +776,9 @@ BattlescapeState::BattlescapeState() :
+@@ -773,6 +777,9 @@ BattlescapeState::BattlescapeState() :
  
  	_battleGame = new BattlescapeGame(_save, this);
  
@@ -19850,7 +19858,7 @@ index 252cee52a..9749bb374 100644
  	_barHealthColor = _barHealth->getColor();
  
  	_firstInit = true;
-@@ -790,6 +796,8 @@ BattlescapeState::~BattlescapeState()
+@@ -790,6 +797,8 @@ BattlescapeState::~BattlescapeState()
  #ifdef __MOBILE__
  	delete _longPressTimer;
  #endif
@@ -19859,7 +19867,7 @@ index 252cee52a..9749bb374 100644
  	delete _animTimer;
  	delete _gameTimer;
  	delete _battleGame;
-@@ -923,6 +931,7 @@ void BattlescapeState::think()
+@@ -923,6 +932,7 @@ void BattlescapeState::think()
  		if (_popups.empty())
  		{
  			State::think();
@@ -19867,7 +19875,7 @@ index 252cee52a..9749bb374 100644
  			int ret = _battleGame->think();
  			if (ret > -1)
  			{
-@@ -933,6 +942,7 @@ void BattlescapeState::think()
+@@ -933,6 +943,7 @@ void BattlescapeState::think()
  #ifdef __MOBILE__
  			_longPressTimer->think(this, 0);
  #endif
@@ -19875,7 +19883,7 @@ index 252cee52a..9749bb374 100644
  			if (popped)
  			{
  				_battleGame->handleNonTargetAction();
-@@ -978,6 +988,13 @@ void BattlescapeState::mapOver(Action *action)
+@@ -978,6 +989,13 @@ void BattlescapeState::mapOver(Action *action)
  			return;
  		}
  
@@ -19889,7 +19897,7 @@ index 252cee52a..9749bb374 100644
  		_isMouseScrolled = true;
  
  #ifndef __MOBILE__
-@@ -1397,6 +1414,7 @@ void BattlescapeState::btnShowMapClick(Action *)
+@@ -1397,6 +1415,7 @@ void BattlescapeState::btnShowMapClick(Action *)
  	//MiniMapState
  	if (allowButtons())
  	{
@@ -19897,7 +19905,7 @@ index 252cee52a..9749bb374 100644
  		int maxShade = _map->reShadeMinimap(7); // 7 = vanilla
  		_game->pushState (new MiniMapState (_map->getCamera(), _save, maxShade));
  	}
-@@ -1753,6 +1771,11 @@ void BattlescapeState::btnLeftHandItemClick(Action *action)
+@@ -1753,6 +1772,11 @@ void BattlescapeState::btnLeftHandItemClick(Action *action)
  {
  	if (playableUnitSelected())
  	{
@@ -19909,7 +19917,7 @@ index 252cee52a..9749bb374 100644
  		// concession for touch devices:
  		// click on the item to cancel action, and don't pop up a menu to select a new one
  		// TODO: wrap this in an IFDEF ?
-@@ -1809,6 +1832,11 @@ void BattlescapeState::btnRightHandItemClick(Action *action)
+@@ -1809,6 +1833,11 @@ void BattlescapeState::btnRightHandItemClick(Action *action)
  {
  	if (playableUnitSelected())
  	{
@@ -19921,7 +19929,7 @@ index 252cee52a..9749bb374 100644
  		// concession for touch devices:
  		// click on the item to cancel action, and don't pop up a menu to select a new one
  		// TODO: wrap this in an IFDEF ?
-@@ -2365,6 +2393,7 @@ void BattlescapeState::drawHandsItems()
+@@ -2365,6 +2394,7 @@ void BattlescapeState::drawHandsItems()
  	}
  	drawItem(leftHandItem, _btnLeftHandItem, _numAmmoLeft, _numMedikitLeft, _numTwoHandedIndicatorLeft, left, left2);
  	drawItem(rightHandItem, _btnRightHandItem, _numAmmoRight, _numMedikitRight, _numTwoHandedIndicatorRight, right, right2);
@@ -19929,7 +19937,7 @@ index 252cee52a..9749bb374 100644
  }
  
  /**
-@@ -2540,7 +2569,13 @@ void BattlescapeState::updateSoldierInfo(bool checkFOV)
+@@ -2540,7 +2570,13 @@ void BattlescapeState::updateSoldierInfo(bool checkFOV)
  	{
  		_barMana->setMax(battleUnit->getBaseStats()->mana);
  		_barMana->setValue(battleUnit->getMana());
@@ -19943,7 +19951,7 @@ index 252cee52a..9749bb374 100644
  
  	toggleKneelButton(battleUnit);
  
-@@ -2851,6 +2886,25 @@ void BattlescapeState::animate()
+@@ -2851,6 +2887,25 @@ void BattlescapeState::animate()
  	}
  }
  
@@ -19969,7 +19977,7 @@ index 252cee52a..9749bb374 100644
  /**
   * Handles the battle game state.
   */
-@@ -3002,6 +3056,11 @@ inline void BattlescapeState::handle(Action *action)
+@@ -3002,6 +3057,11 @@ inline void BattlescapeState::handle(Action *action)
  {
  	if (!_firstInit)
  	{
@@ -19981,7 +19989,15 @@ index 252cee52a..9749bb374 100644
  		if (_game->getCursor()->getVisible() || ((action->getDetails()->type == SDL_MOUSEBUTTONDOWN || action->getDetails()->type == SDL_MOUSEBUTTONUP) && _game->isRightClick(action)))
  		{
  			State::handle(action);
-@@ -4406,6 +4465,7 @@ void BattlescapeState::resize(int &dX, int &dY)
+@@ -3814,6 +3874,7 @@ void BattlescapeState::popup(State *state)
+  */
+ void BattlescapeState::finishBattle(bool abort, int inExitArea)
+ {
++	Log(LOG_INFO) << (abort ? "Aborting mission " : "Finishing mission ") << _save->getMissionType() << ", turn " << _save->getTurn();
+ 	bool isPreview = _save->isPreview();
+ 
+ 	while (!_game->isState(this))
+@@ -4406,6 +4467,7 @@ void BattlescapeState::resize(int &dX, int &dY)
  	{
  		pos += dX;
  	}
@@ -23930,10 +23946,18 @@ index c7f778d0a..384a57bfc 100644
  # Pack libraries into bundle and link executable appropriately
  if ( APPLE AND CREATE_BUNDLE )
 diff --git a/src/Engine/CrossPlatform.cpp b/src/Engine/CrossPlatform.cpp
-index b9ae8bcf2..7e5d84121 100644
+index b9ae8bcf2..d2ec71bbd 100644
 --- a/src/Engine/CrossPlatform.cpp
 +++ b/src/Engine/CrossPlatform.cpp
-@@ -101,6 +101,7 @@
+@@ -20,6 +20,7 @@
+ #define _CRT_SECURE_NO_WARNINGS
+ #endif
+ #include "CrossPlatform.h"
++#include "../FirstPerson/SessionLog.h"
+ #include <exception>
+ #include <algorithm>
+ #include <sstream>
+@@ -101,6 +102,7 @@
  #include "State.h"
  #include "Game.h"
  #include "../Menu/StartState.h"
@@ -23941,7 +23965,7 @@ index b9ae8bcf2..7e5d84121 100644
  #endif
  
  namespace OpenXcom
-@@ -372,6 +373,16 @@ std::vector<std::string> findDataFolders()
+@@ -372,6 +374,16 @@ std::vector<std::string> findDataFolders()
  	return list;
  }
  
@@ -23958,7 +23982,7 @@ index b9ae8bcf2..7e5d84121 100644
  /**
   * Builds a list of predefined paths for the User folder
   * according to the running system.
-@@ -395,7 +406,7 @@ std::vector<std::string> findUserFolders()
+@@ -395,7 +407,7 @@ std::vector<std::string> findUserFolders()
  #ifdef _WIN32
  	std::unordered_set<std::string> seen;
  	wchar_t pathW[MAX_PATH+1];
@@ -23967,7 +23991,7 @@ index b9ae8bcf2..7e5d84121 100644
  	const std::wstring usconst = pathToWindows("user/");
  
  	// Get Documents folder
-@@ -438,20 +449,20 @@ std::vector<std::string> findUserFolders()
+@@ -438,20 +450,20 @@ std::vector<std::string> findUserFolders()
  	// Get user folders
  	if (char const *const xdg_data_home = getenv("XDG_DATA_HOME"))
   	{
@@ -23992,7 +24016,7 @@ index b9ae8bcf2..7e5d84121 100644
  	list.push_back(path);
  
  	// Get working directory
-@@ -488,12 +499,12 @@ std::string findConfigFolder()
+@@ -488,12 +500,12 @@ std::string findConfigFolder()
  	// Get config folders
  	if (char const *const xdg_config_home = getenv("XDG_CONFIG_HOME"))
  	{
@@ -24007,7 +24031,7 @@ index b9ae8bcf2..7e5d84121 100644
  		return path;
  	}
  #endif
-@@ -1635,8 +1646,8 @@ void stackTrace(void *ctx)
+@@ -1635,8 +1647,8 @@ void stackTrace(void *ctx)
  #elif __CYGWIN__
  	Log(LOG_FATAL) << "Unfortunately, no stack trace information is available";
  #elif defined(__ANDROID__)
@@ -24018,7 +24042,7 @@ index b9ae8bcf2..7e5d84121 100644
  #else    /* not _WIN32 or __CYGWIN__ */
  	void *frames[32];
  	char buf[1024];
-@@ -1764,6 +1775,14 @@ void crashDump(void *ex, const std::string &err)
+@@ -1764,6 +1776,14 @@ void crashDump(void *ex, const std::string &err)
  	}
  	Log(LOG_FATAL) << "A fatal error has occurred: " << error.str();
  	stackTrace(0);
@@ -24033,11 +24057,76 @@ index b9ae8bcf2..7e5d84121 100644
  #endif
  	std::ostringstream msg;
  	msg << "OpenXcom has crashed: " << error.str() << std::endl;
+@@ -1826,7 +1846,7 @@ const std::string& getLogFileName() { return logFileName; }
+  * and turns on writing them to the actual log (and flushes the buffer).
+  */
+ void setLogFileName(const std::string& name) {
+-	deleteFile(name);
++	if (name == logFileName || !SessionLog::begin(name, getDateModified(name))) return;
+ 	size_t sz = logBuffer.size();
+ 	Log(LOG_DEBUG) << "setLogFileName("<<name<<") was '"<<logFileName<<"'; "<<sz<<" in buffer";
+ 	logFileName = name;
+diff --git a/src/Engine/FlcPlayer.cpp b/src/Engine/FlcPlayer.cpp
+index b1454851a..40c81ef58 100644
+--- a/src/Engine/FlcPlayer.cpp
++++ b/src/Engine/FlcPlayer.cpp
+@@ -27,6 +27,7 @@
+ #endif
+ #endif
+ #include "FlcPlayer.h"
++#include "../FirstPerson/SessionLog.h"
+ #include <algorithm>
+ #include <cassert>
+ #include <string.h>
+@@ -265,6 +266,7 @@ void FlcPlayer::SDLPolling()
+ 			}
+ 			break;
+ 		case SDL_QUIT:
++			SessionLog::finish(CrossPlatform::getLogFileName());
+ 			exit(0);
+ 		default:
+ 			break;
 diff --git a/src/Engine/Game.cpp b/src/Engine/Game.cpp
-index 097464d9d..497d0dae0 100644
+index 097464d9d..bd740cf0d 100644
 --- a/src/Engine/Game.cpp
 +++ b/src/Engine/Game.cpp
-@@ -56,7 +56,7 @@ const double Game::VOLUME_GRADIENT = 10.0;
+@@ -17,6 +17,11 @@
+  * along with OpenXcom.  If not, see <http://www.gnu.org/licenses/>.
+  */
+ #include "Game.h"
++#include <typeinfo>
++#if defined(__GNUG__) && !defined(_MSC_VER)
++#include <cxxabi.h>
++#include <cstdlib>
++#endif
+ #include "../resource.h"
+ #include <algorithm>
+ #include <cmath>
+@@ -47,6 +52,23 @@
+ 
+ namespace OpenXcom
+ {
++/// Log screen and popup transitions once, never in the frame loop.
++/// Class names identify the screen without recording player-entered text.
++static std::string screenName(const State &state)
++{
++	const char *name = typeid(state).name();
++#if defined(__GNUG__) && !defined(_MSC_VER)
++	int status = 0;
++	char *decoded = abi::__cxa_demangle(name, nullptr, nullptr, &status);
++	std::string result = decoded ? decoded : name;
++	std::free(decoded);
++#else
++	std::string result = name;
++#endif
++	const auto scope = result.rfind("::");
++	return scope == std::string::npos ? result : result.substr(scope + 2);
++}
++
+ 
+ const double Game::VOLUME_GRADIENT = 10.0;
+ 
+@@ -56,7 +78,7 @@ const double Game::VOLUME_GRADIENT = 10.0;
   * @param title Title of the game window.
   */
  Game::Game(const std::string &title) : _screen(0), _cursor(0), _lang(0), _save(0), _mod(0), _quit(false), _init(false), _update(false),  _mouseActive(true), _timeUntilNextFrame(0),
@@ -24046,7 +24135,7 @@ index 097464d9d..497d0dae0 100644
  {
  	Options::reload = false;
  	Options::mute = false;
-@@ -89,6 +89,12 @@ Game::Game(const std::string &title) : _screen(0), _cursor(0), _lang(0), _save(0
+@@ -89,6 +111,12 @@ Game::Game(const std::string &title) : _screen(0), _cursor(0), _lang(0), _save(0
  	// Create cursor
  	_cursor = new Cursor(9, 13);
  
@@ -24059,7 +24148,7 @@ index 097464d9d..497d0dae0 100644
  	// Create invisible hardware cursor to workaround bug with absolute positioning pointing devices
  	SDL_ShowCursor(SDL_ENABLE);
  	Uint8 cursor = 0;
-@@ -568,6 +574,7 @@ void Game::run()
+@@ -568,6 +596,7 @@ void Game::run()
  		{
  			// Process logic
  			_states.back()->think();
@@ -24067,7 +24156,7 @@ index 097464d9d..497d0dae0 100644
  			_fpsCounter->think();
  			if (Options::FPS > 0 && !(Options::useOpenGL && Options::vSyncForOpenGL))
  			{
-@@ -617,6 +624,49 @@ void Game::run()
+@@ -617,6 +646,49 @@ void Game::run()
  	Options::save();
  }
  
@@ -24117,6 +24206,22 @@ index 097464d9d..497d0dae0 100644
  /**
   * Stops the state machine and the game is shut down.
   */
+@@ -703,6 +775,7 @@ void Game::setState(State *state)
+  */
+ void Game::pushState(State *state)
+ {
++	Log(LOG_INFO) << "Open " << screenName(*state);
+ 	_states.push_back(state);
+ 	_init = false;
+ }
+@@ -715,6 +788,7 @@ void Game::pushState(State *state)
+  */
+ void Game::popState()
+ {
++	Log(LOG_INFO) << "Close " << screenName(*_states.back());
+ 	_deleted.push_back(_states.back());
+ 	_states.pop_back();
+ 	_init = false;
 diff --git a/src/Engine/Game.h b/src/Engine/Game.h
 index 9900ba326..e9e8f5c77 100644
 --- a/src/Engine/Game.h
@@ -113999,6 +114104,188 @@ index 000000000..485853320
 +}
 +
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
+diff --git a/src/FirstPerson/SessionLog.h b/src/FirstPerson/SessionLog.h
+new file mode 100644
+index 000000000..e728d5273
+--- /dev/null
++++ b/src/FirstPerson/SessionLog.h
+@@ -0,0 +1,156 @@
++/*
++ * OpenXcom3D session diagnostics. GPL-3.0-or-later.
++ *
++ * The engine flushes each log entry, including fatal errors and stack traces.
++ * Do recovery on the next launch, when allocating memory and touching the
++ * filesystem are safe again. An interrupted session can also mean a power
++ * loss or a forced quit. It does not by itself prove a game bug.
++ */
++#pragma once
++
++#include <algorithm>
++#include <cstdio>
++#include <ctime>
++#include <filesystem>
++#include <fstream>
++#include <string>
++#include <vector>
++
++namespace OpenXcom
++{
++namespace SessionLog
++{
++namespace fs = std::filesystem;
++constexpr char Started[] = "OpenXcom3D session started\n";
++constexpr char Finished[] = "OpenXcom3D session closed\n";
++constexpr size_t Keep = 3;
++constexpr size_t Head = 16 * 1024;
++constexpr size_t Limit = 256 * 1024;
++constexpr char Omitted[] = "\n[... middle omitted ...]\n";
++
++/// Match only names we generate. Never prune other .log files or directories.
++inline bool reportName(const std::string &name)
++{
++	constexpr char pattern[] = "openxcom-crash-########-######-##.log";
++	if (name.size() != sizeof(pattern) - 1) return false;
++	for (size_t i = 0; i < name.size(); ++i)
++	{
++		if (pattern[i] == '#' ? name[i] < '0' || name[i] > '9' : name[i] != pattern[i])
++			return false;
++	}
++	return true;
++}
++
++/// Keep the new report even if the user moved the clock backwards.
++inline void prune(const fs::path &latest)
++{
++	std::vector<std::pair<fs::file_time_type, fs::path>> older;
++	for (const auto &entry : fs::directory_iterator(latest.parent_path()))
++	{
++		if (entry.path() != latest && reportName(entry.path().filename().u8string())
++			&& fs::is_regular_file(entry.symlink_status()))
++			older.emplace_back(entry.last_write_time(), entry.path());
++	}
++	std::sort(older.rbegin(), older.rend());
++	std::error_code ec;
++	for (size_t i = Keep - 1; i < older.size(); ++i)
++		fs::remove(older[i].second, ec);
++}
++
++/// Read just the header and footer on an ordinary restart. Logs from
++/// earlier builds have no markers and are kept as the previous session.
++inline bool interrupted(std::ifstream &in, std::streamoff size)
++{
++	if (size < std::streamoff(sizeof(Started) - 1)) return false;
++	std::string header(sizeof(Started) - 1, ' '), footer(sizeof(Finished) - 1, ' ');
++	in.seekg(0);
++	in.read(header.data(), header.size());
++	in.seekg(size - std::streamoff(footer.size()));
++	in.read(footer.data(), footer.size());
++	return in && header == Started && footer != Finished;
++}
++
++/// For long verbose logs retain the build/mod context and the most recent
++/// events, including the trace. The previous session remains intact.
++inline void recover(const fs::path &previous, std::time_t lastWrite)
++{
++	std::ifstream in(previous, std::ios::binary | std::ios::ate);
++	const std::streamoff size = in.tellg();
++	if (!interrupted(in, size)) return;
++
++	const bool large = size > std::streamoff(Limit);
++	std::string report(large ? Limit : size_t(size), ' ');
++	const size_t offset = large ? Head + sizeof(Omitted) - 1 : 0;
++	if (large)
++	{
++		in.seekg(0);
++		in.read(report.data(), Head);
++		report.replace(Head, sizeof(Omitted) - 1, Omitted);
++	}
++	const std::streamoff count = report.size() - offset;
++	in.seekg(size - count);
++	if (!in.read(report.data() + offset, count)) return;
++
++	// Use the last event's local time, not the time of this restart. Never
++	// overwrite a report from another launch in the same second.
++	char stamp[32];
++	const auto *local = std::localtime(&lastWrite);
++	if (!local || !std::strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", local)) return;
++	for (int index = 0; index < 100; ++index)
++	{
++		char name[64];
++		std::snprintf(name, sizeof(name), "openxcom-crash-%s-%02d.log", stamp, index);
++		const auto path = previous.parent_path() / name;
++		if (fs::exists(fs::symlink_status(path))) continue;
++#ifdef _WIN32
++		auto *out = _wfopen(path.c_str(), L"wbx");
++#else
++		auto *out = std::fopen(path.c_str(), "wbx");
++#endif
++		if (!out) return;
++		const bool written = std::fwrite(report.data(), 1, report.size(), out) == report.size();
++		if (std::fclose(out) == 0 && written)
++			prune(path);
++		else
++			fs::remove(path);
++		return;
++	}
++}
++
++/// Rotate in the same directory. If rotation fails, append to the existing
++/// log rather than erasing the only evidence. Logging must never block play.
++inline bool begin(const std::string &name, std::time_t lastWrite) noexcept
++{
++	try
++	{
++		const auto path = fs::absolute(fs::u8path(name));
++		const auto status = fs::symlink_status(path);
++		if (fs::exists(status))
++		{
++			if (!fs::is_regular_file(status)) return false;
++			const auto previous = path.parent_path() / "openxcom.previous.log";
++			std::error_code ec;
++			fs::rename(path, previous, ec);
++			if (ec) return true;
++			// Failure to archive must not prevent the next session starting.
++			try { recover(previous, lastWrite); }
++			catch (const fs::filesystem_error &) {}
++		}
++		std::ofstream(path, std::ios::binary | std::ios::app) << Started;
++	}
++	catch (const std::exception &) { return false; }
++	return true;
++}
++
++/// Called only on normal exits, after teardown. An atexit hook would also
++/// run on the engine's exit(EXIT_FAILURE) path and mask a crash.
++inline void finish(const std::string &name) noexcept
++{
++	try
++	{
++		if (!name.empty()) std::ofstream(fs::u8path(name), std::ios::binary | std::ios::app) << Finished;
++	}
++	catch (const std::exception &) {}
++}
++}
++}
+diff --git a/src/Geoscape/GeoscapeState.cpp b/src/Geoscape/GeoscapeState.cpp
+index 6b4e79d44..965c4ee5d 100644
+--- a/src/Geoscape/GeoscapeState.cpp
++++ b/src/Geoscape/GeoscapeState.cpp
+@@ -25,6 +25,7 @@
+ #include <functional>
+ #include "../Engine/RNG.h"
+ #include "../Engine/Game.h"
++#include "../Engine/Logger.h"
+ #include "../Engine/Action.h"
+ #include "../Mod/Mod.h"
+ #include "../Engine/LocalizedText.h"
+@@ -2474,6 +2475,7 @@ void GeoscapeState::time1Day()
+ 		{
+ 			const RuleResearch *bonus = 0;
+ 			const RuleResearch *research = project->getRules();
++			Log(LOG_INFO) << "Research complete " << research->getName();
+ 
+ 			// 3a. remove finished research from the base where it was researched
+ 			xbase->removeResearch(project);
 diff --git a/src/Menu/MainMenuState.cpp b/src/Menu/MainMenuState.cpp
 index 543a45c0b..1900671fb 100644
 --- a/src/Menu/MainMenuState.cpp
@@ -114703,10 +114990,15 @@ index af18529f2..d9c771089 100644
  		}
  	}
 diff --git a/src/main.cpp b/src/main.cpp
-index 4fd8a1d41..c18caafda 100644
+index 4fd8a1d41..92f7c548b 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
-@@ -27,6 +27,10 @@
+@@ -23,10 +23,15 @@
+ #include "Engine/Exception.h"
+ #include "Engine/Logger.h"
+ #include "Engine/CrossPlatform.h"
++#include "FirstPerson/SessionLog.h"
+ #include "Engine/Game.h"
  #include "Engine/Options.h"
  #include "Engine/FileMap.h"
  #include "Menu/StartState.h"
@@ -114717,7 +115009,7 @@ index 4fd8a1d41..c18caafda 100644
  
  /** @mainpage
   * @author OpenXcom Developers
-@@ -109,8 +113,12 @@ int main(int argc, char *argv[])
+@@ -109,8 +114,12 @@ int main(int argc, char *argv[])
  #endif
  	// Uncomment to debug crash handler
  	// AddVectoredContinueHandler(1, crashLogger);
@@ -114730,7 +115022,7 @@ index 4fd8a1d41..c18caafda 100644
  	std::set_terminate(exceptionLogger);
  #endif
  #endif
-@@ -121,6 +129,9 @@ int main(int argc, char *argv[])
+@@ -121,6 +130,9 @@ int main(int argc, char *argv[])
  		return EXIT_SUCCESS;
  	std::ostringstream title;
  	title << "OpenXcom " << OPENXCOM_VERSION_SHORT << OPENXCOM_VERSION_GIT;
@@ -114740,11 +115032,12 @@ index 4fd8a1d41..c18caafda 100644
  	Options::baseXResolution = Options::displayWidth;
  	Options::baseYResolution = Options::displayHeight;
  
-@@ -140,6 +151,7 @@ int main(int argc, char *argv[])
+@@ -140,6 +152,8 @@ int main(int argc, char *argv[])
  		CrossPlatform::startUpdateProcess();
  	}
  
 +	FirstPerson::closeGpu(); // OpenXcom3D: the 3D view's renderer closed while the graphics card's driver is whole
++	SessionLog::finish(CrossPlatform::getLogFileName());
  	return EXIT_SUCCESS;
  }
  

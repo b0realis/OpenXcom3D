@@ -34,4 +34,7 @@ In battle press F8 (or click the 3D button at the top left) for the first-person
 key and setting is in OpenXcom3D_manual.md (a text file: any editor or browser shows it).
 
 Your saves, the options and the log (openxcom.log) are in the user folder.
+After a restart, see openxcom.previous.log and the three most recent
+openxcom-crash-*.log reports for interrupted sessions. Check for personal
+paths before sharing a report.
 Source, news and the Linux version: https://github.com/b0realis/OpenXcom3D

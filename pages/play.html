@@ -1095,8 +1095,8 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><dt>Cannot click</dt><dd>C or the middle button releases the first-person cursor. R3 does the same on a controller. Return the sticks and triggers to neutral after changing views.</dd></div>
 <div><dt>Missing bubbles</dt><dd>In TFTD, set Particles to All for the ambient underwater effect. The Effects setting can still show bubbles attached to a tile or a unit.</dd></div>
 <div><dt>Build ID</dt><dd>Here, c5 is the end of the build ID. Two builds can share a suffix. Find the full ID in openxcom.log or with -version.</dd></div>
-<div><dt>Report a problem</dt><dd>Include your platform, mod version, steps and screenshot. For slowdowns, include the detailed F7 line. Review openxcom.log for private paths before sharing it.</dd></div>
-</dl><aside class="book-note"><strong>Reproduction</strong> For a reproducible report, open the same save twice and change just one setting. Keep the original save and share a copy only after checking it for personal information.</aside>
+<div><dt>Report a problem</dt><dd>Include your platform, mod version, steps and screenshot. For slowdowns, include the detailed F7 line. Check logs for private paths before sharing.</dd></div>
+</dl><aside class="book-note"><strong>Crash logs</strong> After a crash, reopen the game and look for the newest openxcom-crash-*.log beside openxcom.log. The game keeps three reports. The full last session is in openxcom.previous.log until you start the game again.</aside>
 <div class="book-links"><a href="https://github.com/b0realis/OpenXcom3D/issues">Issue tracker</a> <a href="https://b0realis.github.io/OpenXcom3D/play.html">Play guide</a></div>
 <nav class="page-links"><a href="#gamepads">← Previous</a><a href="#manual">Contents</a><a href="#keyboard">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.20</span><strong>43</strong></div></article>
 <article class="sheet chapter group-8 illustrated" id="keyboard">
@@ -1500,6 +1500,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <div><span>Controller layout</span><b><a href="#handheld" aria-label="Controller layout, page 41">41</a> &nbsp; <a href="#gamepads" aria-label="Controller layout, page 42">42</a></b></div>
 <div><span>Controls</span><b><a href="#vehicle-views" aria-label="Controls, page 34">34</a> &nbsp; <a href="#preferences" aria-label="Controls, page 35">35</a> &nbsp; <a href="#keyboard" aria-label="Controls, page 44">44</a> &nbsp; <a href="#mouse" aria-label="Controls, page 45">45</a></b></div>
 <div><span>CPU</span><b><a href="#renderer" aria-label="CPU, page 39">39</a></b></div>
+<div><span>Crash logs</span><b><a href="#trouble" aria-label="Crash logs, page 43">43</a></b></div>
 <div><span>Credits</span><b><a href="#sources" aria-label="Credits, page 48">48</a></b></div>
 <div><span>Crosshair</span><b><a href="#aim" aria-label="Crosshair, page 21">21</a> &nbsp; <a href="#fire-modes" aria-label="Crosshair, page 22">22</a> &nbsp; <a href="#friendlies" aria-label="Crosshair, page 25">25</a></b></div>
 <div><span>Ctrl+B</span><b><a href="#campaign-loop" aria-label="Ctrl+B, page 11">11</a></b></div>
@@ -2055,7 +2056,12 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
 <section class="faq gutter" aria-labelledby="faq-title">
   <div class="col">
     <h2 id="faq-title">If something's wrong</h2>
-    <p>What people run into, and what to do. Anything else: <a href="https://github.com/b0realis/OpenXcom3D/issues">open an issue</a>, with the <code>openxcom.log</code> from the game's profile folder.</p>
+    <p>If you need more help, <a href="https://github.com/b0realis/OpenXcom3D/issues">open an issue</a>. Include your build ID, platform, mods and the steps that led to the problem.</p>
+    <details>
+      <summary>The game closed unexpectedly. Which log should I share?</summary>
+      <div><p>Before you restart, copy <code>openxcom.log</code>. If you already restarted, look beside it for the newest <code>openxcom-crash-*.log</code>. The game keeps three dated reports of up to 256 KiB each. A forced quit can produce one too. The full last session stays in <code>openxcom.previous.log</code> until the next launch.</p>
+      <p>Look in <code>user/</code> for Windows, Steam Deck and portable Linux, <code>~/.local/state/openxcom3d/</code> for a standard Linux installation or AppImage, and <code>~/Library/Application Support/OpenXcom3D/</code> on Mac. Check for personal paths before sharing.</p></div>
+    </details>
     <details>
       <summary>It says it needs the data of the original game</summary>
       <div><p>It found no game folder. Put yours where step 4 says, named <code>UFO</code> or <code>TFTD</code>, with <code>GEODATA</code>, <code>GEOGRAPH</code>, <code>MAPS</code> and <code>UFOGRAPH</code> directly in it: not the folder one up (Steam's <code>XCom UFO Defense</code>), and not one down.</p></div>

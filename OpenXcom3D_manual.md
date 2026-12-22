@@ -44,6 +44,18 @@ Add-on builds keep their own user and config folders, so an existing OXCE profil
 - installed with `install.py`, as the AppImage, or the game started by hand on Linux: the [XDG base directories](https://specifications.freedesktop.org/basedir/latest/): saves, mods and the links to your games in `$XDG_DATA_HOME/openxcom3d` (`~/.local/share/openxcom3d`), the options in `$XDG_CONFIG_HOME/openxcom3d` (`~/.config/openxcom3d`), the log in `$XDG_STATE_HOME/openxcom3d` (`~/.local/state/openxcom3d`); each variable only when it is an absolute path, as the specification says;
 - `~/Library/Application Support/OpenXcom3D` for the macOS app.
 
+### After a crash
+
+Before restarting, the latest session is in `openxcom.log`. On the next launch the game moves it to `openxcom.previous.log`. If the session ended unexpectedly, it also keeps a dated `openxcom-crash-*.log`. A forced quit or power loss can leave one too.
+
+| Platform | Log folder |
+|---|---|
+| macOS | `~/Library/Application Support/OpenXcom3D/` |
+| Windows, portable Linux and Steam Deck archives | `user/` inside the unpacked game |
+| Linux AppImage or installed game | `~/.local/state/openxcom3d/` or `$XDG_STATE_HOME/openxcom3d/` |
+
+The game keeps the three most recent reports, each up to 256 KiB. Long reports keep the beginning and end. The previous session stays complete until the following launch. Logs include the build, mods, screens opened and closed, research, mission transitions and any stack trace the engine managed to write. Check for personal paths before sharing a report. Include what you were doing just before the game closed.
+
 ### The World of (Terrifying) Silence
 
 Select **Terror from the Deep**, then enable [The World of (Terrifying) Silence](https://mod.io/g/openxcom/m/the-world-of-terrifying-silence) and **OpenXcom3D**. Oxce3D detects TWoTS automatically. This integration was tested with TWoTS 2.8.

@@ -124,6 +124,8 @@ If you want to see what the lighting does, try throwing a flare down a dark stre
 
 Thousands of units were drawn by hand, a few dozen pixels at a time. If an alien looks odd, a turret points the wrong way or a floor disappears, please [open an issue](https://github.com/b0realis/OpenXcom3D/issues). A screenshot, the mod and version, your **Voxel units** setting and a save from just before it happened help us reproduce it. Include the two characters after the version on the main menu. For an exact build ID, look for **OpenXcom3D build** near the start of `openxcom.log`. For a slowdown, press **F7** twice and include the full line, especially **MAX**, along with your hardware.
 
+**After a crash**, you can reopen the game. The last session moves to `openxcom.previous.log`. For an interrupted session, the game also keeps a dated `openxcom-crash-*.log` beside it. The [manual](OpenXcom3D_manual.md#after-a-crash) lists the folders. Review logs for personal paths before sharing.
+
 Play-testing, translations, ideas for the artwork and pull requests are welcome. We'd especially like to hear from players on Windows and Intel Macs.
 
 ## What it is based on

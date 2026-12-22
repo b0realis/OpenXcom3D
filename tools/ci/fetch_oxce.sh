@@ -27,3 +27,8 @@ if [ -d "$ROOT/src/FirstPerson" ]; then
 	diff -r "$ROOT/mod/OpenXcom3D" "$ROOT/OpenXcom/mod/OpenXcom3D" > /dev/null || { echo "mod/OpenXcom3D differs from what the patch adds"; exit 1; }
 	echo "src/FirstPerson and mod/OpenXcom3D match the patch"
 fi
+# The native CI builders already have Python and a C++17 compiler. Check
+# recovery after the source comparison without adding tools to a manual fetch.
+if [ "${GITHUB_ACTIONS:-}" = true ] && [ "${GITHUB_WORKFLOW:-}" = Build ]; then
+	python3 "$ROOT/tools/ci/check_session_logs.py"
+fi
