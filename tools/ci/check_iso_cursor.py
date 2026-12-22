@@ -78,18 +78,23 @@ struct Map {
 };
 struct BattlescapeState {bool over=false;bool getMouseOverIcons(){return over;}};
 enum TilePart {O_FLOOR,O_OBJECT};
+enum MovementType {MT_WALK};
+namespace Pathfinding {constexpr int INVALID_MOVE_COST=255;}
 struct Save;
 struct Tile {
- BattleUnit *unit=nullptr;int terrain=0;bool known=true,air=false,object=false;
- BattleUnit *getUnit()const{return unit;}int getTerrainLevel(){return terrain;}
+ BattleUnit *unit=nullptr; int terrain=0,cost[2]={4,0}; bool known=true,air=false,ladder=false;
+ BattleUnit *getUnit()const{return unit;}int getTerrainLevel()const{return terrain;}
  bool isDiscovered(TilePart)const{return known;}bool hasNoFloor(Save*)const{return air;}
- bool getMapData(TilePart)const{return object;}
+ bool hasLadder()const{return ladder;}int getTUCost(TilePart part,MovementType)const{return cost[part];}
 };
 struct Save {
  Tile tiles[32];BattlescapeState state;bool debug=false;
  int getMapSizeX(){return 4;}int getMapSizeY(){return 4;}int getMapSizeZ(){return 2;}
  bool getDebugMode(){return debug;}BattlescapeState *getBattleState(){return &state;}
- Tile *getTile(Position p){return &tiles[(p.z*4+p.y)*4+p.x];}
+ Tile *getTile(Position p){
+  if(p.x<0||p.y<0||p.x>=4||p.y>=4||p.z<0||p.z>=2)throw std::runtime_error("off-map tile access");
+  return &tiles[(p.z*4+p.y)*4+p.x];
+ }
 };
 struct FirstPersonView {
  Map *_map;Save *_save;Game *_game;
@@ -97,25 +102,32 @@ struct FirstPersonView {
  bool _iso=true,_isoTurned=false;float _isoVoxelShare=0,_isoZoomTotal=1;int _isoLowLevel=0;
  double _isoOffset[2]={0,0};struct {Uint8 hitbox[1]={40};} _colors;
  SDL_Color palette[256];
- struct Sprite {int frame;Uint8 tint;};struct Line {float a[3],b[3];Uint8 colour;int width;bool over;};
+ struct Sprite {int frame;Uint8 tint;int rows;};struct Line {float a[3],b[3];Uint8 colour;int width;bool over;};
  std::vector<Sprite> sprites;std::vector<Line> lines;int signs=0,numbers=0;
  FirstPersonView(Map *m,Save *s,Game *g):_map(m),_save(s),_game(g){}
  SDL_Color *getPalette(){return palette;}
+ double _isoCursorPixel[2]={10,12},_eye[3]={24,24,80},_forward[3]={-1,-1,-1};
+ int getWidth()const{return 320;}int getHeight()const{return 200;}
+ void rayDirectionThrough(double,double,double *dir)const{dir[0]=0;dir[1]=0;dir[2]=_forward[2];}
+ bool isoPlaneTile(double,double,double,int&,int&)const;
+ bool isoTileAt(double,double,int,int&,int&)const;
  void drawIsoCursor();
- void drawIsoMapSprite(const Surface *s,int,int,Uint32,int,bool,bool,Uint8 tint=0){sprites.push_back({s->id,tint});}
+ void drawIsoMapSprite(const Surface *s,int,int,Uint32,int,bool,bool,Uint8 tint=0,int rows=0){sprites.push_back({s->id,tint,rows});}
  void drawLine3D(const float *a,const float *b,Uint8 c,int w,float,float,int,int,bool,bool over){
   Line l{{a[0],a[1],a[2]},{b[0],b[1],b[2]},c,w,over};lines.push_back(l);
  }
- int corners=0;float anchor=0;
- void drawIsoCursorSign(CursorType type,Position,int,int,float floor,bool){
-  if(type==CT_NORMAL){++corners;anchor=floor;}else ++signs;
+ void drawIsoCursorSign(CursorType type,Position,int,int,float,bool){
+  if(type==CT_NORMAL)throw std::runtime_error("Detached corner symbol");
+  ++signs;
  }
  void drawIsoCursorNumber(CursorType,Position,int,int){++numbers;}
- void clear(){sprites.clear();lines.clear();signs=0;numbers=0;corners=0;}
+ void clear(){sprites.clear();lines.clear();signs=0;numbers=0;}
 };
 void require(bool value,const char *why){if(!value)throw std::runtime_error(why);}
 '''
-for signature in ("static Uint8 isoFriendlyCursorColour(",
+for signature in ("bool FirstPersonView::isoPlaneTile(",
+                  "bool FirstPersonView::isoTileAt(",
+                  "static Uint8 isoFriendlyCursorColour(",
                   "static Uint8 isoCursorPulseColour(",
                   "void FirstPersonView::drawIsoCursor("):
     program += method(signature)
@@ -153,37 +165,80 @@ int main(){try{
  view.palette[40]={90,230,110};unit={};
  auto draw=[&](){view.clear();view.drawIsoCursor();};
  auto *target=save.getTile(map.selected);
- auto corner=[&](){draw();return view.corners==1&&view.lines.empty()&&view.sprites.empty();};
+ auto corner=[&](){
+  draw();
+  return (view.sprites.empty()&&view.lines.size()==3) ||
+   (view.lines.empty()&&view.sprites.size()==1&&view.sprites[0].frame==3&&view.sprites[0].rows==24);
+ };
+ auto box=[&](){
+  draw();
+  return (view.sprites.empty()&&view.lines.size()==24) ||
+   (view.lines.empty()&&view.sprites.size()==2&&view.sprites[1].frame==3&&!view.sprites[1].rows);
+ };
  for(bool rotated:{false,true}){
   view._iso=!rotated;view._isoTurned=rotated;view._isoTurn=rotated?45:0;
   for(bool effects:{false,true}){
    view._isoExtras=effects?FirstPersonView::IsoExtraLayer:0;
-   target->known=false;
-   require(corner()&&view.anchor==(rotated?0:10),"Unexplored tile lost its compact cursor or picking height");
-   target->object=true;target->unit=&unit;unit.visible=false;
-   require(corner(),"Unexplored cursor revealed a hidden unit or object");
-   unit.visible=true;require(!corner(),"Visible unit lost its box");
-   target->unit=nullptr;target->object=false;
-   save.debug=true;require(!corner(),"Revealed debug terrain lost its box");save.debug=false;
-   target->known=true;target->air=true;
-   require(corner(),"Open air got a full box");
-   Options::fpsIsoEmptyCursor=false;draw();
-   require(!view.corners&&(!view.lines.empty()||!view.sprites.empty()),"Off did not restore the full cursor");
-   Options::fpsIsoEmptyCursor=true;
-   for(auto action:{CT_AIM,CT_THROW,CT_PSI,CT_WAYPOINT}){
-    map.cursor=action;draw();require(!view.corners&&(view.signs||!view.sprites.empty()),"Lost action cursor over empty space");
+   for(bool known:{false,true}){
+    *target={};target->known=known;
+    require(box(),"Walkable floor changed with discovery");
+    target->unit=&unit;unit.visible=false;require(box(),"Hidden occupant changed a walkable box");
+    target->cost[O_OBJECT]=255;require(corner(),"Solid object or hidden unit got a box");
+    unit.visible=true;require(box(),"Visible unit lost its box");target->unit=nullptr;
+    target->cost[O_OBJECT]=0;target->cost[O_FLOOR]=255;require(corner(),"Blocked floor got a box");
+    target->cost[O_FLOOR]=4;target->terrain=-24;require(corner(),"Full tile got a box");
+    target->terrain=-8;require(box(),"Low walkable step lost its box");
+    target->terrain=0;target->air=true;
+    require(corner(),"Air got a box");
+    target->ladder=true;require(box(),"Ladder lost its box");target->ladder=false;
+    Options::fpsIsoEmptyCursor=false;require(box(),"Off did not restore the full cursor");
+    Options::fpsIsoEmptyCursor=true;
+    for(auto action:{CT_AIM,CT_THROW,CT_PSI,CT_WAYPOINT}){
+     map.cursor=action;draw();require(view.signs||view.sprites.size()>=2,"Lost action cursor over empty space");
+    }
+    map.cursor=CT_NORMAL;
    }
-   map.cursor=CT_NORMAL;target->object=true;require(!corner(),"Scenery lost its box");
-   target->object=false;target->air=false;
+   map.selected={-1,-1,0};view._eye[0]=-72;
+   int x,y;require(!view.isoTileAt(10,12,0,x,y),"Off-map cursor produced a movement target");
+   require(corner(),"Outside the map lost its corner");
+   if(rotated)require(view.lines[1].a[0]==-65,"Outside cursor stuck to selection clamp");
+   if(!rotated){
+    map.selected={0,1,0};view._eye[0]=-8;
+    require(corner(),"First negative tile snapped onto the map");
+    view._eye[0]=8;require(box(),"First walkable column lost its box");
+    map.selected={-1,-1,0};
+   }
+   view._forward[2]=0;draw();require(view.lines.empty()&&view.sprites.empty(),"Cursor appeared above horizon");
+   view._forward[2]=-1;view._eye[0]=24;map.selected={1,1,0};
   }
  }
- view._isoTurn=0;view._isoTurned=false;view._iso=true;
- map.camera.level=1;save.getTile({1,1,1})->air=true;
+ view._isoExtras=FirstPersonView::IsoExtraLayer;
+ // The three strokes must lie on the enabled full cuboid for every quadrant, zoom and slope.
+ view._isoVoxelShare=1;
+ for(double fx:{-1.,1.})for(double fy:{-1.,1.})for(int level:{0,1})for(int slope:{0,-8,-24}){
+  view._forward[0]=fx;view._forward[1]=fy;view._isoZoomTotal=level?3:1;
+  map.camera.level=level;view._isoLowLevel=level;
+  auto *t=save.getTile({1,1,level});*t={};t->cost[O_OBJECT]=255;t->terrain=slope;
+  Options::fpsIsoEmptyCursor=false;require(box(),"Expected reference box");const auto full=view.lines;
+  Options::fpsIsoEmptyCursor=true;require(corner(),"Missing wire corner");
+  float apex[]={fx<0?31.f:17.f,fy<0?31.f:17.f,level*24.f+GroundTop-slope+25};
+  auto same=[](const float *a,const float *b){return std::equal(a,a+3,b);};
+  for(int i=0;i<3;i++){
+   auto &l=view.lines[i];require(l.colour==9&&l.width==view._isoZoomTotal,"Wrong corner colour or weight");
+   require(same(i?l.a:l.b,apex),"Displaced apex");
+   require(std::any_of(full.begin(),full.end(),[&](const auto &edge){
+    if(!same(l.a,edge.a))return false;
+    return i<2?same(l.b,edge.b):edge.b[0]==apex[0]&&edge.b[1]==apex[1]&&edge.b[2]<l.b[2]&&l.b[2]<apex[2];
+   }),"Stroke departed from original edge");
+  }
+ }
+ *target={};view._isoTurn=0;view._isoTurned=false;view._iso=true;view._isoZoomTotal=1;view._isoLowLevel=0;
+ *save.getTile({1,1,1})={};save.getTile({1,1,1})->air=true;
  require(corner(),"Lower floor box leaked through the compact cursor");
  save.getTile({1,1,1})->air=false;map.camera.level=0;
- map.size=2;target->known=false;view._isoVoxelShare=1;draw();
- require(view.corners==1&&view.lines.size()==72,"Mixed 2x2 selection lost its footprint");
- map.size=1;target->known=true;
+ map.size=2;target->air=true;draw();
+ require(view.lines.size()==75,"Mixed 2x2 selection lost its footprint");
+ map.size=1;target->air=false;
  for(bool art:{false,true}){
   view._isoVoxelShare=art?0:1;view._iso=true;draw();
   if(art){
@@ -230,7 +285,7 @@ int main(){try{
  map.cursor=CT_NORMAL;view._iso=false;view._isoTurned=true;draw();require(view.numbers==0,"A plain cursor got a number");view._isoTurned=false;
  map.cursor=CT_NONE;draw();require(view.lines.empty()&&view.sprites.empty(),"Disabled cursor rendered");
  map.cursor=CT_NORMAL;save.state.over=true;draw();require(view.lines.empty()&&view.sprites.empty(),"Cursor rendered over HUD");
- std::cout<<"ISO_CURSOR_OK: native wireframe in 3D art at every angle; classic pixels in original art; red edges; HUD status/visibility; 1.5s pulse; actions; slopes; 2x2 and lower levels, hidden by what stands over them; the number turned\n";
+ std::cout<<"ISO_CURSOR_OK: hidden rooms, solids, air, map edges, top corner alignment; native wireframe in 3D art at every angle; classic pixels in original art; red edges; HUD status/visibility; 1.5s pulse; actions; slopes; 2x2 and lower levels, hidden by what stands over them; the number turned\n";
 }catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}}
 '''
 with tempfile.TemporaryDirectory(prefix="ox3d-iso-cursor-") as temp:

@@ -236,7 +236,7 @@ SHEETS = (
          ('3DIso aim', 'Classic uses the game’s normal target. Hold Shift for a precise shot at the pointer. Exact keeps precision on. Ctrl+Shift remains available for spray.'),
          ('3DIso arc preview', 'When aiming a throw or arcing shot on the map, show its curve and the predicted landing point.'),
          ('3DIso art', 'Set the starting artwork for a new battle. At the original angle and zoom, F11 changes it for this battle only. A rotated map uses the 3D scenery.'),
-         ('3DIso empty space cursor', 'Show three red lines over unexplored tiles and open air. Off restores the full box.'),
+         ('3DIso empty space cursor', 'Show only the upper corner over solid terrain, open air or beyond the map. Unexplored walkable floors keep the full box.'),
          ('3DIso flashlight', 'Soldier shines a beam from the unit towards the pointer. Cursor places a light there. Press F to toggle it.'),
          ('3DIso flight', 'Choose the transition between the map and the soldier. Quick takes 0.7 seconds, Smooth takes 1.5. Off cuts directly. Press the view key again to reverse the flight.'),
      )),

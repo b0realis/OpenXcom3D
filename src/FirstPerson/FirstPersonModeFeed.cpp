@@ -1589,6 +1589,7 @@ void FirstPersonMode::drawFeedIso(SDL_Surface *screen, const SDL_Rect &picture)
 	});
 	const bool rotated = feed.turn != 0 || feed.tilt != 0;
 	map->setSelectorTransform([picture, zoom, sx, sy, rotated, camera, view=feed.mini](int &x, int &y) {
+		view->noteIsoCursorPixel((x-picture.x+0.5)*sx, (y-picture.y+0.5)*sy);
 		if (rotated)
 		{
 			const int level = camera->getViewLevel();

@@ -1132,7 +1132,8 @@ private:
 	/// 3DIso at the map's own slant: one of the map's sprites as the map blits it (its corner at a map pixel), at the view's own
 	/// pixels (smooth when the art is), where the map draws it last by its order; in the tile's shade (and the map's night vision)
 	/// or as it is.
-	void drawIsoMapSprite(const Surface *frame, int originX, int originY, Uint32 key, int shade, bool mapShaded, bool overlayCounts, Uint8 tint = 0);
+	void drawIsoMapSprite(const Surface *frame, int originX, int originY, Uint32 key, int shade, bool mapShaded, bool overlayCounts, Uint8 tint = 0, int maxRows = 0);
+	bool isoPlaneTile(double viewX, double viewY, double height, int &x, int &y) const;
 	/// 3DIso: the map's cursor, its own sprites at the map's slant (see Map::drawTerrain); turned, a box in their colours.
 	void drawIsoCursor();
 	void drawIsoCursorFrame(const Surface *frame, const double floorMiddle[3]);

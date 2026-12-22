@@ -1221,16 +1221,27 @@ bool FirstPersonView::isoAimRay(double origin[3], double direction[3]) const
 	return true;
 }
 
-bool FirstPersonView::isoTileAt(double viewX, double viewY, int level, int &tileX, int &tileY) const
+// The cursor can follow the grid beyond its edge. Only the bounded pick
+// below is ever passed to the game for movement or targeting.
+bool FirstPersonView::isoPlaneTile(double viewX, double viewY, double height, int &x, int &y) const
 {
 	double direction[3];
 	rayDirectionThrough(viewX, viewY, direction);
-	const double floor = level * 24.0;
 	if (direction[2] > -1e-9) return false;
-	const double along = (floor - _eye[2]) / direction[2];
-	tileX = (int)std::floor((_eye[0] + direction[0] * along) / 16.0);
-	tileY = (int)std::floor((_eye[1] + direction[1] * along) / 16.0);
-	return tileX >= 0 && tileY >= 0 && tileX < _save->getMapSizeX() && tileY < _save->getMapSizeY();
+	const double along = (height - _eye[2]) / direction[2];
+	const double tx = (_eye[0] + direction[0] * along) / 16.0;
+	const double ty = (_eye[1] + direction[1] * along) / 16.0;
+	// Near the horizon a projected coordinate can exceed Position's range.
+	if (!(std::abs(tx) < 32768 && std::abs(ty) < 32768)) return false;
+	x = (int)std::floor(tx);
+	y = (int)std::floor(ty);
+	return true;
+}
+
+bool FirstPersonView::isoTileAt(double viewX, double viewY, int level, int &tileX, int &tileY) const
+{
+	return isoPlaneTile(viewX, viewY, level * 24.0, tileX, tileY)
+		&& tileX >= 0 && tileY >= 0 && tileX < _save->getMapSizeX() && tileY < _save->getMapSizeY();
 }
 
 /**
@@ -1976,21 +1987,22 @@ void FirstPersonView::drawIsoMapSmoke()
 			}
 }
 
-void FirstPersonView::drawIsoMapSprite(const Surface *frame, int originX, int originY, Uint32 key, int shade, bool mapShaded, bool overlayCounts, Uint8 tint)
+void FirstPersonView::drawIsoMapSprite(const Surface *frame, int originX, int originY, Uint32 key, int shade, bool mapShaded, bool overlayCounts, Uint8 tint, int maxRows)
 {
 	if (_isoLayerPart == 1) return; // (3DIso's layer, its lines' go on the card: the flat parts come after, see _isoLayerPart)
 	if (!frame) return;
 	const bool overlay = overlayCounts && _isoOverlayKeys.size() == (size_t)getWidth() * getHeight();
 	const SurfaceRaw<const Uint8> plain(frame);
+	const int rows = maxRows ? std::min(maxRows, plain.getHeight()) : plain.getHeight();
 	const int factor = _isoSmoothFactor;
 	const Surface *smooth = factor > 0 && _isoSmoothShare > 0.0f ? upscaledRaw(plain.getBuffer(), plain.getPitch(), plain.getWidth(), plain.getHeight(), factor) : nullptr;
 	const SDL_Surface *big = smooth ? const_cast<Surface*>(smooth)->getSurface() : nullptr;
 	const int left = std::max(0, (int)std::floor(isoViewX(originX))), right = std::min(getWidth(), (int)std::ceil(isoViewX(originX + plain.getWidth())));
-	const int top = std::max(0, (int)std::floor(isoViewY(originY))), bottom = std::min(getHeight(), (int)std::ceil(isoViewY(originY + plain.getHeight())));
+	const int top = std::max(0, (int)std::floor(isoViewY(originY))), bottom = std::min(getHeight(), (int)std::ceil(isoViewY(originY + rows)));
 	for (int viewY = top; viewY < bottom; ++viewY)
 	{
 		const double spriteY = isoMapY(viewY) - originY;
-		if (spriteY < 0.0 || spriteY >= plain.getHeight()) continue;
+		if (spriteY < 0.0 || spriteY >= rows) continue;
 		Uint8 *row = getRaw(0, viewY);
 		for (int viewX = left; viewX < right; ++viewX)
 		{
@@ -2093,33 +2105,48 @@ void FirstPersonView::drawIsoCursor()
 	// resolution at every angle, so returning to the original angle never magnifies a low-res sprite.
 	const bool classicOverlay = _iso && !(_isoExtras & IsoExtraLayer);
 	const bool spritesExact = _iso && (artFloors || classicOverlay);
+	const bool useCorner = Options::fpsIsoEmptyCursor && cursor == CT_NORMAL;
+	auto onMap = [=](int x, int y) { return x >= 0 && y >= 0 && x < sizeX && y < sizeY; };
+	int anchorX = selected.x, anchorY = selected.y;
+	const bool classicPick = _isoTurn == 0.0 && _isoTilt == 0.0;
+	const bool outside = !onMap(anchorX, anchorY);
+	if (useCorner && (outside || (classicPick && (anchorX == 0 || anchorY == 0))))
+	{
+		// Map clamps outside picks and integer division rounds the first
+		// negative tile to zero. Extend just the drawing grid past the edge.
+		const double px = _isoCursorPixel[0], py = _isoCursorPixel[1];
+		const double shift = classicPick ? 0.5 : 0.0;
+		int x, y;
+		if (px >= 0 && py >= 0 && px < getWidth() && py < getHeight()
+			&& isoPlaneTile(px - shift, py - shift, level * 24.0 + (classicPick ? 10 : 0), x, y)
+			&& !onMap(x, y))
+		{
+			anchorX = x;
+			anchorY = y;
+		}
+		else if (outside) return;
+	}
 	float areaFloor = 1e9f;
 	bool areaSeen = false, areaFound = false;
 	for (int dy = 0; dy < cursorSize; ++dy)
 		for (int dx = 0; dx < cursorSize; ++dx)
 		{
-			const int x = selected.x + dx, y = selected.y + dy;
-			if (x < 0 || y < 0 || x >= sizeX || y >= sizeY) continue;
-			const Tile *target = _save->getTile(Position(x, y, level));
-			if (!target) continue;
-			const BattleUnit *unit = target->getUnit();
+			const int x = anchorX + dx, y = anchorY + dy;
+			const Tile *target = onMap(x, y) ? _save->getTile(Position(x, y, level)) : nullptr;
+			if (!target && !useCorner) continue;
+			const BattleUnit *unit = target ? target->getUnit() : nullptr;
 			const bool visible = unit && (unit->getVisible() || _save->getDebugMode());
-			// Keep every unexplored tile alike. Neither hidden terrain nor an
-			// unseen unit should change the cursor and give away what's there.
-			if (Options::fpsIsoEmptyCursor && cursor == CT_NORMAL && !visible
-				&& ((!_save->getDebugMode() && !target->isDiscovered(O_FLOOR))
-					|| (target->hasNoFloor(_save) && !target->getMapData(O_OBJECT))))
+			// A room keeps its box even in the dark. Check the terrain alone:
+			// pathfinding would also consider occupants and reveal hidden units.
+			const bool cornerOnly = useCorner && !visible && (!target
+				|| (target->hasNoFloor(_save) && !target->hasLadder())
+				|| target->getTerrainLevel() <= -24
+				|| target->getTUCost(O_FLOOR, MT_WALK) == Pathfinding::INVALID_MOVE_COST
+				|| target->getTUCost(O_OBJECT, MT_WALK) == Pathfinding::INVALID_MOVE_COST);
+			for (int z = cornerOnly ? level : _isoLowLevel; z <= std::min(level, _save->getMapSizeZ() - 1); ++z)
 			{
-				// Match updateIsoSelector: classic picking is ten pixels above
-				// the tile centre, while a rotated view picks on the floor.
-				const float offset = (_isoTurn == 0.0 && _isoTilt == 0.0) ? 10.0f : 0.0f;
-				drawIsoCursorSign(CT_NORMAL, Position(x, y, level), 1, level, level * 24.0f + offset, false);
-				continue;
-			}
-			for (int z = _isoLowLevel; z <= std::min(level, _save->getMapSizeZ() - 1); ++z)
-			{
-				Tile *tile = _save->getTile(Position(x, y, z));
-				if (!tile) continue;
+				const Tile *tile = z == level ? target : _save->getTile(Position(x, y, z));
+				if (!tile && !cornerOnly) continue;
 				const bool unitSeen = z == level && visible;
 				const Uint8 friendlyBase = unitSeen && !classicOverlay && cursor == CT_NORMAL ? isoFriendlyCursorColour(unit, hudInterface, _colors.hitbox[0]) : 0;
 				const Uint8 friendlyColour = friendlyBase ? isoCursorPulseColour(getPalette(), friendlyBase, now) : 0;
@@ -2127,12 +2154,19 @@ void FirstPersonView::drawIsoCursor()
 				if (z < level) { back = 2; front = 5; } // (blue box)
 				else if (cursor != CT_AIM) { back = unitSeen && !friendlyColour ? halfAnimFrameRest : 0; front = unitSeen && !friendlyColour ? 3 + halfAnimFrameRest : 3; }
 				else back = front = unitSeen ? 7 + halfAnimFrame : 6;
-				const int index = (z * sizeY + y) * sizeX + x;
 				static const int marks[6] = { 0, 0, 0, 11, 13, 15 };
 				const int mark = z == level && cursor > CT_AIM && cursor < 6 ? marks[cursor] + (animFrame / 4) % 2 : -1;
 				if (spritesExact)
 				{
 					const int originX = x * 16 - y * 16 + (int)_isoOffset[0], originY = x * 8 + y * 8 - z * 24 + (int)_isoOffset[1];
+					if (cornerOnly)
+					{
+						// Frame 3 already contains the two upper edges and front
+						// upright. Stop at row 24, before the lower diamond.
+						drawIsoMapSprite(frames->getFrame(front), originX, originY, 0xFFFFFFF0u, 0, false, false, 0, 24);
+						continue;
+					}
+					const int index = (z * sizeY + y) * sizeX + x;
 					drawIsoMapSprite(frames->getFrame(back), originX, originY, (Uint32)index * 16 + 2, 0, false, false, friendlyColour);
 					drawIsoMapSprite(frames->getFrame(front), originX, originY, (Uint32)index * 16 + 14, 0, false, false, friendlyColour);
 					// (throwing, psi and the blaster's waypoints: their mark over it, turning slowly)
@@ -2144,12 +2178,27 @@ void FirstPersonView::drawIsoCursor()
 				const Surface *colourFrame = frames->getFrame(z < level ? 2 : cursor == CT_AIM ? (unitSeen ? 7 + slowCrosshair : 6) : unitSeen ? slowBoxRest : 0);
 				if (!colourFrame) continue;
 				const Uint8 colour = friendlyColour ? friendlyColour : colourOf(colourFrame);
-				const float floor = z * 24.0f + (artFloors ? 0.0f : (float)GroundTop) - tile->getTerrainLevel() + 0.5f;
+				const float floor = z * 24.0f + (artFloors ? 0.0f : (float)GroundTop) - (tile ? tile->getTerrainLevel() : 0) + 0.5f;
 				// The classic box is inset from the tile, with 25-pixel uprights. Keep that height
 				// above the local floor on slopes too, rather than clipping it at the level ceiling.
 				const float x0 = x * 16.0f + 1.0f, y0 = y * 16.0f + 1.0f, z0 = floor - 0.5f, x1 = x0 + 14.0f, y1 = y0 + 14.0f, z1 = z0 + 25.0f;
 				const float corners[8][3] = { { x0, y0, z0 }, { x1, y0, z0 }, { x1, y1, z0 }, { x0, y1, z0 }, { x0, y0, z1 }, { x1, y0, z1 }, { x1, y1, z1 }, { x0, y1, z1 } };
 				const int thickness = std::max(1, (int)std::lround(_isoZoomTotal));
+				if (cornerOnly)
+				{
+					// Use the very same edges as the full box at every rotation.
+					const int nearX = _forward[0] < 0 ? 1 : 0;
+					const int nearCorner = _forward[1] < 0 ? 3 - nearX : nearX;
+					const float *apex = corners[4 + nearCorner];
+					const float end[] = { apex[0], apex[1], z1 - 9.0f };
+					auto stroke = [&](const float *a, const float *b) {
+						drawLine3D(a, b, colour, thickness, 1.0f, 0.0f, 0, 1 << 30, false, true);
+					};
+					stroke(corners[4 + (nearCorner + 3) % 4], apex);
+					stroke(apex, corners[4 + (nearCorner + 1) % 4]);
+					stroke(apex, end);
+					continue;
+				}
 				if (z < level)
 				{
 					// (a level under the cursor's: as the sprite, its floor and its uprights dotted; hidden by what stands over it,
@@ -2320,20 +2369,6 @@ void FirstPersonView::drawIsoCursorSign(int cursorType, const Position &selected
 	const float onFloor[3] = { middleX, middleY, floor + 0.3f };
 	switch (cursor)
 	{
-	case CT_NORMAL:
-	{
-		// Just the three strokes of a classic box corner. Keep them facing
-		// the camera so the arms never collapse into one line on rotation.
-		const Uint8 red = colourOf(0);
-		constexpr float ends[][2] = { {-5, 2.5f}, {5, 2.5f}, {0, -5} };
-		for (const auto &end : ends)
-		{
-			float tip[3];
-			at(onFloor, end[0], end[1], tip);
-			segment(onFloor, tip, red, thickness);
-		}
-		break;
-	}
 	case CT_AIM:
 	{
 		// The crosshairs (the owner: "more smooth ... gradient smooth coloring similar as original target cursor ... target
