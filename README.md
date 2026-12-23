@@ -293,3 +293,13 @@ Ten mod setups in the 1.21 development build. Select any image to open the full-
 <td width="50%" valign="top"><a href="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/twots.png"><img src="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/twots.png" alt="A translucent Hallucinoid fills the sights between the pillars of a submerged ruin"></a><br><b>The World of (Terrifying) Silence.</b> A Hallucinoid drifts out of the ruins and straight into the sights.</td>
 </tr>
 </table>
+
+## Battlescape control panels
+
+The buttons along the bottom of the map may look familiar. Which ones did you learn to play with?
+
+[![Eight Battlescape panels from UFO, TFTD, The X-Com Files, X-Piratez, UNEXCOM, Bureau 11, 40k and ROSIGMA](https://raw.githubusercontent.com/b0realis/OpenXcom3D/2bf018df4424b0cf01a2916811985f7ef49155f4/mods/v1.21/battlescape-panels.png)](https://raw.githubusercontent.com/b0realis/OpenXcom3D/2bf018df4424b0cf01a2916811985f7ef49155f4/mods/v1.21/battlescape-panels.png)
+
+*Each panel measures 320 × 56 pixels in the game. We captured them in battle and enlarged them 4× without smoothing.*
+
+[Compare all twelve setups side by side](https://raw.githubusercontent.com/b0realis/OpenXcom3D/2bf018df4424b0cf01a2916811985f7ef49155f4/mods/v1.21/battlescape-panels-all.png). Area 51, Community Map Pack and Final Mod Pack use the original UFO panel. The World of (Terrifying) Silence keeps TFTD’s gold frame. Look closely at 40k and ROSIGMA to spot the subtle palette change.
