@@ -77,7 +77,7 @@ from pathlib import Path
 
 # ---- What is installed, and what it is built from ----
 
-def mod_version(default="1.20"):
+def mod_version(default="1.21"):
     """The version the OpenXcom3D mod next to this script says it is (its metadata.yml), so the installer never names
     another (a release has the mod in user/mods/, the repository in mod/ or OpenXcom/mod/)."""
     for folder in ["user/mods/OpenXcom3D", "mod/OpenXcom3D", "OpenXcom/mod/OpenXcom3D", "defaults/mods/OpenXcom3D"]:

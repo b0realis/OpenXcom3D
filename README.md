@@ -69,17 +69,28 @@ If the main menu reports **Possible mixed install**, it found another engine or 
 
 ### Games and mods
 
-We've tested these three large mods. Download them separately and put each extracted folder in your profile’s `mods` directory. Look for `metadata.yml` just inside the mod folder. In **Mods**, choose the game or mod you want to play and enable **OpenXcom3D**.
+We tested **OpenXcom3D 1.21 in development** with both original games and all ten mod setups below. Each ran a battle, switched between 3DIso and first person, and reloaded a battle save. We tried both sprite and voxel units.
+
+**UNEXCOM 1.5.2** needs [a small Ufopaedia fix](docs/mods/README.md#unexcom). **Bureau 11** runs with [six asset errors](docs/mods/README.md#bureau-11). **Community Map Pack** needs [maps and routes from TFTD](docs/mods/README.md#community-map-pack). See the [mod screenshots](#mods-in-action) or [tested versions and setup instructions](docs/mods/README.md).
+
+Download mods separately and put each extracted folder in your profile’s `mods` directory. Look for `metadata.yml` just inside the mod folder. In **Mods**, choose the game or mod you want to play and enable **OpenXcom3D**.
 
 | Mod | Original data | Something to try |
 | --- | --- | --- |
 | [The X-Com Files](https://b0realis.github.io/OpenXcom3D/play.html#x-files) | UFO | Turn on **Voxel units** and circle a cloud of Swarmids. |
 | [X-Piratez](https://b0realis.github.io/OpenXcom3D/play.html#piratez) | UFO | Rotate the map in Chem Town, then step onto a catwalk and look down through the grating. |
 | [The World of (Terrifying) Silence](https://b0realis.github.io/OpenXcom3D/play.html#twots) | TFTD | Take a squad down to the ruins. Keep an eye on which way you left the Triton. |
+| [Final Mod Pack](docs/mods/README.md#final-mod-pack) | UFO | Bring the Skyraider down among the warehouses. |
+| [40k](docs/mods/README.md#40k) | UFO | Look over the barricades at an Ork base. |
+| [40k with ROSIGMA](docs/mods/README.md#40k-with-rosigma) | UFO | Defend a Guard outpost with 40k 039 and ROSIGMA 3.3. |
+| [UNEXCOM](docs/mods/README.md#unexcom) | UFO | Apply the Ufopaedia fix before deploying in a Hind. |
+| [UNEXCOM: Bureau 11](docs/mods/README.md#bureau-11) | UFO | Investigate crop circles. Bureau 11 runs independently of UNEXCOM. |
+| [Area 51](docs/mods/README.md#area-51) | UFO | Fly the Blackbird to the perimeter fence. |
+| [Community Map Pack](docs/mods/README.md#community-map-pack) | UFO and TFTD | Try a winter landing in Snow Village. |
 
 For **TWoTS**, use `Play-TWoTS.command` on Mac, `Play-TWoTS.bat` on Windows or `./play-twots.sh` on Linux and Steam Deck. The AppImage accepts `--twots`. The launcher keeps the campaign in `xcom2-twots` and its settings in `twots/options.cfg`, separate from your TFTD campaign.
 
-Other OXCE mods can work too. If you play the 40k mod or a combination we haven't tried, we'd love to hear how it goes.
+Other OXCE mods can work too. If you play a combination we haven't tried, we'd love to hear how it goes.
 
 ## Your first night out
 
@@ -242,8 +253,43 @@ Some of these are from the earliest builds. You can open any picture at full siz
 
 *Above, a Swarmid cloud in The X-Com Files and a dive among the ruins in The World of (Terrifying) Silence. Below, Locusts on a TWoTS street and the moment the tanks in X-Piratez’s Chem Town start going up together.*
 
-### One last look
+### A close look
 
 ![A Xarquid filling the aquanaut’s view in front of an underwater colony](docs/releases/v1.15/xarquid.png)
 
 *The Xarquid, at a distance I can no longer recommend. Aaaaaa :)*
+
+## Mods in action
+
+Ten mod setups in the 1.21 development build. Select any image to open the full-size screenshot. The [battle gallery](docs/mods/README.md) has the tested versions, setup notes and a few more encounters.
+
+[![A camouflaged Hind carrying the UNEXCOM squad between fields](https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/unexcom.png)](https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/unexcom.png)
+
+**UNEXCOM · 3DIso.** The Mi-24 Hind has landed between the fields. Eight soldiers are still deciding who goes first.
+
+[![Two Sectopods between a tree and the hull of a UFO](https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/unexcom-sectopod.png)](https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/unexcom-sectopod.png)
+
+**UNEXCOM · first person.** There’s a second Sectopod behind the first. Maybe stay in the helicopter.
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/bureau-11.png"><img src="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/bureau-11.png" alt="Five Bureau 11 operatives around a red Cadillac in a field"></a><br><b>UNEXCOM · Bureau 11.</b> Five agents, a red Cadillac and a farmer with questions about his crop circles.</td>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/area-51.png"><img src="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/area-51.png" alt="Blackbird and troops just outside the perimeter fence"></a><br><b>Area 51.</b> The Blackbird sets down just outside the perimeter fence.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/40k.png"><img src="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/40k.png" alt="Red-armoured foes and a towering walker beyond the barricades at an Ork base"></a><br><b>40k.</b> The view from the barricade on the way into an Ork base.</td>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/rosigma.png"><img src="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/rosigma.png" alt="An enemy in red armour in the trench ahead of the player's gold weapon"></a><br><b>40k with ROSIGMA.</b> A close encounter in the trench during a Guard outpost defence.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/final-mod-pack.png"><img src="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/final-mod-pack.png" alt="A Skyraider landing among brick warehouses and loading yards"></a><br><b>Final Mod Pack · 3DIso.</b> The Skyraider squeezes between the warehouses in Industrial Slum.</td>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/final-mod-pack-waspite.png"><img src="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/final-mod-pack-waspite.png" alt="A green Waspite above the tiles beside a swimming pool"></a><br><b>Final Mod Pack · first person.</b> Three tiles from a Waspite at the swimming pool.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/community-map-pack.png"><img src="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/community-map-pack.png" alt="Skyranger between snow-covered houses and fenced fields"></a><br><b>Community Map Pack.</b> A Skyranger in Snow Village on a winter recovery mission.</td>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/x-com-files.png"><img src="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/x-com-files.png" alt="A lone agent in a café with a courtyard fountain beyond the doors"></a><br><b>The X-Com Files.</b> A lone agent takes cover behind the café counter on the trail of the Church of Dagon.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/x-piratez.png"><img src="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/x-piratez.png" alt="A pirate aiming past striped drums towards the industrial catwalks"></a><br><b>X-Piratez.</b> The catwalks of Chem Town. Mind those drums.</td>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/twots.png"><img src="https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/twots.png" alt="A translucent Hallucinoid fills the sights between the pillars of a submerged ruin"></a><br><b>The World of (Terrifying) Silence.</b> A Hallucinoid drifts out of the ruins and straight into the sights.</td>
+</tr>
+</table>

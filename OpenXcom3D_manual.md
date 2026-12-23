@@ -2,7 +2,9 @@
 
 **Oxce3D** is the official short name. Use **OpenXcom3D** when selecting the mod or looking for its folders.
 
-[Version 1.20](https://github.com/b0realis/OpenXcom3D/releases/tag/v1.20) · Into the swarm. OpenXcom3D is **OpenXcom Extended (OXCE)** with a first-person 3D battlescape: an engine add-on (`src/FirstPerson/`, with small hooks in the core) and a data mod (`OpenXcom3D`) that switches it on.
+**Version 1.21 in development** · [Latest stable download](https://github.com/b0realis/OpenXcom3D/releases/latest) · [Tested mods and setup notes](docs/mods/README.md)
+
+OpenXcom3D is **OpenXcom Extended (OXCE)** with a first-person 3D battlescape. An engine add-on (`src/FirstPerson/`, with small hooks in the core) provides the view and a data mod (`OpenXcom3D`) switches it on.
 
 In short, with pictures: the [play guide](https://b0realis.github.io/OpenXcom3D/play.html) has [every key](https://b0realis.github.io/OpenXcom3D/play.html#keys), [every setting](https://b0realis.github.io/OpenXcom3D/play.html#settings) and how each plays, what's on the screen, and every feature. This manual has the whole story.
 
@@ -1265,7 +1267,7 @@ So a full 1920×1080 view, which the CPU draws at about 25 frames a second, runs
 | Branch | **`oxce-plus`** |
 | Commit | **`f0134ef8065799c7723953d64b565f7832bfd782`** — 2026-09-29 15:04:49 +0200, author Meridian, "Merge remote-tracking branch 'SupSuper/master' into oxce-plus" |
 | Version string | **OpenXcom Extended 8.7.1 (v2026-09-19)** |
-| OpenXcom3D | engine add-on and mod version **1.20** (`requiredExtendedEngine: OpenXcom3D`, `requiredExtendedVersion: "1.0.20"`: OXCE would read "1.09" as 1.9, so the engine counts 1.0.9, 1.0.10, 1.0.11, 1.0.12) |
+| OpenXcom3D | Engine add-on and mod version **1.21** (`requiredExtendedEngine: OpenXcom3D`, `requiredExtendedVersion: "1.0.21"`). The last component of the engine version is the add-on’s minor version. |
 
 `openxcom3d.patch` holds every change on top of that commit:
 
@@ -1387,11 +1389,15 @@ What `FirstPersonView` draws:
 | `OptionInfo.cpp` | Loading a key binding clears Shift, Alt and Ctrl, except for `keyFpsLeanHold` (the lean key, held with the strafe keys, Left Shift by default) |
 | `OptionsBaseState.{h,cpp}` | 3D VIEW tab via `FirstPerson::hasOptionsTab/createOptionsTab` |
 | `Mod.{h,cpp}` | Parses `firstPerson:` at the end of `Mod::loadFile` |
-| `ModInfo.cpp` | Engine row `{"OpenXcom3D", 1.0.18}` (add-on builds only; 1.18) |
+| `ModInfo.cpp` | Registers OpenXcom3D engine compatibility version `1.0.21` in add-on builds. |
 | `CrossPlatform.cpp` | Add-on builds use their own user/config folders (`~/.local/share/openxcom3d`, `~/.config/openxcom3d`, `Documents/OpenXcom3D`, …). Data folders are shared with stock OXCE, and `../data` beside the binary is searched too (the release's layout); the `XDG_*` variables only when absolute paths; `findStateFolder()` (Linux: `$XDG_STATE_HOME/openxcom3d/`) |
 | `OpenXcom.2010.vcxproj{,.filters}` | The add-on's files |
 
 ## 11. Version history
+
+### 1.21 · In development
+
+The [battle gallery](docs/mods/README.md) records the games and mods tested in first person and rotated 3DIso, including the setup fix for UNEXCOM 1.5.2 and the asset notes for Bureau 11.
 
 ### 1.20 (2026-12-17) · Into the swarm
 
