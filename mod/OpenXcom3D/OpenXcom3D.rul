@@ -953,6 +953,11 @@ firstPerson:
     # mods' own). A creature that flies, a gate, a walker, a jellyfish in the sea has nothing under it
     - names: [CYBERDISC, "*DISC", HOVERTANK, "HOVER*", DISPLACER]
       hover: sparks
+    # 40k and ROSIGMA draw the gauntlets across the shins in diagonal views.
+    # Shape the legs from the front and sides. Match the 40k armour by ID
+    # because Final Mod Pack uses OBLITERATOR.PCK for a flying 2x2 unit.
+    - names: [OBLITERATOR_ARMOR, CHAOSCULT_OBLITERATORbattle.PCK]
+      sculpt: profiles
     # The 40k mod's Tyranid (sheet GENE4.PCK, drawn on one frame): its front drawing alone given volume, standing upright, its
     # four arms and two legs as that drawing has them. Carved by its eight drawings, turned and foreshortened from the sides,
     # it was a lump of discs (a player, GitHub issue #305: "Areas cut out of legs because the gap in sprite, huge disk like

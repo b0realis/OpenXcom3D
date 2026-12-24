@@ -489,7 +489,7 @@ void FirstPersonView::setMaxDistance(int tiles)
  */
 void FirstPersonView::isoPivot(double mapOffsetX, double mapOffsetY, int viewLevel, double pivot[3]) const
 {
-	const double z = viewLevel * (double)Position::TileZ;
+	const double z = viewLevel * (double)Position::TileZ + _isoShift[2];
 	const double across = isoMapWidth() / 2.0 + _isoShift[0] - mapOffsetX - 16.0, down = isoMapHeight() / 2.0 + _isoShift[1] - mapOffsetY - 24.0 + z;
 	pivot[0] = down + across / 2.0;
 	pivot[1] = down - across / 2.0;
@@ -567,7 +567,7 @@ void FirstPersonView::setIsoCamera(double mapOffsetX, double mapOffsetY, int vie
 	// The point the view's middle shows on the view level's floor, in voxels.
 	// (the map's canvas, not the view: drawn bigger, see setIsoScale, it shows the same middle)
 	const double width = getWidth(), mapWidth = isoMapWidth(), mapHeight = isoMapHeight();
-	const double z = viewLevel * (double)Position::TileZ;
+	const double z = viewLevel * (double)Position::TileZ + _isoShift[2];
 	const double across = mapWidth / 2.0 + _isoShift[0] - mapOffsetX - 16.0, down = mapHeight / 2.0 + _isoShift[1] - mapOffsetY - 24.0 + z; // (the art: a tile's north corner at its sprite's (16, 24), on a pixel edge; scrolled smoothly, see setIsoShift)
 	double middle[3] = { down + across / 2.0, down - across / 2.0, z };
 	// (turned or tilted, or the whole frame on the card on the map's slant too: the card's passes, see setIsoOnCard)
@@ -1961,30 +1961,31 @@ void FirstPersonView::drawIsoMapSmoke()
 	SurfaceSet *frames = _game->getMod()->getSurfaceSet("SMOKE.PCK");
 	if (!frames || _isoOverlayKeys.size() != (size_t)getWidth() * getHeight()) return;
 	const int halfAnimFrame = (_map->getAnimFrame() / 2) % 4;
-	const int sizeX = _save->getMapSizeX(), sizeY = _save->getMapSizeY();
 	const int offsetX = (int)_isoOffset[0], offsetY = (int)_isoOffset[1];
-	for (int z = _isoLowLevel; z <= std::min(_isoViewLevel, _save->getMapSizeZ() - 1); ++z)
-		for (int y = 0; y < sizeY; ++y)
-			for (int x = 0; x < sizeX; ++x)
-			{
-				const int index = (z * sizeY + y) * sizeX + x;
-				Tile *tile = _save->getTile(index);
-				if (!tile || !tile->getSmoke() || !tile->isDiscovered(O_FLOOR)) continue;
-				int frameNumber = 0, shade = 0;
-				if (!tile->getFire())
-				{
-					frameNumber += _save->getDepth() > 0 ? Mod::UNDERWATER_SMOKE_OFFSET : Mod::SMOKE_OFFSET;
-					if (Mod::EXTENDED_SMOKE_OFFSET == 0) frameNumber += (int)std::floor(tile->getSmoke() / 6.0 - 0.1);
-					else if (Mod::EXTENDED_SMOKE_OFFSET == 1) frameNumber += (int)std::floor(tile->getSmoke() / 6.0 - 0.1) * 4;
-					else frameNumber += (tile->getSmoke() - 1) / 5 * 4;
-					shade = _map->reShade(tile);
-				}
-				const int phase = halfAnimFrame + tile->getAnimationOffset();
-				frameNumber += phase > 3 ? phase - 4 : phase;
-				const Surface *frame = frames->getFrame(frameNumber);
-				if (!frame) continue;
-				drawIsoMapSprite(frame, x * 16 - y * 16 + offsetX, x * 8 + y * 8 - z * 24 + offsetY, (Uint32)index * 16 + 11, shade, true, true);
-			}
+	// snapshotTiles already collected the discovered smoke and fire in map order.
+	for (int index : _fireAndSmokeTiles)
+	{
+		Tile *tile = _save->getTile(index);
+		if (!tile || !tile->getSmoke() || !tile->isDiscovered(O_FLOOR)) continue;
+		const Position at = tile->getPosition();
+		if (at.z < _isoLowLevel || at.z > _isoViewLevel) continue;
+		const int left = (at.x - at.y) * 16 + offsetX, top = (at.x + at.y) * 8 - at.z * 24 + offsetY;
+		int frameNumber = 0, shade = 0;
+		if (!tile->getFire())
+		{
+			frameNumber += _save->getDepth() > 0 ? Mod::UNDERWATER_SMOKE_OFFSET : Mod::SMOKE_OFFSET;
+			if (Mod::EXTENDED_SMOKE_OFFSET == 0) frameNumber += (int)std::floor(tile->getSmoke() / 6.0 - 0.1);
+			else if (Mod::EXTENDED_SMOKE_OFFSET == 1) frameNumber += (int)std::floor(tile->getSmoke() / 6.0 - 0.1) * 4;
+			else frameNumber += (tile->getSmoke() - 1) / 5 * 4;
+			shade = _map->reShade(tile);
+		}
+		const int phase = halfAnimFrame + tile->getAnimationOffset();
+		frameNumber += phase > 3 ? phase - 4 : phase;
+		const Surface *frame = frames->getFrame(frameNumber);
+		if (!frame || isoViewX(left) >= getWidth() || isoViewY(top) >= getHeight()
+			|| isoViewX(left + frame->getWidth()) <= 0 || isoViewY(top + frame->getHeight()) <= 0) continue;
+		drawIsoMapSprite(frame, left, top, (Uint32)index * 16 + 11, shade, true, true);
+	}
 }
 
 void FirstPersonView::drawIsoMapSprite(const Surface *frame, int originX, int originY, Uint32 key, int shade, bool mapShaded, bool overlayCounts, Uint8 tint, int maxRows)

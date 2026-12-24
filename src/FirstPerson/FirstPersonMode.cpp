@@ -139,6 +139,18 @@ static double isoCameraFollow(double seconds, double rate)
 	return -std::expm1(-seconds * rate);
 }
 
+/// A level step changes both map Y and the rotation pivot by one tile height.
+/// Follow them together so the world point beneath the camera stays put at any angle.
+static void followIsoOffset(double shown[3], const double goal[3], double seconds, bool cut)
+{
+	const double weight = isoCameraFollow(seconds, 14.0);
+	for (int axis = 0; axis < 3; ++axis)
+	{
+		shown[axis] += (goal[axis] - shown[axis]) * weight;
+		if (cut || std::abs(goal[axis] - shown[axis]) < 0.02) shown[axis] = goal[axis];
+	}
+}
+
 /// Integrate the decaying free-camera velocity, rather than overstepping it once per frame.
 static double isoCameraGlideSeconds(double seconds)
 {
@@ -5069,7 +5081,7 @@ void FirstPersonMode::updateIsoView()
 		{
 			const Position actual = map->getCamera()->getMapOffset();
 			const double target[2] = { (double)actual.x, (double)actual.y };
-			if (!_isoShownSet) { _isoShown[0] = target[0]; _isoShown[1] = target[1]; _isoShownSet = true; }
+			const double pivotZ = _isoPivotLevel * (double)Position::TileZ;
 			// (a shot holding the picture: on the offset from before it; one gone off it, at once, whatever OXCE's "Smooth bullet
 			// camera" says: gliding with it, the picture went to the shooter, then the round, then the hit; a player, GitHub
 			// issue #301, "snapping right onto shots is less jarring"; the owner: "Snap in 3DIso")
@@ -5078,12 +5090,8 @@ void FirstPersonMode::updateIsoView()
 			const bool holding = _isoHold.on && !_isoHold.released;
 			const bool cut = (_isoHold.on && _isoHold.released) || (!holding && (snapFocus || _state->_isMouseScrolling));
 			const double shownBefore[2] = { _isoShown[0], _isoShown[1] };
-			for (int axis = 0; axis < 2; ++axis)
-			{
-				const double goal = holding ? _isoHold.offset[axis] : target[axis];
-				_isoShown[axis] = cut ? goal : _isoShown[axis] + (goal - _isoShown[axis]) * isoCameraFollow(seconds, 14.0);
-				if (std::abs(goal - _isoShown[axis]) < 0.02) _isoShown[axis] = goal;
-			}
+			const double goal[3] = { holding ? _isoHold.offset[0] : target[0], holding ? _isoHold.offset[1] : target[1], pivotZ };
+			followIsoOffset(_isoShown, goal, seconds, cut || !_isoShownSet);
 			// (a big explosion shakes the picture a moment, as the 3D view's camera shakes: setting "Screen shake"; the map flashes)
 			double shake[2] = { 0.0, 0.0 };
 			if (Options::fpsScreenShake)
@@ -5108,10 +5116,11 @@ void FirstPersonMode::updateIsoView()
 				const double wanted = onShot ? shotCamera.aim[axis] - middle + _isoShown[axis] : 0.0;
 				// (on the shot, the picture moves with the shot's point alone: the game's camera cutting a screen on as the round
 				// leaves the map's screen, and back, moves the pan with it, not the picture)
-				if (onShot) shotCamera.pan[axis] += _isoShown[axis] - shownBefore[axis];
+				if (onShot && _isoShownSet) shotCamera.pan[axis] += _isoShown[axis] - shownBefore[axis];
 				shotCamera.pan[axis] += (wanted - shotCamera.pan[axis]) * isoCameraFollow(seconds, shotCamera.phase == 3 ? 6.0 : 9.0);
 				if (std::abs(wanted - shotCamera.pan[axis]) < 0.05) shotCamera.pan[axis] = wanted;
 			}
+			_isoShownSet = true;
 			if (shotCamera.phase == 3 && shotCamera.pan[0] == 0.0 && shotCamera.pan[1] == 0.0 && std::abs(_isoZoom - _isoZoomTarget) < 1e-3) shotCamera.phase = 0;
 			// (in whole pixels of the picture, as the map scrolls in its own: between them every pixel would change, each voxel's
 			// edges falling elsewhere, and the picture shimmer as it moves; so it only ever stops a whole number of its pixels
@@ -5121,13 +5130,16 @@ void FirstPersonMode::updateIsoView()
 			// (OXC3D_ISO3D_SUBPIXEL=1 compares: the glide between them as before)
 			static const bool subPixel = getenv("OXC3D_ISO3D_SUBPIXEL") != nullptr;
 			const double grid = _isoView->isoRayGrid();
+			// While changing floors, round the turned picture only once, in setIsoCamera.
+			const double lift = (_isoTurnNow != 0.0 || _isoTiltNow != 0.0) ? _isoShown[2] - pivotZ : 0.0;
+			const bool snapHere = !subPixel && lift == 0.0;
 			double shift[2];
 			for (int axis = 0; axis < 2; ++axis)
 			{
 				const double moved = shake[axis] + shotCamera.pan[axis] - _isoShown[axis];
-				shift[axis] = target[axis] + (subPixel ? moved : std::round(moved * grid) / grid);
+				shift[axis] = target[axis] + (snapHere ? std::round(moved * grid) / grid : moved);
 			}
-			_isoView->setIsoShift(shift[0], shift[1]);
+			_isoView->setIsoShift(shift[0], shift[1], lift);
 			for (int axis = 0; axis < 2; ++axis) _isoDrawn[axis] = target[axis] - shift[axis];
 			for (int axis = 0; axis < 2; ++axis) _isoOverlayMove[axis] = -(int)std::lround(shift[axis]); // (see blit)
 		}

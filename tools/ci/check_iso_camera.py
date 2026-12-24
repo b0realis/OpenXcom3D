@@ -50,9 +50,19 @@ struct FirstPersonMode {
 };
 void require(bool ok, const char *why) { if(!ok) throw std::runtime_error(why); }
 '''
-for signature in ("static double isoCameraFollow(", "static double isoCameraGlideSeconds(",
+for signature in ("static double isoCameraFollow(", "static void followIsoOffset(", "static double isoCameraGlideSeconds(",
                   "void FirstPersonMode::cancelIsoCameraMotion("):
     program += method(signature)
+program += """
+struct Position { static constexpr int TileZ=24; };
+struct FirstPersonView {
+ double _isoShift[3]={};
+ int isoMapWidth() const { return 640; }
+ int isoMapHeight() const { return 400; }
+ void isoPivot(double,double,int,double*) const;
+"""
+program += method("void setIsoShift(", (root / "src/FirstPerson/FirstPersonView.h").read_text()) + "};\n"
+program += method("void FirstPersonView::isoPivot(", (root / "src/FirstPerson/FirstPersonView.cpp").read_text())
 shared = (root / "src/FirstPerson/FirstPersonModeShared.h").read_text().splitlines()
 program += "\n".join(line for line in shared if line.startswith(("const double ZoomFactor", "const double ZoomBoostFactor"))) + "\n"
 scope = (root / "src/FirstPerson/FirstPersonModeCamera.cpp").read_text()
@@ -123,6 +133,22 @@ int main() { try {
  cam.cancelIsoCameraMotion(); cam.drag(1.,-5.);
  require(cam._isoTurnNow==21 && cam._isoTurnTarget==22 && cam._isoTiltNow==50 && cam._isoTiltTarget==45,"FREE drag lost smoothing");
  int checks=0;
+ // On a rotated map, even a small horizontal pivot error shows up as a sideways kick.
+ for(int hz : {10,30,60,144,240}) {
+  FirstPersonView view;
+  double shown[3]={}, pivot[3], origin[3];
+  view.isoPivot(-120,-37,0,origin);
+  for(int level : {0,1,2,1,0,3,2}) {
+   const double goal[]={-120.,-37.+level*24.,level*24.};
+   for(int frame=0;frame<3;++frame) {
+    followIsoOffset(shown,goal,1./hz,level==0);
+    view.setIsoShift(goal[0]-shown[0],goal[1]-shown[1],shown[2]-goal[2]);
+    view.isoPivot(goal[0],goal[1],level,pivot);
+    require(std::abs(pivot[0]-origin[0])<1e-8 && std::abs(pivot[1]-origin[1])<1e-8,"floor step moved pivot sideways");
+    require(std::abs(pivot[2]-shown[2])<1e-8 && (level || pivot[2]==0),"floor cut and displayed height diverged");
+   }
+  }
+ }
  for(double rate : {6.,9.,12.,14.,20.}) {
   for(int hz : {10,20,30,60,120,144,240}) {
    double value=0, elapsed=0;

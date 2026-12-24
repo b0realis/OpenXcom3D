@@ -2199,10 +2199,10 @@ index 000000000..84ca625f1
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..082431575
+index 000000000..a9c4611ff
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,989 @@
+@@ -0,0 +1,994 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  # Blood overrides for X-Piratez armours only.
@@ -3158,6 +3158,11 @@ index 000000000..082431575
 +    # mods' own). A creature that flies, a gate, a walker, a jellyfish in the sea has nothing under it
 +    - names: [CYBERDISC, "*DISC", HOVERTANK, "HOVER*", DISPLACER]
 +      hover: sparks
++    # 40k and ROSIGMA draw the gauntlets across the shins in diagonal views.
++    # Shape the legs from the front and sides. Match the 40k armour by ID
++    # because Final Mod Pack uses OBLITERATOR.PCK for a flying 2x2 unit.
++    - names: [OBLITERATOR_ARMOR, CHAOSCULT_OBLITERATORbattle.PCK]
++      sculpt: profiles
 +    # The 40k mod's Tyranid (sheet GENE4.PCK, drawn on one frame): its front drawing alone given volume, standing upright, its
 +    # four arms and two legs as that drawing has them. Carved by its eight drawings, turned and foreshortened from the sides,
 +    # it was a lump of discs (a player, GitHub issue #305: "Areas cut out of legs because the gap in sprite, huge disk like
@@ -55899,10 +55904,10 @@ index 000000000..df1d9445b
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..67407c5ec
+index 000000000..cd7098d2b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6390 @@
+@@ -0,0 +1,6402 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -56042,6 +56047,18 @@ index 000000000..67407c5ec
 +static double isoCameraFollow(double seconds, double rate)
 +{
 +	return -std::expm1(-seconds * rate);
++}
++
++/// A level step changes both map Y and the rotation pivot by one tile height.
++/// Follow them together so the world point beneath the camera stays put at any angle.
++static void followIsoOffset(double shown[3], const double goal[3], double seconds, bool cut)
++{
++	const double weight = isoCameraFollow(seconds, 14.0);
++	for (int axis = 0; axis < 3; ++axis)
++	{
++		shown[axis] += (goal[axis] - shown[axis]) * weight;
++		if (cut || std::abs(goal[axis] - shown[axis]) < 0.02) shown[axis] = goal[axis];
++	}
 +}
 +
 +/// Integrate the decaying free-camera velocity, rather than overstepping it once per frame.
@@ -60974,7 +60991,7 @@ index 000000000..67407c5ec
 +		{
 +			const Position actual = map->getCamera()->getMapOffset();
 +			const double target[2] = { (double)actual.x, (double)actual.y };
-+			if (!_isoShownSet) { _isoShown[0] = target[0]; _isoShown[1] = target[1]; _isoShownSet = true; }
++			const double pivotZ = _isoPivotLevel * (double)Position::TileZ;
 +			// (a shot holding the picture: on the offset from before it; one gone off it, at once, whatever OXCE's "Smooth bullet
 +			// camera" says: gliding with it, the picture went to the shooter, then the round, then the hit; a player, GitHub
 +			// issue #301, "snapping right onto shots is less jarring"; the owner: "Snap in 3DIso")
@@ -60983,12 +61000,8 @@ index 000000000..67407c5ec
 +			const bool holding = _isoHold.on && !_isoHold.released;
 +			const bool cut = (_isoHold.on && _isoHold.released) || (!holding && (snapFocus || _state->_isMouseScrolling));
 +			const double shownBefore[2] = { _isoShown[0], _isoShown[1] };
-+			for (int axis = 0; axis < 2; ++axis)
-+			{
-+				const double goal = holding ? _isoHold.offset[axis] : target[axis];
-+				_isoShown[axis] = cut ? goal : _isoShown[axis] + (goal - _isoShown[axis]) * isoCameraFollow(seconds, 14.0);
-+				if (std::abs(goal - _isoShown[axis]) < 0.02) _isoShown[axis] = goal;
-+			}
++			const double goal[3] = { holding ? _isoHold.offset[0] : target[0], holding ? _isoHold.offset[1] : target[1], pivotZ };
++			followIsoOffset(_isoShown, goal, seconds, cut || !_isoShownSet);
 +			// (a big explosion shakes the picture a moment, as the 3D view's camera shakes: setting "Screen shake"; the map flashes)
 +			double shake[2] = { 0.0, 0.0 };
 +			if (Options::fpsScreenShake)
@@ -61013,10 +61026,11 @@ index 000000000..67407c5ec
 +				const double wanted = onShot ? shotCamera.aim[axis] - middle + _isoShown[axis] : 0.0;
 +				// (on the shot, the picture moves with the shot's point alone: the game's camera cutting a screen on as the round
 +				// leaves the map's screen, and back, moves the pan with it, not the picture)
-+				if (onShot) shotCamera.pan[axis] += _isoShown[axis] - shownBefore[axis];
++				if (onShot && _isoShownSet) shotCamera.pan[axis] += _isoShown[axis] - shownBefore[axis];
 +				shotCamera.pan[axis] += (wanted - shotCamera.pan[axis]) * isoCameraFollow(seconds, shotCamera.phase == 3 ? 6.0 : 9.0);
 +				if (std::abs(wanted - shotCamera.pan[axis]) < 0.05) shotCamera.pan[axis] = wanted;
 +			}
++			_isoShownSet = true;
 +			if (shotCamera.phase == 3 && shotCamera.pan[0] == 0.0 && shotCamera.pan[1] == 0.0 && std::abs(_isoZoom - _isoZoomTarget) < 1e-3) shotCamera.phase = 0;
 +			// (in whole pixels of the picture, as the map scrolls in its own: between them every pixel would change, each voxel's
 +			// edges falling elsewhere, and the picture shimmer as it moves; so it only ever stops a whole number of its pixels
@@ -61026,13 +61040,16 @@ index 000000000..67407c5ec
 +			// (OXC3D_ISO3D_SUBPIXEL=1 compares: the glide between them as before)
 +			static const bool subPixel = getenv("OXC3D_ISO3D_SUBPIXEL") != nullptr;
 +			const double grid = _isoView->isoRayGrid();
++			// While changing floors, round the turned picture only once, in setIsoCamera.
++			const double lift = (_isoTurnNow != 0.0 || _isoTiltNow != 0.0) ? _isoShown[2] - pivotZ : 0.0;
++			const bool snapHere = !subPixel && lift == 0.0;
 +			double shift[2];
 +			for (int axis = 0; axis < 2; ++axis)
 +			{
 +				const double moved = shake[axis] + shotCamera.pan[axis] - _isoShown[axis];
-+				shift[axis] = target[axis] + (subPixel ? moved : std::round(moved * grid) / grid);
++				shift[axis] = target[axis] + (snapHere ? std::round(moved * grid) / grid : moved);
 +			}
-+			_isoView->setIsoShift(shift[0], shift[1]);
++			_isoView->setIsoShift(shift[0], shift[1], lift);
 +			for (int axis = 0; axis < 2; ++axis) _isoDrawn[axis] = target[axis] - shift[axis];
 +			for (int axis = 0; axis < 2; ++axis) _isoOverlayMove[axis] = -(int)std::lround(shift[axis]); // (see blit)
 +		}
@@ -62295,7 +62312,7 @@ index 000000000..67407c5ec
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..ec23d2c36
+index 000000000..8bf8d24cd
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
 @@ -0,0 +1,2031 @@
@@ -63851,7 +63868,7 @@ index 000000000..ec23d2c36
 +	double isoMinZoom() const { return _isoFree ? 0.5 : 1.0; }
 +	TextButton *_btnIsoArt = nullptr, *_isoArtButtonGroup = nullptr; // the top bar's ART button (pressed: the original art)
 +	bool _isoArtButtonShown = false;
-+	double _isoShown[2] = { 0.0, 0.0 };  // where 3DIso shows the map's offset now (smooth scrolling)
++	double _isoShown[3] = {};           // displayed scroll X/Y and pivot height in voxels
 +	bool _isoShownSet = false;
 +	int _isoPivotLevel = -1;             // the level a turned 3DIso turns about (see followIsoPivotLevel; -1: not yet)
 +	Position _isoPivotSeen;              // ...the map's offset (x, y, view level) it was worked out for
@@ -91905,10 +91922,10 @@ index 000000000..8389263a7
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..0373afbd6
+index 000000000..c3bdd4955
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2579 @@
+@@ -0,0 +1,2580 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -92400,7 +92417,7 @@ index 000000000..0373afbd6
 + */
 +void FirstPersonView::isoPivot(double mapOffsetX, double mapOffsetY, int viewLevel, double pivot[3]) const
 +{
-+	const double z = viewLevel * (double)Position::TileZ;
++	const double z = viewLevel * (double)Position::TileZ + _isoShift[2];
 +	const double across = isoMapWidth() / 2.0 + _isoShift[0] - mapOffsetX - 16.0, down = isoMapHeight() / 2.0 + _isoShift[1] - mapOffsetY - 24.0 + z;
 +	pivot[0] = down + across / 2.0;
 +	pivot[1] = down - across / 2.0;
@@ -92478,7 +92495,7 @@ index 000000000..0373afbd6
 +	// The point the view's middle shows on the view level's floor, in voxels.
 +	// (the map's canvas, not the view: drawn bigger, see setIsoScale, it shows the same middle)
 +	const double width = getWidth(), mapWidth = isoMapWidth(), mapHeight = isoMapHeight();
-+	const double z = viewLevel * (double)Position::TileZ;
++	const double z = viewLevel * (double)Position::TileZ + _isoShift[2];
 +	const double across = mapWidth / 2.0 + _isoShift[0] - mapOffsetX - 16.0, down = mapHeight / 2.0 + _isoShift[1] - mapOffsetY - 24.0 + z; // (the art: a tile's north corner at its sprite's (16, 24), on a pixel edge; scrolled smoothly, see setIsoShift)
 +	double middle[3] = { down + across / 2.0, down - across / 2.0, z };
 +	// (turned or tilted, or the whole frame on the card on the map's slant too: the card's passes, see setIsoOnCard)
@@ -93872,30 +93889,31 @@ index 000000000..0373afbd6
 +	SurfaceSet *frames = _game->getMod()->getSurfaceSet("SMOKE.PCK");
 +	if (!frames || _isoOverlayKeys.size() != (size_t)getWidth() * getHeight()) return;
 +	const int halfAnimFrame = (_map->getAnimFrame() / 2) % 4;
-+	const int sizeX = _save->getMapSizeX(), sizeY = _save->getMapSizeY();
 +	const int offsetX = (int)_isoOffset[0], offsetY = (int)_isoOffset[1];
-+	for (int z = _isoLowLevel; z <= std::min(_isoViewLevel, _save->getMapSizeZ() - 1); ++z)
-+		for (int y = 0; y < sizeY; ++y)
-+			for (int x = 0; x < sizeX; ++x)
-+			{
-+				const int index = (z * sizeY + y) * sizeX + x;
-+				Tile *tile = _save->getTile(index);
-+				if (!tile || !tile->getSmoke() || !tile->isDiscovered(O_FLOOR)) continue;
-+				int frameNumber = 0, shade = 0;
-+				if (!tile->getFire())
-+				{
-+					frameNumber += _save->getDepth() > 0 ? Mod::UNDERWATER_SMOKE_OFFSET : Mod::SMOKE_OFFSET;
-+					if (Mod::EXTENDED_SMOKE_OFFSET == 0) frameNumber += (int)std::floor(tile->getSmoke() / 6.0 - 0.1);
-+					else if (Mod::EXTENDED_SMOKE_OFFSET == 1) frameNumber += (int)std::floor(tile->getSmoke() / 6.0 - 0.1) * 4;
-+					else frameNumber += (tile->getSmoke() - 1) / 5 * 4;
-+					shade = _map->reShade(tile);
-+				}
-+				const int phase = halfAnimFrame + tile->getAnimationOffset();
-+				frameNumber += phase > 3 ? phase - 4 : phase;
-+				const Surface *frame = frames->getFrame(frameNumber);
-+				if (!frame) continue;
-+				drawIsoMapSprite(frame, x * 16 - y * 16 + offsetX, x * 8 + y * 8 - z * 24 + offsetY, (Uint32)index * 16 + 11, shade, true, true);
-+			}
++	// snapshotTiles already collected the discovered smoke and fire in map order.
++	for (int index : _fireAndSmokeTiles)
++	{
++		Tile *tile = _save->getTile(index);
++		if (!tile || !tile->getSmoke() || !tile->isDiscovered(O_FLOOR)) continue;
++		const Position at = tile->getPosition();
++		if (at.z < _isoLowLevel || at.z > _isoViewLevel) continue;
++		const int left = (at.x - at.y) * 16 + offsetX, top = (at.x + at.y) * 8 - at.z * 24 + offsetY;
++		int frameNumber = 0, shade = 0;
++		if (!tile->getFire())
++		{
++			frameNumber += _save->getDepth() > 0 ? Mod::UNDERWATER_SMOKE_OFFSET : Mod::SMOKE_OFFSET;
++			if (Mod::EXTENDED_SMOKE_OFFSET == 0) frameNumber += (int)std::floor(tile->getSmoke() / 6.0 - 0.1);
++			else if (Mod::EXTENDED_SMOKE_OFFSET == 1) frameNumber += (int)std::floor(tile->getSmoke() / 6.0 - 0.1) * 4;
++			else frameNumber += (tile->getSmoke() - 1) / 5 * 4;
++			shade = _map->reShade(tile);
++		}
++		const int phase = halfAnimFrame + tile->getAnimationOffset();
++		frameNumber += phase > 3 ? phase - 4 : phase;
++		const Surface *frame = frames->getFrame(frameNumber);
++		if (!frame || isoViewX(left) >= getWidth() || isoViewY(top) >= getHeight()
++			|| isoViewX(left + frame->getWidth()) <= 0 || isoViewY(top + frame->getHeight()) <= 0) continue;
++		drawIsoMapSprite(frame, left, top, (Uint32)index * 16 + 11, shade, true, true);
++	}
 +}
 +
 +void FirstPersonView::drawIsoMapSprite(const Surface *frame, int originX, int originY, Uint32 key, int shade, bool mapShaded, bool overlayCounts, Uint8 tint, int maxRows)
@@ -94490,10 +94508,10 @@ index 000000000..0373afbd6
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..06c0d6558
+index 000000000..b6b58313c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2827 @@
+@@ -0,0 +1,2833 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -95065,7 +95083,7 @@ index 000000000..06c0d6558
 +	/// The same between the two: the share of pixels in our 3D art (dithered), the rest in the original (a live cross-fade).
 +	void setIsoVoxelShare(float share) { _isoVoxelShare = std::clamp(share, 0.0f, 1.0f); _isoVoxelArt = _isoVoxelShare > 0.0f; }
 +	/// 3DIso scrolled smoothly: the map's own offset less where the picture shows it now (map pixels, see isoMapX).
-+	void setIsoShift(double x, double y) { _isoShift[0] = x; _isoShift[1] = y; }
++	void setIsoShift(double x, double y, double lift = 0.0) { _isoShift[0] = x; _isoShift[1] = y; _isoShift[2] = lift; }
 +	/// 3DIso: the map's overlay drawn with the map's offset moved by so many map pixels (where the picture shows it, see
 +	/// FirstPersonMode::blit), so each view pixel takes the overlay's pixel so many on.
 +	void setIsoOverlayMoved(int x, int y) { _isoOverlayMoved[0] = x; _isoOverlayMoved[1] = y; }
@@ -95083,6 +95101,12 @@ index 000000000..06c0d6558
 +	}
 +	/// ...and is the 3D view's culling by distance from the eye off? (3DIso's eye is far off: the map is all near.)
 +	bool isoNoDistanceCull() const { return _iso || _isoTurned || _flight; }
++	/// A flame belongs to the tile carrying its candle, even if its art extends above it.
++	bool tileEffectVisible(int level, const double point[3]) const
++	{
++		return isoLevelShown(level * Position::TileZ + 1.0) && (isoNoDistanceCull()
++			|| (std::abs(point[0] - _eye[0]) <= _maxDistance && std::abs(point[1] - _eye[1]) <= _maxDistance));
++	}
 +	/// 3DIso: the share of pixels showing the new picture, the rest the kept one (keepPicture): a dissolve between the
 +	/// original art and 3D, or two levels of the art.
 +	void setIsoDissolve(float shown) { _flightShown3D = shown; }
@@ -95558,7 +95582,7 @@ index 000000000..06c0d6558
 +	bool _isoVoxelArt = false;                          // ...in our 3D art, on some pixels at least (see setIsoVoxelArt)
 +	float _isoVoxelShare = 0.0f;                       // ...on what share of them (see setIsoVoxelShare)
 +	double _isoCursorPixel[2] = { -1.0, -1.0 };         // 3DIso: the cursor's pixel in the picture (see noteIsoCursorPixel)
-+	double _isoShift[2] = { 0.0, 0.0 };                 // ...scrolled smoothly (see setIsoShift)
++	double _isoShift[3] = {};                           // ...scrolled smoothly (see setIsoShift)
 +	int _isoOverlayMoved[2] = { 0, 0 };                 // ...the map's overlay drawn so many map pixels on (see setIsoOverlayMoved)
 +	int _isoDitherShift[2] = { 0, 0 };                  // ...the dither pattern's start, carried along as it scrolls (see setIsoCamera, DitherShift): in its rays
 +	int _isoViewDitherShift[2] = { 0, 0 };              // ...and in the view's pixels (the same but with the card's "Render scale")
@@ -96762,6 +96786,7 @@ index 000000000..06c0d6558
 +	struct SoftSmoke
 +	{
 +		Surface *colors = nullptr; std::vector<Uint8> opacity; bool smooth = false; // (smooth: an original frame from the upscaler)
++		bool checked = false;                            // original frame already sampled this pass
 +		mutable int atlasAt = -1;                         // where its bytes are in the card's sprite atlas (-1: not yet), for the atlas of
 +		mutable Uint32 atlasGeneration = 0;               // this generation (see gpuRecordSprite): never looked for again while that lasts
 +		mutable std::vector<int> runStart;                // each row's runs of coloured pixels, found once (see findRuns): where the
@@ -96829,7 +96854,6 @@ index 000000000..06c0d6558
 +	std::vector<float> _smokeCullDepth; // this frame's farthest depth in each block of the view (see cullSmokeDraws)
 +	/// Leaves out of this frame's see-through smoke the puffs that can't show, and notes the rows each may reach.
 +	void cullSmokeDraws();
-+	unsigned _smokeUpgrades = 0;        // counts the original frames upgraded to the upscaler's (their old blends dropped)
 +	/// Draws this frame's see-through smoke over bands of rows taken from the shared counter (a job for runOnAllThreads).
 +	void drawSmokeBands();
 +	/// Draws the numbered markers over the visible enemies.
@@ -111010,10 +111034,10 @@ index 000000000..707fbadfc
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..cd7756dc3
+index 000000000..95dda52a9
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7668 @@
+@@ -0,0 +1,7672 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -116954,11 +116978,7 @@ index 000000000..cd7756dc3
 +		}
 +		const Position tilePosition = tile->getPosition();
 +		const double ground[3] = { tilePosition.x * 16.0 + 8.0, tilePosition.y * 16.0 + 8.0, tilePosition.z * 24.0 - tile->getTerrainLevel() };
-+		if ((!isoNoDistanceCull() && (std::abs(ground[0] - _eye[0]) > _maxDistance || std::abs(ground[1] - _eye[1]) > _maxDistance))
-+			|| !isoLevelShown(tilePosition.z * 24.0 + 1.0)) // (3DIso: no culling by its far eye, and on a level it shows)
-+		{
-+			continue;
-+		}
++		if (!tileEffectVisible(tilePosition.z, ground)) continue;
 +		SurfaceSet *art = object->getDataset()->getSurfaceset();
 +		// (The sprite's pixel that stands on the middle of the tile's floor, as buildModel lands the voxels on the art.)
 +		drawSpriteBlend(art->getFrame(object->getSprite(_calmFrame)), art->getFrame(object->getSprite((_calmFrame + 1) % 8)), _animationBlend, 16, 32 + object->getYOffset(),
@@ -117006,10 +117026,7 @@ index 000000000..cd7756dc3
 +			const ArtOverlay &overlay = found->second;
 +			const Position tilePosition = tile->getPosition();
 +			const double point[3] = { tilePosition.x * 16.0 + overlay.point[0], tilePosition.y * 16.0 + overlay.point[1], tilePosition.z * 24.0 + overlay.point[2] };
-+			if (std::abs(point[0] - _eye[0]) > _maxDistance || std::abs(point[1] - _eye[1]) > _maxDistance)
-+			{
-+				continue;
-+			}
++			if (!tileEffectVisible(tilePosition.z, point)) continue;
 +			drawSpriteBlend(overlay.frames[_calmFrame], overlay.frames[(_calmFrame + 1) % 8], _animationBlend, overlay.anchorX, overlay.anchorY,
 +				point, 2.0, overlay.lit ? 0 : _tileViews[tileIndex].light, Options::fpsSmoothFire);
 +		}
@@ -117093,19 +117110,6 @@ index 000000000..cd7756dc3
 + */
 +const FirstPersonView::SoftSmoke &FirstPersonView::softSmokeFrame(const Surface *frame)
 +{
-+	// The colours are the palette's: made again when it changes.
-+	if (_softSmokePalette != _colors.paletteHash)
-+	{
-+		for (auto &entry : _softSmoke) delete entry.second.colors;
-+		_softSmoke.clear();
-+		for (auto &entry : _stippleSmoke) delete entry.second.colors;
-+		_stippleSmoke.clear();
-+		for (auto &entry : _softSmokeBlends) delete entry.second.colors;
-+		_softSmokeBlends.clear();
-+		for (auto &entry : _bloodSmoke) delete entry.second.colors;
-+		_bloodSmoke.clear();
-+		_softSmokePalette = _colors.paletteHash;
-+	}
 +	auto made = _softSmoke.find(frame);
 +	if (made != _softSmoke.end())
 +	{
@@ -117216,19 +117220,21 @@ index 000000000..cd7756dc3
 + */
 +const FirstPersonView::SoftSmoke &FirstPersonView::stippleSmokeFrame(const Surface *frame)
 +{
-+	// Made before, as good as it gets now: as it is. The blocks are made again once the
-+	// upscaler's version is ready (the frames between two of them go with the old ones).
-+	const Surface *smooth = Options::fpsSpriteUpscale > 0 ? upscaled(frame, UpscaleFactor) : nullptr;
++	// Many tiles share a frame. Poll the upscaler once on first use this pass.
++	// Every later blend sees the same pixels, even if the worker finishes mid-pass.
 +	auto made = _stippleSmoke.find(frame);
++	if (made != _stippleSmoke.end() && (made->second.smooth || made->second.checked))
++		return made->second;
++	const Surface *smooth = Options::fpsSpriteUpscale > 0 ? upscaled(frame, UpscaleFactor) : nullptr;
 +	if (made != _stippleSmoke.end())
 +	{
-+		if (made->second.smooth || !smooth)
++		if (!smooth)
 +		{
++			made->second.checked = true;
 +			return made->second;
 +		}
 +		delete made->second.colors;
 +		_stippleSmoke.erase(made);
-+		++_smokeUpgrades; // (see drawSeeThroughSmoke)
 +		for (auto blend = _softSmokeBlends.begin(); blend != _softSmokeBlends.end();)
 +		{
 +			if (std::get<3>(blend->first) && (std::get<0>(blend->first) == frame || std::get<1>(blend->first) == frame))
@@ -117245,6 +117251,7 @@ index 000000000..cd7756dc3
 +	stipple.colors = new Surface(bigWidth, bigHeight);
 +	stipple.opacity.assign(bigWidth * bigHeight, 0);
 +	stipple.smooth = smooth != nullptr;
++	stipple.checked = true;
 +	const SDL_Surface *source = const_cast<Surface*>(smooth ? smooth : frame)->getSurface(); // read only
 +	const int sourceScale = smooth ? 1 : UpscaleFactor; // big pixels per source pixel
 +	SDL_Surface *colorSurface = stipple.colors->getSurface();
@@ -117308,7 +117315,6 @@ index 000000000..cd7756dc3
 +
 +const FirstPersonView::SoftSmoke &FirstPersonView::softSmokeBlend(const Surface *from, const Surface *to, int step, bool original)
 +{
-+	softSmokeFrame(from); // (any palette change is dealt with here, before the frames are taken)
 +	const SoftSmoke &softFrom = original ? stippleSmokeFrame(from) : softSmokeFrame(from);
 +	if (step <= 0 || !to || to->getWidth() != from->getWidth() || to->getHeight() != from->getHeight())
 +	{
@@ -117486,6 +117492,14 @@ index 000000000..cd7756dc3
 +	_smokeSilhouettes.clear();
 +}
 +
++// Reject a puff before sorting it or building a new blend. Bound the entire tilted
++// sprite by a sphere, so a cloud can still drift in from just outside the picture.
++static bool smokeOutsideView(double side, double up, double depth, double radius, double halfWidth, double halfHeight)
++{
++	return std::abs(side) > depth * halfWidth + radius * (1.0 + halfWidth)
++		|| std::abs(up) > depth * halfHeight + radius * (1.0 + halfHeight);
++}
++
 +void FirstPersonView::drawSeeThroughSmoke()
 +{
 +	SurfaceSet *smokeSprites = _game->getMod()->getSurfaceSet("SMOKE.PCK", false);
@@ -117493,11 +117507,25 @@ index 000000000..cd7756dc3
 +	{
 +		return;
 +	}
++	// Check once per pass. Original dots never need the blurred version of a frame.
++	const bool paletteChanged = _softSmokePalette != _colors.paletteHash;
++	if (paletteChanged)
++	{
++		for (auto &entry : _softSmoke) delete entry.second.colors;
++		_softSmoke.clear();
++		for (auto &entry : _stippleSmoke) delete entry.second.colors;
++		_stippleSmoke.clear();
++		for (auto &entry : _softSmokeBlends) delete entry.second.colors;
++		_softSmokeBlends.clear();
++		for (auto &entry : _bloodSmoke) delete entry.second.colors;
++		_bloodSmoke.clear();
++		_softSmokePalette = _colors.paletteHash;
++	}
 +	const bool original = FirstPerson::smokeMode() == 1;
 +	// One blast can request all phases of the thin wisps at once. Prepare
 +	// those four frames and their blends once with the view's palette.
 +	// Leave other densities and oversized mod art on demand.
-+	if (!original && _particlesOn && Options::fpsParticles > 0 && _softSmokePalette != _colors.paletteHash
++	if (!original && _particlesOn && Options::fpsParticles > 0 && paletteChanged
 +		&& (Options::fpsSmokeOpacity > 0 || Options::fpsNightSmokeOpacity > 0))
 +	{
 +		const int first = firstSmokeFrame(1);
@@ -117529,6 +117557,8 @@ index 000000000..cd7756dc3
 +	// (in 3D only: 3DIso draws the frame's lower rows over its floor's edge, as the map does). In 3DIso the floor above cuts
 +	// only where the map draws it: on a level it shows (above the levels' cut the map draws the smoke whole).
 +	const bool isoPicture = _iso || _isoTurned || _flight;
++	const double halfWidth = (getWidth() * 0.5 + 2.0) / focalPixels();
++	const double halfHeight = (getHeight() * 0.5 + 2.0) / focalPixels();
 +	auto puffCuts = [&](const double world[3], int level, double &floorCut, double &ceilingCut) {
 +		const int tileX = (int)std::floor(world[0] / Position::TileXY), tileY = (int)std::floor(world[1] / Position::TileXY);
 +		const Tile *above = _save->getTile(Position(tileX, tileY, level + 1));
@@ -117542,11 +117572,20 @@ index 000000000..cd7756dc3
 +	auto addPuff = [&](const double world[3], int level, int anchorY, int firstFrame, double frameTime, float opacity, float cap, double scale, int shade, Uint8 blood, bool vivid) {
 +		const int phase = ((int)std::floor(frameTime) % 4 + 4) % 4;
 +		Puff puff;
-+		puff.depth = (world[0] - _eye[0]) * _forward[0] + (world[1] - _eye[1]) * _forward[1] + (world[2] - _eye[2]) * ZScale * _forward[2];
++		const double delta[3] = { world[0] - _eye[0], world[1] - _eye[1], (world[2] - _eye[2]) * ZScale };
++		puff.depth = SpritePlane::dot(delta, _forward);
 +		if (puff.depth < 1.0) return;
++		puff.from = smokeSprites->getFrame(firstFrame + phase);
++		if (!puff.from) return;
++		if (isoPicture && !_eyePass)
++		{
++			const double x = std::max(16, puff.from->getWidth() - 16) * SpritePixelX;
++			const double y = std::max(anchorY, puff.from->getHeight() - anchorY) * ZScale;
++			if (smokeOutsideView(SpritePlane::dot(delta, _right), SpritePlane::dot(delta, _up), puff.depth,
++				scale * std::sqrt(x*x + y*y), halfWidth, halfHeight)) return;
++		}
 +		std::copy(world, world + 3, puff.world);
 +		puff.anchorY = anchorY;
-+		puff.from = smokeSprites->getFrame(firstFrame + phase);
 +		puff.to = smokeSprites->getFrame(firstFrame + (phase + 1) % 4);
 +		puff.blend = easedBlend(frameTime - std::floor(frameTime));
 +		puff.opacity = opacity;
@@ -117557,7 +117596,7 @@ index 000000000..cd7756dc3
 +		puff.vivid = vivid;
 +		puffCuts(world, level, puff.floorCut, puff.ceilingCut);
 +		puff.level = level;
-+		if (puff.from) puffs.push_back(puff);
++		puffs.push_back(puff);
 +	};
 +
 +	// Each smoky tile seen (a burning one shows its fire instead), within the view's reach.
@@ -117572,11 +117611,7 @@ index 000000000..cd7756dc3
 +		}
 +		const Position tilePosition = tile->getPosition();
 +		const double ground[3] = { tilePosition.x * 16.0 + 8.0, tilePosition.y * 16.0 + 8.0, tilePosition.z * 24.0 - tile->getTerrainLevel() };
-+		if ((!isoNoDistanceCull() && (std::abs(ground[0] - _eye[0]) > _maxDistance || std::abs(ground[1] - _eye[1]) > _maxDistance))
-+			|| !isoLevelShown(tilePosition.z * 24.0 + 1.0)) // (3DIso: no culling by its far eye, and on a level it shows)
-+		{
-+			continue;
-+		}
++		if (!tileEffectVisible(tilePosition.z, ground)) continue;
 +		// The tile's own variations, from its position: four numbers 0 .. 1.
 +		Uint32 hash = (Uint32)tileIndex * 2654435761u;
 +		float variation[4];
@@ -117689,25 +117724,18 @@ index 000000000..cd7756dc3
 +		}
 +	}
 +
-+	// Nearest first, so the smoke in front keeps its own shape and sway when the smoke behind
-+	// it would go past the most a pixel may take (see _smokeVeil): its two frames part way into each other, made
-+	// here (on this thread). An original frame upgraded to the upscaler's version on the way
-+	// drops the blends made with the old one, some of which may be in the list already: then the
-+	// list is made again (it happens once for each frame, ever).
++	// Nearest first so the front cloud keeps its shape when smoke reaches its opacity cap.
 +	std::sort(puffs.begin(), puffs.end(), [](const Puff &a, const Puff &b) { return a.depth < b.depth; });
-+	unsigned upgradesBefore;
-+	do
++	if (original)
++		for (auto &entry : _stippleSmoke) entry.second.checked = false;
++	_smokeDraws.clear();
++	for (const Puff &puff : puffs)
 +	{
-+		upgradesBefore = _smokeUpgrades;
-+		_smokeDraws.clear();
-+		for (const Puff &puff : puffs)
-+		{
-+			const int step = std::min(SmokeBlendSteps - 1, (int)(puff.blend * SmokeBlendSteps));
-+			const SoftSmoke &soft = puff.blood ? bloodSmoke(softSmokeBlend(puff.from, puff.to, step, false), puff.blood, puff.vivid) : softSmokeBlend(puff.from, puff.to, step, original);
-+			if (!_gpuRecording || !_gpuRecordOnly) soft.findRuns(); // only the CPU walks the non-empty spans
-+			_smokeDraws.push_back({ &soft, { puff.world[0], puff.world[1], puff.world[2] }, puff.anchorY, puff.opacity, puff.cap, puff.scale, puff.shade, 0, 0, puff.floorCut, puff.ceilingCut, puff.level });
-+		}
-+	} while (_smokeUpgrades != upgradesBefore);
++		const int step = std::min(SmokeBlendSteps - 1, (int)(puff.blend * SmokeBlendSteps));
++		const SoftSmoke &soft = puff.blood ? bloodSmoke(softSmokeBlend(puff.from, puff.to, step, false), puff.blood, puff.vivid) : softSmokeBlend(puff.from, puff.to, step, original);
++		if (!_gpuRecording || !_gpuRecordOnly) soft.findRuns(); // only the CPU walks the non-empty spans
++		_smokeDraws.push_back({ &soft, { puff.world[0], puff.world[1], puff.world[2] }, puff.anchorY, puff.opacity, puff.cap, puff.scale, puff.shade, 0, 0, puff.floorCut, puff.ceilingCut, puff.level });
++	}
 +	// Only what can show, each puff in the rows it may reach (see cullSmokeDraws); then drawn on
 +	// all the view's threads, each a band of rows at a time (see drawSmokeBands).
 +	if (_gpuRecording)

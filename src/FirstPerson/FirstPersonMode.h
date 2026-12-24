@@ -1550,7 +1550,7 @@ private:
 	double isoMinZoom() const { return _isoFree ? 0.5 : 1.0; }
 	TextButton *_btnIsoArt = nullptr, *_isoArtButtonGroup = nullptr; // the top bar's ART button (pressed: the original art)
 	bool _isoArtButtonShown = false;
-	double _isoShown[2] = { 0.0, 0.0 };  // where 3DIso shows the map's offset now (smooth scrolling)
+	double _isoShown[3] = {};           // displayed scroll X/Y and pivot height in voxels
 	bool _isoShownSet = false;
 	int _isoPivotLevel = -1;             // the level a turned 3DIso turns about (see followIsoPivotLevel; -1: not yet)
 	Position _isoPivotSeen;              // ...the map's offset (x, y, view level) it was worked out for

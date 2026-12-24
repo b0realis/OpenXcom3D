@@ -569,7 +569,7 @@ public:
 	/// The same between the two: the share of pixels in our 3D art (dithered), the rest in the original (a live cross-fade).
 	void setIsoVoxelShare(float share) { _isoVoxelShare = std::clamp(share, 0.0f, 1.0f); _isoVoxelArt = _isoVoxelShare > 0.0f; }
 	/// 3DIso scrolled smoothly: the map's own offset less where the picture shows it now (map pixels, see isoMapX).
-	void setIsoShift(double x, double y) { _isoShift[0] = x; _isoShift[1] = y; }
+	void setIsoShift(double x, double y, double lift = 0.0) { _isoShift[0] = x; _isoShift[1] = y; _isoShift[2] = lift; }
 	/// 3DIso: the map's overlay drawn with the map's offset moved by so many map pixels (where the picture shows it, see
 	/// FirstPersonMode::blit), so each view pixel takes the overlay's pixel so many on.
 	void setIsoOverlayMoved(int x, int y) { _isoOverlayMoved[0] = x; _isoOverlayMoved[1] = y; }
@@ -587,6 +587,12 @@ public:
 	}
 	/// ...and is the 3D view's culling by distance from the eye off? (3DIso's eye is far off: the map is all near.)
 	bool isoNoDistanceCull() const { return _iso || _isoTurned || _flight; }
+	/// A flame belongs to the tile carrying its candle, even if its art extends above it.
+	bool tileEffectVisible(int level, const double point[3]) const
+	{
+		return isoLevelShown(level * Position::TileZ + 1.0) && (isoNoDistanceCull()
+			|| (std::abs(point[0] - _eye[0]) <= _maxDistance && std::abs(point[1] - _eye[1]) <= _maxDistance));
+	}
 	/// 3DIso: the share of pixels showing the new picture, the rest the kept one (keepPicture): a dissolve between the
 	/// original art and 3D, or two levels of the art.
 	void setIsoDissolve(float shown) { _flightShown3D = shown; }
@@ -1062,7 +1068,7 @@ private:
 	bool _isoVoxelArt = false;                          // ...in our 3D art, on some pixels at least (see setIsoVoxelArt)
 	float _isoVoxelShare = 0.0f;                       // ...on what share of them (see setIsoVoxelShare)
 	double _isoCursorPixel[2] = { -1.0, -1.0 };         // 3DIso: the cursor's pixel in the picture (see noteIsoCursorPixel)
-	double _isoShift[2] = { 0.0, 0.0 };                 // ...scrolled smoothly (see setIsoShift)
+	double _isoShift[3] = {};                           // ...scrolled smoothly (see setIsoShift)
 	int _isoOverlayMoved[2] = { 0, 0 };                 // ...the map's overlay drawn so many map pixels on (see setIsoOverlayMoved)
 	int _isoDitherShift[2] = { 0, 0 };                  // ...the dither pattern's start, carried along as it scrolls (see setIsoCamera, DitherShift): in its rays
 	int _isoViewDitherShift[2] = { 0, 0 };              // ...and in the view's pixels (the same but with the card's "Render scale")
@@ -2266,6 +2272,7 @@ private:
 	struct SoftSmoke
 	{
 		Surface *colors = nullptr; std::vector<Uint8> opacity; bool smooth = false; // (smooth: an original frame from the upscaler)
+		bool checked = false;                            // original frame already sampled this pass
 		mutable int atlasAt = -1;                         // where its bytes are in the card's sprite atlas (-1: not yet), for the atlas of
 		mutable Uint32 atlasGeneration = 0;               // this generation (see gpuRecordSprite): never looked for again while that lasts
 		mutable std::vector<int> runStart;                // each row's runs of coloured pixels, found once (see findRuns): where the
@@ -2333,7 +2340,6 @@ private:
 	std::vector<float> _smokeCullDepth; // this frame's farthest depth in each block of the view (see cullSmokeDraws)
 	/// Leaves out of this frame's see-through smoke the puffs that can't show, and notes the rows each may reach.
 	void cullSmokeDraws();
-	unsigned _smokeUpgrades = 0;        // counts the original frames upgraded to the upscaler's (their old blends dropped)
 	/// Draws this frame's see-through smoke over bands of rows taken from the shared counter (a job for runOnAllThreads).
 	void drawSmokeBands();
 	/// Draws the numbered markers over the visible enemies.

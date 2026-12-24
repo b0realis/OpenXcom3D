@@ -5938,11 +5938,7 @@ void FirstPersonView::drawFire()
 		}
 		const Position tilePosition = tile->getPosition();
 		const double ground[3] = { tilePosition.x * 16.0 + 8.0, tilePosition.y * 16.0 + 8.0, tilePosition.z * 24.0 - tile->getTerrainLevel() };
-		if ((!isoNoDistanceCull() && (std::abs(ground[0] - _eye[0]) > _maxDistance || std::abs(ground[1] - _eye[1]) > _maxDistance))
-			|| !isoLevelShown(tilePosition.z * 24.0 + 1.0)) // (3DIso: no culling by its far eye, and on a level it shows)
-		{
-			continue;
-		}
+		if (!tileEffectVisible(tilePosition.z, ground)) continue;
 		SurfaceSet *art = object->getDataset()->getSurfaceset();
 		// (The sprite's pixel that stands on the middle of the tile's floor, as buildModel lands the voxels on the art.)
 		drawSpriteBlend(art->getFrame(object->getSprite(_calmFrame)), art->getFrame(object->getSprite((_calmFrame + 1) % 8)), _animationBlend, 16, 32 + object->getYOffset(),
@@ -5990,10 +5986,7 @@ void FirstPersonView::drawFire()
 			const ArtOverlay &overlay = found->second;
 			const Position tilePosition = tile->getPosition();
 			const double point[3] = { tilePosition.x * 16.0 + overlay.point[0], tilePosition.y * 16.0 + overlay.point[1], tilePosition.z * 24.0 + overlay.point[2] };
-			if (std::abs(point[0] - _eye[0]) > _maxDistance || std::abs(point[1] - _eye[1]) > _maxDistance)
-			{
-				continue;
-			}
+			if (!tileEffectVisible(tilePosition.z, point)) continue;
 			drawSpriteBlend(overlay.frames[_calmFrame], overlay.frames[(_calmFrame + 1) % 8], _animationBlend, overlay.anchorX, overlay.anchorY,
 				point, 2.0, overlay.lit ? 0 : _tileViews[tileIndex].light, Options::fpsSmoothFire);
 		}
@@ -6077,19 +6070,6 @@ void FirstPersonView::smokeRgb(float rgb[3]) const
  */
 const FirstPersonView::SoftSmoke &FirstPersonView::softSmokeFrame(const Surface *frame)
 {
-	// The colours are the palette's: made again when it changes.
-	if (_softSmokePalette != _colors.paletteHash)
-	{
-		for (auto &entry : _softSmoke) delete entry.second.colors;
-		_softSmoke.clear();
-		for (auto &entry : _stippleSmoke) delete entry.second.colors;
-		_stippleSmoke.clear();
-		for (auto &entry : _softSmokeBlends) delete entry.second.colors;
-		_softSmokeBlends.clear();
-		for (auto &entry : _bloodSmoke) delete entry.second.colors;
-		_bloodSmoke.clear();
-		_softSmokePalette = _colors.paletteHash;
-	}
 	auto made = _softSmoke.find(frame);
 	if (made != _softSmoke.end())
 	{
@@ -6200,19 +6180,21 @@ const FirstPersonView::SoftSmoke &FirstPersonView::softSmokeFrame(const Surface 
  */
 const FirstPersonView::SoftSmoke &FirstPersonView::stippleSmokeFrame(const Surface *frame)
 {
-	// Made before, as good as it gets now: as it is. The blocks are made again once the
-	// upscaler's version is ready (the frames between two of them go with the old ones).
-	const Surface *smooth = Options::fpsSpriteUpscale > 0 ? upscaled(frame, UpscaleFactor) : nullptr;
+	// Many tiles share a frame. Poll the upscaler once on first use this pass.
+	// Every later blend sees the same pixels, even if the worker finishes mid-pass.
 	auto made = _stippleSmoke.find(frame);
+	if (made != _stippleSmoke.end() && (made->second.smooth || made->second.checked))
+		return made->second;
+	const Surface *smooth = Options::fpsSpriteUpscale > 0 ? upscaled(frame, UpscaleFactor) : nullptr;
 	if (made != _stippleSmoke.end())
 	{
-		if (made->second.smooth || !smooth)
+		if (!smooth)
 		{
+			made->second.checked = true;
 			return made->second;
 		}
 		delete made->second.colors;
 		_stippleSmoke.erase(made);
-		++_smokeUpgrades; // (see drawSeeThroughSmoke)
 		for (auto blend = _softSmokeBlends.begin(); blend != _softSmokeBlends.end();)
 		{
 			if (std::get<3>(blend->first) && (std::get<0>(blend->first) == frame || std::get<1>(blend->first) == frame))
@@ -6229,6 +6211,7 @@ const FirstPersonView::SoftSmoke &FirstPersonView::stippleSmokeFrame(const Surfa
 	stipple.colors = new Surface(bigWidth, bigHeight);
 	stipple.opacity.assign(bigWidth * bigHeight, 0);
 	stipple.smooth = smooth != nullptr;
+	stipple.checked = true;
 	const SDL_Surface *source = const_cast<Surface*>(smooth ? smooth : frame)->getSurface(); // read only
 	const int sourceScale = smooth ? 1 : UpscaleFactor; // big pixels per source pixel
 	SDL_Surface *colorSurface = stipple.colors->getSurface();
@@ -6292,7 +6275,6 @@ void FirstPersonView::SoftSmoke::findRuns() const
 
 const FirstPersonView::SoftSmoke &FirstPersonView::softSmokeBlend(const Surface *from, const Surface *to, int step, bool original)
 {
-	softSmokeFrame(from); // (any palette change is dealt with here, before the frames are taken)
 	const SoftSmoke &softFrom = original ? stippleSmokeFrame(from) : softSmokeFrame(from);
 	if (step <= 0 || !to || to->getWidth() != from->getWidth() || to->getHeight() != from->getHeight())
 	{
@@ -6470,6 +6452,14 @@ void FirstPersonView::drawSmokeSilhouettes()
 	_smokeSilhouettes.clear();
 }
 
+// Reject a puff before sorting it or building a new blend. Bound the entire tilted
+// sprite by a sphere, so a cloud can still drift in from just outside the picture.
+static bool smokeOutsideView(double side, double up, double depth, double radius, double halfWidth, double halfHeight)
+{
+	return std::abs(side) > depth * halfWidth + radius * (1.0 + halfWidth)
+		|| std::abs(up) > depth * halfHeight + radius * (1.0 + halfHeight);
+}
+
 void FirstPersonView::drawSeeThroughSmoke()
 {
 	SurfaceSet *smokeSprites = _game->getMod()->getSurfaceSet("SMOKE.PCK", false);
@@ -6477,11 +6467,25 @@ void FirstPersonView::drawSeeThroughSmoke()
 	{
 		return;
 	}
+	// Check once per pass. Original dots never need the blurred version of a frame.
+	const bool paletteChanged = _softSmokePalette != _colors.paletteHash;
+	if (paletteChanged)
+	{
+		for (auto &entry : _softSmoke) delete entry.second.colors;
+		_softSmoke.clear();
+		for (auto &entry : _stippleSmoke) delete entry.second.colors;
+		_stippleSmoke.clear();
+		for (auto &entry : _softSmokeBlends) delete entry.second.colors;
+		_softSmokeBlends.clear();
+		for (auto &entry : _bloodSmoke) delete entry.second.colors;
+		_bloodSmoke.clear();
+		_softSmokePalette = _colors.paletteHash;
+	}
 	const bool original = FirstPerson::smokeMode() == 1;
 	// One blast can request all phases of the thin wisps at once. Prepare
 	// those four frames and their blends once with the view's palette.
 	// Leave other densities and oversized mod art on demand.
-	if (!original && _particlesOn && Options::fpsParticles > 0 && _softSmokePalette != _colors.paletteHash
+	if (!original && _particlesOn && Options::fpsParticles > 0 && paletteChanged
 		&& (Options::fpsSmokeOpacity > 0 || Options::fpsNightSmokeOpacity > 0))
 	{
 		const int first = firstSmokeFrame(1);
@@ -6513,6 +6517,8 @@ void FirstPersonView::drawSeeThroughSmoke()
 	// (in 3D only: 3DIso draws the frame's lower rows over its floor's edge, as the map does). In 3DIso the floor above cuts
 	// only where the map draws it: on a level it shows (above the levels' cut the map draws the smoke whole).
 	const bool isoPicture = _iso || _isoTurned || _flight;
+	const double halfWidth = (getWidth() * 0.5 + 2.0) / focalPixels();
+	const double halfHeight = (getHeight() * 0.5 + 2.0) / focalPixels();
 	auto puffCuts = [&](const double world[3], int level, double &floorCut, double &ceilingCut) {
 		const int tileX = (int)std::floor(world[0] / Position::TileXY), tileY = (int)std::floor(world[1] / Position::TileXY);
 		const Tile *above = _save->getTile(Position(tileX, tileY, level + 1));
@@ -6526,11 +6532,20 @@ void FirstPersonView::drawSeeThroughSmoke()
 	auto addPuff = [&](const double world[3], int level, int anchorY, int firstFrame, double frameTime, float opacity, float cap, double scale, int shade, Uint8 blood, bool vivid) {
 		const int phase = ((int)std::floor(frameTime) % 4 + 4) % 4;
 		Puff puff;
-		puff.depth = (world[0] - _eye[0]) * _forward[0] + (world[1] - _eye[1]) * _forward[1] + (world[2] - _eye[2]) * ZScale * _forward[2];
+		const double delta[3] = { world[0] - _eye[0], world[1] - _eye[1], (world[2] - _eye[2]) * ZScale };
+		puff.depth = SpritePlane::dot(delta, _forward);
 		if (puff.depth < 1.0) return;
+		puff.from = smokeSprites->getFrame(firstFrame + phase);
+		if (!puff.from) return;
+		if (isoPicture && !_eyePass)
+		{
+			const double x = std::max(16, puff.from->getWidth() - 16) * SpritePixelX;
+			const double y = std::max(anchorY, puff.from->getHeight() - anchorY) * ZScale;
+			if (smokeOutsideView(SpritePlane::dot(delta, _right), SpritePlane::dot(delta, _up), puff.depth,
+				scale * std::sqrt(x*x + y*y), halfWidth, halfHeight)) return;
+		}
 		std::copy(world, world + 3, puff.world);
 		puff.anchorY = anchorY;
-		puff.from = smokeSprites->getFrame(firstFrame + phase);
 		puff.to = smokeSprites->getFrame(firstFrame + (phase + 1) % 4);
 		puff.blend = easedBlend(frameTime - std::floor(frameTime));
 		puff.opacity = opacity;
@@ -6541,7 +6556,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 		puff.vivid = vivid;
 		puffCuts(world, level, puff.floorCut, puff.ceilingCut);
 		puff.level = level;
-		if (puff.from) puffs.push_back(puff);
+		puffs.push_back(puff);
 	};
 
 	// Each smoky tile seen (a burning one shows its fire instead), within the view's reach.
@@ -6556,11 +6571,7 @@ void FirstPersonView::drawSeeThroughSmoke()
 		}
 		const Position tilePosition = tile->getPosition();
 		const double ground[3] = { tilePosition.x * 16.0 + 8.0, tilePosition.y * 16.0 + 8.0, tilePosition.z * 24.0 - tile->getTerrainLevel() };
-		if ((!isoNoDistanceCull() && (std::abs(ground[0] - _eye[0]) > _maxDistance || std::abs(ground[1] - _eye[1]) > _maxDistance))
-			|| !isoLevelShown(tilePosition.z * 24.0 + 1.0)) // (3DIso: no culling by its far eye, and on a level it shows)
-		{
-			continue;
-		}
+		if (!tileEffectVisible(tilePosition.z, ground)) continue;
 		// The tile's own variations, from its position: four numbers 0 .. 1.
 		Uint32 hash = (Uint32)tileIndex * 2654435761u;
 		float variation[4];
@@ -6673,25 +6684,18 @@ void FirstPersonView::drawSeeThroughSmoke()
 		}
 	}
 
-	// Nearest first, so the smoke in front keeps its own shape and sway when the smoke behind
-	// it would go past the most a pixel may take (see _smokeVeil): its two frames part way into each other, made
-	// here (on this thread). An original frame upgraded to the upscaler's version on the way
-	// drops the blends made with the old one, some of which may be in the list already: then the
-	// list is made again (it happens once for each frame, ever).
+	// Nearest first so the front cloud keeps its shape when smoke reaches its opacity cap.
 	std::sort(puffs.begin(), puffs.end(), [](const Puff &a, const Puff &b) { return a.depth < b.depth; });
-	unsigned upgradesBefore;
-	do
+	if (original)
+		for (auto &entry : _stippleSmoke) entry.second.checked = false;
+	_smokeDraws.clear();
+	for (const Puff &puff : puffs)
 	{
-		upgradesBefore = _smokeUpgrades;
-		_smokeDraws.clear();
-		for (const Puff &puff : puffs)
-		{
-			const int step = std::min(SmokeBlendSteps - 1, (int)(puff.blend * SmokeBlendSteps));
-			const SoftSmoke &soft = puff.blood ? bloodSmoke(softSmokeBlend(puff.from, puff.to, step, false), puff.blood, puff.vivid) : softSmokeBlend(puff.from, puff.to, step, original);
-			if (!_gpuRecording || !_gpuRecordOnly) soft.findRuns(); // only the CPU walks the non-empty spans
-			_smokeDraws.push_back({ &soft, { puff.world[0], puff.world[1], puff.world[2] }, puff.anchorY, puff.opacity, puff.cap, puff.scale, puff.shade, 0, 0, puff.floorCut, puff.ceilingCut, puff.level });
-		}
-	} while (_smokeUpgrades != upgradesBefore);
+		const int step = std::min(SmokeBlendSteps - 1, (int)(puff.blend * SmokeBlendSteps));
+		const SoftSmoke &soft = puff.blood ? bloodSmoke(softSmokeBlend(puff.from, puff.to, step, false), puff.blood, puff.vivid) : softSmokeBlend(puff.from, puff.to, step, original);
+		if (!_gpuRecording || !_gpuRecordOnly) soft.findRuns(); // only the CPU walks the non-empty spans
+		_smokeDraws.push_back({ &soft, { puff.world[0], puff.world[1], puff.world[2] }, puff.anchorY, puff.opacity, puff.cap, puff.scale, puff.shade, 0, 0, puff.floorCut, puff.ceilingCut, puff.level });
+	}
 	// Only what can show, each puff in the rows it may reach (see cullSmokeDraws); then drawn on
 	// all the view's threads, each a band of rows at a time (see drawSmokeBands).
 	if (_gpuRecording)

@@ -46,7 +46,7 @@ const double MeleeUpright[]={0.3,-1.0,0.25};
 int fades=0;
 void Mix_FadeOutChannel(int,int){++fades;}
 #define Log(level) std::cerr
-struct Position { static constexpr int TileXY=16; int x=0,y=0,z=0; Position(int a=0,int b=0,int c=0):x(a),y(b),z(c){} };
+struct Position { static constexpr int TileXY=16,TileZ=24; int x=0,y=0,z=0; Position(int a=0,int b=0,int c=0):x(a),y(b),z(c){} };
 struct Stats { int health=40; };
 struct Armor { int frames=3; int getSize()const{return 1;} int getDeathFrames()const{return frames;} };
 struct BattleUnit {
@@ -122,7 +122,7 @@ for file, signatures in [
     ("FirstPersonMode.cpp", ["void FirstPersonMode::toggleIsoArt()", "void FirstPersonMode::rememberChoices() const", "bool FirstPersonMode::isoShowsEffects() const"]),
     ("FirstPersonModeShooting.cpp", ["static bool burnsHot(", "static bool impactSmokes(", "void FirstPersonMode::unitObliterated(", "void FirstPersonMode::itemBlasted(",
                                      "void FirstPersonMode::unitObliteratedSoftly(", "void FirstPersonMode::deathCryPlayed("]),
-    ("FirstPersonViewSprites.cpp", ["double FirstPersonView::collapseFall("]),
+    ("FirstPersonViewSprites.cpp", ["double FirstPersonView::collapseFall(", "static bool smokeOutsideView("]),
 ]:
     for signature in signatures:
         program += method(file, signature)
@@ -134,7 +134,16 @@ else:
     start = text.index('\tstatic const char *artAsked = getenv("OXC3D_ISO3D_ART");')
     end = text.index('\tconst bool flareKey', start)
     program += 'void FirstPersonMode::initIsoArt(){\n' + text[start:end] + '}\n'
+program += """
+struct EffectView {
+    bool _iso=false, _isoTurned=false, _flight=false;
+    int _isoLowLevel=1;
+    double _isoTop=48, _eye[3]={}, _maxDistance=100;
+"""
+for signature in ("bool isoLevelShown(", "bool isoNoDistanceCull(", "bool tileEffectVisible("):
+    program += method("FirstPersonView.h", signature)
 program += r'''
+};
 void require(bool condition,const char *message){if(!condition)throw std::runtime_error(message);}
 namespace impact {
 enum class CorpseEffect { Normal, Acid, Dissolve, Electric };
@@ -272,6 +281,23 @@ void test(){
 }
 }
 void artTest(){
+    EffectView view;
+    const double flame[]={300,300,49}; // tall decoration anchored on floor 1
+    require(!view.tileEffectVisible(1,flame),"first-person distance culling lost");
+    for(bool turned : {false,true}){
+        view._iso=!turned;view._isoTurned=turned;
+        require(view.tileEffectVisible(1,flame),"visible candle clipped by remote camera or artwork height");
+        require(!view.tileEffectVisible(0,flame) && !view.tileEffectVisible(2,flame),"hidden floor leaked into candle pass");
+        view._isoLowLevel=0;
+        require(view.tileEffectVisible(0,flame),"lower floor missing with all layers enabled");
+        view._isoLowLevel=1;
+    }
+    view._isoTurned=false;view._flight=true;
+    require(view.tileEffectVisible(0,flame) && !view.tileEffectVisible(2,flame),"flight cut ignored");
+    for(double sign : {-1.,1.}){
+        require(!smokeOutsideView(52*sign,27*sign,100,4,.5,.25),"smoke clipped at picture edge");
+        require(smokeOutsideView(70*sign,0,100,4,.5,.25) && smokeOutsideView(0,40*sign,100,4,.5,.25),"off-screen smoke kept");
+    }
     unsetenv("OXC3D_ISO3D_ART"); Save first,next; FirstPersonMode mode;mode._save=&first;
     Options::fpsIsoArt=1;mode.initIsoArt();mode.rememberChoices();
     require(mode._isoArt3D==0,"Original did not initialize a new battle");
