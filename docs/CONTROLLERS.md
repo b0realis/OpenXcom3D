@@ -8,7 +8,11 @@ For a **Steam Controller**, add the game to Steam and select a **Gamepad** Steam
 
 The launcher picks the display resolution on each launch. Geoscape and Battlescape start at 2× handheld or 3× on a Full HD display. Set them independently in **Options → Video**. Your saved scales persist across restarts and display changes.
 
-Choose **OpenXcom3D - Deck** under the Steam shortcut’s **Controller settings → Templates**, then apply it. A first run of `play-deck.sh` installs the template on a standard Deck. After updating an older Experimental 5 layout, run the launcher once and reapply **OpenXcom3D - Deck** in Steam. If a pad click does nothing or L5 releases the cursor, Steam may still be using an older layout. In **Edit Layout**, check that left pad click sends **A** and L5 sends **N**. The launcher refreshes unmodified templates only. Save a copy of your custom bindings before applying a different layout. Use **Edit Layout** to customize it. For automatic setup in Desktop Mode, run `steamdeck/add_controller_layout.sh` after adding the shortcut. That script restarts Steam, backs up its layout selections and assigns the Deck template to Deck launches. Regular `play.sh` shortcuts keep the keyboard and mouse template.
+Run `play-deck.sh` once from the Linux archive to install the template. With the **AppImage (1.21 and later)**, add it to Steam and put `--steam-deck` first in **Properties → Launch Options**. For TWoTS, use `--steam-deck --twots`. Launch once, then choose **OpenXcom3D - Deck** under the shortcut’s **Controller settings → Templates** and apply it.
+
+The launcher refreshes unmodified templates only. If a pad click does nothing or L5 releases the cursor, Steam may still be using an older layout. In **Edit Layout**, check that left pad click sends **A** and L5 sends **N**. Save a copy of your custom bindings before reapplying the template.
+
+For automatic setup with the Linux archive, run `steamdeck/add_controller_layout.sh` in Desktop Mode after adding the shortcut. That script restarts Steam, backs up its layout selections and assigns the Deck template to Deck launches. Regular `play.sh` shortcuts keep the keyboard and mouse template.
 
 In **Options → 3D View → Settings**, turn off **Deck button hints** to hide the banner and keep the wheel and performance profile. With hints on, each view shows its tip once per battle when you use the gamepad. Playing with a keyboard and mouse alone keeps the banner hidden.
 
