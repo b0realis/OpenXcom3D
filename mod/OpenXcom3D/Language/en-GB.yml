@@ -1,5 +1,11 @@
 en-GB:
   STR_OPENXCOM: "OpenXcom3D"
+  STR_FPS_ARMOR_NORMAL: "Standard armour"
+  STR_FPS_ARMOR_SEA: "Underwater > {0}"
+  STR_FPS_ARMOR_SWAP: "Replaced by {0}"
+  STR_FPS_ARMOR_FLY: "Flight"
+  STR_FPS_ARMOR_FLOAT: "Floats underwater"
+  STR_FPS_ARMOR_BOTH: "Flies and floats"
   STR_FIRST_PERSON: "3D VIEW"
   STR_FIRST_PERSON_TAB: "3D VIEW"
   STR_FPS_SECTION_PLAYSTYLE: "PLAYSTYLE"

@@ -171,12 +171,18 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..c0dc5d5d8
+index 000000000..082052e76
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,989 @@
+@@ -0,0 +1,995 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
++  STR_FPS_ARMOR_NORMAL: "Standard armour"
++  STR_FPS_ARMOR_SEA: "Underwater > {0}"
++  STR_FPS_ARMOR_SWAP: "Replaced by {0}"
++  STR_FPS_ARMOR_FLY: "Flight"
++  STR_FPS_ARMOR_FLOAT: "Floats underwater"
++  STR_FPS_ARMOR_BOTH: "Flies and floats"
 +  STR_FIRST_PERSON: "3D VIEW"
 +  STR_FIRST_PERSON_TAB: "3D VIEW"
 +  STR_FPS_SECTION_PLAYSTYLE: "PLAYSTYLE"
@@ -1166,12 +1172,18 @@ index 000000000..c0dc5d5d8
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..84ca625f1
+index 000000000..04f303d05
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,1027 @@
+@@ -0,0 +1,1033 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
++  STR_FPS_ARMOR_NORMAL: "Standard armor"
++  STR_FPS_ARMOR_SEA: "Underwater > {0}"
++  STR_FPS_ARMOR_SWAP: "Replaced by {0}"
++  STR_FPS_ARMOR_FLY: "Flight"
++  STR_FPS_ARMOR_FLOAT: "Floats underwater"
++  STR_FPS_ARMOR_BOTH: "Flies and floats"
 +  STR_FIRST_PERSON: "3D VIEW"
 +  STR_FIRST_PERSON_TAB: "3D VIEW"
 +  STR_FPS_SECTION_PLAYSTYLE: "PLAYSTYLE"
@@ -22935,6 +22947,106 @@ zW@<hioeRzgJ<<ojoa*V+d*3^TG0O{N41&-j8~B7*L2T9+{_L6fSXx%~XlO(e{-ON$
 zS5@`!3aHaZGtp45!Lxph$oiM+^CR%dVZh&K3*XTV@UN4gPwa!|{1W=Aba=<@`1p*z
 ih*j<5N1;eik|IX<zbW+g$UZrfr}=t{<U#TybpHoxAdk2J
 
+diff --git a/src/Basescape/SoldierArmorState.cpp b/src/Basescape/SoldierArmorState.cpp
+index 83299c657..ce67053f6 100644
+--- a/src/Basescape/SoldierArmorState.cpp
++++ b/src/Basescape/SoldierArmorState.cpp
+@@ -29,7 +29,7 @@
+ #include "../Interface/Window.h"
+ #include "../Interface/Text.h"
+ #include "../Interface/TextEdit.h"
+-#include "../Interface/TextList.h"
++#include "../FirstPerson/SoldierArmorList.h"
+ #include "../Menu/ErrorMessageState.h"
+ #include "../Mod/Armor.h"
+ #include "../Mod/RuleInterface.h"
+@@ -69,7 +69,10 @@ SoldierArmorState::SoldierArmorState(Base *base, size_t soldier, SoldierArmorOri
+ 	_txtTitle = new Text(182, 16, 69, 28);
+ 	_txtType = new Text(90, 9, 80, 52);
+ 	_txtQuantity = new Text(70, 9, 190, 52);
+-	_lstArmor = new TextList(160, 80, 73, 68);
++	Soldier *s = _base->getSoldiers()->at(_soldier);
++	const Mod *mod = _game->getMod();
++	const bool badges = mod->getFirstPerson().isEnabled();
++	_lstArmor = new SoldierArmorList(badges ? 163 : 160, 80, badges ? 70 : 73, badges ? 64 : 68);
+ 	_sortName = new ArrowButton(ARROW_NONE, 11, 8, 80, 52);
+ 
+ 	// Set palette
+@@ -90,6 +93,13 @@ SoldierArmorState::SoldierArmorState(Base *base, size_t soldier, SoldierArmorOri
+ 	add(_txtQuantity, "text", "soldierArmor");
+ 	add(_lstArmor, "list", "soldierArmor");
+ 	add(_sortName, "text", "soldierArmor");
++	if (badges)
++	{
++		Text *hint = new Text(178, 9, 71, 146);
++		add(hint, "text", "soldierArmor");
++		hint->setAlign(ALIGN_CENTER);
++		_lstArmor->enableBadges(hint, mod, _game->getLanguage(), s->getRules()->getType());
++	}
+ 
+ 	centerAllSurfaces();
+ 
+@@ -100,7 +110,6 @@ SoldierArmorState::SoldierArmorState(Base *base, size_t soldier, SoldierArmorOri
+ 	_btnCancel->onMouseClick((ActionHandler)&SoldierArmorState::btnCancelClick);
+ 	_btnCancel->onKeyboardPress((ActionHandler)&SoldierArmorState::btnCancelClick, Options::keyCancel);
+ 
+-	Soldier *s = _base->getSoldiers()->at(_soldier);
+ 	_txtTitle->setAlign(ALIGN_CENTER);
+ 	_txtTitle->setText(tr("STR_SELECT_ARMOR_FOR_SOLDIER").arg(s->getName()));
+ 
+@@ -108,10 +117,10 @@ SoldierArmorState::SoldierArmorState(Base *base, size_t soldier, SoldierArmorOri
+ 
+ 	_txtQuantity->setText(tr("STR_QUANTITY_UC"));
+ 
+-	_lstArmor->setColumns(2, 132, 21);
++	_lstArmor->setColumns(2, badges ? 125 : 132, 21);
+ 	_lstArmor->setSelectable(true);
+ 	_lstArmor->setBackground(_window);
+-	_lstArmor->setMargin(8);
++	_lstArmor->setMargin(badges ? 18 : 8);
+ 
+ 	_sortName->setX(_sortName->getX() + _txtType->getTextWidth() + 4);
+ 	_sortName->onMouseClick((ActionHandler)&SoldierArmorState::sortNameClick);
+@@ -224,7 +233,7 @@ void SoldierArmorState::updateList()
+ 	std::string searchString = _btnQuickSearch->getText();
+ 	Unicode::upperCase(searchString);
+ 
+-	_lstArmor->clearList();
++	_lstArmor->clearArmors();
+ 	_indices.clear();
+ 
+ 	int index = -1;
+@@ -243,7 +252,7 @@ void SoldierArmorState::updateList()
+ 			}
+ 		}
+ 
+-		_lstArmor->addRow(2, armorItem.name.c_str(), armorItem.quantity.c_str());
++		_lstArmor->addArmor(armorItem.type, armorItem.name, armorItem.quantity);
+ 		_indices.push_back(index);
+ 	}
+ }
+diff --git a/src/Basescape/SoldierArmorState.h b/src/Basescape/SoldierArmorState.h
+index 6bc66b751..0545cc2f8 100644
+--- a/src/Basescape/SoldierArmorState.h
++++ b/src/Basescape/SoldierArmorState.h
+@@ -34,7 +34,7 @@ class TextButton;
+ class Window;
+ class Text;
+ class TextEdit;
+-class TextList;
++class SoldierArmorList;
+ class Armor;
+ class ArrowButton;
+ 
+@@ -70,7 +70,7 @@ private:
+ 	TextEdit *_btnQuickSearch;
+ 	Window *_window;
+ 	Text *_txtTitle, *_txtType, *_txtQuantity;
+-	TextList *_lstArmor;
++	SoldierArmorList *_lstArmor;
+ 	ArrowButton *_sortName;
+ 	std::vector<ArmorItem> _armors;
+ 	std::vector<int> _indices;
 diff --git a/src/Battlescape/ActionMenuState.cpp b/src/Battlescape/ActionMenuState.cpp
 index 0c2f2a1e3..d48165cfc 100644
 --- a/src/Battlescape/ActionMenuState.cpp
@@ -152587,6 +152699,207 @@ index 000000000..e728d5273
 +}
 +}
 +}
+diff --git a/src/FirstPerson/SoldierArmorList.h b/src/FirstPerson/SoldierArmorList.h
+new file mode 100644
+index 000000000..a5b641634
+--- /dev/null
++++ b/src/FirstPerson/SoldierArmorList.h
+@@ -0,0 +1,195 @@
++#pragma once
++
++// OpenXcom3D — GPL-3.0-or-later
++#include <algorithm>
++#include <string_view>
++#include "../Engine/Action.h"
++#include "../Engine/Language.h"
++#include "../Engine/LocalizedText.h"
++#include "../Engine/Options.h"
++#include "../Interface/Text.h"
++#include "../Interface/TextList.h"
++#include "../Mod/Armor.h"
++#include "../Mod/MapData.h"
++#include "../Mod/Mod.h"
++#include "../Mod/RuleEnviroEffects.h"
++#include "../Mod/RuleStartingCondition.h"
++
++namespace OpenXcom
++{
++
++/// Small, palette-matched equipment badges in the armour picker's left margin.
++class SoldierArmorList final : public TextList
++{
++	enum Kind { Normal, Replacement, SeaSuit, Unarmored };
++	struct Badge
++	{
++		Kind kind;
++		std::string name;
++		bool flies, floats;
++	};
++	std::vector<Badge> _badges;
++	Text *_hint = nullptr;
++	const Mod *_mod = nullptr;
++	const Language *_language = nullptr;
++	const RuleEnviroEffects *_sea = nullptr;
++	const RuleStartingCondition *_start = nullptr;
++	std::string _crew;
++	int _hover = -1;
++	bool _wing = false;
++
++	// Compare rule IDs, never translated names. XPiratez shares some sea suits
++	// with their EVA and alternate (_A) versions, e.g. Harbinger.
++	static std::string_view suitFamily(std::string_view id)
++	{
++		for (std::string_view suffix : {"_UC", "_SEA", "_EVA", "_A"})
++			if (id.size() > suffix.size() && id.substr(id.size() - suffix.size()) == suffix)
++				id.remove_suffix(suffix.size());
++		return id;
++	}
++
++	/// Match BattlescapeGenerator's order for an ordinary XPiratez sea mission.
++	/// Never roll a weighted choice or alter equipment just to preview a suit.
++	const Armor *seaSuit(const Armor *armor) const
++	{
++		if (!_sea) return nullptr;
++		if (const Armor *suit = _sea->getArmorTransformation(armor)) return suit;
++		if (!_start) return nullptr;
++		// Some suits (Saint) are permitted as they are, without a sea variant.
++		const auto &allowed = _start->getAllowedArmors();
++		if (_start->getForbiddenArmors().empty() && std::find(allowed.begin(), allowed.end(), armor->getType()) != allowed.end())
++			return armor;
++		const auto *choices = _start->getArmorReplacements(_crew, armor->getType());
++		if (!choices || choices->size() != 1 || choices->begin()->second <= 0) return nullptr;
++		const Armor *fallback = _mod->getArmor(choices->begin()->first);
++		return fallback && fallback->getSize() <= armor->getSize() ? fallback : nullptr;
++	}
++
++	/// The pointer stays in the same slot while the wheel moves rows under it.
++	void showHint()
++	{
++		const size_t row = getScroll() + std::max(0, _hover);
++		if (_hover < 0 || row >= _badges.size())
++		{
++			_hint->setText("");
++			return;
++		}
++		const Badge &b = _badges[row];
++		if (_wing ? !b.flies && !b.floats : b.kind == Unarmored) _hint->setText("");
++		else if (_wing)
++		{
++			_hint->setText(_language->getString(!b.flies ? "STR_FPS_ARMOR_FLOAT" :
++				_sea && b.floats ? "STR_FPS_ARMOR_BOTH" : "STR_FPS_ARMOR_FLY"));
++		}
++		else if (b.kind == Normal)
++			_hint->setText(_language->getString("STR_FPS_ARMOR_NORMAL"));
++		else
++		{
++			_hint->setText(_language->getString(b.kind == SeaSuit ? "STR_FPS_ARMOR_SEA" : "STR_FPS_ARMOR_SWAP").arg(b.name));
++			if (_hint->getTextWidth() > _hint->getWidth()) _hint->setText(b.name);
++		}
++	}
++
++public:
++	using TextList::TextList;
++
++	void enableBadges(Text *hint, const Mod *mod, const Language *language, const std::string &crew)
++	{
++		_hint = hint;
++		_mod = mod;
++		_language = language;
++		_crew = crew;
++		if (Options::getActiveMaster() == "piratez")
++		{
++			_sea = mod->getEnviroEffects("STR_ENVIRO_SEA");
++			_start = mod->getStartingCondition("STR_STARCON_SEA");
++		}
++	}
++
++	void clearArmors()
++	{
++		_badges.clear();
++		_hover = -1;
++		if (_hint) _hint->setText("");
++		clearList();
++	}
++
++	/// Resolve the two movement modes once per listed suit, never per frame.
++	void addArmor(const std::string &type, const std::string &name, const std::string &quantity)
++	{
++		addRow(2, name.c_str(), quantity.c_str());
++		if (!_hint) return;
++		const Armor *armor = _mod->getArmor(type, true);
++		const Armor *sea = seaSuit(armor);
++		// Only the "None" rule is unarmoured. Mods can also give real suits unlimited supply.
++		Kind kind = type == "STR_NONE_UC" ? Unarmored : Normal;
++		if (sea) kind = suitFamily(type) == suitFamily(sea->getType()) ? SeaSuit : Replacement;
++		// A replacement may swim, but that says nothing about the original suit.
++		const bool flies = armor->getMovementTypeByDepth(0) == MT_FLY;
++		const bool floats = kind != Replacement && (sea ? sea : armor)->getMovementTypeByDepth(1) == MT_FLY;
++		_badges.push_back({kind, sea ? std::string(_language->getString(sea->getType())) : "", flies, floats});
++	}
++
++	void draw() override
++	{
++		TextList::draw();
++		if (!_hint) return;
++		// Use the active base or inventory palette. Each stamp has a dark edge,
++		// light, body and shadow. The icon under the pointer gets a blue rim.
++		const auto fmt = getSurface()->format;
++		const auto rgb = [fmt](int r, int g, int b) { return Uint8(SDL_MapRGB(fmt, r, g, b)); };
++		const Uint8 dark = rgb(14, 18, 30), white = rgb(255, 255, 255), rim = rgb(34, 115, 177);
++		const Uint8 ink[][3] = {
++			{white, rgb(192, 202, 221), rgb(104, 119, 147)}, // silver
++			{rgb(255, 250, 149), rgb(255, 218, 37), rgb(207, 144, 15)}, // gold
++			{rgb(160, 240, 255), rgb(44, 178, 255), rgb(27, 85, 211)}, // helmet
++			{white, white, rgb(166, 186, 212)} // wing
++		};
++		// 0 = transparent, 1 = outline, 2..4 = shades from the palette above.
++		static const char *const shield[] = {"001111100","112222211","123333441","123334441","013334410","001334100","000131000","000010000"};
++		static const char *const helmet[] = {"001111100","012333410","131111141","131221141","131144141","013111410","013333410","114444411"};
++		static const char *const wing[] = {"0000111","0011221","1122210","1221110","1322210","1311100","1321000","0110000"};
++		for (size_t i = getScroll(); i < _badges.size() && i < getScroll() + getVisibleRows(); ++i)
++		{
++			const Badge &b = _badges[i];
++			const int y = getRowY(i) - getY();
++			const bool hovered = _hover >= 0 && i == getScroll() + _hover;
++			auto stamp = [&](const char *const *pixels, int left, const Uint8 *shades, bool active) {
++				for (int dy = 0; dy < 8; ++dy)
++					for (int dx = 0; pixels[dy][dx]; ++dx)
++					{
++						const int c = pixels[dy][dx] - '0';
++						if (c) setPixel(left + dx, y + dy, c == 1 ? (active ? rim : dark) : shades[c - 2]);
++					}
++			};
++			if (b.kind != Unarmored) stamp(b.kind == SeaSuit ? helmet : shield, 0, ink[b.kind], hovered && !_wing);
++			if (b.flies || b.floats) stamp(wing, 9, ink[3], hovered && _wing);
++		}
++		showHint();
++	}
++
++	void mouseOver(Action *action, State *state) override
++	{
++		TextList::mouseOver(action, state);
++		if (!_hint) return;
++		const size_t row = getSelectedRow();
++		const double x = action->getRelativeXMouse() / action->getXScale();
++		const bool wing = x >= 9;
++		const bool hit = x >= 0 && x < 16 && row < _badges.size();
++		const int slot = hit ? int(row - getScroll()) : -1;
++		if (slot == _hover && wing == _wing) return;
++		_hover = slot;
++		_wing = wing;
++		invalidate();
++	}
++
++	void mouseOut(Action *action, State *state) override
++	{
++		TextList::mouseOut(action, state);
++		if (_hover < 0) return;
++		_hover = -1;
++		invalidate();
++	}
++};
++
++}
 diff --git a/src/Geoscape/GeoscapeState.cpp b/src/Geoscape/GeoscapeState.cpp
 index 6b4e79d44..965c4ee5d 100644
 --- a/src/Geoscape/GeoscapeState.cpp
@@ -153836,6 +154149,75 @@ index 2242d13f8..505ca1730 100644
  	/// Is the mana bar enabled for the Battlescape UI (default false)?
  	bool isManaBarEnabled() const { return _manaBattleUI; }
  	/// Is the mana trained as a primary skill (e.g. like firing accuracy)?
+diff --git a/src/Mod/RuleStartingCondition.cpp b/src/Mod/RuleStartingCondition.cpp
+index 22b41a7de..98ec9849d 100644
+--- a/src/Mod/RuleStartingCondition.cpp
++++ b/src/Mod/RuleStartingCondition.cpp
+@@ -136,12 +136,12 @@ bool RuleStartingCondition::isSoldierTypePermitted(const std::string& soldierTyp
+ }
+ 
+ /**
+- * Gets the replacement armor.
++ * Gets the replacement choices, without advancing the battle RNG.
+  * @param soldierType Soldier type name.
+  * @param armorType Existing/old armor type name.
+- * @return Replacement armor type name (or empty string if no replacement is needed).
++ * @return The soldier's default armor table when the selected armor is disallowed.
+  */
+-std::string RuleStartingCondition::getArmorReplacement(const std::string& soldierType, const std::string& armorType) const
++const std::map<std::string, int> *RuleStartingCondition::getArmorReplacements(const std::string& soldierType, const std::string& armorType) const
+ {
+ 	bool allowed = true;
+ 	if (!_forbiddenArmors.empty())
+@@ -153,22 +153,20 @@ std::string RuleStartingCondition::getArmorReplacement(const std::string& soldie
+ 		allowed = (std::find(_allowedArmors.begin(), _allowedArmors.end(), armorType) != _allowedArmors.end());
+ 	}
+ 
+-	if (!allowed)
+-	{
+-		auto j = _defaultArmor.find(soldierType);
+-		if (j != _defaultArmor.end())
+-		{
+-			WeightedOptions w = WeightedOptions();
+-			for (auto& k : (j->second))
+-			{
+-				w.set(k.first, k.second);
+-			}
+-			std::string pick = w.choose();
+-			return pick == "noChange" ? "" : pick;
+-		}
+-	}
++	if (allowed) return nullptr;
++	auto j = _defaultArmor.find(soldierType);
++	return j == _defaultArmor.end() ? nullptr : &j->second;
++}
+ 
+-	return "";
++/// Only deployment picks an outcome, even when there is a single choice.
++std::string RuleStartingCondition::getArmorReplacement(const std::string& soldierType, const std::string& armorType) const
++{
++	const auto *choices = getArmorReplacements(soldierType, armorType);
++	if (!choices) return "";
++	WeightedOptions w;
++	for (const auto& k : *choices) w.set(k.first, k.second);
++	std::string pick = w.choose();
++	return pick == "noChange" ? "" : pick;
+ }
+ 
+ /**
+diff --git a/src/Mod/RuleStartingCondition.h b/src/Mod/RuleStartingCondition.h
+index 4e4e641ae..449935cf9 100644
+--- a/src/Mod/RuleStartingCondition.h
++++ b/src/Mod/RuleStartingCondition.h
+@@ -85,6 +85,8 @@ public:
+ 	bool isCraftPermitted(const std::string& craftType) const;
+ 	/// Checks if the soldier type is permitted.
+ 	bool isSoldierTypePermitted(const std::string& soldierType) const;
++	/// Read the available replacements without rolling a choice during a preview.
++	const std::map<std::string, int> *getArmorReplacements(const std::string& soldierType, const std::string& armorType) const;
+ 	/// Gets the replacement armor.
+ 	std::string getArmorReplacement(const std::string& soldierType, const std::string& armorType) const;
+ 	/// Gets the replacement craft.
 diff --git a/src/Mod/Unit.cpp b/src/Mod/Unit.cpp
 index 836d85e3c..a25666ad6 100644
 --- a/src/Mod/Unit.cpp
