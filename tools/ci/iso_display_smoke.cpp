@@ -21,6 +21,7 @@
 #include "FirstPerson/FirstPersonApi.h"
 #include "FirstPerson/FirstPersonGpu.h"
 #include "FirstPerson/FirstPersonViewShared.h"
+#include "lodepng.h"
 #include <algorithm>
 #include <thread>
 #include <chrono>
@@ -915,7 +916,8 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 	YAML::YamlRootNodeReader rules(rulesPath);
 	auto &table = const_cast<RuleFirstPerson &>(mod.getFirstPerson());
 	table.load(rules["firstPerson"]);
-	require(!table.turretSprite("TURTLE.PCK") && table.projectileVisual("STR_LASER_RIFLE", DT_10) == DT_10,
+	require(!table.turretSprite("TURTLE.PCK") && !table.turretSprite("DRONE.PCK")
+		&& table.projectileVisual("STR_LASER_RIFLE", DT_10) == DT_10,
 		"TWoTS art escaped into an unrelated mod");
 	RuleFirstPerson tw;
 	tw.setActiveMods("xcom1", {"OpenXcom3D", "TWoTS", "XcomUtil_Infinite_Gauss"});
@@ -929,6 +931,8 @@ static void checkMuzzleBubbles(FirstPersonView &view, const std::string &rulesPa
 	tw.setActiveMods("xcom2", {"OpenXcom3D", "TWoTS"});
 	tw.load(rules["firstPerson"]);
 	require(tw.turretSprite("TURTLE.PCK") && !tw.twotsInfiniteGauss(), "TWoTS alone forced Infinite Gauss");
+	const auto *drone = tw.turretSprite("DRONE.PCK");
+	require(drone && drone->size == 1 && drone->hover.size() == 4, "Missing TWoTS drone cycle");
 	// Only the four ranged TWoTS lasers in their custom slot get beams.
 	for (const char *id : { "STR_LASER_CARBINE", "STR_LASER_PISTOL", "STR_LASER_RIFLE", "STR_LASER_SMG" })
 		require(tw.projectileVisual(id, DT_10) == DT_LASER && tw.projectileVisual(id, DT_AP) == DT_AP,
@@ -3384,6 +3388,56 @@ static void checkBloodGuess(Game &game)
 	std::cout << "BLOOD_GUESS_OK\n";
 }
 
+// Exercise the actual shipped rows as well as the synthetic swatches below.
+// The atlas contains palette indices. Zero is transparent in every campaign.
+static void checkCameraAtlas(const std::string &rulesPath)
+{
+	YAML::YamlRootNodeReader rules(rulesPath);
+	const auto &root = rules["firstPerson"];
+	RuleFirstPerson table;
+	table.load(root);
+	const auto path = rulesPath.substr(0, rulesPath.find_last_of("/\\") + 1) + table.turretAtlas().file;
+	std::vector<unsigned char> png, pixels;
+	unsigned width = 0, height = 0;
+	lodepng::State state;
+	state.decoder.color_convert = 0;
+	require(!lodepng::load_file(png, path) && !lodepng::decode(pixels, width, height, state, png),
+		"Could not read the eye-level atlas");
+	require(state.info_png.color.colortype == LCT_PALETTE && state.info_png.color.bitdepth == 8
+		&& width == 8 * 64 && height % 32 == 0, "Invalid eye-level atlas layout");
+	auto checkRow = [&](int row) {
+		require(row >= 0 && unsigned(row) < height / 32, "Camera sprite row out of range");
+		for (int dir = 0; dir < 8; ++dir)
+		{
+			bool visible = false;
+			for (int y = 0; y < 32 && !visible; ++y)
+			{
+				const auto *line = pixels.data() + (row * 32 + y) * width + dir * 64;
+				visible = std::any_of(line, line + 64, [](unsigned char c) { return c != 0; });
+			}
+			require(visible, "Camera sprite has an empty facing");
+		}
+	};
+	auto checkSheets = [&](const YAML::YamlNodeReader &scope) {
+		for (const auto &entry : scope["turretSprites"].children())
+		{
+			const auto *art = table.turretSprite(entry["sheet"].readVal<std::string>());
+			require(art && (art->size == 1 || art->size == 2), "Missing camera sprite rule");
+			checkRow(art->body);
+			for (int row : art->hover) checkRow(row);
+			for (int row : art->walk) checkRow(row);
+			for (int row : art->mounts) if (row != -1) checkRow(row);
+		}
+	};
+	checkSheets(root);
+	for (const char *name : {"piratez", "twots"})
+	{
+		table.load(root[name]);
+		checkSheets(root[name]);
+	}
+	std::cout << "CAMERA_ATLAS_OK " << height / 32 << " rows, eight facings\n";
+}
+
 static void checkTurretSprites()
 {
 	Mod mod;
@@ -3444,6 +3498,7 @@ static void checkTurretSprites()
 	YAML::YamlRootNodeReader atlasRules(YAML::YamlString(
 		"enabled: true\nturretSprites:\n"
 		"  - {sheet: TEST.PCK, size: 1, body: 0, mounts: [1, -1, 2]}\n"
+		"  - {sheet: DISC.PCK, size: 2, body: 0}\n"
 		"  - {sheet: SENTRY.PCK, size: 1, body: 0}\n"), "turret atlas");
 	const_cast<RuleFirstPerson&>(mod.getFirstPerson()).load(atlasRules);
 	const bool voxels = Options::fpsVoxelUnits;
@@ -3483,6 +3538,8 @@ static void checkTurretSprites()
 		unit.setTurretType(type);
 		require(!draw(0), "Invalid or unknown mount must keep the original sprite");
 	}
+	armor.*member(TestSheet{}) = "DISC.PCK";
+	require(!draw(0), "A one-tile unit inherited a two-tile disc with the same sheet name");
 	armor.*member(TestSheet{}) = "SENTRY.PCK";
 	unit.setTurretType(0);
 	unit.*member(TestTurret{}) = 2;
@@ -3630,6 +3687,7 @@ int main(int argc, char **argv)
 		require(argc == 3, "Pass the shipped OpenXcom3D.rul path and engine bin folder");
 		checkVoxelWalk();
 		checkVoxelHighlights(argv[1]);
+		checkCameraAtlas(argv[1]);
 		checkTurretSprites();
 		// Old saves and partial reports may omit the enum fields.
 		YAML::YamlRootNodeReader record(YAML::YamlString("id: 42\n"), "partial kill record");

@@ -2,6 +2,9 @@
 firstPerson:
   # X-Piratez overrides.
   piratez:
+    turretSprites:
+      - { sheet: RECONDRONE.PCK, size: 1, body: 122, hover: [122, 123, 124, 125] }
+      - { sheet: PILLBOX.PCK, size: 2, body: 156 }
     # UAC Vaults. Both orientations of the extractor fan.
     ventFans:
       - { dataSet: UAC_DECOR_V, records: [65, 66] }
@@ -18,6 +21,11 @@ firstPerson:
     turretSprites:
       # The World of (Terrifying) Silence. Four wheel phases, five independent mounts.
       - { sheet: TURTLE.PCK, size: 2, body: 94, walk: [94, 95, 96, 97], mounts: [98, 99, 100, 101, 102] }
+      # DRONE.PCK is a different machine in The X-Com Files and Final Mod Pack.
+      - { sheet: DRONE.PCK, size: 1, body: 134, hover: [134, 135, 136, 137] }
+      - { sheet: S_DRONE.PCK, size: 1, body: 138, hover: [138, 139, 140, 141] }
+      - { sheet: A_DRONE.PCK, size: 1, body: 142, hover: [142, 143, 144, 145] }
+      - { sheet: DRONE2.PCK, size: 1, body: 146, hover: [146, 147, 148, 149, 150, 151, 152, 153] }
     items:
       # TWoTS uses custom damage slot 10 for these beams. STR_LASER is a melee tool.
       - types: [STR_LASER_CARBINE, STR_LASER_PISTOL, STR_LASER_RIFLE, STR_LASER_SMG]
@@ -64,6 +72,42 @@ firstPerson:
     - { sheet: MAGMA_MINITANK.PCK, size: 2, body: 84 }
     - { sheet: AQUAPLASTIC_TANKS.PCK, size: 2, body: 85, walk: [85, 86, 87, 88] }
     - { sheet: BLACK_LOTUS_TANKS.PCK, size: 2, body: 89, walk: [89, 90, 91, 92], mounts: [93] }
+    # Discs. The sheet called ORANGE actually has a blue hull and orange sparks.
+    - { sheet: CYBER.PCK, size: 2, body: 103, hover: [103, 104, 105, 106] }
+    - { sheet: XCOM_CYBERDISC.PCK, size: 2, body: 107, hover: [107, 108, 109, 110] }
+    - { sheet: XCOM_CYBERDISC_ORANGE.PCK, size: 2, body: 111, hover: [111, 112, 113, 114] }
+    - { sheet: OBLITERATOR.PCK, size: 2, body: 115, hover: [115, 116, 117, 118] }
+    # The X-Com Files. The UAC gun shares all eight views with XTURRET.
+    - { sheet: UAC_TURRET.PCK, size: 2, body: 4 }
+    - { sheet: ALIEN_LASER_TURRET.PCK, size: 2, body: 119 }
+    - { sheet: ALIEN_CYBERWATCH_TURRET.PCK, size: 1, body: 120 }
+    - { sheet: REPTOID_DRAGONFIRE_TURRET.PCK, size: 2, body: 121 }
+    - { sheet: SEEKER_DRONE.PCK, size: 1, body: 122, hover: [122, 123, 124, 125] }
+    - { sheet: XCOM_LARGE_FLYING_DRONE.PCK, size: 2, body: 126, hover: [126, 127, 128, 129] }
+    - { sheet: LARGE_DRONE.PCK, size: 2, body: 130, hover: [130, 131, 132, 133] }
+    # The X-Com Files and Final Mod Pack. Slots 5–7 are propulsion frames.
+    # 8 minigun, 9/10 gauss, 11 rockets, 12/13 flamer, 14/15 mini-rockets, 16 carrier.
+    - { sheet: NEWTANKS.PCK, size: 2, body: 13, hover: [14, 63, 64, 65], mounts: [15, 16, 17, 18, 19, -1, -1, -1, 163, 164, 164, 16, 165, 165, 166, 166, 167] }
+    - { sheet: MIBTANKS.PCK, size: 2, body: 161, mounts: [-1, -1, 162] }
+    # Area 51.
+    - { sheet: ALLOYTANKS.PCK, size: 2, body: 157, mounts: [158, 159, 160] }
+    - { sheet: MINITNKS.PCK, size: 2, body: 13, mounts: [-1, -1, -1, -1, -1, -1, -1, -1, 163] }
+    # UNEXCOM. These vehicles have their guns drawn into the hull.
+    - { sheet: HTURRET.PCK, size: 1, body: 154 }
+    - { sheet: PTURRET.PCK, size: 1, body: 155 }
+    - { sheet: BMD1.PCK, size: 2, body: 168 }
+    - { sheet: BMP.PCK, size: 2, body: 169 }
+    - { sheet: FERRET.PCK, size: 2, body: 170 }
+    - { sheet: LEGIONNAIRE.PCK, size: 2, body: 171 }
+    - { sheet: LEOPARD.PCK, size: 2, body: 172 }
+    - { sheet: PATTON.PCK, size: 2, body: 173 }
+    - { sheet: SALADIN.PCK, size: 2, body: 174 }
+    - { sheet: SHERIDAN.PCK, size: 2, body: 175 }
+    - { sheet: T54.PCK, size: 2, body: 176 }
+    # 40k and ROSIGMA. The wheels follow the stride, the weapon turns separately.
+    - { sheet: GENEBUG.PCK, size: 2, body: 177, walk: [177, 178, 179, 180], mounts: [181] }
+    - { sheet: GSC_ARMORED_CAR_BS.PCK, size: 2, body: 177, walk: [177, 178, 179, 180], mounts: [181] }
+    - { sheet: TAUROS.PCK, size: 2, body: 182, walk: [182, 183, 184, 185], mounts: [186, 187] }
   maxViewDistance: 60   # tiles
   combatMusic: [GMDEFEND, GMDEFBAS] # tense tracks while aliens are in sight (UFO, TFTD)
   # The original games' windows are openings in the walls' voxel shapes, so the 3D view sees

@@ -1076,22 +1076,32 @@ static Surface *turretPicture(RuleFirstPerson::TurretAtlas &atlas)
 	return atlas.picture.get();
 }
 
-/**
- * One composition for the first-person picture, its outline and reflections.
- * The atlas uses battle palette indices with transparent zero, just like UnitSprite.
- * Keep scripted poses, fire, bubbles and unfamiliar mod variants on the native path.
- */
-bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer)
+// Inset outlines need the same choice as the camera. Sheet names alone can
+// collide across mods (OBLITERATOR is a disc in XCF and infantry in 40k).
+static const RuleFirstPerson::TurretSprite *eyeLevelArt(const SavedBattleGame *save, const BattleUnit *unit)
 {
-	if (Options::fpsVoxelUnits) return false;
-	const Armor *armor = unit->getArmor();
+	if (Options::fpsVoxelUnits) return nullptr;
 	const auto &rules = save->getMod()->getFirstPerson();
-	if (!rules.isEnabled()) return false;
+	if (!rules.isEnabled()) return nullptr;
+	const Armor *armor = unit->getArmor();
 	const auto *art = rules.turretSprite(armor->getSpriteSheet());
 	if (!art || art->size != armor->getSize() || unit->isOut() || unit->getStatus() == STATUS_COLLAPSING
 		|| unit->getFire() > 0 || (save->getDepth() && armor->drawBubbles() && !unit->getFloorAbove() && unit->getBreathExhaleFrame() >= 0))
-		return false;
+		return nullptr;
+	const int type = unit->getTurretType();
+	if (!art->mounts.empty() && (type < 0 || (size_t)type >= art->mounts.size() || art->mounts[type] < 0)) return nullptr;
+	return art;
+}
 
+/**
+ * One composition for the first-person picture, its outline and reflections.
+ * The atlas uses battle palette indices with transparent zero, just like UnitSprite.
+ */
+bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer)
+{
+	const auto *art = eyeLevelArt(save, unit);
+	if (!art) return false;
+	const auto &rules = save->getMod()->getFirstPerson();
 	const int type = unit->getTurretType();
 	// Hover propulsion cycles with the battle. Running gear only advances
 	// when the chassis moves, never when the turret alone turns.
@@ -1101,7 +1111,6 @@ bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int ro
 	else if (!art->walk.empty())
 		body = art->walk[unit->getWalkingPhase() % art->walk.size()];
 	const bool mounted = !art->mounts.empty();
-	if (mounted && (type < 0 || (size_t)type >= art->mounts.size() || art->mounts[type] < 0)) return false;
 	const int mount = mounted ? art->mounts[type] : -1;
 	// The outer sixteen rows on either side of the art are always transparent.
 	// Store the middle strip once per hull / turret, never their combinations.
@@ -1295,8 +1304,7 @@ bool viewCard(SavedBattleGame *save, const BattleUnit *unit, const FirstPersonVi
 	// A first-person inset also shows eye-level art, even though it does
 	// not own the active soldier's camera.
 	if (view == FirstPersonMode::shootingView(save->getBattleState())
-		|| (!view->isoNoDistanceCull() && !Options::fpsVoxelUnits
-			&& save->getMod()->getFirstPerson().turretSprite(unit->getArmor()->getSpriteSheet())))
+		|| (!view->isoNoDistanceCull() && eyeLevelArt(save, unit)))
 	{
 		drawnCard(save, unit, view, card);
 	}
