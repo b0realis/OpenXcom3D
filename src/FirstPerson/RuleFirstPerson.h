@@ -162,6 +162,7 @@ public:
 		int kneelLow = -1; // (kneeling, its body sat down on its heel, as low as the game's rules have a kneeling unit: 1; as its kneeling drawings have it, as ever: 0)
 		int flatTop = -1, flatUnder = -1; // (how much of what stands above its widest level, and of what hangs under it, the body keeps, in hundredths; 100 as ever)
 		int smallTurret = -1; // (one tile big and unable to move: made a plain block with its gun, as the big turrets are: 1; carved from its drawings, as ever: 0)
+		int fieldGun = -1; // Wheeled gun with split trails and a kneeling gunner.
 		int boxTank = -1; // (a tank drawn in one picture a side: a hull box and a turret box fitted to its drawings, with its gun: 1; as ever: 0)
 		int feminine = -1; // (a person, a standard humanoid, given a feminine figure: leaner, narrower shoulders and waist, a bust: 1; as drawn: 0)
 		int onFloor = -1; // (standing, its body's lowest cube is on the floor: 1; as high over it as its drawings leave it, as ever: 0)
@@ -670,6 +671,7 @@ private:
 					look.beast = shape == "beast" ? 1 : 0;
 					look.relief = shape == "relief" ? 1 : 0;
 					look.smallTurret = shape == "turret" ? 1 : 0;
+					look.fieldGun = shape == "fieldGun" ? 1 : 0;
 					look.boxTank = shape == "tank" ? 1 : 0;
 					look.swarm = shape == "swarm" ? 1 : 0;
 					look.picture = shape == "picture" ? 1 : 0;
@@ -878,6 +880,7 @@ public:
 			if (entry.second.flatTop != -1) look.flatTop = entry.second.flatTop;
 			if (entry.second.flatUnder != -1) look.flatUnder = entry.second.flatUnder;
 			if (entry.second.smallTurret != -1) look.smallTurret = entry.second.smallTurret;
+			if (entry.second.fieldGun != -1) look.fieldGun = entry.second.fieldGun;
 			if (entry.second.boxTank != -1) look.boxTank = entry.second.boxTank;
 			if (entry.second.feminine != -1) look.feminine = entry.second.feminine;
 			if (entry.second.onFloor != -1) look.onFloor = entry.second.onFloor;

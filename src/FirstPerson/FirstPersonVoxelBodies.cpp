@@ -6715,6 +6715,136 @@ static bool boxTank(const PartFrames &solid, int wanted, std::vector<Uint8> &own
 	return true;
 }
 
+/// XPiratez draws the carriage, shield and gunner on one sheet. Intersecting
+/// all eight silhouettes leaves only their common centre (#410). Reconstruct
+/// the separate solids in game voxels, sampling their colours before contrast
+/// or outline removal. Other layouts keep the ordinary turret builder.
+static std::unique_ptr<VoxelUnitModel> fieldGun(const PartFrames &part, const SDL_Color *palette,
+	const std::vector<int> solidOnTop[8])
+{
+	Gun gun;
+	if (!findGun(part, -1, gun) || gun.muzzle < 12 * VOXELSCALE) return nullptr;
+	// Coordinates in the native 64x64 side view. If the sheet has changed,
+	// a transparent sample sends the sheet back to the normal builder.
+	auto ink = [&](int x, int y) { return part.at(RightSide, x * VOXELSCALE, y * VOXELSCALE); };
+	const Uint8 steel = ink(45, 31), light = ink(20, 31), dark = ink(45, 33);
+	const Uint8 plate = ink(29, 29), trim = ink(39, 27), black = ink(26, 32);
+	const Uint8 helmet = ink(17, 22), face = ink(18, 26), shade = ink(16, 26), cloth = ink(18, 36);
+	if (!steel || !light || !dark || !plate || !trim || !black || !helmet || !face || !shade || !cloth) return nullptr;
+
+	auto square = [](float n) { return n * n; };
+	auto gunner = [&](float x, float y, float z) -> Uint8 {
+		// Helmet, brim and face. The gunner leans forward over the controls.
+		const float head = square(x) + square(y + 8.5f);
+		if (z >= 15.5f && head + square(z - 15.5f) < 7)
+			return z < 16 || x > 2 ? black : z > 17.5f ? dark : helmet;
+		if (z > 12 && z < 16 && head < 4)
+		{
+			if (y < -9) return helmet;
+			if (z > 14.5f && x > 0.5f && x < 1.5f && y > -8) return cloth;
+			return y > -8 && z > 13 ? face : shade;
+		}
+		// Shoulder guards and forearms angled down to the grips.
+		const float arm = square(x - 3.5f), forearm = z - 9 + (y + 5) * 0.45f;
+		if (arm + square(y + 9) + square(z - 11.5f) < 4)
+			return z < 11 ? dark : z > 12 && x < 4.5f ? light : steel;
+		if (y > -10 && y < -4 && arm + square(forearm) < 1.3f)
+			return y > -5 || forearm < 0 ? shade : face;
+		const float back = y + 10 - (z - 7) * 0.2f;
+		if (z >= 5 && z < 13 && square(x / 3) + square(back / 2.5f) < 1)
+		{
+			if (z < 7) return z < 6 ? cloth : dark;
+			if (std::abs(x - 1.5f) < 0.4f) return steel;
+			return back < -1 || z < 9 ? black : plate;
+		}
+		// Knees, folded legs and boots between the two trails.
+		const float leg = square(x - 1.6f);
+		if (y > -13 && y < -6 && leg + square(z - 1.25f) < 1.6f) return y < -10 ? dark : cloth;
+		if (y > -11 && y < -5 && leg + square(z - 5) < 2.5f) return z > 5 ? shade : cloth;
+		if (z < 5 && leg + square(y + 6.5f) < 2) return y > -6 ? shade : cloth;
+		return 0;
+	};
+
+	// x is distance from the centreline. The wheels sit outboard of the
+	// split trails, leaving open space below the axle and beside the crew.
+	auto paint = [&](float x, float y, float z) -> Uint8 {
+		const float dy = y - 2, dz = z - 4, radius2 = dy * dy + dz * dz;
+		if (x < 9 && radius2 < 1) return x > 8.5f ? dark : dz > 0 ? light : steel;
+		if (x > 6 && x < 8 && radius2 < 16)
+		{
+			if (radius2 > 10) return radius2 > 13 ? dark : z > 4 ? light : steel;
+			const bool spoke = std::min(std::abs(dy), std::abs(dz)) < 0.3f || std::abs(std::abs(dy) - std::abs(dz)) < 0.4f;
+			if (x < 7.5f && spoke) return steel;
+		}
+		const float rail = z - (3.5f + y * 0.18f);
+		if (y < 2 && y > -16 && std::abs(x - (4 - y * 0.35f)) < 0.7f && std::abs(rail) < 0.7f)
+			return rail > 0.4f ? light : rail > 0 ? steel : dark;
+		if (y < -15 && y > -16.5f && x > 8 && x < 11 && z < 2) return z > 1.5f ? light : dark;
+
+		// Stepped shield, armoured breech and its support over the axle.
+		if (y > 5 && y < 6 && x < 10)
+		{
+			const float bottom = x < 8 ? 3 : 7, top = x < 3 ? 13 : 15;
+			if (z >= bottom && z < top)
+			{
+				if (z < bottom + 0.75f || z >= top - 0.75f || x >= 9.25f ||
+					(x >= 7.25f && x < 8 && z < 7) || (x >= 3 && x < 3.75f && z > 13)) return trim;
+				return z < 6 || y < 5.5f ? helmet : plate;
+			}
+		}
+		if (x < 2.5f && y > -5 && y < 6 && z >= 8 && z < 12)
+		{
+			if (z > 11) return plate;
+			return z < 10 && y < 0 && (int(-y) % 2) ? cloth : black;
+		}
+		if (x < 3 && y >= 0 && y < 6 && z >= 4 && z < 9) return z > 7 ? steel : dark;
+		if (x < 4 && y >= -6 && y < -4 && z >= 8 && z < 9) return steel;
+		return y < -4 ? gunner(x, y, z) : 0;
+	};
+
+	// Keep the full volume for hits, but emit only the exposed skin. The
+	// grid holds palette indices until each solid cell is marked as torso.
+	std::vector<Uint8> cells(GridCells);
+	std::vector<int> filled;
+	constexpr int scale = VOXELSCALE;
+	constexpr int floorCell = (int)(-UpFrom / Cell), topCell = (int)((18 * scale - UpFrom) / Cell);
+	// Cap the helmet at the 18-voxel standing height. Leave a margin on
+	// all six sides for the neighbour checks below.
+	for (int a = 0; a < GridAcross; ++a)
+		for (int b = 0; b < GridAlong; ++b)
+		{
+			const float x = std::abs(cellRight(a)) / scale, y = cellAhead(b) / scale;
+			if (x >= 11 || y < -17 || y >= 6) continue;
+			for (int c = floorCell; c < topCell; ++c)
+			{
+				const int index = cellIndex(a, b, c);
+				cells[index] = paint(x, y, cellUp(c) / scale);
+				if (cells[index]) filled.push_back(index);
+			}
+		}
+	auto model = std::make_unique<VoxelUnitModel>();
+	const int stride = GridUp * GridAlong;
+	for (int i : filled)
+	{
+		const Uint8 colour = cells[i];
+		cells[i] = PartCodes[0];
+		if (cells[i - 1] && cells[i + 1] && cells[i - GridUp] && cells[i + GridUp] && cells[i - stride] && cells[i + stride]) continue;
+		model->right.push_back(cellRight(i / stride));
+		model->ahead.push_back(cellAhead(i / GridUp % GridAlong));
+		model->up.push_back(cellUp(i % GridUp));
+		model->part.push_back(PartCodes[0]);
+		model->colours.insert(model->colours.end(), 16, colour);
+	}
+	model->views.assign(model->part.size(), 0xFFFF);
+	model->addedFrom = model->part.size();
+	gun.barrels = 1;
+	gun.right[0] = 0;
+	gun.root = 6 * scale;
+	mountBarrels(*model, cells, gun, PartCodes[0], (10 * scale - UpFrom) / Cell, 0, part, palette);
+	makeHits(*model, cells, solidOnTop);
+	return model;
+}
+
 #if VOXELSCALE == 1
 // A swarm has no front or sides to intersect. Each connected patch of ink
 // in the mod's first pose supplies one insect, with its own colour and path.
@@ -6939,6 +7069,14 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	else
 	{
 		std::copy(onTop, onTop + 8, solidOnTop);
+	}
+	if (routine.traits.fieldGun && routine.big && routine.whole && routine.still)
+	{
+		if (auto model = fieldGun(parts[0], palette, solidOnTop))
+		{
+			makeFalls(*model, deaths, corpse, lying, palette, true, true, false, routine.traits.wreckTall ? 0.0f : WreckTallest * VOXELSCALE);
+			return model;
+		}
 	}
 	removeOutlines(parts, palette);
 	addContrast(parts, palette, routine.traits.spriteHighlights);

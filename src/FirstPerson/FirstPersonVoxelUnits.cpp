@@ -559,8 +559,9 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 	const Uint8 fitted[] = { 'F', (Uint8)bounds.height };
 	if (bounds.height) hashBytes(quick, fitted, sizeof(fitted));
 	if (spriteHighlights) hashBytes(quick, highlights, sizeof(highlights));
-	const Uint8 sculpt[] = { 'S', (Uint8)(look.frontal == 5 ? 2 : look.frontal == 4), (Uint8)(look.roundTrunk == 2), (Uint8)(look.hullPaint == 2) };
-	const bool specialShape = sculpt[1] || sculpt[2] || sculpt[3];
+	const bool fieldGun = look.fieldGun == 1 && routine->big && routine->whole && !unit->getArmor()->allowsMoving();
+	const Uint8 sculpt[] = { 'S', (Uint8)(look.frontal == 5 ? 2 : look.frontal == 4), (Uint8)(look.roundTrunk == 2), (Uint8)(look.hullPaint == 2), (Uint8)fieldGun };
+	const bool specialShape = sculpt[1] || sculpt[2] || sculpt[3] || fieldGun;
 	if (specialShape) hashBytes(quick, sculpt, sizeof(sculpt));
 	auto quickKnown = _byQuick.find(quick);
 	if (quickKnown != _byQuick.end())
@@ -1165,6 +1166,7 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		traits.flies = unit->getMovementType() == MT_FLY;
 		traits.hullPaint = look.hullPaint == 1;
 		traits.smallTurret = look.smallTurret == 1 && !unit->getArmor()->allowsMoving();
+		traits.fieldGun = fieldGun;
 		traits.boxTank = look.boxTank == 1 && routine->big;
 		traits.barrels = std::clamp(look.barrels, -1, 4);
 		traits.turretTurn = std::get<7>(key) & 7;
@@ -1854,6 +1856,7 @@ void VoxelUnits::dump(const Job &job, const VoxelUnitModel *model, const char *f
 		if (job.traits.raised) std::fprintf(file, " raised 1");
 		if (job.traits.stride) std::fprintf(file, " stride 1");
 		if (job.traits.slender) std::fprintf(file, " slender 1");
+		if (job.traits.fieldGun) std::fprintf(file, " fieldGun 1");
 		if (job.traits.dome) std::fprintf(file, " dome 1");
 		if (job.traits.spriteHighlights) std::fprintf(file, " spriteHighlights %d", job.traits.spriteHighlights);
 		std::fputc('\n', file);

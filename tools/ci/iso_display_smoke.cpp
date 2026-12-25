@@ -18,6 +18,7 @@
 #include "FirstPerson/FirstPersonWalkCycle.h"
 #include "FirstPerson/FirstPersonVoxelTraits.h"
 #include "FirstPerson/FirstPersonVoxelBodies.h"
+#include "FirstPerson/FirstPersonVoxelBodiesFine.h"
 #include "FirstPerson/FirstPersonApi.h"
 #include "FirstPerson/FirstPersonGpu.h"
 #include "FirstPerson/FirstPersonViewShared.h"
@@ -3550,6 +3551,63 @@ static void checkTurretSprites()
 	std::cout << "TURRET_SPRITES_OK independent and integrated turrets, eight views and facings\n";
 }
 
+// #410. Two side views with a thin muzzle suffice. No mod artwork required.
+static void checkFieldGun(const RuleFirstPerson &table)
+{
+	using namespace VoxelBodies;
+	const auto look = table.getUnitLook({"STR_FIELD_GUN_TERRORIST"});
+	require(look.fieldGun == 1 && table.getUnitLook({"SOL_2.PCK"}).fieldGun != 1
+		&& table.getUnitLook({"STR_EMPLACEMENT_TURRET"}).fieldGun != 1, "Field gun rule must be unit-specific");
+
+	FineBodySource source;
+	source.routine = 20;
+	source.still = true;
+	source.traits.fieldGun = look.fieldGun == 1;
+	PartFrames parts[PartCount];
+	parts[0].any = true;
+	for (int d = 0; d < 8; ++d)
+	{
+		auto &art = source.parts[0][d];
+		art.resize(FrameSize * FrameSize);
+		for (int y = 20; y < 46; ++y)
+			for (int x = 10; x < 60; ++x)
+			{
+				const bool tube = x >= 42;
+				if (tube && (y < 30 || y > 33)) continue;
+				art[y * FrameSize + (d == LeftSide ? FrameSize - 1 - x : x)] = tube ? 5 : 12;
+			}
+		parts[0].frame[d] = art;
+	}
+
+	auto check = [](const std::unique_ptr<VoxelUnitModel> &model) {
+		require(model && !model->part.empty(), "Missing field gun");
+		for (int d = 0; d < 8; ++d) for (bool level : {false, true})
+		{
+			auto hit = [&](float x, float y, float z) {
+				return model->hitAt(x / model->unit, y / model->unit, z / model->unit, d, level);
+			};
+			require(hit(0, -9, 16) && hit(8, 5, 10) && hit(-8, 5, 10), "Gunner or shield missing");
+			require(hit(7, 2, 4) && hit(-7, 2, 4) && !hit(0, 2, 1), "Carriage collapsed or filled");
+			require(hit(9, -15, 1) && hit(-9, -15, 1) && !hit(0, -15, 1), "Split trails collapsed");
+			require(hit(1.25f, 14, 10), "Barrel missing");
+		}
+		// The bore is finer than the game's whole-voxel hit mask.
+		float radius = 100;
+		for (size_t i = 0; i < model->part.size(); ++i)
+			if (model->ahead[i] * model->unit > 14)
+				radius = std::min(radius, std::hypot(model->right[i] * model->unit, model->up[i] * model->unit - 10));
+		require(radius > 0.5f && radius < 2, "Barrel missing or filled");
+	};
+	SDL_Color palette[256] = {};
+	HeldItem items[2];
+	Routine routine = *routineFor(source.routine);
+	routine.still = true;
+	routine.traits = source.traits;
+	check(makeModel(parts, source.composite, items, {}, {}, {}, {}, false, routine, palette));
+	check(makeFineModel(source, palette));
+	std::cout << "FIELD_GUN_OK both grids, eight directions, open carriage and bore\n";
+}
+
 // #359. The two Church sprites contain green already. The contrast pass
 // should leave the green highlights alone while retaining normal shading.
 static void checkVoxelHighlights(const std::string &rulesPath)
@@ -3558,6 +3616,7 @@ static void checkVoxelHighlights(const std::string &rulesPath)
 	YAML::YamlRootNodeReader rules(rulesPath);
 	RuleFirstPerson table;
 	table.load(rules["firstPerson"]);
+	checkFieldGun(table);
 	const int groups = table.getUnitLook({"COS_1.PCK"}).spriteHighlights;
 	require(groups == ((1 << 3) | (1 << 4)) && table.getUnitLook({"COS_4.PCK"}).spriteHighlights == groups,
 		"Church highlight rules missing");
