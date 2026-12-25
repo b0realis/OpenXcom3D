@@ -563,6 +563,7 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 	const Uint8 sculpt[] = { 'S', (Uint8)(look.frontal == 5 ? 2 : look.frontal == 4), (Uint8)(look.roundTrunk == 2), (Uint8)(look.hullPaint == 2), (Uint8)fieldGun };
 	const bool specialShape = sculpt[1] || sculpt[2] || sculpt[3] || fieldGun;
 	if (specialShape) hashBytes(quick, sculpt, sizeof(sculpt));
+	if (look.gunMount[1]) hashBytes(quick, look.gunMount.data(), look.gunMount.size());
 	auto quickKnown = _byQuick.find(quick);
 	if (quickKnown != _byQuick.end())
 	{
@@ -988,6 +989,7 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		const Uint8 barrels[2] = { 'b', (Uint8)look.barrels };
 		hashBytes(hash, barrels, 2);
 	}
+	if (look.gunMount[1]) hashBytes(hash, look.gunMount.data(), look.gunMount.size());
 	// (the barrels on the turret's sides, by the unit table: only said of a unit hashed in, as above)
 	if (look.gunSides == 1)
 	{
@@ -1169,6 +1171,7 @@ const VoxelUnitModel *VoxelUnits::modelFor(BattleUnit *unit, UnitSprite &unitSpr
 		traits.fieldGun = fieldGun;
 		traits.boxTank = look.boxTank == 1 && routine->big;
 		traits.barrels = std::clamp(look.barrels, -1, 4);
+		traits.gunMount = look.gunMount;
 		traits.turretTurn = std::get<7>(key) & 7;
 		traits.gunSides = look.gunSides == 1;
 		traits.spriteHighlights = spriteHighlights;

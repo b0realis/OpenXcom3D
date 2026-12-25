@@ -5,6 +5,9 @@ firstPerson:
     turretSprites:
       - { sheet: RECONDRONE.PCK, size: 1, body: 122, hover: [122, 123, 124, 125] }
       - { sheet: PILLBOX.PCK, size: 2, body: 156 }
+      # Other units can share the same sheet. Keep this crew and carriage together.
+      - { sheet: SOL_2.PCK, unit: STR_FIELD_GUN_TERRORIST, size: 2, body: 188 }
+      - { sheet: PYRAMID.PCK, size: 2, body: 189 }
     # UAC Vaults. Both orientations of the extractor fan.
     ventFans:
       - { dataSet: UAC_DECOR_V, records: [65, 66] }
@@ -108,6 +111,101 @@ firstPerson:
     - { sheet: GENEBUG.PCK, size: 2, body: 177, walk: [177, 178, 179, 180], mounts: [181] }
     - { sheet: GSC_ARMORED_CAR_BS.PCK, size: 2, body: 177, walk: [177, 178, 179, 180], mounts: [181] }
     - { sheet: TAUROS.PCK, size: 2, body: 182, walk: [182, 183, 184, 185], mounts: [186, 187] }
+    # UNEXCOM. Four fixed guns, one at each point of the compass.
+    - { sheet: ARTILLERY.PCK, size: 2, body: 190 }
+    - { sheet: FLOTILLA.PCK, size: 2, body: 191 }
+    # 40k and ROSIGMA. Stationary mounts with their own eye-level facings.
+    - { sheet: EMPLACEMENT.PCK, size: 2, body: 192 }
+    - { sheet: GRYPHONNEIV_TURRET_BS.PCK, size: 2, body: 193 }
+    - { sheet: CHIMERA_HBTURRET_BSCHAOS.PCK, size: 2, body: 194 }
+    - { sheet: SL_CHIMERA_HBTURRET_BS.PCK, size: 2, body: 195 }
+    - { sheet: CHIMERA_TURRET_VL_HB_BS.PCK, size: 2, body: 196 }
+    - { sheet: CHIMERA_FLAMER_TURRET.PCK, size: 2, body: 197 }
+    - { sheet: CHIMERA_FLAMER_TURRETCHAOS.PCK, size: 2, body: 198 }
+    - { sheet: LASCANNON_TURRET.PCK, size: 2, body: 199 }
+    - { sheet: LASCANNON_TURRETCHAOS.PCK, size: 2, body: 200 }
+    - { sheet: SWLASCLOW.PCK, size: 2, body: 201 }
+    - { sheet: SWLASCUP.PCK, size: 2, body: 202 }
+    - { sheet: CHIMERA_COMMAND_TURRET.PCK, size: 2, body: 203 }
+    - { sheet: CHIMERA_COMMAND_TURRETCHAOS.PCK, size: 2, body: 204 }
+    - { sheet: CHIMERASL_COMMAND_TURRET.PCK, size: 2, body: 205 }
+    - { sheet: CHIMERA_TURRET_VL_COMMAND_BS.PCK, size: 2, body: 206 }
+    - { sheet: RB.PCK, size: 2, body: 207 }
+    - { sheet: BTRAZORB.PCK, size: 2, body: 208 }
+    - { sheet: SWRAZORB.PCK, size: 2, body: 209 }
+    - { sheet: WBRAZORB.PCK, size: 2, body: 210 }
+    - { sheet: GENE_TURRET.PCK, size: 2, body: 211 }
+    - { sheet: TAUROX_TURRET.PCK, size: 2, body: 212 }
+    - { sheet: STORMRAVEN.PCK, unit: STR_STORMTURRET, size: 2, body: 213 }
+    - { sheet: STORMRAVENGK.PCK, unit: STR_STORMTURRETGK, size: 2, body: 214 }
+    - { sheet: INCDR.PCK, size: 2, body: 215 }
+    - { sheet: IMPULSORSHIELD.PCK, size: 2, body: 216 }
+    - { sheet: DROPPOD.PCK, unit: STR_DROPPOD, size: 2, body: 217 }
+    - { sheet: MUNI.PCK, size: 2, body: 218 }
+    - { sheet: VINDICATOR.PCK, size: 2, body: 219 }
+    - { sheet: VINDICATOR2.PCK, size: 2, body: 220 }
+    - { sheet: FINALVINDICATOR2.PCK, size: 2, body: 221 }
+    - { sheet: 4X4SURROUND.PCK, unit: STR_4X4_TURRET, size: 2, body: 222 }
+    - { sheet: CHAOSTRUCK_SMALL_TURRET.PCK, size: 1, body: 223 }
+    - { sheet: GVTRUCK_SMALL_TURRET.PCK, size: 1, body: 224 }
+    - { sheet: KRIEGTRUCK_SMALL_TURRET.PCK, size: 1, body: 225 }
+    - { sheet: IMPULSOR_TURRET.PCK, size: 1, body: 226 }
+    - { sheet: IMPULSOR_TURRET_DW.PCK, size: 1, body: 227 }
+    - { sheet: TAUROS_SMALL_TURRET.PCK, size: 1, body: 228 }
+    - { sheet: CHIMERA_TURRET_VL_AC_BS.PCK, size: 2, body: 229 }
+    # Vehicle side mounts. Left and right variants share an eye-level body.
+    # Blank attachment points and invisible support units have no entry.
+    - { sheet: BOLTERSPONSON.PCK, size: 1, body: 230 }
+    - { sheet: FLAMERSPONSON.PCK, size: 1, body: 231 }
+    - { sheet: MULTIMELTASPONSON.PCK, size: 1, body: 232 }
+    - { sheet: BOLTERSPONSONCHAOS.PCK, size: 1, body: 235 }
+    - { sheet: FLAMERSPONSONCHAOS.PCK, size: 1, body: 236 }
+    - { sheet: MULTIMELTASPONSONCHAOS.PCK, size: 1, body: 237 }
+    - { sheet: BOLTERSPONSONCHAOSRHINO.PCK, size: 1, body: 235 }
+    - { sheet: FLAMERSPONSONCHAOSRHINO.PCK, size: 1, body: 236 }
+    - { sheet: MULTIMELTASPONSONCHAOSRHINO.PCK, size: 1, body: 237 }
+    - { sheet: SL_LEMON_RSPONSON_HB_BS.PCK, size: 1, body: 238 }
+    - { sheet: SL_LEMON_RSPONSON_FLAMER_BS.PCK, size: 1, body: 239 }
+    - { sheet: VL_LEMON_RSPONSON_HB_BS.PCK, size: 1, body: 242 }
+    - { sheet: VL_LEMON_RSPONSON_FLAMER_BS.PCK, size: 1, body: 243 }
+    - { sheet: GORGON_HEAVY_STUBBER_LEFT.PCK, size: 1, body: 233 }
+    - { sheet: GORGON_HEAVY_STUBBER_RIGHT.PCK, size: 1, body: 233 }
+    - { sheet: GORGON_HEAVY_FLAMER_FRONT_LEFT.PCK, size: 1, body: 234 }
+    - { sheet: GORGON_HEAVY_FLAMER_FRONT_RIGHT.PCK, size: 1, body: 234 }
+    - { sheet: GORGON_HEAVY_FLAMER_BACK_LEFT.PCK, size: 1, body: 234 }
+    - { sheet: GORGON_HEAVY_FLAMER_BACK_RIGHT.PCK, size: 1, body: 234 }
+    - { sheet: GORGONSL_HEAVY_STUBBER_LEFT.PCK, size: 1, body: 240 }
+    - { sheet: GORGONSL_HEAVY_STUBBER_RIGHT.PCK, size: 1, body: 240 }
+    - { sheet: GORGONSL_HEAVY_FLAMER_FRONT_LEFT.PCK, size: 1, body: 241 }
+    - { sheet: GORGONSL_HEAVY_FLAMER_FRONT_RIGHT.PCK, size: 1, body: 241 }
+    - { sheet: GORGONSL_HEAVY_FLAMER_BACK_LEFT.PCK, size: 1, body: 241 }
+    - { sheet: GORGONSL_HEAVY_FLAMER_BACK_RIGHT.PCK, size: 1, body: 241 }
+    - { sheet: GORGONVL_HEAVY_STUBBER_LEFT.PCK, size: 1, body: 244 }
+    - { sheet: GORGONVL_HEAVY_STUBBER_RIGHT.PCK, size: 1, body: 244 }
+    - { sheet: GORGONVL_HEAVY_FLAMER_FRONT_LEFT.PCK, size: 1, body: 245 }
+    - { sheet: GORGONVL_HEAVY_FLAMER_FRONT_RIGHT.PCK, size: 1, body: 245 }
+    - { sheet: GORGONVL_HEAVY_FLAMER_BACK_LEFT.PCK, size: 1, body: 245 }
+    - { sheet: GORGONVL_HEAVY_FLAMER_BACK_RIGHT.PCK, size: 1, body: 245 }
+    - { sheet: CASSIUM_LEFT1.PCK, size: 1, body: 246 }
+    - { sheet: CCASSIUM_LEFT1.PCK, size: 1, body: 247 }
+    - { sheet: CASSIUM_LEFT2.PCK, size: 1, body: 246 }
+    - { sheet: CCASSIUM_LEFT2.PCK, size: 1, body: 247 }
+    - { sheet: LEFT_CORVUS_ASSC.PCK, size: 1, body: 248 }
+    - { sheet: LEFT_CORVUS_CIV.PCK, size: 1, body: 249 }
+    - { sheet: CASSIUM_RIGHT1.PCK, size: 1, body: 246 }
+    - { sheet: CCASSIUM_RIGHT1.PCK, size: 1, body: 247 }
+    - { sheet: CASSIUM_RIGHT2.PCK, size: 1, body: 246 }
+    - { sheet: CCASSIUM_RIGHT2.PCK, size: 1, body: 247 }
+    - { sheet: RIGHT_CORVUS_ASSC.PCK, size: 1, body: 248 }
+    - { sheet: RIGHT_CORVUS_CIV.PCK, size: 1, body: 249 }
+    - { sheet: DEFILERN.PCK, size: 2, body: 250 }
+    - { sheet: CULTDEFILERN.PCK, size: 2, body: 250 }
+    - { sheet: BTSPONSONN.PCK, size: 2, body: 251 }
+    - { sheet: DEFILERS.PCK, size: 2, body: 250 }
+    - { sheet: CULTDEFILERS.PCK, size: 2, body: 250 }
+    - { sheet: BTSPONSONS.PCK, size: 2, body: 251 }
+    - { sheet: SWLSCSPL.PCK, size: 2, body: 252 }
+    - { sheet: SWLSCSPR.PCK, size: 2, body: 252 }
   maxViewDistance: 60   # tiles
   combatMusic: [GMDEFEND, GMDEFBAS] # tense tracks while aliens are in sight (UFO, TFTD)
   # The original games' windows are openings in the walls' voxel shapes, so the 3D view sees
@@ -524,6 +622,11 @@ firstPerson:
   #           its frontal drawing has two muzzles side by side. 0: none, the turret as its eight drawings leave it
   #           (for a unit whose thin end is no gun); 1 to 4: that many, spread over the gun's width. A turret whose
   #           drawings show no gun to read gets barrels of a plain size on its front when given a number here
+  #   gunMount: [root, muzzle, height, radius, offset] for stationary turrets.
+  #          Distances are game voxels from the tile centre, height from the floor.
+  #          Offset 0 fits one tube, a positive offset fits a pair that far to each side.
+  #          With offset 0, barrels: 4 repeats the mount at right angles around the base.
+  #          Omit to use the silhouette. Use barrels: 0 to disable the gun.
   #   gun: sides (its barrels lie set into the turret's two sides, as rocket racks do: two of them, or as many as
   #           "barrels:" says), or drawn (as ever: where its drawings show the gun)
   #   kneel: low (kneeling, its body sits down on its heel: the trunk, arms and weapon come straight down until the
@@ -904,6 +1007,41 @@ firstPerson:
     # SOL_2.PCK also names unrelated units, so match only the emplacement.
     - names: [STR_FIELD_GUN_TERRORIST]
       shape: fieldGun
+    # UNEXCOM. The same picture from every side, with a gun on each face.
+    - names: [ARTILLERY.PCK, FLOTILLA.PCK]
+      gunMount: [11, 20, 10, 2, 0]
+      barrels: 4
+    # Vision slit and flush missile racks. Preserve the face of the mount.
+    - names: [CHIMERA_TURRET_VL_COMMAND_BS.PCK, DEFILERN.PCK, DEFILERS.PCK, CULTDEFILERN.PCK,
+              CULTDEFILERS.PCK, BTSPONSONN.PCK, BTSPONSONS.PCK]
+      barrels: 0
+    - names: [VINDICATOR.PCK]
+      gunMount: [7, 17, 15, 5, 0]
+    # 40k and ROSIGMA (#410). The muzzles overlap a plinth or each other
+    # in the front view. Share dimensions only between matching layouts.
+    - names: [EMPLACEMENT.PCK, SL_CHIMERA_HBTURRET_BS.PCK, CHIMERA_TURRET_VL_HB_BS.PCK,
+              GRYPHONNEIV_TURRET_BS.PCK, CHIMERA_HBTURRET_BSCHAOS.PCK]
+      gunMount: [11, 19, 10, 2, 3]
+    - names: [GENE_TURRET.PCK]
+      gunMount: [4, 20, 10, 2, 3]
+    - names: [RB.PCK, BTRAZORB.PCK, SWRAZORB.PCK, WBRAZORB.PCK]
+      gunMount: [10, 17, 10, 2, 3]
+    - names: [SWLSCSPL.PCK, SWLSCSPR.PCK]
+      gunMount: [4, 19, 9, 1, 2]
+    - names: [LASCANNON_TURRET.PCK, LASCANNON_TURRETCHAOS.PCK, SWLASCLOW.PCK, SWLASCUP.PCK]
+      gunMount: [13, 20, 11, 1, 2]
+    - names: [CHIMERA_FLAMER_TURRET.PCK, CHIMERA_FLAMER_TURRETCHAOS.PCK]
+      gunMount: [12, 19, 10, 2, 3]
+    - names: [TAUROX_TURRET.PCK]
+      gunMount: [6, 14, 9, 2, 10]
+    - names: [INCDR.PCK]
+      gunMount: [4, 12, 8, 2, 10]
+    - names: [STORMRAVEN.PCK, STORMRAVENGK.PCK]
+      gunMount: [7, 14, 6, 2, 11]
+    - names: [CHAOSTRUCK_SMALL_TURRET.PCK, GVTRUCK_SMALL_TURRET.PCK, KRIEGTRUCK_SMALL_TURRET.PCK,
+              IMPULSOR_TURRET.PCK, IMPULSOR_TURRET_DW.PCK]
+      shape: turret
+      gunMount: [4, 11, 9, 1, 2]
     # turrets whose one barrel the drawings show between two struts of the mount, read as two barrels: XPiratez's
     # gun turrets (sheet XTURRET) and The X-Com Files' UAC turret, the same drawings
     - names: [XTURRET.PCK, UAC_TURRET.PCK]
@@ -912,6 +1050,14 @@ firstPerson:
     # block standing on the floor, with its gun, as the big turrets are
     - names: [TURRET_MINIGUN.PCK]
       shape: turret
+      gunMount: [5, 11, 12, 2, 0]
+    - names: [ATURRET_SMALL.PCK]
+      shape: turret
+      gunMount: [5, 11, 14, 2, 0]
+    # UNEXCOM plasma turret on a narrow pedestal.
+    - names: [PTURRET.PCK]
+      shape: turret
+      gunMount: [3, 10, 14, 1, 0]
     # XPiratez's tank (the gals' tank in its autocannon and battlecannon kit, sheet PIR_TANK, and its lascannon kit,
     # PIR_TANK_L): hull, turret and gun drawn in one picture a side, by a walker's routine. Carved from its eight
     # drawings and painted as the gals are (its sheet's name begins with PIR, as theirs do) it was a lumpy purple loaf,
@@ -966,7 +1112,10 @@ firstPerson:
     # (and two more that cannot move and came out wrong on the general carving: The X-Com Files' Wizkid turret, a drum
     # too tall with its barrel lost, and the 40k mod's Tauros small turret, a gun carved flat as paper. The other
     # one-tile turrets of the three mods were built both ways and are better as they are)
-    - names: [WIZKID_TURRET.PCK, TAUROS_SMALL_TURRET.PCK]
+    - names: [WIZKID_TURRET.PCK]
+      shape: turret
+    - names: [TAUROS_SMALL_TURRET.PCK]
+      gunMount: [4, 11, 4, 1, 0]
       shape: turret
     # The X-Com Files' Church of Dagon: robes carved as wide as they hang, with the arms inside them; long sleeves on
     # arms posed on their guns (arms outside the body, coloured along their length)

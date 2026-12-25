@@ -5671,6 +5671,7 @@ constexpr int MaxBarrels = 4;
 struct Gun
 {
 	int barrels = 0;
+	bool fitted = false;
 	float right[MaxBarrels] = {};
 	float radius = 0.0f, root = 0.0f, muzzle = 0.0f, height = 0.0f;
 	int from = 0, to = 0, top = 0, bottom = 0;
@@ -5771,7 +5772,9 @@ static bool findGun(const PartFrames &part, int wanted, Gun &gun, bool sides = f
 			return false;
 		}
 		const int length = right - left + 1, thick = std::max(4 * VOXELSCALE, (int)(most * BarrelPlainThick));
-		gun.from = right + 1;
+		// A drawing can fill the frame. Keep the paint interval ordered for
+		// the clamp in mountBarrels, even when only the last column fits.
+		gun.from = std::min(FrameSize - 1, right + 1);
 		gun.to = std::min(FrameSize - 1, right + std::max(4 * VOXELSCALE, (int)(length * BarrelPlainLong)));
 		gun.top = std::max(0, middle - thick / 2);
 		gun.bottom = std::min(FrameSize - 1, gun.top + thick - 1);
@@ -5863,6 +5866,65 @@ static bool findGun(const PartFrames &part, int wanted, Gun &gun, bool sides = f
 	return true;
 }
 
+/// A side mount can be drawn against the same edge of its vehicle in every
+/// facing. Carving about the tile centre then cuts the left and right views
+/// against empty space. Correct only a common shift of at least half a tile
+/// face in opposing views. An off-centre feature would swap sides instead.
+static void centreMount(PartFrames &part)
+{
+	auto offset = [&](int direction) {
+		int left = FrameSize, right = -1;
+		const auto &frame = part.frame[direction];
+		for (int i = 0; i < (int)frame.size(); ++i)
+			if (frame[i]) { left = std::min(left, i % FrameSize); right = std::max(right, i % FrameSize); }
+		return (left + right + 1 - FrameSize) / 2;
+	};
+	constexpr int rear = (Front + 4) % 8;
+	const int shift = offset(Front);
+	if (std::abs(shift) < 8 * VOXELSCALE || offset(rear) != shift || part.frame[Front] == part.frame[rear]) return;
+	for (auto &frame : part.frame)
+	{
+		std::vector<Uint8> aligned(frame.size());
+		for (int y = 0; y + FrameSize <= (int)frame.size(); y += FrameSize)
+			std::copy_n(frame.begin() + y + std::max(0, shift), FrameSize - std::abs(shift),
+				aligned.begin() + y + std::max(0, -shift));
+		frame.swap(aligned);
+	}
+}
+
+/// An emplacement can have a base under its barrels, or a shield between them.
+/// For these layouts the outer silhouette cannot tell us where the tubes start.
+/// Use the measured axes but still take the metal and bore colours from the art.
+static bool emplacementGun(const PartFrames &part, const VoxelTraits &traits, Gun &gun)
+{
+	if (traits.barrels == 0) return false;
+	const auto [root, muzzle, height, radius, offset] = traits.gunMount;
+	if (!muzzle)
+	{
+		// A repeated view gives no directional evidence. Two thin edges of
+		// the same pillbox are not opposing views of a cannon (#410).
+		if (traits.barrels < 0 && !traits.gunSides && std::all_of(part.frame + 1, part.frame + 8,
+			[&](const auto &frame) { return frame == part.frame[0]; })) return false;
+		return findGun(part, traits.barrels, gun, traits.gunSides);
+	}
+	if (muzzle * VOXELSCALE > -AlongFrom || (offset + radius) * VOXELSCALE > -AcrossFrom) return false;
+	gun.fitted = true;
+	gun.barrels = offset ? 2 : 1;
+	gun.right[0] = offset * VOXELSCALE;
+	gun.right[1] = -gun.right[0];
+	gun.root = root * VOXELSCALE;
+	gun.muzzle = muzzle * VOXELSCALE;
+	gun.height = height * VOXELSCALE;
+	gun.radius = radius * VOXELSCALE;
+	gun.from = FloorX + (int)(gun.root * PixelsAcross);
+	gun.to = FloorX + (int)(gun.muzzle * PixelsAcross);
+	// Sample the near barrel in the side projection, not the gap between the pair.
+	const int centre = FloorY - (int)gun.height + (int)std::lround(gun.right[0] * PixelsAcross * 0.5f);
+	gun.top = std::max(0, centre - (int)gun.radius);
+	gun.bottom = std::min(FrameSize - 1, centre + (int)gun.radius - 1);
+	return true;
+}
+
 /// A turret's barrels, made and joined to it (the owner: "Artificially make one or two voxel barrels ... and join them
 /// to the turret body at place indicated where sprite says it is a turret barrel. And yes turret barrels should be
 /// hollow to look like proper tank barrels"; a player, GitHub issue #233: "barrel breach being more defined (round
@@ -5897,7 +5959,15 @@ static void mountBarrels(VoxelUnitModel &model, std::vector<Uint8> &owner, const
 	// The gun's root and end ahead of the turret's middle: three cells of it at least.
 	const float muzzle = gun.muzzle, root = std::min(gun.root, muzzle - 3.0f * Cell);
 
-	// The gun as the body has it goes: the turret's cells ahead of the root, and their cubes.
+	// A fitted gun replaces only the barrel band. Preserve the plinth below
+	// it and the armour between widely spaced tubes in both mesh and hit mask.
+	auto inBand = [&](int across, int along, int up) {
+		if (!gun.fitted) return true;
+		const float side = std::abs(besideOf(across, along));
+		const float reach = gun.radius + Cell;
+		return std::abs(cellUp(up) - gun.height) <= reach && side <= gun.right[0] + reach
+			&& (gun.right[0] <= 2 * gun.radius || side >= gun.right[0] - reach);
+	};
 	const size_t count = model.part.size();
 	const bool viewed = model.views.size() == count, noneAdded = model.addedFrom >= count;
 	std::vector<Uint8> cube(GridCells, 0); // (the colour of the cube each cell has: 0 none)
@@ -5912,7 +5982,7 @@ static void mountBarrels(VoxelUnitModel &model, std::vector<Uint8> &owner, const
 		const int across = (int)std::floor((model.right[k] - AcrossFrom) / Cell), along = (int)std::floor((model.ahead[k] - AlongFrom) / Cell),
 			up = (int)std::floor((model.up[k] - UpFrom) / Cell);
 		const bool inside = across >= 0 && along >= 0 && up >= 0 && across < GridAcross && along < GridAlong && up < GridUp;
-		if (inside && owner[cellIndex(across, along, up)] == code && aheadOf(across, along) > root) continue;
+		if (inside && owner[cellIndex(across, along, up)] == code && aheadOf(across, along) > root && inBand(across, along, up)) continue;
 		if (inside) cube[cellIndex(across, along, up)] = std::max<Uint8>(1, model.colours[k * 16]);
 		if (kept != k)
 		{
@@ -5929,7 +5999,11 @@ static void mountBarrels(VoxelUnitModel &model, std::vector<Uint8> &owner, const
 		{
 			if (aheadOf(across, along) <= root) continue;
 			for (int up = 0; up < GridUp; ++up)
-				if (owner[cellIndex(across, along, up)] == code) { owner[cellIndex(across, along, up)] = 0; changed(across, along, up); }
+				if (owner[cellIndex(across, along, up)] == code && inBand(across, along, up))
+				{
+					owner[cellIndex(across, along, up)] = 0;
+					changed(across, along, up);
+				}
 		}
 
 	// The tubes. The radius in cells, no more than leaves two barrels apart; each axis on the grid's lines.
@@ -5950,12 +6024,20 @@ static void mountBarrels(VoxelUnitModel &model, std::vector<Uint8> &owner, const
 			const float place[2] = { beside[n] * rightWay[0] + (root - behind) * aheadWay[0], beside[n] * rightWay[1] + (root - behind) * aheadWay[1] };
 			const int across = (int)std::floor((place[0] - AcrossFrom) / Cell), along = (int)std::floor((place[1] - AlongFrom) / Cell);
 			if (across < 0 || along < 0 || across >= GridAcross || along >= GridAlong) break;
-			int low = GridUp, high = -1;
-			for (int up = 0; up < GridUp; ++up) if (owner[cellIndex(across, along, up)] == code) { low = std::min(low, up); high = std::max(high, up); }
-			if (high < 0) continue;
-			const float bottom = UpFrom + low * Cell, top = UpFrom + (high + 1) * Cell;
-			// (a turret lower than the barrel is thick: the barrel stands on the turret's underside, not sunk into what is under it)
-			height = top - bottom >= 2.0f * radius ? std::clamp(height, bottom + radius, top - radius) : bottom + radius;
+			if (gun.fitted)
+			{
+				// Look past a low base to the actual mount. Both axes stay level.
+				if (owner[cellIndex(across, along, (int)level)] != code) continue;
+			}
+			else
+			{
+				int low = GridUp, high = -1;
+				for (int up = 0; up < GridUp; ++up)
+					if (owner[cellIndex(across, along, up)] == code) { low = std::min(low, up); high = up; }
+				if (high < 0) continue;
+				const float bottom = UpFrom + low * Cell, top = UpFrom + (high + 1) * Cell;
+				height = top - bottom >= 2.0f * radius ? std::clamp(height, bottom + radius, top - radius) : bottom + radius;
+			}
 			back = root - behind - Cell;
 			break;
 		}
@@ -7023,6 +7105,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	// #250. The same block, standing on the floor, with its gun.)
 	const bool smallTurret = routine.whole && !routine.big && routine.traits.smallTurret;
 	const bool turret = (routine.big && routine.still) || smallTurret;
+	if (turret && routine.big && routine.whole) centreMount(parts[0]);
 	// (A tank: a hull with a turret of its own, whose drawings are on the left arm's frames, see VoxelUnits::modelFor.
 	// Each is made a plain block as a turret is, the hull's and on it the turret's with its barrel, and painted from all
 	// eight drawings: "turret, and body as seperate voxel models stacked", a player, GitHub issue #188.) The hull keeps
@@ -7157,7 +7240,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		if (bigProfiles) roundByDiagonals(solid, hull);
 		if (turret) levelOff(solid, hull);
 		// (a turret's gun: found in its drawings here, made once the body is done: see findGun and mountBarrels)
-		if (turret && (gunFound = findGun(solid, barrelsWanted, mounted, gunSides))) gunFrames = solid;
+		if (turret && (gunFound = emplacementGun(solid, routine.traits, mounted))) gunFrames = solid;
 		if (tank) flattenHull(hull);
 		for (int i = 0; i < GridCells; ++i) if (shape[i] && hull[i]) owner[i] = PartCodes[0];
 		// (A big walker the table names "sculpt: profiles": what its side drawings draw behind its middle, its tail and
@@ -8436,7 +8519,11 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 			turretLevels(stoodLow, stoodHigh);
 			if (madeHigh > madeLow && stoodHigh > stoodLow) level = stoodLow + (level - madeLow) * (float)(stoodHigh - stoodLow) / (float)(madeHigh - madeLow);
 		}
-		mountBarrels(*model, owner, mounted, tank ? PartCodes[1] : PartCodes[0], level, tank && !boxed ? turretTurn : 0, gunFrames, palette);
+		// UNEXCOM's fixed battery has four identical ports around a single body.
+		const int ports = mounted.fitted && mounted.barrels == 1 && barrelsWanted == 4 ? 4 : 1;
+		for (int port = 0; port < ports; ++port)
+			mountBarrels(*model, owner, mounted, tank ? PartCodes[1] : PartCodes[0], level,
+				tank && !boxed ? turretTurn : port * 2, gunFrames, palette);
 	}
 	// (a kneeling body sat low, by the unit table: see sitLow)
 	if (routine.kneeling && routine.traits.kneelLow && !routine.whole && !routine.big) sitLow(*model, owner);

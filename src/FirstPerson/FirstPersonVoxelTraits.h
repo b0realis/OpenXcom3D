@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 namespace OpenXcom
 {
 
@@ -17,6 +19,7 @@ struct VoxelTraits
 	bool hullPaint = false, smallTurret = false, boxTank = false, gunSides = false;
 	bool wreckTall = false, flatSpecified = false, flies = false;
 	int legsPerSide = 0, barrels = -1, turretTurn = 0;
+	std::array<unsigned char, 5> gunMount{}; // root, muzzle, height, radius, lateral offset (game voxels)
 	int spriteHighlights = 0; // Palette group mask. Kept separate from the legacy geometry bits.
 
 	/// Only diagnostic .job files use the original packed representation.

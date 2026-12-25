@@ -155,6 +155,7 @@ public:
 		int tail = -1; // (its legs' frames draw a tail too: 1, in the body's middle; 2, swept off to a side as its drawings have it; 3, in a colour of its own, made as a tube apart; every run of theirs is a leg's, as ever: 0)
 		int legs = -1; // (thin legs spread round its body, made anew: how many, all told; 0 none, as ever)
 		int barrels = -1; // (a turret's or a tank's gun: how many barrels it is made with; 0 none, the turret as its drawings leave it)
+		std::array<unsigned char, 5> gunMount{}; // A stationary gun whose side view also contains the plinth.
 		int gunSides = -1; // (its barrels on the turret's two sides, as rocket racks are: 1; where its drawings show the gun, as ever: 0)
 		int hullPaint = -1; // (drawn on one frame, painted as a hull is, each cube by the drawing that looks onto it most squarely: 1; axial colours for a saucer: 2; by its front and back drawings, as ever: 0)
 		int smoothBack = -1; // (no hollow across its back under a head of hair or a crest: 1; its back as its drawings leave it, as ever: 0)
@@ -210,6 +211,7 @@ public:
 	{
 		int size = 0, body = -1;
 		std::vector<int> mounts, hover, walk;
+		std::string unit; // Optional disambiguation for sheets shared by unrelated units.
 	};
 	/// Loaded once, with the current mod set, only if a matching sprite is needed.
 	struct TurretAtlas
@@ -640,6 +642,7 @@ private:
 				std::string sheet;
 				TurretSprite art;
 				entry.tryRead("sheet", sheet);
+				entry.tryRead("unit", art.unit);
 				entry.tryRead("size", art.size);
 				entry.tryRead("body", art.body);
 				entry.tryRead("hover", art.hover);
@@ -717,6 +720,15 @@ private:
 				if (entry.tryRead("figure", figure)) look.feminine = figure == "feminine" ? 1 : 0;
 				if (entry.tryRead("legs", legs)) look.legs = std::clamp(legs, 0, 14);
 				if (entry.tryRead("barrels", barrels)) look.barrels = std::clamp(barrels, 0, 4);
+				std::vector<int> mount;
+				if (entry.tryRead("gunMount", mount) && mount.size() == 5)
+				{
+					// Reject an inverted tube, overlapping twins or coordinates outside the large unit grid.
+					const int root = mount[0], muzzle = mount[1], height = mount[2], radius = mount[3], offset = mount[4];
+					if (root >= 0 && root < muzzle && muzzle <= 20 && radius >= 1 && radius <= 5
+						&& height >= radius && height <= 40 - radius && (offset == 0 || (offset > radius && offset <= 20 - radius)))
+						std::copy(mount.begin(), mount.end(), look.gunMount.begin());
+				}
 				if (entry.tryRead("gun", gun)) look.gunSides = gun == "sides" ? 1 : 0;
 				if (entry.tryRead("humanoid", humanoid)) look.standard = humanoid == "standard" ? 1 : 0;
 				if (entry.tryRead("flat", flat)) look.flatTop = std::clamp(flat, 10, 100);
@@ -876,6 +888,7 @@ public:
 			if (entry.second.smoothBack != -1) look.smoothBack = entry.second.smoothBack;
 			if (entry.second.legs != -1) look.legs = entry.second.legs;
 			if (entry.second.barrels != -1) look.barrels = entry.second.barrels;
+			if (entry.second.gunMount[1]) look.gunMount = entry.second.gunMount;
 			if (entry.second.gunSides != -1) look.gunSides = entry.second.gunSides;
 			if (entry.second.flatTop != -1) look.flatTop = entry.second.flatTop;
 			if (entry.second.flatUnder != -1) look.flatUnder = entry.second.flatUnder;

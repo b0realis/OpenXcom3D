@@ -3500,6 +3500,7 @@ static void checkTurretSprites()
 		"enabled: true\nturretSprites:\n"
 		"  - {sheet: TEST.PCK, size: 1, body: 0, mounts: [1, -1, 2]}\n"
 		"  - {sheet: DISC.PCK, size: 2, body: 0}\n"
+		"  - {sheet: SHARED.PCK, unit: ONLY_FIELD_GUN, size: 1, body: 0}\n"
 		"  - {sheet: SENTRY.PCK, size: 1, body: 0}\n"), "turret atlas");
 	const_cast<RuleFirstPerson&>(mod.getFirstPerson()).load(atlasRules);
 	const bool voxels = Options::fpsVoxelUnits;
@@ -3541,6 +3542,8 @@ static void checkTurretSprites()
 	}
 	armor.*member(TestSheet{}) = "DISC.PCK";
 	require(!draw(0), "A one-tile unit inherited a two-tile disc with the same sheet name");
+	armor.*member(TestSheet{}) = "SHARED.PCK";
+	require(!draw(0), "Unit-specific camera art leaked to another unit on the same sheet");
 	armor.*member(TestSheet{}) = "SENTRY.PCK";
 	unit.setTurretType(0);
 	unit.*member(TestTurret{}) = 2;
@@ -3608,6 +3611,94 @@ static void checkFieldGun(const RuleFirstPerson &table)
 	std::cout << "FIELD_GUN_OK both grids, eight directions, open carriage and bore\n";
 }
 
+/// #410. Identical facings cannot establish a barrel. An explicit twin
+/// mount must survive even when its side drawing runs into the frame edge.
+static void checkEmplacements(const RuleFirstPerson &table)
+{
+	using namespace VoxelBodies;
+	const auto twins = table.getUnitLook({"GENE_TURRET.PCK"});
+	require(twins.gunMount[1] && twins.gunMount[4] > twins.gunMount[3], "Missing twin gun rule");
+	require(!table.getUnitLook({"PILLBOX.PCK"}).gunMount[1], "Mount rule leaked onto a pillbox");
+	FineBodySource source;
+	source.routine = 20;
+	source.still = true;
+	PartFrames parts[PartCount];
+	parts[0].any = true;
+	SDL_Color palette[256] = {};
+	HeldItem items[2];
+	for (bool fine : {false, true})
+	{
+		for (int d = 0; d < 8; ++d)
+		{
+			auto &art = source.parts[0][d];
+			art.assign(FrameSize * FrameSize, 0);
+			for (int y = 24; y < 50; ++y)
+				for (int x = 0; x < FrameSize; ++x)
+					if ((x >= 13 && x < 51) || (y >= 36 && y < 40)) art[y * FrameSize + x] = 9;
+			parts[0].frame[d] = art;
+		}
+		auto build = [&]() {
+			if (fine) return makeFineModel(source, palette);
+			Routine routine = *routineFor(source.routine);
+			routine.still = true;
+			routine.traits = source.traits;
+			return makeModel(parts, source.composite, items, {}, {}, {}, {}, false, routine, palette);
+		};
+		source.traits = {};
+		auto fixed = build();
+		source.traits.barrels = 0;
+		auto plain = build();
+		require(fixed && plain && fixed->right == plain->right && fixed->ahead == plain->ahead
+			&& fixed->up == plain->up, "Repeated artwork grew a phantom cannon");
+
+		source.traits.barrels = -1;
+		source.traits.gunMount = twins.gunMount;
+		auto model = build();
+		require(model && !model->part.empty(), "Missing twin gun model");
+		for (int d = 0; d < 8; ++d) for (bool level : {false, true})
+		{
+			auto hit = [&](float x) {
+				return model->hitAt(x / model->unit, 18 / model->unit, 10 / model->unit, d, level);
+			};
+			require(hit(-4.5f) && hit(4.5f) && !hit(0), "Twin gun missing or fused");
+		}
+
+		const auto battery = table.getUnitLook({"ARTILLERY.PCK"});
+		source.traits.gunMount = battery.gunMount;
+		source.traits.barrels = battery.barrels;
+		model = build();
+		require(model && battery.barrels == 4, "Missing four-way battery");
+		for (int side : {-1, 1})
+		{
+			const float end = side * 18 / model->unit, rim = 1.5f / model->unit, height = 10 / model->unit;
+			require(model->hitAt(end, rim, height, 0, true) && model->hitAt(rim, end, height, 0, true),
+				"Missing battery port");
+		}
+		// Side weapons in a vehicle sheet have a common offset in every view.
+		// The same mount on opposite sides must give the same centred body.
+		source.traits = {};
+		source.traits.barrels = 0;
+		std::unique_ptr<VoxelUnitModel> left;
+		for (int offset : {-12, 12})
+		{
+			for (int d = 0; d < 8; ++d)
+			{
+				auto &art = source.parts[0][d];
+				art.assign(FrameSize * FrameSize, 0);
+				for (int y = 24; y < 48; ++y)
+					for (int x = 20; x < 44; ++x) art[y * FrameSize + x + offset] = 8 + d;
+				parts[0].frame[d] = art;
+			}
+			auto side = build();
+			require(side && !side->part.empty(), "Off-centre vehicle mount lost its body");
+			if (left) require(left->right == side->right && left->ahead == side->ahead && left->up == side->up,
+				"Left and right mounts disagree after centring");
+			left = std::move(side);
+		}
+	}
+	std::cout << "EMPLACEMENTS_OK fixed views, twins, four-way and side mounts on both grids\n";
+}
+
 // #359. The two Church sprites contain green already. The contrast pass
 // should leave the green highlights alone while retaining normal shading.
 static void checkVoxelHighlights(const std::string &rulesPath)
@@ -3617,6 +3708,7 @@ static void checkVoxelHighlights(const std::string &rulesPath)
 	RuleFirstPerson table;
 	table.load(rules["firstPerson"]);
 	checkFieldGun(table);
+	checkEmplacements(table);
 	const int groups = table.getUnitLook({"COS_1.PCK"}).spriteHighlights;
 	require(groups == ((1 << 3) | (1 << 4)) && table.getUnitLook({"COS_4.PCK"}).spriteHighlights == groups,
 		"Church highlight rules missing");
