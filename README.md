@@ -20,7 +20,7 @@
 
 > **▶ [How to play it](https://b0realis.github.io/OpenXcom3D/play.html)**: the ready builds on Linux, Windows, the Steam Deck and macOS, step by step, and where your UFO and TFTD data goes; then [every key](https://b0realis.github.io/OpenXcom3D/play.html#keys), [every setting](https://b0realis.github.io/OpenXcom3D/play.html#settings) and what it means for how you play, what's on the screen, and every feature in pictures.
 >
-> **⚙ [How to build it](https://b0realis.github.io/OpenXcom3D/)**: compile it from source on Linux, on Windows, or for Windows on Linux.
+> **⚙ [Build the full source](https://github.com/b0realis/OXCE3D/blob/main/BUILDING.md)** in Visual Studio 2022, on Linux or on macOS. The [patch build guide](https://b0realis.github.io/OpenXcom3D/) remains available for this repository.
 >
 > Downloads: the [latest release](https://github.com/b0realis/OpenXcom3D/releases/latest). Every key and setting: the [manual](OpenXcom3D_manual.md).
 
@@ -137,7 +137,9 @@ Thousands of units were drawn by hand, a few dozen pixels at a time. If an alien
 
 **After a crash**, you can reopen the game. The last session moves to `openxcom.previous.log`. For an interrupted session, the game also keeps a dated `openxcom-crash-*.log` beside it. The [manual](OpenXcom3D_manual.md#after-a-crash) lists the folders. Review logs for personal paths before sharing.
 
-Play-testing, translations, ideas for the artwork and pull requests are welcome. We'd especially like to hear from players on Windows and Intel Macs.
+Play-testing, translations and ideas for the artwork are welcome. We'd especially like to hear from players on Windows and Intel Macs.
+
+**Contributing code?** Send pull requests to [b0realis/OXCE3D](https://github.com/b0realis/OXCE3D). That fork includes the full engine and 3D sources in one checkout, with `main`, `Oxce3D-RTC` and `Oxce3D-boxce` branches. Keep using this repository for downloads, the play guide and player reports.
 
 ## What it is based on
 
@@ -146,7 +148,7 @@ OpenXcom3D builds on [OpenXcom Extended](https://github.com/MeridianOXC/OpenXcom
 [`openxcom3d.patch`](openxcom3d.patch) applies to that checkout with `git apply`. It includes the engine hooks, [renderer, controls and sound](src/FirstPerson) and the [data mod](mod/OpenXcom3D). The source folders here mirror the patch so you can read the changes directly. Build with `-DOXCE_FIRSTPERSON=OFF` for plain OXCE.
 
 <details>
-<summary><strong>Build from source or install on Linux</strong></summary>
+<summary><strong>Build this patch snapshot or install on Linux</strong></summary>
 
 On Linux, follow the [build guide](https://b0realis.github.io/OpenXcom3D/) for dependencies, then run
 
