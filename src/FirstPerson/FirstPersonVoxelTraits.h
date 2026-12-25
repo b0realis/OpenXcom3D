@@ -11,7 +11,7 @@ struct VoxelTraits
 	bool drawnTail = false, sweptTail = false, tubeTail = false;
 	bool smoothBack = false, waistDrawn = false, slimWaist = false;
 	bool earsApart = false, neckNone = false, kneelLow = false;
-	bool raised = false, slender = false, dome = false;
+	bool raised = false, stride = false, slender = false, dome = false;
 	bool profiles = false, piecesDropped = false, namedRelief = false;
 	bool hullPaint = false, smallTurret = false, boxTank = false, gunSides = false;
 	bool wreckTall = false, flatSpecified = false, flies = false;

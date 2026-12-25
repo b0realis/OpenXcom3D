@@ -5226,6 +5226,12 @@ const FirstPersonView::VoxelModel *FirstPersonView::getModel(const MapData *mapD
 		// part that animates is built as the kind of part its first frame is (see buildModel).
 		// And a part without voxels is, in every frame, the kind of ghost any one of its frames makes it (see partKind).
 		const VoxelModel *firstFrame = spriteIndex != firstSprite ? getModel(mapData, firstSprite, cutout, loneLift) : nullptr;
+		// The rotor turns at draw time. Its housing and wall paint stay still.
+		if (firstFrame && firstFrame->ventFan)
+		{
+			_sameArtModels.emplace(key, firstFrame);
+			return firstFrame;
+		}
 		if (const VoxelModel *kind = partKind(mapData, cutout, loneLift)) firstFrame = kind;
 		found = _models.emplace(key, VoxelModel()).first;
 		buildModel(mapData, spriteIndex, cutout, found->second, firstFrame, loneLift);
@@ -6191,6 +6197,9 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 			dryAboveWater(model, sprite, groups, yOffset); // (a paddy's rice the art's green, not the water's blue)
 		}
 	}
+	// Only the wall's shown face has a rotor. The back keeps its ordinary wall paint.
+	const bool wall = !model.empty && !cutout && (mapData->getObjectType() == O_WESTWALL || mapData->getObjectType() == O_NORTHWALL);
+	model.ventFan = wall && firstPerson.isVentFan(dataSet->getName(), record);
 	// Liquid screens (the mod's table `liquidScreens:`, the alien entertainment panels; a player, GitHub issue #261:
 	// "could this trippy water effect apply to [them]?"): a wall whose screen is still water standing on end. The
 	// voxels of its shown face in the screen's colour groups (see screenGroups) ripple and mirror the room (setting
@@ -6198,8 +6207,7 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 	// screen's show (`glassScreens:`, the UFOs' navigation screens; GitHub issue #301) is found the same way, and
 	// mirrors flat, as glass (with "Reflections" alone: see the shaders' glassScreenMirror).
 	const bool glassScreen = firstPerson.isGlassScreen(dataSet->getName(), record);
-	if (!model.empty && !cutout && (mapData->getObjectType() == O_WESTWALL || mapData->getObjectType() == O_NORTHWALL)
-		&& (glassScreen || firstPerson.isLiquidScreen(dataSet->getName(), record)))
+	if (wall && (glassScreen || firstPerson.isLiquidScreen(dataSet->getName(), record)))
 	{
 		model.glassScreen = glassScreen;
 		model.stillWater = firstFrame ? firstFrame->stillWater : screenGroups(mapData);
@@ -7681,7 +7689,7 @@ void FirstPersonView::snapshotTile(int index, Tile *tile, bool trackWalls)
 			if (frames.animated && !mapData->isUFODoor() && memo.model != frames.steady && frames.sprite[(frame + 1) % 8] != frames.sprite[frame])
 			{
 				const VoxelModel *nextModel = getModel(mapData, frames.sprite[(frame + 1) % 8], false, loneLift);
-				if (!nextModel->empty) memo.next = nextModel;
+				if (nextModel != memo.model && !nextModel->empty) memo.next = nextModel;
 			}
 		}
 		// The glass in a window's opening broken (see breakGlassAt): the opening shown empty.
@@ -8676,12 +8684,13 @@ bool FirstPersonView::artAnimates(const MapData *mapData)
  * Tells whether a record's frames give different models: whether its animation shows in the view by its voxels (or
  * its own ghost's).
  * @param mapData The tile part's record.
- * @return True if any frame's model differs from the first frame's.
+ * @return True if a model animates at draw time or any frame differs from the first.
  */
 bool FirstPersonView::modelsAnimate(const MapData *mapData)
 {
 	const Frames &frames = getFrames(mapData);
 	const VoxelModel *first = getModel(mapData, frames.sprite[0], false);
+	if (first->ventFan) return true; // no extra sprite over the spinning blades
 	for (int frame = 1; frames.animated && frame < 8; ++frame)
 	{
 		const VoxelModel *other = getModel(mapData, frames.sprite[frame], false);
@@ -8922,6 +8931,7 @@ static std::vector<MapDataSet*> everyTileSet(Mod *mod)
  *   two frames' models differ), the share of its voxels that changes a step (%), the kind of ghost it is (0: it has
  *   voxels), "light" or "motion" (see pulsingFrames), and the verdict:
  *   animates  every step of its art shows;
+ *   rotor     the housing stays still while the blades turn at draw time;
  *   partly    some steps show, some are the same model twice;
  *   frozen    no step shows: the art changes where the model has nothing (above or beside the game's shape);
  *   unseen    it is not drawn at all (no voxels and no ghost of it);
@@ -9049,6 +9059,10 @@ void FirstPersonView::checkAnimatedParts(const char *path)
 			if (door)
 			{
 				verdict = "door";
+			}
+			else if (getModel(mapData)->ventFan)
+			{
+				verdict = "rotor";
 			}
 			else if (ufoPart)
 			{

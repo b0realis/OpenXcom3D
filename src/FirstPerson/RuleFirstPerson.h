@@ -143,7 +143,7 @@ public:
 		int shows = -1;
 		int torsoDepth = -1;
 		int backTop = -1;
-		int frontal = -1; // (the body kept to its front and back drawings' outlines: 1; a big walker cut by its four drawings from front, back and sides: 2; a body shaped by those four, the diagonal ones rounding it: 3; separate raised outlines: 4; as ever: 0)
+		int frontal = -1; // sculpt: frontal 1, sides 2, profiles 3, raised 4, stride 5, all 0
 		int animated = -1; // (a body for each frame of the sprite's own animation, if it has one: 1 or nothing said; one body: 0; one body that rises, sinks and swells in a slow beat: 2)
 		int relief = -1; // (the body is its one drawing given volume: 1; carved from its drawings: 0; nothing said: by what its drawings are)
 		int swarm = -1; // Separate flying insects, one animated cloud per sprite sheet.
@@ -270,6 +270,7 @@ private:
 	std::map<std::string, StillWater> _stillWater;  // terrain data set -> its still water (a pond, a swamp, a paddy)
 	std::map<std::string, std::set<int>> _liquidScreens; // terrain data set -> its walls whose screens are still water standing on end (the alien entertainment panels)
 	std::map<std::string, std::set<int>> _glassScreens;  // terrain data set -> its walls whose screens are behind glass (the UFOs' navigation screens)
+	std::map<std::string, std::set<int>> _ventFans;      // walls with a recessed two-blade fan
 	std::map<std::string, std::set<int>> _filler;   // terrain data set -> the palette colours its art fills where the map never shows it
 	std::vector<std::string> _combatMusic;       // tense tracks to try, first one the game has wins
 	std::set<std::string> _undergroundMissions;  // missions underground all the way up, whatever their map's edges show
@@ -469,6 +470,7 @@ private:
 		};
 		if (const auto& screens = reader["liquidScreens"]) readScreens(screens, _liquidScreens);
 		if (const auto& screens = reader["glassScreens"]) readScreens(screens, _glassScreens);
+		if (const auto& fans = reader["ventFans"]) readScreens(fans, _ventFans);
 
 		// Filler: terrain data sets whose art paints, where the map never shows it (covered by the tiles beside it), a
 		// colour of no meaning (XPiratez's craft noses: a pink); seen in 3D from that side, such a part showed the pink
@@ -675,7 +677,7 @@ private:
 				if (entry.tryRead("seeThrough", seeThrough)) look.shows = 100 - std::clamp(seeThrough, 0, 90);
 				if (entry.tryRead("torsoDepth", torsoDepth)) look.torsoDepth = std::clamp(torsoDepth, 0, 200);
 				if (entry.tryRead("top", top)) look.backTop = top == "back" ? 1 : 0;
-				if (entry.tryRead("sculpt", sculpt)) look.frontal = sculpt == "frontal" ? 1 : sculpt == "sides" ? 2 : sculpt == "profiles" ? 3 : sculpt == "raised" ? 4 : 0;
+				if (entry.tryRead("sculpt", sculpt)) look.frontal = sculpt == "frontal" ? 1 : sculpt == "sides" ? 2 : sculpt == "profiles" ? 3 : sculpt == "raised" ? 4 : sculpt == "stride" ? 5 : 0;
 				if (entry.tryRead("animation", animation)) look.animated = animation == "sprite" ? 1 : animation == "pulse" ? 2 : 0;
 				if (entry.tryRead("arms", arms))
 				{
@@ -951,6 +953,11 @@ public:
 	{
 		auto found = _stillWater.find(dataSet);
 		return found != _stillWater.end() && (found->second.records.empty() || found->second.records.count(record) > 0) ? found->second.groups : (Uint16)0;
+	}
+	bool isVentFan(const std::string &dataSet, int record) const
+	{
+		auto found = _ventFans.find(dataSet);
+		return found != _ventFans.end() && found->second.count(record) > 0;
 	}
 	/// Is a terrain record a wall whose screen is still water standing on end (`liquidScreens:`)?
 	bool isLiquidScreen(const std::string &dataSet, int record) const

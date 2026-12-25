@@ -1,7 +1,10 @@
 # Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 firstPerson:
-  # Blood overrides for X-Piratez armours only.
+  # X-Piratez overrides.
   piratez:
+    # UAC Vaults. Both orientations of the extractor fan.
+    ventFans:
+      - { dataSet: UAC_DECOR_V, records: [65, 66] }
     units:
       # Academy Explorer (#393). The blue on the corpse is part of the uniform.
       - { names: [SECTOID_ARMOR_P9], blood: { color: [208, 32, 24] } }
@@ -9,6 +12,8 @@ firstPerson:
         blood: { color: [208, 32, 24], bleeds: true }
       - { names: [DOOM_ARMOR_5], blood: { color: [104, 188, 64], bleeds: true } }
       - { names: [DOOM_ARMOR_7], blood: { color: [56, 112, 232], bleeds: true } }
+      # The Imp's feet overlap in profile. Fit each shin from its own knee.
+      - { names: [DOOM_ARMOR_4], sculpt: stride }
   twots:
     turretSprites:
       # The World of (Terrifying) Silence. Four wheel phases, five independent mounts.
@@ -422,7 +427,8 @@ firstPerson:
   #           drawn), profiles (its shape is its drawings' from front, back and sides; the diagonal ones only round it
   #           off, a voxel at most, and never where a part is thinner than that; a tail drawn with the legs, or behind a
   #           big walker's middle, is what the side drawings draw behind the trunk), raised (keep separate pincers
-  #           and stalks above a low shell, with a short alternating step), or all (as ever: by all eight
+  #           and stalks above a low shell, with a short alternating step), stride (separate the shins of a
+  #           one-piece biped from its front drawing and stagger its feet), or all (as ever: by all eight
   #           drawings, a little forgiving)
   #   waist: drawn (the rows where its trunk meets its legs are as its drawings have them), slim (the same, but no
   #           thinner across or deep than 75 in 100 of the narrower of its hips and its chest: one piece), or filled

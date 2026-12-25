@@ -2211,14 +2211,17 @@ index 000000000..04f303d05
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..a9c4611ff
+index 000000000..d2833726b
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,994 @@
+@@ -0,0 +1,1000 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
-+  # Blood overrides for X-Piratez armours only.
++  # X-Piratez overrides.
 +  piratez:
++    # UAC Vaults. Both orientations of the extractor fan.
++    ventFans:
++      - { dataSet: UAC_DECOR_V, records: [65, 66] }
 +    units:
 +      # Academy Explorer (#393). The blue on the corpse is part of the uniform.
 +      - { names: [SECTOID_ARMOR_P9], blood: { color: [208, 32, 24] } }
@@ -2226,6 +2229,8 @@ index 000000000..a9c4611ff
 +        blood: { color: [208, 32, 24], bleeds: true }
 +      - { names: [DOOM_ARMOR_5], blood: { color: [104, 188, 64], bleeds: true } }
 +      - { names: [DOOM_ARMOR_7], blood: { color: [56, 112, 232], bleeds: true } }
++      # The Imp's feet overlap in profile. Fit each shin from its own knee.
++      - { names: [DOOM_ARMOR_4], sculpt: stride }
 +  twots:
 +    turretSprites:
 +      # The World of (Terrifying) Silence. Four wheel phases, five independent mounts.
@@ -2639,7 +2644,8 @@ index 000000000..a9c4611ff
 +  #           drawn), profiles (its shape is its drawings' from front, back and sides; the diagonal ones only round it
 +  #           off, a voxel at most, and never where a part is thinner than that; a tail drawn with the legs, or behind a
 +  #           big walker's middle, is what the side drawings draw behind the trunk), raised (keep separate pincers
-+  #           and stalks above a low shell, with a short alternating step), or all (as ever: by all eight
++  #           and stalks above a low shell, with a short alternating step), stride (separate the shins of a
++  #           one-piece biped from its front drawing and stagger its feet), or all (as ever: by all eight
 +  #           drawings, a little forgiving)
 +  #   waist: drawn (the rows where its trunk meets its legs are as its drawings have them), slim (the same, but no
 +  #           thinner across or deep than 75 in 100 of the narrower of its hips and its chest: one piece), or filled
@@ -39821,10 +39827,10 @@ index 000000000..9fbfbeb8f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..3265c3f3e
+index 000000000..6b29df75a
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,7130 @@
+@@ -0,0 +1,7132 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -42130,6 +42136,7 @@ index 000000000..3265c3f3e
 +	info[0] = (model->ghostly ? 1 : 0) | (model->solidGhost ? 2 : 0) | (model->lit ? 4 : 0) | (model->water ? 8 : 0) | (model->wayThrough ? 16 : 0) | (model->pulse ? 32 : 0)
 +		| (Uint32)FirstPersonView::diagonalWallOf(*model) << 6 // (a diagonal wall's slant: a mirror on it is flat, see slantNormal)
 +		| (model->glassScreen ? 256u : 0u) // (a screen behind glass, not liquid: see glassScreenMirror)
++		| (model->ventFan ? 512u : 0u)
 +		| (Uint32)model->stillWater << 16; // (the still water's colour groups: the high half)
 +	info[1] = ghostId;
 +	info[2] = model->glowMinZ | (Uint32)model->ceiling << 8 | (Uint32)model->min[2] << 16 | (Uint32)model->pulseKind << 24;
@@ -43222,6 +43229,7 @@ index 000000000..3265c3f3e
 +	Gl::Uniform1i(location("uHullAcross"), frame.hullAcross);
 +	Gl::Uniform1f(location("uNight"), colors.night);
 +	Gl::Uniform1f(location("uCloudTime"), colors.cloudTime);
++	Gl::Uniform2f(location("uFanTurn"), colors.fanCos, colors.fanSin);
 +	Gl::Uniform1f(location("uAnimationBlend"), frame.animationBlend);
 +	Gl::Uniform1f(location("uSightView"), frame.sightView);
 +	Gl::Uniform1f(location("uSightMod"), frame.sightMod);
@@ -47652,10 +47660,10 @@ index 000000000..bab98a04e
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..5dc6e7deb
+index 000000000..c7c2a1c30
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,5256 @@
+@@ -0,0 +1,5297 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -48313,6 +48321,7 @@ index 000000000..5dc6e7deb
 +uniform int uGroundModel, uWaterModel; // the models of the ground and the water beyond the map (0 none)
 +uniform int uHullModel, uHullAcross; // a ship at sea: its hull's wall model (0 none) and its face's way (see FirstPersonView::chooseGround)
 +uniform float uNight, uCloudTime, uAnimationBlend;
++uniform vec2 uFanTurn;
 +uniform float uSightView, uSightMod; // the game's sight ranges, in voxels (the tile engine's, the mod's)
 +uniform float uFaceShade[6], uIndoorFaceShade[6];
 +uniform vec3 uSunDir, uMoonDir;
@@ -48955,6 +48964,35 @@ index 000000000..5dc6e7deb
 +		height += texelFetch(uWaveSine, stride & (WaveSineSteps - 1)).r * share * fade;
 +	}
 +	return height;
++}
++
++// Recessed UAC rotor. Match fanColor in FirstPersonViewRayCasting.cpp.
++uint fanColor(vec2 p, vec2 inset, uint housing)
++{
++	float rim = dot(p, p);
++	if (rim > 52.0) return housing;
++	if (rim > 46.0) return p.y < -3.0 ? 243u : p.y < 2.0 ? 246u : 250u;
++	if (rim > 40.0) return p.y > 2.0 ? 245u : 251u;
++	p += inset;
++	float r = dot(p, p);
++	if (r > 36.0) return p.y > 0.0 ? 248u : 252u;
++	if (r < 2.25)
++	{
++		if (r < 0.2 || r > 1.65) return 252u;
++		return p.y < -0.4 ? 242u : p.y < 0.4 ? 245u : 248u;
++	}
++	vec2 blade = floor(vec2(dot(p, uFanTurn), p.y * uFanTurn.x - p.x * uFanTurn.y) * 4.0) + 0.5;
++	float span = abs(blade.x);
++	float across = sign(blade.x) * blade.y - span * span * 0.009;
++	float halfWidth = 2.0 + span * 0.24;
++	if (abs(across) > halfWidth || span > 22.0)
++	{
++		float brace = abs(abs(p.x) - abs(p.y));
++		return brace < 0.35 ? 249u : brace < 0.8 ? 251u : 253u;
++	}
++	if (across < 1.25 - halfWidth) return 241u;
++	if (across > halfWidth - 1.5) return 249u;
++	return uint(245 + int(across * 0.38 + p.y * 0.32));
 +}
 +
 +uint waterColor(float x, float y, float span, int pixelX, int pixelY, out float shade)
@@ -50259,7 +50297,18 @@ index 000000000..5dc6e7deb
 +		if (hit.ghost || hit.axis < 0) reliefFrom = -1;
 +#endif
 +		wet = hit.part == 0 && faceIndex == 4 && !hit.ghost && waterPixel(tileFacts.w, hit.color);
-+		if ((info.x & 8u) != 0u && scene(SceneWater) != 0u)
++		if ((info.x & 512u) != 0u && !hit.ghost && ((hit.part == 1 && faceIndex == 0) || (hit.part == 2 && faceIndex == 2)))
++		{
++			vec3 point = rayOrigin + rayDirection * hit.t;
++			int along = 1 - hit.axis;
++			vec2 local = mod(vec2(point[along], point.z), vec2(16.0, 24.0)) - vec2(8.0, 12.0);
++			vec2 inset = vec2(rayDirection[along], rayDirection.z) * (-0.85 / rayDirection[hit.axis]);
++			baseColor = fanColor(local * vec2(1.0, -0.83), inset * vec2(1.0, -0.83), baseColor);
++#ifdef RELIEF
++			reliefFrom = -1; // the original painted blades are behind the rotor
++#endif
++		}
++		else if ((info.x & 8u) != 0u && scene(SceneWater) != 0u)
 +		{
 +			onSea = faceIndex == 4;
 +			baseColor = onSea ? waterColor(rayOrigin.x + rayDirection.x * hit.t, rayOrigin.y + rayDirection.y * hit.t, hit.t, pixelX, pixelY, waveShade) : scene(SceneWater + 1);
@@ -94620,10 +94669,10 @@ index 000000000..c3bdd4955
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..b6b58313c
+index 000000000..d15fec517
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2833 @@
+@@ -0,0 +1,2835 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -94833,6 +94882,7 @@ index 000000000..b6b58313c
 +		Uint16 screen[24];        // a liquid screen's show on its shown face (see liquidScreenFace): [z], bit along the wall (y on a west wall, x on a north wall): the pixels its animation changes, colour group or not; all 0 on other models
 +		bool screenWest;          // ... on a west wall's face, along y (else a north wall's, along x)
 +		bool glassScreen;         // ... behind glass (RuleFirstPerson::isGlassScreen): the show mirrors flat as a window pane does, without the liquid's ripples
++		bool ventFan;             // fixed housing and a rotor on the wall's shown face
 +		Uint8 liquidHeight;       // a floor the art draws as a box of liquid (XPiratez's sewer sludge, see liquidHeightOf): its surface's height in voxels; 0 for none
 +		bool artFill;             // a floor or wall whose voxels leave out most of its art (a catwalk's grating, a fence: see sparseArt)
 +		bool openingGlass;        // glass filled into an opening of the game's shape (lookOnly bits, see fillPaneOpenings): a round going through breaks it (see breakGlassAt)
@@ -94952,6 +95002,7 @@ index 000000000..b6b58313c
 +		float shadingTurn;    // how many shades darker a face turned away from that light is
 +		float shadingBase;    // the shades every face out of doors takes on top (the clouds dim the day)
 +		float cloudTime;
++		float fanCos, fanSin;     // one rotor phase for the whole picture
 +		Uint8 glassTint[256]; // each colour as seen through glass
 +		Uint32 paletteHash;   // palette the tint table was built for
 +		Uint8 fire[4];        // white-hot .. dark red
@@ -102525,10 +102576,10 @@ index 000000000..1eaac82f7
 +}
 diff --git a/src/FirstPerson/FirstPersonViewRayCasting.cpp b/src/FirstPerson/FirstPersonViewRayCasting.cpp
 new file mode 100644
-index 000000000..eefaacad5
+index 000000000..394c91f34
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewRayCasting.cpp
-@@ -0,0 +1,2981 @@
+@@ -0,0 +1,3030 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -102791,7 +102842,12 @@ index 000000000..eefaacad5
 +	// Rain and snow fall from clouds that cover the Earth's sky (GitHub issue #94).
 +	_colors.overcast = _sky == SkyEarth && (_weather == "rain" || _weather == "snow");
 +	_colors.ambient = mapShade(globalShade);
-+	_colors.cloudTime = SDL_GetTicks() / 1000.0f; // seconds, to drift the clouds and ripple the sea floor's light
++	const Uint32 ticks = SDL_GetTicks();
++	_colors.cloudTime = ticks / 1000.0f; // seconds, to drift the clouds and ripple the sea floor's light
++	// Eight 100 ms map frames make half a turn. Keep the same speed in every view.
++	const float fanAngle = (float)(Pi / 800.0) * (ticks % 1600);
++	_colors.fanCos = std::cos(fanAngle);
++	_colors.fanSin = std::sin(fanAngle);
 +	// This frame's waves on the sea (see waveHeight): each train's sine-table steps per voxel east
 +	// and south, and how far it has run (kept within one turn); and its crests' bend: the steps per
 +	// voxel along them (east and south) and how deep it is, in steps.
@@ -103896,6 +103952,42 @@ index 000000000..eefaacad5
 +	return false;
 +}
 +
++/// UAC extractor. Cast through the fixed rim to the blade plane just inside
++/// the wall. The blades turn in their own quarter-voxel grid, so their edges
++/// move smoothly even up close. The card uses the same dimensions and ramp.
++static Uint8 fanColor(float x, float y, float dx, float dy, float c, float s, Uint8 housing)
++{
++	const float rim = x*x + y*y;
++	if (rim > 52.0f) return housing;
++	if (rim > 46.0f) return y < -3.0f ? 243 : y < 2.0f ? 246 : 250;
++	if (rim > 40.0f) return y > 2.0f ? 245 : 251;
++	x += dx;
++	y += dy;
++	const float r = x*x + y*y;
++	if (r > 36.0f) return y > 0 ? 248 : 252;
++	if (r < 2.25f) // hub, raised cap and spindle
++	{
++		if (r < 0.2f || r > 1.65f) return 252;
++		return y < -0.4f ? 242 : y < 0.4f ? 245 : 248;
++	}
++	// Fold the opposite blade onto the near one. The leading edge curves
++	// back towards the tip, with a bright lip above the pitched face.
++	const float u = std::floor((x*c + y*s) * 4.0f) + 0.5f;
++	const float v = std::floor((y*c - x*s) * 4.0f) + 0.5f;
++	const float span = std::abs(u);
++	const float across = (u < 0 ? -v : v) - span * span * 0.009f;
++	const float halfWidth = 2.0f + span * 0.24f;
++	if (std::abs(across) > halfWidth || span > 22.0f)
++	{
++		// In the shadow of the blades, the motor's fixed diagonal supports.
++		const float brace = std::abs(std::abs(x) - std::abs(y));
++		return brace < 0.35f ? 249 : brace < 0.8f ? 251 : 253;
++	}
++	if (across < 1.25f - halfWidth) return 241;
++	if (across > halfWidth - 1.5f) return 249;
++	return (Uint8)(245 + (int)(across * 0.38f + y * 0.32f));
++}
++
 +Uint8 FirstPersonView::shadeHit(Hit &hit, const float rayOrigin[3], const float rayDirection[3], int pixelX, int pixelY, ShadeDetail *detail) const
 +{
 +	if (_iso && !_isoVoxelArt) return isoColor(hit, pixelX, pixelY);
@@ -104071,6 +104163,14 @@ index 000000000..eefaacad5
 +			if (const Uint8 wallColor = floorSideUnderWall(hit, rayDirection[hit.axis] > 0.0f, showNextFrame)) shownColor = wallColor;
 +		}
 +		if (shownColor && !ownColorAllRound) baseColor = shownColor;
++		if (model.ventFan && !hit.ghost && ((hit.part == O_WESTWALL && faceIndex == 0) || (hit.part == O_NORTHWALL && faceIndex == 2)))
++		{
++			const int along = 1 - hit.axis;
++			const float x = std::fmod(rayOrigin[along] + rayDirection[along] * hit.t, 16.0f) - 8.0f;
++			const float y = (12.0f - std::fmod(hitHeight, 24.0f)) * 0.83f;
++			const float inset = -0.85f / rayDirection[hit.axis];
++			baseColor = fanColor(x, y, rayDirection[along] * inset, -rayDirection[2] * inset * 0.83f, _colors.fanCos, _colors.fanSin, baseColor);
++		}
 +		// The sea's top: waves (see waterColor), as on the sea beyond the map's edge. Its side
 +		// (where the tile beside it has no floor) its deep colour: the art's own is the black
 +		// edge it draws under a tile of sea.
@@ -119815,10 +119915,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..a4fadc795
+index 000000000..07f775030
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,9415 @@
+@@ -0,0 +1,9429 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -125047,6 +125147,12 @@ index 000000000..a4fadc795
 +		// part that animates is built as the kind of part its first frame is (see buildModel).
 +		// And a part without voxels is, in every frame, the kind of ghost any one of its frames makes it (see partKind).
 +		const VoxelModel *firstFrame = spriteIndex != firstSprite ? getModel(mapData, firstSprite, cutout, loneLift) : nullptr;
++		// The rotor turns at draw time. Its housing and wall paint stay still.
++		if (firstFrame && firstFrame->ventFan)
++		{
++			_sameArtModels.emplace(key, firstFrame);
++			return firstFrame;
++		}
 +		if (const VoxelModel *kind = partKind(mapData, cutout, loneLift)) firstFrame = kind;
 +		found = _models.emplace(key, VoxelModel()).first;
 +		buildModel(mapData, spriteIndex, cutout, found->second, firstFrame, loneLift);
@@ -126012,6 +126118,9 @@ index 000000000..a4fadc795
 +			dryAboveWater(model, sprite, groups, yOffset); // (a paddy's rice the art's green, not the water's blue)
 +		}
 +	}
++	// Only the wall's shown face has a rotor. The back keeps its ordinary wall paint.
++	const bool wall = !model.empty && !cutout && (mapData->getObjectType() == O_WESTWALL || mapData->getObjectType() == O_NORTHWALL);
++	model.ventFan = wall && firstPerson.isVentFan(dataSet->getName(), record);
 +	// Liquid screens (the mod's table `liquidScreens:`, the alien entertainment panels; a player, GitHub issue #261:
 +	// "could this trippy water effect apply to [them]?"): a wall whose screen is still water standing on end. The
 +	// voxels of its shown face in the screen's colour groups (see screenGroups) ripple and mirror the room (setting
@@ -126019,8 +126128,7 @@ index 000000000..a4fadc795
 +	// screen's show (`glassScreens:`, the UFOs' navigation screens; GitHub issue #301) is found the same way, and
 +	// mirrors flat, as glass (with "Reflections" alone: see the shaders' glassScreenMirror).
 +	const bool glassScreen = firstPerson.isGlassScreen(dataSet->getName(), record);
-+	if (!model.empty && !cutout && (mapData->getObjectType() == O_WESTWALL || mapData->getObjectType() == O_NORTHWALL)
-+		&& (glassScreen || firstPerson.isLiquidScreen(dataSet->getName(), record)))
++	if (wall && (glassScreen || firstPerson.isLiquidScreen(dataSet->getName(), record)))
 +	{
 +		model.glassScreen = glassScreen;
 +		model.stillWater = firstFrame ? firstFrame->stillWater : screenGroups(mapData);
@@ -127502,7 +127610,7 @@ index 000000000..a4fadc795
 +			if (frames.animated && !mapData->isUFODoor() && memo.model != frames.steady && frames.sprite[(frame + 1) % 8] != frames.sprite[frame])
 +			{
 +				const VoxelModel *nextModel = getModel(mapData, frames.sprite[(frame + 1) % 8], false, loneLift);
-+				if (!nextModel->empty) memo.next = nextModel;
++				if (nextModel != memo.model && !nextModel->empty) memo.next = nextModel;
 +			}
 +		}
 +		// The glass in a window's opening broken (see breakGlassAt): the opening shown empty.
@@ -128497,12 +128605,13 @@ index 000000000..a4fadc795
 + * Tells whether a record's frames give different models: whether its animation shows in the view by its voxels (or
 + * its own ghost's).
 + * @param mapData The tile part's record.
-+ * @return True if any frame's model differs from the first frame's.
++ * @return True if a model animates at draw time or any frame differs from the first.
 + */
 +bool FirstPersonView::modelsAnimate(const MapData *mapData)
 +{
 +	const Frames &frames = getFrames(mapData);
 +	const VoxelModel *first = getModel(mapData, frames.sprite[0], false);
++	if (first->ventFan) return true; // no extra sprite over the spinning blades
 +	for (int frame = 1; frames.animated && frame < 8; ++frame)
 +	{
 +		const VoxelModel *other = getModel(mapData, frames.sprite[frame], false);
@@ -128743,6 +128852,7 @@ index 000000000..a4fadc795
 + *   two frames' models differ), the share of its voxels that changes a step (%), the kind of ghost it is (0: it has
 + *   voxels), "light" or "motion" (see pulsingFrames), and the verdict:
 + *   animates  every step of its art shows;
++ *   rotor     the housing stays still while the blades turn at draw time;
 + *   partly    some steps show, some are the same model twice;
 + *   frozen    no step shows: the art changes where the model has nothing (above or beside the game's shape);
 + *   unseen    it is not drawn at all (no voxels and no ghost of it);
@@ -128870,6 +128980,10 @@ index 000000000..a4fadc795
 +			if (door)
 +			{
 +				verdict = "door";
++			}
++			else if (getModel(mapData)->ventFan)
++			{
++				verdict = "rotor";
 +			}
 +			else if (ufoPart)
 +			{
@@ -131983,10 +132097,10 @@ index 000000000..f8f230f0c
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelBodies.cpp b/src/FirstPerson/FirstPersonVoxelBodies.cpp
 new file mode 100644
-index 000000000..d635c3aff
+index 000000000..32dfcf7cd
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelBodies.cpp
-@@ -0,0 +1,8393 @@
+@@ -0,0 +1,8438 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -134760,6 +134874,42 @@ index 000000000..d635c3aff
 +		fillSlice(neck, row, 0.0f, NeckRadius, neckAhead, NeckRadius);
 +	}
 +	for (int i = 0; i < GridCells; ++i) cells[i] |= neck[i];
++}
++
++/// The Imp's shins overlap in profile. Intersecting all eight views carves
++/// one down to a peg. Read both knees from the front and give each its own
++/// ankle and tapered toes, leaving the rest of the model alone.
++bool fitStride(const PartFrames &part, std::vector<Uint8> &owner)
++{
++	constexpr int height = 8 * VOXELSCALE;
++	const auto knees = runs(part, Front, FloorY - height);
++	if (knees.size() != 2 || knees[0].second >= FloorX || knees[1].first < FloorX) return false;
++
++	// fillSlice writes a single solid part. Reuse the one-piece body's grid.
++	static_assert(VoxelUnitModel::Torso == 1, "A filled slice must belong to the body");
++	constexpr int belowKnees = (int)((height - UpFrom) / Cell);
++	for (int column = 0; column < GridCells; column += GridUp)
++	{
++		std::fill_n(&owner[column], belowKnees, 0);
++		std::fill_n(&Painted[column], belowKnees, 0);
++	}
++	for (int leg = 0; leg < 2; ++leg)
++	{
++		const auto &knee = knees[leg];
++		const float right = (FloorX - (knee.first + knee.second + 1) * 0.5f) / PixelsAcross;
++		const float radius = (knee.second - knee.first + 1) * 0.5f / PixelsAcross;
++		// The right foot trails. Keep the two feet apart as the stance widens.
++		for (int row = FloorY - height; row < FloorY; ++row)
++		{
++			const float up = (FloorY - row - 0.5f) / VOXELSCALE;
++			const float bend = std::clamp((8.0f - up) / 5.5f, 0.0f, 1.0f);
++			const float toe = std::clamp((2.5f - up) / 1.5f, 0.0f, 1.0f);
++			const float width = radius * (1.0f - 0.38f * bend + 0.35f * toe);
++			const float ahead = ((leg ? 1.0f : -2.0f) * bend + 1.4f * toe) * VOXELSCALE;
++			fillSlice(owner, row, right * (1.0f + 0.28f * bend), width, ahead, width + 1.3f * toe * VOXELSCALE);
++		}
++	}
++	return true;
 +}
 +
 +/// An arm or the legs: each run of the frontal frame's rows its own slice (two legs stay two), as deep as the side
@@ -139541,10 +139691,15 @@ index 000000000..d635c3aff
 +	// its feet along the floor as its side drawings have them, see continueFeet, and its skin's pits are filled;
 +	// after the loose cells and the pieces apart went, which took a thin shin and all below it; not a thin thing, a
 +	// bat: its wings went on down as curtains)
++	bool fittedStride = false;
 +	if (routine.whole && !routine.big && !beast && !tank && !turret && !legsASide && !thinDrawing(parts[0]))
 +	{
-+		continueLimbs(parts[0], PartCodes[0], owner);
-+		continueFeet(parts[0], PartCodes[0], owner);
++		fittedStride = routine.traits.stride && fitStride(parts[0], owner);
++		if (!fittedStride)
++		{
++			continueLimbs(parts[0], PartCodes[0], owner);
++			continueFeet(parts[0], PartCodes[0], owner);
++		}
 +		fillPits(owner);
 +	}
 +	// (the legs of a creature on thin legs, round the body its drawings' thick part left: see spreadLegs)
@@ -139839,6 +139994,7 @@ index 000000000..d635c3aff
 +		// A low shell stands on short feet. A pincer must never swing as a thigh.
 +		if (routine.traits.raised) wholeTop = std::min(wholeTop, 5.0f * VOXELSCALE);
 +		for (size_t k = 0; k < count; ++k) if (model->up[k] < wholeTop * WholeHip) wholeSide = std::max(wholeSide, std::abs(model->right[k]));
++		if (fittedStride) wholeSide = 0.0f; // the inner edges of the feet also swing
 +		for (size_t k = 0; k < count; ++k)
 +		{
 +			if (model->up[k] < wholeTop * WholeHip && std::abs(model->right[k]) > wholeSide * WholeMiddle) model->part[k] = VoxelUnitModel::Legs;
@@ -140263,8 +140419,11 @@ index 000000000..d635c3aff
 +	}
 +	// ("parts: colours": what of the legs is painted in a part's colours is the body's, see colourPartGroups)
 +	keepColourParts(*model, partGroups);
-+	makeWalk(*model, routine, leftHolds, rightHolds, walks, beast, legsWalked ? walkLegsApart(*model) : 0.0f, &parts[0]);
-+	if (detectedLegs && !routine.legsByWalk && !beast && !tank && !turret && !smallTurret)
++	// Fitting the staggered feet back to the overlapping side views pins one
++	// foot for the entire cycle. Use the normal alternating gait instead.
++	if (fittedStride) makeWalk(*model, routine, leftHolds, rightHolds, WalkFrames{}, false, 0.0f);
++	else makeWalk(*model, routine, leftHolds, rightHolds, walks, beast, legsWalked ? walkLegsApart(*model) : 0.0f, &parts[0]);
++	if (!fittedStride && detectedLegs && !routine.legsByWalk && !beast && !tank && !turret && !smallTurret)
 +	{
 +		std::vector<Uint8> original;
 +		if (inferWalkingLegs(*model, walkLegs, original))
@@ -141236,7 +141395,7 @@ index 000000000..2b8e58cc7
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonVoxelTraits.h b/src/FirstPerson/FirstPersonVoxelTraits.h
 new file mode 100644
-index 000000000..1e11a4903
+index 000000000..648d3f290
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelTraits.h
 @@ -0,0 +1,33 @@
@@ -141253,7 +141412,7 @@ index 000000000..1e11a4903
 +	bool drawnTail = false, sweptTail = false, tubeTail = false;
 +	bool smoothBack = false, waistDrawn = false, slimWaist = false;
 +	bool earsApart = false, neckNone = false, kneelLow = false;
-+	bool raised = false, slender = false, dome = false;
++	bool raised = false, stride = false, slender = false, dome = false;
 +	bool profiles = false, piecesDropped = false, namedRelief = false;
 +	bool hullPaint = false, smallTurret = false, boxTank = false, gunSides = false;
 +	bool wreckTall = false, flatSpecified = false, flies = false;
@@ -141275,10 +141434,10 @@ index 000000000..1e11a4903
 +}
 diff --git a/src/FirstPerson/FirstPersonVoxelUnits.cpp b/src/FirstPerson/FirstPersonVoxelUnits.cpp
 new file mode 100644
-index 000000000..c043607b5
+index 000000000..c69598e23
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonVoxelUnits.cpp
-@@ -0,0 +1,1915 @@
+@@ -0,0 +1,1917 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -141840,7 +141999,7 @@ index 000000000..c043607b5
 +	const Uint8 fitted[] = { 'F', (Uint8)bounds.height };
 +	if (bounds.height) hashBytes(quick, fitted, sizeof(fitted));
 +	if (spriteHighlights) hashBytes(quick, highlights, sizeof(highlights));
-+	const Uint8 sculpt[] = { 'S', (Uint8)(look.frontal == 4), (Uint8)(look.roundTrunk == 2), (Uint8)(look.hullPaint == 2) };
++	const Uint8 sculpt[] = { 'S', (Uint8)(look.frontal == 5 ? 2 : look.frontal == 4), (Uint8)(look.roundTrunk == 2), (Uint8)(look.hullPaint == 2) };
 +	const bool specialShape = sculpt[1] || sculpt[2] || sculpt[3];
 +	if (specialShape) hashBytes(quick, sculpt, sizeof(sculpt));
 +	auto quickKnown = _byQuick.find(quick);
@@ -142437,6 +142596,7 @@ index 000000000..c043607b5
 +		traits.namedRelief = relief && look.relief == 1;
 +		traits.profiles = look.frontal == 3;
 +		traits.raised = look.frontal == 4;
++		traits.stride = look.frontal == 5;
 +		traits.slender = look.roundTrunk == 2;
 +		traits.dome = look.hullPaint == 2;
 +		traits.piecesDropped = look.piecesDropped == 1;
@@ -143132,6 +143292,7 @@ index 000000000..c043607b5
 +		std::fprintf(file, "routine %d whole %d big %d aiming %d twoHanded %d %d deaths %d corpse %d beast %d torso %d top %d frontal %d relief %d melee %d %d arms %d tank %d %d standard %d sides %d traits %d share %d %d flat %d %d walk %d parts %d", job.routine->number, job.routine->whole, job.routine->big,
 +			job.aiming, job.items[0].twoHanded, job.items[1].twoHanded, (int)job.deaths.size(), (int)!job.corpse.empty(), (int)job.beast, (int)std::lround(job.torsoDepth * 100.0f), (int)job.backTop, (int)job.frontal, (int)job.relief, (int)job.items[0].melee, (int)job.items[1].melee, job.arms, (int)job.tankHull, (int)job.tankTop, (int)job.standard, (int)job.sides, job.traits.dumpBits(), (int)std::lround(job.items[0].share * 100.0f), (int)std::lround(job.items[1].share * 100.0f), (int)std::lround(job.flatTop * 100.0f), (int)std::lround(job.flatUnder * 100.0f), (int)job.legsByWalk, (int)job.colourParts);
 +		if (job.traits.raised) std::fprintf(file, " raised 1");
++		if (job.traits.stride) std::fprintf(file, " stride 1");
 +		if (job.traits.slender) std::fprintf(file, " slender 1");
 +		if (job.traits.dome) std::fprintf(file, " dome 1");
 +		if (job.traits.spriteHighlights) std::fprintf(file, " spriteHighlights %d", job.traits.spriteHighlights);
@@ -151530,10 +151691,10 @@ index 000000000..a8baef76d
 +}
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 000000000..3b7b54961
+index 000000000..d54c76f67
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,1003 @@
+@@ -0,0 +1,1010 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -151679,7 +151840,7 @@ index 000000000..3b7b54961
 +		int shows = -1;
 +		int torsoDepth = -1;
 +		int backTop = -1;
-+		int frontal = -1; // (the body kept to its front and back drawings' outlines: 1; a big walker cut by its four drawings from front, back and sides: 2; a body shaped by those four, the diagonal ones rounding it: 3; separate raised outlines: 4; as ever: 0)
++		int frontal = -1; // sculpt: frontal 1, sides 2, profiles 3, raised 4, stride 5, all 0
 +		int animated = -1; // (a body for each frame of the sprite's own animation, if it has one: 1 or nothing said; one body: 0; one body that rises, sinks and swells in a slow beat: 2)
 +		int relief = -1; // (the body is its one drawing given volume: 1; carved from its drawings: 0; nothing said: by what its drawings are)
 +		int swarm = -1; // Separate flying insects, one animated cloud per sprite sheet.
@@ -151806,6 +151967,7 @@ index 000000000..3b7b54961
 +	std::map<std::string, StillWater> _stillWater;  // terrain data set -> its still water (a pond, a swamp, a paddy)
 +	std::map<std::string, std::set<int>> _liquidScreens; // terrain data set -> its walls whose screens are still water standing on end (the alien entertainment panels)
 +	std::map<std::string, std::set<int>> _glassScreens;  // terrain data set -> its walls whose screens are behind glass (the UFOs' navigation screens)
++	std::map<std::string, std::set<int>> _ventFans;      // walls with a recessed two-blade fan
 +	std::map<std::string, std::set<int>> _filler;   // terrain data set -> the palette colours its art fills where the map never shows it
 +	std::vector<std::string> _combatMusic;       // tense tracks to try, first one the game has wins
 +	std::set<std::string> _undergroundMissions;  // missions underground all the way up, whatever their map's edges show
@@ -152005,6 +152167,7 @@ index 000000000..3b7b54961
 +		};
 +		if (const auto& screens = reader["liquidScreens"]) readScreens(screens, _liquidScreens);
 +		if (const auto& screens = reader["glassScreens"]) readScreens(screens, _glassScreens);
++		if (const auto& fans = reader["ventFans"]) readScreens(fans, _ventFans);
 +
 +		// Filler: terrain data sets whose art paints, where the map never shows it (covered by the tiles beside it), a
 +		// colour of no meaning (XPiratez's craft noses: a pink); seen in 3D from that side, such a part showed the pink
@@ -152211,7 +152374,7 @@ index 000000000..3b7b54961
 +				if (entry.tryRead("seeThrough", seeThrough)) look.shows = 100 - std::clamp(seeThrough, 0, 90);
 +				if (entry.tryRead("torsoDepth", torsoDepth)) look.torsoDepth = std::clamp(torsoDepth, 0, 200);
 +				if (entry.tryRead("top", top)) look.backTop = top == "back" ? 1 : 0;
-+				if (entry.tryRead("sculpt", sculpt)) look.frontal = sculpt == "frontal" ? 1 : sculpt == "sides" ? 2 : sculpt == "profiles" ? 3 : sculpt == "raised" ? 4 : 0;
++				if (entry.tryRead("sculpt", sculpt)) look.frontal = sculpt == "frontal" ? 1 : sculpt == "sides" ? 2 : sculpt == "profiles" ? 3 : sculpt == "raised" ? 4 : sculpt == "stride" ? 5 : 0;
 +				if (entry.tryRead("animation", animation)) look.animated = animation == "sprite" ? 1 : animation == "pulse" ? 2 : 0;
 +				if (entry.tryRead("arms", arms))
 +				{
@@ -152487,6 +152650,11 @@ index 000000000..3b7b54961
 +	{
 +		auto found = _stillWater.find(dataSet);
 +		return found != _stillWater.end() && (found->second.records.empty() || found->second.records.count(record) > 0) ? found->second.groups : (Uint16)0;
++	}
++	bool isVentFan(const std::string &dataSet, int record) const
++	{
++		auto found = _ventFans.find(dataSet);
++		return found != _ventFans.end() && found->second.count(record) > 0;
 +	}
 +	/// Is a terrain record a wall whose screen is still water standing on end (`liquidScreens:`)?
 +	bool isLiquidScreen(const std::string &dataSet, int record) const

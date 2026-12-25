@@ -655,6 +655,7 @@ uniform int uFogOfWar, uUnseenTerrain, uHaze, uShadows, uSmoothLighting, uDiscre
 uniform int uGroundModel, uWaterModel; // the models of the ground and the water beyond the map (0 none)
 uniform int uHullModel, uHullAcross; // a ship at sea: its hull's wall model (0 none) and its face's way (see FirstPersonView::chooseGround)
 uniform float uNight, uCloudTime, uAnimationBlend;
+uniform vec2 uFanTurn;
 uniform float uSightView, uSightMod; // the game's sight ranges, in voxels (the tile engine's, the mod's)
 uniform float uFaceShade[6], uIndoorFaceShade[6];
 uniform vec3 uSunDir, uMoonDir;
@@ -1297,6 +1298,35 @@ float waveHeight(float x, float y, float span)
 		height += texelFetch(uWaveSine, stride & (WaveSineSteps - 1)).r * share * fade;
 	}
 	return height;
+}
+
+// Recessed UAC rotor. Match fanColor in FirstPersonViewRayCasting.cpp.
+uint fanColor(vec2 p, vec2 inset, uint housing)
+{
+	float rim = dot(p, p);
+	if (rim > 52.0) return housing;
+	if (rim > 46.0) return p.y < -3.0 ? 243u : p.y < 2.0 ? 246u : 250u;
+	if (rim > 40.0) return p.y > 2.0 ? 245u : 251u;
+	p += inset;
+	float r = dot(p, p);
+	if (r > 36.0) return p.y > 0.0 ? 248u : 252u;
+	if (r < 2.25)
+	{
+		if (r < 0.2 || r > 1.65) return 252u;
+		return p.y < -0.4 ? 242u : p.y < 0.4 ? 245u : 248u;
+	}
+	vec2 blade = floor(vec2(dot(p, uFanTurn), p.y * uFanTurn.x - p.x * uFanTurn.y) * 4.0) + 0.5;
+	float span = abs(blade.x);
+	float across = sign(blade.x) * blade.y - span * span * 0.009;
+	float halfWidth = 2.0 + span * 0.24;
+	if (abs(across) > halfWidth || span > 22.0)
+	{
+		float brace = abs(abs(p.x) - abs(p.y));
+		return brace < 0.35 ? 249u : brace < 0.8 ? 251u : 253u;
+	}
+	if (across < 1.25 - halfWidth) return 241u;
+	if (across > halfWidth - 1.5) return 249u;
+	return uint(245 + int(across * 0.38 + p.y * 0.32));
 }
 
 uint waterColor(float x, float y, float span, int pixelX, int pixelY, out float shade)
@@ -2601,7 +2631,18 @@ uint shadeHit(inout Hit hit, int hitTile, vec3 rayOrigin, vec3 rayDirection, int
 		if (hit.ghost || hit.axis < 0) reliefFrom = -1;
 #endif
 		wet = hit.part == 0 && faceIndex == 4 && !hit.ghost && waterPixel(tileFacts.w, hit.color);
-		if ((info.x & 8u) != 0u && scene(SceneWater) != 0u)
+		if ((info.x & 512u) != 0u && !hit.ghost && ((hit.part == 1 && faceIndex == 0) || (hit.part == 2 && faceIndex == 2)))
+		{
+			vec3 point = rayOrigin + rayDirection * hit.t;
+			int along = 1 - hit.axis;
+			vec2 local = mod(vec2(point[along], point.z), vec2(16.0, 24.0)) - vec2(8.0, 12.0);
+			vec2 inset = vec2(rayDirection[along], rayDirection.z) * (-0.85 / rayDirection[hit.axis]);
+			baseColor = fanColor(local * vec2(1.0, -0.83), inset * vec2(1.0, -0.83), baseColor);
+#ifdef RELIEF
+			reliefFrom = -1; // the original painted blades are behind the rotor
+#endif
+		}
+		else if ((info.x & 8u) != 0u && scene(SceneWater) != 0u)
 		{
 			onSea = faceIndex == 4;
 			baseColor = onSea ? waterColor(rayOrigin.x + rayDirection.x * hit.t, rayOrigin.y + rayDirection.y * hit.t, hit.t, pixelX, pixelY, waveShade) : scene(SceneWater + 1);

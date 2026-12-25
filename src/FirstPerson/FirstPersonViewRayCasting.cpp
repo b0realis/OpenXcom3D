@@ -260,7 +260,12 @@ void FirstPersonView::updateColors()
 	// Rain and snow fall from clouds that cover the Earth's sky (GitHub issue #94).
 	_colors.overcast = _sky == SkyEarth && (_weather == "rain" || _weather == "snow");
 	_colors.ambient = mapShade(globalShade);
-	_colors.cloudTime = SDL_GetTicks() / 1000.0f; // seconds, to drift the clouds and ripple the sea floor's light
+	const Uint32 ticks = SDL_GetTicks();
+	_colors.cloudTime = ticks / 1000.0f; // seconds, to drift the clouds and ripple the sea floor's light
+	// Eight 100 ms map frames make half a turn. Keep the same speed in every view.
+	const float fanAngle = (float)(Pi / 800.0) * (ticks % 1600);
+	_colors.fanCos = std::cos(fanAngle);
+	_colors.fanSin = std::sin(fanAngle);
 	// This frame's waves on the sea (see waveHeight): each train's sine-table steps per voxel east
 	// and south, and how far it has run (kept within one turn); and its crests' bend: the steps per
 	// voxel along them (east and south) and how deep it is, in steps.
@@ -1365,6 +1370,42 @@ bool FirstPersonView::isoArtAlong(const float origin[3], const float direction[3
 	return false;
 }
 
+/// UAC extractor. Cast through the fixed rim to the blade plane just inside
+/// the wall. The blades turn in their own quarter-voxel grid, so their edges
+/// move smoothly even up close. The card uses the same dimensions and ramp.
+static Uint8 fanColor(float x, float y, float dx, float dy, float c, float s, Uint8 housing)
+{
+	const float rim = x*x + y*y;
+	if (rim > 52.0f) return housing;
+	if (rim > 46.0f) return y < -3.0f ? 243 : y < 2.0f ? 246 : 250;
+	if (rim > 40.0f) return y > 2.0f ? 245 : 251;
+	x += dx;
+	y += dy;
+	const float r = x*x + y*y;
+	if (r > 36.0f) return y > 0 ? 248 : 252;
+	if (r < 2.25f) // hub, raised cap and spindle
+	{
+		if (r < 0.2f || r > 1.65f) return 252;
+		return y < -0.4f ? 242 : y < 0.4f ? 245 : 248;
+	}
+	// Fold the opposite blade onto the near one. The leading edge curves
+	// back towards the tip, with a bright lip above the pitched face.
+	const float u = std::floor((x*c + y*s) * 4.0f) + 0.5f;
+	const float v = std::floor((y*c - x*s) * 4.0f) + 0.5f;
+	const float span = std::abs(u);
+	const float across = (u < 0 ? -v : v) - span * span * 0.009f;
+	const float halfWidth = 2.0f + span * 0.24f;
+	if (std::abs(across) > halfWidth || span > 22.0f)
+	{
+		// In the shadow of the blades, the motor's fixed diagonal supports.
+		const float brace = std::abs(std::abs(x) - std::abs(y));
+		return brace < 0.35f ? 249 : brace < 0.8f ? 251 : 253;
+	}
+	if (across < 1.25f - halfWidth) return 241;
+	if (across > halfWidth - 1.5f) return 249;
+	return (Uint8)(245 + (int)(across * 0.38f + y * 0.32f));
+}
+
 Uint8 FirstPersonView::shadeHit(Hit &hit, const float rayOrigin[3], const float rayDirection[3], int pixelX, int pixelY, ShadeDetail *detail) const
 {
 	if (_iso && !_isoVoxelArt) return isoColor(hit, pixelX, pixelY);
@@ -1540,6 +1581,14 @@ Uint8 FirstPersonView::shadeHit(Hit &hit, const float rayOrigin[3], const float 
 			if (const Uint8 wallColor = floorSideUnderWall(hit, rayDirection[hit.axis] > 0.0f, showNextFrame)) shownColor = wallColor;
 		}
 		if (shownColor && !ownColorAllRound) baseColor = shownColor;
+		if (model.ventFan && !hit.ghost && ((hit.part == O_WESTWALL && faceIndex == 0) || (hit.part == O_NORTHWALL && faceIndex == 2)))
+		{
+			const int along = 1 - hit.axis;
+			const float x = std::fmod(rayOrigin[along] + rayDirection[along] * hit.t, 16.0f) - 8.0f;
+			const float y = (12.0f - std::fmod(hitHeight, 24.0f)) * 0.83f;
+			const float inset = -0.85f / rayDirection[hit.axis];
+			baseColor = fanColor(x, y, rayDirection[along] * inset, -rayDirection[2] * inset * 0.83f, _colors.fanCos, _colors.fanSin, baseColor);
+		}
 		// The sea's top: waves (see waterColor), as on the sea beyond the map's edge. Its side
 		// (where the tile beside it has no floor) its deep colour: the art's own is the black
 		// edge it draws under a tile of sea.

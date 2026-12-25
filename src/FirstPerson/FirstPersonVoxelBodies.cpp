@@ -2773,6 +2773,42 @@ void headAndTorso(const PartFrames &torso, int bodyTop, std::vector<Uint8> &cell
 	for (int i = 0; i < GridCells; ++i) cells[i] |= neck[i];
 }
 
+/// The Imp's shins overlap in profile. Intersecting all eight views carves
+/// one down to a peg. Read both knees from the front and give each its own
+/// ankle and tapered toes, leaving the rest of the model alone.
+bool fitStride(const PartFrames &part, std::vector<Uint8> &owner)
+{
+	constexpr int height = 8 * VOXELSCALE;
+	const auto knees = runs(part, Front, FloorY - height);
+	if (knees.size() != 2 || knees[0].second >= FloorX || knees[1].first < FloorX) return false;
+
+	// fillSlice writes a single solid part. Reuse the one-piece body's grid.
+	static_assert(VoxelUnitModel::Torso == 1, "A filled slice must belong to the body");
+	constexpr int belowKnees = (int)((height - UpFrom) / Cell);
+	for (int column = 0; column < GridCells; column += GridUp)
+	{
+		std::fill_n(&owner[column], belowKnees, 0);
+		std::fill_n(&Painted[column], belowKnees, 0);
+	}
+	for (int leg = 0; leg < 2; ++leg)
+	{
+		const auto &knee = knees[leg];
+		const float right = (FloorX - (knee.first + knee.second + 1) * 0.5f) / PixelsAcross;
+		const float radius = (knee.second - knee.first + 1) * 0.5f / PixelsAcross;
+		// The right foot trails. Keep the two feet apart as the stance widens.
+		for (int row = FloorY - height; row < FloorY; ++row)
+		{
+			const float up = (FloorY - row - 0.5f) / VOXELSCALE;
+			const float bend = std::clamp((8.0f - up) / 5.5f, 0.0f, 1.0f);
+			const float toe = std::clamp((2.5f - up) / 1.5f, 0.0f, 1.0f);
+			const float width = radius * (1.0f - 0.38f * bend + 0.35f * toe);
+			const float ahead = ((leg ? 1.0f : -2.0f) * bend + 1.4f * toe) * VOXELSCALE;
+			fillSlice(owner, row, right * (1.0f + 0.28f * bend), width, ahead, width + 1.3f * toe * VOXELSCALE);
+		}
+	}
+	return true;
+}
+
 /// An arm or the legs: each run of the frontal frame's rows its own slice (two legs stay two), as deep as the side
 /// frame's row where the limb is nearest the camera. Where the side frame's row has several runs too (a leg forward
 /// and a leg back), each slice is as deep as one of them: of the ways to give every frontal run and every side run a
@@ -7552,10 +7588,15 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	// its feet along the floor as its side drawings have them, see continueFeet, and its skin's pits are filled;
 	// after the loose cells and the pieces apart went, which took a thin shin and all below it; not a thin thing, a
 	// bat: its wings went on down as curtains)
+	bool fittedStride = false;
 	if (routine.whole && !routine.big && !beast && !tank && !turret && !legsASide && !thinDrawing(parts[0]))
 	{
-		continueLimbs(parts[0], PartCodes[0], owner);
-		continueFeet(parts[0], PartCodes[0], owner);
+		fittedStride = routine.traits.stride && fitStride(parts[0], owner);
+		if (!fittedStride)
+		{
+			continueLimbs(parts[0], PartCodes[0], owner);
+			continueFeet(parts[0], PartCodes[0], owner);
+		}
 		fillPits(owner);
 	}
 	// (the legs of a creature on thin legs, round the body its drawings' thick part left: see spreadLegs)
@@ -7850,6 +7891,7 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 		// A low shell stands on short feet. A pincer must never swing as a thigh.
 		if (routine.traits.raised) wholeTop = std::min(wholeTop, 5.0f * VOXELSCALE);
 		for (size_t k = 0; k < count; ++k) if (model->up[k] < wholeTop * WholeHip) wholeSide = std::max(wholeSide, std::abs(model->right[k]));
+		if (fittedStride) wholeSide = 0.0f; // the inner edges of the feet also swing
 		for (size_t k = 0; k < count; ++k)
 		{
 			if (model->up[k] < wholeTop * WholeHip && std::abs(model->right[k]) > wholeSide * WholeMiddle) model->part[k] = VoxelUnitModel::Legs;
@@ -8274,8 +8316,11 @@ std::unique_ptr<VoxelUnitModel> VoxelBodies::makeModel(PartFrames parts[PartCoun
 	}
 	// ("parts: colours": what of the legs is painted in a part's colours is the body's, see colourPartGroups)
 	keepColourParts(*model, partGroups);
-	makeWalk(*model, routine, leftHolds, rightHolds, walks, beast, legsWalked ? walkLegsApart(*model) : 0.0f, &parts[0]);
-	if (detectedLegs && !routine.legsByWalk && !beast && !tank && !turret && !smallTurret)
+	// Fitting the staggered feet back to the overlapping side views pins one
+	// foot for the entire cycle. Use the normal alternating gait instead.
+	if (fittedStride) makeWalk(*model, routine, leftHolds, rightHolds, WalkFrames{}, false, 0.0f);
+	else makeWalk(*model, routine, leftHolds, rightHolds, walks, beast, legsWalked ? walkLegsApart(*model) : 0.0f, &parts[0]);
+	if (!fittedStride && detectedLegs && !routine.legsByWalk && !beast && !tank && !turret && !smallTurret)
 	{
 		std::vector<Uint8> original;
 		if (inferWalkingLegs(*model, walkLegs, original))
