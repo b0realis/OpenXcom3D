@@ -35662,10 +35662,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..34e9f64c7
+index 000000000..10139d71e
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3800 @@
+@@ -0,0 +1,3804 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -37723,7 +37723,11 @@ index 000000000..34e9f64c7
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsSeeThroughCorpses", &fpsSeeThroughCorpses, true, "STR_FPS_SEE_THROUGH_CORPSES", category)); // (Extended+'s since GitHub issue #299, see gameplaySwitches)
 +	// The map's edge as small red dots on the floor, nothing beyond it, instead of the tape.
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsDiscreetEdge", &fpsDiscreetEdge, false, "STR_FPS_DISCREET_EDGE", category));
-+	options.push_back(OptionInfo(OPTION_OTHER, "fpsRenderer", &fpsRenderer, 0, "STR_FPS_RENDERER", category));
++	// Deck launch flags only seed a new profile. Missing keys and Restore
++	// Defaults must select the same renderer. A saved CPU choice still wins.
++	const char *deck = std::getenv("OXC3D_DECK_PROFILE");
++	const int defaultRenderer = deck && std::strcmp(deck, "1") == 0 ? 1 : 0;
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsRenderer", &fpsRenderer, defaultRenderer, "STR_FPS_RENDERER", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsViewResolution", &fpsViewResolution, 0, "STR_FPS_VIEW_RESOLUTION", category));
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsHudScale", &fpsHudScale, 0, "STR_FPS_HUD_SCALE", category));
 +	// Fewer rays than pixels on the card, magnified (in percent each way; 0: Auto, by the frame rate): for a weak card.
@@ -42439,10 +42443,10 @@ index 000000000..9fbfbeb8f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..6b29df75a
+index 000000000..c3973181c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,7132 @@
+@@ -0,0 +1,7140 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -44200,6 +44204,14 @@ index 000000000..6b29df75a
 +		return;
 +	}
 +	done = true;
++	// A GL window can still be displaying CPU-rendered frames. Record the
++	// selected renderer before any driver checks, even when no GPU is opened.
++	const char *deck = getenv("OXC3D_DECK_PROFILE");
++	if (deck && *deck == '1')
++	{
++		Log(LOG_INFO) << "OpenXcom3D Deck: " << (Options::fpsRenderer == 1
++			? "GPU renderer requested" : "CPU renderer selected (render scale has no effect)");
++	}
 +	windowLlvm = hasUsellvm(ownFlags());
 +	if (windowLlvm || Options::fpsRenderer != 1 || getenv("OPENXCOM3D_GPU_KEEP_ACO"))
 +	{
@@ -44216,7 +44228,7 @@ index 000000000..6b29df75a
 +		// On affected Mesa drivers both contexts need LLVM from the start.
 +		// Switching only the renderer later breaks sharing for the first
 +		// session, including on a Deck launched as a regular Linux desktop.
-+		const char *deck = getenv("OXC3D_DECK_PROFILE"), *steam = getenv("SteamDeck");
++		const char *steam = getenv("SteamDeck");
 +		const bool handheld = (deck && *deck == '1') || (steam && *steam == '1');
 +		const char *direct = getenv("OPENXCOM3D_GPU_DIRECT");
 +		if (!kept.empty() || !Screen::useOpenGL() || (direct && std::strcmp(direct, "0") == 0)

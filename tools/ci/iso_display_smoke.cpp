@@ -27,6 +27,7 @@
 #include <thread>
 #include <chrono>
 #include "Engine/Exception.h"
+#include "Engine/OptionInfo.h"
 #include "Engine/Options.h"
 #include "Mod/Mod.h"
 #include "Mod/Unit.h"
@@ -3920,6 +3921,33 @@ static void checkDroneInset()
 	std::cout << "FEED_INSET_OK: both depths, nonzero origin, letterbox and HUD\n";
 }
 
+#if defined(__linux__) || defined(__APPLE__)
+// #414. The launcher passes first-run flags only once. Exercise the engine's
+// own option loader on subsequent starts and when restoring defaults.
+static void checkDeckRenderer()
+{
+	YAML::YamlRootNodeReader missing(YAML::YamlString("fpsRenderScale: 50\n"), "partial Deck profile");
+	YAML::YamlRootNodeReader cpu(YAML::YamlString("fpsRenderer: 0\n"), "explicit CPU");
+	for (int deck : {0, 1})
+	{
+		if (deck) setenv("OXC3D_DECK_PROFILE", "1", 1);
+		else unsetenv("OXC3D_DECK_PROFILE");
+		std::vector<OptionInfo> options;
+		FirstPerson::createOptions(options);
+		auto renderer = std::find_if(options.begin(), options.end(), [](const OptionInfo &option) { return option.id() == "fpsRenderer"; });
+		require(renderer != options.end(), "Missing renderer option");
+		renderer->load(missing);
+		require(Options::fpsRenderer == deck, "Missing renderer lost the launch profile's default");
+		renderer->load(cpu);
+		require(Options::fpsRenderer == 0, "Overrode a saved CPU choice");
+		renderer->reset();
+		require(Options::fpsRenderer == deck, "Reset lost the launch profile's renderer");
+	}
+	unsetenv("OXC3D_DECK_PROFILE");
+	std::cout << "DECK_RENDERER_OK missing key, explicit CPU and reset\n";
+}
+#endif
+
 int main(int argc, char **argv)
 {
 	try
@@ -4062,6 +4090,9 @@ int main(int argc, char **argv)
 #endif
 		// Game owns SDL shutdown, so run its font fixture after the standalone GPU fixtures.
 		checkDamageLabels(argv[2]);
+#if defined(__linux__) || defined(__APPLE__)
+		checkDeckRenderer();
+#endif
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(__NO_OPENGL)
 		// #400. Exercise the real video-mode decision without a Deck or a desktop.
 		setenv("OXC3D_DECK_PROFILE", "1", 1);

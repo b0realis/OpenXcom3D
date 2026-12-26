@@ -417,14 +417,25 @@ if [ -n "$deck" ]; then
 		tell "Cannot create the Steam Deck settings folder $CONFIG"
 		exit 1
 	fi
-	# A first TWoTS run must leave the regular Deck first-run settings intact.
+	# The engine rewrites options.cfg without comments when it saves. Until
+	# then the copy still has desktop settings, even after an interrupted start.
+	pending='# OpenXcom3D Deck defaults pending'
+	needs_deck_defaults() {
+		[ ! -f "$1/options.cfg" ] || grep -Fqx "$pending" "$1/options.cfg"
+	}
+	# TWoTS normally inherits a completed Deck profile in the engine. Keep
+	# each first run independent if either profile is still being set up.
 	seed="$CONFIG"
-	if [ -n "$twots" ] && [ ! -f "$CONFIG/options.cfg" ]; then
+	if [ -n "$twots" ] && { [ -f "$CONFIG/twots/options.cfg" ] || needs_deck_defaults "$CONFIG"; }; then
 		seed="$CONFIG/twots"
 		mkdir -p "$seed" || exit 1
 	fi
 	if [ ! -f "$seed/options.cfg" ]; then
-		cp "$original" "$seed/options.cfg" || exit 1
+		tmp=$(mktemp "$seed/options.cfg.XXXXXX") || exit 1
+		{ cat "$original" && printf '\n%s\n' "$pending"; } > "$tmp" &&
+			mv "$tmp" "$seed/options.cfg" || exit 1
+	fi
+	if needs_deck_defaults "$seed"; then
 		# First launch only. The game saves these with the Deck profile so the
 		# player can change the quality, camera or controls in Options afterwards.
 		set -- -battlescapeScale "$ui" -geoscapeScale "$ui" -FPS 60 -fullscreen true -borderless false -allowResize false \
