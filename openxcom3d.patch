@@ -31350,7 +31350,7 @@ index a08796ced..d33c05593 100644
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
 +OPT SDLKey keyFpsNextFireMode, keyFpsModeSnap, keyFpsModeAimed, keyFpsModeAuto, keyFpsSwitchHand, keyFpsUp, keyFpsDown, keyFpsOpenDoor, keyFpsFlare, keyFpsFlight, keyFpsTurret, keyFpsJump, keyFpsEmergencyClimb, keyFpsNightVision, keyFpsAkimbo, keyFpsTurnLeft, keyFpsTurnRight, keyFpsHideHud, keyFpsLeanHold, keyFpsLeanLeftOwn, keyFpsLeanRightOwn, keyFpsZoom, keyFpsRange, keyFpsFlashlight, keyFpsNextMode, keyFpsSprint, keyFpsEnPassant, keyFpsShowFacing, keyFpsAkimboStyle, keyFpsGrabItem, keyFpsIsoToggle, keyFpsIsoArt, keyFpsIsoEffects, keyFpsIsoZoomIn, keyFpsIsoZoomOut, keyFpsIsoTurnLeft, keyFpsIsoTurnRight, keyFpsIsoTiltFlatter, keyFpsIsoTiltSteeper, keyFpsIsoReset, keyFpsIsoFree, keyFpsSafePath;
 diff --git a/src/Engine/Screen.cpp b/src/Engine/Screen.cpp
-index ae9083dcb..0a735c41a 100644
+index ae9083dcb..b0dae0a82 100644
 --- a/src/Engine/Screen.cpp
 +++ b/src/Engine/Screen.cpp
 @@ -17,6 +17,7 @@
@@ -31389,6 +31389,15 @@ index ae9083dcb..0a735c41a 100644
  	_baseWidth = Options::baseXResolution;
  	_baseHeight = Options::baseYResolution;
  }
+@@ -112,7 +118,7 @@ void Screen::makeVideoFlags()
+  * Initializes a new display screen for the game to render contents to.
+  * The screen is set up based on the current options.
+  */
+-Screen::Screen() : _baseWidth(ORIGINAL_WIDTH), _baseHeight(ORIGINAL_HEIGHT), _scaleX(1.0), _scaleY(1.0), _flags(0), _numColors(0), _firstColor(0), _pushPalette(false), _flickerFix(false)
++Screen::Screen() : _screen(nullptr), _baseWidth(ORIGINAL_WIDTH), _baseHeight(ORIGINAL_HEIGHT), _scaleX(1.0), _scaleY(1.0), _flags(0), _numColors(0), _firstColor(0), _pushPalette(false), _flickerFix(false)
+ {
+ 	_flickerFix = Options::oxceEnablePaletteFlickerFix;
+ 
 @@ -190,6 +196,12 @@ void Screen::handle(Action *action)
   */
  void Screen::flip()
@@ -31461,7 +31470,7 @@ index ae9083dcb..0a735c41a 100644
  	makeVideoFlags();
  
  	if (!_surface || (_surface->format->BitsPerPixel != _bpp ||
-@@ -350,10 +392,26 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -350,10 +392,28 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  	}
  	SDL_SetColorKey(_surface.get(), 0, 0); // turn off color key!
  
@@ -31474,13 +31483,15 @@ index ae9083dcb..0a735c41a 100644
 +	}
 +	// A 32-bit software window and a GL window can have identical dimensions
 +	// and depth. Switching between them still requires a new video mode.
-+	if (resetVideo || ((_flags ^ flagsBefore) & SDL_OPENGL) || _screen->format->BitsPerPixel != _bpp)
++	if (resetVideo || !_screen || ((_flags ^ flagsBefore) & SDL_OPENGL) || _screen->format->BitsPerPixel != _bpp)
  	{
  		Log(LOG_INFO) << "Attempting to set display to " << width << "x" << height << "x" << _bpp << "...";
  
 +#ifndef __NO_OPENGL
 +		// Release the screen and post-filter textures while their context is current.
-+		if (flagsBefore & SDL_OPENGL)
++		// A failed SDL_SetVideoMode leaves the requested GL flag set but no
++		// context. The software retry must not call GL cleanup in that case.
++		if (_screen && (flagsBefore & SDL_OPENGL))
 +		{
 +			FirstPerson::releaseDisplay();
 +			glOutput.term();
@@ -31489,7 +31500,16 @@ index ae9083dcb..0a735c41a 100644
  #if defined __linux__ || defined _WIN32 || defined  __CYGWIN__
  		// Workaround for segfault when switching to opengl
  		if ((oldFlags & SDL_OPENGL) != (_flags & SDL_OPENGL))
-@@ -374,7 +432,12 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -361,7 +421,7 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+ 			Uint8 cursor = 0;
+ 			char *_oldtitle = 0;
+ 			SDL_WM_GetCaption(&_oldtitle, NULL);
+-			std::string title(_oldtitle);
++			std::string title(_oldtitle ? _oldtitle : "");
+ 			SDL_QuitSubSystem(SDL_INIT_VIDEO);
+ 			SDL_InitSubSystem(SDL_INIT_VIDEO);
+ 
+@@ -374,7 +434,12 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  			SDL_SetCursor(SDL_CreateCursor(&cursor, &cursor, 1,1,0,0));
  		}
  #endif
@@ -31502,7 +31522,7 @@ index ae9083dcb..0a735c41a 100644
  		if (_screen == 0)
  		{
  			Log(LOG_ERROR) << SDL_GetError();
-@@ -384,11 +447,20 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -384,11 +449,20 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  			{
  				if (_flags & SDL_OPENGL)
  				{
@@ -31523,7 +31543,7 @@ index ae9083dcb..0a735c41a 100644
  		Log(LOG_INFO) << "Display set to " << getWidth() << "x" << getHeight() << "x" << (int)_screen->format->BitsPerPixel << ".";
  	}
  	else
-@@ -482,15 +554,14 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -482,15 +556,14 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  #ifndef __NO_OPENGL
  		OpenGL::checkErrors = Options::checkOpenGLErrors;
  		glOutput.init(_baseWidth, _baseHeight);
@@ -31547,7 +31567,7 @@ index ae9083dcb..0a735c41a 100644
  #endif
  	}
  
-@@ -637,7 +708,7 @@ bool Screen::useOpenGL()
+@@ -637,7 +710,7 @@ bool Screen::useOpenGL()
  #ifdef __NO_OPENGL
  	return false;
  #else
