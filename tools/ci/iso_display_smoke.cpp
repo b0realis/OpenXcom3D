@@ -337,12 +337,14 @@ static void checkTerrainJoins(Game &game)
 {
 	auto &lofts = *const_cast<std::vector<Uint16> *>(game.getMod()->getVoxelData());
 	const auto original = lofts;
-	lofts.assign(7*16, 0);
+	lofts.assign(9*16, 0);
 	for (int y=0; y<16; ++y)
 	{
 		lofts[16+y]=0x8000;
 		lofts[32+y]=0xffff;
 		if (y!=3) lofts[(3+y/4)*16+y]=0xffff;
+		lofts[7*16+y]=0xc000;
+		lofts[8*16+y]=y<2 ? 0xffff : 0;
 	}
 	SurfaceSet sheet(32,40);
 	MapDataSet outside("TEST_OUTSIDE"), ship("TEST_SHIP");
@@ -377,6 +379,38 @@ static void checkTerrainJoins(Game &game)
 			require(wall->color[16][y][0]==77,"Broken wall trim");
 			require(wall->color[12][y][0]==110+y,"West face lost a column");
 		}
+	}
+	// #415. A two-voxel barn wall shows a rim, a full brick face and a
+	// dark end. The end must never appear on either side of a long wall.
+	for (bool north : {false,true})
+	{
+		MapData brick(&outside);
+		brick.setObjectType(north ? O_NORTHWALL : O_WESTWALL);
+		brick.setBlockValue(0,1,0,0,0,0);
+		for (int z=0; z<12; ++z) brick.setLoftID(north ? 8 : 7,z);
+		const int frame=north ? 5 : 4;
+		sheet.addFrame(frame);
+		for (int f=0; f<8; ++f) brick.setSprite(f,frame);
+		Surface *art=sheet.getFrame(frame);
+		for (int i=0; i<16; ++i)
+		{
+			const int x=north ? 14+i : 17-i;
+			for (int z=0; z<24; ++z) art->setPixel(x,25+i/2-z,z==16 ? 77 : 110+i);
+			art->setPixel(north ? 16+i : 15-i,1+i/2,80);
+		}
+		for (int x=0; x<2; ++x)
+			for (int row=9; row<=32; ++row) art->setPixel(north ? 30+x : x,row,44);
+		art->setPixel(north ? 14 : 17,1,80);
+		art->setPixel(north ? 15 : 16,1,80);
+		FirstPersonView view(&game,128,72,0,0);
+		const auto *wall=(view.*member(DoorModel{}))(&brick,frame,false,false);
+		for (int i=0; i<16; ++i)
+			for (int depth=0; depth<2; ++depth)
+			{
+				const int x=north ? i : depth, y=north ? depth : i;
+				require(wall->color[12][y][x]==110+i,"#415 wall end wrapped onto the face");
+				require(wall->color[16][y][x]==77 && wall->color[23][y][x]==80,"#415 wall trim shifted");
+			}
 	}
 	for (int base : {0,8,16})
 	{

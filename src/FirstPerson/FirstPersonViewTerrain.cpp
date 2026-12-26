@@ -387,6 +387,55 @@ bool paintStripedFloor(FirstPersonView::VoxelModel &model, const Surface &sprite
 	return true;
 }
 
+// A two-voxel wall can be drawn as a solid prism instead of a flat face.
+// Its sprite has a 16-column face, a two-column end and a stepped top.
+// Reading the end as part of the face repeats a dark post at every join
+// (e.g. UFO barn brickwork, #415). Check the outline in both directions
+// before changing any colours. Windows can interrupt the middle of a wall.
+bool paintPrismWall(FirstPersonView::VoxelModel &model, const Surface &art, const MapData &part)
+{
+	const bool north = part.getObjectType() == O_NORTHWALL;
+	const int across = north ? 1 : 0;
+	if (art.getWidth() != 32 || art.getHeight() != 40 || model.empty
+		|| model.min[across] != 0 || model.max[across] != 1
+		|| model.min[1 - across] != 0 || model.max[1 - across] != 15
+		|| model.min[2] != 0 || model.max[2] != 23) return false;
+	for (int frame = 1; frame < 8; ++frame)
+		if (part.getSprite(frame) != part.getSprite(0)) return false;
+
+	auto column = [north](int i) { return north ? 14 + i : 17 - i; };
+	for (int row = 0; row < 40; ++row)
+		if (art.getPixel(column(-1), row)) return false;
+	for (int i = 0; i < 18; ++i)
+	{
+		const int x = column(i);
+		const int top = std::max(1, i / 2), bottom = std::min(32, 25 + i / 2);
+		if (!art.getPixel(x, top) || art.getPixel(x, top - 1) || art.getPixel(x, bottom + 1)
+			|| (!art.getPixel(x, bottom) && !art.getPixel(x, bottom - 1))) return false;
+		// The far end must run the full height of the sprite.
+		if (i >= 16)
+			for (int row = 9; row <= 32; ++row)
+				if (!art.getPixel(x, row)) return false;
+	}
+
+	// Keep the rim on top. The face starts one row lower, two columns
+	// towards the centre of the sprite. Never add voxels or move a pane.
+	for (int along = 0; along < 16; ++along)
+		for (int z = 0; z < 24; ++z)
+		{
+			const Uint8 paint = z == 23 ? art.getPixel(column(along + 2), 1 + along / 2)
+				: art.getPixel(column(along), 25 + along / 2 - z);
+			if (!paint) continue;
+			for (int depth = 0; depth < 2; ++depth)
+			{
+				const int x = north ? along : depth, y = north ? depth : along;
+				if (model.color[z][y][x] && !((model.glass[z][y] | model.clear[z][y]) & (1 << x)))
+					model.color[z][y][x] = paint;
+			}
+		}
+	return true;
+}
+
 // Only a complete west face proves which side of the centre pixel to use.
 // Its sixteen columns run from 15 to 0, mirroring a north wall's 16 to 31.
 // Sampling 16 to 1 instead cuts off the last column and staggers the trim.
@@ -5815,6 +5864,10 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 		}
 	}
 
+	const bool prismWall = wallArt && !shape && !cutout && !mapData->isDoor() && !mapData->isUFODoor()
+		&& yOffset == 0 && !doorRemains && !paintedPane && !glassColors
+		&& paintPrismWall(model, *sprite, *mapData);
+
 	// The art's top edge (a tester, GitHub issue #300, "Jagged metal on a ufo siding"). Where x + y is even a voxel's middle lands
 	// between two rows of the art: it took the lower one, where its side is drawn, and its top face is drawn in the row above.
 	// The art draws a wall's top as a rim a pixel thin, stepping a row every two pixels; where its steps fall the other way
@@ -5824,7 +5877,7 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 	// between two rows takes the row above where that colour is its neighbours' (those on top of theirs, on its layer) more
 	// often than the one it took: a rim runs on as the map draws it, and art that already ran on keeps its look. Not floors
 	// (their edges, see below), nor glass and the holes in the art.
-	if (mapData->getObjectType() != O_FLOOR && !model.empty)
+	if (mapData->getObjectType() != O_FLOOR && !model.empty && !prismWall)
 	{
 		Uint8 taken[24][16][16];
 		std::memcpy(taken, model.color, sizeof(taken));

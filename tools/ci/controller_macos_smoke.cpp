@@ -17,6 +17,7 @@
 #include "FirstPerson/OptionsFirstPersonState.h"
 #include "Interface/TextList.h"
 #include "Interface/Text.h"
+#include "Interface/Bar.h"
 #include "Interface/FpsCounter.h"
 #include "Mod/Armor.h"
 #include "Mod/RuleItem.h"
@@ -54,6 +55,10 @@ struct States {friend auto member(States);};template struct Access<States,&Game:
 struct Selected {friend auto member(Selected);};template struct Access<Selected,&ControllerKeyboardState::_selected>;
 struct Edit {friend auto member(Edit);};template struct Access<Edit,&ControllerKeyboardState::_edit>;
 struct Mode {friend auto member(Mode);};template struct Access<Mode,&BattlescapeState::_firstPerson>;
+struct BlinkHealth {friend auto member(BlinkHealth);};template struct Access<BlinkHealth,&BattlescapeState::blinkHealthBar>;
+struct MapHealth {friend auto member(MapHealth);};template struct Access<MapHealth,&BattlescapeState::_barHealth>;
+struct PanelHealth {friend auto member(PanelHealth);};template struct Access<PanelHealth,&FirstPersonMode::_barHealth>;
+struct InfoPanel {friend auto member(InfoPanel);};template struct Access<InfoPanel,&FirstPersonMode::updateInfoPanel>;
 struct Turn {friend auto member(Turn);};template struct Access<Turn,&FirstPersonMode::_isoTurnTarget>;
 struct LookAlly {friend auto member(LookAlly);};template struct Access<LookAlly,&FirstPersonMode::lookAtUnit>;
 struct CursorHint {friend auto member(CursorHint);};template struct Access<CursorHint,&FirstPersonMode::_txtCursorFree>;
@@ -111,6 +116,41 @@ struct PathDepth {friend auto member(PathDepth);};template struct Access<PathDep
 struct PathDepthPending {friend auto member(PathDepthPending);};template struct Access<PathDepthPending,&FirstPersonView::_gpuDepthPending>;
 struct IsoShown {friend auto member(IsoShown);};template struct Access<IsoShown,&FirstPersonMode::_isoShown>;
 struct UpdateIso {friend auto member(UpdateIso);};template struct Access<UpdateIso,&FirstPersonMode::updateIsoView>;
+
+static void checkBleedingBar(BattlescapeState *bs, BattleUnit *unit)
+{
+ auto *mode=bs->*member(Mode{});
+ auto *classic=bs->*member(MapHealth{});
+ auto *panel=mode->*member(PanelHealth{});
+ auto refresh=[&]{ (mode->*member(InfoPanel{}))(unit); };
+ auto step=[&]{ (bs->*member(BlinkHealth{}))(); refresh(); };
+ int previous[BODYPART_MAX];
+ for (int i=0; i<BODYPART_MAX; ++i)
+ {
+  previous[i]=unit->getFatalWound(UnitBodyPart(i));
+  unit->setFatalWound(0,UnitBodyPart(i));
+ }
+ step(); step();
+ const int base=classic->getColor();
+ unit->setFatalWound(1,BODYPART_LEFTLEG);
+ int phases=0;
+ bool matched=true;
+ for (int i=0; i<8; ++i)
+ {
+  step();
+  const int phase=panel->getColor()-base;
+  matched &= panel->getColor()==classic->getColor();
+  if (phase>=0 && phase<4) phases |= 1<<phase;
+ }
+ require(panel->getVisible() && matched && phases==15,"#416 bleeding HP follows all four isometric colours");
+ if (panel->getColor()==base) { step(); step(); }
+ require(panel->getColor()!=base && panel->getValue2()==unit->getStunlevel(),"#416 wound pulse preserves stun");
+ unit->setFatalWound(0,BODYPART_LEFTLEG);
+ refresh();
+ require(panel->getColor()==base,"#416 healing clears the pulse immediately");
+ for (int i=0; i<BODYPART_MAX; ++i) unit->setFatalWound(previous[i],UnitBodyPart(i));
+ step(); step();
+}
 
 static void checkFocusAndBars(BattlescapeState *bs, Position start)
 {
@@ -579,6 +619,7 @@ int main(int argc,char **argv){try{
  tick();tick();bs->think();auto selectedUnit=battle->getSelectedUnit();button(joy,PadLB,1);tick();bs->think();require(battle->getSelectedUnit()!=selectedUnit,"left shoulder selects previous soldier without a keyboard binding");button(joy,PadLB,0);tick();bs->think();const double oldTurn=mode->*member(Turn{});button(joy,PadLeft,1);tick();bs->think();
  require(mode->*member(Turn{})==oldTurn+90,"3DIso D-pad matches left HUD arrow");button(joy,PadLeft,0);tick();bs->think();
  button(joy,PadBack,1);tick();bs->think();require(mode->isActive(),"Back switches actual battle into first person");button(joy,PadBack,0);tick();tick();
+ checkBleedingBar(bs,battle->getSelectedUnit());
  button(joy,PadR3,1);tick();bs->think();require(!bs->wantsMouseCapture(),"R3 releases first-person pointer");button(joy,PadR3,0);tick();tick();
  button(joy,PadR3,1);tick();bs->think();require(bs->wantsMouseCapture(),"R3 restores first-person look");button(joy,PadR3,0);tick();tick();
  button(joy,PadBack,1);tick();bs->think();require(!mode->isActive(),"Back returns to Display-resolution 3DIso");button(joy,PadBack,0);tick();tick();

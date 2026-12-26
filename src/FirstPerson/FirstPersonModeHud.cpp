@@ -828,6 +828,15 @@ void FirstPersonMode::updateInfoPanel(BattleUnit *unit)
 	}
 
 	updateCheatStats(unit, false);
+	// The map keeps animating its health bar behind the first-person panel.
+	// Share its exact wound pulse, but clear it immediately on healing or a
+	// soldier change. God mode owns the silver bars in both views.
+	if (!_statsSilver)
+	{
+		const bool bleeding = unit == _save->getSelectedUnit() && unit->getFatalWounds() > 0;
+		const Uint8 color = bleeding ? _state->_barHealth->getColor() : _state->_barHealthColor;
+		if (_barHealth->getColor() != color) _barHealth->setColor(color);
+	}
 }
 
 /**
