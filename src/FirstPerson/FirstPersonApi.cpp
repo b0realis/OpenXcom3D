@@ -2055,7 +2055,11 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsSeeThroughCorpses", &fpsSeeThroughCorpses, true, "STR_FPS_SEE_THROUGH_CORPSES", category)); // (Extended+'s since GitHub issue #299, see gameplaySwitches)
 	// The map's edge as small red dots on the floor, nothing beyond it, instead of the tape.
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsDiscreetEdge", &fpsDiscreetEdge, false, "STR_FPS_DISCREET_EDGE", category));
-	options.push_back(OptionInfo(OPTION_OTHER, "fpsRenderer", &fpsRenderer, 0, "STR_FPS_RENDERER", category));
+	// Deck launch flags only seed a new profile. Missing keys and Restore
+	// Defaults must select the same renderer. A saved CPU choice still wins.
+	const char *deck = std::getenv("OXC3D_DECK_PROFILE");
+	const int defaultRenderer = deck && std::strcmp(deck, "1") == 0 ? 1 : 0;
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsRenderer", &fpsRenderer, defaultRenderer, "STR_FPS_RENDERER", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsViewResolution", &fpsViewResolution, 0, "STR_FPS_VIEW_RESOLUTION", category));
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsHudScale", &fpsHudScale, 0, "STR_FPS_HUD_SCALE", category));
 	// Fewer rays than pixels on the card, magnified (in percent each way; 0: Auto, by the frame rate): for a weak card.

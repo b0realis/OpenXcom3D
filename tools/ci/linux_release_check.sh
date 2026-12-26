@@ -6,7 +6,7 @@
 # - play.sh, with no game data anywhere, says where the data goes and stops;
 # - the AppImage does the same, after putting the mod in its profile (~/.local/share/openxcom3d) and the starting
 #   options in its config folder (~/.config/openxcom3d), the XDG places.
-# There's no game data on these machines, so that's as far as the game gets.
+# - Deck mode offers the same template as the tarball and preserves edits.
 # Usage: linux_release_check.sh OpenXcom3D-<version>-linux-x86_64.tar.gz OpenXcom3D-<version>-x86_64.AppImage
 TARBALL="$1"
 APPIMAGE="$2"
@@ -35,12 +35,30 @@ check $? "executable Steam Deck launcher"
 # The AppImage (unpacked as it runs: containers have no FUSE)
 cp "$APPIMAGE" "$work/OpenXcom3D.AppImage"
 chmod +x "$work/OpenXcom3D.AppImage"
-out=$(cd "$work" && env -u XDG_DATA_HOME -u XDG_CONFIG_HOME -u XDG_STATE_HOME HOME="$work/userhome" APPIMAGE_EXTRACT_AND_RUN=1 ./OpenXcom3D.AppImage 2>&1); code=$?
+run_appimage() (
+	cd "$work" || exit 1
+	env -u XDG_DATA_HOME -u XDG_CONFIG_HOME -u XDG_STATE_HOME HOME="$work/userhome" \
+		APPIMAGE_EXTRACT_AND_RUN=1 ./OpenXcom3D.AppImage "$@"
+)
+out=$(run_appimage 2>&1); code=$?
 [ $code = 1 ] && echo "$out" | grep -q "needs the data of the original game"
 check $? "the AppImage without game data says where it goes (exit $code)"
 [ $code = 1 ] || echo "$out"
 [ -f "$work/userhome/.local/share/openxcom3d/mods/OpenXcom3D/metadata.yml" ] && [ -f "$work/userhome/.config/openxcom3d/options.cfg" ]
 check $? "the AppImage put the mod in its profile and the starting options in its config folder"
+
+# An empty game directory gets the launcher past discovery. The engine exits
+# at -version, before it needs any original data or a display.
+template=controller_neptune_oxc3d_deck.vdf
+templates="$work/userhome/.local/share/Steam/controller_base/templates"
+mkdir -p "$templates" "$work/userhome/.local/share/openxcom3d/UFO"
+run_appimage --steam-deck -version && [ -s "$templates/$template" ] &&
+	expected=$(sha256sum < "$R/steamdeck/$template") &&
+	[ "$(sha256sum < "$templates/$template")" = "$expected" ]
+check $? "the AppImage installs the archive's Steam Deck template"
+echo custom > "$templates/$template"
+run_appimage --steam-deck -version && [ "$(cat "$templates/$template")" = custom ]
+check $? "the AppImage preserves a customized Steam Deck template"
 
 [ $failures = 0 ] || { echo "$failures check(s) failed"; exit 1; }
 echo "all checks passed"

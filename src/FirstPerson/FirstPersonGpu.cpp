@@ -1755,6 +1755,14 @@ void FirstPersonGpu::beforeWindow()
 		return;
 	}
 	done = true;
+	// A GL window can still be displaying CPU-rendered frames. Record the
+	// selected renderer before any driver checks, even when no GPU is opened.
+	const char *deck = getenv("OXC3D_DECK_PROFILE");
+	if (deck && *deck == '1')
+	{
+		Log(LOG_INFO) << "OpenXcom3D Deck: " << (Options::fpsRenderer == 1
+			? "GPU renderer requested" : "CPU renderer selected (render scale has no effect)");
+	}
 	windowLlvm = hasUsellvm(ownFlags());
 	if (windowLlvm || Options::fpsRenderer != 1 || getenv("OPENXCOM3D_GPU_KEEP_ACO"))
 	{
@@ -1771,7 +1779,7 @@ void FirstPersonGpu::beforeWindow()
 		// On affected Mesa drivers both contexts need LLVM from the start.
 		// Switching only the renderer later breaks sharing for the first
 		// session, including on a Deck launched as a regular Linux desktop.
-		const char *deck = getenv("OXC3D_DECK_PROFILE"), *steam = getenv("SteamDeck");
+		const char *steam = getenv("SteamDeck");
 		const bool handheld = (deck && *deck == '1') || (steam && *steam == '1');
 		const char *direct = getenv("OPENXCOM3D_GPU_DIRECT");
 		if (!kept.empty() || !Screen::useOpenGL() || (direct && std::strcmp(direct, "0") == 0)

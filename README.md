@@ -62,7 +62,7 @@ If the main menu reports **Possible mixed install**, it found another engine or 
 | --- | --- |
 | Windows 10 or 11, 64-bit | Extract the Windows ZIP to an empty, writable folder and run `play.bat`. |
 | Linux, x86-64 | Make the AppImage executable, or unpack the Linux archive and run `./play.sh`. |
-| Steam Deck | In Desktop Mode, unpack the Linux archive and run `./play-deck.sh` once. |
+| Steam Deck | In Desktop Mode, unpack the Zen 2 Steam Deck ZIP or the Linux archive and run `./play-deck.sh` once. |
 | macOS 11 or later | Unpack the macOS ZIP and open `OpenXcom3D.app`. The app runs on Apple silicon and Intel Macs. |
 
 **On Steam Deck**, add `play-deck.sh` to Steam as a non-Steam game. In the shortcut’s **Controller Settings → Templates**, select **OpenXcom3D - Deck**. Press **Menu** to switch views. Walk with the left stick, look around with the right pad and give orders with the left pad. [Deck layout](docs/CONTROLLERS.md#steam-deck) · [Other controllers](https://b0realis.github.io/OpenXcom3D/play.html#controllers)

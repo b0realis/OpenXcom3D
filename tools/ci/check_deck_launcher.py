@@ -97,7 +97,13 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     expansion = launch("-load", "sea test.sav", screens=internal, command="play-twots.sh")
     assert value(expansion, "twots") == "true" and value(expansion, "load") == "sea test.sav"
     assert value(expansion, "displayWidth") == "1280"
-    assert (user / "steamdeck/twots/options.cfg").is_file() and not (user / "steamdeck/options.cfg").exists()
+    sea = user / "steamdeck/twots/options.cfg"
+    deck = user / "steamdeck/options.cfg"
+    assert sea.is_file() and not deck.exists()
+    # The stub never saves. A second attempt must still request the GPU
+    # until the engine writes its settings, independently for each profile.
+    assert value(launch("--twots", screens=internal), "fpsRenderer") == "1"
+    sea.write_text(starter + "  fpsRenderer: 0\n")
     assert "-geoscapeScale" not in launch("--twots", screens=internal)
     args = launch("-load", "two words.sav", screens=internal)
     assert "-twots" not in args
@@ -128,9 +134,10 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     assert value(args, "fpsViewResolution") == "2" and value(args, "fpsRenderScale") == "100"
     assert value(args, "fpsPixelSize") == "1" and value(args, "useOpenGLSmoothing") == "false"
     assert Path(value(args, "user")) == user and Path(value(args, "cfg")) == user / "steamdeck"
-    deck = user / "steamdeck/options.cfg"
     assert "id: piratez" in deck.read_text()
-    deck.write_text(starter + "  fpsMapCamera: 1\n  fpsRenderScale: 75\n  battleEdgeScroll: 0\n" + "\n" * 25)
+    assert value(launch(screens=internal), "fpsRenderer") == "1"
+    assert "-fpsRenderer" not in launch("--twots", screens=internal)
+    deck.write_text(starter + "  fpsRenderer: 0\n  fpsMapCamera: 1\n  fpsRenderScale: 75\n  battleEdgeScroll: 0\n" + "\n" * 25)
     # Each view keeps its own preference, even after docking and undocking.
     saved = deck.read_text() + "  geoscapeScale: 3\n  battlescapeScale: 4\n"
     deck.write_text(saved)
@@ -138,6 +145,7 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
         args = launch(screens=screens)
         assert value(args, "displayHeight") == height
         assert "-geoscapeScale" not in args and "-battlescapeScale" not in args
+        assert "-fpsRenderer" not in args
         assert deck.read_text() == saved
     assert "-fpsMapCamera" not in args and "fpsMapCamera: 1" in deck.read_text()
     assert "-fpsRenderScale" not in args and "fpsRenderScale: 75" in deck.read_text()
@@ -174,13 +182,15 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
         assert value(args, "fpsViewResolution") == "2" and value(args, "fpsIsoResolution") == "1"
         assert value(args, "fpsRenderScale") == "100"
         assert value(args, "battlescapeScale") == value(args, "geoscapeScale") == "3"
-        again = launch("--handheld", command="play.sh")
-        assert "-geoscapeScale" not in again and "-battlescapeScale" not in again
         profile = xdg / "cfg/openxcom3d"
         assert Path(value(args, "cfg")) == profile / "steamdeck"
         assert Path(value(args, "user")) == xdg / "data/openxcom3d"
         assert "active: true\n    id: xcom2" in (profile / "steamdeck/options.cfg").read_text()
         assert (profile / "options.cfg").read_bytes() == (defaults / "options.cfg").read_bytes()
+        assert value(launch("--handheld", command="play.sh"), "fpsRenderer") == "1"
+        (profile / "steamdeck/options.cfg").write_text(starter + "  fpsRenderer: 1\n")
+        again = launch("--handheld", command="play.sh")
+        assert "-geoscapeScale" not in again and "-battlescapeScale" not in again
         if not installed:
             defaults.rename(game / "appimage-test")
     print("DECK_LAUNCHER_OK desktop shortcut, handheld, external, forced modes, shared saves, private settings and Steam Input")
