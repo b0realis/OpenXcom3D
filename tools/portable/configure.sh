@@ -15,15 +15,23 @@
 set -e
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 P="$ROOT/tools/portable"
-B="$ROOT/OpenXcom/build"
-PREFIX="$B/portable/prefix"
+PREFIX="$ROOT/OpenXcom/build/portable/prefix"
 FLAGS="-ffile-prefix-map=$ROOT/OpenXcom/= -include $P/glibc_compat.h"
+# Share the portable libraries, never the game objects. Both Deck models
+# use Zen 2. Keep the same rounding as desktop x86 even when FMA is available.
+case ${1-linux} in
+    linux) B="$ROOT/OpenXcom/build" ;;
+    steamdeck)
+        B="$ROOT/OpenXcom/build-steamdeck"
+        FLAGS="$FLAGS -march=znver2 -mtune=znver2 -ffp-contract=off" ;;
+    *) echo "usage: $0 [linux|steamdeck]" >&2; exit 1 ;;
+esac
 [ -f "$PREFIX/lib/libSDL2-2.0.so.0" ] || { echo "build the libraries first: tools/portable/build_libs.sh"; exit 1; }
 mkdir -p "$B/portable"
 # the functions the linked-in C++ runtime asks of a newer glibc (linked in as an object)
 cc -O2 $FLAGS -c "$P/glibc_compat.c" -o "$B/portable/glibc_compat.o"
 # the build's own game finds the same libraries as a release (bin/../lib)
-ln -sfn portable/prefix/lib "$B/lib"
+ln -sfn "$PREFIX/lib" "$B/lib"
 cd "$B"
 # (-U: forget the system's SDL libraries found before; pkg-config sees only the bundled ones)
 PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" cmake .. \

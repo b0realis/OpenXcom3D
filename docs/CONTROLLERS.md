@@ -6,13 +6,15 @@ For a **Steam Controller**, add the game to Steam and select a **Gamepad** Steam
 
 ## Steam Deck
 
+Choose the **Steam Deck ZIP** for a native build tuned for the Zen 2 CPU in both LCD and OLED models. Extract into a fresh folder in Desktop Mode and add `play-deck.sh` to Steam. Leave Proton off. The standard Linux archive works on Deck too.
+
 The launcher picks the display resolution on each launch. Geoscape and Battlescape start at 2× handheld or 3× on a Full HD display. Set them independently in **Options → Video**. Your saved scales persist across restarts and display changes.
 
 **If 3DIso or first person slows down**, press **F7 twice** in battle. The Deck normally shows **GPU DIRECT**. If it shows **CPU**, lowering Render scale has no effect. Set **Options → 3D VIEW → Settings → Renderer** to **GPU**, confirm with **OK**, quit and reopen the same Deck shortcut. Check F7 again. **GPU READBACK** means the GPU is drawing but copies each frame back to the CPU.
 
-For a bug report, take the settings from the **Config folder** listed in `openxcom.log`. The Linux archive uses `user/steamdeck/options.cfg`. The AppImage normally uses `~/.config/openxcom3d/steamdeck/options.cfg`. For TWoTS, look in the `twots/` subfolder of that Deck profile. The desktop has its own settings.
+For a bug report, take the settings from the **Config folder** listed in `openxcom.log`. The Deck ZIP and Linux archive use `user/steamdeck/options.cfg`. The AppImage normally uses `~/.config/openxcom3d/steamdeck/options.cfg`. For TWoTS, look in the `twots/` subfolder of that Deck profile. The desktop has its own settings.
 
-Run `play-deck.sh` once from the Linux archive to install the template. With the **AppImage (1.21 and later)**, add it to Steam and put `--steam-deck` first in **Properties → Launch Options**. For TWoTS, use `--steam-deck --twots`. Launch once, then choose **OpenXcom3D - Deck** under the shortcut’s **Controller settings → Templates** and apply it.
+Run `play-deck.sh` once from the unpacked folder to install the template. With the **AppImage (1.21 and later)**, add it to Steam and put `--steam-deck` first in **Properties → Launch Options**. For TWoTS, use `--steam-deck --twots`. Launch once, then choose **OpenXcom3D - Deck** under the shortcut’s **Controller settings → Templates** and apply it.
 
 The launcher refreshes unmodified templates only. If a pad click does nothing or L5 releases the cursor, Steam may still be using an older layout. In **Edit Layout**, check that left pad click sends **A** and L5 sends **N**. Save a copy of your custom bindings before reapplying the template.
 

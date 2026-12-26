@@ -61,7 +61,7 @@ CHAPTERS = [
          ('Windows', 'Extract the whole Windows ZIP to a writable folder. Run play.bat from the extracted folder. Keep the launcher, bin and data folders together.'),
          ('Linux', 'Extract the x86-64 archive and run ./play.sh. For the single-file AppImage, make it executable and launch it. Use the archive for the play-deck.sh script.'),
          ('macOS', 'Unzip the universal build and open OpenXcom3D.app. If macOS blocks the first launch, verify the download and use Privacy & Security → Open Anyway. The package also includes game-specific launchers.'),
-         ('Steam Deck', 'In Desktop Mode, unpack the Linux archive and run ./play-deck.sh once. See the Steam Deck chapter before switching to Game Mode.'),
+         ('Steam Deck', 'In Desktop Mode, extract the Steam Deck ZIP into a new folder. Run ./play-deck.sh once. Use the native Linux build with Proton off.'),
          ('Original data', 'Let the launcher find your Steam installation. If it misses a game, supply a UFO or TFTD folder in the profile. GEODATA, GEOGRAPH and MAPS should be directly inside it.'),
          ('Mods', 'Place the extracted mod folder under mods in your profile. Check that metadata.yml is just inside the mod folder. Enable the matching game or mod and OpenXcom3D in the Mods screen.'),
          ('Upgrading', 'Back up your profile first. Start the new launcher once. If it creates a fresh profile, copy your campaign saves, reinstall the matching third-party mods and let the game create fresh settings. Keep the bundled OpenXcom3D files intact.'),

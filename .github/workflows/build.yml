@@ -1,8 +1,9 @@
-# The automatic builds: every push and pull request builds the three downloads the way the
+# The automatic builds: every push and pull request builds the downloads the way the
 # releases are made, and checks each where it will run.
 # - Linux: the tarball and the AppImage (tools/portable, tools/make_release.sh), built in a clean
 #   Ubuntu 26.04 as the releases are, then started on five distributions, from Rocky Linux 9
 #   (glibc 2.34, the oldest the release supports) to Arch.
+# - Steam Deck: a separate Zen 2 executable, checked from the ZIP on Arch Linux.
 # - Windows: the zip, built on Linux by the build guide's own commands (its "Windows zip on
 #   Linux" route), then checked on GitHub's Windows: the game starts, and play.bat finds Steam's
 #   libraries, links the data and starts the game (tools/ci/windows_zip_check.ps1).
@@ -34,10 +35,24 @@ concurrency:
 # minutes instead of GitHub's six hours)
 jobs:
   linux:
-    name: Linux release
+    name: ${{ matrix.label }} release
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     container: ubuntu:26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux
+            label: Linux
+            build: build
+            files: |
+              release/*.tar.gz
+              release/*.AppImage
+          - target: steamdeck
+            label: Steam Deck (Zen 2)
+            build: build-steamdeck
+            files: release/*-steamdeck-x86_64.zip
     steps:
       # The build tools, and the X11 and ALSA headers SDL2 is built with (the releases' SDL2 has
       # those backends: sdl2_features.sh checks it got the same, no more, no fewer)
@@ -55,16 +70,32 @@ jobs:
       - name: SDL2 has the releases' features
         run: sh tools/ci/sdl2_features.sh OpenXcom/build/portable/prefix/include/SDL2/SDL_config.h tools/ci/sdl2_linux_features.txt
       - name: Game
-        run: sh tools/portable/configure.sh && make -C OpenXcom/build -j4
-      - name: Tarball and AppImage
-        run: sh tools/make_release.sh
+        run: |
+          sh tools/portable/configure.sh ${{ matrix.target }}
+          make -C OpenXcom/${{ matrix.build }} -j4
+      - name: Package ${{ matrix.label }}
+        run: sh tools/make_release.sh ${{ matrix.target }}
       - uses: actions/upload-artifact@v7
         with:
-          name: linux-release
-          path: |
-            release/*.tar.gz
-            release/*.AppImage
+          name: ${{ matrix.target }}-release
+          path: ${{ matrix.files }}
+          if-no-files-found: error
           retention-days: 30
+
+  steamdeck-run:
+    name: Steam Deck ZIP and Steam Input on Arch Linux
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm libglvnd mesa unzip diffutils git
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: steamdeck-release
+          path: dl
+      - run: sh tools/ci/steamdeck_release_check.sh dl/*.zip
 
   linux-run:
     name: Linux release on ${{ matrix.image }}
@@ -187,7 +218,7 @@ jobs:
   draft-release:
     name: Draft release (tags)
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux-run, windows-run, macos]
+    needs: [linux-run, steamdeck-run, windows-run, macos]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
