@@ -660,6 +660,14 @@ def iso_hud_tour():
     return '\n'.join(out)
 
 
+RELEASE_121 = """<section id="release-121" class="sec gutter"><div class="col">
+<h2>1.21 · Through the sights</h2>
+<p>Face a gun emplacement in first person or look through a squadmate’s camera. Eight views show which way the barrels point. X-Piratez Imps keep both legs and the vent blades turn inside a fixed housing. Smoke in 3DIso takes less work to draw.</p>
+<p>Hover over the badges in the armour list. A silver shield marks normal armour. In X-Piratez, a blue helmet means sea gear and a yellow shield warns of a replacement. The white wing indicates flight or floating.</p>
+<p>On Steam Deck, press <b>F7</b> twice in battle. If it shows <b>CPU</b>, lowering Render scale has no effect. Set <b>Options → 3D VIEW → Settings → Renderer</b> to <b>GPU</b>, confirm with <b>OK</b> and restart from the same shortcut. Look for <b>GPU DIRECT</b>.</p>
+<p><a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.21">Downloads and full release notes</a> · <a href="#handheld">Steam Deck controls</a> · <a href="#speed">Reading F7</a></p>
+</div></section>"""
+
 RELEASE_120 = """<section id="release-120" class="sec gutter"><div class="col">
 <h2>1.20 · Into the swarm</h2>
 <figure><a href="img/gallery/into-the-swarm.png"><img src="img/gallery/into-the-swarm.png" width="2566" height="1606" loading="lazy" alt="Swarmids in The X-Com Files, divers among the ruins in TWoTS, Locusts on a TWoTS street and a chain reaction in X-Piratez’s Chem Town"></a>
@@ -799,6 +807,7 @@ def sections():
   <li><b>Esc &rarr; Options &rarr; 3D VIEW</b> has the settings and the keys, from the main menu or in a battle.</li>
 </ol>
 </div></section>''')
+    w(RELEASE_121)
     w(RELEASE_120)
     w(RELEASE_119)
     w(STYLES)
@@ -957,7 +966,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 .map-styles { max-width: 51rem; gap: 1rem; }
 .map-styles figure { max-width: 25rem; }
 .map-styles figcaption b { display: block; color: var(--gold); }
-#release-120 p { max-width: 49rem; }
+#release-121 p, #release-120 p { max-width: 49rem; }
 .iso-shots img { image-rendering: auto; } /* Keep Display-resolution captures smooth when scaled down. */
 .iso-hud-scroll { overflow-x: auto; }
 .iso-hud-frame { min-width: 46rem; padding: 0.25rem 0.25rem 2.1rem; }

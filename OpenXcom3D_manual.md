@@ -2,7 +2,7 @@
 
 **Oxce3D** is the official short name. Use **OpenXcom3D** when selecting the mod or looking for its folders.
 
-**Version 1.21 in development** · [Latest stable download](https://github.com/b0realis/OpenXcom3D/releases/latest) · [Tested mods and setup notes](docs/mods/README.md)
+**Version 1.21** · [Latest stable download](https://github.com/b0realis/OpenXcom3D/releases/latest) · [Tested mods and setup notes](docs/mods/README.md)
 
 OpenXcom3D is **OpenXcom Extended (OXCE)** with a first-person 3D battlescape. An engine add-on (`src/FirstPerson/`, with small hooks in the core) provides the view and a data mod (`OpenXcom3D`) switches it on.
 
@@ -1400,7 +1400,13 @@ What `FirstPersonView` draws:
 
 ## 11. Version history
 
-### 1.21 · In development
+### 1.21 (2026-12-26) · Through the sights
+
+[Release notes and downloads](docs/releases/v1.21.md). Gun emplacements have eight first-person views. X-Piratez Imps and animated vents keep their shapes at eye level. 3DIso reuses smoke frames and handles quick floor changes more smoothly. Cameras and doors respect squad visibility.
+
+In the armour list, hover over a badge for details. The silver shield means normal armour. In X-Piratez a blue helmet marks sea equipment and a yellow shield warns of a replacement. A white wing indicates flight or floating.
+
+The AppImage includes the Steam Deck controller template. Use `--steam-deck` first in Steam Launch Options. If F7 shows CPU in battle, select GPU in **3D VIEW → Settings → Renderer**, save and restart from the same shortcut. See the [Deck guide](docs/CONTROLLERS.md#steam-deck) for profile locations.
 
 The [battle gallery](docs/mods/README.md) records the games and mods tested in first person and rotated 3DIso, including the setup fix for UNEXCOM 1.5.2 and the asset notes for Bureau 11.
 

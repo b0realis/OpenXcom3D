@@ -38,7 +38,7 @@ CHAPTERS = [
          ('On the ground', 'A walkway in Chem Town can pass above a second route through the same map square. Rotate 3DIso to find the support columns. From the walkway, switch to first person to look down through the gaps.'),
          ('From the bridge', 'In a large room, switch to the map to check which crew member is looking where. Return to the same pirate with V. If the floor below is hard to read, change levels before planning the route.'),
          ('Installation', 'Use your own UFO data. Install X-Piratez as a separate campaign, follow the version notes from its author and enable OpenXcom3D for that campaign. This mod contains mature themes.'),
-     ], 'Start a separate save for each campaign. If you send a save with a report, include the precise mod version and any extra mods you enabled.', 'Bootypedia,Campaigns,Chem Town,Dioxine,Mods,X-Piratez'),
+     ], 'Hover over armour badges. A blue helmet marks sea gear, a yellow shield a replacement and a silver shield normal armour. A white wing means flight or floating.', 'Bootypedia,Campaigns,Chem Town,Dioxine,Mods,X-Piratez'),
     ('x-files', 'The X-Com Files',
      'On 26 December 1996, your new bureau has a small staff, a stack of strange reports and a direct line to the United Nations. The first invasion is still two years away.',
      'x-com-files.jpg', 'The globe emblem from The X-Com Files by Solarius Scorch and contributors, as featured on mod.io.', [
@@ -51,7 +51,7 @@ CHAPTERS = [
      'A splash on the suit. A stream of green bubbles. In Nord’s expansion for Terror from the Deep, the danger can linger after the shot. Bring a Chemical Neutralizer on the dive.',
      'twots-turtle.png', 'The Turtle from eight angles, one mount per row. Turn off Voxel units to see these sprites in first person.', [
          ('Your first dive', 'Install TFTD and check for mods/TWoTS/metadata.yml. On Mac the mods folder beside the app also works.'),
-         ('Start the game', 'Run Play-TWoTS.command on Mac, Play-TWoTS.bat on Windows or ./play-twots.sh on Linux. Add --twots to the AppImage or to ./play-deck.sh on Deck.'),
+         ('Start the game', 'Run Play-TWoTS.command on Mac, Play-TWoTS.bat on Windows or ./play-twots.sh on Linux. Use --twots for the AppImage or --steam-deck --twots on Deck.'),
          ('Acid on the suit', 'With particles on, look for a splash, then green droplets on land or bubbles underwater. The neutralizer works underwater. A fatal coating can leave a charred body with Gore on.'),
          ('Infinite Gauss', 'XcomUtil can give the three original Gauss weapons unlimited ammo. The TWoTS automatic and sniper variants still need clips.'),
      ], 'The launcher keeps saves in xcom2-twots and settings in twots/options.cfg. To continue an older campaign, copy its save into xcom2-twots.', 'Acid,Chemical Neutralizer,Infinite Gauss,TWoTS,Turtle'),
@@ -322,11 +322,11 @@ CHAPTERS = [
      'Resolution and render scale affect the amount of work needed for a frame. The Geoscape and Battlescape scales also affect the size of the interface. Check which setting you are changing.',
      'performance-panel.png', 'In this test, a frame averaged 24.1 ms and the slowest took 27 ms. Compare readings at the same spot in a save.', [
          ('Measure', 'Press F7 once for FPS, twice for details and again to hide it. The line sits below an open inset. MAX is the slowest frame in the sample. A large gap above the average can explain a hitch.'),
-         ('Renderer', 'GPU DIRECT presents from the graphics card. GPU READBACK copies the frame to the CPU. The last two readings show resolution and effective render scale.'),
+         ('Renderer', 'GPU DIRECT presents from the graphics card. GPU READBACK copies the frame to the CPU. Check resolution and actual scale. Render scale has no effect on CPU.'),
          ('GPU detail', 'Medium uses Display at 67% render scale. High uses 100% and adds lighting effects. If motion slows, try Auto or a lower render scale before reducing the interface size.'),
          ('Large battles', 'In X-Piratez’s Chem Town, linked explosions can slow the simulation even at lower resolutions. Leave Instant chain explosions off to spread the work across frames.'),
          ('Steam Deck', 'The launcher targets 1280×800 handheld or 1920×1080 with a Full HD primary display. Restart after docking. Use --handheld or --1080p to force the output.'),
-     ], 'Test a quiet turn and a busy one. If the dip is brief, include a save from just before it happens. A single average can hide a short pause.', 'Display,F7,FPS,Frame time,GPU,Performance,Render scale,Resolution,Steam Deck'),
+     ], 'On Deck, if F7 shows CPU, choose GPU under Options → 3D VIEW → Settings → Renderer. Confirm with OK, quit and reopen the same Deck shortcut. Look for GPU DIRECT.', 'Display,F7,FPS,Frame time,GPU,Performance,Render scale,Resolution,Steam Deck'),
     ('inside-oxce', 'One battle, three views',
      'Select a soldier on the map. Remember the time units, open a door, then press V. The door stays open and the same soldier has already paid for the action. That is the simplest way to see how OpenXcom3D fits together.',
      'stack', 'An order and the resulting change travel through the same running battle.', [
@@ -353,7 +353,7 @@ CHAPTERS = [
          ('Try it on Deck', 'Start at 1280 × 800 with Instant chain explosions off. Press F7 until frame time appears. A 16.7 ms frame corresponds to 60 FPS and a 33.3 ms frame to 30 FPS. Watch MAX for a brief stall.'),
      ], 'To report a hitch, keep the save from just before the chain and give the view, render scale, mod version and action that started it.', 'Chain explosions,Chem Town,F7,Frame time,Lighting,Performance,Smoke,X-Piratez'),
     ('handheld', 'Steam Deck',
-     'In Desktop Mode run play-deck.sh once, then add that script to Steam as a non-Steam game. In Controller settings → Templates, apply OpenXcom3D - Deck. Leave Controller support on and Controller layout on Auto.',
+     'Add play-deck.sh to Steam, or add the AppImage with --steam-deck first in Launch Options. Launch once, then apply OpenXcom3D - Deck in Controller settings → Templates. Leave Controller layout on Auto.',
      '', '', [
          ('Menu / View', 'Menu switches views. Tap View for Escape. Hold View to open the wheel, move the right stick and press A to confirm.'),
          ('Left pad', 'Touch for the wheel, slide to choose and click or press A to confirm. Lifting your finger keeps the selection. Click the centre or press B to cancel.'),
@@ -522,7 +522,7 @@ LINKS = {
     'x-files': [('The X-Com Files on mod.io', 'https://mod.io/g/openxcom/m/the-x-com-files'),
                 ('Author’s notes', 'https://github.com/SolariusScorch/XComFiles')],
     'inside-oxce': [('OpenXcom3D source', PROJECT), ('Engine patch', PROJECT + '/blob/main/openxcom3d.patch')],
-    'setup': [('OpenXcom3D 1.20 downloads', PROJECT + '/releases/tag/v1.20'),
+    'setup': [('OpenXcom3D 1.21 downloads', PROJECT + '/releases/tag/v1.21'),
               ('Installation guide', SITE + '#install')],
     'trouble': [('Issue tracker', PROJECT + '/issues'), ('Play guide', SITE)],
     'sources': [('UFO Defense manual', 'https://cdn.akamai.steamstatic.com/steam/apps/7760/manuals/x-com%20ufo%20defense%20manual.pdf#page=13'),
@@ -847,10 +847,10 @@ def manual(settings):
 
     def folio(number):
         return (f'<div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a>'
-                f'<span>Player manual &nbsp; / &nbsp; 1.20</span><strong>{number:02}</strong></div>')
+                f'<span>Player manual &nbsp; / &nbsp; 1.21</span><strong>{number:02}</strong></div>')
 
     parts.append(f'''<div class="sheet cover">
-<div class="cover-rail"><span>OpenXcom Extended</span><b>Field edition &nbsp; / &nbsp; 1.20</b></div>
+<div class="cover-rail"><span>OpenXcom Extended</span><b>Field edition &nbsp; / &nbsp; 1.21</b></div>
 <div class="cover-title"><div><div class="mast">OpenXcom<span>3D</span></div>
 <div class="cover-sub">Player manual</div></div>
 <img src="img/logo/openxcom3d_logo.png" alt="OpenXcom3D yellow alien emblem"></div>
@@ -867,7 +867,7 @@ def manual(settings):
 <div class="cover-platforms">Linux &nbsp; / &nbsp; Windows &nbsp; / &nbsp; macOS &nbsp; / &nbsp; Steam Deck</div>
 </div>''')
     parts.append(f'''<div class="sheet directory" id="manual-contents">
-<div class="bookline">OpenXcom3D <span>Player manual &nbsp; / &nbsp; 1.20</span></div>
+<div class="bookline">OpenXcom3D <span>Player manual &nbsp; / &nbsp; 1.21</span></div>
 <h2>Contents</h2>
 <p class="book-lead">Oxce3D is the official short name for OpenXcom3D. Start with <a href="#first-setup">Before your first battle</a>, then try <a href="#first-turn">Your first turn</a>. Find a symbol under Squad controls or look up an option in <a href="#option-index">Settings A–Z</a>.</p>
 <div class="book-actions"><a class="pdf-link" href="{PDF}">Download PDF · {page_count} pages</a>

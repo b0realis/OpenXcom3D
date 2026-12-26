@@ -10,7 +10,7 @@
 
 *My first OpenXcom3D screenshot. No armour, a rifle and a 40% snap shot.*
 
-*UFO: Enemy Unknown* (X-COM: UFO Defense, 1994) is perhaps the greatest game of all time. OpenXcom3D adds a first-person 3D battlescape to **OpenXcom Extended**: you can switch between the isometric map and your soldier's view at any moment, and walk, fight and die in it. The latest stable release is **[1.20 — Into the swarm](https://github.com/b0realis/OpenXcom3D/releases/latest)** for Linux, Windows, Steam Deck and macOS.
+*UFO: Enemy Unknown* (X-COM: UFO Defense, 1994) is perhaps the greatest game of all time. OpenXcom3D adds a first-person 3D battlescape to **OpenXcom Extended**: you can switch between the isometric map and your soldier's view at any moment, and walk, fight and die in it. The latest stable release is **[1.21 — Through the sights](https://github.com/b0realis/OpenXcom3D/releases/latest)** for Linux, Windows, Steam Deck and macOS.
 
 **Both games are supported,** *UFO: Enemy Unknown* and *X-COM: Terror From The Deep*, and the big mods built on OXCE run in it too (XPiratez is played and tested here).
 
@@ -73,7 +73,7 @@ If the game closes during **Preparing 3D**, try the same battle with **Options �
 
 ### Games and mods
 
-We tested **OpenXcom3D 1.21 in development** with both original games and all ten mod setups below. Each ran a battle, switched between 3DIso and first person, and reloaded a battle save. We tried both sprite and voxel units.
+We tested **OpenXcom3D 1.21** with both original games and all ten mod setups below. Each ran a battle, switched between 3DIso and first person, and reloaded a battle save. We tried both sprite and voxel units.
 
 **UNEXCOM 1.5.2** needs [a small Ufopaedia fix](docs/mods/README.md#unexcom). **Bureau 11** runs with [six asset errors](docs/mods/README.md#bureau-11). **Community Map Pack** needs [maps and routes from TFTD](docs/mods/README.md#community-map-pack). See the [mod screenshots](#mods-in-action) or [tested versions and setup instructions](docs/mods/README.md).
 
@@ -132,6 +132,7 @@ If you want to see what the lighting does, try throwing a flare down a dark stre
 
 [Latest release notes and downloads](https://github.com/b0realis/OpenXcom3D/releases/latest) · [Past releases](docs/releases) · [Full version history](OpenXcom3D_manual.md#11-version-history)
 
+- **[1.21 · Through the sights](docs/releases/v1.21.md)** — eight views of gun emplacements, new vehicle sprites, armour and flight badges, smoother 3DIso smoke, fixes for hidden movement and more reliable Steam Deck setup.
 - **[1.20 · Into the swarm](docs/releases/v1.20.md)** — individual insects in voxel swarms, new first-person artwork for vehicles and turrets, smoother chain reactions, a mouse command wheel and a printable manual. The [illustrated guide](https://b0realis.github.io/OpenXcom3D/play.html#release-120) shows the controls in action.
 - **[1.19 · polish & couch](docs/releases/v1.19.md)** — native Steam Deck support, faster first person and 3DIso, a steadier camera during long bursts and the first-person minimap.
 
@@ -267,7 +268,7 @@ Some of these are from the earliest builds. You can open any picture at full siz
 
 ## Mods in action
 
-Ten mod setups in the 1.21 development build. Select any image to open the full-size screenshot. The [battle gallery](docs/mods/README.md) has the tested versions, setup notes and a few more encounters.
+Ten mod setups tested during 1.21 development. Select any image to open the full-size screenshot. The [battle gallery](docs/mods/README.md) has the tested versions, setup notes and a few more encounters.
 
 [![A camouflaged Hind carrying the UNEXCOM squad between fields](https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/unexcom.png)](https://raw.githubusercontent.com/b0realis/OpenXcom3D/33aa5e7249d3c1a6035969b743f699061d61c73a/mods/v1.21/unexcom.png)
 
