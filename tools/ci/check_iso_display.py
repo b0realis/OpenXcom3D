@@ -67,5 +67,18 @@ if presentation:
         env.update(OPENXCOM3D_SHOT="1:frame.bmp", SDL_AUDIODRIVER="dummy")
         with tempfile.TemporaryDirectory() as output:
             run([str(binary), route, mode, str(source / "bin")], env=env, cwd=output)
+    # A migrated profile can request GL on a display which cannot open it.
+    # The dummy driver intentionally refuses both GL video modes.
+    env.pop("OPENXCOM3D_GPU_DIRECT", None)
+    env.update(SDL_VIDEODRIVER="dummy")
+    with tempfile.TemporaryDirectory() as output:
+        run([str(binary), "direct", "fallback", str(source / "bin")], env=env, cwd=output)
 else:
-    run([str(binary), str(root / "mod/OpenXcom3D/OpenXcom3D.rul"), str(source / "bin")], env=env)
+    with tempfile.TemporaryDirectory() as output:
+        # A copied portable profile can carry an older engine mod (#413).
+        for folder, version in (("standard", "current"), ("mods", "1.20-experimental-4")):
+            mod = Path(output) / folder / "OpenXcom3D"
+            mod.mkdir(parents=True)
+            (mod / "metadata.yml").write_text(f"name: OpenXcom3D\nversion: {version}\nmaster: '*'\n")
+            (mod / "OpenXcom3D.rul").write_text("firstPerson: {}\n")
+        run([str(binary), str(root / "mod/OpenXcom3D/OpenXcom3D.rul"), str(source / "bin"), output], env=env)

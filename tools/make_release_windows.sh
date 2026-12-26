@@ -61,7 +61,7 @@ https://github.com/mstorsjo/llvm-mingw):
   MinGW-w64 runtime                 its own permissive licences       mingw-w64-runtime-COPYING.txt
 TXT
 cp -r "$B/common" "$B/standard" "$R/data/"
-cp -r "$ROOT/OpenXcom/mod/OpenXcom3D" "$R/user/mods/OpenXcom3D"
+cp -r "$ROOT/OpenXcom/mod/OpenXcom3D" "$R/data/standard/OpenXcom3D"
 # the starter and the short read-me, with Windows line ends (cmd misreads a batch file without
 # them); play.bat writes the starting options the first time
 sed 's/$/\r/' "$ROOT/tools/windows/Play-TWoTS.bat" > "$R/Play-TWoTS.bat"

@@ -156,7 +156,7 @@ jobs:
           python3 install.py --from-source --portable --yes --ufo "$RUNNER_TEMP/UFO" --target "$P" --workdir "$RUNNER_TEMP/build" --jobs 4
           test -L "$P/user/UFO"
           "$P/play.sh" -version
-          test -f "$P/user/mods/OpenXcom3D/metadata.yml"
+          test -f "$P/data/standard/OpenXcom3D/metadata.yml"
           test -f "$P/user/options.cfg"
           test ! -e "$P/defaults"
           grep -q "$HOME/.local/share/openxcom3d/play.sh" "$HOME/.local/bin/openxcom3d"

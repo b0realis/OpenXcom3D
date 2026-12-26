@@ -36,6 +36,8 @@ Choose **New Battle**, select a soldier and press **V** to switch views. **C** o
 > [!CAUTION]
 > **Extract the whole archive into a new, empty folder.** Never unpack it over OpenXcom, OXCE, an older OpenXcom3D build or a mod bundle such as X-Piratez. Back up your profile first. If you already merged two installations, start again in a separate folder and keep the original files.
 
+For a new profile, transfer your campaign saves and reinstall the matching third-party mods. Let the game create `options.cfg` and the New Battle setup (`battle.cfg` in the campaign folder). In a working shared profile you can keep both. Portable releases from 1.21 load their own OpenXcom3D add-on from `data/standard` first, leaving old copies in `user/mods` untouched.
+
 You need your own copy of the original game data: *UFO: Enemy Unknown / X-COM: UFO Defense* and/or *X-COM: Terror From The Deep*, e.g. from Steam or GOG.
 
 Step by step, for each system: the [play guide](https://b0realis.github.io/OpenXcom3D/play.html) (the downloads on Linux, Windows, the Steam Deck and macOS, and where your game data goes) and the [build guide](https://b0realis.github.io/OpenXcom3D/) (compiling it).
@@ -81,7 +83,7 @@ The archive holds:
 bin/openxcom              the engine (OXCE 8.7.1 + OpenXcom3D)
 lib/                      the SDL libraries it comes with
 data/common, standard     OXCE's own data
-user/mods/OpenXcom3D      the mod
+data/standard/OpenXcom3D  the bundled mod
 user/options.cfg          a starting profile: UFO + OpenXcom3D, 1280x800 window
 play.sh                   starts the game (finds the game data, says what's missing)
 play-deck.sh              starts the Steam Deck profile, sharing this folder's saves and mods
@@ -226,7 +228,7 @@ play.bat                  starts the game (finds the game data, says what's miss
 bin\openxcom.exe          the engine (OXCE 8.7.1 + OpenXcom3D)
 bin\SDL.dll, SDL2.dll     SDL 1.2 (sdl12-compat) on SDL2
 data\common, standard     OXCE's own data
-user\mods\OpenXcom3D      the mod
+data\standard\OpenXcom3D  the bundled mod
 licenses\                 the licences of the libraries and of the compiler's runtime
 README-Windows.txt, README.md, OpenXcom3D_manual.md, openxcom3d.patch, LICENSE.txt
 ```
@@ -318,7 +320,7 @@ G=~/Games/OpenXcom3D
 mkdir -p $G/bin $G/data $G/user/mods
 cp build/bin/openxcom $G/bin/
 cp -r build/bin/common build/bin/standard $G/data/
-cp -r mod/OpenXcom3D $G/user/mods/
+cp -r mod/OpenXcom3D $G/data/standard/
 ln -s "$HOME/.local/share/Steam/steamapps/common/XCom UFO Defense/XCOM" $G/user/UFO   # elsewhere: its folder
 $G/bin/openxcom                        # finds its data (../data) and its profile (../user) by itself
 ```
@@ -338,7 +340,10 @@ cmake --build build -j 4
 G=~/Games/OpenXcom3D
 cp build/bin/openxcom $G/bin/
 cp -r build/bin/common build/bin/standard $G/data/
-rm -r $G/user/mods/OpenXcom3D && cp -r mod/OpenXcom3D $G/user/mods/
+if [ -d "$G/data/standard/OpenXcom3D" ]; then
+    mv "$G/data/standard/OpenXcom3D" "$(mktemp -d "$G/previous-mod.XXXXXX")/"
+fi
+cp -r mod/OpenXcom3D "$G/data/standard/"
 ```
 
 Your options, saves and links in `$G/user` stay.

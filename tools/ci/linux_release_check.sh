@@ -23,6 +23,8 @@ echo "on $(. /etc/os-release && echo "$PRETTY_NAME"), $(ldd --version 2>&1 | hea
 # The tarball: the game itself, then its starter
 tar xzf "$TARBALL" -C "$work"
 R=$(ls -d "$work"/OpenXcom3D-*-linux-x86_64)
+[ -f "$R/data/standard/OpenXcom3D/metadata.yml" ] && [ ! -e "$R/user/mods/OpenXcom3D" ]
+check $? "the portable add-on is independent of the user profile"
 out=$(LD_BIND_NOW=1 "$R/bin/openxcom" -version 2>&1); code=$?
 check $code "the game loads and says its version: $out"
 out=$(env -u XDG_DATA_HOME -u XDG_CONFIG_HOME -u XDG_STATE_HOME HOME="$work/userhome" sh "$R/play.sh" 2>&1); code=$?

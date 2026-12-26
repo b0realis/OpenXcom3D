@@ -64,7 +64,7 @@ CHAPTERS = [
          ('Steam Deck', 'In Desktop Mode, unpack the Linux archive and run ./play-deck.sh once. See the Steam Deck chapter before switching to Game Mode.'),
          ('Original data', 'Let the launcher find your Steam installation. If it misses a game, supply a UFO or TFTD folder in the profile. GEODATA, GEOGRAPH and MAPS should be directly inside it.'),
          ('Mods', 'Place the extracted mod folder under mods in your profile. Check that metadata.yml is just inside the mod folder. Enable the matching game or mod and OpenXcom3D in the Mods screen.'),
-         ('Upgrading', 'Back up your profile first. Start the new launcher once. If it creates a fresh profile, copy your campaign saves and install the matching mods. Leave the new mods/OpenXcom3D intact.'),
+         ('Upgrading', 'Back up your profile first. Start the new launcher once. If it creates a fresh profile, copy your campaign saves, reinstall the matching third-party mods and let the game create fresh settings. Keep the bundled OpenXcom3D files intact.'),
      ], '“Possible mixed install” means the launcher found another engine or extra game files in the release folder. OK only closes the message. Extract the package into a clean folder. Keep the old folder if it holds your original data.', 'AppImage,Downloads,Game data,Installation,Mixed install,Linux,macOS,Mods,Profiles,Upgrading,Windows'),
     ('profiles', 'Find your saves and mods',
      'The program, the original game data and your profile do different jobs. The profile is the part to keep when you replace the program.',

@@ -2742,6 +2742,12 @@ void FirstPersonMode::primeView(BattleUnit *unit)
 	// (3DIso on: everything for it too, behind this screen, the owner's word: its program, built with the rest, can take
 	// many seconds the first time; then its first frame, see below)
 	const bool isoFirst = Options::fpsIso && !isActive() && !feedWanted();
+	// A recovered session log can end between the turn-one autosave and the
+	// first frame, even when the OS supplied no stack trace.
+	if (first && someone)
+		Log(LOG_INFO) << "OpenXcom3D: preparing 3D, " << _save->getMapSizeX() << "x" << _save->getMapSizeY()
+			<< "x" << _save->getMapSizeZ() << ", " << _save->getUnits()->size() << " units, "
+			<< (Options::fpsVoxelUnits ? "voxels" : "sprites") << (isoFirst ? ", 3DIso" : "");
 	const int waitMs = !first ? 0 : isoFirst ? PrimeIsoCardWaitMs : PrimeCardWaitMs;
 	bool ready = false;
 	// How far the screen's bar is: the card's programs to CardShare (a driver building them all as they are made), then the
@@ -2813,6 +2819,7 @@ void FirstPersonMode::primeView(BattleUnit *unit)
 	// The view as the first click will have it: in full colour if 3D is laid into the display then (see think), from
 	// the middle of the soldier's tile at their eyes' height, the way they face (see updateCamera, aimHelmetCamera).
 	const auto frameBegan = std::chrono::steady_clock::now();
+	Log(LOG_INFO) << "OpenXcom3D: preparing the first GPU frame";
 	int width, height;
 	_view->setWantsTrueColor(Options::fpsTrueColor && canvasTargetWhen(true, width, height));
 	_view->setCameraUnit(unit);

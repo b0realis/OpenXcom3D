@@ -132,8 +132,9 @@ void FirstPersonMinimap::survey(SavedBattleGame &save, const Position &centre)
 			int mark = (memory >> shift) & 3;
 			if (observed || mark == Unseen)
 			{
-				if (!tile->getMapData(part) || (observed && tile->isUfoDoorOpen(part))) mark = Gap;
-				else mark = tile->isDoor(part) || tile->isUfoDoor(part) ? Door : Wall;
+				const MapData *face = tile->displayPart(part);
+				if (!face || (observed && tile->isUfoDoorOpen(part) && !tile->hiddenSlide(part))) mark = Gap;
+				else mark = face->isDoor() || face->isUFODoor() ? Door : Wall;
 			}
 			cell |= mark << shift;
 		};

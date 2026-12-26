@@ -48,7 +48,7 @@ static void checkFilters(bool direct)
 	check(!FirstPerson::beforeDisplay(), "CPU renderer forced GL");
 }
 
-static void checkFrame(bool direct, const std::string &data)
+static void checkFrame(bool direct, const std::string &data, bool fallback)
 {
 	// On X11 the SDL window requests the bundled application icon.
 	Options::setDataFolder(data + "/");
@@ -63,6 +63,13 @@ static void checkFrame(bool direct, const std::string &data)
 	check(SDL_Init(SDL_INIT_VIDEO) == 0, "SDL video unavailable");
 	SDL_WM_SetCaption("Oxce3D presentation test", nullptr);
 	Screen screen;
+	if (fallback)
+	{
+		check(!Screen::useOpenGL() && screen.getWidth()==w && screen.getHeight()==h, "GL refusal lost the software display");
+		screen.resetDisplay(false);
+		check(!Screen::useOpenGL() && Options::fpsRenderer==1, "Software retry changed renderer preferences");
+		return;
+	}
 	check(Screen::useOpenGL() && Options::useOpenGL == !direct, "GL output unavailable or filter changed");
 	FirstPersonGpu::noteWindowContext();
 	check(FirstPersonGpu::windowContextCurrent() == direct, "Unexpected window sharing");
@@ -141,7 +148,8 @@ int main(int argc, char **argv)
 		check(argc == 4, "Expected route, test mode and engine data directory");
 		const bool direct = std::string(argv[1]) == "direct";
 		checkFilters(direct);
-		if (std::string(argv[2]) == "frame") checkFrame(direct, argv[3]);
+		const std::string mode(argv[2]);
+		if (mode == "frame" || mode == "fallback") checkFrame(direct, argv[3], mode == "fallback");
 		std::cout << "PASS presentation " << argv[1] << " " << argv[2] << "\n";
 	}
 	catch (const std::exception &error)

@@ -27104,7 +27104,7 @@ index 2d58c0316..0a950f38e 100644
  	{
  		sprite->blitNShade(_dest, x, y, 16);
 diff --git a/src/Battlescape/Map.cpp b/src/Battlescape/Map.cpp
-index 3665cd199..5fa6ddc22 100644
+index 3665cd199..0a6aba539 100644
 --- a/src/Battlescape/Map.cpp
 +++ b/src/Battlescape/Map.cpp
 @@ -17,6 +17,7 @@
@@ -27410,7 +27410,17 @@ index 3665cd199..5fa6ddc22 100644
  	refreshHiddenMovementBackground();
  	_message->initText(_game->getMod()->getFont("FONT_BIG"), _game->getMod()->getFont("FONT_SMALL"), _game->getLanguage());
  	_message->setText(_game->getLanguage()->getString("STR_HIDDEN_MOVEMENT"), _game->getLanguage()->getString("STR_THINKING"));
-@@ -488,6 +656,7 @@ int getShadePulseForFrame(int shade, int frame)
+@@ -422,7 +590,8 @@ int Map::getWallShade(TilePart part, Tile* tileFrot)
+ 	}
+ 	if (part)
+ 	{
+-		if ((tileFrot->isDoor(part) || tileFrot->isUfoDoor(part)) && tileFrot->isDiscovered(part))
++		const MapData *wall = tileFrot->displayPart(part);
++		if (wall && (wall->isDoor() || wall->isUFODoor()) && tileFrot->isDiscovered(part))
+ 		{
+ 			Position offset =
+ 				part == O_NORTHWALL ? Position(1,0,0) :
+@@ -488,6 +657,7 @@ int getShadePulseForFrame(int shade, int frame)
   */
  void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Position currTileScreenPosition, bool topLayer, BattleUnit* movingUnit)
  {
@@ -27418,7 +27428,7 @@ index 3665cd199..5fa6ddc22 100644
  	const int tileFoorWidth = 32;
  	const int tileFoorHeight = 16;
  	const int tileHeight = 40;
-@@ -497,10 +666,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -497,10 +667,26 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  		return;
  	}
  	BattleUnit* bu = unitTile->getOverlappingUnit(_save, TUO_ALWAYS);
@@ -27446,7 +27456,7 @@ index 3665cd199..5fa6ddc22 100644
  	{
  		if (bu != unitTile->getUnit())
  		{
-@@ -726,9 +911,126 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -726,9 +912,126 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
  	{
  		shade = std::min(+NIGHT_VISION_SHADE, shade);
  	}
@@ -27573,7 +27583,7 @@ index 3665cd199..5fa6ddc22 100644
  /**
   * Draw the terrain.
   * Keep this function as optimised as possible. It's big to minimise overhead of function calls.
-@@ -736,6 +1038,17 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
+@@ -736,6 +1039,17 @@ void Map::drawUnit(UnitSprite &unitSprite, Tile *unitTile, Tile *currTile, Posit
   */
  void Map::drawTerrain(Surface *surface)
  {
@@ -27591,7 +27601,7 @@ index 3665cd199..5fa6ddc22 100644
  	_isAltPressed = _game->isAltPressed(true);
  	_isCtrlPressed = _game->isCtrlPressed(true);
  	int frameNumber = 0;
-@@ -758,8 +1071,44 @@ void Map::drawTerrain(Surface *surface)
+@@ -758,8 +1072,44 @@ void Map::drawTerrain(Surface *surface)
  
  	NumberText *_numWaypid = 0;
  
@@ -27637,7 +27647,7 @@ index 3665cd199..5fa6ddc22 100644
  	{
  		int part = _projectile->getItem() ? 0 : BULLET_SPRITES-1;
  		for (int i = 0; i <= part; ++i)
-@@ -788,12 +1137,30 @@ void Map::drawTerrain(Surface *surface)
+@@ -788,12 +1138,30 @@ void Map::drawTerrain(Surface *surface)
  		// if the projectile is outside the viewport - center it back on it
  		_camera->convertVoxelToScreen(_projectile->getPosition(), &bulletPositionScreen);
  
@@ -27671,7 +27681,7 @@ index 3665cd199..5fa6ddc22 100644
  				if (_projectileInFOV)
  				{
  					_camera->setMapOffset(newCam);
-@@ -805,24 +1172,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -805,24 +1173,24 @@ void Map::drawTerrain(Surface *surface)
  				if (_launch)
  				{
  					_launch = false;
@@ -27702,7 +27712,7 @@ index 3665cd199..5fa6ddc22 100644
  				}
  			}
  			else
-@@ -831,24 +1198,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -831,24 +1199,24 @@ void Map::drawTerrain(Surface *surface)
  				do
  				{
  					enough = true;
@@ -27735,7 +27745,7 @@ index 3665cd199..5fa6ddc22 100644
  						enough = false;
  					}
  					_camera->convertVoxelToScreen(_projectile->getPosition(), &bulletPositionScreen);
-@@ -858,6 +1225,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -858,6 +1226,7 @@ void Map::drawTerrain(Surface *surface)
  		}
  	}
  
@@ -27743,7 +27753,7 @@ index 3665cd199..5fa6ddc22 100644
  	// get corner map coordinates to give rough boundaries in which tiles to redraw are
  	_camera->convertScreenToMap(0, 0, &beginX, &dummy);
  	_camera->convertScreenToMap(surface->getWidth(), 0, &dummy, &beginY);
-@@ -883,7 +1251,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -883,7 +1252,7 @@ void Map::drawTerrain(Surface *surface)
  
  	bool pathfinderTurnedOn = _save->getPathfinding()->isPathPreviewed();
  
@@ -27752,7 +27762,7 @@ index 3665cd199..5fa6ddc22 100644
  	{
  		_numWaypid = new NumberText(15, 15, 20, 30);
  		_numWaypid->setPalette(getPalette());
-@@ -897,6 +1265,35 @@ void Map::drawTerrain(Surface *surface)
+@@ -897,6 +1266,35 @@ void Map::drawTerrain(Surface *surface)
  
  	surface->lock();
  	const Position cameraPos = _camera->getMapOffset();
@@ -27788,7 +27798,7 @@ index 3665cd199..5fa6ddc22 100644
  	for (int itZ = beginZ; itZ <= endZ; itZ++)
  	{
  		bool topLayer = itZ == endZ;
-@@ -913,6 +1310,26 @@ void Map::drawTerrain(Surface *surface)
+@@ -913,6 +1311,26 @@ void Map::drawTerrain(Surface *surface)
  				if (screenPosition.x > -_spriteWidth && screenPosition.x < surface->getWidth() + _spriteWidth &&
  					screenPosition.y > -_spriteHeight && screenPosition.y < surface->getHeight() + _spriteHeight )
  				{
@@ -27815,7 +27825,7 @@ index 3665cd199..5fa6ddc22 100644
  					bool isUnitMovingNearby = movingUnit && positionInRangeXY(movingUnitPosition, mapPosition, 2);
  
  					if (tile->isDiscovered(O_FLOOR))
-@@ -936,7 +1353,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -936,7 +1354,7 @@ void Map::drawTerrain(Surface *surface)
  					tileColor = tile->getMarkerColor();
  
  					// Draw floor
@@ -27824,7 +27834,7 @@ index 3665cd199..5fa6ddc22 100644
  					if (tmpSurface)
  					{
  						if (tile->getObstacle(O_FLOOR))
-@@ -948,7 +1365,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -948,7 +1366,7 @@ void Map::drawTerrain(Surface *surface)
  					auto* unit = tile->getUnit();
  
  					// Draw cursor back
@@ -27833,7 +27843,7 @@ index 3665cd199..5fa6ddc22 100644
  					{
  						if (_camera->getViewLevel() == itZ)
  						{
-@@ -977,6 +1394,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -977,6 +1395,8 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -27842,7 +27852,7 @@ index 3665cd199..5fa6ddc22 100644
  					if (isUnitMovingNearby)
  					{
  						// special handling for a moving unit in background of tile.
-@@ -996,7 +1415,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -996,7 +1416,7 @@ void Map::drawTerrain(Surface *surface)
  					// Draw walls
  					{
  						// Draw west wall
@@ -27851,7 +27861,7 @@ index 3665cd199..5fa6ddc22 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_WESTWALL, tile);
-@@ -1006,7 +1425,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1006,7 +1426,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_WESTWALL), wallShade, false, _nvColor);
  						}
  						// Draw north wall
@@ -27860,7 +27870,7 @@ index 3665cd199..5fa6ddc22 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_NORTHWALL, tile);
-@@ -1016,7 +1435,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1016,7 +1436,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_NORTHWALL), wallShade, bool(tile->getSprite(O_WESTWALL)), _nvColor);
  						}
  						// Draw object
@@ -27869,7 +27879,7 @@ index 3665cd199..5fa6ddc22 100644
  						if (tmpSurface)
  						{
  							if (tile->isBackTileObject(O_OBJECT))
-@@ -1028,54 +1447,91 @@ void Map::drawTerrain(Surface *surface)
+@@ -1028,54 +1448,91 @@ void Map::drawTerrain(Surface *surface)
  							}
  						}
  						// draw an item on top of the floor (if any)
@@ -27995,7 +28005,7 @@ index 3665cd199..5fa6ddc22 100644
  					{
  						tmpSurface = nullptr;
  						BattleItem* item = _projectile->getItem();
-@@ -1122,52 +1578,20 @@ void Map::drawTerrain(Surface *surface)
+@@ -1122,52 +1579,20 @@ void Map::drawTerrain(Surface *surface)
  							// draw bullet on the correct tile
  							if (itX >= bulletLowX && itX <= bulletHighX && itY >= bulletLowY && itY <= bulletHighY)
  							{
@@ -28059,7 +28069,7 @@ index 3665cd199..5fa6ddc22 100644
  
  					//draw particle clouds
  					int pixelMaskArray[] = { 0, 2, 1, 3 };
-@@ -1177,6 +1601,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1177,6 +1602,7 @@ void Map::drawTerrain(Surface *surface)
  					const Uint8* const transparetPtr = _transparencies->data();
  
  					//draw particle clouds behind solder
@@ -28067,7 +28077,7 @@ index 3665cd199..5fa6ddc22 100644
  					for (const Particle& p : getVaporParticle(tile, 0))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1198,6 +1623,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1198,6 +1624,7 @@ void Map::drawTerrain(Surface *surface)
  						);
  					}
  
@@ -28075,7 +28085,7 @@ index 3665cd199..5fa6ddc22 100644
  					unit = tile->getUnit();
  					// Draw soldier from this tile, below or above
  					drawUnit(unitSprite, tile, tile, screenPosition, topLayer, isUnitMovingNearby ? movingUnit : nullptr);
-@@ -1221,7 +1647,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1221,7 +1648,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw smoke/fire
@@ -28084,7 +28094,7 @@ index 3665cd199..5fa6ddc22 100644
  					{
  						frameNumber = 0;
  						int shade = 0;
-@@ -1263,6 +1689,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1263,6 +1690,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					//draw particle clouds on front of solder
@@ -28092,7 +28102,7 @@ index 3665cd199..5fa6ddc22 100644
  					for (const Particle& p : getVaporParticle(tile, topLayer ? 3 : 1))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1285,7 +1712,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1285,7 +1713,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw Path Preview
@@ -28101,7 +28111,7 @@ index 3665cd199..5fa6ddc22 100644
  					{
  						if (itZ > 0 && tile->hasNoFloor(_save))
  						{
-@@ -1302,9 +1729,10 @@ void Map::drawTerrain(Surface *surface)
+@@ -1302,9 +1730,10 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -28113,7 +28123,7 @@ index 3665cd199..5fa6ddc22 100644
  						if (tmpSurface)
  						{
  							if (!tile->isBackTileObject(O_OBJECT))
-@@ -1317,6 +1745,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1317,6 +1746,7 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  					// Draw cursor front
@@ -28121,7 +28131,7 @@ index 3665cd199..5fa6ddc22 100644
  					if (_cursorType != CT_NONE && _selectorX > itX - _cursorSize && _selectorY > itY - _cursorSize && _selectorX < itX+1 && _selectorY < itY+1 && !_save->getBattleState()->getMouseOverIcons())
  					{
  						if (_camera->getViewLevel() == itZ)
-@@ -1336,230 +1765,33 @@ void Map::drawTerrain(Surface *surface)
+@@ -1336,230 +1766,33 @@ void Map::drawTerrain(Surface *surface)
  									frameNumber = 6; // red static crosshairs
  							}
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -28367,7 +28377,7 @@ index 3665cd199..5fa6ddc22 100644
  						}
  					}
  
-@@ -1570,7 +1802,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1570,7 +1803,7 @@ void Map::drawTerrain(Surface *surface)
  
  					for (const auto& waypoint : _waypoints)
  					{
@@ -28376,7 +28386,7 @@ index 3665cd199..5fa6ddc22 100644
  						{
  							if (waypXOff == 2 && waypYOff == 2)
  							{
-@@ -1598,7 +1830,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1598,7 +1831,8 @@ void Map::drawTerrain(Surface *surface)
  			}
  		}
  	}
@@ -28386,7 +28396,7 @@ index 3665cd199..5fa6ddc22 100644
  	{
  		if (_numWaypid)
  		{
-@@ -1622,7 +1855,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1622,7 +1856,7 @@ void Map::drawTerrain(Surface *surface)
  						if (!tile || !tile->isDiscovered(O_FLOOR) || tile->getPreview() == -1)
  							continue;
  						int adjustment = -tile->getTerrainLevel();
@@ -28395,7 +28405,7 @@ index 3665cd199..5fa6ddc22 100644
  						{
  							if (itZ > 0 && tile->hasNoFloor(_save))
  							{
-@@ -1640,28 +1873,28 @@ void Map::drawTerrain(Surface *surface)
+@@ -1640,28 +1874,28 @@ void Map::drawTerrain(Surface *surface)
  							}
  						}
  
@@ -28430,7 +28440,7 @@ index 3665cd199..5fa6ddc22 100644
  								{
  									// TU
  									_numWaypid->blitNShade(surface, screenPosition.x + 16 - off, screenPosition.y + (22 - adjustment), 0, false, mcolor);
-@@ -1676,7 +1909,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1676,7 +1910,7 @@ void Map::drawTerrain(Surface *surface)
  									_numWaypid->blitNShade(surface, screenPosition.x + 16 - off, screenPosition.y + (29 - adjustment), 0, false, mcolor);
  								}
  							}
@@ -28439,7 +28449,7 @@ index 3665cd199..5fa6ddc22 100644
  							{
  								// only Energy
  								_numWaypid->setValue(tile->getEnergyMarker());
-@@ -1695,10 +1928,10 @@ void Map::drawTerrain(Surface *surface)
+@@ -1695,10 +1929,10 @@ void Map::drawTerrain(Surface *surface)
  	}
  
  	auto* selectedUnit = _save->getSelectedUnit();
@@ -28451,7 +28461,7 @@ index 3665cd199..5fa6ddc22 100644
  		Position offset = calculateWalkingOffset(selectedUnit).ScreenOffset;
  		if (selectedUnit->isBigUnit())
  		{
-@@ -1709,63 +1942,43 @@ void Map::drawTerrain(Surface *surface)
+@@ -1709,63 +1943,43 @@ void Map::drawTerrain(Surface *surface)
  		{
  			offset.y -= 2;
  		}
@@ -28546,7 +28556,7 @@ index 3665cd199..5fa6ddc22 100644
  		}
  	}
  	delete _numWaypid;
-@@ -1807,7 +2020,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1807,7 +2021,7 @@ void Map::drawTerrain(Surface *surface)
  			}
  			_flashScreen = false;
  		}
@@ -28555,7 +28565,7 @@ index 3665cd199..5fa6ddc22 100644
  		{
  			for (const auto* explosion : _explosions)
  			{
-@@ -1834,6 +2047,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1834,6 +2048,8 @@ void Map::drawTerrain(Surface *surface)
  		}
  	}
  
@@ -28564,7 +28574,7 @@ index 3665cd199..5fa6ddc22 100644
  	surface->unlock();
  }
  
-@@ -2022,6 +2237,7 @@ void Map::mouseOver(Action *action, State *state)
+@@ -2022,6 +2238,7 @@ void Map::mouseOver(Action *action, State *state)
  void Map::setSelectorPosition(int mx, int my)
  {
  	int oldX = _selectorX, oldY = _selectorY;
@@ -28572,7 +28582,7 @@ index 3665cd199..5fa6ddc22 100644
  
  	_camera->convertScreenToMap(mx, my + _spriteHeight/4, &_selectorX, &_selectorY);
  
-@@ -2302,7 +2518,7 @@ int Map::getTerrainLevel(const Position& pos, int size) const
+@@ -2302,7 +2519,7 @@ int Map::getTerrainLevel(const Position& pos, int size) const
  void Map::setCursorType(CursorType type, int size)
  {
  	// reset cursor indicator cache
@@ -28581,7 +28591,7 @@ index 3665cd199..5fa6ddc22 100644
  	_cacheIsCtrlPressed = false;
  	_cacheCursorPosition = TileEngine::invalid;
  	_cacheHasLOS = -1;
-@@ -2323,6 +2539,36 @@ CursorType Map::getCursorType() const
+@@ -2323,6 +2540,36 @@ CursorType Map::getCursorType() const
  	return _cursorType;
  }
  
@@ -28618,7 +28628,7 @@ index 3665cd199..5fa6ddc22 100644
  /**
   * Puts a projectile sprite on the map.
   * @param projectile Projectile to place.
-@@ -2330,12 +2576,88 @@ CursorType Map::getCursorType() const
+@@ -2330,12 +2577,88 @@ CursorType Map::getCursorType() const
  void Map::setProjectile(Projectile *projectile)
  {
  	_projectile = projectile;
@@ -28707,7 +28717,7 @@ index 3665cd199..5fa6ddc22 100644
  /**
   * Gets the current projectile sprite on the map.
   * @return Projectile or 0 if there is no projectile sprite on the map.
-@@ -2432,7 +2754,7 @@ void Map::scrollKey()
+@@ -2432,7 +2755,7 @@ void Map::scrollKey()
   */
  void Map::fadeShade()
  {
@@ -28716,7 +28726,7 @@ index 3665cd199..5fa6ddc22 100644
  	if ((_nightVisionOn && !hold) || (!_nightVisionOn && hold))
  	{
  		_nvColor = Options::oxceNightVisionColor;
-@@ -2463,6 +2785,19 @@ void Map::fadeShade()
+@@ -2463,6 +2786,19 @@ void Map::fadeShade()
  	}
  }
  
@@ -28736,7 +28746,7 @@ index 3665cd199..5fa6ddc22 100644
  /**
   * Gets a list of waypoints on the map.
   * @return A list of waypoints.
-@@ -2555,6 +2890,10 @@ int Map::getIconWidth() const
+@@ -2555,6 +2891,10 @@ int Map::getIconWidth() const
   */
  int Map::getSoundAngle(const Position& pos) const
  {
@@ -28747,7 +28757,7 @@ index 3665cd199..5fa6ddc22 100644
  	int midPoint = getWidth() / 2;
  	Position relativePosition;
  
-@@ -2599,6 +2938,18 @@ bool Map::getBlastFlash() const
+@@ -2599,6 +2939,18 @@ bool Map::getBlastFlash() const
  	return _flashScreen;
  }
  
@@ -29042,6 +29052,19 @@ index 490a43774..6d3ed3d24 100644
  
  
  	// make an explosion action
+diff --git a/src/Battlescape/MiniMapView.cpp b/src/Battlescape/MiniMapView.cpp
+index 33f25689f..5bc5fefd4 100644
+--- a/src/Battlescape/MiniMapView.cpp
++++ b/src/Battlescape/MiniMapView.cpp
+@@ -103,7 +103,7 @@ void MiniMapView::draw()
+ 				}
+ 				for (int i = O_FLOOR; i < O_MAX; i++)
+ 				{
+-					MapData *data = t->getMapData((TilePart)i);
++					MapData *data = t->displayPart((TilePart)i);
+ 
+ 					if (data && data->getMiniMapIndex())
+ 					{
 diff --git a/src/Battlescape/Pathfinding.cpp b/src/Battlescape/Pathfinding.cpp
 index d8c617e83..e02cb3000 100644
 --- a/src/Battlescape/Pathfinding.cpp
@@ -30948,7 +30971,7 @@ index 067c7b3ba..dce2867b2 100644
  public:
  	/// Creates a new ProjectileFly class
 diff --git a/src/Battlescape/TileEngine.cpp b/src/Battlescape/TileEngine.cpp
-index 6e6846977..df7bb5cc9 100644
+index 6e6846977..aba0ba88b 100644
 --- a/src/Battlescape/TileEngine.cpp
 +++ b/src/Battlescape/TileEngine.cpp
 @@ -43,6 +43,7 @@
@@ -31384,7 +31407,18 @@ index 6e6846977..df7bb5cc9 100644
  }
  
  /**
-@@ -1531,6 +1628,28 @@ bool TileEngine::calculateUnitsInFOV(BattleUnit* unit, const Position eventPos,
+@@ -1497,7 +1594,9 @@ bool TileEngine::calculateUnitsInFOV(BattleUnit* unit, const Position eventPos,
+ 								&& !unit->hasVisibleUnit(bu))
+ 							{
+ 								unit->addToVisibleUnits(bu);
+-								unit->addToVisibleTiles(bu->getTile());
++								// Tile visibility belongs to the player. Enemy sight is kept
++								// separately in the observer's visible-unit list.
++								if (unit->getFaction() == FACTION_PLAYER) unit->addToVisibleTiles(bu->getTile());
+ 							}
+ 
+ 							if (unit->getFaction() != bu->getFaction())
+@@ -1531,6 +1630,28 @@ bool TileEngine::calculateUnitsInFOV(BattleUnit* unit, const Position eventPos,
  	return false;
  }
  
@@ -31413,7 +31447,7 @@ index 6e6846977..df7bb5cc9 100644
  /**
  * Calculates line of sight of tiles for a player controlled soldier.
  * If supplied with an event position differing from the soldier's position, it will only
-@@ -1575,7 +1694,24 @@ void TileEngine::calculateTilesInFOV(BattleUnit *unit, const Position eventPos,
+@@ -1575,7 +1696,25 @@ void TileEngine::calculateTilesInFOV(BattleUnit *unit, const Position eventPos,
  
  	//Variables for finding the tiles to test based on the view direction.
  	Position posTest;
@@ -31428,8 +31462,9 @@ index 6e6846977..df7bb5cc9 100644
 +		if (visited[index]) return;
 +		visited[index] = 1;
 +		Tile *tile = _save->getTile(index);
-+		if (!unit->addToVisibleTiles(tile)) return;
-+		tile->setVisible(+1);
++		// addToVisibleTiles owns the single reference that clearVisibleTiles
++		// releases. A second increment leaves the tile visible permanently.
++		if (!unit->addToVisibleTiles(tile) && tile->isDiscovered(O_FLOOR)) return;
 +		tile->setDiscovered(true, O_FLOOR);
 +
 +		// Walls to the east and south are visible from this tile too.
@@ -31439,7 +31474,7 @@ index 6e6846977..df7bb5cc9 100644
  	bool swap = (direction == 0 || direction == 4);
  	const int signX[8] = { +1, +1, +1, +1, -1, -1, -1, -1 };
  	const int signY[8] = { -1, -1, -1, +1, +1, +1, -1, -1 };
-@@ -1618,7 +1754,8 @@ void TileEngine::calculateTilesInFOV(BattleUnit *unit, const Position eventPos,
+@@ -1618,7 +1757,8 @@ void TileEngine::calculateTilesInFOV(BattleUnit *unit, const Position eventPos,
  
  						if (_save->getTile(posTest)) //inside map?
  						{
@@ -31449,7 +31484,7 @@ index 6e6846977..df7bb5cc9 100644
  							// large units have "4 pair of eyes"
  							int size = unit->getArmor()->getSize();
  							for (int xo = 0; xo < size; xo++)
-@@ -1626,31 +1763,7 @@ void TileEngine::calculateTilesInFOV(BattleUnit *unit, const Position eventPos,
+@@ -1626,31 +1766,7 @@ void TileEngine::calculateTilesInFOV(BattleUnit *unit, const Position eventPos,
  								for (int yo = 0; yo < size; yo++)
  								{
  									Position poso = posSelf + Position(xo, yo, 0);
@@ -31482,7 +31517,7 @@ index 6e6846977..df7bb5cc9 100644
  								}
  							}
  						}
-@@ -2121,7 +2234,8 @@ int TileEngine::checkVoxelExposure(Position *originVoxel, Tile *tile, BattleUnit
+@@ -2121,7 +2237,8 @@ int TileEngine::checkVoxelExposure(Position *originVoxel, Tile *tile, BattleUnit
  
  	// vector manipulation to make scan work in view-space
  	Position relPos = targetVoxel - *originVoxel;
@@ -31492,7 +31527,7 @@ index 6e6846977..df7bb5cc9 100644
  	int relX = floor(((float)relPos.y)*normal+0.5);
  	int relY = floor(((float)-relPos.x)*normal+0.5);
  
-@@ -2189,6 +2303,17 @@ bool TileEngine::canTargetUnit(Position *originVoxel, Tile *tile, Position *scan
+@@ -2189,6 +2306,17 @@ bool TileEngine::canTargetUnit(Position *originVoxel, Tile *tile, Position *scan
  
  	if (potentialUnit == excludeUnit) return false; //skip self
  
@@ -31510,7 +31545,7 @@ index 6e6846977..df7bb5cc9 100644
  	int targetMinHeight = targetVoxel.z - tile->getTerrainLevel();
  	targetMinHeight += potentialUnit->getFloatHeight();
  
-@@ -2207,7 +2332,8 @@ bool TileEngine::canTargetUnit(Position *originVoxel, Tile *tile, Position *scan
+@@ -2207,7 +2335,8 @@ bool TileEngine::canTargetUnit(Position *originVoxel, Tile *tile, Position *scan
  	}
  	// vector manipulation to make scan work in view-space
  	Position relPos = targetVoxel - *originVoxel;
@@ -31520,7 +31555,7 @@ index 6e6846977..df7bb5cc9 100644
  	int relX = floor(((float)relPos.y)*normal+0.5);
  	int relY = floor(((float)-relPos.x)*normal+0.5);
  
-@@ -2239,7 +2365,17 @@ bool TileEngine::canTargetUnit(Position *originVoxel, Tile *tile, Position *scan
+@@ -2239,7 +2368,17 @@ bool TileEngine::canTargetUnit(Position *originVoxel, Tile *tile, Position *scan
  			scanVoxel->y=targetVoxel.y + sliceTargets[j*2+1];
  			_trajectory.clear();
  			int test = calculateLineVoxel(*originVoxel, *scanVoxel, false, &_trajectory, excludeUnit);
@@ -31539,7 +31574,7 @@ index 6e6846977..df7bb5cc9 100644
  			{
  				for (int x = 0; x <= targetSize; ++x)
  				{
-@@ -2537,6 +2673,10 @@ bool TileEngine::checkReactionFire(BattleUnit *unit, const BattleAction &origina
+@@ -2537,6 +2676,10 @@ bool TileEngine::checkReactionFire(BattleUnit *unit, const BattleAction &origina
  			reactor = getReactor(spotters, unit);
  		}
  	}
@@ -31550,7 +31585,7 @@ index 6e6846977..df7bb5cc9 100644
  	return result;
  }
  
-@@ -2882,6 +3022,7 @@ bool TileEngine::tryReaction(ReactionScore *reaction, BattleUnit *target, const
+@@ -2882,6 +3025,7 @@ bool TileEngine::tryReaction(ReactionScore *reaction, BattleUnit *target, const
  				}
  				else
  				{
@@ -31558,7 +31593,7 @@ index 6e6846977..df7bb5cc9 100644
  					_save->getBattleGame()->statePushBack(new ProjectileFlyBState(_save->getBattleGame(), action));
  				}
  				return true;
-@@ -3141,33 +3282,42 @@ bool TileEngine::hitUnit(BattleActionAttack attack, BattleUnit *target, const Po
+@@ -3141,33 +3285,42 @@ bool TileEngine::hitUnit(BattleActionAttack attack, BattleUnit *target, const Po
  	{
  		return false;
  	}
@@ -31610,7 +31645,7 @@ index 6e6846977..df7bb5cc9 100644
  		}
  	}
  
-@@ -3229,7 +3379,7 @@ void TileEngine::hit(BattleActionAttack attack, Position center, int power, cons
+@@ -3229,7 +3382,7 @@ void TileEngine::hit(BattleActionAttack attack, Position center, int power, cons
  	}
  
  	voxelCheckFlush();
@@ -31619,7 +31654,7 @@ index 6e6846977..df7bb5cc9 100644
  	const int damage = type->getRandomDamage(power);
  	const int tileFinalDamage = type->getTileFinalDamage(type->getRandomDamageForTile(power, damage));
  	if (part >= V_FLOOR && part <= V_OBJECT)
-@@ -3271,6 +3421,11 @@ void TileEngine::hit(BattleActionAttack attack, Position center, int power, cons
+@@ -3271,6 +3424,11 @@ void TileEngine::hit(BattleActionAttack attack, Position center, int power, cons
  	else if (part == V_UNIT)
  	{
  		BattleUnit *bu = tile->getOverlappingUnit(_save);
@@ -31631,7 +31666,7 @@ index 6e6846977..df7bb5cc9 100644
  		if (bu && bu->getHealth() > 0)
  		{
  			int verticaloffset = 0;
-@@ -3280,9 +3435,18 @@ void TileEngine::hit(BattleActionAttack attack, Position center, int power, cons
+@@ -3280,9 +3438,18 @@ void TileEngine::hit(BattleActionAttack attack, Position center, int power, cons
  			}
  			const int sz = bu->getArmor()->getSize() * 8;
  			const Position target = bu->getPosition().toVoxel() + Position(sz,sz, bu->getFloatHeight() - tile->getTerrainLevel());
@@ -31651,7 +31686,7 @@ index 6e6846977..df7bb5cc9 100644
  			if (bu->getFire())
  			{
  				effectGenerated = 2;
-@@ -3293,6 +3457,7 @@ void TileEngine::hit(BattleActionAttack attack, Position center, int power, cons
+@@ -3293,6 +3460,7 @@ void TileEngine::hit(BattleActionAttack attack, Position center, int power, cons
  	if (terrainChanged || effectGenerated)
  	{
  		applyGravity(tile);
@@ -31659,7 +31694,7 @@ index 6e6846977..df7bb5cc9 100644
  		LightLayers layer = LL_ITEMS;
  		if (part == V_FLOOR && _save->getTile(tilePos - Position(0, 0, 1)))
  		{
-@@ -3448,6 +3613,7 @@ void TileEngine::explode(BattleActionAttack attack, Position center, int power,
+@@ -3448,6 +3616,7 @@ void TileEngine::explode(BattleActionAttack attack, Position center, int power,
  						}
  						for (auto* bi : toRemove)
  						{
@@ -31667,7 +31702,7 @@ index 6e6846977..df7bb5cc9 100644
  							_save->removeItem(bi);
  						}
  
-@@ -3512,6 +3678,7 @@ void TileEngine::explode(BattleActionAttack attack, Position center, int power,
+@@ -3512,6 +3681,7 @@ void TileEngine::explode(BattleActionAttack attack, Position center, int power,
  	// now detonate the tiles affected by explosion
  	if (type->ToTile > 0.0f)
  	{
@@ -31675,7 +31710,7 @@ index 6e6846977..df7bb5cc9 100644
  		for (auto& pair : tilesAffected)
  		{
  			if (detonate(pair.first, pair.second))
-@@ -4309,41 +4476,9 @@ int TileEngine::closeUfoDoors()
+@@ -4309,41 +4479,9 @@ int TileEngine::closeUfoDoors()
   */
  int TileEngine::calculateLineTile(Position origin, Position target, std::vector<Position> &trajectory)
  {
@@ -31720,7 +31755,7 @@ index 6e6846977..df7bb5cc9 100644
  }
  
  /**
-@@ -4360,6 +4495,15 @@ int TileEngine::calculateLineTile(Position origin, Position target, std::vector<
+@@ -4360,6 +4498,15 @@ int TileEngine::calculateLineTile(Position origin, Position target, std::vector<
  VoxelType TileEngine::calculateLineVoxel(Position origin, Position target, bool storeTrajectory, std::vector<Position> *trajectory, BattleUnit *excludeUnit, BattleUnit *excludeAllBut, bool onlyVisible)
  {
  	VoxelType result;
@@ -31736,7 +31771,7 @@ index 6e6846977..df7bb5cc9 100644
  	bool excludeAllUnits = false;
  	if (_save->isBeforeGame())
  	{
-@@ -4379,7 +4523,7 @@ VoxelType TileEngine::calculateLineVoxel(Position origin, Position target, bool
+@@ -4379,7 +4526,7 @@ VoxelType TileEngine::calculateLineVoxel(Position origin, Position target, bool
  			{
  				if (trajectory)
  				{ // store the position of impact
@@ -31745,7 +31780,7 @@ index 6e6846977..df7bb5cc9 100644
  				}
  				return true;
  			}
-@@ -4393,13 +4537,16 @@ VoxelType TileEngine::calculateLineVoxel(Position origin, Position target, bool
+@@ -4393,13 +4540,16 @@ VoxelType TileEngine::calculateLineVoxel(Position origin, Position target, bool
  			{
  				if (trajectory != 0)
  				{ // store the position of impact
@@ -31763,7 +31798,7 @@ index 6e6846977..df7bb5cc9 100644
  	if (hit)
  	{
  		return result;
-@@ -4422,6 +4569,10 @@ int TileEngine::calculateParabolaVoxel(Position origin, Position target, bool st
+@@ -4422,6 +4572,10 @@ int TileEngine::calculateParabolaVoxel(Position origin, Position target, bool st
  {
  	if (target == origin) return V_EMPTY;//just in case
  
@@ -31774,7 +31809,7 @@ index 6e6846977..df7bb5cc9 100644
  	int result = V_EMPTY;
  	Position lastPosition = origin;
  	Position nextPosition = lastPosition;
-@@ -4526,7 +4677,7 @@ bool TileEngine::isVoxelVisible(Position voxel)
+@@ -4526,7 +4680,7 @@ bool TileEngine::isVoxelVisible(Position voxel)
   * @param excludeAllBut If set, the only unit to be considered for ray hits.
   * @return The objectnumber(0-3) or unit(4) or out of map (5) or -1 (hit nothing).
   */
@@ -31783,7 +31818,7 @@ index 6e6846977..df7bb5cc9 100644
  {
  	if (voxel.x < 0 || voxel.y < 0 || voxel.z < 0) //preliminary out of map
  	{
-@@ -4552,8 +4703,20 @@ VoxelType TileEngine::voxelCheck(Position voxel, BattleUnit *excludeUnit, bool e
+@@ -4552,8 +4706,20 @@ VoxelType TileEngine::voxelCheck(Position voxel, BattleUnit *excludeUnit, bool e
  		_cacheTileBelow = tileBelow;
   	}
  
@@ -31804,7 +31839,7 @@ index 6e6846977..df7bb5cc9 100644
  		return V_EMPTY;
  	}
  
-@@ -4584,12 +4747,21 @@ VoxelType TileEngine::voxelCheck(Position voxel, BattleUnit *excludeUnit, bool e
+@@ -4584,12 +4750,21 @@ VoxelType TileEngine::voxelCheck(Position voxel, BattleUnit *excludeUnit, bool e
  		}
  	}
  
@@ -31826,7 +31861,7 @@ index 6e6846977..df7bb5cc9 100644
  			Position tilepos;
  			Position unitpos = unit->getPosition();
  			int terrainHeight = 0;
-@@ -5143,6 +5315,7 @@ Tile *TileEngine::applyGravity(Tile *t)
+@@ -5143,6 +5318,7 @@ Tile *TileEngine::applyGravity(Tile *t)
  		}
  		if (t != rt)
  		{
@@ -31834,7 +31869,7 @@ index 6e6846977..df7bb5cc9 100644
  			rt->addItem(bi, bi->getSlot());
  		}
  	}
-@@ -5383,7 +5556,13 @@ bool TileEngine::validMeleeRange(Position pos, int direction, BattleUnit *attack
+@@ -5383,7 +5559,13 @@ bool TileEngine::validMeleeRange(Position pos, int direction, BattleUnit *attack
  						Position originVoxel = Position(origin->getPosition().toVoxel())
  							+ Position(8,8,attacker->getHeight() + attacker->getFloatHeight() - 4 -origin->getTerrainLevel() + meleeOriginVoxelVerticalOffset);
  						Position targetVoxel;
@@ -31849,7 +31884,7 @@ index 6e6846977..df7bb5cc9 100644
  						{
  							if (dest)
  							{
-@@ -5705,11 +5884,26 @@ bool TileEngine::validateThrow(BattleAction &action, Position originVoxel, Posit
+@@ -5705,11 +5887,26 @@ bool TileEngine::validateThrow(BattleAction &action, Position originVoxel, Posit
  	{
  		trajectory.clear();
  		test = calculateParabolaVoxel(originVoxel, targetVoxel, true, &trajectory, action.actor, curvature, Position(0,0,0));
@@ -31877,7 +31912,7 @@ index 6e6846977..df7bb5cc9 100644
  		{
  			if (voxelType)
  			{
-@@ -5867,6 +6061,8 @@ Position TileEngine::getOriginVoxel(BattleAction &action, Tile *tile)
+@@ -5867,6 +6064,8 @@ Position TileEngine::getOriginVoxel(BattleAction &action, Tile *tile)
  					originVoxel.z--;
  				}
  				originVoxel.z -= 4;
@@ -31886,7 +31921,7 @@ index 6e6846977..df7bb5cc9 100644
  			}
  		}
  		int direction = getDirectionTo(origin, action.target);
-@@ -5891,6 +6087,15 @@ Position TileEngine::getOriginVoxel(BattleAction &action, Tile *tile)
+@@ -5891,6 +6090,15 @@ Position TileEngine::getOriginVoxel(BattleAction &action, Tile *tile)
  			originVoxel.y += ((2 * dirYshift[direction] + dirYshift[(direction + 1) % 8]) * action.actor->getArmor()->getSize() + 1) / 3;
  			break;
  		};
@@ -32767,7 +32802,7 @@ index 599d9a24f..82f747b32 100644
  
  } //namespace OpenXcom
 diff --git a/src/Battlescape/UnitWalkBState.cpp b/src/Battlescape/UnitWalkBState.cpp
-index bc5f08f46..e31a5080d 100644
+index bc5f08f46..9109f9d6b 100644
 --- a/src/Battlescape/UnitWalkBState.cpp
 +++ b/src/Battlescape/UnitWalkBState.cpp
 @@ -33,6 +33,7 @@
@@ -32829,7 +32864,19 @@ index bc5f08f46..e31a5080d 100644
  			playMovementSound();
  			if (_parent->getSave()->isPreview())
  			{
-@@ -213,6 +239,11 @@ void UnitWalkBState::think()
+@@ -189,8 +215,9 @@ void UnitWalkBState::think()
+ 
+ 			if (!_parent->getMap()->getCamera()->isOnScreen(_unit->getPosition(), true, size, false) && _unit->getFaction() != FACTION_PLAYER && _unit->getVisible())
+ 				_parent->getMap()->getCamera()->centerOnPosition(_unit->getPosition());
+-			// if the unit changed level, camera changes level with
+-			_parent->getMap()->getCamera()->setViewLevel(_unit->getPosition().z);
++			// Following an unseen unit onto another floor gives away its move.
++			if (_unit->getVisible() || _parent->getSave()->getDebugMode())
++				_parent->getMap()->getCamera()->setViewLevel(_unit->getPosition().z);
+ 		}
+ 
+ 		// is the step finished?
+@@ -213,6 +240,11 @@ void UnitWalkBState::think()
  				}
  			}
  
@@ -32841,7 +32888,7 @@ index bc5f08f46..e31a5080d 100644
  			if (_unit->getFaction() != FACTION_PLAYER)
  			{
  				_unit->setVisible(false);
-@@ -519,6 +550,11 @@ void UnitWalkBState::postPathProcedures()
+@@ -519,6 +551,11 @@ void UnitWalkBState::postPathProcedures()
   */
  void UnitWalkBState::setNormalWalkSpeed()
  {
@@ -32853,7 +32900,7 @@ index bc5f08f46..e31a5080d 100644
  	if (_unit->getFaction() == FACTION_PLAYER)
  		_parent->setStateInterval(Options::battleXcomSpeed);
  	else
-@@ -531,6 +567,7 @@ void UnitWalkBState::setNormalWalkSpeed()
+@@ -531,6 +568,7 @@ void UnitWalkBState::setNormalWalkSpeed()
   */
  void UnitWalkBState::playMovementSound()
  {
@@ -33206,6 +33253,30 @@ index 101d6c2c9..b616d4883 100644
  	/// Searches the data folders and returns the full path for a data file
  	/// when given a relative path, like "units/zombie.pck".  returns the passed-in
  	/// filename if the file is not found
+diff --git a/src/Engine/FileMap.cpp b/src/Engine/FileMap.cpp
+index a74270b18..d5dfa61ff 100644
+--- a/src/Engine/FileMap.cpp
++++ b/src/Engine/FileMap.cpp
+@@ -1047,6 +1047,7 @@ void scanModDir(const std::string& dirname, const std::string& basename, bool pr
+ 		"Demigod_Difficulty_TFTD",
+ 		"Limit_Craft_Item_Capacities",
+ 		"Limit_Craft_Item_Capacities_TFTD",
++		"OpenXcom3D", // Portable releases keep their engine add-on out of the player's profile.
+ 		"OpenXCom_Unlimited_Waypoints",
+ 		"OpenXCom_Unlimited_Waypoints_TFTD",
+ 		"PSX_Static_Cydonia_Map",
+@@ -1156,6 +1157,11 @@ void scanModDir(const std::string& dirname, const std::string& basename, bool pr
+ 		mrec->modInfo.load(reader);
+ 		auto mri = ModsAvailable.find(mrec->modInfo.getId());
+ 		if (mri != ModsAvailable.end()) {
++			if (mri->first == "OpenXcom3D") {
++				Log(LOG_WARNING) << "OpenXcom3D: using v" << mri->second->modInfo.getVersion()
++					<< ", ignoring duplicate v" << mrec->modInfo.getVersion() << " in " << basename;
++				continue;
++			}
+ 			Log(LOG_ERROR) << log_ctx << "modId " << mrec->modInfo.getId() << " already mapped in, skipping " << mp_basename;
+ 			continue;
+ 		}
 diff --git a/src/Engine/FlcPlayer.cpp b/src/Engine/FlcPlayer.cpp
 index 11061b252..d26eb44ad 100644
 --- a/src/Engine/FlcPlayer.cpp
@@ -33994,7 +34065,7 @@ index a08796ced..d33c05593 100644
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
 +OPT SDLKey keyFpsNextFireMode, keyFpsModeSnap, keyFpsModeAimed, keyFpsModeAuto, keyFpsSwitchHand, keyFpsUp, keyFpsDown, keyFpsOpenDoor, keyFpsFlare, keyFpsFlight, keyFpsTurret, keyFpsJump, keyFpsEmergencyClimb, keyFpsNightVision, keyFpsAkimbo, keyFpsTurnLeft, keyFpsTurnRight, keyFpsHideHud, keyFpsLeanHold, keyFpsLeanLeftOwn, keyFpsLeanRightOwn, keyFpsZoom, keyFpsRange, keyFpsFlashlight, keyFpsNextMode, keyFpsSprint, keyFpsEnPassant, keyFpsShowFacing, keyFpsAkimboStyle, keyFpsGrabItem, keyFpsIsoToggle, keyFpsIsoArt, keyFpsIsoEffects, keyFpsIsoZoomIn, keyFpsIsoZoomOut, keyFpsIsoTurnLeft, keyFpsIsoTurnRight, keyFpsIsoTiltFlatter, keyFpsIsoTiltSteeper, keyFpsIsoReset, keyFpsIsoFree, keyFpsSafePath;
 diff --git a/src/Engine/Screen.cpp b/src/Engine/Screen.cpp
-index ae9083dcb..0a735c41a 100644
+index ae9083dcb..b0dae0a82 100644
 --- a/src/Engine/Screen.cpp
 +++ b/src/Engine/Screen.cpp
 @@ -17,6 +17,7 @@
@@ -34033,6 +34104,15 @@ index ae9083dcb..0a735c41a 100644
  	_baseWidth = Options::baseXResolution;
  	_baseHeight = Options::baseYResolution;
  }
+@@ -112,7 +118,7 @@ void Screen::makeVideoFlags()
+  * Initializes a new display screen for the game to render contents to.
+  * The screen is set up based on the current options.
+  */
+-Screen::Screen() : _baseWidth(ORIGINAL_WIDTH), _baseHeight(ORIGINAL_HEIGHT), _scaleX(1.0), _scaleY(1.0), _flags(0), _numColors(0), _firstColor(0), _pushPalette(false), _flickerFix(false)
++Screen::Screen() : _screen(nullptr), _baseWidth(ORIGINAL_WIDTH), _baseHeight(ORIGINAL_HEIGHT), _scaleX(1.0), _scaleY(1.0), _flags(0), _numColors(0), _firstColor(0), _pushPalette(false), _flickerFix(false)
+ {
+ 	_flickerFix = Options::oxceEnablePaletteFlickerFix;
+ 
 @@ -190,6 +196,12 @@ void Screen::handle(Action *action)
   */
  void Screen::flip()
@@ -34105,7 +34185,7 @@ index ae9083dcb..0a735c41a 100644
  	makeVideoFlags();
  
  	if (!_surface || (_surface->format->BitsPerPixel != _bpp ||
-@@ -350,10 +392,26 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -350,10 +392,28 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  	}
  	SDL_SetColorKey(_surface.get(), 0, 0); // turn off color key!
  
@@ -34118,13 +34198,15 @@ index ae9083dcb..0a735c41a 100644
 +	}
 +	// A 32-bit software window and a GL window can have identical dimensions
 +	// and depth. Switching between them still requires a new video mode.
-+	if (resetVideo || ((_flags ^ flagsBefore) & SDL_OPENGL) || _screen->format->BitsPerPixel != _bpp)
++	if (resetVideo || !_screen || ((_flags ^ flagsBefore) & SDL_OPENGL) || _screen->format->BitsPerPixel != _bpp)
  	{
  		Log(LOG_INFO) << "Attempting to set display to " << width << "x" << height << "x" << _bpp << "...";
  
 +#ifndef __NO_OPENGL
 +		// Release the screen and post-filter textures while their context is current.
-+		if (flagsBefore & SDL_OPENGL)
++		// A failed SDL_SetVideoMode leaves the requested GL flag set but no
++		// context. The software retry must not call GL cleanup in that case.
++		if (_screen && (flagsBefore & SDL_OPENGL))
 +		{
 +			FirstPerson::releaseDisplay();
 +			glOutput.term();
@@ -34133,7 +34215,16 @@ index ae9083dcb..0a735c41a 100644
  #if defined __linux__ || defined _WIN32 || defined  __CYGWIN__
  		// Workaround for segfault when switching to opengl
  		if ((oldFlags & SDL_OPENGL) != (_flags & SDL_OPENGL))
-@@ -374,7 +432,12 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -361,7 +421,7 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+ 			Uint8 cursor = 0;
+ 			char *_oldtitle = 0;
+ 			SDL_WM_GetCaption(&_oldtitle, NULL);
+-			std::string title(_oldtitle);
++			std::string title(_oldtitle ? _oldtitle : "");
+ 			SDL_QuitSubSystem(SDL_INIT_VIDEO);
+ 			SDL_InitSubSystem(SDL_INIT_VIDEO);
+ 
+@@ -374,7 +434,12 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  			SDL_SetCursor(SDL_CreateCursor(&cursor, &cursor, 1,1,0,0));
  		}
  #endif
@@ -34146,7 +34237,7 @@ index ae9083dcb..0a735c41a 100644
  		if (_screen == 0)
  		{
  			Log(LOG_ERROR) << SDL_GetError();
-@@ -384,11 +447,20 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -384,11 +449,20 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  			{
  				if (_flags & SDL_OPENGL)
  				{
@@ -34167,7 +34258,7 @@ index ae9083dcb..0a735c41a 100644
  		Log(LOG_INFO) << "Display set to " << getWidth() << "x" << getHeight() << "x" << (int)_screen->format->BitsPerPixel << ".";
  	}
  	else
-@@ -482,15 +554,14 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
+@@ -482,15 +556,14 @@ void Screen::resetDisplay(bool resetVideo, bool noShaders)
  #ifndef __NO_OPENGL
  		OpenGL::checkErrors = Options::checkOpenGLErrors;
  		glOutput.init(_baseWidth, _baseHeight);
@@ -34191,7 +34282,7 @@ index ae9083dcb..0a735c41a 100644
  #endif
  	}
  
-@@ -637,7 +708,7 @@ bool Screen::useOpenGL()
+@@ -637,7 +710,7 @@ bool Screen::useOpenGL()
  #ifdef __NO_OPENGL
  	return false;
  #else
@@ -58104,10 +58195,10 @@ index 000000000..64dbeaa9e
 +}
 diff --git a/src/FirstPerson/FirstPersonMinimap.cpp b/src/FirstPerson/FirstPersonMinimap.cpp
 new file mode 100644
-index 000000000..74129e162
+index 000000000..3dfbfd9ac
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMinimap.cpp
-@@ -0,0 +1,417 @@
+@@ -0,0 +1,418 @@
 +// GPL-3.0-or-later
 +#include "FirstPersonMinimap.h"
 +#include "../Engine/Options.h"
@@ -58242,8 +58333,9 @@ index 000000000..74129e162
 +			int mark = (memory >> shift) & 3;
 +			if (observed || mark == Unseen)
 +			{
-+				if (!tile->getMapData(part) || (observed && tile->isUfoDoorOpen(part))) mark = Gap;
-+				else mark = tile->isDoor(part) || tile->isUfoDoor(part) ? Door : Wall;
++				const MapData *face = tile->displayPart(part);
++				if (!face || (observed && tile->isUfoDoorOpen(part) && !tile->hiddenSlide(part))) mark = Gap;
++				else mark = face->isDoor() || face->isUFODoor() ? Door : Wall;
 +			}
 +			cell |= mark << shift;
 +		};
@@ -58586,10 +58678,10 @@ index 000000000..df1d9445b
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..cd7098d2b
+index 000000000..6a8d53410
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6402 @@
+@@ -0,0 +1,6409 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -61334,6 +61426,12 @@ index 000000000..cd7098d2b
 +	// (3DIso on: everything for it too, behind this screen, the owner's word: its program, built with the rest, can take
 +	// many seconds the first time; then its first frame, see below)
 +	const bool isoFirst = Options::fpsIso && !isActive() && !feedWanted();
++	// A recovered session log can end between the turn-one autosave and the
++	// first frame, even when the OS supplied no stack trace.
++	if (first && someone)
++		Log(LOG_INFO) << "OpenXcom3D: preparing 3D, " << _save->getMapSizeX() << "x" << _save->getMapSizeY()
++			<< "x" << _save->getMapSizeZ() << ", " << _save->getUnits()->size() << " units, "
++			<< (Options::fpsVoxelUnits ? "voxels" : "sprites") << (isoFirst ? ", 3DIso" : "");
 +	const int waitMs = !first ? 0 : isoFirst ? PrimeIsoCardWaitMs : PrimeCardWaitMs;
 +	bool ready = false;
 +	// How far the screen's bar is: the card's programs to CardShare (a driver building them all as they are made), then the
@@ -61405,6 +61503,7 @@ index 000000000..cd7098d2b
 +	// The view as the first click will have it: in full colour if 3D is laid into the display then (see think), from
 +	// the middle of the soldier's tile at their eyes' height, the way they face (see updateCamera, aimHelmetCamera).
 +	const auto frameBegan = std::chrono::steady_clock::now();
++	Log(LOG_INFO) << "OpenXcom3D: preparing the first GPU frame";
 +	int width, height;
 +	_view->setWantsTrueColor(Options::fpsTrueColor && canvasTargetWhen(true, width, height));
 +	_view->setCameraUnit(unit);
@@ -122445,10 +122544,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..07f775030
+index 000000000..47891de4b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,9429 @@
+@@ -0,0 +1,9443 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -129014,7 +129113,10 @@ index 000000000..07f775030
 +		const MapData *wallNow = tile->getMapData(part);
 +		const MapData *wallBefore = _wallsLastFrame[wall][index];
 +		_wallsLastFrame[wall][index] = wallNow;
-+		if (!wallBefore || wallBefore == wallNow || !wallBefore->isDoor() || wallBefore->isUFODoor() || !wallBefore->getDataset())
++		// Track the real transition once, but never replay a hidden swing
++		// when the squad later sees the door in its new position.
++		if (!wallBefore || wallBefore == wallNow || tile->displayPart(part) != wallNow
++			|| !wallBefore->isDoor() || wallBefore->isUFODoor() || !wallBefore->getDataset())
 +		{
 +			continue;
 +		}
@@ -129983,7 +130085,7 @@ index 000000000..07f775030
 +const MapData *FirstPersonView::shownPart(int index, Tile *tile, int part) const
 +{
 +	const FirstPerson::ChainHeldTile *held = _chainHeld.at(index);
-+	return held ? held->parts[part] : tile->getMapData((TilePart)part);
++	return held ? held->parts[part] : tile->displayPart((TilePart)part);
 +}
 +
 +/**
@@ -130083,7 +130185,7 @@ index 000000000..07f775030
 +		// at the view's own pace (UfoDoorTime) so it's seen sliding open. A closed UFO door
 +		// forgets when it last opened.
 +		const bool ufoWall = mapData->isUFODoor() && (part == O_WESTWALL || part == O_NORTHWALL);
-+		const bool cutout = ufoWall && tile->isUfoDoorOpen((TilePart)part);
++		const bool cutout = ufoWall && tile->isUfoDoorOpen((TilePart)part) && !tile->hiddenSlide((TilePart)part);
 +		if (cutout)
 +		{
 +			auto opening = _ufoDoorOpening.find(index * 4 + part);
@@ -130110,6 +130212,13 @@ index 000000000..07f775030
 +			}
 +			const Uint32 slidingTime = UfoDoorTime * slidingFrames / 7;
 +			frame = age < slidingTime ? std::clamp(1 + (int)(age * 6 / UfoDoorTime), 1, slidingFrames) : 7;
++		}
++		else if (ufoWall && tile->hiddenSlide((TilePart)part))
++		{
++			// Its animation happened off camera. If sight returns before it
++			// shuts, show the open passage immediately, without a second slide.
++			frame = 0;
++			_ufoDoorOpening[index * 4 + part] = SDL_GetTicks() - UfoDoorTime;
 +		}
 +		else if (ufoWall)
 +		{
@@ -130403,7 +130512,11 @@ index 000000000..07f775030
 +	tileView.discovered = debug || tile->isDiscovered(O_FLOOR);
 +	tileView.seenDoors = 0;
 +	for (const TilePart wall : { O_WESTWALL, O_NORTHWALL })
-+		if ((debug || tile->isDiscovered(wall)) && (tile->isDoor(wall) || tile->isUfoDoor(wall))) tileView.seenDoors |= (Uint8)(1 << wall);
++		if (debug || tile->isDiscovered(wall))
++		{
++			const MapData *face = tile->displayPart(wall);
++			if (face && (face->isDoor() || face->isUFODoor())) tileView.seenDoors |= (Uint8)(1 << wall);
++		}
 +	tileView.seen = (Uint8)((tileView.discovered ? (1 << O_FLOOR) | (1 << O_OBJECT) : 0)
 +		| (debug || tile->isDiscovered(O_WESTWALL) ? 1 << O_WESTWALL : 0)
 +		| (debug || tile->isDiscovered(O_NORTHWALL) ? 1 << O_NORTHWALL : 0));
@@ -157972,7 +158085,7 @@ index 6c121c7b9..5533fcfe0 100644
  	/// Sets the global shade.
  	void setGlobalShade(int shade);
 diff --git a/src/Savegame/Tile.cpp b/src/Savegame/Tile.cpp
-index af18529f2..0e2803f60 100644
+index af18529f2..795744ab9 100644
 --- a/src/Savegame/Tile.cpp
 +++ b/src/Savegame/Tile.cpp
 @@ -32,10 +32,16 @@
@@ -157992,15 +158105,18 @@ index af18529f2..0e2803f60 100644
  /// How many bytes various fields use in a serialized tile. See header.
  Tile::SerializationKey Tile::serializationKey =
  {4, // index
-@@ -219,6 +225,7 @@ void Tile::saveBinary(Uint8** buffer) const
+@@ -219,6 +225,10 @@ void Tile::saveBinary(Uint8** buffer) const
   */
  void Tile::setMapData(MapData *dat, int mapDataID, int mapDataSetID, TilePart part)
  {
 +	noteChange(); // (OpenXcom3D: the 3D views read it, see noteChange)
++	// Destruction or replacement takes precedence over door memory.
++	_hiddenSlides &= ~(1 << part);
++	if (_hiddenSwing && (part == _hiddenSwing->from || part == _hiddenSwing->to)) _hiddenSwing.reset();
  	_objects[part] = dat;
  	_mapData->ID[part] = mapDataID;
  	_mapData->SetID[part] = mapDataSetID;
-@@ -323,7 +330,7 @@ bool Tile::hasNoFloor(const SavedBattleGame *savedBattleGame) const
+@@ -323,7 +333,7 @@ bool Tile::hasNoFloor(const SavedBattleGame *savedBattleGame) const
  		if (_pos.z > 0 && savedBattleGame)
  		{
  			const Tile* tileBelow = savedBattleGame->getBelowTile(this);
@@ -158009,7 +158125,7 @@ index af18529f2..0e2803f60 100644
  				return false;
  		}
  	}
-@@ -361,6 +368,7 @@ int Tile::getFootstepSound(Tile *tileBelow) const
+@@ -361,6 +371,7 @@ int Tile::getFootstepSound(Tile *tileBelow) const
   */
  int Tile::openDoor(TilePart part, BattleUnit *unit, BattleActionType reserve, bool rClick)
  {
@@ -158017,7 +158133,37 @@ index af18529f2..0e2803f60 100644
  	if (!_objects[part]) return -1;
  
  	BattleActionCost cost;
-@@ -406,6 +414,7 @@ int Tile::openDoor(TilePart part, BattleUnit *unit, BattleActionType reserve, bo
+@@ -384,15 +395,27 @@ int Tile::openDoor(TilePart part, BattleUnit *unit, BattleActionType reserve, bo
+ 			return 4;
+ 		if (_unit && _unit != unit && _unit->getPosition() != getPosition())
+ 			return -1;
+-		setMapData(_objects[part]->getDataset()->getObject(_objects[part]->getAltMCD()), _objects[part]->getAltMCD(), _mapData->SetID[part],
+-				   _objects[part]->getDataset()->getObject(_objects[part]->getAltMCD())->getObjectType());
++		MapData *door = _objects[part];
++		MapData *open = door->getDataset()->getObject(door->getAltMCD());
++		const TilePart to = open->getObjectType();
++		// A hinge swaps wall slots. Preserve both slots across repeated unseen
++		// turns so the player never sees a second door or a temporary gap.
++		auto memory = std::move(_hiddenSwing);
++		if (doorInSight(part) || (unit && unit->getFaction() == FACTION_PLAYER))
++			memory.reset();
++		else if (!memory)
++			memory.reset(new HiddenSwing{part, to, door, _objects[to]});
++		setMapData(open, door->getAltMCD(), _mapData->SetID[part], to);
+ 		setMapData(0, -1, -1, part);
++		_hiddenSwing = std::move(memory);
+ 		return 0;
+ 	}
+ 	if (_objectsCache[part].isUfoDoor && _objectsCache[part].currentFrame == 0) // ufo door part 0 - door is closed
+ 	{
+ 		if (unit && cost.Time && !cost.haveTU())
+ 			return 4;
++		if (!doorInSight(part) && (!unit || unit->getFaction() != FACTION_PLAYER))
++			_hiddenSlides |= 1 << part;
+ 		_objectsCache[part].currentFrame = 1; // start opening door
+ 		updateSprite((TilePart)part);
+ 		return 1;
+@@ -406,12 +429,14 @@ int Tile::openDoor(TilePart part, BattleUnit *unit, BattleActionType reserve, bo
  
  int Tile::closeUfoDoor()
  {
@@ -158025,15 +158171,51 @@ index af18529f2..0e2803f60 100644
  	int retval = 0;
  
  	for (int part = O_FLOOR; part <= O_NORTHWALL; ++part)
-@@ -428,6 +437,7 @@ int Tile::closeUfoDoor()
+ 	{
+ 		if (isUfoDoorOpen((TilePart)part))
+ 		{
++			_hiddenSlides &= ~(1 << part);
+ 			_objectsCache[part].currentFrame = 0;
+ 			retval = 1;
+ 			updateSprite((TilePart)part);
+@@ -421,6 +446,22 @@ int Tile::closeUfoDoor()
+ 	return retval;
+ }
+ 
++// A west or north wall belongs to one tile but can be watched from either side.
++bool Tile::doorInSight(TilePart part) const
++{
++	if (_visible > 0 || !_save || _save->getDebugMode()) return true;
++	if (part != O_WESTWALL && part != O_NORTHWALL) return false;
++	const Tile *other = _save->getTile(_pos - (part == O_WESTWALL ? Position(1,0,0) : Position(0,1,0)));
++	return other && other->getVisible() > 0;
++}
++
++SurfaceRaw<const Uint8> Tile::rememberedSprite(TilePart part) const
++{
++	const MapData *data = displayPart(part);
++	if (!data) return {};
++	return data->getDataset()->getSurfaceset()->getFrame(data->getSprite(0));
++}
++
+ /**
+  * Sets the tile's cache flag. - TODO: set this for each object separately?
+  * @param flag true/false
+@@ -428,6 +469,13 @@ int Tile::closeUfoDoor()
   */
  void Tile::setDiscovered(bool flag, TilePart part)
  {
 +	noteChange(); // (OpenXcom3D: the 3D views read it, see noteChange)
++	// FOV reports the east and south edges even if their owning tiles stay dark.
++	if (flag && (_hiddenSlides || _hiddenSwing))
++	{
++		_hiddenSlides &= part == O_FLOOR ? 0 : ~(1 << part);
++		if (_hiddenSwing && (part == O_FLOOR || part == _hiddenSwing->from)) _hiddenSwing.reset();
++	}
  	if (_objectsCache[part].discovered != flag)
  	{
  		_objectsCache[part].discovered = flag;
-@@ -456,6 +466,7 @@ bool Tile::isDiscovered(TilePart part) const
+@@ -456,6 +504,7 @@ bool Tile::isDiscovered(TilePart part) const
   */
  void Tile::resetLight(LightLayers layer)
  {
@@ -158041,7 +158223,7 @@ index af18529f2..0e2803f60 100644
  	_light[layer] = 0;
  }
  
-@@ -467,6 +478,7 @@ void Tile::resetLightMulti(LightLayers layer)
+@@ -467,6 +516,7 @@ void Tile::resetLightMulti(LightLayers layer)
  {
  	for (int l = layer; l < LL_MAX; l++)
  	{
@@ -158049,7 +158231,7 @@ index af18529f2..0e2803f60 100644
  		_light[l] = 0;
  	}
  }
-@@ -479,7 +491,10 @@ void Tile::resetLightMulti(LightLayers layer)
+@@ -479,7 +529,10 @@ void Tile::resetLightMulti(LightLayers layer)
  void Tile::addLight(int light, LightLayers layer)
  {
  	if (_light[layer] < light)
@@ -158060,7 +158242,7 @@ index af18529f2..0e2803f60 100644
  }
  
  /**
-@@ -667,6 +682,7 @@ int Tile::getFuel(TilePart part) const
+@@ -667,6 +720,7 @@ int Tile::getFuel(TilePart part) const
   */
  void Tile::ignite(int power)
  {
@@ -158068,7 +158250,7 @@ index af18529f2..0e2803f60 100644
  	if (getFlammability() != 255)
  	{
  		power = power - (getFlammability() / 10) + 15;
-@@ -759,6 +775,7 @@ BattleUnit *Tile::getOverlappingUnit(const SavedBattleGame *saveBattleGame, Tile
+@@ -759,6 +813,7 @@ BattleUnit *Tile::getOverlappingUnit(const SavedBattleGame *saveBattleGame, Tile
   */
  void Tile::setFire(int fire)
  {
@@ -158076,7 +158258,7 @@ index af18529f2..0e2803f60 100644
  	_fire = Clamp(fire, 0, 255);
  	_animationOffset = RNG::generate(0,3);
  }
-@@ -778,6 +795,7 @@ int Tile::getFire() const
+@@ -778,6 +833,7 @@ int Tile::getFire() const
   */
  void Tile::addSmoke(int smoke)
  {
@@ -158084,7 +158266,7 @@ index af18529f2..0e2803f60 100644
  	if (_fire == 0)
  	{
  		if (_overlaps == 0)
-@@ -799,6 +817,7 @@ void Tile::addSmoke(int smoke)
+@@ -799,6 +855,7 @@ void Tile::addSmoke(int smoke)
   */
  void Tile::setSmoke(int smoke)
  {
@@ -158092,7 +158274,7 @@ index af18529f2..0e2803f60 100644
  	_smoke = Clamp(smoke, 0, 255);
  	_animationOffset = RNG::generate(0,3);
  }
-@@ -926,6 +945,7 @@ static inline void applyEnvi(BattleUnit* unit, int smoke, int fire, bool smokeDa
+@@ -926,6 +983,7 @@ static inline void applyEnvi(BattleUnit* unit, int smoke, int fire, bool smokeDa
   */
  void Tile::prepareNewTurn(bool smokeDamage)
  {
@@ -158101,10 +158283,24 @@ index af18529f2..0e2803f60 100644
  	if ( _overlaps != 0 && _smoke != 0 && _fire == 0)
  	{
 diff --git a/src/Savegame/Tile.h b/src/Savegame/Tile.h
-index 8cf11bdc9..5f2aab91f 100644
+index 8cf11bdc9..8247b7c88 100644
 --- a/src/Savegame/Tile.h
 +++ b/src/Savegame/Tile.h
-@@ -135,6 +135,14 @@ protected:
+@@ -132,9 +132,28 @@ protected:
+ 	Sint16 _EnergyMarker = -1;
+ 	Sint8 _preview = -1;
+ 	Uint8 _overlaps = 0;
++	// Only the display remembers a door moving outside squad sight. Collision,
++	// pathfinding, saves and the AI always use the live map parts and frames.
++	Uint8 _hiddenSlides = 0;
++	struct HiddenSwing
++	{
++		TilePart from, to;
++		MapData *door, *other;
++	};
++	std::unique_ptr<HiddenSwing> _hiddenSwing;
++	bool doorInSight(TilePart part) const;
++	SurfaceRaw<const Uint8> rememberedSprite(TilePart part) const;
  
  
  public:
@@ -158119,6 +158315,42 @@ index 8cf11bdc9..5f2aab91f 100644
  	/// Creates a tile.
  	Tile(Position pos, SavedBattleGame* save);
  	/// Copy constructor.
+@@ -160,6 +179,18 @@ public:
+ 		return _objects[part];
+ 	}
+ 
++	MapData *displayPart(TilePart part) const
++	{
++		if (_hiddenSwing)
++		{
++			if (part == _hiddenSwing->from) return _hiddenSwing->door;
++			if (part == _hiddenSwing->to) return _hiddenSwing->other;
++		}
++		return _objects[part];
++	}
++
++	bool hiddenSlide(TilePart part) const { return (_hiddenSlides & (1 << part)) != 0; }
++
+ 	/**
+ 	 * Get special tile type of floor part.
+ 	 * @return Type of Tile.
+@@ -285,6 +316,7 @@ public:
+ 	 */
+ 	int getYOffset(TilePart tp) const
+ 	{
++		if (_hiddenSwing && displayPart(tp)) return displayPart(tp)->getYOffset();
+ 		return _objectsCache[tp].offsetY;
+ 	}
+ 
+@@ -323,6 +355,8 @@ public:
+ 	/// Get object sprites.
+ 	SurfaceRaw<const Uint8> getSprite(TilePart part) const
+ 	{
++		if (hiddenSlide(part) || (_hiddenSwing && (part == _hiddenSwing->from || part == _hiddenSwing->to)))
++			return rememberedSprite(part);
+ 		return _currentSurface[part];
+ 	}
+ 
 diff --git a/src/main.cpp b/src/main.cpp
 index 4fd8a1d41..a0e818b51 100644
 --- a/src/main.cpp

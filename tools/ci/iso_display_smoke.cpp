@@ -401,6 +401,77 @@ static void checkTerrainJoins(Game &game)
 
 	const bool flash=Options::fpsObstacleFlash;
 	Options::fpsObstacleFlash=false;
+	// #411. Basic and tracked snapshots must agree with the classic map.
+	// Opening a door outside squad sight changes the simulation immediately
+	// but must not cut a hole in the scene or replay a swing on rediscovery.
+	for (int size : {4,64})
+	{
+		Language language;
+		SavedBattleGame save(game.getMod(),&language,true);
+		save.initMap(size,size,1);
+		MapDataSet doors("TEST_DOORS");
+		doors.*member(TileSheet{})=&sheet;
+		MapData slide(&doors), shut(&doors), turned(&doors);
+		*doors.getObjectsRaw()={&slide,&shut,&turned};
+		for (auto *piece : {&slide,&shut,&turned})
+		{
+			piece->setObjectType(piece==&turned ? O_NORTHWALL : O_WESTWALL);
+			piece->setFlags(piece==&slide,true,false,0,false,piece!=&slide,false,false,false);
+			piece->setAltMCD(piece==&shut ? 2 : 1);
+			for (int z=0;z<12;++z) piece->setLoftID(1,z);
+			for (int i=0;i<8;++i) piece->setSprite(i,piece==&turned || (piece==&slide && i) ? 1 : 0);
+		}
+		const int index=size+1;
+		auto *gate=save.getTile(index);
+		gate->setDiscovered(true,O_FLOOR);
+		gate->setMapData(&slide,0,0,O_WESTWALL);
+		FirstPersonView view(&game,128,72,0,0);
+		view.setSavedBattleGame(&save);
+		auto snapshot=[&](){ (view.*member(SnapshotTiles{}))(); return (view.*member(TileViews{}))[index]; };
+		const auto closed=snapshot();
+		const auto *picture=gate->getSprite(O_WESTWALL).getBuffer();
+		require(closed.part[O_WESTWALL] && picture,"Missing closed door fixture");
+		require(gate->openDoor(O_WESTWALL)==1 && gate->isUfoDoorOpen(O_WESTWALL),"Hidden door blocked simulation");
+		for (int i=0;i<8;++i)
+		{
+			gate->animate();
+			require(gate->getSprite(O_WESTWALL).getBuffer()==picture && snapshot().part[O_WESTWALL]==closed.part[O_WESTWALL],
+				"Unobserved sliding door exposed motion");
+		}
+		auto *westSide=save.getTile(index-1);
+		westSide->setVisible(1);
+		gate->setDiscovered(true,O_WESTWALL);
+		require(gate->getSprite(O_WESTWALL).getBuffer()!=picture && snapshot().part[O_WESTWALL]!=closed.part[O_WESTWALL]
+			&& !view.isDoorMoving(gate->getPosition(),O_WESTWALL),"Rediscovered sliding door stale or replayed");
+		gate->closeUfoDoor();
+		snapshot();
+		require(gate->openDoor(O_WESTWALL)==1 && !gate->hiddenSlide(O_WESTWALL),"Door hidden from observer on far side");
+		gate->closeUfoDoor();
+		westSide->setVisible(-1);
+		// An alien can cross and the door can close before the next player turn.
+		gate->openDoor(O_WESTWALL);
+		gate->animate();
+		snapshot();
+		gate->closeUfoDoor();
+		require(!gate->hiddenSlide(O_WESTWALL) && snapshot().part[O_WESTWALL]==closed.part[O_WESTWALL],
+			"Unseen door cycle left a visible trace");
+		gate->setMapData(&shut,1,0,O_WESTWALL);
+		const auto before=snapshot();
+		require(gate->openDoor(O_WESTWALL)==0 && gate->getMapData(O_NORTHWALL)==&turned,"Hinge did not turn");
+		const auto hidden=snapshot();
+		require(hidden.part[O_WESTWALL]==before.part[O_WESTWALL] && !hidden.part[O_NORTHWALL] && hidden.swing[0]<0
+			&& gate->getSprite(O_WESTWALL).getBuffer()==picture && !gate->getSprite(O_NORTHWALL),"Hidden hinge leaked");
+		gate->setVisible(1);
+		gate->setDiscovered(true,O_FLOOR);
+		const auto seen=snapshot();
+		require(!seen.part[O_WESTWALL] && seen.part[O_NORTHWALL] && seen.swing[0]<0,"Hinge replayed on rediscovery");
+		require(gate->openDoor(O_NORTHWALL)==0 && snapshot().swing[0]>=0,"Watched hinge stopped animating");
+		gate->setVisible(-1);
+		gate->openDoor(O_WESTWALL);
+		gate->setMapData(nullptr,-1,-1,O_NORTHWALL);
+		require(!gate->displayPart(O_WESTWALL) && !gate->displayPart(O_NORTHWALL),"Destroyed door left a phantom");
+	}
+	std::cout<<"DOOR_SIGHT_OK hidden and observed doors, classic and 3D, full and tracked snapshots\n";
 	for (int size : {4,48})
 	{
 		Language language;
@@ -1793,6 +1864,24 @@ static void checkMinimap()
 	Armor armor("MINIMAP_ARMOR",0);
 	BattleUnit unit(&mod,&rules,FACTION_PLAYER,1,nullptr,&armor,nullptr,0,nullptr);
 	unit.setPosition(Position(4,4,0));
+	{
+		(*mod.getInventories())["STR_GROUND"]=new RuleInventory("STR_GROUND",0);
+		SavedBattleGame sight(&mod,&language,true);
+		sight.initMap(10,10,1);
+		TileEngine engine(&sight,&mod);
+		Tile *here=sight.getTile(unit.getPosition());
+		for (int i=0;i<3;++i)
+		{
+			engine.calculateFOV(&unit,true,false);
+			require(here->getVisible()==1,"Repeated FOV accumulated extra observers");
+		}
+		BattleUnit other(&mod,&rules,FACTION_PLAYER,3,nullptr,&armor,nullptr,0,nullptr);
+		other.addToVisibleTiles(here);
+		unit.clearVisibleTiles();
+		require(here->getVisible()==1,"Clearing one observer hid a teammate's view");
+		other.clearVisibleTiles();
+		require(here->getVisible()==0 && here->isDiscovered(O_FLOOR),"Exploration kept out-of-sight tiles live");
+	}
 	StatAdjustment difficulty{};
 	auto *contact = new BattleUnit(&mod,&rules,FACTION_HOSTILE,2,nullptr,&armor,&difficulty,0,nullptr);
 	save.getUnits()->push_back(contact);
@@ -3835,7 +3924,16 @@ int main(int argc, char **argv)
 {
 	try
 	{
-		require(argc == 3, "Pass the shipped OpenXcom3D.rul path and engine bin folder");
+		require(argc == 3 || argc == 4, "Pass the shipped OpenXcom3D.rul path, engine bin folder and optional migration fixture");
+		if (argc == 4)
+		{
+			const std::string root = std::string(argv[3]) + "/";
+			FileMap::scanModDir(root, "standard", true);
+			FileMap::scanModDir(root, "mods", false);
+			require(FileMap::getModInfos().at("OpenXcom3D").getVersion() == "current", "Old profile shadowed bundled add-on");
+			FileMap::clear(true, false);
+			std::cout << "PORTABLE_MOD_OK bundled version takes precedence over a stale profile\n";
+		}
 		checkVoxelWalk();
 		checkVoxelHighlights(argv[1]);
 		checkCameraAtlas(argv[1]);

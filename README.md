@@ -56,7 +56,11 @@ If the main menu reports **Possible mixed install**, it found another engine or 
 
 1. Back up your [profile](https://b0realis.github.io/OpenXcom3D/play.html#profiles), including saves, settings and mods. Keep the old folder. The new launcher may link to the original UFO or TFTD data inside it.
 2. Extract the complete archive into a **new, empty folder** and run its launcher once. If you use the Linux AppImage, just launch the new file. Update any shortcuts.
-3. If you have a new profile, copy your campaign saves and install the matching versions of any required mods. Leave the new `mods/OpenXcom3D` folder intact. Check **Mods** and load a copy of your save before continuing.
+3. If you have a new profile, copy your campaign saves and install the matching versions of any required third-party mods. Check **Mods** and load a copy of your save before continuing.
+
+**Which settings should I copy?** Keep a working shared profile as it is. For a fresh install, let the game create `options.cfg` and the New Battle setup (`battle.cfg` in the campaign folder). Reapply your preferences in **Options**. Portable builds from 1.21 load their own OpenXcom3D files from `data/standard` first, so an old copy in `user/mods` stays untouched.
+
+If the game closes during **Preparing 3D**, try the same battle with **Options → 3D VIEW → Renderer → CPU**. Include the latest `openxcom-crash-*.log` from the next launch with your report and say whether CPU worked.
 
 | Platform | Download and first launch |
 | --- | --- |

@@ -78,9 +78,9 @@ from pathlib import Path
 # ---- What is installed, and what it is built from ----
 
 def mod_version(default="1.21"):
-    """The version the OpenXcom3D mod next to this script says it is (its metadata.yml), so the installer never names
-    another (a release has the mod in user/mods/, the repository in mod/ or OpenXcom/mod/)."""
-    for folder in ["user/mods/OpenXcom3D", "mod/OpenXcom3D", "OpenXcom/mod/OpenXcom3D", "defaults/mods/OpenXcom3D"]:
+    """Prefer the packaged version even if an old profile contains another copy."""
+    for folder in ["data/standard/OpenXcom3D", "mod/OpenXcom3D", "OpenXcom/mod/OpenXcom3D",
+                   "defaults/mods/OpenXcom3D", "user/mods/OpenXcom3D"]:
         metadata = Path(__file__).resolve().parent / folder / "metadata.yml"
         if metadata.is_file():
             for line in metadata.read_text(errors="replace").splitlines():
@@ -818,7 +818,9 @@ def find_release():
     """
     for folder in [HERE, HERE / "release" / RELEASE_NAME]:
         if (folder / "bin" / "openxcom").is_file() and (folder / "data" / "standard").is_dir():
-            mod = folder / "user" / "mods" / "OpenXcom3D"
+            mod = folder / "data" / "standard" / "OpenXcom3D"
+            if not mod.is_dir():  # releases through 1.20
+                mod = folder / "user" / "mods" / "OpenXcom3D"
             if mod.is_dir():
                 return folder / "bin", folder / "data", mod
     return None
@@ -864,20 +866,22 @@ def install(target, binary_dir, data_dir, mod_dir, ufo, tftd, desktop, portable=
             fail("missing %s" % data_source)
         shutil.copytree(data_source, target / "data" / part)
 
-    # What a profile starts with: the OpenXcom3D mod, and the options with the games found on (installed, play.sh copies
-    # them in; portable, they are the profile, the options only if it has none).
+    # A portable install loads the bundled add-on before any old profile copy.
+    # The desktop launcher already refreshes its shared profile from defaults.
+    bundled = target / "data" / "standard" / "OpenXcom3D"
+    if not bundled.is_dir():  # built from source
+        shutil.copytree(mod_dir, bundled)
     options = OPTIONS_CFG % {"ufo": "true" if ufo or not tftd else "false", "tftd": "true" if tftd and not ufo else "false"}
     if portable:
         profile = target / "user"
         (profile / "mods").mkdir(parents=True, exist_ok=True)
-        # (copied over the mod's folder: what the player put in it stays, as it always has)
-        shutil.copytree(mod_dir, profile / "mods" / "OpenXcom3D", dirs_exist_ok=True)
         if (profile / "options.cfg").exists():
             say("  keeping the existing %s" % (profile / "options.cfg"))
         else:
             (profile / "options.cfg").write_text(options)
     else:
-        shutil.copytree(mod_dir, target / "defaults" / "mods" / "OpenXcom3D")
+        (target / "defaults" / "mods").mkdir(parents=True)
+        bundled.rename(target / "defaults" / "mods" / "OpenXcom3D")
         (target / "defaults" / "options.cfg").write_text(options)
         profile = GAME_HOME
         profile.mkdir(mode=0o700, parents=True, exist_ok=True)

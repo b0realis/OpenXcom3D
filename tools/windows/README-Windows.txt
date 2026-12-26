@@ -7,7 +7,8 @@ Before you unpack or update
   Extract the whole ZIP into a new, empty folder. Never merge it with an existing
   OpenXcom, OXCE, OpenXcom3D or mod installation such as X-Piratez.
   Back up your old user folder. Run the new play.bat once, then copy your campaign
-  saves and install the matching mods. Keep the new user\mods\OpenXcom3D intact.
+  saves and install the matching third-party mods in user\mods.
+  The bundled OpenXcom3D mod lives in data\standard. Leave it in place.
   Keep the old folder if the launcher links to your UFO or TFTD data there.
 
 Starting

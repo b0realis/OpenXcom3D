@@ -6563,7 +6563,10 @@ void FirstPersonView::trackDoors(int index, Tile *tile)
 		const MapData *wallNow = tile->getMapData(part);
 		const MapData *wallBefore = _wallsLastFrame[wall][index];
 		_wallsLastFrame[wall][index] = wallNow;
-		if (!wallBefore || wallBefore == wallNow || !wallBefore->isDoor() || wallBefore->isUFODoor() || !wallBefore->getDataset())
+		// Track the real transition once, but never replay a hidden swing
+		// when the squad later sees the door in its new position.
+		if (!wallBefore || wallBefore == wallNow || tile->displayPart(part) != wallNow
+			|| !wallBefore->isDoor() || wallBefore->isUFODoor() || !wallBefore->getDataset())
 		{
 			continue;
 		}
@@ -7532,7 +7535,7 @@ void FirstPersonView::startWatchingTile(int index, Tile *tile)
 const MapData *FirstPersonView::shownPart(int index, Tile *tile, int part) const
 {
 	const FirstPerson::ChainHeldTile *held = _chainHeld.at(index);
-	return held ? held->parts[part] : tile->getMapData((TilePart)part);
+	return held ? held->parts[part] : tile->displayPart((TilePart)part);
 }
 
 /**
@@ -7632,7 +7635,7 @@ void FirstPersonView::snapshotTile(int index, Tile *tile, bool trackWalls)
 		// at the view's own pace (UfoDoorTime) so it's seen sliding open. A closed UFO door
 		// forgets when it last opened.
 		const bool ufoWall = mapData->isUFODoor() && (part == O_WESTWALL || part == O_NORTHWALL);
-		const bool cutout = ufoWall && tile->isUfoDoorOpen((TilePart)part);
+		const bool cutout = ufoWall && tile->isUfoDoorOpen((TilePart)part) && !tile->hiddenSlide((TilePart)part);
 		if (cutout)
 		{
 			auto opening = _ufoDoorOpening.find(index * 4 + part);
@@ -7659,6 +7662,13 @@ void FirstPersonView::snapshotTile(int index, Tile *tile, bool trackWalls)
 			}
 			const Uint32 slidingTime = UfoDoorTime * slidingFrames / 7;
 			frame = age < slidingTime ? std::clamp(1 + (int)(age * 6 / UfoDoorTime), 1, slidingFrames) : 7;
+		}
+		else if (ufoWall && tile->hiddenSlide((TilePart)part))
+		{
+			// Its animation happened off camera. If sight returns before it
+			// shuts, show the open passage immediately, without a second slide.
+			frame = 0;
+			_ufoDoorOpening[index * 4 + part] = SDL_GetTicks() - UfoDoorTime;
 		}
 		else if (ufoWall)
 		{
@@ -7952,7 +7962,11 @@ void FirstPersonView::snapshotTileLight(int index, Tile *tile)
 	tileView.discovered = debug || tile->isDiscovered(O_FLOOR);
 	tileView.seenDoors = 0;
 	for (const TilePart wall : { O_WESTWALL, O_NORTHWALL })
-		if ((debug || tile->isDiscovered(wall)) && (tile->isDoor(wall) || tile->isUfoDoor(wall))) tileView.seenDoors |= (Uint8)(1 << wall);
+		if (debug || tile->isDiscovered(wall))
+		{
+			const MapData *face = tile->displayPart(wall);
+			if (face && (face->isDoor() || face->isUFODoor())) tileView.seenDoors |= (Uint8)(1 << wall);
+		}
 	tileView.seen = (Uint8)((tileView.discovered ? (1 << O_FLOOR) | (1 << O_OBJECT) : 0)
 		| (debug || tile->isDiscovered(O_WESTWALL) ? 1 << O_WESTWALL : 0)
 		| (debug || tile->isDiscovered(O_NORTHWALL) ? 1 << O_NORTHWALL : 0));

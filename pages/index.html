@@ -436,7 +436,7 @@ build/bin/openxcom -data build/bin/ -user ~/openxcom3d/ -cfg ~/openxcom3d/</pre>
 mkdir -p $G/bin $G/data $G/user/mods
 cp build/bin/openxcom $G/bin/
 cp -r build/bin/common build/bin/standard $G/data/
-cp -r mod/OpenXcom3D $G/user/mods/
+cp -r mod/OpenXcom3D $G/data/standard/
 ln -s "$HOME/.local/share/Steam/steamapps/common/XCom UFO Defense/XCOM" $G/user/UFO
 $G/bin/openxcom</pre></div>
             <p><b>A new version by hand:</b> still in the <code>OpenXcom</code> folder, back to the commit of step 3, the new patch on it, and a build (only what changed compiles again). Then the new mod into your profile folder:</p>
@@ -447,7 +447,7 @@ curl -LO https://raw.githubusercontent.com/b0realis/OpenXcom3D/main/openxcom3d.p
 git apply openxcom3d.patch
 cmake --build build -j 4
 rm -r ~/openxcom3d/mods/OpenXcom3D &amp;&amp; cp -r mod/OpenXcom3D ~/openxcom3d/mods/</pre></div>
-            <p>For the portable folder, copy as you made it: <code>cp build/bin/openxcom $G/bin/</code>, <code>cp -r build/bin/common build/bin/standard $G/data/</code>, and the mod after <code>rm -r $G/user/mods/OpenXcom3D</code>. Your options and saves stay. The patch's first lines name the commit it is for: if that is another one, <code>git fetch</code> and reset to it instead.</p>
+            <p>For the portable folder, copy as you made it: <code>cp build/bin/openxcom $G/bin/</code>, <code>cp -r build/bin/common build/bin/standard $G/data/</code>, then move any previous <code>$G/data/standard/OpenXcom3D</code> folder outside <code>data/</code> and run <code>cp -r mod/OpenXcom3D $G/data/standard/</code>. Your options and saves stay. The patch's first lines name the commit it is for: if that is another one, <code>git fetch</code> and reset to it instead.</p>
           </div>
           <div data-os="win">
             <div class="term"><div class="term-bar"><span>MSYS2 UCRT64</span><span class="copied"></span><button class="btn" type="button" data-copy>Copy</button></div><pre class="cmds">mkdir -p ~/openxcom3d/mods

@@ -58,7 +58,9 @@ tools/portable/build_libs.sh in the OpenXcom3D repository:
   libvorbis 1.3.7       BSD 3-clause        https://xiph.org/vorbis/
 TXT
 cp -r "$B/common" "$B/standard" "$R/data/"
-cp -r "$ROOT/OpenXcom/mod/OpenXcom3D" "$R/user/mods/OpenXcom3D"
+# Standard mods load before user mods. Copying an old profile must never
+# replace the rules, translations or sprites that match this executable.
+cp -r "$ROOT/OpenXcom/mod/OpenXcom3D" "$R/data/standard/OpenXcom3D"
 cat > "$R/user/options.cfg" <<'CFG'
 mods:
   - active: true
@@ -112,6 +114,8 @@ rm -rf "$D"
 mkdir -p "$D"
 cp -r "$R/bin" "$R/lib" "$R/data" "$R/user" "$R/steamdeck" "$R/licenses" "$R/docs" \
     "$R/README.md" "$R/OpenXcom3D_manual.md" "$R/LICENSE.txt" "$D/"
+# AppRun already refreshes the shared profile from these read-only defaults.
+mv "$D/data/standard/OpenXcom3D" "$D/user/mods/"
 cp "$R/play.sh" "$D/AppRun"
 cp "$R/openxcom3d.png" "$R/openxcom3d_logo.png" "$D/"
 cp "$D/openxcom3d.png" "$D/.DirIcon"
