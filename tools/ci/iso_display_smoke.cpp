@@ -3546,8 +3546,11 @@ static void checkCameraAtlas(const std::string &rulesPath)
 	auto checkSheets = [&](const YAML::YamlNodeReader &scope) {
 		for (const auto &entry : scope["turretSprites"].children())
 		{
-			const auto *art = table.turretSprite(entry["sheet"].readVal<std::string>());
+			std::string armor;
+			entry.tryRead("armor", armor);
+			const auto *art = table.turretSprite(entry["sheet"].readVal<std::string>(), armor);
 			require(art && (art->size == 1 || art->size == 2), "Missing camera sprite rule");
+			require(art->armor == armor && art->body == entry["body"].readVal<int>(), "Wrong camera sprite variant");
 			checkRow(art->body);
 			for (int row : art->hover) checkRow(row);
 			for (int row : art->walk) checkRow(row);
@@ -3555,11 +3558,16 @@ static void checkCameraAtlas(const std::string &rulesPath)
 		}
 	};
 	checkSheets(root);
+	const char *drone = "STR_ALIEN_DRONE_ARMOR";
+	const auto *gold = table.turretSprite("DRONE.PCK", drone);
+	require(gold && !table.turretSprite("DRONE.PCK"), "Alien drone must be armour-specific");
 	for (const char *name : {"piratez", "twots"})
 	{
 		table.load(root[name]);
 		checkSheets(root[name]);
 	}
+	const auto *sea = table.turretSprite("DRONE.PCK", drone);
+	require(sea && sea->armor.empty() && sea->hover.size() == 4, "TWoTS drone override lost");
 	std::cout << "CAMERA_ATLAS_OK " << height / 32 << " rows, eight facings\n";
 }
 
@@ -3576,6 +3584,15 @@ static void checkTurretSprites()
 	ModScript::BattleUnitScripts scripts{mod.getScriptGlobal(), &mod, "unit"};
 	YAML::YamlRootNodeReader node(YAML::YamlString("type: TEST_ARMOR\n"), "turret sprite");
 	(armor.*member(TestSpriteScripts{})).load("TEST_ARMOR", node, scripts);
+	// Some mod scripts choose frames by querying the unit directly.
+	Armor scripted("SCRIPTED", 0);
+	scripted.*member(TestSheet{}) = "TEST.PCK";
+	scripted.*member(TestRoutine{}) = 5;
+	YAML::YamlRootNodeReader bank(YAML::YamlString(
+		"type: SCRIPTED\nscripts:\n  selectUnitSprite: |\n"
+		"    var int body; var int gun; unit.getDirection body; mul body 8;\n"
+		"    unit.getTurretDirection gun; add body gun; return body;\n"), "scripted facings");
+	(scripted.*member(TestSpriteScripts{})).load("SCRIPTED", bank, scripts);
 	mod.getScriptGlobal()->endLoad(); // install the event terminators before drawing, as in a loaded game
 	auto &sets = mod.*member(TestSheets{});
 	for (const char *name : {"HANDOB.PCK", "SMOKE.PCK", "DETBLOB.DAT", "TEST.PCK"})
@@ -3594,6 +3611,25 @@ static void checkTurretSprites()
 		sheet.getFrame(256 + d)->setPixel(8, 8, 32 + d);
 	armor.*member(TestRoutine{}) = 11;
 	const GraphSubset mask(64, 64);
+	BattleUnit walker(&mod, &rules, FACTION_HOSTILE, 8, nullptr, &scripted, &difficulty, 0, nullptr);
+	walker.setDirection(2);
+	walker.setTurretType(0);
+	walker.*member(TestTurret{}) = 5;
+	for (int i = 0; i < 64; ++i) sheet.getFrame(i)->setPixel(8, 8, 64 + i);
+	for (int turn = 0; turn < 8; ++turn)
+	{
+		frame.clear();
+		camera.setViewRotation(turn);
+		camera.draw(&walker, 0, 16, 8, 0, mask, false);
+		require(frame.getPixel(24, 16) == 64 + ((2 + turn) % 8) * 8 + (5 + turn) % 8,
+			"Scripted sprite ignored camera rotation");
+		frame.clear();
+		map.draw(&walker, 0, 16, 8, 0, mask, false);
+		require(frame.getPixel(24, 16) == 64 + 2 * 8 + 5 && walker.getDirection() == 2 && walker.getTurretDirection() == 5,
+			"Camera rotation leaked into the map or battle");
+	}
+	for (int i = 0; i < 64; ++i) sheet.getFrame(i)->clear();
+	frame.clear();
 	map.draw(&unit, 3, 16, 24, 0, mask, false);
 	require(frame.getPixel(22, 21) == 0, "Classic map showed a turret through the floor");
 	for (int routine : {11, 20})
@@ -3625,6 +3661,8 @@ static void checkTurretSprites()
 		"  - {sheet: TEST.PCK, size: 1, body: 0, mounts: [1, -1, 2]}\n"
 		"  - {sheet: DISC.PCK, size: 2, body: 0}\n"
 		"  - {sheet: SHARED.PCK, unit: ONLY_FIELD_GUN, size: 1, body: 0}\n"
+		"  - {sheet: CREW.PCK, armor: TEST_ARMOR, size: 1, body: 1}\n"
+		"  - {sheet: CREW.PCK, armor: OTHER_ARMOR, size: 1, body: 0}\n"
 		"  - {sheet: SENTRY.PCK, size: 1, body: 0}\n"), "turret atlas");
 	const_cast<RuleFirstPerson&>(mod.getFirstPerson()).load(atlasRules);
 	const bool voxels = Options::fpsVoxelUnits;
@@ -3668,6 +3706,10 @@ static void checkTurretSprites()
 	require(!draw(0), "A one-tile unit inherited a two-tile disc with the same sheet name");
 	armor.*member(TestSheet{}) = "SHARED.PCK";
 	require(!draw(0), "Unit-specific camera art leaked to another unit on the same sheet");
+	armor.*member(TestSheet{}) = "CREW.PCK";
+	unit.setTurretType(-1);
+	require(!mod.getFirstPerson().turretSprite("CREW.PCK", "UNKNOWN"), "Unknown loadout inherited a crew");
+	require(draw(0) && frame.getPixel(32, 32) == 64, "Wrong weapon on a shared crew sheet");
 	armor.*member(TestSheet{}) = "SENTRY.PCK";
 	unit.setTurretType(0);
 	unit.*member(TestTurret{}) = 2;

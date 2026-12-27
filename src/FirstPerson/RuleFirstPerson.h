@@ -211,7 +211,7 @@ public:
 	{
 		int size = 0, body = -1;
 		std::vector<int> mounts, hover, walk;
-		std::string unit; // Optional disambiguation for sheets shared by unrelated units.
+		std::string unit, armor; // Optional filters for shared sheets and weapon variants.
 	};
 	/// Loaded once, with the current mod set, only if a matching sprite is needed.
 	struct TurretAtlas
@@ -221,14 +221,20 @@ public:
 		bool tried = false;
 	};
 	TurretAtlas &turretAtlas() const { return _turretAtlas; }
-	const TurretSprite *turretSprite(const std::string &sheet) const
+	const TurretSprite *turretSprite(const std::string &sheet, const std::string &armor = {}) const
 	{
 		const auto it = _turretSprites.find(sheet);
-		return it == _turretSprites.end() ? nullptr : &it->second;
+		if (it == _turretSprites.end()) return nullptr;
+		// Later rules take precedence, including campaign overrides. Most sheets
+		// have one entry. A shared gun carriage may have several loadouts.
+		const auto &variants = it->second;
+		for (auto v = variants.rbegin(); v != variants.rend(); ++v)
+			if (v->armor.empty() || v->armor == armor) return &*v;
+		return nullptr;
 	}
 private:
 	mutable TurretAtlas _turretAtlas;
-	std::map<std::string, TurretSprite> _turretSprites;
+	std::map<std::string, std::vector<TurretSprite>> _turretSprites;
 	bool _enabled;
 	bool _twots = false, _infiniteGauss = false, _piratez = false;
 	int _maxViewDistance;                        // in tiles
@@ -643,12 +649,13 @@ private:
 				TurretSprite art;
 				entry.tryRead("sheet", sheet);
 				entry.tryRead("unit", art.unit);
+				entry.tryRead("armor", art.armor);
 				entry.tryRead("size", art.size);
 				entry.tryRead("body", art.body);
 				entry.tryRead("hover", art.hover);
 				entry.tryRead("walk", art.walk);
 				entry.tryRead("mounts", art.mounts);
-				if (!sheet.empty()) _turretSprites[sheet] = std::move(art);
+				if (!sheet.empty()) _turretSprites[sheet].push_back(std::move(art));
 			}
 		}
 

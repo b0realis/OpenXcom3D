@@ -1084,7 +1084,7 @@ static const RuleFirstPerson::TurretSprite *eyeLevelArt(const SavedBattleGame *s
 	const auto &rules = save->getMod()->getFirstPerson();
 	if (!rules.isEnabled()) return nullptr;
 	const Armor *armor = unit->getArmor();
-	const auto *art = rules.turretSprite(armor->getSpriteSheet());
+	const auto *art = rules.turretSprite(armor->getSpriteSheet(), armor->getType());
 	if (!art || art->size != armor->getSize() || (!art->unit.empty() && art->unit != unit->getType())
 		|| unit->isOut() || unit->getStatus() == STATUS_COLLAPSING
 		|| unit->getFire() > 0 || (save->getDepth() && armor->drawBubbles() && !unit->getFloorAbove() && unit->getBreathExhaleFrame() >= 0))
