@@ -1109,7 +1109,7 @@ bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int ro
 	int body = art->body;
 	if (unit->getOriginalMovementType() == MT_FLY && !art->hover.empty())
 		body = art->hover[save->getAnimFrame() % art->hover.size()];
-	else if (!art->walk.empty())
+	else if (!art->walk.empty() && unit->getStatus() == STATUS_WALKING)
 		body = art->walk[unit->getWalkingPhase() % art->walk.size()];
 	const bool mounted = !art->mounts.empty();
 	const int mount = mounted ? art->mounts[type] : -1;

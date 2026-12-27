@@ -50,6 +50,30 @@ firstPerson:
   # Mounts are indexed by turret type. -1 or an unknown type keeps the mod art.
   turretAtlas: Resources/OpenXcom3D/Turrets.png
   turretSprites:
+    # 40k and ROSIGMA Sentinels. Separate planted stance, then four two-tick strides.
+    - { sheet: SENTPD.PCK, size: 2, body: 434, walk: [435, 435, 436, 436, 437, 437, 438, 438] }
+    - { sheet: SENT_HEAVY_PLASMA.PCK, size: 2, body: 439, walk: [440, 440, 441, 441, 442, 442, 443, 443] }
+    - { sheet: CLOSED_SENTINEL_LASCANNON_BS.PCK, size: 2, body: 444, walk: [445, 445, 446, 446, 447, 447, 448, 448] }
+    - { sheet: CLOSED_SENTINEL_MISSILE_BS.PCK, size: 2, body: 449, walk: [450, 450, 451, 451, 452, 452, 453, 453] }
+    - { sheet: SENT.PCK, size: 2, body: 454, walk: [455, 455, 456, 456, 457, 457, 458, 458] }
+    - { sheet: SENTINEL_MISSILE.PCK, size: 2, body: 459, walk: [460, 460, 461, 461, 462, 462, 463, 463] }
+    - { sheet: SENT2C.PCK, size: 2, body: 464, walk: [465, 465, 466, 466, 467, 467, 468, 468] }
+    - { sheet: CHAOSCULT_SENTINEL_LSCbattle.PCK, size: 2, body: 469, walk: [470, 470, 471, 471, 472, 472, 473, 473] }
+    - { sheet: CHAOSCULT_SENTINEL_RKTbattle.PCK, size: 2, body: 474, walk: [475, 475, 476, 476, 477, 477, 478, 478] }
+    - { sheet: ADEPTASSENTINEL_HBOLTER.PCK, size: 2, body: 479, walk: [480, 480, 481, 481, 482, 482, 483, 483] }
+    - { sheet: ADEPTASSENTINEL_MELTALANCE.PCK, size: 2, body: 484, walk: [485, 485, 486, 486, 487, 487, 488, 488] }
+    - { sheet: SENTINELGV.PCK, size: 2, body: 489, walk: [490, 490, 491, 491, 492, 492, 493, 493] }
+    - { sheet: SL_SENT2_BS.PCK, size: 2, body: 494, walk: [495, 495, 496, 496, 497, 497, 498, 498] }
+    - { sheet: SL_SENT_BS.PCK, size: 2, body: 499, walk: [500, 500, 501, 501, 502, 502, 503, 503] }
+    - { sheet: SL_SENT3_BS.PCK, size: 2, body: 504, walk: [505, 505, 506, 506, 507, 507, 508, 508] }
+    - { sheet: SENTINELGV_AUTOCANNON.PCK, size: 2, body: 509, walk: [510, 510, 511, 511, 512, 512, 513, 513] }
+    - { sheet: SENTPD2.PCK, size: 2, body: 514, walk: [515, 515, 516, 516, 517, 517, 518, 518] }
+    - { sheet: SENTINEL_AUTOCANNON.PCK, size: 2, body: 519, walk: [520, 520, 521, 521, 522, 522, 523, 523] }
+    - { sheet: SENTINEL_HEAVY_FLAMER.PCK, size: 2, body: 524, walk: [525, 525, 526, 526, 527, 527, 528, 528] }
+    - { sheet: SENTINEL_MULTIMELTA.PCK, size: 2, body: 529, walk: [530, 530, 531, 531, 532, 532, 533, 533] }
+    - { sheet: SL_HSENT2_ROCKET_BS.PCK, size: 2, body: 534, walk: [535, 535, 536, 536, 537, 537, 538, 538] }
+    - { sheet: SL_HSENT_LASC_BS.PCK, size: 2, body: 539, walk: [540, 540, 541, 541, 542, 542, 543, 543] }
+    - { sheet: SL_HSENT3_MELTA_BS.PCK, size: 2, body: 544, walk: [545, 545, 546, 546, 547, 547, 548, 548] }
     - { sheet: XTR_5.PCK, size: 2, body: 0 }
     - { sheet: ATURRET_SMALL.PCK, size: 1, body: 1 }
     - { sheet: ATURRET_BIG.PCK, size: 2, body: 2 }

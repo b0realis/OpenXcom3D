@@ -3460,6 +3460,10 @@ struct TestSpriteScripts { friend auto member(TestSpriteScripts); };
 template struct AutoAccess<TestSpriteScripts, &Armor::_battleUnitScripts>;
 struct TestRoutine { friend auto member(TestRoutine); };
 template struct AutoAccess<TestRoutine, &Armor::_drawingRoutine>;
+struct TestSpriteStatus { friend auto member(TestSpriteStatus); };
+template struct AutoAccess<TestSpriteStatus, &BattleUnit::_status>;
+struct TestStride { friend auto member(TestStride); };
+template struct AutoAccess<TestStride, &BattleUnit::_walkPhase>;
 struct TestTurret { friend auto member(TestTurret); };
 template struct AutoAccess<TestTurret, &BattleUnit::_directionTurret>;
 
@@ -3558,6 +3562,11 @@ static void checkCameraAtlas(const std::string &rulesPath)
 		}
 	};
 	checkSheets(root);
+	const auto *sentinel = table.turretSprite("ADEPTASSENTINEL_HBOLTER.PCK");
+	require(sentinel && sentinel->size == 2 && sentinel->walk.size() == 8,
+		"Missing Sentinel walking cycle");
+	for (int i = 0; i < 8; ++i)
+		require(sentinel->walk[i] == sentinel->body + 1 + i / 2, "Sentinel lost its two-tick stride");
 	const char *drone = "STR_ALIEN_DRONE_ARMOR";
 	const auto *gold = table.turretSprite("DRONE.PCK", drone);
 	require(gold && !table.turretSprite("DRONE.PCK"), "Alien drone must be armour-specific");
@@ -3663,6 +3672,7 @@ static void checkTurretSprites()
 		"  - {sheet: SHARED.PCK, unit: ONLY_FIELD_GUN, size: 1, body: 0}\n"
 		"  - {sheet: CREW.PCK, armor: TEST_ARMOR, size: 1, body: 1}\n"
 		"  - {sheet: CREW.PCK, armor: OTHER_ARMOR, size: 1, body: 0}\n"
+		"  - {sheet: WALKER.PCK, size: 1, body: 0, walk: [1, 1, 0, 0]}\n"
 		"  - {sheet: SENTRY.PCK, size: 1, body: 0}\n"), "turret atlas");
 	const_cast<RuleFirstPerson&>(mod.getFirstPerson()).load(atlasRules);
 	const bool voxels = Options::fpsVoxelUnits;
@@ -3716,6 +3726,16 @@ static void checkTurretSprites()
 	require(draw(-3) && frame.getPixel(32, 32) == 23, "Sentry facing did not wrap");
 	Options::fpsVoxelUnits = true;
 	require(!draw(0), "Eye-level sprite escaped into voxel mode");
+	armor.*member(TestSheet{}) = "WALKER.PCK";
+	unit.setTurretType(-1);
+	Options::fpsVoxelUnits = false;
+	require(draw(0) && frame.getPixel(32, 32) == 16, "Walker stood in mid-stride");
+	unit.*member(TestSpriteStatus{}) = STATUS_WALKING;
+	for (int i = 0; i < 8; ++i)
+	{
+		unit.*member(TestStride{}) = i;
+		require(draw(i) && frame.getPixel(32, 32) == (i % 4 < 2 ? 64 : 16) + i, "Wrong walking frame");
+	}
 	Options::fpsVoxelUnits = voxels;
 	std::cout << "TURRET_SPRITES_OK independent and integrated turrets, eight views and facings\n";
 }
