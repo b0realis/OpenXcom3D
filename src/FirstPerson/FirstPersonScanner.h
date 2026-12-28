@@ -113,7 +113,7 @@ private:
 	Uint8 _ringColors[3] = {};                  // The ring's colours: its bright edge, then its fading trail.
 	std::map<std::pair<const BattleUnit*, int>, Uint32> _pinged; // When the ring last reached each unit's tile (by the tile's index, ms).
 	/// Finds the movement round the soldier now, as the game's scanner does, placed on the turned screen.
-	std::vector<Blip> findBlips(double bearingRadians, bool noteScanned) const;
+	std::vector<Blip> findBlips(double bearingRadians, bool onUse) const;
 };
 
 }

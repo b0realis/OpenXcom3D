@@ -2036,7 +2036,9 @@ void FirstPersonView::watchUnits()
 		auto found = _watchedUnits.find(unit);
 		if (found == _watchedUnits.end())
 		{
-			_watchedUnits.emplace(unit, UnitWatch{ unit->getHealth(), unit->getStunlevel(), isOut, unit->getStatus() == STATUS_DEAD, 0, { 0.0f, 0.0f } });
+			// A fall already in progress belongs to the previous view too.
+			const bool falling = !isOut && unit->getStunlevel() >= unit->getHealth();
+			_watchedUnits.emplace(unit, UnitWatch{ unit->getHealth(), unit->getStunlevel(), isOut, unit->getStatus() == STATUS_DEAD, 0, { 0.0f, 0.0f }, falling });
 			continue;
 		}
 		// Did it lose health or take stun, go down (knocked out or killed) or die where it lay,
@@ -2562,8 +2564,11 @@ static bool bleedsWhenBurst(const RuleFirstPerson &rules, const BattleUnit *unit
 // disclose the position of a surviving unit through a deferred hit effect.
 void FirstPersonView::unseenAftermath(const BattleUnit *unit, const Tile *tile, bool soft, bool lying)
 {
-	if (!Options::fpsObliterationGore || !_save || !tile || bloodInWater()) return;
+	if (!Options::fpsObliterationGore || !_save || !tile) return;
 	if (unit && (unit->getHealth() > 0 || !bleedsWhenBurst(_save->getMod()->getFirstPerson(), unit))) return;
+	// In classic ISO this view may never have drawn its first frame.
+	if (!_colors.blood[1]) updateColors();
+	if (bloodInWater()) return;
 	const int size = lying || !unit ? 1 : std::max(1, unit->getArmor()->getSize());
 	Uint8 color = _colors.blood[1];
 	if (unit && _game)
@@ -2571,12 +2576,12 @@ void FirstPersonView::unseenAftermath(const BattleUnit *unit, const Tile *tile, 
 		const auto &blood = bloodOf(unit);
 		if (!blood.empty()) color = blood[blood.size() / 2];
 	}
-	floorResidue(tile, size, color, GorePoolRadius * size * (soft ? 0.65f : 1.0f));
+	floorResidue(tile, size, color, GorePoolRadius * size * (soft ? 0.65f : 1.0f), soft ? 8 : 16);
 }
 
 // Land on the supporting floor. Both kinds of residue use the existing
 // save format and only become visible when the squad sees the tile.
-void FirstPersonView::floorResidue(const Tile *tile, int size, Uint8 color, float radius)
+void FirstPersonView::floorResidue(const Tile *tile, int size, Uint8 color, float radius, int drops)
 {
 	while (tile && tile->getPosition().z > 0 && tile->hasNoFloor(_save)) tile = _save->getBelowTile(tile);
 	if (!tile) return;
@@ -2584,6 +2589,31 @@ void FirstPersonView::floorResidue(const Tile *tile, int size, Uint8 color, floa
 	const float floor = at.z * 24.0f + std::clamp(-tile->getTerrainLevel(), 0, 23);
 	const float point[3] = { at.x * 16.0f + size * 8.0f, at.y * 16.0f + size * 8.0f, floor };
 	addGore(point, color, radius, 4, true);
+	if (!drops) return; // Acid leaves a pool alone.
+
+	// #420. Trace a few short splashes straight to their resting places.
+	// Use live terrain: a hidden view's last snapshot may predate the blast
+	// (or never have existed). A closed door catches drops on its near face.
+	const float from[3] = { point[0], point[1], floor + 6.0f };
+	// A golden-angle spiral with uneven radii. No gameplay or particle RNG.
+	for (int i = 0; i < drops; ++i)
+	{
+		const float angle = (i + at.x + 3 * at.y) * 2.399963f;
+		const float reach = size * (4.5f + (i * 5 % 9));
+		float end[3] = { point[0] + reach * std::cos(angle), point[1] + reach * std::sin(angle), floor };
+		// The map boundary stops blood trails, but has no wall to stain.
+		if (end[0] < 0 || end[1] < 0 || end[0] >= _save->getMapSizeX() * 16 || end[1] >= _save->getMapSizeY() * 16) continue;
+		const int face = FirstPerson::clipBloodLanding(_save, from, end);
+		if (face == FirstPersonParticles::Inside) continue;
+		// Keep the evidence on the casualty's floor, out of neighbouring
+		// visible tiles. A splash against a wall belongs to the near side.
+		if (face >= 0 && (face & 1)) end[face / 2] -= 0.125f;
+		// Stains are saved to eighths of a voxel. Rounding onto the next
+		// tile would make the wrong room control discovery at a doorway.
+		const float limit = size * 8.0f - 0.125f;
+		if (std::abs(end[0] - point[0]) > limit || std::abs(end[1] - point[1]) > limit) continue;
+		addGore(end, color, 1.0f + 0.25f * (i % 3), face < 0 ? 4 : face, true);
+	}
 }
 
 /**
@@ -2718,7 +2748,12 @@ void FirstPersonView::throwBlood(const BattleUnit *unit, const float landings[][
 bool FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects, bool lookedThrough)
 {
 	_obliterated.insert(unit);
-	if (!effects || !_particlesOn || Options::fpsParticles == 0 || (unit == _cameraUnit && !lookedThrough)) return false;
+	if (!effects || !_particlesOn || Options::fpsParticles == 0)
+	{
+		if (_save) unseenAftermath(unit, _save->getTile(unit->getPosition()), false, false);
+		return false;
+	}
+	if (unit == _cameraUnit && !lookedThrough) return false;
 	const int size = unit->getArmor()->getSize();
 	if (!lookedThrough && !unit->getVisible() && !_save->getDebugMode())
 	{
@@ -3086,8 +3121,8 @@ void FirstPersonView::smokePuff(const float middle[3], const float origin[3], in
 void FirstPersonView::obliterateBody(const BattleItem *item, const float away[3], int burn, bool hot, bool blast, bool effects)
 {
 	const Tile *tile = item->getTile();
-	if (!effects || !tile || !_particlesOn || Options::fpsParticles == 0) return;
-	if (tile->getVisible() <= 0 && !_save->getDebugMode())
+	if (!tile) return;
+	if (!effects || !_particlesOn || Options::fpsParticles == 0 || (tile->getVisible() <= 0 && !_save->getDebugMode()))
 	{
 		unseenAftermath(item->getUnit(), tile, false, true);
 		return;
@@ -3395,14 +3430,14 @@ const int SoftPiecesSampled = 80;
  * @param kind The hit.
  * @param burn How much the hit chars the pieces, 0 to 16 shades.
  * @param smoke Emit a short-lived haze at the impact point, including on machines.
+ * @param effects Whether the active view animates the hit. Persistent stains can still be recorded without it.
  */
-void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn, bool smoke)
+void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn, bool smoke, bool effects)
 {
 	typedef FirstPersonParticles P;
-	if (!unit || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit)
-	{
-		return;
-	}
+	if (!unit || !_save) return;
+	const bool animate = effects && _particlesOn && Options::fpsParticles != 0;
+	if (animate && unit == _cameraUnit) return;
 	// Its middle and where the hit met it (a blast's: its middle), and pieces of its body; one out cold, its body's middle
 	// on the floor.
 	std::vector<BodyPiece> pieces;
@@ -3420,7 +3455,7 @@ void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative
 			}
 		}
 		if (!body) return;
-		if (body->getTile()->getVisible() <= 0 && !_save->getDebugMode())
+		if (!animate || (body->getTile()->getVisible() <= 0 && !_save->getDebugMode()))
 		{
 			unseenAftermath(unit, body->getTile(), true, true);
 			return;
@@ -3435,7 +3470,7 @@ void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative
 	}
 	else
 	{
-		if (!unit->getVisible() && !_save->getDebugMode())
+		if (!animate || (!unit->getVisible() && !_save->getDebugMode()))
 		{
 			unseenAftermath(unit, _save->getTile(unit->getPosition()), true, false);
 			return;

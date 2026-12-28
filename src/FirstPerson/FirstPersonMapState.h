@@ -224,6 +224,7 @@ private:
 	bool embedded() const { return _setup.window.w > 0; }
 	int big(int pixels) const { return pixels * _ui; }
 	void updateReach();
+	void drawItems(int originX, int originY);
 	void drawReach(int originX, int originY);
 	void updateHelmet();
 	void placeHelmet();

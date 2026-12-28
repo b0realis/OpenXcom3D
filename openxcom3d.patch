@@ -2211,10 +2211,10 @@ index 000000000..04f303d05
 +  STR_FPS_CONTROLLER_INVERT_DESC: "Reverse the right stick's vertical direction in first person. Does not change the mouse."
 diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
 new file mode 100644
-index 000000000..82cf7eddc
+index 000000000..d0a9ede7b
 --- /dev/null
 +++ b/mod/OpenXcom3D/OpenXcom3D.rul
-@@ -0,0 +1,1387 @@
+@@ -0,0 +1,1399 @@
 +# Switches on the engine's first-person mode (src/FirstPerson) and styles its interface.
 +firstPerson:
 +  # X-Piratez overrides.
@@ -2744,7 +2744,10 @@ index 000000000..82cf7eddc
 +  # ships, and the sea round the liner and the cargo ship among their parts (it was their black
 +  # ground past the edge); XPiratez and X-Com Files: the same sea, their SEAURBAN, and the
 +  # cargo ship's.
-+  water: [SEA, SEAURBAN, { dataSet: LINERB, records: [1] }, { dataSet: CARGO3, records: [4] }]
++  # #418. Only these four BEACH floors are entirely open water. The
++  # mixed sand and shallows below keep their painted shorelines.
++  water: [SEA, SEAURBAN, { dataSet: LINERB, records: [1] }, { dataSet: CARGO3, records: [4] },
++    { dataSet: BEACH, records: [68, 78, 79, 80] }]
 +  # Still water: a pond, a swamp, a paddy, a puddle, the shallows of a beach. Terrain data sets on whose floors the
 +  # pixels of some of the palette's colour groups (0 to 15: a colour's number over 16) are water: there the floor
 +  # mirrors (setting "Reflections", the GPU renderer) and keeps its own colours, green in a waste's swamp. Unlike the
@@ -2890,7 +2893,9 @@ index 000000000..82cf7eddc
 +  # deck reaches the map's edge through a gap in it (a player, GitHub issue #317: "boats are
 +  # contained ... make ALL out of bounds tiles water"). Terror from the Deep's cargo ship and cruise liner, both stages; X-Com
 +  # Files' cruises (its liner, the cargo ships of Dr. Hadriex and Agent Wilheard, the Osiron cruise).
-+  seaMissions: [STR_CARGO_SHIP_P1, STR_CARGO_SHIP_P2, STR_CRUISE_SHIP_P1, STR_CRUISE_SHIP_P2,
++  # X-Piratez uses CARGO_LINER and CRUISE_LINER_ACADEMY for its two sea cruises.
++  seaMissions: [STR_LOC_PIRATE_CRUISE, STR_LOC_ACADEMY_CRUISE,
++    STR_CARGO_SHIP_P1, STR_CARGO_SHIP_P2, STR_CRUISE_SHIP_P1, STR_CRUISE_SHIP_P2,
 +    STR_CRUISE_LINER_RAID, STR_CRUISE_LINER_MIB, STR_OSIRON_CRUISE, STR_DR_HADRIEX_CRUISE, STR_AGENT_WILHEARD_CRUISE]
 +  badSignal:
 +    # UFO: Mars (both stages), an alien base, a base defence; TFTD: an alien colony (both
@@ -3263,6 +3268,13 @@ index 000000000..82cf7eddc
 +      animation: sprite
 +    - names: [HALLUCINOID]
 +      animation: pulse
++    # #418. The Belter's loose sleeves fold down beside the belt. With both
++    # hands full, the generic pose pushed the elbows behind the back and
++    # filled the gap at the waist. Follow the elbows and belt in the art.
++    - names: [UBR_BLT.PCK]
++      humanoid: standard
++      arms: posed elbow reach
++      waist: slim
 +    # XPiratez's people and mutants who hold their weapons at the waist (its bandits, traders, soldiers of every army,
 +    # Humanists, government men, raiders, scientists, zombies: sprite sheets that only XPiratez's own units wear): the
 +    # arm that holds is on its bones, from the shoulder to the hand on the weapon; as drawn it stayed beside that one, a
@@ -3284,7 +3296,7 @@ index 000000000..82cf7eddc
 +              SLAVE_M.PCK, SMU_4.PCK, SMU_5.PCK, SNK_3.PCK, SPIDERGIRL.PCK, SPT_0.PCK, SPT_1.PCK,
 +              SPT_2.PCK, SPT_3.PCK, STYGIAN_SERF.PCK, TEC_0.PCK, TEC_0A.PCK, TRD_10.PCK, TRD_11.PCK,
 +              TRD_12.PCK, TRD_13.PCK, TRD_14.PCK, TRD_15.PCK, TRD_3.PCK, TRD_4.PCK, TRD_5.PCK,
-+              TRD_8.PCK, TRD_9.PCK, UBR_BLT.PCK, UBR_CBY.PCK, VAMP.PCK, VAU_2.PCK,
++              TRD_8.PCK, TRD_9.PCK, UBR_CBY.PCK, VAMP.PCK, VAU_2.PCK,
 +              WORKER_HAZMAT.PCK, WRAITH.PCK, WRAITH_ELITE.PCK, WRAITH_GUARD.PCK, XENO_2.PCK,
 +              ZOMBIE_SADAKO.PCK]
 +      arms: posed
@@ -42056,10 +42068,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..10139d71e
+index 000000000..c617fbfda
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3804 @@
+@@ -0,0 +1,3801 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -45353,15 +45365,13 @@ index 000000000..10139d71e
 +// #351. Persistent drops are recorded even without a 3D camera. Read the
 +// current terrain shapes directly so an open door, or a wall just destroyed,
 +// is already passable. Do not query units or alter the engine's shot cache.
-+static void clipBloodLanding(SavedBattleGame *save, const float from[3], float landing[2])
++int clipBloodLanding(SavedBattleGame *save, const float from[3], float end[3])
 +{
-+	if (!save->getMod()) return;
++	if (!save->getMod()) return FirstPersonParticles::Clear;
 +	const auto *lofts = save->getMod()->getVoxelData();
-+	const int level = (int)from[2] / 24;
-+	float end[3] = { landing[0], landing[1], from[2] };
-+	const int face = FirstPersonParticles::clip(from, end, [&](int x, int y, int z) {
++	return FirstPersonParticles::clip(from, end, [&](int x, int y, int z) {
 +		if (x < 0 || y < 0 || z < 0) return true;
-+		const Tile *tile = save->getTile(Position(x / 16, y / 16, level));
++		const Tile *tile = save->getTile(Position(x / 16, y / 16, z / 24));
 +		if (!tile) return true;
 +		for (TilePart part : { O_WESTWALL, O_NORTHWALL, O_OBJECT })
 +		{
@@ -45372,7 +45382,6 @@ index 000000000..10139d71e
 +		}
 +		return false;
 +	});
-+	std::copy_n(face == FirstPersonParticles::Inside ? from : end, 2, landing);
 +}
 +
 +/**
@@ -45426,9 +45435,9 @@ index 000000000..10139d71e
 +				const float turn = (random() * 2.0f - 1.0f) * BloodThrownSpread, c = std::cos(turn), s = std::sin(turn);
 +				const float wayX = (awayX * c - awayY * s) / across, wayY = (awayX * s + awayY * c) / across;
 +				const float reach = (BloodThrownLeast + (BloodThrownMost - BloodThrownLeast) * random()) * (1.0f + BloodThrownPerWound * (wounds - 1));
-+				landings[drop][0] = middle[0] + wayX * reach;
-+				landings[drop][1] = middle[1] + wayY * reach;
-+				clipBloodLanding(save, middle, landings[drop]);
++				float end[3] = { middle[0] + wayX * reach, middle[1] + wayY * reach, middle[2] };
++				const int face = clipBloodLanding(save, middle, end);
++				std::copy_n(face == FirstPersonParticles::Inside ? middle : end, 2, landings[drop]);
 +				Tile *landed = save->getTile(Position((int)std::floor(landings[drop][0] / 16.0f), (int)std::floor(landings[drop][1] / 16.0f), at.z));
 +				spill(save, unit, std::vector<Tile*>(1, landed ? landed : unit->getTile()), 1);
 +			}
@@ -45866,10 +45875,10 @@ index 000000000..10139d71e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..de4447632
+index 000000000..6361d8079
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
-@@ -0,0 +1,834 @@
+@@ -0,0 +1,837 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -46462,6 +46471,9 @@ index 000000000..de4447632
 +/// Setting "Blood trails": a unit with fatal wounds leaves blood on the floor, by its wounds: a step's drops (UnitWalkBState,
 +/// each step finished) or, as its side's turn starts, the pool it bleeds where it stays (SavedBattleGame). See FirstPersonApi.cpp.
 +void bleed(SavedBattleGame *save, BattleUnit *unit, bool turn);
++/// Clip a drop against live terrain, even without a rendered frame.
++/// Returns the contacted face, FirstPersonParticles::Clear or Inside.
++int clipBloodLanding(SavedBattleGame *save, const float from[3], float end[3]);
 +/// Setting "Blood trails": a hit's fatal wounds leave a drop each, thrown off the unit away from where it was struck (relative:
 +/// where the hit met it, from its middle) as it is hit (BattleUnit::damage). See FirstPersonApi.cpp.
 +void bleedHit(SavedBattleGame *save, BattleUnit *unit, int wounds, const Position &relative);
@@ -62965,10 +62977,10 @@ index 000000000..febc14381
 +}
 diff --git a/src/FirstPerson/FirstPersonMapState.cpp b/src/FirstPerson/FirstPersonMapState.cpp
 new file mode 100644
-index 000000000..90d4b50d2
+index 000000000..f6adbb191
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMapState.cpp
-@@ -0,0 +1,1365 @@
+@@ -0,0 +1,1379 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -63729,9 +63741,44 @@ index 000000000..90d4b50d2
 +	_setup.aimCamera(_helmet, through, at);
 +}
 +
++void FirstPersonMapState::drawItems(int originX, int originY)
++{
++	const int size = cell(), width = _view->getWidth(), height = _view->getHeight();
++	const int first[2] = { std::max(0, -originX / size), std::max(0, -originY / size) };
++	const int last[2] = { std::min(_save->getMapSizeX() - 1, (width - originX) / size), std::min(_save->getMapSizeY() - 1, (height - originY) / size) };
++	for (int y = first[1]; y <= last[1]; ++y)
++	for (int x = first[0]; x <= last[0]; ++x)
++	{
++		// A primed item takes priority across all discovered floors in view.
++		bool any = false, primed = false;
++		for (int level = 0; level <= _level && !primed; ++level)
++		{
++			Tile *tile = _save->getTile(Position(x, y, level));
++			if (!tile || !tile->isDiscovered(O_FLOOR)) continue;
++			for (const BattleItem *item : *tile->getInventory())
++			{
++				if (item->getRules()->isHiddenOnMinimap()) continue;
++				any = true;
++				if (item->getFuseTimer() >= 0) { primed = true; break; }
++			}
++		}
++		if (!any) continue;
++		const int cx = originX + x * size + size / 2, cy = originY + y * size + size / 2;
++		const int side = std::min(size / 2, std::max(2 * _ui, size / 3));
++		// Use only drawn dots. A hidden occupant must not move the marker.
++		const bool covered = std::any_of(_dots.begin(), _dots.end(), [&](const Dot &dot) {
++			return std::abs(dot.x - cx) <= dot.radius + side / 2 && std::abs(dot.y - cy) <= dot.radius + side / 2;
++		});
++		const int shift = covered ? size / 4 : 0;
++		const int left = cx + shift - side / 2, top = cy + shift - side / 2;
++		if (covered) _view->drawRect(left - 1, top - 1, side + 2, side + 2, _black);
++		_view->drawRect(left, top, side, side, primed ? _enemy : _item);
++	}
++}
++
 +/**
-+ * Draws the map: the tiles enlarged, the items on the floors, the selected soldier's reach, the cones, the dots, the
-+ * names and the weapons, then the buttons, the level and the turn along the top, the helmet camera's frame, and
++ * Draws the map: the tiles enlarged, the selected soldier's reach, the cones, the dots, the names,
++ * the weapons and the floor items, then the buttons, the level and the turn along the top, the helmet camera's frame, and
 + * along the bottom the line about the unit the pointer is on, else the selected soldier (see statusOf), with the help
 + * over it while that is switched on (a button's use, or how the map is worked).
 + */
@@ -63769,31 +63816,6 @@ index 000000000..90d4b50d2
 +	_terrain->unlock();
 +	_view->unlock();
 +
-+	// The items lying about (on a floor seen, the levels up to the one looked at; not those a mod hides from the map):
-+	// a small square that blinks, red with a fuse burning.
-+	const int first[2] = { std::max(0, -originX / size), std::max(0, -originY / size) };
-+	const int last[2] = { std::min(_save->getMapSizeX() - 1, (width - originX) / size), std::min(_save->getMapSizeY() - 1, (height - originY) / size) };
-+	for (int level = 0; level <= _level && (_frame / 2) % 2 == 0; ++level)
-+	{
-+		for (int y = first[1]; y <= last[1]; ++y)
-+		{
-+			for (int x = first[0]; x <= last[0]; ++x)
-+			{
-+				Tile *tile = _save->getTile(Position(x, y, level));
-+				if (!tile || !tile->isDiscovered(O_FLOOR) || tile->getInventory()->empty()) continue;
-+				bool any = false, primed = false;
-+				for (const BattleItem *item : *tile->getInventory())
-+				{
-+					if (item->getRules()->isHiddenOnMinimap()) continue;
-+					any = true;
-+					primed = primed || item->getFuseTimer() >= 0;
-+				}
-+				if (!any) continue;
-+				const int side = std::max(2 * _ui, size / 3);
-+				_view->drawRect((Sint16)(originX + x * size + (size - side) / 2), (Sint16)(originY + y * size + (size - side) / 2), (Sint16)side, (Sint16)side, primed ? _enemy : _item);
-+			}
-+		}
-+	}
 +	drawReach(originX, originY);
 +
 +	// The units: where each one's dot is, then the cones under the dots, the dots, and the names over all. (A unit two
@@ -63901,6 +63923,10 @@ index 000000000..90d4b50d2
 +			}
 +		}
 +	}
++
++	// #417. At low zoom even a neighbouring label can cover an entire
++	// tile. Keep blinking item markers above all map symbols.
++	if ((_frame / 2) % 2 == 0) drawItems(originX, originY);
 +
 +	// The buttons (the one under the pointer lit; those that show or hide something grey when it is hidden), then the
 +	// level and the turn: after the last button where the row has room for them, else under the buttons.
@@ -64336,10 +64362,10 @@ index 000000000..90d4b50d2
 +}
 diff --git a/src/FirstPerson/FirstPersonMapState.h b/src/FirstPerson/FirstPersonMapState.h
 new file mode 100644
-index 000000000..64dbeaa9e
+index 000000000..118dbf7d2
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMapState.h
-@@ -0,0 +1,259 @@
+@@ -0,0 +1,260 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -64566,6 +64592,7 @@ index 000000000..64dbeaa9e
 +	bool embedded() const { return _setup.window.w > 0; }
 +	int big(int pixels) const { return pixels * _ui; }
 +	void updateReach();
++	void drawItems(int originX, int originY);
 +	void drawReach(int originX, int originY);
 +	void updateHelmet();
 +	void placeHelmet();
@@ -85525,10 +85552,10 @@ index 000000000..fe24a6942
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeShooting.cpp b/src/FirstPerson/FirstPersonModeShooting.cpp
 new file mode 100644
-index 000000000..09453fea1
+index 000000000..9766fb1c0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeShooting.cpp
-@@ -0,0 +1,6643 @@
+@@ -0,0 +1,6639 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -90366,10 +90393,6 @@ index 000000000..09453fea1
 +		return;
 +	}
 +	const bool isoEffects = mode->isoShowsEffects();
-+	if (!mode->isActive() && !isoEffects)
-+	{
-+		return;
-+	}
 +	FirstPersonView *view = isoEffects ? mode->_isoView : mode->_view;
 +	// The way the hit went through it, across the map: a round's or a blow's from the striker's middle to its own (the line of
 +	// fire: the point a round met, from its middle, is the side it met, sideways for one that grazed it); a blast's from the
@@ -90409,7 +90432,7 @@ index 000000000..09453fea1
 +	}
 +	const FirstPersonView::SoftHit kind = !type->isDirect() ? FirstPersonView::SoftBlast : melee ? FirstPersonView::SoftCut
 +		: type->ResistType == DT_AP ? FirstPersonView::SoftPierce : FirstPersonView::SoftShot;
-+	view->softBurst(unit, relative, through, line, kind, 0, Options::fpsObliterationGore && impactSmokes(type));
++	view->softBurst(unit, relative, through, line, kind, 0, Options::fpsObliterationGore && impactSmokes(type), mode->isActive() || isoEffects);
 +}
 +
 +/**
@@ -98191,10 +98214,10 @@ index 000000000..450ab1fdf
 +}
 diff --git a/src/FirstPerson/FirstPersonScanner.cpp b/src/FirstPerson/FirstPersonScanner.cpp
 new file mode 100644
-index 000000000..05afc9407
+index 000000000..5fe2990d5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonScanner.cpp
-@@ -0,0 +1,319 @@
+@@ -0,0 +1,324 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -98355,13 +98378,14 @@ index 000000000..05afc9407
 + * at most 5). Each is placed on the turned screen (the view's way up), 8 pixels a tile as on the
 + * game's; those beyond the round screen's edge (the square's corners) don't show on it.
 + * @param bearingRadians The way the view looks (0 north, clockwise).
-+ * @param noteScanned Whether to note them as scanned this turn, as the game's scanner does (the use).
++ * @param onUse The initial scan covers the same square as the classic scanner.
 + * @return The blips.
 + */
-+std::vector<FirstPersonScanner::Blip> FirstPersonScanner::findBlips(double bearingRadians, bool noteScanned) const
++std::vector<FirstPersonScanner::Blip> FirstPersonScanner::findBlips(double bearingRadians, bool onUse) const
 +{
 +	std::vector<Blip> blips;
 +	SavedBattleGame *save = _game->getSavedGame()->getSavedBattle();
++	const bool playerTurn = save->getSide() == FACTION_PLAYER;
 +	const double cosine = std::cos(bearingRadians), sine = std::sin(bearingRadians);
 +	for (int x = -9; x < 10; ++x)
 +	{
@@ -98373,7 +98397,6 @@ index 000000000..05afc9407
 +				if (!tile || !tile->getUnit() || !tile->getUnit()->getMotionPoints()) continue;
 +				const int frame = tile->getUnit()->getMotionPoints() / 5;
 +				if (frame < 0) continue;
-+				if (noteScanned) tile->getUnit()->setScannedTurn(save->getTurn());
 +				// On the turned screen: the map's east and south turned by minus the view's bearing.
 +				Blip blip;
 +				blip.x = PixelsPerTile * (x * cosine + y * sine);
@@ -98383,7 +98406,12 @@ index 000000000..05afc9407
 +				blip.frame = std::min(frame, 5);
 +				blip.unit = tile->getUnit();
 +				blip.tileIndex = save->getTileIndex(tile->getPosition());
-+				if (blip.radius <= ScannerRadius - 4) blips.push_back(blip);
++				// #421. Movement can start after the scanner was raised. Keep Alt
++				// in sync with the live disc, even across a turn change. Never
++				// grant new map markers from the hidden enemy turn.
++				const bool onScreen = blip.radius <= ScannerRadius - 4;
++				if (playerTurn && (onUse || onScreen)) tile->getUnit()->setScannedTurn(save->getTurn());
++				if (onScreen) blips.push_back(blip);
 +			}
 +		}
 +	}
@@ -98516,7 +98544,7 @@ index 000000000..05afc9407
 +}
 diff --git a/src/FirstPerson/FirstPersonScanner.h b/src/FirstPerson/FirstPersonScanner.h
 new file mode 100644
-index 000000000..1ee452574
+index 000000000..9efa830ee
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonScanner.h
 @@ -0,0 +1,119 @@
@@ -98635,7 +98663,7 @@ index 000000000..1ee452574
 +	Uint8 _ringColors[3] = {};                  // The ring's colours: its bright edge, then its fading trail.
 +	std::map<std::pair<const BattleUnit*, int>, Uint32> _pinged; // When the ring last reached each unit's tile (by the tile's index, ms).
 +	/// Finds the movement round the soldier now, as the game's scanner does, placed on the turned screen.
-+	std::vector<Blip> findBlips(double bearingRadians, bool noteScanned) const;
++	std::vector<Blip> findBlips(double bearingRadians, bool onUse) const;
 +};
 +
 +}
@@ -101149,10 +101177,10 @@ index 000000000..bbfc2cdfa
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..c3bdd4955
+index 000000000..a2d9c68a9
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2580 @@
+@@ -0,0 +1,2601 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -101313,6 +101341,27 @@ index 000000000..c3bdd4955
 +	for (auto &entry : _upscaledSprites) delete entry.second.surface;
 +}
 +
++void FirstPersonView::resetHitFeedback()
++{
++	_watchedUnits.clear();
++	_pelletHits.clear();
++	_hitMarkTick = _noHarmTick = 0;
++	_hitMarkKill = false;
++}
++
++void FirstPersonView::setVisible(bool visible)
++{
++	// #419. A hidden view misses frames. Diffing against its last frame
++	// would timestamp the entire interval's damage as a new hit. Sample
++	// now so a real hit before the first draw still counts.
++	if (visible && !getVisible())
++	{
++		resetHitFeedback();
++		if (_save) watchUnits();
++	}
++	InteractiveSurface::setVisible(visible);
++}
++
 +/**
 + * Sets the battle to render, and forgets everything about the previous one: voxel models,
 + * doors, particles, shots, flares, marks on the walls, units being watched and so on. Then
@@ -101389,7 +101438,7 @@ index 000000000..c3bdd4955
 +	_beams.clear();
 +	_ufoDoorOpening.clear();
 +	_flares.clear();
-+	_watchedUnits.clear();
++	resetHitFeedback();
 +	_obliterated.clear();
 +	_charFalls.clear();
 +	_lensDrops.clear();
@@ -103735,10 +103784,10 @@ index 000000000..c3bdd4955
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..d15fec517
+index 000000000..2c559fe37
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2835 @@
+@@ -0,0 +1,2838 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -104120,6 +104169,8 @@ index 000000000..d15fec517
 +	FirstPersonView(Game *game, int width, int height, int x, int y);
 +	/// Cleans up the first-person view.
 +	~FirstPersonView();
++	/// Begin watching hits afresh when this view returns.
++	void setVisible(bool visible) override;
 +	/// Sets the battle to render.
 +	void setSavedBattleGame(SavedBattleGame *save);
 +	/// Sets the isometric map, for projectiles and explosions.
@@ -104709,7 +104760,7 @@ index 000000000..d15fec517
 +	enum SoftHit { SoftPierce, SoftShot, SoftBlast, SoftCut };
 +	/// ...a hit with too little damage to burst a unit took it past its overkill: its blood and a few pieces of it fly as the hit
 +	/// tore through it, the way it went (`through`; a blow's `line`, its swing), as it goes down (see softBurst).
-+	void softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn, bool smoke);
++	void softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn, bool smoke, bool effects);
 +	/// Setting "Obliteration": a unit blown apart isn't drawn again, nor its body lying on the floor.
 +	void hideObliterated(const BattleUnit *unit) { _obliterated.insert(unit); }
 +	/// Returns true if a visible dissolution replaces an overkill animation.
@@ -105941,6 +105992,7 @@ index 000000000..d15fec517
 +	/// The box around a sprite frame's pixels.
 +	const SpriteBox &spriteBox(const Surface *sprite);
 +	/// Watches the units for hits and kills (flinches, blood, hitmarkers).
++	void resetHitFeedback();
 +	void watchUnits();
 +	/// Draws the visible units as their sprites, turned to face the camera.
 +	void drawUnits();
@@ -106363,7 +106415,7 @@ index 000000000..d15fec517
 +	/// Setting "Gore": a drop of a burst's blood met a wall, a floor or a ceiling there: it stains it (see drawDecals).
 +	void addGore(const float pos[3], Uint8 color, float radius, int face = -1, bool unseen = false);
 +	void unseenAftermath(const BattleUnit *unit, const Tile *tile, bool soft, bool lying);
-+	void floorResidue(const Tile *tile, int size, Uint8 color, float radius);
++	void floorResidue(const Tile *tile, int size, Uint8 color, float radius, int drops = 0);
 +	/// The screen rectangle round a shade on the ground.
 +	bool groundShadeBox(const double centre[3], double reach, double endX, double endY, int &left, int &top, int &right, int &bottom) const;
 +	/// Draws the bullet holes, scorch marks and blackened ground.
@@ -120312,10 +120364,10 @@ index 000000000..707fbadfc
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewSprites.cpp b/src/FirstPerson/FirstPersonViewSprites.cpp
 new file mode 100644
-index 000000000..95dda52a9
+index 000000000..27424500f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewSprites.cpp
-@@ -0,0 +1,7672 @@
+@@ -0,0 +1,7707 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -122354,7 +122406,9 @@ index 000000000..95dda52a9
 +		auto found = _watchedUnits.find(unit);
 +		if (found == _watchedUnits.end())
 +		{
-+			_watchedUnits.emplace(unit, UnitWatch{ unit->getHealth(), unit->getStunlevel(), isOut, unit->getStatus() == STATUS_DEAD, 0, { 0.0f, 0.0f } });
++			// A fall already in progress belongs to the previous view too.
++			const bool falling = !isOut && unit->getStunlevel() >= unit->getHealth();
++			_watchedUnits.emplace(unit, UnitWatch{ unit->getHealth(), unit->getStunlevel(), isOut, unit->getStatus() == STATUS_DEAD, 0, { 0.0f, 0.0f }, falling });
 +			continue;
 +		}
 +		// Did it lose health or take stun, go down (knocked out or killed) or die where it lay,
@@ -122880,8 +122934,11 @@ index 000000000..95dda52a9
 +// disclose the position of a surviving unit through a deferred hit effect.
 +void FirstPersonView::unseenAftermath(const BattleUnit *unit, const Tile *tile, bool soft, bool lying)
 +{
-+	if (!Options::fpsObliterationGore || !_save || !tile || bloodInWater()) return;
++	if (!Options::fpsObliterationGore || !_save || !tile) return;
 +	if (unit && (unit->getHealth() > 0 || !bleedsWhenBurst(_save->getMod()->getFirstPerson(), unit))) return;
++	// In classic ISO this view may never have drawn its first frame.
++	if (!_colors.blood[1]) updateColors();
++	if (bloodInWater()) return;
 +	const int size = lying || !unit ? 1 : std::max(1, unit->getArmor()->getSize());
 +	Uint8 color = _colors.blood[1];
 +	if (unit && _game)
@@ -122889,12 +122946,12 @@ index 000000000..95dda52a9
 +		const auto &blood = bloodOf(unit);
 +		if (!blood.empty()) color = blood[blood.size() / 2];
 +	}
-+	floorResidue(tile, size, color, GorePoolRadius * size * (soft ? 0.65f : 1.0f));
++	floorResidue(tile, size, color, GorePoolRadius * size * (soft ? 0.65f : 1.0f), soft ? 8 : 16);
 +}
 +
 +// Land on the supporting floor. Both kinds of residue use the existing
 +// save format and only become visible when the squad sees the tile.
-+void FirstPersonView::floorResidue(const Tile *tile, int size, Uint8 color, float radius)
++void FirstPersonView::floorResidue(const Tile *tile, int size, Uint8 color, float radius, int drops)
 +{
 +	while (tile && tile->getPosition().z > 0 && tile->hasNoFloor(_save)) tile = _save->getBelowTile(tile);
 +	if (!tile) return;
@@ -122902,6 +122959,31 @@ index 000000000..95dda52a9
 +	const float floor = at.z * 24.0f + std::clamp(-tile->getTerrainLevel(), 0, 23);
 +	const float point[3] = { at.x * 16.0f + size * 8.0f, at.y * 16.0f + size * 8.0f, floor };
 +	addGore(point, color, radius, 4, true);
++	if (!drops) return; // Acid leaves a pool alone.
++
++	// #420. Trace a few short splashes straight to their resting places.
++	// Use live terrain: a hidden view's last snapshot may predate the blast
++	// (or never have existed). A closed door catches drops on its near face.
++	const float from[3] = { point[0], point[1], floor + 6.0f };
++	// A golden-angle spiral with uneven radii. No gameplay or particle RNG.
++	for (int i = 0; i < drops; ++i)
++	{
++		const float angle = (i + at.x + 3 * at.y) * 2.399963f;
++		const float reach = size * (4.5f + (i * 5 % 9));
++		float end[3] = { point[0] + reach * std::cos(angle), point[1] + reach * std::sin(angle), floor };
++		// The map boundary stops blood trails, but has no wall to stain.
++		if (end[0] < 0 || end[1] < 0 || end[0] >= _save->getMapSizeX() * 16 || end[1] >= _save->getMapSizeY() * 16) continue;
++		const int face = FirstPerson::clipBloodLanding(_save, from, end);
++		if (face == FirstPersonParticles::Inside) continue;
++		// Keep the evidence on the casualty's floor, out of neighbouring
++		// visible tiles. A splash against a wall belongs to the near side.
++		if (face >= 0 && (face & 1)) end[face / 2] -= 0.125f;
++		// Stains are saved to eighths of a voxel. Rounding onto the next
++		// tile would make the wrong room control discovery at a doorway.
++		const float limit = size * 8.0f - 0.125f;
++		if (std::abs(end[0] - point[0]) > limit || std::abs(end[1] - point[1]) > limit) continue;
++		addGore(end, color, 1.0f + 0.25f * (i % 3), face < 0 ? 4 : face, true);
++	}
 +}
 +
 +/**
@@ -123036,7 +123118,12 @@ index 000000000..95dda52a9
 +bool FirstPersonView::obliterateUnit(BattleUnit *unit, const float away[3], int burn, bool hot, bool blast, bool effects, bool lookedThrough)
 +{
 +	_obliterated.insert(unit);
-+	if (!effects || !_particlesOn || Options::fpsParticles == 0 || (unit == _cameraUnit && !lookedThrough)) return false;
++	if (!effects || !_particlesOn || Options::fpsParticles == 0)
++	{
++		if (_save) unseenAftermath(unit, _save->getTile(unit->getPosition()), false, false);
++		return false;
++	}
++	if (unit == _cameraUnit && !lookedThrough) return false;
 +	const int size = unit->getArmor()->getSize();
 +	if (!lookedThrough && !unit->getVisible() && !_save->getDebugMode())
 +	{
@@ -123404,8 +123491,8 @@ index 000000000..95dda52a9
 +void FirstPersonView::obliterateBody(const BattleItem *item, const float away[3], int burn, bool hot, bool blast, bool effects)
 +{
 +	const Tile *tile = item->getTile();
-+	if (!effects || !tile || !_particlesOn || Options::fpsParticles == 0) return;
-+	if (tile->getVisible() <= 0 && !_save->getDebugMode())
++	if (!tile) return;
++	if (!effects || !_particlesOn || Options::fpsParticles == 0 || (tile->getVisible() <= 0 && !_save->getDebugMode()))
 +	{
 +		unseenAftermath(item->getUnit(), tile, false, true);
 +		return;
@@ -123713,14 +123800,14 @@ index 000000000..95dda52a9
 + * @param kind The hit.
 + * @param burn How much the hit chars the pieces, 0 to 16 shades.
 + * @param smoke Emit a short-lived haze at the impact point, including on machines.
++ * @param effects Whether the active view animates the hit. Persistent stains can still be recorded without it.
 + */
-+void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn, bool smoke)
++void FirstPersonView::softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn, bool smoke, bool effects)
 +{
 +	typedef FirstPersonParticles P;
-+	if (!unit || !_particlesOn || Options::fpsParticles == 0 || unit == _cameraUnit)
-+	{
-+		return;
-+	}
++	if (!unit || !_save) return;
++	const bool animate = effects && _particlesOn && Options::fpsParticles != 0;
++	if (animate && unit == _cameraUnit) return;
 +	// Its middle and where the hit met it (a blast's: its middle), and pieces of its body; one out cold, its body's middle
 +	// on the floor.
 +	std::vector<BodyPiece> pieces;
@@ -123738,7 +123825,7 @@ index 000000000..95dda52a9
 +			}
 +		}
 +		if (!body) return;
-+		if (body->getTile()->getVisible() <= 0 && !_save->getDebugMode())
++		if (!animate || (body->getTile()->getVisible() <= 0 && !_save->getDebugMode()))
 +		{
 +			unseenAftermath(unit, body->getTile(), true, true);
 +			return;
@@ -123753,7 +123840,7 @@ index 000000000..95dda52a9
 +	}
 +	else
 +	{
-+		if (!unit->getVisible() && !_save->getDebugMode())
++		if (!animate || (!unit->getVisible() && !_save->getDebugMode()))
 +		{
 +			unseenAftermath(unit, _save->getTile(unit->getPosition()), true, false);
 +			return;

@@ -158,13 +158,14 @@ void FirstPersonScanner::putAway()
  * at most 5). Each is placed on the turned screen (the view's way up), 8 pixels a tile as on the
  * game's; those beyond the round screen's edge (the square's corners) don't show on it.
  * @param bearingRadians The way the view looks (0 north, clockwise).
- * @param noteScanned Whether to note them as scanned this turn, as the game's scanner does (the use).
+ * @param onUse The initial scan covers the same square as the classic scanner.
  * @return The blips.
  */
-std::vector<FirstPersonScanner::Blip> FirstPersonScanner::findBlips(double bearingRadians, bool noteScanned) const
+std::vector<FirstPersonScanner::Blip> FirstPersonScanner::findBlips(double bearingRadians, bool onUse) const
 {
 	std::vector<Blip> blips;
 	SavedBattleGame *save = _game->getSavedGame()->getSavedBattle();
+	const bool playerTurn = save->getSide() == FACTION_PLAYER;
 	const double cosine = std::cos(bearingRadians), sine = std::sin(bearingRadians);
 	for (int x = -9; x < 10; ++x)
 	{
@@ -176,7 +177,6 @@ std::vector<FirstPersonScanner::Blip> FirstPersonScanner::findBlips(double beari
 				if (!tile || !tile->getUnit() || !tile->getUnit()->getMotionPoints()) continue;
 				const int frame = tile->getUnit()->getMotionPoints() / 5;
 				if (frame < 0) continue;
-				if (noteScanned) tile->getUnit()->setScannedTurn(save->getTurn());
 				// On the turned screen: the map's east and south turned by minus the view's bearing.
 				Blip blip;
 				blip.x = PixelsPerTile * (x * cosine + y * sine);
@@ -186,7 +186,12 @@ std::vector<FirstPersonScanner::Blip> FirstPersonScanner::findBlips(double beari
 				blip.frame = std::min(frame, 5);
 				blip.unit = tile->getUnit();
 				blip.tileIndex = save->getTileIndex(tile->getPosition());
-				if (blip.radius <= ScannerRadius - 4) blips.push_back(blip);
+				// #421. Movement can start after the scanner was raised. Keep Alt
+				// in sync with the live disc, even across a turn change. Never
+				// grant new map markers from the hidden enemy turn.
+				const bool onScreen = blip.radius <= ScannerRadius - 4;
+				if (playerTurn && (onUse || onScreen)) tile->getUnit()->setScannedTurn(save->getTurn());
+				if (onScreen) blips.push_back(blip);
 			}
 		}
 	}

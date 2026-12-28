@@ -590,6 +590,9 @@ bool takeStruckFacing(const BattleUnit *unit, int &facing, bool forgetAll = fals
 /// Setting "Blood trails": a unit with fatal wounds leaves blood on the floor, by its wounds: a step's drops (UnitWalkBState,
 /// each step finished) or, as its side's turn starts, the pool it bleeds where it stays (SavedBattleGame). See FirstPersonApi.cpp.
 void bleed(SavedBattleGame *save, BattleUnit *unit, bool turn);
+/// Clip a drop against live terrain, even without a rendered frame.
+/// Returns the contacted face, FirstPersonParticles::Clear or Inside.
+int clipBloodLanding(SavedBattleGame *save, const float from[3], float end[3]);
 /// Setting "Blood trails": a hit's fatal wounds leave a drop each, thrown off the unit away from where it was struck (relative:
 /// where the hit met it, from its middle) as it is hit (BattleUnit::damage). See FirstPersonApi.cpp.
 void bleedHit(SavedBattleGame *save, BattleUnit *unit, int wounds, const Position &relative);

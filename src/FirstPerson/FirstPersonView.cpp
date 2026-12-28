@@ -158,6 +158,27 @@ FirstPersonView::~FirstPersonView()
 	for (auto &entry : _upscaledSprites) delete entry.second.surface;
 }
 
+void FirstPersonView::resetHitFeedback()
+{
+	_watchedUnits.clear();
+	_pelletHits.clear();
+	_hitMarkTick = _noHarmTick = 0;
+	_hitMarkKill = false;
+}
+
+void FirstPersonView::setVisible(bool visible)
+{
+	// #419. A hidden view misses frames. Diffing against its last frame
+	// would timestamp the entire interval's damage as a new hit. Sample
+	// now so a real hit before the first draw still counts.
+	if (visible && !getVisible())
+	{
+		resetHitFeedback();
+		if (_save) watchUnits();
+	}
+	InteractiveSurface::setVisible(visible);
+}
+
 /**
  * Sets the battle to render, and forgets everything about the previous one: voxel models,
  * doors, particles, shots, flares, marks on the walls, units being watched and so on. Then
@@ -234,7 +255,7 @@ void FirstPersonView::setSavedBattleGame(SavedBattleGame *save)
 	_beams.clear();
 	_ufoDoorOpening.clear();
 	_flares.clear();
-	_watchedUnits.clear();
+	resetHitFeedback();
 	_obliterated.clear();
 	_charFalls.clear();
 	_lensDrops.clear();

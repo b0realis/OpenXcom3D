@@ -4835,10 +4835,6 @@ void FirstPersonMode::unitObliteratedSoftly(BattlescapeState *state, BattleUnit 
 		return;
 	}
 	const bool isoEffects = mode->isoShowsEffects();
-	if (!mode->isActive() && !isoEffects)
-	{
-		return;
-	}
 	FirstPersonView *view = isoEffects ? mode->_isoView : mode->_view;
 	// The way the hit went through it, across the map: a round's or a blow's from the striker's middle to its own (the line of
 	// fire: the point a round met, from its middle, is the side it met, sideways for one that grazed it); a blast's from the
@@ -4878,7 +4874,7 @@ void FirstPersonMode::unitObliteratedSoftly(BattlescapeState *state, BattleUnit 
 	}
 	const FirstPersonView::SoftHit kind = !type->isDirect() ? FirstPersonView::SoftBlast : melee ? FirstPersonView::SoftCut
 		: type->ResistType == DT_AP ? FirstPersonView::SoftPierce : FirstPersonView::SoftShot;
-	view->softBurst(unit, relative, through, line, kind, 0, Options::fpsObliterationGore && impactSmokes(type));
+	view->softBurst(unit, relative, through, line, kind, 0, Options::fpsObliterationGore && impactSmokes(type), mode->isActive() || isoEffects);
 }
 
 /**

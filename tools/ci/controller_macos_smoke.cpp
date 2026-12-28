@@ -1,4 +1,5 @@
 #include "FirstPerson/FirstPersonApi.h"
+#include "FirstPerson/FirstPersonScanner.h"
 #include "FirstPerson/FirstPersonHudIcons.h"
 #include "FirstPerson/FirstPersonKillFeed.h"
 #include "Engine/Language.h"
@@ -306,6 +307,9 @@ struct Research {friend auto member(Research);};template struct Access<Research,
 struct CursorNumber {friend auto member(CursorNumber);};template struct Access<CursorNumber,&FirstPersonView::drawIsoCursorNumber>;
 struct LayerPart {friend auto member(LayerPart);};template struct Access<LayerPart,&FirstPersonView::_isoLayerPart>;
 
+struct ScanMotion {friend auto member(ScanMotion);};template struct Access<ScanMotion,&BattleUnit::_motionPoints>;
+struct ScanSide {friend auto member(ScanSide);};template struct Access<ScanSide,&SavedBattleGame::_side>;
+
 static void checkAltHints(Game &game, BattlescapeState *bs, SavedBattleGame *battle, BattleUnit *walker)
 {
  auto *map=bs->getMap();
@@ -379,7 +383,6 @@ static void checkAltHints(Game &game, BattlescapeState *bs, SavedBattleGame *bat
  const Position offset=camera->getMapOffset();
  std::unique_ptr<BattleUnit> contact(battle->createTempUnit(game.getMod()->getUnit("STR_AQUATOID_SOLDIER",true),FACTION_HOSTILE,90004));
  contact->setVisible(false);contact->setPosition(Position(at.x,at.y,1));
- battle->getUnits()->push_back(contact.get());
  auto hint=[&](){
   int result=99;
   map->forEachScannerContact([&](const Position &v,int delta){
@@ -387,8 +390,35 @@ static void checkAltHints(Game &game, BattlescapeState *bs, SavedBattleGame *bat
   });
   return result;
  };
- require(hint()==99,"#395 unscanned contact hidden");
- contact->setScannedTurn(battle->getTurn());
+ // Drive the real handheld scanner. A hidden contact starts moving after
+ // the initial scan, then the panel stays up into another player turn.
+ {
+  FirstPersonScanner scanner(&game,nullptr);
+  Surface panel(scanner.size(),scanner.size());
+  const Position nearby(at.x+(at.x ? -1 : 1),at.y,1);
+  auto *room=battle->getTile(nearby);
+  auto *occupant=room->getUnit();
+  room->setUnit(contact.get());
+  contact->setPosition(nearby);
+  scanner.bringUp(walker,nullptr);
+  const bool stationary=contact->getScannedTurn()!=battle->getTurn();
+  contact.get()->*member(ScanMotion{})=5;
+  scanner.draw(&panel,45,15,true);
+  const bool detected=contact->getScannedTurn()==battle->getTurn()&&!contact->getVisible();
+  contact->setScannedTurn(battle->getTurn()-1);
+  battle->*member(ScanSide{})=FACTION_HOSTILE;
+  scanner.draw(&panel,0,15);
+  const bool enemySweep=contact->getScannedTurn()==battle->getTurn();
+  battle->*member(ScanSide{})=FACTION_PLAYER;
+  scanner.draw(&panel,0,15);
+  room->setUnit(occupant);
+  contact->setPosition(Position(at.x,at.y,1));
+  require(stationary,"#421 stationary contact remains unmarked");
+  require(detected,"#421 late unseen movement reaches Alt without revealing the unit");
+  require(!enemySweep,"#421 enemy sweep cannot grant a player marker");
+  require(contact->getScannedTurn()==battle->getTurn(),"#421 live panel refreshes a stale scan on the player's turn");
+ }
+ battle->getUnits()->push_back(contact.get());
  for(int level:{0,1,2}){
   camera->setMapOffset(Position(offset.x,offset.y,level),false);
   require(hint()==1-level,"#395 contact projected on the viewed floor with relative direction");
@@ -425,6 +455,8 @@ static void checkAltHints(Game &game, BattlescapeState *bs, SavedBattleGame *bat
  map->setCursorType(CT_NONE);
  require(hint()==99,"#395 no hints during a hidden cursor");
  map->setCursorType(CT_NORMAL);
+ contact->setScannedTurn(-1);
+ require(hint()==99,"#395 unscanned contact hidden");
  contact->setScannedTurn(battle->getTurn()-1);
  require(hint()==99,"#395 previous turn's contact hidden");
  contact->setScannedTurn(battle->getTurn());

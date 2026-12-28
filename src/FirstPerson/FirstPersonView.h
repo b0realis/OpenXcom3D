@@ -379,6 +379,8 @@ public:
 	FirstPersonView(Game *game, int width, int height, int x, int y);
 	/// Cleans up the first-person view.
 	~FirstPersonView();
+	/// Begin watching hits afresh when this view returns.
+	void setVisible(bool visible) override;
 	/// Sets the battle to render.
 	void setSavedBattleGame(SavedBattleGame *save);
 	/// Sets the isometric map, for projectiles and explosions.
@@ -968,7 +970,7 @@ public:
 	enum SoftHit { SoftPierce, SoftShot, SoftBlast, SoftCut };
 	/// ...a hit with too little damage to burst a unit took it past its overkill: its blood and a few pieces of it fly as the hit
 	/// tore through it, the way it went (`through`; a blow's `line`, its swing), as it goes down (see softBurst).
-	void softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn, bool smoke);
+	void softBurst(const BattleUnit *unit, const Position &relative, const float through[3], const float line[3], SoftHit kind, int burn, bool smoke, bool effects);
 	/// Setting "Obliteration": a unit blown apart isn't drawn again, nor its body lying on the floor.
 	void hideObliterated(const BattleUnit *unit) { _obliterated.insert(unit); }
 	/// Returns true if a visible dissolution replaces an overkill animation.
@@ -2200,6 +2202,7 @@ private:
 	/// The box around a sprite frame's pixels.
 	const SpriteBox &spriteBox(const Surface *sprite);
 	/// Watches the units for hits and kills (flinches, blood, hitmarkers).
+	void resetHitFeedback();
 	void watchUnits();
 	/// Draws the visible units as their sprites, turned to face the camera.
 	void drawUnits();
@@ -2622,7 +2625,7 @@ private:
 	/// Setting "Gore": a drop of a burst's blood met a wall, a floor or a ceiling there: it stains it (see drawDecals).
 	void addGore(const float pos[3], Uint8 color, float radius, int face = -1, bool unseen = false);
 	void unseenAftermath(const BattleUnit *unit, const Tile *tile, bool soft, bool lying);
-	void floorResidue(const Tile *tile, int size, Uint8 color, float radius);
+	void floorResidue(const Tile *tile, int size, Uint8 color, float radius, int drops = 0);
 	/// The screen rectangle round a shade on the ground.
 	bool groundShadeBox(const double centre[3], double reach, double endX, double endY, int &left, int &top, int &right, int &bottom) const;
 	/// Draws the bullet holes, scorch marks and blackened ground.

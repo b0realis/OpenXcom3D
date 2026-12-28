@@ -758,9 +758,44 @@ void FirstPersonMapState::updateHelmet()
 	_setup.aimCamera(_helmet, through, at);
 }
 
+void FirstPersonMapState::drawItems(int originX, int originY)
+{
+	const int size = cell(), width = _view->getWidth(), height = _view->getHeight();
+	const int first[2] = { std::max(0, -originX / size), std::max(0, -originY / size) };
+	const int last[2] = { std::min(_save->getMapSizeX() - 1, (width - originX) / size), std::min(_save->getMapSizeY() - 1, (height - originY) / size) };
+	for (int y = first[1]; y <= last[1]; ++y)
+	for (int x = first[0]; x <= last[0]; ++x)
+	{
+		// A primed item takes priority across all discovered floors in view.
+		bool any = false, primed = false;
+		for (int level = 0; level <= _level && !primed; ++level)
+		{
+			Tile *tile = _save->getTile(Position(x, y, level));
+			if (!tile || !tile->isDiscovered(O_FLOOR)) continue;
+			for (const BattleItem *item : *tile->getInventory())
+			{
+				if (item->getRules()->isHiddenOnMinimap()) continue;
+				any = true;
+				if (item->getFuseTimer() >= 0) { primed = true; break; }
+			}
+		}
+		if (!any) continue;
+		const int cx = originX + x * size + size / 2, cy = originY + y * size + size / 2;
+		const int side = std::min(size / 2, std::max(2 * _ui, size / 3));
+		// Use only drawn dots. A hidden occupant must not move the marker.
+		const bool covered = std::any_of(_dots.begin(), _dots.end(), [&](const Dot &dot) {
+			return std::abs(dot.x - cx) <= dot.radius + side / 2 && std::abs(dot.y - cy) <= dot.radius + side / 2;
+		});
+		const int shift = covered ? size / 4 : 0;
+		const int left = cx + shift - side / 2, top = cy + shift - side / 2;
+		if (covered) _view->drawRect(left - 1, top - 1, side + 2, side + 2, _black);
+		_view->drawRect(left, top, side, side, primed ? _enemy : _item);
+	}
+}
+
 /**
- * Draws the map: the tiles enlarged, the items on the floors, the selected soldier's reach, the cones, the dots, the
- * names and the weapons, then the buttons, the level and the turn along the top, the helmet camera's frame, and
+ * Draws the map: the tiles enlarged, the selected soldier's reach, the cones, the dots, the names,
+ * the weapons and the floor items, then the buttons, the level and the turn along the top, the helmet camera's frame, and
  * along the bottom the line about the unit the pointer is on, else the selected soldier (see statusOf), with the help
  * over it while that is switched on (a button's use, or how the map is worked).
  */
@@ -798,31 +833,6 @@ void FirstPersonMapState::draw()
 	_terrain->unlock();
 	_view->unlock();
 
-	// The items lying about (on a floor seen, the levels up to the one looked at; not those a mod hides from the map):
-	// a small square that blinks, red with a fuse burning.
-	const int first[2] = { std::max(0, -originX / size), std::max(0, -originY / size) };
-	const int last[2] = { std::min(_save->getMapSizeX() - 1, (width - originX) / size), std::min(_save->getMapSizeY() - 1, (height - originY) / size) };
-	for (int level = 0; level <= _level && (_frame / 2) % 2 == 0; ++level)
-	{
-		for (int y = first[1]; y <= last[1]; ++y)
-		{
-			for (int x = first[0]; x <= last[0]; ++x)
-			{
-				Tile *tile = _save->getTile(Position(x, y, level));
-				if (!tile || !tile->isDiscovered(O_FLOOR) || tile->getInventory()->empty()) continue;
-				bool any = false, primed = false;
-				for (const BattleItem *item : *tile->getInventory())
-				{
-					if (item->getRules()->isHiddenOnMinimap()) continue;
-					any = true;
-					primed = primed || item->getFuseTimer() >= 0;
-				}
-				if (!any) continue;
-				const int side = std::max(2 * _ui, size / 3);
-				_view->drawRect((Sint16)(originX + x * size + (size - side) / 2), (Sint16)(originY + y * size + (size - side) / 2), (Sint16)side, (Sint16)side, primed ? _enemy : _item);
-			}
-		}
-	}
 	drawReach(originX, originY);
 
 	// The units: where each one's dot is, then the cones under the dots, the dots, and the names over all. (A unit two
@@ -930,6 +940,10 @@ void FirstPersonMapState::draw()
 			}
 		}
 	}
+
+	// #417. At low zoom even a neighbouring label can cover an entire
+	// tile. Keep blinking item markers above all map symbols.
+	if ((_frame / 2) % 2 == 0) drawItems(originX, originY);
 
 	// The buttons (the one under the pointer lit; those that show or hide something grey when it is hidden), then the
 	// level and the turn: after the last button where the row has room for them, else under the buttons.

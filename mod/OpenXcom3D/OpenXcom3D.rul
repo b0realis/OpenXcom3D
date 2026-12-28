@@ -527,7 +527,10 @@ firstPerson:
   # ships, and the sea round the liner and the cargo ship among their parts (it was their black
   # ground past the edge); XPiratez and X-Com Files: the same sea, their SEAURBAN, and the
   # cargo ship's.
-  water: [SEA, SEAURBAN, { dataSet: LINERB, records: [1] }, { dataSet: CARGO3, records: [4] }]
+  # #418. Only these four BEACH floors are entirely open water. The
+  # mixed sand and shallows below keep their painted shorelines.
+  water: [SEA, SEAURBAN, { dataSet: LINERB, records: [1] }, { dataSet: CARGO3, records: [4] },
+    { dataSet: BEACH, records: [68, 78, 79, 80] }]
   # Still water: a pond, a swamp, a paddy, a puddle, the shallows of a beach. Terrain data sets on whose floors the
   # pixels of some of the palette's colour groups (0 to 15: a colour's number over 16) are water: there the floor
   # mirrors (setting "Reflections", the GPU renderer) and keeps its own colours, green in a waste's swamp. Unlike the
@@ -673,7 +676,9 @@ firstPerson:
   # deck reaches the map's edge through a gap in it (a player, GitHub issue #317: "boats are
   # contained ... make ALL out of bounds tiles water"). Terror from the Deep's cargo ship and cruise liner, both stages; X-Com
   # Files' cruises (its liner, the cargo ships of Dr. Hadriex and Agent Wilheard, the Osiron cruise).
-  seaMissions: [STR_CARGO_SHIP_P1, STR_CARGO_SHIP_P2, STR_CRUISE_SHIP_P1, STR_CRUISE_SHIP_P2,
+  # X-Piratez uses CARGO_LINER and CRUISE_LINER_ACADEMY for its two sea cruises.
+  seaMissions: [STR_LOC_PIRATE_CRUISE, STR_LOC_ACADEMY_CRUISE,
+    STR_CARGO_SHIP_P1, STR_CARGO_SHIP_P2, STR_CRUISE_SHIP_P1, STR_CRUISE_SHIP_P2,
     STR_CRUISE_LINER_RAID, STR_CRUISE_LINER_MIB, STR_OSIRON_CRUISE, STR_DR_HADRIEX_CRUISE, STR_AGENT_WILHEARD_CRUISE]
   badSignal:
     # UFO: Mars (both stages), an alien base, a base defence; TFTD: an alien colony (both
@@ -1046,6 +1051,13 @@ firstPerson:
       animation: sprite
     - names: [HALLUCINOID]
       animation: pulse
+    # #418. The Belter's loose sleeves fold down beside the belt. With both
+    # hands full, the generic pose pushed the elbows behind the back and
+    # filled the gap at the waist. Follow the elbows and belt in the art.
+    - names: [UBR_BLT.PCK]
+      humanoid: standard
+      arms: posed elbow reach
+      waist: slim
     # XPiratez's people and mutants who hold their weapons at the waist (its bandits, traders, soldiers of every army,
     # Humanists, government men, raiders, scientists, zombies: sprite sheets that only XPiratez's own units wear): the
     # arm that holds is on its bones, from the shoulder to the hand on the weapon; as drawn it stayed beside that one, a
@@ -1067,7 +1079,7 @@ firstPerson:
               SLAVE_M.PCK, SMU_4.PCK, SMU_5.PCK, SNK_3.PCK, SPIDERGIRL.PCK, SPT_0.PCK, SPT_1.PCK,
               SPT_2.PCK, SPT_3.PCK, STYGIAN_SERF.PCK, TEC_0.PCK, TEC_0A.PCK, TRD_10.PCK, TRD_11.PCK,
               TRD_12.PCK, TRD_13.PCK, TRD_14.PCK, TRD_15.PCK, TRD_3.PCK, TRD_4.PCK, TRD_5.PCK,
-              TRD_8.PCK, TRD_9.PCK, UBR_BLT.PCK, UBR_CBY.PCK, VAMP.PCK, VAU_2.PCK,
+              TRD_8.PCK, TRD_9.PCK, UBR_CBY.PCK, VAMP.PCK, VAU_2.PCK,
               WORKER_HAZMAT.PCK, WRAITH.PCK, WRAITH_ELITE.PCK, WRAITH_GUARD.PCK, XENO_2.PCK,
               ZOMBIE_SADAKO.PCK]
       arms: posed

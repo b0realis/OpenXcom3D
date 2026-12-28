@@ -78,7 +78,7 @@ struct FirstPersonView {
     enum SoftHit {SoftBlast,SoftCut,SoftPierce,SoftShot};
     int soft=0;
     int smoke=0;
-    void softBurst(const BattleUnit*,Position,const float*,const float*,SoftHit,int,bool puff){++soft;smoke+=puff;}
+    void softBurst(const BattleUnit*,Position,const float*,const float*,SoftHit,int,bool puff,bool effects){if(effects){++soft;smoke+=puff;}}
     void hideObliterated(const BattleUnit *unit){hidden.insert(unit);}
     bool obliterateUnit(BattleUnit *u,const float *v,int burn,bool hot,bool blast,bool effects){hideObliterated(u);events.push_back({u,nullptr,effects,hot,blast,burn,{v[0],v[1],v[2]}});return effects;}
     void obliterateBody(const BattleItem *i,const float *v,int burn,bool hot,bool blast,bool effects){events.push_back({nullptr,i,effects,hot,blast,burn,{v[0],v[1],v[2]}});}

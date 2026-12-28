@@ -29,6 +29,7 @@
 #include "Engine/Exception.h"
 #include "Engine/OptionInfo.h"
 #include "Engine/Options.h"
+#include "Engine/RNG.h"
 #include "Mod/Mod.h"
 #include "Mod/Unit.h"
 #include "Mod/Armor.h"
@@ -1261,6 +1262,34 @@ static void checkBloodLandings()
 	Tile *gate = save.getTile(1);
 	data.*member(TileSheet{}) = &sheet;
 	gate->setMapData(&door,0,0,O_WESTWALL);
+	// #420. Deferred spatter hits the camera-side wall face and stays
+	// with the source tile, including after rounding to save precision.
+	const bool gore = Options::fpsObliterationGore;
+	Options::fpsObliterationGore = true;
+	FirstPersonView view(nullptr,128,72,0,0);
+	view.*member(_save{}) = &save;
+	(view.*member(Colours{})).blood[1] = 100;
+	auto splashed = [&]() {
+		auto &marks = save.getGore();
+		marks.clear();
+		const int hp = unit.*member(Health{});
+		unit.*member(Health{}) = 0;
+		const float away[3] = {0,0,1};
+		view.obliterateUnit(&unit,away,0,false,true,false);
+		unit.*member(Health{}) = hp;
+		bool wall = false;
+		for (size_t i=0; i<marks.size(); i+=5)
+		{
+			require(marks[i] < 16*8 && marks[i+1] < 16*8, "Hidden splash leaked into another tile");
+			if (((marks[i+3] >> 8) & 7)==2) wall = true;
+		}
+		return wall;
+	};
+	require(splashed(), "Closed door missed the hidden spray");
+	gate->openDoor(O_WESTWALL);
+	require(!splashed(), "Open door caught the hidden spray");
+	gate->closeUfoDoor();
+	Options::fpsObliterationGore = gore;
 	const bool closed = crosses();
 	const bool near = !save.getBlood().empty();
 	gate->openDoor(O_WESTWALL);
@@ -2113,6 +2142,55 @@ static void checkSlidingDoorPaint()
 	std::cout << "DOOR_PAINT_OK: hidden filler, closed and cutout shapes, visible paint preserved\n";
 }
 
+struct WatchHits { friend auto member(WatchHits); };
+template struct AutoAccess<WatchHits, &FirstPersonView::watchUnits>;
+
+// #419. Old damage must not acquire a fresh timestamp on re-entry.
+// The next hit can land before the view has rendered even one frame.
+static void checkHitReentry()
+{
+	Mod mod;
+	Language language;
+	SavedBattleGame save(&mod, &language, true);
+	save.initMap(1,1,1);
+	Unit rules("TARGET");
+	Armor armor("SUIT",0);
+	StatAdjustment difficulty{};
+	auto *unit = new BattleUnit(&mod,&rules,FACTION_HOSTILE,7,nullptr,&armor,&difficulty,0,nullptr);
+	save.getUnits()->push_back(unit);
+	unit->setPosition(Position(0,0,0));
+	unit->setVisible(true);
+	for (bool iso : {false,true})
+	{
+		FirstPersonView view(nullptr,128,72,0,0);
+		view.*member(_save{}) = &save;
+		if (iso) view.setIsoCamera(64,36,0,0,0);
+		auto watch = [&] { (view.*member(WatchHits{}))(); };
+		int &hp = unit->*member(Health{});
+		hp = 30;
+		watch();
+		view.markNoHarm();
+		view.setVisible(false);
+		view.noteHit(unit, true);
+		hp = 16;
+		view.setVisible(true);
+		watch();
+		require(!view.getHitMarkTick() && !view.getNoHarmTick(), "Replayed damage after changing views");
+		view.setVisible(false);
+		view.setVisible(true);
+		hp = 12;
+		view.setVisible(true); // normal 3DIso update
+		watch();
+		require(view.getHitMarkTick() && !view.getHitMarkKill(), "Lost a live hit after switching views");
+		view.setVisible(false);
+		hp = 0;
+		view.setVisible(true);
+		watch();
+		require(!view.getHitMarkTick(), "Replayed a hidden kill");
+	}
+	std::cout << "HIT_REENTRY_OK: FPS and 3DIso, hidden damage, no harm, live hit and kill\n";
+}
+
 static void checkBodyDropAndDiscovery()
 {
 	Mod mod;
@@ -2175,9 +2253,31 @@ static void checkBodyDropAndDiscovery()
 	Options::fpsParticles=2; Options::fpsBloodTrails=false; Options::fpsObliterationGore=true;
 	unit.setVisible(false);
 	const float away[3]={0,0,1};
+	const auto seed = RNG::getSeed();
 	require(!view.obliterateUnit(&unit,away,0,false,true,true), "Hidden death reported as witnessed");
 	auto &marks=save.getGore();
-	require(marks.size()==5 && (view.*member(_particles{})).all().empty(), "Missing hidden aftermath or leaked live particles");
+	// #420. The pool and surrounding spray are independent persistent
+	// marks. No live particles or gameplay RNG while the room is hidden.
+	auto checkSpray = [&] {
+		require(marks.size() >= 15 && marks.size()%5 == 0, "Hidden death left only a pool");
+		require((view.*member(_particles{})).all().empty(), "Hidden death leaked live particles");
+		require(RNG::getSeed()==seed, "Visual aftermath changed gameplay randomness");
+		for (size_t i=0; i<marks.size(); i+=5)
+			require(marks[i+3]==(100 | (5<<8) | (1<<11)), "Missing deferred flag, floor normal or blood colour");
+	};
+	checkSpray();
+	const auto impact = marks;
+	marks.clear();
+	bottom->addItem(&corpse,ground);
+	view.obliterateBody(&corpse,away,0,false,true,false);
+	checkSpray();
+	bottom->removeItem(&corpse);
+	marks.clear();
+	view.softBurst(&unit,{},away,away,FirstPersonView::SoftBlast,0,false,false);
+	checkSpray();
+	marks.clear();
+	view.obliterateUnit(&unit,away,0,false,true,false);
+	require(marks==impact, "Classic ISO changed hidden aftermath");
 	const int hidden=marks[3];
 	(view.*member(DrawDecals{}))();
 	require(marks[3]==hidden, "Never-seen floor revealed a kill");
@@ -2186,7 +2286,8 @@ static void checkBodyDropAndDiscovery()
 	require(marks[3]==hidden, "Remembered fog exposed an unseen kill");
 	bottom->setVisible(1);
 	(view.*member(DrawDecals{}))();
-	require(marks[3]==(100 | (5<<8)), "Visible floor did not recover its blood colour and normal");
+	for (size_t i=3; i<marks.size(); i+=5)
+		require(marks[i]==(100 | (5<<8)), "Visible floor did not recover its blood colour and normal");
 	marks.clear();
 	// #401. A visible hit on a concealed casualty can be witnessed without
 	// revealing the unit. Off-screen deaths above must stay deferred.
@@ -3895,6 +3996,13 @@ static void checkVoxelHighlights(const std::string &rulesPath)
 	table.load(rules["firstPerson"]);
 	checkFieldGun(table);
 	checkEmplacements(table);
+	const auto belter = table.getUnitLook({"STR_UBER_BELTER", "UBR_BLT.PCK"});
+	require(belter.standard==1 && belter.waistDrawn==2 && belter.arms==(8|16|32), "Belter lost its fitted arm and waist pose");
+	require(table.getUnitLook({"UBR_CBY.PCK"}).arms==8, "Belter pose leaked to another suit");
+	for (int record=63; record<=80; ++record)
+		require(table.isWater("BEACH",record)==(record==68 || record>=78), "Open sea and painted beach overlap");
+	require(table.isSeaMission("STR_LOC_PIRATE_CRUISE") && table.isSeaMission("STR_LOC_ACADEMY_CRUISE")
+		&& !table.isSeaMission("LOC_BEACH_SWEEP"), "Ship horizon rule missing or applied to a beach");
 	const int groups = table.getUnitLook({"COS_1.PCK"}).spriteHighlights;
 	require(groups == ((1 << 3) | (1 << 4)) && table.getUnitLook({"COS_4.PCK"}).spriteHighlights == groups,
 		"Church highlight rules missing");
@@ -4074,6 +4182,7 @@ int main(int argc, char **argv)
 		checkBloodLandings();
 		checkAcidCollapse();
 		checkPaletteScaling();
+		checkHitReentry();
 		checkBodyDropAndDiscovery();
 		checkSlidingDoorPaint();
 		checkMinimap();
