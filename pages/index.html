@@ -291,7 +291,7 @@ footer p { margin: 0; }
   <div class="col">
     <p class="intro" data-os="linux">On Linux the game builds with the compiler and SDL 1.2 libraries of your distribution. Pick your system in the bar above, and the page shows only its steps.</p>
     <p class="intro" data-os="win">On Windows the game builds with MinGW-w64 from <b>MSYS2</b>: the compiler, CMake and the SDL 1.2 libraries all come from its package manager. The result is a Windows program like the release's. (Visual Studio isn't tested; MSYS2 is.)</p>
-    <p class="intro" data-os="cross">This is how the release's Windows zip is made: on Linux, with <b>llvm-mingw</b> (Clang for Windows), downloaded by the build script. The scripts build the SDL libraries from their sources too, check every download against its SHA-256, and pack the zip.</p>
+    <p class="intro" data-os="cross">Build the Windows ZIP and optional Setup on Linux with <b>llvm-mingw</b> (Clang for Windows), downloaded by the build script. The scripts build the SDL libraries from their sources too, check every download against its SHA-256, and pack the ZIP.</p>
 
     <div class="tip" data-os="linux">
       <p><b>The short way:</b> with the tools from step 2 and Python 3, the installer does steps 3 to 5 in one go: it says what's missing, clones OXCE, applies the patch, builds, and sets up a profile that finds your Steam games.</p>
@@ -411,6 +411,10 @@ sh tools/windows/configure.sh
 make -C OpenXcom/build-win64 -j 4
 sh tools/make_release_windows.sh</pre></div>
             <p><code>build_libs.sh</code> puts the compiler and the libraries in <code>OpenXcom/build-win64/deps</code>; <code>make_release_windows.sh</code> checks that the game needs nothing but Windows and its two DLLs, and packs <code>release/OpenXcom3D-…-windows-x86_64.zip</code>.</p>
+            <h3>Optional Windows installer</h3>
+            <p>Install Python 3 and NSIS 3 with your Linux package manager (on Ubuntu, <code>sudo apt install python3 nsis</code>). With just the new Windows ZIP in <code>release/</code>, run</p>
+            <div class="term"><div class="term-bar"><span>Terminal</span><span class="copied"></span><button class="btn" type="button" data-copy>Copy</button></div><pre>python3 tools/windows/make_setup.py release/*-windows-x86_64.zip</pre></div>
+            <p>This creates <code>OpenXcom3D-&lt;version&gt;-Setup.exe</code> beside the portable ZIP. Both use the same executable. The installer excludes the ZIP’s <code>user/</code> and records which program files it owns. The Windows CI job checks both profiles, import, upgrades and uninstall.</p>
           </div>
           <label class="check"><input type="checkbox" data-step="4"><span class="tick"></span>It built</label>
         </div>
@@ -471,7 +475,7 @@ rm -r ~/openxcom3d/mods/OpenXcom3D &amp;&amp; cp -r mod/OpenXcom3D ~/openxcom3d/
             <p>The OpenXcom3D mod switches itself on the first time the game finds it. Start a game, or <b>New Battle</b>, and in battle press <kbd>F8</kbd> (or the <b>3D</b> button at the top left). Mouse to look, <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to walk, the left button to fire, <kbd>F8</kbd> back to the map.</p>
           </div>
           <div data-os="cross">
-            <p class="lead">Copy <code>release/OpenXcom3D-…-windows-x86_64.zip</code> to the Windows machine, unpack it somewhere of yours (Documents, the Desktop, <code>C:\Games</code>; not Program Files), and double-click <code>play.bat</code>.</p>
+            <p class="lead">On Windows, run <code>Setup.exe</code> for a persistent profile or extract the portable ZIP to a fresh writable folder and double-click <code>play.bat</code>. See <a href="play.html#windows-setup">profiles and import</a>.</p>
             <p>It finds UFO and TFTD in Steam by itself (or a <code>UFO</code> / <code>TFTD</code> folder next to it) and links them into its <code>user</code> folder. In battle press <kbd>F8</kbd>. The game isn't signed, so Windows may warn the first time: <b>More info</b>, then <b>Run anyway</b>.</p>
           </div>
           <label class="check"><input type="checkbox" data-step="5"><span class="tick"></span>I'm in the 3D view</label>

@@ -12,8 +12,10 @@ Opening OpenXcom3D.app directly uses your regular profile.
 Each launcher explicitly selects its game. Your saves remain in the existing
 profile, with OXCE's separate save folder for each game/mod:
   ~/Library/Application Support/OpenXcom3D
-Settings are shared except for the TWoTS launcher. Run one instance at a time. The launchers keep existing
-options and submods; keep OpenXcom3D enabled in the game's Mods menu.
+Back up this folder before updating. Keep your existing saves and settings.
+The TWoTS launcher has separate settings. Run one instance at a time.
+Choose Mods > Open to find your mods. Leave the old OpenXcom3D mod behind
+when transferring mods to a new profile. The app supplies its own copy.
 
 Original game data
 The package contains the engine, its libraries, OpenXcom3D and the launchers.

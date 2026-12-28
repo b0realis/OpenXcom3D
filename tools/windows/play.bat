@@ -1,5 +1,5 @@
 @echo off
-rem Starts OpenXcom3D on Windows. It plays with the data and the profile in this folder (user\).
+rem The ZIP has a local profile. Setup installs the same game with a per-user profile.
 rem The first time, it links the original games' data into the profile: a UFO or TFTD folder in
 rem this folder or next to it, the data an older version unpacked next to it has in its profile,
 rem or X-COM: UFO Defense and Terror From The Deep from a Steam library.
@@ -14,10 +14,15 @@ set "OLD_CP="
 for /f "tokens=2 delims=:." %%c in ('chcp') do set "OLD_CP=%%c"
 chcp 65001 > nul
 
-rem This folder, the profile in it, and the folder it's in
+rem Ask Windows for Documents each time, including redirects. Never silently switch profiles.
 set "HERE=%~dp0"
 set "HERE=%HERE:~0,-1%"
 set "PROFILE=%HERE%\user"
+if exist "%HERE%\installed.flag" (
+	set "PROFILE="
+	for /f "delims=" %%D in ('powershell.exe -NoProfile -NonInteractive -Command "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); [Environment]::GetFolderPath([Environment+SpecialFolder]::MyDocuments)"') do set "PROFILE=%%D\OpenXcom3D"
+	if not defined PROFILE goto not_writable
+)
 for %%I in ("%HERE%\..") do set "NEXT_TO=%%~fI"
 set "STEAM="
 
@@ -51,7 +56,11 @@ exit /b 0
 
 :not_writable
 echo.
-echo OpenXcom3D can't write to its folder:
+if exist "%HERE%\installed.flag" (
+	echo OpenXcom3D cannot write to your Documents folder. Check its location and permissions.
+	goto fail
+)
+echo OpenXcom3D cannot write to its folder:
 echo   "%HERE%"
 echo Move the whole folder somewhere of yours (Documents, the Desktop or C:\Games, not
 echo Program Files) and start it there.

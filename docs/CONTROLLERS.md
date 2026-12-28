@@ -12,7 +12,9 @@ The launcher picks the display resolution on each launch. Geoscape and Battlesca
 
 **If 3DIso or first person slows down**, press **F7 twice** in battle. The Deck normally shows **GPU DIRECT**. If it shows **CPU**, lowering Render scale has no effect. Set **Options → 3D VIEW → Settings → Renderer** to **GPU**, confirm with **OK**, quit and reopen the same Deck shortcut. Check F7 again. **GPU READBACK** means the GPU is drawing but copies each frame back to the CPU.
 
-For a bug report, take the settings from the **Config folder** listed in `openxcom.log`. The Deck ZIP and Linux archive use `user/steamdeck/options.cfg`. The AppImage normally uses `~/.config/openxcom3d/steamdeck/options.cfg`. For TWoTS, look in the `twots/` subfolder of that Deck profile. The desktop has its own settings.
+**Updating the Deck ZIP?** Back up `user/`, run the new `play-deck.sh` once and update the Steam shortcut’s target and *Start In* folder. Follow the [profile transfer instructions](../OpenXcom3D_manual.md#1-installing). For a new profile, leave the old `steamdeck/options.cfg` behind so the launcher can apply Deck defaults. An AppImage update normally reuses your profile.
+
+For a bug report, use **Options → Folders** to find the active **Config Folder**. The Deck ZIP and Linux archive use `user/steamdeck/options.cfg`. The AppImage normally uses `~/.config/openxcom3d/steamdeck/options.cfg`. For TWoTS, look in the `twots/` subfolder of that Deck profile. The desktop has its own settings.
 
 Run `play-deck.sh` once from the unpacked folder to install the template. With the **AppImage (1.21 and later)**, add it to Steam and put `--steam-deck` first in **Properties → Launch Options**. For TWoTS, use `--steam-deck --twots`. Launch once, then choose **OpenXcom3D - Deck** under the shortcut’s **Controller settings → Templates** and apply it.
 

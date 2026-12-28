@@ -4,7 +4,7 @@
 #   Ubuntu 26.04 as the releases are, then started on five distributions, from Rocky Linux 9
 #   (glibc 2.34, the oldest the release supports) to Arch.
 # - Steam Deck: a separate Zen 2 executable, checked from the ZIP on Arch Linux.
-# - Windows: the zip, built on Linux by the build guide's own commands (its "Windows zip on
+# - Windows: the portable ZIP and per-user Setup, built on Linux by the build guide's own commands (its "Windows zip on
 #   Linux" route), then checked on GitHub's Windows: the game starts, and play.bat finds Steam's
 #   libraries, links the data and starts the game (tools/ci/windows_zip_check.ps1).
 # - macOS: the app, for Apple silicon and Intel, macOS 11 and newer (tools/macos,
@@ -131,14 +131,14 @@ jobs:
         run: sh tools/ci/linux_release_check.sh dl/*.tar.gz dl/*.AppImage
 
   windows:
-    name: Windows zip (the guide's route on Linux)
+    name: Windows x64 ZIP and Setup
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     container: ubuntu:26.04
     steps:
       # (git and Python for the checkout and for reading the guide; the guide installs the rest)
       - name: Git and Python
-        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3
+        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates python3 nsis
       - uses: actions/checkout@v7
       # The build guide's commands for this route, as a reader copies them from the page
       # (tools/ci/guide_commands.py says what it changes for a machine: apt-get -y, this
@@ -148,14 +148,19 @@ jobs:
           python3 tools/ci/guide_commands.py cross Ubuntu --root > "$RUNNER_TEMP/guide.sh"
           cat "$RUNNER_TEMP/guide.sh"
           GUIDE_REPO="$PWD" sh "$RUNNER_TEMP/guide.sh"
+      - name: Package per-user Setup from the portable ZIP
+        run: python3 tools/windows/make_setup.py release/*-windows-x86_64.zip
       - uses: actions/upload-artifact@v7
         with:
           name: windows-release
-          path: release/*.zip
+          path: |
+            release/*-windows-x86_64.zip
+            release/*-Setup.exe
+          if-no-files-found: error
           retention-days: 30
 
   windows-run:
-    name: Windows zip on Windows
+    name: Windows profiles on Windows
     needs: windows
     runs-on: windows-latest
     timeout-minutes: 15
@@ -165,6 +170,9 @@ jobs:
         with:
           name: windows-release
           path: dl
+      - name: Install, import, upgrade and uninstall
+        shell: pwsh
+        run: ./tools/ci/windows_setup_check.ps1 -Setup (Get-Item dl/*-Setup.exe).FullName -Zip (Get-Item dl/*-windows-x86_64.zip).FullName
       - name: The game and play.bat
         shell: pwsh
         run: ./tools/ci/windows_zip_check.ps1 -Zip (Get-ChildItem dl/*.zip | Select-Object -First 1).FullName

@@ -11,7 +11,13 @@ Before you unpack or update
   Extract the whole ZIP into a new, empty folder. Never merge it with an existing
   OpenXcom, OXCE, OpenXcom3D or mod installation such as X-Piratez.
   Back up ~/Library/Application Support/OpenXcom3D before updating. The new app
-  uses that profile automatically.
+  reuses that profile. Leave saves, settings and mods in place. Keep any
+  game data or mods that the profile links to beside the old app.
+  Check Options > Folders for paths and Mods > Open for your mods folder.
+  For a new profile, transfer campaign saves (.sav), autosaves and quicksaves
+  (.asav) and matching third-party mods. Keep any newer saves at the destination.
+  Let the app supply OpenXcom3D and create fresh settings. Test a copy of your
+  save before removing the old app.
 
 Five game launchers
   The Play-*.command scripts next to the app select UFO, TFTD, TWoTS, The X-Com Files or X-Piratez.

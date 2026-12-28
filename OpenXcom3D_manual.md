@@ -34,19 +34,26 @@ Choose **New Battle**, select a soldier and press **V** to switch views. **C** o
 ## 1. Installing
 
 > [!CAUTION]
-> **Extract the whole archive into a new, empty folder.** Never unpack it over OpenXcom, OXCE, an older OpenXcom3D build or a mod bundle such as X-Piratez. Back up your profile first. If you already merged two installations, start again in a separate folder and keep the original files.
+> **For ZIP and tar.gz downloads, extract the whole archive into a new, empty folder.** Never unpack it over OpenXcom, OXCE, an older OpenXcom3D build or a mod bundle such as X-Piratez. Back up your profile first. If you already merged two installations, start again in a separate folder and keep the original files.
 
-For a new profile, transfer your campaign saves and reinstall the matching third-party mods. Let the game create `options.cfg` and the New Battle setup (`battle.cfg` in the campaign folder). In a working shared profile you can keep both. Portable releases from 1.21 load their own OpenXcom3D add-on from `data/standard` first, leaving old copies in `user/mods` untouched.
+**Upgrading?** Check **Options → Folders** in the old game to find the user, save and config folders. **Mods → Open** opens the active mods directory. Quit and back up your saves, mods and settings. Update your shortcuts and run the new launcher once. Compare the folders before copying anything.
+
+- **Same profile** — leave your files and settings in place. This is the usual case for Windows Setup, the Mac app, Linux AppImage and standard Linux installation.
+- **New profile** — quit the game. Copy saves (`.sav`) and any autosaves or quicksaves (`.asav`) into the matching folders. Keep any newer saves in the new profile. Use `xcom1` for UFO, `xcom2` for TFTD, `xcom2-twots` for the TWoTS launcher or the mod’s own save folder. Put the matching versions of your third-party mods in the new profile’s `mods/` folder. Leave the old OpenXcom3D mod behind.
+- **Fresh settings** — for a new profile, let the game create `options.cfg` and the New Battle setup (`battle.cfg` in the campaign folder). This includes the separate Steam Deck and TWoTS settings. Reapply preferences in **Options**.
+
+An empty `user/mods/` folder is normal in a fresh 1.21 portable release. The game loads `data/standard/OpenXcom3D` first and ignores an older duplicate. In **Mods**, select the correct base game and enable OpenXcom3D and any required add-ons. Test a copy of your save. Keep the old folder if the new profile links to game data or mods inside it.
 
 You need your own copy of the original game data: *UFO: Enemy Unknown / X-COM: UFO Defense* and/or *X-COM: Terror From The Deep*, e.g. from Steam or GOG.
 
 Step by step, for each system: the [play guide](https://b0realis.github.io/OpenXcom3D/play.html) (the downloads on Linux, Windows, the Steam Deck and macOS, and where your game data goes) and the [build guide](https://b0realis.github.io/OpenXcom3D/) (compiling it).
 
-Add-on builds keep their own user and config folders, so an existing OXCE profile is never touched:
+**Where is my profile?** OpenXcom3D uses its own folders, separate from a regular OXCE installation.
 
-- portable: the release unpacked and started there with `play.sh` (or `play.bat` on Windows), installed with `install.py --portable`, or a folder laid out by hand with `bin/`, `data/` and `user/`: everything stays in that folder, the profile in its `user/` (options, saves, mods, the log);
-- installed with `install.py`, as the AppImage, or the game started by hand on Linux: the [XDG base directories](https://specifications.freedesktop.org/basedir/latest/): saves, mods and the links to your games in `$XDG_DATA_HOME/openxcom3d` (`~/.local/share/openxcom3d`), the options in `$XDG_CONFIG_HOME/openxcom3d` (`~/.config/openxcom3d`), the log in `$XDG_STATE_HOME/openxcom3d` (`~/.local/state/openxcom3d`); each variable only when it is an absolute path, as the specification says;
-- `~/Library/Application Support/OpenXcom3D` for the macOS app.
+- **Windows Setup** keeps your games, saves, mods, settings and log under `Documents\OpenXcom3D`. See [Windows installation and import](#windows-10-and-11-64-bit).
+- **Portable** — the Windows ZIP (`play.bat`), Steam Deck ZIP (`play-deck.sh`), unpacked Linux archive (`play.sh`) and `install.py --portable` each use `user/` beside the launcher. Each folder has its own profile.
+- **Linux AppImage and standard install** — the [XDG base directories](https://specifications.freedesktop.org/basedir/latest/) hold saves and mods in `$XDG_DATA_HOME/openxcom3d` (normally `~/.local/share/openxcom3d`), settings in `$XDG_CONFIG_HOME/openxcom3d` (normally `~/.config/openxcom3d`) and logs in `$XDG_STATE_HOME/openxcom3d` (normally `~/.local/state/openxcom3d`). This also applies to the AppImage on Steam Deck.
+- **macOS** — in Finder choose **Go → Go to Folder** and enter `~/Library/Application Support/OpenXcom3D`. The app can link mods from beside the app into this folder. Leave those originals in place.
 
 ### After a crash
 
@@ -55,7 +62,8 @@ Before restarting, the latest session is in `openxcom.log`. On the next launch t
 | Platform | Log folder |
 |---|---|
 | macOS | `~/Library/Application Support/OpenXcom3D/` |
-| Windows, portable Linux and Steam Deck archives | `user/` inside the unpacked game |
+| Windows Setup | `Documents\OpenXcom3D` |
+| Windows ZIP, portable Linux and Steam Deck archives | `user/` inside the unpacked game |
 | Linux AppImage or installed game | `~/.local/state/openxcom3d/` or `$XDG_STATE_HOME/openxcom3d/` |
 
 The game keeps the three most recent reports, each up to 256 KiB. Long reports keep the beginning and end. The previous session stays complete until the following launch. Logs include the build, mods, screens opened and closed, research, mission transitions and any stack trace the engine managed to write. Check for personal paths before sharing a report. Include what you were doing just before the game closed.
@@ -64,7 +72,7 @@ The game keeps the three most recent reports, each up to 256 KiB. Long reports k
 
 Select **Terror from the Deep**, then enable [The World of (Terrifying) Silence](https://mod.io/g/openxcom/m/the-world-of-terrifying-silence) and **OpenXcom3D**. Oxce3D detects TWoTS automatically. This integration was tested with TWoTS 2.8.
 
-Launch **Play-TWoTS.command** on macOS, **Play-TWoTS.bat** on Windows or **./play-twots.sh** on Linux. On Deck, you can also pass **--twots** to **play-deck.sh**. Add **--twots** to the Linux AppImage command. These launchers use **xcom2-twots** for saves and **twots/options.cfg** under the platform’s settings folder. To continue an existing TWoTS game, copy the matching save into **xcom2-twots**. The ordinary launcher keeps its original save location.
+Launch **Play-TWoTS.command** on macOS, **Play TWoTS** in Start or **Play-TWoTS.bat** in the Windows ZIP or **./play-twots.sh** on Linux. On Deck, you can also pass **--twots** to **play-deck.sh**. Add **--twots** to the Linux AppImage command. These launchers use **xcom2-twots** for saves and **twots/options.cfg** under the platform’s settings folder. To continue an existing TWoTS game, copy the matching save into **xcom2-twots**. The ordinary launcher keeps its original save location.
 
 **XcomUtil Infinite Gauss** is optional. If enabled, it can load before or after TWoTS. It supplies unlimited ammunition for the three original Gauss weapons. The automatic and sniper variants introduced by TWoTS still use their own clips. Leave the add-on off to keep normal ammunition rules.
 
@@ -73,7 +81,7 @@ Launch **Play-TWoTS.command** on macOS, **Play-TWoTS.bat** on Windows or **./pla
 Download it from the project's [Releases](https://github.com/b0realis/OpenXcom3D/releases) page, in either form:
 
 - **`OpenXcom3D-<version>-x86_64.AppImage`**: a single file. Make it executable (`chmod +x OpenXcom3D-*-x86_64.AppImage`, or *Properties → Permissions → executable* in a file manager) and run it. Its profile is in `~/.local/share/openxcom3d`, its options in `~/.config/openxcom3d`, its log in `~/.local/state/openxcom3d`.
-- **`OpenXcom3D-<version>-linux-x86_64.tar.gz`**: unpack it anywhere and run `./play.sh`. Its profile is the `user/` folder inside.
+- **`OpenXcom3D-<version>-linux-x86_64.tar.gz`**: extract it into a new, empty folder and run `./play.sh`. Its profile is the `user/` folder inside.
 
 **Nothing needs installing.** The game comes with its own libraries: SDL 1.2 (sdl12-compat on SDL2), SDL_image and SDL_mixer in `lib/`, with SDL_gfx built in. All it takes from the system is glibc 2.34 or newer (2021 on: Ubuntu 22.04 and newer, Debian 12, Fedora 35 and newer, RHEL 9, Mint 21, every current Arch, Manjaro or other rolling system, and SteamOS), plus the display, sound and OpenGL every desktop has. SDL opens X11 or Wayland and PulseAudio, PipeWire or ALSA when the game starts. On a system older than glibc 2.34, build it from source (option B).
 
@@ -128,7 +136,11 @@ It then copies the game and its libraries, **links** the game data folders into 
 ~/.local/bin/openxcom3d      the launcher
 ```
 
-(each under its `XDG_*_HOME` variable when that is set to an absolute path; the game's own *Options → Folders* shows where each is, the log's folder too). Installing again replaces the game, nothing of an older version left, updates its mod (files you added to it stay, as they always have) and keeps your options, saves, mods and links. An older version's profile is taken over the first time the game starts: the AppImage's, already in `~/.local/share/openxcom3d`, has its options copied to `~/.config/openxcom3d`; an older install's (`~/Games/OpenXcom3D/user`, the folder its menu entry started, or the folder you name with `--target`, as you named it to 1.17's installer: the new game goes in there beside it) is copied over, and the installer takes the games its profile links without being told them again; the old one is left as it was. An older version in a folder of your own with no menu entry can only be found by naming it: without `--target` the installer asks for the games and says so. Without asking:
+The XDG directories above are defaults. The game honours absolute paths in the corresponding `XDG_*_HOME` variables. Check **Options → Folders** for the paths in use.
+
+Running the installer again updates the game and keeps the existing profile. On first launch, if the shared config is missing, the launcher can import settings from an older AppImage or a profile from an earlier installation. It leaves the old files in place. If you installed to a custom directory with the 1.17 installer, pass the same `--target DIR` to help it locate that installation. Check your profile before transferring saves manually.
+
+For an unattended installation, specify the original game directories you need.
 
 ```sh
 python3 install.py --ufo /path/to/UFO --tftd /path/to/TFTD --yes [--desktop] [--target DIR]
@@ -159,9 +171,9 @@ ln -s /path/to/TFTD OpenXcom3D-*-linux-x86_64/user/TFTD
 
 #### Steam Deck
 
-For a desktop icon, open Konsole in the unpacked Linux folder and run `./play-deck.sh --desktop`. This creates **OpenXcom3D (Steam Deck)**. Run it again from a newer folder to update the shortcut. It leaves your Steam library and the regular launcher alone.
+For a desktop icon, open Konsole in the unpacked game folder and run `./play-deck.sh --desktop`. This creates **OpenXcom3D (Steam Deck)**. Run it again from a newer folder to update the shortcut. It leaves your Steam library and the regular launcher alone.
 
-1. In **Desktop Mode**, unpack the Linux archive into `~/Games`. Double-click `play-deck.sh` and choose *Execute*. It looks for the original games in Steam. If necessary, put your game folder next to the launcher as `UFO` or `TFTD`. Older releases have only `play.sh`.
+1. In **Desktop Mode**, extract the **Steam Deck ZIP** into a new, empty folder under `~/Games`. The Linux archive also works. Double-click `play-deck.sh` and choose *Execute*. It looks for the original games in Steam. If necessary, put your game folder next to the launcher as `UFO` or `TFTD`. If updating, point your Steam shortcut and its *Start In* folder at the new installation.
 2. In Steam, go to *Games → Add a Non-Steam Game to My Library → Browse*. Set the file type to *All Files* and pick `play-deck.sh`. With a matching AppImage or an existing shortcut to `play.sh`, put `--steam-deck` first in *Properties → Launch Options*.
 3. Choose **OpenXcom3D - Deck** under the Steam shortcut’s **Controller settings → Templates**, then apply it. A first run of `play-deck.sh` installs the template on a standard Deck. After updating an older Experimental 5 layout, run the launcher once and reapply **OpenXcom3D - Deck** in Steam. If a pad click does nothing or L5 releases the cursor, Steam may still be using an older layout. In **Edit Layout**, check that left pad click sends **A** and L5 sends **N**. The launcher refreshes unmodified templates only. Save a copy of your custom bindings before applying a different layout. Use **Edit Layout** to customize it. For automatic setup in Desktop Mode, run `steamdeck/add_controller_layout.sh` after adding the shortcut. That script restarts Steam, backs up its layout selections and assigns the Deck template to Deck launches. Regular `play.sh` shortcuts keep the keyboard and mouse template.
 
@@ -215,40 +227,32 @@ If the window closes at once with an X error about GLX, the system's OpenGL is b
 SDL12COMPAT_OPENGL_SCALING=0 SDL_RENDER_DRIVER=software ./play.sh
 ```
 
-### Option A on Windows: the prebuilt release (64-bit)
+<a id="option-a-on-windows-the-prebuilt-release-64-bit"></a>
+### Windows 10 and 11 (64-bit)
 
-Download **`OpenXcom3D-<version>-windows-x86_64.zip`** from the [Releases](https://github.com/b0realis/OpenXcom3D/releases) page and unpack it somewhere of yours: Documents, the Desktop or `C:\Games`. Not *Program Files*: the game writes its saves and options into its `user` folder, and can't there. Then double-click **`play.bat`**.
+Both Windows downloads use the same engine, bundled add-on and libraries. Get them from the [release page](https://github.com/b0realis/OpenXcom3D/releases/latest) or the Windows build artifact. If a release offers only the ZIP, use the portable instructions. The builds are unsigned.
 
-**Nothing needs installing.** It runs on 64-bit Windows 10 and 11. The game comes with SDL 1.2 (sdl12-compat on SDL2) as `SDL.dll` and `SDL2.dll`, with SDL_image, SDL_mixer, SDL_gfx and the C++ runtime built in, and takes from Windows only what every Windows has. The game isn't signed, so Windows may warn the first time ("Windows protected your PC"): click *More info*, then *Run anyway*.
+| Download | Start the game | Profile |
+| --- | --- | --- |
+| `OpenXcom3D-<version>-Setup.exe` | Run Setup, then choose **OpenXcom3D** in Start | `Documents\OpenXcom3D` |
+| `OpenXcom3D-<version>-windows-x86_64.zip` | Extract into a fresh writable folder and run `play.bat` | `user` beside `play.bat` |
 
-The zip holds:
+**Setup** installs for your account under `%LOCALAPPDATA%\Programs\OpenXcom3D` without administrator rights. It uses the actual Windows Documents folder, including redirected folders. Open **Start → OpenXcom3D → Open Mods Folder** to add campaigns. The desktop shortcut is optional. For TWoTS use **Play TWoTS** in Start. To update, back up your profile, close the game and run the next Setup with the import field blank. Your mods, settings and saves stay in place.
 
-```
-play.bat                  starts the game (finds the game data, says what's missing)
-bin\openxcom.exe          the engine (OXCE 8.7.1 + OpenXcom3D)
-bin\SDL.dll, SDL2.dll     SDL 1.2 (sdl12-compat) on SDL2
-data\common, standard     OXCE's own data
-data\standard\OpenXcom3D  the bundled mod
-licenses\                 the licences of the libraries and of the compiler's runtime
-README-Windows.txt, README.md, OpenXcom3D_manual.md, openxcom3d.patch, LICENSE.txt
-```
+**Import from a portable ZIP.** In Setup, browse to the old folder containing `play.bat` and `user`. Setup copies missing `.sav` and `.asav` files into matching campaign folders. It copies third-party mod folders containing `metadata.yml` and mod ZIPs when their names are free. It skips existing files, whole mods already present, linked folders, settings, the bundled OpenXcom3D mod and the original games. Reapply preferences in **Options**. Check **Mods**, load a copy of your campaign and keep your original files until you have verified the move.
 
-`play.bat` looks for the games' data as `play.sh` does:
+**Portable ZIP.** Extract the whole ZIP into an empty folder such as `C:\Games\OpenXcom3D-Portable`. Keep it outside Program Files and the Setup installation. You can run independent versions side by side. For an update, follow the [profile transfer steps](#1-installing).
 
-1. a `UFO` or `TFTD` folder already in `user\`;
-2. a `UFO` or `TFTD` folder in the game's folder or next to it;
-3. *X-COM: UFO Defense* and *X-COM: Terror From The Deep* in Steam: its own folder (from the registry) and every other library it lists, such as a second disk.
+**Original games.** The launcher first checks your profile, then beside the launcher, one level up, neighbouring portable installations and your Steam libraries. It links the data into the profile, or copies it when a directory junction is unavailable. For a manual installation, put `UFO` or `TFTD` inside the profile with `GEODATA`, `GEOGRAPH`, `MAPS` and `UFOGRAPH` directly inside the game folder. Keep the source of any linked data.
 
-It links what it finds into `user\` with a directory junction, which needs no administrator and leaves the data as it is. On a disk that can't hold a junction (FAT32, exFAT, a network drive) it copies the data instead. The first time, it also writes the starting options: the game that's there (UFO if both), and a 1280×800 window if the screen has room for one (at least 1300×900), else the full screen. Your saves, the options and the log (`openxcom.log`) are in `user\`. Extra arguments go to the game: `play.bat -load mysave.sav`.
-
-The Windows build is made on Linux with llvm-mingw (Clang for Windows), from the same sources as the Linux release, except sdl12-compat: 1.2.74 instead of 1.2.72, which crashes on Windows. **It's played under Wine** (11.17) here: the launcher in every case above, and battles in 3D in UFO and TFTD. On a real Windows (GitHub's), the [automatic builds](#automatic-builds) check every change: the game starts, and `play.bat` finds the games in Steam's libraries (a second library on another disk too), links them and starts the game. Nobody has played a battle on a real Windows machine yet, so reports are welcome.
+The launcher writes defaults only if `options.cfg` is missing. It selects UFO when both games are present and starts in a 1280×800 window if the display has room, otherwise full screen. Extra arguments go to the game, e.g. `play.bat -load mysave.sav`.
 
 <a id="option-a-on-macos-a-first-untested-build"></a>
 ### Option A on macOS
 
 The [automatic builds](#automatic-builds) make a macOS app on GitHub's Macs: **`OpenXcom3D-<version>-macos.zip`**, for Apple silicon and Intel, macOS 11 (Big Sur) and newer. It's played on an Apple silicon Mac; an Intel Mac hasn't been tried yet. Every build is also started on GitHub's Macs (the game says its version, natively and under Rosetta, and the app's starter sets up its profile). Reports are very welcome.
 
-To get it: from the [latest release](https://github.com/b0realis/OpenXcom3D/releases/latest), take **`OpenXcom3D-<version>-macos.zip`** and unpack it. Between releases the latest run of [Build](https://github.com/b0realis/OpenXcom3D/actions/workflows/build.yml?query=branch%3Amain) has one too: under *Artifacts*, **macos-release** (a GitHub account is needed; each run keeps it for 30 days).
+To get it: from the [latest release](https://github.com/b0realis/OpenXcom3D/releases/latest), take **`OpenXcom3D-<version>-macos.zip`** and extract it into a new, empty folder. Between releases the latest run of [Build](https://github.com/b0realis/OpenXcom3D/actions/workflows/build.yml?query=branch%3Amain) has one too: under *Artifacts*, **macos-release** (a GitHub account is needed; each run keeps it for 30 days).
 
 **Opening it the first time:** the app is signed ad hoc, not by Apple, so macOS stops it the first time. Open it once, then *System Settings → Privacy & Security → Open Anyway*; or in Terminal, `xattr -dr com.apple.quarantine /path/to/OpenXcom3D.app`. After that it opens like any other app.
 
@@ -357,7 +361,7 @@ Notes:
 
 ### Playing
 
-- Start `openxcom3d` (installed with `install.py`; until `~/.local/bin` is on your PATH, usually after logging in again, `~/.local/bin/openxcom3d`), `./play.sh` (unpacked or portable), the AppImage, `~/Games/OpenXcom3D/bin/openxcom` (built by hand, 3b), or `play.bat` on Windows; begin a game (or **New Battle**), and in battle press **F8** or click the **3D** button at the top left.
+- Start `openxcom3d` (installed with `install.py`; until `~/.local/bin` is on your PATH, usually after logging in again, `~/.local/bin/openxcom3d`), `./play.sh` (unpacked or portable), the AppImage, `~/Games/OpenXcom3D/bin/openxcom` (built by hand, 3b), or **OpenXcom3D** in Start on Windows (`play.bat` for the portable ZIP); begin a game (or **New Battle**), and in battle press **F8** or click the **3D** button at the top left.
 - **Options → 3D VIEW** has the settings and the key bindings; type on it to search them.
 - [Controls](#2-controls) below.
 
@@ -376,9 +380,10 @@ Notes:
 ### Uninstalling
 
 - Installed with `install.py`: `python3 ~/.local/share/openxcom3d/install.py --uninstall` (the installer keeps a copy of itself there; the download's works too) removes the game, the launcher, the menu entry and the build cache, and keeps your options, saves and logs; `--uninstall --purge` removes those too. A portable install: `python3 ~/Games/OpenXcom3D/install.py --uninstall` (or the download's with `--uninstall --portable --target DIR`; its `user/` kept, `--purge` removes it). Installed with `--target DIR`: give `--target DIR` to uninstall too. Your game data folders were only linked, never changed: neither ever touches them (a real `UFO` or `TFTD` folder you copied into the profile is kept too).
-- The release unpacked, the AppImage, or a folder laid out by hand: delete it (the AppImage's profile is in `~/.local/share/openxcom3d`, `~/.config/openxcom3d` and `~/.local/state/openxcom3d`).
-
-On Windows, delete the folder. The game data in `user\` is only a junction (deleting it removes the link, never the data it points to), or a copy where it had to be copied.
+- **Windows Setup.** Close the game and uninstall OpenXcom3D from **Settings → Apps**. Your profile remains in `Documents\OpenXcom3D`.
+- **Portable archives, including Windows and Steam Deck.** Back up `user/` before deleting the unpacked folder. Deleting it also removes the saves, settings and mods inside. Keep any original game data or mods that another version still links to.
+- **AppImage.** Delete the AppImage file. The shared profile stays in the XDG folders above.
+- **macOS.** Remove the app and its launchers. Your profile stays in `~/Library/Application Support/OpenXcom3D`. Keep any data or mods beside the app that your profile still links to.
 
 ## 2. Controls
 
@@ -1259,7 +1264,7 @@ So a full 1920×1080 view, which the CPU draws at about 25 frames a second, runs
 - **Leaning** shows what's round a corner, but the game's own sight still starts from the middle of the soldier's tile: an alien there shows once the soldier (or someone else) spots it. The weapon in hand stays level while the view tilts.
 - **Leaning and fair play** (a player's note: the aliens can't lean by choice, so leaning gives the player a small edge). What the lean gives, exactly: it **shows no more than the game does**: the game's sight doesn't change, units it doesn't see aren't drawn, and the lean's room check leaves them out, so a peek shows terrain, never a hidden alien. A **shot** from a lean (and with *Lean shots*) starts from the game's own off-centre origins, a couple of voxels to the side. OXCE has a game option, **off-centre shooting** (`oxceEnableOffCentreShooting`), with which every unit, the aliens included, tries left and right of centre when the centre has no line of fire; with it on, the aliens have that reach too, and the player only gets to pick the side. For the most even game, play with that option on, or leave *Lean shots* off and lean only to look. (A shot whose exact point is blocked is tried from left and right of centre, and falls back on the game's own aim, left and right of centre too, only with that option on: the same tries the aliens get. FPS-style shooting is no part of the game's rules anyway, no roll and no "No line of fire", and its rounds leave from your eye.) An idea for later: shots from a lean only when that option is on. Letting the AI lean by choice belongs to the game itself (a fork such as Brutal-OXCE could), not to this add-on.
 - **The game's own messages** (e.g. "has become unconscious") pause the 3D sequences behind them until you click OK, as all battlescape animation does.
-- **Platforms.** The Linux x86-64 build also runs on Steam Deck. Windows x64 packages receive a native Windows startup check. The universal macOS app has been played on Apple silicon. We check the Intel build under Rosetta and welcome reports from Intel Mac owners.
+- **Platforms.** The Linux x86-64 build also runs on Steam Deck. Windows CI checks the installer, profile transfers, upgrades, uninstall and the portable game. The universal macOS app has been played on Apple silicon. We check the Intel build under Rosetta and welcome reports from Intel Mac owners.
 - **Languages:** English (US and UK) only.
 
 ## 10. For developers
@@ -1290,12 +1295,12 @@ To work on it: check out the commit above, `git apply openxcom3d.patch`, build (
 
 Every push and pull request runs two workflows on GitHub ([Actions](https://github.com/b0realis/OpenXcom3D/actions)). Neither machine has the original games' data, so each game is checked as far as it gets without it.
 
-- **Build** builds the three downloads the way the releases are made and checks each where it runs:
+- **Build** builds the downloads the way the releases are made and checks each where it runs:
   - *Linux:* the tarball and the AppImage, in a clean Ubuntu 26.04; SDL2 must have the releases' features, no more, no fewer (`tools/ci/sdl2_features.sh`). Then both start on Rocky Linux 9 (glibc 2.34, the oldest supported), Ubuntu 22.04, Debian 12, Fedora and Arch (`tools/ci/linux_release_check.sh`).
-  - *Windows:* the zip, built on Linux by the build guide's own commands, then checked on GitHub's Windows (`tools/ci/windows_zip_check.ps1`): the game starts; `play.bat` with no data says where it goes; with a stand-in Steam (its folder in the registry, a second library on another disk) it finds both games, links them, writes the starting options and starts the game; and it follows the data when it moves.
+  - *Windows.* The Linux cross-build produces the ZIP. NSIS packages the same files with `python3 tools/windows/make_setup.py release/*-windows-x86_64.zip`. Native Windows runners check the installed profile, separate TWoTS settings, upgrades, import conflicts and uninstall in `tools/ci/windows_setup_check.ps1`. The portable suite checks Steam libraries, data links and crash recovery in `tools/ci/windows_zip_check.ps1`.
   - *macOS:* the app, universal and for macOS 11 and newer (`tools/macos/`, `tools/make_release_macos.sh`), checked by `tools/macos/check.sh` (both architectures, no newer macOS asked for, only the system's libraries and the two inside, the signature), then started natively and under Rosetta.
 
-  The downloads stay with each run for 30 days (the run's *Artifacts*). A tag `v*` also makes a draft release with all three, which a person reads over and publishes; a tag whose release is there already (its Linux and Windows downloads made and checked by hand) gets what it lacks: the macOS app.
+  The downloads stay with each run for 30 days (the run's *Artifacts*). A tag `v*` also makes a draft release with the tested packages, which a person reads over and publishes; a tag whose release is there already (its Linux and Windows downloads made and checked by hand) gets what it lacks: the macOS app.
 - **Build guide** (also once a week, since the systems change underneath it) runs the [build guide](https://b0realis.github.io/OpenXcom3D/)'s commands as a reader copies them: `tools/ci/guide_commands.py` reads them off the page and changes only what a machine without a person needs (package managers don't ask; the patch is the checkout's; the game is asked its version instead of started), each change marked next to the guide's own line. They run on fresh Ubuntu 26.04, 24.04 and 22.04, Debian 13, Fedora and Arch, in MSYS2 on GitHub's Windows, and `install.py --from-source` runs too.
 
 Both get OXCE at the commit `install.py` names, with the patch applied (`tools/ci/fetch_oxce.sh`, which also checks that `src/` and `mod/` here match the patch).

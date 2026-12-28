@@ -278,6 +278,19 @@ kbd {
 .files li { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 1rem; }
 .files li span { color: var(--muted); font-family: var(--font-body); font-size: 0.85rem; }
 
+.setup-preview { max-width: 503px; margin: 1rem 0; }
+.setup-preview figcaption { margin-top: 0.4rem; font-size: 0.9rem; color: var(--muted); }
+
+/* Keep the path labels beside each folder when the table stacks on phones. */
+.folders th small { display: block; color: var(--muted); font-weight: 400; }
+.folders dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.12rem 0.8rem; margin: 0; }
+.folders dt { color: var(--cyan); }
+.folders dd { margin: 0; }
+@media (max-width: 32rem) {
+  .folders dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .folders dt { margin-top: 0.3rem; font-size: 0.85rem; }
+}
+
 /* troubleshooting */
 .faq { padding-block: 0.5rem 2rem; }
 .faq h2 { font-size: 1.45rem; margin: 0 0 0.4rem; color: var(--gold); text-transform: uppercase; }
@@ -435,9 +448,9 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
       <img class="logo" src="img/logo/icon-256.png" width="256" height="256" alt="The OpenXcom3D logo: an alien's head in a yellow X, with 3D in its corner.">
       <p class="eyebrow">X-COM &middot; Battlescape &middot; First person &middot; 3DIso</p>
       <h1>Play OpenXcom3D</h1>
-      <p>OpenXcom3D (<b>Oxce3D</b> for short) is <b>OpenXcom Extended</b> with a first-person battlescape and the <a href="#3diso">3DIso tactical view</a>. Download a <a href="https://github.com/b0realis/OpenXcom3D/releases/latest">ready build</a>, give it your original game data, and press F8 in a battle. This guide covers installation, <a href="#keys">controls</a>, <a href="#settings">settings</a>, <a href="#screen">the HUD</a> and <a href="#features">gameplay features</a>.</p>
+      <p>OpenXcom3D (<b>Oxce3D</b> for short) is <b>OpenXcom Extended</b> with a first-person battlescape and the <a href="#3diso">3DIso tactical view</a>. Download a <a href="https://github.com/b0realis/OpenXcom3D/releases/latest">ready build</a>, give it your original game data, and press F8 in a battle. This guide covers <a href="#install">installation</a>, <a href="#mod-folders">mods and saves</a>, <a href="#keys">controls</a>, <a href="#settings">settings</a>, <a href="#screen">the HUD</a> and <a href="#features">gameplay features</a>.</p>
       <p><a href="#manual"><b>Player manual</b></a> · <a href="downloads/OpenXcom3D-Player-Manual.pdf">Download PDF</a> · <a href="#manual-index">A–Z index</a></p>
-      <p>Updated <time datetime="2026-12-26">26 December 2026</time>. See <a href="#release-121">what’s new in 1.21</a>. Jump to the <a href="#corner-map">minimap comparison</a> or the <a href="#command-feed">live command feed</a>.</p>
+      <p>Updated <time datetime="2026-12-28">28 December 2026</time>. See <a href="#release-121">what’s new in 1.21</a>. Jump to the <a href="#corner-map">minimap comparison</a> or the <a href="#command-feed">live command feed</a>.</p>
       <p>Rather build it yourself? The <a href="./">build guide</a> does that, step by step.</p>
       <p class="prompt" aria-hidden="true">&gt; Press <kbd>F8</kbd> in battle to switch views<span class="cursor"></span></p>
       <ul class="facts">
@@ -456,7 +469,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 
 <nav class="bar gutter" aria-label="The page's parts and a search">
   <div class="col">
-    <div class="jump"><a href="#manual">Manual</a><a href="#release-121">New in 1.21</a><a href="#install">Get it running</a><a href="#start">Start</a><a href="#release-119">New in 1.19</a><a href="#styles">Two ways to play</a><a href="#controllers">Controllers</a><a href="#3diso">3DIso</a><a href="#keys">Keys</a><a href="#screen">On screen</a><a href="#settings">Settings</a><a href="#features">Features</a><a href="#gallery">Gallery</a></div>
+    <div class="jump"><a href="#manual">Manual</a><a href="#install">Install</a><a href="#mod-folders">Mods &amp; saves</a><a href="#release-121">New in 1.21</a><a href="#start">Start</a><a href="#release-119">New in 1.19</a><a href="#styles">Two ways to play</a><a href="#controllers">Controllers</a><a href="#3diso">3DIso</a><a href="#keys">Keys</a><a href="#screen">On screen</a><a href="#settings">Settings</a><a href="#features">Features</a><a href="#gallery">Gallery</a></div>
     <label class="find"><span>Find</span><input id="find" type="search" placeholder="a key, a setting, a word" autocomplete="off"></label>
   </div>
 </nav>
@@ -637,7 +650,7 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <figure class="campaign"><div class="dive"><img src="img/guide/twots-campaign.jpg" alt="The World of Terrifying Silence campaign artwork"><div class="timeline"><b>TWoTS</b><span>Terror from the Deep</span><span>Nord  /  Version 2.8</span></div></div><img src="img/guide/twots-turtle.png" alt="The Turtle from eight angles, one mount per row. Turn off Voxel units to see these sprites in first person."><figcaption>The Turtle from eight angles, one mount per row. Turn off Voxel units to see these sprites in first person.</figcaption></figure>
 <dl>
 <div><dt>Your first dive</dt><dd>Install TFTD and check for mods/TWoTS/metadata.yml. On Mac the mods folder beside the app also works.</dd></div>
-<div><dt>Start the game</dt><dd>Run Play-TWoTS.command on Mac, Play-TWoTS.bat on Windows or ./play-twots.sh on Linux. Use --twots for the AppImage or --steam-deck --twots on Deck.</dd></div>
+<div><dt>Start the game</dt><dd>On Windows, choose Play TWoTS in Start or run Play-TWoTS.bat in the ZIP folder. Use Play-TWoTS.command on Mac or ./play-twots.sh on Linux. For AppImage use --twots or --steam-deck --twots on Deck.</dd></div>
 <div><dt>Acid on the suit</dt><dd>With particles on, look for a splash, then green droplets on land or bubbles underwater. The neutralizer works underwater. A fatal coating can leave a charred body with Gore on.</dd></div>
 <div><dt>Infinite Gauss</dt><dd>XcomUtil can give the three original Gauss weapons unlimited ammo. The TWoTS automatic and sniper variants still need clips.</dd></div>
 </dl><aside class="book-note"><strong>Campaign saves</strong> The launcher keeps saves in xcom2-twots and settings in twots/options.cfg. To continue an older campaign, copy its save into xcom2-twots.</aside>
@@ -645,32 +658,33 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
 <nav class="page-links"><a href="#x-files">← Previous</a><a href="#manual">Contents</a><a href="#setup">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.21</span><strong>07</strong></div></article>
 <article class="sheet chapter group-2 text-page" id="setup">
 <div class="bookline">Getting started<span>Chapter &nbsp; 06</span></div>
-<h2>Install and upgrade</h2><p class="book-lead">Extract each release into a new, empty folder. Never unpack it over OpenXcom, OXCE, an older OpenXcom3D build or a mod bundle such as X-Piratez. Supply your own UFO or TFTD data.</p>
+<h2>Install and upgrade</h2><p class="book-lead">Back up your profile before updating. Extract each archive into a new, empty folder. Never merge it with OpenXcom, OXCE, an older OpenXcom3D build or a mod bundle. Supply your own UFO or TFTD data.</p>
 
 <dl>
-<div><dt>Windows</dt><dd>Extract the whole Windows ZIP to a writable folder. Run play.bat from the extracted folder. Keep the launcher, bin and data folders together.</dd></div>
+<div><dt>Windows</dt><dd>Run Setup when available, then open OpenXcom3D from Start. Select the old folder containing play.bat to copy missing saves and mods. For updates, leave the import field blank. For a portable copy, extract the ZIP and run play.bat.</dd></div>
 <div><dt>Linux</dt><dd>Extract the x86-64 archive and run ./play.sh. For the single-file AppImage, make it executable and launch it. Use the archive for the play-deck.sh script.</dd></div>
 <div><dt>macOS</dt><dd>Unzip the universal build and open OpenXcom3D.app. If macOS blocks the first launch, verify the download and use Privacy &amp; Security → Open Anyway. The package also includes game-specific launchers.</dd></div>
-<div><dt>Steam Deck</dt><dd>In Desktop Mode, extract the Steam Deck ZIP into a new folder. Run ./play-deck.sh once. Use the native Linux build with Proton off.</dd></div>
+<div><dt>Steam Deck</dt><dd>In Desktop Mode, extract the Steam Deck ZIP. Run ./play-deck.sh once. Add the script to Steam with Proton off.</dd></div>
 <div><dt>Original data</dt><dd>Let the launcher find your Steam installation. If it misses a game, supply a UFO or TFTD folder in the profile. GEODATA, GEOGRAPH and MAPS should be directly inside it.</dd></div>
-<div><dt>Mods</dt><dd>Place the extracted mod folder under mods in your profile. Check that metadata.yml is just inside the mod folder. Enable the matching game or mod and OpenXcom3D in the Mods screen.</dd></div>
-<div><dt>Upgrading</dt><dd>Back up your profile first. Start the new launcher once. If it creates a fresh profile, copy your campaign saves, reinstall the matching third-party mods and let the game create fresh settings. Keep the bundled OpenXcom3D files intact.</dd></div>
-</dl><aside class="book-note"><strong>Installation warning</strong> “Possible mixed install” means the launcher found another engine or extra game files in the release folder. OK only closes the message. Extract the package into a clean folder. Keep the old folder if it holds your original data.</aside>
-<div class="book-links"><a href="https://github.com/b0realis/OpenXcom3D/releases/tag/v1.21">OpenXcom3D 1.21 downloads</a> <a href="https://b0realis.github.io/OpenXcom3D/play.html#install">Installation guide</a></div>
+<div><dt>Mods</dt><dd>An empty user/mods folder is normal in a fresh portable release. The game loads its own add-on from data/standard/OpenXcom3D. Leave the old OpenXcom3D mod behind.</dd></div>
+<div><dt>Upgrading</dt><dd>Update shortcuts and launch once. If the profile is the same, keep it as it is. For a new profile, quit and copy only campaign saves and matching third-party mods. Let the game create options.cfg and battle.cfg. Reapply preferences in Options.</dd></div>
+</dl><aside class="book-note"><strong>Installation warning</strong> “Possible mixed install” means the game found another engine or extra files. OK only closes the message. Start again in a clean folder. Keep the old folder if the new profile links to game data or mods there.</aside>
+<div class="book-links"><a href="https://github.com/b0realis/OpenXcom3D/releases/latest">Latest downloads</a> <a href="https://b0realis.github.io/OpenXcom3D/play.html#install">Installation guide</a> <a href="https://b0realis.github.io/OpenXcom3D/play.html#windows-setup">Windows Setup and import</a></div>
 <nav class="page-links"><a href="#twots">← Previous</a><a href="#manual">Contents</a><a href="#profiles">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.21</span><strong>08</strong></div></article>
 <article class="sheet chapter group-2 text-page" id="profiles">
 <div class="bookline">Getting started<span>Chapter &nbsp; 07</span></div>
-<h2>Find your saves and mods</h2><p class="book-lead">The program, the original game data and your profile do different jobs. The profile is the part to keep when you replace the program.</p>
+<h2>Find your saves and mods</h2><p class="book-lead">Options → Folders shows the active user, save and config folders. Mods → Open takes you to the mods folder. Check these paths in both versions before moving any files.</p>
 
 <dl>
-<div><dt>Windows ZIP</dt><dd>Open the folder containing play.bat. The user folder beside it holds your settings, saves and optional mods. Extract a new version into a separate folder.</dd></div>
-<div><dt>Linux archive</dt><dd>Look in user beside play.sh. On Deck, saves and mods are shared with the desktop launcher. The Deck’s own settings live in user/steamdeck/options.cfg.</dd></div>
-<div><dt>Linux install</dt><dd>The AppImage and installed edition keep user data in ~/.local/share/openxcom3d and settings in ~/.config/openxcom3d. A shortcut to a portable installation opens that installation’s profile.</dd></div>
-<div><dt>macOS</dt><dd>In Finder, choose Go → Go to Folder and enter ~/Library/Application Support/OpenXcom3D. A tilde means your own home folder.</dd></div>
+<div><dt>Windows Setup</dt><dd>Documents\OpenXcom3D holds saves, mods and settings. Use Open Mods Folder in Start. Updates and uninstall keep this profile.</dd></div>
+<div><dt>Windows ZIP</dt><dd>Each portable copy has its own user folder beside play.bat. Its mods go in user/mods.</dd></div>
+<div><dt>Linux and Deck archives</dt><dd>The unpacked Linux archive and Steam Deck ZIP each use the user folder beside the launcher. Within one installation, play.sh and play-deck.sh share saves and mods. Deck settings go in user/steamdeck/options.cfg.</dd></div>
+<div><dt>Linux install</dt><dd>The AppImage and standard install reuse your XDG profile. Saves and mods default to ~/.local/share/openxcom3d and settings to ~/.config/openxcom3d. Deck settings are in its steamdeck subfolder.</dd></div>
+<div><dt>macOS</dt><dd>The app reuses ~/Library/Application Support/OpenXcom3D. Paste this path into Finder → Go → Go to Folder. Keep any linked mods beside the old app in place.</dd></div>
 <div><dt>Original data</dt><dd>UFO/GEODATA is a useful check. If you see UFO/UFO/GEODATA, move the inner game folder up one level. The same check applies to TFTD. Keep the original file names.</dd></div>
-<div><dt>Campaigns</dt><dd>The save folders are xcom1 for UFO and xcom2 for TFTD. A major mod can have its own folder. Keep the matching version of the mod with your backup.</dd></div>
-<div><dt>Add a mod</dt><dd>Extract the mod into user/mods for a portable installation, or mods inside the profile above. Look for mods/ModName/metadata.yml. In Mods choose the right master and enable OpenXcom3D.</dd></div>
-</dl><aside class="book-note"><strong>Missing campaign?</strong> If a campaign disappears after an upgrade, check the selected master and the shortcut’s target before copying any files. A fresh profile can look like an empty campaign list.</aside>
+<div><dt>Campaigns</dt><dd>Copy saves (.sav), autosaves and quicksaves (.asav) to the matching folder. Use xcom1 for UFO, xcom2 for TFTD, xcom2-twots for the TWoTS launcher or the mod’s own folder. Keep any newer saves in the destination.</dd></div>
+<div><dt>Add a mod</dt><dd>Use the same mod version as your campaign. Extract it under mods in your profile. Look for mods/ModName/metadata.yml. In Mods choose the right base game and enable OpenXcom3D and any required add-ons.</dd></div>
+</dl><aside class="book-note"><strong>Missing campaign?</strong> Check the base game, shortcut and save folder first. A different profile can look like an empty campaign list. Test a copy of your save before retiring the old installation.</aside>
 <nav class="page-links"><a href="#setup">← Previous</a><a href="#manual">Contents</a><a href="#first-setup">Next →</a></nav><div class="folio"><a href="#manual-contents">Oxce3D &nbsp; / &nbsp; Contents</a><span>Player manual &nbsp; / &nbsp; 1.21</span><strong>09</strong></div></article>
 <article class="sheet chapter group-2 text-page" id="first-setup">
 <div class="bookline">Getting started<span>Chapter &nbsp; 08</span></div>
@@ -1883,9 +1897,11 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
     </div>
     </div>
     <p class="intro" data-os="linux">On Linux there are two downloads, the same game in two wrappings: an <b>AppImage</b>, one file to run, and an <b>archive</b> to unpack anywhere. Either runs on any 64-bit Linux from 2021 on (Ubuntu 22.04 and newer, Debian 12, Fedora, Arch and the like) and brings its own libraries. Pick your system in the bar above, and the page shows only its steps.</p>
-    <p class="intro" data-os="win">On Windows it's a <b>zip</b>: unpack it into a folder of yours and start <code>play.bat</code>. It runs on 64-bit Windows 10 and 11 and brings its own libraries; nothing is installed.</p>
-    <p class="intro" data-os="deck">The Steam Deck runs the Linux download. You set it up once in <b>Desktop Mode</b>, add it to Steam, and play it in <b>Game Mode</b> with a controller layout made for it.</p>
+    <p class="intro" data-os="win">On 64-bit Windows 10 and 11, <b>Setup</b> keeps your mods, saves and settings in Documents across updates. The <b>portable ZIP</b> keeps each copy separate. Both use the same game executable. <a href="#windows-setup">Compare folders and import a campaign.</a></p>
+    <p class="intro" data-os="deck">The <b>Steam Deck ZIP</b> includes a build tuned for the Deck and a controller template. Set it up in <b>Desktop Mode</b>, then play in <b>Game Mode</b>.</p>
     <p class="intro" data-os="mac">The macOS download is an app for <b>Apple silicon and Intel</b>. Apple silicon builds have been tested in UFO and TFTD battles, including 3DIso. The automatic builds also check that both architectures start, using Rosetta for Intel. Reports from either kind of Mac are welcome.</p>
+
+    <p class="intro"><b>Updating?</b> <a href="#mod-folders">Find your folders</a> and back them up first. Follow the <a href="#upgrade">upgrade steps</a> to keep your campaigns.</p>
 
     <ol class="steps">
 
@@ -1928,20 +1944,20 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
             </ul>
           </div>
           <div data-os="win">
-            <p class="lead">From the <a href="https://github.com/b0realis/OpenXcom3D/releases/latest">latest release</a>, take <b><code>OpenXcom3D-&lt;version&gt;-windows-x86_64.zip</code></b>.</p>
+            <p class="lead">Check the <a href="https://github.com/b0realis/OpenXcom3D/releases/latest">latest release</a> for <code>OpenXcom3D-&lt;version&gt;-Setup.exe</code> or <code>OpenXcom3D-&lt;version&gt;-windows-x86_64.zip</code>. If only the ZIP is listed, use the portable instructions. You can also try Setup from the <code>windows-release</code> test build below.</p>
           </div>
           <div data-os="deck">
-            <p class="lead">In <b>Desktop Mode</b> (<i>Steam button → Power → Switch to Desktop</i>), open the <a href="https://github.com/b0realis/OpenXcom3D/releases/latest">latest release</a> in the browser and take <b><code>OpenXcom3D-&lt;version&gt;-linux-x86_64.tar.gz</code></b>, the archive: it holds the controller layout too.</p>
+            <p class="lead">In <b>Desktop Mode</b> (<i>Steam button → Power → Switch to Desktop</i>), open the <a href="https://github.com/b0realis/OpenXcom3D/releases/latest">latest release</a> and download <b><code>OpenXcom3D-&lt;version&gt;-steamdeck-x86_64.zip</code></b>. The Linux AppImage also works if you prefer a shared profile.</p>
           </div>
           <div data-os="mac">
             <p class="lead">From the <a href="https://github.com/b0realis/OpenXcom3D/releases/latest">latest release</a>, take <b><code>OpenXcom3D-&lt;version&gt;-macos.zip</code></b>, for Apple silicon and Intel, macOS 11 and newer. For changes after that release, use the <b>macos-release</b> artifact described below.</p>
           </div>
           <div class="tip" id="experimental-download">
-            <p><a href="https://github.com/b0realis/OpenXcom3D/releases/latest"><b>Download 1.21</b></a> for Linux, Steam Deck, Windows or macOS. Back up saves and settings first. <a href="#release-121">Read the changes</a>.</p>
+            <p><a href="https://github.com/b0realis/OpenXcom3D/releases/latest"><b>Download 1.21</b></a> for Linux, Steam Deck, Windows or macOS. Back up saves, mods and settings first. <a href="#release-121">Read the changes</a>.</p>
           </div>
           <div class="tip" id="latest-builds">
             <p><b>For the latest changes:</b> open the <a href="https://github.com/b0realis/OpenXcom3D/actions/workflows/build.yml?query=branch%3Amain">Build workflow</a> and choose the latest run on <b>main</b> in which your platform's build job succeeded and its artifact is available: <b>linux-release</b>, <b>windows-release</b> or <b>macos-release</b>. Another platform's failed job can make the overall run red even when your download is ready.</p>
-            <p>GitHub requires a signed-in account; artifacts are kept for 30 days. Unpack the artifact download, then unpack the game archive inside it. These builds may contain features and fixes newer than the latest tagged release. If your platform has no current artifact, use an earlier successful build or <a href="./">build current main from source</a>.</p>
+            <p>GitHub requires a signed-in account; artifacts are kept for 30 days. Unpack the artifact download. Run the installer inside it or extract the game archive to an empty folder. These builds may contain features and fixes newer than the latest tagged release. If your platform has no current artifact, use an earlier successful build or <a href="./">build current main from source</a>.</p>
           </div>
           <label class="check"><input type="checkbox" data-step="2"><span class="tick"></span>Downloaded</label>
         </div>
@@ -1958,19 +1974,26 @@ table.grid { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
             <div class="term"><div class="term-bar"><span>Terminal</span><span class="copied"></span><button class="btn" type="button" data-copy>Copy</button></div><pre>chmod +x OpenXcom3D-*-x86_64.AppImage
 ./OpenXcom3D-*-x86_64.AppImage</pre></div>
             <h3>The archive</h3>
-            <p>Unpack it anywhere (a file manager's <i>Extract here</i> does it) and run <code>play.sh</code> in it:</p>
+            <p>Unpack it into a new, empty folder and run <code>play.sh</code> in it:</p>
             <div class="term"><div class="term-bar"><span>Terminal</span><span class="copied"></span><button class="btn" type="button" data-copy>Copy</button></div><pre>tar xzf OpenXcom3D-*-linux-x86_64.tar.gz
 cd OpenXcom3D-*-linux-x86_64
 ./play.sh</pre></div>
             <p>Unpacked like this it is portable: your options, saves and log stay in its <code>user/</code> folder. Or let its installer set it up, with a menu entry: <code>python3 install.py --desktop</code> in that folder. It asks where your game data is, finds Steam's by itself, and keeps to the <a href="https://specifications.freedesktop.org/basedir/latest/">XDG folders</a>: the game and your saves in <code>~/.local/share/openxcom3d</code>, the options in <code>~/.config/openxcom3d</code>, the log in <code>~/.local/state/openxcom3d</code>; start it with <code>openxcom3d</code>. Or everything in one folder you choose: <code>python3 install.py --portable --target ~/Games/OpenXcom3D</code>. The same command again updates it (your options and saves stay); <code>python3 install.py --uninstall</code> removes it (the install keeps a copy of the installer: <code>python3 ~/.local/share/openxcom3d/install.py --uninstall</code>).</p>
           </div>
           <div data-os="win">
-            <p class="lead">Unpack the zip (right click → <i>Extract All</i>) into a folder of yours: <i>Documents</i>, the <i>Desktop</i> or <code>C:\Games</code>. <b>Not</b> <i>Program Files</i>: the game keeps its saves and options in its own <code>user</code> folder, and Windows doesn't let it write there.</p>
-            <p>Then double-click <b><code>play.bat</code></b> in that folder.</p>
-            <div class="note"><p><b>"Windows protected your PC":</b> the game isn't signed, so Windows asks the first time. Click <i>More info</i>, then <i>Run anyway</i>.</p></div>
+            <h3>Setup (recommended when available)</h3>
+            <p>Close the game and run Setup. Leave the import field blank for a fresh installation or a regular update. To <a href="#windows-setup">move a portable campaign</a>, choose <b>Browse</b> and select the folder containing <code>play.bat</code> and <code>user</code>. Tick the desktop shortcut if you want one, then choose <b>Install</b>.</p>
+            <figure class="setup-preview">
+              <img src="img/guide/windows-setup.png" width="503" height="390" alt="Windows Setup with the profile location at the top, Browse beside the optional import field and a desktop shortcut checkbox.">
+              <figcaption>Setup shows your actual Documents folder. This example uses a Windows test account.</figcaption>
+            </figure>
+            <p>Choose <b>OpenXcom3D</b> in Start, or <b>Play TWoTS</b> for that campaign.</p>
+            <h3>Portable ZIP</h3>
+            <p>Choose <i>Extract All</i> and unpack the whole ZIP into a new, empty folder under <code>C:\Games</code> or the Desktop. Keep it outside Program Files and the Setup installation. Double-click <code>play.bat</code> in that folder.</p>
+            <p>Windows may warn you about unsigned downloads. Check that the file came from the project’s release page or build workflow before opening it.</p>
           </div>
           <div data-os="deck">
-            <p class="lead">Unpack the Steam Deck ZIP or Linux archive into <code>~/Games</code>. In Dolphin, double-click <code>play-deck.sh</code> and choose <i>Execute</i> to check that it finds your game. Older releases use <code>play.sh</code>.</p>
+            <p class="lead">Unpack the Steam Deck ZIP or Linux archive into a new, empty folder under <code>~/Games</code>. In Dolphin, double-click <code>play-deck.sh</code> and choose <i>Execute</i> to check that it finds your game. Older releases use <code>play.sh</code>.</p>
             <p>To create or update the <b>OpenXcom3D (Steam Deck)</b> desktop icon, open Konsole in the unpacked folder and run <code>./play-deck.sh --desktop</code>.</p>
             <p>Since 1.20, Geoscape and Battlescape scales are set on the first launch and saved choices survive restarts. The 1.19 launcher resets those scales. The Deck profile targets 60 FPS. It shares your saves and mods and keeps separate settings. Both 3D views start at native 1280×800 handheld or 1920×1080 on a Full HD display. On an existing profile, open <b>3D View</b>, set both resolutions to <b>Display</b> and choose <b>100%</b> for <b>Render scale</b>. Try <b>Auto</b> on demanding maps.</p>
             <p>The Deck ZIP is tuned for Zen 2. Add <code>play-deck.sh</code> to Steam and leave Proton off. The AppImage also includes the controller template. Add the AppImage to Steam and put <code>--steam-deck</code> first in Launch Options. For TWoTS use <code>--steam-deck --twots</code>. Launch once before choosing the template. The ZIP and tarball use <code>user/steamdeck/options.cfg</code>. The AppImage normally uses <code>~/.config/openxcom3d/steamdeck/options.cfg</code>.</p>
@@ -1983,8 +2006,8 @@ cd OpenXcom3D-*-linux-x86_64
             </ul>
           </div>
           <div data-os="mac">
-            <p class="lead">Unpack the zip. The release packages include <b>OpenXcom3D.app</b> and four <code>Play-*.command</code> launchers: keep that package together. You can move the whole folder into <i>Applications</i>, or keep it elsewhere.</p>
-            <p>Use <code>Play-UFO.command</code>, <code>Play-TFTD.command</code>, <code>Play-XCom-Files.command</code> or <code>Play-XPiratez.command</code> to choose a game. Opening the app directly keeps the last selection. Older packages without launchers can still use the game's Mods menu.</p>
+            <p class="lead">Extract the ZIP into a new, empty folder. Keep <b>OpenXcom3D.app</b> and all five <code>Play-*.command</code> launchers together. You can move the whole folder into <i>Applications</i>, or keep it elsewhere.</p>
+            <p>Use <code>Play-UFO.command</code>, <code>Play-TFTD.command</code>, <code>Play-TWoTS.command</code>, <code>Play-XCom-Files.command</code> or <code>Play-XPiratez.command</code> to choose a game. Opening the app directly keeps the last selection. Older packages without launchers can still use the game's Mods menu.</p>
             <p>The app is signed ad hoc, not by Apple, so macOS stops it the first time. Open it once, then go to <i>System Settings → Privacy &amp; Security</i> and click <i>Open Anyway</i>. Or in Terminal:</p>
             <div class="term"><div class="term-bar"><span>Terminal</span><span class="copied"></span><button class="btn" type="button" data-copy>Copy</button></div><pre>xattr -dr com.apple.quarantine "/path/to/OpenXcom3D.app"</pre></div>
             <p>Replace that path with the app's actual location.</p>
@@ -2012,15 +2035,14 @@ ln -s "/path/to/TFD"  user/TFTD</pre></div>
 ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
           </div>
           <div data-os="win">
-            <p>Copy the game folder into the OpenXcom3D folder (next to <code>play.bat</code>) and rename it <code>UFO</code> or <code>TFTD</code>. <code>play.bat</code> links it into <code>user\</code> the next time it starts (a directory junction: no administrator needed, and the data stays as it is).</p>
+            <p>For Setup, put your game in <code>Documents\OpenXcom3D\UFO</code> or <code>Documents\OpenXcom3D\TFTD</code>. For the ZIP, use <code>user\UFO</code> or <code>user\TFTD</code> beside <code>play.bat</code>. The launcher also checks beside the game and links any data it finds.</p>
             <p>Steam's own folder, and every other Steam library it lists (a second disk too), are found without that.</p>
           </div>
           <div data-os="deck">
-            <p>Steam's games are found by themselves, on the internal disk and on the SD card. For another copy, put the game folder next to <code>play.sh</code> as <code>UFO</code> (or <code>TFTD</code>), in Dolphin: copy it there and rename it.</p>
+            <p>Steam games are detected on the internal disk and SD card. For another copy, put the game folder next to <code>play-deck.sh</code> or the AppImage as <code>UFO</code> (or <code>TFTD</code>), in Dolphin: copy it there and rename it.</p>
           </div>
           <div data-os="mac">
             <p>Copy the game folder to <code>~/Library/Application Support/OpenXcom3D/UFO</code> (or <code>TFTD</code>), or put it next to the app as <code>UFO</code>. The app tells you in a window if it finds none.</p>
-            <p>For The X-Com Files or X-Piratez, supply UFO data and download the mod separately. Put its extracted folder, containing <code>metadata.yml</code>, inside the package's <code>mods</code> folder; for a full X-Piratez download, use its <code>user/mods/Piratez</code> folder. The launchers also find mods already in your OpenXcom3D or OpenXcom profile. See the package's <code>START-HERE.txt</code> for details.</p>
           </div>
           <p>It should look like this, the game's folders directly inside (not one folder deeper):</p>
           <ul class="files">
@@ -2029,7 +2051,7 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
             <li>UFO/MAPS <span>the battle maps</span></li>
             <li>UFO/UFOGRAPH <span>the battle's pictures, and the rest of the game's folders beside them</span></li>
           </ul>
-          <p><b>Both games?</b> Give it both folders. It starts with UFO; to play TFTD, pick <i>Terror From The Deep</i> under <i>Options → Mods</i>.</p>
+          <p><b>Both games?</b> Give it both folders. It starts with UFO. To play TFTD, choose <i>Terror From The Deep</i> under <b>Mods → Base game</b> on the main menu. For other campaigns, see <a href="#add-mods">how to install mods</a>.</p>
           <label class="check"><input type="checkbox" data-step="4"><span class="tick"></span>It found my game</label>
         </div>
       </li>
@@ -2054,6 +2076,111 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
   </div>
 </main>
 
+<section class="sec gutter" id="mod-folders" aria-labelledby="folders-title">
+  <div class="col">
+    <h2 id="folders-title">Mods, saves and settings</h2>
+    <p>On the main menu, choose <b>Mods → Open</b> to open your active mods folder. <b>Options → Folders</b> shows the user, save and config folders for the game you launched.</p>
+    <p><a href="#install">Install the game</a> · <a href="#add-mods">Add a mod</a> · <a href="#upgrade">Upgrade safely</a></p>
+
+    <h3 id="folder-paths">Which folders does my download use?</h3>
+    <p>Each <b>portable</b> copy has its own <code>user</code> folder beside the launcher. You can keep several versions side by side. A <b>shared</b> profile belongs to your account and stays in place across updates. On Mac and Linux, <code>~</code> means your home folder. Each campaign has a subfolder under the saves location below.</p>
+    <div class="tablewrap">
+      <table class="grid folders" aria-labelledby="folder-paths">
+        <thead><tr><th scope="col">Download and launcher</th><th scope="col">Default locations</th></tr></thead>
+        <tbody>
+          <tr>
+            <th scope="row">Windows Setup<small>Shared · Start → OpenXcom3D</small></th>
+            <td><dl>
+              <dt>Mods</dt><dd><code>Documents\OpenXcom3D\mods\</code></dd>
+              <dt>Saves</dt><dd><code>Documents\OpenXcom3D\</code></dd>
+              <dt>Settings</dt><dd><code>Documents\OpenXcom3D\options.cfg</code></dd>
+            </dl></td>
+          </tr>
+          <tr>
+            <th scope="row">Windows ZIP<small>Portable · <code>play.bat</code></small></th>
+            <td><dl>
+              <dt>Mods</dt><dd><code>user\mods\</code></dd>
+              <dt>Saves</dt><dd><code>user\</code></dd>
+              <dt>Settings</dt><dd><code>user\options.cfg</code></dd>
+            </dl></td>
+          </tr>
+          <tr>
+            <th scope="row">Linux archive<small>Portable · <code>./play.sh</code></small><small><code>install.py --portable</code></small></th>
+            <td><dl>
+              <dt>Mods</dt><dd><code>user/mods/</code></dd>
+              <dt>Saves</dt><dd><code>user/</code></dd>
+              <dt>Settings</dt><dd><code>user/options.cfg</code></dd>
+            </dl></td>
+          </tr>
+          <tr>
+            <th scope="row">Steam Deck ZIP or Linux archive<small>Portable · <code>./play-deck.sh</code></small></th>
+            <td><dl>
+              <dt>Mods</dt><dd><code>user/mods/</code></dd>
+              <dt>Saves</dt><dd><code>user/</code></dd>
+              <dt>Settings</dt><dd><code>user/steamdeck/options.cfg</code></dd>
+            </dl></td>
+          </tr>
+          <tr>
+            <th scope="row">Linux AppImage or standard install<small>Shared · AppImage or <code>openxcom3d</code></small></th>
+            <td><dl>
+              <dt>Mods</dt><dd><code>~/.local/share/openxcom3d/mods/</code></dd>
+              <dt>Saves</dt><dd><code>~/.local/share/openxcom3d/</code></dd>
+              <dt>Settings</dt><dd><code>~/.config/openxcom3d/options.cfg</code></dd>
+            </dl></td>
+          </tr>
+          <tr>
+            <th scope="row">Steam Deck AppImage<small>Shared · <code>--steam-deck</code> first in Launch Options</small></th>
+            <td><dl>
+              <dt>Mods</dt><dd><code>~/.local/share/openxcom3d/mods/</code></dd>
+              <dt>Saves</dt><dd><code>~/.local/share/openxcom3d/</code></dd>
+              <dt>Settings</dt><dd><code>~/.config/openxcom3d/steamdeck/options.cfg</code></dd>
+            </dl></td>
+          </tr>
+          <tr>
+            <th scope="row">macOS ZIP<small>Shared · <code>OpenXcom3D.app</code></small></th>
+            <td><dl>
+              <dt>Mods</dt><dd><code>~/Library/Application Support/OpenXcom3D/mods/</code></dd>
+              <dt>Saves</dt><dd><code>~/Library/Application Support/OpenXcom3D/</code></dd>
+              <dt>Settings</dt><dd><code>~/Library/Application Support/OpenXcom3D/options.cfg</code></dd>
+            </dl></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <h3 id="windows-setup">Windows Setup and portable ZIP</h3>
+    <p><b>Setup</b> installs the game for your account under <code>%LOCALAPPDATA%\Programs\OpenXcom3D</code> without administrator rights. It uses the Documents folder shown in File Explorer, including redirected folders. Choose <b>Start → OpenXcom3D → Open Mods Folder</b> to get there quickly.</p>
+    <p><b>Switching from the ZIP?</b> Close the game and back up the old <code>user</code> folder. In Setup, browse to its parent, the folder containing <code>play.bat</code>. Setup copies missing <code>.sav</code> and <code>.asav</code> files and third-party mods with new folder or ZIP names. It skips existing mods as a whole, linked folders, original games, settings and the bundled OpenXcom3D mod. The portable copy stays intact. Check your game data and enabled mods, then test a copy of your save.</p>
+    <p><b>Already installed?</b> Close the game and run the new Setup with the import field blank. Your profile stays in place even if you uninstall from <b>Settings → Apps</b>.</p>
+    <p><b>Staying portable?</b> Extract each ZIP into its own empty folder. For example, a copy in <code>C:\Games\OpenXcom3D-Portable</code> uses <code>C:\Games\OpenXcom3D-Portable\user\mods</code>. Follow the <a href="#upgrade">transfer steps</a> for a new ZIP.</p>
+    <p><b>Linux and Steam Deck.</b> Desktop and Deck launchers share saves and mods within a profile. Switching from the Deck ZIP to the AppImage changes profiles. Check the <a href="#upgrade">upgrade steps</a> before removing the ZIP installation.</p>
+    <p>The AppImage and standard Linux install follow the <a href="https://specifications.freedesktop.org/basedir/latest/">XDG standard</a>. If you set <code>$XDG_DATA_HOME</code> or <code>$XDG_CONFIG_HOME</code> to an absolute path, look for <code>openxcom3d/</code> there. Logs default to <code>~/.local/state/openxcom3d/</code>. The standard installer puts the game in the data folder and its launcher in <code>~/.local/bin/openxcom3d</code>. A custom <code>--target</code> moves the program and keeps the shared profile in its usual place.</p>
+    <p><b>macOS.</b> In Finder, choose <b>Go → Go to Folder</b> and paste a folder path from the table. The app uses your Mac’s Application Support folder even if you move the app.</p>
+
+    <h3 id="add-mods">How to install a mod</h3>
+    <div class="tip"><b>Empty mods folder in 1.21?</b> That’s normal on a fresh portable install. The game loads its own add-on from <code>data/standard/OpenXcom3D</code> first. Leave any old copy of the OpenXcom3D mod behind.</div>
+    <ol class="quick">
+      <li>Start the game once with your own copy of UFO or TFTD. If the launcher misses it, follow <a href="#step-4">step 4</a>. The original game files go in <code>UFO/</code> or <code>TFTD/</code>, outside <code>mods/</code>.</li>
+      <li>Choose <b>Mods → Open</b>, then quit the game. Extract the mod and copy its folder here. Check for <code>mods/ModName/metadata.yml</code>. If there’s an extra wrapper folder, move the inner folder up one level.</li>
+      <li>Restart the game. Under <b>Mods → Base game</b>, choose the campaign you want. Enable <b>OpenXcom3D - First-Person View</b> and the add-ons the campaign needs. Apply the changes.</li>
+    </ol>
+    <p><b>X-Piratez and The X-Com Files</b> can sit side by side. From the full X-Piratez download, copy the <code>Piratez</code> folder from <code>user/mods/</code>. Choose one campaign at a time. See <a href="https://github.com/b0realis/OpenXcom3D/blob/main/docs/mods/README.md">tested mod versions and setup notes</a>.</p>
+    <p><b>Mac launchers</b> can also link X-Piratez, The X-Com Files and TWoTS from the <code>mods</code> folder beside the app or an existing OpenXcom profile. Keep the original folders in place. See <code>START-HERE.txt</code> in the ZIP.</p>
+    <p><b>The World of (Terrifying) Silence (TWoTS)</b> needs TFTD. Check for <code>mods/TWoTS/metadata.yml</code>. Use <b>Play TWoTS</b> in Start or <code>Play-TWoTS.bat</code> in the Windows ZIP, <code>Play-TWoTS.command</code> on Mac, <code>./play-twots.sh</code> on Linux or <code>./play-deck.sh --twots</code> on Deck. For the AppImage use <code>--twots</code> or <code>--steam-deck --twots</code>.</p>
+    <p>The TWoTS launcher keeps saves in <code>xcom2-twots/</code>. Its settings live in a <code>twots/</code> subfolder beside the regular settings file, for example <code>user\twots\options.cfg</code> in the Windows ZIP or <code>user/steamdeck/twots/options.cfg</code> in the Deck ZIP.</p>
+
+    <h3 id="upgrade">How to keep your campaigns when updating</h3>
+    <ol class="quick">
+      <li><b>Back up the old profile.</b> Check <b>Options → Folders</b> and <b>Mods → Open</b> against the <a href="#mod-folders">folder table</a>. Quit the game and back up your saves, mods and settings.</li>
+      <li><b>Start the new version.</b> For <a href="#windows-setup">Windows Setup</a>, run the new installer. For archives, extract the complete download to a new, empty, writable folder. Never unpack it over another OpenXcom, OXCE or OpenXcom3D installation. For an AppImage, make the new file executable. For a Linux installer update, repeat the install command with the same <code>--target</code> if you chose one. Update your shortcuts and run the new launcher once.</li>
+      <li><b>Compare the folders.</b> Check <b>Options → Folders</b> again. If your saves and mods are in the same locations, leave them in place and skip to step 6. Deck and desktop settings can differ even when saves are shared. Quit before copying anything.</li>
+      <li><b>Moving to a new profile?</b> Copy your <code>.sav</code> files and any <code>.asav</code> autosaves and quicksaves into the matching campaign folder. Use <code>xcom1</code> for UFO, <code>xcom2</code> for TFTD, <code>xcom2-twots</code> for the TWoTS launcher or the mod’s own folder. Keep any newer saves at the destination.</li>
+      <li><b>Copy only third-party mods</b> into the new <code>mods/</code> folder. Use the versions your save used. Leave the old OpenXcom3D add-on, <code>options.cfg</code> and <code>battle.cfg</code> behind. Let the new profile create its own settings and reapply your preferences in <b>Options</b>.</li>
+      <li><b>Test a copy of your save.</b> In <b>Mods</b>, check the base game, OpenXcom3D and required add-ons. Keep the old folder if the new version still links to original game data or mods there.</li>
+    </ol>
+    <p><b>Steam Deck.</b> Run the new launcher once in Desktop Mode. Update the Steam shortcut’s <b>Target</b> and <b>Start In</b> folder and leave Proton off. Save any custom bindings before choosing <b>Controller settings → Templates → OpenXcom3D - Deck</b>. See the <a href="#controllers">controller guide</a>.</p>
+  </div>
+</section>
+
 <section class="faq gutter" aria-labelledby="faq-title">
   <div class="col">
     <h2 id="faq-title">If something's wrong</h2>
@@ -2061,7 +2188,7 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
     <details>
       <summary>The game closed unexpectedly. Which log should I share?</summary>
       <div><p>Before you restart, copy <code>openxcom.log</code>. If you already restarted, look beside it for the newest <code>openxcom-crash-*.log</code>. The game keeps three dated reports of up to 256 KiB each. A forced quit can produce one too. The full last session stays in <code>openxcom.previous.log</code> until the next launch.</p>
-      <p>Look in <code>user/</code> for Windows, Steam Deck and portable Linux, <code>~/.local/state/openxcom3d/</code> for a standard Linux installation or AppImage, and <code>~/Library/Application Support/OpenXcom3D/</code> on Mac. Check for personal paths before sharing.</p></div>
+      <p>Look in <code>Documents\OpenXcom3D</code> for Windows Setup, <code>user/</code> for the Windows ZIP, Steam Deck ZIP and portable Linux archive, <code>~/.local/state/openxcom3d/</code> for a standard Linux installation or AppImage (including on Deck), and <code>~/Library/Application Support/OpenXcom3D/</code> on Mac. Check for personal paths before sharing.</p></div>
     </details>
     <details>
       <summary>It says it needs the data of the original game</summary>
@@ -2069,16 +2196,15 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
     </details>
     <details>
       <summary>F8 does nothing, and there's no 3D button</summary>
-      <div><p>The OpenXcom3D mod is off. Open <b>Options → Mods</b> and switch on <b>OpenXcom3D - First-Person View</b>. (A new profile has it on; if you switched it off, it stays off.)</p></div>
+      <div><p>The OpenXcom3D mod is off. Open <b>Mods</b> from the main menu and switch on <b>OpenXcom3D - First-Person View</b>. (A new profile has it on; if you switched it off, it stays off.)</p></div>
     </details>
     <details>
-      <summary>A new version: how do I keep my saves?</summary>
-      <div>
-        <p data-os="linux">The AppImage and an install (<code>install.py</code>) keep them in <code>~/.local/share/openxcom3d</code>, for every version; an older install's are copied over by themselves the first time (one you installed in a folder of your own: name that folder again, <code>python3 install.py --target</code> <i>that folder</i>). With the archive they're in its <code>user</code> folder: copy that folder's <code>xcom1</code> (UFO) or <code>xcom2</code> (TFTD) folder, a big mod's save folder (named after the mod), its <code>mods</code> folder if you added mods, and <code>options.cfg</code> if you like, into the new version's <code>user</code> folder. Unpacked next to the old one, the new version finds the games the old one used by itself.</p>
-        <p data-os="win">They're in the <code>user</code> folder of the old version: copy its <code>xcom1</code> (UFO) or <code>xcom2</code> (TFTD) folder, a big mod's save folder (named after the mod), its <code>mods</code> folder if you added mods, and <code>options.cfg</code> if you like, into the new version's <code>user</code> folder. Unpacked next to the old one, the new version finds the games the old one used by itself.</p>
-        <p data-os="deck">Back up the old archive’s <code>user</code> folder. Copy your campaign folders, <code>mods</code> and <code>steamdeck/options.cfg</code> into the new archive’s <code>user</code> folder. The AppImage shares a profile between versions. In Desktop Mode run <code>play-deck.sh</code> once to install the template. Point your Steam shortcut at the new script, update its <i>Start In</i> folder and apply <b>OpenXcom3D - Deck</b> under <i>Controller settings → Templates</i>. Save any custom layout separately before switching.</p>
-        <p data-os="mac">They stay in <code>~/Library/Application Support/OpenXcom3D</code>, for every version.</p>
-      </div>
+      <summary>I see “Possible mixed install” on the main menu</summary>
+      <div><p>The game detected another engine or extra game files in the release folder. <b>OK</b> dismisses the notice and leaves your files in place. Follow the <a href="#upgrade">upgrade steps</a> to start again in an empty folder, even if you merged two installations and saw no warning.</p></div>
+    </details>
+    <details>
+      <summary>My campaign is missing after an update</summary>
+      <div><p>Check that you opened the right launcher and selected the same base game in <b>Mods</b>. Compare the <a href="#mod-folders">folder locations</a> in the old and new games. If they differ, follow the <a href="#upgrade">campaign transfer steps</a>.</p></div>
     </details>
     <details data-os="linux deck">
       <summary>It says the system is older than glibc 2.34, or lacks libGL.so.1</summary>
@@ -2092,11 +2218,11 @@ ln -s "/path/to/XCOM" ~/.local/share/openxcom3d/UFO</pre></div>
     </details>
     <details data-os="win">
       <summary>It copies my game data instead of linking it</summary>
-      <div><p>On a disk that can't hold a directory junction (FAT32, exFAT, a network drive), <code>play.bat</code> copies the game folder into <code>user\</code> instead. That's fine; it takes a little space, and the original stays as it is.</p></div>
+      <div><p>On a disk that can’t hold a directory junction, the launcher copies your game data to the active profile. The original stays in place.</p></div>
     </details>
     <details data-os="win">
       <summary>Has it been played on a real Windows?</summary>
-      <div><p>Every change is started and checked on a real Windows by the <a href="https://github.com/b0realis/OpenXcom3D/actions/workflows/build.yml">automatic builds</a> (the game starts, <code>play.bat</code> finds the games in Steam), and battles are played under Wine. Reports from a real Windows machine are very welcome.</p></div>
+      <div><p>Our <a href="https://github.com/b0realis/OpenXcom3D/actions/workflows/build.yml">Windows checks</a> cover both launchers, a simulated Steam library, portable imports, updates and uninstall. They use sample folders without commercial game data. Reports from full campaigns are welcome.</p></div>
     </details>
   </div>
 </section>

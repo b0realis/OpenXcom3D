@@ -46,25 +46,28 @@ The art, honestly, does not lend itself to full 3D: soldiers and aliens are 32×
 
 ## Getting it
 
-**[Download the latest stable release](https://github.com/b0realis/OpenXcom3D/releases/latest)** · [Printable player manual (PDF)](https://github.com/b0realis/OpenXcom3D/releases/latest/download/OpenXcom3D-Player-Manual.pdf) · [Installation guide](https://b0realis.github.io/OpenXcom3D/play.html#setup)
+**[Download the latest stable release](https://github.com/b0realis/OpenXcom3D/releases/latest)** · [Printable player manual (PDF)](https://b0realis.github.io/OpenXcom3D/downloads/OpenXcom3D-Player-Manual.pdf) · [Installation guide](https://b0realis.github.io/OpenXcom3D/play.html#setup)
 
-Bring your own copy of *UFO: Enemy Unknown* or *X-COM: Terror from the Deep*. The launchers look in your Steam libraries. For GOG or the original CDs, put the game data in a folder named `UFO` or `TFTD` in [your profile](https://b0realis.github.io/OpenXcom3D/play.html#profiles).
+Bring your own copy of *UFO: Enemy Unknown* or *X-COM: Terror from the Deep*. The launchers look in your Steam libraries. For GOG or the original CDs, put the game data in a folder named `UFO` or `TFTD` in [your profile](https://b0realis.github.io/OpenXcom3D/play.html#mod-folders).
+
+**Windows Setup or portable ZIP?** Choose `OpenXcom3D-<version>-Setup.exe` when available to keep your campaigns, mods and settings in `Documents\OpenXcom3D` across updates. Open the game or **Open Mods Folder** from Start. To bring over a portable campaign, browse to the old folder containing `play.bat` in Setup. [Windows installation and import](https://b0realis.github.io/OpenXcom3D/play.html#windows-setup) · [Windows test builds](https://github.com/b0realis/OpenXcom3D/actions/workflows/build.yml?query=branch%3Amain) (download `windows-release`).
 
 **Upgrading or already merged two installs?**
 
 If the main menu reports **Possible mixed install**, it found another engine or a second set of game files in the release folder. **OK** dismisses the notice. Your files stay in place. Follow these steps even if you merged folders and saw no warning.
 
-1. Back up your [profile](https://b0realis.github.io/OpenXcom3D/play.html#profiles), including saves, settings and mods. Keep the old folder. The new launcher may link to the original UFO or TFTD data inside it.
-2. Extract the complete archive into a **new, empty folder** and run its launcher once. If you use the Linux AppImage, just launch the new file. Update any shortcuts.
-3. If you have a new profile, copy your campaign saves and install the matching versions of any required third-party mods. Check **Mods** and load a copy of your save before continuing.
+1. Open **Options → Folders** to find your [profile](https://b0realis.github.io/OpenXcom3D/play.html#mod-folders). **Mods → Open** takes you straight to the mods folder. Quit and back up your saves, mods and settings.
+2. Run the new Windows Setup, launch the new AppImage or extract the complete archive into a **new, empty folder**. Update shortcuts, run the new launcher once and check **Options → Folders** again.
+3. **Same profile?** Keep your saves, mods and settings in place. Windows Setup, the macOS app, Linux AppImage and standard Linux installation normally reuse your profile across updates.
+4. **New profile?** The Windows ZIP, Steam Deck ZIP and unpacked Linux archive each have their own `user/` folder. Quit and copy your saves (`.sav`) and any autosaves or quicksaves (`.asav`) into the matching campaign folders (`xcom1`, `xcom2`, `xcom2-twots` or the mod’s own folder). Keep any newer saves at the destination. Install the same versions of your third-party mods in `mods/` inside the new profile. Leave the old **OpenXcom3D** mod, `options.cfg` and `battle.cfg` behind. Reapply preferences in **Options**.
 
-**Which settings should I copy?** Keep a working shared profile as it is. For a fresh install, let the game create `options.cfg` and the New Battle setup (`battle.cfg` in the campaign folder). Reapply your preferences in **Options**. Portable builds from 1.21 load their own OpenXcom3D files from `data/standard` first, so an old copy in `user/mods` stays untouched.
+An empty `user/mods/` is normal in a fresh 1.21 portable release. The game loads its own add-on from `data/standard/OpenXcom3D` first. In **Mods**, select the correct base game and enable OpenXcom3D and your campaign’s add-ons. Test a copy of your save. Keep the old folder if the new profile links to game data or mods there.
 
 If the game closes during **Preparing 3D**, try the same battle with **Options → 3D VIEW → Renderer → CPU**. Include the latest `openxcom-crash-*.log` from the next launch with your report and say whether CPU worked.
 
 | Platform | Download and first launch |
 | --- | --- |
-| Windows 10 or 11, 64-bit | Extract the Windows ZIP to an empty, writable folder and run `play.bat`. |
+| Windows 10 or 11, 64-bit | Run Setup and start **OpenXcom3D** from Start. For a separate portable copy, extract the ZIP to an empty, writable folder and run `play.bat`. |
 | Linux, x86-64 | Make the AppImage executable, or unpack the Linux archive and run `./play.sh`. |
 | Steam Deck | In Desktop Mode, extract the **Steam Deck ZIP** and run `./play-deck.sh` once. Add it to Steam and select **OpenXcom3D - Deck** under Controller settings → Templates. |
 | macOS 11 or later | Unpack the macOS ZIP and open `OpenXcom3D.app`. The app runs on Apple silicon and Intel Macs. |
@@ -92,7 +95,7 @@ Download mods separately and put each extracted folder in your profile’s `mods
 | [Area 51](docs/mods/README.md#area-51) | UFO | Fly the Blackbird to the perimeter fence. |
 | [Community Map Pack](docs/mods/README.md#community-map-pack) | UFO and TFTD | Try a winter landing in Snow Village. |
 
-For **TWoTS**, use `Play-TWoTS.command` on Mac, `Play-TWoTS.bat` on Windows or `./play-twots.sh` on Linux and Steam Deck. The AppImage accepts `--twots`. The launcher keeps the campaign in `xcom2-twots` and its settings in `twots/options.cfg`, separate from your TFTD campaign.
+For **TWoTS**, use `Play-TWoTS.command` on Mac, **Play TWoTS** in Start or `Play-TWoTS.bat` in the Windows ZIP or `./play-twots.sh` on Linux and Steam Deck. The AppImage accepts `--twots`. The launcher keeps the campaign in `xcom2-twots` and its settings in `twots/options.cfg`, separate from your TFTD campaign.
 
 Other OXCE mods can work too. If you play a combination we haven't tried, we'd love to hear how it goes.
 

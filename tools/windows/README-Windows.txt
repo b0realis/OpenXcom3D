@@ -1,41 +1,64 @@
-OpenXcom3D for Windows (64-bit, Windows 10 and 11)
+OpenXcom3D for Windows 10 and 11 (64-bit)
 
-OpenXcom Extended with a first-person 3D battlescape. It needs the original game's data:
-X-COM: UFO Defense (UFO: Enemy Unknown) and/or X-COM: Terror From The Deep.
+You need your own copy of UFO: Enemy Unknown (X-COM: UFO Defense) or
+X-COM: Terror From The Deep. The launcher checks your Steam libraries.
 
-Before you unpack or update
-  Extract the whole ZIP into a new, empty folder. Never merge it with an existing
-  OpenXcom, OXCE, OpenXcom3D or mod installation such as X-Piratez.
-  Back up your old user folder. Run the new play.bat once, then copy your campaign
-  saves and install the matching third-party mods in user\mods.
-  The bundled OpenXcom3D mod lives in data\standard. Leave it in place.
-  Keep the old folder if the launcher links to your UFO or TFTD data there.
+Choose a Windows download
 
-Starting
-  Double-click play.bat. The first time, it looks for the games in your Steam library and
-  links them in (it changes nothing there). Without Steam, copy the game's folder (the one
-  with GEODATA, GEOGRAPH, MAPS and UFOGRAPH in it) into the user folder here and name it UFO
-  (or TFTD), or put it next to play.bat.
+  Setup.exe (recommended when available)
+    Run Setup with the game closed. Open OpenXcom3D from Start. Setup
+    installs for your account in %LOCALAPPDATA%\Programs\OpenXcom3D.
+    Your profile is in Documents\OpenXcom3D, including when Windows
+    redirects Documents. Start > OpenXcom3D > Open Mods Folder opens
+    the mods directory. The desktop shortcut is optional.
 
-  For The World of (Terrifying) Silence, install TFTD and extract the mod to
-  user\mods\TWoTS so it contains metadata.yml. Double-click Play-TWoTS.bat.
-  This launcher stores saves in user\xcom2-twots and settings in user\twots.
-  The regular play.bat still uses your usual settings.
+    To update, back up your profile, close the game and run the new
+    Setup. Leave the import field blank. Your saved games, mods and
+    settings stay in place, even if you uninstall from Settings > Apps.
 
-  Keep this folder somewhere of yours (Documents, the Desktop, C:\Games): the game writes its
-  saves and options into its user folder, and can't in Program Files.
+  Portable ZIP
+    Extract the entire ZIP into a new, empty, writable folder such as
+    C:\Games\OpenXcom3D-Portable. Double-click play.bat. Your profile
+    is in user beside play.bat. Each ZIP has its own profile.
+    Never unpack over another game, mod package or installed version.
 
-  Windows may warn the first time ("Windows protected your PC"), since the game isn't signed:
-  click "More info", then "Run anyway".
+Moving a portable campaign
 
-  A shortcut with the logo: right-click play.bat, Show more options, Send to, Desktop (create
-  shortcut); then in the shortcut's Properties, Change Icon..., Browse..., openxcom3d.ico here.
+  Back up the old user folder. In Setup, browse to the old folder
+  containing play.bat and user. Setup copies missing .sav and .asav
+  files and new third-party mod folders and ZIPs. Existing files win.
+  Setup skips the bundled OpenXcom3D mod, settings, original game
+  folders and linked folders. It leaves the old installation intact.
 
-In battle press F8 (or click the 3D button at the top left) for the first-person view. Every
-key and setting is in OpenXcom3D_manual.md (a text file: any editor or browser shows it).
+  To move to another ZIP, run its play.bat once, quit, then copy saves
+  to matching folders in user (xcom1, xcom2, xcom2-twots or the mod's
+  own folder). Keep newer saves. Install the same third-party mods.
+  Leave the old OpenXcom3D mod, options.cfg and battle.cfg behind.
+  Reapply your preferences in Options.
 
-Your saves, the options and the log (openxcom.log) are in the user folder.
-After a restart, see openxcom.previous.log and the three most recent
-openxcom-crash-*.log reports for interrupted sessions. Check for personal
-paths before sharing a report.
-Source, news and the Linux version: https://github.com/b0realis/OpenXcom3D
+  Check Options > Folders and Mods > Open. Select the right base game
+  and add-ons in Mods and test a copy of the save. Keep the old folder
+  if your profile still links to original game data or mods there.
+
+Game data and mods
+
+  If Steam detection misses a game, put a UFO or TFTD folder inside
+  your profile. GEODATA, GEOGRAPH, MAPS and UFOGRAPH go directly inside
+  that game folder. You can also put it beside play.bat.
+
+  An empty mods folder is normal. Both packages include OpenXcom3D
+  under data\standard. For another campaign, check the profile for
+  mods\ModName\metadata.yml. Restart after adding mods.
+
+  For The World of (Terrifying) Silence, supply TFTD and extract the
+  mod into mods\TWoTS. Use Play TWoTS in Start or Play-TWoTS.bat in
+  the ZIP. Saves go in xcom2-twots and settings in twots\options.cfg
+  inside the profile. The regular launcher keeps its usual settings.
+
+In battle press F8 to switch views. See OpenXcom3D_manual.md or
+https://b0realis.github.io/OpenXcom3D/play.html#mod-folders
+
+Logs live in the profile. After a restart, see openxcom.previous.log
+and the three most recent openxcom-crash-*.log reports for interrupted
+sessions. Check for personal paths before sharing reports.
+Source and official downloads at https://github.com/b0realis/OpenXcom3D
