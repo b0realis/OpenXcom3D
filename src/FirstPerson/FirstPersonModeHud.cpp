@@ -2088,7 +2088,7 @@ void FirstPersonMode::updateMapCamera()
 	BattleUnit *unit = _save->getSelectedUnit();
 	const bool show = Options::fpsMapCamera > 0 && !isActive() && !feedWanted() && _save->getSide() == FACTION_PLAYER
 		&& unit && unit->getFaction() == FACTION_PLAYER && unit->getTile();
-	if (show && (Options::fpsMapCamera != _mapCameraSize || canvasWidth() != _mapCameraCanvasWidth))
+	if (show && (std::min(Options::fpsMapCamera, MapCameraMini) != _mapCameraSize || canvasWidth() != _mapCameraCanvasWidth))
 	{
 		makeMapCamera(Options::fpsMapCamera);
 	}

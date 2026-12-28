@@ -937,6 +937,8 @@ std::string OptionsFirstPersonState::valueText(const OptionInfo &option) const
 				Options::fpsMinimapStyle == 1 ? "STR_FPS_MINIMAP_FIXED" : "STR_FPS_MINIMAP_NORTH"));
 		if (option.id() == "fpsMapCamera" || option.id() == "fpsMinimap")
 		{
+			if (option.id() == "fpsMapCamera" && *option.asInt() == MapCameraMini)
+				return std::string(tr("STR_FPS_MAP_CAMERA_MINI"));
 			static const char *const sizeNames[] = { "STR_FPS_MAP_CAMERA_OFF", "STR_FPS_MAP_CAMERA_SMALL", "STR_FPS_MAP_CAMERA_MEDIUM", "STR_FPS_MAP_CAMERA_LARGE" };
 			return std::string(tr(sizeNames[std::clamp(*option.asInt(), 0, 3)]));
 		}
@@ -1441,7 +1443,14 @@ void OptionsFirstPersonState::lstOptionsClick(Action *action)
 		{
 			*value = *value == 1 ? 0 : 1;
 		}
-		else if (value == &Options::fpsMapCamera || value == &Options::fpsMinimap || value == &Options::fpsMinimapRange)
+		else if (value == &Options::fpsMapCamera)
+		{
+			// Display sizes in ascending order without changing existing profiles.
+			static const int order[] = { 0, MapCameraMini, 1, 2, 3 };
+			const int index = std::find(std::begin(order), std::end(order), *value) - std::begin(order);
+			*value = order[(index + direction + 5) % 5];
+		}
+		else if (value == &Options::fpsMinimap || value == &Options::fpsMinimapRange)
 		{
 			*value = (std::clamp(*value, 0, 3) + direction + 4) % 4;
 		}

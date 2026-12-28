@@ -45,7 +45,7 @@ SHEETS = (
      'For a test throw, select Arcs and aim at a window. Change the intended landing point until the curve clears the sill.',
      (
          ('Lean shots', 'With Free movement and game targeting, shoot from the side of your tile where you stand. Use this at a corner.'),
-         ('Live motion scanner', 'Keep the scanner sweeping during play and through the enemy turn. With this off, take a single reading.'),
+         ('Live motion scanner', 'Keep scanning through movement and the enemy turn. Click the round display to put it away for free.'),
          ('Melee hits walls and downed', 'Allow a blow against a wall, floor, ceiling or unconscious body within reach. Check the target name first.'),
          ('Obliteration', 'Off respects the mod’s own overkill rules. On adds extreme damage effects for eligible weapons. Override applies the rule even to mods with their own overkill.'),
          ('Quick deaths', 'A killed unit drops out of the firing line immediately. Later rounds of a burst can reach whoever stands behind it.'),
@@ -195,7 +195,7 @@ SHEETS = (
          ('Field of view', 'Set the viewing angle in degrees. Wider angles show more at the edges but make distant targets smaller.'),
          ('Head bob', 'Let the first-person view rise and fall with the soldier’s steps. Disable for a steadier horizon.'),
          ('Invert mouse', 'Push the mouse forward to look down. The controller has a separate vertical setting.'),
-         ('Map camera', 'Show the selected soldier’s helmet camera on the map. It turns towards the target while aiming. Click to enter 3D or right-click to enlarge.'),
+         ('Map camera', 'Mini matches the picture on a squad card. Click to enter 3D or right-click to enlarge.'),
          ('Minimap alerts', 'Mark incoming hits, fainter near misses and visible grenades on the corner map. Pink indicates above and dark red below.'),
      )),
     ('options-map', 'View and camera', 'View and camera II',

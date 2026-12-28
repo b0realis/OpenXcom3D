@@ -640,6 +640,7 @@ private:
 	Position _scannerFrom;                       // where it was used, and in which turn (setting "Live motion scanner"
 	int _scannerTurn = 0;                        //   off: one look from there, see updateScanner)
 	Uint8 _scannerRimColor = 0;                  // the round screen's rim
+	Uint8 _scannerDismissButton = 0;             // consume its release after the panel is gone
 	Surface *_climbArrows = nullptr;             // beside it, the ways W may climb, the one it takes now lit (see updateClimbArrows)
 	int _climbArrowsShown = -1;                  // what they show: up 1, down 2, lit (1 up, 2 down) times 4; -1 not drawn yet
 	Text *_compassLetters[4] = {};               // N, E, S, W, going round as the view turns

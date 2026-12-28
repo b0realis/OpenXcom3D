@@ -198,14 +198,17 @@ const int CraftIconW = 12, CraftIconH = 20, CraftIconGap = 2, CraftIconX = 4, Cr
 const int CardWeaponNameMin = 24;
 /// The key of a tank's craft icon among the soldiers' (FirstPersonMode::_craftIcons): this plus its sprite.
 const int CraftIconItemKey = 1000000;
-/// The map camera's picture (setting "Map camera": small, medium, large; index 0 is off) takes
+/// Mini uses the soldier card's camera size, capped at a fifth of the canvas on small screens.
+/// Keep the saved values of Off, Small, Medium and Large (0–3).
+const int MapCameraMini = 4;
+/// The map camera's picture (small, medium, large) takes
 /// this share of the canvas's width (96, 128 or 160 pixels on the smallest canvas, 320 wide;
 /// twice that on one 640 wide), in the card camera's proportions, and at most MapCameraMaxHeight
 /// of the canvas's height; its frame adds MapCameraBorder round it and a title line
 /// MapCameraTitleH high above it. It sits at the top left under the top bar (CardY), right of
 /// OXCE's touch buttons when they show (MapCameraTouchClear screen pixels from the left: they
 /// take x 2 to 33).
-const float MapCameraShare[4] = { 0.0f, 0.30f, 0.40f, 0.50f }, MapCameraMaxHeight = 0.55f;
+const float MapCameraShare[] = { 0.0f, 0.30f, 0.40f, 0.50f, 0.20f }, MapCameraMaxHeight = 0.55f;
 const int MapCameraBorder = 3, MapCameraTitleH = 10, MapCameraTouchClear = 36;
 /// While an action is aimed on the map, the map camera looks this many voxels over the floor of
 /// the tile under the cursor (with no unit seen there): about a crouching soldier's chest.

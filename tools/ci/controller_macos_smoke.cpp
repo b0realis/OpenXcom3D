@@ -307,8 +307,45 @@ struct Research {friend auto member(Research);};template struct Access<Research,
 struct CursorNumber {friend auto member(CursorNumber);};template struct Access<CursorNumber,&FirstPersonView::drawIsoCursorNumber>;
 struct LayerPart {friend auto member(LayerPart);};template struct Access<LayerPart,&FirstPersonView::_isoLayerPart>;
 
+struct CardView {friend auto member(CardView);};template struct Access<CardView,&FirstPersonMode::_preview>;
+struct ToggleCam {friend auto member(ToggleCam);};template struct Access<ToggleCam,&FirstPersonMode::toggleMapCamera>;
+struct MapCam {friend auto member(MapCam);};template struct Access<MapCam,&FirstPersonMode::_mapCamera>;
+struct CanvasToY {friend auto member(CanvasToY);};template struct Access<CanvasToY,&FirstPersonMode::toScreenY>;
+struct CanvasToX {friend auto member(CanvasToX);};template struct Access<CanvasToX,&FirstPersonMode::toScreenX>;
+struct ScanRefresh {friend auto member(ScanRefresh);};template struct Access<ScanRefresh,&FirstPersonMode::updateScanner>;
+struct ScanSurface {friend auto member(ScanSurface);};template struct Access<ScanSurface,&FirstPersonMode::_scannerPanel>;
+struct ScanDevice {friend auto member(ScanDevice);};template struct Access<ScanDevice,&FirstPersonMode::_scanner>;
 struct ScanMotion {friend auto member(ScanMotion);};template struct Access<ScanMotion,&BattleUnit::_motionPoints>;
 struct ScanSide {friend auto member(ScanSide);};template struct Access<ScanSide,&SavedBattleGame::_side>;
+
+// Click the scaled scanner on the actual battle canvas, including release off the panel.
+static void checkScannerClick(FirstPersonMode *mode, BattleUnit *unit)
+{
+ auto *scanner=mode->*member(ScanDevice{});
+ auto *panel=mode->*member(ScanSurface{});
+ const int tus=unit->getTimeUnits();
+ const bool live=Options::fpsLiveScanner;
+ Options::fpsLiveScanner=true;
+ auto send=[&](Uint8 kind,Uint8 button,int at){
+  SDL_Event e{};e.type=kind;e.button.button=button;
+  e.button.x=(mode->*member(CanvasToX{}))(panel->getX()+at);
+  e.button.y=(mode->*member(CanvasToY{}))(panel->getY()+at);
+  Action action(&e,1,1,0,0);return mode->handle(&action);
+ };
+ for(Uint8 button:{SDL_BUTTON_LEFT,SDL_BUTTON_RIGHT}){
+  scanner->bringUp(unit,(mode->*member(ActiveGun{}))(unit));
+  (mode->*member(ScanRefresh{}))(mode->isActive()?unit:nullptr);
+  require(panel->getVisible(),"#422 visible scanner");
+  if(!mode->isActive() && button==SDL_BUTTON_LEFT){
+   send(SDL_MOUSEBUTTONDOWN,button,1);send(SDL_MOUSEBUTTONUP,button,1);
+   require(scanner->isUp(),"#422 transparent corner is outside the scanner");
+  }
+  require(send(SDL_MOUSEBUTTONDOWN,button,panel->getWidth()/2) && !scanner->isUp() && !panel->getVisible(),
+    mode->isActive()?"#422 released FPS cursor dismisses scanner":"#422 3DIso click dismisses scanner");
+  require(send(SDL_MOUSEBUTTONUP,button,1) && unit->getTimeUnits()==tus,"#422 no click-through or TU charge");
+ }
+ Options::fpsLiveScanner=live;
+}
 
 static void checkAltHints(Game &game, BattlescapeState *bs, SavedBattleGame *battle, BattleUnit *walker)
 {
@@ -647,12 +684,26 @@ int main(int argc,char **argv){try{
  Options::battleEdgeScroll=edges;
  auto *mode=bs->*member(Mode{});
  checkAkimbo(bs,battle,game.getMod());
+ Options::fpsMapCamera=1;bs->think();
+ const int small=(mode->*member(MapCam{}))->getWidth();
+ Options::fpsMapCamera=4;bs->think();
+ auto *mini=mode->*member(MapCam{});
+ auto *card=mode->*member(CardView{});
+ require(mini->getVisible() && mini->getWidth()<small && mini->getWidth()<=card->getWidth()
+    && mini->getHeight()<=card->getHeight(),"#423 Mini fits the card and is smaller than Small");
+ (mode->*member(ToggleCam{}))();bs->think();
+ require(!mini->getVisible(),"#423 Mini hides");
+ (mode->*member(ToggleCam{}))();bs->think();
+ require(Options::fpsMapCamera==4 && mini->getVisible(),"#423 Mini restores at the same size");
+ Options::fpsMapCamera=0;bs->think();
+ checkScannerClick(mode,battle->getSelectedUnit());
  device=attach(1,6,15,0);joy=open(device);axis(joy,4,-32768);axis(joy,5,-32768);
  tick();tick();bs->think();auto selectedUnit=battle->getSelectedUnit();button(joy,PadLB,1);tick();bs->think();require(battle->getSelectedUnit()!=selectedUnit,"left shoulder selects previous soldier without a keyboard binding");button(joy,PadLB,0);tick();bs->think();const double oldTurn=mode->*member(Turn{});button(joy,PadLeft,1);tick();bs->think();
  require(mode->*member(Turn{})==oldTurn+90,"3DIso D-pad matches left HUD arrow");button(joy,PadLeft,0);tick();bs->think();
  button(joy,PadBack,1);tick();bs->think();require(mode->isActive(),"Back switches actual battle into first person");button(joy,PadBack,0);tick();tick();
  checkBleedingBar(bs,battle->getSelectedUnit());
  button(joy,PadR3,1);tick();bs->think();require(!bs->wantsMouseCapture(),"R3 releases first-person pointer");button(joy,PadR3,0);tick();tick();
+ checkScannerClick(mode,battle->getSelectedUnit());
  button(joy,PadR3,1);tick();bs->think();require(bs->wantsMouseCapture(),"R3 restores first-person look");button(joy,PadR3,0);tick();tick();
  button(joy,PadBack,1);tick();bs->think();require(!mode->isActive(),"Back returns to Display-resolution 3DIso");button(joy,PadBack,0);tick();tick();
  game.getScreen()->clear();bs->blit();game.getScreen()->flip();game.getScreen()->screenshot("controller-3diso.png");
@@ -765,6 +816,13 @@ int main(int argc,char **argv){try{
  require(repeated>1 && list->getScroll()==repeated,"scroll repeats on hold and stops on release");
  tap(arrowX,down,SDL_BUTTON_RIGHT);require(list->getScroll()>repeated,"right click jumps to end");
  tap(arrowX,up,SDL_BUTTON_RIGHT);require(list->getScroll()==0,"right click returns to top");
+ Options::fpsMapCamera=0;
+ for(auto name:{"Mini","Small","Medium","Large","Off"})
+  require(tapOption("Map camera")==name,"#423 ascending map camera sizes");
+ require(tapOption("Map camera",SDL_BUTTON_RIGHT)=="Large" && Options::fpsMapCamera==3,"#423 saved Large value");
+ Options::fpsMapCamera=1;
+ require(tapOption("Map camera",SDL_BUTTON_RIGHT)=="Mini" && Options::fpsMapCamera==4,"#423 reverse to Mini");
+ require(tapOption("Map camera",SDL_BUTTON_RIGHT)=="Off","#423 reverse to Off");
  Options::fpsMinimap=Options::fpsMinimapStyle=Options::fpsMinimapOrientation=0;Options::fpsMinimapTrail=true;
  for(const char *label:{"Falling","Fall when flight stops","Akimbo volley","Blood in water","Blood on the lens","Edge Scroll"})
   require(findRow(label)<0,"no redundant advanced option");

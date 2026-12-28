@@ -1069,9 +1069,10 @@ void FirstPersonMode::makeMapCamera(int size)
 {
 	// The picture's size: its share of the canvas's width, in the card camera's proportions,
 	// and not too tall for the canvas (even widths).
-	_mapCameraSize = std::clamp(size, 1, 3);
+	_mapCameraSize = std::clamp(size, 1, MapCameraMini);
 	_mapCameraCanvasWidth = canvasWidth();
 	int pictureWidth = (int)(canvasWidth() * MapCameraShare[_mapCameraSize]) & ~1;
+	if (_mapCameraSize == MapCameraMini) pictureWidth = std::min(pictureWidth, PreviewW);
 	int pictureHeight = pictureWidth * PreviewH / PreviewW;
 	const int tallest = (int)(canvasHeight() * MapCameraMaxHeight);
 	if (pictureHeight > tallest)
@@ -2027,7 +2028,7 @@ void FirstPersonMode::toggleMapCamera()
 	}
 	else
 	{
-		Options::fpsMapCamera = std::clamp(lastMapCameraSize, 1, 3);
+		Options::fpsMapCamera = std::clamp(lastMapCameraSize, 1, MapCameraMini);
 		_state->warningRaw(_state->tr("STR_FPS_MAP_CAMERA_SHOWN").arg(keyLabel(Options::keyFpsHideHud)));
 	}
 }
@@ -3335,6 +3336,28 @@ bool FirstPersonMode::handle(Action *action)
 	}
 	const SDL_Event &event = *action->getDetails();
 	const bool active = isActive();
+	// A click on the round scanner puts it away for free. Catch both halves
+	// before 3DIso can start a drag or pass the release to the map underneath.
+	if (event.type == SDL_MOUSEBUTTONUP && _scannerDismissButton && event.button.button == _scannerDismissButton)
+	{
+		_scannerDismissButton = 0;
+		return true;
+	}
+	if (event.type == SDL_MOUSEBUTTONDOWN && (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT)
+		&& _scannerPanel->getVisible() && _scanner->isUp() && !_isoFlight.on && !feedShown() && !wantsMouseCapture())
+	{
+		action->setMouseAction(event.button.x, event.button.y, 0, 0);
+		const double r = _scannerPanel->getWidth() / 2.0;
+		const double dx = toCanvasX(action->getAbsoluteXMouse()) - _scannerPanel->getX() - r;
+		const double dy = toCanvasY(action->getAbsoluteYMouse()) - _scannerPanel->getY() - r;
+		if (dx * dx + dy * dy <= r * r)
+		{
+			_scannerDismissButton = event.button.button;
+			_scanner->putAway();
+			_scannerPanel->setVisible(false);
+			return true;
+		}
+	}
 	// Steam Input also emits M for L4. Take Shift+M first, including its
 	// release if Shift was released first. Ignore keyboard auto-repeat.
 	if ((event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) && event.key.keysym.sym == SDLK_m)
