@@ -3565,6 +3565,8 @@ struct TestSpriteStatus { friend auto member(TestSpriteStatus); };
 template struct AutoAccess<TestSpriteStatus, &BattleUnit::_status>;
 struct TestStride { friend auto member(TestStride); };
 template struct AutoAccess<TestStride, &BattleUnit::_walkPhase>;
+struct TestSpriteMovement { friend auto member(TestSpriteMovement); };
+template struct AutoAccess<TestSpriteMovement, &BattleUnit::_originalMovementType>;
 struct TestTurret { friend auto member(TestTurret); };
 template struct AutoAccess<TestTurret, &BattleUnit::_directionTurret>;
 
@@ -3671,11 +3673,17 @@ static void checkCameraAtlas(const std::string &rulesPath)
 	const char *drone = "STR_ALIEN_DRONE_ARMOR";
 	const auto *gold = table.turretSprite("DRONE.PCK", drone);
 	require(gold && !table.turretSprite("DRONE.PCK"), "Alien drone must be armour-specific");
-	for (const char *name : {"piratez", "twots"})
-	{
-		table.load(root[name]);
-		checkSheets(root[name]);
-	}
+	table.load(root["piratez"]);
+	checkSheets(root["piratez"]);
+	const auto *gyro = table.turretSprite("COPTER.PCK", "STR_COPTER_ARMOR_UC");
+	require(gyro && gyro->hover.size() == 8 && gyro->hoverOffset == 11, "Gyrocopter lost its rotor timing");
+	const auto *bike = table.turretSprite("XNEKO_BIKE1.PCK", "STR_NEKO_HOVERBIKE_ARMOR_UC");
+	require(bike && bike->recolor && !table.turretSprite("XNEKO_BIKE1.PCK"), "Neko rider lost its armour palette");
+	const auto *havoc = table.turretSprite("XSECT5.PCK", "STR_XEC_HAVOK_ARMOR_UC");
+	require(havoc && havoc->walk.size() == 8 && havoc->mounts.size() == 10 && havoc->mounts[9] >= 0,
+		"Havoc needs walking legs and an independent type 9 launcher");
+	table.load(root["twots"]);
+	checkSheets(root["twots"]);
 	const auto *sea = table.turretSprite("DRONE.PCK", drone);
 	require(sea && sea->armor.empty() && sea->hover.size() == 4, "TWoTS drone override lost");
 	std::cout << "CAMERA_ATLAS_OK " << height / 32 << " rows, eight facings\n";
@@ -3774,6 +3782,7 @@ static void checkTurretSprites()
 		"  - {sheet: CREW.PCK, armor: TEST_ARMOR, size: 1, body: 1}\n"
 		"  - {sheet: CREW.PCK, armor: OTHER_ARMOR, size: 1, body: 0}\n"
 		"  - {sheet: WALKER.PCK, size: 1, body: 0, walk: [1, 1, 0, 0]}\n"
+		"  - {sheet: ROTOR.PCK, size: 1, body: 0, hover: [0, 0, 1, 1], hoverOffset: 11}\n"
 		"  - {sheet: SENTRY.PCK, size: 1, body: 0}\n"), "turret atlas");
 	const_cast<RuleFirstPerson&>(mod.getFirstPerson()).load(atlasRules);
 	const bool voxels = Options::fpsVoxelUnits;
@@ -3836,6 +3845,16 @@ static void checkTurretSprites()
 	{
 		unit.*member(TestStride{}) = i;
 		require(draw(i) && frame.getPixel(32, 32) == (i % 4 < 2 ? 64 : 16) + i, "Wrong walking frame");
+	}
+	// A stationary aircraft keeps spinning, staggered by the mod's unit ID offset.
+	armor.*member(TestSheet{}) = "ROTOR.PCK";
+	unit.*member(TestSpriteStatus{}) = STATUS_STANDING;
+	unit.*member(TestSpriteMovement{}) = MT_FLY;
+	for (int i = 0; i < 8; ++i)
+	{
+		const int phase = (save.getAnimFrame() + unit.getId() * 11) % 4;
+		require(draw(i) && frame.getPixel(32, 32) == (phase < 2 ? 16 : 64) + i, "Wrong rotor phase");
+		save.nextAnimFrame();
 	}
 	Options::fpsVoxelUnits = voxels;
 	std::cout << "TURRET_SPRITES_OK independent and integrated turrets, eight views and facings\n";

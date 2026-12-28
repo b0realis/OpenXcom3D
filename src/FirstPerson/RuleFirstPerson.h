@@ -210,6 +210,8 @@ public:
 	struct TurretSprite
 	{
 		int size = 0, body = -1;
+		int hoverOffset = 0; // Phase shift per unit ID, for independently spinning rotors.
+		bool recolor = false; // The rider uses the armour's own palette groups.
 		std::vector<int> mounts, hover, walk;
 		std::string unit, armor; // Optional filters for shared sheets and weapon variants.
 	};
@@ -652,6 +654,8 @@ private:
 				entry.tryRead("armor", art.armor);
 				entry.tryRead("size", art.size);
 				entry.tryRead("body", art.body);
+				entry.tryRead("hoverOffset", art.hoverOffset);
+				entry.tryRead("recolor", art.recolor);
 				entry.tryRead("hover", art.hover);
 				entry.tryRead("walk", art.walk);
 				entry.tryRead("mounts", art.mounts);

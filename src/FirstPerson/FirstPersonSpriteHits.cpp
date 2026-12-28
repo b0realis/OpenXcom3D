@@ -1108,7 +1108,10 @@ bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int ro
 	// when the chassis moves, never when the turret alone turns.
 	int body = art->body;
 	if (unit->getOriginalMovementType() == MT_FLY && !art->hover.empty())
-		body = art->hover[save->getAnimFrame() % art->hover.size()];
+	{
+		const size_t phase = save->getAnimFrame() + size_t(unit->getId()) * art->hoverOffset;
+		body = art->hover[phase % art->hover.size()];
+	}
 	else if (!art->walk.empty() && unit->getStatus() == STATUS_WALKING)
 		body = art->walk[unit->getWalkingPhase() % art->walk.size()];
 	const bool mounted = !art->mounts.empty();
@@ -1138,13 +1141,13 @@ bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int ro
 	const Uint8 *base = frameAt(body, mounted ? hullDir : turretDir);
 	const Uint8 *top = mounted ? frameAt(mount, turretDir) : nullptr;
 	if (!base || (mounted && !top)) return false;
-	// Eye-level art bypasses UnitSprite. During corrosion keep the mod's
-	// own strength-dependent palette on the hull and turret alike.
+	// Eye-level art bypasses UnitSprite. Use the same palette script for
+	// rider hair and skin, and for TWoTS corrosion on both layers.
 	using AcidTag = ScriptValues<BattleUnit>::Tag;
 	const auto acid = save->getMod()->getFirstPerson().twots()
 		? save->getMod()->getScriptGlobal()->getTag<AcidTag>("Tag.ACID_LEVEL") : AcidTag{};
 	Uint8 tint[256];
-	const bool coated = acid && unit->getScriptValues().get(acid) > 0
+	const bool recolor = (art->recolor || (acid && unit->getScriptValues().get(acid) > 0))
 		&& VoxelUnits::recolourTable(unit, save, save->getAnimFrame(), tint);
 	for (int y = 0; y < height; ++y)
 	{
@@ -1155,7 +1158,7 @@ bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int ro
 		{
 			for (int x = 0; x < width; ++x) if (top[offset + x]) dst[x] = top[offset + x];
 		}
-		if (coated)
+		if (recolor)
 		{
 			for (int x = 0; x < width; ++x) if (dst[x]) dst[x] = tint[dst[x]];
 		}
