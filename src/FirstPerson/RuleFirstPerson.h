@@ -213,6 +213,8 @@ public:
 		int hoverOffset = 0; // Phase shift per unit ID, for independently spinning rotors.
 		bool recolor = false; // The rider uses the armour's own palette groups.
 		std::vector<int> mounts, hover, walk;
+		std::vector<int> fire, destroy; // Optional shot and lethal fall poses (visual only).
+		std::vector<int> recoil, collapse; // Same actions with muzzle flashes off.
 		std::string unit, armor; // Optional filters for shared sheets and weapon variants.
 	};
 	/// Loaded once, with the current mod set, only if a matching sprite is needed.
@@ -658,6 +660,10 @@ private:
 				entry.tryRead("recolor", art.recolor);
 				entry.tryRead("hover", art.hover);
 				entry.tryRead("walk", art.walk);
+				entry.tryRead("fire", art.fire);
+				entry.tryRead("destroy", art.destroy);
+				entry.tryRead("recoil", art.recoil);
+				entry.tryRead("collapse", art.collapse);
 				entry.tryRead("mounts", art.mounts);
 				if (!sheet.empty()) _turretSprites[sheet].push_back(std::move(art));
 			}

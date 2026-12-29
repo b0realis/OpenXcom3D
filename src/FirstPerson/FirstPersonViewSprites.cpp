@@ -4379,8 +4379,24 @@ void FirstPersonView::drawUnits()
 			const auto bounds = FirstPerson::unitFrameBounds(unit);
 			const GraphSubset mask(SpriteBufferSize, bounds.rows);
 			// Map views and the flight between cameras keep the original overhead art.
-			const bool eyeLevel = !isoNoDistanceCull() && !fallingDown && !quickFall
-				&& FirstPerson::drawTurretFrame(_save, unit, viewRotation, *_spriteBuffer);
+			bool eyeLevel = false;
+			if (!isoNoDistanceCull() && !voxelBodies)
+			{
+				// Let the artwork follow the battle's fall, including quick deaths.
+				// Interpolate inside a phase only. Pausing cannot finish a collapse.
+				double progress = -1.0;
+				if (collapsing)
+				{
+					const double phase = unit->getFallingPhase();
+					const Uint32 start = _collapseStarts.emplace(unit, now).first->second;
+					const double elapsed = (now - start) / double(BattlescapeState::DEFAULT_ANIM_SPEED);
+					progress = std::clamp(elapsed, phase, phase + 0.999) / std::max(1, unit->getArmor()->getDeathFrames());
+				}
+				else if (fallingDown)
+					progress = quickFall ? FirstPerson::quickFallProgress(unit) : 1.0;
+				const unsigned shotAge = _map ? _map->dischargeAge(unit->getId(), now) : ~0u;
+				eyeLevel = FirstPerson::drawTurretFrame(_save, unit, viewRotation, *_spriteBuffer, shotAge, progress);
+			}
 			if (!eyeLevel)
 			{
 				// (a quick fall's frame; a body coming down from the air after its own fall frames, the last)

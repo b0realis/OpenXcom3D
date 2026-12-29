@@ -1953,7 +1953,7 @@ void FirstPersonView::shotHead(const Projectile *projectile, float out[3]) const
  *   so the eye follows it out, and where it lands a diamond lying flat round it; a forced shot's
  *   curve (as with Ctrl held, see FirstPersonMode::forcesArc) the same in yellow, for "it may
  *   meet something on the way";
- * - a straight shot's line: a laser sight, one pixel thin and red, unbroken, from the weapon,
+ * - a straight shot's line: a fine red laser sight from the weapon,
  *   with a brighter dot where it meets something (the owner's choice for the player's request);
  *   a forced one ("Force blocked shots", see FirstPersonMode::aimFor) the same in yellow, and
  *   one the game will refuse (no line of fire) dimmed: dark red, half its pixels, a dim dot.
@@ -1967,9 +1967,9 @@ void FirstPersonView::shotHead(const Projectile *projectile, float out[3]) const
  */
 void FirstPersonView::drawTrajectory(bool asNightLight)
 {
-	drawTrajectoryPath(_trajectory, _trajectoryLook, _muzzleScreen, _muzzleValid, asNightLight);
+	drawTrajectoryPath(_trajectory, _trajectoryLook, _muzzleScreen, _muzzleValid, _trajectoryLeft, asNightLight);
 	// (dual wield: the other gun's, from its muzzle; a player: "both weapons need lasers")
-	drawTrajectoryPath(_otherTrajectory, _otherTrajectoryLook, _offHandMuzzleScreen, _offHandMuzzleValid, asNightLight);
+	drawTrajectoryPath(_otherTrajectory, _otherTrajectoryLook, _offHandMuzzleScreen, _offHandMuzzleValid, !_trajectoryLeft, asNightLight);
 	drawBlastRing(asNightLight); // (setting "Blast radius": where it goes off, with or without the path shown)
 }
 
@@ -2254,15 +2254,13 @@ void FirstPersonView::drawBlastBubble(const float centre[3], float radius, float
  * @param path The path, in voxels from the soldier to its end.
  * @param look How it's drawn.
  * @param muzzleScreen, muzzleValid The weapon's muzzle on the view, if it's shown.
+ * @param left Which side the gun is on when the weapon model is hidden.
  * @param asNightLight The second time under night vision (see drawTrajectory).
  */
-void FirstPersonView::drawTrajectoryPath(const std::vector<Position> &path, TrajectoryLook look, const double muzzleScreen[2], bool muzzleValid, bool asNightLight)
+void FirstPersonView::drawTrajectoryPath(const std::vector<Position> &path, TrajectoryLook look, const double muzzleScreen[2], bool muzzleValid, bool left, bool asNightLight)
 {
-	if (!_gpuRecording) gpuNeedDepth(); // (drawn again over the wash under night vision: after the card's units and effects)
-	if (path.size() < 2)
-	{
-		return;
-	}
+	if (path.size() < 2) return;
+	if (!_gpuRecording) gpuNeedDepth(); // Also drawn over the night vision wash.
 	const float TrajectoryDash = 6.0f;
 	// (3DIso: as wide as its zoom makes a pixel of the map, as its other marks; GitHub issue #306)
 	const int lineWidth = _iso || _isoTurned ? std::max(1, (int)std::lround(_isoZoomTotal)) : 1;
@@ -2329,19 +2327,25 @@ void FirstPersonView::drawTrajectoryPath(const std::vector<Position> &path, Traj
 			if (_nightVision && Options::fpsGlowingOutlines && !refused && !asNightLight) _glowMask[pixelY * width + pixelX] = 1;
 		}
 	};
-	// A straight shot: the laser from the weapon's muzzle on the screen (12 voxels out along the
-	// ray through it, where the view's own shots leave it), or without a weapon shown from past
-	// the hand along the game's line; to the end, then its dot. (The game's line starts almost
-	// at the eye, and seen from there it would shrink to a few pixels behind the crosshair.)
+	// A shot from the eye projects to a dot behind the crosshair. Give a hidden
+	// or built-in gun a preview origin on its own side of the screen. Only the
+	// laser moves, never the shot, obstruction test or endpoint.
 	if (straight && !dotted)
 	{
 		float start[3], end[3];
 		voxelCentreOf(path.back(), end);
-		if (muzzleValid)
+		const bool desktop = !isoNoDistanceCull() && !_eyePass;
+		if (muzzleValid || desktop)
 		{
-			double rayDirection[3];
-			rayDirectionThrough((int)muzzleScreen[0], (int)muzzleScreen[1], rayDirection);
-			for (int axis = 0; axis < 3; ++axis) start[axis] = (float)(_eye[axis] + rayDirection[axis] * 12.0);
+			const int x = muzzleValid ? int(muzzleScreen[0]) : int(getWidth() * (left ? 0.30 : 0.70));
+			const int y = muzzleValid ? int(muzzleScreen[1]) : int(getHeight() * 0.86);
+			double ray[3];
+			rayDirectionThrough(x, y, ray);
+			// Pull the visual muzzle back from a point-blank wall.
+			const double depth = (end[0] - _eye[0]) * _forward[0] + (end[1] - _eye[1]) * _forward[1]
+				+ (end[2] - _eye[2]) * ZScale * _forward[2];
+			const double distance = std::clamp(depth * 0.7, 4.0, 12.0);
+			for (int axis = 0; axis < 3; ++axis) start[axis] = float(_eye[axis] + ray[axis] * distance);
 		}
 		else
 		{
@@ -2358,7 +2362,8 @@ void FirstPersonView::drawTrajectoryPath(const std::vector<Position> &path, Traj
 			voxelCentreOf(path[first], start);
 		}
 		const Uint8 lineColor = forced ? _colors.trajectoryForced : refused ? _colors.laserRefused : _colors.laserSight;
-		drawStretch(start, end, lineColor, lineWidth, refused || away ? RefusedLineOpacity : 1.0f);
+		const int laserWidth = desktop ? std::max(1, (getHeight() + 300) / 600) : lineWidth;
+		drawStretch(start, end, lineColor, laserWidth, refused || away ? RefusedLineOpacity : 1.0f);
 		drawEndDot(end, forced ? _colors.forcedDot : refused ? _colors.laserRefused : _colors.laserDot, lineColor);
 		return;
 	}
@@ -2635,7 +2640,7 @@ void FirstPersonView::landShot(const LandedShot &shot)
  * view, 12 voxels out along the ray through it (the other gun's for that gun's round: akimbo's
  * second, or one of two guns taking turns; in VR, with the weapon drawn in the eyes, its muzzle
  * there, see placeHeldModel), or with no gun shown from TrajectorySkip voxels along
- * the game's line, where the trajectory's laser starts (see drawTrajectoryPath); the gun flashes
+ * the game's line. The gun flashes
  * (by what it fired), the muzzle flash lights the room (not for an object flying, an arrow), and
  * the view kicks.
  * @param shot The round, as noted.

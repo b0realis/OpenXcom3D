@@ -2060,7 +2060,7 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 	// Setting "Blast radius": the ring round where an explosive aimed now goes off, its path shown or not (see blastRingOf).
 	BattleActionAttack blast;
 	const bool ring = Options::fpsBlastRadius && isActive() && unit && canAct() && weapon && (mode == BA_THROW || isShot(mode)) && blastAttack(unit, weapon, mode, blast);
-	if (!show && !ring && !warn)
+	if (!show && !showOther && !ring && !warn)
 	{
 		_aimRisk = AimRisk::None;
 		_laserAway = _laserRefused = false;
@@ -2101,11 +2101,13 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 		const BattleItem *ammo = gun && isShot(action) ? gun->getAmmoForAction(action) : nullptr;
 		return ammo ? ammo->getId() : -1;
 	};
+	const bool left = weapon == unit->getLeftHandWeapon();
 	const std::vector<int> key = { arcing ? 1 : 2, targetTile.x, targetTile.y, targetTile.z, keyedPoint ? targetVoxel.x : 0, keyedPoint ? targetVoxel.y : 0,
 		keyedPoint ? targetVoxel.z : 0, from.x, from.y, from.z, unit->getDirection(), unit->isKneeled() ? 1 : 0, weapon->getId(), (int)mode, (int)side,
 		Options::fpsForceArcing ? 1 : 0, Options::fpsForceBlocked ? 1 : 0, Options::oxceEnableOffCentreShooting ? 1 : 0, hitSomething ? 1 : 0,
 		otherWeapon ? otherWeapon->getId() : -1, (int)offMode, eyeVoxelX, eyeVoxelY, Options::fpsThrowing, startBearing, show ? 1 : 0, ring ? 1 : 0,
-		warn ? 1 : 0, unit->getId(), _save->getTurn(), _aimVoxelType, showOther ? 1 : 0, ammoId(weapon, mode), ammoId(otherWeapon, offMode) };
+		warn ? 1 : 0, unit->getId(), _save->getTurn(), _aimVoxelType, showOther ? 1 : 0,
+		left ? 1 : 0, fromEye ? 1 : 0, Options::fpsAimExact ? 1 : 0, ammoId(weapon, mode), ammoId(otherWeapon, offMode) };
 	if (key == _trajectoryKey)
 	{
 		return;
@@ -2206,7 +2208,7 @@ void FirstPersonMode::updateTrajectory(BattleUnit *unit, bool playerTurn)
 	_laserAway = show && look == FirstPersonView::TRAJECTORY_AWAY_LINE;
 	_laserRefused = show && look == FirstPersonView::TRAJECTORY_REFUSED_LINE;
 	const FirstPersonView::TrajectoryLook otherLook = otherWeapon ? pathOf(otherWeapon, offMode, otherPath, otherMetUnit) : FirstPersonView::TRAJECTORY_ARC;
-	_view->setTrajectory(show ? path : empty, look);
+	_view->setTrajectory(show ? path : empty, look, left);
 	_view->setOtherTrajectory(showOther ? otherPath : empty, otherLook);
 	AimRisk risk = AimRisk::None;
 	_view->clearBlastRing();

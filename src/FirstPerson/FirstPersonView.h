@@ -835,7 +835,12 @@ public:
 	/// How a trajectory is drawn: a throw's or an arcing shot's curve, one forced (as with Ctrl held), a straight shot's line.
 	enum TrajectoryLook { TRAJECTORY_ARC, TRAJECTORY_FORCED, TRAJECTORY_STRAIGHT, TRAJECTORY_FORCED_LINE, TRAJECTORY_REFUSED_LINE,
 		TRAJECTORY_AWAY_LINE }; // (AWAY_LINE: a straight shot that will fly, but not to the point under the crosshair: dimmed, and marked at the crosshair)
-	void setTrajectory(const std::vector<Position> &path, TrajectoryLook look = TRAJECTORY_ARC) { _trajectory = path; _trajectoryLook = look; }
+	void setTrajectory(const std::vector<Position> &path, TrajectoryLook look = TRAJECTORY_ARC, bool left = false)
+	{
+		_trajectory = path;
+		_trajectoryLook = look;
+		_trajectoryLeft = left;
+	}
 	/// 3DIso: the cursor's pixel in its picture (see FirstPersonMode::updateIsoSelector), and the ray a shot's exact aim takes through
 	/// it (setting "3DIso aim"; GitHub issues #306, #308): from where it comes into the map under the levels cut away.
 	void noteIsoCursorPixel(double x, double y) { _isoCursorPixel[0] = x; _isoCursorPixel[1] = y; }
@@ -2575,12 +2580,13 @@ private:
 	void drawPellets();
 	std::vector<Position> _trajectory; // the path a throw or shot aimed now would take (setTrajectory)
 	TrajectoryLook _trajectoryLook = TRAJECTORY_ARC; // and how it's drawn
+	bool _trajectoryLeft = false; // Preview side when there is no visible weapon in hand.
 	std::vector<Position> _otherTrajectory; // dual wield: the other gun's (setOtherTrajectory)
 	TrajectoryLook _otherTrajectoryLook = TRAJECTORY_ARC;
 	/// Draws that path, and the other gun's, each from its own weapon.
 	void drawTrajectory(bool asNightLight);
 	/// Draws one path, a straight one from a muzzle on the view: dashes fading out along it, and a mark where it ends.
-	void drawTrajectoryPath(const std::vector<Position> &path, TrajectoryLook look, const double muzzleScreen[2], bool muzzleValid, bool asNightLight);
+	void drawTrajectoryPath(const std::vector<Position> &path, TrajectoryLook look, const double muzzleScreen[2], bool muzzleValid, bool left, bool asNightLight);
 	// Setting "Blast radius": the ring round where an aimed explosive goes off (see setBlastRing), and drawing it.
 	struct BlastRing
 	{

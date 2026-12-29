@@ -1078,7 +1078,7 @@ static Surface *turretPicture(RuleFirstPerson::TurretAtlas &atlas)
 
 // Inset outlines need the same choice as the camera. Sheet names alone can
 // collide across mods (OBLITERATOR is a disc in XCF and infantry in 40k).
-static const RuleFirstPerson::TurretSprite *eyeLevelArt(const SavedBattleGame *save, const BattleUnit *unit)
+static const RuleFirstPerson::TurretSprite *eyeLevelArt(const SavedBattleGame *save, const BattleUnit *unit, bool falling = false)
 {
 	if (Options::fpsVoxelUnits) return nullptr;
 	const auto &rules = save->getMod()->getFirstPerson();
@@ -1086,8 +1086,14 @@ static const RuleFirstPerson::TurretSprite *eyeLevelArt(const SavedBattleGame *s
 	const Armor *armor = unit->getArmor();
 	const auto *art = rules.turretSprite(armor->getSpriteSheet(), armor->getType());
 	if (!art || art->size != armor->getSize() || (!art->unit.empty() && art->unit != unit->getType())
-		|| unit->isOut() || unit->getStatus() == STATUS_COLLAPSING
-		|| unit->getFire() > 0 || (save->getDepth() && armor->drawBubbles() && !unit->getFloorAbove() && unit->getBreathExhaleFrame() >= 0))
+		|| (save->getDepth() && armor->drawBubbles() && !unit->getFloorAbove() && unit->getBreathExhaleFrame() >= 0))
+		return nullptr;
+	if (falling)
+	{
+		// A stunned pilot can get back up. Keep the mod's ordinary fall.
+		if (unit->getHealth() > 0 || (Options::fpsMuzzleFlash ? art->destroy : art->collapse).empty()) return nullptr;
+	}
+	else if (unit->isOut() || unit->getStatus() == STATUS_COLLAPSING || unit->getFire() > 0)
 		return nullptr;
 	const int type = unit->getTurretType();
 	if (!art->mounts.empty() && (type < 0 || (size_t)type >= art->mounts.size() || art->mounts[type] < 0)) return nullptr;
@@ -1098,9 +1104,10 @@ static const RuleFirstPerson::TurretSprite *eyeLevelArt(const SavedBattleGame *s
  * One composition for the first-person picture, its outline and reflections.
  * The atlas uses battle palette indices with transparent zero, just like UnitSprite.
  */
-bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer)
+bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer,
+	unsigned shotAge, double fall)
 {
-	const auto *art = eyeLevelArt(save, unit);
+	const auto *art = eyeLevelArt(save, unit, fall >= 0.0);
 	if (!art) return false;
 	const auto &rules = save->getMod()->getFirstPerson();
 	const int type = unit->getTurretType();
@@ -1114,14 +1121,32 @@ bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int ro
 	}
 	else if (!art->walk.empty() && unit->getStatus() == STATUS_WALKING)
 		body = art->walk[unit->getWalkingPhase() % art->walk.size()];
-	const bool mounted = !art->mounts.empty();
-	const int mount = mounted ? art->mounts[type] : -1;
+	// A swivelling gun recoils independently of its chassis. A wreck is
+	// a single silhouette facing with the hull, even on a turreted unit.
+	const bool mounted = fall < 0.0 && !art->mounts.empty();
+	int mount = mounted ? art->mounts[type] : -1;
+	if (fall >= 0.0)
+	{
+		const auto &rows = Options::fpsMuzzleFlash ? art->destroy : art->collapse;
+		body = rows[std::min(size_t(fall * rows.size()), rows.size() - 1)];
+	}
+	else
+	{
+		constexpr unsigned frameMs = 55;
+		const auto &rows = Options::fpsMuzzleFlash ? art->fire : art->recoil;
+		const size_t frame = shotAge / frameMs;
+		if (frame < rows.size())
+		{
+			if (mounted) mount = rows[frame];
+			else body = rows[frame];
+		}
+	}
 	// The outer sixteen rows on either side of the art are always transparent.
 	// Store the middle strip once per hull / turret, never their combinations.
 	constexpr int width = SpriteBufferSize, height = 32, firstRow = (SpriteBufferSize - height) / 2;
 	const Surface *atlas = turretPicture(rules.turretAtlas());
 	if (!atlas || atlas->getWidth() != width * 8 || atlas->getHeight() % height != 0
-		|| body < 0 || std::max(body, mount) >= atlas->getHeight() / height) return false;
+		|| body < 0 || (mounted && mount < 0) || std::max(body, mount) >= atlas->getHeight() / height) return false;
 
 	// Column 3 faces the viewer, as in OXCE. Only a separate mount swivels
 	// independently. A one-piece sentry turns as a whole with its turret.
@@ -1138,7 +1163,7 @@ bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int ro
 		}
 		return nullptr;
 	};
-	const Uint8 *base = frameAt(body, mounted ? hullDir : turretDir);
+	const Uint8 *base = frameAt(body, mounted || fall >= 0.0 ? hullDir : turretDir);
 	const Uint8 *top = mounted ? frameAt(mount, turretDir) : nullptr;
 	if (!base || (mounted && !top)) return false;
 	// Eye-level art bypasses UnitSprite. Use the same palette script for

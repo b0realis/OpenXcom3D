@@ -14,31 +14,76 @@ firstPerson:
       - { sheet: HANABU.PCK, size: 2, body: 283, hover: [283, 284, 285, 286] }
       - { sheet: BOMBARD.PCK, size: 2, body: 287, walk: [287, 288] }
       - { sheet: DRO_1.PCK, size: 1, body: 390, walk: [390, 391] }
+      # Each row has eight facings. Fire plays once per shot (55 ms per row)
+      # and replaces a separate mount when present. Destroy follows the lethal
+      # fall. Recoil and collapse are the versions without bright flashes.
       # X-Piratez vehicles. The rotor follows the mod's per-unit animation offset.
-      - { sheet: COPTER.PCK, armor: STR_COPTER_ARMOR_UC, size: 2, body: 549, hoverOffset: 11, hover: [549, 550, 551, 552, 553, 554, 555, 556] }
-      - { sheet: QUAD.PCK, armor: STR_QUAD_ARMOR_UC, size: 2, body: 557, walk: [557, 558, 559, 560] }
-      - { sheet: QUAD_BLACK.PCK, armor: STR_QUAD_ARMOR_BLACK, size: 2, body: 561, walk: [561, 562, 563, 564] }
+      - { sheet: COPTER.PCK, armor: STR_COPTER_ARMOR_UC, size: 2, body: 549, hoverOffset: 11, hover: [549, 550, 551, 552, 553, 554, 555, 556],
+          fire: [652, 653, 654, 655], destroy: [656, 657, 658, 659, 660, 661],
+          recoil: [862, 863, 654, 655], collapse: [864, 865, 866, 867, 660, 661] }
+      - { sheet: QUAD.PCK, armor: STR_QUAD_ARMOR_UC, size: 2, body: 557, walk: [557, 558, 559, 560],
+          fire: [662, 663, 664, 665], destroy: [666, 667, 668, 669, 670, 671],
+          recoil: [868, 869, 664, 665], collapse: [870, 871, 872, 873, 670, 671] }
+      - { sheet: QUAD_BLACK.PCK, armor: STR_QUAD_ARMOR_BLACK, size: 2, body: 561, walk: [561, 562, 563, 564],
+          fire: [672, 673, 674, 675], destroy: [676, 677, 678, 679, 680, 681],
+          recoil: [874, 875, 674, 675], collapse: [876, 877, 878, 879, 680, 681] }
       # Keep the riders in the hair and skin colours selected by the mod.
-      - { sheet: BIKE.PCK, armor: STR_BIKE_ARMOR_UC, size: 2, body: 565, recolor: true, walk: [565, 566, 567, 568] }
-      - { sheet: HOVERBIKE.PCK, armor: STR_HOVERBIKE_ARMOR_UC, size: 2, body: 569, recolor: true, hover: [569, 570, 571, 572] }
-      - { sheet: XNEKO_BIKE1.PCK, armor: STR_NEKO_HOVERBIKE_ARMOR_UC, size: 2, body: 573, recolor: true, hover: [573, 574, 575, 576] }
-      - { sheet: MAR_9.PCK, armor: MARSEC_HUNTER_DRONE_ARMOR, size: 1, body: 577, hover: [577, 578, 579, 580] }
+      - { sheet: BIKE.PCK, armor: STR_BIKE_ARMOR_UC, size: 2, body: 565, recolor: true, walk: [565, 566, 567, 568],
+          fire: [682, 683, 684, 685], destroy: [686, 687, 688, 689, 690, 691],
+          recoil: [880, 881, 684, 685], collapse: [882, 883, 884, 885, 690, 691] }
+      - { sheet: HOVERBIKE.PCK, armor: STR_HOVERBIKE_ARMOR_UC, size: 2, body: 569, recolor: true, hover: [569, 570, 571, 572],
+          fire: [692, 693, 694, 695], destroy: [696, 697, 698, 699, 700, 701],
+          recoil: [886, 887, 694, 695], collapse: [888, 889, 890, 891, 700, 701] }
+      - { sheet: XNEKO_BIKE1.PCK, armor: STR_NEKO_HOVERBIKE_ARMOR_UC, size: 2, body: 573, recolor: true, hover: [573, 574, 575, 576],
+          fire: [702, 703, 704, 705], destroy: [706, 707, 708, 709, 710, 711],
+          recoil: [892, 893, 704, 705], collapse: [894, 895, 896, 897, 710, 711] }
+      - { sheet: MAR_9.PCK, armor: MARSEC_HUNTER_DRONE_ARMOR, size: 1, body: 577, hover: [577, 578, 579, 580],
+          fire: [712, 713, 714, 715], destroy: [716, 717, 718, 719, 720, 721],
+          recoil: [898, 899, 714, 715], collapse: [900, 901, 902, 903, 720, 721] }
       # XEC suits. Havoc has a type 9 turret, independent of the walking base.
-      - { sheet: XSECT0.PCK, armor: STR_XEC_SCOUT_ARMOR_UC, size: 2, body: 581, walk: [582, 582, 583, 583, 584, 584, 585, 585] }
-      - { sheet: XSECT1.PCK, armor: STR_XEC_TERMINATOR_ARMOR_UC, size: 2, body: 586, walk: [587, 587, 588, 588, 589, 589, 590, 590] }
-      - { sheet: XSECT2.PCK, armor: STR_XEC_PALADIN_ARMOR_UC, size: 2, body: 591, walk: [592, 592, 593, 593, 594, 594, 595, 595] }
-      - { sheet: XSECT3.PCK, armor: STR_XEC_LANCER_ARMOR_UC, size: 2, body: 596, walk: [597, 597, 598, 598, 599, 599, 600, 600] }
-      - { sheet: XSECT4.PCK, armor: STR_XEC_ARMAGEDDON_ARMOR_UC, size: 2, body: 601, walk: [602, 602, 603, 603, 604, 604, 605, 605] }
-      - { sheet: XSECT5.PCK, armor: STR_XEC_HAVOK_ARMOR_UC, size: 2, body: 606, walk: [607, 607, 608, 608, 609, 609, 610, 610], mounts: [-1, -1, -1, -1, -1, -1, -1, -1, -1, 611] }
-      - { sheet: XSECT6.PCK, armor: STR_XEC_ARCHER_ARMOR_UC, size: 2, body: 612, walk: [613, 613, 614, 614, 615, 615, 616, 616] }
-      - { sheet: XSECT7.PCK, armor: STR_XEC_RETRIBUTOR_ARMOR_UC, size: 2, body: 617, walk: [618, 618, 619, 619, 620, 620, 621, 621] }
-      - { sheet: XSECT9.PCK, armor: STR_XEC_EXORCIST_ARMOR_UC, size: 2, body: 622, walk: [623, 623, 624, 624, 625, 625, 626, 626] }
+      - { sheet: XSECT0.PCK, armor: STR_XEC_SCOUT_ARMOR_UC, size: 2, body: 581, walk: [582, 582, 583, 583, 584, 584, 585, 585],
+          fire: [722, 723, 724, 725], destroy: [726, 727, 728, 729, 730, 731],
+          recoil: [904, 905, 724, 725], collapse: [906, 907, 908, 909, 730, 731] }
+      - { sheet: XSECT1.PCK, armor: STR_XEC_TERMINATOR_ARMOR_UC, size: 2, body: 586, walk: [587, 587, 588, 588, 589, 589, 590, 590],
+          fire: [732, 733, 734, 735], destroy: [736, 737, 738, 739, 740, 741],
+          recoil: [910, 911, 734, 735], collapse: [912, 913, 914, 915, 740, 741] }
+      - { sheet: XSECT2.PCK, armor: STR_XEC_PALADIN_ARMOR_UC, size: 2, body: 591, walk: [592, 592, 593, 593, 594, 594, 595, 595],
+          fire: [742, 743, 744, 745], destroy: [746, 747, 748, 749, 750, 751],
+          recoil: [916, 917, 744, 745], collapse: [918, 919, 920, 921, 750, 751] }
+      - { sheet: XSECT3.PCK, armor: STR_XEC_LANCER_ARMOR_UC, size: 2, body: 596, walk: [597, 597, 598, 598, 599, 599, 600, 600],
+          fire: [752, 753, 754, 755], destroy: [756, 757, 758, 759, 760, 761],
+          recoil: [922, 923, 754, 755], collapse: [924, 925, 926, 927, 760, 761] }
+      - { sheet: XSECT4.PCK, armor: STR_XEC_ARMAGEDDON_ARMOR_UC, size: 2, body: 601, walk: [602, 602, 603, 603, 604, 604, 605, 605],
+          fire: [762, 763, 764, 765], destroy: [766, 767, 768, 769, 770, 771],
+          recoil: [928, 929, 764, 765], collapse: [930, 931, 932, 933, 770, 771] }
+      - { sheet: XSECT5.PCK, armor: STR_XEC_HAVOK_ARMOR_UC, size: 2, body: 606, walk: [607, 607, 608, 608, 609, 609, 610, 610], mounts: [-1, -1, -1, -1, -1, -1, -1, -1, -1, 611],
+          fire: [772, 773, 774, 775], destroy: [776, 777, 778, 779, 780, 781],
+          recoil: [934, 935, 774, 775], collapse: [936, 937, 938, 939, 780, 781] }
+      - { sheet: XSECT6.PCK, armor: STR_XEC_ARCHER_ARMOR_UC, size: 2, body: 612, walk: [613, 613, 614, 614, 615, 615, 616, 616],
+          fire: [782, 783, 784, 785], destroy: [786, 787, 788, 789, 790, 791],
+          recoil: [940, 941, 784, 785], collapse: [942, 943, 944, 945, 790, 791] }
+      - { sheet: XSECT7.PCK, armor: STR_XEC_RETRIBUTOR_ARMOR_UC, size: 2, body: 617, walk: [618, 618, 619, 619, 620, 620, 621, 621],
+          fire: [792, 793, 794, 795], destroy: [796, 797, 798, 799, 800, 801],
+          recoil: [946, 947, 794, 795], collapse: [948, 949, 950, 951, 800, 801] }
+      - { sheet: XSECT9.PCK, armor: STR_XEC_EXORCIST_ARMOR_UC, size: 2, body: 622, walk: [623, 623, 624, 624, 625, 625, 626, 626],
+          fire: [802, 803, 804, 805], destroy: [806, 807, 808, 809, 810, 811],
+          recoil: [952, 953, 804, 805], collapse: [954, 955, 956, 957, 810, 811] }
       # Wolverine Mecha. A planted stance and four two-tick strides.
-      - { sheet: WOLVERIN_HMG.PCK, armor: STR_WOLVERIN_BASIC_ARMOR_UC, size: 2, body: 627, walk: [628, 628, 629, 629, 630, 630, 631, 631] }
-      - { sheet: WOLVERIN_SHOOTY.PCK, armor: STR_WOLVERIN_SHOOTY_ARMOR_UC, size: 2, body: 632, walk: [633, 633, 634, 634, 635, 635, 636, 636] }
-      - { sheet: WOLVERIN_MINIGUN.PCK, armor: STR_WOLVERIN_MINIGUN_ARMOR_UC, size: 2, body: 637, walk: [638, 638, 639, 639, 640, 640, 641, 641] }
-      - { sheet: WOLVERIN_EMP.PCK, armor: STR_WOLVERIN_ELECTRIFIER_ARMOR_UC, size: 2, body: 642, walk: [643, 643, 644, 644, 645, 645, 646, 646] }
-      - { sheet: WOLVERIN_LAUNCHER.PCK, armor: STR_WOLVERIN_RPG_ARMOR_UC, size: 2, body: 647, walk: [648, 648, 649, 649, 650, 650, 651, 651] }
+      - { sheet: WOLVERIN_HMG.PCK, armor: STR_WOLVERIN_BASIC_ARMOR_UC, size: 2, body: 627, walk: [628, 628, 629, 629, 630, 630, 631, 631],
+          fire: [812, 813, 814, 815], destroy: [816, 817, 818, 819, 820, 821],
+          recoil: [958, 959, 814, 815], collapse: [960, 961, 962, 963, 820, 821] }
+      - { sheet: WOLVERIN_SHOOTY.PCK, armor: STR_WOLVERIN_SHOOTY_ARMOR_UC, size: 2, body: 632, walk: [633, 633, 634, 634, 635, 635, 636, 636],
+          fire: [822, 823, 824, 825], destroy: [826, 827, 828, 829, 830, 831],
+          recoil: [964, 965, 824, 825], collapse: [966, 967, 968, 969, 830, 831] }
+      - { sheet: WOLVERIN_MINIGUN.PCK, armor: STR_WOLVERIN_MINIGUN_ARMOR_UC, size: 2, body: 637, walk: [638, 638, 639, 639, 640, 640, 641, 641],
+          fire: [832, 833, 834, 835], destroy: [836, 837, 838, 839, 840, 841],
+          recoil: [970, 971, 834, 835], collapse: [972, 973, 974, 975, 840, 841] }
+      - { sheet: WOLVERIN_EMP.PCK, armor: STR_WOLVERIN_ELECTRIFIER_ARMOR_UC, size: 2, body: 642, walk: [643, 643, 644, 644, 645, 645, 646, 646],
+          fire: [842, 843, 844, 845], destroy: [846, 847, 848, 849, 850, 851],
+          recoil: [976, 977, 844, 845], collapse: [978, 979, 980, 981, 850, 851] }
+      - { sheet: WOLVERIN_LAUNCHER.PCK, armor: STR_WOLVERIN_RPG_ARMOR_UC, size: 2, body: 647, walk: [648, 648, 649, 649, 650, 650, 651, 651],
+          fire: [852, 853, 854, 855], destroy: [856, 857, 858, 859, 860, 861],
+          recoil: [982, 983, 854, 855], collapse: [984, 985, 986, 987, 860, 861] }
     # UAC Vaults. Both orientations of the extractor fan.
     ventFans:
       - { dataSet: UAC_DECOR_V, records: [65, 66] }

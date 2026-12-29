@@ -64,7 +64,9 @@ namespace FirstPerson
 {
 
 /// Compose eye-level art in a cleared sprite buffer. False keeps the normal UnitSprite path.
-bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer);
+/// Only rendering supplies the shot age (ms) and fall progress. Hit tests keep the steady pose.
+bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer,
+	unsigned shotAge = ~0u, double fall = -1.0);
 
 /**
  * A unit's picture as a line of fire tests it (setting "Realistic hitboxes"): a flat card in

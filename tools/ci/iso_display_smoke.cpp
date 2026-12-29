@@ -3650,6 +3650,21 @@ static void checkCameraAtlas(const std::string &rulesPath)
 			require(visible, "Camera sprite has an empty facing");
 		}
 	};
+	// All frames can exist and still stutter when a pose repeats in just one facing.
+	auto distinct = [&](const std::vector<int> &rows) {
+		for (int dir = 0; dir < 8; ++dir)
+		{
+			std::set<std::string> frames;
+			for (int row : rows)
+			{
+				std::string frame;
+				for (int y = 0; y < 32; ++y)
+					frame.append(reinterpret_cast<const char*>(pixels.data() + (row * 32 + y) * width + dir * 64), 64);
+				require(frames.insert(frame).second, "Repeated pose in a camera animation");
+			}
+		}
+	};
+	int combatSets = 0;
 	auto checkSheets = [&](const YAML::YamlNodeReader &scope) {
 		for (const auto &entry : scope["turretSprites"].children())
 		{
@@ -3661,6 +3676,18 @@ static void checkCameraAtlas(const std::string &rulesPath)
 			checkRow(art->body);
 			for (int row : art->hover) checkRow(row);
 			for (int row : art->walk) checkRow(row);
+			if (!art->fire.empty() || !art->destroy.empty())
+			{
+				require(art->fire.size() == 4 && art->destroy.size() == 6, "Incomplete vehicle animation");
+				require(art->recoil.size() == art->fire.size() && art->collapse.size() == art->destroy.size(),
+					"Missing no-flash animation");
+				for (const auto *sequence : {&art->fire, &art->destroy, &art->recoil, &art->collapse})
+				{
+					for (int row : *sequence) checkRow(row);
+					distinct(*sequence);
+				}
+				++combatSets;
+			}
 			for (int row : art->mounts) if (row != -1) checkRow(row);
 		}
 	};
@@ -3675,6 +3702,10 @@ static void checkCameraAtlas(const std::string &rulesPath)
 	require(gold && !table.turretSprite("DRONE.PCK"), "Alien drone must be armour-specific");
 	table.load(root["piratez"]);
 	checkSheets(root["piratez"]);
+	require(combatSets == 21, "Missing X-Piratez combat animations");
+	const auto *hunter = table.turretSprite("MAR_9.PCK", "MARSEC_HUNTER_DRONE_ARMOR");
+	require(hunter && hunter->hover.size() == 4, "Hunter lost its hover cycle");
+	distinct(hunter->hover);
 	const auto *gyro = table.turretSprite("COPTER.PCK", "STR_COPTER_ARMOR_UC");
 	require(gyro && gyro->hover.size() == 8 && gyro->hoverOffset == 11, "Gyrocopter lost its rotor timing");
 	const auto *bike = table.turretSprite("XNEKO_BIKE1.PCK", "STR_NEKO_HOVERBIKE_ARMOR_UC");
@@ -3687,6 +3718,42 @@ static void checkCameraAtlas(const std::string &rulesPath)
 	const auto *sea = table.turretSprite("DRONE.PCK", drone);
 	require(sea && sea->armor.empty() && sea->hover.size() == 4, "TWoTS drone override lost");
 	std::cout << "CAMERA_ATLAS_OK " << height / 32 << " rows, eight facings\n";
+}
+
+struct DrawLaser { friend auto member(DrawLaser); };
+template struct AutoAccess<DrawLaser, &FirstPersonView::drawTrajectory>;
+
+static void checkLaserPreview()
+{
+	FirstPersonView view(nullptr, 320, 180, 0, 0);
+	view.setEye(8.5, 8.5, 12.5);
+	view.lookAlong(2);
+	(view.*member(Basis{}))();
+	view.*member(HalfFov{}) = 1;
+	auto &depth = view.*member(_depthBuffer{});
+	depth.assign(320 * 180, 1000.f);
+	(view.*member(Colours{})).laserSight = 44;
+	const std::vector<Position> path = {{8, 8, 12}, {108, 8, 12}};
+	auto draw = [&]() {
+		view.clear();
+		(view.*member(DrawLaser{}))(false);
+	};
+	auto beam = [&](int side) {
+		int pixels = 0;
+		for (int y = 105; y < 180; ++y)
+			for (int x = side * 160; x < (side + 1) * 160; ++x)
+				if (view.getPixel(x, y) == 44) ++pixels;
+		return pixels > 12;
+	};
+	view.setTrajectory(path, FirstPersonView::TRAJECTORY_STRAIGHT, true);
+	draw();
+	require(beam(0) && !beam(1), "Hidden left weapon lost its laser behind the crosshair");
+	view.setOtherTrajectory(path, FirstPersonView::TRAJECTORY_STRAIGHT);
+	draw();
+	require(beam(0) && beam(1), "Twin lasers collapsed onto each other");
+	std::fill(depth.begin(), depth.end(), 1.f);
+	draw();
+	require(!beam(0) && !beam(1), "Laser shone through foreground terrain");
 }
 
 static void checkTurretSprites()
@@ -3776,7 +3843,7 @@ static void checkTurretSprites()
 	// directions, layer order, fixed emplacements, and native fallback.
 	YAML::YamlRootNodeReader atlasRules(YAML::YamlString(
 		"enabled: true\nturretSprites:\n"
-		"  - {sheet: TEST.PCK, size: 1, body: 0, mounts: [1, -1, 2]}\n"
+		"  - {sheet: TEST.PCK, size: 1, body: 0, mounts: [1, -1, 2], fire: [0, 1], destroy: [1, 0], recoil: [1], collapse: [0]}\n"
 		"  - {sheet: DISC.PCK, size: 2, body: 0}\n"
 		"  - {sheet: SHARED.PCK, unit: ONLY_FIELD_GUN, size: 1, body: 0}\n"
 		"  - {sheet: CREW.PCK, armor: TEST_ARMOR, size: 1, body: 1}\n"
@@ -3817,6 +3884,27 @@ static void checkTurretSprites()
 			require(frame.getPixel(31, 32) == 16 + turn, "Turret rotation moved its hull");
 			require(frame.getPixel(32, 32) == 64 + (facing + turn) % 8, "Mount is missing or turned incorrectly");
 		}
+	// The shot pose belongs to the swivelling weapon. Ordinary queries
+	// (including hit masks) must still see the unflashed gun.
+	unit.*member(TestTurret{}) = 2;
+	auto combat = [&](unsigned age, double fall) {
+		frame.clear();
+		return FirstPerson::drawTurretFrame(&save, &unit, 0, frame, age, fall);
+	};
+	const bool flashes = Options::fpsMuzzleFlash;
+	Options::fpsMuzzleFlash = true;
+	require(combat(0, -1) && frame.getPixel(32, 32) == 18, "Recoil lost the mount facing");
+	require(draw(0) && frame.getPixel(31, 32) == 16 && frame.getPixel(32, 32) == 66, "Recoil leaked into hit tests");
+	require(combat(110, -1) && frame.getPixel(32, 32) == 66, "Stuck firing pose");
+	unit.*member(Health{}) = 10;
+	require(!combat(0, 0), "Stun destroyed a vehicle");
+	unit.*member(Health{}) = 0;
+	require(combat(0, 0) && frame.getPixel(32, 32) == 64, "Death did not interrupt recoil");
+	require(combat(0, 1) && frame.getPixel(32, 32) == 16, "Wreck retained a live mount");
+	Options::fpsMuzzleFlash = false;
+	require(combat(0, 0) && frame.getPixel(32, 32) == 16, "Flashing destruction played with flashes off");
+	require(combat(0, -1) && frame.getPixel(32, 32) == 66, "Flashing muzzle played with flashes off");
+	Options::fpsMuzzleFlash = flashes;
 	for (int type : {-1, 1, 2, 3})
 	{
 		unit.setTurretType(type);
@@ -4189,6 +4277,7 @@ int main(int argc, char **argv)
 		checkVoxelHighlights(argv[1]);
 		checkCameraAtlas(argv[1]);
 		checkTurretSprites();
+		checkLaserPreview();
 		// Old saves and partial reports may omit the enum fields.
 		YAML::YamlRootNodeReader record(YAML::YamlString("id: 42\n"), "partial kill record");
 		BattleUnitKills loaded(record);

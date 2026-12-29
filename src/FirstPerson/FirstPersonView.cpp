@@ -1060,7 +1060,7 @@ void FirstPersonView::draw()
 	// it goes off. Over the map's overlays, under the effects and the cursor; turned, see drawPass.)
 	if (_iso)
 	{
-		drawTrajectoryPath(_trajectory, _trajectoryLook, _muzzleScreen, false, false);
+		drawTrajectoryPath(_trajectory, _trajectoryLook, _muzzleScreen, false, false, false);
 		drawBlastRing(false);
 	}
 	if (_isoTurned) drawIsoTurnedMarks();
