@@ -1060,7 +1060,7 @@ void FirstPersonView::draw()
 	// it goes off. Over the map's overlays, under the effects and the cursor; turned, see drawPass.)
 	if (_iso)
 	{
-		drawTrajectoryPath(_trajectory, _trajectoryLook, _muzzleScreen, false, false, false);
+		drawTrajectoryPath(_trajectory, _trajectoryLook, _muzzleScreen, false, false, TrajectoryPass::Scene);
 		drawBlastRing(false);
 	}
 	if (_isoTurned) drawIsoTurnedMarks();
@@ -1802,8 +1802,11 @@ void FirstPersonView::drawPass()
 	{ PassTimer pass(passTimes, 8); drawFlares(); }
 	{ PassTimer pass(passTimes, 9); drawBeams(); }
 	{ PassTimer pass(passTimes, 10); drawPellets(); }
-	{ PassTimer pass(passTimes, 11); drawTrajectory(false); }
+	{ PassTimer pass(passTimes, 11); drawTrajectory(TrajectoryPass::Scene); }
 	{ PassTimer pass(passTimes, 12); drawSeeThroughSmoke(); drawSmokeSilhouettes(); }
+	// Smoke can wash a one-pixel sight completely grey. Composite the FPS sight
+	// here, still against scene depth and before the GPU finishes the frame.
+	{ PassTimer pass(passTimes, 11); drawTrajectory(TrajectoryPass::Sight); }
 	{ PassTimer pass(passTimes, 14); drawParticles(); }
 	// The passes so far were recorded for the graphics card (setting "Renderer": GPU): it draws them over its rays' picture now,
 	// and the bloom over that, and gives the finished one back. (Its check: the CPU's own bloom first, then the two compared.)
@@ -1859,7 +1862,7 @@ void FirstPersonView::drawLastMarks(double *passTimes)
 {
 	// Effects on the finished picture (a camera's feed: its bad signal last). Under night vision
 	// the aimed path is light in the goggles: drawn again over the green, white-green.
-	if (_nightVision) { PassTimer pass(passTimes, 17); drawTrajectory(true); }
+	if (_nightVision) { PassTimer pass(passTimes, 17); drawTrajectory(TrajectoryPass::NightVision); }
 	if (_signalGlitches) { PassTimer pass(passTimes, 18); applySignalGlitches(); }
 	{ PassTimer pass(passTimes, 19); drawBurning(); }
 	{ PassTimer pass(passTimes, 20); drawHurt(); }

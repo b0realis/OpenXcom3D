@@ -1943,6 +1943,7 @@ void createOptions(std::vector<OptionInfo> &options)
 	// UFOs with steady hulls, glowing lights, coloured light and an aura, and the pixel size
 	// (1 to 3: one ray colours a block of pixels that wide and high, for speed).
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsViewModel", &fpsViewModel, true, "STR_FPS_VIEW_MODEL", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsLaserGlow", &fpsLaserGlow, true, "STR_FPS_LASER_GLOW", category));
 	// (The Quest build starts at Smooth+, 2: the owner's choice for its CPU, build 115.)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsSpriteUpscale", &fpsSpriteUpscale, QuestBuild ? 2 : 3, "STR_FPS_SPRITE_UPSCALE", category));
 	// Soldiers' and aliens' sprites a little smaller (80 to 100% of the isometric map's size).

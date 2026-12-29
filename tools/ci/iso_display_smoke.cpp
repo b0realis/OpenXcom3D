@@ -84,6 +84,7 @@ FIELD(_smokeVeil, std::vector<Uint8>);
 FIELD(_ownColours, std::vector<Uint8>);
 FIELD(_unitVeil, std::vector<Uint8>);
 FIELD(_isoFullShown, std::vector<Uint32>);
+FIELD(_isoTurned, bool);
 FIELD(_particles, FirstPersonParticles);
 FIELD(_save, SavedBattleGame*);
 FIELD(_groundChosen, bool);
@@ -3725,6 +3726,10 @@ template struct AutoAccess<DrawLaser, &FirstPersonView::drawTrajectory>;
 
 static void checkLaserPreview()
 {
+	using Pass = FirstPersonView::TrajectoryPass;
+	const bool savedModel = Options::fpsViewModel, savedGlow = Options::fpsLaserGlow;
+	Options::fpsLaserGlow = false;
+	Options::fpsViewModel = true;
 	FirstPersonView view(nullptr, 320, 180, 0, 0);
 	view.setEye(8.5, 8.5, 12.5);
 	view.lookAlong(2);
@@ -3732,28 +3737,63 @@ static void checkLaserPreview()
 	view.*member(HalfFov{}) = 1;
 	auto &depth = view.*member(_depthBuffer{});
 	depth.assign(320 * 180, 1000.f);
-	(view.*member(Colours{})).laserSight = 44;
+	auto &colors = view.*member(Colours{});
+	colors.laserSight = 44;
+	colors.laserDot = 45;
+	colors.trajectory = 46;
 	const std::vector<Position> path = {{8, 8, 12}, {108, 8, 12}};
-	auto draw = [&]() {
+	auto draw = [&](Pass pass = Pass::Sight) {
 		view.clear();
-		(view.*member(DrawLaser{}))(false);
+		(view.*member(DrawLaser{}))(pass);
 	};
-	auto beam = [&](int side) {
+	auto has = [&](int color) {
+		for (int y = 0; y < 180; ++y)
+			for (int x = 0; x < 320; ++x)
+				if (view.getPixel(x, y) == color) return true;
+		return false;
+	};
+	auto beam = [&](int side, int ink = 44) {
 		int pixels = 0;
 		for (int y = 105; y < 180; ++y)
 			for (int x = side * 160; x < (side + 1) * 160; ++x)
-				if (view.getPixel(x, y) == 44) ++pixels;
+				if (view.getPixel(x, y) == ink) ++pixels;
 		return pixels > 12;
 	};
 	view.setTrajectory(path, FirstPersonView::TRAJECTORY_STRAIGHT, true);
 	draw();
-	require(beam(0) && !beam(1), "Hidden left weapon lost its laser behind the crosshair");
+	require(beam(0) && !beam(1), "Built-in left weapon lost its laser behind the crosshair");
+	view.setMuzzlePoint(70, 155, true);
+	draw(Pass::Scene);
+	require(!has(44) && !has(45), "Rifle laser drawn beneath the smoke");
+	draw();
+	require(beam(0) && has(45) && !beam(0, 45), "Plain rifle laser or dot incorrect after smoke");
+	Options::fpsLaserGlow = true;
+	draw();
+	require(beam(0) && beam(0, 45), "Missing red rim or bright core with laser glow on");
 	view.setOtherTrajectory(path, FirstPersonView::TRAJECTORY_STRAIGHT);
 	draw();
 	require(beam(0) && beam(1), "Twin lasers collapsed onto each other");
 	std::fill(depth.begin(), depth.end(), 1.f);
 	draw();
-	require(!beam(0) && !beam(1), "Laser shone through foreground terrain");
+	require(!has(44) && !has(45), "Laser shone through foreground terrain");
+	std::fill(depth.begin(), depth.end(), 1000.f);
+	Options::fpsViewModel = false;
+	for (Pass pass : {Pass::Scene, Pass::Sight, Pass::NightVision})
+	{
+		draw(pass);
+		require(!has(44) && !has(45), "Weapon in hand off left a laser or dot");
+	}
+	view.setOtherTrajectory({});
+	view.setTrajectory(path, FirstPersonView::TRAJECTORY_ARC);
+	draw(Pass::Scene);
+	require(has(46), "Hiding the weapon also hid throw previews");
+	view.*member(_isoTurned{}) = true;
+	view.setTrajectory(path, FirstPersonView::TRAJECTORY_STRAIGHT);
+	draw(Pass::Scene);
+	require(has(44), "Weapon in hand changed the 3DIso laser");
+	Options::fpsViewModel = savedModel;
+	Options::fpsLaserGlow = savedGlow;
+	std::cout << "FPS_SIGHT_OK plain and glowing, both hands, depth, smoke pass, hidden weapon, arcs and 3DIso\n";
 }
 
 static void checkTurretSprites()

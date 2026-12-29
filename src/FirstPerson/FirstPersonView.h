@@ -835,6 +835,7 @@ public:
 	/// How a trajectory is drawn: a throw's or an arcing shot's curve, one forced (as with Ctrl held), a straight shot's line.
 	enum TrajectoryLook { TRAJECTORY_ARC, TRAJECTORY_FORCED, TRAJECTORY_STRAIGHT, TRAJECTORY_FORCED_LINE, TRAJECTORY_REFUSED_LINE,
 		TRAJECTORY_AWAY_LINE }; // (AWAY_LINE: a straight shot that will fly, but not to the point under the crosshair: dimmed, and marked at the crosshair)
+	enum class TrajectoryPass { Scene, Sight, NightVision };
 	void setTrajectory(const std::vector<Position> &path, TrajectoryLook look = TRAJECTORY_ARC, bool left = false)
 	{
 		_trajectory = path;
@@ -2584,9 +2585,9 @@ private:
 	std::vector<Position> _otherTrajectory; // dual wield: the other gun's (setOtherTrajectory)
 	TrajectoryLook _otherTrajectoryLook = TRAJECTORY_ARC;
 	/// Draws that path, and the other gun's, each from its own weapon.
-	void drawTrajectory(bool asNightLight);
+	void drawTrajectory(TrajectoryPass pass);
 	/// Draws one path, a straight one from a muzzle on the view: dashes fading out along it, and a mark where it ends.
-	void drawTrajectoryPath(const std::vector<Position> &path, TrajectoryLook look, const double muzzleScreen[2], bool muzzleValid, bool left, bool asNightLight);
+	void drawTrajectoryPath(const std::vector<Position> &path, TrajectoryLook look, const double muzzleScreen[2], bool muzzleValid, bool left, TrajectoryPass pass);
 	// Setting "Blast radius": the ring round where an aimed explosive goes off (see setBlastRing), and drawing it.
 	struct BlastRing
 	{

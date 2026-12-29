@@ -1963,14 +1963,14 @@ void FirstPersonView::shotHead(const Projectile *projectile, float out[3]) const
  * a white-green core, white mixed into the goggles' brightest green (NightLightWhiteShare), its
  * dot white in the middle. Colour can't tell a forced path there, so it's dotted.
  * With dual wield the other gun's path is drawn the same way, its laser from that gun's muzzle.
- * @param asNightLight The second time under night vision: the white-green core.
+ * @param pass Scene before smoke, FPS sight after smoke, or the redraw over the goggles.
  */
-void FirstPersonView::drawTrajectory(bool asNightLight)
+void FirstPersonView::drawTrajectory(TrajectoryPass pass)
 {
-	drawTrajectoryPath(_trajectory, _trajectoryLook, _muzzleScreen, _muzzleValid, _trajectoryLeft, asNightLight);
+	drawTrajectoryPath(_trajectory, _trajectoryLook, _muzzleScreen, _muzzleValid, _trajectoryLeft, pass);
 	// (dual wield: the other gun's, from its muzzle; a player: "both weapons need lasers")
-	drawTrajectoryPath(_otherTrajectory, _otherTrajectoryLook, _offHandMuzzleScreen, _offHandMuzzleValid, !_trajectoryLeft, asNightLight);
-	drawBlastRing(asNightLight); // (setting "Blast radius": where it goes off, with or without the path shown)
+	drawTrajectoryPath(_otherTrajectory, _otherTrajectoryLook, _offHandMuzzleScreen, _offHandMuzzleValid, !_trajectoryLeft, pass);
+	if (pass != TrajectoryPass::Sight) drawBlastRing(pass == TrajectoryPass::NightVision);
 }
 
 /**
@@ -2255,11 +2255,19 @@ void FirstPersonView::drawBlastBubble(const float centre[3], float radius, float
  * @param look How it's drawn.
  * @param muzzleScreen, muzzleValid The weapon's muzzle on the view, if it's shown.
  * @param left Which side the gun is on when the weapon model is hidden.
- * @param asNightLight The second time under night vision (see drawTrajectory).
+ * @param pass Which layer of the picture is being drawn (see drawTrajectory).
  */
-void FirstPersonView::drawTrajectoryPath(const std::vector<Position> &path, TrajectoryLook look, const double muzzleScreen[2], bool muzzleValid, bool left, bool asNightLight)
+void FirstPersonView::drawTrajectoryPath(const std::vector<Position> &path, TrajectoryLook look, const double muzzleScreen[2], bool muzzleValid, bool left, TrajectoryPass pass)
 {
 	if (path.size() < 2) return;
+	const bool straight = look != TRAJECTORY_ARC && look != TRAJECTORY_FORCED;
+	const bool desktop = !isoNoDistanceCull() && !_eyePass;
+	const bool sight = desktop && straight;
+	const bool asNightLight = pass == TrajectoryPass::NightVision;
+	// Check the player's switch, not muzzle validity. A built-in gun can have
+	// a sight without a hand sprite. Arcs, blast warnings and 3DIso are independent.
+	if (sight && !Options::fpsViewModel) return;
+	if (!asNightLight && sight != (pass == TrajectoryPass::Sight)) return;
 	if (!_gpuRecording) gpuNeedDepth(); // Also drawn over the night vision wash.
 	const float TrajectoryDash = 6.0f;
 	// (3DIso: as wide as its zoom makes a pixel of the map, as its other marks; GitHub issue #306)
@@ -2275,7 +2283,6 @@ void FirstPersonView::drawTrajectoryPath(const std::vector<Position> &path, Traj
 	// A forced path (yellow by day) is dotted under night vision; a straight one is a line.
 	const bool forced = look == TRAJECTORY_FORCED || look == TRAJECTORY_FORCED_LINE;
 	const bool away = look == TRAJECTORY_AWAY_LINE;
-	const bool straight = look == TRAJECTORY_STRAIGHT || look == TRAJECTORY_FORCED_LINE || refused || away;
 	const bool dotted = _nightVision && forced;
 	// A straight shot's laser stays red in the goggles (a player, GitHub issue #291: "the laser sight, which is force to be
 	// green instead of red?"; the owner: only the laser): drawn again over the green picture in its own colours, its glow
@@ -2334,7 +2341,6 @@ void FirstPersonView::drawTrajectoryPath(const std::vector<Position> &path, Traj
 	{
 		float start[3], end[3];
 		voxelCentreOf(path.back(), end);
-		const bool desktop = !isoNoDistanceCull() && !_eyePass;
 		if (muzzleValid || desktop)
 		{
 			const int x = muzzleValid ? int(muzzleScreen[0]) : int(getWidth() * (left ? 0.30 : 0.70));
@@ -2363,7 +2369,17 @@ void FirstPersonView::drawTrajectoryPath(const std::vector<Position> &path, Traj
 		}
 		const Uint8 lineColor = forced ? _colors.trajectoryForced : refused ? _colors.laserRefused : _colors.laserSight;
 		const int laserWidth = desktop ? std::max(1, (getHeight() + 300) / 600) : lineWidth;
-		drawStretch(start, end, lineColor, laserWidth, refused || away ? RefusedLineOpacity : 1.0f);
+		// Keep the warning colours and the dimmed off-target sight distinct.
+		// Use the existing bloom pass once, even with night vision on.
+		if (desktop && look == TRAJECTORY_STRAIGHT && Options::fpsLaserGlow)
+		{
+			drawLine3D(start, end, lineColor, laserWidth + 1, 1.0f, 0.0f, 0, 1 << 30, !asNightLight);
+			drawLine3D(start, end, _colors.laserDot, laserWidth, 1.0f, 0.0f, 0, 1 << 30, !asNightLight);
+		}
+		else
+		{
+			drawStretch(start, end, lineColor, laserWidth, refused || away ? RefusedLineOpacity : 1.0f);
+		}
 		drawEndDot(end, forced ? _colors.forcedDot : refused ? _colors.laserRefused : _colors.laserDot, lineColor);
 		return;
 	}

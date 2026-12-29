@@ -171,10 +171,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..33b467497
+index 000000000..ca769f099
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,996 @@
+@@ -0,0 +1,998 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FPS_ARMOR_NORMAL: "Standard armour"
@@ -595,8 +595,10 @@ index 000000000..33b467497
 +  STR_FPS_ISO_MOUSE_MIDDLE_DRAG: "Mid drag"
 +  STR_FPS_ISO_MOUSE_WHEEL: "Wheel"
 +  STR_FPS_PSI_HINT: "Pick the creature on the map"
++  STR_FPS_LASER_GLOW: "Laser glow"
++  STR_FPS_LASER_GLOW_DESC: "Gives the FPS sight a brighter centre and a soft red glow. Blocked shots stay dim. Requires Weapon in hand."
 +  STR_FPS_VIEW_MODEL: "Weapon in hand"
-+  STR_FPS_VIEW_MODEL_DESC: "Shows the weapon in the soldier's hands (not with the classic HUD)."
++  STR_FPS_VIEW_MODEL_DESC: "Shows the held weapon outside the classic HUD. Turning this off also hides the FPS aiming laser. Throw arcs stay visible."
 +  STR_FPS_SPRITE_UPSCALE: "Sprite upscaling"
 +  STR_FPS_SPRITE_UPSCALE_DESC: "Smooths the pixels of units and effects up close (Finest: the finest, more memory). Off: the pixels as drawn."
 +  STR_FPS_UNIT_SIZE: "Unit size"
@@ -977,7 +979,7 @@ index 000000000..33b467497
 +  STR_FPS_AIM_EXACT: "Aim at exact point"
 +  STR_FPS_AIM_EXACT_DESC: "Shots go for the point under the crosshair, on the open sky the air on its line. NO: for its tile (the game's own targeting)."
 +  STR_FPS_TRAJECTORY: "Show trajectory"
-+  STR_FPS_TRAJECTORY_DESC: "While aiming. Arcs: the trajectory of all throws and arcing weapons. All: that, and a laser sight for every other shot."
++  STR_FPS_TRAJECTORY_DESC: "Arcs shows throws and curved shots. All adds a laser for straight shots when Weapon in hand is on."
 +  STR_FPS_TRAJECTORY_OFF: "Off"
 +  STR_FPS_TRAJECTORY_ARCS: "Arcs"
 +  STR_FPS_TRAJECTORY_ALL: "All"
@@ -1173,10 +1175,10 @@ index 000000000..33b467497
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..a86a40c53
+index 000000000..d2e42f2c3
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,1034 @@
+@@ -0,0 +1,1036 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FPS_ARMOR_NORMAL: "Standard armor"
@@ -1612,8 +1614,10 @@ index 000000000..a86a40c53
 +  STR_FPS_ISO_MOUSE_MIDDLE_DRAG: "Mid drag"
 +  STR_FPS_ISO_MOUSE_WHEEL: "Wheel"
 +  STR_FPS_PSI_HINT: "Pick the creature on the map"
++  STR_FPS_LASER_GLOW: "Laser glow"
++  STR_FPS_LASER_GLOW_DESC: "Gives the FPS sight a brighter center and a soft red glow. Blocked shots stay dim. Requires Weapon in hand."
 +  STR_FPS_VIEW_MODEL: "Weapon in hand"
-+  STR_FPS_VIEW_MODEL_DESC: "Shows the weapon in the soldier's hands (not with the classic HUD)."
++  STR_FPS_VIEW_MODEL_DESC: "Shows the held weapon outside the classic HUD. Turning this off also hides the FPS aiming laser. Throw arcs stay visible."
 +  STR_FPS_SPRITE_UPSCALE: "Sprite upscaling"
 +  STR_FPS_SPRITE_UPSCALE_DESC: "Smooths the pixels of units and effects up close (Finest: the finest, more memory). Off: the pixels as drawn."
 +  STR_FPS_UNIT_SIZE: "Unit size"
@@ -1994,7 +1998,7 @@ index 000000000..a86a40c53
 +  STR_FPS_AIM_EXACT: "Aim at exact point"
 +  STR_FPS_AIM_EXACT_DESC: "Shots go for the point under the crosshair, on the open sky the air on its line. NO: for its tile (the game's own targeting)."
 +  STR_FPS_TRAJECTORY: "Show trajectory"
-+  STR_FPS_TRAJECTORY_DESC: "While aiming. Arcs: the trajectory of all throws and arcing weapons. All: that, and a laser sight for every other shot."
++  STR_FPS_TRAJECTORY_DESC: "Arcs shows throws and curved shots. All adds a laser for straight shots when Weapon in hand is on."
 +  STR_FPS_TRAJECTORY_OFF: "Off"
 +  STR_FPS_TRAJECTORY_ARCS: "Arcs"
 +  STR_FPS_TRAJECTORY_ALL: "All"
@@ -58141,7 +58145,7 @@ index 480f22791..3e585450c 100644
  
  /**
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
-index a08796ced..d33c05593 100644
+index a08796ced..1250915a8 100644
 --- a/src/Engine/Options.inc.h
 +++ b/src/Engine/Options.inc.h
 @@ -118,6 +118,7 @@ OPT int oxceCrashedOrLanded;
@@ -58162,7 +58166,7 @@ index a08796ced..d33c05593 100644
 +OPT int fpsMinimap, fpsMinimapStyle, fpsMinimapOrientation, fpsMinimapRange;
 +OPT bool fpsMinimapTrail, fpsMinimapAlerts, fpsFeedNative, fpsFeedMiniHud;
 +OPT bool fpsIsoEmptyCursor;
-+OPT bool fpsOpenGLOutputSet, fpsIsoLaser, fpsIsoArcs, fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFallWhenFlightStops, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoSmoothFocus, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble, fpsBurstSoundFreeze, fpsObliterationLens, fpsObstacleFlash, fpsWaterWarble, fpsKillFeed;
++OPT bool fpsOpenGLOutputSet, fpsIsoLaser, fpsIsoArcs, fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsLaserGlow, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFallWhenFlightStops, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoSmoothFocus, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble, fpsBurstSoundFreeze, fpsObliterationLens, fpsObstacleFlash, fpsWaterWarble, fpsKillFeed;
 +OPT int fpsIsoFlashlight, fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsHudIcons, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight, fpsIsoAim;
 +OPT std::string fpsCustomPreset, fpsCustomGraphics, fpsCardCompiler;
 +OPT SDLKey keyBattleFirstPerson, keyBattleFirstPerson2, keyFpsMouseMode, keyFpsClassicHud, keyFpsForward, keyFpsBack, keyFpsStrafeLeft, keyFpsStrafeRight, keyFpsDoomMode, keyFpsLookLeft, keyFpsLookRight, keyFpsLookUp, keyFpsLookDown;
@@ -59765,10 +59769,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..c617fbfda
+index 000000000..ab9bf9c57
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3801 @@
+@@ -0,0 +1,3802 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -61714,6 +61718,7 @@ index 000000000..c617fbfda
 +	// UFOs with steady hulls, glowing lights, coloured light and an aura, and the pixel size
 +	// (1 to 3: one ray colours a block of pixels that wide and high, for speed).
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsViewModel", &fpsViewModel, true, "STR_FPS_VIEW_MODEL", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsLaserGlow", &fpsLaserGlow, true, "STR_FPS_LASER_GLOW", category));
 +	// (The Quest build starts at Smooth+, 2: the owner's choice for its CPU, build 115.)
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsSpriteUpscale", &fpsSpriteUpscale, QuestBuild ? 2 : 3, "STR_FPS_SPRITE_UPSCALE", category));
 +	// Soldiers' and aliens' sprites a little smaller (80 to 100% of the isometric map's size).
@@ -118933,10 +118938,10 @@ index 000000000..bbfc2cdfa
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..4caa27d30
+index 000000000..95d7b8b54
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2601 @@
+@@ -0,0 +1,2604 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -119999,7 +120004,7 @@ index 000000000..4caa27d30
 +	// it goes off. Over the map's overlays, under the effects and the cursor; turned, see drawPass.)
 +	if (_iso)
 +	{
-+		drawTrajectoryPath(_trajectory, _trajectoryLook, _muzzleScreen, false, false, false);
++		drawTrajectoryPath(_trajectory, _trajectoryLook, _muzzleScreen, false, false, TrajectoryPass::Scene);
 +		drawBlastRing(false);
 +	}
 +	if (_isoTurned) drawIsoTurnedMarks();
@@ -120741,8 +120746,11 @@ index 000000000..4caa27d30
 +	{ PassTimer pass(passTimes, 8); drawFlares(); }
 +	{ PassTimer pass(passTimes, 9); drawBeams(); }
 +	{ PassTimer pass(passTimes, 10); drawPellets(); }
-+	{ PassTimer pass(passTimes, 11); drawTrajectory(false); }
++	{ PassTimer pass(passTimes, 11); drawTrajectory(TrajectoryPass::Scene); }
 +	{ PassTimer pass(passTimes, 12); drawSeeThroughSmoke(); drawSmokeSilhouettes(); }
++	// Smoke can wash a one-pixel sight completely grey. Composite the FPS sight
++	// here, still against scene depth and before the GPU finishes the frame.
++	{ PassTimer pass(passTimes, 11); drawTrajectory(TrajectoryPass::Sight); }
 +	{ PassTimer pass(passTimes, 14); drawParticles(); }
 +	// The passes so far were recorded for the graphics card (setting "Renderer": GPU): it draws them over its rays' picture now,
 +	// and the bloom over that, and gives the finished one back. (Its check: the CPU's own bloom first, then the two compared.)
@@ -120798,7 +120806,7 @@ index 000000000..4caa27d30
 +{
 +	// Effects on the finished picture (a camera's feed: its bad signal last). Under night vision
 +	// the aimed path is light in the goggles: drawn again over the green, white-green.
-+	if (_nightVision) { PassTimer pass(passTimes, 17); drawTrajectory(true); }
++	if (_nightVision) { PassTimer pass(passTimes, 17); drawTrajectory(TrajectoryPass::NightVision); }
 +	if (_signalGlitches) { PassTimer pass(passTimes, 18); applySignalGlitches(); }
 +	{ PassTimer pass(passTimes, 19); drawBurning(); }
 +	{ PassTimer pass(passTimes, 20); drawHurt(); }
@@ -121540,10 +121548,10 @@ index 000000000..4caa27d30
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..842f2c3cc
+index 000000000..d0baf944b
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2844 @@
+@@ -0,0 +1,2845 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -122381,6 +122389,7 @@ index 000000000..842f2c3cc
 +	/// How a trajectory is drawn: a throw's or an arcing shot's curve, one forced (as with Ctrl held), a straight shot's line.
 +	enum TrajectoryLook { TRAJECTORY_ARC, TRAJECTORY_FORCED, TRAJECTORY_STRAIGHT, TRAJECTORY_FORCED_LINE, TRAJECTORY_REFUSED_LINE,
 +		TRAJECTORY_AWAY_LINE }; // (AWAY_LINE: a straight shot that will fly, but not to the point under the crosshair: dimmed, and marked at the crosshair)
++	enum class TrajectoryPass { Scene, Sight, NightVision };
 +	void setTrajectory(const std::vector<Position> &path, TrajectoryLook look = TRAJECTORY_ARC, bool left = false)
 +	{
 +		_trajectory = path;
@@ -124130,9 +124139,9 @@ index 000000000..842f2c3cc
 +	std::vector<Position> _otherTrajectory; // dual wield: the other gun's (setOtherTrajectory)
 +	TrajectoryLook _otherTrajectoryLook = TRAJECTORY_ARC;
 +	/// Draws that path, and the other gun's, each from its own weapon.
-+	void drawTrajectory(bool asNightLight);
++	void drawTrajectory(TrajectoryPass pass);
 +	/// Draws one path, a straight one from a muzzle on the view: dashes fading out along it, and a mark where it ends.
-+	void drawTrajectoryPath(const std::vector<Position> &path, TrajectoryLook look, const double muzzleScreen[2], bool muzzleValid, bool left, bool asNightLight);
++	void drawTrajectoryPath(const std::vector<Position> &path, TrajectoryLook look, const double muzzleScreen[2], bool muzzleValid, bool left, TrajectoryPass pass);
 +	// Setting "Blast radius": the ring round where an aimed explosive goes off (see setBlastRing), and drawing it.
 +	struct BlastRing
 +	{
@@ -135088,10 +135097,10 @@ index 000000000..a06b52017
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 000000000..019cdf6a2
+index 000000000..7fe0e4ef3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
-@@ -0,0 +1,3037 @@
+@@ -0,0 +1,3053 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -137057,14 +137066,14 @@ index 000000000..019cdf6a2
 + * a white-green core, white mixed into the goggles' brightest green (NightLightWhiteShare), its
 + * dot white in the middle. Colour can't tell a forced path there, so it's dotted.
 + * With dual wield the other gun's path is drawn the same way, its laser from that gun's muzzle.
-+ * @param asNightLight The second time under night vision: the white-green core.
++ * @param pass Scene before smoke, FPS sight after smoke, or the redraw over the goggles.
 + */
-+void FirstPersonView::drawTrajectory(bool asNightLight)
++void FirstPersonView::drawTrajectory(TrajectoryPass pass)
 +{
-+	drawTrajectoryPath(_trajectory, _trajectoryLook, _muzzleScreen, _muzzleValid, _trajectoryLeft, asNightLight);
++	drawTrajectoryPath(_trajectory, _trajectoryLook, _muzzleScreen, _muzzleValid, _trajectoryLeft, pass);
 +	// (dual wield: the other gun's, from its muzzle; a player: "both weapons need lasers")
-+	drawTrajectoryPath(_otherTrajectory, _otherTrajectoryLook, _offHandMuzzleScreen, _offHandMuzzleValid, !_trajectoryLeft, asNightLight);
-+	drawBlastRing(asNightLight); // (setting "Blast radius": where it goes off, with or without the path shown)
++	drawTrajectoryPath(_otherTrajectory, _otherTrajectoryLook, _offHandMuzzleScreen, _offHandMuzzleValid, !_trajectoryLeft, pass);
++	if (pass != TrajectoryPass::Sight) drawBlastRing(pass == TrajectoryPass::NightVision);
 +}
 +
 +/**
@@ -137349,11 +137358,19 @@ index 000000000..019cdf6a2
 + * @param look How it's drawn.
 + * @param muzzleScreen, muzzleValid The weapon's muzzle on the view, if it's shown.
 + * @param left Which side the gun is on when the weapon model is hidden.
-+ * @param asNightLight The second time under night vision (see drawTrajectory).
++ * @param pass Which layer of the picture is being drawn (see drawTrajectory).
 + */
-+void FirstPersonView::drawTrajectoryPath(const std::vector<Position> &path, TrajectoryLook look, const double muzzleScreen[2], bool muzzleValid, bool left, bool asNightLight)
++void FirstPersonView::drawTrajectoryPath(const std::vector<Position> &path, TrajectoryLook look, const double muzzleScreen[2], bool muzzleValid, bool left, TrajectoryPass pass)
 +{
 +	if (path.size() < 2) return;
++	const bool straight = look != TRAJECTORY_ARC && look != TRAJECTORY_FORCED;
++	const bool desktop = !isoNoDistanceCull() && !_eyePass;
++	const bool sight = desktop && straight;
++	const bool asNightLight = pass == TrajectoryPass::NightVision;
++	// Check the player's switch, not muzzle validity. A built-in gun can have
++	// a sight without a hand sprite. Arcs, blast warnings and 3DIso are independent.
++	if (sight && !Options::fpsViewModel) return;
++	if (!asNightLight && sight != (pass == TrajectoryPass::Sight)) return;
 +	if (!_gpuRecording) gpuNeedDepth(); // Also drawn over the night vision wash.
 +	const float TrajectoryDash = 6.0f;
 +	// (3DIso: as wide as its zoom makes a pixel of the map, as its other marks; GitHub issue #306)
@@ -137369,7 +137386,6 @@ index 000000000..019cdf6a2
 +	// A forced path (yellow by day) is dotted under night vision; a straight one is a line.
 +	const bool forced = look == TRAJECTORY_FORCED || look == TRAJECTORY_FORCED_LINE;
 +	const bool away = look == TRAJECTORY_AWAY_LINE;
-+	const bool straight = look == TRAJECTORY_STRAIGHT || look == TRAJECTORY_FORCED_LINE || refused || away;
 +	const bool dotted = _nightVision && forced;
 +	// A straight shot's laser stays red in the goggles (a player, GitHub issue #291: "the laser sight, which is force to be
 +	// green instead of red?"; the owner: only the laser): drawn again over the green picture in its own colours, its glow
@@ -137428,7 +137444,6 @@ index 000000000..019cdf6a2
 +	{
 +		float start[3], end[3];
 +		voxelCentreOf(path.back(), end);
-+		const bool desktop = !isoNoDistanceCull() && !_eyePass;
 +		if (muzzleValid || desktop)
 +		{
 +			const int x = muzzleValid ? int(muzzleScreen[0]) : int(getWidth() * (left ? 0.30 : 0.70));
@@ -137457,7 +137472,17 @@ index 000000000..019cdf6a2
 +		}
 +		const Uint8 lineColor = forced ? _colors.trajectoryForced : refused ? _colors.laserRefused : _colors.laserSight;
 +		const int laserWidth = desktop ? std::max(1, (getHeight() + 300) / 600) : lineWidth;
-+		drawStretch(start, end, lineColor, laserWidth, refused || away ? RefusedLineOpacity : 1.0f);
++		// Keep the warning colours and the dimmed off-target sight distinct.
++		// Use the existing bloom pass once, even with night vision on.
++		if (desktop && look == TRAJECTORY_STRAIGHT && Options::fpsLaserGlow)
++		{
++			drawLine3D(start, end, lineColor, laserWidth + 1, 1.0f, 0.0f, 0, 1 << 30, !asNightLight);
++			drawLine3D(start, end, _colors.laserDot, laserWidth, 1.0f, 0.0f, 0, 1 << 30, !asNightLight);
++		}
++		else
++		{
++			drawStretch(start, end, lineColor, laserWidth, refused || away ? RefusedLineOpacity : 1.0f);
++		}
 +		drawEndDot(end, forced ? _colors.forcedDot : refused ? _colors.laserRefused : _colors.laserDot, lineColor);
 +		return;
 +	}
@@ -176900,7 +176925,7 @@ index 000000000..3559cb7dd
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..29efafae0
+index 000000000..bdfee6cbf
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
 @@ -0,0 +1,1840 @@
@@ -177483,7 +177508,7 @@ index 000000000..29efafae0
 +			"fpsMeleeFloors", "fpsAimExact", "fpsCloseEyeShots", "fpsTrajectory", "fpsConfirmFire", "fpsForceArcing", "fpsForceBlocked", "fpsPelletsInFlight",
 +			"fpsEachPellet", "fpsInstantChains", "fpsSpriteHitboxes", "fpsQuickDeaths", "fpsLiveScanner", "fpsAutoEquipGunsFirst", "fpsObliteration", "fpsObliterationClassic", "fpsObliterationAllMods" } },
 +		{ "STR_FPS_SECTION_GRAPHICS", { "fpsSmoothLighting", "fpsHaze", "fpsUnseenTerrain", "fpsViewDistance", "fpsFogOfWar", "fpsWallPaint", "fpsSmoke", "fpsSmokeOpacity",
-+			"fpsNightSmokeOpacity", "fpsViewModel", "fpsSpriteUpscale", "fpsUnitSize", "fpsMuzzleFlash", "fpsFlashlightReach", "fpsHitFlash", "fpsObliterationGore", "fpsObliterationLens", "fpsBloodTrails", "fpsUnderwaterBlood", "fpsWaterWarble", "fpsSmoothFire", "fpsScreenShake", "fpsNightVisionUnits", "fpsParticles", "fpsUfoLights",
++			"fpsNightSmokeOpacity", "fpsViewModel", "fpsLaserGlow", "fpsSpriteUpscale", "fpsUnitSize", "fpsMuzzleFlash", "fpsFlashlightReach", "fpsHitFlash", "fpsObliterationGore", "fpsObliterationLens", "fpsBloodTrails", "fpsUnderwaterBlood", "fpsWaterWarble", "fpsSmoothFire", "fpsScreenShake", "fpsNightVisionUnits", "fpsParticles", "fpsUfoLights",
 +			"fpsGhostParts", "fpsGhostOpacity", "fpsGhostOpenDoors", "fpsLiftBeams", "fpsSeeThroughCrops", "fpsSeeThroughCorpses", "fpsDiscreetEdge" } },
 +		{ "STR_FPS_SECTION_HUD", { "fpsCrosshair", "fpsCrosshairInfo", "fpsCrosshairCosts", "fpsCrosshairDamage", "fpsRangefinder", "fpsAccuracyLine", "fpsFriendlyFireWarning", "fpsBlastRadius", "fpsObstacleFlash", "fpsUnitNames", "fpsStatBars", "fpsCraftIcons",
 +			"fpsHitboxes", "fpsGlowingOutlines", "fpsHudIcons", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsKillFeed", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
