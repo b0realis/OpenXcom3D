@@ -669,7 +669,10 @@ void FirstPersonViewGpuAccess::fillFrame(const FirstPersonView &view, FirstPerso
 			frame.shaftSmokeNear = awaySquared <= (LightShaftReach + LightShaftReachSlack) * (LightShaftReach + LightShaftReachSlack);
 		}
 		const bool lampsShine = frame.lampCount > 0 && (view._colors.underwater || view._colors.night > 0.3f);
-		frame.lightShafts = (frame.shaftSmoke || view._colors.underwater) && (frame.flashlight || frame.flareCount > 0 || lampsShine || frame.colorLightCount > 0);
+		// #424. The rays and the final smoke blend must agree. From 3DIso's distant
+		// eye no ray reaches land smoke, even when a shot briefly adds a light.
+		const bool lit = frame.flashlight || frame.flareCount > 0 || lampsShine || frame.colorLightCount > 0;
+		frame.lightShafts = lit && (frame.shaftSmokeNear || frame.shaftAir > 0.0f);
 	}
 	for (int axis = 0; axis < 3; ++axis)
 	{
@@ -1438,9 +1441,12 @@ bool FirstPersonView::gpuCastAllRays()
 	if (isoFrame) isoKeysFromCard(isoFull);
 	// The rays' palette colours are kept beside it: a pixel that still has its ray's colour when the frame is done
 	// (nothing was drawn over it, no wash went over it) is shown in its full colour (see trueColor).
+	// The additive smoke pass estimates light by subtracting the base palette
+	// from the full-colour ray. Under goggles this would add the night tint a
+	// second time whenever a light comes on. Keep the ray's own lighting.
+	_hasLightShafts = frame.lightShafts && !frame.goggles;
 	if (output.keep)
 	{
-		_hasLightShafts = frame.lightShafts;
 		gpuBeginEffects();
 		_gpuChecking = output.keep == 2;
 		_gpuRecordOnly = !_gpuChecking;
@@ -1453,7 +1459,6 @@ bool FirstPersonView::gpuCastAllRays()
 			std::memcpy(&_rayColors[(size_t)row * getWidth()], getRaw(0, row), getWidth());
 		}
 		_hasTrueColor = true;
-		_hasLightShafts = frame.lightShafts;
 	}
 	// (a line in the log the first time each view is drawn this way, as the CPU's threads have theirs)
 	if (!_gpuLogged)

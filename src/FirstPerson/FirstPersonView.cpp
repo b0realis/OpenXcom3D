@@ -1963,9 +1963,12 @@ void FirstPersonView::updateCameraEffects()
 	// The recoil kick eases back down, a little faster than the shake.
 	_recoilKick *= std::exp(-elapsedSeconds * 9.0f);
 	if (_recoilKick < 0.02f) _recoilKick = 0.0f;
-	// The muzzle flash lights the surroundings at full strength, fading to nothing over 90 ms.
-	const Uint32 sinceFlash = SDL_GetTicks() - _muzzleFlashTick;
-	_muzzleFlashLight = Options::fpsMuzzleFlash && _muzzleFlashTick && sinceFlash < 90 ? 1.0f - sinceFlash / 90.0f : 0.0f;
+	// In 3DIso with goggles, keep the flash itself but hold the map's exposure
+	// steady. Relighting the ground under translucent smoke strobes on auto fire (#424).
+	const bool steadyMap = _nightVision && (_iso || _isoTurned);
+	const Uint32 sinceFlash = now - _muzzleFlashTick;
+	_muzzleFlashLight = Options::fpsMuzzleFlash && !steadyMap && _muzzleFlashTick && sinceFlash < 90
+		? 1.0f - sinceFlash / 90.0f : 0.0f;
 }
 
 }

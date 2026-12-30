@@ -5025,6 +5025,7 @@ const char *const GlowBrightenSource = R"(
 uniform usampler2D uColor, uGlow, uNearest; // the finished picture; the palette colour nearest each 15-bit colour, 256 a row
 uniform sampler2D uDepth, uGrid, uHueGrid, uPalette;
 uniform float uGain;
+uniform int uNightVision;
 layout(location = 0) out uint outColor;
 layout(location = 1) out uint outGlow;
 
@@ -5040,6 +5041,8 @@ void main()
 	outColor = color;
 	outGlow = glowBits;
 	if ((glowBits & 3u) != 0u || color == 0u) return; // (the shining pixels themselves and the empty ones stay)
+	// Bit 64 marks smoke already mixed in night-vision shades (see brightenGlowBands).
+	if (uNightVision != 0 && (glowBits & 64u) != 0u) return;
 	// The glow here, blended between the four nearest cells, and how far away its light is.
 	ivec2 gridSize = textureSize(uGrid, 0);
 	vec2 grid = clamp((vec2(pixel) + 0.5) / 4.0 - 0.5, vec2(0.0), vec2(gridSize) - 1.001);

@@ -66551,10 +66551,10 @@ index 000000000..9fbfbeb8f
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonGpu.cpp b/src/FirstPerson/FirstPersonGpu.cpp
 new file mode 100644
-index 000000000..c3973181c
+index 000000000..7f88ccb72
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpu.cpp
-@@ -0,0 +1,7140 @@
+@@ -0,0 +1,7138 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -69936,10 +69936,7 @@ index 000000000..c3973181c
 +	Gl::Uniform1i(location("uReflections"), frame.reflections && frame.palette ? 1 : 0);
 +	Gl::Uniform1i(location("uLiquidScreens"), frame.liquidScreens ? 1 : 0);
 +	Gl::Uniform1i(location("uMirrorUnits"), mirrorUnitsAt);
-+	// (where the program has them, see kindsInOneProgram; not where no ray can find any light in the air: smoke all out of the
-+	// shafts' reach on land, see FirstPersonViewGpu.cpp's fillFrame. The frame still has them: the frame put together takes the
-+	// rays' full colours over the smoke as ever.)
-+	Gl::Uniform1i(location("uLightShaftsOn"), frame.lightShafts && (frame.shaftAir > 0.0f || frame.shaftSmokeNear) ? 1 : 0);
++	Gl::Uniform1i(location("uLightShaftsOn"), frame.lightShafts ? 1 : 0);
 +	Gl::Uniform1i(location("uShaftSmoke"), frame.shaftSmoke ? 1 : 0);
 +	Gl::Uniform1f(location("uShaftAir"), frame.shaftAir);
 +	const int colorLightCount = frame.palette ? std::clamp(frame.colorLightCount, 0, 16) : 0;
@@ -71829,6 +71826,7 @@ index 000000000..c3973181c
 +	Gl::DrawBuffers(2, two);
 +	Gl::Viewport(0, 0, effects.width, effects.height);
 +	Gl::UseProgram(glowPrograms[2]);
++	Gl::Uniform1i(Gl::GetUniformLocation(glowPrograms[2], "uNightVision"), effects.nightVision);
 +	Gl::Uniform1f(Gl::GetUniformLocation(glowPrograms[2], "uGain"), effects.glowGain);
 +	Gl::Uniform2i(Gl::GetUniformLocation(glowPrograms[2], "uDitherShift"), effects.ditherShift[0], effects.ditherShift[1]);
 +	drawOver(2);
@@ -74392,10 +74390,10 @@ index 000000000..bab98a04e
 +}
 diff --git a/src/FirstPerson/FirstPersonGpuShaders.h b/src/FirstPerson/FirstPersonGpuShaders.h
 new file mode 100644
-index 000000000..c7c2a1c30
+index 000000000..554de2218
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonGpuShaders.h
-@@ -0,0 +1,5297 @@
+@@ -0,0 +1,5300 @@
 +#pragma once
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
@@ -79423,6 +79421,7 @@ index 000000000..c7c2a1c30
 +uniform usampler2D uColor, uGlow, uNearest; // the finished picture; the palette colour nearest each 15-bit colour, 256 a row
 +uniform sampler2D uDepth, uGrid, uHueGrid, uPalette;
 +uniform float uGain;
++uniform int uNightVision;
 +layout(location = 0) out uint outColor;
 +layout(location = 1) out uint outGlow;
 +
@@ -79438,6 +79437,8 @@ index 000000000..c7c2a1c30
 +	outColor = color;
 +	outGlow = glowBits;
 +	if ((glowBits & 3u) != 0u || color == 0u) return; // (the shining pixels themselves and the empty ones stay)
++	// Bit 64 marks smoke already mixed in night-vision shades (see brightenGlowBands).
++	if (uNightVision != 0 && (glowBits & 64u) != 0u) return;
 +	// The glow here, blended between the four nearest cells, and how far away its light is.
 +	ivec2 gridSize = textureSize(uGrid, 0);
 +	vec2 grid = clamp((vec2(pixel) + 0.5) / 4.0 - 0.5, vec2(0.0), vec2(gridSize) - 1.001);
@@ -118938,10 +118939,10 @@ index 000000000..bbfc2cdfa
 +}
 diff --git a/src/FirstPerson/FirstPersonView.cpp b/src/FirstPerson/FirstPersonView.cpp
 new file mode 100644
-index 000000000..95d7b8b54
+index 000000000..9d6257def
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.cpp
-@@ -0,0 +1,2604 @@
+@@ -0,0 +1,2607 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -120907,9 +120908,12 @@ index 000000000..95d7b8b54
 +	// The recoil kick eases back down, a little faster than the shake.
 +	_recoilKick *= std::exp(-elapsedSeconds * 9.0f);
 +	if (_recoilKick < 0.02f) _recoilKick = 0.0f;
-+	// The muzzle flash lights the surroundings at full strength, fading to nothing over 90 ms.
-+	const Uint32 sinceFlash = SDL_GetTicks() - _muzzleFlashTick;
-+	_muzzleFlashLight = Options::fpsMuzzleFlash && _muzzleFlashTick && sinceFlash < 90 ? 1.0f - sinceFlash / 90.0f : 0.0f;
++	// In 3DIso with goggles, keep the flash itself but hold the map's exposure
++	// steady. Relighting the ground under translucent smoke strobes on auto fire (#424).
++	const bool steadyMap = _nightVision && (_iso || _isoTurned);
++	const Uint32 sinceFlash = now - _muzzleFlashTick;
++	_muzzleFlashLight = Options::fpsMuzzleFlash && !steadyMap && _muzzleFlashTick && sinceFlash < 90
++		? 1.0f - sinceFlash / 90.0f : 0.0f;
 +}
 +
 +}
@@ -124399,10 +124403,10 @@ index 000000000..d0baf944b
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewEffects.cpp b/src/FirstPerson/FirstPersonViewEffects.cpp
 new file mode 100644
-index 000000000..555e3fb4c
+index 000000000..9d63becc7
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewEffects.cpp
-@@ -0,0 +1,1681 @@
+@@ -0,0 +1,1684 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -125753,6 +125757,9 @@ index 000000000..555e3fb4c
 +			for (int x = std::max(0, (firstCell - 1) * cellSize); x < std::min(width, (lastCell + 2) * cellSize); ++x)
 +			{
 +				if ((_glowMask[y * width + x] & GlowBits) || !pixels[x]) continue;
++				// Smoke is already mixed in night-vision shades. A flash halo
++				// applied afterwards makes the cloud pulse with each shot (#424).
++				if (_nightVision && _smokeVeil[y * width + x]) continue;
 +				// The same across: the cell column to the left of the pixel and how far towards the next.
 +				const float gridX = std::clamp((x + 0.5f) / cellSize - 0.5f, 0.0f, std::max(0.0f, gridWidth - 1.001f));
 +				const int gridColumn = (int)gridX;
@@ -126533,10 +126540,10 @@ index 000000000..ebd0fc18e
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewGpu.cpp b/src/FirstPerson/FirstPersonViewGpu.cpp
 new file mode 100644
-index 000000000..6f94f400e
+index 000000000..735fb5070
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewGpu.cpp
-@@ -0,0 +1,1749 @@
+@@ -0,0 +1,1754 @@
 +/*
 + * Copyright 2010-2026 OpenXcom Developers.
 + *
@@ -127208,7 +127215,10 @@ index 000000000..6f94f400e
 +			frame.shaftSmokeNear = awaySquared <= (LightShaftReach + LightShaftReachSlack) * (LightShaftReach + LightShaftReachSlack);
 +		}
 +		const bool lampsShine = frame.lampCount > 0 && (view._colors.underwater || view._colors.night > 0.3f);
-+		frame.lightShafts = (frame.shaftSmoke || view._colors.underwater) && (frame.flashlight || frame.flareCount > 0 || lampsShine || frame.colorLightCount > 0);
++		// #424. The rays and the final smoke blend must agree. From 3DIso's distant
++		// eye no ray reaches land smoke, even when a shot briefly adds a light.
++		const bool lit = frame.flashlight || frame.flareCount > 0 || lampsShine || frame.colorLightCount > 0;
++		frame.lightShafts = lit && (frame.shaftSmokeNear || frame.shaftAir > 0.0f);
 +	}
 +	for (int axis = 0; axis < 3; ++axis)
 +	{
@@ -127977,9 +127987,12 @@ index 000000000..6f94f400e
 +	if (isoFrame) isoKeysFromCard(isoFull);
 +	// The rays' palette colours are kept beside it: a pixel that still has its ray's colour when the frame is done
 +	// (nothing was drawn over it, no wash went over it) is shown in its full colour (see trueColor).
++	// The additive smoke pass estimates light by subtracting the base palette
++	// from the full-colour ray. Under goggles this would add the night tint a
++	// second time whenever a light comes on. Keep the ray's own lighting.
++	_hasLightShafts = frame.lightShafts && !frame.goggles;
 +	if (output.keep)
 +	{
-+		_hasLightShafts = frame.lightShafts;
 +		gpuBeginEffects();
 +		_gpuChecking = output.keep == 2;
 +		_gpuRecordOnly = !_gpuChecking;
@@ -127992,7 +128005,6 @@ index 000000000..6f94f400e
 +			std::memcpy(&_rayColors[(size_t)row * getWidth()], getRaw(0, row), getWidth());
 +		}
 +		_hasTrueColor = true;
-+		_hasLightShafts = frame.lightShafts;
 +	}
 +	// (a line in the log the first time each view is drawn this way, as the CPU's threads have theirs)
 +	if (!_gpuLogged)

@@ -81,6 +81,7 @@ FIELD(_hasLightShafts, bool);
 FIELD(_trueColor, std::vector<Uint32>);
 FIELD(_rayColors, std::vector<Uint8>);
 FIELD(_smokeVeil, std::vector<Uint8>);
+FIELD(_fireAndSmokeTiles, std::vector<int>);
 FIELD(_ownColours, std::vector<Uint8>);
 FIELD(_unitVeil, std::vector<Uint8>);
 FIELD(_isoFullShown, std::vector<Uint32>);
@@ -2926,7 +2927,36 @@ static void checkEffectEdges()
 			for (int y = 0; y < height; ++y)
 				for (int x = 0; x < width; ++x) require(view.getRaw(0, y)[x] == 79, "Dark frame retained glow");
 	}
-	std::cout << "ISO_EFFECT_EDGES_OK: partial smoke blocks, moving and extinguished lights" << std::endl;
+	// #424. Pulse a light across the edge of a smoke cloud. Only the veiled
+	// pixels in night vision should be immune to the second, halo pass.
+	auto &smoke = view.*member(_smokeVeil{});
+	std::fill(depth.begin(), depth.end(), 32.0f);
+	for (int y = 0; y < height; ++y)
+		std::fill_n(smoke.begin() + y * width, width / 2, 8);
+	for (int goggles : { 0, 5 })
+	{
+		view.setNightVision(goggles);
+		for (bool flash : { false, true, false, true })
+		{
+			SDL_FillRect(view.getSurface(), nullptr, 79);
+			std::fill(mask.begin(), mask.end(), 0);
+			if (flash)
+				for (int y = 28; y < 36; ++y)
+					std::fill_n(mask.begin() + y * width + 64, 8, 3);
+			(view.*member(DrawHalos{}))();
+			int cloud = 0, clear = 0;
+			for (int y = 0; y < height; ++y)
+				for (int x = 0; x < width; ++x)
+				{
+					if (view.getRaw(0, y)[x] == 79) continue;
+					if (smoke[y * width + x]) ++cloud;
+					else ++clear;
+				}
+			require((clear > 0) == flash, "Clear air lost the flash or retained a stale halo");
+			require((cloud > 0) == (flash && !goggles), "Flash halo strobed through night-vision smoke");
+		}
+	}
+	std::cout << "ISO_EFFECT_EDGES_OK: partial smoke blocks, moving lights and night-vision flash halos" << std::endl;
 }
 
 // A four-panel hull opposite a double door, with a liquid display on the inside (#353).
@@ -3335,6 +3365,40 @@ static void checkWaterImpacts(FirstPersonView &view, FirstPersonGpu *gpu, SavedB
 	std::cout << "WATER_IMPACTS_OK: mixed shoreline, impacts, clouds, scorch clipping and shadows on CPU and GPU\n";
 }
 
+static void checkSmokeLightReach(FirstPersonView &view)
+{
+	// A toggled light exercises the same switch as each shot in an automatic burst.
+	// Use a flashlight so the test needs neither a live projectile nor a game clock.
+	FirstPersonGpu::Frame frame{};
+	auto &tile = (view.*member(TileViews{}))[0];
+	auto &smoke = view.*member(_fireAndSmokeTiles{});
+	auto &colors = view.*member(Colours{});
+	Options::fpsLightShafts = true;
+	tile.smoke = 10;
+	smoke.push_back(0);
+	view.setNightVision(5);
+	for (bool flash : { false, true, false, true })
+	{
+		view.setFlashlight(flash);
+		view.setEye(8, 8, 10000);
+		FirstPersonViewGpuAccess::fillFrame(view, frame, 1);
+		require(frame.shaftSmoke && !frame.shaftSmokeNear && !frame.lightShafts,
+			"Distant 3DIso smoke switched on an empty light pass");
+		colors.underwater = true;
+		FirstPersonViewGpuAccess::fillFrame(view, frame, 1);
+		require(frame.lightShafts == flash, "Underwater lighting lost");
+		colors.underwater = false;
+		view.setEye(8, 8, 12);
+		FirstPersonViewGpuAccess::fillFrame(view, frame, 1);
+		require(frame.shaftSmokeNear && frame.lightShafts == flash, "Nearby light shafts lost");
+	}
+	view.setNightVision(0);
+	view.setFlashlight(false);
+	smoke.pop_back();
+	tile.smoke = 0;
+	Options::fpsLightShafts = false;
+}
+
 static void checkGpuBackground(FirstPersonView &view)
 {
 	Options::fpsRenderer = 1;
@@ -3429,7 +3493,11 @@ static void checkGpuBackground(FirstPersonView &view)
 	checkIsoRenderScale(view);
 	view.setIsoExtras(FirstPersonView::IsoExtraDisplay | FirstPersonView::IsoExtraTrueColour);
 	view.setWantsTrueColor(true);
-	if (width == 128) checkOrbitalVoid(view, gpu);
+	if (width == 128)
+	{
+		checkSmokeLightReach(view);
+		checkOrbitalVoid(view, gpu);
+	}
 	std::vector<Uint8> color(pixels), glow(pixels), bytes(1, 0), empty(pixels, 0);
 	std::vector<float> depth(pixels);
 	std::vector<Uint32> full(pixels), reference(pixels);

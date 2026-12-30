@@ -3379,10 +3379,7 @@ void FirstPersonGpu::State::setScene(const Frame &frame)
 	Gl::Uniform1i(location("uReflections"), frame.reflections && frame.palette ? 1 : 0);
 	Gl::Uniform1i(location("uLiquidScreens"), frame.liquidScreens ? 1 : 0);
 	Gl::Uniform1i(location("uMirrorUnits"), mirrorUnitsAt);
-	// (where the program has them, see kindsInOneProgram; not where no ray can find any light in the air: smoke all out of the
-	// shafts' reach on land, see FirstPersonViewGpu.cpp's fillFrame. The frame still has them: the frame put together takes the
-	// rays' full colours over the smoke as ever.)
-	Gl::Uniform1i(location("uLightShaftsOn"), frame.lightShafts && (frame.shaftAir > 0.0f || frame.shaftSmokeNear) ? 1 : 0);
+	Gl::Uniform1i(location("uLightShaftsOn"), frame.lightShafts ? 1 : 0);
 	Gl::Uniform1i(location("uShaftSmoke"), frame.shaftSmoke ? 1 : 0);
 	Gl::Uniform1f(location("uShaftAir"), frame.shaftAir);
 	const int colorLightCount = frame.palette ? std::clamp(frame.colorLightCount, 0, 16) : 0;
@@ -5272,6 +5269,7 @@ bool FirstPersonGpu::State::drawGlow(const Effects &effects, const EffectTargets
 	Gl::DrawBuffers(2, two);
 	Gl::Viewport(0, 0, effects.width, effects.height);
 	Gl::UseProgram(glowPrograms[2]);
+	Gl::Uniform1i(Gl::GetUniformLocation(glowPrograms[2], "uNightVision"), effects.nightVision);
 	Gl::Uniform1f(Gl::GetUniformLocation(glowPrograms[2], "uGain"), effects.glowGain);
 	Gl::Uniform2i(Gl::GetUniformLocation(glowPrograms[2], "uDitherShift"), effects.ditherShift[0], effects.ditherShift[1]);
 	drawOver(2);

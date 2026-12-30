@@ -1348,6 +1348,9 @@ void FirstPersonView::brightenGlowBands()
 			for (int x = std::max(0, (firstCell - 1) * cellSize); x < std::min(width, (lastCell + 2) * cellSize); ++x)
 			{
 				if ((_glowMask[y * width + x] & GlowBits) || !pixels[x]) continue;
+				// Smoke is already mixed in night-vision shades. A flash halo
+				// applied afterwards makes the cloud pulse with each shot (#424).
+				if (_nightVision && _smokeVeil[y * width + x]) continue;
 				// The same across: the cell column to the left of the pixel and how far towards the next.
 				const float gridX = std::clamp((x + 0.5f) / cellSize - 0.5f, 0.0f, std::max(0.0f, gridWidth - 1.001f));
 				const int gridColumn = (int)gridX;
